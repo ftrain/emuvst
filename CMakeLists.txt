@@ -538,3 +538,7 @@ endif()
 add_executable(vse88test tests/vse88.cpp)
 target_link_libraries(vse88test PRIVATE vse88)
 add_test(NAME vse88 COMMAND vse88test WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# the VSE-88's wasm module (wasm/build_vse88.sh) in node: the native chip's API scenario, bit for bit; the picture; the budget
+if(NODE_EXECUTABLE)
+  add_test(NAME vse88wasm COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/vse88.test.mjs)
+endif()

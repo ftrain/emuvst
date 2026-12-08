@@ -56,12 +56,14 @@ int isqrt(int v) {  // floor(sqrt(v)), bit by bit
 }
 int clamp15(int v) { return v < 0 ? 0 : v > 15 ? 15 : v; }
 
-// A smooth 256-colour cycle through three seeded sine phases.
-void smoothPalette(uint32_t seed, Frame &f) {
+// A smooth 256-colour cycle through three seeded sine phases. (A palette, never a whole Frame, on the stack: the
+// wasm module's stack is small, and a frame is 64 KB.)
+using Pal = std::array<Rgb12, 256>;
+void smoothPalette(uint32_t seed, Pal &pal) {
   uint32_t s = seed ? seed : 1;
   int pr = int(xorshift(s) & 255), pg = int(xorshift(s) & 255), pb = int(xorshift(s) & 255);
   for (int i = 0; i < 256; ++i)
-    f.pal[size_t(i)] = rgb12(clamp15(8 + sin8(i + pr) / 16), clamp15(8 + sin8(i + pg) / 16), clamp15(8 + sin8(i + pb) / 16));
+    pal[size_t(i)] = rgb12(clamp15(8 + sin8(i + pr) / 16), clamp15(8 + sin8(i + pg) / 16), clamp15(8 + sin8(i + pb) / 16));
 }
 }  // namespace
 
@@ -102,9 +104,9 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note) {
       break;
     }
     case Gen::PLASMA: {
-      Frame base;
+      Pal base;
       smoothPalette(seed, base);
-      for (int i = 0; i < 256; ++i) f.pal[size_t(i)] = base.pal[size_t((i + hue) & 255)];
+      for (int i = 0; i < 256; ++i) f.pal[size_t(i)] = base[size_t((i + hue) & 255)];
       int k1 = 2 + int(xorshift(s) % 4), k2 = 2 + int(xorshift(s) % 4), k3 = 1 + int(xorshift(s) % 3);
       if (pitched) {
         k1 = k1 + oct < 1 ? 1 : k1 + oct, k2 = k2 + oct < 1 ? 1 : k2 + oct;
@@ -120,10 +122,10 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note) {
     }
     case Gen::CYCLE: {
       // Rings about the centre; the field stands still and the palette rotates (the chip draws it once).
-      Frame base;
+      Pal base;
       smoothPalette(seed, base);
       int rot = (tt + hue) & 255;
-      for (int i = 0; i < 256; ++i) f.pal[size_t(i)] = base.pal[size_t((i + rot) & 255)];
+      for (int i = 0; i < 256; ++i) f.pal[size_t(i)] = base[size_t((i + rot) & 255)];
       int ring = 2 + int(xorshift(s) % 4);
       if (pitched) ring = ring + oct < 1 ? 1 : ring + oct;
       for (int y = 0; y < H; ++y)

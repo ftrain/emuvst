@@ -242,6 +242,25 @@ static uint32_t run(uint32_t seed, int frames) {
   return h;
 }
 
+// The scenario tests/vse88.test.mjs plays through the wasm module's C API: the same checksum there, bit for bit.
+static uint32_t apiRun() {
+  Chip c;
+  c.ch[0] = plasma(11, Blend::ADD);
+  c.ch[0].env = Adsr{true, 3, 6, 180, 10};
+  c.ch[1].gen = Gen::BARS, c.ch[1].seed = 12, c.ch[1].blend = Blend::KEY, c.ch[1].fader = 220;
+  c.ch[2].gen = Gen::CYCLE, c.ch[2].seed = 13, c.ch[2].blend = Blend::SCREEN, c.ch[2].fader = 160;
+  c.ch[2].zoom = 384, c.ch[2].x = -30, c.ch[2].y = 15;
+  static const int tune[8] = {48, 55, 60, 64, 67, 60, 72, 43};
+  uint32_t h = 0;
+  for (int t = 0; t < 90; ++t) {
+    if (t % 10 == 0) c.noteOn(0, tune[(t / 10) % 8], 70 + t % 50), c.noteOn(1, tune[(t / 10 + 3) % 8], 100);
+    if (t % 10 == 6) c.noteOff(0, tune[(t / 10) % 8]);
+    c.tick();
+    h = h * 31u + c.picture().checksum();
+  }
+  return h;
+}
+
 static void determinism() {
   uint32_t a = run(7, 60), b = run(7, 60), c = run(8, 60);
   CHECK(a == b, "the same seed, the same frames: %08x %08x", a, b);
@@ -249,6 +268,9 @@ static void determinism() {
   // The golden: 60 frames of seed 7. A change here changes every picture; say why in the commit.
   const uint32_t GOLDEN = 0x462e3080u;
   CHECK(a == GOLDEN, "the golden checksum: %08x", a);
+  const uint32_t API_GOLDEN = 0x9bdf61d4u;  // also in tests/vse88.test.mjs
+  uint32_t api = apiRun();
+  CHECK(api == API_GOLDEN, "the API scenario's checksum: %08x", api);
 }
 
 static void vram() {
