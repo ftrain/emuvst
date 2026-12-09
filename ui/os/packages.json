@@ -144,7 +144,8 @@
     "audio.js",
     "memory.js",
     "files.js",
-    "band.js"
+    "band.js",
+    "words.js"
    ]
   },
   {
