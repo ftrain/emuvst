@@ -6,34 +6,15 @@
 'use strict';
 const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, P = window.S88PNG, C = window.S88C, Doc = window.S88Doc, O = window.S88Ops, E = window.S88Edits, X = window.S88Transport;
+const { ROW1, ROW2, chart, sceneName, QW, LEGACY, Z, zTwo, zBusy, second, Bt, GUARD_MS } = /** @type {any} */ (window.S88App).shellParts; // (os/app/shell.js)
 const U = V.U, W = G.W, H = G.H, CR = V.CR;
 const BS = V.boot = window.S88BootScreen; // the start-up screen (ui/os/hires/boot.js)
 const cv = document.getElementById('scr');
 G.setup(cv);
-const ROW1 = 31, ROW2 = 58; // the two bars' bottoms (the page starts at 62, as it always has)
-const chart = () => V.chart();
-const playingNow = () => chart().state !== 'STOPPED';
-const sceneName = i => (M.song.scenes[i] || {}).name || 'the scene';
+ // the two bars' bottoms (the page starts at 62, as it always has)
 
-// ======================================================================= the frame's commands
-const QW = 'awsedftgyhujkolp';
-const FOLLOWS = ['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'];
-const FOLLOW_TIP = /** @type {any[]} */ (['Play the notes as written', 'Move the notes with the chord, within the scale', 'Transpose the notes by the chord root', 'Move each note to the nearest chord tone']);
-V.FOLLOWS = FOLLOWS; V.FOLLOW_TIP = FOLLOW_TIP;
-V.followItems = t => FOLLOWS.map((f, v) => ({ cmd: 'track.follow', args: { t, value: v }, label: f, icon: v ? 'follow' : 'del', tip: FOLLOW_TIP[v] })).concat([{ cmd: 'follow.adopt', args: { t } }]);
-V.FOLLOW_SHORT = ['OFF', 'DEG', 'SEMI', 'TONES'];
-// a DRUMS track's pads, muted and soloed live (track.padMute, track.padSolo: bit n is pad n), as a TR-909 drops one
-// instrument: pad.mute and pad.solo here; a scene's own mask is ARRANGE's (cell.pad)
-V.padBit = (tr, key, k) => !!tr && tr.mode === 3 && !!(((tr[key] | 0) >> k) & 1);
-V.padOff = (tr, k) => !!((E.livePads(tr) >> k) & 1); // silent live: muted, or left out by a solo
-const drumTracks = s => s.tracks.map((t, i) => t.mode === 3 ? i : -1).filter(i => i >= 0);
-C.need('tracks.room', c => c.s.tracks.length < V.maxTracks(), 'room for another track');
-C.need('tracks.more', c => c.s.tracks.length > 1, 'more than one track');
-const padOk = (c, a) => !!c.s.tracks[a.t] && c.s.tracks[a.t].mode === 3 && Number.isInteger(a.pad) && a.pad >= 0 && a.pad < 8;
-C.need('pad', padOk, 'a pad (0..7) of a DRUMS track (t, pad)');
-const padGen = (c, r) => { const ds = drumTracks(c.s); return ds.length ? { t: ds[Math.floor(r() * ds.length)], pad: Math.floor(r() * 8) } : null; };
-const padNeeds = c => { const ds = drumTracks(c.s); return !ds.length ? ['track.add', { mode: 3 }] : !c.drum ? ['track.select', { t: ds[0] }] : null; };
-const padFlip = (c, a, key) => [O.set(['tracks', a.t, key], ((c.s.tracks[a.t][key] | 0) ^ (1 << a.pad)) & 255)];
+ 
+ // silent live: muted, or left out by a solo
 // the pads of a track as a menu: mute (a column) and solo (the next); it stays open to set several
 V.padMenu = (id, x, y, t) => {
   const items = () => { const tr = M.song.tracks[t]; if (!tr || tr.mode !== 3) return []; const pads = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -42,47 +23,26 @@ V.padMenu = (id, x, y, t) => {
   const open = () => { const list = items(); K.openMenu(id, x, y, 150, list, -1, i => { const it = list[i]; if (!it) return; C.exec(it.cmd, it.args); open(); }, 2, 'menu.pads'); };
   C.exec('menu.pads', { t, open });
 };
-// follow.adopt: the engine's adoptFollow writes a track's notes against the scene's home chord so that, following
-// (DEGREE), it plays what it played before, and the chords then move it. Its answer, as ops: follow and the notes moved.
-const adoptOps = (s, out, only) => {
-  const ops = [];
-  (out && out.tracks || []).forEach((t, i) => {
-    const old = s.tracks[i]; // (only a track that does not follow yet, and only if the engine could make it follow)
-    if (!old || old.mode === 3 || (only != null && i !== only) || !t || (old.follow || 'DEGREE') !== 'OFF' || !t.follow || t.follow === 'OFF') return;
-    ops.push(O.set(['tracks', i, 'follow'], t.follow));
-    (t.patterns || []).forEach((p, pi) => (p.notes || []).forEach((n, ni) => { const was = old.patterns[pi] && old.patterns[pi].notes[ni], nn = Array.isArray(n) ? n[1] : n && n.n; if (was && typeof nn === 'number' && nn !== was.n) ops.push(O.set(['tracks', i, 'patterns', pi, 'notes', ni, 'n'], nn)); }));
-  });
-  (out && out.progs || []).forEach((q, k) => { if (s.progs[k] && q && q.home && !s.progs[k].home) ops.push(O.set(['progs', k, 'home'], q.home)); });
-  return ops;
-};
-V.unfollowing = s => s.tracks.map((t, i) => t.mode !== 3 && (t.follow || 'DEGREE') === 'OFF' ? i : -1).filter(i => i >= 0);
 C.defs('global', [
   // the transport (ui/os/core/transport.js is the statechart)
-  { id: 'transport.toggle', args: {}, label: 'PLAY OR STOP', noIcon: 'the space bar', keys: ['space'], tip: 'Play or stop', gen: () => ({}), run: () => { V.transport('TOGGLE'); } },
-  { id: 'transport.play', args: {}, label: 'PLAY', icon: 'play', on: () => chart().state === 'PLAYING', gen: () => ({}),
-    tip: () => chart().state === 'PLAYING' ? 'Stop the song' : X.looping(chart()) ? 'Back to the song at the next bar, from this scene' : 'Play the song from here',
-    run: () => { V.transport(chart().state === 'PLAYING' ? 'STOP' : 'PLAY'); } },
+  
+  
   // SCENE: loops the scene you are on, and never stops (STOP does). While it loops, the button names the scene, and a
   // scene launched anywhere (ARRANGE's SCENES, a section, PERFORM, LO-RES's SCENES) loops from the next bar
-  { id: 'transport.loop', args: {}, label: 'LOOP SCENE', icon: 'loop', on: () => X.looping(chart()), gen: () => ({}),
-    tip: () => { const st = chart().state, n = sceneName(V.playingScene());
-      return st === 'STOPPED' ? 'Loop ' + n + ' from its start' : st === 'PLAYING' ? 'Loop ' + n + ', the scene playing, from the next bar'
-        : st === 'RECORDING' ? 'Recording into ' + n + ' as it loops' : 'Looping ' + n + '. Launch another scene to loop it from the next bar'; },
-    run: () => { V.transport('LOOP'); } },
-  { id: 'transport.stop', args: {}, label: 'STOP', icon: 'stop', tip: 'Stop, and release every note', gen: () => ({}), run: () => { V.transport('STOP'); } },
-  { id: 'transport.rec', args: {}, label: 'RECORD', icon: 'rec', on: () => chart().armed || chart().state === 'RECORDING', gen: () => ({}),
-    tip: () => chart().state === 'RECORDING' ? 'Stop recording' : 'Record into the looping scene', run: () => { V.transport('REC'); } },
-  { id: 'transport.metro', args: {}, label: 'METRONOME', icon: 'metro', on: () => !!(M.transport && M.transport.metro), tip: 'Metronome on or off', gen: () => ({}), run: () => { M.transport.metro = !M.transport.metro; } },
-  { id: 'transport.fill', args: { on: 'bool' }, label: 'FILL', icon: 'fill', on: () => !!M.fill, tip: 'Hold to play the fill steps', gen: (c, r) => ({ on: r() < 0.5 }), run: (c, a) => { M.fill = !!a.on; } },
+  
+  
+  
+  
+  
   // files
-  { id: 'menu.song', args: { open: 'fn?' }, label: 'SONGS', icon: 'pFiles', tip: 'New, open, save as, export, import', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  
   { id: 'file.save', args: {}, label: 'SAVE', icon: 'save', tip: 'Save the song to the disk box', gen: () => ({}), run: () => V.saveSong() },
   { id: 'file.saveAs', args: {}, label: 'SAVE AS…', icon: 'save', tip: 'Save the song under a new name', prompt: { title: 'SAVE AS', text: 'A name for the song:', value: c => c.s.name, max: 20 }, gen: (c, r) => ({ value: 'COPY ' + Math.floor(r() * 9) }),
     run: (c, a) => { Doc.dispatch([O.set(['name'], a.value)], { label: 'RENAME' }); return V.saveSong(a.value); } },
-  { id: 'file.rename', args: {}, label: 'RENAME…', icon: 'rename', tip: 'Rename the song', prompt: { title: 'RENAME SONG', text: "The song's name:", value: c => c.s.name, max: 20 }, gen: (c, r) => ({ value: 'NAME ' + Math.floor(r() * 9) }), run: (c, a) => [O.set(['name'], a.value)] },
+  
   { id: 'file.new', args: {}, label: 'NEW SONG…', icon: 'newdoc', tip: 'Start a song: the EMPTY SONG disk, first in the disk box', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 1; } },
   { id: 'file.open', args: {}, label: 'OPEN…', icon: 'open', tip: 'Open a song you saved, or a demo', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 1; } },
-  { id: 'file.export', args: {}, label: 'EXPORT PNG', icon: 'export', tip: 'Export the song as a floppy PNG', gen: () => ({}), run: () => V.exportSong() },
+  
   { id: 'file.import', args: {}, label: 'IMPORT…', icon: 'import', tip: 'Open a floppy PNG or a song file', gen: () => ({}), run: () => V.importSong() },
   { id: 'app.about', args: {}, label: 'ABOUT', icon: 'star', tip: 'Keys and credits', gen: () => ({}), run: () => { V.about(); } },
   // the start-up screen (ui/os/hires/boot.js): FULL, SHORT (no memory test) or OFF, from the next start; each press the next
@@ -91,49 +51,22 @@ C.defs('global', [
     gen: (c, r) => (r() < 0.5 ? {} : { value: BS.MODES[Math.floor(r() * 3)] }),
     run: (c, a) => { const m = BS.MODES.includes(a.value) ? a.value : BS.MODES[(BS.MODES.indexOf(BS.mode()) + 1) % 3]; BS.setMode(m); Host.say('Start-up screen: ' + BS.NAMES[m] + ', from the next start'); } },
   // tracks
-  { id: 'track.select', args: { t: 'int' }, label: 'SELECT TRACK', icon: 'hand', tip: (c, a) => 'Edit ' + (c.s.tracks[a.t] || c.tr).name, gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), requires: ['track.at'], run: (c, a) => { V.selectTrack(a.t); } },
-  { id: 'track.mute', args: { t: 'int' }, label: 'MUTE', icon: 'mute', on: (c, a) => !!(c.s.tracks[a.t] || {}).mute, tip: (c, a) => 'Mute ' + (c.s.tracks[a.t] || c.tr).name, requires: ['track.at'], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'mute'], c.s.tracks[a.t].mute ? 0 : 1)] },
-  { id: 'track.solo', args: { t: 'int' }, label: 'SOLO', icon: 'solo', on: (c, a) => !!(c.s.tracks[a.t] || {}).solo, tip: (c, a) => 'Solo ' + (c.s.tracks[a.t] || c.tr).name, requires: ['track.at'], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'solo'], c.s.tracks[a.t].solo ? 0 : 1)] },
-  { id: 'pad.mute', args: { pad: 'int', t: 'int' }, label: 'MUTE A PAD', icon: 'padmute', on: (c, a) => V.padBit(c.s.tracks[a.t], 'padMute', a.pad), requires: ['pad'], writes: ['tracks.*.padMute'], needs: padNeeds, gen: padGen, run: (c, a) => padFlip(c, a, 'padMute'),
-    tip: (c, a) => (V.padBit(c.s.tracks[a.t], 'padMute', a.pad) ? 'Play ' : 'Mute ') + V.padName(c.s.tracks[a.t], a.pad) + ' of ' + (c.s.tracks[a.t] || c.tr).name + ' now' },
-  { id: 'pad.solo', args: { pad: 'int', t: 'int' }, label: 'SOLO A PAD', icon: 'solo', on: (c, a) => V.padBit(c.s.tracks[a.t], 'padSolo', a.pad), requires: ['pad'], writes: ['tracks.*.padSolo'], needs: padNeeds, gen: padGen, run: (c, a) => padFlip(c, a, 'padSolo'),
-    tip: (c, a) => V.padBit(c.s.tracks[a.t], 'padSolo', a.pad) ? 'Stop soloing ' + V.padName(c.s.tracks[a.t], a.pad) : 'Play only the soloed pads, ' + V.padName(c.s.tracks[a.t], a.pad) + ' with them' },
-  { id: 'menu.pads', args: { open: 'fn?', t: 'int?' }, label: 'PADS', icon: 'mDRUMS', tip: 'Mute or solo the pads of this drum track', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'track.follow', args: { t: 'int', value: 'int' }, label: 'FOLLOW THE CHORDS', icon: 'follow', when: (c, a) => !!c.s.tracks[a.t] && c.s.tracks[a.t].mode !== 3 && a.value >= 0 && a.value < 4, on: (c, a) => !!c.s.tracks[a.t] && (c.s.tracks[a.t].follow || 'DEGREE') !== 'OFF',
-    tip: (c, a) => a.value != null ? FOLLOW_TIP[a.value] : 'Follow the chords: ' + ((c.s.tracks[a.t] || c.tr).follow || 'DEGREE'),
-    gen: (c, r) => { const ts = c.s.tracks.map((t, i) => t.mode !== 3 ? i : -1).filter(i => i >= 0); return ts.length ? { t: ts[Math.floor(r() * ts.length)], value: Math.floor(r() * 4) } : null; },
-    run: (c, a) => { const v = FOLLOWS[a.value]; return (c.s.tracks[a.t].follow || 'DEGREE') === v ? [] : [O.set(['tracks', a.t, 'follow'], v)]; } },
-  { id: 'menu.follow', args: { open: 'fn?' }, label: 'FOLLOW', icon: 'follow', tip: 'How this track follows the chords', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'follow.adopt', args: { t: 'int?' }, label: (c, a) => a.t == null ? 'MAKE THE TRACKS FOLLOW' : 'FOLLOW, KEEPING THE SOUND', icon: 'follow',
-    when: (c, a) => !!M.call && (a.t == null ? V.unfollowing(c.s).length > 0 : !!c.s.tracks[a.t] && c.s.tracks[a.t].mode !== 3 && (c.s.tracks[a.t].follow || 'DEGREE') === 'OFF'),
-    tip: (c, a) => a.t == null ? 'Make every pitched track follow the chords, sounding as now' : 'Make ' + (c.s.tracks[a.t] || c.tr).name + ' follow the chords, sounding as now',
-    gen: (c, r) => { const u = V.unfollowing(c.s); return !u.length ? null : r() < 0.5 ? {} : { t: u[Math.floor(r() * u.length)] }; },
-    run: (c, a) => Promise.resolve(M.call('adoptFollow', JSON.stringify(c.s))).then(out => {
-      if (typeof out === 'string') { try { out = JSON.parse(out); } catch (e) { out = null; } }
-      const ops = out && out.tracks ? adoptOps(M.song, out, a.t) : [];
-      const now = new Set(ops.filter(o => o.path.length === 3 && o.path[2] === 'follow').map(o => o.path[1])), want = a.t == null ? V.unfollowing(M.song) : [a.t];
-      const left = want.filter(i => !now.has(i)).map(i => M.song.tracks[i].name);
-      const who = names => names.length > 2 ? names.length + ' tracks' : names.join(', '); // (a status line stays short)
-      Host.say(now.size ? who([...now].map(i => M.song.tracks[i].name)) + ' now follow' + (now.size === 1 ? 's' : '') + ' the chords' + (left.length ? '. ' + who(left) + ' cannot' : '') : left.length ? who(left) + ' cannot follow without changing. Set FOLLOW by hand' : 'Nothing to change');
-      return ops;
-    }) },
-  { id: 'track.rename', args: { t: 'int' }, label: 'RENAME TRACK', icon: 'rename', tip: 'Rename the track', requires: ['track.at'], prompt: { title: 'RENAME TRACK', text: "The track's name:", value: (c, a) => c.s.tracks[a.t].name, max: 10 },
-    gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length), value: 'T' + Math.floor(r() * 99) }), run: (c, a) => [O.set(['tracks', a.t, 'name'], String(a.value).slice(0, 10))] },
-  { id: 'menu.addTrack', args: { open: 'fn?' }, whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: 'ADD TRACK', short: 'TRACK', icon: 'plus', requires: ['tracks.room'], tip: c => c.s.tracks.length < V.maxTracks() ? 'Add a POLY, MONO or DRUM track, or one from a preset' : 'Eight tracks is the most', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'track.add', args: { mode: 'int' }, whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: (c, a) => ['POLY', 'MONO', '', 'DRUM'][a.mode || 0] + ' TRACK', icon: (c, a) => ['mPOLY', 'mMONO', 'mMONO', 'mDRUMS'][a.mode || 0], requires: ['tracks.room'],
-    tip: (c, a) => ['Chords and pads, up to eight voices', 'One note at a time, with glide', '', 'Eight drum pads'][a.mode || 0], gen: (c, r) => ({ mode: [0, 1, 3][Math.floor(r() * 3)] }),
-    run: (c, a) => { const n = c.s.tracks.length + 1; V.addTrack({ name: ['POLY ', 'MONO ', '', 'DRUMS '][a.mode || 0] + n, mode: a.mode || 0 }); } },
-  { id: 'track.addPreset', args: { kind: 'str', name: 'str' }, whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: (c, a) => a.name || 'FROM A PRESET', icon: (c, a) => a.kind === 'kit' ? 'mDRUMS' : 'mPOLY', requires: ['tracks.room'], tip: (c, a) => 'A track playing ' + (a.name || 'a preset'),
-    gen: (c, r) => { const k = (L.presets.kits || []).filter(p => p.kit); return k.length ? { kind: 'kit', name: k[Math.floor(r() * k.length)].name } : null; },
-    run: (c, a) => {
-      const all = a.kind === 'kit' ? (L.presets.kits || []) : (L.presets.patches || []), p = all.find(q => q.name === a.name); if (!p) return;
-      if (a.kind === 'kit') V.addTrack({ name: p.name.slice(0, 10), mode: 3, kit: p.kit.map((q, k) => M.patch(Object.assign({ note: 36 + k }, V.clone(q)))) });
-      else { const mono = /BASS|LEAD/.test(p.cat); V.addTrack({ name: p.name.slice(0, 10), mode: mono ? 1 : 0, patch: L.patchFrom(p) }); }
-    } },
-  { id: 'track.dup', args: {}, whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: 'DUPLICATE TRACK', icon: 'dup', requires: ['tracks.room'], tip: 'Duplicate the selected track', gen: () => ({}), run: c => { V.dupTrack(c.t); } },
-  { id: 'track.remove', args: {}, whyNot: 'A song keeps at least one track', label: 'REMOVE TRACK', icon: 'trash', requires: ['tracks.more'], tip: 'Remove the selected track', gen: () => ({}), run: c => { V.removeTrack(c.t); } },
-  { id: 'track.move', args: { from: 'int', to: 'int' }, label: 'MOVE TRACK', icon: 'hand', tip: 'Reorder the tracks', when: (c, a) => a.from !== a.to && !!c.s.tracks[a.from] && !!c.s.tracks[a.to],
-    gen: (c, r) => c.s.tracks.length > 1 ? { from: Math.floor(r() * c.s.tracks.length), to: Math.floor(r() * c.s.tracks.length) } : null, run: (c, a) => { V.moveTrack(a.from, a.to); } },
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   // the keys
   { id: 'keys.octDown', args: {}, label: 'OCTAVE DOWN', icon: 'left', keys: ['z'], tip: 'Keyboard down an octave', gen: () => ({}), run: () => { U.oct = Math.max(-3, U.oct - 1); } },
   { id: 'keys.octUp', args: {}, label: 'OCTAVE UP', icon: 'right', keys: ['x'], tip: 'Keyboard up an octave', gen: () => ({}), run: () => { U.oct = Math.min(3, U.oct + 1); } },
@@ -146,7 +79,7 @@ C.defs('global', [
     tip: (c, a) => { const pk = V.presetPicker(a), it = pk.items.find(i => i.name === a.name); return it && it.rec && it.rec.about ? it.rec.about : it ? 'Load ' + it.name + (it.cat ? ' (' + it.cat + ')' : '') + ' into ' + ({ kit: 'the kit', pad: 'pad ' + ((a.pad != null ? a.pad : U.pad) + 1), patch: 'the sound', insert: 'insert slot ' + ((a.slot || 0) + 1), fx: 'effect slot ' + 'ABC'[a.slot || 0], mangles: 'the mangles', grooves: 'the pattern' })[pk.for] : 'Load a preset'; }, // a preset with a note (its about: spec 37.1) says that instead
     gen: (c, r) => { const fors = (c.drum ? ['kit', 'pad'] : ['patch']).concat(['insert', 'fx', 'mangles', 'grooves']), f = fors[Math.floor(r() * fors.length)], cx = { for: f, slot: f === 'fx' ? Math.floor(r() * 3) : 0, pad: f === 'pad' ? Math.floor(r() * 8) : undefined }, it = V.presetPicker(cx).items; return it.length ? Object.assign(cx, { name: it[Math.floor(r() * it.length)].name }) : null; },
     run: (c, a) => { const it = V.presetPicker(a).items.find(i => i.name === a.name); if (!it) return []; Host.say('Loaded ' + it.name); return V.presetOps(a, it.rec); } },
-  { id: 'keys.modwheel', args: { value: 'num' }, label: 'MOD WHEEL', noIcon: 'a wheel', tip: 'Mod wheel, a source in the mod matrix', gen: (c, r) => ({ value: r() }), run: (c, a) => { M.modWheel = Host.clamp(a.value, 0, 1); } },
+  
 ]);
 // a command a page: the tabs
 const pageCmds = () => V.pages.forEach(p => { if (!C.get('go.' + p.key)) C.def({ id: 'go.' + p.key, args: {}, scope: 'global', label: p.name, icon: p.icon, tip: () => V.pageWhy(p.key) || p.tip, gen: () => ({}),
@@ -192,7 +125,6 @@ function frontPanel() {
     const mx = W - 6 - 10; K.meterLR(mx, y, 10, h, M.masterLR, { up: true, segs: 8 });
     K.region(mx, y, 10, h, { id: 't.meter', tip: 'Output level, left and right' }); }
 }
-V.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }, { sep: true }, { cmd: 'view.lores', args: { on: 1 } }, { cmd: 'machine.expanded' }, { cmd: 'setup.boot' }];
 
 // ======================================================================= row two: the song, and the page tabs
 function tabRow() {
@@ -276,15 +208,6 @@ V.trackTools = (x, y, h, ink = 'g11') => {
   K.button('trk.del', x + 98, y, 26, h, { cmd: 'track.remove', label: '' });
   K.label('trk.count', x + 128, y + h / 2, 34, n + '/' + maxT, ink, 'small', 'right');
 };
-V.addTrackItems = () => {
-  const items = /** @type {any[]} */ ([{ cmd: 'track.add', args: { mode: 0 } }, { cmd: 'track.add', args: { mode: 1 } }, { cmd: 'track.add', args: { mode: 3 } }]);
-  const kits = (L.presets.kits || []).filter(k => k.kit), pats = (L.presets.patches || []).filter(p => p.patch);
-  if (kits.length || pats.length) items.push({ sep: true, label: 'FROM A PRESET' });
-  for (const k of kits.slice(0, 8)) items.push({ cmd: 'track.addPreset', args: { kind: 'kit', name: k.name }, hint: 'KIT' });
-  const cats = {}; for (const p of pats) (cats[p.cat] = cats[p.cat] || []).push(p);
-  for (const c of Object.keys(cats).filter(c => !/DRUM|PERC/.test(c)).slice(0, 12)) items.push({ cmd: 'track.addPreset', args: { kind: 'patch', name: cats[c][0].name }, hint: c });
-  return items;
-};
 
 // ======================================================================= the keyboard
 function keyboard() {
@@ -357,26 +280,10 @@ V.saveSong = async (name) => {
   try { const png = await L.songPNG(); const ok = await L.api('saveSong', name, P.toB64(png)); Host.say(ok === false ? "Couldn't save " + name : 'Saved ' + name); V.filesDirty = true; return png; }
   catch (e) { Host.say("Couldn't save: " + e.message); return null; }
 };
-// The floppy, out: through the claude.ai downloads capability when the page is an artifact (its sandbox refuses a
-// download a page starts), else the backend's exportFile (the plugin's save dialog; a browser's download). The
-// capability is asked for at once, inside the click, before anything is awaited.
-V.exportSong = () => {
-  const cap = L.downloadsCapability();
-  return (async () => {
-    try {
-      const png = await L.songPNG(), name = (M.song.name || 'SONG').replace(/[^\w -]/g, '').trim() + '.png';
-      const r = await L.exportFile(name, png, 'image/png', cap);
-      if (r.ok) Host.say('Exported ' + (r.where || name));
-      else Host.say(r.cancelled ? 'Export cancelled' : "Couldn't export: " + (r.error || 'the file was not written'));
-      return png;
-    } catch (e) { Host.say("Couldn't export: " + e.message); return null; }
-  })();
-};
 
 // ======================================================================= the frame
 let lastFrame = 0;
-V.errors = [];
-const LEGACY = {}; // pages not yet converted to commands: none (the lint fails on a legacy region)
+ // pages not yet converted to commands: none (the lint fails on a legacy region)
 function draw() {
   K.hits = []; K.panels = []; K.bars = []; K.transient = null;
   if (BS && BS.draw()) return; // the start-up screen, while the machine starts (ui/os/hires/boot.js)
@@ -415,9 +322,6 @@ function draw() {
   K.drawCursor();
 }
 V.draw = () => { draw(); textFocus(); };
-// MEMORY's CPU, the screen's side (the page's main thread): its frames, how long each took to draw (the VSE-88's part
-// apart), summed and published once a second as V.perf.last
-V.perf = { t0: 0, frames: 0, draw: 0, vid: 0, peak: 0, last: null };
 function frame(t) {
   requestAnimationFrame(frame);
   if (BS) BS.ownLoop = false; // (the start-up screen drew its own frames until now)
@@ -480,20 +384,12 @@ V.textFocus = textFocus;
 
 // ======================================================================= the mouse and the keys
 const pos = e => { const r = cv.getBoundingClientRect(), w = G.W, h = G.H; return { x: (e.clientX - r.left) * w / (r.width || w), y: (e.clientY - r.top) * h / (r.height || h) }; }; // (in the mode's logical pixels)
-// ======================================================================= pinching
-// The browser's own zoom is off: iOS ignores user-scalable=no, and once it had zoomed in the screen took every touch,
-// so nothing could zoom back out. Two fingers on the screen zoom it here instead: from fitting the window (never
-// smaller) to four times, about the fingers, and move it; brought back near fitting it snaps to fit. HI-RES only
-// (LO-RES fills the phone). While two fingers are down, and until both are up, the fingers press nothing.
-const Z = { s: 1, x: 0, y: 0, t: new Map(), g: null, lock: false };
-V.zoom = Z;
 const zApply = () => {
   if (Z.s <= 1.0001) { Z.s = 1; Z.x = 0; Z.y = 0; }
   cv.style.transformOrigin = '0 0';
   cv.style.transform = Z.s === 1 ? '' : 'translate(' + Z.x + 'px, ' + Z.y + 'px) scale(' + Z.s + ')';
 };
 Z.reset = () => { Z.s = 1; Z.g = null; zApply(); G.resize(); };
-const zTwo = () => { const [a, b] = [...Z.t.values()]; return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }; };
 cv.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'touch') return;
   const Doc = window.S88Doc;
@@ -528,12 +424,9 @@ const zUp = e => {
 };
 cv.addEventListener('pointerup', zUp);
 cv.addEventListener('pointercancel', zUp);
-const zBusy = e => Z.lock && e.pointerType === 'touch';
 // (Safari's own pinch, wherever it starts: off)
 if (typeof document !== 'undefined' && document.addEventListener) for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, e => e.preventDefault(), { passive: false });
 { const set0 = G.setMode; G.setMode = m => { if (m === 'lores' && Z.s !== 1) { Z.s = 1; zApply(); } return set0(m); }; }
-// one finger at a time: a second one on the glass (a thumb resting, a two-finger touch) is not a second pointer here
-const second = e => e.isPrimary === false && e.pointerType !== 'mouse';
 cv.addEventListener('pointerdown', e => {
   if (second(e) || zBusy(e)) { if (e.preventDefault) e.preventDefault(); return; }
   if (M.started && !M.started() && M.start) M.start();
@@ -574,13 +467,7 @@ window.addEventListener('resize', () => G.resize());
 
 // ======================================================================= starting up
 const fromHash = () => { const m = /^#([a-z]+)(\d+)?$/i.exec((typeof location !== 'undefined' && location.hash) || ''); if (!m) return; const key = m[1].toLowerCase(); if (V.page(key)) V.go(key); if (m[2] && M.song) U.track = Host.clamp(+m[2] - 1, 0, M.song.tracks.length - 1); };
-// the engine's edits come in as ops: host automation, the pattern playing, recorded notes, slices to a kit
-M.onEngineOps = (ops, label) => Doc.fromEngine(ops, label);
-M.onEngineSong = (song, label) => Doc.engineSong(song, label);
-M.onSongChanged = () => {};
-// Each step is written to the start-up log (ui/model.js, S88Boot) as it happens: the start-up screen shows it
-const Bt = window.S88Boot;
-const GUARD_MS = 20000; // the engine and the library: if they take longer, the screen starts without them and says so
+ // the engine and the library: if they take longer, the screen starts without them and says so
 V.ready = (async () => {
   // the engine and the library: if they fail, or take more than 20 s, the screen still starts and says why
   const why = e => {

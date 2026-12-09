@@ -150,7 +150,8 @@
     "vid.js",
     "blocks.js",
     "budget.js",
-    "cube.js"
+    "cube.js",
+    "shell.js"
    ]
   },
   {

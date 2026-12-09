@@ -284,7 +284,7 @@ function source(x, y, w, h, s) {
     K.region(x + 8, ry, w - 16, eh, { id: 'vid.envCurve', cmd: 'vid.env', args: { ch: i }, tip: env.on ? 'Its envelope. Drag its three handles, or set the fields below' : 'The envelope is off: the channel shows all the time' });
     // (43.16) its handles, dragged: the peak (ATTACK), the knee (DECAY across, SUSTAIN up), the end (RELEASE). The
     // frames a pixel is set when the drag starts, so the curve does not run away under the pointer as it rescales
-    if (env.on) [['vid.envA', pts[1], 'ATTACK: drag it sideways'], ['vid.envK', pts[2], 'DECAY sideways, SUSTAIN up and down'], ['vid.envR', pts[4], 'RELEASE: drag it sideways']].forEach(([id, p, tip]) => {
+    if (env.on) [['vid.envA', pts[1], 'Drag sideways: the frames from a note to its peak'], ['vid.envK', pts[2], 'DECAY sideways, SUSTAIN up and down'], ['vid.envR', pts[4], 'Drag sideways: the frames from the note\'s end to nothing']].forEach(([id, p, tip]) => {
       const hot = K.isDrag(id) || K.isHover(id);
       G.fill(p[0] - 3, p[1] - 3, 7, 7, hot ? 'amber' : CHCOL[i]); G.frame(p[0] - 3, p[1] - 3, 7, 7, 'black');
       K.region(p[0] - 6, p[1] - 6, 13, 13, { id, cmd: id === 'vid.envK' ? 'vid.d' : id === 'vid.envA' ? 'vid.a' : 'vid.r', args: { ch: i }, tip, cursor: 'hand', cursorDrag: 'grabbing',
