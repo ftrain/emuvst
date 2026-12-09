@@ -1,0 +1,183 @@
+// STELLATE 88 core: PERFORM, the moves and REMIX (docs/STELLATE88.md 15 and 26) (spec 48): the page's logic and commands, no drawing. Moved from os/hires/pages/v-perform.js, which draws them.
+(function () {
+'use strict';
+const Host = window.S88Host;
+const M = window.S88;
+const D = window.S88D;
+const L = window.S88L;
+const U = window.S88State.U;
+const C = window.S88C;
+const O = window.S88Ops;
+const E = window.S88Edits;
+const clamp = Host.clamp;
+const A = window.S88App;
+const rnd = (r, n) => Math.floor(r() * n);
+// the controls: k (the perform id, M.paramIndex's key), the lane they write (M.LANES' id), a short name for a narrow
+// bar; mid: zero (or flat) in the middle. EQ (14.1): track.eq's fields, 0..127, 64 flat; a host parameter if the engine
+// has one (M.paramIndex), else the song is written (the engine reads it with the song)
+const PERF = [
+  { k: 'LEVEL', name: 'LEVEL', short: 'LEV', lane: 'LEVEL', tip: 'level', min: 0, max: 100, def: 80 },
+  { k: 'PAN', name: 'PAN', short: 'PAN', lane: 'PAN', tip: 'pan, left to right', min: -100, max: 100, def: 0, mid: 1 },
+  { k: 'CUTOFF', name: 'CUTOFF', short: 'CUT', lane: 'CUTOFF', tip: 'filter cutoff', min: 0, max: 127, def: 110 },
+  { k: 'RES', name: 'RESO', short: 'RES', lane: 'RESONANCE', tip: 'filter resonance', min: 0, max: 100, def: 10 },
+  { k: 'DRIVE', name: 'DRIVE', short: 'DRV', lane: 'DRIVE', tip: 'drive', min: 0, max: 100, def: 0 },
+  { k: 'ENV', name: 'ENV', short: 'ENV', lane: 'ENV', tip: 'filter envelope amount', min: -100, max: 100, def: 0, mid: 1 },
+  { k: 'DECAY', name: 'DECAY', short: 'DCY', lane: 'DECAY', tip: 'decay, shorter or longer notes', min: 0, max: 100, def: 50 },
+  { k: 'AGE', name: 'AGE', short: 'AGE', lane: 'AGE', tip: 'age, drift and wobble', min: 0, max: 100, def: 0 },
+  { k: 'SENDA', name: 'SEND A', short: 'A', lane: 'SEND A', tip: 'send to effect A', min: 0, max: 100, def: 0 },
+  { k: 'SENDB', name: 'SEND B', short: 'B', lane: 'SEND B', tip: 'send to effect B', min: 0, max: 100, def: 0 },
+  { k: 'SENDC', name: 'SEND C', short: 'C', lane: 'SEND C', tip: 'send to effect C', min: 0, max: 100, def: 0 },
+  { k: 'EQLO', name: 'EQ LOW', short: 'LO', lane: 'EQ LOW', eq: 'low', tip: 'EQ low shelf, 64 is flat', mid: 1 },
+  { k: 'EQMID', name: 'EQ MID', short: 'MID', lane: 'EQ MID', eq: 'mid', tip: 'EQ mid, 64 is flat', mid: 1 },
+  { k: 'EQMIDF', name: 'MID FREQ', short: 'MF', lane: 'EQ MID FREQ', eq: 'midF', tip: 'EQ mid frequency, 200 Hz to 8 kHz' },
+  { k: 'EQHI', name: 'EQ HIGH', short: 'HI', lane: 'EQ HIGH', eq: 'high', tip: 'EQ high shelf, 64 is flat', mid: 1 },
+];
+// track.eq's defaults (14.1), each 0..127: gains 64 (0 dB); lowF 100 Hz of 20..500, midF 1 kHz of 200..8k, midQ 1 of
+// 0.3..6, highF 8 kHz of 1.5k..16k, on log scales
+const logPos = (v, a, b) => Math.round(Math.log(v / a) / Math.log(b / a) * 127);
+const EQ_DEF = M.EQ_DEFAULTS ? M.EQ_DEFAULTS() : { on: 1, low: 64, lowF: logPos(100, 20, 500), mid: 64, midF: logPos(1000, 200, 8000), midQ: logPos(1, 0.3, 6), high: 64, highF: logPos(8000, 1500, 16000) };
+ // (model.js's: the scales are there, M.eqLowHz ...)
+A.EQ_DEF = EQ_DEF;
+PERF.forEach(P => { if (P.eq) Object.assign(P, { min: 0, max: 127, def: EQ_DEF[P.eq] }); });
+A.PERF = PERF;
+// which bars a PERFORM row shows (14.3)
+const SETS = [['TONE', ['CUTOFF', 'RES', 'DRIVE', 'ENV', 'DECAY'], 'Cutoff, resonance, drive, envelope, decay'], ['MIX', ['LEVEL', 'PAN', 'SENDA', 'SENDB', 'SENDC'], 'Level, pan, sends'],
+  ['EQ', ['EQLO', 'EQMID', 'EQMIDF', 'EQHI'], 'Low, mid, mid frequency, high'], ['ALL', PERF.map(P => P.k), 'Every control']];
+A.PERF_SETS = SETS;
+const MASTER = [{ k: 'MASTER', name: 'OUT', col: 'g3' }, { k: 'RETURNA', name: 'RET A', col: 't3' }, { k: 'RETURNB', name: 'RET B', col: 't5' }, { k: 'RETURNC', name: 'RET C', col: 't6' }];
+// the REMIX modes: [name, icon, colour, what it does]; lengths in bars
+const REMIX = [['STUTTER', 'stutter', 't0', 'Repeats a slice, faster and faster'], ['SLOWDOWN', 'smooth', 't4', 'Tape stop'], ['SPEED UP', 'jump', 't1', 'Tape start'],
+  ['HALF TIME', 'down', 't5', 'Half speed, in time'], ['DOUBLE TIME', 'up', 't2', 'Double speed, in time'], ['REVERSE', 'left', 't6', 'Plays backwards'], ['SHUFFLE', 'random', 't3', 'Reorders the slices of the bar'],
+  ['SCRATCH', 'slide', 't7', 'Scratches back and forth'], ['GATE', 'steps', 't3', 'A rhythmic gate'], ['BUILD', 'stairs', 't1', 'Rolls that tighten towards the drop'], ['ECHO OUT', 'loop', 't4', 'Echoes out'],
+  ['FILTER DROP', 'fold', 't5', 'Closes the filter, opens it on the one'], ['PICKUP', 'loop', 't6', 'Echoes the last 1/16 of the bar, then plays on'], ['AUTO REMIX', 'dice', 'plus', 'A different remix each bar, from the seed'],
+  ['CHOPPER', 'steps', 't0', 'Chops the mix on the grid: gaps, repeats, reversed and pitched pieces'], ['SPLICER', 'random', 't2', 'Records a bar, then plays it back spliced: an EDIT, or by the seed']];
+const SLICES = ['SHRINK', '1/4', '1/8', '1/16', '1/32'];
+const LENS = ['1/4', '1/2', '1', '2', '4', '8'], LEN_BARS = [0.25, 0.5, 1, 2, 4, 8];
+const RX = () => U.perform.remix;
+function remixStop() { const x = RX(); x.mode = null; L.api('remixStop'); L.api('stutter', false, 2, x.mix); }
+ // a track's column: the width it has with sixteen tracks, always
+const paramIndex = (t, k) => M.paramIndex ? M.paramIndex(t, k) : D.TRACK_PARAMS.includes(k) ? D.param(t, k) : -1;
+const masterIndex = k => M.paramIndex ? M.paramIndex(-1, k) : D.MASTER_PARAMS[k];
+const smoothNow = () => (M.song.perform && M.song.perform.smooth) || 'STEP';
+// where a host parameter is in the song
+const pathOf = i => { const q = M.PARAMS[i]; return (q.track != null ? ['tracks', q.track] : []).concat(q.at); };
+// a control of a track: where it lives, its range, its host parameter (or -1) and its key in the gestures' state
+function ctl(t, k) {
+  const P = PERF.find(p => p.k === k); if (!P || !M.song.tracks[t]) return null;
+  const i = paramIndex(t, k);
+  if (i >= 0 && M.PARAMS[i]) { const q = M.PARAMS[i]; return { P, t, i, key: i, path: pathOf(i), min: q.min, max: q.max, def: q.def }; }
+  if (P.eq) return { P, t, i: -1, key: 't' + t + P.k, path: ['tracks', t, 'eq', P.eq], min: 0, max: 127, def: P.def };
+  return null;
+}
+const ctlMaster = k => { const i = masterIndex(k), q = M.PARAMS[i]; return q ? { P: { k, lane: null }, t: null, i, key: i, path: pathOf(i), min: q.min, max: q.max, def: q.def } : null; };
+A.perfCtl = ctl;
+const valueOf = c => { const v = O.get(M.song, c.path); return v == null ? c.def : v; };
+A.perfValue = (t, k) => { const c = ctl(t, k); return c ? valueOf(c) : 0; };
+// writing a value: a strip without an EQ yet gets one (flat, then this)
+function setOps(c, v) {
+  const parent = c.path.slice(0, -1);
+  if (parent[parent.length - 1] === 'eq' && O.get(M.song, parent) == null) return [O.set(parent, Object.assign({}, EQ_DEF, { [c.path[c.path.length - 1]]: v }))];
+  return [O.set(c.path, v)];
+}
+// a gesture (song version 3): the motion is captured over the time you move it. RECORD on (option flips it for one
+// gesture): what it is heard as (below) is written, a value a step, into the track's current pattern as a lane of
+// that destination, with the play mode (ONCE, LOOP, PING-PONG). RECORD off: ONCE ramps from where it was to where you
+// let go over the SMOOTH length, in musical time (the engine's ramp); LOOP and PING-PONG play the motion, one pass as
+// long as SMOOTH says. A control without a host parameter is written as you move it
+const PLAYS = ['ONCE', 'LOOP', 'PINGPONG'];
+const stepMs = () => 60000 / (M.song.bpm || 120) / 4;
+// SMOOTH as a length in steps (the engine's SMOOTH_STEPS): JUMP at once, STEP to the next step, 1/4 a beat, then bars
+const SMOOTH_STEPS = { JUMP: 0, STEP: 1, '1/4': 4, '1/2': 8, '1 BAR': 16, '2 BARS': 32, '4 BARS': 64, '8 BARS': 128 };
+A.SMOOTH_STEPS = SMOOTH_STEPS;
+// what a gesture is heard as, [ms, value] points: ONCE, a ramp from where it was to where you let go over the SMOOTH
+// length; LOOP and PING-PONG, the motion's shape with one pass stretched to the SMOOTH length (its own length for JUMP
+// and STEP). RECORD writes this into the lane, so the lane plays what you heard.
+function heard(mo, to, sm, play) {
+  const n = SMOOTH_STEPS[sm] != null ? SMOOTH_STEPS[sm] : 1, ms = stepMs();
+  if (play === 'ONCE' || mo.pts.length < 2) return n <= 0 ? [[0, to]] : [[0, mo.from], [n * ms, to]];
+  const dur = mo.pts[mo.pts.length - 1][0];
+  if (n < 4 || dur <= 0) return mo.pts.slice();
+  return mo.pts.map(([t, v]) => [Math.round(t / dur * n * ms), v]);
+}
+// the motion as heard, quantised to steps, into the track's current pattern as a lane (from the step it started on);
+// between two points the value is the line between them (a ramp is written as a ramp)
+function recordLane(t, dst, mo, q, play) {
+  const tr = M.song.tracks[t], pi = tr.cur, pat = tr.patterns[pi], len = pat.len, j = pat.lanes.findIndex(l => l.dst === dst);
+  const P0 = mo.pts, dur = P0[P0.length - 1][0], steps = Math.max(1, Math.min(len, Math.round(dur / stepMs()) + 1)), s0 = A.playing() ? mo.step0 % len : 0;
+  const at = tms => { if (tms <= P0[0][0]) return P0[0][1]; for (let k = 1; k < P0.length; ++k) if (tms <= P0[k][0]) { const [a0, v0] = P0[k - 1], [a1, v1] = P0[k]; return a1 > a0 ? v0 + (v1 - v0) * (tms - a0) / (a1 - a0) : v1; } return P0[P0.length - 1][1]; };
+  const vals = j >= 0 ? pat.lanes[j].vals.slice() : Array(len).fill(-1);
+  for (let k = 0; k < steps; ++k) vals[(s0 + k) % len] = clamp(Math.round((at(k * stepMs()) - q.min) / (q.max - q.min) * 127), 0, 127);
+  const P = ['tracks', t, 'patterns', pi, 'lanes'];
+  Host.say('Recorded ' + dst + ' into ' + pat.name);
+  return j >= 0 ? [O.set(P.concat(j, 'vals'), vals), O.set(P.concat(j, 'play'), play)] : [O.insert(P, pat.lanes.length, { dst, vals, play, on: 1 })];
+}
+const okTrack = (c, a) => !!c.s.tracks[a.t];
+// recorded automation: the lanes a perform control writes, in the track's current pattern (what CLEAR takes away)
+const PERF_DSTS = PERF.map(P => P.lane);
+const curPat = (c, t) => { const tr = c.s.tracks[t]; return tr ? tr.patterns[tr.cur] : null; };
+const laneOf = k => (PERF.find(P => P.k === k) || {}).lane;
+const laneIdx = (c, t, k) => { const pat = curPat(c, t), d = laneOf(k); return pat && d ? pat.lanes.findIndex(l => l.dst === d) : -1; };
+const perfLanes = (c, t) => { const pat = curPat(c, t); return pat ? pat.lanes.map((l, j) => PERF_DSTS.includes(l.dst) ? j : -1).filter(j => j >= 0) : []; };
+A.perfLanes = t => perfLanes(C.ctx(), t);
+const lanesPath = (c, t) => ['tracks', t, 'patterns', c.s.tracks[t].cur, 'lanes'];
+const stopMotion = key => { if (M.motionStop && typeof key === 'number') M.motionStop(key); if (key === -1) Object.keys(U.perform.targets).forEach(k => delete U.perform.targets[k]); else delete U.perform.targets[key]; U.perform.motion = null; };
+const withLane = (c, r) => { const all = /** @type {any[]} */ ([]); c.s.tracks.forEach((t, i) => PERF.forEach(P => { if (laneIdx(c, i, P.k) >= 0) all.push({ t: i, k: P.k }); })); return all.length ? all[rnd(r, all.length)] : null; };
+const eqOf = t => Object.assign({}, EQ_DEF, (M.song.tracks[t] || {}).eq || {});
+const setOf = () => SETS[clamp(U.perform.set | 0, 0, SETS.length - 1)];
+C.def({ id: 'track.eqOn', args: { t: 'int' }, label: 'EQ ON', short: 'EQ', icon: 'power', when: (c, a) => okTrack(c, a), on: (c, a) => okTrack(c, a) && eqOf(a.t).on !== 0,
+  tip: (c, a) => (c.s.tracks[a.t] || c.tr).name + "'s EQ on or off", gen: (c, r) => ({ t: rnd(r, c.s.tracks.length) }),
+  run: (c, a) => { const eq = c.s.tracks[a.t].eq; return eq ? [O.set(['tracks', a.t, 'eq', 'on'], eq.on === 0 ? 1 : 0)] : [O.set(['tracks', a.t, 'eq'], Object.assign({}, EQ_DEF, { on: 0 }))]; } });
+C.defs('arrange', [
+  { id: 'perform.set', args: { v: 'int' }, label: 'WHICH CONTROLS', noIcon: 'its label', short: (c, a) => (SETS[a.v] || SETS[0])[0], on: (c, a) => (U.perform.set | 0) === a.v, tip: (c, a) => (SETS[a.v] || SETS[0])[2], gen: (c, r) => ({ v: rnd(r, SETS.length) }), run: (c, a) => { U.perform.set = clamp(a.v | 0, 0, SETS.length - 1); U.perform.slide = 0; } },
+  { id: 'perform.slide', args: { by: 'int' }, whyNot: () => (U.perform.set | 0) !== 3 ? 'Only ALL has more controls than a row shows' : 'No more controls that way', label: 'MORE CONTROLS', icon: (c, a) => a.by < 0 ? 'left' : 'right', when: (c, a) => (U.perform.set | 0) === 3 && U.perform.slide + a.by >= 0 && U.perform.slide + a.by <= PERF.length - A.PERF_COLS, tip: (c, a) => a.by < 0 ? 'Controls to the left' : 'Controls to the right', gen: (c, r) => ({ by: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.perform.slide = clamp(U.perform.slide + a.by, 0, Math.max(0, PERF.length - A.PERF_COLS)); } },
+  { id: 'perform.expand', args: { t: 'int' }, label: 'ALL OF A TRACK\'S CONTROLS', icon: (c, a) => U.perform.open === a.t ? 'up' : 'down', requires: ['track.at'], on: (c, a) => U.perform.open === a.t, tip: (c, a) => U.perform.open === a.t ? 'Close the row' : 'Show every control of ' + (c.s.tracks[a.t] || c.tr).name, gen: (c, r) => ({ t: rnd(r, c.s.tracks.length) }), run: (c, a) => { U.perform.open = U.perform.open === a.t ? -1 : a.t; } },
+  { id: 'perform.clearLane', args: { k: 'str', t: 'int' }, whyNot: 'No lane moves this control in this pattern', label: 'CLEAR THIS LANE', icon: 'del', when: (c, a) => laneIdx(c, a.t, a.k) >= 0,
+    tip: (c, a) => { const pat = curPat(c, a.t) || {}; return 'Clear the ' + (laneOf(a.k) || 'control') + ' lane in ' + pat.name + ' and stop it'; },
+    gen: withLane, run: (c, a) => { const cc = ctl(a.t, a.k); if (cc) stopMotion(cc.key); Host.say('Cleared ' + laneOf(a.k) + ' on ' + c.s.tracks[a.t].name); return [O.splice(lanesPath(c, a.t), laneIdx(c, a.t, a.k), 1)]; } },
+  { id: 'perform.clearTrack', args: { t: 'int' }, whyNot: 'The track has no recorded lanes in this pattern', label: "CLEAR THE TRACK'S LANES", icon: 'trash', when: (c, a) => okTrack(c, a) && perfLanes(c, a.t).length > 0,
+    tip: (c, a) => { const t = c.s.tracks[a.t] || c.tr; return 'Clear every recorded lane of ' + t.name + ' in ' + ((curPat(c, a.t) || {}).name || 'this pattern'); },
+    gen: (c, r) => { const ts = c.s.tracks.map((t, i) => i).filter(i => perfLanes(c, i).length); return ts.length ? { t: ts[rnd(r, ts.length)] } : null; },
+    run: (c, a) => { PERF.forEach(P => { const cc = ctl(a.t, P.k); if (cc) stopMotion(cc.key); }); Host.say('Cleared the lanes of ' + c.s.tracks[a.t].name); return perfLanes(c, a.t).reverse().map(j => O.splice(lanesPath(c, a.t), j, 1)); } },
+  { id: 'perform.stop', args: {}, label: 'STOP THE MOTIONS', short: 'STOP', icon: 'stop', tip: 'Stop every moving gesture', gen: () => ({}), run: () => { stopMotion(-1); Host.say('Stopped'); } },
+  { id: 'menu.perfCell', args: { open: 'fn?' }, label: 'THIS CONTROL', icon: 'caret', tip: 'Clear lanes or stop moves', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'perform.hold', args: { v: 'int' }, label: 'HOLD OR LATCH A MOVE', noIcon: 'its label', short: (c, a) => a.v ? 'HOLD' : 'LATCH', on: (c, a) => !!U.perform.hold === !!a.v,
+    tip: (c, a) => a.v ? 'A move springs back when you let go' : 'A move stays where you let go', gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.perform.hold = a.v ? 1 : 0; } },
+  { id: 'perform.smooth', args: { v: 'int' }, label: 'SMOOTHING', noIcon: 'its label', short: (c, a) => D.SMOOTH[a.v], icon: (c, a) => a.v === 0 ? 'jump' : a.v === 1 ? 'stairs' : null, on: (c, a) => smoothNow() === D.SMOOTH[a.v], tip: (c, a) => D.SMOOTH_TIP[a.v],
+    gen: (c, r) => ({ v: rnd(r, D.SMOOTH.length) }), run: (c, a) => smoothNow() === D.SMOOTH[a.v] ? [] : [O.set(['perform', 'smooth'], D.SMOOTH[a.v])] },
+  { id: 'pattern.queue', args: { t: 'int', value: 'int' }, label: 'PLAY A PATTERN', noIcon: 'a choice', when: (c, a) => okTrack(c, a) && !!c.s.tracks[a.t].patterns[a.value], tip: (c, a) => (c.s.tracks[a.t] || c.tr).name + ' pattern, changes at the next bar',
+    gen: (c, r) => { const t = rnd(r, c.s.tracks.length); return { t, value: rnd(r, c.s.tracks[t].patterns.length) }; }, run: (c, a) => { A.transport({ type: 'LAUNCH_PATTERN', t: a.t, p: a.value }); } },
+  { id: 'perform.record', args: {}, label: 'RECORD GESTURES', short: 'RECORD', icon: 'rec', on: () => !!U.perform.record, tip: 'Record moves into the playing pattern as lanes', gen: () => ({}), run: () => { U.perform.record = U.perform.record ? 0 : 1; } },
+  { id: 'perform.play', args: { v: 'int' }, label: 'GESTURES PLAY', noIcon: 'its label', short: (c, a) => ['ONCE', 'LOOP', 'PING-PONG'][a.v], on: (c, a) => U.perform.play === a.v, tip: (c, a) => ['A move plays once and holds', 'A move repeats in time', 'A move plays forward, then back'][a.v], gen: (c, r) => ({ v: rnd(r, 3) }), run: (c, a) => { U.perform.play = a.v; } },
+  { id: 'remix.len', args: { value: 'int' }, label: 'REMIX LENGTH', short: 'LEN', noIcon: 'a choice', tip: 'How long a pad runs', get: () => RX().len, gen: (c, r) => ({ value: rnd(r, LENS.length) }), run: (c, a) => { RX().len = clamp(a.value | 0, 0, LENS.length - 1); } },
+  { id: 'remix.hold', args: { v: 'int' }, label: 'HOLD OR LATCH', noIcon: 'its label', short: (c, a) => a.v ? 'HOLD' : 'LATCH', on: (c, a) => !!RX().hold === !!a.v, tip: (c, a) => a.v ? 'A pad runs while held' : 'A pad runs its length', gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { RX().hold = a.v ? 1 : 0; } },
+  { id: 'remix.target', args: { value: 'int' }, label: 'REMIX ON', short: 'ON', noIcon: 'a choice', tip: 'Remix the master or one track', get: () => RX().target + 1, gen: (c, r) => ({ value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => { RX().target = clamp((a.value | 0) - 1, -1, M.song.tracks.length - 1); } },
+  { id: 'remix.mix', args: { value: 'int' }, label: 'REMIX MIX', short: 'MIX', noIcon: 'a slider', tip: 'Remix wet level', get: () => RX().mix, gen: (c, r) => ({ value: rnd(r, 101) }), run: (c, a) => { RX().mix = clamp(a.value, 0, 100); } },
+  { id: 'remix.seed', args: { value: 'int' }, label: 'REMIX SEED', short: 'SEED', noIcon: 'a number', tip: 'Seed for SHUFFLE, SCRATCH, AUTO REMIX, CHOPPER and SPLICER', get: () => RX().seed, gen: (c, r) => ({ value: 1 + rnd(r, 999) }), run: (c, a) => { RX().seed = clamp(a.value | 0, 1, 999); } },
+  { id: 'remix.slice', args: { value: 'int' }, label: 'REMIX SLICE', short: 'SLICE', noIcon: 'a choice', tip: 'How big a slice is, for STUTTER, SHUFFLE, CHOPPER and SPLICER', get: () => RX().slice, gen: (c, r) => ({ value: rnd(r, SLICES.length) }), run: (c, a) => { RX().slice = clamp(a.value | 0, 0, SLICES.length - 1); } },
+  { id: 'remix.amount', args: { value: 'int' }, label: 'CHOP AMOUNT', short: 'CHOP', noIcon: 'a slider', tip: 'How hard CHOPPER cuts, from a few cuts to shredded', get: () => RX().amount, gen: (c, r) => ({ value: rnd(r, 101) }), run: (c, a) => { RX().amount = clamp(a.value | 0, 0, 100); } },
+  { id: 'remix.edit', args: { value: 'int' }, label: 'SPLICE EDIT', short: 'EDIT', noIcon: 'a choice', tip: 'How SPLICER rearranges the bar (RANDOM uses the seed)', get: () => RX().edit, gen: (c, r) => ({ value: rnd(r, M.REMIX_EDITS.length) }), run: (c, a) => { RX().edit = clamp(a.value | 0, 0, M.REMIX_EDITS.length - 1); } },
+  { id: 'remix.dice', args: {}, label: 'NEW SEED', icon: 'dice', tip: 'New seed', gen: () => ({}), run: () => { RX().seed = 1 + Math.floor(Math.random() * 999); } },
+  { id: 'scene.launch', args: { i: 'int' }, label: 'LAUNCH A SCENE', icon: 'scene', when: (c, a) => !!c.s.scenes[a.i], tip: (c, a) => { const sc = c.s.scenes[a.i]; return sc ? 'Launch scene ' + sc.name : ''; },
+    gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length) } : null, run: (c, a) => { A.transport({ type: 'LAUNCH_SCENE', i: a.i }); Host.say('Scene ' + c.s.scenes[a.i].name); } },
+  { id: 'scene.rename', args: { i: 'int' }, label: 'RENAME A SCENE', icon: 'rename', when: (c, a) => !!c.s.scenes[a.i], tip: 'Rename this scene', prompt: { title: 'RENAME SCENE', text: "The scene's name:", value: (c, a) => c.s.scenes[a.i].name, max: 10 },
+    gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length), value: 'S' + rnd(r, 99) } : null, run: (c, a) => [O.set(['scenes', a.i, 'name'], String(a.value).slice(0, 10))] },
+  { id: 'scene.delete', args: { i: 'int' }, whyNot: 'A song keeps at least one scene', label: 'DELETE A SCENE', icon: 'trash', when: (c, a) => !!c.s.scenes[a.i] && c.s.scenes.length > 1, tip: 'Delete this scene', gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length) } : null, run: (c, a) => E.deleteScene(c.s, a.i) },
+]);
+A.perfCtlMaster = ctlMaster;
+A.PERF_COLS = 5;
+// the bars a PERFORM row shows now (its SET; ALL from where it has slid to)
+A.perfKeys = () => { const s = setOf(); return s[0] === 'ALL' ? s[1].slice(U.perform.slide | 0, (U.perform.slide | 0) + A.PERF_COLS) : s[1]; };
+A.PERF_HEAD = 192;
+ // a row's header
+A.PERF_BH = 20;
+ // its controls' height (its name, mute, solo, pattern, FOLLOW, the bars), in any row
+// where a row's controls of height bh sit: at its foot, three pixels up (less in a short row), the rest grey above
+A.rowFoot = (y, rowH, bh) => y + rowH - 1 - bh - Math.max(1, Math.min(3, Math.floor((rowH - 1 - bh) / 2)));
+A.PERF_W = 5 * 50;
+// ALL has more bars than a row shows: they slide, by the machine's scroll bar under the rows (ARRANGE leaves it room)
+A.perfSlides = () => setOf()[0] === 'ALL';
+// a track's row in the PERFORM view: header, then its bars; opened, every control under them
+A.perfRowH = (ti, base) => U.perform.open === ti ? base + 3 * 18 + 6 + ((M.song.tracks[ti] || {}).mode === 3 ? 2 * 18 : 0) : base;
+// what the page's drawing reads
+A.performParts = { rnd, PERF, MASTER, REMIX, SLICES, LENS, LEN_BARS, RX, remixStop, smoothNow, ctl, ctlMaster, valueOf, setOps, PLAYS, heard, recordLane, okTrack, curPat };
+})();

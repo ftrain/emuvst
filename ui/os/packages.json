@@ -138,7 +138,8 @@
     "table.js",
     "driver.js",
     "notes.js",
-    "arrange.js"
+    "arrange.js",
+    "perform.js"
    ]
   },
   {
