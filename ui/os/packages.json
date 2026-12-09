@@ -129,7 +129,9 @@
    "files": [
     "song.js",
     "chords.js",
-    "mod.js"
+    "mod.js",
+    "desk.js",
+    "mix.js"
    ]
   },
   {

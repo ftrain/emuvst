@@ -277,7 +277,7 @@ Things already known to look at:
   the accessible version for the blind or the web wasm retro version"): spec 48. The core runs alone (no toolkit, no
   canvas, no DOM: tests/core.test.mjs, in both checks); the host interface (`S88Host`: say, confirm, prompt, the clock)
   in place of the kit in every command; `C.describe`/`C.act`, a control as data for any surface; the video chip behind
-  `S88Vse` (spec 43.17). Pages moved into the core: the song's values and undo, CHORDS, MOD (58 of 676 commands). `ui/os` laid out as twelve packages with a manifest, READMEs and a boundary check (spec 48, ui/os/README.md). Next: the
+  `S88Vse` (spec 43.17). Pages moved into the core: the song's values and undo, CHORDS, MOD, MIX and the desk (136 of 676 commands). `ui/os` laid out as twelve packages with a manifest, READMEs and a boundary check (spec 48, ui/os/README.md). Next: the
   other pages a page at a time (MIX, NOTES, SOUND, ARRANGE ...), LO-RES's 72 copied choices into their commands, the
   file pickers into the host, then each page's layout as data.*
 

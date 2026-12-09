@@ -981,7 +981,7 @@ K.drawCursor = () => { if (K.mouse.inside) G.pointer(K.cursor(), K.mouse.x, K.mo
 // ======================================================================= formats
 K.pct = window.S88C.fmt.pct;
 K.ms = window.S88C.fmt.ms;
-K.pan = v => v === 0 ? 'C' : (v < 0 ? 'L' : 'R') + Math.abs(v);
+K.pan = window.S88C.fmt.pan;
 K.db = window.S88C.fmt.db;
 K.signed = window.S88C.fmt.signed;
 })();

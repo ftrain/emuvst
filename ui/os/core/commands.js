@@ -30,6 +30,8 @@ A.selectTrack = (/** @type {number} */ t) => { U.track = Math.max(0, Math.min(t,
 /** a track's inserts (an older song's one insert read as a list) */
 A.inserts = (/** @type {any} */ tr) => Array.isArray(tr.inserts) ? tr.inserts : tr.insert && tr.insert.type !== 'OFF' ? [Object.assign({ on: 1 }, tr.insert)] : [];
 A.padName = (/** @type {any} */ tr, /** @type {number} */ k) => ((tr && tr.kit) || [])[k] && tr.kit[k].name ? tr.kit[k].name : 'PAD ' + (k + 1);
+/** on a narrow pad: '808 KICK' as KICK */
+A.padShort = (/** @type {any} */ tr, /** @type {number} */ k) => A.padName(tr, k).replace(/^(\d{3}|PAD) (?=\S)/, '') || A.padName(tr, k);
 /** @type {Map<string, CommandSpec>} */
 const reg = new Map();
 // ---- how a value reads, the same on every surface (the toolkit's K.pct, K.ms ... are these)
@@ -38,6 +40,7 @@ C.fmt = {
   ms: (/** @type {number} */ v) => v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 's' : Math.round(v) + 'ms',
   db: (/** @type {number} */ v) => v <= 0 ? '-INF' : (20 * Math.log10(v / 100)).toFixed(1) + 'dB',
   signed: (/** @type {number} */ v) => (v > 0 ? '+' : '') + v,
+  pan: (/** @type {number} */ v) => v === 0 ? 'C' : (v < 0 ? 'L' : 'R') + Math.abs(v),
 };
 C.reached = new Map(); // id -> times run (the fuzz walk's coverage)
 C.ran = []; // the last commands run, for a replay
@@ -282,7 +285,7 @@ C.act = (id, args = {}, value) => {
   const c = cmd(id); if (value === undefined) return C.exec(id, args);
   let v = value;
   if (c.value && c.value.unshow) v = c.value.unshow(v);
-  else if (!c.value && c.opts) { const o = c.opts(C.ctx(), args)[v | 0]; if (o && typeof o === 'object' && 'value' in o) v = o.value; } // (a choice: its place, to its value)
+  else if (!c.value && c.opts) { const o = (c.opts(C.ctx(), args) || [])[v | 0]; if (o && typeof o === 'object' && 'value' in o) v = o.value; } // (a choice: its place, to its value)
   return C.exec(id, Object.assign({}, args, { value: v }));
 };
 C.buttonOpts = (id, args) => {

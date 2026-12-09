@@ -8,7 +8,8 @@ pages share is on `S88App` (A). HI-RES's `V` reads through to it, so the drawing
 ## Pages here
 
 - `song.js`: the song's own values (TEMPO, SWING, KEY, SCALE, NAME) and its history (`edit.undo`, `edit.redo`;
-  `A.undo`, `A.redo`).
+  `A.undo`, `A.redo`), and the song's own edits: `A.INIT` (every part's init), `A.fxSlotOps` (a send slot set, the
+  chain's order kept), `A.insertOps` (a track's inserts written).
 - `chords.js`: the chord sequences and tunings: `chord.*`, `prog.*`, `scene.prog`, `chords.pick`, `song.tuning`,
   `tuning.*`. Shared: `A.progOfScene`, `A.chordLib`, `A.followers`, `A.tuningOpts`, `A.tuningAt`, `A.importTuning`.
 - `mod.js`: MOD, the LFOs and the routes (`lfo.*`, `mod.*`), and MODULATE and AUTOMATE from any control
@@ -18,12 +19,19 @@ pages share is on `S88App` (A). HI-RES's `V` reads through to it, so the drawing
   - `A.routesTo(dest)`: the routes that move it
   - `A.routeAmountText(route)`: a route's amount in its unit
   - `A.modLo`: what a surface reads to draw the routes and LFOs (groups, sources, units)
+- `desk.js`: the MXA-88 desk, MIX's half (section 35): `track.out`, `track.phase`, the sends before the fader, the GROUP
+  buses (`group.*`), a DRUMS track's pad strips (`pad.*`), the KEYs (`insert.key`, `insert.keyHp`), the master EQ, MONO,
+  the A/B. Shared: `A.insList`, `A.insOwner`, `A.insOps` (an insert of a track, a GROUP or a pad), `A.keyChoices`,
+  `A.padStrip`, `A.groups`, `A.remapKeys`; `A.deskLo` for drawing.
+- `mix.js`: MIX (sections 3 and 35): the inserts (`insert.*`), the sends, levels, pans, roles, the effects and their
+  chain (`fx.*`), the master (`mix.*`, `song.master`), SMART MIX. Shared: `A.mixCols` (the strips in order),
+  `A.smartReport`, `A.smartItems`, `A.cutText`; `A.mixLo` for drawing.
 
 The other pages' commands still sit beside their drawing in `hires/pages` and are moving here a page at a time (the
 root README says how).
 
 What every page shares is the core's (`core/commands.js`): `A.tr()` and `A.patch()` (the track and sound in front),
-`A.selectTrack(t)`, `A.inserts(track)`, `A.padName(track, k)`. A command that opens a page asks the host
+`A.selectTrack(t)`, `A.inserts(track)`, `A.padName(track, k)`, `A.padShort(track, k)`. A command that opens a page asks the host
 (`S88Host.go(page)`).
 
 ## Rules

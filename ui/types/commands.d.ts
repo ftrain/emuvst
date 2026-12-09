@@ -62,7 +62,7 @@ interface CommandRange { min: number; max: number; def: any; step: number; opts:
 /** ui/os/core/commands.js: window.S88C */
 interface S88CApi {
   /** how a value reads on every surface */
-  fmt: { pct(v: number): string; ms(v: number): string; db(v: number): string; signed(v: number): string };
+  fmt: { pct(v: number): string; ms(v: number): string; db(v: number): string; signed(v: number): string; pan(v: number): string };
   reached: Map<string, number>;
   ran: { id: string; args: CommandArgs }[];
   all(): CommandSpec[];

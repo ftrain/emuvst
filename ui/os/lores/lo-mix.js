@@ -18,9 +18,8 @@ C.defs('lores', [
 const head = (r, p, title) => { const b = LO.header(r, p); return b; };
 
 // ======================================================================= STRIP
-LO.opts['track.role'] = () => (M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER']).slice();
 function strip(r, p) {
-  const b = head(r, p), t = U.track, tr = M.song.tracks[t], col = G.TRACK[t % 8], eqOn = (tr.eq || {}).on !== 0, roles = LO.opts['track.role']();
+  const b = head(r, p), t = U.track, tr = M.song.tracks[t], col = G.TRACK[t % 8], eqOn = (tr.eq || {}).on !== 0, roles = LO.optsOf('track.role', { t });
   LO.trackHeader(b.x + 2, b.y, b.w - 4, 26);
   LO.form('lo.mx.st', { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 }, [
     { row: [perf(t, 'LEVEL', 'LEVEL', col), perf(t, 'PAN', 'PAN', 'g3')] },
@@ -35,8 +34,6 @@ function strip(r, p) {
   ]);
 }
 const wd = c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c;
-LO.opts['track.out'] = () => ['MASTER'].concat((M.song.groups || []).map(g => g.name));
-LO.gets['track.role'] = a => Math.max(0, LO.opts['track.role']().indexOf((M.song.tracks[a.t] || {}).role || 'AUTO'));
 
 // ======================================================================= INSERTS
 const insArgs = slot => Object.assign({ slot }, V.deskSel());
@@ -74,13 +71,7 @@ function inserts(r, p) {
 }
 // (the pickers: each effect's icon and its name; an icon only where it has its two-dot drawing, 24)
 const fxIconOf = n => n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) && G.iconSizes(G.fxIcon(n)).includes(24) ? G.fxIcon(n) : null;
-LO.opts['insert.type'] = () => D.INSERTS.map(n => ({ label: n, icon: fxIconOf(n) }));
-const insOf = a => V.insList(M.song, a)[a.slot];
-LO.gets['insert.type'] = a => Math.max(0, D.INSERTS.indexOf((insOf(a) || {}).type));
-LO.opts['insert.param'] = a => { const x = insOf(a), q = x && (D.insertDef(x.type).params || [])[a.k]; return q && q.list ? q.list.slice() : []; };
-LO.gets['insert.param'] = a => { const x = insOf(a), q = x && (D.insertDef(x.type).params || [])[a.k]; return x && x.p && x.p[a.k] != null ? x.p[a.k] | 0 : q && q.def != null ? q.def : 0; };
-LO.opts['insert.key'] = a => V.keyChoices(M.song, a).map(q => q.label);
-LO.gets['insert.key'] = a => V.keyIndex(M.song, a, insOf(a));
+LO.icons['insert.type'] = LO.icons['fx.type'] = fxIconOf; // (the choices are the commands', os/app/mix.js)
 LO.SHEETS.insertAdd = () => { const sel = V.deskSel(); return { title: 'ADD AN INSERT', items: D.INSERTS.filter(n => n !== 'OFF' && !(sel.pad != null && n === 'CHOPPER')).map(type => ({ label: type, hint: '', icon: fxIconOf(type), cmd: 'insert.add', args: Object.assign({ type }, sel), leads: type === 'TRANCE GATE' ? ['insert.gate'] : null,
   act: () => { const n = V.insList(M.song, sel).length; C.exec('insert.add', Object.assign({ type }, sel)); if (V.insList(M.song, sel).length > n) U.mix.slot = n; } })) }; }; // (the one added is the one opened)
 
@@ -132,13 +123,8 @@ function groupsView(r, p) {
 LO.SHEETS.insertPresets = sh => { const pk = V.presetPicker({ for: 'insert', slot: sh.slot }); return { title: 'INSERT PRESETS', items: pk.items.map(it => ({ label: it.name, hint: it.cat, cmd: 'preset.load', args: { for: 'insert', slot: sh.slot, name: it.name } })) }; };
 
 // ======================================================================= EFFECTS: A, B and C
-LO.opts['fx.type'] = () => D.FX_TYPES.map(n => ({ label: n, icon: fxIconOf(n) }));
 // a send slot's setting that is a list (the effects pack's): its options and its index
 const fxDef = a => ((M.FX_PARAM_DEFS || {})[(M.song.fx[a.k] || {}).type] || [])[a.j];
-LO.opts['fx.param'] = a => { const q = fxDef(a); return q && q.list ? q.list.slice() : []; };
-LO.gets['fx.param'] = a => { const q = fxDef(a), v = ((M.song.fx[a.k] || {}).p || [])[a.j]; return v != null ? v | 0 : q ? q.def : 0; };
-LO.gets['fx.type'] = a => Math.max(0, D.FX_TYPES.indexOf((M.song.fx[a.k] || {}).type));
-LO.opts['fx.div'] = a => (D.FX_SYNC[(M.song.fx[a.k] || {}).type] === 'RATE' ? D.RATE_SYNC : D.ECHO_SYNC).slice();
 function effects(r, p) {
   const b = head(r, p), k = clamp(U.lo.fx | 0, 0, 2), fx = M.song.fx[k] || {}, A = { k }, s = M.song, order = M.fxOrderOf(s), d = M.dspLoad(s);
   // the chain in one row (each effect in its place, the open one lit; EARLIER and LATER move it), what each feeds under it

@@ -10,7 +10,7 @@ has a way in on LO-RES, or a reason in `LO.EXCLUDE`. `tests/ui/lores.js` and the
 the toolkit) and `lo-frame.js` its frame, tabs, sheets and number pad.
 
 `LO.opts` and `LO.gets` are copies of commands' choices and values. They move into the commands (`get`, `opts`) as each
-page moves to `app/`.
+page moves to `app/` (MIX's are gone). `LO.icons[cmd]` gives a command's choices LO-RES's pictures (the effects').
 
 ## Files
 

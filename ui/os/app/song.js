@@ -3,7 +3,7 @@
 (function () {
 'use strict';
 const Host = window.S88Host;
-const M = window.S88, A = window.S88App, C = window.S88C, Doc = window.S88Doc;
+const M = window.S88, A = window.S88App, C = window.S88C, Doc = window.S88Doc, D = window.S88D, O = window.S88Ops, E = window.S88Edits;
 
 // ======================================================================= the history
 // a step that replaced the whole song (COMPOSE's NEW SONG and MIX IN, an open): undone or redone while playing, the
@@ -11,6 +11,43 @@ const M = window.S88, A = window.S88App, C = window.S88C, Doc = window.S88Doc;
 const wholeSong = e => !!(e && e.ops && e.ops.some(o => Array.isArray(o.path) && !o.path.length));
 A.undo = () => { if (wholeSong(Doc.history[Doc.history.length - 1]) && M.replaceSoon) M.replaceSoon(); const l = Doc.undo(); Host.say(l ? 'Undone: ' + l : 'Nothing to undo'); return l; };
 A.redo = () => { if (wholeSong(Doc.future[Doc.future.length - 1]) && M.replaceSoon) M.replaceSoon(); const l = Doc.redo(); Host.say(l ? 'Redone: ' + l : 'Nothing to redo'); return l; };
+
+// ======================================================================= inits: every part has one
+A.INIT = {
+  song: () => {
+    const s = { name: 'UNTITLED', bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85, v: 4, sections: [{ scene: 's1', bars: 8 }],
+      tracks: Array.from({ length: 8 }, (_, i) => M.newTrack(i, i === 0 ? { name: 'DRUMS', mode: 3, kit: A.INIT.kit() } : { name: ['DRUMS', 'BASS', 'KEYS', 'PAD', 'PERC', 'LEAD', 'VOICE', 'TEXTURE'][i], mode: i === 1 || i === 5 ? 1 : 0, patch: D.initPatch() })),
+      scenes: [{ id: 's1', name: 'LOOP', color: 't0', pats: Array(8).fill(0) }], prog: { text: 'i VI III VII', bars: 2 }, perform: { smooth: 'STEP' }, tables: [],
+      fx: [{ type: 'HALL', p: [60, 20, 50, 80], ret: 70, sync: 0 }, { type: 'ECHO', p: [50, 40, 50, 20], ret: 60, sync: 1, div: 3 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 50, sync: 0 }] };
+    s.tracks[4].mode = 3; s.tracks[4].name = 'PERC'; s.tracks[4].kit = A.INIT.kit(); s.tracks[4].patch = D.initPatch();
+    return s;
+  },
+  track: i => { const t = M.newTrack(i, { patch: D.initPatch() }); delete t.mangles; t.inserts = []; delete t.insert; t.patterns = [E.newPattern('A', 16)]; return t; },
+  pattern: (name, len) => E.newPattern(name || 'A', len || 16),
+  patch: () => D.initPatch(),
+  kit: () => Array.from({ length: 8 }, (_, k) => Object.assign(D.initPatch(), { name: 'PAD ' + (k + 1), note: 36 + k })),
+  op: () => D.initOp(),
+  fx: () => ({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0 }),
+  insert: () => ({ type: 'OFF', p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 }),
+};
+// A send slot set (its type, a preset, INIT): the slot, and the chain's order with the reverbs last unless it was set by
+// hand (song.fxPin; docs/STELLATE88.md 3.1). The slot keeps its FEED.
+A.fxSlotOps = (s, k, slot) => {
+  const fx = s.fx.map((f, i) => i === k ? slot : f), ops = [];
+  if (JSON.stringify(slot) !== JSON.stringify(s.fx[k])) ops.push(O.set(['fx', k], slot));
+  if (!s.fxPin) { const want = M.fxReverbLast(fx), now = M.fxOrderOf(s); if (want.join() !== now.join()) ops.push(O.set(['fxOrder'], want)); }
+  return ops;
+};
+// ======================================================================= inserts: up to three a track (or the one)
+// track.inserts (0..3, in series, each {type, p, steps, mix, on}) when the engine has it; else track.insert alone.
+// the ops that make a track's inserts fn(list): written as inserts, and the first also as insert (the engine reads it)
+A.insertOps = (t, fn) => {
+  const tr = M.song.tracks[t], list = fn(A.inserts(tr).map(x => Object.assign({}, x))).slice(0, 3);
+  const first = list.find(x => x.on !== 0) || A.INIT.insert(), plain = Object.assign({}, first); delete plain.on;
+  const ops = [O.set(['tracks', t, 'inserts'], list)];
+  if ('insert' in tr && !O.equal(plain, tr.insert)) ops.push(O.set(['tracks', t, 'insert'], Object.assign({ mode: 0 }, plain)));
+  return ops;
+};
 
 // ======================================================================= the commands
 C.defs('global', [

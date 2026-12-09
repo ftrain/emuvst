@@ -6073,8 +6073,15 @@ MOD moved too (`app/mod.js`): its LFOs and routes, and MODULATE and AUTOMATE fro
 `A.inserts`, `A.padName`, once the screen's), the values' formats (`C.fmt`, the toolkit's `K.pct` and the rest are
 these) and the host a page to show (`S88Host.go`: MODULATE opens MOD; HI-RES puts in its tabs).
 
-**What is left** (the measure, 2026-12-09, after MOD): 58 of the 676 commands are in the core; the rest are still in the files that
-draw their pages (`hires/pages/v-*.js`, `lores/lo-*.js`, `shell/main.js`). LO-RES keeps 72 copies of commands' choices and values
+MIX moved, and with it the desk (`app/mix.js`, `app/desk.js`): the inserts of a track, a GROUP or a pad, the sends,
+the levels, the roles, the outputs, the effects and their chain, the master, the KEYs, the pad strips, the A/B, SMART
+MIX; and the song's own edits they make (`A.INIT`, `A.fxSlotOps`, `A.insertOps`, from the screen to `app/song.js`).
+Their choices and values are the commands' now (`insert.type`, `insert.param`, `insert.key`, `fx.type`, `fx.div`,
+`fx.param`): LO-RES's twelve copies of them are gone, and its effect pictures are `LO.icons`, a surface's own. `C.act`
+takes a command whose choices come and go (an insert's setting is a list only for some types).
+
+**What is left** (the measure, 2026-12-09, after MIX): 136 of the 676 commands are in the core; the rest are still in the files that
+draw their pages (`hires/pages/v-*.js`, `lores/lo-*.js`, `shell/main.js`). LO-RES keeps 54 copies of commands' choices and values
 (`LO.opts`, `LO.gets`) that belong to the commands. The transport commands call the screen (`V.transport`). Each page
 in turn: its logic and commands into `os/app`, its `get`/`opts`/`range` declared, its LO-RES copies gone, and the
 headless test working it by name. Then a page's layout as data (sections of `{cmd, args}`, as LO-RES's rows already

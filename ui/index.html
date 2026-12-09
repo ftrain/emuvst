@@ -108,16 +108,16 @@ canvas,.bezel{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
   const OS = ['os/host/host.js', 'os/host/browser.js', 'os/music/theory.js', 'os/doc/ops.js', 'os/doc/names.js', 'os/doc/fold.js',
     'os/doc/schema.js', 'os/doc/edits.js', 'os/doc/store.js', 'stellate.js', 'os/core/state.js', 'os/core/defs.js', 'os/core/transport.js',
     'os/core/commands.js', 'os/core/png.js', 'os/core/instrument.js', 'os/core/lib.js', 'os/app/song.js', 'os/app/chords.js', 'os/app/mod.js',
-    'os/video/vse.js', 'os/toolkit/gfx.js', 'os/toolkit/icons.js', 'os/toolkit/iconpack.js', 'os/toolkit/text.js', 'os/toolkit/kit.js',
-    'os/hires/boot.js', 'os/hires/screen.js', 'os/hires/words.js', 'os/hires/budget.js', 'os/hires/pages/v-arrange.js', 'os/hires/pages/v-chords.js',
-    'os/hires/pages/v-notes.js', 'os/hires/pages/v-sound.js', 'os/hires/pages/v-table.js', 'os/hires/pages/v-driver.js', 'os/hires/pages/v-mod.js',
-    'os/hires/pages/v-sample.js', 'os/hires/pages/v-audio.js', 'os/hires/pages/v-memory.js', 'os/hires/cube.js', 'os/hires/pages/v-voice.js',
-    'os/hires/pages/v-desk.js', 'os/hires/pages/v-mix.js', 'os/hires/pages/v-perform.js', 'os/hires/pages/v-band.js', 'os/hires/pages/v-files.js',
-    'os/hires/vid.js', 'os/hires/channel.js', 'os/hires/pages/v-vid.js', 'os/lores/lo-kit.js', 'os/lores/lo-frame.js', 'os/lores/lo-play.js',
-    'os/lores/lo-notes.js', 'os/lores/lo-arrange.js', 'os/lores/lo-mix.js', 'os/lores/lo-voice.js', 'os/lores/lo-sound.js', 'os/lores/lo-table.js',
-    'os/lores/lo-mod.js', 'os/lores/lo-sample.js', 'os/lores/lo-chords.js', 'os/lores/lo-band.js', 'os/lores/lo-files.js', 'os/lores/lo-more.js',
-    'os/lores/lo-driver.js', 'os/lores/lo-audio.js', 'os/lores/lo-memory.js', 'os/lores/lo-vid.js', 'os/lores/lo-parity.js', 'os/shell/main.js',
-    'os/shell/drop.js'];
+    'os/app/desk.js', 'os/app/mix.js', 'os/video/vse.js', 'os/toolkit/gfx.js', 'os/toolkit/icons.js', 'os/toolkit/iconpack.js', 'os/toolkit/text.js',
+    'os/toolkit/kit.js', 'os/hires/boot.js', 'os/hires/screen.js', 'os/hires/words.js', 'os/hires/budget.js', 'os/hires/pages/v-arrange.js',
+    'os/hires/pages/v-chords.js', 'os/hires/pages/v-notes.js', 'os/hires/pages/v-sound.js', 'os/hires/pages/v-table.js',
+    'os/hires/pages/v-driver.js', 'os/hires/pages/v-mod.js', 'os/hires/pages/v-sample.js', 'os/hires/pages/v-audio.js', 'os/hires/pages/v-memory.js',
+    'os/hires/cube.js', 'os/hires/pages/v-voice.js', 'os/hires/pages/v-desk.js', 'os/hires/pages/v-mix.js', 'os/hires/pages/v-perform.js',
+    'os/hires/pages/v-band.js', 'os/hires/pages/v-files.js', 'os/hires/vid.js', 'os/hires/channel.js', 'os/hires/pages/v-vid.js',
+    'os/lores/lo-kit.js', 'os/lores/lo-frame.js', 'os/lores/lo-play.js', 'os/lores/lo-notes.js', 'os/lores/lo-arrange.js', 'os/lores/lo-mix.js',
+    'os/lores/lo-voice.js', 'os/lores/lo-sound.js', 'os/lores/lo-table.js', 'os/lores/lo-mod.js', 'os/lores/lo-sample.js', 'os/lores/lo-chords.js',
+    'os/lores/lo-band.js', 'os/lores/lo-files.js', 'os/lores/lo-more.js', 'os/lores/lo-driver.js', 'os/lores/lo-audio.js', 'os/lores/lo-memory.js',
+    'os/lores/lo-vid.js', 'os/lores/lo-parity.js', 'os/shell/main.js', 'os/shell/drop.js'];
   (async () => {
     await load('model.js');
     // the engine: the plugin's (JUCE), or in a browser the same engine as WebAssembly (web-backend.js); bridge.js on either

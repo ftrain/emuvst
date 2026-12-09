@@ -64,7 +64,9 @@ LO.opts = {};
 // what a command that takes a value from a list has now: its value's, or LO.gets[cmd](args) for one without a get
 LO.gets = {};
 LO.getOf = (cmd, args) => LO.gets[cmd] ? LO.gets[cmd](args || {}) : C.bind(cmd, args || {}).get();
-LO.optsOf = (cmd, args) => { if (LO.opts[cmd]) return LO.opts[cmd](args || {}); const b = C.bind(cmd, args || {}); return b.opts || (b.max != null && b.max - b.min <= 64 ? Array.from({ length: b.max - b.min + 1 }, (_, i) => String(b.min + i)) : []); };
+// a choice's icon on LO-RES, where a command's choices have pictures (the effects): LO.icons[cmd](label) -> icon name or null
+LO.icons = {};
+LO.optsOf = (cmd, args) => { if (LO.opts[cmd]) return LO.opts[cmd](args || {}); const b = C.bind(cmd, args || {}), ic = LO.icons[cmd]; if (b.opts && ic) return b.opts.map((/** @type {any} */ o) => { const label = typeof o === 'object' ? o.label : String(o); return { label, icon: ic(label) }; }); return b.opts || (b.max != null && b.max - b.min <= 64 ? Array.from({ length: b.max - b.min + 1 }, (_, i) => String(b.min + i)) : []); };
 
 // ======================================================================= a list that scrolls under a finger
 // The rows are drawn by draw(y0) from y0 (the top of the content); a drag up or down anywhere on it scrolls it, even

@@ -24,7 +24,6 @@ V.followItems = t => FOLLOWS.map((f, v) => ({ cmd: 'track.follow', args: { t, va
 V.FOLLOW_SHORT = ['OFF', 'DEG', 'SEMI', 'TONES'];
 // a DRUMS track's pads, muted and soloed live (track.padMute, track.padSolo: bit n is pad n), as a TR-909 drops one
 // instrument: pad.mute and pad.solo here; a scene's own mask is ARRANGE's (cell.pad)
-V.padShort = (tr, k) => V.padName(tr, k).replace(/^(\d{3}|PAD) (?=\S)/, '') || V.padName(tr, k); // (on a narrow pad: '808 KICK' as KICK)
 V.padBit = (tr, key, k) => !!tr && tr.mode === 3 && !!(((tr[key] | 0) >> k) & 1);
 V.padOff = (tr, k) => !!((E.livePads(tr) >> k) & 1); // silent live: muted, or left out by a solo
 const drumTracks = s => s.tracks.map((t, i) => t.mode === 3 ? i : -1).filter(i => i >= 0);
