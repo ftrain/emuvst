@@ -5,8 +5,7 @@
 // The rules:
 //   1. every .js under ui/os is in exactly one package, and every file a package lists is there
 //   2. index.html loads them in the manifest's order (the native machine and the tests read the same list)
-//   3. a package uses only itself and the packages it names in "uses", and those come before it ("later": one it
-//      calls only once everything is loaded, never as it loads: each a debt, written down, to be turned round)
+//   3. a package uses only itself and the packages it names in "uses", and those come before it
 //   4. a package's "exports" are the window.S88* globals it defines, all of them, and no other package defines them
 //   5. every package has a README.md that names each of its exports
 // A global is used when a file names it (window.S88X or S88X, comments left out). The environment's own (set by the
@@ -27,7 +26,10 @@ const strip = src => src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\\n]|\\.)*
 const errors = [];
 
 // the load list, as index.html should have it: the packages that live in ui/os, in order
-const loadList = () => pkgs.filter(p => p.moved !== false).flatMap(p => p.files.map(f => rel(fileOf(p, f))));
+// ("bootstrap": the engine, loaded by the page itself before the list, its backend chosen by where it runs)
+const loadList = () => pkgs.filter(p => !p.bootstrap).flatMap(p => p.files.map(f => rel(fileOf(p, f))));
+// the files a loader may go without ("optional": a build without them still starts)
+const optional = () => pkgs.filter(p => p.optional).flatMap(p => p.files.map(f => rel(fileOf(p, f))));
 const HTML = path.join(UI, 'index.html');
 const OS_RE = /const OS = \[[\s\S]*?\];/;
 const writeHtml = () => {
@@ -35,7 +37,7 @@ const writeHtml = () => {
   const lines = []; let line = '  const OS = [';
   for (const f of list) { const item = "'" + f + "', "; if (line.length + item.length > 150) { lines.push(line.trimEnd()); line = '    '; } line += item; }
   lines.push(line.replace(/, $/, '') + '];');
-  fs.writeFileSync(HTML, html.replace(/^ *const OS = \[[\s\S]*?\];/m, lines.join('\n')));
+  fs.writeFileSync(HTML, html.replace(/^ *const OS = \[[\s\S]*?\];/m, lines.join('\n')).replace(/const OPTIONAL = new Set\(\[[^\]]*\]\)/, 'const OPTIONAL = new Set([' + optional().map(f => "'" + f + "'").join(', ') + '])'));
 };
 
 const check = () => {
@@ -53,6 +55,9 @@ const check = () => {
   const m = OS_RE.exec(fs.readFileSync(HTML, 'utf8'));
   const inHtml = m ? JSON.parse('[' + m[0].replace(/^const OS = \[/, '').replace(/\];$/, '').replace(/'/g, '"') + ']') : [];
   if (JSON.stringify(inHtml) !== JSON.stringify(loadList())) errors.push('index.html loads ' + inHtml.length + ' files not in the manifest\'s order: node tools/os_packages.mjs --write');
+  const opt = /const OPTIONAL = new Set\(\[([^\]]*)\]\)/.exec(fs.readFileSync(HTML, 'utf8'));
+  const optHtml = opt ? opt[1].split(',').map(x => x.trim().replace(/'/g, '')).filter(Boolean) : [];
+  if (JSON.stringify(optHtml) !== JSON.stringify(optional())) errors.push('index.html\'s OPTIONAL is not the manifest\'s optional files: node tools/os_packages.mjs --write');
   // 3 and 4. what each defines and uses
   const definer = new Map();
   for (const p of pkgs) for (const f of p.files) {
@@ -68,20 +73,19 @@ const check = () => {
     for (const g of own) if (!said.includes(g)) errors.push(p.name + ' defines ' + g + ' and does not export it (packages.json)');
     for (const g of said) if (!own.includes(g)) errors.push(p.name + ' exports ' + g + ' and does not define it');
     const at = pkgs.indexOf(p);
-    for (const u of p.later || []) if (!byName.get(u)) errors.push(p.name + ' uses ' + u + ' later, which is no package');
-    for (const u of p.uses) { const q = byName.get(u); if (!q) errors.push(p.name + ' uses ' + u + ', which is no package'); else if (pkgs.indexOf(q) > at) errors.push(p.name + ' uses ' + u + ', which loads after it'); }
+        for (const u of p.uses) { const q = byName.get(u); if (!q) errors.push(p.name + ' uses ' + u + ', which is no package'); else if (pkgs.indexOf(q) > at) errors.push(p.name + ' uses ' + u + ', which loads after it'); }
     for (const f of p.files) {
       const src = strip(fs.readFileSync(fileOf(p, f), 'utf8'));
       for (const g of new Set([...src.matchAll(/\b(S88[A-Z][A-Za-z0-9]*)\b/g)].map(x => x[1]))) {
         if (ENV.has(g)) continue;
         const from = definer.get(g);
         if (!from) { if (!/^S88[A-Z][a-z]+Api$/.test(g)) errors.push(rel(fileOf(p, f)) + ' uses ' + g + ', which no package defines'); continue; }
-        if (from !== p.name && !p.uses.includes(from) && !(p.later || []).includes(from)) errors.push(rel(fileOf(p, f)) + ' (' + p.name + ') uses ' + g + ' from ' + from + ', which ' + p.name + ' does not name in "uses"');
+        if (from !== p.name && !p.uses.includes(from)) errors.push(rel(fileOf(p, f)) + ' (' + p.name + ') uses ' + g + ' from ' + from + ', which ' + p.name + ' does not name in "uses"');
       }
     }
   }
   // 5. a README each, naming its exports
-  for (const p of pkgs.filter(q => q.moved !== false)) {
+  for (const p of pkgs.filter(q => q.dir !== '..')) {
     const r = path.join(OS, p.dir, 'README.md');
     if (!fs.existsSync(r)) { errors.push(p.name + ': no README.md'); continue; }
     const t = fs.readFileSync(r, 'utf8');
@@ -91,7 +95,7 @@ const check = () => {
 };
 
 const arg = process.argv[2] || '--check';
-if (arg === '--graph') { for (const p of pkgs) console.log(p.name.padEnd(9) + ' ' + (p.dir === '..' ? 'ui/' : 'ui/os/' + p.dir + '/').padEnd(16) + ' exports ' + (p.exports.join(' ') || '-') + '\n          uses ' + (p.uses.join(' ') || 'nothing')); process.exit(0); }
+if (arg === '--graph') { for (const p of pkgs) console.log(p.name.padEnd(9) + ' ' + ((p.dir === '..' ? 'ui/' : 'ui/os/' + p.dir + '/') + (p.optional ? ' (optional)' : '')).padEnd(16) + ' exports ' + (p.exports.join(' ') || '-') + '\n          uses ' + (p.uses.join(' ') || 'nothing')); process.exit(0); }
 if (arg === '--write') writeHtml();
 check();
 if (errors.length) { console.log('os packages: ' + errors.length + ' problem' + (errors.length > 1 ? 's' : '') + '\n  ' + errors.join('\n  ')); process.exit(1); }

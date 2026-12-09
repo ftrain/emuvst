@@ -4,7 +4,6 @@
   {
    "name": "engine",
    "dir": "..",
-   "moved": false,
    "about": "The sound engine's interface (the C++ engine in the plugin, or the same C++ as WebAssembly in the browser), its tables, and the start-up log.",
    "exports": [
     "S88",
@@ -16,24 +15,8 @@
     "model.js",
     "web-backend.js",
     "bridge.js"
-   ]
-  },
-  {
-   "name": "composer",
-   "dir": "..",
-   "moved": false,
-   "optional": true,
-   "about": "The Stellate band composer (generated from tools/stellate; loaded when it is there). It adds S88.band to the engine's S88. It names scenes with doc's S88Names once all is loaded (later): to be turned round.",
-   "exports": [],
-   "uses": [
-    "engine"
    ],
-   "files": [
-    "stellate.js"
-   ],
-   "later": [
-    "doc"
-   ]
+   "bootstrap": true
   },
   {
    "name": "host",
@@ -85,6 +68,20 @@
     "schema.js",
     "edits.js",
     "store.js"
+   ]
+  },
+  {
+   "name": "composer",
+   "dir": "..",
+   "optional": true,
+   "about": "The Stellate band composer (stellate.js): it adds S88.band to the engine's S88. Optional: a build without it loads without it. It loads after doc, whose S88Names names the scenes it makes.",
+   "exports": [],
+   "uses": [
+    "engine",
+    "doc"
+   ],
+   "files": [
+    "stellate.js"
    ]
   },
   {

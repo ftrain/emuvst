@@ -6079,7 +6079,7 @@ are), so a surface with native widgets lays out the same page without drawing co
 programmers"). `ui/os` is twelve packages, each a folder with a README naming its exports (the `window.S88*` globals,
 its whole public API) and what it uses; `ui/os/packages.json` is the map, `ui/os/README.md` the guide (the layers, the
 rules, how to add a command, a page, a package, a surface). In load order: engine (`ui/`, stays where the plugin and the
-native machine look), composer, host, music (`theory.js`, was `os/chords.js`), doc, core, app, video, toolkit, hires
+native machine look), host, music (`theory.js`, was `os/chords.js`), doc, composer (`ui/stellate.js`, optional), core, app, video, toolkit, hires
 (`hires/pages/`, was `os/views/`), lores, shell. `tools/os_packages.mjs` keeps the map true: every file in one package;
 `index.html`'s `const OS` written from the manifest (`--write`; the native machine and the tests read that list); a
 package names only globals of its own or of the packages in its `uses`, which load before it; exports exactly what it
@@ -6087,5 +6087,6 @@ defines; a README each. In `check.sh`'s both tiers and the UI tests. What the mo
 the desk (`S88V.remapKeys`; now the hook `S88Edits.keyRemap` the desk fills); the web engine called up to the screen's
 budget (now `S88Web.budgetRaw`, put in by the budget); the file picker and the download were the DOM's inside the core
 (now `S88Host.pickFile` and `download`, `host/browser.js` puts in a browser's); HI-RES's VID page added LO-RES's card
-(now `lores/lo-vid.js`). One debt written down (`later`): the composer names scenes with doc's `S88Names` at run time.
+(now `lores/lo-vid.js`). The composer named scenes with doc's `S88Names` but loaded before it; it now loads after doc, from the same list
+(`OPTIONAL` in `index.html`: a build without it still starts).
 

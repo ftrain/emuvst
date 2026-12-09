@@ -151,10 +151,10 @@ function boot(opts = {}) {
   const H = { osFiles, fonts, texts, errors, calls, saved, T, canvas, elements, handlers, winH, listeners, origErr, spy: f => { spy = f; } };
   require(R + 'model.js');
   require(R + 'bridge.js');
-  if (fs.existsSync(R + 'stellate.js')) { try { const B = require(R + 'stellate.js'); if (B.setGenres) B.setGenres(JSON.parse(fs.readFileSync(R + 'genres.json'))); if (B.usePresets) B.usePresets({ patches: JSON.parse(fs.readFileSync(R + 'presets/patches.json')), kits: JSON.parse(fs.readFileSync(R + 'presets/kits.json')) }); } catch (e) { errors.push('stellate.js: ' + e.message); } }
   window.S88G = undefined;
   global.VSE88 = require(R + 'vse88.js'); // (the VSE-88's module, as index.html's script would give it: the start-up log loads it)
   for (const f of OS) {
+    if (f === 'stellate.js') { if (fs.existsSync(R + 'stellate.js')) { try { const B = require(R + 'stellate.js'); if (B.setGenres) B.setGenres(JSON.parse(fs.readFileSync(R + 'genres.json'))); if (B.usePresets) B.usePresets({ patches: JSON.parse(fs.readFileSync(R + 'presets/patches.json')), kits: JSON.parse(fs.readFileSync(R + 'presets/kits.json')) }); } catch (e) { errors.push('stellate.js: ' + e.message); } } continue; }
     require(R + f);
     if (f === 'os/toolkit/gfx.js') { const G = window.S88G; G.measure = (s, f2) => { const F = G.FONTS[f2]; return measureCss(s, F.css); }; }
   }

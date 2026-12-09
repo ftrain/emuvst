@@ -24,10 +24,10 @@ and those are its whole public API. It may use only the packages it names. `pack
 | package | folder | exports | uses | what it is |
 |---|---|---|---|---|
 | engine | `ui/` | `S88`, `S88Boot`, `S88Web` | nothing | The sound engine's interface (`bridge.js`, one command function), its tables (`model.js`), the browser's WebAssembly backend (`web-backend.js`). It stays in `ui/`, where the plugin, the native machine and the web build look for it. |
-| composer | `ui/` | (adds `S88.band`) | engine | The Stellate band composer, `stellate.js`, generated, optional. |
 | [host](host/README.md) | `host/` | `S88Host` | nothing | What the core asks of the surface: say, confirm, prompt, the clock, files in and out. |
 | [music](music/README.md) | `music/` | `S88Chords` | engine | Music theory: chords, degrees, spellings, what comes next. |
 | [doc](doc/README.md) | `doc/` | `S88Ops`, `S88Schema`, `S88Doc`, `S88Edits`, `S88Names`, `S88Fold` | engine, music | The song as a document: its schema, its ops, undo. |
+| composer | `ui/` | (adds `S88.band`) | engine, doc | The Stellate band composer, `stellate.js`. It is optional: a build without it still starts. |
 | [core](core/README.md) | `core/` | `S88C`, `S88App`, `S88State`, `S88D`, `S88Transport`, `S88PNG`, `S88Inst`, `S88L` | engine, host, music, doc | The command registry, the screen's state, tables, the transport, files. |
 | [app](app/README.md) | `app/` | (on `S88App`) | the core | Each page's logic and commands, with no drawing. |
 | [video](video/README.md) | `video/` | `S88Vse` | engine | The VSE-88 video chip's interface. |
@@ -64,12 +64,12 @@ at all.
 too.
 
 1. Every `.js` file under `ui/os` belongs to exactly one package in `packages.json`.
-2. `index.html` loads the packages in the manifest's order. Never edit its `const OS` list by hand: run
-   `node tools/os_packages.mjs --write`. The native machine and the tests read the same list.
+2. `index.html` loads the packages in the manifest's order. Never edit its `const OS` list (or `OPTIONAL`, the files
+   a build may go without) by hand: run `node tools/os_packages.mjs --write`. The native machine and the tests read the
+   same list. The engine is `bootstrap`: the page loads it first, choosing its backend.
 3. A package uses only itself and the packages it names in `uses`, and those load before it. A package calls up to no
    package above it. Where a lower layer must reach a higher one, it offers a hook and the higher one fills it (see
-   `S88Edits.keyRemap`, `S88Web.budgetRaw`, `S88Host`). A use that only happens at run time and has not been turned
-   round yet goes in `later`, as a written-down debt.
+   `S88Edits.keyRemap`, `S88Web.budgetRaw`, `S88Host`).
 4. `exports` lists exactly the `window.S88*` globals the package defines. No two packages define the same one.
    `X = X || {}` adds to a global; it does not define it.
 5. Every package's `README.md` describes each of its exports.

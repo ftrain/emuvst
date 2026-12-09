@@ -356,7 +356,8 @@ void CpuA::settle(int rounds) {
 
 bool CpuA::boot() {
     if (!load(jsDir + "/host.js", "host.js")) return false;
-    // the scripts in ui/index.html's order: model.js, (the backend: host.js), bridge.js, stellate.js, then DMAOS (os/)
+    // the scripts in ui/index.html's order: model.js, (the backend: host.js), bridge.js, then its OS list (the packages
+    // of ui/os/packages.json in order; stellate.js, the composer, among them and optional, as OPTIONAL there says)
     std::vector<uint8_t> html;
     Fdc88::readFile(uiDir + "/index.html", html);
     const std::string h(html.begin(), html.end());
@@ -369,9 +370,8 @@ bool CpuA::boot() {
     }
     if (os.empty()) { report(2, "no OS list in ui/index.html"); return false; }
     bool ok = load(uiDir + "/model.js", "model.js") && load(uiDir + "/bridge.js", "bridge.js");
-    load(uiDir + "/stellate.js", "stellate.js"); // optional, as in index.html
-    // stellate.js finds genres.json and the presets beside itself (document.currentScript) in a browser
     for (const auto& f : os) {
+        if (f == "stellate.js") { load(uiDir + "/" + f, f); continue; } // (optional, as in index.html)
         ok = load(uiDir + "/" + f, f) && ok;
         if (f == "os/toolkit/gfx.js") // DMAOS's palette into the VDP-88's palette registers
             eval("__s88.palette(S88G.PALETTE.map(h => parseInt(h[1] + h[3] + h[5], 16)))");
