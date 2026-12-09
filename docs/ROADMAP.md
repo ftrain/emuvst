@@ -848,3 +848,40 @@ Paul: "Maybe smart mix needs to go back how it was. I think I preferred that." "
   in `smartMixOpts`), a sound's known loudness from its preset's own note (each factory sound carries its level,
   measured once offline, as a manual's table would), and the arrangement (fewer parts: each a little louder).
 - Done: the model alone within 2 LU on the band's demo songs, as fast as now or faster, with a test.
+
+## Voices you design, the cube singer, and DESIGN (Paul, 2026-12-09)
+
+Paul: "When I change a voice I would expect the voice settings to change -- what are we actually changing? I should be
+able to design voices." Today VOICE (`voice.type`) stores only a number on the operator (`voiceType`). Each
+character's sound lives in a table compiled into the engine (`VOICE_TYPES`, src/stellate88/Model.cpp): about 21 values
+a voice (tract length, range, breath, jitter, shimmer, vibrato depth and rate, wobble, gain, sharp, nasal, round,
+bounce, swoop, apart, cackle, speed, tail, the fewest singers). Most are hidden and can't be edited. THE SINGER's
+fields sit on top of them and don't move when the voice changes, apart from LENGTH (17.5 is TENOR's own).
+
+1. **A voice is its values, shown and editable.** Choosing a voice writes its values into the singer's own fields
+   (one undo step), and every one of them has a field on THE SINGER. A voice is a preset like a sound's (saved,
+   shelved, shared, with an `about` line). The engine's table becomes the factory voices, as data. Old songs sound
+   the same (a song's `voiceType` becomes its values when loaded). Done: a test that each factory voice, loaded,
+   plays bit for bit as before; and a voice made by hand, saved and loaded back.
+2. **New voices** (Paul's): SCREAMER, YELLER, SCATTER (scat: fast nonsense syllables, a swoop into each note),
+   CROONER (low, close, slow vibrato, a scoop), HOT LADY, ENCHANTRESS, PERSIAN CAT (a sexy jazz singer in Tehran: a
+   smoky alto, tahrir's quick yodelled ornaments, the dastgah's modes). Others to try: BELTER (Broadway, chest voice
+   high), FALSETTO (disco), SOUL SHOUTER, YODELER, THROAT SINGER (an overtone whistled over a drone: the tract's
+   WHISTLE), DEATH GROWL, PUNK SNEER, CHANTEUSE (French cabaret), FLAMENCO (melisma, Phrygian), BLUES MOAN, LULLABY,
+   AUTOTUNE (each note snapped, the step audible). With the cube: a voice can also pick its recorded vowels (breathy to
+   pressed, one singer's cube or another's), not only shape the throat. Each one tuned by ear: Paul's to judge.
+3. **CUBE the singer's default source**, not KLATT ("The cube voice is excellent"). New songs and the factory singers
+   on CUBE; the demo songs regenerated and the goldens re-blessed, once.
+4. **THE CUBE as a tab beside THE THROAT** (THROAT | CUBE | SQUARE): the vowel cube drawn in the retro style, its
+   three axes named, and where the singer is in it, moving as it sings.
+5. **THE THROAT fits its panel.** Today it runs off the top and leaves the rest mostly empty. The tract is scaled and
+   centred to fill the box, with its labels inside.
+6. **DESIGN: a utilities section of design tools**, each a patch graph of nodes in the machine's retro look (boxes,
+   cables, the ROM font; "Computers are fast. I think it'll be fine."). To start: GENRE DESIGN, VIDEO EFFECT DESIGN,
+   MUSIC EFFECT DESIGN, MANGLER DESIGN, WIPE DESIGN, VOICE DESIGN. Underneath, the microcode (answered 2026-12-09): a
+   small instruction set of DSP and pixel primitives run by an interpreter in the engine (no JIT: plugin hosts and iOS
+   forbid it), a block at a time, the same C++ in wasm and native; a compiler in the core from the graph; programs
+   that count their cycles against the budget pages; fixed memory, bounded loops. Where they plug in: a USER insert,
+   a USER oscillator (per voice, the harder one), a VSE-88 USER generator and effect, a USER wipe and mangle.
+   **Locking the microcode is part of a release**: the instruction set stays free to change during development, and
+   is frozen (versioned, so a song plays the same forever) at the end, as one of a release's steps.
