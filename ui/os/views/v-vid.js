@@ -66,7 +66,9 @@ const NUMS = [
 const R = {}; for (const n of NUMS) R[n.id] = Object.assign({}, n.range, n.fmt ? { fmt: n.fmt } : {});
 const SLOTS = /** @type {any[]} */ ([0, 1, 2, 3, 4, 5, 6, 7]);
 const slotName = (s, k) => { const c = vid.clips(s)[k]; return (k + 1) + ' ' + (c ? c.name : 'EMPTY'); };
-C.defs('vid', NUMS.map(n => { const d = Object.assign({}, n); delete d.range; delete d.fmt; return d; }).concat([
+// a channel's command used on its strip shows that channel's card below (Paul: only channel one's could be changed)
+const selects = ds => ds.map(d => d.args && d.args.ch && d.run && d.id !== 'vid.sel' ? Object.assign({}, d, { run: (c, a) => { vid.ui().sel = K.clamp(a.ch | 0, 0, 3); return d.run(c, a); } }) : d);
+C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.range; delete d.fmt; return d; }).concat([
   choice('vid.gen', 'gen', 'SOURCE', vid.GENS, 'What the channel draws'),
   choice('vid.blend', 'blend', 'BLEND', vid.BLENDS, 'How the channel goes over the channels before it'),
   choice('vid.font', 'font', 'FONT', vid.FONTS, 'The typeface WORDS is set in'),
@@ -74,7 +76,9 @@ C.defs('vid', NUMS.map(n => { const d = Object.assign({}, n); delete d.range; de
   choice('vid.trig', 'trig', 'STARTS ON', vid.TRIGS, 'Starts the envelope on notes, or on syllables too'),
   flip('vid.mute', 'mute', 'MUTE', 'mute', 'Leave the channel out of the picture'),
   flip('vid.solo', 'solo', 'SOLO', 'solo', 'Only the soloed channels in the picture'),
-  flip('vid.env', 'env.on', 'ENVELOPE', 'smooth', 'The channel shows only while its notes play, by its envelope'),
+  // (ENVELOPE with no track's notes leaves the channel dark: Paul took that for a fault, so the machine says why)
+  Object.assign(flip('vid.env', 'env.on', 'ENVELOPE', 'smooth', 'The channel shows only while its notes play, by its envelope. Pick the track whose notes play it with NOTES'), {
+    run: (c, a) => { const on = !vid.get(c.s, a.ch | 0, 'env.on'); if (on && vid.fromOf(c.s, a.ch | 0) < 0) K.say('ENVELOPE: the channel stays dark until a track plays it. Pick one with NOTES'); return vid.ops(c.s, a.ch | 0, 'env.on', on ? 1 : 0); } }),
   flip('vid.level', 'level', 'LEVEL', 'meter', 'The track\'s loudness sets how much of the channel shows'),
   flip('vid.ping', 'ping', 'PING-PONG', 'loop', 'The clip\'s loop runs back and forth'),
   { id: 'vid.text', args: { ch: 'int', value: 'str' }, label: 'WORDS', noIcon: 'text', tip: (c, a) => 'What WORDS says. A slash starts a second line. Left empty, the words its track sings' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'text'),
@@ -131,7 +135,7 @@ C.defs('vid', NUMS.map(n => { const d = Object.assign({}, n); delete d.range; de
   { id: 'vid.cueWipe', args: { k: 'int', value: 'int' }, label: 'WIPE', noIcon: 'its icon', tip: (c, a) => a.value != null ? 'Wipe with ' + vid.wipeName(a.value | 0) : 'The cue\'s wipe, one of ' + vid.WIPE_COUNT,
     get: (c, a) => (vid.cues(c.s)[a.k | 0] || {}).wipe | 0, gen: cueGen((c, r) => ({ value: rnd(r, vid.WIPE_COUNT) })),
     run: (c, a) => vid.cueSetOps(c.s, a.k | 0, 'wipe', K.clamp(a.value | 0, 0, vid.WIPE_COUNT - 1)) },
-]));
+])));
 const bind = (id, args, extra) => Object.assign(C.bind(id, args), R[id] || {}, extra || {});
 
 // ======================================================================= drawing
@@ -175,10 +179,12 @@ function strip(i, x, y, w, h, s, on) {
   K.button('vid.solo' + i, cs[3][0], y + 4, cs[3][1], 18, { cmd: 'vid.solo', args: { ch: i }, icon: 'solo', col: 'amber', ink: 'black' });
   K.bar('vid.fader' + i, x + 4, y + 26, w - 8, 18, Object.assign(bind('vid.fader', { ch: i }), { label: 'FADER', set: K.onChange(bind('vid.fader', { ch: i })), col: CHCOL[i] }));
   const names = ['NONE'].concat(s.tracks.map(t => t.name));
-  K.pick('vid.from' + i, x + 4, y + 48, Math.min(200, w - 110), 18, bind('vid.from', { ch: i }, { label: 'NOTES', opts: names }));
+  K.pick('vid.from' + i, x + 4, y + 48, Math.min(200, w - 150), 18, bind('vid.from', { ch: i }, { label: 'NOTES', opts: names }));
   // what it is doing now: the note its pitch comes from, and its opacity
   const n = vid.note(i), op = vid.opacity(i), mx = x + w - 100;
+  K.label('vid.nowL' + i, mx - 40, y + 57, 40, 'SHOWS', 'g6', 'small');
   K.label('vid.now' + i, mx, y + 57, 44, n >= 0 ? M.noteName(n) : '—', 'g5', 'small');
+  K.region(mx - 40, y + 50, 140, 14, { id: 'vid.shows' + i, cmd: 'vid.sel', args: { ch: i }, tip: 'What the channel shows now: the note playing it, and how much of it is in the picture (its fader, envelope and level together). Change it with the FADER, or ENVELOPE and LEVEL on the card below' });
   G.fill(mx + 44, y + 52, 52, 10, 'well'); if (op > 0) G.fill(mx + 45, y + 53, Math.max(1, Math.round(50 * op / 255)), 8, CHCOL[i]);
 }
 

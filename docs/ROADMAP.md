@@ -714,3 +714,69 @@ text or scrolling text to the system?"
   without a track of words.
 - Done: each with its spec, a test in tests/vse88.cpp (a crawl the same each time and moving), a golden, and
   KARAOKE AT THE MALL or CHANNEL 88 using it.
+
+## VSE-88, baked: each view a small app of its own (Paul, 2026-12-08)
+
+Paul, after an evening with VIDEO: "It works! But" it isn't fully baked. "This should be a creative space. Think
+of each one as a mini app with lots of settings. Be creative even if you don't build them right away."
+
+*Fixed at once (2026-12-08): a fader's drag no longer chops the music (spec 43.14). Using any control on a channel's
+strip now brings that channel's card up below (only channel 1's ever showed). The strip's unlabelled bar is now
+labelled SHOWS, with a tip (the note playing the channel, and how much of it is in the picture). ENVELOPE with no
+track on NOTES says why the channel went dark: the envelope opens only on notes, so with none it stays shut. The
+music never stopped in the engine; the stall Paul heard was the whole-song read now gone.*
+
+**Faults first (stability), in this order:**
+1. CUES "don't seem to do anything": a cue made on CUES must visibly cut or wipe on the picture at its bar, from
+   play and from the bar it starts at. A test plays one.
+2. CABLE CHANNEL "just doesn't work": music sometimes plays and sometimes doesn't, there is one line, you can't add
+   to it, and the text is random. It is rebuilt as BLOCKS (below), not patched.
+3. The "BUDGET" slider "doesn't do anything at all", and "the frame text below that is pointless": find both on
+   CHANNELS. Each control either does something you can see, or it goes.
+4. CART 1 IN "doesn't do anything"; "no place to put carts". A cartridge slot drawn on MASTER, with the cart in it or
+   out, and what it gives (its eight faces) shown when it is in.
+5. STROBE is dangerous: it becomes PULSE, a soft light swell on the beat, never a full white flash, and never
+   faster than 3 a second (the photosensitive-epilepsy guideline). Old songs' STROBE read as PULSE.
+6. FULL SCREEN: a button on the picture, and F (Escape to leave). The picture fills the screen at whole-number
+   scale, the transport still on the keys.
+
+**MASTER becomes SETUP plus master.** The general settings move here: FRAME RATE, the picture's size (320 x 200 or
+the wide 384 x 216), the output's scaling (SHARP, TV, ARCADE), the cartridge slot, the safe-flash limit, and the
+master's effects named for what they do (TRAILS: "SMEAR", FRAME ECHO: "STUTTER", with a tiny picture of each).
+
+**Each source a small app.** Every generator gets a page of its own settings, five to ten of them, each with
+what it does in its tip, its own presets, and a RANDOM that stays in taste:
+- BARS: count, angle, bounce, the colour bars' order, a test-card mode with a tone.
+- PLASMA: the palette (picked or drawn), the scale, the turbulence, 1 to 4 waves, a lava-lamp mode.
+- CYCLE: the cycle's speed and direction, which colours cycle, a waterfall and a fire.
+- TUNNEL: twist, the texture (checks, bricks, stars, a clip), the speed by tempo, the hole's shape.
+- STARS: count, depth, warp streaks, the colours, a hyperspace jump on a note.
+- NOISE: grain, colour, a rolling bar, the tracking error, a "no signal" card.
+- CUBE: the shape (cube, pyramid, ring, the logo), its spin on each axis, wire or solid, how a note kicks it.
+- WORDS: the text (and from a track, now), the font, the look, SCROLL (the roadmap item above), the line spacing,
+  a typewriter mode, outline width, how each new word comes in (CUT, POP, SLIDE, SPIN).
+- CLIP: the clip, the loop, the speed (and reverse), a scratch on notes, the clip's colours remapped.
+- GRID, SWOOP, GLOBE, FLARE, LASER: their counts, speeds, colours, and how notes move them (a beat on the sun, a
+  swoop per chord, the globe turned by the bass).
+Each page also has the channel's envelope drawn as a curve you drag (not four numbers), and a FOLLOW picker in
+plain words: NOTES, SYLLABLES, LOUDNESS, a lane.
+
+**CLIPS: a library.** A preset library in the machine of clips already rendered, so CLIP works the moment you pick
+it. First our own, rendered by the chip and by tools (a dozen: a clock, a globe of lights, a road at night, rain on
+glass, a crowd, a station ident, a weather map, a countdown, a test card, a fireplace, a waving flag of no country,
+a pool). Then public-domain clips from archive.org (Prelinger and other public-domain films), cut to 64-frame loops
+in the chip's palette, credited. Ask Paul first: names, sources, sizes and licences, before anything is fetched.
+
+**CABLE becomes BLOCKS.** "Give me boxes in a big row where each box opens and is a combo of background, text and
+music to play. Let me add those. Then it plays them in a sequence and a loop. I can set the timing per box and set
+some boxes to run longer."
+- A row of boxes, as big tiles, each showing its picture. + adds one; drag to reorder; DUP; DELETE.
+- A box opens to: a BACKGROUND (any source with its settings, or a clip), TEXT (lines, a font, a look, a scroll),
+  MUSIC (a song from the band, a pattern of this song, or silence), and its LENGTH (seconds or bars, or the
+  song's own length).
+- PLAY runs the boxes in order and loops; a box can be skipped, or set to play only every so many loops. Wipes
+  between boxes, picked per box. The clock, temperature and a crawl are box types of their own.
+- The night-unattended test stays: a loop of boxes runs a night on the test's clock without a fault.
+
+**CUES and WIPES.** A cue's bar and its wipe shown on the song's ruler, with a play-from-here. WIPES lets you try a
+wipe on the picture without making a cue (a TRY button runs it once).
