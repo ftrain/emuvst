@@ -54,21 +54,30 @@ function inserts(r, p) {
     ps.forEach((q, k) => { const a = Object.assign({ k }, A), get = () => it.p && it.p[k] != null ? it.p[k] : q.def != null ? q.def : 50;
       if (q.list) rows.push({ pick: 'insert.param', args: a, label: q.label, opts: q.list });
       else rows.push({ draw: (x, y, w, h) => LO.bar('lo.mx.ip' + k, x, y, w, h, { cmd: 'insert.param', get, set: v => C.exec('insert.param', Object.assign({ value: v }, a)), min: q.min != null ? q.min : 0, max: q.max != null ? q.max : 100, def: q.def != null ? q.def : 50, step: 1, tip: C.tipOf('insert.param', a), dest: V.destFor ? V.destFor('insert.param', a) : null }, q.label, col) }); });
+    if (def.key) { // (the VOCODER's key: the track it hears)
+      rows.push({ pick: 'insert.key', args: A, label: 'KEY' }); }
     if (it.type === 'TRANCE GATE') { rows.push({ head: 'GATE' }); const ps2 = V.playStep(t);
       for (let h = 0; h < 2; ++h) rows.push({ row: Array.from({ length: 8 }, (_, j) => { const k = h * 8 + j; return B('insert.gate', Object.assign({ k }, A), String(k + 1), null, { col: ps2 != null && ps2 % 16 === k ? 'play' : col, ink: 'ink' }); }) }); }
   }
   LO.form('lo.mx.in', { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 }, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
 }
-LO.opts['insert.type'] = () => D.INSERTS.slice();
+const fxIconOf = n => n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) ? G.fxIcon(n) : null; // (the pickers: each effect's icon and its name)
+LO.opts['insert.type'] = () => D.INSERTS.map(n => ({ label: n, icon: fxIconOf(n) }));
 LO.gets['insert.type'] = a => Math.max(0, D.INSERTS.indexOf((V.inserts(M.song.tracks[a.t] || {})[a.slot] || {}).type));
+LO.opts['insert.key'] = () => V.keyOpts();
+LO.gets['insert.key'] = a => { const x = V.inserts(M.song.tracks[a.t] || {})[a.slot]; return x && x.key != null && x.key >= 0 ? x.key + 1 : 0; };
 LO.opts['insert.param'] = a => { const x = V.inserts(M.song.tracks[a.t] || {})[a.slot], q = x && (D.insertDef(x.type).params || [])[a.k]; return q && q.list ? q.list.slice() : []; };
 LO.gets['insert.param'] = a => { const x = V.inserts(M.song.tracks[a.t] || {})[a.slot], q = x && (D.insertDef(x.type).params || [])[a.k]; return x && x.p && x.p[a.k] != null ? x.p[a.k] | 0 : q && q.def != null ? q.def : 0; };
-LO.SHEETS.insertAdd = () => ({ title: 'ADD AN INSERT', items: D.INSERTS.filter(n => n !== 'OFF').map(type => ({ label: type, hint: '', cmd: 'insert.add', args: { t: U.track, type }, leads: type === 'TRANCE GATE' ? ['insert.gate'] : null,
+LO.SHEETS.insertAdd = () => ({ title: 'ADD AN INSERT', items: D.INSERTS.filter(n => n !== 'OFF').map(type => ({ label: type, hint: '', icon: fxIconOf(type), cmd: 'insert.add', args: { t: U.track, type }, leads: type === 'TRANCE GATE' ? ['insert.gate'] : null,
   act: () => { const n = V.inserts(M.song.tracks[U.track]).length; C.exec('insert.add', { t: U.track, type }); if (V.inserts(M.song.tracks[U.track]).length > n) U.mix.slot = n; } })) }); // (the one added is the one opened)
 LO.SHEETS.insertPresets = sh => { const pk = V.presetPicker({ for: 'insert', slot: sh.slot }); return { title: 'INSERT PRESETS', items: pk.items.map(it => ({ label: it.name, hint: it.cat, cmd: 'preset.load', args: { for: 'insert', slot: sh.slot, name: it.name } })) }; };
 
 // ======================================================================= EFFECTS: A, B and C
-LO.opts['fx.type'] = () => D.FX_TYPES.slice();
+LO.opts['fx.type'] = () => D.FX_TYPES.map(n => ({ label: n, icon: fxIconOf(n) }));
+// a send slot's setting that is a list (the effects pack's): its options and its index
+const fxDef = a => ((M.FX_PARAM_DEFS || {})[(M.song.fx[a.k] || {}).type] || [])[a.j];
+LO.opts['fx.param'] = a => { const q = fxDef(a); return q && q.list ? q.list.slice() : []; };
+LO.gets['fx.param'] = a => { const q = fxDef(a), v = ((M.song.fx[a.k] || {}).p || [])[a.j]; return v != null ? v | 0 : q ? q.def : 0; };
 LO.gets['fx.type'] = a => Math.max(0, D.FX_TYPES.indexOf((M.song.fx[a.k] || {}).type));
 LO.opts['fx.div'] = a => (D.FX_SYNC[(M.song.fx[a.k] || {}).type] === 'RATE' ? D.RATE_SYNC : D.ECHO_SYNC).slice();
 function effects(r, p) {
@@ -88,7 +97,7 @@ function effects(r, p) {
     { bar: 'fx.ret', args: A, label: 'RETURN', col: SEND_COL[k] },
     n >= 0 && fx.type !== 'OFF' ? { bar: 'fx.feed', args: A, label: 'FEED INTO ' + 'ABC'[n] + ' ' + s.fx[n].type, col: 'amber' } : null,
     D.FX_SYNC[fx.type] ? { row: [B('fx.sync', A, 'SYNC', 'metro', { col: 'select' }), fx.sync ? { pick: 'fx.div', args: A, label: 'TIME', w: '2fr' } : { label: 'FREE TIME', col: 'g5', w: '2fr' }] } : null,
-    ...(D.FX_PARAMS[fx.type] || []).slice(0, 4).map((nm, j) => ({ bar: 'fx.param', args: { k, j }, label: nm, col: SEND_COL[k] })),
+    ...(D.FX_PARAMS[fx.type] || []).slice(0, 4).map((nm, j) => fxDef({ k, j }) && fxDef({ k, j }).list ? { pick: 'fx.param', args: { k, j }, label: nm } : { bar: 'fx.param', args: { k, j }, label: nm, col: SEND_COL[k] }),
     { head: 'THE CHAIN' },
     { row: [B('fx.reverbLast', {}, 'REVERB LAST', null, { col: 'select', w: '2fr' }), B('machine.dsp', {}, 'REV C', null, { col: 'select' })] },
     { text: 'DSP-88 ' + Math.round(d.load / M.DSP_CAPACITY * 100) + '%' + (d.bypassed ? ' · ' + d.bypassed + ' INSERT' + (d.bypassed > 1 ? 'S' : '') + ' OFF' : ''), col: d.bypassed ? 'rec' : 'g4' },

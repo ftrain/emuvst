@@ -708,6 +708,9 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
             } else if (in.type == INS_TRANSIENT) {
                 const double db = (dyn::transientAmount(in.p[0]) * c.trA + dyn::transientAmount(in.p[1]) * c.trS) * (drums ? 1.0 : 0.5) + dyn::outputDb(in.p[3]);
                 for (float& x : te.bins) x = float(x * wetDry(fromDb10(db)));
+            } else if (in.type >= INS_HARMONIZER) { // ---- the effects pack (section 37): its level at its MIX (packLevel)
+                const double g = fromDb10(insertLevelDb(in));
+                for (float& x : te.bins) x = float(x * g);
             }
         }
         insertInput(te); // (after the last)
@@ -845,9 +848,9 @@ double reverbEnergyDb(const FxSlot& x) {
     static const float ROOM[11] = { -18.7f, -18.1f, -17.6f, -18.3f, -17.9f, -17.8f, -17.4f, -18.1f, -17.7f, -17.7f, -17.0f };
     static const float GATED[11] = { -8.2f, -7.2f, -6.7f, -6.4f, -6.3f, -6.2f, -6.2f, -6.1f, -6.1f, -6.1f, -6.1f };
     static const float SHIMMER[11] = { -18.7f, -16.6f, -15.4f, -14.6f, -13.9f, -13.7f, -13.3f, -12.8f, -12.7f, -12.4f, -12.1f };
-    const float* t = x.type == FX_HALL ? HALL : x.type == FX_PLATE ? PLATE : x.type == FX_ROOM ? ROOM : x.type == FX_GATED ? GATED : x.type == FX_SHIMMER ? SHIMMER : nullptr;
+    const float* t = x.type == FX_HALL || x.type == FX_SPRING ? HALL : x.type == FX_PLATE ? PLATE : x.type == FX_ROOM ? ROOM : x.type == FX_GATED ? GATED : x.type == FX_SHIMMER ? SHIMMER : nullptr;
     if (!t) return 0;
-    const double p = std::clamp(double(x.p[0]), 0.0, 100.0) / 10;
+    const double p = std::clamp(double(x.p[x.type == FX_SPRING ? 1 : 0]), 0.0, 100.0) / 10; // (a SPRING as a hall of its LENGTH: about as much tail)
     const int i = std::min(9, int(p));
     return t[i] + (t[i + 1] - t[i]) * (p - i) - (-9.0); // (against the measured: over 16 styles, against a hall of 80 the estimate had the wet 4 dB over)
 }

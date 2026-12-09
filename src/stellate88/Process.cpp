@@ -138,7 +138,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         return clampf(destMove(D, ln >= 0 ? destFromLane(D, ln) : own, rt.txN[size_t(d)]), D.lo, D.hi);
     };
     static const int dLevel = destIndex("LEVEL"), dPan = destIndex("PAN"), dSend = destIndex("SEND A"), dEq = destIndex("EQ LOW"), dIns = destIndex("INSERT 1 P1");
-    static const int dFeed = destIndex("FEED A"), dWidth = destIndex("TRACK WIDTH");
+    static const int dFeed = destIndex("FEED A"), dWidth = destIndex("TRACK WIDTH"), dFxp = destIndex("FX A P1");
     // ---- the DSP-88's budget (22.8): the sends' programs, then each insert in track order while it fits
     bool dspFits[numTracks][maxInserts];
     st.dspLoad = dspLoad(S, dspFits, &st.dspBypassed);
@@ -272,9 +272,18 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         feedNow[k] = st.feedNow[k] = clampf(f, 0, 100);
     }
     bool ran[numFx] = {};
+    bool anyFxp = false;
+    for (int t = 0; t < S.nTracks && !anyFxp; ++t) anyFxp = S.tracks[size_t(t)].genT;
     for (int i = 0; i < numFx; ++i) {
         const int k = std::clamp(S.fxOrder[i], 0, numFx - 1);
-        const FxSlot& slot = S.fx[size_t(k)];
+        FxSlot slot = S.fx[size_t(k)];
+        // its four parameters moved by any track's routes and lanes on FX A P1 .. FX C P4 (their moves add; section 37)
+        for (int q = 0; q < 4 && anyFxp; ++q) {
+            const float own = slot.p[q];
+            float v = own;
+            for (int t = 0; t < S.nTracks; ++t) if (S.tracks[size_t(t)].genT) v += tmove(t, dFxp + k * 4 + q, own) - own;
+            slot.p[q] = clampf(v, 0, 100);
+        }
         fx[k].set(slot, bpm, S.machine.dsp);
         fx[k].setClock(clk.pos16, clk.inc16);
         fx[k].setCtx(&songCtx);

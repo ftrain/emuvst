@@ -154,6 +154,8 @@ M.DESTS = (() => {
   // the DSP-88 chain's feeds (section 3.1) and the strip's width (appended, as the engine's: the indexes above hold)
   for (const k of 'ABC') T('FEED ' + k, 0, 100);
   T('TRACK WIDTH', 0, 200);
+  // the send slots' four parameters (section 37), song-wide as the feeds (appended, as the engine's)
+  for (const k of 'ABC') for (let q = 1; q <= 4; ++q) row('FX ' + k + ' P' + q, 'EFFECTS', 'track', 'lin', 0, 100, 0, 0, '');
   return d;
 })();
 M.DEST_OF_LEGACY = (() => { const m = []; M.DESTS.forEach((x, i) => { if (x.legacy) m[x.legacy] = x.id; }); return m; })();
@@ -161,7 +163,7 @@ M.destOf = id => M.DESTS.find(x => x.id === id) || null;
 // a route's dst as an id ('CUTOFF'), whatever it was (an older song's number: what it always moved)
 M.destId = dst => typeof dst === 'number' ? (M.DEST_OF_LEGACY[dst] || 'OFF') : dst && M.destOf(dst) ? dst : 'OFF';
 // the MOD page's clusters and the pickers' first level, in order; each destination's group
-M.DEST_GROUPS = ['OP A', 'OP B', 'OP C', 'OP D', 'VOICE', 'FILTER', 'AMP', 'ENVELOPES', 'LFOS', 'DAC', 'SPEECH', 'DRIVER', 'TRACK/MIX', 'INSERTS', 'PADS'];
+M.DEST_GROUPS = ['OP A', 'OP B', 'OP C', 'OP D', 'VOICE', 'FILTER', 'AMP', 'ENVELOPES', 'LFOS', 'DAC', 'SPEECH', 'DRIVER', 'TRACK/MIX', 'INSERTS', 'PADS', 'EFFECTS'];
 M.LANE_ONLY = ['PADS']; // groups a lane moves and a route does not (a drum pad's mute: on or off at a step)
 M.DEST_GROUP_NAMES = { VOICE: 'VOICE (EVERY OPERATOR)', 'TRACK/MIX': 'TRACK / MIX' };
 M.destsIn = group => M.DESTS.filter(x => x.group === group);
@@ -197,7 +199,8 @@ M.laneValue = (lane, local, pass, len) => {
   if (lane.play === 'PINGPONG' && (pass & 1)) local = n - 1 - local;
   const v = lane.vals[local]; return v == null ? -1 : v;
 };
-M.FX_TYPES = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER', 'REVERSE'];
+M.FX_TYPES = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER', 'REVERSE',
+  'SPRING', 'HARMONIZER', 'ROTARY', 'DIMENSION', 'RESONATOR']; // (the effects pack's, section 37: appended)
 M.FX_PARAMS = {
   OFF: ['', '', '', ''], HALL: ['SIZE', 'PRE-DELAY', 'DAMPING', 'WIDTH'], PLATE: ['DECAY', 'DAMPING', 'PRE-DELAY', 'WIDTH'], ROOM: ['SIZE', 'DAMPING', 'EARLY', 'WIDTH'],
   GATED: ['GATE TIME', 'DENSITY', 'DAMPING', 'WIDTH'], ECHO: ['TIME', 'FEEDBACK', 'TONE', 'WOW'], 'PING-PONG': ['TIME', 'FEEDBACK', 'TONE', 'SPREAD'],
@@ -205,11 +208,49 @@ M.FX_PARAMS = {
   CRUSHER: ['BITS', 'RATE', 'DRIVE', 'TONE'], DRIVE: ['GAIN', 'TONE', 'BITE', 'LEVEL'],
   'TAPE ECHO': ['TIME', 'FEEDBACK', 'TONE', 'WOW'], SHIMMER: ['SIZE', 'SHIMMER', 'DAMPING', 'WIDTH'], REVERSE: ['TIME', 'DENSITY', 'DAMPING', 'WIDTH'],
 };
+// ---- the effects pack (docs/STELLATE88.md 37: src/stellate88/FxPack.h). One program each, an insert's or a send's alike;
+// a parameter with a list stores its index (an insert's and a send slot's), the rest 0..100. The sends' programs (HALL ..
+// PHASER) are inserts too, with their sends' parameters and a MIX; an echo's TIME as an insert is its synced division.
+const INTERVALS = ['-12 OCTAVE', '-11', '-10', '-9 6TH', '-8', '-7 5TH', '-6', '-5 4TH', '-4 3RD', '-3 MINOR 3RD', '-2', '-1', 'UNISON',
+  '+1', '+2', '+3 MINOR 3RD', '+4 3RD', '+5 4TH', '+6', '+7 5TH', '+8', '+9 6TH', '+10', '+11', '+12 OCTAVE'];
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const q_ = (id, label, def, o) => Object.assign({ id, label, min: 0, max: o && o.list ? o.list.length - 1 : 100, def }, o || {});
+M.PACK = {
+  HARMONIZER: { help: 'A PITCH SHIFTER: AN INTERVAL, A HARMONY IN THE KEY, OR A DETUNED PAIR', params: [q_('interval', 'INTERVAL', 19, { list: INTERVALS }),
+    q_('mode', 'MODE', 0, { list: ['SHIFT', 'HARMONY', 'DETUNE'] }), q_('detune', 'DETUNE', 0), q_('spread', 'SPREAD', 30)] },
+  VOCODER: { key: true, help: 'SIXTEEN BANDS: THE TRACK SPEAKS WITH ITS KEY TRACK\'S VOICE', params: [q_('release', 'RELEASE', 30), q_('sibilance', 'SIBILANCE', 40),
+    q_('unvoiced', 'UNVOICED', 40), q_('formant', 'FORMANT', 50)] },
+  SPRING: { mix: 35, help: 'A SPRING TANK: THE DRIP AND THE BOING OF DUB AND SURF', params: [q_('tanks', 'TANKS', 1, { list: ['1', '2', '3'] }), q_('length', 'LENGTH', 50),
+    q_('drip', 'DRIP', 60), q_('boing', 'BOING', 30)] },
+  ROTARY: { help: 'A ROTARY SPEAKER: HORN AND DRUM, SLOW OR FAST', params: [q_('speed', 'SPEED', 1, { list: ['BRAKE', 'SLOW', 'FAST'] }), q_('drive', 'DRIVE', 20),
+    q_('spread', 'SPREAD', 60), q_('balance', 'BALANCE', 50)] },
+  WAH: { help: 'A WAH PEDAL, OR AN ENVELOPE FILTER THAT FOLLOWS THE PLAYING', params: [q_('mode', 'MODE', 1, { list: ['PEDAL', 'ENV UP', 'ENV DOWN'] }), q_('position', 'POSITION', 20),
+    q_('range', 'RANGE', 70), q_('q', 'Q', 50)] },
+  TREMOLO: { help: 'TREMOLO, HARMONIC TREMOLO OR VIBRATO, FREE OR IN TIME', params: [q_('mode', 'MODE', 0, { list: ['TREMOLO', 'HARMONIC', 'VIBRATO'] }), q_('rate', 'RATE', 45),
+    q_('depth', 'DEPTH', 50), q_('sync', 'SYNC', 0, { list: ['FREE'].concat(M.RATE_SYNC_NAMES || ['4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32']) })] },
+  EXCITER: { help: 'HARMONICS MADE FROM THE HIGHS AND ADDED BACK: BRIGHTER', params: [q_('freq', 'FREQ', 40), q_('drive', 'DRIVE', 40), q_('amount', 'AMOUNT', 40), q_('colour', 'COLOUR', 30)] },
+  FORMANT: { help: 'A VOWEL FILTER: THE SINGING VOICE\'S VOWELS ON ANY SOUND', params: [q_('vowel', 'VOWEL', 50), q_('res', 'RESONANCE', 50), q_('size', 'SIZE', 50), q_('move', 'MOVE', 0)] },
+  'DE-ESSER': { help: 'TURNS THE ESSES DOWN AND LEAVES THE REST', params: [q_('freq', 'FREQ', 40), q_('threshold', 'THRESHOLD', 45), q_('range', 'RANGE', 50),
+    q_('listen', 'LISTEN', 0, { list: ['OFF', 'ON'] })] },
+  'RING MOD': { help: 'THE TRACK TIMES A TONE: FIXED, ON THE NOTE, OR ON THE KEY', params: [q_('mode', 'MODE', 0, { list: ['FIXED', 'NOTE', 'KEY'] }), q_('freq', 'FREQ', 40),
+    q_('drift', 'DRIFT', 0), q_('shape', 'SHAPE', 0)] },
+  DIMENSION: { help: 'A CHORUS THAT WIDENS AND STAYS IN MONO: FOUR BUTTONS', params: [q_('mode', 'MODE', 1, { list: ['1', '2', '3', '4'] }), q_('width', 'WIDTH', 100), q_('tone', 'TONE', 60)] },
+  TAPE: { help: 'A TAPE MACHINE: SATURATION, WOW, HISS, AND A TAPE STOP', params: [q_('drive', 'DRIVE', 40), q_('wow', 'WOW', 20), q_('hiss', 'HISS', 0),
+    q_('stop', 'STOP', 0, { list: ['PLAY', 'STOP'] })] },
+  RESONATOR: { mix: 40, help: 'TUNED COMBS: THE SONG\'S KEY, A NOTE OR THE CHORD PLAYING', params: [q_('mode', 'MODE', 0, { list: ['KEY', 'NOTE', 'CHORD'] }),
+    q_('note', 'NOTE', 0, { list: NOTE_NAMES }), q_('feedback', 'FEEDBACK', 70), q_('damping', 'DAMPING', 40)] },
+  'LO-FI': { help: 'A TELEPHONE, A RADIO OR A MEGAPHONE', params: [q_('mode', 'MODE', 0, { list: ['PHONE', 'RADIO', 'MEGAPHONE'] }), q_('drive', 'DRIVE', 30),
+    q_('noise', 'NOISE', 10), q_('tone', 'TONE', 50)] },
+};
+// the pack's send programs: their parameters as the inserts' (a send slot's sliders, a list's pick)
+M.PACK_FX = ['SPRING', 'HARMONIZER', 'ROTARY', 'DIMENSION', 'RESONATOR'];
+for (const t of M.PACK_FX) M.FX_PARAMS[t] = M.PACK[t].params.map(q => q.label);
+M.FX_PARAM_DEFS = {}; for (const t of M.PACK_FX) M.FX_PARAM_DEFS[t] = M.PACK[t].params;
 // The DSP-88's chain (docs/STELLATE88.md 3.1): song.fxOrder, the three slots in order (a permutation of 0, 1, 2; missing:
 // A B C), each slot's output into the next slot that is on by its `feed` (0..100; missing: 0, as an older song sounds).
 // The reverbs go last unless the order was set by hand (song.fxPin): a new song, the composer's builds, a slot's type
 // or preset changed on the screen. A track's send still enters at its own slot.
-M.REVERB_FX = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE'];
+M.REVERB_FX = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE', 'SPRING'];
 M.isReverbFx = type => M.REVERB_FX.includes(type);
 M.fxOrderOf = song => { const o = song && song.fxOrder; return Array.isArray(o) && o.length === 3 && [0, 1, 2].every(k => o.includes(k)) ? o.slice() : [0, 1, 2]; };
 M.fxReverbLast = fx => [0, 1, 2].filter(k => !M.isReverbFx((fx[k] || {}).type)).concat([0, 1, 2].filter(k => M.isReverbFx((fx[k] || {}).type)));
@@ -219,8 +260,13 @@ M.fxChain = song => { if (song && Array.isArray(song.fx) && !song.fxPin) song.fx
 M.fxNext = (song, k) => { const o = M.fxOrderOf(song), i = o.indexOf(k); for (let j = i + 1; j < 3; ++j) if (((song.fx || [])[o[j]] || {}).type && song.fx[o[j]].type !== 'OFF') return o[j]; return -1; };
 // The DSP-88's budget (22.8): cycles a sample of its capacity, as the engine prices them (Model.cpp FX_COST, INS_COST)
 M.DSP_CAPACITY = 1536;
-M.FX_COST = { OFF: 0, HALL: 196, PLATE: 196, ROOM: 248, GATED: 208, ECHO: 56, 'PING-PONG': 68, ENSEMBLE: 192, FLANGER: 36, PHASER: 164, CRUSHER: 20, DRIVE: 24, 'TAPE ECHO': 128, SHIMMER: 348, REVERSE: 312 };
-M.INS_COST = { OFF: 0, 'TRANCE GATE': 20, CHOPPER: 40, FILTER: 24, DRIVE: 24, CRUSHER: 32, AUTOPAN: 40, COMPRESSOR: 44, TRANSIENT: 40, FUZZ: 104, DOUBLER: 72 };
+M.FX_COST = { OFF: 0, HALL: 196, PLATE: 196, ROOM: 248, GATED: 208, ECHO: 56, 'PING-PONG': 68, ENSEMBLE: 192, FLANGER: 36, PHASER: 164, CRUSHER: 20, DRIVE: 24, 'TAPE ECHO': 128, SHIMMER: 348, REVERSE: 312,
+  SPRING: 200, HARMONIZER: 100, ROTARY: 100, DIMENSION: 40, RESONATOR: 100 };
+M.INS_COST = { OFF: 0, 'TRANCE GATE': 20, CHOPPER: 40, FILTER: 24, DRIVE: 24, CRUSHER: 32, AUTOPAN: 40, COMPRESSOR: 44, TRANSIENT: 40, FUZZ: 104, DOUBLER: 72,
+  HARMONIZER: 100, VOCODER: 300, SPRING: 200, ROTARY: 100, WAH: 40, TREMOLO: 40, EXCITER: 40, FORMANT: 60, 'DE-ESSER': 40, 'RING MOD': 40, DIMENSION: 40, TAPE: 60, RESONATOR: 100, 'LO-FI': 60 };
+// (a send's program as an insert costs what the send does)
+M.SEND_INSERTS = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE', 'ECHO', 'PING-PONG', 'TAPE ECHO', 'ENSEMBLE', 'FLANGER', 'PHASER'];
+for (const t of M.SEND_INSERTS) M.INS_COST[t] = M.FX_COST[t];
 // {load, bypassed, fits: [track][slot]}: the sends first, then each insert in track order while it fits (the engine's dspLoad)
 M.dspLoad = song => {
   let load = 0, bypassed = 0;
@@ -274,9 +320,23 @@ M.INSERT_TYPES = [
     { id: 'time', label: 'TIME', min: 0, max: 100, def: 40 }, { id: 'depth', label: 'DEPTH', min: 0, max: 100, def: 50 },
     { id: 'spread', label: 'SPREAD', min: 0, max: 100, def: 80 }, { id: 'tone', label: 'TONE', min: 0, max: 100, def: 60 }] },
 ];
+// the effects pack (section 37), then the sends' programs as inserts (their own parameters, a MIX; an echo's TIME synced)
+for (const [name, d] of Object.entries(M.PACK)) M.INSERT_TYPES.push(Object.assign({ name }, d));
+{
+  const SEND_DEF = { HALL: [60, 20, 50, 80], PLATE: [50, 40, 20, 80], ROOM: [40, 50, 40, 70], GATED: [40, 60, 40, 80], SHIMMER: [70, 50, 40, 90], REVERSE: [40, 60, 40, 80],
+    ECHO: [5, 35, 60, 10], 'PING-PONG': [5, 35, 60, 80], 'TAPE ECHO': [5, 40, 40, 40], ENSEMBLE: [30, 50, 80, 60], FLANGER: [30, 50, 40, 50], PHASER: [30, 50, 40, 50] };
+  const SEND_HELP = { HALL: 'THE HALL ON THIS TRACK ALONE', PLATE: 'THE PLATE ON THIS TRACK ALONE', ROOM: 'THE ROOM ON THIS TRACK ALONE', GATED: 'A GATED ROOM ON THIS TRACK ALONE',
+    SHIMMER: 'THE SHIMMER ON THIS TRACK ALONE', REVERSE: 'THE REVERSE REVERB ON THIS TRACK ALONE', ECHO: 'AN ECHO IN TIME ON THIS TRACK ALONE',
+    'PING-PONG': 'A PING-PONG ECHO IN TIME ON THIS TRACK ALONE', 'TAPE ECHO': 'A TAPE ECHO IN TIME ON THIS TRACK ALONE', ENSEMBLE: 'THE ENSEMBLE ON THIS TRACK ALONE',
+    FLANGER: 'THE FLANGER ON THIS TRACK ALONE', PHASER: 'THE PHASER ON THIS TRACK ALONE' };
+  const ECHOES = ['ECHO', 'PING-PONG', 'TAPE ECHO'], REVERBS = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE'];
+  for (const name of M.SEND_INSERTS) M.INSERT_TYPES.push({ name, send: true, mix: REVERBS.includes(name) || ECHOES.includes(name) ? 30 : 50, help: SEND_HELP[name],
+    params: M.FX_PARAMS[name].map((label, k) => k === 0 && ECHOES.includes(name) ? q_('time', 'TIME', SEND_DEF[name][0], { list: ['1/16', '1/8 T', '1/8', '1/8 DOT', '1/4 T', '1/4', '1/4 DOT', '1/2', '1 BAR'] })
+      : q_(label.toLowerCase().replace(/[^a-z]/g, ''), label, SEND_DEF[name][k])) });
+}
 M.MAX_INSERTS = 3;
 M.insert = o => { const t = M.INSERT_TYPES.find(x => x.name === ((o && o.type) || 'OFF')) || M.INSERT_TYPES[0];
-  return Object.assign({ type: t.name, p: t.params.length ? t.params.map(q => q.def) : [50, 50, 50, 50], steps: 0xFFFF, mix: 100, mode: 0, on: 1 }, o); };
+  return Object.assign({ type: t.name, p: t.params.length ? t.params.map(q => q.def) : [50, 50, 50, 50], steps: 0xFFFF, mix: t.mix != null ? t.mix : 100, mode: 0, on: 1 }, o); };
 // a track's single `insert` (songs before inserts were a list) as `inserts`: [it], or [] when it is OFF; in place
 M.migrateInserts = t => {
   if (!t) return t;

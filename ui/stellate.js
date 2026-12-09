@@ -1763,6 +1763,132 @@ function relayer(song) {
   });
 }
 B.relayer = relayer;
+// ======================================================================= the effects pack in the band's songs
+// (docs/STELLATE88.md 37) What each style asks of the new effects, each a function of its own (other branches edit
+// this file): a spring and a tape machine for dub and surf, a wah and a tremolo for funk and surf, a harmonizer on trance
+// and pop leads, a rotary speaker on the organ in gospel and jazz, a vocoder on synth-pop and electro (its key the
+// singer, or the drums), an exciter where the genre evaluation found the style too dark, a de-esser on every singer,
+// a Dimension on the 80s' pop. Only where the engine has the insert, a track has room (three at most) and the DSP-88's
+// budget holds: what would push an insert off is taken back, the last added first.
+// The genres the evaluation (25) found too dark after its fixes: the master's centroid one scale unit or more under the
+// style's range (docs/genre-eval.html, D.after[name].misses.centroid <= -1)
+B.TOO_DARK = new Set([
+  "ACID HOUSE", "AL JEEL", "ALT DANCE", "ALT HIP-HOP", "ALT R&B", "AMAPIANO", "AMBIENT POP", "ANALOGUE", "ANDALUSI",
+  "APPALACHIAN", "ART POP", "ART ROCK", "BACHATA", "BALLAD", "BANDA", "BAROQUE POP", "BATCAVE GOTH", "BEL CANTO",
+  "BHANGRA", "BIGROOM", "BLACK METAL", "BLEEP TECHNO", "BLOCKPARTY", "BLUES ROCK", "BOOGIE", "BOOM BAP", "BOY BAND",
+  "BRISTOLSOUND", "BULGARIAN", "CANTOPOP", "CHAMBER POP", "CHANSON", "CHASE THEME", "CHILL-OUT", "CHIP", "CHOPPED",
+  "CITY POP", "COLD WAVE", "COPSHOWSYNTH", "CORRIDOS", "COUPE-DECALE", "CRUNK", "DANCE-POP", "DANCE-ROCK",
+  "DANCEHALL", "DASTGAH", "DEATH METAL", "DEEP HOUSE", "DOINA", "DOOM METAL", "DOWNTEMPO", "DREAM POP", "DRILL",
+  "DUBSTEP", "DUSSELDORF", "ELECTRO", "ELECTRO BODY", "ELECTRO-INDU", "ELECTROPOP", "EURODANCE", "EURODISCO", "FADO",
+  "FM POP", "FM SOUL", "FOLKDUO", "FOOTWORK", "FUNK CARIOCA", "G-FUNK", "GARAGE", "GOSPEL POP", "GOTHIC METAL",
+  "GOTHSYNTH", "GQOM", "GRAND OPERA", "GREBO", "GRIME", "GUQIN", "GYPSY JAZZ", "HABANERA", "HARDCORE",
+  "HARDCORERAVE", "HARDINGFELE", "HEAVY METAL", "HEAVY PROG", "HI-NRG", "HIP-HOP SOUL", "HIPLIFE", "HORROR SYNTH",
+  "HOUSE", "HUAYNO", "HYPERPOP", "IDM", "INDIE FOLK", "INDIETRONICA", "INDUS", "INDUS DANCE", "INSTR HIP", "ISKELMA",
+  "ITALO DISCO", "JAZZ RAP", "JIG", "JUBILEE QT", "K-POP", "KIZOMBA", "KRONCONG", "KWAITO", "LEEDS GOTH", "LO-FI",
+  "MAHRAGANAT", "METAL", "METALCORE", "MIAMI BASS", "MINIMAL", "MINNEAPOLIS", "MODINHA", "MTN CTRY", "NEO-SOUL",
+  "NEW JACK", "NEW POP", "NEW WAVE", "NEWS THEME", "NEWWAVE PROG", "NOIR-HOP", "NORDIC FOLK", "NU JAZZ", "NU METAL",
+  "NUEVACANCION", "NURSERY", "NWOBHM", "OLD-TIME", "OPERA SERIA", "OPERETTA", "ORATORIO", "OTTOMAN", "OUTRUN",
+  "PARLOUR", "PHOTOPLAY", "POLKA", "POP-PUNK", "POWER BALLAD", "POWER METAL", "PROG METAL", "PROTO-PUNK",
+  "PUNJABI POP", "PUNK", "R&B", "RAI", "RAP ROCK", "REBETIKO", "REGGAETON", "RETRO HORROR", "ROBOT POP",
+  "SCOTSFIDDLE", "SEA SHANTY", "SEANNOS", "SHOW TUNE", "SITCOM STING", "SLOWCORE", "SLUDGE METAL", "SOPHISTI-POP",
+  "SPAGHETTI", "SPY SCORE", "STHN HIP-HOP", "STHN ROCK", "SYNTH PROG", "SYNTH SOUL", "SYNTHDUO", "SYNTHPOP",
+  "SYNTHWAVE", "TANGO", "TAQSIM", "TASNIF", "TECHNO", "TECHNO-POP", "TEEN POP", "THRASH METAL", "TIN PAN",
+  "TORCH BREAKS", "TRAILER", "TRANCE", "TRAP", "TRIP HOP", "TROMSO", "TROUBADOUR", "UK GARAGE", "VAPORWAVE",
+  "VERISMO", "VERSAILLES", "WEST FILM", "WHISPER RAP", "WITCH HOUSE"
+]);
+const packM = () => (typeof window !== 'undefined' && window.S88) || (typeof global !== 'undefined' && global.window && global.window.S88) || null;
+const packPreset = (type, p, mix) => ({ type, p: p.slice(), steps: 0xFFFF, mix, on: 1 });
+// add an insert to a member's track (at the end of its chain, or first), and to its double (layerSong's: the same chain);
+// remembered so the budget can take it back. light: a touch, not the style's sound (an exciter, a de-esser, a
+// Dimension, a tape): only on a track with no insert yet, so few members carry two or more
+function packAdd(out, t, ins, first, light) {
+  const tr = out.tracks[t];
+  if (t == null || t < 0 || !tr || !B.hasInsert(ins.type)) return false;
+  tr.inserts = Array.isArray(tr.inserts) ? tr.inserts : [];
+  if (tr.inserts.length >= 3 || (light && tr.inserts.length) || tr.inserts.some(x => x && x.type === ins.type)) return false;
+  const to = [t].concat(((out.band && out.band.layers) || []).filter(L => L.of === t).map(L => L.track));
+  for (const u of to) {
+    const x = out.tracks[u];
+    if (!x) continue;
+    x.inserts = Array.isArray(x.inserts) ? x.inserts : [];
+    if (first) x.inserts.unshift(clone(ins)); else x.inserts.push(clone(ins));
+    (out.band.pack = out.band.pack || []).push({ t: u, type: ins.type });
+  }
+  return true;
+}
+const packStyle = g => B.styleOf(g) || '';
+const packMember = (out, m) => { const t = ((out.band && out.band.members) || [])[m]; return t != null && t >= 0 && out.tracks[t] ? t : -1; };
+const packSound = (out, t) => (out.tracks[t] && out.tracks[t].sound) || '';
+const packSinger = out => out.tracks.findIndex(tr => voiceOp(tr && tr.patch));
+// dub and surf: the spring on the space's slot, a tape machine on the chords (dub) or a short tank on the guitar (surf)
+function packDubSurf(out, g) {
+  const k = kindsOf(g), surf = /SURF/.test(k.n), dub = k.dub || packStyle(g) === 'dub' || packStyle(g) === 'reggae';
+  if (!surf && !dub) return;
+  const r0 = out.fx && out.fx[0], M = packM();
+  if (r0 && M && M.FX_TYPES && M.FX_TYPES.includes('SPRING') && (!r0.type || r0.type === 'OFF' || M.isReverbFx(r0.type)))
+    out.fx[0] = Object.assign({}, r0, surf ? { type: 'SPRING', p: [1, 55, 85, 45], sync: 0 } : { type: 'SPRING', p: [2, 70, 70, 60], sync: 0 });
+  const keys = packMember(out, 2);
+  if (dub) packAdd(out, keys, packPreset('TAPE', [45, 15, 0, 0], 100), false, true);
+  if (surf) packAdd(out, keys, packPreset('SPRING', [1, 55, 85, 45], 40));
+}
+// funk and surf: the auto-wah on funk's chords (a clav, a guitar) and the bass when it slaps; surf's guitar trembles
+function packWahTrem(out, g) {
+  const k = kindsOf(g), st = packStyle(g), keys = packMember(out, 2);
+  if (st === 'funk' || /FUNK/.test(k.n)) {
+    if (/GUITAR|CLAV|EP|TINE/.test(packSound(out, keys))) packAdd(out, keys, packPreset('WAH', [1, 10, 85, 75], 100), true);
+    const bass = packMember(out, 1);
+    if (/SLAP|FUNK|SYNTH BASS/.test(packSound(out, bass))) packAdd(out, bass, packPreset('WAH', [1, 15, 70, 55], 60), true);
+  }
+  if (/SURF/.test(k.n)) packAdd(out, keys, packPreset('TREMOLO', [0, 78, 60, 0], 100), true);
+}
+// trance and pop leads: a fifth stacked on trance's, a third in the key on pop's (a singer's line is left alone)
+function packHarmonizer(out, g) {
+  const st = packStyle(g), lead = packMember(out, 3);
+  if (lead < 0 || voiceOp(out.tracks[lead].patch)) return;
+  if (st === 'trance') packAdd(out, lead, packPreset('HARMONIZER', [19, 0, 0, 20], 35));
+  else if (st === 'pop' || st === 'dance-pop') packAdd(out, lead, packPreset('HARMONIZER', [16, 1, 0, 40], 35));
+}
+// gospel and jazz organ: the rotary speaker, fast in church, slow in the club
+function packRotary(out, g) {
+  const st = packStyle(g), gospel = st === 'gospel' || /GOSPEL/.test(kindsOf(g).n), jazz = st === 'jazz' || st === 'blues';
+  if (!gospel && !jazz) return;
+  out.tracks.forEach((tr, t) => { if (/ORGAN/.test((tr && tr.sound) || '') && !/PIPE|CHURCH/.test(tr.sound)) packAdd(out, t, packPreset('ROTARY', gospel ? [2, 55, 75, 55] : [1, 20, 60, 50], 100), true); });
+}
+// synth-pop and electro: the chords speak through a vocoder, its key the singer (else the drums)
+function packVocoder(out, g) {
+  const st = packStyle(g), n = kindsOf(g).n;
+  if (st !== 'synthpop' && !/ELECTRO|ROBOT|VOCODER|TECHNO-POP/.test(n)) return;
+  const keys = packMember(out, 2), singer = packSinger(out), drums = packMember(out, 0), key = singer >= 0 ? singer : drums;
+  if (keys < 0 || key < 0 || key === keys) return;
+  packAdd(out, keys, Object.assign(packPreset('VOCODER', singer >= 0 ? [25, 40, 50, 50] : [15, 10, 0, 50], 60), { key }), true);
+}
+// too dark (the evaluation's list): air on the lead or the singer, and on the chords
+function packExciter(out, g) {
+  if (!B.TOO_DARK.has(g.name)) return;
+  for (const m of [3, 2]) packAdd(out, packMember(out, m), packPreset('EXCITER', [60, 40, 40, 30], 100), false, true);
+}
+// every singer: a de-esser, first in its chain
+function packDeEsser(out) {
+  out.tracks.forEach((tr, t) => { if (tr && voiceOp(tr.patch)) packAdd(out, t, packPreset('DE-ESSER', [40, 45, 50, 0], 100), true); });
+}
+// the 80s' pop: the Dimension on the chords and the pads
+function packDimension(out, g) {
+  if (!/NEW WAVE|NEWWAVE|SYNTHPOP|SYNTH-POP|ITALO|CITY POP|SOPHISTI|NEW POP|FM POP|TECHNO-POP|EURODISCO|HI-NRG|SYNTHWAVE|OUTRUN/.test(kindsOf(g).n)) return;
+  packAdd(out, packMember(out, 2), packPreset('DIMENSION', [1, 100, 60, 50], 100), false, true);
+}
+function fxPackSong(out, g) {
+  if (!out || !out.tracks || B.isChant(g.name)) return;
+  out.band = out.band || {};
+  packDeEsser(out); packDubSurf(out, g); packWahTrem(out, g); packHarmonizer(out, g); packRotary(out, g); packVocoder(out, g); packExciter(out, g); packDimension(out, g);
+  // the DSP-88's budget: what would push an insert off goes, the last added first
+  const M = packM(), added = out.band.pack || [];
+  while (added.length && M && M.dspLoad && M.dspLoad(out).bypassed > 0) {
+    const a = added.pop(), tr = out.tracks[a.t], i = tr ? tr.inserts.findIndex(x => x && x.type === a.type) : -1;
+    if (i >= 0) tr.inserts.splice(i, 1);
+  }
+  if (!added.length) delete out.band.pack;
+}
+B.fxPackSong = fxPackSong;
 // what BUILD hands SMART MIX (src/stellate88/SmartMix.h): the style's loudness and limiting, the wet against the dry, the
 // roles' places (the genre's mix profile, the style's singer on top)
 B.smartMixOpts = name => {
@@ -2057,6 +2183,7 @@ B.build = (song, o) => {
   profileSong(out, g);
   spaceSong(out, g);   // (the style's production, docs/STELLATE88.md 25: its space and its doubled chair; its loudness goes to SMART MIX)
   layerSong(out, g);
+  fxPackSong(out, g);  // (the effects pack, section 37)
   B.chainFx(out);
   B.fitBudget(out);
   if (typeof B.smartMix === 'function') B.smartMix(out); // (SMART MIX, when the engine has it: the levels refined by measure)
@@ -2259,6 +2386,7 @@ B.buildJourney = (song, o) => {
   finishV3(out);
   produceSong(out, g0);
   profileSong(out, g0);
+  fxPackSong(out, g0);
   B.chainFx(out);
   B.fitBudget(out);
   if (typeof B.smartMix === 'function') B.smartMix(out);

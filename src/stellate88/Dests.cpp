@@ -140,6 +140,9 @@ std::vector<DestDef> build() {
     // the DSP-88 chain's feeds (section 3.1) and the strip's width (appended: the indexes above hold)
     for (int k = 0; k < 3; ++k) put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_FEED, 0, 0, 0, false, "" }, std::string("FEED ") + char('A' + k), "TRACK/MIX", k, 0);
     put({ "", "", DS_TRACK, DC_LIN, 0, 200, F_T_WIDTH, 0, 0, 0, false, "" }, "TRACK WIDTH", "TRACK/MIX", 0, 0);
+    // the send slots' four parameters (section 37: the effects pack's among them; appended: the indexes above hold)
+    for (int k = 0; k < 3; ++k)
+        for (int q = 0; q < 4; ++q) put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_FXP, 0, q, 0, false, "" }, std::string("FX ") + char('A' + k) + " P" + std::to_string(q + 1), "EFFECTS", k, 0);
     return d;
 }
 } // namespace
