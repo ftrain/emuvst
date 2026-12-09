@@ -1,8 +1,8 @@
 // Everything modulatable (docs/STELLATE88.md 15), generated from the destination table itself: for every destination,
 // a patch where it can be heard (what its `need` says: an operator type, a cube, a routed LFO, the inserts ...), then
 // a route to it (from VELOCITY, either way) and a lane on it, each against the same song without: the sound must move.
-// Also: an older song's numeric destinations read as their names, a route to a new destination glides (no zipper:
-// pitch, cutoff, an insert's rate, the EQ), and a patch without new destinations costs what it did.
+// Also: an older song's numeric destinations read as their names, a route to a general destination glides (no zipper:
+// pitch, cutoff, an insert's rate, the EQ), and a patch without general destinations costs what it did.
 #include "../src/stellate88/Dests.h"
 #include "../src/stellate88/Studio.h"
 #include <chrono>
@@ -153,8 +153,8 @@ int main(int argc, char** argv) {
     {
         bool ok = true;
         for (int n = 1; n < numModDsts; ++n) {
-            const int k = destOfLegacy(n);
-            ok = ok && k > 0 && D[size_t(k)].legacy == n;
+            const int k = destOfNumber(n);
+            ok = ok && k > 0 && D[size_t(k)].code == n;
         }
         const DestDef& c = D[size_t(destIndex("CUTOFF"))];
         const std::string a = songFor(c, "{\"src\":5,\"dst\":2,\"amt\":40}", ""), b = songFor(c, "{\"src\":5,\"dst\":\"CUTOFF\",\"amt\":40}", "");
@@ -167,7 +167,7 @@ int main(int argc, char** argv) {
         int n = 0;
         for (size_t i = 1; i < D.size(); ++i) {
             const DestDef& d = D[i];
-            if (d.scope != DS_VOICE || d.legacy || !mine(i)) continue;
+            if (d.scope != DS_VOICE || d.code || !mine(i)) continue;
             std::string s = songFor(d, "{\"src\":2,\"dst\":" + q(d.id) + ",\"amt\":50}", "");
             for (const char* add : { ",{\"s\":0,\"n\":64,\"l\":3,\"v\":90}", ",{\"s\":0,\"n\":67,\"l\":3,\"v\":80}", ",{\"s\":8,\"n\":72,\"l\":3,\"v\":70}" }) {
                 const size_t at = s.find("],\"lanes\"");
@@ -176,10 +176,10 @@ int main(int argc, char** argv) {
             if (render(s, 1.2, true) != render(s, 1.2, false)) { same = false; std::printf("     %s: the SIMD engine and the scalar voice differ\n", d.id.c_str()); }
             ++n;
         }
-        check(same, "every new voice destination, in chords: the SIMD engine and the scalar voice play the same samples (" + std::to_string(n) + " destinations)" + partOf);
+        check(same, "every general voice destination, in chords: the SIMD engine and the scalar voice play the same samples (" + std::to_string(n) + " destinations)" + partOf);
     }
     if (partK != 0) { std::printf("%s\n", failures ? "STELLATE 88 DESTINATIONS TEST FAILED" : "STELLATE 88 DESTINATIONS TEST PASSED"); return failures ? 1 : 0; } // (the rest: part 0's)
-    // ---------------------------------------------------------------- no zipper: a slow LFO on new destinations
+    // ---------------------------------------------------------------- no zipper: a slow LFO on general destinations
     {
         // a sine at 1500 Hz (32 samples a period), the filter open, no effects; a 0.5 Hz LFO on the destination. A
         // destination stepped every control block puts sidebands 3 kHz from every harmonic: the energy more than 300 Hz
@@ -219,7 +219,7 @@ int main(int argc, char** argv) {
             std::printf("     %-12s moved by a 0.5 Hz LFO: %.1f dB more than 300 Hz from the harmonics (still: %.1f dB)\n", id, m, still);
             ok = ok && m < -60;
         }
-        check(ok, "a slow LFO on a new destination (an operator's feedback and envelope; the patch's level; an insert; the EQ; the strip) adds no zipper: under -60 dB away from the harmonics");
+        check(ok, "a slow LFO on a general destination (an operator's feedback and envelope; the patch's level; an insert; the EQ; the strip) adds no zipper: under -60 dB away from the harmonics");
         // every insert's continuous parameters (a synced rate or a choice steps by design: not here; nor the crusher's bits,
         // rate and drive into its quantiser, which step the sound by their nature), each against the insert standing still:
         // the inserts glide their parameters inside the block. A gate or an autopan modulates by itself: moving its depth
@@ -242,7 +242,7 @@ int main(int argc, char** argv) {
         insert = "{\"type\":\"DRIVE\",\"p\":[20,90,0,60],\"mix\":60}";
         check(iok, "every insert's continuous parameters under a 0.5 Hz LFO: under -100 dB away from the harmonics (a gate or an autopan, which modulate by themselves: within 6 dB of standing still)");
     }
-    // ---------------------------------------------------------------- cost: a patch without new destinations
+    // ---------------------------------------------------------------- cost: a patch without general destinations
     {
         const std::string song = readFile(ui + "/songs/choir.json");
         auto timeIt = [&](const std::string& s) {

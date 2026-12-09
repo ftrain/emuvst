@@ -115,7 +115,7 @@ From an imagined session with a head engineer: the box has to fit a real studio.
 ## 4. A faster build and test system
 
 Measured 2026-12-07: a merge's check took 12 to 14 minutes. The native build of an engine change is 2.5 to 4.5 min, ctest
-6.5 min (four programs, s88tune, s88test, s88dests, s88round3, take about 3 min each), the UI 1.5 min (QUICK).
+6.5 min (four programs, s88tune, s88test, s88dests, s88playback, take about 3 min each), the UI 1.5 min (QUICK).
 
 - **Tiers**: `check quick` (what the change touches: the targeted check made today, kept in tools/), `check full` (before a
   release: every test, fuzzing, long walks on a new seed). No nightly runs (Paul: a pre-release thing).
@@ -128,7 +128,7 @@ Measured 2026-12-07: a merge's check took 12 to 14 minutes. The native build of 
   310 s to 50 s, ctest as a whole 6.5 min to under 3 on 20 cores; a test-only change checks in 5.2 min (build 1 min,
   ctest 2.9, UI 1.4). ccache is installed (Paul, 2026-12-07) and the plugins' link-time
   optimisation is a switch (S88_LTO, on for releases, off in the working build): a clean native build 77 s to 26 s, an
-  engine change 2.5 to 4.5 min to 2 s (the time was LTO's link, about 50 s a plugin, which ccache cannot keep). Left: s88v3 (52 s), s88round3 (45 s).
+  engine change 2.5 to 4.5 min to 2 s (the time was LTO's link, about 50 s a plugin, which ccache cannot keep). Left: s88arrange (52 s), s88playback (45 s).
 
 ## 5. Dead code and legacy thinking
 
@@ -148,8 +148,14 @@ Breaking changes allowed, so:
   engine's isPackFx; the spec's v1 notes and 31.6 now a line of history. Lines: engine 31220 to 31126, screen JS 18298
   to 18167. Songs regenerate byte for byte; goldens unchanged; every test green (but the LO-RES touch routes, at the
   very end). Left: the version 2 to 3 migration stays (the demo songs are written as version 2 and moved by the engine,
-  tools/make_songs.js; the Stellate composer reads version 2: S.toV2); the presets' old numeric mod destinations; the
-  names that tell how it was built.
+  tools/make_songs.js; the Stellate composer reads version 2: S.toV2).
+- **Made (2026-12-09):** the presets' and songs' 3,052 numeric mod destinations are names (found on the way, below);
+  the names that told how it was built: the engine's "legacy" destinations are the voice's own (`code`, `moveByCode`,
+  `codeLane`, `F_CODE`, `destOfNumber`; model.js `M.DEST_OF_NUMBER`) and the rest "general", not "new"; s88v3 is
+  s88arrange and s88round3 s88playback. The screen's machinery for pages not yet converted to commands went (LEGACY was
+  empty: K.legacyPage, K.legacy, K.legacyLint and the walk's report). Goldens bit for bit, every test green. Kept: the
+  version 2 migration (above); the cast's `legacy` stand-ins in ui/cast.json, which the band fixtures use (they run
+  the composer without the model's SING_DEFAULTS).
 
 ## 6. Code quality
 

@@ -29,9 +29,6 @@ K.toast = { text: '', t: -1e9 };
 K.lint = new Map(); // id -> {text, need, have}
 K.tipless = new Set();
 K.cmdless = new Set(); // regions a person can click that name no command (the registry lint)
-K.legacyPage = null; // set while a page not yet converted to commands draws: its regions are counted, not linted
-K.legacy = new Set();
-K.legacyLint = new Map(); // overflows on those pages: reported by the walk, theirs to fix
 K.transient = null; // a transient panel (this frame's): {x, y, w, h, close}; a press outside it closes it, and goes on to what is under it
 K.tapHook = null; // LO-RES's (ui/os/lores/lo-frame.js): (region, x, y, event) -> true when it took the press
 K.onEdit = () => {}; // main sets this: called after any gesture (the kernel looks for edits made in place)
@@ -57,9 +54,8 @@ K.region = (x, y, w, h, opts) => {
   if (K.scrollHost && o !== K.scrollHost && !o.pass && layer === K.scrollHost.layer) { o.pass = K.scrollHost; if (K.scrollHost.clipTo) K.scrollHost.clipTo(o); } // (a drag that starts on anything in the list scrolls it, a button that cannot be pressed now too)
   if (!o.tip && acts) K.tipless.add(o.id);
   if (acts && layer === 0) {
-    if (K.legacyPage && !o.cmd && !o.cmds) { o.cmd = 'legacy.' + K.legacyPage; K.legacy.add(o.id); }
     const ids = o.cmds || (o.cmd ? [o.cmd] : []);
-    if (!ids.length || (C() && ids.some(c => !/^legacy\./.test(c) && !C().get(c)))) K.cmdless.add(o.id + (ids.length ? ' (' + ids.join(',') + ')' : ''));
+    if (!ids.length || (C() && ids.some(c => !C().get(c)))) K.cmdless.add(o.id + (ids.length ? ' (' + ids.join(',') + ')' : ''));
   }
   K.hits.push(o); return o;
 };
@@ -205,7 +201,7 @@ K.cursor = () => {
 K.label = (id, x, cy, w, s, c = 'ink', f = 'ui', align = 'left') => {
   s = String(s); const need = G.tw(s, f);
   if (s.includes('[object')) K.lint.set(id + ':obj', { id, text: s, need: 0, have: 0 });
-  if (need > w + 0.01) { (K.legacyPage ? K.legacyLint : K.lint).set(id + ':' + s, { id, text: s, need: Math.ceil(need), have: Math.floor(w), page: K.legacyPage }); s = G.fit(s, w, f); }
+  if (need > w + 0.01) { K.lint.set(id + ':' + s, { id, text: s, need: Math.ceil(need), have: Math.floor(w) }); s = G.fit(s, w, f); }
   const tw = G.tw(s, f);
   const tx = align === 'center' ? x + (w - tw) / 2 : align === 'right' ? x + w - tw : x;
   G.text(tx, cy, s, c, f);

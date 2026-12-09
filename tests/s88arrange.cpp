@@ -4,7 +4,7 @@
 // parameter; LOOP, ONCE, PINGPONG), JOIN and SPLIT, perform motions, recordLane's op, and chord sequences (beat by
 // beat, spelled with voice leading).
 //
-//   S88_WRITE_FIXTURES=1 s88v3    writes tests/fixtures/v3/*.json from tests/fixtures/v2/*.json (review the diff)
+//   S88_WRITE_FIXTURES=1 s88arrange    writes tests/fixtures/v3/*.json from tests/fixtures/v2/*.json (review the diff)
 #include "../src/stellate88/Studio.h"
 #include "../src/stellate88/Mangles.h"
 #include <algorithm>

@@ -382,7 +382,7 @@ int main(int argc, char** argv) {
         pat.set("name", "T"); pat.set("len", len); pat.set("notes", notes);
         Json pats = Json::array(); pats.push(pat);
         tr.set("patterns", pats); tr.set("cur", 0); tr.set("human", 0); tr.set("groove", 0); tr.set("div", 1);
-        tr.set("follow", "OFF"); // (these test the mangles on notes as written; following the chords is tests/s88v3.cpp's)
+        tr.set("follow", "OFF"); // (these test the mangles on notes as written; following the chords is tests/s88arrange.cpp's)
         if (Json* ps = tr.find("patterns")) for (auto& p : ps->items()) p.set("mangles", mangles); // (version 3: a pattern's)
         return j;
     };

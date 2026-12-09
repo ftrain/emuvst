@@ -531,7 +531,7 @@ void Engine::applyLanes(int t, int pat, int local, int pass, double at, double l
     float next[LD_COUNT];
     for (float& v : next) v = -1;
     int first = -1;
-    if (tr.nGenV > 0 || tr.genT || tr.nLegLane > 0) { // a lane on any other destination (Dests.h): its value, held at -1, gone when it is
+    if (tr.nGenV > 0 || tr.genT || tr.nCodeLane > 0) { // a lane on any other destination (Dests.h): its value, held at -1, gone when it is
         std::vector<float>& g = rt.glane;
         int16_t keep[64];
         int nk = 0;

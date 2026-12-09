@@ -228,13 +228,11 @@ module.exports = (H, assert) => {
     for (const c of C.all()) assert(!/bake|write/i.test(c.id), 'no bake or write command: ' + c.id);
   };
   T['registry: every clickable thing on every page is a command (the hit-region layer is instrumented)'] = async () => {
-    K.cmdless.clear(); K.legacy.clear();
+    K.cmdless.clear();
     const states = [() => V.selectTrack(M.song.tracks.findIndex(t => t.mode === 3)), () => V.selectTrack(M.song.tracks.findIndex(t => t.mode === 0)), () => { V.selectTrack(M.song.tracks.findIndex(t => t.mode === 1)); U.roll.view = 1; }];
     for (const st of states) for (const p of VIEWS()) { st(); H.page(p.key); C.exec('sel.all'); H.frames(1); U.roll.sel = []; }
     U.roll.view = 0;
     assert.deepStrictEqual([...K.cmdless], [], 'regions that name no command');
-    // the pages still being redrawn are counted, so their conversion shows
-    assert.strictEqual(K.legacy.size, 0, 'every page is converted: no legacy region (' + [...K.legacy].slice(0, 5) + ')');
   };
   T['layout: no two controls overlap on any page (a control inside another is fine; a partial overlap hides one)'] = async () => {
     const states = [() => V.selectTrack(M.song.tracks.findIndex(t => t.mode === 3)), () => V.selectTrack(M.song.tracks.findIndex(t => t.mode === 0)), () => { V.selectTrack(M.song.tracks.findIndex(t => t.mode === 1)); U.roll.view = 1; }];

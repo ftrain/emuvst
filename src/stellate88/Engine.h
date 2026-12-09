@@ -315,7 +315,7 @@ private:
     int slotsInUse(int t, int keep) const; // the pool's slots the sounding voices take (but voice keep of track t)
     float audibility(const Voice& v) const;
     void steal(Voice& v); // rev B: a sounding voice about to be reused fades out from a copy (a ghost) over 4 ms
-    const Patch& patchOf(const Voice& v) const;      // the voice's patch (its own moved copy when a route or lane moves a new destination)
+    const Patch& patchOf(const Voice& v) const;      // the voice's patch (its own moved copy when a route or lane moves a general destination)
     const Patch& basePatchOf(const Voice& v) const;  // the song's
     float renderVoice(Voice& v, int i0, int i1);
     bool voiceControl(Voice& v, int i, VoiceBlock& b);       // Synth.cpp: a control block (false: the voice ended)

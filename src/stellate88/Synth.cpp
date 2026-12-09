@@ -177,7 +177,7 @@ static void driverTick(Engine::Voice& v, const Patch& P) {
 }
 
 // ====================================================================== notes
-// a voice with new destinations starts on its own copy of the patch, moved by what is known as the note starts (its
+// a voice with general destinations starts on its own copy of the patch, moved by what is known as the note starts (its
 // velocity and key, the mod wheel, a lane, the global LFO): what a note reads once (glide, accent, the singer's
 // rate, size, vibrato, consonants and breath, a sample's start) is moved too; its control blocks go on from there
 const Patch& Engine::primeVoice(Voice& v, const Patch& base, int t) {
@@ -268,7 +268,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
     v.vel = float(vel) / 127.f;
     v.age = ++ageCount;
     rt.newestAge = v.age;
-    v.gen = tr.nGenV > 0; // (a new voice destination: its own copy of the patch, from its first control block)
+    v.gen = tr.nGenV > 0; // (a general voice destination: its own copy of the patch, from its first control block)
     v.genStarted = false;
     v.genInit = false;
     v.mpBase = nullptr;
@@ -626,9 +626,9 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     if (v.gen) for (int j = 0; j < tr.nGenV; ++j) gx[j] = 0;
     // the track's destinations are moved by its most recent voice (a global source reads the same from any)
     const bool newest = tr.genT && v.age == rt.newestAge;
-    if (newest) for (const Route& r : P.mod) if (r.dst > 0 && !r.legacy && r.slot < 0) rt.tx[size_t(r.dst)] = 0;
+    if (newest) for (const Route& r : P.mod) if (r.dst > 0 && !r.code && r.slot < 0) rt.tx[size_t(r.dst)] = 0;
     // an old destination's own code (a route's x, or a lane's on one that had none: (value - 64) / 64)
-    auto legacyMove = [&](int code, float x) {
+    auto moveByCode = [&](int code, float x) {
         switch (code) {
         case 1: pitch += x * 24; rpitch += x * 24; break;
         case 2: cut += x * 127; break;
@@ -658,16 +658,16 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         if (!r.src || !r.dst || r.amt == 0) continue;
         float x = src[r.src] * r.amt / 100;
         if (r.via) x *= src[r.via]; // (section 31: the amount scaled by a second source)
-        if (!r.legacy) { // a new destination: a voice's (its slot), or the track's
+        if (!r.code) { // a general destination: a voice's (its slot), or the track's
             if (r.slot >= 0) { if (v.gen) gx[r.slot] += x; }
             else if (newest) rt.tx[size_t(r.dst)] += x;
             continue;
         }
-        legacyMove(r.legacy, x);
+        moveByCode(r.code, x);
     }
-    for (int j = 0; j < tr.nLegLane; ++j) { const float ln = rt.glane[size_t(tr.legLane[j])]; if (ln >= 0) legacyMove(dests()[size_t(tr.legLane[j])].legacy, (ln - 64) / 64); }
+    for (int j = 0; j < tr.nCodeLane; ++j) { const float ln = rt.glane[size_t(tr.codeLane[j])]; if (ln >= 0) moveByCode(dests()[size_t(tr.codeLane[j])].code, (ln - 64) / 64); }
     for (int k = 0; k < 4; ++k) v.lfoAdd[k] = lfoRate[k];
-    if (v.gen) { // the new voice destinations: from the song's patch, a lane's value, the routes; glided through two 2 ms lags
+    if (v.gen) { // the general voice destinations: from the song's patch, a lane's value, the routes; glided through two 2 ms lags
         const Patch& base = basePatchOf(v);
         const float g = float(1 - s88m::exp(-double(n) / (0.002 * sr)));
         const auto& D = dests();

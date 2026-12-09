@@ -2,8 +2,10 @@
 // continuous parameter has an address ('OP A FINE', 'CUTOFF', 'MOD ENV D', 'INSERT 2 P3'), a group (the MOD page's
 // clusters), a scope (voice: per voice at the control rate; track: once a block for the track), a range and a curve.
 // The table is generated from one row per parameter (the operator rows once for A..D); ui/model.js builds M.DESTS the
-// same way and tests compare them. The old numeric destinations (M.MOD_DSTS 0..24) are entries with `legacy` set: they
-// keep their own code (Synth.cpp's switch), so a song that uses only them plays exactly as before.
+// same way and tests compare them. Two kinds: the voice's own destinations (PITCH, CUTOFF, OP A LEVEL ...), `code` set,
+// moved by the voice's own switch (Synth.cpp's moveByCode, a few multiplies); and the general ones, `code` 0, which move a
+// field of the voice's own copy of its patch (a slot each, Track::genV). `code` is also the destination's number in a
+// song saved before destinations had names (M.MOD_DSTS 0..24).
 #pragma once
 #include <string>
 #include <vector>
@@ -16,7 +18,7 @@ enum DestScope { DS_VOICE, DS_TRACK };
 enum DestCurve { DC_LIN, DC_LOG }; // LOG: a route moves it by octaves (times, frequencies); a lane spreads it log
 // what a destination moves (the generic ones: the voice's copy of its patch, or the track's strip)
 enum DestField {
-    F_NONE, F_LEGACY,
+    F_NONE, F_CODE,
     // an operator's (op = 0..3)
     F_OP_PITCH, F_OP_FINE, F_OP_RATIO, F_OP_HZ, F_OP_FB, F_OP_DETUNE, F_OP_PAN, F_OP_PW, F_OP_BEND, F_OP_X, F_OP_Y, F_OP_Z,
     F_OP_START, F_OP_VEL, F_OP_VOWEL, F_OP_CONS, F_OP_BREATH, F_OP_DAMP, F_OP_SNAP, F_OP_EA, F_OP_ED, F_OP_ES, F_OP_ER,
@@ -47,15 +49,15 @@ struct DestDef {
     int scope = DS_VOICE, curve = DC_LIN;
     float lo = 0, hi = 127;
     int field = F_NONE, op = 0, sub = 0;
-    int legacy = 0;   // the old numeric destination (1..24), 0 for a new one
+    int code = 0;   // the voice's own code for it (1..24, its number in a song from before names); 0 a general one
     bool isInt = false;
     std::string need; // the operator type it needs to be heard ('TABLE', 'SAMPLE' ...), for tests and the screen
 };
 
 const std::vector<DestDef>& dests();       // [0] is OFF
 int destIndex(const std::string& id);      // -1 if none
-int destOfLegacy(int legacy);              // the old numeric destination's entry
-std::string destsJson();                   // [{id, group, scope, min, max, curve, legacy, int, need}] (model.js's M.DESTS)
+int destOfNumber(int code);              // the old numeric destination's entry
+std::string destsJson();                   // [{id, group, scope, min, max, curve, code, int, need}] (model.js's M.DESTS)
 
 // a generic voice destination's value in the patch (the base a route moves from)
 float destBase(const DestDef& d, const Patch& p);

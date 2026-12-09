@@ -841,8 +841,8 @@ Patch patchFromJson(const Json& j) {
             q.via = std::clamp(inum(r, "via", 0), 0, numModSrcs - 1);
             q.amt = num(r, "amt", 0);
             const Json& d = r["dst"]; // a name (Dests.h), or an old number (M.MOD_DSTS)
-            q.dst = d.isString() ? std::max(0, destIndex(d.str())) : destOfLegacy(std::clamp(d.integer(0), 0, numModDsts - 1));
-            q.legacy = dests()[size_t(q.dst)].legacy;
+            q.dst = d.isString() ? std::max(0, destIndex(d.str())) : destOfNumber(std::clamp(d.integer(0), 0, numModDsts - 1));
+            q.code = dests()[size_t(q.dst)].code;
         }
         for (const Route& r : p.mod)
             if (r.amt != 0 && r.dst != 0)

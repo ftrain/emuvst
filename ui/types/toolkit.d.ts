@@ -534,7 +534,7 @@ interface PanelBox extends Rect { title: string; at: number; layer: number; stop
 interface PanelStop { stop: true; at: number }
 type PanelRecord = PanelBox | PanelStop;
 /** text that did not fit its box */
-interface LintEntry { id: string; text: string; need: number; have: number; page?: string | null }
+interface LintEntry { id: string; text: string; need: number; have: number }
 /** a flow of controls in a row: take(w) gives the next x */
 interface KitFlow { x: number; y: number; gap: number; take(w: number): number }
 /** the system's clipboard */
@@ -575,10 +575,6 @@ interface S88KitApi {
   tipless: Set<string>;
   /** regions a person can click that name no command */
   cmdless: Set<string>;
-  /** the page drawing that is not yet converted to commands */
-  legacyPage: string | null;
-  legacy: Set<string>;
-  legacyLint: Map<string, LintEntry>;
   /** this frame's transient panel: a press outside it closes it */
   transient: (Rect & { close: () => void }) | null;
   /** LO-RES's: true when it took the press */

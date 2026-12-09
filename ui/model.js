@@ -173,9 +173,9 @@ M.MOD_DSTS = ['OFF', 'PITCH', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMO
 M.NUM_LFOS = 4; M.MAX_ROUTES = 32; // (a patch with two LFOs loads with LFO 3 and 4 at their defaults, unrouted; six routes padded, up to thirty-two)
 // Everything modulatable (docs/STELLATE88.md 15): one namespace of destinations for routes and lanes, made as the engine
 // makes its table (src/stellate88/Dests.cpp; tests/wasm.test.mjs checks they are the same). {id, group, scope ('voice'
-// per voice, 'track' once a block for the track), min, max, curve ('lin' | 'log'), legacy (the old number, 0 for a new
-// one), int, need (what has to be there to hear it: an operator type, 'CUBE', 'LFO1', 'INSERT' ...)}. A route's dst is
-// an id; an older song's number is M.MOD_DSTS[n]'s entry (M.DEST_OF_LEGACY).
+// per voice, 'track' once a block for the track), min, max, curve ('lin' | 'log'), code (the voice's own code for it, also its number in
+// a song from before names; 0 a general one), int, need (what has to be there to hear it: an operator type, 'CUBE', 'LFO1', 'INSERT' ...)}. A route's dst is
+// an id; an older song's number is M.MOD_DSTS[n]'s entry (M.DEST_OF_NUMBER).
 // the singing voice's destinations (section 21), in the engine's order (src/stellate88/Dests.cpp): id, group, min, max, int, need
 M.SING_DESTS = [['TRACT LENGTH', 'SINGER', 13, 19, 0, 'SING'], ['RD', 'SINGER', 0.3, 2.7, 0, 'SING'], ['EFFORT', 'SINGER', 0, 100, 0, 'SING'],
   ['RING', 'SINGER', 0, 100, 0, 'SING'], ['OPEN', 'SINGER', -100, 100, 0, 'SING'], ['TONGUE', 'SINGER', -100, 100, 0, 'SING'], ['NASAL', 'SINGER', 0, 100, 0, 'SING'],
@@ -186,9 +186,9 @@ M.SING_DESTS = [['TRACT LENGTH', 'SINGER', 13, 19, 0, 'SING'], ['RD', 'SINGER', 
   ['PURE', 'CHOIR', 0, 100, 0, 'CHOIR'], ['SCATTER', 'CHOIR', 0, 100, 0, 'CHOIR'], ['SPREAD', 'CHOIR', 0, 100, 0, 'CHOIR'], ['BLEND', 'CHOIR', 0, 100, 0, 'CHOIR'],
   ['STAGE', 'CHOIR', 0, 100, 0, 'CHOIR']];
 M.DESTS = (() => {
-  const d = /** @type {Dest[]} */ ([{ id: 'OFF', group: '', scope: 'voice', min: 0, max: 127, curve: 'lin', legacy: 0, int: 0, need: '' }]);
-  /** @type {(id: string, group: string, scope: Dest['scope'], curve: Dest['curve'], min: number, max: number, legacy: number, int: number, need: string) => number} */
-  const row = (id, group, scope, curve, min, max, legacy, int, need) => d.push({ id, group, scope, min, max, curve, legacy, int: int ? 1 : 0, need });
+  const d = /** @type {Dest[]} */ ([{ id: 'OFF', group: '', scope: 'voice', min: 0, max: 127, curve: 'lin', code: 0, int: 0, need: '' }]);
+  /** @type {(id: string, group: string, scope: Dest['scope'], curve: Dest['curve'], min: number, max: number, code: number, int: number, need: string) => number} */
+  const row = (id, group, scope, curve, min, max, code, int, need) => d.push({ id, group, scope, min, max, curve, code, int: int ? 1 : 0, need });
   /** @type {[string, Dest['curve'], number, number, number, number, string][]} */
   const OP = [['PITCH', 'lin', -24, 24, 0, 0, ''], ['FINE', 'lin', -100, 100, 0, 0, ''], ['RATIO', 'lin', 0, 9, 0, 1, ''], ['HZ', 'log', 1, 20000, 0, 0, 'FIXED'],
     ['LEVEL', 'lin', 0, 127, 7, 0, ''], ['FB', 'lin', 0, 127, 0, 0, 'FM'], ['DETUNE', 'lin', 0, 100, 0, 0, 'UNISON'], ['PAN', 'lin', -100, 100, 0, 0, 'UNISON'],
@@ -196,9 +196,9 @@ M.DESTS = (() => {
     ['TABLE Z', 'lin', 0, 127, 0, 0, 'CUBE'], ['SAMPLE START', 'lin', 0, 100, 0, 0, 'SAMPLE'], ['VELOCITY', 'lin', 0, 100, 0, 0, ''], ['VOWEL', 'lin', -100, 100, 0, 0, 'VOICE'],
     ['CONSONANTS', 'lin', 0, 100, 0, 0, 'VOICE'], ['BREATH', 'lin', 0, 100, 0, 0, 'VOICE'], ['DAMP', 'lin', 0, 100, 0, 0, 'PLUCK'], ['SNAP', 'lin', 0, 100, 0, 0, 'DRUM'],
     ['ENV A', 'log', 0, 60000, 0, 0, ''], ['ENV D', 'log', 0, 60000, 0, 0, ''], ['ENV S', 'lin', 0, 100, 0, 0, ''], ['ENV R', 'log', 0, 60000, 0, 0, '']];
-  for (let k = 0; k < 4; ++k) { const g = 'OP ' + 'ABCD'[k]; for (const [id, curve, min, max, legacy, int, need] of OP) row(g + ' ' + id, g, 'voice', curve, min, max, legacy ? legacy + k : 0, int, need); }
-  /** @type {(id: string, group: string, curve: Dest['curve'], min: number, max: number, legacy: number, int: number, need: string) => number} */
-  const V = (id, group, curve, min, max, legacy, int, need) => row(id, group, 'voice', curve, min, max, legacy, int, need);
+  for (let k = 0; k < 4; ++k) { const g = 'OP ' + 'ABCD'[k]; for (const [id, curve, min, max, code, int, need] of OP) row(g + ' ' + id, g, 'voice', curve, min, max, code ? code + k : 0, int, need); }
+  /** @type {(id: string, group: string, curve: Dest['curve'], min: number, max: number, code: number, int: number, need: string) => number} */
+  const V = (id, group, curve, min, max, code, int, need) => row(id, group, 'voice', curve, min, max, code, int, need);
   V('PITCH', 'VOICE', 'lin', -24, 24, 1, 0, ''); V('BEND', 'VOICE', 'lin', 0, 127, 13, 0, ''); V('DETUNE', 'VOICE', 'lin', 0, 50, 14, 0, 'UNISON');
   V('FM AMOUNT', 'VOICE', 'lin', 0, 2, 6, 0, 'FM'); V('TABLE X', 'VOICE', 'lin', 0, 127, 5, 0, 'TABLE'); V('TABLE Y', 'VOICE', 'lin', 0, 127, 21, 0, 'CUBE');
   V('TABLE Z', 'VOICE', 'lin', 0, 127, 22, 0, 'CUBE'); V('PULSE WIDTH', 'VOICE', 'lin', -50, 50, 18, 0, 'PULSE'); V('SAMPLE START', 'VOICE', 'lin', 0, 1, 15, 0, 'SAMPLE');
@@ -243,10 +243,10 @@ M.DESTS = (() => {
     for (const s of 'ABC') row('PAD ' + k + ' SEND ' + s, 'PADS', 'track', 'lin', 0, 100, 0, 0, 'DRUMS'); }
   return d;
 })();
-M.DEST_OF_LEGACY = (() => { const m = /** @type {string[]} */ ([]); M.DESTS.forEach((x, i) => { if (x.legacy) m[x.legacy] = x.id; }); return m; })();
+M.DEST_OF_NUMBER = (() => { const m = /** @type {string[]} */ ([]); M.DESTS.forEach((x, i) => { if (x.code) m[x.code] = x.id; }); return m; })();
 M.destOf = id => M.DESTS.find(x => x.id === id) || null;
 // a route's dst as an id ('CUTOFF'), whatever it was (an older song's number: what it always moved)
-M.destId = dst => typeof dst === 'number' ? (M.DEST_OF_LEGACY[dst] || 'OFF') : dst && M.destOf(dst) ? dst : 'OFF';
+M.destId = dst => typeof dst === 'number' ? (M.DEST_OF_NUMBER[dst] || 'OFF') : dst && M.destOf(dst) ? dst : 'OFF';
 // the MOD page's clusters and the pickers' first level, in order; each destination's group
 M.DEST_GROUPS = ['OP A', 'OP B', 'OP C', 'OP D', 'VOICE', 'FILTER', 'AMP', 'ENVELOPES', 'LFOS', 'DAC', 'SPEECH', 'SINGER', 'CHOIR', 'DRIVER', 'TRACK/MIX', 'INSERTS', 'PADS', 'EFFECTS'];
 M.LANE_ONLY = ['PADS']; // groups a lane moves and a route does not (a drum pad's mute: on or off at a step)

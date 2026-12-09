@@ -1,4 +1,4 @@
-// Writes the band fixtures the engine's tests play (tests/s88v3.cpp): built songs (following the chords) and the same
+// Writes the band fixtures the engine's tests play (tests/s88arrange.cpp): built songs (following the chords) and the same
 // songs written as they sound (o.literal: follow OFF), which must play the same notes under their own chords.
 //   node tests/fixtures/band/make.js
 'use strict';

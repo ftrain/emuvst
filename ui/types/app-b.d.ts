@@ -110,7 +110,7 @@ interface S88AppApi {
   padOff(tr: Track | undefined, k: number): boolean; // (shell.js)
   perf: ScreenPerf; // (shell.js)
   shellParts: {
-    ROW1: number; ROW2: number; chart(): TransportState; sceneName(i: number): string; QW: string; LEGACY: Record<string, boolean>;
+    ROW1: number; ROW2: number; chart(): TransportState; sceneName(i: number): string; QW: string;
     Z: ZoomState; zTwo(): { mx: number; my: number; d: number }; zBusy(e: PointerEvent): boolean; second(e: PointerEvent): boolean;
     Bt: BootLog; GUARD_MS: number;
   }; // (shell.js)

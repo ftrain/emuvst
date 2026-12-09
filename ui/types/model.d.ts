@@ -40,7 +40,7 @@ interface Patch {
 interface Dest {
   id: string; group: string; scope: 'voice' | 'track'; min: number; max: number; curve: 'lin' | 'log';
   /** the old number an older song's route used, 0 for a new one */
-  legacy: number; int: number;
+  code: number; int: number;
   /** what has to be there to hear it: an operator type, 'CUBE', 'LFO1', 'INSERT' ... ('' always) */
   need: string;
 }
@@ -157,7 +157,7 @@ interface S88Model {
   MOD_SRCS: string[]; MOD_DSTS: string[]; NUM_LFOS: number; MAX_ROUTES: number;
   /** the singer's destinations: id, group, min, max, int, need */
   SING_DESTS: [string, string, number, number, number, string][];
-  DESTS: Dest[]; DEST_OF_LEGACY: string[];
+  DESTS: Dest[]; DEST_OF_NUMBER: string[];
   destOf(id: string): Dest | null;
   destId(dst: string | number | null | undefined): string;
   DEST_GROUPS: string[]; LANE_ONLY: string[]; DEST_GROUP_NAMES: Record<string, string>;

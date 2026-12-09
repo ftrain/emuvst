@@ -116,7 +116,7 @@ double filt2(int mode, double fc, double f) {
 double cutHz(const Patch& P, int note, double menv, double lane) {
     const double base = lane >= 0 ? lane : P.cut;
     double fenv = P.fenv; // the filter envelope, and the mod envelope routed to the cut (Synth.cpp: x 127 per 100)
-    for (const Route& r : P.mod) if (r.src == 1 && r.legacy == 2) fenv += r.amt * 1.27; // (legacy: the old destination number, 2 CUTOFF)
+    for (const Route& r : P.mod) if (r.src == 1 && r.code == 2) fenv += r.amt * 1.27; // (code 2: CUTOFF)
     const double cc = std::clamp(base + P.keytrack / 100 * double(note - 60) + fenv * menv, 0.0, 127.0);
     return 20 * s88m::pow(2.0, cc / 127 * 9.8);
 }

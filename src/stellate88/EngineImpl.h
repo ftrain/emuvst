@@ -166,7 +166,7 @@ struct Engine::Voice {
     isd::VoiceCard card;
     float fade = 1, fadeStep = 0;
     bool stereo = false;
-    // everything modulatable (Dests.h): a voice whose track moves a new voice destination plays its own copy of the
+    // everything modulatable (Dests.h): a voice whose track moves a general voice destination plays its own copy of the
     // patch (mp, copied from mpBase), each moved destination glided (x: the routes' sum, l: a lane's value; two lags)
     bool gen = false, genStarted = false, genInit = false;
     Patch* mp = nullptr; // (Engine::voicePatches owns them)

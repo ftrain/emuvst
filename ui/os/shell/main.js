@@ -6,7 +6,7 @@
 'use strict';
 const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, P = window.S88PNG, C = window.S88C, Doc = window.S88Doc, O = window.S88Ops, E = window.S88Edits, X = window.S88Transport;
-const { ROW1, ROW2, chart, sceneName, QW, LEGACY, Z, zTwo, zBusy, second, Bt, GUARD_MS } = window.S88App.shellParts; // (os/app/shell.js)
+const { ROW1, ROW2, chart, sceneName, QW, Z, zTwo, zBusy, second, Bt, GUARD_MS } = window.S88App.shellParts; // (os/app/shell.js)
 const U = V.U;
 const W = G.W, H = G.H, CR = V.CR;
 const BS = V.boot = window.S88BootScreen; // the start-up screen (ui/os/hires/boot.js)
@@ -270,7 +270,6 @@ V.saveSong = async (name) => {
 
 // ======================================================================= the frame
 let lastFrame = 0;
- // pages not yet converted to commands: none (the lint fails on a legacy region)
 function draw() {
   K.hits = []; K.panels = []; K.bars = []; K.transient = null;
   if (BS && BS.draw()) return; // the start-up screen, while the machine starts (ui/os/hires/boot.js)
@@ -295,8 +294,7 @@ function draw() {
     G.fill(PR.x, PR.y, PR.w, PR.h, 'face');
     G.clip(PR.x, PR.y, PR.w, PR.h);
     const h0 = K.hits.length;
-    K.legacyPage = LEGACY[page.key] ? page.key : null;
-    try { page.draw(PR); } finally { K.legacyPage = null; K.panels.push({ stop: true, at: K.hits.length }); } // (the page's panels end here)
+    try { page.draw(PR); } finally { K.panels.push({ stop: true, at: K.hits.length }); } // (the page's panels end here)
     for (let i = h0; i < K.hits.length; ++i) { const h = K.hits[i]; if (h.layer || h.id === 'menu.bg') continue; if (h.x < PR.x - 1 || h.y < PR.y - 1 || h.x + h.w > PR.x + PR.w + 1 || h.y + h.h > PR.y + PR.h + 1) K.lint.set('bounds:' + h.id, { id: h.id, text: '(outside the page: ' + Math.round(h.x) + ',' + Math.round(h.y) + ' ' + Math.round(h.w) + 'x' + Math.round(h.h) + ')', need: Math.round(h.x + h.w), have: PR.x + PR.w }); }
     G.unclip();
   } catch (err) { typeof G.unclip === 'function' && G.g && G.g.restore && G.g.restore(); G.text(CR.x + 10, CR.y + 40, 'ERROR: ' + /** @type {Error} */ (err).message, 'rec'); V.errors.push(String(err && /** @type {Error} */ (err).stack || err)); if (typeof console !== 'undefined') console.error(err); }

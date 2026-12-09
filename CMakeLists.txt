@@ -168,10 +168,10 @@ if(NODE_EXECUTABLE AND EXISTS ${CMAKE_SOURCE_DIR}/ui/s88engine.wasm)
 endif()
 
 # Round 3: the wavetable cube, smoothed ramps, one ARP, the key lift, three inserts, the fuzzers' regressions
-add_executable(s88round3 tests/s88round3.cpp)
-target_link_libraries(s88round3 PRIVATE s88_engine)
-target_compile_definitions(s88round3 PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
-add_test(NAME s88round3 COMMAND s88round3 WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+add_executable(s88playback tests/s88playback.cpp)
+target_link_libraries(s88playback PRIVATE s88_engine)
+target_compile_definitions(s88playback PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
+add_test(NAME s88playback COMMAND s88playback WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 # Everything modulatable: every destination reached by a route and a lane, the old numbers, no zipper, the cost
 # section 31: the oscillator library, the noises, the mod matrix's new parts (docs/STELLATE88.md 31)
 add_executable(s88osc tests/s88osc.cpp)
@@ -200,10 +200,10 @@ target_link_libraries(s88mixcheck PRIVATE s88_engine)
 target_compile_definitions(s88mixcheck PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 
 # Song version 3: the migration (tests/fixtures), sections and scenes, render == playback, lanes, JOIN/SPLIT, motions, chords
-add_executable(s88v3 tests/s88v3.cpp)
-target_link_libraries(s88v3 PRIVATE s88_engine)
-target_compile_definitions(s88v3 PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
-add_test(NAME s88v3 COMMAND s88v3 WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+add_executable(s88arrange tests/s88arrange.cpp)
+target_link_libraries(s88arrange PRIVATE s88_engine)
+target_compile_definitions(s88arrange PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
+add_test(NAME s88arrange COMMAND s88arrange WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # The sung voice: as loud as a saw, legato phrases without holes or clicks, the vowel on the beat
 add_executable(s88voice tests/s88voice.cpp)

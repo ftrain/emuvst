@@ -158,8 +158,6 @@ A.exportSong = () => {
   })();
 };
 A.errors = [];
-/** @type {Record<string, boolean>} */
-const LEGACY = {};
 // MEMORY's CPU, the screen's side (the page's main thread): its frames, how long each took to draw (the VSE-88's part
 // apart), summed and published once a second as V.perf.last
 /** @type {ScreenPerf} */
@@ -185,5 +183,5 @@ M.onSongChanged = () => {};
 const Bt = window.S88Boot;
 const GUARD_MS = 20000;
 // what the page's drawing reads
-A.shellParts = { ROW1, ROW2, chart, sceneName, QW, LEGACY, Z, zTwo, zBusy, second, Bt, GUARD_MS };
+A.shellParts = { ROW1, ROW2, chart, sceneName, QW, Z, zTwo, zBusy, second, Bt, GUARD_MS };
 })();

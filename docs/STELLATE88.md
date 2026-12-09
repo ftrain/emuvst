@@ -685,7 +685,7 @@ interpolates. I really would love the ability to have a 3D wavetable cube -- X, 
 - **Ramps are smooth.** A perform ramp is worked out each block for the block's end and everything that reads it glides
   there across the block: the voices' cutoff, resonance, drive, env and age at their 16-sample control rate, the
   strips' level, pan and sends, the master and the returns a sample at a time. A 2-bar filter fade has no more
-  high-passed (4th-difference) energy than the filter standing still (`tests/s88round3.cpp`).
+  high-passed (4th-difference) energy than the filter standing still (`tests/s88playback.cpp`).
 - **One ARP per track.** While the transport plays, notes held live into a track's ARP join the pattern's held notes in
   the same arpeggio (the bar is built again when a key goes down or up); stopped, the ARP runs on its free clock.
 - **The key lift is real.** `song.prog.lift: [{bar, semis}]`: from that bar on the chord track is raised, and with it
@@ -1762,7 +1762,7 @@ Paul: *"I want everything modulatable."*
 - Every continuous parameter has an address, a name in capitals: `OP A FINE`, `OP B TABLE Y`, `CUTOFF`, `MOD ENV D`,
   `LFO 2 AMOUNT`, `SEND B`, `EQ MID FREQ`, `INSERT 1 P3`, `SPEECH VIB` ... One list in C++ (`src/stellate88/Dests.cpp`,
   generated: the per-operator entries for A..D from one row each) is the source; ui/model.js mirrors it as `M.DESTS`
-  (`{id, group, scope, min, max, curve, legacy}`), and tests check that the two are the same.
+  (`{id, group, scope, min, max, curve, code}`), and tests check that the two are the same.
 - A route's `dst` is that name (a number in an older song or preset is its old index, read as the name it always was:
   1 `PITCH`, 2 `CUTOFF`, 5 `TABLE X`, 7..10 `OP A..D LEVEL`, 11 `VOICE PAN`, 12 `VOICE VOLUME`, 16 `LFO 1 RATE` ...), so
   every song and preset plays sample for sample as before.
@@ -2340,7 +2340,7 @@ past the pattern's end are not read; an empty list of SUBs, and a SUB of one var
 SMART MIX's share. tests/ui (kernel.js): the SUB tool draws one, a variant added, edited, its repeats dragged, shown,
 reordered by a drag, undone and redone, an overlap refused (by the tool, with a word, and by the kernel), a second SUB,
 the lints with the strip (drum and pitched), PLAIN NOTES, and undo back to the start; (lores.js) the button, the
-sheet, a variant shown, MORE, the variant playing marked, the roll's frames, the lints. `s88v3`'s check that the demo songs play their version 2 notes reads ACID JAM without its SUBs (they are new music).
+sheet, a variant shown, MORE, the variant playing marked, the roll's frames, the lints. `s88arrange`'s check that the demo songs play their version 2 notes reads ACID JAM without its SUBs (they are new music).
 
 **Moving and resizing a SUB** (branch s88-subedit). Paul: *"how do i change the size of a sub"*.
 
@@ -4147,7 +4147,7 @@ Each is at most 18 slots a note with its layer (STRUM CHOIR: 12 for the altos, 6
 `tests/ui/opmangle.js`: the tabs on A (not on OFF, not on drums), the chain edited with the shared strip and commands,
 every edit one undo, two layers side by side, another kind keeping the chain and OFF dropping it; the version 3 to 4
 migration (track, program and pad patches; a kept sound); the planner; LO-RES's tabs, its ADD by touch, and the parity
-routes. `tests/s88v3.cpp` and `tests/ui/kernel.js` check the engine and the screen migrate the demo songs alike.
+routes. `tests/s88arrange.cpp` and `tests/ui/kernel.js` check the engine and the screen migrate the demo songs alike.
 `tools/check_content.js` checks a chain (one or two known mangles, on an operator that sounds).
 
 ## 31. Voices, mods and the SAMPLE page: a batch of Paul's notes (2026-12-06, branch s88-voicebatch)
@@ -4308,7 +4308,7 @@ form the migration went (2026-12-08).
 tests/s88osc.cpp (ctest `s88osc`): every new wave sounds, plays twice the same, SIMD = scalar bit for bit; nothing
 between the harmonics past -60 dB from C6 to G7; the mip levels; noises per voice and TONE; the costs; every old LFO sync
 is the same length; DRAWN, GLIDE S&H; PITCH MOD 100 as before and 0 still; VIA at rest silent, at the top the route;
-DEPTH 0; SUB 0 as before. tests/s88dests.cpp: the new destinations heard by a route and a lane.
+DEPTH 0; SUB 0 as before. tests/s88dests.cpp: the general destinations heard by a route and a lane.
 tests/s88sound.cpp: COARSE +12 an octave up, a ROOT an octave down the same, a chop BY KEY a slice a key and
 each slice to the next one's start. tests/ui: the parity, the walks, the copy, LO-RES CHOP TO KEYS and TO PADS. The golden renders of every preset and song are unchanged.
 

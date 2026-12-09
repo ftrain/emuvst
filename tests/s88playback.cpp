@@ -1,4 +1,4 @@
-// Round 3 of the STELLATE 88 engine, measured: the wavetable cube (trilinear reading, a morph's path through the
+// Playback, measured: the wavetable cube (trilinear reading, a morph's path through the
 // lattice in time, the live position in the status), ramps smoothed a sample at a time (the zipper on a filter fade),
 // one ARP for a track's pattern and live notes, the chord track's key lift, three inserts in series, and the inputs
 // the fuzzers once found (tests/fuzz/regressions).

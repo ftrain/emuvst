@@ -208,10 +208,10 @@ constexpr int numLfoDivs = 21;
 extern const double LFO_DIV_BEATS[numLfoDivs]; // FREE, 1/32, 1/16 T, 1/16, 1/16 DOT ... 1/2 DOT, 1 BAR, 2, 3, 4, 8, 16, 32 BARS
 int lfoDivOfSync(int sync);                    // an older song's LFO sync (SYNC_BEATS) as its division
 enum { LFO_SH = 6, LFO_SMOOTH = 7, LFO_DRAWN = 11, LFO_GLIDESH = 12, numLfoShapes = 13 };
-// dst: an index into dests() (Dests.h; 0 OFF), read from its name or an old number. legacy: the old number (the code that
-// moves it in Synth.cpp), 0 for a new destination; slot: a new voice destination's place in its track's list (Track::genV)
+// dst: an index into dests() (Dests.h; 0 OFF), read from its name or an old number. code: the voice's own
+// code for it (Dests.h), 0 for a general destination; slot: a general voice destination's place in its track's list (Track::genV)
 // via: a second source (M.MOD_SRCS, 0 none) the amount is scaled by, the classic MOD WHEEL x LFO 1 to PITCH (section 31)
-struct Route { int src = 0, dst = 0; float amt = 0; int legacy = 0, slot = -1, via = 0; };
+struct Route { int src = 0, dst = 0; float amt = 0; int code = 0, slot = -1, via = 0; };
 // a route's source (M.MOD_SRCS): 0 OFF .. 11 SINGER as ever, then LFO 3, LFO 4; its destination (M.MOD_DSTS): 0 OFF .. 22
 // TABLE Z, then LFO 3 RATE, LFO 4 RATE
 enum { MS_LFO3 = 12, MS_LFO4 = 13, numModSrcs = 14 };
@@ -505,21 +505,21 @@ struct Track {
     float baseLevel = 80, basePan = 0, baseSends[3] = {}, baseDecay = 50; // as written: a lane's value is shifted by a perform move away from these
     // ---- MXA-88 (Mix.h): the track's role in the mix (ROLE_NAMES; 0 AUTO), the role resolved
     int role = 0, roleNow = 0;
-    // everything modulatable (Dests.h): the new voice destinations its routes (patch and pads) and lanes move, each a slot
+    // everything modulatable (Dests.h): the general voice destinations its routes (patch and pads) and lanes move, each a slot
     // a voice keeps its glide in; and whether any route or lane moves a track destination
     static constexpr int maxGen = 24;
     int16_t genV[maxGen] = {};
     int nGenV = 0;
     bool genT = false;
     bool genSimd = true; // its voices' moved copies still run four at a time (no moved field the lanes share: FB, an FM operator's X, WIDTH)
-    int16_t legLane[8] = {}; // lanes on old destinations that had no lane (PITCH, OP A LEVEL ...): they move it about its own
-    int nLegLane = 0;
+    int16_t codeLane[8] = {}; // lanes on the voice's own destinations (PITCH, OP A LEVEL ...): they move it about its own
+    int nCodeLane = 0;
     std::vector<Clip> clips; // an AUDIO track's (section 44), in the song's order
     static constexpr int maxClips = 256;
 };
 // the pads a DRUMS track silences live (its padMute, and every pad a solo leaves out); 0 on any other track
 inline int livePadMask(const Track& tr) { return tr.mode != MODE_DRUMS ? 0 : (tr.padMute | (tr.padSolo ? ~tr.padSolo : 0)) & 255; }
-// a track's routes and lanes to the new destinations: Track::genV, each route's and lane's slot (after patches and patterns)
+// a track's routes and lanes to the general destinations: Track::genV, each route's and lane's slot (after patches and patterns)
 void resolveDests(Track& tr);
 // The operators' MANGLE chains (docs/STELLATE88.md 30): the layers of each of the track's patches (its own and its
 // programs') read from the document's track (tj), the lifted operators turned OFF in the track's patches. A drum track,
