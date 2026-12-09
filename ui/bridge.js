@@ -210,16 +210,18 @@
 const juce = window.__JUCE__ && window.__JUCE__.backend;
 const web = !juce && window.S88Web;
 if (!juce && !web) return;
+/** @type {S88Model} */
 const M = window.S88;
 M.plugin = !!juce;
 M.backend = juce ? 'juce' : 'web';
 
 // ------------------------------------------------------------------ calling native
+/** @type {EngineCall} */
 let call;
 if (juce) {
   const calls = new Map();
   let nextId = 1e9; // clear of the ids JUCE's own frontend module uses
-  juce.addEventListener('__juce__complete', ({ promiseId, result }) => {
+  juce.addEventListener('__juce__complete', (/** @type {{ promiseId: number, result: any }} */ { promiseId, result }) => {
     const done = calls.get(promiseId);
     if (done) { calls.delete(promiseId); done(result); }
   });
@@ -229,6 +231,7 @@ if (juce) {
     juce.emitEvent('__juce__invoke', { name: 's88', params: [cmd, ...args], resultId: id });
   });
 } else call = web.call;
+/** @type {(name: string, fn: (e: any) => void) => void} */
 const onEvent = (name, fn) => (juce || web).addEventListener(name, fn);
 M.call = call;
 // the system's clipboard and the keyboard: in the plugin JUCE's (SystemClipboard; the editor grabs the keyboard's focus
@@ -237,15 +240,20 @@ M.clipboard = juce ? { write: s => call('clipboardSet', String(s)), read: () => 
 M.keyFocus = juce ? on => call('keyFocus', !!on) : web.keyFocus || null;
 
 // ------------------------------------------------------------------ the song
-let commitTimer = null, lastCommit = 0, songVersion = -1, samplesVersion = -1;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let commitTimer = null;
+let lastCommit = 0, songVersion = -1, samplesVersion = -1;
 // GROOVE mangles name a genre; the engine plays its drum lanes, written into p.lanes from the Stellate genres as the
 // song is sent (never into the song itself: the screen's song changes only by its ops)
+/** @type {Map<string, string | null>} */
 const lanesCache = new Map();
+/** a GROOVE's genre's drum lanes, as text @param {string} name @returns {string | null | undefined} */
 function lanesOf(name) {
   const B = M.band; if (!B || !B.genre || !name) return null;
   if (!lanesCache.has(name)) { const g = B.genre(name); lanesCache.set(name, g && g.drums ? (typeof g.drums === 'string' ? g.drums : Object.entries(g.drums).map(([L, steps]) => L + steps).join('')) : null); }
   return lanesCache.get(name);
 }
+/** @type {(k: string, v: any) => any} */
 const withGrooves = (k, v) => {
   if (v && v.type === 'GROOVE' && v.p && typeof v.p === 'object' && !Array.isArray(v)) { const name = v.p.genre || v.p.text, lanes = lanesOf(name); if (lanes) return Object.assign({}, v, { p: Object.assign({}, v.p, { lanes, lanesOf: name }) }); }
   return v;
@@ -256,16 +264,20 @@ M.songForEngine = () => JSON.stringify(M.song, withGrooves);
 // ([path, value] pairs: a slider on SOUND, TABLE or MOD), not the whole song: the browser's engine reads a song in its
 // audio thread, and a whole song every 50 ms of a drag was heard as glitches. The video's values (section 43) go so too:
 // the engine keeps them in its copy and reads nothing else again (a VIDEO fader's drag chopped the music)
+/** @type {any} */
 let sent = null;
+/** @type {(a: any, b: any) => [(string | number)[], any][] | null} */
 const patchEdits = (a, b) => {
   if (!sent || !a || !b || a.v < 3 || !Array.isArray(a.tracks) || !Array.isArray(b.tracks) || a.tracks.length !== b.tracks.length) return null;
+  /** @type {[(string | number)[], any][]} */
   const out = [];
+  /** @type {(x: any, y: any, path: (string | number)[], inPatch: boolean) => boolean} */
   const walk = (x, y, path, inPatch) => {
     if (out.length > 64) return false;
     if (x === y) return true;
     // a track's pattern now (cur) as the screen copied it from the engine: the engine has it already (a whole song
     // sent back for it was 9 ms on the audio thread, on every page change while playing)
-    if (path.length === 3 && path[0] === 'tracks' && path[2] === 'cur' && M.status && Array.isArray(M.status.cur) && M.status.cur[path[1]] === y) return true;
+    if (path.length === 3 && path[0] === 'tracks' && path[2] === 'cur' && M.status && Array.isArray(M.status.cur) && M.status.cur[+path[1]] === y) return true;
     const tx = typeof x, ty = typeof y;
     if (x === null || y === null || tx !== 'object' || ty !== 'object') {
       if (tx === 'number' && ty === 'number' || tx === 'string' && ty === 'string' || tx === 'boolean' && ty === 'boolean') { if (!inPatch) return false; out.push([path.slice(), y]); return true; }
@@ -295,7 +307,7 @@ const sendSong = () => {
   if (edits) { Promise.resolve(call('setValues', edits)).then(ok => { if (ok === false || ok === 'false') { sent = null; M.commit(); } }); for (const [path, v] of edits) { let o = sent; for (let i = 0; i < path.length - 1; ++i) o = o[path[i]]; o[path[path.length - 1]] = v; } return; }
   const text = M.songForEngine();
   call(atBar ? 'replaceSong' : 'setSong', text);
-  sent = M.song && M.song.v >= 3 ? JSON.parse(JSON.stringify(M.song)) : null;
+  sent = M.song && (M.song.v || 0) >= 3 ? JSON.parse(JSON.stringify(M.song)) : null;
 };
 // the next song sent goes in at the next bar while playing (replaceSong), not at once (setSong)
 M.replaceAtBar = false;
@@ -311,6 +323,7 @@ M.loadSong = json => { loadSong(json); M.commit(); };
 M.newSong = () => { newSong(); M.commit(); return M.song; };
 M.songJSON = () => JSON.stringify(M.song);
 // the engine's song (recorded notes, slices to a kit): to the screen's kernel as ops when it is there
+/** @param {string} [why] */
 async function fetchSong(why) {
   const json = await call('getSong');
   if (M.onEngineSong && M.song) { M.onEngineSong(typeof json === 'string' ? JSON.parse(json) : json, why); return; }
@@ -341,8 +354,9 @@ M.playPos = Array.from({ length: MAXT }, () => null);
 M.drvRow = Array.from({ length: MAXT }, () => null); // the music driver (sections 24, 38): [arp, wave, pulse, filter row, pad, ticks, wave, width] its newest voice plays, or null
 M.tape = { buf: null, pos: 0, len: 0, envelope: new Float32Array(256), secs: 0 };
 M.status = null;
+/** @type {{ playing: boolean, mode: string, rec: boolean, metro: boolean, quant: number, posSteps: number, bar: number, bpm: number, [k: string]: any }} */
 const T = { playing: false, mode: 'PATTERN', rec: false, metro: false, quant: 100, posSteps: 0, bar: 0, bpm: 120 };
-M.transport = {};
+M.transport = /** @type {Transport} */ ({});
 for (const k of ['playing', 'posSteps', 'bar', 'bpm']) Object.defineProperty(M.transport, k, { get: () => T[k], enumerable: true });
 for (const k of ['mode', 'rec', 'metro', 'quant'])
   Object.defineProperty(M.transport, k, { get: () => T[k], set: v => { T[k] = v; call('transport', { [k]: v }); }, enumerable: true });
@@ -354,23 +368,28 @@ let monoMon = false;
 Object.defineProperty(M, 'monoMonitor', { get: () => monoMon, set: v => { monoMon = !!v; call('monitor', { mono: monoMon ? 1 : 0 }); } });
 
 // where a host parameter lives in the song, as a path (a drum track's patch-level ones are its patch's, as paramSet has it)
+/** @type {(s: Song, i: number) => (string | number)[]} */
 const paramPath = (s, i) => { const q = M.PARAMS[i]; return (q.track != null ? ['tracks', q.track] : []).concat(q.at); };
+/** @param {number[] | undefined} p */
 function applyParams(p) { // host automation and perform ramps: ops for the screen's kernel (no undo step), or in place
   const s = M.song; if (!s || !p) return;
+  /** @type {EngineOp[]} */
   const ops = [];
   for (let i = 0; i < p.length && i < M.NUM_PARAMS; ++i) {
     const q = M.PARAMS[i];
     if (q.track != null && !s.tracks[q.track]) continue;
     if (M.paramGet(s, i) === p[i]) continue;
-    const path = paramPath(s, i); let o = s, ok = true;
+    const path = paramPath(s, i); let o = /** @type {any} */ (s), ok = true;
     for (let k = 0; k < path.length - 1; ++k) { o = o == null ? null : o[path[k]]; if (o == null || typeof o !== 'object') { ok = false; break; } }
     if (ok) ops.push({ op: 'set', path, value: p[i] });
   }
   if (!ops.length) return;
-  if (M.onEngineOps) M.onEngineOps(ops); else for (const op of ops) { let o = s; for (let k = 0; k < op.path.length - 1; ++k) o = o[op.path[k]]; o[op.path[op.path.length - 1]] = op.value; }
+  if (M.onEngineOps) M.onEngineOps(ops); else for (const op of ops) { let o = /** @type {any} */ (s); for (let k = 0; k < op.path.length - 1; ++k) o = o[op.path[k]]; o[op.path[op.path.length - 1]] = op.value; }
 }
 
+/** @param {string | EngineStatus} raw */
 function onStatus(raw) {
+  /** @type {EngineStatus} */
   const st = typeof raw === 'string' ? JSON.parse(raw) : raw;
   M.status = st;
   const n = st.tracks || 8;
@@ -389,9 +408,10 @@ function onStatus(raw) {
   // where each track's pattern is (not the song's: M.playSteps), and the pattern the engine plays (the song's, as an op)
   for (let t = 0; t < MAXT; ++t) M.playSteps[t] = t < n && st.playStep[t] >= 0 ? st.playStep[t] : -1;
   if (M.song) {
+    /** @type {EngineOp[]} */
     const ops = [];
     M.song.tracks.forEach((tr, t) => { if (t < n && st.cur[t] !== tr.cur && tr.patterns[st.cur[t]]) ops.push({ op: 'set', path: ['tracks', t, 'cur'], value: st.cur[t] }); });
-    if (ops.length) { if (M.onEngineOps) M.onEngineOps(ops); else ops.forEach(op => { M.song.tracks[op.path[1]].cur = op.value; }); }
+    if (ops.length) { if (M.onEngineOps) M.onEngineOps(ops); else ops.forEach(op => { M.song.tracks[+op.path[1]].cur = op.value; }); }
   }
   st.queued.forEach((q, t) => { M.trackState[t].queued = q; });
   for (let t = 0; t < MAXT; ++t) M.trackState[t].pass = st.playPass && t < n ? st.playPass[t] || 0 : 0; // (the pass a SUB counts: section 19)
@@ -402,7 +422,7 @@ function onStatus(raw) {
   M.scenePending = st.scenePending;
   M.stutterOn = !!st.stutter;
   M.rec = st.resample ? { armed: st.resample === 1, on: st.resample === 2 } : null;
-  if (st.tape) { M.tape.envelope = Float32Array.from(st.tape); M.tape.secs = st.tapeSecs; M.tape.len = Math.round(st.tapeSecs * M.sampleRate()); }
+  if (st.tape) { M.tape.envelope = Float32Array.from(st.tape); M.tape.secs = st.tapeSecs || 0; M.tape.len = Math.round(M.tape.secs * M.sampleRate()); }
   applyParams(st.params);
   if (songVersion >= 0 && st.songVersion !== songVersion) fetchSong('RECORDED').then(() => { M.onRecord && M.onRecord(); });
   songVersion = st.songVersion;
@@ -460,6 +480,7 @@ M.audioOut = async ids => {
   return out;
 };
 M.audioIn = async list => {
+  /** @type {Record<number, number>} */
   const map = {};
   for (const m of list || []) { if (!m || !m.pcm) continue; const id = await call('audioPut', 0, { kind: m.kind, name: m.name, bpm: m.bpm, pts: m.pts, dims: m.dims }, m.pcm); if (id > 0) map[m.id] = id; }
   await refreshTakes();
@@ -467,8 +488,10 @@ M.audioIn = async list => {
 };
 
 // ------------------------------------------------------------------ samples
+/** @type {(b64: string) => ArrayBuffer} */
 const fromBase64 = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; ++i) u[i] = s.charCodeAt(i); return u.buffer; };
-const toBase64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+/** @type {(buf: ArrayBuffer | ArrayLike<number>) => string} */
+const toBase64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, /** @type {any} */ (u.subarray(i, i + 0x8000))); return btoa(s); };
 M.toBase64 = toBase64; M.fromBase64 = fromBase64;
 M.getSample = async i => {
   const r = await call('getSample', i); if (!r) return null;
@@ -497,7 +520,7 @@ M.started = () => M.plugin || !web.context() || web.context().state === 'running
 M.start = () => { if (web) web.start(); return true; };
 let rate = 48000;
 M.sampleRate = () => rate;
-M.stepSamples = () => M.sampleRate() * 60 / (T.bpm || M.song.bpm) / 4;
+M.stepSamples = () => M.sampleRate() * 60 / (T.bpm || M.song.bpm || 120) / 4;
 M.play = () => call('play');
 M.stop = () => call('stop');
 M.noteOn = (t, note, vel = 100) => call('noteOn', t, note, vel);
@@ -519,7 +542,8 @@ M.queuePattern = (t, p) => {
 M.launchScene = i => { // song v3: by id or index; the engine plays the scene from the bar and loops it
   const s = M.song, idx = typeof i === 'string' ? (s.scenes || []).findIndex(x => x.id === i) : i, sc = (s.scenes || [])[idx]; if (!sc) return;
   M.flush(); // edits first, so the engine has the scene
-  if (sc.on) (sc.on || []).forEach((on, t) => { if (s.tracks[t] && on != null) s.tracks[t].mute = on ? 0 : 1; }); // (a version 2 scene)
+  const v2 = /** @type {Scene & { on?: number[] }} */ (sc);
+  if (v2.on) v2.on.forEach((on, t) => { if (s.tracks[t] && on != null) s.tracks[t].mute = on ? 0 : 1; }); // (a version 2 scene)
   if (!T.playing) (sc.pats || []).forEach((p, t) => { if (s.tracks[t] && p != null && p >= 0 && s.tracks[t].patterns[p]) s.tracks[t].cur = p; });
   s.curScene = idx;
   T.mode = 'PATTERN';
@@ -534,9 +558,9 @@ M.render = async (t, p, bars = 0) => { M.flush(); return call('render', t, p, ba
 M.smartMix = async (opts = {}) => { M.flush(); return call('smartMix', Object.assign({ measure: 0 }, opts)); }; // (the edits first: it reads the song the engine has)
 M.spell = (chord, prev, low) => call('spell', chord, prev || [], low == null ? 48 : low);
 M.captureScene = () => {
-  const s = M.song;
-  const name = window.S88Names ? window.S88Names.nameFor(s, s.tracks.map(t => t.mute ? -1 : t.cur)) : 'SCENE ' + (s.scenes.length + 1); // (named for what it does: os/doc/names.js)
-  s.scenes.push({ name, pats: s.tracks.map(t => t.cur), on: s.tracks.map(t => t.mute ? 0 : 1) });
+  const s = /** @type {AnyVersionSong} */ (M.song);
+  const name = window.S88Names ? window.S88Names.nameFor(s, /** @type {number[]} */ (s.tracks.map(t => t.mute ? -1 : t.cur))) : 'SCENE ' + (s.scenes.length + 1); // (named for what it does: os/doc/names.js)
+  s.scenes.push(/** @type {V2Scene} */ ({ name, pats: s.tracks.map(t => t.cur), on: s.tracks.map(t => t.mute ? 0 : 1) }));
   M.commit();
 };
 M.ramp = (param, value, smooth) => call('ramp', param, value, smooth == null ? (M.song.perform && M.song.perform.smooth) || 'STEP' : smooth);
@@ -550,6 +574,7 @@ M.recordLane = async (t, p, dst, vals, play = 'LOOP') => {
   if (!op || !op.op) return null;
   if (M.applyOp) M.applyOp(op);
   else {
+    /** @type {any} */
     let o = M.song; for (const k of op.path.slice(0, -1)) o = o[k];
     const last = op.path[op.path.length - 1];
     if (op.op === 'set') o[last] = op.value; else { if (!o[last]) o[last] = []; o[last].splice(op.at, op.n, ...op.items); }
@@ -562,14 +587,15 @@ M.applyLevels = () => M.commit();
 
 // ------------------------------------------------------------------ tracks: 1..16, and what points at them
 let selected = 0;
+/** @param {(t: number) => number} map */
 const fixRefs = map => { // map(old index) -> new index, or -1 when it's gone
-  const s = M.song;
+  const s = /** @type {AnyVersionSong} */ (M.song);
   if (s.clips) s.clips = s.clips.filter(c => map(c.t) >= 0).map(c => ({ ...c, t: map(c.t) })); // (version 2)
-  const v3 = s.v >= 3;
+  const v3 = (s.v || 0) >= 3;
   (s.scenes || []).forEach(sc => {
     for (const k of ['pats', 'on', 'padMute']) {
       if ((k === 'on' || k === 'padMute') && !sc[k]) continue; // (version 3: a rest is pats -1; padMute: the pads a scene drops)
-      const old = sc[k] || [], out = [];
+      const old = /** @type {number[]} */ (sc[k] || []), out = /** @type {number[]} */ ([]);
       old.forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
       for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = k === 'pats' ? (v3 ? -1 : 0) : k === 'padMute' ? 0 : 1;
       sc[k] = out;
@@ -581,7 +607,7 @@ const fixRefs = map => { // map(old index) -> new index, or -1 when it's gone
 };
 M.select = t => { selected = t; return call('select', t); };
 M.addTrack = o => {
-  const s = M.song; if (s.tracks.length >= MAXT) return -1;
+  const s = /** @type {AnyVersionSong} */ (M.song); if (s.tracks.length >= MAXT) return -1;
   const i = s.tracks.length;
   s.tracks.push(M.newTrack(i, o));
   s.tracks[i].midiCh = Math.min(16, i + 1);
@@ -589,27 +615,27 @@ M.addTrack = o => {
   return i;
 };
 M.removeTrack = i => {
-  const s = M.song; if (s.tracks.length <= 1 || !s.tracks[i]) return false;
+  const s = /** @type {AnyVersionSong} */ (M.song); if (s.tracks.length <= 1 || !s.tracks[i]) return false;
   s.tracks.splice(i, 1);
   fixRefs(t => (t === i ? -1 : t > i ? t - 1 : t));
   M.commit();
   return true;
 };
 M.duplicateTrack = i => {
-  const s = M.song; if (s.tracks.length >= MAXT || !s.tracks[i]) return -1;
+  const s = /** @type {AnyVersionSong} */ (M.song); if (s.tracks.length >= MAXT || !s.tracks[i]) return -1;
   const copy = JSON.parse(JSON.stringify(s.tracks[i]));
   copy.name = (copy.name + ' 2').slice(0, 14);
   s.tracks.splice(i + 1, 0, copy);
   // the copy plays where the original does, in the arranger and in the scenes
   const clips = (s.clips || []).filter(c => c.t === i).map(c => ({ ...c }));
   fixRefs(t => (t > i ? t + 1 : t));
-  if (s.clips) clips.forEach(c => s.clips.push({ ...c, t: i + 1 }));
+  const sclips = s.clips; if (sclips) clips.forEach(c => sclips.push({ ...c, t: i + 1 }));
   s.scenes.forEach(sc => { if (sc.pats) sc.pats[i + 1] = sc.pats[i]; if (sc.on) sc.on[i + 1] = sc.on[i]; });
   M.commit();
   return i + 1;
 };
 M.moveTrack = (from, to) => {
-  const s = M.song, n = s.tracks.length;
+  const s = /** @type {AnyVersionSong} */ (M.song), n = s.tracks.length;
   if (from < 0 || from >= n || to < 0 || to >= n || from === to) return false;
   const [tr] = s.tracks.splice(from, 1);
   s.tracks.splice(to, 0, tr);
@@ -631,10 +657,10 @@ M.bake = async (t, p, replace) => {
   const pl = M.song.tracks[t].patterns[p].len, last = notes.reduce((a, n) => Math.max(a, n.s + 1), 0);
   const r = { notes, len: Math.min(64, Math.max(pl, last > pl ? Math.ceil(last / 16) * 16 : pl)) };
   if (replace) {
-    const pat = M.song.tracks[t].patterns[p];
+    const pat = /** @type {any} */ (M.song.tracks[t].patterns[p]); // (version 2's lane)
     pat.notes = r.notes.map(M.note);
     if (r.len !== pat.len) { pat.len = r.len; const v = pat.lane.vals; pat.lane.vals = Array.from({ length: r.len }, (_, k) => v[k % v.length] == null ? -1 : v[k % v.length]); }
-    M.song.tracks[t].mangles.forEach(m => { m.on = 0; });
+    /** @type {any} */ (M.song.tracks[t]).mangles.forEach((/** @type {{ on: number }} */ m) => { m.on = 0; });
     M.commit();
   }
   return r;
@@ -653,7 +679,7 @@ M.chop = async (si, how, bpm, n) => { const sl = await call('chop', si, how, bpm
 M.slicesToKit = async (t, si) => { M.flush(); const ok = await call('slicesToKit', t, si); if (ok) await fetchSong('SLICES TO KIT'); return ok; };
 M.importSample = async (arrayBuffer, name, quiet) => { const i = await call('importSample', toBase64(arrayBuffer), name); if (i >= 0 && !quiet) await refreshSamples(); return i; };
 // an imported sample made a zone of an instrument (ui/os/instrument.js): {group, root, lo, hi, vel, rr, tune, loop, peak}
-M.sampleZone = async (i, o, quiet) => { const ok = await call('sampleZone', i, o); if (ok) { M.samples[i] = null; if (!quiet) await refreshSamples(); } return ok; };
+M.sampleZone = async (i, o, quiet) => { const ok = await call('sampleZone', i, o); if (ok) { M.samples[i] = /** @type {any} */ (null); /* (fetched again below) */ if (!quiet) await refreshSamples(); } return ok; };
 M.refreshSamples = () => refreshSamples();
 
 // ------------------------------------------------------------------ the library and files

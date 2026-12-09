@@ -1,0 +1,188 @@
+// What ui/bridge.js adds to the model (window.S88): the engine's calls and the live state its status keeps, for
+// TypeScript's checker (tsconfig.json). Not loaded by the page. Merged into S88Model (ui/types/model.d.ts); the engine's
+// answers are its JSON (src/stellate88/Commands.cpp), `any` where the screen reads them as it likes.
+
+/** the one native function: a command and its arguments, answered by the engine (or the platform) */
+type EngineCall = (cmd: string, ...args: any[]) => Promise<any>;
+
+/** an op the engine or the bridge writes into the song (the screen's kernel applies it, os/doc/ops.js) */
+interface EngineOp { op: string; path: (string | number)[]; value?: any; at?: number; n?: number; items?: any[] }
+
+/** the transport: playing, posSteps, bar and bpm read only; mode, rec, metro and quant sent when set */
+interface Transport { readonly playing: boolean; readonly posSteps: number; readonly bar: number; readonly bpm: number; mode: string; rec: boolean; metro: boolean; quant: number }
+
+/** the speech chip now: its formants, the phoneme, the word, the tract */
+interface SpeechNow { f1: number; f2: number; k: string; t: number; word: string; area: number[]; velum: number; voice: number }
+
+/** the engine's status, about 30 times a second (Studio::status) */
+interface EngineStatus {
+  tracks?: number; meters: number[]; masterLR?: [number, number]; mts?: string; activity: number[][]; pool: number[];
+  transport: Partial<Record<'playing' | 'mode' | 'rec' | 'metro' | 'quant' | 'posSteps' | 'bar' | 'bpm', any>>; fill: boolean;
+  speechNow: Partial<SpeechNow> & { f1: number }; glfo?: number; playStep: number[]; playPass?: number[]; cur: number[]; queued: number[];
+  tablePos?: (number[] | null)[]; eq?: (number[] | null)[]; playPos?: any[]; drvRow?: any[]; scenePending: number; stutter?: number;
+  resample?: number; tape?: number[]; tapeSecs?: number; params?: number[]; songVersion: number; samplesVersion: number;
+  cube?: Partial<CubeJob>; audioRec?: AudioRec; slots?: number; slotsMax?: number; stolen?: number[];
+  [k: string]: any;
+}
+
+/** the AUDIO track's recorder (section 44): state 0 off, 1 counting in, 2 recording */
+interface AudioRec { state: number; track: number; in: number; frames: number; input: number; armed: boolean; media: number }
+/** RESAMPLE TO CUBE's job (section 46) */
+interface CubeJob { state: number; done: number; id: number }
+/** a take in the engine's media store */
+interface Take { id: number; kind: string; name: string; frames: number; bytes: number; rate: number; bpm?: number; used?: boolean; loaded?: boolean; pts?: any; dims?: any }
+/** a take as a song file carries it (M.audioOut, M.audioIn) */
+interface TakeFile { id: number; kind: string; name: string; pcm: string; bpm?: number; pts?: any; dims?: any }
+
+/** the captured tape (RESAMPLE's GRAB): its envelope's 256 peaks */
+interface Tape { buf: Float32Array | null; pos: number; len: number; envelope: Float32Array; secs: number }
+
+/** the ISD-88's budget and the machine's memory (the 'budget' call, Studio::budgetJson: sections 22 and 45) */
+interface EngineBudget {
+  expanded: boolean | number; pool: number; poolPeriod: number; poolExpanded: number; slots: number; costs: Record<string, number>;
+  rom: number; romUsed: number; ram: number; ramUsed: number; disk: number; diskUsed: number; kinds: Record<string, number>;
+  items: { kind: string; name: string; bytes: number; store: string }[];
+  cards: { name: string; bytes: number; sets: number; samples: number; used: boolean | number }[];
+  unloaded: { id: number; name: string; bytes: number }[];
+  period: { ram: number; ramUsed: number; pool: number; over: boolean | number; out: { kind: string; name: string; bytes: number; why: string }[] };
+}
+/** the browser's worklet's own timing, added to the cpu call's answer (ui/worklet.js): its whole process() */
+interface WorkletTiming { ms: number; peak: number; late: number; blocks: number }
+/** the last second's work, ms, by part (the 'cpu' call, src/stellate88/Prof.h: section 22.10) */
+interface EngineCpu {
+  ready: boolean | number; seconds: number; blockMs: number; blocks: number; late: number; total: number; peak: number;
+  voices: number[]; inserts: number[]; strips: number; groups: number; sends: number; master: number;
+  slots: number; slotsPeak: number; pool: number; sampleRate: number; engine: string;
+  // the browser's (the worklet adds them)
+  worklet?: WorkletTiming; clock?: string; heap?: number; block?: number;
+}
+
+/** a song as the bridge's old editors take it: of any version (version 2's scenes had on, its songs clips) */
+interface V2Scene extends Scene { on?: number[]; [k: string]: any }
+interface AnyVersionSong extends Omit<Song, 'scenes'> { scenes: V2Scene[]; clips?: { t: number; [k: string]: any }[] }
+
+/** the platform's files (the plugin's, or the browser's store) */
+interface EngineFiles {
+  listSongs(): Promise<any>; saveSong(name: string, png?: string): Promise<any>; loadSong(name: string): Promise<any>; deleteSong(name: string): Promise<any>;
+  listPresets(kind: string): Promise<any>; savePreset(kind: string, name: string, json: string | object): Promise<any>; deletePreset(kind: string, name: string): Promise<any>;
+  exportFile(name: string, base64: string, mime?: string): Promise<any>; importFile(exts?: string[]): Promise<any>;
+}
+
+interface S88Model {
+  // set by bridge.js: the engine behind the model, inside the plugin (JUCE) or in a browser (web-backend.js)
+  plugin: boolean;
+  backend: 'juce' | 'web';
+  call: EngineCall;
+  clipboard: { write(s: string): Promise<any> | void; read(): Promise<any> } | null;
+  keyFocus: ((on: boolean) => any) | null;
+
+  // the song to the engine
+  songForEngine(): string;
+  replaceAtBar: boolean;
+  replaceSoon(): void;
+  flush(): void;
+  commit(): void;
+  updateFx(k?: unknown): void;
+  applyLevels(): void;
+
+  // set by the screen (the bridge calls them when it has them)
+  onEngineSong?: (song: any, why?: string) => void;
+  onSongChanged?: (song: Song) => void;
+  onRecord?: () => void;
+  onStatus?: (st: EngineStatus) => void;
+  onSamplesChanged?: () => void;
+  onTakes?: () => void;
+  onEngineOps?: (ops: EngineOp[]) => void;
+  applyOp?: (op: EngineOp) => void;
+  band?: any;
+
+  // live state, from the status
+  meters: Float32Array; masterMeter: number; masterLR: number[]; mts: string;
+  activity: Float32Array[]; pool: Int32Array; playSteps: Int32Array; POOL: number;
+  speechNow: SpeechNow; singer: number; glfo: number;
+  trackState: { k: number; pass: number; queued: number }[];
+  voices: any[];
+  rec: { armed: boolean; on: boolean } | null;
+  scenePending: number; stutterOn: boolean;
+  tablePos: (number[] | null)[]; eqNow: (number[] | null)[]; playPos: any[]; drvRow: any[];
+  tape: Tape;
+  status: EngineStatus | null;
+  transport: Transport;
+  fill: boolean; modWheel: number; monoMonitor: boolean;
+
+  // the AUDIO track
+  audioRec: AudioRec; takes: Take[];
+  refreshTakes(): Promise<void>;
+  audioPeaks(id: number, from: number, to: number, cols: number): Promise<any>;
+  audioImport(b64: string, name?: string): Promise<any>;
+  audioEdit(id: number, op: string, from: number, to: number, opts?: object): Promise<any>;
+  audioRecord(t: number, inBar: number, outBar?: number | null, count?: number | null): Promise<any>;
+  audioRecStop(): Promise<any>;
+  audioInput(on: boolean): Promise<any>;
+  audioGc(ids?: number[]): Promise<any>;
+  cubeJob: CubeJob;
+  audioCube(t: number, name?: string): Promise<number>;
+  audioCubeCancel(): Promise<any>;
+  audioCubeTake(id: number, from: number, to: number, name?: string): Promise<any>;
+  audioCubePicture(id: number): Promise<any>;
+  audioOut(ids: number[]): Promise<TakeFile[]>;
+  audioIn(list: TakeFile[] | null | undefined): Promise<Record<number, number>>;
+
+  // samples
+  toBase64(buf: ArrayBuffer | ArrayLike<number>): string;
+  fromBase64(b64: string): ArrayBuffer;
+  getSample(i: number): Promise<any>;
+  lastBounce?: number;
+  slicesToKit(t: number, si: number): Promise<any>;
+  importSample(buf: ArrayBuffer, name: string, quiet?: boolean): Promise<number>;
+  sampleZone(i: number, o: object, quiet?: boolean): Promise<any>;
+  refreshSamples(): Promise<void>;
+
+  // transport and notes
+  started(): boolean; start(): boolean;
+  sampleRate(): number; stepSamples(): number;
+  play(): Promise<any>; stop(): Promise<any>;
+  noteOn(t: number, note: number, vel?: number): Promise<any>; noteOff(t: number, note: number): Promise<any>;
+  liveNoteOn(t: number, note: number, vel?: number): Promise<any>; liveNoteOff(t: number, note: number): Promise<any>;
+  allOff(): Promise<any>; allOffSoft(): Promise<any>;
+  say(t: number): Promise<any>;
+  select(t: number): Promise<any>;
+  settings(o?: object | null): Promise<any>;
+  enableMidi(): Promise<any>;
+  queuePattern(t: number, p: number): Promise<any>;
+
+  // scenes and perform
+  launchScene(i: string | number): Promise<any> | undefined;
+  locate(x: number | { bar: number }): Promise<any>;
+  loopScene(on: boolean): Promise<any>;
+  motion(param: number | string, points: any[], play?: string): Promise<any>;
+  motionStop(param?: number | string | null): Promise<any>;
+  render(t: number, p: number, bars?: number): Promise<any>;
+  smartMix(opts?: object): Promise<any>;
+  spell(chord: any, prev?: number[] | null, low?: number | null): Promise<any>;
+  ramp(param: number | string, value: number, smooth?: string | null): Promise<any>;
+  remix(mode?: string | null, opts?: object): Promise<any>;
+  remixStop(now?: boolean): Promise<any>;
+  stutter(on: boolean, len?: number | null, mix?: number | null): Promise<any>;
+  recordLane(t: number, p: number, dst: number, vals: number[], play?: string): Promise<EngineOp | null>;
+
+  // the bridge's own track and scene editors (version 2's: nothing on the screen calls them now, os/doc/edits.js
+  // does, undoable; tests/bridge.test.mjs keeps them working)
+  addTrack(o?: Init): number;
+  removeTrack(i: number): boolean;
+  duplicateTrack(i: number): number;
+  moveTrack(from: number, to: number): boolean;
+  captureScene(): void;
+  bake(t: number, p: number, replace?: boolean): Promise<{ notes: any[]; len: number } | null>;
+
+  // capture
+  startResample(track?: number, bars?: number): Promise<any>;
+  finishResample(): Promise<any>;
+  grabTape(secsBack: number, secsLen: number): Promise<any>;
+  tapeEnvelope(cols: number): Float32Array;
+
+  // the library and files; start
+  files: EngineFiles;
+  pluginSettings?: any;
+  ready: Promise<S88Model>;
+}

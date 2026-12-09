@@ -237,7 +237,8 @@ interface S88Model {
   libraryLoaded?: boolean;
   sampleIndex(name: string): number;
   sampleOf(op: { sample?: string | number }): number;
-  chop(si: number, how: string | number, bpm?: number, n?: number): number[];
+  /** the slices (the bridge's asks the engine: a promise) */
+  chop(si: number, how: string | number, bpm?: number, n?: number): number[] | Promise<number[]>;
   tables: Float32Array[];
   TABLE_ROM: TableSet[];
   loadTables(base?: string): Promise<void>;

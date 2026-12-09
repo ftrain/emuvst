@@ -4,10 +4,6 @@ ui/os/boot.js: TS2339: Property 'loop' does not exist on type '{ open: boolean; 
 ui/os/boot.js: TS2339: Property 'loop' does not exist on type '{ open: boolean; s0: any; mode: any; skip: boolean; ready: boolean; readyAt: number; crash: any; choice: any; asked: boolean; last: number; }'.
 ui/os/boot.js: TS2339: Property 'loop' does not exist on type '{ open: boolean; s0: any; mode: any; skip: boolean; ready: boolean; readyAt: number; crash: any; choice: any; asked: boolean; last: number; }'.
 ui/os/boot.js: TS2339: Property 'loop' does not exist on type '{ open: boolean; s0: any; mode: any; skip: boolean; ready: boolean; readyAt: number; crash: any; choice: any; asked: boolean; last: number; }'.
-ui/os/budget.js: TS2345: Argument of type 'string | number' is not assignable to parameter of type 'number'.
-ui/os/budget.js: TS2365: Operator '>' cannot be applied to types 'string | number' and 'number'.
-ui/os/budget.js: TS2365: Operator '>' cannot be applied to types 'string | number' and 'number'.
-ui/os/budget.js: TS2365: Operator '>=' cannot be applied to types 'string | number' and 'number'.
 ui/os/lores/lo-arrange.js: TS2339: Property 'color' does not exist on type '{}'.
 ui/os/lores/lo-arrange.js: TS2339: Property 'color' does not exist on type '{}'.
 ui/os/lores/lo-arrange.js: TS2339: Property 'color' does not exist on type '{}'.
