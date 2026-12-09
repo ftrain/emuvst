@@ -15,7 +15,9 @@ const SEND_COL = ['t3', 't5', 't6'];
 // a strip's width: the room for the machine's eight, the same however many there are (MIX has no track list beside
 // it: the strips are the tracks, V.WIDE). Never under 48, the narrowest a strip reads at
 let STRIP = 48;
-const STRIP_MIN = 48, STRIP_MAX = 120;
+const STRIP_MIN = 48, STRIP_MAX = 120, STRIP_READ = 60; // (STRIP_READ: the narrowest a strip's ROLE and OUT read at, ROLE as ROLE_TINY)
+// a narrow strip's ROLE, as a desk's scribble strip shortens it
+const ROLE_TINY = { AUTO: 'AUTO', DRUMS: 'DRM', BASS: 'BASS', LEAD: 'LEAD', VOICE: 'VOX', PAD: 'PAD', KEYS: 'KEYS', OTHER: 'OTH' };
 const App = window.S88App, { tg, S, ROLES, ROLE_SHORT, mixOf, mixStat, dbf, ib, full , COL, SHORT, mixCols } = App.mixLo; // (os/app/mix.js)
 V.insCol = type => COL[type] || 'g8';
 V.insShort = (type, w) => G.tw(type, 'small') <= w ? type : SHORT[type] || type;
@@ -36,13 +38,18 @@ function draw(r) {
   readouts(r.x + 96, r.y + 4, r.w - 208 - 96 - 8 - (gAdd ? 88 : 0));
   // the strips, then the master's at the right end of the row (a console's master section); the insert editor under them
   const fxW = 250, areaW = c.w - 12 - fxW - 8, bottomH = 128, sh = c.h - bottomH - 8, stripsW = areaW - MASTER_W - 6;
-  STRIP = clamp(Math.floor(stripsW / V.maxTracks()), STRIP_MIN, STRIP_MAX);
   // the columns (section 35): the tracks (and a kit's pads when they are open), + TRACK when there is room, the GROUPs
-  const fit = Math.floor(stripsW / STRIP), cols = mixCols(s), lay = [];
+  const cols = mixCols(s), lay = [];
   cols.forEach(q => { if (q.g == null) lay.push(q); });
   if (n < V.maxTracks()) lay.push({ addTrack: true });
   cols.forEach(q => { if (q.g != null) lay.push(q); });
   const nc = lay.length;
+  // the strips' width: the room for the machine's eight; more than eight (eight tracks and a GROUP, say), all of them
+  // narrower so the buses stay in sight (Paul, 2026-12-09: "Once I add eight tracks I can't see my buses"); past
+  // the narrowest a strip reads at (STRIP_READ), the scroll bar
+  const wide = Math.floor(stripsW / V.maxTracks());
+  STRIP = clamp(nc > V.maxTracks() ? Math.max(Math.min(wide, STRIP_READ), Math.floor(stripsW / nc)) : wide, STRIP_MIN, STRIP_MAX);
+  const fit = Math.floor(stripsW / STRIP);
   U.mix.scroll = clamp(U.mix.scroll, 0, Math.max(0, nc - fit));
   // more strips than room: the machine's scroll bar under them (a strip a step), the strips that much shorter
   const more = nc > fit, ssh = more ? sh - K.SB() - 2 : sh, first = more ? U.mix.scroll : 0, shown = Math.min(nc - first, fit);
@@ -139,7 +146,7 @@ function strip(t, i, x, y, w, h) {
   // the MXA-88 role (AUTO shows, in grey, what the engine hears it as)
   const role = t.role || 'AUTO', res = mixStat('role', i) || '';
   K.pick('mx.role' + i, x + 2, y + 19, w - 22, 14, Object.assign(C.bind('track.role', { t: i }), { label: undefined, opts: ROLES().map(n => ({ label: n === 'AUTO' && res ? 'AUTO: ' + res : n })), menuW: 110,
-    short: v => v === 0 ? (ROLE_SHORT[res] || 'AUTO') : ROLE_SHORT[ROLES()[v]] || '?', ink: role === 'AUTO' ? 'g6' : 'ink' }));
+    short: v => { const RS = w < 64 ? ROLE_TINY : ROLE_SHORT; return v === 0 ? (RS[res] || 'AUTO') : RS[ROLES()[v]] || '?'; }, ink: role === 'AUTO' ? 'g6' : 'ink' }));
   // the polarity (section 35), at the input
   K.button('mx.ph' + i, x + w - 18, y + 19, 16, 14, { cmd: 'track.phase', args: { t: i }, label: 'Ø', icon: null, font: 'small', col: 'amber', ink: 'ink' });
   let yy = y + TOP;
