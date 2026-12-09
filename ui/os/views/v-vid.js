@@ -68,6 +68,13 @@ const NUMS = [
 ];
 const R = {}; for (const n of NUMS) R[n.id] = Object.assign({}, n.range, n.fmt ? { fmt: n.fmt } : {});
 const SLOTS = /** @type {any[]} */ ([0, 1, 2, 3, 4, 5, 6, 7]);
+// a slot's clip's words (in the song), a library film's (on this machine)
+const clipText = (id, key, label, tip) => ({ id, args: { slot: 'int', value: 'str' }, label, noIcon: 'text', tip, get: (c, a) => (vid.clips(c.s)[a.slot | 0] || {})[key] || '',
+  when: (c, a) => !!vid.clips(c.s)[a.slot | 0], gen: (c, r) => { const f = SLOTS.filter(k => vid.clips(c.s)[k]); return f.length ? { slot: f[rnd(r, f.length)], value: ['A CAT', 'SAN FRANCISCO, 1955', ''][rnd(r, 3)] } : null; },
+  run: (c, a) => vid.clipMetaOps(c.s, a.slot | 0, key, key === 'name' ? String(a.value || '').toUpperCase() || 'CLIP' : a.value) });
+const libText = (id, key, label, tip) => ({ id, args: { k: 'int', value: 'str' }, label, noIcon: 'text', tip, get: (c, a) => (vid.library()[a.k | 0] || {})[key] || '',
+  when: (c, a) => !!vid.library()[a.k | 0], gen: (c, r) => { const n = vid.library().length; return n ? { k: rnd(r, n), value: ['GOOD FOR THE INTRO', ''][rnd(r, 2)] } : null; },
+  run: (c, a) => { const f = vid.library()[a.k | 0]; if (f) vid.libEdit(f.id, key, a.value); } });
 const slotName = (s, k) => { const c = vid.clips(s)[k]; return (k + 1) + ' ' + (c ? c.name : 'EMPTY'); };
 // a channel's command used on its strip shows that channel's card below (Paul: only channel one's could be changed)
 const selects = ds => ds.map(d => d.args && d.args.ch && d.run && d.id !== 'vid.sel' ? Object.assign({}, d, { run: (c, a) => { vid.ui().sel = K.clamp(a.ch | 0, 0, 3); return d.run(c, a); } }) : d);
@@ -142,6 +149,22 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
     run: (c, a) => vid.clipOps(c.s, K.clamp(a.slot | 0, 0, 7), vid.testCard()) },
   { id: 'vid.clipDel', args: { slot: 'int' }, label: 'DELETE CLIP', icon: 'del', tip: (c, a) => 'Empty clip slot ' + ((a.slot | 0) + 1), when: (c, a) => !!vid.clips(c.s)[a.slot | 0], needs: c => vid.clips(c.s).some(Boolean) ? null : ['vid.clipTest', { slot: 0 }],
     gen: (c, r) => { const f = SLOTS.filter(k => vid.clips(c.s)[k]); return f.length ? { slot: f[rnd(r, f.length)] } : null; }, run: (c, a) => vid.clipOps(c.s, a.slot | 0, null) },
+  { id: 'vid.clipPick', args: { slot: 'int' }, label: 'CLIP SLOT', noIcon: 'its name', tip: (c, a) => 'Clip slot ' + ((a.slot | 0) + 1) + ': its name, note and source below', on: (c, a) => (vid.ui().clip | 0) === (a.slot | 0),
+    gen: (c, r) => ({ slot: rnd(r, 8) }), run: (c, a) => { vid.ui().clip = K.clamp(a.slot | 0, 0, 7); } },
+  clipText('vid.clipName', 'name', 'NAME', 'The clip\'s name, as its slot shows it'),
+  clipText('vid.clipNote', 'note', 'NOTE', 'What the clip is, in your words'),
+  clipText('vid.clipUrl', 'url', 'URL', 'Where the clip came from'),
+  // the library (43.16)
+  { id: 'vid.libPick', args: { k: 'int' }, label: 'FILM', noIcon: 'its picture', tip: 'A film from the library: its note and where it came from below', on: (c, a) => (vid.ui().lib | 0) === (a.k | 0),
+    gen: (c, r) => { const n = vid.library().length; return n ? { k: rnd(r, n) } : null; }, run: (c, a) => { vid.ui().lib = Math.max(0, a.k | 0); } },
+  libText('vid.libNote', 'note', 'NOTE', 'What the film is, in your words. Kept on this machine'),
+  libText('vid.libUrl', 'url', 'URL', 'The film\'s page on archive.org'),
+  { id: 'vid.libSlot', args: { value: 'int' }, label: 'INTO SLOT', noIcon: 'a choice', tip: 'The clip slot the film goes into', get: () => vid.ui().clip | 0,
+    gen: (c, r) => ({ value: rnd(r, 8) }), run: (c, a) => { vid.ui().clip = K.clamp(a.value | 0, 0, 7); } },
+  { id: 'vid.libLen', args: { value: 'int' }, label: 'FRAMES', noIcon: 'a choice', tip: 'How many of its 64 frames the film brings. MOST: what fits', get: () => vid.ui().libN | 0,
+    gen: (c, r) => ({ value: rnd(r, 5) }), run: (c, a) => { vid.ui().libN = K.clamp(a.value | 0, 0, 4); } },
+  { id: 'vid.libPut', args: {}, label: 'PUT IN SLOT', icon: 'import', tip: c => 'The film into clip slot ' + ((vid.ui().clip | 0) + 1) + ', its note and source with it',
+    when: c => !!vid.library()[vid.ui().lib | 0], gen: () => ({}), run: () => { const f = vid.library()[vid.ui().lib | 0]; if (f) vid.libPut(vid.ui().clip | 0, f); } },
   // cues
   { id: 'vid.cueAdd', args: {}, label: 'ADD CUE', icon: 'plus', tip: 'A cue on the bar after the last, a channel wiped in', when: c => vid.cues(c.s).length < vid.MAX_CUES, gen: () => ({}),
     // (playing: on the next bar, so it shows at once; else four bars after the last, or bar 2, so the channel is seen to come in)
@@ -185,6 +208,7 @@ function draw(r) {
   else if (ui.view === 4) wipes(sx, top, sw, h, s);
   else if (ui.view === 5) blocks(sx, top, sw, h);
   else if (ui.view === 6) source(sx, top, sw, h, s);
+  else if (ui.view === 7) library(sx, top, sw, h, s);
   else {
     const sh = 70;
     CH.forEach(i => strip(i, sx, top + i * (sh + 4), sw, sh, s, ui.sel === i));
@@ -361,17 +385,57 @@ function setup(x, y, w, h, s) {
 
 function clips(x, y, w, h, s) {
   panel(x, y, w, h, 'CLIPS');
-  const used = vid.clipBytes(s);
+  const used = vid.clipBytes(s), sel = vid.ui().clip | 0;
   K.elide('vid.cmem', x + 8, y + 30, w - 16, 'CLIP MEMORY ' + Math.round(used / 1024) + ' OF ' + Math.round(vid.CLIP_RAM / 1024) + ' KB', 'g5', 'small');
   SLOTS.forEach(k => {
-    const ry = y + 44 + k * 26, c = vid.clips(s)[k];
-    G.fill(x + 8, ry, w - 16, 22, k % 2 ? 'g13' : 'g11');
-    K.elide('vid.cl' + k, x + 14, ry + 11, w - 178, slotName(s, k) + (c ? ' · ' + c.n + (c.n === 1 ? ' FRAME' : ' FRAMES') : ''), c ? 'ink' : 'g6', 'ui');
-    K.button('vid.clipImport' + k, x + w - 160, ry + 2, 90, 18, { cmd: 'vid.clipImport', args: { slot: k }, label: 'IMPORT', icon: 'import' });
+    const ry = y + 42 + k * 24, c = vid.clips(s)[k];
+    G.fill(x + 8, ry, w - 16, 22, k === sel ? 'g10' : k % 2 ? 'g13' : 'g11');
+    if (k === sel) G.fill(x + 8, ry, 3, 22, 'amber');
+    K.region(x + 8, ry, w - 142, 22, { id: 'vid.clipPick' + k, cmd: 'vid.clipPick', args: { slot: k } });
+    K.elide('vid.cl' + k, x + 14, ry + 11, w - 152, slotName(s, k) + (c ? ' · ' + c.n + (c.n === 1 ? ' FRAME' : ' FRAMES') : ''), c ? 'ink' : 'g6', 'ui');
+    K.button('vid.clipImport' + k, x + w - 132, ry + 2, 62, 18, { cmd: 'vid.clipImport', args: { slot: k }, label: 'FILE', icon: 'import' });
     K.button('vid.clipTest' + k, x + w - 64, ry + 2, 22, 18, { cmd: 'vid.clipTest', args: { slot: k }, icon: 'star' });
     if (c) K.button('vid.clipDel' + k, x + w - 36, ry + 2, 22, 18, { cmd: 'vid.clipDel', args: { slot: k }, icon: 'del' });
   });
-  K.elide('vid.chint', x + 8, y + 44 + 8 * 26 + 12, w - 16, 'A PICTURE OR A FILM, CUT TO 320 BY 200 AND 255 COLOURS', 'g5', 'small');
+  // the picked slot: its name, its note, where it came from
+  let ry = y + 42 + 8 * 24 + 8; const c = vid.clips(s)[sel];
+  K.label('vid.clipAbout', x + 8, ry + 4, w - 16, 'SLOT ' + (sel + 1), 'ink', 'title'); ry += 16;
+  if (!c) {
+    K.elide('vid.chint', x + 8, ry + 6, w - 16, 'EMPTY. A FILE, THE TEST CARD, OR A FILM FROM THE LIBRARY', 'g5', 'small');
+    K.button('vid.toLib', x + 8, ry + 16, 120, 18, { cmd: 'vid.view', args: { value: 7 }, label: 'LIBRARY', icon: 'open' });
+    return;
+  }
+  const field = (id, key, label, max) => { K.label(id + '.l', x + 8, ry + 9, 38, label, 'g5', 'small'); K.textField(id, x + 46, ry, w - 54, 18, Object.assign(bind(id, { slot: sel }), { elide: true, set: v => C.exec(id, { slot: sel, value: v }), allowEmpty: key !== 'name', max, placeholder: key === 'note' ? 'what it is…' : key === 'url' ? 'https://…' : '' })); ry += 22; };
+  field('vid.clipName', 'name', 'NAME', 24); field('vid.clipNote', 'note', 'NOTE', 200); field('vid.clipUrl', 'url', 'URL', 200);
+  K.elide('vid.clipInfo', x + 8, ry + 6, w - 16, c.info ? c.info.toUpperCase() : 'NO SOURCE GIVEN', 'g5', 'small');
+}
+
+// LIBRARY: films from archive.org's Prelinger Archives, a tile each (its loop playing when picked); the picked one's
+// note (yours), where it came from, and PUT IN SLOT, as many frames as the clip memory has room for
+function library(x, y, w, h, s) {
+  panel(x, y, w, h, 'LIBRARY');
+  const L0 = vid.library(), sel = Math.min(vid.ui().lib | 0, Math.max(0, L0.length - 1)), t = K.now();
+  K.elide('vid.libFrom', x + 8, y + 30, w - 16, 'PRELINGER ARCHIVES, ARCHIVE.ORG · ' + L0.length + ' FILMS', 'g5', 'small');
+  if (!L0.length) { K.elide('vid.libNone', x + 8, y + 50, w - 16, 'THE LIBRARY COMES IN FROM CLIPS/INDEX.JSON', 'g6', 'small'); return; }
+  const cols = Math.max(2, Math.floor((w - 12) / 76)), tw = Math.floor((w - 16 - (cols - 1) * 4) / cols), th = Math.round(tw * 0.625);
+  L0.forEach((f, k) => {
+    const tx = x + 8 + (k % cols) * (tw + 4), ty = y + 40 + Math.floor(k / cols) * (th + 4), img = vid.libLoad(f), on = k === sel;
+    G.fill(tx, ty, tw, th, 'black');
+    if (img && img.complete && img.naturalWidth) { const fr = on ? Math.floor(t * 12 / 1000) % 64 : 0, fw = img.naturalWidth / 8, fh = img.naturalHeight / 8; G.imagePart(img, (fr % 8) * fw, Math.floor(fr / 8) * fh, fw, fh, tx, ty, tw, th); }
+    else K.elide('vid.libT' + k, tx + 2, ty + th / 2, tw - 4, f.name, 'g8', 'small', 'center');
+    if (on) G.frame(tx - 1, ty - 1, tw + 2, th + 2, 'amber');
+    K.region(tx, ty, tw, th, { id: 'vid.libPick' + k, cmd: 'vid.libPick', args: { k }, tip: f.name + ', ' + f.year });
+  });
+  let ry = y + 40 + Math.ceil(L0.length / cols) * (th + 4) + 6; const f = L0[sel];
+  K.elide('vid.libName', x + 8, ry + 6, w - 16, f.name + ' · ' + f.year, 'ink', 'title'); ry += 14;
+  K.elide('vid.libInfo', x + 8, ry + 6, w - 16, (f.title + ' · ' + f.licence).toUpperCase(), 'g5', 'small'); ry += 16;
+  const field = (id, key, label) => { K.label(id + '.l', x + 8, ry + 9, 38, label, 'g5', 'small'); K.textField(id, x + 46, ry, w - 54, 18, Object.assign(bind(id, { k: sel }), { elide: true, set: v => C.exec(id, { k: sel, value: v }), allowEmpty: true, max: 200, placeholder: key === 'note' ? 'what it is…' : 'https://…' })); ry += 22; };
+  field('vid.libNote', 'note', 'NOTE'); field('vid.libUrl', 'url', 'URL');
+  const n = vid.libCount(s, vid.ui().clip | 0);
+  K.pick('vid.libSlot', x + 8, ry, 104, 18, bind('vid.libSlot', {}, { label: null, opts: SLOTS.map(k => slotName(s, k)) }));
+  K.pick('vid.libLen', x + 116, ry, 74, 18, bind('vid.libLen', {}, { label: null, opts: ['MOST'].concat(vid.LIB_FRAMES.map(k => k + ' FR')) }));
+  K.button('vid.libPut', x + 194, ry, w - 202, 18, Object.assign({ cmd: 'vid.libPut', label: n ? 'PUT IN · ' + n + ' FR' : 'NO ROOM', icon: 'import' }, n ? {} : { disabled: true }));
+  K.elide('vid.libMem', x + 8, ry + 30, w - 16, 'THE CLIP MEMORY HOLDS 65 FRAMES. FEWER: A CHOPPIER LOOP', 'g5', 'small');
 }
 
 function cues(x, y, w, h, s) {

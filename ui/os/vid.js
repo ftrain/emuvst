@@ -178,8 +178,8 @@ vid.inUse = s => !!(s && (s.video || s.tracks.some(t => (t.vid | 0) > 0)));
 // (and WIPES: the wipe sheet, its family and page, the cue it picks for)
 St.SHAPE.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0 };
 // (by number, as the songs and the tests keep them: SETUP was MASTER, BLOCKS was CABLE; SOURCE is the channel's page)
-vid.VIEWS = ['CHANNELS', 'SETUP', 'CLIPS', 'CUES', 'WIPES', 'BLOCKS', 'SOURCE'];
-vid.ui = () => U.vid || (U.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0 });
+vid.VIEWS = ['CHANNELS', 'SETUP', 'CLIPS', 'CUES', 'WIPES', 'BLOCKS', 'SOURCE', 'LIBRARY'];
+vid.ui = () => U.vid || (U.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0, clip: 0, lib: 0 });
 
 // ======================================================================= clips (43.8): quantised, run-length coded
 // RGBA frames (320 x 200 x 4 bytes each) to a clip: the colours cut to 12 bits, the 255 most used a palette (index 0
@@ -253,6 +253,66 @@ vid.putClip = (slot, name, frames) => {
   if (K) K.say('Clip ' + (slot + 1) + ': ' + clip.name + ', ' + clip.n + (clip.n === 1 ? ' frame' : ' frames'));
   return clip;
 };
+// ======================================================================= the clip library (43.16): films from archive.org
+// ui/clips/index.json: loops cut from the Prelinger Archives (tools/make_clips.mjs), each a PNG of 64 frames of 160 x 100 in
+// an 8 x 8 grid, with where it came from (its page, the second it starts at), its title, year and licence, and a note.
+// Paul's own note on one, and its URL if he gives another, are kept here (localStorage); a clip taken into a slot carries
+// its note, URL and info into the song, where they can be changed again. A slot's clip is doubled to 320 x 200, and as
+// many frames as fit the clip memory (8, 16, 32 or 64, taken evenly so the loop keeps its length).
+vid.LIB_FRAMES = [8, 16, 32, 64];
+let lib = null, libWait = null;
+const LIBKEY = 's88.vse.clipnotes';
+let libMem = null; // (no localStorage: kept for the session)
+const libNotes = () => { if (libMem) return libMem; try { return JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(LIBKEY)) || '{}') || {}; } catch (e) { return {}; } };
+vid.library = () => {
+  if (!lib && !libWait) libWait = L.fetchJSON('clips/index.json').then(v => { lib = Array.isArray(v) ? v : []; });
+  const own = libNotes();
+  return (lib || []).map(c => Object.assign({}, c, own[c.id] || {}));
+};
+vid.setLibrary = list => { lib = list; libWait = null; }; // (the tests: a library without a fetch)
+vid.libraryReady = () => libWait || Promise.resolve();
+vid.libEdit = (id, key, value) => {
+  const own = libNotes(); own[id] = Object.assign({}, own[id], { [key]: String(value || '').slice(0, 200) });
+  try { if (typeof localStorage === 'undefined') throw 0; localStorage.setItem(LIBKEY, JSON.stringify(own)); } catch (e) { libMem = own; }
+};
+vid.clipInfo = c => [c.title, c.year, c.licence, c.source].filter(Boolean).join(' · ');
+// the frames that fit: what's free in the clip memory (the slot's own clip given back), as one of LIB_FRAMES
+vid.libFit = (s, slot) => {
+  const free = vid.CLIP_RAM - vid.clipBytes(s) + ((vid.clips(s)[slot] || { n: 0 }).n * vid.W * vid.H), f = Math.floor(free / (vid.W * vid.H));
+  let n = 0; for (const k of vid.LIB_FRAMES) if (k <= f) n = k; return n;
+};
+// the frames a film brings into a slot: as picked (FRAMES), cut to what fits
+vid.libCount = (s, slot) => { const fit = vid.libFit(s, slot), want = vid.LIB_FRAMES[(vid.ui().libN | 0) - 1]; return want ? (want <= fit ? want : 0) : fit; };
+// a library clip's grid (RGBA, 8 x 8 frames of fw x fh) to n frames of 320 x 200, each pixel doubled
+vid.libFrames = (grid, n, fw = 160, fh = 100) => {
+  const out = [], W = vid.W, H = vid.H, gw = fw * 8;
+  for (let k = 0; k < n; ++k) {
+    const f = Math.floor(k * 64 / n), ox = (f % 8) * fw, oy = Math.floor(f / 8) * fh, px = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; ++y) { const sy = oy + Math.floor(y * fh / H); for (let x = 0; x < W; ++x) { const si = (sy * gw + ox + Math.floor(x * fw / W)) * 4, di = (y * W + x) * 4; px[di] = grid[si]; px[di + 1] = grid[si + 1]; px[di + 2] = grid[si + 2]; px[di + 3] = 255; } }
+    out.push(px);
+  }
+  return out;
+};
+vid.libImage = {}; // id -> its grid, an Image, once loaded (drawn as the library's thumbnails)
+vid.libLoad = c => vid.libImage[c.id] || (typeof Image === 'undefined' ? null : (vid.libImage[c.id] = Object.assign(new Image(), { src: 'clips/' + c.file })));
+// a library clip into a slot: its frames that fit, its note, URL and info with it
+vid.libPut = async (slot, c, grid) => {
+  const K = window.S88K, s = M.song, n = vid.libCount(s, slot);
+  if (!n) return K && K.say('No room in the clip memory for that. Fewer frames, or empty a slot');
+  if (!grid) {
+    const G = window.S88G, img = vid.libLoad(c);
+    if (!img) return K && K.say('The library is in the browser');
+    if (!img.complete || !img.naturalWidth) await new Promise((res, rej) => { img.onload = res; img.onerror = rej; }).catch(() => null);
+    grid = img.naturalWidth ? G.rgbaOf(img, img.naturalWidth, img.naturalHeight) : null;
+    if (!grid) return K && K.say("Couldn't read " + c.name);
+  }
+  const clip = Object.assign(vid.clipFromRGBA(c.name, vid.libFrames(grid, n)), { note: c.note || '', url: c.url || '', info: vid.clipInfo(c) });
+  window.S88Doc.dispatch(vid.clipOps(M.song, slot, clip), { label: 'CLIP FROM THE LIBRARY' });
+  if (K) K.say('Clip ' + (slot + 1) + ': ' + clip.name + ', ' + n + ' frames');
+  return clip;
+};
+// a slot's clip's note, URL or name changed (in the song)
+vid.clipMetaOps = (s, slot, key, value) => { const c = vid.clips(s)[slot]; if (!c) return []; return vid.clipOps(s, slot, Object.assign({}, c, { [key]: String(value || '').slice(0, key === 'name' ? 24 : 200) })); };
 // a file's frames as RGBA: a picture once, a film every 1/12 s (at most 64 frames)
 vid.decode = f => new Promise((resolve, reject) => {
   const G = window.S88G, bytes = P64.fromB64(f.base64), film = /\.(mp4|webm|mov)$/i.test(f.name);

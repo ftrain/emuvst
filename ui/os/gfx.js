@@ -375,5 +375,7 @@ G.shrink = (src, w, h, into) => {
   cg.imageSmoothingEnabled = true; try { cg.drawImage(src, 0, 0, w, h); } catch (e) { return null; }
   return c;
 };
+// a part of a picture (a frame of the clip library's grid), smoothed, into x, y, w, h
+G.imagePart = (img, sx, sy, sw, sh, x, y, w, h) => { try { g.save(); g.imageSmoothingEnabled = true; g.drawImage(img, sx, sy, sw, sh, x, y, w, h); g.restore(); } catch (e) { g.restore(); } };
 G.image = (img, x, y, w, h) => { try { g.imageSmoothingEnabled = false; g.drawImage(img, snap(x), snap(y), snap(x + w) - snap(x), snap(y + h) - snap(y)); } catch (e) { /* not ready */ } };
 })();
