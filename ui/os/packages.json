@@ -151,7 +151,8 @@
     "blocks.js",
     "budget.js",
     "cube.js",
-    "shell.js"
+    "shell.js",
+    "genres.js"
    ]
   },
   {

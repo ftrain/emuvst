@@ -133,5 +133,7 @@ C.defs('band', [
     tip: (c, a) => 'How far MIX IN pushes this song toward the genre: ' + a.value + '%' + (a.value === 100 ? ', the genre playing it' : ''), gen: (c, r) => ({ value: AMOUNTS[rnd(r, AMOUNTS.length)] }), run: (c, a) => { U.band.amount = a.value; } },
 ]);
 // what the page's drawing reads
+// a song made: COMPOSE steps aside for ARRANGE (the screen may add more: LO-RES's tab)
+A.toArrange = () => Host.go('arrange');
 A.bandParts = { rnd, clamp, ROLES, FAM_COL, AMOUNTS, recCache, bandOf, aboutOf, select, amount, LENGTHS, bandMembers, bandLength, buildOpts, lastStep, COLS, yearOf, yearText, era, shownOf, names, line, tell, smartMixBuilt, serial, mixIn, undo, pickArgs };
 })();
