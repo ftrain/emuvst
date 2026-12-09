@@ -134,7 +134,8 @@
     "desk.js",
     "mix.js",
     "sound.js",
-    "voice.js"
+    "voice.js",
+    "table.js"
    ]
   },
   {
