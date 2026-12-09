@@ -141,7 +141,8 @@
     "arrange.js",
     "perform.js",
     "sample.js",
-    "audio.js"
+    "audio.js",
+    "memory.js"
    ]
   },
   {

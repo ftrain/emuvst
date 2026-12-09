@@ -12,22 +12,8 @@ const Host = window.S88Host;
 /** @type {S88Model} */
 const M = window.S88;
 const G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C;
+const { VIEWS, MS, KINDS, KCOL, storeOf, B, itemLine, CPU, pct, load, peakPct, late, P, heat, parts } = /** @type {any} */ (window.S88App).memoryParts; // (os/app/memory.js)
 V.add({ key: 'memory', name: 'MEMORY', icon: 'mMEMORY', parent: 'files', tip: 'The ROM, the RAM and the card\'s disk as they fill', draw });
-const VIEWS = ['MEMORY', 'CPU', 'SYSTEM'], MS = { view: 0 };
-C.defs('memory', [
-  { id: 'memory.view', args: { value: 'int' }, label: 'MEMORY VIEW', noIcon: 'a choice', tip: (c, a) => a.value != null ? 'Show ' + VIEWS[Host.clamp(a.value | 0, 0, 2)] : 'The memory, the CPU, or the whole machine reviewed',
-    get: () => MS.view, gen: (c, r) => ({ value: Math.floor(r() * 3) }), run: (c, a) => { MS.view = Host.clamp(a.value | 0, 0, 2); } },
-]);
-// the kinds, as the engine names them (Studio::budgetJson), their names on the screen and their colours
-const KINDS = [['library', 'LIBRARY', 'g5'], ['tablesRom', 'ROM TABLES', 't5'], ['userSamples', 'SAMPLES', 't3'], ['longSamples', 'LONG SAMPLES', 't4'],
-  ['tablesDrawn', 'DRAWN TABLES', 't2'], ['audio', 'AUDIO', 'amber'], ['cubes', 'CUBES', 't6']];
-V.MEM_KINDS = KINDS;
-const KNAME = Object.fromEntries(KINDS.map(k => [k[0], k[1]])), KCOL = Object.fromEntries(KINDS.map(k => [k[0], k[2]]));
-// where each kind lives (Model.h memStoreOf): audio and long samples on the disk with the card, else RAM
-/** @type {(k: string, ex: boolean) => 'rom' | 'ram' | 'disk'} */
-const storeOf = (k, ex) => k === 'library' || k === 'tablesRom' ? 'rom' : (k === 'audio' || k === 'longSamples' || k === 'cubes') && ex ? 'disk' : 'ram';
-V.memStoreOf = storeOf;
-const B = (/** @type {number | undefined} */ n) => M.bytesText(n || 0);
 // a store's bar: its kinds side by side, the rest empty; amber past 95 %
 /** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {string} name @param {number} size @param {number} used
  *  @param {Record<string, number> | undefined} kinds @param {boolean} ex @param {string} st */
@@ -59,9 +45,6 @@ function slot(id, x, y, w, h, name, lines, on, o = {}) {
   K.region(x, y, w, h, Object.assign({ id, tip: o.tip || name }, o.cmd ? { cmd: o.cmd, cursor: 'finger', click: () => C.exec(/** @type {string} */ (o.cmd)) } : {}));
 }
 V.memSlot = slot;
-// the lines a list of items shows: name, kind, size, where
-const itemLine = (/** @type {EngineBudget['items'][number]} */ it) => [it.name || '?', KNAME[it.kind] || it.kind, B(it.bytes), (it.store || '').toUpperCase()];
-V.memWithout = (/** @type {Partial<EngineBudget>} */ r) => (r.period && r.period.out || []).map(o => (o.name || '?') + ' · ' + B(o.bytes) + ' · ' + (o.why === 'long' ? 'LONGER THAN 12 S' : 'NO ROOM IN 2 MB'));
 
 /** @param {{ x: number, y: number, w: number, h: number }} r */
 function draw(r) {
@@ -77,7 +60,7 @@ function draw(r) {
   [['rom', 'ROM'], ['ram', 'RAM'], ['disk', 'DISK']].forEach(([st, nm]) => { bar('mem.' + st, x0, y, w0, 22, nm, Rk[st] || 0, Rk[st + 'Used'] || 0, R.kinds, ex, st); y += 26; });
   // the key
   const kc = K.cols(x0, w0, KINDS.map(() => '1fr'), 6);
-  KINDS.forEach(([k, nm, col], i) => { G.fill(kc[i][0], y + 3, 8, 8, col); K.elide('mem.k' + i, kc[i][0] + 12, y + 7, kc[i][1] - 12, nm + ' ' + B((R.kinds || {})[k]), 'g4', 'small'); });
+  KINDS.forEach((/** @type {[string, string, string]} */ [k, nm, col], /** @type {number} */ i) => { G.fill(kc[i][0], y + 3, 8, 8, col); K.elide('mem.k' + i, kc[i][0] + 12, y + 7, kc[i][1] - 12, nm + ' ' + B((R.kinds || {})[k]), 'g4', 'small'); });
   y += 20;
   // ---- the slots: the EXPANDED card, then the ROM cards (section 41)
   const cards = R.cards || [], sw = Math.max(90, Math.min(150, Math.floor((w0 - 6 * cards.length) / (cards.length + 1.6)))), sh = 62;
@@ -93,7 +76,7 @@ function draw(r) {
   G.well(lc[0][0], y, lc[0][1], lh, 'well');
   K.elide('mem.ih', lc[0][0] + 6, y + 8, lc[0][1] - 12, items.length ? 'THE SONG HOLDS' : 'THE SONG HOLDS NOTHING OF ITS OWN: ONLY THE ROM', 'wellText', 'small');
   const ic = K.cols(lc[0][0] + 6, lc[0][1] - 12, ['3fr', '2fr', '1fr', '1fr'], 4), rows = Math.max(0, Math.floor((lh - 20) / 12));
-  items.slice(0, rows).forEach((it, i) => itemLine(it).forEach((t, j) => K.elide('mem.i' + i + '.' + j, ic[j][0], y + 22 + i * 12, ic[j][1], t, j === 0 ? 'wellText' : 'wellDim', 'small')));
+  items.slice(0, rows).forEach((it, i) => itemLine(it).forEach((/** @type {string} */ t, /** @type {number} */ j) => K.elide('mem.i' + i + '.' + j, ic[j][0], y + 22 + i * 12, ic[j][1], t, j === 0 ? 'wellText' : 'wellDim', 'small')));
   if (items.length > rows && rows > 0) K.elide('mem.imore', ic[0][0], y + lh - 6, ic[0][1], '... AND ' + (items.length - rows) + ' MORE', 'wellDim', 'small');
   G.well(lc[1][0], y, lc[1][1], lh, 'well');
   const per = R.period || /** @type {Partial<EngineBudget['period']>} */ ({}), unl = R.unloaded || [];
@@ -105,11 +88,6 @@ function draw(r) {
   K.region(lc[1][0], y, lc[1][1], lh, { id: 'mem.without', tip: ex ? 'What the song holds that the machine without the card cannot' : 'Takes that do not fit play nothing' });
 }
 
-// ======================================================================= CPU and SYSTEM (section 22.10)
-// the engine's report once a second while a view shows it (a cheap call: a copy of sums the audio thread kept), and the
-// last minute of them for the graph; the screen's own from V.perf (main.js)
-/** @type {{ at: number, last: EngineCpu | null, hist: { load: number, peak: number }[], lateAll: number, lateAt: number, waiting: boolean }} */
-const CPU = { at: 0, last: null, hist: [], lateAll: 0, lateAt: 0, waiting: false };
 function poll() {
   const now = K.now();
   if (CPU.waiting || now - CPU.at < 1000 || !M.call) return;
@@ -121,28 +99,6 @@ function poll() {
     CPU.hist.push({ load: load(r), peak: peakPct(r) }); if (CPU.hist.length > 60) CPU.hist.shift();
   }, () => { CPU.waiting = false; });
 }
-V.memCpu = CPU;
-/** @typedef {EngineCpu} Cpu */
-const win = (/** @type {Cpu} */ r) => Math.max(1e-6, r.seconds * 1000);
-const pct = (/** @type {Cpu} */ r, /** @type {number | undefined} */ ms) => 100 * (ms || 0) / win(r);
-const sum = (/** @type {number[] | undefined} */ a) => (a || []).reduce((x, y) => x + (y || 0), 0);
-// the audio thread's load: the worklet's whole block where there is one (the engine and the page's copies), else the engine's
-const load = (/** @type {Cpu} */ r) => r.worklet && r.worklet.blocks ? 100 * r.worklet.ms / (r.worklet.blocks * r.blockMs) : pct(r, r.total);
-const peakPct = (/** @type {Cpu} */ r) => 100 * Math.max(r.peak || 0, r.worklet ? r.worklet.peak || 0 : 0) / (r.blockMs || 1);
-const late = (/** @type {Cpu} */ r) => r.worklet && r.worklet.blocks ? r.worklet.late : r.late || 0;
-const P = (/** @type {number} */ v) => (v < 10 ? v.toFixed(1) : String(Math.round(v))) + ' %';
-const heat = (/** @type {number} */ v) => v < 50 ? 'play' : v < 80 ? 'amber' : 'rec';
-// the parts, as the chips are named (the spec's): each its ms in the window
-/** @type {(r: Cpu) => [string, number, string][]} */
-const parts = r => {
-  const voices = sum(r.voices), desk = sum(r.inserts) + (r.strips || 0) + (r.groups || 0), known = voices + desk + (r.sends || 0) + (r.master || 0);
-  /** @type {[string, number, string][]} */
-  const rows = [['ISD-88 VOICES', voices, 'The voices: every operator, filter and DAC of every note'], ['MXA-88 DESK', desk, 'The desk: inserts, EQ, strips, groups'],
-    ['DSP-88 SENDS', r.sends || 0, 'The three send effects'], ['MASTER', r.master || 0, 'The master section and its limiter'],
-    ['SEQUENCER AND ROUTES', Math.max(0, (r.total || 0) - known), 'The rest of the engine: the sequencer, routes, lanes, the clock']];
-  if (r.worklet && r.worklet.blocks) rows.push(['THE PAGE\'S COPIES', Math.max(0, r.worklet.ms - (r.total || 0) * r.worklet.blocks / Math.max(1, r.blocks)), 'The browser\'s part: the sound copied out, the status in']);
-  return rows;
-};
 /** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {number} v @param {string} tip */
 function meter(id, x, y, w, h, v, tip) { // a bar 0..100 %, its colour by how full
   G.well(x, y, w, h, 'well');
@@ -173,7 +129,7 @@ function cpuView(b) {
   const gh = 56; G.well(x0, y, w0, gh, 'well');
   for (let q = 1; q < 4; ++q) G.fill(x0 + 2, y + gh - 2 - Math.round((gh - 4) * q / 4), w0 - 4, 1, 'wellLine');
   const n = CPU.hist.length, cw = (w0 - 4) / 60;
-  CPU.hist.forEach((hv, i) => { const xx = x0 + 2 + (60 - n + i) * cw, hh = Math.round((gh - 4) * Math.min(1, hv.load / 100)), ph = Math.round((gh - 4) * Math.min(1, hv.peak / 100));
+  CPU.hist.forEach((/** @type {{ load: number, peak: number }} */ hv, /** @type {number} */ i) => { const xx = x0 + 2 + (60 - n + i) * cw, hh = Math.round((gh - 4) * Math.min(1, hv.load / 100)), ph = Math.round((gh - 4) * Math.min(1, hv.peak / 100));
     G.fill(xx, y + gh - 2 - ph, Math.max(1, cw - 1), 1, 'white'); if (hh) G.fill(xx, y + gh - 2 - hh, Math.max(1, cw - 1), hh, heat(hv.load)); });
   K.label('cpu.gh', x0 + 6, y + 8, 300, 'THE LAST MINUTE: LOAD (BARS), LONGEST BLOCK (WHITE)', 'wellDim', 'small');
   K.region(x0, y, w0, gh, { id: 'cpu.graph', tip: 'A minute of the audio thread\'s load, a second a bar' });
@@ -182,7 +138,7 @@ function cpuView(b) {
   const cols = K.cols(x0, w0, ['3fr', '2fr'], 6), ch = 100;
   G.well(cols[0][0], y, cols[0][1], ch, 'well');
   K.label('cpu.ch', cols[0][0] + 6, y + 8, 200, 'BY PART (OF REAL TIME)', 'wellDim', 'small');
-  parts(r).forEach(([nm, ms, tip], i) => { const v = pct(r, ms), yy = y + 18 + i * 13, cx = cols[0][0] + 6, cw2 = cols[0][1] - 12;
+  parts(r).forEach((/** @type {[string, number, string]} */ [nm, ms, tip], /** @type {number} */ i) => { const v = pct(r, ms), yy = y + 18 + i * 13, cx = cols[0][0] + 6, cw2 = cols[0][1] - 12;
     K.elide('cpu.pn' + i, cx, yy + 4, 150, nm, 'wellText', 'small'); meter('cpu.p' + i, cx + 152, yy, cw2 - 200, 9, v * 4, tip + ' (the bar: 25 % full)');
     K.label('cpu.pv' + i, cx + cw2 - 44, yy + 4, 44, P(v), 'wellText', 'small', 'right'); });
   G.well(cols[1][0], y, cols[1][1], ch, 'well');
@@ -235,9 +191,9 @@ function systemView(b, R, ex) {
     if (L < 30 && pk < 60) verdict.push(['PLENTY OF ROOM: THE AUDIO THREAD IS ' + P(L) + ' BUSY', 'play']);
     else if (L < 60 && pk < 90) verdict.push(['ROOM ENOUGH, BUT WATCH THE LONGEST BLOCKS (' + P(pk) + ')', 'amber']);
     else verdict.push(['TIGHT: ' + P(L) + ' ON AVERAGE, ' + P(pk) + ' AT WORST', 'rec']);
-    const top = parts(r).slice().sort((p, q) => q[1] - p[1])[0];
+    const top = parts(r).slice().sort((/** @type {any[]} */ p, /** @type {any[]} */ q) => q[1] - p[1])[0];
     if (top && top[1] > 0) verdict.push(['THE HEAVIEST PART: ' + top[0] + ', ' + P(pct(r, top[1])), 'wellText']);
-    const tv = (r.voices || []).map((v, t) => [t, v + ((r.inserts || [])[t] || 0)]).sort((p, q) => q[1] - p[1])[0], tr = (M.song && M.song.tracks) || [];
+    const tv = (r.voices || []).map((/** @type {number} */ v, /** @type {any} */ t) => [t, v + ((r.inserts || [])[t] || 0)]).sort((/** @type {any} */ p, /** @type {any} */ q) => q[1] - p[1])[0], tr = (M.song && M.song.tracks) || [];
     if (tv && tv[1] > 0 && tr[tv[0]]) verdict.push(['THE HEAVIEST TRACK: ' + tr[tv[0]].name + ', ' + P(pct(r, tv[1])), 'wellText']);
     if (L >= 60) verdict.push(['TO LIGHTEN IT: FEWER UNISON VOICES, NO ACID FILTER, FEWER INSERTS', 'wellText']);
   }

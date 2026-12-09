@@ -28,6 +28,7 @@
     "ui/model.js",
     "ui/bridge.js",
     "ui/os/hires/budget.js",
-    "ui/os/hires/pages/v-memory.js"
+    "ui/os/hires/pages/v-memory.js",
+    "ui/os/app/memory.js"
   ]
 }
