@@ -1,0 +1,205 @@
+{
+ "key": "machine",
+ "title": "THE MACHINE",
+ "lead": "The parts of the STELLATE 88 that stay on the screen whatever page you are on: the front panel, the song, the page tabs, the tracks and the keyboard.",
+ "about": [
+  "The STELLATE 88 is a groovebox: up to eight tracks, each with its own sound and its own patterns, played together as a song. The pages (NOTES, SOUND, MIX and the rest) change in the middle of the screen. Around them, the machine itself stays put.",
+  "Across the top is the front panel: the transport, the tempo, the key and undo. Under it, the song's name and the page tabs. Down the left, the tracks. Along the bottom, a keyboard, and under it the status line.",
+  "Whatever you point at, the status line at the foot of the screen says what it is. Double-click a value to put it back to where it started. Right-click a value to modulate it or automate it."
+ ],
+ "areas": [
+  {
+   "name": "THE FRONT PANEL",
+   "where": "the top row",
+   "text": "Click the STELLATE 88 name for keys and credits. PLAY plays the song from here, SCENE loops the scene you are on (it shows the scene's name while it loops), STOP stops and lets go of every note, RECORD records into the looping scene. The window beside them shows bar, beat and sixteenth.",
+   "cmds": [
+    "app.about",
+    "transport.play",
+    "transport.loop",
+    "transport.stop",
+    "transport.rec"
+   ]
+  },
+  {
+   "name": "TEMPO, KEY AND THE REST",
+   "where": "the top row, right of the transport",
+   "text": "BPM is the tempo, SWING how much the off-beats lag (50% is straight, 66% a triplet shuffle). KEY and the scale beside it set the song's key: chords and following tracks use them. Then the METRONOME, FILL (hold it to play the patterns' fill steps), UNDO and REDO, and the output meter.",
+   "cmds": [
+    "song.bpm",
+    "song.swing",
+    "song.key",
+    "song.scale",
+    "transport.metro",
+    "transport.fill",
+    "edit.undo",
+    "edit.redo"
+   ]
+  },
+  {
+   "name": "THE SONG",
+   "where": "the second row, on the left",
+   "text": "The song's name: click it to type a new one. The disk button saves the song to the disk box. The folder button opens the SONGS menu: NEW SONG, OPEN, SAVE AS, RENAME, EXPORT PNG, IMPORT, LO-RES (a small screen made for a phone) and how the start-up screen shows.",
+   "cmds": [
+    "song.name",
+    "file.save",
+    "menu.song",
+    "file.new",
+    "file.open",
+    "file.saveAs",
+    "file.rename",
+    "file.export",
+    "file.import",
+    "view.lores",
+    "setup.boot"
+   ]
+  },
+  {
+   "name": "THE PAGE TABS",
+   "where": "the second row, across the screen",
+   "text": "One tab a page. The page you are on is lit and runs down into it. A tab that cannot open now is grey: point at it and the status line says why (TABLE opens once a sound has a TABLE operator).",
+   "cmds": [
+    "go.arrange",
+    "go.chords",
+    "go.notes",
+    "go.sound",
+    "go.table",
+    "go.driver",
+    "go.mod",
+    "go.sample",
+    "go.audio",
+    "go.memory",
+    "go.mix",
+    "go.vid",
+    "go.band",
+    "go.files"
+   ]
+  },
+  {
+   "name": "THE TRACKS",
+   "where": "down the left side",
+   "text": "Each track in its colour: its kind, name, pattern, eight lights for the notes sounding and a level meter. Click a track to edit it, drag it to reorder, double-click to rename. The amber button is FOLLOW, then MUTE and SOLO. Under the list: + TRACK, duplicate, remove, and how many tracks there are.",
+   "cmds": [
+    "track.select",
+    "track.move",
+    "track.rename",
+    "track.mute",
+    "track.solo",
+    "menu.follow",
+    "track.follow",
+    "follow.adopt",
+    "menu.addTrack",
+    "track.add",
+    "track.addPreset",
+    "track.dup",
+    "track.remove"
+   ]
+  },
+  {
+   "name": "THE PERFORM ROWS",
+   "where": "ARRANGE's PERFORM view, one row a track",
+   "text": "Each row has the track's name, MUTE, SOLO, its pattern and FOLLOW. A drum track has a PADS button instead of FOLLOW: it lists the eight pads to mute or solo while the song plays. A track with a TABLE operator shows a little cube: click it to open its wavetable. Open a row and EQ switches the track's EQ on or off.",
+   "cmds": [
+    "menu.pads",
+    "pad.mute",
+    "pad.solo",
+    "table.open",
+    "track.eqOn"
+   ]
+  },
+  {
+   "name": "THE KEYBOARD",
+   "where": "along the bottom",
+   "text": "Play the selected track. Lower down a key is louder. The arrows move it an octave down or up, and the strip beside them is the mod wheel (drag it; double-click puts it back to 0). Keys outside the song's scale have a grey mark; on a drum track the keys play its pads.",
+   "cmds": [
+    "keys.octDown",
+    "keys.octUp",
+    "keys.modwheel",
+    "keys.play"
+   ]
+  },
+  {
+   "name": "THE COMPUTER KEYS",
+   "where": "your computer's keyboard",
+   "text": "Space plays or stops. A, W, S, E, D, F, T, G, Y, H, U, J, K, O, L and P play notes like a piano's keys, white and black. Z and X move them an octave. Cmd-Z undoes, Shift-Cmd-Z redoes.",
+   "cmds": [
+    "transport.toggle",
+    "keys.note"
+   ]
+  },
+  {
+   "name": "ON EVERY PAGE",
+   "where": "on the controls of any page",
+   "text": "Right-click a value to MODULATE it (an LFO moves it, and MOD opens) or AUTOMATE it (a lane for it, and NOTES opens). Presets load wherever a preset list is shown. RESAMPLE TO CUBE, on SAMPLE and TABLE, records a POLY or MONO track's sound at 8 keys and 4 velocities as a cube.",
+   "cmds": [
+    "menu.dest",
+    "mod.modulate",
+    "lane.automate",
+    "preset.load",
+    "table.cube"
+   ]
+  },
+  {
+   "name": "THE STATUS LINE",
+   "where": "the very bottom",
+   "text": "What you point at, in words, or what the machine just did. On the right, OUT shows the level leaving the machine, left and right.",
+   "cmds": []
+  },
+  {
+   "name": "HELP AND THE TUTORIALS",
+   "where": "the book on the top bar, and the status line",
+   "text": "The book at the right of the top bar opens this manual at the page you are on. Point at any control and press F1 (or ?) to read about that control: the manual opens at it, lit. BACK, or ESC, takes you back to the page you were on. While a tutorial is under way its step takes the status line at the bottom: do what it says and the next step shows. SKIP passes a step; STOP puts the tutorial away.",
+   "cmds": [
+    "help.open",
+    "go.help",
+    "tutorial.skip",
+    "tutorial.stop",
+    "help.chapter",
+    "help.back",
+    "help.show",
+    "tutorial.start"
+   ]
+  }
+ ],
+ "howto": [
+  {
+   "title": "Play and stop",
+   "steps": [
+    "Press PLAY, or the space bar.",
+    "Press SCENE to loop the scene you are on instead of playing the whole song.",
+    "Press STOP, or the space bar again."
+   ]
+  },
+  {
+   "title": "Save your song",
+   "steps": [
+    "Click the song's name and type a name.",
+    "Click the disk button beside it.",
+    "The song is now a floppy in the disk box on FILES."
+   ]
+  },
+  {
+   "title": "Add a track",
+   "steps": [
+    "Click + TRACK under the track list.",
+    "Choose POLY TRACK, MONO TRACK or DRUM TRACK, or a preset from the list below them.",
+    "Double-click the new track's name to rename it."
+   ]
+  },
+  {
+   "title": "Make a track follow the chords",
+   "steps": [
+    "Click the track's amber FOLLOW button.",
+    "Choose DEGREE, SEMITONE or CHORD TONES; OFF plays the notes as written.",
+    "Or choose FOLLOW, KEEPING THE SOUND to follow while sounding as it does now."
+   ]
+  },
+  {
+   "title": "Share a song",
+   "steps": [
+    "Open the SONGS menu (the folder button).",
+    "Choose EXPORT PNG: the song is written as a picture of a floppy disk.",
+    "To open one, choose IMPORT and pick the PNG."
+   ]
+  }
+ ]
+}

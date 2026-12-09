@@ -108,6 +108,16 @@ function metaphors(b) {
   return L.join('\n') + '\n';
 }
 
+// ui/manual/icons.json: the HELP page's glossary of icons, family by family: what each is a picture of
+function glossary(b) {
+  const fams = FAMILIES.map(f => [f[0], f[1]]).concat([['other', 'Other']]), out = [];
+  for (const [key, title] of fams) {
+    const names = Object.keys(b.icons).filter(n => familyOf(n) === key && b.is[n]); if (!names.length) continue;
+    out.push({ family: key, title, icons: names.map(n => ({ name: n, is: b.is[n] })) });
+  }
+  return JSON.stringify(out, null, 0).replace(/\},\{"name"/g, '},\n{"name"') + '\n';
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const b = await build();
   const L = lint(b.icons, { src: b.src, waive: process.env.LINT_NOWAIVE ? {} : b.waive }), lines = report(L.findings);
@@ -118,12 +128,15 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (lines.length) console.error(`icon lint (tools/icons/lint.mjs): ${lines.length} icon sizes fail\n  ` + lines.join('\n  '));
   if (process.argv.includes('--check')) {
     if (next !== cur) { console.error('ui/os/toolkit/icons.js is stale: run node tools/make_icons.mjs'); process.exit(1); }
+    const gp = path.join(ROOT, 'ui/manual/icons.json');
+    if (!fs.existsSync(gp) || fs.readFileSync(gp, 'utf8') !== glossary(b)) { console.error('ui/manual/icons.json is stale: run node tools/make_icons.mjs'); process.exit(1); }
     if (lines.length) process.exit(1);
     console.log('icons.js matches its sources; the icon lint passes');
   } else {
     fs.writeFileSync(DEST, next);
     if (DEST !== OUT) { console.log('-> ' + DEST); process.exit(0); }
     fs.writeFileSync(path.join(ROOT, 'docs/icons/METAPHORS.md'), metaphors(b));
+    fs.writeFileSync(path.join(ROOT, 'ui/manual/icons.json'), glossary(b));
     console.log(`${Object.keys(b.icons).length} icons, ${Object.keys(b.pointers).length} pointers -> ui/os/toolkit/icons.js, docs/icons/METAPHORS.md`);
   }
 }

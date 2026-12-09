@@ -1,0 +1,142 @@
+{
+  "key": "mix",
+  "title": "MIX",
+  "lead": "MIX is the mixing desk: a strip for each track, the GROUP buses, the three send effects and the master.",
+  "about": [
+    "Each track has a strip, and the sound runs down it from top to bottom: in through the converter (DAC), through up to three INSERTS, the EQ, the TRIM, the pan and LEVEL, then out by the SENDS and on to the master or a GROUP.",
+    "Every value on a strip is a bar. Drag it, or turn the mouse wheel over it. While RECORD is on, a move of a bar is written into the pattern as a lane, so the mix can change as the song plays. The MOVES panel at the top right sets how a move is recorded and played back.",
+    "The master strip stands at the right end of the row of strips. Under the strips is the editor for the insert you picked; beside it are the master EQ and the listening tools. Down the right side are MOVES and the DSP-88's three effects, A, B and C.",
+    "The readouts at the top show S (loudness now), I (loudness since you pressed PLAY), TP (the true peak) and LIM (how much the limiter is taking off). TP and LIM turn amber when they run hot."
+  ],
+  "areas": [
+    {
+      "name": "THE HEADER",
+      "where": "the top of the page, at the right",
+      "text": "SMART MIX sets each track's level, pan, EQ and sends by its role, in one step. FLAT MIX sets every track to level 80, centred, with no sends (it asks first). GROUP adds a group bus; it shows while there is room for one (two at most).",
+      "cmds": ["mix.smart", "mix.flat", "group.add"]
+    },
+    {
+      "name": "THE STRIPS",
+      "where": "the row across the page",
+      "text": "A strip per track, all one width. Click a strip's name to pick the track; double-click to rename it. ROLE tells SMART MIX what the track is (AUTO shows what the machine hears it as). The small button beside ROLE inverts the polarity. At the foot, TO sends the track to MASTER or to a GROUP. When there are more strips than room, scroll them with the bar underneath.",
+      "cmds": ["mix.scroll", "track.role", "track.phase", "track.out", "mix.pads"]
+    },
+    {
+      "name": "INSERTS",
+      "where": "the three slots near the top of each strip",
+      "text": "Up to three effects in a row on the track, run top to bottom. Click the empty slot marked + to add one, or click a slot to edit it below. Drag a slot to another place or another strip to move it; hold Alt as you drop to copy it. Right-click a slot to remove, move or copy it.",
+      "cmds": ["mix.slot", "insert.add", "insert.move", "insert.copy", "menu.insertSlot"]
+    },
+    {
+      "name": "EQ, LEVEL AND SENDS",
+      "where": "the middle and lower part of each strip",
+      "text": "EQ turns the strip's EQ on or off; LC is the low cut, then LO, MID, MF and HI. TRIM shows the track in five bands, SUB to AIR. Under LEVEL are the pan, W (the stereo width: 0 mono, 100 as it is, 200 wide) and LEV, with the meter. SENDS A, B and C feed the three effects; a lit P takes the send before the fader.",
+      "cmds": ["track.eqCut", "track.pan", "track.width", "track.level", "track.send", "track.sendPre"]
+    },
+    {
+      "name": "PAD STRIPS",
+      "where": "after a DRUMS track's strip, when opened",
+      "text": "A DRUMS track has a small button at the end of its name (THE PAD STRIPS). It opens a strip for each pad of the kit, after the track's own. A pad strip has one insert, an EQ, pan, level, sends and MUTE and SOLO. It plays into the drum track's strip, so the drum track is the kit's bus. RESET THE PAD STRIP puts a pad back as it came.",
+      "cmds": ["pad.select", "pad.eqOn", "pad.eq", "pad.pan", "pad.level", "pad.send", "pad.sendPre", "pad.reset"]
+    },
+    {
+      "name": "GROUP STRIPS",
+      "where": "after the track strips, before the master",
+      "text": "A GROUP is a bus: send tracks to it with TO on their strips and treat them as one. It has three inserts, an EQ, a DYNAMICS meter, pan, level, sends with P, MUTE and SOLO. Its MUTE silences every track in it. Click its name to edit its inserts, double-click to rename it, and use the small button at its right to remove it; its tracks go back to the master.",
+      "cmds": ["group.select", "group.rename", "group.remove", "group.eqOn", "group.eq", "group.pan", "group.level", "group.send", "group.sendPre", "group.mute", "group.solo"]
+    },
+    {
+      "name": "MASTER",
+      "where": "the strip at the right end of the row",
+      "text": "Everything sums here and runs down in order: LEVEL; TRIM (COMP keeps the level steady as drive and resonance change, GAIN sets the level in); MONO BASS and the frequency below which the bass is mono; GLUE, a gentle compressor; LIMITER and its CEILING; TAPE saturation; DITHER and the output BITS. At the foot, the output meters and GR, the limiter's gain reduction.",
+      "cmds": ["song.master", "mix.comp", "mix.gain", "mix.monoBass", "mix.monoHz", "mix.glue", "mix.limiter", "mix.ceiling", "mix.tape", "mix.dither", "mix.bits"]
+    },
+    {
+      "name": "THE INSERT EDITOR",
+      "where": "under the strips, at the left",
+      "text": "The picked track's inserts as tabs (or a GROUP's, or a pad's). For the insert in front: TYPE, presets, BYPASS, move left or right, and remove. Below are its MIX (dry and wet) and its settings. A TRANCE GATE shows its sixteen GATE steps. A COMPRESSOR or NOISE GATE can have a KEY: another part that works it, with a high-pass on the key.",
+      "cmds": ["insert.type", "menu.insertPreset", "insert.bypass", "insert.remove", "insert.mix", "insert.param", "insert.gate", "insert.key", "insert.keyHp"]
+    },
+    {
+      "name": "MASTER EQ, LISTEN",
+      "where": "under the strips, beside the insert editor",
+      "text": "EQ turns the master EQ on or off, with LO, MID, HI and LC. MONO lets you hear the mix in mono without changing the song. A and B hold two mixes: press B, change the mix, then switch between A (as it was) and B (the new one). The meter shows the phase: +1 is mono, under 0 cancels in mono. S shows how wide the mix is.",
+      "cmds": ["mix.eqOn", "mix.eq", "mix.mono", "mix.ab", "mix.abForget"]
+    },
+    {
+      "name": "THE SMART MIX REPORT",
+      "where": "under the strips, after SMART MIX",
+      "text": "What SMART MIX changed, track by track, and the loudness before and after. Hold the pointer over a change to read why it was made. UNDO takes back every SMART MIX change; CLOSE, or a click outside the report, puts the insert editor back.",
+      "cmds": ["mix.smartUndo", "mix.smartClose"]
+    },
+    {
+      "name": "MOVES",
+      "where": "the top of the right side",
+      "text": "How a move of a bar is recorded and played back, the same setting as on ARRANGE.",
+      "cmds": []
+    },
+    {
+      "name": "CHAIN",
+      "where": "the bar over the effects",
+      "text": "REVERB LAST is lit while the reverbs come last in the chain; once you set the order by hand, press it to put them last again. DSP-88 REV C switches to a lusher SHIMMER and ENSEMBLE (older songs stay on rev B). DSP shows how busy the effects chip is.",
+      "cmds": ["fx.reverbLast", "machine.dsp"]
+    },
+    {
+      "name": "EFFECTS A, B AND C",
+      "where": "down the right side",
+      "text": "The three send effects, in the chain's order. Each has its type, presets, INIT (off), RETURN (its level back into the mix), SYNC and a synced time where it has a time, and its settings. FEED, between one effect and the next, sends some of it on into the next. Drag an effect by its title, or use its arrows, to change the order.",
+      "cmds": ["fx.type", "menu.fxPreset", "fx.init", "fx.ret", "fx.sync", "fx.div", "fx.param", "fx.feed", "fx.order"]
+    }
+  ],
+  "howto": [
+    {
+      "title": "Get a quick mix",
+      "steps": [
+        "Set each track's ROLE if AUTO has it wrong.",
+        "Press SMART MIX at the top right.",
+        "Read the report; hold the pointer over a change to see why.",
+        "Press UNDO in the report if you do not like it, or CLOSE to keep it."
+      ]
+    },
+    {
+      "title": "Add reverb to a track",
+      "steps": [
+        "Find the effect (A, B or C) on the right that is a reverb, or pick one in its type.",
+        "On the track's strip, drag that effect's send bar up.",
+        "Set the effect's RETURN for how much comes back into the mix."
+      ]
+    },
+    {
+      "title": "Put a compressor on a track",
+      "steps": [
+        "Click the empty + slot under INSERTS on the track's strip.",
+        "In the insert editor below, set TYPE to COMPRESSOR.",
+        "Set its settings and MIX; use BYPASS to hear it on and off."
+      ]
+    },
+    {
+      "title": "Group the drums and bass",
+      "steps": [
+        "Press GROUP in the header.",
+        "On each track's strip, set TO at the foot to the new group.",
+        "Use the group's LEV, inserts and EQ to treat them as one."
+      ]
+    },
+    {
+      "title": "Compare two mixes",
+      "steps": [
+        "Press B. For now A and B are the same.",
+        "Change the mix: the changes are B's.",
+        "Press A to hear the mix as it was, B to hear the new one."
+      ]
+    },
+    {
+      "title": "Check the mix in mono",
+      "steps": [
+        "Press MONO under the strips and listen.",
+        "Watch the phase meter: under 0, parts cancel in mono.",
+        "Press MONO again to go back to stereo."
+      ]
+    }
+  ]
+}

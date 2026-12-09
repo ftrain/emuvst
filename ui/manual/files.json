@@ -1,0 +1,58 @@
+{
+  "key": "files",
+  "title": "FILES",
+  "lead": "Start a song, open one you saved or a demo, load presets, and put any part of the song back to its plain start.",
+  "about": [
+    "FILES has three tabs at the top: DISK BOX, PRESETS and INIT. Saving, exporting and importing a song are in the SONGS menu at the top left of the screen, not here.",
+    "Every song is kept as a 3.5 inch floppy disk: a picture of a disk with the song inside it. Its plastic and the band on its label are coloured by the song, so songs of a kind look alike.",
+    "Opening a song or an INIT replaces what you have. The machine asks first: save before you say yes if you want to keep it."
+  ],
+  "areas": [
+    {
+      "name": "THE TABS",
+      "where": "the top of the page",
+      "text": "DISK BOX holds the songs, PRESETS the sounds, kits and effects, INIT the plain starting points.",
+      "cmds": ["files.tab"]
+    },
+    {
+      "name": "DISK BOX",
+      "where": "the page, with the DISK BOX tab",
+      "text": "YOUR SONGS first, starting with the EMPTY SONG disk, then the DEMOS. A disk lifts when you point at it; click it to open it (the EMPTY SONG starts a new song at 120 BPM). A saved disk shows a small trash button as you point at it, to throw it away. The wheel or the scroll bar shows more disks.",
+      "cmds": ["song.init", "disk.open", "disk.delete"]
+    },
+    {
+      "name": "PRESETS",
+      "where": "the page, with the PRESETS tab",
+      "text": "Along the top, the kinds: SOUNDS, KITS, EFFECTS, INSERTS, MANGLES and GROOVES. Under them, the categories on the left and the presets of the chosen one in the middle; USER marks your own. On the right, where the chosen preset goes, LOAD (or SLOT A, B or C for an effect) and, for your own, DELETE.",
+      "cmds": ["presets.kind", "presets.cat", "presets.pick", "preset.delete"]
+    },
+    {
+      "name": "INIT",
+      "where": "the page, with the INIT tab",
+      "text": "A button for each part of the song: SONG, TRACK, PATTERN, ALL PATTERNS, SOUND, KIT, OPERATOR, EFFECTS, INSERT, MANGLES, ARRANGEMENT, SCENES, MIX and TABLES. Point at one to see what it clears. Each works on the selected track, pattern or sound where it says so.",
+      "cmds": ["init.part"]
+    }
+  ],
+  "howto": [
+    {
+      "title": "Start a new song",
+      "steps": ["Open the DISK BOX tab.", "Click the EMPTY SONG disk, the first one.", "Say REPLACE when asked (save your song first if you want it)."]
+    },
+    {
+      "title": "Open a demo",
+      "steps": ["Open the DISK BOX tab and scroll down to DEMOS.", "Click a disk, and say OPEN when asked."]
+    },
+    {
+      "title": "Load a sound onto a track",
+      "steps": ["Select the track in the track list.", "Open the PRESETS tab and click SOUNDS.", "Click a category, then a preset.", "Click LOAD, or double-click the preset."]
+    },
+    {
+      "title": "Clear a pattern and start again",
+      "steps": ["Select the track and pattern you want to clear.", "Open the INIT tab.", "Click INIT PATTERN and say INIT when asked."]
+    },
+    {
+      "title": "Throw a saved song away",
+      "steps": ["Point at its disk in the DISK BOX.", "Click the small trash button on the disk.", "Say DELETE when asked."]
+    }
+  ]
+}

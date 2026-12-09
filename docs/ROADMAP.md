@@ -311,6 +311,17 @@ Things already known to look at:
   steps that the command graph checks as you go (a step is done when its command ran), through the whole machine:
   patterns, notes, sounds, the mix, the arrangement, the export.
 - Done: all three tutorials complete by the walk (a test runs each one).
+- **Made (2026-12-09):** HELP (ui/os/app/help.js, ui/os/hires/pages/v-help.js; the words in ui/manual). Fifteen chapters,
+  THE MACHINE and one a page, each its lead, what the page is for, its parts top to bottom with the controls that live
+  in each (their icons, names and tooltips from the registry), and how-tos; THE ICONS, every icon and what it is a
+  picture of (ui/manual/icons.json, written by tools/make_icons.mjs from each drawing's `is:`); TUTORIALS. The manual on
+  the top bar (a new icon, mHELP: a spiral-bound manual) opens it at the page you are on; F1 or ? over any control
+  opens it at that control, lit; BACK or ESC returns. Three tutorials (ACID HOUSE 18 steps, ROCK 19, MINUET 19), each
+  step shown in the status bar's place and done when its command runs (C.watchers), SKIP and STOP. tests/ui/help.js:
+  every one of the 600-odd commands is in exactly one chapter's area (a new command fails the test until the manual
+  says where it is), the chapters' lengths and ASCII, every chapter drawn with the lints holding, F1 at PLAY, the icon
+  glossary complete, and each tutorial played step by step to its end. The chapters' prose was drafted from the code
+  and the spec and is Paul's to read; not yet: a picture of each page beside its chapter, LO-RES's HELP (parked).
 
 ## 12. Open source, and the new stellate.app
 

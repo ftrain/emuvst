@@ -1,0 +1,92 @@
+{
+  "key": "band",
+  "title": "COMPOSE",
+  "lead": "COMPOSE has the band write you a new song in a genre, or mixes a genre into the song you have.",
+  "about": [
+    "On the left is a list of genres, each with its year, its place, its family, its tempo and its mode. On the right is the genre you picked and what you can do with it.",
+    "NEW SONG has the band write a whole song in the genre: its tracks, sounds, parts and mix. It takes the place of the song you have, so save yours first if you want to keep it. The SEED is the number the song is made from: the same genre and the same seed make the same song again, and ANOTHER tries the next seed.",
+    "MIX IN keeps your song and pushes it toward the genre by 25, 50, 75 or 100 percent. While the machine plays you hear the change from the next bar; stopped, it starts playing. MIX INs stack, one on another.",
+    "UNDO, right on the page, takes back the last NEW SONG or MIX IN. A line at the bottom says in words what changed."
+  ],
+  "areas": [
+    {
+      "name": "SEARCH AND ANY",
+      "where": "the top bar, at the right",
+      "text": "Type part of a genre's name, a place, a family or a mode, and the list shows only those that match; the first match is picked. ANY picks a genre at random. Beside the page's name, a count of the genres and families shown.",
+      "cmds": ["band.search", "band.any"]
+    },
+    {
+      "name": "THE LIST",
+      "where": "the left of the page",
+      "text": "The genres, a row each: NAME, YEAR, PLACE, FAMILY, BPM and MODE. Click a heading to sort by it, again to sort the other way. By FAMILY, each genre sits under its family, followed by those that came from it; by YEAR, they fall into decades. Click a genre to pick it. Double-click one to make its song and hear it on ARRANGE.",
+      "cmds": ["band.sort", "band.pick", "band.play"]
+    },
+    {
+      "name": "THE GENRE",
+      "where": "the top of the panel on the right",
+      "text": "The genre picked: its family, where it came from, its year and place, then its tempo, key and scale, and the instruments its band plays.",
+      "cmds": []
+    },
+    {
+      "name": "A NEW SONG IN THIS GENRE",
+      "where": "the panel on the right, under the genre",
+      "text": "The SEED and ANOTHER, which makes the song of the next seed at once. DRUMS, BASS, KEYS and LEAD choose who plays (one at least). LOOP, SHORT and FULL choose how long: the peak alone, 32 bars at most, or the whole form. The lyric box holds what the singer sings; left empty, the style's own words. The big button makes the song and plays it from the top.",
+      "cmds": ["band.seed", "band.another", "band.member", "band.length", "band.lyric", "band.newSong"]
+    },
+    {
+      "name": "MIX IT INTO THIS SONG",
+      "where": "the panel on the right, the middle",
+      "text": "25%, 50%, 75% and 100% set how far MIX IN pushes your song toward the genre; at 100% the genre plays it. The big button below does it.",
+      "cmds": ["band.mixAmount", "band.mixIn"]
+    },
+    {
+      "name": "UNDO AND ARRANGE",
+      "where": "the bottom of the panel on the right",
+      "text": "UNDO takes back the last NEW SONG or MIX IN, and names it on the button. OPEN IN ARRANGE shows the song on ARRANGE. Under them, a line or three says what the last step did: the tempo, the key, the tracks, the sounds and parts it changed.",
+      "cmds": ["band.undo", "band.toArrange"]
+    }
+  ],
+  "howto": [
+    {
+      "title": "Get a new song to start from",
+      "steps": [
+        "Save the song you have, if you want to keep it: NEW SONG replaces it.",
+        "Find a genre in the list, or type part of its name in the search box.",
+        "Click the genre to pick it, then press the big NEW SONG button.",
+        "Not quite right? Press ANOTHER to hear the next seed's song."
+      ]
+    },
+    {
+      "title": "Make a song without a singer, or shorter",
+      "steps": [
+        "Pick a genre.",
+        "Turn off LEAD (or any member you do not want) above the lyric box.",
+        "Choose LOOP for the peak alone, or SHORT for 32 bars at most.",
+        "Press NEW SONG."
+      ]
+    },
+    {
+      "title": "Give the singer your own words",
+      "steps": [
+        "Pick a genre and type your words in the lyric box, a syllable a note.",
+        "Press NEW SONG. The singer sings your words in place of the style's."
+      ]
+    },
+    {
+      "title": "Push your song toward a genre",
+      "steps": [
+        "Start your song playing.",
+        "Pick a genre, then choose 25%, 50%, 75% or 100%.",
+        "Press MIX IN. The change comes in at the next bar.",
+        "Do not like it? Press UNDO: from the next bar it is as it was."
+      ]
+    },
+    {
+      "title": "Find a song you heard before",
+      "steps": [
+        "Pick the same genre, members, length and lyric, and type the same number in SEED.",
+        "Press NEW SONG: the same genre and seed make the same song."
+      ]
+    }
+  ]
+}

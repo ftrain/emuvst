@@ -125,7 +125,9 @@ function tabRow() {
   let x = CR.x - 4;
   // (a page without a tab, TABLE, is reached from what opens it; its parent's tab is lit while it shows)
   const tabs = V.pages.filter(p => !p.parent), here = V.tabOn = (V.page(U.page) || {}).parent || U.page;
-  const room = CR.x + CR.w + 4 - x, need = tabs.map(p => Math.ceil(G.tw(p.name, 'ui')) + 26), pad = Math.max(0, Math.floor((room - need.reduce((a, b) => a + b, 0)) / tabs.length));
+  // the manual, at the end of the tabs (HELP opens at the page you are on)
+  const hx = CR.x + CR.w + 4 - 24; K.button('t.help', hx, y0 + 4, 24, h - 6, { cmd: 'help.open', args: { cmd: '' }, label: '', on: U.page === 'help' });
+  const room = hx - 4 - x, need = tabs.map(p => Math.ceil(G.tw(p.name, 'ui')) + 26), pad = Math.max(0, Math.floor((room - need.reduce((a, b) => a + b, 0)) / tabs.length));
   // (a tab that cannot open, TABLE without a wavetable operator: a ghost, and it says why: go.table's when)
   K.tabs('page', x, y0 + 3, 0, h, tabs.map((p, i) => ({ id: 'page.' + p.key, cmd: 'go.' + p.key, label: p.name, icon: p.icon, w: need[i] + pad, on: here === p.key, tip: V.pageWhy(p.key) || C.tipOf('go.' + p.key) })), { style: 'page', onCol: V.headerCol || 'g2', run: 1 });
 }
@@ -252,6 +254,7 @@ function keyHit(id, x, y, w, h, n, vy = y, vh = h, key = id) {
 
 // ======================================================================= the status line
 function statusBar() {
+  if (V.tutorialStrip && V.tutorialStrip(622, W)) return; // (a tutorial under way: its step in the status bar's place)
   G.fill(0, 622, W, 18, 'g13'); G.fill(0, 622, W, 1, 'black');
   const fresh = K.now() - K.toast.t < 3500;
   const s = fresh ? K.toast.text : (K.hover && K.hover.tip) || (M.libraryLoaded === false ? 'Loading the library…' : 'STELLATE 88');

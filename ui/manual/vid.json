@@ -1,0 +1,153 @@
+{
+  "key": "vid",
+  "title": "VID",
+  "lead": "VID is the page of the VSE-88, the video chip: four channels of picture, played by the tracks' notes as the sound chips are.",
+  "about": [
+    "The VSE-88 draws a picture of 320 by 200 from four channels. Each channel has a SOURCE (a pattern, WORDS, or a CLIP of film) and a BLEND that sets how it goes over the channels before it. A track's notes can play a channel: a note can set its colour and scale, and its envelope can make it show only while the note sounds.",
+    "The picture stands at the left, twice its size. Down the right is one of eight views, picked with the buttons in the header: CHANNELS, SETUP, CLIPS, CUES, WIPES, BLOCKS, SOURCE and LIBRARY.",
+    "There are no knobs on this page: values are bars and numbers."
+  ],
+  "areas": [
+    {
+      "name": "THE VIEWS",
+      "where": "the buttons at the top right",
+      "text": "Pick what the right side of the page shows: CHANNELS, SETUP, CLIPS, CUES, WIPES, BLOCKS, SOURCE or LIBRARY.",
+      "cmds": ["vid.view"]
+    },
+    {
+      "name": "THE PICTURE",
+      "where": "the left of the page, with a bar under it",
+      "text": "The four channels mixed, as the chip draws them. Under it, FULL SCREEN shows the picture alone, filling the screen (F also does it); a click or Escape leaves. CHIP LOAD shows what the next frame costs the chip; past the green the frame rate falls.",
+      "cmds": ["vid.full", "vid.fullOff"]
+    },
+    {
+      "name": "CHANNELS",
+      "where": "the right side, the CHANNELS view: four strips",
+      "text": "A strip for each channel. Click a strip to show its card below. SOURCE picks what it draws and BLEND how it goes over the others. MUTE leaves it out; SOLO shows only the soloed channels. FADER sets how much of it is in the picture. NOTES picks the track whose notes play it, and SHOWS gives the note now and how much shows.",
+      "cmds": ["vid.sel", "vid.gen", "vid.blend", "vid.mute", "vid.solo", "vid.fader", "vid.from"]
+    },
+    {
+      "name": "THE CHANNEL'S CARD",
+      "where": "the CHANNELS view, under the strips",
+      "text": "The picked channel's settings. SEED sets its colours and shapes, SPEED how fast it moves (64 is its own speed). X and Y move it, ZOOM sizes it (256 is its own size). ENVELOPE makes it show only while its notes play, shaped by ATTACK, DECAY, SUSTAIN and RELEASE in frames. STARTS ON picks NOTES or SYLLABLES too; LEVEL lets the track's loudness set how much shows.",
+      "cmds": ["vid.source", "vid.seed", "vid.speed", "vid.x", "vid.y", "vid.zoom", "vid.env", "vid.a", "vid.d", "vid.s", "vid.r", "vid.trig", "vid.level"]
+    },
+    {
+      "name": "WORDS AND CLIP",
+      "where": "the foot of the card, and on the SOURCE view",
+      "text": "A WORDS channel has a line for what it says (a / starts line 2; left empty, it shows what its track sings), a FONT and a LOOK: chrome, airbrushed, neon or flat. A CLIP channel picks a clip slot, LOOP FROM and LOOP TO frames, and PING-PONG to run the loop back and forth.",
+      "cmds": ["vid.text", "vid.font", "vid.look", "vid.clip", "vid.loopA", "vid.loopB", "vid.ping"]
+    },
+    {
+      "name": "SOURCE",
+      "where": "the right side, the SOURCE view",
+      "text": "The picked channel's source as a page of its own. The numbers at the top right pick the channel. Its presets and RANDOM (new settings and seed, within taste) sit on a row, then the source's own settings, then SEED, SPEED, X, Y, ZOOM and ENVELOPE. Drag the handles on the envelope's curve, or set A, D, S and R below it. The last line says what the channel follows.",
+      "cmds": ["vid.preset", "vid.random", "vid.knob"]
+    },
+    {
+      "name": "SETUP",
+      "where": "the right side, the SETUP view: the top panel",
+      "text": "FRAME RATE: 30 or 25 frames a second. PICTURE SIZE: 320x200 or WIDE. SCREEN: SHARP, SOFT or TV lines. PULSE is a soft swell of light on the beat, never a flash, with DEPTH. SMEAR leaves a fading trail of movement. STUTTER holds a picture every so many frames and mixes it back by MIX (not with WIDE). SCANLINES darkens every other line.",
+      "cmds": ["vid.fps", "vid.wide", "vid.screen", "vid.pulse", "vid.depth", "vid.trails", "vid.echo", "vid.echoMix", "vid.scan"]
+    },
+    {
+      "name": "CARTRIDGE",
+      "where": "the SETUP view, under SETUP",
+      "text": "The TYPE CARTRIDGE slot. Put the cartridge in for eight more faces for WORDS; take it out and those words are drawn in SANS. The slot turns red when the song wants a face the cartridge holds and it is out.",
+      "cmds": ["vid.cart"]
+    },
+    {
+      "name": "KARAOKE",
+      "where": "the SETUP view, at the foot",
+      "text": "KARAOKE puts the singer's lines over the picture, sung a syllable at a time. PITCH BARS adds the singer's notes as bars by pitch. SINGER picks the track whose words are shown.",
+      "cmds": ["vid.kara", "vid.karaBars", "vid.karaFrom"]
+    },
+    {
+      "name": "CLIPS",
+      "where": "the right side, the CLIPS view",
+      "text": "The eight slots of clip memory, with how much is used. Click a slot to pick it. FILE brings in a picture or a film; the star puts in a TEST CARD; the last button empties the slot. Under the slots, the picked clip's NAME, NOTE, TITLE, YEAR, CAT. NO. and LICENCE, all yours to edit. An empty slot offers the LIBRARY.",
+      "cmds": ["vid.clipPick", "vid.clipImport", "vid.clipTest", "vid.clipDel", "vid.clipName", "vid.clipNote", "vid.clipTitle", "vid.clipYear", "vid.clipCat", "vid.clipLicence"]
+    },
+    {
+      "name": "LIBRARY",
+      "where": "the right side, the LIBRARY view",
+      "text": "Films to use as clips, a tile each; the picked one plays its loop. Under the tiles are its NAME, NOTE, TITLE, YEAR, CAT. NO. and LICENCE; what you write there is kept on this machine. Pick the slot it goes INTO and how many FRAMES it brings (MOST: what fits), then PUT IN. The clip memory holds 65 frames; fewer frames make a choppier loop.",
+      "cmds": ["vid.libPick", "vid.libName", "vid.libNote", "vid.libTitle", "vid.libYear", "vid.libCat", "vid.libLicence", "vid.libSlot", "vid.libLen", "vid.libPut"]
+    },
+    {
+      "name": "CUES",
+      "where": "the right side, the CUES view",
+      "text": "The song's video cues, a row each: the BAR it starts on, the CHANNEL it moves, what it DOES (CUT IN, CUT OUT, WIPE IN, WIPE OUT), its WIPE and how many BEATS a wipe takes. The wipe's name opens the WIPES sheet for that cue. The play button plays from the bar before the cue; the last button deletes it. ADD puts a cue on the bar after the last. With no cues, every channel is in all song.",
+      "cmds": ["vid.cueAdd", "vid.cueBar", "vid.cueCh", "vid.cueDo", "vid.wipeSheet", "vid.cueBeats", "vid.cuePlay", "vid.cueDel"]
+    },
+    {
+      "name": "WIPES",
+      "where": "the right side, the WIPES view",
+      "text": "The wipe sheet: each wipe drawn as a picture of its shape, by family and page. Click one to give it to the cue; with no cue, it is picked to TRY, which runs it once on the picture. For a cue, SOFT sets how soft the edge is, EDGE adds a band of colour along it, the colour beside it picks that colour, and REVERSE runs the wipe the other way.",
+      "cmds": ["vid.wipeFam", "vid.wipePage", "vid.wipeTry", "vid.cueWipe", "vid.cueSoft", "vid.cueBorder", "vid.cueBcol", "vid.cueRev"]
+    },
+    {
+      "name": "BLOCKS",
+      "where": "the right side, the BLOCKS view: the row of boxes",
+      "text": "A row of boxes, each a picture, words and music; ON AIR plays them in order, in a loop, and OFF AIR brings your song back. Click a box to open it below; + adds one. The box picked shows on the picture while BLOCKS is up. The boxes belong to the machine, not the song, and their edits are not undo steps.",
+      "cmds": ["vid.blocksAir", "vid.boxPick", "vid.boxAdd"]
+    },
+    {
+      "name": "THE BOX",
+      "where": "the BLOCKS view, under the boxes",
+      "text": "The box picked: move it left or right, DUPLICATE, SKIP (kept but left out of the loop) and DELETE. PICTURE, a preset and RANDOM set what it shows. WORDS picks your words, the time, the temperature or none, with a font and a look. CRAWL runs a line along the bottom. MUSIC, its length in SECONDS, BARS or the song's, EVERY, and IN BY (how it comes in) finish it.",
+      "cmds": ["vid.boxMove", "vid.boxDup", "vid.boxSkip", "vid.boxDel", "vid.boxBg", "vid.boxPre", "vid.boxRandom", "vid.boxKind", "vid.boxFont", "vid.boxLook", "vid.boxText", "vid.boxCrawl", "vid.boxMusic", "vid.boxLen", "vid.boxSecs", "vid.boxBars", "vid.boxEvery", "vid.boxWipe"]
+    }
+  ],
+  "howto": [
+    {
+      "title": "Make a channel follow the bass",
+      "steps": [
+        "Pick CHANNELS in the header and click the channel's strip.",
+        "Set its SOURCE, then set NOTES to the bass track.",
+        "On its card, press ENVELOPE so it shows only while the notes play.",
+        "Shape it with ATTACK, DECAY, SUSTAIN and RELEASE."
+      ]
+    },
+    {
+      "title": "Put words on the picture",
+      "steps": [
+        "Set a channel's SOURCE to WORDS.",
+        "Type what it says on its card; a / starts the second line.",
+        "Pick a FONT and a LOOK."
+      ]
+    },
+    {
+      "title": "Use a film as a clip",
+      "steps": [
+        "Pick LIBRARY in the header and click a film.",
+        "Pick the slot it goes into and press PUT IN.",
+        "Set a channel's SOURCE to CLIP and pick that slot."
+      ]
+    },
+    {
+      "title": "Wipe a channel in on a bar",
+      "steps": [
+        "Pick CUES and press ADD.",
+        "Set its BAR, its CHANNEL, and DOES to WIPE IN.",
+        "Click the wipe's name and pick a wipe on the sheet.",
+        "Press the cue's play button to see it."
+      ]
+    },
+    {
+      "title": "Run a loop of boxes",
+      "steps": [
+        "Pick BLOCKS and press + to add a box.",
+        "Set its PICTURE, its WORDS, its MUSIC and how long it runs.",
+        "Press ON AIR. Press OFF AIR to stop and have your song back."
+      ]
+    },
+    {
+      "title": "Show the picture on the whole screen",
+      "steps": [
+        "Press FULL SCREEN under the picture, or F.",
+        "Click, or press Escape, to come back."
+      ]
+    }
+  ]
+}

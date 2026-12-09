@@ -1,0 +1,89 @@
+{
+  "key": "sample",
+  "title": "SAMPLE",
+  "lead": "SAMPLE is the machine's library of recorded sounds: find one, listen, put it on the track, chop it, or bring in your own.",
+  "about": [
+    "The library holds instruments, sorted into categories. An instrument may be one sample or several, each covering a range of keys (a zone).",
+    "A sample is played by a SAMPLE operator. USE puts the chosen instrument on the selected operator of the track's sound, or on the selected pad of a drum track.",
+    "Your own samples go in the USER category: the ones you import and the pieces you keep from the tape."
+  ],
+  "areas": [
+    {
+      "name": "THE TOP ROW",
+      "where": "the top of the page",
+      "text": "The search box finds instruments by name across every category; the small button beside it clears the search. At the right, IMPORT brings in WAV files (several named by note make one instrument), an SFZ or a SoundFont; you can also drop them on the machine. RESAMPLE records two bars of the whole mix into a new sample, from the next bar.",
+      "cmds": ["sample.search", "sample.clearSearch", "sample.import", "sample.resample"]
+    },
+    {
+      "name": "THE CATEGORIES",
+      "where": "the narrow column at the left",
+      "text": "The library's categories, each with how many instruments it holds. Click one to list its instruments. Choosing a category clears the search.",
+      "cmds": ["sample.cat"]
+    },
+    {
+      "name": "THE LIST",
+      "where": "the column beside the categories",
+      "text": "The instruments of the category, or those the search found, with their zones and key range. Click one to hear it: the zone nearest middle C, or the note you played last. The up and down arrow keys walk the list and play each one. Double-click an instrument to USE it.",
+      "cmds": ["sample.audition", "sample.next", "sample.prev"]
+    },
+    {
+      "name": "THE WAVEFORM",
+      "where": "the large picture at the right",
+      "text": "The chosen instrument's wave, with its name, root note, rate and length. Amber lines mark slices; a white line shows where a playing voice reads it. Click it to listen. Under it, USE puts the instrument on the selected operator (or pad), and PLAY does the same and plays a note. On a SAMPLE operator, ROOT is the key that plays it at its own pitch.",
+      "cmds": ["sample.use", "sample.play"]
+    },
+    {
+      "name": "CHOP",
+      "where": "the row under USE and PLAY",
+      "text": "CHOP BY chooses how to cut the sample: where each hit starts, every beat, eighth or sixteenth at the song's tempo, or into 4 to 32 equal parts. CHOP cuts it. TO KEYS (on a pitched track) puts the slices on the selected operator, one a key from C4 up. TO PADS makes the slices the track's kit, one a pad. Below, ON THIS TRACK lists the samples the track plays now.",
+      "cmds": ["sample.chopBy", "sample.chop", "sample.toKeys", "sample.toKit"]
+    },
+    {
+      "name": "TAPE",
+      "where": "the strip at the bottom right",
+      "text": "The machine always keeps the last thirty seconds of the mix. Drag across a piece of it to keep that piece as a sample in the USER category.",
+      "cmds": ["tape.grab"]
+    }
+  ],
+  "howto": [
+    {
+      "title": "Put a sampled instrument on a track",
+      "steps": [
+        "Select the track, and on SOUND the operator to play it.",
+        "On SAMPLE, choose a category and click instruments to hear them.",
+        "Click USE. The operator becomes a SAMPLE playing that instrument."
+      ]
+    },
+    {
+      "title": "Chop a loop onto the keys",
+      "steps": [
+        "Choose the loop in the list.",
+        "Set CHOP BY, for example GRID 1/8, and click CHOP.",
+        "Click TO KEYS. Each key from C4 up plays the next slice."
+      ]
+    },
+    {
+      "title": "Make a drum kit from a break",
+      "steps": [
+        "Choose the break and set CHOP BY to TRANSIENTS.",
+        "Click CHOP, then TO PADS.",
+        "The slices are now the track's kit, one a pad."
+      ]
+    },
+    {
+      "title": "Keep something you just played",
+      "steps": [
+        "Look at the TAPE strip at the bottom: it holds the last thirty seconds.",
+        "Drag across the piece you want.",
+        "It is now a sample in the USER category."
+      ]
+    },
+    {
+      "title": "Bring in your own sounds",
+      "steps": [
+        "Click IMPORT and choose WAV files, an SFZ or a SoundFont, or drop them on the machine.",
+        "Find them in the USER category."
+      ]
+    }
+  ]
+}

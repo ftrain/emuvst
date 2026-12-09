@@ -873,7 +873,7 @@ K.list = (id, x, y, w, h, o) => {
   for (let r = 0; r < vis + 1; ++r) {
     const i = sc.v + r; if (i >= n) break;
     const ry = iy + r * rowH, hv = K.over(ix, ry, lw, Math.min(rowH, iy + ih - ry)) && !K.menu && !K.dialog, sel = o.sel === i;
-    if (sel) rowFill(ix, ry, lw, rowH, 'select'); else if (hv) rowFill(ix, ry, lw, rowH, 'g12'); else if (i % 2) rowFill(ix, ry, lw, rowH, 'paper2');
+    if (sel) rowFill(ix, ry, lw, rowH, 'select'); else if (o.plain) { /* a page of text: no stripes, no hover */ } else if (hv) rowFill(ix, ry, lw, rowH, 'g12'); else if (i % 2) rowFill(ix, ry, lw, rowH, 'paper2');
     // what the row draws: across the row, never past the bevel at the sides (below, the clip cuts the last row)
     G.fill = (fx, fy, fw, fh, c) => { if (fx < ix - 0.01 || fx + fw > ix + lw + 0.01) K.rowLint.set(id + '.draw', { id, rect: [fx, fy, fw, fh], well: [ix, iy, lw, ih] }); return fill0(fx, fy, fw, fh, c); };
     try { o.draw(i, ix, ry, lw, rowH, hv, sel); } finally { G.fill = fill0; }

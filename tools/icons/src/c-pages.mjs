@@ -167,4 +167,12 @@ Object.assign(icons.pMod, { 32: P => {
   return P.rect(11, 5, 2, 1, 'W').rect(5, 15, 1, 6, 'W'); } });
 icons.pTable[32] = 'T_TABLE@32';
 icons.pSample[32] = 'T_SAMPLE@32';
+// HELP: the machine's manual, spiral bound, a question on its cover (the HELP page, roadmap 11)
+icons.mHELP = { is: 'the manual: a blue book, spiral bound, a white question mark on its cover (the HELP page)',
+  12: P => P.rect(2, 1, 9, 10, 'b').outline().px(1, 2, 'S').px(1, 4, 'S').px(1, 6, 'S').px(1, 8, 'S')
+    .px(5, 3, 'W').px(6, 3, 'W').px(7, 4, 'W').px(6, 5, 'W').px(6, 6, 'W').px(6, 8, 'W'),
+  16: P => { P.rect(3, 2, 11, 12, 'b').outline(); for (const y of [4, 7, 10, 13]) P.rect(1, y, 3, 1, 'S');
+    return P.bits(6, 4, [' WWW ', 'W   W', '    W', '   W ', '  W  ', '     ', '  W  ']); },
+  24: P => { P.rect(4, 2, 17, 20, 'b').outline(); for (const y of [4, 8, 12, 16, 20]) P.rect(2, y, 4, 1, 'S');
+    return P.bits(9, 6, [' WWWW ', 'WW  WW', '    WW', '   WW ', '  WW  ', '  WW  ', '      ', '  WW  ', '  WW  ']); } };
 void sin; void saw; void tri;

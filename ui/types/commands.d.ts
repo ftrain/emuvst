@@ -65,6 +65,8 @@ interface S88CApi {
   fmt: { pct(v: number): string; ms(v: number): string; db(v: number): string; signed(v: number): string; pan(v: number): string };
   reached: Map<string, number>;
   ran: { id: string; args: CommandArgs }[];
+  /** told of each command as it runs (a tutorial's steps) */
+  watchers: ((id: string, args: CommandArgs) => void)[];
   all(): CommandSpec[];
   get(id: string): CommandSpec | undefined;
   def(spec: CommandSpec): CommandSpec;
@@ -72,6 +74,8 @@ interface S88CApi {
   ctx(): CommandCtx;
   tipOf(id: string, args?: CommandArgs): string;
   labelOf(id: string, args?: CommandArgs): string;
+  /** its icon's name, null when it has none (or one drawn by a function that cannot say here) */
+  iconOf(id: string, args?: CommandArgs): string | null;
   when(id: string, args?: CommandArgs, ctx?: CommandCtx): boolean;
   can(id: string, args?: CommandArgs): boolean;
   readsValue(id: string): boolean;

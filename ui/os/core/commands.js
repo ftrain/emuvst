@@ -45,6 +45,7 @@ C.fmt = {
 };
 C.reached = new Map(); // id -> times run (the fuzz walk's coverage)
 C.ran = []; // the last commands run, for a replay
+C.watchers = []; // fn(id, args) told of each command as it runs (a tutorial's steps: os/app/help.js)
 C.all = () => [...reg.values()];
 C.get = id => reg.get(id);
 C.def = spec => {
@@ -64,6 +65,7 @@ C.ctx = () => {
 const call = (f, ctx, args, d) => typeof f === 'function' ? f(ctx, args || {}) : f === undefined ? d : f;
 C.tipOf = (id, args) => { const c = reg.get(id); if (!c) return ''; try { return call(c.tip, C.ctx(), args, '') + (c.keys && c.keys.length ? ' (' + c.keys.slice(0, 2).map(C.keyName).join(', ') + ')' : ''); } catch (e) { return typeof c.label === 'string' ? c.label : c.id; } };
 C.labelOf = (id, args) => { const c = reg.get(id); return c ? call(c.label, C.ctx(), args, '') : ''; };
+C.iconOf = (id, args) => { const c = reg.get(id); if (!c) return null; try { const ic = call(c.icon, C.ctx(), args, null); return typeof ic === 'string' ? ic : null; } catch (e) { return null; } };
 C.when = (id, args, ctx) => { const c = reg.get(id); if (!c) return false; try { return !c.when || !!c.when(ctx || C.ctx(), args || {}); } catch (e) { return false; } };
 // can it run now, for a control drawn this frame: C.when, kept for the frame (a page asks the same few commands for
 // many controls; the cache goes with the frame's regions, so a command run between two frames is seen by the next)
@@ -196,6 +198,7 @@ C.exec = (id, args = {}, o = {}) => {
   }
   C.reached.set(id, (C.reached.get(id) || 0) + 1);
   C.ran.push({ id, args: Object.assign({}, args, { open: undefined }) }); if (C.ran.length > 400) C.ran.shift();
+  for (const f of C.watchers) f(id, args);
   /** @type {any} */
   const r = c.value ? C.setValue(c, ctx, args) : c.run ? c.run(ctx, args) : null;
   let label = id; try { label = (typeof c.label === 'string' ? c.label : call(c.label, ctx, args, '') || id).replace(/…$/, ''); } catch (e) { /* the id, then */ }

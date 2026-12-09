@@ -11,7 +11,18 @@ LO.FRAME = ['transport.play', 'transport.loop', 'transport.stop', 'transport.rec
   'lo.sheet', 'lo.sheetClose', 'view.scroll', 'text.type', 'menu.choose', 'dialog.answer'];
 
 // what LO-RES leaves out, and why (an id, or 'prefix.*')
+// HI-RES pages LO-RES has no page for yet, and why
+/** @type {Record<string, string>} */
+const LATER_PAGES = { help: "HELP, the manual: LO-RES's own is with LO-RES, at the roadmap's end" };
 LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own: LO.EXCLUDE[id] = 'why')
+  'help.open': "HELP, the manual: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)",
+  'help.chapter': "HELP's chapters: HI-RES's for now (with LO-RES, at the roadmap's end)",
+  'help.back': "HELP's BACK: HI-RES's for now (with LO-RES, at the roadmap's end)",
+  'help.show': "HELP's SHOW ME: HI-RES's for now (with LO-RES, at the roadmap's end)",
+  'go.help': "HELP: HI-RES's for now (with LO-RES, at the roadmap's end)",
+  'tutorial.start': "the tutorials: HI-RES's for now (with LO-RES, at the roadmap's end)",
+  'tutorial.stop': "the tutorials: HI-RES's for now (with LO-RES, at the roadmap's end)",
+  'tutorial.skip': "the tutorials: HI-RES's for now (with LO-RES, at the roadmap's end)",
   'tuning.set': 'run by the Scala import (tuning.import), which LO-RES has on SETUP',
   'memory.view': "MEMORY's CPU and SYSTEM views: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)",
   'transport.toggle': 'the space bar: PLAY and STOP are on the transport',
@@ -67,7 +78,7 @@ LO.parity = () => {
   const missing = ids.filter(id => !routes.has(id) && !LO.excluded(id));
   const stale = Object.keys(LO.EXCLUDE).filter(p => !ids.some(id => match(p, id)));
   const nothing = []; LO.pages.forEach(p => [{ key: '', covers: p.covers }].concat(p.views || []).forEach(v => (v.covers || []).forEach(pat => { if (!ids.some(id => match(pat, id))) nothing.push(p.key + (v.key ? '/' + v.key : '') + ': ' + pat); })));
-  const pages = V.pages.filter(p => !LO.pages.some(q => q.hi === p.key)).map(p => p.key);
+  const pages = V.pages.filter(p => !LO.pages.some(q => q.hi === p.key) && !LATER_PAGES[p.key]).map(p => p.key);
   const features = /** @type {any[]} */ ([]); Object.entries(LO.FEATURES).forEach(([hi, f]) => Object.entries(f).forEach(([name, where]) => { if (!LO.page(where) && !/ /.test(where)) features.push(hi + ': ' + name + ' -> ' + where); }));
   return { missing, stale, nothing, pages, features, routes };
 };

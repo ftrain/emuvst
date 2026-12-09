@@ -1,0 +1,139 @@
+// STELLATE 88 page: HELP, the machine's manual (roadmap 11), as an old manual is laid out: the chapters down the left
+// (THE MACHINE, a chapter a page, THE ICONS, TUTORIALS), the chapter on paper to the right. A chapter: its lead, what
+// the page is for, its parts (each with the controls that live there, their icons and their tooltips, from the
+// command registry: the manual's words and the machine's own), and how to do the common things. F1 (or ?) over any
+// control opens it at that control, lit. No tab: the manual on the top bar opens it, BACK returns. Also the tutorial's
+// strip along the bottom of every page (V.tutorialStrip): the step, how far along, SKIP and STOP. The logic and the
+// commands: the core's, os/app/help.js; the words: ui/manual.
+(function () {
+'use strict';
+const G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C;
+const U = window.S88State.U;
+const H = /** @type {HelpApi} */ (window.S88App.help);
+// F1 over a control: the command of the control under the pointer
+H.hovered = () => { const h = K.hover; return h ? String(h.cmd || (h.cmds && h.cmds[0]) || '') : ''; };
+V.add({ key: 'help', name: 'HELP', icon: 'mHELP', parent: 'help', tip: 'The manual: every page, control and icon explained', draw });
+const ROW = 16, PAD = 10, LEFT = 196;
+/** a line of the laid-out chapter
+ * @typedef {{ t: 'title' | 'h' | 'sub' | 'p' | 'dim' | 'gap' | 'cmd' | 'icon' | 'tut', s?: string, x?: number, id?: string, icon?: string, key?: string }} Line */
+/** @param {string} key @returns {string} the chapter's title */
+const titleOf = key => key === 'icons' ? 'THE ICONS' : key === 'tutorials' ? 'TUTORIALS' : (H.ch[key] || { title: key.toUpperCase() }).title;
+/** @param {string} key @returns {string} its icon */
+const iconOf = key => key === 'machine' ? 'mHELP' : key === 'icons' ? 'pencil' : key === 'tutorials' ? 'play' : ((V.page(key) || { icon: 'mHELP' }).icon || 'mHELP');
+/** the icon size drawn in a row: 12, else 16; none past that
+ * @param {string} name */
+const rowSize = name => { const s = G.iconSizes(name); return s.includes(12) ? 12 : s.includes(16) ? 16 : 0; };
+// ---- a chapter laid out to a width (kept until the width or the chapter changes)
+/** @type {{ key: string, lines: Line[] }} */
+let laid = { key: '', lines: [] };
+/** @param {string} ch @param {number} w @returns {Line[]} */
+function layout(ch, w) {
+  const k = ch + ':' + w + ':' + Object.keys(H.ch).length + ':' + H.icons.length + ':' + H.tuts.length; if (laid.key === k) return laid.lines;
+  /** @type {Line[]} */
+  const L = [];
+  /** @param {string} s @param {Line['t']} t @param {number} [x] */
+  const para = (s, t = 'p', x = 0) => { for (const l of G.wrap(s, w - x)) L.push({ t, s: l, x }); };
+  const gap = () => { if (L.length && L[L.length - 1].t !== 'gap') L.push({ t: 'gap' }); };
+  L.push({ t: 'title', s: titleOf(ch) });
+  if (ch === 'icons') {
+    para('Every picture on the machine is a thing you would find in a 1988 studio: what it shows tells you what it does. Here is each one, family by family.');
+    for (const f of H.icons) { gap(); L.push({ t: 'h', s: f.title.toUpperCase() }); for (const i of f.icons) { const ls = G.wrap(i.is, w - 24); ls.forEach((s, j) => L.push({ t: j ? 'p' : 'icon', s, x: 24, icon: j ? undefined : i.name })); } }
+  } else if (ch === 'tutorials') {
+    para('Each tutorial makes a whole first song, one step at a time. Its steps show along the bottom of the screen; a step is done when you do it, and the next one shows. You can SKIP a step or STOP at any time: the song stays as it is.');
+    gap();
+    if (!H.tuts.length) para('(The tutorials are still loading.)', 'dim');
+    for (const t of H.tuts) { L.push({ t: 'tut', s: t.title + '  (' + t.steps.length + ' STEPS)', key: t.key }); para(t.about, 'dim', 24); gap(); }
+  } else {
+    const c = H.ch[ch];
+    if (!c) { para('(This chapter is still loading.)', 'dim'); laid = { key: '', lines: L }; return L; }
+    para(c.lead); gap();
+    for (const p of c.about || []) { para(p); gap(); }
+    if ((c.areas || []).length) { L.push({ t: 'h', s: 'THE PARTS OF THE PAGE' }); gap(); }
+    for (const a of c.areas || []) {
+      L.push({ t: 'sub', s: a.name + (a.where ? '  (' + a.where.toUpperCase() + ')' : '') });
+      para(a.text);
+      for (const id of a.cmds || []) L.push({ t: 'cmd', id, x: 12 });
+      gap();
+    }
+    if ((c.howto || []).length) { L.push({ t: 'h', s: 'HOW TO' }); gap(); }
+    for (const h of c.howto || []) {
+      L.push({ t: 'sub', s: h.title.toUpperCase() });
+      h.steps.forEach((s, i) => { const ls = G.wrap(s, w - 24); ls.forEach((l, j) => L.push({ t: 'p', s: (j ? '' : String(i + 1) + '.'), x: 0 }, { t: 'p', s: l, x: 24 })); });
+      gap();
+    }
+  }
+  // (a numbered step is its number and its words on one row: fold each pair)
+  /** @type {Line[]} */
+  const out = [];
+  for (let i = 0; i < L.length; ++i) { const l = L[i], n = L[i + 1]; if (l.t === 'p' && l.x === 0 && n && n.t === 'p' && n.x === 24 && /^(\d+\.)?$/.test(l.s || '')) { out.push({ t: 'p', s: n.s, x: 24, key: l.s }); ++i; } else out.push(l); }
+  laid = { key: k, lines: out };
+  return out;
+}
+/** a command's label, read as the registry gives it
+ * @param {string} id */
+const labelOf = id => { try { return C.labelOf(id, {}) || id; } catch (e) { return id; } };
+/** @param {string} id */
+const cmdIcon = id => { const ic = C.iconOf(id, {}); return ic && rowSize(ic) ? ic : null; };
+/** @param {string} id */
+const tipOf = id => { try { return C.tipOf(id, {}) || ''; } catch (e) { return ''; } };
+// ---- where the looked-up control is: scrolled to and lit, once a time it is asked for
+let shownCmd = '';
+
+/** @param {Rect} r */
+function draw(r) {
+  const c = V.header(r, 'HELP', 'mHELP');
+  K.button('hp.back', r.x + r.w - 6 - 80, r.y + 4, 80, 18, { cmd: 'help.back', label: 'BACK' });
+  const ch = U.help.ch;
+  if (C.when('help.show', { ch })) K.button('hp.show', r.x + r.w - 6 - 80 - 6 - 96, r.y + 4, 96, 18, { cmd: 'help.show', args: { ch }, label: 'SHOW ME' });
+  // the chapters
+  const keys = H.CHAPTERS.concat(['icons', 'tutorials']), lx = c.x + 8, ly = c.y, lh = c.h - 8;
+  K.list('hp.ch', lx, ly, LEFT, lh, { n: keys.length, rowH: 20, sel: keys.indexOf(ch), cmd: 'help.chapter',
+    tip: i => 'Read ' + titleOf(keys[i]), click: i => C.exec('help.chapter', { ch: keys[i] }),
+    draw: (i, x, y, w, h, hv, sel) => { const ic = iconOf(keys[i]); if (rowSize(ic)) G.icon(ic, x + 5, y + (h - rowSize(ic)) / 2, sel ? 'white' : 'ink', null, rowSize(ic));
+      K.elide('hp.ch.' + i, x + 24, y + h / 2, w - 28, titleOf(keys[i]), sel ? 'white' : 'ink', 'ui'); } });
+  // the chapter, on paper
+  const tx = lx + LEFT + 10, tw = c.x + c.w - 8 - tx, ww = tw - 2 * PAD - K.SB();
+  const lines = layout(ch, ww), sc = K.scrolls['hp.text'] = K.scrolls['hp.text'] || { v: 0 };
+  const lit = U.help.cmd ? lines.findIndex(l => l.t === 'cmd' && l.id === U.help.cmd) : -1;
+  if (U.help.cmd !== shownCmd || (lit >= 0 && laid.key && shownCmd === '')) { sc.v = lit >= 0 ? Math.max(0, lit - 4) : 0; shownCmd = U.help.cmd; }
+  if (!U.help.cmd) shownCmd = '';
+  K.list('hp.text', tx, ly, tw, lh, { n: lines.length, rowH: ROW, plain: true, sel: lit, cmd: 'view.scroll',
+    tip: i => { const l = lines[i]; return l.t === 'cmd' ? tipOf(String(l.id)) || labelOf(String(l.id)) : l.t === 'tut' ? 'Start this tutorial' : 'The manual: scroll to read on'; },
+    click: i => { const l = lines[i]; if (l.t === 'tut') C.exec('tutorial.start', { key: String(l.key) }); },
+    cmds: ['view.scroll', 'tutorial.start'],
+    draw: (i, x, y, w, h, hv, sel) => row(lines[i], i, x + PAD, y, w - 2 * PAD, h, sel) });
+}
+/** @param {Line} l @param {number} i @param {number} x @param {number} y @param {number} w @param {number} h @param {boolean} sel */
+function row(l, i, x, y, w, h, sel) {
+  const cy = y + h / 2, ink = sel ? 'white' : 'ink';
+  if (l.t === 'title') { G.fill(x - PAD + 1, y + 1, w + 2 * PAD - 2, h - 2, 'g3'); K.elide('hp.t', x, cy, w, String(l.s), 'white', 'head'); return; }
+  if (l.t === 'h') { K.elide('hp.h.' + i, x, cy, w, String(l.s), 'select', 'head'); G.fill(x, y + h - 2, Math.min(w, G.tw(String(l.s), 'head')), 1, 'select'); return; }
+  if (l.t === 'sub') { K.elide('hp.s.' + i, x, cy, w, String(l.s), sel ? 'white' : 'g3', 'head'); return; }
+  if (l.t === 'p' || l.t === 'dim') { const lx = x + (l.x || 0); if (l.key) G.text(x + 4, cy, l.key, 'g5', 'ui'); G.text(lx, cy, String(l.s), l.t === 'dim' ? 'g5' : ink, 'ui'); return; }
+  if (l.t === 'icon') { const n = String(l.icon), s = rowSize(n); if (s) G.icon(n, x + 2, y + (h - s) / 2, 'ink', 'amber', s); G.text(x + (l.x || 0), cy, String(l.s), ink, 'ui'); return; }
+  if (l.t === 'tut') { G.icon('play', x + 2, y + (h - 12) / 2, ink, null, 12); K.elide('hp.tut.' + i, x + 24, cy, w - 24, String(l.s), sel ? 'white' : 'select', 'head'); return; }
+  if (l.t === 'cmd') {
+    const id = String(l.id), ic = cmdIcon(id), lx = x + (l.x || 0);
+    if (ic) G.icon(ic, lx, y + (h - rowSize(ic)) / 2, ink, 'amber', rowSize(ic));
+    const lw = Math.min(180, Math.floor(w * 0.36));
+    K.elide('hp.c.' + i, lx + 20, cy, lw, labelOf(id), ink, 'ui');
+    K.elide('hp.ct.' + i, lx + 26 + lw, cy, w - (l.x || 0) - 26 - lw, tipOf(id), sel ? 'white' : 'g5', 'ui');
+  }
+}
+
+// ======================================================================= the tutorial's line, in the status bar's place
+/** @param {number} y @param {number} w the status bar's top and width (18 high): true when a tutorial took it */
+V.tutorialStrip = (y, w) => {
+  const t = H.tut(); if (!t) return false;
+  const s = H.step(), n = t.steps.length, at = Math.min(U.help.step, n);
+  G.fill(0, y, w, 18, 'tip'); G.fill(0, y, w, 1, 'black');
+  G.icon('mHELP', 6, y + 3, 'ink', null, 12);
+  K.elide('tut.where', 22, y + 9, 150, t.title + ' ' + (s ? at + 1 : n) + '/' + n, 'select', 'small');
+  const bw = 66, bx = w - 4 - bw;
+  K.button('tut.stop', bx, y + 2, bw, 14, { cmd: 'tutorial.stop', label: s ? 'STOP' : 'CLOSE', font: 'small' });
+  if (s) K.button('tut.skip', bx - 4 - bw, y + 2, bw, 14, { cmd: 'tutorial.skip', label: 'SKIP', font: 'small' });
+  const tx = 176, tw = (s ? bx - 4 - bw : bx) - 8 - tx;
+  K.elide('tut.step', tx, y + 9, tw, s ? s.text : 'Done: your song is made. Play it, change it, save it.', 'ink', 'ui');
+  return true;
+};
+})();

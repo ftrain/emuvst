@@ -42,6 +42,9 @@ const SHAPE = {
   // NOTES' select mode, ARRANGE's 'this section alone'
   lo: { on: 0, tab: 'notes', card: '', view: {}, set: 0, master: 0, zoom: 1, sx: 0, sy: -1, vy: 0, page: 0, scene: 0, len: 0, explain: 0, tip: null, sheet: null, pad: 0, oct: 0, last: '',
     scr: {}, numpad: null, shift: 0, sel: 0, alone: 0, lane: 0, fx: 0 },
+  // HELP (the manual): the chapter shown, the command looked up (its row lit), the page it was opened from; the tutorial
+  // under way (its key, '' none) and the step it is on
+  help: { ch: 'machine', cmd: '', from: '', tut: '', step: 0 },
 };
 /** @param {unknown} v */
 const kindOf = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;

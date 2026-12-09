@@ -1,0 +1,82 @@
+{
+  "key": "chords",
+  "title": "CHORDS",
+  "lead": "Write the song's chord sequences, and see how their notes move from one chord to the next.",
+  "about": [
+    "A song has as many chord sequences as you like. Each scene plays one of them; a scene that has not chosen one plays the first. The tracks that follow the chords move their notes to fit whatever chord is playing.",
+    "A chord is written as a degree of the song's key (I, IV, V ...) with a quality (major, minor, a seventh ...), so a sequence moves with the key. A chord can instead have a fixed ROOT that stays put when the key changes.",
+    "The page shows one sequence at a time across the width of the screen: its chords as blocks, the chosen chord's settings under them, and a keyboard drawing of the notes each chord plays. On the left, a library of sequences to start from."
+  ],
+  "areas": [
+    {
+      "name": "THE HEADER",
+      "where": "the top of the page",
+      "text": "The sequence you are editing: click to choose another. Then new, duplicate, rename and delete the sequence, and transpose every chord a step down or up. On the right, which scenes play this sequence.",
+      "cmds": ["chords.pick", "prog.new", "prog.dup", "prog.rename", "prog.remove", "prog.transpose"]
+    },
+    {
+      "name": "START FROM",
+      "where": "the list on the left",
+      "text": "Ready-made sequences: first those of the song's own genres (if it was composed), then a general library. Click one to make a new sequence from it, in the song's key.",
+      "cmds": ["prog.library"]
+    },
+    {
+      "name": "TUNING",
+      "where": "above the chords, on the right",
+      "text": "The song's tuning: equal temperament, or just, meantone, maqam, gamelan and others. SCL imports a Scala file: a scale, or a keyboard map laid over the tuning already there. The keyboard at the foot of the screen marks keys that sound sharp or flat of equal temperament.",
+      "cmds": ["song.tuning", "tuning.import", "tuning.set"]
+    },
+    {
+      "name": "THE SEQUENCE",
+      "where": "the row of blocks across the page",
+      "text": "Each chord a block, as wide as its beats. Click a block to choose it and hear it. Drag a block onto another place to move it; drag its right edge to make it longer or shorter. + CHORD above the row adds a chord at the end.",
+      "cmds": ["chord.select", "chord.move", "chord.add"]
+    },
+    {
+      "name": "THE CHORD",
+      "where": "under the blocks, when a chord is chosen",
+      "text": "The chord's name, then DEGREE (or ROOT), QUALITY, INVERSION (which note is lowest), BASS (a note under it, or none) and BEATS. The chord plays as you change it. The buttons add a chord after it, duplicate it, delete it, transpose, and close the strip. NEXT offers chords that often come next: click one to add it.",
+      "cmds": ["chord.deg", "chord.root", "chord.q", "chord.inv", "chord.bass", "chord.beats", "chord.dup", "chord.remove", "chord.close", "chord.suggest"]
+    },
+    {
+      "name": "FOLLOW",
+      "where": "the row under the chord",
+      "text": "A button for each pitched track: amber if the chords move it. Click one to choose how it follows. MAKE THEM FOLLOW sets every track that does not follow to follow, sounding as it does now (where it can; the status line names any that cannot).",
+      "cmds": []
+    },
+    {
+      "name": "THE VOICES",
+      "where": "the keyboard drawing filling the rest of the page",
+      "text": "Each chord's notes as bars over a keyboard, in turn from left to right. Thin lines join each voice to where it goes in the next chord, so you can see which notes move and which stay.",
+      "cmds": []
+    },
+    {
+      "name": "THE CHORD ROW ON ARRANGE",
+      "where": "ARRANGE, under the scenes",
+      "text": "Each section's chords along the song. Click a chord to edit it there, in the same strip as here. Option-click a section's chords to choose the sequence its scene plays, or to start a new one for it.",
+      "cmds": ["scene.prog", "menu.sceneProg"]
+    }
+  ],
+  "howto": [
+    {
+      "title": "Write a sequence",
+      "steps": ["Click the new sequence button in the header: it starts as I IV V I.", "Click a chord to choose it.", "Set its DEGREE and QUALITY, and BEATS for how long it lasts.", "Click a chord under NEXT to add it after."]
+    },
+    {
+      "title": "Start from a known progression",
+      "steps": ["Find one in START FROM on the left.", "Click it: a new sequence in the song's key.", "Change any chord you like."]
+    },
+    {
+      "title": "Give the chorus its own chords",
+      "steps": ["Go to ARRANGE.", "Option-click the chords under the chorus section.", "Choose a sequence, or A NEW SEQUENCE."]
+    },
+    {
+      "title": "Put a slash chord in",
+      "steps": ["Click the chord.", "Choose a note under BASS.", "Choose the first, empty choice under BASS to take it away again."]
+    },
+    {
+      "title": "Try another tuning",
+      "steps": ["Open the TUNING list above the chords.", "Choose one, and play the keyboard to hear it.", "Or click SCL to load a Scala file."]
+    }
+  ]
+}

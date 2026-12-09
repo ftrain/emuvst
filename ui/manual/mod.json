@@ -1,0 +1,83 @@
+{
+  "key": "mod",
+  "title": "MOD",
+  "lead": "MOD is where a sound moves by itself: four LFOs, the mod envelope, and the routes that join them to the sound's controls.",
+  "about": [
+    "A route takes a source and sends it to a destination by an amount. The sources are the LFOs, the mod envelope, the amp envelope, velocity, the key, the mod wheel, a random value, a lane and the singer. A destination is almost any control of the sound. A sound has up to thirty-two routes.",
+    "The page edits the selected track's sound, or on a drum track the selected pad's. Its name is at the top.",
+    "You can also start a route from a control on any page: right-click it and choose MODULATE. INIT, at the top right, resets the LFOs, the mod envelope and the routes."
+  ],
+  "areas": [
+    {
+      "name": "INIT",
+      "where": "the top right of the page",
+      "text": "Resets the LFOs, the mod envelope and every route of this sound.",
+      "cmds": ["mod.init"]
+    },
+    {
+      "name": "LFO 1 TO LFO 4",
+      "where": "the four panels across the top",
+      "text": "Each LFO shows two cycles of its shape, and its title counts the routes that use it. SHAPE chooses the wave. SYNC is FREE, or a note length or bars at the tempo; when FREE, RATE sets the speed. DELAY fades it in after the note starts. DEPTH is how much the routes get. KEY restarts it on each note; UNI makes it swing from 0 to 1 instead of -1 to 1.",
+      "cmds": ["lfo.shape", "lfo.sync", "lfo.rate", "lfo.delay", "lfo.depth", "lfo.retrig", "lfo.uni"]
+    },
+    {
+      "name": "DRAWN STEPS",
+      "where": "an LFO panel whose SHAPE is DRAWN",
+      "text": "The picture becomes a row of steps: drag across them to draw. The third button switches between sixteen and thirty-two steps. GLIDE, beside DEPTH, smooths each step into the next; it is there for DRAWN and GLIDE S&H.",
+      "cmds": ["lfo.step", "lfo.steps", "lfo.glide"]
+    },
+    {
+      "name": "MOD ENVELOPE",
+      "where": "the panel at the top right",
+      "text": "An envelope for modulation, set as an operator's is: drag the corners, or set A, D, S and R. It moves nothing until a route uses MOD ENV as its source.",
+      "cmds": []
+    },
+    {
+      "name": "MOD MATRIX",
+      "where": "the lower half of the page",
+      "text": "The routes, gathered by what they move: a card a group, OP A to OP D across the top as on SOUND, then the voice, the filter, the amp, the envelopes, the LFOs, the DAC, the singer, the track's mix, the inserts and more. The + on a group's header adds a route there, from LFO 1. The title counts the routes in use.",
+      "cmds": ["mod.add"]
+    },
+    {
+      "name": "A ROUTE",
+      "where": "each entry in the matrix",
+      "text": "First line: the source, an arrow, and the destination. Second line: the group, VIA, and the button that removes the route. Third line: the amount. VIA scales the route by a second source, as the mod wheel scales vibrato. The amount is in the destination's own unit where it has one: cents for pitch, semitones for the cutoff, dB for a level.",
+      "cmds": ["mod.src", "mod.dst", "mod.group", "mod.via", "mod.amt", "mod.remove"]
+    }
+  ],
+  "howto": [
+    {
+      "title": "Add vibrato",
+      "steps": [
+        "Click + on the VOICE group. A new route appears, from LFO 1.",
+        "Choose PITCH as its destination.",
+        "Raise the amount a little: a few cents is enough.",
+        "On LFO 1, set RATE, and DELAY so the vibrato comes in after the note starts."
+      ]
+    },
+    {
+      "title": "Make the filter wah in time",
+      "steps": [
+        "Click + on the FILTER group and choose CUTOFF.",
+        "On LFO 1, set SYNC to a note length.",
+        "Set the route's amount. Below zero it moves the other way."
+      ]
+    },
+    {
+      "title": "Let the mod wheel bring in the effect",
+      "steps": [
+        "Make a route as usual.",
+        "Set its VIA to MOD WHEEL.",
+        "The route now does nothing until the wheel moves up."
+      ]
+    },
+    {
+      "title": "Draw your own LFO",
+      "steps": [
+        "Set an LFO's SHAPE to DRAWN.",
+        "Drag across the steps to draw them.",
+        "Raise GLIDE to smooth the steps."
+      ]
+    }
+  ]
+}

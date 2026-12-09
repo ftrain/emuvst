@@ -1,0 +1,87 @@
+{
+  "key": "arrange",
+  "title": "ARRANGE",
+  "lead": "Arrange the song as a chain of scenes, or play it live in the PERFORM view.",
+  "about": [
+    "A scene is a snapshot of what every track plays: one pattern a track (or a rest), and which drum pads sit out. The song is a row of sections, each a scene played for some bars.",
+    "A scene can come back later in the song. Its first section is drawn solid; the later ones are ghosts, drawn as outlines. A ghost is the same scene: change one and every ghost changes with it. UNLINK makes a ghost a scene of its own.",
+    "ARRANGE has two views, chosen at the top right. ARRANGE shows the song along the bars. PERFORM shows each track as a row of bars you move by hand while the song plays, and records those moves if you ask it to.",
+    "In both views the panel on the right holds RECORD, how a move plays and how smooth it is, the master's levels and the REMIX pads. It stays there whichever view you choose."
+  ],
+  "areas": [
+    {
+      "name": "THE HEADER",
+      "where": "the top of the page",
+      "text": "+ SECTION adds a new scene of what the tracks play now, after the chosen section. Beside it: duplicate as a ghost, UNLINK, remove, and the chosen section's length in bars, to type. Then zoom out and in, FOLLOW (the page scrolls with the playhead) and the track buttons. In PERFORM: TONE, MIX, EQ or ALL picks the bars each row shows.",
+      "cmds": ["arrange.view", "section.add", "section.ghost", "section.unlink", "section.remove", "arrange.zoom", "arrange.follow", "perform.set"]
+    },
+    {
+      "name": "BAR",
+      "where": "the ruler under the header",
+      "text": "The bars, numbered every four. Click a number to play the song from that bar (while it plays, from the next bar). Left and right on a wheel or trackpad, or shift and the wheel, scroll the song anywhere along it.",
+      "cmds": ["arrange.locate", "arrange.scroll"]
+    },
+    {
+      "name": "SCENES",
+      "where": "the row under the ruler",
+      "text": "The sections, in order, each as long as its bars. Click one to play from it; drag it to move it; drag the grip on its right edge to make it longer or shorter; double-click to rename its scene; right-click for its menu. On the left: SCENES (launch any scene), ADD (put a scene at the end, four bars) and + (keep what plays now as a new scene).",
+      "cmds": ["section.select", "section.move", "section.bars", "section.launch", "menu.section", "scene.rename", "scene.color", "scene.delete", "menu.scenes", "scene.launch", "menu.toSong", "section.append", "scene.capture"]
+    },
+    {
+      "name": "CHORDS",
+      "where": "the row under the scenes (ARRANGE view)",
+      "text": "Each section's chords, as blocks as long as their beats. Click one to edit it in a strip that opens under the row; option-click to choose which chord sequence the scene plays. The CHORDS chapter tells the rest.",
+      "cmds": []
+    },
+    {
+      "name": "THE TRACKS",
+      "where": "the rows filling the page",
+      "text": "One row a track: on the left its name, MUTE, SOLO and FOLLOW; along the bars, the pattern it plays in each section. Click a cell to choose that pattern, a rest, NEW NOTES, the sound the track switches to there, or (on a drum track) a pad to drop. Option-click changes that section alone. Cmd and the wheel zoom.",
+      "cmds": ["menu.cell", "cell.set", "cell.newNotes", "cell.pad", "section.pc"]
+    },
+    {
+      "name": "THE PERFORM ROWS",
+      "where": "the rows, in the PERFORM view",
+      "text": "Each row: the track's header, its pattern (a new one starts at the next bar) and a bar for each control. Drag a bar to move it; shift-drag jumps at once; right-click to clear its lane or stop it. The arrow at a header's right opens every control of the track. In ALL, the bar under the rows scrolls the controls.",
+      "cmds": ["pattern.queue", "perform.gesture", "perform.expand", "perform.slide", "menu.perfCell", "perform.clearLane", "perform.clearTrack"]
+    },
+    {
+      "name": "THE MOVES",
+      "where": "the panel on the right, at the top",
+      "text": "RECORD writes your moves into the playing pattern as lanes (option-drag does the opposite, for one move), and the square stops every move. ONCE, LOOP and PING-PONG say how a move plays; JUMP to 8 BARS, how long it takes to get there. LATCH keeps a move where you let go; HOLD puts it back. Under them: OUT and the three effect returns.",
+      "cmds": ["perform.record", "perform.stop", "perform.play", "perform.smooth", "perform.hold", "perform.master"]
+    },
+    {
+      "name": "REMIX",
+      "where": "the panel on the right, below the moves",
+      "text": "Sixteen pads that bend the music for a while: STUTTER, SLOWDOWN, REVERSE, GATE, CHOPPER and the rest. Point at a pad for what it does. LEN is how long it runs, LATCH or HOLD whether it runs its length or while held, ON the master or one track, MIX how much. SLICE, EDIT, CHOP and SEED shape the ones their tips name.",
+      "cmds": ["remix.pad", "remix.len", "remix.hold", "remix.target", "remix.mix", "remix.slice", "remix.edit", "remix.amount", "remix.seed", "remix.dice"]
+    }
+  ],
+  "howto": [
+    {
+      "title": "Build a song from scenes",
+      "steps": ["Get the tracks playing the patterns you want.", "Click + SECTION: a new scene of what plays now, four bars long.", "Drag its right edge to the length you want.", "Repeat for the next part of the song."]
+    },
+    {
+      "title": "Repeat a chorus",
+      "steps": ["Click the chorus section to choose it.", "Click the duplicate button in the header: a ghost follows it.", "Drag the ghost to where the chorus comes back.", "To make it differ, choose it and click UNLINK."]
+    },
+    {
+      "title": "Change what a track plays in one section",
+      "steps": ["Click the cell under the section, in the track's row.", "Choose a pattern, REST or NEW NOTES.", "Option-click instead to change this section alone, not its ghosts."]
+    },
+    {
+      "title": "Drop the kick for a breakdown",
+      "steps": ["Click the drum track's cell under the breakdown section.", "Under PADS, click the kick: it is greyed and sits out there."]
+    },
+    {
+      "title": "Record a filter sweep",
+      "steps": ["Choose PERFORM at the top right, and TONE.", "Press PLAY, then RECORD in the panel.", "Drag the track's CUTOFF bar as the song plays.", "Turn RECORD off. The move now plays with the pattern."]
+    },
+    {
+      "title": "Play a remix",
+      "steps": ["While the song plays, set LEN and ON in the REMIX panel.", "Click a pad, STUTTER for one: it runs for its length.", "Choose HOLD to have pads run only while you hold them."]
+    }
+  ]
+}

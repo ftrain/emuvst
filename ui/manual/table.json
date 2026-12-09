@@ -1,0 +1,109 @@
+{
+  "key": "table",
+  "title": "TABLE",
+  "lead": "TABLE is where you see, draw and play wavetables: sets of single waves that a TABLE operator moves through.",
+  "about": [
+    "A wavetable set is a row of frames, each one cycle of a wave. A TABLE operator on SOUND plays a set from a point in it. Between two frames it blends them, so moving the point changes the tone smoothly.",
+    "Some sets are cubes: frames laid out along three directions, X, Y and Z, each with its own name. The operator then has a point in the cube, and the frames around it blend.",
+    "The sets in the ROM are fixed. You can make sets of your own, or copy one to change it. The page opens from a TABLE operator on SOUND; the back arrow, or Esc, returns there.",
+    "The AUTOMORPH moves the operator along a path by itself, starting again on each note."
+  ],
+  "areas": [
+    {
+      "name": "THE TOP ROW",
+      "where": "the top of the page",
+      "text": "The back arrow returns to SOUND. SET chooses the set to look at. The + makes a new set with one sine frame, and the next button copies the set to a new one of your own. A set of your own has its name, to change, and a button to delete it. At the right, PLAY ON OPERATOR puts this set on the selected operator; lit, the operator plays it.",
+      "cmds": ["table.back", "table.set", "table.new", "table.copy", "table.rename", "table.delete", "table.use"]
+    },
+    {
+      "name": "THE STRIP OF FRAMES",
+      "where": "the row of small waves under the top row",
+      "text": "Every frame of the set in a row. Click one to select it; a scroll bar appears when they do not all fit. The selected frame has a small arrow for its menu (a right-click opens it too): DRAW IT, MORPH TO HERE and PLAY FROM HERE. On a set of your own, FRAME adds a frame, up to eight. The buttons at the right duplicate, delete or move the selected frame.",
+      "cmds": ["table.frame", "table.page", "menu.frame", "table.drawFrame", "table.morphTo", "table.playFrom", "table.addFrame", "table.dupFrame", "table.delFrame", "table.moveFrame"]
+    },
+    {
+      "name": "THE VIEWS",
+      "where": "the four buttons at the left, under the strip",
+      "text": "DRAW shows one frame to draw. 3D shows every frame as a waterfall, the blends between them faint and the operator's wave moving through. CUBE shows the set as a cube you turn. GRID lays the frames flat, a layer at a time.",
+      "cmds": ["table.view"]
+    },
+    {
+      "name": "DRAW",
+      "where": "the large picture, in the DRAW view",
+      "text": "The selected frame, large. Draw on it with the mouse, with one of three brushes: smooth, steps (sixteen flat steps) or pencil. NEW WAVE replaces the frame with a plain sine, saw, square, triangle or noise. NORM makes it full height, INV turns it upside down, REV reverses it.",
+      "cmds": ["table.tool", "table.draw", "menu.tableShape", "table.shape", "table.frameOp"]
+    },
+    {
+      "name": "HARMONICS",
+      "where": "under the drawing, in the DRAW view",
+      "text": "Sixteen bars, the harmonics of the frame: drag them up and down to build the wave. ONE leaves only the first, a sine. 1/N sets each to one over its number, a saw.",
+      "cmds": ["table.harmonics"]
+    },
+    {
+      "name": "CUBE",
+      "where": "the large picture, in the CUBE view",
+      "text": "The set as a cube. Drag to turn it; SQUARE ON puts it back as it was. The frames around the operator's point are lit, each with how much it counts.",
+      "cmds": ["table.turn", "table.squareOn"]
+    },
+    {
+      "name": "GRID",
+      "where": "the large picture, in the GRID view",
+      "text": "The frames flat, X across and Y up, with the operator's point on them. When the operator plays this set, a click moves its point there; otherwise a click picks a frame. On a cube, the bar underneath sets the point along Z, or picks the layer shown when the operator plays another set.",
+      "cmds": ["table.place", "table.layer"]
+    },
+    {
+      "name": "OPERATOR",
+      "where": "the panel at the top right",
+      "text": "The selected operator's point in the set, a slider for each direction the set has, and how many frames the set holds. NEW CUBE makes a 2 x 2 x 2 cube from the set's first eight frames and gives it to the operator.",
+      "cmds": ["table.newCube"]
+    },
+    {
+      "name": "AUTOMORPH",
+      "where": "the panel at the lower right",
+      "text": "AIM, then click frames (or points in the cube or grid) to lay a path; click AIM again when done. ON turns the automorph on, and it becomes the operator's MORPH. The box beside it says what happens at the end of the path: ONCE, LOOP or BACK AND FORTH. CLEAR THE PATH removes every leg.",
+      "cmds": ["table.aim", "table.aimAt", "morph.aimPoint", "morph.on", "morph.loop", "morph.clear"]
+    },
+    {
+      "name": "THE LEGS",
+      "where": "the list inside the AUTOMORPH panel",
+      "text": "One line a leg of the path. Its time is in milliseconds; the metronome button syncs it to the tempo instead. The last button removes the leg. On a cube, FROM sets where the path starts and each leg's three numbers where it goes. The times are also written on the path in the picture: drag one across to change it.",
+      "cmds": ["morph.time", "morph.sync", "morph.delLeg", "morph.from", "morph.point", "morph.leg"]
+    }
+  ],
+  "howto": [
+    {
+      "title": "Draw a wavetable of your own",
+      "steps": [
+        "Click + in the top row: a new set with one sine frame.",
+        "Choose the DRAW view and draw on the frame.",
+        "Click FRAME in the strip to add another, and draw that one.",
+        "Click PLAY ON OPERATOR to hear it on the selected operator."
+      ]
+    },
+    {
+      "title": "Build a frame from harmonics",
+      "steps": [
+        "Select a frame in the strip and choose the DRAW view.",
+        "Click ONE to start from a sine.",
+        "Drag the HARMONICS bars up to add brightness."
+      ]
+    },
+    {
+      "title": "Make the tone move by itself",
+      "steps": [
+        "Make sure the operator plays this set.",
+        "Click AIM, then click frames in the order to visit them.",
+        "Click AIM again, then ON.",
+        "Choose LOOP to keep it going while the note holds."
+      ]
+    },
+    {
+      "title": "Explore a cube",
+      "steps": [
+        "Choose a cube from SET, and click PLAY ON OPERATOR.",
+        "In the CUBE view, drag to turn it.",
+        "In the GRID view, click to move the operator's point, and play."
+      ]
+    }
+  ]
+}

@@ -285,7 +285,7 @@ module.exports = (H, assert) => {
     for (const p of V.pages) {
       H.page(p.key);
       for (const id of ['t.play', 't.loop', 't.stop', 't.rec', 't.bpm']) { const h = H.hit(id); assert(h && h.y + h.h <= 31, p.key + ': ' + id + ' on the front panel'); }
-      const tab = H.hit('page.' + (p.parent || p.key)); assert(tab && tab.y >= 31 && tab.y + tab.h <= 58, p.key + ': its tab (or its parent\'s) on the second row');
+      const tab = H.hit(p.key === 'help' ? 't.help' : 'page.' + (p.parent || p.key)); assert(tab && tab.y >= 31 && tab.y + tab.h <= 58, p.key + ': its tab (or its parent\'s) on the second row');
     }
     H.clickId('t.loop'); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE'); assert.strictEqual(M.transport.mode, 'PATTERN');
     { const n = H.calls.length; H.clickId('t.play'); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING');
