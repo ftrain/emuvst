@@ -332,6 +332,16 @@ module.exports = (H, assert) => {
       assert(knee && end && H.hit('vid.envA'), 'its three handles');
       H.drag(knee.x + 6, knee.y + 6, knee.x + 6, knee.y + 16); assert(vid.chan(M.song, 0).env.s < s0, 'SUSTAIN down: ' + s0 + ' to ' + vid.chan(M.song, 0).env.s);
       H.page('vid'); const end2 = H.hit('vid.envR'); H.drag(end2.x + 6, end2.y + 6, end2.x + 30, end2.y + 6); assert(vid.chan(M.song, 0).env.r > r0, 'RELEASE longer: ' + r0 + ' to ' + vid.chan(M.song, 0).env.r);
+      // ---- WIDE (43.16): 384 x 216, the chip started again at it; a clip fills it; STUTTER given up; and back
+      C.exec('vid.view', { value: 1 }); H.page('vid'); assert(H.hit('vid.wide.1'), 'SETUP: WIDE');
+      C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('CLIP') }); C.exec('vid.clip', { ch: 0, value: 0 }); for (let q = 0; q < 8; ++q) C.exec('vid.knob', { ch: 0, j: q, value: 0 });
+      if (vid.chan(M.song, 0).env.on) C.exec('vid.env', { ch: 0 }); C.exec('vid.fader', { ch: 0, value: 255 }); C.exec('vid.wide', { value: 1 }); vid.step(2);
+      assert(vid.W === 384 && vid.H === 216 && vid.rgba().length === 384 * 216 * 4, 'WIDE: ' + vid.W + ' x ' + vid.H);
+      { const px = vid.rgba(); let right = 0; for (let y = 0; y < 216; y += 8) for (let x = 330; x < 384; x += 4) if (px[(y * 384 + x) * 4] + px[(y * 384 + x) * 4 + 1] + px[(y * 384 + x) * 4 + 2]) right++; assert(right > 20, 'the test card fills it to the right: ' + right); }
+      H.page('vid'); assert(H.hit('vid.echo') && H.hit('vid.echo').disabled !== false, 'STUTTER given up');
+      assert(vid.meter().vram <= 512 * 1024, 'within the video RAM: ' + vid.meter().vram);
+      C.exec('vid.wide', { value: 0 }); vid.step(1); assert(vid.W === 320 && vid.H === 200 && vid.rgba().length === 320 * 200 * 4, 'back to 320 x 200');
+      assert.deepStrictEqual(S.validate(M.song), [], 'valid');
       // ---- FULL SCREEN: F on VID, Escape leaves; the picture alone
       C.exec('vid.full'); assert(vid.ui().full, 'full screen');
       assert.strictEqual(C.forKey('esc', 'vid').id, 'vid.fullOff', 'Escape leaves'); assert.strictEqual(C.forKey('f', 'vid').id, 'vid.full', 'F on VID');

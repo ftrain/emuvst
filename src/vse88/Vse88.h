@@ -2,6 +2,7 @@
 // palette, mixed in 15-bit RGB at 320x200, with a budget in cycles that drops the frame rate, never the frame.
 // Integer only, so a frame is the same everywhere and its checksum is a golden. Not linked by the audio engine.
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -9,7 +10,14 @@
 
 namespace vse88 {
 
-constexpr int W = 320, H = 200, PIXELS = W * H;
+// The picture's size (43.16): 320 x 200, or WIDE, 384 x 216 (16:9), which takes the master's second buffer (STUTTER)
+// to fit the video RAM. W, H and PIXELS are the size now; the frames are laid out for the larger. Clips stay 320 x 200
+// (the clip memory's own size), scaled to the picture as they are copied.
+constexpr int MAX_W = 384, MAX_H = 216, MAX_PIXELS = MAX_W * MAX_H;
+constexpr int CLIP_W = 320, CLIP_H = 200, CLIP_PIXELS = CLIP_W * CLIP_H;
+inline int W = 320, H = 200, PIXELS = 320 * 200;
+inline void setWide(bool wide) { W = wide ? MAX_W : 320; H = wide ? MAX_H : 200; PIXELS = W * H; }
+inline bool isWide() { return W != 320; }
 constexpr int CHANNELS = 4;
 constexpr uint32_t VRAM_BYTES = 512 * 1024;
 constexpr uint32_t CLOCK_HZ = 15360000;  // 512,000 cycles a frame at 30 fps: 8 a pixel (43.1, a first guess)
@@ -26,17 +34,35 @@ constexpr int g15(Rgb15 c) { return (c >> 5) & 31; }
 constexpr int b15(Rgb15 c) { return c & 31; }
 constexpr Rgb15 widen(Rgb12 c) { return rgb15(gun4to5((c >> 8) & 15), gun4to5((c >> 4) & 15), gun4to5(c & 15)); }
 
+// The pixels of a frame or a picture, laid out for the largest size, on the heap (a chip holds seven: too many for a
+// stack, as the tests keep several chips at once). Indexed and filled as the std::array they were.
+template <class T> struct Pixels {
+  std::vector<T> v = std::vector<T>(size_t(MAX_PIXELS), T(0));
+  T &operator[](size_t i) { return v[i]; }
+  const T &operator[](size_t i) const { return v[i]; }
+  void fill(T x) { std::fill(v.begin(), v.end(), x); }
+  typename std::vector<T>::iterator begin() { return v.begin(); }
+  typename std::vector<T>::iterator end() { return v.end(); }
+  typename std::vector<T>::const_iterator begin() const { return v.begin(); }
+  typename std::vector<T>::const_iterator end() const { return v.end(); }
+  size_t size() const { return v.size(); }
+  T *data() { return v.data(); }
+  const T *data() const { return v.data(); }
+  bool operator==(const Pixels &o) const { return v == o.v; }
+  bool operator!=(const Pixels &o) const { return v != o.v; }
+};
+
 // ---- a frame: indexed pixels and their palette ---------------------------------------------------------------------
 struct Frame {
-  std::array<uint8_t, PIXELS> px{};
+  Pixels<uint8_t> px;
   std::array<Rgb12, 256> pal{};
   uint8_t at(int x, int y) const { return px[size_t(y * W + x)]; }
 };
 
 // The mixed picture: 15-bit RGB, one word a pixel.
 struct Picture {
-  std::array<Rgb15, PIXELS> px{};
-  uint32_t checksum() const;  // FNV-1a over the pixels
+  Pixels<Rgb15> px;
+  uint32_t checksum() const;  // (over the picture's PIXELS)  // FNV-1a over the pixels
 };
 
 // ---- blends (43.2) ------------------------------------------------------------------------------------------------
@@ -89,7 +115,7 @@ int wipeRamp(int id, int x, int y);
 // ---- clips (43.8): frames of indexed pixels with one palette, loaded into the chip's clip memory -------------------
 struct Clip {
   std::array<Rgb12, 256> pal{};
-  std::vector<std::vector<uint8_t>> frames;  // each PIXELS long
+  std::vector<std::vector<uint8_t>> frames;  // each CLIP_PIXELS long
 };
 constexpr int CLIP_SLOTS = 8;
 constexpr int CLIP_FRAMES = 64;  // the most a clip holds (4 MB of clip memory: a card's, not video RAM)
@@ -165,7 +191,7 @@ struct Title {        // the karaoke lines (43.8): the one sung, the next; how f
   bool on() const { return !line1.empty() || !line2.empty() || dots > 0 || !bars.empty(); }
 };
 void titleDraw(const Title &title, Picture &pic);  // (Type.cpp)
-// The crawl (43.12, the cable channel): a band along the bottom (lines 186 to 199) where a line of the chip's 5x7
+// The crawl (43.12, the cable channel): a band along the bottom (its last 14 lines) where a line of the chip's 5x7
 // letters runs right to left, over and over, as the information channels ran it. The text moves `speed` sixteenths of
 // a pixel a frame period from the frame it was set; between the band's two rules, in the band's colour.
 struct Crawl {
@@ -174,7 +200,8 @@ struct Crawl {
   int start = 0;         // the frame period the text was set
   Rgb12 bg = 0x018, fg = 0xFF0;
   bool on() const { return !text.empty(); }
-  static constexpr int Y0 = 186, Y1 = H;
+  static int y0() { return H - 14; }
+  static int y1() { return H; }
 };
 void crawlDraw(const Crawl &crawl, int t, Picture &pic);  // (Type.cpp)
 

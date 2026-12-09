@@ -3,6 +3,7 @@
 #include "../src/vse88/Vse88.h"
 
 #include <cstdio>
+#include <memory>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -479,7 +480,7 @@ static void crawl() {
   c.crawl.text = "COMMUNITY NOTICES", c.crawl.speed = 32;
   auto fgAt = [&](int t, int &minX) {
     Picture p; c.render(t, p); int n = 0; minX = W;
-    for (int y = Crawl::Y0 + 1; y < Crawl::Y1; ++y) for (int x = 0; x < W; ++x) if (p.px[size_t(y * W + x)] == widen(c.crawl.fg)) ++n, minX = std::min(minX, x);
+    for (int y = Crawl::y0() + 1; y < Crawl::y1(); ++y) for (int x = 0; x < W; ++x) if (p.px[size_t(y * W + x)] == widen(c.crawl.fg)) ++n, minX = std::min(minX, x);
     return n;
   };
   int x0 = 0, x1 = 0, x2 = 0;
@@ -492,9 +493,9 @@ static void crawl() {
   CHECK(xr == x1, "round again once it has gone by: %d %d", x1, xr);
   Picture p; c.render(60, p);
   bool aboveSame = true;
-  for (int i = 0; i < Crawl::Y0 * W; ++i) aboveSame = aboveSame && p.px[size_t(i)] == before.px[size_t(i)];
+  for (int i = 0; i < Crawl::y0() * W; ++i) aboveSame = aboveSame && p.px[size_t(i)] == before.px[size_t(i)];
   CHECK(aboveSame, "nothing above the band touched");
-  CHECK(c.frameCost() >= 2u * (Crawl::Y1 - Crawl::Y0) * W, "the band costs");
+  CHECK(c.frameCost() >= 2u * (Crawl::y1() - Crawl::y0()) * W, "the band costs");
   c.crawl.text.clear();
   Picture off; c.render(60, off);
   CHECK(off.checksum() == before.checksum(), "no text: no band");
@@ -508,7 +509,7 @@ static void cart() {
     words("Stellate/88", 3, 64, 10, f, -1, CART_FIRST + k, 3);
     words("Stellate/88", 3, 64, 10, sans, -1, 0, 3);
     int lit = 0;
-    for (uint8_t v : f.px) lit += v >= 64, all = (all ^ v) * 16777619u;
+    for (int i = 0; i < PIXELS; ++i) { uint8_t v = f.px[size_t(i)]; lit += v >= 64, all = (all ^ v) * 16777619u; }  // (the picture's pixels: the frame is laid out for WIDE)
     CHECK(lit > 1500 && f.px != sans.px, "cartridge face %d draws, not as SANS: %d", k, lit);
   }
   const uint32_t CART_GOLDEN = 0x40d34088u;
@@ -599,6 +600,31 @@ static void vram() {
   CHECK(Chip::vramUsed() <= VRAM_BYTES, "video RAM: %u of %u", Chip::vramUsed(), VRAM_BYTES);
 }
 
+// WIDE (43.16): 384 x 216; every source drawn at it, a clip filled to it, the title and the crawl at its foot, STUTTER
+// off (its buffer the picture's), within the video RAM; and back to 320 x 200 with every golden as it was
+static void wide() {
+  uint32_t before = broadcastRun();
+  setWide(true);
+  CHECK(W == 384 && H == 216 && PIXELS == 384 * 216, "WIDE: 384 x 216");
+  CHECK(Chip::vramUsed() <= VRAM_BYTES, "WIDE fits the video RAM: %u of %u", Chip::vramUsed(), VRAM_BYTES);
+  auto cp = std::make_unique<Chip>(30);  // (on the heap: a WIDE chip is too big for the stack beside another)
+  Chip &c = *cp;
+  for (int g = 0; g < GENS; ++g) {
+    c.ch[0].gen = Gen(g); c.ch[0].fader = 255; c.ch[0].text = "WIDE/SCREEN"; c.ch[0].clip = 0;
+    if (g == int(Gen::CLIP)) { c.clips[0].frames.assign(1, std::vector<uint8_t>(size_t(CLIP_PIXELS), 1)); c.clips[0].pal[1] = 0xF00; }
+    c.tick();
+    int lit = 0, right = 0;
+    for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) if (c.picture().px[size_t(y * W + x)]) { ++lit; if (x >= 320) ++right; }
+    if (g != int(Gen::WORDS)) CHECK(lit > 0, "WIDE: source %d draws", g);
+    if (g == int(Gen::BARS) || g == int(Gen::PLASMA) || g == int(Gen::NOISE) || g == int(Gen::CLIP)) CHECK(right > 0, "WIDE: source %d reaches past x 320", g);
+  }
+  c.crawl.text = "WIDE"; c.title.line1 = "SING"; c.master.echo = 4; c.tick();
+  CHECK(c.picture().px[size_t((H - 1) * W + 5)] != 0, "WIDE: the crawl at its foot");
+  setWide(false);
+  CHECK(W == 320 && H == 200, "back to 320 x 200");
+  CHECK(broadcastRun() == before, "and every frame as it was");
+}
+
 int main() {
   blends();
   envelope();
@@ -616,6 +642,7 @@ int main() {
   level();
   determinism();
   vram();
+  wide();
   if (fails) {
     std::printf("vse88: %d failures\n", fails);
     return EXIT_FAILURE;

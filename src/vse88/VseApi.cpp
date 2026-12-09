@@ -16,7 +16,7 @@
 
 namespace {
 std::unique_ptr<vse88::Chip> chip;
-uint8_t rgba[vse88::PIXELS * 4];
+uint8_t rgba[vse88::MAX_PIXELS * 4];
 vse88::Chip &the() {
   if (!chip) chip = std::make_unique<vse88::Chip>(30);
   return *chip;
@@ -38,6 +38,10 @@ char text[256];  // the screen writes a string here (vse_buf), then names what i
 }
 
 VSE_API void vse_init(int fps) { chip = std::make_unique<vse88::Chip>(fps); }
+// the picture's size (43.16): 0 320 x 200, 1 WIDE 384 x 216; a new chip after (as vse_init), the clips kept by the screen
+VSE_API void vse_size(int wide) { vse88::setWide(wide != 0); }
+VSE_API int vse_w() { return vse88::W; }
+VSE_API int vse_h() { return vse88::H; }
 
 VSE_API void vse_set(int ch, int param, int v) {
   if (ch < 0 || ch >= vse88::CHANNELS) return;
@@ -122,12 +126,12 @@ VSE_API void vse_crawl(int n, int speed, int bg, int fg) {
 // TYPE CARTRIDGE 1 in (1) or out (0) of the card's slot (43.13)
 VSE_API void vse_cart(int on) { the().cart = on != 0; }
 
-// Clip memory: slot's frames made (each PIXELS bytes) and its palette (256 12-bit words), for the screen to fill.
+// Clip memory: slot's frames made (each CLIP_PIXELS bytes, 320 x 200) and its palette (256 12-bit words), for the screen to fill.
 VSE_API int vse_clip_alloc(int slot, int frames) {
   if (slot < 0 || slot >= vse88::CLIP_SLOTS) return 0;
   frames = frames < 0 ? 0 : frames > vse88::CLIP_FRAMES ? vse88::CLIP_FRAMES : frames;
   vse88::Clip &k = the().clips[size_t(slot)];
-  k.frames.assign(size_t(frames), std::vector<uint8_t>(size_t(vse88::PIXELS), 0));
+  k.frames.assign(size_t(frames), std::vector<uint8_t>(size_t(vse88::CLIP_PIXELS), 0));
   k.pal.fill(0);
   return frames;
 }

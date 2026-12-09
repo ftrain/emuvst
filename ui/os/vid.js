@@ -41,7 +41,8 @@ const PULSE_BEATS = [0, 4, 2, 1];
 vid.PULSE_HZ = 3; vid.PULSE_MAX = 64;
 // the picture on the screen (SETUP): SHARP (each pixel square), SOFT (smoothed) or TV (smoothed, its lines shown)
 vid.SCREENS = ['SHARP', 'SOFT', 'TV'];
-vid.W = 320; vid.H = 200;
+vid.W = 320; vid.H = 200; // the picture: 320 x 200, or WIDE 384 x 216 (43.16; set from the chip as it starts)
+vid.CW = 320; vid.CH = 200; // a clip's frames: 320 x 200 whatever the picture's size (the chip fills WIDE with them)
 vid.CLIP_SLOTS = 8; vid.CLIP_FRAMES = 64; vid.CLIP_RAM = 4096 * 1024; // the clip memory: a card's 4 MB, not video RAM
 vid.MAX_CUES = 18;
 // a channel as a new song has it: channel 1 a PLASMA at full, the others ready and faded down
@@ -247,7 +248,7 @@ vid.ui = () => U.vid || (U.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, ful
 // black, so a clip keys on black), every colour to the nearest; each frame (count, index) pairs, base64.
 vid.clipFromRGBA = (name, frames) => {
   frames = frames.slice(0, vid.CLIP_FRAMES);
-  const N = vid.W * vid.H, count = new Uint32Array(4096);
+  const N = vid.CW * vid.CH, count = new Uint32Array(4096);
   const c12 = (px, i) => ((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4);
   for (const f of frames) for (let i = 0; i < N; ++i) count[c12(f, i * 4)]++;
   const used = []; for (let c = 1; c < 4096; ++c) if (count[c]) used.push(c);
@@ -276,7 +277,7 @@ vid.clipFromRGBA = (name, frames) => {
 // a clip's frames back as indexed pixels (null: not a clip)
 vid.clipFrames = clip => {
   if (!clip || !clip.data) return null;
-  const b = P64.fromB64(clip.data), N = vid.W * vid.H, frames = [];
+  const b = P64.fromB64(clip.data), N = vid.CW * vid.CH, frames = [];
   let at = 0;
   for (let f = 0; f < clip.n; ++f) {
     const px = new Uint8Array(N); let i = 0;
@@ -288,7 +289,7 @@ vid.clipFrames = clip => {
 // TEST CARD: colour bars over a grey ramp and a checker, eight frames with a white line sweeping across (made once)
 let card = null;
 vid.testCard = () => card || (card = vid.clipFromRGBA('TEST CARD', [0, 1, 2, 3, 4, 5, 6, 7].map(f => {
-  const W = vid.W, H = vid.H, px = new Uint8ClampedArray(W * H * 4), BARS = [[255, 255, 255], [255, 255, 0], [0, 255, 255], [0, 255, 0], [255, 0, 255], [255, 0, 0], [0, 0, 255]];
+  const W = vid.CW, H = vid.CH, px = new Uint8ClampedArray(W * H * 4), BARS = [[255, 255, 255], [255, 255, 0], [0, 255, 255], [0, 255, 0], [255, 0, 255], [255, 0, 0], [0, 0, 255]];
   for (let y = 0; y < H; ++y) for (let x = 0; x < W; ++x) {
     const c = y < 130 ? BARS[Math.floor(x * 7 / W)] : y < 160 ? [x * 255 / (W - 1), x * 255 / (W - 1), x * 255 / (W - 1)] : ((x >> 4) + (y >> 4)) & 1 ? [255, 255, 255] : [16, 16, 16];
     const line = Math.abs(x - (f * W / 8 + 20)) < 3, i = (y * W + x) * 4;
@@ -296,7 +297,7 @@ vid.testCard = () => card || (card = vid.clipFromRGBA('TEST CARD', [0, 1, 2, 3, 
   }
   return px;
 })));
-vid.clipBytes = s => vid.clips(s).reduce((n, c) => n + (c ? c.n * vid.W * vid.H : 0), 0);
+vid.clipBytes = s => vid.clips(s).reduce((n, c) => n + (c ? c.n * vid.CW * vid.CH : 0), 0);
 // a file in a clip slot: a picture (a still) or a film (its first frames, 12 a second); the song's clips in one undo step
 vid.importFile = async slot => {
   const K = window.S88K;
@@ -309,7 +310,7 @@ vid.importFile = async slot => {
 };
 vid.putClip = (slot, name, frames) => {
   const K = window.S88K, clip = vid.clipFromRGBA(name, frames), s = M.song;
-  if (vid.clipBytes(s) - ((vid.clips(s)[slot] || { n: 0 }).n * vid.W * vid.H) + clip.n * vid.W * vid.H > vid.CLIP_RAM) return K && K.say('The clip memory is full');
+  if (vid.clipBytes(s) - ((vid.clips(s)[slot] || { n: 0 }).n * vid.CW * vid.CH) + clip.n * vid.CW * vid.CH > vid.CLIP_RAM) return K && K.say('The clip memory is full');
   window.S88Doc.dispatch(vid.clipOps(s, slot, clip), { label: 'IMPORT CLIP' });
   if (K) K.say('Clip ' + (slot + 1) + ': ' + clip.name + ', ' + clip.n + (clip.n === 1 ? ' frame' : ' frames'));
   return clip;
@@ -339,14 +340,14 @@ vid.libEdit = (id, key, value) => {
 vid.clipInfo = c => [c.title, c.year, c.licence, c.source].filter(Boolean).join(' · ');
 // the frames that fit: what's free in the clip memory (the slot's own clip given back), as one of LIB_FRAMES
 vid.libFit = (s, slot) => {
-  const free = vid.CLIP_RAM - vid.clipBytes(s) + ((vid.clips(s)[slot] || { n: 0 }).n * vid.W * vid.H), f = Math.floor(free / (vid.W * vid.H));
+  const free = vid.CLIP_RAM - vid.clipBytes(s) + ((vid.clips(s)[slot] || { n: 0 }).n * vid.CW * vid.CH), f = Math.floor(free / (vid.CW * vid.CH));
   let n = 0; for (const k of vid.LIB_FRAMES) if (k <= f) n = k; return n;
 };
 // the frames a film brings into a slot: as picked (FRAMES), cut to what fits
 vid.libCount = (s, slot) => { const fit = vid.libFit(s, slot), want = vid.LIB_FRAMES[(vid.ui().libN | 0) - 1]; return want ? (want <= fit ? want : 0) : fit; };
 // a library clip's grid (RGBA, 8 x 8 frames of fw x fh) to n frames of 320 x 200, each pixel doubled
 vid.libFrames = (grid, n, fw = 160, fh = 100) => {
-  const out = [], W = vid.W, H = vid.H, gw = fw * 8;
+  const out = [], W = vid.CW, H = vid.CH, gw = fw * 8;
   for (let k = 0; k < n; ++k) {
     const f = Math.floor(k * 64 / n), ox = (f % 8) * fw, oy = Math.floor(f / 8) * fh, px = new Uint8ClampedArray(W * H * 4);
     for (let y = 0; y < H; ++y) { const sy = oy + Math.floor(y * fh / H); for (let x = 0; x < W; ++x) { const si = (sy * gw + ox + Math.floor(x * fw / W)) * 4, di = (y * W + x) * 4; px[di] = grid[si]; px[di + 1] = grid[si + 1]; px[di + 2] = grid[si + 2]; px[di + 3] = 255; } }
@@ -379,14 +380,14 @@ vid.decode = f => new Promise((resolve, reject) => {
   const G = window.S88G, bytes = P64.fromB64(f.base64), film = /\.(mp4|webm|mov)$/i.test(f.name);
   const url = URL.createObjectURL(new Blob([bytes], { type: film ? 'video/' + (/\.mov$/i.test(f.name) ? 'quicktime' : f.name.split('.').pop().toLowerCase()) : 'image/' + f.name.split('.').pop().toLowerCase().replace('jpg', 'jpeg') }));
   const done = (v, e) => { URL.revokeObjectURL(url); if (e) reject(e); else resolve(v); };
-  if (!film) { const img = new Image(); img.onload = () => done([G.rgbaOf(img, vid.W, vid.H)].filter(Boolean)); img.onerror = () => done(null, new Error('not a picture')); img.src = url; return; }
+  if (!film) { const img = new Image(); img.onload = () => done([G.rgbaOf(img, vid.CW, vid.CH)].filter(Boolean)); img.onerror = () => done(null, new Error('not a picture')); img.src = url; return; }
   const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = url;
   v.onerror = () => done(null, new Error('not a film'));
   v.onloadeddata = async () => {
     const n = Math.max(1, Math.min(vid.CLIP_FRAMES, Math.floor((v.duration || 0) * 12))), out = [];
     for (let k = 0; k < n; ++k) {
       await new Promise(r => { v.onseeked = r; v.currentTime = k / 12; });
-      const px = G.rgbaOf(v, vid.W, vid.H); if (px) out.push(new Uint8ClampedArray(px));
+      const px = G.rgbaOf(v, vid.CW, vid.CH); if (px) out.push(new Uint8ClampedArray(px));
     }
     done(out);
   };
@@ -445,7 +446,7 @@ const P = { GEN: 0, SEED: 1, SPEED: 2, FADER: 3, BLEND: 4, MUTE: 5, SOLO: 6, ENV
   LEVEL: 15, WIPE: 16, WIPE_POS: 17, CLIP: 18, LOOP_A: 19, LOOP_B: 20, PINGPONG: 21,
   WIPE_SOFT: 22, WIPE_BORDER: 23, WIPE_BCOL: 24, WIPE_REV: 25, FONT: 26, LOOK: 27, K0: 28 };
 const MS = { TRAILS: 0, ECHO: 1, ECHO_MIX: 2, STROBE: 3, SCAN: 4, PULSE: 5 };
-let mod = null, loading = null, fpsNow = 0, t0 = 0, ticks = 0, cvs = null, dirty = false;
+let mod = null, loading = null, fpsNow = 0, wideNow = -1, t0 = 0, ticks = 0, cvs = null, dirty = false;
 vid.state = 'OFF'; // OFF, LOADING, ON, NONE (no module here)
 vid.why = '';
 // a test (or the native machine) hands the factory in; a browser loads ui/vse88.js as a script
@@ -466,7 +467,7 @@ vid.load = () => {
   loading = script().then(() => {
     const f = got(); if (!f) throw new Error('the VSE-88 is not in this build');
     return f(vid.wasmBinary ? { wasmBinary: vid.wasmBinary, print() {}, printErr() {} } : { print() {}, printErr() {} });
-  }).then(m => { mod = m; vid.mod = m; vid.state = 'ON'; fpsNow = 0; }, e => { vid.state = 'NONE'; vid.why = String(e && e.message || e); loading = null; });
+  }).then(m => { mod = m; vid.mod = m; vid.state = 'ON'; fpsNow = 0; wideNow = -1; }, e => { vid.state = 'NONE'; vid.why = String(e && e.message || e); loading = null; });
   return loading;
 };
 vid.ready = () => !!mod;
@@ -691,7 +692,8 @@ vid.step = (n = 1) => {
   if (!mod) return 0;
   const s = M.song;
   let fps = vid.of(s).fps === 25 ? 25 : 30;
-  if (fps !== fpsNow) { mod._vse_init(fps); fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; crawlNow = null; cartNow = -1; clipsKey = null; }
+  const wide = vid.of(M.song).wide ? 1 : 0;
+  if (fps !== fpsNow || wide !== wideNow) { if (mod._vse_size) { mod._vse_size(wide); vid.W = mod._vse_w(); vid.H = mod._vse_h(); } wideNow = wide; cvs = null; mod._vse_init(fps); fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; crawlNow = null; cartNow = -1; clipsKey = null; }
   let drew = 0;
   for (let i = 0; i < n; ++i) { push(s); followNotes(s); drew += mod._vse_tick(); }
   if (drew) dirty = true;

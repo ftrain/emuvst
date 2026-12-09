@@ -177,7 +177,7 @@ function build(M) {
   // a clip (43.8): up to 64 frames at 320 x 200, a palette of 256 (12-bit), the frames run-length coded in base64
   S.vidClip = obj({ name: str(24, 'CLIP'), n: int(1, 64, 1), pal: arr(int(0, 4095, 0), 256, 256), data: str(4000000, ''),
     note: str(200, ''), url: str(200, ''), info: str(200, '') }); // (43.16: what the clip is, where it came from)
-  S.video = obj({ fps: oneOf([30, 25], 30), channels: arr(S.vidChannel, 4, 4), master: nul(S.vidMaster), cues: arr(S.vidCue, 0, 18), clips: arr(nul(S.vidClip), 0, 8),
+  S.video = obj({ fps: oneOf([30, 25], 30), wide: bit(0), channels: arr(S.vidChannel, 4, 4), master: nul(S.vidMaster), cues: arr(S.vidCue, 0, 18), clips: arr(nul(S.vidClip), 0, 8),
     kara: nul(obj({ on: bit(0), t: int(-1, 15, -1), bars: bit(1) })) }); // karaoke: the lines of the track that sings, over the picture
   S.song = obj({
     v: int(1, 4, 4), name: str(24, 'UNTITLED'), id: str(64, ''), bpm: num(20, 300, 120), swing: num(50, 75, 50), swingDiv: oneOf([8, 16], 16), key: int(0, 11, 0),

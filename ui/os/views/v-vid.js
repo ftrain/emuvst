@@ -99,6 +99,8 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
     get: (c, a) => vid.fromOf(c.s, a.ch | 0) + 1, gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => vid.fromOps(c.s, a.ch | 0, (a.value | 0) - 1) },
   { id: 'vid.fps', args: { value: 'int' }, label: 'FRAME RATE', noIcon: 'a choice', tip: 'The chip\'s frame rate. 25 in Europe, with more cycles a frame',
     get: c => vid.of(c.s).fps === 25 ? 1 : 0, gen: (c, r) => ({ value: rnd(r, 2) }), run: (c, a) => vid.fpsOps(c.s, vid.FPS[(a.value | 0) ? 1 : 0]) },
+  { id: 'vid.wide', args: { value: 'int' }, label: 'PICTURE SIZE', noIcon: 'a choice', tip: '320 by 200, or WIDE 384 by 216. WIDE takes STUTTER\'s memory',
+    get: c => vid.of(c.s).wide ? 1 : 0, gen: (c, r) => ({ value: rnd(r, 2) }), run: (c, a) => vid.setOps(c.s, ['wide'], (a.value | 0) ? 1 : 0) },
   { id: 'vid.sel', args: { ch: 'int' }, label: 'A CHANNEL', noIcon: 'its strip', tip: (c, a) => 'Show the channel\'s card' + nth(a), on: (c, a) => vid.ui().sel === (a.ch | 0), gen: chGen, run: (c, a) => { vid.ui().sel = K.clamp(a.ch | 0, 0, 3); } },
   { id: 'vid.view', args: { value: 'int' }, label: 'VID VIEW', noIcon: 'a choice', tip: (c, a) => a.value != null ? 'Show ' + vid.VIEWS[K.clamp(a.value | 0, 0, NV - 1)] : 'What the right side shows',
     get: () => vid.ui().view | 0, gen: (c, r) => ({ value: rnd(r, NV) }), run: (c, a) => { vid.ui().view = K.clamp(a.value | 0, 0, NV - 1); } },
@@ -195,7 +197,7 @@ function draw(r) {
   vid.pump(K.now());
   if (V.channel && V.channel.grab) V.channel.grab();
   // ---- the picture, twice its size
-  const px = c.x + 8, py = c.y + 2, pw = vid.W * 2, ph = vid.H * 2;
+  const px = c.x + 8, py = c.y + 2, pw = 640, ph = Math.round(640 * vid.H / vid.W); // (twice 320 x 200; WIDE in the same width)
   G.fill(px - 2, py - 2, pw + 4, ph + 4, 'black');
   picture(px, py, pw, ph);
   K.region(px, py, pw, ph, { id: 'vid.pic', cmd: 'vid.sel', args: { ch: ui.sel }, tip: 'The picture, 320 by 200, its four channels mixed' });
@@ -363,13 +365,15 @@ function source(x, y, w, h, s) {
 function setup(x, y, w, h, s) {
   panel(x, y, w, 178, 'SETUP');
   const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 8), m = vid.master(s);
-  K.seg('vid.fps', x + 8, y + 26, w - 16, 18, Object.assign(bind('vid.fps', {}), { opts: ['30 FPS', '25 FPS'] }));
+  K.seg('vid.fps', cs[0][0], y + 26, cs[0][1], 18, Object.assign(bind('vid.fps', {}), { opts: ['30 FPS', '25 FPS'] }));
+  K.seg('vid.wide', cs[1][0], y + 26, cs[1][1], 18, Object.assign(bind('vid.wide', {}), { opts: ['320x200', 'WIDE'] }));
   K.seg('vid.screen', x + 8, y + 48, w - 16, 18, Object.assign(bind('vid.screen', {}), { opts: vid.SCREENS }));
   K.pick('vid.pulse', cs[0][0], y + 72, cs[0][1], 18, bind('vid.pulse', {}, { label: 'PULSE', lw: 46, opts: vid.PULSES }));
   K.bar('vid.depth', cs[1][0], y + 72, cs[1][1], 18, Object.assign(bind('vid.depth', {}), { label: 'DEPTH', set: K.onChange(bind('vid.depth', {})), col: 'amber', disabled: !m.pulse }));
   K.bar('vid.trails', x + 8, y + 96, w - 16, 18, Object.assign(bind('vid.trails', {}), { label: 'SMEAR', set: K.onChange(bind('vid.trails', {})), col: 'amber' }));
-  K.field('vid.echo', cs[0][0], y + 120, cs[0][1], 18, bind('vid.echo', {}, { label: 'STUTTER', lw: 62 }));
-  K.bar('vid.echoMix', cs[1][0], y + 120, cs[1][1], 18, Object.assign(bind('vid.echoMix', {}), { label: 'MIX', set: K.onChange(bind('vid.echoMix', {})), col: 'amber', disabled: !m.echo }));
+  const wide = !!vid.of(s).wide; // (WIDE: STUTTER's buffer is the picture's)
+  K.field('vid.echo', cs[0][0], y + 120, cs[0][1], 18, bind('vid.echo', {}, Object.assign({ label: 'STUTTER', lw: 62 }, wide ? { disabled: true } : {})));
+  K.bar('vid.echoMix', cs[1][0], y + 120, cs[1][1], 18, Object.assign(bind('vid.echoMix', {}), { label: 'MIX', set: K.onChange(bind('vid.echoMix', {})), col: 'amber', disabled: !m.echo || wide }));
   K.bar('vid.scan', x + 8, y + 144, w - 16, 18, Object.assign(bind('vid.scan', {}), { label: 'SCANLINES', set: K.onChange(bind('vid.scan', {})), col: 'amber' }));
   // the cartridge slot: the slot drawn, the cart in it or out beside it; its faces, when in
   const cy = y + 186, ch = 104, inn = vid.cartIn(), miss = vid.cartMissing(s);

@@ -556,7 +556,7 @@ void titleDraw(const Title &tl, Picture &pic) {
   // the pitch bars: a dark band over the picture; the notes as bars by pitch across a window of two bars, now a
   // quarter of the way in; what has passed gold, what is coming blue, the note under the line lit
   if (!tl.bars.empty()) {
-    const int y0 = 98, y1 = 134, x0 = 8, xw = W - 16, span = 32 * 16, back = 8 * 16;
+    const int y0 = 98 + (H - 200), y1 = 134 + (H - 200), x0 = 8, xw = W - 16, span = 32 * 16, back = 8 * 16;
     int lo = 127, hi = 0;
     for (auto &b : tl.bars) lo = std::min(lo, b.note), hi = std::max(hi, b.note);
     if (hi - lo < 12) { int m = (hi + lo) / 2; lo = m - 6, hi = m + 6; }
@@ -578,10 +578,10 @@ void titleDraw(const Title &tl, Picture &pic) {
     }
     for (int y = y0; y < y1; ++y) pic.px[size_t(y * W + nowX)] = rgb15(31, 31, 31);
   }
-  draw(tl.line1, 168, 15, true);
-  draw(tl.line2, 191, 11, false);
+  draw(tl.line1, H - 32, 15, true);
+  draw(tl.line2, H - 9, 11, false);
   for (int k = 0; k < (tl.dots > 4 ? 4 : tl.dots); ++k) {
-    int x = W / 2 - 18 + k * 10, y = 140;
+    int x = W / 2 - 18 + k * 10, y = 140 + (H - 200);
     for (int yy = -1; yy < 5; ++yy)
       for (int xx = -1; xx < 5; ++xx)
         pic.px[size_t((y + yy) * W + x + xx)] = (yy < 0 || yy > 3 || xx < 0 || xx > 3) ? 0 : rgb15(31, 22, 0);
@@ -592,10 +592,11 @@ void titleDraw(const Title &tl, Picture &pic) {
 // black shadow, at x = W - how far it has come, wrapped round once it has gone by (the text, then a gap of 40 px).
 void crawlDraw(const Crawl &cr, int t, Picture &pic) {
   const Rgb15 bg = widen(cr.bg), fg = widen(cr.fg), shadow = rgb15(0, 0, 0);
-  for (int y = Crawl::Y0; y < Crawl::Y1; ++y)
-    for (int x = 0; x < W; ++x) pic.px[size_t(y * W + x)] = y == Crawl::Y0 ? fg : bg;
+  const int Y0 = Crawl::y0(), Y1 = Crawl::y1();
+  for (int y = Y0; y < Y1; ++y)
+    for (int x = 0; x < W; ++x) pic.px[size_t(y * W + x)] = y == Y0 ? fg : bg;
   const int len = int(cr.text.size()) * 6 + 40, run = W + len;
-  const int moved = (t - cr.start) * cr.speed / 16, x0 = W - ((moved % run) + run) % run, base = Crawl::Y0 + 3;
+  const int moved = (t - cr.start) * cr.speed / 16, x0 = W - ((moved % run) + run) % run, base = Y0 + 3;
   for (int i = 0; i < int(cr.text.size()); ++i) {
     int cx = x0 + i * 6;
     if (cx + 6 < 0 || cx >= W) continue;
@@ -604,7 +605,7 @@ void crawlDraw(const Crawl &cr, int t, Picture &pic) {
       for (int col = 0; col < 5; ++col) {
         if (!((bits >> (4 - col)) & 1)) continue;
         int X = cx + col, Y = base + row * 1 + row / 2;  // (7 rows drawn in 10 lines: every other row doubled)
-        auto put = [&](int xx, int yy, Rgb15 c, int h) { for (int k = 0; k < h; ++k) if (xx >= 0 && xx < W && yy + k > Crawl::Y0 && yy + k < Crawl::Y1) pic.px[size_t((yy + k) * W + xx)] = c; };
+        auto put = [&](int xx, int yy, Rgb15 c, int h) { for (int k = 0; k < h; ++k) if (xx >= 0 && xx < W && yy + k > Y0 && yy + k < Y1) pic.px[size_t((yy + k) * W + xx)] = c; };
         int h = (row & 1) ? 2 : 1;
         put(X + 1, Y + 1, shadow, h);
         put(X, Y, fg, h);
@@ -624,7 +625,7 @@ void clipLook(Frame &f, int t, const Knobs *k) {
   if (weave) {  // the whole frame up or down a little, a new place every other frame
     int dy = int(((uint32_t(t / 2) * 2246822519u) >> 27) % 9) - 4; dy = dy * weave / 255;
     if (dy > 0) { for (int y = H - 1; y >= dy; --y) std::copy_n(&f.px[size_t((y - dy) * W)], W, &f.px[size_t(y * W)]); std::fill_n(f.px.begin(), dy * W, uint8_t(0)); }
-    else if (dy < 0) { for (int y = 0; y < H + dy; ++y) std::copy_n(&f.px[size_t((y - dy) * W)], W, &f.px[size_t(y * W)]); std::fill(f.px.end() + dy * W, f.px.end(), uint8_t(0)); }
+    else if (dy < 0) { for (int y = 0; y < H + dy; ++y) std::copy_n(&f.px[size_t((y - dy) * W)], W, &f.px[size_t(y * W)]); std::fill(f.px.begin() + (PIXELS + dy * W), f.px.begin() + PIXELS, uint8_t(0)); }
   }
   if (mirror == 1 || mirror == 3) for (int y = 0; y < H; ++y) for (int x = W / 2; x < W; ++x) f.px[size_t(y * W + x)] = f.px[size_t(y * W + W - 1 - x)];
   if (mirror == 2 || mirror == 3) for (int y = H / 2; y < H; ++y) std::copy_n(&f.px[size_t((H - 1 - y) * W)], W, &f.px[size_t(y * W)]);

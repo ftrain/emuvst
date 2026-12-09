@@ -6,7 +6,8 @@ namespace vse88 {
 // ---- colour and blends --------------------------------------------------------------------------------------------
 uint32_t Picture::checksum() const {
   uint32_t h = 2166136261u;
-  for (Rgb15 c : px) {
+  for (int i = 0; i < PIXELS; ++i) {
+    Rgb15 c = px[size_t(i)];
     h = (h ^ (c & 0xFF)) * 16777619u;
     h = (h ^ (c >> 8)) * 16777619u;
   }
@@ -114,8 +115,8 @@ void testCard(Frame &f) {
   for (int y = 0; y < H; ++y)
     for (int x = 0; x < W; ++x) {
       int b = x * 7 / W, idx;
-      if (y < 134) idx = 1 + b;
-      else if (y < 150) idx = (b & 1) ? 11 : 1 + (6 - b);
+      if (y < H * 134 / 200) idx = 1 + b;
+      else if (y < H * 150 / 200) idx = (b & 1) ? 11 : 1 + (6 - b);
       else idx = x < W * 5 / 28 ? 8 : x < W * 10 / 28 ? 9 : x < W * 15 / 28 ? 10 : 11;
       f.px[size_t(y * W + x)] = uint8_t(idx);
     }
@@ -611,11 +612,11 @@ uint32_t Chip::frameCost() const {
   }
   // the master: a cycle a pixel for each of TRAILS and FRAME ECHO, half for the scanlines, the title's band of lines
   if (master.trails > 0) cost += PIXELS;
-  if (master.echo > 0) cost += PIXELS;
+  if (master.echo > 0 && !isWide()) cost += PIXELS;  // (WIDE: no STUTTER, its buffer the picture's)
   if (master.scan > 0) cost += PIXELS / 2;
   if (title.on()) cost += 2 * 20 * W;
   if (!title.bars.empty()) cost += 2 * 36 * W;  // the pitch bars' band
-  if (crawl.on()) cost += 2 * (Crawl::Y1 - Crawl::Y0) * W;  // the crawl's band
+  if (crawl.on()) cost += 2 * (Crawl::y1() - Crawl::y0()) * W;  // the crawl's band
   return cost;
 }
 
@@ -660,7 +661,9 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
         int q = (p - b) % (c.pingpong ? 2 * len : len);
         idx = c.pingpong ? (q < len ? b - 1 - q : a + (q - len)) : a + q;
       }
-      std::copy(k.frames[size_t(idx)].begin(), k.frames[size_t(idx)].end(), c.frame.px.begin());
+      const auto &src = k.frames[size_t(idx)];
+      if (!isWide()) std::copy(src.begin(), src.end(), c.frame.px.begin());
+      else for (int y = 0; y < H; ++y) { const uint8_t *row = &src[size_t((y * CLIP_H / H) * CLIP_W)]; for (int x = 0; x < W; ++x) c.frame.px[size_t(y * W + x)] = row[x * CLIP_W / W]; }  // (WIDE: the clip filled to it)
       c.frame.pal = k.pal;
       clipLook(c.frame, t, &c.knob);
     }
@@ -671,7 +674,7 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
   std::array<Rgb15, 256> lut;
   for (int k = 0; k < 256; ++k) lut[size_t(k)] = widen(c.frame.pal[size_t(k)]);
   int op = c.opacity();
-  std::array<int16_t, W> col;
+  std::array<int16_t, MAX_W> col;
   for (int sx = 0; sx < W; ++sx) col[size_t(sx)] = int16_t(frameCoord(sx, W, c.x, zoomOf(c)));
   // (KEY-OVER keys colour 0 out; the generators drawn on black leave their black out whatever the blend)
   bool keyed = c.blend == Blend::KEY || c.gen == Gen::STARS || c.gen == Gen::CUBE || c.gen == Gen::WORDS ||
@@ -726,7 +729,7 @@ void Chip::drawMaster(int t, Picture &pic) {
     }
   }
   prev_ = pic;
-  if (m.echo > 0) {  // a frame held every `echo` periods, added back
+  if (m.echo > 0 && !isWide()) {  // a frame held every `echo` periods, added back (WIDE: its buffer is the picture's)
     if (t % m.echo == 0) held_ = pic;
     for (int i = 0; i < PIXELS; ++i) {
       Rgb15 n = pic.px[size_t(i)], o = held_.px[size_t(i)];
@@ -781,7 +784,7 @@ void Chip::noteOff(int i, int pitch) {
 
 uint32_t Chip::vramUsed() {
   uint32_t channels = CHANNELS * uint32_t(PIXELS);   // 8 bits a pixel
-  uint32_t master = 2 * uint32_t(PIXELS);            // TRAILS and FRAME ECHO, 8 bits through the fixed master palette
+  uint32_t master = (isWide() ? 1 : 2) * uint32_t(PIXELS);  // TRAILS and FRAME ECHO, 8 bits through the fixed master palette (WIDE: TRAILS only)
   uint32_t title = 640 * 400 / 4 + 80 * 50;          // the interlaced title layer, 2 bits a pixel, a colour cell a letter
   uint32_t palettes = (CHANNELS + 1) * 256 * 2;      // the channels' and the master's
   uint32_t tables = 256 + 256 * 2 + 32 * 1024;       // sine, square roots, the wipe generator's line buffers
