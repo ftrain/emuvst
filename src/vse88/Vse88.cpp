@@ -216,16 +216,26 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const 
     }
     case Gen::CYCLE: {
       // Rings about the centre; the field stands still and the palette rotates (the chip draws it once).
+      // Its page (43.16): RINGS (how many), SHAPE (RINGS, SPIRAL, DIAMOND, SQUARE, WAVES), PALETTE, DRIFT (the centre
+      // wandering) and BANDS (the colours in hard steps). 0 its own.
       Pal base;
-      smoothPalette(seed, base);
-      int rot = (tt + hue) & 255;
-      for (int i = 0; i < 256; ++i) f.pal[size_t(i)] = base[size_t((i + rot) & 255)];
+      if (kn(k, 2)) namedPalette(kn(k, 2), base); else smoothPalette(seed, base);
+      int rot = (tt + hue) & 255, bands = kn(k, 4) ? clampI(kn(k, 4), 2, 32) : 0;
+      for (int i = 0; i < 256; ++i) { int j = bands ? (i * bands / 256) * 256 / bands : i; f.pal[size_t(i)] = base[size_t((j + rot) & 255)]; }
       int ring = 2 + int(xorshift(s) % 4);
       if (pitched) ring = ring + oct < 1 ? 1 : ring + oct;
+      if (kn(k, 0)) ring = clampI(kn(k, 0), 1, 16);
+      int shape = kn(k, 1), drift = kn(k, 3);
+      int cx = W / 2 + (drift ? sin8(t * 2) * drift * 80 / (127 * 255) : 0), cy = H / 2 + (drift ? sin8(t * 3 + 64) * drift * 50 / (127 * 255) : 0);
       for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
-          int dx = x - W / 2, dy = y - H / 2;
-          int r = isqrt(dx * dx + dy * dy);
+          int dx = x - cx, dy = y - cy, r;
+          if (shape == 1) { int ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, o8 = ax >= ay ? (ax ? 32 * ay / ax : 0) : 64 - 32 * ax / (ay ? ay : 1);
+                            int ang = dx >= 0 ? (dy < 0 ? 64 - o8 : 64 + o8) : (dy >= 0 ? 192 - o8 : 192 + o8); r = isqrt(dx * dx + dy * dy) + ang / ring; }
+          else if (shape == 2) r = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+          else if (shape == 3) r = std::max(dx < 0 ? -dx : dx, dy < 0 ? -dy : dy);
+          else if (shape == 4) r = y + sin8(x * 2) / 6 + sin8(x * 5 / 2 + 80) / 10;
+          else r = isqrt(dx * dx + dy * dy);
           f.px[size_t(y * W + x)] = uint8_t((r * ring) & 255);
         }
       break;
@@ -289,6 +299,10 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const 
       int depthRate = 2 + (pitched ? (oct + 2 < 0 ? 0 : oct + 2) : 2);
       if (kn(k, 1)) depthRate = kn(k, 1) / 16;
       int count = kn(k, 0) ? kn(k, 0) * 4 : 400, warp = kn(k, 2), big = kn(k, 4) ? clampI(kn(k, 4), 1, 4) : 2;
+      if (kn(k, 5)) {  // JUMP (43.16): a note throws it into hyperspace, the streaks long and the stars fast, easing off over 24 frames
+        int age = kn(k, 7), left = age < 24 ? 24 - age : 0, boost = left * left * kn(k, 5) / (24 * 24);
+        warp = warp > boost ? warp : boost; depthRate += boost / 12;
+      }
       for (int n = 0; n < count; ++n) {
         int sx0 = int(xorshift(s) % 2048) - 1024, sy0 = int(xorshift(s) % 1280) - 640, z0 = int(xorshift(s) & 255);
         int z = 256 - ((z0 + tt * depthRate / 4) & 255);  // 256 far .. 1 near
@@ -410,7 +424,7 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const 
       break;
     }
     case Gen::GRID: case Gen::SWOOP: case Gen::GLOBE: case Gen::FLARE: case Gen::LASER:  // the line art (Type.cpp)
-      lineArt(g, seed, speed, t, f, note);
+      lineArt(g, seed, speed, t, f, note, k);
       break;
     case Gen::WORDS:  // (the channel's text: words(); with none, nothing)
     case Gen::CLIP:   // (the chip's clip memory: Chip::drawChannel)
@@ -629,7 +643,7 @@ void Chip::render(int t, Picture &pic) {
 
 void Chip::drawChannel(int i, int t, Picture &pic) {
   Channel &c = ch[size_t(i)];
-  if (c.gen == Gen::WORDS) words(c.text, c.seed, c.speed, t, c.frame, c.note, c.font >= CART_FIRST && !cart ? 0 : c.font, c.look);
+  if (c.gen == Gen::WORDS) words(c.text, c.seed, c.speed, t, c.frame, c.note, c.font >= CART_FIRST && !cart ? 0 : c.font, c.look, &c.knob);
   else if (c.gen == Gen::CLIP) {
     const Clip &k = clips[size_t(c.clip & (CLIP_SLOTS - 1))];
     int n = int(k.frames.size());
@@ -648,7 +662,11 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
       }
       std::copy(k.frames[size_t(idx)].begin(), k.frames[size_t(idx)].end(), c.frame.px.begin());
       c.frame.pal = k.pal;
+      clipLook(c.frame, t, &c.knob);
     }
+  } else if (c.gen == Gen::STARS && c.knob[5]) {  // (JUMP: the frames since its last note, in the eighth setting)
+    Knobs k = c.knob; k[7] = std::min(255, std::max(0, t - c.clipStart));
+    generate(c.gen, c.seed, c.speed, t, c.frame, c.note, &k);
   } else generate(c.gen, c.seed, c.speed, t, c.frame, c.note, &c.knob);
   std::array<Rgb15, 256> lut;
   for (int k = 0; k < 256; ++k) lut[size_t(k)] = widen(c.frame.pal[size_t(k)]);

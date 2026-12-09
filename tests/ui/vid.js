@@ -300,12 +300,38 @@ module.exports = (H, assert) => {
       assert(H.hit('vid.preset0') && H.hit('vid.random') && H.hit('vid.envCurve'), 'its presets, RANDOM, its envelope');
       C.exec('vid.knob', { ch: 0, j: 3, value: 1 }); vid.step(1); assert.notStrictEqual(vid.checksum(), own, 'FIRE: other colours');
       C.exec('vid.knob', { ch: 0, j: 3, value: 0 }); vid.step(1); assert.strictEqual(vid.checksum(), own, 'OWN: as it was');
+      // (43.16) every source has a page of its own now; WORDS needs words, CLIP a clip
+      assert.deepStrictEqual(vid.GENS.filter(g => !vid.KNOBS[g] || !vid.PRESETS[g]), [], 'every source its settings and presets');
+      C.exec('vid.text', { ch: 0, value: 'ON THE AIR' }); C.exec('vid.clipTest', { slot: 0 }); C.exec('vid.clip', { ch: 0, value: 0 });
       for (const g of Object.keys(vid.KNOBS)) {
         C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf(g) }); C.exec('vid.knob', { ch: 0, j: 0, value: 0 }); vid.step(1); const a = vid.checksum();
         C.exec('vid.preset', { ch: 0, k: 1 }); vid.step(1); assert.notStrictEqual(vid.checksum(), a, g + ': its preset ' + vid.PRESETS[g][1][0] + ' draws otherwise');
         C.exec('vid.random', { ch: 0 }); H.page('vid');
       }
       assert.deepStrictEqual(S.validate(M.song), [], 'valid with its settings');
+      // a few by name: CLIP's NEGATIVE and DUST, WORDS' PLACE, GRID's SUN; each back to its own when 0
+      const turns = (g, j, v, what) => { C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf(g) }); for (let q = 0; q < 8; ++q) C.exec('vid.knob', { ch: 0, j: q, value: 0 }); C.exec('vid.speed', { ch: 0, value: 0 }); vid.step(1); const a = vid.checksum();
+        C.exec('vid.knob', { ch: 0, j, value: v }); vid.step(1); assert.notStrictEqual(vid.checksum(), a, what); C.exec('vid.knob', { ch: 0, j, value: 0 }); vid.step(1); assert.strictEqual(vid.checksum(), a, what + ': off, as it was'); };
+      turns('CLIP', 2, 1, 'CLIP: NEGATIVE'); turns('CLIP', 3, 200, 'CLIP: DUST'); turns('CLIP', 0, 3, 'CLIP: MIRROR FOUR'); turns('WORDS', 4, 1, 'WORDS: at the TOP');
+      turns('WORDS', 3, 5, 'WORDS: in YELLOW'); turns('CYCLE', 1, 1, 'CYCLE: a SPIRAL'); turns('GRID', 2, (vid.get(M.song, 0, 'seed') & 1) ? 2 : 1, 'GRID: the SUN turned'); turns('LASER', 0, 16, 'LASER: 16 BEAMS');
+      // STARS' JUMP: a note throws it into hyperspace, and it eases back to the stars as they were
+      C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('STARS') }); for (let q = 0; q < 8; ++q) C.exec('vid.knob', { ch: 0, j: q, value: 0 }); C.exec('vid.speed', { ch: 0, value: 0 });
+      C.exec('vid.knob', { ch: 0, j: 5, value: 255 }); vid.noteOn(0, 60, 100); vid.step(40); const calm = vid.checksum();
+      vid.noteOn(0, 60, 100); vid.step(1); assert.notStrictEqual(vid.checksum(), calm, 'JUMP: a note, and hyperspace');
+      vid.step(40); assert.strictEqual(vid.checksum(), calm, 'and back to the stars');
+      // BARS' TEST CARD tone: only while stopped, on VID, the channel showing; PLAY stops it
+      C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('BARS') }); C.exec('vid.knob', { ch: 0, j: 4, value: 1 }); C.exec('vid.fader', { ch: 0, value: 255 }); H.page('vid');
+      vid.background(window.S88K.now()); assert(!vid.toneOn(), 'no tone with TONE off');
+      C.exec('vid.knob', { ch: 0, j: 5, value: 1 }); vid.background(window.S88K.now()); assert(vid.toneOn(), 'the tone');
+      M.status = { transport: { playing: true, posSteps: 0 } }; vid.background(window.S88K.now()); assert(!vid.toneOn(), 'never over music');
+      M.status = { transport: { playing: false } }; H.page('notes'); vid.background(window.S88K.now()); assert(!vid.toneOn(), 'off VID: none'); H.page('vid');
+      C.exec('vid.knob', { ch: 0, j: 5, value: 0 }); C.exec('vid.knob', { ch: 0, j: 4, value: 0 });
+      // the envelope's handles dragged: the knee down is less SUSTAIN, the end right is more RELEASE
+      C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('PLASMA') }); if (!vid.chan(M.song, 0).env.on) C.exec('vid.env', { ch: 0 }); H.page('vid');
+      const knee = H.hit('vid.envK'), end = H.hit('vid.envR'), s0 = vid.chan(M.song, 0).env.s, r0 = vid.chan(M.song, 0).env.r;
+      assert(knee && end && H.hit('vid.envA'), 'its three handles');
+      H.drag(knee.x + 6, knee.y + 6, knee.x + 6, knee.y + 16); assert(vid.chan(M.song, 0).env.s < s0, 'SUSTAIN down: ' + s0 + ' to ' + vid.chan(M.song, 0).env.s);
+      H.page('vid'); const end2 = H.hit('vid.envR'); H.drag(end2.x + 6, end2.y + 6, end2.x + 30, end2.y + 6); assert(vid.chan(M.song, 0).env.r > r0, 'RELEASE longer: ' + r0 + ' to ' + vid.chan(M.song, 0).env.r);
       // ---- FULL SCREEN: F on VID, Escape leaves; the picture alone
       C.exec('vid.full'); assert(vid.ui().full, 'full screen');
       assert.strictEqual(C.forKey('esc', 'vid').id, 'vid.fullOff', 'Escape leaves'); assert.strictEqual(C.forKey('f', 'vid').id, 'vid.full', 'F on VID');
@@ -337,6 +363,14 @@ module.exports = (H, assert) => {
       C.exec('vid.boxAdd'); assert.strictEqual(B.boxes().length, 5, 'one added'); C.exec('vid.boxDup', { n: 4 }); assert.strictEqual(B.boxes().length, 6, 'one copied');
       C.exec('vid.boxMove', { n: 5, d: -1 }); C.exec('vid.boxDel', { n: 5 }); C.exec('vid.boxDel', { n: 4 }); assert.strictEqual(B.boxes().length, 4, 'two deleted');
       C.exec('vid.boxSecs', { n: 0, value: 4 }); assert.strictEqual(B.boxes()[0].secs, 4, 'a box set longer');
+      // its length in bars, or its song's own (43.16): at the tempo of what plays; silence, its seconds
+      const song = { bpm: 120, sections: [{ bars: 8, repeat: 2 }, { bars: 4 }] };
+      assert.strictEqual(B.msOf({ secs: 4, len: 'BARS', bars: 8, music: 'YOUR SONG' }, song), 16000, '8 bars at 120: 16 s');
+      assert.strictEqual(B.msOf({ secs: 4, len: 'SONG', music: 'YOUR SONG' }, song), 40000, 'the song: 20 bars, 40 s');
+      assert.strictEqual(B.msOf({ secs: 4, len: 'SONG', music: 'SILENCE' }, song), 4000, 'silence: its seconds');
+      C.exec('vid.boxPick', { n: 0 }); C.exec('vid.boxLen', { n: 0, value: 1 }); H.page('vid'); assert(H.hit('vid.boxBars') && !H.hit('vid.boxSecs'), 'BARS: its bars to set');
+      C.exec('vid.boxBars', { n: 0, value: 2 }); assert.strictEqual(B.boxes()[0].bars, 2, 'two bars');
+      C.exec('vid.boxLen', { n: 0, value: 0 }); H.page('vid');
       C.exec('vid.boxMusic', { n: 1, value: 0 }); assert.strictEqual(B.boxes()[1].music, 'YOUR SONG', 'its music');
       // on the air
       await C.exec('vid.blocksAir'); await B.st().pending;

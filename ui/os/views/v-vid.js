@@ -316,14 +316,14 @@ function source(x, y, w, h, s) {
     K.button('vid.random', pc[pre.length][0], ry, pc[pre.length][1], 18, { cmd: 'vid.random', args: { ch: i }, icon: 'dice' });
     ry += 24;
   } else { K.button('vid.random', x + 8, ry, 110, 18, { cmd: 'vid.random', args: { ch: i }, label: 'NEW SEED', icon: 'dice' }); ry += 24; }
-  const kn = vid.knobs(s, i);
+  if (gen === 'WORDS' || gen === 'CLIP') { extras(i, x + 8, ry, w - 16, s, gen); ry += 22; }
   list.forEach((d, j) => {
     const o = { min: 0, max: d.opts ? d.opts.length - 1 : d.max, label: d.label };
     if (d.opts) K.pick('vid.knobP' + j, x + 8, ry, w - 16, 18, bind('vid.knob', { ch: i, j }, { label: d.label, lw: 96, opts: d.opts }));
     else K.bar('vid.knob' + j, x + 8, ry, w - 16, 18, Object.assign(bind('vid.knob', { ch: i, j }, o), { fmt: d.fmt || (v => String(v)), set: K.onChange(bind('vid.knob', { ch: i, j }, o)), col: CHCOL[i] }));
     ry += 22;
   });
-  if (!list.length) { extras(i, x + 8, ry, w - 16, s, gen); ry += 22; if (gen !== 'WORDS' && gen !== 'CLIP') { K.elide('vid.srcMore', x + 8, ry - 13, w - 16, 'ITS OWN SETTINGS COME LATER. ITS SEED SETS ITS LOOK', 'g5', 'small'); } }
+
   ry += 4;
   const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 10), f = (id, col, o) => K.field(id + 's', cs[col][0], ry, cs[col][1], 18, bind(id, { ch: i }, o));
   f('vid.seed', 0, { label: 'SEED', lw: 46 }); f('vid.speed', 1, { label: 'SPEED', lw: 46 }); ry += 22;
@@ -335,8 +335,22 @@ function source(x, y, w, h, s) {
   G.fill(x + 8, ry, w - 16, eh, 'well'); G.frame(x + 8, ry, w - 16, eh, 'wellLine2');
   { const tot = env.a + env.d + 30 + env.r || 1, sx = (w - 20) / tot, bx = x + 10, by = ry + eh - 3, top = ry + 3, lv = v => by - (by - top) * v / 255;
     const pts = [[bx, by], [bx + env.a * sx, lv(255)], [bx + (env.a + env.d) * sx, lv(env.s)], [bx + (env.a + env.d + 30) * sx, lv(env.s)], [bx + tot * sx, by]];
-    for (let k = 1; k < pts.length; ++k) G.line(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1], env.on ? CHCOL[i] : 'g6'); }
-  K.region(x + 8, ry, w - 16, eh, { id: 'vid.envCurve', cmd: 'vid.env', args: { ch: i }, tip: env.on ? 'Its envelope: attack, decay, sustain, release. The fields below set it' : 'The envelope is off: the channel shows all the time' });
+    for (let k = 1; k < pts.length; ++k) G.line(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1], env.on ? CHCOL[i] : 'g6');
+    K.region(x + 8, ry, w - 16, eh, { id: 'vid.envCurve', cmd: 'vid.env', args: { ch: i }, tip: env.on ? 'Its envelope. Drag its three handles, or set the fields below' : 'The envelope is off: the channel shows all the time' });
+    // (43.16) its handles, dragged: the peak (ATTACK), the knee (DECAY across, SUSTAIN up), the end (RELEASE). The
+    // frames a pixel is set when the drag starts, so the curve does not run away under the pointer as it rescales
+    if (env.on) [['vid.envA', pts[1], 'ATTACK: drag it sideways'], ['vid.envK', pts[2], 'DECAY sideways, SUSTAIN up and down'], ['vid.envR', pts[4], 'RELEASE: drag it sideways']].forEach(([id, p, tip]) => {
+      const hot = K.isDrag(id) || K.isHover(id);
+      G.fill(p[0] - 3, p[1] - 3, 7, 7, hot ? 'amber' : CHCOL[i]); G.frame(p[0] - 3, p[1] - 3, 7, 7, 'black');
+      K.region(p[0] - 6, p[1] - 6, 13, 13, { id, cmd: id === 'vid.envK' ? 'vid.d' : id === 'vid.envA' ? 'vid.a' : 'vid.r', args: { ch: i }, tip, cursor: 'hand', cursorDrag: 'grabbing',
+        down: () => { const d = K.drag; d.v0 = Object.assign({}, env); d.sx = sx; },
+        move: (mx, my) => {
+          const d = K.drag; if (!d || !d.v0) return; const fr = Math.round((mx - d.x0) / d.sx);
+          if (id === 'vid.envA') C.exec('vid.a', { ch: i, value: K.clamp(d.v0.a + fr, 0, 120) });
+          else if (id === 'vid.envR') C.exec('vid.r', { ch: i, value: K.clamp(d.v0.r + fr, 0, 120) });
+          else { C.exec('vid.d', { ch: i, value: K.clamp(d.v0.d + fr, 0, 120) }); C.exec('vid.s', { ch: i, value: K.clamp(Math.round(d.v0.s - (my - d.y0) * 255 / Math.max(8, by - top)), 0, 255) }); }
+        } });
+    }); }
   ry += eh + 4;
   const g = env.on ? {} : { disabled: true }, q = K.cols(x + 8, w - 16, ['1fr', '1fr', '1fr', '1fr'], 4);
   [['vid.a', 'A'], ['vid.d', 'D'], ['vid.s', 'S'], ['vid.r', 'R']].forEach(([id, l], k) => K.field(id + 's', q[k][0], ry, q[k][1], 18, bind(id, { ch: i }, Object.assign({ label: l, lw: 14 }, g)))); ry += 22;
@@ -542,8 +556,12 @@ function blocks(x, y, w, h) {
   ry += 22;
   K.textField('vid.boxCrawl', x + 8, ry, w - 16, 18, Object.assign(bb('vid.boxCrawl'), { label: 'CRAWL', lw: 54, set: v => C.exec('vid.boxCrawl', { n: sel, value: v }), allowEmpty: true, max: 120, placeholder: 'a line along the bottom…' })); ry += 22;
   K.pick('vid.boxMusic', x + 8, ry, w - 16, 18, bb('vid.boxMusic', { label: 'MUSIC', lw: 54, opts: B.musics() })); ry += 22;
-  K.field('vid.boxSecs', cs[0][0], ry, cs[0][1], 18, bb('vid.boxSecs', { label: 'SECONDS', lw: 54 }));
-  K.field('vid.boxEvery', cs[1][0], ry, cs[1][1], 18, bb('vid.boxEvery', { label: 'EVERY', lw: 40, fmt: v => v > 1 ? v + ' LOOPS' : 'LOOP' })); ry += 22;
+  const lc = K.cols(x + 8, w - 16, [104, '1fr', '1fr'], 4), lenOf = b.len || 'SECONDS';
+  K.pick('vid.boxLen', lc[0][0], ry, lc[0][1], 18, bb('vid.boxLen', { label: null, opts: B.LENS }));
+  if (lenOf === 'BARS') K.field('vid.boxBars', lc[1][0], ry, lc[1][1], 18, bb('vid.boxBars', { label: null, fmt: v => v + (v === 1 ? ' BAR' : ' BARS') }));
+  else if (lenOf === 'SONG') K.elide('vid.boxLenIs', lc[1][0] + 4, ry + 9, lc[1][1] - 4, b.music === 'SILENCE' ? (b.secs | 0) + 'S (SILENCE)' : 'ITS MUSIC\'S OWN', 'g5', 'small');
+  else K.field('vid.boxSecs', lc[1][0], ry, lc[1][1], 18, bb('vid.boxSecs', { label: null, fmt: v => v + 'S' }));
+  K.field('vid.boxEvery', lc[2][0], ry, lc[2][1], 18, bb('vid.boxEvery', { label: null, fmt: v => v > 1 ? 'EVERY ' + v : 'EVERY LOOP' })); ry += 22;
   K.pick('vid.boxWipe', x + 8, ry, w - 16, 18, bb('vid.boxWipe', { label: 'IN BY', lw: 54, opts: ['CUT'].concat(vid.WIPES) })); ry += 24;
   if (ry + 10 < y + h) K.elide('vid.boxNow', x + 8, Math.min(y + h - 10, ry + 9), w - 16, st.on ? 'ON THE AIR: BOX ' + (st.at + 1) + ', LOOP ' + (st.loop + 1) + ' · ' + Math.max(0, Math.ceil((st.until - K.now()) / 1000)) + 'S LEFT' : 'OFF THE AIR. THE PICTURE SHOWS THE BOX PICKED', st.on ? 'rec' : 'g5', 'small');
 }

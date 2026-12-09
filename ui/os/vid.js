@@ -112,6 +112,8 @@ vid.fromOps = (s, i, t) => {
 // A generator's own settings: eight a channel (song: channel.k), each 0..255, 0 the generator's own (so a song made
 // before draws as it did). A choice's 0 is its first; a number's 0 is OWN. `lo`, `hi`: where RANDOM picks, in taste.
 const OWN = v => v ? String(v) : 'OWN', OFF = v => v ? String(v) : 'OFF';
+// (the chip's wheel of twelve, in its order: Vse88.cpp wheel)
+const HUES = ['OWN', 'RED', 'PINK', 'MAGENTA', 'VIOLET', 'BLUE', 'SKY', 'TEAL', 'JADE', 'GREEN', 'LIME', 'YELLOW', 'ORANGE'];
 vid.PALETTES = ['OWN', 'FIRE', 'ICE', 'ACID', 'MONO', 'SUNSET', 'RAINBOW', 'MIAMI', 'EARTH'];
 vid.KNOBS = {
   BARS: [
@@ -119,7 +121,8 @@ vid.KNOBS = {
     { label: 'WIDTH', max: 255, lo: 20, hi: 140, tip: 'How thick each bar is. OWN is the note\'s', fmt: OWN },
     { label: 'BOUNCE', max: 255, lo: 60, hi: 255, tip: 'How far the bars swing. 1 holds them still', fmt: v => v ? Math.round((v - 1) * 100 / 254) + '%' : 'OWN' },
     { label: 'ANGLE', max: 255, lo: 90, hi: 166, tip: 'The bars tilted. 128 is flat', fmt: v => !v || v === 128 ? 'FLAT' : (v > 128 ? '+' : '') + (v - 128) },
-    { label: 'MODE', opts: ['COPPER', 'TEST CARD', 'SIDEWAYS'], tip: 'Copper bars, the colour bars of a test card, or bars across' }],
+    { label: 'MODE', opts: ['COPPER', 'TEST CARD', 'SIDEWAYS'], tip: 'Copper bars, the colour bars of a test card, or bars across' },
+    { label: 'TONE', opts: ['OFF', 'ON'], tip: 'TEST CARD\'s tone, 1 kHz, while the song is stopped. Never over music' }],
   PLASMA: [
     { label: 'WAVES', max: 4, fmt: OWN, lo: 1, hi: 4, tip: 'How many waves are summed. Fewer is calmer. OWN is four' },
     { label: 'SCALE', max: 255, lo: 24, hi: 160, tip: 'How big the blobs are. 64 is its own, more is finer', fmt: OWN },
@@ -137,7 +140,8 @@ vid.KNOBS = {
     { label: 'DEPTH SPEED', max: 255, lo: 16, hi: 200, tip: 'How fast you fly through them. OWN follows the note', fmt: OWN },
     { label: 'WARP', max: 255, lo: 0, hi: 255, tip: 'Each star a streak, as a jump to hyperspace', fmt: OFF },
     { label: 'COLOURS', opts: ['WHITE', 'WARM', 'COOL', 'RAINBOW'], tip: 'What colour the stars are' },
-    { label: 'SIZE', max: 4, lo: 1, hi: 4, tip: 'How big the nearest stars grow, in pixels. OWN is two', fmt: OWN }],
+    { label: 'SIZE', max: 4, lo: 1, hi: 4, tip: 'How big the nearest stars grow, in pixels. OWN is two', fmt: OWN },
+    { label: 'JUMP', max: 255, lo: 0, hi: 255, tip: 'Each note a jump to hyperspace, this hard. OFF: none', fmt: OFF }],
   NOISE: [
     { label: 'GRAIN', max: 8, lo: 1, hi: 6, tip: 'The snow\'s grain, in pixels. OWN follows the note', fmt: OWN },
     { label: 'COLOUR', opts: ['GREY', 'COLOUR', 'GREEN', 'AMBER'], tip: 'The snow\'s colour' },
@@ -150,15 +154,72 @@ vid.KNOBS = {
     { label: 'SPIN B', max: 255, lo: 60, hi: 220, tip: 'Its spin about the level. 128 holds it', fmt: v => !v ? 'OWN' : v === 128 ? 'STILL' : (v > 128 ? '+' : '') + (v - 128) },
     { label: 'SIZE', max: 255, lo: 40, hi: 255, tip: 'How big it is. OWN follows the note', fmt: OWN },
     { label: 'LINE', max: 4, lo: 1, hi: 4, tip: 'How thick its edges are, in pixels. OWN is two', fmt: OWN }],
+  // (43.16) the rest of them
+  CYCLE: [
+    { label: 'RINGS', max: 16, lo: 1, hi: 10, tip: 'How many times the colours go round, centre to edge', fmt: OWN },
+    { label: 'SHAPE', opts: ['RINGS', 'SPIRAL', 'DIAMOND', 'SQUARE', 'WAVES'], tip: 'The shape the colours run in' },
+    { label: 'PALETTE', opts: vid.PALETTES, tip: 'Its colours: the seed\'s own, or one of the named' },
+    { label: 'DRIFT', max: 255, lo: 0, hi: 255, tip: 'The centre wandering about the screen', fmt: OFF },
+    { label: 'BANDS', max: 32, lo: 2, hi: 16, tip: 'The colours in hard steps, this many. OFF is smooth', fmt: OFF }],
+  WORDS: [
+    { label: 'MOTION', opts: ['BOB', 'STILL', 'ROLL UP', 'CRAWL LEFT', 'ZOOM', 'SHAKE'], tip: 'How the words move' },
+    { label: 'SIZE', max: 240, lo: 40, hi: 200, tip: 'How big the letters are. OWN is as big as fits', fmt: v => v ? String(v >> 1) : 'OWN' },
+    { label: 'TYPE', max: 255, lo: 20, hi: 160, tip: 'The letters typed in one at a time, this fast. OFF: all at once', fmt: OFF },
+    { label: 'COLOUR', opts: HUES, tip: 'Their colour. OWN follows the note' },
+    { label: 'PLACE', opts: ['MIDDLE', 'TOP', 'BOTTOM'], tip: 'Where on the screen the words sit' }],
+  CLIP: [
+    { label: 'MIRROR', opts: ['OFF', 'SIDES', 'UPSIDE', 'FOUR'], tip: 'Half the frame reflected into the other half' },
+    { label: 'TINT', opts: ['OWN', 'SEPIA', 'MONO', 'GREEN', 'BLUE', 'AMBER'], tip: 'The film in one colour' },
+    { label: 'NEGATIVE', opts: ['OFF', 'ON'], tip: 'The colours turned over. Black stays black' },
+    { label: 'DUST', max: 255, lo: 0, hi: 200, tip: 'Old film\'s dust and scratches', fmt: OFF },
+    { label: 'WEAVE', max: 255, lo: 0, hi: 160, tip: 'The frame jumping in the projector\'s gate', fmt: OFF }],
+  GRID: [
+    { label: 'ROWS', max: 16, lo: 4, hi: 16, tip: 'The floor\'s lines across. OWN follows the note', fmt: OWN },
+    { label: 'COLUMNS', max: 24, lo: 5, hi: 24, tip: 'The floor\'s lines to the horizon. OWN follows the note', fmt: OWN },
+    { label: 'SUN', opts: ['OWN', 'ON', 'OFF'], tip: 'The striped sun on the horizon. OWN is the seed\'s' },
+    { label: 'HORIZON', max: 190, lo: 40, hi: 150, tip: 'How high the horizon is', fmt: v => v ? Math.round(v * 100 / 256) + '%' : 'OWN' },
+    { label: 'COLOUR', opts: HUES, tip: 'Its colour. OWN follows the note' }],
+  SWOOP: [
+    { label: 'RIBBONS', max: 3, lo: 1, hi: 3, tip: 'How many ribbons. OWN is three', fmt: OWN },
+    { label: 'HEIGHT', max: 255, lo: 40, hi: 255, tip: 'How far they swing up and down', fmt: OWN },
+    { label: 'WAVES', max: 6, lo: 1, hi: 5, tip: 'How many waves across the screen', fmt: OWN },
+    { label: 'THICKNESS', max: 40, lo: 4, hi: 30, tip: 'How thick each ribbon is', fmt: OWN },
+    { label: 'COLOUR', opts: HUES, tip: 'Its colour. OWN follows the note' }],
+  GLOBE: [
+    { label: 'SIZE', max: 255, lo: 80, hi: 255, tip: 'How big the globe is. OWN follows the note', fmt: OWN },
+    { label: 'TILT', max: 255, lo: 80, hi: 200, tip: 'How far it leans toward you. 128 is upright', fmt: v => !v ? 'OWN' : (v > 128 ? '+' : '') + (v - 128) },
+    { label: 'LINES', max: 255, lo: 0, hi: 255, tip: 'How close its lines are', fmt: OWN },
+    { label: 'GLOW', max: 255, lo: 40, hi: 255, tip: 'How much its lines glow', fmt: OWN },
+    { label: 'COLOUR', opts: HUES, tip: 'Its colour. OWN follows the note' }],
+  FLARE: [
+    { label: 'RAYS', max: 16, lo: 3, hi: 14, tip: 'How many rays. OWN follows the note', fmt: OWN },
+    { label: 'STREAK', max: 255, lo: 1, hi: 200, tip: 'The long streak across. 1 is none', fmt: v => v ? String(v - 1) : 'OWN' },
+    { label: 'GHOSTS', opts: ['OWN', 'ON', 'OFF'], tip: 'The rings strung back through the lens' },
+    { label: 'PATH', max: 255, lo: 20, hi: 255, tip: 'How far the light wanders. 128 is its own', fmt: OWN },
+    { label: 'COLOUR', opts: HUES, tip: 'Its colour. OWN follows the note' }],
+  LASER: [
+    { label: 'BEAMS', max: 16, lo: 3, hi: 16, tip: 'How many beams. OWN follows the note', fmt: OWN },
+    { label: 'SWEEP', max: 255, lo: 20, hi: 255, tip: 'How far the beams sweep', fmt: OWN },
+    { label: 'SECOND FAN', opts: ['OWN', 'ON', 'OFF'], tip: 'More beams from the left, across the first' },
+    { label: 'GLOW', max: 255, lo: 60, hi: 255, tip: 'How much the beams glow', fmt: OWN },
+    { label: 'COLOUR', opts: HUES, tip: 'Its colour. OWN follows the note' }],
 };
 // each source's presets: a name and its settings (k), and its speed
 vid.PRESETS = {
   BARS: [['COPPER', [0, 0, 0, 0, 0], 64], ['TEST CARD', [0, 0, 0, 0, 1], 64], ['SLOW TILT', [3, 120, 200, 150, 0], 24], ['DISCO', [8, 30, 255, 0, 2], 120]],
   PLASMA: [['OWN', [0, 0, 0, 0, 0], 64], ['LAVA LAMP', [2, 40, 60, 1, 1], 40], ['ACID', [4, 120, 120, 3, 0], 110], ['MIAMI', [3, 64, 30, 7, 0], 64]],
   TUNNEL: [['OWN', [0, 0, 0, 0, 0], 64], ['BRICK PIPE', [3, 3, 10, 0, 8], 80], ['SQUARE WARP', [5, 2, 4, 1, 3], 140], ['FLOWER', [2, 1, 12, 3, 7], 60]],
-  STARS: [['OWN', [0, 0, 0, 0, 0], 64], ['HYPERSPACE', [200, 200, 255, 2, 2], 120], ['SNOWFALL', [255, 20, 0, 0, 1], 40], ['DISCO', [120, 80, 60, 3, 3], 90]],
+  STARS: [['OWN', [0, 0, 0, 0, 0], 64], ['HYPERSPACE', [200, 200, 60, 2, 2, 255], 120], ['SNOWFALL', [255, 20, 0, 0, 1], 40], ['DISCO', [120, 80, 60, 3, 3], 90]],
   NOISE: [['OWN', [0, 0, 0, 0, 0], 64], ['NO SIGNAL', [0, 0, 0, 0, 255], 64], ['WORN TAPE', [2, 0, 40, 140, 0], 64], ['NIGHT SCOPE', [1, 2, 0, 0, 0], 90]],
   CUBE: [['OWN', [0, 0, 0, 0, 0], 64], ['PYRAMID', [1, 150, 128, 160, 3], 64], ['DIAMOND', [2, 100, 170, 120, 2], 50], ['SPINNER', [3, 250, 140, 200, 4], 100]],
+  CYCLE: [['OWN', [0, 0, 0, 0, 0], 64], ['HYPNO SPIRAL', [6, 1, 3, 0, 0], 90], ['DISCO FLOOR', [3, 3, 6, 0, 6], 60], ['OIL', [2, 4, 7, 160, 0], 30]],
+  WORDS: [['OWN', [0, 0, 0, 0, 0], 64], ['CREDITS', [2, 70, 0, 0, 0], 40], ['TELETYPE', [1, 80, 60, 9, 0], 64], ['LOWER THIRD', [1, 70, 0, 0, 2], 64]],
+  CLIP: [['OWN', [0, 0, 0, 0, 0], 64], ['OLD REEL', [0, 1, 0, 140, 90], 64], ['KALEIDOSCOPE', [3, 0, 0, 0, 0], 64], ['X-RAY', [0, 4, 1, 0, 0], 64]],
+  GRID: [['OWN', [0, 0, 0, 0, 0], 64], ['SUNSET DRIVE', [10, 14, 1, 110, 1], 80], ['NIGHT FLOOR', [16, 24, 2, 70, 4], 60], ['CYBER', [6, 8, 2, 140, 7], 120]],
+  SWOOP: [['OWN', [0, 0, 0, 0, 0], 64], ['RIBBON', [1, 200, 2, 24, 12], 50], ['WAVES', [3, 60, 4, 8, 6], 90], ['CALM', [2, 40, 1, 14, 7], 24]],
+  GLOBE: [['OWN', [0, 0, 0, 0, 0], 64], ['THE NEWS', [220, 150, 200, 180, 5], 30], ['TINY', [90, 128, 40, 255, 6], 90], ['DENSE', [200, 100, 255, 80, 8], 50]],
+  FLARE: [['OWN', [0, 0, 0, 0, 0], 64], ['SUNRISE', [8, 120, 1, 60, 12], 30], ['STAR', [4, 1, 2, 30, 6], 40], ['SWEEP', [12, 200, 1, 255, 4], 100]],
+  LASER: [['OWN', [0, 0, 0, 0, 0], 64], ['STADIUM', [16, 200, 1, 255, 6], 90], ['TRIO', [3, 60, 2, 200, 1], 50], ['NIGHTCLUB', [8, 255, 1, 180, 3], 130]],
 };
 vid.knobs = (s, i) => { const k = (vid.chan(s, i).k || []).slice(0, 8); while (k.length < 8) k.push(0); return k.map(v => v | 0); };
 vid.knobOps = (s, i, j, v) => { const k = vid.knobs(s, i); k[j] = Math.max(0, Math.min(255, v | 0)); return vid.ops(s, i, 'k', k); };
@@ -176,7 +237,7 @@ vid.inUse = s => !!(s && (s.video || s.tracks.some(t => (t.vid | 0) > 0)));
 
 // ======================================================================= the screen's state: the channel whose card shows, the view
 // (and WIPES: the wipe sheet, its family and page, the cue it picks for)
-St.SHAPE.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0 };
+St.SHAPE.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0, clip: 0, lib: 0, libN: 0 };
 // (by number, as the songs and the tests keep them: SETUP was MASTER, BLOCKS was CABLE; SOURCE is the channel's page)
 vid.VIEWS = ['CHANNELS', 'SETUP', 'CLIPS', 'CUES', 'WIPES', 'BLOCKS', 'SOURCE', 'LIBRARY'];
 vid.ui = () => U.vid || (U.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0, clip: 0, lib: 0 });
@@ -646,9 +707,23 @@ vid.pump = now => {
   ticks += due;
   return vid.step(due);
 };
+// TEST CARD's tone (43.16): 1 kHz, soft, while a channel shows the test card with TONE on, the song stopped and VID
+// (or BLOCKS on the air) up, as a station before it signs on. Never over music: PLAY stops it. In the browser only
+// (its own oscillator, not the engine's thread).
+let tone = null;
+vid.toneWanted = s => !playing() && (U.page === 'vid' || !!(V.channel && V.channel.on())) &&
+  [0, 1, 2, 3].some(i => { const c = vid.chan(s, i), k = vid.knobs(s, i); return c.gen === 'BARS' && k[4] === 1 && k[5] === 1 && (c.fader | 0) > 0 && !c.mute; });
+vid.toneOn = () => !!tone;
+const toneSet = on => {
+  if (!!tone === on) return;
+  if (!on) { try { tone.g.gain.setTargetAtTime(0, tone.ctx.currentTime, 0.02); tone.o.stop(tone.ctx.currentTime + 0.1); } catch (e) { /* gone */ } tone = null; return; }
+  const W = window.S88Web, ctx = W && W.context && W.context(); if (!ctx || !ctx.createOscillator) { tone = { o: null, test: true }; return; }
+  try { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 1000; g.gain.value = 0; g.gain.setTargetAtTime(0.06, ctx.currentTime, 0.02); o.connect(g); g.connect(ctx.destination); o.start(); tone = { o, g, ctx }; } catch (e) { tone = null; }
+};
 // every frame of the screen, whatever page: the chip runs while a song that uses it plays (VID itself pumps it too)
 vid.background = now => {
   const s = M.song;
+  if (s) toneSet(vid.toneWanted(s));
   if (vid.override && !(V.channel && V.channel.on()) && U.page !== 'vid') vid.override = null; // (BLOCKS' box picked: shown on VID only)
   if (!s || !((vid.inUse(s) && playing()) || vid.override)) return 0;
   if (!mod) { if (vid.state === 'OFF') vid.load(); return 0; }
@@ -662,6 +737,7 @@ vid.meter = () => {
 };
 vid.opacity = i => mod ? mod._vse_opacity(i) : 0;
 vid.note = i => mod ? mod._vse_note(i) : -1;
+vid.noteOn = (ch, n, v) => { if (mod) noteOn(ch, n, v); }; // (a note into the chip by hand: the tests, a key)
 vid.checksum = () => mod ? mod._vse_checksum() >>> 0 : 0;
 // the picture: a 320x200 canvas, refreshed when the chip drew a new frame
 vid.canvas = () => {

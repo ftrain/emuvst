@@ -19,11 +19,20 @@ B.MAX = 24;
 B.KINDS = ['CARD', 'CLOCK', 'WEATHER', 'NONE'];
 B.BACKS = ['PLASMA', 'BARS', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'GRID', 'SWOOP', 'GLOBE', 'FLARE', 'LASER'];
 B.SECS = [2, 600];
+// how long a box is on: SECONDS (its secs), BARS (its bars at the tempo of what plays), or SONG (the music's own
+// length, at most twenty minutes; silence: its secs)
+B.LENS = ['SECONDS', 'BARS', 'SONG'];
+B.msOf = (b, song) => {
+  const secs = K.clamp(b.secs | 0, B.SECS[0], B.SECS[1]) * 1000, bar = 4 * 60000 / Math.max(20, (song && song.bpm) || 120);
+  if (b.len === 'BARS' && b.music !== 'SILENCE') return K.clamp(b.bars | 0, 1, 128) * bar;
+  if (b.len === 'SONG' && b.music !== 'SILENCE' && song) { const E = window.S88Edits, n = E && E.songBars && song.sections ? E.songBars(song) : 0; return n ? Math.min(20 * 60000, n * bar) : secs; }
+  return secs;
+};
 B.WIPE_MS = 1000; // a box's wipe in
 B.LOG = 40;
 B.STATION = 'STELLATE 88';
 const KEY = 's88.vse.blocks';
-const box = o => Object.assign({ bg: 'PLASMA', seed: 1, speed: 64, k: [0, 0, 0, 0, 0, 0, 0, 0], kind: 'CARD', text: '', font: 'WIDE', look: 'CHROME', crawl: '', music: 'YOUR SONG', secs: 8, wipe: 0, every: 1, skip: 0 }, o || {});
+const box = o => Object.assign({ bg: 'PLASMA', seed: 1, speed: 64, k: [0, 0, 0, 0, 0, 0, 0, 0], kind: 'CARD', text: '', font: 'WIDE', look: 'CHROME', crawl: '', music: 'YOUR SONG', secs: 8, len: 'SECONDS', bars: 8, wipe: 0, every: 1, skip: 0 }, o || {});
 // a first rundown: something on the air at once (your song under all three, so the music never stops between them)
 B.first = () => [
   box({ bg: 'PLASMA', seed: 7, k: [3, 64, 30, 7, 0], text: 'STELLATE 88/ON THE AIR', secs: 8, wipe: -1 }),
@@ -129,7 +138,7 @@ const show = async (n, loop, now) => {
   // the next box's band song, made while this one plays
   const nx = nextOf(n, loop); if (nx && /^BAND: /.test(B.boxes()[nx.i].music)) B.bandFor(B.boxes()[nx.i], nx.i, nx.loop);
   st.making = 1;
-  try { await music(b, n, loop); st.fails = 0; }
+  try { await music(b, n, loop); st.fails = 0; if (b.len && b.len !== 'SECONDS' && st.on && st.at === n) st.until = now + B.msOf(b, M.song); }
   catch (e) { st.fails++; log('(BOX ' + (n + 1) + "'S MUSIC PASSED OVER: " + String(e && e.message || e).slice(0, 50) + ')'); }
   finally { st.making = 0; }
 };
@@ -197,6 +206,8 @@ const DEFS = [
   text('vid.boxCrawl', 'crawl', 'CRAWL', 120, 'A line crawling along the bottom. Empty: none'),
   pick('vid.boxMusic', 'music', 'MUSIC', B.musics, 'What plays: your song, a scene, the band, or silence'),
   num('vid.boxSecs', 'secs', 'SECONDS', B.SECS[0], B.SECS[1], 'How long the box is on the air'),
+  pick('vid.boxLen', 'len', 'LENGTH', () => B.LENS, 'The box on for its seconds, its bars, or the length of its song'),
+  num('vid.boxBars', 'bars', 'BARS', 1, 128, 'How many bars the box is on, at its music\'s tempo'),
   num('vid.boxEvery', 'every', 'EVERY', 1, 8, 'Played every loop, or only every so many'),
   { id: 'vid.boxWipe', args: { n: 'int', value: 'int' }, label: 'COMES IN', noIcon: 'a choice', tip: 'How the box comes in over the one before', get: (c, a) => ((B.boxes()[a.n | 0] || {}).wipe | 0) + 1,
     gen: boxGen((c, r) => ({ value: rnd(r, 33) })), run: (c, a) => { edit(a.n | 0, b => { b.wipe = K.clamp(a.value | 0, 0, 32) - 1; }); } },

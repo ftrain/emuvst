@@ -64,9 +64,11 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note = -1, c
 // CARTRIDGE 1's (43.13): NEWS, ROUND, SCRIPT, TECHNO, SLAB, TERMINAL, SPORT, STENCIL; the chip draws them only with the
 // cartridge in (Chip::cart), else SANS.
 constexpr int CART_FIRST = 4, CART_FACES = 8, FONTS = CART_FIRST + CART_FACES, LOOKS = 4;
-void words(const std::string &text, uint32_t seed, int speed, int t, Frame &f, int note = -1, int font = 0, int look = 0);
+void words(const std::string &text, uint32_t seed, int speed, int t, Frame &f, int note = -1, int font = 0, int look = 0, const Knobs *k = nullptr);
 // The line art (43.10): GRID, SWOOP, GLOBE, FLARE and LASER.
-void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note);
+void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const Knobs *k = nullptr);
+// A CLIP's own settings (43.16) on its frame as the chip copies it: MIRROR, TINT, NEGATIVE, DUST, WEAVE
+void clipLook(Frame &f, int t, const Knobs *k);
 
 // ---- the chip's letters: 5 x 7 in a 6 x 8 cell (A-Z, 0-9 and some marks; lower case drawn as upper) --------------
 // A row's five bits, left to right from bit 4; 0 for a letter it does not have.
