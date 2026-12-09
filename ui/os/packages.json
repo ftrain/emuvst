@@ -142,7 +142,8 @@
     "perform.js",
     "sample.js",
     "audio.js",
-    "memory.js"
+    "memory.js",
+    "files.js"
    ]
   },
   {
