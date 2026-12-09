@@ -139,7 +139,9 @@
     "driver.js",
     "notes.js",
     "arrange.js",
-    "perform.js"
+    "perform.js",
+    "sample.js",
+    "audio.js"
    ]
   },
   {
