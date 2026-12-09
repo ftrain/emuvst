@@ -1230,5 +1230,23 @@ module.exports = (H, assert) => {
     assert.strictEqual(Z.s, 1, 'pinched past fitting: it fits, never smaller');
     assert.strictEqual(json(), j0, 'still nothing pressed');
   };
+  // speed (Paul: "more and more things slow down playback"): the engine reads a whole song on the audio thread, so a
+  // song playing must never be sent again for nothing. Every page, HI-RES, while the song plays on through its
+  // patterns (the engine's own cur, copied into the screen's song): nothing goes but what the page asks to see.
+  T['playing, every page shown: the song is never sent again, and no values, while nothing was edited'] = async () => {
+    closeAll(); H.page('arrange'); if (!V.playing()) { M.play(); await H.tick(2); }
+    H.statusCur = M.song.tracks.slice(0, 8).map(t => ((t.patterns || []).length > 1 ? 1 : t.cur));
+    H.frames(4); await H.tick(4); H.frames(2); if (M.flush) M.flush(); await H.tick(2);
+    const n0 = H.calls.length;
+    // (and a commit on each, as a page that keeps a view's state may make: with nothing edited, it sends nothing)
+    let k = 0;
+    for (const p of V.pages) { // (the song moving on to its next patterns between pages, as it does while it plays)
+      ++k; H.statusCur = M.song.tracks.slice(0, 8).map(t => k % Math.max(1, (t.patterns || []).length));
+      H.page(p.key); H.frames(3); M.commit(); await H.tick(2); H.frames(1); }
+    H.page('arrange'); if (M.flush) M.flush(); await H.tick(3);
+    const sent = H.calls.slice(n0).map(c => c[0]).filter(c => c === 'setSong' || c === 'setValues' || c === 'smartMix');
+    H.statusCur = null; M.stop(); await H.tick(2);
+    assert(!sent.length, 'sent while only looking: ' + sent.join(' '));
+  };
   return T;
 };
