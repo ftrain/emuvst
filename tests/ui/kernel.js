@@ -178,6 +178,29 @@ module.exports = (H, assert) => {
   };
 
   // ------------------------------------------------------------------ the registry
+  // roadmap 6: needs as data (requires, from needs named once) and effects (writes); the when C.def makes from them
+  T['registry: a command\'s needs as data (requires) make its when; its writes are places in the song'] = async () => {
+    const needs = new Map(C.needList().map(n => [n.name, n]));
+    for (const n of ['track', 'drum', 'mono', 'notes', 'undo', 'redo', 'notes.sel', 'desk.group', 'chords.chord']) assert(needs.has(n), 'a need called ' + n);
+    for (const n of needs.values()) assert(typeof n.test === 'function' && n.says, n.name + ': a test and what it asks for, in words');
+    const withReq = C.all().filter(c => c.requires);
+    assert(withReq.length >= 80, withReq.length + ' commands with their needs as data');
+    // the when made from them answers as the needs do, here and now, for what each command's gen draws
+    let x = 11; const r = () => (x = (x * 1103515245 + 12345) % 2147483648) / 2147483648, ctx = C.ctx();
+    for (const c of withReq) for (let i = 0; i < 4; ++i) {
+      let a; try { a = c.gen ? c.gen(ctx, r) : {}; } catch (e) { a = null; } if (!a) continue;
+      let want; try { want = c.requires.every(n => C.holds(n, ctx, a)) && (!c.whenOwn || !!c.whenOwn(ctx, a)); } catch (e) { want = false; }
+      assert.strictEqual(C.when(c.id, a, ctx), want, c.id + ': its when is its needs');
+    }
+    // '!' negates; a drum need on a POLY track
+    const t0 = U.track; V.selectTrack(M.song.tracks.findIndex(t => t.mode === 0));
+    assert(C.holds('!drum', C.ctx()) && !C.holds('drum', C.ctx()), 'a POLY track: not drums');
+    assert.deepStrictEqual(C.needsOf('pad.mute'), ['a pad (0..7) of a DRUMS track (t, pad)'], 'what pad.mute needs, in words');
+    V.selectTrack(t0);
+    assert.throws(() => C.holds('no.such.need', C.ctx()), /no need/);
+    assert.throws(() => C.need('drum', () => true, 'again'), /two needs/);
+    assert(C.all().filter(c => c.writes).length >= 30, 'commands that declare their effects');
+  };
   T['registry: every command has a label, a tooltip, an icon (or why not), a way for the walk to run it; no two share a key'] = async () => {
     assert.deepStrictEqual(C.lint(), [], 'lint'); assert.deepStrictEqual(C.collisions(), [], 'key collisions');
     assert(C.all().length > 150, C.all().length + ' commands');

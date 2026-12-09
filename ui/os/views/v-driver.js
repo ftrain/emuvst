@@ -76,10 +76,11 @@ const DRV_KEYS = { rate: 'Ticks a second: 50, 60, twice or four times 50, or wit
 // the note AUDITION holds: the pad's on a drum track, else C on the keyboard's octave
 const auditionNote = c => c.drum ? (patchOf(c).note != null ? patchOf(c).note : 36 + U.pad) : clamp(60 + (U.oct | 0) * 12, 24, 96);
 
+C.need('driver.on', hasDrv, 'the music driver on the sound');
 C.defs('driver', [
   { id: 'drv.add', args: {}, label: 'ADD A DRIVER', short: 'ADD A DRIVER', icon: 'plus', when: c => !hasDrv(c), tip: 'Give this sound a driver: four tick tables, all empty', gen: () => ({}),
     run: c => { K.say('A driver for ' + (patchOf(c).name || 'the sound')); return [O.set(DP(c), D.newDriver())]; } },
-  { id: 'drv.remove', args: {}, label: 'REMOVE THE DRIVER', short: 'REMOVE', icon: 'del', when: hasDrv, needs: needDrv, tip: 'Take the driver off: the sound plays as it did before', gen: () => ({}),
+  { id: 'drv.remove', args: {}, label: 'REMOVE THE DRIVER', short: 'REMOVE', icon: 'del', requires: ['driver.on'], needs: needDrv, tip: 'Take the driver off: the sound plays as it did before', gen: () => ({}),
     run: c => { K.say('The driver is off'); return [O.set(DP(c), undefined)]; } },
   { id: 'menu.drvPreset', args: { open: 'fn?' }, label: 'STARTS', short: 'STARTS', icon: 'star', tip: 'Start from a program: chord arps, drums, sweeps, vibrato', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'drv.preset', args: { name: 'str' }, label: (c, a) => a.name || 'A START', icon: 'star', when: (c, a) => !!D.DRV_PRESETS.find(p => p.name === a.name),

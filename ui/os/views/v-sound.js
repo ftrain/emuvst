@@ -120,7 +120,7 @@ const morphEnvNeeds = c => { const ops = (c.tr && c.tr.patch && c.tr.patch.ops) 
 C.defs('sound', [
   { id: 'sound.name', args: {}, label: 'SOUND NAME', noIcon: 'text', tip: 'Sound name', value: { path: c => PP(c).concat('name') }, gen: (c, r) => ({ value: 'SOUND ' + rnd(r, 99) }) },
   { id: 'menu.soundPreset', args: { open: 'fn?' }, label: 'PRESETS', short: 'PRESET', icon: 'star', tip: c => c.drum ? 'Load a drum kit' : 'Load a preset sound', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'menu.padSound', args: { open: 'fn?' }, label: 'PAD SOUND', short: 'PAD SOUND', icon: 'oDRUM', when: c => c.drum, tip: () => 'Load a drum sound into pad ' + (U.pad + 1), gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.padSound', args: { open: 'fn?' }, label: 'PAD SOUND', short: 'PAD SOUND', icon: 'oDRUM', requires: ['drum'], tip: () => 'Load a drum sound into pad ' + (U.pad + 1), gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'sound.init', args: {}, label: 'INIT', short: 'INIT', icon: 'init', tip: c => c.drum ? 'Reset this pad to a plain saw' : 'Reset to a plain saw', gen: () => ({}),
     run: c => { const p = D.initPatch(); if (c.drum) p.note = (patchOf(c) || {}).note || 36 + U.pad; K.say('Init ' + (c.drum ? 'pad ' + (U.pad + 1) : c.tr.name)); return [O.set(PP(c), p)]; } },
   // track sounds (section 22; the song's `programs`): the track's other sounds, for a section to switch to
@@ -183,11 +183,11 @@ C.defs('sound', [
     tip: 'The song\'s converter, for every track whose own is SONG',
     value: { path: c => c.s.machine ? ['machine', 'dac'] : ['machine'], map: (v, c) => c.s.machine ? v : { dac: v }, show: v => Math.max(0, D.DAC_MODES.indexOf(v || 'PERIOD')), unshow: i => D.DAC_MODES[i] || 'PERIOD', choices: () => D.DAC_MODES },
     gen: (c, r) => ({ value: D.DAC_MODES[rnd(r, 3)] }) },
-  { id: 'track.dac', args: {}, label: 'THE TRACK\'S DAC', short: 'DAC', noIcon: 'a choice', when: c => !!c.tr, needs: () => ['go.sound', {}],
+  { id: 'track.dac', args: {}, label: 'THE TRACK\'S DAC', short: 'DAC', noIcon: 'a choice', requires: ['track'], needs: () => ['go.sound', {}],
     tip: c => 'This track\'s converter. SONG is the song\'s, now ' + (((c.s || {}).machine || {}).dac || 'PERIOD'),
     value: { path: c => ['tracks', c.t, 'dac'], show: v => Math.max(0, ['SONG'].concat(D.DAC_MODES).indexOf(v || 'SONG')), unshow: i => ['SONG'].concat(D.DAC_MODES)[i] || 'SONG', choices: () => ['SONG'].concat(D.DAC_MODES) },
     gen: (c, r) => ({ value: ['SONG'].concat(D.DAC_MODES)[rnd(r, 4)] }) },
-  { id: 'track.tuning', args: { value: 'int' }, label: 'THE TRACK\'S TUNING', short: 'TUNING', noIcon: 'a choice', when: c => !!c.tr && !c.drum, tip: c => 'This track\'s tuning. SONG is the song\'s, now ' + ((c.s.tuning || {}).name || 'EQUAL'),
+  { id: 'track.tuning', args: { value: 'int' }, label: 'THE TRACK\'S TUNING', short: 'TUNING', noIcon: 'a choice', requires: ['track', '!drum'], tip: c => 'This track\'s tuning. SONG is the song\'s, now ' + ((c.s.tuning || {}).name || 'EQUAL'),
     get: c => c.tr.tuning ? V.tuningAt(c.tr.tuning) : 0, gen: (c, r) => ({ value: rnd(r, D.TUNINGS.length) }), // (0 SONG, then the built-ins after EQUAL, then an imported one)
     run: (c, a) => { if (a.value >= D.TUNINGS.length) return []; const t = a.value === 0 ? null : JSON.parse(JSON.stringify(D.TUNINGS[a.value].t));
       K.say(c.tr.name + (t ? ' is in ' + t.name : ' follows the song\'s tuning')); return [O.set(['tracks', c.t, 'tuning'], t)]; } },

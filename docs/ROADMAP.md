@@ -175,8 +175,30 @@ Breaking changes allowed, so:
   of what it found when it began (109, each looked at: the checker reading a JS array or a fallback object too
   narrowly); a new finding fails `npm run typecheck` and both checks. It found two duplicated keys (a LO-RES route,
   PERFORM's SMOOTHING gen), harmless, taken out.
-  Left, for later: files moved from that check to the strict one (model.js first: 352 to annotate); needs and effects
-  as data.
+  The model (2026-12-09): ui/model.js in the strict check, its baseline entries gone; its shapes in ui/types/model.d.ts
+  (S88Model: every table and helper, and the patch, operator, LFO, route, destination, insert, mangle, sample, chord and
+  start-up log shapes), so its own callbacks are typed from them. Left out of the page check, which without strict null
+  checks reads two of its narrowings wrongly. Found, none audible: TREMOLO's SYNC list read M.RATE_SYNC_NAMES, which
+  never existed (the literal after it was always used); the demo song's v: 2 was always overwritten by v: 4; the chord
+  suggestions passed a genre suggest() never read. The page check was red when this began (new files): the worker
+  scripts (compute.js, worklet.js) left out like sw.js, the cube's and AUDIO's fields in the shapes, and a duplicated
+  needs on audio.edit (the second, the one that always won, kept).
+  Needs and effects as data (2026-12-09): a need is a condition named once (C.need(name, test, says): 'drum',
+  'track.at', 'notes.sel', 'desk.group' ...; 25 of them, each in plain words); a command lists its needs in `requires:
+  ['notes.sel', '!drum']` ('!' must not hold), and C.def makes its when from them (and from a when of its own after
+  them, where part of it is not data). C.needsOf(id) says what a command needs in words, for the help, the graph and the
+  accessible frontend. A command's effects: `writes: ['tracks.*.patterns', 'progs']`, the places in the song its ops may
+  change; C.exec checks every op against them (C.writeErrors, on the console), the lint wants every need registered and
+  every place one the song's schema has, and a test fails on an op outside them after both walks. Converted: 99
+  commands' needs (the shared conditions found so far: the desk's groups and pads, the chords, the voice operator,
+  the LFOs and routes, selections, a track's mode, room for a track or a pattern, undo and redo), and 39 commands'
+  writes (the desk, the chords, the selection's edits, a section's removal). Left as functions, 274: a test used by one
+  command alone (naming it would add a name and nothing else), one that reads the value it is given (a choice from a
+  list, C.readsValue), one that asks the page's own state (a selection on the audio page, a picker's list), or one that
+  tries the edit to see if it does anything (moveSub). Next: name the next shared ones as they are found, writes for the
+  commands that return ops, and the graph (tests/ui/commands.dot) drawn with them.
+  Left, for later: ui/bridge.js into the strict check (the engine's half of S88; S88 is still `any` to the rest of the
+  screen, model.d.ts ready for it).
 
 ## 7. The engine, reviewed: the chip, the sound and the mix
 

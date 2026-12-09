@@ -83,8 +83,9 @@ V.AUDIO_CLIPF = CLIPF;
 const audNeeds = c => { if (!isAudio(c)) return ['track.mode', { v: 3 }]; if (clipOf(c) && takeOf(clipOf(c).media)) return null;
   const k = clips(c).findIndex(cl => takeOf(cl.media)); if (k >= 0) return ['audio.clip', { k }]; // (a clip whose take is here)
   const tk = (M.takes || []).find(t => t.kind === 'AUDIO'); return tk ? ['audio.place', { id: tk.id }] : ['audio.import', {}]; };
+C.need('audio.track', isAudio, 'an AUDIO track in front');
 C.defs('audio', [
-  { id: 'audio.import', needs: c => isAudio(c) ? null : ['track.mode', { v: 3 }], args: {}, label: 'IMPORT AUDIO', short: 'IMPORT', icon: 'import', when: isAudio, whyNot: 'Make this an AUDIO track first', tip: 'Import a WAV, AIFF or FLAC as a take, a clip on the next bar', gen: () => ({}), run: c => importTake(c) },
+  { id: 'audio.import', needs: c => isAudio(c) ? null : ['track.mode', { v: 3 }], args: {}, label: 'IMPORT AUDIO', short: 'IMPORT', icon: 'import', requires: ['audio.track'], whyNot: 'Make this an AUDIO track first', tip: 'Import a WAV, AIFF or FLAC as a take, a clip on the next bar', gen: () => ({}), run: c => importTake(c) },
   { id: 'audio.place', needs: audNeeds, args: { id: 'int', at: 'num?' }, label: 'PUT THE TAKE ON THE TRACK', icon: 'plus', when: (c, a) => isAudio(c) && !!takeOf(a.id) && takeOf(a.id).kind === 'AUDIO' && clips(c).length < 256,
     tip: (c, a) => { const t = takeOf(a.id); return t ? 'Put ' + t.name + ' (' + fmtSecs(t.frames) + ') on the track, after its last clip' : ''; },
     gen: (c, r) => { const ts = (M.takes || []).filter(t => t.kind === 'AUDIO'); return ts.length ? { id: ts[rnd(r, ts.length)].id } : null; }, run: (c, a) => place(c, a.id, a.at) },

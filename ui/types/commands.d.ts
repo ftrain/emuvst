@@ -41,10 +41,18 @@ interface CommandSpec {
   keyArgs?(ctx: CommandCtx, key: string, e?: KeyboardEvent): CommandArgs;
   gen?(ctx: CommandCtx, rnd: () => number): CommandArgs | null;
   needs?(ctx: CommandCtx): [string, CommandArgs] | (string | CommandArgs)[] | null | undefined;
+  /** its needs as data: names of needs (C.need), '!' before one that must not hold; C.def makes its when from them */
+  requires?: string[];
+  /** a when of its own beside its requires (C.def keeps it here) */
+  whenOwn?(ctx: CommandCtx, args: CommandArgs): any;
+  /** its effects: the places in the song its ops may change ('tracks.*.patterns'; [] none) */
+  writes?: string[];
   /** what it may be given: name -> 'int' | 'num' | 'bool' | 'str' | 'fn' | 'obj' | 'list' | 'null' | 'any', joined by '|', '?' when optional */
   args?: Record<string, string>;
   [k: string]: any;
 }
+/** a need (C.need): a condition a command can name in its requires */
+interface NeedSpec { name: string; test(ctx: CommandCtx, args: CommandArgs): any; says: string }
 /** a command's range for a control (C.range) */
 interface CommandRange { min: number; max: number; def: any; step: number; opts: any[] | undefined }
 
@@ -79,6 +87,11 @@ interface S88CApi {
   TYPES: Record<string, (v: any) => boolean>;
   checkArgs(id: string, args?: CommandArgs): string[];
   argErrors: string[];
+  need(name: string, test: (ctx: CommandCtx, args: CommandArgs) => any, says: string): NeedSpec;
+  needList(): NeedSpec[];
+  holds(name: string, ctx: CommandCtx, args?: CommandArgs): boolean;
+  needsOf(id: string): string[];
+  writeErrors: string[];
   lint(): string[];
 }
 

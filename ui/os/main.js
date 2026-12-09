@@ -28,7 +28,10 @@ V.padShort = (tr, k) => V.padName(tr, k).replace(/^(\d{3}|PAD) (?=\S)/, '') || V
 V.padBit = (tr, key, k) => !!tr && tr.mode === 3 && !!(((tr[key] | 0) >> k) & 1);
 V.padOff = (tr, k) => !!((E.livePads(tr) >> k) & 1); // silent live: muted, or left out by a solo
 const drumTracks = s => s.tracks.map((t, i) => t.mode === 3 ? i : -1).filter(i => i >= 0);
+C.need('tracks.room', c => c.s.tracks.length < V.maxTracks(), 'room for another track');
+C.need('tracks.more', c => c.s.tracks.length > 1, 'more than one track');
 const padOk = (c, a) => !!c.s.tracks[a.t] && c.s.tracks[a.t].mode === 3 && Number.isInteger(a.pad) && a.pad >= 0 && a.pad < 8;
+C.need('pad', padOk, 'a pad (0..7) of a DRUMS track (t, pad)');
 const padGen = (c, r) => { const ds = drumTracks(c.s); return ds.length ? { t: ds[Math.floor(r() * ds.length)], pad: Math.floor(r() * 8) } : null; };
 const padNeeds = c => { const ds = drumTracks(c.s); return !ds.length ? ['track.add', { mode: 3 }] : !c.drum ? ['track.select', { t: ds[0] }] : null; };
 const padFlip = (c, a, key) => [O.set(['tracks', a.t, key], ((c.s.tracks[a.t][key] | 0) ^ (1 << a.pad)) & 255)];
@@ -79,8 +82,8 @@ C.defs('global', [
   { id: 'song.scale', args: {}, label: 'SCALE', noIcon: 'a choice', tip: 'The song scale', value: { path: () => ['scale'], choices: () => M.SCALE_NAMES, show: v => M.SCALE_NAMES.indexOf(v), unshow: i => M.SCALE_NAMES[i] }, gen: (c, r) => ({ value: M.SCALE_NAMES[Math.floor(r() * M.SCALE_NAMES.length)] }) },
   { id: 'song.name', args: {}, label: 'SONG NAME', noIcon: 'text', tip: 'Song name', value: { path: () => ['name'] }, gen: (c, r) => ({ value: 'SONG ' + Math.floor(r() * 99) }) },
   // undo
-  { id: 'edit.undo', args: {}, whyNot: 'Nothing to undo', label: 'UNDO', icon: 'undo', keys: ['cmd+z'], when: () => Doc.canUndo(), tip: () => 'Undo' + (Doc.canUndo() ? ' ' + Doc.history[Doc.history.length - 1].label : ''), gen: () => ({}), run: () => { V.undo(); } },
-  { id: 'edit.redo', args: {}, whyNot: 'Nothing to redo', label: 'REDO', icon: 'redo', keys: ['cmd+shift+z'], when: () => Doc.canRedo(), tip: () => 'Redo' + (Doc.canRedo() ? ' ' + Doc.future[Doc.future.length - 1].label : ''), gen: () => ({}), run: () => { V.redo(); } },
+  { id: 'edit.undo', args: {}, whyNot: 'Nothing to undo', label: 'UNDO', icon: 'undo', keys: ['cmd+z'], requires: ['undo'], tip: () => 'Undo' + (Doc.canUndo() ? ' ' + Doc.history[Doc.history.length - 1].label : ''), gen: () => ({}), run: () => { V.undo(); } },
+  { id: 'edit.redo', args: {}, whyNot: 'Nothing to redo', label: 'REDO', icon: 'redo', keys: ['cmd+shift+z'], requires: ['redo'], tip: () => 'Redo' + (Doc.canRedo() ? ' ' + Doc.future[Doc.future.length - 1].label : ''), gen: () => ({}), run: () => { V.redo(); } },
   // files
   { id: 'menu.song', args: { open: 'fn?' }, label: 'SONGS', icon: 'pFiles', tip: 'New, open, save as, export, import', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'file.save', args: {}, label: 'SAVE', icon: 'save', tip: 'Save the song to the disk box', gen: () => ({}), run: () => V.saveSong() },
@@ -98,12 +101,12 @@ C.defs('global', [
     gen: (c, r) => (r() < 0.5 ? {} : { value: BS.MODES[Math.floor(r() * 3)] }),
     run: (c, a) => { const m = BS.MODES.includes(a.value) ? a.value : BS.MODES[(BS.MODES.indexOf(BS.mode()) + 1) % 3]; BS.setMode(m); K.say('Start-up screen: ' + BS.NAMES[m] + ', from the next start'); } },
   // tracks
-  { id: 'track.select', args: { t: 'int' }, label: 'SELECT TRACK', icon: 'hand', tip: (c, a) => 'Edit ' + (c.s.tracks[a.t] || c.tr).name, gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), when: (c, a) => !!c.s.tracks[a.t], run: (c, a) => { V.selectTrack(a.t); } },
-  { id: 'track.mute', args: { t: 'int' }, label: 'MUTE', icon: 'mute', on: (c, a) => !!(c.s.tracks[a.t] || {}).mute, tip: (c, a) => 'Mute ' + (c.s.tracks[a.t] || c.tr).name, when: (c, a) => !!c.s.tracks[a.t], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'mute'], c.s.tracks[a.t].mute ? 0 : 1)] },
-  { id: 'track.solo', args: { t: 'int' }, label: 'SOLO', icon: 'solo', on: (c, a) => !!(c.s.tracks[a.t] || {}).solo, tip: (c, a) => 'Solo ' + (c.s.tracks[a.t] || c.tr).name, when: (c, a) => !!c.s.tracks[a.t], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'solo'], c.s.tracks[a.t].solo ? 0 : 1)] },
-  { id: 'pad.mute', args: { pad: 'int', t: 'int' }, label: 'MUTE A PAD', icon: 'padmute', on: (c, a) => V.padBit(c.s.tracks[a.t], 'padMute', a.pad), when: padOk, needs: padNeeds, gen: padGen, run: (c, a) => padFlip(c, a, 'padMute'),
+  { id: 'track.select', args: { t: 'int' }, label: 'SELECT TRACK', icon: 'hand', tip: (c, a) => 'Edit ' + (c.s.tracks[a.t] || c.tr).name, gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), requires: ['track.at'], run: (c, a) => { V.selectTrack(a.t); } },
+  { id: 'track.mute', args: { t: 'int' }, label: 'MUTE', icon: 'mute', on: (c, a) => !!(c.s.tracks[a.t] || {}).mute, tip: (c, a) => 'Mute ' + (c.s.tracks[a.t] || c.tr).name, requires: ['track.at'], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'mute'], c.s.tracks[a.t].mute ? 0 : 1)] },
+  { id: 'track.solo', args: { t: 'int' }, label: 'SOLO', icon: 'solo', on: (c, a) => !!(c.s.tracks[a.t] || {}).solo, tip: (c, a) => 'Solo ' + (c.s.tracks[a.t] || c.tr).name, requires: ['track.at'], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'solo'], c.s.tracks[a.t].solo ? 0 : 1)] },
+  { id: 'pad.mute', args: { pad: 'int', t: 'int' }, label: 'MUTE A PAD', icon: 'padmute', on: (c, a) => V.padBit(c.s.tracks[a.t], 'padMute', a.pad), requires: ['pad'], writes: ['tracks.*.padMute'], needs: padNeeds, gen: padGen, run: (c, a) => padFlip(c, a, 'padMute'),
     tip: (c, a) => (V.padBit(c.s.tracks[a.t], 'padMute', a.pad) ? 'Play ' : 'Mute ') + V.padName(c.s.tracks[a.t], a.pad) + ' of ' + (c.s.tracks[a.t] || c.tr).name + ' now' },
-  { id: 'pad.solo', args: { pad: 'int', t: 'int' }, label: 'SOLO A PAD', icon: 'solo', on: (c, a) => V.padBit(c.s.tracks[a.t], 'padSolo', a.pad), when: padOk, needs: padNeeds, gen: padGen, run: (c, a) => padFlip(c, a, 'padSolo'),
+  { id: 'pad.solo', args: { pad: 'int', t: 'int' }, label: 'SOLO A PAD', icon: 'solo', on: (c, a) => V.padBit(c.s.tracks[a.t], 'padSolo', a.pad), requires: ['pad'], writes: ['tracks.*.padSolo'], needs: padNeeds, gen: padGen, run: (c, a) => padFlip(c, a, 'padSolo'),
     tip: (c, a) => V.padBit(c.s.tracks[a.t], 'padSolo', a.pad) ? 'Stop soloing ' + V.padName(c.s.tracks[a.t], a.pad) : 'Play only the soloed pads, ' + V.padName(c.s.tracks[a.t], a.pad) + ' with them' },
   { id: 'menu.pads', args: { open: 'fn?', t: 'int?' }, label: 'PADS', icon: 'mDRUMS', tip: 'Mute or solo the pads of this drum track', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'track.follow', args: { t: 'int', value: 'int' }, label: 'FOLLOW THE CHORDS', icon: 'follow', when: (c, a) => !!c.s.tracks[a.t] && c.s.tracks[a.t].mode !== 3 && a.value >= 0 && a.value < 4, on: (c, a) => !!c.s.tracks[a.t] && (c.s.tracks[a.t].follow || 'DEGREE') !== 'OFF',
@@ -124,21 +127,21 @@ C.defs('global', [
       K.say(now.size ? who([...now].map(i => M.song.tracks[i].name)) + ' now follow' + (now.size === 1 ? 's' : '') + ' the chords' + (left.length ? '. ' + who(left) + ' cannot' : '') : left.length ? who(left) + ' cannot follow without changing. Set FOLLOW by hand' : 'Nothing to change');
       return ops;
     }) },
-  { id: 'track.rename', args: { t: 'int' }, label: 'RENAME TRACK', icon: 'rename', tip: 'Rename the track', when: (c, a) => !!c.s.tracks[a.t], prompt: { title: 'RENAME TRACK', text: "The track's name:", value: (c, a) => c.s.tracks[a.t].name, max: 10 },
+  { id: 'track.rename', args: { t: 'int' }, label: 'RENAME TRACK', icon: 'rename', tip: 'Rename the track', requires: ['track.at'], prompt: { title: 'RENAME TRACK', text: "The track's name:", value: (c, a) => c.s.tracks[a.t].name, max: 10 },
     gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length), value: 'T' + Math.floor(r() * 99) }), run: (c, a) => [O.set(['tracks', a.t, 'name'], String(a.value).slice(0, 10))] },
-  { id: 'menu.addTrack', args: { open: 'fn?' }, whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: 'ADD TRACK', short: 'TRACK', icon: 'plus', when: c => c.s.tracks.length < V.maxTracks(), tip: c => c.s.tracks.length < V.maxTracks() ? 'Add a POLY, MONO or DRUM track, or one from a preset' : 'Eight tracks is the most', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'track.add', args: { mode: 'int' }, whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: (c, a) => ['POLY', 'MONO', '', 'DRUM'][a.mode || 0] + ' TRACK', icon: (c, a) => ['mPOLY', 'mMONO', 'mMONO', 'mDRUMS'][a.mode || 0], when: c => c.s.tracks.length < V.maxTracks(),
+  { id: 'menu.addTrack', args: { open: 'fn?' }, whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: 'ADD TRACK', short: 'TRACK', icon: 'plus', requires: ['tracks.room'], tip: c => c.s.tracks.length < V.maxTracks() ? 'Add a POLY, MONO or DRUM track, or one from a preset' : 'Eight tracks is the most', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'track.add', args: { mode: 'int' }, whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: (c, a) => ['POLY', 'MONO', '', 'DRUM'][a.mode || 0] + ' TRACK', icon: (c, a) => ['mPOLY', 'mMONO', 'mMONO', 'mDRUMS'][a.mode || 0], requires: ['tracks.room'],
     tip: (c, a) => ['Chords and pads, up to eight voices', 'One note at a time, with glide', '', 'Eight drum pads'][a.mode || 0], gen: (c, r) => ({ mode: [0, 1, 3][Math.floor(r() * 3)] }),
     run: (c, a) => { const n = c.s.tracks.length + 1; V.addTrack({ name: ['POLY ', 'MONO ', '', 'DRUMS '][a.mode || 0] + n, mode: a.mode || 0 }); } },
-  { id: 'track.addPreset', args: { kind: 'str', name: 'str' }, whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: (c, a) => a.name || 'FROM A PRESET', icon: (c, a) => a.kind === 'kit' ? 'mDRUMS' : 'mPOLY', when: c => c.s.tracks.length < V.maxTracks(), tip: (c, a) => 'A track playing ' + (a.name || 'a preset'),
+  { id: 'track.addPreset', args: { kind: 'str', name: 'str' }, whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: (c, a) => a.name || 'FROM A PRESET', icon: (c, a) => a.kind === 'kit' ? 'mDRUMS' : 'mPOLY', requires: ['tracks.room'], tip: (c, a) => 'A track playing ' + (a.name || 'a preset'),
     gen: (c, r) => { const k = (L.presets.kits || []).filter(p => p.kit); return k.length ? { kind: 'kit', name: k[Math.floor(r() * k.length)].name } : null; },
     run: (c, a) => {
       const all = a.kind === 'kit' ? (L.presets.kits || []) : (L.presets.patches || []), p = all.find(q => q.name === a.name); if (!p) return;
       if (a.kind === 'kit') V.addTrack({ name: p.name.slice(0, 10), mode: 3, kit: p.kit.map((q, k) => M.patch(Object.assign({ note: 36 + k }, V.clone(q)))) });
       else { const mono = /BASS|LEAD/.test(p.cat); V.addTrack({ name: p.name.slice(0, 10), mode: mono ? 1 : 0, patch: L.patchFrom(p) }); }
     } },
-  { id: 'track.dup', args: {}, whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: 'DUPLICATE TRACK', icon: 'dup', when: c => c.s.tracks.length < V.maxTracks(), tip: 'Duplicate the selected track', gen: () => ({}), run: c => { V.dupTrack(c.t); } },
-  { id: 'track.remove', args: {}, whyNot: 'A song keeps at least one track', label: 'REMOVE TRACK', icon: 'trash', when: c => c.s.tracks.length > 1, tip: 'Remove the selected track', gen: () => ({}), run: c => { V.removeTrack(c.t); } },
+  { id: 'track.dup', args: {}, whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: 'DUPLICATE TRACK', icon: 'dup', requires: ['tracks.room'], tip: 'Duplicate the selected track', gen: () => ({}), run: c => { V.dupTrack(c.t); } },
+  { id: 'track.remove', args: {}, whyNot: 'A song keeps at least one track', label: 'REMOVE TRACK', icon: 'trash', requires: ['tracks.more'], tip: 'Remove the selected track', gen: () => ({}), run: c => { V.removeTrack(c.t); } },
   { id: 'track.move', args: { from: 'int', to: 'int' }, label: 'MOVE TRACK', icon: 'hand', tip: 'Reorder the tracks', when: (c, a) => a.from !== a.to && !!c.s.tracks[a.from] && !!c.s.tracks[a.to],
     gen: (c, r) => c.s.tracks.length > 1 ? { from: Math.floor(r() * c.s.tracks.length), to: Math.floor(r() * c.s.tracks.length) } : null, run: (c, a) => { V.moveTrack(a.from, a.to); } },
   // the keys

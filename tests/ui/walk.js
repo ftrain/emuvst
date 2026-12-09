@@ -375,5 +375,10 @@ module.exports = (H, assert) => {
   // LO-RES (13.6): the same invariants, and LO-RES's own lints (a target at least 26 px on its short side, nothing off
   // its page) in K.lint, after every step; view.lores, which leaves the mode, is reached by the tests (tests/ui/lores.js)
   T['the LO-RES walk, by touch: every command LO-RES reaches is reached with a finger, the invariants (and the finger-sized lint) after every gesture'] = () => back(() => touchWalk('commands-covered-lores'));
+  // roadmap 6: a command that declares its effects (writes: the places in the song it changes) gave no op outside them,
+  // over both walks and every test before them
+  T['commands: every op a command gave is within the places its writes declare'] = () => {
+    assert.deepStrictEqual(C.writeErrors, [], 'an op outside a command\'s writes: declare the place, or the command changes more than it should');
+  };
   return T;
 };

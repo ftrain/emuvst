@@ -6,6 +6,8 @@
 //     and default from the schema there), confirm?: {title, text, ok}, prompt?: {title, text, value(ctx), max},
 //     gen?(ctx, rnd) -> args (what the fuzz walk passes it; null when it cannot run now),
 //     needs?(ctx) -> [id, args] | null (the step that brings it within reach when it cannot run: the walk takes it),
+//     requires?: ['drum', '!mono', 'notes.sel'] (its needs as data: conditions named once, C.need; all must hold, then
+//     its when, if it has one as well), writes?: ['tracks.*.patterns'] (its effects: the song paths its ops may change),
 //     args: { name: type } (what it may be given: 'int', 'num', 'bool', 'str', 'fn', 'obj', 'list', 'null' or 'any', several
 //     joined by '|', '?' at the end when it may be left out; a value command's value, and a prompt's answer, are
 //     declared by the value and the prompt, never here). C.exec checks what it is given against it }
@@ -27,6 +29,7 @@ C.def = spec => {
   if (!spec.id) throw new Error('a command without an id');
   if (reg.has(spec.id)) throw new Error('two commands called ' + spec.id);
   spec.scope = spec.scope || 'global';
+  if (spec.requires) { const req = spec.requires, own = spec.when; spec.whenOwn = own; spec.when = (ctx, args) => req.every(n => C.holds(n, ctx, args)) && (!own || own(ctx, args)); }
   reg.set(spec.id, spec); return spec;
 };
 C.defs = (scope, list) => list.forEach(s => C.def(Object.assign({ scope }, s)));
@@ -61,10 +64,75 @@ C.can = (id, args) => {
 // is asked with its value, C.bind
 /** @type {Map<string, boolean>} */
 const readsV = new Map();
-C.readsValue = id => { if (!readsV.has(id)) { const c = reg.get(id); readsV.set(id, !!(c && c.when && /\.value\b|\bvalue\b/.test(String(c.when)))); } return !!readsV.get(id); };
+/** @param {CommandSpec} c the source of its when: its needs' tests and its own when */
+const whenSource = c => c.requires ? c.requires.map(n => String((NEEDS.get(n.replace(/^!/, '')) || {}).test)).join('\n') + '\n' + String(c.whenOwn || '') : String(c.when);
+C.readsValue = id => { if (!readsV.has(id)) { const c = reg.get(id); readsV.set(id, !!(c && c.when && /\.value\b|\bvalue\b/.test(whenSource(c)))); } return !!readsV.get(id); };
 // what a disabled control says: why it cannot run now (its whyNot), else its tooltip
 C.ghostTip = (id, args, tip) => C.whyNot(id, args) || tip || C.tipOf(id, args);
 C.keyName = k => k.replace('cmd+', '⌘').replace('shift+', '⇧').replace('alt+', '⌥').replace(/^space$/, 'SPACE').toUpperCase();
+
+// ======================================================================= needs and effects, as data (roadmap 6)
+// A need is a condition with a name, registered once (C.need: its test and, in plain words, what it asks for); a
+// command lists the ones it needs (requires: ['drum', 'notes.sel']; '!' before a name: it must not hold), in order, and
+// C.def makes its when from them (and from a when of its own, after them, for what is not yet data). The help, the
+// graph and the accessible frontend can read what a command needs without running it (C.needsOf). A need whose test
+// reads a command's arguments takes them as the command's when did. The lint wants every name registered.
+/** @type {Map<string, NeedSpec>} */
+const NEEDS = new Map();
+C.need = (name, test, says) => {
+  if (!/^[a-z][a-zA-Z0-9.<>]*$/.test(name)) throw new Error('a need is named in lower case, without ! or spaces: ' + name);
+  if (NEEDS.has(name)) throw new Error('two needs called ' + name);
+  const n = { name, test, says }; NEEDS.set(name, n); return n;
+};
+C.needList = () => [...NEEDS.values()];
+C.holds = (name, ctx, args) => {
+  const not = name[0] === '!', n = NEEDS.get(not ? name.slice(1) : name); if (!n) throw new Error('no need called ' + name);
+  return not ? !n.test(ctx, args || {}) : !!n.test(ctx, args || {});
+};
+// what a command needs, in plain words (its own when, not yet data: 'more', said as such)
+C.needsOf = id => {
+  const c = reg.get(id); if (!c) return [];
+  const out = (c.requires || []).map(r => { const not = r[0] === '!', n = NEEDS.get(not ? r.slice(1) : r); return n ? (not ? 'not: ' : '') + n.says : r; });
+  if (c.requires ? c.whenOwn : c.when) out.push('more (a test of its own)');
+  return out;
+};
+// the needs every page may name: the track in front, and the history
+C.need('track', c => !!c.tr, 'a track in front');
+C.need('track.at', (c, a) => !!c.s.tracks[a.t], 'the track it names (t)');
+C.need('drum', c => c.drum, 'a DRUMS track in front');
+C.need('mono', c => c.mono, 'a MONO track in front');
+C.need('notes', c => c.pat.notes.length > 0, 'notes in the pattern in front');
+C.need('undo', () => Doc.canUndo(), 'something to undo');
+C.need('redo', () => Doc.canRedo(), 'something to redo');
+// A command's effects: writes: ['tracks.*.patterns', 'progs'], the places in the song its ops may change ('*' any index
+// or key; a place covers everything under it; [] none: what it changes is the screen's, or the engine's). C.exec checks
+// the ops it gives against them: an op outside is said on the console, and the tests fail on it (C.writeErrors). A value
+// command's place is its value's path, and is not declared again.
+/** @param {string} w @param {Path} path */
+const covers = (w, path) => { const ks = w.split('.'); if (ks.length > path.length) return false; for (let i = 0; i < ks.length; ++i) if (ks[i] !== '*' && ks[i] !== String(path[i])) return false; return true; };
+C.writeErrors = [];
+/** @param {CommandSpec} c @param {any} ops */
+const checkWrites = (c, ops) => {
+  const w = c.writes; if (!w || !Array.isArray(ops)) return;
+  for (const op of ops) if (op && Array.isArray(op.path) && !w.some(x => covers(x, op.path))) {
+    const e = c.id + ': changes ' + op.path.join('.') + ', not in its writes (' + (w.join(', ') || 'none') + ')';
+    if (!C.writeErrors.includes(e)) { C.writeErrors.push(e); if (typeof console !== 'undefined') console.error('command effects: ' + e); }
+  }
+};
+// a place a command says it writes is a place the song's schema has
+/** @param {string} w */
+const placeOk = w => {
+  /** @type {any} */
+  let n = S.song;
+  for (const k of w.split('.')) {
+    if (!n) return false;
+    if (n.t === 'or') n = n.alts.find((/** @type {any} */ a) => a.t === 'obj' || a.t === 'arr') || n.alts[0];
+    if (n.t === 'obj') { if (!Object.prototype.hasOwnProperty.call(n.fields, k)) return false; n = n.fields[k]; }
+    else if (n.t === 'arr') { if (k !== '*' && !/^\d+$/.test(k)) return false; n = n.item; }
+    else return n.t === 'any';
+  }
+  return true;
+};
 
 // ======================================================================= running a command
 // o: {confirmed} (the walk and a dialog's OK skip the question), {merge} (a drag: one undo step)
@@ -110,8 +178,8 @@ C.exec = (id, args = {}, o = {}) => {
   const r = c.value ? C.setValue(c, ctx, args) : c.run ? c.run(ctx, args) : null;
   let label = id; try { label = (typeof c.label === 'string' ? c.label : call(c.label, ctx, args, '') || id).replace(/…$/, ''); } catch (e) { /* the id, then */ }
   const merge = o.merge || (c.value && K.drag ? 'drag:' + K.drag.t0 + ':' + id : null);
-  if (Array.isArray(r)) { if (r.length) Doc.dispatch(r, { label, merge }); return true; }
-  if (r && typeof r.then === 'function') return r.then((/** @type {any} */ x) => { if (Array.isArray(x) && x.length) Doc.dispatch(x, { label }); return x; });
+  if (Array.isArray(r)) { checkWrites(c, r); if (r.length) Doc.dispatch(r, { label, merge }); return true; }
+  if (r && typeof r.then === 'function') return r.then((/** @type {any} */ x) => { checkWrites(c, x); if (Array.isArray(x) && x.length) Doc.dispatch(x, { label }); return x; });
   return r == null ? true : r;
 };
 // a value command: the value at its path, kept in its range
@@ -208,6 +276,11 @@ C.lint = () => {
     if (!c.gen && c.scope !== 'ui') out.push(c.id + ': no gen (the walk cannot reach it)');
     if (!c.args) out.push(c.id + ': no args (declare what it takes: {} for nothing)');
     else for (const k in c.args) for (const x of c.args[k].replace(/\?$/, '').split('|')) if (!TYPES[x]) out.push(c.id + ': ' + k + ' has no type ' + x);
+    for (const r of c.requires || []) if (!NEEDS.has(r.replace(/^!/, ''))) out.push(c.id + ': needs ' + r + ', no such need (C.need)');
+    if (c.requires && !Array.isArray(c.requires)) out.push(c.id + ': requires is a list of needs');
+    if (c.writes && !Array.isArray(c.writes)) out.push(c.id + ': writes is a list of places in the song');
+    else for (const w of c.writes || []) if (!placeOk(w)) out.push(c.id + ': writes ' + w + ', not a place in the song');
+    if (c.value && c.writes) out.push(c.id + ': a value command writes its value\'s path (no writes)');
   }
   return out;
 };

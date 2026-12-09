@@ -111,21 +111,22 @@ const ARPA = /^\s*\/?\s*([A-Za-z]{1,2}[012]?\s*)+\/?\s*$/;
 // ======================================================================= the commands
 const hasNote = (c, a) => !!c.pat.notes[a.i];
 const noteArgs = (c, r) => c.pat.notes.length ? { i: rnd(r, c.pat.notes.length) } : null;
+C.need('words.note', hasNote, 'the note it names (i)');
 C.defs('notes', [
-  { id: 'words.open', args: {}, label: 'LYRIC', short: 'LYRIC', icon: 'pVoice', when: c => !c.drum && c.pat.notes.length > 0, tip: 'Type the words for the notes picked, or for the whole pattern',
+  { id: 'words.open', args: {}, label: 'LYRIC', short: 'LYRIC', icon: 'pVoice', requires: ['!drum', 'notes'], tip: 'Type the words for the notes picked, or for the whole pattern',
     gen: () => ({}), run: c => { W.openLyric(c); } },
   { id: 'words.set', args: { idxs: 'list', syl: 'list' }, label: 'WRITE THE WORDS', icon: 'pencil', when: (c, a) => !c.drum && Array.isArray(a.idxs) && a.idxs.length > 0 && a.idxs.every(i => !!c.pat.notes[i]) && Array.isArray(a.syl),
     tip: 'Put the syllables typed onto the notes, one a note', gen: (c, r) => c.pat.notes.length ? { idxs: c.pat.notes.map((_, i) => i).filter(() => r() < 0.7).concat([0]), syl: ['la', 'lu-', 'ly', '-', '_', 'oh'].slice(rnd(r, 3)).map(w => ({ w })) } : null,
     run: (c, a) => W.write(c, a.idxs, a.syl) },
-  { id: 'note.word', args: { i: 'int' }, label: 'RETYPE THE SYLLABLE', icon: 'rename', when: (c, a) => !c.drum && hasNote(c, a), tip: 'Retype what this note sings, or its sounds in slashes',
+  { id: 'note.word', args: { i: 'int' }, label: 'RETYPE THE SYLLABLE', icon: 'rename', requires: ['!drum', 'words.note'], tip: 'Retype what this note sings, or its sounds in slashes',
     prompt: { title: 'THE SYLLABLE', text: 'What this note sings. A hyphen after it goes on into the next note. Sounds go in slashes like /HH AY1/', value: (c, a) => W.text(c.pat.notes[a.i]), max: 64, upper: false },
     gen: (c, r) => { const x = noteArgs(c, r); return x && Object.assign(x, { value: ['la', 'hal-', '-', '_', '/HH AY1/', 'oh'][rnd(r, 6)] }); }, run: (c, a) => W.retype(c, a.i, a.value) },
-  { id: 'words.edit', args: { i: 'int' }, label: 'TYPE THE WORDS', icon: 'rename', when: (c, a) => !c.drum && hasNote(c, a), tip: 'Type the word above this note. Space or a hyphen goes on to the next',
+  { id: 'words.edit', args: { i: 'int' }, label: 'TYPE THE WORDS', icon: 'rename', requires: ['!drum', 'words.note'], tip: 'Type the word above this note. Space or a hyphen goes on to the next',
     gen: noteArgs, run: (c, a) => { W.startEdit(W.target(c, a.i)); } },
-  { id: 'menu.words', args: { open: 'fn?' }, label: 'WORDS', icon: 'pVoice', when: c => !c.drum, tip: 'The words: LYRIC, SAY IT, the language, the words of another track', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'menu.pron', args: {}, label: 'SAY IT AS', icon: 'caret', when: c => !c.drum, tip: "How this word is said: the song's own way, or the dictionary's", gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.words', args: { open: 'fn?' }, label: 'WORDS', icon: 'pVoice', requires: ['!drum'], tip: 'The words: LYRIC, SAY IT, the language, the words of another track', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.pron', args: {}, label: 'SAY IT AS', icon: 'caret', requires: ['!drum'], tip: "How this word is said: the song's own way, or the dictionary's", gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'voice.say', args: {}, label: 'SAY IT', short: 'SAY IT', icon: 'speaker', tip: 'Speak the words of this pattern once', gen: () => ({}), run: c => { if (M.say) M.say(c.t); } },
-  { id: 'note.lead', args: { i: 'int', value: 'int' }, label: 'CONSONANTS EARLY', noIcon: "a drag on the word's left edge", when: (c, a) => !c.drum && hasNote(c, a), tip: 'How early its consonants start before the beat',
+  { id: 'note.lead', args: { i: 'int', value: 'int' }, label: 'CONSONANTS EARLY', noIcon: "a drag on the word's left edge", requires: ['!drum', 'words.note'], tip: 'How early its consonants start before the beat',
     gen: (c, r) => { const x = noteArgs(c, r); return x && Object.assign(x, { value: r() < 0.2 ? -1 : rnd(r, 250) }); },
     run: (c, a) => E.setNote(c.s, c.t, c.p, a.i, { cl: a.value == null || a.value < 0 ? undefined : clamp(Math.round(a.value), 0, 400) }) },
   { id: 'words.pick', args: { i: 'int' }, label: 'SHOW ITS WORD', noIcon: 'a click on a word', when: (c, a) => a.i === -1 || hasNote(c, a), tip: "Show how this note's word is sung, or put it away",
@@ -138,9 +139,9 @@ C.defs('notes', [
   { id: 'words.unpron', args: { word: 'str' }, label: 'AS THE DICTIONARY HAS IT', icon: 'init', when: (c, a) => !!(c.s.pron && c.s.pron[a.word] != null), tip: 'This word goes back to how the dictionary says it',
     gen: c => { const k = Object.keys(c.s.pron || {}); return k.length ? { word: k[0] } : null; }, needs: () => ['words.pron', { word: 'read', value: 'R IY1 D' }],
     run: (c, a) => Object.keys(c.s.pron).length === 1 ? [O.set(['pron'], undefined)] : [O.set(['pron', a.word], undefined)] },
-  { id: 'track.lang', args: {}, label: 'LANGUAGE', short: 'LANGUAGE', noIcon: 'a choice', when: c => !c.drum, tip: 'The language its words are in: English, church Latin or Japanese',
+  { id: 'track.lang', args: {}, label: 'LANGUAGE', short: 'LANGUAGE', noIcon: 'a choice', requires: ['!drum'], tip: 'The language its words are in: English, church Latin or Japanese',
     value: { path: c => ['tracks', c.t, 'lang'], show: v => Math.max(0, W.LANGS.indexOf(v || 'EN')), unshow: i => W.LANGS[i] || 'EN', choices: () => W.LANG_NAMES }, gen: (c, r) => ({ value: W.LANGS[rnd(r, 3)] }) },
-  { id: 'track.wordsFrom', args: {}, label: 'SAME WORDS AS', short: 'WORDS', noIcon: 'a choice', when: c => !c.drum, tip: "Sing another track's words, each note the syllable sounding as it starts",
+  { id: 'track.wordsFrom', args: {}, label: 'SAME WORDS AS', short: 'WORDS', noIcon: 'a choice', requires: ['!drum'], tip: "Sing another track's words, each note the syllable sounding as it starts",
     value: { path: c => ['tracks', c.t, 'wordsFrom'], show: v => v == null || v < 0 ? 0 : v + 1, unshow: i => i - 1, choices: c => ['ITS OWN'].concat(M.song.tracks.map((x, k) => k === (c || C.ctx()).t ? '(' + x.name + ')' : x.name)) },
     gen: (c, r) => ({ value: rnd(r, M.song.tracks.length + 1) - 1 }) },
 ]);
