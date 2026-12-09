@@ -4,7 +4,7 @@
 // song each tick, and what the tracks sent to it do, followed from the engine's status a frame late (43.4, 43.8): the
 // notes their patterns play (moved by the chord track when they follow it), the syllables they sing, their level; the
 // cues (the video lane), the master, the karaoke lines and the clips. The VID page (views/v-vid.js) draws it.
-// The chip itself is reached only through its interface, window.S88Vse (os/vse.js): never its module or its memory.
+// The chip itself is reached only through its interface, window.S88Vse (os/video/vse.js): never its module or its memory.
 // Defines V.vid.
 (function () {
 'use strict';
@@ -454,7 +454,7 @@ vid.title = (lines, pos) => {
 };
 
 // ======================================================================= the chip
-// The chip, through its interface (os/vse.js); its parameters by number
+// The chip, through its interface (os/video/vse.js); its parameters by number
 const X = window.S88Vse, P = X.P, MS = X.MS;
 let mod = null, fpsNow = 0, wideNow = -1, t0 = 0, ticks = 0, cvs = null, dirty = false; // (mod: the interface, once the chip is in)
 // loading is the interface's: vid's names for it (the tests, the start-up log)

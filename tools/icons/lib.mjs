@@ -13,10 +13,10 @@ export const UI = path.join(ROOT, 'ui');
 
 // ---------------------------------------------------------------- the screen's icons, in node
 // iconsFile: an alternative icons.js (the build writes one, the sheet can show it before it is installed)
-export function loadG(iconsFile = path.join(UI, 'os/icons.js')) {
+export function loadG(iconsFile = path.join(UI, 'os/toolkit/icons.js')) {
   const window = {};
   const ctx = vm.createContext({ window, Math, Object, Array, Set, Map, String, Number, JSON, console, Infinity, isFinite });
-  vm.runInContext(fs.readFileSync(path.join(UI, 'os/gfx.js'), 'utf8'), ctx, { filename: 'gfx.js' });
+  vm.runInContext(fs.readFileSync(path.join(UI, 'os/toolkit/gfx.js'), 'utf8'), ctx, { filename: 'gfx.js' });
   vm.runInContext(fs.readFileSync(iconsFile, 'utf8'), ctx, { filename: 'icons.js' });
   const G = window.S88G;
   G.alpha = () => {};

@@ -17,17 +17,17 @@
     "ui/types/commands.d.ts",
     "ui/types/model.d.ts",
     "ui/types/bridge.d.ts",
-    "ui/os/host.js",
+    "ui/os/host/host.js",
     "ui/os/doc/ops.js",
     "ui/os/doc/names.js",
     "ui/os/doc/fold.js",
     "ui/os/doc/store.js",
     "ui/os/doc/edits.js",
     "ui/os/doc/schema.js",
-    "ui/os/commands.js",
+    "ui/os/core/commands.js",
     "ui/model.js",
     "ui/bridge.js",
-    "ui/os/budget.js",
-    "ui/os/views/v-memory.js"
+    "ui/os/hires/budget.js",
+    "ui/os/hires/pages/v-memory.js"
   ]
 }

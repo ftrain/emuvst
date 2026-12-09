@@ -71,7 +71,7 @@ const insArgsGen = (c, r) => {
   return pool.length ? pool[rnd(r, pool.length)] : null;
 };
 // ---- the key's remap when tracks are removed, moved or copied (ui/os/doc/edits.js calls it): a key on a track gone is ITSELF
-V.remapKeys = (s, map) => {
+V.remapKeys = window.S88Edits.keyRemap = (s, map) => {
   const ops = [];
   const fix = x => { if (!x || !(x.key >= 0)) return null; const k = map(x.key); return k === x.key ? null : Object.assign({}, x, k < 0 ? { key: -1, keyPad: -1 } : { key: k }); };
   s.tracks.forEach((tr, t) => {

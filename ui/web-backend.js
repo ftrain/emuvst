@@ -257,7 +257,7 @@ const computeEngine = () => compute || (compute = new Promise((resolve, reject) 
 }).catch(e => { console.info('STELLATE 88: SMART MIX stays in the audio engine (' + (e && e.message || e) + ')'); compute = Promise.resolve(null); return null; }));
 // (the song playing, from MIX's button: there too when the engine's tally shows nothing of the song's own in memory,
 // that is no recorded samples, audio clips or cubes, which only the worklet's engine has)
-const ownOnly = () => { const V = window.S88V, r = V && V.budgetRaw ? V.budgetRaw() : null; return !!(r && Array.isArray(r.items)) && !r.items.some(it => /^(userSamples|longSamples|audio|cubes)$/.test(it.kind)); };
+const ownOnly = () => { const f = window.S88Web && window.S88Web.budgetRaw, r = f ? f() : null; return !!(r && Array.isArray(r.items)) && !r.items.some(it => /^(userSamples|longSamples|audio|cubes)$/.test(it.kind)); };
 const offThread = (cmd, args) => {
   if (cmd !== 'smartMix') return false;
   const o = args[0] && typeof args[0] === 'object' ? args[0] : {};
@@ -280,6 +280,7 @@ async function call(cmd, ...args) {
 }
 
 window.S88Web = {
+  budgetRaw: null, // (the memory budget as the screen last read it: os/hires/budget.js puts it in; the engine calls up to no screen)
   call,
   addEventListener: (name, fn) => { (listeners[name] || (listeners[name] = new Set())).add(fn); },
   removeEventListener: (name, fn) => { listeners[name] && listeners[name].delete(fn); },

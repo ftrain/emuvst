@@ -121,7 +121,7 @@ function boot(opts = {}) {
   };
   const T = { playing: false };
   global.window = global;
-  // the start-up screen (ui/os/boot.js) is off for the tests, as a headless run has it; tests/ui/boot.js turns it on
+  // the start-up screen (ui/os/hires/boot.js) is off for the tests, as a headless run has it; tests/ui/boot.js turns it on
   global.S88BootMode = opts.bootMode || 'off';
   global.addEventListener = (n, f) => { const prev = winH[n]; winH[n] = prev ? e => { prev(e); f(e); } : f; }; // every listener, as a browser would
   global.devicePixelRatio = 1;
@@ -146,7 +146,9 @@ function boot(opts = {}) {
   // ---------------------------------------------------------------- load the screen as index.html does
   const html = fs.readFileSync(R + 'index.html', 'utf8');
   const OS = JSON.parse('[' + /const OS = \[([\s\S]*?)\];/.exec(html)[1].replace(/'/g, '"') + ']');
-  const H = { fonts, texts, errors, calls, saved, T, canvas, elements, handlers, winH, listeners, origErr, spy: f => { spy = f; } };
+  // every .js file of DMAOS, in every package (ui/os/packages.json), for the lints that read the source
+  const osFiles = () => { const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + e.name + '/') : e.name.endsWith('.js') ? [d + e.name] : []); return walk(R + 'os/'); };
+  const H = { osFiles, fonts, texts, errors, calls, saved, T, canvas, elements, handlers, winH, listeners, origErr, spy: f => { spy = f; } };
   require(R + 'model.js');
   require(R + 'bridge.js');
   if (fs.existsSync(R + 'stellate.js')) { try { const B = require(R + 'stellate.js'); if (B.setGenres) B.setGenres(JSON.parse(fs.readFileSync(R + 'genres.json'))); if (B.usePresets) B.usePresets({ patches: JSON.parse(fs.readFileSync(R + 'presets/patches.json')), kits: JSON.parse(fs.readFileSync(R + 'presets/kits.json')) }); } catch (e) { errors.push('stellate.js: ' + e.message); } }
@@ -154,7 +156,7 @@ function boot(opts = {}) {
   global.VSE88 = require(R + 'vse88.js'); // (the VSE-88's module, as index.html's script would give it: the start-up log loads it)
   for (const f of OS) {
     require(R + f);
-    if (f === 'os/gfx.js') { const G = window.S88G; G.measure = (s, f2) => { const F = G.FONTS[f2]; return measureCss(s, F.css); }; }
+    if (f === 'os/toolkit/gfx.js') { const G = window.S88G; G.measure = (s, f2) => { const F = G.FONTS[f2]; return measureCss(s, F.css); }; }
   }
   H.M = window.S88; H.G = window.S88G; H.K = window.S88K; H.V = window.S88V; H.D = window.S88D; H.L = window.S88L; H.P = window.S88PNG; H.U = H.V.U;
   // every icon a page asks for that does not exist, over the whole run (the icons test reads it)

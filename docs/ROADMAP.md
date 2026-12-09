@@ -197,8 +197,8 @@ Breaking changes allowed, so:
   list, C.readsValue), one that asks the page's own state (a selection on the audio page, a picker's list), or one that
   tries the edit to see if it does anything (moveSub). Next: name the next shared ones as they are found, writes for the
   commands that return ops, and the graph (tests/ui/commands.dot) drawn with them.
-  The bridge, the budget, MEMORY and the worklet (2026-12-09): ui/bridge.js, ui/os/budget.js and
-  ui/os/views/v-memory.js in the strict check; the engine's half of S88 in ui/types/bridge.d.ts (merged into S88Model:
+  The bridge, the budget, MEMORY and the worklet (2026-12-09): ui/bridge.js, ui/os/hires/budget.js and
+  ui/os/hires/pages/v-memory.js in the strict check; the engine's half of S88 in ui/types/bridge.d.ts (merged into S88Model:
   the calls, the status, the budget and cpu answers, the takes, the files). ui/worklet.js strict in its own scope
   (tsconfig.worklet.json, no DOM; the scope and the emscripten module declared in ui/types/worklet.d.ts, as TypeScript
   ships none), and tests/wasm.test.mjs now runs the file itself in a made-up worklet scope (with the page's clock and
@@ -277,7 +277,7 @@ Things already known to look at:
   the accessible version for the blind or the web wasm retro version"): spec 48. The core runs alone (no toolkit, no
   canvas, no DOM: tests/core.test.mjs, in both checks); the host interface (`S88Host`: say, confirm, prompt, the clock)
   in place of the kit in every command; `C.describe`/`C.act`, a control as data for any surface; the video chip behind
-  `S88Vse` (spec 43.17). Pages moved into the core: the song's values and undo, CHORDS (37 of 676 commands). Next: the
+  `S88Vse` (spec 43.17). Pages moved into the core: the song's values and undo, CHORDS (37 of 676 commands). `ui/os` laid out as twelve packages with a manifest, READMEs and a boundary check (spec 48, ui/os/README.md). Next: the
   other pages a page at a time (MIX, NOTES, SOUND, ARRANGE ...), LO-RES's 72 copied choices into their commands, the
   file pickers into the host, then each page's layout as data.*
 
@@ -509,7 +509,7 @@ to the very end (Paul, 2026-12-08).
 
 ## After Last: plugins people make and share, as PNGs, in a sandbox (Paul, 2026-12-07)
 
-A plugin travels as a picture, like a song (ui/os/png.js: its own chunk beside `stLa`), dropped or imported, shared
+A plugin travels as a picture, like a song (ui/os/core/png.js: its own chunk beside `stLa`), dropped or imported, shared
 anywhere a picture goes. The rule: **a plugin is data or our own microcode, never arbitrary code** (no JS, no wasm
 from outside).
 

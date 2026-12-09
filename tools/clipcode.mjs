@@ -1,4 +1,4 @@
-// The VSE-88's clip code (ui/os/vid.js clipFromRGBA, spec 43.8), for the tools: RGBA frames (320 x 200) to a clip, the
+// The VSE-88's clip code (ui/os/hires/vid.js clipFromRGBA, spec 43.8), for the tools: RGBA frames (320 x 200) to a clip, the
 // colours cut to 12 bits, the `colours` most used a palette (index 0 black, so a clip keys on black), each pixel the
 // nearest, each frame (count, index) run pairs, base64. The screen's own decoder reads it (vid.clipFrames).
 export const W = 320, H = 200, N = W * H;

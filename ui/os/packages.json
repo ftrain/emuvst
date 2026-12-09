@@ -1,0 +1,283 @@
+{
+ "about": "DMAOS, the STELLATE 88's system software, as packages (docs/STELLATE88.md 48; ui/os/README.md). Each package is a folder with a README: what it is, the globals it exports (its whole public API), the packages it may use, and its files in the order they load. tools/os_packages.mjs keeps index.html's load list to this (--write) and checks the rules (--check: every file in one package, load order, no package using one it does not name). The engine's side (ui/*.js) is listed so the map is whole; its files stay where the plugin, the native machine and the web build look for them.",
+ "packages": [
+  {
+   "name": "engine",
+   "dir": "..",
+   "moved": false,
+   "about": "The sound engine's interface (the C++ engine in the plugin, or the same C++ as WebAssembly in the browser), its tables, and the start-up log.",
+   "exports": [
+    "S88",
+    "S88Boot",
+    "S88Web"
+   ],
+   "uses": [],
+   "files": [
+    "model.js",
+    "web-backend.js",
+    "bridge.js"
+   ]
+  },
+  {
+   "name": "composer",
+   "dir": "..",
+   "moved": false,
+   "optional": true,
+   "about": "The Stellate band composer (generated from tools/stellate; loaded when it is there). It adds S88.band to the engine's S88. It names scenes with doc's S88Names once all is loaded (later): to be turned round.",
+   "exports": [],
+   "uses": [
+    "engine"
+   ],
+   "files": [
+    "stellate.js"
+   ],
+   "later": [
+    "doc"
+   ]
+  },
+  {
+   "name": "host",
+   "dir": "host",
+   "about": "What the core asks of the surface that shows it: say, now, confirm, prompt, frame, gesture, pickFile, download. Each surface puts in its own (S88Host.use); browser.js puts in a browser's file picker and download wherever there is a page.",
+   "exports": [
+    "S88Host"
+   ],
+   "uses": [],
+   "files": [
+    "host.js",
+    "browser.js"
+   ]
+  },
+  {
+   "name": "music",
+   "dir": "music",
+   "about": "Music theory the song needs everywhere: chord names, qualities and spellings, degrees in a key, what comes next, the chord library.",
+   "exports": [
+    "S88Chords"
+   ],
+   "uses": [
+    "engine"
+   ],
+   "files": [
+    "theory.js"
+   ]
+  },
+  {
+   "name": "doc",
+   "dir": "doc",
+   "about": "The song as a document: its schema, ops (set, insert, remove, move), undo and redo, names, folds, edits. Every change to a song is ops through S88Doc.",
+   "exports": [
+    "S88Ops",
+    "S88Names",
+    "S88Fold",
+    "S88Schema",
+    "S88Edits",
+    "S88Doc"
+   ],
+   "uses": [
+    "engine",
+    "music"
+   ],
+   "files": [
+    "ops.js",
+    "names.js",
+    "fold.js",
+    "schema.js",
+    "edits.js",
+    "store.js"
+   ]
+  },
+  {
+   "name": "core",
+   "dir": "core",
+   "about": "The machine's core: the command registry (every action as a command, C.describe and C.act for any surface), the screen's state store, the tables, the transport's statechart, the floppy PNG, instruments from files, files and presets.",
+   "exports": [
+    "S88State",
+    "S88D",
+    "S88Transport",
+    "S88C",
+    "S88App",
+    "S88PNG",
+    "S88Inst",
+    "S88L"
+   ],
+   "uses": [
+    "engine",
+    "host",
+    "music",
+    "doc"
+   ],
+   "files": [
+    "state.js",
+    "defs.js",
+    "transport.js",
+    "commands.js",
+    "png.js",
+    "instrument.js",
+    "lib.js"
+   ]
+  },
+  {
+   "name": "app",
+   "dir": "app",
+   "about": "Each page's logic and commands, no drawing: what every surface runs by name. Shared helpers on S88App (A).",
+   "exports": [],
+   "uses": [
+    "engine",
+    "host",
+    "music",
+    "doc",
+    "core"
+   ],
+   "files": [
+    "song.js",
+    "chords.js"
+   ]
+  },
+  {
+   "name": "video",
+   "dir": "video",
+   "about": "The VSE-88 video chip's interface: every call to the chip by name, in plain values, over a backend (its WebAssembly module here, a port's own elsewhere).",
+   "exports": [
+    "S88Vse"
+   ],
+   "uses": [
+    "engine"
+   ],
+   "files": [
+    "vse.js"
+   ]
+  },
+  {
+   "name": "toolkit",
+   "dir": "toolkit",
+   "about": "The retro surfaces' widget kit: vector graphics on a canvas (G), the icons, the text editor, the immediate-mode toolkit (K). HI-RES and LO-RES draw with it; it puts itself in as their host.",
+   "exports": [
+    "S88G",
+    "S88K",
+    "S88Text"
+   ],
+   "uses": [
+    "engine",
+    "host",
+    "music",
+    "core"
+   ],
+   "files": [
+    "gfx.js",
+    "icons.js",
+    "iconpack.js",
+    "text.js",
+    "kit.js"
+   ]
+  },
+  {
+   "name": "hires",
+   "dir": "hires",
+   "about": "HI-RES, the desktop surface: the start-up screen, what every page shares (V, reading through to S88App), and the pages, drawn with the toolkit. A page's commands that have not moved to app/ yet are here with its drawing.",
+   "exports": [
+    "S88V",
+    "S88BootScreen"
+   ],
+   "uses": [
+    "engine",
+    "composer",
+    "host",
+    "music",
+    "doc",
+    "core",
+    "app",
+    "video",
+    "toolkit"
+   ],
+   "files": [
+    "boot.js",
+    "screen.js",
+    "words.js",
+    "budget.js",
+    "pages/v-arrange.js",
+    "pages/v-chords.js",
+    "pages/v-notes.js",
+    "pages/v-sound.js",
+    "pages/v-table.js",
+    "pages/v-driver.js",
+    "pages/v-mod.js",
+    "pages/v-sample.js",
+    "pages/v-audio.js",
+    "pages/v-memory.js",
+    "cube.js",
+    "pages/v-voice.js",
+    "pages/v-desk.js",
+    "pages/v-mix.js",
+    "pages/v-perform.js",
+    "pages/v-band.js",
+    "pages/v-files.js",
+    "vid.js",
+    "channel.js",
+    "pages/v-vid.js"
+   ]
+  },
+  {
+   "name": "lores",
+   "dir": "lores",
+   "about": "LO-RES, the phone surface: the same pages one thing at a time, for a finger, on HI-RES's page registry (V.lo). lo-parity.js holds it to every command having a way in.",
+   "exports": [],
+   "uses": [
+    "engine",
+    "host",
+    "music",
+    "doc",
+    "core",
+    "app",
+    "video",
+    "toolkit",
+    "hires"
+   ],
+   "files": [
+    "lo-kit.js",
+    "lo-frame.js",
+    "lo-play.js",
+    "lo-notes.js",
+    "lo-arrange.js",
+    "lo-mix.js",
+    "lo-voice.js",
+    "lo-sound.js",
+    "lo-table.js",
+    "lo-mod.js",
+    "lo-sample.js",
+    "lo-chords.js",
+    "lo-band.js",
+    "lo-files.js",
+    "lo-more.js",
+    "lo-driver.js",
+    "lo-audio.js",
+    "lo-memory.js",
+    "lo-vid.js",
+    "lo-parity.js"
+   ]
+  },
+  {
+   "name": "shell",
+   "dir": "shell",
+   "about": "The frame that starts the machine and runs it: the front panel and tabs, the frame loop, the keys and pointer, files dropped on it. Loaded last.",
+   "exports": [],
+   "uses": [
+    "engine",
+    "composer",
+    "host",
+    "music",
+    "doc",
+    "core",
+    "app",
+    "video",
+    "toolkit",
+    "hires",
+    "lores"
+   ],
+   "files": [
+    "main.js",
+    "drop.js"
+   ]
+  }
+ ]
+}

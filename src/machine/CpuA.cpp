@@ -373,7 +373,7 @@ bool CpuA::boot() {
     // stellate.js finds genres.json and the presets beside itself (document.currentScript) in a browser
     for (const auto& f : os) {
         ok = load(uiDir + "/" + f, f) && ok;
-        if (f == "os/gfx.js") // DMAOS's palette into the VDP-88's palette registers
+        if (f == "os/toolkit/gfx.js") // DMAOS's palette into the VDP-88's palette registers
             eval("__s88.palette(S88G.PALETTE.map(h => parseInt(h[1] + h[3] + h[5], 16)))");
     }
     return ok;

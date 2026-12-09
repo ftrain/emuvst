@@ -5,7 +5,7 @@
 //
 //   V.openFiles([{name, bytes: Uint8Array}]) -> {ok, kind: 'song' | 'sample' | 'none', text}
 //     the first song among them opens (a floppy PNG, or a song's .json), one undo step, as FILES's OPEN does;
-//     no song: a SoundFont, an SFZ (with its samples) or WAVs named by note become an instrument (ui/os/instrument.js);
+//     no song: a SoundFont, an SFZ (with its samples) or WAVs named by note become an instrument (ui/os/core/instrument.js);
 //     else audio files go to the sample importer; nothing usable: the status line says why, in words.
 //   V.dragOver(n) / V.dragEnd()   the highlight on and off (n: how many files are held, if the host knows)
 //   V.drawDrop()                  the highlight, over whatever the frame drew (HI-RES or LO-RES)
@@ -64,7 +64,7 @@ V.openFiles = async files => {
     open(s);
     return done(true, 'song', 'Opened ' + M.song.name + ignored(files.length - 1));
   }
-  // no song: an instrument (a SoundFont, an SFZ with its samples, WAVs named by note: ui/os/instrument.js), made zones
+  // no song: an instrument (a SoundFont, an SFZ with its samples, WAVs named by note: ui/os/core/instrument.js), made zones
   const Inst = window.S88Inst, plan = Inst && M.sampleZone ? Inst.plan(files) : null;
   if (plan && plan.parts.length) {
     const r = await Inst.load(plan);

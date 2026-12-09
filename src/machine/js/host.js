@@ -171,7 +171,7 @@ const screen = new Canvas(1024, 640, 0);
 screen.id = 'scr';
 g.devicePixelRatio = 1; g.innerWidth = 1024; g.innerHeight = 640;
 
-// The VDP-88's pixel rule (ui/os/gfx.js uses it when it is there): lines, polylines, dotted paths, filled polygons,
+// The VDP-88's pixel rule (ui/os/toolkit/gfx.js uses it when it is there): lines, polylines, dotted paths, filled polygons,
 // discs and rings rasterised in the blitter, the same pixels gfx.js would make, drawn into the screen's context state
 const ink = c => { const ctx = screen.getContext('2d'), [ci, a] = colour(window.S88G ? window.S88G.col(c) : c); return [ctx._s, ci, Math.round(a * ctx._st.alpha)]; };
 g.S88Blitter = {
@@ -318,7 +318,7 @@ g.__host = {
     return false;
   },
   // files from the Finder (a double-click, a drop on the Dock icon), the Open menu or a drop on the window: the first
-  // song among them opens, as a drop on a browser's page does (ui/os/drop.js, V.openFiles). names[i] goes with bufs[i]
+  // song among them opens, as a drop on a browser's page does (ui/os/shell/drop.js, V.openFiles). names[i] goes with bufs[i]
   async openFiles(names, bufs) {
     const U = ui(); if (!U || !U.V.openFiles) return false;
     try { const r = await U.V.openFiles(names.map((name, i) => ({ name, bytes: new Uint8Array(bufs[i]) }))); g.__host.lastOpen = r; return r.ok; }

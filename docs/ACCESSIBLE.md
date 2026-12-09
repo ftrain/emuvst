@@ -14,7 +14,7 @@ is just a song.
 
 ## What it is built on
 
-- **The commands** (`ui/os/commands.js`). Every one of the 590-odd commands has:
+- **The commands** (`ui/os/core/commands.js`). Every one of the 590-odd commands has:
   - a label and a tooltip in plain words;
   - its arguments declared by type (`args: { t: 'int', value: 'num' }`);
   - its `when` (can it run now) and its `whyNot` (why not, in words);

@@ -11,7 +11,7 @@
 // width in logical pixels (320, 360, 400 or 433; 320 if left out), D its dots a logical pixel (2, or 1 for the old
 // look): the framebuffer is W D x 200 D.
 //
-// The start-up screen (spec 13.8, ui/os/boot.js) shows in the window as the setting says; a headless run skips it
+// The start-up screen (spec 13.8, ui/os/hires/boot.js) shows in the window as the setting says; a headless run skips it
 // unless --boot (then the script starts at the machine's first frame, the start-up screen up, in machine time).
 //
 // Headless, nothing is opened: the machine runs in machine time (as fast as it can, the same every time), the sound

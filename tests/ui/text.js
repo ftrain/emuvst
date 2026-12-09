@@ -1,4 +1,4 @@
-// The text editor every field shares (ui/os/text.js, K.textField, K.textArea, LO-RES's keyboard): Paul's "when you
+// The text editor every field shares (ui/os/toolkit/text.js, K.textField, K.textArea, LO-RES's keyboard): Paul's "when you
 // give me a text area for the lyrics make sure I can actually edit": a click at a character, a drag, shift and option
 // and cmd with the arrows, cmd-A then typing, cut, copy and paste with the system's clipboard (stubbed here), undo in
 // the field a word at a time, lines, no command while a field is open, and one undo step of the song at the end.

@@ -45,7 +45,7 @@ const NAMED = {
   mMh: 'fff', mM: 'ccc', mMl: '777', mDh: 'aaa', mD: '777', mDl: '333', mWh: 'fff', mW: 'eee', mWl: 'aaa',
   mPh: 'fde', mP: 'f8b', mPl: 'b46', mEh: 'cf8', mE: '8c3', mEl: '361', mKh: '245', mK: '012', mKl: '012',
   mVh: 'ccf', mV: '86e', mVl: '427', brown: '742', skin: 'fca',
-  // the floppies' plastic (ui/os/png.js P.SHELLS, the same: the disk box and the exported PNG agree), body and lit edge
+  // the floppies' plastic (ui/os/core/png.js P.SHELLS, the same: the disk box and the exported PNG agree), body and lit edge
   dk0: '223', dk0e: '445', dk1: '235', dk1e: '358', dk2: '422', dk2e: '644', dk3: '432', dk3e: '654',
   dk4: '324', dk4e: '547', dk5: '243', dk5e: '465', dk6: '445', dk6e: '778', dk7: '244', dk7e: '477',
 };
@@ -346,7 +346,7 @@ G.pixmap = (key, n, m, sc, cell, x, y) => {
 };
 
 // ======================================================================= images (thumbnails, previews)
-// a picture made elsewhere (the VSE-88's frames, ui/os/vid.js): RGBA bytes into a canvas of its own, drawn by G.image.
+// a picture made elsewhere (the VSE-88's frames, ui/os/hires/vid.js): RGBA bytes into a canvas of its own, drawn by G.image.
 // null where there is no canvas to make (a test without one)
 G.rgbaCanvas = (w, h) => {
   if (typeof document === 'undefined' || !document.createElement) return null;

@@ -1,5 +1,5 @@
 // STELLATE 88: bakes the three OFL pixel fonts into the VDP-88's bitmap fonts (spec 13.2), at the sizes DMAOS draws
-// (ui/os/gfx.js G.FONTS). Each glyph is rasterised from its outline at the font's design size with stb_truetype and
+// (ui/os/toolkit/gfx.js G.FONTS). Each glyph is rasterised from its outline at the font's design size with stb_truetype and
 // thresholded at half coverage, so a pixel font comes out as the exact pixels it was drawn on.
 //   s88fontbake out.inc name:file:px ...      (tools/bake_fonts.sh runs it; its output is checked in)
 #define STB_TRUETYPE_IMPLEMENTATION

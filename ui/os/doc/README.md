@@ -1,0 +1,39 @@
+# doc: the song as a document
+
+Every change to a song is a list of **ops**. Each one is checked against the schema, inverted for undo, and sent to the
+engine as values. Nothing else edits the song. `src/stellate88/Fold.cpp` mirrors `fold.js`, step for step.
+
+## Public API
+
+- **`S88Ops`**: the ops and pure functions over them.
+  - `set(path, value)`, `insert(path, at, item)`, `remove(path, at)`, `move(path, at, n, to)`, `splice`
+  - `apply(song, op)`, `applyAll`, `invert`, `invertAll`, `diff(a, b)`, `equal`, `clone`, `get(song, path)`, `describe(op)`
+- **`S88Schema`**: the song's shape, field by field.
+  - `at(path)`: the field's type, range and default.
+  - `check(song)` and `checkOp(song, op)`.
+  - `migrate(song)`: an older song brought up to date.
+  - The constructors: `song`, `track`, `pattern`, `note`, `scene`, `section`, `prog`, `chord`, `lane` ...
+  - The lane tables: `LANE`, `LANE_SHAPES`.
+- **`S88Doc`**: the store.
+  - `load(song)`, `dispatch(ops, {label, merge})`, `undo()`, `redo()`, `canUndo()`, `canRedo()`, `history`, `future`.
+  - `sync()`: edits made in place become ops.
+  - `fromEngine(ops)` and `engineSong(song)`.
+  - `listeners`.
+- **`S88Edits`**: the song's larger edits, as ops.
+  - Tracks, patterns, scenes, sections, subs, variants, mangles, lanes and notes, e.g. `addTrack`, `removeTrack`,
+    `moveSection`, `addSub` ...
+  - `keyRemap`: a hook the desk's logic fills, for a key's remap when tracks move.
+- **`S88Names`**: names the machine gives: scenes (`sceneNames`), copies (`copyName`), `nameFor`.
+- **`S88Fold`**: a pattern folded to the notes it plays (`notes`, `len`).
+
+## Files
+
+- `ops.js`
+- `names.js`
+- `fold.js`
+- `schema.js`
+- `edits.js`
+- `store.js`
+
+Uses: engine (its tables) and music. The kernel calls up to no page: where a page's logic is needed, it offers a hook.
+It is strictly type-checked (`tsconfig.json`). Its shapes are in `ui/types/kernel.d.ts`.

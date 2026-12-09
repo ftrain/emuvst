@@ -1,6 +1,6 @@
 // STELLATE 88 system software: the host (docs/STELLATE88.md 48). window.S88Host: what the machine's core (the song's
 // kernel, the commands, the screen's state: everything that is not drawing) asks of whatever shows it. The core never
-// calls a toolkit: it calls this, and each surface puts in its own. HI-RES and LO-RES (os/kit.js) say a thing in the
+// calls a toolkit: it calls this, and each surface puts in its own. HI-RES and LO-RES (os/toolkit/kit.js) say a thing in the
 // toast and ask in a dialog drawn on the canvas; the accessible surface says it in a live region and asks with real
 // buttons; a phone's native app with an alert and its own widgets. Until one is put in, the host does what a test or a
 // headless run wants: it keeps what was said, answers every question no, and its clock is the system's.
@@ -12,8 +12,10 @@
 //   prompt: {title, text, value, max, upper}, answer   ask for a line of text; answer(text) if they give one
 //   frame: -> any                              changes once a frame (a surface's redraw): what may be kept for one
 //   gesture: -> string|null                    the gesture going on (a drag), so its many edits undo as one
+//   pickFile: exts -> Promise<{name, bytes}|null>   a file the person picks (a browser's file picker, a phone's)
+//   download: name, bytes, mime -> bool        a file handed to the person (a browser's download, a share sheet)
 // Putting one in
-//   use: impl                                  a surface's: any of the calls above (the rest stay as they are)
+//   use: impl                                  a surface's: any of the calls above, over what is in (the rest stay)
 //   said                                       (the headless host's) every message said, last at the end
 (function () {
 'use strict';
@@ -29,10 +31,12 @@ const headless = {
   prompt: () => {},
   frame: () => frameNo,
   gesture: () => null,
+  pickFile: () => Promise.resolve(null),
+  download: () => false,
 };
 /** @type {Record<string, (...a: any[]) => any>} */
 let impl = Object.assign({}, headless);
-Host.use = (/** @type {any} */ o) => { impl = Object.assign({}, headless, o || {}); };
+Host.use = (/** @type {any} */ o) => { impl = Object.assign({}, impl, o || {}); };
 Host.headless = () => { impl = Object.assign({}, headless); };
 Host.nextFrame = () => { frameNo++; }; // (a headless run's frame: what was kept for one is asked again)
 for (const k of Object.keys(headless)) Host[k] = (/** @type {any[]} */ ...a) => impl[k](...a);

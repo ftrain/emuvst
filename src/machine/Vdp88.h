@@ -1,5 +1,5 @@
 // VDP-88: the STELLATE 88's video chip (spec 13.1). A 1024 x 640 framebuffer, 8 bits a pixel into a palette of 256
-// colours chosen from 4,096 (12-bit), and a blitter that does what DMAOS's ui/os/gfx.js asks of a canvas and nothing
+// colours chosen from 4,096 (12-bit), and a blitter that does what DMAOS's ui/os/toolkit/gfx.js asks of a canvas and nothing
 // else: fill a rectangle (or a run of them), clip, copy a bitmap (icons, pointers, the floppies' pictures), tile a
 // pattern (the dither), draw a glyph run from the character ROM (Fonts88), plot lines with the pixel rule, and blend
 // a coverage mask for the few antialiased curves. Off-screen surfaces (DMAOS's little canvases) are the same 8-bit
@@ -53,7 +53,7 @@ public:
     double text(int s, int font, int x, int baseline, const std::string& utf8, uint8_t c, int alpha = 255); // -> advance
     void line(int s, int x0, int y0, int x1, int y1, uint8_t c, int width = 1); // Bresenham, >= 1 px wide
     void coverage(int s, int x, int y, int w, int h, const uint8_t* cov, uint8_t c); // 0..255 a pixel, blended
-    // the pixel rule in the blitter (ui/os/gfx.js's G.poly, G.dots, G.fillPoly, G.disc, G.ring, the same pixels):
+    // the pixel rule in the blitter (ui/os/toolkit/gfx.js's G.poly, G.dots, G.fillPoly, G.disc, G.ring, the same pixels):
     // shapes rasterised onto the grid as a set of whole pixels, each drawn once
     void pxLines(int s, const double* xy, int n, int width, bool close, int on, int off, uint8_t c, int alpha);
     void pxFillPoly(int s, const double* xy, int n, uint8_t c, int alpha);

@@ -156,7 +156,7 @@ module.exports = (H, assert) => {
   T['the meter: one scale and one ramp'] = async () => {
     assert.strictEqual(K.meterLevel(0), 0); assert.strictEqual(K.meterLevel(1), 1); assert.strictEqual(K.meterLevel(0.5), 0.7);
     assert.strictEqual(K.meterCol(0.2), 'play'); assert.strictEqual(K.meterCol(0.8), 'amber'); assert.strictEqual(K.meterCol(0.95), 'rec');
-    const src = ['ui/os/main.js', 'ui/os/views/v-mix.js', 'ui/os/lores/lo-play.js'].map(f => require('fs').readFileSync(require('path').join(__dirname, '../..', f), 'utf8')).join('\n');
+    const src = ['ui/os/shell/main.js', 'ui/os/hires/pages/v-mix.js', 'ui/os/lores/lo-play.js'].map(f => require('fs').readFileSync(require('path').join(__dirname, '../..', f), 'utf8')).join('\n');
     assert(!/meters\[[^\]]*\][^;\n]*\*\s*1\.[0-9]/.test(src), 'no meter scales of its own');
   };
   T['the constants: one playhead colour, the dead knob code gone, the primary button white on green'] = async () => {

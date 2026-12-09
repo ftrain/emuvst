@@ -24,7 +24,7 @@ if (opt('--genres')) names = opt('--genres').split(',').map(s => s.trim().toUppe
 else if (every > 1) names = names.filter((_, i) => i % every === 0);
 fs.mkdirSync(path.join(dir, 'songs'), { recursive: true });
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-// what BUILD hands SMART MIX (ui/os/views/v-band.js smartMixBuilt)
+// what BUILD hands SMART MIX (ui/os/hires/pages/v-band.js smartMixBuilt)
 const smartOf = name => {
   if (band.smartMixOpts) return band.smartMixOpts(name);
   if (band.smartProfile) { const p = band.smartProfile(band.genre(name)); return p ? { profile: p } : {}; }

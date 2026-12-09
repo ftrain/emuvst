@@ -1,4 +1,4 @@
-// The STELLATE 88 app icon (home screen, PWA, iOS app): the badge from the start-up screen's logotype (ui/os/boot.js
+// The STELLATE 88 app icon (home screen, PWA, iOS app): the badge from the start-up screen's logotype (ui/os/hires/boot.js
 // BS.logo), its eight bars in the eight track colours, set italic (each row a step right of the one under it), the
 // lower rows cut by the speed lines, a drop shadow; under it the 88 in the logotype's letters, a track colour a row.
 // Drawn with the icon pen (tools/icons/pen.mjs) on a grid of logical pixels; tools/make_app_icons.mjs samples it and

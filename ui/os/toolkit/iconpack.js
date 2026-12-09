@@ -1,6 +1,6 @@
 // STELLATE 88 system software: the chunky icon pack (tools/icons/chunky, 214 icons and 15 pointers), made by
 // node tools/import_icon_pack.mjs from its manifest; never edit by hand. A bitmap is base64 of one byte a pixel: 0 clear,
-// k the palette's colour k - 1. G.icon and G.pointer (ui/os/icons.js) draw these first, one pixel a dot, never smoothed;
+// k the palette's colour k - 1. G.icon and G.pointer (ui/os/toolkit/icons.js) draw these first, one pixel a dot, never smoothed;
 // accent: where the colour passed in goes (the singer's shirt). Extends window.S88G.
 (function () {
 'use strict';

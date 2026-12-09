@@ -1,0 +1,36 @@
+# core: the machine's core
+
+The command registry, the screen's state, the tables, the transport, and files. No drawing, no toolkit, no DOM: it runs
+headless (`tests/core.test.mjs`).
+
+## Public API
+
+- **`S88C`**: the command registry. Every action a person can take is a command.
+  - Defining: `def(spec)`, `defs(scope, list)`, `need(name, test, says)`.
+  - Running: `exec(id, args)`.
+  - For any surface: `describe(id, args)` (a control as data) and `act(id, args, value)`.
+  - Asking: `all()`, `get(id)`, `can(id, args)`, `whyNot`, `needsOf`, `labelOf`, `tipOf`, `range`, `getValue`.
+  - For the retro kit: `bind(id, args)` (a widget's options), `forKey(key)`, `lint()`.
+  - A command's shape is in `ui/types/commands.d.ts` (`CommandSpec`).
+- **`S88App`**: the pages' shared logic (package app). HI-RES's `V` reads through to it.
+- **`S88State`**: the screen's state in one store, declared with its shape (`SHAPE`, `U`, `check()`, `reset()`): what
+  is selected and where. Not the song.
+- **`S88D`**: the tables: operator types, algorithms, filters, inserts, mangles, effects ... It prefers the engine's own.
+  `normalize(song)`.
+- **`S88Transport`**: the transport as a statechart (`initial`, `next`, `fromEngine`, `STATES`, `EVENTS`).
+- **`S88PNG`**: the song as a floppy PNG: `exportSong`, `importSong`, the picture, `deflate` and `inflate`.
+- **`S88Inst`**: an instrument from files: SFZ, SoundFont, or WAVs named by note (`load`, `fromSFZ`, `fromNamed`).
+- **`S88L`**: files and presets. `api(cmd, ...)` goes to the engine and falls back to a local stand-in. Also the songs,
+  presets, genres and samples, and `download` (the host's).
+
+## Files
+
+- `state.js`
+- `defs.js`
+- `transport.js`
+- `commands.js`
+- `png.js`
+- `instrument.js`
+- `lib.js`
+
+Uses: engine, host, music, doc.

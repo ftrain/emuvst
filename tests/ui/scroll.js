@@ -1,6 +1,6 @@
-// The scroll lint: one scroll bar on the machine (K.scrollbar, ui/os/kit.js). On every page and view, in both modes,
+// The scroll lint: one scroll bar on the machine (K.scrollbar, ui/os/toolkit/kit.js). On every page and view, in both modes,
 // each control a wheel or a trackpad can reach is turned (down, up, right, left); a turn that moves where something is
-// scrolled to (St.scrollState, ui/os/state.js) found a region that scrolls, and then
+// scrolled to (St.scrollState, ui/os/core/state.js) found a region that scrolls, and then
 //   1. it has a bar: one of this frame's bars (K.bars) scrolls the rect it is in, or it is the bar; else the view says
 //      why it has none (K.SCROLL_EXEMPT: a canvas a person pans directly, whose ruler shows where it is);
 //   2. nothing but the bar shows where it is: of what the views draw outside their content (outside a clip of their

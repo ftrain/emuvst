@@ -1,6 +1,6 @@
 // STELLATE 88 system software: what every page shares. The page registry (with the old names redirected), the
 // selection helpers, undo and redo (the kernel's), the transport's statechart driven against the engine, and small
-// drawing helpers. The state is the store's (ui/os/state.js), the song the kernel's (ui/os/doc). Defines window.S88V.
+// drawing helpers. The state is the store's (ui/os/core/state.js), the song the kernel's (ui/os/doc). Defines window.S88V.
 (function () {
 'use strict';
 const Host = window.S88Host;

@@ -1,12 +1,12 @@
 # Every icon, in batches of 48
 
-Made by hand from docs/icons/METAPHORS.md (what each is a picture of), the icons in ui/os/icons.js (the sizes drawn), the
+Made by hand from docs/icons/METAPHORS.md (what each is a picture of), the icons in ui/os/toolkit/icons.js (the sizes drawn), the
 commands that show each icon (their tooltips: what it does), and a run of the UI tests with ICON_LOG set (the sizes the
 screens asked for). 214 icons, then the 15 pointers.
 
 ## The sizes
 
-An icon is never scaled: each size is its own drawing, one pixel a dot (ui/os/icons.js, G.icon). LO-RES draws two dots
+An icon is never scaled: each size is its own drawing, one pixel a dot (ui/os/toolkit/icons.js, G.icon). LO-RES draws two dots
 a pixel, so there it asks for the drawing at twice the size; with none, the smaller one is drawn doubled.
 
 | size | what it is for |
@@ -104,7 +104,7 @@ never drew it.
 | 72 | `mDRUMS` | Pages and track kinds | 12, 16, 24 | HI-RES 12, 16; LO-RES 12 (drawn 24) | a snare drum: a drum track | **A drum track.** 4 commands, e.g. "Play and select undefined"; "Edit pad NaN, undefined, MIDI note NaN"; "Make the slices this track's kit, a slice a pad". |
 | 73 | `oMANGLE` | Operators | 12, 24 | — | a laundry mangle: the notes fed through its rollers come out changed (small) | **The notes fed through its rollers come out changed (small).** Not used yet. |
 | 74 | `T_MANGLE` | Operators | 12, 16, 24, 32 | HI-RES 32; LO-RES 12 (drawn 24) | a laundry mangle: the notes fed through its rollers come out changed | **The notes fed through its rollers come out changed.** Drawn by lo-sound:138, op.kind, operator card (v-sound). |
-| 75 | `oOSC` | Operators | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | a scope showing a sine: the oscillator (small) | **The oscillator (small).** Named in os/views/v-files.js. |
+| 75 | `oOSC` | Operators | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | a scope showing a sine: the oscillator (small) | **The oscillator (small).** Named in os/hires/pages/v-files.js. |
 | 76 | `T_OSC` | Operators | 12, 16, 24, 32 | HI-RES 32; LO-RES 12 (drawn 24) | a scope showing a sine: the oscillator | **The oscillator.** 1 command, e.g. "Choose the wave, by family". |
 | 77 | `oPD` | Operators | 12, 24 | — | a scope with its sine bent: phase distortion (small) | **Phase distortion (small).** Not used yet. |
 | 78 | `T_PD` | Operators | 12, 16, 24, 32 | HI-RES 32; LO-RES 12 (drawn 24) | a scope with its sine bent: phase distortion | **Phase distortion.** Drawn by lo-sound:138, op.kind, operator card (v-sound). |
@@ -239,9 +239,9 @@ never drew it.
 |---|---|---|---|---|---|---|
 | 193 | `bt:os` | Other | 12, 16 | — | DMAOS: the system disk, a blue floppy labelled with the badge | **The system disk, a blue floppy labelled with the badge.** Not used yet. |
 | 194 | `bt:song` | Other | 12, 16 | HI-RES 16 | a song: a red floppy with a note on its label | **A red floppy with a note on its label.** Drawn by main:598. |
-| 195 | `bt:sounds` | Other | 12, 16 | HI-RES 16 | the sounds and kits: a row of piano keys | **A row of piano keys.** Named in os/main.js. |
-| 196 | `bt:effects` | Other | 12, 16 | HI-RES 16 | the effects: a stomp box, its footswitch and its lamp | **A stomp box, its footswitch and its lamp.** Named in os/main.js. |
-| 197 | `bt:grooves` | Other | 12, 16 | HI-RES 16 | the grooves: a grid of steps, some lit | **A grid of steps, some lit.** Named in os/main.js. |
+| 195 | `bt:sounds` | Other | 12, 16 | HI-RES 16 | the sounds and kits: a row of piano keys | **A row of piano keys.** Named in os/shell/main.js. |
+| 196 | `bt:effects` | Other | 12, 16 | HI-RES 16 | the effects: a stomp box, its footswitch and its lamp | **A stomp box, its footswitch and its lamp.** Named in os/shell/main.js. |
+| 197 | `bt:grooves` | Other | 12, 16 | HI-RES 16 | the grooves: a grid of steps, some lit | **A grid of steps, some lit.** Named in os/shell/main.js. |
 | 198 | `bt:boot` | Other | 12, 16, 24 | HI-RES 12; LO-RES 12 (drawn 24) | the start-up screen: a monitor showing the badge, its eight bars | **A monitor showing the badge, its eight bars.** 1 command, e.g. "Start-up screen: off. Click for the next". |
 | 199 | `ex:voice` | Other | 16, 32 | HI-RES 32 | VOICE: a studio microphone, its silver grille banded, on its stand | **A studio microphone, its silver grille banded, on its stand.** Drawn by voice. |
 | 200 | `ex:table` | Other | 16, 32 | HI-RES 32 | TABLE: wave cards fanned out, a wave on the front one | **Wave cards fanned out, a wave on the front one.** Drawn by table. |
@@ -258,7 +258,7 @@ never drew it.
 | 211 | `driver` | Other | 12, 16, 24, 32 | HI-RES 12, 24; LO-RES 12 (drawn 24) | a tracker's table on a screen, rows of numbers, the row playing lit: the STELLATE 84 music driver | **The STELLATE 84 music driver.** 2 commands, e.g. "The driver: arps, waves, pulse and filter, a tick at a time"; "The music driver: arps, waves, pulse and filter, a tick at a time". |
 | 212 | `padmute` | Other | 12, 16 | HI-RES 12 | a drum pad struck through in red: this pad muted | **This pad muted.** 1 command, e.g. "Mute PAD NaN of DRUMS now". |
 | 213 | `lowcut` | Other | 12, 16, 24 | — | the high-pass curve on a screen, the lows rolled off: LOW CUT | **LOW CUT.** Not used yet. |
-| 214 | `budget` | Other | 12, 16 | — | a strip of slots, most of them taken: the chip budget | **The chip budget.** Named in os/budget.js. |
+| 214 | `budget` | Other | 12, 16 | — | a strip of slots, most of them taken: the chip budget | **The chip budget.** Named in os/hires/budget.js. |
 
 ## The pointers
 

@@ -436,12 +436,12 @@ module.exports = (H, assert) => {
       C.exec('vid.view', { value: 0 });
     } finally { V.bandMake = make0; V.transport = tr0; if (B.on()) B.stop(); B.set(boxes0); H.frames(2); H.page('notes'); }
   };
-  T['vid: the chip is reached only through its interface (os/vse.js): no other file touches its module, and a backend of the calls drives it'] = async () => {
+  T['vid: the chip is reached only through its interface (os/video/vse.js): no other file touches its module, and a backend of the calls drives it'] = async () => {
     const { V } = H, vid = V.vid, X = window.S88Vse;
-    // nothing on the screen's side but os/vse.js knows the module's functions or its memory
+    // nothing on the screen's side but os/video/vse.js knows the module's functions or its memory
     const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : /\.js$/.test(e.name) ? [path.join(d, e.name)] : []);
-    const bad = walk(path.join(UI, 'os')).filter(f => !/os\/vse\.js$/.test(f) && /_vse_|\bVSE88\b|vse88\.js/.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(UI, f));
-    assert.deepStrictEqual(bad, [], 'only os/vse.js reaches the chip\'s module');
+    const bad = walk(path.join(UI, 'os')).filter(f => !/os\/video\/vse\.js$/.test(f) && /_vse_|\bVSE88\b|vse88\.js/.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(UI, f));
+    assert.deepStrictEqual(bad, [], 'only os/video/vse.js reaches the chip\'s module');
     // a port's backend: the same calls, in plain values; the driver runs the song's video on it unchanged
     if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
     const real = X.backend(), seen = {}, wipes = ['CUT'];

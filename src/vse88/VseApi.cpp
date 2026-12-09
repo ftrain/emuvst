@@ -23,7 +23,7 @@ vse88::Chip &the() {
 }
 }  // namespace
 
-// The channel's parameters, by number (the screen's ui/os/vid.js keeps the same list).
+// The channel's parameters, by number (the screen's ui/os/hires/vid.js keeps the same list).
 enum VseParam {
   P_GEN, P_SEED, P_SPEED, P_FADER, P_BLEND, P_MUTE, P_SOLO, P_ENV_ON, P_A, P_D, P_S, P_R, P_X, P_Y, P_ZOOM,
   P_LEVEL, P_WIPE, P_WIPE_POS, P_CLIP, P_LOOP_A, P_LOOP_B, P_PINGPONG, P_WIPE_SOFT, P_WIPE_BORDER, P_WIPE_BCOL, P_WIPE_REV, P_FONT, P_LOOK,

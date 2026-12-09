@@ -1,6 +1,6 @@
 // STELLATE 88: build the icon bitmaps from their vector sources.
-//   node tools/make_icons.mjs            render tools/icons/src/*.mjs and write them into ui/os/icons.js
-//   node tools/make_icons.mjs --check    fail if ui/os/icons.js is not what the sources make (for the tests)
+//   node tools/make_icons.mjs            render tools/icons/src/*.mjs and write them into ui/os/toolkit/icons.js
+//   node tools/make_icons.mjs --check    fail if ui/os/toolkit/icons.js is not what the sources make (for the tests)
 // Each source module exports `icons` ({name: {is, 12: P => ..., 16: ..., fix: {12: [[x, y, ch], ...]}}}) and maybe
 // `pointers` ({name: {is, w, h, hot: [x, y], draw: P => ...}}). A size may instead name another icon ('name' or
 // 'name@16'). The drawings are vector shapes (tools/icons/pen.mjs) sampled at pixel centres, no antialiasing; then
@@ -12,9 +12,9 @@ import { Pen } from './icons/pen.mjs';
 import { ROOT, loadG, usage, FAMILIES, familyOf } from './icons/lib.mjs';
 import { lint, report } from './icons/lint.mjs';
 
-// ICONS_SRC=dir: draw from a copy of the sources; ICONS_OUT=file: write the icons there (from ui/os/icons.js), not into it
+// ICONS_SRC=dir: draw from a copy of the sources; ICONS_OUT=file: write the icons there (from ui/os/toolkit/icons.js), not into it
 const SRC = process.env.ICONS_SRC ? path.resolve(process.env.ICONS_SRC) : path.join(ROOT, 'tools/icons/src');
-const OUT = path.join(ROOT, 'ui/os/icons.js'), DEST = process.env.ICONS_OUT ? path.resolve(process.env.ICONS_OUT) : OUT;
+const OUT = path.join(ROOT, 'ui/os/toolkit/icons.js'), DEST = process.env.ICONS_OUT ? path.resolve(process.env.ICONS_OUT) : OUT;
 const BEGIN = '// ======================================================================= BEGIN GENERATED (tools/make_icons.mjs)';
 const END = '// ======================================================================= END GENERATED';
 // '.', '#', '+', a material (G.MAT, lower case) or a flat colour (icons.js FLAT, upper case)
@@ -113,17 +113,17 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const L = lint(b.icons, { src: b.src, waive: process.env.LINT_NOWAIVE ? {} : b.waive }), lines = report(L.findings);
   const text = emit(b), cur = fs.readFileSync(OUT, 'utf8');
   const a = cur.indexOf(BEGIN), z = cur.indexOf(END);
-  if (a < 0 || z < 0) throw new Error('ui/os/icons.js has no generated block');
+  if (a < 0 || z < 0) throw new Error('ui/os/toolkit/icons.js has no generated block');
   const next = cur.slice(0, a) + text + cur.slice(z + END.length);
   if (lines.length) console.error(`icon lint (tools/icons/lint.mjs): ${lines.length} icon sizes fail\n  ` + lines.join('\n  '));
   if (process.argv.includes('--check')) {
-    if (next !== cur) { console.error('ui/os/icons.js is stale: run node tools/make_icons.mjs'); process.exit(1); }
+    if (next !== cur) { console.error('ui/os/toolkit/icons.js is stale: run node tools/make_icons.mjs'); process.exit(1); }
     if (lines.length) process.exit(1);
     console.log('icons.js matches its sources; the icon lint passes');
   } else {
     fs.writeFileSync(DEST, next);
     if (DEST !== OUT) { console.log('-> ' + DEST); process.exit(0); }
     fs.writeFileSync(path.join(ROOT, 'docs/icons/METAPHORS.md'), metaphors(b));
-    console.log(`${Object.keys(b.icons).length} icons, ${Object.keys(b.pointers).length} pointers -> ui/os/icons.js, docs/icons/METAPHORS.md`);
+    console.log(`${Object.keys(b.icons).length} icons, ${Object.keys(b.pointers).length} pointers -> ui/os/toolkit/icons.js, docs/icons/METAPHORS.md`);
   }
 }

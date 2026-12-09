@@ -1,4 +1,4 @@
-// STELLATE 88 system software: LO-RES's widgets (spec 13.6, 13.7). The toolkit's own controls (ui/os/kit.js) at a
+// STELLATE 88 system software: LO-RES's widgets (spec 13.6, 13.7). The toolkit's own controls (ui/os/toolkit/kit.js) at a
 // finger's size, and what a phone needs that a mouse does not: a list that scrolls under a finger (with momentum, and
 // whole rows when it settles), a page built from rows of controls bound to commands (LO.form), the number pad and the
 // keyboard (a value or a name typed with taps, no hardware keyboard needed), the menu as a full-screen list. Every

@@ -178,7 +178,7 @@ void Vdp88::coverage(int s, int x, int y, int w, int h, const uint8_t* cov, uint
         for (int i = 0; i < w; ++i) plot(*S, x + i, y + j, c, cov[j * w + i]);
 }
 
-// ---- the pixel rule (as ui/os/gfx.js: pxBrush, pxLine, the scanline fill, the midpoint disc and ring)
+// ---- the pixel rule (as ui/os/toolkit/gfx.js: pxBrush, pxLine, the scanline fill, the midpoint disc and ring)
 namespace {
 inline int ip(double v) { return int(std::floor(v + 1e-6)); }
 }

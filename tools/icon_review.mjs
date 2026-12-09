@@ -45,7 +45,7 @@ const sheets = []; { let cur = [], x = 0, y = 30, rowH = 0;
   sheets.push(cur); }
 window.COUNT = sheets.length;
 window.draw = k => { const s = sheets[k]; cv.width = SW; cv.height = Math.max(...s.map(c => c.y + c.h)) + 10;
-  g.fillStyle = '#e8e8ec'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000'; g.font = F; g.fillText('STELLATE 88 ICONS ${path.basename(a2 || 'ui/os/icons.js')}  ' + (k + 1) + '/' + sheets.length + '   each size at 1x, 2x, 4x; red: what the lint says', 10, 18);
+  g.fillStyle = '#e8e8ec'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000'; g.font = F; g.fillText('STELLATE 88 ICONS ${path.basename(a2 || 'ui/os/toolkit/icons.js')}  ' + (k + 1) + '/' + sheets.length + '   each size at 1x, 2x, 4x; red: what the lint says', 10, 18);
   for (const { it, x, y } of s) { g.fillStyle = '#000'; g.font = F; g.fillText(it.name, 10 + x, y + 14); let sx = 10 + x;
     for (const z of it.sizes) { strip(z, sx, y + 20); if (z.rules.length) { g.fillStyle = '#c00'; g.fillText(z.rules.join(' '), sx, y + 20 + z.n * 4 + 6 + 12); } sx += stripW(z.n); } }
   return cv.toDataURL('image/png'); };`;

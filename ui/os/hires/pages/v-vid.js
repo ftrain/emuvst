@@ -4,8 +4,8 @@
 // SOLO, the fader, the track whose notes play it; under them the card of the channel picked), SETUP (the frame rate,
 // the screen, PULSE, SMEAR, STUTTER, SCANLINES, the cartridge slot, the karaoke lines), CLIPS (the eight slots of clip
 // memory), CUES (the video lane: channels cut and wiped in and out on the bar), WIPES (the wipe sheet, with TRY),
-// BLOCKS (the boxes the channel plays in a loop: ui/os/channel.js) and SOURCE (the picked channel's source as a page
-// of its own: its settings, presets, RANDOM). The chip is ui/os/vid.js's. No knobs: bars and numbers, as MIX.
+// BLOCKS (the boxes the channel plays in a loop: ui/os/hires/channel.js) and SOURCE (the picked channel's source as a page
+// of its own: its settings, presets, RANDOM). The chip is ui/os/hires/vid.js's. No knobs: bars and numbers, as MIX.
 (function () {
 'use strict';
 const Host = window.S88Host;
@@ -15,8 +15,6 @@ const vid = V.vid, rnd = (r, n) => Math.floor(r() * n), CH = [0, 1, 2, 3], NV = 
 const page = { key: 'vid', name: 'VID', icon: 'pVid', tip: 'The VSE-88: four channels of video, played by the tracks', draw };
 { const at = V.pages.findIndex(p => p.key === 'mix'); if (at >= 0) V.pages.splice(at + 1, 0, page); else V.add(page); }
 V.WIDE.vid = 1; // (the picture and its channels are the song's, not a track's: no track list beside it)
-const LO = V.lo;
-if (LO) { LO.EXCLUDE = LO.EXCLUDE || {}; LO.EXCLUDE['vid.*'] = "the VSE-88's VID page: its LO-RES controls come with the rest of LO-RES, at the end of the roadmap (Paul, 2026-12-08)"; }
 
 // ======================================================================= the commands
 const chGen = (c, r) => ({ ch: rnd(r, 4) });
@@ -535,7 +533,7 @@ function wipes(x, y, w, h, s) {
 
 // BLOCKS (43.12): the boxes in a row (a tile each: its picture, its number, its seconds), + to add; the box picked
 // opened below: its BACKGROUND, its TEXT, its MUSIC, its LENGTH, its WIPE in, how often it plays. ON AIR runs them in
-// order, in a loop. ui/os/channel.js keeps them and plays them.
+// order, in a loop. ui/os/hires/channel.js keeps them and plays them.
 function blocks(x, y, w, h) {
   const B = V.channel, list = B.boxes(), ui = vid.ui(), st = B.st();
   panel(x, y, w, h, 'BLOCKS');
@@ -607,14 +605,4 @@ function under(x, y, w, h) {
   K.region(lx, by, lw, 20, { id: 'vid.meter', tip: 'Read only: what a frame costs the chip. Past the green, the frame rate falls' });
 }
 
-// LO-RES (13.7): VID stands as a card of MORE, the picture alone; its controls are HI-RES's until LO-RES's turn
-if (LO && LO.add) LO.add({ key: 'vid', name: 'VID', icon: 'pVid', tab: 'more', hi: 'vid', covers: [], tip: 'The VSE-88\'s picture', draw(r, p) {
-  const b = LO.header(r, p);
-  if (!vid.ready() && vid.state !== 'NONE') vid.load();
-  vid.pump(K.now());
-  const sc = Math.max(1, Math.min(Math.floor(b.w / vid.W), Math.floor((b.h - 14) / vid.H))), fw = Math.min(b.w, b.h - 14 > 0 ? (b.h - 14) * vid.W / vid.H : b.w);
-  const w = sc * vid.W <= b.w && sc * vid.H <= b.h - 14 ? sc * vid.W : fw, h = w * vid.H / vid.W, x = b.x + (b.w - w) / 2, y = b.y;
-  G.fill(x, y, w, h, 'black'); const cv = vid.canvas(); if (cv) G.image(cv, x, y, w, h);
-  K.elide('lo.vid.say', b.x + 2, y + h + 7, b.w - 4, 'ITS CONTROLS ARE ON HI-RES', 'g5', 'small');
-} });
 })();

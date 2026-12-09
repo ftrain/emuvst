@@ -32,6 +32,7 @@ V.budget = () => {
 // the tally as the engine last gave it, whole (the MEMORY page: items, cards, the period machine); V.budgetAsk: ask now
 /** @returns {Partial<EngineBudget>} */
 V.budgetRaw = () => { V.budget(); return mem.r || {}; };
+if (window.S88Web) window.S88Web.budgetRaw = V.budgetRaw; // (the web engine asks it, SMART MIX off the audio thread)
 V.budgetAsk = () => { mem.at = 0; };
 // the track had a note taken by the budget in the last 300 ms
 V.stealFlash = (/** @type {number} */ t) => now() - (flash.at[t] || -1e9) < 300;

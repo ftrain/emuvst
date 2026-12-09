@@ -57,9 +57,11 @@ E.addTrack = (s, o = {}) => {
   return [O.insert(['tracks'], i, tr)].concat(s.scenes.map((sc, k) => O.set(['scenes', k, 'pats'], sc.pats.concat(Array(Math.max(0, i - sc.pats.length)).fill(-1), [0]))));
 };
 // the KEYs of COMPRESSORs and NOISE GATEs name a track by its place (section 35): they follow it (a key on a track
-// removed listens to itself again); ui/os/views/v-desk.js V.remapKeys (none before the screen has it: node tools)
+// removed listens to itself again): a hook the desk's logic fills (E.keyRemap, ui/os/hires/pages/v-desk.js; none in node tools)
+/** @type {null | ((s: Song, map: (t: number) => number) => Op[])} */
+E.keyRemap = null; // (the kernel calls up to no page: a page puts its logic in here)
 /** @param {Song} s @param {(t: number) => number} map @returns {Op[]} */
-const remapKeys = (s, map) => { const V = typeof window !== 'undefined' && /** @type {any} */ (window).S88V; return V && V.remapKeys ? V.remapKeys(s, map) : []; };
+const remapKeys = (s, map) => E.keyRemap ? E.keyRemap(s, map) : [];
 E.removeTrack = (s, i) => {
   if (s.tracks.length <= 1 || !s.tracks[i]) return [];
   /** @param {number} t */

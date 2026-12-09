@@ -2,7 +2,7 @@
 // model only: a value, a caret and an anchor (the selection is between them), the undo of the typing, words, lines,
 // what a field takes, and the layout of the lines (wrapped at a width, measured a character at a time: the pixel
 // fonts have no kerning, so a string's width is its characters' advances). The toolkit draws it and sends it the
-// keys and the pointer (ui/os/kit.js). Defines window.S88Text.
+// keys and the pointer (ui/os/toolkit/kit.js). Defines window.S88Text.
 (function () {
 'use strict';
 const T = window.S88Text = /** @type {any} */ ({});

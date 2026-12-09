@@ -1,4 +1,4 @@
-// The command registry's shapes (ui/os/commands.js), for TypeScript's checker. Not loaded by the page.
+// The command registry's shapes (ui/os/core/commands.js), for TypeScript's checker. Not loaded by the page.
 
 /** what a command sees (C.ctx): the song, the track and pattern in front, and the modules */
 interface CommandCtx {
@@ -59,7 +59,7 @@ interface NeedSpec { name: string; test(ctx: CommandCtx, args: CommandArgs): any
 /** a command's range for a control (C.range) */
 interface CommandRange { min: number; max: number; def: any; step: number; opts: any[] | undefined }
 
-/** ui/os/commands.js: window.S88C */
+/** ui/os/core/commands.js: window.S88C */
 interface S88CApi {
   reached: Map<string, number>;
   ran: { id: string; args: CommandArgs }[];
@@ -108,12 +108,13 @@ interface ControlDesc {
   enabled: boolean; why?: string;
 }
 declare var S88C: S88CApi;
-/** what the core asks of the surface that shows it (ui/os/host.js) */
+/** what the core asks of the surface that shows it (ui/os/host/host.js) */
 interface S88HostApi {
   say(text: string): void; now(): number;
   confirm(q: { title: string; text: string; ok?: string }, yes: () => void): void;
   prompt(q: { title: string; text: string; value: string; max?: number; upper?: boolean }, answer: (v: string) => void): void;
   frame(): any; gesture(): string | null;
+  pickFile(exts: string[]): Promise<{ name: string; bytes: Uint8Array } | null>; download(name: string, bytes: Uint8Array, mime?: string): boolean;
   use(impl: Partial<S88HostApi>): void; headless(): void; nextFrame(): void; said: string[];
   clamp(v: number, a: number, b: number): number;
 }

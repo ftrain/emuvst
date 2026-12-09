@@ -1,4 +1,4 @@
-// The start-up screen (spec 13.8, ui/os/boot.js): it shows the start-up log and nothing else, paced over MIN_MS, a
+// The start-up screen (spec 13.8, ui/os/hires/boot.js): it shows the start-up log and nothing else, paced over MIN_MS, a
 // key or a tap skips it, OFF shows nothing, SHORT has no memory test, the setting cycles and is kept, a part that
 // fails is said in words with what to do (GO ON goes on, TRY AGAIN starts again), and DMAOS failing to start is said
 // on the screen. The lints hold on it in both modes (overflow, the pixel rule, every icon real). The harness runs with
@@ -125,7 +125,7 @@ module.exports = (H, assert) => {
     assert(t.includes('DMAOS COULD NOT START'));
     assert(!BS.input({}), 'no skipping past it');
     close();
-    const fs = require('fs'), src = fs.readFileSync(require('path').join(__dirname, '../../ui/os/main.js'), 'utf8');
+    const fs = require('fs'), src = fs.readFileSync(require('path').join(__dirname, '../../ui/os/shell/main.js'), 'utf8');
     assert(!/createElement\('pre'\)/.test(src), 'the DOM error box is gone');
   };
   return T;

@@ -497,7 +497,7 @@ setting, off by default.
   turns every control a wheel reaches on every page and view, in both modes: what scrolls must have the bar (or a
   reason in `K.SCROLL_EXEMPT`), and nothing a view draws outside its content may move with it. Before and after:
   `docs/scroll/{before,after}/` (NOTES zoomed, TABLE's frames, PERFORM's ALL, LO-RES ARRANGE at x4).
-- **Icons wherever they can stand in for words** (Paul: *"Wherever you can use icons"*): play, stop, record, loop, add (+), delete, duplicate, undo, redo, init, save, open, export, the operator types, the algorithms, the wave shapes, the effect and mangle types, track modes, mute and solo. A pixel-art icon set drawn as vectors on the logical grid (16x16 and 24x24), every icon with a tooltip saying what it does. The icons are drawn as vector shapes in `tools/icons/src/*.mjs` and rendered to exact pixels by `node tools/make_icons.mjs` (pixel-centre sampling, no antialiasing, a black outline, per-pixel fixes) into `ui/os/icons.js`; `docs/icons/METAPHORS.md` says what each is a picture of, `node tools/icon_sheet.mjs` draws the contact sheets (`docs/icons/`). Each size is drawn for itself (12, 16, 24, 32: never one drawing scaled), snapped to the pixel grid, and `node tools/make_icons.mjs --check` runs a lint (`tools/icons/lint.mjs`: nothing clipped at the edge, a clear margin at 16 and up, no geometry off the grid, one-pixel outlines, no one-pixel colour or lone specks, even strokes, the weight, centring and size of the family) that the UI tests hold every icon to; `node tools/icon_review.mjs` draws review sheets at 1x, 2x and 4x. `G.icon` never scales an icon: a size it is not drawn at gets the largest drawing under it, at 1x, and the UI tests fail on any call that asks for an undrawn size (a bigger icon is hand-drawn bigger, with more detail, as on the old machines; in LO-RES at two dots a pixel the drawing for twice the size is used, one dot a pixel).
+- **Icons wherever they can stand in for words** (Paul: *"Wherever you can use icons"*): play, stop, record, loop, add (+), delete, duplicate, undo, redo, init, save, open, export, the operator types, the algorithms, the wave shapes, the effect and mangle types, track modes, mute and solo. A pixel-art icon set drawn as vectors on the logical grid (16x16 and 24x24), every icon with a tooltip saying what it does. The icons are drawn as vector shapes in `tools/icons/src/*.mjs` and rendered to exact pixels by `node tools/make_icons.mjs` (pixel-centre sampling, no antialiasing, a black outline, per-pixel fixes) into `ui/os/toolkit/icons.js`; `docs/icons/METAPHORS.md` says what each is a picture of, `node tools/icon_sheet.mjs` draws the contact sheets (`docs/icons/`). Each size is drawn for itself (12, 16, 24, 32: never one drawing scaled), snapped to the pixel grid, and `node tools/make_icons.mjs --check` runs a lint (`tools/icons/lint.mjs`: nothing clipped at the edge, a clear margin at 16 and up, no geometry off the grid, one-pixel outlines, no one-pixel colour or lone specks, even strokes, the weight, centring and size of the family) that the UI tests hold every icon to; `node tools/icon_review.mjs` draws review sheets at 1x, 2x and 4x. `G.icon` never scales an icon: a size it is not drawn at gets the largest drawing under it, at 1x, and the UI tests fail on any call that asks for an undrawn size (a bigger icon is hand-drawn bigger, with more detail, as on the old machines; in LO-RES at two dots a pixel the drawing for twice the size is used, one dot a pixel).
 - **Playheads** on every editor that shows time: the step grid, the piano roll, the arranger, the lane (Paul: *"There's no playhead"*).
 - **Piano roll:** click a note to remove it; drag empty space to draw; drag a note to move it; drag its
   end to lengthen it. Fold rows to NONE, SCALE, CHORD (the chord track's notes) or ACTIVE (rows with notes).
@@ -1297,7 +1297,7 @@ serialise its state (save states, rewind, crash reports).
 
 - **The command port**: `s88(cmd, ...args)` and the status stream, exactly the protocol the plugin and the browser use
   (`ui/bridge.js`). One protocol, three hosts.
-- **The blitter**: what `ui/os/gfx.js` asks of a canvas, and nothing else: fill rect, clip, copy a bitmap (icons,
+- **The blitter**: what `ui/os/toolkit/gfx.js` asks of a canvas, and nothing else: fill rect, clip, copy a bitmap (icons,
   pointers), draw a glyph run from a bitmap font, plot lines/polylines with the pixel rule, and 1-bit coverage for the
   few antialiased curves. The pixel rule becomes hardware: DMAOS cannot draw off the grid because the grid is all there is.
 - **Fonts**: Departure Mono, Silkscreen and Pixelify Sans (OFL) baked to bitmap fonts at the sizes DMAOS uses.
@@ -1373,9 +1373,9 @@ TextEncoder/Decoder, atob/btoa, Blob/Response/Compression- and DecompressionStre
 `window.S88Web` with the browser backend's interface, its calls going synchronously to the command port.
 Strokes, arcs and getImageData are absent (DMAOS draws none; a use is logged once).
 
-**Changes to shared files**: `ui/os/gfx.js`: when `window.S88Blitter` exists and one logical pixel is one device
+**Changes to shared files**: `ui/os/toolkit/gfx.js`: when `window.S88Blitter` exists and one logical pixel is one device
 pixel, `G.line`/`poly`/`dots`/`fillPoly`/`disc`/`ring` hand the shape to it (browsers and the plugin never have it).
-In QuickJS the JavaScript rasteriser took a second a frame on TABLE. `ui/os/views/v-files.js`: INIT TRACK and INIT ALL PATTERNS no longer read `song.clips`, which a version 3 song does not
+In QuickJS the JavaScript rasteriser took a second a frame on TABLE. `ui/os/hires/pages/v-files.js`: INIT TRACK and INIT ALL PATTERNS no longer read `song.clips`, which a version 3 song does not
 have (the command-graph walk hit it now and then, depending on timing). `node tests/ui/run.js` passes, 55 of 55.
 
 ![TABLE: the cube through the VDP-88's pixel rule](native/table.png)
@@ -1535,8 +1535,8 @@ ahead and finish lores. Make everything work including arranger. Make it easy fo
 future. Be mindful that it's a touch interface in reality."*
 
 **The rule, for whoever adds the next feature.** A feature is a command (C.def). HI-RES draws a control for it on a
-page (`ui/os/views/v-*.js`); LO-RES reaches the same command from one of its pages (`ui/os/lores/lo-*.js`). Nothing else
-is shared or forked: the kit (`ui/os/kit.js`) and LO-RES's widgets (`lo-kit.js`) draw both; the layout is the only
+page (`ui/os/hires/pages/v-*.js`); LO-RES reaches the same command from one of its pages (`ui/os/lores/lo-*.js`). Nothing else
+is shared or forked: the kit (`ui/os/toolkit/kit.js`) and LO-RES's widgets (`lo-kit.js`) draw both; the layout is the only
 thing LO-RES owns. When you add a command:
 
 1. Add it to a LO-RES page: a row of `LO.form` (a bar, a number, a choice, a button), a sheet (`LO.SHEETS.kind`), or a
@@ -1617,7 +1617,7 @@ with memory tests. It should have icons and show the Stellate 88 Computer Music 
 
 **The rule: it shows the log and nothing else.** Whatever loads or checks something while the machine starts writes
 a line to the start-up log (`ui/model.js`, `window.S88Boot`: `begin`, `done`, `fail`, `note`) when it happens, with
-what it found (bytes, counts, a rate) and how long it took in real ms. The screen (`ui/os/boot.js`) draws those lines
+what it found (bytes, counts, a rate) and how long it took in real ms. The screen (`ui/os/hires/boot.js`) draws those lines
 in the order they began, and nothing it draws is made up but the memory test, whose sizes are still real. No delay is
 added to make it look busy.
 
@@ -1676,7 +1676,7 @@ Paul: *"When in mix mode, the left version of the tracks can go and we can recla
 tracks we can widen each track. There's no need for the left track listing for chords. This is also true for 'Band.'
 After a song is made, dismiss the band view and go straight for the arrange view. Rename 'Band' to 'Compose'."*
 
-- **No track list** beside ARRANGE (14.3), MIX, CHORDS and COMPOSE (`V.WIDE` in ui/os/screen.js): each runs the
+- **No track list** beside ARRANGE (14.3), MIX, CHORDS and COMPOSE (`V.WIDE` in ui/os/hires/screen.js): each runs the
   full width, 1012 pixels where it had 844.
 - **MIX**: the strips are the tracks. A strip is an eighth of the room the strips have (92 pixels, from 48; never
   under 48), the same width however many tracks there are. Its head is the track's colour, kind and name: a click
@@ -2517,7 +2517,7 @@ branch s88-words); the two meet in the phoneme stream (21.5).
 
 Files: `Glottis.h/.cpp` (the LF tables), `Speech.h/.cpp` (the choir, the singer's pitch, KLATT and FOF), `Tube.h` (the
 waveguide, its SIMD lanes), `Tract.h` and `TractData.h` (Story's modes, from `tools/tract_fit.cpp`), `PhonemeStream.h`
-(the interface with WORDS), `Phonemes.cpp` (the tube's consonant gestures); the screen's `ui/os/views/v-voice.js` and
+(the interface with WORDS), `Phonemes.cpp` (the tube's consonant gestures); the screen's `ui/os/hires/pages/v-voice.js` and
 `ui/os/lores/lo-voice.js`; the proof `tests/s88voice.cpp`; renders `tools/sing_render.cpp` (`build/s88sing`).
 
 ### 21.1 The choir's controls
@@ -3522,7 +3522,7 @@ the band's songs are measured against what each style's records sound like.
 Paul: *"When you give me a text area for the lyrics make sure I can actually edit. Right now I can only use cursor keys
 and delete and insert. I can't click, and command A doesn't take me to the beginning, I can't select and hit delete."*
 
-Every field is one editor: `ui/os/text.js` (`S88Text`: the value, a caret and an anchor, words, lines, the undo of the
+Every field is one editor: `ui/os/toolkit/text.js` (`S88Text`: the value, a caret and an anchor, words, lines, the undo of the
 typing, what a field takes) drawn by the kit's `K.textBox`, which `K.textField` (one line) and `K.textArea` (lines,
 wrapped at the width, at a space where it can, a scroll bar when they overflow) both are. The API is the old one;
 `K.textArea(id, x, y, w, h, o)` takes the same options (`o.lineH` for its pitch). A dialog's input of more than one
@@ -3900,7 +3900,7 @@ first onset), **ANSWER** (the second half the first upside down about its last n
 smallest gap), **LONGER**, **DOUBLED**, **PICKUP**, **NO PICK**, **PADS** and **RINGS** (the first chord held, or
 struck again at the half), **CHUGS** (eighths on the lowest note), **PICKS** (the chord picked in eighths), **HATS**,
 **RIDE**, **FILL** (the drummer's), **STOPS** (cut at the last beat) and **OUT**. src/stellate88/Mangles.cpp (the
-engine), ui/model.js and ui/os/defs.js agree. What the band writes that is not one bar's change says why
+engine), ui/model.js and ui/os/core/defs.js agree. What the band writes that is not one bar's change says why
 (`B.NOT_DEVELOP`: THEME, GROOVE, SOLO's ladder, RAPS, the count-in, the bridge feels, the chant's words).
 
 ### 28.8 COMPOSE: members, length, lyric
@@ -3984,7 +3984,7 @@ lyrics in Spanish or Portuguese (the words side reads EN, LA and JA); FOLLOW per
 Paul: *"If I drag a floppy PNG onto Stellate then it should load that song."* *"The floppy should say
 https://stellate.app"*
 
-- **One way in** (ui/os/drop.js): `V.openFiles([{name, bytes}])`. The first song among the files opens (a floppy PNG,
+- **One way in** (ui/os/shell/drop.js): `V.openFiles([{name, bytes}])`. The first song among the files opens (a floppy PNG,
   or a song's `.json`) as FILES's OPEN does: the transport stopped, one undo step (OPEN), the status line "Opened
   RIVER". With others: "Opened RIVER. 2 other files ignored". No song: audio files (WAV, AIFF, FLAC, MP3, OGG) go to the
   sample importer and SAMPLE opens ("Imported kick.wav"); a picture with no song says "This picture holds no song", a
@@ -4001,7 +4001,7 @@ https://stellate.app"*
   TO LOAD; SDL says nothing when a drag leaves, so the highlight goes out by itself 0.6 s after the last word of it.
   Open Floppy… takes `.json` too. Headless scripts: `drop PATH...` (`@last-export`: the floppy the export wrote) and
   `drag-files N`; tests/native/drop.s88.
-- **The label** (ui/os/png.js): the picture of the song is 64 pixels high (was 74), and under it, centred, the
+- **The label** (ui/os/core/png.js): the picture of the song is 64 pixels high (was 74), and under it, centred, the
   machine's address **https://stellate.app** in the label's 5 x 7 letters, in small letters (the few the address needs,
   `LOWER`). The hand-lettered name is large to nine letters, smaller to fourteen, and elided past that ("THE RIVER
   THA…"); it stops before the maker's stripes.
@@ -4326,7 +4326,7 @@ black line between and sometimes don't."* *"Everything is weirdly centered and b
   the limiter, as Master.cpp has it), DAC (dither and bits), then OUT: the output's meter beside the limiter's gain
   reduction. The bottom panel's MXA-88 · MASTER and the header's MASTER field are gone; the insert editor takes the
   bottom's width.
-- **One rule for stacked bars**: every bar of a strip is 12 high with `V.BAR_GAP` (2, ui/os/screen.js) under it, in
+- **One rule for stacked bars**: every bar of a strip is 12 high with `V.BAR_GAP` (2, ui/os/hires/screen.js) under it, in
   every stage (the low cut's slider drawn the bars' height: it was a shorter bar, so its gaps were wider). The meters'
   segments are whole pixels with one between (they were fractional, so a gap came and went).
 - **Insert tabs**: the insert editor's title bar has a tab an insert of the selected track (its type's icon and name,
@@ -4338,7 +4338,7 @@ black line between and sometimes don't."* *"Everything is weirdly centered and b
   (`song.init`) first, then your saved songs on the YOUR SONGS shelves, then the DEMOS (the INIT template is the empty
   disk). The title bar's save, export and import are the only ones (FILES's copies are gone). PRESETS' kind tabs carry
   icons. INIT: a grid from the top left, buttons of one size, each icon at its own drawn size (16 where it has one).
-- **The disks' colours** (`P.diskLook`, ui/os/png.js; the disk box and the exported PNG agree, gfx.js `dk0`..`dk7`):
+- **The disks' colours** (`P.diskLook`, ui/os/core/png.js; the disk box and the exported PNG agree, gfx.js `dk0`..`dk7`):
   the plastic by the genre's family (ELECTRONIC navy, ROCK oxblood, ROOTS brown, SOUL plum, WORLD green, CHOIR slate,
   AMBIENT teal; no genre, black), the label's band by the tempo (under 90 blue, under 120 green, under 140 amber,
   faster red). The PNG's palette carries the shell (entries 1 and 2).
@@ -4359,7 +4359,7 @@ black line between and sometimes don't."* *"Everything is weirdly centered and b
 
 What Paul found: the spinners favoured up, wore a huge pointer and could not be typed into; every control looked
 usable whether it was or not; and the bars, the meters and the buttons that do the thing were each drawn three or
-four ways. All of it is in the toolkit (ui/os/kit.js); the views only swap their calls.
+four ways. All of it is in the toolkit (ui/os/toolkit/kit.js); the views only swap their calls.
 
 - **The spinner** (`K.field`). A drag moves it from where the press was, the distance floored and signed, never
   accumulated: up N px and down N px move it the same amount, at any speed. A dead zone (`K.FIELD_DEAD`, 3 px)
@@ -4424,7 +4424,7 @@ start playing it."*
   its first genre).
 - **The top panel's internals are gone**: the drum lanes, the four themes as text and grids (`band.drumStep`,
   `band.theme`). A song is made from the genre's own.
-- **COMPOSE** (ui/os/views/v-band.js) is the genre list (by family or a column, SEARCH, ANY) and one panel:
+- **COMPOSE** (ui/os/hires/pages/v-band.js) is the genre list (by family or a column, SEARCH, ANY) and one panel:
   - the genre: its family, year and place; its tempo, key and scale; its players (the cast's sounds), small;
   - **A NEW SONG IN THIS GENRE**: SEED (a number field), **ANOTHER** (the next seed's song) and **NEW <GENRE> SONG**
     (`band.newSong`, `band.another`): the song made at the seed replaces this one (one undo step, `NEW DUB SONG`)
@@ -5002,7 +5002,7 @@ undo, AUTO kept, LO-RES's rows).
 
 ## 42. Bring your own instrument: a folder of WAVs, an SFZ, a SoundFont (2026-12-07, branch s88-import)
 
-Dropped on the machine (any host: `V.openFiles`, ui/os/drop.js), these become one zoned, velocity-layered instrument
+Dropped on the machine (any host: `V.openFiles`, ui/os/shell/drop.js), these become one zoned, velocity-layered instrument
 of the user's own samples, in the song's RAM (the EXPANDED card's when it has one), saved with the song:
 
 - **WAVs named by note**: two or more files whose names hold a note (`C4`, `C#4`, `Db4`, `A-1`, middle C C4 = 60, or
@@ -5202,7 +5202,7 @@ into `ui/vse88.js` and `ui/vse88.wasm` (29 KB). The screen loads it the first ti
 AudioWorklet: audio cannot wait on it. `tests/vse88.test.mjs` (ctest `vse88wasm`) plays the native test's API scenario
 (`apiRun`) through the module and gets the native checksum, bit for bit; a frame takes about 1.4 ms.
 
-**The driver** (`ui/os/vid.js`, `V.vid`): each tick it pushes the song's video into the chip (four channels, fifteen
+**The driver** (`ui/os/hires/vid.js`, `V.vid`): each tick it pushes the song's video into the chip (four channels, fifteen
 numbers each), follows the notes and ticks the chip once a frame period of the time gone by (at most four at once;
 after a pause it goes on from now). It runs while VID (or its LO-RES card) is drawn, and (43.8) whenever a song that
 uses it plays, whatever the page. The notes come from the
@@ -5216,7 +5216,7 @@ the syllables, the level and the cues came in the second pass (43.8).
 mute, solo, env: {on, a, d, s, r}, x, y, zoom}]}`, made whole on the first edit (one undo step); `track.vid` 0..4. A
 song without `video` draws the defaults (channel 1 a PLASMA at full, the rest faded down) and saves nothing new.
 
-**The page** (`ui/os/views/v-vid.js`, wide, its tab after MIX's):
+**The page** (`ui/os/hires/pages/v-vid.js`, wide, its tab after MIX's):
 - **The picture**, 640x400 (the chip's 320x200 at 2x), top left.
 - **The master** under it: 30 FPS or 25 FPS (`vid.fps`), and the budget's meter: the next frame's cost against a
   frame's cycles (a line at each whole frame more; green within one frame, amber at two, red past), the frame rate it
@@ -5401,7 +5401,7 @@ The VSE-88 did not take the karaoke market. The cards that were sold ended up in
 running the information channel overnight. CABLE is that last job. VID's sixth view has SIGN ON / SIGN OFF, the operator's
 LINE, what is on the air and the programme log.
 
-**The programme** (`ui/os/channel.js`, `V.channel`). On SIGN ON it keeps your song and plays a programme without end:
+**The programme** (`ui/os/hires/channel.js`, `V.channel`). On SIGN ON it keeps your song and plays a programme without end:
 - the **ident** when it signs on and again on each hour: the station's name in CHROME over a GLOBE, with a two-bar jingle;
 - a **song** from the Stellate band, in a genre from the station's rotation at a seed (both come from the channel's
   seed and the slot's number, so a night's programme is the seed's). Its video is a background generator with a
@@ -5552,7 +5552,7 @@ look, CLIP its slot and loop; their own settings are the roadmap's.
 **WIPES: TRY.** With no cue picked, a click on a tile picks the wipe and TRY runs it once on the picture (the channel
 picked wiped in over 1.2 s, `vid.tryWipe`), no cue made. With a cue, a tile gives it the wipe as before.
 
-**BLOCKS** (the view that was CABLE; `ui/os/channel.js`, `V.channel`). Paul: "Give me boxes in a big row where each box
+**BLOCKS** (the view that was CABLE; `ui/os/hires/channel.js`, `V.channel`). Paul: "Give me boxes in a big row where each box
 opens and is a combo of background, text and music to play. Let me add those. Then it plays them in a sequence and a
 loop. I can set the timing per box and set some boxes to run longer." The old CABLE was one line, a random programme,
 and a song made and loaded for each slot, stopped and started: the music came and went.
@@ -5662,7 +5662,7 @@ readers, the editor, the clips' playback), `Process.cpp` (the clips in the track
 Paul: "It's key. It will make porting much easier." The video chip is reached as the sound engine is: through one
 interface, and nothing on the screen's side knows what is behind it.
 
-- `ui/os/vse.js`, `window.S88Vse`: every call the screen makes to the chip, by name, in plain values (numbers,
+- `ui/os/video/vse.js`, `window.S88Vse`: every call the screen makes to the chip, by name, in plain values (numbers,
   strings, byte arrays), its protocol written at its head as `ui/bridge.js` writes the engine's. START (fps, WIDE),
   SET and MASTER (the parameters by number, `P` and `MS`, kept here), TEXT, TITLE, CRAWL, CART, CLIP (a palette and
   frames), PITCH, the notes, TICK; reading STATS, OPACITY, NOTE, CHECKSUM, RGBA, and the wipes' names, families and
@@ -5670,7 +5670,7 @@ interface, and nothing on the screen's side knows what is behind it.
 - Behind it a backend. Here the chip's own WebAssembly module (`ui/vse88.js`), the only code on the screen's side that
   knows its functions (`_vse_*`) or its heap: strings and clips are written into the chip's memory there. A port hands
   in its own with `S88Vse.use(backend)`: the plugin's or a phone's chip, the same C++ (`src/vse88`) built in.
-- `os/vid.js` (the driver: the song's video into the chip each tick) and every page use only the interface. Loading
+- `os/hires/vid.js` (the driver: the song's video into the chip each tick) and every page use only the interface. Loading
   is the interface's too (`vid.load`, `vid.state` its names for it).
 - Tests: no file under `ui/os` but `vse.js` names the module or its functions; a backend made of the calls alone
   (no chip) is driven by the driver unchanged (started at 25 fps, a source set, words sent as a string, a checksum
@@ -5814,7 +5814,7 @@ within 0.01 dB (`s88audio`).
 
 ### 44.8 The screens
 
-**HI-RES: AUDIO** (`ui/os/views/v-audio.js`), a page without a tab (as TABLE and DRIVER): SAMPLE's AUDIO button, SOUND
+**HI-RES: AUDIO** (`ui/os/hires/pages/v-audio.js`), a page without a tab (as TABLE and DRIVER): SAMPLE's AUDIO button, SOUND
 on an AUDIO track, and a click on an AUDIO track's row in ARRANGE open it. On a track of another kind it says so, and
 the AUDIO button (top right, `track.mode` 3) makes it one. From the top:
 
@@ -5886,7 +5886,7 @@ whole, on the disk, and RAM keeps its room for the short things.
 
 ### 45.3 The screens
 
-**HI-RES: MEMORY** (`ui/os/views/v-memory.js`), a page without a tab (its parent FILES); the budget gauge on the top
+**HI-RES: MEMORY** (`ui/os/hires/pages/v-memory.js`), a page without a tab (its parent FILES); the budget gauge on the top
 bar opens it (until now the gauge toggled the card; the card is the page's button, the song menu's and LO-RES's).
 From the top:
 
@@ -6038,9 +6038,9 @@ one, a phone's native app) is a folder that reads the model and runs commands, a
 | layer | what it is | its interface |
 |---|---|---|
 | the engine | the sound (C++: the plugin, or WebAssembly) | `window.S88`, `ui/bridge.js` (one command function, `s88`) |
-| the VSE-88 | the video chip (C++, its own WebAssembly) | `window.S88Vse`, `ui/os/vse.js` (43.17) |
-| the core | the song's kernel (`os/doc`), the commands (`os/commands.js`), the screen's state (`os/state.js`), the pages' logic (`os/app/*.js`, `window.S88App`) | `C.describe`, `C.act`, `C.all`, the song (`M.song`), undo (`edit.undo`) |
-| the host | what the core asks of the surface that shows it | `window.S88Host`, `ui/os/host.js` |
+| the VSE-88 | the video chip (C++, its own WebAssembly) | `window.S88Vse`, `ui/os/video/vse.js` (43.17) |
+| the core | the song's kernel (`os/doc`), the commands (`os/core/commands.js`), the screen's state (`os/core/state.js`), the pages' logic (`os/app/*.js`, `window.S88App`) | `C.describe`, `C.act`, `C.all`, the song (`M.song`), undo (`edit.undo`) |
+| the host | what the core asks of the surface that shows it | `window.S88Host`, `ui/os/host/host.js` |
 | a surface | draws and takes input: HI-RES (`os/views`), LO-RES (`os/lores`), and the ones to come | puts in a host (`S88Host.use`) |
 
 **The core runs alone.** `tests/core.test.mjs` loads it in a fresh JavaScript context with no toolkit, no canvas, no
@@ -6069,10 +6069,23 @@ Done: the song's own values and undo/redo (`app/song.js`, from `main.js` and `sc
 from `views/v-chords.js`). MOD's `destFor` is A's (C.bind asks it); it moves with MOD.
 
 **What is left** (the measure, 2026-12-09): 37 of the 676 commands are in the core; the rest are still in the files that
-draw their pages (`views/v-*.js`, `lores/lo-*.js`, `main.js`). LO-RES keeps 72 copies of commands' choices and values
-(`LO.opts`, `LO.gets`) that belong to the commands. The file pickers and downloads (`os/lib.js`'s fallbacks) are the
-DOM's and become the host's (`openFile`, `saveFile`). The transport commands call the screen (`V.transport`). Each page
+draw their pages (`hires/pages/v-*.js`, `lores/lo-*.js`, `shell/main.js`). LO-RES keeps 72 copies of commands' choices and values
+(`LO.opts`, `LO.gets`) that belong to the commands. The transport commands call the screen (`V.transport`). Each page
 in turn: its logic and commands into `os/app`, its `get`/`opts`/`range` declared, its LO-RES copies gone, and the
 headless test working it by name. Then a page's layout as data (sections of `{cmd, args}`, as LO-RES's rows already
 are), so a surface with native widgets lays out the same page without drawing code of its own.
+
+**The packages** (2026-12-09; Paul: "Properly organize the libraries as if it was going to be used by hundreds of
+programmers"). `ui/os` is twelve packages, each a folder with a README naming its exports (the `window.S88*` globals,
+its whole public API) and what it uses; `ui/os/packages.json` is the map, `ui/os/README.md` the guide (the layers, the
+rules, how to add a command, a page, a package, a surface). In load order: engine (`ui/`, stays where the plugin and the
+native machine look), composer, host, music (`theory.js`, was `os/chords.js`), doc, core, app, video, toolkit, hires
+(`hires/pages/`, was `os/views/`), lores, shell. `tools/os_packages.mjs` keeps the map true: every file in one package;
+`index.html`'s `const OS` written from the manifest (`--write`; the native machine and the tests read that list); a
+package names only globals of its own or of the packages in its `uses`, which load before it; exports exactly what it
+defines; a README each. In `check.sh`'s both tiers and the UI tests. What the move turned round: the kernel called up to
+the desk (`S88V.remapKeys`; now the hook `S88Edits.keyRemap` the desk fills); the web engine called up to the screen's
+budget (now `S88Web.budgetRaw`, put in by the budget); the file picker and the download were the DOM's inside the core
+(now `S88Host.pickFile` and `download`, `host/browser.js` puts in a browser's); HI-RES's VID page added LO-RES's card
+(now `lores/lo-vid.js`). One debt written down (`later`): the composer names scenes with doc's `S88Names` at run time.
 

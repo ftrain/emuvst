@@ -109,6 +109,8 @@ interface SubRect { s: number; len: number; lo: number; hi: number }
 /** ui/os/doc/edits.js: window.S88Edits. Each takes the song (never changes it) and returns the ops that make the edit;
  *  t a track, p a pattern, k a scene or section (as named), i a note or mangle, j a lane. */
 interface S88EditsApi {
+  /** a key's remap when tracks are removed, moved or copied: the desk's logic puts it in (the kernel calls up to no page) */
+  keyRemap: null | ((s: Song, map: (t: number) => number) => Op[]);
   newSceneId(s: Song): string;
   MAX_SCENES: number; SCENES_MAX: number; SCENES_FULL: string;
   sceneRoom(s: Song): boolean;

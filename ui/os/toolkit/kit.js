@@ -18,7 +18,7 @@ K.PRIMARY = { face: 'plusDk', ink: 'white' }; // the button that does the thing 
 // a thing chosen (a frame, a route, a tab of operators): two pixels of amber round it
 K.selFrame = (x, y, w, h) => G.frame(x - 1, y - 1, w + 2, h + 2, 'amber', 2);
 
-// ======================================================================= state (in the one store, ui/os/state.js)
+// ======================================================================= state (in the one store, ui/os/core/state.js)
 const U = window.S88State.U;
 for (const k of ['menu', 'dialog', 'edit', 'drag', 'hover', 'tipHide']) Object.defineProperty(K, k, { get: () => U.ui[k], set: v => { U.ui[k] = v; }, enumerable: true });
 Object.defineProperty(K, 'scrolls', { get: () => U.scrolls, set: v => { U.scrolls = v; } });
@@ -36,13 +36,13 @@ K.tapHook = null; // LO-RES's (ui/os/lores/lo-frame.js): (region, x, y, event) -
 K.onEdit = () => {}; // main sets this: called after any gesture (the kernel looks for edits made in place)
 K.now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 K.say = s => { K.toast = { text: s, t: K.now() }; };
-// the screen is the host (os/host.js): the core says and asks through it, never through the kit
+// the screen is the host (os/host/host.js): the core says and asks through it, never through the kit
 if (window.S88Host) window.S88Host.use({
   say: s => K.say(s), now: () => K.now(), frame: () => K.hits, gesture: () => K.drag ? 'drag:' + K.drag.t0 : null,
   confirm: (q, yes) => K.confirm(q.title, q.text, q.ok || 'OK', yes),
   prompt: (q, answer) => K.prompt(q.title, q.text, q.value, answer, { max: q.max, upper: q.upper }),
 });
-const C = () => window.S88C; // the command registry (ui/os/commands.js)
+const C = () => window.S88C; // the command registry (ui/os/core/commands.js)
 let lastDown = { id: '', t: 0 };
 let layer = 0; // 0 the screen, 1 a menu, 2 a dialog
 K.overlayBegin = l => { layer = l; };
@@ -87,7 +87,7 @@ K.overlapCheck = () => {
 };
 // a control whose value is a destination (M.DESTS: what a route or a lane can move) carries o.dest ({id, t}): a
 // right-click on it opens MODULATE / AUTOMATE (K.destHook.menu), a cyan M marks it when routes move it, and its tooltip
-// lists them (K.destHook.routes). The hook is the screen's (ui/os/views/v-mod.js); the toolkit only asks it.
+// lists them (K.destHook.routes). The hook is the screen's (ui/os/hires/pages/v-mod.js); the toolkit only asks it.
 K.destHook = null;
 // what moves a control, said after its tip; kept a short phrase: the routes' numbers dropped when there are several or
 // it runs long, then only how many
@@ -163,7 +163,7 @@ K.pointerMove = (x, y, e = {}) => {
   if (d.h.move) d.h.move(x, y, x - d.lx, y - d.ly, e);
   d.lx = x; d.ly = y;
 };
-// a press let go of without its click (a second finger came down: the screen is being pinched, ui/os/main.js)
+// a press let go of without its click (a second finger came down: the screen is being pinched, ui/os/shell/main.js)
 K.pointerCancel = () => { const d = K.drag; K.drag = null; if (d && d.h.up) d.h.up(d.lx, d.ly, d); };
 K.pointerUp = (x, y) => {
   const d = K.drag; K.drag = null;
@@ -627,7 +627,7 @@ K.meterLR = (x, y, w, h, lr, o = {}) => {
 
 // ======================================================================= text: fields and areas (one editor for all)
 // K.textField (one line) and K.textArea (lines, wrapped, a scroll bar when they overflow) are one editor, the model in
-// ui/os/text.js (S88Text): a click puts the caret at the character clicked (the fonts' own advances), a drag selects
+// ui/os/toolkit/text.js (S88Text): a click puts the caret at the character clicked (the fonts' own advances), a drag selects
 // (and scrolls a field that overflows), a shift-click extends, a double-click takes a word, a triple-click the line (in
 // a field, all of it). The keys are a Mac's: the arrows (shift extends), option a word, cmd the line (up and down: the
 // text), Home and End, cmd-A, delete and forward delete (option: a word, cmd: to the line's start), cmd-C, X and V

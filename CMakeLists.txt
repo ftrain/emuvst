@@ -260,7 +260,7 @@ juce_add_plugin(STELLATE88
 file(GLOB_RECURSE STELLATE88_UI CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/ui/*)
 set(STELLATE88_BIG ${CMAKE_SOURCE_DIR}/ui/samples.wav ${CMAKE_SOURCE_DIR}/ui/tables.wav)
 list(FILTER STELLATE88_UI EXCLUDE REGEX "/ui/(samples|tables)\\.wav$|/ui/s88engine\\.(js|wasm)$|/ui/(worklet|web-backend)\\.js$|/\\.[^/]*$")
-# BinaryData keeps only file names: each file goes in under its path with the folders as "__" (os/views/a.js is
+# BinaryData keeps only file names: each file goes in under its path with the folders as "__" (os/hires/pages/a.js is
 # os__views__a.js), so the page's folders survive (Plugin.cpp's resource provider turns them back)
 set(STELLATE88_FLAT)
 foreach(f ${STELLATE88_UI})

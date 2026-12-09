@@ -1,7 +1,7 @@
 // The machine's core alone (docs/STELLATE88.md 48): the song's kernel, the commands, the screen's state and the pages'
 // logic (ui/os/app), loaded with no toolkit, no canvas, no DOM and no page drawn, as a phone's native app or the
 // accessible surface would load them. Each page split so far is used through C.describe and C.act alone: every
-// control described as data, and worked by name. The host is the headless one (ui/os/host.js).
+// control described as data, and worked by name. The host is the headless one (ui/os/host/host.js).
 //   node tests/core.test.mjs
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -12,10 +12,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..'), ui = join(root
 let failures = 0;
 const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) ++failures; };
 
-// the core, in the order index.html loads it, and nothing of the screen's
-export const CORE = ['model.js', 'bridge.js', 'os/host.js', 'os/state.js', 'os/defs.js', 'os/doc/ops.js', 'os/doc/names.js', 'os/doc/fold.js',
-  'os/doc/schema.js', 'os/doc/edits.js', 'os/doc/store.js', 'os/transport.js', 'os/chords.js', 'os/commands.js', 'os/png.js', 'os/lib.js'];
-export const APP = ['os/app/song.js', 'os/app/chords.js'];
+// the core, as ui/os/packages.json lays it out: the engine's interface (but the browser's backend) and the packages
+// under every surface, in their order; nothing of a surface's
+const PK = JSON.parse(readFileSync(join(ui, 'os', 'packages.json'), 'utf8')).packages, pk = n => PK.find(p => p.name === n);
+const files = n => pk(n).files.map(f => pk(n).dir === '..' ? f : 'os/' + pk(n).dir + '/' + f);
+export const CORE = files('engine').filter(f => f !== 'web-backend.js').concat(['os/host/host.js'], files('music'), files('doc'), files('core'));
+export const APP = files('app');
 
 // an engine that answers every call (the commands' edits go to it as they would to the real one)
 const calls = [], listeners = {};
@@ -32,7 +34,7 @@ for (const f of CORE.concat(APP)) vm.runInContext(readFileSync(join(ui, f), 'utf
 
 check(!ctx.S88K && !ctx.S88G && !ctx.S88V && !ctx.document, 'no toolkit, no drawing, no screen, no DOM');
 // and none of the core's own files names them, even where it is not run here
-for (const f of ['os/host.js', 'os/commands.js', 'os/state.js'].concat(APP)) {
+for (const f of ['os/host/host.js'].concat(files('music'), files('doc'), files('core'), APP)) {
   const src = readFileSync(join(ui, f), 'utf8').replace(/\/\/.*$/gm, '');
   check(!/S88K|S88G|S88V\b|\bdocument\.|getContext/.test(src), f + ': no toolkit, drawing, screen or DOM in it');
 }

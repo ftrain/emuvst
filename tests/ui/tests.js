@@ -266,7 +266,7 @@ module.exports = (H, assert) => {
     const o = JSON.parse(json()), b = JSON.parse(before); assert.strictEqual(o.bpm, b.bpm); assert.strictEqual(o.name, 'BOXED');
   };
 
-  // ------------------------------------------------------------------ files dropped on the window (ui/os/drop.js)
+  // ------------------------------------------------------------------ files dropped on the window (ui/os/shell/drop.js)
   // a browser's drop: a DragEvent whose dataTransfer carries File objects (name, arrayBuffer())
   const file = (name, bytes) => ({ name, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
   const dragEv = files => ({ preventDefault() { this.prevented = true; }, relatedTarget: null, dataTransfer: { types: ['Files'], items: files.map(() => ({ kind: 'file' })), files, dropEffect: 'none' } });
@@ -315,7 +315,7 @@ module.exports = (H, assert) => {
     assert.strictEqual(M.song.bpm, JSON.parse(text).bpm, 'IMPORT… opened the JSON'); V.undo(); H.saved.importNext = null;
     V.setSong(before); H.page('arrange');
   };
-  // ------------------------------------------------------------------ an instrument from files (ui/os/instrument.js, section 42)
+  // ------------------------------------------------------------------ an instrument from files (ui/os/core/instrument.js, section 42)
   // a tiny SoundFont: one preset, one instrument, two samples (a soft and a loud layer at middle C, the loud one looped)
   const tinySF2 = () => {
     const parts = [], u8 = a => new Uint8Array(a), le = (n, w) => { const b = new Uint8Array(w); for (let i = 0; i < w; ++i) b[i] = (n >>> (8 * i)) & 255; return b; };
@@ -866,7 +866,7 @@ module.exports = (H, assert) => {
   // ------------------------------------------------------------------ the pixel rule: everything is drawn in logical pixels, through gfx
   T['pixel lint: no raw canvas strokes outside gfx.js, nothing thinner than a logical pixel'] = async () => {
     const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../../ui/os');
-    const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f)), fs.readdirSync(path.join(dir, 'lores')).map(f => path.join(dir, 'lores', f))).filter(f => f.endsWith('.js') && !f.endsWith('gfx.js'));
+    const files = H.osFiles().filter(f => !f.endsWith('gfx.js'));
     const RAW = /\.(stroke|strokeRect|strokeText|lineTo|moveTo|arc|arcTo|ellipse|bezierCurveTo|quadraticCurveTo|fillRect|drawImage|getContext|createPattern)\(|lineWidth\s*=/;
     const bad = [];
     for (const f of files) fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => { if (RAW.test(l)) bad.push(path.basename(f) + ':' + (i + 1) + ' ' + l.trim().slice(0, 90)); });
@@ -982,7 +982,7 @@ module.exports = (H, assert) => {
 
   T['no window.prompt, alert or confirm anywhere'] = async () => {
     const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../../ui/os');
-    const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f)), fs.readdirSync(path.join(dir, 'lores')).map(f => path.join(dir, 'lores', f))).filter(f => f.endsWith('.js'));
+    const files = H.osFiles();
     for (const f of files) { const s = fs.readFileSync(f, 'utf8'); assert(!/window\.(prompt|alert|confirm)\(|[^.\w]prompt\(|[^.\w]alert\(|[^.\w]confirm\(/.test(s), 'blocking dialog in ' + f); }
   };
   // the music driver (spec 24): the tracker table editor, edited by clicks and drags, every edit one undo step; the row

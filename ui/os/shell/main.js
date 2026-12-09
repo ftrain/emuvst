@@ -7,7 +7,7 @@
 const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, P = window.S88PNG, C = window.S88C, Doc = window.S88Doc, O = window.S88Ops, E = window.S88Edits, X = window.S88Transport;
 const U = V.U, W = G.W, H = G.H, CR = V.CR;
-const BS = V.boot = window.S88BootScreen; // the start-up screen (ui/os/boot.js)
+const BS = V.boot = window.S88BootScreen; // the start-up screen (ui/os/hires/boot.js)
 const cv = document.getElementById('scr');
 G.setup(cv);
 const ROW1 = 31, ROW2 = 58; // the two bars' bottoms (the page starts at 62, as it always has)
@@ -59,7 +59,7 @@ const adoptOps = (s, out, only) => {
 };
 V.unfollowing = s => s.tracks.map((t, i) => t.mode !== 3 && (t.follow || 'DEGREE') === 'OFF' ? i : -1).filter(i => i >= 0);
 C.defs('global', [
-  // the transport (ui/os/transport.js is the statechart)
+  // the transport (ui/os/core/transport.js is the statechart)
   { id: 'transport.toggle', args: {}, label: 'PLAY OR STOP', noIcon: 'the space bar', keys: ['space'], tip: 'Play or stop', gen: () => ({}), run: () => { V.transport('TOGGLE'); } },
   { id: 'transport.play', args: {}, label: 'PLAY', icon: 'play', on: () => chart().state === 'PLAYING', gen: () => ({}),
     tip: () => chart().state === 'PLAYING' ? 'Stop the song' : X.looping(chart()) ? 'Back to the song at the next bar, from this scene' : 'Play the song from here',
@@ -87,7 +87,7 @@ C.defs('global', [
   { id: 'file.export', args: {}, label: 'EXPORT PNG', icon: 'export', tip: 'Export the song as a floppy PNG', gen: () => ({}), run: () => V.exportSong() },
   { id: 'file.import', args: {}, label: 'IMPORT…', icon: 'import', tip: 'Open a floppy PNG or a song file', gen: () => ({}), run: () => V.importSong() },
   { id: 'app.about', args: {}, label: 'ABOUT', icon: 'star', tip: 'Keys and credits', gen: () => ({}), run: () => { V.about(); } },
-  // the start-up screen (ui/os/boot.js): FULL, SHORT (no memory test) or OFF, from the next start; each press the next
+  // the start-up screen (ui/os/hires/boot.js): FULL, SHORT (no memory test) or OFF, from the next start; each press the next
   { id: 'setup.boot', args: { value: 'str?' }, label: () => 'START-UP SCREEN: ' + BS.NAMES[BS.mode()], short: () => 'START-UP: ' + BS.NAMES[BS.mode()], icon: 'bt:boot',
     tip: () => 'Start-up screen: ' + { full: 'memory test and every part', short: 'every part, no memory test', off: 'off' }[BS.mode()] + '. Click for the next',
     gen: (c, r) => (r() < 0.5 ? {} : { value: BS.MODES[Math.floor(r() * 3)] }),
@@ -227,7 +227,7 @@ V.about = () => K.ask({ title: 'ABOUT THE STELLATE 88', icon: 'star', w: 560, te
   'Words: the CMU Pronouncing Dictionary, (C) 1993 to 2015 Carnegie Mellon University (BSD). See CREDITS.txt.',
 ].join('\n'), buttons: [{ label: 'OK', act: () => {}, col: 'select' }], enter: () => { K.dialog = null; } });
 
-// IMPORT…: a floppy PNG (or a song's .json) from a file, opened as a dropped one is (ui/os/drop.js)
+// IMPORT…: a floppy PNG (or a song's .json) from a file, opened as a dropped one is (ui/os/shell/drop.js)
 V.importSong = async () => {
   const f = await L.api('importFile', ['png', 'json']); if (!f || !f.base64) return;
   return V.openFiles([{ name: f.name || 'song.png', bytes: P.fromB64(f.base64) }]);
@@ -381,7 +381,7 @@ V.errors = [];
 const LEGACY = {}; // pages not yet converted to commands: none (the lint fails on a legacy region)
 function draw() {
   K.hits = []; K.panels = []; K.bars = []; K.transient = null;
-  if (BS && BS.draw()) return; // the start-up screen, while the machine starts (ui/os/boot.js)
+  if (BS && BS.draw()) return; // the start-up screen, while the machine starts (ui/os/hires/boot.js)
   if (V.channel && V.channel.on()) V.channel.step(K.now()); // CHANNEL: the next slot when this one has run (43.12)
   if (V.vid && M.song) { const v0 = performance.now(); V.vid.background(K.now()); V.perf.vid += performance.now() - v0; } // the VSE-88 runs while a song that uses it plays, whatever the page (43.8)
   if (V.vid && V.vid.drawFull && M.song && V.vid.drawFull()) { K.drawCursor(); return; } // VID's FULL SCREEN: the picture alone (43.15)
@@ -413,7 +413,7 @@ function draw() {
   K.drawDialog();
   K.hover = K.drag ? K.drag.h : K.find(K.mouse.x, K.mouse.y);
   K.drawTip();
-  if (V.drawDrop) V.drawDrop(); // files held over the window: DROP TO LOAD (ui/os/drop.js)
+  if (V.drawDrop) V.drawDrop(); // files held over the window: DROP TO LOAD (ui/os/shell/drop.js)
   K.drawCursor();
 }
 V.draw = () => { draw(); textFocus(); };
@@ -553,7 +553,7 @@ cv.addEventListener('pointerleave', () => { K.mouse.inside = false; });
 // a wheel or a trackpad: up and down, and left and right (deltaX; or shift with a plain wheel), in logical pixels
 cv.addEventListener('wheel', e => { const p = pos(e), k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1; if (K.wheel(p.x, p.y, (e.deltaX || 0) * k, (e.deltaY || 0) * k, e)) e.preventDefault(); }, { passive: false });
 cv.addEventListener('contextmenu', e => e.preventDefault());
-// (files dropped on the screen: ui/os/drop.js, on the window)
+// (files dropped on the screen: ui/os/shell/drop.js, on the window)
 window.addEventListener('keydown', e => {
   if (BS && BS.input(e)) { if (e.preventDefault) e.preventDefault(); return; } // (a key on the start-up screen skips it)
   // a field open, with the browser's textarea: what types a character, and an input method's keys, are the textarea's
@@ -613,7 +613,7 @@ V.ready = (async () => {
   try { if (document.fonts && document.fonts.load) await Promise.all(['ui', 'small', 'title', 'logo'].map(f => document.fonts.load(G.FONTS[f].css))); } catch (e) { /* fallback fonts */ }
   G.resetMeasure();
   pageCmds();
-  BS.extensions(true); // what this machine has (any not yet found as its part came in): each extension a line, found by a check (ui/os/boot.js)
+  BS.extensions(true); // what this machine has (any not yet found as its part came in): each extension a line, found by a check (ui/os/hires/boot.js)
   if (typeof location !== 'undefined') { fromHash(); window.addEventListener('hashchange', fromHash); }
   return true;
 })();

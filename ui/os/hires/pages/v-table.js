@@ -20,7 +20,7 @@ const VIEWS = [{ label: 'DRAW', icon: 'pencil16', tip: 'Draw a frame, or build i
   { label: 'GRID', icon: 'grid16', tip: 'The frames flat, a layer at a time: click to move, aim to add a point' }];
 const LOOPS = ['ONCE', 'LOOP', 'BACK AND FORTH'];
 const SYNC_BEATS = [0, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 2 / 3, 1 / 3, 1 / 6, 0.75];
-const T = U.table; // the store's (ui/os/state.js): set, frame, view, tool, rotation, aiming
+const T = U.table; // the store's (ui/os/core/state.js): set, frame, view, tool, rotation, aiming
 
 function sets() { return D.tableSets(M.song); }
 function curOp() { const pt = V.patch(); return pt.ops[U.op]; }

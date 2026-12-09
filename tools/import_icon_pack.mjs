@@ -1,8 +1,8 @@
 // The chunky icon pack (tools/icons/chunky: its manifest, the icons at each size, the pointers, the 128x128 masters)
-// into ui/os/iconpack.js, the bitmaps the screen draws. Every pixel is an index into the pack's palette (255 colours
-// and clear), kept as base64: drawn one pixel a dot, never smoothed (G.icon, G.pointer in ui/os/icons.js).
-//   node tools/import_icon_pack.mjs            write ui/os/iconpack.js
-//   node tools/import_icon_pack.mjs --check    fail if ui/os/iconpack.js is not what the pack makes
+// into ui/os/toolkit/iconpack.js, the bitmaps the screen draws. Every pixel is an index into the pack's palette (255 colours
+// and clear), kept as base64: drawn one pixel a dot, never smoothed (G.icon, G.pointer in ui/os/toolkit/icons.js).
+//   node tools/import_icon_pack.mjs            write ui/os/toolkit/iconpack.js
+//   node tools/import_icon_pack.mjs --check    fail if ui/os/toolkit/iconpack.js is not what the pack makes
 // A pixel not in the palette, a size the manifest names and the folder lacks, or an id the screen has no icon for
 // stops it: the pack must match the catalogue (docs/icons/ICON-LIST.md).
 import fs from 'fs';
@@ -11,7 +11,7 @@ import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PACK = path.join(ROOT, 'tools/icons/chunky'), OUT = path.join(ROOT, 'ui/os/iconpack.js');
+const PACK = path.join(ROOT, 'tools/icons/chunky'), OUT = path.join(ROOT, 'ui/os/toolkit/iconpack.js');
 
 // a PNG, decoded (8-bit RGBA, RGB, grey, or a palette of 1 to 8 bits; not interlaced) to RGBA
 function readPng(file) {
@@ -76,8 +76,8 @@ function mask(rel, w, h) {
   return out;
 }
 
-// the screen's icons (ui/os/icons.js): the pack must name exactly these
-const iconsJs = fs.readFileSync(path.join(ROOT, 'ui/os/icons.js'), 'utf8');
+// the screen's icons (ui/os/toolkit/icons.js): the pack must name exactly these
+const iconsJs = fs.readFileSync(path.join(ROOT, 'ui/os/toolkit/icons.js'), 'utf8');
 const ours = new Set([...iconsJs.matchAll(/^ {2}(?:'([^']+)'|([A-Za-z0-9_]+)): \{ ?\d+:/gm)].map(m => m[1] || m[2]));
 const icons = {}, accent = {}, pointers = {};
 for (const e of man.icons) {
@@ -95,7 +95,7 @@ for (const p of man.pointers) pointers[p.id] = { w: p.image.width, h: p.image.he
 
 const js = `// STELLATE 88 system software: the chunky icon pack (tools/icons/chunky, ${man.icons.length} icons and ${man.pointers.length} pointers), made by
 // node tools/import_icon_pack.mjs from its manifest; never edit by hand. A bitmap is base64 of one byte a pixel: 0 clear,
-// k the palette's colour k - 1. G.icon and G.pointer (ui/os/icons.js) draw these first, one pixel a dot, never smoothed;
+// k the palette's colour k - 1. G.icon and G.pointer (ui/os/toolkit/icons.js) draw these first, one pixel a dot, never smoothed;
 // accent: where the colour passed in goes (the singer's shirt). Extends window.S88G.
 (function () {
 'use strict';
@@ -104,9 +104,9 @@ window.S88G.PACK = ${JSON.stringify({ pal, icons, accent, pointers })};
 `;
 if (process.argv.includes('--check')) {
   const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
-  if (cur !== js) { console.error('ui/os/iconpack.js is stale: run node tools/import_icon_pack.mjs'); process.exit(1); }
-  console.log('ui/os/iconpack.js is current');
+  if (cur !== js) { console.error('ui/os/toolkit/iconpack.js is stale: run node tools/import_icon_pack.mjs'); process.exit(1); }
+  console.log('ui/os/toolkit/iconpack.js is current');
 } else {
   fs.writeFileSync(OUT, js);
-  console.log(`${Object.keys(icons).length} icons, ${Object.values(icons).reduce((a, x) => a + Object.keys(x).length, 0)} bitmaps, ${Object.keys(pointers).length} pointers, ${pal.length} colours -> ui/os/iconpack.js (${(js.length / 1024).toFixed(0)} KB)`);
+  console.log(`${Object.keys(icons).length} icons, ${Object.values(icons).reduce((a, x) => a + Object.keys(x).length, 0)} bitmaps, ${Object.keys(pointers).length} pointers, ${pal.length} colours -> ui/os/toolkit/iconpack.js (${(js.length / 1024).toFixed(0)} KB)`);
 }

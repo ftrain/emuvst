@@ -5,6 +5,7 @@
 // they are missing. Defines window.S88L.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, D = window.S88D, P = window.S88PNG, L = window.S88L = /** @type {any} */ ({});
 const TIMEOUT = {};
 const later = ms => new Promise(r => setTimeout(() => r(TIMEOUT), ms));
@@ -21,14 +22,7 @@ const local = {
   loadSong: name => store.getItem('s88.song.' + name),
   deleteSong: name => { setJ('s88.songs', getJ('s88.songs', []).filter(s => s.name !== name)); store.removeItem('s88.song.' + name); return true; },
   exportFile: (name, b64, mime) => L.download(name, P.fromB64(b64), mime) ? name : '',
-  importFile: exts => new Promise(resolve => {
-    try {
-      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = (exts || []).map(e => '.' + e).join(',');
-      inp.style.display = 'none'; document.body.appendChild(inp);
-      inp.addEventListener('change', async () => { const f = inp.files && inp.files[0]; inp.remove(); if (!f) return resolve(null); const u = new Uint8Array(await f.arrayBuffer()); resolve({ name: f.name, base64: P.toB64(u) }); });
-      inp.click();
-    } catch (e) { resolve(null); }
-  }),
+  importFile: exts => Promise.resolve(Host.pickFile(exts)).then(f => f ? { name: f.name, base64: P.toB64(f.bytes) } : null),
   listPresets: kind => getJ('s88.presets.' + kind, []),
   savePreset: (kind, name, json) => { const l = getJ('s88.presets.' + kind, []).filter(p => p.name !== name); l.push({ name, json }); return setJ('s88.presets.' + kind, l); },
   deletePreset: (kind, name) => setJ('s88.presets.' + kind, getJ('s88.presets.' + kind, []).filter(p => p.name !== name)),
@@ -49,14 +43,7 @@ L.api = async (cmd, ...args) => {
 // whether the engine answers at all
 
 // ======================================================================= files out: the three ways
-// A download a page starts: an <a download> on a blob (not a data: address, which some browsers refuse past a size).
-L.download = (name, bytes, mime) => {
-  try {
-    const url = URL.createObjectURL(new Blob([bytes], { type: mime || 'application/octet-stream' }));
-    const a = document.createElement('a'); a.href = url; a.download = name; a.style.display = 'none';
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return true;
-  } catch (e) { return false; }
-};
+L.download = (name, bytes, mime) => !!Host.download(name, bytes, mime); // (the host's: a browser's download, a phone's share sheet)
 // In a claude.ai artifact the sandbox refuses a download the page starts; the host's downloads capability saves the
 // file instead. It must be asked for inside the click's handling: call this first, before any await, and hand what it
 // gives to exportFile. null when there is no such host.
@@ -137,7 +124,7 @@ L.songPNG = async () => {
   const song = M.song, us = L.userSamples();
   const samples = us.map(([s]) => ({ name: s.name, rate: s.rate || 44100, root: s.root || 60, pcm: Int16Array.from(s.data, v => Math.max(-32767, Math.min(32767, Math.round(v * 32767)))) }));
   let json = M.songJSON ? M.songJSON() : JSON.stringify(song);
-  // an instrument's zone (ui/os/instrument.js) keeps its group, keys, layer, tuning and loop (zone: absent for a lone sample)
+  // an instrument's zone (ui/os/core/instrument.js) keeps its group, keys, layer, tuning and loop (zone: absent for a lone sample)
   const zoneOf = s => s.group && !/^U[0-9]+$/.test(s.group) ? { group: s.group, root: s.root, lo: s.lo, hi: s.hi, vel: s.vel, rr: s.rr, tune: s.tune, loop: s.loop != null && s.loop >= 0 ? [s.loop, s.loopEnd] : null } : undefined;
   if (us.length) { const o = JSON.parse(json); o.userSamples = us.map(([s, i]) => ({ index: i, name: s.name, zone: zoneOf(s) })); json = JSON.stringify(o); }
   // the takes and cubes it uses (section 44.4), their bytes in the song's text: put back under new ids when it is opened

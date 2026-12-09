@@ -1,0 +1,32 @@
+# toolkit: the retro surfaces' graphics and widgets
+
+HI-RES and LO-RES draw with this: vector graphics on a canvas at any size, and an immediate-mode toolkit. Every frame,
+the pages draw their widgets and the kit remembers where they are. It puts itself in as their host (`S88Host.use`): the
+toast, the dialogs, the frame, the drag. A surface that does not draw on a canvas (the accessible one, a native app)
+does not use it.
+
+## Public API
+
+- **`S88G`**: graphics. A logical screen drawn as vectors at the device's resolution.
+  - Drawing: `fill`, `frame`, `line`, `poly`, `disc`, `ring`, `text`, `image`, `imagePart`, `rgbaCanvas`.
+  - The fonts (`FONTS`), the palette (`PALETTE`) and its materials (`MAT`).
+  - `mode`: HI-RES or LO-RES.
+  - Only this file calls the canvas.
+- **`S88K`**: the toolkit.
+  - Widgets: `button`, `field`, `pick`, `bar`, `textField`, `label`, `elide`.
+  - Layout: `flow`, `cols`, `grid`.
+  - Pointer: `region` (a place a pointer can act on, naming a command), `hits`, `drag`.
+  - Overlays: `menu`, `ask`, `confirm`, `prompt`, `toast`, `say`, the tooltips.
+  - The registry lint: every region names a command.
+- **`S88Text`**: the text editor every field shares: the caret, the selection, words, and undo.
+- The icons (`icons.js`, `iconpack.js`) are drawn, not typed. They are on `S88G` (`icon`, `hasIcon`, `iconSizes`).
+
+## Files
+
+- `gfx.js`
+- `icons.js`
+- `iconpack.js`
+- `text.js`
+- `kit.js`
+
+Uses: engine, host, music, core (the screen's state and the commands its widgets name).

@@ -49,7 +49,7 @@ juce::Array<juce::File> resourceDirs() {
     return dirs;
 }
 
-// A ui/ file by its path in ui/ ("os/views/v-mangle.js"): from the bundle's Resources if it is there (the big WAVs),
+// A ui/ file by its path in ui/ ("os/hires/pages/v-mangle.js"): from the bundle's Resources if it is there (the big WAVs),
 // else from BinaryData (which has it as "os__views__v-mangle.js")
 bool readResource(const juce::String& file, juce::MemoryBlock& out) {
     if (file.isEmpty() || file.contains("..")) return false;
@@ -428,8 +428,8 @@ private:
     }
 
     static std::optional<juce::WebBrowserComponent::Resource> resource(const juce::String& url) {
-        // a whole address (juce://juce.backend/os/gfx.js, https://juce.backend/...) or, from WKWebView (macOS and
-        // iOS), only its path (/os/gfx.js)
+        // a whole address (juce://juce.backend/os/toolkit/gfx.js, https://juce.backend/...) or, from WKWebView (macOS and
+        // iOS), only its path (/os/toolkit/gfx.js)
         auto path = url.upToFirstOccurrenceOf("?", false, false).upToFirstOccurrenceOf("#", false, false);
         if (path.contains("://")) path = path.fromFirstOccurrenceOf("://", false, false).fromFirstOccurrenceOf("/", false, false); // past the host
         path = path.trimCharactersAtStart("/");

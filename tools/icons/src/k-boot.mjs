@@ -1,4 +1,4 @@
-// The start-up screen (ui/os/boot.js, spec 13.8): the machine's parts as they come online, and the extensions. Each
+// The start-up screen (ui/os/hires/boot.js, spec 13.8): the machine's parts as they come online, and the extensions. Each
 // size is drawn for itself on its own grid (house style, tools/icons/pen.mjs): the parts at 12 (a LO-RES line and a
 // menu) and 16 (a HI-RES line and the LO-RES extensions row), the extensions at 16 and 32 (the HI-RES row), the 32
 // a finer drawing with more in it, its outline still one pixel.

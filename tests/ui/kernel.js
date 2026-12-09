@@ -265,7 +265,7 @@ module.exports = (H, assert) => {
   T['state: one store, every field its declared kind; the old module state is gone'] = async () => {
     assert.deepStrictEqual(St.check(), []);
     assert.strictEqual(K.menu, U.ui.menu); K.menu = { id: 'x' }; assert.strictEqual(U.ui.menu.id, 'x'); K.menu = null;
-    const src = ['main.js', 'screen.js', 'views/v-arrange.js', 'views/v-notes.js', 'views/v-files.js', 'views/v-sample.js', 'views/v-mix.js', 'views/v-perform.js'].map(f => fs.readFileSync(R + 'os/' + f, 'utf8')).join('\n');
+    const src = ['shell/main.js', 'hires/screen.js', 'hires/pages/v-arrange.js', 'hires/pages/v-notes.js', 'hires/pages/v-files.js', 'hires/pages/v-sample.js', 'hires/pages/v-mix.js', 'hires/pages/v-perform.js'].map(f => fs.readFileSync(R + 'os/' + f, 'utf8')).join('\n');
     assert(!/^(let|const) (songList|loadingList|tapeSel|held|keyNote) /m.test(src), 'no module-level state for the screen');
   };
 
@@ -380,7 +380,7 @@ module.exports = (H, assert) => {
     const orig = H.reply; H.replyOverride = cmd => cmd === 'exportFile' ? '' : undefined; await V.exportSong(); H.frames(1);
     assert(/cancelled/.test(K.toast.text), 'a cancelled dialog is not "exported": ' + K.toast.text); H.replyOverride = null; void orig;
     // a dialog waits as long as the person does (no five-second fallback to a download that cannot work in the plugin)
-    const lib = fs.readFileSync(R + 'os/lib.js', 'utf8'); assert(/DIALOGS\.has\(cmd\) \? await M\.call/.test(lib));
+    const lib = fs.readFileSync(R + 'os/core/lib.js', 'utf8'); assert(/DIALOGS\.has\(cmd\) \? await M\.call/.test(lib));
   };
 
   // ------------------------------------------------------------------ bug: ARRANGE's wheel and clipping
@@ -801,15 +801,19 @@ module.exports = (H, assert) => {
     assert.strictEqual(M.song.tracks[t].follow, 'DEGREE', 'it follows'); assert.strictEqual(M.song.tracks[t].patterns[p0].notes[0].n, JSON.parse(before).patterns[p0].notes[0].n + 2, 'its note, written against the home chord');
     V.undo(); assert.strictEqual(JSON.stringify(M.song.tracks[t]), before, 'one undo'); V.undo();
   };
+  T['packages (ui/os/packages.json): every file in one, loaded in order, each using only what it names; a README each'] = async () => {
+    const r = require('child_process').spawnSync(process.execPath, [path.join(R, '../tools/os_packages.mjs'), '--check'], { encoding: 'utf8' });
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  };
   T['no knobs: the toolkit has no knob widget, no page draws a rotary control; values are bars (14.2)'] = async () => {
     assert.strictEqual(K.knob, undefined, 'no K.knob'); assert.strictEqual(K.miniKnob, undefined, 'no K.miniKnob');
-    const dir = R + 'os/', files = fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => dir + f).concat(fs.readdirSync(dir + 'views').map(f => dir + 'views/' + f), fs.readdirSync(dir + 'lores').map(f => dir + 'lores/' + f));
+    const files = H.osFiles();
     for (const f of files) assert(!/K\.(mini)?[kK]nob\b|[kK]nob\s*=\s*\(/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '')), path.basename(f) + ' draws no knob');
     for (const p of VIEWS()) { H.page(p.key); assert(!K.hits.some(h => /knob/i.test(h.kind || '')), p.key + ': no knob region'); }
   };
   T['icons: made from their vector sources; every icon the pages named exists, at a size it is drawn at; colour icons outlined in black'] = async () => {
     const run = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '../../tools/make_icons.mjs'), '--check'], { encoding: 'utf8' });
-    assert.strictEqual(run.status, 0, 'ui/os/icons.js is what tools/icons/src makes: ' + run.stderr + run.stdout);
+    assert.strictEqual(run.status, 0, 'ui/os/toolkit/icons.js is what tools/icons/src makes: ' + run.stderr + run.stdout);
     // every page has been drawn many times by the tests before this one: nothing asked for an icon that is not there
     assert.deepStrictEqual([...H.missingIcons], [], 'icons named on screen that do not exist');
     // and none asked for at a size it is not drawn at (G.icon never scales; a bigger box needs a bigger drawing)

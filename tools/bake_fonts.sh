@@ -1,6 +1,6 @@
 #!/bin/sh
 # Bakes the STELLATE 88's three OFL pixel fonts into the VDP-88's bitmap fonts: src/machine/Fonts88Data.inc (checked in,
-# so a build needs neither Python nor the fonts' outlines). The sizes are DMAOS's (ui/os/gfx.js G.FONTS):
+# so a build needs neither Python nor the fonts' outlines). The sizes are DMAOS's (ui/os/toolkit/gfx.js G.FONTS):
 # Departure Mono 11 and 22, Silkscreen 8 and 16, Pixelify Sans 16 at weight 700 (an instance of the variable font,
 # made with fontTools: pip install fonttools).
 #   tools/bake_fonts.sh [build dir, default build]      (needs the s88fontbake target: cmake --build build --target s88fontbake)

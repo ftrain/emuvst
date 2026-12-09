@@ -2,7 +2,7 @@
 //   node tools/make_app_icons.mjs           write ui/icons/*.png and src/ios/AppIcon-1024.png
 //   node tools/make_app_icons.mjs --check   fail if those files are not what the source makes
 // The drawing is tools/icons/app.mjs (the badge and the 88 of the start-up screen's logotype), on the icon pen. Its
-// colours are the screen's own (ui/os/gfx.js, loaded as the icon tools load it). Each size is the grid scaled by the
+// colours are the screen's own (ui/os/toolkit/gfx.js, loaded as the icon tools load it). Each size is the grid scaled by the
 // largest whole number that fits and centred on the desk colour, so every pixel stays square. No alpha: iOS refuses
 // an app icon with transparency. PNGs are written here with zlib, no dependencies.
 import fs from 'node:fs';

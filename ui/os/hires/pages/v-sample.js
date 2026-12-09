@@ -177,7 +177,7 @@ function draw(r) {
     let yy = uy + 22; pts.forEach((p, k) => p && p.ops.forEach((o, j) => { if (o.type !== 'SAMPLE' || yy > uy + uh - 12) return; K.elide('sm.u' + k + j, wx + 8, yy, ww - 16, (V.drum() ? 'PAD ' + (k + 1) + ' ' + p.name : p.name) + ' · ' + 'ABCD'[j] + ' · ' + D.sampleLabel(o) + ' · ROOT ' + M.noteName(V.sampleRoot(o)) + ((o.slices || []).length && o.slice !== -1 ? ' · ' + o.slices.length + ' SLICES' + (o.slice === -2 ? ' BY KEY' : '') : ''), 'ink'); yy += 14; })); }
 }
 // IMPORT: one file or several (an instrument: WAVs named by note, an SFZ with its samples, a SoundFont), the way a
-// drop takes them (ui/os/drop.js); a platform without importFiles picks one
+// drop takes them (ui/os/shell/drop.js); a platform without importFiles picks one
 async function importWav() {
   const exts = ['wav', 'aif', 'aiff', 'mp3', 'flac', 'sf2', 'sfz'];
   let fs = await L.api('importFiles', exts);
