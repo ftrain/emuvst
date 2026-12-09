@@ -2,6 +2,8 @@
 // and phonemes to Klatt targets (Seg) with the stops split into closure, burst and aspiration.
 // The targets follow Klatt (1980) and Peterson & Barney's male averages; the choir scales the tract.
 #include "Model.h"
+#include <cstring>
+#include <unordered_map>
 #include "PhonemeStream.h"
 #include "Tract.h"
 #include "Words.h"
@@ -163,6 +165,24 @@ void expand(const std::string& code, std::vector<Seg>& out) {
 // places phonetics gives them (bilabial at the lips, alveolar at 0.88, postalveolar 0.84, palatal 0.76, velar 0.66 of the
 // way up a 17.5 cm tract) and the areas of Story's consonant superposition (a stop closes to 0, a fricative leaves a
 // slit of 0.05..0.15 cm2, an approximant 0.25..0.6); the vowels' (q1, q2) from their formants
+// tract::qFromFormants remembered on its exact inputs (the formants and the start), so the answer is the same bit for
+// bit: a song's words solve the same few vowels from the same starts again and again, and a song is read again
+// whenever it changes (in the browser on the audio thread). Each thread its own (the plugin's threads never share)
+namespace {
+struct QKey { uint32_t a, b, c, d; bool operator==(const QKey& o) const { return a == o.a && b == o.b && c == o.c && d == o.d; } };
+struct QHash { size_t operator()(const QKey& k) const { return size_t(k.a) * 0x9E3779B1u ^ size_t(k.b) * 0x85EBCA77u ^ size_t(k.c) * 0xC2B2AE3Du ^ size_t(k.d) * 0x27D4EB2Fu; } };
+uint32_t bitsOf(float x) { uint32_t u; std::memcpy(&u, &x, 4); return u; }
+void qSolve(float f1, float f2, float& q1, float& q2) {
+    thread_local std::unordered_map<QKey, std::pair<float, float>, QHash> known;
+    const QKey k { bitsOf(f1), bitsOf(f2), bitsOf(q1), bitsOf(q2) };
+    auto it = known.find(k);
+    if (it != known.end()) { q1 = it->second.first; q2 = it->second.second; return; }
+    tract::qFromFormants(f1, f2, q1, q2);
+    if (known.size() > 50000) known.clear();
+    known.emplace(k, std::make_pair(q1, q2));
+}
+} // namespace
+
 void tubeTargets(std::vector<Seg>& s) {
     struct T { const char* k; float cx, ca, cx2, ca2, cw2, lips, velum, abd; };
     static const T TB[] = {
@@ -181,7 +201,7 @@ void tubeTargets(std::vector<Seg>& s) {
     };
     float q1 = NAN, q2 = NAN; // (the last solution starts the next search)
     for (Seg& g : s) {
-        if (g.kind == 'V' || g.kind == 'G') { tract::qFromFormants(g.f1, g.f2, q1, q2); g.q1 = q1; g.q2 = q2; }
+        if (g.kind == 'V' || g.kind == 'G') { qSolve(g.f1, g.f2, q1, q2); g.q1 = q1; g.q2 = q2; }
         g.cw = 0; g.cw2 = 0; g.lips = 0; g.velum = g.nasal > 0 ? 0.5f : 0; g.abd = g.av > 0.2f ? 0.02f : 0;
         if (g.kind == 'V' || g.kind == 'G' || g.kind == 'P') continue;
         for (const T& t : TB) {
@@ -205,10 +225,10 @@ void tubeTargets(std::vector<Seg>& s) {
         for (size_t j = i + 1; j < s.size() && v == nullptr; ++j) if (s[j].kind == 'V' || s[j].kind == 'G') v = &s[j];
         for (size_t j = i; j-- > 0 && v == nullptr;) if (s[j].kind == 'V' || s[j].kind == 'G') v = &s[j];
         if (v != nullptr) { g.q1 = v->q1; g.q2 = v->q2; }
-        else { float a = NAN, b = NAN; tract::qFromFormants(500, 1500, a, b); g.q1 = a; g.q2 = b; }
+        else { float a = NAN, b = NAN; qSolve(500, 1500, a, b); g.q1 = a; g.q2 = b; }
         if (g.kind == 'S' || g.kind == 'N') { // a semivowel or nasal's own formants pull the vowel under it halfway
             float a = g.q1, b = g.q2;
-            tract::qFromFormants(g.f1, g.f2, a, b);
+            qSolve(g.f1, g.f2, a, b);
             if (g.kind == 'S') { g.q1 = 0.5f * (g.q1 + a); g.q2 = 0.5f * (g.q2 + b); }
         }
     }

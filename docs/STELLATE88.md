@@ -5446,6 +5446,13 @@ edit as `setValues` (as a patch slider's), and the engine only keeps its copy of
 the ROM cards its sounds use: 6 to 9 ms on the audio thread, a click a second. The cards are now found as the song
 is handed to the engine (`Studio::noteCardsUsed`) and the tally reads that: under 0.5 ms.
 
+**A song read, cheaply.** Paul: "it glitches at every section boundary" (black metal) and "just glitches nonstop"
+(sludge metal). The band and the cable channel hand the engine a whole new song as they go, and a sung song took
+30 ms to read (a band song of 187 KB, natively; more on the audio thread): every word looked up in the dictionary
+again, every vowel solved again, the whole song copied three times on the way. Now a word's pronunciation is
+remembered (`pronounce`), a vowel's solve is remembered on its exact inputs (so the same bits), and a current
+song is read where it lies. The same read: 6 ms. Goldens unchanged.
+
 ## 44. The AUDIO track and the hard-disk recorder (2026-12-08, roadmap 14.5)
 
 Roadmap 14.5 (Paul, 2026-12-07: "talked through before; decided"). A fifth kind of track beside POLY, MONO, ARP and

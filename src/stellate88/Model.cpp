@@ -1039,8 +1039,12 @@ bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks) {
 
 Song songFromJson(const Json& j0) {
     Song s;
-    const Json migrated = foldTracks(migrateSong(j0)); // version 2 as 3; more than 8 tracks folded (section 22)
-    const Json& j = migrated;
+    // version 2 as 3; more than 8 tracks folded (section 22). A current song needs neither, and is read where it is:
+    // each step copied the whole song (in the browser on the audio thread)
+    const bool current = j0.isObject() && j0["v"].integer(2) >= 4 && !(j0["tracks"].isArray() && int(j0["tracks"].size()) > numTracks);
+    Json migrated;
+    if (!current) migrated = foldTracks(migrateSong(j0));
+    const Json& j = current ? j0 : migrated;
     s.name = j["name"].str("SONG");
     s.bpm = std::clamp(j["bpm"].num(120), 20.0, 300.0);
     s.swing = std::clamp(j["swing"].num(50), 0.0, 100.0);

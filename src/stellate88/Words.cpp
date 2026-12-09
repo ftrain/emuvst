@@ -1,6 +1,8 @@
 // The words side of the singer (Words.h; spec 21.x "Words"): pronunciations (the song's, the CMU dictionary, the NRL
 // rules, church Latin, Japanese), syllables by the maximal onset, the lyric typed into syllables, and the phoneme
 // stream a line of notes sings.
+#include <mutex>
+#include <unordered_map>
 #include "Words.h"
 #include <algorithm>
 #include <cctype>
@@ -654,6 +656,7 @@ std::vector<Mora> moras(const std::string& romaji) {
 } // namespace
 
 // ====================================================================== a word's pronunciation
+static Pron pronounceEn(const std::string& w);
 Pron pronounce(const std::string& word, int lang, const Exceptions* ex) {
     Pron p;
     const std::string w = cleanWord(word);
@@ -669,6 +672,25 @@ Pron pronounce(const std::string& word, int lang, const Exceptions* ex) {
         return p;
     }
     if (lang == LANG_LA) { p.ph = latin(w); p.src = 'L'; return p; }
+    // the dictionary and the rules, remembered by word: a song is read again whenever it changes (in the browser on
+    // the audio thread), and looking every sung word up again was most of the read (a band song: 30 ms, heard)
+    static std::mutex mu;
+    static std::unordered_map<std::string, Pron> known;
+    {
+        std::lock_guard<std::mutex> lk(mu);
+        auto it = known.find(w);
+        if (it != known.end()) return it->second;
+    }
+    p = pronounceEn(w);
+    std::lock_guard<std::mutex> lk(mu);
+    if (known.size() > 20000) known.clear(); // (a bound: past it, start again)
+    known.emplace(w, p);
+    return p;
+}
+
+// a cleaned English word, from the dictionary or else the rules
+static Pron pronounceEn(const std::string& w) {
+    Pron p;
     const auto d = cmuLookup(w);
     if (!d.empty()) {
         std::string s;
