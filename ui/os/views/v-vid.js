@@ -77,7 +77,7 @@ C.defs('vid', NUMS.map(n => { const d = Object.assign({}, n); delete d.range; de
   flip('vid.env', 'env.on', 'ENVELOPE', 'smooth', 'The channel shows only while its notes play, by its envelope'),
   flip('vid.level', 'level', 'LEVEL', 'meter', 'The track\'s loudness sets how much of the channel shows'),
   flip('vid.ping', 'ping', 'PING-PONG', 'loop', 'The clip\'s loop runs back and forth'),
-  { id: 'vid.text', args: { ch: 'int', value: 'str' }, label: 'WORDS', noIcon: 'text', tip: (c, a) => 'What WORDS says. A slash starts a second line' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'text'),
+  { id: 'vid.text', args: { ch: 'int', value: 'str' }, label: 'WORDS', noIcon: 'text', tip: (c, a) => 'What WORDS says. A slash starts a second line. Left empty, the words its track sings' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'text'),
     gen: (c, r) => ({ ch: rnd(r, 4), value: ['STELLATE/88', 'The River', 'VSE-88', 'Hello', ''][rnd(r, 5)] }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'text', String(a.value || '').slice(0, 49)) },
   { id: 'vid.clip', args: { ch: 'int', value: 'int' }, label: 'CLIP', noIcon: 'a choice', tip: (c, a) => 'The clip slot a CLIP source plays' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'clip'),
     gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, 8) }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'clip', K.clamp(a.value | 0, 0, 7)) },

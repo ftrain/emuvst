@@ -133,6 +133,8 @@ module.exports = (H, assert) => {
     t = vid.title(lines, 5); assert(t.sung === 1 && t.frac === 128 && t.dots === 0, 'halfway through HAL: ' + JSON.stringify(t));
     t = vid.title(lines, 7.9); assert(t.sung === 4, 'LO nearly sung: ' + JSON.stringify(t));
     t = vid.title(lines, 13); assert(t.sung === 11, 'all sung: ' + JSON.stringify(t));
+    // a WORDS channel fed by a track (43.14): the word sung now, held until the next, '' before the first
+    assert.deepStrictEqual([0, 4, 6.5, 9, 20].map(p => vid.wordAt(notes, p)), ['', 'HALLO', 'HALLO', 'WORLD', 'WORLD'], 'the word sung now');
     const long = vid.lines('one two three four five six seven eight nine ten'.split(' ').map((w, i) => ({ s: i * 2, n: 60, l: 1, w })));
     assert(long.length === 2 && long.every(l => l.text.length <= 26), 'long lines broken at words: ' + JSON.stringify(long.map(l => l.text)));
     assert.strictEqual(vid.title(long, 0).l2, long[1].text, 'the next line under');

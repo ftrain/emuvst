@@ -5428,6 +5428,24 @@ Tested: in the chip's test (vse88), each face draws, none as SANS, a golden over
 draws SANS; in the screen's "vid: TYPE CARTRIDGE 1" test, the chip's picture differs face by face, ejecting draws SANS,
 the song says so and keeps its face, and putting it back draws the face again. The credits are in ui/CREDITS.txt.
 
+### 43.14 WORDS from a track; the video's values off the audio thread (2026-12-08, as built)
+
+**WORDS from a track.** Paul: "Words don't seem to appear on the screen when I feed them from a note track". A WORDS
+channel showed only its own text, so one fed by a singing track with its field empty showed nothing. Now, while the
+song plays, a WORDS channel with no text of its own shows the word its track sings (the syllables of a word joined,
+as karaoke joins them), held until the next word begins. Typed text still wins. KARAOKE still draws the whole lines
+over the picture.
+
+**The video's values off the audio thread.** Paul: "As I move the fader the music chops". A VIDEO edit sent the
+whole song to the engine, which in the browser reads it on the audio thread (about 7 ms a time, more than two of
+the worklet's 2.7 ms blocks), every 50 ms of a drag. The engine never reads `video`. The page now sends a VIDEO
+edit as `setValues` (as a patch slider's), and the engine only keeps its copy of the document in step: under 0.2 ms.
+
+**The budget, cheaply.** Paul: "Even without video I get steady clicks as I play things like the hymn". The budget
+(section 22) asks the engine for its memory tally once a second, and the tally read the whole song again to find
+the ROM cards its sounds use: 6 to 9 ms on the audio thread, a click a second. The cards are now found as the song
+is handed to the engine (`Studio::noteCardsUsed`) and the tally reads that: under 0.5 ms.
+
 ## 44. The AUDIO track and the hard-disk recorder (2026-12-08, roadmap 14.5)
 
 Roadmap 14.5 (Paul, 2026-12-07: "talked through before; decided"). A fifth kind of track beside POLY, MONO, ARP and

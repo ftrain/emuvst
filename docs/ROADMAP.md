@@ -695,3 +695,22 @@ feed of generated synth music plus scrolling text and ads. Therefore we should s
   - tested with a night on the test's clock (10:40 PM to 6:05 AM).
   
   Not yet: ad clips (the ads are stills) and the LO-RES controls (VID is HI-RES's until LO-RES's turn).
+
+## VSE-88: text of your own, and scrolling text (Paul, 2026-12-08)
+
+Paul: "Words don't seem to appear on the screen when I feed them from a note track" and "I can't add normal words or
+text or scrolling text to the system?"
+
+- *Fixed (2026-12-08): a WORDS channel with no text of its own now shows the word its track sings, held until the
+  next (spec 43.14). Typed text still wins. KARAOKE (VID's MASTER view) still shows the singer's whole lines.*
+- **Your own text, where you can reach it.** A WORDS channel's text is typed on HI-RES VID's CHANNELS view (a
+  channel set to WORDS, its row: WHAT IT SAYS). LO-RES VID says its controls are on HI-RES. A WORDS field on LO-RES's
+  VID page is a small exception to LO-RES-at-the-end, and comes with it unless Paul says sooner.
+- **Scrolling text.** A WORDS channel gets a SCROLL choice: OFF, LEFT (a crawl, as CABLE's), UP (credits) and
+  TYPE (a letter at a time, as a teletype), and a SPEED. Text longer than fits then runs rather than being cut. The
+  chip's CRAWL (43.12) already scrolls a line along the bottom; this puts it on any channel, in any font and look.
+  Cues can start it, and a note retriggers it.
+- **Text on a cue.** A cue in the video lane can set a WORDS channel's text, so a song's titles change bar by bar
+  without a track of words.
+- Done: each with its spec, a test in tests/vse88.cpp (a crawl the same each time and moving), a golden, and
+  KARAOKE AT THE MALL or CHANNEL 88 using it.

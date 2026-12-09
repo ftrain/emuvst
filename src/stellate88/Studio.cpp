@@ -42,8 +42,31 @@ void Studio::publish(bool atBar) {
     resolveTables(s->song, s->bank.tables.get());
     resolveSamples(s->song, s->bank);
     resolveAudio(s->song, med, &out); // (section 44: what does not fit plays nothing)
+    noteCardsUsed(s->song);
     eng->setSnapshot(std::move(s));
     eng->collectGarbage();
+}
+
+// The ROM cards (section 41) a sound of the song reads, from the song as resolved for the engine: worked out here, as
+// the song changes, so the budget (asked for every second, in the browser on the audio thread) need not read the whole
+// song again (it did, 6 to 9 ms a time: a click a second)
+void Studio::noteCardsUsed(const Song& sg) {
+    cardsUsed.clear();
+    auto patch = [&](const Patch& pa) {
+        for (const Op& o : pa.ops) {
+            if (o.type == OP_TABLE && o.tab != nullptr && !o.tab->card.empty()) cardsUsed.insert(o.tab->card);
+            if (o.type == OP_VOICE && o.cube != nullptr && !o.cube->card.empty()) cardsUsed.insert(o.cube->card); // (CUBE: section 47)
+            if (o.type == OP_SAMPLE && o.sample >= 0 && o.sample < int(bnk.samples.size()) && !bnk.samples[size_t(o.sample)].card.empty())
+                cardsUsed.insert(bnk.samples[size_t(o.sample)].card);
+        }
+    };
+    for (int t = 0; t < sg.nTracks; ++t) {
+        const Track& tr = sg.tracks[size_t(t)];
+        patch(tr.patch);
+        for (const Patch& pa : tr.kit) patch(pa);
+        for (const auto& pr : tr.progs) { patch(pr.patch); for (const Patch& pa : pr.kit) patch(pa); for (const auto& l : pr.layers) patch(l.patch); }
+        for (const auto& l : tr.layers) patch(l.patch);
+    }
 }
 
 bool Studio::setValues(const Json& edits) {
@@ -51,7 +74,7 @@ bool Studio::setValues(const Json& edits) {
     // every path first: there, a value where a value is (no new keys, no new array items)
     std::vector<Json*> at;
     std::vector<int> tracks;
-    bool patchOnly = true;
+    bool patchOnly = true, videoOnly = true; // (the video, section 43: the VSE-88 in the page reads it, never the engine)
     for (const Json& e : edits.items()) {
         const Json& path = e[size_t(0)];
         if (!path.isArray() || path.size() == 0 || e.size() < 2) return false;
@@ -66,8 +89,13 @@ bool Studio::setValues(const Json& edits) {
         at.push_back(j);
         const bool inPatch = path.size() >= 4 && path[size_t(0)].str("") == "tracks" && path[size_t(1)].isNumber() &&
                              (path[size_t(2)].str("") == "patch" || path[size_t(2)].str("") == "kit");
+        if (path[size_t(0)].str("") != "video") videoOnly = false;
         if (!inPatch) patchOnly = false;
         else if (std::find(tracks.begin(), tracks.end(), path[size_t(1)].integer(-1)) == tracks.end()) tracks.push_back(path[size_t(1)].integer(-1));
+    }
+    if (videoOnly) { // the document kept in step, the engine's song as it is (a VIDEO fader's drag read the song each step)
+        for (size_t k = 0; k < at.size(); ++k) *at[k] = edits[k][size_t(1)];
+        return true;
     }
     if (!patchOnly || last == nullptr) { // the whole song again, as setSong
         Json before = doc;
@@ -92,6 +120,7 @@ bool Studio::setValues(const Json& edits) {
     snap->bank = bnk;
     resolveTables(snap->song, snap->bank.tables.get());
     resolveSamples(snap->song, snap->bank);
+    noteCardsUsed(snap->song);
     eng->setSnapshot(std::move(snap));
     eng->collectGarbage();
     return true;
@@ -795,28 +824,8 @@ Json Studio::budgetJson() const {
     }
     r.set("items", items);
     r.set("unloaded", gone);
-    // the ROM cards (section 41) in their slots: each its own memory; used when a sound of the song reads it
-    std::set<std::string> used;
-    if (doc.isObject()) {
-        Song sg = songFromJson(doc);
-        resolveTables(sg, bnk.tables.get());
-        resolveSamples(sg, bnk);
-        auto patch = [&](const Patch& pa) {
-            for (const Op& o : pa.ops) {
-                if (o.type == OP_TABLE && o.tab != nullptr && !o.tab->card.empty()) used.insert(o.tab->card);
-                if (o.type == OP_VOICE && o.cube != nullptr && !o.cube->card.empty()) used.insert(o.cube->card); // (CUBE: section 47)
-                if (o.type == OP_SAMPLE && o.sample >= 0 && o.sample < int(bnk.samples.size()) && !bnk.samples[size_t(o.sample)].card.empty())
-                    used.insert(bnk.samples[size_t(o.sample)].card);
-            }
-        };
-        for (int t = 0; t < sg.nTracks; ++t) {
-            const Track& tr = sg.tracks[size_t(t)];
-            patch(tr.patch);
-            for (const Patch& pa : tr.kit) patch(pa);
-            for (const auto& pr : tr.progs) { patch(pr.patch); for (const Patch& pa : pr.kit) patch(pa); for (const auto& l : pr.layers) patch(l.patch); }
-            for (const auto& l : tr.layers) patch(l.patch);
-        }
-    }
+    // the ROM cards (section 41) in their slots: each its own memory; used when a sound of the song reads it (noteCardsUsed)
+    const std::set<std::string>& used = cardsUsed;
     std::map<std::string, Json> cards;
     auto card = [&](const std::string& nm) -> Json& {
         auto it = cards.find(nm);

@@ -252,7 +252,8 @@ const withGrooves = (k, v) => {
 M.songForEngine = () => JSON.stringify(M.song, withGrooves);
 // what the engine has: the song as last sent (a copy), so an edit to patches alone goes as setValues, its changed values
 // ([path, value] pairs: a slider on SOUND, TABLE or MOD), not the whole song: the browser's engine reads a song in its
-// audio thread, and a whole song every 50 ms of a drag was heard as glitches
+// audio thread, and a whole song every 50 ms of a drag was heard as glitches. The video's values (section 43) go so too:
+// the engine keeps them in its copy and reads nothing else again (a VIDEO fader's drag chopped the music)
 let sent = null;
 const patchEdits = (a, b) => {
   if (!sent || !a || !b || a.v < 3 || !Array.isArray(a.tracks) || !Array.isArray(b.tracks) || a.tracks.length !== b.tracks.length) return null;
@@ -272,7 +273,7 @@ const patchEdits = (a, b) => {
     for (const k of ky) {
       if (!(k in x)) return false;
       path.push(k);
-      const ok = walk(x[k], y[k], path, inPatch || (path.length === 3 && path[0] === 'tracks' && (k === 'patch' || k === 'kit')));
+      const ok = walk(x[k], y[k], path, inPatch || (path.length === 1 && k === 'video') || (path.length === 3 && path[0] === 'tracks' && (k === 'patch' || k === 'kit')));
       path.pop();
       if (!ok) return false;
     }

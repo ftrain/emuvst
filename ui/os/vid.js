@@ -184,9 +184,8 @@ vid.decode = f => new Promise((resolve, reject) => {
 // The pattern the singer plays now: its notes' syllables (w: "hal-" goes on into the next, "-" carries the vowel on,
 // "_" a breath) as words, in lines of at most 26 letters; each syllable where it sits in its line.
 const LINE = 26;
-vid.lines = notes => {
+vid.words = notes => {
   const syl = (notes || []).filter(n => n.w && n.w !== '-' && n.w !== '_').slice().sort((a, b) => a.s - b.s);
-  const lines = []; let line = { text: '', syl: [] };
   const words = []; let word = null;
   for (const n of syl) {
     const t = n.w.replace(/-$/, '').toUpperCase();
@@ -195,7 +194,13 @@ vid.lines = notes => {
     if (!/-$/.test(n.w)) { words.push(word); word = null; }
   }
   if (word) words.push(word);
-  for (const w of words) {
+  return words;
+};
+// the word sung at step pos: the last begun (held until the next), '' before the first
+vid.wordAt = (notes, pos) => { let out = ''; for (const w of vid.words(notes)) { if (w.parts[0].n.s <= pos) out = w.text; else break; } return out; };
+vid.lines = notes => {
+  const lines = []; let line = { text: '', syl: [] };
+  for (const w of vid.words(notes)) {
     const sep = line.text ? 1 : 0;
     if (line.text && line.text.length + sep + w.text.length > LINE) { lines.push(line); line = { text: '', syl: [] }; }
     const at = line.text ? line.text.length + 1 : 0;
@@ -316,7 +321,8 @@ const push = s => {
     set(P.WIPE, q.wipe); set(P.WIPE_POS, q.pos);
     const ed = play ? vid.cueEdge(s, i, pos) : { soft: 0, border: 0, bcol: 0xFFF, rev: 0 };
     set(P.WIPE_SOFT, ed.soft); set(P.WIPE_BORDER, ed.border); set(P.WIPE_BCOL, ed.bcol); set(P.WIPE_REV, ed.rev);
-    if ((c.text || '') !== textNow[i]) { textNow[i] = c.text || ''; mod._vse_text(i, putText(textNow[i])); }
+    const tx = vid.textOf(s, i, play);
+    if (tx !== textNow[i]) { textNow[i] = tx; mod._vse_text(i, putText(tx)); }
   }
   const mm = vid.master(s);
   mod._vse_master(MS.TRAILS, mm.trails); mod._vse_master(MS.ECHO, mm.echo); mod._vse_master(MS.ECHO_MIX, mm.echoMix); mod._vse_master(MS.SCAN, mm.scan);
@@ -348,16 +354,30 @@ vid.pitchBars = (notes, pos, cyc) => {
   return out.sort((a, b) => a.start - b.start);
 };
 let barsSent = false;
+// the pattern track t plays now and the step it is at in it (its notes past its length wrapped as the song plays them)
+const patNow = (s, t) => {
+  const tr = s.tracks[t], st = M.status || {}, pat = tr && tr.patterns[Math.max(0, (st.cur || [])[t] | 0)];
+  if (!pat) return null;
+  const len = Math.max(1, pat.len | 0), cyc = Math.max(len, ...(pat.notes || []).map(n => (n.s | 0) + 1));
+  return { pat, cyc, pos: (((st.playPass || [])[t] | 0) * len + ((st.playStep || [])[t] | 0)) % cyc };
+};
+// what a WORDS channel says: its own text; with none, the word its track sings now (playing; the track's words, 43.4)
+vid.textOf = (s, i, play) => {
+  const c = vid.chan(s, i);
+  if (c.text || c.gen !== 'WORDS' || !play) return c.text || '';
+  const t = vid.fromOf(s, i), q = t >= 0 ? patNow(s, t) : null;
+  return q ? vid.wordAt(q.pat.notes, q.pos + 0.5).slice(0, 24) : '';
+};
 const title = (s, play) => {
   const k = vid.kara(s), tr = s.tracks[k.t];
   let bars = [];
   let tt = { l1: '', l2: '', sung: 0, frac: 0, dots: 0 };
   if (k.on && tr && play) {
-    const st = M.status || {}, p = Math.max(0, (st.cur || [])[k.t] | 0), pat = tr.patterns[p];
+    const q = patNow(s, k.t), pat = q && q.pat;
     if (pat) {
-      const len = Math.max(1, pat.len | 0), pos = (((st.playPass || [])[k.t] | 0) * len + ((st.playStep || [])[k.t] | 0)) % Math.max(len, ...(pat.notes || []).map(n => (n.s | 0) + 1));
+      const pos = q.pos;
       tt = vid.title(vid.lines(pat.notes), pos + 0.5);
-      if (k.bars) bars = vid.pitchBars(pat.notes, pos, Math.max(len, ...(pat.notes || []).map(n => (n.s | 0) + 1)));
+      if (k.bars) bars = vid.pitchBars(pat.notes, pos, q.cyc);
     }
   }
   // the pitch bars: sent each tick while there are any (the window moves with the song)
