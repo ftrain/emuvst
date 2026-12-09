@@ -76,12 +76,15 @@ async function boot() {
   // the library: the same bytes model.js shows the samples from (the line is done when both have them)
   B.begin('samples', 'SAMPLE ROM', { icon: 'bt:srom' });
   const [json, lib] = await Promise.all([fetch('samples.json').then(r => r.text()).catch(() => '[]'), M.libraryBytes().catch(() => ({ buf: new ArrayBuffer(0) }))]);
-  await post({ type: 'library', json, bytes: lib.buf.slice(0) });
+  const why = r => { try { const j = JSON.parse(r); return j && j.error; } catch (e) { return null; } };
+  const lr = await post({ type: 'library', json, bytes: lib.buf.slice(0) });
+  if (why(lr)) throw new Error(why(lr));
   B.done('samples');
   // the wavetable ROM
   B.begin('tables', 'WAVETABLE ROM', { icon: 'bt:trom' });
   const [tj, tw] = await Promise.all([fetch('tables.json').then(r => r.text()).catch(() => '{}'), fetch('tables.wav').then(r => r.arrayBuffer()).catch(() => new ArrayBuffer(0))]);
-  await post({ type: 'tables', json: tj, bytes: tw }, [tw]);
+  const tr = await post({ type: 'tables', json: tj, bytes: tw }, [tw]);
+  if (why(tr)) throw new Error(why(tr));
   B.done('tables');
   // the song: RIVER, as the plugin starts with it
   const demo = await fetch('songs/river.json').then(r => r.text()).catch(() => null);
@@ -195,7 +198,8 @@ const platform = {
       } catch (e) { return false; }
     },
     async listSongs() {
-      const all = await tx('songs', 'readonly', s => s.getAll());
+      // (Safari's IndexedDB can fail to open and never say so: the start-up line waited for ever. After 4 s, none)
+      const all = await Promise.race([tx('songs', 'readonly', s => s.getAll()), new Promise(res => setTimeout(() => res([]), 4000))]);
       return all.sort((a, b) => a.name < b.name ? -1 : 1).map(x => ({ name: x.name, modified: x.modified, png: x.png }));
     },
     saveSong: (name, png) => tx('songs', 'readwrite', s => s.put({ name: safe(name), modified: Date.now(), png })).then(() => true),
@@ -245,7 +249,8 @@ window.S88Web = {
 booted = boot();
 booted.catch(e => {
   console.error('STELLATE 88: the engine could not start:', e);
-  const why = String(e && e.message || e), id = B.line('engine') && B.line('engine').state === 'busy' ? 'engine' : B.line('audio') && B.line('audio').state === 'busy' ? 'audio' : 'engine';
+  const busy = k => B.line(k) && B.line(k).state === 'busy';
+  const why = String(e && e.message || e), id = busy('engine') ? 'engine' : busy('audio') ? 'audio' : busy('tables') ? 'tables' : busy('samples') ? 'samples' : 'engine';
   if (id === 'engine' && ctx && B.line('audio') && B.line('audio').state === 'busy') B.done('audio', ctx.sampleRate + ' HZ', { rate: ctx.sampleRate }); // (the output is there; the engine is not)
   B.fail(id, (id === 'audio' ? 'The browser gave no audio output: ' : 'The sound engine did not start: ') + why,
     id === 'audio' ? 'Check that this browser can play sound, then try again.' : 'Reload to try again. A recent Chrome, Safari or Firefox is needed.');

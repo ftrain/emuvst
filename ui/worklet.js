@@ -43,11 +43,18 @@ class S88Processor extends AudioWorkletProcessor {
       m._free(a); m._free(b);
       this.port.postMessage({ type: 'result', id: d.id, json });
     } else if (d.type === 'library' || d.type === 'tables') {
-      const bytes = new Uint8Array(d.bytes), j = this.str(d.json), p = m._malloc(Math.max(1, bytes.length));
-      m.HEAPU8.set(bytes, p);
-      const ok = (d.type === 'library' ? m._s88_load_library : m._s88_load_tables)(j, p, bytes.length);
-      m._free(j); m._free(p);
-      this.port.postMessage({ type: 'result', id: d.id, json: ok ? 'true' : 'false' });
+      // (a failure answers, saying why: before, a load that threw (memory refused, as an iPad's Safari may) left the
+      // start-up line BUSY for ever)
+      let json;
+      try {
+        const bytes = new Uint8Array(d.bytes), j = this.str(d.json), p = m._malloc(Math.max(1, bytes.length));
+        if (!p) throw new Error('no memory for ' + (bytes.length >> 20) + ' MB');
+        m.HEAPU8.set(bytes, p);
+        const ok = (d.type === 'library' ? m._s88_load_library : m._s88_load_tables)(j, p, bytes.length);
+        m._free(j); m._free(p);
+        json = ok ? 'true' : 'false';
+      } catch (e) { json = JSON.stringify({ error: d.type + ': ' + String(e && e.message || e) }); }
+      this.port.postMessage({ type: 'result', id: d.id, json });
     } else if (d.type === 'midi') {
       m._s88_midi(0, d.status | 0, d.d1 | 0, d.d2 | 0);
     }
