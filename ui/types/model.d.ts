@@ -1,0 +1,296 @@
+// The model's shapes (ui/model.js: window.S88), for TypeScript's checker (tsconfig.json). Not loaded by the page.
+// model.js assigns each of these; ui/bridge.js adds the engine's to the same object (not here yet: S88 is still `any` to
+// the rest of the screen). A sound (patch, operator, LFO, route) lists the fields model.js makes; the screen's schema
+// (ui/os/doc/schema.js) is the authority on ranges.
+
+/** an object of fields over a constructor's defaults (M.op({ type: 'OSC' }), M.patch(t.patch)) */
+type Init = Record<string, any> | null | undefined;
+
+/** an envelope: attack ms, decay ms, sustain %, release ms */
+interface Env { a: number; d: number; s: number; r: number }
+/** an operator (M.op); its type's fields as the engine reads them */
+interface Operator {
+  type: string; wave: number; pos: number; ratio: number; fine: number; fixed: number; hz: number; level: number; fb: number;
+  unison: number; detune: number; pan: number; pw: number; bend: number; sample: string | number; rrMode: number; slice: number;
+  start: number; rev: number; keytrack: number; vel: number; vowel: number; cons: number; breath: number; env: Env; table: string;
+  posY: number; posZ: number; morph: Morph; damp: number; snap: number; choir: number; harmony: number; voiceType: number;
+  sub: number; dens: number; pmod: number; partials: number[]; mangles?: any[]; sync?: number; ring?: number;
+  [k: string]: any;
+}
+/** a TABLE operator's morph: from a frame, through stages (M.morph) */
+interface Morph { on: number; from: number; stages: { to?: number; time: number; sync: number; x?: number; y?: number; z?: number }[]; loop: number; [k: string]: any }
+/** an LFO (M.lfo); steps: DRAWN's table */
+interface Lfo {
+  shape: number; rate: number; div: number; delay: number; retrig: number; uni: number; depth: number; glide: number; steps: number[];
+  sync?: number; [k: string]: any;
+}
+/** a modulation route (M.route); dst a destination's id (M.DESTS) */
+interface Route { src: number; dst: string; amt: number; via: number; [k: string]: any }
+/** a patch (M.patch): the voice, its four operators, LFOs and routes */
+interface Patch {
+  name: string; algo: number; filter: number; cut: number; res: number; drive: number; grit: number; keytrack: number; fenv: number;
+  menv: Env; glide: number; glideMode: number; accent: number; panMode: number; width: number; bits: number; rate: number; law: number;
+  crush: number; age: number; level: number; gain: number; note: number; choke: number; slop: number;
+  speech: { rate: number; size: number; vib: number; glide: number };
+  ops: Operator[]; lfo: Lfo[]; mod: Route[]; drv?: any;
+  [k: string]: any;
+}
+
+/** a modulation destination (M.DESTS; src/stellate88/Dests.cpp) */
+interface Dest {
+  id: string; group: string; scope: 'voice' | 'track'; min: number; max: number; curve: 'lin' | 'log';
+  /** the old number an older song's route used, 0 for a new one */
+  legacy: number; int: number;
+  /** what has to be there to hear it: an operator type, 'CUBE', 'LFO1', 'INSERT' ... ('' always) */
+  need: string;
+}
+/** a group of destinations as the MOD page and the pickers show them */
+interface ModGroup { id: string; name: string; dsts: string[] }
+/** a route's amount as a person reads it (M.routeUnit) */
+interface RouteUnit { unit: string; show(a: number): number; unshow(v: number): number; min: number; max: number; step: number; fmt(v: number): string }
+
+/** a parameter of an insert, a pack program or a mangle; with a list, the value is an index into it */
+interface ParamDef { id: string; label: string; min: number; max: number; def: number; list?: string[]; help?: string }
+/** an effects-pack program (M.PACK, M.DOOMED): its help, parameters, and a MIX or a KEY when it has one */
+interface PackProgram { help: string; params: ParamDef[]; mix?: number; key?: boolean }
+/** an insert's kind (M.INSERT_TYPES) */
+interface InsertType {
+  name: string; params: ParamDef[]; help?: string; steps?: boolean; modes?: string[]; keyed?: boolean; key?: boolean; send?: boolean; mix?: number;
+}
+/** an insert as a track keeps it (M.insert) */
+interface Insert { type: string; p: number[]; steps: number; mix: number; mode: number; on: number; [k: string]: any }
+/** a mangle's kind (M.MANGLES; src/stellate88/Mangles.cpp) */
+interface MangleDef {
+  name: string; kind: 'gen' | 'rew'; modes: number[]; text: { def: string; drums: string; help: string } | null; params: ParamDef[]; help: string;
+}
+/** a strip of the desk: a kit pad's (M.PAD_STRIP_DEFAULTS) */
+interface PadStrip { level?: number; pan?: number; sends?: number[]; sendPre?: number[]; insert?: { type?: string } | null; eq?: EqSettings | null }
+/** a strip's EQ, 0..127 each (M.EQ_DEFAULTS) */
+interface EqSettings { on?: number; low?: number; lowF?: number; mid?: number; midF?: number; midQ?: number; high?: number; highF?: number; cut?: number }
+/** a host parameter (M.PARAMS): where in the song it lives, from the song, a track or a group */
+interface HostParam {
+  id: string; name: string; min: number; max: number; def: number; at: Path; track?: number; group?: number; list?: string[]; perform?: boolean;
+}
+/** a track's or a group's parameter before it is numbered (M.TRACK_PARAMS, M.GROUP_PARAMS) */
+interface StripParam { id: string; name: string; min: number; max: number; def: number; at: Path }
+/** what the DSP-88 can run (M.dspLoad): cycles, inserts bypassed, which of each track's inserts fit */
+interface DspLoad { load: number; bypassed: number; fits: boolean[][] }
+
+/** a sample of the library (samples.json, with its audio) */
+interface Sample {
+  name: string; group: string; vel: number; rr: number; cat: string; data: Float32Array; rate: number; root: number;
+  loop: any; slices: number[] | null; user?: boolean; offset?: number; len?: number; [k: string]: any;
+}
+/** a sample as samples.json lists it: where its audio is in samples.wav */
+interface SampleMeta { name: string; group: string; vel: number; rr: number; cat: string; rate: number; root: number; loop: any; offset: number; len: number; [k: string]: any }
+/** a wavetable set: frames of 256 points on a lattice of dims [nx, ny, nz] */
+interface TableSet { name: string; cat: string; dims: number[]; frames: Float32Array[]; card?: any; axes?: string[] | null; [k: string]: any }
+/** a set as tables.json lists it: where its frames are in tables.wav (offset in 256s), how many, of how many points */
+interface TableMeta { name: string; cat?: string; card?: any; pts?: number; offset: number; frames: number; dims?: unknown; axes?: unknown }
+
+/** a chord as written: a degree ('ii', 'bVII') or a root ('D'), a quality, an inversion, a bass, a transposition */
+interface ChordLike { deg?: string; root?: string; q?: string; inv?: number; bass?: string; tr?: number; beats?: number }
+/** a chord as pitch classes (M.chordPcs): tones are semitones above the root */
+interface ChordPcs { root: number; bass: number; tones: number[]; lift: number; q: string }
+/** a chord the suggestions offer */
+interface SuggestedChord { deg: string; q: string; inv: number; beats: number }
+/** a named chord sequence (M.PROG_LIBRARY) */
+interface ProgEntry { name: string; chords: (ChordLike & { deg: string; beats: number })[]; stellate?: boolean }
+
+/** a phoneme of the speech chip: formants, voicing, noise, length (ms), kind (V vowel, S semivowel, N nasal, F fricative, P pause) */
+interface Phoneme { k: string; f1: number | null; f2: number | null; f3: number | null; av: number; an: number; fn: number; dur: number; kind: string }
+/** what drawing an LFO's shape reads of it */
+type LfoShape = Partial<Lfo> & { shape: number; rate: number };
+/** an LFO's running state, as lfoValue keeps it per voice */
+interface LfoState { lfoPh: number[]; lfoHold: number[]; lfoT: number }
+
+/** a line of the start-up log (ui/os/boot.js shows them) */
+interface BootLine {
+  id: string; t: number; label?: string; state?: 'busy' | 'ok' | 'fail'; ms?: number | null; need: number; detail?: string;
+  why?: string; fix?: string; icon?: string; group?: string; [k: string]: any;
+}
+/** the start-up log (window.S88Boot) */
+interface BootLog {
+  clock(): number; t0: number; lines: BootLine[]; version: number;
+  line(id: string): BootLine | undefined;
+  begin(id: string, label: string, o?: Record<string, any>): BootLine;
+  done(id: string, detail?: string | null, o?: Record<string, any>): BootLine;
+  fail(id: string, why?: any, fix?: string, o?: Record<string, any>): BootLine;
+  note(id: string, label: string, detail?: string | null, o?: Record<string, any>): BootLine;
+  set(id: string, o: Record<string, any>): BootLine | undefined;
+  failed(): BootLine[];
+}
+
+/** ui/model.js: window.S88 */
+interface S88Model {
+  clamp(v: number, a: number, b: number): number;
+  bytesText(n: number): string;
+  MEMORY: Record<'rom' | 'ram' | 'vram' | 'vse', { at: number; size: number }> & { readonly sampleRom: number; readonly sampleRam: number };
+
+  // the ISD-88's operators
+  OPTYPES: string[]; WAVES: string[]; WAVE_FAMILIES: { name: string; waves: number[] }[]; OSC_WAVES: number[];
+  W: Record<'NOISE' | 'METAL' | 'LIB0' | 'LIB1' | 'ORGAN' | 'SUPERSAW' | 'ADDITIVE' | 'NOISE0' | 'NOISE1' | 'VELVET' | 'CRACKLE' | 'DIGITAL' | 'LOOP' | 'SH', number>;
+  isNoiseWave(w: number): boolean;
+  WAVE_SHAPES: Record<number, number>;
+  PD_SHAPES: string[]; PLUCK_EXCITE: string[]; DRUM_MODELS: string[]; WAVE_NAMES: Record<string, string[]>;
+  HARMONY: string[]; VOICE_TYPES: string[]; VOICE_LEN: number[]; GLIDE_MODES: string[];
+  DAC_RATES: string[]; DAC_LAWS: string[]; DAC_MODES: string[]; MORPH_LOOPS: string[];
+  MAX_TABLE_FRAMES: number; MAX_CARD_FRAMES: number; RATIOS: number[];
+  ALGOS: { name: string; mods: number[][]; out: number[]; ring?: number[] }[]; ALGO_LAYER: number;
+  LFO_SHAPES: string[]; LFO_SHAPE_TIPS: string[]; SYNCS: string[]; LFO_DIVS: string[];
+  lfoDivOfSync(sync: number): number;
+  FILTERS: string[]; TMODES: string[]; MAX_TRACKS: number;
+
+  // the budget (section 22)
+  OP_COST: Record<string, number>; MAX_OP_MANGLES: number;
+  opLayers(p: Patch | null | undefined, mode: number): { op: number }[];
+  opChainsV4<P extends { ops?: any } | null | undefined>(p: P, drums: boolean): P;
+  BUDGET: { pool: number; poolExpanded: number; rom: number; ram: number; ramExpanded: number };
+  MAX_PROGRAMS: number;
+  opCost(o: { type: string; wave?: number } | null | undefined): number;
+  patchCost(p: Partial<Patch> | null | undefined): number;
+  PANMODES: string[]; RRMODES: string[]; DIVS: string[]; CONDS: string[];
+
+  // modulation (section 15)
+  MOD_SRCS: string[]; MOD_DSTS: string[]; NUM_LFOS: number; MAX_ROUTES: number;
+  /** the singer's destinations: id, group, min, max, int, need */
+  SING_DESTS: [string, string, number, number, number, string][];
+  DESTS: Dest[]; DEST_OF_LEGACY: string[];
+  destOf(id: string): Dest | null;
+  destId(dst: string | number | null | undefined): string;
+  DEST_GROUPS: string[]; LANE_ONLY: string[]; DEST_GROUP_NAMES: Record<string, string>;
+  destsIn(group: string): Dest[];
+  MOD_GROUPS: ModGroup[];
+  modGroupOf(dst: string | number): number;
+  destShort(id: string): string;
+  LANES: { id: string; perform?: string }[]; LANE_PLAY: string[]; LANE_FROM_V2: (string | null)[];
+  laneValue(lane: { vals: number[]; play?: string }, local: number, pass: number, len: number): number;
+
+  // the DSP-88
+  FX_TYPES: string[]; FX_PARAMS: Record<string, string[]>;
+  PACK: Record<string, PackProgram>; PACK_FX: string[]; FX_PARAM_DEFS: Record<string, ParamDef[]>;
+  REVERB_FX: string[];
+  isReverbFx(type: string | undefined): boolean;
+  fxOrderOf(song: { fxOrder?: number[] } | null | undefined): number[];
+  fxReverbLast(fx: ({ type?: string } | null | undefined)[]): number[];
+  fxNext(song: { fx?: ({ type?: string } | null)[]; fxOrder?: number[] }, k: number): number;
+  DSP_CAPACITY: number; FX_COST: Record<string, number>; INS_COST: Record<string, number>; SEND_INSERTS: string[];
+  dspLoad(song: { fx?: ({ type?: string } | null)[]; tracks?: { inserts?: ({ on?: number; type?: string } | null)[] }[] }): DspLoad;
+  FX_SYNC: Record<string, string>; ECHO_SYNC: string[]; RATE_SYNC: string[];
+  INSERT_TYPES: InsertType[]; DOOMED: Record<string, PackProgram>;
+  MAX_INSERTS: number; MAX_GROUPS: number;
+  PAD_STRIP_DEFAULTS(): { level: number; pan: number; sends: number[]; sendPre: number[]; insert: null; eq: null };
+  padStripPass(s: PadStrip | null | undefined): boolean;
+  eqFlat(e: EqSettings | null | undefined): boolean;
+  GROUP_DEFAULTS(k: number): Group & { name: string; level: number; pan: number; sends: number[]; sendPre: number[]; mute: number; solo: number; inserts: Insert[] };
+  insert(o?: Init): Insert;
+  migrateInserts<T extends { insert?: any; inserts?: any[] } | null | undefined>(t: T): T;
+
+  // mangles (section 4)
+  MANGLES: MangleDef[]; DEVELOP_WORDS: string[];
+  mangle(type: string, o?: { p?: Record<string, any> } | null, drums?: boolean): { type: string; on: number; p: Record<string, any> } | null;
+  SMOOTH: string[]; STUTTER_LENS: string[];
+  REMIX_MODES: string[]; REMIX_LENGTHS: string[]; REMIX_QUANTS: string[]; REMIX_SLICES: string[]; REMIX_CURVES: string[]; REMIX_EDITS: string[];
+  REMIX_DEFAULTS(): { mode: string; length: string; quant: string; mix: number; target: number; seed: number; slice: string; curve: string };
+  ROLES: string[];
+  MIX_DEFAULTS(): { gain: number; monoBass: number; monoHz: number; comp: number; glue: number; tape: number; limiter: number; ceiling: number; bits: number; dither: number };
+
+  // the host's parameters
+  TRACK_PARAMS: StripParam[]; PARAMS: HostParam[];
+  EQ_DEFAULTS(): Required<Omit<EqSettings, 'cut'>>;
+  EQ_PARAMS: { id: string; name: string; key: string; def: number }[];
+  eqDb(v: number): number; eqCutHz(v: number): number; eqLowHz(v: number): number; eqMidHz(v: number): number; eqQ(v: number): number; eqHighHz(v: number): number;
+  GROUP_PARAMS: StripParam[]; NUM_PARAMS: number;
+  paramIndex(a: string | number | null | undefined, key?: string): number;
+  paramGet(song: any, i: number): any;
+  paramSet(song: any, i: number, v: number): void;
+
+  // scales and chords
+  SCALES: Record<string, number[]>; SCALE_NAMES: string[]; NOTE_NAMES: string[];
+  noteName(n: number): string;
+  inScale(note: number, st: { key: number; scale: string }): boolean;
+  snapToScale(note: number, st: { key: number; scale: string }): number;
+  CHORDS: string[];
+  chordOf(root: number, st: { key: number; scale: string }, kind: string): number[];
+
+  // sounds
+  env(a: number, d: number, s: number, r: number): Env;
+  morph(o?: Init): Morph;
+  OP_TYPE_DEFAULTS: Record<string, Record<string, number>>;
+  opTypeDefaults(type: string): Record<string, number>;
+  SING_DEFAULTS: Record<string, number>;
+  op(o?: Init): Operator;
+  patch(o?: Init): Patch;
+  routeUnit(dst: string | number): RouteUnit;
+  lfo(o?: Init): Lfo;
+  route(o?: Init): Route;
+  DEFAULTS: { patch: Patch; op: Operator; lfo: Lfo; track: { level: number; pan: number; sends: number[]; groove: number; human: number; div: number } };
+
+  // samples and wavetables
+  samples: Sample[];
+  _libraryBytes?: Promise<{ buf: ArrayBuffer; wav: boolean }>;
+  libraryBytes(base?: string): Promise<{ buf: ArrayBuffer; wav: boolean }>;
+  wavFloats(buf: ArrayBuffer): Float32Array;
+  loadLibrary(base?: string): Promise<void>;
+  libraryLoaded?: boolean;
+  sampleIndex(name: string): number;
+  sampleOf(op: { sample?: string | number }): number;
+  chop(si: number, how: string | number, bpm?: number, n?: number): number[];
+  tables: Float32Array[];
+  TABLE_ROM: TableSet[];
+  loadTables(base?: string): Promise<void>;
+  decodeFrame(b: string): Float32Array;
+  tableDims(dims: unknown, frames: number): number[];
+  tableFrameAt(set: { dims: number[] }, x: number, y: number, z: number): number;
+
+  // chord sequences (song version 3)
+  CHORD_QUALITIES: string[]; CHORD_TONES: Record<string, number[]>; CHORD_QUALITY_NAMES: Record<string, string>;
+  degreeRoot(d: string, key: number, scale: string): { root: number; minor: boolean; used: number } | null;
+  chordPcs(c: ChordLike | null | undefined, key?: number, scale?: string): ChordPcs | null;
+  /** the notes of a chord ([bass, ...upper]); or (chord, song, near), voiced around near */
+  spellChord(c: ChordLike | ChordPcs | null | undefined, prev?: number[] | { key?: number; scale?: string }, low?: number, key?: number, scale?: string): number[];
+  PROG_LIBRARY: ProgEntry[];
+  readonly CHORD_LIBRARY: (ProgEntry & { bars: number; text: string })[];
+  CYCLE_MOVES: Record<string, number>;
+  loadCycles(genres: any): void;
+  suggest(prev: ChordLike[] | null | undefined, key?: number, mode?: string): SuggestedChord[];
+  suggestChords(ch: ChordLike | null | undefined, s: { key?: number; scale?: string } | null | undefined, genre?: unknown): SuggestedChord[];
+
+  // speech
+  PH: Record<string, Phoneme>;
+  lyricWords(s: string | null | undefined): string[];
+
+  // songs
+  note(o?: Init): Note & { l: number; v: number; p: number; c: number; r: number; o: number; g: number; a: number };
+  pattern(name: string, len: number, notes: number[][], lanes?: Lane[] | { dst: number; vals: number[] } | null): Pattern;
+  newPattern(name: string, len?: number): Pattern;
+  COLORS: string[];
+  newTrack(i: number, o?: Init): Track & { patch: Patch };
+  newId(): string;
+  SONG_DEFAULTS(): {
+    v: number; progs: Prog[]; sections: Section[]; perform: { smooth: string; stutter: number; stutterLen: number }; tables: any[]; seed: number;
+    mix: ReturnType<S88Model['MIX_DEFAULTS']>; remix: ReturnType<S88Model['REMIX_DEFAULTS']>;
+  };
+  initSong(n?: number): Song;
+  migrateSong<S extends RawSong | null | undefined>(song: S): S;
+  /** the song in front (the bridge's load, M.newSong, M.loadSong) */
+  song: Song;
+  newSong(): Song;
+  songJSON(): string;
+  loadSong(json: string | RawSong): void;
+
+  // LFO shapes
+  lfoShapeAt(shape: number, p: number, L?: Partial<Lfo> | null): number;
+  lfoPicture(L: Partial<Lfo> & { shape: number }, cycles: number, pts: number): number[];
+
+  /** internals the sound engine shares */
+  _internal: {
+    W_NOISE: number; W_METAL: number; W_TABLE: number; SYNC_BEATS: number[]; LFO_DIV_BEATS: number[]; DIV_STEPS: number[]; ECHO_BEATS: number[];
+    PH: Record<string, Phoneme>;
+    synthSample(name: string, root: number, secs: number): Sample;
+    lfoValue(L: LfoShape, rateAdd: number, v: LfoState, k: number, dt: number, bpm: number): number;
+    vowelArc(x: number): number[];
+    lfo(o?: Init): Lfo;
+    route(o?: Init): Route;
+  };
+}

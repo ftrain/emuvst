@@ -15,12 +15,14 @@
     "ui/types/globals.d.ts",
     "ui/types/kernel.d.ts",
     "ui/types/commands.d.ts",
+    "ui/types/model.d.ts",
     "ui/os/doc/ops.js",
     "ui/os/doc/names.js",
     "ui/os/doc/fold.js",
     "ui/os/doc/store.js",
     "ui/os/doc/edits.js",
     "ui/os/doc/schema.js",
-    "ui/os/commands.js"
+    "ui/os/commands.js",
+    "ui/model.js"
   ]
 }

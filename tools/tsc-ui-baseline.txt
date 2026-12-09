@@ -1,9 +1,3 @@
-ui/model.js: TS2339: Property 'key' does not exist on type 'never'.
-ui/model.js: TS2339: Property 'length' does not exist on type 'string | number'.
-ui/model.js: TS2339: Property 'scale' does not exist on type 'never'.
-ui/model.js: TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
-ui/model.js: TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
-ui/model.js: TS2365: Operator '+' cannot be applied to types 'string | number' and 'number'.
 ui/os/boot.js: TS2339: Property 'go' does not exist on type '{ open: boolean; s0: any; mode: any; skip: boolean; ready: boolean; readyAt: number; crash: any; choice: any; asked: boolean; last: number; }'.
 ui/os/boot.js: TS2339: Property 'go' does not exist on type '{ open: boolean; s0: any; mode: any; skip: boolean; ready: boolean; readyAt: number; crash: any; choice: any; asked: boolean; last: number; }'.
 ui/os/boot.js: TS2339: Property 'loop' does not exist on type '{ open: boolean; s0: any; mode: any; skip: boolean; ready: boolean; readyAt: number; crash: any; choice: any; asked: boolean; last: number; }'.
