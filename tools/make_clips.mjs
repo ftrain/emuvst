@@ -4,7 +4,7 @@
 // from (the item, its catalogue number on the screen; its page, kept, not shown: 1988 had no URLs; the second it starts at), its title, year and licence, and a note on what it is.
 // ffmpeg reads only the part of each film it needs, over HTTP.
 //   node tools/make_clips.mjs [id ...]          (all of them, or the ones named)
-import { readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, statSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,4 +22,6 @@ for (const c of list) {
 }
 const index = list.map(c => ({ id: c.id, name: c.name, frames: FRAMES, fps: FPS, file: c.id + '.png', title: c.title, year: c.year, licence: c.licence,
   item: c.item, url: 'https://archive.org/details/' + c.item, source: 'Prelinger Archives, archive.org', at: c.at, note: c.note }));
-writeFileSync(join(out, 'index.json'), JSON.stringify(index, null, 1) + '\n');
+// (the machine's own clips, tools/make_factory_clips.mjs, kept at the head)
+const own = existsSync(join(out, 'index.json')) ? JSON.parse(readFileSync(join(out, 'index.json'), 'utf8')).filter(c => c.source === 'STELLATE 88') : [];
+writeFileSync(join(out, 'index.json'), JSON.stringify(own.concat(index), null, 1) + '\n');

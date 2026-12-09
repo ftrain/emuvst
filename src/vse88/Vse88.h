@@ -163,6 +163,8 @@ struct Channel {
   Rgb12 wipeBorderCol = 0xFFF;  // ... in this colour
   bool wipeRev = false;   // the ramp turned round (an iris that closes instead of opening)
   std::string text;       // WORDS: what it says ...
+  std::string textWas;    // ... (what it said, and the frame it changed: its ENTRANCE)
+  int textAt = -1000;
   int font = 0, look = 0; // ... in this font, with this look
   int clip = 0;           // CLIP: the clip slot it plays
   int loopA = 0, loopB = 0;  // CLIP: the loop's frames (B 0: to the clip's end)

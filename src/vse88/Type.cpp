@@ -218,12 +218,27 @@ void words(const std::string &txt0, uint32_t seed, int speed, int t, Frame &f, i
   Mask m;
   int bob = motion == 0 ? (look == 3 ? 0 : 3) : 0, size = 0;
   if (motion == 4) maxSize = std::max(7, maxSize * (8 + (tt & 255) * 8 / 256) / 16);  // ZOOM: half size to full, again
+  // ENTRANCE (43.16): how new words come in, over 10 frames: CUT, POP (from small, a little past, back), SLIDE (in from
+  // the right), DROP (from above, a bounce), SPIN (turned edge-on to face you, as a card)
+  int ent = kv(k, 5), age = k ? kv(k, 7) : 255, et = age < 10 ? age : 10;
+  if (ent == 1 && et < 10) maxSize = std::max(7, maxSize * (et < 7 ? 40 + et * 72 / 7 : 112 - (et - 7) * 4) / 100);
   size = typeMask(m, clampi(font, 0, FONTS - 1), txt, maxSize, tt * 2, bob, &topY);
   if (!size) return;
   int dx = 0, dy = 0;
   if (motion == 2) dy = H - (tt / 2) % (2 * H);                       // ROLL UP: in from the bottom, out at the top
   else if (motion == 3) dx = W - (tt / 2) % (2 * W);                  // CRAWL LEFT
   else if (motion == 5) { uint32_t q = uint32_t(t) * 2654435761u; dx = int(q >> 29) - 4, dy = int((q >> 26) & 7) - 4; }  // SHAKE
+  int spinW = 256;  // SPIN: the letters' width, 1/256ths
+  if (et < 10) {
+    if (ent == 2) dx += (10 - et) * (10 - et) * W / 100;
+    else if (ent == 3) dy -= et < 7 ? (7 - et) * (7 - et) * H / 49 : -(et == 8 ? 6 : et == 9 ? 3 : 0);
+    else if (ent == 4) spinW = std::max(8, sin8(et * 64 / 10) * 256 / 127);
+  }
+  if (spinW < 256) {
+    Mask sq(size_t(PIXELS), 0);
+    for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) { int sx = W / 2 + (x - W / 2) * 256 / spinW; if (sx >= 0 && sx < W) sq[size_t(y * W + x)] = m[size_t(y * W + sx)]; }
+    m.swap(sq);
+  }
   int place = kv(k, 4);
   if (place) {  // TOP: its top 12 px from the screen's; BOTTOM: its foot 12 px from the bottom (a lower third)
     int y0 = H, y1 = -1;

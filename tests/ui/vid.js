@@ -109,17 +109,19 @@ module.exports = (H, assert) => {
     V.undo(); assert(M.song.video.clips[2], 'undo brings it back');
     // ---- the library (43.16): a film's note kept on the machine; into a slot with its note, URL and info; what fits
     const lib = JSON.parse(fs.readFileSync(path.join(UI, 'clips', 'index.json'), 'utf8'));
-    assert(lib.length >= 12 && lib.every(f => /^https:\/\/archive\.org\/details\//.test(f.url) && f.item && f.title && f.year && f.licence && f.note && fs.existsSync(path.join(UI, 'clips', f.file))), 'the library: every film with its page, title, year, licence, a note and its file');
+    assert(lib.length >= 12 && lib.every(f => (f.source === 'STELLATE 88' ? /^S88-/.test(f.item) : /^https:\/\/archive\.org\/details\//.test(f.url)) && f.item && f.title && f.year && f.licence && f.note && fs.existsSync(path.join(UI, 'clips', f.file))), 'the library: every film with its page, title, year, licence, a note and its file');
+    assert(lib.filter(f => f.source === 'STELLATE 88').length === 9 && lib[0].id === 'f-clock', 'our own clips at its head');
     vid.setLibrary(lib); C.exec('vid.view', { value: 7 }); H.page('vid');
     for (const id of ['vid.libPick0', 'vid.libPick' + (lib.length - 1), 'vid.libName', 'vid.libNote', 'vid.libTitle', 'vid.libYear', 'vid.libCat', 'vid.libLicence', 'vid.libSlot', 'vid.libPut']) assert(H.hit(id), 'LIBRARY: ' + id);
-    C.exec('vid.libPick', { k: 3 }); C.exec('vid.libNote', { k: 3, value: 'for the bridge' });
-    C.exec('vid.libYear', { k: 3, value: 'c. 1950' }); C.exec('vid.libCat', { k: 3, value: 'pa-114' }); C.exec('vid.libLicence', { k: 3, value: 'Public domain (mine)' });
-    assert.deepStrictEqual([vid.library()[3].year, vid.library()[3].item, vid.library()[3].licence, vid.library()[3].title], ['c. 1950', 'PA-114', 'Public domain (mine)', lib[3].title], 'every field of a film its own to change');
-    assert.strictEqual(vid.library()[3].note, 'for the bridge', 'the note kept'); assert(!C.get('vid.libUrl') && !C.get('vid.clipUrl'), 'no URL on the screen: 1988 had none');
+    const P = lib.findIndex(f => f.source !== 'STELLATE 88') + 3; // (a Prelinger film)
+    C.exec('vid.libPick', { k: P }); C.exec('vid.libNote', { k: P, value: 'for the bridge' });
+    C.exec('vid.libYear', { k: P, value: 'c. 1950' }); C.exec('vid.libCat', { k: P, value: 'pa-114' }); C.exec('vid.libLicence', { k: P, value: 'Public domain (mine)' });
+    assert.deepStrictEqual([vid.library()[P].year, vid.library()[P].item, vid.library()[P].licence, vid.library()[P].title], ['c. 1950', 'PA-114', 'Public domain (mine)', lib[P].title], 'every field of a film its own to change');
+    assert.strictEqual(vid.library()[P].note, 'for the bridge', 'the note kept'); assert(!C.get('vid.libUrl') && !C.get('vid.clipUrl'), 'no URL on the screen: 1988 had none');
     const grid = new Uint8ClampedArray(1280 * 800 * 4); for (let i = 0; i < grid.length; i += 4) { const f = Math.floor((i / 4) % 1280 / 160) + 8 * Math.floor(Math.floor(i / 4 / 1280) / 100); grid[i] = f * 4; grid[i + 3] = 255; }
     C.exec('vid.libSlot', { value: 5 });
-    const film = await vid.libPut(vid.ui().clip, vid.library()[3], grid), sc = M.song.video.clips[5];
-    assert(film && sc && sc.note === 'for the bridge' && sc.url === lib[3].url && sc.licence === 'Public domain (mine)' && sc.cat === 'PA-114' && sc.year === 'c. 1950' && sc.title === lib[3].title && sc.name === lib[3].name, 'the film in slot 6 with its note, its catalogue line, and its page kept');
+    const film = await vid.libPut(vid.ui().clip, vid.library()[P], grid), sc = M.song.video.clips[5];
+    assert(film && sc && sc.note === 'for the bridge' && sc.url === lib[P].url && sc.licence === 'Public domain (mine)' && sc.cat === 'PA-114' && sc.year === 'c. 1950' && sc.title === lib[P].title && sc.name === lib[P].name, 'the film in slot 6 with its note, its catalogue line, and its page kept');
     assert.strictEqual(sc.n, 32, 'as many frames as fit: 32 (64 would not, with clip 3 in)');
     const fr = vid.clipFrames(sc); assert(sc.pal[fr[31][0]] === 0xF00 && sc.pal[fr[0][0]] === 0, 'its frames taken across the loop: the last is frame 62');
     assert.deepStrictEqual(S.validate(M.song), [], 'valid with a film');
@@ -320,6 +322,21 @@ module.exports = (H, assert) => {
         C.exec('vid.knob', { ch: 0, j, value: v }); vid.step(1); assert.notStrictEqual(vid.checksum(), a, what); C.exec('vid.knob', { ch: 0, j, value: 0 }); vid.step(1); assert.strictEqual(vid.checksum(), a, what + ': off, as it was'); };
       turns('CLIP', 2, 1, 'CLIP: NEGATIVE'); turns('CLIP', 3, 200, 'CLIP: DUST'); turns('CLIP', 0, 3, 'CLIP: MIRROR FOUR'); turns('WORDS', 4, 1, 'WORDS: at the TOP');
       { const nt = vid.note(0), own = nt >= 0 ? (nt % 12) * 256 / 12 : (vid.get(M.song, 0, 'seed') * 53) & 255; turns('WORDS', 3, (Math.round(own * 12 / 256) + 6) % 12 + 1, 'WORDS: a COLOUR across the wheel from its own'); } turns('CYCLE', 1, 1, 'CYCLE: a SPIRAL'); turns('GRID', 2, (vid.get(M.song, 0, 'seed') & 1) ? 2 : 1, 'GRID: the SUN turned'); turns('LASER', 0, 16, 'LASER: 16 BEAMS');
+      // CLIP's REVERSE and SCRATCH; WORDS' ENTRANCE (each new word: POP, SLIDE, DROP, SPIN), settled after 10 frames
+      C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('CLIP') }); for (let q = 0; q < 8; ++q) C.exec('vid.knob', { ch: 0, j: q, value: 0 });
+      C.exec('vid.knob', { ch: 0, j: 5, value: 1 }); vid.step(1); assert(vid.checksum(), 'REVERSE plays');
+      { const g = new Uint8ClampedArray(1280 * 800 * 4); for (let i = 0; i < g.length; i += 4) { const f = Math.floor((i / 4) % 1280 / 160) + 8 * Math.floor(Math.floor(i / 4 / 1280) / 100); g[i] = f * 4; g[i + 1] = 255 - f * 4; g[i + 3] = 255; }
+        C.exec('vid.libSlot', { value: 7 }); await vid.libPut(vid.ui().clip, vid.library()[0], g); C.exec('vid.clip', { ch: 0, value: 7 }); }
+      C.exec('vid.knob', { ch: 0, j: 5, value: 0 }); C.exec('vid.speed', { ch: 0, value: 64 }); C.exec('vid.knob', { ch: 0, j: 6, value: 255 });
+      { vid.noteOn(0, 60, 100); vid.step(4); const a = vid.checksum(); C.exec('vid.knob', { ch: 0, j: 6, value: 0 }); vid.noteOn(0, 60, 100); vid.step(4); assert.notStrictEqual(vid.checksum(), a, 'SCRATCH: a note rocks the film'); }
+      C.exec('vid.speed', { ch: 0, value: 0 });
+      C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('WORDS') }); for (let q = 0; q < 8; ++q) C.exec('vid.knob', { ch: 0, j: q, value: 0 }); C.exec('vid.knob', { ch: 0, j: 0, value: 1 });
+      for (const e of [1, 2, 3, 4]) {
+        C.exec('vid.knob', { ch: 0, j: 5, value: 0 }); C.exec('vid.text', { ch: 0, value: 'WORD ' + e }); vid.step(12); const settled = vid.checksum();
+        C.exec('vid.knob', { ch: 0, j: 5, value: e }); C.exec('vid.text', { ch: 0, value: 'NEXT' }); vid.step(1); C.exec('vid.text', { ch: 0, value: 'WORD ' + e }); vid.step(2);
+        const coming = vid.checksum(); vid.step(12);
+        assert.notStrictEqual(coming, settled, vid.KNOBS.WORDS[5].opts[e] + ': the word coming in'); assert.strictEqual(vid.checksum(), settled, vid.KNOBS.WORDS[5].opts[e] + ': and in place');
+      }
       // STARS' JUMP: a note throws it into hyperspace, and it eases back to the stars as they were
       C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('STARS') }); for (let q = 0; q < 8; ++q) C.exec('vid.knob', { ch: 0, j: q, value: 0 }); C.exec('vid.speed', { ch: 0, value: 0 });
       C.exec('vid.knob', { ch: 0, j: 5, value: 255 }); vid.noteOn(0, 60, 100); vid.step(40); const calm = vid.checksum();

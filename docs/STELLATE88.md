@@ -5600,6 +5600,15 @@ bouncing-ball sing-along), Out of This World (the Devil's bread), To New Horizon
   NOTE, TITLE, YEAR, CAT. NO. and LICENCE. On LIBRARY they are the film's, kept on the machine over the index's; on
   CLIPS they are the slot's clip's, in the song and undoable. A film put in a slot takes its card with it. Its page is
   kept as `url`, never shown. (`info`, the one line the first such clips had, is shown only when the fields are empty.)
+- The machine's own clips, nine at the library's head (Paul: "Finish up"): CLOCK, RAIN ON GLASS, FIREPLACE,
+  COUNTDOWN, FLAG (of no country), STATION IDENT (rings round an 88), WEATHER MAP, POOL, ROAD AT NIGHT. Each drawn
+  frame by frame by `tools/make_factory_clips.mjs` (no footage: lines, discs, a fire's heat run on and crossfaded at its
+  loop), 64 frames, the films' size and grid; CAT. S88-001 to 009, LICENCE "Ours", year 1988. `make_clips.mjs` keeps
+  them at the index's head when it remakes the films'. The LIBRARY's grid now fits as many to a row as keep the card on.
+- CLIP's page gains DIRECTION (FORWARD, REVERSE: the frames backwards, the loop the same) and SCRATCH (each note rocks
+  the film back and forth for 16 frames, a hand on a turntable; its amount the depth). WORDS' gains ENTRANCE: how each
+  new word comes in over 10 frames: CUT, POP (small, past full, back), SLIDE (from the right), DROP (from above, a
+  bounce), SPIN (turned edge-on to face you). The chip keeps the frame the words last changed. All 0: as before.
 
 **Every source a page.** CYCLE, WORDS, CLIP and the line art have their settings now (43.15 gave the first six theirs),
 each 0 its own so every song draws as it did:

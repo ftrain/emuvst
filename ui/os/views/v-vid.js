@@ -450,9 +450,11 @@ const card4 = (x, w, ry, args, ids, maxOf) => {
 function library(x, y, w, h, s) {
   panel(x, y, w, h, 'LIBRARY');
   const L0 = vid.library(), sel = Math.min(vid.ui().lib | 0, Math.max(0, L0.length - 1)), t = K.now();
-  K.elide('vid.libFrom', x + 8, y + 30, w - 16, 'FILMS FROM THE PRELINGER ARCHIVES · ' + L0.length, 'g5', 'small');
+  K.elide('vid.libFrom', x + 8, y + 30, w - 16, L0.length + ' FILMS: THE STELLATE 88\'S OWN, AND THE PRELINGER ARCHIVES\'', 'g5', 'small');
   if (!L0.length) { K.elide('vid.libNone', x + 8, y + 50, w - 16, 'THE LIBRARY COMES IN FROM CLIPS/INDEX.JSON', 'g6', 'small'); return; }
-  const cols = Math.max(2, Math.floor((w - 12) / 76)), tw = Math.floor((w - 16 - (cols - 1) * 4) / cols), th = Math.round(tw * 0.625);
+  // (as many to a row as fit the films above the card: 26 films go 5 or 6 to a row)
+  let cols = Math.max(2, Math.floor((w - 12) / 76)), tw, th;
+  for (;;) { tw = Math.floor((w - 16 - (cols - 1) * 4) / cols); th = Math.round(tw * 0.625); if (Math.ceil(L0.length / cols) * (th + 4) <= h - 230 || tw < 40) break; ++cols; }
   L0.forEach((f, k) => {
     const tx = x + 8 + (k % cols) * (tw + 4), ty = y + 40 + Math.floor(k / cols) * (th + 4), img = vid.libLoad(f), on = k === sel;
     G.fill(tx, ty, tw, th, 'black');

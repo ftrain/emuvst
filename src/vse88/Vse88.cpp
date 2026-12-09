@@ -644,7 +644,11 @@ void Chip::render(int t, Picture &pic) {
 
 void Chip::drawChannel(int i, int t, Picture &pic) {
   Channel &c = ch[size_t(i)];
-  if (c.gen == Gen::WORDS) words(c.text, c.seed, c.speed, t, c.frame, c.note, c.font >= CART_FIRST && !cart ? 0 : c.font, c.look, &c.knob);
+  if (c.gen == Gen::WORDS) {
+    if (c.text != c.textWas) c.textWas = c.text, c.textAt = t;  // (ENTRANCE: the frames since the words changed, in the eighth setting)
+    Knobs k = c.knob; k[7] = std::min(255, std::max(0, t - c.textAt));
+    words(c.text, c.seed, c.speed, t, c.frame, c.note, c.font >= CART_FIRST && !cart ? 0 : c.font, c.look, &k);
+  }
   else if (c.gen == Gen::CLIP) {
     const Clip &k = clips[size_t(c.clip & (CLIP_SLOTS - 1))];
     int n = int(k.frames.size());
@@ -660,6 +664,13 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
       else {
         int q = (p - b) % (c.pingpong ? 2 * len : len);
         idx = c.pingpong ? (q < len ? b - 1 - q : a + (q - len)) : a + q;
+      }
+      // Its page (43.16): REVERSE (the frames played backwards, the loop's the same), SCRATCH (a note rocks the clip
+      // back and forth, as a hand on a turntable, for half a second)
+      if (c.knob[5] == 1) idx = (n - 1) - idx;
+      if (c.knob[6]) {
+        int age = t - c.clipStart;
+        if (age >= 0 && age < 16) idx = ((idx + sin8(age * 24) * c.knob[6] / (127 * 24)) % n + n) % n;
       }
       const auto &src = k.frames[size_t(idx)];
       if (!isWide()) std::copy(src.begin(), src.end(), c.frame.px.begin());
