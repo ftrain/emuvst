@@ -13,6 +13,10 @@ of the chip and the system." So: the engine and the app (7, 6, 14, 5, 8, 11) and
 wherever it turns up; 12 and 13 wait (no signing at all for now); LO-RES, accessibility and modern skins at the very
 end.
 
+**Order (Paul, 2026-12-09):** "Leave the alternate front ends alone and get everything else done." Parked: 8 (many
+frontends, languages, right to left) and the very end's LO-RES, accessibility and modern skins. Everything else in
+the order above, two or three tracks at once.
+
 **Decided (Paul, 2026-12-08):** the ROM cards' CUBE patches keep the sound the long-frame fix gave them (commit
 88211c4: a frame read past a shared mip level's samples before; the presets re-levelled, the goldens re-blessed). "Keep".
 
@@ -262,7 +266,7 @@ Things already known to look at:
   pays for its filter, drive and DAC grit, DRUM costs 6, RIVER needs the EXPANDED card, and MEMORY's CPU and SYSTEM
   views read the engine's own timing (spec 22.9). Left of 7: the cheap savings (change 7, in part).*
 
-## 8. Many frontends on one engine; languages; right to left
+## 8. Many frontends on one engine; languages; right to left (parked, Paul 2026-12-09)
 
 - **Layers**: the engine (C++); the song and its commands (ui/os/doc, the kernel, the command registry: no drawing);
   surfaces that draw and take input. Today the commands and the HI-RES views share files (v-*.js define both).
