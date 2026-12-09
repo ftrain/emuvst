@@ -23,8 +23,7 @@ V.BAR_GAP = 2;
 // ======================================================================= what is selected (the store)
 const U = V.U = window.S88State.U;
 V.song = () => M.song;
-V.tr = () => M.song.tracks[Math.min(U.track, M.song.tracks.length - 1)];
-V.patch = () => { const t = V.tr(); return t.mode === 3 && t.kit ? t.kit[U.pad] || t.kit[0] : t.patch; };
+// (V.tr, V.patch, V.selectTrack, V.inserts, V.padName: the core's, os/core/commands.js, read through)
 // a page that needs something of the selected sound: TABLE needs a wavetable operator. why(key): the reason it is
 // closed, or '' when it is open
 V.PAGE_NEEDS = { table: () => ((V.patch() || {}).ops || []).some(o => o && o.type === 'TABLE') ? '' : 'Set an operator to TABLE on SOUND to open TABLE' };
@@ -39,7 +38,7 @@ V.go = key => {
   U.page = key; K.menu = null;
   if (typeof location !== 'undefined' && location.hash !== '#' + key) try { history.replaceState(null, '', '#' + key); } catch (e) { /* file:// */ }
 };
-V.selectTrack = t => { U.track = Math.max(0, Math.min(t, M.song.tracks.length - 1)); U.pad = 0; U.roll.sel = []; if (M.select) M.select(U.track); };
+Host.use({ go: key => V.go(key) }); // (the core opens a page through the host: HI-RES's tabs, LO-RES's go with them)
 V.playing = () => !!(M.transport && M.transport.playing);
 V.playStep = t => { const tr = M.song.tracks[t]; const ps = M.playSteps ? M.playSteps[t] : tr && tr.playStep; return V.playing() && ps != null && ps >= 0 ? ps : null; };
 V.say = K.say;
@@ -269,7 +268,6 @@ V.fxSlotOps = (s, k, slot) => {
 
 // ======================================================================= inserts: up to three a track (or the one)
 // track.inserts (0..3, in series, each {type, p, steps, mix, on}) when the engine has it; else track.insert alone.
-V.inserts = tr => Array.isArray(tr.inserts) ? tr.inserts : tr.insert && tr.insert.type !== 'OFF' ? [Object.assign({ on: 1 }, tr.insert)] : [];
 // the ops that make a track's inserts fn(list): written as inserts, and the first also as insert (the engine reads it)
 V.insertOps = (t, fn) => {
   const tr = M.song.tracks[t], list = fn(V.inserts(tr).map(x => Object.assign({}, x))).slice(0, 3);

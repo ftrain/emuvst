@@ -21,8 +21,24 @@ const U = window.S88State.U;
 const C = window.S88C = /** @type {S88CApi} */ ({});
 // the machine's logic the pages share, the core's (os/app/*.js): no drawing in it. The screen's V reads through to it
 window.S88App = window.S88App || {};
+const A = window.S88App;
+// ---- what is in front (the screen's state, the song): every surface's, and the commands'
+A.tr = () => M.song.tracks[Math.min(U.track, M.song.tracks.length - 1)];
+/** the sound in front: the track's patch, or on DRUMS the pad's */
+A.patch = () => { const t = A.tr(); return t.mode === 3 && t.kit ? t.kit[U.pad] || t.kit[0] : t.patch; };
+A.selectTrack = (/** @type {number} */ t) => { U.track = Math.max(0, Math.min(t, M.song.tracks.length - 1)); U.pad = 0; U.roll.sel = []; if (M.select) M.select(U.track); };
+/** a track's inserts (an older song's one insert read as a list) */
+A.inserts = (/** @type {any} */ tr) => Array.isArray(tr.inserts) ? tr.inserts : tr.insert && tr.insert.type !== 'OFF' ? [Object.assign({ on: 1 }, tr.insert)] : [];
+A.padName = (/** @type {any} */ tr, /** @type {number} */ k) => ((tr && tr.kit) || [])[k] && tr.kit[k].name ? tr.kit[k].name : 'PAD ' + (k + 1);
 /** @type {Map<string, CommandSpec>} */
 const reg = new Map();
+// ---- how a value reads, the same on every surface (the toolkit's K.pct, K.ms ... are these)
+C.fmt = {
+  pct: (/** @type {number} */ v) => v + '%',
+  ms: (/** @type {number} */ v) => v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 's' : Math.round(v) + 'ms',
+  db: (/** @type {number} */ v) => v <= 0 ? '-INF' : (20 * Math.log10(v / 100)).toFixed(1) + 'dB',
+  signed: (/** @type {number} */ v) => (v > 0 ? '+' : '') + v,
+};
 C.reached = new Map(); // id -> times run (the fuzz walk's coverage)
 C.ran = []; // the last commands run, for a replay
 C.all = () => [...reg.values()];

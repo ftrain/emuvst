@@ -81,5 +81,20 @@ const h = Doc.history.length; C.act('edit.undo'); check(Doc.history.length === h
 check(Host.said.length > 0, 'what the commands said went to the host: "' + Host.said[Host.said.length - 1] + '"');
 check(typeof A.chordLib === 'function' && A.chordLib(M.song).length > 0, 'the page\'s shared logic is the core\'s (S88App)');
 
+// ---- MOD by name: an LFO's shape (a choice), its rate (a number), a route added and pointed, and MODULATE from a control
+const t0 = M.song.tracks.findIndex(tr => tr.mode !== 3 && tr.patch && tr.patch.lfo); A.selectTrack(t0);
+const mods = C.all().filter(c => /^(lfo|mod)\./.test(c.id)); check(mods.length >= 15, 'MOD\'s commands, in the core: ' + mods.length);
+const sh = C.describe('lfo.shape', { k: 0 });
+check(sh.kind === 'choice' && sh.opts.length > 3, 'LFO SHAPE: a choice of ' + sh.opts.length);
+C.act('lfo.shape', { k: 0 }, 2); check((A.patch().lfo[0].shape | 0) === 2 && C.describe('lfo.shape', { k: 0 }).value === 2, 'the shape set by its place');
+const dl = C.describe('lfo.delay', { k: 0 }); C.act('lfo.delay', { k: 0 }, 1500);
+check(dl.kind === 'number' && A.patch().lfo[0].delay === 1500 && C.describe('lfo.delay', { k: 0 }).text === '1.5s', 'LFO DELAY: a number, read as time (' + C.describe('lfo.delay', { k: 0 }).text + ')');
+const free = (A.patch().mod || []).filter(A.modLo.assigned).length;
+C.act('mod.add', { g: 0 }); check((A.patch().mod || []).filter(A.modLo.assigned).length === free + 1 || free >= (M.MAX_ROUTES || 32), 'ADD A ROUTE');
+const dest = A.destFor('lfo.rate', { k: 1 });
+check(dest && dest.id === 'LFO 2 RATE' && dest.t === t0, 'a control knows the destination it is (' + (dest && dest.id) + ')');
+Host.shown = ''; C.act('mod.modulate', { dst: dest.id, t: dest.t });
+check(A.routesTo(dest).length === 1 && Host.shown === 'mod', 'MODULATE: a route to it, and the host asked to show MOD');
+
 console.log(failures ? failures + ' FAILED' : 'the core: ok');
 process.exit(failures ? 1 : 0);

@@ -979,9 +979,9 @@ K.drawTip = () => {
 K.drawCursor = () => { if (K.mouse.inside) G.pointer(K.cursor(), K.mouse.x, K.mouse.y, !!K.drag); }; // the pointers are drawn in icons.js
 
 // ======================================================================= formats
-K.pct = v => v + '%';
-K.ms = v => v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 's' : Math.round(v) + 'ms';
+K.pct = window.S88C.fmt.pct;
+K.ms = window.S88C.fmt.ms;
 K.pan = v => v === 0 ? 'C' : (v < 0 ? 'L' : 'R') + Math.abs(v);
-K.db = v => v <= 0 ? '-INF' : (20 * Math.log10(v / 100)).toFixed(1) + 'dB';
-K.signed = v => (v > 0 ? '+' : '') + v;
+K.db = window.S88C.fmt.db;
+K.signed = window.S88C.fmt.signed;
 })();

@@ -11,8 +11,10 @@ headless (`tests/core.test.mjs`).
   - For any surface: `describe(id, args)` (a control as data) and `act(id, args, value)`.
   - Asking: `all()`, `get(id)`, `can(id, args)`, `whyNot`, `needsOf`, `labelOf`, `tipOf`, `range`, `getValue`.
   - For the retro kit: `bind(id, args)` (a widget's options), `forKey(key)`, `lint()`.
+  - `fmt`: how a value reads on every surface (`pct`, `ms`, `db`, `signed`); the toolkit's `K.pct` ... are these.
   - A command's shape is in `ui/types/commands.d.ts` (`CommandSpec`).
-- **`S88App`**: the pages' shared logic (package app). HI-RES's `V` reads through to it.
+- **`S88App`**: the pages' shared logic (package app). HI-RES's `V` reads through to it. The core puts in what is in
+  front: `tr()`, `patch()`, `selectTrack(t)`, `inserts(track)`, `padName(track, k)`.
 - **`S88State`**: the screen's state in one store, declared with its shape (`SHAPE`, `U`, `check()`, `reset()`): what
   is selected and where. Not the song.
 - **`S88D`**: the tables: operator types, algorithms, filters, inserts, mangles, effects ... It prefers the engine's own.

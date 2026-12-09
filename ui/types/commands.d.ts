@@ -61,6 +61,8 @@ interface CommandRange { min: number; max: number; def: any; step: number; opts:
 
 /** ui/os/core/commands.js: window.S88C */
 interface S88CApi {
+  /** how a value reads on every surface */
+  fmt: { pct(v: number): string; ms(v: number): string; db(v: number): string; signed(v: number): string };
   reached: Map<string, number>;
   ran: { id: string; args: CommandArgs }[];
   all(): CommandSpec[];
@@ -114,6 +116,8 @@ interface S88HostApi {
   confirm(q: { title: string; text: string; ok?: string }, yes: () => void): void;
   prompt(q: { title: string; text: string; value: string; max?: number; upper?: boolean }, answer: (v: string) => void): void;
   frame(): any; gesture(): string | null;
+  /** the surface shows a page; headless, the page is kept in shown */
+  go(page: string): void; shown?: string;
   pickFile(exts: string[]): Promise<{ name: string; bytes: Uint8Array } | null>; download(name: string, bytes: Uint8Array, mime?: string): boolean;
   use(impl: Partial<S88HostApi>): void; headless(): void; nextFrame(): void; said: string[];
   clamp(v: number, a: number, b: number): number;

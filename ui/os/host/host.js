@@ -12,6 +12,7 @@
 //   prompt: {title, text, value, max, upper}, answer   ask for a line of text; answer(text) if they give one
 //   frame: -> any                              changes once a frame (a surface's redraw): what may be kept for one
 //   gesture: -> string|null                    the gesture going on (a drag), so its many edits undo as one
+//   go: page                                   the surface shows a page (MODULATE opens MOD); headless, it is kept (shown)
 //   pickFile: exts -> Promise<{name, bytes}|null>   a file the person picks (a browser's file picker, a phone's)
 //   download: name, bytes, mime -> bool        a file handed to the person (a browser's download, a share sheet)
 // Putting one in
@@ -31,6 +32,7 @@ const headless = {
   prompt: () => {},
   frame: () => frameNo,
   gesture: () => null,
+  go: (/** @type {string} */ page) => { Host.shown = page; },
   pickFile: () => Promise.resolve(null),
   download: () => false,
 };

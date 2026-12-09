@@ -128,7 +128,8 @@
    ],
    "files": [
     "song.js",
-    "chords.js"
+    "chords.js",
+    "mod.js"
    ]
   },
   {

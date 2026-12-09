@@ -11,9 +11,20 @@ pages share is on `S88App` (A). HI-RES's `V` reads through to it, so the drawing
   `A.undo`, `A.redo`).
 - `chords.js`: the chord sequences and tunings: `chord.*`, `prog.*`, `scene.prog`, `chords.pick`, `song.tuning`,
   `tuning.*`. Shared: `A.progOfScene`, `A.chordLib`, `A.followers`, `A.tuningOpts`, `A.tuningAt`, `A.importTuning`.
+- `mod.js`: MOD, the LFOs and the routes (`lfo.*`, `mod.*`), and MODULATE and AUTOMATE from any control
+  (`mod.modulate`, `lane.automate`). Shared:
+  - `A.destFor(cmd, args)`: the destination a control is (`{id, t}`), or null
+  - `A.destLabel(id, t)`: a destination as a person reads it
+  - `A.routesTo(dest)`: the routes that move it
+  - `A.routeAmountText(route)`: a route's amount in its unit
+  - `A.modLo`: what a surface reads to draw the routes and LFOs (groups, sources, units)
 
 The other pages' commands still sit beside their drawing in `hires/pages` and are moving here a page at a time (the
 root README says how).
+
+What every page shares is the core's (`core/commands.js`): `A.tr()` and `A.patch()` (the track and sound in front),
+`A.selectTrack(t)`, `A.inserts(track)`, `A.padName(track, k)`. A command that opens a page asks the host
+(`S88Host.go(page)`).
 
 ## Rules
 

@@ -6068,7 +6068,12 @@ holds what pages share; the screen's `V` reads through to it (`Object.create`), 
 Done: the song's own values and undo/redo (`app/song.js`, from `main.js` and `screen.js`), CHORDS (`app/chords.js`,
 from `views/v-chords.js`). MOD's `destFor` is A's (C.bind asks it); it moves with MOD.
 
-**What is left** (the measure, 2026-12-09): 37 of the 676 commands are in the core; the rest are still in the files that
+MOD moved too (`app/mod.js`): its LFOs and routes, and MODULATE and AUTOMATE from any control, with `A.destFor`,
+`A.destLabel`, `A.routesTo`. For it the core gained what is in front (`A.tr`, `A.patch`, `A.selectTrack`,
+`A.inserts`, `A.padName`, once the screen's), the values' formats (`C.fmt`, the toolkit's `K.pct` and the rest are
+these) and the host a page to show (`S88Host.go`: MODULATE opens MOD; HI-RES puts in its tabs).
+
+**What is left** (the measure, 2026-12-09, after MOD): 58 of the 676 commands are in the core; the rest are still in the files that
 draw their pages (`hires/pages/v-*.js`, `lores/lo-*.js`, `shell/main.js`). LO-RES keeps 72 copies of commands' choices and values
 (`LO.opts`, `LO.gets`) that belong to the commands. The transport commands call the screen (`V.transport`). Each page
 in turn: its logic and commands into `os/app`, its `get`/`opts`/`range` declared, its LO-RES copies gone, and the
