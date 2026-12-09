@@ -5555,12 +5555,15 @@ bouncing-ball sing-along), Out of This World (the Devil's bread), To New Horizon
 (the Golden Gate, a drive; CC BY-SA, the rest public domain). ffmpeg reads only each loop's few seconds over HTTP.
 - Each is 64 frames at 12 a second, 160 x 100, in one PNG of 255 colours, the frames in an 8 x 8 grid
   (`ui/clips/<id>.png`, 8.4 MB in all); `ui/clips/index.json` lists them with their page on archive.org.
-- The view: a tile each (the picked one playing its loop), its name and year, title and licence, its NOTE and URL
-  (Paul's to change; kept on the machine, `s88.vse.clipnotes`), a slot, FRAMES (MOST: what fits; or 8, 16, 32, 64,
+- The view: a tile each (the picked one playing its loop), its name and year, title and licence, its NOTE (Paul's to
+  change; kept on the machine, `s88.vse.clipnotes`), and its catalogue number (CAT. and the archive's item). No URL is
+  shown anywhere (Paul: "There would be no URL field in 1988"); each film's page is kept in the index and in the clip.
+  Then a slot, FRAMES (MOST: what fits; or 8, 16, 32, 64,
   taken evenly across the loop so it keeps its length) and PUT IN. A frame is 62.5 KB in the clip memory's 4 MB, so
   one whole film fills it; two of 32 frames fit.
-- A clip in the song now carries a NAME, NOTE, URL and where it came from (`info`); CLIPS shows the picked slot's,
-  each changeable (undoable).
+- A clip in the song now carries a NAME, NOTE and where it came from (`info`, a catalogue card's line: title, year,
+  catalogue number, licence; its page kept as `url`, never shown); CLIPS shows the picked slot's, the name and note
+  changeable (undoable).
 
 **Every source a page.** CYCLE, WORDS, CLIP and the line art have their settings now (43.15 gave the first six theirs),
 each 0 its own so every song draws as it did:

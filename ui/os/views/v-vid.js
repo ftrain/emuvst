@@ -155,12 +155,10 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
     gen: (c, r) => ({ slot: rnd(r, 8) }), run: (c, a) => { vid.ui().clip = K.clamp(a.slot | 0, 0, 7); } },
   clipText('vid.clipName', 'name', 'NAME', 'The clip\'s name, as its slot shows it'),
   clipText('vid.clipNote', 'note', 'NOTE', 'What the clip is, in your words'),
-  clipText('vid.clipUrl', 'url', 'URL', 'Where the clip came from'),
   // the library (43.16)
   { id: 'vid.libPick', args: { k: 'int' }, label: 'FILM', noIcon: 'its picture', tip: 'A film from the library: its note and where it came from below', on: (c, a) => (vid.ui().lib | 0) === (a.k | 0),
     gen: (c, r) => { const n = vid.library().length; return n ? { k: rnd(r, n) } : null; }, run: (c, a) => { vid.ui().lib = Math.max(0, a.k | 0); } },
   libText('vid.libNote', 'note', 'NOTE', 'What the film is, in your words. Kept on this machine'),
-  libText('vid.libUrl', 'url', 'URL', 'The film\'s page on archive.org'),
   { id: 'vid.libSlot', args: { value: 'int' }, label: 'INTO SLOT', noIcon: 'a choice', tip: 'The clip slot the film goes into', get: () => vid.ui().clip | 0,
     gen: (c, r) => ({ value: rnd(r, 8) }), run: (c, a) => { vid.ui().clip = K.clamp(a.value | 0, 0, 7); } },
   { id: 'vid.libLen', args: { value: 'int' }, label: 'FRAMES', noIcon: 'a choice', tip: 'How many of its 64 frames the film brings. MOST: what fits', get: () => vid.ui().libN | 0,
@@ -423,8 +421,8 @@ function clips(x, y, w, h, s) {
     K.button('vid.toLib', x + 8, ry + 16, 120, 18, { cmd: 'vid.view', args: { value: 7 }, label: 'LIBRARY', icon: 'open' });
     return;
   }
-  const field = (id, key, label, max) => { K.label(id + '.l', x + 8, ry + 9, 38, label, 'g5', 'small'); K.textField(id, x + 46, ry, w - 54, 18, Object.assign(bind(id, { slot: sel }), { elide: true, set: v => C.exec(id, { slot: sel, value: v }), allowEmpty: key !== 'name', max, placeholder: key === 'note' ? 'what it is…' : key === 'url' ? 'https://…' : '' })); ry += 22; };
-  field('vid.clipName', 'name', 'NAME', 24); field('vid.clipNote', 'note', 'NOTE', 200); field('vid.clipUrl', 'url', 'URL', 200);
+  const field = (id, key, label, max) => { K.label(id + '.l', x + 8, ry + 9, 38, label, 'g5', 'small'); K.textField(id, x + 46, ry, w - 54, 18, Object.assign(bind(id, { slot: sel }), { elide: true, set: v => C.exec(id, { slot: sel, value: v }), allowEmpty: key !== 'name', max, placeholder: key === 'note' ? 'what it is…' : '' })); ry += 22; };
+  field('vid.clipName', 'name', 'NAME', 24); field('vid.clipNote', 'note', 'NOTE', 200);
   K.elide('vid.clipInfo', x + 8, ry + 6, w - 16, c.info ? c.info.toUpperCase() : 'NO SOURCE GIVEN', 'g5', 'small');
 }
 
@@ -433,7 +431,7 @@ function clips(x, y, w, h, s) {
 function library(x, y, w, h, s) {
   panel(x, y, w, h, 'LIBRARY');
   const L0 = vid.library(), sel = Math.min(vid.ui().lib | 0, Math.max(0, L0.length - 1)), t = K.now();
-  K.elide('vid.libFrom', x + 8, y + 30, w - 16, 'PRELINGER ARCHIVES, ARCHIVE.ORG · ' + L0.length + ' FILMS', 'g5', 'small');
+  K.elide('vid.libFrom', x + 8, y + 30, w - 16, 'FILMS FROM THE PRELINGER ARCHIVES · ' + L0.length, 'g5', 'small');
   if (!L0.length) { K.elide('vid.libNone', x + 8, y + 50, w - 16, 'THE LIBRARY COMES IN FROM CLIPS/INDEX.JSON', 'g6', 'small'); return; }
   const cols = Math.max(2, Math.floor((w - 12) / 76)), tw = Math.floor((w - 16 - (cols - 1) * 4) / cols), th = Math.round(tw * 0.625);
   L0.forEach((f, k) => {
@@ -447,8 +445,9 @@ function library(x, y, w, h, s) {
   let ry = y + 40 + Math.ceil(L0.length / cols) * (th + 4) + 6; const f = L0[sel];
   K.elide('vid.libName', x + 8, ry + 6, w - 16, f.name + ' · ' + f.year, 'ink', 'title'); ry += 14;
   K.elide('vid.libInfo', x + 8, ry + 6, w - 16, (f.title + ' · ' + f.licence).toUpperCase(), 'g5', 'small'); ry += 16;
-  const field = (id, key, label) => { K.label(id + '.l', x + 8, ry + 9, 38, label, 'g5', 'small'); K.textField(id, x + 46, ry, w - 54, 18, Object.assign(bind(id, { k: sel }), { elide: true, set: v => C.exec(id, { k: sel, value: v }), allowEmpty: true, max: 200, placeholder: key === 'note' ? 'what it is…' : 'https://…' })); ry += 22; };
-  field('vid.libNote', 'note', 'NOTE'); field('vid.libUrl', 'url', 'URL');
+  const field = (id, key, label) => { K.label(id + '.l', x + 8, ry + 9, 38, label, 'g5', 'small'); K.textField(id, x + 46, ry, w - 54, 18, Object.assign(bind(id, { k: sel }), { elide: true, set: v => C.exec(id, { k: sel, value: v }), allowEmpty: true, max: 200, placeholder: 'what it is…' })); ry += 22; };
+  field('vid.libNote', 'note', 'NOTE');
+  K.elide('vid.libCat', x + 8, ry + 6, w - 16, ('CAT. ' + (f.item || '') + ' · THE PRELINGER ARCHIVES').toUpperCase(), 'g5', 'small'); ry += 16;
   const n = vid.libCount(s, vid.ui().clip | 0);
   K.pick('vid.libSlot', x + 8, ry, 104, 18, bind('vid.libSlot', {}, { label: null, opts: SLOTS.map(k => slotName(s, k)) }));
   K.pick('vid.libLen', x + 116, ry, 74, 18, bind('vid.libLen', {}, { label: null, opts: ['MOST'].concat(vid.LIB_FRAMES.map(k => k + ' FR')) }));

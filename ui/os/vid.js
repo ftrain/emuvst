@@ -318,8 +318,8 @@ vid.putClip = (slot, name, frames) => {
 // ======================================================================= the clip library (43.16): films from archive.org
 // ui/clips/index.json: loops cut from the Prelinger Archives (tools/make_clips.mjs), each a PNG of 64 frames of 160 x 100 in
 // an 8 x 8 grid, with where it came from (its page, the second it starts at), its title, year and licence, and a note.
-// Paul's own note on one, and its URL if he gives another, are kept here (localStorage); a clip taken into a slot carries
-// its note, URL and info into the song, where they can be changed again. A slot's clip is doubled to 320 x 200, and as
+// Paul's own note on one is kept here (localStorage); a clip taken into a slot carries its note and where it came from
+// (its catalogue line; its page kept, never shown) into the song, where the note can be changed again. A slot's clip is doubled to 320 x 200, and as
 // many frames as fit the clip memory (8, 16, 32 or 64, taken evenly so the loop keeps its length).
 vid.LIB_FRAMES = [8, 16, 32, 64];
 let lib = null, libWait = null;
@@ -337,7 +337,8 @@ vid.libEdit = (id, key, value) => {
   const own = libNotes(); own[id] = Object.assign({}, own[id], { [key]: String(value || '').slice(0, 200) });
   try { if (typeof localStorage === 'undefined') throw 0; localStorage.setItem(LIBKEY, JSON.stringify(own)); } catch (e) { libMem = own; }
 };
-vid.clipInfo = c => [c.title, c.year, c.licence, c.source].filter(Boolean).join(' · ');
+// where it came from, as a film library's catalogue card says it (its page is kept with it, never shown: 1988 had no URLs)
+vid.clipInfo = c => [c.title, c.year, 'PRELINGER CAT. ' + (c.item || ''), c.licence].filter(Boolean).join(' · ');
 // the frames that fit: what's free in the clip memory (the slot's own clip given back), as one of LIB_FRAMES
 vid.libFit = (s, slot) => {
   const free = vid.CLIP_RAM - vid.clipBytes(s) + ((vid.clips(s)[slot] || { n: 0 }).n * vid.CW * vid.CH), f = Math.floor(free / (vid.CW * vid.CH));

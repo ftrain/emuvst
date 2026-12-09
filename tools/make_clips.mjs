@@ -1,7 +1,7 @@
 // The VSE-88's clip library (spec 43.15): a loop of each film in tools/clips.json, cut from archive.org's Prelinger
 // Archives. Each is 64 frames at 12 a second (5.3 s), 160 x 100 (the chip doubles it to 320 x 200), as one PNG of 255
 // colours with the frames in an 8 x 8 grid: ui/clips/<id>.png. ui/clips/index.json lists them with where each came
-// from (the item, its page, the second it starts at), its title, year and licence, and a note on what it is.
+// from (the item, its catalogue number on the screen; its page, kept, not shown: 1988 had no URLs; the second it starts at), its title, year and licence, and a note on what it is.
 // ffmpeg reads only the part of each film it needs, over HTTP.
 //   node tools/make_clips.mjs [id ...]          (all of them, or the ones named)
 import { readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
@@ -21,5 +21,5 @@ for (const c of list) {
   console.log(c.id, Math.round(statSync(join(out, c.id + '.png')).size / 1024) + ' KB');
 }
 const index = list.map(c => ({ id: c.id, name: c.name, frames: FRAMES, fps: FPS, file: c.id + '.png', title: c.title, year: c.year, licence: c.licence,
-  url: 'https://archive.org/details/' + c.item, source: 'Prelinger Archives, archive.org', at: c.at, note: c.note }));
+  item: c.item, url: 'https://archive.org/details/' + c.item, source: 'Prelinger Archives, archive.org', at: c.at, note: c.note }));
 writeFileSync(join(out, 'index.json'), JSON.stringify(index, null, 1) + '\n');
