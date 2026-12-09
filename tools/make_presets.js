@@ -42,7 +42,10 @@ const lfo = (shape, rate, o) => Object.assign({ shape, rate, sync: 0, delay: 0, 
 const HZ = hz => Math.round(127 / 12 * Math.log2(hz / 0.02));
 const CENTS = c => Math.round(c / 24 * 100) / 100; // a PITCH route's amount for c cents at the source's full swing
 const SRC = { ENV: 1, LFO1: 2, LFO2: 3, GLFO: 4, VEL: 5, KEY: 6, WHEEL: 7, RAND: 8, AMP: 9, LANE: 10, SINGER: 11 };
-const DST = { PITCH: 1, CUT: 2, RES: 3, DRIVE: 4, TPOS: 5, FM: 6, OPA: 7, OPB: 8, OPC: 9, OPD: 10, PAN: 11, VOL: 12, BEND: 13, DETUNE: 14, START: 15, LFO1RATE: 16, LFO2RATE: 17, PW: 18, VOWEL: 19, AGE: 20, TPOSY: 21, TPOSZ: 22 };
+// a route's destination by its name (Dests.h; the presets once wrote the old numbers, gone 2026-12-09)
+const DST = { PITCH: 'PITCH', CUT: 'CUTOFF', RES: 'RESONANCE', DRIVE: 'DRIVE', TPOS: 'TABLE X', FM: 'FM AMOUNT', OPA: 'OP A LEVEL', OPB: 'OP B LEVEL',
+  OPC: 'OP C LEVEL', OPD: 'OP D LEVEL', PAN: 'VOICE PAN', VOL: 'VOICE VOLUME', BEND: 'BEND', DETUNE: 'DETUNE', START: 'SAMPLE START',
+  LFO1RATE: 'LFO 1 RATE', LFO2RATE: 'LFO 2 RATE', PW: 'PULSE WIDTH', VOWEL: 'VOWEL', AGE: 'AGE', TPOSY: 'TABLE Y', TPOSZ: 'TABLE Z' };
 const route = (s, d, amt) => ({ src: SRC[s], dst: DST[d], amt });
 const SYNC = { FREE: 0, '4 BARS': 1, '2 BARS': 2, '1 BAR': 3, '1/2': 4, '1/4': 5, '1/8': 6, '1/16': 7, '1/32': 8, '1/4 T': 9, '1/8 T': 10, '1/16 T': 11, '1/8 DOT': 12 };
 const FILT = { OFF: 0, LP12: 1, LP24: 2, BAND: 3, HIGH: 4, NOTCH: 5 };
@@ -55,7 +58,7 @@ function patch(name, o) {
   if (typeof p.filter === 'string') p.filter = FILT[p.filter];
   p.ops = (o.ops || []).slice(); while (p.ops.length < 4) p.ops.push(op({}));
   p.lfo = (o.lfo || []).slice(); while (p.lfo.length < 2) p.lfo.push(lfo(p.lfo.length ? 7 : 0, p.lfo.length ? 30 : 50));
-  p.mod = (o.mod || []).slice(); while (p.mod.length < 6) p.mod.push({ src: 0, dst: 0, amt: 0 });
+  p.mod = (o.mod || []).slice(); while (p.mod.length < 6) p.mod.push({ src: 0, dst: 'OFF', amt: 0 });
   return p;
 }
 const PATCHES = [];
@@ -724,7 +727,9 @@ const GROOVES = [
 fs.mkdirSync(OUT, { recursive: true });
 // a route's amount is -100..100 (the screen refuses a preset past it: CUBE TRUMPET's KEY route was 109)
 for (const p of PATCHES) for (const m of p.patch.mod || []) if (Math.abs(m.amt) > 100) throw new Error(p.name + ': a route amount of ' + m.amt);
-const w = (f, d) => { fs.writeFileSync(path.join(OUT, f), JSON.stringify(d, null, 0).replace(/\},\{"name"/g, '},\n{"name"')); console.log(f.padEnd(14), d.length); };
+// every route names its destination (no old numbers)
+const numDst = (/** @type {any} */ x) => x && typeof x === 'object' && (Array.isArray(x) ? x.some(numDst) : (typeof x.dst === 'number' && 'amt' in x) || Object.values(x).some(numDst));
+const w = (f, d) => { if (numDst(d)) throw new Error(f + ': a route with a numeric dst'); fs.writeFileSync(path.join(OUT, f), JSON.stringify(d, null, 0).replace(/\},\{"name"/g, '},\n{"name"')); console.log(f.padEnd(14), d.length); };
 // ---- MXA-88: each preset's loudness trim (tools/levels.json, from build/s88level presets --write)
 const ML = require('./mix_levels.js'); ML.applyPresetLevels('patches', PATCHES); ML.applyPresetLevels('kits', KITS);
 w('patches.json', PATCHES); w('kits.json', KITS); w('fx.json', FX); w('inserts.json', INSERTS); w('mangles.json', MANGLES); w('grooves.json', GROOVES);

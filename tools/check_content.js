@@ -20,11 +20,11 @@ const MANGLES = ['EUCLID', 'GROOVE', 'ARP', 'PROGRESSION', 'ACID', 'THEME', 'FOL
 const SCALES = ['MAJOR', 'MINOR', 'DORIAN', 'PHRYGIAN', 'LYDIAN', 'MIXOLYDIAN', 'HARMONIC MIN', 'PENTA MAJOR', 'PENTA MINOR', 'BLUES', 'HIJAZ', 'PELOG', 'CHROMATIC'];
 const COLORS = ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY', 'PURPLE', 'PINK'];
 // the modulation sources and destinations from ui/model.js (round 8: one namespace of named destinations, M.DESTS;
-// an older song's numeric dst is its old index, M.DEST_OF_LEGACY; a lane names a destination or one of M.LANES)
+// our files name every route's destination (an old number fails; 2026-12-09); a lane names a destination or one of M.LANES)
 global.window = global; require(path.join(UI, 'model.js'));
 const MM = window.S88, DEST_IDS = new Set(MM.DESTS.map(d => d.id)), LANE_IDS = new Set(MM.LANES.map(l => l.id).concat(MM.DESTS.map(d => d.id)));
 const okSrc = v => typeof v === 'number' ? v >= 0 && v < MM.MOD_SRCS.length : MM.MOD_SRCS.includes(v);
-const okDst = v => typeof v === 'number' ? v >= 0 && v < MM.DEST_OF_LEGACY.length : DEST_IDS.has(v);
+const okDst = v => DEST_IDS.has(v);
 const rng = (w, k, v, a, b) => { if (typeof v !== 'number' || !(v >= a && v <= b)) err(w, k + ' = ' + v + ' (want ' + a + '..' + b + ')'); };
 const used = { optypes: new Set(), algos: new Set(), samples: new Set(), tables: new Set() };
 
@@ -49,7 +49,7 @@ function checkPatch(w, p) {
     if (o.type === 'PD') rng(ow, 'wave', o.wave, 0, 7);
     if (o.type === 'PLUCK') rng(ow, 'wave', o.wave, 0, 3);
     if (o.type === 'DRUM') rng(ow, 'wave', o.wave, 0, 11);
-    if (o.type === 'VOICE') { rng(ow, 'choir', o.choir, 1, 4); rng(ow, 'harmony', o.harmony, 0, 4); rng(ow, 'voiceType', o.voiceType, 0, 5); }
+    if (o.type === 'VOICE') { rng(ow, 'choir', o.choir, 1, 4); rng(ow, 'harmony', o.harmony, 0, 4); rng(ow, 'voiceType', o.voiceType, 0, MM.VOICE_TYPES.length - 1); }
     // its MANGLE tab (section 30): a chain of one or two known mangles, on an operator that sounds
     if (o.mangles !== undefined) {
       if (!Array.isArray(o.mangles) || o.mangles.length < 1 || o.mangles.length > 2) err(ow, 'mangles: want a chain of 1 or 2');
@@ -93,7 +93,7 @@ const names = new Set(); patches.forEach(p => { if (names.has(p.name)) err('patc
 // { name, cat, patch, flat: { vel | wheel | env: 'why' } }
 const live = r => r && r.src && r.dst && r.dst !== 'OFF' && r.amt;
 const srcIs = (r, name) => r.src === name || MM.MOD_SRCS[r.src] === name;
-const dstName = d => typeof d === 'number' ? MM.DEST_OF_LEGACY[d] : d;
+const dstName = d => d;
 function programming(e) {
   const p = e.patch, w = 'patch ' + e.name, flat = e.flat || {};
   Object.keys(flat).forEach(k => { if (!['vel', 'wheel', 'env'].includes(k) || typeof flat[k] !== 'string' || !flat[k].trim()) err(w, 'flat.' + k + ': want vel, wheel or env, and why'); });
@@ -153,7 +153,7 @@ let index = []; try { index = J('songs/index.json'); } catch (e) { if (songs.len
 index.forEach(e => { if (!songs.includes(e.file)) err('songs/index.json', 'no file ' + e.file); });
 songs.forEach(f => {
   const s = J('songs/' + f), w = 'song ' + f;
-  if (s.v !== 3) err(w, 'v is not 3');
+  if (s.v !== 4) err(w, 'v is not 4'); // (the song's version, ui/os/doc/schema.js)
   rng(w, 'bpm', s.bpm, 20, 300); rng(w, 'swing', s.swing, 50, 75); rng(w, 'key', s.key, 0, 11);
   if (!SCALES.includes(s.scale)) err(w, 'scale ' + s.scale);
   if (!Array.isArray(s.tracks) || s.tracks.length < 1 || s.tracks.length > 8) err(w, 'tracks: 1..8 (docs/STELLATE88.md 22)');

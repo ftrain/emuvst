@@ -492,10 +492,16 @@ const toV3 = song => {
 fs.mkdirSync(OUT, { recursive: true });
 const idx = [];
 const ML = require('./mix_levels.js'); // ---- MXA-88: the songs' track trims and song.mix.gain (tools/levels.json, from build/s88level songs --write)
+// every route names its destination (M.destId: an old number as its name; the songs once wrote the numbers, 2026-12-09)
+const namedDsts = x => {
+  if (Array.isArray(x)) x.forEach(namedDsts);
+  else if (x && typeof x === 'object') { if (typeof x.dst === 'number' && 'amt' in x) x.dst = M.destId(x.dst); Object.values(x).forEach(namedDsts); }
+};
 const write = (file, song0, kind, about, post) => {
   const song = toV3(song0);
   ML.applySongTrims(file, song);
   if (post) post(song); // (after the engine's migration and adoptFollow: ACID JAM's SUBs, section 19)
+  namedDsts(song);
   fs.writeFileSync(path.join(OUT, file), JSON.stringify(song));
   const bars = song.sections.reduce((a, x) => a + (x.bars || 1) * (x.repeat || 1), 0), secs = Math.round(bars * 4 * 60 / song.bpm);
   idx.push({ file, name: song.name, kind, about, bpm: song.bpm, bars, length: Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'), tracks: song.tracks.length });

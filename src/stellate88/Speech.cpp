@@ -29,11 +29,13 @@ constexpr float CUBE_GAIN = 3.2f; // the SUNG VOWEL CUBE's frames (peak 0.95) to
 constexpr float SUNG_NOTES[8] = { 40, 46, 53, 59, 65, 71, 78, 84 };
 // the pitch's fine fluctuation (ENGINE-REVIEW 5): FLUTTER, Klatt and Klatt's (JASA 1990, KLSYN88) three incommensurate
 // sines, F0 x (1 + FLUTTER x their sum) (Klatt's FL about 7: 3 cents RMS, 7 at most), in place of 30% of the white jitter
-// (JITTER_K); the drift's walk six times what it was (DRIFT_K: about 3.5 cents SD on a held note, Saitou's fine
+// (JITTER_K); the drift's walk (DRIFT_SD: 3.5 cents SD on a held note, Saitou's fine
 // fluctuation, a singer's held note wandering several cents); the vibrato's rate rising 10% over two seconds of a held
 // note (Prame, JASA 1994)
 constexpr double FLUTTER = 0.0014;
-constexpr float JITTER_K = 0.7f, DRIFT_K = 6.f, VIB_RISE = 0.1f;
+constexpr float JITTER_K = 0.7f, VIB_RISE = 0.1f;
+// the drift: a walk pulled home over DRIFT_TAU seconds, DRIFT_SD cents SD when it has settled (sigma sqrt(tau / 2))
+constexpr float DRIFT_TAU = 1.5f, DRIFT_SD = 3.5f, DRIFT_SIGMA = DRIFT_SD / 100 / 0.8660254f;
 
 // formant transitions (ms) between two kinds of segment, as Klatt's rules have them roughly
 float transMs(char a, char b) {
@@ -707,7 +709,9 @@ void Choir::control(int count, const ChoirCtl& ctl) {
         const float sdt = float(std::sqrt(dt));
         s.vibRw += -s.vibRw * float(dt / 0.6) + reg * 1.1f * sdt * gauss(s.rng);
         s.vibDw += -s.vibDw * float(dt / 0.8) + reg * 1.1f * sdt * gauss(s.rng);
-        s.drift += -s.drift * float(dt / 1.5) + (0.005f + 0.012f * reg) * 1.4f * DRIFT_K * (1 + 1.5f * wobble) * sdt * gauss(s.rng); // (about 3.5 cents; WOBBLE: up to ten)
+        // (DRIFT_SD cents SD, as designed, at full REGULARITY and half again at none; WOBBLE up to ten. It was 0.005 +
+        // 0.012 x reg, 7 cents SD at REGULARITY 60 and 12 at 0: a held note's mean off by 10 to 18 on some draws, 2026-12-09)
+        s.drift += -s.drift * float(dt / DRIFT_TAU) + DRIFT_SIGMA * (1 + 0.5f * reg) * (1 + 1.5f * wobble) * sdt * gauss(s.rng);
         s.vibPh += float(2 * PI * c.vibRate * vibR * s.vibK * (1 + 0.06f * s.vibRw) * (1 + VIB_RISE * smoothstep(float((ageMs - c.vibDelay) / 2000))) * dt);
         if (s.vibPh > float(2 * PI)) s.vibPh -= float(2 * PI);
     }

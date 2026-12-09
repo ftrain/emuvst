@@ -907,8 +907,22 @@ fields sit on top of them and don't move when the voice changes, apart from LENG
 - **Each track its own random stream** (made, 2026-12-09): `Engine::rnd(t)`, one xorshift per track, the first track's
   starting where the engine's one stream did. A change on one track (CHANT + BEAT's kit) no longer reshuffles every
   other track's draws. Every golden moved once with the CLEAN default.
-- **The singer's pitch rides on its draws.** With another draw a single CHOIR 1 singer's held C2 sits 18 cents off by
-  its periods (s88tune 4: within 8 asked) and settles late; the draw the tests get passes. The drift's random walk
-  (Speech.cpp, about 3.5 cents by design) or SPREAD's onset error should not reach that far: find which, and test the
-  singer over several draws, not one. Part of the singer's tuning (7).
+- **The singer's pitch rode on its draws** (made, 2026-12-09). With another draw a single CHOIR 1 singer's held C2 sat
+  18 cents off (s88tune 4: within 8 asked); 3 of 5 seeds failed the tuning tests, the tests' own draw passing. The
+  cause, the drift's walk: 0.005 + 0.012 x irregularity, 7 cents SD at REGULARITY 60 and 12 at 0, against the 3.5 its
+  comment promised. Now DRIFT_SD 3.5 cents at full REGULARITY and half again at none (WOBBLE as before), and the
+  tests every seed tried pass: the vibrato's centring read against its own pitch control (the drift moves that), the
+  largest drift 3 SD (10.5), a held note's drift at least 1 cent SD (none reads 0.07). Every singing golden moved;
+  the choirs wander less on held notes (Paul's to judge).
+  s88voice's JUST played each tuning four times and averaged (one render's draw gave 1.1 against 2.2 dB, just beating
+  more); just takes 4 to 9 dB off, the bound 3.
+- **A song plays the same each time?** The engine's random streams start once, when the engine is made, so a song's
+  draws (the singers' drift, RANDOM, a DRUM's noise) depend on what played before it. Seeding them from the song's
+  own `seed` at PLAY would make a song replay identically (and a test vary its draws by the seed); RANDOM would then
+  repeat each time round. A design call: Paul's.
+- **Our files name every route's destination** (made, 2026-12-09; roadmap 5's "old numeric mod destinations"): the
+  presets and the demo songs wrote 3,052 old numbers; tools/make_presets.js and make_songs.js write names now (and
+  fail on a number), the goldens unchanged by it. A saved song's old number is still read (the screen's M.destId on
+  load, the engine's parser): the one conversion kept, for songs people saved. tools/check_content.js wants names, a
+  version 4 song and the voice types there are now.
 
