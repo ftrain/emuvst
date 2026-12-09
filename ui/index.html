@@ -77,12 +77,16 @@ canvas,.bezel{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
   addEventListener('error', e => show('error: ' + (e.message || e.type) + (e.filename ? ' (' + String(e.filename).split('/').pop() + ':' + e.lineno + ')' : e.target && e.target.src ? ' (' + e.target.src + ')' : '')), true);
   addEventListener('unhandledrejection', e => show('refused: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
   document.addEventListener('securitypolicyviolation', e => show('blocked by the page\'s rules: ' + e.violatedDirective + ' ' + (e.blockedURI || '(inline)')));
-  setTimeout(() => {
+  // A step still BUSY is usually the ROMs coming down (about 40 MB, all again after a new version: Paul's Safari took
+  // more than 15 s). So: a step that failed, or nothing at all, is said at 15 s; steps only busy, at 60 s
+  const check = secs => {
     const B = window.S88Boot, lines = B && B.lines || [];
-    const stuck = lines.filter(l => l.state !== 'ok');
-    if (!lines.length) show('after 15 s nothing has started (model.js did not run)');
-    else if (stuck.length) show('after 15 s, start-up steps not done:\n' + stuck.map(l => '  ' + l.label + ': ' + l.state + (l.why ? ': ' + l.why : '') + (l.detail ? ' (' + l.detail + ')' : '')).join('\n'));
-  }, 15000);
+    const stuck = lines.filter(l => l.state !== 'ok'), failed = stuck.some(l => l.state !== 'busy');
+    if (!lines.length) show('after ' + secs + ' s nothing has started (model.js did not run)');
+    else if (stuck.length && (failed || secs >= 60)) show('after ' + secs + ' s, start-up steps not done:\n' + stuck.map(l => '  ' + l.label + ': ' + l.state + (l.why ? ': ' + l.why : '') + (l.detail ? ' (' + l.detail + ')' : '')).join('\n'));
+    else if (stuck.length) setTimeout(() => check(60), 45000);
+  };
+  setTimeout(() => check(15), 15000);
 }
 </script>
 <script>
