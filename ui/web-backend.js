@@ -10,25 +10,36 @@
 'use strict';
 if (window.__JUCE__) return;
 const M = window.S88 = window.S88 || /** @type {any} */ ({});
+/** @type {Record<string, Set<(json: string) => void>>} */
 const listeners = { s88status: new Set() };
-const pending = new Map();
-let nextId = 1, ctx = null, node = null, booted = null, midiOn = false, mic = null;
+/** @type {Map<number, (v: any) => void>} */
+const pending = new Map(); // (each answer the engine's JSON, as EngineCall's)
+let nextId = 1, midiOn = false;
+/** @type {AudioContext | null} */
+let ctx = null;
+/** @type {AudioWorkletNode | null} */
+let node = null;
+/** @type {Promise<void> | null} */
+let booted = null;
+/** @type {{ stream: MediaStream, src: MediaStreamAudioSourceNode } | null} */
+let mic = null;
 
-const toBase64 = buf => { const u = new Uint8Array(buf.buffer || buf, buf.byteOffset || 0, buf.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
-const fromBase64 = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; ++i) u[i] = s.charCodeAt(i); return u; };
+const toBase64 = (/** @type {ArrayBufferView} */ buf) => { const u = new Uint8Array(/** @type {ArrayBufferLike} */ (buf.buffer || buf), buf.byteOffset || 0, buf.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, /** @type {number[]} */ (/** @type {unknown} */ (u.subarray(i, i + 0x8000)))); return btoa(s); }; // (apply reads the bytes as a list)
+const fromBase64 = (/** @type {string} */ b64) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; ++i) u[i] = s.charCodeAt(i); return u; };
 
+/** @param {Record<string, unknown>} msg @param {Transferable[]} [transfer] @returns {Promise<any>} the engine's answer (its JSON, as EngineCall's) */
 function post(msg, transfer) {
-  return new Promise(resolve => { const id = nextId++; pending.set(id, resolve); node.port.postMessage({ ...msg, id }, transfer || []); });
+  return new Promise(resolve => { const id = nextId++; pending.set(id, resolve); /** @type {AudioWorkletNode} */ (node).port.postMessage({ ...msg, id }, transfer || []); }); // (posted once the node is in)
 }
 
 const B = window.S88Boot; // the start-up log (ui/model.js): what loads here, when, and what it found
 async function boot() {
   const AC = window.AudioContext || window.webkitAudioContext;
   B.begin('audio', 'AUDIO OUT', { icon: 'bt:audio' });
-  ctx = new AC({ latencyHint: 'interactive' });
+  const ac = ctx = new AC({ latencyHint: 'interactive' }); // (ac: the same, for the callbacks below)
   // iPhone and iPad (Safari 17+): play through the ring/silent switch, as a music app does (the default 'auto' is
   // muted by it, as a web page's beeps are)
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older Safari */ }
+  try { const nav = /** @type {Navigator & { audioSession?: { type: string } }} */ (navigator); if (nav.audioSession) nav.audioSession.type = 'playback'; } catch (e) { /* older Safari */ }
   // A browser starts audio only after a click, a tap or a key (and some run the worklet only then): until then, a sign
   // that says so, and the first one anywhere starts it. iOS counts a finger's lifting (pointerup, touchend) as the
   // gesture, not its press, so both are listened for, and the listeners stay until the sound is running.
@@ -37,7 +48,7 @@ async function boot() {
     sign.textContent = '\u25B6 CLICK TO START THE STELLATE 88';
     sign.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;padding:14px 22px;font:700 16px/1 system-ui,sans-serif;letter-spacing:.05em;color:#111;background:#ffd23c;border:0;border-radius:6px;box-shadow:0 4px 18px #0008;cursor:pointer';
     sign.id = 's88-start'; document.body.appendChild(sign); // (hidden while the boot screen is up: its START press wakes the sound)
-    ctx.addEventListener('statechange', () => { if (ctx.state === 'running') sign.remove(); });
+    ctx.addEventListener('statechange', () => { if (ac.state === 'running') sign.remove(); });
     sign.addEventListener('click', () => sign.remove());
   }
   armWake();
@@ -47,7 +58,7 @@ async function boot() {
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const away = () => { if (!touch || !ctx || ctx.state !== 'running') return; wanted = true; ctx.suspend().catch(() => {}); };
   const back = () => { if (!ctx || !wanted || ctx.state === 'running' || document.visibilityState === 'hidden') return;
-    ctx.resume().then(() => { if (ctx.state === 'running') wanted = false; else armWake(); }, armWake); };
+    ctx.resume().then(() => { if (ac.state === 'running') wanted = false; else armWake(); }, armWake); };
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' ? away() : back());
   // The page going away (a reload, another address, the tab closed), on every machine: silent at once. (Paul: "when
   // I reload the page it loads and then plays a second of audio ... from the song that was playing before": Safari
@@ -61,11 +72,11 @@ async function boot() {
     if (!e.persisted) ctx.close().catch(() => {});
   });
   window.addEventListener('pageshow', e => {
-    if (e.persisted && unplugged && node && ctx.state !== 'closed') { node.connect(ctx.destination); unplugged = false; }
+    if (e.persisted && unplugged && node && ac.state !== 'closed') { node.connect(ac.destination); unplugged = false; }
     back();
   });
   window.addEventListener('focus', back);
-  ctx.addEventListener('statechange', () => { if (ctx.state === 'interrupted') { wanted = true; armWake(); } else if (ctx.state === 'running') wanted = false; });
+  ctx.addEventListener('statechange', () => { if (/** @type {string} */ (ac.state) === 'interrupted') { wanted = true; armWake(); } else if (ac.state === 'running') wanted = false; }); // (interrupted: iOS's own)
   B.begin('engine', 'ENGINE', { icon: 'bt:engine' });
   const [wasm] = await Promise.all([fetch('s88engine.wasm').then(r => { if (!r.ok) throw new Error('s88engine.wasm: ' + r.status); return r.arrayBuffer(); }),
     ctx.audioWorklet.addModule('s88engine.js')]);
@@ -73,23 +84,23 @@ async function boot() {
   await ctx.audioWorklet.addModule('worklet.js?5'); // (?5: its types; ?4 MEMORY's CPU timing; ?3 the clock fix and the microphone, past a cached copy)
   node = new AudioWorkletNode(ctx, 's88', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', processorOptions: { wasm } }); // (the input: the microphone, section 44)
   node.connect(ctx.destination);
-  const said = () => B.done('audio', ctx.sampleRate + ' HZ' + (ctx.state === 'running' ? '' : ', WAITING FOR A TAP'), { rate: ctx.sampleRate, waiting: ctx.state !== 'running' });
-  said(); if (ctx.state !== 'running') ctx.addEventListener('statechange', () => { if (ctx.state === 'running') B.set('audio', { detail: ctx.sampleRate + ' HZ', waiting: false }); });
-  const ready = new Promise((resolve, reject) => {
-    node.port.onmessage = e => {
+  const said = () => B.done('audio', ac.sampleRate + ' HZ' + (ac.state === 'running' ? '' : ', WAITING FOR A TAP'), { rate: ac.sampleRate, waiting: ac.state !== 'running' });
+  said(); if (ctx.state !== 'running') ctx.addEventListener('statechange', () => { if (ac.state === 'running') B.set('audio', { detail: ac.sampleRate + ' HZ', waiting: false }); });
+  const ready = /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
+    /** @type {AudioWorkletNode} */ (node).port.onmessage = e => { // (made above)
       const d = e.data;
       if (d.type === 'status') { for (const fn of listeners.s88status) fn(d.json); return; }
       if (d.type === 'result') { const done = pending.get(d.id); if (done) { pending.delete(d.id); done(JSON.parse(d.json)); } return; }
       if (d.type === 'ready') resolve();
       if (d.type === 'error') reject(new Error(d.message));
     };
-  });
+  }));
   await ready; // (the worklet compiled and instantiated the WebAssembly)
   B.done('engine', 'WASM ' + M.bytesText(wasm.byteLength) + ', RUNNING');
   // the library: the same bytes model.js shows the samples from (the line is done when both have them)
   B.begin('samples', 'SAMPLE ROM', { icon: 'bt:srom' });
   const [json, lib] = await Promise.all([fetch('samples.json').then(r => r.text()).catch(() => '[]'), M.libraryBytes().catch(() => ({ buf: new ArrayBuffer(0) }))]);
-  const why = r => { try { const j = JSON.parse(r); return j && j.error; } catch (e) { return null; } };
+  const why = (/** @type {{ error?: string } | boolean | null} */ r) => (r && typeof r === 'object' && r.error) || undefined; // (the answer, parsed: post's)
   const lr = await post({ type: 'library', json, bytes: lib.buf.slice(0) });
   if (why(lr)) throw new Error(why(lr));
   B.done('samples');
@@ -114,12 +125,13 @@ const WAKE = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
 function wake() {
   start();
   if (ctx && ctx.state === 'running') disarm();
-  else if (ctx) ctx.resume().then(() => { if (ctx.state === 'running') disarm(); }, () => {});
+  else if (ctx) ctx.resume().then(() => { if (/** @type {AudioContext} */ (ctx).state === 'running') disarm(); }, () => {});
 }
 function disarm() { if (!armed) return; armed = false; for (const t of WAKE) window.removeEventListener(t, wake, true); }
 function armWake() { if (armed || typeof window === 'undefined') return; armed = true; for (const t of WAKE) window.addEventListener(t, wake, true); }
 
 // ------------------------------------------------------------------ storage: IndexedDB
+/** @type {Promise<IDBDatabase> | null} */
 let dbp = null;
 const db = () => dbp || (dbp = new Promise((resolve, reject) => {
   const r = indexedDB.open('stellate88', 1);
@@ -127,14 +139,16 @@ const db = () => dbp || (dbp = new Promise((resolve, reject) => {
   r.onsuccess = () => resolve(r.result);
   r.onerror = () => reject(r.error);
 }));
-const tx = async (store, mode, fn) => { const d = await db(); return new Promise((resolve, reject) => {
+/** a transaction on a store: what fn's request found (the records as they were put), else true @returns {Promise<unknown>} */
+const tx = async (/** @type {'songs' | 'presets'} */ store, /** @type {IDBTransactionMode} */ mode, /** @type {(s: IDBObjectStore) => IDBRequest} */ fn) => { const d = await db(); return new Promise((resolve, reject) => {
   const t = d.transaction(store, mode), s = t.objectStore(store), r = fn(s);
   t.oncomplete = () => resolve(r && 'result' in r ? r.result : true);
   t.onerror = () => reject(t.error);
 }); };
-const safe = s => String(s || 'UNTITLED').replace(/[\/\\:*?"<>|]/g, '').trim().slice(0, 64) || 'UNTITLED';
+const safe = (/** @type {unknown} */ s) => String(s || 'UNTITLED').replace(/[\/\\:*?"<>|]/g, '').trim().slice(0, 64) || 'UNTITLED';
 
 // ------------------------------------------------------------------ files: downloads and a file input
+/** @param {string} name @param {Uint8Array} bytes @param {string} [mime] */
 function download(name, bytes, mime) {
   const url = URL.createObjectURL(new Blob([bytes], { type: mime || 'application/octet-stream' }));
   const a = document.createElement('a');
@@ -142,6 +156,7 @@ function download(name, bytes, mime) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
+/** @param {string[] | null} [exts] @returns {Promise<{ name: string, base64: string }[] | null>} */
 function pickFiles(exts) { // several at once: [{name, base64}] or null
   return new Promise(resolve => {
     const input = document.createElement('input');
@@ -149,7 +164,7 @@ function pickFiles(exts) { // several at once: [{name, base64}] or null
     if (exts && exts.length) input.accept = exts.map(e => '.' + e).join(',');
     input.style.display = 'none';
     input.onchange = async () => {
-      const fs = [...(input.files || [])]; input.remove();
+      const fs = Array.from(input.files || []); input.remove();
       if (!fs.length) return resolve(null);
       resolve(await Promise.all(fs.map(async f => ({ name: f.name, base64: toBase64(new Uint8Array(await f.arrayBuffer())) }))));
     };
@@ -158,6 +173,7 @@ function pickFiles(exts) { // several at once: [{name, base64}] or null
     input.click();
   });
 }
+/** @param {string[] | null} [exts] @returns {Promise<{ name: string, base64: string } | null>} */
 function pickFile(exts) {
   return new Promise(resolve => {
     const input = document.createElement('input');
@@ -176,14 +192,17 @@ function pickFile(exts) {
 }
 
 // ------------------------------------------------------------------ the platform's commands (Plugin.cpp's, here)
+/** @typedef {{ name: string, modified: number, png: string }} SongRec a song as the store keeps it */
+/** @typedef {{ key: string, kind: string, name: string, modified: number, json: unknown }} PresetRec a preset as the store keeps it */
 // <platform>
-const platform = {
-    async settings(o) {
+/** @type {Record<string, (...args: any[]) => unknown>} */
+const platform = { // (each called with the engine call's arguments, as EngineCall's)
+    async settings(/** @type {unknown} */ o) {
       const r = await post({ type: 'call', cmd: 'settings', args: [o || null] });
       return Object.assign(r || {}, { plugin: false, wrapper: 'Web', sampleRate: ctx ? ctx.sampleRate : 48000 });
     },
-    async importSample(b64, name) { // any audio file the browser can decode, mono, to the engine
-      const buf = await ctx.decodeAudioData(fromBase64(b64).buffer).catch(() => null);
+    async importSample(/** @type {string} */ b64, /** @type {string | undefined} */ name) { // any audio file the browser can decode, mono, to the engine
+      const buf = await /** @type {AudioContext} */ (ctx).decodeAudioData(fromBase64(b64).buffer).catch(() => null); // (after boot: there is one)
       if (!buf) return -1;
       const n = Math.min(buf.length, Math.floor(buf.sampleRate * 12) + 16), mono = new Float32Array(n);
       for (let c = 0; c < buf.numberOfChannels; ++c) { const d = buf.getChannelData(c); for (let i = 0; i < n; ++i) mono[i] += d[i] / buf.numberOfChannels; }
@@ -191,46 +210,46 @@ const platform = {
     },
     // the AUDIO track (section 44): a file the engine does not read itself (WAV and AIFF it does) decoded here, as the
     // plugin decodes it with JUCE's readers; then the engine's resampler, stereo
-    async audioImport(b64, name) {
+    async audioImport(/** @type {string} */ b64, /** @type {string | undefined} */ name) {
       const id = await post({ type: 'call', cmd: 'audioImport', args: [b64, name || 'TAKE'] });
       if (id !== -1) return id;
-      const buf = await ctx.decodeAudioData(fromBase64(b64).buffer).catch(() => null);
+      const buf = await /** @type {AudioContext} */ (ctx).decodeAudioData(fromBase64(b64).buffer).catch(() => null);
       if (!buf) return -1;
       const ch = Math.min(2, buf.numberOfChannels), n = Math.min(buf.length, Math.floor(buf.sampleRate * 600)), x = new Float32Array(n * ch);
       for (let c = 0; c < ch; ++c) { const d = buf.getChannelData(c); for (let i = 0; i < n; ++i) x[i * ch + c] = d[i]; }
       return post({ type: 'call', cmd: 'audioImportPcm', args: [toBase64(x), buf.sampleRate, ch, name || 'TAKE'] });
     },
     // the microphone into the worklet's input (the recorder's), asked for the first time it is wanted; off: let go
-    async audioInput(on) {
+    async audioInput(/** @type {boolean} */ on) {
       if (!on) { if (mic) { mic.src.disconnect(); mic.stream.getTracks().forEach(t => t.stop()); mic = null; } return false; }
       if (mic) return true;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } });
-        const src = ctx.createMediaStreamSource(stream); src.connect(node); mic = { stream, src }; return true;
+        const src = /** @type {AudioContext} */ (ctx).createMediaStreamSource(stream); src.connect(/** @type {AudioWorkletNode} */ (node)); mic = { stream, src }; return true; // (after boot)
       } catch (e) { return false; }
     },
     async listSongs() {
       // (Safari's IndexedDB can fail to open and never say so: the start-up line waited for ever. After 4 s, none)
-      const all = await Promise.race([tx('songs', 'readonly', s => s.getAll()), new Promise(res => setTimeout(() => res([]), 4000))]);
+      const all = /** @type {SongRec[]} */ (await Promise.race([tx('songs', 'readonly', s => s.getAll()), new Promise(res => setTimeout(() => res([]), 4000))]));
       return all.sort((a, b) => a.name < b.name ? -1 : 1).map(x => ({ name: x.name, modified: x.modified, png: x.png }));
     },
-    saveSong: (name, png) => tx('songs', 'readwrite', s => s.put({ name: safe(name), modified: Date.now(), png })).then(() => true),
-    loadSong: async name => { const r = await tx('songs', 'readonly', s => s.get(safe(name))); return r ? r.png : null; },
-    deleteSong: name => tx('songs', 'readwrite', s => s.delete(safe(name))).then(() => true),
-    async listPresets(kind) {
-      const all = await tx('presets', 'readonly', s => s.getAll());
+    saveSong: (/** @type {string} */ name, /** @type {string} */ png) => tx('songs', 'readwrite', s => s.put({ name: safe(name), modified: Date.now(), png })).then(() => true),
+    loadSong: async (/** @type {string} */ name) => { const r = /** @type {SongRec | undefined} */ (await tx('songs', 'readonly', s => s.get(safe(name)))); return r ? r.png : null; },
+    deleteSong: (/** @type {string} */ name) => tx('songs', 'readwrite', s => s.delete(safe(name))).then(() => true),
+    async listPresets(/** @type {string} */ kind) {
+      const all = /** @type {PresetRec[]} */ (await tx('presets', 'readonly', s => s.getAll()));
       return all.filter(x => x.kind === safe(kind)).sort((a, b) => a.name < b.name ? -1 : 1).map(x => ({ name: x.name, modified: x.modified, json: x.json }));
     },
-    savePreset: (kind, name, json) => tx('presets', 'readwrite', s => s.put({ key: safe(kind) + '/' + safe(name), kind: safe(kind), name: safe(name), modified: Date.now(),
+    savePreset: (/** @type {string} */ kind, /** @type {string} */ name, /** @type {string | object} */ json) => tx('presets', 'readwrite', s => s.put({ key: safe(kind) + '/' + safe(name), kind: safe(kind), name: safe(name), modified: Date.now(),
       json: typeof json === 'string' ? JSON.parse(json) : json })).then(() => true),
-    deletePreset: (kind, name) => tx('presets', 'readwrite', s => s.delete(safe(kind) + '/' + safe(name))).then(() => true),
-    exportFile(name, b64, mime) { const n = safe(name); download(n, fromBase64(b64), mime); return n; },
-    importFile: exts => pickFile(exts),
-    importFiles: exts => pickFiles(exts),
+    deletePreset: (/** @type {string} */ kind, /** @type {string} */ name) => tx('presets', 'readwrite', s => s.delete(safe(kind) + '/' + safe(name))).then(() => true),
+    exportFile(/** @type {string} */ name, /** @type {string} */ b64, /** @type {string | undefined} */ mime) { const n = safe(name); download(n, fromBase64(b64), mime); return n; },
+    importFile: (/** @type {string[] | undefined} */ exts) => pickFile(exts),
+    importFiles: (/** @type {string[] | undefined} */ exts) => pickFiles(exts),
     // the clipboard and the keyboard (the screen uses navigator.clipboard and its own textarea in a browser: these
     // answer the same calls the plugin's do)
-    clipboardSet: s => navigator.clipboard ? navigator.clipboard.writeText(String(s)).then(() => true, () => false) : false,
+    clipboardSet: (/** @type {unknown} */ s) => navigator.clipboard ? navigator.clipboard.writeText(String(s)).then(() => true, () => false) : false,
     clipboardGet: () => navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText().catch(() => null) : null,
     keyFocus: () => true,
 };
@@ -241,8 +260,11 @@ const platform = {
 // sound and held Play and Stop behind it. A Worker's engine does it instead, given the song: one with only the ROMs'
 // sounds (the band's, or a song with no recorded samples or audio clips) mixes there exactly as in the worklet. It
 // starts at the first such call; if it cannot start, the worklet answers as before.
-let compute = null, computeId = 1;
-const computePending = new Map();
+/** @type {Promise<Worker | null> | null} */
+let compute = null;
+let computeId = 1;
+/** @type {Map<number, (v: any) => void>} */
+const computePending = new Map(); // (each answer the engine's JSON)
 const computeEngine = () => compute || (compute = new Promise((resolve, reject) => {
   if (typeof Worker === 'undefined') return reject(new Error('no Worker'));
   const w = new Worker('compute.js');
@@ -258,7 +280,7 @@ const computeEngine = () => compute || (compute = new Promise((resolve, reject) 
 // (the song playing, from MIX's button: there too when the engine's tally shows nothing of the song's own in memory,
 // that is no recorded samples, audio clips or cubes, which only the worklet's engine has)
 const ownOnly = () => { const f = window.S88Web && window.S88Web.budgetRaw, r = f ? f() : null; return !!(r && Array.isArray(r.items)) && !r.items.some(it => /^(userSamples|longSamples|audio|cubes)$/.test(it.kind)); };
-const offThread = (cmd, args) => {
+const offThread = (/** @type {string} */ cmd, /** @type {any[]} */ args) => { // (args: the call's, as EngineCall's)
   if (cmd !== 'smartMix') return false;
   const o = args[0] && typeof args[0] === 'object' ? args[0] : {};
   if (o.song != null) return true;
@@ -266,13 +288,14 @@ const offThread = (cmd, args) => {
   args[0] = Object.assign({}, o, { song: M.songForEngine() });
   return true;
 };
+/** @type {EngineCall} */
 async function call(cmd, ...args) {
   await (booted || (booted = boot()));
   if (platform[cmd]) return platform[cmd](...args);
   if (offThread(cmd, args)) {
     const w = await computeEngine();
     if (w) {
-      const r = await new Promise(resolve => { const id = computeId++; computePending.set(id, resolve); w.postMessage({ type: 'call', id, cmd, args }); });
+      const r = await new Promise((/** @type {(v: any) => void} */ resolve) => { const id = computeId++; computePending.set(id, resolve); w.postMessage({ type: 'call', id, cmd, args }); });
       if (!(r && r.error)) return r;
     }
   }
@@ -291,18 +314,18 @@ window.S88Web = {
   async enableMidi() { // a MIDI keyboard on the computer, as the plugin gets MIDI from the host
     if (midiOn || !navigator.requestMIDIAccess) return midiOn;
     const access = await navigator.requestMIDIAccess();
-    const hook = input => { input.onmidimessage = e => { const [s, a, b] = e.data; if (s >= 0x80 && s < 0xF0) window.S88Web.midi(s, a, b || 0); }; };
+    const hook = (/** @type {MIDIInput} */ input) => { input.onmidimessage = e => { const [s, a, b] = /** @type {Uint8Array} */ (e.data); if (s >= 0x80 && s < 0xF0) /** @type {S88WebApi} */ (window.S88Web).midi(s, a, b || 0); }; }; // (a message has its bytes; S88Web: this)
     access.inputs.forEach(hook);
-    access.onstatechange = e => { if (e.port.type === 'input' && e.port.state === 'connected') hook(e.port); };
+    access.onstatechange = e => { const p = /** @type {MIDIPort} */ (e.port); if (p.type === 'input' && p.state === 'connected') hook(/** @type {MIDIInput} */ (p)); }; // (a change names its port)
     return (midiOn = true);
   },
 };
 booted = boot();
 booted.catch(e => {
   console.error('STELLATE 88: the engine could not start:', e);
-  const busy = k => B.line(k) && B.line(k).state === 'busy';
+  const busy = (/** @type {string} */ k) => { const l = B.line(k); return !!l && l.state === 'busy'; };
   const why = String(e && e.message || e), id = busy('engine') ? 'engine' : busy('audio') ? 'audio' : busy('tables') ? 'tables' : busy('samples') ? 'samples' : 'engine';
-  if (id === 'engine' && ctx && B.line('audio') && B.line('audio').state === 'busy') B.done('audio', ctx.sampleRate + ' HZ', { rate: ctx.sampleRate }); // (the output is there; the engine is not)
+  if (id === 'engine' && ctx && busy('audio')) B.done('audio', ctx.sampleRate + ' HZ', { rate: ctx.sampleRate }); // (the output is there; the engine is not)
   B.fail(id, (id === 'audio' ? 'The browser gave no audio output: ' : 'The sound engine did not start: ') + why,
     id === 'audio' ? 'Check that this browser can play sound, then try again.' : 'Reload to try again. A recent Chrome, Safari or Firefox is needed.');
 });

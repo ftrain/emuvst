@@ -20,7 +20,7 @@ const M = window.S88, Host = window.S88Host, O = window.S88Ops, S = window.S88Sc
 const U = window.S88State.U;
 const C = window.S88C = /** @type {S88CApi} */ ({});
 // the machine's logic the pages share, the core's (os/app/*.js): no drawing in it. The screen's V reads through to it
-window.S88App = window.S88App || {};
+window.S88App = window.S88App || /** @type {S88AppApi} */ ({}); // (its members: ui/os/app, ui/types/app-*.d.ts)
 const A = window.S88App;
 // ---- what is in front (the screen's state, the song): every surface's, and the commands'
 A.clone = (/** @type {any} */ o) => JSON.parse(JSON.stringify(o));
@@ -57,7 +57,7 @@ C.def = spec => {
 C.defs = (scope, list) => list.forEach(s => C.def(Object.assign({ scope }, s)));
 // what a command sees
 C.ctx = () => {
-  const s = M.song, t = Math.min(U.track, s.tracks.length - 1), tr = s.tracks[t], p = Math.min(tr.cur, tr.patterns.length - 1);
+  const s = M.song, t = Math.min(U.track, s.tracks.length - 1), tr = s.tracks[t], p = Math.min(tr.cur || 0, tr.patterns.length - 1);
   return { s, t, tr, p, pat: tr.patterns[p], U, M, Host, O, E, drum: tr.mode === 3, mono: tr.mode === 1 || tr.mode === 2 };
 };
 /** @type {(f: any, ctx: CommandCtx, args: CommandArgs | undefined, d?: any) => any} */
@@ -226,7 +226,7 @@ C.setValue = (c, ctx, args) => {
   return [O.set(path, v)].concat(extra || []);
 };
 // the options a kit control takes for a command
-C.bind = (id, args = {}, extra = {}) => {
+C.bind = (id, args = {}, extra = /** @type {any} */ ({})) => { // (no extra: nothing added)
   const c = reg.get(id); if (!c) throw new Error('no command ' + id);
   const cv = c.value, cget = c.get;
   /** @type {Partial<CommandRange>} */

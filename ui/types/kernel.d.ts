@@ -221,5 +221,3 @@ declare var S88Names: S88NamesApi;
 declare var S88Schema: S88SchemaApi;
 declare var S88Edits: S88EditsApi;
 declare var S88Doc: S88DocApi;
-declare var S88: any;
-declare var S88Chords: any;

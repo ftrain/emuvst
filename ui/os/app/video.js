@@ -9,7 +9,7 @@ const U = window.S88State.U;
 const St = window.S88State;
 const P64 = window.S88PNG;
 const A = window.S88App, C = window.S88C;
-const vid = A.vid = /** @type {any} */ ({});
+const vid = A.vid = /** @type {VidApi} */ ({}); // (filled in below, and by os/hires/vid.js)
 // ======================================================================= the song's video (spec 43.5, 43.8)
 vid.GENS = ['BARS', 'PLASMA', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'WORDS', 'CLIP', 'GRID', 'SWOOP', 'GLOBE', 'FLARE', 'LASER'];
 // WORDS's type (43.10): the font from the chip's type ROM (the first four) or TYPE CARTRIDGE 1 (43.13: the next
@@ -51,7 +51,7 @@ vid.defVideo = () => ({ fps: 30, channels: [0, 1, 2, 3].map(vid.defChannel), mas
 vid.of = s => (s && s.video) || DEF;
 const DEF = vid.defVideo();
 vid.chan = (s, i) => Object.assign({}, vid.defChannel(i), (vid.of(s).channels || [])[i] || {});
-vid.get = (s, i, key) => { const c = vid.chan(s, i); return key.startsWith('env.') ? Object.assign({ on: 0, a: 2, d: 6, s: 200, r: 12 }, c.env)[key.slice(4)] : c[key]; };
+vid.get = (s, i, key) => { const c = vid.chan(s, i); return key.startsWith('env.') ? Object.assign(/** @type {Record<string, number>} */ ({ on: 0, a: 2, d: 6, s: 200, r: 12 }), c.env)[key.slice(4)] : c[key]; };
 vid.master = s => {
   const m = Object.assign(vid.defMaster(), vid.of(s).master || {});
   if (m.strobe != null) { if (!(vid.of(s).master || {}).pulse && m.strobe) m.pulse = Math.min(3, m.strobe | 0); delete m.strobe; } // (an old song's STROBE, as PULSE)
@@ -62,10 +62,10 @@ vid.clips = s => vid.of(s).clips || [];
 vid.kara = s => Object.assign({ on: 0, t: -1, bars: 1 }, vid.of(s).kara || {});
 // the video as a whole: every part there (an older song's, or none, filled from the defaults)
 vid.whole = s => { const v = s.video || {}; return Object.assign(vid.defVideo(), v, { channels: [0, 1, 2, 3].map(k => vid.chan(s, k)), master: vid.master(s), cues: (v.cues || []).slice(), clips: (v.clips || []).slice(), kara: vid.kara(s) }); };
-const isWhole = s => { const v = s.video; return !!(v && Array.isArray(v.channels) && v.channels.length === 4 && v.channels.every(c => c && c.env) && v.master && Array.isArray(v.cues) && Array.isArray(v.clips) && v.kara); };
+const isWhole = (/** @type {Song} */ s) => { const v = s.video; return !!(v && Array.isArray(v.channels) && v.channels.length === 4 && v.channels.every((/** @type {VidChannel | null} */ c) => c && c.env) && v.master && Array.isArray(v.cues) && Array.isArray(v.clips) && v.kara); };
 // the ops that set a value of the video (a path under song.video): the video made whole first, if it is not
 vid.setOps = (s, path, value) => {
-  const ops = [], full = ['video'].concat(path);
+  const ops = [], full = /** @type {Path} */ (['video']).concat(path);
   if (!isWhole(s)) ops.push(O.set(['video'], vid.whole(s)));
   if (!O.equal(O.get(s, full), value) || ops.length) ops.push(O.set(full, value));
   return ops;
@@ -75,20 +75,22 @@ vid.fpsOps = (s, fps) => vid.setOps(s, ['fps'], fps);
 vid.masterOps = (s, key, value) => vid.setOps(s, ['master', key], value);
 vid.karaOps = (s, key, value) => vid.setOps(s, ['kara', key], value);
 // cues: kept in time order (a bar's, then the channel's)
-const byTime = (a, b) => a.bar - b.bar || a.ch - b.ch;
+const byTime = (/** @type {VidCue} */ a, /** @type {VidCue} */ b) => a.bar - b.bar || a.ch - b.ch;
 // more ops after some: f given the song as those leave it (so a second setOps does not make the video whole again)
 vid.then = (s, ops, f) => ops.concat(f(O.applyAll(s, ops)));
 // A cue that brings a channel in must be seen (Paul: "CUES don't seem to do anything": the first cue wiped in channel 2,
 // whose fader a new song keeps down): a channel some cue brings in, faded down or muted, is brought up with it
 vid.showOps = (s, ch) => {
   if (!vid.cues(s).some(c => c.ch === ch && /IN$/.test(c.do))) return [];
-  const c = vid.chan(s, ch); let ops = [];
+  const c = vid.chan(s, ch);
+  /** @type {Op[]} */
+  let ops = [];
   if ((c.fader | 0) < 32) ops = vid.ops(s, ch, 'fader', 255);
   if (c.mute) ops = vid.then(s, ops, t => vid.ops(t, ch, 'mute', 0));
   if (ops.length) window.S88Host.say('Channel ' + (ch + 1) + ' up, so its cue shows');
   return ops;
 };
-vid.cueAddOps = (s, cue) => { if (vid.cues(s).length >= vid.MAX_CUES) return []; const q = Object.assign({ bar: 0, ch: 0, do: 'CUT IN', wipe: 0, beats: 4 }, cue); return vid.then(s, vid.setOps(s, ['cues'], vid.cues(s).concat([q]).sort(byTime)), t => vid.showOps(t, q.ch)); };
+vid.cueAddOps = (s, cue) => { if (vid.cues(s).length >= vid.MAX_CUES) return []; const q = Object.assign({ bar: 0, ch: 0, do: 'CUT IN', wipe: 0, beats: 4 }, cue); return vid.then(s, vid.setOps(s, ['cues'], vid.cues(s).concat([/** @type {VidCue} */ (q)]).sort(byTime)), t => vid.showOps(t, q.ch)); };  // (the schema fills in its edge)
 vid.cueDelOps = (s, k) => k < 0 || k >= vid.cues(s).length ? [] : vid.setOps(s, ['cues'], vid.cues(s).filter((c, j) => j !== k));
 vid.cueSetOps = (s, k, key, value) => {
   if (k < 0 || k >= vid.cues(s).length) return [];
@@ -99,18 +101,18 @@ vid.cueSetOps = (s, k, key, value) => {
 vid.cueNow = (s, pos) => { const l = vid.cues(s), out = [-1, -1, -1, -1]; l.forEach((c, k) => { if (c.bar * 16 <= pos) out[c.ch & 3] = k; }); return out; };
 vid.clipOps = (s, slot, clip) => { const l = vid.clips(s).slice(); while (l.length <= slot) l.push(null); l[slot] = clip; while (l.length && !l[l.length - 1]) l.pop(); return vid.setOps(s, ['clips'], l); };
 // which track's notes a channel follows (track.vid = channel + 1; the first such track); -1 none
-vid.fromOf = (s, i) => s.tracks.findIndex(t => (t.vid | 0) === i + 1);
+vid.fromOf = (s, i) => s.tracks.findIndex(t => ((t.vid || 0) | 0) === i + 1);
 // a track sent to a channel: the channel's other senders let go (one track a channel, as the page shows it)
 vid.fromOps = (s, i, t) => {
   const ops = [];
-  s.tracks.forEach((tr, k) => { if ((tr.vid | 0) === i + 1 && k !== t) ops.push(O.set(['tracks', k, 'vid'], 0)); });
-  if (t >= 0 && s.tracks[t] && (s.tracks[t].vid | 0) !== i + 1) ops.push(O.set(['tracks', t, 'vid'], i + 1));
+  s.tracks.forEach((tr, k) => { if (((tr.vid || 0) | 0) === i + 1 && k !== t) ops.push(O.set(['tracks', k, 'vid'], 0)); });
+  if (t >= 0 && s.tracks[t] && ((s.tracks[t].vid || 0) | 0) !== i + 1) ops.push(O.set(['tracks', t, 'vid'], i + 1));
   return ops;
 };
 // ======================================================================= each source's page (43.15)
 // A generator's own settings: eight a channel (song: channel.k), each 0..255, 0 the generator's own (so a song made
 // before draws as it did). A choice's 0 is its first; a number's 0 is OWN. `lo`, `hi`: where RANDOM picks, in taste.
-const OWN = v => v ? String(v) : 'OWN', OFF = v => v ? String(v) : 'OFF';
+const OWN = (/** @type {number} */ v) => v ? String(v) : 'OWN', OFF = (/** @type {number} */ v) => v ? String(v) : 'OFF';
 // (the chip's wheel of twelve, in its order: Vse88.cpp wheel)
 const HUES = ['OWN', 'RED', 'PINK', 'MAGENTA', 'VIOLET', 'BLUE', 'SKY', 'TEAL', 'JADE', 'GREEN', 'LIME', 'YELLOW', 'ORANGE'];
 vid.PALETTES = ['OWN', 'FIRE', 'ICE', 'ACID', 'MONO', 'SUNSET', 'RAINBOW', 'MIAMI', 'EARTH'];
@@ -230,14 +232,16 @@ vid.presetOps = (s, i, n) => { const p = (vid.PRESETS[vid.chan(s, i).gen] || [])
 // RANDOM, in taste: each setting its own about a third of the time, else within its lo..hi; a new seed
 vid.randomOps = (s, i, r) => {
   const g = vid.chan(s, i).gen, list = vid.KNOBS[g] || [];
-  const k = list.map(d => r() < 0.3 ? 0 : d.opts ? Math.floor(r() * d.opts.length) : d.lo + Math.floor(r() * (d.hi - d.lo + 1))).concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8);
+  const k = list.map(d => r() < 0.3 ? 0 : d.opts ? Math.floor(r() * d.opts.length) : (d.lo || 0) + Math.floor(r() * ((d.hi || 0) - (d.lo || 0) + 1))).concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8);
   return vid.then(s, vid.ops(s, i, 'k', k), t => vid.ops(t, i, 'seed', 1 + Math.floor(r() * 9999)));
 };
 // the song uses the chip: it has video, or a track plays a channel
-vid.inUse = s => !!(s && (s.video || s.tracks.some(t => (t.vid | 0) > 0)));
+vid.inUse = s => !!(s && (s.video || s.tracks.some(t => ((t.vid || 0) | 0) > 0)));
 // ======================================================================= the screen's state: the channel whose card shows, the view
 // (and WIPES: the wipe sheet, its family and page, the cue it picks for)
-St.SHAPE.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0, clip: 0, lib: 0, libN: 0 };
+/** @type {VidUi} */
+const VID_SHAPE = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0, clip: 0, lib: 0, libN: 0 };
+St.SHAPE.vid = VID_SHAPE;
 // (by number, as the songs and the tests keep them: SETUP was MASTER, BLOCKS was CABLE; SOURCE is the channel's page)
 vid.VIEWS = ['CHANNELS', 'SETUP', 'CLIPS', 'CUES', 'WIPES', 'BLOCKS', 'SOURCE', 'LIBRARY'];
 vid.ui = () => U.vid || (U.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0, clip: 0, lib: 0 });
@@ -247,13 +251,13 @@ vid.ui = () => U.vid || (U.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, ful
 vid.clipFromRGBA = (name, frames) => {
   frames = frames.slice(0, vid.CLIP_FRAMES);
   const N = vid.CW * vid.CH, count = new Uint32Array(4096);
-  const c12 = (px, i) => ((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4);
+  const c12 = (/** @type {ArrayLike<number>} */ px, /** @type {number} */ i) => ((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4);
   for (const f of frames) for (let i = 0; i < N; ++i) count[c12(f, i * 4)]++;
   const used = []; for (let c = 1; c < 4096; ++c) if (count[c]) used.push(c);
   used.sort((a, b) => count[b] - count[a] || a - b);
   const pal = [0].concat(used.slice(0, 255)); while (pal.length < 256) pal.push(0);
-  const near = new Int16Array(4096).fill(-1), gun = (c, k) => (c >> (8 - 4 * k)) & 15;
-  const nearest = c => {
+  const near = new Int16Array(4096).fill(-1), gun = (/** @type {number} */ c, /** @type {number} */ k) => (c >> (8 - 4 * k)) & 15;
+  const nearest = (/** @type {number} */ c) => {
     if (near[c] >= 0) return near[c];
     let best = 0, bd = 1e9;
     for (let k = 0; k < 256; ++k) { if (k && !pal[k] && k > used.length) break; const p = pal[k], d = (gun(c, 0) - gun(p, 0)) ** 2 + (gun(c, 1) - gun(p, 1)) ** 2 + (gun(c, 2) - gun(p, 2)) ** 2; if (d < bd) { bd = d; best = k; if (!d) break; } }
@@ -285,6 +289,7 @@ vid.clipFrames = clip => {
   return frames;
 };
 // TEST CARD: colour bars over a grey ramp and a checker, eight frames with a white line sweeping across (made once)
+/** @type {VidClip | null} */
 let card = null;
 vid.testCard = () => card || (card = vid.clipFromRGBA('TEST CARD', [0, 1, 2, 3, 4, 5, 6, 7].map(f => {
   const W = vid.CW, H = vid.CH, px = new Uint8ClampedArray(W * H * 4), BARS = [[255, 255, 255], [255, 255, 0], [0, 255, 255], [0, 255, 0], [255, 0, 255], [255, 0, 0], [0, 0, 255]];
@@ -303,8 +308,12 @@ vid.clipBytes = s => vid.clips(s).reduce((n, c) => n + (c ? c.n * vid.CW * vid.C
 // (its catalogue line; its page kept, never shown) into the song, where the note can be changed again. A slot's clip is doubled to 320 x 200, and as
 // many frames as fit the clip memory (8, 16, 32 or 64, taken evenly so the loop keeps its length).
 vid.LIB_FRAMES = [8, 16, 32, 64];
-let lib = null, libWait = null;
+/** @type {LibClip[] | null} */
+let lib = null;
+/** @type {Promise<void> | null} */
+let libWait = null;
 const LIBKEY = 's88.vse.clipnotes';
+/** @type {Record<string, Partial<LibClip>> | null} */
 let libMem = null;
 const libNotes = () => { if (libMem) return libMem; try { return JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(LIBKEY)) || '{}') || {}; } catch (e) { return {}; } };
 vid.library = () => {
@@ -328,7 +337,7 @@ vid.libFit = (s, slot) => {
   let n = 0; for (const k of vid.LIB_FRAMES) if (k <= f) n = k; return n;
 };
 // the frames a film brings into a slot: as picked (FRAMES), cut to what fits
-vid.libCount = (s, slot) => { const fit = vid.libFit(s, slot), want = vid.LIB_FRAMES[(vid.ui().libN | 0) - 1]; return want ? (want <= fit ? want : 0) : fit; };
+vid.libCount = (s, slot) => { const fit = vid.libFit(s, slot), want = vid.LIB_FRAMES[((vid.ui().libN || 0) | 0) - 1]; return want ? (want <= fit ? want : 0) : fit; };
 // a library clip's grid (RGBA, 8 x 8 frames of fw x fh) to n frames of 320 x 200, each pixel doubled
 vid.libFrames = (grid, n, fw = 160, fh = 100) => {
   const out = [], W = vid.CW, H = vid.CH, gw = fw * 8;
@@ -354,12 +363,15 @@ vid.clipMetaOps = (s, slot, key, value) => {
 const LINE = 26;
 vid.words = notes => {
   const syl = (notes || []).filter(n => n.w && n.w !== '-' && n.w !== '_').slice().sort((a, b) => a.s - b.s);
-  const words = []; let word = null;
+  /** @type {VidWord[]} */
+  const words = [];
+  /** @type {VidWord | null} */
+  let word = null;
   for (const n of syl) {
-    const t = n.w.replace(/-$/, '').toUpperCase();
+    const t = /** @type {string} */ (n.w).replace(/-$/, '').toUpperCase();
     if (!word) word = { text: '', parts: [] };
     word.parts.push({ n, from: word.text.length, len: t.length }); word.text += t;
-    if (!/-$/.test(n.w)) { words.push(word); word = null; }
+    if (!/-$/.test(/** @type {string} */ (n.w))) { words.push(word); word = null; }
   }
   if (word) words.push(word);
   return words;
@@ -367,13 +379,16 @@ vid.words = notes => {
 // the word sung at step pos: the last begun (held until the next), '' before the first
 vid.wordAt = (notes, pos) => { let out = ''; for (const w of vid.words(notes)) { if (w.parts[0].n.s <= pos) out = w.text; else break; } return out; };
 vid.lines = notes => {
-  const lines = []; let line = { text: '', syl: [] };
+  /** @type {VidLine[]} */
+  const lines = [];
+  /** @type {VidLine} */
+  let line = { text: '', syl: [] };
   for (const w of vid.words(notes)) {
     const sep = line.text ? 1 : 0;
     if (line.text && line.text.length + sep + w.text.length > LINE) { lines.push(line); line = { text: '', syl: [] }; }
     const at = line.text ? line.text.length + 1 : 0;
     line.text += (line.text ? ' ' : '') + w.text.slice(0, LINE);
-    for (const p of w.parts) line.syl.push({ s: p.n.s, l: Math.max(0.01, +p.n.l || 1), from: at + p.from, len: p.len });
+    for (const p of w.parts) line.syl.push({ s: p.n.s, l: Math.max(0.01, +(p.n.l || 0) || 1), from: at + p.from, len: p.len });
   }
   if (line.text) lines.push(line);
   return lines;
@@ -394,11 +409,13 @@ vid.title = (lines, pos) => {
   const gap = first.s - pos, dots = gap > 0 && gap <= 16 && sung === 0 ? Math.ceil(gap / 4) : 0;
   return { l1: line.text, l2: lines.length > 1 ? lines[(li + 1) % lines.length].text : '', sung, frac, dots };
 };
-const clipKey = s => vid.clips(s).map(c => c ? c.name + ':' + c.n + ':' + c.data.length + ':' + c.data.slice(-16) : '').join('|');
+const clipKey = (/** @type {Song} */ s) => vid.clips(s).map(c => c ? c.name + ':' + c.n + ':' + c.data.length + ':' + c.data.slice(-16) : '').join('|');
 // ======================================================================= the cues (43.8, the video lane)
 // Where each channel is at step pos (16 a bar) of the song: its last cue's, or, before its first, out if that brings
 // it in. Without cues a channel is in. {wipe: -1 | 0..31, pos: 0..256}
-const cueAt = (s, ch, pos) => { let cur = null; for (const c of vid.cues(s)) if (c.ch === ch && c.bar * 16 <= pos) cur = c; return cur; };
+const cueAt = (/** @type {Song} */ s, /** @type {number} */ ch, /** @type {number} */ pos) => {
+  /** @type {VidCue | null} */
+  let cur = null; for (const c of vid.cues(s)) if (c.ch === ch && c.bar * 16 <= pos) cur = c; return cur; };
 vid.cueState = (s, ch, pos) => {
   const mine = vid.cues(s).filter(c => c.ch === ch);
   if (!mine.length) return { wipe: -1, pos: 256 };
@@ -415,7 +432,7 @@ vid.BCOLS = ['WHITE', 'BLACK', 'GOLD', 'RED', 'CYAN', 'MAGENTA', 'GREEN', 'BLUE'
 vid.BCOL12 = [0xFFF, 0x000, 0xFC0, 0xF22, 0x0EF, 0xF0E, 0x2F4, 0x24F];
 vid.cueEdge = (s, ch, pos) => {
   const c = cueAt(s, ch, pos);
-  return c && /^WIPE/.test(c.do) ? { soft: c.soft | 0, border: c.border | 0, bcol: vid.BCOL12[c.bcol | 0] || 0xFFF, rev: c.rev | 0 } : { soft: 0, border: 0, bcol: 0xFFF, rev: 0 };
+  return c && /^WIPE/.test(c.do) ? { soft: (c.soft || 0) | 0, border: (c.border || 0) | 0, bcol: vid.BCOL12[(c.bcol || 0) | 0] || 0xFFF, rev: (c.rev || 0) | 0 } : { soft: 0, border: 0, bcol: 0xFFF, rev: 0 };
 };
 // ======================================================================= each tick: the song's values into the chip
 const playing = () => !!(M.status && M.status.transport && M.status.transport.playing) || !!(M.transport && M.transport.playing);
@@ -441,14 +458,14 @@ vid.titleNow = null;
 vid.pitchBars = (notes, pos, cyc) => {
   const out = [];
   for (const n of notes || []) for (const k of [-1, 0, 1]) {
-    const st = Math.round(((n.s | 0) + k * cyc - pos) * 16), ln = Math.max(1, Math.round((+n.l || 1) * 16));
+    const st = Math.round(((n.s | 0) + k * cyc - pos) * 16), ln = Math.max(1, Math.round((+(n.l || 0) || 1) * 16));
     if (st + ln > -8 * 16 && st < 24 * 16 && out.length < 64) out.push({ start: st, len: ln, note: n.n | 0 });
   }
   return out.sort((a, b) => a.start - b.start);
 };
 // the pattern track t plays now and the step it is at in it (its notes past its length wrapped as the song plays them)
-const patNow = (s, t) => {
-  const tr = s.tracks[t], st = M.status || {}, pat = tr && tr.patterns[Math.max(0, (st.cur || [])[t] | 0)];
+const patNow = (/** @type {Song} */ s, /** @type {number} */ t) => {
+  const tr = s.tracks[t], st = /** @type {Partial<EngineStatus>} */ (M.status || {}), pat = tr && tr.patterns[Math.max(0, (st.cur || [])[t] | 0)];
   if (!pat) return null;
   const len = Math.max(1, pat.len | 0), cyc = Math.max(len, ...(pat.notes || []).map(n => (n.s | 0) + 1));
   return { pat, cyc, pos: (((st.playPass || [])[t] | 0) * len + ((st.playStep || [])[t] | 0)) % cyc };
@@ -470,7 +487,8 @@ vid.chordShift = (s, pos) => {
   const d = (((c.notes[0] - ch[0].notes[0]) % 12) + 12) % 12;
   return d > 6 ? d - 12 : d;
 };
-const follows = tr => tr.mode !== 3 && (tr.follow || 'DEGREE') !== 'OFF';
+const follows = (/** @type {Track} */ tr) => tr.mode !== 3 && (tr.follow || 'DEGREE') !== 'OFF';
+/** @type {(VidFollow | null)[]} */
 const follow = [];
 vid.notesSent = 0;
 vid.syllables = 0;
@@ -480,7 +498,14 @@ vid.syllables = 0;
 vid.WIPE_COUNT = 372;
 vid.ICON_W = 64;
 vid.ICON_H = 40;
-const wipeNames = [], famNames = [], wipeFams = [], ramps = [];
+/** @type {string[]} */
+const wipeNames = [];
+/** @type {string[]} */
+const famNames = [];
+/** @type {number[]} */
+const wipeFams = [];
+/** @type {Uint8Array[]} */
+const ramps = [];
 vid.familyOf = f => { const l = []; for (let i = 0; i < vid.WIPE_COUNT; ++i) if (vid.wipeFamily(i) === f) l.push(i); return l; };
 // An icon's RGBA: where the wipe has come (the ramp under pos, 0..256) the new picture, amber, shaded by its ramp; the
 // rest the old, blue; the edge a white line. pos 128: half way, so the geometry shows
@@ -500,6 +525,7 @@ vid.iconRGBA = (i, pos, e) => {
   }
   return out;
 };
+/** @type {RgbaCanvas[]} */
 const icons = [];
 // ======================================================================= the start-up log (13.8)
 // The VSE-88 among the systems: its module loaded at start (so VID is ready when it opens), its channels and its
@@ -507,7 +533,7 @@ const icons = [];
 const Bt = window.S88Boot;
 // ======================================================================= the page's icon (a monitor showing colour bars)
 // Drawn, not typed: a bezel ('m' material), its screen outlined, three bars (FLAT red, green, blue), a neck and a foot.
-const monitor = n => {
+const monitor = (/** @type {number} */ n) => {
   const rows = Array.from({ length: n }, () => Array(n).fill('.')), b = n >= 24 ? 2 : 1, top = Math.round(n / 12), bot = Math.round(n * 0.7);
   for (let y = top; y <= bot; ++y) for (let x = 0; x < n; ++x) {
     const edge = y === top || y === bot || x === 0 || x === n - 1, sx0 = b + 1, sx1 = n - b - 2, sy0 = top + b + 1, sy1 = bot - b - 1;
@@ -520,7 +546,7 @@ const monitor = n => {
   return rows.map(r => r.join(''));
 };
 // FULL SCREEN's icon: four corners, pointing out
-const corners = n => { const rows = Array.from({ length: n }, () => Array(n).fill('.')), L = Math.round(n / 3), b = n >= 24 ? 2 : 1;
+const corners = (/** @type {number} */ n) => { const rows = Array.from({ length: n }, () => Array(n).fill('.')), L = Math.round(n / 3), b = n >= 24 ? 2 : 1;
   for (let k = 0; k < L; ++k) for (let t = 0; t < b; ++t) for (const [x, y] of [[k, t], [t, k], [n - 1 - k, t], [n - 1 - t, k], [k, n - 1 - t], [t, n - 1 - k], [n - 1 - k, n - 1 - t], [n - 1 - t, n - 1 - k]]) rows[y][x] = '#';
   return rows.map(r => r.join('')); };
 // what the page's drawing reads

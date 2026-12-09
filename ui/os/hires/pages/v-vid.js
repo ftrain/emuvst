@@ -10,7 +10,7 @@
 'use strict';
 const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C, U = V.U;
-const { vid, rnd, CH, NV, chGen, nth, flip, choice, cueGen, cueChoice, NUMS, SLOTS, clipText, libText, slotName, selects, bind, CHCOL } = /** @type {any} */ (window.S88App).vidParts; // (os/app/vid.js)
+const { vid, rnd, CH, NV, chGen, nth, flip, choice, cueGen, cueChoice, NUMS, SLOTS, clipText, libText, slotName, selects, bind, CHCOL } = window.S88App.vidParts; // (os/app/vid.js)
 // (its tab after MIX's: the sound's last page, then the picture's)
 const page = { key: 'vid', name: 'VID', icon: 'pVid', tip: 'The VSE-88: four channels of video, played by the tracks', draw };
 { const at = V.pages.findIndex(p => p.key === 'mix'); if (at >= 0) V.pages.splice(at + 1, 0, page); else V.add(page); }
@@ -19,6 +19,7 @@ const page = { key: 'vid', name: 'VID', icon: 'pVid', tip: 'The VSE-88: four cha
  
 // (VID's commands: the core's, os/app/vid.js)
 
+/** @param {Rect} r */
 function draw(r) {
   const c = V.header(r, 'VID', 'pVid'), ui = vid.ui(), s = M.song;
   K.seg('vid.view', r.x + r.w - 476, r.y + 4, 470, 18, Object.assign(bind('vid.view', {}), { opts: vid.VIEWS, col: 'amber', ink: 'black', font: 'small' }));
@@ -49,6 +50,7 @@ function draw(r) {
   }
 }
 // the chip's picture into a rectangle, as SETUP's SCREEN says: SHARP, SOFT, or TV (soft, with its lines)
+/** @param {number} x @param {number} y @param {number} w @param {number} h */
 function picture(x, y, w, h) {
   const cv = vid.canvas();
   if (!cv) {
@@ -64,7 +66,7 @@ function picture(x, y, w, h) {
 // FULL SCREEN: the picture alone, as big as it goes in whole pixels (SOFT and TV: as big as it goes), on black; a click
 // or Escape leaves. Drawn instead of the screen while it is on (main.js asks first)
 vid.drawFull = () => {
-  const ui = vid.ui(); if (ui.full && (U.page !== 'vid' || (U.lo && U.lo.on))) ui.full = 0; // (leaving VID, or in LO-RES, leaves it)
+  const ui = /** @type {VidUi & { fullAt?: number }} */ (vid.ui()); if (ui.full && (U.page !== 'vid' || (U.lo && U.lo.on))) ui.full = 0; // (leaving VID, or in LO-RES, leaves it)
   if (!ui.full) return false;
   G.begin(); const W = G.W || 1024, H = G.H || 640;
   G.fill(0, 0, W, H, 'black');
@@ -79,6 +81,7 @@ vid.drawFull = () => {
   return true;
 };
 
+/** @param {number} i @param {number} x @param {number} y @param {number} w @param {number} h @param {Song} s @param {boolean} on */
 function strip(i, x, y, w, h, s, on) {
   G.fill(x, y, w, h, on ? 'g13' : 'g12'); G.frame(x, y, w, h, on ? 'amber' : 'g8', on ? 2 : 1);
   K.region(x, y, w, h, { id: 'vid.strip' + i, cmd: 'vid.sel', args: { ch: i }, tip: C.tipOf('vid.sel', { ch: i }) });
@@ -99,13 +102,14 @@ function strip(i, x, y, w, h, s, on) {
   G.fill(mx + 44, y + 52, 52, 10, 'well'); if (op > 0) G.fill(mx + 45, y + 53, Math.max(1, Math.round(50 * op / 255)), 8, CHCOL[i]);
 }
 
+/** @param {number} i @param {number} x @param {number} y @param {number} w @param {number} h @param {Song} s */
 function card(i, x, y, w, h, s) {
   if (h < 60) return;
   G.fill(x, y, w, h, 'g12'); G.frame(x, y, w, h, 'g8');
   const gen = vid.get(s, i, 'gen');
   K.label('vid.card', x + 8, y + 11, w - 120, 'CHANNEL ' + (i + 1) + ' · ' + gen, 'ink', 'title');
   K.button('vid.source' + i, x + w - 104, y + 3, 98, 18, { cmd: 'vid.source', args: { ch: i }, label: 'ITS PAGE', icon: 'right' });
-  const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 10), row = k => y + 24 + k * 22, f = (id, col, k, o) => K.field(id + i, cs[col][0], row(k), cs[col][1], 18, bind(id, { ch: i }, o));
+  const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 10), row = (/** @type {number} */ k) => y + 24 + k * 22, f = (/** @type {string} */ id, /** @type {number} */ col, /** @type {number} */ k, /** @type {FieldOpts} */ o) => K.field(id + i, cs[col][0], row(k), cs[col][1], 18, bind(id, { ch: i }, o));
   f('vid.seed', 0, 0, { label: 'SEED', lw: 58 }); f('vid.speed', 1, 0, { label: 'SPEED', lw: 58 });
   f('vid.x', 0, 1, { label: 'X', lw: 58 }); f('vid.y', 1, 1, { label: 'Y', lw: 58 });
   f('vid.zoom', 0, 2, { label: 'ZOOM', lw: 58, step: 8 });
@@ -118,10 +122,11 @@ function card(i, x, y, w, h, s) {
   extras(i, x + 8, row(6), w - 16, s, gen);
 }
 // what the source needs on its card and its page: WORDS its text, CLIP its slot and loop
+/** @param {number} i @param {number} x @param {number} y @param {number} w @param {Song} s @param {string} gen */
 function extras(i, x, y, w, s, gen) {
   if (gen === 'WORDS') {
     const q = K.cols(x, w, ['1fr', 62, 84], 4);
-    K.textField('vid.text' + i, q[0][0], y, q[0][1], 18, Object.assign(bind('vid.text', { ch: i }), { set: v => C.exec('vid.text', { ch: i, value: v }), allowEmpty: true, max: 49, placeholder: 'what it says…' }));
+    K.textField('vid.text' + i, q[0][0], y, q[0][1], 18, Object.assign(bind('vid.text', { ch: i }), { set: (/** @type {string} */ v) => C.exec('vid.text', { ch: i, value: v }), allowEmpty: true, max: 49, placeholder: 'what it says…' }));
     K.pick('vid.font' + i, q[1][0], y, q[1][1], 18, bind('vid.font', { ch: i }, { label: null, opts: vid.FONTS }));
     K.pick('vid.look' + i, q[2][0], y, q[2][1], 18, bind('vid.look', { ch: i }, { label: null, opts: vid.LOOKS }));
   } else if (gen === 'CLIP') {
@@ -133,10 +138,12 @@ function extras(i, x, y, w, s, gen) {
   } else K.elide('vid.hint' + i, x, y + 9, w, vid.KNOBS[gen] ? 'MORE ON ITS PAGE: ' + vid.KNOBS[gen].map(d => d.label).join(', ') : 'ITS SEED SETS ITS LOOK, A NOTE ITS COLOUR AND SCALE', 'g5', 'small');
 }
 
+/** @param {number} x @param {number} y @param {number} w @param {number} h @param {string} title */
 function panel(x, y, w, h, title) { G.fill(x, y, w, h, 'g12'); G.frame(x, y, w, h, 'g8'); K.label('vid.t.' + title, x + 8, y + 11, w - 16, title, 'ink', 'title'); }
 
 // SOURCE: the picked channel's source as a small app: which channel, what source; its presets and RANDOM; its own
 // settings; the generator's common ones; its envelope drawn; what it follows, in words
+/** @param {number} x @param {number} y @param {number} w @param {number} h @param {Song} s */
 function source(x, y, w, h, s) {
   const i = vid.ui().sel | 0, gen = vid.get(s, i, 'gen'), list = vid.KNOBS[gen] || [], pre = vid.PRESETS[gen] || [];
   panel(x, y, w, h, gen);
@@ -144,7 +151,7 @@ function source(x, y, w, h, s) {
   K.pick('vid.srcGen', x + 8, y + 26, w - 16, 18, bind('vid.gen', { ch: i }, { label: 'SOURCE', lw: 58, opts: vid.GENS }));
   let ry = y + 50;
   if (pre.length) {
-    const pc = K.cols(x + 8, w - 16, pre.map(() => '1fr').concat([22]), 3);
+    const pc = K.cols(x + 8, w - 16, /** @type {(number | string)[]} */ (pre.map(() => '1fr')).concat([22]), 3);
     pre.forEach((p, k) => K.button('vid.preset' + k, pc[k][0], ry, pc[k][1], 18, { cmd: 'vid.preset', args: { ch: i, k }, label: p[0], font: 'small' }));
     K.button('vid.random', pc[pre.length][0], ry, pc[pre.length][1], 18, { cmd: 'vid.random', args: { ch: i }, icon: 'dice' });
     ry += 24;
@@ -158,7 +165,7 @@ function source(x, y, w, h, s) {
   });
 
   ry += 4;
-  const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 10), f = (id, col, o) => K.field(id + 's', cs[col][0], ry, cs[col][1], 18, bind(id, { ch: i }, o));
+  const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 10), f = (/** @type {string} */ id, /** @type {number} */ col, /** @type {FieldOpts} */ o) => K.field(id + 's', cs[col][0], ry, cs[col][1], 18, bind(id, { ch: i }, o));
   f('vid.seed', 0, { label: 'SEED', lw: 46 }); f('vid.speed', 1, { label: 'SPEED', lw: 46 }); ry += 22;
   f('vid.x', 0, { label: 'X', lw: 46 }); f('vid.y', 1, { label: 'Y', lw: 46 }); ry += 22;
   f('vid.zoom', 0, { label: 'ZOOM', lw: 46, step: 8 });
@@ -166,17 +173,17 @@ function source(x, y, w, h, s) {
   // the envelope as a curve: attack up, decay to the sustain, held, released (a drag on it: its four fields)
   const env = Object.assign({ on: 0, a: 2, d: 6, s: 200, r: 12 }, vid.chan(s, i).env), eh = Math.max(24, Math.min(48, y + h - ry - 54));
   G.fill(x + 8, ry, w - 16, eh, 'well'); G.frame(x + 8, ry, w - 16, eh, 'wellLine2');
-  { const tot = env.a + env.d + 30 + env.r || 1, sx = (w - 20) / tot, bx = x + 10, by = ry + eh - 3, top = ry + 3, lv = v => by - (by - top) * v / 255;
+  { const tot = env.a + env.d + 30 + env.r || 1, sx = (w - 20) / tot, bx = x + 10, by = ry + eh - 3, top = ry + 3, lv = (/** @type {number} */ v) => by - (by - top) * v / 255;
     const pts = [[bx, by], [bx + env.a * sx, lv(255)], [bx + (env.a + env.d) * sx, lv(env.s)], [bx + (env.a + env.d + 30) * sx, lv(env.s)], [bx + tot * sx, by]];
     for (let k = 1; k < pts.length; ++k) G.line(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1], env.on ? CHCOL[i] : 'g6');
     K.region(x + 8, ry, w - 16, eh, { id: 'vid.envCurve', cmd: 'vid.env', args: { ch: i }, tip: env.on ? 'Its envelope. Drag its three handles, or set the fields below' : 'The envelope is off: the channel shows all the time' });
     // (43.16) its handles, dragged: the peak (ATTACK), the knee (DECAY across, SUSTAIN up), the end (RELEASE). The
     // frames a pixel is set when the drag starts, so the curve does not run away under the pointer as it rescales
-    if (env.on) [['vid.envA', pts[1], 'Drag sideways: the frames from a note to its peak'], ['vid.envK', pts[2], 'DECAY sideways, SUSTAIN up and down'], ['vid.envR', pts[4], 'Drag sideways: the frames from the note\'s end to nothing']].forEach(([id, p, tip]) => {
+    if (env.on) /** @type {[string, number[], string][]} */ ([['vid.envA', pts[1], 'Drag sideways: the frames from a note to its peak'], ['vid.envK', pts[2], 'DECAY sideways, SUSTAIN up and down'], ['vid.envR', pts[4], 'Drag sideways: the frames from the note\'s end to nothing']]).forEach(([id, p, tip]) => {
       const hot = K.isDrag(id) || K.isHover(id);
       G.fill(p[0] - 3, p[1] - 3, 7, 7, hot ? 'amber' : CHCOL[i]); G.frame(p[0] - 3, p[1] - 3, 7, 7, 'black');
       K.region(p[0] - 6, p[1] - 6, 13, 13, { id, cmd: id === 'vid.envK' ? 'vid.d' : id === 'vid.envA' ? 'vid.a' : 'vid.r', args: { ch: i }, tip, cursor: 'hand', cursorDrag: 'grabbing',
-        down: () => { const d = K.drag; d.v0 = Object.assign({}, env); d.sx = sx; },
+        down: () => { const d = /** @type {KitDrag} */ (K.drag); d.v0 = Object.assign({}, env); d.sx = sx; },
         move: (mx, my) => {
           const d = K.drag; if (!d || !d.v0) return; const fr = Math.round((mx - d.x0) / d.sx);
           if (id === 'vid.envA') C.exec('vid.a', { ch: i, value: Host.clamp(d.v0.a + fr, 0, 120) });
@@ -193,6 +200,7 @@ function source(x, y, w, h, s) {
 }
 
 // SETUP: the chip's settings and the master's effects; the cartridge slot; the karaoke lines
+/** @param {number} x @param {number} y @param {number} w @param {number} h @param {Song} s */
 function setup(x, y, w, h, s) {
   panel(x, y, w, 178, 'SETUP');
   const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 8), m = vid.master(s);
@@ -232,6 +240,7 @@ function setup(x, y, w, h, s) {
   K.elide('vid.kline', x + 124, ky + 57, w - 132, k.on ? (tt && tt.l1 ? tt.l1 : 'THE LINES SHOW WHILE THE SONG PLAYS') : 'OFF', 'g5', 'small');
 }
 
+/** @param {number} x @param {number} y @param {number} w @param {number} h @param {Song} s */
 function clips(x, y, w, h, s) {
   panel(x, y, w, h, 'CLIPS');
   const used = vid.clipBytes(s), sel = vid.ui().clip | 0;
@@ -247,14 +256,14 @@ function clips(x, y, w, h, s) {
     if (c) K.button('vid.clipDel' + k, x + w - 36, ry + 2, 22, 18, { cmd: 'vid.clipDel', args: { slot: k }, icon: 'del' });
   });
   // the picked slot: its name, its note, where it came from
-  let ry = y + 42 + 8 * 24 + 8; const c = vid.clips(s)[sel];
+  let ry = y + 42 + 8 * 24 + 8; const c = /** @type {(VidClip & { info?: string }) | null} */ (vid.clips(s)[sel]); // (info: a clip's note from before the card had fields)
   K.label('vid.clipAbout', x + 8, ry + 4, w - 16, 'SLOT ' + (sel + 1), 'ink', 'title'); ry += 16;
   if (!c) {
     K.elide('vid.chint', x + 8, ry + 6, w - 16, 'EMPTY. A FILE, THE TEST CARD, OR A FILM FROM THE LIBRARY', 'g5', 'small');
     K.button('vid.toLib', x + 8, ry + 16, 120, 18, { cmd: 'vid.view', args: { value: 7 }, label: 'LIBRARY', icon: 'open' });
     return;
   }
-  const max = key => (vid.CLIP_FIELDS.find(q => q[0] === key) || [0, 0, 24])[2];
+  const max = (/** @type {string} */ key) => (vid.CLIP_FIELDS.find(q => q[0] === key) || [0, 0, 24])[2];
   ry = card4(x + 8, w - 16, ry, { slot: sel }, { name: 'vid.clipName', note: 'vid.clipNote', title: 'vid.clipTitle', year: 'vid.clipYear', cat: 'vid.clipCat', catKey: 'cat', licence: 'vid.clipLicence' }, max);
   if (c.info && !c.title) K.elide('vid.clipInfo', x + 8, ry + 6, w - 16, c.info.toUpperCase(), 'g5', 'small'); // (a clip from before the card had fields)
 }
@@ -262,15 +271,17 @@ function clips(x, y, w, h, s) {
 // LIBRARY: films from archive.org's Prelinger Archives, a tile each (its loop playing when picked); the picked one's
 // note (yours), where it came from, and PUT IN SLOT, as many frames as the clip memory has room for
 // a clip's card as fields: NAME, NOTE, TITLE, YEAR and CAT. NO. side by side, LICENCE (43.16), every one editable
+/** @param {number} x @param {number} w @param {number} ry @param {CommandArgs} args @param {HiClipCardIds} ids @param {(key: string) => number} maxOf */
 const card4 = (x, w, ry, args, ids, maxOf) => {
-  const row = (list) => { const q = K.cols(x, w, list.map(() => '1fr'), 6);
+  const row = (/** @type {[string, string, string][]} */ list) => { const q = K.cols(x, w, list.map(() => '1fr'), 6);
     list.forEach(([id, label, key], j) => { const lw = label.length > 5 ? 52 : 38; K.label(id + '.l', q[j][0], ry + 9, lw - 2, label, 'g5', 'small');
-      K.textField(id, q[j][0] + lw, ry, q[j][1] - lw, 18, Object.assign(bind(id, args), { elide: true, set: v => C.exec(id, Object.assign({}, args, { value: v })), allowEmpty: key !== 'name', max: maxOf(key), placeholder: key === 'note' ? 'what it is…' : '' })); });
+      K.textField(id, q[j][0] + lw, ry, q[j][1] - lw, 18, Object.assign(bind(id, args), { elide: true, set: (/** @type {string} */ v) => C.exec(id, Object.assign({}, args, { value: v })), allowEmpty: key !== 'name', max: maxOf(key), placeholder: key === 'note' ? 'what it is…' : '' })); });
     ry += 22; };
   row([[ids.name, 'NAME', 'name']]); row([[ids.note, 'NOTE', 'note']]); row([[ids.title, 'TITLE', 'title']]);
   row([[ids.year, 'YEAR', 'year'], [ids.cat, 'CAT. NO.', ids.catKey]]); row([[ids.licence, 'LICENCE', 'licence']]);
   return ry;
 };
+/** @param {number} x @param {number} y @param {number} w @param {number} h @param {Song} s */
 function library(x, y, w, h, s) {
   panel(x, y, w, h, 'LIBRARY');
   const L0 = vid.library(), sel = Math.min(vid.ui().lib | 0, Math.max(0, L0.length - 1)), t = K.now();
@@ -289,7 +300,7 @@ function library(x, y, w, h, s) {
   });
   let ry = y + 40 + Math.ceil(L0.length / cols) * (th + 4) + 6; const f = L0[sel];
 
-  const max = key => key === 'item' ? 24 : (vid.CLIP_FIELDS.find(q => q[0] === key) || [0, 0, 200])[2];
+  const max = (/** @type {string} */ key) => key === 'item' ? 24 : (vid.CLIP_FIELDS.find(q => q[0] === key) || [0, 0, 200])[2];
   ry = card4(x + 8, w - 16, ry, { k: sel }, { name: 'vid.libName', note: 'vid.libNote', title: 'vid.libTitle', year: 'vid.libYear', cat: 'vid.libCat', catKey: 'item', licence: 'vid.libLicence' }, max) + 2;
   const n = vid.libCount(s, vid.ui().clip | 0);
   K.pick('vid.libSlot', x + 8, ry, 104, 18, bind('vid.libSlot', {}, { label: null, opts: SLOTS.map(k => slotName(s, k)) }));
@@ -298,6 +309,7 @@ function library(x, y, w, h, s) {
   K.elide('vid.libMem', x + 8, ry + 30, w - 16, 'THE CLIP MEMORY HOLDS 65 FRAMES. FEWER: A CHOPPIER LOOP', 'g5', 'small');
 }
 
+/** @param {number} x @param {number} y @param {number} w @param {number} h @param {Song} s */
 function cues(x, y, w, h, s) {
   panel(x, y, w, h, 'CUES');
   K.button('vid.cueAdd', x + w - 98, y + 3, 90, 18, { cmd: 'vid.cueAdd', label: 'ADD', icon: 'plus' });
@@ -309,7 +321,7 @@ function cues(x, y, w, h, s) {
   l.forEach((cue, k) => {
     const ry = hy + 10 + k * 22, cut = /^CUT/.test(cue.do);
     if (now[cue.ch & 3] === k) G.fill(x + 6, ry, 3, 18, CHCOL[cue.ch & 3]);
-    K.field('vid.cueBar' + k, cs[0][0], ry, cs[0][1], 18, bind('vid.cueBar', { k }, { label: null, fmt: v => String(v + 1) }));
+    K.field('vid.cueBar' + k, cs[0][0], ry, cs[0][1], 18, bind('vid.cueBar', { k }, { label: null, fmt: (/** @type {number} */ v) => String(v + 1) }));
     K.pick('vid.cueCh' + k, cs[1][0], ry, cs[1][1], 18, bind('vid.cueCh', { k }, { label: null, opts: ['1', '2', '3', '4'] }));
     K.pick('vid.cueDo' + k, cs[2][0], ry, cs[2][1], 18, bind('vid.cueDo', { k }, { label: null, opts: vid.CUE_DO }));
     K.button('vid.cueWipe' + k, cs[3][0], ry, cs[3][1], 18, Object.assign({ cmd: 'vid.wipeSheet', args: { k }, label: vid.wipeName(cue.wipe | 0) }, cut ? { disabled: true } : {}));
@@ -322,11 +334,12 @@ function cues(x, y, w, h, s) {
 // The wipe sheet: the family's wipes as icons of their geometry (where the new picture has come at half way, amber;
 // the old, blue), a page at a time; the cue's own running. A click gives the cue that wipe; with no cue, the wipe is
 // picked to TRY. TRY runs the wipe once on the picture (the picked channel wiped in), no cue made.
+/** @param {number} x @param {number} y @param {number} w @param {number} h @param {Song} s */
 function wipes(x, y, w, h, s) {
   panel(x, y, w, h, 'WIPES');
-  const ui = vid.ui(), l = vid.cues(s), k = Host.clamp(ui.cue | 0, 0, Math.max(0, l.length - 1)), cue = l[k];
+  const ui = /** @type {VidUi & { tryW?: number }} */ (vid.ui()), l = vid.cues(s), k = Host.clamp(ui.cue | 0, 0, Math.max(0, l.length - 1)), cue = l[k];
   if (!vid.ready()) { K.elide('vid.wnone', x + 8, y + 40, w - 16, 'THE VSE-88 IS STARTING', 'g5', 'small'); return; }
-  const nf = vid.wipeFamilies(), fams = Array.from({ length: nf }, (_, f) => vid.familyName(f)), picked = cue ? cue.wipe | 0 : ui.tryW | 0;
+  const nf = vid.wipeFamilies(), fams = Array.from({ length: nf }, (_, f) => vid.familyName(f)), picked = cue ? cue.wipe | 0 : (ui.tryW || 0) | 0;
   K.pick('vid.wipeFam', x + 8, y + 24, Math.min(150, w - 16), 18, bind('vid.wipeFam', {}, { label: null, opts: fams }));
   K.elide('vid.wfor', x + 166, y + 33, w - 240, cue ? 'CUE ' + (k + 1) + ' · ' + vid.wipeName(cue.wipe | 0) : vid.wipeName(picked), 'ink', 'small');
   K.button('vid.wipeTry', x + w - 70, y + 24, 62, 18, { cmd: 'vid.wipeTry', args: { value: picked }, label: 'TRY', icon: 'play' });
@@ -359,6 +372,7 @@ function wipes(x, y, w, h, s) {
 // BLOCKS (43.12): the boxes in a row (a tile each: its picture, its number, its seconds), + to add; the box picked
 // opened below: its BACKGROUND, its TEXT, its MUSIC, its LENGTH, its WIPE in, how often it plays. ON AIR runs them in
 // order, in a loop. ui/os/hires/channel.js keeps them and plays them.
+/** @param {number} x @param {number} y @param {number} w @param {number} h */
 function blocks(x, y, w, h) {
   const B = V.channel, list = B.boxes(), ui = vid.ui(), st = B.st();
   panel(x, y, w, h, 'BLOCKS');
@@ -389,7 +403,9 @@ function blocks(x, y, w, h) {
   K.button('vid.boxSkip', tc[3][0], ry, tc[3][1], 18, { cmd: 'vid.boxSkip', args: { n: sel }, icon: 'mute', col: 'g6' });
   K.button('vid.boxDel', tc[4][0], ry, tc[4][1], 18, { cmd: 'vid.boxDel', args: { n: sel }, icon: 'del' });
   ry += 24;
-  const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 8), bb = (id, o) => Object.assign(C.bind(id, { n: sel }), B.RANGES[id] || {}, o || {});
+  const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 8);
+  /** @template {object} X @param {string} id @param {X} [o] */
+  const bb = (id, o) => Object.assign(C.bind(id, { n: sel }), B.RANGES[id] || {}, /** @type {X} */ (o || {}));
   K.pick('vid.boxBg', cs[0][0], ry, cs[0][1], 18, bb('vid.boxBg', { label: 'PICTURE', lw: 54, opts: B.BACKS }));
   K.pick('vid.boxPre', cs[1][0], ry, cs[1][1] - 26, 18, bb('vid.boxPre', { label: null, opts: B.presetsOf(b).map(p => p[0]), none: 'PRESET' }));
   K.button('vid.boxRandom', cs[1][0] + cs[1][1] - 22, ry, 22, 18, { cmd: 'vid.boxRandom', args: { n: sel }, icon: 'dice' }); ry += 22;
@@ -397,23 +413,24 @@ function blocks(x, y, w, h) {
   const fc = K.cols(cs[1][0], cs[1][1], ['1fr', '1fr'], 3);
   K.pick('vid.boxFont', fc[0][0], ry, fc[0][1], 18, bb('vid.boxFont', { label: null, opts: vid.FONTS.slice(0, vid.cartIn() ? 12 : 4) }));
   K.pick('vid.boxLook', fc[1][0], ry, fc[1][1], 18, bb('vid.boxLook', { label: null, opts: vid.LOOKS })); ry += 22;
-  if (b.kind === 'CARD') K.textField('vid.boxText', x + 8, ry, w - 16, 18, Object.assign(bb('vid.boxText'), { set: v => C.exec('vid.boxText', { n: sel, value: v }), allowEmpty: true, max: 49, placeholder: 'its words; / starts line 2' }));
+  if (b.kind === 'CARD') K.textField('vid.boxText', x + 8, ry, w - 16, 18, Object.assign(bb('vid.boxText'), { set: (/** @type {string} */ v) => C.exec('vid.boxText', { n: sel, value: v }), allowEmpty: true, max: 49, placeholder: 'its words; / starts line 2' }));
   else K.elide('vid.boxSays', x + 8, ry + 9, w - 16, 'IT SAYS ' + B.says(b), 'g5', 'small');
   ry += 22;
-  K.textField('vid.boxCrawl', x + 8, ry, w - 16, 18, Object.assign(bb('vid.boxCrawl'), { label: 'CRAWL', lw: 54, set: v => C.exec('vid.boxCrawl', { n: sel, value: v }), allowEmpty: true, max: 120, placeholder: 'a line along the bottom…' })); ry += 22;
+  K.textField('vid.boxCrawl', x + 8, ry, w - 16, 18, Object.assign(bb('vid.boxCrawl'), { label: 'CRAWL', lw: 54, set: (/** @type {string} */ v) => C.exec('vid.boxCrawl', { n: sel, value: v }), allowEmpty: true, max: 120, placeholder: 'a line along the bottom…' })); ry += 22;
   K.pick('vid.boxMusic', x + 8, ry, w - 16, 18, bb('vid.boxMusic', { label: 'MUSIC', lw: 54, opts: B.musics() })); ry += 22;
   const lc = K.cols(x + 8, w - 16, [104, '1fr', '1fr'], 4), lenOf = b.len || 'SECONDS';
   K.pick('vid.boxLen', lc[0][0], ry, lc[0][1], 18, bb('vid.boxLen', { label: null, opts: B.LENS }));
-  if (lenOf === 'BARS') K.field('vid.boxBars', lc[1][0], ry, lc[1][1], 18, bb('vid.boxBars', { label: null, fmt: v => v + (v === 1 ? ' BAR' : ' BARS') }));
+  if (lenOf === 'BARS') K.field('vid.boxBars', lc[1][0], ry, lc[1][1], 18, bb('vid.boxBars', { label: null, fmt: (/** @type {number} */ v) => v + (v === 1 ? ' BAR' : ' BARS') }));
   else if (lenOf === 'SONG') K.elide('vid.boxLenIs', lc[1][0] + 4, ry + 9, lc[1][1] - 4, b.music === 'SILENCE' ? (b.secs | 0) + 'S (SILENCE)' : 'ITS MUSIC\'S OWN', 'g5', 'small');
-  else K.field('vid.boxSecs', lc[1][0], ry, lc[1][1], 18, bb('vid.boxSecs', { label: null, fmt: v => v + 'S' }));
-  K.field('vid.boxEvery', lc[2][0], ry, lc[2][1], 18, bb('vid.boxEvery', { label: null, fmt: v => v > 1 ? 'EVERY ' + v : 'EVERY LOOP' })); ry += 22;
+  else K.field('vid.boxSecs', lc[1][0], ry, lc[1][1], 18, bb('vid.boxSecs', { label: null, fmt: (/** @type {number} */ v) => v + 'S' }));
+  K.field('vid.boxEvery', lc[2][0], ry, lc[2][1], 18, bb('vid.boxEvery', { label: null, fmt: (/** @type {number} */ v) => v > 1 ? 'EVERY ' + v : 'EVERY LOOP' })); ry += 22;
   K.pick('vid.boxWipe', x + 8, ry, w - 16, 18, bb('vid.boxWipe', { label: 'IN BY', lw: 54, opts: ['CUT'].concat(vid.WIPES) })); ry += 24;
   if (ry + 10 < y + h) K.elide('vid.boxNow', x + 8, Math.min(y + h - 10, ry + 9), w - 16, st.on ? 'ON THE AIR: BOX ' + (st.at + 1) + ', LOOP ' + (st.loop + 1) + ' · ' + Math.max(0, Math.ceil((st.until - K.now()) / 1000)) + 'S LEFT' : 'OFF THE AIR. THE PICTURE SHOWS THE BOX PICKED', st.on ? 'rec' : 'g5', 'small');
 }
 
 // under the picture: FULL SCREEN, and the chip's load (read only: what the next frame costs, and the frame rate that
 // leaves; Paul took the old meter for a slider that did nothing)
+/** @param {number} x @param {number} y @param {number} w @param {number} h */
 function under(x, y, w, h) {
   if (h < 24) return;
   G.fill(x, y, w, h, 'g12'); G.frame(x, y, w, h, 'g8');

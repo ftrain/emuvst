@@ -12,13 +12,16 @@ const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = win
 const clamp = Host.clamp;
 const App = window.S88App, { SEND_COL, GROUP_COL, EQ_DEF, groupOf, SENDK, EQ_ORDER, eqFmt, bindRun } = App.deskLo; // (os/app/desk.js)
 // ======================================================================= drawing: the strips
-const short = s => String(s || '');
+const short = (/** @type {unknown} */ s) => String(s || '');
 // a send bar with its PRE switch (lit: before the fader)
+/** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {SliderOpts} bind @param {string} preCmd
+ *  @param {CommandArgs} preArgs @param {Colour} col */
 V.sendRow = (id, x, y, w, h, bind, preCmd, preArgs, col) => {
   K.slider(id, x, y, w - 13, h, Object.assign(bind, { inside: true, col }));
   K.button(id + 'p', x + w - 12, y, 12, h, { cmd: preCmd, args: preArgs, label: 'P', icon: null, font: 'small', col: 'amber', ink: 'ink' });
 };
 // a pad's strip: the pad (a click picks it for the insert panel), its insert, EQ, sends, pan, level, meter, M and S
+/** @param {number} t @param {number} p @param {number} x @param {number} y @param {number} w @param {number} h */
 V.padStripDraw = (t, p, x, y, w, h) => {
   const tr = M.song.tracks[t], st = V.padStrip(tr, p), col = G.TRACK[t % 8], sel = U.mix.sel && U.mix.sel.t === t && U.mix.sel.pad === p && U.track === t, A = { t, pad: p }, split = V.padSplit(tr, p);
   const off = V.padOff(tr, p);
@@ -43,7 +46,7 @@ V.padStripDraw = (t, p, x, y, w, h) => {
   yy += 3 * 17;
   stage('mx.pst.eq' + t + '.' + p, x + 1, yy, w - 2, 'EQ'); yy += L.CAP;
   K.button('mx.peq' + t + '.' + p, bx, yy, bw, L.BAR, { cmd: 'pad.eqOn', args: A, font: 'small', col: 'select', icon: null, label: 'EQ' }); yy += L.ROW;
-  EQ_ORDER.forEach(([b, l]) => { K.slider('mx.pe' + b + t + '.' + p, bx, b === 'cut' ? yy - 1 : yy, bw, b === 'cut' ? L.BAR + 2 : L.BAR, bindRun('pad.eq', Object.assign({ band: b }, A), { label: l, inside: true, min: 0, max: 127, def: b === 'cut' ? 0 : EQ_DEF()[b], fmt: eqFmt(b), col: eqOn ? col : 'g6' })); yy += L.ROW; });
+  EQ_ORDER.forEach(([b, l]) => { K.slider('mx.pe' + b + t + '.' + p, bx, b === 'cut' ? yy - 1 : yy, bw, b === 'cut' ? L.BAR + 2 : L.BAR, bindRun('pad.eq', Object.assign({ band: b }, A), { label: l, inside: true, min: 0, max: 127, def: b === 'cut' ? 0 : EQ_DEF()[/** @type {keyof FullEq} */ (b)], fmt: eqFmt(b), col: eqOn ? col : 'g6' })); yy += L.ROW; });
   yy += L.CAP + (L.compact ? 12 : 20) + V.BAR_GAP; // (a pad has no trim of its own: the kit's, on the drum track's strip)
   stage('mx.pst.lev' + t + '.' + p, x + 1, yy, w - 2, 'LEVEL'); yy += L.CAP;
   K.slider('mx.ppan' + t + '.' + p, bx, yy, bw, L.BAR, bindRun('pad.pan', A, { label: 'PAN', inside: true, min: -100, max: 100, def: 0, fmt: K.pan, col: 'g3' })); yy += L.ROW;
@@ -57,17 +60,18 @@ V.padStripDraw = (t, p, x, y, w, h) => {
   stage('mx.pst.out' + t + '.' + p, x + 1, y + h - L.CAP - 2, w - 2, w >= 70 ? 'TO ' + tr.name : tr.name);
 };
 // a GROUP's strip: its name (double-click renames), remove, its three inserts, EQ, sends, pan, level, meter, M and S
+/** @param {number} g @param {number} x @param {number} y @param {number} w @param {number} h */
 V.groupStripDraw = (g, x, y, w, h) => {
-  const s = M.song, gr = groupOf(s, g), col = GROUP_COL[g % 2], sel = !!U.mix.sel && U.mix.sel.g === g, A = { g };
+  const s = M.song, gr = /** @type {Group & { name: string }} */ (groupOf(s, g)), col = GROUP_COL[g % 2], sel = !!U.mix.sel && U.mix.sel.g === g, A = { g };
   G.bevel(x, y, w, h, true, sel ? 'g13' : 'face'); G.frame(x - 1, y - 1, w + 2, h + 2, sel ? 'ink' : 'g5');
   G.fill(x + 1, y + 1, w - 2, 16, col);
   K.elide('mx.gn' + g, x + 4, y + 9, w - 22, gr.name, 'ink', w >= 70 ? 'ui' : 'small');
   K.region(x, y, w - 16, 18, { id: 'mx.gsel' + g, cursor: 'finger', cmds: ['group.select', 'group.rename'], tip: gr.name + ', a group bus. Click to edit it, double-click to rename it', click: () => C.exec('group.select', A), dbl: () => C.exec('group.rename', A) });
   K.button('mx.grm' + g, x + w - 15, y + 3, 12, 12, { cmd: 'group.remove', args: A, label: '', icon: 'del', flat: true, face: col, iconSize: 12 });
-  const n = s.tracks.filter(t => (t.out | 0) === g + 1).length;
+  const n = s.tracks.filter(t => ((t.out || 0) | 0) === g + 1).length;
   G.fill(x + 2, y + 19, w - 4, 14, 'g11');
   K.elide('mx.gin' + g, x + 4, y + 26, w - 8, n ? n + ' TRACK' + (n > 1 ? 'S' : '') + ' IN' : 'NO TRACKS YET', n ? 'g3' : 'g6', 'small');
-  K.region(x + 2, y + 19, w - 4, 14, { id: 'mx.gint' + g, tip: n ? s.tracks.filter(t => (t.out | 0) === g + 1).map(t => t.name).join(', ') + ' go to ' + gr.name : 'Send a track here with OUT on its strip' });
+  K.region(x + 2, y + 19, w - 4, 14, { id: 'mx.gint' + g, tip: n ? s.tracks.filter(t => ((t.out || 0) | 0) === g + 1).map(t => t.name).join(', ') + ' go to ' + gr.name : 'Send a track here with OUT on its strip' });
   // the inserts, the EQ, its dynamics where a track's trim is, the level and the sends: row for row with a track's
   const L = V.MIX_STRIP, stage = V.mixStage, bx = x + 2, bw = w - 4, eqOn = (gr.eq || {}).on !== 0;
   let yy = y + L.TOP;
@@ -88,7 +92,7 @@ V.groupStripDraw = (g, x, y, w, h) => {
   yy += 3 * 17;
   stage('mx.gst.eq' + g, x + 1, yy, w - 2, 'EQ'); yy += L.CAP;
   K.button('mx.geq' + g, bx, yy, bw, L.BAR, { cmd: 'group.eqOn', args: A, font: 'small', col: 'select', icon: null, label: 'EQ' }); yy += L.ROW;
-  EQ_ORDER.forEach(([b, l]) => { K.slider('mx.ge' + b + g, bx, b === 'cut' ? yy - 1 : yy, bw, b === 'cut' ? L.BAR + 2 : L.BAR, bindRun('group.eq', Object.assign({ band: b }, A), { label: l, inside: true, min: 0, max: 127, def: b === 'cut' ? 0 : EQ_DEF()[b], fmt: eqFmt(b), col: eqOn ? col : 'g6' })); yy += L.ROW; });
+  EQ_ORDER.forEach(([b, l]) => { K.slider('mx.ge' + b + g, bx, b === 'cut' ? yy - 1 : yy, bw, b === 'cut' ? L.BAR + 2 : L.BAR, bindRun('group.eq', Object.assign({ band: b }, A), { label: l, inside: true, min: 0, max: 127, def: b === 'cut' ? 0 : EQ_DEF()[/** @type {keyof FullEq} */ (b)], fmt: eqFmt(b), col: eqOn ? col : 'g6' })); yy += L.ROW; });
   // its dynamics now (a bus compressor's reduction)
   const gs = ((M.status && M.status.mix && M.status.mix.groups) || [])[g] || {};
   stage('mx.gst.dyn' + g, x + 1, yy, w - 2, 'DYNAMICS'); yy += L.CAP;
@@ -109,18 +113,20 @@ V.groupStripDraw = (g, x, y, w, h) => {
   stage('mx.gst.out' + g, x + 1, y + h - L.CAP - 2, w - 2, w >= 70 ? 'TO MASTER' : 'MASTER');
 };
 // the KEY row of a keyed insert's editor: what it listens to, and the key's high-pass
+/** @param {CommandArgs} A @param {Insert} it @param {number} x @param {number} y @param {number} w */
 V.keyRow = (A, it, x, y, w) => {
   const ch = V.keyChoices(M.song, A);
-  if (!V.keyed(it)) { K.pick('mx.ikey', x, y, w, 16, Object.assign(bindRun('insert.key', A, { label: 'KEY', lw: 76, opts: ch.map(q => q.label), def: 0, menuW: 210 }), { short: v => (ch[v] || ch[0]).label })); return; } // (a VOCODER's)
+  if (!V.keyed(it)) { K.pick('mx.ikey', x, y, w, 16, Object.assign(bindRun('insert.key', A, { label: 'KEY', lw: 76, opts: ch.map((/** @type {{ label: string }} */ q) => q.label), def: 0, menuW: 210 }), { short: (/** @type {number} */ v) => (ch[v] || ch[0]).label })); return; } // (a VOCODER's)
   const half = Math.floor((w - 4) / 2);
-  K.pick('mx.ikey', x, y, half, 16, Object.assign(bindRun('insert.key', A, { label: 'KEY', lw: 34, opts: ch.map(q => q.label), def: 0, menuW: 210 }), { short: v => (ch[v] || ch[0]).label }));
-  K.slider('mx.ikhp', x + half + 4, y, w - half - 4, 16, bindRun('insert.keyHp', A, { label: 'KEY HP', lw: 50, vw: 46, min: 0, max: 127, def: 0, fmt: v => v > 0 ? Math.round(M.eqCutHz(v)) + ' HZ' : 'OFF', col: 'g3' }));
+  K.pick('mx.ikey', x, y, half, 16, Object.assign(bindRun('insert.key', A, { label: 'KEY', lw: 34, opts: ch.map((/** @type {{ label: string }} */ q) => q.label), def: 0, menuW: 210 }), { short: (/** @type {number} */ v) => (ch[v] || ch[0]).label }));
+  K.slider('mx.ikhp', x + half + 4, y, w - half - 4, 16, bindRun('insert.keyHp', A, { label: 'KEY HP', lw: 50, vw: 46, min: 0, max: 127, def: 0, fmt: (/** @type {number} */ v) => v > 0 ? Math.round(M.eqCutHz(v)) + ' HZ' : 'OFF', col: 'g3' }));
 };
 // the master's rows: its EQ, MONO, A/B, and the phase meter (the correlation, the mid and the side)
+/** @param {number} x @param {number} y @param {number} w */
 V.masterDesk = (x, y, w) => {
   const m = (M.song.mix || {}), on = !!m.eq && m.eq.on !== 0, bw = Math.floor((w - 34 - 4 * 3) / 4);
   K.button('mx.meq', x, y, 30, 16, { cmd: 'mix.eqOn', font: 'small', col: 'select', icon: null, label: 'EQ' });
-  [['low', 'LO'], ['mid', 'MID'], ['high', 'HI'], ['cut', 'LC']].forEach(([b, l], j) => K.slider('mx.me' + b, x + 34 + j * (bw + 3), y, bw, 16, bindRun('mix.eq', { band: b }, { label: l, inside: true, min: 0, max: 127, def: b === 'cut' ? 0 : EQ_DEF()[b], fmt: b === 'cut' ? eqFmt(b) : v => { const d = Math.round(M.eqDb(v)); return (d > 0 ? '+' : '') + d; }, col: on ? 'g3' : 'g6' }))); // (whole dB: four bars in a row)
+  [['low', 'LO'], ['mid', 'MID'], ['high', 'HI'], ['cut', 'LC']].forEach(([b, l], j) => K.slider('mx.me' + b, x + 34 + j * (bw + 3), y, bw, 16, bindRun('mix.eq', { band: b }, { label: l, inside: true, min: 0, max: 127, def: b === 'cut' ? 0 : EQ_DEF()[/** @type {keyof FullEq} */ (b)], fmt: b === 'cut' ? eqFmt(b) : (/** @type {number} */ v) => { const d = Math.round(M.eqDb(v)); return (d > 0 ? '+' : '') + d; }, col: on ? 'g3' : 'g6' }))); // (whole dB: four bars in a row)
   const y2 = y + 20, st = (M.status && M.status.mix) || {};
   K.button('mx.monoL', x, y2, 44, 16, { cmd: 'mix.mono', font: 'small', col: 'amber', ink: 'ink', icon: null, label: 'MONO' });
   K.button('mx.abA', x + 48, y2, 20, 16, { cmd: 'mix.ab', args: { v: 0 }, font: 'small', col: 'select', icon: null, label: 'A' });

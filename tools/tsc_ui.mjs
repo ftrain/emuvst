@@ -8,10 +8,18 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), BASE = path.join(ROOT, 'tools/tsc-ui-baseline.txt');
+// the checker as node finds it from here (this checkout's node_modules or one above it); none is a failure, not a pass
+// (2026-12-09: a worktree without node_modules ran nothing and said "no new type errors")
+let TSC = '';
+try { TSC = createRequire(path.join(ROOT, 'package.json')).resolve('typescript/bin/tsc'); } catch (e) { console.error('no TypeScript checker found (npm install): the screen is not checked'); process.exit(1); }
 let out = '';
-try { out = execFileSync(path.join(ROOT, 'node_modules/.bin/tsc'), ['-p', 'tsconfig.ui.json'], { cwd: ROOT, encoding: 'utf8' }); } catch (e) { out = String(e.stdout || ''); }
-const found = out.split('\n').map(l => /^(\S+?)\(\d+,\d+\): error (TS\d+): (.*)$/.exec(l)).filter(Boolean).map(m => m[1] + ': ' + m[2] + ': ' + m[3]);
+try { out = execFileSync(process.execPath, [TSC, '-p', 'tsconfig.ui.json'], { cwd: ROOT, encoding: 'utf8' }); } catch (e) { out = String(e.stdout || ''); if (!out) { console.error('the checker did not run: ' + e.message); process.exit(1); } }
+// the files tsconfig.json checks strictly are left to it (without strict null checks the checker reads their types
+// differently): this check holds the rest, LO-RES (parked, 2026-12-09), to its baseline
+const STRICT = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'tsconfig.json'), 'utf8').replace(/^\s*\/\/.*$/gm, '')).files);
+const found = out.split('\n').map(l => /^(\S+?)\(\d+,\d+\): error (TS\d+): (.*)$/.exec(l)).filter(m => m && !STRICT.has(m[1])).map(m => /** @type {RegExpExecArray} */ (m)[1] + ': ' + /** @type {RegExpExecArray} */ (m)[2] + ': ' + /** @type {RegExpExecArray} */ (m)[3]);
 const count = list => list.reduce((m, k) => m.set(k, (m.get(k) || 0) + 1), new Map());
 if (process.argv.includes('--write')) { fs.writeFileSync(BASE, found.sort().join('\n') + '\n'); console.log(found.length + ' findings -> tools/tsc-ui-baseline.txt'); process.exit(0); }
 const base = count(fs.existsSync(BASE) ? fs.readFileSync(BASE, 'utf8').split('\n').filter(Boolean) : []), now = count(found);

@@ -7,17 +7,19 @@ const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, P = window.S88PNG, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, Doc = window.S88Doc;
 const clamp = Host.clamp;
 const A = window.S88App, refresh = A.filesRefresh;
-const { TABS, tabOf, KINDS, images, rnd, factsOf, allOf, catOf, shownPresets, diskItems, INITS, shelves, loadArgs, load } = /** @type {any} */ (window.S88App).filesParts; // (os/app/files.js)
+const { TABS, tabOf, KINDS, images, rnd, factsOf, allOf, catOf, shownPresets, diskItems, INITS, shelves, loadArgs, load } = window.S88App.filesParts; // (os/app/files.js)
 V.add({ key: 'files', name: 'FILES', icon: 'pFiles', tip: 'Songs, presets and init', draw });
  // a cache of the floppies' pictures (not state: it is the PNGs, decoded)
+/** @param {string} b64 */
 function imageOf(b64) {
   if (!b64 || typeof Image === 'undefined') return null;
   if (!images.has(b64)) { const im = new Image(); im.src = 'data:image/png;base64,' + b64; images.set(b64, im); }
-  const im = images.get(b64); return im.complete && im.naturalWidth ? im : null;
+  const im = /** @type {HTMLImageElement} */ (images.get(b64)); return im.complete && im.naturalWidth ? im : null;
 }
 
 // (the commands: the core's, os/app/files.js)
 
+/** @param {Rect} r */
 function draw(r) {
   const c = V.header(r, 'FILES', 'pFiles'), tab = tabOf();
   K.tabs('fl.tab', r.x + 120, r.y + 4, 3 * 118 - 2, 18, [1, 2, 3].map(v => ({ id: 'fl.tab.' + v, cmd: 'files.tab', args: { v } })));
@@ -29,6 +31,8 @@ function draw(r) {
 // ======================================================================= the disk box
 // a floppy drawn (a saved one is its own PNG): its plastic and its label's band from the song's facts (P.diskLook, as
 // the exported PNG), the name and a line under it on the label
+/** @param {number} x @param {number} y @param {number} w @param {number} h @param {string} name @param {string} sub
+ *  @param {{ shell: number, band: number }} look @param {HTMLImageElement | null} img */
 function floppy(x, y, w, h, name, sub, look, img) {
   if (img) { G.image(img, x, y, w, h); return; }
   const body = 'dk' + look.shell, edge = 'dk' + look.shell + 'e', band = 't' + clamp(look.band - 8, 0, 7);
@@ -40,17 +44,18 @@ function floppy(x, y, w, h, name, sub, look, img) {
   K.elide('fl.fn:' + name, x + w * 0.12 + 4, y + h * 0.39 + 12, w * 0.76 - 8, name, 'ink', 'small');
   K.elide('fl.fs:' + name + sub, x + w * 0.12 + 4, y + h * 0.39 + 22, w * 0.76 - 8, sub, 'g5', 'small');
 }
+/** @param {Rect} c */
 function diskBox(c) {
   const items = diskItems();
   const bx = c.x + 6, by = c.y, bw = c.w - 12, bh = c.h - 6;
   G.fill(bx, by, bw, bh, 'g2'); G.frame(bx, by, bw, bh, 'black'); G.fill(bx + 1, by + 1, bw - 2, 1, 'g4');
   const fw = 104, fh = 108, gap = 10, lip = 30, rowH = fh - 22 + lip + 18, vis = Math.max(1, Math.floor((bh - 30) / rowH)), SB = K.SB();
   // more rows than show: the machine's scroll bar down the right of the box, and the floppies in the room it leaves
-  const colsIn = ww => Math.max(1, Math.floor((ww - 24 + gap) / (fw + gap))), more = shelves(items, colsIn(bw)).length > vis, iw = more ? bw - SB - 6 : bw, cols = colsIn(iw);
+  const colsIn = (/** @type {number} */ ww) => Math.max(1, Math.floor((ww - 24 + gap) / (fw + gap))), more = shelves(items, colsIn(bw)).length > vis, iw = more ? bw - SB - 6 : bw, cols = colsIn(iw);
   const all = shelves(items, cols), sc = K.scrolls['fl.disk'] = K.scrolls['fl.disk'] || { v: 0 };
   const rows = all.length;
   sc.v = clamp(sc.v, 0, Math.max(0, rows - vis));
-  const scroll = d => { sc.v = clamp(sc.v - d, 0, Math.max(0, rows - vis)); };
+  const scroll = (/** @type {number} */ d) => { sc.v = clamp(sc.v - d, 0, Math.max(0, rows - vis)); };
   K.region(bx, by, iw, bh, { id: 'fl.boxbg', tip: 'The empty song, your songs and the demos', cmd: 'view.scroll', wheel: scroll });
   if (more) K.scrollbar('fl.disk.sb', bx + bw - SB - 4, by + 4, SB, bh - 8, { pos: sc.v, view: vis, total: rows, notch: 1, set: v => { sc.v = v; }, area: { x: bx, y: by, w: iw, h: bh } });
   const x0 = bx + 14; // (the disks from the box's left, a row at a time)
@@ -79,6 +84,7 @@ function diskBox(c) {
   }
 }
 // ======================================================================= presets
+/** @param {Rect} c */
 function presets(c) {
   const kind = U.files.kind;
   KINDS.forEach((k, v) => { const w = (c.w - 12 - 5 * 2) / 6; K.button('fl.kind.' + v, c.x + 6 + v * (w + 2), c.y, w, 20, { cmd: 'presets.kind', args: { v } }); });
@@ -103,9 +109,10 @@ function presets(c) {
   else K.button('fl.load', r.x, r.y + 40, 160, 28, { cmd: 'preset.load', args: loadArgs(kind, p), label: 'LOAD', icon: 'import', primary: true, tip: 'Load it into ' + where });
   if (p.src === 'USER') K.button('fl.pdel', r.x + r.w - 100, r.y + 40, 100, 28, { cmd: 'preset.delete', args: { kind, name: p.name }, label: 'DELETE' });
 }
-V.files = { KINDS, allOf, catOf, shownPresets, diskItems, INITS, refresh, loadArgs: (k, p) => loadArgs(k, p) }; // (LO-RES's FILES lists them too)
+V.files = { KINDS, allOf, catOf, shownPresets, diskItems, INITS, refresh, loadArgs: (/** @type {string} */ k, /** @type {{ name: string }} */ p) => loadArgs(k, p) }; // (LO-RES's FILES lists them too)
 
 // ======================================================================= init anything
+/** @param {Rect} c */
 function inits(c) {
   // a plain grid from the top left: buttons of one size, each icon at its own drawn size (16 where it has one, else 12:
   // never scaled), the words beside it

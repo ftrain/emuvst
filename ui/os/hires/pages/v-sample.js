@@ -10,9 +10,10 @@ const { peakOf, listNow, zoneFor, audition, CHOP_BY } = window.S88App.samplePart
 V.add({ key: 'sample', name: 'SAMPLE', icon: 'pSample', tip: 'Browse, chop, import and record samples', draw });
 // where this sample is playing now (the engine's status.playPos, M.playPos[t]: [{op, kind, sample, pos, loop, rev}]): a
 // line on the waveform for each voice playing it, the loop shaded; nothing while the engine does not say
+/** @param {number} si @param {Sample | null | undefined} s @param {number} x @param {number} y @param {number} w @param {number} h */
 V.samplePlayhead = (si, s, x, y, w, h) => {
   const all = M.playPos; if (!all || !s || !s.data) return;
-  const len = s.data.length, frac = v => v <= 1 ? v : v / len;
+  const len = s.data.length, frac = (/** @type {number} */ v) => v <= 1 ? v : v / len;
   for (const list of Array.isArray(all) ? all : []) for (const p of list || []) {
     if (!p || (p.kind && p.kind !== 'SAMPLE') || !(p.sample === si || p.sample === s.name)) continue;
     if (Array.isArray(p.loop)) { const a = frac(p.loop[0]), b = frac(p.loop[1]); G.alpha(0.18); G.fill(Math.round(x + a * w), y, Math.max(1, Math.round((b - a) * w)), h, 'glide'); G.alpha(1); }
@@ -38,17 +39,19 @@ C.defs('sample', [
   
   
 ]);
+/** @param {number} d */
 function step(d) {
   const l = listNow(); if (!l.length) return;
-  const i = l.findIndex(g => g.group === U.sample.sel), j = clamp(i < 0 ? 0 : i + d, 0, l.length - 1);
+  const i = l.findIndex((/** @type {SampleGroup} */ g) => g.group === U.sample.sel), j = clamp(i < 0 ? 0 : i + d, 0, l.length - 1);
   U.sample.sel = l[j].group; audition(l[j]);
   const sc = K.scrolls['sm.list']; if (sc) { const vis = 14; if (j < sc.v) sc.v = j; if (j >= sc.v + vis) sc.v = j - vis + 1; }
 }
 
+/** @param {Rect} r */
 function draw(r) {
   const cats = D.sampleCats(), groups = D.sampleGroups();
   const c = V.header(r, 'SAMPLE', 'pSample');
-  K.textField('sm.q', r.x + 140, r.y + 4, 200, 18, Object.assign(C.bind('sample.search'), { set: v => C.exec('sample.search', { value: v }), allowEmpty: true, placeholder: 'search the library…', max: 24 }));
+  K.textField('sm.q', r.x + 140, r.y + 4, 200, 18, Object.assign(C.bind('sample.search'), { set: (/** @type {string} */ v) => C.exec('sample.search', { value: v }), allowEmpty: true, placeholder: 'search the library…', max: 24 }));
   if (U.sample.q) K.button('sm.qx', r.x + 344, r.y + 4, 22, 18, { cmd: 'sample.clearSearch', label: '' });
   K.button('sm.cube', r.x + r.w - 436, r.y + 4, 138, 18, { cmd: 'table.cube', font: 'small', on: !!(M.cubeJob && M.cubeJob.state === 1), label: M.cubeJob && M.cubeJob.state === 1 ? 'RESAMPLING ' + (M.cubeJob.done | 0) + '/32' : 'RESAMPLE TO CUBE' }); // (section 46)
   K.button('sm.audio', r.x + r.w - 294, r.y + 4, 92, 18, { cmd: 'go.audio', label: 'AUDIO', icon: 'mAUDIO' });
@@ -63,7 +66,7 @@ function draw(r) {
   const list = listNow();
   if (U.sample.sel == null || typeof U.sample.sel !== 'string' || !groups.some(g => g.group === U.sample.sel)) U.sample.sel = list.length ? list[0].group : null;
   const lx = c.x + 6 + cw + 6, lw = 246;
-  K.list('sm.list', lx, c.y, lw, c.h - 6, { n: list.length, rowH: 30, sel: list.findIndex(g => g.group === U.sample.sel), cmds: ['sample.audition', 'sample.use'],
+  K.list('sm.list', lx, c.y, lw, c.h - 6, { n: list.length, rowH: 30, sel: list.findIndex((/** @type {SampleGroup} */ g) => g.group === U.sample.sel), cmds: ['sample.audition', 'sample.use'],
     draw: (k, x, y, w, h, hv, sel) => { const g = list[k]; G.icon(U.sample.audition === g.group ? 'speaker' : 'oSAMPLE', x + 4, y + 9, sel ? 'white' : 'g4');
       K.elide('sm.n' + k, x + 20, y + 10, w - 26, g.group, sel ? 'white' : 'ink');
       K.elide('sm.d' + k, x + 20, y + 22, w - 26, (q ? g.cat + ' · ' : '') + (g.zones > 1 ? g.zones + ' ZONES · ' : '1 ZONE · ') + D.keyRange(g), sel ? 'white' : 'g5', 'small'); },
@@ -71,7 +74,7 @@ function draw(r) {
   if (!list.length) K.label('sm.empty', lx + 10, c.y + 20, lw - 20, q ? 'No matches' : U.sample.cat === 'USER' ? 'Import, or cut the tape' : 'None here', 'g5');
   const grp = groups.find(g => g.group === U.sample.sel), si = grp ? zoneFor(grp, U.sample.last || 60) : -1, s = M.samples[si], wx = lx + lw + 10, ww = c.x + c.w - 6 - wx;
   const wh = 230; G.well(wx, c.y, ww, wh, 'well'); V.sampleShown = si; // (the zone the waveform shows)
-  if (s) {
+  if (s && grp) {
     const pk = peakOf(si, Math.floor(ww)); G.fill(wx, c.y + wh / 2, ww, 1, 'wellLine2');
     if (pk) for (let x = 0; x < Math.floor(ww); ++x) { const lo = pk[x * 2], hi = pk[x * 2 + 1]; G.fill(wx + x, Math.round(c.y + wh / 2 - hi * (wh / 2 - 6)), 1, Math.max(1, Math.round((hi - lo) * (wh / 2 - 6))), 't3'); }
     G.clip(wx, c.y, ww, wh);
@@ -90,7 +93,7 @@ function draw(r) {
   const top = V.patch(), tk = V.drum() ? 0 : U.op, top2 = top && top.ops && top.ops[tk];
   if (top2 && top2.type === 'SAMPLE') K.field('sm.root', ac[2][0], ay + 3, ac[2][1], 18, Object.assign(C.bind('op.value', { k: tk, key: 'root' }), { label: 'ROOT', get: () => V.sampleRoot(top2), fmt: M.noteName, def: -1, min: -1, max: 127 }));
   const by = ay + 30, bc = K.cols(wx, ww, ['2.2fr', '1.2fr', '1.4fr', '1.4fr'], 4);
-  K.pick('sm.chopBy', bc[0][0], by, bc[0][1], 24, Object.assign(C.bind('sample.chopBy'), { label: 'CHOP BY', opts: CHOP_BY.map(x => x.id), set: i => C.exec('sample.chopBy', { value: i }), cols: 2 }));
+  K.pick('sm.chopBy', bc[0][0], by, bc[0][1], 24, Object.assign(C.bind('sample.chopBy'), { label: 'CHOP BY', opts: CHOP_BY.map((/** @type {{ id: string }} */ x) => x.id), set: (/** @type {number} */ i) => C.exec('sample.chopBy', { value: i }), cols: 2 }));
   K.button('sm.chop', bc[1][0], by, bc[1][1], 24, { cmd: 'sample.chop', args: {} });
   K.button('sm.keys', bc[2][0], by, bc[2][1], 24, { cmd: 'sample.toKeys' });
   K.button('sm.kit', bc[3][0], by, bc[3][1], 24, { cmd: 'sample.toKit' });
@@ -98,7 +101,7 @@ function draw(r) {
   const uy = by + 34, uh = c.y + c.h - 60 - uy;
   if (uh > 40) { G.fill(wx, uy, ww, uh, 'g12'); G.frame(wx, uy, ww, uh, 'g6'); K.label('sm.ul', wx + 8, uy + 10, ww - 16, 'ON THIS TRACK', 'g4', 'small');
     const pts = V.drum() ? (V.tr().kit || []) : [V.tr().patch];
-    let yy = uy + 22; pts.forEach((p, k) => p && p.ops.forEach((o, j) => { if (o.type !== 'SAMPLE' || yy > uy + uh - 12) return; K.elide('sm.u' + k + j, wx + 8, yy, ww - 16, (V.drum() ? 'PAD ' + (k + 1) + ' ' + p.name : p.name) + ' · ' + 'ABCD'[j] + ' · ' + D.sampleLabel(o) + ' · ROOT ' + M.noteName(V.sampleRoot(o)) + ((o.slices || []).length && o.slice !== -1 ? ' · ' + o.slices.length + ' SLICES' + (o.slice === -2 ? ' BY KEY' : '') : ''), 'ink'); yy += 14; })); }
+    let yy = uy + 22; pts.forEach((p, k) => p && p.ops.forEach((/** @type {Operator} */ o, /** @type {number} */ j) => { if (o.type !== 'SAMPLE' || yy > uy + uh - 12) return; K.elide('sm.u' + k + j, wx + 8, yy, ww - 16, (V.drum() ? 'PAD ' + (k + 1) + ' ' + p.name : p.name) + ' · ' + 'ABCD'[j] + ' · ' + D.sampleLabel(o) + ' · ROOT ' + M.noteName(V.sampleRoot(o)) + ((o.slices || []).length && o.slice !== -1 ? ' · ' + o.slices.length + ' SLICES' + (o.slice === -2 ? ' BY KEY' : '') : ''), 'ink'); yy += 14; })); }
 }
 // IMPORT: one file or several (an instrument: WAVs named by note, an SFZ with its samples, a SoundFont), the way a
 // drop takes them (ui/os/shell/drop.js); a platform without importFiles picks one
@@ -108,9 +111,10 @@ async function importWav() {
   if (!Array.isArray(fs)) { const f = await L.api('importFile', exts); fs = f && f.base64 ? [f] : null; }
   if (!fs || !fs.length) return null;
   if (!M.importSample) { Host.say('Importing is not available here'); return null; }
-  await V.openFiles(fs.filter(f => f && f.base64).map(f => ({ name: f.name, bytes: P.fromB64(f.base64) })));
+  await V.openFiles(fs.filter((/** @type {{ name: string, base64?: string } | null} */ f) => f && f.base64).map((/** @type {{ name: string, base64: string }} */ f) => ({ name: f.name, bytes: P.fromB64(f.base64) })));
   return null;
 }
+/** @param {number} x @param {number} y @param {number} w @param {number} h */
 function tape(x, y, w, h) {
   G.fill(x, y, w, h, 'g2'); G.frame(x, y, w, h, 'black');
   K.label('sm.tape', x + 8, y + 10, w - 16, 'TAPE · LAST 30 S', 'g11', 'small');

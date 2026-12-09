@@ -17,12 +17,14 @@ const M = window.S88, G = window.S88G, K = window.S88K, L = window.S88L, V = win
 const U = V.U;
 
 // ======================================================================= what a file is
-const ext = n => { const m = /\.([a-z0-9]+)$/i.exec(String(n || '')); return m ? m[1].toLowerCase() : ''; };
-const isPNG = b => b.length > 8 && b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71;
-const isRIFF = b => b.length > 12 && b[0] === 82 && b[1] === 73 && b[2] === 70 && b[3] === 70 && b[8] === 87 && b[9] === 65 && b[10] === 86 && b[11] === 69; // RIFF....WAVE
-const firstChar = b => { for (let i = 0; i < Math.min(b.length, 64); ++i) if (b[i] > 32) return b[i]; return 0; };
+const ext = (/** @type {string} */ n) => { const m = /\.([a-z0-9]+)$/i.exec(String(n || '')); return m ? m[1].toLowerCase() : ''; };
+const isPNG = (/** @type {Uint8Array} */ b) => b.length > 8 && b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71;
+const isRIFF = (/** @type {Uint8Array} */ b) => b.length > 12 && b[0] === 82 && b[1] === 73 && b[2] === 70 && b[3] === 70 && b[8] === 87 && b[9] === 65 && b[10] === 86 && b[11] === 69; // RIFF....WAVE
+const firstChar = (/** @type {Uint8Array} */ b) => { for (let i = 0; i < Math.min(b.length, 64); ++i) if (b[i] > 32) return b[i]; return 0; };
 const AUDIO = ['wav', 'wave', 'aif', 'aiff', 'flac', 'mp3', 'ogg'];
-const kindOf = f => {
+/** @typedef {'png' | 'json' | 'audio' | 'instrument' | 'other'} DropKind */
+/** @returns {DropKind} */
+const kindOf = (/** @type {InstFile} */ f) => {
   const e = ext(f.name), b = f.bytes;
   if (isPNG(b) || e === 'png') return 'png';
   if (e === 'json' || (!e && firstChar(b) === 123)) return 'json';
@@ -30,8 +32,9 @@ const kindOf = f => {
   if (e === 'sf2' || e === 'sfz') return 'instrument';
   return 'other';
 };
-const looksLikeSong = o => !!o && typeof o === 'object' && !Array.isArray(o) && Array.isArray(o.tracks) && o.tracks.length > 0;
+const looksLikeSong = (/** @type {{ tracks?: unknown } | null} */ o) => !!o && typeof o === 'object' && !Array.isArray(o) && Array.isArray(o.tracks) && o.tracks.length > 0;
 // the song in a file, or null (a PNG without the song's chunk, a JSON that is something else, a file that is damaged)
+/** @param {InstFile} f @param {DropKind} kind @returns {Promise<RawSong | null>} */
 async function songIn(f, kind) {
   try {
     if (kind === 'png') return await L.songFromPNG(f.bytes);
@@ -39,20 +42,22 @@ async function songIn(f, kind) {
   } catch (e) { /* damaged: no song */ }
   return null;
 }
-const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
-const ignored = n => n ? '. ' + plural(n, 'other file') + ' ignored' : '';
+const plural = (/** @type {number} */ n, /** @type {string} */ w) => n + ' ' + w + (n === 1 ? '' : 's');
+const ignored = (/** @type {number} */ n) => n ? '. ' + plural(n, 'other file') + ' ignored' : '';
 
 // ======================================================================= opening
 // as FILES's OPEN: the transport stopped, the song in as one undo step (OPEN), the selection kept inside it
+/** @param {RawSong} song */
 function open(song) {
   if (V.playing && V.playing() && M.stop) M.stop();
   Doc.load(song, { undoable: true, label: 'OPEN' });
   U.track = Math.max(0, Math.min(U.track, M.song.tracks.length - 1)); U.pad = 0; if (U.roll) U.roll.sel = [];
 }
-V.openFiles = async files => {
+V.openFiles = async (/** @type {(InstFile | null | undefined)[] | null | undefined} */ files0) => {
   V.dragEnd();
-  files = (files || []).filter(f => f && f.bytes);
-  const done = (ok, kind, text) => { Host.say(text); return { ok, kind, text }; };
+  const files = /** @type {InstFile[]} */ ((files0 || []).filter(f => f && f.bytes));
+  /** @returns {OpenFilesResult} */
+  const done = (/** @type {boolean} */ ok, /** @type {OpenFilesResult['kind']} */ kind, /** @type {string} */ text) => { Host.say(text); return { ok, kind, text }; };
   if (!files.length) return done(false, 'none', 'Nothing to open in what was dropped');
   if (V.ready) await V.ready;
   const kinds = files.map(kindOf);
@@ -65,7 +70,7 @@ V.openFiles = async files => {
     return done(true, 'song', 'Opened ' + M.song.name + ignored(files.length - 1));
   }
   // no song: an instrument (a SoundFont, an SFZ with its samples, WAVs named by note: ui/os/core/instrument.js), made zones
-  const Inst = window.S88Inst, plan = Inst && M.sampleZone ? Inst.plan(files) : null;
+  const Inst = window.S88Inst, plan = Inst && typeof M.sampleZone === 'function' ? Inst.plan(files) : null;
   if (plan && plan.parts.length) {
     const r = await Inst.load(plan);
     if (!r.got) return done(false, 'instrument', "Couldn't read " + plan.name + (M.samples ? ': the RAM is full' : ''));
@@ -93,7 +98,7 @@ V.openFiles = async files => {
 // on while files are held over the window: a browser says when they leave; the native window only says where they are,
 // so the highlight also goes out by itself a moment after the last word of them
 V.drop = null;
-V.dragOver = n => { V.drop = { t: K.now(), n: n | 0 }; };
+V.dragOver = (/** @type {number | undefined} */ n) => { V.drop = { t: K.now(), n: (n || 0) | 0 }; };
 V.dragEnd = () => { V.drop = null; };
 V.dropShowing = () => !!V.drop && K.now() - V.drop.t < 600;
 V.drawDrop = () => {
@@ -102,7 +107,7 @@ V.drawDrop = () => {
   G.dither(0, 0, W, H, 'black', null);
   const w = lo ? 220 : 420, h = lo ? 64 : 120, x = Math.round((W - w) / 2), y = Math.round((H - h) / 2);
   G.fill(x + 3, y + 3, w, h, 'black'); G.fill(x, y, w, h, 'face'); G.frame(x, y, w, h, 'ink'); G.frame(x + 4, y + 4, w - 8, h - 8, 'select', 2);
-  const n = V.drop.n;
+  const n = /** @type {{ n: number }} */ (V.drop).n; // (showing: there is one)
   G.ctext(x, y + h * 0.42, w, 'DROP TO LOAD', 'ink', 'title');
   G.ctext(x, y + h * 0.72, w, n > 1 ? 'THE FIRST SONG OF ' + n + ' FILES' : lo ? 'A FLOPPY, A SONG OR A SAMPLE' : 'A FLOPPY PNG, A SONG (.JSON) OR A SAMPLE (.WAV)', 'g4', lo ? 'small' : 'ui');
 };
@@ -110,16 +115,16 @@ V.drawDrop = () => {
 // ======================================================================= a browser's drag and drop (and the plugin's web view)
 // on the window, so the bezel around the screen takes a drop too; only a drag that carries files
 if (typeof window.addEventListener === 'function') {
-  const files = e => { const t = e.dataTransfer && e.dataTransfer.types; return !!t && Array.from(t).includes('Files'); };
-  const held = e => { const it = e.dataTransfer && e.dataTransfer.items; return it ? it.length : 0; };
-  const over = e => { if (!files(e)) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; V.dragOver(held(e)); };
+  const files = (/** @type {DragEvent} */ e) => { const t = e.dataTransfer && e.dataTransfer.types; return !!t && Array.from(t).includes('Files'); };
+  const held = (/** @type {DragEvent} */ e) => { const it = e.dataTransfer && e.dataTransfer.items; return it ? it.length : 0; };
+  const over = (/** @type {DragEvent} */ e) => { if (!files(e)) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; V.dragOver(held(e)); };
   window.addEventListener('dragenter', over);
   window.addEventListener('dragover', over);
   window.addEventListener('dragleave', e => { if (!e.relatedTarget) V.dragEnd(); }); // (out of the window: nothing it enters)
   window.addEventListener('drop', async e => {
     if (!files(e)) return;
     e.preventDefault(); V.dragEnd();
-    const list = Array.from(e.dataTransfer.files || []);
+    const list = Array.from(/** @type {DataTransfer} */ (e.dataTransfer).files || []); // (files(e): there is one)
     const read = await Promise.all(list.map(async f => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
     await V.openFiles(read);
   });

@@ -1,0 +1,463 @@
+// The band composer (ui/stellate.js: window.S88.band, and module.exports for tools/test_band.js), for TypeScript's checker. Not loaded by the page.
+// Its data: ui/genres.json (BandGenre), ui/cast.json (BandCast), ui/presets/ (BandPresets). Its songs are the kernel's
+// (kernel.d.ts Song, Track, Pattern) with what the band keeps on them (BandSong, BandTrack, song.band: BandRecord).
+
+// ---- fixed sets
+/** a member of the band: 0 drums, 1 bass, 2 the third chair (keys or a guitar), 3 the lead */
+type BandMember = 0 | 1 | 2 | 3;
+/** a member that plays notes */
+type BandPitched = 1 | 2 | 3;
+type BandMemberRole = 'drums' | 'bass' | 'keys' | 'lead';
+/** a track's role in the mix (B.roleOfMember; SMART MIX's) */
+type BandMixRole = 'drums' | 'bass' | 'keys' | 'pad' | 'lead' | 'voice';
+/** 4/4, 3/4, 12/8 */
+type BandMeter = '44' | '34' | '128';
+/** Stellate's modes (B.MODES) */
+type BandModeName = 'ION' | 'DOR' | 'PHR' | 'LYD' | 'MIX' | 'AEO' | 'HAR' | 'PENT' | 'BLUES' | 'PMAJ';
+/** a band section's role (the form's) */
+type BandRole = 'INTRO' | 'VERSE' | 'CHORUS' | 'BRIDGE' | 'BUILD' | 'DROP' | 'BREAK' | 'HEAD' | 'SOLO' | 'TAG' | 'OUTRO';
+/** a chant's sections (chantCompose) */
+type BandChantRole = 'INTONATION' | 'ANTIPHON' | 'PSALM' | 'DOXOLOGY' | 'AMEN';
+type BandSectionRole = BandRole | BandChantRole;
+/** a form (B.FORMS): Stellate's six and the arranger's */
+type BandPlan = 'SONG' | 'DANCE' | 'HEAD' | 'BLUES' | 'DUB' | 'ARC' | 'AABA' | 'STROPHIC' | 'RAP' | 'PUNK' | 'RONDO' | 'EDM';
+/** a section's stop on its last bar */
+type BandStop = 'DROP' | 'HUSH' | 'CUT' | 'BREAK' | 'TAIL';
+/** a section's clock broken: longer, shorter, a turnaround */
+type BandBend = 'LONG' | 'SHORT' | 'TURN';
+type BandChantKind = 'organum' | 'ison' | 'plain';
+/** the drum lanes (B.LANES): kick, snare, clap, hat, open hat, tom, rim, bell */
+type BandLane = 'K' | 'S' | 'C' | 'H' | 'O' | 'T' | 'R' | 'B';
+/** how a member's notes follow the chords */
+type BandFollow = 'DEGREE' | 'SEMITONE' | 'OFF';
+/** DEVELOP's devices (develop) */
+type BandDevice = 'SAME' | 'SHORTER' | 'LATER' | 'LONGER' | 'DOUBLED' | 'PICKUP' | 'NOPICK';
+/** a seeded stream in [0, 1) */
+type BandRng = () => number;
+
+// ---- the data
+/** a genre's colour per member (genres.json): [insert, amount, mix, chorus, delay, reverb, LFO, LFO amount, LFO sync, pan] */
+type BandColour = [string, number, number, number, number, number, string, number, string, number];
+/** a swing: the song's 50..75, on eighths (8) or sixteenths (16) */
+interface BandFeel { swing: number; div: number }
+/** a genre (ui/genres.json), with what the arranger lays over it (B.genre, section 28) */
+interface BandGenre {
+  name: string; family: string; bpm: number; swing: number; key: number; meter: BandMeter; mode: string; subj: string;
+  follow: string; chord: string; plan: string; secbars: number; hold: number; anchor: number; keys: string; walk: number;
+  sent: string; kit: string;
+  /** the changes (verse, chorus, bridge): degrees of the mode */
+  cycles: number[][]; cycleNames: (string | null)[];
+  /** ENGINE:PRESET per member; who sits in chairs 1..3 */
+  sounds: string[]; who: string[]; look: string[]; amp: string; flags: string[];
+  /** the drummer's theme: a lane's steps ('x...x...') */
+  drums: Record<string, string>;
+  /** bass, third chair, lead: one bar each */
+  themes: string[];
+  glue: number; trim: number[]; tone: number[]; colour: BandColour[];
+  x: number; y: number; placed: string; order: number; parent: unknown; kin: string[]; year: number; place?: string; yearSource: string;
+  // laid over by B.genre (deriveOne)
+  styleTag?: string; form?: string; feel?: BandFeel; blues?: number; majorTonic?: number; scale?: string;
+  /** a curated sound style in the row (B.styleOf) */
+  style?: string;
+}
+/** a genre or only its name (what the style rules read) */
+type BandGenreRef = { name: string } & Partial<BandGenre>;
+/** what the arranger derives for a genre (B.depthOf): its style, the fields it lays over the row, and why */
+type BandDepth = Partial<BandGenre> & { style: string; why: string[] };
+/** a set of fields over a genre, and why (bluesOf, idiomOf) */
+interface BandFix { set: Partial<BandGenre>; why: string[] }
+
+/** a sound preset (ui/presets/patches.json) */
+interface BandPatchPreset { name: string; cat?: string; patch: Patch }
+/** a kit preset (ui/presets/kits.json) */
+interface BandKitPreset { name: string; cat?: string; pads?: string[]; kit: Patch[] }
+interface BandPresets { patches: BandPatchPreset[]; kits: BandKitPreset[] }
+
+/** a singer's style (ui/cast.json voices) */
+interface BandVoice {
+  about?: string; range?: number[]; op?: Record<string, number>; solo?: Record<string, number>;
+  backing?: { range?: number[]; [k: string]: unknown }; legacy?: Record<string, number>;
+  speech?: { rate?: number; size?: number; vib?: number; glide?: number }; patch?: Record<string, number>;
+  sing?: Record<string, number>; keep?: boolean; delivery?: string; falsetto?: boolean;
+}
+/** a sounds rule (cast.json): [genre pattern, member, the sounds it replaces (null: any), the sound, why] */
+type BandCastSound = [string, number, string[] | null, string, string?];
+/** the casting overlay (ui/cast.json, section 27) */
+interface BandCast {
+  about?: string; format?: number; fields?: Record<string, string>;
+  voices?: Record<string, BandVoice>;
+  /** [genre pattern, voice] */
+  singers?: [string, string][];
+  productionStyles?: string[]; productionStyle?: Record<string, string>; productionStyleNames?: Record<string, string>;
+  singerStyles?: Record<string, string>;
+  /** a genre's style tag */
+  styles?: Record<string, string>;
+  sounds?: BandCastSound[];
+  /** [genre pattern, kit] */
+  kits?: [string, string][];
+  crash?: { about?: string; styles?: string[]; kits?: Record<string, string> };
+}
+/** cast.json's rules with their patterns made */
+interface BandCastRules {
+  singers: [RegExp, string][];
+  sounds: [RegExp, number, string[] | null, string][];
+  kits: [RegExp, string][];
+}
+/** a genre's vocal style (B.vocalStyleFor): the voice and its name */
+type BandVocalStyle = BandVoice & { style: string };
+/** a genre's cast (B.castOf) */
+interface BandCastOf {
+  genre: string; family: string; kit: string; sounds: string[]; amp: string;
+  voice: { style: string; about?: string; range: number[]; op: Record<string, number>; sing: Record<string, number> } | null;
+}
+
+// ---- themes and lines
+interface BandThemeHit { s: number; acc: number }
+/** a drum theme: the lane letters' hits */
+interface BandDrumTheme { len: number; drums: true; lanes: Record<string, BandThemeHit[]> }
+/** a pitched theme: degrees (d, 0 the tonic, negative below) */
+interface BandLineTheme { len: number; drums?: undefined; notes: { s: number; d: number; l: number }[] }
+type BandTheme = BandDrumTheme | BandLineTheme;
+/** a member's line in a bar, in degrees (the phrase's: stellate_phrase.c) */
+interface BandLineNote { at: number; len: number; deg: number }
+/** each member's theme as the composer reads it: the drummer's hit and accent masks, the others' lines */
+type BandThemes = [{ hit: number[]; acc: number[] }, { n: BandLineNote[] }, { n: BandLineNote[] }, { n: BandLineNote[] }];
+/** a fill (B.FILLS): lanes over the bar's last half, 8 steps; clear: the bar's other hits out */
+type BandFill = Partial<Record<BandLane, string>> & { clear?: number };
+/** a ghost note: [lane, steps, velocity, chance (percent), condition] */
+type BandGhost = [string, number[], number, number, number];
+/** a style's drummer (B.DRUMMERS) */
+interface BandDrummer {
+  fills: string[]; answer: string; bridge: string; intro: 'HATS' | 'DRUMS' | 'COUNT' | 'RIFF' | 'COLD'; outro: 'HIT' | 'HATS' | 'FADE';
+  vel: number[]; back: number; hatOff: number; ghosts: BandGhost[]; off: Record<string, number>; crash: number;
+}
+
+// ---- the composer
+/** a note the composer writes in a bar (s, l in steps) */
+interface BandNote {
+  s: number; n: number; l: number; v: number; a?: number; g?: number; r?: number; o?: number; c?: number; p?: number;
+  /** marks while it is written: a slide into the next, a crash, a ghost */
+  slideNext?: number; crash?: number; ghost?: number;
+}
+/** a member's bar: its notes and its word (THEME AGAIN GROWS ...) */
+interface BandPart { notes: BandNote[]; w: string }
+/** the band's bars: per member, per bar, the notes; and each bar's words */
+interface BandPlayed { bars: BandNote[][][]; words: string[][] }
+/** the genre ready to play (genreCtx) */
+interface BandGx {
+  g: BandGenre; name: string; flags: Set<string>; chant: boolean; modeName: string; mode: number[]; subj: number[];
+  follow: string; chord: string; plan: string; walk: boolean; sent: number; amp: string | null; stab: boolean; anchor: boolean;
+  swing: number; texts: string[]; TH: BandThemes; cycles: number[][]; hold: number;
+  // the style's (styleCtx)
+  style: string; dr: BandDrummer; form: string | null; rap: boolean; feel: BandFeel | null;
+  blue?: boolean; leadStill?: boolean; subjM?: Record<number, number[]>; majorTonic?: boolean | number;
+  /** a drummer asked for plays (addMember) */
+  forceKit?: boolean;
+}
+/** the song being written: a bar of BN steps, BT a beat, E8 an eighth; its key */
+interface BandSongCtx { meter: BandMeter; BN: number; BT: number; E8: number; key: number }
+/** a section of the form (sectionsOf, shapeForm) */
+interface BandSection {
+  role: BandSectionRole; bars: number; gx: BandGx; start: number; cyc: number; nth: number; level: number;
+  solo?: number; fade?: boolean; bend?: BandBend | null; stop?: BandStop | null; fill?: boolean; label?: string;
+  /** a unit's section (unitsOf) */
+  si?: number;
+}
+/** a section of the song: a form section, or a stretch of one (unitsOf) */
+type BandUnit = BandSection & { si: number };
+/** the form: its sections, the bars, the peak's section */
+interface BandForm { secs: BandSection[]; total: number; peak: number }
+/** the song's sections (unitsOf), with the bar's steps (build's) */
+interface BandUnits { secs: BandUnit[]; total: number; peak?: number; BN?: number }
+/** a bar's chords (harmonise): roots as degrees, pitch classes over the key; the next bar's */
+interface BandHarm {
+  r: number; r2: number; lean: boolean; split: boolean; pc: number[]; pc2: number[]; mode: number[]; rn: number; pcn: number[];
+}
+/** the last chorus lifted */
+interface BandLift { bar: number; by: number }
+/** a chord as the engine reads {deg, tr}: its root and lift */
+interface BandChordRoot { root: number; lift: number }
+/** a chord sequence a section plays (progsOf); role while it is made */
+type BandProg = Prog & { home: Chord; role?: string };
+/** a mangle on a track or a pattern */
+interface BandMangle { type: string; on: number; p: Record<string, number> }
+/** an insert as the band writes one */
+interface BandInsert { type: string; p: number[]; steps: number; mix: number; on: number; mode?: number; band?: string; key?: number }
+/** an effects slot of the DSP-88 */
+interface BandFx { type: string; p: number[]; ret?: number; sync?: number; div?: number; feed?: number; [k: string]: unknown }
+
+// ---- the song
+/** a track of a band's song: the kernel's, its sound named, the fields the band always sets */
+interface BandTrack extends Track {
+  name: string; mode: number; level: number; pan: number; sends: number[]; inserts: BandInsert[]; patterns: BandPattern[];
+  patch?: Patch | null; kit?: Patch[] | null; sound?: string; mangles?: BandMangle[]; eq?: EqSettings;
+  /** a doubled chair (layerSong) */
+  band?: { layer: { of: number; role: BandMixRole } };
+}
+/** what the band keeps with a song it built (keepBand), so a member can be added later */
+interface BandKept {
+  meter: BandMeter; key: number; bars: number;
+  form: { role: BandSectionRole; start: number; bars: number; nth: number; solo?: number; level: number; stop: BandStop | null; fill: boolean; bend: BandBend | null; genre: string; cyc: number }[];
+  /** per bar: root, second root, leaning */
+  harm: [number, number, number][];
+  /** per bar: the pitch classes ('0.4.7', a second half after '|') */
+  chords: string[];
+  genre: string; themes: string[]; members: number[]; seed: number; words: string[][]; lift: BandLift | null;
+}
+/** song.band: what built it and what was done to it since (all of it optional: MORE LIKE marks any song) */
+interface BandRecord extends Partial<BandKept> {
+  text?: BandChantText; cast?: { voice: string; sing: Record<string, number> };
+  units?: { start: number; bars: number; si: number }[]; style?: string;
+  produced?: { density: number; reverbScale: number }; mixProfile?: string;
+  layers?: { track: number; of: number }[]; pack?: { t: number; type: string }[];
+  budget?: { peak: number; pool: number; thinned: string[] };
+  arranged?: { lanes: number; throws: number; mangles: number; hp: number };
+  sung?: { track: number; bank: string; lang: string; notes: number; rap: boolean };
+  added?: { role: BandMemberRole; genre: string; track: number; seed: number }[];
+  moreLike?: BandMoreLikeInfo;
+}
+/** a song the band builds or changes */
+interface BandSong extends Song {
+  key: number; scale: string; bpm: number; swing: number;
+  tracks: BandTrack[]; band?: BandRecord | null; fx?: BandFx[]; mix?: Record<string, number>; machine?: { dsp?: string; [k: string]: unknown };
+  /** what a version 2 song had (finishV3 takes them away) */
+  clips?: unknown; loop?: unknown;
+}
+/** a note of a pattern in a band's song: its length and velocity always there (writeMember's; the schema's) */
+type BandPatternNote = Note & { l: number; v: number };
+/** a SUB of a band's pattern */
+interface BandSub { s: number; len: number; lo: number; hi: number; sel?: number; vars: { rep: number; notes: BandPatternNote[] }[] }
+interface BandPattern extends Pattern { notes: BandPatternNote[]; subs?: BandSub[] }
+/** a song with the band's record (after keepBand) */
+type BandBuiltSong = BandSong & { band: BandRecord & BandKept };
+/** a chant's text (B.CHANT_TEXTS): the antiphon's lines, the psalm's verses ('half | half') */
+interface BandChantText { ant: string[]; ps: string[]; jubilus?: boolean }
+/** a chant's note: a degree of the mode from the final, its length, its syllable; a pause after it */
+interface BandChantNote { d: number; l: number; tok: string; stress?: boolean; pause?: number }
+/** a Latin syllable (B.latin) */
+interface BandSyllable { t: string; v: string; long: boolean; stress?: boolean; end?: boolean }
+/** what MORE LIKE did (song.band.moreLike) */
+interface BandMoreLikeInfo {
+  from: string; inferred: boolean; why: string; to: string; amount: number; seed: number;
+  sections: { genre: string; label?: string }[]; added?: string[]; addFailed?: string; family?: string; scale?: string;
+}
+/** a member's playing (MORE LIKE): count, velocities, lengths, pitches, onsets; notes a bar */
+interface BandStats { n: number; v: number[]; l: number[]; p: number[]; on: number[]; perBar: number }
+/** a song the band builds in a genre (MORE LIKE's reference) */
+interface BandRef {
+  R: BandBuiltSong; g: BandGenre; byM: number[]; stats: (BandStats | null)[]; drum: BandPattern | null; vocab: Set<string>; bars: number;
+}
+
+// ---- the producer
+/** a genre's kinds (B.kindsOf): which producer's patterns its name and tag fit; n the name read */
+interface BandKinds { amb: boolean; dub: boolean; dance: boolean; rock: boolean; jazz: boolean; soul: boolean; dark: boolean; worn: boolean; n: string }
+/** a value for every role, or one for all */
+type BandRoleValues = number | Partial<Record<BandMixRole, number>>;
+/** a mix profile's EQ lean (B.MIX_PROFILES eq) */
+type BandEqLean = {
+  lowOwner?: string; low?: BandRoleValues; lowHz?: BandRoleValues; air?: BandRoleValues; airHz?: BandRoleValues;
+  presence?: BandRoleValues; clear?: BandRoleValues; scale?: number;
+};
+/** a profile's drums: their own space on send C, compression, punch, tape, width, toms' and cymbals' dB */
+interface BandDrumSpace {
+  space: string; size: number; preDelay: number; send: number; parallel: number; punch: number; tape: number; width: number; toms: number; cymbals: number;
+}
+/** a profile's dynamics by role */
+interface BandDyn {
+  /** the drums' parallel compression and punch (a full profile's own drums: BandDrumSpace) */
+  drums?: { parallel: number; punch: number }; comp?: Partial<Record<BandMixRole, number>>; add?: Partial<Record<BandMixRole, number>>;
+  squeeze?: Partial<Record<BandMixRole, number>>; ring?: Partial<Record<BandMixRole, number>>;
+}
+/** a genre's mix character (B.MIX_PROFILES); an eqOnly one has only its EQ and dynamics */
+interface BandMixProfile {
+  id: string; match: RegExp; src: string; note: string; eqOnly?: boolean;
+  roleDb?: Record<BandMixRole, number>; roleTargetsDb?: Record<BandMixRole, number>; drums?: BandDrumSpace;
+  space?: { reverb: BandFx; delay: BandFx | null; wet: Partial<Record<BandMixRole, number>> };
+  master?: { glue: number; tape: number }; eq?: BandEqLean; dyn?: BandDyn;
+}
+/** a full mix profile (B.mixProfile: not eqOnly) */
+type BandFullProfile = BandMixProfile & Required<Pick<BandMixProfile, 'roleDb' | 'drums' | 'space' | 'master'>>;
+/** what SMART MIX takes for a genre (B.smartProfile) */
+interface BandSmartProfile {
+  roleDb?: Partial<Record<BandMixRole, number>>; eq?: BandEqLean;
+  dyn?: { add?: BandDyn['add']; squeeze?: BandDyn['squeeze']; ring?: BandDyn['ring']; punch: { drums: number } };
+  space?: number;
+}
+/** a style's sound (B.STYLE_SOUND): the reverb's tail and kind, the wet by role, the spread, ensemble, double, loudness ... */
+interface BandStyleSound {
+  tail: number; rev: [string, number[]]; wet: number[]; spread: number; ens: number; dbl: number; lufs: number; limit: number; drr: number; voice?: number;
+}
+/** a style's colour (B.STYLE_COL): sends by member, inserts by member */
+interface BandStyleCol { rev?: number[]; dly?: number[]; cho?: number[]; ins?: Record<number, [string, number, number]> }
+/** a section of the budget (B.budget) */
+interface BandBudget { sections: { si: number; slots: number }[]; peak: number }
+/** a lyric bank (B.lyricBankOf) */
+interface BandLyricText { verse: string[]; chorus: string[]; bridge: string[] }
+/** a chord of a genre's sequence (B.genreSequences) */
+interface BandSeqChord { deg: string; q: string; inv: number; beats: number }
+interface BandSequence { name: string; text: string; chords: BandSeqChord[]; bars: number; genre: string }
+/** a SUB made from a section's bars (B.subOf) */
+interface BandSubOf { sub: BandSub & { sel: number }; bar: BandNote[] }
+/** COMPOSE's members: four entries (a track, 'new' or true to play; -1, false or null to leave out), or roles */
+type BandMembersWanted = (number | string | boolean | null)[] | null | undefined;
+/** build's choices */
+interface BandBuildOpts {
+  genre?: string; themes?: (string | null | undefined)[] | null; members?: BandMembersWanted; seed?: number;
+  bars?: number; whole?: boolean; lyric?: string; name?: string; literal?: boolean;
+}
+/** addMember's choices */
+interface BandAddOpts {
+  role?: BandMemberRole | number | string; genre?: string; track?: number | 'new'; seed?: number; theme?: string; replace?: boolean; lyric?: string;
+}
+
+/** ui/stellate.js: window.S88.band */
+interface BandApi {
+  // music
+  MODES: Record<BandModeName, number[]>; SCALE_NAME: Record<BandModeName, string>;
+  // the genres and the presets
+  setGenres(doc: { genres?: BandGenre[] } | BandGenre[] | null | undefined): number;
+  genres(): { name: string; family: string; tag: string; bpm: number; x: number; y: number; year: number; place?: string }[];
+  genre(name: string | null | undefined): BandGenre | null;
+  stellateGenre(name: string): BandGenre | null;
+  usePresets(p: Partial<BandPresets> | null | undefined): void;
+  presets(): BandPresets;
+  // themes
+  LANES: string;
+  parseTheme(text: string | null | undefined): BandTheme;
+  themeText(th: BandTheme | null | undefined): string;
+  drumText(lanes: Record<string, string> | null | undefined): string;
+  // sounds
+  SOUNDS: Record<string, string>; WHO: Record<string, string | null>; AMPS: Record<string, string>; APPROX: Record<string, string>;
+  KITS: Record<string, string>; MACHINE_KITS: string[];
+  isChant(name: string): boolean;
+  chantKind(name: string): BandChantKind | null;
+  kitFor(g: BandGenre): string;
+  ownKit(g: BandGenre): string;
+  FAMILY_SOUNDS: [RegExp, number, string[] | null, string][];
+  ownSound(g: BandGenre, member: number): string;
+  castSoundRule(g: BandGenre, member: number): BandCastSound | null;
+  soundFor(g: BandGenre, member: number): string;
+  lyricFor(g: BandGenre, member: number): string;
+  // casting
+  tagOf(g: BandGenreRef | null | undefined): string;
+  productionStyleOf(g: BandGenreRef | null | undefined): string | null;
+  setCast(doc: BandCast | null | undefined): boolean;
+  cast(): BandCast | null;
+  vocalStyleFor(g: BandGenre | null | undefined): BandVocalStyle | null;
+  castRange(g: BandGenre, m: number): number[];
+  castVoice(P: Patch | null | undefined, v: BandVocalStyle | null, m: number, snd: string | undefined): boolean;
+  castAmp(g: BandGenre): string | null;
+  crashOf(g: BandGenre): string | null;
+  castOf(g: BandGenre | string | null): BandCastOf | null;
+  // the form
+  FORMS: Record<string, [BandRole, number | 'F' | 'H' | '2F', number][]>;
+  RANGES: Record<string, number[]>; HIGH: Set<string>;
+  rangeFor(sound: string, m: number): number[];
+  // the producer
+  kindsOf(g: BandGenre): BandKinds;
+  canHear(patch: Patch | null | undefined, dst: string): boolean;
+  produceTrack(song: BandSong, t: number, m: number, g: BandGenre, gx: BandGx): void;
+  produceSong(out: BandSong, g: BandGenre): void;
+  MIX_PROFILES: BandMixProfile[];
+  mixProfile(g: BandGenreRef | string): BandFullProfile | null;
+  eqProfile(g: BandGenreRef | string): BandMixProfile | null;
+  smartProfile(g: BandGenreRef): BandSmartProfile | undefined;
+  hasInsert(name: string): boolean;
+  roleOfMember(tr: BandTrack, m: number): BandMixRole;
+  profileTrack(song: BandSong, t: number, m: number, g: BandGenre, gx: BandGx): void;
+  padOf(tr: BandTrack, re: RegExp, def: number): number;
+  dynTrack(song: BandSong, t: number, m: number, g: BandGenre, gx: BandGx): void;
+  profileSong(out: BandSong, g: BandGenre): void;
+  // the sound style (section 25)
+  STYLES: string[]; STYLE_RULES: [string, RegExp][]; FAMILY_STYLES: Record<string, string>; STYLE_NAMES: Record<string, string>;
+  setStyles(map: Record<string, string> | null | undefined): void;
+  guessStyle(g: BandGenreRef): string;
+  styleOf(g: BandGenreRef | string): string;
+  STYLE_SOUND: Record<string, BandStyleSound>;
+  styleSound(g: BandGenreRef | string): BandStyleSound;
+  spaceSong(out: BandBuiltSong, g: BandGenre): void;
+  layerSong(out: BandBuiltSong, g: BandGenre): void;
+  relayer(song: BandSong): void;
+  // the effects pack (section 37)
+  TOO_DARK: Set<string>;
+  fxPackSong(out: BandBuiltSong, g: BandGenre): void;
+  smartMixOpts(name: string | BandGenreRef): { target: number; limit: number; profile: BandSmartProfile };
+  SOUND_TRIMS: Record<string, number>;
+  useTrims(t: Record<string, number> | null): void;
+  // the budget (section 22)
+  OP_COST: Record<string, number>; POOL: number;
+  patchCost(p: { ops?: (Operator | null)[]; filter?: number; drive?: number; bits?: number; rate?: number; crush?: number; age?: number } | null | undefined): number;
+  opLayers(p: Patch | null | undefined, mode: number): { op: number }[];
+  ARP_STEPS: number[];
+  layerNotes(chain: Mangle[] | null | undefined, most: number, tail: number): number;
+  budget(song: BandSong): BandBudget;
+  fitBudget(song: BandSong, pool?: number): BandSong;
+  /** set by whoever has the engine's SMART MIX */
+  smartMix: ((song: BandSong) => unknown) | null;
+  // plainchant
+  CHANT_TEXTS: BandChantText[];
+  latin(word: string): BandSyllable[];
+  // build, addMember
+  build(song: BandSong | null, o?: BandBuildOpts | null): BandBuiltSong;
+  flatten(song: BandSong, t: number): BandNote[][];
+  addMember(song: BandSong, o?: BandAddOpts | null): BandBuiltSong;
+  // reading a song back
+  chordInfo(song: BandBuiltSong): (bar: number, step: number) => number[];
+  describe(song: BandBuiltSong, bars?: number, from?: number): string;
+  // an empty song
+  ECHO_FEED: number;
+  chainFx(song: BandSong | null | undefined): BandSong | null | undefined;
+  initTrack(i: number, o?: Partial<BandTrack>): BandTrack;
+  initSong(n?: number | null): BandSong;
+  defaultMembers(song: { tracks?: { name?: string; mode?: number }[] }): (number | 'new')[];
+  // MORE LIKE (section 18)
+  membersOf(song: BandSong): number[];
+  inferGenre(song: BandSong): { name: string; inferred: boolean; why: string };
+  moreLike(song0: BandSong, o?: { amount?: number; seed?: number; genre?: string } | null): BandSong;
+  // the arranger (section 28)
+  THEME_BANK: Record<string, string[][]>;
+  THEME_OPS: {
+    rot(s: string, k: number): string; move(s: string, d: number): string; flip(s: string): string;
+    thin(s: string): string; join(s: string): string; to12(s: string): string;
+  };
+  STYLE_COL: Record<string, BandStyleCol>;
+  ONE_IS_RIGHT: RegExp;
+  FILLS: Record<string, BandFill>;
+  DRUMMERS: Record<string, BandDrummer>;
+  drummerOf(g: BandGenreRef | string): BandDrummer;
+  depthOf(name: string): BandDepth | null;
+  subOf(chunk: BandNote[][], BN: number, drum: boolean, whole?: boolean): BandSubOf | null;
+  ownPattern(song: BandSong, si: number, t: number): BandPattern | null;
+  arrangeSong(out: BandBuiltSong, g: BandGenre, gx: BandGx, units: BandUnits, lanesAt: Set<number>): void;
+  fillOnCall(out: BandBuiltSong, gx: BandGx, units: BandUnits): void;
+  LYRICS: Record<string, Record<string, BandLyricText>>;
+  lyricBankOf(g: BandGenre): { key: string; lang: string; text: BandLyricText };
+  syllables(text: string | null | undefined): string[];
+  singWords(out: BandSong, t: number, units: BandUnits, bank: { lang: string; text: BandLyricText }, custom: string | null): number;
+  rapBar(bar: number, inn: number, BN: number): BandLineNote[];
+  membersWanted(ms: BandMembersWanted): number[];
+  notesAtPass(pat: BandPattern, pass: number): BandPatternNote[];
+  feelOf(name: string | null | undefined): BandFeel;
+  NOT_DEVELOP: Record<string, string>;
+  // the song's scale, and the chords of its genres
+  scaleOfGenre(name: string): string | null;
+  sectionGenres(song: BandSong | null | undefined): (string | null)[];
+  songGenres(song: BandSong | null | undefined, at?: number): string[];
+  genreSequences(name: string, song?: { scale?: string } | null): BandSequence[];
+  chordLibrary(song: BandSong, at?: number): { genre: string; style: string; scale: string | null; items: BandSequence[] }[];
+  sectionScales(song: BandSong): (string | null)[];
+  styleOfGenre(n: string): string | null;
+  modeNote(key: number, from: string, to: string): (n: number) => number;
+  modeShift(song: BandSong, to: string): BandSong;
+  bluesOf(name: string): BandFix | null;
+  /** in a browser: the genres, the cast and the presets fetched */
+  ready?: Promise<unknown>;
+}
+
+// node's, as the composer reads them (in node it loads cast.json from beside itself)
+declare var global: typeof globalThis | undefined;
+declare var __dirname: string;
+declare module 'fs' { export function readFileSync(path: string, enc: string): string; }
+declare module 'path' { export function join(...parts: string[]): string; }
+/** a table of known keys, read by an open name (which may miss) */
+type BandTable<K extends string, V> = Record<K, V> & Record<string, V | undefined>;

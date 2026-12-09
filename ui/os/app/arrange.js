@@ -11,6 +11,7 @@ const E = window.S88Edits;
 const X = window.S88Transport;
 const clamp = Host.clamp;
 const A = window.S88App;
+/** @type {[string, string, string][]} */
 const VIEWS = [['ARRANGE', 'pSong', 'The song: scenes, sections and the patterns each track plays'], ['PERFORM', 'pPerform', 'Play the song live: launch scenes, move each track\'s bars']];
 const SIDE = 152;
  // the panel on the right (RECORD, SMOOTH, the master, the REMIX)
@@ -18,12 +19,12 @@ const BW = [8, 16, 32];
 const view = { gw: 600, total: 64 };
  // the timeline's width and length, from the last frame (the scroll commands keep to them)
 const maxScroll = () => Math.max(0, view.total - view.gw / BW[U.arrange.zoom]);
-const scrollTo = b => { U.arrange.scroll = clamp(b, 0, maxScroll()); };
-const rnd = (r, n) => Math.floor(r() * n);
-const secArgs = (c, r) => c.s.sections.length ? { k: rnd(r, c.s.sections.length) } : null;
-const hasSec = (c, a) => !!c.s.sections[a.k];
-const sceneName = (s, k) => (E.sceneOf(s, k) || {}).name || '?';
-const progName = (s, t, v) => { const tr = s.tracks[t] || {}; return v > 0 ? ((tr.programs || [])[v - 1] || {}).name || 'SOUND ' + (v + 1) : (tr.patch && tr.patch.name) || tr.name || 'ITS OWN SOUND'; };
+const scrollTo = (/** @type {number} */ b) => { U.arrange.scroll = clamp(b, 0, maxScroll()); };
+const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
+const secArgs = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => c.s.sections.length ? { k: rnd(r, c.s.sections.length) } : null;
+const hasSec = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => !!c.s.sections[a.k];
+const sceneName = (/** @type {Song} */ s, /** @type {number} */ k) => (E.sceneOf(s, k) || {}).name || '?';
+const progName = (/** @type {Song} */ s, /** @type {number} */ t, /** @type {number} */ v) => { const tr = s.tracks[t] || {}; return v > 0 ? ((tr.programs || [])[v - 1] || {}).name || 'SOUND ' + (v + 1) : (tr.patch && tr.patch.name) || tr.name || 'ITS OWN SOUND'; };
 C.need('arrange.section', hasSec, 'a section of the song (k)');
 C.defs('arrange', [
   { id: 'arrange.view', args: { v: 'int' }, label: 'VIEW', noIcon: 'its label', short: (c, a) => (VIEWS[a.v] || VIEWS[0])[0], icon: (c, a) => (VIEWS[a.v] || VIEWS[0])[1], on: (c, a) => (U.arrange.view | 0) === a.v, tip: (c, a) => (VIEWS[a.v] || VIEWS[0])[2], gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.arrange.view = a.v ? 1 : 0; } },
@@ -32,7 +33,7 @@ C.defs('arrange', [
   { id: 'arrange.follow', args: {}, label: 'FOLLOW', icon: 'right', on: () => !!U.arrange.follow, tip: 'Follow the playhead', gen: () => ({}), run: () => { U.arrange.follow = U.arrange.follow ? 0 : 1; } },
   { id: 'section.select', args: { k: 'int' }, label: 'A SECTION', icon: 'scene', requires: ['arrange.section'], tip: (c, a) => { const g = E.isGhost(c.s, a.k); return sceneName(c.s, a.k) + (g ? ' (a ghost of an earlier section)' : ''); }, gen: secArgs, run: (c, a) => { U.arrange.at = a.k; } },
   { id: 'section.add', args: {}, label: 'ADD A SECTION', short: 'SECTION', icon: 'plus', tip: 'Add a scene of what the tracks play now, after the chosen section', when: c => E.sceneRoom(c.s) && c.s.sections.length < 512, whyNot: c => E.sceneRoom(c.s) ? '' : E.SCENES_FULL, gen: () => ({}),
-    run: c => { const at = Math.min(c.s.sections.length, (U.arrange.at | 0) + 1), cap = E.captureScene(c.s, { color: 't' + (c.s.scenes.length % 8), at, bars: 4 }), id = cap[0].items[0].id; U.arrange.at = at; Host.say('Added ' + cap[0].items[0].name); return cap.concat(E.addSection(c.s, at, id, 4)); } },
+    run: c => { const at = Math.min(c.s.sections.length, (U.arrange.at | 0) + 1), cap = E.captureScene(c.s, { color: 't' + (c.s.scenes.length % 8), at, bars: 4 }), id = /** @type {SpliceOp} */ (cap[0]).items[0].id; U.arrange.at = at; Host.say('Added ' + /** @type {SpliceOp} */ (cap[0]).items[0].name); return cap.concat(E.addSection(c.s, at, id, 4)); } },
   { id: 'section.ghost', args: { k: 'int' }, whyNot: 'The song holds 512 sections at most', label: 'DUPLICATE AS A GHOST', short: '', icon: 'dup', when: (c, a) => hasSec(c, a) && c.s.sections.length < 512, tip: 'Repeat this section as a ghost that changes with it', gen: secArgs, run: (c, a) => { U.arrange.at = a.k + 1; return E.ghostSection(c.s, a.k); } },
   { id: 'section.unlink', args: { k: 'int' }, label: 'UNLINK', short: 'UNLINK', icon: 'link', when: (c, a) => hasSec(c, a) && E.isGhost(c.s, a.k) && E.sceneRoom(c.s), whyNot: c => E.sceneRoom(c.s) ? '' : E.SCENES_FULL, tip: 'Make this ghost its own scene', gen: secArgs, run: (c, a) => E.unlinkSection(c.s, a.k) },
   { id: 'section.remove', args: { k: 'int' }, writes: ['sections'], label: 'REMOVE THE SECTION', icon: 'trash', requires: ['arrange.section'], tip: 'Remove the section from the song. Its scene stays', gen: secArgs, run: (c, a) => E.removeSection(c.s, a.k) },
@@ -56,11 +57,11 @@ C.defs('arrange', [
     tip: (c, a) => 'New empty notes for ' + (c.s.tracks[a.t] || c.tr).name + (a.alone ? ', this section only' : ''),
     gen: (c, r) => { const x = secArgs(c, r); return x ? Object.assign(x, { t: rnd(r, c.s.tracks.length), alone: r() < 0.3 }) : null; },
     run: (c, a) => {
-      const tr = c.s.tracks[a.t], sec = c.s.sections[a.k], sc = E.sceneOf(c.s, a.k) || {}, names = new Set(tr.patterns.map(p => p.name));
+      const tr = c.s.tracks[a.t], sec = c.s.sections[a.k], sc = E.sceneOf(c.s, a.k), names = new Set(tr.patterns.map(p => p.name));
       // its name: the scene's (a CHORUS gets a CHORUS) if free, else the next letter
-      let name = String(sc.name || '').replace(/[^A-Z0-9 ]/gi, '').trim().toUpperCase().slice(0, 12);
+      let name = String((sc && sc.name) || '').replace(/[^A-Z0-9 ]/gi, '').trim().toUpperCase().slice(0, 12);
       if (!name || names.has(name) || window.S88Names.generic(name)) { name = ''; for (let i = 0; i < 26 * 3 && !name; ++i) { const n = i < 26 ? String.fromCharCode(65 + i) : String.fromCharCode(65 + Math.floor(i / 26) - 1) + String.fromCharCode(65 + i % 26); if (!names.has(n)) name = n; } }
-      const spb = [8, 16, 32, 12, 24][tr.div | 0] || 16, len = Math.max(1, Math.min(64, sec.bars * spb)), pi = tr.patterns.length;
+      const spb = [8, 16, 32, 12, 24][(tr.div || 0) | 0] || 16, len = Math.max(1, Math.min(64, sec.bars * spb)), pi = tr.patterns.length;
       const ops = [O.insert(['tracks', a.t, 'patterns'], pi, M.newPattern(name, len))].concat(E.setCell(c.s, a.k, a.t, pi, !!a.alone), [O.set(['tracks', a.t, 'cur'], pi)]);
       A.selectTrack(a.t); U.roll.tool = 0; U.roll.sel = []; U.roll.lane = -1; U.arrange.at = a.k; Host.go('notes');
       Host.say('New notes for ' + tr.name + ': ' + name + ', ' + len + ' steps' + (len < sec.bars * spb ? ' (it loops)' : ''));
@@ -74,7 +75,7 @@ C.defs('arrange', [
     needs: c => c.s.tracks.some(t => t.mode === 3) ? null : ['track.add', { mode: 3 }],
     run: (c, a) => E.setCellPad(c.s, a.k, a.t, a.pad, !!a.alone) },
   { id: 'section.pc', args: { k: 'int', t: 'int', v: 'int' }, label: (c, a) => a.v < 0 ? 'NO CHANGE' : 'SOUND ' + (a.v + 1), icon: 'pSound', when: (c, a) => hasSec(c, a) && !!c.s.tracks[a.t] && a.v >= -1 && a.v <= (c.s.tracks[a.t].programs || []).length,
-    on: (c, a) => hasSec(c, a) && ((c.s.sections[a.k].pc || [])[a.t] != null ? c.s.sections[a.k].pc[a.t] : -1) === a.v,
+    on: (c, a) => hasSec(c, a) && ((c.s.sections[a.k].pc || [])[a.t] != null ? (c.s.sections[a.k].pc || [])[a.t] : -1) === a.v,
     tip: (c, a) => a.v < 0 ? 'No change here: the sound before plays on' : 'Switch to ' + progName(c.s, a.t, a.v) + ' where this section starts',
     gen: (c, r) => { const x = secArgs(c, r); if (!x) return null; const t = rnd(r, c.s.tracks.length); return Object.assign(x, { t, v: rnd(r, (c.s.tracks[t].programs || []).length + 2) - 1 }); },
     run: (c, a) => E.setPc(c.s, a.k, a.t, a.v) },

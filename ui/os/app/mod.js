@@ -5,30 +5,34 @@
 'use strict';
 const Host = window.S88Host;
 const M = window.S88, D = window.S88D, A = window.S88App, C = window.S88C, O = window.S88Ops, U = window.S88State.U;
-const rnd = (r, n) => Math.floor(r() * n);
+const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
 const NL = () => M.NUM_LFOS || 4, NR = () => M.MAX_ROUTES || 32;
-const PP = c => c.drum ? ['tracks', c.t, 'kit', Math.min(U.pad, (c.tr.kit || []).length - 1)] : ['tracks', c.t, 'patch'];
-const patchOf = c => O.get(c.s, PP(c)) || {};
-const lfoV = (key, extra) => Object.assign({ path: (c, a) => PP(c).concat('lfo', a.k, key) }, extra);
-const routeV = (key, extra) => Object.assign({ path: (c, a) => PP(c).concat('mod', a.k, key) }, extra);
-const hasLfo = (c, a) => !!(patchOf(c).lfo || [])[a.k];
-const hasRoute = (c, a) => !!(patchOf(c).mod || [])[a.k];
+const PP = (/** @type {CommandCtx} */ c) => c.drum ? ['tracks', c.t, 'kit', Math.min(U.pad, (c.tr.kit || []).length - 1)] : ['tracks', c.t, 'patch'];
+const patchOf = (/** @type {CommandCtx} */ c) => /** @type {Partial<Patch>} */ (O.get(c.s, PP(c)) || {});
+/** @param {string} key @param {Partial<NonNullable<CommandSpec['value']>>} [extra] */
+const lfoV = (key, extra) => Object.assign({ path: (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => PP(c).concat('lfo', a.k, key) }, extra);
+/** @param {string} key @param {Partial<NonNullable<CommandSpec['value']>>} [extra] */
+const routeV = (key, extra) => Object.assign({ path: (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => PP(c).concat('mod', a.k, key) }, extra);
+const hasLfo = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => !!(patchOf(c).lfo || [])[a.k];
+const hasRoute = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => !!(patchOf(c).mod || [])[a.k];
 const GROUPS = () => M.MOD_GROUPS || [];
-const groupOf = m => (M.modGroupOf ? M.modGroupOf(m.dst) : -1);
-const dstId = m => M.destId ? M.destId(m.dst) : m.dst;
-const assigned = m => !!m && (dstId(m) !== 'OFF' || m.src > 0 || m.amt !== 0); // a route in use (an empty one is a free slot)
+const groupOf = (/** @type {Route} */ m) => (M.modGroupOf ? M.modGroupOf(m.dst) : -1);
+const dstId = (/** @type {Partial<Route>} */ m) => M.destId ? M.destId(m.dst) : /** @type {string} */ (m.dst);
+const assigned = (/** @type {Route | null | undefined} */ m) => !!m && (dstId(m) !== 'OFF' || m.src > 0 || m.amt !== 0); // a route in use (an empty one is a free slot)
 const SRC_SHORT = ['OFF', 'MENV', 'LFO1', 'LFO2', 'GLFO', 'VEL', 'KEY', 'WHEEL', 'RAND', 'AENV', 'LANE', 'SING', 'LFO3', 'LFO4'];
-const lfoOf = (c, a) => (patchOf(c).lfo || [])[a.k] || {};
-const divOf = L => L.div != null ? L.div : M.lfoDivOfSync ? M.lfoDivOfSync(L.sync | 0) : 0;
+const lfoOf = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => (patchOf(c).lfo || [])[a.k] || /** @type {Partial<Lfo>} */ ({});
+const divOf = (/** @type {Partial<Lfo>} */ L) => L.div != null ? L.div : M.lfoDivOfSync ? M.lfoDivOfSync((L.sync || 0) | 0) : 0;
 // DRAWN's steps: as drawn, or (none drawn yet) the old drawn curve at 16 steps
-const stepsOf = L => Array.isArray(L.steps) && L.steps.length ? L.steps.slice() : Array.from({ length: 16 }, (_, i) => Math.round(M.lfoShapeAt(11, (i + 0.5) / 16, { steps: [] }) * 100));
+const stepsOf = (/** @type {Partial<Lfo>} */ L) => Array.isArray(L.steps) && L.steps.length ? L.steps.slice() : Array.from({ length: 16 }, (_, i) => Math.round(M.lfoShapeAt(11, (i + 0.5) / 16, { steps: [] }) * 100));
 // a route's amount in its unit (section 31: a pitch in cents, the cutoff in semitones, a level in dB)
-const unitOf = m => M.routeUnit ? M.routeUnit(m ? m.dst : 'OFF') : { show: a => a, unshow: v => v, min: -100, max: 100, step: 1, fmt: v => C.fmt.signed(Math.round(v)), unit: '%' };
-A.routeAmountText = m => { const u = unitOf(m); return u.fmt(u.show(m.amt)); };
-const groupDests = g => (GROUPS()[g] || { dsts: [] }).dsts;
+/** @type {(m: Partial<Route> | null | undefined) => RouteUnit} */
+const unitOf = m => M.routeUnit ? M.routeUnit(m && m.dst != null ? m.dst : 'OFF') : { show: a => a, unshow: v => v, min: -100, max: 100, step: 1, fmt: v => C.fmt.signed(Math.round(v)), unit: '%' };
+A.routeAmountText = (/** @type {Route} */ m) => { const u = unitOf(m); return u.fmt(u.show(m.amt)); };
+const groupDests = (/** @type {number} */ g) => (GROUPS()[g] || { dsts: [] }).dsts;
+/** @type {Record<string, string>} */
 const GSHORT = { 'OP A': 'OP A', 'OP B': 'OP B', 'OP C': 'OP C', 'OP D': 'OP D', VOICE: 'VOICE', FILTER: 'FILTER', AMP: 'AMP', ENVELOPES: 'ENVS', LFOS: 'LFOS', DAC: 'DAC', SPEECH: 'SING', 'TRACK/MIX': 'MIX', INSERTS: 'INS', EFFECTS: 'FX' };
 // where a new route goes: the first free slot, else a new one (twelve at most)
-const freeSlot = c => { const mod = patchOf(c).mod || []; const k = mod.findIndex(m => !assigned(m)); return k >= 0 ? k : mod.length < NR() ? mod.length : -1; };
+const freeSlot = (/** @type {CommandCtx} */ c) => { const mod = patchOf(c).mod || []; const k = mod.findIndex(m => !assigned(m)); return k >= 0 ? k : mod.length < NR() ? mod.length : -1; };
 
 // ======================================================================= the commands (the page's)
 C.need('mod.lfo', hasLfo, 'an LFO of the sound (k)');
@@ -67,7 +71,7 @@ C.defs('mod', [
     value: routeV('via', { choices: () => ['NO VIA'].concat(M.MOD_SRCS.slice(1)) }), gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, M.MOD_SRCS.length) }) },
   { id: 'mod.amt', args: { k: 'int' }, label: 'ROUTE AMOUNT', short: 'AMOUNT', noIcon: 'a slider', requires: ['mod.route'],
     tip: (c, a) => { const u = unitOf((patchOf(c).mod || [])[a.k]).unit; return 'Route amount, ' + ({ ct: 'in cents', st: 'in semitones', dB: 'in dB at the top of its source' }[u] || 'positive or negative'); },
-    value: routeV('amt', { fmt: v => C.fmt.signed(Math.round(v)) }), gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, 201) - 100 }) },
+    value: routeV('amt', { fmt: (/** @type {number} */ v) => C.fmt.signed(Math.round(v)) }), gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, 201) - 100 }) },
   { id: 'mod.add', args: { g: 'int' }, label: 'ADD A ROUTE', icon: 'plus', when: (c, a) => !!GROUPS()[a.g] && freeSlot(c) >= 0,
     tip: (c, a) => 'Add a route to ' + (GROUPS()[a.g] ? GROUPS()[a.g].name : ''), gen: (c, r) => ({ g: rnd(r, GROUPS().length) }),
     run: (c, a) => {
@@ -86,20 +90,27 @@ C.defs('mod', [
 // track it belongs to}. A right-click on it: MODULATE (a route to it, from the first free LFO, a modest amount; MOD
 // opens on it) and AUTOMATE (a lane for it in the track's pattern; NOTES opens on it). A cyan M marks a control that a
 // route moves; its tooltip says which.
+/** @type {Record<string, string>} */
 const OPKEY = { sub: 'SUB', dens: 'DENSITY', pmod: 'PITCH MOD', level: 'LEVEL', fine: 'FINE', ratio: 'RATIO', hz: 'HZ', fb: 'FB', detune: 'DETUNE', pan: 'PAN', pw: 'PW', bend: 'BEND', pos: 'TABLE X', posY: 'TABLE Y', posZ: 'TABLE Z',
   start: 'SAMPLE START', vel: 'VELOCITY', vowel: 'VOWEL', cons: 'CONSONANTS', breath: 'BREATH', damp: 'DAMP', snap: 'SNAP' };
+/** @type {Record<string, string>} */
 const PATCHKEY = { cut: 'CUTOFF', res: 'RESONANCE', drive: 'DRIVE', fenv: 'ENV', keytrack: 'KEYTRACK', grit: 'GRIT', glide: 'GLIDE', width: 'WIDTH', accent: 'ACCENT', slop: 'SLOP',
   level: 'PATCH LEVEL', age: 'AGE', bits: 'BITS', rate: 'RATE', crush: 'CRUSH' };
+/** @type {Record<string, string>} */
 const PERFKEY = { LEVEL: 'LEVEL', PAN: 'PAN', CUTOFF: 'CUTOFF', RES: 'RESONANCE', DRIVE: 'DRIVE', ENV: 'ENV', AGE: 'AGE', SENDA: 'SEND A', SENDB: 'SEND B', SENDC: 'SEND C',
   EQLO: 'EQ LOW', EQMID: 'EQ MID', EQMIDF: 'EQ MID FREQ', EQHI: 'EQ HIGH' };
+/** @type {Record<string, string>} */
 const VOICEKEY = { 'voice.vowel': 'VOWEL', 'voice.cons': 'CONSONANTS', 'voice.breath': 'BREATH', 'voice.wavePos': 'TABLE Z' };
+/** @type {Record<string, string>} */
 const SPEECHKEY = { 'voice.rate': 'SPEECH RATE', 'voice.vib': 'SPEECH VIB' };
 // the singing voice's (section 21): the patch's first VOICE operator's
+/** @type {Record<string, string>} */
 const SINGKEY = { 'voice.len': 'TRACT LENGTH', 'voice.rd': 'RD', 'voice.effort': 'EFFORT', 'voice.ring': 'RING', 'voice.open': 'OPEN', 'voice.tongue': 'TONGUE', 'voice.nasal': 'NASAL',
   'voice.growl': 'GROWL', 'voice.fry': 'FRY', 'voice.vibRate': 'VIB RATE', 'voice.vibDelay': 'VIB ONSET', 'voice.vibReg': 'VIB REGULARITY', 'voice.scoop': 'SCOOP', 'voice.overshoot': 'OVERSHOOT',
   'voice.diction': 'DICTION', 'voice.legato': 'LEGATO', 'voice.shape': 'SHAPE', 'voice.engine': 'ENGINE', 'voice.pull': 'VOWEL PULL', 'voice.inhale': 'BREATH SYNC', 'voice.whistle': 'WHISTLE',
   'voice.wharm': 'WHISTLE N', 'voice.just': 'PURE', 'voice.scatter': 'SCATTER', 'voice.spread': 'SPREAD', 'voice.blend': 'BLEND', 'voice.stage': 'STAGE' };
 const OPN = 'ABCD';
+/** @type {(cmd: string, a?: CommandArgs) => ModDest | null} */
 A.destFor = (cmd, a = {}) => { // (the core asks it: C.bind, C.describe)
   if (!M.destOf || !M.song) return null;
   let id = null, t = a.t != null ? a.t : U.track;
@@ -122,30 +133,32 @@ A.destFor = (cmd, a = {}) => { // (the core asks it: C.bind, C.describe)
   return id && M.destOf(id) ? { id, t } : null;
 };
 // a destination as a person reads it: an insert's parameter by the insert it is (INSERT 1 · TRANCE GATE · RATE)
+/** @type {(id: string, t?: number | null, short?: boolean) => string} */
 A.destLabel = (id, t, short) => {
   const m = /^INSERT (\d) (P(\d)|MIX)$/.exec(id || ''), tr = M.song && M.song.tracks[t != null ? t : U.track];
-  if (m && tr) { const ins = A.inserts(tr)[+m[1] - 1]; if (ins) { const q = m[3] ? ((D.insertDef(ins.type).params || [])[+m[3] - 1] || {}).label : 'MIX'; return (short ? 'INS ' + m[1] : 'INSERT ' + m[1]) + ' · ' + ins.type + ' · ' + (q || 'P' + m[3]); } }
+  if (m && tr) { const ins = A.inserts(tr)[+m[1] - 1]; if (ins) { const q = m[3] ? ((D.insertDef(ins.type).params || [])[+m[3] - 1] || /** @type {Partial<ParamDef>} */ ({})).label : 'MIX'; return (short ? 'INS ' + m[1] : 'INSERT ' + m[1]) + ' · ' + ins.type + ' · ' + (q || 'P' + m[3]); } }
   const fm = /^FX ([ABC]) P(\d)$/.exec(id || ''); // (a send slot's parameter: by its effect and the parameter's name)
   if (fm && M.song && M.song.fx) { const k = 'ABC'.indexOf(fm[1]), fx = M.song.fx[k] || {}, nm = (D.FX_PARAMS[fx.type] || [])[+fm[2] - 1]; if (fx.type && fx.type !== 'OFF' && nm) return (short ? 'FX ' : 'EFFECT ') + fm[1] + ' · ' + fx.type + ' · ' + nm; }
   const pm = /^PAD (\d) MUTE$/.exec(id || ''); // (a drum pad's mute: by the pad's name)
   if (pm && tr && tr.mode === 3) { const nm = A.padName(tr, +pm[1] - 1); return short ? nm + ' MUTE' : id + ' · ' + nm; }
   return short && M.destShort ? M.destShort(id) : id;
 };
+/** @type {(t: number) => Patch | null} */
 const patchOfT = t => { const tr = M.song.tracks[t]; return tr ? (tr.mode === 3 && tr.kit ? tr.kit[Math.min(U.pad, tr.kit.length - 1)] : tr.patch) : null; };
-const PPt = t => { const tr = M.song.tracks[t]; return tr.mode === 3 ? ['tracks', t, 'kit', Math.min(U.pad, (tr.kit || []).length - 1)] : ['tracks', t, 'patch']; };
-const routesTo = dest => { const p = patchOfT(dest.t); return ((p && p.mod) || []).map((m, k) => [m, k]).filter(([m]) => assigned(m) && dstId(m) === dest.id && m.src > 0 && m.amt !== 0); };
+const PPt = (/** @type {number} */ t) => { const tr = M.song.tracks[t]; return tr.mode === 3 ? ['tracks', t, 'kit', Math.min(U.pad, (tr.kit || []).length - 1)] : ['tracks', t, 'patch']; };
+const routesTo = (/** @type {ModDest} */ dest) => { const p = patchOfT(dest.t); return ((p && p.mod) || []).map(/** @returns {[Route, number]} */ (m, k) => [m, k]).filter(([m]) => assigned(m) && dstId(m) === dest.id && m.src > 0 && m.amt !== 0); };
 A.routesTo = routesTo;
 const LFO_SRCS = [2, 3, 12, 13]; // LFO 1 .. 4 in M.MOD_SRCS
-const okDest = (c, a) => !!M.destOf(a.dst) && a.dst !== 'OFF' && !!c.s.tracks[a.t != null ? a.t : c.t];
-const anyDest = (c, r) => { const ds = M.DESTS.filter(x => x.id !== 'OFF'); return { dst: ds[rnd(r, ds.length)].id, t: rnd(r, c.s.tracks.length) }; };
+const okDest = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => !!M.destOf(a.dst) && a.dst !== 'OFF' && !!c.s.tracks[a.t != null ? a.t : c.t];
+const anyDest = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => { const ds = M.DESTS.filter(x => x.id !== 'OFF'); return { dst: ds[rnd(r, ds.length)].id, t: rnd(r, c.s.tracks.length) }; };
 C.need('mod.dest', okDest, 'a destination that exists, on a track that does (dst, t)');
 C.defs('global', [
   { id: 'menu.dest', args: { open: 'fn?' }, label: 'MODULATE OR AUTOMATE', icon: 'caret', tip: 'Right-click a control to modulate or automate it', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'mod.modulate', args: { dst: 'str', t: 'int' }, label: (c, a) => 'MODULATE ' + A.destLabel(a.dst, a.t) + '…', icon: 'pMod', when: (c, a) => okDest(c, a) && (patchOfT(a.t != null ? a.t : c.t) || {}).mod != null,
+  { id: 'mod.modulate', args: { dst: 'str', t: 'int' }, label: (c, a) => 'MODULATE ' + A.destLabel(a.dst, a.t) + '…', icon: 'pMod', when: (c, a) => okDest(c, a) && (patchOfT(a.t != null ? a.t : c.t) || /** @type {Partial<Patch>} */ ({})).mod != null,
     tip: (c, a) => 'Add an LFO route to ' + A.destLabel(a.dst, a.t) + ' and open MOD', gen: anyDest,
     run: (c, a) => {
       const t = a.t != null ? a.t : c.t; if (t !== U.track) A.selectTrack(t);
-      const p = patchOfT(t), mod = p.mod || [], used = new Set(mod.filter(assigned).map(m => m.src)), src = LFO_SRCS.find(x => !used.has(x)) || 2;
+      const p = /** @type {Patch} */ (patchOfT(t)), mod = p.mod || [], used = new Set(mod.filter(assigned).map(m => m.src)), src = LFO_SRCS.find(x => !used.has(x)) || 2;
       const k = mod.findIndex(m => !assigned(m)), at = k >= 0 ? k : mod.length; if (at >= NR()) { Host.say('All ' + NR() + ' routes are in use'); return []; }
       const u = unitOf({ dst: a.dst }), amt = u.unit === 'ct' ? u.unshow(10) : 25; // (a pitch: 10 cents, a modest vibrato)
       const r = { src, dst: a.dst, amt }, P = PPt(t).concat('mod');
@@ -157,7 +170,7 @@ C.defs('global', [
     tip: (c, a) => 'Add a lane for ' + A.destLabel(a.dst, a.t) + ' and open NOTES', gen: anyDest,
     run: (c, a) => {
       const t = a.t != null ? a.t : c.t; if (t !== U.track) A.selectTrack(t);
-      const tr = c.s.tracks[t], pi = tr.cur, pat = tr.patterns[pi], j = pat.lanes.findIndex(l => l.dst === a.dst);
+      const tr = c.s.tracks[t], pi = tr.cur || 0, pat = tr.patterns[pi], j = pat.lanes.findIndex(l => l.dst === a.dst);
       Host.go('notes');
       if (j >= 0) { U.roll.lane = j; Host.say('Showing its lane'); return []; }
       if (pat.lanes.length >= 32) { Host.say('All 32 lanes are in use'); return []; }

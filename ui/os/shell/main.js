@@ -6,11 +6,11 @@
 'use strict';
 const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, P = window.S88PNG, C = window.S88C, Doc = window.S88Doc, O = window.S88Ops, E = window.S88Edits, X = window.S88Transport;
-const { ROW1, ROW2, chart, sceneName, QW, LEGACY, Z, zTwo, zBusy, second, Bt, GUARD_MS } = /** @type {any} */ (window.S88App).shellParts; // (os/app/shell.js)
+const { ROW1, ROW2, chart, sceneName, QW, LEGACY, Z, zTwo, zBusy, second, Bt, GUARD_MS } = window.S88App.shellParts; // (os/app/shell.js)
 const U = V.U;
 const W = G.W, H = G.H, CR = V.CR;
 const BS = V.boot = window.S88BootScreen; // the start-up screen (ui/os/hires/boot.js)
-const cv = document.getElementById('scr');
+const cv = /** @type {HTMLCanvasElement} */ (document.getElementById('scr')); // (the page's screen: index.html has it)
 G.setup(cv);
  // the two bars' bottoms (the page starts at 62, as it always has)
 
@@ -19,7 +19,7 @@ G.setup(cv);
 // the pads of a track as a menu: mute (a column) and solo (the next); it stays open to set several
 V.padMenu = (id, x, y, t) => {
   const items = () => { const tr = M.song.tracks[t]; if (!tr || tr.mode !== 3) return []; const pads = [0, 1, 2, 3, 4, 5, 6, 7];
-    return pads.map(k => Object.assign(C.itemOpts('pad.mute', { t, pad: k }), { cmd: 'pad.mute', args: { t, pad: k }, label: V.padName(tr, k), icon: V.padBit(tr, 'padMute', k) ? 'padmute' : 'mDRUMS', col: V.padOff(tr, k) ? 'g7' : null }))
+    return pads.map(k => Object.assign(C.itemOpts('pad.mute', { t, pad: k }), { cmd: 'pad.mute', args: { t, pad: k }, label: V.padName(tr, k), icon: V.padBit(tr, 'padMute', k) ? 'padmute' : 'mDRUMS', col: V.padOff(tr, k) ? 'g7' : undefined }))
       .concat(pads.map(k => Object.assign(C.itemOpts('pad.solo', { t, pad: k }), { cmd: 'pad.solo', args: { t, pad: k }, label: 'SOLO', icon: 'solo', col: V.padBit(tr, 'padSolo', k) ? 'ink' : 'g7', hint: V.padBit(tr, 'padSolo', k) ? 'ON' : '' }))); };
   const open = () => { const list = items(); K.openMenu(id, x, y, 150, list, -1, i => { const it = list[i]; if (!it) return; C.exec(it.cmd, it.args); open(); }, 2, 'menu.pads'); };
   C.exec('menu.pads', { t, open });
@@ -38,7 +38,7 @@ C.defs('global', [
   // files
   
   { id: 'file.save', args: {}, label: 'SAVE', icon: 'save', tip: 'Save the song to the disk box', gen: () => ({}), run: () => V.saveSong() },
-  { id: 'file.saveAs', args: {}, label: 'SAVE AS…', icon: 'save', tip: 'Save the song under a new name', prompt: { title: 'SAVE AS', text: 'A name for the song:', value: c => c.s.name, max: 20 }, gen: (c, r) => ({ value: 'COPY ' + Math.floor(r() * 9) }),
+  { id: 'file.saveAs', args: {}, label: 'SAVE AS…', icon: 'save', tip: 'Save the song under a new name', prompt: { title: 'SAVE AS', text: 'A name for the song:', value: c => c.s.name || '', max: 20 }, gen: (c, r) => ({ value: 'COPY ' + Math.floor(r() * 9) }),
     run: (c, a) => { Doc.dispatch([O.set(['name'], a.value)], { label: 'RENAME' }); return V.saveSong(a.value); } },
   
   
@@ -48,7 +48,7 @@ C.defs('global', [
   { id: 'setup.boot', args: { value: 'str?' }, label: () => 'START-UP SCREEN: ' + BS.NAMES[BS.mode()], short: () => 'START-UP: ' + BS.NAMES[BS.mode()], icon: 'bt:boot',
     tip: () => 'Start-up screen: ' + { full: 'memory test and every part', short: 'every part, no memory test', off: 'off' }[BS.mode()] + '. Click for the next',
     gen: (c, r) => (r() < 0.5 ? {} : { value: BS.MODES[Math.floor(r() * 3)] }),
-    run: (c, a) => { const m = BS.MODES.includes(a.value) ? a.value : BS.MODES[(BS.MODES.indexOf(BS.mode()) + 1) % 3]; BS.setMode(m); Host.say('Start-up screen: ' + BS.NAMES[m] + ', from the next start'); } },
+    run: (c, a) => { const m = BS.MODES.includes(a.value) ? /** @type {BootMode} */ (a.value) : BS.MODES[(BS.MODES.indexOf(BS.mode()) + 1) % 3]; BS.setMode(m); Host.say('Start-up screen: ' + BS.NAMES[m] + ', from the next start'); } },
   // tracks
   
   
@@ -80,7 +80,7 @@ function frontPanel() {
   for (let i = 0; i < 8; ++i) G.fill(8 + i * 2, 8, 1, 15, G.TRACK[i]);
   K.label('logo', 26, 15, 102, 'STELLATE 88', 'white', 'logo');
   K.region(3, 3, 128, 25, { id: 'logo.about', cursor: 'finger', tip: C.tipOf('app.about'), cmd: 'app.about', click: () => C.exec('app.about') });
-  const T = M.transport || {}, y = 4, h = 22, f = K.flow(140, y, 4);
+  const T = /** @type {Partial<Transport>} */ (M.transport || {}), y = 4, h = 22, f = K.flow(140, y, 4);
   K.button('t.play', f.take(58), y, 58, h, { cmd: 'transport.play', short: 'PLAY', label: 'PLAY', col: 'play', ink: 'ink' });
   // SCENE, or (looping) the scene that loops; a scene launched, waiting for the bar, blinks
   const lp = X.looping(chart()), wait = lp && M.scenePending >= 0 && (K.now() / 250 | 0) % 2;
@@ -97,7 +97,7 @@ function frontPanel() {
   K.field('t.bpm', f.take(76), y, 76, h, C.bind('song.bpm', {}, { label: 'BPM' }));
   K.field('t.swing', f.take(78), y, 78, h, C.bind('song.swing', {}, { label: 'SWING' }));
   K.pick('t.key', f.take(66), y, 66, h, Object.assign(C.bind('song.key', {}, { label: 'KEY' }), { cols: 2 }));
-  K.pick('t.scale', f.take(110), y, 110, h, Object.assign(C.bind('song.scale'), { menuW: 140 }));
+  K.pick('t.scale', f.take(110), y, 110, h, /** @type {PickOpts} */ (Object.assign(C.bind('song.scale'), { menuW: 140 }))); // (no short: its label is none)
   f.take(2);
   K.button('t.metro', f.take(26), y, 26, h, { cmd: 'transport.metro', label: '' });
   K.button('t.fill', f.take(26), y, 26, h, { cmd: 'transport.fill', label: '', col: 'amber', ink: 'ink', hold: on => C.exec('transport.fill', { on }) });
@@ -162,8 +162,8 @@ function sidebar() {
     if (sel) K.selFrame(x + 2, y, w - 4, ch);
     const silent = t.mute || (anySolo && !t.solo);
     K.region(x + 2, y, w - 4, ch, { id: 'trk.' + i, cursor: 'hand', cmds: ['track.select', 'track.move', 'track.rename'], tip: `${t.name}, ${D.MODE_NAME(t.mode)} track on MIDI channel ${t.midiCh || i + 1}`,
-      down: () => { C.exec('track.select', { t: i }); }, dbl: () => C.exec('track.rename', { t: i }), move: (mx, my) => { const to = Host.clamp(Math.floor((my - y0) / (ch + 1)), 0, n - 1); K.drag.to = to; },
-      up: (mx, my, d) => { const to = d && d.to; if (to != null && to !== i && d.moved) C.exec('track.move', { from: i, to }); } });
+      down: () => { C.exec('track.select', { t: i }); }, dbl: () => C.exec('track.rename', { t: i }), move: (mx, my) => { const to = Host.clamp(Math.floor((my - y0) / (ch + 1)), 0, n - 1); /** @type {KitDrag} */ (K.drag).to = to; },
+      up: (mx, my, d) => { const to = d && d.to; if (to != null && to !== i && d && d.moved) C.exec('track.move', { from: i, to }); } });
     const act = M.activity && M.activity[i], lvl = M.meters && M.meters[i];
     const mh = compact ? Math.min(18, ch - 4) : 18, my = compact ? y + (ch - mh) / 2 : y + 4;
     if (t.mode !== 3) K.menuButton('trk.f' + i, x + 100, my, 19, mh, { cmd: 'menu.follow', label: '', icon: 'follow', on: (t.follow || 'DEGREE') !== 'OFF', col: 'amber', ink: 'ink', tip: 'Follow the chords: ' + (t.follow || 'DEGREE'), menuW: 170, items: () => V.followItems(i) });
@@ -176,11 +176,11 @@ function sidebar() {
     }
     G.icon(D.MODE_ICON[t.mode] || 'mPOLY', x + 14, y + 6, silent ? 'g7' : 'ink');
     K.elide('trk.n' + i, x + 30, y + 12, 66, t.name, silent ? 'g6' : 'ink', 'ui');
-    const p = t.patterns[t.cur];
+    const p = t.cur != null ? t.patterns[t.cur] : undefined;
     K.elide('trk.p' + i, x + 14, y + 28, 102, (p ? p.name : '—') + ' · ' + D.MODE_NAME(t.mode), 'g4', 'small');
     for (let v = 0; v < 8; ++v) { const a = act ? act[v] : 0; G.fill(x + 14 + v * 9, y + 40, 7, 6, a > 0.4 ? c : a > 0.05 ? c + 'd' : 'g8'); }
     K.meter(x + 14, y + ch - 10, 148, 5, lvl, { bg: 'g8', pad: 0, dim: silent });
-    const mg = (t.mangles || []).filter(q => q.on).length;
+    const mg = ((p && p.mangles) || []).filter(q => q.on).length; // (the pattern's chain: a track has none since version 2)
     if (mg) { G.icon('pMangle', x + 120, y + 37, 'ink', 'amber'); K.label('trk.mg' + i, x + 134, y + 43, 28, String(mg), 'ink', 'small'); }
   });
   if (K.drag && /^trk\.\d+$/.test(K.drag.h.id) && K.drag.to != null && K.drag.moved) G.fill(2, y0 + K.drag.to * (ch + 1) - 1, w - 4, 3, 'amber');
@@ -203,18 +203,18 @@ function keyboard() {
   K.button('kb.up', 30, y, 22, 18, { cmd: 'keys.octUp', label: '' });
   K.label('kb.oct', 6, y + 30, 50, 'OCT ' + K.signed(U.oct), 'g11', 'small');
   const mx = 58; G.well(mx, y, 14, h, 'well'); const mh = (M.modWheel || 0) * (h - 4); G.fill(mx + 2, y + h - 2 - mh, 10, mh, 't3');
-  const wheel = b => C.exec('keys.modwheel', { value: Host.clamp((y + h - b) / h, 0, 1) });
+  const wheel = (/** @type {number} */ b) => C.exec('keys.modwheel', { value: Host.clamp((y + h - b) / h, 0, 1) });
   K.region(mx, y, 14, h, { id: 'kb.mod', cursor: 'ns', cmd: 'keys.modwheel', tip: C.tipOf('keys.modwheel'), down: (a, b) => wheel(b), move: (a, b) => wheel(b), dbl: () => C.exec('keys.modwheel', { value: 0 }) });
   const x0 = 78, base = 36 + 12 + U.oct * 12, nWhite = 42, kw = (W - x0 - 6) / nWhite, drum = V.drum();
   // a SAMPLE operator's ROOT (section 31): an amber mark on its key; a chop BY KEY marks the keys its slices are on
   const sop = drum ? null : sampleOpShown(), root = sop && V.sampleRoot ? V.sampleRoot(sop) : -1;
   const nsl = sop && sop.slice === -2 ? (sop.slices || []).length : 0;
-  const mark = (n, x, w) => { if (n === root) { G.fill(x + 1, y, w - 2, 4, 'amber'); } else if (nsl && n > root && n < root + nsl) G.fill(x + 1, y, w - 2, 2, 'amber'); };
+  const mark = (/** @type {number} */ n, /** @type {number} */ x, /** @type {number} */ w) => { if (n === root) { G.fill(x + 1, y, w - 2, 4, 'amber'); } else if (nsl && n > root && n < root + nsl) G.fill(x + 1, y, w - 2, 2, 'amber'); };
   // the tuning (2b.4): the track's, the song's; each key's pitch against the nearest equal-tempered one, as a dot
   // above (sharp) or below (flat) the key's middle, 50 cents at most to its edge
-  const trk = M.song.tracks[U.track] || {}, tun = drum ? null : D.tuningTable(trk.tuning || M.song.tuning, M.song.key);
-  const dev = n => { if (!tun) return 0; const p = tun[n]; return (p - Math.round(p)) * 100; };
-  const dot = (n, x, w, top, ink) => { if (!tun) return; const c = dev(n); if (Math.abs(c) < 1) return; G.fill(Math.round(x + w / 2 - 2), Math.round(top - Host.clamp(c, -50, 50) / 50 * 6), 4, 2, c > 0 ? 'amber' : ink); };
+  const trk = /** @type {Partial<Track>} */ (M.song.tracks[U.track] || {}), tun = drum ? null : D.tuningTable(trk.tuning || M.song.tuning, M.song.key);
+  const dev = (/** @type {number} */ n) => { if (!tun) return 0; const p = tun[n]; return (p - Math.round(p)) * 100; };
+  const dot = (/** @type {number} */ n, /** @type {number} */ x, /** @type {number} */ w, /** @type {number} */ top, /** @type {Colour} */ ink) => { if (!tun) return; const c = dev(n); if (Math.abs(c) < 1) return; G.fill(Math.round(x + w / 2 - 2), Math.round(top - Host.clamp(c, -50, 50) / 50 * 6), 4, 2, c > 0 ? 'amber' : ink); };
   let wi = 0; const blacks = [];
   for (let n = base; wi < nWhite; ++n) {
     const pc = n % 12, white = [0, 2, 4, 5, 7, 9, 11].includes(pc);
@@ -222,7 +222,7 @@ function keyboard() {
     const x = x0 + wi * kw, on = held['k' + n] != null;
     G.fill(x, y, kw - 1, h, on ? G.TRACK[U.track % 8] : 'paper');
     G.fill(x, y + h - 3, kw - 1, 3, on ? G.TRACK[U.track % 8] + 'd' : 'g10');
-    if (!drum && !M.inScale(n, M.song)) G.fill(x + 2, y + h - 10, kw - 5, 4, 'g11');
+    if (!drum && !M.inScale(n, /** @type {{ key: number, scale: string }} */ (M.song))) G.fill(x + 2, y + h - 10, kw - 5, 4, 'g11');
     if (pc === 0) K.label('kb.c' + n, x + 2, y + h - 12, kw - 3, 'C' + (Math.floor(n / 12) - 1), 'g6', 'small');
     if (root >= 0) mark(n, x, kw - 1);
     dot(n, x, kw - 1, y + 30, 't2');
@@ -239,10 +239,11 @@ function sampleOpShown() {
   const ops = (V.patch() || {}).ops || [], o = ops[U.op];
   return o && o.type === 'SAMPLE' ? o : ops.find(q => q && q.type === 'SAMPLE') || null;
 }
-const keyTip = n => { const o = sampleOpShown(), tr = M.song.tracks[U.track] || {}, tun = V.drum() ? null : D.tuningTable(tr.tuning || M.song.tuning, M.song.key);
+const keyTip = (/** @type {number} */ n) => { const o = sampleOpShown(), tr = /** @type {Partial<Track>} */ (M.song.tracks[U.track] || {}), tun = V.drum() ? null : D.tuningTable(tr.tuning || M.song.tuning, M.song.key);
   if (tun) { const p = tun[n], near = Math.round(p), c = Math.round((p - near) * 1000) / 10; /* (cents, to a tenth) */ return M.noteName(n) + ' sounds ' + (near === n && Math.abs(c) < 0.05 ? 'as written' : M.noteName(near) + (Math.abs(c) >= 0.05 ? ' ' + (c > 0 ? '+' : '') + c + ' cents' : '')); }
   if (!o || !V.sampleRoot) return M.noteName(n); const r = V.sampleRoot(o), ns = o.slice === -2 ? (o.slices || []).length : 0;
   return M.noteName(n) + (n === r ? ', the sample\'s root' : '') + (ns && n >= r && n < r + ns ? ', slice ' + (n - r + 1) : ''); };
+/** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {number} n @param {number} [vy] @param {number} [vh] @param {string} [key] */
 function keyHit(id, x, y, w, h, n, vy = y, vh = h, key = id) {
   K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'keys.play', tip: V.drum() ? 'Plays pad ' + ((((n - 36) % 8) + 8) % 8 + 1) : keyTip(n),
     down: (mx, my) => { const vel = Host.clamp(Math.round(40 + (my - vy) / vh * 87), 1, 127); U.keys.held[key] = n; C.exec('keys.play', { n, vel, on: true }); },
@@ -264,7 +265,7 @@ V.saveSong = async (name) => {
   name = name || M.song.name || 'UNTITLED';
   if (name !== M.song.name) Doc.dispatch([O.set(['name'], name)], { label: 'RENAME' });
   try { const png = await L.songPNG(); const ok = await L.api('saveSong', name, P.toB64(png)); Host.say(ok === false ? "Couldn't save " + name : 'Saved ' + name); window.S88App.filesDirty = true; return png; }
-  catch (e) { Host.say("Couldn't save: " + e.message); return null; }
+  catch (e) { Host.say("Couldn't save: " + /** @type {Error} */ (e).message); return null; }
 };
 
 // ======================================================================= the frame
@@ -298,8 +299,8 @@ function draw() {
     try { page.draw(PR); } finally { K.legacyPage = null; K.panels.push({ stop: true, at: K.hits.length }); } // (the page's panels end here)
     for (let i = h0; i < K.hits.length; ++i) { const h = K.hits[i]; if (h.layer || h.id === 'menu.bg') continue; if (h.x < PR.x - 1 || h.y < PR.y - 1 || h.x + h.w > PR.x + PR.w + 1 || h.y + h.h > PR.y + PR.h + 1) K.lint.set('bounds:' + h.id, { id: h.id, text: '(outside the page: ' + Math.round(h.x) + ',' + Math.round(h.y) + ' ' + Math.round(h.w) + 'x' + Math.round(h.h) + ')', need: Math.round(h.x + h.w), have: PR.x + PR.w }); }
     G.unclip();
-  } catch (err) { G.unclip && G.g.restore && G.g.restore(); G.text(CR.x + 10, CR.y + 40, 'ERROR: ' + err.message, 'rec'); V.errors.push(String(err && err.stack || err)); if (typeof console !== 'undefined') console.error(err); }
-  try { keyboard(); frontPanel(); tabRow(); statusBar(); } catch (err) { V.errors.push(String(err && err.stack || err)); if (typeof console !== 'undefined') console.error(err); }
+  } catch (err) { typeof G.unclip === 'function' && G.g && G.g.restore && G.g.restore(); G.text(CR.x + 10, CR.y + 40, 'ERROR: ' + /** @type {Error} */ (err).message, 'rec'); V.errors.push(String(err && /** @type {Error} */ (err).stack || err)); if (typeof console !== 'undefined') console.error(err); }
+  try { keyboard(); frontPanel(); tabRow(); statusBar(); } catch (err) { V.errors.push(String(err && /** @type {Error} */ (err).stack || err)); if (typeof console !== 'undefined') console.error(err); }
   K.drawMenu();
   K.drawDialog();
   K.hover = K.drag ? K.drag.h : K.find(K.mouse.x, K.mouse.y);
@@ -308,6 +309,7 @@ function draw() {
   K.drawCursor();
 }
 V.draw = () => { draw(); textFocus(); };
+/** @param {number} t */
 function frame(t) {
   requestAnimationFrame(frame);
   if (BS) BS.ownLoop = false; // (the start-up screen drew its own frames until now)
@@ -341,7 +343,7 @@ const TI = (() => {
     let composing = false;
     t.addEventListener('compositionstart', () => { composing = true; });
     t.addEventListener('compositionend', e => { composing = false; const s = e.data || t.value; t.value = ''; if (s) K.typeText(s); });
-    t.addEventListener('input', e => { if (composing || e.isComposing) return; const s = t.value; t.value = ''; if (s) K.typeText(s); });
+    t.addEventListener('input', e => { if (composing || /** @type {InputEvent} */ (e).isComposing) return; const s = t.value; t.value = ''; if (s) K.typeText(s); });
     t.addEventListener('paste', e => { e.preventDefault(); const s = e.clipboardData ? e.clipboardData.getData('text/plain') : ''; if (s) { K.clip.text = s; K.pasteText(s); } });
     t.addEventListener('copy', e => { const s = K.selectedText(); if (!s || !e.clipboardData) return; e.preventDefault(); e.clipboardData.setData('text/plain', s); K.clip.text = s; });
     t.addEventListener('cut', e => { const s = K.selectedText(); if (!s || !e.clipboardData) return; e.preventDefault(); e.clipboardData.setData('text/plain', s); K.editCmd('cut'); });
@@ -350,8 +352,8 @@ const TI = (() => {
 })();
 // the system's clipboard: the plugin's (JUCE), the native machine's (SDL), a browser's (a secure page's
 // navigator.clipboard; else a copy written through the textarea)
-K.clip.sys = M.clipboard || (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText ? { write: s => navigator.clipboard.writeText(s), read: () => navigator.clipboard.readText ? navigator.clipboard.readText() : null }
-  : TI ? { write: s => { try { const a = document.activeElement; TI.t.value = s; TI.t.select(); document.execCommand('copy'); TI.t.value = ''; if (a && a.focus) a.focus(); } catch (e) { /* the machine's copy */ } } } : null);
+K.clip.sys = M.clipboard || (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText ? { write: s => navigator.clipboard.writeText(s), read: /** @type {() => Promise<string>} */ (() => navigator.clipboard.readText ? navigator.clipboard.readText() : null) } // (null, an old browser's: the kit reads its own)
+  : TI ? { write: s => { try { const a = /** @type {HTMLElement | null} */ (document.activeElement); TI.t.value = s; TI.t.select(); document.execCommand('copy'); TI.t.value = ''; if (a && a.focus) a.focus(); } catch (e) { /* the machine's copy */ } } } : null);
 // the textarea has the keyboard while a field is open (and sits on the field), the canvas when not; the plugin's
 // editor and the native window are told (M.keyFocus)
 let typing = false;
@@ -359,7 +361,7 @@ function textFocus() {
   const on = !!K.edit;
   if (TI) {
     if (on) {
-      const h = K.byId(K.edit.id), r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : null;
+      const h = K.byId(/** @type {KitEdit} */ (K.edit).id), r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : null;
       if (h && r) { TI.t.style.left = Math.round(r.left + (h.x + 4) * r.width / G.W) + 'px'; TI.t.style.top = Math.round(r.top + (h.y + h.h) * r.height / G.H) + 'px'; }
       if (!TI.active()) { try { TI.t.focus({ preventScroll: true }); } catch (e) { TI.t.focus(); } }
     } else if (TI.active()) { TI.t.value = ''; TI.t.blur(); if (cv.focus) cv.focus(); }
@@ -369,7 +371,7 @@ function textFocus() {
 V.textFocus = textFocus;
 
 // ======================================================================= the mouse and the keys
-const pos = e => { const r = cv.getBoundingClientRect(), w = G.W, h = G.H; return { x: (e.clientX - r.left) * w / (r.width || w), y: (e.clientY - r.top) * h / (r.height || h) }; }; // (in the mode's logical pixels)
+const pos = (/** @type {MouseEvent} */ e) => { const r = cv.getBoundingClientRect(), w = G.W, h = G.H; return { x: (e.clientX - r.left) * w / (r.width || w), y: (e.clientY - r.top) * h / (r.height || h) }; }; // (in the mode's logical pixels)
 const zApply = () => {
   if (Z.s <= 1.0001) { Z.s = 1; Z.x = 0; Z.y = 0; }
   cv.style.transformOrigin = '0 0';
@@ -402,7 +404,7 @@ cv.addEventListener('pointermove', e => {
   Z.y = Math.min(0, Math.max(g.h - Z.s * g.h, p.my - g.T0 - Z.s * g.uy));
   zApply();
 });
-const zUp = e => {
+const zUp = (/** @type {PointerEvent} */ e) => {
   if (e.pointerType !== 'touch') return;
   Z.t.delete(e.pointerId);
   if (Z.g && Z.t.size < 2) { Z.g = null; if (Z.s < 1.08) Z.s = 1; zApply(); G.resize(); }
@@ -423,7 +425,7 @@ cv.addEventListener('pointerdown', e => {
   textFocus(); // (a press that opened a field: the keyboard to it within the press, as a phone's keyboard needs)
 });
 cv.addEventListener('pointermove', e => { if (second(e) || zBusy(e)) return; const p = pos(e); K.pointerMove(p.x, p.y, e); });
-const up = e => { if (second(e) || zBusy(e)) return; const p = pos(e); K.pointerUp(p.x, p.y); };
+const up = (/** @type {PointerEvent} */ e) => { if (second(e) || zBusy(e)) return; const p = pos(e); K.pointerUp(p.x, p.y); };
 cv.addEventListener('pointerup', up);
 cv.addEventListener('pointercancel', up);
 cv.addEventListener('pointerleave', () => { K.mouse.inside = false; });
@@ -456,10 +458,10 @@ const fromHash = () => { const m = /^#([a-z]+)(\d+)?$/i.exec((typeof location !=
  // the engine and the library: if they take longer, the screen starts without them and says so
 V.ready = (async () => {
   // the engine and the library: if they fail, or take more than 20 s, the screen still starts and says why
-  const why = e => {
-    const m = String((e && (e.message || e)) || 'unknown'); V.bootError = m; console.error('STELLATE 88: the engine did not start:', e);
+  const why = (/** @type {unknown} */ e) => {
+    const m = String((e && (/** @type {Error} */ (e).message || e)) || 'unknown'); V.bootError = m; console.error('STELLATE 88: the engine did not start:', e);
     if (Bt.failed().length) return; // (the backend said which part, and why)
-    const l = Bt.lines.find(x => x.state === 'busy');
+    const l = Bt.lines.find((/** @type {BootLine} */ x) => x.state === 'busy');
     Bt.fail(l ? l.id : 'engine', /20 s/.test(m) ? 'It took more than ' + GUARD_MS / 1000 + ' s to answer' : m, 'Reload to try again. If it keeps happening, quit other programs using sound.');
   };
   // the song library (the demos, and the songs saved here), read while the engine starts
@@ -473,9 +475,9 @@ V.ready = (async () => {
   // then the song, opened
   Bt.begin('song', 'SONG', { icon: 'bt:song' });
   Doc.load(M.song);
-  Bt.done('song', M.song.name + ', ' + M.song.tracks.length + ' TRACKS, ' + (M.song.bpm | 0) + ' BPM');
+  Bt.done('song', M.song.name + ', ' + M.song.tracks.length + ' TRACKS, ' + ((M.song.bpm || 0) | 0) + ' BPM');
   // the presets, counted as they come: the machine's and the ones saved here
-  const count = (id, label, icon, kinds, words) => { Bt.begin(id, label, { icon });
+  const count = (/** @type {string} */ id, /** @type {string} */ label, /** @type {string} */ icon, /** @type {string[]} */ kinds, /** @type {string[]} */ words) => { Bt.begin(id, label, { icon });
     return Promise.all(kinds.map(k => L.presetsReady(k))).then(() => Bt.done(id, kinds.map((k, i) => (L.presets[k] || []).length + (L.user[k] || []).length + ' ' + words[i]).join(', '))); };
   await Promise.all([count('sounds', 'SOUNDS', 'bt:sounds', ['patches', 'kits'], ['SOUNDS', 'KITS']), count('effects', 'EFFECTS', 'bt:effects', ['inserts', 'fx'], ['INSERTS', 'EFFECTS']),
     count('grooves', 'GROOVES', 'bt:grooves', ['grooves', 'mangles'], ['GROOVES', 'MANGLE SETS'])]);

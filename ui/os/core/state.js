@@ -5,8 +5,9 @@
 // window.S88State; check() lists any field that has drifted from its declared kind.
 (function () {
 'use strict';
-const St = window.S88State = /** @type {any} */ ({});
+const St = window.S88State = /** @type {S88StateApi} */ ({});
 // the shape: a default value for every field; [kind, default] where the kind is not the default's own
+/** @type {UiState} */
 const SHAPE = {
   page: 'notes', track: 0, pad: 0, op: 0, oct: 0,
   // NOTES: the piano roll, the drum grid, the 303 steps. tool 0 DRAW, 1 SELECT, 2 SUB; sel: indexes into the pattern's notes;
@@ -42,17 +43,21 @@ const SHAPE = {
   lo: { on: 0, tab: 'notes', card: '', view: {}, set: 0, master: 0, zoom: 1, sx: 0, sy: -1, vy: 0, page: 0, scene: 0, len: 0, explain: 0, tip: null, sheet: null, pad: 0, oct: 0, last: '',
     scr: {}, numpad: null, shift: 0, sel: 0, alone: 0, lane: 0, fx: 0 },
 };
+/** @param {unknown} v */
 const kindOf = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
 St.SHAPE = SHAPE;
+/** @returns {UiState} */
 const fresh = () => JSON.parse(JSON.stringify(SHAPE));
 const U = window.S88State.U = fresh();
 // back to the shape's values, in place (a page may hold one of the store's objects: it stays the store's)
+/** @param {Record<string, any>} dst @param {Record<string, any>} src (any tree of the store's) */
 const into = (dst, src) => { for (const k of Object.keys(dst)) if (!(k in src)) delete dst[k]; for (const [k, v] of Object.entries(src)) { if (v && typeof v === 'object' && !Array.isArray(v) && dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) into(dst[k], v); else dst[k] = v; } };
 St.reset = () => into(U, fresh());
 // where everything that scrolls is scrolled to, and nothing else (the scroll lint, tests/ui/scroll.js, sees what a
 // wheel moved): the lists', NOTES' rows and steps, ARRANGE's bars, MIX's strips, TABLE's frames, PERFORM's bars,
 // LO-RES's lists, its roll, its steps' page, a sheet's and an open menu's
 St.scrollState = () => {
+  /** @param {Record<string, FingerScroll | ScrollPos> | null | undefined} o @returns {Record<string, number | undefined>} */
   const ys = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, v && typeof v === 'object' ? (v.y != null ? Math.round(v.y) : v.v) : v]));
   const m = U.ui.menu, sh = U.lo.sheet;
   return { lists: ys(U.scrolls), roll: [U.roll.scroll, U.roll.fscroll, U.roll.xs], arrange: U.arrange.scroll, mix: U.mix.scroll, table: U.table.page, perform: U.perform.slide,
@@ -60,7 +65,9 @@ St.scrollState = () => {
 };
 // what has drifted from the shape: a field of another kind (null stands for 'not chosen' anywhere)
 St.check = () => {
+  /** @type {string[]} */
   const out = [];
+  /** @param {Record<string, any>} shape @param {Record<string, any>} v @param {string} path (any tree of the store's) */
   const walk = (shape, v, path) => {
     for (const [k, d] of Object.entries(shape)) {
       if (!(k in v)) { out.push(path + k + ': missing'); continue; }

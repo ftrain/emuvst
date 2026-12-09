@@ -38,12 +38,12 @@ A.pageWhy = key => A.PAGE_NEEDS[key] ? A.PAGE_NEEDS[key]() : '';
 A.pageCmds = () => A.pages.forEach(p => { if (!C.get('go.' + p.key)) C.def({ id: 'go.' + p.key, args: {}, scope: 'global', label: p.name, icon: p.icon, tip: () => A.pageWhy(p.key) || p.tip, gen: () => ({}),
   when: () => !A.pageWhy(p.key), whyNot: () => A.pageWhy(p.key), needs: p.key === 'table' ? () => ['op.kind', { k: A.U.op, type: 'TABLE' }] : undefined,
   run: () => { if (p.key === 'table') { const ops = A.patch().ops; if (!ops[A.U.op] || ops[A.U.op].type !== 'TABLE') A.U.op = Math.max(0, ops.findIndex(o => o && o.type === 'TABLE')); } Host.go(p.key); } }); });
-A.pattern = () => { const t = A.tr(); return t.patterns[t.cur] || t.patterns[0]; };
+A.pattern = () => { const t = A.tr(); return t.patterns[t.cur || 0] || t.patterns[0]; };
 A.drum = () => A.tr().mode === 3;
 A.mono = () => { const m = A.tr().mode; return m === 1 || m === 2; };
  // (the core opens a page through the host: HI-RES's tabs, LO-RES's go with them)
 A.playing = () => !!(M.transport && M.transport.playing);
-A.playStep = t => { const tr = M.song.tracks[t]; const ps = M.playSteps ? M.playSteps[t] : tr && tr.playStep; return A.playing() && ps != null && ps >= 0 ? ps : null; };
+A.playStep = t => { const tr = M.song.tracks[t]; const ps = M.playSteps ? M.playSteps[t] : tr && /** @type {Track & { playStep?: number }} */ (tr).playStep; return A.playing() && ps != null && ps >= 0 ? ps : null; };
 // ======================================================================= the song: the kernel's store
 A.commit = () => { if (M.commit) M.commit(); };
 A.edited = () => { Doc.sync(); };
@@ -80,18 +80,18 @@ A.sectionAtBar = bar => { const s = M.song; let b = 0; for (let k = 0; k < s.sec
 // current scene
 A.playingScene = () => {
   const s = M.song, T = M.transport || {};
-  if (!A.playing()) return s.curScene | 0;
+  if (!A.playing()) return (s.curScene || 0) | 0;
   if (M.status && M.status.scene >= 0 && s.scenes[M.status.scene]) return M.status.scene;
   if (T.mode === 'SONG') { const k = A.sectionAtBar((T.posSteps || 0) / 16); if (k >= 0) return Math.max(0, E.sceneIndex(s, s.sections[k].scene)); }
-  return s.curScene | 0;
+  return (s.curScene || 0) | 0;
 };
 // a section of scene i, for the song to play it from: the chosen one if it is that scene's, else its first; -1: none
 A.sectionOfScene = i => { const s = M.song, id = (s.scenes[i] || {}).id, at = U.arrange.at | 0; if (s.sections[at] && s.sections[at].scene === id) return at; return s.sections.findIndex(x => x.scene === id); };
 A.transport = ev => {
-  if (ev && ev.type === 'LAUNCH_SCENE' && ev.k == null) ev = Object.assign({}, ev, { k: A.sectionOfScene(ev.i) });
+  if (ev && typeof ev === 'object' && ev.type === 'LAUNCH_SCENE' && ev.k == null) ev = Object.assign({}, ev, { k: A.sectionOfScene(ev.i) });
   const r = X.next(A.chart(), ev); U.transport = r.state;
-  const locate = x => { if (M.flush) M.flush(); if (M.call) M.call('locate', x); };
-  const curScene = i => { if (M.song.curScene !== i && M.song.scenes[i]) Doc.dispatch([O.set(['curScene'], i)], { label: 'SCENE' }); };
+  const locate = (/** @type {number | { bar: number }} */ x) => { if (M.flush) M.flush(); if (M.call) M.call('locate', x); };
+  const curScene = (/** @type {number} */ i) => { if (M.song.curScene !== i && M.song.scenes[i]) Doc.dispatch([O.set(['curScene'], i)], { label: 'SCENE' }); };
   for (const [kind, a, b] of r.effects) {
     switch (kind) {
       case 'mode': if (M.transport) M.transport.mode = a; break; // (always sent: the engine's may have moved since the last status)
@@ -110,7 +110,7 @@ A.transport = ev => {
       case 'allOff': if (M.allOff) M.allOff(); break;
       case 'cur': Doc.dispatch([O.set(['tracks', a, 'cur'], b)], { label: 'PATTERN' }); break;
       case 'queue': if (M.flush) M.flush(); if (M.call) M.call('queuePattern', a, b); break;
-      case 'sceneNow': Doc.dispatch(E.sceneNow(M.song, a == null ? M.song.curScene : a), { label: 'SCENE' }); if (M.flush) M.flush(); if (M.call) M.call('launchScene', a == null ? M.song.curScene : a); break;
+      case 'sceneNow': Doc.dispatch(E.sceneNow(M.song, a == null ? M.song.curScene || 0 : a), { label: 'SCENE' }); if (M.flush) M.flush(); if (M.call) M.call('launchScene', a == null ? M.song.curScene : a); break;
       case 'curScene': curScene(a); break;
       case 'scene': if (M.flush) M.flush(); if (M.call) M.call('launchScene', a); break;
       case 'locate': U.arrange.at = Math.max(0, M.song.sections.findIndex(x => x.scene === (M.song.scenes[a] || {}).id)); break;
@@ -130,7 +130,7 @@ A.ramp = (param, value, smooth, local) => {
 };
 // ======================================================================= shared drawing
 A.noteName = n => M.noteName(n);
-A.keyName = () => M.NOTE_NAMES[M.song.key] + ' ' + M.song.scale;
+A.keyName = () => M.NOTE_NAMES[M.song.key || 0] + ' ' + M.song.scale;
 // the chord track (song.prog), as chords: [{bar, len, text, root, notes}]
 A.chords = () => {
   const s = M.song, prog = (s.prog && s.prog.text || '').trim().split(/\s+/).filter(Boolean), bars = Math.max(1, s.prog && s.prog.bars || 1);
@@ -139,15 +139,15 @@ A.chords = () => {
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 // pitch classes of a chord symbol: a Roman numeral in the song's scale, or a chord name
 A.chordNotes = sym => {
-  const s = M.song, sc = M.SCALES[s.scale] || M.SCALES.MINOR;
+  const s = M.song, sc = M.SCALES[s.scale || 'MINOR'] || M.SCALES.MINOR;
   const m = /^(b|#)?([ivIV]+)(.*)$/.exec(sym);
   if (m && ROMAN.includes(m[2].toUpperCase())) {
     const deg = ROMAN.indexOf(m[2].toUpperCase()), acc = m[1] === 'b' ? -1 : m[1] === '#' ? 1 : 0;
-    if (sc.length >= 7) return [0, 2, 4].concat(/7/.test(m[3]) ? [6] : []).map(k => ((s.key + sc[(deg + k) % 7] + acc) % 12 + 12) % 12);
-    return [(s.key + sc[deg % sc.length]) % 12];
+    if (sc.length >= 7) return [0, 2, 4].concat(/7/.test(m[3]) ? [6] : []).map(k => (((s.key || 0) + sc[(deg + k) % 7] + acc) % 12 + 12) % 12);
+    return [((s.key || 0) + sc[deg % sc.length]) % 12];
   }
   const n = /^([A-G])(#|b)?(m(?!aj))?(.*)$/.exec(sym); if (!n) return [];
-  const root = ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 })[n[1]] + (n[2] === '#' ? 1 : n[2] === 'b' ? -1 : 0);
+  const root = /** @type {Record<string, number>} */ ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 })[n[1]] + (n[2] === '#' ? 1 : n[2] === 'b' ? -1 : 0);
   const iv = n[3] ? [0, 3, 7] : [0, 4, 7]; if (/7/.test(n[4])) iv.push(/maj7/.test(n[4]) ? 11 : 10);
   return iv.map(k => ((root + k) % 12 + 12) % 12);
 };
@@ -173,21 +173,22 @@ A.presetOps = (cx, rec) => {
     while (kit.length < 8) kit.push(Object.assign(D.initPatch(), { name: 'PAD ' + (kit.length + 1), note: 36 + kit.length }));
     if (tr.mode !== 3) ops.push(O.set(P.concat('mode'), 3));
     ops.push(O.set(P.concat('kit'), kit.slice(0, 8)));
-  } else if (want === 'pad') { const pad = cx.pad != null ? cx.pad : A.U.pad; ops.push(O.set(P.concat('kit', pad), Object.assign(L.patchFrom(rec), { note: 36 + pad }))); }
-  else if (want === 'patch') ops.push(O.set(P.concat('patch'), L.patchFrom(rec)));
-  else if (want === 'insert') ops.push(...A.insertOps(t, list => { const l = list.slice(); l[cx.slot || 0] = Object.assign({ on: 1 }, A.clone(rec.insert)); return l; }));
-  else if (want === 'fx') { const k = cx.slot || 0; ops.push(...A.fxSlotOps(s, k, Object.assign({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0, div: 0, feed: (s.fx[k] || {}).feed || 0 }, A.clone(rec.slot)))); }
+  } else if (want === 'pad') { const pad = cx.pad != null ? cx.pad : A.U.pad; ops.push(O.set(P.concat('kit', pad), Object.assign(L.patchFrom(/** @type {PresetRec} */ (rec)), { note: 36 + pad }))); }
+  else if (want === 'patch') ops.push(O.set(P.concat('patch'), L.patchFrom(/** @type {PresetRec} */ (rec))));
+  else if (want === 'insert') ops.push(...A.insertOps(t, list => { const l = list.slice(); l[cx.slot || 0] = /** @type {Insert} */ (Object.assign({ on: 1 }, A.clone(rec.insert))); return l; }));
+  else if (want === 'fx') { const k = cx.slot || 0; ops.push(...A.fxSlotOps(s, k, Object.assign({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0, div: 0, feed: ((s.fx || [])[k] || {}).feed || 0 }, A.clone(rec.slot)))); }
   else if (want === 'mangles') { // onto the pattern, or an operator's MANGLE tab (cx.op: as many as it holds)
     if (cx.op != null && A.soundPath) ops.push(O.set(A.soundPath(window.S88C.ctx()).concat('ops', cx.op, 'mangles'), A.clone(rec.mangles || []).slice(0, M.MAX_OP_MANGLES || 2)));
-    else ops.push(O.set(P.concat('patterns', tr.cur, 'mangles'), A.clone(rec.mangles || []))); }
+    else ops.push(O.set(P.concat('patterns', tr.cur || 0, 'mangles'), A.clone(rec.mangles || []))); }
   else if (want === 'grooves') {
-    const p = tr.cur; ops.push(...E.replacePattern(s, t, p, A.clone(rec.pattern)));
+    const p = tr.cur || 0; ops.push(...E.replacePattern(s, t, p, A.clone(/** @type {NonNullable<PickRec['pattern']>} */ (rec.pattern))));
     // a groove that has its tempo and feel (the factory's): the song takes them with it, its swing and what it swings
     // (BLUES's 8ths, HIP HOP's 16ths: the composer's feel, docs/STELLATE88.md 28)
     const feel = rec.feel && L.band && L.band().feelOf ? L.band().feelOf(rec.feel) : null;
-    if (rec.bpm >= 20 && rec.bpm <= 300 && rec.bpm !== s.bpm) ops.push(O.set(['bpm'], rec.bpm));
-    if (rec.swing >= 50 && rec.swing <= 75 && rec.swing !== s.swing) ops.push(O.set(['swing'], rec.swing));
-    const div = feel ? feel.div : rec.swing > 50 ? 16 : null;
+    const bpm = typeof rec.bpm === 'number' ? rec.bpm : NaN, swing = typeof rec.swing === 'number' ? rec.swing : NaN; // (a number, or none)
+    if (bpm >= 20 && bpm <= 300 && bpm !== s.bpm) ops.push(O.set(['bpm'], bpm));
+    if (swing >= 50 && swing <= 75 && swing !== s.swing) ops.push(O.set(['swing'], swing));
+    const div = feel ? feel.div : swing > 50 ? 16 : null;
     if (div && div !== s.swingDiv) ops.push(O.set(['swingDiv'], div));
   }
   return ops;
@@ -196,28 +197,31 @@ A.presetOps = (cx, rec) => {
 A.presetPicker = (cx = {}) => {
   const t = cx.t != null ? cx.t : U.track, tr = M.song.tracks[t], drum = tr.mode === 3;
   const want = cx.for || (drum ? (cx.pad != null ? 'pad' : 'kit') : 'patch');
-  const users = kind => (L.user[kind] || []).map(u => { try { return Object.assign({ src: 'USER', cat: 'USER' }, typeof u.json === 'string' ? JSON.parse(u.json) : u.json, { name: u.name }); } catch (e) { return null; } }).filter(Boolean);
+  const users = (/** @type {string} */ kind) => (L.user[kind] || []).map(u => { try { return Object.assign({ src: 'USER', cat: 'USER' }, typeof u.json === 'string' ? JSON.parse(u.json) : u.json, { name: u.name }); } catch (e) { return null; } }).filter(Boolean);
   // the factory files' own shapes, read as one: an effect's slot (fx), a chain's modes (tracks: 'MONO' ... 'ALL'), a
   // groove's pattern (drums on a drum track, the bass line elsewhere)
-  const shape = p => {
+  const shape = (/** @type {PickRec} */ p) => {
     const o = Object.assign({}, p);
     if (!o.slot && o.fx) o.slot = o.fx;
     if (!o.modes && typeof o.tracks === 'string' && o.tracks !== 'ALL') o.modes = [o.tracks];
     if (!o.pattern && (o.drums || o.bass)) { o.pattern = drum ? o.drums : o.bass; o.mode = drum ? 3 : 1; }
     return o;
   };
-  const rom = kind => (L.loadPresets(kind) || []).map(p => shape(Object.assign({ src: 'ROM' }, p)));
-  const modeOk = p => { const ms = p.modes ? p.modes.map(x => typeof x === 'string' ? ({ POLY: 0, MONO: 1, DRUMS: 3 })[x] : x) : p.mode != null ? [p.mode] : null; return !ms || ms.includes(tr.mode === 2 ? 1 : tr.mode); };
+  const rom = (/** @type {string} */ kind) => /** @type {PickRec[]} */ (L.loadPresets(kind) || []).map(p => shape(Object.assign({ src: 'ROM' }, p)));
+  const modeOk = (/** @type {PickRec} */ p) => { const ms = p.modes ? p.modes.map(x => typeof x === 'string' ? ({ POLY: 0, MONO: 1, DRUMS: 3 })[x] : x) : p.mode != null ? [p.mode] : null; return !ms || ms.includes(tr.mode === 2 ? 1 : tr.mode); };
   // a drum sound: every pad of every kit, and the patches filed as drums
-  const pads = () => rom('kits').concat(users('kits')).filter(k => Array.isArray(k.kit)).flatMap(k => k.kit.map((q, i) => ({ name: k.name + ' · ' + (q.name || 'PAD ' + (i + 1)), cat: k.name, src: k.src, patch: q })));
-  let kind, list;
+  const pads = () => rom('kits').concat(users('kits')).filter(k => Array.isArray(k.kit)).flatMap(k => (k.kit || []).map((q, i) => /** @type {PickRec} */ ({ name: k.name + ' · ' + (q.name || 'PAD ' + (i + 1)), cat: k.name, src: k.src, patch: q })));
+  /** @type {string | undefined} */
+  let kind;
+  /** @type {PickRec[]} */
+  let list;
   if (want === 'kit') { kind = 'kits'; list = rom('kits').concat(users('kits')).filter(p => p.kit); }
   else if (want === 'pad') { kind = 'patches'; list = pads().concat(rom('patches'), users('patches').map(shape)).filter(p => p.patch && (p.cat && (/DRUM|PERC|KIT/i.test(p.cat) || p.name.includes(' · ')))); }
   else if (want === 'patch') { kind = 'patches'; list = rom('patches').concat(users('patches')).filter(p => p.patch && !/^(DRUM|PERC)$/i.test(p.cat || '')); }
   else if (want === 'insert') { kind = 'inserts'; list = rom('inserts').concat(users('inserts')).filter(p => p.insert); }
   else if (want === 'fx') { kind = 'fx'; list = rom('fx').concat(users('fx').map(shape)).filter(p => p.slot); }
   else if (want === 'mangles') { // (a set fits when this track can run every mangle in it; cx.all: the ones that do not too, marked)
-    kind = 'mangles'; const can = new Set(D.manglesFor(cx.op != null ? 0 : tr.mode).map(d => d.type)), fits = p => p.mangles.every(m => can.has(m.type));
+    kind = 'mangles'; const can = new Set(D.manglesFor(cx.op != null ? 0 : tr.mode).map(d => d.type)), fits = (/** @type {PickRec} */ p) => /** @type {Mangle[]} */ (p.mangles).every(m => can.has(m.type));
     list = rom('mangles').concat(users('mangles').map(shape)).filter(p => Array.isArray(p.mangles) && (cx.all || fits(p))).map(p => Object.assign({}, p, { fits: fits(p), kind: typeof p.tracks === 'string' ? p.tracks : Array.isArray(p.modes) && p.modes.length === 1 ? ({ 0: 'POLY', 1: 'MONO', 3: 'DRUMS' })[p.modes[0]] || String(p.modes[0]) : 'ALL' })); }
   else if (want === 'grooves') { kind = 'grooves'; list = rom('grooves').concat(users('grooves').map(shape)).filter(p => p.pattern && Array.isArray(p.pattern.notes) && (p.mode == null || (p.mode === 3) === drum)); }
   else list = [];

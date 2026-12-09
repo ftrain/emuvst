@@ -8,29 +8,34 @@ const U = window.S88State.U;
 const C = window.S88C;
 const Doc = window.S88Doc;
 const A = window.S88App;
-const rnd = (r, n) => Math.floor(r() * n);
+const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
 const clamp = Host.clamp;
+// the composer, or the stub without it (L.band)
+const bandApi = () => /** @type {BandOrStub} */ (L.band());
 const ROLES = ['DRUMS', 'BASS', 'KEYS', 'LEAD'];
 const FAM_COL = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'sel', 'link', 'glide', 'ok', 'warn', 'wellHi', 'lcdText', 'accent'];
 const AMOUNTS = [25, 50, 75, 100];
+/** @type {Map<string, GenreRow>} */
 const recCache = new Map();
 // who plays in a genre, as words: its instruments (the cast's sounds), for the person deciding
+/** @param {GenreRow | null | undefined} rec */
 function bandOf(rec) {
   if (!rec) return [];
-  const band = L.band();
-  try { const c = band.castOf && !band.stub ? band.castOf(rec.name) : null; if (c && c.sounds) return c.sounds.filter(Boolean).map(s => String(s).split(':').pop()); } catch (e) { /* the record's own */ }
-  if (Array.isArray(rec.sounds)) return rec.sounds.map(s => String(s).split(':').pop());
+  const band = bandApi();
+  try { const c = band.castOf && !band.stub ? band.castOf(rec.name) : null; if (c && c.sounds) return c.sounds.filter(Boolean).map(s => /** @type {string} */ (String(s).split(':').pop())); } catch (e) { /* the record's own */ }
+  if (Array.isArray(rec.sounds)) return rec.sounds.map(s => /** @type {string} */ (String(s).split(':').pop()));
   if (rec.band && typeof rec.band === 'object') return Object.values(rec.band).map(String);
   return [];
 }
 // its tempo, key and scale, as words
+/** @param {GenreRow | null | undefined} rec */
 function aboutOf(rec) {
   if (!rec) return '';
-  const band = L.band(); let scale = '';
+  const band = bandApi(); let scale = '';
   try { scale = band.scaleOfGenre && !band.stub ? band.scaleOfGenre(rec.name) || '' : ''; } catch (e) { scale = ''; }
   return (rec.bpm || '?') + ' BPM · ' + (M.NOTE_NAMES[rec.key || 0] || '') + ' ' + (scale || rec.mode || '') + (rec.swing ? ' · SWUNG' : '');
 }
-function select(name) { U.band.genre = name; U.band.reveal = name; }
+function select(/** @type {string} */ name) { U.band.genre = name; U.band.reveal = name; }
 const amount = () => AMOUNTS.includes(U.band.amount) ? U.band.amount : 50;
 // NEW SONG's members (drums, bass, keys, lead: on or off), length (LOOP: the peak alone; SHORT: 32 bars at most; FULL)
 // and lyric (empty: the style's words), as B.build's options (section 28.8)
@@ -45,25 +50,28 @@ const lastStep = () => { const h = Doc.history[Doc.history.length - 1]; return h
 // first look) the genres fall under their families, each followed by the ones derived from it; sorted by year, into
 // decades (or centuries, before 1900) under headers. A genre without a year sorts last. A click picks a genre; a
 // double-click makes its song and plays it on ARRANGE.
+/** @type {GenreCol[]} */
 const COLS = [['NAME', 'name', 0.34], ['YEAR', 'year', 0.12], ['PLACE', 'place', 0.2], ['FAMILY', 'family', 0.14], ['BPM', 'bpm', 0.08], ['MODE', 'mode', 0.12]];
-const yearOf = g => { const y = Array.isArray(g.year) ? g.year[0] : g.year; return typeof y === 'number' && isFinite(y) ? y : null; };
-const yr = y => y < 0 ? (-y) + ' BC' : String(y);
-const yearText = g => Array.isArray(g.year) ? yr(g.year[0]) + ' to ' + yr(g.year[1]) : yearOf(g) != null ? yr(yearOf(g)) : '·';
-const era = y => y == null ? 'NO YEAR' : y < 0 ? (Math.ceil(-y / 100) * 100) + 's BC' : y < 1900 ? (Math.floor(y / 100) * 100) + 's' : (Math.floor(y / 10) * 10) + 's';
+const yearOf = (/** @type {GenreRow} */ g) => { const y = Array.isArray(g.year) ? g.year[0] : g.year; return typeof y === 'number' && isFinite(y) ? y : null; };
+const yr = (/** @type {number} */ y) => y < 0 ? (-y) + ' BC' : String(y);
+const yearText = (/** @type {GenreRow} */ g) => { const y = yearOf(g); return Array.isArray(g.year) ? yr(g.year[0]) + ' to ' + yr(g.year[1]) : y != null ? yr(y) : '·'; };
+const era = (/** @type {number | null} */ y) => y == null ? 'NO YEAR' : y < 0 ? (Math.ceil(-y / 100) * 100) + 's BC' : y < 1900 ? (Math.floor(y / 100) * 100) + 's' : (Math.floor(y / 10) * 10) + 's';
 // the search: the genres whose name, place, family or mode has what was typed (all of them, nothing typed); both views
+/** @param {GenreRow[]} list */
 function shownOf(list) {
   const q = String(U.band.q || '').toUpperCase().trim();
   return q ? list.filter(g => [g.name, g.place, g.family, g.mode].some(v => v != null && String(v).toUpperCase().includes(q))) : list;
 }
 // ======================================================================= what a change did, in plain words
-const names = a => a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
-const lower = t => String((t && t.name) || 'a track').toLowerCase();
+const names = (/** @type {string[]} */ a) => a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+const lower = (/** @type {Track | null | undefined} */ t) => String((t && t.name) || 'a track').toLowerCase();
+/** @param {Song} before @param {Song} after */
 function changed(before, after) {
-  const out = [], bt = before.tracks || [], at = after.tracks || [];
-  const some = (a, one, many) => a.length <= 2 ? names(a) + ' ' + (a.length > 1 ? many : one) : a.length + ' ' + many;
+  const out = /** @type {string[]} */ ([]), bt = before.tracks || [], at = after.tracks || [];
+  const some = (/** @type {string[]} */ a, /** @type {string} */ one, /** @type {string} */ many) => a.length <= 2 ? names(a) + ' ' + (a.length > 1 ? many : one) : a.length + ' ' + many;
   if (before.bpm !== after.bpm) out.push('tempo ' + before.bpm + ' to ' + after.bpm);
   if (before.scale !== after.scale) out.push('into ' + after.scale);
-  const sounds = [], parts = [];
+  const sounds = /** @type {string[]} */ ([]), parts = /** @type {string[]} */ ([]);
   at.forEach((t, i) => {
     const b = bt[i]; if (!b) return;
     if (JSON.stringify([t.patch, t.kit]) !== JSON.stringify([b.patch, b.kit])) sounds.push(lower(t));
@@ -76,16 +84,18 @@ function changed(before, after) {
   return out.length ? out : ['little changed'];
 }
 // a line of at most 80 characters: the head, then as many of the parts as fit
-const line = (head, parts) => { const p = parts.slice(); let s = head + p.join(', ') + '.'; while (s.length > 80 && p.length > 1) { p.pop(); s = head + p.join(', ') + '.'; } return s.length > 80 ? s.slice(0, 79) + '…' : s; };
-const tell = s => { U.band.said = s; Host.say(s); };
+const line = (/** @type {string} */ head, /** @type {string[]} */ parts) => { const p = parts.slice(); let s = head + p.join(', ') + '.'; while (s.length > 80 && p.length > 1) { p.pop(); s = head + p.join(', ') + '.'; } return s.length > 80 ? s.slice(0, 79) + '…' : s; };
+const tell = (/** @type {string} */ s) => { U.band.said = s; Host.say(s); };
 // ======================================================================= the songs
 // SMART MIX on a song the band just made, before the screen takes it (so a song made is one undo step): the engine's
 // smartMix (src/stellate88/SmartMix.h) with the genre's lean (B.smartMixOpts: its profile, EQ, dynamics, loudness and
 // space), its ops applied here. Without an engine (node, a stub): the song as it is.
+/** @template {Song} S @param {S} song @param {string} genre @returns {Promise<S>} */
 async function smartMixBuilt(song, genre) {
   if (!M.smartMix || !M.call) return song;
   try {
-    const band = L.band(), profile = band.smartProfile ? band.smartProfile(genre) : band.mixProfile ? band.mixProfile(genre) : null;
+    // (smartProfile reads a genre's name too)
+    const band = bandApi(), profile = band.smartProfile ? band.smartProfile(/** @type {BandGenreRef} */ (/** @type {unknown} */ (genre))) : band.mixProfile ? band.mixProfile(genre) : null;
     const opts = band.smartMixOpts ? band.smartMixOpts(genre) : { profile: profile ? (band.smartProfile ? profile : { roleDb: profile.roleDb }) : undefined };
     const r = await M.call('smartMix', Object.assign({ song: JSON.stringify(song), measure: 0 }, opts)); // (the model's mix: Paul preferred it)
     if (r && Array.isArray(r.ops) && r.ops.length) return window.S88Ops.applyAll(song, r.ops);
@@ -93,12 +103,14 @@ async function smartMixBuilt(song, genre) {
   return song;
 }
 // one at a time (ANOTHER pressed quickly: each song in its turn)
+/** @type {Promise<unknown>} */
 let queue = Promise.resolve();
+/** @type {<T>(f: () => T | PromiseLike<T>) => Promise<T>} */
 const serial = f => (queue = queue.then(f, f));
 // MIX IN: this song pushed toward the genre by the amount; heard at once (playing: from the next bar, where it is)
-function mixIn(name) {
+function mixIn(/** @type {string} */ name) {
   return serial(async () => {
-    const band = L.band(), amt = amount();
+    const band = bandApi(), amt = amount();
     if (!band.moreLike) { tell('MIX IN is not available'); return; }
     try {
       const before = M.song;
@@ -107,7 +119,7 @@ function mixIn(name) {
       A.replaceSong(out, 'MIX IN ' + name + ' ' + amt + '%');
       if (A.chart().state === 'STOPPED') A.transport('PLAY'); else if (M.flush) M.flush();
       tell(line('Pushed ' + amt + '% toward ' + name + ': ', changed(before, M.song)));
-    } catch (e) { tell("Couldn't: " + e.message); }
+    } catch (e) { tell("Couldn't: " + /** @type {Error} */ (e).message); }
   });
 }
 // UNDO: the last NEW SONG or MIX IN taken back (playing: at the next bar, as it came)
@@ -117,7 +129,7 @@ function undo() {
   if (M.flush) M.flush();
   tell('Undone: ' + st + '.');
 }
-const pickArgs = (c, r) => { const gl = L.band().genres(); return gl.length ? { name: gl[rnd(r, gl.length)].name } : null; };
+const pickArgs = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => { const gl = bandApi().genres(); return gl.length ? { name: gl[rnd(r, gl.length)].name } : null; };
 C.defs('band', [
   { id: 'band.sort', args: { col: 'str' }, label: (c, a) => 'SORT BY ' + a.col, noIcon: 'its column', tip: (c, a) => 'Sort the genres by ' + String(a.col).toLowerCase(), when: (c, a) => COLS.some(k => k[0] === a.col),
     gen: (c, r) => ({ col: COLS[Math.floor(r() * COLS.length)][0] }), run: (c, a) => { const B = U.band; if (B.sort === a.col) B.desc = B.desc ? 0 : 1; else { B.sort = a.col; B.desc = 0; } } },
@@ -135,5 +147,5 @@ C.defs('band', [
 // what the page's drawing reads
 // a song made: COMPOSE steps aside for ARRANGE (the screen may add more: LO-RES's tab)
 A.toArrange = () => Host.go('arrange');
-A.bandParts = { rnd, clamp, ROLES, FAM_COL, AMOUNTS, recCache, bandOf, aboutOf, select, amount, LENGTHS, bandMembers, bandLength, buildOpts, lastStep, COLS, yearOf, yearText, era, shownOf, names, line, tell, smartMixBuilt, serial, mixIn, undo, pickArgs };
+A.bandParts = { bandApi, rnd, clamp, ROLES, FAM_COL, AMOUNTS, recCache, bandOf, aboutOf, select, amount, LENGTHS, bandMembers, bandLength, buildOpts, lastStep, COLS, yearOf, yearText, era, shownOf, names, line, tell, smartMixBuilt, serial, mixIn, undo, pickArgs };
 })();

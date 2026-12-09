@@ -8,7 +8,7 @@ const M = window.S88, A = window.S88App, C = window.S88C, Doc = window.S88Doc, D
 // ======================================================================= the history
 // a step that replaced the whole song (COMPOSE's NEW SONG and MIX IN, an open): undone or redone while playing, the
 // engine takes the song at the next bar, where it is (replaceSong), as MIX IN brought it in
-const wholeSong = e => !!(e && e.ops && e.ops.some(o => Array.isArray(o.path) && !o.path.length));
+const wholeSong = (/** @type {HistoryEntry | undefined} */ e) => !!(e && e.ops && e.ops.some(o => Array.isArray(o.path) && !o.path.length));
 A.undo = () => { if (wholeSong(Doc.history[Doc.history.length - 1]) && M.replaceSoon) M.replaceSoon(); const l = Doc.undo(); Host.say(l ? 'Undone: ' + l : 'Nothing to undo'); return l; };
 A.redo = () => { if (wholeSong(Doc.future[Doc.future.length - 1]) && M.replaceSoon) M.replaceSoon(); const l = Doc.redo(); Host.say(l ? 'Redone: ' + l : 'Nothing to redo'); return l; };
 
@@ -22,7 +22,7 @@ A.INIT = {
     s.tracks[4].mode = 3; s.tracks[4].name = 'PERC'; s.tracks[4].kit = A.INIT.kit(); s.tracks[4].patch = D.initPatch();
     return s;
   },
-  track: i => { const t = M.newTrack(i, { patch: D.initPatch() }); delete t.mangles; t.inserts = []; delete t.insert; t.patterns = [E.newPattern('A', 16)]; return t; },
+  track: i => { const t = M.newTrack(i, { patch: D.initPatch() }); delete /** @type {Track & { mangles?: unknown }} */ (t).mangles; t.inserts = []; delete t.insert; t.patterns = [E.newPattern('A', 16)]; return t; },
   pattern: (name, len) => E.newPattern(name || 'A', len || 16),
   patch: () => D.initPatch(),
   kit: () => Array.from({ length: 8 }, (_, k) => Object.assign(D.initPatch(), { name: 'PAD ' + (k + 1), note: 36 + k })),
@@ -33,8 +33,8 @@ A.INIT = {
 // A send slot set (its type, a preset, INIT): the slot, and the chain's order with the reverbs last unless it was set by
 // hand (song.fxPin; docs/STELLATE88.md 3.1). The slot keeps its FEED.
 A.fxSlotOps = (s, k, slot) => {
-  const fx = s.fx.map((f, i) => i === k ? slot : f), ops = [];
-  if (JSON.stringify(slot) !== JSON.stringify(s.fx[k])) ops.push(O.set(['fx', k], slot));
+  const was = /** @type {FxSlot[]} */ (s.fx), fx = was.map((f, i) => i === k ? slot : f), ops = [];
+  if (JSON.stringify(slot) !== JSON.stringify(was[k])) ops.push(O.set(['fx', k], slot));
   if (!s.fxPin) { const want = M.fxReverbLast(fx), now = M.fxOrderOf(s); if (want.join() !== now.join()) ops.push(O.set(['fxOrder'], want)); }
   return ops;
 };

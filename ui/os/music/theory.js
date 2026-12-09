@@ -6,18 +6,22 @@
 // (M.CHORD_QUALITIES, M.spellChord, M.suggestChords, M.CHORD_LIBRARY). Defines window.S88Chords.
 (function (root) {
 'use strict';
+/** @type {Partial<S88Model>} */
 const M = root.S88 || {};
-const H = /** @type {any} */ ({});
-H.QUALS = (M.CHORD_QUALITIES && M.CHORD_QUALITIES.length ? M.CHORD_QUALITIES.map(q => q.name || q) : null) ||
+const H = /** @type {S88ChordsApi} */ ({});
+// (an older model's qualities were objects with a name)
+H.QUALS = (M.CHORD_QUALITIES && M.CHORD_QUALITIES.length ? M.CHORD_QUALITIES.map(q => /** @type {{ name?: string }} */ (/** @type {unknown} */ (q)).name || q) : null) ||
   ['MAJ', 'MIN', '7', 'MAJ7', 'M7', 'DIM', 'M7B5', 'AUG', 'SUS2', 'SUS4', '6', 'M6', '9', 'ADD9', 'MIN9', '11', '13', '5'];
+/** @type {Record<string, number[]>} */
 const IV = { MAJ: [0, 4, 7], MIN: [0, 3, 7], 7: [0, 4, 7, 10], MAJ7: [0, 4, 7, 11], M7: [0, 3, 7, 10], DIM: [0, 3, 6], M7B5: [0, 3, 6, 10], AUG: [0, 4, 8], SUS2: [0, 2, 7], SUS4: [0, 5, 7],
   6: [0, 4, 7, 9], M6: [0, 3, 7, 9], 9: [0, 4, 7, 10, 14], ADD9: [0, 4, 7, 14], MIN9: [0, 3, 7, 10, 14], 11: [0, 4, 7, 10, 14, 17], 13: [0, 4, 7, 10, 14, 21], 5: [0, 7] };
-H.intervals = q => IV[q] || IV.MAJ;
+H.intervals = q => (q != null && IV[q]) || IV.MAJ;
 H.DEGREES = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 H.ROOTS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 // the degrees a numeral counts: the song's scale when it has seven notes, else the major scale's (as the engine reads
 // them, src/stellate88/Chords.cpp; a pentatonic or blues song's chords were read here in MINOR, there in MAJOR)
-const SCALE = s => (M.SCALES && M.SCALES[s.scale] && M.SCALES[s.scale].length === 7 ? M.SCALES[s.scale] : [0, 2, 4, 5, 7, 9, 11]);
+/** @param {KeyScale} s */
+const SCALE = s => { const sc = M.SCALES && M.SCALES[String(s.scale)]; return sc && sc.length === 7 ? sc : [0, 2, 4, 5, 7, 9, 11]; };
 // the chord's root pitch class in a song
 H.rootPc = (ch, s) => {
   if (ch.root) { const i = H.ROOTS.indexOf(String(ch.root).replace('b', '').toUpperCase()); const flat = /b$/.test(ch.root) ? -1 : 0; return ((i < 0 ? 0 : i) + flat + 12) % 12; }
@@ -26,12 +30,12 @@ H.rootPc = (ch, s) => {
 };
 // the quality the degree has in the key, for a new chord on it
 H.diatonic = (deg, s) => { const sc = SCALE(s), d = Math.max(0, H.DEGREES.indexOf(String(deg).toUpperCase())), third = (sc[(d + 2) % 7] - sc[d] + 12) % 12, fifth = (sc[(d + 4) % 7] - sc[d] + 12) % 12; return fifth === 6 ? 'DIM' : fifth === 8 ? 'AUG' : third === 3 ? 'MIN' : 'MAJ'; };
-H.name = (ch, s) => { const r = ch.root ? ch.root : (ch.deg || 'I'), q = ch.q || 'MAJ'; const qs = { MAJ: '', MIN: 'm', M7: 'm7', M7B5: 'm7b5', MAJ7: 'maj7', DIM: 'dim', AUG: '+', M6: 'm6', MIN9: 'm9', ADD9: 'add9' }[q]; return r + (qs != null ? qs : q.toLowerCase()) + (ch.inv ? ' /' + ch.inv : '') + (ch.bass ? '/' + ch.bass : ''); };
+H.name = (ch, s) => { const r = ch.root ? ch.root : (ch.deg || 'I'), q = ch.q || 'MAJ'; const qs = /** @type {Record<string, string>} */ ({ MAJ: '', MIN: 'm', M7: 'm7', M7B5: 'm7b5', MAJ7: 'maj7', DIM: 'dim', AUG: '+', M6: 'm6', MIN9: 'm9', ADD9: 'add9' })[q]; return r + (qs != null ? qs : q.toLowerCase()) + (ch.inv ? ' /' + ch.inv : '') + (ch.bass ? '/' + ch.bass : ''); };
 // the notes of a chord (MIDI), near `near` (the middle of the last chord), voice-led: each tone the octave closest
 H.spell = (ch, s, near = 60) => {
   if (M.spellChord) try { const r = M.spellChord(ch, s, near); if (Array.isArray(r)) return r; } catch (e) { /* ours */ }
   const r = H.rootPc(ch, s), iv = H.intervals(ch.q).slice();
-  for (let k = 0; k < (ch.inv | 0) && k < iv.length - 1; ++k) iv.push(iv.shift() + 12);
+  for (let k = 0; k < (/** @type {number} */ (ch.inv) | 0) && k < iv.length - 1; ++k) iv.push(/** @type {number} */ (iv.shift()) + 12); // (inv | 0: none is 0)
   let notes = iv.map(i => r + i), mid = notes.reduce((a, b) => a + b, 0) / notes.length;
   const shift = Math.round((near - mid) / 12) * 12; notes = notes.map(n => n + shift);
   if (ch.bass) { const b = H.ROOTS.indexOf(String(ch.bass).toUpperCase()); if (b >= 0) { let bn = Math.min(...notes) - 1; while (bn % 12 !== b) bn--; notes.unshift(bn); } }
@@ -45,6 +49,7 @@ H.fromText = (text, bars, s) => String(text || '').trim().split(/\s+/).filter(Bo
     return { deg: (m[1] || '') + m[2].toUpperCase(), q, inv: 0, beats: bars * 4 }; }
   const n = /^([A-G])(#|b)?(m(?!aj))?(maj7|7|6|9|dim|sus2|sus4|aug|5)?(?:\/([A-G][#b]?))?$/.exec(t);
   if (n) { let q = n[3] ? 'MIN' : 'MAJ'; const x = n[4]; if (x === '7') q = n[3] ? 'M7' : '7'; else if (x === 'maj7') q = 'MAJ7'; else if (x === '6') q = n[3] ? 'M6' : '6'; else if (x === '9') q = n[3] ? 'MIN9' : '9'; else if (x) q = x.toUpperCase();
+    /** @type {Chord} */
     const c = { root: n[1] + (n[2] || ''), q, inv: 0, beats: bars * 4 }; if (n[5]) c.bass = n[5]; return c; }
   return { deg: 'I', q: 'MAJ', inv: 0, beats: bars * 4 };
 });
@@ -56,12 +61,14 @@ H.toText = chords => chords.map(ch => {
   return d + (q === 'DIM' ? 'o' : q === 'AUG' ? '+' : '') + ({ 7: '7', MAJ7: 'maj7', M7: '7', M7B5: '7', 6: '6', M6: '6', 9: '9', MIN9: '9' }[q] || '');
 }).join(' ');
 // what usually comes next (in this key and mode), as chords
+/** @type {Record<string, string[]>} */
 const NEXT = { I: ['IV', 'V', 'VI', 'II'], II: ['V', 'IV', 'VII'], III: ['VI', 'IV'], IV: ['V', 'I', 'II'], V: ['I', 'VI', 'IV'], VI: ['IV', 'II', 'V'], VII: ['I', 'III', 'VI'] };
 H.suggest = (ch, s, genre) => {
   if (M.suggestChords) try { const r = M.suggestChords(ch, s, genre); if (Array.isArray(r) && r.length) return r; } catch (e) { /* ours */ }
   const d = ch && ch.deg ? String(ch.deg).replace(/^[b#]/, '').toUpperCase() : 'I';
   return (NEXT[d] || NEXT.I).map(x => ({ deg: x, q: H.diatonic(x, s), inv: 0, beats: (ch && ch.beats) || 4 }));
 };
+/** @param {string} name @param {string} text @returns {ChordLibEntry} */
 const L = (name, text, bars = 1) => ({ name, text, bars });
 H.LIBRARY = (M.CHORD_LIBRARY && M.CHORD_LIBRARY.length ? M.CHORD_LIBRARY : null) || [
   L('POP: I V VI IV', 'I V vi IV'), L('JAZZ: II V I', 'ii7 V7 Imaj7 Imaj7'), L('DOO-WOP: I VI IV V', 'I vi IV V'), L('12-BAR BLUES', 'I7 I7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 V7'),

@@ -10,44 +10,50 @@ const E = window.S88Edits;
 const S = window.S88Schema;
 const Doc = window.S88Doc;
 const A = window.S88App;
-const W = A.W = /** @type {any} */ ({});
-const clamp = Host.clamp, rnd = (r, n) => Math.floor(r() * n);
+const W = A.W = /** @type {WordsApi} */ ({}); // (its members set below, and the drawing's in os/hires/words.js)
+const clamp = Host.clamp, rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
 W.LANGS = ['EN', 'LA', 'JA'];
 W.LANG_NAMES = ['ENGLISH', 'CHURCH LATIN', 'JAPANESE'];
 // ======================================================================= what the engine says (asked once a version)
 let ver = 0;
 Doc.listeners.push(() => { ver++; });
-const memo = new Map(), last = new Map();
+/** @type {Map<string, { v: unknown, done: boolean }>} */
+const memo = new Map();
+/** @type {Map<string, unknown>} */
+const last = new Map();
+/** @template T @param {string} key @param {string | null} keep @param {() => Promise<unknown>} call @param {(r: unknown) => boolean} ok (r is a T) @param {() => T} local @returns {T} */
 const ask = (key, keep, call, ok, local) => {
   let e = memo.get(key);
   if (!e) {
     e = { v: null, done: false };
-    memo.set(key, e); if (memo.size > 400) memo.delete(memo.keys().next().value);
-    let p = null;
-    try { p = M.call ? call() : null; } catch (x) { p = null; }
-    if (p && typeof p.then === 'function') p.then(r => { e.v = r; e.done = true; if (keep && ok(r)) last.set(keep, r); }, () => { e.done = true; });
+    const e1 = e; memo.set(key, e); if (memo.size > 400) memo.delete(/** @type {string} */ (memo.keys().next().value));
+    /** @type {Promise<unknown> | null} */ let p = null;
+    try { p = typeof M.call === 'function' ? call() : null; } catch (x) { p = null; }
+    if (p && typeof p.then === 'function') p.then((/** @type {unknown} */ r) => { e1.v = r; e1.done = true; if (keep && ok(r)) last.set(keep, r); }, () => { e1.done = true; });
     else e.done = true;
   }
-  if (e.done && ok(e.v)) return e.v;
+  if (e.done && ok(e.v)) return /** @type {T} */ (e.v);
   const k = keep ? last.get(keep) : null;
-  return k && ok(k) ? k : local();
+  return k && ok(k) ? /** @type {T} */ (k) : local();
 };
 W.ver = () => ver;
-W.lang = tr => W.LANGS.includes(tr && tr.lang) ? tr.lang : 'EN';
-W.sings = tr => !!tr && tr.mode !== 3 && !!tr.patch && (tr.patch.ops || []).some(o => o && o.type === 'VOICE');
+W.lang = tr => tr && tr.lang && W.LANGS.includes(tr.lang) ? tr.lang : 'EN';
+W.sings = tr => !!tr && tr.mode !== 3 && !!tr.patch && (tr.patch.ops || []).some((/** @type {Operator} */ o) => o && o.type === 'VOICE');
 W.text = n => n && n.ph ? '/' + n.ph + '/' : (n && n.w) || '';
 // the kind a note's text is: 0 sings, 1 carries the vowel on, 2 a breath
 W.kindOf = n => n.ph ? 0 : n.w === '_' ? 2 : !n.w || n.w === '-' ? 1 : 0;
+/** @type {(n: Note) => WordInfo} */
 const localNote = n => ({ w: W.text(n) || '-', kind: W.kindOf(n), ph: '', src: '', unknown: false, word: '', wph: '', onset: 0, stress: 0, lead: n.cl == null ? -1 : n.cl, ev: [] });
 // what each note of pattern p of track t sings: [{w, kind, ph, src (D the dictionary, R the rules, L Latin, J kana, S the
 // song's own, N the note's own), unknown, word, wph, onset (ms), stress, lead, ev: [[phone, stress, flags, start, dur]], from}]
 W.notes = (t, p) => {
   const tr = M.song.tracks[t], q = tr && tr.patterns[p]; if (!q) return [];
-  const n = q.notes.length, ok = r => Array.isArray(r) && r.length === n;
+  const n = q.notes.length, ok = (/** @type {unknown} */ r) => Array.isArray(r) && r.length === n;
   return ask('w:' + t + ':' + p + ':' + ver, 'w:' + t + ':' + p + ':' + n, () => { if (M.flush) M.flush(); return M.call('words', t, p); }, ok, () => q.notes.map(localNote));
 };
 // typed text as the syllables a note each (the engine's: words split by the dictionary's syllables, Japanese as moras)
-const localSplit = text => {
+const localSplit = (/** @type {string} */ text) => {
+  /** @type {WordSyl[]} */
   const out = [];
   for (const m of String(text).match(/\/[^/]*\/?|[^\s/]+/g) || []) {
     if (m[0] === '/') { const ph = m.replace(/\//g, '').trim().toUpperCase(); if (ph) out.push({ w: '/' + ph + '/', ph }); continue; }
@@ -62,31 +68,33 @@ W.split = (text, lang) => ask('s:' + lang + ':' + text, null, () => M.call('lyri
 W.splitNow = (text, lang) => { // the answer itself (WRITE in the pop-up writes what the engine says)
   const e = memo.get('s:' + lang + ':' + text);
   if (e && e.done && Array.isArray(e.v)) return Promise.resolve(e.v);
-  let p = null; try { p = M.call ? M.call('lyricSplit', text, lang) : null; } catch (x) { p = null; }
-  return p && p.then ? p.then(r => Array.isArray(r) ? r : localSplit(text), () => localSplit(text)) : Promise.resolve(localSplit(text));
+  /** @type {Promise<unknown> | null} */ let p = null; try { p = M.call ? M.call('lyricSplit', text, lang) : null; } catch (x) { p = null; }
+  return p && p.then ? p.then((/** @type {unknown} */ r) => Array.isArray(r) ? r : localSplit(text), () => localSplit(text)) : Promise.resolve(localSplit(text));
 };
 // a word's sounds: as sung here, where from, and the dictionary's own ({word, ph, src, alts, rules})
-W.pron = (word, lang) => ask('p:' + lang + ':' + word + ':' + ver, null, () => M.call('pron', word, lang), r => !!r && typeof r === 'object' && typeof r.ph === 'string', () => ({ word, ph: '', src: '', alts: [], rules: '' }));
+W.pron = (word, lang) => ask('p:' + lang + ':' + word + ':' + ver, null, () => M.call('pron', word, lang), r => !!r && typeof r === 'object' && typeof /** @type {{ ph?: unknown }} */ (r).ph === 'string', () => ({ word, ph: '', src: '', alts: [], rules: '' }));
 W.SRC = { D: 'FROM THE DICTIONARY', R: 'GUESSED FROM ITS LETTERS', L: 'CHURCH LATIN', J: 'JAPANESE', S: "THIS SONG'S OWN", N: 'ITS OWN SOUNDS', '-': 'THE VOWEL CARRIED ON', _: 'A BREATH' };
 // ======================================================================= the notes as a line: onsets in time order
 // groups of indexes into the pattern's notes (a chord's notes together, the highest first); only: the indexes to use
 W.onsets = (pat, only) => {
   const idx = only ? only.filter(i => pat.notes[i]) : pat.notes.map((_, i) => i);
-  return S.onsets(idx.map(i => pat.notes[i])).map(g => g.map(k => idx[k]));
+  return S.onsets(idx.map(i => pat.notes[i])).map((/** @type {number[]} */ g) => g.map(k => idx[k]));
 };
 // the words on a line of notes as text to retype ("hal-le-lu-jah love - me")
 W.lineText = (pat, groups) => {
-  const toks = groups.map(g => { const n = pat.notes[g.find(i => W.text(pat.notes[i])) != null ? g.find(i => W.text(pat.notes[i])) : g[0]]; return W.text(n) || '-'; });
+  const toks = groups.map(g => { const n = pat.notes[g.find(i => W.text(pat.notes[i])) != null ? /** @type {number} */ (g.find(i => W.text(pat.notes[i]))) : g[0]]; return W.text(n) || '-'; });
   while (toks.length && toks[toks.length - 1] === '-') toks.pop();
   let s = '';
   toks.forEach((t, k) => { const prev = k ? toks[k - 1] : ''; s += !k ? t : (prev.length > 1 && prev.endsWith('-') && prev[0] !== '/' ? '' : ' ') + t; });
   return s;
 };
 // a syllable as note fields (empty ones go)
+/** @type {(y: Partial<WordSyl> | null | undefined) => Partial<Note>} */
 const fields = y => { const w = y && y.w ? String(y.w).slice(0, 24) : undefined, ph = y && y.ph ? String(y.ph).slice(0, 64) : undefined; return { w: ph ? undefined : w, ph }; };
 // a track singing another's words: those words copied onto its own notes first (it then sings its own)
+/** @type {(c: CommandCtx, groups: number[][]) => Op[]} */
 const ownWords = (c, groups) => {
-  if (!(c.tr.wordsFrom >= 0)) return [];
+  if (!(/** @type {number} */ (c.tr.wordsFrom) >= 0)) return [];
   const info = W.notes(c.t, c.p), ops = E.setNotes(c.s, c.t, c.p, c.pat.notes.map((_, i) => i), (n, i) => { const x = info[i]; return x && x.from != null ? fields(x.kind === 1 ? { w: '-' } : x.kind === 2 ? { w: '_' } : { w: x.w }) : {}; });
   void groups;
   return ops.concat([O.set(['tracks', c.t, 'wordsFrom'], -1)]);
@@ -108,8 +116,8 @@ W.retype = (c, i, value) => {
 };
 const ARPA = /^\s*\/?\s*([A-Za-z]{1,2}[012]?\s*)+\/?\s*$/;
 // ======================================================================= the commands
-const hasNote = (c, a) => !!c.pat.notes[a.i];
-const noteArgs = (c, r) => c.pat.notes.length ? { i: rnd(r, c.pat.notes.length) } : null;
+const hasNote = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => !!c.pat.notes[a.i];
+const noteArgs = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => c.pat.notes.length ? { i: rnd(r, c.pat.notes.length) } : null;
 C.need('words.note', hasNote, 'the note it names (i)');
 C.defs('notes', [
   { id: 'words.open', args: {}, label: 'LYRIC', short: 'LYRIC', icon: 'pVoice', requires: ['!drum', 'notes'], tip: 'Type the words for the notes picked, or for the whole pattern',
@@ -137,7 +145,7 @@ C.defs('notes', [
     run: (c, a) => { const v = String(a.value).replace(/\//g, ' ').trim().toUpperCase().replace(/\s+/g, ' '); return c.s.pron ? [O.set(['pron', a.word], v)] : [O.set(['pron'], { [a.word]: v })]; } },
   { id: 'words.unpron', args: { word: 'str' }, label: 'AS THE DICTIONARY HAS IT', icon: 'init', when: (c, a) => !!(c.s.pron && c.s.pron[a.word] != null), tip: 'This word goes back to how the dictionary says it',
     gen: c => { const k = Object.keys(c.s.pron || {}); return k.length ? { word: k[0] } : null; }, needs: () => ['words.pron', { word: 'read', value: 'R IY1 D' }],
-    run: (c, a) => Object.keys(c.s.pron).length === 1 ? [O.set(['pron'], undefined)] : [O.set(['pron', a.word], undefined)] },
+    run: (c, a) => Object.keys(/** @type {Record<string, string>} */ (c.s.pron)).length === 1 ? [O.set(['pron'], undefined)] : [O.set(['pron', a.word], undefined)] },
   { id: 'track.lang', args: {}, label: 'LANGUAGE', short: 'LANGUAGE', noIcon: 'a choice', requires: ['!drum'], tip: 'The language its words are in: English, church Latin or Japanese',
     value: { path: c => ['tracks', c.t, 'lang'], show: v => Math.max(0, W.LANGS.indexOf(v || 'EN')), unshow: i => W.LANGS[i] || 'EN', choices: () => W.LANG_NAMES }, gen: (c, r) => ({ value: W.LANGS[rnd(r, 3)] }) },
   { id: 'track.wordsFrom', args: {}, label: 'SAME WORDS AS', short: 'WORDS', noIcon: 'a choice', requires: ['!drum'], tip: "Sing another track's words, each note the syllable sounding as it starts",
@@ -145,24 +153,27 @@ C.defs('notes', [
     gen: (c, r) => ({ value: rnd(r, M.song.tracks.length + 1) - 1 }) },
 ]);
 // a choice of itself is no choice: back to its own
-const wf = C.get('track.wordsFrom');
+const wf = /** @type {CommandSpec & { value: NonNullable<CommandSpec['value']> }} */ (C.get('track.wordsFrom'));
 wf.value.map = (v, c) => v === c.t ? -1 : v;
 // ======================================================================= the words above the notes (NOTES's roll, LO-RES's)
 // Each onset's word sits on its top note's top edge (a chord shares it); a note with a word of its own shows it above
 // itself, moved along when another word is in the way. A melisma is a line from the syllable before to the note's end,
 // as in sheet music. Words come from the notes (or, singing another track's words, from what the engine says).
-const own = (c, i) => { const n = c.pat.notes[i]; if (!n) return ''; if (c.tr.wordsFrom >= 0) { const x = W.notes(c.t, c.p)[i]; return x && x.from != null ? (x.kind === 1 ? '' : x.kind === 2 ? '_' : x.w) : ''; } return W.text(n); };
+/** @type {(c: CommandCtx, i: number) => string} */
+const own = (c, i) => { const n = c.pat.notes[i]; if (!n) return ''; if (/** @type {number} */ (c.tr.wordsFrom) >= 0) { const x = W.notes(c.t, c.p)[i]; return x && x.from != null ? (x.kind === 1 ? '' : x.kind === 2 ? '_' : x.w) : ''; } return W.text(n); };
 // the onset's shared word: the highest note's that has one
-const sharedOf = (c, g) => { for (const i of g) if (own(c, i)) return i; return g[0]; };
+const sharedOf = (/** @type {CommandCtx} */ c, /** @type {number[]} */ g) => { for (const i of g) if (own(c, i)) return i; return g[0]; };
 // the note a click on note i edits: its own word, or (it has none) its chord's
 W.target = (c, i) => { const g = W.onsets(c.pat).find(x => x.includes(i)) || [i]; return own(c, i) ? i : sharedOf(c, g); };
 // what to draw: [{i (the note it sits on), e (the note it edits), txt, top}] an onset at a time
 W.labels = c => {
-  const q = c.pat, out = [];
+  const q = c.pat;
+  /** @type {WordLabel[]} */
+  const out = [];
   W.onsets(q).forEach(g => {
     const sh = sharedOf(c, g), st = own(c, sh);
     out.push({ i: g[0], e: sh, txt: st, top: true, g });
-    if (c.tr.wordsFrom >= 0) { // (borrowed: a lower place's word when it is not the top's)
+    if (/** @type {number} */ (c.tr.wordsFrom) >= 0) { // (borrowed: a lower place's word when it is not the top's)
       g.slice(1).forEach(i => { const t = own(c, i); if (t && t !== st) out.push({ i, e: i, txt: t, top: false, g }); });
     } else g.slice(1).forEach(i => { if (i !== sh && W.text(q.notes[i])) out.push({ i, e: i, txt: W.text(q.notes[i]), top: false, g }); });
   });
@@ -177,7 +188,7 @@ const LH = 11;
 // note is the one in the same place (a line of its own), else the top. A typing session is one undo step; words live
 // on the notes, so LYRIC shows the same text at once and a part singing these words follows.
 W.EDIT = 'wd.edit';
-const allChosen = ed => !!ed.value && Math.min(ed.anchor, ed.caret) === 0 && Math.max(ed.anchor, ed.caret) === ed.value.length;
+const allChosen = (/** @type {KitEdit} */ ed) => !!ed.value && Math.min(ed.anchor, ed.caret) === 0 && Math.max(ed.anchor, ed.caret) === ed.value.length;
 // what is typed, onto the note (one undo step for the session)
 W.put = (i, v) => { const e = U.words.edit, c = C.ctx(); if (!c.pat.notes[i]) return; const t = String(v).trim(); if (t === own(c, i)) return; C.exec('note.word', { i, value: t }, { merge: e ? 'words:' + e.s : null }); };
 // a typing session is one undo step: the store's seal (at each key's release) waits until it ends
@@ -186,23 +197,24 @@ W.put = (i, v) => { const e = U.words.edit, c = C.ctx(); if (!c.pat.notes[i]) re
 // WORDS (a menu: LYRIC, SAY IT, the language, the words of another track); with a word picked: the word (a click types
 // it), its sounds, where they came from, how early its consonants come, SAY IT AS (the song's own way, the dictionary's
 // others, back to the dictionary's), and x to put it away. Returns the width it took.
+/** @type {Record<string, string>} */
 const SRC_SHORT = { D: 'DICTIONARY', R: 'LETTERS', L: 'LATIN', J: 'KANA', S: 'THIS SONG', N: 'ITS OWN', '-': 'CARRIED ON', _: 'A BREATH' };
 W.menuItems = c => {
   const lang = W.lang(c.tr), from = c.tr.wordsFrom;
-  return [{ cmd: 'words.open', label: 'LYRIC…' }, { cmd: 'voice.say', label: 'SAY IT' }, { sep: true, label: 'LANGUAGE' }]
+  return /** @type {MenuItem[]} */ ([{ cmd: 'words.open', label: 'LYRIC…' }, { cmd: 'voice.say', label: 'SAY IT' }, { sep: true, label: 'LANGUAGE' }])
     .concat(W.LANGS.map((l, k) => ({ cmd: 'track.lang', args: { value: l }, label: W.LANG_NAMES[k], on: lang === l, icon: lang === l ? 'check' : null })))
-    .concat([{ sep: true, label: 'SAME WORDS AS' }, { cmd: 'track.wordsFrom', args: { value: -1 }, label: 'ITS OWN', icon: !(from >= 0) ? 'check' : null }])
-    .concat(M.song.tracks.map((x, k) => k === c.t || x.mode === 3 ? null : { cmd: 'track.wordsFrom', args: { value: k }, label: x.name, icon: from === k ? 'check' : null }).filter(Boolean));
+    .concat([{ sep: true, label: 'SAME WORDS AS' }, { cmd: 'track.wordsFrom', args: { value: -1 }, label: 'ITS OWN', icon: !(/** @type {number} */ (from) >= 0) ? 'check' : null }])
+    .concat(/** @type {MenuItem[]} */ (M.song.tracks.map((x, k) => k === c.t || x.mode === 3 ? null : { cmd: 'track.wordsFrom', args: { value: k }, label: x.name, icon: from === k ? 'check' : null }).filter(Boolean)));
 };
 W.pronItems = (c, word, x) => {
   const pr = W.pron(word, W.lang(c.tr));
-  return [{ cmd: 'words.pron', args: { word }, label: 'SAY IT AS…' }, { cmd: 'words.unpron', args: { word }, label: 'AS THE DICTIONARY HAS IT' }]
+  return /** @type {MenuItem[]} */ ([{ cmd: 'words.pron', args: { word }, label: 'SAY IT AS…' }, { cmd: 'words.unpron', args: { word }, label: 'AS THE DICTIONARY HAS IT' }])
     .concat((pr.alts || []).filter(a => a !== x.wph).map(a => ({ cmd: 'words.pron', args: { word, value: a }, label: a })));
 };
 // ======================================================================= the syllable a note shows (LO-RES's roll)
 W.label = (c, i) => { const L = W.labels(c).find(x => x.i === i || (!x.top && x.e === i)); return L ? L.txt : ''; };
 // the words a track sings, for a line of text (SOUND's button): its pattern's syllables joined
-W.summary = tr => { const q = tr.patterns[tr.cur] || tr.patterns[0]; if (!q || !q.notes.length) return ''; return W.lineText(q, W.onsets(q)); };
+W.summary = tr => { const q = tr.patterns[tr.cur || 0] || tr.patterns[0]; if (!q || !q.notes.length) return ''; return W.lineText(q, W.onsets(q)); };
 // what the page's drawing reads
 A.wordsParts = { W, clamp, localNote, own, sharedOf, LH, allChosen, SRC_SHORT };
 })();

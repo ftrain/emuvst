@@ -13,15 +13,17 @@
 'use strict';
 const Host = window.S88Host;
 const M = window.S88, V = window.S88V, U = V.U, vid = V.vid, C = window.S88C, K = window.S88K;
-const { B, box, save, edit, hash, thumbs, log, nextOf, ahead, music, rnd, boxGen, pick, num, text } = /** @type {any} */ (window.S88App).blocksParts; // (os/app/blocks.js)
+const { B, box, save, edit, hash, thumbs, log, nextOf, ahead, music, rnd, boxGen, pick, num, text } = window.S88App.blocksParts; // (os/app/blocks.js)
 
  // a box's wipe in
 
 // the music a box can have: your song, each of its scenes, the band's genres, silence
 
 // the box picked, shown on the picture while BLOCKS is up and off the air (kept while it is the same box)
-let shown = null, shownKey = '';
-B.preview = n => { const b = B.boxes()[n]; if (!b) return null; const k = n + JSON.stringify(b) + B.saysNow(b); if (k !== shownKey) { shownKey = k; shown = B.videoOf(b); grabFor = n; grabAt = 0; } return shown; };
+/** @type {VidVideo | null} */
+let shown = null;
+let shownKey = '';
+B.preview = (/** @type {number} */ n) => { const b = B.boxes()[n]; if (!b) return null; const k = n + JSON.stringify(b) + B.saysNow(b); if (k !== shownKey) { shownKey = k; shown = B.videoOf(b); grabFor = n; grabAt = 0; } return shown; };
  let grabFor = -1, grabAt = 0;
 B.grab = () => {
   if (grabFor < 0 || !vid.ready()) return;
@@ -32,14 +34,14 @@ B.grab = () => {
 
  // what the chip's crawl shows: {text, speed, bg, fg}, or null
  // music name + loop -> a promise of a band song
-const makeBand = (name, seed) => V.bandMake(name, seed).then(s => { s.name = (name + ' ' + seed).slice(0, 24); return s; });
-B.bandFor = (b, n, loop) => {
+const makeBand = (/** @type {string} */ name, /** @type {number} */ seed) => V.bandMake(name, seed).then((/** @type {Song} */ s) => { s.name = (name + ' ' + seed).slice(0, 24); return s; });
+B.bandFor = (/** @type {{ music: string }} */ b, /** @type {number} */ n, /** @type {number} */ loop) => {
   const genre = b.music.replace(/^BAND: /, ''), key = n + ':' + loop;
-  if (!ahead.has(key)) { const p = makeBand(genre, 1 + hash(n + 1, loop + 1) % 9999); p.catch(() => {}); ahead.set(key, p); if (ahead.size > 4) ahead.delete(ahead.keys().next().value); }
-  return ahead.get(key);
+  if (!ahead.has(key)) { const p = makeBand(genre, 1 + hash(n + 1, loop + 1) % 9999); p.catch(() => {}); ahead.set(key, p); if (ahead.size > 4) ahead.delete(/** @type {string} */ (ahead.keys().next().value)); }
+  return /** @type {Promise<Song>} */ (ahead.get(key)); // (made above)
 };
 // box n on the air from `now` (the screen's clock in ms)
-const show = async (n, loop, now) => {
+const show = async (/** @type {number} */ n, /** @type {number} */ loop, /** @type {number} */ now) => {
   const st = B.st(), b = B.boxes()[n]; if (!b) return;
   grabFor = n; grabAt = -40; // (its tile's picture taken once its wipe in is done)
   st.prev = st.at; st.at = n; st.loop = loop; st.t0 = now; st.until = now + Host.clamp(b.secs | 0, B.SECS[0], B.SECS[1]) * 1000;
@@ -49,11 +51,11 @@ const show = async (n, loop, now) => {
   const nx = nextOf(n, loop); if (nx && /^BAND: /.test(B.boxes()[nx.i].music)) B.bandFor(B.boxes()[nx.i], nx.i, nx.loop);
   st.making = 1;
   try { await music(b, n, loop); st.fails = 0; if (b.len && b.len !== 'SECONDS' && st.on && st.at === n) st.until = now + B.msOf(b, M.song); }
-  catch (e) { st.fails++; log('(BOX ' + (n + 1) + "'S MUSIC PASSED OVER: " + String(e && e.message || e).slice(0, 50) + ')'); }
+  catch (e) { st.fails++; log('(BOX ' + (n + 1) + "'S MUSIC PASSED OVER: " + String(e && /** @type {{ message?: string }} */ (e).message || e).slice(0, 50) + ')'); }
   finally { st.making = 0; }
 };
 // every frame of the screen: the box's picture (its wipe in, its clock), and on to the next when its time is up
-B.step = now => {
+B.step = (/** @type {number} */ now) => {
   const st = B.st(); if (!st.on) return false;
   const l = B.boxes(), b = l[st.at];
   if (b) { const prev = l[st.prev], p = (now - st.t0) / B.WIPE_MS; vid.override = B.videoOf(b, prev && st.prev !== st.at && b.wipe >= 0 ? prev : null, p); }
@@ -63,7 +65,7 @@ B.step = now => {
   st.pending = show(nx.i, nx.loop, now);
   return true;
 };
-B.start = now => {
+B.start = (/** @type {number} */ now) => {
   const st = B.st(); if (st.on) return;
   const l = B.boxes(); if (!l.some(b => !b.skip)) { Host.say('Every box is skipped: nothing to put on the air'); return; }
   st.kept = M.songJSON ? M.songJSON() : JSON.stringify(M.song); st.keptSong = null;
@@ -75,6 +77,7 @@ B.start = now => {
 };
 
 // BLOCKS' commands are the core's (os/app/blocks.js); ON THE AIR stays here: it puts the chip on the air
+/** @type {CommandSpec[]} */
 const DEFS = [
   { id: 'vid.blocksAir', args: {}, label: 'ON AIR', icon: 'power', tip: 'Play the boxes in order, in a loop. Your song comes back after', on: () => B.on(), gen: () => ({}),
     run: () => { if (B.on()) B.stop(); else B.start(K.now()); } },

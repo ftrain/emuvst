@@ -286,6 +286,9 @@ interface S88Model {
   lfoShapeAt(shape: number, p: number, L?: Partial<Lfo> | null): number;
   lfoPicture(L: Partial<Lfo> & { shape: number }, cycles: number, pts: number): number[];
 
+  /** the band composer (ui/stellate.js; band.d.ts), once it has loaded */
+  band?: BandApi;
+
   /** internals the sound engine shares */
   _internal: {
     W_NOISE: number; W_METAL: number; W_TABLE: number; SYNC_BEATS: number[]; LFO_DIV_BEATS: number[]; DIV_STEPS: number[]; ECHO_BEATS: number[];
@@ -297,3 +300,7 @@ interface S88Model {
     route(o?: Init): Route;
   };
 }
+
+// the model's globals (ui/model.js)
+declare var S88: S88Model;
+declare var S88Boot: BootLog;

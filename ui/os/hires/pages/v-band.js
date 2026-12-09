@@ -12,14 +12,15 @@
 'use strict';
 const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, Doc = window.S88Doc;
-const { ROLES, AMOUNTS, bandOf, aboutOf, select, amount, LENGTHS, bandMembers, bandLength, lastStep, COLS, yearOf, yearText, era, shownOf, names } = /** @type {any} */ (window.S88App).bandParts; // (os/app/band.js)
-const { GS, genres, genreRec, famCol } = /** @type {any} */ (window.S88App).genreParts; // (os/app/genres.js)
+const { ROLES, AMOUNTS, bandOf, aboutOf, select, amount, LENGTHS, bandMembers, bandLength, lastStep, COLS, yearOf, yearText, era, shownOf, names } = window.S88App.bandParts; // (os/app/band.js)
+const { GS, genres, genreRec, famCol } = window.S88App.genreParts; // (os/app/genres.js)
 V.add({ key: 'band', name: 'COMPOSE', icon: 'pBand', tip: 'Make a song from a genre, or mix a genre into this one', draw });
 
 // a song made: COMPOSE steps aside for ARRANGE: the core's goes there (os/app/band.js); the screen adds LO-RES's tab
 { const go = V.toArrange; window.S88App.toArrange = () => { go(); if (V.lo && U.lo && U.lo.on && V.lo.goTab) V.lo.goTab('arrange'); }; }
 
 // ======================================================================= the page
+/** @param {Rect} r */
 function draw(r) {
   const list = genres(), band = L.band();
   if (!U.band.genre && list.length) select((M.song.band && M.song.band.genre) || list[0].name);
@@ -33,8 +34,10 @@ function draw(r) {
   genreList(shownOf(list), mx, my, mw, mh);
   panel(c.x + c.w - 6 - pw, c.y, pw, mh);
 }
+/** @param {GenreRow[]} list @param {number} x @param {number} y @param {number} w @param {number} h */
 function genreList(list, x, y, w, h) {
-  const B = U.band, col = COLS.find(k => k[0] === B.sort) || COLS[3], key = col[1], dir = B.desc ? -1 : 1, rows = [];
+  const B = U.band, col = COLS.find(k => k[0] === B.sort) || COLS[3], key = col[1], dir = B.desc ? -1 : 1;
+  /** @type {{ fam?: string, g?: GenreRow, depth?: number }[]} */ const rows = [];
   if (col[0] === 'FAMILY') {
     for (const f of GS.famList) {
       const fam = list.filter(g => g.family === f);
@@ -42,18 +45,18 @@ function genreList(list, x, y, w, h) {
       rows.push({ fam: f });
       const names = new Set(fam.map(g => g.name));
       const roots = fam.filter(g => !g.parent || !names.has(String(g.parent).toUpperCase()));
-      const add = (g, depth) => { rows.push({ g, depth }); fam.filter(k => String(k.parent || '').toUpperCase() === g.name).forEach(k => add(k, depth + 1)); };
+      const add = (/** @type {GenreRow} */ g, /** @type {number} */ depth) => { rows.push({ g, depth }); fam.filter(k => String(k.parent || '').toUpperCase() === g.name).forEach(k => add(k, depth + 1)); };
       roots.forEach(g => add(g, 0));
     }
     if (dir < 0) rows.reverse();
   } else {
-    const val = g => key === 'year' ? yearOf(g) : g[key];
+    const val = (/** @type {GenreRow} */ g) => key === 'year' ? yearOf(g) : g[key];
     const sorted = list.slice().sort((a, b) => { const va = val(a), vb = val(b); if (va == null && vb == null) return a.name < b.name ? -1 : 1; if (va == null) return 1; if (vb == null) return -1; return (va < vb ? -1 : va > vb ? 1 : a.name < b.name ? -1 : 1) * dir; });
-    let last = null;
+    /** @type {string | null} */ let last = null;
     for (const g of sorted) { if (key === 'year') { const e = era(yearOf(g)); if (e !== last) { rows.push({ fam: e }); last = e; } } rows.push({ g, depth: 0 }); }
   }
   // the header: a button a column, the sorted one with a pixel arrow
-  const cx = []; let xx = x; for (const k of COLS) { const cw = Math.floor((w - 14) * k[2]); cx.push([xx, cw]); xx += cw; }
+  /** @type {[number, number][]} */ const cx = []; let xx = x; for (const k of COLS) { const cw = Math.floor((w - 14) * k[2]); cx.push([xx, cw]); xx += cw; }
   COLS.forEach((k, i) => {
     const [hx, hw] = cx[i], on = col === k;
     K.button('bd.sort' + i, hx, y, hw - 2, 16, { cmd: 'band.sort', args: { col: k[0] }, label: k[0], font: 'small', col: 'select', on });
@@ -65,19 +68,20 @@ function genreList(list, x, y, w, h) {
   if (!rows.length) K.label('bd.none', x + 8, y + 32, w - 16, 'NO GENRE HAS "' + String(U.band.q || '').toUpperCase().trim() + '" IN IT', 'g5', 'small');
   K.list('bd.list', x, y + 19, w, h - 19, { n: rows.length, rowH: 18, sel: selRow, cmd: 'band.pick', cmds: ['band.pick', 'band.play'],
     draw: (i, lx, yy, ww, hh, hv, sel) => { const rw = rows[i]; if (rw.fam) { G.fill(lx, yy, ww, hh, 'g3'); K.label('bd.lf' + i, lx + 8, yy + hh / 2, ww - 16, rw.fam, 'white', 'small'); return; }
-      const g = rw.g, ink = sel ? 'white' : 'ink', dim = sel ? 'white' : 'g5';
-      G.fill(lx + 4 + rw.depth * 14, yy + 6, 6, 6, famCol(g.family)); if (rw.depth) G.fill(lx + rw.depth * 14, yy + 9, 6, 1, 'g6');
-      K.elide('bd.lg' + i, lx + 14 + rw.depth * 14, yy + hh / 2, cx[0][1] - 20 - rw.depth * 14, g.name, ink);
+      const gr = /** @type {{ g: GenreRow, depth: number }} */ (rw), g = gr.g, ink = sel ? 'white' : 'ink', dim = sel ? 'white' : 'g5';
+      G.fill(lx + 4 + gr.depth * 14, yy + 6, 6, 6, famCol(g.family)); if (gr.depth) G.fill(lx + gr.depth * 14, yy + 9, 6, 1, 'g6');
+      K.elide('bd.lg' + i, lx + 14 + gr.depth * 14, yy + hh / 2, cx[0][1] - 20 - gr.depth * 14, g.name, ink);
       K.elide('bd.ly' + i, cx[1][0] + 2, yy + hh / 2, cx[1][1] - 4, yearText(g), dim, 'small');
       K.elide('bd.lp' + i, cx[2][0] + 2, yy + hh / 2, cx[2][1] - 4, String(g.place || '·').toUpperCase(), dim, 'small');
       K.elide('bd.lfm' + i, cx[3][0] + 2, yy + hh / 2, cx[3][1] - 4, g.family || '', dim, 'small');
       K.elide('bd.lb' + i, cx[4][0] + 2, yy + hh / 2, cx[4][1] - 4, String(g.bpm || ''), dim, 'small');
       K.elide('bd.lm' + i, cx[5][0] + 2, yy + hh / 2, cx[5][1] - 4, g.mode || '', dim, 'small'); },
     click: i => { if (rows[i].g) C.exec('band.pick', { name: rows[i].g.name }); }, dbl: i => { if (rows[i].g) C.exec('band.play', { name: rows[i].g.name }); },
-    tip: i => rows[i].g ? rows[i].g.name + (yearOf(rows[i].g) != null ? ', ' + yearText(rows[i].g) : '') + (rows[i].g.place ? ', ' + rows[i].g.place : '') + ': click picks, double-click plays a song' : rows[i].fam });
+    tip: i => rows[i].g ? rows[i].g.name + (yearOf(rows[i].g) != null ? ', ' + yearText(rows[i].g) : '') + (rows[i].g.place ? ', ' + rows[i].g.place : '') + ': click picks, double-click plays a song' : /** @type {string} */ (rows[i].fam) });
 }
 
 // ======================================================================= the genre, NEW SONG, MIX IN, UNDO
+/** @param {number} x @param {number} y @param {number} w @param {number} h */
 function panel(x, y, w, h) {
   const name = U.band.genre, rec = name ? genreRec(name) : null, g = name ? GS.byName.get(name) : null;
   const r = K.panel(x, y, w, h, name || 'PICK A GENRE', { col: g ? famCol(g.family) + (G.C[famCol(g.family) + 'd'] ? 'd' : '') : 'g3', icon: 'star' });

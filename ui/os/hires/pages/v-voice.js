@@ -11,6 +11,7 @@ const clamp = Host.clamp;
 const { sp, ENG_SHORT, GLOTTIS, isPath, SQ, VELUM_AT } = window.S88App.voiceParts; // (os/app/voice.js)
 
  // the nose leaves the tract at the velum, at the back of the mouth
+/** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {{ label?: boolean }} [o] */
 V.tractView = (id, x, y, w, h, o = {}) => {
   G.well(x, y, w, h, 'well');
   const area = V.tractNow(), line = V.tractLine(), sp = M.speechNow || {};
@@ -18,10 +19,11 @@ V.tractView = (id, x, y, w, h, o = {}) => {
   // down; the whole fitted and centred, room left under it for the phoneme
   const R = 2.4, bw = 11 + R + 0.8, bh = 13 + R + 0.6;
   const u = Math.min((w - 12) / bw, (h - 22) / bh), ox = x + (w - bw * u) / 2 + R * u, oy = y + 6 + (3 + R) * u;
+  /** @param {{ x: number, y: number, nx: number, ny: number }} q @param {number} off @returns {[number, number]} */
   const P = (q, off) => [ox + (q.x + q.nx * off) * u, oy + (q.y + q.ny * off) * u];
-  const d = a => Math.min(2 * R - 0.2, Math.max(0, 1.1 * Math.sqrt(Math.max(0, a)))); // the opening (units) from the area (cm2)
+  const d = (/** @type {number} */ a) => Math.min(2 * R - 0.2, Math.max(0, 1.1 * Math.sqrt(Math.max(0, a)))); // the opening (units) from the area (cm2)
   // the air in the tract: between the fixed wall (+R) and the moving one (+R - opening)
-  const wall = line.map(q => P(q, R)), floor = line.map((q, j) => P(q, R - d(area[j])));
+  const wall = line.map((/** @type {{ x: number, y: number, nx: number, ny: number }} */ q) => P(q, R)), floor = line.map((/** @type {{ x: number, y: number, nx: number, ny: number }} */ q, /** @type {number} */ j) => P(q, R - d(area[j])));
   G.fillPoly(wall.concat(floor.slice().reverse()), 'wellLine2');
   // the nose: up from the velum, open as far as the velum is (0 to 2 cm2), to the nostrils
   const vel = Math.max(0, Math.min(1, (+sp.velum || 0) / 1.2)), v0 = P(line[VELUM_AT], R);
@@ -41,14 +43,16 @@ V.tractView = (id, x, y, w, h, o = {}) => {
 };
 
 // the square drawn in (x, y, s): its grid, the vowels, the point, the path; clicks set the point (or, aiming, add to the path)
+/** @param {string} id @param {number} x @param {number} y @param {number} s @param {{ legs?: boolean }} [o] */
 V.vowelSquare = (id, x, y, s, o = {}) => {
   const op = V.patch().ops.find(q => q.type === 'VOICE'); if (!op) return;
-  const px = v => x + 4 + v / 127 * (s - 8), py = v => y + s - 4 - v / 127 * (s - 8);
+  const px = (/** @type {number} */ v) => x + 4 + v / 127 * (s - 8), py = (/** @type {number} */ v) => y + s - 4 - v / 127 * (s - 8);
   G.well(x, y, s, s, 'well');
   for (let i = 1; i < 4; ++i) { G.fill(x + i * s / 4, y + 2, 1, s - 4, 'wellLine2'); G.fill(x + 2, y + i * s / 4, s - 4, 1, 'wellLine2'); }
   // each vowel's name right of its dot; where that would cover a name already drawn (IH and E, close in a small
   // square), left of it, then above, then below
-  const placed = [], clash = (r) => placed.some(q => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h);
+  /** @type {Rect[]} */
+  const placed = [], clash = (/** @type {Rect} */ r) => placed.some(q => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h);
   for (const v of V.VOWEL_SQUARE) {
     const dx = px(v.x), dy = py(v.y), tw = G.tw(v.k, 'small'), dot = { x: dx - 1, y: dy - 1, w: 3, h: 3 };
     G.fill(dot.x, dot.y, 3, 3, 'wellText'); placed.push(dot);
@@ -59,25 +63,27 @@ V.vowelSquare = (id, x, y, s, o = {}) => {
   }
   const m = isPath(op.morph) && op.morph.stages.length ? op.morph : null;
   if (m) {
-    let ax = px(m.from && typeof m.from === 'object' ? m.from.x : op.pos || 0), ay = py(m.from && typeof m.from === 'object' ? m.from.y : op.posY || 0);
+    const mf = /** @type {number | { x: number, y: number }} */ (m.from); // (a path's start is a point)
+    let ax = px(mf && typeof mf === 'object' ? mf.x : op.pos || 0), ay = py(mf && typeof mf === 'object' ? mf.y : op.posY || 0);
     m.stages.forEach((st, k) => { const bx = px(st.x || 0), by = py(st.y || 0); G.alpha(m.on ? 0.9 : 0.4); G.line(ax, ay, bx, by, 'amberDk', 1); G.alpha(1); G.ring(bx, by, 3, 'amberDk', 1);
       if (o.legs !== false) { const lx = (ax + bx) / 2, ly = (ay + by) / 2, t = K.ms(st.time || 400), tw = G.tw(t, 'small') + 4;
         G.fill(lx - 1, ly - 6, tw, 11, 'well'); K.label(id + '.leg' + k, lx + 1, ly, tw, t, 'amber', 'small');
         K.region(lx - 1, ly - 6, tw, 11, { id: id + '.legr' + k, float: true, cursor: 'ew', cmd: 'voice.leg', tip: 'Leg ' + (k + 1) + ': ' + t + '. Drag across to change it',
-          move: (mx, my, dx) => { const dd = K.drag; dd.acc += dx; const steps = Math.trunc(dd.acc / 4); if (!steps) return; dd.acc -= steps * 4; C.exec('voice.leg', { k, steps }, { merge: 'drag:' + dd.t0 }); } }); }
+          move: (mx, my, dx) => { const dd = /** @type {KitDrag} */ (K.drag); dd.acc += dx; const steps = Math.trunc(dd.acc / 4); if (!steps) return; dd.acc -= steps * 4; C.exec('voice.leg', { k, steps }, { merge: 'drag:' + dd.t0 }); } }); }
       ax = bx; ay = by; });
   }
   const on = (op.vsq || 0) > 0;
   if (on || op.pos || op.posY) G.disc(px(op.pos || 0), py(op.posY || 0), 5, on ? 'amber' : 'g8');
   if (on || op.pos || op.posY) G.ring(px(op.pos || 0), py(op.posY || 0), 8, on ? 'amber' : 'g8', 1);
-  const at = (mx, my) => ({ x: clamp(Math.round((mx - x - 4) / (s - 8) * 127), 0, 127), y: clamp(Math.round((y + s - 4 - my) / (s - 8) * 127), 0, 127) });
+  const at = (/** @type {number} */ mx, /** @type {number} */ my) => ({ x: clamp(Math.round((mx - x - 4) / (s - 8) * 127), 0, 127), y: clamp(Math.round((y + s - 4 - my) / (s - 8) * 127), 0, 127) });
   K.region(x, y, s, s, { id, cursor: SQ.aim ? 'bullseye' : 'finger', cmd: SQ.aim ? 'voice.aimPoint' : 'voice.square', cmds: ['voice.square', 'voice.aimPoint'],
     tip: SQ.aim ? 'Click to add a point to the path' : 'The vowels as the throat shapes them. Click or drag to sing toward one',
     down: (mx, my) => { const p = at(mx, my); C.exec(SQ.aim ? 'voice.aimPoint' : 'voice.square', p); },
-    move: (mx, my) => { if (!SQ.aim) C.exec('voice.square', at(mx, my), { merge: 'drag:' + K.drag.t0 }); } });
+    move: (mx, my) => { if (!SQ.aim) C.exec('voice.square', at(mx, my), { merge: 'drag:' + /** @type {KitDrag} */ (K.drag).t0 }); } });
 };
 
  // (the track it was expanded on)
+/** @param {Operator} op @param {number} k @param {number} x @param {number} y @param {number} w @param {number} h */
 V.voicePanel = (op, k, x, y, w, h) => {
   // (the words are NOTES's: what this track sings, and SAY IT)
   const words = V.W ? V.W.summary(V.tr()) : '';
@@ -89,12 +95,15 @@ V.voicePanel = (op, k, x, y, w, h) => {
   K.field('vc.fine', x + w - 194, y + 1, 98, 18, Object.assign(C.bind('voice.fine'), { label: 'FINE', lw: 52 }));
   const w1 = Math.floor(w * 0.27), w3 = Math.min(Math.floor(w * 0.24), sh + 10), w2 = w - w1 - w3 - 16;
   const x1 = x, x2 = x1 + w1 + 8, x3 = x2 + w2 + 8;
-  const F = (id, cmd, cx, cy, cw, lw) => K.field(id, cx, cy, cw, 18, Object.assign(C.bind(cmd), { label: C.bind(cmd).label, lw: lw || 70 }));
+  /** @param {string} id @param {string} cmd @param {number} cx @param {number} cy @param {number} cw @param {number} [lw] */
+  const F = (id, cmd, cx, cy, cw, lw) => K.field(id, cx, cy, cw, 18, Object.assign(C.bind(cmd), { label: /** @type {string | undefined} */ (C.bind(cmd).label), lw: lw || 70 }));
+  /** @type {Record<string, (v: number) => string>} */
   const SHORT = { 'voice.type': v => ['BASS', 'TEN', 'ALTO', 'SOP', 'ROBOT', 'WHSP', 'CHILD', 'OLD M', 'OLD W', 'GLCTS', 'CHIP', 'DIVA', 'MONK'][v] || '', 'voice.glottis': v => GLOTTIS[v] || '', 'voice.engine': v => ['KLT', 'TUBE', 'FOF', 'CUBE'][v] || '', 'voice.harmony': v => (D.HARMONY[v] || '').slice(0, 4) };
-  const P = (id, cmd, cx, cy, cw, lw) => K.pick(id, cx, cy, cw, 18, Object.assign(C.bind(cmd), { label: C.bind(cmd).label, lw: lw || 70, short: SHORT[cmd] }));
+  /** @param {string} id @param {string} cmd @param {number} cx @param {number} cy @param {number} cw @param {number} [lw] */
+  const P = (id, cmd, cx, cy, cw, lw) => K.pick(id, cx, cy, cw, 18, Object.assign(C.bind(cmd), { label: /** @type {string | undefined} */ (C.bind(cmd).label), lw: lw || 70, short: SHORT[cmd] }));
   // ---- THE CHOIR: the singers (each its engine), how they sing together
   const cr = K.panel(x1, sy, w1, sh, 'THE CHOIR', { col: 'g3', icon: 'oVOICE' });
-  const n = op.choir || 1, eng = s => { const e = (op.seng || [])[s]; return e != null && e >= 0 ? e : op.engine | 0; };
+  const n = op.choir || 1, eng = (/** @type {number} */ s) => { const e = (op.seng || [])[s]; return e != null && e >= 0 ? e : op.engine | 0; };
   const hs = Math.floor(cr.w / 4);
   for (let s = 0; s < 4; ++s) {
     const hx = cr.x + s * hs, hy = cr.y + 2, lit = s < n;
@@ -103,9 +112,9 @@ V.voicePanel = (op, k, x, y, w, h) => {
     if (lit) K.pick('vc.seng' + s, hx + 26, hy + 3, Math.min(34, hs - 30), 18, { cmd: 'voice.singerEngine', args: { s }, opts: ENG_SHORT, get: () => eng(s), set: v => C.exec('voice.singerEngine', { s, value: v }), tip: C.tipOf('voice.singerEngine', { s }), short: v => ENG_SHORT[v] });
   }
   const fit = Math.max(1, Math.min(7, Math.floor((cr.h - 30 + 4) / 22))); // (a drum pad's card is shorter: the last rows go)
-  const g = K.grid(cr.x, cr.y + 30, cr.w, 22 * 7, 2, 7, 6), at = (i, j) => g(i, j);
-  const F0 = F, P0 = P, rowOf = cy => Math.round((cy - (cr.y + 30)) / 22);
-  { const Fx = (id, cmd, cx, cy, cw, lw) => { if (rowOf(cy) < fit) F0(id, cmd, cx, cy, cw, lw); }; const Px = (id, cmd, cx, cy, cw, lw) => { if (rowOf(cy) < fit) P0(id, cmd, cx, cy, cw, lw); };
+  const g = K.grid(cr.x, cr.y + 30, cr.w, 22 * 7, 2, 7, 6), at = (/** @type {number} */ i, /** @type {number} */ j) => g(i, j);
+  const F0 = F, P0 = P, rowOf = (/** @type {number} */ cy) => Math.round((cy - (cr.y + 30)) / 22);
+  { const Fx = /** @type {(id: string, cmd: string, cx: number, cy: number, cw: number, lw?: number) => void} */ ((id, cmd, cx, cy, cw, lw) => { if (rowOf(cy) < fit) F0(id, cmd, cx, cy, cw, lw); }); const Px = /** @type {(id: string, cmd: string, cx: number, cy: number, cw: number, lw?: number) => void} */ ((id, cmd, cx, cy, cw, lw) => { if (rowOf(cy) < fit) P0(id, cmd, cx, cy, cw, lw); });
   const F = Fx, P = Px;
   F('vc.choir', 'voice.singers', at(0, 0).x, at(0, 0).y, at(0, 0).w, 58); P('vc.harm', 'voice.harmony', at(1, 0).x, at(1, 0).y, at(1, 0).w, 36);
   P('vc.eng', 'voice.engine', at(0, 1).x, at(0, 1).y, at(0, 1).w, 48); F('vc.just', 'voice.just', at(1, 1).x, at(1, 1).y, at(1, 1).w, 58);

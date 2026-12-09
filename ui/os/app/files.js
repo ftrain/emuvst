@@ -13,36 +13,45 @@ const Doc = window.S88Doc;
 const clamp = Host.clamp;
 const A = window.S88App;
 // the tabs, by U.files.tab (0, the old NEW SONG tab, is the disk box too: its first disk is the empty song)
+/** @type {(FilesTab | null)[]} */
 const TABS = [null, { label: 'DISK BOX', icon: 'open', tip: 'Start a song, open one you saved or a demo' }, { label: 'PRESETS', icon: 'star', tip: 'Browse and load presets' }, { label: 'INIT', icon: 'init', tip: 'Init any part of the song' }];
+// a tab, by its number (when says it is one)
+const tabAt = (/** @type {number} */ v) => /** @type {FilesTab} */ (TABS[v]);
 const tabOf = () => U.files.tab === 2 || U.files.tab === 3 ? U.files.tab : 1;
 // the kinds of preset: [key, name, icon]
+/** @type {[string, string, string][]} */
 const KINDS = [['patches', 'SOUNDS', 'pSound'], ['kits', 'KITS', 'mDRUMS'], ['fx', 'EFFECTS', 'pMix'], ['inserts', 'INSERTS', 'link'], ['mangles', 'MANGLES', 'pMangle'], ['grooves', 'GROOVES', 'pPattern']];
+/** @type {Record<string, string | null>} */
 const FOR = { patches: null, kits: 'kit', fx: 'fx', inserts: 'insert', mangles: 'mangles', grooves: 'grooves' };
+/** @type {Map<string, HTMLImageElement>} */
 const images = new Map();
-const rnd = (r, n) => Math.floor(r() * n);
+const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
 // a demo's facts for its disk (its genre, read from the song once; the index has its tempo)
+/** @type {Map<string | undefined, DiskFacts>} */
 const demoFacts = new Map();
+/** @param {DiskItem} it @returns {DiskFacts} */
 function factsOf(it) {
   if (it.kind !== 'demo') return { bpm: 120 };
-  if (!demoFacts.has(it.file)) { demoFacts.set(it.file, { bpm: it.bpm }); L.fetchJSON('songs/' + it.file).then(j => { if (j) { const g = j.band && ((j.band.moreLike && j.band.moreLike.to) || j.band.genre) || ''; demoFacts.set(it.file, { bpm: j.bpm || it.bpm, genre: g, family: g ? P.familyOf(g, M) : '' }); } }, () => {}); }
-  return demoFacts.get(it.file);
+  if (!demoFacts.has(it.file)) { demoFacts.set(it.file, { bpm: it.bpm }); L.fetchJSON('songs/' + it.file).then(v => { const j = /** @type {RawSong | null} */ (v); if (j) { const g = j.band && ((j.band.moreLike && j.band.moreLike.to) || j.band.genre) || ''; demoFacts.set(it.file, { bpm: j.bpm || it.bpm, genre: g, family: g ? P.familyOf(g, M) : '' }); } }, () => {}); }
+  return /** @type {DiskFacts} */ (demoFacts.get(it.file));
 }
 // every preset of a kind, the factory's and yours
-const allOf = kind => (L.loadPresets(kind) || []).map(p => Object.assign({ src: 'ROM' }, p)).concat((L.user[kind] || []).map(u => { try { return Object.assign({ src: 'USER', cat: 'USER' }, typeof u.json === 'string' ? JSON.parse(u.json) : u.json, { name: u.name }); } catch (e) { return null; } }).filter(Boolean));
-const catOf = p => p.cat || (p.mode != null ? D.MODE_NAME(p.mode) : p.modes ? p.modes.map(D.MODE_NAME).join('/') : 'OTHER');
+const allOf = (/** @type {string} */ kind) => (L.loadPresets(kind) || []).map(p => Object.assign({ src: 'ROM' }, p)).concat((L.user[kind] || []).map(u => { try { return Object.assign({ src: 'USER', cat: 'USER' }, typeof u.json === 'string' ? JSON.parse(u.json) : u.json, { name: u.name }); } catch (e) { return null; } }).filter(Boolean));
+const catOf = (/** @type {PresetRec} */ p) => p.cat || (p.mode != null ? D.MODE_NAME(p.mode) : p.modes ? p.modes.map(D.MODE_NAME).join('/') : 'OTHER');
 const shownPresets = () => { const all = allOf(U.files.kind); return all.filter(p => U.files.cat === 'ALL' || catOf(p) === U.files.cat); };
 // the disks, in their order: the empty song, yours (as the disk box lists them), the demos (the INIT template is the
 // empty song's disk already)
-const diskItems = () => [{ kind: 'new', name: 'EMPTY SONG', sub: 'NEW' }]
-  .concat((U.files.songs || []).map(s => ({ kind: 'saved', name: s.name, png: s.png, sub: s.modified ? new Date(s.modified).toISOString().slice(0, 10) : 'SAVED' })))
-  .concat(L.loadSongIndex().filter(t => t.kind !== 'template').map(t => ({ kind: 'demo', name: t.name, file: t.file, bpm: t.bpm, sub: 'DEMO' })));
+const diskItems = () => /** @type {DiskItem[]} */ ([{ kind: 'new', name: 'EMPTY SONG', sub: 'NEW' }])
+  .concat((U.files.songs || []).map(/** @returns {DiskItem} */ s => ({ kind: 'saved', name: s.name, png: s.png, sub: s.modified ? new Date(s.modified).toISOString().slice(0, 10) : 'SAVED' })))
+  .concat(L.loadSongIndex().filter(t => t.kind !== 'template').map(/** @returns {DiskItem} */ t => ({ kind: 'demo', name: t.name, file: t.file, bpm: t.bpm, sub: 'DEMO' })));
+/** @returns {FilesInit[]} */
 const INITS = () => {
   const s = M.song, t = U.track, tr = A.tr(), T = ['tracks', t];
   return [
     ['SONG', 'newdoc', 'Everything: an empty song', () => { A.setSong(A.INIT.song()); }],
     ['TRACK', 'mPOLY', 'This track: an INIT sound, one empty pattern, no mangles', () => { const n = A.INIT.track(t); n.name = tr.name; n.midiCh = tr.midiCh; return (s.sections || []).map((x, k) => Array.isArray(x.pc) && x.pc[t] > 0 ? O.set(['sections', k, 'pc', t], -1) : null).filter(Boolean) // (its programs go: no section changes to one)
       .concat(s.scenes.map((sc, k) => sc.pats && sc.pats[t] > 0 ? O.set(['scenes', k, 'pats', t], 0) : null).filter(Boolean), [O.set(T, n)]); }],
-    ['PATTERN', 'pPattern', 'This pattern: no notes, the lane cleared', () => window.S88Edits.clearPattern(s, t, tr.cur)],
+    ['PATTERN', 'pPattern', 'This pattern: no notes, the lane cleared', () => window.S88Edits.clearPattern(s, t, tr.cur || 0)],
     ['ALL PATTERNS', 'pPattern', 'Every pattern of this track: one empty pattern', () => s.scenes.map((sc, k) => sc.pats && sc.pats[t] > 0 ? O.set(['scenes', k, 'pats', t], 0) : null).filter(Boolean).concat([O.set(T.concat('cur'), 0), O.set(T.concat('patterns'), [A.INIT.pattern('A', 16)])])],
     ['SOUND', 'pSound', 'This track\'s sound (or the selected pad)', () => tr.mode === 3 ? [O.set(T.concat('kit', U.pad), Object.assign(D.initPatch(), { name: 'PAD ' + (U.pad + 1), note: 36 + U.pad }))] : [O.set(T.concat('patch'), D.initPatch())]],
     ['KIT', 'mDRUMS', 'Eight plain pads', () => [O.set(T.concat('kit'), A.INIT.kit())]],
@@ -56,7 +65,7 @@ const INITS = () => {
     ['TABLES', 'pTable', 'No drawn wavetables', () => [O.set(['tables'], [])]],
   ];
 };
-const replace = (label, make) => ({ title: 'NEW SONG', text: c => 'Replace ' + c.s.name + ' with ' + label + '? Save first if you want to keep it.', ok: 'REPLACE' });
+const replace = (/** @type {string} */ label, /** @type {unknown} */ make) => ({ title: 'NEW SONG', text: (/** @type {CommandCtx} */ c) => 'Replace ' + c.s.name + ' with ' + label + '? Save first if you want to keep it.', ok: 'REPLACE' });
 C.defs('files', [
   { id: 'song.init', args: {}, label: 'EMPTY SONG', short: 'EMPTY SONG', icon: 'newdoc', tip: 'Start an empty song at 120 BPM', confirm: replace('an empty song'), gen: () => ({}), run: () => { A.setSong(A.INIT.song()); Host.say('New song: ' + M.song.name); } },
   { id: 'disk.open', args: { file: 'str?', kind: 'str', name: 'str' }, label: 'OPEN A DISK', icon: 'open', tip: (c, a) => 'Open ' + a.name, when: (c, a) => !!a.name,
@@ -68,28 +77,32 @@ C.defs('files', [
       Host.say('Opened ' + M.song.name);
     } },
   { id: 'presets.kind', args: { v: 'int' }, label: 'PRESET KIND', short: (c, a) => KINDS[a.v][1], on: (c, a) => U.files.kind === KINDS[a.v][0], icon: (c, a) => KINDS[a.v][2], tip: (c, a) => 'Presets: ' + KINDS[a.v][1].toLowerCase(), gen: (c, r) => ({ v: rnd(r, KINDS.length) }), run: (c, a) => { U.files.kind = KINDS[a.v][0]; U.files.cat = 'ALL'; U.files.sel = -1; } },
-  { id: 'presets.cat', args: { cat: 'str' }, label: 'PRESET CATEGORY', icon: 'folder', tip: (c, a) => 'Show ' + a.cat, gen: (c, r) => { const cats = /** @type {any[]} */ (['ALL']).concat([...new Set(allOf(U.files.kind).map(catOf))]); return { cat: cats[rnd(r, cats.length)] }; }, run: (c, a) => { U.files.cat = a.cat; U.files.sel = -1; } },
+  { id: 'presets.cat', args: { cat: 'str' }, label: 'PRESET CATEGORY', icon: 'folder', tip: (c, a) => 'Show ' + a.cat, gen: (c, r) => { const cats = /** @type {string[]} */ (['ALL']).concat([...new Set(allOf(U.files.kind).map(catOf))]); return { cat: cats[rnd(r, cats.length)] }; }, run: (c, a) => { U.files.cat = a.cat; U.files.sel = -1; } },
   { id: 'presets.pick', args: { i: 'int' }, label: 'LOOK AT A PRESET', icon: 'star', tip: 'Select a preset', gen: (c, r) => { const n = shownPresets().length; return n ? { i: rnd(r, n) } : null; }, run: (c, a) => { U.files.sel = a.i; } },
   { id: 'preset.delete', args: { kind: 'str', name: 'str' }, label: 'DELETE A PRESET', icon: 'trash', tip: (c, a) => 'Delete your preset ' + a.name, when: (c, a) => !!a.name, needs: () => KINDS.some(([k]) => (L.user[k] || []).length) ? null : ['sound.keep', { value: 'MINE' }], confirm: { title: 'DELETE PRESET', text: (c, a) => 'Delete ' + a.name + '?', ok: 'DELETE' },
     gen: (c, r) => { const all = KINDS.flatMap(([k]) => (L.user[k] || []).map(u => ({ kind: k, name: u.name }))); return all.length ? all[rnd(r, all.length)] : null; }, run: (c, a) => L.api('deletePreset', a.kind, a.name).then(() => L.refreshUser(a.kind)) },
   { id: 'init.part', args: { i: 'int' }, label: (c, a) => 'INIT ' + ((INITS()[a.i] || [])[0] || ''), icon: (c, a) => (INITS()[a.i] || [])[1] || 'init', tip: (c, a) => (INITS()[a.i] || [])[2] || '', when: (c, a) => !!INITS()[a.i],
     confirm: { title: (c, a) => 'INIT ' + INITS()[a.i][0], text: (c, a) => INITS()[a.i][2] + '.', ok: 'INIT' }, gen: (c, r) => ({ i: rnd(r, 14) }),
     run: (c, a) => { const [label, , , act] = INITS()[a.i]; const ops = act(); Host.say('Init ' + label); return ops; } },
-  { id: 'files.tab', args: { v: 'int' }, label: 'FILES TAB', noIcon: 'its own icon', short: (c, a) => TABS[a.v].label, icon: (c, a) => TABS[a.v].icon, on: (c, a) => tabOf() === a.v, when: (c, a) => !!TABS[a.v], tip: (c, a) => TABS[a.v].tip, gen: (c, r) => ({ v: 1 + rnd(r, 3) }), run: (c, a) => { U.files.tab = a.v; if (a.v === 1) A.filesRefresh(); } },
+  { id: 'files.tab', args: { v: 'int' }, label: 'FILES TAB', noIcon: 'its own icon', short: (c, a) => tabAt(a.v).label, icon: (c, a) => tabAt(a.v).icon, on: (c, a) => tabOf() === a.v, when: (c, a) => !!TABS[a.v], tip: (c, a) => tabAt(a.v).tip, gen: (c, r) => ({ v: 1 + rnd(r, 3) }), run: (c, a) => { U.files.tab = a.v; if (a.v === 1) A.filesRefresh(); } },
   { id: 'disk.delete', args: { name: 'str' }, label: 'THROW A DISK AWAY', icon: 'trash', tip: 'Throw this disk away', when: (c, a) => !!a.name, confirm: { title: (c, a) => 'DELETE ' + a.name, text: (c, a) => 'Delete the saved song ' + a.name + '?', ok: 'DELETE' },
     gen: (c, r) => { const it = (U.files.songs || []); const x = it[rnd(r, it.length)]; return x ? { name: x.name } : null; }, run: (c, a) => L.api('deleteSong', a.name).then(A.filesRefresh) },
 ]);
 // the shelves: a group a run of rows (the empty song and yours, then the demos), its name on its first shelf
+/** @param {DiskItem[]} items @param {number} cols */
 function shelves(items, cols) {
-  const groups = [['YOUR SONGS', items.filter(d => d.kind !== 'demo')], ['DEMOS', items.filter(d => d.kind === 'demo')]], rows = [];
+  /** @type {[string, DiskItem[]][]} */
+  const groups = [['YOUR SONGS', items.filter(d => d.kind !== 'demo')], ['DEMOS', items.filter(d => d.kind === 'demo')]];
+  /** @type {{ name: string, items: DiskItem[] }[]} */
+  const rows = [];
   groups.forEach(([name, list]) => { for (let i = 0; i < list.length; i += cols) rows.push({ name: i ? '' : name, items: list.slice(i, i + cols) }); });
   return rows;
 }
-const loadArgs = (kind, p) => Object.assign({ for: FOR[kind] || (A.drum() ? 'pad' : 'patch'), name: p.name }, kind === 'patches' && A.drum() ? { pad: U.pad } : {});
-function load(kind, p) { C.exec('preset.load', loadArgs(kind, p)); }
+const loadArgs = (/** @type {string} */ kind, /** @type {{ name: string }} */ p) => Object.assign({ for: FOR[kind] || (A.drum() ? 'pad' : 'patch'), name: p.name }, kind === 'patches' && A.drum() ? { pad: U.pad } : {});
+function load(/** @type {string} */ kind, /** @type {{ name: string }} */ p) { C.exec('preset.load', loadArgs(kind, p)); }
 // what the page's drawing reads
 // the songs on the disk, asked again (A.filesDirty: a save since)
-A.filesRefresh = () => { const F = U.files; if (F.loading) return; F.loading = true; L.api('listSongs').then(l => { F.songs = Array.isArray(l) ? l.map(x => ({ name: x.name, modified: x.modified, png: x.png })) : []; F.loading = false; A.filesDirty = false; }, () => { F.songs = []; F.loading = false; }); };
+A.filesRefresh = () => { const F = U.files; if (F.loading) return; F.loading = true; L.api('listSongs').then(l => { F.songs = Array.isArray(l) ? l.map((/** @type {SongEntry} */ x) => ({ name: x.name, modified: x.modified, png: x.png })) : []; F.loading = false; A.filesDirty = false; }, () => { F.songs = []; F.loading = false; }); };
 
 A.filesParts = { TABS, tabOf, KINDS, images, rnd, factsOf, allOf, catOf, shownPresets, diskItems, INITS, shelves, loadArgs, load };
 })();

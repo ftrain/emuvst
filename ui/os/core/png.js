@@ -10,10 +10,11 @@
 // (song.tables). Deflate is CompressionStream('deflate'). Defines window.S88PNG.
 (function () {
 'use strict';
-const P = window.S88PNG = /** @type {any} */ ({});
+const P = window.S88PNG = /** @type {S88PNGApi} */ ({});
 const te = new TextEncoder(), td = new TextDecoder();
 
 // ======================================================================= deflate, crc
+/** @param {Uint8Array} bytes @param {CompressionStream | DecompressionStream} stream */
 async function pipe(bytes, stream) {
   const s = new Blob([bytes]).stream().pipeThrough(stream);
   return new Uint8Array(await new Response(s).arrayBuffer());
@@ -22,21 +23,26 @@ P.deflate = b => pipe(b, new CompressionStream('deflate'));
 P.inflate = b => pipe(b, new DecompressionStream('deflate'));
 const CRC = new Uint32Array(256);
 for (let n = 0; n < 256; ++n) { let c = n; for (let k = 0; k < 8; ++k) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; }
+/** @param {Uint8Array} b */
 const crc32 = (b, c = 0xffffffff) => { for (let i = 0; i < b.length; ++i) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return c; };
+/** @param {number} v */
 const u32 = v => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
+/** @param {string} type @param {Uint8Array} data */
 function chunk(type, data) {
   const t = te.encode(type), out = new Uint8Array(12 + data.length);
   out.set(u32(data.length), 0); out.set(t, 4); out.set(data, 8);
   const c = (crc32(data, crc32(t)) ^ 0xffffffff) >>> 0; out.set(u32(c), 8 + data.length);
   return out;
 }
+/** @param {Uint8Array[]} parts */
 const cat = parts => { const n = parts.reduce((a, p) => a + p.length, 0), o = new Uint8Array(n); let k = 0; for (const p of parts) { o.set(p, k); k += p.length; } return o; };
-P.toB64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+P.toB64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, /** @type {number[]} */ (/** @type {unknown} */ (u.subarray(i, i + 0x8000)))); return btoa(s); }; // (apply takes any array-like)
 P.fromB64 = b => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; ++i) u[i] = s.charCodeAt(i); return u; };
 
 // ======================================================================= a tiny raster for the picture
 const PAL = ['000', '223', '445', 'bbc', '778', 'eed', '9bd', '127', 'f63', 'fb2', '9d4', '3cb', '5af', '87f', 'c6e', 'fff'];
 const TC = [8, 9, 10, 11, 12, 13, 14, 8];
+/** @type {Record<string, number[]>} */
 const FONT = { // 5 x 7, rows as 5-bit numbers
   A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30], E: [31, 16, 16, 30, 16, 16, 31], F: [31, 16, 16, 30, 16, 16, 16],
   G: [14, 17, 16, 23, 17, 17, 15], H: [17, 17, 17, 31, 17, 17, 17], I: [14, 4, 4, 4, 4, 4, 14], J: [7, 2, 2, 2, 2, 18, 12], K: [17, 18, 20, 24, 20, 18, 17], L: [16, 16, 16, 16, 16, 16, 31],
@@ -49,6 +55,7 @@ const FONT = { // 5 x 7, rows as 5-bit numbers
   ',': [0, 0, 0, 0, 12, 4, 8], '*': [0, 4, 21, 14, 21, 4, 0], b: [16, 16, 22, 25, 17, 17, 30], '…': [0, 0, 0, 0, 0, 0, 21],
 };
 // the few small letters the label prints (its address, https://stellate.app), drawn when a text keeps its case
+/** @type {Record<string, number[]>} */
 const LOWER = { a: [0, 0, 14, 1, 15, 17, 15], e: [0, 0, 14, 17, 31, 16, 14], h: [16, 16, 22, 25, 17, 17, 17], l: [12, 4, 4, 4, 4, 4, 14],
   p: [0, 0, 30, 17, 30, 16, 16], s: [0, 0, 15, 16, 14, 1, 30], t: [8, 8, 28, 8, 8, 9, 6] };
 P.URL = 'https://stellate.app';
@@ -71,14 +78,17 @@ P.familyOf = (genre, M) => { try { const B = M && M.band; const g = B && B.genre
 // facts: {genre, family, bpm}; returns {shell: index into P.SHELLS, band: palette index}. The family is asked first,
 // then the genre's own name (a whole word or name of it: ACID HOUSE is HOUSE)
 P.diskLook = f => {
+  /** @param {string | undefined} s @param {string} w */
   const has = (s, w) => (' ' + String(s || '').toUpperCase() + ' ').includes(' ' + w + ' ');
   let shell = 0;
   for (const s of [f.family, f.genre]) for (let k = 1; k < P.SHELLS.length && s && !shell; ++k) if (P.SHELLS[k][3].split(',').some(w => has(s, w))) shell = k;
-  const bpm = +f.bpm || 120, band = bpm < 90 ? 12 : bpm < 120 ? 10 : bpm < 140 ? 9 : 8;
+  const bpm = Number(f.bpm) || 120, band = bpm < 90 ? 12 : bpm < 120 ? 10 : bpm < 140 ? 9 : 8;
   return { shell, band };
 };
+/** @param {number} w @param {number} h @returns {Raster} */
 function raster(w, h) {
   const px = new Uint8Array(w * h);
+  /** @type {Raster} */
   const r = {
     w, h, px,
     rect: (x, y, rw, rh, c) => { x = Math.round(x); y = Math.round(y); rw = Math.round(rw); rh = Math.round(rh); for (let j = Math.max(0, y); j < Math.min(h, y + rh); ++j) px.fill(c, j * w + Math.max(0, x), j * w + Math.min(w, x + rw)); },
@@ -96,6 +106,7 @@ P.picture = (song, M, opts = {}) => {
   const genre = song.band && ((song.band.moreLike && song.band.moreLike.to) || song.band.genre) || '';
   const look = P.diskLook({ genre, family: genre ? P.familyOf(genre, M) : '', bpm: song.bpm });
   r.pal = PAL.slice(); r.pal[1] = P.SHELLS[look.shell][1]; r.pal[2] = P.SHELLS[look.shell][2];
+  /** @param {number} x @param {number} y @param {number} w @param {number} h @param {number} a @param {number} b */
   const dith = (x, y, w, h, a, b) => { for (let j = y; j < y + h; ++j) for (let i = x; i < x + w; ++i) if (i >= 0 && j >= 0 && i < W && j < H) r.px[j * W + i] = (i + j) & 1 ? a : b; };
   // the body: dark plastic, the cut corner top right, an edge catching the light
   rr(0, 0, W, H, 0); rr(2, 2, W - 4, H - 4, 1);
@@ -170,6 +181,7 @@ P.encode = async (r, extra, meta) => {
   return cat(parts);
 };
 P.chunks = png => {
+  /** @type {{ type: string, data: Uint8Array }[]} */
   const out = []; const dv = new DataView(png.buffer, png.byteOffset, png.byteLength);
   if (png[0] !== 137 || png[1] !== 80) return out;
   for (let o = 8; o + 12 <= png.length;) { const n = dv.getUint32(o), type = td.decode(png.subarray(o + 4, o + 8)); out.push({ type, data: png.subarray(o + 8, o + 8 + n) }); o += 12 + n; }
@@ -220,6 +232,7 @@ P.importSong = async png => {
 // a WAV file from 16-bit PCM, for handing an imported sample back to the engine
 P.wav = (pcm, rate) => {
   const n = pcm.length * 2, b = new Uint8Array(44 + n), dv = new DataView(b.buffer);
+  /** @param {number} o @param {string} t */
   const s = (o, t) => { for (let i = 0; i < t.length; ++i) b[o + i] = t.charCodeAt(i); };
   s(0, 'RIFF'); dv.setUint32(4, 36 + n, true); s(8, 'WAVE'); s(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
   dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); s(36, 'data'); dv.setUint32(40, n, true);

@@ -8,19 +8,23 @@ const U = window.S88State.U;
 const C = window.S88C;
 const Doc = window.S88Doc;
 const A = window.S88App;
-const { rnd, clamp, ROLES, FAM_COL, AMOUNTS, recCache, bandOf, aboutOf, select, amount, LENGTHS, bandMembers, bandLength, buildOpts, lastStep, COLS, yearOf, yearText, era, shownOf, names, line, tell, smartMixBuilt, serial, mixIn, undo, pickArgs } = /** @type {any} */ (window.S88App).bandParts;
+const { bandApi, rnd, clamp, ROLES, FAM_COL, AMOUNTS, recCache, bandOf, aboutOf, select, amount, LENGTHS, bandMembers, bandLength, buildOpts, lastStep, COLS, yearOf, yearText, era, shownOf, names, line, tell, smartMixBuilt, serial, mixIn, undo, pickArgs } = A.bandParts;
 // ======================================================================= the genres: from the band, or ui/genres.json
 // (the list's state: one object, so the page's drawing and the core's commands share it)
-const GS = { G0: /** @type {any} */ (null), famList: /** @type {string[]} */ ([]), famIdx: /** @type {Record<string, number>} */ ({}), byName: new Map(), fileGenres: /** @type {any} */ (null) };
-L.fetchJSON('genres.json').then(v => { const a = v && (Array.isArray(v) ? v : v.genres); if (Array.isArray(a) && a.length) { GS.fileGenres = a; GS.G0 = null; } });
+/** @type {GenreList} */
+const GS = { G0: null, famList: [], famIdx: {}, byName: new Map(), fileGenres: null };
+L.fetchJSON('genres.json').then(v => { const a = v && (Array.isArray(v) ? v : /** @type {{ genres?: GenreRow[] }} */ (v).genres); if (Array.isArray(a) && a.length) { GS.fileGenres = a; GS.G0 = null; } });
+/** @returns {GenreRow[]} */
 function genres() {
-  const band = L.band();
+  const band = bandApi();
+  /** @type {GenreRow[]} */
   let list = !band.stub ? band.genres() : (GS.fileGenres || band.genres());
   if (!list.length && GS.fileGenres) list = GS.fileGenres;
   if (GS.G0 && GS.G0.src === list && GS.G0.n === list.length && GS.G0.f === GS.fileGenres) return GS.G0.list;
   const file = new Map((GS.fileGenres || []).map(g => [String(g.name).toUpperCase(), g]));
   const out = list.map(g => {
-    const f = file.get(String(g.name).toUpperCase()) || {};
+    const f = /** @type {Partial<GenreRow>} */ (file.get(String(g.name).toUpperCase()) || {});
+    /** @type {GenreRow} */
     const rec = Object.assign({}, f, g);
     rec.family = String(g.family || f.family || g.plan || 'OTHER').toUpperCase();
     rec.name = String(g.name).toUpperCase();
@@ -32,28 +36,33 @@ function genres() {
   GS.G0 = { src: list, n: list.length, list: out, f: GS.fileGenres };
   return out;
 }
+/** @type {(name: string) => GenreRow | null} */
 const genreRec = name => {
-  if (recCache.has(name)) return recCache.get(name);
-  const band = L.band(); let r = null;
+  const had = recCache.get(name); if (had) return had;
+  const band = bandApi(); /** @type {GenreRow | null} */ let r = null;
   if (!band.stub) { try { r = band.genre(name); } catch (e) { r = null; } }
   r = r || GS.byName.get(name) || null; if (r) recCache.set(name, r); return r;
 };
-const famCol = f => FAM_COL[(GS.famIdx[f] || 0) % FAM_COL.length];
+const famCol = (/** @type {string} */ f) => FAM_COL[(GS.famIdx[f] || 0) % FAM_COL.length];
 // a whole new song for the genre at a seed (its own tracks and sounds, effects, tempo, scenes and chords)
+/** @param {string} name @param {number} seed @returns {Promise<Song>} */
 async function makeSong(name, seed) {
-  const band = L.band();
+  const band = bandApi();
   // a blank song of just the band (drums, bass, keys, lead) for the composer to fill: nothing of the old one stays
   const blank = A.INIT.song(); blank.tracks = [blank.tracks[0], blank.tracks[1], blank.tracks[2], blank.tracks[5]].map((t, i) => Object.assign(t, { name: ROLES[i], midiCh: i + 1 }));
   blank.scenes[0].pats = [0, 0, 0, 0];
   const fresh = window.S88Schema.toV2(window.S88Schema.migrate(blank));
+  /** @type {Song | null} */
   let out = band.stub ? null : await band.build(fresh, Object.assign({ genre: name, seed }, buildOpts()));
   if (!out) out = stubBuild(name, seed);
+  /** @type {Song} */
   let song = typeof out === 'string' ? JSON.parse(out) : out;
   song.band = Object.assign({}, song.band || {}, { genre: name, seed });
   return smartMixBuilt(song, name);
 }
 // NEW SONG: the genre's song at the seed replaces this one (one undo step) and plays from the top. o.play false: just
 // made (tools); o.arrange: then ARRANGE (a double-click)
+/** @param {string} name @param {{ play?: boolean, arrange?: boolean }} [o] */
 function newSong(name, o = {}) {
   return serial(async () => {
     const seed = U.band.seed;
@@ -64,14 +73,14 @@ function newSong(name, o = {}) {
       U.arrange.at = 0;
       if (o.play !== false) { if (M.flush) M.flush(); if (M.locate) M.locate({ bar: 0 }); A.transport('PLAY'); }
       if (o.arrange) A.toArrange();
-      tell(line('New ' + name + ' song, seed ' + seed + ': ', [M.song.bpm + ' BPM', (M.NOTE_NAMES[M.song.key] || '') + ' ' + M.song.scale, M.song.tracks.length + ' tracks']));
-    } catch (e) { tell("Couldn't make it: " + e.message); }
+      tell(line('New ' + name + ' song, seed ' + seed + ': ', [M.song.bpm + ' BPM', ((M.song.key != null && M.NOTE_NAMES[M.song.key]) || '') + ' ' + M.song.scale, M.song.tracks.length + ' tracks']));
+    } catch (e) { tell("Couldn't make it: " + /** @type {Error} */ (e).message); }
   });
 }
-A.bandBuild = name => newSong(name, { play: false });
-A.bandMake = (name, seed) => serial(() => makeSong(name, seed));
-A.band = { genres, shownOf, COLS, famCol, genreRec, select, ROLES, AMOUNTS, amount, aboutOf, bandOf, lastStep, LENGTHS, bandMembers, bandLength, yearText: g => yearText(g) };
-const known = n => !!n && !!genres().find(g => g.name === n);
+A.bandBuild = (/** @type {string} */ name) => newSong(name, { play: false });
+A.bandMake = (/** @type {string} */ name, /** @type {number} */ seed) => serial(() => makeSong(name, seed));
+A.band = { genres, shownOf, COLS, famCol, genreRec, select, ROLES, AMOUNTS, amount, aboutOf, bandOf, lastStep, LENGTHS, bandMembers, bandLength, yearText: (/** @type {GenreRow} */ g) => yearText(g) };
+const known = (/** @type {string | null | undefined} */ n) => !!n && !!genres().find(g => g.name === n);
 C.defs('band', [
   { id: 'band.search', args: { value: 'str' }, label: 'SEARCH A GENRE', noIcon: 'text', tip: 'Type part of a genre, a place, a family or a mode: the list shows only those', gen: (c, r) => ({ value: ['HOUSE', 'DUB', 'GREG', 'X'][rnd(r, 4)] }),
     run: (c, a) => { U.band.q = String(a.value || ''); const v = U.band.q.toUpperCase(), list = genres(), hit = v && (list.find(g => g.name.startsWith(v)) || list.find(g => g.name.includes(v))); if (hit) select(hit.name); } },
@@ -85,7 +94,7 @@ C.defs('band', [
     tip: (c, a) => 'A new ' + (a.genre || '') + ' song at the seed, played from the top',
     gen: (c, r) => { const x = pickArgs(c, r); return x ? { genre: x.name } : null; }, run: (c, a) => newSong(a.genre).then(() => null) },
   { id: 'band.another', args: {}, label: 'ANOTHER', icon: 'dice', when: () => known(U.band.genre), tip: () => 'The ' + (U.band.genre || '') + ' song of the next seed, ' + (U.band.seed % 9999 + 1),
-    gen: () => ({}), run: () => { U.band.seed = U.band.seed % 9999 + 1; return newSong(U.band.genre).then(() => null); } },
+    gen: () => ({}), run: () => { U.band.seed = U.band.seed % 9999 + 1; return newSong(/** @type {string} */ (U.band.genre)).then(() => null); } },
   { id: 'band.mixIn', args: { genre: 'str' }, label: (c, a) => 'MIX IN ' + (a.genre || ''), icon: 'star', when: (c, a) => known(a.genre),
     tip: (c, a) => 'This song ' + amount() + '% toward ' + (a.genre || 'the genre') + ', from the next bar',
     gen: (c, r) => { const x = pickArgs(c, r); return x ? { genre: x.name } : null; }, run: (c, a) => mixIn(a.genre).then(() => null) },
@@ -94,8 +103,9 @@ C.defs('band', [
   { id: 'band.toArrange', args: {}, label: 'OPEN IN ARRANGE', icon: 'pSong', tip: 'See this song on ARRANGE', gen: () => ({}), run: () => { A.toArrange(); } },
 ]);
 // without the composer: the genre's tempo, key and chords on an empty song
+/** @param {string} name @param {number} seed @returns {Song} */
 function stubBuild(name, seed) {
-  const rec = genreRec(name) || {}, s = A.INIT.song();
+  const rec = genreRec(name) || /** @type {Partial<GenreRow>} */ ({}), s = A.INIT.song();
   s.name = name.slice(0, 20); s.bpm = rec.bpm || 120; s.swing = rec.swing ? clamp(50 + rec.swing, 50, 75) : 50; s.key = rec.key || 0;
   s.band = { genre: name, seed };
   return s;

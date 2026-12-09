@@ -7,7 +7,7 @@
 // drawn is a dot.
 (function () {
 'use strict';
-const G = window.S88G = /** @type {any} */ ({});
+const G = window.S88G = /** @type {S88GfxApi} */ ({});
 G.W = 1024; G.H = 640; G.D = 1;
 // [width, height, dots a logical pixel]
 G.MODES = { hires: [1024, 640, 1], lores: [320, 200, 2] };
@@ -49,7 +49,12 @@ const NAMED = {
   dk0: '223', dk0e: '445', dk1: '235', dk1e: '358', dk2: '422', dk2e: '644', dk3: '432', dk3e: '654',
   dk4: '324', dk4e: '547', dk5: '243', dk5e: '465', dk6: '445', dk6e: '778', dk7: '244', dk7e: '477',
 };
-const PAL = []; const C = G.C = {}; const seen = new Set();
+/** @type {string[]} */
+const PAL = [];
+/** @type {Record<string, string>} */
+const C = G.C = {};
+const seen = new Set();
+/** @param {string} h */
 const hex = h => '#' + h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
 for (const [k, h] of Object.entries(NAMED)) { C[k] = hex(h); if (!seen.has(h)) { seen.add(h); PAL.push(h); } }
 // the rest of the 256: a 6-level cube and the grey ramp, as the hardware's default palette
@@ -62,9 +67,12 @@ G.tc = (t, shade) => C['t' + (((t % 8) + 8) % 8) + (shade || '')];
 G.MAT = {}; for (const k of 'RYGBCQOSNMDWPEKV') G.MAT[k.toLowerCase()] = ['m' + k + 'h', 'm' + k, 'm' + k + 'l'];
 
 // ======================================================================= the canvas
-let cv = null, g = null;
+/** @type {HTMLCanvasElement | null} */
+let cv = null;
+// (set by G.setup, before anything is drawn)
+let g = /** @type {CanvasRenderingContext2D} */ (/** @type {unknown} */ (null));
 G.S = 1; // device pixels per logical pixel
-G.setup = canvas => { cv = canvas; g = G.g = canvas.getContext('2d'); G.resize(); };
+G.setup = canvas => { cv = /** @type {HTMLCanvasElement} */ (canvas); g = G.g = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d')); G.resize(); };
 let fitKey = '';
 G.resize = () => {
   if (!cv) return;
@@ -82,7 +90,7 @@ G.resize = () => {
     devW = perDot >= 1 && perDot * G.D >= 0.85 * perPx ? W * G.D * perDot : W * perPx;
     if (st && !st.width && r.width) st.width = (devW / dpr) + 'px';
   } else {
-    if (fitKey && cv.style) { cv.style.width = ''; fitKey = ''; if (cv.style.removeProperty) ['--ar', '--aw', '--ah'].forEach(k => cv.style.removeProperty(k)); }
+    if (fitKey && cv.style) { const st = cv.style; st.width = ''; fitKey = ''; if (st.removeProperty) ['--ar', '--aw', '--ah'].forEach(k => st.removeProperty(k)); }
     const r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { width: W, height: H };
     const cssW = r.width || W;
     devW = Math.min(W * 4, Math.max(W / 2, Math.round(cssW * dpr))); // (pinched in: sharper, to four times)
@@ -95,12 +103,13 @@ G.resize = () => {
 G.begin = () => { g.setTransform(G.S, 0, 0, G.S, 0, 0); g.imageSmoothingEnabled = false; g.globalAlpha = 1; };
 // a logical coordinate on whole device pixels; at two dots a logical pixel, on the dot grid first (then the nearest
 // device pixel: every dot the same size when a dot is a whole number of them)
+/** @param {number} v */
 const snap = v => { if (G.D !== 1) v = Math.round(v * G.D) / G.D; return Math.round(v * G.S) / G.S; };
 G.snap = snap;
 G.px = () => 1 / G.S; // one device pixel, in logical units
 
 // ======================================================================= primitives
-const col = c => c && c[0] !== '#' && C[c] ? C[c] : c;
+const col = /** @type {S88GfxApi['col']} */ (/** @param {Colour | null | undefined} c */ c => c && c[0] !== '#' && C[c] ? C[c] : c);
 G.col = col;
 G.fill = (x, y, w, h, c) => {
   if (w <= 0 || h <= 0) return;
@@ -124,13 +133,19 @@ G.well = (x, y, w, h, face = 'well') => { // a recessed display
 // runs of whole dots: a waveform is the same kind of thing as a glyph. Coordinates and widths are logical pixels; a
 // line's width left out is one dot. Every other file draws through these; a test fails on raw canvas strokes anywhere
 // else.
+/** @type {{ rows: Map<number, Set<number>> }} */
 const PX = { rows: new Map() };
+/** @param {number} v */
 const ip = v => Math.floor(v + 1e-6);
+/** @param {number} v */
 const idt = v => Math.floor(v * G.D + 1e-6); // a logical coordinate, as the dot it falls in
 const pxBegin = () => { PX.rows = new Map(); };
+/** @param {number} x @param {number} y */
 const pxSet = (x, y) => { let r = PX.rows.get(y); if (!r) PX.rows.set(y, r = new Set()); r.add(x); };
+/** @param {number} x @param {number} y @param {number} wd */
 const pxBrush = (x, y, wd) => { if (wd <= 1) { pxSet(x, y); return; } const o = (wd - 1) >> 1; for (let j = 0; j < wd; ++j) for (let i = 0; i < wd; ++i) pxSet(x - o + i, y - o + j); };
 // the pixels of a line from (x0, y0) to (x1, y1), already on the grid; skip: a dash pattern [on, off]
+/** @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 @param {number} wd @param {[number, number]} [dash] @param {number} [phase] */
 const pxLine = (x0, y0, x1, y1, wd, dash, phase = 0) => {
   const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   let err = dx + dy, x = x0, y = y0, k = phase;
@@ -144,22 +159,25 @@ const pxLine = (x0, y0, x1, y1, wd, dash, phase = 0) => {
   }
   return k;
 };
+/** @param {Colour} c */
 const pxEnd = c => { // fill the collected pixels as horizontal runs, one path
   if (!PX.rows.size) return;
   g.fillStyle = col(c); g.beginPath();
   for (const [y, set] of PX.rows) {
     const xs = [...set].sort((a, b) => a - b);
     let a = xs[0], b = a;
-    const D = G.D, run = (p, q) => { const x0 = snap(p / D), x1 = snap((q + 1) / D), y0 = snap(y / D), y1 = snap((y + 1) / D); g.rect(x0, y0, x1 - x0, y1 - y0); };
+    const D = G.D, run = /** @type {(p: number, q: number) => void} */ (p, q) => { const x0 = snap(p / D), x1 = snap((q + 1) / D), y0 = snap(y / D), y1 = snap((y + 1) / D); g.rect(x0, y0, x1 - x0, y1 - y0); };
     for (let i = 1; i < xs.length; ++i) { if (xs[i] === b + 1) b = xs[i]; else { run(a, b); a = b = xs[i]; } }
     run(a, b);
   }
   g.fill(); PX.rows = new Map();
 };
+/** @param {number | undefined} wd */
 const W1 = wd => Math.max(1, Math.round(wd == null ? 1 : wd * G.D)); // a width in dots: never thinner than one (none given: one)
 // A machine whose video chip has these in its blitter (the native STELLATE 88's VDP-88, src/machine/) rasterises them
 // itself, dot for dot as below, when one dot is one device pixel. Browsers and the plugin never have it.
 const BL = () => (G.S === G.D && typeof window !== 'undefined' && window.S88Blitter) || null;
+/** @param {number[]} a */
 const dts = a => G.D === 1 ? a : a.map(v => v * G.D); // logical coordinates, in dots
 // a line, in logical pixels
 G.line = (x0, y0, x1, y1, c, wd) => {
@@ -267,6 +285,7 @@ G.dither = (x, y, w, h, a, b) => {
 
 // ======================================================================= type
 // Departure Mono (11 px grid), Silkscreen (8 px) and Pixelify Sans, all SIL OFL, in ui/fonts.
+/** @type {Map<string, number>} */
 const TW = new Map();
 // Text is placed by its cap height so it sits in the vertical middle of whatever holds it.
 // The sizes are logical pixels. At two dots a pixel (LO-RES) the faces are drawn at their own pixel sizes in dots:
@@ -360,7 +379,8 @@ G.rgbaOf = (src, w, h) => {
   if (typeof document === 'undefined' || !document.createElement || !src) return null;
   const c = document.createElement('canvas'); if (!c || !c.getContext) return null;
   c.width = w; c.height = h; const cg = c.getContext('2d'); if (!cg || !cg.getImageData) return null;
-  const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height; if (!sw || !sh) return null;
+  const sz = /** @type {{ videoWidth?: number, naturalWidth?: number, width?: number, videoHeight?: number, naturalHeight?: number, height?: number }} */ (src); // (whichever kind it is)
+  const sw = sz.videoWidth || sz.naturalWidth || sz.width, sh = sz.videoHeight || sz.naturalHeight || sz.height; if (!sw || !sh) return null;
   const k = Math.max(w / sw, h / sh), dw = sw * k, dh = sh * k;
   cg.imageSmoothingEnabled = true; cg.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh);
   return cg.getImageData(0, 0, w, h).data;

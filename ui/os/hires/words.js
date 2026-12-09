@@ -18,26 +18,26 @@ const { W, clamp, localNote, own, sharedOf, LH, allChosen, SRC_SHORT } = /** @ty
 // ======================================================================= the LYRIC pop-up
 // On the notes picked (or the whole pattern), in time order: as you type, how the syllables fall, one a note. WRITE
 // (or cmd-Return: the words are a text area, Return a new line) writes them (one undo step). Opened on notes with words, it shows them to retype.
-W.openLyric = c0 => {
-  const c = c0 || C.ctx(), selIdx = V.notesSel ? V.notesSel(c) : [], idxs = selIdx.length ? selIdx : c.pat.notes.map((_, i) => i);
+W.openLyric = (/** @type {CommandCtx | null | undefined} */ c0) => {
+  const c = c0 || C.ctx(), selIdx = V.notesSel ? V.notesSel(c) : [], idxs = selIdx.length ? selIdx : c.pat.notes.map((_, /** @type {number} */ i) => i);
   if (!idxs.length) { Host.say('No notes to put words on'); return; }
   const groups = W.onsets(c.pat, idxs), lang = W.lang(c.tr), t = c.t, p = c.p, key = c.t + ':' + c.p;
   const lo = G.mode === 'lores';
-  const d = { w: lo ? 320 : 620, icon: 'pVoice', input: { value: W.lineText(c.pat, groups), max: 2000, upper: false, lines: lo ? 1 : 4, tip: 'Type the words' }, // (LO-RES: a line, its keyboard's box one key high)
+  /** @type {KitDialog} */ const d = { w: lo ? 320 : 620, icon: 'pVoice', input: { value: W.lineText(c.pat, groups), max: 2000, upper: false, lines: lo ? 1 : 4, tip: 'Type the words' }, // (LO-RES: a line, its keyboard's box one key high)
     text: (selIdx.length ? groups.length + ' NOTES PICKED' : 'THE WHOLE PATTERN, ' + groups.length + ' NOTES') + '. A hyphen holds the vowel on, an underline breathes. Hyphens inside a word split it',
     extraH: lo ? 0 : 86, buttons: [{ label: 'CANCEL', act: () => {} }, { label: 'WRITE', col: 'select', act: () => go() }] };
   Object.defineProperty(d, 'title', { get: () => { const typed = K.edit && K.edit.id === 'dlg.input' ? K.edit.value : d.value, syl = W.split(typed || '', lang); return 'LYRIC · ' + Math.min(syl.length, groups.length) + ' OF ' + groups.length + ' NOTES' + (syl.length > groups.length ? ' · ' + (syl.length - groups.length) + ' LEFT OVER' : ''); } });
   const go = () => {
     const text = d.value || '', c2 = C.ctx();
     if (c2.t + ':' + c2.p !== key) return;
-    W.splitNow(text, lang).then(syl => { C.exec('words.set', { idxs, syl }); Host.say(Math.min(syl.length, groups.length) + ' syllables on the notes'); });
+    W.splitNow(text, lang).then((/** @type {{ w: string, unknown?: boolean, word?: string }[]} */ syl) => { C.exec('words.set', { idxs, syl }); Host.say(Math.min(syl.length, groups.length) + ' syllables on the notes'); });
   };
   d.enter = () => { K.commitEdit(); K.dialog = null; go(); K.onEdit(); };
   d.extraDraw = (x, y, w, h, typed) => {
     const syl = W.split(typed || '', lang), q = M.song.tracks[t] && M.song.tracks[t].patterns[p]; if (!q) return;
     G.well(x, y, w, h, 'well');
     let cx = x + 4, row = 0;
-    groups.forEach((g, k) => {
+    groups.forEach((/** @type {number[]} */ g, /** @type {number} */ k) => {
       const n = q.notes[g[0]]; if (!n) return;
       const y0 = syl[k], txt = y0 ? y0.w : '', lab = (txt || '·') + (y0 && y0.unknown ? '?' : ''), bw = Math.max(34, Math.ceil(Math.max(G.tw(lab, 'small'), G.tw(M.noteName(n.n), 'small'))) + 8);
       if (cx + bw > x + w - 4) { cx = x + 4; row++; }
@@ -59,30 +59,31 @@ W.openLyric = c0 => {
       K.label('lyr.n' + k, cx + 3, yy + 18, bw - 6, 'NO NOTE', 'g6', 'small');
       cx += bw + 3;
     }
-    const unk = syl.filter(y0 => y0.unknown).map(y0 => y0.word).filter((v, i, a) => v && a.indexOf(v) === i);
+    const unk = syl.filter((/** @type {{ w: string, unknown?: boolean, word?: string }} */ y0) => y0.unknown).map((/** @type {{ w: string, unknown?: boolean, word?: string }} */ y0) => y0.word).filter((/** @type {string | undefined} */ v, /** @type {number} */ i, /** @type {(string | undefined)[]} */ a) => v && a.indexOf(v) === i);
     if (unk.length) K.label('lyr.unk', x + 4, y + h - 6, w - 8, G.fit('GUESSED FROM THE LETTERS ' + unk.join(' ').toUpperCase(), w - 8, 'small'), 'amberDk', 'small');
   };
   K.ask(d);
 };
 
 // the roll's words. g: {gx, sw, y0, rh, rows, rowOf(n), len, x0, x1 (the grid's edges)}; ms2px for the consonants' edge
+/** @param {CommandCtx} c @param {WordsRollGrid} g */
 W.rollWords = (c, g) => {
-  const q = c.pat, ed = W.editing() && U.words.edit.t === c.t && U.words.edit.p === c.p ? U.words.edit : null, bpm = M.song.bpm || 120;
-  const per = [2, 1, 0.5, 4 / 3, 2 / 3][c.tr.div == null ? 1 : c.tr.div] || 1, ms2px = ms => ms / 1000 * bpm / 15 / per * g.sw;
-  const xOf = n => g.gx + (n.s + (n.o || 0) / 100) * g.sw, endOf = n => g.gx + Math.min(n.s + n.l, q.len) * g.sw;
-  const info = c.tr.wordsFrom >= 0 ? W.notes(c.t, c.p) : null;
-  const labels = W.labels(c), drawn = [];
-  let prev = null; // the last top-line word drawn: where a melisma's line starts
-  labels.forEach((L, k) => {
+  const we = U.words.edit, q = c.pat, ed = W.editing() && we && we.t === c.t && we.p === c.p ? we : null, bpm = M.song.bpm || 120;
+  const per = [2, 1, 0.5, 4 / 3, 2 / 3][c.tr.div == null ? 1 : c.tr.div] || 1, ms2px = (/** @type {number} */ ms) => ms / 1000 * bpm / 15 / per * g.sw;
+  const xOf = (/** @type {Note} */ n) => g.gx + (n.s + (n.o || 0) / 100) * g.sw, endOf = (/** @type {Note} */ n) => g.gx + Math.min(n.s + /** @type {number} */ (n.l), q.len) * g.sw;
+  const info = /** @type {number} */ (c.tr.wordsFrom) >= 0 ? W.notes(c.t, c.p) : null;
+  const labels = W.labels(c), /** @type {{ x: number, y: number, w: number }[]} */ drawn = [];
+  /** @type {{ x: number, y: number } | null} */ let prev = null; // the last top-line word drawn: where a melisma's line starts
+  labels.forEach((/** @type {WordLabel} */ L, /** @type {number} */ k) => {
     const n = q.notes[L.i], r = g.rowOf(n.n); if (r < 0 || r >= g.rows) { if (L.top) prev = null; return; }
-    const x = xOf(n) + 1, xe = endOf(n), y = g.y0 + r * g.rh, nxt = labels.slice(k + 1).find(o => o.top), room = Math.max(12, (nxt ? xOf(q.notes[nxt.i]) : xe + 40) - x - 3);
+    const x = xOf(n) + 1, xe = endOf(n), y = g.y0 + r * g.rh, nxt = labels.slice(k + 1).find((/** @type {WordLabel} */ o) => o.top), room = Math.max(12, (nxt ? xOf(q.notes[nxt.i]) : xe + 40) - x - 3);
     let lx = Math.max(x, g.x0 + 1), ly = y - LH + 2;
     if (ly < g.y0) ly = y + 1; // (the top row: inside the note)
     if (lx > g.x1 - 8 || xe < g.x0) { if (L.top) prev = null; return; } // (out of view)
     for (const d of drawn) if (lx - 5 < d.x + d.w && lx + 20 > d.x && ly < d.y + LH && ly + LH > d.y) lx = d.x + d.w + 6; // (stacked: moved along, past the box before and with room for its consonants' grip)
     if (lx > g.x1 - 16) { if (L.top) prev = null; return; } // (moved along past the grid's edge: out of view)
     const editing = ed && ed.i === L.e;
-    if (editing) { const fw = Math.min(Math.max(70, room), g.x1 - lx); K.textField(W.EDIT, lx, ly - 1, fw, LH + 3, Object.assign({}, K.edit.o, { font: 'small' })); drawn.push({ x: lx, y: ly, w: fw }); if (L.top) prev = { x: lx + fw, y: ly }; return; }
+    if (editing) { const fw = Math.min(Math.max(70, room), g.x1 - lx); K.textField(W.EDIT, lx, ly - 1, fw, LH + 3, Object.assign({}, /** @type {KitEdit} */ (K.edit).o, { font: 'small' })); drawn.push({ x: lx, y: ly, w: fw }); if (L.top) prev = { x: lx + fw, y: ly }; return; }
     const mel = L.top && (!L.txt || L.txt === '-');
     if (mel) { // the vowel carried on: a line from the syllable before, to the note's end
       const from = prev ? prev.x : x, ly2 = prev ? prev.y : ly;
@@ -108,31 +109,33 @@ W.rollWords = (c, g) => {
       const n2 = q.notes[L.e], hv = K.isHover('wd.lead' + L.e) || K.isDrag('wd.lead' + L.e);
       if (hv || (n2 && n2.cl != null)) G.fill(lx - 4, ly + 1, 2, LH - 2, n2 && n2.cl != null ? 'white' : 'g9');
       K.region(lx - 5, ly, 4, LH, { id: 'wd.lead' + L.e, cursor: 'ew', cmd: 'note.lead', tip: 'Drag to start its consonants earlier or later. Double click for as they come',
-        down: () => { const x2 = (W.notes(c.t, c.p)[L.e] || {}); K.drag.lead0 = n2 && n2.cl != null ? n2.cl : Math.min(x2.stress === 1 ? 200 : 150, x2.onset || 0); },
-        move: mx => { const d = K.drag; C.exec('note.lead', { i: L.e, value: clamp(Math.round(d.lead0 + (d.x0 - mx) / Math.max(1e-6, ms2px(1))), 0, 400) }, { merge: 'drag:' + d.t0 }); },
+        down: () => { const x2 = (W.notes(c.t, c.p)[L.e] || {}); /** @type {KitDrag} */ (K.drag).lead0 = n2 && n2.cl != null ? n2.cl : Math.min(x2.stress === 1 ? 200 : 150, x2.onset || 0); },
+        move: mx => { const d = /** @type {KitDrag} */ (K.drag); C.exec('note.lead', { i: L.e, value: clamp(Math.round(d.lead0 + (d.x0 - mx) / Math.max(1e-6, ms2px(1))), 0, 400) }, { merge: 'drag:' + d.t0 }); },
         dbl: () => C.exec('note.lead', { i: L.e, value: -1 }) });
     }
   });
   // a lower note being typed into that has no word yet: its field
-  if (ed && !labels.some(L => L.e === ed.i) && q.notes[ed.i]) { const n = q.notes[ed.i], r = g.rowOf(n.n); if (r >= 0 && r < g.rows) K.textField(W.EDIT, xOf(n) + 1, g.y0 + r * g.rh - LH + 1, 70, LH + 3, Object.assign({}, K.edit.o, { font: 'small' })); }
+  if (ed && !labels.some((/** @type {WordLabel} */ L) => L.e === ed.i) && q.notes[ed.i]) { const n = q.notes[ed.i], r = g.rowOf(n.n); if (r >= 0 && r < g.rows) K.textField(W.EDIT, xOf(n) + 1, g.y0 + r * g.rh - LH + 1, 70, LH + 3, Object.assign({}, /** @type {KitEdit} */ (K.edit).o, { font: 'small' })); }
 };
 
 let session = 0;
 W.editing = () => !!(K.edit && K.edit.id === W.EDIT && U.words.edit);
-const chooseAll = ed => window.S88Text.selectAll(ed);
+const chooseAll = (/** @type {KitEdit} */ ed) => window.S88Text.selectAll(ed);
 // the field on note i's word (i: the note to write to)
+/** @param {number} i @param {number} [sess] */
 W.startEdit = (i, sess) => {
   const c = C.ctx(), n = c.pat.notes[i]; if (!n || c.drum) return false;
   U.words.edit = { t: c.t, p: c.p, i, s: sess || ++session }; U.words.pick = i;
-  K.startEdit(W.EDIT, { get: () => own(C.ctx(), i), set: v => W.put(i, v), upper: false, max: 64, font: 'small', allowEmpty: true, elide: true,
+  K.startEdit(W.EDIT, { get: () => own(C.ctx(), i), set: (/** @type {string} */ v) => W.put(i, v), upper: false, max: 64, font: 'small', allowEmpty: true, elide: true,
     tip: 'Type the syllable. Space or a hyphen goes on', title: 'WORDS · ' + M.noteName(n.n) + ' STEP ' + (n.s + 1), onKey: wordKey });
-  if (K.edit.value) chooseAll(K.edit);
+  const ke = /** @type {KitEdit} */ (K.edit); // (startEdit made it)
+  if (ke.value) chooseAll(ke);
   return true;
 };
 // the next note (d = 1) or the one before: in time, the same place in its chord, else the top; none: the session ends
-const go = d => {
+const go = (/** @type {number} */ d) => {
   const e = U.words.edit; if (!e) return;
-  const c = C.ctx(), gs = W.onsets(c.pat), k = gs.findIndex(g => g.includes(e.i)), rank = k >= 0 ? gs[k].indexOf(e.i) : 0, ng = gs[k + d];
+  const c = C.ctx(), gs = W.onsets(c.pat), k = gs.findIndex((/** @type {number[]} */ g) => g.includes(e.i)), rank = k >= 0 ? gs[k].indexOf(e.i) : 0, ng = gs[k + d];
   if (!ng) { K.edit = null; U.words.edit = null; return; }
   const i = rank > 0 && ng[rank] != null ? ng[rank] : rank > 0 ? ng[0] : sharedOf(c, ng);
   W.startEdit(i, e.s);
@@ -141,14 +144,15 @@ const go = d => {
 };
 // the keys the field takes before the toolkit's own (kit.js: the field's onKey). A space typed just after a hyphen moved
 // on is the same boundary ("hal- le", "love - - me" and "love --me" all type the same)
+/** @param {KeyInfo} e @param {KitEdit} ed */
 function wordKey(e, ed) {
   if (e.metaKey || e.ctrlKey || e.altKey) return false;
   const k = e.key, all = allChosen(ed), v = ed.value.trim(), i = U.words.edit ? U.words.edit.i : -1, fresh = all || v === '', dashed = !!(U.words.edit && U.words.edit.dashed);
-  const keep = t => { K.edit = null; if (i >= 0) W.put(i, t); };
+  const keep = (/** @type {string} */ t) => { K.edit = null; if (i >= 0) W.put(i, t); };
   const plain = ed.anchor == null || ed.anchor === ed.caret;
   if (U.words.edit) U.words.edit.dashed = false;
   switch (k) {
-    case ' ': if (dashed && fresh) { U.words.edit.dashed = false; return true; } keep(v); go(1); return true;
+    case ' ': if (dashed && fresh) { /** @type {WordEdit} */ (U.words.edit).dashed = false; return true; } keep(v); go(1); return true;
     case '-': keep(fresh || v === '-' || v === '_' ? '-' : v.replace(/-+$/, '') + '-'); go(1); if (U.words.edit) U.words.edit.dashed = true; return true; // (nothing typed yet: the vowel carried on)
     case 'Tab': K.edit = null; go(e.shiftKey ? -1 : 1); return true;
     case 'Enter': keep(v); U.words.edit = null; K.onEdit(); return true;
@@ -159,6 +163,7 @@ function wordKey(e, ed) {
   }
 }
 
+/** @param {number} x @param {number} y @param {number} w */
 W.bar = (x, y, w) => {
   const c = C.ctx(), f = K.flow(x, y, 4);
   K.menuButton('wd.menu', f.take(78), y, 78, 18, { cmd: 'menu.words', label: 'WORDS', icon: 'pVoice', font: 'small', menuW: 220, items: () => W.menuItems(C.ctx()) });

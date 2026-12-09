@@ -15,30 +15,34 @@ const A = window.S88App, U = A.U;
 const ROW1 = 31, ROW2 = 58;
 const chart = () => A.chart();
 const playingNow = () => chart().state !== 'STOPPED';
-const sceneName = i => (M.song.scenes[i] || {}).name || 'the scene';
+const sceneName = (/** @type {number} */ i) => (M.song.scenes[i] || {}).name || 'the scene';
 // ======================================================================= the frame's commands
 const QW = 'awsedftgyhujkolp';
 const FOLLOWS = ['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'];
-const FOLLOW_TIP = /** @type {any[]} */ (['Play the notes as written', 'Move the notes with the chord, within the scale', 'Transpose the notes by the chord root', 'Move each note to the nearest chord tone']);
+const FOLLOW_TIP = ['Play the notes as written', 'Move the notes with the chord, within the scale', 'Transpose the notes by the chord root', 'Move each note to the nearest chord tone'];
 A.FOLLOWS = FOLLOWS;
 A.FOLLOW_TIP = FOLLOW_TIP;
-A.followItems = t => FOLLOWS.map((f, v) => ({ cmd: 'track.follow', args: { t, value: v }, label: f, icon: v ? 'follow' : 'del', tip: FOLLOW_TIP[v] })).concat([{ cmd: 'follow.adopt', args: { t } }]);
+/** @type {(t: number) => MenuItem[]} */
+A.followItems = t => FOLLOWS.map(/** @returns {MenuItem} */ (f, v) => ({ cmd: 'track.follow', args: { t, value: v }, label: f, icon: v ? 'follow' : 'del', tip: FOLLOW_TIP[v] })).concat([{ cmd: 'follow.adopt', args: { t } }]);
 A.FOLLOW_SHORT = ['OFF', 'DEG', 'SEMI', 'TONES'];
 // a DRUMS track's pads, muted and soloed live (track.padMute, track.padSolo: bit n is pad n), as a TR-909 drops one
 // instrument: pad.mute and pad.solo here; a scene's own mask is ARRANGE's (cell.pad)
-A.padBit = (tr, key, k) => !!tr && tr.mode === 3 && !!(((tr[key] | 0) >> k) & 1);
-A.padOff = (tr, k) => !!((E.livePads(tr) >> k) & 1);
-const drumTracks = s => s.tracks.map((t, i) => t.mode === 3 ? i : -1).filter(i => i >= 0);
+A.padBit = (/** @type {Track | null | undefined} */ tr, /** @type {'padMute' | 'padSolo'} */ key, /** @type {number} */ k) => !!tr && tr.mode === 3 && !!((((tr[key] || 0) | 0) >> k) & 1);
+A.padOff = (/** @type {Track | undefined} */ tr, /** @type {number} */ k) => !!((E.livePads(tr) >> k) & 1);
+const drumTracks = (/** @type {Song} */ s) => s.tracks.map((t, i) => t.mode === 3 ? i : -1).filter(i => i >= 0);
 C.need('tracks.room', c => c.s.tracks.length < A.maxTracks(), 'room for another track');
 C.need('tracks.more', c => c.s.tracks.length > 1, 'more than one track');
-const padOk = (c, a) => !!c.s.tracks[a.t] && c.s.tracks[a.t].mode === 3 && Number.isInteger(a.pad) && a.pad >= 0 && a.pad < 8;
+const padOk = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => !!c.s.tracks[a.t] && c.s.tracks[a.t].mode === 3 && Number.isInteger(a.pad) && a.pad >= 0 && a.pad < 8;
 C.need('pad', padOk, 'a pad (0..7) of a DRUMS track (t, pad)');
-const padGen = (c, r) => { const ds = drumTracks(c.s); return ds.length ? { t: ds[Math.floor(r() * ds.length)], pad: Math.floor(r() * 8) } : null; };
+const padGen = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => { const ds = drumTracks(c.s); return ds.length ? { t: ds[Math.floor(r() * ds.length)], pad: Math.floor(r() * 8) } : null; };
+/** @type {(c: CommandCtx) => [string, CommandArgs] | null} */
 const padNeeds = c => { const ds = drumTracks(c.s); return !ds.length ? ['track.add', { mode: 3 }] : !c.drum ? ['track.select', { t: ds[0] }] : null; };
-const padFlip = (c, a, key) => [O.set(['tracks', a.t, key], ((c.s.tracks[a.t][key] | 0) ^ (1 << a.pad)) & 255)];
+const padFlip = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a, /** @type {'padMute' | 'padSolo'} */ key) => [O.set(['tracks', a.t, key], (((c.s.tracks[a.t][key] || 0) | 0) ^ (1 << a.pad)) & 255)];
 // follow.adopt: the engine's adoptFollow writes a track's notes against the scene's home chord so that, following
 // (DEGREE), it plays what it played before, and the chords then move it. Its answer, as ops: follow and the notes moved.
+/** @param {Song} s @param {AdoptedSong | null | undefined} out @param {number | null | undefined} only @returns {Op[]} */
 const adoptOps = (s, out, only) => {
+  /** @type {Op[]} */
   const ops = [];
   (out && out.tracks || []).forEach((t, i) => {
     const old = s.tracks[i]; // (only a track that does not follow yet, and only if the engine could make it follow)
@@ -46,10 +50,10 @@ const adoptOps = (s, out, only) => {
     ops.push(O.set(['tracks', i, 'follow'], t.follow));
     (t.patterns || []).forEach((p, pi) => (p.notes || []).forEach((n, ni) => { const was = old.patterns[pi] && old.patterns[pi].notes[ni], nn = Array.isArray(n) ? n[1] : n && n.n; if (was && typeof nn === 'number' && nn !== was.n) ops.push(O.set(['tracks', i, 'patterns', pi, 'notes', ni, 'n'], nn)); }));
   });
-  (out && out.progs || []).forEach((q, k) => { if (s.progs[k] && q && q.home && !s.progs[k].home) ops.push(O.set(['progs', k, 'home'], q.home)); });
+  (out && out.progs || []).forEach((q, k) => { const pr = (s.progs || [])[k]; if (pr && q && q.home && !pr.home) ops.push(O.set(['progs', k, 'home'], q.home)); });
   return ops;
 };
-A.unfollowing = s => s.tracks.map((t, i) => t.mode !== 3 && (t.follow || 'DEGREE') === 'OFF' ? i : -1).filter(i => i >= 0);
+A.unfollowing = (/** @type {Song} */ s) => s.tracks.map((t, i) => t.mode !== 3 && (t.follow || 'DEGREE') === 'OFF' ? i : -1).filter(i => i >= 0);
 C.defs('global', [
   { id: 'transport.toggle', args: {}, label: 'PLAY OR STOP', noIcon: 'the space bar', keys: ['space'], tip: 'Play or stop', gen: () => ({}), run: () => { A.transport('TOGGLE'); } },
   { id: 'transport.play', args: {}, label: 'PLAY', icon: 'play', on: () => chart().state === 'PLAYING', gen: () => ({}),
@@ -66,7 +70,7 @@ C.defs('global', [
   { id: 'transport.metro', args: {}, label: 'METRONOME', icon: 'metro', on: () => !!(M.transport && M.transport.metro), tip: 'Metronome on or off', gen: () => ({}), run: () => { M.transport.metro = !M.transport.metro; } },
   { id: 'transport.fill', args: { on: 'bool' }, label: 'FILL', icon: 'fill', on: () => !!M.fill, tip: 'Hold to play the fill steps', gen: (c, r) => ({ on: r() < 0.5 }), run: (c, a) => { M.fill = !!a.on; } },
   { id: 'menu.song', args: { open: 'fn?' }, label: 'SONGS', icon: 'pFiles', tip: 'New, open, save as, export, import', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'file.rename', args: {}, label: 'RENAME…', icon: 'rename', tip: 'Rename the song', prompt: { title: 'RENAME SONG', text: "The song's name:", value: c => c.s.name, max: 20 }, gen: (c, r) => ({ value: 'NAME ' + Math.floor(r() * 9) }), run: (c, a) => [O.set(['name'], a.value)] },
+  { id: 'file.rename', args: {}, label: 'RENAME…', icon: 'rename', tip: 'Rename the song', prompt: { title: 'RENAME SONG', text: "The song's name:", value: c => c.s.name || '', max: 20 }, gen: (c, r) => ({ value: 'NAME ' + Math.floor(r() * 9) }), run: (c, a) => [O.set(['name'], a.value)] },
   { id: 'file.export', args: {}, label: 'EXPORT PNG', icon: 'export', tip: 'Export the song as a floppy PNG', gen: () => ({}), run: () => A.exportSong() },
   { id: 'track.select', args: { t: 'int' }, label: 'SELECT TRACK', icon: 'hand', tip: (c, a) => 'Edit ' + (c.s.tracks[a.t] || c.tr).name, gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), requires: ['track.at'], run: (c, a) => { A.selectTrack(a.t); } },
   { id: 'track.mute', args: { t: 'int' }, label: 'MUTE', icon: 'mute', on: (c, a) => !!(c.s.tracks[a.t] || {}).mute, tip: (c, a) => 'Mute ' + (c.s.tracks[a.t] || c.tr).name, requires: ['track.at'], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'mute'], c.s.tracks[a.t].mute ? 0 : 1)] },
@@ -88,9 +92,9 @@ C.defs('global', [
     run: (c, a) => Promise.resolve(M.call('adoptFollow', JSON.stringify(c.s))).then(out => {
       if (typeof out === 'string') { try { out = JSON.parse(out); } catch (e) { out = null; } }
       const ops = out && out.tracks ? adoptOps(M.song, out, a.t) : [];
-      const now = new Set(ops.filter(o => o.path.length === 3 && o.path[2] === 'follow').map(o => o.path[1])), want = a.t == null ? A.unfollowing(M.song) : [a.t];
-      const left = want.filter(i => !now.has(i)).map(i => M.song.tracks[i].name);
-      const who = names => names.length > 2 ? names.length + ' tracks' : names.join(', '); // (a status line stays short)
+      const now = new Set(ops.filter(o => o.path.length === 3 && o.path[2] === 'follow').map(o => /** @type {number} */ (o.path[1]))), want = a.t == null ? A.unfollowing(M.song) : [a.t];
+      const left = want.filter((/** @type {number} */ i) => !now.has(i)).map((/** @type {number} */ i) => M.song.tracks[i].name);
+      const who = (/** @type {string[]} */ names) => names.length > 2 ? names.length + ' tracks' : names.join(', '); // (a status line stays short)
       Host.say(now.size ? who([...now].map(i => M.song.tracks[i].name)) + ' now follow' + (now.size === 1 ? 's' : '') + ' the chords' + (left.length ? '. ' + who(left) + ' cannot' : '') : left.length ? who(left) + ' cannot follow without changing. Set FOLLOW by hand' : 'Nothing to change');
       return ops;
     }) },
@@ -104,8 +108,8 @@ C.defs('global', [
     gen: (c, r) => { const k = (L.presets.kits || []).filter(p => p.kit); return k.length ? { kind: 'kit', name: k[Math.floor(r() * k.length)].name } : null; },
     run: (c, a) => {
       const all = a.kind === 'kit' ? (L.presets.kits || []) : (L.presets.patches || []), p = all.find(q => q.name === a.name); if (!p) return;
-      if (a.kind === 'kit') A.addTrack({ name: p.name.slice(0, 10), mode: 3, kit: p.kit.map((q, k) => M.patch(Object.assign({ note: 36 + k }, A.clone(q)))) });
-      else { const mono = /BASS|LEAD/.test(p.cat); A.addTrack({ name: p.name.slice(0, 10), mode: mono ? 1 : 0, patch: L.patchFrom(p) }); }
+      if (a.kind === 'kit') A.addTrack({ name: p.name.slice(0, 10), mode: 3, kit: /** @type {Init[]} */ (p.kit).map((q, k) => M.patch(Object.assign({ note: 36 + k }, A.clone(q)))) });
+      else { const mono = /BASS|LEAD/.test(String(p.cat)); A.addTrack({ name: p.name.slice(0, 10), mode: mono ? 1 : 0, patch: L.patchFrom(p) }); }
     } },
   { id: 'track.dup', args: {}, whyNot: () => 'The song has all ' + A.maxTracks() + ' tracks. Remove one first', label: 'DUPLICATE TRACK', icon: 'dup', requires: ['tracks.room'], tip: 'Duplicate the selected track', gen: () => ({}), run: c => { A.dupTrack(c.t); } },
   { id: 'track.remove', args: {}, whyNot: 'A song keeps at least one track', label: 'REMOVE TRACK', icon: 'trash', requires: ['tracks.more'], tip: 'Remove the selected track', gen: () => ({}), run: c => { A.removeTrack(c.t); } },
@@ -122,17 +126,19 @@ C.defs('global', [
     run: (c, a) => { if (M.start) M.start(); if (a.on || a.tap) { M.liveNoteOn(c.t, a.n, a.vel || 100); U.sample.last = a.n; } if (a.tap || a.on === false) M.liveNoteOff(c.t, a.n); } },
   // presets, by where you are (A.presetPicker): only what fits
   { id: 'preset.load', args: { for: 'str', name: 'str', pad: 'int?', slot: 'int?', t: 'int?' }, label: (c, a) => a.name || 'A PRESET', icon: 'star', when: (c, a) => !!A.presetPicker(a).items.find(i => i.name === a.name) && (a.for !== 'pad' || (M.song.tracks[a.t != null ? a.t : U.track] || {}).mode === 3), // (a drum sound goes on a pad: a drum track's)
-    tip: (c, a) => { const pk = A.presetPicker(a), it = pk.items.find(i => i.name === a.name); return it && it.rec && it.rec.about ? it.rec.about : it ? 'Load ' + it.name + (it.cat ? ' (' + it.cat + ')' : '') + ' into ' + ({ kit: 'the kit', pad: 'pad ' + ((a.pad != null ? a.pad : U.pad) + 1), patch: 'the sound', insert: 'insert slot ' + ((a.slot || 0) + 1), fx: 'effect slot ' + 'ABC'[a.slot || 0], mangles: 'the mangles', grooves: 'the pattern' })[pk.for] : 'Load a preset'; }, // a preset with a note (its about: spec 37.1) says that instead
-    gen: (c, r) => { const fors = (c.drum ? ['kit', 'pad'] : ['patch']).concat(['insert', 'fx', 'mangles', 'grooves']), f = fors[Math.floor(r() * fors.length)], cx = { for: f, slot: f === 'fx' ? Math.floor(r() * 3) : 0, pad: f === 'pad' ? Math.floor(r() * 8) : undefined }, it = A.presetPicker(cx).items; return it.length ? Object.assign(cx, { name: it[Math.floor(r() * it.length)].name }) : null; },
+    tip: (c, a) => { const pk = A.presetPicker(a), it = pk.items.find(i => i.name === a.name); return it && it.rec && it.rec.about ? /** @type {string} */ (it.rec.about) : it ? 'Load ' + it.name + (it.cat ? ' (' + it.cat + ')' : '') + ' into ' + ({ kit: 'the kit', pad: 'pad ' + ((a.pad != null ? a.pad : U.pad) + 1), patch: 'the sound', insert: 'insert slot ' + ((a.slot || 0) + 1), fx: 'effect slot ' + 'ABC'[a.slot || 0], mangles: 'the mangles', grooves: 'the pattern' })[pk.for] : 'Load a preset'; }, // a preset with a note (its about: spec 37.1) says that instead
+    gen: (c, r) => { const fors = /** @type {PresetFor[]} */ (c.drum ? ['kit', 'pad'] : ['patch']).concat(['insert', 'fx', 'mangles', 'grooves']), f = fors[Math.floor(r() * fors.length)], cx = { for: f, slot: f === 'fx' ? Math.floor(r() * 3) : 0, pad: f === 'pad' ? Math.floor(r() * 8) : undefined }, it = A.presetPicker(cx).items; return it.length ? Object.assign(cx, { name: it[Math.floor(r() * it.length)].name }) : null; },
     run: (c, a) => { const it = A.presetPicker(a).items.find(i => i.name === a.name); if (!it) return []; Host.say('Loaded ' + it.name); return A.presetOps(a, it.rec); } },
 ]);
+/** @returns {MenuItem[]} */
 A.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }, { sep: true }, { cmd: 'view.lores', args: { on: 1 } }, { cmd: 'machine.expanded' }, { cmd: 'setup.boot' }];
 A.addTrackItems = () => {
-  const items = /** @type {any[]} */ ([{ cmd: 'track.add', args: { mode: 0 } }, { cmd: 'track.add', args: { mode: 1 } }, { cmd: 'track.add', args: { mode: 3 } }]);
+  const items = /** @type {MenuItem[]} */ ([{ cmd: 'track.add', args: { mode: 0 } }, { cmd: 'track.add', args: { mode: 1 } }, { cmd: 'track.add', args: { mode: 3 } }]);
   const kits = (L.presets.kits || []).filter(k => k.kit), pats = (L.presets.patches || []).filter(p => p.patch);
   if (kits.length || pats.length) items.push({ sep: true, label: 'FROM A PRESET' });
   for (const k of kits.slice(0, 8)) items.push({ cmd: 'track.addPreset', args: { kind: 'kit', name: k.name }, hint: 'KIT' });
-  const cats = {}; for (const p of pats) (cats[p.cat] = cats[p.cat] || []).push(p);
+  /** @type {Record<string, PresetRec[]>} */
+  const cats = {}; for (const p of pats) { const k = String(p.cat); (cats[k] = cats[k] || []).push(p); }
   for (const c of Object.keys(cats).filter(c => !/DRUM|PERC/.test(c)).slice(0, 12)) items.push({ cmd: 'track.addPreset', args: { kind: 'patch', name: cats[c][0].name }, hint: c });
   return items;
 };
@@ -148,27 +154,31 @@ A.exportSong = () => {
       if (r.ok) Host.say('Exported ' + (r.where || name));
       else Host.say(r.cancelled ? 'Export cancelled' : "Couldn't export: " + (r.error || 'the file was not written'));
       return png;
-    } catch (e) { Host.say("Couldn't export: " + e.message); return null; }
+    } catch (e) { Host.say("Couldn't export: " + /** @type {Error} */ (e).message); return null; }
   })();
 };
 A.errors = [];
+/** @type {Record<string, boolean>} */
 const LEGACY = {};
 // MEMORY's CPU, the screen's side (the page's main thread): its frames, how long each took to draw (the VSE-88's part
 // apart), summed and published once a second as V.perf.last
+/** @type {ScreenPerf} */
 A.perf = { t0: 0, frames: 0, draw: 0, vid: 0, peak: 0, last: null };
 // ======================================================================= pinching
 // The browser's own zoom is off: iOS ignores user-scalable=no, and once it had zoomed in the screen took every touch,
 // so nothing could zoom back out. Two fingers on the screen zoom it here instead: from fitting the window (never
 // smaller) to four times, about the fingers, and move it; brought back near fitting it snaps to fit. HI-RES only
 // (LO-RES fills the phone). While two fingers are down, and until both are up, the fingers press nothing.
+/** @type {ZoomState} */
 const Z = { s: 1, x: 0, y: 0, t: new Map(), g: null, lock: false };
 A.zoom = Z;
 const zTwo = () => { const [a, b] = [...Z.t.values()]; return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }; };
-const zBusy = e => Z.lock && e.pointerType === 'touch';
+const zBusy = (/** @type {PointerEvent} */ e) => Z.lock && e.pointerType === 'touch';
 // one finger at a time: a second one on the glass (a thumb resting, a two-finger touch) is not a second pointer here
-const second = e => e.isPrimary === false && e.pointerType !== 'mouse';
+const second = (/** @type {PointerEvent} */ e) => e.isPrimary === false && e.pointerType !== 'mouse';
 // the engine's edits come in as ops: host automation, the pattern playing, recorded notes, slices to a kit
-M.onEngineOps = (ops, label) => Doc.fromEngine(ops, label);
+/** @param {EngineOp[]} ops @param {string} [label] */
+M.onEngineOps = (ops, label) => Doc.fromEngine(/** @type {Op[]} */ (ops), label); // (the engine writes the kernel's ops)
 M.onEngineSong = (song, label) => Doc.engineSong(song, label);
 M.onSongChanged = () => {};
 // Each step is written to the start-up log (ui/model.js, S88Boot) as it happens: the start-up screen shows it

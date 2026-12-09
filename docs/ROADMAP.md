@@ -216,8 +216,17 @@ Breaking changes allowed, so:
   A file the page loads as 'name.js?N' (worklet.js?5) must change its tag when it changes: tools/cache-tags.json keeps
   each tag and the file's hash at it, tools/cache_tags.mjs fails when the file changed and the tag did not (in npm run
   typecheck and check.sh; --write after a bump).
-  Left: S88 is still `any` to the rest of the screen (each page file can take `@type {S88Model}` as budget.js does, now
-  that model.d.ts and bridge.d.ts cover both halves); ui/compute.js (a worker) the same way as the worklet.
+  *Made (2026-12-09, Paul: "If something isn't strictly type safe then true it up"): the whole screen but LO-RES in the
+  strict check, 90 files, none `any` at the module level: each global (S88, S88App, S88V, S88K, S88G, S88D, S88L,
+  S88State with UiState, S88Transport, the band composer, the hosts' S88Web and JUCE) has its interface in ui/types and
+  the code building it is checked against it; no @ts-ignore anywhere. The checker found real bugs: the sidebar's
+  mangle badge read track.mangles (gone since schema 2) and never showed; a failed library or tables load was
+  swallowed (web-backend.js parsed an answer already parsed); SOUND's tuning pick drew a long name as "undefined"; a
+  missing pattern index made NaN (C.ctx). tools/tsc_ui.mjs and check.sh no longer pass when the checker is missing (a
+  worktree without node_modules ran nothing and said "no new type errors"). LO-RES keeps the loose check and its
+  baseline (169 findings) until it is taken up again.
+  Left: the `any`s that are honest (the engine's JSON answers, a drag's scratch values, a few kernel.d.ts fields the
+  schema fills that could be required: Song's progs, fx, tables, mix; Morph.from as a point).*
 
 ## 7. The engine, reviewed: the chip, the sound and the mix
 

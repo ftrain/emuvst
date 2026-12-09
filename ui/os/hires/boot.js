@@ -9,7 +9,7 @@
 (function () {
 'use strict';
 const G = window.S88G, K = window.S88K, M = window.S88, B = window.S88Boot;
-const BS = window.S88BootScreen = /** @type {any} */ ({});
+const BS = window.S88BootScreen = /** @type {S88BootScreenApi} */ ({});
 
 // How long the screen stays up at the least, in ms. FULL, 1200: time to read the logotype and see the lines land; a
 // screen that comes and goes in less than about a second reads as a flicker, not as a screen. Short enough that a
@@ -20,17 +20,19 @@ BS.MEMTEST_MS = 900; // the memory test counts the map in this long (inside MIN_
 BS.STUCK_MS = 20000; // a part still loading this long after the rest is in: said to have failed (as the engine's guard)
 BS.MODES = ['full', 'short', 'off'];
 BS.NAMES = { full: 'FULL', short: 'SHORT', off: 'OFF' };
+/** @type {(v: unknown) => v is BootMode} */
+const isMode = v => BS.MODES.includes(/** @type {BootMode} */ (v));
 const store = () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } };
 // the mode: the host's (a headless run says off), then ?boot=, then the setting, then FULL (the plugin: SHORT)
 BS.mode = () => {
-  const h = window.S88BootMode; if (BS.MODES.includes(h)) return h;
+  const h = window.S88BootMode; if (isMode(h)) return h;
   const q = typeof location !== 'undefined' && /[?&]boot=(full|short|off|0|1)(&|$)/.exec(location.search || '');
-  if (q) return q[1] === '0' ? 'off' : q[1] === '1' ? 'full' : q[1];
+  if (q) return q[1] === '0' ? 'off' : q[1] === '1' ? 'full' : /** @type {BootMode} */ (q[1]); // (the pattern's: full, short or off)
   const st = store(); let v = null; try { v = st && st.getItem('s88.boot'); } catch (e) { /* none */ }
-  if (BS.MODES.includes(v)) return v;
+  if (isMode(v)) return v;
   return M.plugin ? 'short' : 'full';
 };
-BS.setMode = m => { const st = store(); try { if (st) st.setItem('s88.boot', m); } catch (e) { /* private mode */ } };
+BS.setMode = (/** @type {BootMode} */ m) => { const st = store(); try { if (st) st.setItem('s88.boot', m); } catch (e) { /* private mode */ } };
 
 // The small print under the logotype (HI-RES): the maker's line, then a notice that changes with the day. Stellate
 // Computer Music's own words, 1988 to 1991 (the story: the head of docs/STELLATE88.md). Not the start-up log's: the
@@ -49,11 +51,13 @@ BS.NOTICES = [
 BS.smallPrint = (d = new Date()) => BS.MAKER + '  ' + BS.NOTICES[Math.floor(d.getTime() / 86400000) % BS.NOTICES.length];
 
 // ======================================================================= the state
-const S = BS.state = { open: true, s0: null, mode: BS.mode(), skip: false, ready: false, readyAt: 0, crash: null, choice: null, asked: false, last: 0 };
+const S = BS.state = /** @type {BootScreenState} */ ({ open: true, s0: null, mode: BS.mode(), skip: false, ready: false, readyAt: 0, crash: null, choice: null, asked: false, last: 0 });
 BS.showing = () => S.open;
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 // the machine's own lines (the native STELLATE 88's devices, timed by the machine), merged with DMAOS's by time
-let mlog = [], mlogAt = -1;
+/** @type {BootLine[]} */
+let mlog = [];
+let mlogAt = -1;
 const machineLog = () => {
   const w = window.S88Web;
   if (!w || typeof w.machineLog !== 'function') return mlog;
@@ -65,7 +69,7 @@ BS.lines = () => machineLog().concat(B.lines).slice().sort((a, b) => a.t - b.t);
 // the extensions: what a check finds there (a page registered, a table loaded, a capability the host has)
 const V = () => window.S88V, C = () => window.S88C;
 BS.EXT = [
-  { id: 'voice', after: 'samples', label: 'VOICE', icon: 'ex:voice', test: () => V().voicePanel && M.VOICE_TYPES && M.VOICE_TYPES.length + ' SINGERS' },
+  { id: 'voice', after: 'samples', label: 'VOICE', icon: 'ex:voice', test: () => typeof V().voicePanel === 'function' && M.VOICE_TYPES && M.VOICE_TYPES.length + ' SINGERS' },
   { id: 'table', after: 'tables', label: 'TABLE', icon: 'ex:table', test: () => V().page('table') && M.TABLE_ROM.length && M.TABLE_ROM.length + ' SETS' },
   { id: 'cube', after: 'tables', label: 'CUBE', icon: 'ex:cube', test: () => { const n = M.TABLE_ROM.filter(t => t.dims && t.dims[1] > 1 && t.dims[2] > 1).length; return n && n + ' CUBES'; } },
   { id: 'subs', after: 'engine', label: 'SUBS', icon: 'ex:subs', test: () => C().get('sub.add') && 'IN NOTES' },
@@ -74,14 +78,14 @@ BS.EXT = [
   { id: 'remix', after: 'effects', label: 'REMIX', icon: 'ex:remix', test: () => M.REMIX_MODES && M.REMIX_MODES.length && M.REMIX_MODES.length + ' MOVES' },
   { id: 'smart', after: 'effects', label: 'SMART MIX', icon: 'ex:smart', test: () => typeof M.smartMix === 'function' && C().get('mix.smart') && 'ON THE MXA-88' },
   { id: 'band', after: 'band', label: 'COMPOSE', icon: 'ex:band', test: () => M.band && M.band.genres && M.band.genres().length && M.band.genres().length + ' GENRES' },
-  { id: 'lores', after: 'sounds', label: 'LO-RES', icon: 'ex:lores', test: () => V().lo && V().lo.pages.length && '320 X 200' },
-  { id: 'midi', after: 'audio', label: 'MIDI', icon: 'ex:midi', test: () => M.plugin ? 'FROM THE HOST' : window.S88Web && window.S88Web.native ? 'IO-88' : typeof navigator !== 'undefined' && navigator.requestMIDIAccess ? 'WEB MIDI' : null },
+  { id: 'lores', after: 'sounds', label: 'LO-RES', icon: 'ex:lores', test: () => { const lo = V().lo; return lo && lo.pages.length && '320 X 200'; } },
+  { id: 'midi', after: 'audio', label: 'MIDI', icon: 'ex:midi', test: () => M.plugin ? 'FROM THE HOST' : window.S88Web && window.S88Web.native ? 'IO-88' : typeof navigator !== 'undefined' && typeof navigator.requestMIDIAccess === 'function' ? 'WEB MIDI' : null },
   { id: 'floppy', after: 'grooves', label: 'FLOPPY', icon: 'ex:floppy', test: () => typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined' && 'SONGS AS PNG' },
 ];
 // run the checks, in order, each a line of the log as it runs (main.js, when the rest is in)
 // each extension is checked as soon as the part it stands on is in (its `after` line done), so the row fills one by
 // one with the loading, not all at once at the end; main.js runs the rest when everything is in (final)
-BS.extensions = (final) => {
+BS.extensions = (/** @type {boolean | undefined} */ final) => {
   for (const x of BS.EXT) {
     if (B.line && B.line('ext:' + x.id)) continue; // (noted already)
     const dep = x.after && B.line ? B.line(x.after) : null;
@@ -90,11 +94,11 @@ BS.extensions = (final) => {
   }
 };
 // main.js: the screen's start is over (err: it could not start at all)
-BS.settled = err => { S.ready = true; S.readyAt = B.clock(); if (err) S.crash = String(err && err.message || err); if (!S.loop) startLoop(); };
+BS.settled = (/** @type {unknown} */ err) => { S.ready = true; S.readyAt = B.clock(); if (err) S.crash = String(err && /** @type {{ message?: string }} */ (err).message || err); if (!S.loop) startLoop(); };
 // open it again over the log as it stands (the tests; the start-up of this session, shown once more)
 BS.replay = (mode = BS.mode()) => { Object.assign(S, { open: true, s0: null, mode, skip: false, go: false, crash: null, choice: null, asked: false }); };
 // main.js: a press or a key while it shows. -> true if it took it
-BS.input = e => {
+BS.input = (/** @type {{ metaKey?: boolean, ctrlKey?: boolean } | null | undefined} */ e) => {
   if (!S.open || K.dialog || S.crash) return false;
   if (e && (e.metaKey || e.ctrlKey)) return false; // (the menu's keys)
   S.skip = true; // (while loading: the rest of the lines at once)
@@ -106,6 +110,7 @@ BS.input = e => {
 // STELLATE 88 in its own letters: six cells by eight, two-cell stems, set italic (each row a little right of the one
 // under it), the lower rows split by speed lines; STELLATE in chrome, the 88 in the eight track colours a row each,
 // and before it the badge's eight bars. c: a cell's size in pixels (7 at HI-RES, 3 at LO-RES).
+/** @type {Record<string, string[]>} */
 const GLYPHS = {
   S: ['.####.', '##..##', '##....', '.####.', '....##', '....##', '##..##', '.####.'],
   T: ['######', '######', '..##..', '..##..', '..##..', '..##..', '..##..', '..##..'],
@@ -119,15 +124,15 @@ const CHROME = ['white', 'white', 'g13', 'g12', 'g11', 'g10', 'g9', 'g8'];
 // (a step every CYCLE_MS), and a glint runs along STELLATE's chrome now and then; still under reduced motion
 const CYCLE_MS = 110, GLINT_MS = 2600;
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-BS.cyclePhase = t => calm() ? 0 : Math.floor(t / CYCLE_MS) % 8;
-const geom = c => ({ adv: 7 * c, space: 4 * c, slant: c >= 5 ? 2 : 1, bars: 8 * Math.max(2, c - 2) + 3 * c, drop: Math.max(1, c >> 1) });
+BS.cyclePhase = (/** @type {number} */ t) => calm() ? 0 : Math.floor(t / CYCLE_MS) % 8;
+const geom = (/** @type {number} */ c) => ({ adv: 7 * c, space: 4 * c, slant: c >= 5 ? 2 : 1, bars: 8 * Math.max(2, c - 2) + 3 * c, drop: Math.max(1, c >> 1) });
 // the logotype's width at cell c
-BS.logoWidth = c => { const g = geom(c); return g.bars + 8 * g.adv + g.space + 2 * g.adv - c + 7 * g.slant; };
+BS.logoWidth = (/** @type {number} */ c) => { const g = geom(c); return g.bars + 8 * g.adv + g.space + 2 * g.adv - c + 7 * g.slant; };
 // the speed lines: a lower row loses its bottom pixels (HI-RES 1, 2, 3; LO-RES 1 on the last two)
-const rowH = (c, r) => c >= 5 ? c - Math.max(0, r - 4) : c - (r >= 6 ? 1 : 0);
-BS.logo = (x, y, c) => {
-  const g = geom(c), sx = r => (7 - r) * g.slant;
-  const cells = (x0, rows, colour, dx = 0, dy = 0) => rows.forEach((row, r) => { for (let i = 0; i < 6; ++i) if (row[i] === '#') G.fill(x0 + sx(r) + i * c + dx, y + r * c + dy, c, rowH(c, r), colour(r)); });
+const rowH = (/** @type {number} */ c, /** @type {number} */ r) => c >= 5 ? c - Math.max(0, r - 4) : c - (r >= 6 ? 1 : 0);
+BS.logo = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ c) => {
+  const g = geom(c), sx = (/** @type {number} */ r) => (7 - r) * g.slant;
+  const cells = (/** @type {number} */ x0, /** @type {string[]} */ rows, /** @type {(r: number) => Colour} */ colour, dx = 0, dy = 0) => rows.forEach((row, r) => { for (let i = 0; i < 6; ++i) if (row[i] === '#') G.fill(x0 + sx(r) + i * c + dx, y + r * c + dy, c, rowH(c, r), colour(r)); });
   const parts = []; let cx = x;
   // the badge: eight bars, each a track colour
   const bw = Math.max(2, c - 2), bg = Math.max(1, (g.bars - 3 * c - 8 * bw) / 7 | 0);
@@ -148,18 +153,18 @@ BS.logo = (x, y, c) => {
   return { w: cx - x - c + 7 * g.slant, h: 8 * c, word: x + g.bars };
 };
 // text set out across a width, letter by letter (the line under the logotype)
-const spaced = (x, cy, w, s, col, f) => {
+const spaced = (/** @type {number} */ x, /** @type {number} */ cy, /** @type {number} */ w, /** @type {string} */ s, /** @type {Colour} */ col, /** @type {FontName} */ f) => {
   const n = s.length, tw = [...s].reduce((a, ch) => a + G.tw(ch, f), 0), gap = n > 1 ? Math.max(0, (w - tw) / (n - 1)) : 0;
   let cx = x; for (const ch of s) { G.text(Math.round(cx), cy, ch, col, f); cx += G.tw(ch, f) + gap; }
 };
 // the eight track colours as a rule
-const rule = (x, y, w, h) => { for (let i = 0; i < 8; ++i) { const a = Math.round(x + w * i / 8), b = Math.round(x + w * (i + 1) / 8); G.fill(a, y, b - a, h, G.TRACK[i]); } };
+const rule = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => { for (let i = 0; i < 8; ++i) { const a = Math.round(x + w * i / 8), b = Math.round(x + w * (i + 1) / 8); G.fill(a, y, b - a, h, G.TRACK[i]); } };
 
 // ======================================================================= the memory test
 const KB = 1024;
 // the regions counted, from the memory map: [name, address, bytes]; the sample ROM's size once it is known
 BS.regions = () => {
-  const mm = M.MEMORY || {}, out = [['ROM', mm.rom], ['RAM', mm.ram], ['VIDEO', mm.vram], ['VSE-88', mm.vse]].filter(([, r]) => r && r.size).map(([n, r]) => ({ name: n, at: r.at, size: r.size }));
+  const mm = /** @type {Partial<S88Model['MEMORY']>} */ (M.MEMORY || {}), out = /** @type {BootRegion[]} */ (/** @type {[string, { at: number, size: number } | undefined][]} */ ([['ROM', mm.rom], ['RAM', mm.ram], ['VIDEO', mm.vram], ['VSE-88', mm.vse]]).filter(([, r]) => r && r.size).map(([n, r]) => ({ name: n, at: /** @type {{ at: number }} */ (r).at, size: /** @type {{ size: number }} */ (r).size }))); // (filtered: each has one)
   const sl = B.line('samples'), srom = mm.sampleRom || (sl && sl.bytes) || 0;
   if (srom) out.push({ name: 'SAMPLE ROM', at: null, size: srom });
   if (mm.sampleRam) out.push({ name: 'SAMPLE RAM', at: null, size: mm.sampleRam });
@@ -167,27 +172,29 @@ BS.regions = () => {
 };
 // how far the count has got: bytes counted per region, in order, the whole map known so far in MEMTEST_MS (the
 // sample ROM's size, when it is known only once the library is in, joins the count then); skipped or past MIN_MS, all
-const counted = (regs, el) => {
+const counted = (/** @type {BootRegion[]} */ regs, /** @type {number} */ el) => {
   const all = S.skip || el >= BS.MIN_MS[S.mode], total = regs.reduce((a, r) => a + r.size, 0);
   let left = all ? Infinity : total * Math.min(1, el / BS.MEMTEST_MS);
   return regs.map(r => { const n = Math.min(r.size, left); left -= n; return n; });
 };
-const kText = n => Math.floor(n / KB) + 'K';
-const hex6 = n => '$' + n.toString(16).toUpperCase().padStart(6, '0');
+const kText = (/** @type {number} */ n) => Math.floor(n / KB) + 'K';
+const hex6 = (/** @type {number} */ n) => '$' + n.toString(16).toUpperCase().padStart(6, '0');
 
 // ======================================================================= what shows now
 // the lines revealed so far: all that happened, paced over MIN_MS so they land one by one (a line is never shown
 // before it happens; past MIN_MS, or skipped, or failed, each shows the moment it happens)
-const reveal = (lines, el) => {
+const reveal = (/** @type {BootLine[]} */ lines, /** @type {number} */ el) => {
   if (S.skip || B.failed().length || el >= BS.MIN_MS[S.mode] || S.mode === 'off') return lines;
   return lines.slice(0, Math.ceil(lines.length * Math.min(1, el / BS.MIN_MS[S.mode])));
 };
-const busy = lines => lines.filter(l => l.state === 'busy');
-const msText = l => { const ms = l.state === 'busy' ? B.clock() - l.t : l.ms || 0; return ms < 1 ? '<1 MS' : Math.round(ms) + ' MS'; };
+const busy = (/** @type {BootLine[]} */ lines) => lines.filter(l => l.state === 'busy');
+const msText = (/** @type {BootLine} */ l) => { const ms = l.state === 'busy' ? B.clock() - l.t : l.ms || 0; return ms < 1 ? '<1 MS' : Math.round(ms) + ' MS'; };
 const dots = () => '.'.repeat(1 + Math.floor(now() / 250) % 3);
+/** @type {Record<string, [string, Colour] | undefined>} */
 const STATUS = { ok: ['OK', 'ok'], fail: ['FAIL', 'rec'] };
 
 // ======================================================================= HI-RES, 1024 x 640
+/** @param {BootLine[]} lines @param {number} el */
 function drawHi(lines, el) {
   const W = G.W, H = G.H;
   G.fill(0, 0, W, H, 'black');
@@ -225,10 +232,10 @@ function drawHi(lines, el) {
   G.text(sx, top + 4, 'SYSTEMS', 'wellDim', 'small'); G.fill(sx, top + 11, sw, 1, 'wellLine');
   const room = Math.floor((bot - top - 18) / lh), shown = sys.slice(Math.max(0, sys.length - room));
   shown.forEach((l, i) => {
-    const y = top + 22 + i * lh, fail = l.state === 'fail', st = STATUS[l.state];
+    const y = top + 22 + i * lh, fail = l.state === 'fail', st = STATUS[String(l.state)];
     G.icon(l.icon || 'bt:chip', sx, y - 8, 'wellText', null, 16);
-    K.label('boot.l' + i, sx + 24, y, 150, l.label, fail ? 'rec' : 'white', 'ui');
-    K.label('boot.d' + i, sx + 180, y, sw - 180 - 112, fail ? l.why : l.detail || (l.state === 'busy' ? 'LOADING' + dots() : ''), fail ? 'rec' : l.warn ? 'amber' : 'wellText', 'ui');
+    K.label('boot.l' + i, sx + 24, y, 150, l.label || '', fail ? 'rec' : 'white', 'ui');
+    K.label('boot.d' + i, sx + 180, y, sw - 180 - 112, fail ? l.why || '' : l.detail || (l.state === 'busy' ? 'LOADING' + dots() : ''), fail ? 'rec' : l.warn ? 'amber' : 'wellText', 'ui');
     K.label('boot.t' + i, sx + sw - 104, y, 64, msText(l), 'wellDim', 'ui', 'right');
     G.text(sx + sw - 28, y, st ? st[0] : dots(), st ? (l.warn && l.state === 'ok' ? 'amber' : st[1]) : 'amber', 'ui');
   });
@@ -236,11 +243,12 @@ function drawHi(lines, el) {
   const ext = lines.filter(l => l.group === 'ext'), ey = H - 82;
   G.text(32, ey - 6, 'EXTENSIONS', 'wellDim', 'small'); G.fill(32, ey + 1, W - 64, 1, 'wellLine');
   const slot = Math.floor((W - 64) / 12);
-  ext.forEach((l, i) => { const x = 32 + i * slot; G.icon(l.icon, x + Math.round((slot - 32) / 2), ey + 8, 'wellText', null, 32); K.label('boot.x' + i, x, ey + 50, slot, l.label, 'wellText', 'small', 'center'); });
+  ext.forEach((l, i) => { const x = 32 + i * slot; G.icon(l.icon || '', x + Math.round((slot - 32) / 2), ey + 8, 'wellText', null, 32); K.label('boot.x' + i, x, ey + 50, slot, l.label || '', 'wellText', 'small', 'center'); });
   status(H - 12, 32, W - 64, 'ui');
 }
 
 // ======================================================================= LO-RES, 320 x 200
+/** @param {BootLine[]} lines @param {number} el */
 function drawLo(lines, el) {
   const W = G.W, H = G.H;
   G.fill(0, 0, W, H, 'black');
@@ -253,24 +261,25 @@ function drawLo(lines, el) {
     const regs = BS.regions(), done = counted(regs, el), cur = Math.max(0, done.findIndex((n, i) => n < regs[i].size)), all = done.every((n, i) => n >= regs[i].size);
     const r = all ? null : regs[cur];
     G.text(8, y, 'MEMORY', 'wellDim', 'small');
-    K.label('boot.mem', 52, y, W - 52 - 30, all ? kText(done.reduce((a, n) => a + n, 0)) + ' TESTED' : r.name + ' ' + kText(done[cur]), 'wellText', 'small');
+    K.label('boot.mem', 52, y, W - 52 - 30, all ? kText(done.reduce((a, n) => a + n, 0)) + ' TESTED' : /** @type {BootRegion} */ (r).name + ' ' + kText(done[cur]), 'wellText', 'small');
     G.text(W - 20, y, all ? 'OK' : '..', all ? 'ok' : 'amber', 'small');
     y += 10;
   }
   const sys = lines.filter(l => l.group !== 'ext'), lh = 13, room = Math.floor((166 - y) / lh), shown = sys.slice(Math.max(0, sys.length - room));
   shown.forEach((l, i) => {
-    const ly2 = y + 2 + i * lh + 6, fail = l.state === 'fail', st = STATUS[l.state];
+    const ly2 = y + 2 + i * lh + 6, fail = l.state === 'fail', st = STATUS[String(l.state)];
     G.icon(l.icon || 'bt:chip', 8, ly2 - 6, 'wellText', null, 12);
-    K.label('boot.l' + i, 24, ly2, 84, l.label, fail ? 'rec' : 'white', 'small');
-    K.label('boot.d' + i, 112, ly2, W - 112 - 28, fail ? l.why : l.detail || (l.state === 'busy' ? 'LOADING' + dots() : ''), fail ? 'rec' : l.warn ? 'amber' : 'wellText', 'small');
+    K.label('boot.l' + i, 24, ly2, 84, l.label || '', fail ? 'rec' : 'white', 'small');
+    K.label('boot.d' + i, 112, ly2, W - 112 - 28, fail ? l.why || '' : l.detail || (l.state === 'busy' ? 'LOADING' + dots() : ''), fail ? 'rec' : l.warn ? 'amber' : 'wellText', 'small');
     G.text(W - 22, ly2, st ? st[0] : dots(), st ? (l.warn && l.state === 'ok' ? 'amber' : st[1]) : 'amber', 'small');
   });
   const ext = lines.filter(l => l.group === 'ext'), slot = 24, ex = Math.round((W - 12 * slot) / 2);
-  ext.forEach((l, i) => G.icon(l.icon, ex + i * slot + 4, 168, 'wellText', null, 16));
+  ext.forEach((l, i) => G.icon(l.icon || '', ex + i * slot + 4, 168, 'wellText', null, 16));
   status(H - 6, 8, W - 16, 'small');
 }
 
 // the bottom line: how it is going, and what a press does
+/** @param {number} cy @param {number} x @param {number} w @param {FontName} f */
 function status(cy, x, w, f) {
   const lo = G.mode === 'lores', all = BS.lines(), left = busy(all).length, failed = B.failed().length;
   const msg = S.crash ? 'DMAOS COULD NOT START' : failed ? (lo ? 'A PART FAILED' : 'A PART DID NOT LOAD') : S.ready && !left ? 'READY IN ' + ((S.readyAt - B.t0) / 1000).toFixed(2) + ' S' : 'STARTING' + dots();
@@ -282,6 +291,7 @@ function status(cy, x, w, f) {
 
 // ======================================================================= what to do when a part fails
 const host = () => (M.plugin ? 'plugin' : window.S88Web && window.S88Web.native ? 'native' : 'web');
+/** @param {BootLine} l */
 function ask(l) {
   S.asked = true;
   const buttons = [];
@@ -334,6 +344,7 @@ BS.draw = () => {
 
 // ======================================================================= its own frames, until main.js's begin
 let last = 0;
+/** @param {number} t */
 function loop(t) {
   if (!BS.ownLoop || !S.open) { S.loop = false; return; }
   requestAnimationFrame(loop);

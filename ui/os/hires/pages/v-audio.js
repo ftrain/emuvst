@@ -11,6 +11,7 @@ const clamp = Host.clamp;
 const { RATE, TOOLS, FX_SRC, st, takeOf, fmtStep, fmtSecs, CLIPF, peaksOf } = window.S88App.audioParts; // (os/app/audio.js)
 V.add({ key: 'audio', name: 'AUDIO', icon: 'mAUDIO', parent: 'sample', tip: 'Clips of recorded audio on the bars: record, import, edit', draw });
 
+/** @param {number} x @param {number} y @param {number} w @param {number} h @param {number} id @param {number} from @param {number} to @param {Colour} col */
 function wave(x, y, w, h, id, from, to, col) {
   const cols = Math.max(1, Math.floor(w)), d = peaksOf(id, from, to, cols); G.fill(x, y + h / 2, w, 1, 'wellLine2');
   if (!d) return;
@@ -18,6 +19,7 @@ function wave(x, y, w, h, id, from, to, col) {
 }
 V.audioWave = wave;
 
+/** @param {Rect} r */
 function draw(r) {
   const s = M.song, c = C.ctx(), tr = c.tr, a = st();
   const b = V.header(r, 'AUDIO', 'mAUDIO', G.tc(U.track, 'd'));
@@ -29,7 +31,7 @@ function draw(r) {
   const cls = tr.clips || []; if (a.clip >= cls.length) a.clip = Math.max(0, cls.length - 1);
   const cl = cls[a.clip], take = cl && takeOf(cl.media), x0 = b.x + 6, w0 = b.w - 12;
   // ---- the bars and the clips
-  const bars = Math.max(E.songBars(s), 8, Math.ceil(Math.max(0, ...cls.map(q => (q.at || 0) + V.clipSteps(q, s.bpm || 120))) / 16) + 1), ty = b.y, th = 58, bw = w0 / bars, sx = st => x0 + st / 16 * bw;
+  const bars = Math.max(E.songBars(s), 8, Math.ceil(Math.max(0, ...cls.map(q => (q.at || 0) + V.clipSteps(q, s.bpm || 120))) / 16) + 1), ty = b.y, th = 58, bw = w0 / bars, sx = (/** @type {number} */ st) => x0 + st / 16 * bw;
   G.well(x0, ty, w0, th, 'well');
   for (let k = 0; k <= bars; ++k) { G.fill(x0 + k * bw, ty, 1, k % 4 ? 4 : 8, 'wellLine2'); if (k % 4 === 0 && k < bars && bw * 4 > 24) K.label('au.bar' + k, x0 + k * bw + 3, ty + 8, 30, String(k + 1), 'wellDim', 'small'); }
   K.region(x0, ty, w0, th, { id: 'au.lane', under: true, cmd: 'audio.selectNone', tip: 'The track\'s clips on the song\'s bars', click: () => { if (a.sel) C.exec('audio.selectNone'); } });
@@ -50,23 +52,23 @@ function draw(r) {
   G.well(x0, wy, w0, wh, 'well');
   if (cl && take) {
     wave(x0, wy + 16, w0, wh - 20, cl.media, 0, n, 't3');
-    const fx = f => x0 + f / Math.max(1, n) * w0, f0 = cl.from || 0, f1 = cl.len > 0 ? f0 + cl.len : n;
+    const fx = (/** @type {number} */ f) => x0 + f / Math.max(1, n) * w0, f0 = cl.from || 0, f1 = cl.len > 0 ? f0 + cl.len : n;
     G.alpha(0.25); if (f0 > 0) G.fill(x0, wy, fx(f0) - x0, wh, 'black'); if (f1 < n) G.fill(fx(f1), wy, x0 + w0 - fx(f1), wh, 'black'); G.alpha(1);
     if (a.sel) { G.alpha(0.35); G.fill(fx(a.sel[0]), wy, Math.max(1, fx(a.sel[1]) - fx(a.sel[0])), wh, 'amber'); G.alpha(1); }
     K.elide('au.tn', x0 + 6, wy + 8, w0 - 12, take.name + ' · ' + fmtSecs(n) + ' · ' + M.bytesText(take.bytes) + (take.bpm ? ' · ' + Math.round(take.bpm) + ' BPM' : '') + (a.sel ? ' · SELECTED ' + fmtSecs(a.sel[1] - a.sel[0]) : ''), 'wellText', 'small');
     K.region(x0, wy, w0, wh, { id: 'au.wave', cursor: 'beam', cmd: 'audio.select', tip: 'Drag across to select. The tools work on the selection',
       down: mx => { a.drag = [mx, mx]; }, move: mx => { if (a.drag) a.drag[1] = clamp(mx, x0, x0 + w0); },
-      up: () => { if (!a.drag) return; const p = a.drag.map(v => Math.round((v - x0) / w0 * n)); a.drag = null; if (Math.abs(p[1] - p[0]) < 2) C.exec('audio.selectNone'); else C.exec('audio.select', { from: Math.min(...p), to: Math.max(...p) }); } });
+      up: () => { if (!a.drag) return; const p = a.drag.map((/** @type {number} */ v) => Math.round((v - x0) / w0 * n)); a.drag = null; if (Math.abs(p[1] - p[0]) < 2) C.exec('audio.selectNone'); else C.exec('audio.select', { from: Math.min(...p), to: Math.max(...p) }); } });
     if (a.drag) { G.alpha(0.35); G.fill(Math.min(...a.drag), wy, Math.abs(a.drag[1] - a.drag[0]), wh, 'amber'); G.alpha(1); }
   } else K.label('au.nt', x0 + 10, wy + wh / 2, w0 - 20, cl ? 'Its take is not on this machine' : 'No clips yet: RECORD, or IMPORT a file, or put a take on the track', 'wellDim');
   // ---- the tools
   const ry = wy + wh + 6, cs = K.cols(x0, w0, Array(TOOLS.length + 2).fill('1fr'), 3);
-  TOOLS.forEach((t, i) => K.button('au.t' + i, cs[i][0], ry, cs[i][1], 22, { cmd: 'audio.edit', args: { op: t.op }, font: 'small', icon: null }));
+  TOOLS.forEach((/** @type {{ op: string }} */ t, /** @type {number} */ i) => K.button('au.t' + i, cs[i][0], ry, cs[i][1], 22, { cmd: 'audio.edit', args: { op: t.op }, font: 'small', icon: null }));
   K.button('au.all', cs[TOOLS.length][0], ry, cs[TOOLS.length][1], 22, { cmd: 'audio.selectAll', font: 'small' });
   K.button('au.none', cs[TOOLS.length + 1][0], ry, cs[TOOLS.length + 1][1], 22, { cmd: 'audio.selectNone', font: 'small' });
   const ey = ry + 28, ec = K.cols(x0, w0, ['1.3fr', '1.6fr', '1fr', 8, '1fr', '1fr', '1fr', 8, '1fr'], 4);
-  K.field('au.gain', ec[0][0], ey, ec[0][1], 20, Object.assign(C.bind('audio.gain'), { label: 'GAIN', min: -48, max: 24, step: 0.5, fmt: v => (v > 0 ? '+' : '') + v + ' DB', set: v => C.exec('audio.gain', { value: v }) }));
-  K.pick('au.fx', ec[1][0], ey, ec[1][1], 20, Object.assign(C.bind('audio.fx'), { label: 'EFFECT', opts: FX_SRC.map((n2, k) => k < 3 && (tr.inserts || [])[k] ? (k + 1) + ' ' + tr.inserts[k].type : n2), set: v => C.exec('audio.fx', { value: v }) }));
+  K.field('au.gain', ec[0][0], ey, ec[0][1], 20, Object.assign(C.bind('audio.gain'), { label: 'GAIN', min: -48, max: 24, step: 0.5, fmt: (/** @type {number} */ v) => (v > 0 ? '+' : '') + v + ' DB', set: (/** @type {number} */ v) => C.exec('audio.gain', { value: v }) }));
+  K.pick('au.fx', ec[1][0], ey, ec[1][1], 20, Object.assign(C.bind('audio.fx'), { label: 'EFFECT', opts: FX_SRC.map((/** @type {string} */ n2, /** @type {number} */ k) => k < 3 && (tr.inserts || [])[k] ? (k + 1) + ' ' + (tr.inserts || [])[k].type : n2), set: (/** @type {number} */ v) => C.exec('audio.fx', { value: v }) }));
   K.button('au.apply', ec[2][0], ey, ec[2][1], 20, { cmd: 'audio.effect' });
   K.button('au.trim', ec[4][0], ey, ec[4][1], 20, { cmd: 'audio.trim' });
   K.button('au.whole', ec[5][0], ey, ec[5][1], 20, { cmd: 'audio.untrim' });
@@ -75,15 +77,16 @@ function draw(r) {
   // ---- the clip's settings
   const fy = ey + 28, fc = K.cols(x0, w0, ['1fr', '1fr', '1fr', '1fr', '1fr', 80], 6);
   if (cl) {
+    /** @type {Record<string, (v: number) => string>} */
     const FM = { at: fmtStep, loops: v => v + 'X', gain: v => (v > 0 ? '+' : '') + v + ' DB', fadeIn: v => Math.round(v / RATE * 1000) + ' MS', fadeOut: v => Math.round(v / RATE * 1000) + ' MS' };
     ['at', 'loops', 'gain', 'fadeIn', 'fadeOut'].forEach((key, i) => { const f = CLIPF[key]; K.field('au.f' + key, fc[i][0], fy, fc[i][1], 20, Object.assign(C.bind('audio.value', { key }), { label: f[0], min: f[1], max: f[2], def: f[3], step: f[4], fmt: FM[key] })); });
-    K.toggle('au.lock', fc[5][0], fy, fc[5][1], 20, Object.assign(C.bind('audio.value', { key: 'lock' }), { label: cl.lock === 0 ? 'FREE' : 'LOCKED', set: v => C.exec('audio.value', { key: 'lock', value: v ? 1 : 0 }) }));
+    K.toggle('au.lock', fc[5][0], fy, fc[5][1], 20, Object.assign(C.bind('audio.value', { key: 'lock' }), { label: cl.lock === 0 ? 'FREE' : 'LOCKED', set: (/** @type {number} */ v) => C.exec('audio.value', { key: 'lock', value: v ? 1 : 0 }) }));
   }
   // ---- the recorder
   const ky = fy + 30, rec = M.audioRec || {}, kc = K.cols(x0, w0, ['1fr', '1fr', '1fr', '1fr', '1fr', '2fr'], 6);
-  K.field('au.in', kc[0][0], ky, kc[0][1], 22, Object.assign(C.bind('audio.recIn'), { label: 'IN', min: 1, max: 999, set: v => C.exec('audio.recIn', { value: v }) }));
-  K.field('au.out', kc[1][0], ky, kc[1][1], 22, Object.assign(C.bind('audio.recOut'), { label: 'OUT', min: 0, max: 999, fmt: v => v ? String(v) : 'STOP', set: v => C.exec('audio.recOut', { value: v }) }));
-  K.field('au.cnt', kc[2][0], ky, kc[2][1], 22, Object.assign(C.bind('audio.recCount'), { label: 'COUNT', min: 0, max: 4, set: v => C.exec('audio.recCount', { value: v }) }));
+  K.field('au.in', kc[0][0], ky, kc[0][1], 22, Object.assign(C.bind('audio.recIn'), { label: 'IN', min: 1, max: 999, set: (/** @type {number} */ v) => C.exec('audio.recIn', { value: v }) }));
+  K.field('au.out', kc[1][0], ky, kc[1][1], 22, Object.assign(C.bind('audio.recOut'), { label: 'OUT', min: 0, max: 999, fmt: (/** @type {number} */ v) => v ? String(v) : 'STOP', set: (/** @type {number} */ v) => C.exec('audio.recOut', { value: v }) }));
+  K.field('au.cnt', kc[2][0], ky, kc[2][1], 22, Object.assign(C.bind('audio.recCount'), { label: 'COUNT', min: 0, max: 4, set: (/** @type {number} */ v) => C.exec('audio.recCount', { value: v }) }));
   K.button('au.rec', kc[3][0], ky, kc[3][1], 22, { cmd: 'audio.record', acc: 'rec', on: rec.state > 0 && rec.track === c.t, col: 'rec' });
   K.button('au.stop', kc[4][0], ky, kc[4][1], 22, { cmd: 'audio.recStop' });
   K.meter(kc[5][0], ky + 4, kc[5][1], 6, rec.input || 0, {});

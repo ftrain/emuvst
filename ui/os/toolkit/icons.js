@@ -491,27 +491,35 @@ const PT = G.POINTERS = {
   cross: { h: [7, 7], p: ['......###......', '......#W#......', '......#W#......', '......#W#......', '......#W#......', '......#W#......', '###############', '#WWWWW#.#WWWWW#', '###############', '......#W#......', '......#W#......', '......#W#......', '......#W#......', '......#W#......', '......###......'] },
 };
 // ======================================================================= END GENERATED
+/** @type {Record<string, IconEntry>} */
+const ICONS = I;
+/** @type {Record<string, PointerBitmap>} */
+const PTRS = PT;
 G.fxIcon = name => 'fx:' + name;
 G.remixIcon = name => 'rx:' + name;
-G.mangleIcon = type => I['mg:' + type] ? 'mg:' + type : 'pMangle';
+G.mangleIcon = type => ICONS['mg:' + type] ? 'mg:' + type : 'pMangle';
 
 // ======================================================================= drawing an icon
+/** @param {string[]} bm @param {number} x @param {number} y @param {string} ch */
 const matCol = (bm, x, y, ch) => { // highlight, face or shade, by where the pixel sits in its material
-  const m = G.MAT[ch]; const at = (i, j) => (bm[j] || '')[i] || '.';
+  const m = G.MAT[ch]; const at = /** @type {(i: number, j: number) => string} */ (i, j) => (bm[j] || '')[i] || '.';
   const lo = at(x + 1, y) !== ch || at(x, y + 1) !== ch, hi = at(x - 1, y) !== ch || at(x, y - 1) !== ch;
   return lo && !hi ? m[2] : hi && !lo ? m[0] : lo && hi ? (at(x + 1, y) !== ch && at(x, y + 1) !== ch ? m[2] : m[1]) : m[1];
 };
 const DIM = new Set(['g5', 'g6', 'g7', 'g8', 'g9']);
 // the colour of one cell; a dimmed icon (disabled) is drawn in greys
+/** @param {string[]} bm @param {number} x @param {number} y @param {string} ch @param {Colour} ink @param {Colour | null} acc @param {boolean} colour @param {boolean} dim @returns {Colour} */
 const cellCol = (bm, x, y, ch, ink, acc, colour, dim) => {
   if (ch === '#') return colour && !dim ? 'black' : ink; // the outline: black round a colour icon; a one-colour glyph is the ink
   if (ch === '+') return acc || ink;
   if (G.MAT[ch]) { const c = matCol(bm, x, y, ch); if (!dim) return c; return c.endsWith('h') ? 'g12' : c.endsWith('l') ? 'g7' : 'g10'; }
-  const f = FLAT[ch]; if (!f) return ink;
+  const f = /** @type {Record<string, string>} */ (FLAT)[ch]; if (!f) return ink;
   return dim ? 'g9' : f;
 };
+/** @param {string[]} bm */
 const isColour = bm => bm.some(r => /[a-zA-Z]/.test(r));
 // pick the bitmap for a size: the largest that fits, else the smallest
+/** @param {IconEntry} ent @param {number} size @returns {string[]} */
 const pick = (ent, size) => {
   if (Array.isArray(ent)) return ent;
   const ns = Object.keys(ent).map(Number).filter(n => ent[n]).sort((a, b) => a - b);
@@ -524,10 +532,15 @@ const pick = (ent, size) => {
 // (G.D, LO-RES at two dots) the drawing for size x D, one dot a pixel, where it has one.
 // ---- the chunky icon pack (ui/os/toolkit/iconpack.js), drawn first where it has the icon: one pixel a dot, never smoothed.
 // A disabled icon (a dim ink) is drawn in four greys by its brightness; the singer's shirt takes the accent.
+/** @type {Record<string, Uint8Array>} */
 const packBits = {};
+/** @param {string} b64 */
 const unpack = b64 => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; ++i) a[i] = s.charCodeAt(i); return a; };
+/** @param {string} key @param {string} b64 */
 const bitsOf = (key, b64) => packBits[key] || (packBits[key] = unpack(b64));
+/** @param {string} hex */
 const greyOf = hex => { const v = parseInt(hex.slice(1), 16), l = 0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255); return l < 60 ? 'g5' : l < 120 ? 'g8' : l < 190 ? 'g10' : 'g12'; };
+/** @param {string} name @param {number} x @param {number} y @param {Colour} ink @param {Colour | null} acc @param {number} size */
 const packIcon = (name, x, y, ink, acc, size) => {
   const P = G.PACK, ent = P && P.icons[name]; if (!ent) return false;
   const D = G.D || 1, sizes = Object.keys(ent).map(Number).sort((a, b) => a - b);
@@ -544,7 +557,7 @@ const packIcon = (name, x, y, ink, acc, size) => {
 };
 G.icon = (name, x, y, ink = 'ink', acc = null, size = 12) => {
   if (G.packOn !== false && packIcon(name, x, y, ink, acc, size)) return;
-  const ent = I[name];
+  const ent = ICONS[name];
   if (!ent) { G.frame(x + size / 4, y + size / 4, size / 2, size / 2, ink); return; } // unknown: a small box, so nothing is ever invisible
   const D = G.D || 1, fine = D > 1 && !Array.isArray(ent) && ent[size * D];
   const bm = fine || pick(ent, size), n = bm.length, sc = fine ? 1 / D : 1, dim = DIM.has(ink);
@@ -552,8 +565,8 @@ G.icon = (name, x, y, ink = 'ink', acc = null, size = 12) => {
   const colour = isColour(bm);
   G.pixmap('i:' + name + '/' + n + '/' + ink + '/' + acc + '/' + sc, n, n, sc, (i, j) => { const ch = bm[j][i]; return ch === '.' ? null : cellCol(bm, i, j, ch, ink, acc, colour, dim); }, ox, oy);
 };
-G.hasIcon = n => !!I[n];
-G.iconSizes = n => { const e = I[n]; return !e ? [] : Array.isArray(e) ? [e.length] : Object.keys(e).map(Number).filter(k => e[k]); };
+G.hasIcon = n => !!ICONS[n];
+G.iconSizes = n => { const e = ICONS[n]; return !e ? [] : Array.isArray(e) ? [e.length] : Object.keys(e).map(Number).filter(k => e[k]); };
 
 // ======================================================================= the pointers
 // One logical pixel a dot, never doubled (drawn at the size an old machine drew them), black-outlined, white or a
@@ -562,9 +575,9 @@ G.iconSizes = n => { const e = I[n]; return !e ? [] : Array.isArray(e) ? [e.leng
 G.pointer = (name, x, y, dragging = false) => {
   if (dragging && name === 'hand') name = 'grabbing';
   const pp = G.packOn !== false && G.PACK && G.PACK.pointers[name];
-  if (pp) { const px = bitsOf('p:' + name, pp.d); G.pixmap('kp:' + name, pp.w, pp.h, 1, (i, j) => { const k = px[j * pp.w + i]; return k ? G.PACK.pal[k - 1] : null; }, x - pp.hot[0], y - pp.hot[1]); return; }
-  const c = PT[name] || PT.arrow, sc = 1, x0 = x - c.h[0] * sc, y0 = y - c.h[1] * sc;
-  const n = c.p[0].length, m = c.p.length, nm = PT[name] ? name : 'arrow';
+  if (pp) { const px = bitsOf('p:' + name, pp.d); G.pixmap('kp:' + name, pp.w, pp.h, 1, (i, j) => { const k = px[j * pp.w + i]; return k ? /** @type {IconPack} */ (G.PACK).pal[k - 1] : null; }, x - pp.hot[0], y - pp.hot[1]); return; }
+  const c = PTRS[name] || PTRS.arrow, sc = 1, x0 = x - c.h[0] * sc, y0 = y - c.h[1] * sc;
+  const n = c.p[0].length, m = c.p.length, nm = PTRS[name] ? name : 'arrow';
   G.alpha(0.3); G.pixmap('ps:' + nm + sc, n, m, sc, (i, j) => c.p[j][i] !== '.' ? 'black' : null, x0 + sc, y0 + sc); G.alpha(1);
   G.pixmap('p:' + nm + sc, n, m, sc, (i, j) => { const ch = c.p[j][i]; return ch === '.' ? null : cellCol(c.p, i, j, ch, 'ink', null, true, false); }, x0, y0);
 };
@@ -592,8 +605,8 @@ G.algoArt = (A, x, y, w, h, o = {}) => {
   if (cyc) {
     const bw = Math.max(7, Math.min(14, Math.floor(w * 0.3))), bh = Math.max(6, Math.min(10, Math.floor((h - 6) * 0.38))), busY = y + h - 2;
     const P = [[x + 1, y + 1], [x + w - bw - 4, y + 1], [x + w - bw - 4, busY - bh - 4], [x + 1, busY - bh - 4]]; // A B C D, round the square
-    const mid = i => [P[i][0] + (bw >> 1), P[i][1] + (bh >> 1)];
-    const wire = (a2, b2, c2) => { const [ax, ay] = mid(a2), [bx, by] = mid(b2);
+    const mid = /** @type {(i: number) => [number, number]} */ i => [P[i][0] + (bw >> 1), P[i][1] + (bh >> 1)];
+    const wire = /** @type {(a2: number, b2: number, c2: Colour) => void} */ (a2, b2, c2) => { const [ax, ay] = mid(a2), [bx, by] = mid(b2);
       if (ay === by) { const x0 = Math.min(ax, bx) + (bw >> 1) + 1, x1 = Math.max(ax, bx) - (bw >> 1) - 1; G.line(x0, ay, x1, ay, c2); const tx = bx > ax ? x1 : x0, d = bx > ax ? -1 : 1; G.fill(tx + d, ay - 1, 1, 3, c2); }
       else { const y0 = Math.min(ay, by) + (bh >> 1) + 1, y1 = Math.max(ay, by) - (bh >> 1) - 1; G.line(ax, y0, ax, y1, c2); const ty = by > ay ? y1 : y0, d = by > ay ? -1 : 1; G.fill(ax - 1, ty + d, 3, 1, c2); } };
     wire(0, 1, ink); wire(1, 2, ink); wire(2, 3, ink); wire(3, 0, hi);
@@ -605,7 +618,7 @@ G.algoArt = (A, x, y, w, h, o = {}) => {
     }
     return;
   }
-  const fwd = [], back = [];
+  const fwd = /** @type {[number, number][]} */ ([]), back = /** @type {[number, number][]} */ ([]);
   for (let i = 0; i < n; ++i) for (const m of mods[i] || []) (m < i ? fwd : back).push([m, i]);
   const depth = [0, 0, 0, 0];
   for (let pass = 0; pass < 4; ++pass) for (const [m, i] of fwd) depth[m] = Math.max(depth[m], depth[i] + 1);
@@ -613,6 +626,7 @@ G.algoArt = (A, x, y, w, h, o = {}) => {
   const bw = Math.max(7, Math.min(14, Math.floor((w - fbRoom) / 5))), rowH = Math.floor((h - 6) / rows), bh = Math.max(5, Math.min(10, rowH - (rows > 3 ? 2 : 4)));
   const X = [0, 0, 0, 0], Y = [0, 0, 0, 0], uw = w - fbRoom;
   for (let i = 0; i < n; ++i) Y[i] = y + 1 + (maxD - depth[i]) * rowH + Math.floor((rowH - bh) / 2);
+  /** @param {number[]} ids @param {Record<number, number>} want */
   const place = (ids, want) => { // centres wanted, kept apart by a box and a gap, inside the width
     const order = ids.slice().sort((a, b) => want[a] - want[b] || a - b), gap = bw + 3;
     const xs = order.map(i => want[i]);
@@ -621,7 +635,7 @@ G.algoArt = (A, x, y, w, h, o = {}) => {
     order.forEach((i, k) => { X[i] = Math.round(Math.min(x + uw - bw, Math.max(x, xs[k] - shift - bw / 2))); });
   };
   for (let d = 0; d <= maxD; ++d) {
-    const ids = [0, 1, 2, 3].filter(i => depth[i] === d), want = {};
+    const ids = [0, 1, 2, 3].filter(i => depth[i] === d), want = /** @type {Record<number, number>} */ ({});
     for (const i of ids) {
       const ts = fwd.filter(([m]) => m === i).map(([, t]) => X[t] + bw / 2);
       want[i] = d === 0 || !ts.length ? x + uw * (out.indexOf(i) + 1) / (out.length + 1) : ts.reduce((a, b) => a + b, 0) / ts.length;
@@ -629,7 +643,8 @@ G.algoArt = (A, x, y, w, h, o = {}) => {
     }
     place(ids, want);
   }
-  const cx = i => X[i] + (bw >> 1), top = i => Y[i], bot = i => Y[i] + bh - 1;
+  /** @type {(i: number) => number} */
+  const cx = i => X[i] + (bw >> 1), top = /** @type {(i: number) => number} */ (i => Y[i]), bot = /** @type {(i: number) => number} */ (i => Y[i] + bh - 1);
   // the wires: down from a modulator, across, down into what it modulates
   for (const [m, i] of fwd) {
     const y0 = bot(m) + 1, y1 = top(i) - 1, my = y0 + ((y1 - y0) >> 1);

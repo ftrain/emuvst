@@ -34,16 +34,23 @@
 // anything, the space bar plays the song at start, and the song and the scene hand over at the bar.)
 (function (root) {
 'use strict';
-const X = /** @type {any} */ ({});
+const X = /** @type {S88TransportApi} */ ({});
 X.STATES = ['STOPPED', 'PLAYING', 'LOOPING SCENE', 'RECORDING'];
 X.EVENTS = ['PLAY', 'LOOP', 'STOP', 'TOGGLE', 'REC', 'LAUNCH_SCENE', 'SECTION', 'LOCATE', 'LAUNCH_PATTERN', 'HOST_PLAY', 'HOST_STOP'];
 X.initial = (o = {}) => ({ state: 'STOPPED', armed: !!o.armed, sync: !!o.sync, last: o.last || 'PLAY' });
+/** @param {TransportState} st */
 const playing = st => st.state !== 'STOPPED';
+/** @param {TransportState} st */
 const looping = st => st.state === 'LOOPING SCENE' || st.state === 'RECORDING';
 X.playing = playing; X.looping = looping;
 
 X.next = (st, ev) => {
-  const e = typeof ev === 'string' ? { type: ev } : ev, s = Object.assign({}, st), fx = [];
+  /** @type {TransportEvent} */
+  const e = typeof ev === 'string' ? { type: ev } : ev;
+  /** @type {TransportEffect[]} */
+  const fx = [];
+  const s = Object.assign({}, st);
+  /** @returns {TransportStateName} */
   const loopState = () => (st.armed ? 'RECORDING' : 'LOOPING SCENE');
   switch (e.type) {
     case 'PLAY':
@@ -72,10 +79,10 @@ X.next = (st, ev) => {
       s.armed = !st.armed; fx.push(['rec', s.armed]);
       break;
     case 'LAUNCH_SCENE': // e.i: the scene; e.k: a section of it in the song (-1 or none: not in the song)
-      if (!playing(st)) { fx.push(['sceneNow', e.i], ['locate', e.i]); if (e.k >= 0) fx.push(['song', e.k]); break; }
+      if (!playing(st)) { fx.push(['sceneNow', e.i], ['locate', e.i]); if (e.k != null && e.k >= 0) fx.push(['song', e.k]); break; }
       fx.push(['curScene', e.i]);
       if (looping(st)) { fx.push(['scene', e.i]); break; }
-      if (e.k >= 0) { fx.push(['at', e.k], ['song', e.k]); break; } // the song plays on, from its section
+      if (e.k != null && e.k >= 0) { fx.push(['at', e.k], ['song', e.k]); break; } // the song plays on, from its section
       s.state = loopState(); s.last = 'LOOP'; fx.push(['scene', e.i]); // not in the song: it loops
       break;
     case 'SECTION': // a click on a section: e.k, its scene e.i
@@ -94,7 +101,7 @@ X.next = (st, ev) => {
       if (!playing(st)) fx.push(['cur', e.t, e.p]);
       else fx.push(['queue', e.t, e.p]);
       break;
-    default: throw new Error('the transport has no event ' + e.type);
+    default: throw new Error('the transport has no event ' + /** @type {{ type: string }} */ (e).type);
   }
   return { state: s, effects: fx };
 };

@@ -82,7 +82,7 @@ interface S88CApi {
   range(id: string, args?: CommandArgs): CommandRange;
   getValue(id: string, args?: CommandArgs): any;
   setValue(c: CommandSpec, ctx: CommandCtx, args: CommandArgs): Op[];
-  bind(id: string, args?: CommandArgs, extra?: Record<string, any>): Record<string, any>;
+  bind<X extends object = {}>(id: string, args?: CommandArgs, extra?: X): CommandBinding & X;
   buttonOpts(id: string, args?: CommandArgs): Record<string, any>;
   itemOpts(id: string, args?: CommandArgs): Record<string, any>;
   describe(id: string, args?: CommandArgs): ControlDesc;
@@ -124,8 +124,44 @@ interface S88HostApi {
 }
 declare var S88Host: S88HostApi;
 // the screen's modules not yet typed
-declare var S88K: any;
-declare var S88V: any;
-declare var S88App: any;
-declare var S88State: any;
-declare var S88Transport: any;
+
+/** a command bound for a control (C.bind): what a widget needs to show it, read it and set it */
+interface CommandBinding {
+  cmd: string; args: CommandArgs;
+  /** what a route or a lane can move (right-click it), or null */
+  dest: any;
+  disabled: boolean | undefined;
+  tip: string;
+  label: string | ((ctx: CommandCtx, args: CommandArgs) => string) | undefined;
+  get(): any;
+  set(v: any): any;
+  min: number | undefined; max: number | undefined; def: any; step: number | undefined;
+  fmt: ((v: any) => string) | undefined;
+  opts: any[] | undefined;
+}
+
+/** the app (window.S88App): the core's shared logic, built up by ui/os/app/*.js and the pages (each group's members in
+ *  ui/types/app-*.d.ts and hires-*.d.ts, merged here) */
+interface S88AppApi {
+  /** a deep copy, by JSON */
+  clone<T>(o: T): T;
+  /** the track in front */
+  tr(): Track;
+  /** the sound in front: the track's patch, or on a drum track the selected pad's */
+  patch(): Patch;
+  selectTrack(t: number): void;
+  /** a track's insert chain (an old song's single insert read as one) */
+  inserts(tr: Track): Insert[];
+  padName(tr: Track | null | undefined, k: number): string;
+  /** a pad's name without its number or PAD in front */
+  padShort(tr: Track | null | undefined, k: number): string;
+  // (ui/os/app/memory.js, typed with it)
+  MEM_KINDS: any; memCpu: any; memStoreOf: any; memWithout: any; memoryParts: any;
+}
+/** the screen (window.S88V): HI-RES, made from the app (Object.create(S88App)), so every app member is one of its own */
+interface S88ScreenApi extends S88AppApi {
+  // (ui/os/hires/budget.js, ui/os/hires/pages/v-memory.js, typed with them)
+  budgetGauge: any; memSlot: any;
+}
+declare var S88App: S88AppApi;
+declare var S88V: S88ScreenApi;

@@ -13,13 +13,20 @@
 // Loaded after png.js. Defines window.S88Inst.
 (function () {
 'use strict';
-const I = window.S88Inst = /** @type {any} */ ({});
+const I = window.S88Inst = /** @type {S88InstApi} */ ({});
 const P = () => window.S88PNG;
 const M = () => window.S88;
 const MAX_S = 12; // seconds a sample (the engine's import: engine.js)
+// a part before its keys and layer are set (zoneUp sets them)
+/** @typedef {Omit<InstPart, 'lo' | 'hi' | 'vel'> & { lo?: number, hi?: number, vel?: number }} RawPart */
+// a SoundFont generator: its amount as a range (lo, hi) or a number (v); a zone's generators, by op
+/** @typedef {{ op: number, lo: number, hi: number, v: number }} Gen */
+/** @typedef {Record<number, Gen>} Zone */
 
 // ======================================================================= names
+/** @type {Record<string, number>} */
 const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+/** @param {string | null | undefined} n */
 const base = n => String(n || '').replace(/^.*[\\/]/, '').replace(/\.[a-z0-9]+$/i, '');
 // the last note name in it (C4, C#4, Db4, F#-1, a4), else a MIDI number 0..127 standing alone; null for none
 I.noteIn = name => {
@@ -34,6 +41,7 @@ I.noteIn = name => {
   const nums = [...b.matchAll(/(?:^|[^0-9A-Za-z])([0-9]{1,3})(?=$|[^0-9A-Za-z])/g)].map(x => parseInt(x[1], 10)).filter(x => x >= 12 && x <= 120);
   return nums.length ? nums[0] : null;
 };
+/** @type {Record<string, number>} */
 const DYN = { ppp: 1, pp: 2, p: 3, mp: 4, mf: 5, f: 6, ff: 7, fff: 8 };
 // a dynamic: v3, vel2, layer1, L4, or pp..fff as a word of its own; null for none
 I.velIn = name => {
@@ -43,8 +51,10 @@ I.velIn = name => {
   m = /(?:^|[^A-Za-z])(ppp|pp|p|mp|mf|f|ff|fff)(?![A-Za-z])/.exec(b);
   return m ? DYN[m[1]] : null;
 };
+/** @param {string} name */
 const rrIn = name => { const m = /(?:^|[^A-Za-z])rr[_-]?([0-9]{1,2})(?![0-9])/i.exec(base(name)); return m ? parseInt(m[1], 10) : 1; };
 // the instrument's name: what the files' names share, less notes and dynamics (else the folder's), 14 letters
+/** @param {{ name: string, path?: string }[]} files @param {string} [fallback] */
 const nameOf = (files, fallback) => {
   const words = files.map(f => base(f.name).toUpperCase().replace(/[_\-.]+/g, ' ').split(' ').filter(w => w && !/^[A-G](#|S|B)?-?[0-9]$/.test(w) && !/^[0-9]+$/.test(w) && !/^(V|VEL|L|RR)[0-9]+$/.test(w) && !DYN[w.toLowerCase()]));
   const shared = (words[0] || []).filter(w => words.every(ws => ws.includes(w)));
@@ -55,9 +65,12 @@ const nameOf = (files, fallback) => {
 // ======================================================================= a WAV, read here (its level and its loop)
 I.readWav = bytes => {
   if (!bytes || bytes.length < 44) return null;
-  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), tag = o => String.fromCharCode(bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]);
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), tag = /** @param {number} o */ o => String.fromCharCode(bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]);
   if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return null;
-  let fmt = null, data = null, loop = null;
+  /** @type {{ code: number, ch: number, rate: number, bits: number } | null} */
+  let fmt = null;
+  /** @type {number[] | null} */
+  let data = null, loop = null;
   for (let o = 12; o + 8 <= bytes.length;) {
     const id = tag(o), n = dv.getUint32(o + 4, true), b = o + 8;
     if (id === 'fmt ') { fmt = { code: dv.getUint16(b, true), ch: dv.getUint16(b + 2, true), rate: dv.getUint32(b + 4, true), bits: dv.getUint16(b + 14, true) }; if (fmt.code === 0xfffe && n >= 26) fmt.code = dv.getUint16(b + 24, true); } // (extensible: its subformat)
@@ -79,11 +92,13 @@ I.readWav = bytes => {
   }
   return { rate: fmt.rate, data: out, loop: loop && loop[1] - loop[0] >= 8 && loop[1] <= frames ? loop : null };
 };
+/** @param {Float32Array} d */
 const peakOf = d => { let p = 0; for (let i = 0; i < d.length; ++i) p = Math.max(p, Math.abs(d[i])); return p; };
 
 // ======================================================================= zones and layers
 // each root's keys run halfway to the next root's (the lowest down to 0, the highest up to 127); a sample's own range
 // when it has one. The layers: its distinct dynamics, soft to loud, numbered 1..
+/** @param {RawPart[]} parts @returns {InstPart[]} */
 const zoneUp = parts => {
   const roots = [...new Set(parts.filter(p => p.lo == null).map(p => p.root))].sort((a, b) => a - b);
   for (const p of parts) if (p.lo == null) {
@@ -93,12 +108,13 @@ const zoneUp = parts => {
   }
   const dyns = [...new Set(parts.map(p => p.dyn))].sort((a, b) => a - b);
   for (const p of parts) p.vel = dyns.indexOf(p.dyn) + 1;
-  return parts;
+  return /** @type {InstPart[]} */ (parts); // (every part's lo, hi and vel set now)
 };
 // the levels as recorded: each part's peak over the loudest's (an import is normalised, so this puts them back)
+/** @param {InstPart[]} parts */
 const level = parts => {
-  const known = parts.filter(p => p.peak > 0), top = known.length ? Math.max(...known.map(p => p.peak)) : 0;
-  for (const p of parts) p.peak = top > 0 && p.peak > 0 ? 0.95 * p.peak / top : null;
+  const known = parts.filter(p => /** @type {number} */ (p.peak) > 0), top = known.length ? Math.max(...known.map(p => /** @type {number} */ (p.peak))) : 0; // (the known: numbers)
+  for (const p of parts) { const pk = /** @type {number} */ (p.peak); p.peak = top > 0 && pk > 0 ? 0.95 * pk / top : null; } // (before this, every peak a number)
   return parts;
 };
 
@@ -106,21 +122,33 @@ const level = parts => {
 I.fromNamed = files => {
   const named = files.filter(f => I.noteIn(f.name) != null);
   if (named.length < 2) return null;
+  /** @type {RawPart[]} */
   const parts = named.map(f => {
     const w = I.readWav(f.bytes);
-    return { name: base(f.name).slice(0, 14).toUpperCase(), wav: f.bytes, root: I.noteIn(f.name), dyn: I.velIn(f.name) || 0, rr: rrIn(f.name), tune: 0,
+    return { name: base(f.name).slice(0, 14).toUpperCase(), wav: f.bytes, root: /** @type {number} */ (I.noteIn(f.name)), dyn: I.velIn(f.name) || 0, rr: rrIn(f.name), tune: 0,
       loop: w && w.loop ? w.loop.map(x => Math.round(x * 32000 / w.rate)) : null, peak: w ? peakOf(w.data) : 0 };
   });
   return { name: nameOf(named), parts: level(zoneUp(parts)) };
 };
 
 // ======================================================================= SFZ
+/** @param {string} v */
 const sfzNote = v => { const n = parseInt(v, 10); return String(n) === String(v).trim() ? n : I.noteIn('x ' + v); };
 I.fromSFZ = (text, files, name) => {
   const clean = String(text).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   const byName = new Map(files.map(f => [base(f.name).toLowerCase() + '.' + (/\.([a-z0-9]+)$/i.exec(f.name) || ['', ''])[1].toLowerCase(), f]));
+  /** @type {{ from: Record<string, string>, own: Record<string, string> }[]} */
   const regions = [];
-  let control = {}, global = {}, group = {}, cur = null, where = null;
+  /** @type {Record<string, string>} */
+  let control = {};
+  /** @type {Record<string, string>} */
+  let global = {};
+  /** @type {Record<string, string>} */
+  let group = {};
+  /** @type {Record<string, string> | null} */
+  let cur = null;
+  /** @type {string | null} */
+  let where = null;
   const opRe = /([A-Za-z_][A-Za-z0-9_]*)=([^\s<]*(?:\s+(?![A-Za-z_][A-Za-z0-9_]*=)[^\s<=]+)*)/g;
   for (const tok of clean.split(/(<[a-z_]+>)/)) {
     const h = /^<([a-z_]+)>$/.exec(tok);
@@ -132,9 +160,10 @@ I.fromSFZ = (text, files, name) => {
     let m; opRe.lastIndex = 0;
     while ((m = opRe.exec(tok))) {
       const k = m[1].toLowerCase(), v = m[2].trim();
-      (where === 'region' ? cur : where === 'group' ? group : where === 'control' ? control : global)[k] = v;
+      (where === 'region' ? /** @type {Record<string, string>} */ (cur) : where === 'group' ? group : where === 'control' ? control : global)[k] = v;
     }
   }
+  /** @type {RawPart[]} */
   const parts = [];
   for (const r of regions) {
     const o = Object.assign({}, r.from, r.own);
@@ -156,33 +185,41 @@ I.fromSFZ = (text, files, name) => {
 // its first preset (the lowest bank and number): each sample once (the zones that share it joined: their key ranges, the
 // lowest velocity), the left of a stereo pair
 I.fromSF2 = (bytes, name) => {
-  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), tag = o => String.fromCharCode(bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]);
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), tag = /** @param {number} o */ o => String.fromCharCode(bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]);
   if (bytes.length < 12 || tag(0) !== 'RIFF' || tag(8) !== 'sfbk') return null;
+  /** @type {Record<string, [number, number]>} */
   const chunks = {};
+  /** @param {number} a @param {number} b */
   const walk = (a, b) => { for (let o = a; o + 8 <= b;) { const id = tag(o), n = dv.getUint32(o + 4, true); if (id === 'LIST') walk(o + 12, o + 8 + n); else chunks[id] = [o + 8, n]; o += 8 + n + (n & 1); } };
   walk(12, bytes.length);
   for (const k of ['smpl', 'phdr', 'pbag', 'pgen', 'inst', 'ibag', 'igen', 'shdr']) if (!chunks[k]) return null;
+  /** @param {string} k @param {number} size */
   const recs = (k, size) => { const [o, n] = chunks[k], out = []; for (let i = 0; i + size <= n; i += size) out.push(o + i); return out; };
+  /** @param {number} o @param {number} n */
   const str = (o, n) => { let s = ''; for (let i = 0; i < n && bytes[o + i]; ++i) s += String.fromCharCode(bytes[o + i]); return s.trim(); };
   const phdr = recs('phdr', 38).map(o => ({ name: str(o, 20), preset: dv.getUint16(o + 20, true), bank: dv.getUint16(o + 22, true), bag: dv.getUint16(o + 24, true) }));
   const pbag = recs('pbag', 4).map(o => dv.getUint16(o, true)), ibag = recs('ibag', 4).map(o => dv.getUint16(o, true));
+  /** @param {string} k @returns {Gen[]} */
   const gens = k => recs(k, 4).map(o => ({ op: dv.getUint16(o, true), lo: bytes[o + 2], hi: bytes[o + 3], v: dv.getInt16(o + 2, true) }));
   const pgen = gens('pgen'), igen = gens('igen');
   const inst = recs('inst', 22).map(o => ({ name: str(o, 20), bag: dv.getUint16(o + 20, true) }));
   const shdr = recs('shdr', 46).map(o => ({ name: str(o, 20), start: dv.getUint32(o + 20, true), end: dv.getUint32(o + 24, true), ls: dv.getUint32(o + 28, true), le: dv.getUint32(o + 32, true),
     rate: dv.getUint32(o + 36, true), pitch: bytes[o + 40], corr: dv.getInt8(o + 41), type: dv.getUint16(o + 44, true) }));
-  const zones = (bags, gen, a, b) => { const out = []; for (let z = a; z < b; ++z) { const g = {}; for (let k = bags[z]; k < bags[z + 1]; ++k) g[gen[k].op] = gen[k]; out.push(g); } return out; };
+  /** @param {number[]} bags @param {Gen[]} gen @param {number} a @param {number} b */
+  const zones = (bags, gen, a, b) => { const out = /** @type {Zone[]} */ ([]); for (let z = a; z < b; ++z) { const g = /** @type {Zone} */ ({}); for (let k = bags[z]; k < bags[z + 1]; ++k) g[gen[k].op] = gen[k]; out.push(g); } return out; };
   const presets = phdr.slice(0, -1).map((p, i) => Object.assign(p, { end: phdr[i + 1].bag })).sort((a, b) => a.bank - b.bank || a.preset - b.preset);
   if (!presets.length) return null;
   const pr = presets[0], smpl = chunks.smpl[0];
+  /** @param {Zone} g @param {number} op @param {number} lo @param {number} hi */
   const range = (g, op, lo, hi) => g[op] ? [Math.max(lo, g[op].lo), Math.min(hi, g[op].hi)] : [lo, hi];
+  /** @type {Map<number, { s: typeof shdr[number], st: number, en: number, root: number, lo: number, hi: number, dyn: number, tune: number, loop: number[] | null }>} */
   const byKey = new Map();
-  const pz = zones(pbag, pgen, pr.bag, pr.end), pglob = pz.length && !pz[0][41] ? pz[0] : {};
+  const pz = zones(pbag, pgen, pr.bag, pr.end), pglob = /** @type {Zone} */ (pz.length && !pz[0][41] ? pz[0] : {});
   for (const pg of pz) {
     if (!pg[41]) continue;
     const ins = inst[pg[41].v & 0xffff], next = inst[(pg[41].v & 0xffff) + 1];
     if (!ins || !next) continue;
-    const iz = zones(ibag, igen, ins.bag, next.bag), iglob = iz.length && !iz[0][53] ? iz[0] : {};
+    const iz = zones(ibag, igen, ins.bag, next.bag), iglob = /** @type {Zone} */ (iz.length && !iz[0][53] ? iz[0] : {});
     const [pkl, pkh] = range(Object.assign({}, pglob, pg), 43, 0, 127), [pvl, pvh] = range(Object.assign({}, pglob, pg), 44, 0, 127);
     for (const z of iz) {
       if (!z[53]) continue;
@@ -190,7 +227,7 @@ I.fromSF2 = (bytes, name) => {
       if (!s || s.type & 0x8000 || s.type === 4 || s.end <= s.start) continue; // (ROM samples; the right of a pair)
       const [kl, kh] = range(g, 43, pkl, pkh), [vl, vh] = range(g, 44, pvl, pvh);
       if (kl > kh || vl > vh) continue;
-      const add = op => (g[op] ? g[op].v : 0);
+      const add = /** @param {number} op */ op => (g[op] ? g[op].v : 0);
       const st = s.start + add(0) + 32768 * add(4), en = s.end + add(1) + 32768 * add(12);
       const root = g[58] && g[58].v >= 0 ? g[58].v : s.pitch, key = g[53].v & 0xffff; // (a sample once: FluidR3's nine velocity zones are one sample through a filter)
       const loops = (add(54) & 1) === 1, ls = s.ls + add(2) + 32768 * add(45) - st, le = s.le + add(3) + 32768 * add(50) - st;
@@ -200,6 +237,7 @@ I.fromSF2 = (bytes, name) => {
       byKey.set(key, { s, st, en, root: root > 127 ? 60 : root, lo: kl, hi: kh, dyn: vl, tune, loop: loops && ls >= 0 && le - ls >= 8 ? [ls, le] : null });
     }
   }
+  /** @type {RawPart[]} */
   const parts = [];
   for (const z of byKey.values()) {
     const n = Math.min(z.en - z.st, Math.floor(z.s.rate * MAX_S)), pcm = new Int16Array(n);
@@ -214,6 +252,7 @@ I.fromSF2 = (bytes, name) => {
 };
 
 // ======================================================================= dropped files -> an instrument, or null
+/** @param {string} n */
 const ext = n => (/\.([a-z0-9]+)$/i.exec(String(n || '')) || ['', ''])[1].toLowerCase();
 I.plan = files => {
   const sf2 = files.find(f => ext(f.name) === 'sf2');

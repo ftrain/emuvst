@@ -22,9 +22,12 @@ V.popover = (id, x, y, w, h, title, body) => {
 };
 
  
+/** @param {Operator} op @returns {number[]} */
 const dimsOfOp = op => { const set = tableSetOf(op); return set && V.tableLo ? V.tableLo.dimsOf(set) : [1, 1, 1]; };
+/** @param {Operator} op @param {number} a @returns {string} */
 const axisNameOf = (op, a) => { const set = tableSetOf(op); return set && V.tableLo ? V.tableLo.axisName(set, a) : AXES[a]; };
 // the axis a new MORPH envelope moves: the cube's TIME, else its Z (a set of one row: X)
+/** @param {Operator} op */
 const morphAxisFor = op => { const d = dimsOfOp(op); if (d[1] < 2 && d[2] < 2) return 'X'; const i = [0, 1, 2].find(a => d[a] > 1 && axisNameOf(op, a) === 'TIME'); return AXES[i != null ? i : 2]; };
 V.morph = { MODES: MORPH_MODES, AXES, mode: morphMode, envOf: morphEnvOf, axisFor: morphAxisFor, drivers: axisDrivers, axisName: axisNameOf, dims: dimsOfOp };
 
@@ -79,6 +82,7 @@ C.defs('sound', [
   
 ]);
 
+/** @param {Rect} r */
 function draw(r) {
   const tr = V.tr(), drum = tr.mode === 3, pt = V.patch();
   const c = V.header(r, 'SOUND', 'pSound', G.tc(U.track, 'd'));
@@ -87,8 +91,8 @@ function draw(r) {
   K.menuButton('snd.preset', hx + 146, hy, 84, 18, { cmd: 'menu.soundPreset', icon: drum ? 'mDRUMS' : 'star', label: drum ? 'KITS' : 'PRESET', menuW: 220, items: () => presetItems(drum ? { for: 'kit' } : { for: 'patch' }, null, { id: 'snd.preset', x: hx + 146, y: hy + 19, w: 220 }) });
   K.button('snd.init', hx + 236, hy, 60, 18, { cmd: 'sound.init' });
   K.button('snd.save', hx + 302, hy, 60, 18, { cmd: 'sound.keep' });
-  K.menuButton('snd.progs', hx + 368, hy, 96, 18, { cmd: 'menu.programs', label: (tr.programs || []).length ? 'SOUNDS ' + (tr.programs.length + 1) : 'TRACK SOUNDS', font: 'small', menuW: 230,
-    items: () => [{ cmd: 'program.keep' }].concat((tr.programs || []).length ? [{ sep: true, label: 'TRACK SOUNDS' }] : [], ...(tr.programs || []).map((g, i) => [{ cmd: 'program.edit', args: { p: i + 1 } }, { cmd: 'program.remove', args: { p: i + 1 } }])) });
+  K.menuButton('snd.progs', hx + 368, hy, 96, 18, { cmd: 'menu.programs', label: (tr.programs || []).length ? 'SOUNDS ' + ((tr.programs || []).length + 1) : 'TRACK SOUNDS', font: 'small', menuW: 230,
+    items: () => /** @type {MenuItem[]} */ ([{ cmd: 'program.keep' }]).concat((tr.programs || []).length ? [{ sep: true, label: 'TRACK SOUNDS' }] : [], ...(tr.programs || []).map((g, i) => [{ cmd: 'program.edit', args: { p: i + 1 } }, { cmd: 'program.remove', args: { p: i + 1 } }])) });
 
   [0, 1, 2, 3].forEach(v => K.button('snd.mode.' + v, r.x + r.w - 236 + v * 59, hy, 57, 18, { cmd: 'track.mode', args: { v }, col: 'amber', ink: 'ink', font: 'small' }));
   let y = c.y;
@@ -96,9 +100,9 @@ function draw(r) {
   if (drum) { // the pads, and the selected pad's sound (drum sounds only)
     const cs = K.cols(c.x + 6, c.w - 12, Array(8).fill('1fr').concat([116]), 4);
     cs.slice(0, 8).forEach(([x, w], i) => {
-      const id = 'snd.pad' + i, on = U.pad === i;
+      const id = 'snd.pad' + i, on = U.pad === i, kit = /** @type {any[]} */ (tr.kit); // (a drum track has its kit)
       K.button(id, x, y, w, 20, { cmd: 'sound.pad', args: { pad: i }, label: '', icon: null, on, col: G.TRACK[U.track % 8], ink: 'ink' }); // (its name is the label: no icon under it)
-      K.elide(id + '.n', x + 4, y + 10, w - 8, (i + 1) + ' ' + (tr.kit[i] ? tr.kit[i].name : ''), 'ink', 'small'); // a pad's name is data: shortened to fit
+      K.elide(id + '.n', x + 4, y + 10, w - 8, (i + 1) + ' ' + (kit[i] ? kit[i].name : ''), 'ink', 'small'); // a pad's name is data: shortened to fit
     });
     const [px, pw] = cs[8];
     K.menuButton('snd.padsnd', px, y, pw, 20, { cmd: 'menu.padSound', menuW: 240, items: () => presetItems({ for: 'pad', pad: U.pad }) });
@@ -119,7 +123,7 @@ function draw(r) {
   y += th + 4;
   // the current one's name; and what a note of this sound takes from the pool (section 22)
   // (with MANGLE chains: the track's own note, and each layer's note, apart)
-  const lift = new Set(layers.map(l => l.op)), opCost = o => M.patchCost({ ops: [o] });
+  const lift = new Set(layers.map(l => l.op)), opCost = (/** @type {Operator} */ o) => M.patchCost({ ops: [o] });
   const cost = layers.length ? pt.ops.reduce((a, o, k) => a + (lift.has(k) ? 0 : opCost(o)), 0) : V.patchCost ? V.patchCost(pt) : 0;
   const hd = cost + (cost === 1 ? ' SLOT' : ' SLOTS') + ' A NOTE' + layers.map(l => ' · ' + OPN[l.op] + ' ' + opCost(pt.ops[l.op]) + ' A NOTE').join(''), hw = Math.ceil(G.tw(hd, 'small')) + 4;
   K.label('snd.algn', sx0, y + 7, sw0 - hw - 92, (pt.algo + 1) + ' · ' + A0.name + (layers.length ? ' · ' + layers.map(l => OPN[l.op]).join(' ') + ' LIFTED OUT' : ''), 'ink', 'head');
@@ -152,8 +156,9 @@ function draw(r) {
 // presets that fit where you are (V.presetPicker): a kit on a drum track, drum sounds for a pad, patches elsewhere
 // a ROM card's presets are not in the list itself (it would need an eighth column): one line a card, which opens
 // that card's own list in its place (card: that card's)
+/** @param {PresetContext} cx @param {string | null} [card] @param {{ id: string, x: number, y: number, w: number }} [at] @returns {MenuItem[]} */
 function presetItems(cx, card, at) {
-  const pk = V.presetPicker(cx), items = [], cardOf = it => it.rec && it.rec.card;
+  const pk = V.presetPicker(cx), items = /** @type {MenuItem[]} */ ([]), cardOf = (/** @type {PresetItem} */ it) => /** @type {string | undefined} */ (it.rec && it.rec.card);
   if (pk.for === 'patch' && !card) items.push({ cmd: 'sound.init', label: 'INIT' });
   const own = pk.items.filter(it => card ? cardOf(it) === card : !cardOf(it)), cards = card ? [] : [...new Set(pk.items.map(cardOf).filter(Boolean))];
   if (card) items.push({ sep: true, label: card + ' CARD' });
@@ -166,6 +171,7 @@ function presetItems(cx, card, at) {
 }
 
 // ======================================================================= an operator, as a card
+/** @param {Track} tr @param {Patch} pt @param {number} k @param {number} x @param {number} y @param {number} w @param {number} h @param {AlgoDef} A @param {{ op: number }[]} [layers] */
 function opCard(tr, pt, k, x, y, w, h, A, layers = []) {
   const op = pt.ops[k], t = op.type || 'OFF', heard = A.out.includes(k), sel = U.op === k;
   const lifted = layers.find(l => l.op === k), c = C.ctx(), tab = tabOf(c, k);
@@ -208,6 +214,7 @@ function opCard(tr, pt, k, x, y, w, h, A, layers = []) {
 }
 // an operator's MANGLE tab (docs/STELLATE88.md 30): its own chain, in the same strip NOTES edits a pattern's chain with
 // (V.mangleStrip, the mangle commands with { op: k }), over a line that says what it does
+/** @param {Track} tr @param {Operator} op @param {number} k @param {number} bx @param {number} by @param {number} bw @param {number} bottom @param {boolean} lifted */
 function manglePanel(tr, op, k, bx, by, bw, bottom, lifted) {
   const what = lifted ? 'A LAYER: ITS OWN NOTES' : 'NO MANGLES: THE TRACK\'S NOTES';
   G.icon(lifted ? 'T_MANGLE' : 'pPattern', bx + 2, by + 1, lifted ? 'ink' : 'g6', null, 16);
@@ -217,17 +224,19 @@ function manglePanel(tr, op, k, bx, by, bw, bottom, lifted) {
 }
 // an operator the driver's WAVE or PULSE table drives, while a note sounds (status drvRow: [.., ticks, wave, width]):
 // the wave and the width (0..1) it plays this tick; else null
+/** @param {number} k @returns {{ wave: number, pw: number } | null} */
 function drivenNow(k) {
   const pt = V.patch(), d = pt.drv, op = pt.ops[k] || {}; if (!d || !V.drv) return null;
   const live = V.drv.liveOf({ drum: V.tr().mode === 3 }); if (!live || live.length < 8) return null;
-  const on = t => { const T = d[t]; return T && Array.isArray(T.rows) && T.rows.length && (((T.ops == null ? 1 : T.ops) >> k) & 1); };
+  const on = (/** @type {string} */ t) => { const T = d[t]; return T && Array.isArray(T.rows) && T.rows.length && (((T.ops == null ? 1 : T.ops) >> k) & 1); };
   if (!on('wave') && !on('pulse')) return null;
   return { wave: on('wave') && live[6] >= 0 ? live[6] : op.wave | 0, pw: on('pulse') && live[7] >= 0 ? live[7] / 4095 : (op.pw != null ? op.pw : 50) / 100 };
 }
 // the one control that matters most, per kind
+/** @param {Track} tr @param {Operator} op @param {number} k @param {number} x @param {number} y @param {number} w */
 function mainControl(tr, op, k, x, y, w) {
   const t = op.type, id = 'op' + k + '.';
-  const thumb = fn => { G.well(x + w - 38, y, 38, 18); if (fn) G.waveArt(fn, x + w - 36, y + 2, 34, 14, 'wellText'); };
+  const thumb = (/** @type {((p: number) => number) | null} */ fn) => { G.well(x + w - 38, y, 38, 18); if (fn) G.waveArt(fn, x + w - 36, y + 2, 34, 14, 'wellText'); };
   switch (t) {
     case 'OSC': // the wave, by family (section 31), and its picture at its SHAPE
       K.menuButton(id + 'wave', x, y, w - 44, 18, { cmd: 'menu.opWave', label: D.waveName(op.wave | 0), icon: null, menuW: 330, cols: 3, items: () => V.waveItems(k, op) });
@@ -259,6 +268,7 @@ function mainControl(tr, op, k, x, y, w) {
     case 'DRUM': K.pick(id + 'model', x, y, w, 18, opBind(k, 'wave', { label: 'DRUM', opts: D.DRUMS, get: () => Math.min(op.wave || 0, D.DRUMS.length - 1), tip: 'Drum model', cols: 2 })); break;
   }
 }
+/** @param {Track} tr @param {Operator} op @param {number} k @param {number} x @param {number} y @param {number} w @param {number} h @param {boolean} heard @param {Colour} tc */
 function front(tr, op, k, x, y, w, h, heard, tc) {
   mainControl(tr, op, k, x, y, w);
   K.slider('op' + k + '.level', x, y + 24, w, 18, opBind(k, 'level', { lw: 44, vw: 28, col: tc, tip: heard ? 'Level' : 'Modulation amount' }));
@@ -273,19 +283,24 @@ function front(tr, op, k, x, y, w, h, heard, tc) {
       .slice(0, 3).forEach((l, i) => K.label('op' + k + '.mtext' + i, x, ry + 10 + i * 12, w, l, 'g3', 'small'));
   } else envBox(op.env, 'op' + k + '.env', x, ry + 2, w, y + h - ry - 2, tc, 'op', k);
 }
+/** @param {Operator} op @param {number} x @param {number} y @param {number} w @param {number} h @param {Colour} tc */
 function drumPic(op, x, y, w, h, tc) {
   if (h < 24) return;
   G.well(x, y, w, h);
-  const d = op.env.d || 400, pts = [];
+  const d = op.env.d || 400, pts = /** @type {number[][]} */ ([]);
   for (let i = 0; i <= w - 4; ++i) { const tt = i / (w - 4) * 1500; pts.push([x + 2 + i, Math.round(y + h - 3 - (h - 6) * Math.exp(-tt / (d * 0.35)))]); }
   G.poly(pts.concat([[x + w - 2, y + h - 3], [x + 2, y + h - 3]]), null, 1, true, tc); G.poly(pts, 'wellHi', 1);
   K.region(x, y, w, h, { id: 'op.dpic', tip: 'Decay' });
 }
 // the back of the card: everything else
+/** @param {Operator} op @param {number} k @param {number} x @param {number} y @param {number} w @param {boolean} heard @param {Colour} tc */
 function back(op, k, x, y, w, heard, tc) {
-  const t = op.type, g = (row, half) => ({ x: x + (half === 1 ? w / 2 + 3 : 0), y: y + row * 22, w: half != null ? w / 2 - 3 : w, h: 18 });
+  const t = op.type, g = /** @type {(row: number, half?: number) => Rect} */ ((row, half) => ({ x: x + (half === 1 ? w / 2 + 3 : 0), y: y + row * 22, w: half != null ? w / 2 - 3 : w, h: 18 }));
+  /** @param {string} id @param {Rect} cell @param {string} key @param {object} [extra] */
   const F = (id, cell, key, extra) => K.field('op' + k + '.' + id, cell.x, cell.y, cell.w, cell.h, opBind(k, key, extra));
+  /** @param {string} id @param {Rect} cell @param {string} key @param {object} [extra] */
   const Pk = (id, cell, key, extra) => K.pick('op' + k + '.' + id, cell.x, cell.y, cell.w, cell.h, opBind(k, key, extra));
+  /** @param {string} id @param {{ x: number, y: number, w: number }} cell @param {string} key @param {string} [label] */
   const T = (id, cell, key, label) => K.button('op' + k + '.' + id, cell.x, cell.y, cell.w, 18, { cmd: 'op.value', args: { k, key, value: op[key] ? 0 : 1 }, label: label || f(OPF, key)[0], on: !!op[key], col: 'select', tip: f(OPF, key)[5] });
   let row = 0;
   // RATIO, or HZ when FIXED, the switch beside it (both ways: FIXED lit is HZ, off is RATIO), then FINE
@@ -297,7 +312,7 @@ function back(op, k, x, y, w, heard, tc) {
       tip: op.fixed ? 'Back to a ratio of the note' : 'A fixed pitch in hertz' });
     F('fine', g(row, 1), 'fine'); row++;
   };
-  const pmod = (other) => { F('pmod', g(row, 0), 'pmod', { label: 'P MOD' }); if (other) other(g(row, 1)); row++; };
+  const pmod = (/** @type {((c: Rect) => void) | undefined} */ other) => { F('pmod', g(row, 0), 'pmod', { label: 'P MOD' }); if (other) other(g(row, 1)); row++; };
   const uni = () => { F('uni', g(row, 0), 'unison'); F('det', g(row, 1), 'detune'); row++; };
   const panVel = () => { F('pan', g(row, 0), 'pan'); F('vel', g(row, 1), 'vel'); row++; };
   switch (t) {
@@ -326,7 +341,7 @@ function back(op, k, x, y, w, heard, tc) {
       const face = U.tableFace[k] | 0;
       K.seg('op' + k + '.face', x, g(row).y, w - 24, 16, { items: [0, 1].map(v => ({ cmd: 'op.face', args: { k, v } })), idOf: v => 'op' + k + '.face' + v, col: 'select', font: 'small' });
       K.button('op' + k + '.edit', x + w - 22, g(row).y, 22, 16, { cmd: 'op.toTable', args: { k }, icon: 'opentable', iconSize: 12, label: '' }); row++;
-      const mpick = c => K.pick('op' + k + '.morph', c.x, c.y, c.w, 18, Object.assign(C.bind('op.morphMode', { k }), { label: 'MORPH', lw: 40, opts: MORPH_MODES, def: 0, short: v => MORPH_MODES[v] }));
+      const mpick = (/** @type {Rect} */ c) => K.pick('op' + k + '.morph', c.x, c.y, c.w, 18, Object.assign(C.bind('op.morphMode', { k }), { label: 'MORPH', lw: 40, opts: MORPH_MODES, def: 0, short: (/** @type {number} */ v) => MORPH_MODES[v] }));
       if (!face) { ratio(); pmod(mpick); uni(); panVel(); break; }
       const d = dimsOfOp(op), cube = d[1] > 1 || d[2] > 1, drv = axisDrivers(V.patch(), k), dw = 40;
       (cube ? [0, 1, 2] : [0]).forEach(a => {
@@ -340,7 +355,7 @@ function back(op, k, x, y, w, heard, tc) {
       if (morphMode(op) === 1) {
         const c0 = g(row, 0), c1 = g(row, 1);
         K.field('op' + k + '.mdepth', c0.x, c0.y, c0.w, 18, Object.assign(C.bind('op.morphDepth', { k }), { label: 'DEPTH', lw: 40, min: -100, max: 100, def: 100, fmt: K.signed }));
-        K.pick('op' + k + '.maxis', c1.x, c1.y, c1.w, 18, Object.assign(C.bind('op.morphAxis', { k }), { opts: AXES.map((n, a) => n + ' ' + axisNameOf(op, a)), def: 2, short: v => AXES[v] }));
+        K.pick('op' + k + '.maxis', c1.x, c1.y, c1.w, 18, /** @type {PickOpts} */ (Object.assign(C.bind('op.morphAxis', { k }), { opts: AXES.map((/** @type {string} */ n, /** @type {number} */ a) => n + ' ' + axisNameOf(op, a)), def: 2, short: (/** @type {number} */ v) => AXES[v] }))); // (its label: its short, AXIS)
         row++;
       }
       break; }
@@ -348,7 +363,7 @@ function back(op, k, x, y, w, heard, tc) {
     case 'PLUCK': F('pos', g(row, 0), 'pos', { label: 'BRIGHT', def: 80, tip: 'Brightness' }); F('damp', g(row, 1), 'damp'); row++; ratio(); pmod(); panVel(); break;
     case 'SAMPLE':
       Pk('rr', g(row), 'rrMode', { opts: M.RRMODES || ['ONE SAMPLE'] }); row++;
-      if ((op.slices || []).length) K.pick('op' + k + '.slice', g(row, 0).x, g(row, 0).y, g(row, 0).w, 18, Object.assign(C.bind('op.slice', { k }), { label: undefined, opts: V.sliceOpts(op), set: i => C.exec('op.slice', { k, value: i }), cols: 2 }));
+      if ((op.slices || []).length) K.pick('op' + k + '.slice', g(row, 0).x, g(row, 0).y, g(row, 0).w, 18, Object.assign(C.bind('op.slice', { k }), { label: undefined, opts: V.sliceOpts(op), set: (/** @type {number} */ i) => C.exec('op.slice', { k, value: i }), cols: 2 }));
       else F('start', g(row, 0), 'start');
       F('pmod', g(row, 1), 'pmod', { label: 'P MOD' }); row++;
       F('coarse', g(row, 0), 'coarse'); F('fine', g(row, 1), 'fine'); row++;
@@ -372,41 +387,44 @@ function back(op, k, x, y, w, heard, tc) {
 }
 // ADDITIVE's sixteen partials as bars: drag across them to draw (section 31); one undo step a drag
 V.partialsBox = (op, k, x, y, w, h, tc) => partialsBox(op, k, x, y, w, h, tc);
+/** @param {Operator} op @param {number} k @param {number} x @param {number} y @param {number} w @param {number} h @param {Colour} tc */
 function partialsBox(op, k, x, y, w, h, tc) {
   const ps = Array.isArray(op.partials) ? op.partials : [100], n = 16, bw = (w - 4) / n, id = 'op' + k + '.parts';
   G.well(x, y, w, h);
   for (let i = 0; i < n; ++i) { const v = ps[i] || 0, bh = Math.round((h - 4) * v / 100); if (bh > 0) G.fill(Math.round(x + 2 + i * bw), y + h - 2 - bh, Math.max(1, Math.round(bw) - 1), bh, tc); }
-  const at = (mx, my) => ({ h: clamp(Math.floor((mx - x - 2) / bw), 0, n - 1), value: clamp(Math.round((y + h - 2 - my) / (h - 4) * 100), 0, 100) });
-  const draw = (mx, my) => C.exec('op.partial', Object.assign({ k }, at(mx, my)), { merge: 'parts:' + (K.drag ? K.drag.t0 : 0) });
+  const at = (/** @type {number} */ mx, /** @type {number} */ my) => ({ h: clamp(Math.floor((mx - x - 2) / bw), 0, n - 1), value: clamp(Math.round((y + h - 2 - my) / (h - 4) * 100), 0, 100) });
+  const draw = (/** @type {number} */ mx, /** @type {number} */ my) => C.exec('op.partial', Object.assign({ k }, at(mx, my)), { merge: 'parts:' + (K.drag ? K.drag.t0 : 0) });
   K.region(x, y, w, h, { id, cmd: 'op.partial', cursor: 'pencil', tip: C.tipOf('op.partial', { k, h: 0 }), down: draw, move: draw });
 }
+/** @param {number} k @param {Operator} op @returns {MenuItem[]} */
 function sampleCats(k, op) {
   const groups = D.sampleGroups();
-  return D.sampleCats().map(cat => ({ label: cat, icon: 'folder', hint: String(groups.filter(g => g.cat === cat).length), tip: 'Instruments in ' + cat, act: () => {
-    const list = groups.filter(g => g.cat === cat), items = list.map(g => ({ cmd: 'op.sample', args: { k, group: g.group }, hint: g.zones > 1 ? g.zones + 'Z' : '' }));
+  return /** @type {MenuItem[]} */ (D.sampleCats().map(cat => ({ label: cat, icon: 'folder', hint: String(groups.filter(g => g.cat === cat).length), tip: 'Instruments in ' + cat, act: () => {
+    const list = groups.filter(g => g.cat === cat), items = /** @type {MenuItem[]} */ (list.map(g => ({ cmd: 'op.sample', args: { k, group: g.group }, hint: g.zones > 1 ? g.zones + 'Z' : '' })));
     if (!items.length) items.push({ label: 'NONE HERE', disabled: true });
     const opts = items.map(it => it.cmd ? Object.assign(C.itemOpts(it.cmd, it.args), it) : it);
     K.openMenu('op.smpl', K.mouse.x - 60, K.mouse.y, 190, opts, list.findIndex(g => g.group === D.sampleLabel(op)), i => { if (items[i] && items[i].cmd) C.exec(items[i].cmd, items[i].args); }, null, 'op.sample');
-  } })).concat([{ sep: true }, { cmd: 'go.sample', label: 'THE LIBRARY…', icon: 'pSample', tip: 'Open the SAMPLE page' }]);
+  } }))).concat([{ sep: true }, { cmd: 'go.sample', label: 'THE LIBRARY…', icon: 'pSample', tip: 'Open the SAMPLE page' }]);
 }
  // what each handle (pts 1..4) moves: across, then up and down
+/** @param {Env} e @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {Colour} col @param {HiEnvWhere} [where] @param {number} [k] */
 function envBox(e, id, x, y, w, h, col, where = 'op', k = 0) {
   const gh = Math.max(14, Math.min(where === 'op' ? 30 : 60, h - 46)); // (an operator's: short, a strip of a picture)
   G.well(x, y, w, gh, 'well');
-  const gid = id + '.g', dragging = K.isDrag(gid) && K.drag.env;
-  const tot = dragging ? K.drag.env.tot : e.a + e.d + e.r + 300, sx = v => Math.round(x + 2 + v / tot * (w - 5)), top = y + 3, bot = y + gh - 3, sy = Math.round(bot - (bot - top) * e.s / 100);
+  const gid = id + '.g', dragging = K.isDrag(gid) && K.drag && K.drag.env;
+  const tot = dragging ? dragging.tot : e.a + e.d + e.r + 300, sx = (/** @type {number} */ v) => Math.round(x + 2 + v / tot * (w - 5)), top = y + 3, bot = y + gh - 3, sy = Math.round(bot - (bot - top) * e.s / 100);
   const pts = [[x + 2, bot], [sx(e.a), top], [sx(e.a + e.d), sy], [sx(e.a + e.d + 300), sy], [sx(e.a + e.d + 300 + e.r), bot]];
   for (let q = 1; q < 4; ++q) G.fill(x + Math.round(q * w / 4), y + 1, 1, gh - 2, 'wellLine');
   G.alpha(0.45); G.fillPoly(pts, col); G.alpha(1);
   G.poly(pts, 'wellHi', 1);
-  const near = (mx, my) => { let b = 0, bd = 1e9; for (let i = 1; i < 5; ++i) { const dd = Math.abs(pts[i][0] - mx) + Math.abs(pts[i][1] - my) * 0.5; if (dd < bd) { bd = dd; b = i; } } return b; };
-  const live = dragging ? K.drag.env.i : K.over(x, y, w, gh) ? near(K.mouse.x, K.mouse.y) : 0;
+  const near = (/** @type {number} */ mx, /** @type {number} */ my) => { let b = 0, bd = 1e9; for (let i = 1; i < 5; ++i) { const dd = Math.abs(pts[i][0] - mx) + Math.abs(pts[i][1] - my) * 0.5; if (dd < bd) { bd = dd; b = i; } } return b; };
+  const live = dragging ? dragging.i : K.over(x, y, w, gh) ? near(K.mouse.x, K.mouse.y) : 0;
   for (let i = 1; i < 5; ++i) { const p = pts[i], s = i === live ? 5 : 3; if (i < 4 || i === live) G.fill(p[0] - (s >> 1), p[1] - (s >> 1), s, s, i === live ? 'ink' : 'wellHi'); }
-  const set = (key, v) => { const [, lo, hi] = ENVF[key]; C.exec('env.value', { where, k, key, value: clamp(Math.round(v), lo, hi) }); }; // (no change, no op)
+  const set = (/** @type {string} */ key, /** @type {number} */ v) => { const [, lo, hi] = ENVF[key]; C.exec('env.value', { where, k, key, value: clamp(Math.round(v), lo, hi) }); }; // (no change, no op)
   K.region(x, y, w, gh, { id: gid, cmd: 'env.value', cursor: 'hand', tip: 'Drag the corners to set attack, decay, sustain and release',
-    down: (mx, my) => { const d = K.drag; d.env = { i: near(mx, my), tot, a: e.a, d: e.d, s: e.s, r: e.r }; },
+    down: (mx, my) => { const d = /** @type {KitDrag} */ (K.drag); d.env = { i: near(mx, my), tot, a: e.a, d: e.d, s: e.s, r: e.r }; },
     move: (mx, my) => {
-      const d = K.drag, v = d.env; if (!v) return;
+      const d = /** @type {KitDrag} */ (K.drag), v = d.env; if (!v) return; // (the kit moves only a drag)
       const dx = Math.round(mx - d.x0), dy = Math.round(my - d.y0), ms = dx * v.tot / (w - 5), pct = -dy / Math.max(1, bot - top) * 100;
       for (const key of ENV_HANDLES[v.i - 1]) set(key, key === 's' ? v.s + pct : v[key] + ms);
     } });
@@ -419,32 +437,38 @@ function envBox(e, id, x, y, w, h, col, where = 'op', k = 0) {
 V.envBox = envBox;
 
 // ======================================================================= the voice
+/** @param {Track} tr @param {Patch} pt @param {number} x @param {number} y @param {number} w @param {number} h @param {boolean} drum */
 function voice(tr, pt, x, y, w, h, drum) {
   const r = K.panel(x, y, w, h, 'VOICE · GLIDE · FILTER · DAC', { col: 'g3', icon: 'pSound', right: 190 });
   if (!drum) { // the track's tuning (2b.4), in the panel's title bar: SONG, a built-in, or a Scala file
     const tt = tr.tuning, song = (M.song.tuning || {}).name || (M.mts ? 'MTS-ESP' : 'EQUAL');
-    K.pick('v.tuning', x + w - 190, y + 2, 150, 15, Object.assign(C.bind('track.tuning', {}, { label: 'TUNING', lw: 48 }), { opts: V.tuningOpts(tt, { label: 'SONG: ' + song, tip: 'The song\'s tuning (on CHORDS)' }), menuW: 160, short: v => v === 0 ? 'SONG' : undefined }));
+    const topts = V.tuningOpts(tt, { label: 'SONG: ' + song, tip: 'The song\'s tuning (on CHORDS)' });
+    K.pick('v.tuning', x + w - 190, y + 2, 150, 15, Object.assign(C.bind('track.tuning', {}, { label: 'TUNING', lw: 48 }), { opts: topts, menuW: 160, short: (/** @type {number} */ v) => v === 0 ? 'SONG' : topts[v].label })); // (a long one: its name, small)
     K.button('v.scl', x + w - 36, y + 2, 30, 15, { cmd: 'tuning.import', args: { where: 'track' }, label: 'SCL', icon: null, font: 'small' });
   }
   const g = K.grid(r.x, r.y, r.w, r.h, 6, 3, 10);
+  /** @param {string} id @param {Rect} cc @param {string} key @param {object} [extra] */
   const Fd = (id, cc, key, extra) => K.field('v.' + id, cc.x, cc.y, cc.w, 18, pBind(key, Object.assign({ lw: 50 }, extra)));
+  /** @param {string} id @param {Rect} cc @param {string} key @param {object} [extra] */
   const Pk = (id, cc, key, extra) => K.pick('v.' + id, cc.x, cc.y, cc.w, 18, pBind(key, Object.assign({ lw: 50 }, extra)));
+  /** @param {string} id @param {Rect} cc @param {string} key @param {object} [extra] */
   const S = (id, cc, key, extra) => K.slider('v.' + id, cc.x, cc.y, cc.w, 18, pBind(key, extra));
   Fd('glide', g(0, 0), 'glide', { step: 5 });
   Pk('gmode', g(0, 1), 'glideMode', { opts: D.GLIDE_MODES.map((s, i) => ({ label: s, icon: i === 2 ? 'slide' : 'smooth' })) });
   Fd('accent', g(0, 2), 'accent');
+  /** @type {Record<string, string>} */
   const FT = { OFF: 'No filter', 'LOW 12': 'A gentle low-pass, 12 dB', 'LOW 24': 'A steep low-pass, 24 dB', BAND: 'Band-pass', HIGH: 'High-pass', NOTCH: 'Notch', 'ACID 24': 'A 24 dB ladder low-pass, 303 style' };
-  Pk('filter', g(1, 0), 'filter', { opts: D.FILTERS.map(n => ({ label: n, tip: FT[n] || n })), short: v => D.FILTERS[v].replace(/ /g, '') });
+  Pk('filter', g(1, 0), 'filter', { opts: D.FILTERS.map(n => ({ label: n, tip: FT[n] || n })), short: (/** @type {number} */ v) => D.FILTERS[v].replace(/ /g, '') });
   S('cut', g(1, 1), 'cut', { lw: 34, vw: 28, col: 'amber' });
   S('res', g(1, 2), 'res', { lw: 34, vw: 28, col: 'amber' });
   Fd('fenv', g(2, 0), 'fenv'); Fd('drive', g(2, 1), 'drive'); Fd('key', g(2, 2), 'keytrack');
-  S('level', g(3, 0), 'level', { lw: 42, vw: 28 }); Fd('width', g(3, 1), 'width'); Pk('panmode', g(3, 2), 'panMode', { opts: M.PANMODES || ['CENTRE'], short: v => (M.PANMODES || ['CENTRE'])[v].slice(0, 4) });
+  S('level', g(3, 0), 'level', { lw: 42, vw: 28 }); Fd('width', g(3, 1), 'width'); Pk('panmode', g(3, 2), 'panMode', { opts: M.PANMODES || ['CENTRE'], short: (/** @type {number} */ v) => (M.PANMODES || ['CENTRE'])[v].slice(0, 4) });
   Fd('bits', g(4, 0), 'bits'); Pk('rate', g(4, 1), 'rate', { opts: D.DAC_RATES });
   if (drum) Fd('choke', g(4, 2), 'choke'); else Fd('age', g(4, 2), 'age');
   Fd('slop', g(5, 0), 'slop');
-  Pk('law', g(5, 1), 'law', { opts: D.DAC_LAWS.map(n => ({ label: n, tip: n === 'LINEAR' ? 'Even steps' : 'Fine steps near silence, coarse ones when loud' })), short: v => D.DAC_LAWS[v].slice(0, 4), dim: (pt.bits || 16) >= 16 });
+  Pk('law', g(5, 1), 'law', { opts: D.DAC_LAWS.map(n => ({ label: n, tip: n === 'LINEAR' ? 'Even steps' : 'Fine steps near silence, coarse ones when loud' })), short: (/** @type {number} */ v) => D.DAC_LAWS[v].slice(0, 4), dim: (pt.bits || 16) >= 16 });
   { const song = ((M.song.machine || {}).dac) || 'CLEAN';
-    K.pick('v.dac', g(5, 2).x, g(5, 2).y, g(5, 2).w, 18, Object.assign(C.bind('track.dac'), { lw: 50, opts: [{ label: 'SONG: ' + song, tip: 'The song\'s converter (on MIX, the master\'s CHIPS)' }].concat(D.DAC_MODES.map(n => ({ label: n, tip: D.DAC_TIP[n] }))), short: v => v === 0 ? 'SONG' : D.DAC_MODES[v - 1] })); }
+    K.pick('v.dac', g(5, 2).x, g(5, 2).y, g(5, 2).w, 18, /** @type {PickOpts} */ (Object.assign(C.bind('track.dac'), { lw: 50, opts: [{ label: 'SONG: ' + song, tip: 'The song\'s converter (on MIX, the master\'s CHIPS)' }].concat(D.DAC_MODES.map(n => ({ label: n, tip: D.DAC_TIP[n] }))), short: (/** @type {number} */ v) => v === 0 ? 'SONG' : D.DAC_MODES[v - 1] }))); } // (its label: its short, DAC)
 }
  // (LO-RES's SOUND lists the same fields)
 })();

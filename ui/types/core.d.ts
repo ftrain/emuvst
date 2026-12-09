@@ -1,0 +1,470 @@
+// The core's shared modules (ui/os/core: defs.js S88D, lib.js S88L, state.js S88State, transport.js S88Transport,
+// instrument.js S88Inst, png.js S88PNG; ui/os/music/theory.js S88Chords), for TypeScript's checker. Not loaded by the page.
+
+// ======================================================================= defs.js: window.S88D, the screen's tables
+
+/** an algorithm: which operators modulate each (mods[i] the ones into i) and which are heard */
+interface AlgoDef { name: string; mods: number[][]; out: number[]; ring?: boolean | number[] }
+/** a tuning as a song keeps it (track.tuning, song.tuning): a Scala scale in cents, laid on the keys */
+interface Tuning {
+  name: string; scale: number[];
+  /** 1: it sits on the song's key (else on root) */
+  keyed?: number; root?: number;
+  /** a .kbm's key map (-1 unmapped), its size, its formal octave's degree, its reference key and frequency */
+  map?: number[]; size?: number; octave?: number; ref?: number; hz?: number;
+}
+/** a built-in tuning: t null for equal temperament */
+interface TuningPreset { name: string; tip: string; t: Tuning | null }
+/** a mangle's parameter: [key, label, kind, a, b, default]: 'n' a number a..b, 'o' one of the list a ('DIVS' and
+ *  'CHORDS' name the model's lists), 't' text */
+type MangleParam =
+  | [string, string, 'n', number, number, number]
+  | [string, string, 'o', 'DIVS' | 'CHORDS' | string[], number, number]
+  | [string, string, 't', number, number, string];
+/** a mangle's kind as the screen shows it (D.MANGLE_DEFS) */
+interface MangleUiDef {
+  type: string; kind: 'gen' | 'rew'; modes: number[]; tip: string; p: MangleParam[];
+  /** a drum track's default text (the engine's table) */
+  textDrums?: string;
+}
+/** an instrument of the sample library: its samples (idx) by group */
+interface SampleGroup {
+  group: string; cat: string; zones: number; lo: number; hi: number;
+  /** its first sample, and the one nearest middle C (the preview's) */
+  first: number; best: number; user: boolean; idx: number[];
+}
+/** a wavetable set as the pickers list them */
+interface TableSetView { name: string; rom: boolean; frames: Float32Array[]; user?: { name: string; frames: string[] } }
+/** a sound driver's table and the whole driver (patch.drv, ui/os/app/driver.js) */
+interface DriverTable { ops: number; rows: { t: number; c: number; m: number; v: number; f: number; r: number }[] }
+interface Driver {
+  rate: number; sync: number; speed: number; vib: { depth: number; speed: number; delay: number }; porta: number; hr: number;
+  chord: number; digi: number; arp: DriverTable; wave: DriverTable; pulse: DriverTable; filter: DriverTable;
+}
+/** a driver start (D.DRV_PRESETS): a part of a driver over the default */
+interface DriverPreset { name: string; tip: string; drv: Partial<Driver> }
+
+interface S88DefsApi {
+  OPTYPES: string[]; OPTYPE_TIP: Record<string, string>;
+  /** an OSC's waves as a picker shows them, by the number each is in the song */
+  WAVE_VALS: number[]; WAVES: string[];
+  waveIndex(v: number): number;
+  waveName(w: number): string;
+  WAVE_TIP: Record<number, string>;
+  PD_SHAPES: string[]; PLUCK_EXC: string[]; DRUMS: string[]; RATIOS: number[];
+  ALGOS: AlgoDef[]; ALGO_TIP: string[];
+  TMODES: string[];
+  /** a track mode's icon name, by mode */
+  MODE_ICON: Record<number, string>;
+  MODE_NAME(m: number): string;
+  GLIDE_MODES: string[]; DAC_RATES: string[]; DAC_LAWS: string[]; DAC_MODES: string[]; DAC_TIP: Record<string, string>;
+  TUNINGS: TuningPreset[];
+  /** each key's pitch as a fractional note under a tuning; null for equal temperament */
+  tuningTable(j: Tuning | null | undefined, songKey?: number): number[] | null;
+  /** which built-in a tuning is: -1 an imported one, 0 none */
+  tuningIndex(t: { name?: string } | null | undefined): number;
+  parseScl(text: string, name?: string): Tuning | null;
+  parseKbm(text: string, t: Tuning | null | undefined): Tuning | null;
+  /** the converter a track is heard through */
+  trackDac(s: Song | null | undefined, tr: Track | null | undefined): string;
+  HARMONY: string[]; VOICE_TYPES: string[]; FILTERS: string[]; FX_TYPES: string[];
+  /** each effect's four parameters' labels */
+  FX_PARAMS: Record<string, string[]>;
+  ECHO_SYNC: string[]; SYNCED_FX: string[];
+  INSERT_DEFS: InsertType[]; INSERTS: string[];
+  insertDef(name: string): InsertType;
+  INSERT_PARAMS: Record<string, string[]>;
+  /** an effect's sync kind: 'ECHO' or 'RATE' */
+  FX_SYNC: Record<string, string>;
+  RATE_SYNC: string[];
+  /** a table from model.js as names, whatever its entries are */
+  names(list: unknown[] | null | undefined): string[];
+  /** help in sentence case */
+  sentence(s: string | null | undefined): string;
+  INSERT_TIP_0: Record<string, string>; INSERT_TIP: Record<string, string>;
+  /** a wave's picture: its value at phase p (0..1), by the song's number, at SHAPE (0..1) */
+  waveFn(w: number, shape?: number, partials?: number[]): (p: number) => number;
+  LFO_DIVS: string[]; SYNCS: string[];
+  SMOOTH: string[]; SMOOTH_SHORT: string[]; SMOOTH_TIP: string[];
+  TRACK_PARAMS: string[];
+  /** a track's host parameter's number */
+  param(t: number, k: string): number;
+  MASTER_PARAMS: Record<string, number>;
+  STUTTER_LENS: string[]; CONDS: string[]; DIVS: string[]; FOLDS: string[]; FOLD_TIP: string[];
+  MANGLE_DEFS: MangleUiDef[];
+  mangleDef(type: string): MangleUiDef | undefined;
+  manglesFor(mode: number): MangleUiDef[];
+  /** an 'o' parameter's list */
+  optsOf(a: 'DIVS' | 'CHORDS' | string[]): string[];
+  newMangle(type: string, drums?: boolean): { type: string; on: number; p: Record<string, any> };
+  sampleGroups(): SampleGroup[];
+  sampleCats(): string[];
+  /** the instrument a SAMPLE operator plays (its op, or its op.sample) */
+  groupOf(op: { sample?: string | number } | string | number | null | undefined): SampleGroup | null;
+  sampleLabel(op: { sample?: string | number } | null | undefined): string;
+  /** what a SAMPLE operator stores: the group's name (a user sample: its index) */
+  sampleValue(g: SampleGroup): string | number;
+  keyRange(g: SampleGroup): string;
+  /** a new operator's fields for the kinds M.op does not fill */
+  opDefaults: { table: string; morph: Morph | null; damp: number; snap: number; choir: number; harmony: number; voiceType: number; vowel: number; cons: number; breath: number };
+  newMorph(): Morph;
+  initOp(): Operator;
+  /** the algorithm as a patch with MANGLE chains plays it: layers lifted out, a VOICE always heard */
+  algoPlayed(A: AlgoDef, layers: { op: number }[] | null | undefined, pt?: Patch | null): AlgoDef;
+  initPatch(): Patch;
+  /** fill the version 2 fields the screen edits (an old song, in place) */
+  normalize<S extends RawSong | null | undefined>(s: S): S;
+  frameToB64(f: ArrayLike<number>): string;
+  b64ToFrame(b: string): Float32Array;
+  /** the ROM's wavetable sets */
+  romTables(): { name: string; frames: Float32Array[] }[];
+  /** the ROM's sets made from model.js's tables, before tables.json arrives */
+  _rom?: { name: string; frames: Float32Array[] }[];
+  /** the ROM's sets and the song's drawn ones */
+  tableSets(song: { tables?: { name: string; frames: string[] }[] }): TableSetView[];
+  // set by ui/os/app/driver.js
+  DRV_RATES: string[];
+  newDriver(): Driver;
+  DRV_PRESETS: DriverPreset[];
+}
+declare var S88D: S88DefsApi;
+
+// ======================================================================= lib.js: window.S88L, files, presets, the engine's calls
+
+/** a song saved here: its name, when, its PNG as base64 */
+interface SongEntry { name: string; modified: number; png: string }
+/** a preset of the user's: its JSON as saved */
+interface UserPreset { name: string; json: string | object }
+/** a preset (presets/*.json, L.builtin): one of these fields by kind */
+interface PresetRec {
+  name: string; cat?: string;
+  patch?: Init; kit?: Init[] | null; slot?: Record<string, any>; insert?: Record<string, any>;
+  modes?: number[]; mangles?: Mangle[]; mode?: number; pattern?: { name: string; len: number; notes: Note[] };
+  feel?: string;
+  [k: string]: unknown;
+}
+/** a demo song (songs/index.json) */
+interface SongIndexEntry { name: string; file: string; bpm?: number; kind?: string; [k: string]: unknown }
+/** the host's downloads capability (a claude.ai artifact's) */
+interface DownloadsCap { save(o: { filename: string; data: Blob }): unknown }
+/** how a file went out: saved (where), cancelled, or not */
+interface ExportResult { ok: boolean; where?: string; cancelled?: boolean; error?: string; via: 'claude' | 'plugin' | 'browser' }
+/** the local versions of the engine's file calls (localStorage, a download, a file picker) */
+interface LocalStandIns {
+  listSongs(): SongEntry[];
+  saveSong(name: string, b64: string): boolean;
+  loadSong(name: string): string | null;
+  deleteSong(name: string): boolean;
+  exportFile(name: string, b64: string, mime?: string): string;
+  importFile(exts: string[]): Promise<{ name: string; base64: string } | null>;
+  listPresets(kind: string): UserPreset[];
+  savePreset(kind: string, name: string, json: string): boolean;
+  deletePreset(kind: string, name: string): boolean;
+  ramp(): null; stutter(): null; bake(): null;
+}
+
+interface S88LibApi {
+  /** every api call, for the tests */
+  calls: unknown[][];
+  local: LocalStandIns;
+  /** an engine call (the engine's answer, any: its JSON as the caller reads it), else the local version's, else null */
+  api(cmd: string, ...args: any[]): Promise<any>;
+  download(name: string, bytes: Uint8Array, mime?: string): boolean;
+  /** the host's downloads capability, asked for inside the click; null with no such host */
+  downloadsCapability(): Promise<DownloadsCap | null> | null;
+  exportFile(name: string, bytes: Uint8Array, mime: string, cap?: Promise<DownloadsCap | null> | null): Promise<ExportResult>;
+  /** a JSON file, fetched once (null when it is missing) */
+  fetchJSON(url: string): Promise<unknown>;
+  /** each preset kind's file */
+  KINDS: Record<string, string>;
+  /** kind -> its presets, once loaded */
+  presets: Record<string, PresetRec[]>;
+  /** kind -> the user's presets */
+  user: Record<string, UserPreset[]>;
+  loadPresets(kind: string): PresetRec[];
+  presetsReady(kind: string): Promise<unknown>;
+  refreshUser(kind: string): Promise<void>;
+  saveUser(kind: string, name: string, obj: unknown): Promise<void>;
+  songIndex: SongIndexEntry[] | null;
+  loadSongIndex(): SongIndexEntry[];
+  songIndexReady(): Promise<SongIndexEntry[]>;
+  /** (not used yet) */
+  genres: unknown[] | null;
+  /** the presets always there */
+  builtin: Record<string, PresetRec[]>;
+  initPatch(): Patch;
+  patchFrom(rec: PresetRec | null | undefined): Patch;
+  /** the takes and cubes a song points at, by id */
+  mediaOf(song: RawSong | null | undefined): number[];
+  /** the same pointed at new ids (old -> new) */
+  remapMedia<S extends RawSong>(song: S, map: Record<number, number>): S;
+  /** the user's own samples, with their indexes */
+  userSamples(): [Sample, number][];
+  songPNG(): Promise<Uint8Array>;
+  /** the song in PNG bytes, its own samples imported first; null when it carries none */
+  songFromPNG(bytes: Uint8Array): Promise<RawSong | null>;
+  /** a pattern's mangles baked here, when the engine cannot; null for no such pattern */
+  localBake(song: Song | null | undefined, t: number, pi: number): Note[] | null;
+  /** the band composer (M.band, any to the screen: ui/stellate.js), or a stub */
+  band(): any;
+  // set by ui/os/app/sample.js
+  preview(i: number, note: number): boolean;
+  previewCtx?: BaseAudioContext;
+}
+declare var S88L: S88LibApi;
+
+// ======================================================================= state.js: window.S88State, the screen's state
+
+/** a scroll's state (the toolkit's lists, K.scrolls): a list's row (v), a text's (x, y) */
+interface ScrollPos { x?: number; y?: number; v?: number }
+/** a list that scrolls under a finger (LO-RES's, a menu's): y, its speed v, t the last frame, max */
+interface FingerScroll { y: number; v: number; t?: number; max?: number }
+/** a rectangle dragged out: x0, y0, x1, y1 */
+type DragBox = [number, number, number, number];
+/** the toolkit's open menu, dialog, edited field, drag and hover (ui/os/toolkit/kit.js shapes them) */
+interface UiToolkitState {
+  menu: { sc?: FingerScroll; [k: string]: any } | null;
+  dialog: Record<string, any> | null;
+  edit: Record<string, any> | null;
+  drag: Record<string, any> | null;
+  hover: Record<string, any> | null;
+  tipHide: boolean;
+}
+/** the PERFORM page's REMIX */
+interface RemixUi { mode: string | null; len: number; hold: number; target: number; mix: number; seed: number; t0: number; bars: number; slice: number; amount: number; edit: number }
+/** a gesture being recorded on PERFORM */
+interface MotionUi { param: string; t0: number; pts: unknown[]; from: number; step0: number }
+/** the WORDS lane's open word */
+interface WordEdit { t: number; p: number; i: number; s: number; dashed?: boolean }
+/** a LO-RES sheet (a full-screen list): what opened it and its scroll */
+interface LoSheet { sc?: FingerScroll; [k: string]: any }
+
+/** the screen's state (S88State.U, V.U): what shows and where, the selection, the tools, the scrolls */
+interface UiState {
+  page: string; track: number; pad: number; op: number; oct: number;
+  // NOTES: tool 0 DRAW, 1 SELECT, 2 SUB; sel indexes into the notes; band, lline, sband: boxes and lines dragged out
+  roll: {
+    scroll: number; fscroll: number; fold: number; chord: number; view: number; tool: number; sel: number[]; selKey: string;
+    /** the notes copied */
+    clip: { notes: Note[]; span: number; drum: boolean } | null;
+    band: DragBox | null; lane: number; ltool: number; lline: DragBox | null; mangle: number;
+    zx: number; zy: number; xs: number; lz: number; sub: number; sband: DragBox | null;
+    /** a SUB's box being moved or resized */
+    sedit: { want: SubRect; r: SubRect | null; k: number; drop: number } | null;
+    /** the last tap on a note (a double tap) */
+    tap: { i: number; t: number; x: number; y: number; gone: number } | null;
+  };
+  words: { pick: number; edit?: WordEdit | null };
+  arrange: { zoom: number; scroll: number; follow: number; manualAt: number; at: number; view: number };
+  table: {
+    set: number; frame: number; tool: number; harm: number[]; view: number; rot: { yaw: number; pitch: number }; aim: boolean;
+    page: number; fresh: boolean; layer: number; zNow: number;
+  };
+  sample: { cat: string | null; sel: string | number | null; q: string; audition: string | null; last: number; chopBy: number };
+  /** AUDIO: the clip, the frames selected, the effect, GAIN, the recorder's in and out bars and count; drag: frames being swept */
+  audio: { clip: number; sel: [number, number] | null; fx: number; gain: number; in: number; out: number; count: number; drag?: [number, number] | null };
+  mix: {
+    insertTrack: number; slot: number; scroll: number; busy: number;
+    /** SMART MIX's report, open */
+    smart: { report: any[]; master: any; notes: any; stub: boolean; n: number } | null;
+    /** the desk's (v-desk.js): pads open by track, the strip selected, A/B's two mixes */
+    pads: Record<number, boolean>; sel: { t?: number; pad?: number; g?: number } | null; ab: { cur: number; mixes: any[] } | null;
+  };
+  perform: {
+    held: Record<string, number>; targets: Record<string, number>; remix: RemixUi; record: number; play: number; hold: number;
+    motion: MotionUi | null; set: number; slide: number; open: number;
+  };
+  band: {
+    genre: string | null; seed: number; amount: number; said: string; sort: string; desc: number; q: string; reveal: string | null;
+    members: number[]; length: string; lyric: string;
+  };
+  files: { tab: number; kind: string; cat: string; sel: number; songs: SongEntry[] | null; loading: boolean };
+  ui: UiToolkitState;
+  /** notes held: on the screen's keyboard (by key id) and from the computer's keys */
+  keys: { held: Record<string, number>; typed: Record<string, number> };
+  /** lists' scroll positions, by list id */
+  scrolls: Record<string, ScrollPos>;
+  /** TAPE's frames swept, pixels */
+  tapeSel: [number, number] | null;
+  /** the pop-over open, by id */
+  pop: string | null;
+  chords: { p: number; sel: number };
+  /** DRIVER: the table in focus, each table's row and scroll, LO-RES's table, the note AUDITION holds */
+  drv: { tab: number; row: number[]; scroll: number[]; lo: number; held: { t: number; n: number } | null };
+  /** SOUND: a TABLE operator's card shows its TONE (0) or its MORPH (1) */
+  tableFace: number[];
+  modFocus: number; modScroll: number;
+  /** the transport's statechart state (transport.js), set at start */
+  transport: TransportState | null;
+  /** LO-RES (ui/os/lores): see state.js */
+  lo: {
+    on: number; tab: string; card: string; view: Record<string, string>; set: number; master: number; zoom: number;
+    sx: number; sy: number; vy: number; vyt?: number; page: number; scene: number; len: number; explain: number;
+    tip: { text: string; id: string; h?: unknown } | null; sheet: LoSheet | null; pad: number; oct: number; last: string;
+    scr: Record<string, FingerScroll>; numpad: { title: string; s: string; h: unknown } | null; shift: number; sel: number;
+    alone: number; lane: number; fx: number; dtool?: number;
+  };
+  // set by the pages when first used
+  /** NOTES: the mangle selected on each operator's chain */
+  opMangle?: Record<number, number>;
+  /** SOUND: each operator's card, 'SOUND' or 'MANGLE' */
+  opTab?: Record<number, string>;
+  /** VOICE: the operator shown wide, and on which track; the throat shown */
+  voiceWide?: number; voiceWideT?: number; voiceThroat?: number;
+  /** the blocks' channel (ui/os/app/blocks.js) and the video page's (ui/os/app/video.js) */
+  channel?: Record<string, any>;
+  vid?: { sel: number; view: number; fam: number; page: number; cue: number; full: number; box: number; clip: number; lib: number };
+}
+
+/** what has scrolled where (the scroll lint, tests/ui/scroll.js) */
+interface ScrollState {
+  lists: Record<string, number | undefined>; roll: number[]; arrange: number; mix: number; table: number; perform: number;
+  lo: [Record<string, number | undefined>, number, number, number, number | null]; menu: number | null;
+}
+interface S88StateApi {
+  /** a default for every field */
+  SHAPE: UiState;
+  U: UiState;
+  /** back to the shape's values, in place */
+  reset(): void;
+  scrollState(): ScrollState;
+  /** the fields drifted from the shape's kinds */
+  check(): string[];
+}
+declare var S88State: S88StateApi;
+
+// ======================================================================= transport.js: window.S88Transport, the statechart
+
+type TransportStateName = 'STOPPED' | 'PLAYING' | 'LOOPING SCENE' | 'RECORDING';
+/** the chart: its state, REC armed, the host's sync, what the space bar last did */
+interface TransportState { state: TransportStateName; armed: boolean; sync: boolean; last: 'PLAY' | 'LOOP' }
+type TransportSimpleEvent = 'PLAY' | 'LOOP' | 'STOP' | 'TOGGLE' | 'REC' | 'HOST_PLAY' | 'HOST_STOP';
+/** an event: a name, or a scene launched (i; k its section, -1 or none not in the song), a section clicked (k, its
+ *  scene i), a bar located, a pattern launched (t, p) */
+type TransportEvent =
+  | { type: TransportSimpleEvent }
+  | { type: 'LAUNCH_SCENE'; i: number; k?: number }
+  | { type: 'SECTION'; k: number; i: number }
+  | { type: 'LOCATE'; bar: number }
+  | { type: 'LAUNCH_PATTERN'; t: number; p: number };
+/** what the screen does for the chart: engine calls and song ops */
+type TransportEffect =
+  | ['rec', boolean] | ['mode', 'SONG' | 'PATTERN'] | ['songFromLoop'] | ['play'] | ['stop'] | ['allOff'] | ['loopHere']
+  | ['sceneNow'] | ['sceneNow', number] | ['locate', number] | ['song', number] | ['curScene', number] | ['scene', number]
+  | ['at', number] | ['songBar', number] | ['cur', number, number] | ['queue', number, number];
+interface S88TransportApi {
+  STATES: TransportStateName[];
+  EVENTS: (TransportSimpleEvent | 'LAUNCH_SCENE' | 'SECTION' | 'LOCATE' | 'LAUNCH_PATTERN')[];
+  initial(o?: { armed?: boolean; sync?: boolean; last?: 'PLAY' | 'LOOP' }): TransportState;
+  playing(st: TransportState): boolean;
+  looping(st: TransportState): boolean;
+  /** pure: the new state and the effects for the screen to carry out */
+  next(st: TransportState, ev: TransportEvent | TransportSimpleEvent): { state: TransportState; effects: TransportEffect[] };
+  /** what the engine's status says, as a state */
+  fromEngine(st: TransportState, T: { playing?: boolean; mode?: string; rec?: boolean }): TransportState;
+  /** the state's word on the transport's display */
+  LABEL: Record<TransportStateName, string>;
+}
+declare var S88Transport: S88TransportApi;
+
+// ======================================================================= instrument.js: window.S88Inst, instruments from files
+
+/** a dropped file */
+interface InstFile { name: string; bytes: Uint8Array; path?: string }
+/** a WAV read here: mono, its loop [start, end) when it has one */
+interface WavRead { rate: number; data: Float32Array; loop: number[] | null }
+/** a part of an instrument: a sample, its keys lo..hi around root, its layer vel (1..), round robin, tune (cents above
+ *  its root), loop (frames at 32 kHz), peak (its level over the loudest's; null unknown); dyn the dynamic it was read as */
+interface InstPart {
+  name: string; wav: Uint8Array; root: number; lo: number; hi: number; vel: number; dyn: number; rr: number; tune: number;
+  loop: number[] | null; peak: number | null;
+}
+interface InstPlan { name: string; parts: InstPart[] }
+/** what loading made: zones, layers, parts imported (got < of: the RAM is full), the first sample's index */
+interface InstLoaded { name: string; zones: number; layers: number; got: number; first: number; of: number }
+interface S88InstApi {
+  /** a note (MIDI) in a file name, null for none */
+  noteIn(name: string | null | undefined): number | null;
+  /** a dynamic (1 soft .. 8 loud, or a layer's number) in a file name, null for none */
+  velIn(name: string | null | undefined): number | null;
+  readWav(bytes: Uint8Array | null | undefined): WavRead | null;
+  fromNamed(files: InstFile[]): InstPlan | null;
+  fromSFZ(text: string, files: InstFile[], name?: string): InstPlan | null;
+  fromSF2(bytes: Uint8Array, name?: string): InstPlan | null;
+  /** which of these, for dropped files */
+  plan(files: InstFile[]): InstPlan | null;
+  load(plan: InstPlan): Promise<InstLoaded>;
+}
+declare var S88Inst: S88InstApi;
+
+// ======================================================================= png.js: window.S88PNG, the song as a PNG
+
+/** a 16-colour picture: px palette indexes, pal 12-bit colours ('fb2') */
+interface Raster {
+  w: number; h: number; px: Uint8Array; pal?: string[];
+  rect(x: number, y: number, w: number, h: number, c: number): void;
+  /** letters in 5 x 7, sc times; returns the x after */
+  text(x: number, y: number, s: string, c: number, sc?: number, lean?: number, keepCase?: boolean): number;
+}
+/** a PNG's text chunks: Title (an iTXt too when it is not ASCII), and any key */
+interface PngMeta { Title?: string; [k: string]: string | number | undefined }
+/** a user sample carried in a song's PNG */
+interface PngSample { name: string; rate: number; root: number; pcm: Int16Array }
+/** what the picture reads of a song (a version 2 song: its arrangement as clips) */
+interface PictureSong {
+  name?: string; bpm?: number; key?: number; scale?: string; tracks?: unknown[]; v?: number;
+  clips?: { bar: number; len: number; t: number }[]; loop?: number[];
+  band?: { genre?: string; moreLike?: { to?: string } | null } | null;
+}
+interface S88PNGApi {
+  deflate(b: Uint8Array): Promise<Uint8Array>;
+  inflate(b: Uint8Array): Promise<Uint8Array>;
+  toB64(u: Uint8Array): string;
+  fromB64(b: string): Uint8Array;
+  URL: string;
+  /** the disk's plastics: [name, body, edge, the words in a family's or genre's name that make it this] */
+  SHELLS: [string, string, string, string][];
+  /** a genre's family (the composer's, when it is loaded) */
+  familyOf(genre: string, M: S88Model | null | undefined): string;
+  /** the disk's look: shell an index into SHELLS, band a palette index */
+  diskLook(f: { genre?: string; family?: string; bpm?: number | string }): { shell: number; band: number };
+  picture(song: PictureSong, M: S88Model, opts?: { colour?: number; date?: string }): Raster;
+  PAL: string[];
+  /** the PNG: the picture, a private chunk (extra), text chunks (meta) */
+  encode(r: Raster, extra?: Uint8Array | null, meta?: PngMeta | null): Promise<Uint8Array>;
+  chunks(png: Uint8Array): { type: string; data: Uint8Array }[];
+  exportSong(song: string | RawSong, M: S88Model, samples?: PngSample[]): Promise<Uint8Array>;
+  meta(song: PictureSong, M: S88Model | null | undefined): PngMeta;
+  /** the song's JSON and samples, or null when the PNG carries no song */
+  importSong(png: Uint8Array): Promise<{ json: string; samples: PngSample[] } | null>;
+  /** a WAV file from 16-bit PCM */
+  wav(pcm: Int16Array, rate: number): Uint8Array;
+}
+declare var S88PNG: S88PNGApi;
+
+// ======================================================================= theory.js: window.S88Chords, chord sequences
+
+/** a song's key and scale, as the chords read them */
+interface KeyScale { key?: number; scale?: string }
+/** a named sequence: its one-line text, each chord bars long */
+interface ChordLibEntry { name: string; text: string; bars: number }
+interface S88ChordsApi {
+  QUALS: string[];
+  intervals(q: string | undefined): number[];
+  DEGREES: string[]; ROOTS: string[];
+  /** the chord's root pitch class in a song */
+  rootPc(ch: ChordLike, s: KeyScale): number;
+  /** the quality the degree has in the key */
+  diatonic(deg: string, s: KeyScale): string;
+  name(ch: ChordLike, s?: KeyScale): string;
+  /** the notes of a chord (MIDI) near `near`, voice-led */
+  spell(ch: ChordLike, s: KeyScale, near?: number): number[];
+  voiceLead(chords: ChordLike[], s: KeyScale): number[][];
+  /** the old one-line text ('i VI III VII', 'Dm7 Bb C'), every chord `bars` bars */
+  fromText(text: string | null | undefined, bars: number, s?: KeyScale): Chord[];
+  toText(chords: ChordLike[]): string;
+  /** what usually comes next */
+  suggest(ch: ChordLike | null | undefined, s: KeyScale, genre?: unknown): SuggestedChord[];
+  LIBRARY: ChordLibEntry[];
+}
+declare var S88Chords: S88ChordsApi;

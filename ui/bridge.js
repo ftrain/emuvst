@@ -227,14 +227,14 @@ if (juce) {
     calls.set(id, resolve);
     juce.emitEvent('__juce__invoke', { name: 's88', params: [cmd, ...args], resultId: id });
   });
-} else call = web.call;
+} else call = /** @type {S88WebApi} */ (web).call; // (no JUCE: the web's, checked above)
 /** @type {(name: string, fn: (e: any) => void) => void} */
-const onEvent = (name, fn) => (juce || web).addEventListener(name, fn);
+const onEvent = (name, fn) => (juce || /** @type {S88WebApi} */ (web)).addEventListener(name, fn);
 M.call = call;
 // the system's clipboard and the keyboard: in the plugin JUCE's (SystemClipboard; the editor grabs the keyboard's focus
 // from the host while a field is open, as hosts keep keys for themselves), in the native machine SDL's (its host.js)
-M.clipboard = juce ? { write: s => call('clipboardSet', String(s)), read: () => call('clipboardGet') } : web.clipboard || null;
-M.keyFocus = juce ? on => call('keyFocus', !!on) : web.keyFocus || null;
+M.clipboard = juce ? { write: s => call('clipboardSet', String(s)), read: () => call('clipboardGet') } : /** @type {S88WebApi} */ (web).clipboard || null;
+M.keyFocus = juce ? on => call('keyFocus', !!on) : /** @type {S88WebApi} */ (web).keyFocus || null;
 
 // ------------------------------------------------------------------ the song
 /** @type {ReturnType<typeof setTimeout> | null} */
@@ -450,7 +450,7 @@ M.audioImport = (b64, name) => call('audioImport', b64, name || 'TAKE');
 M.audioEdit = (id, op, from, to, opts) => { M.flush(); return call('audioEdit', id, op, from, to, opts || {}); };
 M.audioRecord = (t, inBar, outBar, count) => { M.flush(); return call('audioRecord', t, inBar, outBar == null ? -1 : outBar, count == null ? 1 : count); };
 M.audioRecStop = () => call('audioRecStop');
-M.audioInput = on => web && web.call ? call('audioInput', !!on) : Promise.resolve(true);
+M.audioInput = on => web ? call('audioInput', !!on) : Promise.resolve(true);
 M.audioGc = ids => call('audioGc', ids || []);
 // RESAMPLE TO CUBE (section 46): M.cubeJob as the status says it; M.audioCube(t, name) -> the cube's id when it is done
 // (-1: refused or no room), asking until it is: each ask renders a slice too (paced by the engine's answer: the browser's
@@ -513,7 +513,7 @@ async function refreshSamples() { // the library comes from samples.json/wav; sa
 }
 
 // ------------------------------------------------------------------ transport and notes
-M.started = () => M.plugin || !web.context() || web.context().state === 'running';
+M.started = () => { if (M.plugin || !web) return true; const c = web.context(); return !c || c.state === 'running'; };
 M.start = () => { if (web) web.start(); return true; };
 let rate = 48000;
 M.sampleRate = () => rate;

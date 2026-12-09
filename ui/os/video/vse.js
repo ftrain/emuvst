@@ -34,7 +34,7 @@
 //   wipeIcon(i, w, h) -> Uint8Array   a wipe's ramp, w x h, 0..255
 (function () {
 'use strict';
-const X = window.S88Vse = /** @type {any} */ ({});
+const X = window.S88Vse = /** @type {S88VseApi} */ ({});
 
 // the parameters by number (src/vse88/VseApi.cpp's VseParam, VseMaster)
 X.P = { GEN: 0, SEED: 1, SPEED: 2, FADER: 3, BLEND: 4, MUTE: 5, SOLO: 6, ENV_ON: 7, A: 8, D: 9, S: 10, R: 11, X: 12, Y: 13, ZOOM: 14,
@@ -43,10 +43,11 @@ X.P = { GEN: 0, SEED: 1, SPEED: 2, FADER: 3, BLEND: 4, MUTE: 5, SOLO: 6, ENV_ON:
 X.MS = { TRAILS: 0, ECHO: 1, ECHO_MIX: 2, STROBE: 3, SCAN: 4, PULSE: 5 };
 
 // ======================================================================= the WebAssembly backend (the module's own calls)
-const wasm = m => {
+/** @returns {VseChip} */
+const wasm = (/** @type {VseModule} */ m) => {
   let w = 320, h = 200;
-  const put = str => { const p = m._vse_buf(), b = String(str == null ? '' : str).slice(0, 255); for (let i = 0; i < b.length; ++i) m.HEAPU8[p + i] = b.charCodeAt(i) & 127; return b.length; };
-  const read = n => { const p = m._vse_buf(); let r = ''; for (let i = 0; i < n; ++i) r += String.fromCharCode(m.HEAPU8[p + i]); return r; };
+  const put = (/** @type {unknown} */ str) => { const p = m._vse_buf(), b = String(str == null ? '' : str).slice(0, 255); for (let i = 0; i < b.length; ++i) m.HEAPU8[p + i] = b.charCodeAt(i) & 127; return b.length; };
+  const read = (/** @type {number} */ n) => { const p = m._vse_buf(); let r = ''; for (let i = 0; i < n; ++i) r += String.fromCharCode(m.HEAPU8[p + i]); return r; };
   return {
     start(fps, wide) { if (m._vse_size) { m._vse_size(wide ? 1 : 0); w = m._vse_w(); h = m._vse_h(); } m._vse_init(fps); return { w, h }; },
     set: (ch, p, v) => m._vse_set(ch, p, v | 0),
@@ -82,7 +83,10 @@ const wasm = m => {
 };
 
 // ======================================================================= loading
-let be = null, loading = null;
+/** @type {VseChip | null} */
+let be = null;
+/** @type {Promise<void> | null} */
+let loading = null;
 X.state = 'OFF'; // OFF, LOADING, ON, NONE (no chip here)
 X.why = '';
 X.SCRIPT_MS = 8000;
@@ -94,24 +98,26 @@ X.backend = () => be;
 X.load = () => {
   if (be || loading) return loading;
   X.state = 'LOADING';
-  const got = () => X.factory || (typeof window !== 'undefined' && window.VSE88) || null;
+  const got = /** @returns {VseFactory | null} */ () => X.factory || (typeof window !== 'undefined' && window.VSE88) || null;
   // (the native machine's host loads no scripts by element: there the module is not in the build. A script that never
   // answers is given up after SCRIPT_MS, so the start-up line can never wait for ever)
   const native = !!(window.S88Web && window.S88Web.native);
-  const script = () => new Promise((res, rej) => {
+  const script = () => /** @type {Promise<void>} */ (new Promise((res, rej) => {
     if (got() || native || typeof document === 'undefined' || !document.createElement || !document.body) return res();
     const s = document.createElement('script'), t = setTimeout(() => rej(new Error('vse88.js did not answer')), X.SCRIPT_MS);
     s.src = 'vse88.js'; s.onload = () => { clearTimeout(t); res(); }; s.onerror = () => { clearTimeout(t); rej(new Error('vse88.js did not load')); }; document.body.appendChild(s);
-  });
+  }));
   loading = script().then(() => {
     const f = got(); if (!f) throw new Error('the VSE-88 is not in this build');
     return f(X.wasmBinary ? { wasmBinary: X.wasmBinary, print() {}, printErr() {} } : { print() {}, printErr() {} });
-  }).then(m => { be = wasm(m); X.state = 'ON'; }, e => { X.state = 'NONE'; X.why = String(e && e.message || e); loading = null; });
+  }).then(m => { be = wasm(/** @type {VseModule} */ (m)); X.state = 'ON'; }, e => { X.state = 'NONE'; X.why = String(e && e.message || e); loading = null; });
   return loading;
 };
 
 // ======================================================================= the calls, to whichever backend is in
-for (const k of ['start', 'set', 'master', 'text', 'title', 'crawl', 'cart', 'clip', 'pitch', 'noteOn', 'noteOff', 'allOff', 'tick', 'stats',
-  'opacity', 'note', 'checksum', 'rgba', 'wipeCount', 'wipeFamilies', 'wipeFamily', 'wipeName', 'familyName', 'wipeIcon'])
-  X[k] = (...a) => be[k](...a);
+// (each by name: the checker sees them as calls of unknown arguments)
+/** @typedef {Record<keyof VseChip, (...a: unknown[]) => unknown>} VseCalls */
+for (const k of /** @type {(keyof VseChip)[]} */ (['start', 'set', 'master', 'text', 'title', 'crawl', 'cart', 'clip', 'pitch', 'noteOn', 'noteOff', 'allOff', 'tick', 'stats',
+  'opacity', 'note', 'checksum', 'rgba', 'wipeCount', 'wipeFamilies', 'wipeFamily', 'wipeName', 'familyName', 'wipeIcon']))
+  /** @type {VseCalls} */ (/** @type {unknown} */ (X))[k] = (...a) => /** @type {VseCalls} */ (/** @type {unknown} */ (be))[k](...a);
 })();

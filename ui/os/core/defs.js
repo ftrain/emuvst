@@ -4,7 +4,11 @@
 // fields the screen edits. Defines window.S88D.
 (function () {
 'use strict';
-const M = window.S88, D = window.S88D = /** @type {any} */ ({});
+const M = window.S88, D = window.S88D = /** @type {S88DefsApi} */ ({});
+/** the model's table when it has one (that passes ok), else ours
+ * @template {keyof S88Model} K @template T
+ * @param {K} name @param {T} fallback @param {(v: NonNullable<S88Model[K]>) => boolean} [ok]
+ * @returns {NonNullable<S88Model[K]> | T} */
 const pref = (name, fallback, ok) => { const v = M && M[name]; return v && (!ok || ok(v)) ? v : fallback; };
 
 D.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
@@ -59,7 +63,9 @@ D.DAC_TIP = { PERIOD: 'The ISD-88\'s own converter, 16 bits at 39 kHz, a little 
 // sit on the song's key (keyed); the equal divisions run a step a key up from middle C; the gamelan scales on the keys
 // nearest (slendro's five) or the white keys (pelog's seven).
 D.TUNINGS = (() => {
+  /** @param {string} name @param {number[]} c @param {string} tip @returns {TuningPreset} */
   const twelve = (name, c, tip) => ({ name, tip, t: { name, scale: c.slice(1).concat(1200), keyed: 1 } });
+  /** @param {number} n @param {string} tip @returns {TuningPreset} */
   const edo = (n, tip) => ({ name: n + ' EQUAL', tip, t: { name: n + ' EQUAL', scale: Array.from({ length: n }, (_, i) => Math.round(1200 * (i + 1) / n * 1000) / 1000), root: 60 } });
   return [
     { name: 'EQUAL', tip: 'Twelve equal steps, as every keyboard', t: null },
@@ -81,18 +87,19 @@ D.tuningTable = (j, songKey) => {
   const sc = j.scale.filter(c => typeof c === 'number'), N = sc.length;
   if (N < 1 || N > 256 || !(sc[N - 1] > 0)) return null;
   const period = sc[N - 1], map0 = Array.isArray(j.map) ? j.map.map(m => typeof m === 'number' ? m : -1) : [];
-  const M0 = j.size > 0 ? Math.min(j.size, 256) : (map0.length ? map0.length : N);
+  const M0 = j.size !== undefined && j.size > 0 ? Math.min(j.size, 256) : (map0.length ? map0.length : N);
   const map = map0.length ? map0.slice(0, M0) : Array.from({ length: M0 }, (_, i) => i); while (map.length < M0) map.push(-1);
-  const D0 = j.octave > 0 ? j.octave : N, root = j.keyed ? 60 + (songKey || 0) : Math.max(0, Math.min(127, j.root == null ? 60 : j.root));
-  const fdiv = (a, b) => Math.floor(a / b), centsOf = deg => { const o = fdiv(deg, N), d = deg - o * N; return o * period + (d === 0 ? 0 : sc[d - 1]); };
+  const D0 = j.octave !== undefined && j.octave > 0 ? j.octave : N, root = j.keyed ? 60 + (songKey || 0) : Math.max(0, Math.min(127, j.root == null ? 60 : j.root));
+  const fdiv = /** @param {number} a @param {number} b */ (a, b) => Math.floor(a / b), centsOf = /** @param {number} deg */ deg => { const o = fdiv(deg, N), d = deg - o * N; return o * period + (d === 0 ? 0 : sc[d - 1]); };
+  /** @type {number[]} */
   const cents = [];
   for (let k = 0; k < 128; ++k) {
     const m = k - root, c = fdiv(m, M0), i = m - c * M0; let deg = map[i];
     if (deg < 0) { let b = i; while (b > 0 && map[b] < 0) --b; deg = map[b] < 0 ? 0 : map[b]; }
     cents.push(centsOf(deg + c * D0));
   }
-  const hasRef = j.ref >= 0 && j.hz > 0, ref = hasRef ? Math.max(0, Math.min(127, j.ref)) : root;
-  const refNote = hasRef ? 69 + 12 * Math.log2(j.hz / 440) : ref;
+  const hasRef = j.ref !== undefined && j.ref >= 0 && j.hz !== undefined && j.hz > 0, ref = hasRef ? Math.max(0, Math.min(127, /** @type {number} */ (j.ref))) : root; // (hasRef: ref and hz are numbers)
+  const refNote = hasRef ? 69 + 12 * Math.log2(/** @type {number} */ (j.hz) / 440) : ref;
   return cents.map(c => refNote + (c - cents[ref]) / 100);
 };
 // which built-in a tuning is (by name), -1: an imported one, 0: none (equal)
@@ -139,14 +146,14 @@ D.ECHO_SYNC = pref('ECHO_SYNC', ['1/16', '1/8 T', '1/8', '1/8 DOT', '1/4 T', '1/
 D.SYNCED_FX = ['ECHO', 'PING-PONG', 'TAPE ECHO'];
 // inserts: the engine's table is objects {name, params: [{id, label, min, max, def, list}], help, steps, modes}
 D.INSERT_DEFS = (M.INSERT_TYPES && typeof M.INSERT_TYPES[0] === 'object') ? M.INSERT_TYPES : ['OFF', 'TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN', 'COMPRESSOR', 'TRANSIENT'].map(name => ({ name,
-  params: ({ OFF: [], 'TRANCE GATE': ['RATE', 'DEPTH', 'SMOOTH', 'SWING'], CHOPPER: ['SLICE', 'CHANCE', 'REVERSE', 'PITCH DOWN'], FILTER: ['FREQ', 'RES', 'SWEEP', 'RATE'], DRIVE: ['GAIN', 'TONE', 'BITE', 'LEVEL'], CRUSHER: ['BITS', 'RATE', 'DRIVE', 'TONE'], AUTOPAN: ['RATE', 'DEPTH', 'SHAPE', 'PHASE'], COMPRESSOR: ['THRESHOLD', 'RATIO', 'ATTACK', 'RELEASE'], TRANSIENT: ['ATTACK', 'SUSTAIN', 'SPEED', 'OUTPUT'] }[name]).map(l => ({ id: l.toLowerCase(), label: l, min: 0, max: 100, def: 50 })) }));
+  params: (/** @type {Record<string, string[]>} */ ({ OFF: [], 'TRANCE GATE': ['RATE', 'DEPTH', 'SMOOTH', 'SWING'], CHOPPER: ['SLICE', 'CHANCE', 'REVERSE', 'PITCH DOWN'], FILTER: ['FREQ', 'RES', 'SWEEP', 'RATE'], DRIVE: ['GAIN', 'TONE', 'BITE', 'LEVEL'], CRUSHER: ['BITS', 'RATE', 'DRIVE', 'TONE'], AUTOPAN: ['RATE', 'DEPTH', 'SHAPE', 'PHASE'], COMPRESSOR: ['THRESHOLD', 'RATIO', 'ATTACK', 'RELEASE'], TRANSIENT: ['ATTACK', 'SUSTAIN', 'SPEED', 'OUTPUT'] })[name]).map(l => ({ id: l.toLowerCase(), label: l, min: 0, max: 100, def: 50 })) }));
 D.INSERTS = D.INSERT_DEFS.map(t => t.name);
 D.insertDef = name => D.INSERT_DEFS.find(t => t.name === name) || D.INSERT_DEFS[0];
 D.INSERT_PARAMS = {}; for (const t of D.INSERT_DEFS) D.INSERT_PARAMS[t.name] = (t.params || []).map(q => q.label);
 D.FX_SYNC = M.FX_SYNC || { ECHO: 'ECHO', 'PING-PONG': 'ECHO', 'TAPE ECHO': 'ECHO', ENSEMBLE: 'RATE', FLANGER: 'RATE', PHASER: 'RATE' };
 D.RATE_SYNC = M.RATE_SYNC || ['4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32'];
 // a table from model.js as names, whatever its entries are
-D.names = list => (list || []).map(x => x == null ? '' : typeof x === 'object' ? String(x.name || x.label || x.id || '') : String(x));
+D.names = list => (list || []).map(x => { if (x == null) return ''; if (typeof x !== 'object') return String(x); const o = /** @type {{ name?: unknown, label?: unknown, id?: unknown }} */ (x); return String(o.name || o.label || o.id || ''); });
 // help sentences in sentence case (the engine's tables write them in capitals): labels are CAPS, help is a sentence
 D.sentence = s => { s = String(s || '').trim(); if (!s || /[a-z]/.test(s)) return s; const t = s.toLowerCase().replace(/\b(i|ii|iii|iv|v|vi|vii)\b/g, m => m.toUpperCase()).replace(/\b(lfo|midi|fm|pd|dac|bpm|ms|eq|adsr|303|808|909|kx\S*)\b/g, m => m.toUpperCase()); return t.charAt(0).toUpperCase() + t.slice(1); };
 D.INSERT_TIP_0 = { OFF: 'No insert', 'TRANCE GATE': '16-step gate in time with the song', CHOPPER: 'Repeats, reverses or skips slices at random',
@@ -158,10 +165,14 @@ D.INSERT_TIP = {}; for (const t of D.INSERT_DEFS) D.INSERT_TIP[t.name] = D.INSER
 // a wave's picture (a thumbnail: the shape, not the band-limited cycle the engine plays), by the song's number, at SHAPE
 // (0..1) and, for ADDITIVE, its partials
 D.waveFn = (w, shape = 0, partials) => {
-  const TAU = 2 * Math.PI, sin = Math.sin, sh = Math.max(0, Math.min(1, shape)), u8 = x => Math.min(255, Math.floor(x * 256));
-  const tri = p => p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4, rnd = (p, k) => { const x = Math.sin((Math.floor(p * k) + 1) * 12.9898) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
+  const TAU = 2 * Math.PI, sin = Math.sin, sh = Math.max(0, Math.min(1, shape)), u8 = /** @param {number} x */ x => Math.min(255, Math.floor(x * 256));
+  /** @param {number} p */
+  const tri = p => p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4, rnd = /** @param {number} p @param {number} k */ (p, k) => { const x = Math.sin((Math.floor(p * k) + 1) * 12.9898) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
+  /** @param {number} x */
   const fold = x => { let t = (x + 1) / 4; t -= Math.floor(t); return t < 0.5 ? 4 * t - 1 : 3 - 4 * t; };
+  /** @param {number} n @returns {(p: number) => number} */
   const steps = n => p => sin(TAU * (Math.floor(p * n) + 0.5) / n);
+  /** @param {(p: number) => number} f @returns {(p: number) => number} */
   const byte = f => p => f(p) / 127.5 - 1;
   switch (w) {
     case 0: return p => sin(TAU * p);
@@ -186,9 +197,9 @@ D.waveFn = (w, shape = 0, partials) => {
       return p => { let y = 0, t = 0; for (let d = 0; d < 9; ++d) { const lv = +reg[d]; if (lv) { const a = 10 ** (-3 * (8 - lv) / 20); y += a * sin(TAU * H[d] * p); t += a; } } return y / Math.max(1, t * 0.6); }; }
     case 23: { const F = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870]][Math.round(sh * 4)];
       return p => { let y = 0; for (let h = 1; h < 24; ++h) { const f = 130 * h, a = Math.exp(-(((f - F[0]) / 90) ** 2)) + 0.5 * Math.exp(-(((f - F[1]) / 130) ** 2)); y += a * Math.cos(TAU * h * p); } return y / 2; }; }
-    case 24: { const i = Math.round(sh * 5), f = [p => u8(p) ^ u8(tri(p) / 2 + 0.5), p => u8(p) & ((u8(p) * 3) & 255), p => u8(p) ^ (u8(p) >> 1), p => (u8(sin(TAU * p) / 2 + 0.5) & 0xF0) | (u8(p) & 15), p => (u8(p) * (u8(p) >> 3)) & 255, p => u8(tri(p) / 2 + 0.5) ^ u8(sin(TAU * p) / 2 + 0.5)][i]; return byte(f); }
-    case 25: { const i = Math.round(sh * 5), s8 = p => u8(sin(TAU * p) / 2 + 0.5), t8 = p => u8(tri(p) / 2 + 0.5),
-      f = [p => (s8(p) + u8(p)) & 255, p => (s8(p) * 2) & 255, p => (t8(p) * 3) & 255, p => (s8(p) - u8(p)) & 255, p => (u8(p) + (u8(p) >> 1) + (s8(p) >> 2)) & 255, p => (s8(p) * 3 + t8(p)) & 255][i]; return byte(f); }
+    case 24: { const i = Math.round(sh * 5), f = /** @type {((p: number) => number)[]} */ ([p => u8(p) ^ u8(tri(p) / 2 + 0.5), p => u8(p) & ((u8(p) * 3) & 255), p => u8(p) ^ (u8(p) >> 1), p => (u8(sin(TAU * p) / 2 + 0.5) & 0xF0) | (u8(p) & 15), p => (u8(p) * (u8(p) >> 3)) & 255, p => u8(tri(p) / 2 + 0.5) ^ u8(sin(TAU * p) / 2 + 0.5)])[i]; return byte(f); }
+    case 25: { const i = Math.round(sh * 5), s8 = /** @param {number} p */ p => u8(sin(TAU * p) / 2 + 0.5), t8 = /** @param {number} p */ p => u8(tri(p) / 2 + 0.5),
+      f = /** @type {((p: number) => number)[]} */ ([p => (s8(p) + u8(p)) & 255, p => (s8(p) * 2) & 255, p => (t8(p) * 3) & 255, p => (s8(p) - u8(p)) & 255, p => (u8(p) + (u8(p) >> 1) + (s8(p) >> 2)) & 255, p => (s8(p) * 3 + t8(p)) & 255])[i]; return byte(f); }
     case 26: { const g = [1, 1.5, 2.2, 3, 4.5, 6][Math.round(sh * 5)]; return p => fold(g * sin(TAU * p)); }
     case 27: { const d = 0.05 + 0.95 * sh * sh; return p => { let y = 0; for (const o of [-0.11, -0.063, -0.02, 0, 0.02, 0.062, 0.107]) { const q = (p * (1 + o * d * 6) + o * 3) % 1; y += 1 - 2 * q; } return y / 3.5; }; }
     case 28: { const a = partials || [100], t = Math.max(100, a.reduce((x, y) => x + y, 0)); return p => a.reduce((y, v, h) => y + v * sin(TAU * (h + 1) * p), 0) / t; }
@@ -221,8 +232,10 @@ D.FOLD_TIP = ['Show every row', 'Fold to the notes of the scale', "Fold to the c
 
 // ======================================================================= mangles (spec 4)
 // p: [key, label, kind, a, b, default]: kind 'n' a number a..b, 'o' one of the list a, 't' text
+/** @type {string[]} */
 const DEVELOP_WORDS = (window.S88 && window.S88.DEVELOP_WORDS) || ['AGAIN', 'UP', 'SLOW', 'HEAD', 'FLIPPED', 'BACKWARDS', 'OCTAVES', 'BUSIER', 'SPARSER', 'HALF', 'PEDAL', 'WALKS', 'EIGHTHS', 'GROWS', 'LANDS', 'CARRIES', 'ANSWER', 'SHORTER', 'LATER', 'LONGER', 'DOUBLED', 'PICKUP', 'NO PICK', 'PADS', 'RINGS', 'CHUGS', 'PICKS', 'HATS', 'RIDE', 'FILL', 'STOPS', 'OUT'];
 const ALL = [0, 1, 3], MP = [0, 1];
+/** @type {MangleUiDef[]} */
 D.MANGLE_DEFS = [
   { type: 'EUCLID', kind: 'gen', modes: ALL, tip: 'Hits spread evenly over the steps', p: [['steps', 'STEPS', 'n', 1, 32, 16], ['hits', 'HITS', 'n', 0, 32, 5], ['rot', 'ROTATE', 'n', 0, 31, 0], ['note', 'NOTE/PAD', 'n', 0, 127, 0], ['vel', 'VELOCITY', 'n', 1, 127, 100], ['accent', 'ACCENT EVERY', 'n', 0, 16, 0]] },
   { type: 'GROOVE', kind: 'gen', modes: [3], tip: "A genre's drum pattern on this kit", p: [['genre', 'GENRE', 't', 0, 0, 'HOUSE']] },
@@ -246,22 +259,24 @@ D.MANGLE_DEFS = [
 ];
 // the engine's table wins when it is there: {type|name, kind, modes, p|params}
 (function adopt() {
-  const E = M.MANGLES; if (!E) return;
+  // (whatever the engine's version of it: a list, or an object by type; its fields by any of their old names)
+  /** @typedef {{ type?: string, name?: string, kind?: 'gen' | 'rew', modes?: (number | string)[], tip?: string, help?: string, about?: string, p?: unknown[], params?: unknown[], text?: { def: string, drums: string } | null }} EngineMangle */
+  const E = /** @type {EngineMangle[] | Record<string, EngineMangle> | undefined} */ (M.MANGLES); if (!E) return;
   const list = Array.isArray(E) ? E : Object.entries(E).map(([k, v]) => Object.assign({ type: k }, v));
   for (const e of list) {
     const type = e.type || e.name; if (!type) continue;
     let d = D.MANGLE_DEFS.find(x => x.type === type);
-    if (!d) { d = { type, kind: e.kind || 'rew', modes: e.modes || ALL, tip: D.sentence(e.tip || e.help || e.about || type), p: [] }; D.MANGLE_DEFS.push(d); }
-    if (e.modes) d.modes = e.modes.map(m => typeof m === 'string' ? ({ POLY: 0, MONO: 1, DRUMS: 3 })[m] : m).filter(m => m != null);
+    if (!d) { d = { type, kind: e.kind || 'rew', modes: /** @type {number[]} */ (e.modes || ALL), tip: D.sentence(e.tip || e.help || e.about || type), p: [] }; D.MANGLE_DEFS.push(d); }  // (its modes made numbers below)
+    if (e.modes) d.modes = /** @type {number[]} */ (e.modes.map(m => typeof m === 'string' ? /** @type {Record<string, number>} */ ({ POLY: 0, MONO: 1, DRUMS: 3 })[m] : m).filter(m => m != null));
     if (e.kind) d.kind = e.kind;
     const ps = e.p || e.params;
-    if (Array.isArray(ps) && ps.length && Array.isArray(ps[0])) d.p = ps;
+    if (Array.isArray(ps) && ps.length && Array.isArray(ps[0])) d.p = /** @type {MangleParam[]} */ (ps);
     else if (Array.isArray(ps) && ps.length && typeof ps[0] === 'object')
-      d.p = ps.map(q => { const k = q.id || q.key || q.k, opts = q.list || q.opts; return [k, (q.label || k).toUpperCase(), opts ? 'o' : q.text ? 't' : 'n', opts || q.min || 0, opts ? 0 : (q.max || 0), q.def != null ? q.def : 0]; });
+      d.p = ps.map(q0 => { const q = /** @type {{ id?: string, key?: string, k?: string, list?: string[], opts?: string[], label?: string, text?: unknown, min?: number, max?: number, def?: number | string }} */ (q0), k = /** @type {string} */ (q.id || q.key || q.k), opts = q.list || q.opts; return /** @type {MangleParam} */ ([k, (q.label || k).toUpperCase(), opts ? 'o' : q.text ? 't' : 'n', opts || q.min || 0, opts ? 0 : (q.max || 0), q.def != null ? q.def : 0]); });
     // the engine's table: a mangle's text (a progression, a theme, a genre) is p.text (GROOVE keeps p.genre)
     if (e.text && typeof e.text === 'object') {
       const tk = type === 'GROOVE' ? 'genre' : 'text';
-      d.p = [[tk, tk.toUpperCase(), 't', 0, 0, e.text.def]].concat(d.p.filter(p => p[0] !== tk));
+      d.p = /** @type {MangleParam[]} */ ([[tk, tk.toUpperCase(), 't', 0, 0, e.text.def]]).concat(d.p.filter(p => p[0] !== tk));
       d.textDrums = e.text.drums;
     }
     if (e.help && !d.tip) d.tip = D.sentence(e.help);
@@ -270,12 +285,14 @@ D.MANGLE_DEFS = [
 D.mangleDef = type => D.MANGLE_DEFS.find(d => d.type === type);
 D.manglesFor = mode => D.MANGLE_DEFS.filter(d => d.modes.includes(mode === 2 ? 1 : mode));
 D.optsOf = a => a === 'DIVS' ? D.DIVS : a === 'CHORDS' ? (M.CHORDS || ['NOTE', 'TRIAD', 'SEVENTH']) : a;
-D.newMangle = (type, drums) => { if (M.mangle) { const m = M.mangle(type, null, drums); if (m) return m; } const d = D.mangleDef(type), p = {}; for (const [k, , , , , def] of d.p) p[k] = def; if (drums && d.textDrums) p[d.p[0][0]] = d.textDrums; return { type, on: 1, p }; };
+D.newMangle = (type, drums) => { if (M.mangle) { const m = M.mangle(type, null, drums); if (m) return m; } const d = /** @type {MangleUiDef} */ (D.mangleDef(type)), /** @type {Record<string, number | string>} */ p = {}; for (const [k, , , , , def] of d.p) p[k] = def; if (drums && d.textDrums) p[d.p[0][0]] = d.textDrums; return { type, on: 1, p }; };
 
 // ======================================================================= the sample library, by instrument
 // A SAMPLE operator names its instrument (op.sample is the group's name; old songs keep a number).
 const CAT_ORDER = ['DRUM', 'PERC', 'KEYS', 'PIANO', 'GUITAR', 'BASS', 'STRINGS', 'BRASS', 'WIND', 'VOX', 'SYNTH', 'FOUND'];
-let groupsAt = -1, groupsCache = [];
+let groupsAt = -1;
+/** @type {SampleGroup[]} */
+let groupsCache = [];
 D.sampleGroups = () => {
   const S = M.samples || [];
   if (groupsAt === S.length && groupsCache.length) return groupsCache;
@@ -289,15 +306,16 @@ D.sampleGroups = () => {
 D.sampleCats = () => { const have = new Set(D.sampleGroups().map(g => g.cat)); return CAT_ORDER.filter(c => have.has(c)).concat([...have].filter(c => !CAT_ORDER.includes(c) && c !== 'USER').sort(), ['USER']); };
 D.groupOf = op => { const gs = D.sampleGroups(); if (op == null) return null; const v = typeof op === 'object' ? op.sample : op;
   if (typeof v === 'string') return gs.find(g => g.group === v) || gs.find(g => (M.samples[g.first] || {}).name === v) || null;
-  const s = M.samples[v | 0]; if (!s) return null; return gs.find(g => g.idx.includes(v | 0)) || null; };
-D.sampleLabel = op => { const g = D.groupOf(op); return g ? g.group : (typeof (op && op.sample) === 'string' ? op.sample : 'NONE'); };
+  const i = /** @type {number} */ (v) | 0; // (none: 0)
+  const s = M.samples[i]; if (!s) return null; return gs.find(g => g.idx.includes(i)) || null; };
+D.sampleLabel = op => { const g = D.groupOf(op); return g ? g.group : (typeof (op && op.sample) === 'string' ? /** @type {{ sample: string }} */ (op).sample : 'NONE'); };
 D.sampleValue = g => g.user ? g.first : g.group; // what a SAMPLE operator stores: the group's name (a user sample: its index)
 D.keyRange = g => g.lo <= 0 && g.hi >= 127 ? 'EVERY KEY' : g.zones > 1 || g.lo !== g.hi ? M.noteName(g.lo) + '–' + M.noteName(g.hi) : M.noteName(g.lo);
 
 // ======================================================================= op / patch helpers
 D.opDefaults = { table: 'SAW', morph: null, damp: 50, snap: 50, choir: 1, harmony: 0, voiceType: 1, vowel: 0, cons: 100, breath: 10 };
 D.newMorph = () => ({ on: 0, from: 0, stages: [{ to: 2, time: 400, sync: 0 }], loop: 0 });
-D.initOp = () => M.op ? M.op({}) : { type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fixed: 0, hz: 440, level: 100, fb: 0, unison: 1, detune: 12, pan: 0, pw: 50, bend: 0, sample: 0, rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 50, env: { a: 2, d: 400, s: 80, r: 300 } };
+D.initOp = () => M.op ? M.op({}) : /** @type {Operator} */ (/** @type {unknown} */ ({ type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fixed: 0, hz: 440, level: 100, fb: 0, unison: 1, detune: 12, pan: 0, pw: 50, bend: 0, sample: 0, rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 50, env: { a: 2, d: 400, s: 80, r: 300 } })); // (a model without M.op: the operator's first fields)
 // the algorithm as a patch with MANGLE chains plays it (section 30): each lifted operator a carrier of its own, out of the
 // modulation (it neither modulates nor is modulated); and with the patch (pt), a VOICE always
 // heard, wherever it sits (the engine's algoOf, Model.cpp)
@@ -342,7 +360,8 @@ D.normalize = s => {
 D.frameToB64 = f => { const u = new Uint8Array(256); for (let i = 0; i < 256; ++i) u[i] = (Math.max(-127, Math.min(127, Math.round(f[i] * 127))) + 256) & 255; let s = ''; for (const b of u) s += String.fromCharCode(b); return btoa(s); };
 D.b64ToFrame = b => { const out = new Float32Array(256); try { const s = atob(b); for (let i = 0; i < 256 && i < s.length; ++i) { let v = s.charCodeAt(i); if (v > 127) v -= 256; out[i] = v / 127; } } catch (e) { /* empty */ } return out; };
 D.romTables = () => {
-  const sets = (M.romTables && M.romTables.length ? M.romTables : null) || (M.TABLE_ROM && M.TABLE_ROM.length > 3 ? M.TABLE_ROM : null) || D._rom; // (model.js loads the ROM into M.TABLE_ROM)
+  const old = /** @type {{ romTables?: TableSet[] }} */ (/** @type {unknown} */ (M)).romTables; // (an older model's name for them)
+  const sets = (old && old.length ? old : null) || (M.TABLE_ROM && M.TABLE_ROM.length > 3 ? M.TABLE_ROM : null) || D._rom; // (model.js loads the ROM into M.TABLE_ROM)
   if (sets) return sets;
   // the ROM sets from model.js's tables until ui/tables.json arrives
   const T = M.tables || [];

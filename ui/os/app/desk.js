@@ -4,47 +4,52 @@
 const Host = window.S88Host;
 const M = window.S88, D = window.S88D, L = window.S88L, A = window.S88App, C = window.S88C, O = window.S88Ops, Doc = window.S88Doc, U = window.S88State.U;
 const clamp = Host.clamp;
-const rnd = (r, n) => Math.floor(r() * n);
+const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
+/** @type {<T>(o: T) => T} */
 const clone = o => JSON.parse(JSON.stringify(o));
 const SEND_COL = ['t3', 't5', 't6'];
 const GROUP_COL = ['t2', 't7'];
 A.GROUP_COL = GROUP_COL;
-U.mix = U.mix || {};
+U.mix = U.mix || /** @type {UiState['mix']} */ ({});
 U.mix.pads = U.mix.pads || {}; // the drum tracks whose pad strips are open (by track: the screen's, not the song's)
 // ======================================================================= the model
-const groups = s => (s && s.groups) || [];
+const groups = (/** @type {Song | null | undefined} */ s) => (s && s.groups) || [];
 A.groups = () => groups(M.song);
+/** @type {() => FullEq} */
 const EQ_DEF = () => (M.EQ_DEFAULTS ? M.EQ_DEFAULTS() : { on: 1, low: 64, lowF: 64, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 });
+/** @param {Track | null | undefined} tr @returns {tr is Track} */
 const isDrum = tr => !!tr && tr.mode === 3 && Array.isArray(tr.kit) && tr.kit.length > 0;
 // a pad's strip, every value filled in (as it came: pass-through)
 A.padStrip = (tr, p) => Object.assign(M.PAD_STRIP_DEFAULTS(), ((tr && tr.kit && tr.kit[p]) || {}).strip || {});
 A.padSplit = (tr, p) => isDrum(tr) && !M.padStripPass(((tr.kit || [])[p] || {}).strip);
-const padOps = (s, t, p, fn) => { const st = clone(A.padStrip(s.tracks[t], p)); fn(st); return O.equal(st, (s.tracks[t].kit[p] || {}).strip) ? [] : [O.set(['tracks', t, 'kit', p, 'strip'], st)]; };
-const groupOf = (s, g) => groups(s)[g];
-const groupOps = (s, g, fn) => { const x = clone(groupOf(s, g)); fn(x); return [O.set(['groups', g], x)]; };
-const okPad = (c, a) => isDrum(c.s.tracks[a.t]) && a.pad >= 0 && a.pad < 8 && !!c.s.tracks[a.t].kit[a.pad];
-const okGroup = (c, a) => a.g >= 0 && !!groupOf(c.s, a.g);
+const padOps = (/** @type {Song} */ s, /** @type {number} */ t, /** @type {number} */ p, /** @type {(st: FullPadStrip) => void} */ fn) => { const st = clone(A.padStrip(s.tracks[t], p)); fn(st); return O.equal(st, ((s.tracks[t].kit || [])[p] || {}).strip) ? [] : [O.set(['tracks', t, 'kit', p, 'strip'], st)]; };
+const groupOf = (/** @type {Song} */ s, /** @type {number} */ g) => groups(s)[g];
+const groupOps = (/** @type {Song} */ s, /** @type {number} */ g, /** @type {(x: Group) => void} */ fn) => { const x = clone(groupOf(s, g)); fn(x); return [O.set(['groups', g], x)]; };
+const okPad = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => isDrum(c.s.tracks[a.t]) && a.pad >= 0 && a.pad < 8 && !!(c.s.tracks[a.t].kit || [])[a.pad];
+const okGroup = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => a.g >= 0 && !!groupOf(c.s, a.g);
 C.need('desk.pad', okPad, 'a pad (0..7) of a DRUMS track that has a sound (t, pad)');
 C.need('desk.group', okGroup, 'a GROUP bus that exists (g)');
-const padGen = (c, r) => { const ts = c.s.tracks.map((t, i) => i).filter(i => isDrum(c.s.tracks[i])); return ts.length ? { t: ts[rnd(r, ts.length)], pad: rnd(r, 8) } : null; };
-const groupGen = (c, r) => groups(c.s).length ? { g: rnd(r, groups(c.s).length) } : null;
+const padGen = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => { const ts = c.s.tracks.map((t, i) => i).filter(i => isDrum(c.s.tracks[i])); return ts.length ? { t: ts[rnd(r, ts.length)], pad: rnd(r, 8) } : null; };
+const groupGen = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => groups(c.s).length ? { g: rnd(r, groups(c.s).length) } : null;
+/** @type {(c: CommandCtx) => [string, CommandArgs] | null} */
 const groupNeeds = c => groups(c.s).length ? null : ['group.add', {}];
 // what an insert command addresses: a track's slots ({t, slot}), a GROUP's ({g, slot}) or a pad's one ({t, pad, slot 0})
-A.insList = (s, a) => a.g != null ? ((groupOf(s, a.g) || {}).inserts || []) : a.pad != null ? (() => { const x = A.padStrip(s.tracks[a.t], a.pad).insert; return x && x.type !== 'OFF' ? [x] : []; })() : A.inserts(s.tracks[a.t] || {});
+A.insList = (s, a) => a.g != null ? ((groupOf(s, a.g) || {}).inserts || []) : a.pad != null ? (() => { const x = A.padStrip(s.tracks[/** @type {number} */ (a.t)], /** @type {number} */ (a.pad)).insert; return x && x.type !== 'OFF' ? [x] : []; })() : A.inserts(s.tracks[/** @type {number} */ (a.t)] || /** @type {Track} */ ({}));
 A.insMax = a => a.pad != null ? 1 : M.MAX_INSERTS || 3;
-A.insOwner = (c, a) => a.g != null ? okGroup(c, a) : a.pad != null ? okPad(c, a) : !!c.s.tracks[a.t];
+A.insOwner = (c, a) => a.g != null ? okGroup(c, a) : a.pad != null ? okPad(c, a) : !!c.s.tracks[/** @type {number} */ (a.t)];
 A.insOps = (s, a, fn) => {
-  if (a.g != null) return groupOps(s, a.g, x => { x.inserts = fn((x.inserts || []).map(q => Object.assign({}, q))).slice(0, 3); });
-  if (a.pad != null) return padOps(s, a.t, a.pad, st => { st.insert = fn(A.insList(s, a).map(q => Object.assign({}, q)))[0] || null; });
-  return A.insertOps(a.t, fn);
+  if (a.g != null) return groupOps(s, a.g, x => { x.inserts = fn((x.inserts || []).map((/** @type {Insert} */ q) => Object.assign({}, q))).slice(0, 3); });
+  const t = /** @type {number} */ (a.t); // (a pad's or a track's)
+  if (a.pad != null) return padOps(s, t, a.pad, st => { st.insert = fn(A.insList(s, a).map(q => Object.assign({}, q)))[0] || null; });
+  return A.insertOps(t, fn);
 };
-A.insName = (s, a) => a.g != null ? (groupOf(s, a.g) || {}).name || 'GROUP' : a.pad != null ? A.padName(s.tracks[a.t], a.pad) : (s.tracks[a.t] || {}).name || '';
+A.insName = (s, a) => a.g != null ? (groupOf(s, a.g) || {}).name || 'GROUP' : a.pad != null ? A.padName(s.tracks[/** @type {number} */ (a.t)], a.pad) : (s.tracks[/** @type {number} */ (a.t)] || {}).name || '';
 // the strip MIX's insert panel edits: the track selected, or a GROUP or a pad picked on its strip
 A.deskSel = () => { const x = U.mix.sel, s = M.song; if (x && x.g != null && groupOf(s, x.g)) return { g: x.g }; if (x && x.pad != null && x.t === U.track && isDrum(s.tracks[x.t])) return { t: x.t, pad: x.pad }; return { t: U.track }; };
 // ---- the KEY (section 35): what a COMPRESSOR or NOISE GATE listens to: itself, another track, a kit's pad
 // (a VOCODER's key, section 37, is the same field: the track whose voice it speaks with; NONE, no pads)
 A.keyChoices = (s, a) => {
-  const it = A.insList(s, a)[a.slot], dyn = !it || A.keyed(it);
+  const it = A.insList(s, a)[/** @type {number} */ (a.slot)], dyn = !it || A.keyed(it);
   const out = [{ key: -1, keyPad: -1, label: dyn ? 'ITSELF' : 'NONE' }];
   (s.tracks || []).forEach((tr, i) => {
     if (a.g == null && a.pad == null && i === a.t) return; // (a track keyed by itself is ITSELF)
@@ -57,37 +62,42 @@ A.keyIndex = (s, a, it) => { const k = it && it.key != null ? it.key : -1, kp = 
 A.keyText = (s, it) => { if (!it || !(it.key >= 0)) return 'ITSELF'; const tr = s.tracks[it.key]; if (!tr) return '?'; return it.keyPad >= 0 && isDrum(tr) ? A.padShort(tr, it.keyPad) : tr.name; };
 A.keyed = it => !!it && !!(D.insertDef(it.type) || {}).keyed;
 A.hasKey = it => A.keyed(it) || (!!it && !!(D.insertDef(it.type) || {}).key); // (the dynamics, and a VOCODER)
-const insAt = (c, a) => A.insList(c.s, a)[a.slot];
-const insArgsGen = (c, r) => {
+const insAt = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => A.insList(c.s, a)[a.slot];
+const insArgsGen = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => {
+  /** @type {InsWhere[]} */
   const pool = [];
   c.s.tracks.forEach((tr, i) => A.inserts(tr).forEach((x, k) => { if (A.keyed(x)) pool.push({ t: i, slot: k }); }));
-  groups(c.s).forEach((g, i) => (g.inserts || []).forEach((x, k) => { if (A.keyed(x)) pool.push({ g: i, slot: k }); }));
+  groups(c.s).forEach((g, i) => (g.inserts || []).forEach((/** @type {Insert} */ x, /** @type {number} */ k) => { if (A.keyed(x)) pool.push({ g: i, slot: k }); }));
   return pool.length ? pool[rnd(r, pool.length)] : null;
 };
 // ---- the key's remap when tracks are removed, moved or copied (ui/os/doc/edits.js calls it): a key on a track gone is ITSELF
 A.remapKeys = window.S88Edits.keyRemap = (s, map) => {
+  /** @type {Op[]} */
   const ops = [];
-  const fix = x => { if (!x || !(x.key >= 0)) return null; const k = map(x.key); return k === x.key ? null : Object.assign({}, x, k < 0 ? { key: -1, keyPad: -1 } : { key: k }); };
+  const fix = (/** @type {Insert | null | undefined} */ x) => { if (!x || !(x.key >= 0)) return null; const k = map(x.key); return k === x.key ? null : Object.assign({}, x, k < 0 ? { key: -1, keyPad: -1 } : { key: k }); };
   s.tracks.forEach((tr, t) => {
     const ins = A.inserts(tr); let ch = false; const l2 = ins.map(x => { const y = fix(x); if (y) ch = true; return y || x; });
     if (ch) ops.push(O.set(['tracks', t, 'inserts'], l2));
     (tr.kit || []).forEach((pd, p) => { const y = pd && pd.strip && fix(pd.strip.insert); if (y) ops.push(O.set(['tracks', t, 'kit', p, 'strip', 'insert'], y)); });
   });
-  groups(s).forEach((g, i) => { let ch = false; const l2 = (g.inserts || []).map(x => { const y = fix(x); if (y) ch = true; return y || x; }); if (ch) ops.push(O.set(['groups', i, 'inserts'], l2)); });
+  groups(s).forEach((g, i) => { let ch = false; const l2 = (g.inserts || []).map((/** @type {Insert} */ x) => { const y = fix(x); if (y) ch = true; return y || x; }); if (ch) ops.push(O.set(['groups', i, 'inserts'], l2)); });
   return ops;
 };
 // ---- A/B (section 35): two mixes, swapped with one undo step. What a mix is: every strip (level, pan, sends and
 // their PRE, the output, the polarity, mute and solo, EQ, inserts; each pad's strip), the GROUPs, the effects, the
 // master section, the master level. The notes, the sounds and the arrangement are not in it.
+/** @type {(s: Song) => DeskMix} */
 const mixOf = s => ({
   tracks: s.tracks.map(tr => ({ level: tr.level, pan: tr.pan, sends: clone(tr.sends || [0, 0, 0]), sendPre: clone(tr.sendPre || [0, 0, 0]), out: tr.out || 0, phase: tr.phase || 0, mute: tr.mute || 0, solo: tr.solo || 0,
     eq: tr.eq ? clone(tr.eq) : null, inserts: clone(A.inserts(tr)), strips: (tr.kit || []).map(p => p && p.strip ? clone(p.strip) : null) })),
   groups: clone(groups(s)), fx: clone(s.fx), mix: clone(s.mix || {}), master: s.master });
-const mixOps = (s, m) => {
-  const ops = [], set = (path, v, now) => { if (!O.equal(v, now)) ops.push(O.set(path, v)); };
+const mixOps = (/** @type {Song} */ s, /** @type {DeskMix} */ m) => {
+  /** @type {Op[]} */
+  const ops = [];
+  const set = (/** @type {Path} */ path, /** @type {unknown} */ v, /** @type {unknown} */ now) => { if (!O.equal(v, now)) ops.push(O.set(path, v)); };
   m.tracks.forEach((q, t) => {
     const tr = s.tracks[t]; if (!tr) return;
-    for (const k of ['level', 'pan', 'sends', 'sendPre', 'out', 'phase', 'mute', 'solo']) set(['tracks', t, k], q[k], tr[k] == null ? (k === 'sendPre' ? [0, 0, 0] : k === 'out' || k === 'phase' || k === 'mute' || k === 'solo' ? 0 : tr[k]) : tr[k]);
+    for (const k of /** @type {('level' | 'pan' | 'sends' | 'sendPre' | 'out' | 'phase' | 'mute' | 'solo')[]} */ (['level', 'pan', 'sends', 'sendPre', 'out', 'phase', 'mute', 'solo'])) set(['tracks', t, k], q[k], tr[k] == null ? (k === 'sendPre' ? [0, 0, 0] : k === 'out' || k === 'phase' || k === 'mute' || k === 'solo' ? 0 : tr[k]) : tr[k]);
     if (q.eq || tr.eq) set(['tracks', t, 'eq'], q.eq || EQ_DEF(), tr.eq || null);
     if (!O.equal(q.inserts, A.inserts(tr))) ops.push(...A.insertOps(t, () => clone(q.inserts)));
     q.strips.forEach((st, p) => { const pd = (tr.kit || [])[p]; if (pd && !O.equal(st, pd.strip || null)) ops.push(O.set(['tracks', t, 'kit', p, 'strip'], st || M.PAD_STRIP_DEFAULTS())); });
@@ -100,19 +110,21 @@ const mixOps = (s, m) => {
 };
 U.mix.ab = U.mix.ab || null; // {cur: 0 A | 1 B, mixes: [A, B]}
 // ======================================================================= the commands
-const SENDK = k => 'ABC'[k];
-const sendsPre = (x, k) => !!((x && x.sendPre) || [])[k];
-const flipPre = arr => k => { const v = (arr || [0, 0, 0]).slice(); while (v.length < 3) v.push(0); v[k] = v[k] ? 0 : 1; return v; };
-const outName = (s, v) => v > 0 && groupOf(s, v - 1) ? groupOf(s, v - 1).name : 'MASTER';
+const SENDK = (/** @type {number} */ k) => 'ABC'[k];
+const sendsPre = (/** @type {{ sendPre?: number[] } | null | undefined} */ x, /** @type {number} */ k) => !!((x && x.sendPre) || [])[k];
+const flipPre = (/** @type {number[] | undefined} */ arr) => (/** @type {number} */ k) => { const v = (arr || [0, 0, 0]).slice(); while (v.length < 3) v.push(0); v[k] = v[k] ? 0 : 1; return v; };
+const outName = (/** @type {Song} */ s, /** @type {number} */ v) => v > 0 && groupOf(s, v - 1) ? groupOf(s, v - 1).name : 'MASTER';
+/** @type {EqBand[]} */
 const EQ_BANDS = [['low', 'LO', 'EQ LOW'], ['mid', 'MID', 'EQ MID'], ['midF', 'MF', 'MID FREQ'], ['high', 'HI', 'EQ HIGH'], ['cut', 'LC', 'LOW CUT']];
 A.EQ_BANDS = EQ_BANDS;
 const EQ_ORDER = [EQ_BANDS[4], EQ_BANDS[0], EQ_BANDS[1], EQ_BANDS[2], EQ_BANDS[3]]; // (as a track's strip has them: LC, LO, MID, MF, HI)
+/** @type {(b: string) => (v: number) => string} */
 const eqFmt = b => b === 'cut' ? v => v > 0 ? String(Math.round(M.eqCutHz(v))) : 'OFF' : b === 'midF' ? v => { const hz = M.eqMidHz(v); return hz >= 1000 ? (Math.round(hz / 100) / 10) + 'K' : String(Math.round(hz)); } : v => { const d = M.eqDb(v); return (d > 0 ? '+' : '') + d.toFixed(1); };
-const eqSet = (eq, band, v) => Object.assign({}, EQ_DEF(), eq || {}, { [band]: clamp(Math.round(+v * 10) / 10, 0, 127) });
+const eqSet = (/** @type {EqSettings | null | undefined} */ eq, /** @type {string} */ band, /** @type {number | string} */ v) => Object.assign({}, EQ_DEF(), eq || {}, { [band]: clamp(Math.round(+v * 10) / 10, 0, 127) });
 C.defs('mix', [
   // ---- a track's strip
-  { id: 'track.out', args: { t: 'int' }, label: 'OUTPUT', short: 'OUT', noIcon: 'a choice', requires: ['track.at'], tip: (c, a) => (c.s.tracks[a.t] || c.tr).name + ' goes to ' + outName(c.s, (c.s.tracks[a.t] || {}).out | 0),
-    value: { path: (c, a) => ['tracks', a.t, 'out'], choices: c => ['MASTER'].concat(groups((c || C.ctx()).s).map(g => g.name)) }, gen: (c, r) => ({ t: rnd(r, c.s.tracks.length), value: rnd(r, groups(c.s).length + 1) }) },
+  { id: 'track.out', args: { t: 'int' }, label: 'OUTPUT', short: 'OUT', noIcon: 'a choice', requires: ['track.at'], tip: (c, a) => (c.s.tracks[a.t] || c.tr).name + ' goes to ' + outName(c.s, ((c.s.tracks[a.t] || {}).out || 0) | 0),
+    value: { path: (c, a) => ['tracks', a.t, 'out'], choices: c => ['MASTER'].concat(groups((c || C.ctx()).s).map(g => /** @type {string} */ (g.name))) }, gen: (c, r) => ({ t: rnd(r, c.s.tracks.length), value: rnd(r, groups(c.s).length + 1) }) },
   { id: 'track.phase', args: { t: 'int' }, label: 'POLARITY', short: 'Ø', noIcon: 'its sign', on: (c, a) => !!(c.s.tracks[a.t] || {}).phase, requires: ['track.at'], tip: (c, a) => ((c.s.tracks[a.t] || {}).phase ? 'Put back the polarity of ' : 'Invert the polarity of ') + (c.s.tracks[a.t] || c.tr).name,
     gen: (c, r) => ({ t: rnd(r, c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'phase'], c.s.tracks[a.t].phase ? 0 : 1)] },
   { id: 'track.sendPre', args: { k: 'int', t: 'int' }, label: 'PRE-FADER SEND', short: 'P', noIcon: 'its letter', on: (c, a) => sendsPre(c.s.tracks[a.t], a.k), when: (c, a) => !!c.s.tracks[a.t] && a.k >= 0 && a.k < 3,
@@ -127,7 +139,7 @@ C.defs('mix', [
     run: c => { const n = groups(c.s).length; return [O.set(['groups'], groups(c.s).concat([M.GROUP_DEFAULTS(n)]))]; } },
   { id: 'group.remove', args: { g: 'int' }, writes: ['tracks.*.out', 'groups'], label: 'REMOVE THE GROUP', icon: 'trash', requires: ['desk.group'], tip: (c, a) => 'Remove ' + ((groupOf(c.s, a.g) || {}).name || 'the group') + ' and send its tracks to the master', gen: groupGen, needs: groupNeeds,
     run: (c, a) => { if (U.mix.sel && U.mix.sel.g != null) U.mix.sel = null;
-      return c.s.tracks.map((tr, t) => { const o = tr.out | 0; return o === a.g + 1 ? O.set(['tracks', t, 'out'], 0) : o > a.g + 1 ? O.set(['tracks', t, 'out'], o - 1) : null; }).filter(Boolean)
+      return c.s.tracks.map((tr, t) => { const o = (tr.out || 0) | 0; return o === a.g + 1 ? O.set(['tracks', t, 'out'], 0) : o > a.g + 1 ? O.set(['tracks', t, 'out'], o - 1) : null; }).filter(x => x !== null)
         .concat([O.set(['groups'], groups(c.s).filter((_, i) => i !== a.g))]); } },
   { id: 'group.rename', args: { g: 'int' }, writes: ['groups.*.name'], label: 'RENAME THE GROUP', icon: 'rename', requires: ['desk.group'], tip: 'Rename the group', gen: (c, r) => { const x = groupGen(c, r); return x ? Object.assign(x, { value: 'BUS ' + rnd(r, 9) }) : null; }, needs: groupNeeds,
     prompt: { title: 'RENAME GROUP', text: "The group's name:", value: (c, a) => (groupOf(c.s, a.g) || {}).name || '', max: 16 }, run: (c, a) => [O.set(['groups', a.g, 'name'], String(a.value).toUpperCase().slice(0, 16) || 'GROUP')] },
@@ -135,7 +147,7 @@ C.defs('mix', [
     run: (c, a) => { U.mix.sel = { g: a.g }; U.mix.slot = 0; } },
   { id: 'group.level', args: { g: 'int' }, label: 'GROUP LEVEL', short: 'LEV', noIcon: 'a bar', requires: ['desk.group'], tip: (c, a) => ((groupOf(c.s, a.g) || {}).name || 'Group') + ' level (host parameter g' + (a.g + 1) + '_level)', value: { path: (c, a) => ['groups', a.g, 'level'] }, gen: (c, r) => { const x = groupGen(c, r); return x ? Object.assign(x, { value: rnd(r, 101) }) : null; }, needs: groupNeeds },
   { id: 'group.pan', args: { g: 'int' }, label: 'GROUP PAN', short: 'PAN', noIcon: 'a bar', requires: ['desk.group'], tip: (c, a) => ((groupOf(c.s, a.g) || {}).name || 'Group') + ' pan', value: { path: (c, a) => ['groups', a.g, 'pan'], fmt: C.fmt.pan }, gen: (c, r) => { const x = groupGen(c, r); return x ? Object.assign(x, { value: rnd(r, 201) - 100 }) : null; }, needs: groupNeeds },
-  { id: 'group.send', args: { g: 'int', k: 'int' }, label: 'GROUP SEND', noIcon: 'a bar', when: (c, a) => okGroup(c, a) && a.k >= 0 && a.k < 3, tip: (c, a) => ((groupOf(c.s, a.g) || {}).name || 'Group') + ' send to effect ' + SENDK(a.k) + ' (' + (c.s.fx[a.k] || {}).type + ')',
+  { id: 'group.send', args: { g: 'int', k: 'int' }, label: 'GROUP SEND', noIcon: 'a bar', when: (c, a) => okGroup(c, a) && a.k >= 0 && a.k < 3, tip: (c, a) => ((groupOf(c.s, a.g) || {}).name || 'Group') + ' send to effect ' + SENDK(a.k) + ' (' + ((c.s.fx || [])[a.k] || {}).type + ')',
     value: { path: (c, a) => ['groups', a.g, 'sends', a.k] }, gen: (c, r) => { const x = groupGen(c, r); return x ? Object.assign(x, { k: rnd(r, 3), value: rnd(r, 101) }) : null; }, needs: groupNeeds },
   { id: 'group.sendPre', args: { g: 'int', k: 'int' }, writes: ['groups.*.sendPre'], label: 'GROUP PRE-FADER SEND', short: 'P', noIcon: 'its letter', on: (c, a) => sendsPre(groupOf(c.s, a.g), a.k), when: (c, a) => okGroup(c, a) && a.k >= 0 && a.k < 3,
     tip: (c, a) => 'Send ' + SENDK(a.k) + ' of ' + ((groupOf(c.s, a.g) || {}).name || 'the group') + (sendsPre(groupOf(c.s, a.g), a.k) ? ' before its fader' : ' after its fader'), gen: (c, r) => { const x = groupGen(c, r); return x ? Object.assign(x, { k: rnd(r, 3) }) : null; }, needs: groupNeeds,
@@ -147,14 +159,14 @@ C.defs('mix', [
   { id: 'group.eqOn', args: { g: 'int' }, writes: ['groups.*.eq'], label: 'GROUP EQ ON', short: 'EQ', icon: 'power', on: (c, a) => okGroup(c, a) && ((groupOf(c.s, a.g) || {}).eq || {}).on !== 0, requires: ['desk.group'], tip: 'The group\'s EQ on or off', gen: groupGen, needs: groupNeeds,
     run: (c, a) => [O.set(['groups', a.g, 'eq'], Object.assign({}, EQ_DEF(), groupOf(c.s, a.g).eq || {}, { on: ((groupOf(c.s, a.g).eq || {}).on === 0) ? 1 : 0 }))] },
   { id: 'group.eq', args: { band: 'str', g: 'int', value: 'int' }, writes: ['groups.*.eq'], label: 'GROUP EQ', noIcon: 'a bar', when: (c, a) => okGroup(c, a) && EQ_BANDS.some(b => b[0] === a.band), tip: (c, a) => ((groupOf(c.s, a.g) || {}).name || 'Group') + ' ' + ((EQ_BANDS.find(b => b[0] === a.band) || [])[2] || 'EQ'),
-    get: (c, a) => Object.assign({ cut: 0 }, EQ_DEF(), (groupOf(c.s, a.g) || {}).eq || {})[a.band], gen: (c, r) => { const x = groupGen(c, r); return x ? Object.assign(x, { band: EQ_BANDS[rnd(r, 5)][0], value: rnd(r, 128) }) : null; }, needs: groupNeeds,
+    get: (c, a) => Object.assign(/** @type {Record<string, number>} */ ({ cut: 0 }), EQ_DEF(), (groupOf(c.s, a.g) || {}).eq || {})[a.band], gen: (c, r) => { const x = groupGen(c, r); return x ? Object.assign(x, { band: EQ_BANDS[rnd(r, 5)][0], value: rnd(r, 128) }) : null; }, needs: groupNeeds,
     run: (c, a) => { const e = eqSet(groupOf(c.s, a.g).eq, a.band, a.value); return O.equal(e, groupOf(c.s, a.g).eq) ? [] : [O.set(['groups', a.g, 'eq'], e)]; } },
   // ---- a pad's strip (kept in the kit: kit[pad].strip)
   { id: 'pad.level', args: { pad: 'int', t: 'int', value: 'int' }, writes: ['tracks.*.kit.*.strip'], label: 'PAD LEVEL', short: 'LEV', noIcon: 'a bar', requires: ['desk.pad'], tip: (c, a) => A.padName(c.s.tracks[a.t], a.pad) + ' level (100: as it plays)', get: (c, a) => A.padStrip(c.s.tracks[a.t], a.pad).level,
     gen: (c, r) => { const x = padGen(c, r); return x ? Object.assign(x, { value: rnd(r, 128) }) : null; }, run: (c, a) => padOps(c.s, a.t, a.pad, st => { st.level = clamp(Math.round(+a.value || 0), 0, 127); }) },
   { id: 'pad.pan', args: { pad: 'int', t: 'int', value: 'int' }, writes: ['tracks.*.kit.*.strip'], label: 'PAD PAN', short: 'PAN', noIcon: 'a bar', requires: ['desk.pad'], tip: (c, a) => A.padName(c.s.tracks[a.t], a.pad) + ' pan', get: (c, a) => A.padStrip(c.s.tracks[a.t], a.pad).pan,
     gen: (c, r) => { const x = padGen(c, r); return x ? Object.assign(x, { value: rnd(r, 201) - 100 }) : null; }, run: (c, a) => padOps(c.s, a.t, a.pad, st => { st.pan = clamp(Math.round(+a.value || 0), -100, 100); }) },
-  { id: 'pad.send', args: { k: 'int', pad: 'int', t: 'int', value: 'int' }, writes: ['tracks.*.kit.*.strip'], label: 'PAD SEND', noIcon: 'a bar', when: (c, a) => okPad(c, a) && a.k >= 0 && a.k < 3, tip: (c, a) => A.padName(c.s.tracks[a.t], a.pad) + ' send to effect ' + SENDK(a.k) + ' (' + (c.s.fx[a.k] || {}).type + ')', get: (c, a) => A.padStrip(c.s.tracks[a.t], a.pad).sends[a.k] || 0,
+  { id: 'pad.send', args: { k: 'int', pad: 'int', t: 'int', value: 'int' }, writes: ['tracks.*.kit.*.strip'], label: 'PAD SEND', noIcon: 'a bar', when: (c, a) => okPad(c, a) && a.k >= 0 && a.k < 3, tip: (c, a) => A.padName(c.s.tracks[a.t], a.pad) + ' send to effect ' + SENDK(a.k) + ' (' + ((c.s.fx || [])[a.k] || {}).type + ')', get: (c, a) => A.padStrip(c.s.tracks[a.t], a.pad).sends[a.k] || 0,
     gen: (c, r) => { const x = padGen(c, r); return x ? Object.assign(x, { k: rnd(r, 3), value: rnd(r, 101) }) : null; }, run: (c, a) => padOps(c.s, a.t, a.pad, st => { st.sends = (st.sends || [0, 0, 0]).slice(); st.sends[a.k] = clamp(Math.round(+a.value || 0), 0, 100); }) },
   { id: 'pad.sendPre', args: { k: 'int', pad: 'int', t: 'int' }, writes: ['tracks.*.kit.*.strip'], label: 'PAD PRE-FADER SEND', short: 'P', noIcon: 'its letter', on: (c, a) => okPad(c, a) && sendsPre(A.padStrip(c.s.tracks[a.t], a.pad), a.k), when: (c, a) => okPad(c, a) && a.k >= 0 && a.k < 3,
     tip: (c, a) => 'Send ' + SENDK(a.k) + ' of ' + A.padName(c.s.tracks[a.t], a.pad) + (sendsPre(A.padStrip(c.s.tracks[a.t], a.pad), a.k) ? ' before its fader' : ' after its fader'),
@@ -162,12 +174,12 @@ C.defs('mix', [
   { id: 'pad.eqOn', args: { pad: 'int', t: 'int' }, writes: ['tracks.*.kit.*.strip'], label: 'PAD EQ ON', short: 'EQ', icon: 'power', on: (c, a) => okPad(c, a) && (A.padStrip(c.s.tracks[a.t], a.pad).eq || EQ_DEF()).on !== 0, requires: ['desk.pad'], tip: 'The pad\'s EQ on or off', gen: padGen,
     run: (c, a) => padOps(c.s, a.t, a.pad, st => { st.eq = Object.assign({}, EQ_DEF(), st.eq || {}, { on: (st.eq || EQ_DEF()).on === 0 ? 1 : 0 }); }) },
   { id: 'pad.eq', args: { band: 'str', pad: 'int', t: 'int', value: 'int' }, writes: ['tracks.*.kit.*.strip'], label: 'PAD EQ', noIcon: 'a bar', when: (c, a) => okPad(c, a) && EQ_BANDS.some(b => b[0] === a.band), tip: (c, a) => A.padName(c.s.tracks[a.t], a.pad) + ' ' + ((EQ_BANDS.find(b => b[0] === a.band) || [])[2] || 'EQ'),
-    get: (c, a) => Object.assign({ cut: 0 }, EQ_DEF(), A.padStrip(c.s.tracks[a.t], a.pad).eq || {})[a.band], gen: (c, r) => { const x = padGen(c, r); return x ? Object.assign(x, { band: EQ_BANDS[rnd(r, 5)][0], value: rnd(r, 128) }) : null; },
+    get: (c, a) => Object.assign(/** @type {Record<string, number>} */ ({ cut: 0 }), EQ_DEF(), A.padStrip(c.s.tracks[a.t], a.pad).eq || {})[a.band], gen: (c, r) => { const x = padGen(c, r); return x ? Object.assign(x, { band: EQ_BANDS[rnd(r, 5)][0], value: rnd(r, 128) }) : null; },
     run: (c, a) => padOps(c.s, a.t, a.pad, st => { st.eq = eqSet(st.eq, a.band, a.value); }) },
   { id: 'pad.select', args: { pad: 'int', t: 'int' }, label: 'EDIT THE PAD', icon: 'hand', requires: ['desk.pad'], on: (c, a) => !!U.mix.sel && U.mix.sel.t === a.t && U.mix.sel.pad === a.pad, tip: (c, a) => 'Edit the insert of ' + A.padName(c.s.tracks[a.t], a.pad), gen: padGen,
     run: (c, a) => { A.selectTrack(a.t); U.mix.sel = { t: a.t, pad: a.pad }; U.mix.slot = 0; } },
-  { id: 'pad.reset', args: { pad: 'int', t: 'int' }, writes: ['tracks.*.kit.*.strip'], label: 'RESET THE PAD STRIP', icon: 'init', when: (c, a) => okPad(c, a) && !!(c.s.tracks[a.t].kit[a.pad] || {}).strip, tip: (c, a) => 'Put ' + A.padName(c.s.tracks[a.t], a.pad) + "'s strip back as it came (it plays into the kit as ever)",
-    gen: (c, r) => { const x = padGen(c, r); return x && c.s.tracks[x.t].kit[x.pad].strip ? x : null; }, run: (c, a) => [O.set(['tracks', a.t, 'kit', a.pad, 'strip'], undefined)] },
+  { id: 'pad.reset', args: { pad: 'int', t: 'int' }, writes: ['tracks.*.kit.*.strip'], label: 'RESET THE PAD STRIP', icon: 'init', when: (c, a) => okPad(c, a) && !!((c.s.tracks[a.t].kit || [])[a.pad] || {}).strip, tip: (c, a) => 'Put ' + A.padName(c.s.tracks[a.t], a.pad) + "'s strip back as it came (it plays into the kit as ever)",
+    gen: (c, r) => { const x = padGen(c, r); return x && (c.s.tracks[x.t].kit || [])[x.pad].strip ? x : null; }, run: (c, a) => [O.set(['tracks', a.t, 'kit', a.pad, 'strip'], undefined)] },
   // ---- the KEY of a COMPRESSOR or NOISE GATE (section 35), and a VOCODER's (section 37: the track it speaks with)
   { id: 'insert.key', args: { slot: 'int?', t: 'int?', value: 'int', pad: 'int?', g: 'int?' }, label: 'KEY', short: 'KEY', noIcon: 'a choice', when: (c, a) => A.insOwner(c, a) && A.hasKey(insAt(c, a)),
     tip: (c, a) => { const x = insAt(c, a) || {}; return !A.keyed(x) ? (x.key >= 0 ? 'Speaks with the voice of ' + A.keyText(c.s, x) : 'No key yet: pick the track that speaks through it')
@@ -183,7 +195,7 @@ C.defs('mix', [
   { id: 'mix.eqOn', args: {}, label: 'MASTER EQ ON', short: 'EQ', icon: 'power', on: c => ((c.s.mix || {}).eq || {}).on !== 0 && !!(c.s.mix || {}).eq, tip: 'The master EQ on or off', gen: () => ({}),
     run: c => { const e = (c.s.mix || {}).eq; return [O.set(['mix', 'eq'], Object.assign({}, EQ_DEF(), e || {}, { on: e && e.on !== 0 ? 0 : 1 }))]; } },
   { id: 'mix.eq', args: { band: 'str', value: 'int' }, label: 'MASTER EQ', noIcon: 'a bar', when: (c, a) => EQ_BANDS.some(b => b[0] === a.band), tip: (c, a) => 'Master ' + ((EQ_BANDS.find(b => b[0] === a.band) || [])[2] || 'EQ') + (a.band !== 'cut' ? ' (host parameter)' : ''),
-    get: (c, a) => Object.assign({ cut: 0 }, EQ_DEF(), (c.s.mix || {}).eq || {})[a.band], gen: (c, r) => ({ band: EQ_BANDS[rnd(r, 5)][0], value: rnd(r, 128) }),
+    get: (c, a) => Object.assign(/** @type {Record<string, number>} */ ({ cut: 0 }), EQ_DEF(), (c.s.mix || {}).eq || {})[a.band], gen: (c, r) => ({ band: EQ_BANDS[rnd(r, 5)][0], value: rnd(r, 128) }),
     run: (c, a) => { const e = eqSet((c.s.mix || {}).eq, a.band, a.value); return O.equal(e, (c.s.mix || {}).eq) ? [] : [O.set(['mix', 'eq'], e)]; } },
   { id: 'mix.mono', args: {}, label: 'MONO', short: 'MONO', noIcon: 'its label', on: () => !!M.monoMonitor, tip: () => M.monoMonitor ? 'Back to stereo' : 'Listen in mono (the song is not changed)', gen: () => ({}),
     run: () => { M.monoMonitor = !M.monoMonitor; Host.say(M.monoMonitor ? 'Listening in mono' : 'Stereo'); } },
@@ -201,7 +213,8 @@ C.defs('mix', [
   { id: 'mix.abForget', args: {}, label: 'FORGET A AND B', icon: 'del', when: () => !!U.mix.ab, tip: 'Keep the mix you hear, forget the other', gen: () => ({}), run: () => { U.mix.ab = null; } },
 ]);
 // (a value command's binding for a get/run command, as the bars take it)
-const bindRun = (id, args, extra) => Object.assign({ cmd: id, args, tip: C.tipOf(id, args), get: () => { const c = C.get(id); return c.get(C.ctx(), args); }, set: v => C.exec(id, Object.assign({}, args, { value: v })),
+/** @type {S88AppApi['bindRun']} */
+const bindRun = (id, args, extra) => Object.assign({ cmd: id, args, tip: C.tipOf(id, args), get: () => { const c = /** @type {GettableCommand} */ (C.get(id)); return c.get(C.ctx(), args); }, set: (/** @type {unknown} */ v) => C.exec(id, Object.assign({}, args, { value: v })),
   dest: A.destFor ? A.destFor(id, args) : null }, extra);
 A.bindRun = bindRun;
 

@@ -6,9 +6,9 @@
 const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, Doc = window.S88Doc, O = window.S88Ops, E = window.S88Edits, X = window.S88Transport;
 const { U } = window.S88App.commonLo; // (os/app/common.js)
-const V = window.S88V = /** @type {any} */ (Object.create(window.S88App || {}));
+const V = window.S88V = /** @type {S88ScreenApi} */ (Object.create(window.S88App || {}));
 
-V.go = key => {
+V.go = (/** @type {string} */ key) => {
   if (key === 'perform') U.arrange.view = 1;
   key = V.ALIAS[key] || key; if (!V.page(key)) return;
   if (U.page !== key && U.mix) U.mix.smart = null; // (SMART MIX's report: for when you come back to MIX, not after)
@@ -27,7 +27,7 @@ K.onEdit = () => { Doc.sync(); Doc.seal(); };
 
 
 // a header strip at the top of a page: a title with an icon, then controls laid out from the right
-V.header = (r, title, icon, col) => {
+V.header = (/** @type {Rect} */ r, /** @type {string} */ title, /** @type {string | null | undefined} */ icon, /** @type {Colour | null | undefined} */ col) => {
   V.headerCol = col || 'g2';
   G.fill(r.x, r.y, r.w, 26, col || 'g2');
   G.fill(r.x, r.y + 26, r.w, 1, 'ink');

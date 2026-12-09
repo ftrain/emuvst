@@ -1,0 +1,344 @@
+// app-b's members of the app (S88App) and the screen (S88V), for TypeScript's checker. Not loaded by the page.
+// The members its files define: app/words.js, app/mod.js, app/driver.js, app/sound.js, app/vid.js, app/perform.js, app/shell.js, app/voice.js, app/files.js, app/band.js, app/audio.js, app/sample.js, app/genres.js, app/cube.js, app/budget.js.
+interface S88AppApi {
+  W: WordsApi; // (words.js)
+  wordsParts: {
+    W: WordsApi; clamp(v: number, a: number, b: number): number; localNote(n: Note): WordInfo; own(c: CommandCtx, i: number): string;
+    sharedOf(c: CommandCtx, g: number[]): number; LH: number; allChosen(ed: KitEdit): boolean; SRC_SHORT: Record<string, string>;
+  }; // (words.js)
+  /** the destination a control bound to this command moves, or null */
+  destFor(cmd: string, a?: CommandArgs): ModDest | null; // (mod.js)
+  /** a destination as a person reads it */
+  destLabel(id: string, t?: number | null, short?: boolean): string; // (mod.js)
+  modLo: {
+    GROUPS(): ModGroup[]; groupOf(m: Route): number; groupDests(g: number): string[]; assigned(m: Route | null | undefined): boolean;
+    dstId(m: Partial<Route>): string; SRC_SHORT: string[]; GSHORT: Record<string, string>; NL(): number; NR(): number;
+    stepsOf(L: Partial<Lfo>): number[]; divOf(L: Partial<Lfo>): number; unitOf(m: Partial<Route> | null | undefined): RouteUnit;
+  }; // (mod.js)
+  routeAmountText(m: Route): string; // (mod.js)
+  /** the routes of the track's sound that move a destination: [route, its slot] */
+  routesTo(dest: ModDest): [Route, number][]; // (mod.js)
+  driverParts: {
+    clamp(v: number, a: number, b: number): number; TABS: DriverTab[]; TNAME: string[]; TTIP: string[]; TCOL: string[]; RATES: string[]; OPN: string[];
+    table(): DriverTable; DRIVES: Record<number, string[]>; drivable(pt: Partial<Patch>, tab: number, k: number): boolean; patchOf(c: CommandCtx): Partial<Patch>;
+    selOf(c: CommandCtx, k: number): number; waveNames(c: CommandCtx): string[]; waveVals(c: CommandCtx): number[]; SHORTW: Record<string, string>;
+    FLAGS: [string, number, string][]; fmtV(k: number, r: DriverRow): string; hex(n: number): string;
+    sim(drv: Driver | null | undefined, pt: Partial<Patch> | null | undefined, n: number): DriverSim; spanOf(S: DriverSim, k: number): number;
+    cursorOf(S: DriverSim, k: number, tick: number | null | undefined, span: number): number;
+    segsOf(S: DriverSim, k: number, span: number): { row: number; t0: number; t1: number }[]; PD_FN: ((p: number) => number)[];
+    firstOp(pt: Partial<Patch>, mask: number): Partial<Operator>; filterName(pt: Partial<Patch>): string; liveOf(c0: { drum: boolean }): number[] | null; tickMs(d: Driver): string;
+  }; // (driver.js)
+  /** an operator's MANGLE tab: any operator that sounds, on a pitched track */
+  opChainOk(c: CommandCtx, k: number): boolean; // (sound.js)
+  opTabOf(c: CommandCtx, k: number): 'MANGLE' | 'SOUND'; // (sound.js)
+  popToggle(id: string): void; // (sound.js)
+  /** a SAMPLE operator's ROOT as it plays: its own, or the sample's */
+  sampleRoot(op: Operator | null | undefined): number; // (sound.js)
+  sliceIndex(op: Operator): number; // (sound.js)
+  sliceOpts(op: Operator | null | undefined): string[]; // (sound.js)
+  soundLo: { OPF: Record<string, SoundField>; ENVF: Record<string, SoundField>; PF: Record<string, SoundField>; OPN: string[] }; // (sound.js)
+  /** operator k of the sound in front */
+  soundOp(c: CommandCtx, k: number): Operator; // (sound.js)
+  soundParts: {
+    OPN: string[]; clamp(v: number, a: number, b: number): number; rnd(r: () => number, n: number): number; PP(c: CommandCtx): Path;
+    opOf(c: CommandCtx, k: number): Operator; chainOk(c: CommandCtx, k: number): boolean; tabOf(c: CommandCtx, k: number): 'MANGLE' | 'SOUND';
+    OPF: Record<string, SoundField>; ENVF: Record<string, SoundField>; f(T: Record<string, SoundField>, key: string): SoundField;
+    opBind<X extends object = {}>(k: number, key: string, extra?: X): SoundBind & X;
+    envBind<X extends object = {}>(where: string, k: number, key: string, extra?: X): SoundBind & { lw: number } & X;
+    pBind<X extends object = {}>(key: string, extra?: X): SoundBind & X;
+    MORPH_MODES: string[]; AXES: string[]; morphMode(op: Partial<Operator> | null | undefined): number;
+    tableSetOf(op: Partial<Operator>): TableSetView | null; morphEnvOf(op: Partial<Operator>): { env: Env; depth: number; axis: number };
+    axisDrivers(pt: Patch, k: number): string[]; ENV_HANDLES: string[][];
+  }; // (sound.js)
+  /** the sound in front's path: the track's patch, or on a drum track the selected pad's */
+  soundPath(c: CommandCtx): Path; // (sound.js)
+  /** an OSC's waves for a menu, by family */
+  waveItems(k: number, op: Operator): MenuItem[]; // (sound.js)
+  vidParts: {
+    vid: VidApi; rnd(r: () => number, n: number): number; CH: number[]; NV: number; chGen(c: CommandCtx, r: () => number): CommandArgs; nth(a: CommandArgs): string;
+    flip(id: string, key: string, label: string, icon: string, tip: string): CommandSpec;
+    choice(id: string, key: string, label: string, list: string[], tip: string): CommandSpec;
+    cueGen(f: (c: CommandCtx, r: () => number) => CommandArgs): (c: CommandCtx, r: () => number) => CommandArgs | null;
+    cueChoice(id: string, key: keyof VidCue, label: string, list: string[], tip: string, map?: boolean): CommandSpec;
+    NUMS: VidNumSpec[]; SLOTS: number[];
+    clipText(id: string, key: keyof VidClip, label: string, tip: string): CommandSpec; libText(id: string, key: keyof LibClip, label: string, tip: string): CommandSpec;
+    slotName(s: Song, k: number): string; selects(ds: CommandSpec[]): CommandSpec[];
+    bind<X extends object = {}>(id: string, args: CommandArgs, extra?: X): CommandBinding & X; CHCOL: string[];
+  }; // (vid.js)
+  /** track.eq's defaults, 0..127 each */
+  EQ_DEF: Required<Omit<EqSettings, 'cut'>>; // (perform.js)
+  PERF: PerfDef[]; // (perform.js)
+  PERF_BH: number; // (perform.js)
+  PERF_COLS: number; // (perform.js)
+  PERF_HEAD: number; // (perform.js)
+  /** which bars a PERFORM row shows: [name, the controls' k, tip] */
+  PERF_SETS: [string, string[], string][]; // (perform.js)
+  PERF_W: number; // (perform.js)
+  /** SMOOTH as a length in steps */
+  SMOOTH_STEPS: Record<string, number>; // (perform.js)
+  perfCtl(t: number, k: string): PerfCtl | null; // (perform.js)
+  perfCtlMaster(k: string): PerfCtl | null; // (perform.js)
+  /** the controls a PERFORM row shows now */
+  perfKeys(): string[]; // (perform.js)
+  /** the recorded lanes of a track's current pattern a perform control writes */
+  perfLanes(t: number): number[]; // (perform.js)
+  perfRowH(ti: number, base: number): number; // (perform.js)
+  perfSlides(): boolean; // (perform.js)
+  perfValue(t: number, k: string): number; // (perform.js)
+  performParts: {
+    rnd(r: () => number, n: number): number; PERF: PerfDef[]; MASTER: { k: string; name: string; col: string }[];
+    REMIX: [string, string, string, string][]; SLICES: string[]; LENS: string[]; LEN_BARS: number[]; RX(): RemixUi; remixStop(): void;
+    smoothNow(): string; ctl(t: number, k: string): PerfCtl | null; ctlMaster(k: string): PerfCtl | null; valueOf(c: PerfCtl): number;
+    setOps(c: PerfCtl, v: number): Op[]; PLAYS: string[]; heard(mo: MotionUi, to: number, sm: string, play: string): [number, number][];
+    recordLane(t: number, dst: string, mo: { pts: [number, number][]; step0: number }, q: { min: number; max: number }, play: string): Op[];
+    okTrack(c: CommandCtx, a: CommandArgs): boolean; curPat(c: CommandCtx, t: number): Pattern | null;
+  }; // (perform.js)
+  /** where a row's controls of height bh sit */
+  rowFoot(y: number, rowH: number, bh: number): number; // (perform.js)
+  FOLLOWS: string[]; // (shell.js)
+  FOLLOW_SHORT: string[]; // (shell.js)
+  FOLLOW_TIP: string[]; // (shell.js)
+  addTrackItems(): MenuItem[]; // (shell.js)
+  /** what went wrong drawing, for the tests */
+  errors: string[]; // (shell.js)
+  /** the song out as a floppy PNG: its bytes, null when it failed */
+  exportSong(): Promise<Uint8Array | null>; // (shell.js)
+  followItems(t: number): MenuItem[]; // (shell.js)
+  /** a pad of a DRUMS track muted (padMute) or soloed (padSolo) live */
+  padBit(tr: Track | null | undefined, key: 'padMute' | 'padSolo', k: number): boolean; // (shell.js)
+  /** a pad silent now (muted, or another soloed) */
+  padOff(tr: Track | undefined, k: number): boolean; // (shell.js)
+  perf: ScreenPerf; // (shell.js)
+  shellParts: {
+    ROW1: number; ROW2: number; chart(): TransportState; sceneName(i: number): string; QW: string; LEGACY: Record<string, boolean>;
+    Z: ZoomState; zTwo(): { mx: number; my: number; d: number }; zBusy(e: PointerEvent): boolean; second(e: PointerEvent): boolean;
+    Bt: BootLog; GUARD_MS: number;
+  }; // (shell.js)
+  songMenu(): MenuItem[]; // (shell.js)
+  /** the pitched tracks that do not follow the chords */
+  unfollowing(s: Song): number[]; // (shell.js)
+  zoom: ZoomState; // (shell.js)
+  /** the neutral tract's areas, glottis to lips (44 points, cm2) */
+  TRACT_REST: number[]; // (voice.js)
+  /** the vowels' places in the square, 0..127 a side */
+  VOWEL_SQUARE: { k: string; x: number; y: number }[]; // (voice.js)
+  /** the tract's centre line, glottis to lips, and its normals */
+  tractLine(): { x: number; y: number; nx: number; ny: number }[]; // (voice.js)
+  /** the tract the engine sings now (at rest: TRACT_REST) */
+  tractNow(): number[]; // (voice.js)
+  voiceParts: {
+    sp(key: string, extra?: Partial<NonNullable<CommandSpec['value']>>): { path(c: CommandCtx): Path } & Partial<NonNullable<CommandSpec['value']>>;
+    ENG_SHORT: string[]; GLOTTIS: string[];
+    isPath(m: { stages?: { x?: number; y?: number }[] } | null | undefined): m is VoicePath;
+    SQ: { aim: boolean }; VELUM_AT: number;
+  }; // (voice.js)
+  /** the operator shown the width of all four in SOUND, -1 none */
+  voiceWideOp(pt: Patch): number; // (voice.js)
+  /** a song saved since the disk box last asked */
+  filesDirty: boolean; // (files.js)
+  filesParts: FilesParts; // (files.js)
+  filesRefresh(): void; // (files.js)
+  bandParts: BandParts; // (band.js)
+  /** a song made: COMPOSE steps aside for ARRANGE */
+  toArrange(): void; // (band.js)
+  AUDIO_CLIPF: Record<string, AudioClipField>; // (audio.js)
+  AUDIO_FX: string[]; // (audio.js)
+  AUDIO_TOOLS: AudioTool[]; // (audio.js)
+  /** the takes no song in the history points at, let go */
+  audioGc(): void; // (audio.js)
+  audioParts: {
+    RATE: number; TOOLS: AudioTool[]; FX_SRC: string[]; st(): UiState['audio']; takeOf(id: number): Take | undefined;
+    fmtStep(v: number): string; fmtSecs(f: number): string; CLIPF: Record<string, AudioClipField>;
+    peaksOf(id: number, from: number, to: number, cols: number): number[] | null;
+  }; // (audio.js)
+  audioPeaksOf(id: number, from: number, to: number, cols: number): number[] | null; // (audio.js)
+  /** a clip's length on the song, in sixteenths */
+  clipSteps(cl: AudioClip, bpm: number): number; // (audio.js)
+  fmtTakeLen(f: number): string; // (audio.js)
+  CHOP_BY: ChopBy[]; // (sample.js)
+  sampleParts: {
+    peakOf(i: number, cols: number): SamplePeaks | null; listNow(): SampleGroup[]; zoneFor(g: SampleGroup, note: number): number;
+    audition(g: SampleGroup): void; CHOP_BY: ChopBy[];
+  }; // (sample.js)
+  /** the zone the waveform shows (and CHOP chops), -1 none */
+  sampleZoneShown(): number; // (sample.js)
+  useSample(g: SampleGroup | null | undefined): boolean; // (sample.js)
+  band: BandList; // (genres.js)
+  bandBuild(name: string): Promise<void>; // (genres.js)
+  bandMake(name: string, seed: number): Promise<Song>; // (genres.js)
+  genreParts: { GS: GenreList; genres(): GenreRow[]; genreRec(name: string): GenreRow | null; famCol(f: string): string }; // (genres.js)
+  /** a cube being made (RESAMPLE TO CUBE) */
+  cubeBusy: boolean; // (cube.js)
+  cubeName(song: CubeSong, base: string | null | undefined): string; // (cube.js)
+  cubeOps(s: Song, id: number, name: string, src: number | null): Op[]; // (cube.js)
+  cubePatch(name: string): Patch; // (cube.js)
+  budget(): BudgetNow; // (budget.js)
+  budgetAsk(): void; // (budget.js)
+  budgetParts: { MB(b: number): string }; // (budget.js)
+  budgetRaw(): Partial<EngineBudget>; // (budget.js)
+  patchCost(p: Partial<Patch> | null | undefined): number; // (budget.js)
+  stealFlash(t: number): boolean; // (budget.js)
+}
+interface S88ScreenApi {
+}
+
+/** what the table pickers read of a song with cubes (cube.js: D.tableSets) */
+interface CubeSong { tables?: { name: string; frames: string[] }[]; cubes?: { name: string; media: number }[] }
+/** the ISD-88's budget now (A.budget): slots in use and the pool, the memory used and there */
+interface BudgetNow { slots: number; pool: number; expanded: boolean; rom: number; romUsed: number; ram: number; ramUsed: number; disk: number; diskUsed: number }
+
+/** the composer (M.band), or the stub without it (L.band) */
+type BandOrStub = Partial<BandApi> & Pick<BandApi, 'genres' | 'genre' | 'build' | 'parseTheme' | 'themeText'> & { stub?: boolean };
+/** a genre as COMPOSE lists it: the composer's row over ui/genres.json's (genres.js) */
+interface GenreRow {
+  name: string; family: string; place?: string; year?: number | number[]; bpm?: number; mode?: string; swing?: number; key?: number;
+  parent?: unknown; plan?: string; tag?: string; sounds?: string[]; band?: Record<string, unknown>;
+}
+/** a column of COMPOSE's list: its header, the field it shows, its share of the width */
+type GenreCol = [string, 'name' | 'year' | 'place' | 'family' | 'bpm' | 'mode', number];
+/** COMPOSE's list (genres.js GS): the last made, the families, by name, ui/genres.json's */
+interface GenreList {
+  G0: { src: GenreRow[]; n: number; list: GenreRow[]; f: GenreRow[] | null } | null;
+  famList: string[]; famIdx: Record<string, number>; byName: Map<string, GenreRow>; fileGenres: GenreRow[] | null;
+}
+/** COMPOSE's logic (band.js) */
+interface BandParts {
+  bandApi(): BandOrStub;
+  rnd(r: () => number, n: number): number;
+  clamp(v: number, a: number, b: number): number;
+  ROLES: string[]; FAM_COL: string[]; AMOUNTS: number[]; recCache: Map<string, GenreRow>;
+  bandOf(rec: GenreRow | null | undefined): string[];
+  aboutOf(rec: GenreRow | null | undefined): string;
+  select(name: string): void;
+  amount(): number;
+  LENGTHS: string[];
+  bandMembers(): number[];
+  bandLength(): string;
+  buildOpts(): { members: number[]; whole: boolean; bars: number | undefined; lyric: string | undefined };
+  lastStep(): string | null;
+  COLS: GenreCol[];
+  yearOf(g: GenreRow): number | null;
+  yearText(g: GenreRow): string;
+  era(y: number | null): string;
+  shownOf(list: GenreRow[]): GenreRow[];
+  names(a: string[]): string;
+  line(head: string, parts: string[]): string;
+  tell(s: string): void;
+  smartMixBuilt<S extends Song>(song: S, genre: string): Promise<S>;
+  serial<T>(f: () => T | PromiseLike<T>): Promise<T>;
+  mixIn(name: string): Promise<void>;
+  undo(): void;
+  pickArgs(c: CommandCtx, r: () => number): { name: string } | null;
+}
+/** what COMPOSE's page reads (A.band, genres.js) */
+interface BandList {
+  genres(): GenreRow[]; shownOf(list: GenreRow[]): GenreRow[]; COLS: GenreCol[]; famCol(f: string): string;
+  genreRec(name: string): GenreRow | null; select(name: string): void; ROLES: string[]; AMOUNTS: number[]; amount(): number;
+  aboutOf(rec: GenreRow | null | undefined): string; bandOf(rec: GenreRow | null | undefined): string[]; lastStep(): string | null;
+  LENGTHS: string[]; bandMembers(): number[]; bandLength(): string; yearText(g: GenreRow): string;
+}
+/** a waveform's peaks (sample.js): low and high per column, len the sample's length when made */
+type SamplePeaks = Float32Array & { len?: number };
+/** a way CHOP cuts (A.CHOP_BY): at the transients, a slice every n sixteenths, or into equal parts */
+interface ChopBy { id: string; tip: string; n?: number; parts?: number }
+/** a FILES tab (files.js TABS) */
+interface FilesTab { label: string; icon: string; tip: string }
+/** a disk in the disk box: the empty song, one saved (its PNG), or a demo (its file and tempo) */
+interface DiskItem { kind: 'new' | 'saved' | 'demo'; name: string; sub: string; png?: string; file?: string; bpm?: number }
+/** a demo's facts for its disk: its tempo, its genre and the genre's family */
+interface DiskFacts { bpm?: number; genre?: string; family?: string }
+/** an INIT of a part of the song: its name, icon, tip, and what it does (ops, or the song replaced) */
+type FilesInit = [string, string, string, () => Op[] | void];
+/** what FILES' page reads (files.js) */
+interface FilesParts {
+  TABS: (FilesTab | null)[]; tabOf(): number; KINDS: [string, string, string][]; images: Map<string, HTMLImageElement>;
+  rnd(r: () => number, n: number): number; factsOf(it: DiskItem): DiskFacts;
+  allOf(kind: string): (PresetRec & { src?: string })[]; catOf(p: PresetRec): string; shownPresets(): (PresetRec & { src?: string })[];
+  diskItems(): DiskItem[]; INITS(): FilesInit[]; shelves(items: DiskItem[], cols: number): { name: string; items: DiskItem[] }[];
+  loadArgs(kind: string, p: { name: string }): { for: string; name: string; pad?: number }; load(kind: string, p: { name: string }): void;
+}
+/** a clip of an AUDIO track (track.clips): its take (media), where (at, sixteenths), its trim (from, len frames; 0 the
+ *  whole take), loops, fades (frames), gain (dB), lock (1: its bars kept at any tempo, at its bpm) */
+interface AudioClip {
+  media: number; at?: number; from?: number; len?: number; loops?: number; fadeIn?: number; fadeOut?: number; gain?: number; lock?: number; bpm?: number;
+}
+/** a clip's field as AUDIO shows it: [label, min, max, default, step, tip] */
+type AudioClipField = [string, number, number, number, number, string];
+/** a tool of the take editor (A.AUDIO_TOOLS): the engine's name for it; sel: it needs a selection */
+interface AudioTool { op: string; icon: string; sel?: boolean; tip: string }
+/** a path through the vowel square (a VOICE operator's morph): from a point, through points 0..127 a side */
+interface VoicePath { on: number; from: { x: number; y: number; z: number }; stages: { x?: number; y?: number; z?: number; time: number; sync: number }[]; loop: number }
+/** a song as the engine's adoptFollow gives it back (shell.js): each track's follow and notes ([s, n, ...] or a note), the sequences' home chords */
+interface AdoptedSong {
+  tracks?: ({ follow?: string; patterns?: { notes?: (Note | number[] | null)[] }[] } | null)[];
+  progs?: ({ home?: Chord | null } | null)[];
+}
+/** the screen's drawing, timed (A.perf, shell/main.js): this second's frames and ms, and the last second's */
+interface ScreenPerf {
+  t0: number; frames: number; draw: number; vid: number; peak: number;
+  last: { fps: number; draw: number; vid: number; peak: number; busy: number } | null;
+}
+/** two fingers zooming the screen (A.zoom, shell/main.js): the scale and offset, the fingers down, the gesture */
+interface ZoomState {
+  s: number; x: number; y: number; t: Map<number, { x: number; y: number }>;
+  g: { s0: number; d0: number; L0: number; T0: number; w: number; h: number; ux: number; uy: number } | null;
+  lock: boolean;
+  /** (set by shell/main.js) back to fitting the window; the song's history before the first finger */
+  reset?: () => void; h0?: number;
+}
+/** a PERFORM control (A.PERF): k its perform id (M.paramIndex's key), the lane it writes (M.LANES' id), a short name;
+ *  mid: zero (or flat) in the middle; eq: track.eq's field (its range and default set from EQ_DEF) */
+interface PerfDef {
+  k: string; name: string; short: string; lane: string; tip: string; min?: number; max?: number; def?: number; mid?: number;
+  eq?: 'low' | 'mid' | 'midF' | 'high';
+}
+/** a control of a track (A.perfCtl) or the master's (A.perfCtlMaster): where it lives, its range, its host parameter
+ *  (or -1) and its key in the gestures' state */
+interface PerfCtl {
+  P: PerfDef | { k: string; lane: null }; t: number | null; i: number; key: number | string; path: Path; min: number; max: number; def: number | undefined;
+}
+/** a field of SOUND (sound.js OPF, ENVF, PF): [label, min, max, default, format (null: the number), tip] */
+type SoundField = [string, number, number, number, ((v: number) => string) | null, string];
+/** a SOUND field's binding (opBind, envBind, pBind): the command's, with the field's label, range, default and format */
+type SoundBind = Omit<CommandBinding, 'label' | 'min' | 'max' | 'def' | 'fmt'> & { label: string; min: number; max: number; def: number; fmt: ((v: number) => string) | null };
+/** what a control moves (A.destFor): a destination (M.DESTS' id) on a track */
+interface ModDest { id: string; t: number }
+/** a table of the sound driver (patch.drv) */
+type DriverTab = 'arp' | 'wave' | 'pulse' | 'filter';
+/** a row of a driver's table: ticks, c (0 a row, 1 LOOP to v, 2 END), mode, value, wave flags, resonance (-1 keep) */
+type DriverRow = DriverTable['rows'][number];
+/** the driver run on the screen (driver.js sim), tick by tick: each table's row, where it entered rows, looped and ended */
+interface DriverSim {
+  ticks: { row: number[]; arp: number; wave: number; flags: number; pw: number; cut: number; res: number }[];
+  enter: { tick: number; row: number }[][]; loops: { tick: number; from: number; to: number }[][]; end: number[]; cut0: number;
+}
+/** a VID number's command: its range, and how its number reads, for the page's fields (vid.js) */
+type VidNumSpec = CommandSpec & { fmt?: (v: number) => string };
+/** what a note sings, as the engine says (W.notes): its text, kind (0 sings, 1 carries the vowel on, 2 a breath), sounds,
+ *  where they came from, the word and its sounds, onset (ms), stress, how early its consonants come, the phones; from:
+ *  the note of the track it borrows from */
+interface WordInfo {
+  w: string; kind: number; ph: string; src: string; unknown: boolean; word: string; wph: string; onset: number; stress: number; lead: number;
+  ev: (string | number)[][]; from?: number;
+}
+/** a syllable typed (W.split): its text, its sounds, the word it is of */
+interface WordSyl { w: string; ph?: string; word?: string }
+/** a word's sounds (W.pron): as sung here, where from, the dictionary's others, its rules */
+interface WordPron { word: string; ph: string; src: string; alts: string[]; rules: string }
+/** WORDS, the lyrics over the notes (A.W: os/app/words.js; the drawing's part os/hires/words.js) */
+interface WordsApi {
+  LANGS: string[]; LANG_NAMES: string[]; SRC: Record<string, string>; EDIT: string;
+  ver(): number; lang(tr: Track | null | undefined): string; sings(tr: Track | null | undefined): boolean;
+  text(n: Partial<Note> | null | undefined): string; kindOf(n: Partial<Note>): number;
+  notes(t: number, p: number): WordInfo[];
+  split(text: string, lang: string): WordSyl[]; splitNow(text: string, lang: string): Promise<WordSyl[]>;
+  pron(word: string, lang: string): WordPron;
+  onsets(pat: Pattern, only?: number[] | null): number[][]; lineText(pat: Pattern, groups: number[][]): string;
+  write(c: CommandCtx, idxs: number[], syl: (Partial<WordSyl> | null | undefined)[]): Op[]; retype(c: CommandCtx, i: number, value: unknown): Op[];
+  target(c: CommandCtx, i: number): number; labels(c: CommandCtx): WordLabel[]; shows(tr: Track | null | undefined): boolean;
+  put(i: number, v: unknown): void; menuItems(c: CommandCtx): MenuItem[]; pronItems(c: CommandCtx, word: string, x: Partial<WordInfo>): MenuItem[];
+  label(c: CommandCtx, i: number): string; summary(tr: Track): string;
+  // (os/hires/words.js)
+  openLyric(c0?: CommandCtx | null): void; rollWords(c: CommandCtx, g: WordsRollGrid): void; editing(): boolean;
+  startEdit(i: number, sess?: number): boolean; bar(x: number, y: number, w: number): number;
+}

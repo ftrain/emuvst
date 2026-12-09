@@ -1,0 +1,723 @@
+// The toolkit's modules (ui/os/toolkit: kit.js S88K, gfx.js S88G and icons.js, text.js S88Text), for TypeScript's
+// checker. Not loaded by the page.
+
+// ======================================================================= shared shapes
+/** a rectangle in logical pixels */
+interface Rect { x: number; y: number; w: number; h: number }
+/** a colour: a palette name (G.C's keys: 'ink', 'select', 't3') or '#rrggbb' */
+type Colour = string;
+/** the faces (G.FONTS); a name made at run time is taken too */
+type FontName = 'ui' | 'big' | 'small' | 'label' | 'title' | 'head' | 'logo' | (string & {});
+/** the video modes (spec 13.6) */
+type VideoMode = 'hires' | 'lores';
+/** the pointers a region can ask for (icons.js G.POINTERS and the icon pack's) */
+type CursorName = 'arrow' | 'finger' | 'beam' | 'ns' | 'ew' | 'hand' | 'grab' | 'grabbing' | 'cross' | 'pencil' | 'rotate' | 'bullseye' | 'no' | (string & {});
+/** a label's alignment in its box */
+type Align = 'left' | 'center' | 'right';
+/** the modifier keys and button of a pointer event (a DOM event, or the platform's) */
+interface PointerInfo { shiftKey?: boolean; altKey?: boolean; metaKey?: boolean; ctrlKey?: boolean; button?: number; pointerType?: string }
+/** a key event (a DOM KeyboardEvent, or LO-RES's keyboard's) */
+interface KeyInfo { key: string; shiftKey?: boolean; altKey?: boolean; metaKey?: boolean; ctrlKey?: boolean; preventDefault?(): void }
+/** a picture G can draw */
+type PictureSource = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | ImageBitmap | OffscreenCanvas;
+
+// ======================================================================= S88Text (text.js): the editor's model
+/** what a field takes (T.clean) and how long it may be */
+interface TextRules { multi?: boolean; upper?: boolean; filter?: RegExp | null; max?: number }
+/** a step of a field's undo */
+interface TextSnap { value: string; caret: number; anchor: number }
+/** an editor: the value, the caret and the anchor (the selection is between them), the undo of the typing */
+interface TextEd {
+  value: string; caret: number; anchor: number;
+  o: TextRules; multi: boolean;
+  undo: TextSnap[]; redo: TextSnap[];
+  /** what the last change was ('type', 'del', 'paste', 'move', ''): typing groups by it */
+  kind: string;
+  /** the column up and down keep, in pixels from the line's left */
+  goal: number | null;
+}
+/** a line as laid out: s its first character, e past its last (a space it wrapped at included), end the last caret place on it */
+interface TextLine { s: number; e: number; end: number }
+/** a character's advance in pixels */
+type CharWidth = (ch: string) => number;
+/** what T.del deletes from the caret */
+type TextUnit = 'char' | 'word' | 'line';
+interface S88TextApi {
+  /** the VDP-88's character ROM has the character */
+  drawable(ch: string): boolean;
+  /** text as a field takes it */
+  clean(s: string | number | null | undefined, o?: TextRules): string;
+  /** the index past the character at i (a surrogate pair is one) */
+  next(v: string, i: number): number;
+  prev(v: string, i: number): number;
+  isWord(ch: string | undefined): boolean;
+  wordLeft(v: string, i: number): number;
+  wordRight(v: string, i: number): number;
+  /** what a double-click takes: [from, to] */
+  wordAt(v: string, i: number): [number, number];
+  /** the paragraph at i: [from, to] */
+  paraAt(v: string, i: number): [number, number];
+  make(value: string, o?: TextRules): TextEd;
+  max(ed: TextEd): number;
+  range(ed: TextEd): [number, number];
+  hasSel(ed: TextEd): boolean;
+  selected(ed: TextEd): string;
+  /** the selection replaced by text; false when nothing changed */
+  insert(ed: TextEd, text: string, kind?: string): boolean;
+  erase(ed: TextEd, from: number, to: number, kind?: string): boolean;
+  /** delete (back) or forward delete; lines: the layout, for a unit of 'line' */
+  del(ed: TextEd, back: boolean, unit?: TextUnit, lines?: TextLine[]): boolean;
+  goTo(ed: TextEd, i: number, extend?: boolean, keepGoal?: boolean): void;
+  select(ed: TextEd, a: number, b: number): void;
+  selectAll(ed: TextEd): void;
+  undo(ed: TextEd): boolean;
+  redo(ed: TextEd): boolean;
+  layout(v: string, width: number, cw: CharWidth, multi: boolean): TextLine[];
+  lineOf(lines: TextLine[], i: number): number;
+  xOf(v: string, L: TextLine, i: number, cw: CharWidth): number;
+  hitLine(v: string, L: TextLine, x: number, cw: CharWidth): number;
+  /** up or down n lines, keeping the column */
+  vertical(ed: TextEd, n: number, lines: TextLine[], cw: CharWidth, extend?: boolean): void;
+}
+declare var S88Text: S88TextApi;
+
+// ======================================================================= S88G (gfx.js, icons.js, iconpack.js): graphics
+/** a face: its CSS font, its pixel size and its cap height */
+interface FontSpec { css: string; size: number; cap: number }
+/** a string G.text drew while G.texts was an array (the text lint) */
+interface TextRecord { x: number; y: number; w: number; h: number; s: string; clip: Rect | null; at: number }
+/** a canvas to put RGBA bytes into (G.rgbaCanvas) */
+interface RgbaCanvas { canvas: HTMLCanvasElement; put(bytes: ArrayLike<number>): void }
+/** an icon's bitmaps: one, or one a size (12, 16, 24, 32) */
+type IconEntry = string[] | Record<number, string[]>;
+/** a pointer's bitmap and its hotspot */
+interface PointerBitmap { h: [number, number]; p: string[] }
+/** the chunky icon pack (iconpack.js): base64 bitmaps, one byte a pixel into pal */
+interface IconPack {
+  pal: string[];
+  icons: Record<string, Record<number, string>>;
+  /** where the accent colour goes, by icon and size */
+  accent: Record<string, Record<number, string>>;
+  pointers: Record<string, { w: number; h: number; hot: [number, number]; d: string }>;
+}
+/** an FM algorithm as G.algoArt draws it: each operator's modulators, the carriers, the ring (true: every modulated carrier) */
+interface AlgoShape { mods: number[][]; out: number[]; ring?: boolean | number[] }
+interface AlgoArtOpts { ink?: Colour; hi?: Colour; kinds?: string[] | null; letters?: boolean }
+interface S88GfxApi {
+  /** the mode's grid, in logical pixels */
+  W: number; H: number;
+  /** dots a logical pixel: 1 in HI-RES, 2 (or 1) in LO-RES */
+  D: number;
+  /** each mode's [width, height, dots a logical pixel] */
+  MODES: Record<VideoMode, [number, number, number]>;
+  mode: VideoMode;
+  /** false when it was the mode already */
+  setMode(m: VideoMode): boolean;
+  setLores(w: number, d: number): void;
+  /** one dot, in logical pixels */
+  dot(): number;
+  /** the palette's colours by name, as '#rrggbb' */
+  C: Record<string, string>;
+  PALETTE: string[];
+  /** the eight track colours' names */
+  TRACK: string[];
+  /** a track's colour; shade 'd' or 'l' */
+  tc(t: number, shade?: string): string;
+  /** the icon materials by letter: [highlight, face, shade] */
+  MAT: Record<string, [string, string, string]>;
+  /** device pixels a logical pixel */
+  S: number;
+  /** the screen's canvas, as the page finds it */
+  setup(canvas: HTMLElement): void;
+  /** the canvas's context, once G.setup has run */
+  g?: CanvasRenderingContext2D;
+  resize(): void;
+  begin(): void;
+  /** a logical coordinate on whole device pixels */
+  snap(v: number): number;
+  /** one device pixel, in logical units */
+  px(): number;
+  /** a colour name as CSS (a '#' colour, or none, as it is) */
+  col(c: Colour): string;
+  col(c: Colour | null | undefined): string | null | undefined;
+  fill(x: number, y: number, w: number, h: number, c: Colour): void;
+  frame(x: number, y: number, w: number, h: number, c: Colour, t?: number): void;
+  bevel(x: number, y: number, w: number, h: number, up?: boolean, face?: Colour | null, hi?: Colour, lo?: Colour): void;
+  well(x: number, y: number, w: number, h: number, face?: Colour): void;
+  line(x0: number, y0: number, x1: number, y1: number, c: Colour, wd?: number): void;
+  poly(pts: number[][], c: Colour | null, wd?: number, close?: boolean, fillc?: Colour | null): void;
+  dots(pts: number[][], c: Colour, on?: number, off?: number, wd?: number): void;
+  fillPoly(pts: number[][], c: Colour): void;
+  plot(x: number, y: number, c: Colour): void;
+  disc(x: number, y: number, r: number, c: Colour): void;
+  /** a ring, or an arc from a0 to a1 */
+  ring(x: number, y: number, r: number, c: Colour, wd?: number, a0?: number, a1?: number): void;
+  clip(x: number, y: number, w: number, h: number): void;
+  unclip(): void;
+  /** the text lint's record: while an array, every string drawn */
+  texts: TextRecord[] | null;
+  /** the clips open while recording */
+  clips: Rect[];
+  alpha(a: number): void;
+  /** a checkerboard of two colours (b null: a and clear) */
+  dither(x: number, y: number, w: number, h: number, a: Colour, b: Colour | null): void;
+  patCache: Record<string, CanvasPattern | null>;
+  FONTS: Record<FontName, FontSpec>;
+  /** the faces for each density */
+  FONTS_BY_D: Record<number, Record<FontName, FontSpec>>;
+  setFonts(): void;
+  /** an exact measurer the tests put here (from the font files) */
+  measure: ((s: string, f: FontName) => number) | null;
+  /** a string's width */
+  tw(s: string | number, f?: FontName): number;
+  resetMeasure(): void;
+  /** s with its left edge at x, its cap-height box centred on cy */
+  text(x: number, cy: number, s: string | number, c?: Colour, f?: FontName): void;
+  ctext(x: number, cy: number, w: number, s: string | number, c?: Colour, f?: FontName): void;
+  rtext(x: number, cy: number, s: string | number, c?: Colour, f?: FontName): void;
+  /** s cut with an ellipsis to w */
+  fit(s: string | number, w: number, f?: FontName): string;
+  /** s in lines no wider than w */
+  wrap(s: string | number, w: number, f?: FontName): string[];
+  pixCache: Record<string, HTMLCanvasElement | null>;
+  /** what a resize drops with the other caches */
+  iconCache: Record<string, unknown>;
+  /** an n x m bitmap of sc-pixel cells, cell(i, j) a colour or null, built once (by key) at device resolution */
+  pixmap(key: string, n: number, m: number, sc: number, cell: (i: number, j: number) => Colour | null, x: number, y: number): void;
+  /** null where there is no canvas to make */
+  rgbaCanvas(w: number, h: number): RgbaCanvas | null;
+  /** a picture as w x h RGBA bytes, cut to fill it */
+  rgbaOf(src: PictureSource | null | undefined, w: number, h: number): Uint8ClampedArray | null;
+  imageSoft(img: CanvasImageSource, x: number, y: number, w: number, h: number): void;
+  /** a small smoothed copy (into: a canvas to reuse) */
+  shrink(src: CanvasImageSource | null | undefined, w: number, h: number, into?: HTMLCanvasElement | null): HTMLCanvasElement | null;
+  imagePart(img: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, x: number, y: number, w: number, h: number): void;
+  image(img: CanvasImageSource, x: number, y: number, w: number, h: number): void;
+  // icons.js
+  ICONS: Record<string, IconEntry>;
+  POINTERS: Record<string, PointerBitmap>;
+  /** the icon pack (iconpack.js), when it is loaded */
+  PACK?: IconPack;
+  /** false: the icon pack is not drawn (the old icons are) */
+  packOn?: boolean;
+  /** an effect's icon name */
+  fxIcon(name: string): string;
+  remixIcon(name: string): string;
+  mangleIcon(type: string): string;
+  /** an icon in a size x size box (12, 16, 24, 32), never scaled */
+  icon(name: string, x: number, y: number, ink?: Colour, acc?: Colour | null, size?: number): void;
+  hasIcon(n: string): boolean;
+  iconSizes(n: string): number[];
+  /** the pointer with its hotspot at (x, y) */
+  pointer(name: string, x: number, y: number, dragging?: boolean): void;
+  /** the oscillator waves, a phase 0..1 to -1..1 */
+  WAVE_FN: Record<string, (p: number) => number>;
+  waveArt(fn: (p: number) => number, x: number, y: number, w: number, h: number, c: Colour, wd?: number, cycles?: number): void;
+  algoArt(A: AlgoShape, x: number, y: number, w: number, h: number, o?: AlgoArtOpts): void;
+}
+declare var S88G: S88GfxApi;
+/** the native machine's blitter (its VDP-88): rasterises these itself, coordinates in dots */
+interface S88BlitterApi {
+  lines(pts: number[], c: Colour, wd: number, close: boolean, on: number, off: number): void;
+  fillPoly(pts: number[], c: Colour): void;
+  disc(x: number, y: number, r: number, c: Colour): void;
+  ring(x: number, y: number, r: number, c: Colour, wd: number, a0: number, a1: number): void;
+}
+declare var S88Blitter: S88BlitterApi | undefined;
+
+// ======================================================================= S88K (kit.js): the toolkit
+/** a destination a route or a lane can move (M.DESTS): its id, and its track */
+interface RouteDest { id: string; t?: number }
+/** an action a LO-RES long press offers on a value (beside TYPE and RESET) */
+interface CardAct { id: string; label: string; cmd: string; args?: CommandArgs; tip?: string; act?: () => void }
+/** what a region is given (K.region): its id, its tooltip, its command and what it does with the pointer */
+interface RegionOpts {
+  id: string;
+  tip?: string;
+  cursor?: CursorName;
+  /** the pointer while it is dragged */
+  cursorDrag?: CursorName;
+  /** what kind of control ('button', 'field', 'pick', 'slider', 'text', 'tab' ...): the lints' and LO-RES's */
+  kind?: string;
+  /** the command it runs (the registry lint), or the commands */
+  cmd?: string;
+  cmds?: string[];
+  args?: CommandArgs;
+  /** the commands it leads to (LO-RES's walk) */
+  leads?: string[] | null;
+  dest?: RouteDest | null;
+  disabled?: boolean;
+  down?: ((x: number, y: number, e?: PointerInfo) => void) | null;
+  move?: ((x: number, y: number, dx: number, dy: number, e?: PointerInfo) => void) | null;
+  up?: ((x: number, y: number, d?: KitDrag) => void) | null;
+  click?: ((x: number, y: number, d?: KitDrag) => void) | null;
+  dbl?: ((x?: number, y?: number) => void) | null;
+  /** a wheel notch: d +1 up, -1 down */
+  wheel?: ((d: number, shift?: boolean) => void) | null;
+  /** sideways, in pixels */
+  hwheel?: ((px: number, e?: PointerInfo) => void) | null;
+  /** a menu item's: what a release on it chooses */
+  choose?: () => void;
+  menuItem?: number;
+  /** a pop-up: a press, a drag to an item, a release chooses it */
+  opensMenu?: boolean;
+  nopts?: number;
+  /** it has a right-click menu of its own (not MODULATE / AUTOMATE) */
+  ownMenu?: boolean;
+  /** a value control's value, its range and its format (LO-RES's card: TYPE, RESET) */
+  get?: (() => number) | null;
+  set?: ((v: number) => void) | null;
+  min?: number; max?: number; def?: number; step?: number;
+  fmt?: ((v: number) => string) | null;
+  /** LO-RES's long press: actions of its own */
+  extra?: CardAct[] | null;
+  /** the drag axis, 'x' or 'y' ('x': along a list that scrolls up and down) */
+  axis?: 'x' | 'y' | (string & {});
+  /** a press here does not close the field being typed in */
+  keepEdit?: boolean;
+  /** the overlap lint: a background meant to be covered */
+  under?: boolean;
+  /** the overlap lint: a handle drawn over what is under it */
+  float?: boolean;
+  /** a click-away: hides what was drawn under it */
+  modal?: boolean;
+  /** a scroll bar's part: the bar's id */
+  sbar?: string;
+  /** a text field's: its options (Tab finds the next), lines, the place under a point, open */
+  textOpts?: TextOpts | null;
+  multi?: boolean;
+  hitAt?: (mx: number, my: number) => number;
+  editing?: boolean;
+  /** LO-RES's piano roll: the points of its notes */
+  spots?: () => number[][];
+  /** a scroll host's: the list it scrolls takes a drag that starts on a control in it */
+  clipTo?: (o: Region) => void;
+  /** LO-RES: cut to the list it is in */
+  small?: boolean;
+}
+/** a region as registered: where it is and its layer (0 the screen, 1 a menu, 2 a dialog) */
+interface Region extends RegionOpts {
+  x: number; y: number; w: number; h: number; layer: number;
+  /** a control in a list that scrolls: the list's region */
+  pass?: Region;
+}
+/** a press being dragged (K.drag); a control keeps what it needs of its own on it */
+interface KitDrag {
+  h: Region;
+  x0: number; y0: number; lx: number; ly: number; acc: number; t0: number;
+  moved: boolean;
+  /** handed to the list it is in */
+  passed?: boolean;
+  /** a LO-RES long press showed what it does */
+  long?: boolean;
+  /** a field's drag past its dead zone */
+  live?: boolean;
+  /** when it last repeated (an arrow held) */
+  rep?: number;
+  /** a control's own, kept while it is dragged (the field's v0, ay, sh; the bar's last, fx, fv, lock; the thumb's grab; a
+   * page's own: a table's last point, a video's start values): each its own shape */
+  [k: string]: any;
+}
+/** the pointer: where it is, the modifiers, and when it last moved */
+interface KitMouse { x: number; y: number; shift: boolean; alt: boolean; meta: boolean; inside: boolean; still: number }
+/** a choice in a menu (a string is its label) */
+interface MenuItem {
+  label?: string; icon?: string | null; tip?: string; col?: Colour; acc?: Colour | null;
+  /** a key's name or a note, at the right */
+  hint?: string;
+  swatch?: Colour;
+  /** a rule (and a caption) */
+  sep?: boolean;
+  disabled?: boolean;
+  cmd?: string; args?: CommandArgs;
+  act?: () => void;
+  leads?: string[] | null;
+  short?: string;
+}
+type MenuOpt = string | MenuItem;
+/** the menu open (K.menu) */
+interface KitMenu {
+  id: string; x: number; y: number; w: number;
+  opts: MenuOpt[];
+  /** the item that is the value now (-1: none) */
+  cur: number;
+  set: (i: number) => void;
+  cols?: number | null; scroll: number; cmd?: string | null;
+  /** where it was drawn */
+  box?: Rect;
+  /** LO-RES's list's scroll and its title */
+  sc?: { y: number; v: number; t?: number; max?: number };
+  title?: string;
+}
+interface DialogButton { label: string; icon?: string; act: () => void; col?: Colour; primary?: boolean; tip?: string }
+interface DialogInput { value?: string; max?: number; upper?: boolean; lines?: number; tip?: string }
+/** a dialog (K.ask) */
+interface KitDialog {
+  /** none: no title bar */
+  title?: string; text?: string; icon?: string; w?: number;
+  buttons: DialogButton[];
+  input?: DialogInput;
+  /** the input's text */
+  value?: string;
+  /** Return */
+  enter?: () => void;
+  /** a part of its own under the input, extraH high, drawn from what is typed */
+  extraH?: number;
+  extraDraw?: (x: number, y: number, w: number, h: number, typed: string | undefined) => void;
+}
+/** a text field's options (K.textField, K.textArea, K.startEdit) */
+interface TextOpts extends TextRules {
+  // get and set: the field needs them (C.bind gives them)
+  get?: () => unknown;
+  set?: (v: string) => void;
+  tip?: string; font?: FontName; placeholder?: string; ink?: Colour; face?: Colour;
+  /** an empty value is kept (else it is not set) */
+  allowEmpty?: boolean;
+  /** shortened to show, not a lint */
+  elide?: boolean;
+  cmd?: string;
+  /** an area's line pitch */
+  lineH?: number;
+  /** the field this box shows (LO-RES's keyboard) */
+  editOf?: string;
+  title?: string;
+  /** keys it takes first; true when it took it */
+  onKey?: (e: KeyInfo, ed: KitEdit) => boolean;
+}
+/** the field being typed in (K.edit): the editor, its field's id, and the pointer's selection */
+interface KitEdit extends TextEd {
+  o: Bound<TextOpts, 'get' | 'set'>;
+  id: string;
+  /** the value it opened with */
+  orig: string;
+  /** the last key or press (the caret blinks from it) */
+  t: number;
+  opened?: number;
+  clicks?: { n: number; t: number; x: number; y: number };
+  /** what a drag selects by: 1 characters, 2 words, 3 lines */
+  gran?: number;
+  /** where the drag's selection began */
+  from?: [number, number];
+  /** the layout's width, advances and the lines that show */
+  layW?: number; cw?: CharWidth; vis?: number;
+}
+/** a list's scroll (its first row) */
+interface ListScroll { v: number }
+/** a text box's scroll, and the caret and value it was last kept in view for */
+interface TextScroll { x: number; y: number; t?: number; c?: number; a?: number; v?: string }
+/** what a value control binds: its command, its tooltip, a ghost */
+interface CmdBound { cmd?: string; cmds?: string[]; args?: CommandArgs; tip?: string; label?: string | null; kind?: string; disabled?: boolean }
+interface ButtonOpts extends CmdBound {
+  icon?: string | null; on?: boolean | number; col?: Colour; colHi?: Colour; ink?: Colour; inkOff?: Colour;
+  click?: (() => void) | null;
+  /** pressed and let go (a key held) */
+  hold?: ((on: boolean) => void) | null;
+  down?: ((x: number, y: number, e?: PointerInfo) => void) | null;
+  dbl?: ((x?: number, y?: number) => void) | null;
+  wheel?: ((d: number, shift?: boolean) => void) | null;
+  font?: FontName; acc?: Colour | null; iconSize?: number;
+  /** no bevel */
+  flat?: boolean;
+  face?: Colour | null;
+  /** the button that does the thing (white on green) */
+  primary?: boolean;
+  keepEdit?: boolean; leads?: string[] | null; short?: string;
+  /** a segment's width (K.seg) */
+  w?: number | string;
+}
+/** a segment of K.seg (a string is its label) */
+interface SegOpt { label?: string; icon?: string | null; tip?: string; acc?: Colour | null; cmd?: string; args?: CommandArgs; w?: number | string }
+interface SegOpts {
+  /** segments that are commands */
+  items?: ButtonOpts[];
+  /** segments of a value */
+  opts?: (string | SegOpt)[];
+  get?: () => number; set?: (i: number) => void;
+  tip?: string; col?: Colour; ink?: Colour; inkOff?: Colour; font?: FontName; iconSize?: number; icon?: string | null;
+  def?: number; cmd?: string; args?: CommandArgs;
+  idOf?: (i: number) => string; gap?: number;
+  /** K.cols' specs */
+  widths?: (number | string)[];
+}
+/** a tab (K.tabs) */
+interface TabItem { id?: string; cmd?: string; args?: CommandArgs; label?: string; icon?: string | null; on?: boolean; w?: number; tip?: string; click?: () => void }
+interface TabsOpts { style?: 'page' | 'view'; col?: Colour; onCol?: Colour; run?: number; font?: FontName }
+interface FieldOpts extends CmdBound {
+  lw?: number; lc?: Colour; dim?: boolean;
+  // get, set, min and max: the field needs them (C.bind gives them)
+  get?: () => number; set?: (v: number) => void;
+  min?: number; max?: number; step?: number; def?: number;
+  fmt?: ((v: number) => string) | null;
+  col?: Colour;
+  /** no arrows */
+  bare?: boolean;
+  dest?: RouteDest | null;
+}
+interface PickOpts extends CmdBound {
+  lw?: number; lc?: Colour;
+  // opts, get and set: the pop-up needs them (C.bind gives get and set)
+  opts?: MenuOpt[];
+  get?: () => number; set?: (i: number) => void;
+  def?: number; menuW?: number; cols?: number; ink?: Colour;
+  /** shown when the value is none of the options */
+  none?: string;
+  /** a short name for a narrow pop-up */
+  short?: (v: number) => string;
+  dest?: RouteDest | null;
+}
+interface MenuButtonOpts extends ButtonOpts {
+  items: MenuItem[] | (() => MenuItem[]);
+  menuW?: number; cols?: number;
+}
+/** a value bar's (K.bar) */
+interface BarOpts extends CmdBound {
+  // get, set, min and max: the bar needs them (C.bind gives them)
+  get?: () => number;
+  /** every move (final false), the release (final true), the wheel and a reset ('JUMP' from the wheel) */
+  set?: (v: number, final?: boolean, smooth?: string) => void;
+  min?: number; max?: number; def?: number; step?: number;
+  /** rests in the middle (fills from its default) */
+  mid?: boolean;
+  col?: Colour;
+  fmt?: ((v: number) => string) | null;
+  /** false: no name and value inside */
+  text?: boolean;
+  /** where a move is going */
+  target?: number | null;
+  /** a lane moves it */
+  lane?: boolean;
+  dest?: RouteDest | null;
+  menu?: ((x: number, y: number) => void) | null;
+  /** LO-RES, a finger */
+  touch?: boolean;
+  /** the region, when it is not the bar's rect */
+  hit?: [number, number, number, number];
+  extra?: CardAct[] | null;
+}
+interface SliderOpts extends BarOpts {
+  lw?: number; vw?: number;
+  /** the name and value in the bar */
+  inside?: boolean;
+}
+interface ListOpts {
+  n: number; rowH?: number; sel?: number;
+  draw: (i: number, x: number, y: number, w: number, h: number, hover: boolean, selected: boolean) => void;
+  click?: (i: number) => void; dbl?: (i: number) => void; tip?: (i: number) => string;
+  down?: (i: number, mx: number, my: number) => void;
+  scroll?: ListScroll;
+  cmd?: string; cmds?: string[]; face?: Colour; bgTip?: string; bgClick?: (() => void) | null;
+}
+interface ScrollbarOpts {
+  pos: number;
+  /** how much shows, of total */
+  view: number; total: number;
+  set: (v: number) => void;
+  step?: number; page?: number; notch?: number;
+  /** whole steps (default true) */
+  ints?: boolean;
+  /** the rect it scrolls */
+  area?: Rect;
+  axis?: 'x' | 'y' | (string & {});
+  cmd?: string; args?: CommandArgs; tip?: string;
+}
+/** an options bag with the members a widget needs made required (C.bind's controls have them, untyped) */
+type Bound<T, K extends keyof T> = T & { [P in K]-?: NonNullable<T[P]> };
+/** a scroll bar's moves, for the regions of what it scrolls */
+interface ScrollbarHandle { by(n: number): void; to(v: number): void; wheel(d: number): void; hwheel(px: number): void }
+/** a scroll bar drawn this frame (the scroll lint) */
+interface BarRecord { id: string; axis: 'x' | 'y'; x: number; y: number; w: number; h: number; area: Rect; pos: number; view: number; total: number }
+interface MeterOpts { up?: boolean; segs?: number; dim?: boolean | number; bg?: Colour; unlit?: Colour; pad?: number }
+interface PanelOpts { face?: Colour; col?: Colour; icon?: string; ink?: Colour; acc?: Colour | null; right?: number }
+/** a panel drawn this frame and where its regions start */
+interface PanelBox extends Rect { title: string; at: number; layer: number; stop?: false }
+/** where a page's panels end */
+interface PanelStop { stop: true; at: number }
+type PanelRecord = PanelBox | PanelStop;
+/** text that did not fit its box */
+interface LintEntry { id: string; text: string; need: number; have: number; page?: string | null }
+/** a flow of controls in a row: take(w) gives the next x */
+interface KitFlow { x: number; y: number; gap: number; take(w: number): number }
+/** the system's clipboard */
+interface ClipSys { write?(s: string): void | Promise<unknown>; read?(): string | Promise<unknown> }
+/** the editing commands */
+type EditCmd = 'selectAll' | 'cut' | 'copy' | 'paste' | 'undo' | 'redo' | 'left' | 'right';
+interface S88KitApi {
+  clamp(v: number, a: number, b: number): number;
+  /** the standard control height */
+  H: number;
+  /** the standard row pitch */
+  ROW: number;
+  /** the playhead's colour */
+  PLAYHEAD: Colour;
+  /** a track's stripe's width */
+  STRIPE: number;
+  /** MUTE and SOLO's width in a row of tracks */
+  MS_ROW: number;
+  PRIMARY: { face: Colour; ink: Colour };
+  selFrame(x: number, y: number, w: number, h: number): void;
+  // the state, in the one store (S88State.U.ui)
+  menu: KitMenu | null;
+  dialog: KitDialog | null;
+  edit: KitEdit | null;
+  drag: KitDrag | null;
+  hover: Region | null;
+  /** the tooltip stays hidden until the pointer moves */
+  tipHide: boolean;
+  /** each list's scroll by id (a text box keeps its TextScroll under id + ':text') */
+  scrolls: Record<string, ListScroll>;
+  /** this frame's regions */
+  hits: Region[];
+  mouse: KitMouse;
+  toast: { text: string; t: number };
+  /** text that did not fit, by id */
+  lint: Map<string, LintEntry>;
+  /** regions a person can use without a tooltip */
+  tipless: Set<string>;
+  /** regions a person can click that name no command */
+  cmdless: Set<string>;
+  /** the page drawing that is not yet converted to commands */
+  legacyPage: string | null;
+  legacy: Set<string>;
+  legacyLint: Map<string, LintEntry>;
+  /** this frame's transient panel: a press outside it closes it */
+  transient: (Rect & { close: () => void }) | null;
+  /** LO-RES's: true when it took the press */
+  tapHook: ((h: Region | null, x: number, y: number, e: PointerInfo) => boolean) | null;
+  /** after any gesture (the kernel looks for edits made in place) */
+  onEdit: () => void;
+  now(): number;
+  say(s: string): void;
+  overlayBegin(l: number): void;
+  /** a region that scrolls what is drawn in it */
+  scrollHost: Region | null;
+  region(x: number, y: number, w: number, h: number, o: RegionOpts): Region;
+  overlaps: Set<string>;
+  overlapCheck(): Set<string>;
+  /** a destination's right-click and its routes (the screen's, v-mod.js) */
+  destHook: { routes(dest: RouteDest): string[]; menu(dest: RouteDest, x: number, y: number): void } | null;
+  /** a tooltip with what moves the control said after it */
+  movedBy(t: string, r: string[] | null | undefined): string;
+  textCheck(texts: TextRecord[], hits?: Region[] | null): string[];
+  bounds: Set<string>;
+  boundsCheck(): Set<string>;
+  /** the pointer is over the rect */
+  over(x: number, y: number, w: number, h: number): boolean;
+  isHover(id: string): boolean | null;
+  isDrag(id: string): boolean | null;
+  /** the topmost region under a point, on the top layer open */
+  find(x: number, y: number): Region | null;
+  byId(id: string): Region | undefined;
+  pointerDown(x: number, y: number, e?: PointerInfo): void;
+  pointerMove(x: number, y: number, e?: PointerInfo): void;
+  /** a press let go of without its click */
+  pointerCancel(): void;
+  pointerUp(x: number, y: number): void;
+  /** true when something took it */
+  wheel(x: number, y: number, dx: number, dy: number, e?: PointerInfo): boolean;
+  cursor(): CursorName;
+  /** s in the box: one that does not fit is a lint, and cut */
+  label(id: string, x: number, cy: number, w: number, s: string | number, c?: Colour, f?: FontName, align?: Align): void;
+  /** s in the box, shortened on purpose */
+  elide(id: string, x: number, cy: number, w: number, s: string | number, c?: Colour, f?: FontName, align?: Align): void;
+  /** columns: specs are widths or 'Nfr'; [x, w] each */
+  cols(x: number, w: number, specs: (number | string)[], gap?: number): [number, number][];
+  /** a grid's cell(c, r, cs, rs) */
+  grid(x: number, y: number, w: number, h: number, cols: number, rows: number, gap?: number): (c: number, r: number, cs?: number, rs?: number) => Rect;
+  flow(x: number, y: number, gap?: number): KitFlow;
+  /** this frame's panels */
+  panels: PanelRecord[];
+  /** a panel; returns its inside */
+  panel(x: number, y: number, w: number, h: number, title: string | null | undefined, o?: PanelOpts): Rect;
+  section(x: number, y: number, w: number, title: string, c?: Colour): void;
+  bevel3(x: number, y: number, w: number, h: number, pressed: boolean | null | undefined, face: Colour, hi?: Colour, lo?: Colour): void;
+  sunken(x: number, y: number, w: number, h: number, face: Colour): void;
+  /** a ghost's look */
+  GHOST: { ink: Colour; face: Colour; line: Colour; bar: Colour };
+  ghostBox(x: number, y: number, w: number, h: number, face?: Colour): void;
+  ghostRegion(id: string, x: number, y: number, w: number, h: number, o: CmdBound, kind?: string): Region;
+  /** it cannot be used now */
+  ghosted(o: CmdBound): boolean;
+  button(id: string, x: number, y: number, w: number, h: number, o: ButtonOpts): Region;
+  /** o.get and o.set: it needs them (C.bind gives them) */
+  toggle(id: string, x: number, y: number, w: number, h: number, o: ButtonOpts & { get?: () => unknown; set?: (v: number) => void }): Region;
+  seg(id: string, x: number, y: number, w: number, h: number, o: SegOpts): void;
+  /** returns the x after the last */
+  tabs(id: string, x: number, y: number, w: number, h: number, items: TabItem[], o?: TabsOpts): number;
+  /** a field's dead zone, in pixels */
+  FIELD_DEAD: number;
+  /** an arrow held: [the wait, the repeat], in ms */
+  REPEAT: [number, number];
+  /** what a person typed as a number (a time, a pan) */
+  parseNum(t: string | number, fmt?: ((v: number) => string) | null): number;
+  field(id: string, x: number, y: number, w: number, h: number, o: FieldOpts): Region;
+  pick(id: string, x: number, y: number, w: number, h: number, o: PickOpts): Region;
+  menuButton(id: string, x: number, y: number, w: number, h: number, o: MenuButtonOpts): Region;
+  openMenu(id: string, x: number, y: number, w: number, opts: MenuOpt[], cur: number, set: (i: number) => void, cols?: number | null, cmd?: string | null): void;
+  drawMenu(): void;
+  /** the badges' colours: [face, ink] by letter */
+  BADGE: Record<string, [Colour, Colour]>;
+  BADGE_W: number;
+  badge(x: number, y: number, h: number, letter: string, framed?: boolean): void;
+  /** the M badge, when a route moves it */
+  destMark(dest: RouteDest | null | undefined, x: number, y: number): void;
+  bar(id: string, x: number, y: number, w: number, h: number, o: BarOpts): Region;
+  /** a setter that sets only a change */
+  onChange(o: { get: () => number; set: (v: number) => void }): (v: number) => void;
+  slider(id: string, x: number, y: number, w: number, h: number, o: SliderOpts): Region;
+  /** a track's MUTE and SOLO; o.btn: the button to draw them with */
+  muteSolo(ids: string[], t: number, x: number, y: number, w: number, h: number, o?: { btn?: (id: string, x: number, y: number, w: number, h: number, o: ButtonOpts) => unknown; gap?: number; iconSize?: number }): void;
+  METER_GAIN: number;
+  /** an engine level as a meter's, 0..1 */
+  meterLevel(raw: number | null | undefined): number;
+  meterCol(f: number): Colour;
+  /** returns the level shown */
+  meter(x: number, y: number, w: number, h: number, raw: number | null | undefined, o?: MeterOpts): number;
+  meterLR(x: number, y: number, w: number, h: number, lr: number[] | null | undefined, o?: MeterOpts): void;
+  textField(id: string, x: number, y: number, w: number, h: number, o: TextOpts): Region;
+  textArea(id: string, x: number, y: number, w: number, h: number, o: TextOpts): Region;
+  textBox(id: string, x: number, y: number, w: number, h: number, o: TextOpts, multi: boolean): Region;
+  textDown(eid: string, o: TextOpts, multi: boolean, hitAt: (mx: number, my: number) => number, mx: number, my: number, e?: PointerInfo): void;
+  textDrag(eid: string, hitAt: (mx: number, my: number) => number, mx: number, my: number): void;
+  startEdit(id: string, o: TextOpts): void;
+  commitEdit(): void;
+  cancelEdit(): void;
+  /** Tab: the next field (back: the previous) */
+  tabField(back: boolean): boolean;
+  clip: { text: string; sys: ClipSys | null; write(s: string): void; read(cb: (s: string) => void): void };
+  selectedText(): string;
+  /** text from an input method */
+  typeText(s: string): boolean;
+  paste(s: string): boolean;
+  pasteText(s: string): boolean;
+  editCmd(name: EditCmd, ed?: KitEdit | null): boolean;
+  /** a key that types a character */
+  printable(k: unknown): boolean;
+  /** a key in the open field */
+  editKey(ed: KitEdit, e: KeyInfo): boolean;
+  /** a key while typing; true when used */
+  key(e: KeyInfo): boolean;
+  /** rows that crossed their list's bevel (the toolkit's own test) */
+  rowLint: Map<string, { id: string; rect: number[]; well: number[] }>;
+  list(id: string, x: number, y: number, w: number, h: number, o: ListOpts): ListScroll;
+  /** a scroll bar's thickness */
+  SB(): number;
+  bars: BarRecord[];
+  /** drawing a scroll bar */
+  inBar: number;
+  /** what scrolls with no bar: a region id's pattern -> why */
+  SCROLL_EXEMPT: Record<string, string>;
+  scrollbar(id: string, x: number, y: number, w: number, h: number, o: ScrollbarOpts): ScrollbarHandle;
+  ask(o: KitDialog): void;
+  confirm(title: string, text: string, label: string, act: () => void): void;
+  prompt(title: string, text: string, value: string, act: (v: string) => void, o?: { max?: number; upper?: boolean; ok?: string }): void;
+  drawDialog(): void;
+  drawTip(): void;
+  drawCursor(): void;
+  // the formats (S88C.fmt)
+  pct(v: number): string;
+  ms(v: number): string;
+  pan(v: number): string;
+  db(v: number): string;
+  signed(v: number): string;
+}
+declare var S88K: S88KitApi;

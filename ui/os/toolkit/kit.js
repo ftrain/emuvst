@@ -5,7 +5,8 @@
 // Defines window.S88K.
 (function () {
 'use strict';
-const G = window.S88G, K = window.S88K = /** @type {any} */ ({});
+const G = window.S88G, K = window.S88K = /** @type {S88KitApi} */ ({});
+/** @type {(v: number, a: number, b: number) => number} */
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 K.clamp = clamp;
 K.H = 18; // the standard control height
@@ -20,7 +21,7 @@ K.selFrame = (x, y, w, h) => G.frame(x - 1, y - 1, w + 2, h + 2, 'amber', 2);
 
 // ======================================================================= state (in the one store, ui/os/core/state.js)
 const U = window.S88State.U;
-for (const k of ['menu', 'dialog', 'edit', 'drag', 'hover', 'tipHide']) Object.defineProperty(K, k, { get: () => U.ui[k], set: v => { U.ui[k] = v; }, enumerable: true });
+for (const k of /** @type {const} */ (['menu', 'dialog', 'edit', 'drag', 'hover', 'tipHide'])) Object.defineProperty(K, k, { get: () => U.ui[k], set: v => { U.ui[k] = v; }, enumerable: true });
 Object.defineProperty(K, 'scrolls', { get: () => U.scrolls, set: v => { U.scrolls = v; } });
 K.hits = [];
 K.mouse = { x: -100, y: -100, shift: false, alt: false, meta: false, inside: false, still: 0 };
@@ -49,7 +50,8 @@ K.overlayBegin = l => { layer = l; };
 
 // ======================================================================= regions
 K.scrollHost = null; // a region that scrolls what is drawn in it (LO-RES's lists): a drag that starts on a control in it, along its axis, scrolls it
-K.region = (x, y, w, h, o) => {
+K.region = (x, y, w, h, opts) => {
+  const o = /** @type {Region} */ (opts); // (it is one now: where it is, its layer)
   o.x = x; o.y = y; o.w = w; o.h = h; o.layer = layer;
   const acts = o.down || o.click || o.wheel || o.hwheel || o.dbl || o.move;
   if (K.scrollHost && o !== K.scrollHost && !o.pass && layer === K.scrollHost.layer) { o.pass = K.scrollHost; if (K.scrollHost.clipTo) K.scrollHost.clipTo(o); } // (a drag that starts on anything in the list scrolls it, a button that cannot be pressed now too)
@@ -70,9 +72,9 @@ K.region = (x, y, w, h, o) => {
 K.overlaps = new Set();
 K.overlapCheck = () => {
   let m = -1; K.hits.forEach((h, i) => { if (h.modal && h.layer === 0) m = i; });
-  const md = m >= 0 ? K.hits[m] : null, hidden = (h, i) => md && i < m && h.x >= md.x && h.y >= md.y && h.x + h.w <= md.x + md.w && h.y + h.h <= md.y + md.h;
+  const md = m >= 0 ? K.hits[m] : null, hidden = /** @type {(h: Region, i: number) => boolean | null} */ (h, i) => md && i < m && h.x >= md.x && h.y >= md.y && h.x + h.w <= md.x + md.w && h.y + h.h <= md.y + md.h;
   const hs = K.hits.filter((h, i) => !hidden(h, i) && h.layer === 0 && !h.under && h.w > 0 && h.h > 0 && (h.down || h.click || h.wheel || h.hwheel || h.dbl || h.move)).sort((a, b) => a.x - b.x);
-  const E = 0.5, inside = (a, b) => b.x >= a.x - E && b.y >= a.y - E && b.x + b.w <= a.x + a.w + E && b.y + b.h <= a.y + a.h + E;
+  const E = 0.5, inside = /** @type {(a: Region, b: Region) => boolean} */ (a, b) => b.x >= a.x - E && b.y >= a.y - E && b.x + b.w <= a.x + a.w + E && b.y + b.h <= a.y + a.h + E;
   for (let i = 0; i < hs.length; ++i) {
     const a = hs[i];
     for (let j = i + 1; j < hs.length && hs[j].x < a.x + a.w - E; ++j) {
@@ -93,17 +95,21 @@ K.destHook = null;
 // it runs long, then only how many
 K.movedBy = (t, r) => { if (!r || !r.length) return t; const full = t + '. Moved by ' + r.join(', '); if (r.length === 1 && full.length <= 80) return full;
   const bare = t + '. Moved by ' + r.map(x => String(x).replace(/ \(route \d+\)$/, '')).join(', '); if (bare.length <= 80) return bare; const n = t + '. Moved by ' + r.length + (r.length === 1 ? ' route' : ' routes'); return n.length <= 80 ? n : t; }; // (a long tip: as it is, the M mark says it is moved)
+/** @param {CmdBound & { dest?: RouteDest | null }} o */
 const destTip = o => { const t = o.tip || o.label || ''; if (!o.dest || !K.destHook) return t; return K.movedBy(t, K.destHook.routes(o.dest)); };
 // the text lint (the design sweep's, tools/shots.mjs): no two strings drawn on the screen's layer overlap, and no
 // string runs across a control's edge (a label inside its control, or wholly beside it, is fine). Its record is the
 // strings G.text drew while G.texts was an array, each cut by the clip it was drawn in. Returns "where: what" lines.
 K.textCheck = (texts, hits) => {
   const out = [], E = 1;
+  /** @param {TextRecord} t @returns {{ x: number, y: number, w: number, h: number, s: string } | null} */
   const cut = t => { const c = t.clip; if (!c) return t; const x0 = Math.max(t.x, c.x), y0 = Math.max(t.y, c.y), x1 = Math.min(t.x + t.w, c.x + c.w), y1 = Math.min(t.y + t.h, c.y + c.h); return x1 - x0 > E && y1 - y0 > E ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0, s: t.s } : null; };
-  const ts = texts.map(cut).filter(Boolean);
+  const ts = /** @type {{ x: number, y: number, w: number, h: number, s: string }[]} */ (texts.map(cut).filter(Boolean));
+  /** @param {Rect} a @param {Rect} b */
   const hit = (a, b) => a.x + a.w - E > b.x && b.x + b.w - E > a.x && a.y + a.h - E > b.y && b.y + b.h - E > a.y;
   for (let i = 0; i < ts.length; ++i) for (let j = i + 1; j < ts.length; ++j) if (ts[i].s !== ts[j].s && hit(ts[i], ts[j])) out.push('text over text: "' + ts[i].s + '" × "' + ts[j].s + '" at ' + Math.round(ts[i].x) + ',' + Math.round(ts[i].y));
   const ctl = (hits || []).filter(h => h.layer === 0 && !h.under && !h.modal && h.w > 4 && h.h > 4 && (h.down || h.click || h.dbl));
+  /** @param {Rect} t @param {Rect} h */
   const inside = (t, h) => t.x >= h.x - E && t.y >= h.y - E && t.x + t.w <= h.x + h.w + E && t.y + t.h <= h.y + h.h + E;
   for (const t of ts) for (const h of ctl) if (hit(t, h) && !inside(t, h)) { out.push('text across a control: "' + t.s + '" × ' + h.id + ' at ' + Math.round(t.x) + ',' + Math.round(t.y)); break; }
   return out;
@@ -113,9 +119,9 @@ K.textCheck = (texts, hits) => {
 // edge is found here. K.boundsCheck() returns them, as "id: why".
 K.bounds = new Set();
 K.boundsCheck = () => {
-  const E = 1, acts = h => h.down || h.click || h.wheel || h.hwheel || h.dbl || h.move || h.choose;
+  const E = 1, acts = /** @type {(h: Region) => unknown} */ h => h.down || h.click || h.wheel || h.hwheel || h.dbl || h.move || h.choose;
   for (const h of K.hits) if (acts(h) && (h.x < -E || h.y < -E || h.x + h.w > G.W + E || h.y + h.h > G.H + E)) K.bounds.add(h.id + ': off the screen (' + Math.round(h.x) + ',' + Math.round(h.y) + ' ' + Math.round(h.w) + 'x' + Math.round(h.h) + ')');
-  K.panels.forEach((p, i) => { if (p.stop) return;
+  K.panels.forEach((rec, i) => { if (rec.stop) return; const p = /** @type {PanelBox} */ (rec);
     const end = i + 1 < K.panels.length ? K.panels[i + 1].at : K.hits.length;
     for (let j = p.at; j < end; ++j) { const h = K.hits[j]; if (!acts(h) || h.layer !== p.layer || h.modal || h.float) continue;
       if (h.x < p.x - E || h.y < p.y - E || h.x + h.w > p.x + p.w + E || h.y + h.h > p.y + p.h + E) K.bounds.add(h.id + ': past its panel ' + p.title + ' (' + Math.round(h.x + h.w) + ' > ' + Math.round(p.x + p.w) + ')'); }
@@ -158,7 +164,7 @@ K.pointerMove = (x, y, e = {}) => {
   // list takes it (the control lets go, and is not clicked)
   if (!d.passed && d.h.pass && Math.max(Math.abs(x - d.x0), Math.abs(y - d.y0)) > 6) {
     const along = d.h.pass.axis === 'x' ? Math.abs(x - d.x0) > Math.abs(y - d.y0) : Math.abs(y - d.y0) >= Math.abs(x - d.x0);
-    if (along && (!d.h.move || (d.h.axis && d.h.axis !== d.h.pass.axis))) { const o = d.h; d.passed = true; if (o.up) o.up(x, y, d); d.h = o.pass; if (d.h.down) d.h.down(d.x0, d.y0, e); }
+    if (along && (!d.h.move || (d.h.axis && d.h.axis !== d.h.pass.axis))) { const o = d.h; d.passed = true; if (o.up) o.up(x, y, d); d.h = /** @type {Region} */ (o.pass); if (d.h.down) d.h.down(d.x0, d.y0, e); }
   }
   if (d.h.move) d.h.move(x, y, x - d.lx, y - d.ly, e);
   d.lx = x; d.ly = y;
@@ -173,7 +179,7 @@ K.pointerUp = (x, y) => {
   const inside = x >= d.h.x && x < d.h.x + d.h.w && y >= d.h.y && y < d.h.y + d.h.h;
   if (d.h.click && inside && !d.long) d.h.click(x, y, d); // (a long press showed what it does instead: LO-RES)
   // press on a menu button, drag to an item, release: that selects it
-  if (K.menu && d.h.opensMenu && !inside) { const it = K.find(x, y); if (it && it.menuItem != null) it.choose(); }
+  if (K.menu && d.h.opensMenu && !inside) { const it = K.find(x, y); if (it && it.menuItem != null) /** @type {() => void} */ (it.choose)(); }
   if (d.moved || d.live) lastDown = { id: '', t: 0 }; // (a drag is not the first click of a double-click: two strokes down a field quickly were a reset)
   K.onEdit();
 };
@@ -215,9 +221,9 @@ K.elide = (id, x, cy, w, s, c = 'ink', f = 'ui', align = 'left') => {
 // ======================================================================= layout
 // cols(x, w, [specs], gap): specs are numbers (logical px) or 'Nfr'. Returns [[x, w], ...].
 K.cols = (x, w, specs, gap = 4) => {
-  const fixed = specs.reduce((a, s) => a + (typeof s === 'number' ? s : 0), 0), frs = specs.reduce((a, s) => a + (typeof s === 'string' ? parseFloat(s) || 1 : 0), 0);
+  const fixed = /** @type {number} */ (specs.reduce((/** @type {number} */ a, s) => a + (typeof s === 'number' ? s : 0), 0)), frs = /** @type {number} */ (specs.reduce((/** @type {number} */ a, s) => a + (typeof s === 'string' ? parseFloat(s) || 1 : 0), 0));
   const free = Math.max(0, w - fixed - gap * (specs.length - 1));
-  let cx = x; return specs.map(s => { const sw = typeof s === 'number' ? s : free * (parseFloat(s) || 1) / frs; const r = [Math.round(cx), Math.round(cx + sw) - Math.round(cx)]; cx += sw + gap; return r; });
+  let cx = x; return specs.map(s => { const sw = typeof s === 'number' ? s : free * (parseFloat(s) || 1) / frs; const r = /** @type {[number, number]} */ ([Math.round(cx), Math.round(cx + sw) - Math.round(cx)]); cx += sw + gap; return r; });
 };
 // grid(x, y, w, h, cols, rows, gap): cell(c, r, cs, rs) -> {x, y, w, h}
 K.grid = (x, y, w, h, cols, rows, gap = 4) => {
@@ -225,7 +231,7 @@ K.grid = (x, y, w, h, cols, rows, gap = 4) => {
   return (c, r, cs = 1, rs = 1) => ({ x: Math.round(x + c * (cw + gap)), y: Math.round(y + r * (rh + gap)), w: Math.round(cw * cs + gap * (cs - 1)), h: Math.round(rh * rs + gap * (rs - 1)) });
 };
 // a flow of controls in a row: each takes the width it asks for
-K.flow = (x, y, gap = 4) => { const f = { x, y, gap, take: w => { const at = f.x; f.x += w + gap; return at; } }; return f; };
+K.flow = (x, y, gap = 4) => { const f = { x, y, gap, take: /** @param {number} w */ w => { const at = f.x; f.x += w + gap; return at; } }; return f; };
 
 // ======================================================================= chrome pieces
 K.panels = []; // this frame's panels, in order, with where their regions start (K.boundsCheck)
@@ -278,6 +284,7 @@ K.sunken = (x, y, w, h, face) => {
 // every kind of control, HI-RES and LO-RES. The region says disabled: true (the ghost lint, tests/ui/ghost.js).
 K.GHOST = { ink: 'g8', face: 'g12', line: 'g9', bar: 'g6' };
 K.ghostBox = (x, y, w, h, face) => { G.fill(x, y, w, h, face || K.GHOST.face); G.frame(x, y, w, h, K.GHOST.line); };
+/** @param {CmdBound} o */
 const ghostTip = o => (o.cmd && C() && C().get(o.cmd) ? C().ghostTip(o.cmd, o.args, o.tip) : o.tip) || o.label || '';
 // a disabled control's region: it is there (its tooltip shows, a long press in LO-RES says what it is), it does nothing
 K.ghostRegion = (id, x, y, w, h, o, kind) => K.region(x, y, w, h, { id, tip: ghostTip(o), cursor: 'arrow', cmd: o.cmd, cmds: o.cmds, args: o.args, disabled: true, kind: kind || o.kind });
@@ -285,6 +292,7 @@ K.ghostRegion = (id, x, y, w, h, o, kind) => K.region(x, y, w, h, { id, tip: gho
 // args it cannot be asked (a control with its own get and set that names its command for the registry): it is not
 // a ghost (C.bind's controls are told: their disabled)
 // (a command whose when looks at the value it is given, a choice from a list: not judged by the one shown, C.readsValue)
+/** @param {CmdBound} o */
 const ghosted = o => { if (o.disabled != null) return !!o.disabled; if (!(o.cmd && o.args && C() && C().get(o.cmd)) || C().readsValue(o.cmd)) return false; return !C().can(o.cmd, o.args); };
 K.ghosted = ghosted;
 
@@ -311,26 +319,26 @@ K.button = (id, x, y, w, h, o) => {
   else K.label(id, x + 3 + off, y + h / 2 + off, w - 6, lab, ink, f, 'center');
   if (o.disabled) return K.ghostRegion(id, x, y, w, h, Object.assign({}, o, { tip: o.tip || lab }), 'button');
   return K.region(x, y, w, h, { id, cursor: 'finger', tip: o.tip || lab, kind: 'button', cmd: o.cmd, cmds: o.cmds, args: o.args, keepEdit: o.keepEdit, leads: o.leads,
-    down: o.hold ? () => o.hold(true) : o.down || null,
-    up: o.hold ? () => o.hold(false) : null,
-    click: o.hold ? null : o.click ? () => o.click() : null,
+    down: o.hold ? () => /** @type {(on: boolean) => void} */ (o.hold)(true) : o.down || null,
+    up: o.hold ? () => /** @type {(on: boolean) => void} */ (o.hold)(false) : null,
+    click: o.hold ? null : o.click ? () => /** @type {() => void} */ (o.click)() : null,
     dbl: o.dbl || null, wheel: o.wheel || null });
 };
-K.toggle = (id, x, y, w, h, o) => K.button(id, x, y, w, h, Object.assign({}, o, { on: !!o.get(), click: () => { o.set(o.get() ? 0 : 1); } }));
+K.toggle = (id, x, y, w, h, /** @type {Bound<ButtonOpts & { get?: () => unknown, set?: (v: number) => void }, 'get' | 'set'>} */ o) => K.button(id, x, y, w, h, Object.assign({}, o, { on: !!o.get(), click: () => { o.set(o.get() ? 0 : 1); } }));
 
 // ======================================================================= segmented choice (radio buttons in a bar)
 // Two ways. A value: o {opts: [string | {label, icon, tip}], get, set, tip, col, def}. Commands (o.items: [{cmd, args,
 // label, icon, w}]): each segment a button of its command (its label, its on, its ghost from the registry), as a row
 // of view tabs or of modes is. o.idOf(i): a segment's id (else id + '.' + i); o.gap (2); o.widths (K.cols' specs).
 K.seg = (id, x, y, w, h, o) => {
-  const list = o.items || o.opts, n = list.length, cs = K.cols(x, w, o.widths || list.map(it => (it && it.w) || '1fr'), o.gap != null ? o.gap : 2);
+  const list = /** @type {(ButtonOpts | SegOpt | string)[]} */ (o.items || o.opts), n = list.length, cs = K.cols(x, w, o.widths || list.map(it => (it && /** @type {SegOpt} */ (it).w) || '1fr'), o.gap != null ? o.gap : 2);
   const idOf = o.idOf || (i => id + '.' + i), style = { col: o.col, ink: o.ink, inkOff: o.inkOff, font: o.font, iconSize: o.iconSize };
-  if (o.items) { list.forEach((it, i) => K.button(idOf(i), cs[i][0], y, cs[i][1], h, Object.assign({}, style, it.icon === undefined && o.icon !== undefined ? { icon: o.icon } : {}, it, { w: undefined }))); return; }
-  const cur = o.get();
+  if (o.items) { /** @type {ButtonOpts[]} */ (list).forEach((it, i) => K.button(idOf(i), cs[i][0], y, cs[i][1], h, Object.assign({}, style, it.icon === undefined && o.icon !== undefined ? { icon: o.icon } : {}, it, { w: undefined }))); return; }
+  const cur = /** @type {() => number} */ (o.get)(); // (a value's segments: it has get and set)
   list.forEach((op, i) => {
-    const it = typeof op === 'string' ? { label: op } : op;
+    const it = /** @type {SegOpt} */ (typeof op === 'string' ? { label: op } : op);
     K.button(idOf(i), cs[i][0], y, cs[i][1], h, Object.assign({}, style, { label: it.label, icon: it.icon, on: cur === i, acc: it.acc, cmd: it.cmd || o.cmd, args: it.cmd ? it.args : o.args,
-      tip: it.tip || ((o.tip ? o.tip + ': ' : '') + (it.label || '')), click: () => { if (o.get() !== i) o.set(i); }, dbl: o.def != null ? () => o.set(o.def) : null }));
+      tip: it.tip || ((o.tip ? o.tip + ': ' : '') + (it.label || '')), click: () => { if (/** @type {() => number} */ (o.get)() !== i) /** @type {(i: number) => void} */ (o.set)(i); }, dbl: o.def != null ? () => /** @type {(i: number) => void} */ (o.set)(/** @type {number} */ (o.def)) : null }));
   });
 };
 // ======================================================================= tabs: a row of pages, a row of a page's views
@@ -339,18 +347,18 @@ K.seg = (id, x, y, w, h, o) => {
 // 'view' (a page's views: K.seg's segments, the one on lit o.col). A tab whose command cannot run now is a ghost, and
 // says why. Returns the x after the last.
 K.tabs = (id, x, y, w, h, items, o = {}) => {
-  if (o.style !== 'page') { K.seg(id, x, y, w, h, Object.assign({ items, col: o.col || 'select', font: o.font }, o, { idOf: i => items[i].id || id + '.' + i, widths: items.map(it => it.w || '1fr') })); return x + w; }
+  if (o.style !== 'page') { K.seg(id, x, y, w, h, Object.assign({ items, col: o.col || 'select', font: o.font }, o, { idOf: /** @param {number} i */ i => items[i].id || id + '.' + i, widths: items.map(it => it.w || '1fr') })); return x + w; }
   let tx = x;
   items.forEach((it, i) => {
-    const tid = it.id || id + '.' + i, tw = it.w, on = !!it.on, off = !on && it.cmd && C() && !C().can(it.cmd, it.args), hv = K.isHover(tid) && !off, ty = y;
+    const tid = it.id || id + '.' + i, tw = /** @type {number} */ (it.w), on = !!it.on, off = !on && it.cmd && C() && !C().can(it.cmd, it.args), hv = K.isHover(tid) && !off, ty = y;
     if (on) { const col = o.onCol || 'g2'; G.fill(tx, ty, tw - 1, h + (o.run || 0), col); G.fill(tx, ty, tw - 1, 1, 'white'); G.fill(tx, ty, 1, h + (o.run || 0), 'white'); G.fill(tx + tw - 2, ty, 1, h + (o.run || 0), 'black'); }
     else if (off) K.ghostBox(tx + 1, ty + 2, tw - 4, h - 6, 'g10');
     else K.bevel3(tx + 1, ty + 2, tw - 4, h - 6, false, hv ? 'g13' : 'g11');
     const ink = on ? 'white' : off ? K.GHOST.ink : 'ink';
     if (it.icon) G.icon(it.icon, tx + 6, ty + (on ? 5 : 6), ink, on ? 'amber' : null);
-    K.label(tid, tx + (it.icon ? 20 : 6), ty + (on ? 11 : 12), tw - (it.icon ? 24 : 10), it.label, ink);
+    K.label(tid, tx + (it.icon ? 20 : 6), ty + (on ? 11 : 12), tw - (it.icon ? 24 : 10), /** @type {string} */ (it.label), ink); // (a page tab has its label)
     if (off) K.ghostRegion(tid, tx, ty, tw - 1, h - 3, { cmd: it.cmd, args: it.args, tip: it.tip }, 'tab');
-    else K.region(tx, ty, tw - 1, h - 3, { id: tid, cursor: 'finger', kind: 'tab', tip: it.tip || (it.cmd && C() ? C().tipOf(it.cmd, it.args) : it.label), cmd: it.cmd, args: it.args, click: () => { if (it.click) it.click(); else C().exec(it.cmd, it.args || {}); } });
+    else K.region(tx, ty, tw - 1, h - 3, { id: tid, cursor: 'finger', kind: 'tab', tip: it.tip || (it.cmd && C() ? C().tipOf(it.cmd, it.args) : it.label), cmd: it.cmd, args: it.args, click: () => { if (it.click) it.click(); else C().exec(/** @type {string} */ (it.cmd), it.args || {}); } });
     tx += tw;
   });
   return tx;
@@ -366,6 +374,7 @@ K.tabs = (id, x, y, w, h, items, o = {}) => {
 // o: {label, lw, get, set, min, max, step, def, fmt, tip, col, bare (no arrows), dest, cmd, args, disabled, dim, lc}
 K.FIELD_DEAD = 3;
 K.REPEAT = [350, 60];
+/** @param {number} st */
 const decimals = st => { const m = /\.(\d+)/.exec(String(st)); return m ? m[1].length : 0; };
 // what a person typed, as a number: '120', '-3.5', '1.5s' (a time, K.ms), 'L40' / 'R40' / 'C' (a pan, K.pan)
 K.parseNum = (t, fmt) => {
@@ -373,11 +382,13 @@ K.parseNum = (t, fmt) => {
   const m = /[-+]?(\d+\.?\d*|\.\d+)/.exec(t); if (!m) return NaN;
   const n = parseFloat(m[0]); return fmt === K.ms && /\dS$/.test(t) && !/MS$/.test(t) ? n * 1000 : n;
 };
-K.field = (id, x, y, w, h, o) => {
+K.field = (id, x, y, w, h, /** @type {Bound<FieldOpts, 'get' | 'set' | 'min' | 'max'>} */ o) => {
   const lw = o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0, off = ghosted(o);
   if (o.label) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, off ? K.GHOST.ink : o.lc || (o.dim ? 'g6' : 'ink'));
   const bx = x + lw, bw = w - lw, v = o.get(), step = o.step || 1, dec = decimals(step), range = o.max - o.min;
+  /** @param {number} nv */
   const snap = nv => +clamp(Math.round(nv / step) * step, o.min, o.max).toFixed(dec);
+  /** @param {number} nv */
   const set = nv => { if (!isFinite(nv)) return; nv = snap(nv); if (nv !== o.get()) o.set(nv); };
   const s = o.fmt ? o.fmt(v) : String(v);
   if (off) { K.ghostBox(bx, y, bw, h); K.label(id, bx + 4, y + h / 2, bw - 8, s, K.GHOST.ink, 'ui', o.bare ? 'center' : 'left'); return K.ghostRegion(id, x, y, w, h, o, 'field'); }
@@ -386,39 +397,41 @@ K.field = (id, x, y, w, h, o) => {
   if (ed) {
     const r = K.textField(id, bx, y, bw, h, ed.o);
     r.get = o.get; r.editing = true; r.cmd = o.cmd; r.args = o.args;
-    if (o.def !== undefined && K.now() - (ed.opened || 0) < 400) r.dbl = () => { K.cancelEdit(); set(o.def); }; // (the second click of a double-click: the reset)
+    if (o.def !== undefined && K.now() - (ed.opened || 0) < 400) r.dbl = () => { K.cancelEdit(); set(/** @type {number} */ (o.def)); }; // (the second click of a double-click: the reset)
     return r;
   }
-  const d = K.drag, act = K.isDrag(id) && d.live, up = id + '.up', dn = id + '.dn', hv = K.isHover(id) || K.isHover(up) || K.isHover(dn) || K.isDrag(id);
+  const d = K.drag, act = K.isDrag(id) && /** @type {KitDrag} */ (d).live, up = id + '.up', dn = id + '.dn', hv = K.isHover(id) || K.isHover(up) || K.isHover(dn) || K.isDrag(id);
   K.sunken(bx, y, bw, h, act ? (o.col || 'select') : hv ? 'white' : 'paper');
   // o.bare: no arrows (a narrow field: the value takes the room; drag and the wheel still work)
   K.label(id, bx + (o.bare ? 3 : 4), y + h / 2, bw - (o.bare ? 6 : 15), s, act ? 'white' : 'ink', 'ui', o.bare ? 'center' : 'left');
   const tip = destTip(o), now = K.now();
   const typeIt = () => { K.startEdit(id, { get: () => String(+(+o.get()).toFixed(dec)), set: t => set(K.parseNum(t, o.fmt)), upper: false, max: 12, tip: 'Type a value from ' + (o.fmt ? o.fmt(o.min) : o.min) + ' to ' + (o.fmt ? o.fmt(o.max) : o.max) + '. Enter keeps it, Escape cancels', title: o.label || '' });
-    K.edit.opened = K.now(); window.S88Text.selectAll(K.edit); };
+    const e = /** @type {KitEdit} */ (K.edit); e.opened = K.now(); window.S88Text.selectAll(e); };
   K.destMark(o.dest, x + w - 10, y - 3);
   const main = K.region(x, y, w, h, { id, cursor: 'ns', tip, dest: o.dest, kind: 'field', get: o.get, cmd: o.cmd, args: o.args,
-    down: () => { const g = K.drag; g.v0 = o.get(); g.ay = g.y0; g.sh = K.mouse.shift; },
+    down: () => { const g = /** @type {KitDrag} */ (K.drag); g.v0 = o.get(); g.ay = g.y0; g.sh = K.mouse.shift; },
     move: (mx, my) => {
-      const g = K.drag; if (g.v0 === undefined) return;
+      const g = /** @type {KitDrag} */ (K.drag); if (g.v0 === undefined) return;
       if (!g.live) { if (Math.abs(my - g.y0) < K.FIELD_DEAD) return; g.live = true; } // (the dead zone: a click does not move it; past it, from the press)
       if (K.mouse.shift !== g.sh) { g.sh = K.mouse.shift; g.ay = my; g.v0 = o.get(); } // (shift down or up: on from here)
-      const dy = g.ay - my, per = Math.max(step, range / 160) * (g.sh ? 0.2 : 1), k = Math.floor(Math.abs(dy) * per / step + 1e-9);
+      const dy = /** @type {number} */ (g.ay) - my, per = Math.max(step, range / 160) * (g.sh ? 0.2 : 1), k = Math.floor(Math.abs(dy) * per / step + 1e-9);
       set(g.v0 + Math.sign(dy) * k * step);
     },
     click: (mx, my, g) => { if (g && (g.moved || g.live)) return; if (mx >= bx) typeIt(); },
     wheel: (dd, sh) => set(o.get() + dd * step * (sh ? 1 : Math.max(1, Math.round(range / step / 64)))),
-    dbl: o.def !== undefined ? () => { if (K.edit && K.edit.id === id) K.cancelEdit(); set(o.def); } : null, def: o.def, set, min: o.min, max: o.max, step, fmt: o.fmt }); // (the first click opened the editor: the second resets, and closes it)
+    dbl: o.def !== undefined ? () => { if (K.edit && K.edit.id === id) K.cancelEdit(); set(/** @type {number} */ (o.def)); } : null, def: o.def, set, min: o.min, max: o.max, step, fmt: o.fmt }); // (the first click opened the editor: the second resets, and closes it)
   if (o.bare) return main;
   // the arrows: a triangle each, up over down; a press steps, held it repeats
   const ax = bx + bw - 10, mid = y + Math.floor(h / 2);
+  /** @param {string} aid @param {number} dir @param {number} ay @param {number} ah */
   const arrow = (aid, dir, ay, ah) => {
     const pr = K.isDrag(aid), ink = (dir > 0 ? v >= o.max : v <= o.min) ? 'g9' : pr ? 'white' : K.isHover(aid) ? 'ink' : 'g4';
     if (pr) G.fill(ax, ay, 9, ah, o.col || 'select');
     const cy = dir > 0 ? ay + ah - 4 : ay + 2;
     if (dir > 0) { G.fill(ax + 4, cy - 2, 1, 1, ink); G.fill(ax + 3, cy - 1, 3, 1, ink); G.fill(ax + 2, cy, 5, 1, ink); }
     else { G.fill(ax + 2, cy, 5, 1, ink); G.fill(ax + 3, cy + 1, 3, 1, ink); G.fill(ax + 4, cy + 2, 1, 1, ink); }
-    if (pr && now - d.t0 >= K.REPEAT[0] && now - (d.rep || 0) >= K.REPEAT[1]) { d.rep = now; set(o.get() + dir * step); }
+    const dr = /** @type {KitDrag} */ (d); // (pressed: it is the drag)
+    if (pr && now - dr.t0 >= K.REPEAT[0] && now - (dr.rep || 0) >= K.REPEAT[1]) { dr.rep = now; set(o.get() + dir * step); }
     K.region(ax, ay, 9, ah, { id: aid, cursor: 'finger', kind: 'fieldArrow', tip: (dir > 0 ? 'Up a step' : 'Down a step') + ', held repeats', cmd: o.cmd, args: o.args, get: o.get, set, min: o.min, max: o.max,
       down: () => set(o.get() + dir * step), wheel: main.wheel, dbl: main.dbl });
   };
@@ -428,28 +441,29 @@ K.field = (id, x, y, w, h, o) => {
 
 // ======================================================================= pop-up menu
 // o: {label, lw, opts: [string | {label, icon, tip, col}], get, set, def, tip, menuW, cols, ink}
-K.pick = (id, x, y, w, h, o) => {
+K.pick = (id, x, y, w, h, /** @type {Bound<PickOpts, 'opts' | 'get' | 'set'>} */ o) => {
   const lw = o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0, off = ghosted(o);
   if (o.label) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, off ? K.GHOST.ink : o.lc || 'ink');
   const bx = x + lw, bw = w - lw, v = o.get(), hv = K.isHover(id), open = K.menu && K.menu.id === id;
-  const it = o.opts[v]; let lab = it == null ? (o.none || '—') : typeof it === 'string' ? it : it.label;
+  const it = o.opts[v]; let lab = /** @type {string} */ (it == null ? (o.none || '—') : typeof it === 'string' ? it : it.label);
   if (off) { // a ghost: what it is now, dimmed, no menu
     K.ghostBox(bx, y, bw, h); K.label(id, bx + 5, y + h / 2, bw - 19, G.tw(lab, 'ui') > bw - 19 && o.short ? o.short(v) : lab, K.GHOST.ink, G.tw(lab, 'ui') > bw - 19 && o.short ? 'small' : 'ui'); if (bw >= 60 || !o.short) G.icon('caret', bx + bw - 13, y + (h - 12) / 2 + 1, K.GHOST.ink);
     return K.ghostRegion(id, x, y, w, h, o, 'pick');
   }
   K.bevel3(bx, y, bw, h, open, open ? 'select' : hv ? 'g13' : 'g12');
   let tx = bx + 5;
-  if (it && it.icon) { G.icon(it.icon, bx + 4, y + (h - 12) / 2, open ? 'white' : 'ink', it.acc); tx += 15; }
+  if (it && typeof it !== 'string' && it.icon) { G.icon(it.icon, bx + 4, y + (h - 12) / 2, open ? 'white' : 'ink', it.acc); tx += 15; }
   const narrow = !!o.short && bw < 60, room = bx + bw - (narrow ? 3 : 14) - tx;
   let lf = 'ui'; if (o.short && G.tw(lab, 'ui') > room) { lab = G.tw(lab, 'small') <= room ? lab : o.short(v); lf = 'small'; }
   K.label(id, tx, y + h / 2, bx + bw - (narrow ? 3 : 14) - tx, lab, open ? 'white' : (o.ink || 'ink'), lf);
   if (!narrow) G.icon('caret', bx + bw - 13, y + (h - 12) / 2 + 1, open ? 'white' : 'g3');
+  /** @param {number} i */
   const set = i => { if (i !== o.get()) o.set(i); };
   K.destMark(o.dest, x + w - 10, y - 3);
   return K.region(x, y, w, h, { id, cursor: 'finger', tip: destTip(o), dest: o.dest, kind: 'pick', opensMenu: true, get: o.get, nopts: o.opts.length, cmd: o.cmd, args: o.args,
     down: () => { if (open) { K.menu = null; return; } K.openMenu(id, bx, y + h + 1, Math.max(bw, o.menuW || 0), o.opts, o.get(), set, o.cols, o.cmd); },
     wheel: d => set(clamp(o.get() - d, 0, o.opts.length - 1)),
-    dbl: o.def !== undefined ? () => { K.menu = null; set(o.def); } : null, set });
+    dbl: o.def !== undefined ? () => { K.menu = null; set(/** @type {number} */ (o.def)); } : null, set });
 };
 // a menu from a button (an action list): items [{label, icon, tip, act} or {cmd, args} (a command: its label, icon
 // and tooltip from the registry)]. o.cmd names the command that opens it (a 'menu.*' command: run with {open}).
@@ -462,8 +476,8 @@ K.menuButton = (id, x, y, w, h, o) => {
   };
   return K.button(id, x, y, w, h, Object.assign({}, o, {
     cmd: undefined, cmds: o.cmd ? [o.cmd] : undefined, on: (K.menu && K.menu.id === id) || !!o.on, click: null,
-    tip: o.tip || (reg ? C().tipOf(o.cmd, o.args) : ''), icon: 'icon' in o ? o.icon : reg ? reg.icon : null, label: o.label != null ? o.label : reg && reg.short ? reg.short : '',
-    down: () => { if (K.menu && K.menu.id === id) { K.menu = null; return; } if (reg) C().exec(o.cmd, Object.assign({ open }, o.args)); else open(); },
+    tip: o.tip || (reg ? C().tipOf(/** @type {string} */ (o.cmd), o.args) : ''), icon: 'icon' in o ? o.icon : reg ? /** @type {string | undefined} */ (reg.icon) : null, label: o.label != null ? o.label : reg && reg.short ? /** @type {string} */ (reg.short) : '',
+    down: () => { if (K.menu && K.menu.id === id) { K.menu = null; return; } if (reg) C().exec(/** @type {string} */ (o.cmd), Object.assign({ open }, o.args)); else open(); },
   }));
 };
 K.openMenu = (id, x, y, w, opts, cur, set, cols, cmd) => { K.menu = { id, x, y, w, opts, cur, set, cols, scroll: 0, cmd }; };
@@ -492,7 +506,7 @@ K.drawMenu = () => {
     const hintW = it.hint ? G.tw(it.hint, 'small') + 8 : 0;
     K.label('menu:' + (it.label || ''), tx, cy + rowH / 2, cx + cw - tx - 6 - hintW, it.label || '', hv ? 'white' : it.disabled ? K.GHOST.ink : 'ink');
     if (it.hint) K.label('menu.h:' + it.hint, cx + cw - hintW, cy + rowH / 2, hintW - 6, it.hint, hv ? 'white' : 'g6', 'small');
-    const choose = () => { const mm = K.menu; K.menu = null; if (!it.disabled) mm.set(i); K.onEdit(); };
+    const choose = () => { const mm = /** @type {KitMenu} */ (K.menu); K.menu = null; if (!it.disabled) mm.set(i); K.onEdit(); };
     K.region(cx, cy, cw, rowH, { id: 'menu.' + i, menuItem: i, cursor: it.disabled ? 'arrow' : 'finger', tip: it.disabled && it.cmd && C() ? C().ghostTip(it.cmd, it.args, it.tip) : it.tip || it.label, choose, down: choose, cmd: it.cmd || m.cmd || 'menu.choose', args: it.args, disabled: !!it.disabled });
   });
   K.overlayBegin(0);
@@ -509,6 +523,7 @@ K.badge = (x, y, h, letter, framed) => {
   G.text(x + Math.round((K.BADGE_W - G.tw(letter, 'small')) / 2), y + h / 2, letter, ink, 'small');
 };
 K.destMark = (dest, x, y) => { if (!dest || !K.destHook || !K.destHook.routes(dest).length) return; K.badge(x, y, 9, 'M', true); };
+/** @param {RouteDest | null | undefined} dest */
 const routed = dest => !!(dest && K.destHook && K.destHook.routes(dest).length);
 
 // ======================================================================= the value bar (one for the machine)
@@ -527,8 +542,8 @@ const routed = dest => !!(dest && K.destHook && K.destHook.routes(dest).length);
 // 'JUMP' from the wheel). A command that cannot run now: a ghost.
 // o: {get, set, min, max, def, step, mid, col, label, fmt, text, target, lane, dest, tip, cmd, cmds, args, menu, touch,
 //     disabled, hit: [x, y, w, h] (the region, when it is not the bar's rect), kind, extra}
-K.bar = (id, x, y, w, h, o) => {
-  const v = o.get(), span = (o.max - o.min) || 1, step = o.step || 1, frac = val => clamp((val - o.min) / span, 0, 1), off = ghosted(o);
+K.bar = (id, x, y, w, h, /** @type {Bound<BarOpts, 'get' | 'set' | 'min' | 'max'>} */ o) => {
+  const v = o.get(), span = (o.max - o.min) || 1, step = o.step || 1, frac = /** @param {number} val */ val => clamp((val - o.min) / span, 0, 1), off = ghosted(o);
   const hv = !off && (K.isHover(id) || K.isDrag(id)), col = off ? K.GHOST.bar : o.col || 'select';
   G.fill(x, y, w, h, 'well'); G.frame(x, y, w, h, hv ? 'white' : 'wellLine2');
   const ix = x + 1, iw = w - 2, e = ix + iw * frac(v), zero = o.min < 0 && o.max > 0 ? 0 : o.mid ? (o.def != null ? o.def : (o.min + o.max) / 2) : o.min;
@@ -547,9 +562,11 @@ K.bar = (id, x, y, w, h, o) => {
   }
   const [hx, hy, hw, hh] = o.hit || [x, y, w, h];
   if (off) return K.ghostRegion(id, hx, hy, hw, hh, o, o.kind || 'slider');
-  const q = nv => clamp(Math.round(nv / step) * step, o.min, o.max), at = mx => q(o.min + (mx - x) / w * span);
+  const q = /** @param {number} nv */ nv => clamp(Math.round(nv / step) * step, o.min, o.max), at = /** @param {number} mx */ mx => q(o.min + (mx - x) / w * span);
+  /** @param {number} nv @param {boolean} final @param {string} [sm] */
   const put = (nv, final, sm) => { if (K.drag) K.drag.last = nv; o.set(nv, final, sm); };
-  const fine = (d, mx) => q((d.fv != null ? d.fv : o.get()) + (mx - d.fx) * 0.25 * span / w);
+  /** @param {KitDrag} d @param {number} mx */
+  const fine = (d, mx) => q((d.fv != null ? d.fv : o.get()) + (mx - /** @type {number} */ (d.fx)) * 0.25 * span / w);
   const tip = K.movedBy(o.tip || o.label || '', o.dest && K.destHook ? K.destHook.routes(o.dest) : []);
   return K.region(hx, hy, hw, hh, { id, cursor: 'ew', kind: o.kind || 'slider', axis: o.touch ? 'x' : undefined, dest: o.dest, ownMenu: !!o.menu, cmd: o.cmd, cmds: o.cmds, args: o.args, tip, extra: o.extra,
     get: o.get, set: nv => put(q(nv), true, 'JUMP'), min: o.min, max: o.max, def: o.def, step, fmt: o.fmt,
@@ -559,24 +576,25 @@ K.bar = (id, x, y, w, h, o) => {
       if (K.mouse.shift) { d.fx = mx; d.fv = o.get(); } else put(at(mx), false);
     },
     move: mx => {
-      const d = K.drag;
+      const d = /** @type {KitDrag} */ (K.drag);
       if (o.touch) { if (!d.lock) { if (Math.abs(mx - d.x0) < 5) return; d.lock = 1; } put(at(mx), false); return; }
       if (K.mouse.shift) { if (d.fx == null) { d.fx = mx; d.fv = d.last != null ? d.last : o.get(); } put(fine(d, mx), false); } else { d.fx = null; put(at(mx), false); }
     },
     up: (mx, my, d) => { if (!d) return; if (o.touch) { if (d.lock && !d.passed) put(at(mx), true); return; } put(d.last != null ? d.last : at(mx), true); },
     click: o.touch ? (mx, my, d) => { if (d && d.moved) return; put(at(mx), true); } : null,
     wheel: dd => put(q((o.target != null ? o.target : o.get()) + dd * Math.max(step, Math.round(span / 64))), true, 'JUMP'),
-    dbl: o.def !== undefined && !o.touch ? () => put(o.def, true) : null }); // (a finger: the long press offers RESET, lo-frame.js; two quick taps are two taps)
+    dbl: o.def !== undefined && !o.touch ? () => put(/** @type {number} */ (o.def), true) : null }); // (a finger: the long press offers RESET, lo-frame.js; two quick taps are two taps)
 };
 // a value control's set from C.bind (set(v)): only when it changes (the release sets what the last move set: nothing)
+/** @param {{ get: () => number, set: (v: number) => void }} o @returns {(v: number) => void} */
 const onChange = o => nv => { if (nv !== o.get()) o.set(nv); };
-K.onChange = onChange;
+K.onChange = /** @type {S88KitApi['onChange']} */ (onChange); // (its control has get and set)
 
 // ======================================================================= the bar-slider
 // A bar (K.bar) with its name before it and its value after (o.inside: both in the bar, the bar the whole height, as
 // PERFORM's cells; a bar with its name inside sits edge to edge with its neighbours).
 // o: {label, lw, vw, get, set, min, max, def, step, fmt, col, tip, mid, inside, dest, cmd, args, disabled}
-K.slider = (id, x, y, w, h, o) => {
+K.slider = (id, x, y, w, h, /** @type {Bound<SliderOpts, 'get' | 'set' | 'min' | 'max'>} */ o) => {
   const bo = Object.assign({}, o, { set: onChange(o), kind: 'slider' });
   if (o.inside) return K.bar(id, x, y, w, h, bo);
   const lw = o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0, vw = o.vw === 0 ? 0 : (o.vw || 40), off = ghosted(o), v = o.get();
@@ -609,6 +627,7 @@ K.meter = (x, y, w, h, raw, o = {}) => {
   const f = K.meterLevel(raw), up = !!o.up, n = o.segs || 0, pad = o.pad != null ? o.pad : 1;
   G.fill(x, y, w, h, o.bg || 'well');
   const L = (up ? h : w) - 2 * pad, T = (up ? w : h) - 2 * pad;
+  /** @param {number} a @param {number} b @param {Colour} c */
   const seg = (a, b, c) => { if (b <= a) return; if (up) G.fill(x + pad, y + h - pad - b, T, b - a, c); else G.fill(x + pad + a, y + pad, b - a, T, c); };
   if (!n) { seg(0, Math.round(L * f), o.dim ? 'g6' : K.meterCol(f)); return f; }
   for (let k = 0; k < n; ++k) {
@@ -636,13 +655,16 @@ K.meterLR = (x, y, w, h, lr, o = {}) => {
 // every key: no command runs. What it keeps is set once, at OK (or a click away): one undo step of the song.
 // o: {get, set, tip, max, upper, font, placeholder, ink, face, filter, allowEmpty, elide, cmd, lineH (an area's)}
 const TX = window.S88Text;
+/** @type {(f: FontName) => CharWidth} */
 const cwOf = f => ch => G.tw(ch, f); // a character's advance (no kerning: a string's width is its characters')
+/** @param {FontName} f */
 const lineHOf = f => f === 'small' || f === 'label' ? 10 : f === 'title' ? 18 : f === 'big' ? 26 : 13;
+/** @param {KitEdit} ed */
 const layoutOf = ed => TX.layout(ed.value, ed.layW || 1e9, ed.cw || cwOf(ed.o.font || 'ui'), ed.multi);
 K.textField = (id, x, y, w, h, o) => K.textBox(id, x, y, w, h, o, false);
 K.textArea = (id, x, y, w, h, o) => K.textBox(id, x, y, w, h, Object.assign({}, o, { multi: true }), true);
 // the box both draw: o.editOf names the field this box shows (LO-RES's keyboard shows the field being typed in, large)
-K.textBox = (id, x, y, w, h, o, multi) => {
+K.textBox = (id, x, y, w, h, /** @type {Bound<TextOpts, 'get' | 'set'>} */ o, multi) => {
   const eid = o.editOf || id, ed = K.edit && K.edit.id === eid ? K.edit : null, f = o.font || 'ui', cw = cwOf(f), lo = G.mode === 'lores';
   K.sunken(x, y, w, h, ed ? 'white' : o.face || (K.isHover(id) ? 'white' : 'paper'));
   if (ed) G.frame(x + 2, y + 2, w - 3, h - 3, 'selectHi');
@@ -651,10 +673,12 @@ K.textBox = (id, x, y, w, h, o, multi) => {
   // the lines, at the width (narrower by a scroll bar when they overflow)
   let bw = 0, iw = w - padX - 4, lines = TX.layout(val, iw, cw, multi);
   if (multi && lines.length > vis) { bw = K.SB(); iw -= bw; lines = TX.layout(val, iw, cw, multi); }
-  const sc = K.scrolls[id + ':text'] = K.scrolls[id + ':text'] || { x: 0, y: 0 };
+  const texts = /** @type {Record<string, TextScroll>} */ (/** @type {unknown} */ (K.scrolls)); // (a text box's own, beside the lists')
+  const sc = texts[id + ':text'] = texts[id + ':text'] || { x: 0, y: 0 };
   const maxY = Math.max(0, lines.length - vis), wide = multi ? 0 : TX.xOf(val, lines[0], val.length, cw);
   const clampS = () => { sc.y = clamp(sc.y, 0, maxY); sc.x = ed && !multi ? clamp(sc.x, 0, Math.max(0, wide - iw + 3)) : 0; };
   const x0 = () => x + padX - sc.x;
+  /** @param {number} mx @param {number} my */
   const hitAt = (mx, my) => { const k = multi ? clamp(sc.y + Math.floor((my - top) / lh), 0, lines.length - 1) : 0; return TX.hitLine(val, lines[k], mx - x0(), cw); };
   if (ed) {
     ed.layW = iw; ed.cw = cw; ed.vis = vis;
@@ -713,9 +737,9 @@ K.textBox = (id, x, y, w, h, o, multi) => {
 };
 // a press in a field: it opens (if it was not), the caret at the character pressed; the second press of a double
 // click takes the word, the third the line (a field: all of it); shift extends the selection
-K.textDown = (eid, o, multi, hitAt, mx, my, e = {}) => {
+K.textDown = (eid, /** @type {Bound<TextOpts, 'get' | 'set'>} */ o, multi, hitAt, mx, my, e = {}) => {
   if (!K.edit || K.edit.id !== eid) K.startEdit(eid, o);
-  const ed = K.edit, i = hitAt(mx, my), now = K.now(), cl = ed.clicks;
+  const ed = /** @type {KitEdit} */ (K.edit), i = hitAt(mx, my), now = K.now(), cl = ed.clicks;
   const n = cl && now - cl.t < 450 && Math.abs(mx - cl.x) < 5 && Math.abs(my - cl.y) < 5 ? cl.n % 3 + 1 : 1;
   ed.clicks = { n, t: now, x: mx, y: my }; ed.t = now; ed.gran = n;
   if (n === 1) { TX.goTo(ed, i, !!e.shiftKey); ed.from = [ed.anchor, ed.anchor]; }
@@ -730,7 +754,7 @@ K.textDrag = (eid, hitAt, mx, my) => {
   else { const [a, b] = ed.gran === 2 ? TX.wordAt(ed.value, i) : ed.multi ? TX.paraAt(ed.value, i) : [0, ed.value.length]; if (a < f0) { ed.anchor = f1; ed.caret = a; } else { ed.anchor = f0; ed.caret = Math.max(b, f1); } }
   ed.kind = 'move'; ed.goal = null; ed.t = K.now();
 };
-K.startEdit = (id, o) => { const v = String(o.get() == null ? '' : o.get()); K.edit = Object.assign(TX.make(v, o), { id, orig: v, t: K.now() }); };
+K.startEdit = (id, /** @type {Bound<TextOpts, 'get' | 'set'>} */ o) => { const v = String(o.get() == null ? '' : o.get()); K.edit = /** @type {KitEdit} */ (Object.assign(TX.make(v, o), { id, orig: v, t: K.now() })); };
 K.commitEdit = () => {
   const e = K.edit; if (!e) return; K.edit = null;
   let v = e.value; if (e.o.upper !== false) v = v.toUpperCase();
@@ -744,7 +768,7 @@ K.tabField = back => {
   const seen = new Set(), fields = K.hits.filter(h => h.kind === 'text' && h.textOpts && h.layer === cur.layer && !seen.has(h.id) && seen.add(h.id)); // (a dialog's fields, not the page's under it)
   const i = fields.findIndex(h => h.id === ed.id); if (i < 0 || fields.length < 2) return false;
   const nx = fields[(i + (back ? -1 : 1) + fields.length) % fields.length];
-  K.commitEdit(); K.startEdit(nx.id, nx.textOpts); TX.selectAll(K.edit);
+  K.commitEdit(); K.startEdit(nx.id, /** @type {TextOpts} */ (nx.textOpts)); TX.selectAll(/** @type {KitEdit} */ (K.edit));
   return true;
 };
 // the clipboard: the system's when the platform gives one (K.clip.sys: {write(text), read() -> text or a Promise}: the
@@ -753,7 +777,7 @@ K.tabField = back => {
 K.clip = { text: '', sys: null,
   write: s => { K.clip.text = s; const y = K.clip.sys; if (y && y.write) try { const p = y.write(s); if (p && p.catch) p.catch(() => {}); } catch (e) { /* the machine's copy, then */ } },
   read: cb => { const y = K.clip.sys, own = K.clip.text; if (!y || !y.read) { cb(own); return; } let p; try { p = y.read(); } catch (e) { cb(own); return; }
-    if (p && typeof p.then === 'function') p.then(v => cb(typeof v === 'string' ? v : own), () => cb(own)); else cb(typeof p === 'string' ? p : own); } };
+    if (p && typeof /** @type {Promise<unknown>} */ (p).then === 'function') /** @type {Promise<unknown>} */ (p).then(v => cb(typeof v === 'string' ? v : own), () => cb(own)); else cb(typeof p === 'string' ? p : own); } };
 K.selectedText = () => K.edit ? TX.selected(K.edit) : '';
 K.typeText = s => { const ed = K.edit; if (!ed) return false; ed.t = K.now(); return TX.insert(ed, s, 'type'); }; // text from an input method (an accent, a dead key, a kana)
 K.paste = s => K.pasteText(s); // (the old name: the words' paste)
@@ -775,6 +799,7 @@ K.editCmd = (name, ed = K.edit) => {
   return true;
 };
 // a key that types a character (not a name: Enter, ArrowLeft, Dead)
+/** @param {unknown} k */
 const printable = k => typeof k === 'string' && k.length > 0 && [...k].length === 1 && k.charCodeAt(0) >= 32 && k !== '\u007f';
 K.printable = printable;
 // a key in the open field (every key: true)
@@ -820,7 +845,7 @@ K.key = e => {
   if (K.dialog && !K.edit) {
     const d = K.dialog;
     if (!d.input || !(e.key && (printable(e.key) || e.key === 'Backspace' || e.key === 'Delete' || /^Arrow|^Home$|^End$/.test(e.key))) || e.metaKey || e.ctrlKey) return true;
-    dialogEdit(d);
+    dialogEdit(/** @type {InputDialog} */ (d));
   }
   const ed = K.edit; if (!ed) return false;
   if (ed.o && ed.o.onKey && ed.o.onKey(e, ed)) return true; // (a field that takes some keys first: the words typed above the notes)
@@ -836,13 +861,14 @@ K.key = e => {
 K.rowLint = new Map();
 K.list = (id, x, y, w, h, o) => {
   const ix = x + 1, iy = y + 1, iw = w - 1, ih = h - 1; // the well's inner rect (the bevel: x - 1 and x; x + w)
-  const rowH = o.rowH || 18, vis = Math.floor(ih / rowH), n = o.n, sc = o.scroll || (K.scrolls[id] = K.scrolls[id] || { v: 0 });
+  const rowH = o.rowH || 18, vis = Math.floor(ih / rowH), n = o.n, sc = o.scroll || /** @type {ListScroll} */ (K.scrolls[id] = K.scrolls[id] || { v: 0 });
   const maxS = Math.max(0, n - vis); sc.v = clamp(sc.v, 0, maxS);
   K.sunken(x - 1, y - 1, w + 2, h + 2, o.face || 'paper');
-  const bw = n > vis ? K.SB() : 0, lw = iw - bw, scroll = d => { sc.v = clamp(sc.v - d * 3, 0, maxS); };
+  const bw = n > vis ? K.SB() : 0, lw = iw - bw, scroll = /** @param {number} d */ d => { sc.v = clamp(sc.v - d * 3, 0, maxS); };
   K.region(ix, iy, lw, ih, { id: id + '.bgw', tip: o.bgTip || 'Scroll', wheel: scroll, click: o.bgClick || null, cmd: o.bgClick ? o.cmd : 'view.scroll' });
   G.clip(ix, iy, lw, ih);
-  const fill0 = G.fill, inner = (fx, fy, fw, fh) => fx >= ix - 0.01 && fy >= iy - 0.01 && fx + fw <= ix + lw + 0.01 && fy + fh <= iy + ih + 0.01;
+  const fill0 = G.fill, inner = /** @type {(fx: number, fy: number, fw: number, fh: number) => boolean} */ (fx, fy, fw, fh) => fx >= ix - 0.01 && fy >= iy - 0.01 && fx + fw <= ix + lw + 0.01 && fy + fh <= iy + ih + 0.01;
+  /** @param {number} fx @param {number} fy @param {number} fw @param {number} fh @param {Colour} c */
   const rowFill = (fx, fy, fw, fh, c) => { // a stripe or a highlight: the row cut to the well
     const x0 = Math.max(fx, ix), y0 = Math.max(fy, iy), x1 = Math.min(fx + fw, ix + lw), y1 = Math.min(fy + fh, iy + ih);
     if (!inner(x0, y0, x1 - x0, y1 - y0)) K.rowLint.set(id, { id, rect: [fx, fy, fw, fh], well: [ix, iy, lw, ih] });
@@ -855,8 +881,8 @@ K.list = (id, x, y, w, h, o) => {
     // what the row draws: across the row, never past the bevel at the sides (below, the clip cuts the last row)
     G.fill = (fx, fy, fw, fh, c) => { if (fx < ix - 0.01 || fx + fw > ix + lw + 0.01) K.rowLint.set(id + '.draw', { id, rect: [fx, fy, fw, fh], well: [ix, iy, lw, ih] }); return fill0(fx, fy, fw, fh, c); };
     try { o.draw(i, ix, ry, lw, rowH, hv, sel); } finally { G.fill = fill0; }
-    if (ry + rowH <= iy + ih) K.region(ix, ry, lw, rowH, { id: id + '.' + i, cursor: 'finger', tip: o.tip ? o.tip(i) : 'Choose', click: () => o.click && o.click(i), dbl: o.dbl ? () => o.dbl(i) : null,
-      wheel: scroll, down: o.down ? (mx, my) => o.down(i, mx, my) : null, cmd: o.cmd || 'list.choose', cmds: o.cmds });
+    if (ry + rowH <= iy + ih) K.region(ix, ry, lw, rowH, { id: id + '.' + i, cursor: 'finger', tip: o.tip ? o.tip(i) : 'Choose', click: () => o.click && o.click(i), dbl: o.dbl ? () => /** @type {(i: number) => void} */ (o.dbl)(i) : null,
+      wheel: scroll, down: o.down ? (mx, my) => /** @type {(i: number, mx: number, my: number) => void} */ (o.down)(i, mx, my) : null, cmd: o.cmd || 'list.choose', cmds: o.cmds });
   }
   G.unclip();
   if (bw) K.scrollbar(id + '.sb', ix + lw, iy, bw, ih, { pos: sc.v, view: vis, total: n, set: v => { sc.v = v; }, notch: 3, area: { x: ix, y: iy, w: lw, h: ih } });
@@ -882,27 +908,33 @@ K.inBar = 0; // drawing a bar (the scroll lint tells the bar's pixels from a vie
 // what scrolls with no bar, and why: a region id's pattern -> the reason (a canvas a person pans directly, whose ruler
 // shows where it is). The views add theirs; the scroll lint reads it.
 K.SCROLL_EXEMPT = K.SCROLL_EXEMPT || {};
+/** @type {Record<string, number>} */
 const sbAcc = {}; // a trackpad's pixels left over, by bar
 K.scrollbar = (id, x, y, w, h, o) => {
   const up = o.axis ? o.axis === 'y' : h >= w, t = up ? w : h, L = up ? h : w, area = o.area || { x, y, w, h };
   const total = Math.max(0, o.total), view = Math.max(0, Math.min(o.view, total)), max = Math.max(0, total - view), ints = o.ints !== false;
   const step = o.step || 1, page = o.page || Math.max(step, view), notch = o.notch || step;
+  /** @param {number} v */
   const norm = v => { v = clamp(v, 0, max); return ints ? Math.round(v) : v; };
-  const pos = norm(o.pos), set = v => { v = norm(v); if (v !== norm(o.pos)) o.set(v); o.pos = v; };
+  const pos = norm(o.pos), set = /** @param {number} v */ v => { v = norm(v); if (v !== norm(o.pos)) o.set(v); o.pos = v; };
   const cmd = o.cmd || 'view.scroll', args = o.args;
   const unitPx = ((up ? area.h : area.w) || L) / Math.max(1, view); // (a pixel of a trackpad: a pixel of the content)
+  /** @type {ScrollbarHandle} */
   const sb = { by: n => set(norm(o.pos) + n), to: set, wheel: d => sb.by(-d * notch),
     hwheel: px => { const a = (sbAcc[id] || 0) + px / unitPx, n = ints ? Math.trunc(a) : a; sbAcc[id] = a - n; if (n) sb.by(n); } };
   K.bars.push({ id, axis: up ? 'y' : 'x', x, y, w, h, area, pos, view, total });
   K.inBar++;
   try {
+    /** @param {number} a @param {number} b @returns {[number, number, number, number]} */
     const at = (a, b) => up ? [x, y + a, t, b] : [x + a, y, b, t]; // a span along the bar, as a rect
     const a = L < 3 * t ? Math.floor(L / 2) : t, track = L - 2 * a, now = K.now(); // (too short for a thumb: the two arrows, no more)
     G.fill(x, y, w, h, 'g11'); G.dither(...at(a, track), 'g10', 'g12');
     // held: an arrow again and again, the well a page at a time until the thumb is under the pointer
-    const repeat = (rid, f) => { const d = K.drag; if (!K.isDrag(rid) || now - d.t0 < 350 || now - (d.rep || 0) < 60) return; d.rep = now; f(d); };
+    /** @param {string} rid @param {(d: KitDrag) => void} f */
+    const repeat = (rid, f) => { const d = /** @type {KitDrag} */ (K.drag); if (!K.isDrag(rid) || now - d.t0 < 350 || now - (d.rep || 0) < 60) return; d.rep = now; f(d); };
     const wheel = sb.wheel, hwheel = up ? null : sb.hwheel; // (a plain wheel moves an across bar too; shift, a trackpad: hwheel)
     // the arrows: a triangle in ink (grey at the end it cannot go past)
+    /** @param {number} s @param {number} d */
     const arrow = (s, d) => {
       const aid = id + (up ? (d < 0 ? '.up' : '.dn') : (d < 0 ? '.lt' : '.rt')), pr = K.isDrag(aid), [ax, ay] = at(s, a), off = pr ? 1 : 0, can = d < 0 ? pos > 0 : pos < max;
       K.bevel3(ax + 1, ay + 1, (up ? t : a) - 2, (up ? a : t) - 2, pr, 'g12');
@@ -916,7 +948,7 @@ K.scrollbar = (id, x, y, w, h, o) => {
     if (track <= 0) return sb;
     // the well: a press pages towards it; the thumb: its length the part shown, dragged
     const th = max > 0 ? Math.min(track, Math.max(t, Math.round(track * view / Math.max(1, total)))) : track, tp = a + (max > 0 ? Math.round((track - th) * pos / max) : 0);
-    const wid = id + '.well', tid = id + '.thumb', P = (mx, my) => (up ? my - y : mx - x);
+    const wid = id + '.well', tid = id + '.thumb', P = /** @type {(mx: number, my: number) => number} */ (mx, my) => (up ? my - y : mx - x);
     K.region(...at(a, track), { id: wid, cursor: 'finger', cmd, args, sbar: id, tip: o.tip || 'Scroll a page',
       down: (mx, my) => { if (max > 0) sb.by((P(mx, my) < tp ? -1 : 1) * page); }, wheel, hwheel });
     repeat(wid, d => { const p = P(d.lx, d.ly); if (p < tp) sb.by(-page); else if (p >= tp + th) sb.by(page); });
@@ -928,8 +960,8 @@ K.scrollbar = (id, x, y, w, h, o) => {
       if (up) { G.fill(s0, c, ln, 1, 'white'); G.fill(s0, c + 1, ln, 1, 'g6'); } else { G.fill(c, s0, 1, ln, 'white'); G.fill(c + 1, s0, 1, ln, 'g6'); }
     }
     K.region(qx, qy, qw, qh, { id: tid, cursor: up ? 'ns' : 'ew', axis: up ? 'y' : 'x', cmd, args, sbar: id, tip: o.tip || 'Drag to scroll',
-      down: (mx, my) => { K.drag.grab = P(mx, my) - tp; },
-      move: (mx, my) => { const d = K.drag; set((P(mx, my) - d.grab - a) / Math.max(1, track - th) * max); }, wheel, hwheel });
+      down: (mx, my) => { /** @type {KitDrag} */ (K.drag).grab = P(mx, my) - tp; },
+      move: (mx, my) => { const d = /** @type {KitDrag} */ (K.drag); set((P(mx, my) - /** @type {number} */ (d.grab) - a) / Math.max(1, track - th) * max); }, wheel, hwheel });
     return sb;
   } finally { K.inBar--; }
 };
@@ -937,11 +969,14 @@ K.scrollbar = (id, x, y, w, h, o) => {
 
 // ======================================================================= dialogs (modal; never window.prompt, alert or confirm)
 // K.ask({title, text, buttons: [{label, icon, act, col}], input: {get, set, placeholder}})
-const dialogEdit = o => K.startEdit('dlg.input', { get: () => o.value, set: v => { o.value = v; }, max: o.input.max || 24, upper: o.input.upper, multi: o.input.lines > 1 }); // (an input of many lines: a text area, Return a new line, cmd-Return OK)
-K.ask = o => { K.menu = null; K.dialog = o; if (o.input) { o.value = o.input.value || ''; dialogEdit(o); } };
+/** @typedef {KitDialog & { input: DialogInput }} InputDialog */
+/** @param {InputDialog} o */
+const dialogEdit = o => K.startEdit('dlg.input', { get: () => o.value, set: v => { o.value = v; }, max: o.input.max || 24, upper: o.input.upper, multi: /** @type {number} */ (o.input.lines) > 1 }); // (an input of many lines: a text area, Return a new line, cmd-Return OK)
+K.ask = o => { K.menu = null; K.dialog = o; if (o.input) { o.value = o.input.value || ''; dialogEdit(/** @type {InputDialog} */ (o)); } };
 K.confirm = (title, text, label, act) => K.ask({ title, text, buttons: [{ label: 'CANCEL', act: () => {} }, { label, act, col: 'rec' }], enter: () => { K.dialog = null; act(); K.onEdit(); } });
 K.prompt = (title, text, value, act, o = {}) => {
-  const d = { title, text, input: { value, max: o.max || 24, upper: o.upper }, buttons: [{ label: 'CANCEL', act: () => {} }, { label: o.ok || 'OK', act: () => act(d.value), col: 'select' }] };
+  /** @type {KitDialog} */
+  const d = { title, text, input: { value, max: o.max || 24, upper: o.upper }, buttons: [{ label: 'CANCEL', act: () => {} }, { label: o.ok || 'OK', act: () => act(/** @type {string} */ (d.value)), col: 'select' }] };
   d.enter = () => { K.commitEdit(); const v = d.value; K.dialog = null; if (v && v.trim()) act(v.trim()); K.onEdit(); };
   K.ask(d);
 };
@@ -950,7 +985,8 @@ K.drawDialog = () => {
   K.overlayBegin(2);
   G.dither(0, 0, G.W, G.H, 'black', null);
   const lo = G.mode === 'lores', tf = lo ? 'small' : 'ui', lh = lo ? 10 : 15; // (LO-RES: Silkscreen 8, as the rest of it)
-  const area = d.input && d.input.lines > 1 && typeof K.textArea === 'function', ih = area ? d.input.lines * 15 + 10 : K.ROW, ib = d.input ? ih + 12 : 0; // (a text of many lines: the toolkit's K.textArea, when it has one)
+  const inLines = /** @type {number} */ (d.input && d.input.lines); // (an input's lines: none, one or more)
+  const area = d.input && inLines > 1 && typeof K.textArea === 'function', ih = area ? inLines * 15 + 10 : K.ROW, ib = d.input ? ih + 12 : 0; // (a text of many lines: the toolkit's K.textArea, when it has one)
   const w = Math.min(d.w || 420, G.W - 16), lines = (d.text ? G.wrap(d.text, w - 32, tf) : []).slice(0, lo ? Math.floor((G.H - 92 - ib) / lh) : 99), h = 40 + lines.length * lh + ib + (d.extraH || 0) + 44, x = (G.W - w) / 2, y = Math.max(2, (G.H - h) / 2 - (lo ? 0 : 40));
   K.region(0, 0, G.W, G.H, { id: 'dlg.bg' });
   const r = K.panel(x, y, w, h, d.title, { col: 'select', icon: d.icon || 'gear' });

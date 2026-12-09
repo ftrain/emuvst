@@ -50,7 +50,7 @@ E.addTrack = (s, o = {}) => {
   if (s.tracks.length >= (M().MAX_TRACKS || 16)) return [];
   const i = s.tracks.length, tr = M().newTrack(i, Object.assign({ patch: M().patch({}) }, o));
   tr.midiCh = Math.min(16, i + 1); tr.color = M().COLORS[i % 8];
-  delete tr.mangles; if (tr.insert && !Array.isArray(tr.inserts)) { tr.inserts = []; delete tr.insert; }
+  delete /** @type {{ mangles?: unknown }} */ (tr).mangles; if (tr.insert && !Array.isArray(tr.inserts)) { tr.inserts = []; delete tr.insert; }
   tr.patterns = tr.patterns.map(E.pattern3);
   if (tr.mode === 3 && !tr.kit) tr.kit = Array.from({ length: 8 }, (_, k) => M().patch({ name: 'PAD ' + (k + 1), note: 36 + k }));
   // it plays its first pattern in every scene

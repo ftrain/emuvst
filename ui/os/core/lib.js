@@ -6,26 +6,32 @@
 (function () {
 'use strict';
 const Host = window.S88Host;
-const M = window.S88, D = window.S88D, P = window.S88PNG, L = window.S88L = /** @type {any} */ ({});
+const M = window.S88, D = window.S88D, P = window.S88PNG, L = window.S88L = /** @type {S88LibApi} */ ({});
 const TIMEOUT = {};
+/** @param {number} ms */
 const later = ms => new Promise(r => setTimeout(() => r(TIMEOUT), ms));
 const DIALOGS = new Set(['exportFile', 'importFile']);
 L.calls = []; // every api call, for the tests
 
 // ======================================================================= the local stand-ins
-const store = (typeof localStorage !== 'undefined' && localStorage) || (() => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; })();
+/** @type {Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>} */
+const store = (typeof localStorage !== 'undefined' && localStorage) || (() => { /** @type {Map<string, string>} */ const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; })();
+/** @template T @param {string} k @param {T} d @returns {T} (what was stored there: any JSON) */
 const getJ = (k, d) => { try { const v = store.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+/** @param {string} k @param {unknown} v */
 const setJ = (k, v) => { try { store.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+/** @typedef {{ name: string, modified: number }} SongMark a song saved here (its PNG under s88.song.<name>) */
+/** @type {LocalStandIns} */
 const local = {
-  listSongs: () => getJ('s88.songs', []).map(n => ({ name: n.name, modified: n.modified, png: store.getItem('s88.song.' + n.name) || '' })),
-  saveSong: (name, b64) => { const l = getJ('s88.songs', []).filter(s => s.name !== name); l.unshift({ name, modified: Date.now() }); store.setItem('s88.song.' + name, b64); return setJ('s88.songs', l); },
+  listSongs: () => getJ('s88.songs', /** @type {SongMark[]} */ ([])).map(n => ({ name: n.name, modified: n.modified, png: store.getItem('s88.song.' + n.name) || '' })),
+  saveSong: (name, b64) => { const l = getJ('s88.songs', /** @type {SongMark[]} */ ([])).filter(s => s.name !== name); l.unshift({ name, modified: Date.now() }); store.setItem('s88.song.' + name, b64); return setJ('s88.songs', l); },
   loadSong: name => store.getItem('s88.song.' + name),
-  deleteSong: name => { setJ('s88.songs', getJ('s88.songs', []).filter(s => s.name !== name)); store.removeItem('s88.song.' + name); return true; },
+  deleteSong: name => { setJ('s88.songs', getJ('s88.songs', /** @type {SongMark[]} */ ([])).filter(s => s.name !== name)); store.removeItem('s88.song.' + name); return true; },
   exportFile: (name, b64, mime) => L.download(name, P.fromB64(b64), mime) ? name : '',
   importFile: exts => Promise.resolve(Host.pickFile(exts)).then(f => f ? { name: f.name, base64: P.toB64(f.bytes) } : null),
-  listPresets: kind => getJ('s88.presets.' + kind, []),
-  savePreset: (kind, name, json) => { const l = getJ('s88.presets.' + kind, []).filter(p => p.name !== name); l.push({ name, json }); return setJ('s88.presets.' + kind, l); },
-  deletePreset: (kind, name) => setJ('s88.presets.' + kind, getJ('s88.presets.' + kind, []).filter(p => p.name !== name)),
+  listPresets: kind => getJ('s88.presets.' + kind, /** @type {UserPreset[]} */ ([])),
+  savePreset: (kind, name, json) => { const l = getJ('s88.presets.' + kind, /** @type {UserPreset[]} */ ([])).filter(p => p.name !== name); l.push({ name, json }); return setJ('s88.presets.' + kind, l); },
+  deletePreset: (kind, name) => setJ('s88.presets.' + kind, getJ('s88.presets.' + kind, /** @type {UserPreset[]} */ ([])).filter(p => p.name !== name)),
   ramp: () => null, stutter: () => null, bake: () => null,
 };
 L.local = local;
@@ -38,7 +44,8 @@ L.api = async (cmd, ...args) => {
       if (r !== TIMEOUT && r !== undefined && !(r && r.error === 'unknown command')) return typeof r === 'string' && /^\s*[[{]/.test(r) && cmd.startsWith('list') ? JSON.parse(r) : r;
     } catch (e) { /* fall back */ }
   }
-  return local[cmd] ? local[cmd](...args) : null;
+  const fn = /** @type {Record<string, ((...a: any[]) => any) | undefined>} */ (/** @type {unknown} */ (local))[cmd]; // (a call by name: the engine's arguments)
+  return fn ? fn(...args) : null;
 };
 // whether the engine answers at all
 
@@ -64,6 +71,7 @@ L.exportFile = async (name, bytes, mime, cap) => {
 };
 
 // ======================================================================= presets, fetched once
+/** @type {Record<string, Promise<unknown>>} */
 const cache = {};
 L.fetchJSON = url => cache[url] || (cache[url] = (async () => {
   try { if (typeof fetch === 'undefined') return null; const r = await fetch(url); if (!r.ok) return null; return await r.json(); } catch (e) { return null; }
@@ -71,6 +79,7 @@ L.fetchJSON = url => cache[url] || (cache[url] = (async () => {
 L.KINDS = { patches: 'presets/patches.json', kits: 'presets/kits.json', fx: 'presets/fx.json', inserts: 'presets/inserts.json', mangles: 'presets/mangles.json', grooves: 'presets/grooves.json' };
 L.presets = {}; // kind -> [{name, cat, ...}] once loaded
 L.user = {}; // kind -> [{name, json}]
+/** @type {Record<string, Promise<unknown>>} */
 const presetWait = {}; // kind -> a promise: the presets and the ones saved here are in
 L.loadPresets = kind => {
   if (!L.presets[kind]) { L.presets[kind] = []; presetWait[kind] = Promise.all([L.fetchJSON(L.KINDS[kind]).then(v => { if (Array.isArray(v)) L.presets[kind] = v.concat(L.builtin[kind] || []); else L.presets[kind] = (L.builtin[kind] || []).slice(); }), L.refreshUser(kind).catch(() => {})]); }
@@ -80,13 +89,16 @@ L.presetsReady = kind => { L.loadPresets(kind); return presetWait[kind]; };
 L.refreshUser = async kind => { const v = await L.api('listPresets', kind); L.user[kind] = Array.isArray(v) ? v : []; };
 L.saveUser = async (kind, name, obj) => { await L.api('savePreset', kind, name, JSON.stringify(obj)); await L.refreshUser(kind); };
 L.songIndex = null;
+/** @type {Promise<SongIndexEntry[]> | null} */
 let songWait = null;
 L.loadSongIndex = () => { if (!L.songIndex) { L.songIndex = []; songWait = L.fetchJSON('songs/index.json').then(v => { L.songIndex = Array.isArray(v) ? v : []; return L.songIndex; }); } return L.songIndex; };
-L.songIndexReady = () => { L.loadSongIndex(); return songWait || Promise.resolve(L.songIndex); };
+L.songIndexReady = () => { L.loadSongIndex(); return songWait || Promise.resolve(/** @type {SongIndexEntry[]} */ (L.songIndex)); }; // (loaded: a list)
 L.genres = null;
 
 // a few presets that are always there, so every menu has an init and something to pick
+/** @param {Init} o */
 const P0 = o => M.patch(o);
+/** @param {Init} o */
 const osc = o => M.op(Object.assign({ type: 'OSC' }, o));
 L.builtin = {
   patches: [
@@ -119,12 +131,13 @@ L.mediaOf = song => { const ids = new Set(); for (const t of (song && song.track
   for (const cb of (song && song.cubes) || []) if (cb && cb.media > 0) ids.add(cb.media); return [...ids].sort((a, b) => a - b); };
 L.remapMedia = (song, map) => { for (const t of song.tracks || []) for (const c of t.clips || []) if (map[c.media]) c.media = map[c.media];
   for (const cb of song.cubes || []) if (cb && map[cb.media]) cb.media = map[cb.media]; return song; };
-L.userSamples = () => (M.samples || []).map((s, i) => [s, i]).filter(([s]) => s && s.user && s.data);
+L.userSamples = () => (M.samples || []).map((s, i) => /** @type {[Sample, number]} */ ([s, i])).filter(([s]) => s && s.user && s.data);
 L.songPNG = async () => {
   const song = M.song, us = L.userSamples();
   const samples = us.map(([s]) => ({ name: s.name, rate: s.rate || 44100, root: s.root || 60, pcm: Int16Array.from(s.data, v => Math.max(-32767, Math.min(32767, Math.round(v * 32767)))) }));
   let json = M.songJSON ? M.songJSON() : JSON.stringify(song);
   // an instrument's zone (ui/os/core/instrument.js) keeps its group, keys, layer, tuning and loop (zone: absent for a lone sample)
+  /** @param {Sample} s */
   const zoneOf = s => s.group && !/^U[0-9]+$/.test(s.group) ? { group: s.group, root: s.root, lo: s.lo, hi: s.hi, vel: s.vel, rr: s.rr, tune: s.tune, loop: s.loop != null && s.loop >= 0 ? [s.loop, s.loopEnd] : null } : undefined;
   if (us.length) { const o = JSON.parse(json); o.userSamples = us.map(([s, i]) => ({ index: i, name: s.name, zone: zoneOf(s) })); json = JSON.stringify(o); }
   // the takes and cubes it uses (section 44.4), their bytes in the song's text: put back under new ids when it is opened
@@ -137,7 +150,9 @@ L.songFromPNG = async bytes => {
   const r = await P.importSong(bytes); if (!r) return null;
   let json = r.json;
   if (r.samples.length && M.importSample) {
-    const o = JSON.parse(json), map = {};
+    /** @type {Record<number, number>} */
+    const map = {};
+    const o = JSON.parse(json);
     for (let k = 0; k < r.samples.length; ++k) {
       const s = r.samples[k], wav = P.wav(s.pcm, s.rate);
       const ni = await M.importSample(wav.buffer, s.name);
@@ -154,25 +169,28 @@ L.songFromPNG = async bytes => {
 
 // ======================================================================= a local bake, for when the engine cannot
 // Generators write a pattern from nothing, rewriters change the notes there. Seeded so a bake repeats.
+/** @param {number} seed */
 const rng = seed => { let s = (seed * 9301 + 49297) >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
 L.localBake = (song, t, pi) => {
   const tr = song && song.tracks[t], pat = tr && tr.patterns && tr.patterns[pi]; if (!pat) return null; // (asked for a track since taken away: nothing)
-  let notes = pat.notes.map(n => Object.assign({}, n));
+  // (a song's notes have every field: the schema fills them)
+  let notes = pat.notes.map(n => /** @type {Note & { v: number }} */ (Object.assign({}, n)));
   const len = pat.len, drum = tr.mode === 3;
-  for (const m of pat.mangles || tr.mangles || []) {
+  const ks = /** @type {{ key: number, scale: string }} */ (song); // (the schema fills the key and scale)
+  for (const m of pat.mangles || /** @type {Track & { mangles?: Mangle[] }} */ (tr).mangles || []) { // (a version 2 song's mangles were the track's)
     if (!m.on) continue; const p = m.p || {}, R = rng((p.seed || 1) + 17);
     switch (m.type) {
       case 'EUCLID': { const st = p.steps || 16, k = Math.min(p.hits || 0, st); let a = 0;
         for (let i = 0; i < len; ++i) { const j = ((i - (p.rot || 0)) % st + st) % st; const hit = Math.floor((j + 1) * k / st) !== Math.floor(j * k / st); if (hit) { a++; notes.push({ s: i, n: drum ? (p.note || 0) % 8 : (p.note || 60), l: 1, v: p.accent && a % p.accent === 0 ? 127 : (p.vel || 100), p: 100, c: 0, r: 1, o: 0 }); } } break; }
-      case 'ACID': { notes = notes.filter(() => false); const sc = M.SCALES[song.scale] || [0, 2, 3, 5, 7, 8, 10], root = 36 + (song.key || 0);
+      case 'ACID': { notes = notes.filter(() => false); const sc = M.SCALES[String(song.scale)] || [0, 2, 3, 5, 7, 8, 10], root = 36 + (song.key || 0);
         for (let i = 0; i < Math.min(len, p.steps || 16); ++i) if (R() * 100 < (p.density || 70)) { const deg = Math.floor(R() * sc.length * (p.range || 1)); notes.push({ s: i, n: root + sc[deg % sc.length] + 12 * Math.floor(deg / sc.length), l: 1, v: 100, p: 100, c: 0, r: 1, o: 0, g: R() * 100 < (p.slide || 0) ? 1 : 0, a: R() * 100 < (p.accent || 0) ? 1 : 0 }); } break; }
       case 'SLIDE': notes.forEach(n => { n.g = R() * 100 < (p.slide || 0) ? 1 : 0; n.a = R() * 100 < (p.accent || 0) ? 1 : 0; }); break;
       case 'OCTAVE': if (!drum) notes.forEach(n => { if (R() * 100 < (p.chance || 0)) n.n += 12 * (p.range || 1); }); break;
       case 'THIN': notes = notes.filter(n => (p.keep && n.s % 4 === 0) || R() * 100 >= (p.chance || 0)); break;
       case 'VELOCITY': notes.forEach(n => { if (p.every && n.s % p.every === 0) n.v = 127; n.v = Math.max(1, Math.min(127, Math.round(n.v + (R() - 0.5) * 2 * (p.random || 0) + (p.curve || 0) * (n.s / len - 0.5)))); }); break;
-      case 'SCALE': if (!drum) { if (p.how === 1) notes = notes.filter(n => M.inScale(n.n, song)); else notes.forEach(n => { n.n = M.snapToScale(n.n, song); }); } break;
-      case 'CHORD': if (!drum) notes = notes.flatMap(n => M.chordOf(n.n, song, (M.CHORDS || [])[p.kind] || 'TRIAD').map(nn => Object.assign({}, n, { n: nn }))); break;
-      case 'ECHO': { const add = []; const st = [2, 1, 0.5, 4 / 3, 2 / 3][p.time || 1] || 1; notes.forEach(n => { for (let k = 1; k <= (p.repeats || 2); ++k) { const s = n.s + Math.round(st * 2 * k); if (s < len) add.push(Object.assign({}, n, { s, n: n.n + (drum ? 0 : (p.pitch || 0) * k), v: Math.max(1, Math.round(n.v * Math.pow(1 - (p.decay || 40) / 100, k))) })); } }); notes = notes.concat(add); break; }
+      case 'SCALE': if (!drum) { if (p.how === 1) notes = notes.filter(n => M.inScale(n.n, ks)); else notes.forEach(n => { n.n = M.snapToScale(n.n, ks); }); } break;
+      case 'CHORD': if (!drum) notes = notes.flatMap(n => M.chordOf(n.n, ks, (M.CHORDS || [])[p.kind] || 'TRIAD').map(nn => Object.assign({}, n, { n: nn }))); break;
+      case 'ECHO': { const add = /** @type {(Note & { v: number })[]} */ ([]); const st = [2, 1, 0.5, 4 / 3, 2 / 3][p.time || 1] || 1; notes.forEach(n => { for (let k = 1; k <= (p.repeats || 2); ++k) { const s = n.s + Math.round(st * 2 * k); if (s < len) add.push(Object.assign({}, n, { s, n: n.n + (drum ? 0 : (p.pitch || 0) * k), v: Math.max(1, Math.round(n.v * Math.pow(1 - (p.decay || 40) / 100, k))) })); } }); notes = notes.concat(add); break; }
       default: break;
     }
   }
@@ -180,14 +198,14 @@ L.localBake = (song, t, pi) => {
 };
 
 // ======================================================================= Stellate (ui/stellate.js), or a stub
-L.band = () => (M.band && M.band.genres) ? M.band : STUB;
+L.band = () => M.band && typeof M.band.genres === 'function' ? M.band : STUB;
 const STUB = {
   stub: true,
   genres: () => [{ name: 'HOUSE', family: 'DANCE', bpm: 124 }, { name: 'ACID HOUSE', family: 'DANCE', bpm: 126 }, { name: 'ELECTRO', family: 'DANCE', bpm: 128 }, { name: 'DUB', family: 'REGGAE', bpm: 76 }, { name: 'SYNTHPOP', family: 'POP', bpm: 118 }],
-  genre: name => ({ name, family: 'DANCE', bpm: 124, swing: 54, key: 9, mode: 'MINOR', cycle: 'i VI III VII', plan: 'SONG',
+  genre: /** @param {string} name */ name => ({ name, family: 'DANCE', bpm: 124, swing: 54, key: 9, mode: 'MINOR', cycle: 'i VI III VII', plan: 'SONG',
     themes: { drums: 'Kx...x...x...x...', bass: '1-..1-..5-..1-..', keys: '..3-..3-..3-..3-', lead: '5-3-1---5-6-5---' } }),
-  build: (song) => song,
-  parseTheme: text => String(text).split('').map(ch => ch === '.' ? null : ch === '-' ? '-' : ch),
-  themeText: x => String(x),
+  build: /** @param {unknown} song */ (song) => song,
+  parseTheme: /** @param {string} text */ text => String(text).split('').map(ch => ch === '.' ? null : ch === '-' ? '-' : ch),
+  themeText: /** @param {unknown} x */ x => String(x),
 };
 })();

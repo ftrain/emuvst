@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 /** @type {S88Model} */
-const M = window.S88 = window.S88 || {};
+const M = window.S88 = window.S88 || /** @type {S88Model} */ ({});
 /** @type {(v: number, a: number, b: number) => number} */
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 M.clamp = clamp;
@@ -21,7 +21,7 @@ M.clamp = clamp;
 //   B.note(id, label, detail, o)   a check that takes no time worth counting: begun and done at once
 //   B.set(id, o)            more about a line (o merged in)
 /** @type {BootLog} */
-const BOOT = window.S88Boot = window.S88Boot || {};
+const BOOT = window.S88Boot = window.S88Boot || /** @type {BootLog} */ ({});
 BOOT.clock = BOOT.clock || (() => (typeof __s88 !== 'undefined' && __s88.clock ? __s88.clock() : typeof performance !== 'undefined' ? performance.now() : Date.now()));
 if (!BOOT.lines) {
   BOOT.t0 = BOOT.clock(); BOOT.lines = []; BOOT.version = 0; // version: a change the screen can watch for
