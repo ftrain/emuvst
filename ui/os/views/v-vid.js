@@ -283,7 +283,7 @@ function panel(x, y, w, h, title) { G.fill(x, y, w, h, 'g12'); G.frame(x, y, w, 
 function source(x, y, w, h, s) {
   const i = vid.ui().sel | 0, gen = vid.get(s, i, 'gen'), list = vid.KNOBS[gen] || [], pre = vid.PRESETS[gen] || [];
   panel(x, y, w, h, gen);
-  K.seg('vid.srcCh', x + w - 106, y + 3, 100, 18, { opts: ['1', '2', '3', '4'], get: () => i, set: v => C.exec('vid.sel', { ch: v }), tip: 'Which channel\'s source', col: 'amber', ink: 'black', idOf: k => 'vid.srcCh' + k });
+  K.seg('vid.srcCh', x + w - 106, y + 3, 100, 18, { items: CH.map(k => ({ cmd: 'vid.sel', args: { ch: k }, label: String(k + 1) })), col: 'amber', ink: 'black', idOf: k => 'vid.srcCh' + k });
   K.pick('vid.srcGen', x + 8, y + 26, w - 16, 18, bind('vid.gen', { ch: i }, { label: 'SOURCE', lw: 58, opts: vid.GENS }));
   let ry = y + 50;
   if (pre.length) {
@@ -295,7 +295,7 @@ function source(x, y, w, h, s) {
   const kn = vid.knobs(s, i);
   list.forEach((d, j) => {
     const o = { min: 0, max: d.opts ? d.opts.length - 1 : d.max, label: d.label };
-    if (d.opts) K.pick('vid.knob' + j, x + 8, ry, w - 16, 18, bind('vid.knob', { ch: i, j }, { label: d.label, lw: 96, opts: d.opts }));
+    if (d.opts) K.pick('vid.knobP' + j, x + 8, ry, w - 16, 18, bind('vid.knob', { ch: i, j }, { label: d.label, lw: 96, opts: d.opts }));
     else K.bar('vid.knob' + j, x + 8, ry, w - 16, 18, Object.assign(bind('vid.knob', { ch: i, j }, o), { fmt: d.fmt || (v => String(v)), set: K.onChange(bind('vid.knob', { ch: i, j }, o)), col: CHCOL[i] }));
     ry += 22;
   });

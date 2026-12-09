@@ -277,7 +277,7 @@ module.exports = (H, assert) => {
       // ---- a source's page: its settings into the chip; 0 each is the source as it was
       C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('PLASMA') }); vid.step(1); const own = vid.checksum();
       C.exec('vid.view', { value: 6 }); C.exec('vid.sel', { ch: 0 }); H.page('vid');
-      for (let j = 0; j < vid.KNOBS.PLASMA.length; ++j) assert(H.hit('vid.knob' + j), 'PLASMA\'s page: ' + vid.KNOBS.PLASMA[j].label);
+      for (let j = 0; j < vid.KNOBS.PLASMA.length; ++j) assert(H.hit('vid.knob' + j) || H.hit('vid.knobP' + j), 'PLASMA\'s page: ' + vid.KNOBS.PLASMA[j].label);
       assert(H.hit('vid.preset0') && H.hit('vid.random') && H.hit('vid.envCurve'), 'its presets, RANDOM, its envelope');
       C.exec('vid.knob', { ch: 0, j: 3, value: 1 }); vid.step(1); assert.notStrictEqual(vid.checksum(), own, 'FIRE: other colours');
       C.exec('vid.knob', { ch: 0, j: 3, value: 0 }); vid.step(1); assert.strictEqual(vid.checksum(), own, 'OWN: as it was');
