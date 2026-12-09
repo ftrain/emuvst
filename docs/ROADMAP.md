@@ -258,6 +258,9 @@ Things already known to look at:
   bit for bit, and every golden moves once.
   *Made (2026-12-08, Paul: "Use the library"): musl's maths in both builds, contraction off; every demo song bit for
   bit in the plugin and the browser, and the test demands it. Goldens moved once (ENGINE-REVIEW change 10).*
+- *Made (2026-12-09, Paul: "Make it honest"; bf48f47, spec 22.10): the slot model (ENGINE-REVIEW change 10). A voice
+  pays for its filter, drive and DAC grit, DRUM costs 6, RIVER needs the EXPANDED card, and MEMORY's CPU and SYSTEM
+  views read the engine's own timing (spec 22.9). Left of 7: the cheap savings (change 7, in part).*
 
 ## 8. Many frontends on one engine; languages; right to left
 
@@ -455,7 +458,7 @@ New requests go here, at the end, in the order they came; the roadmap above come
       with the consonants still the speech engine's.
     - *Made (2026-12-08): the CUBE engine and the SUNG VOWEL CUBE (spec section 47), from VocalSet (CC BY 4.0; 393 MB
       of its held vowels and scales fetched, analysed into 200 frames on the VOICES card, the recordings deleted).
-      An engine of its own, chosen: no song changes. Not yet heard by Paul.*
+      An engine of its own, chosen: no song changes. Heard by Paul (2026-12-09): "The cube voice is excellent".*
 11. **MANGLE as a tab on each operator, not an operator** (Paul, 2026-12-07: "Make mangle a tab on the voice. Every
     voice can get its own mangles. No voice to the left.") Replaces section 30's MANGLE operator:
     - Each operator card (A to D) gets a MANGLE tab beside its sound settings, holding that operator's own chain (one
