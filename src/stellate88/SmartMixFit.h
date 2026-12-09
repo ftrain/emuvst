@@ -22,6 +22,7 @@ inline Calib make() {
     c.crestK = 0.95f; c.crestP = -0.15f; c.knee = 0.80f; c.trA = 8.40f; c.trS = 3.00f; c.compDet = 6.05f; c.compDetK = 7.05f;
     const float crest[ROLE_COUNT] = { 12.00f, 15.00f, 9.00f, 10.00f, 12.00f, 8.00f, 12.00f, 12.00f };
     for (int i = 0; i < ROLE_COUNT; ++i) c.crest[i] = crest[i];
+    c.fuzzDb = -6.00f; c.doublerDb = 1.90f; c.side = 0.30f;
     return c;
 }
 } // namespace fit

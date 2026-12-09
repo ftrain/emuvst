@@ -638,13 +638,49 @@ int main(int argc, char** argv) {
         lastMasters = masters;
         return n ? q / n : 0;
     };
+    // --fit-fx: the DSP-88 chain's three constants alone (17.4: FUZZ's output, DOUBLER's gain, the side's share), the rest
+    // as they are: each in a few steps for the most tracks within 2 LU on the half fitted on, then written into
+    // SmartMixFit.h (its line of them)
+    for (int i = 2; i < argc; ++i) if (std::strcmp(argv[i], "--fit-fx") == 0) {
+        auto within = [&](const smart::Calib& k, int which) {
+            std::vector<std::vector<double>> e;
+            errors(k, which, &e);
+            int in = 0, n = 0;
+            for (size_t c = 0; c < cases.size(); ++c) for (size_t t = 0; t < e[c].size(); ++t) { if (e[c][t] <= -99) continue; ++n; in += std::fabs(e[c][t] - cases[c].measured[t]) <= 2; }
+            return std::make_pair(in, n);
+        };
+        smart::Calib k = cal;
+        int best = within(k, 1).first;
+        struct P { float* v; float lo, hi, step; };
+        const P ps2[] = { { &k.fuzzDb, -14, 2, 0.5f }, { &k.doublerDb, 0, 3.5f, 0.1f }, { &k.side, 0, 1.5f, 0.05f } };
+        for (int round = 0; round < 3; ++round) for (const P& q : ps2) {
+            const float o = *q.v;
+            float bv = o;
+            for (float v = q.lo; v <= q.hi + 1e-4f; v += q.step) { *q.v = v; const int w = within(k, 1).first; if (w > best) { best = w; bv = v; } }
+            *q.v = bv;
+        }
+        const auto tr = within(k, 1), te = within(k, 2), al = within(k, 0);
+        std::printf("the chain's constants: fuzzDb %.2f, doublerDb %.2f, side %.2f; within 2 LU: %.1f%% (fitted on), %.1f%% (the other half), %.1f%% of %d\n",
+                    double(k.fuzzDb), double(k.doublerDb), double(k.side), 100.0 * tr.first / std::max(1, tr.second), 100.0 * te.first / std::max(1, te.second), 100.0 * al.first / std::max(1, al.second), al.second);
+        std::ifstream in("src/stellate88/SmartMixFit.h");
+        std::stringstream ss; ss << in.rdbuf();
+        std::string h = ss.str();
+        char line[160];
+        std::snprintf(line, sizeof line, "    c.fuzzDb = %.2ff; c.doublerDb = %.2ff; c.side = %.2ff;\n", double(k.fuzzDb), double(k.doublerDb), double(k.side));
+        const size_t at = h.find("    c.fuzzDb = ");
+        if (at != std::string::npos) h.replace(at, h.find('\n', at) + 1 - at, line);
+        else h.insert(h.find("    return c;"), line);
+        std::ofstream("src/stellate88/SmartMixFit.h") << h;
+        std::printf("wrote src/stellate88/SmartMixFit.h (the chain's line)\n");
+        return 0;
+    }
     if (fit) {
         // the corpus: what the songs add to the sounds (the track's offsets, the clippers' crests, the transient designer)
         std::vector<float*> ps;
         ps.push_back(&cal.track); ps.push_back(&cal.drums); ps.push_back(&cal.fx); ps.push_back(&cal.master);
         for (int k = OP_OSC; k < OP_DRUM; ++k) ps.push_back(&cal.ctx[k]);
         ps.push_back(&cal.sung);
-        ps.push_back(&cal.crestK); ps.push_back(&cal.crestP); ps.push_back(&cal.knee); ps.push_back(&cal.trA); ps.push_back(&cal.trS); ps.push_back(&cal.compDet); ps.push_back(&cal.compDetK);
+        ps.push_back(&cal.crestK); ps.push_back(&cal.crestP); ps.push_back(&cal.knee); ps.push_back(&cal.trA); ps.push_back(&cal.trS); ps.push_back(&cal.compDet); ps.push_back(&cal.compDetK); ps.push_back(&cal.fuzzDb); ps.push_back(&cal.doublerDb); ps.push_back(&cal.side);
         double best = errors(cal, 1);
         std::fprintf(stderr, "  fit: %.3f\n", best);
         for (float step : { 2.f, 1.f, 0.5f, 0.25f, 0.1f })
@@ -732,6 +768,7 @@ int main(int argc, char** argv) {
           << "    const float ctx[OP_TYPE_COUNT] = " << arr(cal.ctx, OP_TYPE_COUNT) << ";\n    for (int i = 0; i < OP_TYPE_COUNT; ++i) c.ctx[i] = ctx[i];\n"
           << "    c.sung = " << num(cal.sung) << ";\n"
           << "    c.crestK = " << num(cal.crestK) << "; c.crestP = " << num(cal.crestP) << "; c.knee = " << num(cal.knee) << "; c.trA = " << num(cal.trA) << "; c.trS = " << num(cal.trS) << "; c.compDet = " << num(cal.compDet) << "; c.compDetK = " << num(cal.compDetK) << ";\n"
+          << "    c.fuzzDb = " << num(cal.fuzzDb) << "; c.doublerDb = " << num(cal.doublerDb) << "; c.side = " << num(cal.side) << ";\n"
           << "    const float crest[ROLE_COUNT] = " << arr(cal.crest, ROLE_COUNT) << ";\n    for (int i = 0; i < ROLE_COUNT; ++i) c.crest[i] = crest[i];\n"
           << "    return c;\n}\n} // namespace fit\n} // namespace smart\n} // namespace s88\n";
         std::printf("wrote src/stellate88/SmartMixFit.h\n");

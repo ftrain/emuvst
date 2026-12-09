@@ -1909,6 +1909,40 @@ same model (src/stellate88/SmartEq.h, beside SmartMix.cpp's loudness so the two 
   the upper voices cut under their lowest notes, presence on each, the organ darker. True peaks and each mix's octave
   balance within 1.5 dB of before.
 
+### 17.4 SMART MIX and the DSP-88's chain (2026-12-06, branch s88-smartfx)
+
+The chain (3.1: song.fxOrder, each slot's FEED into the next, the reverbs last), FUZZ and DOUBLER, REVERSE, a track's
+WIDTH and rev C, in SMART MIX's arithmetic (SmartMix.h chainOut, chainReturnPower, slotGainDb, sideShare). No render.
+
+- **Each slot's own gain.** What goes into a slot comes out times its own gain: an echo's repeats 1/(1 - fb^2) (fb its
+  FEEDBACK x 0.85, a TAPE ECHO's x 0.95, as Reverb.cpp has them), a reverb its energy by type and size
+  (reverbEnergyDb), rev C's ENSEMBLE -0.8 dB against rev B's, anything else unity. A slot's output goes on into the next
+  slot that is on, by its FEED (power: its square), so an echo feeding the reverb feeds it its repeats too. The mix gets
+  each slot's output by its RETURN.
+- **Space** (a profile's `space`, 17) is the reverbs' (REVERSE among them): what the echo feeds a reverb counts, as the
+  reverb's output; the echo's own repeats at its own return do not. A dry echo is rhythm, not room.
+- **FUZZ.** Two clipped stages of 2..60 times: what comes out is LEVEL's (its saturated output, fitted, `fuzzDb`, times
+  LEVEL squared and the tone stack's 0.5), whatever goes in; a beat under its expander's -70 dBFS stays quiet. Its
+  spectrum: the clipper's harmonics up, its stages' 4.2 kHz low-pass.
+- **DOUBLER.** The part again, late and wandering, uncorrelated with itself: on a mono part +`doublerDb` at MIX 100
+  (fitted; 1.9 dB, the two sides' 0.72 each), less with MIX. Its SPREAD puts half its share in the side.
+- **WIDTH** scales the side's power by (width/100)^2 and never the mono sum: a part's side share (`sideShare`: a unison's
+  spread by the patch's width, its carriers' pans, a kit's pads' pans, by a fitted `side`, and a DOUBLER's spread) gets
+  louder or quieter, a mono part not at all.
+- **The corpus** (tools/smartcal_corpus.js) adds BAND builds with a DOUBLER on the lead, a FUZZ on the third chair,
+  widths 40..200, the echo fed hard into the reverb, rev B and C (`fx`).
+- **Accuracy** (a fresh corpus of 352 songs and 1361 tracks, 15 of them the `fx` set): 95.3% of the tracks within 2 LU
+  (rms 1.05; 95.7% on the half not fitted on), the masters 97.7% (rms 0.88); the `fx` songs' tracks 93%, FUZZ tracks 6
+  of 7 within 2 LU, DOUBLER tracks 5 of 7 (two estimated 1.5-2.4 LU loud). The spectra: 72.0% of bands within 3 dB (72.8% held out), the centroid within a third of an octave
+  77%. The full refit (`--write`, `--write-eq`, `--write`) left the spectra where they were (72.0%) and took the tracks
+  to 94.5% within 2 LU (its objective is a Huber loss, not the share within 2 LU, and it pulled the DOUBLER to 1.3 dB
+  and the side to 1.3 on two DOUBLER tracks), so the earlier constants stay and the chain's three are fitted alone for
+  the share within 2 LU (`s88smartcal DIR --fit-fx`): none moved from the arithmetic's (FUZZ -6 dB, DOUBLER 1.9 dB,
+  the side 0.3). The corpus has too few FUZZ and DOUBLER tracks to fit them closer.
+- **Tests** (s88smartmix 8): the echo's 1/(1 - fb^2), its feed into the hall, space counting the reverb's output and not
+  the echo's, rev C's ENSEMBLE, WIDTH on a part with a side and none on a mono part, the DOUBLER's gain, a FUZZ as loud
+  with its input 12 dB down. s88smarteq: SMART MIX never adds a FUZZ or a DOUBLER; a second run changes nothing.
+
 ## 17. Dynamics: COMPRESSOR and TRANSIENT inserts (2026-12-06)
 
 Paul: *"the drums should sound huge on post-rock."* Two insert types (Insert.cpp; their units in Insert.h `dyn::`; the
