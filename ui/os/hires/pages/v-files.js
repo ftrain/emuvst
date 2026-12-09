@@ -6,33 +6,22 @@
 const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, P = window.S88PNG, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, Doc = window.S88Doc;
 const clamp = Host.clamp;
+const A = window.S88App, refresh = A.filesRefresh;
 const { TABS, tabOf, KINDS, images, rnd, factsOf, allOf, catOf, shownPresets, diskItems, INITS, shelves, loadArgs, load } = /** @type {any} */ (window.S88App).filesParts; // (os/app/files.js)
 V.add({ key: 'files', name: 'FILES', icon: 'pFiles', tip: 'Songs, presets and init', draw });
  // a cache of the floppies' pictures (not state: it is the PNGs, decoded)
-function refresh() { const F = U.files; if (F.loading) return; F.loading = true; L.api('listSongs').then(l => { F.songs = Array.isArray(l) ? l.map(x => ({ name: x.name, modified: x.modified, png: x.png })) : []; F.loading = false; V.filesDirty = false; }, () => { F.songs = []; F.loading = false; }); }
 function imageOf(b64) {
   if (!b64 || typeof Image === 'undefined') return null;
   if (!images.has(b64)) { const im = new Image(); im.src = 'data:image/png;base64,' + b64; images.set(b64, im); }
   const im = images.get(b64); return im.complete && im.naturalWidth ? im : null;
 }
 
-C.defs('files', [
-  { id: 'files.tab', args: { v: 'int' }, label: 'FILES TAB', noIcon: 'its own icon', short: (c, a) => TABS[a.v].label, icon: (c, a) => TABS[a.v].icon, on: (c, a) => tabOf() === a.v, when: (c, a) => !!TABS[a.v], tip: (c, a) => TABS[a.v].tip, gen: (c, r) => ({ v: 1 + rnd(r, 3) }), run: (c, a) => { U.files.tab = a.v; if (a.v === 1) refresh(); } },
-  
-  
-  { id: 'disk.delete', args: { name: 'str' }, label: 'THROW A DISK AWAY', icon: 'trash', tip: 'Throw this disk away', when: (c, a) => !!a.name, confirm: { title: (c, a) => 'DELETE ' + a.name, text: (c, a) => 'Delete the saved song ' + a.name + '?', ok: 'DELETE' },
-    gen: (c, r) => { const it = (U.files.songs || []); const x = it[rnd(r, it.length)]; return x ? { name: x.name } : null; }, run: (c, a) => L.api('deleteSong', a.name).then(refresh) },
-  
-  
-  
-  
-  
-]);
+// (the commands: the core's, os/app/files.js)
 
 function draw(r) {
   const c = V.header(r, 'FILES', 'pFiles'), tab = tabOf();
   K.tabs('fl.tab', r.x + 120, r.y + 4, 3 * 118 - 2, 18, [1, 2, 3].map(v => ({ id: 'fl.tab.' + v, cmd: 'files.tab', args: { v } })));
-  if (tab === 1) { if (!U.files.songs || V.filesDirty) refresh(); diskBox(c); }
+  if (tab === 1) { if (!U.files.songs || A.filesDirty) refresh(); diskBox(c); }
   else if (tab === 2) presets(c);
   else inits(c);
 }

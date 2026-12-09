@@ -265,7 +265,7 @@ function statusBar() {
 V.saveSong = async (name) => {
   name = name || M.song.name || 'UNTITLED';
   if (name !== M.song.name) Doc.dispatch([O.set(['name'], name)], { label: 'RENAME' });
-  try { const png = await L.songPNG(); const ok = await L.api('saveSong', name, P.toB64(png)); Host.say(ok === false ? "Couldn't save " + name : 'Saved ' + name); V.filesDirty = true; return png; }
+  try { const png = await L.songPNG(); const ok = await L.api('saveSong', name, P.toB64(png)); Host.say(ok === false ? "Couldn't save " + name : 'Saved ' + name); window.S88App.filesDirty = true; return png; }
   catch (e) { Host.say("Couldn't save: " + e.message); return null; }
 };
 

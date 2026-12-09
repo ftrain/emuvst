@@ -75,6 +75,9 @@ C.defs('files', [
   { id: 'init.part', args: { i: 'int' }, label: (c, a) => 'INIT ' + ((INITS()[a.i] || [])[0] || ''), icon: (c, a) => (INITS()[a.i] || [])[1] || 'init', tip: (c, a) => (INITS()[a.i] || [])[2] || '', when: (c, a) => !!INITS()[a.i],
     confirm: { title: (c, a) => 'INIT ' + INITS()[a.i][0], text: (c, a) => INITS()[a.i][2] + '.', ok: 'INIT' }, gen: (c, r) => ({ i: rnd(r, 14) }),
     run: (c, a) => { const [label, , , act] = INITS()[a.i]; const ops = act(); Host.say('Init ' + label); return ops; } },
+  { id: 'files.tab', args: { v: 'int' }, label: 'FILES TAB', noIcon: 'its own icon', short: (c, a) => TABS[a.v].label, icon: (c, a) => TABS[a.v].icon, on: (c, a) => tabOf() === a.v, when: (c, a) => !!TABS[a.v], tip: (c, a) => TABS[a.v].tip, gen: (c, r) => ({ v: 1 + rnd(r, 3) }), run: (c, a) => { U.files.tab = a.v; if (a.v === 1) A.filesRefresh(); } },
+  { id: 'disk.delete', args: { name: 'str' }, label: 'THROW A DISK AWAY', icon: 'trash', tip: 'Throw this disk away', when: (c, a) => !!a.name, confirm: { title: (c, a) => 'DELETE ' + a.name, text: (c, a) => 'Delete the saved song ' + a.name + '?', ok: 'DELETE' },
+    gen: (c, r) => { const it = (U.files.songs || []); const x = it[rnd(r, it.length)]; return x ? { name: x.name } : null; }, run: (c, a) => L.api('deleteSong', a.name).then(A.filesRefresh) },
 ]);
 // the shelves: a group a run of rows (the empty song and yours, then the demos), its name on its first shelf
 function shelves(items, cols) {
@@ -85,5 +88,8 @@ function shelves(items, cols) {
 const loadArgs = (kind, p) => Object.assign({ for: FOR[kind] || (A.drum() ? 'pad' : 'patch'), name: p.name }, kind === 'patches' && A.drum() ? { pad: U.pad } : {});
 function load(kind, p) { C.exec('preset.load', loadArgs(kind, p)); }
 // what the page's drawing reads
+// the songs on the disk, asked again (A.filesDirty: a save since)
+A.filesRefresh = () => { const F = U.files; if (F.loading) return; F.loading = true; L.api('listSongs').then(l => { F.songs = Array.isArray(l) ? l.map(x => ({ name: x.name, modified: x.modified, png: x.png })) : []; F.loading = false; A.filesDirty = false; }, () => { F.songs = []; F.loading = false; }); };
+
 A.filesParts = { TABS, tabOf, KINDS, images, rnd, factsOf, allOf, catOf, shownPresets, diskItems, INITS, shelves, loadArgs, load };
 })();
