@@ -231,8 +231,14 @@ G.ring = (x, y, r, c, wd, a0 = 0, a1 = Math.PI * 2) => {
   }
   pxEnd(c);
 };
-G.clip = (x, y, w, h) => { g.save(); g.beginPath(); g.rect(snap(x), snap(y), snap(x + w) - snap(x), snap(y + h) - snap(y)); g.clip(); };
-G.unclip = () => g.restore();
+G.clip = (x, y, w, h) => {
+  g.save(); g.beginPath(); g.rect(snap(x), snap(y), snap(x + w) - snap(x), snap(y + h) - snap(y)); g.clip();
+  if (G.texts) { const c = G.clips[G.clips.length - 1]; const x0 = Math.max(x, c ? c.x : -1e9), y0 = Math.max(y, c ? c.y : -1e9), x1 = Math.min(x + w, c ? c.x + c.w : 1e9), y1 = Math.min(y + h, c ? c.y + c.h : 1e9); G.clips.push({ x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) }); }
+};
+G.unclip = () => { g.restore(); if (G.texts) G.clips.pop(); };
+// the text lint's record (K.textCheck): while G.texts is an array, every string drawn, its box and the clip it was in
+G.texts = null;
+G.clips = [];
 G.alpha = a => { g.globalAlpha = a; };
 
 // a checkerboard of two palette colours, one logical pixel a cell, built at device resolution
@@ -303,7 +309,9 @@ G.resetMeasure = () => TW.clear();
 G.text = (x, cy, s, c = 'ink', f = 'ui') => {
   const F = G.FONTS[f]; g.font = F.css; g.fillStyle = col(c); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
   g.fillText(String(s), snap(x), snap(cy + F.cap / 2));
+  if (G.texts && String(s).trim()) G.texts.push({ x, y: cy - F.cap / 2, w: G.tw(s, f), h: F.cap, s: String(s), clip: G.clips[G.clips.length - 1] || null, at: K0() });
 };
+const K0 = () => (window.S88K && window.S88K.hits ? window.S88K.hits.length : 0); // (how many controls were drawn before it)
 G.ctext = (x, cy, w, s, c, f) => G.text(x + (w - G.tw(s, f)) / 2, cy, s, c, f);
 G.rtext = (x, cy, s, c, f) => G.text(x - G.tw(s, f), cy, s, c, f);
 G.fit = (s, w, f = 'ui') => { s = String(s); if (G.tw(s, f) <= w) return s; while (s.length > 1 && G.tw(s + '…', f) > w) s = s.slice(0, -1); return s + '…'; };

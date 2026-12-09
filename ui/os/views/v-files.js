@@ -113,7 +113,7 @@ function diskBox(c) {
   const items = diskItems();
   const bx = c.x + 6, by = c.y, bw = c.w - 12, bh = c.h - 6;
   G.fill(bx, by, bw, bh, 'g2'); G.frame(bx, by, bw, bh, 'black'); G.fill(bx + 1, by + 1, bw - 2, 1, 'g4');
-  const fw = 104, fh = 108, gap = 10, lip = 30, rowH = fh - 22 + lip + 10, vis = Math.max(1, Math.floor((bh - 30) / rowH)), SB = K.SB();
+  const fw = 104, fh = 108, gap = 10, lip = 30, rowH = fh - 22 + lip + 18, vis = Math.max(1, Math.floor((bh - 30) / rowH)), SB = K.SB();
   // more rows than show: the machine's scroll bar down the right of the box, and the floppies in the room it leaves
   const colsIn = ww => Math.max(1, Math.floor((ww - 24 + gap) / (fw + gap))), more = shelves(items, colsIn(bw)).length > vis, iw = more ? bw - SB - 6 : bw, cols = colsIn(iw);
   const all = shelves(items, cols), sc = K.scrolls['fl.disk'] = K.scrolls['fl.disk'] || { v: 0 };
@@ -128,7 +128,7 @@ function diskBox(c) {
     const sh = all[sc.v + rI]; if (!sh) break;
     const ry = by + 26 + rI * rowH, row = sh.items, i0 = i;
     G.fill(bx + 8, ry - 4, iw - 16, fh - 18, 'g1');
-    if (sh.name) K.label('fl.shelf' + rI, bx + 10, ry - 8, 200, sh.name, 'g9', 'small');
+    if (sh.name) K.label('fl.shelf' + rI, bx + 10, ry - 14, 200, sh.name, 'g9', 'small'); // (above the disks' lift on hover)
     row.forEach((it, k) => {
       const n = i0 + k, x = x0 + k * (fw + gap), hv = K.isHover('fl.disk' + n), y = ry + (hv ? -8 : 0);
       floppy(x, y, fw, fh, it.name, it.sub, P.diskLook(factsOf(it)), it.png ? imageOf(it.png) : null);

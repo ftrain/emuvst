@@ -88,6 +88,20 @@ K.destHook = null;
 K.movedBy = (t, r) => { if (!r || !r.length) return t; const full = t + '. Moved by ' + r.join(', '); if (r.length === 1 && full.length <= 80) return full;
   const bare = t + '. Moved by ' + r.map(x => String(x).replace(/ \(route \d+\)$/, '')).join(', '); if (bare.length <= 80) return bare; const n = t + '. Moved by ' + r.length + (r.length === 1 ? ' route' : ' routes'); return n.length <= 80 ? n : t; }; // (a long tip: as it is, the M mark says it is moved)
 const destTip = o => { const t = o.tip || o.label || ''; if (!o.dest || !K.destHook) return t; return K.movedBy(t, K.destHook.routes(o.dest)); };
+// the text lint (the design sweep's, tools/shots.mjs): no two strings drawn on the screen's layer overlap, and no
+// string runs across a control's edge (a label inside its control, or wholly beside it, is fine). Its record is the
+// strings G.text drew while G.texts was an array, each cut by the clip it was drawn in. Returns "where: what" lines.
+K.textCheck = (texts, hits) => {
+  const out = [], E = 1;
+  const cut = t => { const c = t.clip; if (!c) return t; const x0 = Math.max(t.x, c.x), y0 = Math.max(t.y, c.y), x1 = Math.min(t.x + t.w, c.x + c.w), y1 = Math.min(t.y + t.h, c.y + c.h); return x1 - x0 > E && y1 - y0 > E ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0, s: t.s } : null; };
+  const ts = texts.map(cut).filter(Boolean);
+  const hit = (a, b) => a.x + a.w - E > b.x && b.x + b.w - E > a.x && a.y + a.h - E > b.y && b.y + b.h - E > a.y;
+  for (let i = 0; i < ts.length; ++i) for (let j = i + 1; j < ts.length; ++j) if (ts[i].s !== ts[j].s && hit(ts[i], ts[j])) out.push('text over text: "' + ts[i].s + '" × "' + ts[j].s + '" at ' + Math.round(ts[i].x) + ',' + Math.round(ts[i].y));
+  const ctl = (hits || []).filter(h => h.layer === 0 && !h.under && !h.modal && h.w > 4 && h.h > 4 && (h.down || h.click || h.dbl));
+  const inside = (t, h) => t.x >= h.x - E && t.y >= h.y - E && t.x + t.w <= h.x + h.w + E && t.y + t.h <= h.y + h.h + E;
+  for (const t of ts) for (const h of ctl) if (hit(t, h) && !inside(t, h)) { out.push('text across a control: "' + t.s + '" × ' + h.id + ' at ' + Math.round(t.x) + ',' + Math.round(t.y)); break; }
+  return out;
+};
 // the bounds lint: nothing a person can use lies off the 1024 x 640 screen (a menu, a pop-up, a page's control), and a
 // control drawn in a panel (after it, before the next) stays inside it: a row of buttons that runs past its panel's
 // edge is found here. K.boundsCheck() returns them, as "id: why".

@@ -216,7 +216,7 @@ C.defs('arrange', [
 // The machine's bar (K.bar): its value the song's, an amber mark where a move is going, a move a gesture (smoothed,
 // recorded with RECORD on; the release ends it). cl: a control; o {id, col, label, lane, cmd, args (with value, final
 // and smooth), tip, menu (right-click), dest}
-V.perfBarOpts = (cl, o) => ({ get: () => valueOf(cl), min: cl.min, max: cl.max, def: cl.def, mid: !!(cl.P && cl.P.mid), col: o.col, label: o.label, target: U.perform.targets[cl.key],
+V.perfBarOpts = (cl, o) => ({ get: () => valueOf(cl), min: cl.min, max: cl.max, def: cl.def, mid: !!(cl.P && cl.P.mid), col: o.col, label: o.label, fmt: o.fmt, target: U.perform.targets[cl.key],
   lane: o.lane, dest: o.dest, tip: o.tip, cmd: o.cmd, args: o.args, cmds: o.menu ? [o.cmd, 'menu.perfCell'] : [o.cmd], menu: o.menu, kind: 'perf',
   set: (value, final, smooth) => C.exec(o.cmd, Object.assign({}, o.args, { value, final, smooth }), { merge: K.drag ? 'drag:' + K.drag.t0 : null }) });
 const bar = (cl, x, y, w, h, o) => K.bar(o.id, x, y, w, h, V.perfBarOpts(cl, o));
@@ -227,7 +227,7 @@ V.masterBar = (x, y, w, h, o = {}) => { const cl = ctlMaster('MASTER'); if (cl) 
 V.perfCell = (t, k, x, y, w, h, o = {}) => {
   const cl = ctl(t, k); if (!cl) return;
   const lane = (curPat(C.ctx(), t) || {}).lanes || [], has = lane.some(l => l.dst === cl.P.lane);
-  bar(cl, x, y, w, h, { id: (o.idp || 'pf') + '.' + k + '.' + t, col: o.col || G.TRACK[t % 8], label: o.label, lane: has, cmd: 'perform.gesture', args: { t, k }, dest: V.destFor ? V.destFor('perform.gesture', { t, k }) : null,
+  bar(cl, x, y, w, h, { id: (o.idp || 'pf') + '.' + k + '.' + t, col: o.col || G.TRACK[t % 8], label: o.label, fmt: o.fmt, lane: has, cmd: 'perform.gesture', args: { t, k }, dest: V.destFor ? V.destFor('perform.gesture', { t, k }) : null,
     tip: C.tipOf('perform.gesture', { t, k }) + (has ? '. Has a lane' : ''), menu: (mx, my) => cellMenu(t, k, mx, my) });
 };
 V.PERF_COLS = 5;
@@ -334,8 +334,9 @@ function remix(x, y, w, h) {
   K.pick('pf.rxtg', x, yy, w, 16, Object.assign(C.bind('remix.target'), { label: 'ON', opts: ['MASTER'].concat(M.song.tracks.map(t => t.name)), short: v => v ? String(v) : 'MST' })); yy += 19;
   K.slider('pf.rxmix', x, yy, w, 16, Object.assign(C.bind('remix.mix'), { label: 'MIX', lw: 30, vw: 26, min: 0, max: 100, def: 100, col: 'rec' })); yy += 19;
   // CHOPPER's and SPLICER's: the slice, the edit, how chopped
-  K.pick('pf.rxsl', x, yy, w / 2 - 1, 16, Object.assign(C.bind('remix.slice'), { label: 'SL', opts: SLICES, short: v => ['SHR', '1/4', '1/8', '1/16', '1/32'][v], def: 0 }));
-  K.pick('pf.rxed', x + w / 2 + 1, yy, w / 2 - 1, 16, Object.assign(C.bind('remix.edit'), { label: 'ED', opts: M.REMIX_EDITS, short: v => ['RND', '2+4', 'PUSH', 'LAST', 'HREV', '1x2'][v], def: 0 })); yy += 19;
+  // (each its own row, its name whole: side by side, SL and ED read as one word, SLED)
+  K.pick('pf.rxsl', x, yy, w, 16, Object.assign(C.bind('remix.slice'), { label: 'SLICE', opts: SLICES, short: v => ['SHR', '1/4', '1/8', '1/16', '1/32'][v], def: 0 })); yy += 19;
+  K.pick('pf.rxed', x, yy, w, 16, Object.assign(C.bind('remix.edit'), { label: 'EDIT', opts: M.REMIX_EDITS, short: v => ['RND', '2+4', 'PUSH', 'LAST', 'HREV', '1x2'][v], def: 0 })); yy += 19;
   K.slider('pf.rxamt', x, yy, w, 16, Object.assign(C.bind('remix.amount'), { label: 'CHOP', lw: 32, vw: 26, min: 0, max: 100, def: 50, col: 'rec' })); yy += 19;
   if (yy + 16 <= y + h + 4) { K.field('pf.rxseed', x, yy, w - 24, 16, Object.assign(C.bind('remix.seed'), { label: 'SEED', min: 1, max: 999, def: 1 })); K.button('pf.rxdice', x + w - 20, yy, 20, 16, { cmd: 'remix.dice', label: '' }); }
 }

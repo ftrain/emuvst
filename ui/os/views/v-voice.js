@@ -174,7 +174,17 @@ V.vowelSquare = (id, x, y, s, o = {}) => {
   const px = v => x + 4 + v / 127 * (s - 8), py = v => y + s - 4 - v / 127 * (s - 8);
   G.well(x, y, s, s, 'well');
   for (let i = 1; i < 4; ++i) { G.fill(x + i * s / 4, y + 2, 1, s - 4, 'wellLine2'); G.fill(x + 2, y + i * s / 4, s - 4, 1, 'wellLine2'); }
-  for (const v of V.VOWEL_SQUARE) { G.fill(px(v.x) - 1, py(v.y) - 1, 3, 3, 'wellText'); K.label(id + '.v' + v.k, px(v.x) + 4, py(v.y), 24, v.k, 'wellText', 'small'); }
+  // each vowel's name right of its dot; where that would cover a name already drawn (IH and E, close in a small
+  // square), left of it, then above, then below
+  const placed = [], clash = (r) => placed.some(q => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h);
+  for (const v of V.VOWEL_SQUARE) {
+    const dx = px(v.x), dy = py(v.y), tw = G.tw(v.k, 'small'), dot = { x: dx - 1, y: dy - 1, w: 3, h: 3 };
+    G.fill(dot.x, dot.y, 3, 3, 'wellText'); placed.push(dot);
+    const tries = [[dx + 4, dy], [dx - 4 - tw, dy], [dx - tw / 2, dy - 8], [dx - tw / 2, dy + 8]];
+    const at = tries.find(([lx, ly]) => !clash({ x: lx, y: ly - 3, w: tw, h: 6 })) || tries[0];
+    placed.push({ x: at[0], y: at[1] - 3, w: tw, h: 6 });
+    K.label(id + '.v' + v.k, at[0], at[1], tw + 2, v.k, 'wellText', 'small');
+  }
   const m = isPath(op.morph) && op.morph.stages.length ? op.morph : null;
   if (m) {
     let ax = px(m.from && typeof m.from === 'object' ? m.from.x : op.pos || 0), ay = py(m.from && typeof m.from === 'object' ? m.from.y : op.posY || 0);

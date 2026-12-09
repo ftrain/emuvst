@@ -348,7 +348,8 @@ function strip(t, i, x, y, w, h) {
   stage('mx.st.lev' + i, x + 1, yy, w - 2, 'LEVEL'); yy += CAP;
   // the pan and, beside it, WIDTH (3.1: from the middle, 100 as it is; 0 mono, 200 wider)
   { const hw = Math.floor((bw0 - V.BAR_GAP) / 2) - 2; // (W the wider: "W 200")
-    V.perfCell(i, 'PAN', bx, yy, hw, BAR, { idp: 'mx', label: 'PAN', col: 'g3' });
+    // (no room for a label and a number: the pan says itself, L10, C, R10)
+    V.perfCell(i, 'PAN', bx, yy, hw, BAR, { idp: 'mx', label: '', fmt: K.pan, col: 'g3' });
     K.slider('mx.w' + i, bx + hw + V.BAR_GAP, yy - 1, bw0 - hw - V.BAR_GAP, BAR + 2, Object.assign(C.bind('track.width', { t: i }), { label: 'W', inside: true, col: 'g3', min: -100, max: 100,
       get: () => (t.width == null ? 100 : t.width) - 100, set: v => C.exec('track.width', { t: i, value: v + 100 }), fmt: v => String(Math.round(v + 100)) }));
     yy += ROW; }
