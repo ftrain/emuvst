@@ -122,6 +122,7 @@ const music = async (b, n, loop) => {
 // box n on the air from `now` (the screen's clock in ms)
 const show = async (n, loop, now) => {
   const st = B.st(), b = B.boxes()[n]; if (!b) return;
+  grabFor = n; grabAt = -40; // (its tile's picture taken once its wipe in is done)
   st.prev = st.at; st.at = n; st.loop = loop; st.t0 = now; st.until = now + K.clamp(b.secs | 0, B.SECS[0], B.SECS[1]) * 1000;
   B.crawl = b.crawl ? { text: b.crawl.toUpperCase().slice(0, 255), speed: 32, bg: 0x018, fg: 0xFF0 } : null;
   log(B.clock(B.wall()) + ' BOX ' + (n + 1) + (b.music ? ' · ' + b.music : ''));
