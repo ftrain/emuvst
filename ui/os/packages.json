@@ -136,7 +136,8 @@
     "sound.js",
     "voice.js",
     "table.js",
-    "driver.js"
+    "driver.js",
+    "notes.js"
    ]
   },
   {
