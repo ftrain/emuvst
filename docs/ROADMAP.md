@@ -754,6 +754,11 @@ PLASMA, TUNNEL, STARS, NOISE and CUBE; WIPES' TRY; CABLE rebuilt as BLOCKS. Not 
 other sources' own settings (CYCLE, WORDS's SCROLL, CLIP, the line art), a draggable envelope curve, a hyperspace jump
 on a note, BARS's test-card tone, the clip library (ask Paul first), and BLOCKS's music by bars or by the song's length.*
 
+*Done (2026-12-09, spec 43.16): the rest. The clip LIBRARY (seventeen Prelinger loops, each with its page, title,
+year, licence and a note Paul can change); CYCLE, WORDS, CLIP and the five line-art sources with their own settings
+and presets; STARS' JUMP on a note; BARS' TONE (only while stopped); the envelope's handles dragged; BLOCKS by
+seconds, bars or the song's length; WIDE at 384 x 216 (STUTTER given up for its memory).*
+
 **Faults first (stability), in this order:**
 1. CUES "don't seem to do anything": a cue made on CUES must visibly cut or wipe on the picture at its bar, from
    play and from the bar it starts at. A test plays one.

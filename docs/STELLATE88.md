@@ -5541,6 +5541,64 @@ and a song made and loaded for each slot, stopped and started: the music came an
   band song each time its box comes, no undo steps, the log short; a box's wipe half way at half a second; its crawl
   on the picture; music passed over; your song back.
 
+### 43.16 VSE-88, the rest: the clip library, every source a page, WIDE (2026-12-09, as built)
+
+Paul: "Just use Prelinger stuff and do all of the rest. Don't worry about licenses it's archive.org keep track of
+sources and let me add a note per clip about what it is add url and info there."
+
+**LIBRARY** (a VID view of its own). Seventeen loops cut from the Prelinger Archives on archive.org by
+`tools/make_clips.mjs` from `tools/clips.json` (each film's item, file, the second its loop starts, title, year,
+licence, a note): Market Street 1906, Design for Dreaming (a dancer, a city at night), How a Watch Works (the balance
+wheel, the gears), Century 21 Calling (the push-button phone), Duck and Cover (Bert the Turtle), a TV commercial, the
+1955 Chevrolet and the Corvair (the open road, a splash), Private Life of a Cat, In My Merry Oldsmobile (the
+bouncing-ball sing-along), Out of This World (the Devil's bread), To New Horizons (GM's Futurama), San Francisco 1955
+(the Golden Gate, a drive; CC BY-SA, the rest public domain). ffmpeg reads only each loop's few seconds over HTTP.
+- Each is 64 frames at 12 a second, 160 x 100, in one PNG of 255 colours, the frames in an 8 x 8 grid
+  (`ui/clips/<id>.png`, 8.4 MB in all); `ui/clips/index.json` lists them with their page on archive.org.
+- The view: a tile each (the picked one playing its loop), its name and year, title and licence, its NOTE and URL
+  (Paul's to change; kept on the machine, `s88.vse.clipnotes`), a slot, FRAMES (MOST: what fits; or 8, 16, 32, 64,
+  taken evenly across the loop so it keeps its length) and PUT IN. A frame is 62.5 KB in the clip memory's 4 MB, so
+  one whole film fills it; two of 32 frames fit.
+- A clip in the song now carries a NAME, NOTE, URL and where it came from (`info`); CLIPS shows the picked slot's,
+  each changeable (undoable).
+
+**Every source a page.** CYCLE, WORDS, CLIP and the line art have their settings now (43.15 gave the first six theirs),
+each 0 its own so every song draws as it did:
+- CYCLE: RINGS, SHAPE (RINGS, SPIRAL, DIAMOND, SQUARE, WAVES), PALETTE, DRIFT (the centre wandering), BANDS (the
+  colours in hard steps).
+- WORDS: MOTION (BOB, STILL, ROLL UP, CRAWL LEFT, ZOOM, SHAKE), SIZE, TYPE (the letters typed in, then a rest and
+  again), COLOUR, PLACE (MIDDLE, TOP, BOTTOM, measured from the letters drawn).
+- CLIP: MIRROR (SIDES, UPSIDE, FOUR), TINT (SEPIA, MONO, GREEN, BLUE, AMBER), NEGATIVE (black kept, so it still
+  keys), DUST (specks, and scratches that stay a few frames), WEAVE (the frame jumping in the gate). Applied to the
+  frame as the chip copies it (`clipLook`).
+- GRID (ROWS, COLUMNS, SUN, HORIZON), SWOOP (RIBBONS, HEIGHT, WAVES, THICKNESS), GLOBE (SIZE, TILT, LINES, GLOW),
+  FLARE (RAYS, STREAK, GHOSTS, PATH), LASER (BEAMS, SWEEP, SECOND FAN, GLOW); each a COLOUR, the chip's wheel of
+  twelve by name (RED, PINK, MAGENTA, VIOLET, BLUE, SKY, TEAL, JADE, GREEN, LIME, YELLOW, ORANGE).
+- STARS' JUMP: each note throws it into hyperspace (the streaks long, the stars fast), easing off over 24 frames (the
+  frames since the note go to the generator in the eighth setting, which the screen never sets).
+- BARS' TONE: the test card's 1 kHz, soft, only while the song is stopped and VID is up (or BLOCKS on the air), as a
+  station before it signs on. PLAY stops it, so it is never over music; it is the browser's own oscillator, not the
+  engine's.
+- Four presets each (OLD REEL, KALEIDOSCOPE, X-RAY, CREDITS, TELETYPE, LOWER THIRD, HYPNO SPIRAL, SUNSET DRIVE, THE
+  NEWS, STADIUM ...).
+- The envelope drawn on SOURCE has handles: the peak (ATTACK, sideways), the knee (DECAY sideways, SUSTAIN up and
+  down), the end (RELEASE). The frames a pixel are fixed as the drag starts, so the curve does not run from the hand.
+
+**BLOCKS' lengths.** A box is on for its SECONDS, its BARS at the tempo of the music it plays, or its SONG's own length
+(at most twenty minutes; with SILENCE, its seconds). The time is set once its music has started.
+
+**WIDE.** SETUP's PICTURE: 320 x 200, or WIDE at 384 x 216 (16:9). The chip's size is set as it starts (`vse_size`);
+W, H and PIXELS are the size in force, and the frames are laid out for the larger, on the heap (a chip holds seven).
+WIDE takes the master's second buffer, so STUTTER is off there: 518,560 bytes of the 524,288 of video RAM. Clips stay
+320 x 200 in the clip memory and are filled to the picture as they are copied; the karaoke lines, their bars and the
+crawl sit at its foot. The VID page draws WIDE in the same width; FULL SCREEN fills with it.
+
+Tests: the library (every film with its page, title, year, licence, note and file; a note kept; a film into a slot
+with its note and info; 32 frames where 64 do not fit); every source with settings and presets, eight settings by
+name changing the picture and back; JUMP on a note; the tone's rules; the envelope's handles dragged; BLOCKS'
+lengths; WIDE in the chip (every source drawn, a clip filled, the crawl at the foot, within the video RAM, back with
+every golden as it was) and on the screen.
+
 ## 44. The AUDIO track and the hard-disk recorder (2026-12-08, roadmap 14.5)
 
 Roadmap 14.5 (Paul, 2026-12-07: "talked through before; decided"). A fifth kind of track beside POLY, MONO, ARP and
