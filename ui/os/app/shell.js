@@ -11,7 +11,7 @@ const Doc = window.S88Doc;
 const O = window.S88Ops;
 const E = window.S88Edits;
 const X = window.S88Transport;
-const A = window.S88App;
+const A = window.S88App, U = A.U;
 const ROW1 = 31, ROW2 = 58;
 const chart = () => A.chart();
 const playingNow = () => chart().state !== 'STOPPED';
@@ -112,6 +112,19 @@ C.defs('global', [
   { id: 'track.move', args: { from: 'int', to: 'int' }, label: 'MOVE TRACK', icon: 'hand', tip: 'Reorder the tracks', when: (c, a) => a.from !== a.to && !!c.s.tracks[a.from] && !!c.s.tracks[a.to],
     gen: (c, r) => c.s.tracks.length > 1 ? { from: Math.floor(r() * c.s.tracks.length), to: Math.floor(r() * c.s.tracks.length) } : null, run: (c, a) => { A.moveTrack(a.from, a.to); } },
   { id: 'keys.modwheel', args: { value: 'num' }, label: 'MOD WHEEL', noIcon: 'a wheel', tip: 'Mod wheel, a source in the mod matrix', gen: (c, r) => ({ value: r() }), run: (c, a) => { M.modWheel = Host.clamp(a.value, 0, 1); } },
+  { id: 'file.new', args: {}, label: 'NEW SONG…', icon: 'newdoc', tip: 'Start a song: the EMPTY SONG disk, first in the disk box', gen: () => ({}), run: () => { Host.go('files'); U.files.tab = 1; } },
+  { id: 'file.open', args: {}, label: 'OPEN…', icon: 'open', tip: 'Open a song you saved, or a demo', gen: () => ({}), run: () => { Host.go('files'); U.files.tab = 1; } },
+  { id: 'keys.octDown', args: {}, label: 'OCTAVE DOWN', icon: 'left', keys: ['z'], tip: 'Keyboard down an octave', gen: () => ({}), run: () => { U.oct = Math.max(-3, U.oct - 1); } },
+  { id: 'keys.octUp', args: {}, label: 'OCTAVE UP', icon: 'right', keys: ['x'], tip: 'Keyboard up an octave', gen: () => ({}), run: () => { U.oct = Math.min(3, U.oct + 1); } },
+  { id: 'keys.note', args: { key: 'str?', n: 'int', on: 'bool?', tap: 'bool?' }, label: 'PLAY A NOTE', icon: 'piano', keys: QW.split(''), keyArgs: (c, key) => ({ n: 60 + U.oct * 12 + QW.indexOf(key), on: true, key }), tip: 'Play notes on the selected track', gen: (c, r) => ({ n: 48 + Math.floor(r() * 24), tap: true }),
+    run: (c, a) => { if (M.start) M.start(); if (a.on || a.tap) { M.liveNoteOn(c.t, a.n, 100); U.sample.last = a.n; } if (a.tap || a.on === false) M.liveNoteOff(c.t, a.n); if (a.key && a.on) U.keys.typed[a.key] = a.n; } },
+  { id: 'keys.play', args: { n: 'int', on: 'bool?', tap: 'bool?', vel: 'int?' }, label: 'PLAY A KEY', icon: 'piano', tip: 'Play the note. Lower on the key is louder', gen: (c, r) => ({ n: 36 + Math.floor(r() * 48), vel: 100, tap: true }),
+    run: (c, a) => { if (M.start) M.start(); if (a.on || a.tap) { M.liveNoteOn(c.t, a.n, a.vel || 100); U.sample.last = a.n; } if (a.tap || a.on === false) M.liveNoteOff(c.t, a.n); } },
+  // presets, by where you are (A.presetPicker): only what fits
+  { id: 'preset.load', args: { for: 'str', name: 'str', pad: 'int?', slot: 'int?', t: 'int?' }, label: (c, a) => a.name || 'A PRESET', icon: 'star', when: (c, a) => !!A.presetPicker(a).items.find(i => i.name === a.name) && (a.for !== 'pad' || (M.song.tracks[a.t != null ? a.t : U.track] || {}).mode === 3), // (a drum sound goes on a pad: a drum track's)
+    tip: (c, a) => { const pk = A.presetPicker(a), it = pk.items.find(i => i.name === a.name); return it && it.rec && it.rec.about ? it.rec.about : it ? 'Load ' + it.name + (it.cat ? ' (' + it.cat + ')' : '') + ' into ' + ({ kit: 'the kit', pad: 'pad ' + ((a.pad != null ? a.pad : U.pad) + 1), patch: 'the sound', insert: 'insert slot ' + ((a.slot || 0) + 1), fx: 'effect slot ' + 'ABC'[a.slot || 0], mangles: 'the mangles', grooves: 'the pattern' })[pk.for] : 'Load a preset'; }, // a preset with a note (its about: spec 37.1) says that instead
+    gen: (c, r) => { const fors = (c.drum ? ['kit', 'pad'] : ['patch']).concat(['insert', 'fx', 'mangles', 'grooves']), f = fors[Math.floor(r() * fors.length)], cx = { for: f, slot: f === 'fx' ? Math.floor(r() * 3) : 0, pad: f === 'pad' ? Math.floor(r() * 8) : undefined }, it = A.presetPicker(cx).items; return it.length ? Object.assign(cx, { name: it[Math.floor(r() * it.length)].name }) : null; },
+    run: (c, a) => { const it = A.presetPicker(a).items.find(i => i.name === a.name); if (!it) return []; Host.say('Loaded ' + it.name); return A.presetOps(a, it.rec); } },
 ]);
 A.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }, { sep: true }, { cmd: 'view.lores', args: { on: 1 } }, { cmd: 'machine.expanded' }, { cmd: 'setup.boot' }];
 A.addTrackItems = () => {

@@ -160,6 +160,35 @@ A.moveTrack = (from, to) => { if (Doc.dispatch(E.moveTrack(M.song, from, to), { 
 // presetPicker(context) -> {kind, title, items: [{name, cat, src, rec}]}: only what fits. context: {for: 'kit' | 'pad' |
 // 'patch' | 'insert' | 'fx' | 'mangles' | 'grooves', t, slot, pad}; omitted, it is the selected track's sound (a kit
 // on a drum track, the pad's sound with a pad chosen, the patch otherwise). Load with the command preset.load.
+// the ops that load a preset: what (a presetPicker item's rec), into where (the same context)
+A.presetOps = (cx, rec) => {
+  const s = M.song, t = cx.t != null ? cx.t : A.U.track, tr = s.tracks[t], P = ['tracks', t], ops = [];
+  const want = cx.for || (tr.mode === 3 ? (cx.pad != null ? 'pad' : 'kit') : 'patch');
+  if (want === 'kit') {
+    const kit = rec.kit ? rec.kit.map((p, k) => M.patch(Object.assign({ note: 36 + k }, A.clone(p)))) : A.INIT.kit();
+    while (kit.length < 8) kit.push(Object.assign(D.initPatch(), { name: 'PAD ' + (kit.length + 1), note: 36 + kit.length }));
+    if (tr.mode !== 3) ops.push(O.set(P.concat('mode'), 3));
+    ops.push(O.set(P.concat('kit'), kit.slice(0, 8)));
+  } else if (want === 'pad') { const pad = cx.pad != null ? cx.pad : A.U.pad; ops.push(O.set(P.concat('kit', pad), Object.assign(L.patchFrom(rec), { note: 36 + pad }))); }
+  else if (want === 'patch') ops.push(O.set(P.concat('patch'), L.patchFrom(rec)));
+  else if (want === 'insert') ops.push(...A.insertOps(t, list => { const l = list.slice(); l[cx.slot || 0] = Object.assign({ on: 1 }, A.clone(rec.insert)); return l; }));
+  else if (want === 'fx') { const k = cx.slot || 0; ops.push(...A.fxSlotOps(s, k, Object.assign({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0, div: 0, feed: (s.fx[k] || {}).feed || 0 }, A.clone(rec.slot)))); }
+  else if (want === 'mangles') { // onto the pattern, or an operator's MANGLE tab (cx.op: as many as it holds)
+    if (cx.op != null && A.soundPath) ops.push(O.set(A.soundPath(window.S88C.ctx()).concat('ops', cx.op, 'mangles'), A.clone(rec.mangles || []).slice(0, M.MAX_OP_MANGLES || 2)));
+    else ops.push(O.set(P.concat('patterns', tr.cur, 'mangles'), A.clone(rec.mangles || []))); }
+  else if (want === 'grooves') {
+    const p = tr.cur; ops.push(...E.replacePattern(s, t, p, A.clone(rec.pattern)));
+    // a groove that has its tempo and feel (the factory's): the song takes them with it, its swing and what it swings
+    // (BLUES's 8ths, HIP HOP's 16ths: the composer's feel, docs/STELLATE88.md 28)
+    const feel = rec.feel && L.band && L.band().feelOf ? L.band().feelOf(rec.feel) : null;
+    if (rec.bpm >= 20 && rec.bpm <= 300 && rec.bpm !== s.bpm) ops.push(O.set(['bpm'], rec.bpm));
+    if (rec.swing >= 50 && rec.swing <= 75 && rec.swing !== s.swing) ops.push(O.set(['swing'], rec.swing));
+    const div = feel ? feel.div : rec.swing > 50 ? 16 : null;
+    if (div && div !== s.swingDiv) ops.push(O.set(['swingDiv'], div));
+  }
+  return ops;
+};
+
 A.presetPicker = (cx = {}) => {
   const t = cx.t != null ? cx.t : U.track, tr = M.song.tracks[t], drum = tr.mode === 3;
   const want = cx.for || (drum ? (cx.pad != null ? 'pad' : 'kit') : 'patch');
