@@ -887,6 +887,18 @@ Paul: "Maybe smart mix needs to go back how it was. I think I preferred that." "
   in `smartMixOpts`), a sound's known loudness from its preset's own note (each factory sound carries its level,
   measured once offline, as a manual's table would), and the arrangement (fewer parts: each a little louder).
 - Done: the model alone within 2 LU on the band's demo songs, as fast as now or faster, with a test.
+- *Made (2026-12-09): the card's rules, checked. Each role's place (Mix.h ROLE_TARGET_DB: drums, then the voice 1 dB
+  under, bass 2, lead 2.5, keys 4.5, pads 5.5), the genre's lean (B.smartMixOpts) and each factory sound's known
+  loudness (SmartMixPresets.h, by name and fingerprint) were already there. New: **the arrangement**: with fewer than
+  six parts the keys, pads and the rest come forward half a dB a part, at most 1.5 (a quartet's piano or guitar +1;
+  opts.arrangement 0 turns it off). **The WAH** reckoned from the part's own spectrum (its band-pass where the pedal
+  sits, moved by the level in ENV UP/DOWN) instead of a flat -4 dB (it is +3 to -7 by where it sits): AFROBEAT's
+  GUITAR from 3.1 LU off to 0.6. The test (s88smartmix model, in ctest): the model alone, its ops applied and the
+  band's four songs rendered: 12 of 16 tracks within 1.5 LU of where it said, 14 within 2, the worst 2.4. Not yet:
+  ACID HOUSE's SINGER 2.4 (its COMPRESSOR reckoned harder than it is on that voice; the same settings on CHANT BEAT's
+  CANTOR land 0.3), the GRAND PIANO's chords 1.5 to 2 and BOSSA's FLUTE 2.1 (the model under on them). Across all
+  fifteen demo songs the model alone: 55 of 76 within 1.5 (CHANNEL 88's HITS, ANNOUNCER and WEATHER, FIFTY HERTZ's
+  BASS and TRANCE GATE's RISER are the far ones, next to reckon better).*
 
 ## Voices you design, the cube singer, and DESIGN (Paul, 2026-12-09)
 

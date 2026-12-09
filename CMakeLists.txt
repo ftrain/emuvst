@@ -356,6 +356,7 @@ target_link_libraries(s88smartmix PRIVATE s88_engine)
 target_compile_definitions(s88smartmix PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88smartmix COMMAND s88smartmix WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 add_test(NAME s88smartmix_outcome COMMAND s88smartmix outcome WORKING_DIRECTORY ${CMAKE_BINARY_DIR}) # (its ops applied and rendered)
+add_test(NAME s88smartmix_model COMMAND s88smartmix model WORKING_DIRECTORY ${CMAKE_BINARY_DIR}) # (the model alone, as the screen asks: the band's songs)
 
 # SMART MIX's EQ and dynamics (17.3): the spectra against renders, idempotent, the low end's owners, the genres, restraint
 add_executable(s88smarteq tests/s88smarteq.cpp)

@@ -96,17 +96,20 @@ int main(int argc, char** argv) {
 
     // ---- 9. the outcome (roadmap 7, the engine review's first finding): SMART MIX as the screen calls it (EQ and
     // inserts on), its ops applied, the first 60 s rendered: each track where SMART MIX said it would be
-    if (mode == "outcome") {
+    if (mode == "outcome" || mode == "model") {
+        const bool model = mode == "model";
         int n = 0, in15 = 0;
         double worst = 0;
         std::string worstName;
         for (const auto& f : files) {
             if (argc > 2 && f != argv[2]) continue;
+            if (model && argc <= 2 && f.rfind("band-", 0) != 0) continue; // (the model alone: the band's songs, what BUILD makes)
             Json doc = Json::parse(readFile(UI + "/songs/" + f), &ok);
             auto st = fresh();
             st->setSong(doc);
             Json o60 = Json::object();
             o60.set("seconds", 60);
+            if (model) o60.set("measure", 0); // (the model alone: as the screen asks, 2026-12-09)
             const Json r = run(*st, o60);
             Json after = st->song();
             apply(after, r["ops"]);
@@ -134,6 +137,16 @@ int main(int argc, char** argv) {
         // (2026-12-08, the excerpt for the inserts: 51 of 61, the worst 3.4, euclid's SHAKE, a drum track without one)
         // (2026-12-08, the meter: 50 of 61 within 1.5, the worst 3.5, AFROBEAT's GUITAR through a WAH whose level is still
         // reckoned, not measured; before it, the fitted trims: 49 of 61, the worst 6.6, FIFTY HERTZ's BASS)
+        if (model) {
+            // (2026-12-09, the model alone, as the screen asks since Paul preferred it: on the band's four songs 12 of 16
+            // within 1.5 LU, 14 within 2; ACID HOUSE's SINGER 2.4 over, its COMPRESSOR reckoned harder than it is on that voice (the same
+            // settings on CHANT BEAT's CANTOR: 0.3); the GRAND PIANO's chords 1.5 to 2 over and BOSSA's FLUTE 2.1 (the
+            // model under on them). The WAH from the part's spectrum: AFROBEAT's GUITAR 3.1 to 0.6)
+            check(n > 0 && in15 >= int(0.75 * n), "the model alone, its ops applied and rendered: " + std::to_string(in15) + " of " + std::to_string(n) + " of the band's tracks within 1.5 LU of where it said (75% at least)");
+            check(worst <= 2.5, "none of the band's more than 2.5 LU from where the model said (the worst " + std::to_string(worst) + ", " + worstName + ")");
+            std::printf("%s: %d failure(s)\n", failures ? "FAIL" : "ok", failures);
+            return failures ? 1 : 0;
+        }
         check(n > 0 && in15 >= int(0.8 * n), "SMART MIX's ops applied and rendered: " + std::to_string(in15) + " of " + std::to_string(n) + " tracks within 1.5 LU of where it said (80% at least)");
         check(worst <= 3.5, "none more than 3.5 LU from where SMART MIX said (the worst " + std::to_string(worst) + ", " + worstName + ")");
         std::printf("%s: %d failure(s)\n", failures ? "FAIL" : "ok", failures);

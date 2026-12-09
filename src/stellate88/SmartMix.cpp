@@ -938,6 +938,35 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                 // +1.9 dB at MIX 100 (the 0.72 of each side against the two of them)
                 const double g = 1 + mix * (fromDb10(c.doublerDb) - 1);
                 for (float& x : te.bins) x = float(x * g);
+            } else if (in.type == INS_WAH && !meter()) {
+                // (FxPack.cpp wah) a resonant band-pass (x 2.2) and a quarter of its low-pass, centred at 250 x 12^POS Hz: what
+                // it passes is where the pedal sits against the part's spectrum (heel on a low part: louder; toe: quieter).
+                // ENV UP/DOWN move POS by RANGE with the part's level (its peak, -45 to -5 dBFS). The model alone only: with the
+                // meter the excerpt hears the WAH, and a correction from 20 s carries only for a level that does not move with them
+                const int mode = std::clamp(int(in.p[0] / 100 * 3), 0, 2);
+                const double pos0 = std::clamp(in.p[1], 0.f, 100.f) / 100, range = std::clamp(in.p[2], 0.f, 100.f) / 100, q = 1.5 + 9 * std::clamp(in.p[3], 0.f, 100.f) / 100;
+                auto gainAt = [&](double e01) {
+                    const double pos = std::clamp(mode == 1 ? pos0 + range * e01 : mode == 2 ? pos0 - range * e01 : pos0, 0.0, 1.0), fc = 250 * s88m::pow(12.0, pos);
+                    double a2 = 0, w = 0;
+                    for (int b = 0; b < NB; ++b) {
+                        if (te.spec.k[b] <= 0) continue;
+                        double m = 0;
+                        for (int i = 0; i < 4; ++i) {
+                            const double x = bandLo(b) * s88m::pow(2.0, (i + 0.5) / 4) / fc, d = (1 - x * x) * (1 - x * x) + x * x / (q * q);
+                            m += (2.2 * 2.2 * (x * x / (q * q)) + 0.25 * 0.25) / d / 4; // (the band-pass normalised to 1 at its peak, the low-pass beside it)
+                        }
+                        a2 += te.spec.k[b] * m; w += te.spec.k[b];
+                    }
+                    return w > 0 ? a2 / w : fromDb10(-4);
+                };
+                double gq[11];
+                for (int i = 0; i <= 10; ++i) gq[i] = mode ? gainAt(i / 10.0) : (i ? gq[0] : gainAt(0));
+                for (float& x : te.bins) {
+                    if (x <= 0) continue;
+                    const double e01 = std::clamp((db10(x * toMs) + 0.5 * crestDb + 45) / 40, 0.0, 1.0), xi = e01 * 10;
+                    const int i0 = std::min(9, int(xi));
+                    x = float(x * wetDry(gq[i0] + (gq[i0 + 1] - gq[i0]) * (xi - i0)));
+                }
             } else if (in.type >= INS_HARMONIZER) { // ---- the effects pack (section 37): its level at its MIX (packLevel)
                 const double g = fromDb10(insertLevelDb(in));
                 for (float& x : te.bins) x = float(x * g);
@@ -1248,6 +1277,13 @@ Json smartMix(const Song& s, const Json& doc, const Bank& bank, const Json& opts
         const double dr = prof["drums"].isNumber() ? prof["drums"].num() : 0; // (a number: the drums up; the band's object: its drums' production)
         tgt[ROLE_DRUMS] += dr; perc += dr;
     } else perc = tgt[ROLE_DRUMS];
+    // the arrangement (a 1988 engineer's card, Paul 2026-12-09: "the old one could have gotten smarter"): with fewer parts
+    // nothing masks the supporting ones, so the keys, the pads and the rest come forward, half a dB a part under six, at most
+    // 1.5 (a trio's piano, a quartet's guitar); a full arrangement keeps the table's places. opts.arrangement 0: off
+    int parts = 0;
+    for (int t = 0; t < s.nTracks; ++t) parts += e.tracks[size_t(t)].sounds && !s.tracks[size_t(t)].mute;
+    const double sparse = opts["arrangement"].isNumber() && opts["arrangement"].num() == 0 ? 0 : std::clamp(0.5 * (6 - parts), 0.0, 1.5);
+    for (int r : { ROLE_PAD, ROLE_KEYS, ROLE_OTHER }) tgt[r] += sparse;
     // a drum track named PERC (or a second drum track) takes the PERC target
     int firstDrums = -1;
     for (int t = 0; t < s.nTracks; ++t) if (e.tracks[size_t(t)].role == ROLE_DRUMS && e.tracks[size_t(t)].sounds && s.tracks[size_t(t)].name.find("PERC") == std::string::npos) { firstDrums = t; break; }
