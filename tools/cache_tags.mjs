@@ -1,0 +1,56 @@
+// The screen's cache-busting tags: a file the page loads as 'name.js?4' is fetched past a copy the browser keeps (an
+// AudioWorklet's module above all: a stale worklet.js runs the old code against the new engine). The tag only helps if
+// it changes when the file does. tools/cache-tags.json keeps each tagged file's tag and a hash of the file as it was at
+// that tag; this fails when the file has changed and its tag has not.
+//   node tools/cache_tags.mjs           the check
+//   node tools/cache_tags.mjs --write   record the tags and hashes as they are now (after bumping a tag)
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join, relative } from 'node:path';
+
+const ROOT = new URL('..', import.meta.url).pathname, UI = join(ROOT, 'ui'), LIST = join(ROOT, 'tools/cache-tags.json');
+const SKIP = new Set(['s88engine.js', 'vse88.js', 'stellate.js', 'iconpack.js']); // (built files: they load nothing tagged)
+const files = [];
+(function walk(d) {
+  for (const n of readdirSync(d)) {
+    const p = join(d, n), st = statSync(p);
+    if (st.isDirectory()) { if (n !== 'songs' && n !== 'clips' && n !== 'fonts') walk(p); }
+    else if (/\.(js|html)$/.test(n) && !SKIP.has(n)) files.push(p);
+  }
+})(UI);
+
+// every 'file.ext?tag' a script or page names: the file is ui/'s (the page's own folder)
+const found = new Map(); // file -> { tag, where: [] }
+const RE = /['"`]([A-Za-z0-9_./-]+\.(?:js|mjs|wasm|json|css))\?([A-Za-z0-9._-]+)['"`]/g;
+for (const f of files) {
+  const text = readFileSync(f, 'utf8');
+  for (const m of text.matchAll(RE)) {
+    const file = m[1].replace(/^\.\//, ''), line = text.slice(0, m.index).split('\n').length, where = relative(ROOT, f) + ':' + line;
+    const have = found.get(file);
+    if (have && have.tag !== m[2]) { console.error('cache tags: ' + file + ' is ?' + have.tag + ' at ' + have.where[0] + ' but ?' + m[2] + ' at ' + where); process.exitCode = 1; }
+    if (have) have.where.push(where); else found.set(file, { tag: m[2], where: [where] });
+  }
+}
+const hashOf = file => createHash('sha256').update(readFileSync(join(UI, file))).digest('hex').slice(0, 16);
+const now = {};
+for (const [file, { tag }] of [...found].sort()) {
+  if (!existsSync(join(UI, file))) { console.error('cache tags: ' + file + '?' + tag + ' names no file in ui/'); process.exitCode = 1; continue; }
+  now[file] = { tag, hash: hashOf(file) };
+}
+
+if (process.argv.includes('--write')) {
+  writeFileSync(LIST, JSON.stringify(now, null, 2) + '\n');
+  console.log('cache tags: ' + Object.keys(now).length + ' recorded in tools/cache-tags.json');
+} else {
+  const was = existsSync(LIST) ? JSON.parse(readFileSync(LIST, 'utf8')) : {};
+  let bad = 0;
+  for (const [file, cur] of Object.entries(now)) {
+    const old = was[file], at = found.get(file).where.join(', ');
+    if (!old) { console.error('cache tags: ' + file + '?' + cur.tag + ' (' + at + ') is not recorded: node tools/cache_tags.mjs --write'); bad++; }
+    else if (old.tag !== cur.tag) { console.error('cache tags: ' + file + ' is ?' + cur.tag + ' now, recorded at ?' + old.tag + ': node tools/cache_tags.mjs --write'); bad++; }
+    else if (old.hash !== cur.hash) { console.error('cache tags: ui/' + file + ' changed but is still ?' + cur.tag + ': bump the tag (' + at + '), then node tools/cache_tags.mjs --write'); bad++; }
+  }
+  for (const file of Object.keys(was)) if (!now[file]) { console.error('cache tags: ' + file + ' is recorded but no longer tagged: node tools/cache_tags.mjs --write'); bad++; }
+  if (bad) process.exitCode = 1;
+  else if (!process.exitCode) console.log('cache tags: ' + Object.keys(now).length + ' tagged, each as recorded');
+}

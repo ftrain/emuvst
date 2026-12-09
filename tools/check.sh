@@ -52,6 +52,9 @@ typecheck() { # TypeScript's checker over the JS that tsconfig.json lists (npm i
   if [ ! -x node_modules/.bin/tsc ]; then echo "(no node_modules/.bin/tsc: npm install; the types are skipped)"; return; fi
   node_modules/.bin/tsc -p tsconfig.json 2>&1 | head -20
   [ ${pipestatus[1]} = 0 ] || fail "types (tsc -p tsconfig.json)"
+  node_modules/.bin/tsc -p tsconfig.worklet.json 2>&1 | head -20
+  [ ${pipestatus[1]} = 0 ] || fail "types (tsc -p tsconfig.worklet.json: the AudioWorklet's scope)"
+  node tools/cache_tags.mjs || fail "a file loaded as name.js?N changed and its tag did not (tools/cache_tags.mjs)"
   node tools/tsc_ui.mjs || fail "a new type error in the screen (tsconfig.ui.json, tools/tsc-ui-baseline.txt)"
   node tools/import_icon_pack.mjs --check || fail "ui/os/iconpack.js is not what tools/icons/chunky makes"
 }
@@ -68,7 +71,7 @@ quick)
   has() { echo "$CH" | grep -qE "$1"; }
   echo "changed: $(echo "$CH" | grep -c .) files"
   ENGINE=0; has '^(src/stellate88/|wasm/|tests/[^/]+\.(cpp|h)$|CMakeLists.txt)' && ENGINE=1
-  UI=0;     has '^(ui/|tests/ui/|tsconfig.json|tools/icons/)' && UI=1
+  UI=0;     has '^(ui/|tests/ui/|tsconfig[.a-z]*json|tools/icons/|tools/cache)' && UI=1
   SONGS=0;  has '^(src/stellate88/|ui/presets/|ui/songs/|tools/make_songs|tools/levels.json|tools/genres|ui/os/band)' && SONGS=1
   echo "engine=$ENGINE ui=$UI songs=$SONGS"
   [ $ENGINE = 1 ] && build_all

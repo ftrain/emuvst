@@ -183,5 +183,40 @@ check(r0.ms < secs * 1000 * 0.5, 'fast enough: under half of realtime on one cor
   check(half.vals[0] < 127 && Math.abs(half.vals[1] - 127) < 0.01, '1/2: there after half a bar');
 }
 
+// ---------------------------------------------------------------- ui/worklet.js itself, in an AudioWorklet's scope
+// (the file the browser runs: its messages, its blocks, its own timing for MEMORY's CPU; with the page's clock and
+// without one, as Safari's worklet has none)
+for (const clock of [true, false]) {
+  const sent = [];
+  let Proc = null;
+  class AudioWorkletProcessor { constructor() { this.port = { onmessage: null, postMessage: m => sent.push(m) }; } }
+  const scope = { AudioWorkletProcessor, registerProcessor: (name, cls) => { if (name === 's88') Proc = cls; }, sampleRate: sr, currentTime: 0, S88Engine };
+  if (clock) scope.performance = { now: () => performance.now() };
+  vm.createContext(scope);
+  vm.runInContext(readFileSync(ui('worklet.js'), 'utf8'), scope, { filename: 'worklet.js' });
+  check(!!Proc, `worklet.js registers its processor (${clock ? 'with' : 'without'} a clock)`);
+  if (!Proc) continue;
+  const p = new Proc({ processorOptions: { wasm: wasmBinary } });
+  const answer = async id => { for (let i = 0; i < 200; ++i) { const r = sent.find(m => m.type === 'result' && m.id === id); if (r) return JSON.parse(r.json); await new Promise(res => setTimeout(res, 5)); } return undefined; };
+  // a message before the engine is there waits for it (as the page sends the library at once)
+  p.port.onmessage({ data: { type: 'library', id: 1, json: libJson, bytes: libBytes } });
+  for (let i = 0; i < 400 && !sent.some(m => m.type === 'ready'); ++i) await new Promise(res => setTimeout(res, 5));
+  check(sent.some(m => m.type === 'ready' && m.sampleRate === sr), 'it says ready at the rate');
+  check((await answer(1)) === true, 'the library loads through it');
+  p.port.onmessage({ data: { type: 'call', id: 2, cmd: 'setSong', args: [demo] } });
+  p.port.onmessage({ data: { type: 'call', id: 3, cmd: 'play', args: [] } });
+  const out = [[new Float32Array(128), new Float32Array(128)]];
+  let peak = 0;
+  for (let b = 0; b < Math.ceil(sr / 128); ++b) { p.process([[]], out); for (const v of out[0][0]) peak = Math.max(peak, Math.abs(v)); }
+  const statuses = sent.filter(m => m.type === 'status');
+  check(peak > 0.01 && statuses.length >= 25, `a second of the demo through it: peak ${peak.toFixed(3)}, ${statuses.length} statuses`);
+  p.port.onmessage({ data: { type: 'call', id: 4, cmd: 'cpu', args: [] } });
+  const cpu = await answer(4);
+  check(cpu && cpu.worklet && cpu.worklet.blocks === Math.ceil(sr / 128) && cpu.block === 128 && cpu.heap > 0 && cpu.clock === (clock ? 'performance.now' : 'Date.now (1 ms)'),
+    `the cpu call carries the worklet's own timing (${cpu && cpu.worklet ? cpu.worklet.blocks + ' blocks, ' + cpu.worklet.ms.toFixed(1) + ' ms, ' + cpu.clock : 'none'})`);
+  p.port.onmessage({ data: { type: 'call', id: 5, cmd: 'noSuchCommand', args: [] } });
+  check((await answer(5)) !== undefined, 'a call it cannot answer still answers');
+}
+
 console.log(failures ? 'WASM TEST FAILED' : 'WASM TEST PASSED');
 process.exit(failures ? 1 : 0);

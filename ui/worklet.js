@@ -12,16 +12,21 @@
 // MEMORY's CPU (src/stellate88/Prof.h): the engine times each part of a block by the page's clock, __s88now: the real
 // performance.now where this scope has one, else Date.now (a millisecond clock: true on average over a second of blocks)
 const realClock = typeof globalThis.performance !== 'undefined' && typeof globalThis.performance.now === 'function';
-globalThis.__s88now = realClock ? () => globalThis.performance.now() : Date.now;
+const perf = globalThis.performance;
+globalThis.__s88now = perf && typeof perf.now === 'function' ? () => perf.now() : Date.now;
 const CLOCK = realClock ? 'performance.now' : 'Date.now (1 ms)';
 if (typeof globalThis.performance === 'undefined') globalThis.performance = /** @type {any} */ ({ now: () => (typeof currentTime === 'number' ? currentTime : 0) * 1000 });
 class S88Processor extends AudioWorkletProcessor {
+  /** @param {{ processorOptions: { wasm: ArrayBuffer } }} options */
   constructor(options) {
     super();
+    /** @type {S88EngineModule | null} */
     this.m = null;
+    /** @type {any[]} */
     this.waiting = [];
     this.frames = 0;
     this.ticks = 0;
+    /** @type {WorkletTiming} */
     this.js = { ms: 0, peak: 0, late: 0, blocks: 0 }; // (the whole process(): the engine, the copies, the status; since the last cpu call)
     this.port.onmessage = e => (this.m ? this.handle(e.data) : this.waiting.push(e.data));
     globalThis.S88Engine({ wasmBinary: options.processorOptions.wasm, print() {}, printErr() {} }).then(m => {
@@ -33,19 +38,21 @@ class S88Processor extends AudioWorkletProcessor {
     }, err => this.port.postMessage({ type: 'error', message: String(err) }));
   }
 
+  /** a string in the engine's memory (the caller frees it) @param {string} s */
   str(s) {
-    const m = this.m, n = m.lengthBytesUTF8(s) + 1, p = m._malloc(n);
+    const m = /** @type {S88EngineModule} */ (this.m), n = m.lengthBytesUTF8(s) + 1, p = m._malloc(n);
     m.stringToUTF8(s, p, n);
     return p;
   }
 
+  /** a message from the page, once the engine is there @param {any} d */
   handle(d) {
-    const m = this.m;
+    const m = /** @type {S88EngineModule} */ (this.m);
     if (d.type === 'call') {
       // (a call that throws still answers, so the screen's promise for it never hangs: COMPOSE waits on SMART MIX's)
       let json;
       const a = this.str(d.cmd), b = this.str(JSON.stringify(d.args || []));
-      try { json = m.UTF8ToString(m._s88_call(a, b)); } catch (e) { json = JSON.stringify({ error: d.cmd + ': ' + String(e && e.message || e) }); }
+      try { json = m.UTF8ToString(m._s88_call(a, b)); } catch (e) { json = JSON.stringify({ error: d.cmd + ': ' + String(e && /** @type {any} */ (e).message || e) }); }
       m._free(a); m._free(b);
       if (d.cmd === 'cpu') { // (the worklet's own part: its whole process(), the clock, the engine's heap)
         try { const r = JSON.parse(json); r.worklet = this.js; r.clock = CLOCK; r.heap = m.HEAPF32.buffer.byteLength; r.block = 128; json = JSON.stringify(r); } catch (e) { /* the engine's answer as it was */ }
@@ -63,13 +70,14 @@ class S88Processor extends AudioWorkletProcessor {
         const ok = (d.type === 'library' ? m._s88_load_library : m._s88_load_tables)(j, p, bytes.length);
         m._free(j); m._free(p);
         json = ok ? 'true' : 'false';
-      } catch (e) { json = JSON.stringify({ error: d.type + ': ' + String(e && e.message || e) }); }
+      } catch (e) { json = JSON.stringify({ error: d.type + ': ' + String(e && /** @type {any} */ (e).message || e) }); }
       this.port.postMessage({ type: 'result', id: d.id, json });
     } else if (d.type === 'midi') {
       m._s88_midi(0, d.status | 0, d.d1 | 0, d.d2 | 0);
     }
   }
 
+  /** @param {Float32Array[][]} inputs @param {Float32Array[][]} outputs */
   process(inputs, outputs) {
     const m = this.m, out = outputs[0];
     if (!m || !out || !out[0]) return true;

@@ -1,0 +1,6 @@
+{
+  // ui/worklet.js, strict, in the AudioWorklet's own scope: no DOM (its globals are ui/types/worklet.d.ts).
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["es2022"] },
+  "files": ["ui/types/worklet.d.ts", "ui/worklet.js"]
+}

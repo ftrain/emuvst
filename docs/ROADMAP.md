@@ -197,8 +197,21 @@ Breaking changes allowed, so:
   list, C.readsValue), one that asks the page's own state (a selection on the audio page, a picker's list), or one that
   tries the edit to see if it does anything (moveSub). Next: name the next shared ones as they are found, writes for the
   commands that return ops, and the graph (tests/ui/commands.dot) drawn with them.
-  Left, for later: ui/bridge.js into the strict check (the engine's half of S88; S88 is still `any` to the rest of the
-  screen, model.d.ts ready for it).
+  The bridge, the budget, MEMORY and the worklet (2026-12-09): ui/bridge.js, ui/os/budget.js and
+  ui/os/views/v-memory.js in the strict check; the engine's half of S88 in ui/types/bridge.d.ts (merged into S88Model:
+  the calls, the status, the budget and cpu answers, the takes, the files). ui/worklet.js strict in its own scope
+  (tsconfig.worklet.json, no DOM; the scope and the emscripten module declared in ui/types/worklet.d.ts, as TypeScript
+  ships none), and tests/wasm.test.mjs now runs the file itself in a made-up worklet scope (with the page's clock and
+  without: ready, the library, a second of the demo, the cpu call's own timing, an unknown call answered). Found, left
+  as they are: the bridge's old track and scene editors (addTrack, removeTrack, duplicateTrack, moveTrack,
+  captureScene, bake) are called by nothing but tests/bridge.test.mjs (os/doc/edits.js does them, undoable), and on a
+  version 4 song bake(replace) throws (it reads track.mangles and pattern.lane) and captureScene makes a scene without
+  an id: to retire, with the test's part; M.select is defined twice (the second wins, the same call).
+  A file the page loads as 'name.js?N' (worklet.js?5) must change its tag when it changes: tools/cache-tags.json keeps
+  each tag and the file's hash at it, tools/cache_tags.mjs fails when the file changed and the tag did not (in npm run
+  typecheck and check.sh; --write after a bump).
+  Left: S88 is still `any` to the rest of the screen (each page file can take `@type {S88Model}` as budget.js does, now
+  that model.d.ts and bridge.d.ts cover both halves); ui/compute.js (a worker) the same way as the worklet.
 
 ## 7. The engine, reviewed: the chip, the sound and the mix
 
