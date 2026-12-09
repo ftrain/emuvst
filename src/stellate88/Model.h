@@ -575,7 +575,8 @@ int dacFrom(const Json& j, int def); // "PERIOD" | "CLEAN" | "8-BIT" (or a numbe
 // dsp: the DSP-88's revision. B (a song without one: as it always sounded) or C (new songs: the lusher SHIMMER and
 // ENSEMBLE, section 3.1)
 enum { DSP_REV_B = 0, DSP_REV_C = 1 };
-struct MachineSettings { int dac = DAC_PERIOD; int dsp = DSP_REV_B; };
+struct MachineSettings { int dac = DAC_CLEAN; // (CLEAN unless a song asks: Paul, 2026-12-09, "Default to clean chips")
+    int dsp = DSP_REV_B; };
 
 // ---- DSP-88 REMIX: song.remix, what the REMIX button does (Remix.h; names in the JSON, indexes here)
 struct RemixSettings { int mode = 0, length = 2, quant = 2, target = -1, slice = 0, curve = 1, edit = 0; float mix = 100, amount = 50; uint32_t seed = 1; };

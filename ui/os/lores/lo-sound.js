@@ -30,8 +30,8 @@ LO.opts['op.morphAxis'] = a => V.morph.AXES.map((n, i) => n + ' ' + V.morph.axis
 LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { 'op.morph': 'MORPH (op.morphMode) is the toggle here: AUTO is automorph on, OFF off', 'op.face': 'HI-RES\'s TABLE card shows TONE or MORPH; LO-RES lists both, one under the other' });
 const PLIST = { glideMode: () => D.GLIDE_MODES, filter: () => D.FILTERS, panMode: () => M.PANMODES || ['CENTRE'], rate: () => D.DAC_RATES, law: () => D.DAC_LAWS };
 LO.opts['machine.dac'] = () => D.DAC_MODES.slice();
-LO.gets['machine.dac'] = () => Math.max(0, D.DAC_MODES.indexOf((M.song.machine || {}).dac || 'PERIOD'));
-LO.opts['track.dac'] = () => ['SONG: ' + ((M.song.machine || {}).dac || 'PERIOD')].concat(D.DAC_MODES);
+LO.gets['machine.dac'] = () => Math.max(0, D.DAC_MODES.indexOf((M.song.machine || {}).dac || 'CLEAN'));
+LO.opts['track.dac'] = () => ['SONG: ' + ((M.song.machine || {}).dac || 'CLEAN')].concat(D.DAC_MODES);
 LO.gets['track.dac'] = () => Math.max(0, ['SONG'].concat(D.DAC_MODES).indexOf((M.song.tracks[U.track] || {}).dac || 'SONG'));
 LO.opts['song.tuning'] = () => V.tuningOpts(M.song.tuning).map(o => o.label);
 LO.gets['song.tuning'] = () => V.tuningAt(M.song.tuning);

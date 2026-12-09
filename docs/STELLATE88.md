@@ -80,7 +80,7 @@ song = {
   band: { ... },                             // optional: the Stellate composer's source (section 8)
   mix: { gain: 0, monoBass: 1, monoHz: 120, comp: 1, glue: 30, tape: 20,
          limiter: 1, ceiling: -1, bits: 16, dither: 1 },             // MXA-88 (section 12); every field optional (an old `arbiter` is ignored)
-  machine: { expanded: 0, dac: 'PERIOD' },   // the EXPANDED card (section 22); the converter, PERIOD (the ISD-88's own) | CLEAN (section 20)
+  machine: { expanded: 0, dac: 'CLEAN' },    // the EXPANDED card (section 22); the converter, CLEAN (the default) | PERIOD (the ISD-88's own) | 8-BIT (section 20)
   remix: { mode: 'STUTTER', length: '1 BAR', quant: 'BEAT', mix: 100, target: -1, seed: 1,
            slice: 'SHRINK', curve: 'EXP', amount: 50, edit: 'RANDOM' } // the REMIX button (section 12)
 }
@@ -2439,7 +2439,8 @@ filter (each SP-1200 voice was converted at its own 12 bits): **LAW COMPAND** st
 the Emulator II's 8-bit words), fine steps near silence and coarse ones when loud, so an 8-bit tail keeps its detail.
 LAW only does something under 16 bits (the picker dims).
 
-**CLEAN.** `song.machine.dac` PERIOD (default) | CLEAN: CLEAN is a hi-fi output card, the mix as it is (no clock, no
+**CLEAN.** `song.machine.dac` CLEAN (the default since 2026-12-09, Paul: "Default to clean chips"; a song without the
+field plays CLEAN, every golden moved once, SMART EQ's spectra refitted through it) | PERIOD: CLEAN is a hi-fi output card, the mix as it is (no clock, no
 ladder, no filter, no floor, no latency). The voice's BITS, LAW and RATE are its word and stay in either. `machine` is
 the song's machine settings object, where EXPANDED (the voice and ROM budget) goes too. The screen: the VOICE panel's
 DAC group, BITS, RATE, LAW and DAC (PERIOD | CLEAN, the machine's: every track) on the sixth row; the command

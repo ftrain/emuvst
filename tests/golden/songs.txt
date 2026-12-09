@@ -1,17 +1,17 @@
 # every song in ui/songs: 8 bars from the top, SONG mode
 # name<TAB>FNV-1a 64 of the 16-bit output (tests/s88golden.cpp; S88_UPDATE_GOLDEN=1 rewrites)
-acid-jam.json	affa811ead6d7f2e
-band-acid-house.json	d0c3fc4ea6d124e1
-band-afrobeat.json	08c7e54b5282e06a
-band-bossa.json	4d32cf6210c9e710
-band-jazz.json	cc3522c33f461198
-channel-88.json	4d8292ccb3787585
-chant-beat.json	82924b71704b1e6e
-choir.json	460b5cc19e33fe44
-euclid.json	4ac2b7c09d9fe7ec
-fifty-hertz.json	e4c8550b10fbaeb1
-hymn.json	74a467bda96f29e1
+acid-jam.json	65ae4bb92b4494c8
+band-acid-house.json	710832b9315e0edb
+band-afrobeat.json	d07d2d86e5280832
+band-bossa.json	dbb36af6561815ba
+band-jazz.json	f929fd129f36501e
+channel-88.json	89ba24a9d9914602
+chant-beat.json	4852a3613523c939
+choir.json	d0d309aba2e667c2
+euclid.json	66ca5cf0ef574b72
+fifty-hertz.json	d2139d61e2346ec7
+hymn.json	c4d4087d505e74f2
 init.json	25b412286cb3b383
-karaoke-mall.json	74e8995d26591973
-river.json	cff97099116112d2
-trance-gate.json	2d708dd3a1578f80
+karaoke-mall.json	f23b0f8117cce218
+river.json	9be1b363c53e5c8c
+trance-gate.json	63c3553c8fbfcce4

@@ -1277,9 +1277,9 @@ Song songFromJson(const Json& j0) {
         m.dither = inum(mx, "dither", m.dither) ? 1 : 0;
         eqFrom(mx["eq"], m.eq); // the master EQ (section 35; missing: flat)
     }
-    { // the machine: "dac": "PERIOD" | "CLEAN" (or 0 | 1)
+    { // the machine: "dac": "PERIOD" | "CLEAN" (or 0 | 1); missing, CLEAN
         const Json& dj = j["machine"]["dac"];
-        s.machine.dac = dacFrom(dj, DAC_PERIOD);
+        s.machine.dac = dacFrom(dj, DAC_CLEAN); // (missing: CLEAN, the default since 2026-12-09)
         const Json& rj = j["machine"]["dsp"]; // "B" (missing: an older song) | "C"
         s.machine.dsp = rj.isString() ? (rj.str("") == "C" ? DSP_REV_C : DSP_REV_B) : std::clamp(int(rj.integer(DSP_REV_B)), 0, 1);
     }

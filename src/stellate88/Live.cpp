@@ -77,7 +77,7 @@ void Engine::emitLive(int t, int lay, NoteList& list, int fromStage, uint64_t at
     liveCtx(t, c);
     const int n = liveCount(t, lay);
     for (int i = fromStage; i < n; ++i)
-        if (!mangleLive(liveStage(t, lay, i, c), i, c, list, *scratch2, rnd())) break; // a second ARP lets them by
+        if (!mangleLive(liveStage(t, lay, i, c), i, c, list, *scratch2, rnd(t))) break; // a second ARP lets them by
     const double stepSamples = s16() * c.D;
     const uint64_t now = sampleClock + uint64_t(blockPos);
     const bool drum = tr.mode == MODE_DRUMS;
@@ -119,7 +119,7 @@ void Engine::liveInTo(int t, int lay, int note, int vel, uint64_t at) {
     ++L.keysDown;
     for (int i = 0; i < n; ++i) {
         const MangleDef& m = liveStage(t, lay, i, c);
-        if (mangleLive(m, i, c, list, *scratch2, rnd())) continue;
+        if (mangleLive(m, i, c, list, *scratch2, rnd(t))) continue;
         // an ARP: the notes join the held ones and play on its clock
         if (L.arpStage != i || (L.latched && L.keysDown == 1)) { L.nheld = 0; L.latched = false; }
         const bool start = L.nheld == 0;

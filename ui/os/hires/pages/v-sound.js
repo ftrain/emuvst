@@ -443,7 +443,7 @@ function voice(tr, pt, x, y, w, h, drum) {
   if (drum) Fd('choke', g(4, 2), 'choke'); else Fd('age', g(4, 2), 'age');
   Fd('slop', g(5, 0), 'slop');
   Pk('law', g(5, 1), 'law', { opts: D.DAC_LAWS.map(n => ({ label: n, tip: n === 'LINEAR' ? 'Even steps' : 'Fine steps near silence, coarse ones when loud' })), short: v => D.DAC_LAWS[v].slice(0, 4), dim: (pt.bits || 16) >= 16 });
-  { const song = ((M.song.machine || {}).dac) || 'PERIOD';
+  { const song = ((M.song.machine || {}).dac) || 'CLEAN';
     K.pick('v.dac', g(5, 2).x, g(5, 2).y, g(5, 2).w, 18, Object.assign(C.bind('track.dac'), { lw: 50, opts: [{ label: 'SONG: ' + song, tip: 'The song\'s converter (on MIX, the master\'s CHIPS)' }].concat(D.DAC_MODES.map(n => ({ label: n, tip: D.DAC_TIP[n] }))), short: v => v === 0 ? 'SONG' : D.DAC_MODES[v - 1] })); }
 }
  // (LO-RES's SOUND lists the same fields)

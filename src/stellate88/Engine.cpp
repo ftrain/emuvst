@@ -31,6 +31,8 @@ Engine::Engine() : voices(size_t(2 * numTracks * numVoices)), ghosts(size_t(numT
     for (int t = 0; t < numTracks; ++t) { ladders[t] = isd::Ladder::make(t); ladders8[t] = isd::Ladder::make8(t); }
     (void)oscLib(); // (section 31: the library's cycles are made now, not on the first note)
     for (int i = 0; i < numPerformTargets; ++i) { paramOut[i] = 0; paramDirty[i] = false; }
+    // (the first track's stream starts where the engine's one stream did, 0x1234567)
+    for (int t = 0; t < numTracks; ++t) seeds[size_t(t)] = t == 0 ? 0x1234567u : hash32(0x1234567u, uint32_t(t), 0x5EEDu) | 1u;
     for (auto& rt : trk) {
         for (float& l : rt.lane) l = -1;
         rt.glane.assign(dests().size(), -1.f);
@@ -232,7 +234,8 @@ Status Engine::status() const {
     return sbuf[sFront];
 }
 
-uint32_t Engine::rnd() {
+uint32_t Engine::rnd(int t) {
+    uint32_t& seed = seeds[size_t(t)];
     seed ^= seed << 13;
     seed ^= seed >> 17;
     seed ^= seed << 5;

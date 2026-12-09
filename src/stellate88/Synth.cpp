@@ -294,7 +294,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
     v.accAmt = v.accent ? P.accent / 100 * (1 + 0.3f * (layer ? 0.f : rt.accRun - 1)) : 0.f;
     v.menv = 0;
     v.mst = 1;
-    v.rnd = srand();
+    v.rnd = srand(t);
     v.lfoT = 0;
     v.fresh = true;
     v.lfoAdd[0] = v.lfoAdd[1] = v.lfoAdd[2] = v.lfoAdd[3] = 0;
@@ -306,9 +306,9 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
     v.stereo = false;
     for (auto& o : v.outv) o = 0;
     for (int k = 0; k < 4; ++k) // (LFO 3 and 4 only when routed: a patch without them throws the dice as before)
-        if (P.lfoUsed[k] && P.lfo[size_t(k)].retrig) { v.lfoPh[k] = 0; v.lfoHold[k < 2 ? k : k + 2] = srand(); }
+        if (P.lfoUsed[k] && P.lfo[size_t(k)].retrig) { v.lfoPh[k] = 0; v.lfoHold[k < 2 ? k : k + 2] = srand(t); }
     const float w = P.width / 100;
-    v.panOff = P.panMode == 1 ? (rt.altPan = -rt.altPan) * w * 0.8f : P.panMode == 2 ? srand() * w : P.panMode == 3 ? clampf(float(note - 60) / 24, -1, 1) * w : 0;
+    v.panOff = P.panMode == 1 ? (rt.altPan = -rt.altPan) * w * 0.8f : P.panMode == 2 ? srand(t) * w : P.panMode == 3 ? clampf(float(note - 60) / 24, -1, 1) * w : 0;
     const float macroAge = tr.mode == MODE_DRUMS ? tr.patch.age : 0;
     const float ageAmt = clampf((rt.lane[LD_AGE] >= 0 ? rt.lane[LD_AGE] : P.age) + macroAge, 0, 127) / 127;
     const Bank& bank = cur->bank;
@@ -321,9 +321,9 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         s.done = o.type == OP_OFF;
         s.o1 = s.o2 = 0;
         s.fast = false;
-        s.drift = srand() * ageAmt * 35;
+        s.drift = srand(t) * ageAmt * 35;
         for (int u = 0; u < 8; ++u) {
-            s.ph[u] = (o.type == OP_OSC || o.type == OP_TABLE || o.type == OP_PD) && o.unison == 1 ? 0 : o.type == OP_FM ? 0 : frand();
+            s.ph[u] = (o.type == OP_OSC || o.type == OP_TABLE || o.type == OP_PD) && o.unison == 1 ? 0 : o.type == OP_FM ? 0 : frand(t);
             s.prev[u] = s.ph[u];
             s.sp[u] = 0;
             s.fy1[u] = s.fy2[u] = s.fy3[u] = s.fy4[u] = 0;
@@ -338,9 +338,9 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
             int& rr = rt.rr[std::max(0, v.pad) & 7][i];
             // a chop the operator carries is of one recording: that sample, no zones or round robins (section 31)
             const bool chopped = o.nsl > 0 && o.slice != -1;
-            const int smp = chopped ? o.sample : bank.pick(o.sample, note, vel, o.rrMode, rr, rnd());
+            const int smp = chopped ? o.sample : bank.pick(o.sample, note, vel, o.rrMode, rr, rnd(t));
             s.smp = smp;
-            if (o.rrMode == 3) { s.vary = s88m::pow(2.f, srand() * 30 / 1200); s.gain = 0.82f + frand() * 0.18f; }
+            if (o.rrMode == 3) { s.vary = s88m::pow(2.f, srand(t) * 30 / 1200); s.gain = 0.82f + frand(t) * 0.18f; }
             const Sample* sm = smp >= 0 && size_t(smp) < bank.samples.size() ? &bank.samples[size_t(smp)] : nullptr;
             const double len = sm != nullptr ? double(sm->length()) : 0;
             double st0 = std::floor(o.start / 100 * len * 0.95), end = len;
@@ -390,7 +390,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
                 std::vector<float>* none = nullptr;
                 (void)none;
                 for (int j = 0; j < N; ++j) {
-                    float x = srand();
+                    float x = srand(t);
                     lp += (x - lp) * k;
                     lp2 += (lp - lp2) * k;
                     x = o.wave == PL_SOFT ? lp2 * 1.5f : lp;
@@ -411,7 +411,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
             }
             break;
         }
-        case OP_DRUM: s.dr.start(rnd()); break;
+        case OP_DRUM: s.dr.start(rnd(t)); break;
         case OP_VOICE: if (voiceOp < 0) voiceOp = i; s.mt = 0; break; // (mt: the vowel square's path, from the note)
         default: break;
         }
@@ -445,7 +445,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         const Op& o = P.ops[size_t(voiceOp)];
         ChoirSetup cs;
         choirSetup(cs, o, P, note, cur->song, float(vel) / 127.f, (flags & NOTE_PHRASE) != 0);
-        cs.seed = rnd();
+        cs.seed = rnd(t);
         v.choir.start(v.segs, v.nsegs, v.hold, v.released, cs, sr);
         v.spOn = true;
         std::snprintf(st.speechWord, sizeof st.speechWord, "%s", word);
@@ -520,7 +520,7 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
                 const Op& o = P.ops[size_t(vo)];
                 ChoirSetup cs;
                 choirSetup(cs, o, P, note, cur->song, float(vel) / 127.f, false);
-                cs.seed = rnd();
+                cs.seed = rnd(v.t);
                 v.choir.start(v.segs, v.nsegs, v.hold, false, cs, sr);
             }
             std::snprintf(st.speechWord, sizeof st.speechWord, "%s", wd != nullptr ? wd->word.c_str() : "-");
@@ -614,10 +614,10 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     ol[0] = ol[1] = ol[2] = ol[3] = 1;
     float amp = 0;
     for (int k = 0; k < 4; ++k) if (A.out[k]) amp = std::max(amp, v.ops[k].env);
-    float lv0 = lfoValue(P.lfo[0], v.lfoAdd[0], v.lfoPh, v.lfoHold, 0, v.lfoT, dt, bpm, rnd(), v.mLfo[0]);
-    float lv1 = lfoValue(P.lfo[1], v.lfoAdd[1], v.lfoPh, v.lfoHold, 1, v.lfoT, dt, bpm, rnd(), v.mLfo[1]);
-    float lv2 = P.lfoUsed[2] ? lfoValue(P.lfo[2], v.lfoAdd[2], v.lfoPh + 2, v.lfoHold + 4, 0, v.lfoT, dt, bpm, rnd(), v.mLfo[2]) : 0.f;
-    float lv3 = P.lfoUsed[3] ? lfoValue(P.lfo[3], v.lfoAdd[3], v.lfoPh + 2, v.lfoHold + 4, 1, v.lfoT, dt, bpm, rnd(), v.mLfo[3]) : 0.f;
+    float lv0 = lfoValue(P.lfo[0], v.lfoAdd[0], v.lfoPh, v.lfoHold, 0, v.lfoT, dt, bpm, rnd(v.t), v.mLfo[0]);
+    float lv1 = lfoValue(P.lfo[1], v.lfoAdd[1], v.lfoPh, v.lfoHold, 1, v.lfoT, dt, bpm, rnd(v.t), v.mLfo[1]);
+    float lv2 = P.lfoUsed[2] ? lfoValue(P.lfo[2], v.lfoAdd[2], v.lfoPh + 2, v.lfoHold + 4, 0, v.lfoT, dt, bpm, rnd(v.t), v.mLfo[2]) : 0.f;
+    float lv3 = P.lfoUsed[3] ? lfoValue(P.lfo[3], v.lfoAdd[3], v.lfoPh + 2, v.lfoHold + 4, 1, v.lfoT, dt, bpm, rnd(v.t), v.mLfo[3]) : 0.f;
     lv0 *= v.lfoAmt[0]; lv1 *= v.lfoAmt[1]; lv2 *= v.lfoAmt[2]; lv3 *= v.lfoAmt[3]; // (LFO n AMOUNT, from the last block; its depth, section 31)
     const float src[numModSrcs] = { 0, v.menv, lv0, lv1, glfo, v.vel, float(v.note - 60) / 24, std::max(rt.modWheel, modWheelUi), v.rnd, amp,
                                     lane < 0 ? 0.f : float(lane - 64) / 64, singer, lv2, lv3 };
@@ -1122,7 +1122,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                 pl.apX = lp;
                 pl.apY = ap;
                 float in = pm * 0.25f;
-                if (plBow[k] > 0 && s.st && s.st < 4) in += srand() * plBow[k] * (0.4f + 0.6f * s.env);
+                if (plBow[k] > 0 && s.st && s.st < 4) in += srand(v.t) * plBow[k] * (0.4f + 0.6f * s.env);
                 const float y = ap * plG[k] + in;
                 pl.buf[pl.w & (pluckLen - 1)] = std::fabs(y) < 1e-20f ? 0.f : y; // no denormals in the string
                 pl.w = (pl.w + 1) & (pluckLen - 1);

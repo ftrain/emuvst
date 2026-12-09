@@ -345,9 +345,10 @@ private:
     float inPk = 0;
     double spanP0 = 0, spanSps = 1; // (the block's first sixteenth and its samples per sixteenth: shaped lanes read the time)
     double s16() const { return sr * 60.0 / bpm / 4; }
-    uint32_t rnd();
-    float frand() { return float(rnd() >> 8) / float(1 << 24); }      // 0..1
-    float srand() { return frand() * 2 - 1; }                         // -1..1
+    // each track's own random stream (2026-12-09): one track's notes or sound never move another's draws
+    uint32_t rnd(int t);
+    float frand(int t) { return float(rnd(t) >> 8) / float(1 << 24); }      // 0..1
+    float srand(int t) { return frand(t) * 2 - 1; }                         // -1..1
 
     double sr = 48000;
     int maxBlock = 0;
@@ -365,7 +366,7 @@ private:
     std::vector<TrackRt> trk;
     std::vector<std::unique_ptr<Patch>> voicePatches; // each voice's moved copy of its patch (Dests.h)
     uint64_t ageCount = 0;
-    uint32_t seed = 0x1234567;
+    uint32_t seeds[numTracks] = {}; // rnd(t)'s streams, each from the track's number (Engine())
     double bpm = 120;
     double bpmGoal = 120, bpmRate = 0; // a tempo change while playing: the goal, and the glide toward it (BPM a sample)
     bool playing = false, rec = false, fill = false, metro = false;

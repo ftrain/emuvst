@@ -892,3 +892,14 @@ fields sit on top of them and don't move when the voice changes, apart from LENG
    a USER oscillator (per voice, the harder one), a VSE-88 USER generator and effect, a USER wipe and mangle.
    **Locking the microcode is part of a release**: the instruction set stays free to change during development, and
    is frozen (versioned, so a song plays the same forever) at the end, as one of a release's steps.
+
+## Found on the way (2026-12-09)
+
+- **Each track its own random stream** (made, 2026-12-09): `Engine::rnd(t)`, one xorshift per track, the first track's
+  starting where the engine's one stream did. A change on one track (CHANT + BEAT's kit) no longer reshuffles every
+  other track's draws. Every golden moved once with the CLEAN default.
+- **The singer's pitch rides on its draws.** With another draw a single CHOIR 1 singer's held C2 sits 18 cents off by
+  its periods (s88tune 4: within 8 asked) and settles late; the draw the tests get passes. The drift's random walk
+  (Speech.cpp, about 3.5 cents by design) or SPREAD's onset error should not reach that far: find which, and test the
+  singer over several draws, not one. Part of the singer's tuning (7).
+
