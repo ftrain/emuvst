@@ -220,6 +220,33 @@ module.exports = (H, assert) => {
     assert.deepStrictEqual(S.validate(M.song), [], 'valid at the end');
     V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes');
   };
+  // Paul: "CUES don't seem to do anything". A cue made on CUES is seen: the channel it brings in is brought up with it
+  // (a new song keeps channels 2 to 4 down); played, the channel is out before its bar and in after, on the picture
+  T['vid: a cue made on CUES is seen on the picture at its bar, its channel brought up with it, and plays from the bar before'] = async () => {
+    const start = V.clone(M.song), vid = V.vid, st0 = M.status;
+    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
+    try {
+      C.exec('vid.fader', { ch: 0, value: 0 }); // (channel 1 down: only the cue's channel in the picture)
+      C.exec('vid.cueAdd', {});
+      const q = M.song.video.cues[0];
+      assert.deepStrictEqual([q.bar, q.ch, q.do], [1, 1, 'WIPE IN'], 'the first cue: channel 2 wiped in on bar 2');
+      assert.strictEqual(M.song.video.channels[1].fader, 255, 'its channel brought up, so the cue shows');
+      C.exec('vid.cueDo', { k: 0, value: 0 }); // CUT IN: at once
+      const lit = pos => { M.status = { transport: { playing: true, posSteps: pos }, cur: M.song.tracks.map(t => t.cur | 0), playStep: M.song.tracks.map(() => 0), playPass: M.song.tracks.map(() => 0) }; vid.step(2); const px = vid.rgba(); let n = 0; for (let i = 0; i < px.length; i += 4) n += px[i] + px[i + 1] + px[i + 2] > 30; return n; };
+      assert.strictEqual(lit(4), 0, 'bar 1, before the cue: the channel out, the picture dark');
+      assert(lit(16 + 2) > 2000, 'bar 2: cut in, on the picture');
+      assert.deepStrictEqual(vid.cueNow(M.song, 18), [-1, 0, -1, -1], 'the cue in force, marked');
+      C.exec('vid.cueDo', { k: 0, value: 2 }); C.exec('vid.cueBeats', { k: 0, value: 4 });
+      const half = lit(16 + 8), whole = lit(32 + 2);
+      assert(half > 500 && half < whole, 'a wipe in: half way, part of it (' + half + ' of ' + whole + ')');
+      // stopped: every channel in
+      M.status = { transport: { playing: false } }; vid.step(2);
+      C.exec('vid.view', { value: 3 }); H.page('vid'); assert(H.hit('vid.cuePlay0'), 'play from the cue, on its row');
+      const ev = []; const tr = V.transport; V.transport = e => { ev.push(e); };
+      try { C.exec('vid.cuePlay', { k: 0 }); } finally { V.transport = tr; }
+      assert.deepStrictEqual(ev, [{ type: 'LOCATE', bar: 0 }], 'from the bar before');
+    } finally { M.status = st0 || { transport: { playing: false } }; vid.step(1); V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes'); }
+  };
   // CABLE (43.12): a night on the air, unattended: the ident on each hour, an ad after each song, the crawl on the chip,
   // nothing piling up; the song you had back when it signs off. The band's songs made small and fast here (one made by
   // the real band first, to show the path), the wall clock the test's.

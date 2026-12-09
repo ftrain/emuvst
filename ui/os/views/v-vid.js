@@ -125,7 +125,11 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
     gen: (c, r) => { const f = SLOTS.filter(k => vid.clips(c.s)[k]); return f.length ? { slot: f[rnd(r, f.length)] } : null; }, run: (c, a) => vid.clipOps(c.s, a.slot | 0, null) },
   // cues
   { id: 'vid.cueAdd', args: {}, label: 'ADD CUE', icon: 'plus', tip: 'A cue on the bar after the last, a channel wiped in', when: c => vid.cues(c.s).length < vid.MAX_CUES, gen: () => ({}),
-    run: c => { const l = vid.cues(c.s), last = l[l.length - 1]; return vid.cueAddOps(c.s, last ? { bar: Math.min(999, last.bar + 4), ch: (last.ch + 1) % 4, do: 'WIPE IN', wipe: (last.wipe + 1) % vid.WIPE_COUNT } : { bar: 0, ch: 1, do: 'WIPE IN', wipe: 0 }); } },
+    // (playing: on the next bar, so it shows at once; else four bars after the last, or bar 2, so the channel is seen to come in)
+    run: c => { const l = vid.cues(c.s), last = l[l.length - 1], next = vid.playing() ? Math.floor(vid.pos() / 16) + 1 : -1;
+      return vid.cueAddOps(c.s, last ? { bar: Math.min(999, next >= 0 ? next : last.bar + 4), ch: (last.ch + 1) % 4, do: 'WIPE IN', wipe: (last.wipe + 1) % vid.WIPE_COUNT } : { bar: next >= 0 ? next : 1, ch: 1, do: 'WIPE IN', wipe: 0 }); } },
+  { id: 'vid.cuePlay', args: { k: 'int' }, label: 'PLAY THE CUE', icon: 'play', tip: (c, a) => 'Play from the bar before cue ' + ((a.k | 0) + 1) + ', to see it', gen: cueGen(() => ({})),
+    run: (c, a) => { const q = vid.cues(c.s)[a.k | 0]; if (q) V.transport({ type: 'LOCATE', bar: Math.max(0, q.bar - 1) }); } },
   { id: 'vid.cueDel', args: { k: 'int' }, label: 'DELETE CUE', icon: 'del', tip: 'Take the cue out', gen: cueGen(() => ({})), run: (c, a) => vid.cueDelOps(c.s, a.k | 0) },
   cueChoice('vid.cueCh', 'ch', 'CHANNEL', ['1', '2', '3', '4'], 'The channel the cue moves', true),
   cueChoice('vid.cueBcol', 'bcol', 'BORDER COLOUR', vid.BCOLS, 'The colour of the band along the edge', true),
@@ -261,18 +265,21 @@ function clips(x, y, w, h, s) {
 function cues(x, y, w, h, s) {
   panel(x, y, w, h, 'CUES');
   K.button('vid.cueAdd', x + w - 98, y + 3, 90, 18, { cmd: 'vid.cueAdd', label: 'ADD', icon: 'plus' });
-  const cs = K.cols(x + 8, w - 16, [46, 38, 80, '1fr', 38, 18], 3), hy = y + 32;
+  const cs = K.cols(x + 12, w - 20, [40, 32, 76, '1fr', 34, 18, 18], 3), hy = y + 32;
   ['BAR', 'CH', 'DOES', 'WIPE', 'BEATS'].forEach((t, j) => K.label('vid.ch.' + t, cs[j][0], hy, cs[j][1], t, 'g5', 'small'));
-  const l = vid.cues(s);
+  const l = vid.cues(s), play = vid.playing(), now = play ? vid.cueNow(s, vid.pos()) : [-1, -1, -1, -1];
   if (!l.length) K.elide('vid.cnone', x + 8, hy + 24, w - 16, 'NO CUES: EVERY CHANNEL IN, ALL THE SONG', 'g5', 'small');
+  else K.elide('vid.cnow', x + 8, y + h - 15, w - 16, play ? 'NOW BAR ' + (Math.floor(vid.pos() / 16) + 1) + '. THE CUES IN FORCE ARE MARKED' : 'STOPPED, EVERY CHANNEL IS IN. PLAY TO SEE THE CUES', 'g5', 'small');
   l.forEach((cue, k) => {
     const ry = hy + 10 + k * 22, cut = /^CUT/.test(cue.do);
+    if (now[cue.ch & 3] === k) G.fill(x + 6, ry, 3, 18, CHCOL[cue.ch & 3]);
     K.field('vid.cueBar' + k, cs[0][0], ry, cs[0][1], 18, bind('vid.cueBar', { k }, { label: null, fmt: v => String(v + 1) }));
     K.pick('vid.cueCh' + k, cs[1][0], ry, cs[1][1], 18, bind('vid.cueCh', { k }, { label: null, opts: ['1', '2', '3', '4'] }));
     K.pick('vid.cueDo' + k, cs[2][0], ry, cs[2][1], 18, bind('vid.cueDo', { k }, { label: null, opts: vid.CUE_DO }));
     K.button('vid.cueWipe' + k, cs[3][0], ry, cs[3][1], 18, Object.assign({ cmd: 'vid.wipeSheet', args: { k }, label: vid.wipeName(cue.wipe | 0) }, cut ? { disabled: true } : {}));
     K.field('vid.cueBeats' + k, cs[4][0], ry, cs[4][1], 18, bind('vid.cueBeats', { k }, Object.assign({ label: null }, cut ? { disabled: true } : {})));
-    K.button('vid.cueDel' + k, cs[5][0], ry, cs[5][1], 18, { cmd: 'vid.cueDel', args: { k }, icon: 'del' });
+    K.button('vid.cuePlay' + k, cs[5][0], ry, cs[5][1], 18, { cmd: 'vid.cuePlay', args: { k }, icon: 'play' });
+    K.button('vid.cueDel' + k, cs[6][0], ry, cs[6][1], 18, { cmd: 'vid.cueDel', args: { k }, icon: 'del' });
   });
 }
 

@@ -68,9 +68,27 @@ vid.masterOps = (s, key, value) => vid.setOps(s, ['master', key], value);
 vid.karaOps = (s, key, value) => vid.setOps(s, ['kara', key], value);
 // cues: kept in time order (a bar's, then the channel's)
 const byTime = (a, b) => a.bar - b.bar || a.ch - b.ch;
-vid.cueAddOps = (s, cue) => vid.cues(s).length >= vid.MAX_CUES ? [] : vid.setOps(s, ['cues'], vid.cues(s).concat([Object.assign({ bar: 0, ch: 0, do: 'CUT IN', wipe: 0, beats: 4 }, cue)]).sort(byTime));
+// more ops after some: f given the song as those leave it (so a second setOps does not make the video whole again)
+vid.then = (s, ops, f) => ops.concat(f(O.applyAll(s, ops)));
+// A cue that brings a channel in must be seen (Paul: "CUES don't seem to do anything": the first cue wiped in channel 2,
+// whose fader a new song keeps down): a channel some cue brings in, faded down or muted, is brought up with it
+vid.showOps = (s, ch) => {
+  if (!vid.cues(s).some(c => c.ch === ch && /IN$/.test(c.do))) return [];
+  const c = vid.chan(s, ch); let ops = [];
+  if ((c.fader | 0) < 32) ops = vid.ops(s, ch, 'fader', 255);
+  if (c.mute) ops = vid.then(s, ops, t => vid.ops(t, ch, 'mute', 0));
+  if (ops.length && window.S88K && window.S88K.say) window.S88K.say('Channel ' + (ch + 1) + ' up, so its cue shows');
+  return ops;
+};
+vid.cueAddOps = (s, cue) => { if (vid.cues(s).length >= vid.MAX_CUES) return []; const q = Object.assign({ bar: 0, ch: 0, do: 'CUT IN', wipe: 0, beats: 4 }, cue); return vid.then(s, vid.setOps(s, ['cues'], vid.cues(s).concat([q]).sort(byTime)), t => vid.showOps(t, q.ch)); };
 vid.cueDelOps = (s, k) => k < 0 || k >= vid.cues(s).length ? [] : vid.setOps(s, ['cues'], vid.cues(s).filter((c, j) => j !== k));
-vid.cueSetOps = (s, k, key, value) => k < 0 || k >= vid.cues(s).length ? [] : vid.setOps(s, ['cues'], vid.cues(s).map((c, j) => j === k ? Object.assign({}, c, { [key]: value }) : c).sort(byTime));
+vid.cueSetOps = (s, k, key, value) => {
+  if (k < 0 || k >= vid.cues(s).length) return [];
+  const q = Object.assign({}, vid.cues(s)[k], { [key]: value });
+  return vid.then(s, vid.setOps(s, ['cues'], vid.cues(s).map((c, j) => j === k ? q : c).sort(byTime)), t => vid.showOps(t, q.ch));
+};
+// the cue each channel is on at step pos (its index in the list; -1 none): the CUES view marks them while playing
+vid.cueNow = (s, pos) => { const l = vid.cues(s), out = [-1, -1, -1, -1]; l.forEach((c, k) => { if (c.bar * 16 <= pos) out[c.ch & 3] = k; }); return out; };
 vid.clipOps = (s, slot, clip) => { const l = vid.clips(s).slice(); while (l.length <= slot) l.push(null); l[slot] = clip; while (l.length && !l[l.length - 1]) l.pop(); return vid.setOps(s, ['clips'], l); };
 // which track's notes a channel follows (track.vid = channel + 1; the first such track); -1 none
 vid.fromOf = (s, i) => s.tracks.findIndex(t => (t.vid | 0) === i + 1);
@@ -303,6 +321,7 @@ vid.cueEdge = (s, ch, pos) => {
 // ======================================================================= each tick: the song's values into the chip
 const playing = () => !!(M.status && M.status.transport && M.status.transport.playing) || !!(M.transport && M.transport.playing);
 const posNow = () => (M.status && M.status.transport && M.status.transport.posSteps) || (M.transport && M.transport.posSteps) || 0;
+vid.playing = playing; vid.pos = posNow;
 let strobeAt = -1; // the last strobe beat flashed
 const push = s => {
   const v = vid.of(s), play = playing(), pos = posNow();
