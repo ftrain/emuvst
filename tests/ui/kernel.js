@@ -153,6 +153,26 @@ module.exports = (H, assert) => {
     assert.strictEqual(V.INIT.song().scenes[0].name, 'LOOP', 'a new song: LOOP');
     assert.strictEqual(N.nameFor(V.INIT.song(), V.INIT.song().scenes[0].pats), 'VERSE', 'a second scene of a new song (no notes yet): a VERSE');
   };
+  // (the bridge's own track editors did this once, tested in tests/bridge.test.mjs; the kernel's edits are the only ones now)
+  T['tracks: a duplicate plays where its original does; moved and removed, the scenes follow (os/doc/edits.js)'] = async () => {
+    const start = json(M.song);
+    while (M.song.tracks.length > 6) V.removeTrack(M.song.tracks.length - 1); // (room for one more)
+    const n0 = M.song.tracks.length, col = t => json(M.song.scenes.map(sc => sc.pats[t])), widths = () => M.song.scenes.every(sc => sc.pats.length <= M.song.tracks.length);
+    // track 2's column made its own (it rests in every other scene), so where it went can be seen
+    assert(M.song.scenes.length >= 2, 'the song has scenes');
+    assert(Doc.dispatch(M.song.scenes.map((sc, k) => O.set(['scenes', k, 'pats'], sc.pats.map((p, t) => t === 2 ? (k % 2 ? -1 : 0) : t === 3 ? (k % 2 ? 0 : -1) : p)))), 'track 2 set apart');
+    const keys = col(2), name2 = M.song.tracks[2].name, other = col(3);
+    assert(Doc.dispatch(E.duplicateTrack(M.song, 2), { label: 'DUPLICATE TRACK' }), 'duplicated');
+    assert.strictEqual(M.song.tracks.length, n0 + 1);
+    assert.strictEqual(col(3), keys, 'the copy plays where the original does'); assert.strictEqual(col(4), other, 'the next track moved along, its scenes with it');
+    assert(Doc.dispatch(E.moveTrack(M.song, 3, 0), { label: 'MOVE TRACK' }), 'moved');
+    assert(M.song.tracks[0].name.startsWith(name2.slice(0, 7)) && col(0) === keys && col(3) === keys, 'moved to the top: its scenes followed, the original in its place');
+    assert(Doc.dispatch(E.removeTrack(M.song, 0), { label: 'REMOVE TRACK' }), 'removed');
+    assert.strictEqual(M.song.tracks.length, n0); assert.strictEqual(M.song.tracks[2].name, name2);
+    assert(col(2) === keys && col(3) === other && widths(), 'removed: the scenes lost its column and the rest are where they were');
+    assert.deepStrictEqual(S.validate(M.song), []);
+    V.setSong(start); H.frames(1);
+  };
   T['schema: the store refuses an op the schema does not allow, and the song stays as it was'] = async () => {
     const before = json(M.song), n0 = Doc.errors.length, e0 = H.errors.length;
     assert.strictEqual(Doc.dispatch([O.set(['bpm'], 'fast')]), false, 'a word for a tempo');

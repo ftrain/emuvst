@@ -90,7 +90,7 @@
 //                                                    track, hold 1: runs until remixStop; amount 0..100 (CHOPPER's),
 //                                                    edit an M.REMIX_EDITS name (SPLICER's). Missing: song.remix's.
 //   remixStop(now)                                   a held remix ends at the next grid point (now: at once, crossfaded)
-//   bake(t, p) -> [notes]                            (the old name of render's notes; kept for the screen until it moves to render)
+//   bake(t, p) -> [notes]                            (the old name of render's notes: the screen asks render)
 //   mangles() -> M.MANGLES   params() -> M.PARAMS   dests() -> M.DESTS (everything modulatable)    the engine's tables (model.js has the same)
 // Capture and samples
 //   startResample(track (-1 = master), bars)   finishResample()   grabTape(secsBack, secsLen) -> index
@@ -160,7 +160,7 @@
 //   M.song                 the song; edit it in place, then M.commit() (sent at most 20 times a second)
 //   M.commit()             send the song      M.updateFx(k), M.applyLevels(): the same
 //   M.loadSong(json)       replace the song (migrated) and send it      M.newSong()  the demo song      M.songJSON()
-//   M.onSongChanged(song)  set by the screen: the engine changed the song (recorded notes, slicesToKit, a bake)
+//   M.onSongChanged(song)  set by the screen: the engine changed the song (recorded notes, slicesToKit)
 //   M.onRecord()           set by the screen: notes were recorded       M.onStatus(st)  every status
 //   M.onSamplesChanged()   set by the screen: the sample list changed
 // Live state (updated from the status)
@@ -186,15 +186,12 @@
 //   M.recordLane(t, p, dst, vals, play) -> op   the op writing a lane (applied with M.applyOp when the screen has one, else here)
 //   M.render(t, p, bars?) -> [notes]            the pattern's output (ghost notes)     M.spell(chord, prev, low) -> notes
 //   M.smartMix(opts?) -> {ops, report}  SMART MIX (above): the screen applies ops as one undo step and shows the report
-//   M.captureScene()       the patterns and mutes playing now as a new scene
 //   M.ramp(param, value, smooth?)   param: index or id; smooth: M.SMOOTH name (default song.perform.smooth)
 //   M.stutter(on, len?, mix?)       hold: on true, let go: on false
 //   M.paramIndex(id) or (t, key)    a parameter's index: 't2_cutoff', or (1, 'CUTOFF'); (-1, 'MASTER') for the master's (model.js)
 //   track.decay                     the DECAY macro (0..100, 50 as written): host parameter T<n> DECAY
-// Tracks (1..16; clips, scenes and the selected track follow)
-//   M.addTrack(o?) -> index         M.removeTrack(i)   M.duplicateTrack(i) -> index   M.moveTrack(from, to)
+// Tracks and scenes are edited by the screen's kernel, as undoable ops (os/doc/edits.js), and sent with the song
 // Mangles
-//   M.bake(t, p, replace?) -> {len, notes}   replace: write it into the pattern (and the track's mangles off)
 //   GROOVE mangles: p.genre names a Stellate genre; the bridge writes its drum lanes into p.lanes when it sends the song
 // Capture and samples
 //   M.startResample(track, bars)  M.finishResample()  M.grabTape(back, len)  M.tapeEnvelope(cols)
@@ -557,12 +554,6 @@ M.render = async (t, p, bars = 0) => { M.flush(); return call('render', t, p, ba
 // (Paul, 2026-12-09: the model's mix, as it was, not each sound measured by playing it: measure 0 unless asked)
 M.smartMix = async (opts = {}) => { M.flush(); return call('smartMix', Object.assign({ measure: 0 }, opts)); }; // (the edits first: it reads the song the engine has)
 M.spell = (chord, prev, low) => call('spell', chord, prev || [], low == null ? 48 : low);
-M.captureScene = () => {
-  const s = /** @type {AnyVersionSong} */ (M.song);
-  const name = window.S88Names ? window.S88Names.nameFor(s, /** @type {number[]} */ (s.tracks.map(t => t.mute ? -1 : t.cur))) : 'SCENE ' + (s.scenes.length + 1); // (named for what it does: os/doc/names.js)
-  s.scenes.push(/** @type {V2Scene} */ ({ name, pats: s.tracks.map(t => t.cur), on: s.tracks.map(t => t.mute ? 0 : 1) }));
-  M.commit();
-};
 M.ramp = (param, value, smooth) => call('ramp', param, value, smooth == null ? (M.song.perform && M.song.perform.smooth) || 'STEP' : smooth);
 M.remix = (mode, opts) => call('remix', mode == null ? ((M.song.remix && M.song.remix.mode) || 'STUTTER') : mode, opts || {});
 M.remixStop = now => call('remixStop', !!now);
@@ -584,87 +575,6 @@ M.recordLane = async (t, p, dst, vals, play = 'LOOP') => {
 };
 M.updateFx = () => M.commit();
 M.applyLevels = () => M.commit();
-
-// ------------------------------------------------------------------ tracks: 1..16, and what points at them
-let selected = 0;
-/** @param {(t: number) => number} map */
-const fixRefs = map => { // map(old index) -> new index, or -1 when it's gone
-  const s = /** @type {AnyVersionSong} */ (M.song);
-  if (s.clips) s.clips = s.clips.filter(c => map(c.t) >= 0).map(c => ({ ...c, t: map(c.t) })); // (version 2)
-  const v3 = (s.v || 0) >= 3;
-  (s.scenes || []).forEach(sc => {
-    for (const k of ['pats', 'on', 'padMute']) {
-      if ((k === 'on' || k === 'padMute') && !sc[k]) continue; // (version 3: a rest is pats -1; padMute: the pads a scene drops)
-      const old = /** @type {number[]} */ (sc[k] || []), out = /** @type {number[]} */ ([]);
-      old.forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
-      for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = k === 'pats' ? (v3 ? -1 : 0) : k === 'padMute' ? 0 : 1;
-      sc[k] = out;
-    }
-  });
-  const ns = map(selected);
-  selected = ns >= 0 ? ns : Math.max(0, Math.min(selected, s.tracks.length - 1));
-  M.select(selected);
-};
-M.select = t => { selected = t; return call('select', t); };
-M.addTrack = o => {
-  const s = /** @type {AnyVersionSong} */ (M.song); if (s.tracks.length >= MAXT) return -1;
-  const i = s.tracks.length;
-  s.tracks.push(M.newTrack(i, o));
-  s.tracks[i].midiCh = Math.min(16, i + 1);
-  M.commit();
-  return i;
-};
-M.removeTrack = i => {
-  const s = /** @type {AnyVersionSong} */ (M.song); if (s.tracks.length <= 1 || !s.tracks[i]) return false;
-  s.tracks.splice(i, 1);
-  fixRefs(t => (t === i ? -1 : t > i ? t - 1 : t));
-  M.commit();
-  return true;
-};
-M.duplicateTrack = i => {
-  const s = /** @type {AnyVersionSong} */ (M.song); if (s.tracks.length >= MAXT || !s.tracks[i]) return -1;
-  const copy = JSON.parse(JSON.stringify(s.tracks[i]));
-  copy.name = (copy.name + ' 2').slice(0, 14);
-  s.tracks.splice(i + 1, 0, copy);
-  // the copy plays where the original does, in the arranger and in the scenes
-  const clips = (s.clips || []).filter(c => c.t === i).map(c => ({ ...c }));
-  fixRefs(t => (t > i ? t + 1 : t));
-  const sclips = s.clips; if (sclips) clips.forEach(c => sclips.push({ ...c, t: i + 1 }));
-  s.scenes.forEach(sc => { if (sc.pats) sc.pats[i + 1] = sc.pats[i]; if (sc.on) sc.on[i + 1] = sc.on[i]; });
-  M.commit();
-  return i + 1;
-};
-M.moveTrack = (from, to) => {
-  const s = /** @type {AnyVersionSong} */ (M.song), n = s.tracks.length;
-  if (from < 0 || from >= n || to < 0 || to >= n || from === to) return false;
-  const [tr] = s.tracks.splice(from, 1);
-  s.tracks.splice(to, 0, tr);
-  fixRefs(t => {
-    if (t === from) return to;
-    if (from < to && t > from && t <= to) return t - 1;
-    if (to < from && t >= to && t < from) return t + 1;
-    return t;
-  });
-  M.commit();
-  return true;
-};
-
-// ------------------------------------------------------------------ mangles: bake (the old name: song v3 has render, and no write-back)
-M.bake = async (t, p, replace) => {
-  M.flush();
-  const notes = await call('bake', t, p);
-  if (!Array.isArray(notes)) return null;
-  const pl = M.song.tracks[t].patterns[p].len, last = notes.reduce((a, n) => Math.max(a, n.s + 1), 0);
-  const r = { notes, len: Math.min(64, Math.max(pl, last > pl ? Math.ceil(last / 16) * 16 : pl)) };
-  if (replace) {
-    const pat = /** @type {any} */ (M.song.tracks[t].patterns[p]); // (version 2's lane)
-    pat.notes = r.notes.map(M.note);
-    if (r.len !== pat.len) { pat.len = r.len; const v = pat.lane.vals; pat.lane.vals = Array.from({ length: r.len }, (_, k) => v[k % v.length] == null ? -1 : v[k % v.length]); }
-    /** @type {any} */ (M.song.tracks[t]).mangles.forEach((/** @type {{ on: number }} */ m) => { m.on = 0; });
-    M.commit();
-  }
-  return r;
-};
 
 // ------------------------------------------------------------------ capture
 M.startResample = (track = -1, bars = 2) => call('startResample', track, bars);
@@ -713,7 +623,6 @@ M.ready = (async () => {
   B.note('mxa', 'MXA-88', 'MIX AND MASTER', { icon: 'bt:mxa' });
   T.mode = settings.mode; T.rec = settings.rec; T.metro = settings.metro; T.quant = settings.quant;
   if (settings.sampleRate) rate = settings.sampleRate;
-  selected = settings.selected | 0;
   M.pluginSettings = settings;
   if ((settings.songVersion | 0) < 4) B.fail('song', 'the engine reads songs of version ' + (settings.songVersion | 0) + ', the screen writes version 4', 'update the plugin');
   await fetchSong();

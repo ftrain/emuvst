@@ -202,11 +202,13 @@ Breaking changes allowed, so:
   the calls, the status, the budget and cpu answers, the takes, the files). ui/worklet.js strict in its own scope
   (tsconfig.worklet.json, no DOM; the scope and the emscripten module declared in ui/types/worklet.d.ts, as TypeScript
   ships none), and tests/wasm.test.mjs now runs the file itself in a made-up worklet scope (with the page's clock and
-  without: ready, the library, a second of the demo, the cpu call's own timing, an unknown call answered). Found, left
-  as they are: the bridge's old track and scene editors (addTrack, removeTrack, duplicateTrack, moveTrack,
-  captureScene, bake) are called by nothing but tests/bridge.test.mjs (os/doc/edits.js does them, undoable), and on a
-  version 4 song bake(replace) throws (it reads track.mangles and pattern.lane) and captureScene makes a scene without
-  an id: to retire, with the test's part; M.select is defined twice (the second wins, the same call).
+  without: ready, the library, a second of the demo, the cpu call's own timing, an unknown call answered). Found: the
+  bridge's old track and scene editors (addTrack, removeTrack, duplicateTrack, moveTrack, captureScene, bake) were
+  called by nothing but tests/bridge.test.mjs (os/doc/edits.js does them, undoable), and on a version 4 song
+  bake(replace) threw (it read track.mangles and pattern.lane) and captureScene made a scene without an id: gone (Paul,
+  2026-12-09), with their part of the bridge test; tests/ui/kernel.js now holds what it checked of the kernel's edits
+  (a duplicate plays where its original does, the scenes follow a move and a removal). The engine's bake command
+  stays (render's notes under the old name). M.select was defined twice: once now.
   A file the page loads as 'name.js?N' (worklet.js?5) must change its tag when it changes: tools/cache-tags.json keeps
   each tag and the file's hash at it, tools/cache_tags.mjs fails when the file changed and the tag did not (in npm run
   typecheck and check.sh; --write after a bump).

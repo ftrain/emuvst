@@ -57,10 +57,6 @@ interface EngineCpu {
   worklet?: WorkletTiming; clock?: string; heap?: number; block?: number;
 }
 
-/** a song as the bridge's old editors take it: of any version (version 2's scenes had on, its songs clips) */
-interface V2Scene extends Scene { on?: number[]; [k: string]: any }
-interface AnyVersionSong extends Omit<Song, 'scenes'> { scenes: V2Scene[]; clips?: { t: number; [k: string]: any }[] }
-
 /** the platform's files (the plugin's, or the browser's store) */
 interface EngineFiles {
   listSongs(): Promise<any>; saveSong(name: string, png?: string): Promise<any>; loadSong(name: string): Promise<any>; deleteSong(name: string): Promise<any>;
@@ -165,15 +161,6 @@ interface S88Model {
   remixStop(now?: boolean): Promise<any>;
   stutter(on: boolean, len?: number | null, mix?: number | null): Promise<any>;
   recordLane(t: number, p: number, dst: number, vals: number[], play?: string): Promise<EngineOp | null>;
-
-  // the bridge's own track and scene editors (version 2's: nothing on the screen calls them now, os/doc/edits.js
-  // does, undoable; tests/bridge.test.mjs keeps them working)
-  addTrack(o?: Init): number;
-  removeTrack(i: number): boolean;
-  duplicateTrack(i: number): number;
-  moveTrack(from: number, to: number): boolean;
-  captureScene(): void;
-  bake(t: number, p: number, replace?: boolean): Promise<{ notes: any[]; len: number } | null>;
 
   // capture
   startResample(track?: number, bars?: number): Promise<any>;

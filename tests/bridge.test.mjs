@@ -43,24 +43,14 @@ pump(400);
 console.log('     ', M.transport.playing, M.meters[8], M.masterMeter, JSON.stringify(M.status.meters));
 check(M.transport.playing && M.meters[8] > 0.01 && Math.abs(M.masterMeter - M.meters[8]) < 1e-6, 'status: playing, the master meter at [8] (eight tracks)');
 check(typeof M.status.slots === 'number' && M.status.slotsMax === (M.song.machine && M.song.machine.expanded ? M.BUDGET.poolExpanded : M.BUDGET.pool) && M.status.slots <= M.status.slotsMax && Array.isArray(M.status.stolen), 'status: the slots in use, the pool, the notes taken (section 22)');
-// tracks (eight at most: two out first, to add two)
-M.removeTrack(M.song.tracks.length - 1); M.removeTrack(M.song.tracks.length - 1);
+// an edit to the song, committed, reaches the engine (tracks and scenes are the screen kernel's edits now: tests/ui/kernel.js)
 const n0 = M.song.tracks.length;
-const added = M.addTrack({ name: 'NEW' });
-const dup = M.duplicateTrack(2);
-check(added === n0 && M.song.tracks.length === n0 + 2 && M.song.tracks[3].name.startsWith('KEYS'), 'addTrack, duplicateTrack');
-// (version 3: where a track plays is its pattern in each scene)
-const keysPats = JSON.stringify(M.song.scenes.map(sc => sc.pats[2]));
-check(JSON.stringify(M.song.scenes.map(sc => sc.pats[3])) === keysPats && M.song.scenes[0].pats.length >= n0 + 1, 'the duplicate plays where the original does (the scenes)');
-M.moveTrack(3, 0);
-check(M.song.tracks[0].name.startsWith('KEYS') && JSON.stringify(M.song.scenes.map(sc => sc.pats[0])) === keysPats, 'moveTrack: the scenes follow');
-M.removeTrack(0);
-M.removeTrack(M.song.tracks.length - 1);
-check(M.song.tracks.length === n0 && M.song.tracks[0].name === 'DRUMS', 'removeTrack');
+M.song.name = 'EDITED'; M.song.bpm = 97;
+M.commit();
 await new Promise(r => setTimeout(r, 80)); // the commit
 pump(40);
-check(JSON.parse(engineCall('getSong', [])).tracks.length === n0, 'the engine has the edited song');
-// scenes, perform, bake
+{ const got = JSON.parse(engineCall('getSong', [])); check(got.name === 'EDITED' && got.bpm === 97 && got.tracks.length === n0, 'the engine has the edited song'); }
+// scenes, perform
 await M.launchScene(1);
 check(M.scenePending === -1 || M.scenePending === 1, 'launchScene');
 pump(1200);
@@ -68,10 +58,6 @@ check(M.scenePending === -1 && M.song.curScene === 1, 'the scene arrives at the 
 await M.ramp('t2_level', 20, 'JUMP');
 pump(20);
 check(Math.abs(M.song.tracks[1].level - 20) < 0.01, 'M.ramp: the value comes back into M.song');
-M.song.tracks[2].mangles = [M.mangle('EUCLID', { p: { steps: 8, hits: 3, note: 72 } })];
-M.commit();
-const b = await M.bake(2, 0, true);
-check(b.notes.length > 0 && M.song.tracks[2].patterns[0].notes.length === b.notes.length && M.song.tracks[2].mangles[0].on === 0, 'M.bake writes the pattern and turns the mangles off');
 await M.stutter(true);
 pump(100);
 check(M.stutterOn, 'M.stutter');
