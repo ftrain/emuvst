@@ -1,0 +1,149 @@
+// STELLATE 88 core: VOICE, the singing and speaking voice (docs/STELLATE88.md 21) (spec 48): the page's logic and commands, no drawing. Moved from os/hires/pages/v-voice.js, which draws them.
+(function () {
+'use strict';
+const Host = window.S88Host;
+const M = window.S88;
+const D = window.S88D;
+const U = window.S88State.U;
+const C = window.S88C;
+const O = window.S88Ops;
+const clamp = Host.clamp;
+const A = window.S88App;
+const rnd = (r, n) => Math.floor(r() * n);
+const PP = c => c.drum ? ['tracks', c.t, 'kit', Math.min(U.pad, (c.tr.kit || []).length - 1)] : ['tracks', c.t, 'patch'];
+const pt = c => O.get(c.s, PP(c));
+const vop = c => { const p = pt(c); return p ? p.ops.findIndex(o => o.type === 'VOICE') : -1; };
+const vo = c => { const p = pt(c), k = vop(c); return k >= 0 ? p.ops[k] : null; };
+const opPath = c => PP(c).concat('ops', Math.max(0, vop(c)));
+const opV = (key, extra) => Object.assign({ path: c => opPath(c).concat(key) }, extra);
+const sp = (key, extra) => Object.assign({ path: c => PP(c).concat('speech', key) }, extra);
+const hasV = c => vop(c) >= 0;
+// a command that needs a singer: an operator made a VOICE first (the first empty one), as SOUND does it
+// (then, on the big screen, its card expanded: the controls are there)
+const needsV = c => { const p = pt(c); if (!p) return null; if (hasV(c)) return A.voiceWideOp && A.voiceWideOp(p) < 0 ? ['voice.wide', { k: vop(c) }] : null; const k = p.ops.findIndex(o => (o.type || 'OFF') === 'OFF'); return ['op.kind', { k: k >= 0 ? k : 0, type: 'VOICE' }]; };
+const ENGINES = ['KLATT', 'TUBE', 'FOF', 'CUBE'], ENG_SHORT = ['K', 'T', 'F', 'C'], GLOTTIS = ['LF', 'WAVE'];
+const typeLen = o => M.VOICE_LEN[o && o.voiceType != null ? o.voiceType : 1];
+const cm = v => (+v).toFixed(1), hz = v => (+v).toFixed(1) + 'Hz', dec2 = v => (+v).toFixed(2);
+// the singer's and the choir's numbers: id, key, label, short, tip, fmt, step
+const NUMS = [
+  ['voice.len', 'len', 'TRACT LENGTH', 'LENGTH', 'How long the throat is, in cm. Shorter sounds higher and younger', cm, 0.1],
+  ['voice.rd', 'rd', 'RD', 'RD', 'The glottis, pressed at 0.3 to breathy at 2.7', dec2, 0.05],
+  ['voice.effort', 'effort', 'EFFORT', 'EFFORT', 'How hard they sing. Loud rings and soft is dark (velocity moves it)'],
+  ['voice.ring', 'singRing', 'RING', 'RING', 'The bright ring of a trained voice'],
+  ['voice.open', 'open', 'OPEN', 'OPEN', 'How wide the jaw opens', C.fmt.signed],
+  ['voice.tongue', 'tongue', 'TONGUE', 'TONGUE', 'The tongue forward or back', C.fmt.signed],
+  ['voice.nasal', 'nasal', 'NASAL', 'NASAL', 'How much of the voice goes through the nose'],
+  ['voice.growl', 'growl', 'GROWL', 'GROWL', 'A rough growl an octave down'],
+  ['voice.fry', 'fry', 'FRY', 'FRY', 'The slow creak of the lowest notes'],
+  ['voice.coarse', 'singCoarse', 'COARSE', 'COARSE', 'Transposes the singers, in semitones', C.fmt.signed],
+  ['voice.fine', 'singFine', 'FINE', 'FINE', 'Tunes the singers, in cents', C.fmt.signed],
+  ['voice.vibRate', 'vibRate', 'VIB RATE', 'V RATE', 'How fast the vibrato swings', hz, 0.1],
+  ['voice.vibDelay', 'vibDelay', 'VIB DELAY', 'V DELAY', 'How long a note holds still before the vibrato comes in', C.fmt.ms, 10],
+  ['voice.vibReg', 'vibReg', 'VIB EVEN', 'V EVEN', 'How steady the vibrato is. Lower and it wanders as a person does'],
+  ['voice.scoop', 'scoop', 'SCOOP', 'SCOOP', 'Each note starts a little below and rises into place'],
+  ['voice.overshoot', 'overshoot', 'OVERSHOOT', 'OVERSHOOT', 'How far the pitch passes a new note before it settles'],
+  ['voice.legato', 'legato', 'LEGATO', 'LEGATO', 'How slowly the pitch moves from note to note'],
+  ['voice.diction', 'diction', 'DICTION', 'DICTION', 'How crisp the consonants are'],
+  ['voice.whistle', 'whistle', 'WHISTLE', 'WHISTLE', 'Overtone singing. A whistle on one harmonic over the note'],
+  ['voice.wharm', 'wharm', 'HARMONIC', 'HARM', 'Which harmonic the whistle sings'],
+  ['voice.shape', 'shape', 'SHAPE', 'SHAPE', 'Effort, jaw and vibrato in one gesture. Draw it as a lane'],
+  ['voice.pull', 'vsq', 'PULL', 'PULL', 'How far every vowel goes to the point in the square'],
+  ['voice.just', 'just', 'PURE', 'PURE', 'Tunes the chord pure against its root so it stops beating'],
+  ['voice.scatter', 'scatter', 'SCATTER', 'SCATTER', 'How far apart the singers come in'],
+  ['voice.spread', 'spread', 'SPREAD', 'SPREAD', 'How far off each singer starts before finding the note'],
+  ['voice.blend', 'blend', 'BLEND', 'BLEND', 'How alike the singers sound. At 100 they are one voice'],
+  ['voice.stage', 'stage', 'STAGE', 'STAGE', 'How wide the singers stand, left to right'],
+  ['voice.inhale', 'inhale', 'BREATH SYNC', 'BREATHE', 'The singers breathe in together before each phrase'],
+  ['voice.wavePos', 'posZ', 'WAVE POS', 'POS', 'Where in the wavetable the glottis reads'],
+];
+const numDef = ([id, key, label, short, tip, fmt, step]) => ({ id, args: { value: 'num' }, label, short, noIcon: 'a number', requires: ['voice.op'], needs: needsV, tip,
+  value: opV(key, Object.assign({ fmt: fmt || (v => String(Math.round(v))), step: step || 1 }, key === 'len' ? { show: v => v || typeLen(A.patch().ops.find(q => q.type === 'VOICE')), map: v => clamp(+v, 13, 19) } : key === 'singCoarse' ? { min: -48, max: 48, map: v => clamp(Math.round(+v), -48, 48) } : key === 'singFine' ? { min: -50, max: 50, map: v => clamp(+v, -50, 50) } : {})),
+  gen: (c, r) => { const n = O.get(c.s, ['tracks', c.t]) && C.range(id, {}), st = step || 1; return { value: n ? +(Math.round((n.min + rnd(r, 1000) / 1000 * (n.max - n.min)) / st) * st).toFixed(2) : 0 }; } });
+// the vowel square's path: the operator's morph, as the cube's automorph keeps it (points 0..127 a side)
+const morphPath = c => opPath(c).concat('morph');
+// (a path is points: an operator's old morph of frames, from when it was a TABLE, is not one)
+const isPath = m => !!(m && m.stages && m.stages.every(st => st.x != null || st.y != null));
+const morphOf = c => { const o = vo(c); return o && isPath(o.morph) && o.morph.stages.length ? o.morph : null; };
+const SQ = { aim: false };
+// a path's commands need a path: a point of it first (a voice first)
+const needsPath = c => needsV(c) || (hasV(c) && !morphOf(c) ? ['voice.aimPoint', { x: 30, y: 100 }] : null);
+const legArgs = (c, r) => { const m = morphOf(c); return m && m.stages.length ? { k: rnd(r, m.stages.length) } : null; };
+C.need('voice.op', hasV, 'a VOICE operator in the sound');
+C.defs('sound', [
+  { id: 'voice.wide', args: { k: 'int' }, label: (c, a) => U.voiceWide === (a.k | 0) && U.voiceWideT === U.track ? 'NARROW' : 'EXPAND', icon: 'oVOICE', when: (c, a) => !!pt(c) && !!pt(c).ops[a.k | 0] && pt(c).ops[a.k | 0].type === 'VOICE', on: (c, a) => U.voiceWide === (a.k | 0) && U.voiceWideT === U.track,
+    tip: (c, a) => U.voiceWide === (a.k | 0) && U.voiceWideT === U.track ? 'Back to four operators side by side' : 'The choir across the whole width: singers, throats and vowels', gen: (c, r) => ({ k: rnd(r, 4) }),
+    run: (c, a) => { SQ.aim = false; U.voiceWide = U.voiceWide === (a.k | 0) && U.voiceWideT === U.track ? -1 : a.k | 0; U.voiceWideT = U.track; U.op = a.k | 0; if (U.page !== 'sound') Host.go('sound'); } },
+  { id: 'voice.singers', args: {}, label: 'SINGERS', short: 'SINGERS', noIcon: 'a number', requires: ['voice.op'], needs: needsV, tip: 'One to four singers in each voice', value: opV('choir', { min: 1, max: 4 }), gen: (c, r) => ({ value: 1 + rnd(r, 4) }) },
+  { id: 'voice.harmony', args: {}, label: 'SING', short: 'SING', noIcon: 'a choice', requires: ['voice.op'], needs: needsV, tip: 'What the choir sings: unison, octaves, fifths, a triad or spread', value: opV('harmony', { choices: () => D.HARMONY }), gen: (c, r) => ({ value: rnd(r, 5) }) },
+  { id: 'voice.type', args: {}, label: 'VOICE', short: 'VOICE', noIcon: 'a choice', requires: ['voice.op'], needs: needsV, tip: 'Who sings: bass to soprano, robot, whisper, or a character with its own range', value: opV('voiceType', { choices: () => D.VOICE_TYPES, also: c => (vo(c) || {}).len ? [O.set(opPath(c).concat('len'), 0)] : [] }), gen: (c, r) => ({ value: rnd(r, D.VOICE_TYPES.length) }) },
+  { id: 'voice.engine', args: {}, label: 'ENGINE', short: 'ENGINE', noIcon: 'a choice', requires: ['voice.op'], needs: needsV, tip: 'How singers are made: KLATT chip, TUBE throat, FOF glass, CUBE real sung vowels', value: opV('engine', { choices: () => ENGINES, also: c => (vo(c) || {}).seng && (vo(c).seng || []).some(x => x >= 0) ? [O.set(opPath(c).concat('seng'), [])] : [] }), gen: (c, r) => ({ value: rnd(r, 4) }) },
+  { id: 'voice.singerEngine', args: { s: 'int', value: 'int' }, label: (c, a) => 'SINGER ' + ((a.s | 0) + 1) + ' ENGINE', noIcon: 'a choice', when: (c, a) => hasV(c) && (a.s | 0) >= 0 && (a.s | 0) < 4, needs: needsV, tip: (c, a) => 'How singer ' + ((a.s | 0) + 1) + ' is made, apart from the rest',
+    gen: (c, r) => ({ s: rnd(r, 4), value: rnd(r, 4) }), get: (c, a) => { const o = vo(c) || {}; const e = (o.seng || [])[a.s | 0]; return e != null && e >= 0 ? e : (o.engine | 0); },
+    run: (c, a) => { const o = vo(c); const s = [-1, -1, -1, -1].map((x, i) => (o.seng || [])[i] != null ? o.seng[i] : -1); const v = clamp(a.value | 0, 0, 3); s[a.s | 0] = v === (o.engine | 0) ? -1 : v; return O.equal(s, o.seng || [-1, -1, -1, -1]) ? [] : [O.set(opPath(c).concat('seng'), s)]; } },
+  { id: 'voice.glottis', args: {}, label: 'GLOTTIS', short: 'GLOTTIS', noIcon: 'a choice', requires: ['voice.op'], needs: needsV, tip: 'The voice itself. LF a real glottis, WAVE a wavetable from the ROM', value: opV('glottis', { choices: () => GLOTTIS }), gen: (c, r) => ({ value: rnd(r, 2) }) },
+  { id: 'voice.wave', args: { value: 'int' }, label: 'GLOTTIS WAVE', short: 'WAVE', noIcon: 'a choice', when: c => hasV(c) && (vo(c).glottis | 0) === 1, needs: c => needsV(c) || (hasV(c) && (vo(c).glottis | 0) !== 1 ? ['voice.glottis', { value: 1 }] : null), tip: 'The wavetable the glottis plays',
+    gen: (c, r) => ({ value: rnd(r, D.tableSets(M.song).length) }), get: c => Math.max(0, D.tableSets(M.song).findIndex(s => s.name === (vo(c) || {}).table)),
+    run: (c, a) => { const s = D.tableSets(M.song)[a.value | 0]; return s && vo(c).table !== s.name ? [O.set(opPath(c).concat('table'), s.name)] : []; } },
+  { id: 'voice.vowel', args: {}, label: 'VOWEL', short: 'VOWEL', noIcon: 'a number', requires: ['voice.op'], needs: needsV, tip: 'Moves every vowel along the line from EE to OO', value: opV('vowel', { fmt: C.fmt.signed }), gen: (c, r) => ({ value: rnd(r, 201) - 100 }) },
+  { id: 'voice.cons', args: {}, label: 'CONSONANTS', short: 'CONSON', noIcon: 'a number', requires: ['voice.op'], needs: needsV, tip: 'How loud the consonants are', value: opV('cons'), gen: (c, r) => ({ value: rnd(r, 101) }) },
+  { id: 'voice.breath', args: {}, label: 'BREATH', short: 'BREATH', noIcon: 'a number', requires: ['voice.op'], needs: needsV, tip: 'How much breath is in the voice', value: opV('breath', { def: 10 }), gen: (c, r) => ({ value: rnd(r, 101) }) },
+  { id: 'voice.rate', args: {}, label: 'SPEED', short: 'SPEED', noIcon: 'a number', requires: ['voice.op'], needs: needsV, tip: 'How fast the words go by', value: sp('rate', { min: 25, max: 300, fmt: C.fmt.pct }), gen: (c, r) => ({ value: 25 + rnd(r, 276) }) },
+  { id: 'voice.vib', args: {}, label: 'VIB DEPTH', short: 'V DEPTH', noIcon: 'a number', requires: ['voice.op'], needs: needsV, tip: 'How wide the vibrato swings', value: sp('vib'), gen: (c, r) => ({ value: rnd(r, 101) }) },
+  ...NUMS.map(numDef).map(d => d.id === 'voice.wavePos' ? Object.assign(d, { when: c => hasV(c) && (vo(c).glottis | 0) === 1, needs: c => needsV(c) || (hasV(c) && (vo(c).glottis | 0) !== 1 ? ['voice.glottis', { value: 1 }] : null) }) : d),
+  { id: 'voice.square', args: { x: 'int', y: 'int' }, label: 'THE VOWEL SQUARE', noIcon: 'a drag', when: (c, a) => hasV(c) && a.x >= 0 && a.x <= 127 && a.y >= 0 && a.y <= 127, needs: needsV, tip: 'Click or drag to the vowel to sing toward',
+    gen: (c, r) => ({ x: rnd(r, 128), y: rnd(r, 128) }),
+    run: (c, a) => { const o = vo(c), P = opPath(c), x = Math.round(a.x), y = Math.round(a.y); const ops = []; if (o.pos !== x) ops.push(O.set(P.concat('pos'), x)); if ((o.posY || 0) !== y) ops.push(O.set(P.concat('posY'), y)); if (!o.vsq) ops.push(O.set(P.concat('vsq'), 100)); return ops; } },
+  { id: 'voice.throat', args: {}, label: 'THE THROAT', noIcon: 'its name', on: () => !!U.voiceThroat, requires: ['voice.op'], needs: needsV, tip: 'The throat as it sings, or the vowel square', gen: () => ({}),
+    run: () => { U.voiceThroat = U.voiceThroat ? 0 : 1; } },
+  { id: 'voice.aim', args: {}, label: 'AIM', icon: 'bullseye', on: () => SQ.aim, requires: ['voice.op'], needs: needsV, tip: () => SQ.aim ? 'Click in the square to add points, here again when done' : 'Aim a path. Each click in the square adds a point to sing through', gen: () => ({}),
+    run: () => { SQ.aim = !SQ.aim; if (!SQ.aim) Host.say('The path: done aiming'); } },
+  { id: 'voice.aimPoint', args: { x: 'int', y: 'int' }, label: 'A POINT OF THE PATH', icon: 'bullseye', when: (c, a) => hasV(c) && a.x >= 0 && a.x <= 127 && a.y >= 0 && a.y <= 127, needs: needsV, tip: 'Add a point to the path the vowel moves along', gen: (c, r) => ({ x: rnd(r, 128), y: rnd(r, 128) }),
+    run: (c, a) => { const o = vo(c), m = isPath(o.morph) ? O.clone(o.morph) : { on: 1, from: { x: o.pos || 0, y: o.posY || 0, z: 0 }, stages: [], loop: 0 };
+      if (!m.stages.length) m.from = { x: o.pos || 0, y: o.posY || 0, z: 0 }; if (m.stages.length >= 8) return [];
+      m.stages.push({ x: Math.round(a.x), y: Math.round(a.y), z: 0, time: 400, sync: 0 }); m.on = 1;
+      const ops = [O.set(morphPath(c), m)]; if (!o.vsq) ops.push(O.set(opPath(c).concat('vsq'), 100)); return ops; } },
+  { id: 'voice.pathOn', args: {}, label: 'PATH ON', icon: 'power', when: c => !!morphOf(c), needs: needsPath, on: c => !!(morphOf(c) || {}).on, tip: 'The path on or off. It starts again at each note', gen: () => ({}), run: c => [O.set(morphPath(c).concat('on'), morphOf(c).on ? 0 : 1)] },
+  { id: 'voice.pathLoop', args: { value: 'int' }, label: 'AT THE END', noIcon: 'a choice', when: c => !!morphOf(c), needs: needsPath, tip: 'At the end of the path stop, start again, or go back and forth', gen: (c, r) => ({ value: rnd(r, 3) }), get: c => (morphOf(c) || {}).loop | 0, run: (c, a) => [O.set(morphPath(c).concat('loop'), clamp(a.value | 0, 0, 2))] },
+  { id: 'voice.leg', args: { k: 'int', steps: 'int' }, label: 'DRAG A LEG', noIcon: 'a drag', when: (c, a) => !!morphOf(c) && !!morphOf(c).stages[a.k], needs: needsPath, tip: 'Drag across to make this leg of the path longer or shorter', gen: (c, r) => { const x = legArgs(c, r); return x ? Object.assign(x, { steps: rnd(r, 7) - 3 }) : null; },
+    run: (c, a) => { const st = morphOf(c).stages[a.k]; return [O.set(morphPath(c).concat('stages', a.k, 'time'), clamp(Math.round(((st.time || 400) * Math.pow(1.06, a.steps)) / 10) * 10, 10, 20000))]; } },
+  { id: 'voice.pathClear', args: {}, label: 'CLEAR THE PATH', icon: 'init', when: c => !!morphOf(c) && morphOf(c).stages.length > 0, tip: 'Remove every point of the path', gen: () => ({}), run: c => { SQ.aim = false; return [O.set(morphPath(c).concat('stages'), []), O.set(morphPath(c).concat('on'), 0)]; } },
+]);
+// ======================================================================= THE THROAT (14.4): the tract as it sings
+// In the spirit of Pink Trombone: the singer's tract drawn from the side, the glottis at the bottom, the throat going up
+// and turning forward through the mouth to the lips; the roof and the back of the throat fixed, the tongue and the floor
+// moving with the area the engine sings now (the status's speechNow.area, 44 points glottis to lips, in cm2; Speech.cpp
+// areaOf), the nose open as far as the velum lets it, the glottis lit while it voices. At rest (nothing sung yet): the
+// neutral tube, Story's OMEGA (src/stellate88/TractData.h).
+const OMEGA = [0.79788, 0.82823, 0.85751, 0.93034, 1.05119, 1.15867, 1.29304, 1.41672, 1.525, 1.6063, 1.66138, 1.70022, 1.71218, 1.72279, 1.72763, 1.73566,
+  1.73952, 1.75973, 1.78335, 1.79231, 1.79154, 1.7865, 1.77938, 1.76717, 1.75078, 1.73043, 1.71478, 1.71479, 1.7101, 1.72227, 1.73385, 1.72571,
+  1.72694, 1.72306, 1.71315, 1.72378, 1.74626, 1.76185, 1.7421, 1.72065, 1.69964, 1.67293, 1.63256, 1.57894];
+A.TRACT_REST = OMEGA.map(o => Math.PI / 4 * o * o);
+A.tractNow = () => { const a = (M.speechNow || {}).area; return Array.isArray(a) && a.length === 44 && a.some(v => v > 0) ? a : A.TRACT_REST; };
+// the centre line: up the throat (the first 16 points), round the bend (to 26), forward through the mouth to the lips;
+// x, y in units of the drawing's scale, and the normal pointing to the roof / the back wall. (Drawn shorter and wider
+// than a throat is, as Pink Trombone draws it: a 17.5 cm tube 2 cm across would be a line)
+A.tractLine = () => {
+  const out = [], RB = 3;
+  for (let j = 0; j < 44; ++j) {
+    let x, y, nx, ny;
+    if (j <= 16) { x = 0; y = (16 - j) * 10 / 16; nx = -1; ny = 0; }
+    else if (j <= 26) { const th = (j - 16) / 10 * Math.PI / 2; x = RB - RB * Math.cos(th); y = -RB * Math.sin(th); nx = -Math.cos(th); ny = -Math.sin(th); }
+    else { x = RB + (j - 26) * 8 / 17; y = -RB; nx = 0; ny = -1; }
+    out.push({ x, y, nx, ny });
+  }
+  return out;
+};
+const VELUM_AT = 24;
+// ======================================================================= the vowel square (Story's (q1, q2) plane)
+// the plane's corners and the vowels' places in it, from src/stellate88/TractData.h (tools/tract_fit.cpp)
+const QL = [-6.5051, 7.1733], QY = [-5.9836, 6.7324];
+const VOWELS = [['IY', -4.2253, -0.0362], ['IH', -2.2934, -0.4244], ['E', -1.8459, -0.4017], ['EH', -0.2698, -0.5433], ['AE', 1.631, -0.3602], ['AA', 4.8936, -0.47],
+  ['AO', 3.2914, -3.8643], ['OW', 2.217, 3.6628], ['UH', 0.3503, 3.5584], ['UW', -1.1378, 4.613], ['AH', 2.512, 1.4058], ['ER', 0.1465, -2.9216], ['AX', 0.1047, 1.6667]];
+A.VOWEL_SQUARE = VOWELS.map(([k, a, b]) => ({ k, x: (a - QL[0]) / (QL[1] - QL[0]) * 127, y: (b - QY[0]) / (QY[1] - QY[0]) * 127 }));
+// ======================================================================= the VOICE operator, expanded in SOUND
+// (SOUND draws a VOICE operator's card the width of all four while it is expanded: V.voiceWideOp; the card's head is
+// SOUND's, its body this: the words it sings, the choir, the singer, the vowel square)
+A.voiceWideOp = pt => { const k = U.voiceWide; return k != null && k >= 0 && U.voiceWideT === U.track && pt === A.patch() && pt.ops[k] && pt.ops[k].type === 'VOICE' ? k : -1; };
+// what the page's drawing reads
+A.voiceParts = { sp, ENG_SHORT, GLOTTIS, isPath, SQ, VELUM_AT };
+})();

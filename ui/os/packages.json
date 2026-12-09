@@ -133,7 +133,8 @@
     "mod.js",
     "desk.js",
     "mix.js",
-    "sound.js"
+    "sound.js",
+    "voice.js"
    ]
   },
   {
