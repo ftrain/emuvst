@@ -275,6 +275,17 @@ target_link_libraries(s88smarteq PRIVATE s88_engine)
 target_compile_definitions(s88smarteq PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_FIX_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/smarteq")
 add_test(NAME s88smarteq COMMAND s88smarteq WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# The big sounds (3.1): ui/presets/chains.json rendered and measured, chain and dry (build/s88big [ui] [outdir])
+add_executable(s88big tools/big_sounds.cpp)
+target_link_libraries(s88big PRIVATE s88_engine)
+
+# The DSP-88's chain (3.1): the feeds' math, reverbs last, old songs unchanged, FUZZ DOUBLER REVERSE WIDTH, rev C, the
+# DSP-88's budget, determinism, the cost
+add_executable(s88fxchain tests/s88fxchain.cpp)
+target_link_libraries(s88fxchain PRIVATE s88_engine)
+target_compile_definitions(s88fxchain PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+add_test(NAME s88fxchain COMMAND s88fxchain WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # SUBs (section 19): two chains of variants on loops 1..13, live and rendered; a song without SUBs sample for sample
 # The budget (section 22): eight tracks and the fold-down, program changes, the shared pool and its steals, RAM
 add_executable(s88budgettest tests/s88budget.cpp)

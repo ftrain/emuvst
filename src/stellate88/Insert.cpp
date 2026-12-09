@@ -20,12 +20,24 @@ inline float ringAt(const std::vector<int16_t>& r, double p) {
     const float f = float(q - double(i));
     return (float(r[i]) + float(r[j] - r[i]) * f) * (1.f / 16384);
 }
+// the FUZZ's clipper, x / sqrt(1 + x^2) (a diode pair's soft knee), antialiased to the first order: the difference of
+// its antiderivative sqrt(1 + x^2) over the step (Parker, Zavalishin, Le Bivic 2016), the clipper at the midpoint when
+// the step is too small for that
+inline float adaaClip(float x, float& x1) {
+    const float dx = x - x1;
+    float y;
+    if (std::fabs(dx) > 1e-4f) y = (std::sqrt(1 + x * x) - std::sqrt(1 + x1 * x1)) / dx;
+    else { const float m = 0.5f * (x + x1); y = m / std::sqrt(1 + m * m); }
+    x1 = x;
+    return y;
+}
 inline int16_t toRing(float x) { return int16_t(std::lround(clampf(std::isfinite(x) ? x : 0.f, -1.99f, 1.99f) * 16384)); } // +-2 full scale
 } // namespace
 
 void InsertProc::prepare(double rate, bool withRing) {
     sr = rate;
     for (auto& r : ring) r.assign(withRing ? size_t(sr * 3) : 0, 0);
+    dbl.init(size_t(sr * 0.08));
     reset();
 }
 
@@ -35,6 +47,13 @@ void InsertProc::reset() {
     tA1 = tA2 = tR1 = tR2 = 0;
     gPk = 0; gGain = 1; gHold = 0; gOpen = true;
     keyHpf.reset(); keyHz = -1;
+    for (Biquad* b : { &fzHp1, &fzLp1, &fzHp2, &fzLp2, &fzMid, &dblLp }) b->reset();
+    fzX1[0] = fzX1[1] = fzX2[0] = fzX2[1] = 0;
+    fzEnv = 0;
+    fzTl[0] = fzTl[1] = fzTh[0] = fzTh[1] = 0;
+    for (float& f : fzLast) f = -1;
+    dbl.clear();
+    dblPh[0] = 0; dblPh[1] = 0.37; dblDrift = 0; dblDriftT = 0; dblNow = -1; dblRs = 0x2545F491u; dblLast = -1;
     tone.reset();
     hold[0] = hold[1] = 0;
     holdN = 0;
@@ -292,6 +311,79 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         for (float* e : { &tA1, &tA2, &tR1, &tR2 }) if (*e < 1e-20f) *e = 0;
         break;
     }
+    case INS_FUZZ: {
+        // The Big Muff's circuit, by its parts: a coupling high-pass; two gain stages, each clipped by a diode pair
+        // (antialiased) and rounded off by its capacitor (a low-pass), with a coupling high-pass between; the tone
+        // stack, a first-order low-pass (720 Hz) and high-pass (1.8 kHz), as the circuit's resistors and capacitors make
+        // them, blended by TONE (in the middle, the scoop its sound is known for), MIDS filling the scoop back with the
+        // band between; the volume. SUSTAIN is the gain (each stage 2 .. 60 times), LEVEL the output. An expander at the
+        // input (1:3 under -70 dBFS) keeps the fuzz from raising the converter's floor into a hiss between notes.
+        if (fzLast[2] < 0) { fzLast[2] = 1; fzHp1.highpass(70, 0.6, sr); fzLp1.lowpass(5600, 0.6, sr); fzHp2.highpass(110, 0.6, sr); fzLp2.lowpass(4200, 0.6, sr); fzMid.lowpass(2500, 0.6, sr); }
+        const float envUp = float(1 - std::exp(-1 / (0.001 * sr))), envDn = float(1 - std::exp(-1 / (0.08 * sr)));
+        const float kLo = float(1 - std::exp(-2 * PI * 720 / sr)), kHi = float(1 - std::exp(-2 * PI * 1800 / sr)), thr = 3.1623e-4f; // (-70 dBFS)
+        for (int i = 0; i < n; ++i) {
+            const float sus = clampf(moving ? at(0, i) : p[0], 0, 100) / 100, tn = clampf(moving ? at(1, i) : p[1], 0, 100) / 100;
+            const float mids = clampf(moving ? at(2, i) : p[2], 0, 100) / 100, lev = clampf(moving ? at(3, i) : p[3], 0, 100) / 100;
+            const float g = 2 + sus * sus * 58;
+            const float a = std::max(std::fabs(L[i]), std::fabs(R[i]));
+            fzEnv += (a - fzEnv) * (a > fzEnv ? envUp : envDn);
+            const float ex = fzEnv >= thr ? 1.f : (fzEnv / thr) * (fzEnv / thr); // 1:3 below: 2 dB down for each dB under
+            wet += (target - wet) * wk;
+            float io[2] = { L[i], R[i] };
+            for (int c = 0; c < 2; ++c) {
+                float x = fzHp1.run(io[c] * ex, c);
+                x = fzLp1.run(adaaClip(x * g, fzX1[c]), c);
+                x = fzHp2.run(x, c);
+                x = fzLp2.run(adaaClip(x * g, fzX2[c]), c);
+                fzTl[c] += (x - fzTl[c]) * kLo;
+                fzTh[c] += (x - fzTh[c]) * kHi;
+                const float lo = fzTl[c], hi = x - fzTh[c], mid = fzMid.run(x - lo, c);
+                const float y = (lo * (1 - tn) + hi * tn + mid * mids * 0.9f) * lev * 0.5f;
+                io[c] += (y - io[c]) * wet;
+            }
+            L[i] = io[0]; R[i] = io[1];
+        }
+        if (fzEnv < 1e-20f) fzEnv = 0;
+        for (int c = 0; c < 2; ++c) { if (std::fabs(fzTl[c]) < 1e-20f) fzTl[c] = 0; if (std::fabs(fzTh[c]) < 1e-20f) fzTh[c] = 0; }
+        break;
+    }
+    case INS_DOUBLER: {
+        // ADT, the studio's double-tracking: the track (its two sides as one) a second time, 10 .. 45 ms late (TIME), its
+        // speed wandering as a second tape machine's would (two slow wows and a seeded drift: DEPTH, up to about 15
+        // cents), a little duller (TONE); the original towards one side and the double towards the other (SPREAD), each
+        // equal-power. MIX brings the double in: at 0 the track is as it was.
+        const uint32_t sd = seed;
+        if (dblLast < 0) { dblRs = sd | 1u; dblLast = 0; }
+        float tonePrev = -1, oc = 0, os = 1, dc = 1, ds = 1;
+        for (int i = 0; i < n; ++i) {
+            const float tm = clampf(moving ? at(0, i) : p[0], 0, 100) / 100, dp = clampf(moving ? at(1, i) : p[1], 0, 100) / 100;
+            const float tn = clampf(moving ? at(3, i) : p[3], 0, 100) / 100, spread = clampf(moving ? at(2, i) : p[2], 0, 100) / 100;
+            if (i == 0 || (moving && (i & 15) == 0)) {
+                if (tn != tonePrev) { dblLp.lowpass(2500 + tn * 15000, 0.6, sr); tonePrev = tn; }
+                // (the original as a stereo panner moves a stereo pair: the right folded into the left as it goes)
+                const float xo = (1 - spread) * float(PI) / 2, ad = (1 + spread) * float(PI) / 4;
+                oc = std::cos(xo); os = std::sin(xo); dc = 1.41421f * std::cos(ad); ds = 1.41421f * std::sin(ad);
+            }
+            const double want = (0.010 + tm * 0.035) * sr;
+            if (dblNow < 0) dblNow = want;
+            dblNow += (want - dblNow) * 0.0005;
+            dblPh[0] += 0.43 / sr; if (dblPh[0] >= 1) dblPh[0] -= 1;
+            dblPh[1] += 1.13 / sr; if (dblPh[1] >= 1) dblPh[1] -= 1;
+            if (--dblDriftT <= 0) { dblRs = dblRs * 1664525u + 1013904223u; dblDriftT = sr * 0.25; }
+            dblDrift += ((float(dblRs >> 8) / float(1 << 24)) * 2 - 1 - dblDrift) * 1.5e-5;
+            // a wow of depth D samples at f Hz bends the pitch by 2 pi f D / sr: at DEPTH 100 about 15 cents
+            const double wander = dp * sr * (0.0018 * std::sin(2 * PI * dblPh[0]) + 0.0005 * std::sin(2 * PI * dblPh[1]) + 0.004 * dblDrift);
+            dbl.push((L[i] + R[i]) * 0.5f);
+            const float x = dblLp.run(dbl.tap(dblNow + dp * sr * 0.0025 + wander), 0);
+            // the original pans to -spread, the double to +spread (at 0 both in the middle), each at 0.72
+            const float ol = L[i] + R[i] * oc, orr = R[i] * os;
+            const float yl = 0.72f * (ol + x * dc), yr = 0.72f * (orr + x * ds);
+            wet += (target - wet) * wk;
+            L[i] += (yl - L[i]) * wet;
+            R[i] += (yr - R[i]) * wet;
+        }
+        break;
+    }
     default: break;
     }
     for (int q = 0; q < 4; ++q) lastP[q] = p[q];
@@ -349,6 +441,22 @@ void InsertProc::chopper(const InsertSlot& s, float* L, float* R, int n, const C
         R[i] += (out[1] - R[i]) * wet;
         if (++w == N) w = 0;
     }
+}
+
+void TrackStrip::width(float* L, float* R, float width, int n, double sr) {
+    const float target = clampf(width, 0, 200) / 100;
+    const float k = float(1 - std::exp(-1 / (0.01 * sr))), hk = float(1 - std::exp(-2 * PI * 150 / sr));
+    for (int i = 0; i < n; ++i) {
+        wNow += (target - wNow) * k;
+        const float m = (L[i] + R[i]) * 0.5f, sd = (L[i] - R[i]) * 0.5f;
+        wHp += (sd - wHp) * hk; // the side's lows (a one-pole), so its highs are sd - wHp
+        const float s2 = wNow <= 1 ? sd * wNow : sd + (sd - wHp) * (wNow - 1);
+        L[i] = m + s2;
+        R[i] = m - s2;
+    }
+    if (std::fabs(wNow - target) < 1e-5f) wNow = target;
+    if (wNow == 1) wHp = 0; // (at rest: the next widening starts clean)
+    if (std::fabs(wHp) < 1e-20f) wHp = 0;
 }
 
 void TrackStrip::process(const float* L, const float* R, float level, float pan, bool muted, const float* sends,

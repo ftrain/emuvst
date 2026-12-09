@@ -874,8 +874,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
     std::vector<float> bus(nb, 0.f), pk(nb, 0.f);
     for (int t = 0; t < s.nTracks; ++t) {
         const Track& tr = s.tracks[size_t(t)];
-        double fx = 0;
-        for (int k = 0; k < numFx; ++k) if (s.fx[size_t(k)].type != FX_OFF) fx += std::pow(tr.sends[k] / 100, 2) * std::pow(s.fx[size_t(k)].ret / 100 * 1.4, 2);
+        const double fx = fxReturnPower(s, tr.sends, false); // ---- the DSP-88 chain hook (3.1): the feeds' reach (Model.h)
         const double f = 1 + fx * fromDb10(c.fx), cr = fromDb10(c.crest[out.tracks[size_t(t)].role]);
         for (size_t b = 0; b < nb; ++b) { bus[b] += float(out.tracks[size_t(t)].bins[b] * f); pk[b] += float(out.tracks[size_t(t)].bins[b] * cr); }
     }
@@ -1101,16 +1100,20 @@ Json mixLevels(const Song& s, const Json& doc, const Bank& bank, const Json& opt
     // space: the reverbs' returns (HALL, PLATE, ROOM, GATED, SHIMMER) against the dry mix, to the profile's (dB)
     Json space = Json::object();
     if (levels && prof.isObject() && prof["space"].isNumber()) { // (a number: the band's profiles' space is an object of their own, BUILD's)
-        auto reverb = [](int type) { return type == FX_HALL || type == FX_PLATE || type == FX_ROOM || type == FX_GATED || type == FX_SHIMMER; };
+        auto reverb = [](int type) { return isReverbFx(type); }; // (REVERSE too)
         // (each return's wet apart: a return at its top stays there while the others go on, so the answer is the one gain
         // that gets there, and a second run finds nothing to do)
         std::vector<float> dry(e2.bus.size(), 0.f), wet(e2.bus.size(), 0.f);
         std::vector<std::vector<float>> wetK(size_t(numFx), std::vector<float>(e2.bus.size(), 0.f));
         for (int t = 0; t < s.nTracks; ++t) {
+            double reach[numFx][numFx];
+            fxReach(s, reach); // ---- the DSP-88 chain hook (3.1): what each send brings to each reverb through the feeds
             for (size_t b = 0; b < dry.size(); ++b) dry[b] += e2.tracks[size_t(t)].bins[b];
             for (int k = 0; k < numFx; ++k) {
                 if (!reverb(s.fx[size_t(k)].type)) continue;
-                const double f = std::pow(after.tracks[size_t(t)].sends[k] / 100, 2) * std::pow(s.fx[size_t(k)].ret / 100 * 1.4, 2) * fromDb10(fitted().fx) * fromDb10(reverbEnergyDb(s.fx[size_t(k)])); // (its type and size: reverbEnergyDb)
+                double sp = 0; // (no feeds: the send into k alone, exactly)
+                for (int j = 0; j < numFx; ++j) if (reach[j][k] > 0) sp += std::pow(after.tracks[size_t(t)].sends[j] / 100, 2) * reach[j][k];
+                const double f = sp * std::pow(s.fx[size_t(k)].ret / 100 * 1.4, 2) * fromDb10(fitted().fx) * fromDb10(reverbEnergyDb(s.fx[size_t(k)])); // (its type and size: reverbEnergyDb)
                 for (size_t b = 0; b < dry.size(); ++b) wetK[size_t(k)][b] += float(e2.tracks[size_t(t)].bins[b] * f);
             }
         }

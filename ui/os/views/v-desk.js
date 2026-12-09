@@ -305,7 +305,7 @@ V.groupStripDraw = (g, x, y, w, h) => {
 V.keyRow = (A, it, x, y, w) => {
   const half = Math.floor((w - 4) / 2), ch = V.keyChoices(M.song, A);
   K.pick('mx.ikey', x, y, half, 16, Object.assign(bindRun('insert.key', A, { label: 'KEY', lw: 34, opts: ch.map(q => q.label), def: 0, menuW: 210 }), { short: v => (ch[v] || ch[0]).label }));
-  K.slider('mx.ikhp', x + half + 4, y, w - half - 4, 16, bindRun('insert.keyHp', A, { label: 'KEY HP', lw: 50, vw: 46, min: 0, max: 127, def: 0, fmt: V.cutText || (v => String(v)), col: 'g3' }));
+  K.slider('mx.ikhp', x + half + 4, y, w - half - 4, 16, bindRun('insert.keyHp', A, { label: 'KEY HP', lw: 50, vw: 46, min: 0, max: 127, def: 0, fmt: v => v > 0 ? Math.round(M.eqCutHz(v)) + ' HZ' : 'OFF', col: 'g3' }));
 };
 // the master's rows: its EQ, MONO, A/B, and the phase meter (the correlation, the mid and the side)
 V.masterDesk = (x, y, w) => {
