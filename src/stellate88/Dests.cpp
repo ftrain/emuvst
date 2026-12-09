@@ -137,6 +137,11 @@ std::vector<DestDef> build() {
     // a DRUMS track's pads, each muted by a lane (appended: the indexes above hold)
     for (int k = 0; k < 8; ++k) put({ "", "", DS_TRACK, DC_LIN, 0, 1, F_T_PADMUTE, 0, 0, 0, true, "DRUMS" }, "PAD " + std::to_string(k + 1) + " MUTE", "PADS", k, 0);
     for (const Row& r : DRIVER_ROWS) put(r, r.id, r.group, r.op, r.legacy);
+    // (s88-voicebatch-sample) a SAMPLE operator's COARSE transpose, semitones, for A..D (appended: the indexes above hold)
+    for (int k = 0; k < numOps; ++k) {
+        const std::string g = std::string("OP ") + char('A' + k);
+        put({ "", "", DS_VOICE, DC_LIN, -48, 48, F_OP_COARSE, 0, 0, 0, true, "SAMPLE" }, g + " COARSE", g, k, 0);
+    }
     return d;
 }
 } // namespace
@@ -244,6 +249,7 @@ float* fieldOf(const DestDef& d, Patch& p, int op) {
 int* intFieldOf(const DestDef& d, Patch& p) {
     switch (d.field) {
     case F_OP_RATIO: return &p.ops[size_t(std::clamp(d.op, 0, numOps - 1))].ratio;
+    case F_OP_COARSE: return &p.ops[size_t(std::clamp(d.op, 0, numOps - 1))].coarse;
     case F_GRIT: return &p.grit;
     case F_BITS: return &p.bits;
     case F_RATE: return &p.rate;

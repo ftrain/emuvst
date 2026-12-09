@@ -137,9 +137,12 @@ Op opFrom(const Json& j, int version) {
     if (j["sample"].isString()) o.sampleName = j["sample"].str(); // a library group, by name
     else o.sample = std::max(0, inum(j, "sample", 0));           // version 1: an index
     o.rrMode = std::clamp(inum(j, "rrMode", 1), 0, 3);
-    o.slice = inum(j, "slice", -1);
+    o.slice = std::max(-2, inum(j, "slice", -1));
     o.start = num(j, "start", 0);
     o.rev = inum(j, "rev", 0);
+    o.coarse = std::clamp(inum(j, "coarse", 0), -48, 48);
+    o.root = std::clamp(inum(j, "root", -1), -1, 127);
+    for (const auto& x : j["slices"].items()) { if (o.nsl >= int(o.sl.size())) break; if (x.isNumber()) o.sl[size_t(o.nsl++)] = std::max(0, x.integer(0)); }
     o.keytrack = inum(j, "keytrack", o.keytrack);
     o.vel = num(j, "vel", 50);
     o.vowel = num(j, "vowel", 0);

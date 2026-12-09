@@ -2241,11 +2241,15 @@ live notes and MIDI play the track's current program. The engine (`Song::secProg
 singer's early consonants and a note's negative offset still sound the section's program. DECAY, the drum macros, the
 routes, the tables and the samples apply to every program. The status says each track's program.
 
-On the screen: SOUND's PROGRAMS menu: KEEP AS A PROGRAM (the sound as it is, kept as a program: edit on, and a section
-can switch back), EDIT <program> (brings it to the front, where SOUND edits it: it and the front sound change places,
-and the program changes with them, so the song plays the same), REMOVE. ARRANGE: a cell's menu has the PROGRAM CHANGE
-for that track at that section (NO CHANGE, or a program by number and name); a change shows as an amber `P2` at the
-cell's start. Every edit is one undo step; removing, moving or duplicating a track carries its program changes.
+On the screen a track's programs are its **TRACK SOUNDS** (section 31: "program" named nothing else on the screen, and
+read like a user preset): SOUND 1 is the track's own, SOUND 2 the first program, and so on. SOUND's TRACK SOUNDS menu:
+ADD A TRACK SOUND (the sound as it is, added as a track sound: edit on, and a section can switch back), EDIT SOUND n
+(brings it to the front, where SOUND edits it: it and the front sound change places, and the program changes with
+them, so the song plays the same), REMOVE SOUND n. ARRANGE: a cell's menu has SOUND FOR THIS SECTION for that track at
+that section (NO CHANGE, or a sound by number and name); a change shows as an amber `S2` at the cell's start (`S1`: back
+to the track's own). Every edit is one undo step; removing, moving or duplicating a track carries its program changes.
+SAVE (beside INIT; it was KEEP) is something else: it saves the sound to the library as a **USER PRESET**. The song
+still says `programs` and `pc`, and the command ids stay (`program.keep`, `section.pc`, `sound.keep`).
 
 ### 22.2 The pool: operator slots
 
@@ -2342,7 +2346,8 @@ songs are untouched.
 - **EXPANDED** is in the song menu (and the gauge; LO-RES: SETUP), a setting of the machine the song asks for:
   `song.machine.expanded` (0 or 1; song.machine is the home of the machine-wide settings, with the converter's), so a
   song made with the card plays with it anywhere and renders the same. Putting it in or out is one undo step.
-- **Programs** in LO-RES: SOUND's PROGRAMS sheet (keep, edit, remove); a cell's sheet in ARRANGE has the program change.
+- **Track sounds** in LO-RES: SOUND's TRACK SOUNDS sheet (add, edit, remove); a cell's sheet in ARRANGE has SOUND FOR THIS
+  SECTION.
 
 ![HI-RES: the gauge left of the master volume](budget/hires.png) ![ARRANGE: program changes (P1, P0)](budget/arrange.png)
 ![SOUND: slots a note](budget/sound.png) ![the socket picker: each kind's slots](budget/socket.png)

@@ -40,7 +40,14 @@ const OPF = {
   voiceType: ['SINGER', 0, 5, 1, null, 'Singer: BASS to SOPRANO, ROBOT or WHISPER'], choir: ['CHOIR', 1, 4, 1, null, 'Number of singers, 1 to 4'],
   harmony: ['SING', 0, 4, 0, null, 'What the choir sings: unison, octaves, fifths, a triad or spread'], vowel: ['VOWEL', -100, 100, 0, K.signed, 'Shift the vowels'],
   cons: ['CONS', 0, 100, 100, null, 'Consonant strength'], breath: ['BREATH', 0, 100, 10, null, 'Breath noise'], snap: ['SNAP', 0, 100, 50, null, 'Attack and noise'],
+  // SAMPLE (section 31): a transpose in semitones; the key it plays at its own pitch; which slice of a chop it plays
+  coarse: ['COARSE', -48, 48, 0, K.signed, 'Transpose, in semitones'], root: ['ROOT', -1, 127, -1, M.noteName, 'The key that plays the sample at its own pitch. Double-click: the sample\'s own'],
 };
+// a SAMPLE operator's ROOT as it plays (its own, or the sample's), and its slice choice as a list: WHOLE, BY KEY, 1, 2 ...
+V.sampleRoot = op => op && op.root >= 0 ? op.root : ((M.samples || [])[M.sampleOf ? M.sampleOf(op || {}) : 0] || {}).root || 60;
+V.sliceOpts = op => ['WHOLE', 'BY KEY'].concat(Array.from({ length: ((op && op.slices) || []).length }, (_, i) => 'SLICE ' + (i + 1)));
+const sliceIndex = op => op.slice === -2 ? 1 : op.slice >= 0 ? op.slice + 2 : 0;
+V.sliceIndex = sliceIndex;
 const ENVF = { a: ['A', 0, 10000, 2, K.ms, 'Attack time'], d: ['D', 1, 10000, 400, K.ms, 'Decay time'], s: ['S', 0, 100, 80, K.pct, 'Sustain level'], r: ['R', 1, 10000, 300, K.ms, 'Release time'] };
 const PF = {
   glide: ['GLIDE', 0, 1000, 0, K.ms, 'Glide time'], glideMode: ['WHEN', 0, 2, 0, null, 'When to glide: always, on overlapping notes, or on notes marked slide'],
@@ -74,18 +81,18 @@ C.defs('sound', [
   { id: 'menu.padSound', label: 'PAD SOUND', short: 'PAD SOUND', icon: 'oDRUM', when: c => c.drum, tip: () => 'Load a drum sound into pad ' + (U.pad + 1), gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'sound.init', label: 'INIT', short: 'INIT', icon: 'init', tip: c => c.drum ? 'Reset this pad to a plain saw' : 'Reset to a plain saw', gen: () => ({}),
     run: c => { const p = D.initPatch(); if (c.drum) p.note = (patchOf(c) || {}).note || 36 + U.pad; K.say('Init ' + (c.drum ? 'pad ' + (U.pad + 1) : c.tr.name)); return [O.set(PP(c), p)]; } },
-  // programs (section 22): the track's other sounds, for a section to switch to
-  { id: 'menu.programs', label: 'PROGRAMS', icon: 'pSound', tip: 'The sounds this track can switch to at a section', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'program.keep', label: 'KEEP AS A PROGRAM', icon: 'plus', when: c => !!c.tr && ((c.tr.programs || []).length < (M.MAX_PROGRAMS || 15)), tip: 'Keep this sound as a program, then change it: a section can switch back',
+  // track sounds (section 22; the song's `programs`): the track's other sounds, for a section to switch to
+  { id: 'menu.programs', label: 'TRACK SOUNDS', icon: 'pSound', tip: 'Other sounds this track can switch to where a section starts', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'program.keep', label: 'ADD A TRACK SOUND', icon: 'plus', when: c => !!c.tr && ((c.tr.programs || []).length < (M.MAX_PROGRAMS || 15)), tip: 'Add a copy of this sound to the track, then change it: a section can switch back',
     gen: () => ({}), run: c => E.keepProgram(c.s, c.t) },
-  { id: 'program.edit', label: (c, a) => 'EDIT ' + (((c.tr.programs || [])[a.p - 1] || {}).name || 'A PROGRAM'), icon: 'pSound', when: (c, a) => !!(c.tr.programs || [])[a.p - 1],
-    tip: 'Bring this program to the front to edit it: the song still plays the same',
+  { id: 'program.edit', label: (c, a) => (c.tr.programs || [])[a.p - 1] ? 'EDIT SOUND ' + (a.p + 1) + ' · ' + c.tr.programs[a.p - 1].name : 'EDIT A TRACK SOUND', icon: 'pSound', when: (c, a) => !!(c.tr.programs || [])[a.p - 1],
+    tip: 'Bring this sound to the front to edit it. The song still plays the same',
     gen: (c, r) => (c.tr.programs || []).length ? { p: 1 + rnd(r, c.tr.programs.length) } : null, run: (c, a) => E.editProgram(c.s, c.t, a.p) },
-  { id: 'program.remove', label: (c, a) => 'REMOVE ' + (((c.tr.programs || [])[a.p - 1] || {}).name || 'A PROGRAM'), icon: 'trash', when: (c, a) => !!(c.tr.programs || [])[a.p - 1],
-    tip: 'Remove this program: the sections that chose it keep the sound before',
+  { id: 'program.remove', label: (c, a) => (c.tr.programs || [])[a.p - 1] ? 'REMOVE SOUND ' + (a.p + 1) + ' · ' + c.tr.programs[a.p - 1].name : 'REMOVE A TRACK SOUND', icon: 'trash', when: (c, a) => !!(c.tr.programs || [])[a.p - 1],
+    tip: 'Remove this track sound. The sections that chose it keep the sound before',
     gen: (c, r) => (c.tr.programs || []).length ? { p: 1 + rnd(r, c.tr.programs.length) } : null, run: (c, a) => E.removeProgram(c.s, c.t, a.p) },
-  { id: 'sound.keep', label: 'KEEP', short: 'KEEP', icon: 'save', tip: 'Keep this sound as a user preset', prompt: { title: 'KEEP SOUND', text: 'A name for the preset:', value: c => patchOf(c).name, max: 14 }, gen: (c, r) => ({ value: 'KEPT ' + rnd(r, 99) }),
-    run: (c, a) => L.saveUser('patches', a.value, { name: a.value, cat: c.drum ? 'DRUM' : 'USER', patch: V.clone(Object.assign({}, patchOf(c), { name: a.value })) }).then(() => { K.say('Kept ' + a.value); return null; }) },
+  { id: 'sound.keep', label: 'SAVE', short: 'SAVE', icon: 'save', tip: 'Save this sound to the library as a user preset', prompt: { title: 'SAVE AS A USER PRESET', text: 'A name for the user preset:', value: c => patchOf(c).name, max: 14 }, gen: (c, r) => ({ value: 'MINE ' + rnd(r, 99) }),
+    run: (c, a) => L.saveUser('patches', a.value, { name: a.value, cat: c.drum ? 'DRUM' : 'USER', patch: V.clone(Object.assign({}, patchOf(c), { name: a.value })) }).then(() => { K.say('Saved ' + a.value + ' as a user preset'); return null; }) },
   { id: 'track.mode', label: 'TRACK KIND', noIcon: 'its label', short: (c, a) => ['POLY', 'MONO', 'DRUMS'][a.v], icon: (c, a) => ['mPOLY', 'mMONO', 'mDRUMS'][a.v], on: (c, a) => c.tr.mode === [0, 1, 3][a.v] || (a.v === 1 && c.tr.mode === 2),
     tip: (c, a) => ['Poly: up to eight voices', 'Mono: one note at a time, with glide', 'Drums: eight pads, each with its own sound'][a.v], gen: (c, r) => ({ v: rnd(r, 3) }),
     run: (c, a) => { const m = [0, 1, 3][a.v], T = ['tracks', c.t], ops = []; if (c.tr.mode === m) return []; if (m === 3 && !c.tr.kit) ops.push(O.set(T.concat('kit'), V.INIT.kit())); if (m !== 3 && !c.tr.patch) ops.push(O.set(T.concat('patch'), D.initPatch())); /* (a drum track has no patch of its own) */ ops.push(O.set(T.concat('mode'), m)); if (m === 3) ops.push(O.set(T.concat('follow'), 'OFF')); else if ((c.tr.follow || 'OFF') === 'OFF' && c.tr.mode === 3) ops.push(O.set(T.concat('follow'), 'DEGREE')); U.pad = 0; K.say(c.tr.name + ' is now ' + D.MODE_NAME(m)); return ops; } },
@@ -119,6 +126,10 @@ C.defs('sound', [
     run: (c, a) => { U.op = a.k; const sets = D.tableSets(M.song); U.table.set = Math.max(0, sets.findIndex(s => s.name === opOf(c, a.k).table)); V.go('table'); } },
   { id: 'op.table', label: 'THE WAVETABLE SET', noIcon: 'a choice', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', tip: 'Wavetable set', gen: (c, r) => { const s = D.tableSets(M.song); return { k: rnd(r, 4), value: rnd(r, s.length) }; },
     run: (c, a) => { const s = D.tableSets(M.song)[a.value]; return s && opOf(c, a.k).table !== s.name ? [O.set(PP(c).concat('ops', a.k, 'table'), s.name)] : []; } },
+  // a chopped SAMPLE operator's slice (section 31): 0 WHOLE (-1), 1 BY KEY (-2), then slice 1, 2 ... (0, 1 ...)
+  { id: 'op.slice', label: 'SLICE', noIcon: 'a choice', when: (c, a) => { const op = opOf(c, a.k); return !!op && op.type === 'SAMPLE' && (op.slices || []).length > 0 && (a.value == null || (a.value >= 0 && a.value < V.sliceOpts(op).length)); },
+    needs: () => C.when('sample.toKeys', {}) ? ['sample.toKeys', {}] : ['sample.chop', { how: '8 PARTS' }], tip: 'All of the sample, the slice under each key, or one slice', get: (c, a) => opOf(c, a.k) ? sliceIndex(opOf(c, a.k)) : 0,
+    gen: (c, r) => { const k = ((patchOf(c) || { ops: [] }).ops || []).findIndex(o => o && (o.slices || []).length); return { k: k >= 0 ? k : rnd(r, 4), value: rnd(r, 3) }; }, run: (c, a) => { const v = a.value === 0 ? -1 : a.value === 1 ? -2 : a.value - 2; return opOf(c, a.k).slice === v ? [] : [O.set(PP(c).concat('ops', a.k, 'slice'), v)]; } },
   { id: 'menu.opSample', label: 'THE SAMPLE', icon: 'oSAMPLE', tip: 'Choose a sample', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'op.sample', label: (c, a) => a.group || 'A SAMPLE', icon: 'oSAMPLE', when: (c, a) => !!opOf(c, a.k) && !!D.sampleGroups().find(g => g.group === a.group), tip: (c, a) => { const g = D.sampleGroups().find(x => x.group === a.group); return g ? 'Use ' + g.group + ', ' + D.keyRange(g).toLowerCase() : ''; },
     gen: (c, r) => { const gs = D.sampleGroups(); return gs.length ? { k: rnd(r, 4), group: gs[rnd(r, gs.length)].group } : null; },
@@ -133,8 +144,8 @@ function draw(r) {
   K.menuButton('snd.preset', hx + 146, hy, 84, 18, { cmd: 'menu.soundPreset', icon: drum ? 'mDRUMS' : 'star', label: drum ? 'KITS' : 'PRESET', menuW: 220, items: () => presetItems(drum ? { for: 'kit' } : { for: 'patch' }) });
   K.button('snd.init', hx + 236, hy, 60, 18, { cmd: 'sound.init' });
   K.button('snd.save', hx + 302, hy, 60, 18, { cmd: 'sound.keep' });
-  K.menuButton('snd.progs', hx + 368, hy, 96, 18, { cmd: 'menu.programs', label: (tr.programs || []).length ? 'PROGRAMS ' + (tr.programs.length + 1) : 'PROGRAMS', font: 'small', menuW: 230,
-    items: () => [{ cmd: 'program.keep' }].concat((tr.programs || []).length ? [{ sep: true, label: 'PROGRAMS' }] : [], ...(tr.programs || []).map((g, i) => [{ cmd: 'program.edit', args: { p: i + 1 } }, { cmd: 'program.remove', args: { p: i + 1 } }])) });
+  K.menuButton('snd.progs', hx + 368, hy, 96, 18, { cmd: 'menu.programs', label: (tr.programs || []).length ? 'SOUNDS ' + (tr.programs.length + 1) : 'TRACK SOUNDS', font: 'small', menuW: 230,
+    items: () => [{ cmd: 'program.keep' }].concat((tr.programs || []).length ? [{ sep: true, label: 'TRACK SOUNDS' }] : [], ...(tr.programs || []).map((g, i) => [{ cmd: 'program.edit', args: { p: i + 1 } }, { cmd: 'program.remove', args: { p: i + 1 } }])) });
 
   [0, 1, 2].forEach(v => K.button('snd.mode.' + v, r.x + r.w - 236 + v * 78, hy, 76, 18, { cmd: 'track.mode', args: { v }, col: 'amber', ink: 'ink' }));
   let y = c.y;
@@ -291,8 +302,11 @@ function back(op, k, x, y, w, heard, tc) {
     case 'PLUCK': F('pos', g(row, 0), 'pos', { label: 'BRIGHT', def: 80, tip: 'Brightness' }); F('damp', g(row, 1), 'damp'); row++; ratio(); panVel(); break;
     case 'SAMPLE':
       Pk('rr', g(row), 'rrMode', { opts: M.RRMODES || ['ONE SAMPLE'] }); row++;
-      F('start', g(row, 0), 'start'); T('rev', g(row, 1), 'rev'); row++;
-      T('kt', g(row, 0), 'keytrack'); F('fine', g(row, 1), 'fine'); row++;
+      if ((op.slices || []).length) K.pick('op' + k + '.slice', g(row, 0).x, g(row, 0).y, g(row, 0).w, 18, Object.assign(C.bind('op.slice', { k }), { label: undefined, opts: V.sliceOpts(op), set: i => C.exec('op.slice', { k, value: i }), cols: 2 }));
+      else F('start', g(row, 0), 'start');
+      T('rev', g(row, 1), 'rev'); row++;
+      F('coarse', g(row, 0), 'coarse'); F('fine', g(row, 1), 'fine'); row++;
+      T('kt', g(row, 0), 'keytrack'); F('root', g(row, 1), 'root', { get: () => V.sampleRoot(op) }); row++;
       panVel(); break;
     case 'VOICE':
       Pk('vt', g(row), 'voiceType', { opts: D.VOICE_TYPES }); row++;

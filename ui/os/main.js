@@ -308,6 +308,10 @@ function keyboard() {
   const wheel = b => C.exec('keys.modwheel', { value: K.clamp((y + h - b) / h, 0, 1) });
   K.region(mx, y, 14, h, { id: 'kb.mod', cursor: 'ns', cmd: 'keys.modwheel', tip: C.tipOf('keys.modwheel'), down: (a, b) => wheel(b), move: (a, b) => wheel(b), dbl: () => C.exec('keys.modwheel', { value: 0 }) });
   const x0 = 78, base = 36 + 12 + U.oct * 12, nWhite = 42, kw = (W - x0 - 6) / nWhite, drum = V.drum();
+  // a SAMPLE operator's ROOT (section 31): an amber mark on its key; a chop BY KEY marks the keys its slices are on
+  const sop = drum ? null : sampleOpShown(), root = sop && V.sampleRoot ? V.sampleRoot(sop) : -1;
+  const nsl = sop && sop.slice === -2 ? (sop.slices || []).length : 0;
+  const mark = (n, x, w) => { if (n === root) { G.fill(x + 1, y, w - 2, 4, 'amber'); } else if (nsl && n > root && n < root + nsl) G.fill(x + 1, y, w - 2, 2, 'amber'); };
   let wi = 0; const blacks = [];
   for (let n = base; wi < nWhite; ++n) {
     const pc = n % 12, white = [0, 2, 4, 5, 7, 9, 11].includes(pc);
@@ -317,16 +321,24 @@ function keyboard() {
     G.fill(x, y + h - 3, kw - 1, 3, on ? G.TRACK[U.track % 8] + 'd' : 'g10');
     if (!drum && !M.inScale(n, M.song)) G.fill(x + 2, y + h - 10, kw - 5, 4, 'g11');
     if (pc === 0) K.label('kb.c' + n, x + 2, y + h - 12, kw - 3, 'C' + (Math.floor(n / 12) - 1), 'g6', 'small');
+    if (root >= 0) mark(n, x, kw - 1);
     // a white key's hit: under the black keys, full width; between them, as wide as the gap (no two keys overlap)
     const bl = [2, 4, 7, 9, 11].includes(pc) ? kw * 0.32 : 0, br = [0, 2, 5, 7, 9].includes(pc) && wi < nWhite - 1 ? kw * 0.32 : 0;
     keyHit('k' + n + '.u', x + bl, y, kw - bl - br - (br ? 0 : 1), h * 0.6, n, y, h, 'k' + n);
     keyHit('k' + n, x, y + h * 0.6, kw - 1, h * 0.4, n, y, h);
     wi++;
   }
-  for (const [x, n] of blacks) { const on = held['k' + n] != null; G.fill(x, y, kw * 0.64, h * 0.6, on ? G.TRACK[U.track % 8] : 'ink'); G.fill(x + 1, y + h * 0.6 - 3, kw * 0.64 - 2, 2, on ? 'white' : 'g4'); if (x >= x0) keyHit('k' + n, x, y, kw * 0.64, h * 0.6, n); }
+  for (const [x, n] of blacks) { const on = held['k' + n] != null; G.fill(x, y, kw * 0.64, h * 0.6, on ? G.TRACK[U.track % 8] : 'ink'); G.fill(x + 1, y + h * 0.6 - 3, kw * 0.64 - 2, 2, on ? 'white' : 'g4'); if (root >= 0) mark(n, x, kw * 0.64); if (x >= x0) keyHit('k' + n, x, y, kw * 0.64, h * 0.6, n); }
 }
+// the selected sound's SAMPLE operator: the one selected, else the first
+function sampleOpShown() {
+  const ops = (V.patch() || {}).ops || [], o = ops[U.op];
+  return o && o.type === 'SAMPLE' ? o : ops.find(q => q && q.type === 'SAMPLE') || null;
+}
+const keyTip = n => { const o = sampleOpShown(); if (!o || !V.sampleRoot) return M.noteName(n); const r = V.sampleRoot(o), ns = o.slice === -2 ? (o.slices || []).length : 0;
+  return M.noteName(n) + (n === r ? ', the sample\'s root' : '') + (ns && n >= r && n < r + ns ? ', slice ' + (n - r + 1) : ''); };
 function keyHit(id, x, y, w, h, n, vy = y, vh = h, key = id) {
-  K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'keys.play', tip: V.drum() ? 'Plays pad ' + ((((n - 36) % 8) + 8) % 8 + 1) : M.noteName(n),
+  K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'keys.play', tip: V.drum() ? 'Plays pad ' + ((((n - 36) % 8) + 8) % 8 + 1) : keyTip(n),
     down: (mx, my) => { const vel = K.clamp(Math.round(40 + (my - vy) / vh * 87), 1, 127); U.keys.held[key] = n; C.exec('keys.play', { n, vel, on: true }); },
     up: () => { if (U.keys.held[key] != null) { C.exec('keys.play', { n, on: false }); delete U.keys.held[key]; } } });
 }

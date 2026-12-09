@@ -1,7 +1,7 @@
 // STELLATE 88: LO-RES SAMPLE (spec 13.6, 13.7; HI-RES's SAMPLE). LIBRARY: a category (a tap lists them) or a search
 // typed with the keyboard, then the instruments a row each: a tap plays one and chooses it; the one before and the
-// next. CHOSEN: the instrument chosen, its waveform, USE it on the operator or pad, PLAY it on the track, CHOP it, its
-// slices TO KIT. TAPE: the last thirty seconds of the mix, a finger drags across it to keep a piece; RESAMPLE, IMPORT.
+// next. CHOSEN: the instrument chosen, its waveform, USE it on the operator or pad, PLAY it on the track, its ROOT, CHOP it
+// (by transients, the grid or equal parts: section 31), its slices TO KEYS or TO PADS. TAPE: the last thirty seconds of the mix, a finger drags across it to keep a piece; RESAMPLE, IMPORT.
 (function () {
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
@@ -10,6 +10,8 @@ const groups = () => D.sampleGroups();
 const listNow = () => { const q = (U.sample.q || '').toUpperCase().trim(); return q ? groups().filter(g => g.group.toUpperCase().includes(q) || g.cat.includes(q)) : groups().filter(g => g.cat === U.sample.cat); };
 const target = () => V.drum() ? 'PAD ' + (U.pad + 1) : 'OPERATOR ' + 'ABCD'[U.op];
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
+LO.opts['sample.chopBy'] = () => (V.CHOP_BY || []).map(x => x.id);
+LO.gets['sample.chopBy'] = () => U.sample.chopBy | 0;
 
 function library(r, p) {
   const b = LO.header(r, p), cats = D.sampleCats(), x = b.x + 2, w = b.w - 4, q = (U.sample.q || '').trim();
@@ -30,7 +32,8 @@ LO.SHEETS.sampleCats = () => ({ title: 'THE LIBRARY', items: D.sampleCats().map(
 function chosen(r, p) {
   const b = LO.header(r, p), g = groups().find(q => q.group === U.sample.sel);
   if (!g) { K.label('lo.sm.nosel', b.x + 6, b.y + 14, b.w - 12, 'NONE CHOSEN', 'g5', 'small'); return; }
-  const si = g.best, s = M.samples[si];
+  const zi = V.sampleZoneShown ? V.sampleZoneShown() : -1, si = zi >= 0 ? zi : g.best, s = M.samples[si];
+  const tk = V.drum() ? 0 : U.op, top = (V.patch() || { ops: [] }).ops[tk];
   LO.form('lo.sm.c', b, [
     { h: 46, draw: (x, y, w, h) => {
       G.well(x, y, w, h, 'well'); G.fill(x, y + h / 2, w, 1, 'wellLine2');
@@ -42,8 +45,10 @@ function chosen(r, p) {
       K.region(x, y, w, h, { id: 'lo.sm.wave', cmd: 'sample.audition', args: { group: g.group }, tip: 'Tap to hear it', click: () => C.exec('sample.audition', { group: g.group }) });
     } },
     { row: [B('sample.use', {}, 'USE ON ' + target(), 'link', { face: 'select', inkOff: 'white' }), B('sample.play', {}, 'PLAY', 'play')] },
-    { row: [{ label: 'CHOP', col: 'g4', w: 44 }, B('sample.chop', { how: 'AUTO' }, 'AUTO', 'random'), B('sample.chop', { how: 8 }, '8'), B('sample.chop', { how: 16 }, '16'), B('sample.toKit', {}, 'TO KIT', 'mDRUMS')] },
-  ]);
+    top && top.type === 'SAMPLE' ? { bar: 'op.value', args: { k: tk, key: 'root' }, label: 'ROOT', col: 'opSAMPLE', o: { get: () => V.sampleRoot(top), fmt: M.noteName, def: -1, min: -1, max: 127 } } : null,
+    { row: [{ pick: 'sample.chopBy', label: 'CHOP BY', w: '2fr' }, B('sample.chop', {}, 'CHOP', 'fx:CHOPPER')] },
+    { row: [B('sample.toKeys', {}, 'TO KEYS', 'piano'), B('sample.toKit', {}, 'TO PADS', 'mDRUMS')] },
+  ].filter(Boolean));
 }
 
 function tape(r, p) {
@@ -65,7 +70,7 @@ function tape(r, p) {
 
 LO.add({ key: 'sample', name: 'SAMPLE', icon: 'pSample', tab: 'more', hi: 'sample', tip: 'The sample library and the tape',
   views: [{ key: 'library', name: 'LIBRARY', covers: ['sample.cat', 'sample.search', 'sample.clearSearch', 'sample.prev', 'sample.next', 'sample.audition'] },
-    { key: 'chosen', name: 'CHOSEN', covers: ['sample.audition', 'sample.use', 'sample.play', 'sample.chop', 'sample.toKit'] },
+    { key: 'chosen', name: 'CHOSEN', covers: ['sample.audition', 'sample.use', 'sample.play', 'sample.chopBy', 'sample.chop', 'sample.toKeys', 'sample.toKit'] },
     { key: 'tape', name: 'TAPE', covers: ['tape.grab', 'sample.resample', 'sample.import'] }],
   draw(r, p) { const v = LO.viewOf('sample'); if (v === 'chosen') chosen(r, p); else if (v === 'tape') tape(r, p); else library(r, p); } });
 })();

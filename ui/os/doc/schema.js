@@ -31,10 +31,12 @@ function build(M) {
   S.op = obj({
     type: oneOf(M.OPTYPES, 'OFF'), wave: int(0, 15, 0), pos: num(0, 127, 0), ratio: num(0, 32, 3), fine: num(-100, 100, 0), fixed: bit(0), hz: num(0, 30000, 440),
     level: num(0, 127, 100), fb: num(0, 127, 0), unison: int(1, 8, 1), detune: num(0, 100, 12), pan: num(-100, 100, 0), pw: num(0, 100, 50), bend: num(-100, 100, 0),
-    sample: either(str(64, ''), int(-1, 99999, 0)), rrMode: int(0, 3, 1), slice: int(-1, 999, -1), start: num(0, 100, 0), rev: bit(0), keytrack: num(0, 100, 1), vel: num(0, 100, 50),
+    sample: either(str(64, ''), int(-1, 99999, 0)), rrMode: int(0, 3, 1), slice: int(-2, 999, -1), start: num(0, 100, 0), rev: bit(0), keytrack: num(0, 100, 1), vel: num(0, 100, 50),
     vowel: num(-100, 100, 0), cons: num(0, 100, 100), breath: num(0, 100, 0), env, table: str(32, 'SAW'), morph: nul(morph), damp: num(0, 100, 40), snap: num(0, 100, 50),
     choir: int(1, 4, 1), harmony: int(0, 4, 0), voiceType: int(0, 5, 1), posY: num(0, 127, 0), posZ: num(0, 127, 0),
     sync: int(0, 4, 0), ring: int(0, 4, 0), // the chip tricks (section 24): hard sync, SID ring from operator 1..4 (A..D), 0 none
+    // SAMPLE (section 31): COARSE semitones; ROOT the key it plays at its own pitch (-1 the sample's own); a chop it carries (frames; slice -2: BY KEY)
+    coarse: int(-48, 48, 0), root: int(-1, 127, -1), slices: nul(arr(int(0, 1e8, 0), 0, 33)),
   });
   // the music driver (section 24): a row lasts t ticks; c 0 a value, 1 LOOP to row v, 2 END; m, v, f, r by the table
   // (ARP: m 0 semitones, 1 a note; WAVE: v the wave or -1, f SYNC 1 RING 2 TEST 4 MUTE 8; PULSE and FILTER: m 0 SET, 1 ADD a tick; r resonance)
@@ -82,7 +84,7 @@ function build(M) {
     div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50),
     role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), // MXA-88 (an old song's arbiter is ignored)
     // programs (section 22): other sounds the track switches to at a section's program change (program 0 is its own)
-    programs: arr(obj({ name: str(24, 'PROGRAM'), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)) }, { req: ['name'] }), 0, M.MAX_PROGRAMS || 15),
+    programs: arr(obj({ name: str(24, 'SOUND'), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)) }, { req: ['name'] }), 0, M.MAX_PROGRAMS || 15),
     lang: oneOf(['EN', 'LA', 'JA'], 'EN'), wordsFrom: int(-1, 15, -1), // the words' language; a track whose words it sings, by time (-1: its own)
     // the strip EQ (14.1): 0..127 each; gains 64 flat (0 -15 dB, 127 +15 dB); the frequencies and Q on log scales through
     // their defaults (lowF 20..500 Hz, 64 = 100 Hz; midF 200 Hz..8 kHz, 55 = 1 kHz; midQ 0.3..6, 51 = 1; highF 1.5..16 kHz,

@@ -115,7 +115,7 @@ module.exports = (H, assert) => {
     C.exec('sound.name', { value: 'CHANGED' }); assert.notStrictEqual(M.song.tracks[t].patch.name, JSON.parse(own).name, 'the sound edited on');
     H.page('arrange'); C.exec('section.pc', { k: 1, t, v: 1 }); assert.strictEqual(M.song.sections[1].pc[t], 1, 'section 2 changes to program 1');
     assert.deepStrictEqual(S.validate(M.song), []);
-    H.frames(1); assert(H.texts.some(x => x.s === 'P1'), 'ARRANGE marks the change');
+    H.frames(1); assert(H.texts.some(x => x.s === 'S2'), 'ARRANGE marks the change (S2: the second track sound)');
     // EDIT: program 1 comes to the front; what plays where stays (the start asks for program 1 now, section 2 for 0)
     H.page('sound'); C.exec('program.edit', { p: 1 });
     assert.strictEqual(JSON.stringify(M.song.tracks[t].patch), own, 'program 1 is at the front');

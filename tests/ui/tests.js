@@ -590,7 +590,7 @@ module.exports = (H, assert) => {
     assert(M.song.tracks.length <= 8, M.song.tracks.length + ' tracks');
     assert(M.song.tracks.some(t => (t.programs || []).length), 'a member changes its sound by program');
     assert(M.song.sections.some(x => (x.pc || []).some(v => v > 0)), 'a section sends a program change');
-    assert.strictEqual(U.page, 'arrange', 'the journey made: ARRANGE'); H.frames(1); assert(H.texts.some(t => /^P\d+$/.test(t.s)), 'ARRANGE shows a program change');
+    assert.strictEqual(U.page, 'arrange', 'the journey made: ARRANGE'); H.frames(1); assert(H.texts.some(t => /^S\d+$/.test(t.s)), 'ARRANGE shows the track sound a section changes to (S2 ...)');
     V.undo(); H.frames(1); assert.strictEqual(json(), before, 'one undo brings the song back'); C.exec('band.journeyClear');
   };
   T['band: after a BUILD the CHORDS library leads with the genre\'s sequences (its changes, its style\'s idioms) in the song\'s key and scale; the header shows the scale'] = async () => {

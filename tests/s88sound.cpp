@@ -429,6 +429,39 @@ int main() {
         check(std::fabs(cents(p1, p0 * 2)) < 8, "a SAMPLE keytracks in tune");
         writeWav("s88_sample_organ.wav", x1);
     }
+    // SAMPLE COARSE and ROOT (section 31): COARSE +12 an octave up; a ROOT an octave under the sample's own the same; both off: as before
+    {
+        const Bank& b = rig.studio.bank();
+        const int si = b.find("ORGAN"), root = b.samples[size_t(si)].root;
+        auto organ = [&](const std::string& extra) { return patch(op("\"type\":\"SAMPLE\",\"sample\":" + std::to_string(si) + ",\"keytrack\":1" + extra + ",\"env\":{\"a\":0,\"d\":3000,\"s\":100,\"r\":100}")); };
+        rig.song(organ(""));
+        const auto x0 = rig.render(1.0, { { 0.0, 1, root, 100, 0 } });
+        rig.song(organ(",\"coarse\":12"));
+        const auto xc = rig.render(1.0, { { 0.0, 1, root, 100, 0 } });
+        rig.song(organ(",\"root\":" + std::to_string(root - 12)));
+        const auto xr = rig.render(1.0, { { 0.0, 1, root, 100, 0 } });
+        const double p0 = pitchOf(x0, size_t(0.3 * SR), 8192, 40, 1000), pc = pitchOf(xc, size_t(0.3 * SR), 8192, 40, 2000), pr = pitchOf(xr, size_t(0.3 * SR), 8192, 40, 2000);
+        std::printf("     ORGAN at its root %.1f Hz, COARSE +12 %.1f Hz (%+.1f cents), ROOT an octave down %.1f Hz (%+.1f cents)\n", p0, pc, cents(pc, p0 * 2), pr, cents(pr, p0 * 2));
+        check(std::fabs(cents(pc, p0 * 2)) < 8, "SAMPLE COARSE +12 plays an octave up");
+        check(std::fabs(cents(pr, p0 * 2)) < 8, "SAMPLE ROOT an octave under its own: the key plays an octave up");
+        // a chop the operator carries, BY KEY from its ROOT: slice 1 on the root, slice 2 above; past the slices, nothing
+        const size_t len = b.samples[size_t(si)].length();
+        const std::string sl = ",\"slices\":[0," + std::to_string(len / 4) + "," + std::to_string(len / 2) + "],\"slice\":-2,\"keytrack\":0,\"root\":60";
+        const std::string chop = patch(op("\"type\":\"SAMPLE\",\"sample\":" + std::to_string(si) + sl + ",\"env\":{\"a\":0,\"d\":3000,\"s\":100,\"r\":100}"));
+        auto key = [&](int n, double secs) { rig.song(chop); return rig.render(secs, { { 0.0, 1, n, 100, 0 } }); }; // (a fresh song: no note before rings on)
+        const auto k0 = key(60, 0.3), k2 = key(62, 0.3), k3 = key(63, 0.3), kb = key(59, 0.3);
+        std::printf("     BY KEY: C4 %.3f, D4 %.3f, D#4 %.4f, B3 %.4f\n", peakOf(k0), peakOf(k2), peakOf(k3), peakOf(kb));
+        check(peakOf(k0) > 0.01 && peakOf(k2) > 0.01 && peakOf(k3) < peakOf(k0) * 0.01 && peakOf(kb) < peakOf(k0) * 0.01, "a chop BY KEY: a slice a key from the ROOT up, nothing past them");
+        double slen[3];
+        for (int k = 0; k < 3; ++k) { // each slice ends where the next starts (played whole, from its start)
+            const auto y = key(60 + k, 1.5);
+            const float pk = float(peakOf(y)); size_t last = 0; for (size_t i = 0; i < y.size(); ++i) if (std::fabs(y[i]) > pk * 0.05f) last = i;
+            slen[k] = double(last) / SR;
+        }
+        const double want = double(len / 4) / b.samples[size_t(si)].rate;
+        std::printf("     slice lengths %.3f %.3f %.3f s (a quarter: %.3f)\n", slen[0], slen[1], slen[2], want);
+        check(std::fabs(slen[0] - want) < 0.02 && std::fabs(slen[1] - want) < 0.02, "each slice plays to the next one's start");
+    }
 
     // ---------------------------------------------------------------- the choir
     {

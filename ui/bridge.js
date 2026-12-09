@@ -87,7 +87,7 @@
 //   mangles() -> M.MANGLES   params() -> M.PARAMS   dests() -> M.DESTS (everything modulatable)    the engine's tables (model.js has the same)
 // Capture and samples
 //   startResample(track (-1 = master), bars)   finishResample()   grabTape(secsBack, secsLen) -> index
-//   chop(sampleIndex, 'AUTO'|8|16) -> slices   slicesToKit(t, sampleIndex) -> bool
+//   chop(sampleIndex, 'TRANSIENTS'|parts|'GRID', bpm, sixteenths) -> slices   slicesToKit(t, sampleIndex) -> bool
 //   importSample(base64 of a file, name) -> index (-1 if it can't be read)    importPcm(base64 float32 mono, rate, name) -> index
 //   getSamples() -> [{index, name, group, cat, vel, rr, rate, root, loop, len, user, slices}]
 //   getSample(i) -> {...that, pcm: base64 of signed 16-bit little-endian mono}
@@ -551,7 +551,7 @@ M.tapeEnvelope = cols => { // the 256 peaks the engine sends, resampled to cols
   for (let c = 0; c < cols; ++c) { const a = Math.floor(c * 256 / cols), b = Math.max(a + 1, Math.floor((c + 1) * 256 / cols)); for (let i = a; i < b; ++i) out[c] = Math.max(out[c], e[i]); }
   return out;
 };
-M.chop = async (si, how) => { const sl = await call('chop', si, how); if (M.samples[si]) M.samples[si].slices = sl; return sl; };
+M.chop = async (si, how, bpm, n) => { const sl = await call('chop', si, how, bpm, n); if (M.samples[si]) M.samples[si].slices = sl; return sl; };
 M.slicesToKit = async (t, si) => { M.flush(); const ok = await call('slicesToKit', t, si); if (ok) await fetchSong('SLICES TO KIT'); return ok; };
 M.importSample = async (arrayBuffer, name) => { const i = await call('importSample', toBase64(arrayBuffer), name); if (i >= 0) await refreshSamples(); return i; };
 

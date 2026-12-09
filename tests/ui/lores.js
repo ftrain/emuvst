@@ -290,10 +290,10 @@ module.exports = (H, assert) => {
     assert.strictEqual(json(), start);
   };
 
-  T['lo-res: a sound kept with KEEP (named on the keyboard), found in FILES as yours, deleted'] = async () => {
+  T['lo-res: a sound saved with SAVE as a user preset (named on the keyboard), found in FILES as yours, deleted'] = async () => {
     await lores(async () => {
       const t = trackOfMode(0); V.selectTrack(t); tapId('lo.tab.more'); tapId('lo.more.sound'); C.exec('lo.view', { page: 'sound', v: 'main' }); H.frames(1);
-      tap(...H.center(K.hits.find(h => h.cmd === 'sound.keep'))); assert(K.edit, 'KEEP asks for a name on the keyboard');
+      tap(...H.center(K.hits.find(h => h.cmd === 'sound.keep'))); assert(K.edit, 'SAVE asks for a name on the keyboard');
       for (let k = 0; k < 20; ++k) tapId('lo.kb.del'); tapId('lo.kb.1.0'); tapId('lo.kb.ok'); await H.until(() => (window.S88L.user.patches || []).some(u => u.name === 'Q'));
       tapId('lo.tab.more'); tapId('lo.more.files'); C.exec('lo.view', { page: 'files', v: 'presets' }); C.exec('presets.kind', { v: 0 }); C.exec('presets.cat', { cat: 'ALL' }); H.frames(1);
       let mine = null; for (let k = 0; k < 40 && !mine; ++k) { H.frames(1); mine = K.hits.find(h => h.cmd === 'presets.pick' && h.h >= 20 && (h.leads || []).includes('preset.delete')); if (!mine) { U.lo.scr['lo.fl.p'] = U.lo.scr['lo.fl.p'] || { y: 0, v: 0 }; U.lo.scr['lo.fl.p'].y += 56; } }
@@ -301,6 +301,31 @@ module.exports = (H, assert) => {
       tapId('lo.fl.pdel'); assert(K.dialog, 'it asks'); tapId('dlg.b1'); await H.until(() => !(window.S88L.user.patches || []).some(u => u.name === 'Q'));
       assert(C.reached.get('preset.delete') > 0, 'deleted');
     });
+  };
+
+  T['lo-res: SAMPLE CHOP by a finger (section 31): the chosen chopped, its slices TO KEYS (SLICE on the operator), TO PADS; a driver preset'] = async () => {
+    const start = json();
+    await lores(async () => {
+      const t = trackOfMode(0); V.selectTrack(t); U.op = 0;
+      const g = window.S88D.sampleGroups().find(x => x.zones === 1 && !x.user); assert(g, 'a one-zone instrument');
+      U.sample.sel = g.group; U.sample.chopBy = V.CHOP_BY.findIndex(x => x.id === '8 PARTS');
+      tapId('lo.tab.more'); tapId('lo.more.sample'); view('sample', 'chosen');
+      const btn = (cmd, form = 'lo.sm.c') => { H.frames(1); // (below the fold: the page scrolled until it is whole)
+        for (let k = 0; k < 30 && !K.hits.some(q => q.cmd === cmd && q.h >= 20); ++k) { const sc = U.lo.scr[form] = U.lo.scr[form] || { y: 0, v: 0 }; sc.y += 28; sc.v = 0; H.frames(1); }
+        const h = K.hits.find(q => q.cmd === cmd && q.h >= 20); assert(h, 'a ' + cmd + ' button'); tap(...H.center(h)); };
+      btn('sample.chop'); await H.until(() => !!(M.samples[V.sampleZoneShown()] || {}).slices);
+      const sl = M.samples[V.sampleZoneShown()].slices; assert(sl.length > 1, 'CHOP made slices');
+      btn('sample.toKeys');
+      const op = M.song.tracks[t].patch.ops[0];
+      assert.strictEqual(op.type, 'SAMPLE'); assert.strictEqual(op.slice, -2, 'BY KEY'); assert.deepStrictEqual(op.slices, sl, 'the chop goes with the song'); assert.strictEqual(op.keytrack, 0); assert.strictEqual(op.root, 60, 'slice 1 on C4');
+      tapId('lo.tab.more'); tapId('lo.more.sound'); view('sound', 'op'); H.frames(1);
+      btn('op.slice', 'lo.op'); row('SLICE 2'); assert.strictEqual(M.song.tracks[t].patch.ops[0].slice, 1, 'the operator plays slice 2 on every key');
+      tapId('lo.tab.more'); tapId('lo.more.sample'); view('sample', 'chosen');
+      assert(C.when('sample.toKit', {}), 'TO PADS can run'); btn('sample.toKit'); assert(await H.until(() => C.reached.get('sample.toKit') > 0), 'TO PADS ran');
+      // a driver preset, on a sound without a driver
+      const u = M.song.tracks.findIndex(x => x.mode !== 3 && x.patch && !x.patch.drv); if (u >= 0) { V.selectTrack(u); tapId('lo.tab.more'); tapId('lo.more.driver'); view('driver', 'tables'); btn('drv.preset', 'lo.drv.none'); assert(M.song.tracks[u].patch.drv, 'a driver from the preset'); }
+    });
+    while (window.S88Doc.canUndo() && json() !== start) V.undo();
   };
 
   T['lo-res: ARRANGE: a section chosen, stretched by its grip, moved by its handle, opened; what a track plays there; SCENES launch'] = async () => {
