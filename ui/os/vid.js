@@ -33,22 +33,31 @@ vid.CUE_DO = ['CUT IN', 'CUT OUT', 'WIPE IN', 'WIPE OUT'];
 vid.WIPES = ['LEFT', 'RIGHT', 'DOWN', 'UP', 'DIAG L', 'DIAG R', 'BOX OUT', 'BOX IN', 'IRIS OUT', 'IRIS IN', 'DIAMOND', 'CLOCK',
   'ANTICLOCK', 'BLINDS', 'BLINDS V', 'CHECKER', 'DOORS OUT', 'DOORS IN', 'SPLIT OUT', 'SPLIT IN', 'DISSOLVE', 'BLOCKS', 'SLANT',
   'CROSS', 'WAVE', 'SPIRAL', 'STAR', 'PINWHEEL', 'TEETH', 'RAIN', 'BANDS', 'BRICKS'];
-// STROBE: a flash every so many beats (0: off)
-vid.STROBES = ['OFF', '1 BAR', '2 BEATS', '1 BEAT', '1/2 BEAT'];
-const STROBE_BEATS = [0, 4, 2, 1, 0.5];
+// PULSE (43.15; it was STROBE, a white flash, which Paul found dangerous): a soft swell of light on the beat, a
+// quarter toward white at most, never faster than 3 a second (the photosensitive-epilepsy guideline). An old song's
+// STROBE is read as PULSE (its 1/2 BEAT as 1 BEAT).
+vid.PULSES = ['OFF', '1 BAR', '2 BEATS', '1 BEAT'];
+const PULSE_BEATS = [0, 4, 2, 1];
+vid.PULSE_HZ = 3; vid.PULSE_MAX = 64;
+// the picture on the screen (SETUP): SHARP (each pixel square), SOFT (smoothed) or TV (smoothed, its lines shown)
+vid.SCREENS = ['SHARP', 'SOFT', 'TV'];
 vid.W = 320; vid.H = 200;
 vid.CLIP_SLOTS = 8; vid.CLIP_FRAMES = 64; vid.CLIP_RAM = 4096 * 1024; // the clip memory: a card's 4 MB, not video RAM
 vid.MAX_CUES = 18;
 // a channel as a new song has it: channel 1 a PLASMA at full, the others ready and faded down
 vid.defChannel = i => ({ gen: ['PLASMA', 'BARS', 'CYCLE', 'BARS'][i], seed: i + 1, speed: 64, fader: i ? 0 : 255, blend: ['ADD', 'KEY', 'SCREEN', 'ADD'][i],
-  mute: 0, solo: 0, env: { on: 0, a: 2, d: 6, s: 200, r: 12 }, x: 0, y: 0, zoom: 256, text: '', font: 'SANS', look: 'CHROME', clip: 0, loopA: 0, loopB: 0, ping: 0, trig: 'NOTES', level: 0 });
-vid.defMaster = () => ({ trails: 0, echo: 0, echoMix: 128, strobe: 0, scan: 0 });
+  mute: 0, solo: 0, env: { on: 0, a: 2, d: 6, s: 200, r: 12 }, x: 0, y: 0, zoom: 256, text: '', font: 'SANS', look: 'CHROME', clip: 0, loopA: 0, loopB: 0, ping: 0, trig: 'NOTES', level: 0, k: [0, 0, 0, 0, 0, 0, 0, 0] });
+vid.defMaster = () => ({ trails: 0, echo: 0, echoMix: 128, pulse: 0, depth: 32, scan: 0, screen: 'SHARP' });
 vid.defVideo = () => ({ fps: 30, channels: [0, 1, 2, 3].map(vid.defChannel), master: vid.defMaster(), cues: [], clips: [], kara: { on: 0, t: -1, bars: 1 } });
 vid.of = s => (s && s.video) || DEF;
 const DEF = vid.defVideo();
 vid.chan = (s, i) => Object.assign({}, vid.defChannel(i), (vid.of(s).channels || [])[i] || {});
 vid.get = (s, i, key) => { const c = vid.chan(s, i); return key.startsWith('env.') ? Object.assign({ on: 0, a: 2, d: 6, s: 200, r: 12 }, c.env)[key.slice(4)] : c[key]; };
-vid.master = s => Object.assign(vid.defMaster(), vid.of(s).master || {});
+vid.master = s => {
+  const m = Object.assign(vid.defMaster(), vid.of(s).master || {});
+  if (m.strobe != null) { if (!(vid.of(s).master || {}).pulse && m.strobe) m.pulse = Math.min(3, m.strobe | 0); delete m.strobe; } // (an old song's STROBE, as PULSE)
+  return m;
+};
 vid.cues = s => vid.of(s).cues || [];
 vid.clips = s => vid.of(s).clips || [];
 vid.kara = s => Object.assign({ on: 0, t: -1, bars: 1 }, vid.of(s).kara || {});
@@ -99,14 +108,78 @@ vid.fromOps = (s, i, t) => {
   if (t >= 0 && s.tracks[t] && (s.tracks[t].vid | 0) !== i + 1) ops.push(O.set(['tracks', t, 'vid'], i + 1));
   return ops;
 };
+// ======================================================================= each source's page (43.15)
+// A generator's own settings: eight a channel (song: channel.k), each 0..255, 0 the generator's own (so a song made
+// before draws as it did). A choice's 0 is its first; a number's 0 is OWN. `lo`, `hi`: where RANDOM picks, in taste.
+const OWN = v => v ? String(v) : 'OWN', OFF = v => v ? String(v) : 'OFF';
+vid.PALETTES = ['OWN', 'FIRE', 'ICE', 'ACID', 'MONO', 'SUNSET', 'RAINBOW', 'MIAMI', 'EARTH'];
+vid.KNOBS = {
+  BARS: [
+    { label: 'COUNT', max: 8, fmt: OWN, lo: 2, hi: 8, tip: 'How many bars. OWN is five' },
+    { label: 'WIDTH', max: 255, lo: 20, hi: 140, tip: 'How thick each bar is. OWN is the note\'s', fmt: OWN },
+    { label: 'BOUNCE', max: 255, lo: 60, hi: 255, tip: 'How far the bars swing. 1 holds them still', fmt: v => v ? Math.round((v - 1) * 100 / 254) + '%' : 'OWN' },
+    { label: 'ANGLE', max: 255, lo: 90, hi: 166, tip: 'The bars tilted. 128 is flat', fmt: v => !v || v === 128 ? 'FLAT' : (v > 128 ? '+' : '') + (v - 128) },
+    { label: 'MODE', opts: ['COPPER', 'TEST CARD', 'SIDEWAYS'], tip: 'Copper bars, the colour bars of a test card, or bars across' }],
+  PLASMA: [
+    { label: 'WAVES', max: 4, fmt: OWN, lo: 1, hi: 4, tip: 'How many waves are summed. Fewer is calmer. OWN is four' },
+    { label: 'SCALE', max: 255, lo: 24, hi: 160, tip: 'How big the blobs are. 64 is its own, more is finer', fmt: OWN },
+    { label: 'SWIRL', max: 255, lo: 0, hi: 200, tip: 'The field bent round by more waves, as smoke', fmt: OFF },
+    { label: 'PALETTE', opts: vid.PALETTES, tip: 'Its colours: the seed\'s own, or one of the named' },
+    { label: 'LAVA', opts: ['OFF', 'ON'], tip: 'Slow blobs with a bright rim, as a lava lamp' }],
+  TUNNEL: [
+    { label: 'TWIST', max: 9, lo: 1, hi: 6, tip: 'How the walls turn as they come at you', fmt: v => v ? String(v - 1) : 'OWN' },
+    { label: 'TEXTURE', opts: ['CHECKS', 'RINGS', 'STRIPES', 'BRICKS', 'DOTS'], tip: 'What the tunnel\'s walls are made of' },
+    { label: 'HOLE', max: 60, lo: 2, hi: 40, tip: 'The dark hole at the end, in pixels. OWN is six', fmt: OWN },
+    { label: 'SHAPE', opts: ['ROUND', 'SQUARE', 'DIAMOND', 'FLOWER'], tip: 'The tunnel\'s cross-section' },
+    { label: 'PALETTE', opts: vid.PALETTES, tip: 'Its colours: the seed\'s own, or one of the named' }],
+  STARS: [
+    { label: 'COUNT', max: 255, lo: 20, hi: 255, tip: 'How many stars, four to a step. OWN is 400', fmt: v => v ? String(v * 4) : 'OWN' },
+    { label: 'DEPTH SPEED', max: 255, lo: 16, hi: 200, tip: 'How fast you fly through them. OWN follows the note', fmt: OWN },
+    { label: 'WARP', max: 255, lo: 0, hi: 255, tip: 'Each star a streak, as a jump to hyperspace', fmt: OFF },
+    { label: 'COLOURS', opts: ['WHITE', 'WARM', 'COOL', 'RAINBOW'], tip: 'What colour the stars are' },
+    { label: 'SIZE', max: 4, lo: 1, hi: 4, tip: 'How big the nearest stars grow, in pixels. OWN is two', fmt: OWN }],
+  NOISE: [
+    { label: 'GRAIN', max: 8, lo: 1, hi: 6, tip: 'The snow\'s grain, in pixels. OWN follows the note', fmt: OWN },
+    { label: 'COLOUR', opts: ['GREY', 'COLOUR', 'GREEN', 'AMBER'], tip: 'The snow\'s colour' },
+    { label: 'ROLL', max: 255, lo: 0, hi: 120, tip: 'A bright bar rolling down, as a set out of hold', fmt: OFF },
+    { label: 'TRACKING', max: 255, lo: 0, hi: 160, tip: 'The lines near the bottom torn sideways, as a worn tape', fmt: OFF },
+    { label: 'BLUE', max: 255, lo: 0, hi: 255, tip: 'The VCR\'s blue screen. All the way: no signal at all', fmt: OFF }],
+  CUBE: [
+    { label: 'SHAPE', opts: ['CUBE', 'PYRAMID', 'DIAMOND', 'PRISM'], tip: 'What turns' },
+    { label: 'SPIN A', max: 255, lo: 60, hi: 220, tip: 'Its spin about the upright. 128 holds it', fmt: v => !v ? 'OWN' : v === 128 ? 'STILL' : (v > 128 ? '+' : '') + (v - 128) },
+    { label: 'SPIN B', max: 255, lo: 60, hi: 220, tip: 'Its spin about the level. 128 holds it', fmt: v => !v ? 'OWN' : v === 128 ? 'STILL' : (v > 128 ? '+' : '') + (v - 128) },
+    { label: 'SIZE', max: 255, lo: 40, hi: 255, tip: 'How big it is. OWN follows the note', fmt: OWN },
+    { label: 'LINE', max: 4, lo: 1, hi: 4, tip: 'How thick its edges are, in pixels. OWN is two', fmt: OWN }],
+};
+// each source's presets: a name and its settings (k), and its speed
+vid.PRESETS = {
+  BARS: [['COPPER', [0, 0, 0, 0, 0], 64], ['TEST CARD', [0, 0, 0, 0, 1], 64], ['SLOW TILT', [3, 120, 200, 150, 0], 24], ['DISCO', [8, 30, 255, 0, 2], 120]],
+  PLASMA: [['OWN', [0, 0, 0, 0, 0], 64], ['LAVA LAMP', [2, 40, 60, 1, 1], 40], ['ACID', [4, 120, 120, 3, 0], 110], ['MIAMI', [3, 64, 30, 7, 0], 64]],
+  TUNNEL: [['OWN', [0, 0, 0, 0, 0], 64], ['BRICK PIPE', [3, 3, 10, 0, 8], 80], ['SQUARE WARP', [5, 2, 4, 1, 3], 140], ['FLOWER', [2, 1, 12, 3, 7], 60]],
+  STARS: [['OWN', [0, 0, 0, 0, 0], 64], ['HYPERSPACE', [200, 200, 255, 2, 2], 120], ['SNOWFALL', [255, 20, 0, 0, 1], 40], ['DISCO', [120, 80, 60, 3, 3], 90]],
+  NOISE: [['OWN', [0, 0, 0, 0, 0], 64], ['NO SIGNAL', [0, 0, 0, 0, 255], 64], ['WORN TAPE', [2, 0, 40, 140, 0], 64], ['NIGHT SCOPE', [1, 2, 0, 0, 0], 90]],
+  CUBE: [['OWN', [0, 0, 0, 0, 0], 64], ['PYRAMID', [1, 150, 128, 160, 3], 64], ['DIAMOND', [2, 100, 170, 120, 2], 50], ['SPINNER', [3, 250, 140, 200, 4], 100]],
+};
+vid.knobs = (s, i) => { const k = (vid.chan(s, i).k || []).slice(0, 8); while (k.length < 8) k.push(0); return k.map(v => v | 0); };
+vid.knobOps = (s, i, j, v) => { const k = vid.knobs(s, i); k[j] = Math.max(0, Math.min(255, v | 0)); return vid.ops(s, i, 'k', k); };
+// a preset: its settings and its speed, in one step
+vid.presetOps = (s, i, n) => { const p = (vid.PRESETS[vid.chan(s, i).gen] || [])[n]; if (!p) return []; const k = p[1].concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8); return vid.then(s, vid.ops(s, i, 'k', k), t => vid.ops(t, i, 'speed', p[2])); };
+// RANDOM, in taste: each setting its own about a third of the time, else within its lo..hi; a new seed
+vid.randomOps = (s, i, r) => {
+  const g = vid.chan(s, i).gen, list = vid.KNOBS[g] || [];
+  const k = list.map(d => r() < 0.3 ? 0 : d.opts ? Math.floor(r() * d.opts.length) : d.lo + Math.floor(r() * (d.hi - d.lo + 1))).concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8);
+  return vid.then(s, vid.ops(s, i, 'k', k), t => vid.ops(t, i, 'seed', 1 + Math.floor(r() * 9999)));
+};
+
 // the song uses the chip: it has video, or a track plays a channel
 vid.inUse = s => !!(s && (s.video || s.tracks.some(t => (t.vid | 0) > 0)));
 
 // ======================================================================= the screen's state: the channel whose card shows, the view
 // (and WIPES: the wipe sheet, its family and page, the cue it picks for)
-St.SHAPE.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0 };
-vid.VIEWS = ['CHANNELS', 'MASTER', 'CLIPS', 'CUES', 'WIPES', 'CABLE'];
-vid.ui = () => U.vid || (U.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0 });
+St.SHAPE.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0 };
+// (by number, as the songs and the tests keep them: SETUP was MASTER, BLOCKS was CABLE; SOURCE is the channel's page)
+vid.VIEWS = ['CHANNELS', 'SETUP', 'CLIPS', 'CUES', 'WIPES', 'BLOCKS', 'SOURCE'];
+vid.ui = () => U.vid || (U.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0 });
 
 // ======================================================================= clips (43.8): quantised, run-length coded
 // RGBA frames (320 x 200 x 4 bytes each) to a clip: the colours cut to 12 bits, the 255 most used a palette (index 0
@@ -249,8 +322,8 @@ vid.title = (lines, pos) => {
 // The parameters by number (src/vse88/VseApi.cpp's VseParam, VseMaster)
 const P = { GEN: 0, SEED: 1, SPEED: 2, FADER: 3, BLEND: 4, MUTE: 5, SOLO: 6, ENV_ON: 7, A: 8, D: 9, S: 10, R: 11, X: 12, Y: 13, ZOOM: 14,
   LEVEL: 15, WIPE: 16, WIPE_POS: 17, CLIP: 18, LOOP_A: 19, LOOP_B: 20, PINGPONG: 21,
-  WIPE_SOFT: 22, WIPE_BORDER: 23, WIPE_BCOL: 24, WIPE_REV: 25, FONT: 26, LOOK: 27 };
-const MS = { TRAILS: 0, ECHO: 1, ECHO_MIX: 2, STROBE: 3, SCAN: 4 };
+  WIPE_SOFT: 22, WIPE_BORDER: 23, WIPE_BCOL: 24, WIPE_REV: 25, FONT: 26, LOOK: 27, K0: 28 };
+const MS = { TRAILS: 0, ECHO: 1, ECHO_MIX: 2, STROBE: 3, SCAN: 4, PULSE: 5 };
 let mod = null, loading = null, fpsNow = 0, t0 = 0, ticks = 0, cvs = null, dirty = false;
 vid.state = 'OFF'; // OFF, LOADING, ON, NONE (no module here)
 vid.why = '';
@@ -322,9 +395,26 @@ vid.cueEdge = (s, ch, pos) => {
 const playing = () => !!(M.status && M.status.transport && M.status.transport.playing) || !!(M.transport && M.transport.playing);
 const posNow = () => (M.status && M.status.transport && M.status.transport.posSteps) || (M.transport && M.transport.posSteps) || 0;
 vid.playing = playing; vid.pos = posNow;
-let strobeAt = -1; // the last strobe beat flashed
-const push = s => {
-  const v = vid.of(s), play = playing(), pos = posNow();
+// PULSE now (0..64): a swell on each pulse, up in a fifth of it and down over the rest, eased; the pulses spread to
+// keep under PULSE_HZ (at 200 BPM a beat's pulse is every two beats). sec: the song's seconds a beat
+vid.pulseAt = (m, pos, bpm) => {
+  let beats = PULSE_BEATS[m.pulse | 0] || 0; if (!beats) return 0;
+  const secBeat = 60 / Math.max(20, bpm || 120);
+  while (beats * secBeat < 1 / vid.PULSE_HZ) beats *= 2;
+  const ph = ((pos / 4) % beats) / beats, a = ph < 0.2 ? ph / 0.2 : 1 - (ph - 0.2) / 0.8, e = a * a * (3 - 2 * a);
+  return Math.round(Math.min(vid.PULSE_MAX, Math.max(0, m.depth == null ? 32 : m.depth | 0)) * e);
+};
+// WIPES' TRY: a channel wiped in once over 1.2 s, no cue made (the picked channel; the others as they are)
+let trying = null;
+vid.TRY_MS = 1200;
+vid.tryWipe = (w, ch, now) => { trying = { w, ch, t0: now }; };
+vid.trying = () => trying;
+const tryNow = ch => { if (!trying || trying.ch !== ch) return null; const p = (window.S88K.now() - trying.t0) / vid.TRY_MS; if (p >= 1.25 || p < 0) { trying = null; return null; } return { wipe: trying.w, pos: Math.round(Math.min(1, p) * 256) }; };
+// BLOCKS (43.12): while it is on the air the chip shows its video, not the song's (the song's video is left as it is)
+vid.override = null;
+const push = s0 => {
+  const s = vid.override ? Object.assign({}, s0, { video: vid.override }) : s0;
+  const v = vid.of(s), play = playing() || !!vid.override, pos = posNow();
   for (let i = 0; i < 4; ++i) {
     const c = vid.chan(s, i), e = Object.assign({ on: 0, a: 2, d: 6, s: 200, r: 12 }, c.env), set = (p, x) => mod._vse_set(i, p, x | 0);
     set(P.GEN, Math.max(0, vid.GENS.indexOf(c.gen))); set(P.SEED, c.seed); set(P.SPEED, c.speed); set(P.FADER, c.fader);
@@ -332,25 +422,26 @@ const push = s => {
     set(P.ENV_ON, e.on); set(P.A, e.a); set(P.D, e.d); set(P.S, e.s); set(P.R, e.r); set(P.X, c.x); set(P.Y, c.y); set(P.ZOOM, c.zoom);
     set(P.CLIP, c.clip); set(P.LOOP_A, c.loopA); set(P.LOOP_B, c.loopB); set(P.PINGPONG, c.ping);
     set(P.FONT, Math.max(0, vid.FONTS.indexOf(c.font))); set(P.LOOK, Math.max(0, vid.LOOKS.indexOf(c.look)));
+    const kn = c.k || []; for (let j = 0; j < 8; ++j) set(P.K0 + j, kn[j] | 0);
     // the LEVEL follower: the track's meter (a peak, 0..1) on the opacity, lifted so a quiet track still shows
     const t = vid.fromOf(s, i), m = M.meters && t >= 0 ? M.meters[t] || 0 : 0;
     set(P.LEVEL, c.level && t >= 0 ? Math.round(Math.sqrt(Math.min(1, m * 1.4)) * 255) : 255);
     // the cues, while the song plays; stopped, every channel in
-    const q = play ? vid.cueState(s, i, pos) : { wipe: -1, pos: 256 };
+    const q = tryNow(i) || (c.cut ? c.cut : play && !vid.override ? vid.cueState(s, i, pos) : { wipe: -1, pos: 256 }); // (BLOCKS: its own wipe between boxes)
     set(P.WIPE, q.wipe); set(P.WIPE_POS, q.pos);
-    const ed = play ? vid.cueEdge(s, i, pos) : { soft: 0, border: 0, bcol: 0xFFF, rev: 0 };
+    const ed = play && !vid.override ? vid.cueEdge(s, i, pos) : { soft: 0, border: 0, bcol: 0xFFF, rev: 0 };
     set(P.WIPE_SOFT, ed.soft); set(P.WIPE_BORDER, ed.border); set(P.WIPE_BCOL, ed.bcol); set(P.WIPE_REV, ed.rev);
     const tx = vid.textOf(s, i, play);
     if (tx !== textNow[i]) { textNow[i] = tx; mod._vse_text(i, putText(tx)); }
   }
   const mm = vid.master(s);
   mod._vse_master(MS.TRAILS, mm.trails); mod._vse_master(MS.ECHO, mm.echo); mod._vse_master(MS.ECHO_MIX, mm.echoMix); mod._vse_master(MS.SCAN, mm.scan);
-  // STROBE on the beat: a flash the frame a beat (or a bar, or half) begins
-  const every = STROBE_BEATS[mm.strobe | 0] * 4, beat = every && play ? Math.floor(pos / every) : -1;
-  mod._vse_master(MS.STROBE, beat >= 0 && beat !== strobeAt ? 1 : 0); strobeAt = beat;
-  title(s, play);
+  // PULSE on the beat (never STROBE's flash: the chip is never asked for it)
+  mod._vse_master(MS.STROBE, 0);
+  if (mod._vse_master) mod._vse_master(MS.PULSE, playing() ? vid.pulseAt(mm, pos, s.bpm) : 0);
+  title(s, play && !vid.override);
   // the crawl (43.12): CHANNEL's line along the bottom, when it runs
-  const cr = V.channel && V.channel.on() ? V.channel.crawl : null, ck = cr ? cr.text + '|' + cr.speed + '|' + cr.bg + '|' + cr.fg : '';
+  const cr = V.channel && V.channel.on() && V.channel.crawl ? V.channel.crawl : null, ck = cr ? cr.text + '|' + cr.speed + '|' + cr.bg + '|' + cr.fg : '';
   if (ck !== crawlNow) { crawlNow = ck; mod._vse_crawl(cr ? putText(cr.text) : 0, cr ? cr.speed : 0, cr ? cr.bg : 0, cr ? cr.fg : 0); }
   // TYPE CARTRIDGE 1 (43.13): in or out of the slot; a song that wants it while it is out says so, once
   if ((cartIn ? 1 : 0) !== cartNow) { cartNow = cartIn ? 1 : 0; if (mod._vse_cart) mod._vse_cart(cartNow); }
@@ -446,7 +537,7 @@ vid.syllables = 0;
 const noteOn = (ch, n, v) => { mod._vse_note_on(ch, n, v); vid.notesSent++; };
 const followNotes = s => {
   const st = M.status, play = !!(st && st.transport && st.transport.playing);
-  if (!play) { if (wasPlaying) { mod._vse_all_off(); follow.length = 0; } wasPlaying = false; return; }
+  if (!play || vid.override) { if (wasPlaying) { mod._vse_all_off(); follow.length = 0; } wasPlaying = false; return; } // (BLOCKS on the air: its boxes, not the tracks)
   wasPlaying = true;
   const shift = vid.chordShift(s, posNow()), sp = M.speechNow || {}, sk = (sp.t | 0) + ':' + (sp.word || '') + ':' + (sp.k || '');
   const sylTrack = sk !== sylNow && sp.word ? sp.t | 0 : -1; sylNow = sk;
@@ -498,7 +589,8 @@ vid.pump = now => {
 // every frame of the screen, whatever page: the chip runs while a song that uses it plays (VID itself pumps it too)
 vid.background = now => {
   const s = M.song;
-  if (!s || !vid.inUse(s) || !playing()) return 0;
+  if (vid.override && !(V.channel && V.channel.on()) && U.page !== 'vid') vid.override = null; // (BLOCKS' box picked: shown on VID only)
+  if (!s || !((vid.inUse(s) && playing()) || vid.override)) return 0;
   if (!mod) { if (vid.state === 'OFF') vid.load(); return 0; }
   return vid.pump(now);
 };
@@ -594,5 +686,10 @@ const monitor = n => {
   for (let x = fx; x < fx + fw; ++x) rows[n - 1 - Math.floor(n / 16)][x] = '#';
   return rows.map(r => r.join(''));
 };
+// FULL SCREEN's icon: four corners, pointing out
+const corners = n => { const rows = Array.from({ length: n }, () => Array(n).fill('.')), L = Math.round(n / 3), b = n >= 24 ? 2 : 1;
+  for (let k = 0; k < L; ++k) for (let t = 0; t < b; ++t) for (const [x, y] of [[k, t], [t, k], [n - 1 - k, t], [n - 1 - t, k], [k, n - 1 - t], [t, n - 1 - k], [n - 1 - k, n - 1 - t], [n - 1 - t, n - 1 - k]]) rows[y][x] = '#';
+  return rows.map(r => r.join('')); };
+if (window.S88G && window.S88G.ICONS && !window.S88G.ICONS.full) window.S88G.ICONS.full = { 12: corners(12), 24: corners(24) };
 if (window.S88G && window.S88G.ICONS && !window.S88G.ICONS.pVid) window.S88G.ICONS.pVid = { 12: monitor(12), 16: monitor(16), 24: monitor(24), 32: monitor(32) };
 })();

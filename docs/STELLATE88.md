@@ -5360,7 +5360,7 @@ ready when it opens), "4 CHANNELS, 512K VIDEO RAM", or "NOT IN THIS BUILD" where
 RAM is in the memory map (M.MEMORY.vse, at $C00000) and the memory test counts it; the chip's own count must fit it.
 On WIPES with no cue the edge row is a line saying SOFT, EDGE and REVERSE belong to a cue.
 
-### 43.12 CABLE: the information channel (2026-12-08, as built)
+### 43.12 CABLE: the information channel (2026-12-08, as built; rebuilt as BLOCKS in 43.15)
 
 The VSE-88 did not take the karaoke market. The cards that were sold ended up in the back rooms of cable companies,
 running the information channel overnight. CABLE is that last job. VID's sixth view has SIGN ON / SIGN OFF, the operator's
@@ -5460,6 +5460,86 @@ second engine now runs in a Web Worker (ui/compute.js), with the ROMs, started a
 SMART MIX given a song (the band's) and MIX's own when the song holds nothing but the ROMs' sounds (no recorded
 samples, audio clips or cubes, which only the worklet's engine has). If it cannot start, the worklet answers as
 before.
+
+### 43.15 VSE-88, baked: the faults, SETUP, each source a page, BLOCKS (2026-12-09, as built)
+
+Paul, after an evening with VIDEO: "It works! But" it is not fully baked. "Think of each one as a mini app with lots
+of settings." The faults first, then the pages.
+
+**CUES are seen.** A cue did nothing visible: the first cue ADD made wiped in channel 2, and a new song keeps channels
+2 to 4 faded down. A cue that brings a channel in now brings it up (its fader to full, its mute off) in the same
+step, and the machine says so. ADD puts the first cue on bar 2 (playing: the next bar), so the channel is seen to
+come in. Each cue's row has PLAY (from the bar before it), and while the song plays the cues in force are marked in
+their channel's colour. The cue's state is still computed on the screen from the song position (43.8).
+
+**The chip's load is read only.** The old BUDGET bar under the picture looked like a slider and did nothing; the line
+of frame counts under it said nothing anyone wanted. Both are gone. Under the picture: FULL SCREEN, and CHIP LOAD, a
+row of sixteen lamps (green to a whole frame's cycles, then amber and red as the frame rate falls), its percentage and
+the frame rate it leaves. The frame rate itself moved to SETUP.
+
+**PULSE, not STROBE.** STROBE flashed the whole picture three quarters to white on the beat, as fast as twice a beat:
+dangerous. The chip keeps STROBE for its tests, but the screen never asks for it. PULSE (master `pulse`: OFF, 1 BAR, 2
+BEATS, 1 BEAT) lifts the picture toward white by at most a quarter (master `depth`, 0..64 of 256; the chip clamps it,
+`M_PULSE`), as a swell: up over the first fifth of the pulse and down over the rest, eased (`vid.pulseAt`). The pulses
+are spread (every 2 beats, 4...) so they never come faster than 3 a second, the photosensitive-epilepsy guideline,
+at any tempo. An old song's STROBE reads as PULSE (its 1/2 BEAT as 1 BEAT); setting PULSE drops it from the song.
+
+**FULL SCREEN.** A button under the picture, and F on VID (it shadows the note key F there); Escape or a click leaves.
+The picture alone on black, at the largest whole-number scale (SHARP) or as big as it goes (SOFT, TV). The transport
+stays on its keys. Drawn by `vid.drawFull`, which the screen asks before anything else.
+
+**SETUP** (the view that was MASTER): FRAME RATE (30, 25), SCREEN (SHARP: square pixels; SOFT: smoothed; TV: smoothed,
+its lines shown; master `screen`), PULSE and its DEPTH, SMEAR (TRAILS), STUTTER (FRAME ECHO) and its MIX, SCANLINES; the
+**cartridge slot**, drawn: TYPE CARTRIDGE 1 down in the slot or up out of it (a click on it, or TAKE OUT / PUT IN), its
+eight faces listed when it is in, and when it is out, the faces the song wants (the cart drawn red); KARAOKE below.
+The wide picture (384 x 216) is not built: the chip's size is a constant through the native and wasm goldens.
+
+**Each source a page of its own** (VID's SOURCE view; ITS PAGE on a channel's card). A channel has eight more
+settings (song: `channel.k`, 0..255 each; the chip's `P_K0..P_K7`, `Channel::knob`), each 0 the generator's own, so a
+song made before draws as it did, bit for bit (the goldens are unchanged). The page: the channel (1 to 4), its source,
+four presets and RANDOM (each setting its own a third of the time, else within a range that looks right, and a new
+seed), its settings as bars and choices, SEED, SPEED, X, Y, ZOOM, ENVELOPE drawn as a curve with its four fields, and
+what it follows in words ("FOLLOWS LEAD: ITS NOTES AND SYLLABLES, AND ITS LOUDNESS"). Six sources have settings:
+- BARS: COUNT (1..8), WIDTH, BOUNCE (1 holds them still), ANGLE (128 flat), MODE (COPPER, TEST CARD: the seven colour
+  bars, their reverse strip and the black, white and grey below; SIDEWAYS: the bars swung across).
+- PLASMA: WAVES (1..4 summed), SCALE (64 its own), SWIRL (the field bent by more sines), PALETTE (its seed's, or FIRE,
+  ICE, ACID, MONO, SUNSET, RAINBOW, MIAMI, EARTH: each four colours out and back, so a cycle has no seam), LAVA (slow
+  blobs with a bright rim).
+- TUNNEL: TWIST, TEXTURE (CHECKS, RINGS, STRIPES, BRICKS, DOTS), HOLE, SHAPE (ROUND, SQUARE, DIAMOND, FLOWER), PALETTE.
+- STARS: COUNT (4 a step), DEPTH SPEED, WARP (each star a streak from where it was: hyperspace), COLOURS (WHITE, WARM,
+  COOL, RAINBOW: 15 hues of 15 brightnesses), SIZE.
+- NOISE: GRAIN, COLOUR (GREY, COLOUR, GREEN, AMBER), ROLL (a bright bar rolling down), TRACKING (the lines near the
+  bottom torn sideways), BLUE (the VCR's blue screen, the snow fading out under it).
+- CUBE: SHAPE (CUBE, PYRAMID, DIAMOND, PRISM), SPIN A and SPIN B (128 still), SIZE, LINE (1..4 pixels).
+The others (CYCLE, WORDS, CLIP and the line art) have the page with their common settings, WORDS its text, font and
+look, CLIP its slot and loop; their own settings are the roadmap's.
+
+**WIPES: TRY.** With no cue picked, a click on a tile picks the wipe and TRY runs it once on the picture (the channel
+picked wiped in over 1.2 s, `vid.tryWipe`), no cue made. With a cue, a tile gives it the wipe as before.
+
+**BLOCKS** (the view that was CABLE; `ui/os/channel.js`, `V.channel`). Paul: "Give me boxes in a big row where each box
+opens and is a combo of background, text and music to play. Let me add those. Then it plays them in a sequence and a
+loop. I can set the timing per box and set some boxes to run longer." The old CABLE was one line, a random programme,
+and a song made and loaded for each slot, stopped and started: the music came and went.
+- A row of boxes as tiles (three a row, two rows a page), each its picture (taken from the chip when it was last on
+  it), its number and its seconds; + adds one. The box picked opens below: its PICTURE (a source, a preset of it,
+  RANDOM), its WORDS (CARD: your own, two lines at a '/'; CLOCK; WEATHER: the temperature; NONE), font and look, a
+  CRAWL along the bottom (the chip's 43.12 crawl), its MUSIC (YOUR SONG, a SCENE of it, a song the Stellate band makes
+  in a genre, or SILENCE), SECONDS (2..600), EVERY (every loop, or every 2..8), how it comes IN BY (a cut or one of
+  the 32 classic wipes, over a second), and MOVE, DUPLICATE, SKIP, DELETE. At most 24.
+- The box picked shows on the picture while BLOCKS is up (off the air).
+- ON AIR plays the boxes in order, in a loop, a box passed over when it is skipped or not due this loop. While it is on
+  the air the chip shows the boxes (`vid.override`: channel 1 the picture, 2 the words KEYed over it; in a box's first
+  second the box before stays on 1 and 2 and this one comes in on 3 and 4 by its wipe), not the song's video, which is
+  left as it is, and the tracks' notes are not sent to the chip.
+- The music: YOUR SONG plays on through box after box without a stop; a SCENE is launched on the bar; a band song is
+  made while the box before plays (made ahead), then loaded and played; music that cannot be made is passed over and
+  the boxes go on. OFF AIR brings your song back if a band song took its place.
+- The boxes are the machine's (kept in its storage, as a station's rundown was), not a song's, and their edits are not
+  undo steps. A first rundown of three is there to start with.
+- The test runs 600 boxes on the test's clock: in order, the every-other box every other loop, the skipped never, a
+  band song each time its box comes, no undo steps, the log short; a box's wipe half way at half a second; its crawl
+  on the picture; music passed over; your song back.
 
 ## 44. The AUDIO track and the hard-disk recorder (2026-12-08, roadmap 14.5)
 

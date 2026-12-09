@@ -164,9 +164,12 @@ function build(M) {
     env: obj({ on: bit(0), a: int(0, 120, 2), d: int(0, 120, 6), s: int(0, 255, 200), r: int(0, 120, 12) }), x: int(-320, 320, 0), y: int(-200, 200, 0), zoom: int(32, 1024, 256),
     // (43.8) WORDS: what it says (two lines at a '/'), its font and look (43.10); CLIP: the slot, its loop, back and forth; the followers: what starts the envelope
     // (the track's notes, or also each syllable it sings), and the track's level on the opacity
-    text: str(49, ''), font: oneOf(['SANS', 'WIDE', 'SERIF', 'PIXEL', 'NEWS', 'ROUND', 'SCRIPT', 'TECHNO', 'SLAB', 'TERMINAL', 'SPORT', 'STENCIL'], 'SANS'), look: oneOf(['CHROME', 'AIRBRUSH', 'NEON', 'SOLID'], 'CHROME'), clip: int(0, 7, 0), loopA: int(0, 63, 0), loopB: int(0, 64, 0), ping: bit(0), trig: oneOf(['NOTES', 'SYLLABLES'], 'NOTES'), level: bit(0) });
-  // the master's effects (43.8): TRAILS, FRAME ECHO (every n frames, mixed back), STROBE (beats a flash: 0 off), SCANLINES
-  S.vidMaster = obj({ trails: int(0, 255, 0), echo: int(0, 60, 0), echoMix: int(0, 255, 128), strobe: int(0, 4, 0), scan: int(0, 255, 0) });
+    text: str(49, ''), font: oneOf(['SANS', 'WIDE', 'SERIF', 'PIXEL', 'NEWS', 'ROUND', 'SCRIPT', 'TECHNO', 'SLAB', 'TERMINAL', 'SPORT', 'STENCIL'], 'SANS'), look: oneOf(['CHROME', 'AIRBRUSH', 'NEON', 'SOLID'], 'CHROME'), clip: int(0, 7, 0), loopA: int(0, 63, 0), loopB: int(0, 64, 0), ping: bit(0), trig: oneOf(['NOTES', 'SYLLABLES'], 'NOTES'), level: bit(0),
+    k: arr(int(0, 255, 0), 0, 8) }); // (43.15) its source page's settings, 0 each the generator's own
+  // the master's effects (43.8, 43.15): TRAILS (SMEAR), FRAME ECHO (STUTTER: every n frames, mixed back), PULSE (a soft swell on the
+  // beat: 0 off, then 1 BAR, 2 BEATS, 1 BEAT; DEPTH at most a quarter to white), SCANLINES, the SCREEN's look. STROBE: an old song's, read as PULSE
+  S.vidMaster = obj({ trails: int(0, 255, 0), echo: int(0, 60, 0), echoMix: int(0, 255, 128), strobe: int(0, 4, 0), pulse: int(0, 3, 0), depth: int(0, 64, 32), scan: int(0, 255, 0),
+    screen: oneOf(['SHARP', 'SOFT', 'TV'], 'SHARP') });
   // a cue (43.8, the video lane): at a bar, a channel cut or wiped in or out over beats, a wipe from the pattern generator's 372
   S.vidCue = obj({ bar: int(0, 999, 0), ch: int(0, 3, 0), do: oneOf(['CUT IN', 'CUT OUT', 'WIPE IN', 'WIPE OUT'], 'CUT IN'), wipe: int(0, 371, 0), beats: int(1, 64, 4),
     // (43.10) the wipe's edge: SOFT, BORDER in one of eight colours, REVERSE

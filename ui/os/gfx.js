@@ -365,5 +365,15 @@ G.rgbaOf = (src, w, h) => {
   cg.imageSmoothingEnabled = true; cg.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh);
   return cg.getImageData(0, 0, w, h).data;
 };
+// a picture smoothed as it is scaled (VID's SOFT and TV screens, BLOCKS' tiles)
+G.imageSoft = (img, x, y, w, h) => { try { g.save(); g.imageSmoothingEnabled = true; g.drawImage(img, x, y, w, h); g.restore(); } catch (e) { g.restore(); } };
+// a small copy of a picture, smoothed, as a canvas of its own (null where there is no document)
+G.shrink = (src, w, h, into) => {
+  if (typeof document === 'undefined' || !document.createElement || !src) return null;
+  const c = into || document.createElement('canvas'); if (!c || !c.getContext) return null;
+  c.width = w; c.height = h; const cg = c.getContext('2d'); if (!cg) return null;
+  cg.imageSmoothingEnabled = true; try { cg.drawImage(src, 0, 0, w, h); } catch (e) { return null; }
+  return c;
+};
 G.image = (img, x, y, w, h) => { try { g.imageSmoothingEnabled = false; g.drawImage(img, snap(x), snap(y), snap(x + w) - snap(x), snap(y + h) - snap(y)); } catch (e) { /* not ready */ } };
 })();

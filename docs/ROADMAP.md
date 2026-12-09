@@ -726,6 +726,12 @@ labelled SHOWS, with a tip (the note playing the channel, and how much of it is 
 track on NOTES says why the channel went dark: the envelope opens only on notes, so with none it stays shut. The
 music never stopped in the engine; the stall Paul heard was the whole-song read now gone.*
 
+*Done (2026-12-09, spec 43.15): all six faults below; SETUP (MASTER renamed, with FRAME RATE, SCREEN, PULSE, the
+cartridge slot drawn); SOURCE, a page for the picked channel's source, with settings, presets and RANDOM for BARS,
+PLASMA, TUNNEL, STARS, NOISE and CUBE; WIPES' TRY; CABLE rebuilt as BLOCKS. Not yet: the wide picture (384 x 216), the
+other sources' own settings (CYCLE, WORDS's SCROLL, CLIP, the line art), a draggable envelope curve, a hyperspace jump
+on a note, BARS's test-card tone, the clip library (ask Paul first), and BLOCKS's music by bars or by the song's length.*
+
 **Faults first (stability), in this order:**
 1. CUES "don't seem to do anything": a cue made on CUES must visibly cut or wipe on the picture at its bar, from
    play and from the bar it starts at. A test plays one.

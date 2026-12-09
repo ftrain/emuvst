@@ -389,6 +389,7 @@ function draw() {
   if (BS && BS.draw()) return; // the start-up screen, while the machine starts (ui/os/boot.js)
   if (V.channel && V.channel.on()) V.channel.step(K.now()); // CHANNEL: the next slot when this one has run (43.12)
   if (V.vid && M.song) V.vid.background(K.now()); // the VSE-88 runs while a song that uses it plays, whatever the page (43.8)
+  if (V.vid && V.vid.drawFull && M.song && V.vid.drawFull()) { K.drawCursor(); return; } // VID's FULL SCREEN: the picture alone (43.15)
   if (V.lo && V.lo.frame()) { if (V.drawDrop) V.drawDrop(); return; } // LO-RES (320 x 200, ui/os/lores/): its own frame, the same commands
   G.begin();
   G.dither(0, 0, W, H, 'desk', 'desk2');

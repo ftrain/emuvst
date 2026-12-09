@@ -15,7 +15,7 @@ module.exports = (H, assert) => {
     vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm'));
     H.page('vid'); await vid.load(); await H.tick(3); H.page('vid');
     assert(vid.ready(), 'the chip loaded: ' + vid.state + ' ' + vid.why);
-    for (const id of ['vid.pic', 'vid.meter', 'vid.fps.0', 'vid.gen0', 'vid.blend3', 'vid.mute2', 'vid.solo1', 'vid.fader0', 'vid.from3', 'vid.seed0', 'vid.zoom0', 'vid.env0'])
+    for (const id of ['vid.pic', 'vid.meter', 'vid.full', 'vid.gen0', 'vid.blend3', 'vid.mute2', 'vid.solo1', 'vid.fader0', 'vid.from3', 'vid.seed0', 'vid.zoom0', 'vid.env0'])
       assert(H.hit(id), 'on the page: ' + id);
     assert(H.texts.some(x => x.s === 'CHANNEL 1 · PLASMA'), 'the card of channel 1');
     // a new song has no video; the picture is a PLASMA at full all the same (the defaults)
@@ -75,7 +75,9 @@ module.exports = (H, assert) => {
     // ---- the views: each one's controls on the page
     const view = (k, ids) => { C.exec('vid.view', { value: k }); H.page('vid'); for (const id of ids) assert(H.hit(id), vid.VIEWS[k] + ': ' + id); };
     C.exec('vid.sel', { ch: 0 }); view(0, ['vid.view.0', 'vid.gen0', 'vid.trig0.0', 'vid.level0']);
-    view(1, ['vid.trails', 'vid.echo', 'vid.echoMix', 'vid.strobe', 'vid.scan', 'vid.kara', 'vid.karaFrom']);
+    view(1, ['vid.fps.0', 'vid.screen.0', 'vid.trails', 'vid.echo', 'vid.echoMix', 'vid.pulse', 'vid.depth', 'vid.scan', 'vid.cartSlot', 'vid.cart', 'vid.kara', 'vid.karaFrom']);
+    view(5, ['vid.blocksAir', 'vid.box0', 'vid.boxMusic', 'vid.boxSecs', 'vid.boxWipe']);
+    view(6, ['vid.srcGen', 'vid.srcCh0', 'vid.random', 'vid.seeds']);
     view(2, ['vid.clipImport0', 'vid.clipImport7']);
     view(3, ['vid.cueAdd']);
     // ---- a source's own controls: WORDS its text, CLIP its slot and loop
@@ -108,8 +110,8 @@ module.exports = (H, assert) => {
     // ---- the master into the chip
     vid.step(1); const plain = vid.checksum();
     C.exec('vid.scan', { value: 200 }); vid.step(1); assert.notStrictEqual(vid.checksum(), plain, 'SCANLINES drawn');
-    C.exec('vid.trails', { value: 200 }); C.exec('vid.echo', { value: 6 }); C.exec('vid.strobe', { value: 3 });
-    assert.deepStrictEqual(M.song.video.master, { trails: 200, echo: 6, echoMix: 128, strobe: 3, scan: 200 }, 'the master in the song');
+    C.exec('vid.trails', { value: 200 }); C.exec('vid.echo', { value: 6 }); C.exec('vid.pulse', { value: 3 });
+    assert.deepStrictEqual(M.song.video.master, { trails: 200, echo: 6, echoMix: 128, pulse: 3, depth: 32, scan: 200, screen: 'SHARP' }, 'the master in the song');
     const m0 = vid.meter().next; assert(m0 >= 64000 * 2, 'the master costs cycles: ' + m0);
     // ---- cues: in time order; a wipe in over its beats; before a channel's first IN it is out; stopped, all in
     C.exec('vid.cueAdd', {}); C.exec('vid.cueAdd', {});
@@ -247,57 +249,106 @@ module.exports = (H, assert) => {
       assert.deepStrictEqual(ev, [{ type: 'LOCATE', bar: 0 }], 'from the bar before');
     } finally { M.status = st0 || { transport: { playing: false } }; vid.step(1); V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes'); }
   };
-  // CABLE (43.12): a night on the air, unattended: the ident on each hour, an ad after each song, the crawl on the chip,
-  // nothing piling up; the song you had back when it signs off. The band's songs made small and fast here (one made by
-  // the real band first, to show the path), the wall clock the test's.
-  T['vid: the cable channel runs a night unattended: idents on the hour, ads between songs, the crawl, no undo steps, your song back'] = async () => {
-    const vid = V.vid, CH = V.channel, keep = M.songJSON ? M.songJSON() : JSON.stringify(M.song), make0 = V.bandMake, wall0 = CH.wall;
+  // PULSE (STROBE was a white flash: Paul found it dangerous), each source a page of its own, FULL SCREEN
+  T['vid: PULSE is never a flash and never past 3 a second; an old STROBE reads as PULSE; a source\'s page changes its picture; FULL SCREEN'] = async () => {
+    const start = V.clone(M.song), vid = V.vid, st0 = M.status;
+    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
+    try {
+      // ---- PULSE: at most a quarter toward white, a swell (not a step), spread out at fast tempos
+      for (const bpm of [60, 120, 200, 300]) for (const pulse of [1, 2, 3]) {
+        let top = 0, jump = 0, prev = 0, peaks = 0, up = false;
+        for (let st = 0; st < 16 * 8; st += 0.25) { const v = vid.pulseAt({ pulse, depth: 64 }, st, bpm); top = Math.max(top, v); jump = Math.max(jump, v - prev); if (v < prev && up) peaks++; up = v > prev; prev = v; }
+        const secs = 8 * 4 * 60 / bpm;
+        assert(top <= vid.PULSE_MAX, 'never more than a quarter: ' + top);
+        assert(peaks / secs <= vid.PULSE_HZ + 0.01, bpm + ' BPM, ' + vid.PULSES[pulse] + ': ' + (peaks / secs).toFixed(2) + ' a second');
+        assert(jump <= 40, 'it swells, never a step: ' + jump);
+      }
+      assert.strictEqual(vid.master({ video: { master: { strobe: 4 } } }).pulse, 3, 'an old 1/2 BEAT STROBE: PULSE 1 BEAT');
+      assert.strictEqual(vid.master({ video: { master: { strobe: 2 } } }).strobe, undefined, 'STROBE gone');
+      assert(!C.get('vid.strobe'), 'no STROBE command');
+      // the chip asked for a pulse, never STROBE's flash: the brightest frame of a bar's pulses against the plain
+      C.exec('vid.pulse', { value: 3 });
+      const lum = () => { const px = vid.rgba(); let n = 0; for (let i = 0; i < px.length; i += 4) n += px[i] + px[i + 1] + px[i + 2]; return n / (px.length / 4) / 3; };
+      const at = pos => { M.status = { transport: { playing: true, posSteps: pos }, cur: M.song.tracks.map(t => t.cur | 0), playStep: M.song.tracks.map(() => 0), playPass: M.song.tracks.map(() => 0) }; vid.step(1); return lum(); };
+      C.exec('vid.speed', { ch: 0, value: 0 });
+      const base = at(3.6), peak = at(0.8);
+      assert(peak > base && peak - base < 0.25 * (255 - base) + 2, 'a soft lift: ' + base.toFixed(1) + ' to ' + peak.toFixed(1));
+      M.status = { transport: { playing: false } }; vid.step(1);
+      // ---- a source's page: its settings into the chip; 0 each is the source as it was
+      C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('PLASMA') }); vid.step(1); const own = vid.checksum();
+      C.exec('vid.view', { value: 6 }); C.exec('vid.sel', { ch: 0 }); H.page('vid');
+      for (let j = 0; j < vid.KNOBS.PLASMA.length; ++j) assert(H.hit('vid.knob' + j), 'PLASMA\'s page: ' + vid.KNOBS.PLASMA[j].label);
+      assert(H.hit('vid.preset0') && H.hit('vid.random') && H.hit('vid.envCurve'), 'its presets, RANDOM, its envelope');
+      C.exec('vid.knob', { ch: 0, j: 3, value: 1 }); vid.step(1); assert.notStrictEqual(vid.checksum(), own, 'FIRE: other colours');
+      C.exec('vid.knob', { ch: 0, j: 3, value: 0 }); vid.step(1); assert.strictEqual(vid.checksum(), own, 'OWN: as it was');
+      for (const g of Object.keys(vid.KNOBS)) {
+        C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf(g) }); C.exec('vid.knob', { ch: 0, j: 0, value: 0 }); vid.step(1); const a = vid.checksum();
+        C.exec('vid.preset', { ch: 0, k: 1 }); vid.step(1); assert.notStrictEqual(vid.checksum(), a, g + ': its preset ' + vid.PRESETS[g][1][0] + ' draws otherwise');
+        C.exec('vid.random', { ch: 0 }); H.page('vid');
+      }
+      assert.deepStrictEqual(S.validate(M.song), [], 'valid with its settings');
+      // ---- FULL SCREEN: F on VID, Escape leaves; the picture alone
+      C.exec('vid.full'); assert(vid.ui().full, 'full screen');
+      assert.strictEqual(C.forKey('esc', 'vid').id, 'vid.fullOff', 'Escape leaves'); assert.strictEqual(C.forKey('f', 'vid').id, 'vid.full', 'F on VID');
+      assert.deepStrictEqual(C.collisions(), [], 'no keys in conflict');
+      H.page('vid'); assert(H.hit('vid.fullPic') && !H.hit('vid.view.0'), 'the picture alone');
+      C.exec('vid.fullOff'); H.page('vid'); assert(!vid.ui().full && H.hit('vid.view.0'), 'back');
+    } finally { vid.ui().full = 0; M.status = st0 || { transport: { playing: false } }; vid.step(1); V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); C.exec('vid.view', { value: 0 }); H.page('notes'); }
+  };
+  // BLOCKS (43.12; it was CABLE, which Paul found broken: one line, random text, the music starting and stopping). A
+  // row of boxes, each a picture, words and music, played in order in a loop, unattended: a night of it on the test's
+  // clock, the boxes in order (a skipped one never, an every-other one every other loop), a band song made ahead,
+  // your song under the rest without a stop, no undo steps, nothing growing; your song back after
+  T['vid: BLOCKS plays its boxes in order and in a loop all night: each a picture, words and music; your song back after'] = async () => {
+    const vid = V.vid, B = V.channel, keep = M.songJSON ? M.songJSON() : JSON.stringify(M.song), make0 = V.bandMake, boxes0 = JSON.parse(JSON.stringify(B.boxes()));
     vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm'));
     H.page('vid'); await vid.load(); await H.tick(3); H.page('notes'); assert(vid.ready(), 'the chip');
-    let wall = new Date(2026, 11, 8, 22, 40).getTime(), now = 1000;
-    CH.wall = () => wall;
+    let now = 1000, made = 0, stops = 0;
+    const real = await V.bandMake(V.band.genres()[0].name, 7); assert(real && real.tracks.length, 'the band makes a song for a box');
+    const genre = V.band.genres()[0].name, tr0 = V.transport;
     try {
-      // one slot with the real band
-      const real = await V.bandMake(V.band.genres()[0].name, 7); assert(real && real.tracks.length && real.sections.length, 'the band makes a song for the channel');
-      let made = 0;
-      V.bandMake = async (genre, seed) => { ++made; const s = JSON.parse(JSON.stringify(real)); s.bpm = 90 + seed % 60; s.sections = [{ scene: s.scenes[0].id, bars: 16 + seed % 48 }]; return s; };
-      C.exec('vid.cableScroll', { value: 'happy birthday dorothy' });
-      await CH.start(now);
-      assert(CH.on() && CH.st().phase === 'ident', 'it signs on with the ident: ' + CH.st().phase);
-      assert(!V.canUndo(), 'no undo step');
-      const kinds = [], end = new Date(2026, 11, 9, 6, 5).getTime();
-      let guard = 0;
-      while (wall < end && guard++ < 2000) {
-        const dt = CH.st().until - now; now += dt; wall += dt;
-        assert(!CH.step(now - 1), 'nothing before its time');
-        await CH.next(now); kinds.push(CH.st().phase + '@' + new Date(wall).getHours() + ':' + String(new Date(wall).getMinutes()).padStart(2, '0'));
+      V.bandMake = async (g, seed) => { ++made; const s = JSON.parse(JSON.stringify(real)); s.sections = [{ scene: s.scenes[0].id, bars: 8 }]; return s; };
+      V.transport = e => { if (e === 'STOP') ++stops; return tr0(e); };
+      B.set([{ bg: 'PLASMA', text: 'HELLO/THERE', secs: 3, wipe: -1 }, { bg: 'STARS', kind: 'CLOCK', secs: 5, wipe: 8, crawl: 'more after this' }, { bg: 'BARS', kind: 'WEATHER', secs: 2, every: 2, music: 'BAND: ' + genre },
+        { bg: 'NOISE', text: 'NEVER', skip: 1 }]);
+      // the view: its tiles, a box opened, the boxes edited
+      C.exec('vid.view', { value: 5 }); H.page('vid');
+      for (const id of ['vid.blocksAir', 'vid.box0', 'vid.box3', 'vid.boxAdd', 'vid.boxText', 'vid.boxMusic', 'vid.boxSecs', 'vid.boxEvery', 'vid.boxWipe', 'vid.boxCrawl']) assert(H.hit(id), 'BLOCKS: ' + id);
+      assert(vid.override && vid.override.channels[1].text === 'HELLO/THERE', 'the box picked on the picture');
+      C.exec('vid.boxAdd'); assert.strictEqual(B.boxes().length, 5, 'one added'); C.exec('vid.boxDup', { n: 4 }); assert.strictEqual(B.boxes().length, 6, 'one copied');
+      C.exec('vid.boxMove', { n: 5, d: -1 }); C.exec('vid.boxDel', { n: 5 }); C.exec('vid.boxDel', { n: 4 }); assert.strictEqual(B.boxes().length, 4, 'two deleted');
+      C.exec('vid.boxSecs', { n: 0, value: 4 }); assert.strictEqual(B.boxes()[0].secs, 4, 'a box set longer');
+      C.exec('vid.boxMusic', { n: 1, value: 0 }); assert.strictEqual(B.boxes()[1].music, 'YOUR SONG', 'its music');
+      // on the air
+      await C.exec('vid.blocksAir'); await B.st().pending;
+      assert(B.on() && B.st().at === 0, 'on the air at box 1');
+      const order = [];
+      for (let k = 0; k < 600; ++k) {
+        const st = B.st(); order.push(st.at);
+        assert(!B.step(st.until - 1), 'nothing before its time');
+        if (k === 1) { B.step(st.t0 + 500); const ch = vid.override.channels; assert(ch[2].cut && ch[2].cut.wipe === 8 && ch[2].cut.pos === 128, 'half way through its wipe in: ' + JSON.stringify(ch[2].cut)); }
+        now = st.until; assert(B.step(now), 'on at its time'); await B.st().pending;
       }
-      const idents = kinds.filter(k => k.startsWith('ident')), songs = kinds.filter(k => k.startsWith('song'));
-      assert.strictEqual(idents.length, 8, 'an ident each hour from 11 PM to 6 AM: ' + idents.join(' '));
-      assert(idents.every(k => /@\d+:0\d$/.test(k)), 'each in the first minutes of its hour: ' + idents.join(' '));
-      assert(songs.length > 40, 'songs all night: ' + songs.length);
-      for (let i = 1; i < kinds.length; ++i) if (kinds[i - 1].startsWith('song')) assert(!kinds[i].startsWith('song'), 'an ad or the ident after each song: ' + kinds.slice(i - 2, i + 1));
-      assert(kinds.filter(k => k.startsWith('ad')).length >= songs.length - 8, 'the ads between');
-      assert(!V.canUndo(), 'still no undo steps after ' + made + ' songs made');
-      assert(CH.st().log.length <= CH.LOG, 'the log kept short: ' + CH.st().log.length);
-      // the crawl: the time, the temperature, the operator's line; drawn by the chip along the bottom
-      const cr = CH.crawl; assert(cr && /\d+:\d\d AM/.test(cr.text) && /TEMP \d+F/.test(cr.text) && /HAPPY BIRTHDAY DOROTHY/.test(cr.text), 'the crawl says: ' + (cr && cr.text));
-      vid.step(70); const px = vid.rgba(); let band = 0, above = 0;
-      for (let x = 0; x < 320; ++x) { const k = (195 * 320 + x) * 4; band += px[k] > 200 && px[k + 1] > 200 && px[k + 2] < 80 ? 1 : 0; }
+      assert.strictEqual(order.slice(0, 8).join(''), '01201012', 'in order, box 3 every other loop, box 4 never: ' + order.slice(0, 12).join(''));
+      assert(!order.includes(3), 'the skipped box never');
+      assert(made >= 100 && made < 200, 'a band song each time its box came: ' + made);
+      assert(!V.canUndo(), 'no undo steps');
+      assert(B.st().log.length <= B.LOG, 'the log kept short');
+      // a box's crawl, drawn by the chip along the bottom
+      while (B.st().at !== 1) { now = B.st().until; B.step(now); await B.st().pending; }
+      B.step(now + 1500); vid.step(70); const px = vid.rgba(); let above = 0;
       for (let x = 0; x < 320; ++x) { const k = (186 * 320 + x) * 4; above += px[k] > 200 && px[k + 1] > 200 && px[k + 2] < 80 ? 1 : 0; }
-      assert(band > 5 && above === 320, 'the crawl on the picture: its rule and its letters (' + above + ', ' + band + ')');
-      assert.deepStrictEqual(S.validate(M.song), [], 'what is on the air is a valid song');
-      // a slot that cannot be made is passed over, and the channel goes on
+      assert(above === 320 && /MORE AFTER THIS/.test(B.crawl.text), 'the crawl on the picture');
+      // music that cannot be made is passed over, and the boxes go on
       V.bandMake = async () => { throw new Error('the disk is full'); };
-      const n0 = CH.st().n; now = CH.st().until; await CH.next(now); assert(CH.on() && /passed over/.test(CH.st().log[CH.st().log.length - 1]), 'passed over');
-      V.bandMake = async (genre, seed) => { const s = JSON.parse(JSON.stringify(real)); s.sections = [{ scene: s.scenes[0].id, bars: 8 }]; return s; };
-      now = CH.st().until; await CH.next(now); assert(CH.st().n === n0 + 2 && !/passed over/.test(CH.st().log[CH.st().log.length - 1]), 'and on to the next');
-      // sign off: the song you had, the crawl gone
-      C.exec('vid.cable'); assert(!CH.on() && CH.crawl === null, 'off the air');
+      for (let g = 0; g < 12 && !B.st().log.some(l => /PASSED OVER/.test(l)); ++g) { now = B.st().until; B.step(now); await B.st().pending; } // (the song made ahead is used first)
+      assert(B.on() && B.st().log.some(l => /PASSED OVER/.test(l)), 'passed over, still on the air');
+      for (let g = 0; g < 3; ++g) { now = B.st().until; assert(B.step(now), 'and on'); await B.st().pending; }
+      // off the air: your song, the picture the song's again
+      C.exec('vid.blocksAir'); assert(!B.on() && B.crawl === null && vid.override === null, 'off the air');
       assert.strictEqual(M.songJSON ? M.songJSON() : JSON.stringify(M.song), keep, 'your song back');
-      C.exec('vid.view', { value: 5 }); H.page('vid'); assert(H.hit('vid.cable') && H.texts.some(x => x.s === 'OFF THE AIR'), 'the CABLE view');
       C.exec('vid.view', { value: 0 });
-    } finally { V.bandMake = make0; CH.wall = wall0; if (CH.on()) CH.stop(); CH.st().scroll = ''; H.frames(2); H.page('notes'); }
+    } finally { V.bandMake = make0; V.transport = tr0; if (B.on()) B.stop(); B.set(boxes0); H.frames(2); H.page('notes'); }
   };
   T['vid: TYPE CARTRIDGE 1: eight faces more for WORDS, drawn by the chip; out of the slot they are SANS, and the song says so'] = async () => {
     const vid = V.vid, K = window.S88K, say0 = K.say, said = [];
@@ -320,7 +371,8 @@ module.exports = (H, assert) => {
       assert(h === sans && h !== news, 'out of the slot, NEWS is drawn as SANS');
       assert(said.some(m => /TYPE CARTRIDGE 1 \(NEWS\)\. It is out/.test(m)), 'the song says so: ' + said.join(' | '));
       assert.strictEqual(vid.chan(M.song, 0).font, 'NEWS', 'and keeps its face');
-      H.page('vid'); assert(H.hit('vid.cart'), 'the slot on the page');
+      C.exec('vid.view', { value: 1 }); H.page('vid'); assert(H.hit('vid.cart') && H.hit('vid.cartSlot'), 'the slot on SETUP');
+      assert(H.texts.some(x => /THIS SONG WANTS IT: NEWS/.test(x.s)), 'the slot says the song wants it');
       C.exec('vid.cart'); H.frames(1); assert(vid.cartIn() && pic('NEWS') === news, 'back in: NEWS again');
     } finally { K.say = say0; if (!vid.cartIn()) vid.setCart(true); H.frames(1); H.page('notes'); }
   };
