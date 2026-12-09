@@ -77,11 +77,11 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
   flip('vid.mute', 'mute', 'MUTE', 'mute', 'Leave the channel out of the picture'),
   flip('vid.solo', 'solo', 'SOLO', 'solo', 'Only the soloed channels in the picture'),
   // (ENVELOPE with no track's notes leaves the channel dark: Paul took that for a fault, so the machine says why)
-  Object.assign(flip('vid.env', 'env.on', 'ENVELOPE', 'smooth', 'The channel shows only while its notes play, by its envelope. Pick the track whose notes play it with NOTES'), {
-    run: (c, a) => { const on = !vid.get(c.s, a.ch | 0, 'env.on'); if (on && vid.fromOf(c.s, a.ch | 0) < 0) K.say('ENVELOPE: the channel stays dark until a track plays it. Pick one with NOTES'); return vid.ops(c.s, a.ch | 0, 'env.on', on ? 1 : 0); } }),
+  Object.assign(flip('vid.env', 'env.on', 'ENVELOPE', 'smooth', 'The channel shows only while its notes play. NOTES picks the track'), {
+    run: (c, a) => { const on = !vid.get(c.s, a.ch | 0, 'env.on'); if (on && vid.fromOf(c.s, a.ch | 0) < 0) K.say('ENVELOPE: dark until a track plays it. Pick one with NOTES'); return vid.ops(c.s, a.ch | 0, 'env.on', on ? 1 : 0); } }),
   flip('vid.level', 'level', 'LEVEL', 'meter', 'The track\'s loudness sets how much of the channel shows'),
   flip('vid.ping', 'ping', 'PING-PONG', 'loop', 'The clip\'s loop runs back and forth'),
-  { id: 'vid.text', args: { ch: 'int', value: 'str' }, label: 'WORDS', noIcon: 'text', tip: (c, a) => 'What WORDS says. A slash starts a second line. Left empty, the words its track sings' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'text'),
+  { id: 'vid.text', args: { ch: 'int', value: 'str' }, label: 'WORDS', noIcon: 'text', tip: (c, a) => 'What WORDS says. / starts line 2. Empty: what its track sings' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'text'),
     gen: (c, r) => ({ ch: rnd(r, 4), value: ['STELLATE/88', 'The River', 'VSE-88', 'Hello', ''][rnd(r, 5)] }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'text', String(a.value || '').slice(0, 49)) },
   { id: 'vid.clip', args: { ch: 'int', value: 'int' }, label: 'CLIP', noIcon: 'a choice', tip: (c, a) => 'The clip slot a CLIP source plays' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'clip'),
     gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, 8) }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'clip', K.clamp(a.value | 0, 0, 7)) },
@@ -184,7 +184,7 @@ function strip(i, x, y, w, h, s, on) {
   const n = vid.note(i), op = vid.opacity(i), mx = x + w - 100;
   K.label('vid.nowL' + i, mx - 40, y + 57, 40, 'SHOWS', 'g6', 'small');
   K.label('vid.now' + i, mx, y + 57, 44, n >= 0 ? M.noteName(n) : '—', 'g5', 'small');
-  K.region(mx - 40, y + 50, 140, 14, { id: 'vid.shows' + i, cmd: 'vid.sel', args: { ch: i }, tip: 'What the channel shows now: the note playing it, and how much of it is in the picture (its fader, envelope and level together). Change it with the FADER, or ENVELOPE and LEVEL on the card below' });
+  K.region(mx - 40, y + 50, 140, 14, { id: 'vid.shows' + i, cmd: 'vid.sel', args: { ch: i }, tip: 'The note playing it, and how much of it the picture shows' });
   G.fill(mx + 44, y + 52, 52, 10, 'well'); if (op > 0) G.fill(mx + 45, y + 53, Math.max(1, Math.round(50 * op / 255)), 8, CHCOL[i]);
 }
 
