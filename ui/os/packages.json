@@ -135,7 +135,8 @@
     "mix.js",
     "sound.js",
     "voice.js",
-    "table.js"
+    "table.js",
+    "driver.js"
    ]
   },
   {
