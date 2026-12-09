@@ -5453,6 +5453,14 @@ again, every vowel solved again, the whole song copied three times on the way. N
 remembered (`pronounce`), a vowel's solve is remembered on its exact inputs (so the same bits), and a current
 song is read where it lies. The same read: 6 ms. Goldens unchanged.
 
+**SMART MIX off the audio thread.** Paul: "Sludge: I play and playhead moves but no sound and it takes three seconds
+to start." The band SMART MIXes each song it builds, and SMART MIX measures each sound by playing it: 1.3 s the first
+time and 0.15 s after, all of it in the AudioWorklet, with the sound stopped and Play and Stop waiting behind it. A
+second engine now runs in a Web Worker (ui/compute.js), with the ROMs, started at the first SMART MIX. It takes a
+SMART MIX given a song (the band's) and MIX's own when the song holds nothing but the ROMs' sounds (no recorded
+samples, audio clips or cubes, which only the worklet's engine has). If it cannot start, the worklet answers as
+before.
+
 ## 44. The AUDIO track and the hard-disk recorder (2026-12-08, roadmap 14.5)
 
 Roadmap 14.5 (Paul, 2026-12-07: "talked through before; decided"). A fifth kind of track beside POLY, MONO, ARP and

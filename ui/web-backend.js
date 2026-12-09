@@ -223,9 +223,46 @@ const platform = {
 };
 // </platform>
 
+// ------------------------------------------------------------------ the second engine (compute.js), for long sums
+// SMART MIX plays every sound to measure it (1.3 s the first time, 0.15 s after), and in the worklet that silenced the
+// sound and held Play and Stop behind it. A Worker's engine does it instead, given the song: one with only the ROMs'
+// sounds (the band's, or a song with no recorded samples or audio clips) mixes there exactly as in the worklet. It
+// starts at the first such call; if it cannot start, the worklet answers as before.
+let compute = null, computeId = 1;
+const computePending = new Map();
+const computeEngine = () => compute || (compute = new Promise((resolve, reject) => {
+  if (typeof Worker === 'undefined') return reject(new Error('no Worker'));
+  const w = new Worker('compute.js');
+  w.onmessage = e => {
+    const d = e.data || {};
+    if (d.type === 'ready') resolve(w);
+    else if (d.type === 'error') reject(new Error(d.message));
+    else if (d.type === 'result') { const done = computePending.get(d.id); if (done) { computePending.delete(d.id); done(JSON.parse(d.json)); } }
+  };
+  w.onerror = e => reject(new Error(e && e.message || 'compute.js did not load'));
+  w.postMessage({ type: 'init', rate: ctx ? ctx.sampleRate : 48000 });
+}).catch(e => { console.info('STELLATE 88: SMART MIX stays in the audio engine (' + (e && e.message || e) + ')'); compute = Promise.resolve(null); return null; }));
+// (the song playing, from MIX's button: there too when the engine's tally shows nothing of the song's own in memory,
+// that is no recorded samples, audio clips or cubes, which only the worklet's engine has)
+const ownOnly = () => { const V = window.S88V, r = V && V.budgetRaw ? V.budgetRaw() : null; return !!(r && Array.isArray(r.items)) && !r.items.some(it => /^(userSamples|longSamples|audio|cubes)$/.test(it.kind)); };
+const offThread = (cmd, args) => {
+  if (cmd !== 'smartMix') return false;
+  const o = args[0] && typeof args[0] === 'object' ? args[0] : {};
+  if (o.song != null) return true;
+  if (!M.songForEngine || !ownOnly()) return false;
+  args[0] = Object.assign({}, o, { song: M.songForEngine() });
+  return true;
+};
 async function call(cmd, ...args) {
   await (booted || (booted = boot()));
   if (platform[cmd]) return platform[cmd](...args);
+  if (offThread(cmd, args)) {
+    const w = await computeEngine();
+    if (w) {
+      const r = await new Promise(resolve => { const id = computeId++; computePending.set(id, resolve); w.postMessage({ type: 'call', id, cmd, args }); });
+      if (!(r && r.error)) return r;
+    }
+  }
   return post({ type: 'call', cmd, args });
 }
 
