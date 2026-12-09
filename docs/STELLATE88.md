@@ -5656,6 +5656,25 @@ disk, edited destructively, played against the sequencer's clock). Code: `src/st
 readers, the editor, the clips' playback), `Process.cpp` (the clips in the track's span, the recorder),
 `Studio.cpp` (the store, the commands' side), `tests/s88audio.cpp`.
 
+
+### 43.17 The VSE-88's interface (2026-12-09, as built)
+
+Paul: "It's key. It will make porting much easier." The video chip is reached as the sound engine is: through one
+interface, and nothing on the screen's side knows what is behind it.
+
+- `ui/os/vse.js`, `window.S88Vse`: every call the screen makes to the chip, by name, in plain values (numbers,
+  strings, byte arrays), its protocol written at its head as `ui/bridge.js` writes the engine's. START (fps, WIDE),
+  SET and MASTER (the parameters by number, `P` and `MS`, kept here), TEXT, TITLE, CRAWL, CART, CLIP (a palette and
+  frames), PITCH, the notes, TICK; reading STATS, OPACITY, NOTE, CHECKSUM, RGBA, and the wipes' names, families and
+  icons.
+- Behind it a backend. Here the chip's own WebAssembly module (`ui/vse88.js`), the only code on the screen's side that
+  knows its functions (`_vse_*`) or its heap: strings and clips are written into the chip's memory there. A port hands
+  in its own with `S88Vse.use(backend)`: the plugin's or a phone's chip, the same C++ (`src/vse88`) built in.
+- `os/vid.js` (the driver: the song's video into the chip each tick) and every page use only the interface. Loading
+  is the interface's too (`vid.load`, `vid.state` its names for it).
+- Tests: no file under `ui/os` but `vse.js` names the module or its functions; a backend made of the calls alone
+  (no chip) is driven by the driver unchanged (started at 25 fps, a source set, words sent as a string, a checksum
+  read back), and the chip is back after.
 ### 44.1 Takes and clips
 
 A **take** is the machine's audio: stereo, 16-bit, at **44,100 Hz** (`audioRate`) whatever the engine's rate, kept by

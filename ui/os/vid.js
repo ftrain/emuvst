@@ -1,10 +1,10 @@
-// STELLATE 88: the VSE-88, the video chip, on the screen (docs/STELLATE88.md 43). Its own WebAssembly module
-// (ui/vse88.js + ui/vse88.wasm, wasm/build_vse88.sh), apart from the sound engine's: the screen runs it beside the
-// audio, never inside it. This file is the chip's driver: the song's video (song.video, track.vid), the chip loaded on
+// STELLATE 88: the VSE-88, the video chip, on the screen (docs/STELLATE88.md 43). A chip apart from the sound engine:
+// the screen runs it beside the audio, never inside it. This file is the chip's driver: the song's video (song.video, track.vid), the chip loaded on
 // first use, ticked by the clock at its frame rate whenever the song plays (or VID is drawn), its parameters from the
 // song each tick, and what the tracks sent to it do, followed from the engine's status a frame late (43.4, 43.8): the
 // notes their patterns play (moved by the chord track when they follow it), the syllables they sing, their level; the
 // cues (the video lane), the master, the karaoke lines and the clips. The VID page (views/v-vid.js) draws it.
+// The chip itself is reached only through its interface, window.S88Vse (os/vse.js): never its module or its memory.
 // Defines V.vid.
 (function () {
 'use strict';
@@ -453,39 +453,20 @@ vid.title = (lines, pos) => {
 };
 
 // ======================================================================= the chip
-// The parameters by number (src/vse88/VseApi.cpp's VseParam, VseMaster)
-const P = { GEN: 0, SEED: 1, SPEED: 2, FADER: 3, BLEND: 4, MUTE: 5, SOLO: 6, ENV_ON: 7, A: 8, D: 9, S: 10, R: 11, X: 12, Y: 13, ZOOM: 14,
-  LEVEL: 15, WIPE: 16, WIPE_POS: 17, CLIP: 18, LOOP_A: 19, LOOP_B: 20, PINGPONG: 21,
-  WIPE_SOFT: 22, WIPE_BORDER: 23, WIPE_BCOL: 24, WIPE_REV: 25, FONT: 26, LOOK: 27, K0: 28 };
-const MS = { TRAILS: 0, ECHO: 1, ECHO_MIX: 2, STROBE: 3, SCAN: 4, PULSE: 5 };
-let mod = null, loading = null, fpsNow = 0, wideNow = -1, t0 = 0, ticks = 0, cvs = null, dirty = false;
-vid.state = 'OFF'; // OFF, LOADING, ON, NONE (no module here)
-vid.why = '';
-// a test (or the native machine) hands the factory in; a browser loads ui/vse88.js as a script
-vid.useFactory = f => { vid.factory = f; if (!mod) { loading = null; vid.state = 'OFF'; } }; // (a load waiting on a script that never came is dropped)
-vid.SCRIPT_MS = 8000;
-vid.load = () => {
-  if (mod || loading) return loading;
-  vid.state = 'LOADING';
-  const got = () => vid.factory || (typeof window !== 'undefined' && window.VSE88) || null;
-  // (the native machine's host loads no scripts by element: there the module is not in the build. A script that never
-  // answers is given up after SCRIPT_MS, so the start-up line can never wait for ever)
-  const native = !!(window.S88Web && window.S88Web.native);
-  const script = () => new Promise((res, rej) => {
-    if (got() || native || typeof document === 'undefined' || !document.createElement || !document.body) return res();
-    const s = document.createElement('script'), t = setTimeout(() => rej(new Error('vse88.js did not answer')), vid.SCRIPT_MS);
-    s.src = 'vse88.js'; s.onload = () => { clearTimeout(t); res(); }; s.onerror = () => { clearTimeout(t); rej(new Error('vse88.js did not load')); }; document.body.appendChild(s);
-  });
-  loading = script().then(() => {
-    const f = got(); if (!f) throw new Error('the VSE-88 is not in this build');
-    return f(vid.wasmBinary ? { wasmBinary: vid.wasmBinary, print() {}, printErr() {} } : { print() {}, printErr() {} });
-  }).then(m => { mod = m; vid.mod = m; vid.state = 'ON'; fpsNow = 0; wideNow = -1; }, e => { vid.state = 'NONE'; vid.why = String(e && e.message || e); loading = null; });
-  return loading;
-};
-vid.ready = () => !!mod;
+// The chip, through its interface (os/vse.js); its parameters by number
+const X = window.S88Vse, P = X.P, MS = X.MS;
+let mod = null, fpsNow = 0, wideNow = -1, t0 = 0, ticks = 0, cvs = null, dirty = false; // (mod: the interface, once the chip is in)
+// loading is the interface's: vid's names for it (the tests, the start-up log)
+Object.defineProperty(vid, 'state', { get: () => X.state, set: v => { X.state = v; } });
+Object.defineProperty(vid, 'why', { get: () => X.why });
+Object.defineProperty(vid, 'wasmBinary', { get: () => X.wasmBinary, set: v => { X.wasmBinary = v; } });
+Object.defineProperty(vid, 'SCRIPT_MS', { get: () => X.SCRIPT_MS, set: v => { X.SCRIPT_MS = v; } });
+vid.useFactory = f => X.useFactory(f);
+const took = () => { if (X.ready() && !mod) { mod = X; fpsNow = 0; wideNow = -1; } };
+vid.load = () => { const l = X.load(); took(); return l ? Promise.resolve(l).then(took) : l; };
+vid.ready = () => { took(); return !!mod; };
+const on = () => { took(); return mod; };
 
-// strings into the chip: written at its buffer, then named (a channel's WORDS, the title's two lines)
-const putText = str => { const p = mod._vse_buf(), b = String(str).slice(0, 255); for (let i = 0; i < b.length; ++i) mod.HEAPU8[p + i] = b.charCodeAt(i) & 127; return b.length; };
 let textNow = ['', '', '', ''], titleNow = '', crawlNow = null, cartNow = -1, cartWarned = null;
 // the clips into the chip's clip memory, when they change (and after the chip starts again)
 let clipsKey = null;
@@ -494,10 +475,7 @@ const loadClips = s => {
   const k = clipKey(s); if (k === clipsKey) return; clipsKey = k;
   for (let slot = 0; slot < vid.CLIP_SLOTS; ++slot) {
     const c = vid.clips(s)[slot], fr = vid.clipFrames(c);
-    if (!fr) { mod._vse_clip_alloc(slot, 0); continue; }
-    const n = mod._vse_clip_alloc(slot, fr.length), pal = mod._vse_clip_pal(slot) >> 1;
-    for (let k = 0; k < 256; ++k) mod.HEAPU16[pal + k] = c.pal[k] | 0;
-    for (let f = 0; f < n; ++f) mod.HEAPU8.set(fr[f], mod._vse_clip_frame(slot, f));
+    mod.clip(slot, fr ? { pal: c.pal, frames: fr } : null);
   }
 };
 
@@ -550,7 +528,7 @@ const push = s0 => {
   const s = vid.override ? Object.assign({}, s0, { video: vid.override }) : s0;
   const v = vid.of(s), play = playing() || !!vid.override, pos = posNow();
   for (let i = 0; i < 4; ++i) {
-    const c = vid.chan(s, i), e = Object.assign({ on: 0, a: 2, d: 6, s: 200, r: 12 }, c.env), set = (p, x) => mod._vse_set(i, p, x | 0);
+    const c = vid.chan(s, i), e = Object.assign({ on: 0, a: 2, d: 6, s: 200, r: 12 }, c.env), set = (p, x) => mod.set(i, p, x | 0);
     set(P.GEN, Math.max(0, vid.GENS.indexOf(c.gen))); set(P.SEED, c.seed); set(P.SPEED, c.speed); set(P.FADER, c.fader);
     set(P.BLEND, Math.max(0, vid.BLENDS.indexOf(c.blend))); set(P.MUTE, c.mute); set(P.SOLO, c.solo);
     set(P.ENV_ON, e.on); set(P.A, e.a); set(P.D, e.d); set(P.S, e.s); set(P.R, e.r); set(P.X, c.x); set(P.Y, c.y); set(P.ZOOM, c.zoom);
@@ -566,19 +544,19 @@ const push = s0 => {
     const ed = play && !vid.override ? vid.cueEdge(s, i, pos) : { soft: 0, border: 0, bcol: 0xFFF, rev: 0 };
     set(P.WIPE_SOFT, ed.soft); set(P.WIPE_BORDER, ed.border); set(P.WIPE_BCOL, ed.bcol); set(P.WIPE_REV, ed.rev);
     const tx = vid.textOf(s, i, play);
-    if (tx !== textNow[i]) { textNow[i] = tx; mod._vse_text(i, putText(tx)); }
+    if (tx !== textNow[i]) { textNow[i] = tx; mod.text(i, tx); }
   }
   const mm = vid.master(s);
-  mod._vse_master(MS.TRAILS, mm.trails); mod._vse_master(MS.ECHO, mm.echo); mod._vse_master(MS.ECHO_MIX, mm.echoMix); mod._vse_master(MS.SCAN, mm.scan);
+  mod.master(MS.TRAILS, mm.trails); mod.master(MS.ECHO, mm.echo); mod.master(MS.ECHO_MIX, mm.echoMix); mod.master(MS.SCAN, mm.scan);
   // PULSE on the beat (never STROBE's flash: the chip is never asked for it)
-  mod._vse_master(MS.STROBE, 0);
-  if (mod._vse_master) mod._vse_master(MS.PULSE, playing() ? vid.pulseAt(mm, pos, s.bpm) : 0);
+  mod.master(MS.STROBE, 0);
+  mod.master(MS.PULSE, playing() ? vid.pulseAt(mm, pos, s.bpm) : 0);
   title(s, play && !vid.override);
   // the crawl (43.12): CHANNEL's line along the bottom, when it runs
   const cr = V.channel && V.channel.on() && V.channel.crawl ? V.channel.crawl : null, ck = cr ? cr.text + '|' + cr.speed + '|' + cr.bg + '|' + cr.fg : '';
-  if (ck !== crawlNow) { crawlNow = ck; mod._vse_crawl(cr ? putText(cr.text) : 0, cr ? cr.speed : 0, cr ? cr.bg : 0, cr ? cr.fg : 0); }
+  if (ck !== crawlNow) { crawlNow = ck; mod.crawl(cr ? cr.text : null, cr ? cr.speed : 0, cr ? cr.bg : 0, cr ? cr.fg : 0); }
   // TYPE CARTRIDGE 1 (43.13): in or out of the slot; a song that wants it while it is out says so, once
-  if ((cartIn ? 1 : 0) !== cartNow) { cartNow = cartIn ? 1 : 0; if (mod._vse_cart) mod._vse_cart(cartNow); }
+  if ((cartIn ? 1 : 0) !== cartNow) { cartNow = cartIn ? 1 : 0; mod.cart(cartNow); }
   const miss = vid.cartMissing(s), mk = miss.length ? miss.join(',') : '';
   if (mk && cartWarned !== s) { cartWarned = s; window.S88K.say('This song\'s WORDS want ' + vid.CART.name + ' (' + miss.join(', ') + '). It is out: SANS instead'); }
   if (!mk && cartWarned === s) cartWarned = null;
@@ -625,13 +603,12 @@ const title = (s, play) => {
     }
   }
   // the pitch bars: sent each tick while there are any (the window moves with the song)
-  if (bars.length || barsSent) { mod._vse_pitch_clear(); for (const b of bars) mod._vse_pitch_add(b.start, b.len, b.note); barsSent = bars.length > 0; }
+  if (bars.length || barsSent) { mod.pitch(bars); barsSent = bars.length > 0; }
   vid.titleNow = tt;
   const key = tt.l1 + '\n' + tt.l2 + '\n' + tt.sung + ':' + tt.frac + ':' + tt.dots;
   if (key === titleNow) return;
   titleNow = key;
-  const n1 = putText(tt.l1.slice(0, 120) + tt.l2.slice(0, 120)), a = Math.min(tt.l1.length, 120);
-  mod._vse_title(a, n1 - a, tt.sung, tt.frac, tt.dots);
+  mod.title(tt.l1, tt.l2, tt.sung, tt.frac, tt.dots);
 };
 
 // ======================================================================= the notes (43.4): a frame late
@@ -668,28 +645,28 @@ const follow = []; // per track: {key, ch, pos, cyc, on: [{n, end}]}
 let wasPlaying = false, sylNow = '';
 vid.notesSent = 0; // (the page's count, and the tests')
 vid.syllables = 0;
-const noteOn = (ch, n, v) => { mod._vse_note_on(ch, n, v); vid.notesSent++; };
+const noteOn = (ch, n, v) => { mod.noteOn(ch, n, v); vid.notesSent++; };
 const followNotes = s => {
   const st = M.status, play = !!(st && st.transport && st.transport.playing);
-  if (!play || vid.override) { if (wasPlaying) { mod._vse_all_off(); follow.length = 0; } wasPlaying = false; return; } // (BLOCKS on the air: its boxes, not the tracks)
+  if (!play || vid.override) { if (wasPlaying) { mod.allOff(); follow.length = 0; } wasPlaying = false; return; } // (BLOCKS on the air: its boxes, not the tracks)
   wasPlaying = true;
   const shift = vid.chordShift(s, posNow()), sp = M.speechNow || {}, sk = (sp.t | 0) + ':' + (sp.word || '') + ':' + (sp.k || '');
   const sylTrack = sk !== sylNow && sp.word ? sp.t | 0 : -1; sylNow = sk;
   s.tracks.forEach((tr, t) => {
     const ch = (tr.vid | 0) - 1;
-    if (ch < 0 || ch > 3) { if (follow[t]) { for (const a of follow[t].on) mod._vse_note_off(follow[t].ch, a.n); follow[t] = null; } return; }
+    if (ch < 0 || ch > 3) { if (follow[t]) { for (const a of follow[t].on) mod.noteOff(follow[t].ch, a.n); follow[t] = null; } return; }
     const p = Math.max(0, (st.cur || [])[t] | 0), pat = tr.patterns[p]; if (!pat) return;
     const notes = notesOf(t, p); if (!notes) return;
     const len = Math.max(1, pat.len | 0), top = notes.reduce((m, n) => Math.max(m, (n.s | 0) + 1), 1), cyc = len * Math.max(1, Math.ceil(top / len));
     const pos = (((st.playPass || [])[t] | 0) * len + ((st.playStep || [])[t] | 0)) % cyc;
     const key = p + ':' + songVer + ':' + ch;
     let f = follow[t];
-    if (!f || f.key !== key) { if (f) for (const a of f.on) mod._vse_note_off(f.ch, a.n); f = follow[t] = { key, ch, pos: (pos + cyc - 1) % cyc, cyc, on: [] }; }
+    if (!f || f.key !== key) { if (f) for (const a of f.on) mod.noteOff(f.ch, a.n); f = follow[t] = { key, ch, pos: (pos + cyc - 1) % cyc, cyc, on: [] }; }
     let k = f.pos, guard = 0;
     const move = follows(tr) ? shift : 0;
     while (k !== pos && guard++ < cyc) {
       k = (k + 1) % cyc;
-      for (const a of f.on.filter(a => a.end === k)) mod._vse_note_off(ch, a.n);
+      for (const a of f.on.filter(a => a.end === k)) mod.noteOff(ch, a.n);
       f.on = f.on.filter(a => a.end !== k);
       for (const n of notes) if ((n.s | 0) === k && n.n >= 0) { const pn = Math.max(0, Math.min(127, (n.n | 0) + move)); noteOn(ch, pn, Math.max(1, Math.min(127, n.v | 0 || 100))); f.on.push({ n: pn, end: (k + Math.max(1, n.l | 0)) % cyc }); }
     }
@@ -701,18 +678,18 @@ const followNotes = s => {
 // ======================================================================= the clock
 // The chip's frame periods from the time: a tick each 1/fps s (at most four at once: after a pause it goes on from now)
 vid.step = (n = 1) => {
-  if (!mod) return 0;
+  if (!on()) return 0;
   const s = M.song;
   let fps = vid.of(s).fps === 25 ? 25 : 30;
   const wide = vid.of(M.song).wide ? 1 : 0;
-  if (fps !== fpsNow || wide !== wideNow) { if (mod._vse_size) { mod._vse_size(wide); vid.W = mod._vse_w(); vid.H = mod._vse_h(); } wideNow = wide; cvs = null; mod._vse_init(fps); fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; crawlNow = null; cartNow = -1; clipsKey = null; }
+  if (fps !== fpsNow || wide !== wideNow) { { const d = mod.start(fps, wide); vid.W = d.w; vid.H = d.h; } wideNow = wide; cvs = null; fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; crawlNow = null; cartNow = -1; clipsKey = null; }
   let drew = 0;
-  for (let i = 0; i < n; ++i) { push(s); followNotes(s); drew += mod._vse_tick(); }
+  for (let i = 0; i < n; ++i) { push(s); followNotes(s); drew += mod.tick() ? 1 : 0; }
   if (drew) dirty = true;
   return drew;
 };
 vid.pump = now => {
-  if (!mod) return 0;
+  if (!on()) return 0;
   const fps = vid.of(M.song).fps === 25 ? 25 : 30;
   if (!t0 || fps !== fpsNow) { t0 = now; ticks = 0; return vid.step(1); }
   const due = Math.floor((now - t0) * fps / 1000) - ticks;
@@ -740,28 +717,28 @@ vid.background = now => {
   if (s) toneSet(vid.toneWanted(s));
   if (vid.override && !(V.channel && V.channel.on()) && U.page !== 'vid') vid.override = null; // (BLOCKS' box picked: shown on VID only)
   if (!s || !((vid.inUse(s) && playing()) || vid.override)) return 0;
-  if (!mod) { if (vid.state === 'OFF') vid.load(); return 0; }
+  if (!on()) { if (vid.state === 'OFF') vid.load(); return 0; }
   return vid.pump(now);
 };
 // what the meter shows: the last frame's cost against the budget, the frame rate it makes, the frames drawn
 vid.meter = () => {
-  if (!mod) return null;
-  const cost = mod._vse_cost(), next = mod._vse_next_cost(), budget = mod._vse_budget(), fps = fpsNow || 30;
-  return { cost, next, budget, fps, rate: fps / Math.max(1, Math.ceil(next / budget)), drawn: mod._vse_frames_drawn(), frame: mod._vse_frame_no(), vram: mod._vse_vram() };
+  if (!on()) return null;
+  const st = mod.stats(), fps = fpsNow || 30;
+  return Object.assign(st, { fps, rate: fps / Math.max(1, Math.ceil(st.next / st.budget)) });
 };
-vid.opacity = i => mod ? mod._vse_opacity(i) : 0;
-vid.note = i => mod ? mod._vse_note(i) : -1;
-vid.noteOn = (ch, n, v) => { if (mod) noteOn(ch, n, v); }; // (a note into the chip by hand: the tests, a key)
-vid.checksum = () => mod ? mod._vse_checksum() >>> 0 : 0;
+vid.opacity = i => on() ? mod.opacity(i) : 0;
+vid.note = i => on() ? mod.note(i) : -1;
+vid.noteOn = (ch, n, v) => { if (on()) noteOn(ch, n, v); }; // (a note into the chip by hand: the tests, a key)
+vid.checksum = () => on() ? mod.checksum() >>> 0 : 0;
 // the picture: a 320x200 canvas, refreshed when the chip drew a new frame
 vid.canvas = () => {
-  if (!mod) return null;
+  if (!on()) return null;
   if (!cvs) { cvs = window.S88G && window.S88G.rgbaCanvas ? window.S88G.rgbaCanvas(vid.W, vid.H) : null; if (!cvs) return null; dirty = true; }
-  if (dirty) { const p = mod._vse_rgba(); cvs.put(mod.HEAPU8.subarray(p, p + vid.W * vid.H * 4)); dirty = false; }
+  if (dirty) { cvs.put(mod.rgba(false)); dirty = false; }
   return cvs.canvas;
 };
 // the picture's RGBA bytes now (the tests')
-vid.rgba = () => { if (!mod) return null; const p = mod._vse_rgba(); return mod.HEAPU8.slice(p, p + vid.W * vid.H * 4); };
+vid.rgba = () => on() ? mod.rgba(true) : null;
 
 // ======================================================================= the wipe sheet (43.9, 43.10): the chip's wipes
 // The pattern generator's wipes, by number: its name, its family, its ramp as a 64 x 40 icon (read from the chip once
@@ -769,13 +746,12 @@ vid.rgba = () => { if (!mod) return null; const p = mod._vse_rgba(); return mod.
 vid.WIPE_COUNT = 372; // (tests/ui/vid.js checks it against the chip's)
 vid.ICON_W = 64; vid.ICON_H = 40;
 const wipeNames = [], famNames = [], wipeFams = [], ramps = [];
-const readStr = n => { const p = mod._vse_buf(); let r = ''; for (let i = 0; i < n; ++i) r += String.fromCharCode(mod.HEAPU8[p + i]); return r; };
-vid.wipeName = i => { i |= 0; if (wipeNames[i] == null && mod) wipeNames[i] = readStr(mod._vse_wipe_name(i)); return wipeNames[i] || vid.WIPES[i] || 'WIPE ' + (i + 1); };
-vid.wipeFamilies = () => mod ? mod._vse_wipe_families() : 1;
-vid.wipeFamily = i => { i |= 0; if (wipeFams[i] == null && mod) wipeFams[i] = mod._vse_wipe_family(i); return wipeFams[i] | 0; };
-vid.familyName = f => { f |= 0; if (famNames[f] == null && mod) famNames[f] = readStr(mod._vse_wipe_family_name(f)); return famNames[f] || 'CLASSIC'; };
+vid.wipeName = i => { i |= 0; if (wipeNames[i] == null && on()) wipeNames[i] = mod.wipeName(i); return wipeNames[i] || vid.WIPES[i] || 'WIPE ' + (i + 1); };
+vid.wipeFamilies = () => on() ? mod.wipeFamilies() : 1;
+vid.wipeFamily = i => { i |= 0; if (wipeFams[i] == null && on()) wipeFams[i] = mod.wipeFamily(i); return wipeFams[i] | 0; };
+vid.familyName = f => { f |= 0; if (famNames[f] == null && on()) famNames[f] = mod.familyName(f); return famNames[f] || 'CLASSIC'; };
 vid.familyOf = f => { const l = []; for (let i = 0; i < vid.WIPE_COUNT; ++i) if (vid.wipeFamily(i) === f) l.push(i); return l; };
-vid.ramp = i => { i |= 0; if (!ramps[i] && mod) { const p = mod._vse_wipe_icon(i, vid.ICON_W, vid.ICON_H); ramps[i] = mod.HEAPU8.slice(p, p + vid.ICON_W * vid.ICON_H); } return ramps[i] || null; };
+vid.ramp = i => { i |= 0; if (!ramps[i] && on()) ramps[i] = mod.wipeIcon(i, vid.ICON_W, vid.ICON_H); return ramps[i] || null; };
 // An icon's RGBA: where the wipe has come (the ramp under pos, 0..256) the new picture, amber, shaded by its ramp; the
 // rest the old, blue; the edge a white line. pos 128: half way, so the geometry shows
 vid.iconRGBA = (i, pos, e) => {
@@ -803,7 +779,7 @@ vid.icon = i => {
 };
 // the picked wipe, running: its icon with the edge moving across, once a second and a half
 vid.iconRunning = (i, now, e) => {
-  const G = window.S88G; if (!mod || !G || !G.rgbaCanvas) return null;
+  const G = window.S88G; if (!on() || !G || !G.rgbaCanvas) return null;
   if (!animIcon) animIcon = G.rgbaCanvas(vid.ICON_W, vid.ICON_H); if (!animIcon) return null;
   const pos = Math.round(((now || 0) % 1500) / 1500 * 300) - 22, key = i + ':' + pos + ':' + JSON.stringify(e || 0);
   if (key !== animKey) { const px = vid.iconRGBA(i, pos, e); if (px) animIcon.put(px); animKey = key; }
@@ -818,7 +794,7 @@ if (Bt && Bt.begin) {
   Bt.begin('vse', 'VSE-88', { icon: 'bt:vse' });
   Promise.resolve(vid.load()).then(() => {
     const kb = ((M.MEMORY && M.MEMORY.vse && M.MEMORY.vse.size) || 0) >> 10;
-    Bt.done('vse', mod ? '4 CHANNELS, ' + kb + 'K VIDEO RAM' : 'NOT IN THIS BUILD', mod ? { vram: kb << 10 } : {});
+    Bt.done('vse', on() ? '4 CHANNELS, ' + kb + 'K VIDEO RAM' : 'NOT IN THIS BUILD', on() ? { vram: kb << 10 } : {});
   });
 }
 

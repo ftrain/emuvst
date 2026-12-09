@@ -197,7 +197,7 @@ module.exports = (H, assert) => {
     const start = V.clone(M.song), vid = V.vid;
     vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm'));
     H.page('vid'); await vid.load(); await H.tick(2);
-    assert.strictEqual(vid.WIPE_COUNT, vid.mod._vse_wipe_count(), 'the sheet knows every wipe the chip has');
+    assert.strictEqual(vid.WIPE_COUNT, window.S88Vse.wipeCount(), 'the sheet knows every wipe the chip has');
     // with no cue, the sheet's edge row says whose it is, and nothing reads undefined
     const cues0 = M.song.video ? M.song.video.cues.length : 0;
     if (!cues0) { C.exec('vid.view', { value: 4 }); H.page('vid');
@@ -435,6 +435,30 @@ module.exports = (H, assert) => {
       assert.strictEqual(M.songJSON ? M.songJSON() : JSON.stringify(M.song), keep, 'your song back');
       C.exec('vid.view', { value: 0 });
     } finally { V.bandMake = make0; V.transport = tr0; if (B.on()) B.stop(); B.set(boxes0); H.frames(2); H.page('notes'); }
+  };
+  T['vid: the chip is reached only through its interface (os/vse.js): no other file touches its module, and a backend of the calls drives it'] = async () => {
+    const { V } = H, vid = V.vid, X = window.S88Vse;
+    // nothing on the screen's side but os/vse.js knows the module's functions or its memory
+    const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : /\.js$/.test(e.name) ? [path.join(d, e.name)] : []);
+    const bad = walk(path.join(UI, 'os')).filter(f => !/os\/vse\.js$/.test(f) && /_vse_|\bVSE88\b|vse88\.js/.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(UI, f));
+    assert.deepStrictEqual(bad, [], 'only os/vse.js reaches the chip\'s module');
+    // a port's backend: the same calls, in plain values; the driver runs the song's video on it unchanged
+    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
+    const real = X.backend(), seen = {}, wipes = ['CUT'];
+    const fake = { start: (f, w) => { seen.start = [f, w]; return w ? { w: 384, h: 216 } : { w: 320, h: 200 }; }, tick: () => { seen.tick = (seen.tick | 0) + 1; return true; },
+      stats: () => ({ cost: 1, next: 1, budget: 2, drawn: 1, frame: 1, vram: 1 }), rgba: () => new Uint8Array(320 * 200 * 4), checksum: () => 7, opacity: () => 0, note: () => -1,
+      wipeCount: () => 1, wipeFamilies: () => 1, wipeFamily: () => 0, wipeName: i => wipes[i] || '', familyName: () => 'CLASSIC', wipeIcon: (i, w, h) => new Uint8Array(w * h), clip: () => 0 };
+    for (const k of ['set', 'master', 'text', 'title', 'crawl', 'cart', 'pitch', 'noteOn', 'noteOff', 'allOff']) fake[k] = (...a) => { (seen[k] = seen[k] || []).push(a); };
+    try {
+      X.use(fake);
+      C.exec('vid.text', { ch: 0, value: 'PORTED' }); C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('WORDS') });
+      C.exec('vid.fps', { value: 1 }); vid.step(2);
+      assert(seen.start && seen.start[0] === 25 && seen.tick >= 2, 'started and ticked through the interface');
+      assert(seen.set && seen.set.some(a => a[0] === 0 && a[1] === X.P.GEN && a[2] === vid.GENS.indexOf('WORDS')), 'a channel\'s source as a parameter');
+      assert(seen.text && seen.text.some(a => a[0] === 0 && a[1] === 'PORTED'), 'its words as a string, not the chip\'s memory');
+      assert.strictEqual(vid.checksum(), 7, 'read back from the backend');
+    } finally { X.use(real); C.exec('vid.fps', { value: 0 }); vid.step(1); }
+    assert(vid.ready() && vid.checksum() !== 7, 'the chip back');
   };
   T['vid: TYPE CARTRIDGE 1: eight faces more for WORDS, drawn by the chip; out of the slot they are SANS, and the song says so'] = async () => {
     const vid = V.vid, K = window.S88K, say0 = K.say, said = [];
