@@ -40,7 +40,8 @@ const setSelNotes = (c, fn) => E.setNotes(c.s, c.t, c.p, sel(c), fn);
 const addAndSelect = (c, notes) => { const at = c.pat.notes.length, ops = E.addNotes(c.s, c.t, c.p, notes); if (ops.length) setTimeout0(() => setSel(C.ctx(), notes.map((_, k) => at + k))); return ops; };
 const setTimeout0 = f => { V.afterDispatch = f; };
 window.S88Doc.listeners.push(() => { const f = V.afterDispatch; V.afterDispatch = null; if (f) f(); });
-const playStepNow = c => { const ps = V.playStep(c.t); return ps == null ? null : ps; };
+// the step the playhead is on (the playhead itself moves smoothly between steps; a note starts on a whole step)
+const playStepNow = c => { const ps = V.playStep(c.t); return ps == null ? null : Math.floor(ps); };
 
 // ======================================================================= lanes and the mangles: helpers
 const PLAY = ['LOOP', 'ONCE', 'PINGPONG'];
@@ -145,10 +146,10 @@ C.defs('notes', [
   { id: 'sel.copy', whyNot: 'Select some notes first', label: 'COPY', icon: 'dup', keys: ['cmd+c'], when: c => hasSel(c), tip: 'Copy the selected notes', gen: () => ({}), run: c => { const ns = sel(c).map(i => c.pat.notes[i]), s0 = Math.min(...ns.map(n => n.s)); U.roll.clip = { notes: ns.map(n => Object.assign({}, n, { s: n.s - s0 })), span: Math.max(...ns.map(n => n.s + n.l)) - s0, drum: c.drum }; K.say('Copied ' + ns.length + ' notes'); } },
   { id: 'sel.cut', whyNot: 'Select some notes first', label: 'CUT', icon: 'trash', keys: ['cmd+x'], when: c => hasSel(c), tip: 'Cut the selected notes', gen: () => ({}), run: c => { C.get('sel.copy').run(c, {}); return C.get('sel.delete').run(c, {}); } },
   { id: 'sel.paste', whyNot: () => U.roll.clip ? 'Drum hits paste into a drum track, notes into the others' : 'Copy some notes first', label: 'PASTE', icon: 'import', keys: ['cmd+v'], when: c => !!U.roll.clip && U.roll.clip.drum === c.drum, tip: 'Paste at the playhead', gen: () => ({}),
-    run: (c) => { const cl = U.roll.clip, ps = playStepNow(c), idx = sel(c), at = ps != null ? ps : idx.length ? Math.max(...idx.map(i => c.pat.notes[i].s + c.pat.notes[i].l)) : 0;
+    run: (c) => { const cl = U.roll.clip, ps = playStepNow(c), idx = sel(c), at = ps != null ? ps : idx.length ? Math.ceil(Math.max(...idx.map(i => c.pat.notes[i].s + c.pat.notes[i].l))) : 0; // (a length need not be whole steps; a start is)
       const notes = cl.notes.map(n => Object.assign({}, n, { s: at + n.s })).filter(n => n.s < c.pat.len); return addAndSelect(c, notes); } },
   { id: 'sel.dup', whyNot: 'Select some notes first', label: 'DUPLICATE NOTES', icon: 'dup', keys: ['cmd+d'], when: c => hasSel(c), tip: 'Duplicate the selection after itself', gen: () => ({}),
-    run: c => { const ns = sel(c).map(i => c.pat.notes[i]), s0 = Math.min(...ns.map(n => n.s)), span = Math.max(...ns.map(n => n.s + n.l)) - s0; return addAndSelect(c, ns.map(n => Object.assign({}, n, { s: n.s + span })).filter(n => n.s < c.pat.len)); } },
+    run: c => { const ns = sel(c).map(i => c.pat.notes[i]), s0 = Math.min(...ns.map(n => n.s)), span = Math.ceil(Math.max(...ns.map(n => n.s + n.l)) - s0); return addAndSelect(c, ns.map(n => Object.assign({}, n, { s: n.s + span })).filter(n => n.s < c.pat.len)); } },
   { id: 'sel.flip', whyNot: 'Select some notes first', label: 'FLIPPED', icon: 'flip', when: c => hasSel(c), tip: 'Flip the selection upside down', gen: () => ({}),
     run: c => { const ns = sel(c).map(i => c.pat.notes[i]), lo0 = Math.min(...ns.map(n => n.n)), hi0 = Math.max(...ns.map(n => n.n)); return setSelNotes(c, nt => ({ n: c.drum ? clamp(hi0 + lo0 - nt.n, 0, 7) : clamp(c.tr.snap ? M.snapToScale(hi0 + lo0 - nt.n, c.s) : hi0 + lo0 - nt.n, 0, 127) })); } },
   { id: 'sel.reverse', whyNot: 'Select some notes first', label: 'BACKWARDS', icon: 'left', when: c => hasSel(c), tip: 'Reverse the selection', gen: () => ({}),
@@ -324,6 +325,9 @@ function subGrips(c, geo) {
     const [x, y, w, h] = b.map(Math.round), name = subName(k), e = clamp(Math.floor(Math.min(w, h) / 4), 2, 4);
     const grip = (part, rect, cursor, tip, float) => { const q = cut(...rect); if (!q) return;
       const moving = part === 'move' || part === 'tag';
+      // a SUB over the whole grid in view (every step and row shown): its move grip is the grid's own rect, a control on
+      // top of the grid by design (with the SUB tool a click there picks the SUB either way), not one hiding another
+      if (part === 'move' && q.every((v, i) => Math.abs(v - geo.clip[i]) < 1)) float = true;
       K.region(...q, { id: 'sub.' + part + k, cursor, float, cmds: moving ? ['sub.move', 'sub.pick'] : ['sub.resize'], tip,
         down: () => { U.roll.sedit = null; },
         move: (mx, my) => { const d = K.drag; if (!d.moved) return; const cc = C.ctx(), w2 = subWant(cc, k, part, d, mx, my, geo); U.roll.sedit = Object.assign(w2, { k, drop: moving ? 0 : E.subDrops(cc.pat, k, w2.r) }); },

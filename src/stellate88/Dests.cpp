@@ -144,6 +144,13 @@ const Row DRIVER_ROWS[] = {
     { "PORTAMENTO", "DRIVER", DS_VOICE, DC_LIN, 0, 400, F_DRV_PORTA, 0, 0, 0, false, "DRIVER" },
 };
 
+// section 31, after the driver's (the numbering before holds): an operator's SUB, DENSITY and PITCH MOD (A..D), an LFO's GLIDE
+const Row OP31_ROWS[] = {
+    { "SUB", "", DS_VOICE, DC_LIN, 0, 100, F_OP_SUB, 0, 0, 0, false, "OSC" },
+    { "DENSITY", "", DS_VOICE, DC_LIN, 0, 100, F_OP_DENS, 0, 0, 0, false, "NOISE" },
+    { "PITCH MOD", "", DS_VOICE, DC_LIN, 0, 200, F_OP_PMOD, 0, 0, 0, false, "PMOD" },
+};
+
 std::vector<DestDef> build() {
     std::vector<DestDef> d;
     DestDef off;
@@ -168,6 +175,17 @@ std::vector<DestDef> build() {
     // a DRUMS track's pads, each muted by a lane (appended: the indexes above hold)
     for (int k = 0; k < 8; ++k) put({ "", "", DS_TRACK, DC_LIN, 0, 1, F_T_PADMUTE, 0, 0, 0, true, "DRUMS" }, "PAD " + std::to_string(k + 1) + " MUTE", "PADS", k, 0);
     for (const Row& r : DRIVER_ROWS) put(r, r.id, r.group, r.op, r.legacy);
+    for (int k = 0; k < numOps; ++k) {
+        const std::string g = std::string("OP ") + char('A' + k);
+        for (const Row& r : OP31_ROWS) put(r, g + " " + r.id, g, k, 0);
+    }
+    for (int k = 0; k < 4; ++k)
+        put({ "", "", DS_VOICE, DC_LIN, 0, 100, F_LFO_GLIDE, 0, 0, 0, false, "" }, "LFO " + std::to_string(k + 1) + " GLIDE", "LFOS", k, 0), d.back().need = "LFO" + std::to_string(k + 1) + "G";
+    // (s88-voicebatch-sample) a SAMPLE operator's COARSE transpose, semitones, for A..D (appended: the indexes above hold)
+    for (int k = 0; k < numOps; ++k) {
+        const std::string g = std::string("OP ") + char('A' + k);
+        put({ "", "", DS_VOICE, DC_LIN, -48, 48, F_OP_COARSE, 0, 0, 0, true, "SAMPLE" }, g + " COARSE", g, k, 0);
+    }
     return d;
 }
 } // namespace
@@ -260,6 +278,10 @@ float* fieldOf(const DestDef& d, Patch& p, int op) {
     case F_MENV_S: return &p.menv.s;
     case F_MENV_R: return &p.menv.r;
     case F_LFO_DELAY: return &p.lfo[size_t(std::clamp(d.op, 0, 3))].delay;
+    case F_LFO_GLIDE: return &p.lfo[size_t(std::clamp(d.op, 0, 3))].glide;
+    case F_OP_SUB: return &o.sub;
+    case F_OP_DENS: return &o.dens;
+    case F_OP_PMOD: return &o.pmod;
     case F_CRUSH: return &p.crush;
     case F_SP_RATE: return &p.speech.rate;
     case F_SP_SIZE: return &p.speech.size;
@@ -311,6 +333,7 @@ float* fieldOf(const DestDef& d, Patch& p, int op) {
 int* intFieldOf(const DestDef& d, Patch& p) {
     switch (d.field) {
     case F_OP_RATIO: return &p.ops[size_t(std::clamp(d.op, 0, numOps - 1))].ratio;
+    case F_OP_COARSE: return &p.ops[size_t(std::clamp(d.op, 0, numOps - 1))].coarse;
     case F_GRIT: return &p.grit;
     case F_BITS: return &p.bits;
     case F_RATE: return &p.rate;
@@ -324,7 +347,7 @@ int* intFieldOf(const DestDef& d, Patch& p) {
 float destBase(const DestDef& d, const Patch& p) {
     Patch& q = const_cast<Patch&>(p);
     if (d.field == F_OP_PITCH) return 0; // (semitones on top of the fine tuning)
-    if (d.field == F_LFO_AMOUNT) return 100;
+    if (d.field == F_LFO_AMOUNT) return p.lfo[size_t(std::clamp(d.op, 0, 3))].depth; // (its depth: 100 unless set, section 31)
     if (d.field == F_SG_LEN) { for (const Op& x : p.ops) if (x.type == OP_VOICE) return x.len >= 13 ? x.len : voiceTypeLen(x.voiceType); return 17.5f; }
     if (const float* f = fieldOf(d, q, d.op)) return *f;
     if (const int* i = intFieldOf(d, q)) return float(*i);
@@ -344,7 +367,7 @@ float destApplyVoice(const DestDef& d, Patch& mp, const Patch& base, float lane,
         mp.ops[k].fine = base.ops[k].fine + semis * 100;
         return semis;
     }
-    if (d.field == F_LFO_AMOUNT) return clampf(destMove(d, lane >= 0 ? destFromLane(d, lane) : 100.f, x), 0, 100) / 100;
+    if (d.field == F_LFO_AMOUNT) return clampf(destMove(d, lane >= 0 ? destFromLane(d, lane) : destBase(d, base), x), 0, 100) / 100;
     if (d.field == F_AMP_A || d.field == F_AMP_D || d.field == F_AMP_S || d.field == F_AMP_R) { // every operator, each from its own
         float v = 0;
         for (int k = 0; k < numOps; ++k) {
@@ -375,7 +398,7 @@ void resolveDests(Track& tr) {
         if (tr.nGenV >= Track::maxGen) return -1;
         // the SIMD lanes read an operator's FB and X (an FM operator's shape) and the patch's WIDTH from one voice's patch
         // for all four: a voice that moves one of them runs alone
-        if (D.field == F_OP_FB || D.field == F_OP_X || D.field == F_WIDTH) tr.genSimd = false;
+        if (D.field == F_OP_FB || D.field == F_OP_X || D.field == F_WIDTH || D.field == F_OP_SUB) tr.genSimd = false; // (SUB: which operators run in lanes)
         tr.genV[tr.nGenV] = int16_t(d);
         return tr.nGenV++;
     };

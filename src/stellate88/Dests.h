@@ -30,9 +30,11 @@ enum DestField {
     F_SG_VIBREG, F_SG_SCOOP, F_SG_OVERSHOOT, F_SG_DICTION, F_SG_LEGATO, F_SG_SHAPE, F_SG_ENGINE, F_SG_VSQ, F_SG_JUST, F_SG_SCATTER,
     F_SG_SPREAD, F_SG_BLEND, F_SG_STAGE, F_SG_INHALE, F_SG_WHISTLE, F_SG_WHARM,
     F_DRV_SPEED, F_DRV_VIB_DEPTH, F_DRV_VIB_SPEED, F_DRV_VIB_DELAY, F_DRV_PORTA, // the music driver's (section 24)
+    F_OP_SUB, F_OP_DENS, F_OP_PMOD, F_LFO_GLIDE, // section 31: an operator's SUB, DENSITY and PITCH MOD; an LFO's GLIDE
     // the track's
     F_T_LEVEL, F_T_PAN, F_T_SEND, F_T_EQ, F_T_INS, F_T_INSMIX, // (op: the send 0..2, the EQ band 0..3, the insert 0..2; sub: its parameter)
-    F_T_PADMUTE // a DRUMS track's pad (op: 0..7) silent from a step on: a lane's value 64 and up mutes it (Sequencer.cpp); no route moves it
+    F_T_PADMUTE, // a DRUMS track's pad (op: 0..7) silent from a step on: a lane's value 64 and up mutes it (Sequencer.cpp); no route moves it
+    F_OP_COARSE // (s88-voicebatch-sample) a SAMPLE operator's COARSE, semitones (op: 0..3)
 };
 int padMuteDest(int pad); // PAD n MUTE's index (pad 0..7)
 

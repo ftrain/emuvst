@@ -206,7 +206,8 @@ const PD_FN = [p => 1 - 2 * p, p => p < 0.5 ? 1 : -1, p => p < 0.25 ? 1 : -1, p 
   p => Math.sin(2 * Math.PI * p * 3) * (1 - p), p => Math.sin(2 * Math.PI * p * 5) * (1 - p), p => Math.sin(2 * Math.PI * p * 7) * (1 - p)];
 function waveFn(kind, v, pw) {
   if (kind === 'PD') return PD_FN[clamp(v | 0, 0, PD_FN.length - 1)];
-  const name = D.WAVES[D.waveIndex(v)] || 'SINE', f = G.WAVE_FN[name] || G.WAVE_FN.SINE, w = clamp(pw == null ? 0.5 : pw, 0.02, 0.98);
+  const name = D.waveName(v | 0) || 'SINE', f = D.waveFn(v | 0) || G.WAVE_FN.SINE, // (every OSC wave, section 31)
+    w = clamp(pw == null ? 0.5 : pw, 0.02, 0.98);
   if (!/PULSE/.test(name) || Math.abs(w - 0.5) < 0.01) return f;
   return p => f(p < w ? p / w * 0.5 : 0.5 + (p - w) / (1 - w) * 0.5); // (the pulse's high part w long: the wave stretched to fit)
 }
@@ -333,7 +334,7 @@ function empty(c, pt) {
     'Pulse and filter tables sweep. Vibrato waits, notes slide and always attack.'];
   lines.forEach((s, i) => K.elide('drv.none' + i, p.x, p.y + 10 + i * 16, p.w, s, 'ink'));
   K.button('drv.add', p.x, p.y + 70, 200, 24, { cmd: 'drv.add' });
-  K.menuButton('drv.presets2', p.x + 210, p.y + 70, 200, 24, { cmd: 'menu.drvPreset', label: 'START FROM A PROGRAM', menuW: 200, items: () => D.DRV_PRESETS.map(q => ({ cmd: 'drv.preset', args: { name: q.name } })) });
+  K.menuButton('drv.presets2', p.x + 210, p.y + 70, 200, 24, { cmd: 'menu.drvPreset', label: 'START FROM A PRESET', menuW: 200, items: () => D.DRV_PRESETS.map(q => ({ cmd: 'drv.preset', args: { name: q.name } })) });
   K.label('drv.none.s', p.x, p.y + 116, p.w, 'Without a driver the sound plays exactly as before.', 'g4', 'small');
 }
 
