@@ -3222,6 +3222,41 @@ genre, two seeds) none runs out, the median 456 and the dearest 880 (DREAM POP);
 FUZZes run out after the eighth fuzz. The band does not need to plan for it yet; a casting that piles FUZZes and DOUBLERs
 onto every member would, and `M.dspLoad` is there for it.
 
+### 22.9 The CPU, measured (2026-12-09)
+
+Paul: "give me a true detailed cpu monitor ... a complete review of the actual system". The engine times itself
+(src/stellate88/Prof.h): each block, the time of each track's voices (or AUDIO clips), each track's pads, inserts and
+EQ, the strips, the GROUP buses, the three sends and the master, and the whole block against its deadline. The audio
+thread adds these up and publishes them once a second of audio (a sequence lock: the screen copies, never waits); the
+`cpu` call returns the last second. Its clock: `steady_clock` in the plugin; in the browser the page's (`__s88now`,
+set by ui/worklet.js: `performance.now` where the AudioWorklet has one, else `Date.now`, a millisecond clock that is
+still true on average over a second of blocks, a part that takes 0.1 ms being seen to take 1 ms in a tenth of them; a
+block is counted late there only when it is late by more than the clock's grain). The worklet adds its own: its whole
+`process()` (the engine, the copies out, the status JSON), the clock's name and the engine's heap. The screen times its
+own frames and the VSE-88's part of them (main.js, `V.perf`).
+
+MEMORY has three views (its header): MEMORY (the stores, as before), CPU and SYSTEM. CPU: the audio thread's load
+(the worklet's whole block where there is one), the longest block against the deadline, the late blocks (each a likely
+click), a minute of history, the load by part (ISD-88 voices, MXA-88 desk, DSP-88 sends, master, the sequencer and
+routes, the page's copies), the screen's frames, and each track's slots against its measured voices and desk. SYSTEM:
+the machine as it runs, line by line (where the engine runs, its clock, rate and block, the output latency, the load,
+the late blocks, the chip's budget, the heap, ROM and RAM, the screen, the VSE-88, SMART MIX's worker, the computer),
+then what it comes to: the headroom, the heaviest part and track, and what to change when it is tight. The engine is
+asked only while CPU or SYSTEM shows.
+
+### 22.10 The budget, made honest (2026-12-09)
+
+Paul: "Make it honest." ENGINE-REVIEW 1.2.4 found that slots counted only the operators: a voice's filter, drive and
+DAC grit cost real time and no slots, so a slot's price varied forty-fold. Measured (s88measure section 4, eight voices
+held, ns per voice per sample, native): a bare saw 30; the filter LOW/BAND/HIGH/NOTCH +9..13, ACID +66; drive +6;
+fewer bits, a lower rate, crush, age about +10 each; a DRUM about 90 over the bare voice, a VOICE about 66. A slot is
+about 10 ns. So (Model.cpp `voiceCost`, ui/model.js `M.voiceCost`, the band's planner in ui/stellate.js): a note that
+sounds pays a slot for its filter (6 for ACID), one for drive, and one for each of the DAC's bits, rate, crush and
+age; a DRUM operator costs 6, not 2. Kinds priced over their cost (TABLE 3, PLUCK and SAMPLE 2, measured nearer 1) are
+left as they were: no song gets looser. The bare voice stays free (the 64 voices bound it). RIVER's singer and choir,
+honestly priced, ask 280 slots at their peak: RIVER now asks for the EXPANDED card (512), which plays it exactly as it
+sounded. Every other demo fits 256. Goldens bit for bit.
+
 ## 23. Pad mute and solo: dropping one instrument of a kit (2026-12-06, branch s88-padmute)
 
 Paul: *"We need to be able to mute specific drum tracks where it is appropriate to do so."* The pads of a DRUMS track's

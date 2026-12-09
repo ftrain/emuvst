@@ -70,7 +70,7 @@ async function boot() {
   const [wasm] = await Promise.all([fetch('s88engine.wasm').then(r => { if (!r.ok) throw new Error('s88engine.wasm: ' + r.status); return r.arrayBuffer(); }),
     ctx.audioWorklet.addModule('s88engine.js')]);
   B.set('engine', { detail: 'WASM ' + M.bytesText(wasm.byteLength), bytes: wasm.byteLength });
-  await ctx.audioWorklet.addModule('worklet.js?3'); // (?3: the clock fix and the microphone's input, past a cached copy)
+  await ctx.audioWorklet.addModule('worklet.js?4'); // (?4: MEMORY's CPU timing; ?3 the clock fix and the microphone, past a cached copy)
   node = new AudioWorkletNode(ctx, 's88', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', processorOptions: { wasm } }); // (the input: the microphone, section 44)
   node.connect(ctx.destination);
   const said = () => B.done('audio', ctx.sampleRate + ' HZ' + (ctx.state === 'running' ? '' : ', WAITING FOR A TAP'), { rate: ctx.sampleRate, waiting: ctx.state !== 'running' });

@@ -316,6 +316,8 @@ function riverPost(song) {
   CH.inserts = insertsOf('VOCAL LEVEL');
   CH.patch.ops[0].choir = 3; CH.patch.name = 'CHOIR 3';
   CH.eq = Object.assign(M.EQ_DEFAULTS(), { low: 52, high: 72 });
+  // the EXPANDED card (section 22.10, 2026-12-09): its singer and choir, honestly priced, ask 280 slots at their peak
+  song.machine = Object.assign({}, song.machine, { expanded: 1 });
   return song;
 }
 

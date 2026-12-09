@@ -2031,13 +2031,13 @@ const soundTrim = (snd, m) => { const T = trimsNow || B.SOUND_TRIMS || {}; retur
 // can ask for at once (each track's notes sounding together, their release tails included, times what a note of its
 // sound costs) and, where the busiest section asks for more than the pool, thins the dearest sounds first (a unison
 // halved, a choir of four down to two) until it fits.
-B.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2 };
+B.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 6 };
 B.POOL = 256;
 B.patchCost = p => (p && Array.isArray(p.ops) ? p.ops : []).reduce((a, o) => {
   if (!o || !B.OP_COST[o.type]) return a;
   const n = o.type === 'VOICE' ? clamp(o.choir || 1, 1, 4) : o.type === 'PLUCK' || o.type === 'DRUM' ? 1 : clamp(o.unison || 1, 1, 8);
   return a + B.OP_COST[o.type] * n;
-}, 0);
+}, 0) + (p && p.ops && p.ops.some(o => o && B.OP_COST[o.type]) ? (p.filter >= 1 && p.filter <= 5 ? 1 : p.filter === 6 ? 6 : 0) + (p.drive > 0 ? 1 : 0) + (p.bits != null && p.bits < 16 ? 1 : 0) + (p.rate > 0 ? 1 : 0) + (p.crush > 0 ? 1 : 0) + (p.age > 0 ? 1 : 0) : 0); // (the voice's own parts: Model.cpp's voiceCost)
 const soundOf = (tr, prog) => { const g = prog > 0 && tr.programs ? tr.programs[prog - 1] : null; return g ? { patch: g.patch || tr.patch, kit: g.kit || tr.kit } : { patch: tr.patch, kit: tr.kit }; };
 const releaseMs = p => Math.max(0, ...((p && p.ops) || []).filter(o => o && o.type !== 'OFF').map(o => (o.env && o.env.r) || 0));
 // the operators' MANGLE chains (docs/STELLATE88.md 30): an operator that sounds (not on drums) with a chain of its own is

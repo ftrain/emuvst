@@ -140,6 +140,26 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         return r;
     }
     if (cmd == "budget") return budgetJson(); // section 22: the pool, the costs, ROM and RAM
+    if (cmd == "cpu") { // MEMORY's CPU (Prof.h): the last second of audio, each part's ms of work in it
+        CpuReport c;
+        Json r = Json::object();
+        if (!eng->cpu(c) || c.blocks == 0) { r.set("ready", false); return r; }
+        r.set("ready", true);
+        r.set("seconds", c.seconds); r.set("blockMs", c.blockMs); r.set("blocks", c.blocks); r.set("late", c.late);
+        r.set("total", c.total); r.set("peak", c.peak);
+        Json v = Json::array(), in = Json::array();
+        for (int t = 0; t < numTracks; ++t) { v.push(c.voices[t]); in.push(c.inserts[t]); }
+        r.set("voices", v); r.set("inserts", in);
+        r.set("strips", c.strips); r.set("groups", c.groups); r.set("sends", c.sends); r.set("master", c.master);
+        r.set("slots", c.slots); r.set("slotsPeak", c.slotsPeak); r.set("pool", c.pool);
+        r.set("sampleRate", eng->sampleRate());
+#ifdef __EMSCRIPTEN__
+        r.set("engine", "wasm");
+#else
+        r.set("engine", "native");
+#endif
+        return r;
+    }
     if (cmd == "startResample") return startResample(I(0, -1), I(1, 2));
     if (cmd == "finishResample") { finishResample(); return true; }
     if (cmd == "grabTape") return grabTape(D(0, 4), D(1, 4));

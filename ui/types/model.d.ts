@@ -149,6 +149,8 @@ interface S88Model {
   MAX_PROGRAMS: number;
   opCost(o: { type: string; wave?: number } | null | undefined): number;
   patchCost(p: Partial<Patch> | null | undefined): number;
+  /** the voice's own parts' slots: its filter, drive and the DAC's grit (section 22.10) */
+  voiceCost(p: Partial<Patch> | null | undefined): number;
   PANMODES: string[]; RRMODES: string[]; DIVS: string[]; CONDS: string[];
 
   // modulation (section 15)

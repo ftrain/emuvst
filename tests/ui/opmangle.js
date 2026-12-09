@@ -89,7 +89,7 @@ module.exports = (H, assert) => {
     const plain = B.budget(song(patchOf([osc({ unison: 2 }), osc({}), osc({}), osc({ type: 'OFF' })]))).peak;
     const echo = B.budget(song(patchOf([osc({ unison: 2, mangles: mg('ECHO', { time: 2, repeats: 3, decay: 40, pitch: 0 }) }), osc({}), osc({}), osc({ type: 'OFF' })]))).peak;
     const roll = B.budget(song(patchOf([osc({ unison: 2, mangles: mg('ROLL', { chance: 100, count: 2, decay: 30 }) }), osc({}), osc({}), osc({ type: 'OFF' })]))).peak;
-    assert.strictEqual(plain, 3 * 4, 'three notes of four slots');
+    assert.strictEqual(plain, 3 * (4 + 1), 'three notes of four slots, and each its filter (section 22.10)');
     assert.strictEqual(echo, 3 * 2 + 2 * 8, 'the echo layer: 3 notes and 3 repeats each, its eight voices at most (' + echo + ')');
     assert.strictEqual(roll, 3 * 2 + 2 * 6, 'the ratchet layer: each note twice (' + roll + ')');
     const arp = B.budget(song(patchOf([osc({ unison: 2, env: { a: 2, d: 300, s: 80, r: 250 }, mangles: mg('ARP', { mode: 0, rate: 1, oct: 2, gate: 60 }) }), osc({}), osc({}), osc({ type: 'OFF' })]))).peak;

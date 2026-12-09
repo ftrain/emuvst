@@ -85,7 +85,7 @@ private:
     // the effects pack (section 37), and the doomed (section 37.1): made in prepare(), or, lazily, when first asked for
     struct PackSet {
         PackInsert pk; Harmonizer harm; Vocoder voc; Spring spring; Rotary rot; Dimension dim; Resonator reso; Doomed doom;
-        void prepare(double sr, std::vector<int16_t>* ring) { pk.prepare(sr, ring); doom.prepare(sr, ring); harm.prepare(sr); voc.prepare(sr); spring.prepare(sr); rot.prepare(sr); dim.prepare(sr); reso.prepare(sr); }
+        void prepare(double rate, std::vector<int16_t>* rg) { pk.prepare(rate, rg); doom.prepare(rate, rg); harm.prepare(rate); voc.prepare(rate); spring.prepare(rate); rot.prepare(rate); dim.prepare(rate); reso.prepare(rate); }
         void reset() { pk.reset(); doom.reset(); harm.reset(); voc.reset(); spring.reset(); rot.reset(); dim.reset(); reso.reset(); }
     };
     std::unique_ptr<PackSet> pks;

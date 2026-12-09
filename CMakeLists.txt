@@ -25,7 +25,7 @@ set(S88_ENGINE_SOURCES
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
   src/stellate88/Song3.cpp src/stellate88/Audio.cpp src/stellate88/Fold.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/Antialias.cpp src/stellate88/Converter.cpp src/stellate88/VoiceSimd.cpp src/stellate88/OscLib.cpp
-  src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp src/stellate88/SmartMeter.cpp src/stellate88/SmartEq.cpp)
+  src/stellate88/Prof.cpp src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp src/stellate88/SmartMeter.cpp src/stellate88/SmartEq.cpp)
 # The engine's maths: musl's sin, exp, pow and the rest (third_party/musl-math, MIT), renamed s88m_*, so the plugin
 # and the browser (wasm/build.sh builds the same files) compute alike, bit for bit (src/stellate88/Maths.h; ENGINE-REVIEW
 # change 10). No fused multiply-adds and musl's FMA paths off (__FP_FAST_FMA undefined), as wasm has none.

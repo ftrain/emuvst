@@ -13,6 +13,7 @@ LO.FRAME = ['transport.play', 'transport.loop', 'transport.stop', 'transport.rec
 // what LO-RES leaves out, and why (an id, or 'prefix.*')
 LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own: LO.EXCLUDE[id] = 'why')
   'tuning.set': 'run by the Scala import (tuning.import), which LO-RES has on SETUP',
+  'memory.view': "MEMORY's CPU and SYSTEM views: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)",
   'transport.toggle': 'the space bar: PLAY and STOP are on the transport',
   'list.choose': "HI-RES's list rows: each row of LO-RES's lists names the command it runs",
   'keys.note': "the computer keyboard's piano (A to K): KEYS plays the same notes with a finger",

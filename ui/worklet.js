@@ -9,6 +9,11 @@
 // An AudioWorklet's scope has no performance clock, and the engine's timing (SMART MIX measures how long its renders
 // take: std::chrono, emscripten_get_now) asks for one: without this the call throws and its answer never comes. The
 // audio clock stands in (it is only ever a measurement).
+// MEMORY's CPU (src/stellate88/Prof.h): the engine times each part of a block by the page's clock, __s88now: the real
+// performance.now where this scope has one, else Date.now (a millisecond clock: true on average over a second of blocks)
+const realClock = typeof globalThis.performance !== 'undefined' && typeof globalThis.performance.now === 'function';
+globalThis.__s88now = realClock ? () => globalThis.performance.now() : Date.now;
+const CLOCK = realClock ? 'performance.now' : 'Date.now (1 ms)';
 if (typeof globalThis.performance === 'undefined') globalThis.performance = /** @type {any} */ ({ now: () => (typeof currentTime === 'number' ? currentTime : 0) * 1000 });
 class S88Processor extends AudioWorkletProcessor {
   constructor(options) {
@@ -17,6 +22,7 @@ class S88Processor extends AudioWorkletProcessor {
     this.waiting = [];
     this.frames = 0;
     this.ticks = 0;
+    this.js = { ms: 0, peak: 0, late: 0, blocks: 0 }; // (the whole process(): the engine, the copies, the status; since the last cpu call)
     this.port.onmessage = e => (this.m ? this.handle(e.data) : this.waiting.push(e.data));
     globalThis.S88Engine({ wasmBinary: options.processorOptions.wasm, print() {}, printErr() {} }).then(m => {
       this.m = m;
@@ -41,6 +47,10 @@ class S88Processor extends AudioWorkletProcessor {
       const a = this.str(d.cmd), b = this.str(JSON.stringify(d.args || []));
       try { json = m.UTF8ToString(m._s88_call(a, b)); } catch (e) { json = JSON.stringify({ error: d.cmd + ': ' + String(e && e.message || e) }); }
       m._free(a); m._free(b);
+      if (d.cmd === 'cpu') { // (the worklet's own part: its whole process(), the clock, the engine's heap)
+        try { const r = JSON.parse(json); r.worklet = this.js; r.clock = CLOCK; r.heap = m.HEAPF32.buffer.byteLength; r.block = 128; json = JSON.stringify(r); } catch (e) { /* the engine's answer as it was */ }
+        this.js = { ms: 0, peak: 0, late: 0, blocks: 0 };
+      }
       this.port.postMessage({ type: 'result', id: d.id, json });
     } else if (d.type === 'library' || d.type === 'tables') {
       // (a failure answers, saying why: before, a load that threw (memory refused, as an iPad's Safari may) left the
@@ -63,7 +73,7 @@ class S88Processor extends AudioWorkletProcessor {
   process(inputs, outputs) {
     const m = this.m, out = outputs[0];
     if (!m || !out || !out[0]) return true;
-    const n = out[0].length;
+    const n = out[0].length, t0 = globalThis.__s88now();
     // the microphone, when the page has connected it (section 44: the AUDIO track's recorder); mono is both sides
     const inp = inputs && inputs[0];
     if (m._s88_input) {
@@ -83,6 +93,8 @@ class S88Processor extends AudioWorkletProcessor {
       const json = m.UTF8ToString(m._s88_status(++this.ticks % 8 === 0 ? 1 : 0));
       this.port.postMessage({ type: 'status', json });
     }
+    const ms = globalThis.__s88now() - t0, J = this.js;
+    J.ms += ms; J.blocks++; if (ms > J.peak) J.peak = ms; if (ms > n * 1000 / sampleRate + (realClock ? 0 : 1)) J.late++; // (a millisecond clock: late only by more than its grain)
     return true;
   }
 }

@@ -164,7 +164,8 @@ const double STUTTER_STEPS[numStutterLen] = { 4, 2, 1, 0.5, 4 };
 const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", "PD", "PLUCK", "SAMPLE", "VOICE", "DRUM", "MANGLE" };
 // slots per sounding operator (per unison voice, per singer): section 22 has the reasoning
 // (MANGLE: version 3's MANGLE operator, read only by the migration to version 4: it costs nothing and plays as OFF)
-const int OP_COST[OP_TYPE_COUNT] = { 0, 1, 1, 3, 1, 2, 2, 6, 2, 0 };
+// (2026-12-09, made honest by measuring: a DRUM, 2 before, takes about 90 ns a sample, as a VOICE does: 6)
+const int OP_COST[OP_TYPE_COUNT] = { 0, 1, 1, 3, 1, 2, 2, 6, 6, 0 };
 // section 31: an OSC's SUPERSAW is seven saws (3 slots), its ADDITIVE sixteen sines (2); a noise kind one voice whatever
 // the unison (its own generator, one slot); the rest of the library a table read, as an OSC
 int opCost(const Op& o) {
@@ -181,6 +182,18 @@ int patchCost(const Patch& p) {
         if (o.sync || o.ring) c += 1; // (section 24: a synced or ringed operator reads another's phase sample by sample, off the SIMD lanes)
     }
     if (p.drv.on) c += 1; // (section 24: a driven voice ticks on its own, a voice at a time)
+    return c > 0 ? c + voiceCost(p) : 0;
+}
+// the voice's own parts after its operators (section 22.10, measured 2026-12-09 by s88measure's section 4, a slot about
+// 10 ns a sample): the filter (LOW, BAND, HIGH, NOTCH 1; ACID, a ladder run four times over, 6), the drive, and the
+// DAC's grit, each a slot: fewer bits, a lower rate, crush, age. A bare voice (its envelopes, its control) stays free.
+int voiceCost(const Patch& p) {
+    int c = p.filter >= 1 && p.filter <= 5 ? 1 : p.filter == 6 ? 6 : 0;
+    if (p.drive > 0) c += 1;
+    if (p.bits < 16) c += 1;
+    if (p.rate > 0) c += 1;
+    if (p.crush > 0) c += 1;
+    if (p.age > 0) c += 1;
     return c;
 }
 

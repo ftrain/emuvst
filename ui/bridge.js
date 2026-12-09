@@ -21,6 +21,8 @@
 //   fill(bool)   modWheel(0..1)   select(t)
 //   monitor({mono}) -> {mono}         MONO (section 35): the master folded to mono where it leaves, a listen (not the song's)
 //   settings({follow, syncToHost, selected}?) -> {follow, syncToHost, selected, mode, rec, metro, quant, maxTracks, plugin, wrapper}
+//   cpu() -> {ready, seconds, blockMs, blocks, late, total, peak, voices[], inserts[], strips, groups, sends, master,   MEMORY's CPU (Prof.h):
+//            slots, slotsPeak, pool, sampleRate, engine}                    the last second's work, ms, by part
 //   budget() -> {expanded, pool, slots, costs: {OSC: 1 ...}, rom, romUsed, ram, ramUsed, disk, diskUsed, kinds,   the ISD-88's budget (section 22)
 //     items: [{kind, name, bytes, store}], cards: [{name, bytes, sets, samples, used}], unloaded: [{id, name, bytes}],
 //     period: {ram, ramUsed, pool, over, out: [{kind, name, bytes, why}]}}   the MEMORY page's (section 45)

@@ -62,7 +62,7 @@ const run = async (mode, list, go) => {
 const hi = await page.evaluate(() => window.S88V.pages.map(p => ({ key: p.key, views: (p.views || []).map(v => v.key || v) })));
 // each page's views (by the command that picks them), and SOUND and NOTES for every track (each its own kind of sound)
 const VIEWS = { arrange: ['arrange.view', 'v', [0, 1]], notes: ['notes.view', 'v', [0, 1]], table: ['table.view', 'v', [0, 1, 2, 3]],
-  files: ['files.tab', 'v', [1, 2, 3]], vid: ['vid.view', 'value', [0, 1, 2, 3, 4, 5]] };
+  files: ['files.tab', 'v', [1, 2, 3]], vid: ['vid.view', 'value', [0, 1, 2, 3, 4, 5]], memory: ['memory.view', 'value', [0, 1, 2]] };
 const nTracks = await page.evaluate(() => window.S88.song.tracks.length);
 const hiList = [];
 for (const p of hi) {

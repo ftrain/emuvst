@@ -124,6 +124,7 @@ module.exports = (H, assert) => {
     V.undo(); V.undo(); V.undo(); assert.strictEqual(json(M.song), before);
   };
   T['budget: the gauge on the transport row; EXPANDED is the song\'s machine (song.machine.expanded), one undo step'] = async () => {
+    if (M.song.machine && M.song.machine.expanded) { C.exec('machine.expanded'); H.wait(1500); await H.tick(3); H.frames(2); } // (RIVER asks for the card: begin without it, the engine's tally read again)
     const before = json(M.song); H.page('arrange');
     assert(H.hit('t.budget'), 'the gauge'); assert(/^Slots \d+ of 256, ROM/.test(H.hit('t.budget').tip), 'it says the slots, ROM and RAM: ' + H.hit('t.budget').tip);
     C.exec('machine.expanded'); assert.strictEqual(M.song.machine.expanded, 1, 'the card is in'); assert.deepStrictEqual(S.validate(M.song), []);

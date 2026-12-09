@@ -8,6 +8,7 @@
 #pragma once
 #include "Audio.h"
 #include "Converter.h"
+#include "Prof.h"
 #include "Fx.h"
 #include "Insert.h"
 #include "Master.h"
@@ -165,6 +166,7 @@ public:
     bool popRecord(RecordEvent& e) { return records.pop(e); }
     Status status() const; // a copy of the last block's status (not for the audio thread)
     double sampleRate() const { return sr; }
+    bool cpu(CpuReport& out) const { return prof.read(out); } // MEMORY's CPU (Prof.h): the last second's report
     int latencySamples() const { return master.latency(); } // ---- MXA-88: the limiter's lookahead (report it to the host)
 
     // resample handshake: when finished, the message thread takes the buffer
@@ -246,6 +248,7 @@ public:
     struct TrackRt;
 
 private:
+    Prof prof; // MEMORY's CPU (Prof.h)
     // Engine.cpp (the voices)
     void renderTrackVoices(int t, int i0, int i1);
     // ---- the MXA-88 desk (section 35): which pads of each DRUMS track play into their own strips (split), and which

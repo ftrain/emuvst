@@ -391,7 +391,7 @@ function draw() {
   K.hits = []; K.panels = []; K.bars = []; K.transient = null;
   if (BS && BS.draw()) return; // the start-up screen, while the machine starts (ui/os/boot.js)
   if (V.channel && V.channel.on()) V.channel.step(K.now()); // CHANNEL: the next slot when this one has run (43.12)
-  if (V.vid && M.song) V.vid.background(K.now()); // the VSE-88 runs while a song that uses it plays, whatever the page (43.8)
+  if (V.vid && M.song) { const v0 = performance.now(); V.vid.background(K.now()); V.perf.vid += performance.now() - v0; } // the VSE-88 runs while a song that uses it plays, whatever the page (43.8)
   if (V.vid && V.vid.drawFull && M.song && V.vid.drawFull()) { K.drawCursor(); return; } // VID's FULL SCREEN: the picture alone (43.15)
   if (V.lo && V.lo.frame()) { if (V.drawDrop) V.drawDrop(); return; } // LO-RES (320 x 200, ui/os/lores/): its own frame, the same commands
   G.begin();
@@ -425,13 +425,21 @@ function draw() {
   K.drawCursor();
 }
 V.draw = () => { draw(); textFocus(); };
+// MEMORY's CPU, the screen's side (the page's main thread): its frames, how long each took to draw (the VSE-88's part
+// apart), summed and published once a second as V.perf.last
+V.perf = { t0: 0, frames: 0, draw: 0, vid: 0, peak: 0, last: null };
 function frame(t) {
   requestAnimationFrame(frame);
   if (BS) BS.ownLoop = false; // (the start-up screen drew its own frames until now)
   if (t - lastFrame < 15) return; lastFrame = t;
+  const P = V.perf, d0 = performance.now();
   G.resize();
   draw();
   textFocus();
+  const ms = performance.now() - d0;
+  P.frames++; P.draw += ms; if (ms > P.peak) P.peak = ms;
+  if (!P.t0) P.t0 = d0;
+  else if (d0 - P.t0 >= 1000) { const s = (d0 - P.t0) / 1000; P.last = { fps: P.frames / s, draw: P.draw / P.frames, vid: P.vid / P.frames, peak: P.peak, busy: P.draw / (d0 - P.t0) }; Object.assign(P, { t0: d0, frames: 0, draw: 0, vid: 0, peak: 0 }); }
 }
 
 // ======================================================================= typing: the platform's text and clipboard

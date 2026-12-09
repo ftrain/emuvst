@@ -258,12 +258,12 @@ int main() {
         auto cardsOf = [&]() { std::map<std::string, Json> m; const Json r = st.budgetJson(); for (const auto& c : r["cards"].items()) m[c["name"].str("")] = c; return m; };
         st.setSong("{\"v\":2,\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"mode\":0,\"level\":100,\"patch\":" + still("ANALOG CUBE", 0, 0, 0) + "}]," + DRY + "}");
         auto a = cardsOf();
-        bool none = true; for (auto& kv : a) none = none && !kv.second["used"].num(0) != 0;
+        bool none = true; for (auto& kv : a) none = none && kv.second["used"].num(0) == 0;
         st.setSong("{\"v\":2,\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"mode\":0,\"level\":100,\"patch\":" + still("GRAND CUBE", 0, 0, 0) + "}]," + DRY + "}");
         auto b = cardsOf();
         std::printf("     the slots: %zu cards; PIANO %.1f MB (%lld sets, %lld samples)\n", b.size(), b["PIANO"]["bytes"].num(0) / 1048576, (long long)b["PIANO"]["sets"].integer(0), (long long)b["PIANO"]["samples"].integer(0));
         check(a.size() == 6 && b.size() == 6 && b["PIANO"]["samples"].integer(0) > 0 && b["PIANO"]["sets"].integer(0) == 7, "the six ROM cards in their slots, each its sets and samples");
-        check(none && b["PIANO"]["used"].num(0) != 0 && !b["WINDS"]["used"].num(0) != 0, "a card is lit when the song plays from it (GRAND CUBE: PIANO), not otherwise");
+        check(none && b["PIANO"]["used"].num(0) != 0 && b["WINDS"]["used"].num(0) == 0, "a card is lit when the song plays from it (GRAND CUBE: PIANO), not otherwise");
     }
 
     std::printf("%s\n", failures ? "CARDS TEST FAILED" : "CARDS TEST PASSED");

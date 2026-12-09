@@ -664,6 +664,7 @@ int unfollowTrack(const Song& s, int n, const Chord& ch, const Chord& home, int 
 Json adoptFollow(const Json& v3);
 Patch patchFromJson(const Json& j);
 int opCost(const Op& o);       // one sounding operator's slots a unison voice (OP_COST; an OSC's SUPERSAW and ADDITIVE more: section 31)
+int voiceCost(const Patch& p); // the voice's own parts' slots: its filter, drive and DAC grit (section 22.10)
 int patchCost(const Patch& p); // the slots one note of the patch takes (OP_COST; a driver, sync and ring a slot more: section 24)
 // A song of more than 8 tracks folded into 8 (section 22): a drum track onto another kit's free pads, a track that rests
 // where another plays onto that one as a program (a section-level program change), else the quietest part dropped.

@@ -435,6 +435,18 @@ int main(int argc, char** argv) {
             { "SAW_UNI4_LP24", "{\"type\":\"OSC\",\"wave\":2,\"unison\":4," + e + "}", "\"filter\":2" },
             { "SAW_DRIVE_LP24", "{\"type\":\"OSC\",\"wave\":2," + e + "}", "\"filter\":2,\"drive\":80,\"res\":80" },
             { "SAW_NOFILTER", "{\"type\":\"OSC\",\"wave\":2," + e + "}", "\"filter\":0" },
+            // (the voice's own parts, priced apart for the budget (section 22): each against SAW_NOFILTER)
+            { "SAW_LP24", "{\"type\":\"OSC\",\"wave\":2," + e + "}", "\"filter\":2" },
+            { "SAW_BAND", "{\"type\":\"OSC\",\"wave\":2," + e + "}", "\"filter\":3" },
+            { "SAW_ACID", "{\"type\":\"OSC\",\"wave\":2," + e + "}", "\"filter\":6" },
+            { "SAW_DRIVE", "{\"type\":\"OSC\",\"wave\":2," + e + "}", "\"filter\":0,\"drive\":80" },
+            { "SAW_BITS8", "{\"type\":\"OSC\",\"wave\":2," + e + "}", "\"filter\":0,\"bits\":8" },
+            { "SAW_RATE11K", "{\"type\":\"OSC\",\"wave\":2," + e + "}", "\"filter\":0,\"rate\":3" },
+            { "SAW_CRUSH", "{\"type\":\"OSC\",\"wave\":2," + e + "}", "\"filter\":0,\"crush\":50" },
+            { "SAW_GRIT", "{\"type\":\"OSC\",\"wave\":2," + e + "}", "\"filter\":0,\"grit\":1" },
+            { "SAW_AGE", "{\"type\":\"OSC\",\"wave\":2," + e + "}", "\"filter\":0,\"age\":50" },
+            { "SAW_UNI4_NOFILTER", "{\"type\":\"OSC\",\"wave\":2,\"unison\":4," + e + "}", "\"filter\":0" },
+            { "FM4_NOFILTER", "{\"type\":\"FM\",\"ratio\":4," + e + "},{\"type\":\"FM\",\"ratio\":3," + e + "},{\"type\":\"FM\",\"ratio\":5," + e + "},{\"type\":\"FM\",\"fb\":40," + e + "}", "\"algo\":0,\"filter\":0" },
         };
         for (const auto& c : cp) {
             const std::string f = "\"filter\":1,\"cut\":90,\"res\":30" + (c.fields.empty() ? "" : "," + c.fields);

@@ -122,7 +122,7 @@ M.TMODES = ['POLY', 'MONO', '', 'DRUMS', 'AUDIO']; // by track.mode (2 is not us
 M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older song of more is folded: ui/os/doc/fold.js)
 // the budget (section 22; src/stellate88/Model.h): slots a sounding operator takes from the ISD-88's shared pool, by kind
 // (per unison voice, per singer), the pool, and the sample memory. EXPANDED is the memory card.
-M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2, MANGLE: 0 }; // (MANGLE: version 3's, as the engine keeps it; no kind now)
+M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 6, MANGLE: 0 }; // (MANGLE: version 3's, as the engine keeps it; no kind now)
 M.MAX_OP_MANGLES = 2; // an operator's MANGLE chain (Model.h maxOpMangles)
 // the layers of a patch (Model.cpp readLayers; docs/STELLATE88.md 30): an operator that sounds and has a MANGLE chain of
 // its own (its MANGLE tab) plays the chain's notes as a layer, lifted out of the algorithm; never on a drum track.
@@ -158,6 +158,10 @@ M.patchCost = p => (p && Array.isArray(p.ops) ? p.ops : []).reduce((a, o) => {
   const n = o.type === 'VOICE' ? Math.min(4, Math.max(1, o.choir || 1)) : o.type === 'PLUCK' || o.type === 'DRUM' || (o.type === 'OSC' && o.wave >= M.W.NOISE0 && o.wave <= M.W.NOISE1) ? 1 : Math.min(8, Math.max(1, o.unison || 1));
   return a + M.opCost(o) * n + (o.sync || o.ring ? 1 : 0); // (section 24: sync and ring read another operator, off the SIMD lanes)
 }, 0) + (p && p.drv ? 1 : 0); // (section 24: a driven voice ticks a voice at a time)
+// the voice's own parts (section 22.10, as Model.cpp's voiceCost): the filter (ACID 6, the rest 1), drive, and each
+// of the DAC's grit; a patch without these fields (an operator priced alone) has none
+M.voiceCost = p => { if (!p) return 0; const f = p.filter || 0; return (f >= 1 && f <= 5 ? 1 : f === 6 ? 6 : 0) + ((p.drive || 0) > 0 ? 1 : 0) + (p.bits != null && p.bits < 16 ? 1 : 0) + ((p.rate || 0) > 0 ? 1 : 0) + ((p.crush || 0) > 0 ? 1 : 0) + ((p.age || 0) > 0 ? 1 : 0); };
+{ const opsOnly = M.patchCost; M.patchCost = /** @param {Partial<Patch> | null | undefined} p */ p => { const c = opsOnly(p); return c > 0 ? c + M.voiceCost(p) : 0; }; }
 M.PANMODES = ['CENTRE', 'ALTERNATE', 'RANDOM', 'BY KEY'];
 M.RRMODES = ['ONE SAMPLE', 'ROUND ROBIN', 'RANDOM', 'VARY'];
 M.DIVS = ['1/8', '1/16', '1/32', '1/8 T', '1/16 T'];

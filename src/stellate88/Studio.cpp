@@ -785,8 +785,11 @@ void Studio::addCubes(Song& s, const std::set<int>& out) {
 Json Studio::budgetJson() const {
     Json r = Json::object();
     const Status s = eng->status();
-    r.set("expanded", doc["machine"]["expanded"].integer(0) != 0);
-    r.set("pool", eng->poolSize());
+    const bool ex = doc["machine"]["expanded"].integer(0) != 0;
+    r.set("expanded", ex);
+    // (the pool of the machine the song asks for, as "expanded" is: the engine's own takes it at its next block)
+    const int ov = eng->poolOverride.load(std::memory_order_relaxed);
+    r.set("pool", ov > 0 ? ov : ex ? poolExpanded : poolPeriod);
     r.set("poolPeriod", poolPeriod);
     r.set("poolExpanded", poolExpanded);
     r.set("slots", s.slots);
@@ -804,8 +807,7 @@ Json Studio::budgetJson() const {
     static const char* const KIND[MK_KINDS] = { "library", "tablesRom", "userSamples", "tablesDrawn", "audio", "longSamples", "cubes" };
     for (int i = 0; i < MK_KINDS; ++i) k.set(KIND[i], double(m.kind[i]));
     r.set("kinds", k);
-    // ---- the MEMORY page (roadmap 14.6, section 45): what is where, item by item
-    const bool ex = doc["machine"]["expanded"].integer(0) != 0;
+    // ---- the MEMORY page (roadmap 14.6, section 45): what is where, item by item (ex: the song's machine, above)
     static const char* const STORE[MEM_STORES] = { "rom", "ram", "disk" };
     Json items = Json::array();
     auto item = [&](MemKind kd, const std::string& name, long bytes) {

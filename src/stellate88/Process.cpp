@@ -182,13 +182,15 @@ double Engine::keyPitch(int t, double n) const {
 void Engine::renderSpan(int i0, int i1) {
     if (i1 <= i0) return;
     for (int t = 0; t < cur->song.nTracks; ++t) {
-        if (cur->song.tracks[size_t(t)].mode == MODE_AUDIO) { renderClips(t, i0, i1); continue; }
-        if (!playing || trk[size_t(t)].nShp == 0) { renderTrackVoices(t, i0, i1); continue; }
+        const double tq = profNowMs(); // (MEMORY's CPU: each track's voices)
+        if (cur->song.tracks[size_t(t)].mode == MODE_AUDIO) renderClips(t, i0, i1);
+        else if (!playing || trk[size_t(t)].nShp == 0) renderTrackVoices(t, i0, i1);
         // a shaped lane moves through its step: its value worked out each control block, from the step's place in time
-        for (int i = i0; i < i1; i += eng::CTL) {
+        else for (int i = i0; i < i1; i += eng::CTL) {
             shapeLanes(t, spanP0 + i / spanSps);
             renderTrackVoices(t, i, std::min(i1, i + eng::CTL));
         }
+        prof.acc.voices[t] += profNowMs() - tq;
     }
 }
 
@@ -286,6 +288,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     }
     // (a VOCODER's modulator is in keyBuf too: Engine::deskMasks counts it, and the desk's keys were taken above)
     for (int t = 0; t < S.nTracks; ++t) {
+        const double tq = profNowMs(); // (MEMORY's CPU: the track's pads, inserts and EQ)
         const Track& tr = S.tracks[size_t(t)];
         const TrackRt& rt = trk[size_t(t)];
         aL[t] = &trackBuf[size_t(t * 2 * maxBlock)];
@@ -348,7 +351,9 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         aGain[t] = aMuted[t] ? 0.f : clampf(tr.level, 0, 200) / 100;
         aDrive[t] = rt.lane[LD_DRIVE] >= 0 ? rt.lane[LD_DRIVE] : tr.patch.drive; // a lane sets it (Synth.cpp)
         aRes[t] = rt.lane[LD_RES] >= 0 ? rt.lane[LD_RES] : tr.patch.res;
+        prof.acc.inserts[t] += profNowMs() - tq;
     }
+    double tp = profNowMs(); // (MEMORY's CPU: the strips, then the groups, the sends, the master)
     int aProg[numTracks];
     for (int t = 0; t < numTracks; ++t) aProg[t] = trk[size_t(t)].prog;
     trim.process(S, aL, aR, aGain, aDrive, aRes, n, st.mix, aProg);
@@ -399,6 +404,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         strips[t].process(L, R, level, pan, muted, sends, toL, og > 0 ? toL + maxBlock : mainR, sl, sr2, oL, oR, n, sr, tr.sendPre);
         peaks[t] = strips[t].peak;
     }
+    { const double t1 = profNowMs(); prof.acc.strips += t1 - tp; tp = t1; }
     // ---- the GROUP buses (section 35): what their tracks sent them, through their inserts, EQ and strip to the master
     for (int g = 0; g < numGroups; ++g) {
         if (g >= S.nGroups) { groupStrips[g].reset(); st.mix.groupGr[g] = 0; continue; }
@@ -418,6 +424,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         groupStrips[g].process(gL, gR, G.level, G.pan, G.mute != 0, gs, mainL, mainR, sl, sr2, nullptr, nullptr, n, sr, G.sendPre);
         groupPeaks[g] = std::max(groupPeaks[g], groupStrips[g].peak);
     }
+    { const double t1 = profNowMs(); prof.acc.groups += t1 - tp; tp = t1; }
     // ---- the DSP-88's chain (section 3.1): the slots in the song's order, each slot's output into the next slot that is
     // on by its FEED (moved by any track's routes and lanes on FEED A..C: their moves add), then every slot's RETURN
     // into the mix in slot order (A, B, C, as ever: with no feed, any order is the same sum, bit for bit)
@@ -474,6 +481,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         }
         click = 0;
     }
+    { const double t1 = profNowMs(); prof.acc.sends += t1 - tp; tp = t1; }
     const float mg = S.master / 100 * float(MASTER_GAIN), mg0 = masterPrev < 0 ? mg : masterPrev, dm = (mg - mg0) / float(n); // (a ramp glides across the block)
     masterPrev = mg;
     for (int i = 0; i < n; ++i) { const float g = mg0 + dm * float(i + 1); mainL[i] *= g; mainR[i] *= g; }
@@ -482,6 +490,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     st.stutter = remixer.active();
     master.process(mainL, mainR, n, S.mix, playing, st.mix); // ---- MXA-88 hook: the master section (Master.cpp)
     if (monitorMono) for (int i = 0; i < n; ++i) { const float m = (mainL[i] + mainR[i]) * 0.5f; mainL[i] = mainR[i] = m; } // (section 35: MONO, a listen)
+    prof.acc.master += profNowMs() - tp;
 }
 
 void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n, const MidiEvent* midi, int numMidi) {
@@ -517,6 +526,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         return;
     }
 
+    const double profT0 = profNowMs(); // (MEMORY's CPU: the whole block's work)
     swapIn();
     // a song waiting for the bar (replaceSong): stopped, it is in now; playing, it takes over on the bar's first sample,
     // the block cut there (the arrangement's place kept in SONG; a looped scene loops on)
@@ -800,6 +810,18 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     st.reduction = st.mix.limiterGr;
     o = st;
     sBack = sLatest.exchange(sBack | 4, std::memory_order_acq_rel) & 3;
+    { // MEMORY's CPU: the block's work against its deadline, published once a second of audio
+        const double ms = profNowMs() - profT0, deadline = n * 1000.0 / sr;
+        CpuReport& a = prof.acc;
+        a.total += ms; a.peak = std::max(a.peak, ms); a.blocks++; a.blockMs = deadline; a.seconds += n / sr;
+#ifdef __EMSCRIPTEN__
+        if (ms > deadline + 1) a.late++; // (the browser's clock may be a millisecond one: late only by more than its grain)
+#else
+        if (ms > deadline) a.late++;
+#endif
+        a.slots = st.slots; a.slotsPeak = std::max(a.slotsPeak, st.slots); a.pool = st.slotsMax;
+        if (a.seconds * 1000 >= prof.windowMs) prof.publish();
+    }
 }
 
 void Engine::readTape(double secsBack, double secsLen, std::vector<float>& out) const {

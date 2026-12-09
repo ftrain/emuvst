@@ -124,7 +124,7 @@ int main() {
         bool up = arp.size() >= 6;
         for (size_t i = 0; i + 3 < arp.size() && up; i += 3) up = arp[i] == 60 && arp[i + 1] == 64 && arp[i + 2] == 67;
         check(up, "... up the held chord, one at a time (60 64 67 ...)");
-        check(S.tracks[0].patch.cost == 1 && S.tracks[0].layers[0].patch.cost == 1, "a MANGLE costs no slots; the track's note and the layer's note each cost their operator");
+        check(S.tracks[0].patch.cost == 1 + voiceCost(S.tracks[0].patch) && S.tracks[0].layers[0].patch.cost == 1 + voiceCost(S.tracks[0].layers[0].patch), "a MANGLE costs no slots; the track's note and the layer's note each cost their operator (and the voice its own parts)");
     }
     // ---------------------------------------------------------------- two MANGLE operators, each on its own left neighbour
     {

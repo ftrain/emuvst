@@ -271,7 +271,7 @@ int main() {
         check(saidLong && !saidShort && r["period"]["ram"].num(0) == double(ramPeriod), "without the card: the 40 s sample said (longer than the period machine makes), the short one not");
     }
 
-    // ---- every demo song fits the period pool, and a render is the same twice
+    // ---- every demo song fits its machine's pool (RIVER asks for EXPANDED: its singer and choir, honestly priced, pass 256), and a render is the same twice
     {
         int fit = 0, n = 0;
         for (const auto& f : std::filesystem::directory_iterator(ui + "/songs")) {
@@ -292,7 +292,7 @@ int main() {
             ++n; fit += after == before ? 1 : 0;
             if (after != before) std::printf("     %s: %u notes taken by the budget\n", name.c_str(), after - before);
         }
-        check(n >= 10 && fit == n, "every demo song plays within the period pool (" + std::to_string(fit) + " of " + std::to_string(n) + ")");
+        check(n >= 10 && fit == n, "every demo song plays within its machine's pool, RIVER with the EXPANDED card (" + std::to_string(fit) + " of " + std::to_string(n) + ")");
         auto render = [&]() {
             Rig r;
             r.studio.loadLibrary(meta, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());

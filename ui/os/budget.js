@@ -19,7 +19,9 @@ V.budget = () => {
   const ex = !!(M.song && M.song.machine && M.song.machine.expanded), r = mem.r && !!mem.r.expanded === ex ? mem.r : {}; // (a tally of the other machine: not yet)
   // a steal since the last look: that track flashes
   (st.stolen || []).forEach((n, i) => { if (flash.seen[i] != null && n > flash.seen[i]) flash.at[i] = t; flash.seen[i] = n; });
-  return { slots: st.slots | 0, pool: st.slotsMax || r.pool || (ex ? B.poolExpanded : B.pool), expanded: ex,
+  // (the status's pool lags a card's change by a block or so: when it is the other machine's, the song's machine says)
+  const stPool = st.slotsMax && (st.slotsMax > B.pool) === ex ? st.slotsMax : 0;
+  return { slots: st.slots | 0, pool: stPool || r.pool || (ex ? B.poolExpanded : B.pool), expanded: ex,
     rom: r.rom || B.rom, romUsed: r.romUsed || 0, ram: r.ram || (ex ? B.ramExpanded : B.ram), ramUsed: r.ramUsed || 0, disk: r.disk || 0, diskUsed: r.diskUsed || 0 };
 };
 // the tally as the engine last gave it, whole (the MEMORY page: items, cards, the period machine); V.budgetAsk: ask now

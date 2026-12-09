@@ -12,6 +12,8 @@ module.exports = (H, assert) => {
   const tally = async () => { H.wait(500); await H.tick(4); const R = await M.call('budget'); V.budgetAsk(); H.frames(1); for (let i = 0; i < 4; ++i) await H.tick(2); H.frames(1); return R; };
 
   T['memory: the gauge opens MEMORY; ROM, RAM and DISK as they fill; the card in its slot, in and out; what does not fit without it'] = async () => {
+    if (M.song.machine && M.song.machine.expanded) { C.exec('machine.expanded'); H.wait(1500); await H.tick(3); } // (RIVER asks for the card: begin without it)
+    C.exec('memory.view', { value: 0 }); // (the stores: a walk may have left CPU or SYSTEM)
     const start = V.clone(M.song);
     H.page('arrange'); H.frames(1);
     assert(H.hit('t.budget'), 'the gauge is on the top bar');

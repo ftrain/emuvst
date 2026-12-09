@@ -168,7 +168,9 @@ int main() {
         p.ops[1].type = OP_OSC; p.ops[1].wave = W_ADDITIVE;
         p.ops[2].type = OP_OSC; p.ops[2].wave = W_PINK; p.ops[2].unison = 4;
         p.ops[3].type = OP_OSC; p.ops[3].wave = W_HALFSINE; p.ops[3].sub = 50;
-        check(patchCost(p) == 3 * 2 + 2 + 1 + 1, "SUPERSAW costs 3 slots a unison voice, ADDITIVE 2, a noise 1 whatever its unison, a library wave with SUB 1");
+        check(patchCost(p) == 3 * 2 + 2 + 1 + 1 + voiceCost(p), "SUPERSAW costs 3 slots a unison voice, ADDITIVE 2, a noise 1 whatever its unison, a library wave with SUB 1 (and the voice its filter)");
+        { Patch q = p; q.filter = 6; q.drive = 10; q.bits = 8; q.rate = 1; q.crush = 5; q.age = 5; check(voiceCost(q) == 11 && patchCost(q) == 3 * 2 + 2 + 1 + 1 + 11, "the voice's own parts priced (section 22.10): ACID 6, drive, bits, rate, crush and age 1 each"); }
+        { Patch q; q.filter = 2; check(patchCost(q) == 0, "a patch that sounds nothing costs nothing, its filter too"); }
     }
     // ---------------------------------------------------------------- LFO divisions: an older song's sync is its division
     {
