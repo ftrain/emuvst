@@ -329,16 +329,18 @@ const libNotes = () => { if (libMem) return libMem; try { return JSON.parse((typ
 vid.library = () => {
   if (!lib && !libWait) libWait = L.fetchJSON('clips/index.json').then(v => { lib = Array.isArray(v) ? v : []; });
   const own = libNotes();
-  return (lib || []).map(c => Object.assign({}, c, own[c.id] || {}));
+  return (lib || []).map(c => { const o = Object.assign({}, c, own[c.id] || {}); o.item = String(o.item || '').toUpperCase(); return o; });
 };
 vid.setLibrary = list => { lib = list; libWait = null; }; // (the tests: a library without a fetch)
 vid.libraryReady = () => libWait || Promise.resolve();
 vid.libEdit = (id, key, value) => {
-  const own = libNotes(); own[id] = Object.assign({}, own[id], { [key]: String(value || '').slice(0, 200) });
+  const f = { item: 24 }[key] || ((vid.CLIP_FIELDS.find(q => q[0] === key) || [0, 0, 200])[2]); let v = String(value == null ? '' : value).slice(0, f);
+  if (key === 'name' || key === 'item') v = v.toUpperCase();
+  const own = libNotes(); own[id] = Object.assign({}, own[id], { [key]: v });
   try { if (typeof localStorage === 'undefined') throw 0; localStorage.setItem(LIBKEY, JSON.stringify(own)); } catch (e) { libMem = own; }
 };
 // where it came from, as a film library's catalogue card says it (its page is kept with it, never shown: 1988 had no URLs)
-vid.clipInfo = c => [c.title, c.year, 'PRELINGER CAT. ' + (c.item || ''), c.licence].filter(Boolean).join(' · ');
+vid.clipInfo = c => [c.title, c.year, c.item || c.cat ? 'CAT. ' + (c.item || c.cat) : '', c.licence].filter(Boolean).join(' · ');
 // the frames that fit: what's free in the clip memory (the slot's own clip given back), as one of LIB_FRAMES
 vid.libFit = (s, slot) => {
   const free = vid.CLIP_RAM - vid.clipBytes(s) + ((vid.clips(s)[slot] || { n: 0 }).n * vid.CW * vid.CH), f = Math.floor(free / (vid.CW * vid.CH));
@@ -369,13 +371,19 @@ vid.libPut = async (slot, c, grid) => {
     grid = img.naturalWidth ? G.rgbaOf(img, img.naturalWidth, img.naturalHeight) : null;
     if (!grid) return K && K.say("Couldn't read " + c.name);
   }
-  const clip = Object.assign(vid.clipFromRGBA(c.name, vid.libFrames(grid, n)), { note: c.note || '', url: c.url || '', info: vid.clipInfo(c) });
+  const clip = Object.assign(vid.clipFromRGBA(c.name, vid.libFrames(grid, n)), { note: c.note || '', url: c.url || '', title: String(c.title || '').slice(0, 60), year: String(c.year || '').slice(0, 12), cat: String(c.item || '').toUpperCase().slice(0, 24), licence: String(c.licence || '').slice(0, 40) });
   window.S88Doc.dispatch(vid.clipOps(M.song, slot, clip), { label: 'CLIP FROM THE LIBRARY' });
   if (K) K.say('Clip ' + (slot + 1) + ': ' + clip.name + ', ' + n + ' frames');
   return clip;
 };
 // a slot's clip's note, URL or name changed (in the song)
-vid.clipMetaOps = (s, slot, key, value) => { const c = vid.clips(s)[slot]; if (!c) return []; return vid.clipOps(s, slot, Object.assign({}, c, { [key]: String(value || '').slice(0, key === 'name' ? 24 : 200) })); };
+// a clip's card (43.16), every field Paul's to change: in the song (a slot's clip) and on the machine (a library film)
+vid.CLIP_FIELDS = [['name', 'NAME', 24], ['note', 'NOTE', 200], ['title', 'TITLE', 60], ['year', 'YEAR', 12], ['cat', 'CAT. NO.', 24], ['licence', 'LICENCE', 40]];
+vid.clipMetaOps = (s, slot, key, value) => {
+  const c = vid.clips(s)[slot], f = vid.CLIP_FIELDS.find(q => q[0] === key); if (!c || !f) return [];
+  let v = String(value == null ? '' : value).slice(0, f[2]); if (key === 'name') v = v.toUpperCase() || 'CLIP';
+  return vid.clipOps(s, slot, Object.assign({}, c, { [key]: v }));
+};
 // a file's frames as RGBA: a picture once, a film every 1/12 s (at most 64 frames)
 vid.decode = f => new Promise((resolve, reject) => {
   const G = window.S88G, bytes = P64.fromB64(f.base64), film = /\.(mp4|webm|mov)$/i.test(f.name);

@@ -71,8 +71,8 @@ const SLOTS = /** @type {any[]} */ ([0, 1, 2, 3, 4, 5, 6, 7]);
 // a slot's clip's words (in the song), a library film's (on this machine)
 const clipText = (id, key, label, tip) => ({ id, args: { slot: 'int', value: 'str' }, label, noIcon: 'text', tip, get: (c, a) => (vid.clips(c.s)[a.slot | 0] || {})[key] || '',
   when: (c, a) => !!vid.clips(c.s)[a.slot | 0], gen: (c, r) => { const f = SLOTS.filter(k => vid.clips(c.s)[k]); return f.length ? { slot: f[rnd(r, f.length)], value: ['A CAT', 'SAN FRANCISCO, 1955', ''][rnd(r, 3)] } : null; },
-  run: (c, a) => vid.clipMetaOps(c.s, a.slot | 0, key, key === 'name' ? String(a.value || '').toUpperCase() || 'CLIP' : a.value) });
-const libText = (id, key, label, tip) => ({ id, args: { k: 'int', value: 'str' }, label, noIcon: 'text', tip, get: (c, a) => (vid.library()[a.k | 0] || {})[key] || '',
+  run: (c, a) => vid.clipMetaOps(c.s, a.slot | 0, key, a.value) });
+const libText = (id, key, label, tip) => ({ id, args: { k: 'int', value: 'str' }, label, noIcon: 'text', tip, get: (c, a) => String((vid.library()[a.k | 0] || {})[key] || ''),
   when: (c, a) => !!vid.library()[a.k | 0], gen: (c, r) => { const n = vid.library().length; return n ? { k: rnd(r, n), value: ['GOOD FOR THE INTRO', ''][rnd(r, 2)] } : null; },
   run: (c, a) => { const f = vid.library()[a.k | 0]; if (f) vid.libEdit(f.id, key, a.value); } });
 const slotName = (s, k) => { const c = vid.clips(s)[k]; return (k + 1) + ' ' + (c ? c.name : 'EMPTY'); };
@@ -155,10 +155,19 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
     gen: (c, r) => ({ slot: rnd(r, 8) }), run: (c, a) => { vid.ui().clip = K.clamp(a.slot | 0, 0, 7); } },
   clipText('vid.clipName', 'name', 'NAME', 'The clip\'s name, as its slot shows it'),
   clipText('vid.clipNote', 'note', 'NOTE', 'What the clip is, in your words'),
+  clipText('vid.clipTitle', 'title', 'TITLE', 'The film it came from'),
+  clipText('vid.clipYear', 'year', 'YEAR', 'When the film was made'),
+  clipText('vid.clipCat', 'cat', 'CAT. NO.', 'Its number in the film library\'s catalogue'),
+  clipText('vid.clipLicence', 'licence', 'LICENCE', 'Whose it is, and how it may be used'),
   // the library (43.16)
   { id: 'vid.libPick', args: { k: 'int' }, label: 'FILM', noIcon: 'its picture', tip: 'A film from the library: its note and where it came from below', on: (c, a) => (vid.ui().lib | 0) === (a.k | 0),
     gen: (c, r) => { const n = vid.library().length; return n ? { k: rnd(r, n) } : null; }, run: (c, a) => { vid.ui().lib = Math.max(0, a.k | 0); } },
   libText('vid.libNote', 'note', 'NOTE', 'What the film is, in your words. Kept on this machine'),
+  libText('vid.libName', 'name', 'NAME', 'The film\'s name in the library. Kept on this machine'),
+  libText('vid.libTitle', 'title', 'TITLE', 'The film it came from. Kept on this machine'),
+  libText('vid.libYear', 'year', 'YEAR', 'When the film was made. Kept on this machine'),
+  libText('vid.libCat', 'item', 'CAT. NO.', 'Its number in the film library\'s catalogue'),
+  libText('vid.libLicence', 'licence', 'LICENCE', 'Whose it is, and how it may be used'),
   { id: 'vid.libSlot', args: { value: 'int' }, label: 'INTO SLOT', noIcon: 'a choice', tip: 'The clip slot the film goes into', get: () => vid.ui().clip | 0,
     gen: (c, r) => ({ value: rnd(r, 8) }), run: (c, a) => { vid.ui().clip = K.clamp(a.value | 0, 0, 7); } },
   { id: 'vid.libLen', args: { value: 'int' }, label: 'FRAMES', noIcon: 'a choice', tip: 'How many of its 64 frames the film brings. MOST: what fits', get: () => vid.ui().libN | 0,
@@ -421,13 +430,23 @@ function clips(x, y, w, h, s) {
     K.button('vid.toLib', x + 8, ry + 16, 120, 18, { cmd: 'vid.view', args: { value: 7 }, label: 'LIBRARY', icon: 'open' });
     return;
   }
-  const field = (id, key, label, max) => { K.label(id + '.l', x + 8, ry + 9, 38, label, 'g5', 'small'); K.textField(id, x + 46, ry, w - 54, 18, Object.assign(bind(id, { slot: sel }), { elide: true, set: v => C.exec(id, { slot: sel, value: v }), allowEmpty: key !== 'name', max, placeholder: key === 'note' ? 'what it is…' : '' })); ry += 22; };
-  field('vid.clipName', 'name', 'NAME', 24); field('vid.clipNote', 'note', 'NOTE', 200);
-  K.elide('vid.clipInfo', x + 8, ry + 6, w - 16, c.info ? c.info.toUpperCase() : 'NO SOURCE GIVEN', 'g5', 'small');
+  const max = key => (vid.CLIP_FIELDS.find(q => q[0] === key) || [0, 0, 24])[2];
+  ry = card4(x + 8, w - 16, ry, { slot: sel }, { name: 'vid.clipName', note: 'vid.clipNote', title: 'vid.clipTitle', year: 'vid.clipYear', cat: 'vid.clipCat', catKey: 'cat', licence: 'vid.clipLicence' }, max);
+  if (c.info && !c.title) K.elide('vid.clipInfo', x + 8, ry + 6, w - 16, c.info.toUpperCase(), 'g5', 'small'); // (a clip from before the card had fields)
 }
 
 // LIBRARY: films from archive.org's Prelinger Archives, a tile each (its loop playing when picked); the picked one's
 // note (yours), where it came from, and PUT IN SLOT, as many frames as the clip memory has room for
+// a clip's card as fields: NAME, NOTE, TITLE, YEAR and CAT. NO. side by side, LICENCE (43.16), every one editable
+const card4 = (x, w, ry, args, ids, maxOf) => {
+  const row = (list) => { const q = K.cols(x, w, list.map(() => '1fr'), 6);
+    list.forEach(([id, label, key], j) => { const lw = label.length > 5 ? 52 : 38; K.label(id + '.l', q[j][0], ry + 9, lw - 2, label, 'g5', 'small');
+      K.textField(id, q[j][0] + lw, ry, q[j][1] - lw, 18, Object.assign(bind(id, args), { elide: true, set: v => C.exec(id, Object.assign({}, args, { value: v })), allowEmpty: key !== 'name', max: maxOf(key), placeholder: key === 'note' ? 'what it is…' : '' })); });
+    ry += 22; };
+  row([[ids.name, 'NAME', 'name']]); row([[ids.note, 'NOTE', 'note']]); row([[ids.title, 'TITLE', 'title']]);
+  row([[ids.year, 'YEAR', 'year'], [ids.cat, 'CAT. NO.', ids.catKey]]); row([[ids.licence, 'LICENCE', 'licence']]);
+  return ry;
+};
 function library(x, y, w, h, s) {
   panel(x, y, w, h, 'LIBRARY');
   const L0 = vid.library(), sel = Math.min(vid.ui().lib | 0, Math.max(0, L0.length - 1)), t = K.now();
@@ -443,11 +462,9 @@ function library(x, y, w, h, s) {
     K.region(tx, ty, tw, th, { id: 'vid.libPick' + k, cmd: 'vid.libPick', args: { k }, tip: f.name + ', ' + f.year });
   });
   let ry = y + 40 + Math.ceil(L0.length / cols) * (th + 4) + 6; const f = L0[sel];
-  K.elide('vid.libName', x + 8, ry + 6, w - 16, f.name + ' · ' + f.year, 'ink', 'title'); ry += 14;
-  K.elide('vid.libInfo', x + 8, ry + 6, w - 16, (f.title + ' · ' + f.licence).toUpperCase(), 'g5', 'small'); ry += 16;
-  const field = (id, key, label) => { K.label(id + '.l', x + 8, ry + 9, 38, label, 'g5', 'small'); K.textField(id, x + 46, ry, w - 54, 18, Object.assign(bind(id, { k: sel }), { elide: true, set: v => C.exec(id, { k: sel, value: v }), allowEmpty: true, max: 200, placeholder: 'what it is…' })); ry += 22; };
-  field('vid.libNote', 'note', 'NOTE');
-  K.elide('vid.libCat', x + 8, ry + 6, w - 16, ('CAT. ' + (f.item || '') + ' · THE PRELINGER ARCHIVES').toUpperCase(), 'g5', 'small'); ry += 16;
+
+  const max = key => key === 'item' ? 24 : (vid.CLIP_FIELDS.find(q => q[0] === key) || [0, 0, 200])[2];
+  ry = card4(x + 8, w - 16, ry, { k: sel }, { name: 'vid.libName', note: 'vid.libNote', title: 'vid.libTitle', year: 'vid.libYear', cat: 'vid.libCat', catKey: 'item', licence: 'vid.libLicence' }, max) + 2;
   const n = vid.libCount(s, vid.ui().clip | 0);
   K.pick('vid.libSlot', x + 8, ry, 104, 18, bind('vid.libSlot', {}, { label: null, opts: SLOTS.map(k => slotName(s, k)) }));
   K.pick('vid.libLen', x + 116, ry, 74, 18, bind('vid.libLen', {}, { label: null, opts: ['MOST'].concat(vid.LIB_FRAMES.map(k => k + ' FR')) }));
