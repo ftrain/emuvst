@@ -64,12 +64,17 @@ int main() {
         int cards = 0, waiting = 0;
         int piano = 0;
         std::map<std::string, int> per;
-        for (const auto& s : rom->sets) if (!s.card.empty()) { ++cards; ++per[s.card]; if (!s.ready() && s.pts == 1024 && s.dims[0] == 8 && s.dims[1] == 4 && s.dims[2] == 8) ++waiting; }
+        int sung = 0; // (the singer's SUNG VOWEL CUBE, 8 x 5 x 5, on VOICES: section 47)
+        for (const auto& s : rom->sets) if (!s.card.empty()) {
+            ++cards; ++per[s.card];
+            if (!s.ready() && s.pts == 1024 && s.dims[0] == 8 && s.dims[1] == 4 && s.dims[2] == 8) ++waiting;
+            if (s.name == "SUNG VOWEL CUBE" && s.card == "VOICES" && !s.ready() && s.pts == 1024 && s.dims[0] == 8 && s.dims[1] == 5 && s.dims[2] == 5) ++sung;
+        }
         piano = per["PIANO"];
         std::printf("     the cards: %d cubes (PIANO %d, GUITARS %d, WINDS %d, BRASS %d, STRINGS %d, VOICES %d), %d of them 8 x 4 x 8 of 1024 points and not yet worked out\n",
                     cards, per["PIANO"], per["GUITARS"], per["WINDS"], per["BRASS"], per["STRINGS"], per["VOICES"], waiting);
-        check(cards == 34 && piano == 7 && per["GUITARS"] == 9 && per["WINDS"] == 6 && per["BRASS"] == 6 && per["STRINGS"] == 4 && per["VOICES"] == 2 && waiting == cards,
-              "the six cards: 34 cubes (8 x 4 x 8, 1024-point frames), kept as stored until played");
+        check(cards == 35 && piano == 7 && per["GUITARS"] == 9 && per["WINDS"] == 6 && per["BRASS"] == 6 && per["STRINGS"] == 4 && per["VOICES"] == 3 && waiting == 34 && sung == 1,
+              "the six cards: 34 instrument cubes (8 x 4 x 8) and the SUNG VOWEL CUBE (8 x 5 x 5), 1024-point frames, kept as stored until played");
         const WaveSet* g = rom->find("GRAND CUBE");
         g->ensure();
         check(g->ready() && g->nlev == 10 && g->size(0) == 4096 && g->raw && g->raw->size() == size_t(g->frames) * 256, "worked out: ten mip levels from 512 harmonics (4096 points), and a 256-point picture of each frame");

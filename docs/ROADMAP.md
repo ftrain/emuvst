@@ -410,6 +410,9 @@ New requests go here, at the end, in the order they came; the roadmap above come
       M4Singer, GTSinger, SVQTD, NUS-48E. Freesound has no suitable CC0 sung-vowel pack.*
     - The singer drives it: its vowel to Y (the VOWEL route it already has), its pitch to X, its dynamics to Z,
       with the consonants still the speech engine's.
+    - *Made (2026-12-08): the CUBE engine and the SUNG VOWEL CUBE (spec section 47), from VocalSet (CC BY 4.0; 393 MB
+      of its held vowels and scales fetched, analysed into 200 frames on the VOICES card, the recordings deleted).
+      An engine of its own, chosen: no song changes. Not yet heard by Paul.*
 11. **MANGLE as a tab on each operator, not an operator** (Paul, 2026-12-07: "Make mangle a tab on the voice. Every
     voice can get its own mangles. No voice to the left.") Replaces section 30's MANGLE operator:
     - Each operator card (A to D) gets a MANGLE tab beside its sound settings, holding that operator's own chain (one

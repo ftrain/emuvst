@@ -2,6 +2,7 @@
 #include "Glottis.h"
 #include "Tract.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <cstdio>
@@ -23,6 +24,9 @@ constexpr float TUBE_GAIN = 0.55f; // TUBE's radiated sound to KLATT's level (th
 constexpr float TUBE_ASP = 0.6f;  // the aspiration into the tube's glottis
 constexpr float FOF_GAIN = 4.5f;  // FOF's grains to KLATT's level
 constexpr float FOF_LO = 1.0f;    // FOF's source below F1 (the fundamental) to KLATT's
+constexpr float CUBE_GAIN = 3.2f; // the SUNG VOWEL CUBE's frames (peak 0.95) to the voiced power KLATT's vowels have (the AGC evens the rest)
+// the SUNG VOWEL CUBE's registers (its X: tools/make_sung_cube.py's NOTES, E2 .. C6)
+constexpr float SUNG_NOTES[8] = { 40, 46, 53, 59, 65, 71, 78, 84 };
 // the pitch's fine fluctuation (ENGINE-REVIEW 5): FLUTTER, Klatt and Klatt's (JASA 1990, KLSYN88) three incommensurate
 // sines, F0 x (1 + FLUTTER x their sum) (Klatt's FL about 7: 3 cents RMS, 7 at most), in place of 30% of the white jitter
 // (JITTER_K); the drift's walk six times what it was (DRIFT_K: about 3.5 cents SD on a held note, Saitou's fine
@@ -732,6 +736,7 @@ void Choir::control(int count, const ChoirCtl& ctl) {
         F.cw = lerpf(a.cw, b.cw, k); F.cx = b.cx; F.ca = lerpf(a.cx == b.cx ? a.ca : b.ca, b.ca, k);
         F.cw2 = lerpf(a.cw2, b.cw2, k); F.cx2 = b.cx2; F.ca2 = b.ca2;
         F.lips = lerpf(a.lips, b.lips, k); F.velum = lerpf(a.velum, b.velum, k); F.abd = lerpf(a.abd, b.abd, k);
+        if (s.engine == SE_CUBE && c.cube != nullptr) cubeAim(s, F);
         shapeFrame(s, F, k);
         if (std::memcmp(&F, &s.now, sizeof(ChoirFrame)) != 0 || s.burst > 0) {
             s.now = F;
@@ -848,6 +853,65 @@ float Choir::fofRun(Singer& s, float src, float aspN, float av, float ah, float 
     return out * levelK + parallel(s, af, ab, k) * 0.5f;
 }
 
+// CUBE (section 47): the vowel read from the SUNG VOWEL CUBE at the glottis's phase (so the period's jitter, growl and
+// fry are the cube's too), KLATT's consonants, breath and H around it. Where the tract closes (a consonant's
+// constriction: M, L, V ...) KLATT voices it, the cube giving way over the constriction's own transition
+namespace {
+// where (q1, q2) lies along the vowel arc (IY EH AA AO UW: the cube's Y, 0..4), the nearest point on its four legs
+float arcOf(float q1, float q2) {
+    static const auto pts = [] {
+        std::array<std::array<float, 2>, 5> p {};
+        for (int v = 0; v < 5; ++v) { Seg g; phoneme(VOWEL_ARC[v], g); tract::qFromFormants(g.f1, g.f2, p[size_t(v)][0], p[size_t(v)][1]); }
+        return p;
+    }();
+    float best = 1e30f, at = 2;
+    for (int i = 0; i < 4; ++i) {
+        const float ax = pts[size_t(i)][0], ay = pts[size_t(i)][1], dx = pts[size_t(i + 1)][0] - ax, dy = pts[size_t(i + 1)][1] - ay;
+        const float u = clampf(((q1 - ax) * dx + (q2 - ay) * dy) / std::max(1e-9f, dx * dx + dy * dy), 0, 1);
+        const float ex = ax + u * dx - q1, ey = ay + u * dy - q2, d = ex * ex + ey * ey;
+        if (d < best) { best = d; at = float(i) + u; }
+    }
+    return at;
+}
+}
+
+void Choir::cubeAim(Singer& s, const ChoirFrame& F) {
+    s.cubeY = arcOf(F.q1, F.q2);
+    s.cubeV = clampf(1 - F.cw, 0, 1);
+    const WaveSet& ws = *c.cube;
+    const float m = float(69 + 12 * s88m::log2(std::max(20.0, double(s.hz)) / 440));
+    float x = 7;
+    if (m <= SUNG_NOTES[0]) x = 0;
+    else for (int i = 0; i < 7; ++i) if (m < SUNG_NOTES[i + 1]) { x = float(i) + (m - SUNG_NOTES[i]) / (SUNG_NOTES[i + 1] - SUNG_NOTES[i]); break; }
+    const float p[3] = { x / 7 * float(std::max(1, ws.dims[0]) - 1), s.cubeY / 4 * float(std::max(1, ws.dims[1]) - 1),
+                         effortNow / 100 * float(std::max(1, ws.dims[2]) - 1) };
+    cornersOf(ws, p, s.cubeCn);
+}
+
+float Choir::cubeRead(const Singer& s) const {
+    const WaveSet& ws = *c.cube;
+    const int l = ws.levelFor(s.dph);
+    float v = 0;
+    for (int i = 0; i < s.cubeCn.n; ++i) v += s.cubeCn.w[i] * ws.at(s.cubeCn.frame[i], l, s.ph);
+    return v;
+}
+
+float Choir::cubeRun(Singer& s, float src, float aspN, float in, float av, float ah, float af, float ab, float k) {
+    const float vw = s.cubeV;
+    // KLATT: the consonants' voicing, the breath and the H, the frication. The voiced power followed (the AGC) is
+    // the cube's in a vowel, KLATT's in a consonant (a hum, held, evened as KLATT evens it)
+    const float pw = s.pw;
+    const bool vd = s.voiced;
+    const float rest = klatt(s, src * (1 - vw), aspN, in, av, ah, af, ab, k);
+    const float y = cubeRead(s) * s.amp * CUBE_GAIN; // (s.amp: the period's shimmer, growl's and fry's)
+    if (vw >= 0.5f) {
+        s.pw = pw;
+        s.voiced = vd;
+        if (av * vw > 0.25f && type != VT_WHISPER) { s.pw += (y * y - s.pw) * agcPw; s.voiced = true; }
+    }
+    return y * av * vw * s.agc * 0.55f * levelK + rest;
+}
+
 void Choir::run(float in, float& L, float& R) {
     L = R = 0;
     if (!on) return;
@@ -875,7 +939,9 @@ void Choir::run(float in, float& L, float& R) {
             tAv[i] = av;
             continue;
         }
-        const float out = s.engine == SE_FOF ? fofRun(s, src, aspN, av, ah, af, ab, k) : klatt(s, src, aspN, in, av, ah, af, ab, k);
+        const float out = s.engine == SE_FOF ? fofRun(s, src, aspN, av, ah, af, ab, k)
+                        : s.engine == SE_CUBE && c.cube != nullptr ? cubeRun(s, src, aspN, in, av, ah, af, ab, k)
+                        : klatt(s, src, aspN, in, av, ah, af, ab, k);
         L += out * s.panL * s.gainNow;
         R += out * s.panR * s.gainNow;
     }

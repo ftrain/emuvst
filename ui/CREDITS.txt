@@ -230,3 +230,13 @@ The licence (musl's, in full):
     CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
     TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
     SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+8. The singer's CUBE: VocalSet's sung vowels
+--------------------------------------------
+The SUNG VOWEL CUBE (ui/tables.wav, on the VOICES card; tools/make_sung_cube.py) is analysed from VocalSet 1.2:
+Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo, "VocalSet: A Singing Voice Dataset", ISMIR 2018,
+https://zenodo.org/records/1442513, licensed under the Creative Commons Attribution 4.0 International licence
+(https://creativecommons.org/licenses/by/4.0/). From its held notes (pp, straight, forte) and its breathy and belted
+scales, four of its singers' vowels were measured into 200 single-cycle frames (their spectral envelopes, at eight
+registers, five vowels and five efforts). Only those frames ship; no recording does. The frames are ours, made from
+theirs, and are released under the same licence. Fetched 2026-12-08.

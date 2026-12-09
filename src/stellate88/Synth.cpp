@@ -840,6 +840,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             cc.root = rt.chordRoot;
             cc.tones = rt.chordTones;
             if (o.glottis == 1) { cc.wave = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0]; cc.wavePos = clampf(o.posZ + tposZ + tLane[2], 0, 127); }
+            cc.cube = o.cube;
             v.choir.control(n, cc);
             if (v.choir.finished() && !v.spDone) {
                 v.spDone = true;

@@ -804,6 +804,7 @@ Json Studio::budgetJson() const {
         auto patch = [&](const Patch& pa) {
             for (const Op& o : pa.ops) {
                 if (o.type == OP_TABLE && o.tab != nullptr && !o.tab->card.empty()) used.insert(o.tab->card);
+                if (o.type == OP_VOICE && o.cube != nullptr && !o.cube->card.empty()) used.insert(o.cube->card); // (CUBE: section 47)
                 if (o.type == OP_SAMPLE && o.sample >= 0 && o.sample < int(bnk.samples.size()) && !bnk.samples[size_t(o.sample)].card.empty())
                     used.insert(bnk.samples[size_t(o.sample)].card);
             }

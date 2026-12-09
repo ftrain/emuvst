@@ -5,9 +5,9 @@
 (function () {
 'use strict';
 const M = window.S88, K = window.S88K, D = window.S88D, V = window.S88V, C = window.S88C, LO = V.lo;
-const ENG_SHORT = ['K', 'T', 'F'];
+const ENG_SHORT = ['K', 'T', 'F', 'C'];
 const voiceOp = () => (V.patch().ops || []).find(o => o && o.type === 'VOICE');
-LO.opts['voice.singerEngine'] = () => ['KLATT', 'TUBE', 'FOF'];
+LO.opts['voice.singerEngine'] = () => ['KLATT', 'TUBE', 'FOF', 'CUBE'];
 LO.gets['voice.singerEngine'] = a => { const o = voiceOp() || {}, e = (o.seng || [])[a.s | 0]; return e != null && e >= 0 ? e : o.engine | 0; };
 LO.opts['voice.wave'] = () => D.tableSets(M.song).map(s => s.name);
 LO.gets['voice.wave'] = () => Math.max(0, D.tableSets(M.song).findIndex(s => s.name === (voiceOp() || {}).table));

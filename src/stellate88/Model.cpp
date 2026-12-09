@@ -371,9 +371,9 @@ Op opFrom(const Json& j) {
     o.harmony = std::clamp(inum(j, "harmony", o.harmony), 0, HM_COUNT - 1);
     o.voiceType = std::clamp(inum(j, "voiceType", o.voiceType), 0, VT_COUNT - 1);
     // the singing voice (section 21): missing, an older song's singer sings as it did, only better
-    o.engine = std::clamp(inum(j, "engine", o.engine), 0, 2);
+    o.engine = std::clamp(inum(j, "engine", o.engine), 0, 3);
     o.glottis = std::clamp(inum(j, "glottis", o.glottis), 0, 1);
-    if (j["seng"].isArray()) for (int i = 0; i < 4; ++i) o.seng[i] = std::clamp(j["seng"][size_t(i)].isNumber() ? int(j["seng"][size_t(i)].integer(-1)) : -1, -1, 2);
+    if (j["seng"].isArray()) for (int i = 0; i < 4; ++i) o.seng[i] = std::clamp(j["seng"][size_t(i)].isNumber() ? int(j["seng"][size_t(i)].integer(-1)) : -1, -1, 3);
     o.len = num(j, "len", o.len);
     if (o.len != 0) o.len = clampf(o.len, 13, 19);
     o.rd = clampf(num(j, "rd", o.rd), 0.3f, 2.7f);
@@ -863,6 +863,21 @@ void resolveTables(Song& s, const TableRom* rom) {
             for (auto& o : tr.sound(g).ops) if (o.type == OP_TABLE || (o.type == OP_VOICE && o.glottis == 1)) o.tab = find(o.table);
             for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) if (o.type == OP_TABLE || (o.type == OP_VOICE && o.glottis == 1)) o.tab = find(o.table);
             for (const auto& L : tr.layersOf(g)) if (L.type == OP_TABLE || (L.type == OP_VOICE && tr.sound(g).ops[size_t(L.op)].glottis == 1)) { Op& o = tr.sound(g).ops[size_t(L.op)]; o.tab = find(o.table); } // (OFF in the track's patch)
+        }
+    // CUBE (section 47): a VOICE whose singers sing it reads the SUNG VOWEL CUBE (on the VOICES card), by its name only
+    const WaveSet* sung = nullptr;
+    if (rom != nullptr) if (const WaveSet* w = rom->find("SUNG VOWEL CUBE"); w != nullptr && w->frames > 0) sung = w;
+    auto cube = [&](Op& o) {
+        if (o.type != OP_VOICE) return;
+        bool on = o.engine == 3;
+        for (int i = 0; i < 4; ++i) on = on || o.seng[i] == 3;
+        if (on && sung != nullptr) sung->ensure();
+        o.cube = on ? sung : nullptr;
+    };
+    for (auto& tr : s.tracks)
+        for (int g = 0; g <= int(tr.progs.size()); ++g) {
+            for (auto& o : tr.sound(g).ops) cube(o);
+            for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) cube(o);
         }
     for (auto& tr : s.tracks) refreshLayers(tr);
 }

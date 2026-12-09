@@ -655,6 +655,80 @@ int main() {
             }
     }
 
+    // ---------------------------------------------------------------- CUBE (section 47): the SUNG VOWEL CUBE sung
+#ifdef S88_UI_DIR
+    {
+        auto readFile = [](const std::string& path) { std::ifstream f(path, std::ios::binary); std::stringstream s; s << f.rdbuf(); return s.str(); };
+        const std::string tj = readFile(std::string(S88_UI_DIR) + "/tables.json"), tw = readFile(std::string(S88_UI_DIR) + "/tables.wav");
+        Rig cr;
+        cr.studio.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+        auto sing = [&](Rig& r, int engine, int n, const char* lyric, int note, int vel, double secs = 1.5, const std::string& more = "") {
+            r.song(patchOf(voiceOpX(n, "\"engine\":" + std::to_string(engine) + more)), 0, lyric);
+            r.e().noteOn(0, note, vel);
+            auto x = r.run(secs);
+            r.e().noteOff(0, note);
+            auto y = r.run(0.5);
+            x.insert(x.end(), y.begin(), y.end());
+            return x;
+        };
+        const size_t a = size_t(0.3 * SR), b = size_t(1.4 * SR);
+        cr.song(patchOf(std::string("{\"type\":\"OSC\",\"wave\":2,\"level\":100,") + ENV + "}"), 0, "");
+        const double rs = rms(cr.hold(57, 1.5), a, b);
+        for (int n : { 1, 4 }) {
+            const auto v = sing(cr, 3, n, "ah", 57, 100);
+            double pk = 0;
+            for (float x : v) pk = std::max(pk, double(std::fabs(x)));
+            char m[200];
+            std::snprintf(m, sizeof m, "loudness: VOICE CUBE (%d singer%s) at level 100 is %+.1f dB against an OSC saw at level 100 (within 2 dB; peak %.2f)", n, n > 1 ? "s" : "", db(rms(v, a, b) / rs), pk);
+            check(std::fabs(db(rms(v, a, b) / rs)) < 2 && pk < 1, m);
+        }
+        if (std::getenv("S88_VOWELS")) for (int note : { 40, 52, 64, 76 }) for (const char* vw : { "ee", "eh", "ah", "oh", "oo", "mm" })
+            std::printf("     CUBE %d %s: %+.1f dB\n", note, vw, db(rms(sing(cr, 3, 1, vw, note, 100), a, b) / rs));
+        {   // the word's vowel is the cube's Y: EE's second formant high, OO's low
+            const auto ee = sing(cr, 3, 1, "ee", 52, 100), oo = sing(cr, 3, 1, "oo", 52, 100);
+            const double d = (specDb(ee, a, b, 1800, 3200) - specDb(ee, a, b, 100, 1000)) - (specDb(oo, a, b, 1800, 3200) - specDb(oo, a, b, 100, 1000));
+            char m[200];
+            std::snprintf(m, sizeof m, "CUBE: the vowel is the word's (EE against OO, 1.8-3.2 kHz over 0.1-1 kHz: %+.1f dB, over 10)", d);
+            check(d > 10, m);
+        }
+        {   // EFFORT is the cube's Z (BREATHY .. BELT), and the velocity moves it: sung harder, brighter
+            auto tilt = [&](const std::vector<float>& x) { return specDb(x, a, b, 2000, 5000) - specDb(x, a, b, 100, 1000); };
+            const double e = tilt(sing(cr, 3, 1, "ah", 57, 100, 1.5, ",\"effort\":100")) - tilt(sing(cr, 3, 1, "ah", 57, 100, 1.5, ",\"effort\":0"));
+            const double v = tilt(sing(cr, 3, 1, "ah", 57, 127)) - tilt(sing(cr, 3, 1, "ah", 57, 30));
+            char m[200];
+            std::snprintf(m, sizeof m, "CUBE: EFFORT 100 (BELT) against 0 (BREATHY) is %+.1f dB brighter (2-5 kHz over 0.1-1 kHz; over 8), velocity 127 against 30 %+.1f (over 2)", e, v);
+            check(e > 8 && v > 2, m);
+        }
+        {   // the consonants are KLATT's: an S's hiss as KLATT sings it
+            Rig kr;
+            kr.studio.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+            const auto c = sing(cr, 3, 1, "sss", 57, 100, 0.6), k = sing(kr, 0, 1, "sss", 57, 100, 0.6);
+            const double dc = specDb(c, size_t(0.05 * SR), size_t(0.5 * SR), 4000, 9000), dk = specDb(k, size_t(0.05 * SR), size_t(0.5 * SR), 4000, 9000);
+            char m[200];
+            std::snprintf(m, sizeof m, "CUBE: an S hisses as KLATT's does (4-9 kHz %+.1f dB against KLATT's, within 3)", dc - dk);
+            check(std::fabs(dc - dk) < 3, m);
+        }
+        {   // without the cube in the ROM, CUBE is KLATT, sample for sample
+            Rig none, k;
+            const auto c = sing(none, 3, 2, "la la", 57, 100), kk = sing(k, 0, 2, "la la", 57, 100);
+            check(c == kk, "CUBE without the SUNG VOWEL CUBE in the ROM sings as KLATT, sample for sample");
+            const auto withCube = sing(cr, 3, 2, "la la", 57, 100);
+            check(withCube != kk, "CUBE with the cube is not KLATT");
+        }
+        if (const char* dir = std::getenv("S88_CUBE_WAVS"); dir != nullptr && *dir) // (for the ear: a line low and high, KLATT then CUBE)
+            for (int note : { 48, 67 }) for (int eng : { 0, 3 }) {
+                Rig r;
+                r.studio.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+                r.song(patchOf(voiceOpX(1, "\"engine\":" + std::to_string(eng))), 0, "a men so be it");
+                std::vector<float> x;
+                for (int k = 0; k < 4; ++k) { r.e().noteOn(0, note + (k == 1 ? 2 : k == 2 ? 4 : 0), 100); auto y = r.run(0.7); r.e().noteOff(0, note + (k == 1 ? 2 : k == 2 ? 4 : 0)); x.insert(x.end(), y.begin(), y.end()); }
+                auto t = r.run(0.6);
+                x.insert(x.end(), t.begin(), t.end());
+                writeWav(std::string(dir) + "/cube-" + (eng ? "CUBE" : "KLATT") + "-" + std::to_string(note) + ".wav", x);
+            }
+    }
+#endif
+
     if (const char* w = std::getenv("S88_WHISPER"); w != nullptr && *w) {
         std::string cmd = w;
         for (const auto& f : wavs) cmd += " " + f;

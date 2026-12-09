@@ -1,7 +1,9 @@
 // The ISD-88's singing voice (spec sections 2 and 21): one to four singers per voice, each with its own glottis, its
 // own pitch (a singer's: an F0 that overshoots and settles, a vibrato that comes in late and wanders) and one of three
 // tracts: KLATT (a cascade of formant resonators, the 1980s speech chip), TUBE (a Kelly-Lochbaum waveguide of the vocal
-// tract's area function, with a nose; Tube.h) or FOF (Rodet's formant wave functions, a grain per formant per period).
+// tract's area function, with a nose; Tube.h) or FOF (Rodet's formant wave functions, a grain per formant per period);
+// or CUBE (section 47): the vowels sung from recordings, the SUNG VOWEL CUBE (VocalSet's singers, the VOICES card),
+// its register the pitch, its vowel the word's, its effort the singer's, with KLATT's consonants and breath around them.
 //
 // The phonemes move on a 10 ms frame clock: at each frame a singer's place in the phoneme sequence advances and a new
 // target is computed with coarticulation (each parameter moves from the boundary between two segments to the
@@ -26,7 +28,7 @@ struct Bp { // a two-pole band-pass with unity gain at its centre
     float run(float x) { const float y = g * (x - x2) + b * y1 + c * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; }
 };
 
-enum SingEngine { SE_KLATT, SE_TUBE, SE_FOF, SE_COUNT };
+enum SingEngine { SE_KLATT, SE_TUBE, SE_FOF, SE_CUBE, SE_COUNT };
 
 struct ChoirFrame {
     float f[5] = { 500, 1500, 2500, 3300, 3850 }, bw[5] = { 70, 100, 150, 250, 200 };
@@ -91,6 +93,10 @@ struct Singer {
     bool newPeriod = false;    // a glottal closure since the last sample (FOF starts its grains)
     float tubeLp = 0;          // TUBE: the radiated sound, its highs eased (the tract's and the head's losses above 3 kHz)
     Bp fn[3];                  // FOF's noise: through three band-passes at F1..F3
+    // CUBE: the vowel along the arc (0 IY .. 4 UW: the cube's Y), how much a vowel it is (1 - the constriction), and
+    // the cube's corners for this block (the register from the pitch, the vowel, the effort)
+    float cubeY = 2, cubeV = 1;
+    Corners cubeCn;
     // WHISTLE's peak
     Bp wh;
     float whG = 0;
@@ -131,6 +137,7 @@ struct ChoirCtl {
     int tones = 0;
     const WaveSet* wave = nullptr;  // WAVE GLOTTIS: the glottis reads this table (TABLE ROM) instead of the LF tables
     float wavePos = 0;              // 0..127 through its frames
+    const WaveSet* cube = nullptr;  // CUBE: the SUNG VOWEL CUBE (null: not in the ROM, or its card out; KLATT sings instead)
 };
 
 // The singer's own F0, period by period (ENGINE-REVIEW 5, step 1): the ground truth the pitch tests read, with the
@@ -173,6 +180,9 @@ private:
     float klatt(Singer& s, float src, float aspN, float in, float av, float ah, float af, float ab, float k);
     float parallel(Singer& s, float af, float ab, float k);
     float fofRun(Singer& s, float src, float aspN, float av, float ah, float af, float ab, float k);
+    float cubeRun(Singer& s, float src, float aspN, float in, float av, float ah, float af, float ab, float k);
+    float cubeRead(const Singer& s) const;
+    void cubeAim(Singer& s, const ChoirFrame& F);
     void fofStart(Singer& s, float av);
     void shapeTube(Singer& s, ChoirFrame& F);
     void tubeShape(int i, const ChoirFrame& F);

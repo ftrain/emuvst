@@ -5735,3 +5735,55 @@ half its first; harder is brighter and later darker for a sound whose velocity o
 closes it; no `idle()` slice longer than 20 ms; the song plays the cube by name; the tally; a take's region as a cube),
 `tests/ui/cube.js` (the command on SAMPLE and TABLE, the cube in the song and among the sets with its pictures, its wired
 sound on a new track, one undo step, MEMORY, the song file, AUDIO's CUBE, the lints).
+
+## 47. The singer as a cube: the CUBE engine and the SUNG VOWEL CUBE (2026-12-08, roadmap 14.10)
+
+Paul: "A sung tone under the singer's consonants." A fourth ENGINE for the VOICE operator, beside KLATT, TUBE and FOF:
+**CUBE**, whose vowels are read from recordings of real singers, while its consonants, breath and H stay KLATT's.
+
+### 47.1 The SUNG VOWEL CUBE
+
+A cube on the VOICES card (section 41), beside CHOIR AAH and VOICE OOH: 8 x 5 x 5 frames of 1,024 points (400 KB).
+
+| axis | steps | what |
+|---|---|---|
+| X REGISTER | 8 | E2, A#2, F3, B3, F4, B4, F#5, C6 (MIDI 40 46 53 59 65 71 78 84) |
+| Y VOWEL | 5 | i, e, a, o, u: the singer's vowel arc's order (IY EH AA AO UW, `VOWEL_ARC`) |
+| Z EFFORT | 5 | BREATHY, SOFT, STRAIGHT, FORTE, BELT |
+
+Analysed (`tools/make_sung_cube.py`) from VocalSet 1.2 (Wilkins, Seetharaman, Wahl, Pardo 2018; CC BY 4.0; credited
+in ui/CREDITS.txt section 8): its held notes (pp, straight, forte: three notes each, low, middle, high) and its breathy
+and belted scales, 20 singers, 599 recordings. Each is pitch-tracked; at five moments of each steady note four periods
+are read pitch-synchronously and each harmonic's power is taken less the noise beside it (a breathy voice's hiss is
+not a harmonic). For each register one singer is chosen, the one whose notes come nearest it across the 25 vowels and
+efforts, keeping the last register's voice unless another is clearly nearer (one voice to a register: averaging
+singers smears their formants). As built: male3 for E2, A#2 and B3, male6 for F3, male9 for F4, female2 from B4 to
+C6. A frame is that singer's spectral envelope sampled at the register's own pitch (the formants where the singer had
+them, the harmonics moved under them), with the ROM cubes' one set of Schroeder phases, peak 0.95. Only the frames
+ship; the recordings were deleted once the ROM was made. The rest of the ROM is unchanged (the cube is appended), and
+`tools/make_cube.py` rebuilding the VOICES card keeps it.
+
+### 47.2 How the singer sings it
+
+- **The voiced sound** is the cube read at the glottis's own phase (`Choir::cubeRun`), so the period's jitter, shimmer,
+  GROWL and FRY move it as they move the LF source; the pitch, the vibrato, SCOOP and OVERSHOOT are the singer's.
+- **X** follows the sung pitch (between the eight registers, linearly in semitones; held at the ends).
+- **Y** is where the frame's vowel lies along the arc: the nearest point to (q1, q2), Story's vowel plane, on the arc's
+  four legs. So the word's vowel, the vowel arc (VOWEL ARC, its route and lane) and the coarticulation into a consonant
+  all move it. OPEN, TONGUE and the vowel square do not (they shape a tract the cube does not have).
+- **Z** is the singer's EFFORT (velocity, SHAPE and EFFORT: section 21.2): 0 BREATHY, 50 STRAIGHT, 100 BELT. The LF
+  source's tilt does not apply; the ±4 dB level does.
+- **The consonants**: where the tract closes (a consonant's constriction weight, M, L, V, Z ...) the cube gives way to
+  KLATT's voicing over the constriction's own transition; frication, bursts, aspiration and the breath are KLATT's
+  throughout. The AGC follows the cube in a vowel and KLATT in a consonant (a held hum is as loud as KLATT's).
+- **Without the cube** (no ROM loaded) CUBE sings as KLATT, sample for sample. With the VOICES card out the song's
+  MEMORY says so, as for any of the card's sets (a VOICE singing CUBE counts the card as used).
+- **The ENGINE destination** stays 0..2 (KLATT .. FOF) so old songs' routes land where they did: CUBE is chosen, not
+  modulated to.
+
+Keys: `engine` 3, or a singer's own `seng[i]` 3. Screens: ENGINE (and each singer's) in SOUND's VOICE card offers
+CUBE (`C`); LO-RES's CHOIR view the same.
+
+Measured (`tests/s88voice.cpp`): as loud as a saw within 2 dB (one and four singers), and within 2.2 dB across E2..E5
+and the vowels; EE against OO 13 dB more 1.8-3.2 kHz; EFFORT 100 against 0 12 dB brighter, velocity 127 against 30
+4 dB; an S as KLATT's within 1 dB; without the cube, KLATT exactly.

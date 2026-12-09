@@ -155,6 +155,7 @@ struct Op {
     // TABLE
     std::string table = "SAW";
     const WaveSet* tab = nullptr; // resolved by resolveTables() against the ROM and the song's sets
+    const WaveSet* cube = nullptr; // a VOICE whose singers sing CUBE: the SUNG VOWEL CUBE (null: not in the ROM; KLATT sings)
     float posY = 0, posZ = 0; // the cube's other axes (pos is X), 0..127
     // a stage goes to a frame (to >= 0: its lattice point) or to a point (x, y, z 0..127 across each axis, as pos/posY/posZ)
     struct Stage { float to = 0, x = 0, y = 0, z = 0, time = 400; int sync = 0; };
@@ -168,7 +169,7 @@ struct Op {
     float damp = 40, snap = 50;
     // VOICE
     int choir = 1, harmony = 0, voiceType = VT_TENOR;
-    // the singing voice (spec section 21). engine: every singer's (0 KLATT, 1 TUBE, 2 FOF) unless its own (seng, -1: as
+    // the singing voice (spec section 21). engine: every singer's (0 KLATT, 1 TUBE, 2 FOF, 3 CUBE: section 47) unless its own (seng, -1: as
     // engine) says; glottis: 0 the LF model, 1 WAVE (this operator's table, its frames by posZ). len: the tract in cm
     // (13..19; 0: as the voice type has it). rd: Fant's Rd (0.3 pressed .. 2.7 breathy). The vowel square is pos, posY
     // (0..127 each; its path the morph) and vsq how far the vowels go to it. The vibrato's depth is speech.vib. singRing

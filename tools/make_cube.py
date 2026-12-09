@@ -249,8 +249,9 @@ pcm, _ = read_wav(os.path.join(UI, 'tables.wav'))
 pcm = np.round(np.asarray(pcm, dtype=np.float64) * 32768).astype(np.int16)  # (read_wav's x / 32768: the ROM's own bytes back)
 build = [c for c in CARDS if not ONLY or c in ONLY]
 keep, chunks, offset = [], [], 0
+OURS = {name for c in build for name, *_ in CARDS[c]}
 for m in meta:
-    if m.get('card') in build:
+    if m.get('card') in build and m['name'] in OURS:  # (a card's other sets kept: the SUNG VOWEL CUBE, make_sung_cube.py's)
         continue
     n = m['frames'] * m.get('pts', UNIT)
     a = m['offset'] * UNIT

@@ -90,5 +90,6 @@
 {"name":"STRING SEC CUBE","cat":"STRINGS","card":"STRINGS","pts":1024,"frames":256,"offset":31388,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","BREATH"]},
 {"name":"PIZZ CUBE","cat":"STRINGS","card":"STRINGS","pts":1024,"frames":256,"offset":32412,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
 {"name":"CHOIR AAH CUBE","cat":"VOICES","card":"VOICES","pts":1024,"frames":256,"offset":33436,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","BREATH"]},
-{"name":"VOICE OOH CUBE","cat":"VOICES","card":"VOICES","pts":1024,"frames":256,"offset":34460,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","BREATH"]}
+{"name":"VOICE OOH CUBE","cat":"VOICES","card":"VOICES","pts":1024,"frames":256,"offset":34460,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","BREATH"]},
+{"name":"SUNG VOWEL CUBE","cat":"VOICES","card":"VOICES","pts":1024,"frames":200,"offset":35484,"dims":[8,5,5],"axes":["REGISTER","VOWEL","EFFORT"]}
 ]
