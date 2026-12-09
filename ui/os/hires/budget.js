@@ -9,34 +9,10 @@ const Host = window.S88Host;
 /** @type {S88Model} */
 const M = window.S88;
 const G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C;
-const B = M.BUDGET || { pool: 256, poolExpanded: 512, rom: 16 << 20, ram: 2 << 20, ramExpanded: 8 << 20 };
-/** @type {{ at: number, busy: boolean, r: EngineBudget | null }} */
-const mem = { at: 0, busy: false, r: null }; // the engine's tally, asked for once a second at most
-/** @type {{ seen: number[], at: number[] }} */
-const flash = { seen: [], at: [] };          // the budget's steals per track as last seen, and when each was last flashed
-const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-V.budget = () => {
-  const st = M.status || /** @type {Partial<EngineStatus>} */ ({}), t = now();
-  if (M.call && !mem.busy && t - mem.at > 1000) {
-    mem.busy = true; mem.at = t;
-    Promise.resolve(M.call('budget')).then(r => { if (r && typeof r === 'object') mem.r = r; }).catch(() => {}).then(() => { mem.busy = false; });
-  }
-  const ex = !!(M.song && M.song.machine && M.song.machine.expanded), r = mem.r && !!mem.r.expanded === ex ? mem.r : /** @type {Partial<EngineBudget>} */ ({}); // (a tally of the other machine: not yet)
-  // a steal since the last look: that track flashes
-  (st.stolen || []).forEach((n, i) => { if (flash.seen[i] != null && n > flash.seen[i]) flash.at[i] = t; flash.seen[i] = n; });
-  // (the status's pool lags a card's change by a block or so: when it is the other machine's, the song's machine says)
-  const stPool = st.slotsMax && (st.slotsMax > B.pool) === ex ? st.slotsMax : 0;
-  return { slots: (st.slots || 0) | 0, pool: stPool || r.pool || (ex ? B.poolExpanded : B.pool), expanded: ex,
-    rom: r.rom || B.rom, romUsed: r.romUsed || 0, ram: r.ram || (ex ? B.ramExpanded : B.ram), ramUsed: r.ramUsed || 0, disk: r.disk || 0, diskUsed: r.diskUsed || 0 };
-};
-// the tally as the engine last gave it, whole (the MEMORY page: items, cards, the period machine); V.budgetAsk: ask now
-/** @returns {Partial<EngineBudget>} */
-V.budgetRaw = () => { V.budget(); return mem.r || {}; };
-if (window.S88Web) window.S88Web.budgetRaw = V.budgetRaw; // (the web engine asks it, SMART MIX off the audio thread)
-V.budgetAsk = () => { mem.at = 0; };
-// the track had a note taken by the budget in the last 300 ms
-V.stealFlash = (/** @type {number} */ t) => now() - (flash.at[t] || -1e9) < 300;
-const MB = (/** @type {number} */ b) => (b / 1048576).toFixed(b < 10485760 ? 1 : 0);
+const { MB } = /** @type {any} */ (window.S88App).budgetParts; // (os/app/budget.js)
+ // the engine's tally, asked for once a second at most
+          // the budget's steals per track as last seen, and when each was last flashed
+ // (the web engine asks it, SMART MIX off the audio thread)
 // three thin bars (four with the disk): the slots, the ROM, the RAM; red when the slots run out
 /** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {{ tell?: boolean }} [o] */
 V.budgetGauge = (id, x, y, w, h, o = {}) => {
@@ -56,16 +32,4 @@ V.budgetGauge = (id, x, y, w, h, o = {}) => {
   if (o.tell) K.region(x, y, w, h, { id, tip });
   else K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'go.memory', tip, click: () => C.exec('go.memory') }); // (the MEMORY page: what is where)
 };
-// what a note of a patch takes, said
-V.patchCost = (/** @type {Partial<Patch> | null | undefined} */ p) => M.patchCost ? M.patchCost(p) : 0;
-C.defs('global', [
-  // the card is the song's machine (song.machine.expanded): a song made with it plays with it anywhere; one undo step
-  { id: 'machine.expanded', args: {}, label: 'EXPANDED', noIcon: 'a card: its label', on: c => !!(c.s.machine && c.s.machine.expanded),
-    tip: c => (c.s.machine && c.s.machine.expanded) ? 'EXPANDED is in: twice the slots, 8 MB of RAM and a disk' : 'The EXPANDED card: twice the slots, 8 MB of RAM and a disk',
-    gen: () => ({}), run: c => {
-      const on = !(c.s.machine && c.s.machine.expanded); mem.at = 0;
-      Host.say(on ? 'EXPANDED: ' + B.poolExpanded + ' slots, ' + MB(B.ramExpanded) + ' MB RAM' : 'PERIOD: ' + B.pool + ' slots, ' + MB(B.ram) + ' MB RAM');
-      return [window.S88Ops.set(['machine'], Object.assign({}, c.s.machine || {}, { expanded: on ? 1 : 0 }))];
-    } },
-]);
 })();

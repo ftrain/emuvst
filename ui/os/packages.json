@@ -148,7 +148,9 @@
     "words.js",
     "video.js",
     "vid.js",
-    "blocks.js"
+    "blocks.js",
+    "budget.js",
+    "cube.js"
    ]
   },
   {
@@ -222,7 +224,6 @@
     "pages/v-sample.js",
     "pages/v-audio.js",
     "pages/v-memory.js",
-    "cube.js",
     "pages/v-voice.js",
     "pages/v-desk.js",
     "pages/v-mix.js",
