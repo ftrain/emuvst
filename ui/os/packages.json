@@ -127,6 +127,7 @@
     "core"
    ],
    "files": [
+    "common.js",
     "song.js",
     "chords.js",
     "mod.js",

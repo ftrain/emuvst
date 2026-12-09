@@ -23,6 +23,7 @@ const C = window.S88C = /** @type {S88CApi} */ ({});
 window.S88App = window.S88App || {};
 const A = window.S88App;
 // ---- what is in front (the screen's state, the song): every surface's, and the commands'
+A.clone = (/** @type {any} */ o) => JSON.parse(JSON.stringify(o));
 A.tr = () => M.song.tracks[Math.min(U.track, M.song.tracks.length - 1)];
 /** the sound in front: the track's patch, or on DRUMS the pad's */
 A.patch = () => { const t = A.tr(); return t.mode === 3 && t.kit ? t.kit[U.pad] || t.kit[0] : t.patch; };
