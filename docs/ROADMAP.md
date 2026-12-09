@@ -558,6 +558,8 @@ Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's comma
 - Done: the design reviewed with Paul **(Paul)**; a first surface that makes a pattern and a song by keyboard alone.
 - *Design written (2026-12-08): docs/ACCESSIBLE.md, for Paul's review, with four questions at its end. Nothing built
   until he has read it.*
+- *Decided (Paul, 2026-12-08): its own surface; the browser first, the plugin after; planned, not built yet. The plan
+  is in docs/ACCESSIBLE.md ("The plan, browser first"). Still open: sound on focus by default, and a musician to show.*
 
 ### LO-RES touch routes (2026-12-08)
 

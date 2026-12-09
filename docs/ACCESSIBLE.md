@@ -127,10 +127,40 @@ They can be turned off in SETUP. They are the machine's own (a few notes from th
 
 Then MIX, SOUND and the rest, page by page, each with its walk.
 
-## Questions for Paul
+## Decided (Paul, 2026-12-08)
 
-1. Its own surface (as here), or HI-RES and LO-RES each made to read aloud? A canvas surface would need a hidden
-   DOM mirror kept in step with every frame, so its own surface is proposed.
-2. Sound on focus: on by default?
-3. Is there a blind musician we could show it to early?
-4. The plugin first (a DAW's own keys collide with ours: Space, arrows) or the browser first?
+Paul: "Own screen but don't build yet just plan browser first."
+
+- **Its own surface**, as designed here. HI-RES and LO-RES are not made to read aloud.
+- **The browser first.** The plugin comes after, once the browser surface is walked and used by hand.
+- **Planned, not built.** It stays at the very end of the roadmap (step 9) with LO-RES and the skins.
+
+## The plan, browser first
+
+The browser build is the same files as the web app (`ui/`), so nothing waits on the plugin's web view.
+
+1. **The frame.** `ui/os/a11y/` beside `ui/os/lores/`: the tree, the keys, W, the transport, the two live regions,
+   the palette. Chosen by `?a11y=1` and in SETUP, kept in `localStorage`. The canvas is not drawn while it is up (the
+   engine and the kernel run as they do).
+2. **NOTES**: a pattern by keyboard alone, heard on focus, read back as a phrase and as text.
+3. **ARRANGE**: a song of sections made from those patterns.
+4. **Its tests**: a walk by keyboard (every command LO-RES reaches), the tree's lint, axe-core at WCAG 2.2 AA with
+   AAA contrast. Run in the quick suite as LO-RES's walk is.
+5. **MIX, SOUND**, then MORE's cards, page by page, each with its walk.
+6. **By hand**: VoiceOver in Safari on a Mac and an iPhone, NVDA in Firefox and Chrome on Windows.
+
+Browser specifics:
+- The browser leaves Space, the arrows and Escape to the page, so the key table holds as written. Browser keys that
+  must not be taken: Cmd/Ctrl-L, -T, -W, -R and Tab's own order.
+- Audio starts only after a key or a click (the autoplay rule): the first key on the surface starts the engine and
+  says so.
+- Safari, Chrome and Firefox each in the walk, since their screen readers read ARIA differently.
+
+The plugin afterwards: a DAW owns Space and the arrows, so in the plugin the surface takes keys only while it has
+focus, says so when it takes and loses it, and offers the transport on a key the host leaves alone (to be chosen with
+each host tried: Logic, Live, Reaper).
+
+## Still open
+
+1. Sound on focus: on by default? (Proposed: on.)
+2. Is there a blind musician we could show it to early?
