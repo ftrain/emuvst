@@ -280,6 +280,8 @@ Things already known to look at:
 - *Made (2026-12-09, Paul: "Make it honest"; bf48f47, spec 22.10): the slot model (ENGINE-REVIEW change 10). A voice
   pays for its filter, drive and DAC grit, DRUM costs 6, RIVER needs the EXPANDED card, and MEMORY's CPU and SYSTEM
   views read the engine's own timing (spec 22.9). Left of 7: the cheap savings (change 7, in part).*
+- **SIMD across unison for MONO and LEGATO tracks** (ENGINE-REVIEW change 10's second half): Paul, 2026-12-09, "Simd is
+  fine". Measured first; the goldens re-blessed once if it moves them. Next after SMART MIX the old way.
 
 ## 8. Many frontends on one engine; languages; right to left (parked, Paul 2026-12-09)
 
@@ -325,7 +327,9 @@ Things already known to look at:
 
 ## 12. Open source, and the new stellate.app (deferred, Paul 2026-12-09)
 
-Paul: "Defer open source and plugins." Kept as written, after everything else that is not parked.
+Paul: "Defer open source and plugins." Kept as written, after everything else that is not parked. Later the same day,
+to the outward steps (the C64 plugin's own repository, tagged releases, the site): "Yes on 12". Approved for when 12's
+turn comes; still deferred in the order.
 
 - **Decided (Paul):** STELLATE 88 becomes a branch of the existing Stellate project on GitHub, and releases are tagged
   from now on (v0.x while it moves fast).
