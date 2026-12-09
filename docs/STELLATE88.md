@@ -6025,3 +6025,54 @@ CUBE (`C`); LO-RES's CHOIR view the same.
 Measured (`tests/s88voice.cpp`): as loud as a saw within 2 dB (one and four singers), and within 2.2 dB across E2..E5
 and the vowels; EE against OO 13 dB more 1.8-3.2 kHz; EFFORT 100 against 0 12 dB brighter, velocity 127 against 30
 4 dB; an S as KLATT's within 1 dB; without the cube, KLATT exactly.
+
+## 48. One core, many surfaces: the machine's OS as a library (2026-12-09, roadmap 8)
+
+Paul: "Key operating functions ala the OS should be abstracted. A mobile app in Swift using native widgets should be
+able to use the same interfaces as the accessible version for the blind or the web wasm retro version. So a kind of
+toolkit or library modular system."
+
+**The layers.** Each is reached only through the one below's interface, so a surface (HI-RES, LO-RES, the accessible
+one, a phone's native app) is a folder that reads the model and runs commands, and nothing else:
+
+| layer | what it is | its interface |
+|---|---|---|
+| the engine | the sound (C++: the plugin, or WebAssembly) | `window.S88`, `ui/bridge.js` (one command function, `s88`) |
+| the VSE-88 | the video chip (C++, its own WebAssembly) | `window.S88Vse`, `ui/os/vse.js` (43.17) |
+| the core | the song's kernel (`os/doc`), the commands (`os/commands.js`), the screen's state (`os/state.js`), the pages' logic (`os/app/*.js`, `window.S88App`) | `C.describe`, `C.act`, `C.all`, the song (`M.song`), undo (`edit.undo`) |
+| the host | what the core asks of the surface that shows it | `window.S88Host`, `ui/os/host.js` |
+| a surface | draws and takes input: HI-RES (`os/views`), LO-RES (`os/lores`), and the ones to come | puts in a host (`S88Host.use`) |
+
+**The core runs alone.** `tests/core.test.mjs` loads it in a fresh JavaScript context with no toolkit, no canvas, no
+DOM and no page (the list it loads is the core's, in `index.html`'s order) and works pages by name: as a phone's app
+would, embedding the same JS in JavaScriptCore, or the accessible surface in the browser. `tools/check.sh` runs it in
+both checks. It also fails if a core file names the toolkit (`S88K`), the drawing (`S88G`), the screen (`S88V`) or the
+DOM.
+
+**The host** (`S88Host`): `say` (a message: the toast, a live region, a banner), `now`, `confirm` and `prompt` (ask,
+and the answer comes back to the command), `frame` (what may be kept for one redraw), `gesture` (a drag's edits undo as
+one). The kit puts in HI-RES's and LO-RES's; until a surface does, the headless host keeps what was said and answers no.
+The command registry and every command now say and ask through it, never the kit (201 places); `Host.clamp` replaces
+the kit's.
+
+**A control as data** (`C.describe(id, args)`): `kind` (action, toggle, number, choice, text, ask), `label`, `short`,
+`icon`, `tip`, `keys`, the value now and how it reads (`text`), its range or choices (`opts`), `enabled` and `why`
+not, in words. `C.act(id, args, value)` works it (a choice by its place in the list). A surface needs only these two to
+show and work any command: a UIButton, a slider, a picker, an HTML button with its label read aloud. A command with a
+value of its own (not a place in the song) declares `get` and `opts` (items `{label, value}` where the value is not the
+place) or `range`, so the description is complete and no surface repeats it: CHORDS' editor on HI-RES now binds to
+them (`C.bind`), and LO-RES's own copies of three of them (`LO.opts`, `LO.gets`) are gone.
+
+**The pages' logic** moves out of the drawing files into `os/app/<page>.js`, with its commands. `window.S88App` (A)
+holds what pages share; the screen's `V` reads through to it (`Object.create`), so the drawing code is unchanged.
+Done: the song's own values and undo/redo (`app/song.js`, from `main.js` and `screen.js`), CHORDS (`app/chords.js`,
+from `views/v-chords.js`). MOD's `destFor` is A's (C.bind asks it); it moves with MOD.
+
+**What is left** (the measure, 2026-12-09): 37 of the 676 commands are in the core; the rest are still in the files that
+draw their pages (`views/v-*.js`, `lores/lo-*.js`, `main.js`). LO-RES keeps 72 copies of commands' choices and values
+(`LO.opts`, `LO.gets`) that belong to the commands. The file pickers and downloads (`os/lib.js`'s fallbacks) are the
+DOM's and become the host's (`openFile`, `saveFile`). The transport commands call the screen (`V.transport`). Each page
+in turn: its logic and commands into `os/app`, its `get`/`opts`/`range` declared, its LO-RES copies gone, and the
+headless test working it by name. Then a page's layout as data (sections of `{cmd, args}`, as LO-RES's rows already
+are), so a surface with native widgets lays out the same page without drawing code of its own.
+

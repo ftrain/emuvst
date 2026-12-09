@@ -3,7 +3,7 @@
 /** what a command sees (C.ctx): the song, the track and pattern in front, and the modules */
 interface CommandCtx {
   s: Song; t: number; tr: Track; p: number; pat: Pattern;
-  U: any; M: any; V: any; K: any; O: S88OpsApi; E: S88EditsApi;
+  U: any; M: any; Host: S88HostApi; O: S88OpsApi; E: S88EditsApi;
   drum: boolean; mono: boolean;
 }
 /** a command's arguments: what a widget passes it (value: a control's new value, or a prompt's answer) */
@@ -28,6 +28,9 @@ interface CommandSpec {
   whyNot?: Lazy<string>;
   on?(ctx: CommandCtx, args: CommandArgs): any;
   get?(ctx: CommandCtx, args: CommandArgs): any;
+  /** a command with a get of its own: its choices (an item {label, value} where the value is not its place) or its range */
+  opts?(ctx: CommandCtx, args: CommandArgs): any[];
+  range?: { min?: number; max?: number; step?: number; def?: any };
   run?(ctx: CommandCtx, args: CommandArgs): CommandResult;
   value?: {
     path(ctx: CommandCtx, args: CommandArgs): Path;
@@ -80,6 +83,8 @@ interface S88CApi {
   bind(id: string, args?: CommandArgs, extra?: Record<string, any>): Record<string, any>;
   buttonOpts(id: string, args?: CommandArgs): Record<string, any>;
   itemOpts(id: string, args?: CommandArgs): Record<string, any>;
+  describe(id: string, args?: CommandArgs): ControlDesc;
+  act(id: string, args?: CommandArgs, value?: any): any;
   keyOf(e: KeyboardEvent | { key?: string; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean }): string;
   forKey(key: string, page?: string): CommandSpec | null;
   key(e: KeyboardEvent): boolean;
@@ -95,9 +100,27 @@ interface S88CApi {
   lint(): string[];
 }
 
+/** one control as data, for any surface (C.describe) */
+interface ControlDesc {
+  id: string; args: CommandArgs; kind: 'action' | 'toggle' | 'number' | 'choice' | 'text' | 'ask';
+  label: string; short?: string; icon?: string; tip: string; keys: string[]; page: string;
+  value?: any; text?: string; on?: boolean; min?: number; max?: number; step?: number; def?: any; opts?: string[];
+  enabled: boolean; why?: string;
+}
 declare var S88C: S88CApi;
+/** what the core asks of the surface that shows it (ui/os/host.js) */
+interface S88HostApi {
+  say(text: string): void; now(): number;
+  confirm(q: { title: string; text: string; ok?: string }, yes: () => void): void;
+  prompt(q: { title: string; text: string; value: string; max?: number; upper?: boolean }, answer: (v: string) => void): void;
+  frame(): any; gesture(): string | null;
+  use(impl: Partial<S88HostApi>): void; headless(): void; nextFrame(): void; said: string[];
+  clamp(v: number, a: number, b: number): number;
+}
+declare var S88Host: S88HostApi;
 // the screen's modules not yet typed
 declare var S88K: any;
 declare var S88V: any;
+declare var S88App: any;
 declare var S88State: any;
 declare var S88Transport: any;

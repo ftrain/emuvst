@@ -4,9 +4,10 @@
 // Every action is a command; every edit is ops on the selected track's sound (on a drum track, the selected pad's).
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits;
 const OPN = ['A', 'B', 'C', 'D'];
-const clamp = K.clamp, rnd = (r, n) => Math.floor(r() * n);
+const clamp = Host.clamp, rnd = (r, n) => Math.floor(r() * n);
 V.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tip: 'The track\'s sound: algorithm, operators, filter', draw });
 
 // ======================================================================= pop-overs (shared with TABLE), open in the store
@@ -122,7 +123,7 @@ C.defs('sound', [
   { id: 'menu.soundPreset', args: { open: 'fn?' }, label: 'PRESETS', short: 'PRESET', icon: 'star', tip: c => c.drum ? 'Load a drum kit' : 'Load a preset sound', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'menu.padSound', args: { open: 'fn?' }, label: 'PAD SOUND', short: 'PAD SOUND', icon: 'oDRUM', requires: ['drum'], tip: () => 'Load a drum sound into pad ' + (U.pad + 1), gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'sound.init', args: {}, label: 'INIT', short: 'INIT', icon: 'init', tip: c => c.drum ? 'Reset this pad to a plain saw' : 'Reset to a plain saw', gen: () => ({}),
-    run: c => { const p = D.initPatch(); if (c.drum) p.note = (patchOf(c) || {}).note || 36 + U.pad; K.say('Init ' + (c.drum ? 'pad ' + (U.pad + 1) : c.tr.name)); return [O.set(PP(c), p)]; } },
+    run: c => { const p = D.initPatch(); if (c.drum) p.note = (patchOf(c) || {}).note || 36 + U.pad; Host.say('Init ' + (c.drum ? 'pad ' + (U.pad + 1) : c.tr.name)); return [O.set(PP(c), p)]; } },
   // track sounds (section 22; the song's `programs`): the track's other sounds, for a section to switch to
   { id: 'menu.programs', args: { open: 'fn?' }, label: 'TRACK SOUNDS', icon: 'pSound', tip: 'Other sounds this track can switch to where a section starts', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'program.keep', args: {}, label: 'ADD A TRACK SOUND', icon: 'plus', when: c => !!c.tr && ((c.tr.programs || []).length < (M.MAX_PROGRAMS || 15)), tip: 'Add a copy of this sound to the track, then change it: a section can switch back',
@@ -134,10 +135,10 @@ C.defs('sound', [
     tip: 'Remove this track sound. The sections that chose it keep the sound before',
     gen: (c, r) => (c.tr.programs || []).length ? { p: 1 + rnd(r, c.tr.programs.length) } : null, run: (c, a) => E.removeProgram(c.s, c.t, a.p) },
   { id: 'sound.keep', args: {}, label: 'SAVE', short: 'SAVE', icon: 'save', tip: 'Save this sound to the library as a user preset', prompt: { title: 'SAVE AS A USER PRESET', text: 'A name for the user preset:', value: c => patchOf(c).name, max: 14 }, gen: (c, r) => ({ value: 'MINE ' + rnd(r, 99) }),
-    run: (c, a) => L.saveUser('patches', a.value, { name: a.value, cat: c.drum ? 'DRUM' : 'USER', patch: V.clone(Object.assign({}, patchOf(c), { name: a.value })) }).then(() => { K.say('Saved ' + a.value + ' as a user preset'); return null; }) },
+    run: (c, a) => L.saveUser('patches', a.value, { name: a.value, cat: c.drum ? 'DRUM' : 'USER', patch: V.clone(Object.assign({}, patchOf(c), { name: a.value })) }).then(() => { Host.say('Saved ' + a.value + ' as a user preset'); return null; }) },
   { id: 'track.mode', args: { v: 'int' }, label: 'TRACK KIND', noIcon: 'its label', short: (c, a) => ['POLY', 'MONO', 'DRUMS', 'AUDIO'][a.v], icon: (c, a) => ['mPOLY', 'mMONO', 'mDRUMS', 'mAUDIO'][a.v], on: (c, a) => c.tr.mode === [0, 1, 3, 4][a.v] || (a.v === 1 && c.tr.mode === 2),
     tip: (c, a) => ['Poly: up to eight voices', 'Mono: one note at a time, with glide', 'Drums: eight pads, each with its own sound', 'Audio: clips of recorded audio on the bars'][a.v], gen: (c, r) => ({ v: rnd(r, 4) }),
-    run: (c, a) => { const m = /** @type {any[]} */ ([0, 1, 3, 4])[a.v], T = ['tracks', c.t], ops = []; if (c.tr.mode === m) return []; if (m === 4 && !Array.isArray(c.tr.clips)) ops.push(O.set(T.concat('clips'), [])); if (m === 3 && !c.tr.kit) ops.push(O.set(T.concat('kit'), V.INIT.kit())); if (m !== 3 && !c.tr.patch) ops.push(O.set(T.concat('patch'), D.initPatch())); /* (a drum track has no patch of its own) */ ops.push(O.set(T.concat('mode'), m)); if (m === 3) ops.push(O.set(T.concat('follow'), 'OFF')); else if ((c.tr.follow || 'OFF') === 'OFF' && c.tr.mode === 3) ops.push(O.set(T.concat('follow'), 'DEGREE')); U.pad = 0; K.say(c.tr.name + ' is now ' + D.MODE_NAME(m)); return ops; } },
+    run: (c, a) => { const m = /** @type {any[]} */ ([0, 1, 3, 4])[a.v], T = ['tracks', c.t], ops = []; if (c.tr.mode === m) return []; if (m === 4 && !Array.isArray(c.tr.clips)) ops.push(O.set(T.concat('clips'), [])); if (m === 3 && !c.tr.kit) ops.push(O.set(T.concat('kit'), V.INIT.kit())); if (m !== 3 && !c.tr.patch) ops.push(O.set(T.concat('patch'), D.initPatch())); /* (a drum track has no patch of its own) */ ops.push(O.set(T.concat('mode'), m)); if (m === 3) ops.push(O.set(T.concat('follow'), 'OFF')); else if ((c.tr.follow || 'OFF') === 'OFF' && c.tr.mode === 3) ops.push(O.set(T.concat('follow'), 'DEGREE')); U.pad = 0; Host.say(c.tr.name + ' is now ' + D.MODE_NAME(m)); return ops; } },
   { id: 'sound.pad', args: { pad: 'int' }, label: 'A PAD', icon: 'mDRUMS', when: (c, a) => c.drum && a.pad >= 0 && a.pad < 8, tip: (c, a) => 'Edit pad ' + (a.pad + 1) + ', ' + (((c.tr.kit || [])[a.pad]) || {}).name + ', MIDI note ' + (36 + a.pad), gen: (c, r) => ({ pad: rnd(r, 8) }),
     run: (c, a) => { U.pad = a.pad; M.liveNoteOn(c.t, 36 + a.pad, 110); setTimeout(() => M.liveNoteOff(c.t, 36 + a.pad), 150); } },
   { id: 'pop.open', args: { id: 'str' }, label: 'OPEN', icon: 'more16', tip: 'Open', gen: (c, r) => ({ id: ['kind0', 'kind1', 'kind2', 'kind3'][rnd(r, 4)] }), run: (c, a) => { V.popToggle(a.id); } },
@@ -154,7 +155,7 @@ C.defs('sound', [
     gen: (c, r) => ({ k: rnd(r, 4), tab: r() < 0.5 ? 'SOUND' : 'MANGLE' }), run: (c, a) => { U.op = a.k; U.opTab = Object.assign({}, U.opTab, { [a.k]: a.tab }); } },
   { id: 'op.select', args: { k: 'int' }, label: 'AN OPERATOR', icon: 'pSound', tip: (c, a) => 'Select operator ' + OPN[a.k], gen: kArgs, run: (c, a) => { U.op = a.k; } },
   { id: 'op.init', args: { k: 'int' }, label: 'INIT THE OPERATOR', icon: 'init', when: (c, a) => !!opOf(c, a.k), tip: 'Reset this operator, keeping its kind', gen: kArgs, run: (c, a) => { const o = withKind(D.initOp(), opOf(c, a.k).type || 'OFF'), mg = opOf(c, a.k).mangles; if (Array.isArray(mg) && o.type !== 'OFF') o.mangles = O.clone(mg); /* (its MANGLE tab is not its sound) */ return [O.set(PP(c).concat('ops', a.k), o)]; } },
-  { id: 'op.copy', args: { k: 'int' }, label: 'COPY TO THE NEXT', icon: 'dup', when: (c, a) => !!opOf(c, a.k), tip: 'Copy this operator to the next one', gen: kArgs, run: (c, a) => { K.say('Copied ' + OPN[a.k] + ' to ' + OPN[(a.k + 1) % 4]); return [O.set(PP(c).concat('ops', (a.k + 1) % 4), O.clone(opOf(c, a.k)))]; } },
+  { id: 'op.copy', args: { k: 'int' }, label: 'COPY TO THE NEXT', icon: 'dup', when: (c, a) => !!opOf(c, a.k), tip: 'Copy this operator to the next one', gen: kArgs, run: (c, a) => { Host.say('Copied ' + OPN[a.k] + ' to ' + OPN[(a.k + 1) % 4]); return [O.set(PP(c).concat('ops', (a.k + 1) % 4), O.clone(opOf(c, a.k)))]; } },
   { id: 'op.value', args: { k: 'int', key: 'str' }, label: 'AN OPERATOR SETTING', noIcon: 'a field', when: (c, a) => !!opOf(c, a.k) && !!OPF[a.key], tip: (c, a) => f(OPF, a.key)[5],
     value: { path: (c, a) => PP(c).concat('ops', a.k, a.key), min: (c, a) => f(OPF, a.key)[1], max: (c, a) => f(OPF, a.key)[2], def: (c, a) => f(OPF, a.key)[3] },
     gen: (c, r) => { const keys = Object.keys(OPF), key = keys[rnd(r, keys.length)], [, lo, hi] = OPF[key]; return { k: rnd(r, 4), key, value: lo + rnd(r, hi - lo + 1) }; } },
@@ -190,7 +191,7 @@ C.defs('sound', [
   { id: 'track.tuning', args: { value: 'int' }, label: 'THE TRACK\'S TUNING', short: 'TUNING', noIcon: 'a choice', requires: ['track', '!drum'], tip: c => 'This track\'s tuning. SONG is the song\'s, now ' + ((c.s.tuning || {}).name || 'EQUAL'),
     get: c => c.tr.tuning ? V.tuningAt(c.tr.tuning) : 0, gen: (c, r) => ({ value: rnd(r, D.TUNINGS.length) }), // (0 SONG, then the built-ins after EQUAL, then an imported one)
     run: (c, a) => { if (a.value >= D.TUNINGS.length) return []; const t = a.value === 0 ? null : JSON.parse(JSON.stringify(D.TUNINGS[a.value].t));
-      K.say(c.tr.name + (t ? ' is in ' + t.name : ' follows the song\'s tuning')); return [O.set(['tracks', c.t, 'tuning'], t)]; } },
+      Host.say(c.tr.name + (t ? ' is in ' + t.name : ' follows the song\'s tuning')); return [O.set(['tracks', c.t, 'tuning'], t)]; } },
   { id: 'patch.value', args: { key: 'str' }, label: 'A VOICE SETTING', noIcon: 'a field', when: (c, a) => !!PF[a.key], tip: (c, a) => f(PF, a.key)[5],
     value: { path: (c, a) => PP(c).concat(a.key), min: (c, a) => f(PF, a.key)[1], max: (c, a) => f(PF, a.key)[2], def: (c, a) => f(PF, a.key)[3] },
     gen: (c, r) => { const keys = Object.keys(PF), key = keys[rnd(r, keys.length)], [, lo, hi] = PF[key]; return { key, value: lo + rnd(r, Math.min(1000, hi - lo + 1)) }; } },

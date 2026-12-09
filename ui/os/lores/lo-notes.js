@@ -7,8 +7,9 @@
 // their settings.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
-const clamp = K.clamp, rnd = (r, n) => Math.floor(r() * n);
+const clamp = Host.clamp, rnd = (r, n) => Math.floor(r() * n);
 const ZOOM = [[10, 10], [16, 14], [24, 22]]; // a cell: [step width, row height]
 const LENS = [1, 2, 4, 8];
 // the piano roll has no scroll bar (the scroll lint, tests/ui/scroll.js, is told why): it is panned directly, the keys

@@ -4,8 +4,9 @@
 // (by transients, the grid or equal parts: section 31), its slices TO KEYS or TO PADS. TAPE: the last thirty seconds of the mix, a finger drags across it to keep a piece; RESAMPLE, IMPORT.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
-const clamp = K.clamp;
+const clamp = Host.clamp;
 const groups = () => D.sampleGroups();
 const listNow = () => { const q = (U.sample.q || '').toUpperCase().trim(); return q ? groups().filter(g => g.group.toUpperCase().includes(q) || g.cat.includes(q)) : groups().filter(g => g.cat === U.sample.cat); };
 const target = () => V.drum() ? 'PAD ' + (U.pad + 1) : 'OPERATOR ' + 'ABCD'[U.op];

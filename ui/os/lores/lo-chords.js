@@ -4,8 +4,9 @@
 // inversion, bass, length in beats; what usually comes next; add, duplicate, delete, move it earlier or later.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, E = window.S88Edits, H = window.S88Chords, LO = V.lo;
-const clamp = K.clamp;
+const clamp = Host.clamp;
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
 const fill = (row, n) => row.concat(Array(Math.max(0, n - row.length)).fill(null).map(() => ({ draw() {} })));
 LO.opts['chords.pick'] = () => M.song.progs.map(p => p.name);
@@ -33,12 +34,6 @@ LO.SHEETS.progScenes = sh => { const s = M.song, pr = s.progs[sh.p]; return { ti
 
 // the picks of the chord opened: each command takes {p, i, value}
 const cur = () => { const s = M.song, pr = s.progs[U.chords.p]; return pr && pr.chords[U.chords.sel]; };
-LO.opts['chord.deg'] = () => H.DEGREES.concat(['ROOT']);
-LO.gets['chord.deg'] = () => { const ch = cur(); return !ch ? 0 : ch.root ? 7 : Math.max(0, H.DEGREES.indexOf(String(ch.deg || 'I').replace(/^[b#]/, ''))); };
-LO.opts['chord.root'] = () => H.ROOTS.slice();
-LO.gets['chord.root'] = () => { const ch = cur(); return ch ? Math.max(0, H.ROOTS.indexOf(String(ch.root || H.ROOTS[H.rootPc ? H.rootPc(ch, M.song) : 0]).toUpperCase())) : 0; };
-LO.opts['chord.q'] = () => H.QUALS.slice();
-LO.gets['chord.q'] = () => { const ch = cur(); return ch ? Math.max(0, H.QUALS.indexOf(ch.q)) : 0; };
 LO.opts['chord.inv'] = () => ['ROOT POSITION', 'FIRST', 'SECOND', 'THIRD'];
 LO.gets['chord.inv'] = () => { const ch = cur(); return ch ? ch.inv | 0 : 0; };
 LO.opts['chord.bass'] = () => H.ROOTS.slice();

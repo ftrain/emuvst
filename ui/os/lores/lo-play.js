@@ -6,8 +6,9 @@
 // clear, the master's bars. Defines V.lo's track header (MIX and NOTES have it too) and its PERFORM bar.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
-const clamp = K.clamp;
+const clamp = Host.clamp;
 
 // the track header: [<] the track (a tap lists the tracks; a swipe goes to the next) [M] [S] [>]. o.title: in place of
 // the track (MIX's master); o.extra: buttons of the page's own after the card ([{id, w, o}]: LO.btn's)

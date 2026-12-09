@@ -16,9 +16,11 @@
 // too: each page's file registers its own with C.defs. Defines window.S88C.
 (function () {
 'use strict';
-const M = window.S88, K = window.S88K, O = window.S88Ops, S = window.S88Schema, Doc = window.S88Doc, E = window.S88Edits;
+const M = window.S88, Host = window.S88Host, O = window.S88Ops, S = window.S88Schema, Doc = window.S88Doc, E = window.S88Edits;
 const U = window.S88State.U;
 const C = window.S88C = /** @type {S88CApi} */ ({});
+// the machine's logic the pages share, the core's (os/app/*.js): no drawing in it. The screen's V reads through to it
+window.S88App = window.S88App || {};
 /** @type {Map<string, CommandSpec>} */
 const reg = new Map();
 C.reached = new Map(); // id -> times run (the fuzz walk's coverage)
@@ -36,7 +38,7 @@ C.defs = (scope, list) => list.forEach(s => C.def(Object.assign({ scope }, s)));
 // what a command sees
 C.ctx = () => {
   const s = M.song, t = Math.min(U.track, s.tracks.length - 1), tr = s.tracks[t], p = Math.min(tr.cur, tr.patterns.length - 1);
-  return { s, t, tr, p, pat: tr.patterns[p], U, M, V: window.S88V, K, O, E, drum: tr.mode === 3, mono: tr.mode === 1 || tr.mode === 2 };
+  return { s, t, tr, p, pat: tr.patterns[p], U, M, Host, O, E, drum: tr.mode === 3, mono: tr.mode === 1 || tr.mode === 2 };
 };
 /** @type {(f: any, ctx: CommandCtx, args: CommandArgs | undefined, d?: any) => any} */
 const call = (f, ctx, args, d) => typeof f === 'function' ? f(ctx, args || {}) : f === undefined ? d : f;
@@ -53,7 +55,7 @@ const canCache = new Map();
 const argKey = a => { if (!a) return ''; let s = ''; for (const k in a) { const v = a[k]; if (typeof v !== 'function') s += k + '=' + (v && typeof v === 'object' ? JSON.stringify(v) : v) + ';'; } return s; };
 C.can = (id, args) => {
   const c = reg.get(id); if (!c) return false; if (!c.when) return true;
-  if (canHits !== K.hits) { canCache.clear(); canHits = K.hits; }
+  { const f = Host.frame(); if (canHits !== f) { canCache.clear(); canHits = f; } }
   const key = id + '|' + argKey(args); let v = canCache.get(key);
   if (v === undefined) { v = C.when(id, args); canCache.set(key, v); }
   return v;
@@ -163,13 +165,13 @@ C.exec = (id, args = {}, o = {}) => {
   const c = reg.get(id); if (!c) throw new Error('no command ' + id);
   { const bad = C.checkArgs(id, args); if (bad.length) { C.argErrors.push(...bad); if (typeof console !== 'undefined') console.error('command arguments: ' + bad.join('; ')); } }
   const ctx = C.ctx();
-  if (c.when && !c.when(ctx, args)) { const w = c.whyNot ? call(c.whyNot, ctx, args, '') : ''; if (w && window.S88K && window.S88K.say) window.S88K.say(w); return false; } // (whyNot: in plain words, why it cannot run now)
+  if (c.when && !c.when(ctx, args)) { const w = c.whyNot ? call(c.whyNot, ctx, args, '') : ''; if (w) Host.say(w); return false; } // (whyNot: in plain words, why it cannot run now)
   if (c.confirm && !o.confirmed) {
-    const q = c.confirm; K.confirm(call(q.title, ctx, args), call(q.text, ctx, args), q.ok || 'OK', () => C.exec(id, args, Object.assign({}, o, { confirmed: true })));
+    const q = c.confirm; Host.confirm({ title: call(q.title, ctx, args), text: call(q.text, ctx, args), ok: q.ok || 'OK' }, () => C.exec(id, args, Object.assign({}, o, { confirmed: true })));
     return 'asked';
   }
   if (c.prompt && args.value === undefined) {
-    const q = c.prompt; K.prompt(call(q.title, ctx, args), call(q.text, ctx, args), call(q.value, ctx, args, ''), (/** @type {string} */ v) => C.exec(id, Object.assign({}, args, { value: v }), o), { max: q.max || 20, upper: q.upper });
+    const q = c.prompt; Host.prompt({ title: call(q.title, ctx, args), text: call(q.text, ctx, args), value: call(q.value, ctx, args, ''), max: q.max || 20, upper: q.upper }, (/** @type {string} */ v) => C.exec(id, Object.assign({}, args, { value: v }), o));
     return 'asked';
   }
   C.reached.set(id, (C.reached.get(id) || 0) + 1);
@@ -177,7 +179,7 @@ C.exec = (id, args = {}, o = {}) => {
   /** @type {any} */
   const r = c.value ? C.setValue(c, ctx, args) : c.run ? c.run(ctx, args) : null;
   let label = id; try { label = (typeof c.label === 'string' ? c.label : call(c.label, ctx, args, '') || id).replace(/…$/, ''); } catch (e) { /* the id, then */ }
-  const merge = o.merge || (c.value && K.drag ? 'drag:' + K.drag.t0 + ':' + id : null);
+  const g = c.value ? Host.gesture() : null, merge = o.merge || (g ? g + ':' + id : null);
   if (Array.isArray(r)) { checkWrites(c, r); if (r.length) Doc.dispatch(r, { label, merge }); return true; }
   if (r && typeof r.then === 'function') return r.then((/** @type {any} */ x) => { checkWrites(c, x); if (Array.isArray(x) && x.length) Doc.dispatch(x, { label }); return x; });
   return r == null ? true : r;
@@ -209,15 +211,63 @@ C.bind = (id, args = {}, extra = {}) => {
   const cv = c.value, cget = c.get;
   /** @type {Partial<CommandRange>} */
   const r = cv ? C.range(id, args) : {};
-  const get = cv ? () => { const v = C.getValue(id, args); return cv.show ? cv.show(v) : v; } : cget ? () => cget(C.ctx(), args) : () => 0;
-  const V = window.S88V, dest = V && V.destFor ? V.destFor(id, args) : null; // (what a route or a lane can move: right-click it)
+  // (a command with a get and opts of its own: the control picks by place in the list, the command takes the item's value)
+  const copts = !cv && c.opts ? c.opts(C.ctx(), args) : null, valued = !!copts && copts.some((/** @type {any} */ o) => o && typeof o === 'object' && 'value' in o);
+  const get = cv ? () => { const v = C.getValue(id, args); return cv.show ? cv.show(v) : v; } : cget ? (valued ? () => C.describe(id, args).value : () => cget(C.ctx(), args)) : () => 0;
+  const A = window.S88App, dest = A && A.destFor ? A.destFor(id, args) : null; // (what a route or a lane can move: right-click it)
   // (a value control: can it run with the value it has now; one that takes a number from a list and has no get of its
   // own: the control asks, with the number it shows, K.pick)
   /** @type {boolean | undefined} */
   let disabled; if (c.when && (cv || cget)) { let cur; try { cur = cv ? C.getValue(id, args) : cget ? cget(C.ctx(), args) : undefined; } catch (e) { cur = undefined; } disabled = !C.can(id, cur === undefined ? args : Object.assign({}, args, { value: cur })); }
   return Object.assign({ cmd: id, args, dest, disabled, tip: C.tipOf(id, args), label: c.short != null ? c.short : undefined, get,
-    set: (/** @type {any} */ v) => C.exec(id, Object.assign({}, args, { value: cv && cv.unshow ? cv.unshow(v) : v })),
-    min: r.min, max: r.max, def: r.def, step: r.step, fmt: cv && cv.fmt, opts: cv && cv.choices ? cv.choices(C.ctx(), args) : undefined }, extra);
+    set: (/** @type {any} */ v) => valued ? C.act(id, args, v) : C.exec(id, Object.assign({}, args, { value: cv && cv.unshow ? cv.unshow(v) : v })),
+    min: r.min != null ? r.min : c.range && c.range.min, max: r.max != null ? r.max : c.range && c.range.max, def: r.def != null ? r.def : c.range && c.range.def, step: r.step != null && cv ? r.step : (c.range && c.range.step) || r.step,
+    fmt: cv && cv.fmt, opts: cv && cv.choices ? cv.choices(C.ctx(), args) : copts || undefined }, extra);
+};
+// ======================================================================= a control, for any surface (spec 48)
+// Everything a surface needs to show one command with its arguments, as data: no toolkit, no drawing. HI-RES and
+// LO-RES draw it on the canvas; the accessible surface makes a button, a slider or a list of it; a phone's native app
+// a UIButton, a UISlider or a picker. kind: 'action' (run it), 'toggle' (on: lit or not), 'number' (min..max by step),
+// 'choice' (opts, by index), 'text' (a line typed), 'ask' (it asks for its answer: a prompt). value is the value now and
+// shown the way it reads; enabled, and why not in words when not; needs, what it needs, in words.
+C.describe = (id, args = {}) => {
+  /** @type {any} */
+  const c = cmd(id), ctx = C.ctx(), cv = c.value;
+  const safe = (/** @type {() => any} */ f, /** @type {any} */ d) => { try { return f(); } catch (e) { return d; } };
+  /** @type {any} */
+  const d = { id, args, label: safe(() => call(c.label, ctx, args, ''), id), short: c.short != null ? safe(() => call(c.short, ctx, args), undefined) : undefined,
+    icon: safe(() => call(c.icon, ctx, args), undefined), tip: safe(() => C.tipOf(id, args), ''), keys: c.keys || [], page: c.scope };
+  if (cv) {
+    const r = C.range(id, args), v = safe(() => C.getValue(id, args), r.def), shown = cv.show ? cv.show(v) : v;
+    const opts = cv.choices ? safe(() => cv.choices(ctx, args), null) : r.opts;
+    const name = (/** @type {any} */ o) => o && typeof o === 'object' ? o.label : String(o);
+    Object.assign(d, { value: shown, def: r.def });
+    if (opts && opts.length) Object.assign(d, { kind: 'choice', opts: opts.map(name), text: name(opts[shown | 0]) || String(shown) });
+    else if (typeof shown === 'string') Object.assign(d, { kind: 'text', text: shown });
+    else Object.assign(d, { kind: 'number', min: r.min, max: r.max, step: r.step, text: cv.fmt ? safe(() => cv.fmt(shown), String(shown)) : String(shown) });
+  } else if (c.get && c.args && c.args.value) {
+    // a command with a get of its own: its choices (opts; an item {label, value} where the value is not its place) or
+    // its range (range: {min, max, step, def}); a choice's value is its place in opts, the way a surface lists them
+    const v = safe(() => c.get(ctx, args), ''), opts = c.opts ? safe(() => c.opts(ctx, args), null) : null;
+    if (opts && opts.length) {
+      const at = opts.findIndex((/** @type {any} */ o) => o && typeof o === 'object' && 'value' in o ? o.value === v : false), k = at >= 0 ? at : v | 0;
+      Object.assign(d, { kind: 'choice', value: k, opts: opts.map((/** @type {any} */ o) => o && typeof o === 'object' ? o.label : String(o)), text: (opts[k] && typeof opts[k] === 'object' ? opts[k].label : opts[k]) || String(v) });
+    } else Object.assign(d, { kind: /^str/.test(c.args.value) ? 'text' : 'number', value: v, text: String(v) }, c.range || {});
+  } else if (c.on) Object.assign(d, { kind: 'toggle', on: !!safe(() => c.on(ctx, args), false) });
+  else Object.assign(d, { kind: c.prompt ? 'ask' : 'action' });
+  const cur = d.value === undefined ? args : Object.assign({}, args, { value: d.value });
+  d.enabled = C.when(id, cur, ctx);
+  if (!d.enabled) d.why = C.whyNot(id, cur) || C.needsOf(id).join(', ');
+  return d;
+};
+// and to act on it: run it, with a value for a value control (what a surface's control gives back)
+C.act = (id, args = {}, value) => {
+  /** @type {any} */
+  const c = cmd(id); if (value === undefined) return C.exec(id, args);
+  let v = value;
+  if (c.value && c.value.unshow) v = c.value.unshow(v);
+  else if (!c.value && c.opts) { const o = c.opts(C.ctx(), args)[v | 0]; if (o && typeof o === 'object' && 'value' in o) v = o.value; } // (a choice: its place, to its value)
+  return C.exec(id, Object.assign({}, args, { value: v }));
 };
 C.buttonOpts = (id, args) => {
   const c = reg.get(id); if (!c) throw new Error('no command ' + id);

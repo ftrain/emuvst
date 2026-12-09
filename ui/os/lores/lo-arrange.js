@@ -7,8 +7,9 @@
 // as a tile, a tap launches it (the screen a set is played from), its own list of what else it can do.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, E = window.S88Edits, LO = V.lo;
-const clamp = K.clamp;
+const clamp = Host.clamp;
 C.defs('lores', [
   { id: 'lo.alone', args: {}, label: 'ALONE', noIcon: 'its label', on: () => !!U.lo.alone, tip: () => U.lo.alone ? 'Changes make a new scene for this section only' : 'Changes apply to the scene and its ghosts',
     gen: () => ({}), run: () => { U.lo.alone = U.lo.alone ? 0 : 1; } },

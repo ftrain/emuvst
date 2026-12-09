@@ -36,6 +36,12 @@ K.tapHook = null; // LO-RES's (ui/os/lores/lo-frame.js): (region, x, y, event) -
 K.onEdit = () => {}; // main sets this: called after any gesture (the kernel looks for edits made in place)
 K.now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 K.say = s => { K.toast = { text: s, t: K.now() }; };
+// the screen is the host (os/host.js): the core says and asks through it, never through the kit
+if (window.S88Host) window.S88Host.use({
+  say: s => K.say(s), now: () => K.now(), frame: () => K.hits, gesture: () => K.drag ? 'drag:' + K.drag.t0 : null,
+  confirm: (q, yes) => K.confirm(q.title, q.text, q.ok || 'OK', yes),
+  prompt: (q, answer) => K.prompt(q.title, q.text, q.value, answer, { max: q.max, upper: q.upper }),
+});
 const C = () => window.S88C; // the command registry (ui/os/commands.js)
 let lastDown = { id: '', t: 0 };
 let layer = 0; // 0 the screen, 1 a menu, 2 a dialog

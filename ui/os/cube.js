@@ -6,6 +6,7 @@
 // the table sets (D.tableSets), their pictures asked of the engine once. Defines table.cube and audio.cube.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits;
 const DIMS = [8, 4, 8];
 // ---- the song's cubes among the table sets: read-only (as the ROM's), their frames the engine's pictures
@@ -44,7 +45,7 @@ V.cubeOps = (s, id, name, src) => {
   let where = 'no track: choose it on a TABLE operator';
   if (s.tracks.length < V.maxTracks()) { ops.push(...E.addTrack(s, { name: name.slice(0, 24), mode: 0, patch: p })); where = 'track ' + (s.tracks.length + 1); }
   else if (src != null && s.tracks[src] && (s.tracks[src].mode === 0 || s.tracks[src].mode === 1)) { ops.push(O.set(['tracks', src, 'patch'], p)); where = 'track ' + (src + 1); }
-  K.say(name + ' made, playing on ' + where);
+  Host.say(name + ' made, playing on ' + where);
   return ops;
 };
 const busy = () => !!(M.cubeJob && M.cubeJob.state === 1) || !!V.cubeBusy;
@@ -53,8 +54,8 @@ C.defs('global', [
     whyNot: c => busy() ? 'A cube is being made' : (c.s.cubes || []).length >= 16 ? 'The song has sixteen cubes' : 'Only a POLY or MONO track has a sound to hold',
     on: () => busy(), tip: 'The track\'s sound held at 8 keys and 4 velocities, as a cube', gen: () => ({}),
     run: async c => {
-      const name = V.cubeName(c.s, c.tr.name), t = c.t; V.cubeBusy = true; K.say('Making ' + name + ': 32 notes');
-      try { const id = await M.audioCube(t, name); if (!(id > 0)) { K.say('No cube: no room for it'); return []; } return V.cubeOps(M.song, id, name, t); }
+      const name = V.cubeName(c.s, c.tr.name), t = c.t; V.cubeBusy = true; Host.say('Making ' + name + ': 32 notes');
+      try { const id = await M.audioCube(t, name); if (!(id > 0)) { Host.say('No cube: no room for it'); return []; } return V.cubeOps(M.song, id, name, t); }
       finally { V.cubeBusy = false; }
     } },
 ]);
@@ -66,7 +67,7 @@ C.defs('audio', [
       const a = U.audio, cl = (c.tr.clips || [])[a.clip | 0], take = cl && (M.takes || []).find(x => x.id === cl.media); if (!cl || !take) return [];
       const from = a.sel ? a.sel[0] : (cl.from || 0), to = a.sel ? a.sel[1] : (cl.len > 0 ? (cl.from || 0) + cl.len : take.frames), name = V.cubeName(c.s, take.name);
       V.cubeBusy = true;
-      try { const id = await M.audioCubeTake(cl.media, from, to, name); if (!(id > 0)) { K.say('No cube: it has no pitch, or there is no room'); return []; } return V.cubeOps(M.song, id, name, null); }
+      try { const id = await M.audioCubeTake(cl.media, from, to, name); if (!(id > 0)) { Host.say('No cube: it has no pitch, or there is no room'); return []; } return V.cubeOps(M.song, id, name, null); }
       finally { V.cubeBusy = false; }
     } },
 ]);

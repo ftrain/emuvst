@@ -8,9 +8,10 @@
 // interpolates ... a 3D wavetable cube -- X, Y, and Z -- that I can rotate."
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, Doc = window.S88Doc;
 const rnd = (r, n) => Math.floor(r() * n);
-const clamp = K.clamp;
+const clamp = Host.clamp;
 // (no tab: TABLE opens from a TABLE operator on SOUND, or a track's cube on ARRANGE; SOUND is its parent, back is Esc)
 V.add({ key: 'table', name: 'TABLE', icon: 'pTable', parent: 'sound', tip: 'Draw wavetables and set the automorph path', draw });
 const TOOLS = [{ icon: 'smooth16', tip: 'Smooth brush' }, { icon: 'step16', tip: 'Steps: sixteen flat steps' }, { icon: 'pencil16', tip: 'Pencil' }];
@@ -84,14 +85,14 @@ const userName = s => { const have = new Set((s.tables || []).map(t => t && t.na
 // a user set to draw in: drawing on a ROM set copies it first
 function editable(set, merge) {
   if (!set.rom && set.user) return set; // (a set the song does not hold, a card's: copied too)
-  { const d = dimsOf(set); if (set.frames.length > 64 || (isCube(d) && d.some(n => n > 4))) { K.say(set.name + ' is too big to copy into the song: it stays as it is'); return set; } } // (the schema's most: 64 frames, a 4x4x4 cube)
+  { const d = dimsOf(set); if (set.frames.length > 64 || (isCube(d) && d.some(n => n > 4))) { Host.say(set.name + ' is too big to copy into the song: it stays as it is'); return set; } } // (the schema's most: 64 frames, a 4x4x4 cube)
   const s = M.song, name = userName(s);
-  if (s.tables.length >= 64) { const u = sets().filter(x => !x.rom).pop(); T.set = sets().indexOf(u); K.say('No room for another set. Drawing in ' + u.name); return u; } // (64 sets: the schema's most)
+  if (s.tables.length >= 64) { const u = sets().filter(x => !x.rom).pop(); T.set = sets().indexOf(u); Host.say('No room for another set. Drawing in ' + u.name); return u; } // (64 sets: the schema's most)
   const u = { name, frames: set.frames.map(f => D.frameToB64(f)) }; const d = dimsOf(set); if (isCube(d)) u.dims = d.slice();
   const ops = [O.insert(['tables'], s.tables.length, u)], op = curOp();
   if (isTableOp(op) && op.table === set.name) ops.push(O.set(opPath().concat('table'), name));
   run(ops, 'DRAW', merge); T.set = sets().findIndex(x => x.name === name);
-  K.say(set.name + ' is read-only. Drawing in a copy, ' + name);
+  Host.say(set.name + ' is read-only. Drawing in a copy, ' + name);
   return sets()[T.set];
 }
 // a frame, written: an op on the song's set (a drag's writes are one undo step)
@@ -156,7 +157,7 @@ const isAuto = m => !!(m && m.on && m.mode !== 'ENV');
 const asAuto = (old, m) => { if (old) for (const k of ['env', 'depth', 'axis']) if (old[k] != null) m[k] = old[k]; m.on = 1; m.mode = 'AUTO'; return m; };
 // aim at a frame: the first click starts from where the operator is; a click on the last point takes it back
 function aimAt(f) {
-  const op = curOp(); if (!isTableOp(op)) { K.say('Operator ' + 'ABCD'[U.op] + ' is not a TABLE operator'); return; }
+  const op = curOp(); if (!isTableOp(op)) { Host.say('Operator ' + 'ABCD'[U.op] + ' is not a TABLE operator'); return; }
   const set = sets()[T.set], d = dimsOf(set);
   if (op.table !== set.name) run([O.set(opPath().concat('table'), set.name)]);
   let m = op.morph ? O.clone(op.morph) : null;
@@ -166,13 +167,13 @@ function aimAt(f) {
     m = asAuto(m, Object.assign(newMorph(), { loop: m ? m.loop || 0 : 0, from })); T.fresh = false; }
   const last = m.stages[m.stages.length - 1];
   const same = st => st && (st.x != null ? fIndex(d, ...stagePoint(st, d).map(Math.round)) === f : st.to === f);
-  if (same(last)) { m.stages.pop(); setMorph(m); K.say('Took back the last leg'); return; }
-  if (m.stages.length >= 8) { K.say('The path is full: eight legs at most'); return; }
+  if (same(last)) { m.stages.pop(); setMorph(m); Host.say('Took back the last leg'); return; }
+  if (m.stages.length >= 8) { Host.say('The path is full: eight legs at most'); return; }
   const t = last ? last.time || 400 : 400;
   if (isCube(d)) { const [i, j, k] = fCoord(d, f); m.stages.push({ x: Math.round(i / Math.max(1, d[0] - 1) * 127), y: Math.round(j / Math.max(1, d[1] - 1) * 127), z: Math.round(k / Math.max(1, d[2] - 1) * 127), time: t, sync: 0 }); }
   else m.stages.push({ to: f, time: t, sync: 0 });
   m.on = 1; m.mode = 'AUTO'; setMorph(m);
-  K.say('Morph to frame ' + (f + 1) + ' in ' + K.ms(t));
+  Host.say('Morph to frame ' + (f + 1) + ' in ' + K.ms(t));
 }
 function frameMenu(f, x, y) {
   const items = [{ cmd: 'table.drawFrame', args: { f } }, { cmd: 'table.morphTo', args: { f } }, { cmd: 'table.playFrom', args: { f } }];
@@ -225,7 +226,7 @@ C.defs('table', [
       c.s.tracks.forEach((t, ti) => [['patch', t.patch]].concat((t.kit || []).map((p, k) => [['kit', k], p])).forEach(([w, p]) => { if (p) p.ops.forEach((o, k) => { if (o.table === old) ops.push(O.set(['tracks', ti].concat(w, 'ops', k, 'table'), v)); }); })); return ops; } },
   { id: 'table.delete', args: {}, label: 'DELETE THE SET', icon: 'trash', when: () => !curSet().rom, tip: 'Delete this set', gen: () => ({}), run: () => { const i = userIdx(curSet()); T.set = 0; return [O.remove(['tables'], i)]; } },
   { id: 'table.use', args: {}, label: 'PLAY ON THE OPERATOR', icon: 'link', on: () => playsSet(), tip: () => 'Use this set on operator ' + 'ABCD'[U.op] + ' of ' + V.patch().name, gen: () => ({}),
-    run: () => { const set = curSet(), op = curOp(), n = Object.assign(O.clone(op), { type: 'TABLE', table: set.name }); if (!n.morph) n.morph = D.newMorph(); K.say('Operator ' + 'ABCD'[U.op] + ' plays ' + set.name); return [O.set(opPath(), n)]; } },
+    run: () => { const set = curSet(), op = curOp(), n = Object.assign(O.clone(op), { type: 'TABLE', table: set.name }); if (!n.morph) n.morph = D.newMorph(); Host.say('Operator ' + 'ABCD'[U.op] + ' plays ' + set.name); return [O.set(opPath(), n)]; } },
   { id: 'table.view', args: { v: 'int' }, label: 'A VIEW', noIcon: 'its label', short: (c, a) => VIEWS[a.v].label, icon: (c, a) => VIEWS[a.v].icon, on: (c, a) => T.view === a.v, tip: (c, a) => VIEWS[a.v].tip, gen: (c, r) => ({ v: rnd(r, 4) }), run: (c, a) => { T.view = a.v; } },
   { id: 'table.tool', args: { v: 'int' }, label: 'A BRUSH', icon: (c, a) => TOOLS[a.v].icon, on: (c, a) => T.tool === a.v, tip: (c, a) => TOOLS[a.v].tip, gen: (c, r) => ({ v: rnd(r, 3) }), run: (c, a) => { T.tool = a.v; } },
   { id: 'menu.tableShape', args: {}, label: 'NEW WAVE', icon: 'plus', tip: 'Replace the frame with a plain wave', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
@@ -256,16 +257,16 @@ C.defs('table', [
     run: (c, a) => { const set = curSet(), name = 'CUBE ' + (c.s.tables.filter(t => /^CUBE/.test(t.name)).length + 1), n = set.frames.length, op = curOp(), z = clamp(a.size || 2, 2, 4);
       const ops = [O.insert(['tables'], c.s.tables.length, { name, dims: [z, z, z], frames: Array.from({ length: z * z * z }, (_, i) => D.frameToB64(set.frames[i % n])) })];
       if (isTableOp(op)) ops.push(O.set(opPath().concat('table'), name));
-      setTimeout0(() => { T.set = sets().findIndex(x => x.name === name); T.frame = 0; T.view = 3; }); K.say('Made ' + name + ' from ' + set.name); return ops; } },
+      setTimeout0(() => { T.set = sets().findIndex(x => x.name === name); T.frame = 0; T.view = 3; }); Host.say('Made ' + name + ' from ' + set.name); return ops; } },
   { id: 'menu.frame', args: { open: 'fn?' }, label: 'THIS FRAME', icon: 'caret', tip: 'Frame actions', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'table.drawFrame', args: { f: 'int' }, label: 'DRAW IT', icon: 'pencil', when: (c, a) => a.f >= 0 && a.f < curSet().frames.length, tip: 'Select this frame and draw it', gen: fArgs, run: (c, a) => { T.frame = a.f; T.view = 0; } },
   { id: 'table.morphTo', args: { f: 'int' }, label: 'MORPH TO HERE', icon: 'bullseye', when: (c, a) => isTableOp(curOp()) && a.f >= 0 && a.f < curSet().frames.length, tip: 'Morph the operator to this frame', gen: fArgs, run: (c, a) => { T.fresh = !T.aim; aimAt(a.f); } },
   { id: 'table.playFrom', args: { f: 'int' }, label: 'PLAY FROM HERE', icon: 'play', when: (c, a) => isTableOp(curOp()) && a.f >= 0 && a.f < curSet().frames.length, tip: "Set the operator's position to this frame", gen: fArgs,
     run: (c, a) => { const d = dimsOf(curSet()), [i, j, k] = fCoord(d, a.f), P = opPath(); return [O.set(P.concat('pos'), Math.round(i / Math.max(1, d[0] - 1) * 127)), O.set(P.concat('posY'), Math.round(j / Math.max(1, d[1] - 1) * 127)), O.set(P.concat('posZ'), Math.round(k / Math.max(1, d[2] - 1) * 127))]; } },
   { id: 'table.aim', args: {}, label: 'AIM', icon: 'bullseye16', on: () => !!T.aim, when: (c, a) => !a.off || T.aim, tip: () => T.aim ? 'Click frames to add them to the path. Click here when done' : 'Set the automorph path by clicking frames', gen: () => ({}),
-    run: (c, a) => { const m = morphOf(); T.aim = a.off ? false : !T.aim; T.fresh = T.aim && !(m && m.on && m.stages.length); if (!T.aim) K.say('Path set'); } },
+    run: (c, a) => { const m = morphOf(); T.aim = a.off ? false : !T.aim; T.fresh = T.aim && !(m && m.on && m.stages.length); if (!T.aim) Host.say('Path set'); } },
   { id: 'table.back', args: {}, label: 'BACK TO SOUND', short: 'SOUND', icon: 'left', keys: ['esc'], tip: () => T.aim ? 'Stop aiming' : 'Back to SOUND', gen: () => ({}),
-    run: () => { if (T.aim) { T.aim = false; K.say('Path set'); return; } V.go('sound'); } },
+    run: () => { if (T.aim) { T.aim = false; Host.say('Path set'); return; } V.go('sound'); } },
   { id: 'table.aimAt', args: { f: 'int' }, label: 'MORPH TO A FRAME', icon: 'bullseye', when: (c, a) => isTableOp(curOp()) && a.f >= 0 && a.f < curSet().frames.length, tip: 'Morph to a frame', gen: fArgs, run: (c, a) => { aimAt(a.f); } },
   { id: 'morph.on', args: {}, label: 'AUTOMORPH ON', icon: 'power', when: () => !!morphOf(), on: () => isAuto(morphOf()), tip: 'Automorph on or off. It restarts on each note. On, it is the operator\'s MORPH', gen: () => ({}),
     run: () => isAuto(morphOf()) ? [O.set(morphPath().concat('on'), 0)] : [O.set(morphPath().concat('on'), 1), O.set(morphPath().concat('mode'), 'AUTO')] },
@@ -616,7 +617,7 @@ function cube(set, d, op, plays, live, x, y, w, h) {
     up: (mx, my, dd) => {
       if (dd.moved) return; const f = near(mx, my), fp = f == null ? null : pts.find(q => q[0] === f)[1], onFrame = fp && Math.hypot(fp[0] - mx, fp[1] - my) < 7;
       if (f != null && (!T.aim || !isCube(d) || onFrame)) { C.exec(T.aim ? 'table.aimAt' : 'table.frame', { f }); return; } // (aiming in a cube: on a frame, the frame; else a point)
-      if (T.aim && isCube(d) && plays) { const pk = pickInCube(proj, lastU, K.mouse.shift ? 0 : K.mouse.alt ? 1 : 2, mx, my); if (pk) C.exec('morph.aimPoint', { x: pk[0], y: pk[1], z: pk[2] }); else K.say('Click inside the cube'); return; }
+      if (T.aim && isCube(d) && plays) { const pk = pickInCube(proj, lastU, K.mouse.shift ? 0 : K.mouse.alt ? 1 : 2, mx, my); if (pk) C.exec('morph.aimPoint', { x: pk[0], y: pk[1], z: pk[2] }); else Host.say('Click inside the cube'); return; }
       if (f != null) C.exec('table.frame', { f });
     } });
 }
@@ -632,10 +633,10 @@ function aimPoint(px, py, pz) {
     const b = basePos(op, d), fi = fIndex(d, Math.round(b[0]), Math.round(b[1]), Math.round(b[2]));
     const from = fi <= 63 ? fi : { x: d[0] > 1 ? Math.round(b[0] / (d[0] - 1) * 127) : 0, y: d[1] > 1 ? Math.round(b[1] / (d[1] - 1) * 127) : 0, z: d[2] > 1 ? Math.round(b[2] / (d[2] - 1) * 127) : 0 };
     m = asAuto(m, Object.assign(newMorph(), { loop: m ? m.loop || 0 : 0, from })); T.fresh = false; }
-  if (m.stages.length >= 8) { K.say('The path is full: eight legs at most'); return; }
+  if (m.stages.length >= 8) { Host.say('The path is full: eight legs at most'); return; }
   const last = m.stages[m.stages.length - 1], t = last ? last.time || 400 : 400, q = v => clamp(Math.round(v), 0, 127);
   m.stages.push({ x: q(px), y: q(py), z: q(pz), time: t, sync: 0 }); m.on = 1; m.mode = 'AUTO'; setMorph(m);
-  K.say('Morph to X ' + q(px) + ' Y ' + q(py) + ' Z ' + q(pz) + ' in ' + K.ms(t));
+  Host.say('Morph to X ' + q(px) + ' Y ' + q(py) + ' Z ' + q(pz) + ' in ' + K.ms(t));
 }
 // the point a click in the cube means: on the plane through the last point of the path (Z held; shift: X held;
 // option: Y held), found by search on the projection; [x, y, z] 0..127

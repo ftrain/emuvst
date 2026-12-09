@@ -5,6 +5,7 @@
 // V.stealFlash.
 (function () {
 'use strict';
+const Host = window.S88Host;
 /** @type {S88Model} */
 const M = window.S88;
 const G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C;
@@ -62,7 +63,7 @@ C.defs('global', [
     tip: c => (c.s.machine && c.s.machine.expanded) ? 'EXPANDED is in: twice the slots, 8 MB of RAM and a disk' : 'The EXPANDED card: twice the slots, 8 MB of RAM and a disk',
     gen: () => ({}), run: c => {
       const on = !(c.s.machine && c.s.machine.expanded); mem.at = 0;
-      K.say(on ? 'EXPANDED: ' + B.poolExpanded + ' slots, ' + MB(B.ramExpanded) + ' MB RAM' : 'PERIOD: ' + B.pool + ' slots, ' + MB(B.ram) + ' MB RAM');
+      Host.say(on ? 'EXPANDED: ' + B.poolExpanded + ' slots, ' + MB(B.ramExpanded) + ' MB RAM' : 'PERIOD: ' + B.pool + ' slots, ' + MB(B.ram) + ' MB RAM');
       return [window.S88Ops.set(['machine'], Object.assign({}, c.s.machine || {}, { expanded: on ? 1 : 0 }))];
     } },
 ]);

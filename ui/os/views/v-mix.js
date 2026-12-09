@@ -7,8 +7,9 @@
 // 3.1: drawn in the chain's order, each feeding the next by its FEED; dragged by the title to reorder).
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, Doc = window.S88Doc;
-const clamp = K.clamp;
+const clamp = Host.clamp;
 V.add({ key: 'mix', name: 'MIX', icon: 'pMix', tip: 'Levels, sends, inserts, effects and the master', draw });
 const SEND_COL = ['t3', 't5', 't6'];
 // a strip's width: the room for the machine's eight, the same however many there are (MIX has no track list beside
@@ -99,7 +100,7 @@ function moveInsert(c, a, copy) {
   const rt = remapRefs(c.s, to, n => n > at ? n + 1 : n);
   ops = ops.concat(V.insertOps(to, l => { l.splice(at, 0, x); return l; }), rt.ops);
   V.selectTrack(to); U.mix.slot = at;
-  K.say((copy ? 'Copied ' : 'Moved ') + x.type + ' to ' + c.s.tracks[to].name + ', slot ' + (at + 1) + (msg ? ': ' + msg : ''));
+  Host.say((copy ? 'Copied ' : 'Moved ') + x.type + ' to ' + c.s.tracks[to].name + ', slot ' + (at + 1) + (msg ? ': ' + msg : ''));
   return ops;
 }
 C.defs('mix', [
@@ -110,7 +111,7 @@ C.defs('mix', [
     run: (c, a) => { const n = V.insList(c.s, a).length; if (trackOnly(a)) { V.selectTrack(a.t); U.mix.sel = null; } U.mix.slot = n; return V.insOps(c.s, a, l => l.concat(newInsert(a.type || 'TRANCE GATE'))); } },
   { id: 'insert.remove', args: { slot: 'int?', t: 'int?', pad: 'int?', g: 'int?' }, label: 'REMOVE THE INSERT', icon: 'trash', keys: ['delete', 'backspace'], keyArgs: () => Object.assign({ slot: U.mix.slot }, V.deskSel()), when: (c, a) => !!ins(c, a), tip: 'Remove this insert and its lanes', gen: withSlot,
     run: (c, a) => { U.mix.slot = Math.max(0, a.slot - 1); if (!trackOnly(a)) return V.insOps(c.s, a, l => l.filter((_, i) => i !== a.slot));
-      const r = remapRefs(c.s, a.t, n => n === a.slot + 1 ? 0 : n > a.slot + 1 ? n - 1 : n); const msg = saidGone(r.gone, 'freed'); if (msg) K.say('Removed ' + ins(c, a).type + ' (' + msg + ')'); return V.insertOps(a.t, l => l.filter((_, i) => i !== a.slot)).concat(r.ops); } },
+      const r = remapRefs(c.s, a.t, n => n === a.slot + 1 ? 0 : n > a.slot + 1 ? n - 1 : n); const msg = saidGone(r.gone, 'freed'); if (msg) Host.say('Removed ' + ins(c, a).type + ' (' + msg + ')'); return V.insertOps(a.t, l => l.filter((_, i) => i !== a.slot)).concat(r.ops); } },
   { id: 'insert.copy', args: { slot: 'int?', t: 'int?', to: 'int?', toT: 'int?', pad: 'int?', g: 'int?' }, label: 'COPY THE INSERT', icon: 'dup', when: (c, a) => trackOnly(a) && !!ins(c, a) && !!c.s.tracks[a.toT != null ? a.toT : a.t] && !full(c, a.toT != null ? a.toT : a.t) && !(a.to >= MAX_INS),
     tip: (c, a) => 'Copy this insert to ' + ((c.s.tracks[a.toT != null ? a.toT : a.t] || c.tr).name),
     gen: (c, r) => { const x = withSlot(c, r); if (!x) return null; const ts = c.s.tracks.map((t, i) => i).filter(i => V.inserts(c.s.tracks[i]).length < 3); return ts.length ? Object.assign(x, { toT: ts[rnd(r, ts.length)] }) : null; }, run: (c, a) => moveInsert(c, a, true) },
@@ -479,7 +480,7 @@ V.smartProfile = song => {
 const goodOps = ops => (Array.isArray(ops) ? ops : []).filter(o => o && (o.op === 'set' || o.op === 'splice' || o.op === 'move') && Array.isArray(o.path));
 C.defs('mix', [
   { id: 'mix.smart', args: {}, whyNot: 'SMART MIX is working', label: 'SMART MIX', short: 'SMART MIX', icon: 'smartmix', when: () => !U.mix.busy, tip: 'Set each track\'s level, pan, EQ and sends by its role', gen: () => ({}),
-    run: c => { U.mix.busy = 1; K.say('Mixing…');
+    run: c => { U.mix.busy = 1; Host.say('Mixing…');
       const prof = V.smartProfile ? V.smartProfile(M.song) : undefined;
       const ask = M.smartMix ? Promise.resolve(M.smartMix(prof ? { profile: prof } : {})).catch(() => null) : Promise.resolve(null);
       return ask.then(r => {
@@ -487,7 +488,7 @@ C.defs('mix', [
         const res = r && Array.isArray(r.ops) ? r : V.smartMixStub(M.song);
         const rp = smartReport(res.report);
         U.mix.busy = 0; U.mix.smart = { report: rp.rows, master: rp.master, notes: rp.notes, stub: !!res.stub, n: goodOps(res.ops).length };
-        K.say('SMART MIX: ' + U.mix.smart.n + ' change' + (U.mix.smart.n === 1 ? '' : 's') + (res.stub ? ', levels only' : ''));
+        Host.say('SMART MIX: ' + U.mix.smart.n + ' change' + (U.mix.smart.n === 1 ? '' : 's') + (res.stub ? ', levels only' : ''));
         return goodOps(res.ops);
       }); } },
   { id: 'mix.smartUndo', args: {}, whyNot: 'Nothing of SMART MIX to undo', label: 'UNDO SMART MIX', short: 'UNDO', icon: 'undo', when: () => !!U.mix.smart && Doc.canUndo(), tip: 'Undo every SMART MIX change', gen: () => ({}),
@@ -536,7 +537,7 @@ function dropAt(mx, my) {
 function dropInsert(from, tg, copy) {
   const tr = M.song.tracks[tg.t], n = V.inserts(tr).length;
   if (tg.t === from.t && !copy) { const to = clamp(tg.slot, 0, n - 1); if (to !== from.slot) C.exec('insert.move', { t: from.t, slot: from.slot, to }); return; }
-  if (n >= 3) { K.say(tr.name + ' has three inserts already'); return; }
+  if (n >= 3) { Host.say(tr.name + ' has three inserts already'); return; }
   C.exec(copy ? 'insert.copy' : 'insert.move', { t: from.t, slot: from.slot, toT: tg.t, to: Math.min(tg.slot, n) });
 }
 // while an insert is dragged: it follows the pointer, and where it would land is lit (red: that strip is full)

@@ -8,6 +8,7 @@
 // of its own: its settings, presets, RANDOM). The chip is ui/os/vid.js's. No knobs: bars and numbers, as MIX.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C, U = V.U;
 const vid = V.vid, rnd = (r, n) => Math.floor(r() * n), CH = [0, 1, 2, 3], NV = vid.VIEWS.length;
 // (its tab after MIX's: the sound's last page, then the picture's)
@@ -24,25 +25,25 @@ const nth = a => ' (channel ' + ((a.ch | 0) + 1) + ')';
 /** @type {(...a: any[]) => CommandSpec} */
 const num = (id, key, label, min, max, tip, fmt) => ({ id, args: { ch: 'int', value: 'num' }, label, noIcon: 'a number', tip: (c, a) => tip + nth(a), fmt,
   get: (c, a) => vid.get(c.s, a.ch | 0, key), gen: (c, r) => ({ ch: rnd(r, 4), value: min + rnd(r, max - min + 1) }),
-  run: (c, a) => vid.ops(c.s, a.ch | 0, key, K.clamp(Math.round(+a.value || 0), min, max)), range: { min, max } });
+  run: (c, a) => vid.ops(c.s, a.ch | 0, key, Host.clamp(Math.round(+a.value || 0), min, max)), range: { min, max } });
 /** @type {(...a: any[]) => CommandSpec} */
 const flip = (id, key, label, icon, tip) => ({ id, args: { ch: 'int' }, label, icon, tip: (c, a) => tip + nth(a), on: (c, a) => !!vid.get((c || C.ctx()).s, a.ch | 0, key), gen: chGen,
   run: (c, a) => vid.ops(c.s, a.ch | 0, key, vid.get(c.s, a.ch | 0, key) ? 0 : 1) });
 /** @type {(...a: any[]) => CommandSpec} */
 const choice = (id, key, label, list, tip) => ({ id, args: { ch: 'int', value: 'int' }, label, noIcon: 'a choice', tip: (c, a) => tip + nth(a), get: (c, a) => Math.max(0, list.indexOf(vid.get(c.s, a.ch | 0, key))),
-  gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, list.length) }), run: (c, a) => vid.ops(c.s, a.ch | 0, key, list[K.clamp(a.value | 0, 0, list.length - 1)]) });
+  gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, list.length) }), run: (c, a) => vid.ops(c.s, a.ch | 0, key, list[Host.clamp(a.value | 0, 0, list.length - 1)]) });
 // the master's numbers
 /** @type {(...a: any[]) => CommandSpec} */
 const mnum = (id, key, label, min, max, tip, fmt) => ({ id, args: { value: 'num' }, label, noIcon: 'a number', tip, fmt, get: c => vid.master(c.s)[key],
-  gen: (c, r) => ({ value: min + rnd(r, max - min + 1) }), run: (c, a) => vid.masterOps(c.s, key, K.clamp(Math.round(+a.value || 0), min, max)), range: { min, max } });
+  gen: (c, r) => ({ value: min + rnd(r, max - min + 1) }), run: (c, a) => vid.masterOps(c.s, key, Host.clamp(Math.round(+a.value || 0), min, max)), range: { min, max } });
 // a cue's values (a.k: which cue)
 const cueGen = f => (c, r) => { const n = vid.cues(c.s).length; return n ? Object.assign({ k: rnd(r, n) }, f(c, r)) : null; };
 /** @type {(...a: any[]) => CommandSpec} */
 const cueNum = (id, key, label, min, max, tip) => ({ id, args: { k: 'int', value: 'num' }, label, noIcon: 'a number', tip, get: (c, a) => { const v = (vid.cues(c.s)[a.k | 0] || {})[key]; return v == null ? min : v; },
-  gen: cueGen((c, r) => ({ value: min + rnd(r, max - min + 1) })), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, key, K.clamp(Math.round(+a.value || 0), min, max)), range: { min, max } });
+  gen: cueGen((c, r) => ({ value: min + rnd(r, max - min + 1) })), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, key, Host.clamp(Math.round(+a.value || 0), min, max)), range: { min, max } });
 /** @type {(...a: any[]) => CommandSpec} */
 const cueChoice = (id, key, label, list, tip, map) => ({ id, args: { k: 'int', value: 'int' }, label, noIcon: 'a choice', tip, get: (c, a) => { const v = (vid.cues(c.s)[a.k | 0] || {})[key]; return map ? v | 0 : Math.max(0, list.indexOf(v)); },
-  gen: cueGen((c, r) => ({ value: rnd(r, list.length) })), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, key, map ? K.clamp(a.value | 0, 0, list.length - 1) : list[K.clamp(a.value | 0, 0, list.length - 1)]) });
+  gen: cueGen((c, r) => ({ value: rnd(r, list.length) })), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, key, map ? Host.clamp(a.value | 0, 0, list.length - 1) : list[Host.clamp(a.value | 0, 0, list.length - 1)]) });
 const NUMS = [
   num('vid.fader', 'fader', 'FADER', 0, 255, 'How much of the channel is in the picture', v => Math.round(v * 100 / 255) + '%'),
   num('vid.seed', 'seed', 'SEED', 1, 9999, 'The generator\'s seed, which sets its colours and shapes'),
@@ -77,7 +78,7 @@ const libText = (id, key, label, tip) => ({ id, args: { k: 'int', value: 'str' }
   run: (c, a) => { const f = vid.library()[a.k | 0]; if (f) vid.libEdit(f.id, key, a.value); } });
 const slotName = (s, k) => { const c = vid.clips(s)[k]; return (k + 1) + ' ' + (c ? c.name : 'EMPTY'); };
 // a channel's command used on its strip shows that channel's card below (Paul: only channel one's could be changed)
-const selects = ds => ds.map(d => d.args && d.args.ch && d.run && d.id !== 'vid.sel' ? Object.assign({}, d, { run: (c, a) => { vid.ui().sel = K.clamp(a.ch | 0, 0, 3); return d.run(c, a); } }) : d);
+const selects = ds => ds.map(d => d.args && d.args.ch && d.run && d.id !== 'vid.sel' ? Object.assign({}, d, { run: (c, a) => { vid.ui().sel = Host.clamp(a.ch | 0, 0, 3); return d.run(c, a); } }) : d);
 C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.range; delete d.fmt; return d; }).concat([
   choice('vid.gen', 'gen', 'SOURCE', vid.GENS, 'What the channel draws'),
   choice('vid.blend', 'blend', 'BLEND', vid.BLENDS, 'How the channel goes over the channels before it'),
@@ -88,38 +89,38 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
   flip('vid.solo', 'solo', 'SOLO', 'solo', 'Only the soloed channels in the picture'),
   // (ENVELOPE with no track's notes leaves the channel dark: Paul took that for a fault, so the machine says why)
   Object.assign(flip('vid.env', 'env.on', 'ENVELOPE', 'smooth', 'The channel shows only while its notes play. NOTES picks the track'), {
-    run: (c, a) => { const on = !vid.get(c.s, a.ch | 0, 'env.on'); if (on && vid.fromOf(c.s, a.ch | 0) < 0) K.say('ENVELOPE: dark until a track plays it. Pick one with NOTES'); return vid.ops(c.s, a.ch | 0, 'env.on', on ? 1 : 0); } }),
+    run: (c, a) => { const on = !vid.get(c.s, a.ch | 0, 'env.on'); if (on && vid.fromOf(c.s, a.ch | 0) < 0) Host.say('ENVELOPE: dark until a track plays it. Pick one with NOTES'); return vid.ops(c.s, a.ch | 0, 'env.on', on ? 1 : 0); } }),
   flip('vid.level', 'level', 'LEVEL', 'meter', 'The track\'s loudness sets how much of the channel shows'),
   flip('vid.ping', 'ping', 'PING-PONG', 'loop', 'The clip\'s loop runs back and forth'),
   { id: 'vid.text', args: { ch: 'int', value: 'str' }, label: 'WORDS', noIcon: 'text', tip: (c, a) => 'What WORDS says. / starts line 2. Empty: what its track sings' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'text'),
     gen: (c, r) => ({ ch: rnd(r, 4), value: ['STELLATE/88', 'The River', 'VSE-88', 'Hello', ''][rnd(r, 5)] }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'text', String(a.value || '').slice(0, 49)) },
   { id: 'vid.clip', args: { ch: 'int', value: 'int' }, label: 'CLIP', noIcon: 'a choice', tip: (c, a) => 'The clip slot a CLIP source plays' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'clip'),
-    gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, 8) }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'clip', K.clamp(a.value | 0, 0, 7)) },
+    gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, 8) }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'clip', Host.clamp(a.value | 0, 0, 7)) },
   { id: 'vid.from', args: { ch: 'int', value: 'int' }, label: 'NOTES FROM', noIcon: 'a choice', tip: (c, a) => 'The track whose notes play the channel' + nth(a),
     get: (c, a) => vid.fromOf(c.s, a.ch | 0) + 1, gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => vid.fromOps(c.s, a.ch | 0, (a.value | 0) - 1) },
   { id: 'vid.fps', args: { value: 'int' }, label: 'FRAME RATE', noIcon: 'a choice', tip: 'The chip\'s frame rate. 25 in Europe, with more cycles a frame',
     get: c => vid.of(c.s).fps === 25 ? 1 : 0, gen: (c, r) => ({ value: rnd(r, 2) }), run: (c, a) => vid.fpsOps(c.s, vid.FPS[(a.value | 0) ? 1 : 0]) },
   { id: 'vid.wide', args: { value: 'int' }, label: 'PICTURE SIZE', noIcon: 'a choice', tip: '320 by 200, or WIDE 384 by 216. WIDE takes STUTTER\'s memory',
     get: c => vid.of(c.s).wide ? 1 : 0, gen: (c, r) => ({ value: rnd(r, 2) }), run: (c, a) => vid.setOps(c.s, ['wide'], (a.value | 0) ? 1 : 0) },
-  { id: 'vid.sel', args: { ch: 'int' }, label: 'A CHANNEL', noIcon: 'its strip', tip: (c, a) => 'Show the channel\'s card' + nth(a), on: (c, a) => vid.ui().sel === (a.ch | 0), gen: chGen, run: (c, a) => { vid.ui().sel = K.clamp(a.ch | 0, 0, 3); } },
-  { id: 'vid.view', args: { value: 'int' }, label: 'VID VIEW', noIcon: 'a choice', tip: (c, a) => a.value != null ? 'Show ' + vid.VIEWS[K.clamp(a.value | 0, 0, NV - 1)] : 'What the right side shows',
-    get: () => vid.ui().view | 0, gen: (c, r) => ({ value: rnd(r, NV) }), run: (c, a) => { vid.ui().view = K.clamp(a.value | 0, 0, NV - 1); } },
+  { id: 'vid.sel', args: { ch: 'int' }, label: 'A CHANNEL', noIcon: 'its strip', tip: (c, a) => 'Show the channel\'s card' + nth(a), on: (c, a) => vid.ui().sel === (a.ch | 0), gen: chGen, run: (c, a) => { vid.ui().sel = Host.clamp(a.ch | 0, 0, 3); } },
+  { id: 'vid.view', args: { value: 'int' }, label: 'VID VIEW', noIcon: 'a choice', tip: (c, a) => a.value != null ? 'Show ' + vid.VIEWS[Host.clamp(a.value | 0, 0, NV - 1)] : 'What the right side shows',
+    get: () => vid.ui().view | 0, gen: (c, r) => ({ value: rnd(r, NV) }), run: (c, a) => { vid.ui().view = Host.clamp(a.value | 0, 0, NV - 1); } },
   // TYPE CARTRIDGE 1 (43.13): in or out of the card's slot (the machine's, not the song's)
   { id: 'vid.cart', args: {}, label: 'TYPE CARTRIDGE', icon: 'save', tip: 'Eight more faces for WORDS. Out, they are drawn as SANS',
-    on: () => vid.cartIn(), gen: () => ({}), run: () => { vid.setCart(!vid.cartIn()); window.S88K.say(vid.CART.name + (vid.cartIn() ? ' in' : ' out')); } },
+    on: () => vid.cartIn(), gen: () => ({}), run: () => { vid.setCart(!vid.cartIn()); window.S88Host.say(vid.CART.name + (vid.cartIn() ? ' in' : ' out')); } },
   // the wipe sheet: its family, its page, the cue it picks for
   { id: 'vid.wipeFam', args: { value: 'int' }, label: 'WIPE FAMILY', noIcon: 'a choice', tip: 'Which family of wipes the sheet shows', get: () => vid.ui().fam | 0,
-    gen: (c, r) => ({ value: rnd(r, vid.wipeFamilies()) }), run: (c, a) => { const u = vid.ui(); u.fam = K.clamp(a.value | 0, 0, vid.wipeFamilies() - 1); u.page = 0; } },
+    gen: (c, r) => ({ value: rnd(r, vid.wipeFamilies()) }), run: (c, a) => { const u = vid.ui(); u.fam = Host.clamp(a.value | 0, 0, vid.wipeFamilies() - 1); u.page = 0; } },
   { id: 'vid.wipePage', args: { value: 'int' }, label: 'WIPE PAGE', noIcon: 'a choice', tip: 'A page of the family\'s wipes', get: () => vid.ui().page | 0,
-    gen: (c, r) => ({ value: rnd(r, 4) }), run: (c, a) => { vid.ui().page = K.clamp(a.value | 0, 0, 99); } },
+    gen: (c, r) => ({ value: rnd(r, 4) }), run: (c, a) => { vid.ui().page = Host.clamp(a.value | 0, 0, 99); } },
   { id: 'vid.wipeSheet', args: { k: 'int' }, label: 'PICK A WIPE', noIcon: 'its name', tip: (c, a) => 'Pick cue ' + ((a.k | 0) + 1) + '\'s wipe from the sheet', gen: cueGen(() => ({})),
     run: (c, a) => { const u = vid.ui(), q = vid.cues(c.s)[a.k | 0]; u.cue = a.k | 0; u.view = 4; if (q) { u.fam = vid.wipeFamily(q.wipe | 0); u.page = -1; } } },
   // the master
   // PULSE (it was STROBE, a white flash: Paul found it dangerous): a soft swell, at most 3 a second
   { id: 'vid.pulse', args: { value: 'int' }, label: 'PULSE', noIcon: 'a choice', tip: 'A soft swell of light on the beat. Never a flash, at most 3 a second', get: c => vid.master(c.s).pulse | 0,
-    gen: (c, r) => ({ value: rnd(r, vid.PULSES.length) }), run: (c, a) => { const ops = vid.masterOps(c.s, 'pulse', K.clamp(a.value | 0, 0, vid.PULSES.length - 1)); return (vid.of(c.s).master || {}).strobe != null ? vid.then(c.s, ops, t => { const m = Object.assign({}, vid.master(t)); return vid.setOps(t, ['master'], m); }) : ops; } },
+    gen: (c, r) => ({ value: rnd(r, vid.PULSES.length) }), run: (c, a) => { const ops = vid.masterOps(c.s, 'pulse', Host.clamp(a.value | 0, 0, vid.PULSES.length - 1)); return (vid.of(c.s).master || {}).strobe != null ? vid.then(c.s, ops, t => { const m = Object.assign({}, vid.master(t)); return vid.setOps(t, ['master'], m); }) : ops; } },
   { id: 'vid.screen', args: { value: 'int' }, label: 'SCREEN', noIcon: 'a choice', tip: 'How the picture is drawn. Square pixels, smoothed, or with a TV\'s lines', get: c => Math.max(0, vid.SCREENS.indexOf(vid.master(c.s).screen)),
-    gen: (c, r) => ({ value: rnd(r, vid.SCREENS.length) }), run: (c, a) => vid.masterOps(c.s, 'screen', vid.SCREENS[K.clamp(a.value | 0, 0, vid.SCREENS.length - 1)]) },
+    gen: (c, r) => ({ value: rnd(r, vid.SCREENS.length) }), run: (c, a) => vid.masterOps(c.s, 'screen', vid.SCREENS[Host.clamp(a.value | 0, 0, vid.SCREENS.length - 1)]) },
   // FULL SCREEN: the picture alone, as big as it goes in whole pixels; the transport still on its keys
   { id: 'vid.full', args: {}, label: 'FULL SCREEN', icon: 'full', keys: ['f'], shadows: ['keys.note'], tip: 'The picture alone, filling the screen. Escape leaves', on: () => !!vid.ui().full, gen: () => null, // (the walk leaves it: the screen it leaves is the picture alone)
     run: () => { const u = vid.ui(); u.full = u.full ? 0 : 1; u.fullAt = K.now(); } },
@@ -128,31 +129,31 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
   { id: 'vid.knob', args: { ch: 'int', j: 'int', value: 'num' }, label: 'SOURCE SETTING', noIcon: 'a number', tip: (c, a) => { const d = (vid.KNOBS[vid.get(c.s, a.ch | 0, 'gen')] || [])[a.j | 0]; return (d ? d.tip : 'A setting of the source') + nth(a); },
     when: (c, a) => !!(vid.KNOBS[vid.get(c.s, a.ch | 0, 'gen')] || [])[a.j | 0], get: (c, a) => vid.knobs(c.s, a.ch | 0)[a.j | 0],
     gen: (c, r) => { const i = rnd(r, 4), l = vid.KNOBS[vid.get(c.s, i, 'gen')] || []; return l.length ? { ch: i, j: rnd(r, l.length), value: rnd(r, 9) } : null; },
-    run: (c, a) => { const d = (vid.KNOBS[vid.get(c.s, a.ch | 0, 'gen')] || [])[a.j | 0]; if (!d) return []; return vid.knobOps(c.s, a.ch | 0, a.j | 0, K.clamp(Math.round(+a.value || 0), 0, d.opts ? d.opts.length - 1 : d.max)); } },
+    run: (c, a) => { const d = (vid.KNOBS[vid.get(c.s, a.ch | 0, 'gen')] || [])[a.j | 0]; if (!d) return []; return vid.knobOps(c.s, a.ch | 0, a.j | 0, Host.clamp(Math.round(+a.value || 0), 0, d.opts ? d.opts.length - 1 : d.max)); } },
   { id: 'vid.preset', args: { ch: 'int', k: 'int' }, label: 'SOURCE PRESET', noIcon: 'its name', tip: (c, a) => { const p = (vid.PRESETS[vid.get(c.s, a.ch | 0, 'gen')] || [])[a.k | 0]; return (p ? 'The source set as ' + p[0] : 'A preset of the source') + nth(a); },
     when: (c, a) => !!(vid.PRESETS[vid.get(c.s, a.ch | 0, 'gen')] || [])[a.k | 0], gen: (c, r) => ({ ch: rnd(r, 4), k: rnd(r, 4) }), run: (c, a) => vid.presetOps(c.s, a.ch | 0, a.k | 0) },
   { id: 'vid.random', args: { ch: 'int' }, label: 'RANDOM', icon: 'dice', tip: (c, a) => 'New settings and seed, within taste' + nth(a), gen: chGen,
     run: (c, a) => vid.randomOps(c.s, a.ch | 0, Math.random) },
   { id: 'vid.source', args: { ch: 'int' }, label: 'SOURCE PAGE', icon: 'right', tip: (c, a) => 'The source\'s own page: its settings, presets, RANDOM' + nth(a), gen: chGen,
-    run: (c, a) => { const u = vid.ui(); u.sel = K.clamp(a.ch | 0, 0, 3); u.view = 6; } },
+    run: (c, a) => { const u = vid.ui(); u.sel = Host.clamp(a.ch | 0, 0, 3); u.view = 6; } },
   // WIPES: a wipe tried on the picture without a cue (the picked channel wiped in once, over a second)
   { id: 'vid.wipeTry', args: { value: 'int' }, label: 'TRY', icon: 'play', tip: (c, a) => 'Run ' + vid.wipeName(a.value | 0) + ' once on the picture', gen: (c, r) => ({ value: rnd(r, 32) }),
-    run: (c, a) => { vid.tryWipe(K.clamp(a.value | 0, 0, vid.WIPE_COUNT - 1), vid.ui().sel | 0, K.now()); } },
+    run: (c, a) => { vid.tryWipe(Host.clamp(a.value | 0, 0, vid.WIPE_COUNT - 1), vid.ui().sel | 0, K.now()); } },
   { id: 'vid.kara', args: {}, label: 'KARAOKE', icon: 'rename', tip: 'The singer\'s lines over the picture, sung a syllable at a time', on: c => !!vid.kara((c || C.ctx()).s).on, gen: () => ({}),
     run: c => { const k = vid.kara(c.s), ops = vid.karaOps(c.s, 'on', k.on ? 0 : 1); if (!k.on && k.t < 0) { const t = c.s.tracks.findIndex(tr => (tr.patterns || []).some(p => (p.notes || []).some(n => n.w))); if (t >= 0) ops.push(window.S88Ops.set(['video', 'kara', 't'], t)); } return ops; } },
   { id: 'vid.karaBars', args: {}, label: 'PITCH BARS', noIcon: 'its name', tip: 'The singer\'s notes as bars by pitch, over the lines', on: c => !!vid.kara((c || C.ctx()).s).bars, gen: () => ({}),
     run: c => vid.karaOps(c.s, 'bars', vid.kara(c.s).bars ? 0 : 1) },
   { id: 'vid.karaFrom', args: { value: 'int' }, label: 'SINGER', noIcon: 'a choice', tip: 'The track whose words the lines show', get: c => vid.kara(c.s).t + 1,
-    gen: (c, r) => ({ value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => vid.karaOps(c.s, 't', K.clamp((a.value | 0) - 1, -1, c.s.tracks.length - 1)) },
+    gen: (c, r) => ({ value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => vid.karaOps(c.s, 't', Host.clamp((a.value | 0) - 1, -1, c.s.tracks.length - 1)) },
   // clips
   { id: 'vid.clipImport', args: { slot: 'int' }, label: 'IMPORT', icon: 'import', tip: (c, a) => 'A picture or a film into clip slot ' + ((a.slot | 0) + 1), gen: (c, r) => ({ slot: rnd(r, 8) }),
-    run: (c, a) => { vid.importFile(K.clamp(a.slot | 0, 0, 7)); } },
+    run: (c, a) => { vid.importFile(Host.clamp(a.slot | 0, 0, 7)); } },
   { id: 'vid.clipTest', args: { slot: 'int' }, label: 'TEST CARD', icon: 'star', tip: (c, a) => 'Colour bars in clip slot ' + ((a.slot | 0) + 1) + ', a line sweeping across', gen: (c, r) => ({ slot: rnd(r, 8) }),
-    run: (c, a) => vid.clipOps(c.s, K.clamp(a.slot | 0, 0, 7), vid.testCard()) },
+    run: (c, a) => vid.clipOps(c.s, Host.clamp(a.slot | 0, 0, 7), vid.testCard()) },
   { id: 'vid.clipDel', args: { slot: 'int' }, label: 'DELETE CLIP', icon: 'del', tip: (c, a) => 'Empty clip slot ' + ((a.slot | 0) + 1), when: (c, a) => !!vid.clips(c.s)[a.slot | 0], needs: c => vid.clips(c.s).some(Boolean) ? null : ['vid.clipTest', { slot: 0 }],
     gen: (c, r) => { const f = SLOTS.filter(k => vid.clips(c.s)[k]); return f.length ? { slot: f[rnd(r, f.length)] } : null; }, run: (c, a) => vid.clipOps(c.s, a.slot | 0, null) },
   { id: 'vid.clipPick', args: { slot: 'int' }, label: 'CLIP SLOT', noIcon: 'its name', tip: (c, a) => 'Clip slot ' + ((a.slot | 0) + 1) + ': its name, note and source below', on: (c, a) => (vid.ui().clip | 0) === (a.slot | 0),
-    gen: (c, r) => ({ slot: rnd(r, 8) }), run: (c, a) => { vid.ui().clip = K.clamp(a.slot | 0, 0, 7); } },
+    gen: (c, r) => ({ slot: rnd(r, 8) }), run: (c, a) => { vid.ui().clip = Host.clamp(a.slot | 0, 0, 7); } },
   clipText('vid.clipName', 'name', 'NAME', 'The clip\'s name, as its slot shows it'),
   clipText('vid.clipNote', 'note', 'NOTE', 'What the clip is, in your words'),
   clipText('vid.clipTitle', 'title', 'TITLE', 'The film it came from'),
@@ -169,9 +170,9 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
   libText('vid.libCat', 'item', 'CAT. NO.', 'Its number in the film library\'s catalogue'),
   libText('vid.libLicence', 'licence', 'LICENCE', 'Whose it is, and how it may be used'),
   { id: 'vid.libSlot', args: { value: 'int' }, label: 'INTO SLOT', noIcon: 'a choice', tip: 'The clip slot the film goes into', get: () => vid.ui().clip | 0,
-    gen: (c, r) => ({ value: rnd(r, 8) }), run: (c, a) => { vid.ui().clip = K.clamp(a.value | 0, 0, 7); } },
+    gen: (c, r) => ({ value: rnd(r, 8) }), run: (c, a) => { vid.ui().clip = Host.clamp(a.value | 0, 0, 7); } },
   { id: 'vid.libLen', args: { value: 'int' }, label: 'FRAMES', noIcon: 'a choice', tip: 'How many of its 64 frames the film brings. MOST: what fits', get: () => vid.ui().libN | 0,
-    gen: (c, r) => ({ value: rnd(r, 5) }), run: (c, a) => { vid.ui().libN = K.clamp(a.value | 0, 0, 4); } },
+    gen: (c, r) => ({ value: rnd(r, 5) }), run: (c, a) => { vid.ui().libN = Host.clamp(a.value | 0, 0, 4); } },
   { id: 'vid.libPut', args: {}, label: 'PUT IN SLOT', icon: 'import', tip: c => 'The film into clip slot ' + ((vid.ui().clip | 0) + 1) + ', its note and source with it',
     when: c => !!vid.library()[vid.ui().lib | 0], gen: () => ({}), run: () => { const f = vid.library()[vid.ui().lib | 0]; if (f) vid.libPut(vid.ui().clip | 0, f); } },
   // cues
@@ -189,7 +190,7 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
   cueChoice('vid.cueDo', 'do', 'DOES', vid.CUE_DO, 'In or out, cut at once or wiped over its beats'),
   { id: 'vid.cueWipe', args: { k: 'int', value: 'int' }, label: 'WIPE', noIcon: 'its icon', tip: (c, a) => a.value != null ? 'Wipe with ' + vid.wipeName(a.value | 0) : 'The cue\'s wipe, one of ' + vid.WIPE_COUNT,
     get: (c, a) => (vid.cues(c.s)[a.k | 0] || {}).wipe | 0, gen: cueGen((c, r) => ({ value: rnd(r, vid.WIPE_COUNT) })),
-    run: (c, a) => vid.cueSetOps(c.s, a.k | 0, 'wipe', K.clamp(a.value | 0, 0, vid.WIPE_COUNT - 1)) },
+    run: (c, a) => vid.cueSetOps(c.s, a.k | 0, 'wipe', Host.clamp(a.value | 0, 0, vid.WIPE_COUNT - 1)) },
 ])));
 const bind = (id, args, extra) => Object.assign(C.bind(id, args), R[id] || {}, extra || {});
 
@@ -355,9 +356,9 @@ function source(x, y, w, h, s) {
         down: () => { const d = K.drag; d.v0 = Object.assign({}, env); d.sx = sx; },
         move: (mx, my) => {
           const d = K.drag; if (!d || !d.v0) return; const fr = Math.round((mx - d.x0) / d.sx);
-          if (id === 'vid.envA') C.exec('vid.a', { ch: i, value: K.clamp(d.v0.a + fr, 0, 120) });
-          else if (id === 'vid.envR') C.exec('vid.r', { ch: i, value: K.clamp(d.v0.r + fr, 0, 120) });
-          else { C.exec('vid.d', { ch: i, value: K.clamp(d.v0.d + fr, 0, 120) }); C.exec('vid.s', { ch: i, value: K.clamp(Math.round(d.v0.s - (my - d.y0) * 255 / Math.max(8, by - top)), 0, 255) }); }
+          if (id === 'vid.envA') C.exec('vid.a', { ch: i, value: Host.clamp(d.v0.a + fr, 0, 120) });
+          else if (id === 'vid.envR') C.exec('vid.r', { ch: i, value: Host.clamp(d.v0.r + fr, 0, 120) });
+          else { C.exec('vid.d', { ch: i, value: Host.clamp(d.v0.d + fr, 0, 120) }); C.exec('vid.s', { ch: i, value: Host.clamp(Math.round(d.v0.s - (my - d.y0) * 255 / Math.max(8, by - top)), 0, 255) }); }
         } });
     }); }
   ry += eh + 4;
@@ -500,7 +501,7 @@ function cues(x, y, w, h, s) {
 // picked to TRY. TRY runs the wipe once on the picture (the picked channel wiped in), no cue made.
 function wipes(x, y, w, h, s) {
   panel(x, y, w, h, 'WIPES');
-  const ui = vid.ui(), l = vid.cues(s), k = K.clamp(ui.cue | 0, 0, Math.max(0, l.length - 1)), cue = l[k];
+  const ui = vid.ui(), l = vid.cues(s), k = Host.clamp(ui.cue | 0, 0, Math.max(0, l.length - 1)), cue = l[k];
   if (!vid.ready()) { K.elide('vid.wnone', x + 8, y + 40, w - 16, 'THE VSE-88 IS STARTING', 'g5', 'small'); return; }
   const nf = vid.wipeFamilies(), fams = Array.from({ length: nf }, (_, f) => vid.familyName(f)), picked = cue ? cue.wipe | 0 : ui.tryW | 0;
   K.pick('vid.wipeFam', x + 8, y + 24, Math.min(150, w - 16), 18, bind('vid.wipeFam', {}, { label: null, opts: fams }));
@@ -514,10 +515,10 @@ function wipes(x, y, w, h, s) {
     K.pick('vid.cueBcol', ec[2][0], ey, ec[2][1], 18, bind('vid.cueBcol', { k }, { label: null, opts: vid.BCOLS }));
     K.button('vid.cueRev', ec[3][0], ey, ec[3][1], 18, { cmd: 'vid.cueRev', args: { k }, icon: 'flip' });
   } else K.elide('vid.wedge', x + 8, ey + 9, w - 16, 'SOFT, EDGE AND REVERSE BELONG TO A CUE. ADD ONE ON CUES', 'g5', 'small');
-  const list = vid.familyOf(K.clamp(ui.fam | 0, 0, nf - 1)), cols = Math.max(2, Math.floor((w - 12) / 76)), tw = Math.floor((w - 16) / cols), th = Math.round(tw * 40 / 64) + 14;
+  const list = vid.familyOf(Host.clamp(ui.fam | 0, 0, nf - 1)), cols = Math.max(2, Math.floor((w - 12) / 76)), tw = Math.floor((w - 16) / cols), th = Math.round(tw * 40 / 64) + 14;
   const rows = Math.max(1, Math.floor((h - 100) / th)), per = cols * rows, pages = Math.max(1, Math.ceil(list.length / per));
   if (ui.page < 0) ui.page = cue ? Math.max(0, Math.floor(list.indexOf(cue.wipe | 0) / per)) : 0; // (opened from a cue: its page)
-  const pg = K.clamp(ui.page | 0, 0, pages - 1), now = K.now();
+  const pg = Host.clamp(ui.page | 0, 0, pages - 1), now = K.now();
   list.slice(pg * per, pg * per + per).forEach((id, j) => {
     const tx = x + 8 + (j % cols) * tw, ty = y + 72 + Math.floor(j / cols) * th, iw = tw - 6, ih = th - 16, on = picked === id;
     G.fill(tx, ty, tw - 2, th - 2, on ? 'g14' : 'g11');
@@ -540,7 +541,7 @@ function blocks(x, y, w, h) {
   panel(x, y, w, h, 'BLOCKS');
   K.button('vid.blocksAir', x + w - 112, y + 3, 104, 18, { cmd: 'vid.blocksAir', label: st.on ? 'OFF AIR' : 'ON AIR', icon: 'power', col: 'rec' });
   const cols = 3, tw = Math.floor((w - 16) / cols), th = Math.round((tw - 6) * 0.625) + 16, rows = 2, per = cols * rows;
-  const sel = K.clamp(ui.box | 0, 0, Math.max(0, list.length - 1)), pg = Math.floor(sel / per), items = list.length < B.MAX ? list.length + 1 : list.length;
+  const sel = Host.clamp(ui.box | 0, 0, Math.max(0, list.length - 1)), pg = Math.floor(sel / per), items = list.length < B.MAX ? list.length + 1 : list.length;
   for (let j = 0; j < per; ++j) {
     const n = pg * per + j; if (n >= items) break;
     const tx = x + 8 + (j % cols) * tw, ty = y + 26 + Math.floor(j / cols) * th, iw = tw - 6, ih = th - 16;

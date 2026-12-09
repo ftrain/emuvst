@@ -6,6 +6,7 @@
 // sound (on a drum track, the selected pad's).
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
 V.add({ key: 'mod', name: 'MOD', icon: 'pMod', tip: 'LFOs, mod envelope and mod matrix', draw });
 const rnd = (r, n) => Math.floor(r() * n);
@@ -163,7 +164,7 @@ function matrix(pt, x, y, w, h) {
   if (loose.length) group(-1, shortest());
   const total = Math.max(...colY), more = total > r.h, SB = K.SB(), iw = r.w - (more ? SB + 4 : 0);
   const cw = (iw - gap * (ncol - 1)) / ncol, X = c => r.x + c * (cw + gap);
-  const off = U.modScroll = more ? K.clamp(U.modScroll | 0, 0, total - r.h) : 0;
+  const off = U.modScroll = more ? Host.clamp(U.modScroll | 0, 0, total - r.h) : 0;
   for (const it of items) { const Y = r.y + it.y - off; if (Y >= r.y && Y + it.h <= r.y + r.h) it.draw(X(it.c), Y, cw); }
   if (more) K.scrollbar('md.sb', r.x + r.w - SB, r.y, SB, r.h, { pos: off, view: r.h, total, step: rh, notch: rh, tip: 'Scroll the routes', set: v => { U.modScroll = v; }, area: { x: r.x, y: r.y, w: iw, h: r.h } });
 }
@@ -220,7 +221,7 @@ const SINGKEY = { 'voice.len': 'TRACT LENGTH', 'voice.rd': 'RD', 'voice.effort':
 const OPN = 'ABCD';
 // a route's amount slider in its unit: get, set, range, step and format over the song's amount (section 31)
 V.amtBind = (m, k) => { const u = unitOf(m); return { get: () => u.show(m.amt), set: v => C.exec('mod.amt', { k, value: u.unshow(v) }), min: u.min, max: u.max, def: 0, step: u.step, fmt: u.fmt }; };
-V.destFor = (cmd, a = {}) => {
+window.S88App.destFor = (cmd, a = {}) => { // (the core asks it, C.bind: a page's, read through V; it moves to os/app/mod.js when MOD is split)
   if (!M.destOf || !M.song) return null;
   let id = null, t = a.t != null ? a.t : U.track;
   if (cmd === 'op.value' && OPKEY[a.key]) id = 'OP ' + OPN[a.k | 0] + ' ' + OPKEY[a.key];
@@ -275,10 +276,10 @@ C.defs('global', [
     run: (c, a) => {
       const t = a.t != null ? a.t : c.t; if (t !== U.track) V.selectTrack(t);
       const p = patchOfT(t), mod = p.mod || [], used = new Set(mod.filter(assigned).map(m => m.src)), src = LFO_SRCS.find(x => !used.has(x)) || 2;
-      const k = mod.findIndex(m => !assigned(m)), at = k >= 0 ? k : mod.length; if (at >= NR()) { K.say('All ' + NR() + ' routes are in use'); return []; }
+      const k = mod.findIndex(m => !assigned(m)), at = k >= 0 ? k : mod.length; if (at >= NR()) { Host.say('All ' + NR() + ' routes are in use'); return []; }
       const u = unitOf({ dst: a.dst }), amt = u.unit === 'ct' ? u.unshow(10) : 25; // (a pitch: 10 cents, a modest vibrato)
       const r = { src, dst: a.dst, amt }, P = PPt(t).concat('mod');
-      K.say(M.MOD_SRCS[src] + ' now moves ' + V.destLabel(a.dst, t) + ', route ' + (at + 1));
+      Host.say(M.MOD_SRCS[src] + ' now moves ' + V.destLabel(a.dst, t) + ', route ' + (at + 1));
       V.go('mod'); U.modFocus = at;
       return at < mod.length ? [O.set(P.concat(at), r)] : [O.insert(P, at, r)];
     } },
@@ -288,9 +289,9 @@ C.defs('global', [
       const t = a.t != null ? a.t : c.t; if (t !== U.track) V.selectTrack(t);
       const tr = c.s.tracks[t], pi = tr.cur, pat = tr.patterns[pi], j = pat.lanes.findIndex(l => l.dst === a.dst);
       V.go('notes');
-      if (j >= 0) { U.roll.lane = j; K.say('Showing its lane'); return []; }
-      if (pat.lanes.length >= 32) { K.say('All 32 lanes are in use'); return []; }
-      U.roll.lane = pat.lanes.length; K.say('Added a lane for ' + V.destLabel(a.dst, t));
+      if (j >= 0) { U.roll.lane = j; Host.say('Showing its lane'); return []; }
+      if (pat.lanes.length >= 32) { Host.say('All 32 lanes are in use'); return []; }
+      U.roll.lane = pat.lanes.length; Host.say('Added a lane for ' + V.destLabel(a.dst, t));
       return window.S88Edits.addLane(c.s, t, pi, a.dst);
     } },
 ]);

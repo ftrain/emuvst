@@ -3,8 +3,9 @@
 // for every part of the song. Saving, exporting and importing are the title bar's; a song from a genre is COMPOSE's.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, P = window.S88PNG, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, Doc = window.S88Doc;
-const clamp = K.clamp;
+const clamp = Host.clamp;
 V.add({ key: 'files', name: 'FILES', icon: 'pFiles', tip: 'Songs, presets and init', draw });
 // the tabs, by U.files.tab (0, the old NEW SONG tab, is the disk box too: its first disk is the empty song)
 const TABS = [null, { label: 'DISK BOX', icon: 'open', tip: 'Start a song, open one you saved or a demo' }, { label: 'PRESETS', icon: 'star', tip: 'Browse and load presets' }, { label: 'INIT', icon: 'init', tip: 'Init any part of the song' }];
@@ -60,14 +61,14 @@ const replace = (label, make) => ({ title: 'NEW SONG', text: c => 'Replace ' + c
 
 C.defs('files', [
   { id: 'files.tab', args: { v: 'int' }, label: 'FILES TAB', noIcon: 'its own icon', short: (c, a) => TABS[a.v].label, icon: (c, a) => TABS[a.v].icon, on: (c, a) => tabOf() === a.v, when: (c, a) => !!TABS[a.v], tip: (c, a) => TABS[a.v].tip, gen: (c, r) => ({ v: 1 + rnd(r, 3) }), run: (c, a) => { U.files.tab = a.v; if (a.v === 1) refresh(); } },
-  { id: 'song.init', args: {}, label: 'EMPTY SONG', short: 'EMPTY SONG', icon: 'newdoc', tip: 'Start an empty song at 120 BPM', confirm: replace('an empty song'), gen: () => ({}), run: () => { V.setSong(V.INIT.song()); K.say('New song: ' + M.song.name); } },
+  { id: 'song.init', args: {}, label: 'EMPTY SONG', short: 'EMPTY SONG', icon: 'newdoc', tip: 'Start an empty song at 120 BPM', confirm: replace('an empty song'), gen: () => ({}), run: () => { V.setSong(V.INIT.song()); Host.say('New song: ' + M.song.name); } },
   { id: 'disk.open', args: { file: 'str?', kind: 'str', name: 'str' }, label: 'OPEN A DISK', icon: 'open', tip: (c, a) => 'Open ' + a.name, when: (c, a) => !!a.name,
     confirm: { title: (c, a) => 'OPEN ' + a.name, text: (c, a) => 'Replace ' + c.s.name + ' with ' + a.name + '? Save first if you want to keep it.', ok: 'OPEN' },
     gen: (c, r) => { const it = diskItems().filter(d => d.kind !== 'new'); const x = it[rnd(r, it.length)]; return x ? { kind: x.kind, name: x.name, file: x.file } : null; },
     run: async (c, a) => {
-      if (a.kind === 'demo') { const j = await L.fetchJSON('songs/' + a.file); if (!j) return K.say("Couldn't load " + a.name); V.setSong(j); }
-      else { const b = await L.api('loadSong', a.name); if (!b) return K.say("Couldn't read " + a.name); const s = await L.songFromPNG(P.fromB64(b)); if (!s) return K.say(a.name + ' has no song in it'); Doc.load(s, { undoable: true, label: 'OPEN' }); }
-      K.say('Opened ' + M.song.name);
+      if (a.kind === 'demo') { const j = await L.fetchJSON('songs/' + a.file); if (!j) return Host.say("Couldn't load " + a.name); V.setSong(j); }
+      else { const b = await L.api('loadSong', a.name); if (!b) return Host.say("Couldn't read " + a.name); const s = await L.songFromPNG(P.fromB64(b)); if (!s) return Host.say(a.name + ' has no song in it'); Doc.load(s, { undoable: true, label: 'OPEN' }); }
+      Host.say('Opened ' + M.song.name);
     } },
   { id: 'disk.delete', args: { name: 'str' }, label: 'THROW A DISK AWAY', icon: 'trash', tip: 'Throw this disk away', when: (c, a) => !!a.name, confirm: { title: (c, a) => 'DELETE ' + a.name, text: (c, a) => 'Delete the saved song ' + a.name + '?', ok: 'DELETE' },
     gen: (c, r) => { const it = (U.files.songs || []); const x = it[rnd(r, it.length)]; return x ? { name: x.name } : null; }, run: (c, a) => L.api('deleteSong', a.name).then(refresh) },
@@ -78,7 +79,7 @@ C.defs('files', [
     gen: (c, r) => { const all = KINDS.flatMap(([k]) => (L.user[k] || []).map(u => ({ kind: k, name: u.name }))); return all.length ? all[rnd(r, all.length)] : null; }, run: (c, a) => L.api('deletePreset', a.kind, a.name).then(() => L.refreshUser(a.kind)) },
   { id: 'init.part', args: { i: 'int' }, label: (c, a) => 'INIT ' + ((INITS()[a.i] || [])[0] || ''), icon: (c, a) => (INITS()[a.i] || [])[1] || 'init', tip: (c, a) => (INITS()[a.i] || [])[2] || '', when: (c, a) => !!INITS()[a.i],
     confirm: { title: (c, a) => 'INIT ' + INITS()[a.i][0], text: (c, a) => INITS()[a.i][2] + '.', ok: 'INIT' }, gen: (c, r) => ({ i: rnd(r, 14) }),
-    run: (c, a) => { const [label, , , act] = INITS()[a.i]; const ops = act(); K.say('Init ' + label); return ops; } },
+    run: (c, a) => { const [label, , , act] = INITS()[a.i]; const ops = act(); Host.say('Init ' + label); return ops; } },
 ]);
 
 function draw(r) {

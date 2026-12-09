@@ -6,8 +6,9 @@
 // the revision; the one chosen opened. MASTER: SMART MIX, the master level, the MXA-88's settings and what it measures.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
-const clamp = K.clamp;
+const clamp = Host.clamp;
 const SEND_COL = ['t3', 't5', 't6'];
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
 const perf = (t, k, label, col) => ({ draw: (x, y, w, h) => LO.perfBar('lo.mx.' + k + '.' + t, t, k, x, y, w, h, { label, col }) });

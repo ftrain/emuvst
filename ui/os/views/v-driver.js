@@ -9,8 +9,9 @@
 // No tab: SOUND opens it (its parent).
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
-const clamp = K.clamp, rnd = (r, n) => Math.floor(r() * n);
+const clamp = Host.clamp, rnd = (r, n) => Math.floor(r() * n);
 V.add({ key: 'driver', name: 'DRIVER', icon: 'driver', parent: 'sound', tip: 'The music driver: arps, waves, pulse and filter, a tick at a time', draw });
 
 // ======================================================================= the driver's shape (the song's patch.drv)
@@ -79,16 +80,16 @@ const auditionNote = c => c.drum ? (patchOf(c).note != null ? patchOf(c).note : 
 C.need('driver.on', hasDrv, 'the music driver on the sound');
 C.defs('driver', [
   { id: 'drv.add', args: {}, label: 'ADD A DRIVER', short: 'ADD A DRIVER', icon: 'plus', when: c => !hasDrv(c), tip: 'Give this sound a driver: four tick tables, all empty', gen: () => ({}),
-    run: c => { K.say('A driver for ' + (patchOf(c).name || 'the sound')); return [O.set(DP(c), D.newDriver())]; } },
+    run: c => { Host.say('A driver for ' + (patchOf(c).name || 'the sound')); return [O.set(DP(c), D.newDriver())]; } },
   { id: 'drv.remove', args: {}, label: 'REMOVE THE DRIVER', short: 'REMOVE', icon: 'del', requires: ['driver.on'], needs: needDrv, tip: 'Take the driver off: the sound plays as it did before', gen: () => ({}),
-    run: c => { K.say('The driver is off'); return [O.set(DP(c), undefined)]; } },
+    run: c => { Host.say('The driver is off'); return [O.set(DP(c), undefined)]; } },
   { id: 'menu.drvPreset', args: { open: 'fn?' }, label: 'STARTS', short: 'STARTS', icon: 'star', tip: 'Start from a program: chord arps, drums, sweeps, vibrato', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'drv.preset', args: { name: 'str' }, label: (c, a) => a.name || 'A START', icon: 'star', when: (c, a) => !!D.DRV_PRESETS.find(p => p.name === a.name),
     tip: (c, a) => (D.DRV_PRESETS.find(p => p.name === a.name) || {}).tip || 'A driver program', gen: (c, r) => ({ name: D.DRV_PRESETS[rnd(r, D.DRV_PRESETS.length)].name }),
     run: (c, a) => {
       const p = D.DRV_PRESETS.find(x => x.name === a.name), pt = patchOf(c), d = Object.assign(D.newDriver(), O.clone(p.drv));
       [1, 2].forEach(tab => { if (d[TABS[tab]].rows.length && allMask(pt, tab)) d[TABS[tab]].ops = allMask(pt, tab); }); // (on the operators it can drive)
-      K.say('Driver: ' + p.name); return [O.set(DP(c), d)];
+      Host.say('Driver: ' + p.name); return [O.set(DP(c), d)];
     } },
   { id: 'drv.value', args: { key: 'str' }, label: 'A DRIVER SETTING', noIcon: 'a field', when: (c, a) => hasDrv(c) && !!DRV_KEYS[a.key], needs: needDrv, tip: (c, a) => DRV_KEYS[a.key] || 'A driver setting',
     value: { path: (c, a) => DP(c, ...String(a.key).split('.')), min: (c, a) => (DRV_RANGE[a.key] || [0])[0], max: (c, a) => (DRV_RANGE[a.key] || [0, 1])[1], def: (c, a) => (DRV_RANGE[a.key] || [0, 1, 0])[2] },

@@ -6,9 +6,10 @@
 // FROM), the rate, vibrato, portamento, hard restart, chord and digi. Its own file: the rest of LO-RES is lo-*.js's.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, LO = V.lo;
 if (!LO || !LO.add) return;
-const clamp = K.clamp;
+const clamp = Host.clamp;
 const TABS = ['arp', 'wave', 'pulse', 'filter'], TNAME = ['ARP', 'WAVE', 'PULSE', 'FILTER'];
 const hex = n => (n < 16 ? '0' : '') + (n | 0).toString(16).toUpperCase();
 const PP = c => c.drum ? ['tracks', c.t, 'kit', Math.min(U.pad, (c.tr.kit || []).length - 1)] : ['tracks', c.t, 'patch'];

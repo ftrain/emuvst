@@ -17,6 +17,7 @@
     "ui/types/commands.d.ts",
     "ui/types/model.d.ts",
     "ui/types/bridge.d.ts",
+    "ui/os/host.js",
     "ui/os/doc/ops.js",
     "ui/os/doc/names.js",
     "ui/os/doc/fold.js",

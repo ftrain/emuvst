@@ -1,0 +1,41 @@
+// STELLATE 88 system software: the host (docs/STELLATE88.md 48). window.S88Host: what the machine's core (the song's
+// kernel, the commands, the screen's state: everything that is not drawing) asks of whatever shows it. The core never
+// calls a toolkit: it calls this, and each surface puts in its own. HI-RES and LO-RES (os/kit.js) say a thing in the
+// toast and ask in a dialog drawn on the canvas; the accessible surface says it in a live region and asks with real
+// buttons; a phone's native app with an alert and its own widgets. Until one is put in, the host does what a test or a
+// headless run wants: it keeps what was said, answers every question no, and its clock is the system's.
+//
+// ============================================================================ the protocol
+//   say: text                                  a short message for the person (a toast, a live region, a banner)
+//   now: -> ms                                 the clock the core times things by
+//   confirm: {title, text, ok}, yes            ask before an action; yes() if they agree (nothing if not)
+//   prompt: {title, text, value, max, upper}, answer   ask for a line of text; answer(text) if they give one
+//   frame: -> any                              changes once a frame (a surface's redraw): what may be kept for one
+//   gesture: -> string|null                    the gesture going on (a drag), so its many edits undo as one
+// Putting one in
+//   use: impl                                  a surface's: any of the calls above (the rest stay as they are)
+//   said                                       (the headless host's) every message said, last at the end
+(function () {
+'use strict';
+const Host = window.S88Host = /** @type {any} */ ({});
+const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+let frameNo = 0;
+Host.said = [];
+/** @type {Record<string, (...a: any[]) => any>} */
+const headless = {
+  say: (/** @type {string} */ s) => { Host.said.push(String(s)); if (Host.said.length > 100) Host.said.shift(); },
+  now: clock,
+  confirm: () => {},
+  prompt: () => {},
+  frame: () => frameNo,
+  gesture: () => null,
+};
+/** @type {Record<string, (...a: any[]) => any>} */
+let impl = Object.assign({}, headless);
+Host.use = (/** @type {any} */ o) => { impl = Object.assign({}, headless, o || {}); };
+Host.headless = () => { impl = Object.assign({}, headless); };
+Host.nextFrame = () => { frameNo++; }; // (a headless run's frame: what was kept for one is asked again)
+for (const k of Object.keys(headless)) Host[k] = (/** @type {any[]} */ ...a) => impl[k](...a);
+// the core's small arithmetic, here so no core file needs the toolkit for it
+Host.clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => v < a ? a : v > b ? b : v;
+})();

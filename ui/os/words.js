@@ -6,9 +6,10 @@
 // pop-up, the commands that write words, and what NOTES, VOICE and LO-RES draw them with. Defines S88V.W.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits, S = window.S88Schema, Doc = window.S88Doc;
 const W = V.W = /** @type {any} */ ({});
-const clamp = K.clamp, rnd = (r, n) => Math.floor(r() * n);
+const clamp = Host.clamp, rnd = (r, n) => Math.floor(r() * n);
 
 W.LANGS = ['EN', 'LA', 'JA'];
 W.LANG_NAMES = ['ENGLISH', 'CHURCH LATIN', 'JAPANESE'];
@@ -153,7 +154,7 @@ const wf = C.get('track.wordsFrom'); wf.value.map = (v, c) => v === c.t ? -1 : v
 // (or cmd-Return: the words are a text area, Return a new line) writes them (one undo step). Opened on notes with words, it shows them to retype.
 W.openLyric = c0 => {
   const c = c0 || C.ctx(), selIdx = V.notesSel ? V.notesSel(c) : [], idxs = selIdx.length ? selIdx : c.pat.notes.map((_, i) => i);
-  if (!idxs.length) { K.say('No notes to put words on'); return; }
+  if (!idxs.length) { Host.say('No notes to put words on'); return; }
   const groups = W.onsets(c.pat, idxs), lang = W.lang(c.tr), t = c.t, p = c.p, key = c.t + ':' + c.p;
   const lo = G.mode === 'lores';
   const d = { w: lo ? 320 : 620, icon: 'pVoice', input: { value: W.lineText(c.pat, groups), max: 2000, upper: false, lines: lo ? 1 : 4, tip: 'Type the words' }, // (LO-RES: a line, its keyboard's box one key high)
@@ -163,7 +164,7 @@ W.openLyric = c0 => {
   const go = () => {
     const text = d.value || '', c2 = C.ctx();
     if (c2.t + ':' + c2.p !== key) return;
-    W.splitNow(text, lang).then(syl => { C.exec('words.set', { idxs, syl }); K.say(Math.min(syl.length, groups.length) + ' syllables on the notes'); });
+    W.splitNow(text, lang).then(syl => { C.exec('words.set', { idxs, syl }); Host.say(Math.min(syl.length, groups.length) + ' syllables on the notes'); });
   };
   d.enter = () => { K.commitEdit(); K.dialog = null; go(); K.onEdit(); };
   d.extraDraw = (x, y, w, h, typed) => {

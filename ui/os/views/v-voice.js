@@ -5,8 +5,9 @@
 // move along, aimed as the cube's automorph is). The words are NOTES's (spec 21.x).
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
-const clamp = K.clamp;
+const clamp = Host.clamp;
 const rnd = (r, n) => Math.floor(r() * n);
 const PP = c => c.drum ? ['tracks', c.t, 'kit', Math.min(U.pad, (c.tr.kit || []).length - 1)] : ['tracks', c.t, 'patch'];
 const pt = c => O.get(c.s, PP(c));
@@ -95,7 +96,7 @@ C.defs('sound', [ // (SOUND's: a VOICE operator's card)
   { id: 'voice.throat', args: {}, label: 'THE THROAT', noIcon: 'its name', on: () => !!U.voiceThroat, requires: ['voice.op'], needs: needsV, tip: 'The throat as it sings, or the vowel square', gen: () => ({}),
     run: () => { U.voiceThroat = U.voiceThroat ? 0 : 1; } },
   { id: 'voice.aim', args: {}, label: 'AIM', icon: 'bullseye', on: () => SQ.aim, requires: ['voice.op'], needs: needsV, tip: () => SQ.aim ? 'Click in the square to add points, here again when done' : 'Aim a path. Each click in the square adds a point to sing through', gen: () => ({}),
-    run: () => { SQ.aim = !SQ.aim; if (!SQ.aim) K.say('The path: done aiming'); } },
+    run: () => { SQ.aim = !SQ.aim; if (!SQ.aim) Host.say('The path: done aiming'); } },
   { id: 'voice.aimPoint', args: { x: 'int', y: 'int' }, label: 'A POINT OF THE PATH', icon: 'bullseye', when: (c, a) => hasV(c) && a.x >= 0 && a.x <= 127 && a.y >= 0 && a.y <= 127, needs: needsV, tip: 'Add a point to the path the vowel moves along', gen: (c, r) => ({ x: rnd(r, 128), y: rnd(r, 128) }),
     run: (c, a) => { const o = vo(c), m = isPath(o.morph) ? O.clone(o.morph) : { on: 1, from: { x: o.pos || 0, y: o.posY || 0, z: 0 }, stages: [], loop: 0 };
       if (!m.stages.length) m.from = { x: o.pos || 0, y: o.posY || 0, z: 0 }; if (m.stages.length >= 8) return [];

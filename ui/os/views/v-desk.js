@@ -7,8 +7,9 @@
 // the screen's state and puts one back with one undo step.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
-const clamp = K.clamp;
+const clamp = Host.clamp;
 const rnd = (r, n) => Math.floor(r() * n);
 const clone = o => JSON.parse(JSON.stringify(o));
 const SEND_COL = ['t3', 't5', 't6'];
@@ -191,16 +192,16 @@ C.defs('mix', [
     get: (c, a) => Object.assign({ cut: 0 }, EQ_DEF(), (c.s.mix || {}).eq || {})[a.band], gen: (c, r) => ({ band: EQ_BANDS[rnd(r, 5)][0], value: rnd(r, 128) }),
     run: (c, a) => { const e = eqSet((c.s.mix || {}).eq, a.band, a.value); return O.equal(e, (c.s.mix || {}).eq) ? [] : [O.set(['mix', 'eq'], e)]; } },
   { id: 'mix.mono', args: {}, label: 'MONO', short: 'MONO', noIcon: 'its label', on: () => !!M.monoMonitor, tip: () => M.monoMonitor ? 'Back to stereo' : 'Listen in mono (the song is not changed)', gen: () => ({}),
-    run: () => { M.monoMonitor = !M.monoMonitor; K.say(M.monoMonitor ? 'Listening in mono' : 'Stereo'); } },
+    run: () => { M.monoMonitor = !M.monoMonitor; Host.say(M.monoMonitor ? 'Listening in mono' : 'Stereo'); } },
   { id: 'mix.ab', args: { v: 'int' }, label: (c, a) => 'MIX ' + 'AB'[a.v | 0], short: (c, a) => 'AB'[a.v | 0], noIcon: 'its letter', when: (c, a) => a.v === 0 || a.v === 1, on: (c, a) => !!U.mix.ab && U.mix.ab.cur === a.v,
     tip: (c, a) => !U.mix.ab ? 'Keep this mix as A and try another as B' : U.mix.ab.cur === a.v ? 'You are hearing mix ' + 'AB'[a.v] : 'Hear mix ' + 'AB'[a.v] + ' (this one is kept as ' + 'AB'[U.mix.ab.cur] + ')',
     gen: (c, r) => ({ v: rnd(r, 2) }),
     run: (c, a) => {
       const now = mixOf(c.s);
-      if (!U.mix.ab) { U.mix.ab = { cur: a.v, mixes: [now, clone(now)] }; K.say('Mix ' + 'AB'[a.v] + ': both the same for now'); return []; }
+      if (!U.mix.ab) { U.mix.ab = { cur: a.v, mixes: [now, clone(now)] }; Host.say('Mix ' + 'AB'[a.v] + ': both the same for now'); return []; }
       if (U.mix.ab.cur === a.v) return [];
       U.mix.ab.mixes[U.mix.ab.cur] = now; U.mix.ab.cur = a.v;
-      K.say('Mix ' + 'AB'[a.v]);
+      Host.say('Mix ' + 'AB'[a.v]);
       return mixOps(c.s, U.mix.ab.mixes[a.v]);
     } },
   { id: 'mix.abForget', args: {}, label: 'FORGET A AND B', icon: 'del', when: () => !!U.mix.ab, tip: 'Keep the mix you hear, forget the other', gen: () => ({}), run: () => { U.mix.ab = null; } },

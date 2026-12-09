@@ -4,8 +4,9 @@
 // name, tempo, swing, key and scale; NEW SONG, REDO).
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
-const clamp = K.clamp;
+const clamp = Host.clamp;
 
 // the list: three columns of big buttons, then HI-RES, ABOUT and the start-up screen's setting
 LO.add({ key: 'more', name: 'MORE', icon: 'more16', tab: 'more', hi: null, covers: ['view.lores', 'app.about', 'setup.boot'], draw(r) {

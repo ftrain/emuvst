@@ -8,6 +8,7 @@
 // Defines V.vid.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, V = window.S88V, O = window.S88Ops, L = window.S88L, U = V.U, St = window.S88State, P64 = window.S88PNG;
 const vid = V.vid = /** @type {any} */ ({});
 
@@ -87,7 +88,7 @@ vid.showOps = (s, ch) => {
   const c = vid.chan(s, ch); let ops = [];
   if ((c.fader | 0) < 32) ops = vid.ops(s, ch, 'fader', 255);
   if (c.mute) ops = vid.then(s, ops, t => vid.ops(t, ch, 'mute', 0));
-  if (ops.length && window.S88K && window.S88K.say) window.S88K.say('Channel ' + (ch + 1) + ' up, so its cue shows');
+  if (ops.length) window.S88Host.say('Channel ' + (ch + 1) + ' up, so its cue shows');
   return ops;
 };
 vid.cueAddOps = (s, cue) => { if (vid.cues(s).length >= vid.MAX_CUES) return []; const q = Object.assign({ bar: 0, ch: 0, do: 'CUT IN', wipe: 0, beats: 4 }, cue); return vid.then(s, vid.setOps(s, ['cues'], vid.cues(s).concat([q]).sort(byTime)), t => vid.showOps(t, q.ch)); };
@@ -304,18 +305,18 @@ vid.clipBytes = s => vid.clips(s).reduce((n, c) => n + (c ? c.n * vid.CW * vid.C
 // a file in a clip slot: a picture (a still) or a film (its first frames, 12 a second); the song's clips in one undo step
 vid.importFile = async slot => {
   const K = window.S88K;
-  if (typeof document === 'undefined' || !document.createElement || !L.local || !L.local.importFile) return K && K.say('Clips come in from a file, in the browser');
+  if (typeof document === 'undefined' || !document.createElement || !L.local || !L.local.importFile) return K && Host.say('Clips come in from a file, in the browser');
   const f = await (vid.picker || L.local.importFile)(['png', 'jpg', 'jpeg', 'gif', 'webp', 'mp4', 'webm', 'mov']);
   if (!f) return;
   const frames = await vid.decode(f).catch(() => null);
-  if (!frames || !frames.length) return K && K.say("Couldn't read " + f.name);
+  if (!frames || !frames.length) return K && Host.say("Couldn't read " + f.name);
   return vid.putClip(slot, f.name.replace(/\.[^.]*$/, ''), frames);
 };
 vid.putClip = (slot, name, frames) => {
   const K = window.S88K, clip = vid.clipFromRGBA(name, frames), s = M.song;
-  if (vid.clipBytes(s) - ((vid.clips(s)[slot] || { n: 0 }).n * vid.CW * vid.CH) + clip.n * vid.CW * vid.CH > vid.CLIP_RAM) return K && K.say('The clip memory is full');
+  if (vid.clipBytes(s) - ((vid.clips(s)[slot] || { n: 0 }).n * vid.CW * vid.CH) + clip.n * vid.CW * vid.CH > vid.CLIP_RAM) return K && Host.say('The clip memory is full');
   window.S88Doc.dispatch(vid.clipOps(s, slot, clip), { label: 'IMPORT CLIP' });
-  if (K) K.say('Clip ' + (slot + 1) + ': ' + clip.name + ', ' + clip.n + (clip.n === 1 ? ' frame' : ' frames'));
+  if (K) Host.say('Clip ' + (slot + 1) + ': ' + clip.name + ', ' + clip.n + (clip.n === 1 ? ' frame' : ' frames'));
   return clip;
 };
 // ======================================================================= the clip library (43.16): films from archive.org
@@ -366,17 +367,17 @@ vid.libLoad = c => vid.libImage[c.id] || (typeof Image === 'undefined' ? null : 
 // a library clip into a slot: its frames that fit, its note, URL and info with it
 vid.libPut = async (slot, c, grid) => {
   const K = window.S88K, s = M.song, n = vid.libCount(s, slot);
-  if (!n) return K && K.say('No room in the clip memory for that. Fewer frames, or empty a slot');
+  if (!n) return K && Host.say('No room in the clip memory for that. Fewer frames, or empty a slot');
   if (!grid) {
     const G = window.S88G, img = vid.libLoad(c);
-    if (!img) return K && K.say('The library is in the browser');
+    if (!img) return K && Host.say('The library is in the browser');
     if (!img.complete || !img.naturalWidth) await new Promise((res, rej) => { img.onload = res; img.onerror = rej; }).catch(() => null);
     grid = img.naturalWidth ? G.rgbaOf(img, img.naturalWidth, img.naturalHeight) : null;
-    if (!grid) return K && K.say("Couldn't read " + c.name);
+    if (!grid) return K && Host.say("Couldn't read " + c.name);
   }
   const clip = Object.assign(vid.clipFromRGBA(c.name, vid.libFrames(grid, n)), { note: c.note || '', url: c.url || '', title: String(c.title || '').slice(0, 60), year: String(c.year || '').slice(0, 12), cat: String(c.item || '').toUpperCase().slice(0, 24), licence: String(c.licence || '').slice(0, 40) });
   window.S88Doc.dispatch(vid.clipOps(M.song, slot, clip), { label: 'CLIP FROM THE LIBRARY' });
-  if (K) K.say('Clip ' + (slot + 1) + ': ' + clip.name + ', ' + n + ' frames');
+  if (K) Host.say('Clip ' + (slot + 1) + ': ' + clip.name + ', ' + n + ' frames');
   return clip;
 };
 // a slot's clip's note, URL or name changed (in the song)
@@ -558,7 +559,7 @@ const push = s0 => {
   // TYPE CARTRIDGE 1 (43.13): in or out of the slot; a song that wants it while it is out says so, once
   if ((cartIn ? 1 : 0) !== cartNow) { cartNow = cartIn ? 1 : 0; mod.cart(cartNow); }
   const miss = vid.cartMissing(s), mk = miss.length ? miss.join(',') : '';
-  if (mk && cartWarned !== s) { cartWarned = s; window.S88K.say('This song\'s WORDS want ' + vid.CART.name + ' (' + miss.join(', ') + '). It is out: SANS instead'); }
+  if (mk && cartWarned !== s) { cartWarned = s; window.S88Host.say('This song\'s WORDS want ' + vid.CART.name + ' (' + miss.join(', ') + '). It is out: SANS instead'); }
   if (!mk && cartWarned === s) cartWarned = null;
   loadClips(s);
   return v.fps === 25 ? 25 : 30;

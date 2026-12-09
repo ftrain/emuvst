@@ -4,8 +4,9 @@
 // track rendered in; TRIM. RECORD: the punch in and out, the count, RECORD and STOP, the input's level.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
-const clamp = K.clamp;
+const clamp = Host.clamp;
 // (an icon only where it has its two-dot drawing, LO-RES's size: the editor's tools have theirs at 12 and 16 only, so their labels stand alone)
 const dots = icon => !!icon && G.iconSizes(icon).includes(/16$/.test(icon) ? 32 : 24);
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: dots(icon) ? icon : null }, o || {}) });

@@ -273,6 +273,13 @@ Things already known to look at:
   scores do in RTL languages) by choice, written down.
 - Done: commands out of the view files; one string table in Fluent; an RTL pseudo-locale that mirrors the screen, walked
   by the tests.
+- *Progress (2026-12-09; Paul: "a mobile app in Swift using native widgets should be able to use the same interfaces as
+  the accessible version for the blind or the web wasm retro version"): spec 48. The core runs alone (no toolkit, no
+  canvas, no DOM: tests/core.test.mjs, in both checks); the host interface (`S88Host`: say, confirm, prompt, the clock)
+  in place of the kit in every command; `C.describe`/`C.act`, a control as data for any surface; the video chip behind
+  `S88Vse` (spec 43.17). Pages moved into the core: the song's values and undo, CHORDS (37 of 676 commands). Next: the
+  other pages a page at a time (MIX, NOTES, SOUND, ARRANGE ...), LO-RES's 72 copied choices into their commands, the
+  file pickers into the host, then each page's layout as data.*
 
 ## 11. Help and a tutorial, as an old manual
 

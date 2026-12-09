@@ -8,14 +8,15 @@
 // machine as it runs: where each part runs, what it costs, how much room is left, and what to do when it is tight.
 (function () {
 'use strict';
+const Host = window.S88Host;
 /** @type {S88Model} */
 const M = window.S88;
 const G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C;
 V.add({ key: 'memory', name: 'MEMORY', icon: 'mMEMORY', parent: 'files', tip: 'The ROM, the RAM and the card\'s disk as they fill', draw });
 const VIEWS = ['MEMORY', 'CPU', 'SYSTEM'], MS = { view: 0 };
 C.defs('memory', [
-  { id: 'memory.view', args: { value: 'int' }, label: 'MEMORY VIEW', noIcon: 'a choice', tip: (c, a) => a.value != null ? 'Show ' + VIEWS[K.clamp(a.value | 0, 0, 2)] : 'The memory, the CPU, or the whole machine reviewed',
-    get: () => MS.view, gen: (c, r) => ({ value: Math.floor(r() * 3) }), run: (c, a) => { MS.view = K.clamp(a.value | 0, 0, 2); } },
+  { id: 'memory.view', args: { value: 'int' }, label: 'MEMORY VIEW', noIcon: 'a choice', tip: (c, a) => a.value != null ? 'Show ' + VIEWS[Host.clamp(a.value | 0, 0, 2)] : 'The memory, the CPU, or the whole machine reviewed',
+    get: () => MS.view, gen: (c, r) => ({ value: Math.floor(r() * 3) }), run: (c, a) => { MS.view = Host.clamp(a.value | 0, 0, 2); } },
 ]);
 // the kinds, as the engine names them (Studio::budgetJson), their names on the screen and their colours
 const KINDS = [['library', 'LIBRARY', 'g5'], ['tablesRom', 'ROM TABLES', 't5'], ['userSamples', 'SAMPLES', 't3'], ['longSamples', 'LONG SAMPLES', 't4'],

@@ -3,8 +3,9 @@
 // in. INIT: any part of the song back to plain.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, L = window.S88L, LO = V.lo;
-const clamp = K.clamp;
+const clamp = Host.clamp;
 const F = () => V.files;
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
 const VIEWS_OF_TAB = ['disks', 'disks', 'presets', 'init'];

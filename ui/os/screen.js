@@ -3,8 +3,9 @@
 // drawing helpers. The state is the store's (ui/os/state.js), the song the kernel's (ui/os/doc). Defines window.S88V.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, Doc = window.S88Doc, O = window.S88Ops, E = window.S88Edits, X = window.S88Transport;
-const V = window.S88V = /** @type {any} */ ({});
+const V = window.S88V = /** @type {any} */ (Object.create(window.S88App || {})); // (the core's shared logic, os/app, read through)
 V.pages = []; // {key, name, icon, tip, draw(r)}
 V.add = p => { V.pages.push(p); return p; };
 V.ALIAS = { song: 'arrange', pattern: 'notes', perform: 'arrange' }; // the pages' old names (and hash routes); PERFORM is ARRANGE's other view
@@ -47,11 +48,7 @@ V.say = K.say;
 V.commit = () => { if (M.commit) M.commit(); };
 V.edited = () => { Doc.sync(); };          // after a gesture: edits made in place become ops
 K.onEdit = () => { Doc.sync(); Doc.seal(); };
-// a step that replaced the whole song (COMPOSE's NEW SONG and MIX IN, an open): undone or redone while playing, the
-// engine takes the song at the next bar, where it is (replaceSong), as MIX IN brought it in
-const wholeSong = e => !!(e && e.ops && e.ops.some(o => Array.isArray(o.path) && !o.path.length));
-V.undo = () => { if (wholeSong(Doc.history[Doc.history.length - 1]) && M.replaceSoon) M.replaceSoon(); const l = Doc.undo(); K.say(l ? 'Undone: ' + l : 'Nothing to undo'); return l; };
-V.redo = () => { if (wholeSong(Doc.future[Doc.future.length - 1]) && M.replaceSoon) M.replaceSoon(); const l = Doc.redo(); K.say(l ? 'Redone: ' + l : 'Nothing to redo'); return l; };
+// (undo and redo are the core's: os/app/song.js, A.undo and A.redo, read through V)
 V.canUndo = Doc.canUndo; V.canRedo = Doc.canRedo;
 V.resetHistory = () => Doc.clearHistory();
 V.dispatch = (ops, label) => Doc.dispatch(ops, { label });
@@ -190,11 +187,11 @@ V.chordNotes = sym => {
 // ======================================================================= tracks: 1 to 16, as composed edits
 V.maxTracks = () => M.MAX_TRACKS || 16;
 V.addTrack = (o) => {
-  const s = M.song; if (s.tracks.length >= V.maxTracks()) return K.say('Eight tracks is the most');
-  if (Doc.dispatch(E.addTrack(s, o), { label: 'ADD TRACK' })) { V.selectTrack(M.song.tracks.length - 1); K.say('Added ' + V.tr().name); }
+  const s = M.song; if (s.tracks.length >= V.maxTracks()) return Host.say('Eight tracks is the most');
+  if (Doc.dispatch(E.addTrack(s, o), { label: 'ADD TRACK' })) { V.selectTrack(M.song.tracks.length - 1); Host.say('Added ' + V.tr().name); }
 };
-V.dupTrack = i => { if (Doc.dispatch(E.duplicateTrack(M.song, i), { label: 'DUPLICATE TRACK' })) { V.selectTrack(i + 1); K.say('Duplicated ' + M.song.tracks[i].name); } else K.say('Eight tracks is the most'); };
-V.removeTrack = i => { const name = M.song.tracks[i] && M.song.tracks[i].name; if (Doc.dispatch(E.removeTrack(M.song, i), { label: 'REMOVE TRACK' })) { V.selectTrack(Math.min(i, M.song.tracks.length - 1)); K.say('Removed ' + name); } else K.say('A song keeps at least one track'); };
+V.dupTrack = i => { if (Doc.dispatch(E.duplicateTrack(M.song, i), { label: 'DUPLICATE TRACK' })) { V.selectTrack(i + 1); Host.say('Duplicated ' + M.song.tracks[i].name); } else Host.say('Eight tracks is the most'); };
+V.removeTrack = i => { const name = M.song.tracks[i] && M.song.tracks[i].name; if (Doc.dispatch(E.removeTrack(M.song, i), { label: 'REMOVE TRACK' })) { V.selectTrack(Math.min(i, M.song.tracks.length - 1)); Host.say('Removed ' + name); } else Host.say('A song keeps at least one track'); };
 V.moveTrack = (from, to) => { if (Doc.dispatch(E.moveTrack(M.song, from, to), { label: 'MOVE TRACK' })) V.selectTrack(to); };
 
 // ======================================================================= presets, by where you are (one rule)

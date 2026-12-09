@@ -5,8 +5,9 @@
 // A track of another kind shows how to make it an AUDIO track. Defines the audio.* commands.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits;
-const clamp = K.clamp;
+const clamp = Host.clamp;
 V.add({ key: 'audio', name: 'AUDIO', icon: 'mAUDIO', parent: 'sample', tip: 'Clips of recorded audio on the bars: record, import, edit', draw }); // (no tab: SAMPLE's, SOUND's and ARRANGE's way in)
 const RATE = 44100; // a take's frames a second (the engine's audioRate)
 const rnd = (r, n) => Math.floor(r() * n);
@@ -41,7 +42,7 @@ const place = (c, id, at) => {
   if (!t || clips(c).length >= 256) return [];
   const cl = { media: id, at: at != null ? at : nextAt(c), from: 0, len: 0, loops: 1, fadeIn: 0, fadeOut: 0, gain: 0, lock: 1, bpm: t.bpm || c.s.bpm || 120 };
   st().clip = clips(c).length; st().sel = null;
-  K.say(t.name + ' on bar ' + (Math.floor(cl.at / 16) + 1));
+  Host.say(t.name + ' on bar ' + (Math.floor(cl.at / 16) + 1));
   return [O.set(T, clips(c).concat([cl]))];
 };
 // the takes the history points at (the song's, and every song an undo or a redo can bring back), the rest let go
@@ -54,15 +55,15 @@ async function edit(c, op, opts) {
   const cl = clipOf(c), s = st().sel, k = st().clip; if (!cl) return [];
   const n = takeFrames(cl), from = s ? clamp(s[0], 0, n) : 0, to = s ? clamp(s[1], 0, n) : (op === 'PASTE' ? 0 : n);
   const id = await M.audioEdit(cl.media, op, from, to, Object.assign({ gain: st().gain, track: c.t, at: cl.at || 0 }, opts || {}));
-  if (!(id > 0)) { K.say(op === 'PASTE' ? 'Nothing to paste, or no room for it' : 'That edit was refused'); return []; }
+  if (!(id > 0)) { Host.say(op === 'PASTE' ? 'Nothing to paste, or no room for it' : 'That edit was refused'); return []; }
   await M.refreshTakes();
-  if (op === 'COPY') { K.say('Copied ' + fmtSecs(to - from)); return []; }
+  if (op === 'COPY') { Host.say('Copied ' + fmtSecs(to - from)); return []; }
   const n2 = takeFrames({ media: id }), T = ['tracks', c.t, 'clips', k], ops = [O.set(T.concat('media'), id)];
   if (op === 'CROP') { ops.push(O.set(T.concat('from'), 0), O.set(T.concat('len'), 0)); st().sel = null; }
   else if (cl.len > 0 || cl.from > 0) { const f2 = Math.min(cl.from || 0, Math.max(0, n2 - 1)); if (f2 !== cl.from) ops.push(O.set(T.concat('from'), f2)); if (cl.len > 0 && f2 + cl.len > n2) ops.push(O.set(T.concat('len'), Math.max(0, n2 - f2))); }
   if (op === 'CUT') st().sel = null;
   if (op === 'PASTE') { const got = n2 - n + (to - from); st().sel = [from, from + Math.max(0, got)]; }
-  K.say(op + (s ? ' ' + fmtSecs(to - from) : '') + ': a new take. UNDO brings the old one back');
+  Host.say(op + (s ? ' ' + fmtSecs(to - from) : '') + ': a new take. UNDO brings the old one back');
   return ops;
 }
 async function importTake(c) {
@@ -70,7 +71,7 @@ async function importTake(c) {
   if (!f || !f.base64) return [];
   const name = String(f.name || 'TAKE').replace(/\.[^.]*$/, '').toUpperCase().slice(0, 16);
   const id = await M.audioImport(f.base64, name);
-  if (!(id > 0)) { K.say("Couldn't read " + (f.name || 'that file') + ', or there is no room for it'); return []; }
+  if (!(id > 0)) { Host.say("Couldn't read " + (f.name || 'that file') + ', or there is no room for it'); return []; }
   await M.refreshTakes();
   return place(C.ctx(), id);
 }
@@ -122,8 +123,8 @@ C.defs('audio', [
   { id: 'audio.record', needs: c => isAudio(c) ? null : ['track.mode', { v: 3 }], args: {}, label: 'RECORD', short: 'RECORD', icon: 'rec', when: c => isAudio(c) && !(M.audioRec && M.audioRec.state > 0), whyNot: 'Make this an AUDIO track first',
     tip: () => 'Count in ' + st().count + ' bar' + (st().count === 1 ? '' : 's') + ', then record from bar ' + st().in + (st().out ? ' to bar ' + st().out : ' until STOP'), gen: () => ({}),
     run: c => Promise.resolve(M.audioInput ? M.audioInput(true) : true).then(ok => {
-      if (!ok) { K.say('No audio input here'); return null; }
-      return Promise.resolve(M.audioRecord(c.t, st().in - 1, st().out ? st().out - 1 : -1, st().count)).then(r => { K.say(r ? (st().count ? 'Counting in' : 'Recording') : 'No room to record'); return null; });
+      if (!ok) { Host.say('No audio input here'); return null; }
+      return Promise.resolve(M.audioRecord(c.t, st().in - 1, st().out ? st().out - 1 : -1, st().count)).then(r => { Host.say(r ? (st().count ? 'Counting in' : 'Recording') : 'No room to record'); return null; });
     }) },
   { id: 'audio.recStop', needs: () => ['audio.record', {}], args: {}, label: 'STOP RECORDING', short: 'STOP', icon: 'stop', when: () => !!(M.audioRec && M.audioRec.state > 0), tip: 'Stop: the take goes on the track from the punch in', gen: () => ({}), run: () => { M.audioRecStop(); M.stop(); } },
 ]);

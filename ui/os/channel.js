@@ -11,6 +11,7 @@
 // Defines V.channel (and its commands, on VID).
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, V = window.S88V, U = V.U, vid = V.vid, C = window.S88C, K = window.S88K;
 const B = V.channel = /** @type {any} */ ({});
 
@@ -23,8 +24,8 @@ B.SECS = [2, 600];
 // length, at most twenty minutes; silence: its secs)
 B.LENS = ['SECONDS', 'BARS', 'SONG'];
 B.msOf = (b, song) => {
-  const secs = K.clamp(b.secs | 0, B.SECS[0], B.SECS[1]) * 1000, bar = 4 * 60000 / Math.max(20, (song && song.bpm) || 120);
-  if (b.len === 'BARS' && b.music !== 'SILENCE') return K.clamp(b.bars | 0, 1, 128) * bar;
+  const secs = Host.clamp(b.secs | 0, B.SECS[0], B.SECS[1]) * 1000, bar = 4 * 60000 / Math.max(20, (song && song.bpm) || 120);
+  if (b.len === 'BARS' && b.music !== 'SILENCE') return Host.clamp(b.bars | 0, 1, 128) * bar;
   if (b.len === 'SONG' && b.music !== 'SILENCE' && song) { const E = window.S88Edits, n = E && E.songBars && song.sections ? E.songBars(song) : 0; return n ? Math.min(20 * 60000, n * bar) : secs; }
   return secs;
 };
@@ -124,7 +125,7 @@ const music = async (b, n, loop) => {
   const mine = st.playing === '' || /^(YOUR SONG|SCENE)/.test(st.playing);
   if (!mine && kept) { window.S88Doc.load(JSON.parse(st.kept)); U.arrange.at = 0; if (M.flush) M.flush(); }
   const sc = /^SCENE (\d+)/.exec(m);
-  if (sc) { const i = K.clamp(+sc[1] - 1, 0, M.song.scenes.length - 1); V.transport({ type: 'LAUNCH_SCENE', i }); if (!(V.playing && V.playing())) V.transport('PLAY'); }
+  if (sc) { const i = Host.clamp(+sc[1] - 1, 0, M.song.scenes.length - 1); V.transport({ type: 'LAUNCH_SCENE', i }); if (!(V.playing && V.playing())) V.transport('PLAY'); }
   else if (!(V.playing && V.playing()) || !mine) { if (M.locate) M.locate({ bar: 0 }); V.transport('PLAY'); }
   st.playing = m;
 };
@@ -132,7 +133,7 @@ const music = async (b, n, loop) => {
 const show = async (n, loop, now) => {
   const st = B.st(), b = B.boxes()[n]; if (!b) return;
   grabFor = n; grabAt = -40; // (its tile's picture taken once its wipe in is done)
-  st.prev = st.at; st.at = n; st.loop = loop; st.t0 = now; st.until = now + K.clamp(b.secs | 0, B.SECS[0], B.SECS[1]) * 1000;
+  st.prev = st.at; st.at = n; st.loop = loop; st.t0 = now; st.until = now + Host.clamp(b.secs | 0, B.SECS[0], B.SECS[1]) * 1000;
   B.crawl = b.crawl ? { text: b.crawl.toUpperCase().slice(0, 255), speed: 32, bg: 0x018, fg: 0xFF0 } : null;
   log(B.clock(B.wall()) + ' BOX ' + (n + 1) + (b.music ? ' · ' + b.music : ''));
   // the next box's band song, made while this one plays
@@ -155,7 +156,7 @@ B.step = now => {
 };
 B.start = now => {
   const st = B.st(); if (st.on) return;
-  const l = B.boxes(); if (!l.some(b => !b.skip)) { K.say('Every box is skipped: nothing to put on the air'); return; }
+  const l = B.boxes(); if (!l.some(b => !b.skip)) { Host.say('Every box is skipped: nothing to put on the air'); return; }
   st.kept = M.songJSON ? M.songJSON() : JSON.stringify(M.song); st.keptSong = null;
   st.on = 1; st.at = -1; st.prev = -1; st.loop = 0; st.log = []; st.fails = 0; st.playing = '';
   log(B.clock(B.wall()) + ' ON THE AIR');
@@ -174,15 +175,15 @@ B.stop = () => {
 // ======================================================================= the commands (on VID's BLOCKS)
 const rnd = (r, n) => Math.floor(r() * n), boxGen = f => (c, r) => { const n = B.boxes().length; return n ? Object.assign({ n: rnd(r, n) }, f ? f(c, r) : {}) : null; };
 const pick = (id, key, label, list, tip) => ({ id, args: { n: 'int', value: 'int' }, label, noIcon: 'a choice', tip, get: (c, a) => Math.max(0, list().indexOf((B.boxes()[a.n | 0] || {})[key])),
-  gen: boxGen((c, r) => ({ value: rnd(r, list().length) })), run: (c, a) => { const l = list(); edit(a.n | 0, b => { b[key] = l[K.clamp(a.value | 0, 0, l.length - 1)]; }); } });
+  gen: boxGen((c, r) => ({ value: rnd(r, list().length) })), run: (c, a) => { const l = list(); edit(a.n | 0, b => { b[key] = l[Host.clamp(a.value | 0, 0, l.length - 1)]; }); } });
 const num = (id, key, label, min, max, tip) => ({ id, args: { n: 'int', value: 'num' }, label, noIcon: 'a number', tip, get: (c, a) => (B.boxes()[a.n | 0] || {})[key] | 0, range: { min, max },
-  gen: boxGen((c, r) => ({ value: min + rnd(r, max - min + 1) })), run: (c, a) => { edit(a.n | 0, b => { b[key] = K.clamp(Math.round(+a.value || 0), min, max); }); } });
+  gen: boxGen((c, r) => ({ value: min + rnd(r, max - min + 1) })), run: (c, a) => { edit(a.n | 0, b => { b[key] = Host.clamp(Math.round(+a.value || 0), min, max); }); } });
 const text = (id, key, label, max, tip) => ({ id, args: { n: 'int', value: 'str' }, label, noIcon: 'text', tip, get: (c, a) => (B.boxes()[a.n | 0] || {})[key] || '',
   gen: boxGen((c, r) => ({ value: ['', 'HELLO/WORLD', 'MORE AFTER THIS', 'SNOW DAY'][rnd(r, 4)] })), run: (c, a) => { edit(a.n | 0, b => { b[key] = String(a.value || '').slice(0, max); }); } });
 const DEFS = [
   { id: 'vid.blocksAir', args: {}, label: 'ON AIR', icon: 'power', tip: 'Play the boxes in order, in a loop. Your song comes back after', on: () => B.on(), gen: () => ({}),
     run: () => { if (B.on()) B.stop(); else B.start(K.now()); } },
-  { id: 'vid.boxPick', args: { n: 'int' }, label: 'A BOX', noIcon: 'its tile', tip: (c, a) => 'Open box ' + ((a.n | 0) + 1), on: (c, a) => (vid.ui().box | 0) === (a.n | 0), gen: boxGen(), run: (c, a) => { vid.ui().box = K.clamp(a.n | 0, 0, B.boxes().length - 1); } },
+  { id: 'vid.boxPick', args: { n: 'int' }, label: 'A BOX', noIcon: 'its tile', tip: (c, a) => 'Open box ' + ((a.n | 0) + 1), on: (c, a) => (vid.ui().box | 0) === (a.n | 0), gen: boxGen(), run: (c, a) => { vid.ui().box = Host.clamp(a.n | 0, 0, B.boxes().length - 1); } },
   { id: 'vid.boxAdd', args: {}, label: 'ADD A BOX', icon: 'plus', tip: 'A new box at the end: a picture, words and music', when: () => B.boxes().length < B.MAX, gen: () => ({}),
     run: () => { const l = B.boxes(), last = l[l.length - 1], n = l.length; l.push(box({ bg: B.BACKS[n % B.BACKS.length], seed: 1 + n * 7, text: 'BOX ' + (n + 1), music: last ? last.music : 'YOUR SONG' })); save(); vid.ui().box = n; } },
   { id: 'vid.boxDup', args: { n: 'int' }, label: 'DUPLICATE', icon: 'dup', tip: 'A copy of the box, after it', when: () => B.boxes().length < B.MAX, gen: boxGen(),
@@ -210,7 +211,7 @@ const DEFS = [
   num('vid.boxBars', 'bars', 'BARS', 1, 128, 'How many bars the box is on, at its music\'s tempo'),
   num('vid.boxEvery', 'every', 'EVERY', 1, 8, 'Played every loop, or only every so many'),
   { id: 'vid.boxWipe', args: { n: 'int', value: 'int' }, label: 'COMES IN', noIcon: 'a choice', tip: 'How the box comes in over the one before', get: (c, a) => ((B.boxes()[a.n | 0] || {}).wipe | 0) + 1,
-    gen: boxGen((c, r) => ({ value: rnd(r, 33) })), run: (c, a) => { edit(a.n | 0, b => { b.wipe = K.clamp(a.value | 0, 0, 32) - 1; }); } },
+    gen: boxGen((c, r) => ({ value: rnd(r, 33) })), run: (c, a) => { edit(a.n | 0, b => { b.wipe = Host.clamp(a.value | 0, 0, 32) - 1; }); } },
 ];
 C.defs('vid', DEFS.map(d => { const o = Object.assign({}, d); delete o.range; return o; }));
 // (the number fields' ranges, for C.bind)

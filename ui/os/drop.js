@@ -12,6 +12,7 @@
 // Loaded after main.js.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, L = window.S88L, V = window.S88V, Doc = window.S88Doc;
 const U = V.U;
 
@@ -51,7 +52,7 @@ function open(song) {
 V.openFiles = async files => {
   V.dragEnd();
   files = (files || []).filter(f => f && f.bytes);
-  const done = (ok, kind, text) => { K.say(text); return { ok, kind, text }; };
+  const done = (ok, kind, text) => { Host.say(text); return { ok, kind, text }; };
   if (!files.length) return done(false, 'none', 'Nothing to open in what was dropped');
   if (V.ready) await V.ready;
   const kinds = files.map(kindOf);

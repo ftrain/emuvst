@@ -58,6 +58,11 @@ typecheck() { # TypeScript's checker over the JS that tsconfig.json lists (npm i
   node tools/tsc_ui.mjs || fail "a new type error in the screen (tsconfig.ui.json, tools/tsc-ui-baseline.txt)"
   node tools/import_icon_pack.mjs --check || fail "ui/os/iconpack.js is not what tools/icons/chunky makes"
 }
+core_test() { # the core alone: no toolkit, no canvas, no DOM (tests/core.test.mjs, spec 48)
+  step "the core, headless"
+  node tests/core.test.mjs 2>&1 | grep -v '^ok'
+  [ ${pipestatus[1]} = 0 ] || fail "the core does not run without the screen (tests/core.test.mjs)"
+}
 ui_tests() { # ui_tests [env...]
   step "UI ($*)"
   env "$@" node tests/ui/run.js 2>&1 | grep -E "^FAIL|passed|HARNESS|^     " | grep -v "walked\|QUICK" | head -30
@@ -83,6 +88,7 @@ quick)
     step "ctest (the bridge and the native screen only)"; ctest_run -j 4 -R '^(s88wasm|s88bridge|s88native.*)$'
   fi
   [ $UI = 1 ] && typecheck
+  [ $UI = 1 ] && core_test
   { [ $UI = 1 ] || [ $ENGINE = 1 ]; } && ui_tests QUICK=1
   ;;
 full)
@@ -109,6 +115,7 @@ full)
   else
     echo "(no build-fuzz: tests/fuzz/fuzz.cmake says how to make it; the fuzzers are skipped)"
   fi
+  core_test
   ui_tests QUICK=0 SEED="$SEED" FUZZ=${FUZZ:-5000} > >(tee "$OUT/ui.log")
   ;;
 *) echo "usage: zsh tools/check.sh quick|full"; exit 2 ;;
