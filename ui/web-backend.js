@@ -49,8 +49,21 @@ async function boot() {
   const back = () => { if (!ctx || !wanted || ctx.state === 'running' || document.visibilityState === 'hidden') return;
     ctx.resume().then(() => { if (ctx.state === 'running') wanted = false; else armWake(); }, armWake); };
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' ? away() : back());
-  window.addEventListener('pagehide', away);
-  window.addEventListener('pageshow', back);
+  // The page going away (a reload, another address, the tab closed), on every machine: silent at once. (Paul: "when
+  // I reload the page it loads and then plays a second of audio ... from the song that was playing before": Safari
+  // ran the old page's worklet on while the new one loaded.) The engine is taken off the speakers there and then and
+  // its clock stopped; a page Safari keeps to come back to (the back button) is put back as it was.
+  let unplugged = false;
+  window.addEventListener('pagehide', e => {
+    if (!ctx) return;
+    if (node && !unplugged) { try { node.disconnect(ctx.destination); unplugged = true; } catch (err) { /* not connected */ } }
+    if (ctx.state === 'running') { wanted = true; ctx.suspend().catch(() => {}); }
+    if (!e.persisted) ctx.close().catch(() => {});
+  });
+  window.addEventListener('pageshow', e => {
+    if (e.persisted && unplugged && node && ctx.state !== 'closed') { node.connect(ctx.destination); unplugged = false; }
+    back();
+  });
   window.addEventListener('focus', back);
   ctx.addEventListener('statechange', () => { if (ctx.state === 'interrupted') { wanted = true; armWake(); } else if (ctx.state === 'running') wanted = false; });
   B.begin('engine', 'ENGINE', { icon: 'bt:engine' });
