@@ -6,13 +6,11 @@
 'use strict';
 const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits;
-const OPN = ['A', 'B', 'C', 'D'];
-const clamp = Host.clamp, rnd = (r, n) => Math.floor(r() * n);
+const { OPN, clamp, rnd, PP, opOf, chainOk, tabOf, OPF, ENVF, f, opBind, envBind, pBind, MORPH_MODES, AXES, morphMode, tableSetOf, morphEnvOf, axisDrivers, ENV_HANDLES } = window.S88App.soundParts; // (os/app/sound.js)
 V.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tip: 'The track\'s sound: algorithm, operators, filter', draw });
 
 // ======================================================================= pop-overs (shared with TABLE), open in the store
 Object.defineProperty(V, 'pop', { get: () => U.pop, set: v => { U.pop = v; }, configurable: true });
-V.popToggle = id => { U.pop = U.pop === id ? null : id; };
 V.popover = (id, x, y, w, h, title, body) => {
   if (U.pop !== id) return null;
   const CR = V.CR; x = clamp(Math.round(x), CR.x + 4, CR.x + CR.w - w - 6); y = clamp(Math.round(y), CR.y + 4, CR.y + CR.h - h - 6);
@@ -23,146 +21,37 @@ V.popover = (id, x, y, w, h, title, body) => {
   return r;
 };
 
-// ======================================================================= where the sound is, and its fields
-// the selected sound's path: the track's patch, or on a drum track the selected pad's
-const PP = c => c.drum ? ['tracks', c.t, 'kit', Math.min(U.pad, (c.tr.kit || []).length - 1)] : ['tracks', c.t, 'patch'];
-const patchOf = c => O.get(c.s, PP(c));
-const opOf = (c, k) => (patchOf(c) || { ops: [] }).ops[k];
-// (the walk's step toward a TABLE operator's commands: the operator shown made a TABLE)
-const needTable = c => { const k = U.op | 0; return opOf(c, k) && opOf(c, k).type !== 'TABLE' ? ['op.kind', { k, type: 'TABLE' }] : null; };
-V.soundPath = PP; V.soundOp = opOf; // (an operator's MANGLE chain: the mangle commands, v-notes.js)
-// an operator's MANGLE tab (docs/STELLATE88.md 30): any operator that sounds, on a pitched track (a pad is one note already)
-const chainOk = (c, k) => !c.drum && !!opOf(c, k) && (opOf(c, k).type || 'OFF') !== 'OFF';
-V.opChainOk = chainOk;
-// the tab an operator's card shows: its SOUND, or its MANGLE chain
-const tabOf = (c, k) => chainOk(c, k) && (U.opTab || {})[k] === 'MANGLE' ? 'MANGLE' : 'SOUND';
-V.opTabOf = tabOf;
-// an operator's fields and the voice's: label, range, default, format, what it does
-const OPF = {
-  wave: ['WAVE', 0, 38, 0, null, 'Waveform'], ratio: ['RATIO', 0, D.RATIOS.length - 1, 3, null, 'Pitch as a ratio to the note. x 2 is an octave up'],
-  fine: ['FINE', -50, 50, 0, K.signed, 'Fine tune, cents'], hz: ['HZ', 10, 8000, 440, null, 'A fixed pitch, in hertz'], level: ['LEVEL', 0, 100, 100, null, 'Level, or modulation amount'],
-  fb: ['FB', 0, 100, 0, null, 'Feedback, from sine towards saw and noise'], pos: ['POS', 0, 127, 0, null, 'Position in the wavetable, or brightness'],
-  posY: ['Y', 0, 127, 0, null, 'Position along Y'], posZ: ['Z', 0, 127, 0, null, 'Position along Z'], unison: ['UNI', 1, 8, 1, null, 'Unison voices'],
-  detune: ['SPRD', 0, 100, 12, null, 'Unison detune'], pan: ['PAN', -100, 100, 0, K.pan, 'Pan'], vel: ['VEL', 0, 100, 50, null, 'Velocity sensitivity'],
-  pw: ['PW', 5, 95, 50, K.pct, 'Pulse width'], bend: ['BEND', -100, 100, 0, null, 'Pitch bend from the mod envelope'], damp: ['DAMP', 0, 100, 50, null, 'How quickly the string dies away'],
-  rrMode: ['PLAY', 0, 3, 1, null, 'Which take each hit plays'], start: ['START', 0, 100, 0, K.pct, 'Start point'], rev: ['REVERSE', 0, 1, 0, null, 'Play backwards'],
-  keytrack: ['KEYS', 0, 1, 1, null, 'Pitch follows the keys'], fixed: ['FIXED', 0, 1, 0, null, 'A fixed pitch instead of a ratio'],
-  voiceType: ['SINGER', 0, 12, 1, null, 'Singer: BASS to SOPRANO, ROBOT, WHISPER, or a character (CHILD, OLD MAN, OLD WOMAN, GALACTUS, CHIPMUNK, DIVA, MONK)'], choir: ['CHOIR', 1, 4, 1, null, 'Number of singers, 1 to 4'],
-  harmony: ['SING', 0, 4, 0, null, 'What the choir sings: unison, octaves, fifths, a triad or spread'], vowel: ['VOWEL', -100, 100, 0, K.signed, 'Shift the vowels'],
-  cons: ['CONS', 0, 100, 100, null, 'Consonant strength'], breath: ['BREATH', 0, 100, 10, null, 'Breath noise'], snap: ['SNAP', 0, 100, 50, null, 'Attack and noise'],
-  // section 31
-  sub: ['SUB', 0, 100, 0, null, 'A square an octave under the wave'], dens: ['DENSITY', 0, 100, 50, null, 'How many clicks a second'],
-  pmod: ['PITCH MOD', 0, 200, 100, K.pct, 'How far the pitch routes move this operator. 100% is all of it'],
-  // SAMPLE (section 31): a transpose in semitones; the key it plays at its own pitch; which slice of a chop it plays
-  coarse: ['COARSE', -48, 48, 0, K.signed, 'Transpose, in semitones'], singCoarse: ['COARSE', -48, 48, 0, K.signed, 'Transposes the singers, in semitones'],
-  singFine: ['FINE', -50, 50, 0, K.signed, 'Tunes the singers, in cents'], root: ['ROOT', -1, 127, -1, M.noteName, 'The key that plays the sample at its own pitch. Double-click: the sample\'s own'],
-};
-// a SAMPLE operator's ROOT as it plays (its own, or the sample's), and its slice choice as a list: WHOLE, BY KEY, 1, 2 ...
-V.sampleRoot = op => op && op.root >= 0 ? op.root : ((M.samples || [])[M.sampleOf ? M.sampleOf(op || {}) : 0] || {}).root || 60;
-V.sliceOpts = op => ['WHOLE', 'BY KEY'].concat(Array.from({ length: ((op && op.slices) || []).length }, (_, i) => 'SLICE ' + (i + 1)));
-const sliceIndex = op => op.slice === -2 ? 1 : op.slice >= 0 ? op.slice + 2 : 0;
-V.sliceIndex = sliceIndex;
-const ENVF = { a: ['A', 0, 10000, 2, K.ms, 'Attack time'], d: ['D', 1, 10000, 400, K.ms, 'Decay time'], s: ['S', 0, 100, 80, K.pct, 'Sustain level'], r: ['R', 1, 10000, 300, K.ms, 'Release time'] };
-const PF = {
-  glide: ['GLIDE', 0, 1000, 0, K.ms, 'Glide time'], glideMode: ['WHEN', 0, 2, 0, null, 'When to glide: always, on overlapping notes, or on notes marked slide'],
-  accent: ['ACCENT', 0, 100, 50, K.pct, 'Accent amount: louder, with a sharper filter envelope'], filter: ['FILTER', 0, 5, 1, null, 'Filter type'], cut: ['CUT', 0, 127, 110, null, 'Cutoff'],
-  res: ['RES', 0, 100, 10, null, 'Resonance'], fenv: ['ENV', -100, 100, 0, K.signed, 'Filter envelope amount'], drive: ['DRIVE', 0, 100, 0, null, 'Drive into the filter'],
-  keytrack: ['KEY', 0, 100, 30, K.pct, 'Filter key tracking'], level: ['LEVEL', 0, 100, 90, null, 'Voice level'], width: ['WIDE', 0, 100, 30, K.pct, 'Stereo width'],
-  panMode: ['PAN', 0, 3, 0, null, 'How voices spread across the stereo field'], bits: ['BITS', 8, 16, 16, null, 'The voice\'s word, 8 to 16 bits. Fewer bits, more grit'], rate: ['RATE', 0, 3, 0, null, 'The voice\'s own clock. Lower rates sound like a sample pitched down'],
-  law: ['LAW', 0, 1, 0, null, 'COMPAND keeps quiet tails clean at low BITS, as the old 8 bit samplers did'],
-  choke: ['CHOKE', 0, 4, 0, null, 'Pads in the same choke group cut each other off'], age: ['AGE', 0, 100, 0, null, 'Drift, wobble and noise'],
-  slop: ['CARDS', 0, 100, 15, null, 'How much each voice differs from the others. 0 is exact'],
-};
-const f = (T, key) => T[key] || [key.toUpperCase(), 0, 100, 0, null, key];
-// a field's widget options, its value from the song
-const opBind = (k, key, extra = {}) => { const [label, min, max, def, fmt] = f(OPF, key); return Object.assign(C.bind('op.value', { k, key }), { label, min, max, def, fmt }, extra); };
-const envBind = (where, k, key, extra = {}) => { const [label, min, max, def, fmt] = f(ENVF, key); return Object.assign(C.bind('env.value', { where, k, key }), { label, min, max, def, fmt, lw: 14 }, extra); };
-const pBind = (key, extra = {}) => { const [label, min, max, def, fmt] = f(PF, key); return Object.assign(C.bind('patch.value', { key }), { label, min, max, def, fmt }, extra); };
-// an operator of a kind: the defaults the kind wants, as the whole operator
-const withKind = (op, ty) => {
-  const o = O.clone(op); o.type = ty;
-  for (const [k, v] of Object.entries(D.opDefaults)) if (o[k] === undefined) o[k] = O.clone(v);
-  if (ty === 'TABLE' && !o.morph) o.morph = D.newMorph();
-  if (ty === 'DRUM' && o.env) { o.env.a = 0; o.env.s = 0; }
-  if (ty === 'PLUCK' || ty === 'DRUM') o.wave = Math.min(o.wave || 0, ty === 'PLUCK' ? 3 : 11);
-  if (ty === 'OFF') delete o.mangles; // (a chain on a silent operator plays nothing: it goes with the sound)
-  return o;
-};
-const kArgs = (c, r) => ({ k: rnd(r, 4) });
-// ---- MORPH (roadmap 14.8): OFF, ENV (an envelope on one axis of a TABLE operator's point: op.morph.env, depth, axis) or
-// AUTO (the AUTOMORPH path, set on TABLE). op.morph.mode missing is AUTO (every song before 14.8)
-const MORPH_MODES = ['OFF', 'ENV', 'AUTO'], AXES = ['X', 'Y', 'Z'];
-const morphMode = op => !op || !op.morph || !op.morph.on ? 0 : op.morph.mode === 'ENV' ? 1 : 2;
-const tableSetOf = op => D.tableSets(M.song).find(s => s.name === (op.table || 'SAW')) || null;
+ 
 const dimsOfOp = op => { const set = tableSetOf(op); return set && V.tableLo ? V.tableLo.dimsOf(set) : [1, 1, 1]; };
 const axisNameOf = (op, a) => { const set = tableSetOf(op); return set && V.tableLo ? V.tableLo.axisName(set, a) : AXES[a]; };
 // the axis a new MORPH envelope moves: the cube's TIME, else its Z (a set of one row: X)
 const morphAxisFor = op => { const d = dimsOfOp(op); if (d[1] < 2 && d[2] < 2) return 'X'; const i = [0, 1, 2].find(a => d[a] > 1 && axisNameOf(op, a) === 'TIME'); return AXES[i != null ? i : 2]; };
-const morphEnvOf = op => { const m = op.morph || {}; return { env: Object.assign({ a: 0, d: 2000, s: 40, r: 300 }, m.env || {}), depth: m.depth != null ? m.depth : 100, axis: Math.max(0, AXES.indexOf(m.axis || 'Z')) }; };
-// what moves each axis of operator k (written beside it): the routes to TABLE X, Y and Z by their sources, MORPH's envelope, the automorph
-const SRC_SHORT = { 'MOD ENV': 'ENV', 'LFO 1': 'LFO1', 'LFO 2': 'LFO2', 'LFO 3': 'LFO3', 'LFO 4': 'LFO4', 'GLOBAL LFO': 'GLFO', VELOCITY: 'VEL', KEY: 'KEY', 'MOD WHEEL': 'WHEEL', RANDOM: 'RND', 'AMP ENV': 'AMP', LANE: 'LANE', SINGER: 'SING' };
-const axisDrivers = (pt, k) => {
-  const op = (pt.ops || [])[k] || {}, out = [[], [], []];
-  for (const m of pt.mod || []) {
-    const a = ['TABLE X', 'TABLE Y', 'TABLE Z'].indexOf(M.destId(m.dst)); if (a < 0 || !m.amt) continue;
-    const s = typeof m.src === 'number' ? M.MOD_SRCS[m.src] : m.src; if (s && s !== 'OFF' && !out[a].includes(SRC_SHORT[s] || s)) out[a].push(SRC_SHORT[s] || s);
-  }
-  const mm = morphMode(op);
-  if (mm === 1 && morphEnvOf(op).depth) out[morphEnvOf(op).axis].unshift('MORPH');
-  if (mm === 2) for (let a = 0; a < 3; ++a) out[a].unshift('AUTO');
-  return out.map(l => l.join('+'));
-};
 V.morph = { MODES: MORPH_MODES, AXES, mode: morphMode, envOf: morphEnvOf, axisFor: morphAxisFor, drivers: axisDrivers, axisName: axisNameOf, dims: dimsOfOp };
 
-// needs (the walk's way in): an operator whose MORPH is ENV, else a TABLE operator's MORPH set to ENV, else a TABLE operator
-const morphEnvNeeds = c => { const ops = (c.tr && c.tr.patch && c.tr.patch.ops) || [];
-  if (ops.some(o => morphMode(o) === 1)) return null; const k = ops.findIndex(o => o && o.type === 'TABLE');
-  return k >= 0 ? ['op.morphMode', { k, value: 1 }] : ['op.kind', { k: 0, type: 'TABLE' }]; };
 C.defs('sound', [
-  { id: 'sound.name', args: {}, label: 'SOUND NAME', noIcon: 'text', tip: 'Sound name', value: { path: c => PP(c).concat('name') }, gen: (c, r) => ({ value: 'SOUND ' + rnd(r, 99) }) },
-  { id: 'menu.soundPreset', args: { open: 'fn?' }, label: 'PRESETS', short: 'PRESET', icon: 'star', tip: c => c.drum ? 'Load a drum kit' : 'Load a preset sound', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'menu.padSound', args: { open: 'fn?' }, label: 'PAD SOUND', short: 'PAD SOUND', icon: 'oDRUM', requires: ['drum'], tip: () => 'Load a drum sound into pad ' + (U.pad + 1), gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'sound.init', args: {}, label: 'INIT', short: 'INIT', icon: 'init', tip: c => c.drum ? 'Reset this pad to a plain saw' : 'Reset to a plain saw', gen: () => ({}),
-    run: c => { const p = D.initPatch(); if (c.drum) p.note = (patchOf(c) || {}).note || 36 + U.pad; Host.say('Init ' + (c.drum ? 'pad ' + (U.pad + 1) : c.tr.name)); return [O.set(PP(c), p)]; } },
+  
+  
+  
+  
   // track sounds (section 22; the song's `programs`): the track's other sounds, for a section to switch to
-  { id: 'menu.programs', args: { open: 'fn?' }, label: 'TRACK SOUNDS', icon: 'pSound', tip: 'Other sounds this track can switch to where a section starts', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'program.keep', args: {}, label: 'ADD A TRACK SOUND', icon: 'plus', when: c => !!c.tr && ((c.tr.programs || []).length < (M.MAX_PROGRAMS || 15)), tip: 'Add a copy of this sound to the track, then change it: a section can switch back',
-    gen: () => ({}), run: c => E.keepProgram(c.s, c.t) },
-  { id: 'program.edit', args: { p: 'int' }, label: (c, a) => (c.tr.programs || [])[a.p - 1] ? 'EDIT SOUND ' + (a.p + 1) + ' · ' + c.tr.programs[a.p - 1].name : 'EDIT A TRACK SOUND', icon: 'pSound', when: (c, a) => !!(c.tr.programs || [])[a.p - 1],
-    tip: 'Bring this sound to the front to edit it. The song still plays the same',
-    gen: (c, r) => (c.tr.programs || []).length ? { p: 1 + rnd(r, c.tr.programs.length) } : null, run: (c, a) => E.editProgram(c.s, c.t, a.p) },
-  { id: 'program.remove', args: { p: 'int' }, label: (c, a) => (c.tr.programs || [])[a.p - 1] ? 'REMOVE SOUND ' + (a.p + 1) + ' · ' + c.tr.programs[a.p - 1].name : 'REMOVE A TRACK SOUND', icon: 'trash', when: (c, a) => !!(c.tr.programs || [])[a.p - 1],
-    tip: 'Remove this track sound. The sections that chose it keep the sound before',
-    gen: (c, r) => (c.tr.programs || []).length ? { p: 1 + rnd(r, c.tr.programs.length) } : null, run: (c, a) => E.removeProgram(c.s, c.t, a.p) },
-  { id: 'sound.keep', args: {}, label: 'SAVE', short: 'SAVE', icon: 'save', tip: 'Save this sound to the library as a user preset', prompt: { title: 'SAVE AS A USER PRESET', text: 'A name for the user preset:', value: c => patchOf(c).name, max: 14 }, gen: (c, r) => ({ value: 'MINE ' + rnd(r, 99) }),
-    run: (c, a) => L.saveUser('patches', a.value, { name: a.value, cat: c.drum ? 'DRUM' : 'USER', patch: V.clone(Object.assign({}, patchOf(c), { name: a.value })) }).then(() => { Host.say('Saved ' + a.value + ' as a user preset'); return null; }) },
-  { id: 'track.mode', args: { v: 'int' }, label: 'TRACK KIND', noIcon: 'its label', short: (c, a) => ['POLY', 'MONO', 'DRUMS', 'AUDIO'][a.v], icon: (c, a) => ['mPOLY', 'mMONO', 'mDRUMS', 'mAUDIO'][a.v], on: (c, a) => c.tr.mode === [0, 1, 3, 4][a.v] || (a.v === 1 && c.tr.mode === 2),
-    tip: (c, a) => ['Poly: up to eight voices', 'Mono: one note at a time, with glide', 'Drums: eight pads, each with its own sound', 'Audio: clips of recorded audio on the bars'][a.v], gen: (c, r) => ({ v: rnd(r, 4) }),
-    run: (c, a) => { const m = /** @type {any[]} */ ([0, 1, 3, 4])[a.v], T = ['tracks', c.t], ops = []; if (c.tr.mode === m) return []; if (m === 4 && !Array.isArray(c.tr.clips)) ops.push(O.set(T.concat('clips'), [])); if (m === 3 && !c.tr.kit) ops.push(O.set(T.concat('kit'), V.INIT.kit())); if (m !== 3 && !c.tr.patch) ops.push(O.set(T.concat('patch'), D.initPatch())); /* (a drum track has no patch of its own) */ ops.push(O.set(T.concat('mode'), m)); if (m === 3) ops.push(O.set(T.concat('follow'), 'OFF')); else if ((c.tr.follow || 'OFF') === 'OFF' && c.tr.mode === 3) ops.push(O.set(T.concat('follow'), 'DEGREE')); U.pad = 0; Host.say(c.tr.name + ' is now ' + D.MODE_NAME(m)); return ops; } },
-  { id: 'sound.pad', args: { pad: 'int' }, label: 'A PAD', icon: 'mDRUMS', when: (c, a) => c.drum && a.pad >= 0 && a.pad < 8, tip: (c, a) => 'Edit pad ' + (a.pad + 1) + ', ' + (((c.tr.kit || [])[a.pad]) || {}).name + ', MIDI note ' + (36 + a.pad), gen: (c, r) => ({ pad: rnd(r, 8) }),
-    run: (c, a) => { U.pad = a.pad; M.liveNoteOn(c.t, 36 + a.pad, 110); setTimeout(() => M.liveNoteOff(c.t, 36 + a.pad), 150); } },
-  { id: 'pop.open', args: { id: 'str' }, label: 'OPEN', icon: 'more16', tip: 'Open', gen: (c, r) => ({ id: ['kind0', 'kind1', 'kind2', 'kind3'][rnd(r, 4)] }), run: (c, a) => { V.popToggle(a.id); } },
-  { id: 'pop.close', args: {}, label: 'CLOSE', icon: 'del', when: () => !!U.pop, needs: () => ['pop.open', { id: 'kind' + (U.op | 0) }], tip: 'Close', gen: () => ({}), run: () => { U.pop = null; } },
-  { id: 'sound.algo', args: { value: 'int' }, label: 'ALGORITHM', icon: 'pSound', when: (c, a) => a.value >= 0 && a.value < 12, tip: (c, a) => (a.value + 1) + ' ' + (D.ALGOS[a.value] || {}).name + ': ' + (D.ALGO_TIP[a.value] || ''), gen: (c, r) => ({ value: rnd(r, 12) }),
-    run: (c, a) => { U.pop = null; return patchOf(c).algo === a.value ? [] : [O.set(PP(c).concat('algo'), a.value)]; } },
-  { id: 'op.kind', args: { k: 'int', type: 'str' }, label: 'OPERATOR KIND', icon: (c, a) => 'T_' + (a.type || 'OFF'), when: (c, a) => D.OPTYPES.includes(a.type) && !!opOf(c, a.k), tip: (c, a) => (D.OPTYPE_TIP[a.type] || a.type) + ((M.OP_COST || {})[a.type] ? ' (' + M.OP_COST[a.type] + (a.type === 'VOICE' ? ' slots a singer)' : M.OP_COST[a.type] === 1 ? ' slot a note)' : ' slots a note)') : ''), gen: (c, r) => ({ k: rnd(r, 4), type: D.OPTYPES[rnd(r, D.OPTYPES.length)] }),
-    run: (c, a) => { U.op = a.k; U.pop = null; const op = opOf(c, a.k); return op.type === a.type ? [] : [O.set(PP(c).concat('ops', a.k), withKind(op, a.type))]; } },
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   // the card's two tabs (section 30): the operator's sound, or its MANGLE chain (with one, it plays the chain's notes as a layer)
-  { id: 'op.tab', args: { k: 'int', tab: 'str' }, label: 'OPERATOR TAB', noIcon: 'its label', short: (c, a) => a.tab === 'MANGLE' ? 'MANGLE' : 'SOUND', on: (c, a) => tabOf(c, a.k) === a.tab,
-    when: (c, a) => (a.tab === 'SOUND' || a.tab === 'MANGLE') && !!opOf(c, a.k) && (a.tab === 'SOUND' || chainOk(c, a.k)),
-    whyNot: (c, a) => c.drum ? 'A pad plays one note already: its mangles are the pattern\'s' : 'Choose a kind first: a silent operator has no notes to mangle',
-    tip: (c, a) => a.tab === 'MANGLE' ? 'Operator ' + OPN[a.k] + '\'s own mangles: with any, it plays them as a layer of its own' : 'Operator ' + OPN[a.k] + '\'s sound',
-    gen: (c, r) => ({ k: rnd(r, 4), tab: r() < 0.5 ? 'SOUND' : 'MANGLE' }), run: (c, a) => { U.op = a.k; U.opTab = Object.assign({}, U.opTab, { [a.k]: a.tab }); } },
-  { id: 'op.select', args: { k: 'int' }, label: 'AN OPERATOR', icon: 'pSound', tip: (c, a) => 'Select operator ' + OPN[a.k], gen: kArgs, run: (c, a) => { U.op = a.k; } },
-  { id: 'op.init', args: { k: 'int' }, label: 'INIT THE OPERATOR', icon: 'init', when: (c, a) => !!opOf(c, a.k), tip: 'Reset this operator, keeping its kind', gen: kArgs, run: (c, a) => { const o = withKind(D.initOp(), opOf(c, a.k).type || 'OFF'), mg = opOf(c, a.k).mangles; if (Array.isArray(mg) && o.type !== 'OFF') o.mangles = O.clone(mg); /* (its MANGLE tab is not its sound) */ return [O.set(PP(c).concat('ops', a.k), o)]; } },
-  { id: 'op.copy', args: { k: 'int' }, label: 'COPY TO THE NEXT', icon: 'dup', when: (c, a) => !!opOf(c, a.k), tip: 'Copy this operator to the next one', gen: kArgs, run: (c, a) => { Host.say('Copied ' + OPN[a.k] + ' to ' + OPN[(a.k + 1) % 4]); return [O.set(PP(c).concat('ops', (a.k + 1) % 4), O.clone(opOf(c, a.k)))]; } },
-  { id: 'op.value', args: { k: 'int', key: 'str' }, label: 'AN OPERATOR SETTING', noIcon: 'a field', when: (c, a) => !!opOf(c, a.k) && !!OPF[a.key], tip: (c, a) => f(OPF, a.key)[5],
-    value: { path: (c, a) => PP(c).concat('ops', a.k, a.key), min: (c, a) => f(OPF, a.key)[1], max: (c, a) => f(OPF, a.key)[2], def: (c, a) => f(OPF, a.key)[3] },
-    gen: (c, r) => { const keys = Object.keys(OPF), key = keys[rnd(r, keys.length)], [, lo, hi] = OPF[key]; return { k: rnd(r, 4), key, value: lo + rnd(r, hi - lo + 1) }; } },
-  { id: 'env.value', args: { k: 'int', key: 'str', where: 'str' }, label: 'AN ENVELOPE TIME', noIcon: 'a field', when: (c, a) => !!ENVF[a.key] && (a.where === 'menv' || (a.where === 'morph' ? morphMode(opOf(c, a.k)) === 1 && !!opOf(c, a.k).morph.env : !!opOf(c, a.k))),
-    tip: (c, a) => (a.where === 'morph' ? 'MORPH ' : '') + f(ENVF, a.key)[5],
-    value: { path: (c, a) => a.where === 'menv' ? PP(c).concat('menv', a.key) : a.where === 'morph' ? PP(c).concat('ops', a.k, 'morph', 'env', a.key) : PP(c).concat('ops', a.k, 'env', a.key), min: (c, a) => f(ENVF, a.key)[1], max: (c, a) => f(ENVF, a.key)[2], def: (c, a) => f(ENVF, a.key)[3] },
-    gen: (c, r) => { const key = 'adsr'[rnd(r, 4)], [, lo, hi] = ENVF[key], w = r(); return { where: w < 0.3 ? 'menv' : w < 0.45 ? 'morph' : 'op', k: rnd(r, 4), key, value: lo + rnd(r, Math.min(3000, hi - lo + 1)) }; } },
+  
+  
+  
+  
+  
+  
   // MORPH (14.8): its mode; an envelope's depth and axis; which envelope the card's box shows
   { id: 'op.morphMode', args: { k: 'int', value: 'int' }, label: 'MORPH', noIcon: 'a choice', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE' && a.value >= 0 && a.value < 3,
     tip: 'Moves through the table with an envelope (ENV) or along a path set on TABLE (AUTO)', get: (c, a) => morphMode(opOf(c, a.k)), gen: (c, r) => ({ k: rnd(r, 4), value: rnd(r, 3) }),
@@ -172,50 +61,22 @@ C.defs('sound', [
       else if (v === 2) { m.on = 1; m.mode = 'AUTO'; }
       else { const e = morphEnvOf(op); Object.assign(m, { on: 1, mode: 'ENV', env: e.env, depth: e.depth, axis: op.morph && op.morph.axis ? op.morph.axis : morphAxisFor(op) }); U.tableFace[a.k] = 1; }
       return [O.set(PP(c).concat('ops', a.k, 'morph'), m)]; } },
-  { id: 'op.morphDepth', needs: morphEnvNeeds, args: { k: 'int', value: 'int' }, label: 'MORPH DEPTH', short: 'DEPTH', noIcon: 'a field', when: (c, a) => morphMode(opOf(c, a.k)) === 1,
-    tip: 'How far the envelope moves the table at its peak. Below 0 it moves back', value: { path: (c, a) => PP(c).concat('ops', a.k, 'morph', 'depth'), min: () => -100, max: () => 100, def: () => 100 },
-    gen: (c, r) => ({ k: rnd(r, 4), value: rnd(r, 201) - 100 }) },
-  { id: 'op.morphAxis', needs: morphEnvNeeds, args: { k: 'int', value: 'int' }, label: 'MORPH AXIS', short: 'AXIS', noIcon: 'a choice', when: (c, a) => morphMode(opOf(c, a.k)) === 1 && a.value >= 0 && a.value < 3,
-    tip: 'Which way through the table the envelope moves', get: (c, a) => morphEnvOf(opOf(c, a.k)).axis, gen: (c, r) => ({ k: rnd(r, 4), value: rnd(r, 3) }),
-    run: (c, a) => morphEnvOf(opOf(c, a.k)).axis === a.value ? [] : [O.set(PP(c).concat('ops', a.k, 'morph', 'axis'), AXES[a.value])] },
-  { id: 'op.face', args: { k: 'int', v: 'int' }, label: 'THE CARD\'S FACE', noIcon: 'its label', short: (c, a) => a.v ? 'MORPH' : 'TONE', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', on: (c, a) => (U.tableFace[a.k] | 0) === (a.v ? 1 : 0),
-    tip: (c, a) => a.v ? 'X, Y and Z, and how MORPH moves them' : 'Pitch, unison, pan and the level\'s envelope', gen: (c, r) => ({ k: rnd(r, 4), v: rnd(r, 2) }), run: (c, a) => { U.tableFace[a.k] = a.v ? 1 : 0; } },
-  { id: 'machine.dac', args: {}, label: 'DAC', short: 'DAC', noIcon: 'a choice', when: c => !!c.s, needs: () => ['go.sound', {}],
-    tip: 'The song\'s converter, for every track whose own is SONG',
-    value: { path: c => c.s.machine ? ['machine', 'dac'] : ['machine'], map: (v, c) => c.s.machine ? v : { dac: v }, show: v => Math.max(0, D.DAC_MODES.indexOf(v || 'PERIOD')), unshow: i => D.DAC_MODES[i] || 'PERIOD', choices: () => D.DAC_MODES },
-    gen: (c, r) => ({ value: D.DAC_MODES[rnd(r, 3)] }) },
-  { id: 'track.dac', args: {}, label: 'THE TRACK\'S DAC', short: 'DAC', noIcon: 'a choice', requires: ['track'], needs: () => ['go.sound', {}],
-    tip: c => 'This track\'s converter. SONG is the song\'s, now ' + (((c.s || {}).machine || {}).dac || 'PERIOD'),
-    value: { path: c => ['tracks', c.t, 'dac'], show: v => Math.max(0, ['SONG'].concat(D.DAC_MODES).indexOf(v || 'SONG')), unshow: i => ['SONG'].concat(D.DAC_MODES)[i] || 'SONG', choices: () => ['SONG'].concat(D.DAC_MODES) },
-    gen: (c, r) => ({ value: ['SONG'].concat(D.DAC_MODES)[rnd(r, 4)] }) },
-  { id: 'track.tuning', args: { value: 'int' }, label: 'THE TRACK\'S TUNING', short: 'TUNING', noIcon: 'a choice', requires: ['track', '!drum'], tip: c => 'This track\'s tuning. SONG is the song\'s, now ' + ((c.s.tuning || {}).name || 'EQUAL'),
-    get: c => c.tr.tuning ? V.tuningAt(c.tr.tuning) : 0, gen: (c, r) => ({ value: rnd(r, D.TUNINGS.length) }), // (0 SONG, then the built-ins after EQUAL, then an imported one)
-    run: (c, a) => { if (a.value >= D.TUNINGS.length) return []; const t = a.value === 0 ? null : JSON.parse(JSON.stringify(D.TUNINGS[a.value].t));
-      Host.say(c.tr.name + (t ? ' is in ' + t.name : ' follows the song\'s tuning')); return [O.set(['tracks', c.t, 'tuning'], t)]; } },
-  { id: 'patch.value', args: { key: 'str' }, label: 'A VOICE SETTING', noIcon: 'a field', when: (c, a) => !!PF[a.key], tip: (c, a) => f(PF, a.key)[5],
-    value: { path: (c, a) => PP(c).concat(a.key), min: (c, a) => f(PF, a.key)[1], max: (c, a) => f(PF, a.key)[2], def: (c, a) => f(PF, a.key)[3] },
-    gen: (c, r) => { const keys = Object.keys(PF), key = keys[rnd(r, keys.length)], [, lo, hi] = PF[key]; return { key, value: lo + rnd(r, Math.min(1000, hi - lo + 1)) }; } },
-  { id: 'op.morph', args: { k: 'int' }, label: 'AUTOMORPH ON', icon: 'bullseye', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', on: (c, a) => morphMode(opOf(c, a.k)) === 2, tip: 'Move through the frames automatically. Set the path on the TABLE page', gen: kArgs,
-    run: (c, a) => { const op = opOf(c, a.k), m = Object.assign(D.newMorph(), op.morph || {}), was = morphMode(op) === 2; m.on = was ? 0 : 1; if (!was) m.mode = 'AUTO'; return [O.set(PP(c).concat('ops', a.k, 'morph'), m)]; } },
-  { id: 'op.toTable', args: { k: 'int' }, label: 'OPEN TABLE', icon: 'opentable', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', needs: needTable, tip: 'Open the wavetable on the TABLE page', gen: kArgs,
-    run: (c, a) => { U.op = a.k; const sets = D.tableSets(M.song); U.table.set = Math.max(0, sets.findIndex(s => s.name === opOf(c, a.k).table)); V.go('table'); } },
-  { id: 'op.table', args: { k: 'int', value: 'int' }, label: 'THE WAVETABLE SET', noIcon: 'a choice', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', needs: needTable, tip: 'Wavetable set', gen: (c, r) => { const s = D.tableSets(M.song); return { k: rnd(r, 4), value: rnd(r, s.length) }; },
-    run: (c, a) => { const s = D.tableSets(M.song)[a.value]; return s && opOf(c, a.k).table !== s.name ? [O.set(PP(c).concat('ops', a.k, 'table'), s.name)] : []; } },
-  { id: 'menu.opWave', args: { open: 'fn?' }, label: 'THE WAVE', icon: 'T_OSC', tip: 'Choose the wave, by family', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'op.partial', args: { h: 'int', k: 'int', value: 'int' }, label: 'A PARTIAL', noIcon: 'drawn', when: (c, a) => { const o = opOf(c, a.k); return !!o && o.type === 'OSC' && o.wave === M.W.ADDITIVE && a.h >= 0 && a.h < 16; },
-    tip: 'Draw the partials: the first is the note, the next an octave up, and so on',
-    gen: (c, r) => ({ k: U.op, h: rnd(r, 16), value: rnd(r, 101) }), needs: c => { const k = U.op | 0, o = opOf(c, k); return o && o.type !== 'OSC' ? ['op.kind', { k, type: 'OSC' }] : ['op.value', { k, key: 'wave', value: M.W.ADDITIVE }]; },
-    run: (c, a) => { const o = opOf(c, a.k), ps = (Array.isArray(o.partials) ? o.partials.slice(0, 16) : [100]); while (ps.length < 16) ps.push(0);
-      const v = clamp(Math.round(a.value), 0, 100); if (ps[a.h] === v) return []; ps[a.h] = v; return [O.set(PP(c).concat('ops', a.k, 'partials'), ps)]; } },
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   // a chopped SAMPLE operator's slice (section 31): 0 WHOLE (-1), 1 BY KEY (-2), then slice 1, 2 ... (0, 1 ...)
-  { id: 'op.slice', args: { k: 'int', value: 'int' }, label: 'SLICE', noIcon: 'a choice', when: (c, a) => { const op = opOf(c, a.k); return !!op && op.type === 'SAMPLE' && (op.slices || []).length > 0 && (a.value == null || (a.value >= 0 && a.value < V.sliceOpts(op).length)); },
-    // (once the track's sound has a chopped SAMPLE, what it needs is SOUND itself: TO KEYS again would go round for ever)
-    needs: c => ((patchOf(c) || {}).ops || []).some(o => o && o.type === 'SAMPLE' && (o.slices || []).length) ? ['go.sound', {}] : C.when('sample.toKeys', {}) ? ['sample.toKeys', {}] : ['sample.chop', { how: '8 PARTS' }], tip: 'All of the sample, the slice under each key, or one slice', get: (c, a) => opOf(c, a.k) ? sliceIndex(opOf(c, a.k)) : 0,
-    gen: (c, r) => { const k = ((patchOf(c) || { ops: [] }).ops || []).findIndex(o => o && (o.slices || []).length); return { k: k >= 0 ? k : rnd(r, 4), value: rnd(r, 3) }; }, run: (c, a) => { const v = a.value === 0 ? -1 : a.value === 1 ? -2 : a.value - 2; return opOf(c, a.k).slice === v ? [] : [O.set(PP(c).concat('ops', a.k, 'slice'), v)]; } },
-  { id: 'menu.opSample', args: {}, label: 'THE SAMPLE', icon: 'oSAMPLE', tip: 'Choose a sample', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'op.sample', args: { group: 'str', k: 'int' }, label: (c, a) => a.group || 'A SAMPLE', icon: 'oSAMPLE', when: (c, a) => !!opOf(c, a.k) && !!D.sampleGroups().find(g => g.group === a.group), tip: (c, a) => { const g = D.sampleGroups().find(x => x.group === a.group); return g ? 'Use ' + g.group + ', ' + D.keyRange(g).toLowerCase() : ''; },
-    gen: (c, r) => { const gs = D.sampleGroups(); return gs.length ? { k: rnd(r, 4), group: gs[rnd(r, gs.length)].group } : null; },
-    run: (c, a) => { const g = D.sampleGroups().find(x => x.group === a.group), v = D.sampleValue(g); return opOf(c, a.k).sample === v ? [] : [O.set(PP(c).concat('ops', a.k, 'sample'), v)]; } },
+  
+  
+  
 ]);
 
 function draw(r) {
@@ -519,9 +380,6 @@ function partialsBox(op, k, x, y, w, h, tc) {
   const draw = (mx, my) => C.exec('op.partial', Object.assign({ k }, at(mx, my)), { merge: 'parts:' + (K.drag ? K.drag.t0 : 0) });
   K.region(x, y, w, h, { id, cmd: 'op.partial', cursor: 'pencil', tip: C.tipOf('op.partial', { k, h: 0 }), down: draw, move: draw });
 }
-// an OSC's waves for a menu, by family (section 31): each the song's number, its tip
-V.waveItems = (k, op) => (M.WAVE_FAMILIES || []).reduce((a, f) => a.concat([{ sep: true, label: f.name }], f.waves.map(w => ({ cmd: 'op.value', args: { k, key: 'wave', value: w },
-  label: M.WAVES[w], tip: D.WAVE_TIP[w] || M.WAVES[w], icon: null, on: (op.wave | 0) === w }))), []);
 function sampleCats(k, op) {
   const groups = D.sampleGroups();
   return D.sampleCats().map(cat => ({ label: cat, icon: 'folder', hint: String(groups.filter(g => g.cat === cat).length), tip: 'Instruments in ' + cat, act: () => {
@@ -531,12 +389,7 @@ function sampleCats(k, op) {
     K.openMenu('op.smpl', K.mouse.x - 60, K.mouse.y, 190, opts, list.findIndex(g => g.group === D.sampleLabel(op)), i => { if (items[i] && items[i].cmd) C.exec(items[i].cmd, items[i].args); }, null, 'op.sample');
   } })).concat([{ sep: true }, { cmd: 'go.sample', label: 'THE LIBRARY…', icon: 'pSample', tip: 'Open the SAMPLE page' }]);
 }
-// an envelope: its shape in pixels, and its four times (where: 'op' an operator's, k which; 'menv' the mod envelope).
-// Its corners are handles: drag the peak for the attack, the decay's corner for the decay (across) and the sustain (up and
-// down), the sustain's end for the sustain, the last point for the release. A drag moves by whole logical pixels against
-// the scale it began on (so the handle stays under the pointer), through the A/D/S/R fields' own command (env.value),
-// and is one undo step.
-const ENV_HANDLES = [['a'], ['d', 's'], ['s'], ['r']]; // what each handle (pts 1..4) moves: across, then up and down
+ // what each handle (pts 1..4) moves: across, then up and down
 function envBox(e, id, x, y, w, h, col, where = 'op', k = 0) {
   const gh = Math.max(14, Math.min(where === 'op' ? 30 : 60, h - 46)); // (an operator's: short, a strip of a picture)
   G.well(x, y, w, gh, 'well');
@@ -593,5 +446,5 @@ function voice(tr, pt, x, y, w, h, drum) {
   { const song = ((M.song.machine || {}).dac) || 'PERIOD';
     K.pick('v.dac', g(5, 2).x, g(5, 2).y, g(5, 2).w, 18, Object.assign(C.bind('track.dac'), { lw: 50, opts: [{ label: 'SONG: ' + song, tip: 'The song\'s converter (on MIX, the master\'s CHIPS)' }].concat(D.DAC_MODES.map(n => ({ label: n, tip: D.DAC_TIP[n] }))), short: v => v === 0 ? 'SONG' : D.DAC_MODES[v - 1] })); }
 }
-V.soundLo = { OPF, ENVF, PF, OPN }; // (LO-RES's SOUND lists the same fields)
+ // (LO-RES's SOUND lists the same fields)
 })();

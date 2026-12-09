@@ -132,7 +132,8 @@
     "chords.js",
     "mod.js",
     "desk.js",
-    "mix.js"
+    "mix.js",
+    "sound.js"
    ]
   },
   {
