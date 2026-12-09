@@ -174,6 +174,11 @@ the track strips 2.3%, `log10f` 1.2%.
    a track's or group's insert now gets it when a song first asks for one of the three, made off the audio thread in
    `Engine::setSnapshot` (`InsertProc::provisionRing`) and swapped in by `process`. `prepare` at 48 kHz: 52 MB to
    35.2 MB. Goldens bit for bit. The pack's programs prepared in every insert (about 0.15 MB each) remain.
+   **Made 2026-12-09, the pack's programs:** the effects pack and the doomed (PackInsert, HARMONIZER, VOCODER, SPRING,
+   ROTARY, DIMENSION, RESONATOR, Doomed) are one `PackSet` per insert, made only when a song first asks for one of them,
+   off the audio thread in `Engine::setSnapshot` (`InsertProc::provisionPack`: track, group and every kit's pad inserts)
+   and taken up by `process`; until then a pack type passes dry, as a hosted send's does. `prepare` at 48 kHz: 35.2 MB
+   to 24.3 MB. Goldens bit for bit (the demos' WAH and TAPE go the new way), and the browser's engine with them.
 4. **Two enums for one list.** Adding a program means touching `FxType`, `InsertType`, two mapping functions, the
    ranges, SMART MIX's `packLevel` and its `slotGainDb`, and model.js. The comments say where; a table would.
 

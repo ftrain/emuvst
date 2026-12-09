@@ -35,17 +35,18 @@ inline float adaaClip(float x, float& x1) {
 inline int16_t toRing(float x) { return int16_t(std::lround(clampf(std::isfinite(x) ? x : 0.f, -1.99f, 1.99f) * 16384)); } // +-2 full scale
 } // namespace
 
-void InsertProc::prepare(double rate, bool withRing, bool lazyRing) {
+void InsertProc::prepare(double rate, bool withRing, bool lazyRing, bool lazyPack) {
     sr = rate;
-    ringOk = withRing; ringLazy = lazyRing;
+    ringOk = withRing; ringLazy = lazyRing; packLazy = lazyPack;
     // (the audio thread is not running here: a ring asked for already is made at the new rate in place)
     delete ringStore.exchange(nullptr);
     const bool want = withRing && (!lazyRing || ringAsked.load(std::memory_order_acquire));
     for (auto& r : ring) r.assign(want ? size_t(sr * 3) : 0, 0);
     dbl.init(size_t(sr * 0.08));
-    pk.prepare(sr, ring);
-    doom.prepare(sr, ring);
-    harm.prepare(sr); voc.prepare(sr); spring.prepare(sr); rot.prepare(sr); dim.prepare(sr); reso.prepare(sr);
+    // (the pack's programs: at once, or, lazy, at the new rate if a song has asked for them already)
+    delete packStore.exchange(nullptr);
+    if (!lazyPack || packAsked.load(std::memory_order_acquire)) { if (!pks) pks.reset(new PackSet()); pks->prepare(sr, ring); }
+    else pks.reset();
     if (host) host->prepare(sr);
     if (FxSlotProc* sp = spare.load()) sp->prepare(sr);
     reset();
@@ -56,6 +57,17 @@ void InsertProc::provisionRing(int t) {
     auto* r = new RingStore();
     for (auto& c : r->ch) c.assign(size_t(sr * 3), 0);
     delete ringStore.exchange(r, std::memory_order_acq_rel);
+}
+
+// the pack's programs, for a lazy insert, the first time a song asks for one (or a doomed one, or AUTO-TALENT, or
+// SHOEBOX's swell): made, prepared and reset here, off the audio thread, and taken up by process()
+void InsertProc::provisionPack(int t) {
+    if (!packLazy || t < INS_HARMONIZER || (insertSendFx(t) != FX_OFF && t != INS_SHOEBOX)) return;
+    if (packAsked.exchange(true, std::memory_order_acq_rel)) return;
+    auto* q = new PackSet();
+    q->prepare(sr, ring);
+    q->reset();
+    delete packStore.exchange(q, std::memory_order_acq_rel);
 }
 
 void InsertProc::provision(int t) {
@@ -89,7 +101,7 @@ void InsertProc::reset() {
     haveLast = false;
     phOff = 0;
     lastBeats = -1;
-    pk.reset(); doom.reset(); harm.reset(); voc.reset(); spring.reset(); rot.reset(); dim.reset(); reso.reset();
+    if (pks) pks->reset();
     if (host) host->reset();
 }
 
@@ -98,6 +110,7 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         ring[0].swap(r->ch[0]); ring[1].swap(r->ch[1]);
         ringSpent = r; // (its vectors now the empty ones: freed with the insert. Only ever one: provisionRing asks once)
     }
+    if (PackSet* q = packStore.exchange(nullptr, std::memory_order_acq_rel)) pks.reset(q); // (made for it; asked once, so none freed here)
     if (s.type != type) { // a new effect fades in from dry
         if (s.type != INS_OFF) { reset(); wet = 0; }
         type = s.type == INS_OFF && wet > 1e-4f ? type : s.type;
@@ -439,14 +452,15 @@ void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Cloc
     const float* p = s.p;
     switch (type) {
     case INS_WAH: case INS_TREMOLO: case INS_EXCITER: case INS_FORMANT: case INS_DEESSER: case INS_RINGMOD: case INS_TAPE: case INS_LOFI: case INS_VINYL:
-        pk.process(type, p, L, R, n, c, target, wet);
+        if (pks) pks->pk.process(type, p, L, R, n, c, target, wet);
         return;
     case INS_PINGPONG2: case INS_MAILECHO: case INS_WIDER: case INS_SPONSOR: case INS_LAUGH: case INS_VHS:
-        doom.process(type, p, L, R, n, c, target, wet);
+        if (pks) pks->doom.process(type, p, L, R, n, c, target, wet);
         return;
     default: break;
     }
     const int fxT = insertSendFx(type);
+    if (!pks && (fxT == FX_OFF || type == INS_SHOEBOX)) return; // (the pack's programs not made yet: dry)
     if (fxT != FX_OFF && !host) {
         if (FxSlotProc* sp = spare.exchange(nullptr, std::memory_order_acq_rel)) { host.reset(sp); host->reset(); hosted.store(true, std::memory_order_release); }
         else return; // (not made yet: dry)
@@ -472,16 +486,16 @@ void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Cloc
         float* yr = tw[1];
         if (fxT != FX_OFF) {
             host->setClock(cc.pos16, cc.inc16); host->setCtx(&cc); host->process(xl, xr, yl, yr, m); host->setCtx(nullptr);
-            if (type == INS_SHOEBOX) doom.swell(p, xl, xr, yl, yr, m);
+            if (type == INS_SHOEBOX) pks->doom.swell(p, xl, xr, yl, yr, m);
         }
         else switch (type) {
-            case INS_HARMONIZER: harm.process(p, xl, xr, yl, yr, m, cc); break;
-            case INS_VOCODER: voc.process(p, xl, xr, yl, yr, m, cc); break;
-            case INS_SPRING: spring.process(p, xl, xr, yl, yr, m, cc); break;
-            case INS_ROTARY: rot.process(p, xl, xr, yl, yr, m, cc); break;
-            case INS_DIMENSION: dim.process(p, xl, xr, yl, yr, m, cc); break;
-            case INS_RESONATOR: reso.process(p, xl, xr, yl, yr, m, cc); break;
-            case INS_AUTOTALENT: harm.autoTalent(p, xl, xr, yl, yr, m, cc); break;
+            case INS_HARMONIZER: pks->harm.process(p, xl, xr, yl, yr, m, cc); break;
+            case INS_VOCODER: pks->voc.process(p, xl, xr, yl, yr, m, cc); break;
+            case INS_SPRING: pks->spring.process(p, xl, xr, yl, yr, m, cc); break;
+            case INS_ROTARY: pks->rot.process(p, xl, xr, yl, yr, m, cc); break;
+            case INS_DIMENSION: pks->dim.process(p, xl, xr, yl, yr, m, cc); break;
+            case INS_RESONATOR: pks->reso.process(p, xl, xr, yl, yr, m, cc); break;
+            case INS_AUTOTALENT: pks->harm.autoTalent(p, xl, xr, yl, yr, m, cc); break;
             default: return;
         }
         for (int j = 0; j < m; ++j) {

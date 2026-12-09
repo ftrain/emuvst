@@ -60,7 +60,7 @@ void Engine::prepare(double rate, int block) {
     fxOut.assign(size_t(numFx * 2 * maxBlock), 0.f);
     recMono.assign(size_t(maxBlock), 0.f);
     for (auto& f : fx) f.prepare(sr);
-    for (auto& tk : inserts) for (auto& f : tk) f.prepare(sr, true, true); // (the ring made when a song asks: provisionRing)
+    for (auto& tk : inserts) for (auto& f : tk) f.prepare(sr, true, true, true); // (the ring and the pack's programs made when a song asks: provisionRing, provisionPack)
     for (auto& e : eqs) e.prepare(sr);
     for (int t = 0; t < numTracks; ++t) { convs[t].prepare(sr, &ladders[t], t); convMode[t] = -1; }
     remixer.prepare(sr);
@@ -71,10 +71,10 @@ void Engine::prepare(double rate, int block) {
     keyPadBuf.assign(size_t(numTracks * 8 * maxBlock), 0.f);
     keyScratch.assign(size_t(2 * maxBlock), 0.f);
     ownKey.assign(size_t(maxBlock), 0.f);
-    for (auto& g : groupIns) for (auto& f : g) f.prepare(sr, true, true);
+    for (auto& g : groupIns) for (auto& f : g) f.prepare(sr, true, true, true);
     for (auto& e : groupEqs) e.prepare(sr);
     for (int t = 0; t < numTracks; ++t)
-        for (int p = 0; p < 8; ++p) { padIns[t][p].prepare(sr, false); padEqs[t][p].prepare(sr); padConvs[t][p].prepare(sr, &ladders[t], t); }
+        for (int p = 0; p < 8; ++p) { padIns[t][p].prepare(sr, false, false, true); padEqs[t][p].prepare(sr); padConvs[t][p].prepare(sr, &ladders[t], t); }
     trim.prepare(sr); // ---- MXA-88
     master.prepare(sr);
     tape.assign(size_t(sr * TAPE_SECS), 0.f);
@@ -89,9 +89,20 @@ void Engine::setSnapshot(std::unique_ptr<Snapshot> s) {
         for (int k = 0; k < std::min(maxInserts, s->song.tracks[size_t(t)].nInserts); ++k) {
             inserts[t][k].provision(s->song.tracks[size_t(t)].inserts[size_t(k)].type);
             inserts[t][k].provisionRing(s->song.tracks[size_t(t)].inserts[size_t(k)].type); // (a CHOPPER's, TAPE's or VINYL's ring)
+            inserts[t][k].provisionPack(s->song.tracks[size_t(t)].inserts[size_t(k)].type); // (the effects pack's programs)
         }
     if (s) for (int g = 0; g < std::min(numGroups, s->song.nGroups); ++g)
-        for (int k = 0; k < std::min(maxInserts, s->song.groups[size_t(g)].nInserts); ++k) groupIns[g][k].provisionRing(s->song.groups[size_t(g)].inserts[size_t(k)].type);
+        for (int k = 0; k < std::min(maxInserts, s->song.groups[size_t(g)].nInserts); ++k) {
+            groupIns[g][k].provisionRing(s->song.groups[size_t(g)].inserts[size_t(k)].type);
+            groupIns[g][k].provisionPack(s->song.groups[size_t(g)].inserts[size_t(k)].type);
+        }
+    // a DRUMS track's pads' inserts: every kit it may play (its own and its programs')
+    if (s) for (int t = 0; t < std::min(numTracks, s->song.nTracks); ++t) {
+        const auto& tr = s->song.tracks[size_t(t)];
+        auto padsOf = [&](const std::vector<Patch>& kit) { for (int p = 0; p < std::min(8, int(kit.size())); ++p) padIns[t][p].provisionPack(kit[size_t(p)].strip.insert.type); };
+        padsOf(tr.kit);
+        for (const auto& pr : tr.progs) padsOf(pr.kit);
+    }
     delete pending.exchange(s.release());
 }
 

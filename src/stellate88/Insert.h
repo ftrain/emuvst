@@ -50,13 +50,17 @@ public:
     InsertProc() = default;
     InsertProc(const InsertProc&) = delete;
     InsertProc& operator=(const InsertProc&) = delete;
-    ~InsertProc() { delete spare.exchange(nullptr); delete ringStore.exchange(nullptr); delete ringSpent; }
+    ~InsertProc() { delete spare.exchange(nullptr); delete ringStore.exchange(nullptr); delete ringSpent; delete packStore.exchange(nullptr); }
     // withRing false: no CHOPPER, TAPE or VINYL, which pass the track dry (a pad strip). lazyRing (the engine's track and
     // group inserts): their 3 s ring (0.55 MB at 48 kHz) is made only when a song first asks for one of the three,
     // off the audio thread (provisionRing); until then it is empty. It is written only while one of them plays, so a
     // ring made late holds what an early one would: silence, then what they wrote. Once made it stays.
-    void prepare(double sr, bool withRing = true, bool lazyRing = false);
+    // lazyPack (the engine's inserts, ENGINE-REVIEW change 7): the effects pack's programs (about 0.15 MB at 48 kHz, in
+    // each of the 94) are made only when a song first asks for one of them, off the audio thread (provisionPack), as the
+    // ring; until then a pack type passes the track dry. Made and reset as prepare() would have, so a render is the same.
+    void prepare(double sr, bool withRing = true, bool lazyRing = false, bool lazyPack = false);
     void provisionRing(int insType);
+    void provisionPack(int insType);
     // ctx: the song as it plays, for the effects pack (its key and chord, the track's note, the VOCODER's key), or nullptr.
     // key (section 35): the mono signal a COMPRESSOR or NOISE GATE listens to (another track, a pad, or the track's own
     // when the slot high-passes its key), or nullptr: the track itself as ever. The key's high-pass (s.keyHp) is run here.
@@ -67,24 +71,27 @@ public:
     // process() (until then the insert passes the track dry). Once made it stays.
     void provision(int insType);
     bool hosting() const { return hosted.load(std::memory_order_acquire); }
-    const PackInsert& packInsert() const { return pk; }
-    const Harmonizer& harmonizer() const { return harm; }
-    const Vocoder& vocoder() const { return voc; }
-    const Rotary& rotaryProc() const { return rot; }
-    const Doomed& doomed() const { return doom; }
+    // (the pack's programs, for the tests: an insert prepared without lazyPack always has them)
+    const PackInsert& packInsert() const { return pks->pk; }
+    const Harmonizer& harmonizer() const { return pks->harm; }
+    const Vocoder& vocoder() const { return pks->voc; }
+    const Rotary& rotaryProc() const { return pks->rot; }
+    const Doomed& doomed() const { return pks->doom; }
+    bool hasPack() const { return pks != nullptr; }
     float reduction() const { return type == INS_COMPRESSOR ? -cGr * wet : type == INS_NGATE ? -20 * s88m::log10(std::max(1e-5f, gGain)) * wet : 0.f; } // dB, >= 0
 
 private:
     void pack(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, const FxCtx& c, float target, float wk);
-    // the effects pack (section 37)
-    PackInsert pk;
-    Harmonizer harm;
-    Vocoder voc;
-    Spring spring;
-    Rotary rot;
-    Dimension dim;
-    Resonator reso;
-    Doomed doom; // (section 37.1)
+    // the effects pack (section 37), and the doomed (section 37.1): made in prepare(), or, lazily, when first asked for
+    struct PackSet {
+        PackInsert pk; Harmonizer harm; Vocoder voc; Spring spring; Rotary rot; Dimension dim; Resonator reso; Doomed doom;
+        void prepare(double sr, std::vector<int16_t>* ring) { pk.prepare(sr, ring); doom.prepare(sr, ring); harm.prepare(sr); voc.prepare(sr); spring.prepare(sr); rot.prepare(sr); dim.prepare(sr); reso.prepare(sr); }
+        void reset() { pk.reset(); doom.reset(); harm.reset(); voc.reset(); spring.reset(); rot.reset(); dim.reset(); reso.reset(); }
+    };
+    std::unique_ptr<PackSet> pks;
+    std::atomic<PackSet*> packStore { nullptr }; // (made off the audio thread, taken up by process())
+    bool packLazy = false;
+    std::atomic<bool> packAsked { false };
     std::unique_ptr<FxSlotProc> host;
     std::atomic<FxSlotProc*> spare { nullptr };
     std::atomic<bool> hosted { false };
