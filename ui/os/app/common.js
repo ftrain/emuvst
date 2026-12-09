@@ -34,6 +34,10 @@ A.song = () => M.song;
 // closed, or '' when it is open
 A.PAGE_NEEDS = { table: () => ((A.patch() || {}).ops || []).some(o => o && o.type === 'TABLE') ? '' : 'Set an operator to TABLE on SOUND to open TABLE' };
 A.pageWhy = key => A.PAGE_NEEDS[key] ? A.PAGE_NEEDS[key]() : '';
+// a go.<page> command for each page a surface has registered (A.pages), asked again as pages are added
+A.pageCmds = () => A.pages.forEach(p => { if (!C.get('go.' + p.key)) C.def({ id: 'go.' + p.key, args: {}, scope: 'global', label: p.name, icon: p.icon, tip: () => A.pageWhy(p.key) || p.tip, gen: () => ({}),
+  when: () => !A.pageWhy(p.key), whyNot: () => A.pageWhy(p.key), needs: p.key === 'table' ? () => ['op.kind', { k: A.U.op, type: 'TABLE' }] : undefined,
+  run: () => { if (p.key === 'table') { const ops = A.patch().ops; if (!ops[A.U.op] || ops[A.U.op].type !== 'TABLE') A.U.op = Math.max(0, ops.findIndex(o => o && o.type === 'TABLE')); } Host.go(p.key); } }); });
 A.pattern = () => { const t = A.tr(); return t.patterns[t.cur] || t.patterns[0]; };
 A.drum = () => A.tr().mode === 3;
 A.mono = () => { const m = A.tr().mode; return m === 1 || m === 2; };

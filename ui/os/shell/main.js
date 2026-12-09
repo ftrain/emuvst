@@ -70,9 +70,7 @@ C.defs('global', [
   
 ]);
 // a command a page: the tabs
-const pageCmds = () => V.pages.forEach(p => { if (!C.get('go.' + p.key)) C.def({ id: 'go.' + p.key, args: {}, scope: 'global', label: p.name, icon: p.icon, tip: () => V.pageWhy(p.key) || p.tip, gen: () => ({}),
-  when: () => !V.pageWhy(p.key), whyNot: () => V.pageWhy(p.key), needs: p.key === 'table' ? () => ['op.kind', { k: U.op, type: 'TABLE' }] : undefined,
-  run: () => { if (p.key === 'table') { const ops = V.patch().ops; if (!ops[U.op] || ops[U.op].type !== 'TABLE') U.op = Math.max(0, ops.findIndex(o => o && o.type === 'TABLE')); } V.go(p.key); } }); });
+const pageCmds = () => window.S88App.pageCmds(); // (the core's: os/app/common.js)
 
 // ======================================================================= row one: the logo and the front panel
 function frontPanel() {
