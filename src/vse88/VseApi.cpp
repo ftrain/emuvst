@@ -26,10 +26,12 @@ vse88::Chip &the() {
 // The channel's parameters, by number (the screen's ui/os/vid.js keeps the same list).
 enum VseParam {
   P_GEN, P_SEED, P_SPEED, P_FADER, P_BLEND, P_MUTE, P_SOLO, P_ENV_ON, P_A, P_D, P_S, P_R, P_X, P_Y, P_ZOOM,
-  P_LEVEL, P_WIPE, P_WIPE_POS, P_CLIP, P_LOOP_A, P_LOOP_B, P_PINGPONG, P_WIPE_SOFT, P_WIPE_BORDER, P_WIPE_BCOL, P_WIPE_REV, P_FONT, P_LOOK, P_COUNT
+  P_LEVEL, P_WIPE, P_WIPE_POS, P_CLIP, P_LOOP_A, P_LOOP_B, P_PINGPONG, P_WIPE_SOFT, P_WIPE_BORDER, P_WIPE_BCOL, P_WIPE_REV, P_FONT, P_LOOK,
+  P_K0, P_K1, P_K2, P_K3, P_K4, P_K5, P_K6, P_K7,  // the source page's settings (43.15)
+  P_COUNT
 };
 // The master's, by number.
-enum VseMaster { M_TRAILS, M_ECHO, M_ECHO_MIX, M_STROBE, M_SCAN, M_COUNT };
+enum VseMaster { M_TRAILS, M_ECHO, M_ECHO_MIX, M_STROBE, M_SCAN, M_PULSE, M_COUNT };
 
 namespace {
 char text[256];  // the screen writes a string here (vse_buf), then names what it is for
@@ -70,6 +72,7 @@ VSE_API void vse_set(int ch, int param, int v) {
     case P_WIPE_REV: c.wipeRev = v != 0; break;
     case P_FONT: c.font = clamp(v, 0, vse88::FONTS - 1); break;
     case P_LOOK: c.look = clamp(v, 0, vse88::LOOKS - 1); break;
+    case P_K0: case P_K1: case P_K2: case P_K3: case P_K4: case P_K5: case P_K6: case P_K7: c.knob[size_t(param - P_K0)] = clamp(v, 0, 255); break;
     default: break;
   }
 }
@@ -83,6 +86,7 @@ VSE_API void vse_master(int param, int v) {
     case M_ECHO_MIX: m.echoMix = clamp(v, 0, 255); break;
     case M_STROBE: m.strobe = clamp(v, 0, 120); break;
     case M_SCAN: m.scan = clamp(v, 0, 255); break;
+    case M_PULSE: m.pulse = clamp(v, 0, 64); break;
     default: break;
   }
 }

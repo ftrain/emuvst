@@ -53,7 +53,11 @@ constexpr int GENS = 14;
 int sin8(int phase);  // an integer sine: phase 0..255 a turn, -127..127
 // Draws `f` at frame number `t` (the song's time in frame periods) from the seed; speed 0..255 (64 is 1x). `note` is
 // the channel's last pitch (0..127; -1: none): its pitch class turns the colours, its octave sets the scale.
-void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note = -1);
+// A source's page (43.15): eight settings a channel, each 0..255, 0 the generator's own (so a song without them draws
+// as it did). What each means is the generator's (see generate); the screen names them.
+constexpr int KNOBS = 8;
+using Knobs = std::array<int, KNOBS>;
+void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note = -1, const Knobs *k = nullptr);
 // WORDS (43.10): the channel's text from the type ROM, as big as fits, one line or two at a '/', up to 24 letters a
 // line. font: SANS, WIDE, SERIF or PIXEL (the chip's 5x7). look: CHROME (extruded, a chrome face), AIRBRUSH (a soft
 // glow and shadow, an airbrushed face), NEON (a glowing tube) or SOLID (flat, a hard shadow). Fonts 4..11 are TYPE
@@ -119,6 +123,7 @@ struct Channel {
   int x = 0, y = 0;       // the frame's centre moved from the screen's
   int zoom = 256;         // 8.8 about the frame's centre: 256 is 1:1
   Envelope envelope;
+  Knobs knob{};          // its source page's settings (43.15): 0 each, the generator's own
   int note = -1;          // the newest held note's pitch, kept after the release (-1: none yet)
   std::vector<int> held;  // the notes held, oldest first (at most 16)
   Frame frame;
@@ -143,7 +148,8 @@ struct Master {
   int trails = 0;     // TRAILS (its reverb): how much of the last picture stays, 0..255 (0 off)
   int echo = 0;       // FRAME ECHO (its delay): the picture held every `echo` frame periods (0 off) ...
   int echoMix = 128;  // ... and mixed back by this, 0..255
-  int strobe = 0;     // STROBE: a white flash every `strobe` frame periods (0 off; the screen sets it from the tempo)
+  int strobe = 0;     // STROBE: a white flash every `strobe` frame periods (0 off). The screen no longer sends it (43.15)
+  int pulse = 0;      // PULSE: the picture lifted toward white by pulse/256, at most 64 (a quarter): never a flash (43.15)
   int scan = 0;       // SCANLINES (its tape): the odd lines darkened by this, 0..255
 };
 struct Title {        // the karaoke lines (43.8): the one sung, the next; how far the singing has come; the dots

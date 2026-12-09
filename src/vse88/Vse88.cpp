@@ -87,9 +87,42 @@ void smoothPalette(uint32_t seed, Pal &pal) {
   for (int i = 0; i < 256; ++i)
     pal[size_t(i)] = rgb12(clamp15(8 + sin8(i + pr) / 16), clamp15(8 + sin8(i + pg) / 16), clamp15(8 + sin8(i + pb) / 16));
 }
+// A source page's setting (43.15): 0 is the generator's own
+int kn(const Knobs *k, int i) { return k ? (*k)[size_t(i)] : 0; }
+int clampI(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+// The named palettes (43.15): FIRE, ICE, ACID, MONO, SUNSET, RAINBOW, MIAMI, EARTH, each a loop of 256 (out and back
+// through its colours, so a cycle through it has no seam)
+void namedPalette(int which, Pal &pal) {
+  static const Rgb12 STOPS[8][4] = {
+    {0x000, 0xA00, 0xF80, 0xFF8}, {0x003, 0x06C, 0x8EF, 0xFFF}, {0x020, 0x0F2, 0xF0F, 0x60A}, {0x000, 0x444, 0xAAA, 0xFFF},
+    {0x213, 0x926, 0xF73, 0xFD6}, {0xF00, 0xFF0, 0x0F4, 0x08F}, {0x205, 0xF2A, 0x2EE, 0xFFF}, {0x210, 0x652, 0x9A4, 0xEDA}};
+  const Rgb12 *st = STOPS[size_t((which - 1) & 7)];
+  for (int i = 0; i < 256; ++i) {
+    int u = i < 128 ? i * 2 : (255 - i) * 2;  // 0..254 and back
+    int seg = u / 86, fr = u % 86; if (seg > 2) seg = 2, fr = 85;
+    Rgb12 a = st[seg], b = st[seg + 1];
+    auto mix = [&](int sh) { return (((a >> sh) & 15) * (85 - fr) + ((b >> sh) & 15) * fr) / 85; };
+    pal[size_t(i)] = rgb12(mix(8), mix(4), mix(0));
+  }
+}
+// TEST CARD (BARS's MODE): the seven colour bars, a strip of their reverse under them, and black, white and grey below
+void testCard(Frame &f) {
+  static const Rgb12 BARS[7] = {0xCCC, 0xCC0, 0x0CC, 0x0C0, 0xC0C, 0xC00, 0x00C};
+  f.pal.fill(0);
+  for (int i = 0; i < 7; ++i) f.pal[size_t(1 + i)] = BARS[i];
+  f.pal[8] = 0x113; f.pal[9] = 0xFFF; f.pal[10] = 0x214; f.pal[11] = 0x111;
+  for (int y = 0; y < H; ++y)
+    for (int x = 0; x < W; ++x) {
+      int b = x * 7 / W, idx;
+      if (y < 134) idx = 1 + b;
+      else if (y < 150) idx = (b & 1) ? 11 : 1 + (6 - b);
+      else idx = x < W * 5 / 28 ? 8 : x < W * 10 / 28 ? 9 : x < W * 15 / 28 ? 10 : 11;
+      f.px[size_t(y * W + x)] = uint8_t(idx);
+    }
+}
 }  // namespace
 
-void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note) {
+void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const Knobs *k) {
   uint32_t s = seed ? seed : 1;
   int tt = t * speed / 16;  // phase units: 64 is 4 a frame
   // Pitch (43.4): the pitch class turns the colours round a wheel of twelve, the octave sets the scale (higher is
@@ -100,45 +133,84 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note) {
   switch (g) {
     case Gen::BARS: {
       // Copper bars: five bands swung up and down by sines, each a ramp of its own 16 colours (0 is black: keyable).
+      // Its page (43.15): COUNT (1..8), WIDTH, BOUNCE (how far they swing; 1 still), ANGLE (128 flat), and MODE: COPPER,
+      // TEST CARD (the colour bars a station sends before it signs on) or SIDEWAYS (the bars swung across).
+      int mode = kn(k, 4);
+      if (mode == 1) { testCard(f); break; }
       f.pal[0] = 0;
-      int phase[5], rate[5];
+      int count = kn(k, 0) ? clampI(kn(k, 0), 1, 8) : 5;
+      int phase[8], rate[8];
       int half = pitched ? (12 - oct * 3 < 3 ? 3 : 12 - oct * 3 > 30 ? 30 : 12 - oct * 3) : 12;
-      for (int b = 0; b < 5; ++b) {
+      if (kn(k, 1)) half = half * kn(k, 1) / 48 < 1 ? 1 : half * kn(k, 1) / 48;
+      int amp = kn(k, 2) ? (kn(k, 2) - 1) * 100 / 254 : 80;
+      for (int b = 0; b < count; ++b) {
         int own = int(xorshift(s) % 6);
         static const int hues[6][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, 1, 0}, {0, 1, 1}, {1, 0, 1}};
         int ph = hue + b * 51;  // pitched: the five bars a fifth of the wheel apart, from the note's colour
         int wr = clamp15(8 + sin8(ph + 64) / 16), wg = clamp15(8 + sin8(ph + 149) / 16), wb = clamp15(8 + sin8(ph + 234) / 16);
-        for (int k = 0; k < 16; ++k)
-          f.pal[size_t(1 + b * 16 + k)] = pitched ? rgb12(wr * k / 15, wg * k / 15, wb * k / 15)
-                                                  : rgb12(hues[own][0] * k, hues[own][1] * k, hues[own][2] * k);
+        for (int q = 0; q < 16; ++q)
+          f.pal[size_t(1 + b * 16 + q)] = pitched ? rgb12(wr * q / 15, wg * q / 15, wb * q / 15)
+                                                  : rgb12(hues[own][0] * q, hues[own][1] * q, hues[own][2] * q);
         phase[b] = int(xorshift(s) & 255);
         rate[b] = 2 + int(xorshift(s) % 5);
       }
-      for (int y = 0; y < H; ++y) {
+      int across = mode == 2 ? W : H, slope = kn(k, 3) ? kn(k, 3) - 128 : 0;
+      int cy[8];
+      for (int b = 0; b < count; ++b) cy[b] = across / 2 + sin8(phase[b] + tt * rate[b] / 4) * amp * across / (127 * 200);
+      auto bandAt = [&](int y) {
         uint8_t idx = 0;
-        for (int b = 0; b < 5; ++b) {  // later bars in front
-          int cy = H / 2 + sin8(phase[b] + tt * rate[b] / 4) * 80 / 127;
-          int d = y - cy; if (d < 0) d = -d;
+        for (int b = 0; b < count; ++b) {  // later bars in front
+          int d = y - cy[b]; if (d < 0) d = -d;
           if (d < half) idx = uint8_t(1 + b * 16 + (15 - d * 15 / half));
         }
-        for (int x = 0; x < W; ++x) f.px[size_t(y * W + x)] = idx;
+        return idx;
+      };
+      if (mode == 2) {
+        for (int y = 0; y < H; ++y)
+          for (int x = 0; x < W; ++x) f.px[size_t(y * W + x)] = bandAt(x + (y - H / 2) * slope / 128);
+      } else if (slope) {
+        for (int y = 0; y < H; ++y)
+          for (int x = 0; x < W; ++x) f.px[size_t(y * W + x)] = bandAt(y + (x - W / 2) * slope / 128);
+      } else {
+        for (int y = 0; y < H; ++y) {
+          uint8_t idx = bandAt(y);
+          for (int x = 0; x < W; ++x) f.px[size_t(y * W + x)] = idx;
+        }
       }
       break;
     }
     case Gen::PLASMA: {
+      // Its page (43.15): WAVES (1..4 sines summed), SCALE (64 its own), SWIRL (the field bent by more sines), the
+      // PALETTE (its seed's, or one of the named), and LAVA (slow blobs with a rim, as the lamp).
       Pal base;
-      smoothPalette(seed, base);
+      if (kn(k, 3)) namedPalette(kn(k, 3), base); else smoothPalette(seed, base);
       for (int i = 0; i < 256; ++i) f.pal[size_t(i)] = base[size_t((i + hue) & 255)];
       int k1 = 2 + int(xorshift(s) % 4), k2 = 2 + int(xorshift(s) % 4), k3 = 1 + int(xorshift(s) % 3);
       if (pitched) {
         k1 = k1 + oct < 1 ? 1 : k1 + oct, k2 = k2 + oct < 1 ? 1 : k2 + oct;
       }
       int p1 = int(xorshift(s) & 255), p2 = int(xorshift(s) & 255), p3 = int(xorshift(s) & 255);
+      int waves = kn(k, 0) ? clampI(kn(k, 0), 1, 4) : 4, scale = kn(k, 1) ? kn(k, 1) : 64, swirl = kn(k, 2), lava = kn(k, 4);
+      if (lava) tt /= 3;
+      bool own = waves == 4 && scale == 64 && !swirl && !lava;
       for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
-          int v = sin8(x * k1 + p1 + tt) + sin8(y * k2 + p2 - tt) + sin8((x + y) * k3 + p3 + tt / 2) +
-                  sin8(sin8(x + tt) / 2 + y * k1);
-          f.px[size_t(y * W + x)] = uint8_t((v / 2 + 256) & 255);
+          if (own) {
+            int v = sin8(x * k1 + p1 + tt) + sin8(y * k2 + p2 - tt) + sin8((x + y) * k3 + p3 + tt / 2) +
+                    sin8(sin8(x + tt) / 2 + y * k1);
+            f.px[size_t(y * W + x)] = uint8_t((v / 2 + 256) & 255);
+            continue;
+          }
+          int X = x * scale / 64, Y = y * scale / 64;
+          if (swirl) X += sin8(y * 3 + tt) * swirl / 256, Y += sin8(x * 3 - tt) * swirl / 256;
+          int v = sin8(X * k1 + p1 + tt);
+          if (waves > 1) v += sin8(Y * k2 + p2 - tt);
+          if (waves > 2) v += sin8((X + Y) * k3 + p3 + tt / 2);
+          if (waves > 3) v += sin8(sin8(X + tt) / 2 + Y * k1);
+          v = v * 4 / waves;
+          int idx = (v / 2 + 256) & 255;
+          if (lava) idx = idx > 150 ? 190 + (idx - 150) / 2 : idx > 128 ? 250 : 30 + idx / 8;
+          f.px[size_t(y * W + x)] = uint8_t(idx);
         }
       break;
     }
@@ -160,89 +232,175 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note) {
     }
     case Gen::TUNNEL: {
       // Flying down a tube: the depth is 1/r, the angle round it; the two make a checked texture that moves at you.
+      // Its page (43.15): TWIST, the TEXTURE (CHECKS, RINGS, STRIPES, BRICKS, DOTS), the HOLE, the SHAPE (ROUND,
+      // SQUARE, DIAMOND, FLOWER) and the PALETTE.
       Pal base;
-      smoothPalette(seed, base);
+      if (kn(k, 4)) namedPalette(kn(k, 4), base); else smoothPalette(seed, base);
       for (int i = 0; i < 256; ++i) f.pal[size_t(i)] = base[size_t((i + hue) & 255)];
       f.pal[0] = 0;
       int ring = 2048 + int(xorshift(s) % 2048);
       if (pitched) ring = ring * (oct + 8 < 2 ? 2 : oct + 8) / 8;
       int twist = int(xorshift(s) % 3);
+      if (kn(k, 0)) twist = kn(k, 0) - 1;
+      int tex = kn(k, 1), hole = kn(k, 2) ? kn(k, 2) : 6, shape = kn(k, 3);
       for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
-          int dx = x - W / 2, dy = y - H / 2, r = isqrt(dx * dx + dy * dy);
-          if (r < 6) { f.px[size_t(y * W + x)] = 0; continue; }
-          int depth = ring / r, ang = angle256(dx, dy) + depth * twist + tt / 4;
-          int v = ((depth + tt) & 255) ^ ((ang & 255) >> 1);
+          int dx = x - W / 2, dy = y - H / 2, r;
+          if (shape == 1) r = iabs(dx) > iabs(dy) ? iabs(dx) : iabs(dy);
+          else if (shape == 2) r = (iabs(dx) + iabs(dy)) * 3 / 4;
+          else {
+            r = isqrt(dx * dx + dy * dy);
+            if (shape == 3) r = r * (256 + sin8(angle256(dx, dy) * 5 + tt / 2) / 2) / 256;
+          }
+          if (r < hole) { f.px[size_t(y * W + x)] = 0; continue; }
+          int depth = ring / (r < 1 ? 1 : r), ang = angle256(dx, dy) + depth * twist + tt / 4;
+          int dz = (depth + tt) & 255, v;
+          switch (tex) {
+            case 1: v = dz; break;                                                            // RINGS
+            case 2: v = ang & 255; break;                                                     // STRIPES
+            case 3: v = ((dz >> 4) & 1) ? ((((ang + ((dz >> 5) & 1) * 16) >> 5) & 1) ? 200 : 60) : 30; break;  // BRICKS
+            case 4: v = ((dz & 31) < 8 && (ang & 31) < 8) ? 230 : 10; break;                // DOTS
+            default: v = dz ^ ((ang & 255) >> 1); break;                                      // CHECKS
+          }
           f.px[size_t(y * W + x)] = uint8_t(1 + v % 255);
         }
       break;
     }
     case Gen::STARS: {
       // A starfield: stars flying out of the middle, brighter as they come near; black between (keyable).
+      // Its page (43.15): COUNT, DEPTH SPEED, WARP (each star drawn as a streak: hyperspace), the COLOURS (WHITE,
+      // WARM, COOL, RAINBOW) and SIZE.
       f.px.fill(0);
       int r0, g0, b0;
       wheel(hue, r0, g0, b0);
       f.pal[0] = 0;
-      for (int k = 1; k < 16; ++k)
-        f.pal[size_t(k)] = pitched ? rgb12(clamp15(k + (r0 - 8) * k / 30), clamp15(k + (g0 - 8) * k / 30), clamp15(k + (b0 - 8) * k / 30)) : rgb12(k, k, k);
+      int colours = kn(k, 3);
+      for (int q = 1; q < 16; ++q) {
+        if (colours == 1) f.pal[size_t(q)] = rgb12(q, clamp15(q * 3 / 4), clamp15(q / 3));
+        else if (colours == 2) f.pal[size_t(q)] = rgb12(clamp15(q / 2), clamp15(q * 3 / 4), q);
+        else f.pal[size_t(q)] = pitched ? rgb12(clamp15(q + (r0 - 8) * q / 30), clamp15(q + (g0 - 8) * q / 30), clamp15(q + (b0 - 8) * q / 30)) : rgb12(q, q, q);
+      }
+      if (colours == 3)  // RAINBOW: 15 hues of 15 brightnesses from 16
+        for (int h = 0; h < 15; ++h) {
+          int hr, hg, hb;
+          wheel(h * 17, hr, hg, hb);
+          for (int q = 1; q < 16; ++q) f.pal[size_t(16 + h * 15 + q - 1)] = rgb12(clamp15(hr * q / 12), clamp15(hg * q / 12), clamp15(hb * q / 12));
+        }
       int depthRate = 2 + (pitched ? (oct + 2 < 0 ? 0 : oct + 2) : 2);
-      for (int k = 0; k < 400; ++k) {
+      if (kn(k, 1)) depthRate = kn(k, 1) / 16;
+      int count = kn(k, 0) ? kn(k, 0) * 4 : 400, warp = kn(k, 2), big = kn(k, 4) ? clampI(kn(k, 4), 1, 4) : 2;
+      for (int n = 0; n < count; ++n) {
         int sx0 = int(xorshift(s) % 2048) - 1024, sy0 = int(xorshift(s) % 1280) - 640, z0 = int(xorshift(s) & 255);
         int z = 256 - ((z0 + tt * depthRate / 4) & 255);  // 256 far .. 1 near
         int px = W / 2 + sx0 * 16 / z, py = H / 2 + sy0 * 16 / z;
-        int bright = 15 - (z - 1) * 14 / 255, size = z < 48 ? 2 : 1;
+        int bright = 15 - (z - 1) * 14 / 255, size = z < 48 ? big : 1;
+        uint8_t col = uint8_t(colours == 3 ? 16 + (n % 15) * 15 + bright - 1 : bright);
+        if (warp) {  // the streak: from where the star was warp/8 depth steps ago, to here
+          int zb = z + warp / 8 + 1, qx = W / 2 + sx0 * 16 / zb, qy = H / 2 + sy0 * 16 / zb;
+          int steps = iabs(px - qx) > iabs(py - qy) ? iabs(px - qx) : iabs(py - qy);
+          if (steps > 160) steps = 160;
+          for (int j = 0; j < steps; ++j) {
+            int X = qx + (px - qx) * j / steps, Y = qy + (py - qy) * j / steps;
+            if (X >= 0 && X < W && Y >= 0 && Y < H) f.px[size_t(Y * W + X)] = col;
+          }
+        }
         for (int yy = 0; yy < size; ++yy)
           for (int xx = 0; xx < size; ++xx) {
             int X = px + xx, Y = py + yy;
-            if (X >= 0 && X < W && Y >= 0 && Y < H) f.px[size_t(Y * W + X)] = uint8_t(bright);
+            if (X >= 0 && X < W && Y >= 0 && Y < H) f.px[size_t(Y * W + X)] = col;
           }
       }
       break;
     }
     case Gen::NOISE: {
       // Snow, as a set between stations: a new field every few frames (speed), tinted by the note.
+      // Its page (43.15): GRAIN, the COLOUR (GREY, COLOUR, GREEN, AMBER), the ROLL (a bar rolling down, as a set
+      // out of hold), TRACKING (the lines near the bottom torn sideways, as a worn tape) and BLUE (the VCR's blue
+      // screen, the snow fading out).
       int r0, g0, b0;
       wheel(hue, r0, g0, b0);
-      for (int k = 0; k < 16; ++k)
-        f.pal[size_t(k)] = pitched ? rgb12(r0 * k / 15, g0 * k / 15, b0 * k / 15) : rgb12(k, k, k);
+      int tint = kn(k, 1);
+      for (int q = 0; q < 16; ++q) {
+        if (tint == 2) f.pal[size_t(q)] = rgb12(clamp15(q / 4), q, clamp15(q / 3));
+        else if (tint == 3) f.pal[size_t(q)] = rgb12(q, clamp15(q * 2 / 3), clamp15(q / 6));
+        else f.pal[size_t(q)] = pitched ? rgb12(r0 * q / 15, g0 * q / 15, b0 * q / 15) : rgb12(q, q, q);
+      }
+      if (tint == 1) {  // COLOUR: 16..255 a random colour each, from the seed
+        uint32_t cs = seed ? seed : 1;
+        for (int q = 16; q < 256; ++q) { uint32_t c = xorshift(cs); f.pal[size_t(q)] = rgb12(int(c & 15), int((c >> 4) & 15), int((c >> 8) & 15)); }
+      }
+      f.pal[255] = tint == 1 ? f.pal[255] : Rgb12(0x22B);  // (the blue screen's blue)
       uint32_t n = (seed ? seed : 1) * 2654435761u + uint32_t(tt / 8) * 40503u + 1u;
       int grain = pitched ? (oct + 2 < 1 ? 1 : oct + 2 > 4 ? 4 : oct + 2) : 1;  // the octave: finer snow higher up
-      int block = 5 - grain;
-      for (int y = 0; y < H; ++y)
-        for (int x = 0; x < W; ++x)
-          f.px[size_t(y * W + x)] = uint8_t(hash2(uint32_t(x / block) + n, uint32_t(y / block)) & 15);
+      int block = kn(k, 0) ? clampI(kn(k, 0), 1, 8) : 5 - grain;
+      int roll = kn(k, 2), track = kn(k, 3), blue = kn(k, 4);
+      bool own = !kn(k, 0) && !tint && !roll && !track && !blue;
+      int rollY = (tt * roll / 64) % (H + 40) - 40;
+      for (int y = 0; y < H; ++y) {
+        int off = track && y > H - 60 ? sin8(y * 9 + tt * 3) * track / 128 : 0;
+        bool inRoll = roll && y >= rollY && y < rollY + 40;
+        for (int x = 0; x < W; ++x) {
+          uint32_t h = hash2(uint32_t((x + off + W) / block) + n, uint32_t(y / block));
+          if (own) { f.px[size_t(y * W + x)] = uint8_t(h & 15); continue; }
+          int idx = tint == 1 ? 16 + int((h >> 8) % 239) : int(h & 15);
+          if (inRoll && tint != 1) idx = idx + 6 > 15 ? 15 : idx + 6;
+          else if (inRoll) idx = 0;
+          if (blue && int((h >> 20) & 255) < blue) idx = tint == 1 ? 0 : 255;
+          f.px[size_t(y * W + x)] = uint8_t(idx);
+        }
+      }
       break;
     }
     case Gen::CUBE: {
       // A cube in 3D, turning: its twelve edges drawn, the near ones brighter; black about it (keyable).
+      // Its page (43.15): the SHAPE (CUBE, PYRAMID, DIAMOND, PRISM), its SPIN on each axis (128 still), SIZE and LINE.
       f.px.fill(0);
       int r0, g0, b0;
       wheel(pitched ? hue : int(seed * 37) & 255, r0, g0, b0);
       f.pal[0] = 0;
-      for (int k = 1; k < 16; ++k) f.pal[size_t(k)] = rgb12(clamp15(r0 * k / 12), clamp15(g0 * k / 12), clamp15(b0 * k / 12));
+      for (int q = 1; q < 16; ++q) f.pal[size_t(q)] = rgb12(clamp15(r0 * q / 12), clamp15(g0 * q / 12), clamp15(b0 * q / 12));
       int size = 60 + (pitched ? -oct * 12 : 0);
+      if (kn(k, 3)) size = 20 + kn(k, 3) * 70 / 255 + (pitched ? -oct * 6 : 0);
       if (size < 20) size = 20;
       if (size > 90) size = 90;
-      int a = tt + int(seed * 13), b = tt * 3 / 4 + int(seed * 29);
+      int a = (kn(k, 1) ? tt * (kn(k, 1) - 128) / 32 : tt) + int(seed * 13), b = (kn(k, 2) ? tt * (kn(k, 2) - 128) / 32 : tt * 3 / 4) + int(seed * 29);
       int ca = sin8(a + 64), sa = sin8(a), cb = sin8(b + 64), sb = sin8(b);
+      // the shapes' corners (in units of size) and edges
+      static const int CUBEV[8][3] = {{-1, -1, -1}, {1, -1, -1}, {-1, 1, -1}, {1, 1, -1}, {-1, -1, 1}, {1, -1, 1}, {-1, 1, 1}, {1, 1, 1}};
+      static const int CUBEE[12][2] = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+      static const int PYRV[5][3] = {{-1, 1, -1}, {1, 1, -1}, {-1, 1, 1}, {1, 1, 1}, {0, -1, 0}};
+      static const int PYRE[8][2] = {{0, 1}, {1, 3}, {3, 2}, {2, 0}, {0, 4}, {1, 4}, {2, 4}, {3, 4}};
+      static const int DIAV[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+      static const int DIAE[12][2] = {{0, 2}, {0, 3}, {0, 4}, {0, 5}, {1, 2}, {1, 3}, {1, 4}, {1, 5}, {2, 4}, {4, 3}, {3, 5}, {5, 2}};
+      static const int PRIV[6][3] = {{0, -1, -1}, {-1, 1, -1}, {1, 1, -1}, {0, -1, 1}, {-1, 1, 1}, {1, 1, 1}};
+      static const int PRIE[9][2] = {{0, 1}, {1, 2}, {2, 0}, {3, 4}, {4, 5}, {5, 3}, {0, 3}, {1, 4}, {2, 5}};
+      int shape = kn(k, 0) & 3, nv, ne;
+      const int (*V)[3], (*E)[2];
+      if (shape == 1) V = PYRV, E = PYRE, nv = 5, ne = 8;
+      else if (shape == 2) V = DIAV, E = DIAE, nv = 6, ne = 12;
+      else if (shape == 3) V = PRIV, E = PRIE, nv = 6, ne = 9;
+      else V = CUBEV, E = CUBEE, nv = 8, ne = 12;
       int vx[8], vy[8], vz[8];
-      for (int v = 0; v < 8; ++v) {
-        int x = (v & 1) ? size : -size, y = (v & 2) ? size : -size, z = (v & 4) ? size : -size;
+      for (int v = 0; v < nv; ++v) {
+        int x = V[v][0] * size, y = V[v][1] * size, z = V[v][2] * size;
+        if (shape == 2) x = x * 3 / 2, y = y * 3 / 2, z = z * 3 / 2;
         int x1 = (x * ca - z * sa) / 127, z1 = (x * sa + z * ca) / 127;   // about y
         int y1 = (y * cb - z1 * sb) / 127, z2 = (y * sb + z1 * cb) / 127; // about x
         int zz = z2 + 300;
         vx[v] = W / 2 + x1 * 256 / zz, vy[v] = H / 2 + y1 * 256 / zz, vz[v] = z2;
       }
-      static const int E[12][2] = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
-      for (auto &e : E) {
+      int thick = kn(k, 4) ? clampI(kn(k, 4), 1, 4) : 2;
+      for (int j = 0; j < ne; ++j) {
+        const int *e = E[j];
         int x0 = vx[e[0]], y0 = vy[e[0]], x1 = vx[e[1]], y1 = vy[e[1]];
         int zmid = (vz[e[0]] + vz[e[1]]) / 2;  // -size*1.7 .. +: near is negative
         int col = 15 - (zmid + 2 * size) * 10 / (4 * size);
         col = col < 3 ? 3 : col > 15 ? 15 : col;
         int dx = iabs(x1 - x0), dy = -iabs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy;
-        for (int guard = 0; guard < 2000; ++guard) {  // Bresenham, two pixels thick
-          for (int k = 0; k < 2; ++k)
-            if (x0 + k >= 0 && x0 + k < W && y0 >= 0 && y0 < H) f.px[size_t(y0 * W + x0 + k)] = uint8_t(col);
+        for (int guard = 0; guard < 2000; ++guard) {  // Bresenham, two pixels thick (its LINE)
+          for (int q = 0; q < thick; ++q)
+            for (int r = 0; r < (thick > 2 ? thick - 1 : 1); ++r)
+              if (x0 + q >= 0 && x0 + q < W && y0 + r >= 0 && y0 + r < H) f.px[size_t((y0 + r) * W + x0 + q)] = uint8_t(col);
           if (x0 == x1 && y0 == y1) break;
           int e2 = 2 * err;
           if (e2 >= dy) err += dy, x0 += sx;
@@ -491,7 +649,7 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
       std::copy(k.frames[size_t(idx)].begin(), k.frames[size_t(idx)].end(), c.frame.px.begin());
       c.frame.pal = k.pal;
     }
-  } else generate(c.gen, c.seed, c.speed, t, c.frame, c.note);
+  } else generate(c.gen, c.seed, c.speed, t, c.frame, c.note, &c.knob);
   std::array<Rgb15, 256> lut;
   for (int k = 0; k < 256; ++k) lut[size_t(k)] = widen(c.frame.pal[size_t(k)]);
   int op = c.opacity();
@@ -567,6 +725,10 @@ void Chip::drawMaster(int t, Picture &pic) {
         int k = 255 - m.scan;
         d = rgb15(r15(d) * k / 255, g15(d) * k / 255, b15(d) * k / 255);
       }
+  if (m.pulse > 0) {  // PULSE: a soft lift toward white, a quarter at most (the screen swells it on the beat)
+    int p = m.pulse > 64 ? 64 : m.pulse;
+    for (auto &d : pic.px) d = rgb15(r15(d) + (31 - r15(d)) * p / 256, g15(d) + (31 - g15(d)) * p / 256, b15(d) + (31 - b15(d)) * p / 256);
+  }
   if (m.strobe > 0 && t % m.strobe == 0)
     for (auto &d : pic.px) d = rgb15(31 - (31 - r15(d)) / 4, 31 - (31 - g15(d)) / 4, 31 - (31 - b15(d)) / 4);
 }
