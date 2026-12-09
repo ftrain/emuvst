@@ -29,7 +29,11 @@ exports.applySongTrims = (file, song) => {
   for (const t of song.tracks) {
     seen[t.name] = (seen[t.name] || 0) + 1;
     const d = s.tracks && s.tracks[seen[t.name] > 1 ? t.name + ' #' + seen[t.name] : t.name];
-    if (d) t.level = r1(Math.min(100, (t.level == null ? 80 : t.level) * gain(d)));
+    if (!d) continue;
+    const was = t.level == null ? 80 : t.level;
+    t.level = r1(Math.min(100, was * gain(d)));
+    // a band song's LEVEL lanes (its swells and fades, docs/STELLATE88.md 28.4) were written from its fader: they move with it
+    if (song.band && was > 0) (t.patterns || []).forEach(p => (p.lanes || []).forEach(l => { if (l.dst === 'LEVEL') l.vals = l.vals.map(v => v < 0 ? v : Math.max(0, Math.min(127, Math.round(v * t.level / was)))); }));
   }
   if (s.gain) song.mix = Object.assign({}, song.mix || {}, { gain: s.gain });
   return song;

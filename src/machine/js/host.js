@@ -66,6 +66,14 @@ function colour(s) { // -> [palette index, alpha 0..255] (alpha 0: draws nothing
 }
 const fonts = new Map();
 const fontOf = css => { let f = fonts.get(css); if (f === undefined) fonts.set(css, f = N.font(String(css))); return f; };
+// a font at k framebuffer pixels a unit (LO-RES at two dots a pixel: 5.5px is Departure Mono 11): the character ROM's
+// face of that pixel size, and how much wider than its size in units it draws ([font, units a framebuffer pixel])
+const NATIVE_PX = [11, 22, 8, 16, 16]; // (Fonts88.h's F_DEP11, F_DEP22, F_SILK8, F_SILK16, F_PIX16B)
+const fontAt = (css, k) => {
+  css = String(css); const m = /(\d+(?:\.\d+)?)px/.exec(css), px = m ? +m[1] : 11, dev = px * (k || 1);
+  const f = fontOf(m ? css.replace(m[0], (Math.round(dev * 2) / 2) + 'px') : css), nat = NATIVE_PX[f] || dev;
+  return [f, px / nat];
+};
 
 // ======================================================================= surfaces: the screen and little canvases
 const reg = typeof FinalizationRegistry !== 'undefined' ? new FinalizationRegistry(id => N.free(id)) : null;
@@ -121,10 +129,10 @@ class Ctx2D {
   }
   moveTo() { N.unsupported('moveTo'); } lineTo() { N.unsupported('lineTo'); } arc() { N.unsupported('arc'); } closePath() {} stroke() { N.unsupported('stroke'); }
   // text: the VDP-88's character ROM
-  measureText(s) { const w = N.measure(fontOf(this._st.font), String(s)) * Math.abs(this._st.tf[0]); return { width: w / Math.abs(this._st.tf[0] || 1), actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 }; }
+  measureText(s) { const k = Math.abs(this._st.tf[0]) || 1, [f, u] = fontAt(this._st.font, k); return { width: N.measure(f, String(s)) * u, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 }; }
   fillText(s, x, y) {
-    s = String(s); const f = fontOf(this._st.font), [ci, a] = colour(this._st.fill), al = Math.round(a * this._st.alpha); if (al <= 0) return;
-    if (this.textAlign === 'center' || this.textAlign === 'right' || this.textAlign === 'end') { const w = N.measure(f, s); x -= this.textAlign === 'center' ? w / 2 : w; }
+    s = String(s); const k = Math.abs(this._st.tf[0]) || 1, [f, u] = fontAt(this._st.font, k), [ci, a] = colour(this._st.fill), al = Math.round(a * this._st.alpha); if (al <= 0) return;
+    if (this.textAlign === 'center' || this.textAlign === 'right' || this.textAlign === 'end') { const w = N.measure(f, s) * u; x -= this.textAlign === 'center' ? w / 2 : w; }
     N.text(this._s, f, this._x(x), this._y(y), s, ci, al);
   }
   // bitmaps
@@ -309,15 +317,17 @@ g.__host = {
     if (id === 'file.save' || id === 'file.export' || id === 'edit.undo' || id === 'edit.redo' || id === 'file.new' || id === 'file.open' || id === 'view.lores') { guard(() => C.exec(id, {})); return true; }
     return false;
   },
-  async openFloppy(name, bytes) { // a floppy from the Finder, the Open menu or a drop
-    const U = ui(); if (!U) return false;
-    const u = new Uint8Array(bytes);
-    try {
-      if (/\.png$/i.test(name)) { const ok = await U.L.loadPNG(u); g.S88K.say(ok ? 'Opened ' + g.S88.song.name : 'That PNG has no song in it'); return ok; }
-      if (g.S88.importSample) { const i = await g.S88.importSample(u.buffer, name); if (i >= 0) { g.S88K.say('Imported ' + name); return true; } }
-    } catch (e) { console.error(e); }
-    return false;
+  // files from the Finder (a double-click, a drop on the Dock icon), the Open menu or a drop on the window: the first
+  // song among them opens, as a drop on a browser's page does (ui/os/drop.js, V.openFiles). names[i] goes with bufs[i]
+  async openFiles(names, bufs) {
+    const U = ui(); if (!U || !U.V.openFiles) return false;
+    try { const r = await U.V.openFiles(names.map((name, i) => ({ name, bytes: new Uint8Array(bufs[i]) }))); g.__host.lastOpen = r; return r.ok; }
+    catch (e) { console.error(e); return false; }
   },
+  openFloppy(name, bytes) { return g.__host.openFiles([name], [bytes]); },
+  // files held over the window (SDL's drop position): DROP TO LOAD, until they are dropped or stop moving
+  dragOver(n) { const U = ui(); if (U && U.V.dragOver) U.V.dragOver(n | 0); },
+  dragEnd() { const U = ui(); if (U && U.V.dragEnd) U.V.dragEnd(); },
   errors: () => (ui() && ui().V.errors.length) | 0,
 };
 })();

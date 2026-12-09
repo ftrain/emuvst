@@ -12,6 +12,7 @@
 //
 // The song and the transport
 //   setSong(json) -> bool             the whole song (JSON text); version 1 songs are migrated
+//   replaceSong(json) -> bool         the whole song, taken at the next bar while playing (the arrangement's place kept)
 //   setValues([[path, value], ...]) -> bool  values already in the song changed (patches alone: read again cheaply)
 //   getSong() -> json text            the song with the patterns playing now
 //   status() -> json text             the status (below), on demand
@@ -27,7 +28,7 @@
 // Patterns, scenes, perform
 //   queuePattern(t, p)                               from the next bar (now when stopped; over SONG: PATTERN from the bar)
 //   launchScene(id or index) -> bool                 song v3: the scene's patterns (its rests silent) from the next bar, then it loops
-//   locate(section index | {bar}) -> bool            the song from there (now when playing, from PLAY when stopped)
+//   locate(section index | {bar}) -> bool            the song from there (playing: from the next bar; stopped: from PLAY)
 //   loopScene(on)                                    on: loop the scene playing (from the bar); off: back to the song, where it is
 //   motion(param, points, 'ONCE'|'LOOP'|'PINGPONG')  a perform gesture played in musical time (until motionStop); a point
 //                                                    is {t (steps), v} or [ms, v] (as captured: ms at the song's tempo)
@@ -87,7 +88,7 @@
 //   mangles() -> M.MANGLES   params() -> M.PARAMS   dests() -> M.DESTS (everything modulatable)    the engine's tables (model.js has the same)
 // Capture and samples
 //   startResample(track (-1 = master), bars)   finishResample()   grabTape(secsBack, secsLen) -> index
-//   chop(sampleIndex, 'AUTO'|8|16) -> slices   slicesToKit(t, sampleIndex) -> bool
+//   chop(sampleIndex, 'TRANSIENTS'|parts|'GRID', bpm, sixteenths) -> slices   slicesToKit(t, sampleIndex) -> bool
 //   importSample(base64 of a file, name) -> index (-1 if it can't be read)    importPcm(base64 float32 mono, rate, name) -> index
 //   getSamples() -> [{index, name, group, cat, vel, rr, rate, root, loop, len, user, slices}]
 //   getSample(i) -> {...that, pcm: base64 of signed 16-bit little-endian mono}
@@ -258,13 +259,18 @@ const patchEdits = (a, b) => {
 };
 const sendSong = () => {
   commitTimer = null; lastCommit = performance.now();
-  const edits = patchEdits(sent, M.song);
+  // a whole song in while it plays (COMPOSE's MIX IN, its UNDO): the engine takes it at the next bar, the place kept
+  const atBar = M.replaceAtBar; M.replaceAtBar = false;
+  const edits = atBar ? null : patchEdits(sent, M.song);
   if (edits && !edits.length) return;
   if (edits) { Promise.resolve(call('setValues', edits)).then(ok => { if (ok === false || ok === 'false') { sent = null; M.commit(); } }); for (const [path, v] of edits) { let o = sent; for (let i = 0; i < path.length - 1; ++i) o = o[path[i]]; o[path[path.length - 1]] = v; } return; }
   const text = M.songForEngine();
-  call('setSong', text);
+  call(atBar ? 'replaceSong' : 'setSong', text);
   sent = M.engineV3 && M.song && M.song.v >= 3 ? JSON.parse(JSON.stringify(M.song)) : null;
 };
+// the next song sent goes in at the next bar while playing (replaceSong), not at once (setSong)
+M.replaceAtBar = false;
+M.replaceSoon = () => { M.replaceAtBar = true; };
 M.flush = () => { if (commitTimer) { clearTimeout(commitTimer); sendSong(); } };
 M.commit = () => {
   if (commitTimer) return;
@@ -301,7 +307,7 @@ M.stutterOn = false;
 M.tablePos = Array.from({ length: MAXT }, () => null);
 M.eqNow = Array.from({ length: MAXT }, () => null);
 M.playPos = Array.from({ length: MAXT }, () => null);
-M.drvRow = Array.from({ length: MAXT }, () => null); // the music driver (section 20): [arp, wave, pulse, filter row, pad] its newest voice plays, or null
+M.drvRow = Array.from({ length: MAXT }, () => null); // the music driver (sections 24, 38): [arp, wave, pulse, filter row, pad, ticks, wave, width] its newest voice plays, or null
 M.tape = { buf: null, pos: 0, len: 0, envelope: new Float32Array(256), secs: 0 };
 M.status = null;
 const T = { playing: false, mode: 'PATTERN', rec: false, metro: false, quant: 100, posSteps: 0, bar: 0, bpm: 120 };
@@ -551,7 +557,7 @@ M.tapeEnvelope = cols => { // the 256 peaks the engine sends, resampled to cols
   for (let c = 0; c < cols; ++c) { const a = Math.floor(c * 256 / cols), b = Math.max(a + 1, Math.floor((c + 1) * 256 / cols)); for (let i = a; i < b; ++i) out[c] = Math.max(out[c], e[i]); }
   return out;
 };
-M.chop = async (si, how) => { const sl = await call('chop', si, how); if (M.samples[si]) M.samples[si].slices = sl; return sl; };
+M.chop = async (si, how, bpm, n) => { const sl = await call('chop', si, how, bpm, n); if (M.samples[si]) M.samples[si].slices = sl; return sl; };
 M.slicesToKit = async (t, si) => { M.flush(); const ok = await call('slicesToKit', t, si); if (ok) await fetchSong('SLICES TO KIT'); return ok; };
 M.importSample = async (arrayBuffer, name) => { const i = await call('importSample', toBase64(arrayBuffer), name); if (i >= 0) await refreshSamples(); return i; };
 

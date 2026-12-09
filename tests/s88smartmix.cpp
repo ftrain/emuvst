@@ -84,34 +84,14 @@ int main() {
         check(a["ops"].isArray() && a["report"]["tracks"].size() == most, "it answers {ops, report} with a track each");
     }
 
-    // ---- 2. the estimate against the engine (40 s of each song; each section of a journey whole)
+    // ---- 2. the estimate against the engine (40 s of each song)
     {
         int n = 0, in2 = 0, in25 = 0, agree = 0, agree25 = 0, agreeN = 0, levelled = 0, levelledOk = 0, levelledAll = 0;
         double worst = 0, sq = 0, worstM = 0, worstLevelled = 0;
         std::string worstName, worstLevelledName;
-        // the demo songs, and the GREGORIAN > TECHNO journey (tests/fixtures: tools/smartcal_corpus.js's, seed 3) cut to
-        // each of its sections, as B.journeyMix hands them to SMART MIX
+        // the demo songs
         std::vector<std::pair<std::string, Json>> cases;
         for (const auto& f : files) cases.push_back({ f, Json::parse(readFile(UI + "/songs/" + f), &ok) });
-        {
-            const Json j = Json::parse(readFile(std::string(S88_UI_DIR) + "/../tests/fixtures/journey-gregorian-techno.json"), &ok);
-            check(ok && j["sections"].size() >= 4, "the GREGORIAN > TECHNO journey (tests/fixtures)");
-            long bar = 0;
-            for (size_t si = 0; si < j["sections"].size(); ++si) {
-                Json one = j;
-                Json secs = Json::array(), sec = j["sections"][si];
-                sec.set("repeat", 1);
-                secs.push(sec);
-                one.set("sections", secs);
-                // its tempo where it starts (the journey's map), the map gone
-                double bpm = j["bpm"].num(120);
-                for (const auto& tp : j["tempo"].items()) if (tp["bar"].integer(0) <= bar) bpm = tp["bpm"].num(bpm);
-                one.set("bpm", bpm);
-                one.set("tempo", Json::array());
-                bar += long(std::max<long>(1, j["sections"][si]["bars"].integer(4)) * std::max<long>(1, j["sections"][si]["repeat"].integer(1)));
-                cases.push_back({ "journey section " + std::to_string(si + 1), one });
-            }
-        }
         for (const auto& [f, docIn] : cases) {
             auto st = fresh();
             st->setSong(docIn);

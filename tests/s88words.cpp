@@ -6,7 +6,9 @@
 // another track's words by time, an ARP that carries the syllable of the chord it plays.
 #include "../src/stellate88/Studio.h"
 #include "../src/stellate88/Words.h"
+#include <algorithm>
 #include <cmath>
+#include <cctype>
 #include <cstring>
 #include <cstdio>
 #include <string>
@@ -96,7 +98,44 @@ int main() {
     // ================================================================== the dictionary
     std::printf("the CMU dictionary: %d pronunciations in %zu bytes\n", cmuEntries(), cmuBytes());
     check(cmuEntries() > 130000, "the whole dictionary is embedded (over 130,000 pronunciations)");
-    check(cmuBytes() < 900000, "it packs into under 900 KB");
+    check(cmuBytes() < 450000, "it packs into under 450 KB (only where the rules get a word wrong)");
+    // every word of the dictionary (tools/cmudict/cmudict.dict, the file packed) reads back exactly: every pronunciation,
+    // in its order. The pronunciations are kept as edits to what the letter-to-sound rules say, so a change to the rules
+    // without packing again fails here (tools/make_cmudict.js says how to pack)
+    {
+        std::FILE* f = std::fopen(S88_CMUDICT_SOURCE, "r");
+        check(f != nullptr, std::string("the dictionary's source is there: ") + S88_CMUDICT_SOURCE);
+        if (f != nullptr) {
+            std::vector<std::pair<std::string, std::vector<std::string>>> src; // a word, its pronunciations in order
+            char buf[512];
+            while (std::fgets(buf, sizeof buf, f) != nullptr) {
+                std::string line(buf);
+                const size_t hash = line.find('#');
+                if (hash != std::string::npos) line.resize(hash);
+                while (!line.empty() && std::isspace((unsigned char)line.back())) line.pop_back();
+                const size_t sp = line.find(' ');
+                if (sp == std::string::npos) continue;
+                std::string w = line.substr(0, sp), ph = line.substr(sp + 1);
+                const size_t par = w.find('(');
+                if (par != std::string::npos) w.resize(par);
+                if (src.empty() || src.back().first != w) src.push_back({ w, {} });
+                src.back().second.push_back(ph);
+            }
+            std::fclose(f);
+            size_t words = 0, prons = 0, wrong = 0, rulesRight = 0;
+            std::string firstWrong;
+            for (const auto& [w, want] : src) {
+                const auto got = cmuLookup(w);
+                std::vector<std::string> g;
+                for (const auto& v : got) g.push_back(join(v));
+                ++words; prons += want.size();
+                if (g != want) { if (++wrong <= 5) std::printf("  ? %s: %s / %s\n", w.c_str(), join(g, ", ").c_str(), join(want, ", ").c_str()); if (wrong == 1) firstWrong = w + " (" + (g.empty() ? "none" : g[0]) + " for " + want[0] + ")"; }
+                if (join(nrlCmu(w)) == want[0] && want.size() == 1) ++rulesRight;
+            }
+            std::printf("  %zu words, %zu pronunciations read back; the rules alone get %zu words right (%.1f%%)\n", words, prons, rulesRight, 100.0 * double(rulesRight) / double(words));
+            check(wrong == 0 && int(prons) == cmuEntries(), "every word of the dictionary reads back exactly as the file has it" + (wrong ? ": not " + firstWrong : std::string()));
+        }
+    }
     expect(phones("hello"), "HH AH0 L OW1", "hello, the dictionary's first");
     expect(phones("singing"), "S IH1 NG IH0 NG", "singing");
     expect(phones("don't"), "D OW1 N T", "don't (an apostrophe)");
@@ -271,7 +310,7 @@ int main() {
     }
     {
         // an ARP over a held chord: its first note sings the chord's syllable, the rest carry the vowel on
-        const std::string pat = "{\"name\":\"A\",\"len\":16,\"mangles\":[{\"type\":\"ARP\",\"on\":1,\"p\":{}}],\"notes\":[" + note(0, 60, 8, "sing") + "," + note(0, 64, 8, "sing") + "," + note(8, 62, 8, "out") + "]}";
+        const std::string pat = "{\"name\":\"A\",\"len\":16,\"mangles\":[{\"type\":\"ARP\",\"on\":1,\"p\":{}}],\"notes\":[" + note(0, 60, 8) + "," + note(0, 64, 8, "sing") + "," + note(8, 62, 8, "out") + "]}";
         const auto w = sing(song(track(pat, "", 0)), 0, 2.0);
         bool ok = w.size() >= 3 && w[0] == "sing";
         size_t k = 1;
@@ -293,6 +332,37 @@ int main() {
         check(p["ph"].str() == "R IY1 D" && p["alts"].size() == 2 && p["alts"][size_t(0)].str() == "R EH1 D", "pron: as sung, and the dictionary's own");
         const Json l = st.call("lyricSplit", parsedArgs("[\"glory hal-le-lu-jah\",\"EN\"]"), handled);
         check(l.size() == 6 && l[size_t(0)]["w"].str() == "glo-" && l[size_t(5)]["w"].str() == "jah", "lyricSplit: glo- ry hal- le- lu- jah");
+    }
+    // ================================================================== chords: a note sings its own syllable, else its chord-mates'
+    {
+        Studio st;
+        st.prepare(SR, BLOCK);
+        bool handled = false;
+        // one word for a block chord: on the top note; the others share it
+        const std::string chord = "{\"name\":\"A\",\"len\":16,\"notes\":[" + note(0, 72, 4, "love") + "," + note(0, 67, 4) + "," + note(0, 64, 4) + "]}";
+        st.setSong(song(track(chord, "", 0)));
+        Json r = st.call("words", parsedArgs("[0,0]"), handled);
+        check(r.size() == 3 && r[size_t(0)]["w"].str() == "love" && r[size_t(1)]["w"].str() == "love" && r[size_t(2)]["w"].str() == "love", "a block chord: one word on the top note, the chord sings it");
+        // SATB on one track: the alto has its own words, a line of its own (amen), the soprano's gloria above it
+        const std::string satb = "{\"name\":\"A\",\"len\":16,\"notes\":[" + note(0, 72, 4, "glo-") + "," + note(0, 67, 4, "a-") + "," + note(4, 74, 4, "ri-") + "," + note(4, 69, 4, "men") + "," +
+                                 note(8, 76, 4, "a") + "," + note(8, 65, 4) + "]}";
+        st.setSong(song(track(satb, "", 0)));
+        r = st.call("words", parsedArgs("[0,0]"), handled);
+        check(r.size() == 6 && r[size_t(0)]["word"].str() == "gloria" && r[size_t(1)]["word"].str() == "amen" && r[size_t(3)]["word"].str() == "amen" && r[size_t(5)]["w"].str() == "a",
+              "SATB on one track: the alto sings amen under gloria; a note without a word shares its chord's: " + r[size_t(1)]["word"].str() + " " + r[size_t(5)]["w"].str());
+        // a part that sings these words by time takes the same place in the chord: its lower note the alto's
+        const std::string part = "{\"name\":\"A\",\"len\":16,\"notes\":[" + note(0, 60, 4) + "," + note(0, 55, 4) + "," + note(4, 62, 4) + "," + note(4, 57, 4) + "]}";
+        st.setSong(song(track(satb, "", 0) + "," + track(part, ",\"wordsFrom\":0", 0), 2));
+        r = st.call("words", parsedArgs("[1,0,{\"from\":0}]"), handled);
+        check(r.size() == 4 && r[size_t(0)]["w"].str() == "glo-" && r[size_t(1)]["w"].str() == "a-" && r[size_t(3)]["w"].str() == "men", "same words as: by time and by place in the chord (the lower note the alto's)");
+        // and the engine sings it so: the part's lower notes alone, an octave down, take the alto's line
+        const std::string low = "{\"name\":\"A\",\"len\":16,\"notes\":[" + note(0, 40, 4) + "," + note(0, 36, 4) + "," + note(4, 41, 4) + "," + note(4, 38, 4) + "]}";
+        const auto w = sing(song(track(satb, "", 0) + "," + track(low, ",\"wordsFrom\":0", 1), 2), 1, 1.2);
+        check(w.size() >= 2 && w[0] == "a-" && w[1] == "men", "a MONO part singing the lower place sings the alto's: " + join(w));
+        // a strum keeps each note's own syllable
+        const std::string strum = "{\"name\":\"A\",\"len\":16,\"mangles\":[{\"type\":\"STRUM\",\"on\":1,\"p\":{\"time\":120,\"dir\":0}}],\"notes\":[" + note(0, 72, 4, "oh") + "," + note(0, 64, 4, "two") + "]}";
+        const auto ws = sing(song(track(strum, "", 0)), 0, 0.4);
+        check(ws.size() >= 2 && std::find(ws.begin(), ws.end(), "oh") != ws.end() && std::find(ws.begin(), ws.end(), "two") != ws.end(), "a strum: each string its own syllable: " + join(ws));
     }
     std::printf("%s\n", failures ? "STELLATE 88 WORDS TEST FAILED" : "STELLATE 88 WORDS TEST PASSED");
     return failures ? 1 : 0;

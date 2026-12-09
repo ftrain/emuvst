@@ -115,7 +115,7 @@ module.exports = (H, assert) => {
     C.exec('sound.name', { value: 'CHANGED' }); assert.notStrictEqual(M.song.tracks[t].patch.name, JSON.parse(own).name, 'the sound edited on');
     H.page('arrange'); C.exec('section.pc', { k: 1, t, v: 1 }); assert.strictEqual(M.song.sections[1].pc[t], 1, 'section 2 changes to program 1');
     assert.deepStrictEqual(S.validate(M.song), []);
-    H.frames(1); assert(H.texts.some(x => x.s === 'P1'), 'ARRANGE marks the change');
+    H.frames(1); assert(H.texts.some(x => x.s === 'S2'), 'ARRANGE marks the change (S2: the second track sound)');
     // EDIT: program 1 comes to the front; what plays where stays (the start asks for program 1 now, section 2 for 0)
     H.page('sound'); C.exec('program.edit', { p: 1 });
     assert.strictEqual(JSON.stringify(M.song.tracks[t].patch), own, 'program 1 is at the front');
@@ -249,10 +249,80 @@ module.exports = (H, assert) => {
       const tab = H.hit('page.' + (p.parent || p.key)); assert(tab && tab.y >= 31 && tab.y + tab.h <= 58, p.key + ': its tab (or its parent\'s) on the second row');
     }
     H.clickId('t.loop'); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE'); assert.strictEqual(M.transport.mode, 'PATTERN');
-    H.clickId('t.play'); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING'); assert.strictEqual(M.transport.mode, 'SONG');
+    { const n = H.calls.length; H.clickId('t.play'); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING');
+      assert(H.calls.slice(n).some(c => c[0] === 'locate') && !H.calls.slice(n).some(c => c[0] === 'stop'), 'PLAY while looping: the song from the next bar, never a stop'); }
     H.clickId('t.stop'); await H.tick(2); assert.strictEqual(V.chart().state, 'STOPPED');
+    H.clickId('t.play'); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING'); assert.strictEqual(M.transport.mode, 'SONG', 'PLAY stopped: the song');
+    H.clickId('t.stop'); await H.tick(2);
     // the old routes
     for (const [old, now] of [['#song', 'arrange'], ['#pattern', 'notes'], ['#arrange', 'arrange'], ['#notes', 'notes']]) { location.hash = old; H.winH.hashchange(); assert.strictEqual(U.page, now, old + ' goes to ' + now); }
+  };
+
+  // ------------------------------------------------------------------ SCENE (Paul: "'Scene' doesn't do anything, it cuts out audio. I'd
+  // expect it to play the current scene in a loop. And if I clicked on another scene it'd do that too.")
+  T['transport: SCENE loops the scene and never stops; another scene takes over at the bar; PLAY goes back to the song; the button names it'] = async () => {
+    const go = (st, ev) => X.next(st, ev), kinds = r => r.effects.map(e => e[0]);
+    // the chart: SCENE never stops, PLAY from a loop hands over, the space bar plays the song at start
+    const loop = go(X.initial(), 'LOOP'); assert.strictEqual(loop.state.state, 'LOOPING SCENE'); assert.deepStrictEqual(kinds(loop), ['sceneNow', 'mode', 'rec', 'play'], 'stopped: the scene from its start');
+    let r = go(loop.state, 'LOOP'); assert.strictEqual(r.state.state, 'LOOPING SCENE', 'SCENE again: still looping'); assert.deepStrictEqual(r.effects, [], 'and nothing stops');
+    r = go(go(X.initial(), 'PLAY').state, 'LOOP'); assert.strictEqual(r.state.state, 'LOOPING SCENE'); assert.deepStrictEqual(kinds(r), ['loopHere', 'rec'], 'the song playing: the scene playing loops from the bar, no stop');
+    r = go(loop.state, 'PLAY'); assert.strictEqual(r.state.state, 'PLAYING'); assert.deepStrictEqual(kinds(r), ['rec', 'songFromLoop'], 'PLAY while looping: the song at the bar, no stop');
+    assert.strictEqual(go(X.initial(), 'TOGGLE').state.state, 'PLAYING', 'the space bar at start: the song');
+    r = go(loop.state, { type: 'LAUNCH_SCENE', i: 3, k: 2 }); assert.strictEqual(r.state.state, 'LOOPING SCENE'); assert.deepStrictEqual(r.effects, [['curScene', 3], ['scene', 3]], 'looping: another scene from the bar');
+    r = go(go(X.initial(), 'PLAY').state, { type: 'LAUNCH_SCENE', i: 3, k: 2 }); assert.strictEqual(r.state.state, 'PLAYING'); assert(r.effects.some(e => e[0] === 'song' && e[1] === 2), 'the song playing: its section from the bar');
+    r = go(go(X.initial(), 'PLAY').state, { type: 'LAUNCH_SCENE', i: 3, k: -1 }); assert.strictEqual(r.state.state, 'LOOPING SCENE', 'a scene not in the song loops');
+    // on the screen
+    U.transport = X.initial(); H.page('arrange'); H.frames(1);
+    const s = M.song, c0 = H.calls.length, mode = m => ({ playing: true, posSteps: 0, bar: 0, rec: false, mode: m, metro: false, bpm: 104 });
+    H.key(' '); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING', 'the space bar plays the song'); assert.strictEqual(M.transport.mode, 'SONG');
+    const want = E.sceneIndex(s, s.sections[2].scene);
+    H.statusPatch = { scene: want, transport: mode('SONG') }; H.frames(1); // (the engine: the song is in section 3)
+    H.clickId('t.loop'); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE');
+    assert(H.calls.slice(c0).some(c => c[0] === 'loopScene' && c[1] === true), 'the scene playing loops from the bar'); assert.strictEqual(M.song.curScene, want, 'it is the current scene');
+    H.statusPatch = { scene: want, transport: mode('PATTERN') }; H.frames(1);
+    assert(H.texts.some(t => t.s === G.fit(s.scenes[want].name, 40, 'small')), 'the SCENE button names the scene looping: ' + s.scenes[want].name);
+    assert(/^Looping /.test(C.tipOf('transport.loop')), 'its tip says it loops: ' + C.tipOf('transport.loop'));
+    const n1 = H.calls.length; H.clickId('t.loop'); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE', 'SCENE again: still looping');
+    // another scene: from the SCENES list, then a section: each loops from the next bar
+    const other = (want + 1) % s.scenes.length;
+    C.exec('scene.launch', { i: other }); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE'); assert.strictEqual(M.song.curScene, other);
+    const sec0 = E.sceneIndex(s, s.sections[0].scene); U.arrange.follow = 0; U.arrange.scroll = 0; H.frames(1); const row = H.hit('song.scenes');
+    H.wait(500); H.click(row.x + 4, row.y + row.h / 2); await H.tick(2);
+    assert.strictEqual(V.chart().state, 'LOOPING SCENE', 'a section clicked while looping: its scene loops'); assert.strictEqual(U.arrange.at, 0);
+    assert.deepStrictEqual(H.calls.slice(n1).filter(c => c[0] === 'launchScene').map(c => c[1]), [other, sec0], 'launched for the bar, once each');
+    assert(!H.calls.slice(c0).some(c => c[0] === 'stop'), 'never stopped');
+    // PLAY: back to the song, from the looping scene's section
+    H.statusPatch = { scene: sec0, transport: mode('PATTERN') }; H.frames(1);
+    const n2 = H.calls.length; H.clickId('t.play'); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING');
+    assert.deepStrictEqual(H.calls.slice(n2).filter(c => c[0] === 'locate').map(c => c[1]), [0], 'the song from section 1, at the bar'); assert(!H.calls.slice(n2).some(c => c[0] === 'stop'), 'no stop');
+    H.statusPatch = null; H.clickId('t.stop'); await H.tick(2); assert.strictEqual(V.chart().state, 'STOPPED', 'STOP stops'); U.arrange.follow = 1;
+  };
+  T['arrange: a click on a section plays the song from its start; a drag moves it, the grip stretches it, a double-click renames, the ruler plays from a bar'] = async () => {
+    U.transport = X.initial(); U.arrange.view = 0; U.arrange.scroll = 0; U.arrange.follow = 0; H.page('arrange'); H.frames(1);
+    const s = M.song, bw = [8, 16, 32][U.arrange.zoom], row = () => H.hit('song.scenes'), yy = () => row().y + row().h / 2, xOf = k => row().x + (E.sectionStart(s, k) + 0.5) * bw;
+    const got = (n, ...kinds) => H.calls.slice(n).filter(c => kinds.includes(c[0]));
+    // stopped: a click on section 2 chooses it and plays the song from its start
+    let n = H.calls.length; H.wait(500); H.click(xOf(1), yy()); await H.tick(2);
+    assert.strictEqual(U.arrange.at, 1, 'chosen'); assert.strictEqual(V.chart().state, 'PLAYING', 'playing the song');
+    assert.deepStrictEqual(got(n, 'locate', 'play', 'stop'), [['locate', 1], ['play']], 'located, then played');
+    // playing: section 3, from the next bar (the engine's locate waits for it)
+    n = H.calls.length; H.wait(500); H.click(xOf(2), yy()); await H.tick(2); assert.strictEqual(U.arrange.at, 2); assert.strictEqual(V.chart().state, 'PLAYING');
+    assert.deepStrictEqual(got(n, 'locate', 'play', 'stop'), [['locate', 2]], 'playing: located, nothing stopped');
+    // a drag moves it and does not play; the grip stretches it and does not play
+    const sc0 = s.sections[0].scene; n = H.calls.length; H.wait(500); H.drag(xOf(0), yy(), xOf(1), yy()); assert.strictEqual(M.song.sections[1].scene, sc0, 'dragged: moved'); V.undo();
+    assert.deepStrictEqual(got(n, 'locate'), [], 'a drag does not play');
+    const b0 = s.sections[0].bars, ex = row().x + b0 * bw - 3; n = H.calls.length; H.wait(500); H.drag(ex, yy(), ex + bw * 2, yy()); assert.strictEqual(M.song.sections[0].bars, b0 + 2, 'the grip'); V.undo();
+    assert.deepStrictEqual(got(n, 'locate'), [], 'the grip does not play');
+    // a double-click renames its scene; it plays once (its first click), not twice
+    n = H.calls.length; H.wait(500); H.dbl(xOf(1), yy()); assert(K.dialog, 'the rename dialog'); K.dialog = null; K.edit = null; H.frames(1);
+    assert.strictEqual(got(n, 'locate').length, 1, 'one locate for a double-click');
+    // the ruler: a bar number clicked plays the song from that bar
+    const ru = H.hit('song.ruler'); n = H.calls.length; H.wait(500); H.click(ru.x + 4.5 * bw, ru.y + ru.h / 2); await H.tick(2);
+    assert.deepStrictEqual(got(n, 'locate').map(c => c[1]), [{ bar: 4 }], 'the ruler: bar 5'); assert.strictEqual(U.arrange.at, V.sectionAtBar(4));
+    // PERFORM: the same click plays from the section
+    H.clickId('t.stop'); await H.tick(2); H.page('perform'); H.frames(1); n = H.calls.length; H.wait(500); H.click(xOf(1), yy()); await H.tick(2);
+    assert.strictEqual(V.chart().state, 'PLAYING', 'PERFORM: a click plays the song'); assert.deepStrictEqual(got(n, 'locate').map(c => c[1]), [1]);
+    H.clickId('t.stop'); await H.tick(2); U.arrange.view = 0; U.arrange.follow = 1; H.page('arrange');
   };
 
   // ------------------------------------------------------------------ bug: floppy export
@@ -472,6 +542,23 @@ module.exports = (H, assert) => {
     while (Doc.canUndo() && json(M.song) !== start) V.undo();
     assert.strictEqual(json(M.song), start, 'undo, step by step, back to the start');
   };
+  // (the walk: a LOOP-length CCM song from COMPOSE, its drums one SUB over every step and pad; with the SUB tool its move
+  // grip was the drum grid's own rect, two controls on one spot)
+  T['notes: a SUB over the whole grid in view (drums, 303 steps, roll): its move grip sits on the grid, nothing overlaps'] = async () => {
+    const t0 = U.track, start = json(M.song), p = () => V.pattern();
+    C.exec('roll.sub');
+    for (const [pred, view, lo, hi, grid] of [[x => x.mode === 3, 0, 0, 7, 'dg.grid'], [x => x.mode === 1 || x.mode === 2, 1, 0, 127, 'st.notes'], [x => x.mode === 0, 0, 0, 127, 'roll.grid']]) {
+      V.selectTrack(M.song.tracks.findIndex(pred)); C.exec('pattern.new'); U.roll.view = view;
+      assert(C.exec('sub.add', { s: 0, len: p().len, lo, hi }), grid + ': a SUB over all of it'); H.page('notes'); H.frames(1);
+      const g = H.hit(grid), m = H.hit('sub.move0');
+      assert(g && m && Math.abs(m.w - g.w) < 1 && Math.abs(m.h - g.h) < 1, grid + ': the grip covers the grid');
+      assert.strictEqual(K.find(...H.center(g)).id, 'sub.move0', grid + ': the grip takes the pointer');
+      K.overlaps.clear(); K.bounds.clear(); assert.deepStrictEqual([[...K.overlapCheck()], [...K.boundsCheck()]], [[], []], grid + ': the lints hold');
+    }
+    U.roll.view = 0; C.exec('roll.draw'); V.selectTrack(t0);
+    while (Doc.canUndo() && json(M.song) !== start) V.undo();
+    assert.strictEqual(json(M.song), start, 'undo, step by step, back to the start');
+  };
   T['notes: zoom along time and pitch, and scroll the steps'] = async () => {
     H.page('notes'); U.roll.zx = 0; U.roll.zy = 0; U.roll.fold = 0; V.selectTrack(M.song.tracks.findIndex(x => x.mode === 0)); H.page('notes');
     const w0 = H.hit('roll.grid').w / V.pattern().len, k0 = K.hits.filter(h => /^roll\.key/.test(h.id)).length;
@@ -567,11 +654,13 @@ module.exports = (H, assert) => {
     for (const f of files) assert(!/K\.(mini)?[kK]nob\b|[kK]nob\s*=\s*\(/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '')), path.basename(f) + ' draws no knob');
     for (const p of VIEWS()) { H.page(p.key); assert(!K.hits.some(h => /knob/i.test(h.kind || '')), p.key + ': no knob region'); }
   };
-  T['icons: made from their vector sources; every icon the pages named exists; colour icons outlined in black'] = async () => {
+  T['icons: made from their vector sources; every icon the pages named exists, at a size it is drawn at; colour icons outlined in black'] = async () => {
     const run = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '../../tools/make_icons.mjs'), '--check'], { encoding: 'utf8' });
     assert.strictEqual(run.status, 0, 'ui/os/icons.js is what tools/icons/src makes: ' + run.stderr + run.stdout);
     // every page has been drawn many times by the tests before this one: nothing asked for an icon that is not there
     assert.deepStrictEqual([...H.missingIcons], [], 'icons named on screen that do not exist');
+    // and none asked for at a size it is not drawn at (G.icon never scales; a bigger box needs a bigger drawing)
+    assert.deepStrictEqual([...H.iconAsks].map(([k, w]) => k + ' (' + w + ')'), [], 'icons asked for at sizes they are not drawn at: draw the size, or ask for one it has');
     for (const [n, e] of Object.entries(G.ICONS)) for (const [sz, bm] of Object.entries(e)) {
       assert.strictEqual(bm.length, +sz, n + '@' + sz + ' is square'); assert(bm.every(r => r.length === +sz), n + '@' + sz + ' rows');
       if (/[a-z]/.test(bm.join(''))) assert(bm.join('').includes('#'), n + '@' + sz + ': a colour icon has its outline');
@@ -653,7 +742,7 @@ module.exports = (H, assert) => {
     assert(t >= 0, 'RIVER has a track on a cube, from a point');
     H.page('arrange'); assert(H.hit('song.cube' + t), 'ARRANGE: the cube on its row'); H.page('perform'); assert(H.hit('pf.cube' + t), 'PERFORM: and there');
     assert(!H.hit('song.cube' + M.song.tracks.findIndex(x => x.mode === 3)), 'not on a drum row');
-    H.clickId('pf.cube' + t); assert.strictEqual(U.page, 'table', 'a click opens TABLE'); assert.strictEqual(U.track, t); assert.strictEqual(U.table.view, 2, 'on the cube');
+    H.clickId('pf.cube' + t); assert.strictEqual(U.page, 'table', 'a click opens TABLE'); assert.strictEqual(U.track, t); assert.strictEqual(U.table.view, 3, 'on the cube, laid flat as GRID (38)');
     U.arrange.view = 0; H.frames(1);
     const from = M.song.tracks[t].patch.ops[U.op].morph.from;
     for (const [k, v] of [['x', from.x], ['y', from.y], ['z', from.z]]) { const f = H.hit('tb.mf' + k); assert(f, 'FROM ' + k); assert(H.texts.some(x => x.s === String(Math.round(v)) && x.x >= f.x && x.x < f.x + f.w), 'FROM ' + k + ' shows ' + v); }
@@ -873,71 +962,73 @@ module.exports = (H, assert) => {
   };
 
   // ------------------------------------------------------------------ the words (spec 21.x)
-  T['words: the lyric on the notes; the WORDS lane (syllables, sounds, a consonant dragged), the song\'s own pronunciation, retyping, LYRIC, a SUB variant\'s words, a choir part; undo'] = async () => {
+  T['words: typed above the notes (space and a hyphen go on, one undo a session), a melisma, LYRIC and a part singing them follow, the consonants\' edge, the word picked; chords'] = async () => {
     const W = V.W, t = M.song.tracks.findIndex(x => x.name === 'SINGER'), start = json(M.song);
     assert(t >= 0, 'RIVER has its SINGER');
     const tr = () => M.song.tracks[t], pat = () => V.pattern();
-    // an older song's lyric is on its notes now, a word an onset, in the order the song plays them
+    // an older song's lyric is on its notes, a word an onset
     assert.strictEqual(tr().lyric, '', 'the lyric went onto the notes');
     const sing = tr().patterns[0];
     assert.deepStrictEqual(W.onsets(sing).slice(0, 4).map(g => sing.notes[g[0]].w), ['listen', 'to', 'the', 'rhythm'], 'listen to the rhythm');
-    V.selectTrack(t); C.exec('pattern.launch', { i: 0 }); H.page('notes');
-    H.clickId('lane.t-2'); assert.strictEqual(U.roll.lane, -2, 'the WORDS tab');
-    // the engine's answer: the dictionary's sounds, a syllable a note
-    const info = () => W.notes(t, tr().cur);
-    assert(await H.until(() => { H.frames(1); return info().some(x => x.src === 'D'); }), 'the engine says what each note sings');
+    V.selectTrack(t); C.exec('pattern.launch', { i: 0 }); H.page('notes'); H.frames(2);
     const g0 = W.onsets(pat())[0][0];
-    assert.strictEqual(info()[g0].word, 'listen'); assert.strictEqual(info()[g0].wph, 'L IH1 S AH0 N', 'listen, from the dictionary');
-    H.frames(1); assert(H.hit('wl.syl' + g0) && H.hit('wl.lead' + g0), 'its syllable and the handle of its consonants');
-    // a consonant's edge dragged: earlier, as one step; a double click: back
-    const hl = H.hit('wl.lead' + g0), [hx, hy] = H.center(hl);
-    H.drag(hx, hy, hx - 30, hy); assert(pat().notes[g0].cl > (info()[g0].onset || 0), 'the L comes earlier: ' + pat().notes[g0].cl);
-    V.undo(); assert.strictEqual(pat().notes[g0].cl, undefined, 'undo: as it comes');
-    // a syllable picked: its word, its sounds, where from; the song's own way to say a word, and back
-    H.clickId('wl.syl' + g0); assert.strictEqual(U.words.pick, g0, 'picked'); H.frames(1);
-    assert(H.texts.some(x => /FROM THE DICTIONARY/.test(x.s)), 'it says where its sounds came from');
-    C.exec('words.pron', { word: 'listen', value: 'L IY1 S AH0 N' }); assert.strictEqual(M.song.pron.listen, 'L IY1 S AH0 N', "the song's own");
-    assert(await H.until(() => info()[g0].src === 'S'), 'and the note sings it: ' + info()[g0].ph);
-    assert.strictEqual(info()[g0].ph, 'L IY1 S AH0 N', 'the whole word on its note');
-    C.exec('words.unpron', { word: 'listen' }); assert.strictEqual(M.song.pron, undefined, 'back to the dictionary');
-    // an unknown word: guessed from its letters, marked
-    C.exec('note.word', { i: g0, value: 'glorbix' });
-    assert(await H.until(() => info()[g0].unknown === true), 'a word the dictionary lacks is marked');
-    assert.strictEqual(info()[g0].src, 'R');
-    // retyped as sounds in slashes
-    C.exec('note.word', { i: g0, value: '/HH AY1/' }); assert.strictEqual(pat().notes[g0].ph, 'HH AY1'); assert.strictEqual(pat().notes[g0].w, undefined);
-    assert(await H.until(() => info()[g0].ph === 'HH AY1' && info()[g0].src === 'N'), 'its own sounds');
-    // LYRIC on the notes picked: typed, it shows how they fall (an unknown word marked), cmd-Return writes them as one step
-    const groups = W.onsets(pat()).slice(0, 5), idxs = groups.flat();
-    C.exec('sel.set', { idxs }); C.exec('words.open'); assert(K.dialog && /LYRIC/.test(K.dialog.title), 'the pop-up');
-    assert(K.edit && K.edit.value.length > 0, 'it opens on the words the notes have: ' + (K.edit && K.edit.value));
-    H.key('a', { metaKey: true }); H.type('hal-le-lu-jah glorb'); // (Cmd+A, then typing: the typing takes the place of all of it)
-    assert.strictEqual(K.edit.value, 'hal-le-lu-jah glorb', 'Cmd+A then typing replaces the text');
-    assert(await H.until(() => { H.frames(1); return /5 OF 5 NOTES/.test(K.dialog.title); }), 'five syllables on five notes: ' + K.dialog.title);
-    await H.tick(4); H.frames(1); assert(H.texts.some(x => /^glorb/.test(x.s) && /\?$/.test(x.s)) || H.texts.some(x => /GUESSED/.test(x.s)), 'glorb is marked: ' + H.texts.map(x => x.s).filter(s => /hal|glorb|GUESS|lu/i.test(s)).join(' '));
-    const steps0 = Doc.history ? Doc.history.length : 0; void steps0;
-    H.key('Enter'); assert(K.edit && /\n$/.test(K.edit.value), 'Return in the text area: a new line'); H.key('Backspace');
-    H.key('Enter', { metaKey: true }); assert(await H.until(() => pat().notes[groups[0][0]].w === 'hal-'), 'written (cmd-Return: WRITE)');
-    assert.deepStrictEqual(groups.map(g => pat().notes[g[0]].w), ['hal-', 'le-', 'lu-', 'jah', 'glorb'], 'one a note');
-    assert(await H.until(() => info()[groups[0][0]].word === 'hallelujah'), 'one word over four notes');
-    V.undo(); assert.strictEqual(pat().notes[groups[0][0]].w, undefined, 'one undo takes the lyric away (the sounds typed before are back)');
-    // a SUB of the whole line, its variant duplicated and retyped: the words change, the notes do not
-    C.exec('sub.add', { s: 0, len: pat().len, lo: 0, hi: 127 }); C.exec('sub.dupVar', { k: 0 });
-    const notesOf = () => json(pat().notes.map(n => [n.s, n.n, n.l]));
-    const before = notesOf(), shown = () => pat().subs[0].sel;
-    assert.strictEqual(shown(), 1, 'variant B shown');
-    C.exec('note.word', { i: g0, value: 'verse' }); assert.strictEqual(notesOf(), before, 'the same notes');
-    C.exec('sub.show', { k: 0, v: 0 }); assert.notStrictEqual(W.text(pat().notes[W.onsets(pat())[0][0]]), 'verse', 'A keeps its words');
-    C.exec('sub.show', { k: 0, v: 1 }); assert.strictEqual(pat().notes[W.onsets(pat())[0][0]].w, 'verse', 'B has its own');
-    // a choir part: the CHOIR sings the SINGER's words by time
-    const ch = M.song.tracks.findIndex(x => x.name === 'CHOIR'); V.selectTrack(ch); C.exec('track.wordsFrom', { value: t });
-    assert.strictEqual(M.song.tracks[ch].wordsFrom, t);
-    assert(await H.until(() => { const r = W.notes(ch, M.song.tracks[ch].cur); return r.length && r.every(x => x.from === t); }), 'its notes take the SINGER\'s syllables');
-    U.roll.lane = -2; H.page('notes'); H.frames(2); assert.strictEqual(H.hit('wl.from').get(), t + 1, 'NOTES says so (SAME WORDS AS)');
-    // back to the start, step by step
+    assert(H.hit('wd.w' + g0), 'the word above its note');
+    assert(H.texts.some(x => x.s === 'listen'), 'listen, drawn');
+    // a new pattern of six notes: a line typed straight across them
+    C.exec('pattern.new'); H.frames(1);
+    C.exec('note.add', { notes: [0, 2, 4, 6, 8, 10].map((s, k) => ({ s, n: 60 + k, l: 2 })) }); H.frames(2);
+    const ons = () => W.onsets(pat()).map(g => g[0]), words = () => ons().map(i => pat().notes[i].w);
+    const steps0 = json(M.song);
+    H.clickId('wd.w' + ons()[0]); assert(K.edit && K.edit.id === W.EDIT, 'a click puts a field on the word');
+    H.type('hal-le-lu-jah love');
+    assert.deepStrictEqual(words().slice(0, 5), ['hal-', 'le-', 'lu-', 'jah', undefined], 'a hyphen keeps a syllable going on, a space moves on: ' + words());
+    assert(K.edit && U.words.edit.i === ons()[4], 'on the fifth note now');
+    H.key('Enter'); assert(!K.edit, 'Enter finishes');
+    assert.deepStrictEqual(words(), ['hal-', 'le-', 'lu-', 'jah', 'love', undefined]);
+    assert(await H.until(() => (W.notes(t, tr().cur)[ons()[0]] || {}).word === 'hallelujah'), 'one word over four notes');
+    V.undo(); assert.strictEqual(json(M.song), steps0, 'one undo takes the whole typing session away');
+    V.redo(); assert.deepStrictEqual(words(), ['hal-', 'le-', 'lu-', 'jah', 'love', undefined], 'and redo brings it back');
+    // a melisma: the vowel carried on over the notes after it
+    H.clickId('wd.w' + ons()[0]); H.type('love - - me'); H.key('Enter');
+    assert.deepStrictEqual(words().slice(0, 4), ['love', '-', '-', 'me'], 'love - - me: ' + words());
+    assert(await H.until(() => { const x = W.notes(t, tr().cur); return x[ons()[1]] && x[ons()[1]].kind === 1 && x[ons()[2]].kind === 1; }), 'the two notes carry the vowel on');
+    H.frames(1); assert(H.hit('wd.w' + ons()[1]) && !H.texts.some(x => x.s === '-'), 'a melisma is a line, not a word');
+    // LYRIC shows the same text
+    C.exec('sel.none'); C.exec('words.open'); assert(K.dialog && K.edit, 'LYRIC');
+    assert(/^love - - me/.test(K.edit.value), 'LYRIC has what was typed: ' + K.edit.value);
+    H.key('a', { metaKey: true }); H.type('glo-ri-a'); assert.strictEqual(K.edit.value, 'glo-ri-a', 'Cmd+A then typing replaces the text');
+    K.cancelEdit(); K.dialog = null; H.frames(1);
+    // a part that sings these words follows at once
+    const ch = M.song.tracks.findIndex(x => x.name === 'CHOIR'); V.selectTrack(ch); C.exec('pattern.new'); C.exec('note.add', { notes: [{ s: 6, n: 55, l: 2 }] }); C.exec('track.wordsFrom', { value: t }); V.selectTrack(t); H.frames(1);
+    H.clickId('wd.w' + ons()[3]); H.type('home'); H.key('Enter');
+    assert(await H.until(() => { const x = W.notes(ch, M.song.tracks[ch].cur)[0]; return !!x && x.from === t && x.w === 'home'; }), 'the CHOIR sings home too: ' + JSON.stringify(W.notes(ch, M.song.tracks[ch].cur)[0]));
+    // the consonants' edge: dragged earlier, as one step
+    H.frames(2); const lh = H.hit('wd.lead' + ons()[3]); assert(lh, 'the edge of home');
+    const [lx, ly] = H.center(lh); H.drag(lx, ly, lx - 30, ly);
+    assert(pat().notes[ons()[3]].cl > 0, 'its consonants come earlier: ' + pat().notes[ons()[3]].cl);
+    V.undo(); assert.strictEqual(pat().notes[ons()[3]].cl, undefined, 'undo');
+    // the word picked: its sounds, where they came from, SAY IT AS in the tool row
+    C.exec('words.pick', { i: ons()[3] }); H.frames(2);
+    assert(await H.until(() => { H.frames(1); return !!H.hit('wd.say'); }), 'SAY IT AS beside the word');
+    assert(H.texts.some(x => x.s === 'HH OW1 M'), 'its sounds');
+    assert(H.texts.some(x => x.s === 'DICTIONARY'), 'and where from');
+    C.exec('words.pron', { word: 'home', value: 'HH AA1 M' }); assert.strictEqual(M.song.pron.home, 'HH AA1 M');
+    C.exec('words.unpron', { word: 'home' }); assert.strictEqual(M.song.pron, undefined);
+    C.exec('words.pick', { i: -1 });
+    // a chord: one word on the top note, the chord shares it; a lower note with a word of its own shows it too
+    C.exec('note.add', { notes: [{ s: 12, n: 72, l: 2 }, { s: 12, n: 64, l: 2 }] }); H.frames(1);
+    const chord = () => W.onsets(pat()).find(g => pat().notes[g[0]].s === 12);
+    H.clickId('wd.w' + chord()[0]); H.type('a'); H.key('Enter');
+    assert.strictEqual(pat().notes[chord()[0]].w, 'a', 'on the top note'); assert.strictEqual(pat().notes[chord()[1]].w, undefined, 'the alto shares it');
+    assert.strictEqual(W.labels(C.ctx()).filter(L => L.g.includes(chord()[0])).length, 1, 'one word shown');
+    C.exec('words.edit', { i: chord()[1] }); assert.strictEqual(U.words.edit.i, chord()[0], 'a click on the alto (no word of its own) types the shared word');
+    K.edit = null; U.words.edit = null;
+    C.exec('note.word', { i: chord()[1], value: 'men' });
+    assert.strictEqual(W.labels(C.ctx()).filter(L => L.g.includes(chord()[0])).length, 2, 'the alto\'s own word shown too');
+    // back to the start
     while (json(M.song) !== start && V.canUndo()) V.undo();
     assert.strictEqual(json(M.song), start, 'undo all the way');
-    U.roll.lane = -1; U.words.pick = -1; V.selectTrack(0); H.page('notes');
+    U.words.pick = -1; V.selectTrack(0); H.page('notes');
   };
   return T;
 };

@@ -18,17 +18,19 @@ C.defs('lores', [
 // ======================================================================= LFO
 function lfo(r, p) {
   const b = LO.header(r, p), pt = V.patch(), k = clamp(lfoK, 0, ML().NL() - 1), L = (pt.lfo || [])[k] || M.lfo(), A = { k };
-  const pic = (x, y, w, h) => { G.well(x, y, w, h, 'well'); G.fill(x, y + h / 2, w, 1, 'wellLine2'); const pts = [];
-    for (let i = 0; i <= 80; ++i) { const ph = (i / 80 * 2) % 1; let v = 0; try { v = M.lfoShapeAt ? M.lfoShapeAt(L.shape, ph || 0.0001) : Math.sin(ph * 6.28); } catch (e) { v = 0; } pts.push([Math.round(x + 3 + i / 80 * (w - 6)), Math.round(y + h / 2 - v * (h / 2 - 4))]); }
-    G.poly(pts, 't3', 2); };
-  LO.form('lo.md.lfo', b, [
+  const drawn = (L.shape | 0) === 11, glides = [11, 12].includes(L.shape | 0), n32 = ML().stepsOf(L).length === 32; // (section 31)
+  const pic = (x, y, w, h) => drawn ? V.lfoStepsBox('lo.md.draw', L, k, x, y, w, h, 't3') : V.lfoPic(L, x, y, w, h, 't3');
+  const rows = [
     { row: Array.from({ length: ML().NL() }, (_, j) => B('lo.lfo', { k: j }, 'LFO ' + (j + 1), null, { on: k === j, col: 't3', ink: 'ink' })) },
-    { h: 30, draw: pic },
+    { h: drawn ? 44 : 30, draw: pic },
     { row: [{ pick: 'lfo.shape', args: A, label: 'SHAPE' }, { pick: 'lfo.sync', args: A, label: 'SYNC' }] },
-    L.sync ? { text: 'IT FOLLOWS THE TEMPO', col: 'g5' } : { bar: 'lfo.rate', args: A, label: 'RATE', col: 't3' },
+    ML().divOf(L) ? { text: 'IT FOLLOWS THE TEMPO: ' + (window.S88D.LFO_DIVS[ML().divOf(L)] || ''), col: 'g5' } : { bar: 'lfo.rate', args: A, label: 'RATE', col: 't3' },
     { bar: 'lfo.delay', args: A, label: 'DELAY', col: 't3' },
-    { row: [B('lfo.retrig', A, 'KEY SYNC', null, { col: 'select' }), B('lfo.uni', A, 'UNIPOLAR', null, { col: 'select' })] },
-  ].map(wide));
+    { bar: 'lfo.depth', args: A, label: 'DEPTH', col: 't3' },
+  ];
+  if (glides) rows.push({ bar: 'lfo.glide', args: A, label: 'GLIDE', col: 't3' });
+  rows.push({ row: [B('lfo.retrig', A, 'KEY SYNC', null, { col: 'select' }), B('lfo.uni', A, 'UNIPOLAR', null, { col: 'select' })].concat(drawn ? [B('lfo.steps', { k, n: n32 ? 16 : 32 }, n32 ? '32 STEPS' : '16 STEPS', null, { col: 'select', on: n32 })] : []) });
+  LO.form('lo.md.lfo', b, rows.map(wide));
 }
 
 // ======================================================================= ROUTES
@@ -36,7 +38,7 @@ const dLabel = id => (V.destLabel ? V.destLabel(id, U.track) : id) || id;
 function routes(r, p) {
   const b = LO.header(r, p), pt = V.patch(), mod = pt.mod || [], used = mod.map((m, k) => [m, k]).filter(([m]) => ML().assigned(m));
   const rows = [
-    { row: [B('lo.sheet', { kind: 'modAdd' }, 'ADD A ROUTE', 'plus', { face: 'plus', inkOff: 'white', w: '2fr' }), B('mod.init', {}, 'INIT', 'init')] },
+    { row: [B('lo.sheet', { kind: 'modAdd' }, 'ADD A ROUTE', 'plus', { primary: true, w: '2fr' }), B('mod.init', {}, 'INIT', 'init')] },
     { row: [B('lo.sheet', { kind: 'modulate' }, 'MODULATE…', 'pMod'), B('lo.sheet', { kind: 'automate' }, 'AUTOMATE…', 'pPattern')] },
     { head: used.length + ' OF ' + ML().NR() + ' ROUTES' },
   ];
@@ -44,7 +46,8 @@ function routes(r, p) {
   used.forEach(([m, k]) => {
     const A = { k }, gi = ML().groupOf(m), g = ML().GROUPS()[gi];
     rows.push({ row: [{ label: String(k + 1), w: 16 }, { pick: 'mod.src', args: A, label: '', w: '1fr' }, B('lo.sheet', { kind: 'modDst', k }, dLabel(ML().dstId(m)), 'caret', { w: '1.4fr', tip: 'Route ' + (k + 1) + ' destination' })] });
-    rows.push({ row: [{ w: 16, draw() {} }, B('lo.sheet', { kind: 'modGroup', k }, g ? g.id : 'GROUP', 'caret', { tip: 'Route ' + (k + 1) + ': the group it moves' }), { bar: 'mod.amt', args: A, label: 'AMOUNT', col: 't3', w: '1.6fr' }, B('mod.remove', A, '', 'trash', { w: 30 })] });
+    rows.push({ row: [{ w: 16, draw() {} }, B('lo.sheet', { kind: 'modGroup', k }, g ? g.id : 'GROUP', 'caret', { tip: 'Route ' + (k + 1) + ': the group it moves' }), { bar: 'mod.amt', args: A, label: 'AMOUNT', col: 't3', w: '1.6fr', o: V.amtBind(m, k) }, B('mod.remove', A, '', 'trash', { w: 30 })] });
+    rows.push({ row: [{ w: 16, draw() {} }, { pick: 'mod.via', args: A, label: 'VIA', w: '1fr' }] });
   });
   LO.form('lo.md.rt', b, rows.map(wide));
 }

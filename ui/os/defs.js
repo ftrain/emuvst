@@ -10,11 +10,24 @@ const pref = (name, fallback, ok) => { const v = M && M[name]; return v && (!ok 
 D.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
 if (M.OPTYPES && M.OPTYPES.length >= 9) D.OPTYPES = M.OPTYPES.slice();
 D.OPTYPE_TIP = { OFF: 'Silent', OSC: 'Oscillator', FM: 'Sine with feedback, for FM', TABLE: 'Wavetable',
-  PD: 'Phase distortion', PLUCK: 'Plucked string', SAMPLE: 'Sample from the library', VOICE: 'Formant singer, 1 to 4 voices', DRUM: 'Analog drum' };
+  PD: 'Phase distortion', PLUCK: 'Plucked string', SAMPLE: 'Sample from the library', VOICE: 'Formant singer, 1 to 4 voices', DRUM: 'Analog drum',
+  MANGLE: 'Mangles the notes of the operator to its left' };
 // an OSC's waves as a picker shows them, and the number each is in the song (8..10 were version 1's tables)
-D.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'NOISE', 'METAL', 'PULSE&TRI', 'PULSE&TRI&SAW'];
-D.WAVE_VALS = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12];
+// (section 31: by family, M.WAVE_FAMILIES)
+D.WAVE_VALS = pref('OSC_WAVES', [0, 1, 2, 3, 4, 5, 6, 7, 11, 12]).slice();
+D.WAVES = D.WAVE_VALS.map(w => (M.WAVES || [])[w] || ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'WHITE NOISE', 'METAL', '', '', '', 'PULSE&TRI', 'PULSE&TRI&SAW'][w]);
 D.waveIndex = v => Math.max(0, D.WAVE_VALS.indexOf(v | 0));
+D.waveName = w => (M.WAVES || [])[w] || D.WAVES[D.waveIndex(w)];
+// what each wave is, in plain words (by the song's number)
+D.WAVE_TIP = { 0: 'A pure tone', 1: 'Soft and hollow, odd harmonics', 2: 'Bright, every harmonic', 3: 'Hollow, its width set by PW', 4: "The SID's triangle and saw ANDed",
+  5: "The SID's pulse and saw ANDed", 6: 'White noise. TONE darkens it', 7: 'A short noise loop, metallic', 11: "The SID's pulse and triangle ANDed",
+  12: "The SID's three waves ANDed", 13: 'A sine with its lower half cut off', 14: 'A sine folded up, full-wave rectified', 15: 'A triangle leaning into a saw. SHAPE leans it',
+  16: 'Round like a sine, a little brighter', 17: 'A ramp that curves up. SHAPE bends it', 18: 'A ramp that curves over. SHAPE bends it', 19: 'A sine in four steps',
+  20: 'A sine in eight steps', 21: 'A sine in sixteen steps', 22: 'Drawbar organ registrations. SHAPE moves through them', 23: 'Vowel-like. SHAPE goes A E I O U',
+  24: '8-bit logic on a ramp and a sine. SHAPE picks the trick', 25: '8-bit sums that wrap round. SHAPE picks the sum', 26: 'A sine folded back on itself. SHAPE folds more',
+  27: 'Seven detuned saws. SHAPE spreads them', 28: 'Sixteen partials you draw', 29: 'Pink noise, softer highs', 30: 'Brown noise, a deep rumble', 31: 'Blue noise, bright and thin',
+  32: 'Violet noise, the brightest', 33: 'Grey noise, even to the ear', 34: 'Sparse clicks that blur to noise. DENSITY sets how many', 35: 'Random crackle. DENSITY sets how much',
+  36: "A chip's long noise, pitched by the note", 37: "A chip's short noise loop, a metallic tone at the note", 38: 'Random steps at the note\'s pitch' };
 D.PD_SHAPES = pref('PD_SHAPES', ['SAW', 'SQUARE', 'PULSE', 'DOUBLE SINE', 'SAW-PULSE', 'RESO 1', 'RESO 2', 'RESO 3']);
 D.PLUCK_EXC = pref('PLUCK_EXCITE', ['NOISE', 'SOFT', 'PICK', 'BOWED']);
 D.DRUMS = pref('DRUM_MODELS', ['808 KICK', '909 KICK', '808 SNARE', '909 SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL']);
@@ -67,6 +80,55 @@ D.INSERT_TIP_0 = { OFF: 'No insert', 'TRANCE GATE': '16-step gate in time with t
   COMPRESSOR: 'Compressor, with a mix for parallel compression', TRANSIENT: 'More or less attack and sustain',
   FUZZ: 'A wall of fuzz: two clipping stages and a tone stack', DOUBLER: 'Double-tracking: a second take, a little late and out of tune, on the other side' };
 D.INSERT_TIP = {}; for (const t of D.INSERT_DEFS) D.INSERT_TIP[t.name] = D.INSERT_TIP_0[t.name] || D.sentence(t.help) || t.name;
+// a wave's picture (a thumbnail: the shape, not the band-limited cycle the engine plays), by the song's number, at SHAPE
+// (0..1) and, for ADDITIVE, its partials
+D.waveFn = (w, shape = 0, partials) => {
+  const TAU = 2 * Math.PI, sin = Math.sin, sh = Math.max(0, Math.min(1, shape)), u8 = x => Math.min(255, Math.floor(x * 256));
+  const tri = p => p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4, rnd = (p, k) => { const x = Math.sin((Math.floor(p * k) + 1) * 12.9898) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
+  const fold = x => { let t = (x + 1) / 4; t -= Math.floor(t); return t < 0.5 ? 4 * t - 1 : 3 - 4 * t; };
+  const steps = n => p => sin(TAU * (Math.floor(p * n) + 0.5) / n);
+  const byte = f => p => f(p) / 127.5 - 1;
+  switch (w) {
+    case 0: return p => sin(TAU * p);
+    case 1: return tri;
+    case 2: return p => 1 - 2 * p;
+    case 3: return p => p < 0.5 ? 1 : -1;
+    case 4: return p => (tri(p) + 1 - 2 * p) / 2;
+    case 5: return p => ((p < 0.5 ? 1 : -1) + 1 - 2 * p) / 2;
+    case 11: return p => p < 0.5 ? (p < 0.25 ? p * 4 : 2 - p * 4) : -1;
+    case 12: return p => p < 0.5 && p > 0.3 ? 0.4 : -1;
+    case 7: return p => Math.sign(sin(TAU * p)) * 0.6 + Math.sign(sin(p * 7.3 * TAU)) * 0.3;
+    case 13: return p => Math.max(0, sin(TAU * p)) * 2 - 1;
+    case 14: return p => Math.abs(sin(Math.PI * p)) * 2 - 1;
+    case 15: { const a = 0.5 + 0.5 * sh; return p => p < a ? -1 + 2 * p / a : a >= 1 ? -1 : 1 - 2 * (p - a) / (1 - a); }
+    case 16: return p => 1 - 2 * (2 * p - 1) * (2 * p - 1);
+    case 17: { const c = 1 + 8 * sh; return p => (Math.exp(c * p) - 1) / (Math.exp(c) - 1) * 2 - 1; }
+    case 18: { const c = 1 + 8 * sh; return p => Math.log1p((Math.exp(c) - 1) * p) / c * 2 - 1; }
+    case 19: return steps(4);
+    case 20: return steps(8);
+    case 21: return steps(16);
+    case 22: { const regs = ['008000000', '888000000', '838000000', '008888000', '888888888'], reg = regs[Math.round(sh * 4)], H = [0.5, 1.5, 1, 2, 3, 4, 5, 6, 8];
+      return p => { let y = 0, t = 0; for (let d = 0; d < 9; ++d) { const lv = +reg[d]; if (lv) { const a = 10 ** (-3 * (8 - lv) / 20); y += a * sin(TAU * H[d] * p); t += a; } } return y / Math.max(1, t * 0.6); }; }
+    case 23: { const F = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870]][Math.round(sh * 4)];
+      return p => { let y = 0; for (let h = 1; h < 24; ++h) { const f = 130 * h, a = Math.exp(-(((f - F[0]) / 90) ** 2)) + 0.5 * Math.exp(-(((f - F[1]) / 130) ** 2)); y += a * Math.cos(TAU * h * p); } return y / 2; }; }
+    case 24: { const i = Math.round(sh * 5), f = [p => u8(p) ^ u8(tri(p) / 2 + 0.5), p => u8(p) & ((u8(p) * 3) & 255), p => u8(p) ^ (u8(p) >> 1), p => (u8(sin(TAU * p) / 2 + 0.5) & 0xF0) | (u8(p) & 15), p => (u8(p) * (u8(p) >> 3)) & 255, p => u8(tri(p) / 2 + 0.5) ^ u8(sin(TAU * p) / 2 + 0.5)][i]; return byte(f); }
+    case 25: { const i = Math.round(sh * 5), s8 = p => u8(sin(TAU * p) / 2 + 0.5), t8 = p => u8(tri(p) / 2 + 0.5),
+      f = [p => (s8(p) + u8(p)) & 255, p => (s8(p) * 2) & 255, p => (t8(p) * 3) & 255, p => (s8(p) - u8(p)) & 255, p => (u8(p) + (u8(p) >> 1) + (s8(p) >> 2)) & 255, p => (s8(p) * 3 + t8(p)) & 255][i]; return byte(f); }
+    case 26: { const g = [1, 1.5, 2.2, 3, 4.5, 6][Math.round(sh * 5)]; return p => fold(g * sin(TAU * p)); }
+    case 27: { const d = 0.05 + 0.95 * sh * sh; return p => { let y = 0; for (const o of [-0.11, -0.063, -0.02, 0, 0.02, 0.062, 0.107]) { const q = (p * (1 + o * d * 6) + o * 3) % 1; y += 1 - 2 * q; } return y / 3.5; }; }
+    case 28: { const a = partials || [100], t = Math.max(100, a.reduce((x, y) => x + y, 0)); return p => a.reduce((y, v, h) => y + v * sin(TAU * (h + 1) * p), 0) / t; }
+    case 29: case 33: return p => rnd(p, 60) * 0.5 + rnd(p, 15) * 0.5;
+    case 30: return p => rnd(p, 12) * 0.7 + rnd(p, 5) * 0.3;
+    case 31: case 32: return p => rnd(p, 200);
+    case 34: return p => { const r = rnd(p, 9); return Math.abs(p * 9 % 1 - (r * 0.4 + 0.5)) < 0.04 ? Math.sign(r) : 0; };
+    case 35: return p => { const q = p * 5 % 1; return rnd(p, 5) > 0.2 ? Math.exp(-q * 30) * rnd(p, 5) : 0; };
+    case 36: return p => rnd(p, 40) > 0 ? 0.6 : -0.6;
+    case 37: return p => rnd(p % 0.25, 16) > 0 ? 0.6 : -0.6;
+    case 38: return p => rnd(p, 8);
+    default: return p => rnd(p, 120); // WHITE NOISE
+  }
+};
+D.LFO_DIVS = pref('LFO_DIVS', ['FREE', '1/32', '1/16 T', '1/16', '1/16 DOT', '1/8 T', '1/8', '1/8 DOT', '1/4 T', '1/4', '1/4 DOT', '1/2 T', '1/2', '1/2 DOT', '1 BAR', '2 BARS', '3 BARS', '4 BARS', '8 BARS', '16 BARS', '32 BARS']);
 D.SYNCS = pref('SYNCS', ['FREE', '4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32', '1/4 T', '1/8 T', '1/16 T', '1/8 DOT']);
 // a move's time, in the order they are shown (REMIX's lengths too: a quarter bar up to eight bars)
 D.SMOOTH = ['JUMP', 'STEP', '1/4', '1/2', '1 BAR', '2 BARS', '4 BARS', '8 BARS'];
@@ -86,7 +148,7 @@ D.COLOR_NAMES = pref('COLORS', ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY
 
 // ======================================================================= mangles (spec 4)
 // p: [key, label, kind, a, b, default]: kind 'n' a number a..b, 'o' one of the list a, 't' text
-const DEVELOP_WORDS = ['AGAIN', 'UP', 'SLOW', 'HEAD', 'FLIPPED', 'BACKWARDS', 'OCTAVES', 'BUSIER', 'SPARSER', 'HALF', 'PEDAL', 'WALKS', 'EIGHTHS'];
+const DEVELOP_WORDS = (window.S88 && window.S88.DEVELOP_WORDS) || ['AGAIN', 'UP', 'SLOW', 'HEAD', 'FLIPPED', 'BACKWARDS', 'OCTAVES', 'BUSIER', 'SPARSER', 'HALF', 'PEDAL', 'WALKS', 'EIGHTHS', 'GROWS', 'LANDS', 'CARRIES', 'ANSWER', 'SHORTER', 'LATER', 'LONGER', 'DOUBLED', 'PICKUP', 'NO PICK', 'PADS', 'RINGS', 'CHUGS', 'PICKS', 'HATS', 'RIDE', 'FILL', 'STOPS', 'OUT'];
 const ALL = [0, 1, 3], MP = [0, 1];
 D.MANGLE_DEFS = [
   { type: 'EUCLID', kind: 'gen', modes: ALL, tip: 'Hits spread evenly over the steps', p: [['steps', 'STEPS', 'n', 1, 32, 16], ['hits', 'HITS', 'n', 0, 32, 5], ['rot', 'ROTATE', 'n', 0, 31, 0], ['note', 'NOTE/PAD', 'n', 0, 127, 0], ['vel', 'VELOCITY', 'n', 1, 127, 100], ['accent', 'ACCENT EVERY', 'n', 0, 16, 0]] },
@@ -163,6 +225,13 @@ D.keyRange = g => g.lo <= 0 && g.hi >= 127 ? 'EVERY KEY' : g.zones > 1 || g.lo !
 D.opDefaults = { table: 'SAW', morph: null, damp: 50, snap: 50, choir: 1, harmony: 0, voiceType: 1, vowel: 0, cons: 100, breath: 10 };
 D.newMorph = () => ({ on: 0, from: 0, stages: [{ to: 2, time: 400, sync: 0 }], loop: 0 });
 D.initOp = () => M.op ? M.op({}) : { type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fixed: 0, hz: 440, level: 100, fb: 0, unison: 1, detune: 12, pan: 0, pw: 50, bend: 0, sample: 0, rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 50, env: { a: 2, d: 400, s: 80, r: 300 } };
+// the algorithm as a patch with MANGLE operators plays it: each lifted operator a carrier of its own, out of the
+// modulation (it neither modulates nor is modulated), each MANGLE silent
+D.algoPlayed = (A, layers) => {
+  if (!layers || !layers.length) return A;
+  const lifted = layers.map(l => l.op), gone = lifted.concat(layers.map(l => l.by));
+  return Object.assign({}, A, { mods: A.mods.map((m, i) => gone.includes(i) ? [] : (m || []).filter(j => !gone.includes(j))), out: [0, 1, 2, 3].filter(i => lifted.includes(i) || (A.out.includes(i) && !gone.includes(i))) });
+};
 D.initPatch = () => { const p = M.patch({}); p.ops[0].type = 'OSC'; p.ops[0].wave = 2; if (p.algo === 7 && !(M.ALGOS && M.ALGOS.length >= 12)) p.algo = 11; return p; };
 
 // ======================================================================= normalize: fill the version 2 fields the screen edits

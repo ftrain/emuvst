@@ -4,8 +4,7 @@
 //   demo      the demo songs (ui/songs)
 //   morelike  MORE LIKE moves of the demo songs to a spread of genres (50% and 100%)
 //   fx        BAND builds with the DSP-88 chain's things: DOUBLER, FUZZ, WIDTH, an echo feeding the reverb, rev B or C
-//   journey   JOURNEYs (GREGORIAN > TECHNO and others) whole, and each of their sections cut to a song of its own (its
-//             tempo), as B.journeyMix hands them to SMART MIX
+//   lanes     BAND builds with LEVEL and VELOCITY lanes (JOURNEYs were removed: docs/STELLATE88.md 34)
 //   node tools/smartcal_corpus.js DIR [genres=100]
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -37,48 +36,8 @@ for (const f of ['river.json', 'band-jazz.json', 'choir.json', 'chant-beat.json'
   const amount = k % 2 ? 50 : 100;
   try { put('more-' + slug(f) + '-' + slug(genre) + '-' + amount + '.json', band.moreLike(demo[f], { genre, amount, seed: 5 }), 'morelike', genre); } catch (e) { console.error(f, genre, e.message); }
 }
-// journeys, and each section of one cut to a song (as B.journeyMix does)
-const journeys = [['GREGORIAN', 'TECHNO', [], 3], ['GREGORIAN', 'TECHNO', [], 8], ['JAZZ', 'DRUM+BASS', ['DUB'], 3], ['AMBIENT', 'PUNK', ['HOUSE', 'BLUES'], 3]];
-for (const [from, to, way, seed] of journeys) {
-  const s = band.build(null, { genre: from, seed });
-  const j = band.moreLike(s, { genre: to, amount: 100, seed, journey: true, via: way });
-  const base = 'journey-' + slug(from) + '-' + slug(to) + '-' + seed;
-  put(base + '.json', j, 'journey', from + ' > ' + to);
-  let bar = 0;
-  j.sections.forEach((sec, si) => {
-    const one = JSON.parse(JSON.stringify(j));
-    one.sections = [Object.assign({}, sec, { repeat: 1 })];
-    if (Array.isArray(j.tempo) && j.tempo.length) { const tp = j.tempo.filter(x => x.bar <= bar).pop() || j.tempo[0]; one.bpm = tp.bpm; delete one.tempo; }
-    bar += sec.bars * (sec.repeat || 1);
-    put(base + '-s' + String(si + 1).padStart(2, '0') + '.json', one, 'section', (j.band.moreLike.sections[si] || {}).genre || to);
-  });
-}
-// lanes: a journey mixed section by section (B.journeyMix, with a stand-in SMART MIX: levels apart, so its LEVEL lanes
-// differ), its sections cut; BAND builds with a LEVEL lane (a swell) and a VELOCITY lane (an accent) on their patterns
-const cut = (j, base, kind) => {
-  let bar = 0;
-  j.sections.forEach((sec, si) => {
-    const one = JSON.parse(JSON.stringify(j));
-    one.sections = [Object.assign({}, sec, { repeat: 1 })];
-    if (Array.isArray(j.tempo) && j.tempo.length) { const tp = j.tempo.filter(x => x.bar <= bar).pop() || j.tempo[0]; one.bpm = tp.bpm; delete one.tempo; }
-    bar += sec.bars * (sec.repeat || 1);
-    put(base + '-s' + String(si + 1).padStart(2, '0') + '.json', one, kind, '');
-  });
-};
+// BAND builds with a LEVEL lane (a swell) and a VELOCITY lane (an accent) on their patterns
 (async () => {
-  for (const seed of [3, 8]) {
-    const s = band.build(null, { genre: 'GREGORIAN', seed });
-    const j = band.moreLike(s, { genre: 'TECHNO', amount: 100, seed, journey: true });
-    const fake = async songJson => {
-      const one = JSON.parse(songJson), sec = one.sections[0], sc = one.scenes.find(x => x.id === sec.scene), si = j.sections.findIndex(x => x.scene === sec.scene);
-      const ops = sc.pats.map((p, t) => p < 0 ? null : { op: 'set', path: ['tracks', t, 'level'], value: 25 + 12 * ((si * 3 + t) % 6) }).filter(Boolean);
-      return { ops };
-    };
-    const m = await band.journeyMix(j, fake);
-    const base = 'laned-gregorian-techno-' + seed;
-    put(base + '.json', m, 'lanes', 'GREGORIAN > TECHNO');
-    cut(m, base, 'lanes');
-  }
   let k = 0;
   for (const name of picked.filter((_, i) => i % 10 === 5).slice(0, 12)) {
     const s = band.build(null, { genre: name, seed: 13 });

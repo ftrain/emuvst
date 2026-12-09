@@ -20,11 +20,22 @@ constexpr int numTracks = 8, numVoices = 8, numOps = 4; // numTracks: track slot
 constexpr int numFx = 3;
 
 // the ISD-88's operator types (spec section 1), by their names in the song
-enum OpType { OP_OFF, OP_OSC, OP_FM, OP_TABLE, OP_PD, OP_PLUCK, OP_SAMPLE, OP_VOICE, OP_DRUM, OP_TYPE_COUNT };
+// OP_MANGLE (docs/STELLATE88.md 1, "MANGLE"): no sound; its mangles rewrite the notes the operator to its left plays
+enum OpType { OP_OFF, OP_OSC, OP_FM, OP_TABLE, OP_PD, OP_PLUCK, OP_SAMPLE, OP_VOICE, OP_DRUM, OP_MANGLE, OP_TYPE_COUNT };
 // PULSE&TRI and PULSE&TRI&SAW (section 24): the SID's other AND-ed waves, at 11 and 12 (8..10 were version 1's tables:
 // an OSC with one of those loads as a TABLE)
-enum Wave { W_SINE, W_TRIANGLE, W_SAW, W_PULSE, W_TRISAW, W_PULSESAW, W_NOISE, W_METAL, W_PULSETRI = 11, W_PTS = 12, W_COUNT };
+// Section 31: the library (13..28: band-limited tables made at load, OscLib.h, a SUPERSAW and ADDITIVE drawn partials)
+// and the noises (29..38), appended: the numbers before hold
+enum Wave { W_SINE, W_TRIANGLE, W_SAW, W_PULSE, W_TRISAW, W_PULSESAW, W_NOISE, W_METAL, W_PULSETRI = 11, W_PTS = 12,
+            W_HALFSINE, W_FULLSINE, W_TRISAWM, W_PARABOLIC, W_EXPO, W_LOG, W_STEP4, W_STEP8, W_STEP16, W_ORGAN, W_FORMANT,
+            W_BITWISE, W_ALU, W_FOLD, W_SUPERSAW, W_ADDITIVE,
+            W_PINK, W_BROWN, W_BLUE, W_VIOLET, W_GREY, W_VELVET, W_CRACKLE, W_DIGITAL, W_LOOPNOISE, W_SHNOISE, W_COUNT };
+constexpr int W_LIB0 = W_HALFSINE, W_LIB1 = W_FOLD;      // the table waves (OscLib.h), in order
+constexpr int W_NOISE0 = W_PINK, W_NOISE1 = W_SHNOISE;   // the noise kinds (WHITE is W_NOISE, as ever)
+inline bool isNoiseWave(int w) { return w >= W_NOISE0 && w <= W_NOISE1; }
 inline int oscWave(int w) { return w < 0 ? 0 : w > W_METAL && w < W_PULSETRI ? W_METAL : w >= W_COUNT ? W_COUNT - 1 : w; }
+constexpr int numPartials = 16; // ADDITIVE: the drawn partials' amplitudes, 0..100 each
+
 enum PdShape { PD_SAW, PD_SQUARE, PD_PULSE, PD_DOUBLESINE, PD_SAWPULSE, PD_RESO1, PD_RESO2, PD_RESO3, PD_COUNT };
 enum PluckExcite { PL_NOISE, PL_SOFT, PL_PICK, PL_BOWED, PL_COUNT };
 enum DrumModel { DR_KICK808, DR_KICK909, DR_SNARE808, DR_SNARE909, DR_TOM, DR_CONGA, DR_RIM, DR_CLAP, DR_CLOSEDHAT, DR_OPENHAT, DR_CYMBAL, DR_COWBELL, DR_COUNT };
@@ -103,6 +114,12 @@ struct Op {
     std::string sampleName; // the library group the song names (version 2); resolved to `sample` by resolveSamples()
     float start = 0;
     int rev = 0, keytrack = 1;
+    // SAMPLE (section 31): coarse, semitones -48..48 over the note; root, the key it plays at its own pitch (-1 the sample's
+    // own; a zoned instrument's zones move with it, keeping their roots apart); slices, a chop the operator carries (frames
+    // into the sample it plays; nsl 0: the sample's own slices, if any). slice: -1 the whole sample, k slice k, -2 BY KEY
+    int coarse = 0, root = -1;
+    int nsl = 0;
+    std::array<int32_t, 33> sl {};
     float vel = 50, vowel = 0, cons = 100, breath = 0;
     Env env;
     // TABLE
@@ -120,14 +137,32 @@ struct Op {
     // the chip tricks (section 24): hard sync (its phase restarts when that operator's wraps) and SID ring modulation (its
     // output's sign flips with that operator's square), each from operator 1..4 (A..D), 0 none
     int sync = 0, ring = 0;
+    // section 31: SUB, a square an octave under an OSC (0..100); DENSITY, a VELVET or CRACKLE noise's impulses (0..100);
+    // PITCH MOD, how far the voice's pitch routes move this operator (0..200 %, 100 as ever); ADDITIVE's partials
+    float sub = 0, dens = 50, pmod = 100;
+    std::array<float, numPartials> partials { { 100 } };
 };
 // what a new operator of a type starts with, over Op's defaults (pos, wave and so on)
 void applyTypeDefaults(Op& o, int type);
 
-struct Lfo { int shape = 0; float rate = 50; int sync = 0; float delay = 0; int retrig = 1, uni = 0; };
+// shape M.LFO_SHAPES (12 GLIDE S&H appended); div: LFO_DIVS (0 FREE; an older song's `sync` in SYNC_BEATS is read as its
+// division, lfoDivOfSync); depth: LFO n AMOUNT's base (0..100, routes raise it or lower it); glide: GLIDE S&H's and DRAWN's
+// glide between steps (0..100 % of a step); steps: DRAWN's drawn table (16 or 32 steps, -100..100; none: the old drawn
+// curve, table 16)
+struct Lfo {
+    int shape = 0; float rate = 50; int sync = 0; float delay = 0; int retrig = 1, uni = 0;
+    float depth = 100, glide = 0;
+    int nSteps = 0;
+    std::array<float, 32> steps {};
+};
+constexpr int numLfoDivs = 21;
+extern const double LFO_DIV_BEATS[numLfoDivs]; // FREE, 1/32, 1/16 T, 1/16, 1/16 DOT ... 1/2 DOT, 1 BAR, 2, 3, 4, 8, 16, 32 BARS
+int lfoDivOfSync(int sync);                    // an older song's LFO sync (SYNC_BEATS) as its division
+enum { LFO_SH = 6, LFO_SMOOTH = 7, LFO_DRAWN = 11, LFO_GLIDESH = 12, numLfoShapes = 13 };
 // dst: an index into dests() (Dests.h; 0 OFF), read from its name or an old number. legacy: the old number (the code that
 // moves it in Synth.cpp), 0 for a new destination; slot: a new voice destination's place in its track's list (Track::genV)
-struct Route { int src = 0, dst = 0; float amt = 0; int legacy = 0, slot = -1; };
+// via: a second source (M.MOD_SRCS, 0 none) the amount is scaled by, the classic MOD WHEEL x LFO 1 to PITCH (section 31)
+struct Route { int src = 0, dst = 0; float amt = 0; int legacy = 0, slot = -1, via = 0; };
 // a route's source (M.MOD_SRCS): 0 OFF .. 11 SINGER as ever, then LFO 3, LFO 4; its destination (M.MOD_DSTS): 0 OFF .. 22
 // TABLE Z, then LFO 3 RATE, LFO 4 RATE
 enum { MS_LFO3 = 12, MS_LFO4 = 13, numModSrcs = 14 };
@@ -192,6 +227,12 @@ struct Patch {
     Driver drv;   // ---- the music driver (section 24)
 };
 
+// A MANGLE operator's layer (docs/STELLATE88.md 1, "MANGLE"): the operator to its left (op), lifted out of the algorithm,
+// plays as a carrier of its own (patch: the track's patch with only that operator, ALGO_LAYER) the notes the MANGLE's
+// chain (mangles, at most maxOpMangles) makes of the track's. The track's own patch has that operator and the MANGLE OFF.
+// by: the MANGLE's operator; type: the lifted operator's kind; follows: its chain reads the chord track itself (FOLLOW,
+// PROGRESSION, THEME), so it takes the track's notes before the track's follow
+constexpr int maxOpMangles = 2, maxLayers = 2;
 // g slide, a accent; u the syllable it sings (an index into Track::words, set when the song is read), lead how many ms
 // before the beat its consonants start (-1: as long as they are)
 struct NoteEv { int s = 0, n = 60, l = 1, v = 100, p = 100, c = 0, r = 1; float o = 0; int g = 0, a = 0; int16_t u = -1, lead = -1; };
@@ -253,6 +294,7 @@ struct MangleDef {
     std::string text, text2; // the progression, theme or genre; GROOVE's lanes, THEME's lanes
     std::vector<Chord> chords; // a PROGRESSION's own text, parsed
 };
+struct OpLayer { int op = -1, by = -1, type = OP_OFF; std::vector<MangleDef> mangles; bool follows = false; Patch patch; };
 // A lane (song version 3): a destination, a value per step (0..127, -1 holds), how it plays across the pattern's passes.
 // dst: a perform parameter of the track, a voice modulation, the notes' velocity, or a parameter of one of the pattern's
 // mangles (mangle, mparam). By name in the song: LANE_DST_NAMES, or "m<i>.<param id>", or {mangle: i, param: id}.
@@ -320,7 +362,7 @@ struct Track {
     struct Base { float d[4] = {}, r[4] = {}, s[4] = {}, md = 300, mr = 300, drive = 0, fenv = 0, cut = 110, res = 10; };
     Base base[9]; // the patch, then the 8 pads
     // programs (section 22): other sounds the track switches to at a section's program change; program 0 is patch/kit
-    struct Program { std::string name; Patch patch; std::vector<Patch> kit; Base base[9]; };
+    struct Program { std::string name; Patch patch; std::vector<Patch> kit; Base base[9]; std::vector<OpLayer> layers; };
     std::vector<Program> progs; // programs 1..n
     static constexpr int maxProgs = 15;
     int progOk(int p) const { return p > 0 && p <= int(progs.size()) ? p : 0; }
@@ -329,6 +371,11 @@ struct Track {
     const std::vector<Patch>& kitOf(int p) const { p = progOk(p); return p ? progs[size_t(p - 1)].kit : kit; }
     std::vector<Patch>& kitOf(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].kit : kit; }
     Base* basesOf(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].base : base; }
+    // the MANGLE operators' layers of the patch (program p's): none on a drum track or in a patch without one
+    std::vector<OpLayer> layers;
+    const std::vector<OpLayer>& layersOf(int p) const { p = progOk(p); return p ? progs[size_t(p - 1)].layers : layers; }
+    std::vector<OpLayer>& layersOf(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].layers : layers; }
+    bool hasLayers() const { if (!layers.empty()) return true; for (const auto& g : progs) if (!g.layers.empty()) return true; return false; }
     float baseGlide = 0;
     float baseLevel = 80, basePan = 0, baseSends[3] = {}, baseDecay = 50; // as written: a lane's value is shifted by a perform move away from these
     // ---- MXA-88 (Mix.h): the track's role in the mix (ROLE_NAMES; 0 AUTO), the role resolved
@@ -347,6 +394,15 @@ struct Track {
 inline int livePadMask(const Track& tr) { return tr.mode != MODE_DRUMS ? 0 : (tr.padMute | (tr.padSolo ? ~tr.padSolo : 0)) & 255; }
 // a track's routes and lanes to the new destinations: Track::genV, each route's and lane's slot (after patches and patterns)
 void resolveDests(Track& tr);
+// MANGLE operators (docs/STELLATE88.md 1): the layers of each of the track's patches (its own and its programs') read
+// from the document's track (tj), the lifted operators and the MANGLEs turned OFF in the track's patches. A drum track,
+// and a MANGLE in A or with nothing that sounds to its left, makes none (the MANGLE is OFF)
+void readLayers(Track& tr, const Json& tj, int key, const std::string& scale);
+// each layer's patch again from the track's (after anything moves the track's patch: a macro, a lane on DECAY, a host
+// parameter): the track's patch with only the lifted operator, as a carrier (ALGO_LAYER). Allocation free once built
+void refreshLayers(Track& tr);
+// the operator kinds a track's sound plays, its layers' included (the VOICE that sings may be a layer's)
+bool trackSings(const Track& tr, int prog = 0);
 
 // sync/div: for the delays, div indexes ECHO_SYNC; for the modulated effects, RATE_SYNC
 // feed (section 3.1): how much of the slot's output goes on into the next slot of the chain (Song::fxOrder), 0..100
@@ -456,6 +512,8 @@ int unfollowTrack(const Song& s, int n, const Chord& ch, const Chord& home, int 
 // it written two ways, or with mangles) stays OFF. What plays is the same, note for note.
 Json adoptFollow(const Json& v3);
 Patch patchFromJson(const Json& j, int version = 2); // version 1 patches are migrated (algo, bits, tables, choir)
+int opCost(const Op& o);       // one sounding operator's slots a unison voice (OP_COST; an OSC's SUPERSAW and ADDITIVE more: section 31)
+void migrateHeldDepth(Patch& p); // the held-LFO wheel vibrato as an LFO depth (section 31)
 int patchCost(const Patch& p); // the slots one note of the patch takes (OP_COST; a driver, sync and ring a slot more: section 24)
 // A song of more than 8 tracks folded into 8 (section 22): a drum track onto another kit's free pads, a track that rests
 // where another plays onto that one as a program (a section-level program change), else the quietest part dropped.

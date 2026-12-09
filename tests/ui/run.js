@@ -13,7 +13,13 @@ process.on('beforeExit', () => { process.stdout.write('HARNESS the test never fi
 (async () => {
   const H = boot();
   await H.ready;
-  const tests = Object.assign(require('./tests')(H, assert), require('./kernel')(H, assert), require('./lores')(H, assert), require('./boot')(H, assert), require('./walk')(H, assert), require('./copy')(H, assert), require('./scroll')(H, assert), require('./text')(H, assert));
+  const tests = Object.assign(require('./tests')(H, assert), require('./kernel')(H, assert), require('./lores')(H, assert), require('./boot')(H, assert), require('./walk')(H, assert), require('./copy')(H, assert), require('./scroll')(H, assert), require('./text')(H, assert), require('./opmangle')(H, assert), require('./widgets')(H, assert));
+  // last, over everything the run drew in both modes: no icon asked for at a size it is not drawn at (G.icon never scales)
+  tests['icons: every size any page asked for, over the whole run, is a size the icon is drawn at'] = async () => {
+    assert.deepStrictEqual([...H.iconAsks].map(([k, w]) => k + ' (' + w + ')'), [], 'draw the size, or ask for one the icon has');
+    // and every icon LO-RES shows has its drawing for two dots a pixel (twice the size, hand-drawn: never a doubled one)
+    assert.deepStrictEqual([...H.iconAsks2].map(([k, w]) => k + ' (' + w + ')'), [], 'LO-RES icons without their two-dot drawing');
+  };
   for (const [name, fn] of Object.entries(tests)) {
     if (only && !name.includes(only)) continue;
     const before = H.errors.length; current = name;
