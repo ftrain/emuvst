@@ -145,7 +145,10 @@
     "memory.js",
     "files.js",
     "band.js",
-    "words.js"
+    "words.js",
+    "video.js",
+    "vid.js",
+    "blocks.js"
    ]
   },
   {
