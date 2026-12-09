@@ -6,7 +6,9 @@
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
 const clamp = K.clamp;
-const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
+// (an icon only where it has its two-dot drawing, LO-RES's size: the editor's tools have theirs at 12 and 16 only, so their labels stand alone)
+const dots = icon => !!icon && G.iconSizes(icon).includes(/16$/.test(icon) ? 32 : 24);
+const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: dots(icon) ? icon : null }, o || {}) });
 const RATE = 44100;
 const takeOf = id => (M.takes || []).find(x => x.id === id);
 const fmtStep = v => { const b = Math.floor(v / 16), q = Math.floor((v % 16) / 4); return (b + 1) + '.' + (q + 1) + (v % 4 ? '.' + (v % 4 + 1) : ''); };

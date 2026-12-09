@@ -356,7 +356,21 @@ module.exports = (H, assert) => {
     if (failure) assert.fail('gesture ' + n + ': ' + failure.why.join('\n') + '\nthe last gestures:\n  ' + log.slice(-15).join('\n  '));
     allReached(never, 'every command LO-RES reaches (LO.add covers, less LO.EXCLUDE) is reached by a finger, in the walk or in a touch test');
   }
-  const back = async f => { try { await f(); } finally { LORES = false; U.lo.on = 0; H.frames(1); } };
+  // (IMPORT AUDIO, the one that asks for m4a, picks a file: here a half-second WAV, so the walk has a take, and the AUDIO commands something to work on;
+  // the harness has no input to record)
+  const wav = (() => { const n = 22050, b = Buffer.alloc(44 + n * 4); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22);
+    b.writeUInt32LE(44100, 24); b.writeUInt32LE(44100 * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 4, 40);
+    for (let i = 0; i < n; ++i) { const v = Math.round(Math.sin(i * 2 * Math.PI * 220 / 44100) * 8000 * (1 - i / n)); b.writeInt16LE(v, 44 + i * 4); b.writeInt16LE(v, 46 + i * 4); }
+    return { name: 'WALK.wav', base64: b.toString('base64') }; })();
+  // (and the recorder as the engine's status would say it: the harness runs no audio, so a recording never starts there)
+  const fake = (cmd, args) => {
+    if (cmd === 'importFile' && Array.isArray(args[0]) && args[0].includes('m4a')) return wav;
+    if (cmd === 'audioRecord') { Object.assign(M.audioRec, { state: 2, track: args[0] | 0, in: args[1] | 0, frames: 0 }); return true; }
+    if (cmd === 'audioRecStop') { Object.assign(M.audioRec, { state: 0, track: -1 }); return true; }
+    return undefined;
+  };
+  const back = async f => { const ro = H.replyOverride; H.replyOverride = (cmd, args) => { const v = fake(cmd, args); return v !== undefined ? v : ro ? ro(cmd, args) : undefined; };
+    try { await f(); } finally { H.replyOverride = ro; Object.assign(M.audioRec, { state: 0, track: -1 }); LORES = false; U.lo.on = 0; H.frames(1); } };
   T['the command graph, walked: every command reached, the invariants after every step'] = () => back(() => walk(false, STEPS, 'commands-covered'));
   // LO-RES (13.6): the same invariants, and LO-RES's own lints (a target at least 26 px on its short side, nothing off
   // its page) in K.lint, after every step; view.lores, which leaves the mode, is reached by the tests (tests/ui/lores.js)

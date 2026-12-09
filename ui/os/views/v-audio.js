@@ -77,50 +77,54 @@ async function importTake(c) {
 const hasTake = c => !!(clipOf(c) && takeOf(clipOf(c).media));
 const CLIPF = { at: ['AT', 0, 1 << 20, 0, 4, 'Where the clip starts, by the beat'], loops: ['LOOPS', 1, 64, 1, 1, 'How many times the clip plays, end to end'],
   gain: ['GAIN', -60, 24, 0, 0.5, 'The clip\'s level, in dB'], fadeIn: ['FADE IN', 0, RATE * 30, 0, 441, 'A fade in from the clip\'s start'],
-  fadeOut: ['FADE OUT', 0, RATE * 30, 0, 441, 'A fade out to the clip\'s end'], lock: ['LOCK', 0, 1, 1, 1, 'Locked: the clip keeps its bars at any tempo. Free: its own speed'] };
+  fadeOut: ['FADE OUT', 0, RATE * 30, 0, 441, 'A fade out to the clip\'s end'], lock: ['LOCK', 0, 1, 1, 1, 'Locked, the clip keeps its bars at any tempo. Free, it plays at its own speed'] };
 V.AUDIO_CLIPF = CLIPF;
+// needs (the walk's way in, tests/ui/walk.js): an AUDIO track first, then a clip on it (a take recorded)
+const audNeeds = c => { if (!isAudio(c)) return ['track.mode', { v: 3 }]; if (clipOf(c) && takeOf(clipOf(c).media)) return null;
+  const k = clips(c).findIndex(cl => takeOf(cl.media)); if (k >= 0) return ['audio.clip', { k }]; // (a clip whose take is here)
+  const tk = (M.takes || []).find(t => t.kind === 'AUDIO'); return tk ? ['audio.place', { id: tk.id }] : ['audio.import', {}]; };
 C.defs('audio', [
-  { id: 'audio.import', args: {}, label: 'IMPORT AUDIO', short: 'IMPORT', icon: 'import', when: isAudio, whyNot: 'Make this an AUDIO track first', tip: 'Import a WAV, AIFF or FLAC as a take, a clip on the next bar', gen: () => ({}), run: c => importTake(c) },
-  { id: 'audio.place', args: { id: 'int', at: 'num?' }, label: 'PUT THE TAKE ON THE TRACK', icon: 'plus', when: (c, a) => isAudio(c) && !!takeOf(a.id) && takeOf(a.id).kind === 'AUDIO' && clips(c).length < 256,
+  { id: 'audio.import', needs: c => isAudio(c) ? null : ['track.mode', { v: 3 }], args: {}, label: 'IMPORT AUDIO', short: 'IMPORT', icon: 'import', when: isAudio, whyNot: 'Make this an AUDIO track first', tip: 'Import a WAV, AIFF or FLAC as a take, a clip on the next bar', gen: () => ({}), run: c => importTake(c) },
+  { id: 'audio.place', needs: audNeeds, args: { id: 'int', at: 'num?' }, label: 'PUT THE TAKE ON THE TRACK', icon: 'plus', when: (c, a) => isAudio(c) && !!takeOf(a.id) && takeOf(a.id).kind === 'AUDIO' && clips(c).length < 256,
     tip: (c, a) => { const t = takeOf(a.id); return t ? 'Put ' + t.name + ' (' + fmtSecs(t.frames) + ') on the track, after its last clip' : ''; },
     gen: (c, r) => { const ts = (M.takes || []).filter(t => t.kind === 'AUDIO'); return ts.length ? { id: ts[rnd(r, ts.length)].id } : null; }, run: (c, a) => place(c, a.id, a.at) },
-  { id: 'audio.clip', args: { k: 'int' }, label: 'A CLIP', icon: 'mAUDIO', when: (c, a) => !!clips(c)[a.k], tip: (c, a) => { const cl = clips(c)[a.k], t = cl && takeOf(cl.media); return cl ? 'Choose the clip on ' + fmtStep(cl.at || 0) + (t ? ', ' + t.name : '') : ''; },
+  { id: 'audio.clip', needs: audNeeds, args: { k: 'int' }, label: 'A CLIP', icon: 'mAUDIO', when: (c, a) => !!clips(c)[a.k], tip: (c, a) => { const cl = clips(c)[a.k], t = cl && takeOf(cl.media); return cl ? 'Choose the clip on ' + fmtStep(cl.at || 0) + (t ? ', ' + t.name : '') : ''; },
     gen: (c, r) => clips(c).length ? { k: rnd(r, clips(c).length) } : null, run: (c, a) => { if (st().clip !== a.k) st().sel = null; st().clip = a.k; } },
-  { id: 'audio.move', args: { k: 'int', at: 'num' }, label: 'MOVE THE CLIP', icon: 'hand', when: (c, a) => !!clips(c)[a.k] && a.at >= 0, tip: 'Drag a clip along the bars (by the beat)',
+  { id: 'audio.move', needs: audNeeds, args: { k: 'int', at: 'num' }, label: 'MOVE THE CLIP', icon: 'hand', when: (c, a) => !!clips(c)[a.k] && a.at >= 0, tip: 'Drag a clip along the bars (by the beat)',
     gen: (c, r) => clips(c).length ? { k: rnd(r, clips(c).length), at: 4 * rnd(r, 64) } : null,
     run: (c, a) => { const at = Math.max(0, Math.round(a.at)); st().clip = a.k; return clips(c)[a.k].at === at ? [] : [O.set(['tracks', c.t, 'clips', a.k, 'at'], at)]; } },
-  { id: 'audio.remove', args: {}, label: 'REMOVE THE CLIP', short: 'REMOVE', icon: 'trash', when: c => !!clipOf(c), tip: 'Take the chosen clip off the track (its take stays, for UNDO)', gen: () => ({}),
+  { id: 'audio.remove', needs: audNeeds, args: {}, label: 'REMOVE THE CLIP', short: 'REMOVE', icon: 'trash', when: c => !!clipOf(c), tip: 'Take the chosen clip off the track (its take stays, for UNDO)', gen: () => ({}),
     run: c => { const k = st().clip, l = clips(c).filter((_, i) => i !== k); st().clip = Math.max(0, k - 1); st().sel = null; return [O.set(['tracks', c.t, 'clips'], l)]; } },
-  { id: 'audio.value', args: { key: 'str' }, label: 'A CLIP SETTING', noIcon: 'a field', when: (c, a) => !!clipOf(c) && !!CLIPF[a.key], tip: (c, a) => (CLIPF[a.key] || [])[5] || '',
+  { id: 'audio.value', needs: audNeeds, args: { key: 'str' }, label: 'A CLIP SETTING', noIcon: 'a field', when: (c, a) => !!clipOf(c) && !!CLIPF[a.key], tip: (c, a) => (CLIPF[a.key] || [])[5] || '',
     value: { path: (c, a) => ['tracks', c.t, 'clips', st().clip, a.key], step: 1 },
     gen: (c, r) => { const keys = Object.keys(CLIPF), key = keys[rnd(r, keys.length)], f = CLIPF[key]; return clipOf(c) ? { key, value: key === 'gain' ? -6 + rnd(r, 12) : f[1] + rnd(r, Math.min(64, f[2] - f[1] + 1)) * f[4] } : null; } },
-  { id: 'audio.select', args: { from: 'int', to: 'int' }, label: 'SELECT', icon: 'ruler', when: c => hasTake(c), tip: 'Drag across the waveform to select', gen: (c, r) => { const n = takeFrames(clipOf(c)); if (!n) return null; const a = rnd(r, n); return { from: a, to: Math.min(n, a + 1 + rnd(r, RATE)) }; },
+  { id: 'audio.select', needs: audNeeds, args: { from: 'int', to: 'int' }, label: 'SELECT', icon: 'ruler', when: c => hasTake(c), tip: 'Drag across the waveform to select', gen: (c, r) => { const n = takeFrames(clipOf(c)); if (!n) return null; const a = rnd(r, n); return { from: a, to: Math.min(n, a + 1 + rnd(r, RATE)) }; },
     run: (c, a) => { const n = takeFrames(clipOf(c)), x = clamp(Math.min(a.from, a.to), 0, n), y = clamp(Math.max(a.from, a.to), 0, n); st().sel = y > x ? [x, y] : null; } },
-  { id: 'audio.selectAll', args: {}, label: 'SELECT ALL', short: 'ALL', icon: 'check', when: c => hasTake(c), tip: 'Select the whole take', gen: () => ({}), run: c => { st().sel = [0, takeFrames(clipOf(c))]; } },
-  { id: 'audio.selectNone', args: {}, label: 'SELECT NOTHING', short: 'NONE', icon: 'del', when: () => !!st().sel, tip: 'Clear the selection', gen: () => ({}), run: () => { st().sel = null; } },
-  { id: 'audio.edit', args: { op: 'str' }, label: (c, a) => a.op || 'EDIT', short: (c, a) => a.op, icon: (c, a) => (TOOLS.find(x => x.op === a.op) || { icon: 'pencil' }).icon,
+  { id: 'audio.selectAll', needs: audNeeds, args: {}, label: 'SELECT ALL', short: 'ALL', icon: 'check', when: c => hasTake(c), tip: 'Select the whole take', gen: () => ({}), run: c => { st().sel = [0, takeFrames(clipOf(c))]; } },
+  { id: 'audio.selectNone', needs: audNeeds, args: {}, label: 'SELECT NOTHING', short: 'NONE', icon: 'del', when: () => !!st().sel, tip: 'Clear the selection', gen: () => ({}), run: () => { st().sel = null; } },
+  { id: 'audio.edit', needs: audNeeds, args: { op: 'str' }, label: (c, a) => a.op || 'EDIT', short: (c, a) => a.op, icon: (c, a) => (TOOLS.find(x => x.op === a.op) || { icon: 'pencil' }).icon,
     when: (c, a) => { const t = TOOLS.find(x => x.op === a.op); return !!t && hasTake(c) && (!t.sel || selOk()); }, whyNot: 'Select part of the waveform first',
     tip: (c, a) => (TOOLS.find(x => x.op === a.op) || {}).tip || '', needs: () => ['audio.selectAll', {}], gen: (c, r) => ({ op: TOOLS[rnd(r, TOOLS.length)].op }), run: (c, a) => edit(c, a.op) },
-  { id: 'audio.gain', args: { value: 'num' }, label: 'GAIN BY', noIcon: 'a field', tip: 'What GAIN changes the selection by, in dB', get: () => st().gain, gen: (c, r) => ({ value: -12 + rnd(r, 24) }), run: (c, a) => { st().gain = clamp(+a.value || 0, -48, 24); } },
-  { id: 'audio.fx', args: { value: 'int' }, label: 'THE EFFECT', noIcon: 'a choice', tip: 'What APPLY renders in: one of the track\'s inserts as it is set, or its EQ', get: () => st().fx | 0,
+  { id: 'audio.gain', needs: audNeeds, args: { value: 'num' }, label: 'GAIN BY', noIcon: 'a field', tip: 'What GAIN changes the selection by, in dB', get: () => st().gain, gen: (c, r) => ({ value: -12 + rnd(r, 24) }), run: (c, a) => { st().gain = clamp(+a.value || 0, -48, 24); } },
+  { id: 'audio.fx', needs: audNeeds, args: { value: 'int' }, label: 'THE EFFECT', noIcon: 'a choice', tip: 'What APPLY renders in: one of the track\'s inserts as it is set, or its EQ', get: () => st().fx | 0,
     gen: (c, r) => ({ value: rnd(r, FX_SRC.length) }), run: (c, a) => { st().fx = clamp(a.value | 0, 0, FX_SRC.length - 1); } },
-  { id: 'audio.effect', args: {}, label: 'APPLY THE EFFECT', short: 'APPLY', icon: 'bake', when: c => hasTake(c) && (st().fx === 3 || !!((c.tr.inserts || [])[st().fx] && c.tr.inserts[st().fx].type !== 'OFF')),
+  { id: 'audio.effect', needs: c => audNeeds(c) || ['audio.fx', { value: 3 }], args: {}, label: 'APPLY THE EFFECT', short: 'APPLY', icon: 'bake', when: c => hasTake(c) && (st().fx === 3 || !!((c.tr.inserts || [])[st().fx] && c.tr.inserts[st().fx].type !== 'OFF')),
     whyNot: 'Set that insert on the track first (MIX), then apply it', tip: () => 'Render ' + FX_SRC[st().fx | 0] + ' into the selection (or the take), as it sounds', gen: () => ({}),
     run: c => { const k = st().fx | 0, effect = k === 3 ? { eq: c.tr.eq || {} } : c.tr.inserts[k]; return edit(c, 'EFFECT', { effect }); } },
-  { id: 'audio.trim', args: {}, label: 'TRIM TO THE SELECTION', short: 'TRIM', icon: 'ruler', when: c => hasTake(c) && selOk(), whyNot: 'Select part of the waveform first', tip: 'The clip plays the selection only (the take is kept whole)', gen: () => ({}),
+  { id: 'audio.trim', needs: c => audNeeds(c) || (selOk() ? null : ['audio.selectAll', {}]), args: {}, label: 'TRIM TO THE SELECTION', short: 'TRIM', icon: 'ruler', when: c => hasTake(c) && selOk(), whyNot: 'Select part of the waveform first', tip: 'The clip plays the selection only (the take is kept whole)', gen: () => ({}),
     run: c => { const [a, b] = st().sel, T = ['tracks', c.t, 'clips', st().clip]; return [O.set(T.concat('from'), a), O.set(T.concat('len'), b - a)]; } },
-  { id: 'audio.untrim', args: {}, label: 'PLAY THE WHOLE TAKE', short: 'WHOLE', icon: 'jump', when: c => !!clipOf(c) && (clipOf(c).from > 0 || clipOf(c).len > 0), tip: 'The clip plays its whole take again', gen: () => ({}),
+  { id: 'audio.untrim', needs: c => audNeeds(c) || ['audio.trim', {}], args: {}, label: 'PLAY THE WHOLE TAKE', short: 'WHOLE', icon: 'jump', when: c => !!clipOf(c) && (clipOf(c).from > 0 || clipOf(c).len > 0), tip: 'The clip plays its whole take again', gen: () => ({}),
     run: c => { const T = ['tracks', c.t, 'clips', st().clip]; return [O.set(T.concat('from'), 0), O.set(T.concat('len'), 0)]; } },
-  { id: 'audio.recIn', args: { value: 'int' }, label: 'PUNCH IN', noIcon: 'a field', tip: 'The bar the recording starts on', get: () => st().in, gen: (c, r) => ({ value: 1 + rnd(r, 16) }), run: (c, a) => { st().in = clamp(a.value | 0, 1, 999); if (st().out && st().out <= st().in) st().out = st().in + 1; } },
-  { id: 'audio.recOut', args: { value: 'int' }, label: 'PUNCH OUT', noIcon: 'a field', tip: 'The bar it stops on (OFF: when you press STOP)', get: () => st().out, gen: (c, r) => ({ value: rnd(r, 16) }), run: (c, a) => { st().out = a.value > 0 ? clamp(a.value | 0, st().in + 1, 999) : 0; } },
-  { id: 'audio.recCount', args: { value: 'int' }, label: 'COUNT IN', noIcon: 'a field', tip: 'Bars of click before the punch in', get: () => st().count, gen: (c, r) => ({ value: rnd(r, 5) }), run: (c, a) => { st().count = clamp(a.value | 0, 0, 4); } },
-  { id: 'audio.record', args: {}, label: 'RECORD', short: 'RECORD', icon: 'rec', when: c => isAudio(c) && !(M.audioRec && M.audioRec.state > 0), whyNot: 'Make this an AUDIO track first',
+  { id: 'audio.recIn', needs: audNeeds, args: { value: 'int' }, label: 'PUNCH IN', noIcon: 'a field', tip: 'The bar the recording starts on', get: () => st().in, gen: (c, r) => ({ value: 1 + rnd(r, 16) }), run: (c, a) => { st().in = clamp(a.value | 0, 1, 999); if (st().out && st().out <= st().in) st().out = st().in + 1; } },
+  { id: 'audio.recOut', needs: audNeeds, args: { value: 'int' }, label: 'PUNCH OUT', noIcon: 'a field', tip: 'The bar it stops on (OFF: when you press STOP)', get: () => st().out, gen: (c, r) => ({ value: rnd(r, 16) }), run: (c, a) => { st().out = a.value > 0 ? clamp(a.value | 0, st().in + 1, 999) : 0; } },
+  { id: 'audio.recCount', needs: audNeeds, args: { value: 'int' }, label: 'COUNT IN', noIcon: 'a field', tip: 'Bars of click before the punch in', get: () => st().count, gen: (c, r) => ({ value: rnd(r, 5) }), run: (c, a) => { st().count = clamp(a.value | 0, 0, 4); } },
+  { id: 'audio.record', needs: c => isAudio(c) ? null : ['track.mode', { v: 3 }], args: {}, label: 'RECORD', short: 'RECORD', icon: 'rec', when: c => isAudio(c) && !(M.audioRec && M.audioRec.state > 0), whyNot: 'Make this an AUDIO track first',
     tip: () => 'Count in ' + st().count + ' bar' + (st().count === 1 ? '' : 's') + ', then record from bar ' + st().in + (st().out ? ' to bar ' + st().out : ' until STOP'), gen: () => ({}),
     run: c => Promise.resolve(M.audioInput ? M.audioInput(true) : true).then(ok => {
       if (!ok) { K.say('No audio input here'); return null; }
       return Promise.resolve(M.audioRecord(c.t, st().in - 1, st().out ? st().out - 1 : -1, st().count)).then(r => { K.say(r ? (st().count ? 'Counting in' : 'Recording') : 'No room to record'); return null; });
     }) },
-  { id: 'audio.recStop', args: {}, label: 'STOP RECORDING', short: 'STOP', icon: 'stop', when: () => !!(M.audioRec && M.audioRec.state > 0), tip: 'Stop: the take goes on the track from the punch in', gen: () => ({}), run: () => { M.audioRecStop(); M.stop(); } },
+  { id: 'audio.recStop', needs: () => ['audio.record', {}], args: {}, label: 'STOP RECORDING', short: 'STOP', icon: 'stop', when: () => !!(M.audioRec && M.audioRec.state > 0), tip: 'Stop: the take goes on the track from the punch in', gen: () => ({}), run: () => { M.audioRecStop(); M.stop(); } },
 ]);
 
 // ---------------------------------------------------------------- the waveforms, from the engine, kept by take and width
@@ -177,7 +181,7 @@ function draw(r) {
     G.alpha(0.25); if (f0 > 0) G.fill(x0, wy, fx(f0) - x0, wh, 'black'); if (f1 < n) G.fill(fx(f1), wy, x0 + w0 - fx(f1), wh, 'black'); G.alpha(1);
     if (a.sel) { G.alpha(0.35); G.fill(fx(a.sel[0]), wy, Math.max(1, fx(a.sel[1]) - fx(a.sel[0])), wh, 'amber'); G.alpha(1); }
     K.elide('au.tn', x0 + 6, wy + 8, w0 - 12, take.name + ' · ' + fmtSecs(n) + ' · ' + M.bytesText(take.bytes) + (take.bpm ? ' · ' + Math.round(take.bpm) + ' BPM' : '') + (a.sel ? ' · SELECTED ' + fmtSecs(a.sel[1] - a.sel[0]) : ''), 'wellText', 'small');
-    K.region(x0, wy, w0, wh, { id: 'au.wave', cursor: 'beam', cmd: 'audio.select', tip: 'Drag across to select; the tools work on the selection',
+    K.region(x0, wy, w0, wh, { id: 'au.wave', cursor: 'beam', cmd: 'audio.select', tip: 'Drag across to select. The tools work on the selection',
       down: mx => { a.drag = [mx, mx]; }, move: mx => { if (a.drag) a.drag[1] = clamp(mx, x0, x0 + w0); },
       up: () => { if (!a.drag) return; const p = a.drag.map(v => Math.round((v - x0) / w0 * n)); a.drag = null; if (Math.abs(p[1] - p[0]) < 2) C.exec('audio.selectNone'); else C.exec('audio.select', { from: Math.min(...p), to: Math.max(...p) }); } });
     if (a.drag) { G.alpha(0.35); G.fill(Math.min(...a.drag), wy, Math.abs(a.drag[1] - a.drag[0]), wh, 'amber'); G.alpha(1); }

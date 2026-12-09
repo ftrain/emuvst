@@ -113,6 +113,10 @@ const axisDrivers = (pt, k) => {
 };
 V.morph = { MODES: MORPH_MODES, AXES, mode: morphMode, envOf: morphEnvOf, axisFor: morphAxisFor, drivers: axisDrivers, axisName: axisNameOf, dims: dimsOfOp };
 
+// needs (the walk's way in): an operator whose MORPH is ENV, else a TABLE operator's MORPH set to ENV, else a TABLE operator
+const morphEnvNeeds = c => { const ops = (c.tr && c.tr.patch && c.tr.patch.ops) || [];
+  if (ops.some(o => morphMode(o) === 1)) return null; const k = ops.findIndex(o => o && o.type === 'TABLE');
+  return k >= 0 ? ['op.morphMode', { k, value: 1 }] : ['op.kind', { k: 0, type: 'TABLE' }]; };
 C.defs('sound', [
   { id: 'sound.name', args: {}, label: 'SOUND NAME', noIcon: 'text', tip: 'Sound name', value: { path: c => PP(c).concat('name') }, gen: (c, r) => ({ value: 'SOUND ' + rnd(r, 99) }) },
   { id: 'menu.soundPreset', args: { open: 'fn?' }, label: 'PRESETS', short: 'PRESET', icon: 'star', tip: c => c.drum ? 'Load a drum kit' : 'Load a preset sound', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
@@ -167,10 +171,10 @@ C.defs('sound', [
       else if (v === 2) { m.on = 1; m.mode = 'AUTO'; }
       else { const e = morphEnvOf(op); Object.assign(m, { on: 1, mode: 'ENV', env: e.env, depth: e.depth, axis: op.morph && op.morph.axis ? op.morph.axis : morphAxisFor(op) }); U.tableFace[a.k] = 1; }
       return [O.set(PP(c).concat('ops', a.k, 'morph'), m)]; } },
-  { id: 'op.morphDepth', args: { k: 'int', value: 'int' }, label: 'MORPH DEPTH', short: 'DEPTH', noIcon: 'a field', when: (c, a) => morphMode(opOf(c, a.k)) === 1,
+  { id: 'op.morphDepth', needs: morphEnvNeeds, args: { k: 'int', value: 'int' }, label: 'MORPH DEPTH', short: 'DEPTH', noIcon: 'a field', when: (c, a) => morphMode(opOf(c, a.k)) === 1,
     tip: 'How far the envelope moves the table at its peak. Below 0 it moves back', value: { path: (c, a) => PP(c).concat('ops', a.k, 'morph', 'depth'), min: () => -100, max: () => 100, def: () => 100 },
     gen: (c, r) => ({ k: rnd(r, 4), value: rnd(r, 201) - 100 }) },
-  { id: 'op.morphAxis', args: { k: 'int', value: 'int' }, label: 'MORPH AXIS', short: 'AXIS', noIcon: 'a choice', when: (c, a) => morphMode(opOf(c, a.k)) === 1 && a.value >= 0 && a.value < 3,
+  { id: 'op.morphAxis', needs: morphEnvNeeds, args: { k: 'int', value: 'int' }, label: 'MORPH AXIS', short: 'AXIS', noIcon: 'a choice', when: (c, a) => morphMode(opOf(c, a.k)) === 1 && a.value >= 0 && a.value < 3,
     tip: 'Which way through the table the envelope moves', get: (c, a) => morphEnvOf(opOf(c, a.k)).axis, gen: (c, r) => ({ k: rnd(r, 4), value: rnd(r, 3) }),
     run: (c, a) => morphEnvOf(opOf(c, a.k)).axis === a.value ? [] : [O.set(PP(c).concat('ops', a.k, 'morph', 'axis'), AXES[a.value])] },
   { id: 'op.face', args: { k: 'int', v: 'int' }, label: 'THE CARD\'S FACE', noIcon: 'its label', short: (c, a) => a.v ? 'MORPH' : 'TONE', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', on: (c, a) => (U.tableFace[a.k] | 0) === (a.v ? 1 : 0),

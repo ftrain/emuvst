@@ -169,7 +169,7 @@ L.songFromPNG = async bytes => {
 // Generators write a pattern from nothing, rewriters change the notes there. Seeded so a bake repeats.
 const rng = seed => { let s = (seed * 9301 + 49297) >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
 L.localBake = (song, t, pi) => {
-  const tr = song.tracks[t], pat = tr.patterns[pi]; if (!pat) return null;
+  const tr = song && song.tracks[t], pat = tr && tr.patterns && tr.patterns[pi]; if (!pat) return null; // (asked for a track since taken away: nothing)
   let notes = pat.notes.map(n => Object.assign({}, n));
   const len = pat.len, drum = tr.mode === 3;
   for (const m of pat.mangles || tr.mangles || []) {

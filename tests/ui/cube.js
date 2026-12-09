@@ -1,6 +1,6 @@
 // RESAMPLE TO CUBE (docs/STELLATE88.md section 46), against the real engine (WebAssembly): a POLY track's sound made a
 // cube (32 notes rendered a slice at a time), the cube in song.cubes and among the table sets (8 x 4 x 8, its pictures
-// from the engine), its sound on a new track wired (KEY to X, VELOCITY to Y, the mod envelope to Z), one undo step;
+// from the engine), its sound on a new track wired (KEY to X, VELOCITY to Y, the operator's MORPH envelope through Z), one undo step;
 // an AUDIO take's selection made one too; the song file carries the cube; MEMORY counts it; the lints on TABLE and AUDIO.
 'use strict';
 module.exports = (H, assert) => {
@@ -32,7 +32,8 @@ module.exports = (H, assert) => {
     const nu = M.song.tracks[nt]; assert(nu && nu.mode === 0, 'its sound on a new track');
     const op = nu.patch.ops[0]; assert(op.type === 'TABLE' && op.table === cb.name, 'a TABLE operator on the cube');
     const routes = nu.patch.mod.filter(r => r.amt).map(r => [r.src, r.dst, r.amt]);
-    assert.deepStrictEqual(routes, [[6, 5, 29], [5, 21, 100], [1, 22, -100]], 'KEY to X, VELOCITY to Y, MOD ENV to Z');
+    assert.deepStrictEqual(routes, [[6, 5, 29], [5, 21, 100]], 'KEY to X, VELOCITY to Y');
+    const mo = op.morph; assert(mo && mo.on && mo.mode === 'ENV' && mo.axis === 'Z' && mo.depth === -100, 'the MORPH envelope walks Z: ' + json(mo));
     const take = M.takes.find(x => x.id === cb.media); assert(take && take.kind === 'CUBE' && take.bytes === 256 * 1024 * 2, 'the cube in the store: ' + json(take));
     // among the table sets, read-only, its shape and (once the engine answers) its pictures
     let set = D.tableSets(M.song).find(s => s.name === cb.name); assert(set && set.rom && set.cube && set.frames.length === 256, 'among the sets');

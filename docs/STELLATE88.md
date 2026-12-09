@@ -5714,8 +5714,9 @@ plays a drawn set. It is media (section 44.4): `MK_CUBES` in the tally, in RAM o
 (silent) when it does not fit; the song file carries it and puts it back under a new id.
 
 The cube's **sound**, wired as CUBE GRAND is: a TABLE operator on it at X 64, Y 0, Z 127; routes KEY → TABLE X 29,
-VELOCITY → TABLE Y 100, MOD ENV → TABLE Z −100 (the mod envelope: 0 ms attack, 4 s decay, so a note starts at the strike's
-frame and moves along TIME as it sounds); its level envelope held (2 ms, 3 s, 70, 300 ms). It goes on a new POLY track
+VELOCITY → TABLE Y 100; the operator's MORPH envelope (section 41, roadmap 14.8) on Z, depth −100 (0 ms attack, 4 s decay
+to 0, 300 ms release, so a note starts at the strike's frame and moves along TIME as it sounds); its level envelope held
+(2 ms, 3 s, 70, 300 ms). It goes on a new POLY track
 named for the cube, or, when every track is taken, onto the source track (an AUDIO take's cube then has no track: the
 status line says to choose it on a TABLE operator). The cube and its track are one undo step.
 

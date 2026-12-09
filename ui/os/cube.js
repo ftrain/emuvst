@@ -30,10 +30,12 @@ V.cubeName = (song, base) => {
 // the sound that plays a cube as the cards' presets do: KEY across X (29 over the point 64: the keys it was made at),
 // VELOCITY up Y, the mod envelope along Z (from the start's frame to the last as it decays), its own amp envelope held
 V.cubePatch = name => {
-  const p = M.patch({ name: name.slice(0, 24), algo: 11, filter: 0, menv: { a: 0, d: 4000, s: 0, r: 300 } });
-  Object.assign(p.ops[0], { type: 'TABLE', table: name, pos: 64, posY: 0, posZ: 127, vel: 75, level: 100, env: { a: 2, d: 3000, s: 70, r: 300 } });
+  const p = M.patch({ name: name.slice(0, 24), algo: 11, filter: 0 });
+  // (Z, TIME, walked by the operator's MORPH envelope from the strike at 0 to the end, as the ROM cards' cubes are: 14.8)
+  Object.assign(p.ops[0], { type: 'TABLE', table: name, pos: 64, posY: 0, posZ: 127, vel: 75, level: 100, env: { a: 2, d: 3000, s: 70, r: 300 },
+    morph: { on: 1, mode: 'ENV', from: 0, stages: [], loop: 0, env: { a: 0, d: 4000, s: 0, r: 300 }, depth: -100, axis: 'Z' } });
   for (let k = 1; k < p.ops.length; ++k) p.ops[k].type = 'OFF';
-  p.mod[0] = { src: 6, dst: 5, amt: 29 }; p.mod[1] = { src: 5, dst: 21, amt: 100 }; p.mod[2] = { src: 1, dst: 22, amt: -100 };
+  p.mod[0] = { src: 6, dst: 5, amt: 29 }; p.mod[1] = { src: 5, dst: 21, amt: 100 };
   return p;
 };
 // one undo step: the cube into the song, and its sound on a new track (or, with every track taken, on the source's)

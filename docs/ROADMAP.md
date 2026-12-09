@@ -388,7 +388,7 @@ New requests go here, at the end, in the order they came; the roadmap above come
      FFT autocorrelation). AUDIO's CUBE makes a take's selection one (X the note across, Y tilted softer, Z through
      it). The cube is media (`song.cubes`: `MK_CUBES`, 512 KB, on the card's disk when it is in), a table set the
      TABLE operators play by name, read-only on TABLE (its pictures from the engine), carried by the song file; its
-     sound goes on a new track wired as CUBE GRAND is (KEY to X 29, VELOCITY to Y, MOD ENV to Z), one undo step.
+     sound goes on a new track wired as CUBE GRAND is (KEY to X 29, VELOCITY to Y, the MORPH envelope through Z), one undo step.
      Tests: `s88audio` (Y brighter harder, Z darker later, the slices short), `tests/ui/cube.js`.
 10. **The singer as a cube** (Paul, 2026-12-07). A sung tone under the singer's consonants. (The ROM's VOWEL CUBE,
     4x2x2, is synthesised and no preset wires it to the singer; the singer's own source is a one-dimensional table of

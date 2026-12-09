@@ -39,7 +39,6 @@ function frames(r, p) {
   const b = LO.header(r, p), S = state(); if (!S) return;
   const { set, d, plays } = S, n = set.frames.length, rows = [], cube = TL().isCube(d);
   rows.push({ row: [{ pick: 'table.set', label: 'SET', w: '2fr' }, B('table.new', {}, '', 'plus', { w: 30 }), B('table.copy', {}, '', 'dup', { w: 30 }), B('table.newCube', { size: 2 }, 'CUBE', 'cube16')] });
-  rows.push({ row: [B('table.cube', {}, M.cubeJob && M.cubeJob.state === 1 ? 'RESAMPLING ' + (M.cubeJob.done | 0) + '/32' : 'RESAMPLE TO CUBE', 'cube16', { on: !!(M.cubeJob && M.cubeJob.state === 1) })] }); // (section 46)
   if (!set.rom) rows.push({ row: [{ draw: (x, y, w, h) => K.textField('lo.tb.name', x, y, w, h, { cmd: 'table.rename', get: () => set.user.name, set: v => C.exec('table.rename', { value: v }), max: 10, font: 'small', elide: true, tip: C.tipOf('table.rename'), title: 'THE SET\'S NAME' }), w: '2fr' }, B('table.delete', {}, 'DELETE', 'trash')] });
   rows.push(S.ok ? B('table.use', {}, plays ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS THIS' : 'PLAY ON OPERATOR ' + 'ABCD'[U.op], 'link', { on: plays, col: 'opTABLE', ink: 'ink' }) : { text: 'NO TABLE OPERATOR: SOUND MAKES ONE', col: 'g5' });
   rows.push({ head: n + ' FRAMES' + (cube ? ', A ' + d.join(' X ') + ' CUBE' : '') + (T.aim ? '. AIMING: TAP THE FRAMES' : '. TAP ONE') });
@@ -53,6 +52,7 @@ function frames(r, p) {
   if (!set.rom && !cube) rows.push({ row: [B('table.addFrame', {}, 'ADD', 'plus'), B('table.dupFrame', {}, 'DUP', 'dup'), B('table.delFrame', {}, 'DELETE', 'trash'), B('table.moveFrame', {}, 'LATER', 'right')] });
   rows.push({ head: 'FRAME ' + (T.frame + 1) });
   rows.push({ row: [B('table.drawFrame', { f: T.frame }, 'DRAW IT', 'pencil', { click: () => { C.exec('table.drawFrame', { f: T.frame }); C.exec('lo.view', { page: 'table', v: 'wave' }); } }), B('table.playFrom', { f: T.frame }, 'PLAY FROM', 'play'), B('table.morphTo', { f: T.frame }, 'MORPH TO', 'bullseye')] });
+  rows.push({ row: [B('table.cube', {}, M.cubeJob && M.cubeJob.state === 1 ? 'RESAMPLING ' + (M.cubeJob.done | 0) + '/32' : 'RESAMPLE TO CUBE', 'cube16', { on: !!(M.cubeJob && M.cubeJob.state === 1) })] }); // (section 46)
   rows.push(B('table.back', {}, 'BACK TO SOUND', 'left', { click: () => { C.exec('table.back'); } }));
   LO.form('lo.tb.fr', b, rows.map(wide));
 }
