@@ -323,7 +323,9 @@ Things already known to look at:
   glossary complete, and each tutorial played step by step to its end. The chapters' prose was drafted from the code
   and the spec and is Paul's to read; not yet: a picture of each page beside its chapter, LO-RES's HELP (parked).
 
-## 12. Open source, and the new stellate.app
+## 12. Open source, and the new stellate.app (deferred, Paul 2026-12-09)
+
+Paul: "Defer open source and plugins." Kept as written, after everything else that is not parked.
 
 - **Decided (Paul):** STELLATE 88 becomes a branch of the existing Stellate project on GitHub, and releases are tagged
   from now on (v0.x while it moves fast).
@@ -337,7 +339,7 @@ Things already known to look at:
   listed and downloadable from the About page.
 - Done: a fresh clone builds and tests from the README alone.
 
-## 13. A family of plugins, and a downloader
+## 13. A family of plugins, and a downloader (deferred, Paul 2026-12-09)
 
 - Split by the machine's own parts: **STELLATE 88** (the whole groovebox), **ISD-88** (one synth voice: the operators,
   mangles, the library), **DSP-88** (the effects chain as an effect), **MXA-88** (the channel strip and SMART MIX on a
