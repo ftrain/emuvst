@@ -2,6 +2,7 @@
 #include "Mangles.h"
 #include <algorithm>
 #include <cmath>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -104,7 +105,7 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
     }
     const float target = s.type == INS_OFF ? 0.f : clampf(s.mix, 0, 100) / 100;
     if (type == INS_OFF || (target == 0 && wet < 1e-4f)) { wet = 0; type = s.type; return; }
-    const float wk = float(1 - std::exp(-1 / (0.01 * sr)));
+    const float wk = float(1 - s88m::exp(-1 / (0.01 * sr)));
     if (type >= INS_HARMONIZER) { // the effects pack and the sends' programs (section 37)
         FxCtx c;
         if (ctx) c = *ctx;
@@ -119,7 +120,7 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
     if (type == INS_CHOPPER) {
         // process wet into the buffers, mixing with dry inside
         chopper(s, L, R, n, clk, seed);
-        wet += (target - wet) * (1 - std::pow(1 - wk, float(n)));
+        wet += (target - wet) * (1 - s88m::pow(1 - wk, float(n)));
         if (s.type == INS_OFF && wet < 1e-4f) type = INS_OFF;
         return;
     }
@@ -143,11 +144,11 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         static const double RATE[3] = { 1, 2, 0.5 };
         const double step = RATE[std::clamp(int(std::lround(p[0])), 0, 2)];
         float depth = clampf(p[1], 0, 100) / 100, smooth = clampf(p[2], 0, 100) / 100, swing = clampf(p[3], 0, 100) / 100 * 0.33f;
-        float att = float(1 - std::exp(-1 / ((0.0005 + smooth * 0.012) * sr))), rel = float(1 - std::exp(-1 / ((0.002 + smooth * 0.04) * sr)));
+        float att = float(1 - s88m::exp(-1 / ((0.0005 + smooth * 0.012) * sr))), rel = float(1 - s88m::exp(-1 / ((0.002 + smooth * 0.04) * sr)));
         for (int i = 0; i < n; ++i) {
             if (moving) {
                 depth = clampf(at(1, i), 0, 100) / 100; swing = clampf(at(3, i), 0, 100) / 100 * 0.33f;
-                if ((i & 15) == 0) { smooth = clampf(at(2, i), 0, 100) / 100; att = float(1 - std::exp(-1 / ((0.0005 + smooth * 0.012) * sr))); rel = float(1 - std::exp(-1 / ((0.002 + smooth * 0.04) * sr))); }
+                if ((i & 15) == 0) { smooth = clampf(at(2, i), 0, 100) / 100; att = float(1 - s88m::exp(-1 / ((0.0005 + smooth * 0.012) * sr))); rel = float(1 - s88m::exp(-1 / ((0.002 + smooth * 0.04) * sr))); }
             }
             const double pos = clk.pos16 + clk.inc16 * i;
             const double sp = pos / step;
@@ -169,17 +170,17 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
     case INS_FILTER: {
         const double beats = rateBeats(p[3]);
         syncPhase(beats);
-        double base = 40 * std::pow(2.0, clampf(p[0], 0, 100) / 100 * 8.6), depthOct = clampf(p[2], 0, 100) / 100 * 4;
+        double base = 40 * s88m::pow(2.0, clampf(p[0], 0, 100) / 100 * 8.6), depthOct = clampf(p[2], 0, 100) / 100 * 4;
         k = 2 - clampf(p[1], 0, 100) / 100 * 1.9;
         for (int i = 0; i < n; i += 16) {
             const int m = std::min(16, n - i);
             if (moving) { // (the coefficients every 16 samples, from the parameters there)
-                base = 40 * std::pow(2.0, clampf(at(0, i), 0, 100) / 100 * 8.6); depthOct = clampf(at(2, i), 0, 100) / 100 * 4;
+                base = 40 * s88m::pow(2.0, clampf(at(0, i), 0, 100) / 100 * 8.6); depthOct = clampf(at(2, i), 0, 100) / 100 * 4;
                 k = 2 - clampf(at(1, i), 0, 100) / 100 * 1.9;
             }
             const double ph = (clk.pos16 + clk.inc16 * i) / (beats * 4) + phOff;
-            const double hz = std::clamp(base * std::pow(2.0, depthOct * std::sin(2 * PI * ph)), 20.0, sr * 0.45);
-            const double g = std::tan(PI * hz / sr);
+            const double hz = std::clamp(base * s88m::pow(2.0, depthOct * s88m::sin(2 * PI * ph)), 20.0, sr * 0.45);
+            const double g = s88m::tan(PI * hz / sr);
             a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2;
             for (int j = i; j < i + m; ++j) {
                 wet += (target - wet) * wk;
@@ -216,14 +217,14 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         break;
     }
     case INS_CRUSHER: {
-        float steps = std::pow(2.f, 1 + (1 - clampf(p[0], 0, 100) / 100) * 14);
-        int every = 1 + int(std::pow(clampf(p[1], 0, 100) / 100, 2.f) * 31);
+        float steps = s88m::pow(2.f, 1 + (1 - clampf(p[0], 0, 100) / 100) * 14);
+        int every = 1 + int(s88m::pow(clampf(p[1], 0, 100) / 100, 2.f) * 31);
         float drive = 1 + clampf(p[2], 0, 100) / 100 * 6;
         if (!moving) tone.lowpass(1000 + clampf(p[3], 0, 100) / 100 * 17000, 0.7, sr);
         for (int i = 0; i < n; ++i) {
             if (moving) {
-                steps = std::pow(2.f, 1 + (1 - clampf(at(0, i), 0, 100) / 100) * 14);
-                every = 1 + int(std::pow(clampf(at(1, i), 0, 100) / 100, 2.f) * 31);
+                steps = s88m::pow(2.f, 1 + (1 - clampf(at(0, i), 0, 100) / 100) * 14);
+                every = 1 + int(s88m::pow(clampf(at(1, i), 0, 100) / 100, 2.f) * 31);
                 drive = 1 + clampf(at(2, i), 0, 100) / 100 * 6;
                 if ((i & 15) == 0) tone.lowpass(1000 + clampf(at(3, i), 0, 100) / 100 * 17000, 0.7, sr);
             }
@@ -247,11 +248,11 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
             if (moving) { depth = clampf(at(1, i), 0, 100) / 100; shape = clampf(at(2, i), 0, 100) / 100; off = clampf(at(3, i), 0, 100) / 100; }
             wet += (target - wet) * wk;
             const double ph = (clk.pos16 + clk.inc16 * i) / (beats * 4) + off + phOff;
-            const float sn = float(std::sin(2 * PI * ph));
+            const float sn = float(s88m::sin(2 * PI * ph));
             const float sq = clampf(sn * 6, -1, 1);
             const float pan = (sn + (sq - sn) * shape) * depth * wet; // -1..1
             const float a = (pan + 1) * float(PI) / 4;
-            const float gl = std::cos(a) * 1.4142f, gr = std::sin(a) * 1.4142f;
+            const float gl = s88m::cos(a) * 1.4142f, gr = s88m::sin(a) * 1.4142f;
             L[i] *= gl;
             R[i] *= gr;
         }
@@ -264,25 +265,25 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         // slot's MIX is the dry/wet: parallel ("New York") compression. Parameters glide across the block when they
         // move: the curve every sample, the times every 16.
         float thr = dyn::thresholdDb(p[0]), rat = dyn::ratio(p[1]);
-        double atk = std::exp(-1 / (dyn::attackMs(p[2]) * 0.001 * sr)), rel = std::exp(-1 / (dyn::releaseMs(p[3]) * 0.001 * sr));
+        double atk = s88m::exp(-1 / (dyn::attackMs(p[2]) * 0.001 * sr)), rel = s88m::exp(-1 / (dyn::releaseMs(p[3]) * 0.001 * sr));
         // (keyed by another part, section 35, it ducks: no makeup, the part as it was between the key's hits)
         const bool duck = key != nullptr && s.key >= 0;
         float mk = duck ? 0.f : dyn::makeupDb(thr, rat);
-        const double msK = 1 - std::exp(-1 / (0.005 * sr));
+        const double msK = 1 - s88m::exp(-1 / (0.005 * sr));
         for (int i = 0; i < n; ++i) {
             if (moving) { // the curve every sample (its makeup is heard at once); the times every 16
                 thr = dyn::thresholdDb(at(0, i)); rat = dyn::ratio(at(1, i)); mk = duck ? 0.f : dyn::makeupDb(thr, rat);
-                if ((i & 15) == 0) { atk = std::exp(-1 / (dyn::attackMs(at(2, i)) * 0.001 * sr)); rel = std::exp(-1 / (dyn::releaseMs(at(3, i)) * 0.001 * sr)); }
+                if ((i & 15) == 0) { atk = s88m::exp(-1 / (dyn::attackMs(at(2, i)) * 0.001 * sr)); rel = s88m::exp(-1 / (dyn::releaseMs(at(3, i)) * 0.001 * sr)); }
             }
             // the detector hears the track, or its key (section 35: another track, a pad, the track high-passed)
             const float kx = key != nullptr ? keyAt(i) : 0.f;
             const float x = key != nullptr ? std::fabs(kx) : std::max(std::fabs(L[i]), std::fabs(R[i]));
             cPk = x > cPk ? x : float(cPk * rel + x * (1 - rel));
             cMs += float(((key != nullptr ? kx * kx : (L[i] * L[i] + R[i] * R[i]) * 0.5f) - cMs) * msK);
-            const float lv = 0.5f * (20 * std::log10(cPk + 1e-9f)) + 0.5f * (10 * std::log10(cMs + 1e-12f));
+            const float lv = 0.5f * (20 * s88m::log10(cPk + 1e-9f)) + 0.5f * (10 * s88m::log10(cMs + 1e-12f));
             const float want = dyn::compGainDb(lv, thr, rat);
             cGr = want < cGr ? float(want + (cGr - want) * atk) : float(want + (cGr - want) * rel);
-            const float g = std::pow(10.f, (cGr + mk) / 20);
+            const float g = s88m::pow(10.f, (cGr + mk) / 20);
             wet += (target - wet) * wk;
             L[i] += (L[i] * g - L[i]) * wet;
             R[i] += (R[i] * g - R[i]) * wet;
@@ -296,18 +297,18 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         // threshold, closed 3 dB under it after a 15 ms hold; the gain glides open over the attack and closed over the
         // release, down to the RANGE (80 dB: shut; less: an expander's dip). Keyed, it is the gated snare and the
         // ducking trick's other half: a pad that opens only when the kick plays.
-        float thr = dyn::gateThresholdDb(p[0]), floorG = std::pow(10.f, -dyn::gateRangeDb(p[1]) / 20);
-        float atk = float(1 - std::exp(-1 / (dyn::gateAttackMs(p[2]) * 0.001 * sr))), rel = float(1 - std::exp(-1 / (dyn::gateReleaseMs(p[3]) * 0.001 * sr)));
-        const float pkRel = float(std::exp(-1 / (0.010 * sr)));
+        float thr = dyn::gateThresholdDb(p[0]), floorG = s88m::pow(10.f, -dyn::gateRangeDb(p[1]) / 20);
+        float atk = float(1 - s88m::exp(-1 / (dyn::gateAttackMs(p[2]) * 0.001 * sr))), rel = float(1 - s88m::exp(-1 / (dyn::gateReleaseMs(p[3]) * 0.001 * sr)));
+        const float pkRel = float(s88m::exp(-1 / (0.010 * sr)));
         const int holdLen = int(dyn::GATE_HOLD_MS * 0.001 * sr);
         for (int i = 0; i < n; ++i) {
             if (moving && (i & 15) == 0) {
-                thr = dyn::gateThresholdDb(at(0, i)); floorG = std::pow(10.f, -dyn::gateRangeDb(at(1, i)) / 20);
-                atk = float(1 - std::exp(-1 / (dyn::gateAttackMs(at(2, i)) * 0.001 * sr))); rel = float(1 - std::exp(-1 / (dyn::gateReleaseMs(at(3, i)) * 0.001 * sr)));
+                thr = dyn::gateThresholdDb(at(0, i)); floorG = s88m::pow(10.f, -dyn::gateRangeDb(at(1, i)) / 20);
+                atk = float(1 - s88m::exp(-1 / (dyn::gateAttackMs(at(2, i)) * 0.001 * sr))); rel = float(1 - s88m::exp(-1 / (dyn::gateReleaseMs(at(3, i)) * 0.001 * sr)));
             }
             const float x = key != nullptr ? std::fabs(keyAt(i)) : std::max(std::fabs(L[i]), std::fabs(R[i]));
             gPk = x > gPk ? x : gPk * pkRel;
-            const float lv = 20 * std::log10(gPk + 1e-9f);
+            const float lv = 20 * s88m::log10(gPk + 1e-9f);
             if (lv > thr) { gOpen = true; gHold = holdLen; }
             else if (lv < thr - dyn::GATE_HYST_DB) { if (gHold > 0) --gHold; else gOpen = false; }
             const float tg = gOpen ? 1.f : floorG;
@@ -326,7 +327,7 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         // a fast and a slow release (how much it is dying away: the sustain). ATTACK and SUSTAIN (50: none) scale those
         // into a gain, at most 18 dB either way; SPEED scales the times (x 0.5 .. 2); OUTPUT -12 .. +12 dB.
         float aAmt = dyn::transientAmount(p[0]), sAmt = dyn::transientAmount(p[1]), spd = dyn::transientSpeed(p[2]), out = dyn::outputDb(p[3]);
-        auto coef = [&](float ms) { return float(std::exp(-1 / (double(ms) * spd * 0.001 * sr))); };
+        auto coef = [&](float ms) { return float(s88m::exp(-1 / (double(ms) * spd * 0.001 * sr))); };
         float kFastA = coef(1), kSlowA = coef(25), kRelA = coef(60), kRelFast = coef(15), kRelSlow = coef(250);
         for (int i = 0; i < n; ++i) {
             if (moving && (i & 15) == 0) {
@@ -340,9 +341,9 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
             follow(tA2, kSlowA, kRelA);
             follow(tR1, kFastA, kRelFast);
             follow(tR2, kFastA, kRelSlow);
-            const float attackDb = 20 * std::log10((tA1 + 1e-6f) / (tA2 + 1e-6f)), sustainDb = 20 * std::log10((tR2 + 1e-6f) / (tR1 + 1e-6f));
+            const float attackDb = 20 * s88m::log10((tA1 + 1e-6f) / (tA2 + 1e-6f)), sustainDb = 20 * s88m::log10((tR2 + 1e-6f) / (tR1 + 1e-6f));
             const float gDb = clampf(aAmt * std::max(0.f, attackDb) + sAmt * std::max(0.f, sustainDb), -18, 18) + out;
-            const float g = std::pow(10.f, gDb / 20);
+            const float g = s88m::pow(10.f, gDb / 20);
             wet += (target - wet) * wk;
             L[i] += (L[i] * g - L[i]) * wet;
             R[i] += (R[i] * g - R[i]) * wet;
@@ -358,8 +359,8 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         // band between; the volume. SUSTAIN is the gain (each stage 2 .. 60 times), LEVEL the output. An expander at the
         // input (1:3 under -70 dBFS) keeps the fuzz from raising the converter's floor into a hiss between notes.
         if (fzLast[2] < 0) { fzLast[2] = 1; fzHp1.highpass(70, 0.6, sr); fzLp1.lowpass(5600, 0.6, sr); fzHp2.highpass(110, 0.6, sr); fzLp2.lowpass(4200, 0.6, sr); fzMid.lowpass(2500, 0.6, sr); }
-        const float envUp = float(1 - std::exp(-1 / (0.001 * sr))), envDn = float(1 - std::exp(-1 / (0.08 * sr)));
-        const float kLo = float(1 - std::exp(-2 * PI * 720 / sr)), kHi = float(1 - std::exp(-2 * PI * 1800 / sr)), thr = 3.1623e-4f; // (-70 dBFS)
+        const float envUp = float(1 - s88m::exp(-1 / (0.001 * sr))), envDn = float(1 - s88m::exp(-1 / (0.08 * sr)));
+        const float kLo = float(1 - s88m::exp(-2 * PI * 720 / sr)), kHi = float(1 - s88m::exp(-2 * PI * 1800 / sr)), thr = 3.1623e-4f; // (-70 dBFS)
         for (int i = 0; i < n; ++i) {
             const float sus = clampf(moving ? at(0, i) : p[0], 0, 100) / 100, tn = clampf(moving ? at(1, i) : p[1], 0, 100) / 100;
             const float mids = clampf(moving ? at(2, i) : p[2], 0, 100) / 100, lev = clampf(moving ? at(3, i) : p[3], 0, 100) / 100;
@@ -401,7 +402,7 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
                 if (tn != tonePrev) { dblLp.lowpass(2500 + tn * 15000, 0.6, sr); tonePrev = tn; }
                 // (the original as a stereo panner moves a stereo pair: the right folded into the left as it goes)
                 const float xo = (1 - spread) * float(PI) / 2, ad = (1 + spread) * float(PI) / 4;
-                oc = std::cos(xo); os = std::sin(xo); dc = 1.41421f * std::cos(ad); ds = 1.41421f * std::sin(ad);
+                oc = s88m::cos(xo); os = s88m::sin(xo); dc = 1.41421f * s88m::cos(ad); ds = 1.41421f * s88m::sin(ad);
             }
             const double want = (0.010 + tm * 0.035) * sr;
             if (dblNow < 0) dblNow = want;
@@ -411,7 +412,7 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
             if (--dblDriftT <= 0) { dblRs = dblRs * 1664525u + 1013904223u; dblDriftT = sr * 0.25; }
             dblDrift += ((float(dblRs >> 8) / float(1 << 24)) * 2 - 1 - dblDrift) * 1.5e-5;
             // a wow of depth D samples at f Hz bends the pitch by 2 pi f D / sr: at DEPTH 100 about 15 cents
-            const double wander = dp * sr * (0.0018 * std::sin(2 * PI * dblPh[0]) + 0.0005 * std::sin(2 * PI * dblPh[1]) + 0.004 * dblDrift);
+            const double wander = dp * sr * (0.0018 * s88m::sin(2 * PI * dblPh[0]) + 0.0005 * s88m::sin(2 * PI * dblPh[1]) + 0.004 * dblDrift);
             dbl.push((L[i] + R[i]) * 0.5f);
             const float x = dblLp.run(dbl.tap(dblNow + dp * sr * 0.0025 + wander), 0);
             // the original pans to -spread, the double to +spread (at 0 both in the middle), each at 0.72
@@ -497,7 +498,7 @@ void InsertProc::chopper(const InsertSlot& s, float* L, float* R, int n, const C
     const double sliceSamples = sl16 / std::max(1e-9, clk.inc16);
     const size_t N = ring[0].size();
     const int FADE = int(std::max(32.0, sr * 0.003));
-    const float wk = float(1 - std::exp(-1 / (0.01 * sr)));
+    const float wk = float(1 - s88m::exp(-1 / (0.01 * sr)));
     const float target = s.type == INS_OFF ? 0.f : clampf(s.mix, 0, 100) / 100;
     for (int i = 0; i < n; ++i) {
         ring[0][w] = toRing(L[i]);
@@ -545,7 +546,7 @@ void InsertProc::chopper(const InsertSlot& s, float* L, float* R, int n, const C
 
 void TrackStrip::width(float* L, float* R, float width, int n, double sr) {
     const float target = clampf(width, 0, 200) / 100;
-    const float k = float(1 - std::exp(-1 / (0.01 * sr))), hk = float(1 - std::exp(-2 * PI * 150 / sr));
+    const float k = float(1 - s88m::exp(-1 / (0.01 * sr))), hk = float(1 - s88m::exp(-2 * PI * 150 / sr));
     for (int i = 0; i < n; ++i) {
         wNow += (target - wNow) * k;
         const float m = (L[i] + R[i]) * 0.5f, sd = (L[i] - R[i]) * 0.5f;
@@ -563,7 +564,7 @@ void TrackStrip::process(const float* L, const float* R, float level, float pan,
                          float* mainL, float* mainR, float* const* sendL, float* const* sendR, float* outL, float* outR, int n, double sr, int pre) {
     const float p = clampf(pan / 100, -1, 1), lv = muted ? 0.f : clampf(level, 0, 200) / 100;
     const float tl = lv * std::min(1.f, 1 - p), tr = lv * std::min(1.f, 1 + p);
-    const float k = float(1 - std::exp(-1 / (0.004 * sr)));
+    const float k = float(1 - s88m::exp(-1 / (0.004 * sr)));
     if (gl < 0) { gl = tl0 = tl; gr = tr0 = tr; gm = muted ? 0.f : 1.f; for (int s = 0; s < numFx; ++s) gs[s] = ts0[s] = sends[s]; }
     if (pre & ((1 << numFx) - 1)) { // (section 35) a pre-fader send: the strip's input, cut only by the mute
         const float tm = muted ? 0.f : 1.f;

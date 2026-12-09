@@ -4,6 +4,7 @@
 #include <complex>
 #include <cstring>
 #include <mutex>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -20,7 +21,7 @@ void fft(std::vector<std::complex<double>>& a, bool inverse) { // radix 2, in pl
     }
     for (size_t len = 2; len <= n; len <<= 1) {
         const double ang = 2 * PI_ / double(len) * (inverse ? 1 : -1);
-        const std::complex<double> wl(std::cos(ang), std::sin(ang));
+        const std::complex<double> wl(s88m::cos(ang), s88m::sin(ang));
         for (size_t i = 0; i < n; i += len) {
             std::complex<double> w(1);
             for (size_t j = 0; j < len / 2; ++j) {
@@ -43,7 +44,7 @@ struct Raw {
             double peak = 0, v[256];
             for (int i = 0; i < 256; ++i) {
                 double s = 0;
-                for (int h = 1, c = 0; c < n && h < 128; h += odd ? 2 : 1, ++c) s += std::sin(2 * PI_ * h * i / 256) / h;
+                for (int h = 1, c = 0; c < n && h < 128; h += odd ? 2 : 1, ++c) s += s88m::sin(2 * PI_ * h * i / 256) / h;
                 v[i] = s;
                 peak = std::max(peak, std::fabs(s));
             }
@@ -53,8 +54,8 @@ struct Raw {
             double v[256], pk = 0;
             for (int i = 0; i < 256; ++i) {
                 const double w = 2 * PI_ * i / 256;
-                const double sq = std::sin(w * k);
-                v[i] = std::sin(w + std::sin(w * (1 + k * 0.5)) * k * 0.35) * (1 - k * 0.04) + (k > 4 ? 0.2 * (sq > 0 ? 1 : sq < 0 ? -1 : 0) : 0);
+                const double sq = s88m::sin(w * k);
+                v[i] = s88m::sin(w + s88m::sin(w * (1 + k * 0.5)) * k * 0.35) * (1 - k * 0.04) + (k > 4 ? 0.2 * (sq > 0 ? 1 : sq < 0 ? -1 : 0) : 0);
                 pk = std::max(pk, std::fabs(v[i]));
             }
             for (int i = 0; i < 256; ++i) t[16 + k][i] = float(v[i] / pk);

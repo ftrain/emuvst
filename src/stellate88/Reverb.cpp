@@ -2,6 +2,7 @@
 #include "Reverb.h"
 #include <algorithm>
 #include <cmath>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -42,10 +43,10 @@ void Reverb::prepare(double rate) {
     shimR.init(size_t(sr * 0.2));
     shimLp.lowpass(7000, 0.7, sr);
     for (int k = 0; k < N; ++k) {
-        rotC[k] = float(std::cos(2 * PI * LFO_HZ[k] / sr));
-        rotS[k] = float(std::sin(2 * PI * LFO_HZ[k] / sr));
+        rotC[k] = float(s88m::cos(2 * PI * LFO_HZ[k] / sr));
+        rotS[k] = float(s88m::sin(2 * PI * LFO_HZ[k] / sr));
     }
-    inHpK = float(1 - std::exp(-2 * PI * 25 / sr));
+    inHpK = float(1 - s88m::exp(-2 * PI * 25 / sr));
     shimHp.highpass(350, 0.7, sr);
     reset();
 }
@@ -62,7 +63,7 @@ void Reverb::reset() {
     shimLp.reset();
     shimPhR = 0.25; // (the right's grains between the left's)
     shimFbR = 0;
-    for (int k = 0; k < N; ++k) { lpz[k] = 0; lfoC[k] = float(std::cos(k * 0.77)); lfoS[k] = float(std::sin(k * 0.77)); }
+    for (int k = 0; k < N; ++k) { lpz[k] = 0; lfoC[k] = float(s88m::cos(k * 0.77)); lfoS[k] = float(s88m::sin(k * 0.77)); }
     inHp[0] = inHp[1] = 0;
     shimFb = 0;
     shimPh = 0;
@@ -115,14 +116,14 @@ void Reverb::set(int t, const float* p, int r) {
         len[k] = std::min(LINE_MS[k] * size * 0.001 * sr, double(line[k].buf.size()) - modDepth * 2 - 8);
         lapLen[k] = std::min(LAP_MS[k] * size * 0.001 * sr, double(lap[k].buf.size()) - 4);
         const double loop = len[k] + lapLen[k]; // the whole loop, its allpass included
-        const double gd = std::pow(10.0, -3 * loop / (rt60 * sr)), gh = std::pow(10.0, -3 * loop / (rt60 * std::max(0.08, hf) * sr));
+        const double gd = s88m::pow(10.0, -3 * loop / (rt60 * sr)), gh = s88m::pow(10.0, -3 * loop / (rt60 * std::max(0.08, hf) * sr));
         gDc[k] = float(gd);
         pole[k] = float((gd - gh) / (gd + gh));
     }
     for (int c = 0; c < 2; ++c) for (int k = 0; k < 4; ++k) difLen[c][k] = DIF_MS[c][k] * difScale * 0.001 * sr;
     for (int k = 0; k < 8; ++k) { // ROOM's walls: taps from 3 ms to 40 ms (scaled by the size), falling off
         erTap[k] = (3 + k * k * 0.55 + k * 1.7) * 0.001 * sr * (0.6 + size);
-        erGain[k] = std::pow(0.82, k) * (k & 1 ? -0.55 : 0.6);
+        erGain[k] = s88m::pow(0.82, k) * (k & 1 ? -0.55 : 0.6);
     }
 }
 
@@ -153,8 +154,8 @@ void Reverb::process(const float* inL, const float* inR, float* outL, float* out
             for (int h = 0; h < 2; ++h) {
                 double ph = shimPh + h * 0.5, pr = shimPhR + h * 0.5;
                 ph -= std::floor(ph); pr -= std::floor(pr);
-                o += shim.tap((1 - ph) * W + 2) * std::sin(PI * ph);
-                orr += shimR.tap((1 - pr) * WR + 2) * std::sin(PI * pr);
+                o += shim.tap((1 - ph) * W + 2) * s88m::sin(PI * ph);
+                orr += shimR.tap((1 - pr) * WR + 2) * s88m::sin(PI * pr);
             }
             x[0] += padeTanh(float(o * shimAmt) * 1.5f) * (1 / 1.5f); // a soft limit: the loop cannot run away
             x[1] += padeTanh(float(orr * shimAmt) * 1.5f) * (1 / 1.5f);
@@ -167,7 +168,7 @@ void Reverb::process(const float* inL, const float* inR, float* outL, float* out
             for (int h = 0; h < 2; ++h) {
                 double ph = shimPh + h * 0.5;
                 ph -= std::floor(ph);
-                o += shim.tap((1 - ph) * W + 2) * std::sin(PI * ph);
+                o += shim.tap((1 - ph) * W + 2) * s88m::sin(PI * ph);
             }
             x[0] += float(o * shimAmt);
             x[1] += float(o * shimAmt);
@@ -240,7 +241,7 @@ void Reverse::prepare(double rate) {
     for (auto& d : line) d.init(size_t(sr * 1.1));
     for (auto& c : dif) for (auto& d : c) d.init(size_t(sr * 0.03));
     for (auto& c : post) for (auto& d : c) d.init(size_t(sr * 0.01));
-    hpK = float(1 - std::exp(-2 * PI * 120 / sr));
+    hpK = float(1 - s88m::exp(-2 * PI * 120 / sr));
     for (int c = 0; c < 2; ++c) {
         for (int k = 0; k < 4; ++k) difLen[c][k] = DIF_MS[c][k] * 0.45 * 0.001 * sr; // (a short smear: the burst stops at the gate)
         postLen[c][0] = (c ? 2.13 : 1.71) * 0.001 * sr;
@@ -259,7 +260,7 @@ void Reverse::reset() {
 void Reverse::set(const float* p) {
     const double T = (0.15 + p[0] * 0.85) * sr; // the gate
     difG = 0.4f + p[1] * 0.3f;
-    lpK = float(1 - std::exp(-2 * PI * (16000 - p[2] * 13500) / sr));
+    lpK = float(1 - s88m::exp(-2 * PI * (16000 - p[2] * 13500) / sr));
     width = 0.4f + p[3] * 0.6f;
     // the taps: spread over the gate (each side its own, fixed, scatter), each louder than the one before; the sum's
     // energy held, so a long gate is no louder than a short one
@@ -268,7 +269,7 @@ void Reverse::set(const float* p) {
         for (int k = 0; k < TAPS; ++k) {
             const double jit = double((uint32_t(k * 2654435761u + c * 40503u) >> 8) % 1000) / 1000 - 0.5; // -0.5..0.5, fixed
             tap[c][k] = size_t(std::clamp(std::lround(T * (k + 0.5 + 0.7 * jit) / TAPS), 2L, long(line[c].buf.size()) - 4));
-            const double g = std::pow((k + 1.0) / TAPS, 2.2) * (k & 1 ? -1 : 1);
+            const double g = s88m::pow((k + 1.0) / TAPS, 2.2) * (k & 1 ? -1 : 1);
             gain[c][k] = float(g);
             energy += g * g;
         }
@@ -392,8 +393,8 @@ void Echo::process(const float* inL, const float* inR, float* outL, float* outR,
             dl[1].push(l * fb);
             const float s = p[3];
             const float xl = (-s + 1) * float(PI) / 4, xr = (s + 1) * float(PI) / 4; // equal-power pans of the two taps
-            outL[i] = l * std::cos(xl) + r * std::cos(xr);
-            outR[i] = l * std::sin(xl) + r * std::sin(xr);
+            outL[i] = l * s88m::cos(xl) + r * s88m::cos(xr);
+            outR[i] = l * s88m::sin(xl) + r * s88m::sin(xr);
         } else {
             const float yl = tape(dl[0].tap(d), 0), yr = tape(dl[1].tap(type == FX_TAPE ? d * 1.003 : d), 1);
             if (type == FX_TAPE) { // the record head saturates too

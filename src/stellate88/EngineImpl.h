@@ -10,6 +10,7 @@
 #include "VoiceCard.h"
 #include <cmath>
 #include <limits>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -20,7 +21,7 @@ constexpr int pluckLen = 4096;     // the longest string (12 Hz at 48 kHz)
 
 struct SineTable {
     float t[4097];
-    SineTable() { for (int i = 0; i <= 4096; ++i) t[i] = float(std::sin(2 * PI * i / 4096)); }
+    SineTable() { for (int i = 0; i <= 4096; ++i) t[i] = float(s88m::sin(2 * PI * i / 4096)); }
 };
 extern const SineTable sineTable;
 inline float fsin(double p) { // p in cycles
@@ -44,8 +45,8 @@ inline int imod(long a, int b) { const long r = a % b; return int(r < 0 ? r + b 
 // last argument and result, and works it out again only when the argument changes (the same value, bit for bit)
 struct Memo {
     double x = std::numeric_limits<double>::quiet_NaN(), y = 0;
-    double pow2(double a) { if (a != x) { x = a; y = std::pow(2.0, a); } return y; }
-    double exp(double a) { if (a != x) { x = a; y = std::exp(a); } return y; }
+    double pow2(double a) { if (a != x) { x = a; y = s88m::pow(2.0, a); } return y; }
+    double exp(double a) { if (a != x) { x = a; y = s88m::exp(a); } return y; }
 };
 
 struct PluckState {

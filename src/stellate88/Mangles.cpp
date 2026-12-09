@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -628,11 +629,11 @@ void rewrite(const MangleDef& m, int si, const MangleCtx& c, NoteList& io, NoteL
         }
         return;
     case MG_VELOCITY: {
-        const float ex = std::pow(2.f, -m.p[0] / 50);
+        const float ex = s88m::pow(2.f, -m.p[0] / 50);
         const int every = int(m.p[1]);
         for (int i = 0; i < io.n; ++i) {
             MNote& x = io.e[i];
-            float v = 127 * std::pow(float(x.v) / 127, ex);
+            float v = 127 * s88m::pow(float(x.v) / 127, ex);
             const int st = int(std::lround(x.t));
             if (every > 0 && !c.live && std::fabs(x.t - float(st)) < 0.1f && st % every == 0) { v += m.p[2]; x.flags |= MNote::A; }
             if (m.p[3] > 0) v *= 1 + (dice(noteKey(x), 6) * 2 - 1) * m.p[3] / 100 * 0.5f;
@@ -669,7 +670,7 @@ void rewrite(const MangleDef& m, int si, const MangleCtx& c, NoteList& io, NoteL
                 MNote y = x;
                 y.t = x.t + gap * float(k);
                 y.len = k + 1 < count ? gap * 0.9f : (x.len < 0 ? -1.f : std::max(gap * 0.9f, x.len - gap * float(k)));
-                y.v = clampVel(float(x.v) * std::pow(1 - m.p[2] / 100, float(count - 1 - k) * 0.5f));
+                y.v = clampVel(float(x.v) * s88m::pow(1 - m.p[2] / 100, float(count - 1 - k) * 0.5f));
                 if (k) y.flags &= uint8_t(~MNote::G);
                 tmp.add(y);
             }
@@ -686,7 +687,7 @@ void rewrite(const MangleDef& m, int si, const MangleCtx& c, NoteList& io, NoteL
                 MNote y = x;
                 y.t = x.t + gap * float(k);
                 y.len = x.len < 0 ? gap * 0.8f : std::min(x.len, gap * 0.9f);
-                y.v = clampVel(float(x.v) * std::pow(1 - m.p[2] / 100, float(k)));
+                y.v = clampVel(float(x.v) * s88m::pow(1 - m.p[2] / 100, float(k)));
                 if (!dr) y.n = int16_t(clampNote(x.n + int(m.p[3]) * k));
                 y.flags &= uint8_t(~(MNote::G | MNote::A));
                 tmp.add(y);

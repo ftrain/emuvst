@@ -12,26 +12,27 @@
 #include <numeric>
 #include <cstdio>
 #include <string>
+#include "Maths.h"
 
 namespace s88 {
 namespace smart {
 
 const char* const BAND_NAMES[NB] = { "31", "63", "125", "250", "500", "1K", "2K", "4K", "8K" };
-int bandOf(double hz) { return std::clamp(int(std::floor(std::log2(std::max(1.0, hz) / BAND0))), 0, NB - 1); }
+int bandOf(double hz) { return std::clamp(int(std::floor(s88m::log2(std::max(1.0, hz) / BAND0))), 0, NB - 1); }
 double erbsIn(int b) {
-    auto rate = [](double f) { return 21.4 * std::log10(1 + 0.00437 * f); };
+    auto rate = [](double f) { return 21.4 * s88m::log10(1 + 0.00437 * f); };
     return rate(bandLo(b) * 2) - rate(bandLo(b));
 }
 
 namespace {
 const EqCalib* eqOverride = nullptr;
-inline double db10(double p) { return p > 1e-30 ? 10 * std::log10(p) : -300; }
-inline double fromDb10(double d) { return std::pow(10.0, d / 10); }
+inline double db10(double p) { return p > 1e-30 ? 10 * s88m::log10(p) : -300; }
+inline double fromDb10(double d) { return s88m::pow(10.0, d / 10); }
 // BS.1770's K-weighting at 48 kHz as a power gain at f (SmartMix.cpp has the same)
 double kw2exact(double f) {
     const double w = 2 * PI * f / 48000;
     auto mag2 = [&](double b0, double b1, double b2, double a1, double a2) {
-        const double c1 = std::cos(w), s1 = std::sin(w), c2 = std::cos(2 * w), s2 = std::sin(2 * w);
+        const double c1 = s88m::cos(w), s1 = s88m::sin(w), c2 = s88m::cos(2 * w), s2 = s88m::sin(2 * w);
         const double nr = b0 + b1 * c1 + b2 * c2, ni = -(b1 * s1 + b2 * s2), dr = 1 + a1 * c1 + a2 * c2, di = -(a1 * s1 + a2 * s2);
         return (nr * nr + ni * ni) / (dr * dr + di * di);
     };
@@ -40,8 +41,8 @@ double kw2exact(double f) {
 }
 // (the same from a table a 48th of an octave apart, 10 Hz .. 24 kHz)
 double kw2(double f) {
-    static const std::vector<double> T = [] { std::vector<double> v; for (int i = 0; i <= 540; ++i) v.push_back(kw2exact(10 * std::pow(2.0, i / 48.0))); return v; }();
-    const double x = std::clamp(std::log2(std::max(10.0, f) / 10) * 48, 0.0, 539.999);
+    static const std::vector<double> T = [] { std::vector<double> v; for (int i = 0; i <= 540; ++i) v.push_back(kw2exact(10 * s88m::pow(2.0, i / 48.0))); return v; }();
+    const double x = std::clamp(s88m::log2(std::max(10.0, f) / 10) * 48, 0.0, 539.999);
     const int i = int(x);
     return T[size_t(i)] + (T[size_t(i) + 1] - T[size_t(i)]) * (x - i);
 }
@@ -78,7 +79,7 @@ struct Acc {
         const double g = p * filterPow(mode, fc, res, f), kg = g * kw2(f);
         // (a partial within a quarter tone of a band's edge shares itself with the next: detune, vibrato and the notes'
         // own edges smear it there)
-        const double x = std::log2(f / BAND0);
+        const double x = s88m::log2(f / BAND0);
         const int b = std::clamp(int(std::floor(x)), 0, NB - 1);
         const double fr = x - std::floor(x), w = 1.0 / 24;
         double lo = 0, hi = 0;
@@ -94,13 +95,13 @@ struct Acc {
     template <class F> void cont(F dens) { for (double f = 20; f < 20000; f *= 1.0594630943592953) add(f, dens(f) / 12); }
     double lowest() const { double lo = 0; for (const auto& p : parts) if (p.second >= top * 0.01 && (lo <= 0 || p.first < lo)) lo = p.first; return lo; }
 };
-inline double lognorm(double f, double centre, double sigmaOct) { const double z = std::log2(f / centre) / sigmaOct; return std::exp(-0.5 * z * z); }
+inline double lognorm(double f, double centre, double sigmaOct) { const double z = s88m::log2(f / centre) / sigmaOct; return s88m::exp(-0.5 * z * z); }
 
 // a 256-point single cycle's harmonics (power), 1..64
 void cycleHarmonics(const float* x, int n, double* out, int H) {
     for (int h = 1; h <= H; ++h) {
         double re = 0, im = 0;
-        for (int i = 0; i < n; ++i) { const double a = 2 * PI * h * i / n; re += x[i] * std::cos(a); im -= x[i] * std::sin(a); }
+        for (int i = 0; i < n; ++i) { const double a = 2 * PI * h * i / n; re += x[i] * s88m::cos(a); im -= x[i] * s88m::sin(a); }
         out[h - 1] = (re * re + im * im) / (double(n) * n);
     }
 }
@@ -137,7 +138,7 @@ double tract(double f, double scale) {
 }
 // the harmonic slope a sample's measured RMS frequency implies (power n^-a): rms(a) = f0 sqrt(sum n^(2-a) / sum n^-a)
 double slopeFor(double ratio, int H) {
-    auto rms = [&](double a) { double s0 = 0, s2 = 0; for (int n = 1; n <= H; ++n) { const double p = std::pow(double(n), -a); s0 += p; s2 += p * n * n; } return std::sqrt(s2 / s0); };
+    auto rms = [&](double a) { double s0 = 0, s2 = 0; for (int n = 1; n <= H; ++n) { const double p = s88m::pow(double(n), -a); s0 += p; s2 += p * n * n; } return std::sqrt(s2 / s0); };
     double lo = 0.2, hi = 10;
     if (rms(lo) <= ratio) return lo;
     for (int i = 0; i < 30; ++i) { const double m = (lo + hi) / 2; if (rms(m) > ratio) lo = m; else hi = m; }
@@ -156,17 +157,17 @@ void carrierShape(const Patch& P, int k, int note, const Bank& bank, double fc, 
     const Op& o = P.ops[size_t(k)];
     Acc a; a.mode = P.filter; a.fc = fc; a.res = std::clamp(double(P.res) / 100 * c.resQ, 0.0, 1.0);
     const double ratio = RATIOS[std::clamp(o.ratio, 0, 19)] / RATIOS[3];
-    const double f0 = o.fixed && o.type != OP_DRUM ? double(o.hz) : 440 * std::pow(2.0, (note - 69) / 12.0) * (o.type == OP_DRUM ? 1.0 : ratio);
+    const double f0 = o.fixed && o.type != OP_DRUM ? double(o.hz) : 440 * s88m::pow(2.0, (note - 69) / 12.0) * (o.type == OP_DRUM ? 1.0 : ratio);
     const double drv = std::clamp(double(P.drive) / 100, 0.0, 1.0) * c.drive; // (the voice's drive: its harmonics up)
     const int H = std::max(1, std::min(400, int(20000 / std::max(10.0, f0))));
     // the harmonics one by one up to the 32nd, then in groups a sixth of an octave wide (each the sum of its own)
     auto series = [&](auto pn) {
         for (int n = 1; n <= H;) {
-            if (n <= 32) { const double p = pn(n); if (p > 0) a.add(f0 * n, p * std::pow(double(n), drv)); ++n; continue; }
+            if (n <= 32) { const double p = pn(n); if (p > 0) a.add(f0 * n, p * s88m::pow(double(n), drv)); ++n; continue; }
             const int n2 = std::min(H + 1, std::max(n + 1, int(n * 1.1225)));
             const int m = (n + n2 - 1) / 2;
             const double p = (pn(n) + pn(m) + pn(n2 - 1)) / 3 * (n2 - n);
-            if (p > 0) a.add(f0 * std::sqrt(double(n) * (n2 - 1)), p * std::pow(double(m), drv));
+            if (p > 0) a.add(f0 * std::sqrt(double(n) * (n2 - 1)), p * s88m::pow(double(m), drv));
             n = n2;
         }
     };
@@ -174,10 +175,10 @@ void carrierShape(const Patch& P, int k, int note, const Bank& bank, double fc, 
     case OP_OSC:
         switch (o.wave) {
         case W_SINE: a.add(f0, 1); break;
-        case W_TRIANGLE: series([](int n) { return n % 2 ? std::pow(double(n), -4) : 0.0; }); break;
-        case W_PULSE: { const double d = std::clamp(double(o.pw) / 100, 0.02, 0.98); series([d](int n) { const double s = std::sin(PI * n * d); return s * s / (double(n) * n); }); break; }
+        case W_TRIANGLE: series([](int n) { return n % 2 ? s88m::pow(double(n), -4) : 0.0; }); break;
+        case W_PULSE: { const double d = std::clamp(double(o.pw) / 100, 0.02, 0.98); series([d](int n) { const double s = s88m::sin(PI * n * d); return s * s / (double(n) * n); }); break; }
         case W_NOISE: { // white through its own one-pole (pos darkens it)
-            const double nfc = std::exp(-std::clamp(double(o.pos), 0.0, 127.0) / 127 * 5) * 48000 / (2 * PI);
+            const double nfc = s88m::exp(-std::clamp(double(o.pos), 0.0, 127.0) / 127 * 5) * 48000 / (2 * PI);
             a.cont([nfc](double f) { return f / (1 + (f / nfc) * (f / nfc)); });
             break;
         }
@@ -190,7 +191,7 @@ void carrierShape(const Patch& P, int k, int note, const Bank& bank, double fc, 
         double mod = 0;
         for (int m = 0; m < A.numMods[k]; ++m) { const Op& mo = P.ops[size_t(A.mods[k][m])]; if (mo.type != OP_OFF) mod += mo.level / 100; }
         if (mod <= 0 && o.fb <= 0) a.add(f0, 1);
-        else { const double al = 4.5 - 2.5 * std::min(1.0, mod + o.fb / 200); series([al](int n) { return std::pow(double(n), -al); }); }
+        else { const double al = 4.5 - 2.5 * std::min(1.0, mod + o.fb / 200); series([al](int n) { return s88m::pow(double(n), -al); }); }
         break;
     }
     case OP_TABLE: {
@@ -202,7 +203,7 @@ void carrierShape(const Patch& P, int k, int note, const Bank& bank, double fc, 
         const int fr = std::clamp(ws->frameAt(fx, fy, fz), 0, ws->frames - 1);
         double h[64];
         cycleHarmonics(ws->raw->data() + size_t(fr) * 256, 256, h, 64);
-        series([&](int n) { return n <= 64 ? h[n - 1] : h[63] * std::pow(64.0 / n, 2); });
+        series([&](int n) { return n <= 64 ? h[n - 1] : h[63] * s88m::pow(64.0 / n, 2); });
         break;
     }
     case OP_PD: {
@@ -211,12 +212,12 @@ void carrierShape(const Patch& P, int k, int note, const Bank& bank, double fc, 
         for (int i = 0; i < 256; ++i) x[i] = eng::pdWave(o.wave, i / 256.0, amt);
         double h[64];
         cycleHarmonics(x, 256, h, 64);
-        series([&](int n) { return n <= 64 ? h[n - 1] : h[63] * std::pow(64.0 / n, 2); });
+        series([&](int n) { return n <= 64 ? h[n - 1] : h[63] * s88m::pow(64.0 / n, 2); });
         break;
     }
     case OP_PLUCK: {
         const double al = 2 + o.damp / 50 + (o.wave == PL_NOISE ? -0.4 : o.wave == PL_SOFT ? 0.6 : 0);
-        series([al](int n) { return std::pow(double(n), -al); });
+        series([al](int n) { return s88m::pow(double(n), -al); });
         break;
     }
     case OP_VOICE: {
@@ -228,9 +229,9 @@ void carrierShape(const Patch& P, int k, int note, const Bank& bank, double fc, 
         const int ns = std::clamp(o.choir, 1, 4), hm = std::clamp(o.harmony, 0, HM_COUNT - 1);
         if (o.voiceType != VT_WHISPER) for (int i = 0; i < ns; ++i) {
             const int iv = IV[hm][i];
-            const double fi = f0 * std::pow(2.0, iv / 12.0), si = sc * (iv < 0 ? 0.94 : iv > 7 ? 1.06 : 1);
+            const double fi = f0 * s88m::pow(2.0, iv / 12.0), si = sc * (iv < 0 ? 0.94 : iv > 7 ? 1.06 : 1);
             const int Hi = std::max(1, std::min(400, int(20000 / std::max(10.0, fi))));
-            for (int n = 1; n <= Hi; ++n) a.add(fi * n, std::pow(double(n), -2) * tract(fi * n, si) / ns);
+            for (int n = 1; n <= Hi; ++n) a.add(fi * n, s88m::pow(double(n), -2) * tract(fi * n, si) / ns);
         }
         const double br = o.voiceType == VT_WHISPER ? 1 : std::clamp(double(o.breath), 0.0, 100.0) / 100 * 0.05;
         if (br > 0) a.cont([&](double f) { return br * 0.02 * tract(f, sc) * f / 1000; });
@@ -241,11 +242,11 @@ void carrierShape(const Patch& P, int k, int note, const Bank& bank, double fc, 
         const int z = bank.pick(o.sample, note, 100, 0, rr, 0);
         if (z < 0 || z >= int(bank.samples.size())) { series([](int n) { return 1.0 / (double(n) * n); }); break; }
         const Sample& sm = bank.samples[size_t(z)];
-        const double tr = std::pow(2.0, (note - sm.root) / 12.0), rms = double(sm.rmsHz) * tr;
+        const double tr = s88m::pow(2.0, (note - sm.root) / 12.0), rms = double(sm.rmsHz) * tr;
         if (!sm.spec3.empty()) { // (its own spectrum, measured when the library loaded, moved with the pitch it plays at)
-            for (int b = 0; b < Sample::SPEC3; ++b) if (sm.spec3[size_t(b)] > 0) a.add(Sample::SPEC3_LO * std::pow(2.0, (b + 0.5) / 3) * tr, double(sm.spec3[size_t(b)]));
+            for (int b = 0; b < Sample::SPEC3; ++b) if (sm.spec3[size_t(b)] > 0) a.add(Sample::SPEC3_LO * s88m::pow(2.0, (b + 0.5) / 3) * tr, double(sm.spec3[size_t(b)]));
         }
-        else if (rms > f0 * 1.05) { const double al = slopeFor(rms / f0, std::min(H, 200)); series([al](int n) { return std::pow(double(n), -al); }); }
+        else if (rms > f0 * 1.05) { const double al = slopeFor(rms / f0, std::min(H, 200)); series([al](int n) { return s88m::pow(double(n), -al); }); }
         else a.add(f0, 1);
         break;
     }
@@ -303,12 +304,12 @@ void insertShape(const Track& tr, Shape& s) {
             continue;
         }
         if (in.type == INS_FILTER) { // a sweep around its base: the mean of its response
-            const double base = 40 * std::pow(2.0, std::clamp(double(in.p[0]), 0.0, 100.0) / 100 * 8.6), dep = std::clamp(double(in.p[2]), 0.0, 100.0) / 100 * 4;
+            const double base = 40 * s88m::pow(2.0, std::clamp(double(in.p[0]), 0.0, 100.0) / 100 * 8.6), dep = std::clamp(double(in.p[2]), 0.0, 100.0) / 100 * 4;
             const double kk = 2 - std::clamp(double(in.p[1]), 0.0, 100.0) / 100 * 1.9, res = (2 - kk) / 1.92;
             const int mode = in.mode == 1 ? 3 : in.mode == 2 ? 4 : 1;
             for (int b = 0; b < NB; ++b) {
                 double m = 0;
-                for (int i = 0; i < 8; ++i) m += filterPow(mode, base * std::pow(2.0, dep * std::sin(2 * PI * i / 8)), res, bandMid(b)) / 8;
+                for (int i = 0; i < 8; ++i) m += filterPow(mode, base * s88m::pow(2.0, dep * s88m::sin(2 * PI * i / 8)), res, bandMid(b)) / 8;
                 const double a = (1 - mix) + mix * std::sqrt(m);
                 g[b] = a * a;
             }
@@ -320,7 +321,7 @@ void insertShape(const Track& tr, Shape& s) {
 double eqBandPower(const EqSettings& e, int b) {
     if (e.flat()) return 1;
     double m = 0;
-    for (int i = 0; i < 4; ++i) m += eq::stripPower(e, bandLo(b) * std::pow(2.0, (i + 0.5) / 4)) / 4;
+    for (int i = 0; i < 4; ++i) m += eq::stripPower(e, bandLo(b) * s88m::pow(2.0, (i + 0.5) / 4)) / 4;
     return m;
 }
 double eqLoudDb(const EqSettings& e, const double* k) {
@@ -352,7 +353,7 @@ std::string noteName(int n) { return std::string(NOTE_NAMES[((n % 12) + 12) % 12
 // the strip's 0..127 from dB and Hz (Eq.h's scales inverted), to a tenth
 inline double r10(double v) { return std::round(std::clamp(v, 0.0, 127.0) * 10) / 10; }
 double gainVal(double db) { return r10(64 + (db >= 0 ? db / 15 * 63 : db / 15 * 64)); }
-double logVal(double f, double lo, double mid, double hi, double d) { return r10(f <= mid ? d * std::log(f / lo) / std::log(mid / lo) : d + (127 - d) * std::log(f / mid) / std::log(hi / mid)); }
+double logVal(double f, double lo, double mid, double hi, double d) { return r10(f <= mid ? d * s88m::log(f / lo) / s88m::log(mid / lo) : d + (127 - d) * s88m::log(f / mid) / s88m::log(hi / mid)); }
 double lowVal(double hz) { return logVal(std::clamp(hz, 20.0, 500.0), 20, 100, 500, 64); }
 double midVal(double hz) { return logVal(std::clamp(hz, 200.0, 8000.0), 200, 1000, 8000, 55); }
 double qVal(double q) { return logVal(std::clamp(q, 0.3, 6.0), 0.3, 1, 6, 51); }
@@ -456,7 +457,7 @@ void eqPlan(const PlanIn& in, Song& after, Json& ops, std::vector<Json>& per, Js
             Wish& w = plan[size_t(t)].cut;
             w.on = true; w.hz = cutHz;
             const int ln = e.tracks[size_t(t)].lowNote;
-            w.why = ln >= 0 && std::fabs(440 * std::pow(2.0, (ln - 69) / 12.0) - q.lowHz) < q.lowHz * 0.03 ? "under its lowest note, " + noteName(ln) : "under its lowest part, " + hzText(q.lowHz);
+            w.why = ln >= 0 && std::fabs(440 * s88m::pow(2.0, (ln - 69) / 12.0) - q.lowHz) < q.lowHz * 0.03 ? "under its lowest note, " + noteName(ln) : "under its lowest part, " + hzText(q.lowHz);
         }
         if (ownLow <= 0) continue;
         double low = 0;
@@ -597,7 +598,7 @@ void eqPlan(const PlanIn& in, Song& after, Json& ops, std::vector<Json>& per, Js
             const double g = eq::gainDb(gain), f = fromF(freq);
             const bool flatNow = std::fabs(g) < 0.3;
             if (!flatNow) {
-                const bool same = (g > 0) == (w.db > 0), near = std::fabs(std::log2(f / w.hz)) <= octTol;
+                const bool same = (g > 0) == (w.db > 0), near = std::fabs(s88m::log2(f / w.hz)) <= octTol;
                 if (same && near && std::fabs(g) >= std::fabs(w.db) - 0.75) return; // already
                 if (!same || !near) { note(what, dbText(g) + " AT " + hzText(f), dbText(g) + " AT " + hzText(f), "kept as set, SMART MIX would " + std::string(w.db < 0 ? "dip " : "lift ") + hzText(w.hz), true); return; }
             }
@@ -666,9 +667,9 @@ void dynPlan(const PlanIn& in, Song& after, Json& ops, std::vector<Json>& per) {
             const double spacing = x.ioi > 0 ? x.ioi : beat;
             const double rel = std::clamp(spacing * 1000 * (drums ? 0.6 : 0.8), drums ? 50.0 : 60.0, std::clamp(beat * 1000, 100.0, 600.0)); // (back within a beat)
             p[0] = float(std::clamp((thr + 60) / 0.6, 0.0, 100.0));
-            p[1] = float(std::clamp(100 * std::log(ratio) / std::log(20.0), 0.0, 100.0));
-            p[2] = float(std::clamp(100 * std::log10(atk / 0.1) / 3, 0.0, 100.0));
-            p[3] = float(std::clamp(100 * std::log(rel / 10) / std::log(100.0), 0.0, 100.0));
+            p[1] = float(std::clamp(100 * s88m::log(ratio) / s88m::log(20.0), 0.0, 100.0));
+            p[2] = float(std::clamp(100 * s88m::log10(atk / 0.1) / 3, 0.0, 100.0));
+            p[3] = float(std::clamp(100 * s88m::log(rel / 10) / s88m::log(100.0), 0.0, 100.0));
             why = fmt("%.0f dB off its peaks", gr) + fmt(", %.0f to 1", ratio) + ", release " + fmt("%.0f ms", rel) + (par ? ", parallel" : "");
             return true;
         };

@@ -1,6 +1,7 @@
 #include "Eq.h"
 #include <algorithm>
 #include <complex>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -9,7 +10,7 @@ constexpr double PI_ = 3.14159265358979323846;
 
 Band design(int kind, double hz, double q, double db, double sr) {
     Band b;
-    const double A = std::pow(10.0, db / 40), w = std::tan(PI_ * std::min(hz, sr * 0.49) / sr);
+    const double A = s88m::pow(10.0, db / 40), w = s88m::tan(PI_ * std::min(hz, sr * 0.49) / sr);
     switch (kind) {
     case LOW_SHELF: // Simper: g = tan / sqrt(A), m1 = k (A - 1), m2 = A^2 - 1
         b.k = 1.4142135623730951;
@@ -23,7 +24,7 @@ Band design(int kind, double hz, double q, double db, double sr) {
         break;
     case HIGH_PASS: // the SVF's high-pass, x - k band - low (Butterworth); hz 0: off, the input as it is
         b.k = 1.4142135623730951;
-        b.g = std::tan(PI_ * std::min(hz > 0 ? hz : 20.0, sr * 0.49) / sr);
+        b.g = s88m::tan(PI_ * std::min(hz > 0 ? hz : 20.0, sr * 0.49) / sr);
         b.m0 = 1; b.m1 = hz > 0 ? -b.k : 0; b.m2 = hz > 0 ? -1 : 0;
         break;
     default: // the bell: k = 1 / (Q A), m1 = k (A^2 - 1)
@@ -36,7 +37,7 @@ Band design(int kind, double hz, double q, double db, double sr) {
 
 double response(const Band& b, double f, double sr) {
     // the SVF's low and band outputs, 1/D and s/D, D = s^2 + k s + 1, at s = j tan(pi f / sr) / g
-    const std::complex<double> s(0, std::tan(PI_ * f / sr) / b.g);
+    const std::complex<double> s(0, s88m::tan(PI_ * f / sr) / b.g);
     const std::complex<double> D = s * s + b.k * s + 1.0;
     return std::abs(b.m0 + (b.m1 * s + b.m2) / D);
 }

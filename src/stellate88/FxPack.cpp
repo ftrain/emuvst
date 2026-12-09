@@ -4,14 +4,15 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include "Maths.h"
 
 namespace s88 {
 
 namespace {
 inline float u01(float v) { return clampf(v, 0, 100) / 100; }
 inline int pick(float v, int n) { return std::clamp(int(std::lround(v)), 0, n - 1); }
-inline float coefMs(double ms, double sr) { return float(1 - std::exp(-1 / (std::max(0.01, ms) * 0.001 * sr))); }
-inline double midiHz(double n) { return 440 * std::pow(2.0, (n - 69) / 12); }
+inline float coefMs(double ms, double sr) { return float(1 - s88m::exp(-1 / (std::max(0.01, ms) * 0.001 * sr))); }
+inline double midiHz(double n) { return 440 * s88m::pow(2.0, (n - 69) / 12); }
 // a key's pitch in the song's or the track's tuning (2b.4): between two keys, the line between their pitches
 inline double tunedNote(const FxCtx& c, double n) {
     if (c.tune == nullptr) return n;
@@ -52,7 +53,7 @@ struct Bqf {
     float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
     void bandpass(double hz, double q, double sr) { // 0 dB at the centre
         hz = std::clamp(hz, 10.0, sr * 0.45);
-        const double w = 2 * PI * hz / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al;
+        const double w = 2 * PI * hz / sr, al = s88m::sin(w) / (2 * q), c = s88m::cos(w), a0 = 1 + al;
         b0 = float(al / a0); b1 = 0; b2 = float(-al / a0); a1 = float(-2 * c / a0); a2 = float((1 - al) / a0);
     }
     inline float run(float x) { const float y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; }
@@ -65,17 +66,17 @@ inline double rateBeatsOf(int idx) { return RATE_SYNC_BEATS[std::clamp(idx, 0, n
 // a band-pass (0 dB at its centre) and a peaking EQ, for the pack (Biquad's others are in Fx.cpp)
 static void bqBand(Biquad& b, double hz, double q, double sr) {
     hz = std::clamp(hz, 10.0, sr * 0.45);
-    const double w = 2 * PI * hz / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al;
+    const double w = 2 * PI * hz / sr, al = s88m::sin(w) / (2 * q), c = s88m::cos(w), a0 = 1 + al;
     b.b0 = al / a0; b.b1 = 0; b.b2 = -al / a0; b.a1 = -2 * c / a0; b.a2 = (1 - al) / a0;
 }
 static void bqPeak(Biquad& b, double hz, double q, double db, double sr) {
     hz = std::clamp(hz, 10.0, sr * 0.45);
-    const double A = std::pow(10.0, db / 40), w = 2 * PI * hz / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al / A;
+    const double A = s88m::pow(10.0, db / 40), w = 2 * PI * hz / sr, al = s88m::sin(w) / (2 * q), c = s88m::cos(w), a0 = 1 + al / A;
     b.b0 = (1 + al * A) / a0; b.b1 = -2 * c / a0; b.b2 = (1 - al * A) / a0; b.a1 = -2 * c / a0; b.a2 = (1 - al / A) / a0;
 }
 
 void Svf::set(double hz, double q, double sr) {
-    g = std::tan(PI * std::clamp(hz, 10.0, sr * 0.45) / sr);
+    g = s88m::tan(PI * std::clamp(hz, 10.0, sr * 0.45) / sr);
     k = 1 / std::max(0.05, q);
     a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2;
 }
@@ -150,7 +151,7 @@ void Harmonizer::process(const float* p, const float* inL, const float* inR, flo
         want[0] = tunedNote(c, note + sh) - tunedNote(c, note) + cents; // (the harmony a key away, in the tuning: 2b.4)
     } else want[0] = interval + cents;
     if (!primed) { semis[0] = want[0]; semis[1] = want[1]; primed = true; }
-    const double W = H_WIN * sr, D0 = H_MIN * sr, gk = 1 - std::exp(-1 / (0.012 * sr)); // a new shift glides in 12 ms
+    const double W = H_WIN * sr, D0 = H_MIN * sr, gk = 1 - s88m::exp(-1 / (0.012 * sr)); // a new shift glides in 12 ms
     for (int i = 0; i < n; ++i) {
         const float sp = u01(gl.at(3, i));
         line.push((inL[i] + inR[i]) * 0.5f);
@@ -170,12 +171,12 @@ void Harmonizer::process(const float* p, const float* inL, const float* inR, flo
 
 float Harmonizer::slide(int v, double want, double gk, double W, double D0) {
     semis[v] += (want - semis[v]) * gk;
-    const double r = std::exp2(semis[v] / 12);
+    const double r = s88m::exp2(semis[v] / 12);
     ph[v] += (1 - r) / W;
     ph[v] -= std::floor(ph[v]);
     double ph2 = ph[v] + 0.5;
     if (ph2 >= 1) ph2 -= 1;
-    const double s = std::sin(PI * ph[v]), g1 = s * s;
+    const double s = s88m::sin(PI * ph[v]), g1 = s * s;
     return float(line.tap(D0 + ph[v] * W) * g1 + line.tap(D0 + ph2 * W) * (1 - g1));
 }
 
@@ -197,7 +198,7 @@ void Harmonizer::autoTalent(const float* p, const float* inL, const float* inR, 
     lastNote = note;
     const double want = note >= 0 ? snap(note, pick(p[0], 12), SCALES[pick(p[1], 3)]) * double(u01(p[3])) : 0.0;
     if (!primed) { semis[0] = want; primed = true; }
-    const double W = H_WIN * sr, D0 = H_MIN * sr, gk = 1 - std::exp(-1 / ((1 + 199 * u01(p[2])) * 0.001 * sr));
+    const double W = H_WIN * sr, D0 = H_MIN * sr, gk = 1 - s88m::exp(-1 / ((1 + 199 * u01(p[2])) * 0.001 * sr));
     for (int i = 0; i < n; ++i) {
         line.push((inL[i] + inR[i]) * 0.5f);
         outL[i] = outR[i] = slide(0, want, gk, W, D0);
@@ -231,7 +232,7 @@ void Vocoder::prepare(double rate) {
 void Vocoder::tune(float formant) {
     if (formant == tuned) return;
     tuned = formant;
-    const double f = std::exp2(formant);
+    const double f = s88m::exp2(formant);
     for (int k = 0; k < BANDS; ++k)
         for (int j = 0; j < 2; ++j) {
             Biquad& b = syn[k][j];
@@ -250,7 +251,7 @@ void Vocoder::reset() {
 }
 
 void Vocoder::process(const float* p, const float* inL, const float* inR, float* outL, float* outR, int n, const FxCtx& c) {
-    const float rel = coefMs(8 * std::pow(31.0, double(u01(p[0]))), sr), atk = coefMs(1.5, sr);
+    const float rel = coefMs(8 * s88m::pow(31.0, double(u01(p[0]))), sr), atk = coefMs(1.5, sr);
     const float sibA = u01(p[1]), unvA = u01(p[2]);
     tune(clampf((p[3] - 50) / 50, -1, 1));
     const float k10 = coefMs(10, sr), k5 = coefMs(5, sr);
@@ -318,7 +319,7 @@ void Spring::process(const float* p, const float* inL, const float* inR, float* 
         // its lowest mode: a resonance at 110 Hz the kick rings (a two-pole, Q about 8)
         {
             const float w = float(2 * PI * 110 / sr), r = 1 - w / 16;
-            const float y = x * (1 - r) * 2 * std::sin(w) + 2 * r * std::cos(w) * boingZ - r * r * boingZ2; // (its peak about unity)
+            const float y = x * (1 - r) * 2 * s88m::sin(w) + 2 * r * s88m::cos(w) * boingZ - r * r * boingZ2; // (its peak about unity)
             boingZ2 = boingZ; boingZ = y;
             x += y * boing * 1.5f;
         }
@@ -327,8 +328,8 @@ void Spring::process(const float* p, const float* inL, const float* inR, float* 
         float out[TANKS] = {};
         const int ia = apI; // (the ring's slot K samples ago: the one about to be written)
         for (int t = 0; t < tanks; ++t) {
-            const double d = D * SP_LEN[t] + 0.0002 * sr * std::sin(2 * PI * (modPh + t * 0.31));
-            const float g = float(std::pow(10.0, -3 * (d / sr) / T60));
+            const double d = D * SP_LEN[t] + 0.0002 * sr * s88m::sin(2 * PI * (modPh + t * 0.31));
+            const float g = float(s88m::pow(10.0, -3 * (d / sr) / T60));
             float v = line[t].tap(d);
             // the dispersion: sixteen allpasses, each (a + z^-K) / (1 + a z^-K), as one-multiply lattices whose state is
             // a ring of K: w = v - a w[-K]; y = a w + w[-K]
@@ -385,8 +386,8 @@ void Rotary::process(const float* p, const float* inL, const float* inR, float* 
     if (!primed) { hornSpd = R_HORN[sel]; drumSpd = R_DRUM[sel]; primed = true; }
     gl.begin(p, n);
     const double hT = R_HORN[sel], dT = R_DRUM[sel];
-    const double kHu = 1 - std::exp(-1 / (R_HUP * sr)), kHd = 1 - std::exp(-1 / (R_HDN * sr));
-    const double kDu = 1 - std::exp(-1 / (R_DUP * sr)), kDd = 1 - std::exp(-1 / (R_DDN * sr));
+    const double kHu = 1 - s88m::exp(-1 / (R_HUP * sr)), kHd = 1 - s88m::exp(-1 / (R_HDN * sr));
+    const double kDu = 1 - s88m::exp(-1 / (R_DUP * sr)), kDd = 1 - s88m::exp(-1 / (R_DDN * sr));
     for (int i = 0; i < n; ++i) {
         const float drv = u01(gl.at(1, i)), spread = u01(gl.at(2, i)), bal = u01(gl.at(3, i));
         hornSpd += (hT - hornSpd) * (hT > hornSpd ? kHu : kHd);
@@ -405,11 +406,11 @@ void Rotary::process(const float* p, const float* inL, const float* inR, float* 
         float out[2];
         for (int m = 0; m < 2; ++m) {
             const double a = th + (m ? mic : -mic), b = td + (m ? mic : -mic);
-            const double ca = std::cos(a), cb = std::cos(b);
-            float h = horn.tap((0.0012 + 0.00035 * std::sin(a)) * sr) * float(0.62 + 0.38 * ca);
+            const double ca = s88m::cos(a), cb = s88m::cos(b);
+            float h = horn.tap((0.0012 + 0.00035 * s88m::sin(a)) * sr) * float(0.62 + 0.38 * ca);
             const float k = float(0.25 + 0.55 * (0.5 + 0.5 * ca)); // brighter facing the microphone
             h = beam[m] += (h - beam[m]) * k;
-            const float d = drum.tap((0.0010 + 0.00012 * std::sin(b)) * sr) * float(0.8 + 0.2 * cb);
+            const float d = drum.tap((0.0010 + 0.00012 * s88m::sin(b)) * sr) * float(0.8 + 0.2 * cb);
             out[m] = (h * hg + d * dg) * 1.25f;
         }
         outL[i] = out[0];
@@ -495,7 +496,7 @@ void Resonator::process(const float* p, const float* inL, const float* inR, floa
     }
     nOn = m;
     gl.begin(p, n);
-    const double gk = 1 - std::exp(-1 / (0.02 * sr));
+    const double gk = 1 - s88m::exp(-1 / (0.02 * sr));
     const float norm = 1.f / std::sqrt(float(std::max(1, m)));
     for (int i = 0; i < n; ++i) {
         const float fb = 0.5f + 0.49f * u01(gl.at(2, i)), damp = u01(gl.at(3, i));
@@ -524,7 +525,7 @@ void PackInsert::prepare(double rate, std::vector<int16_t>* r) {
     sr = rate;
     ring = r;
     for (auto& v : vib) v.init(size_t(sr * 0.016));
-    wk = float(1 - std::exp(-1 / (0.01 * sr)));
+    wk = float(1 - s88m::exp(-1 / (0.01 * sr)));
     reset();
 }
 void PackInsert::reset() {
@@ -577,10 +578,10 @@ void PackInsert::wah(const float* p, float* L, float* R, int n, float wt, float&
             const float x = std::max(std::fabs(L[j]), std::fabs(R[j]));
             wahEnv += (x - wahEnv) * (x > wahEnv ? atk : rel);
         }
-        if (mode) e01 = clampf((20 * std::log10(wahEnv + 1e-6f) + 45) / 40, 0, 1);
+        if (mode) e01 = clampf((20 * s88m::log10(wahEnv + 1e-6f) + 45) / 40, 0, 1);
         const float pos0 = u01(gl.at(1, i)), range = u01(gl.at(2, i)), q = 1.5f + 9 * u01(gl.at(3, i));
         const float pos = clampf(mode == 1 ? pos0 + range * e01 : mode == 2 ? pos0 - range * e01 : pos0, 0, 1);
-        wahF.set(250 * std::pow(12.0, double(pos)), q, sr);
+        wahF.set(250 * s88m::pow(12.0, double(pos)), q, sr);
         const float kq = float(wahF.k);
         for (int j = i; j < i + m; ++j) {
             wet += (wt - wet) * wk;
@@ -600,8 +601,8 @@ void PackInsert::wah(const float* p, float* L, float* R, int n, float wt, float&
 // swept up to 40 cents either way). RATE 0.5 .. 12 Hz free, or SYNC to the song.
 void PackInsert::tremolo(const float* p, float* L, float* R, int n, const FxCtx& c, float wt, float& wet) {
     const int mode = pick(p[0], 3), sync = pick(p[3], numRateSync + 1);
-    const float lpK = float(1 - std::exp(-2 * PI * 700 / sr));
-    const float sh = std::tanh(1.8f);
+    const float lpK = float(1 - s88m::exp(-2 * PI * 700 / sr));
+    const float sh = s88m::tanh(1.8f);
     double beats = 0;
     if (sync) { // (a synced rate that changes keeps its phase where it is, as AUTOPAN's)
         beats = rateBeatsOf(sync - 1);
@@ -609,11 +610,11 @@ void PackInsert::tremolo(const float* p, float* L, float* R, int n, const FxCtx&
         trLastBeats = beats;
     }
     for (int i = 0; i < n; ++i) {
-        const float hz = float(0.5 * std::pow(24.0, double(u01(gl.at(1, i))))), depth = u01(gl.at(2, i));
+        const float hz = float(0.5 * s88m::pow(24.0, double(u01(gl.at(1, i))))), depth = u01(gl.at(2, i));
         double ph;
         if (sync) ph = (c.pos16 + c.inc16 * i) / (beats * 4) + trPhOff;
         else { trPh += hz / sr; trPh -= std::floor(trPh); ph = trPh; }
-        const float w = float(std::sin(2 * PI * ph)), ws = std::tanh(1.8f * w) / sh;
+        const float w = float(s88m::sin(2 * PI * ph)), ws = s88m::tanh(1.8f * w) / sh;
         const float rate = sync ? float(1 / (std::max(1e-6, beats) * 60 / std::max(20.0, c.bpm))) : hz;
         wet += (wt - wet) * wk;
         float* io[2] = { &L[i], &R[i] };
@@ -627,7 +628,7 @@ void PackInsert::tremolo(const float* p, float* L, float* R, int n, const FxCtx&
                 y = lo * (1 - depth * 0.5f * (1 + ws)) + hi * (1 - depth * 0.5f * (1 - ws));
             } else {
                 vib[ch].push(x);
-                const double dev = std::exp2(40 * double(depth) / 1200) - 1;
+                const double dev = s88m::exp2(40 * double(depth) / 1200) - 1;
                 const double D = std::min(0.006 * sr, dev * sr / (2 * PI * std::max(0.3f, rate)));
                 y = vib[ch].tap(0.0015 * sr + D * (1 + w) * 0.5);
             }
@@ -640,7 +641,7 @@ void PackInsert::tremolo(const float* p, float* L, float* R, int n, const FxCtx&
 // harmonics, a symmetric limit, to even, a one-sided one), high-passed again so only what is over FREQ comes back, added
 // to the track by AMOUNT.
 void PackInsert::exciter(const float* p, float* L, float* R, int n, float wt, float& wet) {
-    const float hz = 1000 * std::pow(10.f, u01(p[0]));
+    const float hz = 1000 * s88m::pow(10.f, u01(p[0]));
     if (hz != exHz) { exHp1.highpass(hz, 0.707, sr); exHp2.highpass(hz, 0.707, sr); exHz = hz; }
     for (int i = 0; i < n; ++i) {
         const float drive = 1 + 9 * u01(gl.at(1, i)), amt = 0.6f * u01(gl.at(2, i)), col = u01(gl.at(3, i));
@@ -670,14 +671,14 @@ void PackInsert::formant(const float* /*p*/, float* L, float* R, int n, const Fx
         const int m = std::min(16, n - i);
         const float move = u01(gl.at(3, i));
         const double bar = (c.pos16 + c.inc16 * i) / 16;
-        const float pos = clampf(u01(gl.at(0, i)) * 4 + move * 2 * float(std::sin(2 * PI * bar)), 0, 4);
+        const float pos = clampf(u01(gl.at(0, i)) * 4 + move * 2 * float(s88m::sin(2 * PI * bar)), 0, 4);
         const float res = u01(gl.at(1, i)), sz = u01(gl.at(2, i));
         if (pos != fmtPos || res != fmtQ || sz != fmtSz) {
             fmtPos = pos; fmtQ = res; fmtSz = sz;
             const int a = std::min(3, int(pos));
-            const float f = pos - float(a), shift = std::exp2(sz - 0.5f), bw = 1.6f - 1.3f * res;
+            const float f = pos - float(a), shift = s88m::exp2(sz - 0.5f), bw = 1.6f - 1.3f * res;
             for (int k = 0; k < 3; ++k) {
-                const double hz = std::exp2(std::log2(F[a][k]) * (1 - f) + std::log2(F[a + 1][k]) * f) * shift;
+                const double hz = s88m::exp2(s88m::log2(F[a][k]) * (1 - f) + s88m::log2(F[a + 1][k]) * f) * shift;
                 const double b = (F[a][3 + k] * (1 - f) + F[a + 1][3 + k] * f) * shift * bw;
                 const double z1[2] = { fmt[k].z1[0], fmt[k].z1[1] }, z2[2] = { fmt[k].z2[0], fmt[k].z2[1] };
                 bqBand(fmt[k], hz, std::max(0.7, hz / std::max(20.0, b)), sr);
@@ -704,13 +705,13 @@ void PackInsert::formant(const float* /*p*/, float* L, float* R, int n, const Fx
 // the esses.
 static void bqHighShelf(Biquad& b, double hz, double db, double sr) {
     hz = std::clamp(hz, 10.0, sr * 0.45);
-    const double A = std::pow(10.0, db / 40), w = 2 * PI * hz / sr, c = std::cos(w), al = std::sin(w) / 2 * std::sqrt(2.0), sa = 2 * std::sqrt(A) * al;
+    const double A = s88m::pow(10.0, db / 40), w = 2 * PI * hz / sr, c = s88m::cos(w), al = s88m::sin(w) / 2 * std::sqrt(2.0), sa = 2 * std::sqrt(A) * al;
     const double a0 = (A + 1) - (A - 1) * c + sa;
     b.b0 = A * ((A + 1) + (A - 1) * c + sa) / a0; b.b1 = -2 * A * ((A - 1) + (A + 1) * c) / a0; b.b2 = A * ((A + 1) + (A - 1) * c - sa) / a0;
     b.a1 = 2 * ((A - 1) - (A + 1) * c) / a0; b.a2 = ((A + 1) - (A - 1) * c - sa) / a0;
 }
 void PackInsert::deesser(const float* p, float* L, float* R, int n, float wt, float& wet) {
-    const float hz = 4000 * std::pow(2.5f, u01(p[0]));
+    const float hz = 4000 * s88m::pow(2.5f, u01(p[0]));
     if (hz != dsHz) { dsHp.highpass(hz, 0.707, sr); dsHz = hz; dsShelfDb = 1; }
     const bool listen = pick(p[3], 2) == 1;
     const float atk = coefMs(0.5, sr), rel = coefMs(60, sr), gAtk = coefMs(1, sr), gRel = coefMs(60, sr);
@@ -719,7 +720,7 @@ void PackInsert::deesser(const float* p, float* L, float* R, int n, float wt, fl
         const float hl = float(dsHp.run(L[i], 0)), hr = float(dsHp.run(R[i], 1));
         const float x = std::max(std::fabs(hl), std::fabs(hr));
         dsEnv += (x - dsEnv) * (x > dsEnv ? atk : rel);
-        const float over = 20 * std::log10(dsEnv + 1e-9f) - thr, want = clampf(over * 0.75f, 0, range);
+        const float over = 20 * s88m::log10(dsEnv + 1e-9f) - thr, want = clampf(over * 0.75f, 0, range);
         dsGr += (want - dsGr) * (want > dsGr ? gAtk : gRel);
         if ((i & 15) == 0) { // the shelf, every 16 (none at all under 0.01 dB)
             const float g = dsGr < 0.01f ? 0.f : -dsGr;
@@ -741,19 +742,19 @@ void PackInsert::ringmod(const float* p, float* L, float* R, int n, const FxCtx&
     const int mode = pick(p[0], 3);
     double want;
     const double semis = std::round((u01(p[1]) - 0.5) * 48);
-    if (mode == 0) want = 30 * std::pow(100.0, double(u01(p[1])));
+    if (mode == 0) want = 30 * s88m::pow(100.0, double(u01(p[1])));
     else if (mode == 1) want = c.note >= 0 ? keyHz(c, c.note + semis) : rmHz > 0 ? rmHz : keyHz(c, 48 + c.keyPc + semis);
     else want = keyHz(c, 48 + c.keyPc + semis);
     want = std::clamp(want, 5.0, sr * 0.4);
     if (rmHz < 0) rmHz = want;
-    const double gk = 1 - std::exp(-1 / (0.005 * sr));
+    const double gk = 1 - s88m::exp(-1 / (0.005 * sr));
     for (int i = 0; i < n; ++i) {
         const float drift = u01(gl.at(2, i)), shape = u01(gl.at(3, i));
         rmHz += (want - rmHz) * gk;
         rmLfo += 0.4 / sr; if (rmLfo >= 1) rmLfo -= 1;
-        rmPh += rmHz * std::exp2(drift * std::sin(2 * PI * rmLfo) / 12) / sr;
+        rmPh += rmHz * s88m::exp2(drift * s88m::sin(2 * PI * rmLfo) / 12) / sr;
         rmPh -= std::floor(rmPh);
-        const float k = 1 + 8 * shape, s = float(std::sin(2 * PI * rmPh));
+        const float k = 1 + 8 * shape, s = float(s88m::sin(2 * PI * rmPh));
         const float car = shape > 0 ? softSat(s * k) / softSat(k) : s;
         wet += (wt - wet) * wk;
         L[i] += (L[i] * car - L[i]) * wet;
@@ -793,7 +794,7 @@ void PackInsert::tape(const float* p, float* L, float* R, int n, const FxCtx& c,
         tFl += 6.3 / sr; if (tFl >= 1) tFl -= 1;
         if (--tDriftT <= 0) { tDriftT = sr * 0.3; tRs = tRs * 1664525u + 1013904223u; }
         tDrift += (double(tRs >> 8) / double(1 << 24) * 2 - 1 - tDrift) * 2e-5;
-        const double mod = wow * sr * (0.0012 * (0.5 + 0.5 * std::sin(2 * PI * tWow)) + 0.00006 * (0.5 + 0.5 * std::sin(2 * PI * tFl)) + 0.0003 * (0.5 + 0.5 * tDrift));
+        const double mod = wow * sr * (0.0012 * (0.5 + 0.5 * s88m::sin(2 * PI * tWow)) + 0.00006 * (0.5 + 0.5 * s88m::sin(2 * PI * tFl)) + 0.0003 * (0.5 + 0.5 * tDrift));
         const double base = 0.0008 * sr + mod;
         double live = double(tW) - base;
         float y[2];
@@ -801,7 +802,7 @@ void PackInsert::tape(const float* p, float* L, float* R, int n, const FxCtx& c,
             tRead += tSpeed;
             const double lag = double(tW) - tRead;
             if (!stop && tSpeed >= 1 && lag <= base + 1) tStopping = false; // (caught up)
-            const float amp = std::pow(tSpeed, 0.8f);
+            const float amp = s88m::pow(tSpeed, 0.8f);
             for (int ch = 0; ch < 2; ++ch) y[ch] = ringAt(ring[ch], tRead) * amp;
             if (!stop && tSpeed >= 1) { // back at speed: fade from where it is to the track now (40 ms), then follow it
                 const double f = std::min(1.0, (lag - base) / (0.04 * sr));
@@ -813,7 +814,7 @@ void PackInsert::tape(const float* p, float* L, float* R, int n, const FxCtx& c,
             for (int ch = 0; ch < 2; ++ch) y[ch] = ringAt(ring[ch], live);
         }
         if (hiss > 0) {
-            const float lv = std::pow(10.f, (-78 + 36 * hiss) / 20) * tSpeed;
+            const float lv = s88m::pow(10.f, (-78 + 36 * hiss) / 20) * tSpeed;
             for (int ch = 0; ch < 2; ++ch) { const float nz = lcg(tRs); tHiss[ch] += (nz - tHiss[ch]) * 0.35f; y[ch] += (nz - tHiss[ch]) * lv; }
         }
         if (++tW == N) tW = 0;
@@ -829,7 +830,7 @@ void PackInsert::tape(const float* p, float* L, float* R, int n, const FxCtx& c,
 void PackInsert::lofi(const float* p, float* L, float* R, int n, float wt, float& wet) {
     static const float HP[3] = { 300, 220, 480 }, LP[3] = { 3400, 4800, 3000 }, PK[3] = { 0, 4, 9 }, MK[3] = { 1.4f, 1.25f, 1.1f };
     const int mode = pick(p[0], 3);
-    const float tone = std::exp2(u01(p[3]) - 0.5f);
+    const float tone = s88m::exp2(u01(p[3]) - 0.5f);
     if (mode != lfMode || tone != lfTone) {
         lfMode = mode; lfTone = tone;
         for (auto& b : lfHp) b.highpass(HP[mode] * tone, 0.75, sr);
@@ -844,7 +845,7 @@ void PackInsert::lofi(const float* p, float* L, float* R, int n, float wt, float
         const float pre = (1 + (mode == 2 ? 12 : 6) * drv) * MK[mode];
         float y = softSat(x * pre) / pre * MK[mode] * MK[mode]; // (quiet things at the makeup, loud ones clipped)
         if (nz > 0) {
-            const float lv = std::pow(10.f, (-66 + 30 * nz) / 20);
+            const float lv = s88m::pow(10.f, (-66 + 30 * nz) / 20);
             y += lcg(lfRs) * lv * 0.5f;
             if ((lfRs >> 20) < uint32_t(2 * nz)) lfCrackle = lcg(lfRs) * lv * 8; // (a crackle now and then)
             y += lfCrackle; lfCrackle *= 0.6f;
@@ -871,7 +872,7 @@ void PackInsert::vinyl(const float* p, float* L, float* R, int n, const FxCtx& c
     const bool shellac = spd == 2;
     if (spd != vSpd || wear != vWear) {
         vSpd = spd; vWear = wear;
-        const double top = std::min(0.42 * sr, shellac ? 6000 - 2500 * double(wear) : 20000 * std::pow(7000.0 / 20000.0, double(wear)));
+        const double top = std::min(0.42 * sr, shellac ? 6000 - 2500 * double(wear) : 20000 * s88m::pow(7000.0 / 20000.0, double(wear)));
         vLp.lowpass(top, 0.707, sr); vLp2.lowpass(std::min(0.45 * sr, top * 1.3), 0.54, sr);
         vHp.highpass(shellac ? 90 : 18, 0.707, sr);
         vMono.highpass(150, 0.54, sr); vMono2.highpass(150, 1.31, sr); // (the side's bass out: fourth order)
@@ -884,10 +885,10 @@ void PackInsert::vinyl(const float* p, float* L, float* R, int n, const FxCtx& c
     const double beat = 60 / std::max(20.0, c.bpm);
     const float dn = float(1 / (std::clamp(2 * beat, 0.5, 3.0) * sr)), up = float(1 / (0.4 * sr));
     const float surf = shellac ? 3.2f : 1.f;
-    const float hissLv = std::pow(10.f, (-74 + 22 * wear) / 20) * surf;
-    const float rumbleLv = std::pow(10.f, (-60 + 18 * wear) / 20) * 20; // (the one-pole's noise is about -26 dB)
+    const float hissLv = s88m::pow(10.f, (-74 + 22 * wear) / 20) * surf;
+    const float rumbleLv = s88m::pow(10.f, (-60 + 18 * wear) / 20) * 20; // (the one-pole's noise is about -26 dB)
     const float clickRate = float(((shellac ? 8 : 0.5) + 90 * double(wear) * wear) / sr), popRate = float((0.05 + 1.5 * double(wear) * wear) / sr);
-    const float clickDecay = float(std::exp(-1 / (0.00012 * sr))), popDecay = float(std::exp(-1 / (0.0015 * sr)));
+    const float clickDecay = float(s88m::exp(-1 / (0.00012 * sr))), popDecay = float(s88m::exp(-1 / (0.0015 * sr)));
     const float rumbleK = float(2 * PI * 20 / sr);
     const float scratch = wear > 0.5f ? (wear - 0.5f) * 2 : 0;
     const float igd = 0.6f * wear, xt = 0.05f;
@@ -916,7 +917,7 @@ void PackInsert::vinyl(const float* p, float* L, float* R, int n, const FxCtx& c
         if (--vDriftT <= 0) { vDriftT = sr * 0.5; vDriftTo = lcg(vRs); }
         vDrift += (vDriftTo - vDrift) * 1e-5;
         const double th = 2 * PI * vRot, A = warp * 0.008 / (2 * PI * rps);
-        const double base = 0.003 * sr + sr * (A * (1.25 + std::sin(th) + 0.25 * std::sin(2 * th + 0.7)) + 0.0002 * (1 + vDrift));
+        const double base = 0.003 * sr + sr * (A * (1.25 + s88m::sin(th) + 0.25 * s88m::sin(2 * th + 0.7)) + 0.0002 * (1 + vDrift));
         const double live = double(vW) - base;
         float y[2];
         if (vStopping || vSpeed < 1) {
@@ -937,14 +938,14 @@ void PackInsert::vinyl(const float* p, float* L, float* R, int n, const FxCtx& c
         const float sp = vSpeed;
         if (sp > 0) {
             if (uni() < clickRate * sp) {
-                const float lv = std::pow(10.f, (-44 + 24 * wear + 10 * lcg(vRs)) / 20) * surf, pan = uni(), s = lcg(vRs) < 0 ? -1.f : 1.f;
+                const float lv = s88m::pow(10.f, (-44 + 24 * wear + 10 * lcg(vRs)) / 20) * surf, pan = uni(), s = lcg(vRs) < 0 ? -1.f : 1.f;
                 vClick[0] = s * lv * (shellac ? 0.7f : std::sqrt(1 - pan)); vClick[1] = s * lv * (shellac ? 0.7f : std::sqrt(pan));
             }
             if (uni() < popRate * sp) {
-                const float lv = std::pow(10.f, (-36 + 18 * wear + 6 * lcg(vRs)) / 20) * surf, s = lcg(vRs) < 0 ? -1.f : 1.f;
+                const float lv = s88m::pow(10.f, (-36 + 18 * wear + 6 * lcg(vRs)) / 20) * surf, s = lcg(vRs) < 0 ? -1.f : 1.f;
                 vPop[0] = vPop[1] = s * lv;
             }
-            if (scratch > 0 && rot0 < 0.37 && vRot >= 0.37) { const float lv = std::pow(10.f, (-40 + 14 * scratch) / 20) * surf; vPop[0] += lv; vPop[1] += lv; }
+            if (scratch > 0 && rot0 < 0.37 && vRot >= 0.37) { const float lv = s88m::pow(10.f, (-40 + 14 * scratch) / 20) * surf; vPop[0] += lv; vPop[1] += lv; }
             vRumble += (lcg(vRs) - vRumble) * rumbleK;
             const float rb = vRumble * rumbleLv * sp;
             const int chans = shellac ? 1 : 2; // (shellac: one groove, the same surface on both sides)

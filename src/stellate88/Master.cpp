@@ -1,6 +1,7 @@
 #include "Master.h"
 #include <algorithm>
 #include <cmath>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -12,7 +13,7 @@ inline float clip(float u) { const float v = u / S; return v >= 1 ? S * 2 / 3.f 
 inline float clipF(float u) { const float v = std::fabs(u / S); return S * S * (v <= 1 ? v * v / 2 - v * v * v * v / 12 : 2.f / 3 * v - 0.25f); }
 inline float resid(float u) { return clip(u) - u; }
 inline float residF(float u) { return clipF(u) - u * u / 2; }
-inline float lk(double ms) { return ms > 1e-20 ? float(-0.691 + 10 * std::log10(ms)) : -100.f; }
+inline float lk(double ms) { return ms > 1e-20 ? float(-0.691 + 10 * s88m::log10(ms)) : -100.f; }
 } // namespace
 
 void Master::prepare(double rate) {
@@ -21,22 +22,22 @@ void Master::prepare(double rate) {
     for (int p = 1; p <= 3; ++p)
         for (int j = 0; j < 2 * TP_HALF; ++j) {
             const double t = j - (TP_HALF - 1) - p / 4.0;
-            const double w = 0.5 + 0.5 * std::cos(PI * t / (TP_HALF + 0.5)); // Hann
-            tpTaps[p - 1][j] = float((std::fabs(t) < 1e-9 ? 1 : std::sin(PI * t) / (PI * t)) * w);
+            const double w = 0.5 + 0.5 * s88m::cos(PI * t / (TP_HALF + 0.5)); // Hann
+            tpTaps[p - 1][j] = float((std::fabs(t) < 1e-9 ? 1 : s88m::sin(PI * t) / (PI * t)) * w);
         }
-    relK = float(1 - std::exp(-1 / (0.1 * sr)));
-    dcK = float(1 - std::exp(-2 * PI * 5 / sr));
+    relK = float(1 - s88m::exp(-1 / (0.1 * sr)));
+    dcK = float(1 - s88m::exp(-2 * PI * 5 / sr));
     const double att[3] = { 0.03, 0.015, 0.008 }, rel[3] = { 0.25, 0.18, 0.12 };
-    for (int b = 0; b < 3; ++b) { glueAtt[b] = 1 - std::exp(-16 / (att[b] * sr)); glueRel[b] = 1 - std::exp(-16 / (rel[b] * sr)); }
+    for (int b = 0; b < 3; ++b) { glueAtt[b] = 1 - s88m::exp(-16 / (att[b] * sr)); glueRel[b] = 1 - s88m::exp(-16 / (rel[b] * sr)); }
     for (int k = 0; k < 2; ++k) { lo1[k].lowpass(GLUE_F1, 0.70710678, sr); mhi1[k].highpass(GLUE_F2, 0.70710678, sr); }
     // K-weighting (BS.1770) for this rate
     {
         double f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196;
-        double K = std::tan(PI * f0 / sr), Vh = std::pow(10.0, G / 20), Vb = std::pow(Vh, 0.4996667741545416);
+        double K = s88m::tan(PI * f0 / sr), Vh = s88m::pow(10.0, G / 20), Vb = s88m::pow(Vh, 0.4996667741545416);
         double a0 = 1 + K / Q + K * K;
         kShelf.b0 = (Vh + Vb * K / Q + K * K) / a0; kShelf.b1 = 2 * (K * K - Vh) / a0; kShelf.b2 = (Vh - Vb * K / Q + K * K) / a0;
         kShelf.a1 = 2 * (K * K - 1) / a0; kShelf.a2 = (1 - K / Q + K * K) / a0;
-        f0 = 38.13547087602444; Q = 0.5003270373238773; K = std::tan(PI * f0 / sr); a0 = 1 + K / Q + K * K;
+        f0 = 38.13547087602444; Q = 0.5003270373238773; K = s88m::tan(PI * f0 / sr); a0 = 1 + K / Q + K * K;
         kHp.b0 = 1; kHp.b1 = -2; kHp.b2 = 1; kHp.a1 = 2 * (K * K - 1) / a0; kHp.a2 = (1 - K / Q + K * K) / a0;
     }
     hop = std::max(1, int(sr * 0.1));
@@ -92,10 +93,10 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
     if (playing && !wasPlaying) { for (auto& h : histCount) h = 0; st.lufsI = -100; } // the integrated loudness: since play
     wasPlaying = playing;
     // ---------------------------------------------------------------- the song's trim
-    const float tg = std::pow(10.f, clampf(m.gain, -24, 24) / 20);
+    const float tg = s88m::pow(10.f, clampf(m.gain, -24, 24) / 20);
     if (trim < 0) { trim = tg; trimNow = tg; }
     if (tg != trim || std::fabs(trimNow - tg) > 1e-6f) {
-        const float k = float(1 - std::exp(-1 / (0.01 * sr)));
+        const float k = float(1 - s88m::exp(-1 / (0.01 * sr)));
         for (int i = 0; i < n; ++i) { trimNow += (tg - trimNow) * k; L[i] *= trimNow; R[i] *= trimNow; }
         trim = tg;
     } else if (tg != 1) for (int i = 0; i < n; ++i) { L[i] *= tg; R[i] *= tg; }
@@ -106,7 +107,7 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
     // ---------------------------------------------------------------- mono bass
     if (m.monoHz != monoHzNow) { monoHzNow = m.monoHz; for (auto& b : sideHp) b.highpass(m.monoHz, 0.70710678, sr); }
     {
-        const float target = m.monoBass ? 1.f : 0.f, k = float(1 - std::exp(-1 / (0.01 * sr)));
+        const float target = m.monoBass ? 1.f : 0.f, k = float(1 - s88m::exp(-1 / (0.01 * sr)));
         if (target > 0 || monoW > 1e-4f)
             for (int i = 0; i < n; ++i) {
                 monoW += (target - monoW) * k;
@@ -124,7 +125,7 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
         const double thrBase[3] = { -6, -8, -14 };
         const double ratio = 1 + 1.5 * glue, knee = 6;
         float gNow[3], gStep[3];
-        for (int b = 0; b < 3; ++b) { gNow[b] = float(std::pow(10.0, -glueGr[b] / 20)); gStep[b] = 0; }
+        for (int b = 0; b < 3; ++b) { gNow[b] = float(s88m::pow(10.0, -glueGr[b] / 20)); gStep[b] = 0; }
         for (int i0 = 0; i0 < n; i0 += 16) {
             const int cnt = std::min(16, n - i0);
             float band[3][2][16];
@@ -144,13 +145,13 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
             for (int b = 0; b < 3; ++b) {
                 const double x = ms[b] / (2.0 * cnt);
                 glueEnv[b] += (x - glueEnv[b]) * (x > glueEnv[b] ? glueAtt[b] : glueRel[b]);
-                const double db = glueEnv[b] > 1e-12 ? 10 * std::log10(glueEnv[b]) : -120;
+                const double db = glueEnv[b] > 1e-12 ? 10 * s88m::log10(glueEnv[b]) : -120;
                 const double over = db - (thrBase[b] - 8 * glue);
                 double gr = 0;
                 if (over > knee / 2) gr = over * (1 - 1 / ratio);
                 else if (over > -knee / 2) { const double y = over + knee / 2; gr = (1 - 1 / ratio) * y * y / (2 * knee); }
                 glueGr[b] = std::min(4.0, gr);
-                const float gT = float(std::pow(10.0, -glueGr[b] / 20));
+                const float gT = float(s88m::pow(10.0, -glueGr[b] / 20));
                 gStep[b] = (gT - gNow[b]) / float(cnt);
             }
             for (int i = 0; i < cnt; ++i) {
@@ -167,7 +168,7 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
         for (int b = 0; b < 3; ++b) st.glueGr[b] = float(glueGr[b]);
     } else for (auto& g : st.glueGr) g = 0;
     // ---------------------------------------------------------------- the true-peak limiter
-    const float ceil = m.limiter ? std::pow(10.f, clampf(m.ceiling, -12, 0) / 20) : 1e9f;
+    const float ceil = m.limiter ? s88m::pow(10.f, clampf(m.ceiling, -12, 0) / 20) : 1e9f;
     const int DL = MAX_LA + 2 * TP_HALF, delay = latency(), H = 2 * TP_HALF;
     float bpk = 0;
     for (int i = 0; i < n; ++i) bpk = std::max(bpk, std::max(std::fabs(L[i]), std::fabs(R[i])));
@@ -207,8 +208,8 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
         gMin = std::min(gMin, g);
     }
     if (std::fabs(boxSum - lookahead) < 1e-3 && relG == 1.f && sinceLow > 2 * lookahead) boxSum = lookahead; // no drift while idle
-    const float grMax = -20 * std::log10(std::max(gMin, 1e-6f));
-    limGr = std::max(grMax, limGr * std::pow(0.5f, float(n) / float(sr * 0.1)));
+    const float grMax = -20 * s88m::log10(std::max(gMin, 1e-6f));
+    limGr = std::max(grMax, limGr * s88m::pow(0.5f, float(n) / float(sr * 0.1)));
     st.limiterGr = limGr;
     // ---------------------------------------------------------------- tape, after the limiter, 6 dB under its knee
     // It came before the limiter, a cubic clip that tops out at full scale, and the leveller's trim (RIVER's +16 dB)
@@ -236,7 +237,7 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
                 if (std::fabs(x[i]) < 1e-20f) x[i] = 0; // (no denormals out of a dying tail)
             }
         }
-        st.tapeDb = eIn > 1e-12 ? float(10 * std::log10(eRes / eIn + 1e-12)) : -100.f;
+        st.tapeDb = eIn > 1e-12 ? float(10 * s88m::log10(eRes / eIn + 1e-12)) : -100.f;
     } else st.tapeDb = -100;
     // ---------------------------------------------------------------- the DAC
     if (m.bits < 16) {
@@ -289,12 +290,12 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
             if (hopsSeen >= 4 && mom > -70) histCount[std::clamp(int((mom + 70) * 10), 0, HIST - 1)]++;
             // integrated: the blocks above -70, then above 10 LU under their mean
             double sum = 0; uint64_t cnt = 0;
-            for (int b = 0; b < HIST; ++b) if (histCount[b]) { sum += histCount[b] * std::pow(10.0, (b * 0.1 - 70 + 0.05 + 0.691) / 10); cnt += histCount[b]; }
+            for (int b = 0; b < HIST; ++b) if (histCount[b]) { sum += histCount[b] * s88m::pow(10.0, (b * 0.1 - 70 + 0.05 + 0.691) / 10); cnt += histCount[b]; }
             if (cnt) {
                 const float rel = lk(sum / double(cnt)) - 10;
                 const int from = std::clamp(int((rel + 70) * 10), 0, HIST);
                 sum = 0; cnt = 0;
-                for (int b = from; b < HIST; ++b) if (histCount[b]) { sum += histCount[b] * std::pow(10.0, (b * 0.1 - 70 + 0.05 + 0.691) / 10); cnt += histCount[b]; }
+                for (int b = from; b < HIST; ++b) if (histCount[b]) { sum += histCount[b] * s88m::pow(10.0, (b * 0.1 - 70 + 0.05 + 0.691) / 10); cnt += histCount[b]; }
                 st.lufsI = cnt ? lk(sum / double(cnt)) : -100.f;
             }
         }
@@ -304,20 +305,20 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
     if (tpHoldN >= int(sr * 0.1)) { tpHoldN = 0; tpBin = (tpBin + 1) % 30; tpBins[tpBin] = 0; }
     tpHold = 0;
     for (float x : tpBins) tpHold = std::max(tpHold, x);
-    st.truePeak = tpHold > 1e-9f ? 20 * std::log10(tpHold) : -100.f;
+    st.truePeak = tpHold > 1e-9f ? 20 * s88m::log10(tpHold) : -100.f;
     // ---------------------------------------------------------------- the phase meter (section 35): the correlation of
     // the left and the right (+1 mono, 0 unrelated, -1 out of phase: what a mono radio cancels), and the mid's and the
     // side's level, each over 300 ms
     {
         double lr = 0, ll = 0, rr = 0;
         for (int i = 0; i < n; ++i) { lr += double(L[i]) * R[i]; ll += double(L[i]) * L[i]; rr += double(R[i]) * R[i]; }
-        const double a = 1 - std::exp(-double(n) / (0.3 * sr));
+        const double a = 1 - s88m::exp(-double(n) / (0.3 * sr));
         cLR += (lr / n - cLR) * a; cLL += (ll / n - cLL) * a; cRR += (rr / n - cRR) * a;
         const double den = std::sqrt(cLL * cRR);
         st.corr = den > 1e-12 ? float(std::clamp(cLR / den, -1.0, 1.0)) : 1.f;
         const double mid = (cLL + cRR + 2 * cLR) / 4, side = std::max(0.0, (cLL + cRR - 2 * cLR) / 4);
-        st.midDb = mid > 1e-12 ? float(10 * std::log10(mid)) : -100.f;
-        st.sideDb = side > 1e-12 ? float(10 * std::log10(side)) : -100.f;
+        st.midDb = mid > 1e-12 ? float(10 * s88m::log10(mid)) : -100.f;
+        st.sideDb = side > 1e-12 ? float(10 * s88m::log10(side)) : -100.f;
         if (cLL < 1e-30) cLL = 0;
         if (cRR < 1e-30) cRR = 0;
         if (std::fabs(cLR) < 1e-30) cLR = 0;

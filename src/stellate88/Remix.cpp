@@ -2,6 +2,7 @@
 #include "Mangles.h"
 #include <algorithm>
 #include <cmath>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -32,8 +33,8 @@ int remixIndex(const char* const* names, int n, const std::string& s, int fallba
 namespace {
 constexpr double QUANT16[numRemixQuant] = { 0, 1, 4, 16 };
 constexpr double SLICE16[numRemixSlice] = { 0, 4, 2, 1, 0.5 };
-const double E5 = std::exp(-5.0);
-inline double slowCurve(double x, int curve) { return curve == 0 ? 1 - x : (std::exp(-5 * x) - E5) / (1 - E5); } // the speed, 1 -> 0
+const double E5 = s88m::exp(-5.0);
+inline double slowCurve(double x, int curve) { return curve == 0 ? 1 - x : (s88m::exp(-5 * x) - E5) / (1 - E5); } // the speed, 1 -> 0
 inline double fastCurve(double x, int curve) { return curve == 0 ? x : 1 - slowCurve(x, 1); }                     // 0 -> 1
 } // namespace
 
@@ -182,7 +183,7 @@ double Remix::where(double e16, double s16, float& seam) const {
     case RM_SCRATCH: {
         const double ph = std::fmod(e16, 2.0) / 2, drift = std::fmod(e16, 8.0);
         seamOf(drift * s16, 8 * s16);
-        return ch.anchor + (-4 + drift * 0.25 + 1.5 * (0.5 - 0.5 * std::cos(2 * PI * ph))) * s16;
+        return ch.anchor + (-4 + drift * 0.25 + 1.5 * (0.5 - 0.5 * s88m::cos(2 * PI * ph))) * s16;
     }
     case RM_PICKUP: { // the caught 1/16, from its start, again every 1/16
         const double idx = std::fmod(std::max(0.0, e16), 1.0) * s16;
@@ -382,8 +383,8 @@ void Remix::process(float* L, float* R, int n, const Clock& clk) {
         case RM_PICKUP: { // each echo 18 dB down by the end of the length, and darker, as a tape echo's feedback is
             float seam;
             const double p = where(e16, s16, seam), k = std::floor(std::max(0.0, e16));
-            const float gk = std::pow(10.f, float(-18 * k / std::max(1.0, ch.curve16)) / 20);
-            const float a = std::max(0.06f, float(std::pow(0.88, k)));
+            const float gk = s88m::pow(10.f, float(-18 * k / std::max(1.0, ch.curve16)) / 20);
+            const float a = std::max(0.06f, float(s88m::pow(0.88, k)));
             for (int c = 0; c < 2; ++c) { pickLp[c] += (ring(c, p) - pickLp[c]) * a; wet[c] = pickLp[c] * gk * seam; }
             break;
         }
@@ -397,14 +398,14 @@ void Remix::process(float* L, float* R, int n, const Clock& clk) {
             if (coefN-- <= 0) {
                 coefN = 16;
                 const double tri = x < 0.5 ? 2 * x : 2 - 2 * x;
-                const double hz = ch.mode == RM_BUILD ? 40 * std::pow(80.0, x) : 18000 * std::pow(220.0 / 18000, tri);
-                const double gg = std::tan(PI * std::min(hz, sr * 0.45) / sr), q = ch.mode == RM_BUILD ? 0.8 : 1.1;
+                const double hz = ch.mode == RM_BUILD ? 40 * s88m::pow(80.0, x) : 18000 * s88m::pow(220.0 / 18000, tri);
+                const double gg = s88m::tan(PI * std::min(hz, sr * 0.45) / sr), q = ch.mode == RM_BUILD ? 0.8 : 1.1;
                 fk = float(1 / q);
                 fa1 = float(1 / (1 + gg * (gg + 1 / q)));
                 fa2 = float(gg) * fa1;
                 fa3 = float(gg) * fa2;
             }
-            const float lev = ch.mode == RM_BUILD ? std::pow(10.f, float(-9 + 9 * x) / 20) : 1.f;
+            const float lev = ch.mode == RM_BUILD ? s88m::pow(10.f, float(-9 + 9 * x) / 20) : 1.f;
             for (int c = 0; c < 2; ++c) {
                 float* z = svf[c];
                 const float v3 = wet[c] - z[1], v1 = fa1 * z[0] + fa2 * v3, v2 = z[1] + fa2 * z[0] + fa3 * v3;

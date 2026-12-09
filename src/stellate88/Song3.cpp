@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -35,7 +36,7 @@ float laneShaped(int shape, float intensity, float prev, float cur, float next, 
     case LS_RISE: return cur * (1 - k * (1 - u));    // from k of the way down to nothing, up to the level; then the next snaps in
     case LS_FALL: {                                  // the level, then falling away as a pluck does, k of the way to nothing
         constexpr float R = 4, E = 0.98168436f;      // (E: 1 - e^-R)
-        return cur * (1 - k * (1 - std::exp(-R * u)) / E);
+        return cur * (1 - k * (1 - s88m::exp(-R * u)) / E);
     }
     default: return cur;
     }

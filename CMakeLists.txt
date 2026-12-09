@@ -26,6 +26,16 @@ set(S88_ENGINE_SOURCES
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
   src/stellate88/Song3.cpp src/stellate88/Audio.cpp src/stellate88/Fold.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/Antialias.cpp src/stellate88/Converter.cpp src/stellate88/VoiceSimd.cpp src/stellate88/OscLib.cpp
   src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp src/stellate88/SmartMeter.cpp src/stellate88/SmartEq.cpp)
+# The engine's maths: musl's sin, exp, pow and the rest (third_party/musl-math, MIT), renamed s88m_*, so the plugin
+# and the browser (wasm/build.sh builds the same files) compute alike, bit for bit (src/stellate88/Maths.h; ENGINE-REVIEW
+# change 10). No fused multiply-adds and musl's FMA paths off (__FP_FAST_FMA undefined), as wasm has none.
+file(GLOB S88_MUSL_MATH_SOURCES ${CMAKE_SOURCE_DIR}/third_party/musl-math/*.c)
+add_library(s88_musl_math STATIC ${S88_MUSL_MATH_SOURCES})
+target_include_directories(s88_musl_math PRIVATE ${CMAKE_SOURCE_DIR}/third_party/musl-math)
+if(NOT MSVC)
+  target_compile_options(s88_musl_math PRIVATE -std=gnu99 -O2 -ffp-contract=off -fno-builtin -U__FP_FAST_FMA -U__FP_FAST_FMAF
+    -include ${CMAKE_SOURCE_DIR}/third_party/musl-math/s88m_prefix.h -w)
+endif()
 # S88_FUZZ: only the engine, sanitized, with its libFuzzer targets and tests (tests/fuzz/fuzz.cmake); nothing else
 option(S88_FUZZ "Build the STELLATE 88 engine with ASan+UBSan and libFuzzer targets (a clang with libFuzzer)" OFF)
 if(S88_FUZZ)
@@ -117,6 +127,7 @@ add_test(NAME smoketest COMMAND smoketest WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 # =============================================================================
 # The engine is plain C++17 with no JUCE, so it can run headless (and in WebAssembly).
 add_library(s88_engine STATIC ${S88_ENGINE_SOURCES})
+target_link_libraries(s88_engine PUBLIC s88_musl_math)
 target_compile_features(s88_engine PUBLIC cxx_std_17)
 if(MSVC)
   target_compile_options(s88_engine PRIVATE /W4)
@@ -129,8 +140,9 @@ else()
   endif()
   # multiply-adds fused by an expression's shape, the same for a vector as for a scalar (Simd.h): stated, not left to
   # the compiler's default, so a toolchain change cannot silently change the sound (ENGINE-REVIEW change 9)
-  set(S88_FP_CONTRACT on CACHE STRING "the engine's -ffp-contract (on: arm64 fuses multiply-adds; off: as wasm)")
-  target_compile_options(s88_engine PUBLIC -ffp-contract=${S88_FP_CONTRACT})
+  # off (Paul, 2026-12-08: ENGINE-REVIEW change 10): wasm has no fused multiply-add, so neither does the plugin; with
+  # the one maths library (s88_musl_math) the two render bit for bit
+  target_compile_options(s88_engine PUBLIC -ffp-contract=off)
 endif()
 
 add_executable(s88test tests/s88test.cpp)
@@ -325,6 +337,7 @@ target_link_libraries(s88reverb PRIVATE s88_engine)
 # The singing voice (spec 21): the TUBE's tract data (build/s88tractfit > src/stellate88/TractData.h) and renders for the
 # ear (build/s88sing [ui] phrase|choir|song ...)
 add_executable(s88tractfit tools/tract_fit.cpp)
+target_link_libraries(s88tractfit PRIVATE s88_musl_math)
 add_executable(s88sing tools/sing_render.cpp)
 target_link_libraries(s88sing PRIVATE s88_engine)
 

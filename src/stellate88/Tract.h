@@ -6,6 +6,7 @@
 #include "TractData.h"
 #include <algorithm>
 #include <cmath>
+#include "Maths.h"
 
 namespace s88 {
 namespace tract {
@@ -46,11 +47,11 @@ inline void qToSquare(float q1, float q2, float& x, float& y) {
 // the (q1, q2) whose F1 and F2 (17.5 cm) are f1, f2, from a start near it (Newton's method in log frequency; a start of
 // NAN: the grid's nearest point first). Returns the remaining error (log, rms of the two)
 inline float qFromFormants(float f1, float f2, float& q1, float& q2) {
-    const float l1 = std::log(std::max(50.f, f1)), l2 = std::log(std::max(100.f, f2));
+    const float l1 = s88m::log(std::max(50.f, f1)), l2 = s88m::log(std::max(100.f, f2));
     if (!(q1 == q1) || !(q2 == q2)) {
         float best = 1e9f;
         for (int j = 0; j < GRID; ++j) for (int i = 0; i < GRID; ++i) {
-            const float d1 = std::log(FGRID[j][i][0]) - l1, d2 = std::log(FGRID[j][i][1]) - l2, e = d1 * d1 + d2 * d2;
+            const float d1 = s88m::log(FGRID[j][i][0]) - l1, d2 = s88m::log(FGRID[j][i][1]) - l2, e = d1 * d1 + d2 * d2;
             if (e < best) { best = e; q1 = Q1_LO + (Q1_HI - Q1_LO) * float(i) / float(GRID - 1); q2 = Q2_LO + (Q2_HI - Q2_LO) * float(j) / float(GRID - 1); }
         }
     }
@@ -61,11 +62,11 @@ inline float qFromFormants(float f1, float f2, float& q1, float& q2) {
         formantsAt(q1, q2, f);
         formantsAt(q1 + h1, q2, a);
         formantsAt(q1, q2 + h2, b);
-        const float r1 = std::log(f[0]) - l1, r2 = std::log(f[1]) - l2;
+        const float r1 = s88m::log(f[0]) - l1, r2 = s88m::log(f[1]) - l2;
         e = std::sqrt(0.5f * (r1 * r1 + r2 * r2));
         if (e < 1e-4f) break;
-        const float j11 = (std::log(a[0]) - std::log(f[0])) / h1, j12 = (std::log(b[0]) - std::log(f[0])) / h2;
-        const float j21 = (std::log(a[1]) - std::log(f[1])) / h1, j22 = (std::log(b[1]) - std::log(f[1])) / h2;
+        const float j11 = (s88m::log(a[0]) - s88m::log(f[0])) / h1, j12 = (s88m::log(b[0]) - s88m::log(f[0])) / h2;
+        const float j21 = (s88m::log(a[1]) - s88m::log(f[1])) / h1, j22 = (s88m::log(b[1]) - s88m::log(f[1])) / h2;
         const float det = j11 * j22 - j12 * j21;
         float d1, d2;
         if (std::fabs(det) > 1e-6f) { d1 = (j22 * r1 - j12 * r2) / det; d2 = (-j21 * r1 + j11 * r2) / det; }
@@ -85,8 +86,8 @@ inline void gradientOf(int k, float q1, float q2, float& g1, float& g2) {
     formantsAt(q1, q2, f);
     formantsAt(std::min(Q1_HI, q1 + h1), q2, a);
     formantsAt(q1, std::min(Q2_HI, q2 + h2), b);
-    g1 = (std::log(a[k]) - std::log(f[k])) / h1;
-    g2 = (std::log(b[k]) - std::log(f[k])) / h2;
+    g1 = (s88m::log(a[k]) - s88m::log(f[k])) / h1;
+    g2 = (s88m::log(b[k]) - s88m::log(f[k])) / h2;
     const float n = std::sqrt(g1 * g1 + g2 * g2);
     if (n > 1e-6f) { g1 /= n; g2 /= n; } else { g1 = k ? 0.f : 1.f; g2 = k ? 1.f : 0.f; }
 }

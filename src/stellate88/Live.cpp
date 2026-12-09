@@ -3,6 +3,7 @@
 #include "EngineRt.h"
 #include <algorithm>
 #include <cmath>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -298,7 +299,7 @@ void Engine::handleMidi(const MidiEvent& e) {
             switch (e.d1) {
             case 1: rt.modWheel = float(e.d2) / 127.f; break;
             case 5: // glide time: 0..127 is 0..1.5 s, on a curve
-                rt.ccGlide = 1500.f * std::pow(float(e.d2) / 127.f, 2.f);
+                rt.ccGlide = 1500.f * s88m::pow(float(e.d2) / 127.f, 2.f);
                 if (rt.ccGlideOn != 0) tr.patch.glide = rt.ccGlide;
                 break;
             case 65: // glide on and off

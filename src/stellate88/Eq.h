@@ -8,6 +8,7 @@
 // Butterworth high-pass before the shelves (spec 14.1; SMART MIX's low end, 17.3).
 #pragma once
 #include <cmath>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -26,7 +27,7 @@ inline double gainDb(double v) { return v >= 64 ? (v - 64) / 63 * 15 : (v - 64) 
 // a log scale from lo (0) to hi (127) through mid at the default d: two log segments meeting there, so each default lands
 // exactly (ui/model.js M.eqLowHz etc. are the same functions)
 inline double logThrough(double v, double lo, double mid, double hi, double d) {
-    return v <= d ? lo * std::pow(mid / lo, v / d) : mid * std::pow(hi / mid, (v - d) / (127 - d));
+    return v <= d ? lo * s88m::pow(mid / lo, v / d) : mid * s88m::pow(hi / mid, (v - d) / (127 - d));
 }
 inline double lowHz(double v) { return logThrough(v, 20, 100, 500, 64); }
 inline double midHz(double v) { return logThrough(v, 200, 1000, 8000, 55); }

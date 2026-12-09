@@ -4,6 +4,7 @@
 #include <cmath>
 #include <complex>
 #include <cstdint>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -23,7 +24,7 @@ void fft(std::vector<std::complex<double>>& a, bool inverse) {
     }
     for (size_t len = 2; len <= n; len <<= 1) {
         const double ang = TAU / double(len) * (inverse ? 1 : -1);
-        const std::complex<double> wl(std::cos(ang), std::sin(ang));
+        const std::complex<double> wl(s88m::cos(ang), s88m::sin(ang));
         for (size_t i = 0; i < n; i += len) {
             std::complex<double> w(1);
             for (size_t j = 0; j < len / 2; ++j) {
@@ -39,27 +40,27 @@ void fft(std::vector<std::complex<double>>& a, bool inverse) {
 double fold(double x) { double t = (x + 1) / 4; t -= std::floor(t); return t < 0.5 ? 4 * t - 1 : 3 - 4 * t; }
 // 8-bit chip words
 int u8(double x) { return std::clamp(int(x * 256), 0, 255); }
-int sin8(double x) { return std::clamp(int(std::lround(127.5 + 127.5 * std::sin(TAU * x))), 0, 255); }
+int sin8(double x) { return std::clamp(int(std::lround(127.5 + 127.5 * s88m::sin(TAU * x))), 0, 255); }
 int tri8(double x) { return std::clamp(int(x < 0.5 ? x * 512 : 511.99 - x * 512), 0, 255); }
 
 // frame i of a library wave at phase x (0..1), any scale (the spectrum is normalised)
 double shapeAt(int w, int i, double x) {
     switch (w) {
-    case W_HALFSINE: return std::max(0.0, std::sin(TAU * x));
-    case W_FULLSINE: return std::fabs(std::sin(TAU / 2 * x));
+    case W_HALFSINE: return std::max(0.0, s88m::sin(TAU * x));
+    case W_FULLSINE: return std::fabs(s88m::sin(TAU / 2 * x));
     case W_TRISAWM: { static const double A[5] = { 0.5, 0.65, 0.8, 0.92, 1.0 }; const double a = A[i]; return x < a ? -1 + 2 * x / a : 1 - 2 * (x - a) / (1 - a); }
     case W_PARABOLIC: return (2 * x - 1) * (2 * x - 1);
-    case W_EXPO: { static const double C[4] = { 1, 2.5, 5, 9 }; const double c = C[i]; return (std::exp(c * x) - 1) / (std::exp(c) - 1); }
-    case W_LOG: { static const double C[4] = { 1, 2.5, 5, 9 }; const double c = C[i]; return std::log1p((std::exp(c) - 1) * x) / c; }
+    case W_EXPO: { static const double C[4] = { 1, 2.5, 5, 9 }; const double c = C[i]; return (s88m::exp(c * x) - 1) / (s88m::exp(c) - 1); }
+    case W_LOG: { static const double C[4] = { 1, 2.5, 5, 9 }; const double c = C[i]; return s88m::log1p((s88m::exp(c) - 1) * x) / c; }
     case W_STEP4: case W_STEP8: case W_STEP16: {
         const int n = w == W_STEP4 ? 4 : w == W_STEP8 ? 8 : 16;
-        return std::sin(TAU * (std::floor(x * n) + 0.5) / n);
+        return s88m::sin(TAU * (std::floor(x * n) + 0.5) / n);
     }
     case W_ORGAN: { // nine drawbars over a cycle of the 16': 16', 5 1/3', 8', 4', 2 2/3', 2', 1 3/5', 1 1/3', 1'; 3 dB a step
         static const int H[9] = { 1, 3, 2, 4, 6, 8, 10, 12, 16 };
         static const char* const REG[5] = { "008000000", "888000000", "838000000", "008888000", "888888888" };
         double y = 0;
-        for (int d = 0; d < 9; ++d) { const int lv = REG[i][d] - '0'; if (lv > 0) y += std::pow(10.0, -3.0 * (8 - lv) / 20) * std::sin(TAU * H[d] * x); }
+        for (int d = 0; d < 9; ++d) { const int lv = REG[i][d] - '0'; if (lv > 0) y += s88m::pow(10.0, -3.0 * (8 - lv) / 20) * s88m::sin(TAU * H[d] * x); }
         return y;
     }
     case W_FORMANT: { // a vowel's formants on the harmonics of a 130 Hz note: A, E, I, O, U
@@ -68,8 +69,8 @@ double shapeAt(int w, int i, double x) {
         for (int h = 1; h < 40; ++h) {
             const double f = 130.0 * h;
             double a = 0;
-            for (int q = 0; q < 3; ++q) { const double d = (f - F[i][q]) / (90 + 40 * q); a += std::exp(-d * d) / (1 + q); }
-            y += (a + 0.02 / h) * std::cos(TAU * h * x);
+            for (int q = 0; q < 3; ++q) { const double d = (f - F[i][q]) / (90 + 40 * q); a += s88m::exp(-d * d) / (1 + q); }
+            y += (a + 0.02 / h) * s88m::cos(TAU * h * x);
         }
         return y;
     }
@@ -95,8 +96,8 @@ double shapeAt(int w, int i, double x) {
         default: return (s * 3 + t) & 255;
         }
     }
-    case W_FOLD: { static const double G[6] = { 1, 1.5, 2.2, 3, 4.5, 6 }; return fold(G[i] * std::sin(TAU * x)); }
-    default: return std::sin(TAU * x);
+    case W_FOLD: { static const double G[6] = { 1, 1.5, 2.2, 3, 4.5, 6 }; return fold(G[i] * s88m::sin(TAU * x)); }
+    default: return s88m::sin(TAU * x);
     }
 }
 int framesOf(int w) {

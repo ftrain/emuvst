@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -896,7 +897,7 @@ void fxReach(const Song& s, double reach[numFx][numFx]) {
         for (int j = i + 1; j < numFx; ++j) {
             const int q = std::clamp(s.fxOrder[j], 0, numFx - 1);
             if (s.fx[size_t(q)].type == FX_OFF) continue;
-            gain *= std::pow(double(s.fx[size_t(from)].feed) / 100, 2);
+            gain *= s88m::pow(double(s.fx[size_t(from)].feed) / 100, 2);
             if (gain <= 0) break;
             reach[k][q] = gain;
             from = q;
@@ -912,8 +913,8 @@ double fxReturnPower(const Song& s, const float* sends, bool onlyReverbs) {
         if (s.fx[size_t(k)].type == FX_OFF) continue;
         double r = 0;
         for (int j = 0; j < numFx; ++j)
-            if (reach[k][j] > 0 && (!onlyReverbs || isReverbFx(s.fx[size_t(j)].type))) r += reach[k][j] * std::pow(s.fx[size_t(j)].ret / 100 * 1.4, 2);
-        fx += std::pow(sends[k] / 100, 2) * r;
+            if (reach[k][j] > 0 && (!onlyReverbs || isReverbFx(s.fx[size_t(j)].type))) r += reach[k][j] * s88m::pow(s.fx[size_t(j)].ret / 100 * 1.4, 2);
+        fx += s88m::pow(sends[k] / 100, 2) * r;
     }
     return fx;
 }
@@ -1303,7 +1304,7 @@ bool tuningTable(const Json& j, int songKey, std::array<float, 128>& out) {
     const bool hasRef = j["ref"].integer(-1) >= 0 && j["hz"].num(0) > 0;
     const int ref = hasRef ? std::clamp(int(j["ref"].integer(69)), 0, 127) : root;
     const double hz = hasRef ? j["hz"].num(440) : noteHz(ref);
-    const double refNote = 69 + 12 * std::log2(hz / 440);
+    const double refNote = 69 + 12 * s88m::log2(hz / 440);
     for (int k = 0; k < 128; ++k) out[size_t(k)] = float(refNote + (cents[k] - cents[ref]) / 100);
     return true;
 }
@@ -1312,7 +1313,7 @@ bool tuningTable(const Json& j, int songKey, std::array<float, 128>& out) {
 void applyDecay(Track& t) { applyDecayValue(t, t.decay); }
 
 void applyDecayValue(Track& t, float decay) {
-    const float mul = std::pow(2.f, (clampf(decay, 0, 100) - 50) / 25);
+    const float mul = s88m::pow(2.f, (clampf(decay, 0, 100) - 50) / 25);
     for (int g = 0; g <= int(t.progs.size()); ++g)
     for (int k = 0; k < 9; ++k) {
         Patch& P = k == 0 ? t.sound(g) : t.kitOf(g)[size_t(k - 1)];

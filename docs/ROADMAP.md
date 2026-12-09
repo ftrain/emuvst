@@ -219,6 +219,8 @@ Things already known to look at:
   emscripten's musl differ in the last bit of every transcendental function (one SINE operator shows it). The fix,
   waiting on Paul: one vendored maths library (musl's, MIT) in both builds and contraction off. That makes them
   bit for bit, and every golden moves once.
+  *Made (2026-12-08, Paul: "Use the library"): musl's maths in both builds, contraction off; every demo song bit for
+  bit in the plugin and the browser, and the test demands it. Goldens moved once (ENGINE-REVIEW change 10).*
 
 ## 8. Many frontends on one engine; languages; right to left
 
@@ -395,6 +397,17 @@ New requests go here, at the end, in the order they came; the roadmap above come
     glottal pulses. This is a recorded cube the singer drives.)
     - A VOICES cube for singing: X the register, Y the vowel (A, E, I, O, U), Z the effort (breathy to belted),
       analysed from free recordings of sung vowels (licences checked against GPLv3).
+      *Candidates (2026-12-08, licences read on their pages; nothing downloaded; Paul picks):*
+      1. *VocalSet v1.2 (Wilkins et al., Northwestern; zenodo.org/records/1442513): CC BY 4.0. 20 trained singers, all
+         five vowels, scales, arpeggios and long tones; straight, breathy, belt, vibrato, fry. 8.1 GB (two zips),
+         44.1 kHz WAV. The only free set with singers x vowels x range x effort: the first choice.*
+      2. *EMVD v1.1 (Tailleur et al.; zenodo.org/records/17813678): CC BY 4.0. 27 singers holding a, i, u for 5 s,
+         clear at three registers and distorted (growl, scream). 1.0 GB. Only three vowels: past belt, if wanted.*
+      3. *PJS v1.1 (Koguchi, Takamichi): CC BY-SA 4.0 (one way into GPLv3). One singer, 100 labelled Japanese songs,
+         0.26 GB, 48 kHz; vowels cut from it. Secondary.*
+      *Rejected for NonCommercial or unclear terms: the Phonation Modes Dataset (CC BY-NC-SA, the best match
+      otherwise), the Vocal Mode Classification set, the Choral Singing Dataset, Dagstuhl ChoirSet, CSD, OpenSinger,
+      M4Singer, GTSinger, SVQTD, NUS-48E. Freesound has no suitable CC0 sung-vowel pack.*
     - The singer drives it: its vowel to Y (the VOWEL route it already has), its pitch to X, its dynamics to Z,
       with the consonants still the speech engine's.
 11. **MANGLE as a tab on each operator, not an operator** (Paul, 2026-12-07: "Make mangle a tab on the voice. Every

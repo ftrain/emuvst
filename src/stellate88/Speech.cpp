@@ -6,6 +6,7 @@
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -82,15 +83,15 @@ void* periodTapCtx = nullptr;
 void Reso::set(double f, double bw, double sr, bool anti) {
     f = std::min(f, sr * 0.47);
     const double T = 1 / sr;
-    const double C = -std::exp(-2 * PI * bw * T), B = 2 * std::exp(-PI * bw * T) * std::cos(2 * PI * f * T), A = 1 - B - C;
+    const double C = -s88m::exp(-2 * PI * bw * T), B = 2 * s88m::exp(-PI * bw * T) * s88m::cos(2 * PI * f * T), A = 1 - B - C;
     if (!anti) { a = float(A); b = float(B); c = float(C); }
     else { a = float(1 / A); b = float(-B / A); c = float(-C / A); }
 }
 
 void Bp::set(double f, double bw, double sr) {
     f = std::min(f, sr * 0.47);
-    const double r = std::exp(-PI * bw / sr);
-    b = float(2 * r * std::cos(2 * PI * f / sr));
+    const double r = s88m::exp(-PI * bw / sr);
+    b = float(2 * r * s88m::cos(2 * PI * f / sr));
     c = float(-r * r);
     g = float((1 - r * r) / 2);
 }
@@ -127,8 +128,8 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     foldSet = false; // (a character's octave, found from the note's pitch at its first control block)
     gain = 1 / std::sqrt(float(n)); // singers apart in pitch and phase add in power, as unison does
     if (ti.gain != 1) gain *= ti.gain;
-    agcPw = float(1 - std::exp(-1 / (0.06 * sr)));
-    agcK = float(1 - std::exp(-16 / (0.09 * sr))); // (a control block of 16)
+    agcPw = float(1 - s88m::exp(-1 / (0.06 * sr)));
+    agcK = float(1 - s88m::exp(-16 / (0.09 * sr))); // (a control block of 16)
     nrng = su.seed * 747796405u + 2891336453u;
     // the syllable's envelope, 15..40 ms: slower with a slow glide, faster when the words come fast
     atkMs = std::clamp(22.f * std::sqrt(transK) / std::sqrt(std::max(0.25f, su.rate / 100)), 15.f, 40.f);
@@ -172,14 +173,14 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
         uint32_t r = su.seed * 2246822519u + 3266489917u;
         const float med = 10 + su.scatter / 100 * 50;
         float lo = 1e9f;
-        for (int i = 0; i < n; ++i) { onset[i] = su.scatter > 0 ? med * std::exp(0.5f * gauss(r)) : 0; lo = std::min(lo, onset[i]); }
+        for (int i = 0; i < n; ++i) { onset[i] = su.scatter > 0 ? med * s88m::exp(0.5f * gauss(r)) : 0; lo = std::min(lo, onset[i]); }
         for (int i = 0; i < n; ++i) onset[i] -= lo;
     }
     const float baseLen = su.len >= 13 ? su.len : ti.len;
     // TUBE: the singers that sing through it (a legato word keeps each singer's engine)
     anyTube = false;
     for (int i = 0; i < n; ++i) anyTube = anyTube || (legato ? sg[i].engine : std::clamp(su.engines[i], 0, SE_COUNT - 1)) == SE_TUBE;
-    if (anyTube && tubeRate != sr) { tube.prepare(sr); tubeRate = sr; tubeLpK = float(1 - std::exp(-2 * PI * 4000 / sr)); }
+    if (anyTube && tubeRate != sr) { tube.prepare(sr); tubeRate = sr; tubeLpK = float(1 - s88m::exp(-2 * PI * 4000 / sr)); }
     for (int i = 0; i < maxSingers; ++i) {
         Singer& g = sg[i];
         const Singer keep = g;
@@ -249,7 +250,7 @@ ChoirFrame Choir::eval(const Singer& s, int idx, double t, float shiftNow) const
     const Seg& q = idx + 1 < nsegs ? segs[idx + 1] : g;
     const double D = g.dur;
     // DICTION: crisper (faster) transitions and stronger consonants as it goes up
-    const double tk = transK * std::exp2(-(c.diction - 50) / 50 * 0.6);
+    const double tk = transK * s88m::exp2(-(c.diction - 50) / 50 * 0.6);
     const double tin = std::min(double(transMs(p.kind, g.kind) * tk), D / 2), tout = std::min(double(transMs(g.kind, q.kind) * tk), D / 2);
     const bool first = idx == 0, last = idx + 1 >= nsegs;
     const bool carried = first && s.carryOn; // legato: from where the last word was, not from silence
@@ -275,7 +276,7 @@ ChoirFrame Choir::eval(const Singer& s, int idx, double t, float shiftNow) const
     }
     const float tb[3] = { g.b1, g.b2, g.b3 }, pb[3] = { p.b1, p.b2, p.b3 }, qb[3] = { q.b1, q.b2, q.b3 };
     // legato: the first segment's formants glide from the last word's (coarticulation across the join); LEGATO slows it
-    const double tLeg = std::min(D * 0.8, 45.0 * transK * std::exp2((c.legato - 50) / 50));
+    const double tLeg = std::min(D * 0.8, 45.0 * transK * s88m::exp2((c.legato - 50) / 50));
     auto glide = [&](float from, float v, float b, double to) { // from the carried value to the target, then on
         if (t < tLeg) return lerpf(from, v, float(t / tLeg));
         if (to > 0 && t > D - to) return lerpf(v, (v + b) / 2, float((t - (D - to)) / to));
@@ -351,7 +352,7 @@ void Choir::advance(Singer& s, double ms) {
         if (ng.kind == 'B') { // the release of a stop: a click and a burst of shaped noise
             const float dk = 0.7f + 0.6f * c.diction / 100;
             s.burst = ng.af * cons * dk;
-            s.burstK = float(std::exp(-1000 / (std::max(4.f, ng.dur) * 0.6 * sr)));
+            s.burstK = float(s88m::exp(-1000 / (std::max(4.f, ng.dur) * 0.6 * sr)));
             s.click = 0.6f * cons * dk;
             s.fp1 = ng.fp1; s.bp1 = ng.bp1; s.fp2 = ng.fp2; s.bp2 = ng.bp2;
         }
@@ -374,8 +375,8 @@ void Choir::shapeFrame(Singer& s, ChoirFrame& F, float) {
     if (s.engine == SE_TUBE) shapeTube(s, F);
     for (int i = 0; i < 5; ++i) F.f[i] *= sc;
     // OPEN: the jaw (F1 up as it opens); TONGUE: forward and back (F2)
-    F.f[0] *= std::exp2(c.open / 100 * 0.45f);
-    F.f[1] *= std::exp2(c.tongue / 100 * 0.45f + c.open / 100 * 0.06f);
+    F.f[0] *= s88m::exp2(c.open / 100 * 0.45f);
+    F.f[1] *= s88m::exp2(c.tongue / 100 * 0.45f + c.open / 100 * 0.06f);
     F.nasal = std::max(F.nasal, c.nasal / 100 * 0.8f);
     // RING: the epilarynx narrowed, F3..F5 drawn into a cluster near 3 kHz (the singer's formant), and sharper
     const float rg = c.ring / 100;
@@ -498,7 +499,7 @@ void Choir::coeffs(Singer& s, const ChoirFrame& F) {
         }
         for (int k = 0; k < 3; ++k) s.fn[k].set(F.f[k], std::max(80.f, F.bw[k] * 1.5f), sr);
         // (two poles at half F1, or over the pitch when F1 is near it: a high note's fundamental is the source's too)
-        s.fofLoK = float(1 - std::exp(-2 * PI * std::max(0.5 * F.f[0], 1.25 * double(s.hz)) / sr));
+        s.fofLoK = float(1 - s88m::exp(-2 * PI * std::max(0.5 * F.f[0], 1.25 * double(s.hz)) / sr));
     }
 }
 
@@ -509,13 +510,13 @@ void Choir::period(Singer& s) {
     // the pitch: the second-order system's, the vibrato (in late, growing), the drift, the jitter
     const float vEnv = smoothstep(float((ageMs - c.vibDelay) / 350));
     const float depth = robot ? 0.f : c.vibDepth * vibD * (0.5f + c.shape / 100) * (1 + 0.25f * s.vibDw) * vEnv;
-    const double semis = s.px + depth * std::sin(s.vibPh) + (robot ? 0.f : s.drift);
-    double f0 = 440.0 * std::exp2(semis / 12);
-    if (!s.pitchOn) f0 = c.hz * std::exp2((s.semis + s.cents / 100) / 12);
+    const double semis = s.px + depth * s88m::sin(s.vibPh) + (robot ? 0.f : s.drift);
+    double f0 = 440.0 * s88m::exp2(semis / 12);
+    if (!s.pitchOn) f0 = c.hz * s88m::exp2((s.semis + s.cents / 100) / 12);
     const double ctlHz = f0;
     if (!robot) { // FLUTTER: slow, as a real glottis's period wanders (not the white jitter's period to period)
         const double tt = ageMs / 1000 + s.flPh;
-        f0 *= 1 + FLUTTER * (std::sin(2 * PI * 12.7 * tt) + std::sin(2 * PI * 7.1 * tt) + std::sin(2 * PI * 4.7 * tt));
+        f0 *= 1 + FLUTTER * (s88m::sin(2 * PI * 12.7 * tt) + s88m::sin(2 * PI * 7.1 * tt) + s88m::sin(2 * PI * 4.7 * tt));
     }
     // (jitter steadies up high: a head voice's periods are as even in time as a chest voice's, so less in proportion; and
     // a period's error rings in an F1 tuned near the pitch, heard as a rough second pitch an octave down)
@@ -525,12 +526,12 @@ void Choir::period(Singer& s) {
     // (high notes are sung laxer, in head voice: the open phase longer, the fundamental stronger)
     const float head = 1 + 0.8f * clampf(float(f0 - 300) / 500, 0, 1);
     // (a growl keeps its fundamental: pressed past Rd 0.3 + 0.4 x GROWL, its H1 sinks under H2 and the note reads an octave up)
-    float rd = clampf(c.rd * s.rdK * head * std::exp2(-(effortNow - 50) / 50 * 1.3f), 0.3f + 0.4f * c.growl / 100, 2.7f);
+    float rd = clampf(c.rd * s.rdK * head * s88m::exp2(-(effortNow - 50) / 50 * 1.3f), 0.3f + 0.4f * c.growl / 100, 2.7f);
     if (robot) rd = 0.5f;
     float amp = s.shim;
-    if (wobble > 0) amp *= 1 + 0.18f * wobble * std::sin(s.vibPh * 0.73f + s.vibDw); // WOBBLE: the level trembles too
+    if (wobble > 0) amp *= 1 + 0.18f * wobble * s88m::sin(s.vibPh * 0.73f + s.vibDw); // WOBBLE: the level trembles too
     if (cackle > 0) { // GOBLINS: a cackle, heh-heh-heh, each singer at its own 7 or 8 a second, each heh a jump up
-        const float ck = float(std::sin(2 * PI * (7.0 + 0.8 * s.flPh) * ageMs / 1000 + 3 * s.flPh));
+        const float ck = float(s88m::sin(2 * PI * (7.0 + 0.8 * s.flPh) * ageMs / 1000 + 3 * s.flPh));
         amp *= 1 - cackle * 0.45f * (1 - ck);
         f0 *= 1 + cackle * 0.05f * std::max(0.f, ck);
     }
@@ -551,7 +552,7 @@ void Choir::period(Singer& s) {
     }
     s.hz = float(f0);
     // (above C6 a voice thins, 12 dB an octave: no singer has the breath to fill the whistle register as the AGC would)
-    s.gainNow = f0 > 1000 ? float(std::pow(1000 / f0, 2.0)) : 1.f;
+    s.gainNow = f0 > 1000 ? float(s88m::pow(1000 / f0, 2.0)) : 1.f;
     s.dph = std::min(0.5, f0 / sr);
     s.rdNow = rd;
     sing::lfRow(rd, s.row, s.w);
@@ -615,16 +616,16 @@ void Choir::control(int count, const ChoirCtl& ctl) {
     // starts (a slide across the edge does not jump); then COARSE and FINE over it
     if (keepLo >= 0) {
         if (!foldSet) {
-            const double m = 69 + 12 * std::log2(std::max(1.0, c.hz) / 440);
+            const double m = 69 + 12 * s88m::log2(std::max(1.0, c.hz) / 440);
             foldOct = m < keepLo - 0.5 ? int(std::ceil((keepLo - 0.5 - m) / 12)) : m > keepHi + 0.5 ? -int(std::ceil((m - keepHi - 0.5) / 12)) : 0;
             foldSet = true;
         }
-        if (foldOct != 0) c.hz *= std::exp2(double(foldOct));
+        if (foldOct != 0) c.hz *= s88m::exp2(double(foldOct));
     }
-    if (c.tune != 0) c.hz *= std::exp2(double(c.tune) / 12);
+    if (c.tune != 0) c.hz *= s88m::exp2(double(c.tune) / 12);
     // the doomed workstation's singers: pushed sharp, a sing-song bounce on each note, a nose, rounded vowels
-    if (sharp != 0) c.hz *= std::exp2(double(sharp) / 1200);
-    if (bounce != 0) c.hz *= std::exp2(double(bounce) * std::sin(2 * PI * 2.2 * noteMs / 1000) / 12);
+    if (sharp != 0) c.hz *= s88m::exp2(double(sharp) / 1200);
+    if (bounce != 0) c.hz *= s88m::exp2(double(bounce) * s88m::sin(2 * PI * 2.2 * noteMs / 1000) / 12);
     if (nasalT > 0) c.nasal = std::max(c.nasal, nasalT);
     if (round > 0) c.vowelShift = clampf(c.vowelShift + round, -1, 1);
     cons = c.cons;
@@ -649,16 +650,16 @@ void Choir::control(int count, const ChoirCtl& ctl) {
     effortNow = clampf(c.effort + (c.vel * 127 - 100) * 0.5f + (c.shape - 50) * 0.8f, 0, 100);
     const float soft = clampf((50 - effortNow) / 50, 0, 1);
     const float tl = soft * 14; // dB down at 3 kHz
-    tiltHz = tl > 0.1f ? 3000 / std::sqrt(std::pow(10.f, tl / 10) - 1) : 0;
-    const float tiltA = tiltHz > 0 ? float(1 - std::exp(-2 * PI * tiltHz / sr)) : 1.f;
-    levelK = std::pow(10.f, (effortNow - 50) / 50 * 4 / 20);
+    tiltHz = tl > 0.1f ? 3000 / std::sqrt(s88m::pow(10.f, tl / 10) - 1) : 0;
+    const float tiltA = tiltHz > 0 ? float(1 - s88m::exp(-2 * PI * tiltHz / sr)) : 1.f;
+    levelK = s88m::pow(10.f, (effortNow - 50) / 50 * 4 / 20);
     aspK = breath + c.breath + soft * 0.2f;
     // the pitch's dynamics: OVERSHOOT sets the damping (1 none .. 0.3 a lot), LEGATO how slowly the pitch moves
     const bool robot = type == VT_ROBOT;
     const double zeta = robot ? 1.0 : 1.0 - 0.7 * c.overshoot / 100;
-    const double wn = 2 * PI * (robot ? 20.0 : 14.0 * std::exp2(-c.legato / 100 * 2.5));
-    const double base = 12 * std::log2(std::max(1.0, c.hz) / 440);
-    const float jk = float(1 - std::exp(-dt / 0.2)), sq = robot ? 0.f : 1.f;
+    const double wn = 2 * PI * (robot ? 20.0 : 14.0 * s88m::exp2(-c.legato / 100 * 2.5));
+    const double base = 12 * s88m::log2(std::max(1.0, c.hz) / 440);
+    const float jk = float(1 - s88m::exp(-dt / 0.2)), sq = robot ? 0.f : 1.f;
     float reg = clampf(1 - c.vibReg / 100, 0, 1);
     if (wobble > 0) reg = clampf(reg + 0.8f * wobble, 0, 1.6f); // WOBBLE: the vibrato's rate and depth wander more
     const float pos4[maxSingers] = { -0.27f, 0.27f, -0.8f, 0.8f }, pos3[3] = { 0, -0.8f, 0.8f }, pos2[2] = { -0.5f, 0.5f };
@@ -668,8 +669,8 @@ void Choir::control(int count, const ChoirCtl& ctl) {
         // STAGE: the singers placed left to right (equal power; one in the middle is in both at full)
         const float p = clampf(c.stage / 100 * (n == 4 ? pos4[i] : n == 3 ? pos3[i] : n == 2 ? pos2[i] : 0.f), -1, 1);
         const float th = float((p + 1) * PI / 4);
-        s.panL = std::cos(th) * 1.41421356f;
-        s.panR = std::sin(th) * 1.41421356f;
+        s.panL = s88m::cos(th) * 1.41421356f;
+        s.panR = s88m::sin(th) * 1.41421356f;
         // JUST: toward the just ratio of this singer's tone over the chord's root, with a lag of about 200 ms
         float want = 0;
         if (c.just > 0) {
@@ -681,7 +682,7 @@ void Choir::control(int count, const ChoirCtl& ctl) {
         }
         s.justC += (want - s.justC) * jk;
         // SPREAD: the onset's error, corrected over about a quarter second
-        const float sp = s.spread0 * std::exp(-float(noteMs) / 250) * sq;
+        const float sp = s.spread0 * s88m::exp(-float(noteMs) / 250) * sq;
         // GHOST CHOIR: the singers drift apart over the note's first two seconds
         const float apartC = apart > 0 ? s.apartK * apart * std::min(2.f, float(noteMs) / 1000) : 0.f;
         const double target = base + s.semis + (s.cents + apartC) / 100 + s.justC + sp;
@@ -739,7 +740,7 @@ void Choir::control(int count, const ChoirCtl& ctl) {
         }
         if (s.voiced) { // the vowels evened out (run() follows the voiced power)
             s.voiced = false;
-            const float want = std::clamp(std::pow(AGC_REF / std::sqrt(std::max(1e-9f, s.pw)), 0.8f), 0.25f, 3.2f);
+            const float want = std::clamp(s88m::pow(AGC_REF / std::sqrt(std::max(1e-9f, s.pw)), 0.8f), 0.25f, 3.2f);
             s.agc += (want - s.agc) * agcK * float(count) / 16;
         }
         all = all && sg[i].done && sg[i].from.av + sg[i].from.ah + sg[i].from.af + sg[i].from.ab < 1e-4f;
@@ -805,11 +806,11 @@ void Choir::fofStart(Singer& s, float av) {
         s.fof[k].next = (s.fof[k].next + 1) % 6;
         const double w = 2 * PI * f / sr;
         g.re = 1; g.im = 0;
-        g.cr = float(std::cos(w)); g.ci = float(std::sin(w));
+        g.cr = float(s88m::cos(w)); g.ci = float(s88m::sin(w));
         g.env = s.fofAmp[k] * (m0 + (m1 - m0) * s.w) * s.amp * av * FOF_GAIN * std::sqrt(150 / std::max(40.f, s.hz)); // (grains come f0 times a second: their power goes as f0)
-        g.decay = float(std::exp(-PI * std::max(20.f, s.fofBw[k]) / sr));
+        g.decay = float(s88m::exp(-PI * std::max(20.f, s.fofBw[k]) / sr));
         g.attN = attN;
-        g.attC = float(std::cos(PI / attN)); g.attS = float(std::sin(PI / attN));
+        g.attC = float(s88m::cos(PI / attN)); g.attS = float(s88m::sin(PI / attN));
         g.att = 1; g.atS = 0;
         g.age = 0;
         g.life = int(std::min(0.035 * sr, 5.75 / (PI * std::max(20.f, s.fofBw[k])) * sr)); // (to -50 dB)
@@ -897,7 +898,7 @@ void Choir::run(float in, float& L, float& R) {
     // BREATH SYNC: the breath in before the phrase, a rush of noise through the open mouth
     if (inhaleLen > 0 && inhaleMs < inhaleLen) {
         const float u = inhaleMs / inhaleLen;
-        const float env = std::sin(float(PI) * std::pow(u, 0.7f)) * inhaleAmt;
+        const float env = s88m::sin(float(PI) * s88m::pow(u, 0.7f)) * inhaleAmt;
         const float nz = inhaleBp.run(rnd(nrng)) * env * 0.35f;
         L += nz;
         R += nz;

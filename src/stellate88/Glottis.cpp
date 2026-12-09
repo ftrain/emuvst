@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include "Maths.h"
 
 namespace s88 {
 namespace sing {
@@ -45,7 +46,7 @@ LfShape lfShape(double rd) {
     // epsilon: eps ta = 1 - exp(-eps (tc - te)), by Newton from 1 / ta
     double e = 1 / s.ta;
     for (int i = 0; i < 60; ++i) {
-        const double f = e * s.ta - 1 + std::exp(-e * tb), df = s.ta - tb * std::exp(-e * tb);
+        const double f = e * s.ta - 1 + s88m::exp(-e * tb), df = s.ta - tb * s88m::exp(-e * tb);
         const double ne = e - f / df;
         if (!(ne > 0)) { e *= 0.5; continue; }
         if (std::fabs(ne - e) < 1e-12 * e) { e = ne; break; }
@@ -54,11 +55,11 @@ LfShape lfShape(double rd) {
     s.eps = e;
     const double w = PI_ / s.tp;
     // the return phase's area (Ee = 1)
-    const double i2 = -(1 / (e * s.ta)) * ((1 - std::exp(-e * tb)) / e - tb * std::exp(-e * tb));
+    const double i2 = -(1 / (e * s.ta)) * ((1 - s88m::exp(-e * tb)) / e - tb * s88m::exp(-e * tb));
     // alpha: the open phase's area balances it (zero net flow over a period); f falls as alpha grows
     auto f = [&](double a) {
-        const double e0 = -1 / (std::exp(a * s.te) * std::sin(w * s.te));
-        const double i1 = (std::exp(a * s.te) * (a * std::sin(w * s.te) - w * std::cos(w * s.te)) + w) / (a * a + w * w);
+        const double e0 = -1 / (s88m::exp(a * s.te) * s88m::sin(w * s.te));
+        const double i1 = (s88m::exp(a * s.te) * (a * s88m::sin(w * s.te) - w * s88m::cos(w * s.te)) + w) / (a * a + w * w);
         return e0 * i1 + i2;
     };
     double lo = -60, hi = 200;
@@ -67,19 +68,19 @@ LfShape lfShape(double rd) {
         if (f(m) > 0) lo = m; else hi = m;
     }
     s.alpha = (lo + hi) / 2;
-    s.E0 = -1 / (std::exp(s.alpha * s.te) * std::sin(w * s.te));
+    s.E0 = -1 / (s88m::exp(s.alpha * s.te) * s88m::sin(w * s.te));
     return s;
 }
 
 double lfValue(const LfShape& s, double t) {
-    if (t <= s.te) return s.E0 * std::exp(s.alpha * t) * std::sin(PI_ / s.tp * t);
-    return -(1 / (s.eps * s.ta)) * (std::exp(-s.eps * (t - s.te)) - std::exp(-s.eps * (1 - s.te)));
+    if (t <= s.te) return s.E0 * s88m::exp(s.alpha * t) * s88m::sin(PI_ / s.tp * t);
+    return -(1 / (s.eps * s.ta)) * (s88m::exp(-s.eps * (t - s.te)) - s88m::exp(-s.eps * (1 - s.te)));
 }
 
 LfTables::LfTables() {
     int o = 0;
     for (int m = 0; m < MIPS; ++m) {
-        harm[m] = int(std::floor(2 * std::pow(2.0, m / 2.0) + 1e-9)); // 2, 2.83 -> 2 ...: half octaves
+        harm[m] = int(std::floor(2 * s88m::pow(2.0, m / 2.0) + 1e-9)); // 2, 2.83 -> 2 ...: half octaves
         if (m == 1) harm[m] = 3;
         int L = 64;
         while (L < 8 * harm[m]) L <<= 1;

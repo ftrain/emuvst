@@ -1,12 +1,13 @@
 // The ISD-88 rev B's filters: setting them, and keeping them clean (Filter.h has the per-sample work).
 #include "Filter.h"
+#include "Maths.h"
 
 namespace s88 {
 namespace isd {
 
 void Filter::set(int m, double fc, double res, double sr, bool gritOn, int ramp) {
     const double ta = 3.14159265358979323846 * fc / sr; // (a held note asks the same: the last answer kept)
-    if (ta != tanX) { tanX = ta; tanY = float(std::tan(ta)); }
+    if (ta != tanX) { tanX = ta; tanY = float(s88m::tan(ta)); }
     const float gT = tanY;
     const float kT = float(m == FILTER_LP24 || m == FILTER_ACID ? res * 4.3 : 2 - res * 1.92);
     grit = gritOn;

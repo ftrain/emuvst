@@ -11,7 +11,10 @@ EMCC=${EMCC:-em++}
 OBJ=build-wasm
 # every engine source but the plugin's own (Plugin.cpp, and Files.cpp: the desktop's disk): a new file needs no line here
 SRCS=$(for f in $SRC/*.cpp; do n=$(basename $f .cpp); case $n in (Plugin|Files) ;; (*) echo $n ;; esac; done)
-CFLAGS="-std=c++17 -O3 -msimd128 -fno-exceptions -DNDEBUG -ffp-contract=on" # (stated, as CMakeLists.txt: wasm SIMD has no fused multiply-add, so nothing fuses; ENGINE-REVIEW change 9)
+CFLAGS="-std=c++17 -O3 -msimd128 -fno-exceptions -DNDEBUG -ffp-contract=off" # (off, as CMakeLists.txt: nothing fuses, here or in the plugin; ENGINE-REVIEW change 10)
+# the engine's maths (src/stellate88/Maths.h): musl's, renamed s88m_*, built as CMakeLists.txt builds s88_musl_math
+MUSL=third_party/musl-math
+MFLAGS="-std=gnu99 -O2 -ffp-contract=off -fno-builtin -U__FP_FAST_FMA -U__FP_FAST_FMAF -I$MUSL -include $MUSL/s88m_prefix.h -w"
 
 # (other flags, another compiler: start over)
 mkdir -p $OBJ
@@ -34,7 +37,22 @@ if [ -n "$STALE" ]; then
   printf '%s\n' $STALE | xargs -P "$JOBS" -I{} sh -c "$EMCC $CFLAGS -MMD -MF $OBJ/{}.d -c $SRC/{}.cpp -o $OBJ/{}.o || { rm -f $OBJ/{}.o; exit 255; }"
 fi
 
+# the maths library: a file again only when it or a header here is newer than its object
+mkdir -p $OBJ/musl
+MSTALE=""
+for f in $MUSL/*.c; do n=$(basename $f .c); o=$OBJ/musl/$n.o
+  if [ ! -f $o ] || [ $f -nt $o ] || [ -n "$(find $MUSL/*.h wasm/build.sh -newer $o 2>/dev/null)" ]; then MSTALE="$MSTALE $n"; fi
+done
+if [ -n "$MSTALE" ]; then
+  echo "compiling maths:$MSTALE"
+  EMC=${EMCC%++}; EMC=${EMC%em}emcc
+  export EMC MFLAGS MUSL OBJ # (each name as $1: xargs -I caps its command's length)
+  printf '%s\n' $MSTALE | xargs -P "${JOBS:-8}" -n1 sh -c '$EMC $MFLAGS -c $MUSL/$1.c -o $OBJ/musl/$1.o || { rm -f $OBJ/musl/$1.o; exit 255; }' sh
+  STALE="$STALE musl"
+fi
+
 OBJS=""; for n in $SRCS; do OBJS="$OBJS $OBJ/$n.o"; done
+OBJS="$OBJS $(ls $OBJ/musl/*.o | tr '\n' ' ')"
 # (nothing compiled and the module newer than every object, post.js and this script: nothing to link)
 if [ -z "$STALE" ] && [ -f ui/s88engine.wasm ] && [ -z "$(find $OBJ/*.o wasm/post.js wasm/build.sh -newer ui/s88engine.wasm 2>/dev/null)" ]; then
   echo "up to date"; ls -l ui/s88engine.js ui/s88engine.wasm; exit 0

@@ -1,6 +1,7 @@
 // The ISD-88's converter (Converter.h; spec section 20).
 #include "Converter.h"
 #include <algorithm>
+#include "Maths.h"
 
 namespace s88 {
 namespace isd {
@@ -31,7 +32,7 @@ Ladder Ladder::make(int chip) {
     Ladder l;
     uint64_t h = mix64(uint64_t(chip) * 977 + 0xDAC88);
     auto uni = [&h]() { h = mix64(h); return (double(h >> 11) + 0.5) / double(1ull << 53); }; // (0, 1)
-    auto gauss = [&]() { const double u = uni(), v = uni(); return std::sqrt(-2 * std::log(u)) * std::cos(6.283185307179586 * v); };
+    auto gauss = [&]() { const double u = uni(), v = uni(); return std::sqrt(-2 * s88m::log(u)) * s88m::cos(6.283185307179586 * v); };
     double W[16], T[16];
     for (int k = 0; k < 16; ++k) {
         double e = SIGMA * gauss();
@@ -59,7 +60,7 @@ Ladder Ladder::make8(int chip) {
     Ladder l;
     uint64_t h = mix64(uint64_t(chip) * 977 + 0xDAC86);
     auto uni = [&h]() { h = mix64(h); return (double(h >> 11) + 0.5) / double(1ull << 53); };
-    auto gauss = [&]() { const double u = uni(), v = uni(); return std::sqrt(-2 * std::log(u)) * std::cos(6.283185307179586 * v); };
+    auto gauss = [&]() { const double u = uni(), v = uni(); return std::sqrt(-2 * s88m::log(u)) * s88m::cos(6.283185307179586 * v); };
     double W[8], T[8];
     for (int k = 0; k < 8; ++k) {
         double e = SIGMA8 * gauss();
@@ -96,11 +97,11 @@ void Converter::setModel(bool eight8, const Ladder* l) {
     lift = eight ? LIFT8 : LIFT;
     step = uint64_t(std::llround((eight ? CHIP_CLOCK_86 : CHIP_CLOCK) / sr * 4294967296.0));
     const double fc = std::min(eight ? FILTER8_HZ : FILTER_HZ, 0.45 * sr), fp = std::min(eight ? POLE8_HZ : POLE_HZ, 0.47 * sr);
-    const double g = std::tan(3.141592653589793 * fc / sr), k = 1 / (eight ? FILTER8_Q : FILTER_Q);
+    const double g = s88m::tan(3.141592653589793 * fc / sr), k = 1 / (eight ? FILTER8_Q : FILTER_Q);
     a1 = float(1 / (1 + g * (g + k)));
     a2 = float(g * a1);
     a3 = float(g * a2);
-    const double gp = std::tan(3.141592653589793 * fp / sr);
+    const double gp = s88m::tan(3.141592653589793 * fp / sr);
     G1 = float(gp / (1 + gp));
     hang = std::max(1, int(sr / 2));
     reset();

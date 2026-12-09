@@ -30,6 +30,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -80,9 +81,9 @@ template <class V> struct Core {
         N = std::min(MAXN, int(std::ceil(19.3f / dx)) + 2);
         nn = std::min(NN, std::max(8, int(std::lround(12.4f / dx))));
         const float k = float(96000 / fs);
-        mu = std::pow(MU, k);
-        gK = float(1 - std::exp(-2 * 3.14159265358979 * 3500 / fs));
-        muN = std::pow(MU_NOSE, k);
+        mu = s88m::pow(MU, k);
+        gK = float(1 - s88m::exp(-2 * 3.14159265358979 * 3500 / fs));
+        muN = s88m::pow(MU_NOSE, k);
         reset();
     }
     void reset() {
@@ -142,7 +143,7 @@ template <class V> struct Core {
             // the lips: the radiation's corner from their radius, and the area they radiate through
             const float al = A[i][N - 1], rad = std::sqrt(std::max(0.01f, al) / 3.14159265f);
             const float fc = 3 * C / (32 * rad);
-            lipG[i] = float(1 - std::exp(-2 * 3.14159265358979 * std::min(double(fc), 0.45 * fs) / fs));
+            lipG[i] = float(1 - s88m::exp(-2 * 3.14159265358979 * std::min(double(fc), 0.45 * fs) / fs));
             lipA[i] = al;
             // the velum: 55% of the way from the glottis (Story's coupling point, 9.5 cm of 17.5)
             nv[i] = std::clamp(gi + int(std::lround(0.55f * float(ni))), gi + 1, N - 3);
@@ -170,7 +171,7 @@ template <class V> struct Core {
             NK[j] = V((a0 - a1) / (a0 + a1));
         }
         const float an = NOSE_AREA[NN - 1], rn = std::sqrt(an / 3.14159265f);
-        nosG = V(float(1 - std::exp(-2 * 3.14159265358979 * std::min(double(3 * C / (32 * rn)), 0.45 * fs) / fs)));
+        nosG = V(float(1 - s88m::exp(-2 * 3.14159265358979 * std::min(double(3 * C / (32 * rn)), 0.45 * fs) / fs)));
         nosA = V(an);
     }
 
@@ -272,7 +273,7 @@ template <class V> struct Core {
             const float ag = abd[i] + 0.1f * flow[i], aout = ac[i] + std::min(vel[i], 0.6f);
             const float ag2 = ag * ag, ao2 = aout * aout;
             const float pstar = ag2 + ao2 > 1e-9f ? ag2 / (ag2 + ao2) : 0.f;
-            const float k = 1 - std::exp(-dtk * (ag + aout + 0.02f));
+            const float k = 1 - s88m::exp(-dtk * (ag + aout + 0.02f));
             P[i] += (pstar - P[i]) * k;
             const float pp = std::clamp(P[i], 0.f, 1.f);
             const float uc = ac[i] * std::sqrt(pp);

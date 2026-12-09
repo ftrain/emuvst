@@ -31,6 +31,7 @@
 #pragma once
 #include <cmath>
 #include <cstdint>
+#include "Maths.h"
 
 namespace s88 {
 namespace isd {
@@ -80,7 +81,7 @@ struct Converter {
 inline float opAmp(float x) {
     const float a = std::fabs(x);
     if (a <= 1) return x;
-    const float y = 1 + std::tanh(a - 1);
+    const float y = 1 + s88m::tanh(a - 1);
     return x < 0 ? -y : y;
 }
 

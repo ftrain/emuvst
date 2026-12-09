@@ -1,15 +1,12 @@
-// The browser's engine against the plugin's (ENGINE-REVIEW change 9): the same song through the same C API, natively
-// (tests/s88rawrender.cpp) and in WebAssembly (ui/s88engine.wasm), and the largest difference between them. They are
-// not bit for bit. Measured 2026-12-08: an empty song is bit for bit; the demos differ from their first notes by
-// -52 to -61 dBFS at worst, steady, not growing. arm64's fused multiply-adds (-ffp-contract=on, stated in
-// CMakeLists.txt and wasm/build.sh) are part of it (with them off the first difference comes 440 samples later), but
-// not most of it: something else (a libm function a last bit apart that then crosses a threshold: a table index, a
-// noise clock, an envelope stage) flips a step. Found (ENGINE-REVIEW 7): macOS's libm and emscripten's musl differ in
-// the last bit of every transcendental function; one maths library for both builds would make them agree. Until that is found the test holds
-// what we have, within -45 dBFS, so a gross break (a rate, a feature missing from one build) still fails.
+// The browser's engine against the plugin's (ENGINE-REVIEW changes 9 and 10): the same song through the same C API,
+// natively (tests/s88rawrender.cpp) and in WebAssembly (ui/s88engine.wasm). They must be bit for bit. They were not
+// (-52 to -61 dBFS apart, 2026-12-08): macOS's libm and emscripten's musl differ in the last bit of every
+// transcendental function, and arm64 fused multiply-adds that wasm cannot. Now both builds use one maths library
+// (musl's, third_party/musl-math, through src/stellate88/Maths.h) and neither fuses (-ffp-contract=off), and every
+// demo song renders the same samples in both.
 //   node tests/wasm_vs_native.mjs <path to s88rawrender>
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +19,8 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (
 const native = process.argv[2];
 const secs = 8, sr = 48000, block = 128;
 
-for (const song of ['river.json', 'acid-jam.json', 'choir.json']) {
+const songs = readdirSync(join(root, 'ui', 'songs')).filter(f => f.endsWith('.json') && f !== 'index.json').sort();
+for (const song of songs) {
   const path = ui('songs/' + song);
   const nat = new Float32Array(execFileSync(native, [join(root, 'ui'), path, String(secs)], { maxBuffer: 1 << 28 }).buffer.slice(0));
   const S88Engine = require(ui('s88engine.js'));
@@ -36,17 +34,18 @@ for (const song of ['river.json', 'acid-jam.json', 'choir.json']) {
   call('setSong', readFileSync(path, 'utf8'));
   call('transport', { mode: 'PATTERN' });
   call('play');
-  let worst = 0, peak = 0, k = 0;
+  let worst = 0, peak = 0, k = 0, first = -1;
   for (let done = 0; done < secs * sr; done += block) {
     m._s88_process(block);
     const L = m.HEAPF32.subarray(m._s88_out_left() >> 2, (m._s88_out_left() >> 2) + block), R = m.HEAPF32.subarray(m._s88_out_right() >> 2, (m._s88_out_right() >> 2) + block);
     for (let i = 0; i < block; ++i, k += 2) {
+      if (first < 0 && (L[i] !== nat[k] || R[i] !== nat[k + 1])) first = k >> 1;
       worst = Math.max(worst, Math.abs(L[i] - nat[k]), Math.abs(R[i] - nat[k + 1]));
       peak = Math.max(peak, Math.abs(nat[k]));
     }
   }
   const db = worst > 0 ? 20 * Math.log10(worst) : -Infinity;
-  check(peak > 0.01 && k === nat.length, `${song}: native and wasm both rendered ${secs} s (peak ${peak.toFixed(2)})`);
-  check(db < -45, `${song}: the browser's engine within ${db.toFixed(1)} dBFS of the plugin's (under -45; the goal -90)`);
+  check((peak > 0.01 || song === 'init.json') && k === nat.length, `${song}: native and wasm both rendered ${secs} s (peak ${peak.toFixed(2)})`);
+  check(first < 0, `${song}: the browser's engine bit for bit with the plugin's` + (first < 0 ? '' : ` (first apart at sample ${first}, at worst ${db.toFixed(1)} dBFS)`));
 }
 process.exit(failures ? 1 : 0);

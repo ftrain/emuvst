@@ -5,6 +5,7 @@
 #include "Dests.h"
 #include <algorithm>
 #include <cstring>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -33,8 +34,8 @@ float lfoValue(const Lfo& L, float rateAdd, double* ph, float* hold, int k, doub
     case 6: y = hold[k]; break;
     case 7: { const float a = hold[k + 2], b = hold[k], s = float(p * p * (3 - 2 * p)); y = a + (b - a) * s; break; }
     case 8: { static const float st[8] = { -1, 0.33f, -0.33f, 1, 0, -0.66f, 0.66f, -0.2f }; y = st[std::min(7, int(p * 8))]; break; }
-    case 9: y = float(std::fabs(std::sin(PI * p)) * 2 - 1); break;
-    case 10: y = float((std::exp(p * 4) - 1) / (std::exp(4.0) - 1) * 2 - 1); break;
+    case 9: y = float(std::fabs(s88m::sin(PI * p)) * 2 - 1); break;
+    case 10: y = float((s88m::exp(p * 4) - 1) / (s88m::exp(4.0) - 1) * 2 - 1); break;
     case 11:
         if (L.nSteps > 0) { // the drawn steps (section 31), each glided into from the last over GLIDE of a step
             const double x = p * L.nSteps;
@@ -69,8 +70,8 @@ const double DAC_RATES[4] = { 0, 32000, 22050, 11025 };
 static float compand(float x, float steps) {
     constexpr float MU = 255, LN = 5.5451774f; // ln(1 + mu)
     const float a = std::min(std::fabs(x), 1.f);
-    const float c = std::round(std::log1p(MU * a) / LN * steps) / steps;
-    const float y = std::expm1(c * LN) / MU + (std::fabs(x) - a); // (beyond full scale: as it was)
+    const float c = std::round(s88m::log1p(MU * a) / LN * steps) / steps;
+    const float y = s88m::expm1(c * LN) / MU + (std::fabs(x) - a); // (beyond full scale: as it was)
     return x < 0 ? -y : y;
 }
 
@@ -339,7 +340,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
             const bool chopped = o.nsl > 0 && o.slice != -1;
             const int smp = chopped ? o.sample : bank.pick(o.sample, note, vel, o.rrMode, rr, rnd());
             s.smp = smp;
-            if (o.rrMode == 3) { s.vary = std::pow(2.f, srand() * 30 / 1200); s.gain = 0.82f + frand() * 0.18f; }
+            if (o.rrMode == 3) { s.vary = s88m::pow(2.f, srand() * 30 / 1200); s.gain = 0.82f + frand() * 0.18f; }
             const Sample* sm = smp >= 0 && size_t(smp) < bank.samples.size() ? &bank.samples[size_t(smp)] : nullptr;
             const double len = sm != nullptr ? double(sm->length()) : 0;
             double st0 = std::floor(o.start / 100 * len * 0.95), end = len;
@@ -379,7 +380,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
             std::fill(std::begin(pl.buf), std::end(pl.buf), 0.f);
             pl.w = 0;
             pl.x1 = pl.apX = pl.apY = pl.dc = pl.dcY = 0;
-            const double hz = o.fixed ? o.hz : noteHz(note) * RATIOS[o.ratio] * std::pow(2.0, o.fine / 1200);
+            const double hz = o.fixed ? o.hz : noteHz(note) * RATIOS[o.ratio] * s88m::pow(2.0, o.fine / 1200);
             const int N = std::clamp(int(sr / std::max(1.0, hz)), 2, pluckLen - 2);
             if (o.wave != PL_BOWED) {
                 const float bright = clampf(o.pos / 127, 0, 1);
@@ -668,7 +669,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     for (int k = 0; k < 4; ++k) v.lfoAdd[k] = lfoRate[k];
     if (v.gen) { // the new voice destinations: from the song's patch, a lane's value, the routes; glided through two 2 ms lags
         const Patch& base = basePatchOf(v);
-        const float g = float(1 - std::exp(-double(n) / (0.002 * sr)));
+        const float g = float(1 - s88m::exp(-double(n) / (0.002 * sr)));
         const auto& D = dests();
         for (int j = 0; j < tr.nGenV; ++j) {
             const DestDef& d = D[size_t(tr.genV[j])];
@@ -715,13 +716,13 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     // glide: an exponential approach in pitch with a fixed time, whatever the interval (the 303's slide)
     if (v.pitch != v.pitchTarget && !(dOn && P.drv.porta > 0)) { // (a driver's portamento moves it a tick at a time)
         if (v.glideMs > 0) {
-            const double g = 1 - std::exp(-n / (v.glideMs / 1000.0 / 3 * sr));
+            const double g = 1 - s88m::exp(-n / (v.glideMs / 1000.0 / 3 * sr));
             v.pitch += (v.pitchTarget - v.pitch) * g;
             if (std::fabs(v.pitch - v.pitchTarget) < 1e-3) v.pitch = v.pitchTarget;
         } else v.pitch = v.pitchTarget;
     }
     if (dOn) pitch += (dv.arpAbs ? keyPitch(v.t, dv.arp) - v.pitch : double(dv.arp)) + double(dv.vib); // the ARP table, the chord, the vibrato
-    const double pmul = std::pow(2.0, pitch / 12);
+    const double pmul = s88m::pow(2.0, pitch / 12);
     const double noteHzNow = 440.0 * v.mNote.pow2((v.pitch - 69) / 12); // noteHz
     const double baseHz = noteHzNow * pmul;
     b.baseHz = baseHz;
@@ -753,7 +754,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         const float fenv = fenvBase - lagEnv + (v.accent ? v.accAmt * 45 : 0.f);
         const double c = clampd(cutBase + cut + fenv * v.menv + P.keytrack / 100 * float(v.pitch - 60), 0, 127);
         double fc = std::min(20 * v.mFc.pow2(c / 127 * 9.8), sr * 0.45);
-        if (grit) fc = 20 * std::pow(2.0, std::round(std::log2(fc / 20) * 8) / 8);
+        if (grit) fc = 20 * s88m::pow(2.0, std::round(s88m::log2(fc / 20) * 8) / 8);
         const double rr = clampd(resBase + res + (v.accent ? v.accAmt * 8 : 0.f), 0, 127) / 127;
         b.fc = fc;
         b.rr = rr;
@@ -769,10 +770,10 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         if (o.type == OP_OFF) { opLv[k] = 0; continue; }
         const double ratio = RATIOS[o.ratio] * s.mRatio.pow2((o.fine + s.drift) / 1200);
         opHz[k] = o.fixed ? o.hz * pmul * s.mFixed.pow2(s.drift / 1200) : (o.keytrack ? baseHz : 261.63 * pmul) * ratio;
-        if (o.pmod != 100 && rpitch != 0) opHz[k] *= std::pow(2.0, rpitch * (double(o.pmod) / 100 - 1) / 12); // (PITCH MOD)
+        if (o.pmod != 100 && rpitch != 0) opHz[k] *= s88m::pow(2.0, rpitch * (double(o.pmod) / 100 - 1) / 12); // (PITCH MOD)
         if (o.type == OP_DRUM) {
             // the circuit has its own envelopes; the operator's env.d scales them (above), a fast release fades it
-            if (s.fast) s.gain *= float(std::exp(-n / (0.008 * sr)));
+            if (s.fast) s.gain *= float(s88m::exp(-n / (0.008 * sr)));
             s.env = s.dr.done ? 0.f : std::max(s.dr.amp, 0.05f) * s.gain;
             if (s.dr.done || s.gain < 1e-3f) { s.done = true; s.st = 0; s.env = 0; }
             if (!s.done && A.out[k]) alive = true;
@@ -860,7 +861,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     b.vlev = vlev; // the track's level, pan and mute: its strip (Process.cpp)
     // the DAC: bits (and AGE wearing them down) and the rate it runs at
     const int bitsN = age > 0 ? std::min(P.bits, int(std::lround(12 - age * 8))) : P.bits;
-    const float bits = bitsN < 16 ? std::pow(2.f, float(bitsN - 1)) : 0;
+    const float bits = bitsN < 16 ? s88m::pow(2.f, float(bitsN - 1)) : 0;
     b.bits = bits;
     b.law = bits > 0 ? P.law : 0;
     const double dacInc = P.rate > 0 ? DAC_RATES[std::clamp(P.rate, 0, 3)] / sr : 0;
@@ -917,13 +918,13 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             inc[k][u] = opHz[k] * dm / sr;
             maxInc = std::max(maxInc, inc[k][u]);
             if (o.type == OP_SAMPLE && smp[k] != nullptr) {
-                srate[k][u] = smp[k]->rate / sr * (o.keytrack ? opHz[k] / (440.0 * s.mSmpRoot.pow2((double(o.root < 0 ? smp[k]->root : smp[k]->root + rootShift) + double(smp[k]->tune) / 100 - 69) / 12)) : RATIOS[o.ratio] * std::pow(2.0, o.fine / 1200)) * dm * s.vary;
-                if (o.coarse != 0) srate[k][u] *= std::exp2(double(o.coarse) / 12); // COARSE (section 31)
+                srate[k][u] = smp[k]->rate / sr * (o.keytrack ? opHz[k] / (440.0 * s.mSmpRoot.pow2((double(o.root < 0 ? smp[k]->root : smp[k]->root + rootShift) + double(smp[k]->tune) / 100 - 69) / 12)) : RATIOS[o.ratio] * s88m::pow(2.0, o.fine / 1200)) * dm * s.vary;
+                if (o.coarse != 0) srate[k][u] *= s88m::exp2(double(o.coarse) / 12); // COARSE (section 31)
             }
         }
         switch (o.type) {
         case OP_OSC: // NOISE: pos darkens it (every noise kind's TONE, section 31); the library: pos is SHAPE
-            nk[k] = wv == W_NOISE || isNoiseWave(wv) ? float(std::exp(-clampf(o.pos + tpos, 0, 127) / 127 * 5)) : 1.f;
+            nk[k] = wv == W_NOISE || isNoiseWave(wv) ? float(s88m::exp(-clampf(o.pos + tpos, 0, 127) / 127 * 5)) : 1.f;
             b.sub[k] = isNoiseWave(wv) || wv == W_NOISE || wv == W_METAL ? 0.f : clampf(o.sub, 0, 100) / 100;
             if (wv >= W_LIB0) {
                 b.shp[k] = clampf((o.pos + tpos) / 127, 0, 1);
@@ -970,7 +971,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             const float own[3] = { o.pos + tLane[0], o.posY + tLane[1], o.posZ + tLane[2] };
             if (!s.tOn) for (int a = 0; a < 3; ++a) s.tmid[a] = s.tbase[a] = own[a];
             else if (own[0] != s.tbase[0] || own[1] != s.tbase[1] || own[2] != s.tbase[2]) {
-                const float g = float(1 - std::exp(-double(n) / (0.005 * sr)));
+                const float g = float(1 - s88m::exp(-double(n) / (0.005 * sr)));
                 for (int a = 0; a < 3; ++a) {
                     s.tmid[a] += (own[a] - s.tmid[a]) * g;
                     s.tbase[a] += (s.tmid[a] - s.tbase[a]) * g;
@@ -1023,8 +1024,8 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             plD[k] = D;
             plC[k] = float((1 - eta) / (1 + eta));
             plS[k] = sLp;
-            const double t60 = 10 * std::pow(0.005, o.damp / 100);
-            plG[k] = float(std::pow(10.0, -3 / (hz * t60)));
+            const double t60 = 10 * s88m::pow(0.005, o.damp / 100);
+            plG[k] = float(s88m::pow(10.0, -3 / (hz * t60)));
             plBow[k] = o.wave == PL_BOWED ? 0.06f * (0.3f + bright) : 0.f;
             break;
         }
@@ -1033,7 +1034,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             d.model = o.wave;
             d.sr = sr;
             const double ref = drums ? P.note : 60;
-            d.tune = float((o.keytrack ? std::pow(2.0, (v.pitch + pitch - ref) / 12) : pmul) * RATIOS[o.ratio] / RATIOS[3] * std::pow(2.0, (o.fine + s.drift) / 1200));
+            d.tune = float((o.keytrack ? s88m::pow(2.0, (v.pitch + pitch - ref) / 12) : pmul) * RATIOS[o.ratio] / RATIOS[3] * s88m::pow(2.0, (o.fine + s.drift) / 1200));
             d.tone = clampf((o.pos + tpos) / 127, 0, 1);
             d.snap = o.snap / 100;
             d.decay = o.env.d / 400 * envK;

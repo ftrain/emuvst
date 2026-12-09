@@ -9,6 +9,7 @@
 #include "Model.h"
 #include <cmath>
 #include <vector>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -19,9 +20,9 @@ struct Clock { double pos16 = 0, inc16 = 0, bpm = 120, sr = 48000; bool running 
 // computer (its static curve: a soft knee), for Insert.cpp and the tests
 namespace dyn {
 inline float thresholdDb(float p) { return -60 + clampf(p, 0, 100) * 0.6f; }                      // -60 .. 0 dB
-inline float ratio(float p) { return std::pow(20.f, clampf(p, 0, 100) / 100); }                    // 1:1 .. 20:1
-inline float attackMs(float p) { return 0.1f * std::pow(1000.f, clampf(p, 0, 100) / 100); }        // 0.1 .. 100 ms
-inline float releaseMs(float p) { return 10 * std::pow(100.f, clampf(p, 0, 100) / 100); }          // 10 .. 1000 ms
+inline float ratio(float p) { return s88m::pow(20.f, clampf(p, 0, 100) / 100); }                    // 1:1 .. 20:1
+inline float attackMs(float p) { return 0.1f * s88m::pow(1000.f, clampf(p, 0, 100) / 100); }        // 0.1 .. 100 ms
+inline float releaseMs(float p) { return 10 * s88m::pow(100.f, clampf(p, 0, 100) / 100); }          // 10 .. 1000 ms
 constexpr float KNEE_DB = 6, MAKEUP_REF_DB = -18; // the knee's width; auto makeup gives back the reduction at -18 dBFS
 // the gain (dB, <= 0) for a level x (dB) at threshold t (dB), ratio r, knee k (dB)
 inline float compGainDb(float x, float t, float r, float k = KNEE_DB) {
@@ -33,14 +34,14 @@ inline float compGainDb(float x, float t, float r, float k = KNEE_DB) {
 }
 inline float makeupDb(float t, float r) { return -compGainDb(MAKEUP_REF_DB, t, r); }
 inline float transientAmount(float p) { return (clampf(p, 0, 100) - 50) / 50; }                    // -1 .. +1 (50: none)
-inline float transientSpeed(float p) { return std::pow(2.f, (clampf(p, 0, 100) - 50) / 50); }      // its times x 0.5 .. 2
+inline float transientSpeed(float p) { return s88m::pow(2.f, (clampf(p, 0, 100) - 50) / 50); }      // its times x 0.5 .. 2
 inline float outputDb(float p) { return (clampf(p, 0, 100) - 50) / 50 * 12; }                      // -12 .. +12 dB
 // NOISE GATE (section 35): THRESHOLD -80..0 dB, RANGE 0..80 dB (how far it closes: all the way is a gate, a little an
 // expander's dip), ATTACK 0.05..50 ms (opening), RELEASE 5..2000 ms (closing); a 3 dB hysteresis and a 15 ms hold
 inline float gateThresholdDb(float p) { return -80 + clampf(p, 0, 100) * 0.8f; }
 inline float gateRangeDb(float p) { return clampf(p, 0, 100) * 0.8f; }
-inline float gateAttackMs(float p) { return 0.05f * std::pow(1000.f, clampf(p, 0, 100) / 100); }
-inline float gateReleaseMs(float p) { return 5 * std::pow(400.f, clampf(p, 0, 100) / 100); }
+inline float gateAttackMs(float p) { return 0.05f * s88m::pow(1000.f, clampf(p, 0, 100) / 100); }
+inline float gateReleaseMs(float p) { return 5 * s88m::pow(400.f, clampf(p, 0, 100) / 100); }
 constexpr float GATE_HYST_DB = 3, GATE_HOLD_MS = 15;
 } // namespace dyn
 
@@ -71,7 +72,7 @@ public:
     const Vocoder& vocoder() const { return voc; }
     const Rotary& rotaryProc() const { return rot; }
     const Doomed& doomed() const { return doom; }
-    float reduction() const { return type == INS_COMPRESSOR ? -cGr * wet : type == INS_NGATE ? -20 * std::log10(std::max(1e-5f, gGain)) * wet : 0.f; } // dB, >= 0
+    float reduction() const { return type == INS_COMPRESSOR ? -cGr * wet : type == INS_NGATE ? -20 * s88m::log10(std::max(1e-5f, gGain)) * wet : 0.f; } // dB, >= 0
 
 private:
     void pack(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, const FxCtx& c, float target, float wk);

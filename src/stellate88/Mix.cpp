@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -61,8 +62,8 @@ float lerpTable(const float* t, int n, float x01) {
     const int i = std::min(n - 2, int(x));
     return t[i] + (t[i + 1] - t[i]) * (x - float(i));
 }
-inline float dbToLin(float db) { return std::pow(10.f, db / 20); }
-inline float msToDb(float ms) { return ms > 1e-10f ? 10 * std::log10(ms) : -100.f; }
+inline float dbToLin(float db) { return s88m::pow(10.f, db / 20); }
+inline float msToDb(float ms) { return ms > 1e-10f ? 10 * s88m::log10(ms) : -100.f; }
 } // namespace
 
 float loudnessCompDb(int filter, float drive, float res) {
@@ -75,7 +76,7 @@ float loudnessCompDb(int filter, float drive, float res) {
 
 // ====================================================================== the trim
 void TrackTrim::Svf::set(double hz, double q, double rate) {
-    const double gg = std::tan(PI * std::min(hz, rate * 0.45) / rate);
+    const double gg = s88m::tan(PI * std::min(hz, rate * 0.45) / rate);
     g = float(gg);
     k = float(1 / q);
     a1 = float(1 / (1 + gg * (gg + 1 / q)));
@@ -103,7 +104,7 @@ void TrackTrim::prepare(double rate) {
         }
     }
     const double piece = PIECE / sr;
-    auto k = [&](double secs) { return float(1 - std::exp(-piece / secs)); };
+    auto k = [&](double secs) { return float(1 - s88m::exp(-piece / secs)); };
     slowK = k(0.25); // what a track usually has in a band (the MIX page's display)
     compK = k(0.05);
     reset();

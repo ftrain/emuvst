@@ -517,6 +517,14 @@ scalar breaks on FMA rounding").
   The browser and the plugin would then agree bit for bit, and `s88wasmvsnative` could demand it. Every golden moves
   once, by last-bit amounts. Its cost is small: musl's routines are about as fast as the platform's. **Paul's call**,
   as above; until he makes it, the test holds -45 dBFS.
+- **Made 2026-12-08 (Paul: "Use the library").** musl 1.2.5's maths (third_party/musl-math, MIT, every symbol renamed
+  `s88m_*`) in both builds, used through src/stellate88/Maths.h (565 calls in 41 files; fmod, sqrt and the rest IEEE
+  rounds exactly stay std::), built without contraction and with musl's FMA paths off; the engine itself
+  `-ffp-contract=off` in both builds. **Every demo song now renders bit for bit natively and in wasm**, and
+  `s88wasmvsnative` demands it of all 15. Goldens moved once (all 278 renders): levels unchanged (within 0.3 dB); most
+  by last-bit amounts (-60 to -120 dB), and a few by a phase that drifts after a threshold flips or through chaos
+  (hymn's singer jitter, METAL_HIT's FM feedback, chant-beat: 0 to -12 dB peak difference, the same sound). Those three
+  are for Paul's ear (A/B clips made from the golden dumps).
 
 ---
 

@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstdint>
 #include <vector>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -109,7 +110,7 @@ public:
     void reset();
     void process(const float* p, const float* inL, const float* inR, float* outL, float* outR, int n, const FxCtx& c);
     float bandEnv(int k) const { return env[k]; } // (the modulator's envelope in band k, for the tests)
-    static double bandHz(int k) { return 120.0 * std::pow(7200.0 / 120.0, double(k) / (BANDS - 1)); }
+    static double bandHz(int k) { return 120.0 * s88m::pow(7200.0 / 120.0, double(k) / (BANDS - 1)); }
 
 private:
     void tune(float formant);

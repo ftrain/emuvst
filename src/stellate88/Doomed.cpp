@@ -2,13 +2,14 @@
 #include "Mangles.h"
 #include <algorithm>
 #include <cmath>
+#include "Maths.h"
 
 namespace s88 {
 
 namespace {
 inline float u01(float v) { return clampf(v, 0, 100) / 100; }
 inline int pick(float v, int n) { return std::clamp(int(std::lround(v)), 0, n - 1); }
-inline float coefMs(double ms, double sr) { return float(1 - std::exp(-1 / (std::max(0.01, ms) * 0.001 * sr))); }
+inline float coefMs(double ms, double sr) { return float(1 - s88m::exp(-1 / (std::max(0.01, ms) * 0.001 * sr))); }
 inline float lcg(uint32_t& s) { s = s * 1664525u + 1013904223u; return float(int32_t(s)) * (1.f / 2147483648.f); } // -1..1
 inline float ringAt(const std::vector<int16_t>& r, double p) {
     const size_t n = r.size();
@@ -89,23 +90,23 @@ int Doomed::taps(int type, const float* p, double bpm, Tap* out) const {
     if (type == INS_MAILECHO) {
         const float fb = 0.3f + 0.6f * u01(p[1]);
         ts = std::min(ts, room / MAIL_TAPS);
-        for (; k < MAIL_TAPS; ++k) out[k] = { ts * (k + 1), std::pow(fb, float(perm[k] + 1)), 0 };
+        for (; k < MAIL_TAPS; ++k) out[k] = { ts * (k + 1), s88m::pow(fb, float(perm[k] + 1)), 0 };
         return k;
     }
     const int style = pick(p[0], 3);
     const float d = 0.55f + 0.4f * u01(p[2]);
     if (style == 0) { // BOUNCE
-        const double sum = ts * (1 - std::pow(double(BOUNCE_R), TAPS)) / (1 - BOUNCE_R);
+        const double sum = ts * (1 - s88m::pow(double(BOUNCE_R), TAPS)) / (1 - BOUNCE_R);
         if (sum > room) ts *= room / sum;
         double at = 0, gap = ts;
         for (; k < TAPS; ++k) {
             at += gap;
-            out[k] = { at, std::pow(d, 0.5f * float(k)), float(k % 2) };
+            out[k] = { at, s88m::pow(d, 0.5f * float(k)), float(k % 2) };
             gap = std::max(gap * BOUNCE_R, 0.003 * sr);
         }
         return k;
     }
-    for (; k < 12 && ts * (k + 1) <= room; ++k) out[k] = { ts * (k + 1), std::pow(d, float(k + 1)), float(k % 2) };
+    for (; k < 12 && ts * (k + 1) <= room; ++k) out[k] = { ts * (k + 1), s88m::pow(d, float(k + 1)), float(k % 2) };
     return k;
 }
 
@@ -115,7 +116,7 @@ void Doomed::pingpong(const float* p, float* L, float* R, int n, const FxCtx& c,
     const size_t N = r[0].size();
     Tap tp[TAPS];
     const int nt = taps(INS_PINGPONG2, p, c.bpm, tp), style = pick(p[0], 3);
-    const float spread = u01(p[3]), gk = coefMs(3, sr), lpK = float(1 - std::exp(-2 * PI * 150 / sr));
+    const float spread = u01(p[3]), gk = coefMs(3, sr), lpK = float(1 - s88m::exp(-2 * PI * 150 / sr));
     for (int i = 0; i < n; ++i) {
         r[0][rW] = toRing(L[i]);
         r[1][rW] = toRing(R[i]);
@@ -175,7 +176,7 @@ void Doomed::mail(const float* p, float* L, float* R, int n, const FxCtx& c, flo
         r[1][rW] = toRing(R[i]);
         float y[2] = { L[i], R[i] };
         for (int k = 0; k < MAIL_TAPS; ++k) {
-            const float lk = float(1 - std::exp(-2 * PI * (1500 + 9000 * tone) * std::pow(0.7, perm[k]) / sr));
+            const float lk = float(1 - s88m::exp(-2 * PI * (1500 + 9000 * tone) * s88m::pow(0.7, perm[k]) / sr));
             tG[k] += (tp[k].g - tG[k]) * gk;
             for (int ch = 0; ch < 2; ++ch) {
                 tLp[k][ch] += (ringAt(r[ch], double(rW) - tp[k].d) - tLp[k][ch]) * lk;
@@ -217,7 +218,7 @@ void Doomed::wider(const float* p, float* L, float* R, int n, float wt, float& w
 void Doomed::sponsor(const float* p, float* L, float* R, int n, const FxCtx& c, float wt, float& wet) {
     static const double EVERY[4] = { 16, 32, 64, 128 }, LEN[3] = { 4, 8, 16 };
     const double every = EVERY[pick(p[0], 4)], len = std::min(every, LEN[pick(p[2], 3)]);
-    const float down = std::pow(10.f, -30 * u01(p[1]) / 20), fk = coefMs(5 + 195 * u01(p[3]), sr);
+    const float down = s88m::pow(10.f, -30 * u01(p[1]) / 20), fk = coefMs(5 + 195 * u01(p[3]), sr);
     for (int i = 0; i < n; ++i) {
         const double pos = c.pos16 + c.inc16 * i;
         const bool duck = c.running && pos >= 0 && std::fmod(pos, every) >= every - len;
@@ -285,7 +286,7 @@ void Doomed::laugh(const float* p, float* L, float* R, int n, const FxCtx& c, fl
             const int k = int(s);
             if (k >= l.syl) { l.on = false; continue; }
             const float f = float(s - k);
-            const float env = f < 0.55f ? std::pow(std::sin(float(PI) * f / 0.55f), 2.f) : 0.f;
+            const float env = f < 0.55f ? s88m::pow(s88m::sin(float(PI) * f / 0.55f), 2.f) : 0.f;
             const double hz = l.f0 * (1 + 0.12 * (1 - f)) * (1 - 0.015 * k);
             l.ph += hz / sr;
             if (l.ph >= 1) l.ph -= 1;
@@ -318,7 +319,7 @@ void Doomed::vhs(const float* p, float* L, float* R, int n, const FxCtx& c, floa
     const float hz = 5000 + 9000 * tone;
     if (hz != vHz) { vLp.lowpass(hz, 0.6, sr); vHz = hz; }
     const double tickEvery = sr / 29.97;
-    const float tickK = float(std::exp(-1 / (0.0004 * sr))), dk = coefMs(3, sr), walk = float(1 / (0.2 * sr));
+    const float tickK = float(s88m::exp(-1 / (0.0004 * sr))), dk = coefMs(3, sr), walk = float(1 / (0.2 * sr));
     for (int i = 0; i < n; ++i) {
         r[0][rW] = toRing(L[i]);
         r[1][rW] = toRing(R[i]);
@@ -326,7 +327,7 @@ void Doomed::vhs(const float* p, float* L, float* R, int n, const FxCtx& c, floa
         vFl += 6.5 / sr; if (vFl >= 1) vFl -= 1;
         if (t % uint64_t(sr * 0.25) == 0) vWanderTo = lcg(vRs);
         vWander += (vWanderTo - vWander) * walk;
-        const double ms = 7 + tr * (3 * std::sin(2 * PI * vPh) + 2 * vWander + 0.25 * std::sin(2 * PI * vFl));
+        const double ms = 7 + tr * (3 * s88m::sin(2 * PI * vPh) + 2 * vWander + 0.25 * s88m::sin(2 * PI * vFl));
         if ((vTick += 1) >= tickEvery) { vTick -= tickEvery; vTickEnv = 1; vSign = -vSign; }
         const float tick = vSign * vTickEnv * 0.06f * tk;
         vTickEnv *= tickK;
@@ -353,7 +354,7 @@ void Doomed::vhs(const float* p, float* L, float* R, int n, const FxCtx& c, floa
 // the shoebox is what it is heard in.
 void Doomed::swell(const float* p, const float* xl, const float* xr, float* yl, float* yr, int n) {
     const double secs = 0.2 + 2.8 * u01(p[1]);
-    const float rise = std::pow(10.f, 12 * u01(p[2]) / 20);
+    const float rise = s88m::pow(10.f, 12 * u01(p[2]) / 20);
     const float fa = coefMs(2, sr), fr = coefMs(60, sr), sk = coefMs(400, sr), wk30 = coefMs(30, sr), gk = coefMs(20, sr);
     for (int i = 0; i < n; ++i) {
         // (powers, not peaks: the swell follows the note's level, whatever its crest, a voice's or a chord's)
@@ -367,7 +368,7 @@ void Doomed::swell(const float* p, const float* xl, const float* xr, float* yl, 
         const float w = 0.5f * (yl[i] * yl[i] + yr[i] * yr[i]);
         sWet += (w - sWet) * wk30;
         const double u = swT / secs;
-        const float shape = float(u < 1 ? u * u * (3 - 2 * u) : std::exp(-(u - 1) * 1.5));
+        const float shape = float(u < 1 ? u * u * (3 - 2 * u) : s88m::exp(-(u - 1) * 1.5));
         const float want = std::clamp(std::sqrt(sNote / (sWet + 1e-12f)) * rise * shape, 1.f, 100.f);
         swG += (want - swG) * gk;
         yl[i] *= swG;

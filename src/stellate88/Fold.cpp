@@ -10,6 +10,7 @@
 #include <cmath>
 #include <map>
 #include <set>
+#include "Maths.h"
 
 namespace s88 {
 namespace {
@@ -68,7 +69,7 @@ struct Folder {
         if (!p.isObject()) return;
         p.set("gain", round1(std::clamp(p["gain"].num(0) + d, -24.0, 24.0)));
     }
-    static double dB(double lb, double la) { return 20 * std::log10(std::max(0.1, lb) / std::max(0.1, la)); }
+    static double dB(double lb, double la) { return 20 * s88m::log10(std::max(0.1, lb) / std::max(0.1, la)); }
     std::vector<int> padsOf(int t) {
         std::set<int> u;
         for (const auto& p : pats(t).items()) {

@@ -7,6 +7,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstring>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -593,7 +594,7 @@ namespace {
 constexpr double cubeTimes[8] = { 0.004, 0.025, 0.07, 0.16, 0.35, 0.7, 1.4, 2.8 };
 constexpr double cubeRate = 48000, cubeSecs = 3.0;
 constexpr int cubePts = 1024, cubeCells = 32; // (8 keys x 4 velocities; each read at the 8 moments)
-double etHz(double n) { return 440 * std::pow(2.0, (n - 69) / 12); }
+double etHz(double n) { return 440 * s88m::pow(2.0, (n - 69) / 12); }
 } // namespace
 
 // X: the preset routes KEY to TABLE X at 29 over a point of 64, so a key k sits at X = 64 + 127 x 0.29 x (k - 60) / 24;
@@ -666,7 +667,7 @@ void Studio::stepCube() {
             // its pitch measured where it has settled (a sound with none: the key's own)
             const double et = etHz(key), from = 0.3 * cubeRate;
             double f0 = pitchOf(j.buf.data() + size_t(from), size_t(cubeRate), cubeRate, et);
-            if (!(f0 > 0) || std::fabs(std::log2(f0 / et)) > 0.5) f0 = et;
+            if (!(f0 > 0) || std::fabs(s88m::log2(f0 / et)) > 0.5) f0 = et;
             for (int z = 0; z < 8; ++z) j.frames[size_t(x + 8 * (y + 4 * z))] = cubeFrame(j.buf.data(), j.buf.size(), cubeRate, f0, cubeTimes[z], cubePts);
             ++j.cell;
             return;

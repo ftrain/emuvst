@@ -3,6 +3,7 @@
 #include "FxPack.h"
 #include <algorithm>
 #include <cmath>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -16,7 +17,7 @@ inline float fastTanh(float x) { // Pade approximation, exact enough for a drive
 // WebAudio's StereoPannerNode on a stereo input
 inline void stereoPan(float pan, float& L, float& R) {
     const float x = pan <= 0 ? pan + 1 : pan;
-    const float gl = std::cos(x * float(PI) / 2), gr = std::sin(x * float(PI) / 2);
+    const float gl = s88m::cos(x * float(PI) / 2), gr = s88m::sin(x * float(PI) / 2);
     if (pan <= 0) { const float l = L + R * gl; R = R * gr; L = l; }
     else { const float r = R + L * gr; L = L * gl; R = r; }
 }
@@ -24,19 +25,19 @@ inline void stereoPan(float pan, float& L, float& R) {
 
 void Biquad::lowpass(double hz, double q, double sr) {
     hz = std::clamp(hz, 10.0, sr * 0.45);
-    const double w = 2 * PI * hz / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al;
+    const double w = 2 * PI * hz / sr, al = s88m::sin(w) / (2 * q), c = s88m::cos(w), a0 = 1 + al;
     b0 = (1 - c) / 2 / a0; b1 = (1 - c) / a0; b2 = b0; a1 = -2 * c / a0; a2 = (1 - al) / a0;
 }
 
 void Biquad::highpass(double hz, double q, double sr) {
     hz = std::clamp(hz, 10.0, sr * 0.45);
-    const double w = 2 * PI * hz / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al;
+    const double w = 2 * PI * hz / sr, al = s88m::sin(w) / (2 * q), c = s88m::cos(w), a0 = 1 + al;
     b0 = (1 + c) / 2 / a0; b1 = -(1 + c) / a0; b2 = b0; a1 = -2 * c / a0; a2 = (1 - al) / a0;
 }
 
 void Biquad::allpass(double hz, double q, double sr) {
     hz = std::clamp(hz, 10.0, sr * 0.45);
-    const double w = 2 * PI * hz / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al;
+    const double w = 2 * PI * hz / sr, al = s88m::sin(w) / (2 * q), c = s88m::cos(w), a0 = 1 + al;
     b0 = (1 - al) / a0; b1 = -2 * c / a0; b2 = (1 + al) / a0; a1 = -2 * c / a0; a2 = (1 - al) / a0;
 }
 
@@ -142,13 +143,13 @@ void FxSlotProc::ensembleC(const float* inL, const float* inR, float* outL, floa
     const double incSlow = sync ? lfoInc(slowHz, 0) : slowHz / sr, incFast = fastHz / sr;
     if (sync) { const double beats = RATE_SYNC_BEATS[std::clamp(div, 0, numRateSync - 1)]; ensSlow = clkPos / (beats * 4); ensSlow -= std::floor(ensSlow); }
     double co[2][LINES], so[2][LINES]; // each line's phase offset, as a rotation
-    for (int c = 0; c < 2; ++c) for (int k = 0; k < LINES; ++k) { const double off = 2 * PI * (double(k) / LINES + c / 8.0); co[c][k] = std::cos(off); so[c][k] = std::sin(off); }
+    for (int c = 0; c < 2; ++c) for (int k = 0; k < LINES; ++k) { const double off = 2 * PI * (double(k) / LINES + c / 8.0); co[c][k] = s88m::cos(off); so[c][k] = s88m::sin(off); }
     for (int i = 0; i < n; ++i) {
         ens[0].push(inL[i]);
         ens[1].push(inR[i]);
         ensSlow += incSlow; if (ensSlow >= 1) ensSlow -= 1;
         ensFast += incFast; if (ensFast >= 1) ensFast -= 1;
-        const double ss = std::sin(2 * PI * ensSlow), cs = std::cos(2 * PI * ensSlow), sf = std::sin(2 * PI * ensFast), cf = std::cos(2 * PI * ensFast);
+        const double ss = s88m::sin(2 * PI * ensSlow), cs = s88m::cos(2 * PI * ensSlow), sf = s88m::sin(2 * PI * ensFast), cf = s88m::cos(2 * PI * ensFast);
         float side[2] = { 0, 0 };
         for (int c = 0; c < 2; ++c) {
             float acc = 0;
@@ -202,7 +203,7 @@ void FxSlotProc::process(const float* inL, const float* inR, float* outL, float*
                 if (lfo[k] == 0) lfo[k] = (0.2 + p[0] * 5 + k * 0.13) * 0.3 * k; // the oscillators start 0.3 s apart
                 lfo[k] += lfoInc(0.2 + p[0] * 5 + k * 0.13, k);
                 if (lfo[k] >= 1) lfo[k] -= 1;
-                const double d = (0.01 + k * 0.005 + std::sin(2 * PI * lfo[k]) * (0.001 + p[1] * 0.006)) * sr;
+                const double d = (0.01 + k * 0.005 + s88m::sin(2 * PI * lfo[k]) * (0.001 + p[1] * 0.006)) * sr;
                 float l = lp2[k].run(ens[0].tap(d), 0), r = lp2[k].run(ens[1].tap(d), 1);
                 stereoPan(float(k - 1) * p[2], l, r);
                 L += l;
@@ -218,7 +219,7 @@ void FxSlotProc::process(const float* inL, const float* inR, float* outL, float*
         for (int i = 0; i < n; ++i) {
             lfo[0] += lfoInc(0.05 + p[0] * 3, 0);
             if (lfo[0] >= 1) lfo[0] -= 1;
-            const double d = (0.001 + p[3] * 0.006 + std::sin(2 * PI * lfo[0]) * (0.0005 + p[1] * 0.003)) * sr;
+            const double d = (0.001 + p[3] * 0.006 + s88m::sin(2 * PI * lfo[0]) * (0.0005 + p[1] * 0.003)) * sr;
             const float yl = dl[0].tap(d), yr = dl[1].tap(d);
             dl[0].push(inL[i] + yl * g);
             dl[1].push(inR[i] + yr * g);
@@ -234,7 +235,7 @@ void FxSlotProc::process(const float* inL, const float* inR, float* outL, float*
             const int m = std::min(16, n - i);
             lfo[0] += lfoInc(0.05 + p[0] * 4, 0) * m;
             if (lfo[0] >= 1) lfo[0] -= 1;
-            const double hz = std::max(20.0, 700 + std::sin(2 * PI * lfo[0]) * (100 + p[1] * 1500));
+            const double hz = std::max(20.0, 700 + s88m::sin(2 * PI * lfo[0]) * (100 + p[1] * 1500));
             for (int k = 0; k < stages; ++k) aps[k].allpass(hz, 1.0, sr);
             for (int j = i; j < i + m; ++j) {
                 float l = inL[j] + phFb[0] * fbk, r = inR[j] + phFb[1] * fbk;
@@ -248,7 +249,7 @@ void FxSlotProc::process(const float* inL, const float* inR, float* outL, float*
     }
     case FX_CRUSHER: case FX_DRIVE: {
         const bool crusher = type == FX_CRUSHER;
-        const float steps = crusher ? std::pow(2.f, 2 + std::round((1 - p[0]) * 10)) : 0;
+        const float steps = crusher ? s88m::pow(2.f, 2 + std::round((1 - p[0]) * 10)) : 0;
         const float drive = 1 + (crusher ? p[2] : p[0]) * 10;
         const float bite = crusher ? 1 : 1 - p[2] * 0.3f;
         const float gain = crusher ? 1 : p[3] * 1.4f;

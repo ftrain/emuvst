@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -248,13 +249,13 @@ std::string destsJson() {
 
 float destMove(const DestDef& d, float base, float x) {
     if (x == 0) return base;
-    if (d.curve == DC_LOG) return std::max(1.f, base) * std::exp2(x * 8); // (a route at 100: eight octaves either way)
+    if (d.curve == DC_LOG) return std::max(1.f, base) * s88m::exp2(x * 8); // (a route at 100: eight octaves either way)
     return base + x * (d.hi - d.lo) * (d.lo < 0 ? 0.5f : 1.f);
 }
 
 float destFromLane(const DestDef& d, float lane) {
     const float f = clampf(lane / 127, 0, 1);
-    if (d.curve == DC_LOG) { const float lo = std::max(1.f, d.lo); return lo * std::pow(d.hi / lo, f); }
+    if (d.curve == DC_LOG) { const float lo = std::max(1.f, d.lo); return lo * s88m::pow(d.hi / lo, f); }
     return d.lo + (d.hi - d.lo) * f;
 }
 

@@ -19,6 +19,7 @@
 // The grit shaper (GRIT: the filter's states rounded to 1/2048, its cutoff to 1/8 octave) is a fixed-point DSP's
 // error inside a feedback loop: no antiderivative applies, and it measures as low-level noise (s88measure 2).
 #pragma once
+#include "Maths.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -109,7 +110,7 @@ struct Lp2 {
     float g = 0, a1 = 1, a2 = 0, a3 = 0;
     float s[2][2] = {};
     void set(double fc, double sr) { // Butterworth (k = sqrt 2)
-        g = float(std::tan(3.14159265358979323846 * std::min(fc, sr * 0.45) / sr));
+        g = float(s88m::tan(3.14159265358979323846 * std::min(fc, sr * 0.45) / sr));
         const float k = 1.41421356f;
         a1 = 1 / (1 + g * (g + k));
         a2 = g * a1;

@@ -7,6 +7,7 @@
 #include <cmath>
 #include <complex>
 #include <cstring>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -109,9 +110,9 @@ bool decodeAiff(const uint8_t* b, size_t n, std::vector<float>& x, int& ch, doub
 
 // the windowed-sinc kernel's half width (taps each side) for resampling
 constexpr int SINC_HALF = 16;
-inline double sinc(double x) { return std::fabs(x) < 1e-9 ? 1.0 : std::sin(PI_A * x) / (PI_A * x); }
+inline double sinc(double x) { return std::fabs(x) < 1e-9 ? 1.0 : s88m::sin(PI_A * x) / (PI_A * x); }
 inline double blackman(double x) { // x in [-1, 1]
-    return 0.42 + 0.5 * std::cos(PI_A * x) + 0.08 * std::cos(2 * PI_A * x);
+    return 0.42 + 0.5 * s88m::cos(PI_A * x) + 0.08 * s88m::cos(2 * PI_A * x);
 }
 
 // the 4-point cubic (Catmull-Rom) through y0..y3 at f in [0, 1) between y1 and y2
@@ -256,18 +257,18 @@ std::vector<int16_t> editTake(const std::vector<int16_t>& in, int op, long from,
         int pk = 0;
         for (long i = from * 2; i < to * 2; ++i) pk = std::max(pk, std::abs(int(in[size_t(i)])));
         if (pk == 0) return out;
-        const double g = 32767.0 * std::pow(10.0, -0.1 / 20) / pk;
+        const double g = 32767.0 * s88m::pow(10.0, -0.1 / 20) / pk;
         for (long i = from * 2; i < to * 2; ++i) out[size_t(i)] = int16_t(std::clamp(std::lround(in[size_t(i)] * g), -32768L, 32767L));
         return out;
     }
     case AE_FADE_IN: case AE_FADE_OUT: // a smooth fade (sin squared) across the region
         for (long i = 0; i < n; ++i) {
-            const double u = n > 1 ? double(i) / double(n - 1) : 1.0, s = std::sin(PI_A / 2 * (op == AE_FADE_IN ? u : 1 - u)), g = s * s;
+            const double u = n > 1 ? double(i) / double(n - 1) : 1.0, s = s88m::sin(PI_A / 2 * (op == AE_FADE_IN ? u : 1 - u)), g = s * s;
             for (int c = 0; c < 2; ++c) { const size_t k = size_t((from + i) * 2 + c); out[k] = int16_t(std::lround(in[k] * g)); }
         }
         return out;
     case AE_GAIN: {
-        const double g = std::pow(10.0, double(gainDb) / 20);
+        const double g = s88m::pow(10.0, double(gainDb) / 20);
         for (long i = from * 2; i < to * 2; ++i) out[size_t(i)] = int16_t(std::clamp(std::lround(in[size_t(i)] * g), -32768L, 32767L));
         return out;
     }
@@ -301,7 +302,7 @@ void renderClip(const Clip& c, double s0, double ds, int n, double sr, double se
     const double dfr = ds * fps;                 // the take's frames an output sample, as the song moves
     const double pitch = audioRate / sr;         // ... as its own speed would read it
     const bool stretched = std::fabs(dfr - pitch) > 1e-9 * pitch;
-    const float g = float(std::pow(10.0, double(c.gain) / 20)) / 32768.f;
+    const float g = float(s88m::pow(10.0, double(c.gain) / 20)) / 32768.f;
     // (where the clip's first frame falls: past the block, nothing; the block wholly past its end, nothing)
     const double fr0 = (s0 - c.at) * fps, fr1 = fr0 + dfr * n;
     if (fr1 < -1 || fr0 >= total) return;
@@ -362,8 +363,8 @@ void renderClip(const Clip& c, double s0, double ds, int n, double sr, double se
         if (fr >= total) break;
         // the fades over the whole clip (smooth: sin squared)
         float env = g;
-        if (c.fadeIn > 0 && fr < double(c.fadeIn)) { const double s = std::sin(PI_A / 2 * fr / double(c.fadeIn)); env *= float(s * s); }
-        if (c.fadeOut > 0 && total - fr < double(c.fadeOut)) { const double s = std::sin(PI_A / 2 * (total - fr) / double(c.fadeOut)); env *= float(s * s); }
+        if (c.fadeIn > 0 && fr < double(c.fadeIn)) { const double s = s88m::sin(PI_A / 2 * fr / double(c.fadeIn)); env *= float(s * s); }
+        if (c.fadeOut > 0 && total - fr < double(c.fadeOut)) { const double s = s88m::sin(PI_A / 2 * (total - fr) / double(c.fadeOut)); env *= float(s * s); }
         float l = 0, r = 0;
         if (!stretched) read(fr, l, r);
         else { // tempo-locked at another tempo: grains read at the take's own speed, each from where the song is when it starts
@@ -372,7 +373,7 @@ void renderClip(const Clip& c, double s0, double ds, int n, double sr, double se
             float wsum = 0;
             for (long j = k; j >= k - 1 && j >= 0; --j) {
                 const double tj = double(j) * G, u = (tOut - tj) / (2 * G);
-                const float w = j == 0 && k == 0 ? 1.f : float(0.5 - 0.5 * std::cos(2 * PI_A * u));
+                const float w = j == 0 && k == 0 ? 1.f : float(0.5 - 0.5 * s88m::cos(2 * PI_A * u));
                 float gl, gr;
                 read(anchor(j) + (tOut - tj) * pitch, gl, gr);
                 l += w * gl; r += w * gr; wsum += w;
@@ -409,7 +410,7 @@ void fftc(std::vector<std::complex<double>>& a, bool inverse) { // radix 2, in p
     }
     for (size_t len = 2; len <= n; len <<= 1) {
         const double ang = 2 * PI_A / double(len) * (inverse ? 1 : -1);
-        const std::complex<double> wl(std::cos(ang), std::sin(ang));
+        const std::complex<double> wl(s88m::cos(ang), s88m::sin(ang));
         for (size_t i = 0; i < n; i += len) {
             std::complex<double> w(1);
             for (size_t j = 0; j < len / 2; ++j) {
@@ -477,14 +478,14 @@ std::vector<float> cubeFrame(const float* x, size_t n, double rate, double f0, d
         const float f = float(p - double(k));
         auto at = [&](long j) { return j < 0 || size_t(j) >= n ? 0.f : x[size_t(j)]; };
         const double v = cubic(at(k - 1), at(k), at(k + 1), at(k + 2), f);
-        s[i] = v * (0.5 - 0.5 * std::cos(2 * PI_A * double(i) / double(M)));
+        s[i] = v * (0.5 - 0.5 * s88m::cos(2 * PI_A * double(i) / double(M)));
     }
     fftc(s, false);
     const int top = int(std::min({ double(HM), 20000 / f0, rate / 2 * 0.95 / f0 }));
     // the harmonics' magnitudes (every NP-th bin), one set of phases (Schroeder's) for every frame
     std::vector<std::complex<double>> fr(size_t(pts), 0);
     for (int h = 1; h <= HM && h <= top; ++h) {
-        const double m = std::abs(s[size_t(h * NP)]) * (soft > 0 ? std::pow(double(h), -1.1 * soft) : 1.0), ph = -PI_A * double(h) * double(h) / HM;
+        const double m = std::abs(s[size_t(h * NP)]) * (soft > 0 ? s88m::pow(double(h), -1.1 * soft) : 1.0), ph = -PI_A * double(h) * double(h) / HM;
         fr[size_t(h)] = std::polar(m, ph);
         fr[size_t(pts - h)] = std::conj(fr[size_t(h)]);
     }

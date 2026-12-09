@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include "Maths.h"
 
 namespace s88 {
 
@@ -166,7 +167,7 @@ void Engine::setHostClock(bool isPlaying, double hostBpm, double hostPos16) {
 void Engine::setHostTuning(const double* hz, const char* name) {
     hostTuned = hz != nullptr;
     if (!hostTuned) return;
-    for (int k = 0; k < 128; ++k) hostTune[size_t(k)] = hz[k] > 0 ? float(69 + 12 * std::log2(hz[k] / 440)) : float(k);
+    for (int k = 0; k < 128; ++k) hostTune[size_t(k)] = hz[k] > 0 ? float(69 + 12 * s88m::log2(hz[k] / 440)) : float(k);
     std::snprintf(hostTuneName, sizeof hostTuneName, "%s", name != nullptr && name[0] ? name : "MTS-ESP");
 }
 
@@ -212,7 +213,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     // everything modulatable: the track destinations' routes (their sum from the track's most recent voice), glided
     // through two 5 ms lags a block, and tmove: a track destination's value from its own (or a lane's) and the routes
     {
-        const float g = float(1 - std::exp(-double(n) / (0.005 * sr)));
+        const float g = float(1 - s88m::exp(-double(n) / (0.005 * sr)));
         for (int t = 0; t < S.nTracks; ++t) {
             if (!S.tracks[size_t(t)].genT) continue;
             TrackRt& rt = trk[size_t(t)];
@@ -467,7 +468,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     if (click) {
         const float a = click == 2 ? 0.25f : 0.15f, w = click == 2 ? 0.25f : 0.18f;
         for (int i = clickAt; i < std::min(n, clickAt + 400); ++i) {
-            const float s = std::sin(float(i - clickAt) * w) * a * (1 - float(i - clickAt) / 400);
+            const float s = s88m::sin(float(i - clickAt) * w) * a * (1 - float(i - clickAt) / 400);
             mainL[i] += s;
             mainR[i] += s;
         }
@@ -617,7 +618,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     for (int g = 0; g < S.nGroups; ++g) anySolo = anySolo || S.groups[size_t(g)].solo; // (a GROUP's solo solos its tracks)
     glfoPh += n / sr * bpm / 60 / 4;
     glfoPh -= std::floor(glfoPh);
-    glfo = std::sin(float(2 * PI * glfoPh));
+    glfo = s88m::sin(float(2 * PI * glfoPh));
 
     const double sps = s16();
     const double p0 = pos16, p1 = playing ? p0 + n / sps : p0;
@@ -726,7 +727,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     {
         float pk = 0;
         if (inL != nullptr) for (int i = 0; i < n; ++i) pk = std::max(pk, std::max(std::fabs(inL[i]), std::fabs(inR != nullptr ? inR[i] : inL[i])));
-        inPk = std::max(inPk * std::pow(0.85f, float(n) / 2048), pk);
+        inPk = std::max(inPk * s88m::pow(0.85f, float(n) / 2048), pk);
         if (ar.state != 0 && playing && mode == 1) {
             const double in16 = double(ar.inBar) * 16, out16 = ar.outBar >= 0 ? double(ar.outBar) * 16 : -1;
             for (int i = 0; i < n; ++i) {
@@ -750,7 +751,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
 
     // status
     Status& o = sbuf[sBack];
-    const float decay = std::pow(0.85f, float(n) / 2048);
+    const float decay = s88m::pow(0.85f, float(n) / 2048);
     float pl = 0, pr = 0;
     for (int i = 0; i < n; ++i) { pl = std::max(pl, std::fabs(mainL[i])); pr = std::max(pr, std::fabs(mainR[i])); }
     st.nTracks = S.nTracks;

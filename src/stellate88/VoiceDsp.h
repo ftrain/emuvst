@@ -4,6 +4,7 @@
 #include "EngineImpl.h"
 #include "Tables.h"
 #include "OscLib.h"
+#include "Maths.h"
 
 namespace s88 {
 
@@ -107,7 +108,7 @@ inline float noiseWave(OpState& s, int wv, double inc, float nk, float dens, dou
     case W_VELVET: // one impulse a grid period, at a random place in it, a random sign
         if (s.vpos >= s.vlen) {
             s.vpos = 0;
-            s.vlen = std::max(1, int(sr / (100 * std::exp2(double(dens) / 100 * 7.6))));
+            s.vlen = std::max(1, int(sr / (100 * s88m::exp2(double(dens) / 100 * 7.6))));
             s.vat = int(xs32(s.nrng) % uint32_t(s.vlen));
             s.vsign = (xs32(s.nrng) & 0x100) ? 1.f : -1.f;
         }
@@ -115,7 +116,7 @@ inline float noiseWave(OpState& s, int wv, double inc, float nk, float dens, dou
         ++s.vpos;
         break;
     case W_CRACKLE: { // sparse clicks of random size, DENSITY from one in two seconds to 2000 a second
-        const double rate = 0.5 * std::exp2(double(dens) / 100 * 12);
+        const double rate = 0.5 * s88m::exp2(double(dens) / 100 * 12);
         if (double(xs32(s.nrng) >> 8) * (1.0 / 16777216.0) < rate / sr) {
             const uint32_t r = xs32(s.nrng);
             s.ncr = (0.2f + 0.8f * float(r >> 9) * (1.f / 8388608.f)) * ((r & 1) ? 1.f : -1.f);

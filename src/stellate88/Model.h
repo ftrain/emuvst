@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "Maths.h"
 
 namespace s88 {
 constexpr double PI = 3.14159265358979323846;
@@ -727,7 +728,7 @@ void applyDecayValue(Track& t, float decay); // ... at another value (a lane on 
 extern const float TP_MIN[TP_COUNT], TP_MAX[TP_COUNT];
 void applyDrumMacros(Track& t);            // DRIVE and ENV on a drum track onto its pads
 inline float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
-inline double noteHz(double n) { return 440.0 * std::pow(2.0, (n - 69) / 12); }
+inline double noteHz(double n) { return 440.0 * s88m::pow(2.0, (n - 69) / 12); }
 
 // ---- alternate tunings (2b.4), as a Scala scale (.scl) laid on the keys by a keyboard map (.kbm):
 //   { name, scale: [cents of degree 1 .. N, the last the period], map: [degree of each key in the cycle, -1 unmapped],

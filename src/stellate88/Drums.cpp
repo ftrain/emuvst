@@ -2,12 +2,13 @@
 #include "Model.h"
 #include <algorithm>
 #include <cmath>
+#include "Maths.h"
 
 namespace s88 {
 
 namespace {
 inline float noise(uint32_t& s) { s = s * 1664525u + 1013904223u; return float(int32_t(s)) / 2147483648.f; }
-inline float sin1(double ph) { return float(std::sin(2 * PI * ph)); }
+inline float sin1(double ph) { return float(s88m::sin(2 * PI * ph)); }
 inline float blep(double t, double dt) {
     if (t < dt) { const double x = t / dt; return float(x + x - x * x - 1); }
     if (t > 1 - dt) { const double x = (t - 1) / dt; return float(x * x + x + x + 1); }
@@ -24,7 +25,7 @@ inline float square(double& ph, double inc) {
 // a TPT state-variable filter on two states; returns the band-pass (or low-/high-pass by mode)
 struct Svf {
     float g, k;
-    Svf(double f, double q, double sr) : g(float(std::tan(PI * std::min(f, sr * 0.45) / sr))), k(float(1 / q)) {}
+    Svf(double f, double q, double sr) : g(float(s88m::tan(PI * std::min(f, sr * 0.45) / sr))), k(float(1 / q)) {}
     float run(float x, float* z, int mode) const { // 0 band, 1 low, 2 high
         const float a1 = 1 / (1 + g * (g + k)), a2 = g * a1, a3 = g * a2;
         const float v3 = x - z[1], v1 = a1 * z[0] + a2 * v3, v2 = z[1] + a2 * z[0] + a3 * v3;
@@ -33,7 +34,7 @@ struct Svf {
         return mode == 0 ? v1 : mode == 1 ? v2 : x - k * v1 - v2;
     }
 };
-inline float ex(double t, double tau) { return float(std::exp(-t / std::max(1e-5, tau))); }
+inline float ex(double t, double tau) { return float(s88m::exp(-t / std::max(1e-5, tau))); }
 const double METAL[6] = { 205.3, 304.4, 369.6, 522.7, 540.0, 800.0 };
 } // namespace
 
@@ -61,7 +62,7 @@ float drumSample(DrumState& s, const DrumParams& p, float pm) {
         const float clickRaw = (t < 0.0012 ? 1.f : 0.f) * (0.5f + snap) + noise(s.rng) * ex(t, 0.002) * snap * 0.3f;
         const float lpK = 0.05f + tone * 0.6f;
         s.z[0] += (clickRaw - s.z[0]) * lpK;
-        y = std::tanh(body * 1.25f) * 0.95f + s.z[0] * 0.35f;
+        y = s88m::tanh(body * 1.25f) * 0.95f + s.z[0] * 0.35f;
         amp = e;
         break;
     }
@@ -71,7 +72,7 @@ float drumSample(DrumState& s, const DrumParams& p, float pm) {
         s.ph[0] += f * dt;
         const float e = ex(t, 0.11 * D);
         const float drive = 1.4f + tone * 3.f + acc;
-        const float body = std::tanh(sin1(s.ph[0] + pm) * drive) / std::tanh(drive) * e;
+        const float body = s88m::tanh(sin1(s.ph[0] + pm) * drive) / s88m::tanh(drive) * e;
         // the attack: a filtered noise click and a short pulse
         float n = noise(s.rng);
         const Svf hp(1500, 0.7, sr);
@@ -119,7 +120,7 @@ float drumSample(DrumState& s, const DrumParams& p, float pm) {
         float n = noise(s.rng);
         const Svf lp(tom ? 2500 : 5000, 0.7, sr);
         n = lp.run(n, s.z, 1) * ex(t, tom ? 0.03 : 0.004) * snap * (tom ? 0.35f : 0.5f);
-        y = std::tanh(sin1(s.ph[0] + pm) * e * 1.2f) + n + (t < 0.0006 ? 0.3f * snap : 0.f);
+        y = s88m::tanh(sin1(s.ph[0] + pm) * e * 1.2f) + n + (t < 0.0006 ? 0.3f * snap : 0.f);
         amp = e;
         break;
     }
@@ -131,7 +132,7 @@ float drumSample(DrumState& s, const DrumParams& p, float pm) {
         const float hpK = 0.04f;
         s.z[0] += (x - s.z[0]) * hpK;
         x -= s.z[0];
-        y = std::tanh(x * 3) * 0.7f;
+        y = s88m::tanh(x * 3) * 0.7f;
         amp = e;
         break;
     }

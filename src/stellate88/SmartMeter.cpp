@@ -2,6 +2,7 @@
 #include "Engine.h"
 #include <chrono>
 #include <cmath>
+#include "Maths.h"
 
 namespace s88 {
 namespace smart {
@@ -24,10 +25,10 @@ struct KWeight {
     double x1 = 0, x2 = 0, y1 = 0, y2 = 0, u1 = 0, u2 = 0, z1 = 0, z2 = 0;
     KWeight() {
         const double PI_ = 3.14159265358979323846;
-        double f0 = 1681.974450955533, Q = 0.7071752369554196, K = std::tan(PI_ * f0 / SR), Vh = std::pow(10.0, 3.999843853973347 / 20), Vb = std::pow(Vh, 0.4996667741545416);
+        double f0 = 1681.974450955533, Q = 0.7071752369554196, K = s88m::tan(PI_ * f0 / SR), Vh = s88m::pow(10.0, 3.999843853973347 / 20), Vb = s88m::pow(Vh, 0.4996667741545416);
         double a0 = 1 + K / Q + K * K;
         s0 = (Vh + Vb * K / Q + K * K) / a0; s1 = 2 * (K * K - Vh) / a0; s2 = (Vh - Vb * K / Q + K * K) / a0; sa1 = 2 * (K * K - 1) / a0; sa2 = (1 - K / Q + K * K) / a0;
-        f0 = 38.13547087602444; Q = 0.5003270373238773; K = std::tan(PI_ * f0 / SR); a0 = 1 + K / Q + K * K;
+        f0 = 38.13547087602444; Q = 0.5003270373238773; K = s88m::tan(PI_ * f0 / SR); a0 = 1 + K / Q + K * K;
         ha1 = 2 * (K * K - 1) / a0; ha2 = (1 - K / Q + K * K) / a0;
     }
     double operator()(double x) {
@@ -44,8 +45,8 @@ Meter* meter() { return current; }
 Meter::Meter(const Bank& b) : bank(b) {}
 Meter::~Meter() = default;
 
-int Meter::lenBucket(double held) { return std::clamp(int(std::lround(std::log(std::max(held, 0.04) / 0.04) / std::log(1.25))), 0, 40); }
-double Meter::lenOf(int bucket) { return 0.04 * std::pow(1.25, bucket); }
+int Meter::lenBucket(double held) { return std::clamp(int(std::lround(s88m::log(std::max(held, 0.04) / 0.04) / s88m::log(1.25))), 0, 40); }
+double Meter::lenOf(int bucket) { return 0.04 * s88m::pow(1.25, bucket); }
 
 void Meter::bind(const Json& doc) {
     keys.assign(size_t(numTracks) * 9, 0);
@@ -68,8 +69,8 @@ double Meter::at(const Curve& c, double held) {
     double e, p;
     if (x >= double(n)) { // (past where it was held to: on at the power it settled at, falling as it fell; or as it ended)
         const double dt = (x - double(n)) * bs, p0 = c.sustain > 0 ? c.sustain : c.pow[n - 1], r = c.sustain > 0 ? c.rate : 0.0;
-        p = p0 * std::exp(r * dt);
-        e = c.cum[n - 1] + (std::fabs(r) > 1e-9 ? p0 * (std::exp(r * dt) - 1) / r : p0 * dt);
+        p = p0 * s88m::exp(r * dt);
+        e = c.cum[n - 1] + (std::fabs(r) > 1e-9 ? p0 * (s88m::exp(r * dt) - 1) / r : p0 * dt);
     } else {
         const size_t k = size_t(x);
         const double f = x - double(k), e0 = k > 0 ? c.cum[k - 1] : 0.0;
@@ -150,7 +151,7 @@ Meter::Curve Meter::render(const Song& s, int t, int src, int note, int vel, dou
     float* op[2 * numTracks];
     for (int k = 0; k < 2 * numTracks; ++k) op[k] = outs[size_t(k)].data();
     for (int b = 0; b < 2; ++b) eng->process(L.data(), R.data(), op, BLOCK); // (the snapshot taken)
-    const double g = std::pow(10.0, -0.0691) / SR;
+    const double g = s88m::pow(10.0, -0.0691) / SR;
     KWeight kl, kr;
     auto block = [&]() {
         eng->process(L.data(), R.data(), op, BLOCK);
@@ -179,9 +180,9 @@ Meter::Curve Meter::render(const Song& s, int t, int src, int note, int vel, dou
             const double a2 = c.cum[i] - c.cum[i - size_t(q)], a1 = c.cum[i - size_t(q)] - c.cum[i - size_t(2 * q)], a0 = c.cum[i - size_t(2 * q)] - (i >= size_t(3 * q) ? c.cum[i - size_t(3 * q)] : 0.0);
             if (a2 < peak * 1e-4 * double(q)) { held = b + 1; break; } // (died away)
             const bool ok = a0 > 0 && a1 > 0 && a2 > 0;
-            const double d1 = ok ? 10 * std::log10(a2 / a1) : 0, d0 = ok ? 10 * std::log10(a1 / a0) : 99;
+            const double d1 = ok ? 10 * s88m::log10(a2 / a1) : 0, d0 = ok ? 10 * s88m::log10(a1 / a0) : 99;
             steady = ok && std::fabs(d1 - d0) < 0.3 ? steady + 1 : 0;
-            if (steady >= 2) { held = b + 1; c.sustain = a2 / (double(q) * bs); c.rate = std::min(0.0, std::log(a2 / a1) / (double(q) * bs)); break; }
+            if (steady >= 2) { held = b + 1; c.sustain = a2 / (double(q) * bs); c.rate = std::min(0.0, s88m::log(a2 / a1) / (double(q) * bs)); break; }
         }
     }
     be.resize(size_t(held));
@@ -236,7 +237,7 @@ std::vector<double> Meter::excerpt(const Song& s, double secs, uint64_t key) {
     // BS.1770's integrated loudness: 400 ms blocks at 75% overlap, gated at -70 LUFS and then 10 LU under their mean
     std::vector<double> out(size_t(s.nTracks), -100.0);
     const size_t nh = n / hop;
-    auto lk = [](double ms) { return ms > 0 ? -0.691 + 10 * std::log10(ms) : -200.0; };
+    auto lk = [](double ms) { return ms > 0 ? -0.691 + 10 * s88m::log10(ms) : -200.0; };
     for (int t = 0; t < nt; ++t) {
         const std::vector<double>& et = e[size_t(t)];
         std::vector<double> bl;
