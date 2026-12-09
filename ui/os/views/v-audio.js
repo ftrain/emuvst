@@ -102,7 +102,7 @@ C.defs('audio', [
     run: (c, a) => { const n = takeFrames(clipOf(c)), x = clamp(Math.min(a.from, a.to), 0, n), y = clamp(Math.max(a.from, a.to), 0, n); st().sel = y > x ? [x, y] : null; } },
   { id: 'audio.selectAll', needs: audNeeds, args: {}, label: 'SELECT ALL', short: 'ALL', icon: 'check', when: c => hasTake(c), tip: 'Select the whole take', gen: () => ({}), run: c => { st().sel = [0, takeFrames(clipOf(c))]; } },
   { id: 'audio.selectNone', needs: audNeeds, args: {}, label: 'SELECT NOTHING', short: 'NONE', icon: 'del', when: () => !!st().sel, tip: 'Clear the selection', gen: () => ({}), run: () => { st().sel = null; } },
-  { id: 'audio.edit', needs: audNeeds, args: { op: 'str' }, label: (c, a) => a.op || 'EDIT', short: (c, a) => a.op, icon: (c, a) => (TOOLS.find(x => x.op === a.op) || { icon: 'pencil' }).icon,
+  { id: 'audio.edit', args: { op: 'str' }, label: (c, a) => a.op || 'EDIT', short: (c, a) => a.op, icon: (c, a) => (TOOLS.find(x => x.op === a.op) || { icon: 'pencil' }).icon,
     when: (c, a) => { const t = TOOLS.find(x => x.op === a.op); return !!t && hasTake(c) && (!t.sel || selOk()); }, whyNot: 'Select part of the waveform first',
     tip: (c, a) => (TOOLS.find(x => x.op === a.op) || {}).tip || '', needs: () => ['audio.selectAll', {}], gen: (c, r) => ({ op: TOOLS[rnd(r, TOOLS.length)].op }), run: (c, a) => edit(c, a.op) },
   { id: 'audio.gain', needs: audNeeds, args: { value: 'num' }, label: 'GAIN BY', noIcon: 'a field', tip: 'What GAIN changes the selection by, in dB', get: () => st().gain, gen: (c, r) => ({ value: -12 + rnd(r, 24) }), run: (c, a) => { st().gain = clamp(+a.value || 0, -48, 24); } },

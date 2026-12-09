@@ -26,7 +26,7 @@ interface Track {
   level?: number; pan?: number; width?: number; sends?: number[]; mute?: number; solo?: number; padMute?: number; padSolo?: number;
   patterns: Pattern[]; cur?: number; div?: number; groove?: number; human?: number; snap?: number; midiCh?: number; follow?: string;
   insert?: any; inserts?: any[]; decay?: number; dac?: string; tuning?: any; role?: string; programs?: Program[];
-  lang?: string; wordsFrom?: number; eq?: any; out?: number; sendPre?: number[]; phase?: number; vid?: number;
+  lang?: string; wordsFrom?: number; eq?: any; out?: number; sendPre?: number[]; phase?: number; vid?: number; clips?: any[];
 }
 interface Scene { id: string; name?: string; pats: number[]; padMute?: number[]; color?: string; lanes?: Lane[]; prog?: string }
 interface Section { scene: string; bars: number; repeat?: number; pc?: number[] }
@@ -37,7 +37,7 @@ interface Song {
   v?: number; name?: string; id?: string; bpm?: number; swing?: number; swingDiv?: number; key?: number; scale?: string; tuning?: any;
   master?: number; tracks: Track[]; tempo?: { bar: number; bpm: number }[]; scenes: Scene[]; sections: Section[]; curScene?: number;
   fx?: any[]; fxOrder?: number[]; fxPin?: number; prog?: { text?: string; bars?: number }; progs?: Prog[]; perform?: any; seed?: number;
-  tables?: any[]; band?: any; pron?: Record<string, string>; fold?: any; machine?: any; mix?: any; video?: any; groups?: Group[]; remix?: any;
+  tables?: any[]; band?: any; pron?: Record<string, string>; fold?: any; machine?: any; mix?: any; video?: any; groups?: Group[]; remix?: any; cubes?: any[];
 }
 
 /** ui/os/doc/ops.js: window.S88Ops */

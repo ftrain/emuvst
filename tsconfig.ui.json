@@ -7,5 +7,5 @@
   "compilerOptions": { "strict": false, "noImplicitAny": false },
   "files": [],
   "include": ["ui/types/*.d.ts", "ui/*.js", "ui/os/**/*.js"],
-  "exclude": ["ui/os/iconpack.js", "ui/s88engine.js", "ui/vse88.js", "ui/stellate.js", "ui/sw.js"]
+  "exclude": ["ui/os/iconpack.js", "ui/s88engine.js", "ui/vse88.js", "ui/stellate.js", "ui/sw.js", "ui/compute.js", "ui/worklet.js"]
 }

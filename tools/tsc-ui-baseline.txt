@@ -95,14 +95,3 @@ ui/os/words.js: TS2769: No overload matches this call.
 ui/web-backend.js: TS2339: Property 'audioSession' does not exist on type 'Navigator'.
 ui/web-backend.js: TS2339: Property 'audioSession' does not exist on type 'Navigator'.
 ui/web-backend.js: TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
-ui/worklet.js: TS18004: No value exists in scope for the shorthand property 'sampleRate'. Either declare one or provide an initializer.
-ui/worklet.js: TS2304: Cannot find name 'AudioWorkletProcessor'.
-ui/worklet.js: TS2304: Cannot find name 'registerProcessor'.
-ui/worklet.js: TS2304: Cannot find name 'sampleRate'.
-ui/worklet.js: TS2304: Cannot find name 'sampleRate'.
-ui/worklet.js: TS2339: Property 'port' does not exist on type 'S88Processor'.
-ui/worklet.js: TS2339: Property 'port' does not exist on type 'S88Processor'.
-ui/worklet.js: TS2339: Property 'port' does not exist on type 'S88Processor'.
-ui/worklet.js: TS2339: Property 'port' does not exist on type 'S88Processor'.
-ui/worklet.js: TS2339: Property 'port' does not exist on type 'S88Processor'.
-ui/worklet.js: TS2339: Property 'port' does not exist on type 'S88Processor'.
