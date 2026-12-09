@@ -74,5 +74,118 @@ const bind = (id, args, extra) => Object.assign(C.bind(id, args), R[id] || {}, e
 // ======================================================================= drawing
 const CHCOL = ['t0', 't2', 't4', 't6'];
 // what the page's drawing reads
+C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.range; delete d.fmt; return d; }).concat([
+  choice('vid.gen', 'gen', 'SOURCE', vid.GENS, 'What the channel draws'),
+  choice('vid.blend', 'blend', 'BLEND', vid.BLENDS, 'How the channel goes over the channels before it'),
+  choice('vid.font', 'font', 'FONT', vid.FONTS, 'The typeface WORDS is set in'),
+  choice('vid.look', 'look', 'LOOK', vid.LOOKS, 'How WORDS is finished. Chrome, airbrushed, neon or flat'),
+  choice('vid.trig', 'trig', 'STARTS ON', vid.TRIGS, 'Starts the envelope on notes, or on syllables too'),
+  flip('vid.mute', 'mute', 'MUTE', 'mute', 'Leave the channel out of the picture'),
+  flip('vid.solo', 'solo', 'SOLO', 'solo', 'Only the soloed channels in the picture'),
+  // (ENVELOPE with no track's notes leaves the channel dark: Paul took that for a fault, so the machine says why)
+  Object.assign(flip('vid.env', 'env.on', 'ENVELOPE', 'smooth', 'The channel shows only while its notes play. NOTES picks the track'), {
+    run: (c, a) => { const on = !vid.get(c.s, a.ch | 0, 'env.on'); if (on && vid.fromOf(c.s, a.ch | 0) < 0) Host.say('ENVELOPE: dark until a track plays it. Pick one with NOTES'); return vid.ops(c.s, a.ch | 0, 'env.on', on ? 1 : 0); } }),
+  flip('vid.level', 'level', 'LEVEL', 'meter', 'The track\'s loudness sets how much of the channel shows'),
+  flip('vid.ping', 'ping', 'PING-PONG', 'loop', 'The clip\'s loop runs back and forth'),
+  { id: 'vid.text', args: { ch: 'int', value: 'str' }, label: 'WORDS', noIcon: 'text', tip: (c, a) => 'What WORDS says. / starts line 2. Empty: what its track sings' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'text'),
+    gen: (c, r) => ({ ch: rnd(r, 4), value: ['STELLATE/88', 'The River', 'VSE-88', 'Hello', ''][rnd(r, 5)] }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'text', String(a.value || '').slice(0, 49)) },
+  { id: 'vid.clip', args: { ch: 'int', value: 'int' }, label: 'CLIP', noIcon: 'a choice', tip: (c, a) => 'The clip slot a CLIP source plays' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'clip'),
+    gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, 8) }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'clip', Host.clamp(a.value | 0, 0, 7)) },
+  { id: 'vid.from', args: { ch: 'int', value: 'int' }, label: 'NOTES FROM', noIcon: 'a choice', tip: (c, a) => 'The track whose notes play the channel' + nth(a),
+    get: (c, a) => vid.fromOf(c.s, a.ch | 0) + 1, gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => vid.fromOps(c.s, a.ch | 0, (a.value | 0) - 1) },
+  { id: 'vid.fps', args: { value: 'int' }, label: 'FRAME RATE', noIcon: 'a choice', tip: 'The chip\'s frame rate. 25 in Europe, with more cycles a frame',
+    get: c => vid.of(c.s).fps === 25 ? 1 : 0, gen: (c, r) => ({ value: rnd(r, 2) }), run: (c, a) => vid.fpsOps(c.s, vid.FPS[(a.value | 0) ? 1 : 0]) },
+  { id: 'vid.wide', args: { value: 'int' }, label: 'PICTURE SIZE', noIcon: 'a choice', tip: '320 by 200, or WIDE 384 by 216. WIDE takes STUTTER\'s memory',
+    get: c => vid.of(c.s).wide ? 1 : 0, gen: (c, r) => ({ value: rnd(r, 2) }), run: (c, a) => vid.setOps(c.s, ['wide'], (a.value | 0) ? 1 : 0) },
+  { id: 'vid.sel', args: { ch: 'int' }, label: 'A CHANNEL', noIcon: 'its strip', tip: (c, a) => 'Show the channel\'s card' + nth(a), on: (c, a) => vid.ui().sel === (a.ch | 0), gen: chGen, run: (c, a) => { vid.ui().sel = Host.clamp(a.ch | 0, 0, 3); } },
+  { id: 'vid.view', args: { value: 'int' }, label: 'VID VIEW', noIcon: 'a choice', tip: (c, a) => a.value != null ? 'Show ' + vid.VIEWS[Host.clamp(a.value | 0, 0, NV - 1)] : 'What the right side shows',
+    get: () => vid.ui().view | 0, gen: (c, r) => ({ value: rnd(r, NV) }), run: (c, a) => { vid.ui().view = Host.clamp(a.value | 0, 0, NV - 1); } },
+  // TYPE CARTRIDGE 1 (43.13): in or out of the card's slot (the machine's, not the song's)
+  { id: 'vid.cart', args: {}, label: 'TYPE CARTRIDGE', icon: 'save', tip: 'Eight more faces for WORDS. Out, they are drawn as SANS',
+    on: () => vid.cartIn(), gen: () => ({}), run: () => { vid.setCart(!vid.cartIn()); window.S88Host.say(vid.CART.name + (vid.cartIn() ? ' in' : ' out')); } },
+  // the wipe sheet: its family, its page, the cue it picks for
+  { id: 'vid.wipeFam', args: { value: 'int' }, label: 'WIPE FAMILY', noIcon: 'a choice', tip: 'Which family of wipes the sheet shows', get: () => vid.ui().fam | 0,
+    gen: (c, r) => ({ value: rnd(r, vid.wipeFamilies()) }), run: (c, a) => { const u = vid.ui(); u.fam = Host.clamp(a.value | 0, 0, vid.wipeFamilies() - 1); u.page = 0; } },
+  { id: 'vid.wipePage', args: { value: 'int' }, label: 'WIPE PAGE', noIcon: 'a choice', tip: 'A page of the family\'s wipes', get: () => vid.ui().page | 0,
+    gen: (c, r) => ({ value: rnd(r, 4) }), run: (c, a) => { vid.ui().page = Host.clamp(a.value | 0, 0, 99); } },
+  { id: 'vid.wipeSheet', args: { k: 'int' }, label: 'PICK A WIPE', noIcon: 'its name', tip: (c, a) => 'Pick cue ' + ((a.k | 0) + 1) + '\'s wipe from the sheet', gen: cueGen(() => ({})),
+    run: (c, a) => { const u = vid.ui(), q = vid.cues(c.s)[a.k | 0]; u.cue = a.k | 0; u.view = 4; if (q) { u.fam = vid.wipeFamily(q.wipe | 0); u.page = -1; } } },
+  // the master
+  // PULSE (it was STROBE, a white flash: Paul found it dangerous): a soft swell, at most 3 a second
+  { id: 'vid.pulse', args: { value: 'int' }, label: 'PULSE', noIcon: 'a choice', tip: 'A soft swell of light on the beat. Never a flash, at most 3 a second', get: c => vid.master(c.s).pulse | 0,
+    gen: (c, r) => ({ value: rnd(r, vid.PULSES.length) }), run: (c, a) => { const ops = vid.masterOps(c.s, 'pulse', Host.clamp(a.value | 0, 0, vid.PULSES.length - 1)); return (vid.of(c.s).master || {}).strobe != null ? vid.then(c.s, ops, t => { const m = Object.assign({}, vid.master(t)); return vid.setOps(t, ['master'], m); }) : ops; } },
+  { id: 'vid.screen', args: { value: 'int' }, label: 'SCREEN', noIcon: 'a choice', tip: 'How the picture is drawn. Square pixels, smoothed, or with a TV\'s lines', get: c => Math.max(0, vid.SCREENS.indexOf(vid.master(c.s).screen)),
+    gen: (c, r) => ({ value: rnd(r, vid.SCREENS.length) }), run: (c, a) => vid.masterOps(c.s, 'screen', vid.SCREENS[Host.clamp(a.value | 0, 0, vid.SCREENS.length - 1)]) },
+  // FULL SCREEN: the picture alone, as big as it goes in whole pixels; the transport still on its keys
+  { id: 'vid.full', args: {}, label: 'FULL SCREEN', icon: 'full', keys: ['f'], shadows: ['keys.note'], tip: 'The picture alone, filling the screen. Escape leaves', on: () => !!vid.ui().full, gen: () => null, // (the walk leaves it: the screen it leaves is the picture alone)
+    run: () => { const u = vid.ui(); u.full = u.full ? 0 : 1; u.fullAt = Host.now(); } },
+  { id: 'vid.fullOff', args: {}, label: 'LEAVE FULL SCREEN', icon: 'left', keys: ['esc'], tip: 'Back to the VID page', when: () => !!vid.ui().full, gen: () => ({}), run: () => { vid.ui().full = 0; } },
+  // the source's page: its own settings, its presets, RANDOM
+  { id: 'vid.knob', args: { ch: 'int', j: 'int', value: 'num' }, label: 'SOURCE SETTING', noIcon: 'a number', tip: (c, a) => { const d = (vid.KNOBS[vid.get(c.s, a.ch | 0, 'gen')] || [])[a.j | 0]; return (d ? d.tip : 'A setting of the source') + nth(a); },
+    when: (c, a) => !!(vid.KNOBS[vid.get(c.s, a.ch | 0, 'gen')] || [])[a.j | 0], get: (c, a) => vid.knobs(c.s, a.ch | 0)[a.j | 0],
+    gen: (c, r) => { const i = rnd(r, 4), l = vid.KNOBS[vid.get(c.s, i, 'gen')] || []; return l.length ? { ch: i, j: rnd(r, l.length), value: rnd(r, 9) } : null; },
+    run: (c, a) => { const d = (vid.KNOBS[vid.get(c.s, a.ch | 0, 'gen')] || [])[a.j | 0]; if (!d) return []; return vid.knobOps(c.s, a.ch | 0, a.j | 0, Host.clamp(Math.round(+a.value || 0), 0, d.opts ? d.opts.length - 1 : d.max)); } },
+  { id: 'vid.preset', args: { ch: 'int', k: 'int' }, label: 'SOURCE PRESET', noIcon: 'its name', tip: (c, a) => { const p = (vid.PRESETS[vid.get(c.s, a.ch | 0, 'gen')] || [])[a.k | 0]; return (p ? 'The source set as ' + p[0] : 'A preset of the source') + nth(a); },
+    when: (c, a) => !!(vid.PRESETS[vid.get(c.s, a.ch | 0, 'gen')] || [])[a.k | 0], gen: (c, r) => ({ ch: rnd(r, 4), k: rnd(r, 4) }), run: (c, a) => vid.presetOps(c.s, a.ch | 0, a.k | 0) },
+  { id: 'vid.random', args: { ch: 'int' }, label: 'RANDOM', icon: 'dice', tip: (c, a) => 'New settings and seed, within taste' + nth(a), gen: chGen,
+    run: (c, a) => vid.randomOps(c.s, a.ch | 0, Math.random) },
+  { id: 'vid.source', args: { ch: 'int' }, label: 'SOURCE PAGE', icon: 'right', tip: (c, a) => 'The source\'s own page: its settings, presets, RANDOM' + nth(a), gen: chGen,
+    run: (c, a) => { const u = vid.ui(); u.sel = Host.clamp(a.ch | 0, 0, 3); u.view = 6; } },
+  // WIPES: a wipe tried on the picture without a cue (the picked channel wiped in once, over a second)
+  { id: 'vid.wipeTry', args: { value: 'int' }, label: 'TRY', icon: 'play', tip: (c, a) => 'Run ' + vid.wipeName(a.value | 0) + ' once on the picture', gen: (c, r) => ({ value: rnd(r, 32) }),
+    run: (c, a) => { vid.tryWipe(Host.clamp(a.value | 0, 0, vid.WIPE_COUNT - 1), vid.ui().sel | 0, Host.now()); } },
+  { id: 'vid.kara', args: {}, label: 'KARAOKE', icon: 'rename', tip: 'The singer\'s lines over the picture, sung a syllable at a time', on: c => !!vid.kara((c || C.ctx()).s).on, gen: () => ({}),
+    run: c => { const k = vid.kara(c.s), ops = vid.karaOps(c.s, 'on', k.on ? 0 : 1); if (!k.on && k.t < 0) { const t = c.s.tracks.findIndex(tr => (tr.patterns || []).some(p => (p.notes || []).some(n => n.w))); if (t >= 0) ops.push(window.S88Ops.set(['video', 'kara', 't'], t)); } return ops; } },
+  { id: 'vid.karaBars', args: {}, label: 'PITCH BARS', noIcon: 'its name', tip: 'The singer\'s notes as bars by pitch, over the lines', on: c => !!vid.kara((c || C.ctx()).s).bars, gen: () => ({}),
+    run: c => vid.karaOps(c.s, 'bars', vid.kara(c.s).bars ? 0 : 1) },
+  { id: 'vid.karaFrom', args: { value: 'int' }, label: 'SINGER', noIcon: 'a choice', tip: 'The track whose words the lines show', get: c => vid.kara(c.s).t + 1,
+    gen: (c, r) => ({ value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => vid.karaOps(c.s, 't', Host.clamp((a.value | 0) - 1, -1, c.s.tracks.length - 1)) },
+  // clips
+  { id: 'vid.clipImport', args: { slot: 'int' }, label: 'IMPORT', icon: 'import', tip: (c, a) => 'A picture or a film into clip slot ' + ((a.slot | 0) + 1), gen: (c, r) => ({ slot: rnd(r, 8) }),
+    run: (c, a) => { vid.importFile(Host.clamp(a.slot | 0, 0, 7)); } },
+  { id: 'vid.clipTest', args: { slot: 'int' }, label: 'TEST CARD', icon: 'star', tip: (c, a) => 'Colour bars in clip slot ' + ((a.slot | 0) + 1) + ', a line sweeping across', gen: (c, r) => ({ slot: rnd(r, 8) }),
+    run: (c, a) => vid.clipOps(c.s, Host.clamp(a.slot | 0, 0, 7), vid.testCard()) },
+  { id: 'vid.clipDel', args: { slot: 'int' }, label: 'DELETE CLIP', icon: 'del', tip: (c, a) => 'Empty clip slot ' + ((a.slot | 0) + 1), when: (c, a) => !!vid.clips(c.s)[a.slot | 0], needs: c => vid.clips(c.s).some(Boolean) ? null : ['vid.clipTest', { slot: 0 }],
+    gen: (c, r) => { const f = SLOTS.filter(k => vid.clips(c.s)[k]); return f.length ? { slot: f[rnd(r, f.length)] } : null; }, run: (c, a) => vid.clipOps(c.s, a.slot | 0, null) },
+  { id: 'vid.clipPick', args: { slot: 'int' }, label: 'CLIP SLOT', noIcon: 'its name', tip: (c, a) => 'Clip slot ' + ((a.slot | 0) + 1) + ': its name, note and source below', on: (c, a) => (vid.ui().clip | 0) === (a.slot | 0),
+    gen: (c, r) => ({ slot: rnd(r, 8) }), run: (c, a) => { vid.ui().clip = Host.clamp(a.slot | 0, 0, 7); } },
+  clipText('vid.clipName', 'name', 'NAME', 'The clip\'s name, as its slot shows it'),
+  clipText('vid.clipNote', 'note', 'NOTE', 'What the clip is, in your words'),
+  clipText('vid.clipTitle', 'title', 'TITLE', 'The film it came from'),
+  clipText('vid.clipYear', 'year', 'YEAR', 'When the film was made'),
+  clipText('vid.clipCat', 'cat', 'CAT. NO.', 'Its number in the film library\'s catalogue'),
+  clipText('vid.clipLicence', 'licence', 'LICENCE', 'Whose it is, and how it may be used'),
+  // the library (43.16)
+  { id: 'vid.libPick', args: { k: 'int' }, label: 'FILM', noIcon: 'its picture', tip: 'A film from the library: its note and where it came from below', on: (c, a) => (vid.ui().lib | 0) === (a.k | 0),
+    gen: (c, r) => { const n = vid.library().length; return n ? { k: rnd(r, n) } : null; }, run: (c, a) => { vid.ui().lib = Math.max(0, a.k | 0); } },
+  libText('vid.libNote', 'note', 'NOTE', 'What the film is, in your words. Kept on this machine'),
+  libText('vid.libName', 'name', 'NAME', 'The film\'s name in the library. Kept on this machine'),
+  libText('vid.libTitle', 'title', 'TITLE', 'The film it came from. Kept on this machine'),
+  libText('vid.libYear', 'year', 'YEAR', 'When the film was made. Kept on this machine'),
+  libText('vid.libCat', 'item', 'CAT. NO.', 'Its number in the film library\'s catalogue'),
+  libText('vid.libLicence', 'licence', 'LICENCE', 'Whose it is, and how it may be used'),
+  { id: 'vid.libSlot', args: { value: 'int' }, label: 'INTO SLOT', noIcon: 'a choice', tip: 'The clip slot the film goes into', get: () => vid.ui().clip | 0,
+    gen: (c, r) => ({ value: rnd(r, 8) }), run: (c, a) => { vid.ui().clip = Host.clamp(a.value | 0, 0, 7); } },
+  { id: 'vid.libLen', args: { value: 'int' }, label: 'FRAMES', noIcon: 'a choice', tip: 'How many of its 64 frames the film brings. MOST: what fits', get: () => vid.ui().libN | 0,
+    gen: (c, r) => ({ value: rnd(r, 5) }), run: (c, a) => { vid.ui().libN = Host.clamp(a.value | 0, 0, 4); } },
+  { id: 'vid.libPut', args: {}, label: 'PUT IN SLOT', icon: 'import', tip: c => 'The film into clip slot ' + ((vid.ui().clip | 0) + 1) + ', its note and source with it',
+    when: c => !!vid.library()[vid.ui().lib | 0], gen: () => ({}), run: () => { const f = vid.library()[vid.ui().lib | 0]; if (f) vid.libPut(vid.ui().clip | 0, f); } },
+  // cues
+  { id: 'vid.cueAdd', args: {}, label: 'ADD CUE', icon: 'plus', tip: 'A cue on the bar after the last, a channel wiped in', when: c => vid.cues(c.s).length < vid.MAX_CUES, gen: () => ({}),
+    // (playing: on the next bar, so it shows at once; else four bars after the last, or bar 2, so the channel is seen to come in)
+    run: c => { const l = vid.cues(c.s), last = l[l.length - 1], next = vid.playing() ? Math.floor(vid.pos() / 16) + 1 : -1;
+      return vid.cueAddOps(c.s, last ? { bar: Math.min(999, next >= 0 ? next : last.bar + 4), ch: (last.ch + 1) % 4, do: 'WIPE IN', wipe: (last.wipe + 1) % vid.WIPE_COUNT } : { bar: next >= 0 ? next : 1, ch: 1, do: 'WIPE IN', wipe: 0 }); } },
+  { id: 'vid.cuePlay', args: { k: 'int' }, label: 'PLAY THE CUE', icon: 'play', tip: (c, a) => 'Play from the bar before cue ' + ((a.k | 0) + 1) + ', to see it', gen: cueGen(() => ({})),
+    run: (c, a) => { const q = vid.cues(c.s)[a.k | 0]; if (q) A.transport({ type: 'LOCATE', bar: Math.max(0, q.bar - 1) }); } },
+  { id: 'vid.cueDel', args: { k: 'int' }, label: 'DELETE CUE', icon: 'del', tip: 'Take the cue out', gen: cueGen(() => ({})), run: (c, a) => vid.cueDelOps(c.s, a.k | 0) },
+  cueChoice('vid.cueCh', 'ch', 'CHANNEL', ['1', '2', '3', '4'], 'The channel the cue moves', true),
+  cueChoice('vid.cueBcol', 'bcol', 'BORDER COLOUR', vid.BCOLS, 'The colour of the band along the edge', true),
+  { id: 'vid.cueRev', args: { k: 'int' }, label: 'REVERSE', icon: 'flip', tip: 'The wipe run the other way. An iris closes instead', on: (c, a) => !!((vid.cues((c || C.ctx()).s)[a.k | 0] || {}).rev),
+    gen: cueGen(() => ({})), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, 'rev', (vid.cues(c.s)[a.k | 0] || {}).rev ? 0 : 1) },
+  cueChoice('vid.cueDo', 'do', 'DOES', vid.CUE_DO, 'In or out, cut at once or wiped over its beats'),
+  { id: 'vid.cueWipe', args: { k: 'int', value: 'int' }, label: 'WIPE', noIcon: 'its icon', tip: (c, a) => a.value != null ? 'Wipe with ' + vid.wipeName(a.value | 0) : 'The cue\'s wipe, one of ' + vid.WIPE_COUNT,
+    get: (c, a) => (vid.cues(c.s)[a.k | 0] || {}).wipe | 0, gen: cueGen((c, r) => ({ value: rnd(r, vid.WIPE_COUNT) })),
+    run: (c, a) => vid.cueSetOps(c.s, a.k | 0, 'wipe', Host.clamp(a.value | 0, 0, vid.WIPE_COUNT - 1)) },
+])));
 A.vidParts = { vid, rnd, CH, NV, chGen, nth, flip, choice, cueGen, cueChoice, NUMS, SLOTS, clipText, libText, slotName, selects, bind, CHCOL };
 })();

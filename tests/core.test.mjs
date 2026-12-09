@@ -40,6 +40,8 @@ for (const f of ['os/host/host.js'].concat(files('music'), files('doc'), files('
 }
 const { S88: M, S88C: C, S88Doc: Doc, S88Host: Host, S88App: A } = ctx;
 M.newSong(); Doc.load(M.song);
+if (process.env.IDS) (await import('fs')).writeFileSync(process.env.IDS, C.all().map(c => c.id).join('\n'));
+check(C.all().length >= 600, 'every page\'s commands in the core, but the screens\' own: ' + C.all().length);
 check(!!M.song && M.song.progs.length > 0, 'a song, with its chord sequences');
 
 // ---- CHORDS through the descriptions alone, as a surface would: list the page's commands, describe, act

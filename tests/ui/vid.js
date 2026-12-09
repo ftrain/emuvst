@@ -271,8 +271,8 @@ module.exports = (H, assert) => {
       // stopped: every channel in
       M.status = { transport: { playing: false } }; vid.step(2);
       C.exec('vid.view', { value: 3 }); H.page('vid'); assert(H.hit('vid.cuePlay0'), 'play from the cue, on its row');
-      const ev = []; const tr = V.transport; V.transport = e => { ev.push(e); };
-      try { C.exec('vid.cuePlay', { k: 0 }); } finally { V.transport = tr; }
+      const ev = []; const App = window.S88App, tr = App.transport; App.transport = e => { ev.push(e); };
+      try { C.exec('vid.cuePlay', { k: 0 }); } finally { App.transport = tr; }
       assert.deepStrictEqual(ev, [{ type: 'LOCATE', bar: 0 }], 'from the bar before');
     } finally { M.status = st0 || { transport: { playing: false } }; vid.step(1); V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes'); }
   };
