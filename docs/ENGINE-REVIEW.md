@@ -179,6 +179,9 @@ the track strips 2.3%, `log10f` 1.2%.
    off the audio thread in `Engine::setSnapshot` (`InsertProc::provisionPack`: track, group and every kit's pad inserts)
    and taken up by `process`; until then a pack type passes dry, as a hosted send's does. `prepare` at 48 kHz: 35.2 MB
    to 24.3 MB. Goldens bit for bit (the demos' WAH and TAPE go the new way), and the browser's engine with them.
+   Left, on purpose: the three send slots' programs (each slot holds a Reverb, an Echo, a Reverse and the pack's four,
+   about 5 MB in all). A slot's program changes while it plays far more often than an insert's, so each of its eight
+   kinds would need its own hand-over; 5 MB is not worth that risk to playback now.
 4. **Two enums for one list.** Adding a program means touching `FxType`, `InsertType`, two mapping functions, the
    ranges, SMART MIX's `packLevel` and its `slotGainDb`, and model.js. The comments say where; a table would.
 
