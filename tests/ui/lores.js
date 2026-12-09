@@ -457,6 +457,24 @@ module.exports = (H, assert) => {
     });
   };
 
+  // (the frames of a set of one's own, below the fold on a small screen: the walk reaches the view, a finger the tools)
+  T['lo-res: by touch, a set of one\'s own: its frames added, copied, moved, deleted; MORPH TO HERE and PLAY FROM on the frame'] = async () => {
+    await lores(async () => {
+      const before = json(), p = trackOfMode(0); V.selectTrack(p); U.op = 0; C.exec('op.kind', { k: 0, type: 'TABLE' });
+      C.exec('lo.card', { card: 'table' }); view('table', 'frames'); C.exec('table.new', {}); await H.tick(4); H.wait(50); H.frames(2);
+      const set = () => window.S88D.tableSets(M.song)[U.table.set]; assert(set() && !set().rom, 'a set of its own, chosen');
+      const tapCmd = cmd => { let h = null; for (let k = 0; k < 30 && !h; ++k) { U.lo.scr['lo.tb.fr'] = { y: k * 20, v: 0 }; H.frames(1); h = K.hits.find(q => q.cmd === cmd && q.h >= 20 && q.y >= LO.R.y && q.y + q.h <= LO.R.y + LO.R.h); }
+        assert(h, 'a control for ' + cmd); const r0 = C.reached.get(cmd) || 0; tap(...H.center(h)); assert(C.reached.get(cmd) > r0, cmd + ' by a tap'); assert(H.touched.has(cmd), cmd + ' by a finger'); };
+      const n = () => set().frames.length, n0 = n();
+      tapCmd('table.addFrame'); assert.strictEqual(n(), n0 + 1, 'ADD');
+      tapCmd('table.dupFrame'); assert.strictEqual(n(), n0 + 2, 'DUP');
+      C.exec('table.frame', { f: 0 }); H.frames(1); tapCmd('table.moveFrame'); assert.strictEqual(U.table.frame, 1, 'LATER: the frame one on');
+      tapCmd('table.delFrame'); assert.strictEqual(n(), n0 + 1, 'DELETE');
+      tapCmd('table.morphTo'); tapCmd('table.playFrom'); U.table.aim = false;
+      while (window.S88Doc.canUndo() && json() !== before) V.undo();
+    });
+  };
+
   T['lo-res: by touch, GRID on a cube the operator does not play: a layer picked by a finger (38)'] = async () => {
     await lores(async () => {
       const p = trackOfMode(0); V.selectTrack(p); U.op = 0; const k0 = (V.patch().ops[0] || {}).type; C.exec('op.kind', { k: 0, type: 'TABLE' });

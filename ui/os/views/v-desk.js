@@ -172,13 +172,13 @@ C.defs('mix', [
   { id: 'pad.reset', args: { pad: 'int', t: 'int' }, label: 'RESET THE PAD STRIP', icon: 'init', when: (c, a) => okPad(c, a) && !!(c.s.tracks[a.t].kit[a.pad] || {}).strip, tip: (c, a) => 'Put ' + V.padName(c.s.tracks[a.t], a.pad) + "'s strip back as it came (it plays into the kit as ever)",
     gen: (c, r) => { const x = padGen(c, r); return x && c.s.tracks[x.t].kit[x.pad].strip ? x : null; }, run: (c, a) => [O.set(['tracks', a.t, 'kit', a.pad, 'strip'], undefined)] },
   // ---- the KEY of a COMPRESSOR or NOISE GATE (section 35), and a VOCODER's (section 37: the track it speaks with)
-  { id: 'insert.key', args: { slot: 'int?', t: 'int', value: 'int', pad: 'int?', g: 'int?' }, label: 'KEY', short: 'KEY', noIcon: 'a choice', when: (c, a) => V.insOwner(c, a) && V.hasKey(insAt(c, a)),
+  { id: 'insert.key', args: { slot: 'int?', t: 'int?', value: 'int', pad: 'int?', g: 'int?' }, label: 'KEY', short: 'KEY', noIcon: 'a choice', when: (c, a) => V.insOwner(c, a) && V.hasKey(insAt(c, a)),
     tip: (c, a) => { const x = insAt(c, a) || {}; return !V.keyed(x) ? (x.key >= 0 ? 'Speaks with the voice of ' + V.keyText(c.s, x) : 'No key yet: pick the track that speaks through it')
       : (x.type || 'It') + ' listens to ' + (x.key >= 0 ? V.keyText(c.s, x) + ', ducking or opening with it' : 'its own track'); },
     get: (c, a) => V.keyIndex(c.s, a, insAt(c, a)), gen: (c, r) => { const x = insArgsGen(c, r); return x ? Object.assign(x, { value: rnd(r, V.keyChoices(c.s, x).length) }) : null; },
     run: (c, a) => { const ch = V.keyChoices(c.s, a)[clamp(a.value | 0, 0, V.keyChoices(c.s, a).length - 1)];
       return V.insOps(c.s, a, l => { l[a.slot] = Object.assign({}, l[a.slot], { key: ch.key, keyPad: ch.keyPad }); return l; }); } },
-  { id: 'insert.keyHp', args: { slot: 'int?', t: 'int', value: 'int', pad: 'int?', g: 'int?' }, label: 'KEY HIGH-PASS', short: 'KEY HP', noIcon: 'a bar', when: (c, a) => V.insOwner(c, a) && V.keyed(insAt(c, a)),
+  { id: 'insert.keyHp', args: { slot: 'int?', t: 'int?', value: 'int', pad: 'int?', g: 'int?' }, label: 'KEY HIGH-PASS', short: 'KEY HP', noIcon: 'a bar', when: (c, a) => V.insOwner(c, a) && V.keyed(insAt(c, a)),
     tip: 'High-pass the key, so its low end does not pump the detector (0 off)', get: (c, a) => (insAt(c, a) || {}).keyHp || 0,
     gen: (c, r) => { const x = insArgsGen(c, r); return x ? Object.assign(x, { value: rnd(r, 128) }) : null; },
     run: (c, a) => V.insOps(c.s, a, l => { l[a.slot] = Object.assign({}, l[a.slot], { keyHp: clamp(Math.round(+a.value || 0), 0, 127) }); return l; }) },
