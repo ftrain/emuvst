@@ -6080,12 +6080,29 @@ Their choices and values are the commands' now (`insert.type`, `insert.param`, `
 `fx.param`): LO-RES's twelve copies of them are gone, and its effect pictures are `LO.icons`, a surface's own. `C.act`
 takes a command whose choices come and go (an insert's setting is a list only for some types).
 
-**What is left** (the measure, 2026-12-09, after MIX): 136 of the 676 commands are in the core; the rest are still in the files that
-draw their pages (`hires/pages/v-*.js`, `lores/lo-*.js`, `shell/main.js`). LO-RES keeps 54 copies of commands' choices and values
-(`LO.opts`, `LO.gets`) that belong to the commands. The transport commands call the screen (`V.transport`). Each page
-in turn: its logic and commands into `os/app`, its `get`/`opts`/`range` declared, its LO-RES copies gone, and the
-headless test working it by name. Then a page's layout as data (sections of `{cmd, args}`, as LO-RES's rows already
-are), so a surface with native widgets lays out the same page without drawing code of its own.
+**The rest of the pages** (2026-12-09; Paul: "Do the rest"). Every page's logic and commands are the core's now, a
+page at a time, each pushed on its own with the full UI run, the core test, the goldens and wasm parity: SOUND, VOICE,
+TABLE, DRIVER, NOTES, ARRANGE, PERFORM, SAMPLE, AUDIO, MEMORY, FILES, COMPOSE (`app/band.js`, `app/genres.js`), WORDS,
+VID (`app/video.js`, the song's video, and `app/vid.js`, its commands; `hires/vid.js` keeps only the chip's driver),
+BLOCKS, the budget, RESAMPLE TO CUBE, and the shell's own (`app/shell.js`), with `A.presetOps`, `A.filesRefresh`,
+`A.toArrange` and `A.pageCmds` (the `go.<page>` commands, for any surface that registers pages). Each `hires/pages`
+file now only draws.
+
+**What is left** (the measure, 2026-12-09, at the end): 626 of the 676 commands load headless in the core (the core
+test counts them and holds the line at 600). The 50 outside, and why:
+- *A surface's own (33)*: LO-RES's `lo.*` and `view.lores` (its tabs, cards, sheets, zoom: that surface's furniture),
+  and the 14 `go.<page>` commands, made by the core's `A.pageCmds` but only for the pages a surface registers.
+- *The browser's (6)*: `file.save`, `file.saveAs`, `file.import`, `sample.import` (file dialogs and saving, next for
+  `S88Host.pickFile`), `app.about` and `setup.boot` (the about box and the boot screen).
+- *A view's (5)*: `arrange.scroll`, `sample.next`/`prev` (they scroll a list into view), `perform.gesture` and
+  `perform.master` (a pointer's drag on the pads).
+- *Fixable (5)*: `scene.color`, `mangle.add`, `remix.pad`, `scene.capture` read the palette's colours (`S88G`):
+  the colour list belongs in the core; `op.morphMode` asks TABLE's drawing for a cube's axis names.
+- *The chip's (1)*: `vid.blocksAir` puts the VSE-88 on the air.
+
+LO-RES still keeps 54 copies of commands' choices and values (`LO.opts`, `LO.gets`) that belong to the commands as
+`get`/`opts`; then each page's layout as data (sections of `{cmd, args}`), so a surface with native widgets lays out
+the same page without drawing code of its own.
 
 **The packages** (2026-12-09; Paul: "Properly organize the libraries as if it was going to be used by hundreds of
 programmers"). `ui/os` is twelve packages, each a folder with a README naming its exports (the `window.S88*` globals,
