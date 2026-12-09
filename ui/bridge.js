@@ -261,6 +261,9 @@ const patchEdits = (a, b) => {
   const walk = (x, y, path, inPatch) => {
     if (out.length > 64) return false;
     if (x === y) return true;
+    // a track's pattern now (cur) as the screen copied it from the engine: the engine has it already (a whole song
+    // sent back for it was 9 ms on the audio thread, on every page change while playing)
+    if (path.length === 3 && path[0] === 'tracks' && path[2] === 'cur' && M.status && Array.isArray(M.status.cur) && M.status.cur[path[1]] === y) return true;
     const tx = typeof x, ty = typeof y;
     if (x === null || y === null || tx !== 'object' || ty !== 'object') {
       if (tx === 'number' && ty === 'number' || tx === 'string' && ty === 'string' || tx === 'boolean' && ty === 'boolean') { if (!inPatch) return false; out.push([path.slice(), y]); return true; }
@@ -525,7 +528,8 @@ M.loopScene = on => { T.mode = on ? 'PATTERN' : 'SONG'; return call('loopScene',
 M.motion = (param, points, play = 'ONCE') => call('motion', param, points, play);
 M.motionStop = param => call('motionStop', param == null ? -1 : param);
 M.render = async (t, p, bars = 0) => { M.flush(); return call('render', t, p, bars); };
-M.smartMix = async (opts = {}) => { M.flush(); return call('smartMix', opts); }; // (the edits first: it reads the song the engine has)
+// (Paul, 2026-12-09: the model's mix, as it was, not each sound measured by playing it: measure 0 unless asked)
+M.smartMix = async (opts = {}) => { M.flush(); return call('smartMix', Object.assign({ measure: 0 }, opts)); }; // (the edits first: it reads the song the engine has)
 M.spell = (chord, prev, low) => call('spell', chord, prev || [], low == null ? 48 : low);
 M.captureScene = () => {
   const s = M.song;

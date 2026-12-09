@@ -231,7 +231,7 @@ async function smartMixBuilt(song, genre) {
   try {
     const band = L.band(), profile = band.smartProfile ? band.smartProfile(genre) : band.mixProfile ? band.mixProfile(genre) : null;
     const opts = band.smartMixOpts ? band.smartMixOpts(genre) : { profile: profile ? (band.smartProfile ? profile : { roleDb: profile.roleDb }) : undefined };
-    const r = await M.call('smartMix', Object.assign({ song: JSON.stringify(song) }, opts));
+    const r = await M.call('smartMix', Object.assign({ song: JSON.stringify(song), measure: 0 }, opts)); // (the model's mix: Paul preferred it)
     if (r && Array.isArray(r.ops) && r.ops.length) return window.S88Ops.applyAll(song, r.ops);
   } catch (e) { /* the song as the band made it */ }
   return song;

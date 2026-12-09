@@ -780,3 +780,17 @@ some boxes to run longer."
 
 **CUES and WIPES.** A cue's bar and its wipe shown on the song's ruler, with a play-from-here. WIPES lets you try a
 wipe on the picture without making a cue (a TRY button runs it once).
+
+## SMART MIX, the old way, smarter (Paul, 2026-12-09)
+
+Paul: "Maybe smart mix needs to go back how it was. I think I preferred that." "The current smart mix is not very
+1988. The old one could have gotten smarter."
+
+- *Done (2026-12-09): the screen asks for the model's mix again (`measure: 0`, the band's and MIX's), not each sound
+  measured by playing it. The measuring stays in the engine, unused by the screen, for the tests' and the tools'
+  comparisons. In the browser either runs in the second engine (ui/compute.js), off the audio thread.*
+- **Smarter, in the 1988 manner**: rules a mix engineer of the day would have written on a card, not measurements.
+  Each role's place (kick and bass under the vocal, the lead a little forward, pads back), the genre's lean (already
+  in `smartMixOpts`), a sound's known loudness from its preset's own note (each factory sound carries its level,
+  measured once offline, as a manual's table would), and the arrangement (fewer parts: each a little louder).
+- Done: the model alone within 2 LU on the band's demo songs, as fast as now or faster, with a test.
