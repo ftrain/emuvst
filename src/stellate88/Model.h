@@ -160,9 +160,13 @@ struct VoiceTypeInfo {
     // the new voices' (Voices you design 2): PRESS (0..1: pushed, the glottis pressed and the effort up: a belt, a
     // shout, a scream), GROWL and WHISTLE (0..100, under the singer's own: the louder wins), FLIP (semitones: a quick
     // turn up and back at each note's start, twice: tahrir, a yodel), SNAP (each pitch snapped to the semitone, no
-    // vibrato, no scoop: the step audible)
+    // vibrato, no scoop: the step audible), SCAT (a note given no word sings a scat syllable: doo, bah, bi, da; the
+    // live notes too, when the track has no lyric)
     float press = 0, growl = 0, whistle = 0, flip = 0;
-    bool snap = false;
+    bool snap = false, scat = false;
+    // CUBE REG (semitones): on CUBE, the recorded vowels read from a register this far from the pitch sung (up: a
+    // higher singer's vowels, a smaller voice; down: a bigger one). Its EFFORT axis (breathy to pressed) is PRESS's
+    float cubeReg = 0;
 };
 struct Op {
     int type = OP_OFF, wave = 0;

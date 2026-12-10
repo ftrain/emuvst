@@ -969,6 +969,15 @@ fields sit on top of them and don't move when the voice changes, apart from LENG
    SNAP (the pitch snapped to the semitone, no vibrato, no scoop). THE VOICE shows all 28 in four columns over the
    square's room. Not yet: SCATTER's nonsense syllables (it sings the words it is given, fast), PERSIAN CAT's dastgah
    modes (the song's scale), a voice choosing its recorded vowels on the cube. Test: s88voicedesign 5.*
+   *The rest (2026-12-10): **SCAT**, a voice's value (SCATTER's on): a note given no word sings a scat syllable, the
+   same each time (a long note doo, bah, dah; a short one bi, da, dl; the pattern's last a stop, bop, dat), and live
+   notes with no lyric sing "doo bi da bah dee da doo bop"; a note's own word still wins. **The dastgahs**: SHUR,
+   HOMAYUN and CHAHARGAH as song scales (the engine's, the screen's, the band's) and as tunings on the key with
+   their koron (CHORDS' TUNING, a track's on SOUND). **CUBE REG** (semitones, -24..24): on CUBE the recorded vowels
+   read from a register that far from the pitch sung (a small voice a higher singer's); the cube's EFFORT axis,
+   breathy to pressed, is PRESS's. The ROM has one singer's cube: another singer's is a recording to make. The
+   factory voices keep CUBE REG 0 (Paul's ear to set any). s88voicedesign now renders with the ROM's tables (on CUBE,
+   as songs sing): each factory voice still bit for bit, SCAT and CUBE REG each heard.*
 3. **CUBE the singer's default source**, not KLATT ("The cube voice is excellent"). New songs and the factory singers
    on CUBE; the demo songs regenerated and the goldens re-blessed, once.
    *Made (2026-12-10): a VOICE's engine is CUBE unless the song says otherwise (Model.h Op::engine 3, ui/model.js

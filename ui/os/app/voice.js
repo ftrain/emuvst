@@ -116,6 +116,8 @@ const VFIELDS = [
   ['whistle', 'WHISTLE', 'An overtone whistle of the voice\'s own, under the singer\'s WHISTLE', 1, v => String(Math.round(v))],
   ['flip', 'FLIP', 'Two quick turns up and back as each note starts, in semitones', 0.1, fix(1)],
   ['snap', 'SNAP', 'ON: each pitch snapped to the semitone, no vibrato, no scoop', 1, onOff],
+  ['cubeReg', 'CUBE REG', 'On CUBE: the vowels of a singer this many semitones up or down', 1, C.fmt.signed],
+  ['scat', 'SCAT', 'ON: a note with no word sings scat (doo, bah, bi, da, bop)', 1, onOff],
 ];
 A.VOICE_FIELDS = VFIELDS.map(f => /** @type {string} */ (f[0]));
 // the factory voices on the shelf (FILES, PRESETS, VOICES; the VOICES menu), a line about each: the engine's own values

@@ -26,8 +26,12 @@ constexpr double SR = 48000;
 constexpr int BLOCK = 512;
 const std::string UI = S88_UI_DIR;
 
+// the ROM's tables (its SUNG VOWEL CUBE: the singers' default source, CUBE, sings from it; without them KLATT sings)
+const std::string& tablesJson() { static const std::string j = readFile(UI + "/tables.json"); return j; }
+const std::string& tablesWav() { static const std::string w = readFile(UI + "/tables.wav"); return w; }
 uint64_t render(const Json& song, double secs, double* rms = nullptr) {
     Studio st;
+    st.loadTables(tablesJson(), reinterpret_cast<const uint8_t*>(tablesWav().data()), tablesWav().size());
     st.prepare(SR, BLOCK);
     st.setSong(song);
     std::vector<float> L(BLOCK), R(BLOCK);
@@ -74,7 +78,7 @@ int main() {
     for (const auto& v : voices.items()) {
         bool all = v["name"].isString();
         for (const char* k : { "len", "lo", "hi", "keep", "breath", "jitter", "shimmer", "vibDepth", "vibRate", "wobble", "gain", "sharp", "nasal", "round", "bounce",
-                               "swoop", "apart", "cackle", "speed", "tail", "fewest", "buzz", "unvoiced", "press", "growl", "whistle", "flip", "snap" }) all = all && v[k].isNumber();
+                               "swoop", "apart", "cackle", "speed", "tail", "fewest", "buzz", "unvoiced", "press", "growl", "whistle", "flip", "snap", "scat", "cubeReg" }) all = all && v[k].isNumber();
         full += all;
     }
     check(full == int(voices.size()), "each with every one of its 28 values (" + std::to_string(full) + ")");
@@ -118,9 +122,20 @@ int main() {
         int sing = 0; std::string quiet;
         for (int vt = VT_SCREAMER; vt < VT_COUNT; ++vt) { double r = 0; const uint64_t h2 = render(choirOn(base, vt, nullptr), 3, &r); if (r > -50 && std::isfinite(r) && h2 != ten) ++sing; else quiet += " " + std::string(voiceTypeInfo(vt).name); }
         check(sing == VT_COUNT - VT_SCREAMER, "the " + std::to_string(VT_COUNT - VT_SCREAMER) + " new voices sing, each its own (" + std::to_string(sing) + ")" + (quiet.empty() ? "" : ":" + quiet));
-        for (auto [k, v] : std::initializer_list<std::pair<const char*, double>>{ { "press", 1 }, { "growl", 80 }, { "whistle", 80 }, { "flip", 3 }, { "snap", 1 } }) {
+        for (auto [k, v] : std::initializer_list<std::pair<const char*, double>>{ { "press", 1 }, { "growl", 80 }, { "whistle", 80 }, { "flip", 3 }, { "snap", 1 }, { "cubeReg", 12 } }) {
             Json t = voices[size_t(VT_TENOR)]; t.set(k, v); double r = 0;
             check(render(choirOn(base, VT_TENOR, &t), 3, &r) != ten && r > -50, std::string("a TENOR given ") + k + " sings otherwise");
+        }
+        { // SCAT: the notes' words taken away, a TENOR sings its ah; given SCAT, the scat syllables (another render); and
+          // a note's own word still wins (the choir with its words: SCAT changes nothing)
+            Json bare = base;
+            Json& trs = *bare.find("tracks");
+            for (size_t t = 0; t < trs.size(); ++t) { Json& ps = *trs.at(t).find("patterns"); for (size_t q = 0; q < ps.size(); ++q) { Json& nn = *ps.at(q).find("notes"); for (size_t i = 0; i < nn.size(); ++i) nn.at(i).set("w", std::string()); } }
+            Json sc = voices[size_t(VT_TENOR)]; sc.set("scat", 1); double r = 0;
+            const uint64_t ah = render(choirOn(bare, VT_TENOR, nullptr), 3), scat = render(choirOn(bare, VT_TENOR, &sc), 3, &r);
+            check(ah != scat && r > -50, "a TENOR given SCAT sings scat on notes with no words (another render than its ah)");
+            check(render(choirOn(base, VT_TENOR, &sc), 3) == ten, "and a note's own word wins: the choir's words, SCAT or not, the same");
+            check(voiceTypeInfo(VT_SCATTER).scat && !voiceTypeInfo(VT_TENOR).scat, "SCATTER scats; TENOR does not");
         }
         Json lo = Json::object(); lo.set("flip", 99.0); lo.set("press", 5.0); lo.set("snap", 1);
         const VoiceTypeInfo v = voiceFromJson(lo, VT_TENOR);

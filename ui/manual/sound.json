@@ -219,7 +219,9 @@
         "voice.own.growl",
         "voice.own.whistle",
         "voice.own.flip",
-        "voice.own.snap"
+        "voice.own.snap",
+        "voice.own.cubeReg",
+        "voice.own.scat"
       ]
     },
     {

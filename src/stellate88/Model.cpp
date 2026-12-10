@@ -686,14 +686,40 @@ void singNotes(Track& t, const Song& s, std::vector<NoteEv*> ns, const std::vect
 }
 
 // the words a track's notes sing: each pattern's notes, each SUB variant's (among the pattern's notes outside its box)
+// SCAT (a voice's value, SCATTER's): a note given no word sings a syllable of scat, chosen by the note's place and
+// pitch (the same each time): a long note an open one (doo, bah, dah, oo), a short one a quick one (bi, da, dl, ba),
+// a phrase's last note a stop (bop, dat, doot)
+bool scats(const Track& t) {
+    if (t.mode == MODE_DRUMS) return false;
+    for (const Op& o : t.patch.ops) if (o.type == OP_VOICE && voiceOf(o).scat) return true;
+    return false;
+}
+const char* scatSyllable(const NoteEv& n, size_t i, bool last) {
+    static const char* const LONG[] = { "doo", "bah", "dah", "doo", "dee", "oo", "bwah", "yah" };
+    static const char* const SHORT[] = { "bi", "da", "ba", "dl", "di", "ya", "ba", "do" };
+    static const char* const END[] = { "bop", "dat", "doot", "bop" };
+    const uint32_t h = (uint32_t(i) * 2654435761u) ^ (uint32_t(n.n) * 40503u) ^ uint32_t(n.s * 7);
+    if (last) return END[(h >> 5) % 4];
+    return n.l >= 2 ? LONG[(h >> 7) % 8] : SHORT[(h >> 7) % 8];
+}
 void prepareWords(Track& t, const Song& s) {
     t.words.clear();
     t.allSegs.clear();
+    const bool scat = scats(t);
     for (Pattern& P : t.patterns) {
         P.sung.clear();
         std::vector<NoteEv*> ns;
         std::vector<const std::string*> w, ph;
-        for (size_t i = 0; i < P.notes.size(); ++i) { ns.push_back(&P.notes[i]); w.push_back(&P.w[i]); ph.push_back(&P.ph[i]); }
+        std::vector<std::string> sc(scat ? P.notes.size() : 0);
+        int lastS = -1; // (the pattern's last onset: its note a stop)
+        for (const NoteEv& n : P.notes) lastS = std::max(lastS, n.s);
+        for (size_t i = 0; i < P.notes.size(); ++i) {
+            ns.push_back(&P.notes[i]);
+            const bool none = P.w[i].empty() && P.ph[i].empty();
+            if (scat && none) sc[i] = scatSyllable(P.notes[i], i, P.notes[i].s == lastS);
+            w.push_back(scat && none ? &sc[i] : &P.w[i]);
+            ph.push_back(&P.ph[i]);
+        }
         singNotes(t, s, ns, w, ph, std::vector<bool>(ns.size(), true), &P.sung);
         P.sings = false;
         for (int16_t u : P.sung) P.sings = P.sings || t.words[size_t(u)].kind == 0;
@@ -712,7 +738,7 @@ void prepareWords(Track& t, const Song& s) {
     // what live notes sing when the pattern has no words: the lyric (one with no notes to go on), a word a note, or ah
     t.lyricSung.clear();
     {
-        const auto toks = lyricTokens(t.lyric.empty() ? std::string("ah") : t.lyric);
+        const auto toks = lyricTokens(t.lyric.empty() ? std::string(scat ? "doo bi da bah dee da doo bop" : "ah") : t.lyric);
         for (const auto& tok : toks) {
             if (t.words.size() >= 32000) break;
             const auto out = singLine({ SungIn { tok, "" } }, t.lang, &s.pron);
@@ -766,7 +792,7 @@ static const VoiceTypeInfo VOICE_TYPES[VT_COUNT] = {
     // the new voices (roadmap, Voices you design 2): each from a classic singer, its own values over it (V below)
     V("SCREAMER", VT_TENOR, [](VoiceTypeInfo& v) { v.len = 16.5f; v.lo = 52; v.hi = 79; v.keep = true; v.breath = 0.08f; v.jitter = 0.03f; v.shimmer = 0.15f; v.vibDepth = 0.3f; v.press = 1; v.growl = 40; v.gain = 0.9f; }),
     V("YELLER", VT_TENOR, [](VoiceTypeInfo& v) { v.len = 17; v.lo = 50; v.hi = 74; v.keep = true; v.breath = 0.05f; v.jitter = 0.015f; v.shimmer = 0.08f; v.vibDepth = 0.4f; v.press = 0.8f; v.sharp = 10; v.speed = 1.1f; }),
-    V("SCATTER", VT_TENOR, [](VoiceTypeInfo& v) { v.len = 16.5f; v.lo = 50; v.hi = 77; v.keep = true; v.breath = 0.04f; v.vibDepth = 0.6f; v.speed = 1.8f; v.swoop = 2; v.flip = 0.8f; }),
+    V("SCATTER", VT_TENOR, [](VoiceTypeInfo& v) { v.len = 16.5f; v.lo = 50; v.hi = 77; v.keep = true; v.breath = 0.04f; v.vibDepth = 0.6f; v.speed = 1.8f; v.swoop = 2; v.flip = 0.8f; v.scat = true; }),
     V("CROONER", VT_BASS, [](VoiceTypeInfo& v) { v.len = 18.2f; v.lo = 43; v.hi = 67; v.keep = true; v.breath = 0.08f; v.vibDepth = 0.8f; v.vibRate = 0.75f; v.swoop = 1.5f; v.round = 0.15f; }),
     V("HOT LADY", VT_ALTO, [](VoiceTypeInfo& v) { v.len = 15.4f; v.lo = 52; v.hi = 76; v.keep = true; v.breath = 0.15f; v.vibDepth = 1.1f; v.vibRate = 0.9f; v.swoop = 1; v.round = 0.1f; v.speed = 0.9f; v.tail = 300; }),
     V("ENCHANTRESS", VT_SOPRANO, [](VoiceTypeInfo& v) { v.len = 14.8f; v.lo = 57; v.hi = 81; v.keep = true; v.breath = 0.1f; v.vibDepth = 1.3f; v.vibRate = 0.8f; v.wobble = 0.15f; v.swoop = 0.5f; v.round = 0.2f; v.apart = 6; v.tail = 1200; v.minSingers = 2; }),
@@ -798,6 +824,7 @@ const VoiceField VOICE_FIELDS[] = {
     { "swoop", &VoiceTypeInfo::swoop, 0, 12 }, { "apart", &VoiceTypeInfo::apart, 0, 100 }, { "cackle", &VoiceTypeInfo::cackle, 0, 1 },
     { "speed", &VoiceTypeInfo::speed, 0.25f, 4 }, { "tail", &VoiceTypeInfo::tail, 0, 4000 },
     { "press", &VoiceTypeInfo::press, 0, 1 }, { "growl", &VoiceTypeInfo::growl, 0, 100 }, { "whistle", &VoiceTypeInfo::whistle, 0, 100 }, { "flip", &VoiceTypeInfo::flip, 0, 7 },
+    { "cubeReg", &VoiceTypeInfo::cubeReg, -24, 24 },
 };
 } // namespace
 VoiceTypeInfo voiceFromJson(const Json& j, int vt) {
@@ -810,6 +837,7 @@ VoiceTypeInfo voiceFromJson(const Json& j, int vt) {
     if (j["buzz"].isNumber()) v.buzz = j["buzz"].num() != 0; // (true or false, or 1 or 0)
     if (j["unvoiced"].isNumber()) v.unvoiced = j["unvoiced"].num() != 0; // (true or false, or 1 or 0)
     if (j["snap"].isNumber()) v.snap = j["snap"].num() != 0;
+    if (j["scat"].isNumber()) v.scat = j["scat"].num() != 0;
     if (j["fewest"].isNumber()) v.minSingers = std::clamp(int(j["fewest"].integer()), 1, 4);
     return v;
 }
@@ -820,7 +848,7 @@ std::string voiceTypesJson() {
         Json o = Json::object();
         o.set("name", std::string(v.name));
         for (const VoiceField& f : VOICE_FIELDS) { char b[32]; std::snprintf(b, sizeof b, "%.7g", double(v.*(f.f))); o.set(f.key, std::strtod(b, nullptr)); } // (the float's short decimal: 0.03, not 0.0299999993)
-        o.set("lo", v.lo); o.set("hi", v.hi); o.set("keep", v.keep ? 1 : 0); o.set("buzz", v.buzz ? 1 : 0); o.set("unvoiced", v.unvoiced ? 1 : 0); o.set("snap", v.snap ? 1 : 0);
+        o.set("lo", v.lo); o.set("hi", v.hi); o.set("keep", v.keep ? 1 : 0); o.set("buzz", v.buzz ? 1 : 0); o.set("unvoiced", v.unvoiced ? 1 : 0); o.set("snap", v.snap ? 1 : 0); o.set("scat", v.scat ? 1 : 0);
         o.set("fewest", v.minSingers);
         a.push(o);
     }
@@ -969,7 +997,9 @@ const std::vector<int>& scaleSteps(const std::string& name) {
         { "MAJOR", { 0, 2, 4, 5, 7, 9, 11 } }, { "MINOR", { 0, 2, 3, 5, 7, 8, 10 } }, { "DORIAN", { 0, 2, 3, 5, 7, 9, 10 } },
         { "PHRYGIAN", { 0, 1, 3, 5, 7, 8, 10 } }, { "LYDIAN", { 0, 2, 4, 6, 7, 9, 11 } }, { "MIXOLYDIAN", { 0, 2, 4, 5, 7, 9, 10 } },
         { "HARMONIC MIN", { 0, 2, 3, 5, 7, 8, 11 } }, { "PENTA MAJOR", { 0, 2, 4, 7, 9 } }, { "PENTA MINOR", { 0, 3, 5, 7, 10 } },
-        { "BLUES", { 0, 3, 5, 6, 7, 10 } }, { "HIJAZ", { 0, 1, 4, 5, 7, 8, 10 } }, { "PELOG", { 0, 1, 3, 7, 8 } },
+        { "BLUES", { 0, 3, 5, 6, 7, 10 } }, { "HIJAZ", { 0, 1, 4, 5, 7, 8, 10 } },
+        // the Persian dastgahs' modes (PERSIAN CAT's: their koron, three quarters of a tone, is the tuning's, D.TUNINGS)
+        { "SHUR", { 0, 1, 3, 5, 7, 8, 10 } }, { "HOMAYUN", { 0, 1, 4, 5, 7, 8, 10 } }, { "CHAHARGAH", { 0, 1, 4, 5, 7, 8, 11 } }, { "PELOG", { 0, 1, 3, 7, 8 } },
         { "CHROMATIC", { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 } },
     };
     auto it = scales.find(name);

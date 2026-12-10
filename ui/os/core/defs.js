@@ -76,6 +76,11 @@ D.TUNINGS = (() => {
     edo(24, 'Quarter tones: 24 equal steps an octave, a step a key'),
     twelve('RAST', [0, 100, 200, 300, 350, 500, 600, 700, 800, 900, 1000, 1050], 'Maqam Rast on the key: its third and seventh three quarters of a tone'),
     twelve('BAYATI', [0, 100, 150, 300, 400, 500, 600, 700, 800, 900, 1000, 1100], 'Maqam Bayati on the key: its second three quarters of a tone above it'),
+    // the Persian dastgahs, on the key: the koron (three quarters of a tone) where the mode has it (SHUR, HOMAYUN and
+    // CHAHARGAH are scales too)
+    twelve('SHUR', [0, 150, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100], 'Dastgah Shur on the key: its second a koron, a three-quarter tone'),
+    twelve('HOMAYUN', [0, 150, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100], 'Dastgah Homayun on the key: a koron second, then a major third'),
+    twelve('CHAHARGAH', [0, 150, 200, 300, 400, 500, 600, 700, 850, 900, 1000, 1100], 'Dastgah Chahargah on the key: koron second and sixth'),
     { name: 'SLENDRO', tip: 'Gamelan slendro: five near-equal steps, each key the nearest', t: { name: 'SLENDRO', scale: [240, 480, 720, 960, 1200], map: [0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5], size: 12, octave: 5, keyed: 1 } },
     { name: 'PELOG', tip: 'Gamelan pelog: seven uneven steps on the white keys', t: { name: 'PELOG', scale: [120, 270, 540, 670, 785, 950, 1200], map: [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6], size: 12, octave: 7, keyed: 1 } },
   ];

@@ -129,7 +129,7 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     vibR = ti.vibRate;
     wobble = ti.wobble;
     sharp = ti.sharp; nasalT = ti.nasal; round = ti.round; bounce = ti.bounce; apart = ti.apart; cackle = ti.cackle;
-    press = ti.press; growlT = ti.growl; whistleT = ti.whistle; flip = ti.flip; snap = ti.snap;
+    press = ti.press; growlT = ti.growl; whistleT = ti.whistle; flip = ti.flip; snap = ti.snap; cubeReg = ti.cubeReg;
     if (snap) vibD = 0;
     tailMs = ti.tail; fading = false; fadeLeft = 0; fadeG = 1;
     keepLo = ti.keep ? ti.lo : -1;
@@ -894,7 +894,7 @@ void Choir::cubeAim(Singer& s, const ChoirFrame& F) {
     s.cubeY = arcOf(F.q1, F.q2);
     s.cubeV = clampf(1 - F.cw, 0, 1);
     const WaveSet& ws = *c.cube;
-    const float m = float(69 + 12 * s88m::log2(std::max(20.0, double(s.hz)) / 440));
+    const float m = float(69 + 12 * s88m::log2(std::max(20.0, double(s.hz)) / 440)) + cubeReg; // (CUBE REG: another register's vowels)
     float x = 7;
     if (m <= SUNG_NOTES[0]) x = 0;
     else for (int i = 0; i < 7; ++i) if (m < SUNG_NOTES[i + 1]) { x = float(i) + (m - SUNG_NOTES[i]) / (SUNG_NOTES[i + 1] - SUNG_NOTES[i]); break; }
