@@ -36,7 +36,7 @@ interface Group { name?: string; level?: number; pan?: number; sends?: number[];
 interface Song {
   v?: number; name?: string; id?: string; bpm?: number; swing?: number; swingDiv?: number; key?: number; scale?: string; tuning?: any;
   master?: number; tracks: Track[]; tempo?: { bar: number; bpm: number }[]; scenes: Scene[]; sections: Section[]; curScene?: number;
-  fx?: any[]; fxOrder?: number[]; fxPin?: number; prog?: { text?: string; bars?: number }; progs?: Prog[]; perform?: any; seed?: number;
+  fx?: any[]; fxOrder?: number[]; fxPin?: number; prog?: { text?: string; bars?: number }; progs?: Prog[]; perform?: any; seed?: number; micro?: MicroProg[];
   tables?: any[]; band?: any; pron?: Record<string, string>; fold?: any; machine?: any; mix?: any; video?: any; groups?: Group[]; remix?: any; cubes?: any[];
 }
 

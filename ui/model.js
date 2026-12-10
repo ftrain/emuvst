@@ -355,7 +355,7 @@ for (const t of M.SEND_INSERTS) M.INS_COST[t] = M.FX_COST[t];
 Object.assign(M.INS_COST, { 'PING-PONG II': 120, 'MAIL ECHO': 80, WIDER: 32, 'SPONSOR DUCK': 12, 'LAUGH TRACK': 160, VHS: 60, 'AUTO-TALENT': 100, SHOEBOX: 204 });
 M.INS_COST.USER = 0; // (its program's: M.insertCost)
 // an insert's price: INS_COST, or a USER insert's program's (0 for none, or one the engine would refuse: Model.cpp insertCost)
-M.insertCost = (song, x) => { if (!x || x.type !== 'USER') return M.INS_COST[/** @type {string} */ ((x || {}).type)] || 0; const m = ((song && song.micro) || [])[x.prog == null ? -1 : x.prog]; return m && !m.error && m.cost > 0 ? m.cost : 0; };
+M.insertCost = (song, x) => { if (!x || x.type !== 'USER') return M.INS_COST[/** @type {string} */ ((x || {}).type)] || 0; const m = ((song && song.micro) || [])[x.prog == null ? -1 : x.prog]; return m && !m.error && (m.cost || 0) > 0 ? m.cost || 0 : 0; };
 // {load, bypassed, fits: [track][slot]}: the sends first, then each insert in track order while it fits (the engine's dspLoad)
 M.dspLoad = song => {
   let load = 0, bypassed = 0;

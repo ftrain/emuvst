@@ -41,7 +41,7 @@
       const c = code[i], at = 'STEP ' + (i + 1) + ': ';
       const op = typeof c[0] === 'string' ? IDX[c[0]] : c[0];
       if (op == null || !OPS[op]) return fail('NO SUCH INSTRUCTION');
-      const o = OPS[op];
+      const o = /** @type {[string, string, string, string, number, number, number]} */ (OPS[op]);
       for (let q = 0; q < 3; ++q) {
         const x = c[q + 1] || 0, k = o[q + 1];
         const ok = Number.isInteger(x) && x >= 0 && (k === '-' ? x === 0 : k === 'B' ? x < NBUF : k === 'K' ? x < NK : k === 'W' ? x >= KIN && x < NK : k === 'Q' ? x < NBQ : k === 'L' ? x < lines.length : false);
@@ -72,7 +72,7 @@
   // ---------------------------------------------------------------- the nodes a graph is made of
   // ins and outs: [name, 'a' (audio: a block) or 'c' (control: a value a chunk)]; params: [name, default, min, max]
   // (an input not wired takes the param of its name). A control wired to an audio input is held across the block.
-  const NODES = {
+  const NODES = /** @type {Record<string, MicroNodeType>} */ ({
     IN: { group: 'IO', ins: [], outs: [['L', 'a'], ['R', 'a']], params: [], about: 'THE TRACK, LEFT AND RIGHT' },
     OUT: { group: 'IO', ins: [['L', 'a'], ['R', 'a']], outs: [], params: [], about: 'WHAT COMES OUT, LEFT AND RIGHT' },
     KNOB: { group: 'CONTROL', ins: [], outs: [['v', 'c']], params: [['knob', 0, 0, 3], ['lo', 0, -100000, 100000], ['hi', 1, -100000, 100000], ['curve', 0, 0, 1]], about: 'AN INSERT KNOB, FROM LO TO HI (CURVE 1 IS EXPONENTIAL)' },
@@ -97,7 +97,7 @@
     FOLLOW: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['ms', 10, 0.1, 2000]], about: 'AN ENVELOPE: THE SIZE, SMOOTHED OVER MS' },
     CONTROL: { group: 'CONTROL', ins: [['in', 'a']], outs: [['v', 'c']], params: [], about: 'A SIGNAL READ AS A CONTROL (ITS LAST VALUE, EVERY 64 SAMPLES): AN ENVELOPE STEERING A FILTER' },
     SMOOTH: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['ms', 10, 0.1, 2000]], about: 'A ONE-POLE LOW-PASS OVER MS' },
-  };
+  });
 
     /**
    * A graph compiled: { ok, prog, error, cost }. graph: { name, knobs, nodes: [{ id, type, x, y, p }], wires: [{ from, out,

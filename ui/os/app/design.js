@@ -149,7 +149,7 @@ C.defs('design', [
     run: (c, a) => editGraph(c, g => { const k = (g.knobs || ['P1', 'P2', 'P3', 'P4']).slice(0, 4); while (k.length < 4) k.push('P' + (k.length + 1)); k[a.k] = String(a.value).toUpperCase().slice(0, 10) || 'P' + (a.k + 1); g.knobs = k; }) },
   { id: 'design.use', args: {}, label: 'PUT IT ON THE TRACK', icon: 'link', when: c => okProg(c) && !!c.tr && A.inserts(c.tr).length < 3, whyNot: c => !okProg(c) ? 'No design to put on' : 'The track has three inserts',
     tip: c => 'Play ' + ((A.designProg(c.s) || { name: 'it' }).name) + ' on ' + (c.tr ? c.tr.name : 'the track') + ' as a USER insert', gen: () => ({}),
-    run: c => { const t = U.track, x = Object.assign(M.insert ? M.insert({ type: 'USER' }) : { type: 'USER', p: [50, 50, 50, 50], mix: 100 }, { on: 1, prog: U.design.prog });
+    run: c => { const t = U.track, x = Object.assign(M.insert({ type: 'USER' }), { on: 1, prog: U.design.prog });
       Host.say((A.designProg(c.s) || { name: '' }).name + ' on ' + c.tr.name + ', insert ' + (A.inserts(c.tr).length + 1)); U.mix.slot = A.inserts(c.tr).length; return A.insertOps(t, l => l.concat([x])); } },
   { id: 'design.edit', args: { value: 'int' }, label: 'DESIGN IT', icon: 'pencil', when: (c, a) => !!progs(c.s)[a.value], whyNot: () => 'No design chosen', tip: 'Open the design on DESIGN', gen: (c, r) => progs(c.s).length ? { value: rnd(r, progs(c.s).length) } : null,
     run: (c, a) => { U.design.tool = 2; U.design.prog = a.value | 0; U.design.sel = ''; Host.go('design'); } },

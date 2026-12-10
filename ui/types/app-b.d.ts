@@ -346,3 +346,18 @@ interface WordsApi {
   openLyric(c0?: CommandCtx | null): void; rollWords(c: CommandCtx, g: WordsRollGrid): void; editing(): boolean;
   startEdit(i: number, sess?: number): boolean; bar(x: number, y: number, w: number): number;
 }
+interface S88AppApi {
+  // (design.js: DESIGN, section 49)
+  /** the design tools, in the order the page shows them; ready is false for those still to come */
+  DESIGN_TOOLS: { name: string; icon: string; ready: boolean; about: string }[];
+  /** the factory patches NEW starts from */
+  DESIGN_FACTORY: { name: string; about: string; knobs: string[] }[];
+  /** the node kinds ADD A NODE offers (S88Micro.NODES but IN and OUT) */
+  DESIGN_NODE_TYPES: string[];
+  /** the design the page is on, or null */
+  designProg(s: Song): MicroProg | null;
+  /** a graph compiled into what the song keeps: the program with its graph, knobs, price and error */
+  designEntry(g: MicroGraph, name: string, about?: string): MicroProg;
+  /** the design's program, listed a step a line */
+  designListing(s: Song): string[];
+}

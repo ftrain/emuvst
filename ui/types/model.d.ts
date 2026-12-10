@@ -187,7 +187,9 @@ interface S88Model {
   fxReverbLast(fx: ({ type?: string } | null | undefined)[]): number[];
   fxNext(song: { fx?: ({ type?: string } | null)[]; fxOrder?: number[] }, k: number): number;
   DSP_CAPACITY: number; FX_COST: Record<string, number>; INS_COST: Record<string, number>; SEND_INSERTS: string[];
-  dspLoad(song: { fx?: ({ type?: string } | null)[]; tracks?: { inserts?: ({ on?: number; type?: string } | null)[] }[] }): DspLoad;
+  /** an insert's price in cycles: INS_COST, or a USER insert's program's (0 for none or one that does not compile) */
+  insertCost(song: { micro?: MicroProg[] } | null | undefined, x: { type?: string; prog?: number } | null | undefined): number;
+  dspLoad(song: { micro?: MicroProg[]; fx?: ({ type?: string } | null)[]; tracks?: { inserts?: ({ on?: number; type?: string; prog?: number } | null)[] }[] }): DspLoad;
   FX_SYNC: Record<string, string>; ECHO_SYNC: string[]; RATE_SYNC: string[];
   INSERT_TYPES: InsertType[]; DOOMED: Record<string, PackProgram>;
   MAX_INSERTS: number; MAX_GROUPS: number;
