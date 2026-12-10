@@ -790,7 +790,7 @@ std::string voiceTypesJson() {
         const VoiceTypeInfo& v = VOICE_TYPES[i];
         Json o = Json::object();
         o.set("name", std::string(v.name));
-        for (const VoiceField& f : VOICE_FIELDS) o.set(f.key, double(v.*(f.f)));
+        for (const VoiceField& f : VOICE_FIELDS) { char b[32]; std::snprintf(b, sizeof b, "%.7g", double(v.*(f.f))); o.set(f.key, std::strtod(b, nullptr)); } // (the float's short decimal: 0.03, not 0.0299999993)
         o.set("lo", v.lo); o.set("hi", v.hi); o.set("keep", v.keep ? 1 : 0); o.set("buzz", v.buzz ? 1 : 0); o.set("unvoiced", v.unvoiced ? 1 : 0);
         o.set("fewest", v.minSingers);
         a.push(o);

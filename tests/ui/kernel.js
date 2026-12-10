@@ -528,6 +528,38 @@ module.exports = (H, assert) => {
       finally { C.exec('view.lores', { on: 0 }); H.frames(2); }
     } finally { G.poly = poly; H.statusPatch = null; U.voiceThroat = 0; V.setSong(start); U.voiceWide = -1; H.frames(2); }
   };
+  T['voice: THE VOICE, a voice is its values: choosing one writes them, each its own field, one undo, saved with the song and back'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); H.page('sound'); U.voiceWide = -1;
+    const start = json(M.song), K = H.K;
+    try {
+      C.exec('op.kind', { k: 3, type: 'VOICE' }); C.exec('voice.wide', { k: 3 }); H.frames(2);
+      const op = () => M.song.tracks[t].patch.ops[3];
+      // choosing a voice writes its values in (one undo)
+      C.exec('voice.type', { value: 2 }); H.frames(1);
+      assert.deepStrictEqual(op().voice, M.VOICES[2], 'ALTO chosen: its values are the operator\'s own');
+      V.undo(); H.frames(1); assert(op().voiceType !== 2 && !op().voice, 'one undo takes the voice and its values back');
+      // THE VOICE: every value a field, the lints holding
+      C.exec('voice.values'); H.frames(2);
+      assert(U.voiceValues === 1 && !H.hit('vc.type') && H.hit('vc.square'), 'VOICE: the values in THE SINGER\'s place, the square beside them');
+      const FIELDS = window.S88App.VOICE_FIELDS, missing = FIELDS.filter(k => !H.hit('vc.v.' + k));
+      assert.deepStrictEqual(missing, [], 'each of the voice\'s ' + FIELDS.length + ' values has its field');
+      K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
+      assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on THE VOICE');
+      // a value changed with no voice of its own yet: the type's values written in first, one undo
+      assert(!op().voice, 'no voice of its own yet');
+      assert.strictEqual(C.getValue('voice.own.len'), M.VOICES[op().voiceType].len, 'TRACT shows the type\'s tract');
+      C.exec('voice.own.len', { value: 14 }); C.exec('voice.own.vibDepth', { value: 2.5 }); C.exec('voice.own.unvoiced', { value: 1 }); H.frames(1);
+      const mine = Object.assign({}, M.VOICES[op().voiceType], { len: 14, vibDepth: 2.5, unvoiced: 1 });
+      assert.deepStrictEqual(op().voice, mine, 'the voice is its own: the type\'s values with these three changed');
+      C.exec('voice.own.len', { value: 99 }); H.frames(1); assert.strictEqual(op().voice.len, 30, 'kept in range (30 cm at most)');
+      V.undo(); V.undo(); H.frames(1); assert.strictEqual(op().voice.unvoiced, 0, 'one undo a value');
+      C.exec('voice.own.unvoiced', { value: 1 }); H.frames(1);
+      // saved with the song and loaded back
+      const saved = json(M.song); V.setSong(start); H.frames(1); V.setSong(JSON.parse(saved)); H.frames(1);
+      assert.deepStrictEqual(M.song.tracks[t].patch.ops[3].voice, mine, 'saved with the song and loaded back, value for value');
+      assert.deepStrictEqual(S.validate(M.song), [], 'and the song is valid');
+    } finally { U.voiceValues = 0; V.setSong(start); U.voiceWide = -1; H.frames(2); }
+  };
   T['voice: COARSE and FINE on the VOICE card and the expanded choir, one undo a drag, kept in range; the characters in SINGER'] = async () => {
     const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); H.page('sound'); U.voiceWide = -1;
     const start = json(M.song), op = () => V.patch().ops[3];

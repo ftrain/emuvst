@@ -9,11 +9,20 @@ type Init = Record<string, any> | null | undefined;
 /** an envelope: attack ms, decay ms, sustain %, release ms */
 interface Env { a: number; d: number; s: number; r: number }
 /** an operator (M.op); its type's fields as the engine reads them */
+/** a voice's values (the engine's VoiceTypeInfo; an operator's own "voice", or a factory voice of M.VOICES) */
+interface VoiceValues {
+  name?: string; len: number; lo: number; hi: number; keep: number; breath: number; jitter: number; shimmer: number;
+  vibDepth: number; vibRate: number; wobble: number; gain: number; sharp: number; nasal: number; round: number;
+  bounce: number; swoop: number; apart: number; cackle: number; speed: number; tail: number; fewest: number;
+  buzz: number; unvoiced: number;
+}
 interface Operator {
   type: string; wave: number; pos: number; ratio: number; fine: number; fixed: number; hz: number; level: number; fb: number;
   unison: number; detune: number; pan: number; pw: number; bend: number; sample: string | number; rrMode: number; slice: number;
   start: number; rev: number; keytrack: number; vel: number; vowel: number; cons: number; breath: number; env: Env; table: string;
   posY: number; posZ: number; morph: Morph; damp: number; snap: number; choir: number; harmony: number; voiceType: number;
+  /** its voice's own values (missing: its voiceType's from the factory) */
+  voice?: VoiceValues | null;
   sub: number; dens: number; pmod: number; partials: number[]; mangles?: any[]; sync?: number; ring?: number;
   [k: string]: any;
 }
@@ -133,7 +142,7 @@ interface S88Model {
   isNoiseWave(w: number): boolean;
   WAVE_SHAPES: Record<number, number>;
   PD_SHAPES: string[]; PLUCK_EXCITE: string[]; DRUM_MODELS: string[]; WAVE_NAMES: Record<string, string[]>;
-  HARMONY: string[]; VOICE_TYPES: string[]; VOICE_LEN: number[]; GLIDE_MODES: string[];
+  HARMONY: string[]; VOICE_TYPES: string[]; VOICES: VoiceValues[]; VOICE_LEN: number[]; GLIDE_MODES: string[];
   DAC_RATES: string[]; DAC_LAWS: string[]; DAC_MODES: string[]; MORPH_LOOPS: string[];
   MAX_TABLE_FRAMES: number; MAX_CARD_FRAMES: number; RATIOS: number[];
   ALGOS: { name: string; mods: number[][]; out: number[]; ring?: number[] }[]; ALGO_LAYER: number;

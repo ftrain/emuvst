@@ -225,8 +225,8 @@ C.setValue = (c, ctx, args) => {
   if (cv.map) v = cv.map(v, ctx, args);
   if (typeof v === 'number' && r.min != null) v = Math.max(r.min, Math.min(r.max, v));
   if (O.equal(O.get(ctx.s, path), v)) return [];
-  const extra = cv.also ? cv.also(ctx, args, v) : [];
-  return [O.set(path, v)].concat(extra || []);
+  const extra = cv.also ? cv.also(ctx, args, v) : [], pre = cv.prep ? cv.prep(ctx, args) : [];
+  return (pre || []).concat([O.set(path, v)], extra || []);
 };
 // the options a kit control takes for a command
 C.bind = (id, args = {}, extra = /** @type {any} */ ({})) => { // (no extra: nothing added)

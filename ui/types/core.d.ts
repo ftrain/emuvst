@@ -310,7 +310,7 @@ interface UiState {
   /** SOUND: each operator's card, 'SOUND' or 'MANGLE' */
   opTab?: Record<number, string>;
   /** VOICE: the operator shown wide, and on which track; the throat shown */
-  voiceWide?: number; voiceWideT?: number; voiceThroat?: number;
+  voiceWide?: number; voiceWideT?: number; voiceThroat?: number; voiceValues?: number;
   /** the blocks' channel (ui/os/app/blocks.js) and the video page's (ui/os/app/video.js) */
   channel?: Record<string, any>;
   vid?: { sel: number; view: number; fam: number; page: number; cue: number; full: number; box: number; clip: number; lib: number };

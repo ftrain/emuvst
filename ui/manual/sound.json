@@ -13,91 +13,225 @@
       "name": "THE TOP ROW",
       "where": "the top of the page",
       "text": "The sound's name, then PRESET to load a ready-made sound (KITS on a drum track), INIT to start again from a plain saw, and SAVE to keep the sound in the library as a user preset. TRACK SOUNDS holds other sounds for this track, for a section to switch to where it starts. At the right, the track's kind: POLY, MONO, DRUMS or AUDIO.",
-      "cmds": ["sound.name", "menu.soundPreset", "sound.init", "sound.keep", "menu.programs", "program.keep", "program.edit", "program.remove", "track.mode"]
+      "cmds": [
+        "sound.name",
+        "menu.soundPreset",
+        "sound.init",
+        "sound.keep",
+        "menu.programs",
+        "program.keep",
+        "program.edit",
+        "program.remove",
+        "track.mode"
+      ]
     },
     {
       "name": "THE PADS",
       "where": "under the top row, on a DRUMS track only",
       "text": "Eight buttons, one a pad, each with its name. Click one to hear it and to edit its sound below. PAD SOUND, at the right, loads a drum sound into the selected pad.",
-      "cmds": ["sound.pad", "menu.padSound"]
+      "cmds": [
+        "sound.pad",
+        "menu.padSound"
+      ]
     },
     {
       "name": "THE ALGORITHMS",
       "where": "the row of twelve small pictures",
       "text": "Each picture shows how the four operators are joined: which are heard and which shape the others. The one in use is lit; click another to choose it. Under the row are its number and name, the slots a note takes, and DRIVER, lit when the sound has a driver, which opens the DRIVER page.",
-      "cmds": ["sound.algo", "sound.toDriver"]
+      "cmds": [
+        "sound.algo",
+        "sound.toDriver"
+      ]
     },
     {
       "name": "THE OPERATOR CARDS",
       "where": "the four cards across the middle",
       "text": "One card an operator, A to D. Click the picture at the top left to choose its kind; an empty card has CHOOSE A KIND. Click the name to select the operator. It says MODULATOR when you do not hear it directly. The two small buttons at the top right reset the operator, keeping its kind, and copy it to the next card.",
-      "cmds": ["op.select", "pop.open", "pop.close", "op.kind", "op.init", "op.copy"]
+      "cmds": [
+        "op.select",
+        "pop.open",
+        "pop.close",
+        "op.kind",
+        "op.init",
+        "op.copy"
+      ]
     },
     {
       "name": "SOUND AND MANGLE",
       "where": "the two tabs under a card's name, on a pitched track",
       "text": "SOUND shows the operator's settings. MANGLE shows the operator's own chain of mangles, with the count beside it. With any mangles there, the operator leaves the algorithm and plays the mangled notes as a layer of its own.",
-      "cmds": ["op.tab"]
+      "cmds": [
+        "op.tab"
+      ]
     },
     {
       "name": "THE CARD'S CONTROLS",
       "where": "the body of each card",
       "text": "First the control that matters most for the kind: the wave of an OSC (with its picture), the RATIO of an FM, the shape of a PD, what plucks a PLUCK, the model of a DRUM. Then LEVEL: the operator's volume, or for a modulator how much it shapes the others. Then the rest: pitch, unison, pan, velocity and so on. The ADDITIVE wave shows sixteen bars, its partials: drag across them to draw.",
-      "cmds": ["op.value", "menu.opWave", "op.partial"]
+      "cmds": [
+        "op.value",
+        "menu.opWave",
+        "op.partial"
+      ]
     },
     {
       "name": "A SAMPLE OPERATOR",
       "where": "a SAMPLE card",
       "text": "The button at the top opens the library by category: pick an instrument. PLAY says which take each hit plays. A chopped sample has a choice of WHOLE, BY KEY (a slice under each key) or one slice; otherwise START. KEYS makes the pitch follow the keys, REV plays it backwards, and ROOT is the key that plays it at its own pitch.",
-      "cmds": ["menu.opSample", "op.sample", "op.slice"]
+      "cmds": [
+        "menu.opSample",
+        "op.sample",
+        "op.slice"
+      ]
     },
     {
       "name": "A TABLE OPERATOR",
       "where": "a TABLE card",
       "text": "Choose the wavetable set from the list; the small picture beside it, and the button at the right, open the TABLE page. TONE and MORPH turn the card's face. TONE holds pitch, unison and pan. MORPH holds the place along X, Y and Z, with what moves each written beside it, and MORPH: OFF, ENV (an envelope moves the table, by DEPTH along AXIS) or AUTO (the path set on TABLE).",
-      "cmds": ["op.table", "op.toTable", "op.face", "op.morphMode", "op.morphDepth", "op.morphAxis", "op.morph"]
+      "cmds": [
+        "op.table",
+        "op.toTable",
+        "op.face",
+        "op.morphMode",
+        "op.morphDepth",
+        "op.morphAxis",
+        "op.morph"
+      ]
     },
     {
       "name": "THE ENVELOPE",
       "where": "the foot of each card",
       "text": "A picture of the operator's envelope, with A, D, S and R under it: attack, decay, sustain and release. Drag the corners of the picture, or set the numbers. A DRUM has only DECAY. On a TABLE card's MORPH face set to ENV, the box is the envelope that moves the table. The same box is the mod envelope on MOD.",
-      "cmds": ["env.value"]
+      "cmds": [
+        "env.value"
+      ]
     },
     {
       "name": "EXPAND THE CHOIR",
       "where": "a VOICE card",
       "text": "A VOICE operator is a singer. Its main button widens the card across all four places; NARROW puts it back. Wide, the top line shows the words the track sings (typed on NOTES), with COARSE and FINE to tune the singers in semitones and cents.",
-      "cmds": ["voice.wide", "voice.coarse", "voice.fine"]
+      "cmds": [
+        "voice.wide",
+        "voice.coarse",
+        "voice.fine"
+      ]
     },
     {
       "name": "THE CHOIR",
       "where": "the left panel of a wide VOICE card",
       "text": "The heads at the top set how many singers there are, one to four, and each lit head has its own engine. Below: SINGERS, what they SING, the ENGINE that makes them, PURE tuning, SCATTER and SPREAD (how far apart they come in and start), BLEND, STAGE (how wide they stand), BREATH SYNC, SHAPE, DICTION, LEGATO, CONSONANTS and BREATH.",
-      "cmds": ["voice.singers", "voice.singerEngine", "voice.harmony", "voice.engine", "voice.just", "voice.scatter", "voice.spread", "voice.blend", "voice.stage", "voice.inhale", "voice.shape", "voice.diction", "voice.legato", "voice.cons", "voice.breath"]
+      "cmds": [
+        "voice.singers",
+        "voice.singerEngine",
+        "voice.harmony",
+        "voice.engine",
+        "voice.just",
+        "voice.scatter",
+        "voice.spread",
+        "voice.blend",
+        "voice.stage",
+        "voice.inhale",
+        "voice.shape",
+        "voice.diction",
+        "voice.legato",
+        "voice.cons",
+        "voice.breath"
+      ]
     },
     {
       "name": "THE SINGER",
       "where": "the middle panel of a wide VOICE card",
       "text": "Who sings (VOICE) and the GLOTTIS that makes the tone. The throat: TRACT LENGTH, RD, EFFORT, RING, OPEN, TONGUE, NASAL, GROWL, FRY and VOWEL. The pitch: the vibrato (VIB RATE, VIB DELAY, VIB EVEN, VIB DEPTH), SCOOP, OVERSHOOT, WHISTLE and its HARMONIC. SPEED is how fast the words go. A WAVE glottis adds GLOTTIS WAVE and WAVE POS.",
-      "cmds": ["voice.type", "voice.glottis", "voice.len", "voice.rd", "voice.effort", "voice.ring", "voice.open", "voice.tongue", "voice.nasal", "voice.growl", "voice.fry", "voice.vowel", "voice.vibRate", "voice.vibDelay", "voice.vibReg", "voice.vib", "voice.scoop", "voice.overshoot", "voice.whistle", "voice.wharm", "voice.rate", "voice.wave", "voice.wavePos"]
+      "cmds": [
+        "voice.type",
+        "voice.glottis",
+        "voice.len",
+        "voice.rd",
+        "voice.effort",
+        "voice.ring",
+        "voice.open",
+        "voice.tongue",
+        "voice.nasal",
+        "voice.growl",
+        "voice.fry",
+        "voice.vowel",
+        "voice.vibRate",
+        "voice.vibDelay",
+        "voice.vibReg",
+        "voice.vib",
+        "voice.scoop",
+        "voice.overshoot",
+        "voice.whistle",
+        "voice.wharm",
+        "voice.rate",
+        "voice.wave",
+        "voice.wavePos"
+      ]
     },
     {
       "name": "THE VOWEL SQUARE",
       "where": "the right panel of a wide VOICE card",
       "text": "The vowels laid out on a square. Click or drag to the vowel to sing toward; PULL is how far every vowel goes to it. AIM, then click points, to make a path the vowel follows on each note. ON plays the path, the box beside it says what happens at its end, CLEAR removes it. Drag a leg's time to change it. THROAT shows the throat as it sings.",
-      "cmds": ["voice.square", "voice.pull", "voice.aim", "voice.aimPoint", "voice.pathOn", "voice.pathLoop", "voice.leg", "voice.pathClear", "voice.throat"]
+      "cmds": [
+        "voice.square",
+        "voice.pull",
+        "voice.aim",
+        "voice.aimPoint",
+        "voice.pathOn",
+        "voice.pathLoop",
+        "voice.leg",
+        "voice.pathClear",
+        "voice.throat"
+      ]
+    },
+    {
+      "name": "THE VOICE",
+      "where": "The third panel of an expanded VOICE card, with VOICE at its top",
+      "text": "Every value of the voice the singers sing with: its tract, its range, its breath and unsteadiness, its vibrato against THE SINGER's, and the character's quirks (a nose, a bounce, a swoop, a cackle, a tail). Choosing a VOICE writes its values here; change any one and the voice is the sound's own, saved with it. The rest of THE SINGER sits on top of these.",
+      "cmds": [
+        "voice.values",
+        "voice.own.len",
+        "voice.own.lo",
+        "voice.own.hi",
+        "voice.own.keep",
+        "voice.own.breath",
+        "voice.own.jitter",
+        "voice.own.shimmer",
+        "voice.own.vibDepth",
+        "voice.own.vibRate",
+        "voice.own.wobble",
+        "voice.own.gain",
+        "voice.own.sharp",
+        "voice.own.nasal",
+        "voice.own.round",
+        "voice.own.bounce",
+        "voice.own.swoop",
+        "voice.own.apart",
+        "voice.own.cackle",
+        "voice.own.speed",
+        "voice.own.tail",
+        "voice.own.fewest",
+        "voice.own.buzz",
+        "voice.own.unvoiced"
+      ]
     },
     {
       "name": "VOICE, GLIDE, FILTER, DAC",
       "where": "the panel at the bottom of the page",
       "text": "What finishes the whole sound. GLIDE and WHEN slide from note to note; ACCENT makes accented notes louder and sharper. The FILTER with CUT, RES, ENV (its envelope amount), DRIVE and KEY. LEVEL, WIDE and PAN. BITS, RATE and LAW give the voice a coarser converter; AGE adds drift and noise (CHOKE on a pad), CARDS makes voices differ. TUNING is in the title bar.",
-      "cmds": ["patch.value", "track.tuning"]
+      "cmds": [
+        "patch.value",
+        "track.tuning"
+      ]
     },
     {
       "name": "DAC",
       "where": "the last box of the bottom panel",
       "text": "The track's converter: PERIOD (the machine's own, a little warm and grainy), CLEAN (a spotless card) or 8-BIT. SONG uses the song's converter, which is chosen as CHIPS on MIX.",
-      "cmds": ["track.dac", "machine.dac"]
+      "cmds": [
+        "track.dac",
+        "machine.dac"
+      ]
     }
   ],
   "howto": [
@@ -148,6 +282,15 @@
         "Click TRACK SOUNDS, then ADD A TRACK SOUND.",
         "Change the sound in front. The track keeps a copy of it as it was.",
         "A section can now switch to either sound where it starts."
+      ]
+    },
+    {
+      "title": "Make a voice of your own",
+      "steps": [
+        "Expand the choir and choose a VOICE to start from.",
+        "Press VOICE at the top of the third panel.",
+        "Change TRACT, AIR, VIB X or any other value. One undo takes each back.",
+        "Save the sound: the voice is kept with it."
       ]
     }
   ]

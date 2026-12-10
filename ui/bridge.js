@@ -92,6 +92,7 @@
 //   remixStop(now)                                   a held remix ends at the next grid point (now: at once, crossfaded)
 //   bake(t, p) -> [notes]                            (the old name of render's notes: the screen asks render)
 //   mangles() -> M.MANGLES   params() -> M.PARAMS   dests() -> M.DESTS (everything modulatable)    the engine's tables (model.js has the same)
+//   voices() -> M.VOICES (every factory voice, every value: tests/s88voicedesign.cpp holds model.js to it)
 // Capture and samples
 //   startResample(track (-1 = master), bars)   finishResample()   grabTape(secsBack, secsLen) -> index
 //   chop(sampleIndex, 'TRANSIENTS'|parts|'GRID', bpm, sixteenths) -> slices   slicesToKit(t, sampleIndex) -> bool

@@ -7,6 +7,7 @@
 //   4. a value out of range is held to it; a missing value is the voice type's
 #include "../src/stellate88/Studio.h"
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -77,6 +78,17 @@ int main() {
         full += all;
     }
     check(full == int(voices.size()), "each with every one of its 23 values (" + std::to_string(full) + ")");
+    // ---- the screen's copy (ui/model.js M.VOICES): the engine's, written by this test (S88_UPDATE_GOLDEN=1)
+    {
+        const std::string path = UI + "/model.js", js = readFile(path), head = "M.VOICES = ";
+        const size_t at = js.find(head), end = at == std::string::npos ? at : js.find(";\n", at);
+        const std::string want = voices.dump();
+        const bool same = at != std::string::npos && end != std::string::npos && js.substr(at + head.size(), end - at - head.size()) == want;
+        if (!same && std::getenv("S88_UPDATE_GOLDEN") && at != std::string::npos && end != std::string::npos) {
+            std::ofstream(path, std::ios::binary) << js.substr(0, at + head.size()) + want + js.substr(end);
+            std::printf("     wrote ui/model.js M.VOICES\n");
+        } else check(same, "the screen's factory voices (ui/model.js M.VOICES) are the engine's (S88_UPDATE_GOLDEN=1 writes them)");
+    }
     // ---- 2.
     int same = 0;
     std::string differ;

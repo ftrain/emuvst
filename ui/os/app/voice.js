@@ -77,6 +77,48 @@ const SQ = { aim: false };
 // a path's commands need a path: a point of it first (a voice first)
 const needsPath = (/** @type {CommandCtx} */ c) => needsV(c) || (hasV(c) && !morphOf(c) ? ['voice.aimPoint', { x: 30, y: 100 }] : null);
 const legArgs = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => { const m = morphOf(c); return m && m.stages.length ? { k: rnd(r, m.stages.length) } : null; };
+// ======================================================================= THE VOICE: a voice is its values (Voices you design)
+// the factory voice a type number names, as the operator's own (a copy: its name, every value)
+const factoryVoice = (/** @type {number} */ vt) => /** @type {VoiceValues} */ (Object.assign({}, M.VOICES[clamp(vt | 0, 0, M.VOICES.length - 1)]));
+// the voice an operator sings with: its own, or its type's
+const voiceOf = (/** @type {Partial<Operator> | null | undefined} */ o) => /** @type {VoiceValues} */ ((o && o.voice) || factoryVoice(o && o.voiceType != null ? o.voiceType : 1));
+A.voiceOf = voiceOf;
+const onOff = (/** @type {number} */ v) => v ? 'ON' : 'OFF', fix = (/** @type {number} */ d) => (/** @type {number} */ v) => (+v).toFixed(d), times = (/** @type {number} */ v) => 'x' + (+v).toFixed(2);
+// key, label, tip, step, fmt
+/** @type {[keyof VoiceValues, string, string, number, (v: number) => string][]} */
+const VFIELDS = [
+  ['len', 'TRACT', 'The voice\'s own throat, in cm. Shorter sounds smaller and higher', 0.1, cm],
+  ['lo', 'LOWEST', 'The lowest note of the voice\'s range', 1, v => M.noteName(v | 0)],
+  ['hi', 'HIGHEST', 'The highest note of the voice\'s range', 1, v => M.noteName(v | 0)],
+  ['keep', 'KEEP', 'ON: a note outside the range is sung an octave or more inside it', 1, onOff],
+  ['breath', 'AIR', 'How much breath the glottis lets through', 0.01, dec2],
+  ['jitter', 'JITTER', 'How unsteady the pitch is, period to period', 0.001, fix(3)],
+  ['shimmer', 'SHIMMER', 'How unsteady the loudness is, period to period', 0.01, dec2],
+  ['vibDepth', 'VIB X', 'The vibrato\'s depth, times VIB DEPTH', 0.05, times],
+  ['vibRate', 'RATE X', 'The vibrato\'s rate, times VIB RATE', 0.05, times],
+  ['wobble', 'WOBBLE', 'An old voice\'s unsteadiness: the vibrato wanders, the pitch drifts', 0.05, dec2],
+  ['gain', 'GAIN', 'How loud the voice is against the others', 0.05, times],
+  ['sharp', 'SHARP', 'Pushed sharp (or flat), in cents', 1, C.fmt.signed],
+  ['nasal', 'NOSE', 'A nose of the voice\'s own, on top of NASAL', 1, v => String(Math.round(v))],
+  ['round', 'ROUND', 'Every vowel rounded toward OO', 0.05, dec2],
+  ['bounce', 'BOUNCE', 'A sing-song bounce, in semitones', 0.1, fix(1)],
+  ['swoop', 'SWOOP', 'A swoop up into each note, in semitones, on top of SCOOP', 0.1, fix(1)],
+  ['apart', 'APART', 'The singers drifting apart, in cents a second', 1, v => String(Math.round(v))],
+  ['cackle', 'CACKLE', 'A cackle in the voice', 0.05, dec2],
+  ['speed', 'SPEED X', 'The words faster or slower, times SPEED', 0.05, times],
+  ['tail', 'TAIL', 'The held vowel fading on after the key is let go', 10, C.fmt.ms],
+  ['fewest', 'FEWEST', 'The fewest singers the voice has, whatever SINGERS says', 1, v => String(v | 0)],
+  ['buzz', 'BUZZ', 'ON: a steady buzz, no vibrato and no drift (the ROBOT\'s)', 1, onOff],
+  ['unvoiced', 'WHISPER', 'ON: breath without voicing (the WHISPER\'s)', 1, onOff],
+];
+A.VOICE_FIELDS = VFIELDS.map(f => /** @type {string} */ (f[0]));
+const voicePath = (/** @type {CommandCtx} */ c) => opPath(c).concat('voice');
+/** @param {typeof VFIELDS[number]} f @returns {CommandSpec} */
+const ownDef = ([key, label, tip, step, fmt]) => ({ id: 'voice.own.' + key, args: { value: 'num' }, label, short: label, noIcon: 'a number', requires: ['voice.op'], needs: needsV, tip,
+  value: { path: c => voicePath(c).concat(key), step, fmt, def: (/** @type {CommandCtx} */ c) => voiceOf(vo(c))[key],
+    // (a voice not yet its own: its type's values written in first, then this one: one undo)
+    prep: c => vo(c) && voi(c).voice ? [] : [O.set(voicePath(c), factoryVoice(voi(c).voiceType))] },
+  gen: c => { const n = C.range('voice.own.' + key, {}); const r0 = n.min + (n.max - n.min) * 0.5; return { value: Math.round(r0 / step) * step }; } });
 C.need('voice.op', hasV, 'a VOICE operator in the sound');
 C.defs('sound', [
   { id: 'voice.wide', args: { k: 'int' }, label: (c, a) => U.voiceWide === (a.k | 0) && U.voiceWideT === U.track ? 'NARROW' : 'EXPAND', icon: 'oVOICE', when: (c, a) => { const p = pt(c); return !!p && !!p.ops[a.k | 0] && p.ops[a.k | 0].type === 'VOICE'; }, on: (c, a) => U.voiceWide === (a.k | 0) && U.voiceWideT === U.track,
@@ -84,7 +126,7 @@ C.defs('sound', [
     run: (c, a) => { SQ.aim = false; U.voiceWide = U.voiceWide === (a.k | 0) && U.voiceWideT === U.track ? -1 : a.k | 0; U.voiceWideT = U.track; U.op = a.k | 0; if (U.page !== 'sound') Host.go('sound'); } },
   { id: 'voice.singers', args: {}, label: 'SINGERS', short: 'SINGERS', noIcon: 'a number', requires: ['voice.op'], needs: needsV, tip: 'One to four singers in each voice', value: opV('choir', { min: 1, max: 4 }), gen: (c, r) => ({ value: 1 + rnd(r, 4) }) },
   { id: 'voice.harmony', args: {}, label: 'SING', short: 'SING', noIcon: 'a choice', requires: ['voice.op'], needs: needsV, tip: 'What the choir sings: unison, octaves, fifths, a triad or spread', value: opV('harmony', { choices: () => D.HARMONY }), gen: (c, r) => ({ value: rnd(r, 5) }) },
-  { id: 'voice.type', args: {}, label: 'VOICE', short: 'VOICE', noIcon: 'a choice', requires: ['voice.op'], needs: needsV, tip: 'Who sings: bass to soprano, robot, whisper, or a character with its own range', value: opV('voiceType', { choices: () => D.VOICE_TYPES, also: c => (vo(c) || /** @type {Partial<Operator>} */ ({})).len ? [O.set(opPath(c).concat('len'), 0)] : [] }), gen: (c, r) => ({ value: rnd(r, D.VOICE_TYPES.length) }) },
+  { id: 'voice.type', args: {}, label: 'VOICE', short: 'VOICE', noIcon: 'a choice', requires: ['voice.op'], needs: needsV, tip: 'Who sings: bass to soprano, robot, whisper, or a character with its own range', value: opV('voiceType', { choices: () => D.VOICE_TYPES, also: (c, a, v) => ((vo(c) || /** @type {Partial<Operator>} */ ({})).len ? [O.set(opPath(c).concat('len'), 0)] : []).concat([O.set(voicePath(c), factoryVoice(v))]) }), /* (its values written in: THE VOICE edits them) */ gen: (c, r) => ({ value: rnd(r, D.VOICE_TYPES.length) }) },
   { id: 'voice.engine', args: {}, label: 'ENGINE', short: 'ENGINE', noIcon: 'a choice', requires: ['voice.op'], needs: needsV, tip: 'How singers are made: KLATT chip, TUBE throat, FOF glass, CUBE real sung vowels', value: opV('engine', { choices: () => ENGINES, also: c => (vo(c) || /** @type {Partial<Operator>} */ ({})).seng && (voi(c).seng || []).some((/** @type {number} */ x) => x >= 0) ? [O.set(opPath(c).concat('seng'), [])] : [] }), gen: (c, r) => ({ value: rnd(r, 4) }) },
   { id: 'voice.singerEngine', args: { s: 'int', value: 'int' }, label: (c, a) => 'SINGER ' + ((a.s | 0) + 1) + ' ENGINE', noIcon: 'a choice', when: (c, a) => hasV(c) && (a.s | 0) >= 0 && (a.s | 0) < 4, needs: needsV, tip: (c, a) => 'How singer ' + ((a.s | 0) + 1) + ' is made, apart from the rest',
     gen: (c, r) => ({ s: rnd(r, 4), value: rnd(r, 4) }), get: (c, a) => { const o = vo(c) || /** @type {Partial<Operator>} */ ({}); const e = (o.seng || [])[a.s | 0]; return e != null && e >= 0 ? e : (o.engine | 0); },
@@ -102,6 +144,9 @@ C.defs('sound', [
   { id: 'voice.square', args: { x: 'int', y: 'int' }, label: 'THE VOWEL SQUARE', noIcon: 'a drag', when: (c, a) => hasV(c) && a.x >= 0 && a.x <= 127 && a.y >= 0 && a.y <= 127, needs: needsV, tip: 'Click or drag to the vowel to sing toward',
     gen: (c, r) => ({ x: rnd(r, 128), y: rnd(r, 128) }),
     run: (c, a) => { const o = voi(c), P = opPath(c), x = Math.round(a.x), y = Math.round(a.y); const ops = []; if (o.pos !== x) ops.push(O.set(P.concat('pos'), x)); if ((o.posY || 0) !== y) ops.push(O.set(P.concat('posY'), y)); if (!o.vsq) ops.push(O.set(P.concat('vsq'), 100)); return ops; } },
+  ...VFIELDS.map(ownDef),
+  { id: 'voice.values', args: {}, label: 'THE VOICE', noIcon: 'its name', on: () => !!U.voiceValues, requires: ['voice.op'], needs: needsV, tip: 'The voice\'s own values, or THE SINGER', gen: () => ({}),
+    run: () => { U.voiceValues = U.voiceValues ? 0 : 1; } },
   { id: 'voice.throat', args: {}, label: 'THE THROAT', noIcon: 'its name', on: () => !!U.voiceThroat, requires: ['voice.op'], needs: needsV, tip: 'The throat as it sings, or the vowel square', gen: () => ({}),
     run: () => { U.voiceThroat = U.voiceThroat ? 0 : 1; } },
   { id: 'voice.aim', args: {}, label: 'AIM', icon: 'bullseye', on: () => SQ.aim, requires: ['voice.op'], needs: needsV, tip: () => SQ.aim ? 'Click in the square to add points, here again when done' : 'Aim a path. Each click in the square adds a point to sing through', gen: () => ({}),

@@ -20,6 +20,9 @@ LO.PATHS['voice.aimPoint'] = AIM;
 ['voice.leg', 'voice.pathOn', 'voice.pathClear', 'voice.pathLoop'].forEach(id => { LO.PATHS[id] = PATH; });
 LO.EXCLUDE = LO.EXCLUDE || {};
 LO.EXCLUDE['voice.wide'] = 'LO-RES shows an operator a page at a time: a VOICE operator is always whole there';
+LO.EXCLUDE['voice.values'] = "HI-RES's third panel turned to THE VOICE: LO-RES's own is with LO-RES, at the roadmap's end";
+for (const k of ['len', 'lo', 'hi', 'keep', 'breath', 'jitter', 'shimmer', 'vibDepth', 'vibRate', 'wobble', 'gain', 'sharp', 'nasal', 'round', 'bounce', 'swoop', 'apart', 'cackle', 'speed', 'tail', 'fewest', 'buzz', 'unvoiced'])
+  LO.EXCLUDE['voice.own.' + k] = "THE VOICE's values: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)";
 LO.EXCLUDE['voice.throat'] = "HI-RES's third panel turned between the vowel square and the throat: LO-RES has THROAT as a view of its own";
 
 // SOUND's three views of a VOICE operator (lo-sound.js reads them: LO.VOICE_VIEWS before it adds the page)

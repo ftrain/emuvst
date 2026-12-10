@@ -923,6 +923,15 @@ fields sit on top of them and don't move when the voice changes, apart from LENG
    shelved, shared, with an `about` line). The engine's table becomes the factory voices, as data. Old songs sound
    the same (a song's `voiceType` becomes its values when loaded). Done: a test that each factory voice, loaded,
    plays bit for bit as before; and a voice made by hand, saved and loaded back.
+   *Made (2026-12-09), but for the shelf: a VOICE operator's "voice" holds its 23 values (tract, range and KEEP, AIR,
+   JITTER, SHIMMER, VIB X, RATE X, WOBBLE, GAIN, SHARP, NOSE, ROUND, BOUNCE, SWOOP, APART, CACKLE, SPEED X, TAIL,
+   FEWEST, BUZZ and WHISPER: ROBOT's and WHISPER's ways are values now); missing, the voice type's from the factory, so
+   every older song sings as it did. Choosing a VOICE writes its values in (one undo); VOICE at the top of THE SINGER
+   turns it to THE VOICE, every value a field, a change making the voice the sound's own (the type's values written in
+   first, one undo). The engine's table is the screen's ("voices"; ui/model.js M.VOICES held to it by
+   s88voicedesign). Tests: each of the 20 factory voices written out sings bit for bit as the type alone; a TENOR made
+   by hand sings otherwise and the same twice; on the screen, a voice made by hand saved with the song and loaded back
+   value for value. Not yet: a voice as a preset of its own (saved, shelved, shared, with an about line).*
 2. **New voices** (Paul's): SCREAMER, YELLER, SCATTER (scat: fast nonsense syllables, a swoop into each note),
    CROONER (low, close, slow vibrato, a scoop), HOT LADY, ENCHANTRESS, PERSIAN CAT (a sexy jazz singer in Tehran: a
    smoky alto, tahrir's quick yodelled ornaments, the dastgah's modes). Others to try: BELTER (Broadway, chest voice
