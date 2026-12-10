@@ -211,7 +211,7 @@ struct Op {
     // (13..19; 0: as the voice type has it). rd: Fant's Rd (0.3 pressed .. 2.7 breathy). The vowel square is pos, posY
     // (0..127 each; its path the morph) and vsq how far the vowels go to it. The vibrato's depth is speech.vib. singRing
     // is the RING control (JSON "singRing"; "ring" is the STELLATE 84's ring modulation below)
-    int engine = 0, glottis = 0;
+    int engine = 3, glottis = 0; // (CUBE by default, roadmap Voices you design 3: "The cube voice is excellent"; KLATT where the song says 0)
     int seng[4] = { -1, -1, -1, -1 };
     float len = 0, rd = 0.8f, effort = 50, singRing = 15, open = 0, tongue = 0, nasal = 0, growl = 0, fry = 0;
     float vibRate = 5.5f, vibDelay = 250, vibReg = 60, scoop = 15, overshoot = 40, diction = 50, legato = 50;

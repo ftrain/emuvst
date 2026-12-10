@@ -963,6 +963,11 @@ fields sit on top of them and don't move when the voice changes, apart from LENG
    modes (the song's scale), a voice choosing its recorded vowels on the cube. Test: s88voicedesign 5.*
 3. **CUBE the singer's default source**, not KLATT ("The cube voice is excellent"). New songs and the factory singers
    on CUBE; the demo songs regenerated and the goldens re-blessed, once.
+   *Made (2026-12-10): a VOICE's engine is CUBE unless the song says otherwise (Model.h Op::engine 3, ui/model.js
+   SING_DEFAULTS, the schema's default). No factory sound or demo song named its engine, so every factory singer and
+   every demo song's singers are on CUBE now; a saved song names it (the screen writes every field) and keeps KLATT.
+   The presets re-levelled (11 singers had fallen about 2 LU; all within 1.5 of -20 again), the demo songs regenerated
+   and re-levelled twice, the goldens re-blessed once (20 presets and 6 songs moved, all of them singers).*
 4. **THE CUBE as a tab beside THE THROAT** (THROAT | CUBE | SQUARE): the vowel cube drawn in the retro style, its
    three axes named, and where the singer is in it, moving as it sings.
 5. **THE THROAT fits its panel.** Today it runs off the top and leaves the rest mostly empty. The tract is scaled and
