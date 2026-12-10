@@ -97,9 +97,9 @@ function strip(i, x, y, w, h, s, on) {
   // what it is doing now: the note its pitch comes from, and its opacity
   const n = vid.note(i), op = vid.opacity(i), mx = x + w - 100;
   K.label('vid.nowL' + i, mx - 40, y + 57, 40, 'SHOWS', 'g6', 'small');
-  K.label('vid.now' + i, mx, y + 57, 44, n >= 0 ? M.noteName(n) : '—', 'g5', 'small');
+  // (words, not a bar: a bar beside the FADER read as a second fader)
+  K.label('vid.now' + i, mx, y + 57, 96, (n >= 0 ? M.noteName(n) : '—') + ' · ' + Math.round(100 * op / 255) + '%', op > 0 ? 'ink' : 'g5', 'small');
   K.region(mx - 40, y + 50, 140, 14, { id: 'vid.shows' + i, cmd: 'vid.sel', args: { ch: i }, tip: 'The note playing it, and how much of it the picture shows' });
-  G.fill(mx + 44, y + 52, 52, 10, 'well'); if (op > 0) G.fill(mx + 45, y + 53, Math.max(1, Math.round(50 * op / 255)), 8, CHCOL[i]);
 }
 
 /** @param {number} i @param {number} x @param {number} y @param {number} w @param {number} h @param {Song} s */
