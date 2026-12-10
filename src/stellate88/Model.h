@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 #include "Maths.h"
+#include "MicroProg.h"
 
 namespace s88 {
 constexpr double PI = 3.14159265358979323846;
@@ -71,6 +72,8 @@ enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRU
                   // the effects that were obviously bad in retrospect (section 37.1: Doomed.h; AUTO-TALENT the HARMONIZER's
                   // shifter, SHOEBOX a HALL's program swelled)
                   INS_PINGPONG2, INS_MAILECHO, INS_WIDER, INS_SPONSOR, INS_LAUGH, INS_VHS, INS_AUTOTALENT, INS_SHOEBOX,
+                  // USER (section 49): a program in the DSP-88's microcode, the song's own (song.micro[prog])
+                  INS_USER,
                   INS_COUNT };
 // an insert that runs a send slot's program (HALL .. PHASER: FxSlotProc, its MIX the dry and wet): its FxType, else FX_OFF
 int insertSendFx(int insType);
@@ -286,8 +289,9 @@ struct Driver {
 // 0..7 another track's voices (before its inserts, EQ and fader; heard muted too: a silent key track is a trick of the
 // trade); keyPad -1 the whole track, 0..7 one pad of a DRUMS key (the kick); keyHp the key's high-pass (0 off, 1..127
 // on the LOW CUT's scale, 20..500 Hz), so the bass does not pump the detector. Missing: -1, -1, 0: as ever.
+// prog (section 49): a USER insert's program, an index into song.micro (-1: none, it passes the track dry)
 struct InsertSlot { int type = INS_OFF; float p[4] = { 50, 50, 50, 50 }; int steps = 0xFFFF; float mix = 100; int mode = 0; int on = 1;
-                    int key = -1, keyPad = -1; float keyHp = 0; };
+                    int key = -1, keyPad = -1; float keyHp = 0; int prog = -1; };
 constexpr int maxInserts = 3; // a track's inserts, in series before its level and sends
 // ---- the MXA-88 desk (section 35): a DRUMS track's pad strip. Each pad of a kit has its own strip, kept in the kit
 // (kit[k].strip, so a kit preset carries it): one insert, the strip EQ, a level (100 is unity, 0..127), a pan (a
@@ -586,6 +590,8 @@ double fxReturnPower(const Song& s, const float* sends, bool onlyReverbs);
 extern const int FX_COST[FX_COUNT], INS_COST[INS_COUNT];
 constexpr int dspCapacity = 1536; // three DSP56001-class processors, 512 cycles each a sample
 struct Song;
+// an insert's price in cycles: INS_COST, or a USER insert's program's (0 for none or a refused one)
+int insertCost(const Song& s, const InsertSlot& is);
 int dspLoad(const Song& s, bool (*fits)[maxInserts] = nullptr, int* bypassed = nullptr);
 
 // ---- MXA-88: song.mix, the track trim and the master section (Mix.h, Master.h); an old song's "arbiter" is ignored
@@ -630,6 +636,7 @@ struct GroupBus {
 };
 struct Song {
     std::string name;
+    std::vector<mc::Prog> micro; // the song's microcode programs (section 49): its USER inserts' (song.micro)
     double bpm = 120;
     double swing = 50;
     int swingDiv = 16, key = 0;

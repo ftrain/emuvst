@@ -25,7 +25,7 @@ set(S88_ENGINE_SOURCES
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
   src/stellate88/Song3.cpp src/stellate88/Audio.cpp src/stellate88/Fold.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/Antialias.cpp src/stellate88/Converter.cpp src/stellate88/VoiceSimd.cpp src/stellate88/OscLib.cpp
-  src/stellate88/Prof.cpp src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp src/stellate88/SmartMeter.cpp src/stellate88/SmartEq.cpp)
+  src/stellate88/Prof.cpp src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp src/stellate88/SmartMeter.cpp src/stellate88/SmartEq.cpp src/stellate88/Micro.cpp)
 # The engine's maths: musl's sin, exp, pow and the rest (third_party/musl-math, MIT), renamed s88m_*, so the plugin
 # and the browser (wasm/build.sh builds the same files) compute alike, bit for bit (src/stellate88/Maths.h; ENGINE-REVIEW
 # change 10). No fused multiply-adds and musl's FMA paths off (__FP_FAST_FMA undefined), as wasm has none.
@@ -157,6 +157,7 @@ find_program(NODE_EXECUTABLE node)
 if(NODE_EXECUTABLE AND EXISTS ${CMAKE_SOURCE_DIR}/ui/s88engine.wasm)
   add_test(NAME s88wasm COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/wasm.test.mjs)
   add_test(NAME s88bridge COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/bridge.test.mjs)
+  add_test(NAME s88microcompile COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/micro.test.mjs) # (the microcode's compiler in the core, section 49)
   # the browser's engine against the plugin's: the same songs through the same C API, within -90 dBFS (change 9)
   add_executable(s88rawrender tests/s88rawrender.cpp src/stellate88/WasmApi.cpp)
   target_link_libraries(s88rawrender PRIVATE s88_engine)
@@ -214,6 +215,11 @@ add_test(NAME s88voice COMMAND s88voice WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 add_executable(s88doomed tests/s88doomed.cpp)
 target_link_libraries(s88doomed PRIVATE s88_engine)
 add_test(NAME s88doomed COMMAND s88doomed WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# The DSP-88's microcode (section 49): the ECHO in it sample for sample as the C++, the verifier, the USER insert
+add_executable(s88micro tests/s88micro.cpp)
+target_link_libraries(s88micro PRIVATE s88_engine)
+target_compile_definitions(s88micro PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+add_test(NAME s88micro COMMAND s88micro WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 add_executable(s88voicetypes tests/s88voicetypes.cpp)
 target_link_libraries(s88voicetypes PRIVATE s88_engine)
 add_test(NAME s88voicetypes COMMAND s88voicetypes WORKING_DIRECTORY ${CMAKE_BINARY_DIR})

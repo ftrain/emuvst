@@ -1,0 +1,79 @@
+// The DSP-88's microcode, opened up (docs/STELLATE88.md section 49): a small instruction set of DSP primitives, each
+// working on a block at a time, run by an interpreter (no JIT: plugin hosts and iOS forbid it), the same C++ in wasm
+// and native. A program is data: it reads its inputs and writes its own few words of memory, and nothing else.
+//
+// Safe by construction, and checked when it loads (verify):
+//  - no jumps: a program is straight-line; the only loops are inside the instructions, each over one chunk of at most
+//    CHUNK samples, so a program's time is bounded by its length;
+//  - fixed memory: NBUF block registers, NK scalar registers, NBQ biquads, NLINE delay lines of at most LINE_SECS in
+//    all, made when it loads (off the audio thread), never while it runs;
+//  - every operand in range (a register, a biquad, a line), every constant finite, the inputs read-only;
+//  - its cost in DSP-88 cycles a sample counted when it loads (as a voice's slots are) and refused over the DSP-88's
+//    capacity; the song's budget (dspLoad) counts it like any insert's;
+//  - the engine owns the output (the USER insert, Insert.cpp): a NaN or an infinity silenced, the level clamped.
+//
+// Locking the microcode is part of a release: VERSION is the instruction set's; a program says which it was written
+// for, and one newer than the engine is refused. During development the set may change.
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace s88 {
+class Json;
+
+namespace mc {
+
+constexpr int VERSION = 1;
+constexpr int CHUNK = 64;        // the samples an instruction works on at once (a block is cut into chunks)
+constexpr int NBUF = 16;         // block registers B0..B15: B0, B1 are the input (left, right) and, at the end, the output
+constexpr int NK = 64;           // scalar registers K0..K63; K0..K7 are the inputs, read-only
+constexpr int KIN = 8;           //   K0..K3 P1..P4 (the slot's four knobs, 0..1), K4 SR, K5 BPM, K6 1/SR, K7 POS (sixteenths)
+constexpr int NBQ = 16;          // biquads Q0..Q15, two channels each
+constexpr int NLINE = 4;         // delay lines L0..L3
+constexpr double LINE_SECS = 6.4; // the lines' memory, in all (at the engine's rate)
+constexpr int MAXCODE = 256;     // instructions
+constexpr int SCALAR_PER_CYCLE = 8; // scalar instructions run once a chunk: eight of them cost a cycle a sample
+
+// an operand's kind
+enum Kind : uint8_t { K_NONE, K_B, K_K, K_KW, K_Q, K_L, K_CH };
+
+enum Op : uint8_t {
+    NOP,
+    // scalars (once a chunk)
+    KSET, KMOV, KADD, KSUB, KMUL, KDIV, KMIN, KMAX, KADDI, KMULI, KPOW, KSIN, KFLOOR, KIFNEG, KLEN,
+    QLP, QHP, QAP, // a biquad designed: low-pass, high-pass, all-pass (Biquad's own), at the frequency in a K, the Q immediate
+    // blocks (each over the chunk)
+    BSET, BK, BMOV, BADD, BSUB, BMUL, BADDK, BMULK, BADDI, BMULI, BMIN, BMAX, BCLIP, BABS, BTANH, BSAT, BSIN,
+    BPHASE, BGLIDE, BNOISE, BLAG, BQ, DTAP, DWRITE,
+    OP_COUNT
+};
+
+struct OpInfo { const char* name; Kind d, a, b; int cost; bool scalar; bool imm; };
+const OpInfo& info(int op);
+int opIndex(const std::string& name); // -1 if none
+
+// one instruction: an opcode, three operands, the float flag (the result rounded to a float, as float arithmetic
+// would give it: exact, since a double holds a float's sum or product before its one rounding), an immediate
+struct Ins { uint8_t op = NOP, d = 0, a = 0, b = 0, f = 0; double imm = 0; };
+
+struct Prog {
+    int version = VERSION;
+    std::string name;
+    std::vector<Ins> code;
+    std::vector<double> lines; // each line's length in seconds
+    double init[NK] = {};       // the scalar registers' starting values (the inputs' are ignored)
+    // verify's
+    bool ok = false;
+    int cost = 0;               // DSP-88 cycles a sample
+    uint64_t hash = 0;
+    std::string error;
+};
+
+// read a program from its JSON ({ mc, name, lines, init, code: [[op, d, a, b, imm, f], ...] }) and verify it
+Prog fromJson(const Json& j);
+// check a program and price it: ok, cost, hash and error set; false if refused
+bool verify(Prog& p, int capacity = 1536);
+
+} // namespace mc
+} // namespace s88

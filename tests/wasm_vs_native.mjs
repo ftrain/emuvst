@@ -6,7 +6,8 @@
 // demo song renders the same samples in both.
 //   node tests/wasm_vs_native.mjs <path to s88rawrender>
 import { createRequire } from 'node:module';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,10 +20,21 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (
 const native = process.argv[2];
 const secs = 8, sr = 48000, block = 128;
 
-const songs = readdirSync(join(root, 'ui', 'songs')).filter(f => f.endsWith('.json') && f !== 'index.json').sort();
-for (const song of songs) {
-  const path = ui('songs/' + song);
+const songs = readdirSync(join(root, 'ui', 'songs')).filter(f => f.endsWith('.json') && f !== 'index.json').sort().map(f => [f, ui('songs/' + f)]);
+// the microcode (section 49): ACID JAM with the ECHO written in it (ui/micro/echo.json) as a USER insert on every track
+{
+  const s = JSON.parse(readFileSync(ui('songs/acid-jam.json'), 'utf8'));
+  s.micro = [JSON.parse(readFileSync(ui('micro/echo.json'), 'utf8'))];
+  s.tracks.forEach((t, i) => { t.inserts = [...(t.inserts || []), { on: 1, type: 'USER', prog: 0, p: [20 + 9 * i, 60, 40, 30], mix: 40 }].slice(-3); });
+  const path = join(mkdtempSync(join(tmpdir(), 's88micro-')), 'acid-jam-micro.json');
+  writeFileSync(path, JSON.stringify(s));
+  songs.push(['acid-jam + USER ECHO (microcode)', path]);
+}
+let acid = null;
+for (const [song, path] of songs) {
   const nat = new Float32Array(execFileSync(native, [join(root, 'ui'), path, String(secs)], { maxBuffer: 1 << 28 }).buffer.slice(0));
+  if (song === 'acid-jam.json') acid = nat;
+  if (song.includes('microcode')) { let d = 0; for (let i = 0; i < nat.length; ++i) d = Math.max(d, Math.abs(nat[i] - acid[i])); check(d > 0.01, `${song}: the USER inserts are heard (at most ${d.toFixed(2)} from ACID JAM without them)`); }
   const S88Engine = require(ui('s88engine.js'));
   const m = await S88Engine({ wasmBinary: readFileSync(ui('s88engine.wasm')), print() {}, printErr() {} });
   const str = s => { const n = m.lengthBytesUTF8(s) + 1, p = m._malloc(n); m.stringToUTF8(s, p, n); return p; };

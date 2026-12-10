@@ -20,6 +20,9 @@ headless (`tests/core.test.mjs`).
 - **`S88D`**: the tables: operator types, algorithms, filters, inserts, mangles, effects ... It prefers the engine's own.
   `normalize(song)`.
 - **`S88Transport`**: the transport as a statechart (`initial`, `next`, `fromEngine`, `STATES`, `EVENTS`).
+- **`S88Micro`**: the DSP-88's microcode (spec 49): its instructions (`OPS`, held to the engine's by s88micro),
+  `verify(prog)` (the engine's checks and price), `listing(prog)`, and `compile(graph)`: DESIGN's patch of nodes
+  (`NODES`: IN, OUT, KNOB, filters, DELAY, LFO, ...) to a program, the song's `micro`.
 - **`S88PNG`**: the song as a floppy PNG: `exportSong`, `importSong`, the picture, `deflate` and `inflate`.
 - **`S88Inst`**: an instrument from files: SFZ, SoundFont, or WAVs named by note (`load`, `fromSFZ`, `fromNamed`).
 - **`S88L`**: files and presets. `api(cmd, ...)` goes to the engine and falls back to a local stand-in. Also the songs,
@@ -31,6 +34,7 @@ headless (`tests/core.test.mjs`).
 - `defs.js`
 - `transport.js`
 - `commands.js`
+- `micro.js`
 - `png.js`
 - `instrument.js`
 - `lib.js`

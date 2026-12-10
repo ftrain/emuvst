@@ -4,6 +4,7 @@
 #include "Fx.h"
 #include "FxPack.h"
 #include "Doomed.h"
+#include "Micro.h"
 #include <atomic>
 #include <memory>
 #include "Model.h"
@@ -50,7 +51,7 @@ public:
     InsertProc() = default;
     InsertProc(const InsertProc&) = delete;
     InsertProc& operator=(const InsertProc&) = delete;
-    ~InsertProc() { delete spare.exchange(nullptr); delete ringStore.exchange(nullptr); delete ringSpent; delete packStore.exchange(nullptr); }
+    ~InsertProc() { delete spare.exchange(nullptr); delete ringStore.exchange(nullptr); delete ringSpent; delete packStore.exchange(nullptr); delete mcNew.exchange(nullptr); delete mcOld.exchange(nullptr); }
     // withRing false: no CHOPPER, TAPE or VINYL, which pass the track dry (a pad strip). lazyRing (the engine's track and
     // group inserts): their 3 s ring (0.55 MB at 48 kHz) is made only when a song first asks for one of the three,
     // off the audio thread (provisionRing); until then it is empty. It is written only while one of them plays, so a
@@ -70,6 +71,11 @@ public:
     // made when a song first asks for one, off the audio thread (Engine::setSnapshot calls this), and taken up by
     // process() (until then the insert passes the track dry). Once made it stays.
     void provision(int insType);
+    // a USER insert (section 49): its program's machine made off the audio thread (Engine::setSnapshot), when the
+    // song's program for it is new or changed, and taken up by process(); the one it replaces handed back and freed
+    // here at the next provision. song: the song whose micro[] s.prog indexes.
+    void provisionMicro(const InsertSlot& s, const Song& song);
+    const mc::Machine* machine() const { return mcm.get(); }
     bool hosting() const { return hosted.load(std::memory_order_acquire); }
     // (the pack's programs, for the tests: an insert prepared without lazyPack always has them)
     const PackInsert& packInsert() const { return pks->pk; }
@@ -92,6 +98,10 @@ private:
     std::atomic<PackSet*> packStore { nullptr }; // (made off the audio thread, taken up by process())
     bool packLazy = false;
     std::atomic<bool> packAsked { false };
+    void user(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, float target, float wk);
+    std::unique_ptr<mc::Machine> mcm;
+    std::atomic<mc::Machine*> mcNew { nullptr }, mcOld { nullptr };
+    uint64_t mcHash = 0; // (provisionMicro's: the program last made)
     std::unique_ptr<FxSlotProc> host;
     std::atomic<FxSlotProc*> spare { nullptr };
     std::atomic<bool> hosted { false };

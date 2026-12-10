@@ -966,6 +966,24 @@ fields sit on top of them and don't move when the voice changes, apart from LENG
    a USER oscillator (per voice, the harder one), a VSE-88 USER generator and effect, a USER wipe and mangle.
    **Locking the microcode is part of a release**: the instruction set stays free to change during development, and
    is frozen (versioned, so a song plays the same forever) at the end, as one of a release's steps.
+   Paul (2026-12-09, "Can all effects become microcode?" "Yes"): every effect should be able to run as microcode, from
+   block-sized pieces (a biquad, a delay line's read and write, allpass and comb stages, an LFO or sine, gain and mix,
+   a short FIR); one simple factory effect first (an echo) held to its C++ by a test, bit for bit; then effect by
+   effect, C++ kept where the microcode cannot match it; spectral effects and the large reverbs calling a native
+   building block from the microcode.
+   *Step 1, the microcode, made (2026-12-09): docs/STELLATE88.md section 49. An interpreter of block instructions
+   (chunks of 64 samples; 16 block and 64 scalar registers, 16 biquads, 4 delay lines in 6.4 s; scalar arithmetic,
+   biquads, taps and writes, phases, glides, noise, sines, tanh), straight-line (no jumps), verified when it loads
+   (operands, constants, memory, version, price) and priced in DSP-88 cycles; a USER insert plays a song's program
+   (`song.micro`, the slot's `prog`), its price in `dspLoad`, its output held finite and within +-4. The factory ECHO
+   in it (ui/micro/echo.json), sample for sample with the C++ (s88micro), and in the browser bit for bit with the
+   plugin (wasm_vs_native).
+   Step 2, the compiler, made (2026-12-09): `S88Micro.compile` in the core (ui/os/core/micro.js) from a graph of 24
+   kinds of node (IN, OUT, KNOB, NUMBER, BEATS, GAIN, ADD, MULT, MIX, LOWPASS, HIGHPASS, ALLPASS, DELAY, LFO, NOISE,
+   DRIVE, SATURATE, CLIP, RECTIFY, FOLLOW, SMOOTH ...) to a program: what goes nowhere left out, loops only through a
+   DELAY, registers given back, refusals in words; the core's verifier and price held to the engine's. Tests:
+   micro.test.mjs (refusals, order, price, and compiled USER inserts in the browser's engine: IN to OUT bit for bit).
+   Next: the USER insert on the screen, then DESIGN.*
 
 ## Found on the way (2026-12-09)
 

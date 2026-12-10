@@ -96,7 +96,8 @@
     "S88App",
     "S88PNG",
     "S88Inst",
-    "S88L"
+    "S88L",
+    "S88Micro"
    ],
    "uses": [
     "engine",
@@ -109,6 +110,7 @@
     "defs.js",
     "transport.js",
     "commands.js",
+    "micro.js",
     "png.js",
     "instrument.js",
     "lib.js"

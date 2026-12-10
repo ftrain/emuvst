@@ -6120,3 +6120,127 @@ budget (now `S88Web.budgetRaw`, put in by the budget); the file picker and the d
 (now `lores/lo-vid.js`). The composer named scenes with doc's `S88Names` but loaded before it; it now loads after doc, from the same list
 (`OPTIONAL` in `index.html`: a build without it still starts).
 
+
+## 49. The DSP-88's microcode, opened up: USER programs (2026-12-09, roadmap "DESIGN")
+
+Paul: "Computers are fast. I think it'll be fine." The design tools (GENRE, MUSIC EFFECT, VIDEO EFFECT, MANGLER, WIPE,
+VOICE DESIGN) are patch graphs of nodes; underneath each is a program in the DSP-88's microcode, a small instruction
+set we define and interpret. The rule from the plugins' roadmap holds: **a plugin is data or our own microcode, never
+arbitrary code.** And Paul's (2026-12-09, "Can all effects become microcode?" "Yes"): every effect should be able to run
+as microcode, built from block-sized pieces, one factory effect at a time, each held to its C++ by a test; spectral
+effects and the large reverbs may call a native building block from the microcode rather than be written in it.
+
+**The machine** (src/stellate88/MicroProg.h, Micro.h, Micro.cpp). An interpreter, no JIT (plugin hosts and iOS forbid
+it), the same C++ in wasm and native. A block is cut into chunks of at most **64 samples**; each instruction works on a
+whole chunk, so the interpreter's overhead is paid once a chunk, not once a sample. Its memory, fixed and made when the
+program loads (off the audio thread), never while it runs:
+
+| | | |
+|---|---|---|
+| B0..B15 | block registers, 64 doubles each | B0, B1: the input (left, right); at the end, the output |
+| K0..K63 | scalar registers (doubles), kept from chunk to chunk | K0..K7 the inputs, read-only: K0..K3 P1..P4 (the slot's four knobs, 0..1, as a send's: a float), K4 SR, K5 BPM, K6 1/SR, K7 POS (the song's position in sixteenths at the chunk's start) |
+| Q0..Q15 | biquads, two channels each | the engine's own (Fx.h `Biquad`) |
+| L0..L3 | delay lines of floats | 6.4 s in all at the engine's rate |
+
+The registers are doubles; an instruction's **F** flag rounds its result to a float, which is exactly float arithmetic
+(a double holds a float's sum or product before its one rounding), so a program can follow the C++ it stands for to the
+bit. Nothing fuses (`-ffp-contract=off`, as the engine) and the maths is the engine's (musl, Maths.h; `sin2pi` and
+`padeTanh` shared in FxMath.h), so wasm and native agree.
+
+**The instructions** (version 1; cycles a sample). Scalars run once a chunk, eight of them a cycle:
+
+| scalar | does |
+|---|---|
+| KSET d imm, KMOV d a | d = imm, d = a |
+| KADD KSUB KMUL KDIV KMIN KMAX d a b | d = a op b (KDIV by 0 is 0) |
+| KADDI KMULI d a imm | d = a + imm, a x imm |
+| KPOW d a b, KSIN d a, KFLOOR d a | a^b (0 for a < 0), sin(2 pi a), floor |
+| KIFNEG d a | d = a if d < 0 (a register's first value: -1 in `init`) |
+| KLEN d line | the line's length in samples (the seconds asked x SR, and 4) |
+| QLP QHP QAP q a imm | biquad q designed: low-, high-, all-pass at a Hz, Q imm (0.1..40) |
+
+| block | cycles | does, for each sample of the chunk |
+|---|---|---|
+| BSET d imm, BK d k, BMOV d a | 2 | d = imm, K k, a |
+| BADD BSUB BMUL BMIN BMAX d a b | 2 | d = a op b |
+| BADDK BMULK d a k, BADDI BMULI d a imm | 2 | d = a + K k, a x K k, a + imm, a x imm |
+| BCLIP d a imm, BABS d a | 2 | a clamped to +-imm, abs a |
+| BTANH d a | 8 | tanh (a Pade approximant, in floats) |
+| BSAT d a | 6 | the echoes' cubic: a clamped to +-1.5, a - a^3 x 4/27 (floats) |
+| BSIN d a | 12 | sin(2 pi a) (Bhaskara's, as the echoes' wow) |
+| BPHASE d k inc | 4 | K k += K inc, wrapped at 1; d = K k |
+| BGLIDE d k t imm | 4 | K k += (K t - K k) x imm; d = K k |
+| BNOISE d k | 4 | white noise -1..1, its generator's state in K k |
+| BLAG d a k imm | 4 | a through a one-pole: K k += (a - K k) x imm; d = K k (an envelope, a smoothing) |
+| BQ d a q imm | 10 | a through biquad q, channel imm (0 or 1) |
+| DTAP d a line | 10 | the line read a samples back (fractional, at least 1), as `DelayLine::tap` |
+| DWRITE line a | 2 | the line takes a (a NaN or an infinity taken as 0) |
+
+A tap reads the line as it stood when the chunk began, plus what this chunk has written before it only when the
+delay is longer than the chunk: a delay of 64 samples or more is exactly a sample-at-a-time line (the echoes' are
+thousands). The prices are about three times the ns a stereo sample each takes, interpreted, as `FX_COST` is three
+times the C++'s: the interpreter is honest about being slower.
+
+**A program** is data, in the song (`song.micro`, an array) and in a file:
+
+```
+{ "mc": 1, "name": "ECHO", "about": "...", "knobs": ["TIME", "FEEDBACK", "TONE", "WOW"],
+  "lines": [3.1, 3.1], "init": [0, 0, 0, 0, 0, 0, 0, 0, -1, ...],
+  "code": [ ["KLEN", 21, 0, 0], ["KADDI", 21, 21, 0, -8], ..., ["BADD", 8, 0, 8, 0, 1], ... ] }
+```
+
+`mc` is **the microcode's version** (`mc::VERSION`, 1 now). Each instruction is `[op, d, a, b, imm, f]` (`op` by name;
+`imm` and `f`, the float flag, may be left out). A USER insert names its program: `{ "type": "USER", "prog": 0, "p":
+[...], "mix": ... }`. A song without `micro` and without a USER insert reads, costs and plays exactly as before.
+
+**Safe by construction**, checked when it loads (`mc::verify`), and refused, its insert passing the track dry:
+- no jumps: a program is straight-line, at most 256 instructions; the only loops are inside the instructions, over a
+  chunk, so its time is bounded by its length;
+- every operand in range (a register, a biquad, a line it asked for), the inputs never written, every constant
+  finite, a Q in range, a channel 0 or 1; at most four lines and 6.4 s of them; a version newer than the engine's;
+- its price in cycles counted when it loads, as a voice's slots are, and refused over the DSP-88's capacity (1536);
+  in the song's budget (`dspLoad`, `insertCost`) a USER insert costs its program's price, so it is bypassed like any
+  insert that does not fit;
+- the engine owns the output: the USER insert takes a NaN or an infinity as silence and holds the level to +-4
+  (+12 dBFS), whatever the program does; a register or a biquad gone to NaN starts over at 0.
+
+**The first factory effect in it: ECHO** (`ui/micro/echo.json`). Its 53 instructions are the send's ECHO (Reverb.cpp
+`Echo`) step for step: the time from TIME, the glide to it, the wow and the two flutters, the tap, the tape's
+low-pass and the cubic in the loop, the feedback. It costs 139 cycles a sample against the C++'s 56: interpreted it
+takes 51 ns a stereo sample against 20 (x2.5). Each effect next is decided as this one was: ported and held to its C++,
+or kept in C++ where the microcode cannot match it.
+
+**The compiler, in the core** (`ui/os/core/micro.js`, `S88Micro`). DESIGN's patch is a graph: `{ name, knobs, nodes:
+[{ id, type, x, y, p }], wires: [{ from, out, to, in }] }` (a port by its name or its place). `S88Micro.compile(graph)`
+makes a program, or says in words why not; the engine never sees the graph. The nodes (`S88Micro.NODES`, each with
+its sockets, its params and a line about it): IN (the track, L and R) and OUT; KNOB (one of the insert's four, LO to
+HI, straight or exponential), NUMBER, BEATS (a length at the song's tempo), C+ and Cx (controls added, multiplied);
+GAIN, ADD, MULT, MIX; LOWPASS, HIGHPASS, ALLPASS (a biquad channel each: 32 in all); DELAY (its MAX is its memory, at
+most four); LFO, NOISE; DRIVE (tanh), SATURATE (the echo's cubic), CLIP, RECTIFY, FOLLOW (an envelope), SMOOTH. A socket
+is a signal (a block) or a control (a value a chunk); a control into a signal's socket is held across the chunk, a
+signal into a control's is refused. A socket with no cable takes its param.
+
+How it compiles: what does not reach OUT is left out; the nodes are put in order, each after what feeds it, a DELAY's
+output depending on nothing (it is read before it is written), so a loop is allowed only through a DELAY ("A LOOP
+WITHOUT A DELAY: OUT > GAIN > ADD > GAIN" otherwise); the DELAYs' writes come last. Each signal gets a block register
+of its own (B2..B15), given back after its last reader; B0 and B1 hold the track until the end, when OUT's two are moved
+into them (through a spare register when they cross). Controls and constants take K8 up. `S88Micro.verify` checks
+and prices as the engine does (its table of instructions held to the engine's by s88micro), and `listing` shows a
+program in the 1988 manner (`001  BMULK   B2, B0, K8`).
+
+**Locking the microcode is part of a release.** During development the instruction set may change; at a release it is
+frozen and versioned (`mc`), so a song plays the same forever: a program written for version 1 runs on version 1's
+instructions in every later engine.
+
+**Tests.** `tests/s88micro.cpp` (ctest s88micro): the microcode ECHO sample for sample with the C++ at four settings in
+blocks of 128, 37 and 256 (all 240,000 samples each); the verifier refusing an unknown instruction, every kind of
+operand out of range, a write to an input, a constant not finite, too much line memory, five lines, a newer version,
+257 instructions, and a program over budget (128 sines are 1536 cycles: allowed; refused at 1535); a deafening program
+and a NaN program through the USER insert, finite and within +-4; a USER insert's price in `dspLoad`.
+`tests/micro.test.mjs` (ctest s88microcompile): the compiler refusing no OUT, an unknown node, two cables into a
+socket, a loop without a delay, a signal into a control, a socket not there, five delays, 160 filters; IN to OUT no
+instructions; left and right crossed through a spare register; a node going nowhere left out; a feedback loop read,
+summed, then written; the core's price the engine's; and through the browser's engine, ACID JAM with compiled USER
+inserts on every track: IN to OUT bit for bit as without them, GAIN 0 silent, a LOWPASS at 100 Hz darker.
+`tests/wasm_vs_native.mjs`: ACID JAM with the microcode ECHO as a USER insert on every track, heard, and bit for bit
+in the browser's engine and the plugin's.

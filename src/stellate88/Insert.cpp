@@ -49,6 +49,8 @@ void InsertProc::prepare(double rate, bool withRing, bool lazyRing, bool lazyPac
     else pks.reset();
     if (host) host->prepare(sr);
     if (FxSlotProc* sp = spare.load()) sp->prepare(sr);
+    if (mcm) mcm->prepare(sr);
+    if (mc::Machine* m = mcNew.load()) m->prepare(sr);
     reset();
 }
 
@@ -68,6 +70,17 @@ void InsertProc::provisionPack(int t) {
     q->prepare(sr, ring);
     q->reset();
     delete packStore.exchange(q, std::memory_order_acq_rel);
+}
+
+void InsertProc::provisionMicro(const InsertSlot& s, const Song& song) {
+    if (s.type != INS_USER || s.prog < 0 || s.prog >= int(song.micro.size())) return;
+    const mc::Prog& p = song.micro[size_t(s.prog)];
+    if (!p.ok || p.hash == mcHash) return;
+    mcHash = p.hash;
+    delete mcOld.exchange(nullptr, std::memory_order_acq_rel); // (the one the audio thread let go of)
+    auto* m = new mc::Machine();
+    m->load(p, sr);
+    delete mcNew.exchange(m, std::memory_order_acq_rel); // (one made before and not yet taken up: never seen, freed)
 }
 
 void InsertProc::provision(int t) {
@@ -103,6 +116,7 @@ void InsertProc::reset() {
     lastBeats = -1;
     if (pks) pks->reset();
     if (host) host->reset();
+    if (mcm) mcm->reset();
 }
 
 void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed, const FxCtx* ctx, const float* key) {
@@ -451,6 +465,7 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
 void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, const FxCtx& c, float target, float wk) {
     const float* p = s.p;
     switch (type) {
+    case INS_USER: user(s, L, R, n, clk, target, wk); return;
     case INS_WAH: case INS_TREMOLO: case INS_EXCITER: case INS_FORMANT: case INS_DEESSER: case INS_RINGMOD: case INS_TAPE: case INS_LOFI: case INS_VINYL:
         if (pks) pks->pk.process(type, p, L, R, n, c, target, wet);
         return;
@@ -502,6 +517,33 @@ void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Cloc
             wet += (target - wet) * wk;
             xl[j] += (yl[j] * g - xl[j]) * wet;
             xr[j] += (yr[j] * g - xr[j]) * wet;
+        }
+    }
+}
+
+// USER (section 49): the song's program on the track, in pieces of 256, against the track by MIX. The engine owns the
+// output: a NaN or an infinity is silence, and the level is held to +-4 (+12 dBFS), whatever the program does.
+void InsertProc::user(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, float target, float wk) {
+    if (mc::Machine* m = mcNew.load(std::memory_order_acquire)) { // (a new program: taken up when the old one can be handed back)
+        if (mcOld.load(std::memory_order_acquire) == nullptr && mcNew.compare_exchange_strong(m, nullptr, std::memory_order_acq_rel)) {
+            m->reset();
+            mcOld.store(mcm.release(), std::memory_order_release);
+            mcm.reset(m);
+        }
+    }
+    if (!mcm || !mcm->ready()) return; // (none yet: dry)
+    for (int i0 = 0; i0 < n; i0 += 256) {
+        const int m = std::min(256, n - i0);
+        float* xl = L + i0;
+        float* xr = R + i0;
+        float* yl = tw[0];
+        float* yr = tw[1];
+        mcm->run(xl, xr, yl, yr, m, s.p, clk.bpm, clk.pos16 + clk.inc16 * i0, clk.inc16);
+        for (int j = 0; j < m; ++j) {
+            const float a = std::isfinite(yl[j]) ? clampf(yl[j], -4, 4) : 0.f, b = std::isfinite(yr[j]) ? clampf(yr[j], -4, 4) : 0.f;
+            wet += (target - wet) * wk;
+            xl[j] += (a - xl[j]) * wet;
+            xr[j] += (b - xr[j]) * wet;
         }
     }
 }

@@ -1,0 +1,109 @@
+// The microcode's compiler in the core (docs/STELLATE88.md section 49; ui/os/core/micro.js, S88Micro.compile): a graph
+// of nodes (DESIGN's patch) to a program the engine runs. What it refuses and why, what it leaves out, the order it
+// keeps (a delay read before it is written), its price as the engine's; and, through the browser's engine
+// (ui/s88engine.wasm), a song with compiled USER inserts: IN to OUT plays the song bit for bit as without it, a GAIN of
+// 0 silences the tracks, a filter and a delay are heard.
+//   node tests/micro.test.mjs
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), ui = f => join(root, 'ui', f);
+let failures = 0;
+const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) ++failures; };
+const ctx = { console, Math, Number, Object, Array, Map, Set, String, Error, JSON };
+ctx.window = ctx;
+vm.createContext(ctx);
+vm.runInContext(readFileSync(ui('os/core/micro.js'), 'utf8'), ctx);
+const MC = ctx.S88Micro;
+
+// a graph from a short form: nodes { id: [type, params] }, wires [[from, out, to, in]]
+const G = (nodes, wires) => ({ nodes: Object.entries(nodes).map(([id, [type, p]]) => ({ id, type, p: p || {} })), wires: wires.map(([from, out, to, inp]) => ({ from, out, to, in: inp })) });
+const thru = () => G({ i: ['IN'], o: ['OUT'] }, [['i', 'L', 'o', 'L'], ['i', 'R', 'o', 'R']]);
+
+// ---- refused, and why
+const refused = (g, why, what) => { const r = MC.compile(g); check(!r.ok && why.test(r.error), what + ' (' + r.error + ')'); };
+refused(G({ i: ['IN'] }, []), /NO OUT/, 'refused: no OUT');
+refused(G({ i: ['IN'], o: ['OUT'], x: ['WOBBLE'] }, []), /NO KNOWN TYPE/, 'refused: a node of no known type');
+refused(G({ i: ['IN'], o: ['OUT'], a: ['GAIN'], b: ['GAIN'] }, [['i', 'L', 'a', 'in'], ['a', 0, 'b', 'in'], ['b', 0, 'a', 'in'], ['b', 0, 'o', 'L']]), /TWO CABLES/, 'refused: two cables into one socket');
+refused(G({ i: ['IN'], o: ['OUT'], a: ['ADD'], b: ['GAIN'] }, [['i', 'L', 'a', 'a'], ['a', 0, 'b', 'in'], ['b', 0, 'a', 'b'], ['b', 0, 'o', 'L']]), /LOOP WITHOUT A DELAY/, 'refused: a loop without a delay');
+refused(G({ i: ['IN'], o: ['OUT'], g: ['GAIN'] }, [['i', 'L', 'g', 'amt'], ['g', 0, 'o', 'L']]), /TAKES A CONTROL/, 'refused: a signal into a control');
+refused(G({ i: ['IN'], o: ['OUT'], g: ['GAIN'] }, [['i', 'L', 'g', 'gain'], ['g', 0, 'o', 'L']]), /SOCKET THAT IS NOT THERE/, 'refused: a socket that is not there');
+{
+  const nodes = { i: ['IN'], o: ['OUT'] }, wires = [];
+  let last = ['i', 'L'];
+  for (let k = 0; k < 5; ++k) { nodes['d' + k] = ['DELAY', { max: 0.5 }]; wires.push([last[0], last[1], 'd' + k, 'in']); last = ['d' + k, 0]; }
+  wires.push([last[0], last[1], 'o', 'L']);
+  refused(G(nodes, wires), /FOUR DELAYS/, 'refused: five delays');
+  const many = { i: ['IN'], o: ['OUT'] }, w2 = [];
+  last = ['i', 'L'];
+  for (let k = 0; k < 160; ++k) { many['f' + k] = ['LOWPASS']; w2.push([last[0], last[1], 'f' + k, 'in']); last = ['f' + k, 0]; }
+  w2.push([last[0], last[1], 'o', 'L']);
+  refused(G(many, w2), /AT MOST|OVER BUDGET|TOO LONG/, 'refused: 160 filters');
+}
+
+// ---- what it makes
+{
+  const r = MC.compile(thru());
+  check(r.ok && r.prog.code.length === 0 && r.cost === 0, 'IN to OUT: no instructions, no cost');
+  const sw = MC.compile(G({ i: ['IN'], o: ['OUT'] }, [['i', 'L', 'o', 'R'], ['i', 'R', 'o', 'L']]));
+  check(sw.ok && sw.prog.code.length === 3, 'left and right crossed: through a spare register (' + MC.listing(sw.prog).join(' / ') + ')');
+  const dead = MC.compile(G({ i: ['IN'], o: ['OUT'], n: ['NOISE'], f: ['LOWPASS'] }, [['i', 'L', 'o', 'L'], ['i', 'R', 'o', 'R'], ['n', 0, 'f', 'in']]));
+  check(dead.ok && dead.prog.code.length === 0, 'a NOISE into a LOWPASS that goes nowhere: left out');
+  const fb = MC.compile(G({ i: ['IN'], o: ['OUT'], d: ['DELAY', { secs: 0.3, max: 1 }], g: ['GAIN', { amt: 0.6 }], a: ['ADD'] },
+    [['i', 'L', 'a', 'a'], ['g', 0, 'a', 'b'], ['a', 0, 'd', 'in'], ['d', 0, 'g', 'in'], ['a', 0, 'o', 'L'], ['a', 0, 'o', 'R']]));
+  const names = fb.ok ? fb.prog.code.map(c => c[0]) : [];
+  check(fb.ok && names.indexOf('DTAP') < names.indexOf('DWRITE') && names.lastIndexOf('DWRITE') > names.indexOf('BADD'), 'a feedback loop through a DELAY: read, then the sum, then written (' + names.join(' ') + ')');
+  check(fb.ok && fb.prog.lines.length === 1 && fb.prog.lines[0] === 1, 'its line as long as its MAX');
+  const v = MC.verify(fb.prog);
+  check(v.ok && v.cost === fb.cost && v.cost > 0, 'the core prices it as the engine would: ' + v.cost + ' cycles');
+  const echo = JSON.parse(readFileSync(ui('micro/echo.json'), 'utf8'));
+  check(MC.verify(echo).ok && MC.verify(echo).cost === 139, 'the factory ECHO, verified in the core at the engine\'s price (139)');
+  check(!MC.verify(Object.assign({}, echo, { mc: 2 })).ok && !MC.verify(Object.assign({}, echo, { code: [['KSET', 2, 0, 0, 1]] })).ok, 'and refused as the engine refuses: a newer version, a write to an input');
+}
+
+// ---- through the engine: a song with compiled USER inserts
+const require = createRequire(import.meta.url);
+const S88Engine = require(ui('s88engine.js'));
+const sr = 48000, block = 128, secs = 2.5;
+async function render(song) {
+  const m = await S88Engine({ wasmBinary: readFileSync(ui('s88engine.wasm')), print() {}, printErr() {} });
+  const str = s => { const n = m.lengthBytesUTF8(s) + 1, p = m._malloc(n); m.stringToUTF8(s, p, n); return p; };
+  const load = (f, file) => { const j = str(readFileSync(ui(file + '.json'), 'utf8')), b = readFileSync(ui(file + '.wav')), p = m._malloc(b.length); m.HEAPU8.set(b, p); f(j, p, b.length); m._free(j); m._free(p); };
+  m._s88_init(sr, block);
+  load(m._s88_load_library, 'samples');
+  load(m._s88_load_tables, 'tables');
+  const call = (cmd, ...args) => { const a = str(cmd), b = str(JSON.stringify(args)); m._s88_call(a, b); m._free(a); m._free(b); };
+  call('setSong', JSON.stringify(song));
+  call('transport', { mode: 'PATTERN' });
+  call('play');
+  const out = new Float32Array(secs * sr * 2);
+  for (let done = 0, k = 0; done < secs * sr; done += block) {
+    m._s88_process(block);
+    const L = m.HEAPF32.subarray(m._s88_out_left() >> 2, (m._s88_out_left() >> 2) + block), R = m.HEAPF32.subarray(m._s88_out_right() >> 2, (m._s88_out_right() >> 2) + block);
+    for (let i = 0; i < block; ++i) { out[k++] = L[i]; out[k++] = R[i]; }
+  }
+  return out;
+}
+const base = JSON.parse(readFileSync(ui('songs/acid-jam.json'), 'utf8'));
+const withUser = (graph, p = [50, 50, 50, 50]) => {
+  const s = JSON.parse(JSON.stringify(base)), c = MC.compile(graph);
+  if (!c.ok) throw new Error(c.error);
+  s.micro = [c.prog];
+  s.tracks.forEach(t => { t.inserts = [...(t.inserts || []), { on: 1, type: 'USER', prog: 0, p, mix: 100 }].slice(-3); });
+  return s;
+};
+const rms = (x, from) => { let e = 0; for (let i = from * 2; i < x.length; ++i) e += x[i] * x[i]; return Math.sqrt(e / (x.length - from * 2)); };
+const plain = await render(base);
+const same = await render(withUser(thru()));
+check(plain.every((x, i) => x === same[i]) && rms(plain, 0) > 0.01, 'IN to OUT on every track: ACID JAM bit for bit as without it');
+const silent = await render(withUser(G({ i: ['IN'], o: ['OUT'], g: ['GAIN', { amt: 0 }], h: ['GAIN', { amt: 0 }] }, [['i', 'L', 'g', 'in'], ['i', 'R', 'h', 'in'], ['g', 0, 'o', 'L'], ['h', 0, 'o', 'R']])));
+const db = x => (20 * Math.log10(x + 1e-12)).toFixed(1);
+check(rms(silent, sr / 2) < rms(plain, sr / 2) * 0.01, 'a GAIN of 0 on every track: silence (' + db(rms(silent, sr / 2)) + ' dB against ' + db(rms(plain, sr / 2)) + ')');
+const dark = await render(withUser(G({ i: ['IN'], o: ['OUT'], k: ['KNOB', { knob: 0, lo: 100, hi: 10000, curve: 1 }], l: ['LOWPASS'], r: ['LOWPASS'] },
+  [['k', 0, 'l', 'hz'], ['k', 0, 'r', 'hz'], ['i', 'L', 'l', 'in'], ['i', 'R', 'r', 'in'], ['l', 0, 'o', 'L'], ['r', 0, 'o', 'R']]), [0, 50, 50, 50]));
+let d = 0; for (let i = 0; i < plain.length; ++i) d = Math.max(d, Math.abs(plain[i] - dark[i]));
+check(d > 0.05 && rms(dark, sr / 2) < rms(plain, sr / 2), 'a LOWPASS at 100 Hz (KNOB 1 at 0): darker and quieter (' + db(rms(dark, sr / 2)) + ' dB)');
+process.exit(failures ? 1 : 0);

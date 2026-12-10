@@ -71,7 +71,8 @@ const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "
                                               "RING MOD", "DIMENSION", "TAPE", "RESONATOR", "LO-FI", "VINYL",
                                               "HALL", "PLATE", "ROOM", "GATED", "SHIMMER", "REVERSE", "ECHO", "PING-PONG", "TAPE ECHO",
                                               "ENSEMBLE", "FLANGER", "PHASER",
-                                              "PING-PONG II", "MAIL ECHO", "WIDER", "SPONSOR DUCK", "LAUGH TRACK", "VHS", "AUTO-TALENT", "SHOEBOX" };
+                                              "PING-PONG II", "MAIL ECHO", "WIDER", "SPONSOR DUCK", "LAUGH TRACK", "VHS", "AUTO-TALENT", "SHOEBOX",
+                                              "USER" };
 int insertSendFx(int t) {
     switch (t) {
     case INS_HALL: return FX_HALL; case INS_PLATE: return FX_PLATE; case INS_ROOM: return FX_ROOM; case INS_GATED: return FX_GATED;
@@ -155,6 +156,7 @@ const int INS_COST[INS_COUNT] = {
     60,  // VHS: a moving tap on the ring, a low-pass, the ticks and the dropouts
     100, // AUTO-TALENT: the HARMONIZER's shifter
     204, // SHOEBOX: the HALL and the swell
+    0,   // USER (section 49): its program's own cost (insertCost)
 };
 const double ECHO_SYNC_BEATS[numEchoSync] = { 0.25, 1.0 / 3, 0.5, 0.75, 2.0 / 3, 1, 1.5, 2, 4 };
 const double RATE_SYNC_BEATS[numRateSync] = { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125 };
@@ -272,6 +274,7 @@ void insertSlotFrom(const Json& ins, InsertSlot& is) {
     is.key = std::clamp(inum(ins, "key", -1), -1, numTracks - 1);
     is.keyPad = std::clamp(inum(ins, "keyPad", -1), -1, 7);
     is.keyHp = clampf(num(ins, "keyHp", 0), 0, 127);
+    is.prog = std::clamp(inum(ins, "prog", -1), -1, 255);
 }
 // a strip EQ (14.1): missing, flat
 void eqFrom(const Json& e, EqSettings& q) {
@@ -1013,6 +1016,11 @@ double fxReturnPower(const Song& s, const float* sends, bool onlyReverbs) {
     return fx;
 }
 
+int insertCost(const Song& s, const InsertSlot& is) {
+    if (is.type == INS_USER) return is.prog >= 0 && is.prog < int(s.micro.size()) && s.micro[size_t(is.prog)].ok ? s.micro[size_t(is.prog)].cost : 0;
+    return INS_COST[std::clamp(is.type, 0, INS_COUNT - 1)];
+}
+
 int dspLoad(const Song& s, bool (*fits)[maxInserts], int* bypassed) {
     int load = 0, off = 0;
     for (int k = 0; k < numFx; ++k) load += FX_COST[std::clamp(s.fx[size_t(k)].type, 0, FX_COUNT - 1)];
@@ -1020,7 +1028,7 @@ int dspLoad(const Song& s, bool (*fits)[maxInserts], int* bypassed) {
         for (int k = 0; k < maxInserts; ++k) {
             const Track& tr = s.tracks[size_t(t)];
             const bool on = t < s.nTracks && k < tr.nInserts && tr.inserts[size_t(k)].on && tr.inserts[size_t(k)].type != INS_OFF;
-            const int c = on ? INS_COST[std::clamp(tr.inserts[size_t(k)].type, 0, INS_COUNT - 1)] : 0;
+            const int c = on ? insertCost(s, tr.inserts[size_t(k)]) : 0;
             const bool ok = load + c <= dspCapacity;
             if (on && !ok) ++off;
             if (ok) load += c;
@@ -1125,6 +1133,7 @@ Song songFromJson(const Json& j0) {
     if (!current) migrated = foldTracks(migrateSong(j0));
     const Json& j = current ? j0 : migrated;
     s.name = j["name"].str("SONG");
+    if (j["micro"].isArray()) for (const Json& m : j["micro"].items()) { if (s.micro.size() < 256) s.micro.push_back(mc::fromJson(m)); }
     s.bpm = std::clamp(j["bpm"].num(120), 20.0, 300.0);
     s.swing = std::clamp(j["swing"].num(50), 0.0, 100.0);
     s.swingDiv = j["swingDiv"].integer(16) == 8 ? 8 : 16;

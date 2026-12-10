@@ -92,16 +92,18 @@ void Engine::setSnapshot(std::unique_ptr<Snapshot> s) {
             inserts[t][k].provision(s->song.tracks[size_t(t)].inserts[size_t(k)].type);
             inserts[t][k].provisionRing(s->song.tracks[size_t(t)].inserts[size_t(k)].type); // (a CHOPPER's, TAPE's or VINYL's ring)
             inserts[t][k].provisionPack(s->song.tracks[size_t(t)].inserts[size_t(k)].type); // (the effects pack's programs)
+            inserts[t][k].provisionMicro(s->song.tracks[size_t(t)].inserts[size_t(k)], s->song); // (a USER insert's program)
         }
     if (s) for (int g = 0; g < std::min(numGroups, s->song.nGroups); ++g)
         for (int k = 0; k < std::min(maxInserts, s->song.groups[size_t(g)].nInserts); ++k) {
             groupIns[g][k].provisionRing(s->song.groups[size_t(g)].inserts[size_t(k)].type);
             groupIns[g][k].provisionPack(s->song.groups[size_t(g)].inserts[size_t(k)].type);
+            groupIns[g][k].provisionMicro(s->song.groups[size_t(g)].inserts[size_t(k)], s->song);
         }
     // a DRUMS track's pads' inserts: every kit it may play (its own and its programs')
     if (s) for (int t = 0; t < std::min(numTracks, s->song.nTracks); ++t) {
         const auto& tr = s->song.tracks[size_t(t)];
-        auto padsOf = [&](const std::vector<Patch>& kit) { for (int p = 0; p < std::min(8, int(kit.size())); ++p) padIns[t][p].provisionPack(kit[size_t(p)].strip.insert.type); };
+        auto padsOf = [&](const std::vector<Patch>& kit) { for (int p = 0; p < std::min(8, int(kit.size())); ++p) { padIns[t][p].provisionPack(kit[size_t(p)].strip.insert.type); padIns[t][p].provisionMicro(kit[size_t(p)].strip.insert, s->song); } };
         padsOf(tr.kit);
         for (const auto& pr : tr.progs) padsOf(pr.kit);
     }
