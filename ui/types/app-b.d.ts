@@ -361,3 +361,16 @@ interface S88AppApi {
   /** the design's program, listed a step a line */
   designListing(s: Song): string[];
 }
+interface S88AppApi {
+  // (design-genre.js: GENRE DESIGN)
+  /** the genres GENRE DESIGN can open, yours first, those the search finds */
+  designGenreList(): { name: string; own: boolean }[];
+  /** your genres read again and handed to the band */
+  designGenreSync(): Promise<unknown>;
+  DESIGN_GENRE: {
+    LANES: string; LANE_NAMES: string[]; THEMES: string[]; ROWS: string[]; KEYS: string[]; DEGREES: string[]; SECTIONS: string[];
+    CHOICES: { f: string; label: string; list: string[]; names?: string[]; tip: string }[];
+    NUMS: Record<string, { label: string; min: number; max: number; tip: string }>;
+    stepsOf(g: Partial<BandGenre> | null | undefined): number; soundsOf(m: number): string[]; isOwn(name: string): boolean;
+  };
+}

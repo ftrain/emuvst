@@ -80,7 +80,13 @@ const coin = (r, pct) => r() * 100 < pct;
 
 // ======================================================================= the genres and the presets
 let GENRES = /** @type {BandGenre[]} */ ([]), BY = /** @type {Map<string, BandGenre>} */ (new Map());
-B.setGenres = doc => { DEPTH = null; GENRES = (doc && /** @type {{ genres?: BandGenre[] }} */ (doc).genres) || /** @type {BandGenre[] | null | undefined} */ (doc) || []; BY = new Map(GENRES.map(g => [g.name, g])); return GENRES.length; };
+// the factory's genres (ui/genres.json), then yours (GENRE DESIGN's, kept as presets): one list, a factory name never
+// taken by one of yours
+let FACTORY = /** @type {BandGenre[]} */ ([]), OWN = /** @type {BandGenre[]} */ ([]);
+const mergeGenres = () => { DEPTH = null; const names = new Set(FACTORY.map(g => g.name)); GENRES = FACTORY.concat(OWN.filter(g => g && g.name && !names.has(g.name))); BY = new Map(GENRES.map(g => [g.name, g])); return GENRES.length; };
+B.setGenres = doc => { FACTORY = (doc && /** @type {{ genres?: BandGenre[] }} */ (doc).genres) || /** @type {BandGenre[] | null | undefined} */ (doc) || []; return mergeGenres(); };
+B.setOwnGenres = list => { OWN = (list || []).map(g => Object.assign({}, g, { own: 1 })); mergeGenres(); return OWN.length; };
+B.isFactoryGenre = name => FACTORY.some(g => g.name === name);
 B.genres = () => GENRES.map(g => ({ name: g.name, family: g.family, tag: B.tagOf(g), bpm: g.bpm, x: g.x, y: g.y, year: g.year, place: g.place }));   // (year: negative is BC)
 B.genre = name => BY.has(/** @type {string} */ (name)) ? deepen(clone(/** @type {BandGenre} */ (BY.get(/** @type {string} */ (name))))) : null;   // (with what the arranger derives for it: section 28)
 B.stellateGenre = name => BY.has(name) ? clone(/** @type {BandGenre} */ (BY.get(name))) : null;   // (as Stellate made it)

@@ -54,6 +54,8 @@ interface BandGenre {
   /** bass, third chair, lead: one bar each */
   themes: string[];
   glue: number; trim: number[]; tone: number[]; colour: BandColour[];
+  /** 1: yours, made on GENRE DESIGN */
+  own?: number;
   x: number; y: number; placed: string; order: number; parent: unknown; kin: string[]; year: number; place?: string; yearSource: string;
   // laid over by B.genre (deriveOne)
   styleTag?: string; form?: string; feel?: BandFeel; blues?: number; majorTonic?: number; scale?: string;
@@ -316,6 +318,9 @@ interface BandApi {
   MODES: Record<BandModeName, number[]>; SCALE_NAME: Record<BandModeName, string>;
   // the genres and the presets
   setGenres(doc: { genres?: BandGenre[] } | BandGenre[] | null | undefined): number;
+  /** your own genres (GENRE DESIGN's) after the factory's; one with a factory genre's name is left out */
+  setOwnGenres(list: BandGenre[] | null | undefined): number;
+  isFactoryGenre(name: string): boolean;
   genres(): { name: string; family: string; tag: string; bpm: number; x: number; y: number; year: number; place?: string }[];
   genre(name: string | null | undefined): BandGenre | null;
   stellateGenre(name: string): BandGenre | null;

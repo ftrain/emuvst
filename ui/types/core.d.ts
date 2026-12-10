@@ -279,7 +279,9 @@ interface UiState {
     members: number[]; length: string; lyric: string;
   };
   files: { tab: number; kind: string; cat: string; sel: number; songs: SongEntry[] | null; loading: boolean };
-  design: { tool: number; prog: number; sel: string; wire: { from: string; out: number } | null; view: number };
+  design: { tool: number; prog: number; sel: string; wire: { from: string; out: number } | null; view: number;
+    /** GENRE DESIGN's: the genre being designed, changed since saved, the search, the genre it was opened from */
+    g: BandGenre | null; gdirty: number; gq: string; gsel: string };
   ui: UiToolkitState;
   /** notes held: on the screen's keyboard (by key id) and from the computer's keys */
   keys: { held: Record<string, number>; typed: Record<string, number> };

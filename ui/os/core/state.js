@@ -24,7 +24,7 @@ const SHAPE = {
   band: { genre: null, seed: 1, amount: 50, said: '', sort: 'FAMILY', desc: 0, q: '', reveal: null, members: [1, 1, 1, 1], length: 'FULL', lyric: '' }, // amount: MIX IN's; said: what the last change did; members, length, lyric: NEW SONG's (28)
   files: { tab: 0, kind: 'patches', cat: 'ALL', sel: -1, songs: null, loading: false },
   // DESIGN (section 49): the tool on the left, the program (song.micro) being designed, the node selected, a cable being drawn
-  design: { tool: 2, prog: 0, sel: '', wire: null, view: 0 },
+  design: { tool: 2, prog: 0, sel: '', wire: null, view: 0, g: null, gdirty: 0, gq: '', gsel: '' }, // g: GENRE DESIGN's genre being designed
   // the toolkit's: the open menu, the dialog, the field being typed in, the drag, what the pointer is over
   ui: { menu: null, dialog: null, edit: null, drag: null, hover: null, tipHide: false },
   keys: { held: {}, typed: {} }, // notes held: on the screen's keyboard (by key id) and from the computer's keys

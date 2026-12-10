@@ -1105,6 +1105,18 @@ fields sit on top of them and don't move when the voice changes, apart from LENG
    - *Step 8, THE BLOCKS*: the audio building blocks as a toolkit of their own: each node kind with its page in the
      manual and a sound to hear, and blocks you make, a group of nodes saved as one (its own inputs, outputs and
      knobs) and used in any design; then VOICE DESIGN and the USER oscillator built from them.
+   - *Stopped here (2026-12-10, Paul: "Stop and push everything to the repo so we can do it later")*, after Paul's
+     "Build out the design section! Nothing is done and I can't load existing things!" (each tool to open what the
+     machine has: the factory's effects, the 516 genres, the mangles, the wipe ROM's families, the voices; and the five
+     unready tools made real). Begun on GENRE DESIGN, not yet on the screen: the band keeps your genres after the
+     factory's (`setOwnGenres`, `isFactoryGenre` in ui/stellate.js); the core's commands, written and parked unloaded
+     in docs/wip/design-genre.js (open any genre or yours, drum lanes, themes on a degree grid, chord cycles, the
+     choices and sounds, HEAR IT, SAVE, DELETE; yours kept as 'genres' presets); `U.design` has `g`, `gdirty`, `gq`,
+     `gsel`. Next: move it into ui/os/app (after genres.js in packages.json), draw it (hires/pages/v-design-genre.js:
+     the genre list, the drum grid, the three theme grids, the chords, the settings), its manual chapter and LO-RES
+     exclusions, GENRE DESIGN ready; then MUSIC EFFECT DESIGN opening the machine's own effects (step 4's ports, or a
+     native block for those not yet ported), then MANGLER, WIPE, VOICE and VIDEO EFFECT DESIGN, each opening the
+     machine's own first.
 
 ## Found on the way (2026-12-09)
 
