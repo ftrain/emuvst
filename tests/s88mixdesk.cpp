@@ -303,39 +303,17 @@ int main() {
         check(paramFromJson(j, P_GROUP + GP_SENDB) == 33 && !j["groups"][size_t(1)].isObject() && paramFromJson(j, P_MEQ + EP_MID) == 70, "and into the song's JSON");
         check(destIndex("INSERT 3 KEY HP") > destIndex("PORTAMENTO") && destIndex("PAD 8 SEND C") == int(dests().size()) - 1, "the new destinations appended (the indexes before hold)");
     }
-    // ---------------------------------------------------------------- SMART MIX hears the desk, never rendering
+    // ---------------------------------------------------------------- SMART MIX reads the desk by rule (it never renders)
     {
-        Studio st;
-        st.prepare(SR, BLOCK);
-        auto est = [&](const std::string& j) { return smart::estimate(songFromJson(Json::parse(j)), st.bank()); };
-        auto heard = [&](const std::string& j, int t) { const Out o = render(j, 4); return db(rms(o.t[size_t(t)], size_t(SR), size_t(4 * SR))); };
-        // the bass ducked by the kick: its loudness, estimated and heard, both come down by about as much
-        const std::string comp = "{\"type\":\"COMPRESSOR\",\"p\":[30,80,10,40],\"mix\":100";
-        const std::string own = song({ drumTrack(), sineTrack("BASS", 33) }), keyed = song({ drumTrack(), sineTrack("BASS", 33, ",\"inserts\":[" + comp + ",\"key\":0,\"keyPad\":0}]") });
-        const double de = est(keyed).tracks[1].meanDb - est(own).tracks[1].meanDb, dh = heard(keyed, 1) - heard(own, 1);
-        std::printf("     the bass ducked by the kick: estimated %.1f dB, heard %.1f dB\n", de, dh);
-        check(de < -1 && std::fabs(de - dh) < 3, "SMART MIX: a keyed COMPRESSOR's ducking, within 3 dB of what is heard");
-        // through a GROUP at level 40: about 6 dB down; a GROUP muted: nothing
+        auto est = [&](const std::string& j) { return smart::analyze(songFromJson(Json::parse(j))); };
+        // through a GROUP at level 40: 6 dB under one at 80; a GROUP muted: nothing
         const std::string g40 = song({ drumTrack(), sineTrack("PAD", 69, ",\"out\":1") }, ",\"groups\":[{\"name\":\"G\",\"level\":40}]");
         const std::string gm = song({ drumTrack(), sineTrack("PAD", 69, ",\"out\":1") }, ",\"groups\":[{\"name\":\"G\",\"level\":80,\"mute\":1}]");
         const std::string g80 = song({ drumTrack(), sineTrack("PAD", 69, ",\"out\":1") }, ",\"groups\":[{\"name\":\"G\",\"level\":80}]");
-        const double dg = est(g40).tracks[1].activeDb - est(g80).tracks[1].activeDb;
-        check(std::fabs(dg - 20 * std::log10(0.5)) < 0.2 && !est(gm).tracks[1].sounds, "SMART MIX: a GROUP's level and mute (" + std::to_string(dg) + " dB)");
-        // a GROUP's COMPRESSOR on what its tracks sum to
-        // (heard at the master: a track's own output is before its GROUP; the master's glue and limiter off)
-        const std::string bare = ",\"mix\":{\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0}";
-        const std::string gc = song({ sineTrack("PAD", 69, ",\"out\":1") }, ",\"groups\":[{\"name\":\"G\",\"level\":80,\"inserts\":[{\"type\":\"COMPRESSOR\",\"p\":[30,80,10,40],\"mix\":100}]}]" + bare);
-        const std::string gn = song({ sineTrack("PAD", 69, ",\"out\":1") }, ",\"groups\":[{\"name\":\"G\",\"level\":80}]" + bare);
-        auto master = [&](const std::string& j) { const Out o = render(j, 4); return db(rms(o.L, size_t(SR), size_t(4 * SR))); };
-        const double dc = est(gc).tracks[0].activeDb - est(gn).tracks[0].activeDb, hc = master(gc) - master(gn);
-        std::printf("     a GROUP's COMPRESSOR on the pad: estimated %+.1f dB, heard %+.1f dB\n", dc, hc);
-        check(std::fabs(dc) > 0.5 && std::fabs(dc - hc) < 4, "SMART MIX: a GROUP's COMPRESSOR, within 4 dB of what is heard");
-        // a pad's strip: the kick at half its level, the kit's estimate as heard
-        const std::string half = song({ drumTrack("", { "{\"level\":50}" }) }), full = song({ drumTrack() });
-        const double dp = est(half).tracks[0].meanDb - est(full).tracks[0].meanDb, hp = heard(half, 0) - heard(full, 0);
-        std::printf("     the kick's pad strip at 50: the kit estimated %.1f dB, heard %.1f dB\n", dp, hp);
-        check(dp < -0.5 && std::fabs(dp - hp) < 2, "SMART MIX: a pad strip's level, within 2 dB of what is heard");
-        check(est(own).tracks[1].meanDb == est(song({ drumTrack(), sineTrack("BASS", 33) })).tracks[1].meanDb, "SMART MIX: a song without the desk as before");
+        const double dg = est(g40).tracks[1].ruleDb - est(g80).tracks[1].ruleDb;
+        check(std::fabs(dg - 20 * std::log10(0.5)) < 0.01 && est(gm).tracks[1].ruleDb < -90, "SMART MIX: a GROUP's level and mute (" + std::to_string(dg) + " dB)");
+        const std::string own = song({ drumTrack(), sineTrack("BASS", 33) });
+        check(est(own).tracks[1].ruleDb == est(song({ drumTrack(), sineTrack("BASS", 33) })).tracks[1].ruleDb, "SMART MIX: a song without the desk as before");
     }
     std::printf(failures ? "\n%d FAILED\n" : "\nall ok\n", failures);
     return failures ? 1 : 0;

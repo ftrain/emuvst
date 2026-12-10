@@ -306,8 +306,9 @@ Things already known to look at:
 - *Review change 2 ("measure instead of fit") is superseded: Paul, 2026-12-09, "SMART MIX, the old way, smarter",
   and 2026-12-10: "Smart mix is not supposed to use audio. It's supposed to calculate based on note ranges otherwise
   it gets into a combinatorial disaster." SMART MIX is the model: notes, ranges and the factory sounds' known levels
-  (SmartMixPresets.h stays: it is that table). A spectrum measured from a rendered note was added and reverted the
-  same day (3e3c30b). The meter (SmartMeter.h) is unused by the screen; whether it leaves the engine is Paul's call.*
+  A spectrum measured from a rendered note was added and reverted the same day (3e3c30b). Then SMART MIX rebuilt on
+  the notes and the roles alone (Paul: "Yes"; spec 17): the meter, the model of each sound, the fitted tables and the
+  calibration tool are gone.*
 
 ## 8. Many frontends on one engine; languages; right to left (parked, Paul 2026-12-09)
 
@@ -956,6 +957,16 @@ Paul: "Maybe smart mix needs to go back how it was. I think I preferred that." "
   1.5, a ramp to 2, then to 1.0 of its place as before; SmartMix.h deadBandMove, the leveller's too), so a second run
   never moves a track a hair past the edge by half a dB. The band's four songs: 12 of 16 within 1.5, 15 within 2, the
   worst BOSSA's FLUTE 2.1 (long held notes reckoned under; the flute across the corpus +0.1).*
+
+- *Made (2026-12-10): **rebuilt on note ranges and instrument function** (Paul: "You're not supposed to measure.
+  You're supposed to analyze note ranges and instrument function and mix based on that"). Spec 17. Every factory sound
+  is levelled alike, so a part's level is reckoned by rule (its fader, velocities, notes at once, register under C2);
+  the EQ from the parts' ranges (cut under the lowest note, the kick or the bass under 60 Hz by how low the bass goes,
+  a pad crossing the lead's notes dipped where the lead carries, the build-up where three parts crowd 125-500 Hz); the
+  compressor from the velocities' spread. Gone: the model of each sound, the meter, the excerpt, SmartMixFit.h,
+  SmartMixPresets.h, SmartEqFit.h, s88smartcal and its corpus, the samples' measured loudness and spectrum (about 3,000
+  lines). Every demo song: its parts at their places after one run, a second run moving nothing, under 20 ms. Not
+  heard yet: the BAND songs mixed by it.*
 
 ## Voices you design, the cube singer, and DESIGN (Paul, 2026-12-09)
 

@@ -295,14 +295,14 @@ int main() {
         const Song full = songFromJson(parsed(song(pattern(beat())))), live = songFromJson(parsed(song(pattern(beat()), ",\"padMute\":1")));
         const Song scene = songFromJson(parsed(song(pattern(beat()), "", "[{\"id\":\"s1\",\"name\":\"A\",\"pats\":[0],\"padMute\":[1]}]")));
         const Song gone = songFromJson(parsed(song(pattern(noKick))));
-        const auto ef = smart::estimate(full, rig.studio.bank()), el = smart::estimate(live, rig.studio.bank()), es = smart::estimate(scene, rig.studio.bank()), eg = smart::estimate(gone, rig.studio.bank());
-        std::printf("     SMART MIX: the kit %.2f dB, kick muted %.2f dB, by the scene %.2f dB, without kicks %.2f dB\n", ef.tracks[0].meanDb, el.tracks[0].meanDb, es.tracks[0].meanDb, eg.tracks[0].meanDb);
-        check(el.tracks[0].meanDb < ef.tracks[0].meanDb - 0.5, "SMART MIX: the kit with its kick muted is quieter");
-        check(std::fabs(el.tracks[0].meanDb - eg.tracks[0].meanDb) < 1e-6 && std::fabs(es.tracks[0].meanDb - eg.tracks[0].meanDb) < 1e-6, "SMART MIX: muted live or by the scene, as the kit with no kicks written");
+        const auto ef = smart::analyze(full), el = smart::analyze(live), es = smart::analyze(scene), eg = smart::analyze(gone);
+        std::printf("     SMART MIX: the kit's hits a beat %.2f, kick muted %.2f, by the scene %.2f, without kicks %.2f\n", ef.tracks[0].poly, el.tracks[0].poly, es.tracks[0].poly, eg.tracks[0].poly);
+        check(el.tracks[0].poly < ef.tracks[0].poly - 0.1 && el.tracks[0].ruleDb < ef.tracks[0].ruleDb, "SMART MIX: the kit with its kick muted plays fewer hits, quieter by rule");
+        check(std::fabs(el.tracks[0].ruleDb - eg.tracks[0].ruleDb) < 1e-6 && std::fabs(es.tracks[0].ruleDb - eg.tracks[0].ruleDb) < 1e-6, "SMART MIX: muted live or by the scene, as the kit with no kicks written");
         std::string vals;
         for (int k = 0; k < 16; ++k) vals += std::string(k ? "," : "") + "127";
         const Song lane = songFromJson(parsed(song(pattern(beat(), ",\"lanes\":[{\"dst\":\"PAD 1 MUTE\",\"vals\":[" + vals + "],\"play\":\"LOOP\",\"on\":1}]"))));
-        check(std::fabs(smart::estimate(lane, rig.studio.bank()).tracks[0].meanDb - eg.tracks[0].meanDb) < 1e-6, "SMART MIX: and by a lane");
+        check(std::fabs(smart::analyze(lane).tracks[0].ruleDb - eg.tracks[0].ruleDb) < 1e-6, "SMART MIX: and by a lane");
     }
 
     std::printf("\n%s (%d failures)\n", failures ? "FAILED" : "all passed", failures);

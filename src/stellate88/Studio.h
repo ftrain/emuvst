@@ -5,7 +5,6 @@
 #include "Engine.h"
 #include "Audio.h"
 #include "Json.h"
-#include "SmartMeter.h"
 #include <functional>
 #include <map>
 #include <memory>
@@ -126,9 +125,6 @@ private:
     std::set<std::string> cardsUsed; // the ROM cards a sound of the song reads, found as it is handed to the engine (budgetJson)
     void noteCardsUsed(const Song& resolved);
     Bank bnk;
-    // SMART MIX's meter (SmartMeter.h): its notes remembered between calls, while the bank is the one it measured with
-    std::unique_ptr<smart::Meter> meterOwn;
-    uint64_t meterBank = 0;
     int songVer = 0, samplesVer = 0;
     std::unique_ptr<std::vector<float>> rsBuf;
     bool rsActive = false;

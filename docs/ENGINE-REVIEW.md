@@ -15,9 +15,9 @@ claims from the literature quoted from memory, say so.
 
 ## 0. The changes argued for, ranked (value against risk)
 
-**Superseded in part (Paul, 2026-12-09 and 2026-12-10):** SMART MIX does not render or measure audio; it calculates
-from the notes, their ranges and each sound's known level. Changes 2 and 6, and 4.4's case for measuring, are not
-the direction: the screen calls the model alone (`measure: 0`).
+**Superseded in part (Paul, 2026-12-09 and 2026-12-10):** SMART MIX does not render, measure or simulate; it works
+from the notes' ranges and the parts' roles (spec 17, rebuilt 2026-12-10). Changes 2 and 6, and 4.4, are moot: the
+model, the meter and the fitted tables they were about are gone.
 
 | # | change | sound | CPU / memory | risk |
 |---|---|---|---|---|

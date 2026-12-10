@@ -24,17 +24,6 @@ struct Sample {
     std::shared_ptr<const std::vector<float>> data;
     std::vector<int> slices; // empty until chopped
     int groupIndex = -1;
-    float loudDb = -200;     // SMART MIX: its loudest 400 ms, K-weighted mean square, dB (Bank::index, once, at load)
-    // SMART MIX: how it dies away by itself (a piano's note, a pluck): its K-weighted power in 50 ms frames from its start,
-    // against its loudest 400 ms (loudDb), to 8 s; a looped one's last frame holds (Bank::index)
-    static constexpr double DECAY_DT = 0.05;
-    std::vector<float> decay;
-    float rmsHz = 0;         // SMART MIX: its RMS frequency (from its slope's power against its own: where its energy sits)
-    // SMART MIX's EQ (SmartEq.h): its spectrum in third octaves from SPEC3_LO Hz (each one's share of the power, its loudest
-    // 400 ms's first 8192 points), as it was recorded: played at another note it moves with the pitch. Empty: not known
-    static constexpr int SPEC3 = 32;
-    static constexpr double SPEC3_LO = 15.886; // (a quarter tone between B and C, as SMART MIX's octave bands)
-    std::vector<float> spec3;
     size_t length() const { return data ? data->size() : 0; }
 };
 

@@ -375,7 +375,7 @@ int main() {
         const long a = firstAbove(o, 1e-6f), b = firstAbove(o, 1e-6f, a + audioRate + 1000);
         check(a >= 0 && b > a && std::labs((b - a) - 2 * 88200) < 8, "looping its scene: the clip at its bar each pass of the section's two bars");
     }
-    // ---------------------------------------------------------------- SMART MIX hears the clips (their loudness, their spectrum)
+    // ---------------------------------------------------------------- SMART MIX reads the clips (where they are, their gain)
     {
         Rig rig(48000);
         const int id = rig.studio.addTake(tone(audioRate * 8, 220, false), "TONE", 120);
@@ -385,32 +385,11 @@ int main() {
             bool ok = false;
             Song s = songFromJson(Json::parse(js, &ok));
             resolveAudio(s, rig.studio.media());
-            return smart::estimate(s, rig.studio.bank()).tracks[0];
+            return smart::analyze(s).tracks[0];
         };
-        const smart::TrackEst a = est(""), b = est(",\"gain\":-6");
+        const smart::Part a = est(""), b = est(",\"gain\":-6");
         check(a.sounds && a.role == ROLE_VOICE, "an AUDIO track sounds to SMART MIX, its role from its name (VOX: VOICE)");
-        check(std::fabs((a.activeDb - b.activeDb) - 6) < 0.2, "... 6 dB down with the clip's gain at -6 (" + std::to_string(a.activeDb - b.activeDb) + ")");
-        int top = 0;
-        for (int k = 1; k < smart::NB; ++k) if (a.spec.u[k] > a.spec.u[top]) top = k;
-        check(top == smart::bandOf(220), "... its spectrum's loudest band the tone's (" + std::string(smart::BAND_NAMES[top]) + ")");
-        // against the track as it plays: its K-weighted loudness over the 8 bars
-        rig.studio.setSong(song("[" + clip(id, 0) + "]"));
-        rig.studio.setTransport(1, 0, 0, 100);
-        rig.run(BLOCK * 4);
-        rig.studio.command({ Command::Play });
-        std::vector<float> rr;
-        const std::vector<float> ll = rig.run(48000 * 8, 0, &rr);
-        double z[4] = {}, e = 0;
-        const double c1[5] = { 1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585 }, c2[5] = { 1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621 };
-        auto kw = [&](double x, double* zz) {
-            double y = c1[0] * x + zz[0]; zz[0] = c1[1] * x - c1[3] * y + zz[1]; zz[1] = c1[2] * x - c1[4] * y;
-            double y2 = c2[0] * y + zz[2]; zz[2] = c2[1] * y - c2[3] * y2 + zz[3]; zz[3] = c2[2] * y - c2[4] * y2;
-            return y2;
-        };
-        double zr[4] = {};
-        for (size_t i = 0; i < ll.size(); ++i) { const double l = kw(ll[i], z), r = kw(rr[i], zr); e += l * l + r * r; }
-        const double heard = -0.691 + 10 * std::log10(e / double(ll.size()));
-        check(std::fabs(heard - a.activeDb) < 1.0, "... its loudness as it plays (estimated " + std::to_string(a.activeDb) + ", heard " + std::to_string(heard) + " LUFS)");
+        check(std::fabs((a.ruleDb - b.ruleDb) - 6) < 0.01, "... 6 dB down with the clip's gain at -6 (" + std::to_string(a.ruleDb - b.ruleDb) + ")");
     }
     // ---------------------------------------------------------------- RESAMPLE TO CUBE (14.9, section 46): a sound held
     // at 8 keys x 4 velocities, each read at 8 moments, a slice at a time off the audio thread; the cube a table the song

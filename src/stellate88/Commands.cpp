@@ -321,7 +321,6 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
                 auto d = std::make_shared<std::vector<float>>(*s.data);
                 for (auto& v : *d) v = std::round(v * want / pk * 32767) / 32767;
                 s.data = std::move(d);
-                s.loudDb = -200; s.spec3.clear(); // (measured again)
             }
         }
         bnk.index();
@@ -387,7 +386,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     }
     if (cmd == "motionStop") { command({ C::MotionStop, a[0].isString() ? paramIndex(a[0].str()) : I(0, -1) }); return true; }
     if (cmd == "recordLane") return recordLane(I(0), I(1), a[2], a[3], a[4]);
-    if (cmd == "smartMix") { // (opts?) -> {ops, report}: SMART MIX, estimated from the song's model (SmartMix.h), each sound's notes measured alone (SmartMeter.h); never the song.
+    if (cmd == "smartMix") { // (opts?) -> {ops, report}: SMART MIX, from the song's notes and its parts' roles (SmartMix.h); nothing rendered.
         // opts.song: a song other than the one playing (BUILD's, before the screen takes it): its ops are on that song
         const Json opts = a[0].isObject() ? a[0] : Json::object();
         Json other;
@@ -395,20 +394,8 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         const Json& d = other.isObject() ? other : doc;
         if (!d.isObject()) return Json();
         Song s = songFromJson(d);
-        resolveTables(s, bnk.tables.get());
-        resolveSamples(s, bnk);
-        { const std::set<int> out = unloaded(); resolveAudio(s, med, &out); } // (section 44: the AUDIO tracks' clips, heard)
-        // measured where the model would guess (SmartMeter.h; opts.measure 0: the model alone, its fitted trims)
-        if (opts["measure"].num(1) == 0) return smart::smartMix(s, d, bnk, opts);
-        uint64_t bh = 1469598103934665603ull;
-        bh = (bh ^ uint64_t(reinterpret_cast<uintptr_t>(bnk.tables.get()))) * 1099511628211ull;
-        for (const Sample& sm : bnk.samples) bh = (bh ^ uint64_t(reinterpret_cast<uintptr_t>(sm.data.get()))) * 1099511628211ull;
-        if (!meterOwn || bh != meterBank) { meterOwn = std::make_unique<smart::Meter>(bnk); meterBank = bh; }
-        meterOwn->bind(d);
-        smart::useMeter(meterOwn.get());
-        Json r = smart::smartMix(s, d, bnk, opts);
-        smart::useMeter(nullptr);
-        return r;
+        { const std::set<int> out = unloaded(); resolveAudio(s, med, &out); } // (section 44: where the AUDIO tracks' clips are)
+        return smart::smartMix(s, d, opts);
     }
     if (cmd == "render") return render(I(0), I(1), I(2, 0))["notes"]; // the notes: the screen's ghost notes (bars 0: its cycle)
     // ---- the words (spec 21.x): what each note of a pattern sings, typed text split into syllables, a word's sounds

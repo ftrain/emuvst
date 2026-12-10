@@ -1,8 +1,9 @@
 // SMART MIX's EQ and dynamics (src/stellate88/SmartEq.h, docs/STELLATE88.md 17.3). Paul: "The demo song -- all the
 // EQs are the same. The smart mix function does nothing with the EQ." ... "none of the tracks seem to have meaningful
-// inserts". SMART MIX works them out from each track's notes and sound, never a render:
-//   1. the spectral estimate against the engine: the demo songs' tracks (30 s of each rendered here, for the test only)
-//      in nine octave bands, against the estimate's (dB against each spectrum's total): most bands within 3 dB
+// inserts". SMART MIX works them out from each part's notes and role, by rule: nothing rendered, measured or simulated
+// (Paul, 2026-12-10: "analyze note ranges and instrument function and mix based on that"):
+//   1. the rules on a small song: a keys part's LOW CUT under its lowest note, room under 125 Hz for the bass, a pad
+//      that crosses the lead's notes dipped where the lead carries, the kick or the bass under 60 Hz by how low it goes
 //   2. idempotent: every demo song and every BAND fixture, SMART MIX applied, then again: no EQ or insert op the second
 //      time, no level more than 0.2 dB
 //   3. the low end: one or two owners (the kick, the bass), under-60 Hz to the genre's; a part's LOW CUT under its
@@ -13,7 +14,6 @@
 //   6. quick: the demo song with the most tracks, the whole call, under 50 ms
 #include "../src/stellate88/SmartMix.h"
 #include "../src/stellate88/Studio.h"
-#include "Loudness.h"
 #include <algorithm>
 #include <chrono>
 #include <dirent.h>
@@ -70,52 +70,38 @@ int main() {
     const Json profiles = Json::parse(readFile(FIX + "/profiles.json"), &ok);
     check(ok && profiles.isObject(), "the genres' profiles (tests/fixtures/smarteq/profiles.json)");
 
-    // ---- 1. the spectral estimate against renders
+    // ---- 1. the rules on a small song
     {
-        int bands = 0, in3 = 0, cent = 0, spectra = 0;
-        double perBand[smart::NB] = {}, perBandN[smart::NB] = {};
-        for (const std::string& f : DEMOS) {
-            auto st = fresh();
-            st->setSong(readFile(UI + "/songs/" + f));
-            Song song = songFromJson(st->song());
-            resolveTables(song, st->bank().tables.get());
-            resolveSamples(song, st->bank());
-            const smart::SongEst est = smart::estimate(song, st->bank(), smart::fitted(), 30);
-            Engine& e = st->engine();
-            const int nt = song.nTracks;
-            std::vector<float> L(BLOCK), R(BLOCK);
-            std::vector<std::vector<float>> to(32, std::vector<float>(BLOCK)), tl(static_cast<size_t>(nt)), tr(static_cast<size_t>(nt));
-            float* outs[32];
-            for (int k = 0; k < 32; ++k) outs[k] = to[size_t(k)].data();
-            e.process(L.data(), R.data(), outs, BLOCK);
-            st->setTransport(1, 0, 0, -1);
-            st->command({ Command::Play });
-            for (int b = 0; b < int(est.seconds * SR / BLOCK); ++b) {
-                e.process(L.data(), R.data(), outs, BLOCK);
-                for (int t = 0; t < nt; ++t) { tl[size_t(t)].insert(tl[size_t(t)].end(), to[size_t(2 * t)].begin(), to[size_t(2 * t)].end()); tr[size_t(t)].insert(tr[size_t(t)].end(), to[size_t(2 * t + 1)].begin(), to[size_t(2 * t + 1)].end()); }
-            }
-            for (int t = 0; t < nt; ++t) {
-                const smart::TrackEst& x = est.tracks[size_t(t)];
-                if (!x.sounds || meas::loudness(tl[size_t(t)], tr[size_t(t)], SR).integrated < -60) continue;
-                double mes[smart::NB], es[smart::NB], sm = 0, se = 0;
-                meas::octaveBands(tl[size_t(t)], tr[size_t(t)], SR, smart::BAND0, smart::NB, mes);
-                for (int b = 0; b < smart::NB; ++b) { es[b] = x.spec.u[b] * smart::eqBandPower(song.tracks[size_t(t)].eq, b); sm += mes[b]; se += es[b]; }
-                double top = -1e9, cm = 0, ce = 0;
-                for (int b = 0; b < smart::NB; ++b) { mes[b] = 10 * std::log10(mes[b] / sm + 1e-30); es[b] = 10 * std::log10(es[b] / se + 1e-30); top = std::max(top, mes[b]); }
-                for (int b = 0; b < smart::NB; ++b) { cm += std::pow(10.0, mes[b] / 10) * b; ce += std::pow(10.0, es[b] / 10) * b; }
-                ++spectra; cent += std::fabs(cm - ce) <= 0.5;
-                for (int b = 0; b < smart::NB; ++b) {
-                    if (mes[b] < top - 30) continue;
-                    const double d = std::max(es[b], top - 40) - mes[b];
-                    ++bands; in3 += std::fabs(d) <= 3; perBand[b] += std::fabs(d) <= 3; perBandN[b] += 1;
-                }
-            }
-        }
-        std::printf("     the demo songs' tracks: %d spectra, %d bands; within 3 dB by band:", spectra, bands);
-        for (int b = 0; b < smart::NB; ++b) std::printf(" %s %.0f%%", smart::BAND_NAMES[b], perBandN[b] > 0 ? 100 * perBand[b] / perBandN[b] : 0.0);
-        std::printf("\n");
-        check(spectra > 40 && in3 >= int(0.55 * bands), "the spectra estimated: " + std::to_string(in3) + " of " + std::to_string(bands) + " bands within 3 dB of the engine's (55% at least; the corpus: build/s88smartcal --eq, 75%)");
-        check(cent >= int(0.7 * spectra), "the spectra's centroids within half an octave: " + std::to_string(cent) + " of " + std::to_string(spectra) + " (70% at least)");
+        // KICK (a kit with an 808 kick), BASS (E1 to E2), KEYS (chords A2 to E4), PAD (C4 to C5, held), LEAD (C4 to G5)
+        auto notes = [](std::initializer_list<int> ns, int len, int step, int vel = 100) { std::string s; int k = 0; for (int n : ns) { s += std::string(s.empty() ? "" : ",") + "{\"s\":" + std::to_string(k * step) + ",\"n\":" + std::to_string(n) + ",\"l\":" + std::to_string(len) + ",\"v\":" + std::to_string(vel) + "}"; ++k; } return s; };
+        auto track = [](const std::string& name, int mode, const std::string& ns, const std::string& more = "") {
+            return "{\"name\":\"" + name + "\",\"mode\":" + std::to_string(mode) + ",\"level\":80,\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[" + ns + "]}]" + more + "}";
+        };
+        std::string kit = "\"kit\":[{\"name\":\"KICK\",\"note\":36,\"ops\":[{\"type\":\"DRUM\",\"wave\":0,\"level\":100}]}]";
+        const std::string js = "{\"version\":3,\"bpm\":120,\"tracks\":[" +
+            track("DRUMS", 3, notes({ 0, 0, 0, 0 }, 1, 4), "," + kit) + "," +
+            track("BASS", 1, notes({ 28, 31, 35, 40 }, 4, 4)) + "," +
+            track("KEYS", 0, notes({ 45, 52, 57, 64 }, 16, 0)) + "," +
+            track("PAD", 0, notes({ 60, 64, 67, 72 }, 16, 0)) + "," +
+            track("LEAD", 1, notes({ 60, 64, 67, 72, 76, 79 }, 2, 2)) +
+            "],\"scenes\":[{\"id\":\"s1\",\"name\":\"A\",\"pats\":[0,0,0,0,0]}],\"sections\":[{\"scene\":\"s1\",\"bars\":8}]}";
+        auto st = fresh();
+        st->setSong(js);
+        const Json r = run(*st);
+        const Json& T = r["report"]["tracks"];
+        auto moveOf = [&](int t, const char* what) -> Json { for (const auto& m : T[size_t(t)]["eq"].items()) if (m["what"].str("") == what && !m["kept"].isNumber()) return m; return Json(); };
+        std::printf("     the small song: %s\n", r["report"]["eq"].dump().c_str());
+        for (int t = 0; t < 5; ++t) { std::string m; for (const auto& x : T[size_t(t)]["eq"].items()) m += " " + x["what"].str("") + " " + x["to"].str("") + " (" + x["why"].str("") + ")"; std::printf("     %-5s %s%s\n", T[size_t(t)]["name"].str("").c_str(), T[size_t(t)]["range"].str("").c_str(), m.c_str()); }
+        const Json& own = r["report"]["eq"]["lowEnd"];
+        check(own.size() == 2 && own[size_t(0)].str("") == "DRUMS" && own[size_t(1)].str("") == "BASS", "the low end: the kick and the bass");
+        check(r["report"]["eq"]["under60"].str("") == "BASS", "under 60 Hz: the bass, which goes down to E1 (41 Hz)");
+        const Json kc = moveOf(2, "LOW CUT");
+        check(kc.isObject() && kc["why"].str("").find("A2") != std::string::npos, "the KEYS cut under their lowest note, A2 (" + kc["to"].str("") + ")");
+        check(moveOf(2, "LOW").isObject() && std::atof(moveOf(2, "LOW")["to"].str("").c_str()) < 0, "and shelved under 125 Hz for the bass (they play down to A2)");
+        const Json pm = moveOf(3, "MID");
+        check(pm.isObject() && pm["why"].str("").find("LEAD") != std::string::npos && std::atof(pm["to"].str("").c_str()) < 0, "the PAD, crossing the LEAD's notes, dipped under it (" + pm["why"].str("") + ")");
+        check(!moveOf(1, "LOW CUT").isObject() && !moveOf(0, "LOW CUT").isObject(), "the owners keep their bottom");
+        check(T[size_t(1)]["range"].str("") == "E1-E2" && T[size_t(2)]["poly"].num(0) > 3.5, "the notes read: the bass E1-E2, the keys four at once (" + T[size_t(1)]["range"].str("") + ", " + std::to_string(T[size_t(2)]["poly"].num(0)) + ")");
     }
 
     // ---- 2. idempotent, 5. restraint, 3. the low end: every demo song and every fixture

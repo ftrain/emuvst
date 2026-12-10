@@ -186,11 +186,10 @@ int main() {
         const std::string pb = "{\"name\":\"A\",\"len\":16,\"notes\":[" + full + "],\"subs\":[{\"s\":0,\"len\":16,\"lo\":0,\"hi\":127,\"sel\":0,\"vars\":[{\"rep\":1,\"notes\":[]},{\"rep\":3,\"notes\":[]}]}]}";
         const std::string secs = "[{\"scene\":\"s1\",\"bars\":16}]";
         const Song sa = songFromJson(parsed(song(pa, secs))), sb = songFromJson(parsed(song(pb, secs)));
-        const auto ea = smart::estimate(sa, rig.studio.bank()), eb = smart::estimate(sb, rig.studio.bank());
-        const double drop = ea.tracks[0].meanDb - eb.tracks[0].meanDb, act = eb.tracks[0].activity / std::max(1e-9, ea.tracks[0].activity);
-        std::printf("     SMART MIX: mean %.2f dB -> %.2f dB (%.2f dB down), activity x%.2f\n", ea.tracks[0].meanDb, eb.tracks[0].meanDb, drop, act);
-        check(std::fabs(drop - 10 * std::log10(4.0)) < 1.0, "SMART MIX: notes playing one loop in four are a quarter of the power (6 dB down)");
-        check(act > 0.2 && act < 0.4, "SMART MIX: and about a quarter of the activity (a note's tail into the next beat aside)");
+        const auto ea = smart::analyze(sa), eb = smart::analyze(sb);
+        const double act = eb.tracks[0].activity / std::max(1e-9, ea.tracks[0].activity);
+        std::printf("     SMART MIX: activity %.2f -> %.2f (x%.2f)\n", ea.tracks[0].activity, eb.tracks[0].activity, act);
+        check(act > 0.2 && act < 0.4, "SMART MIX: notes playing one loop in four play about a quarter of the song");
     }
 
     std::printf("\n%s (%d failures)\n", failures ? "FAILED" : "all passed", failures);

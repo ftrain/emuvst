@@ -25,7 +25,7 @@ set(S88_ENGINE_SOURCES
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
   src/stellate88/Song3.cpp src/stellate88/Audio.cpp src/stellate88/Fold.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/Antialias.cpp src/stellate88/Converter.cpp src/stellate88/VoiceSimd.cpp src/stellate88/OscLib.cpp
-  src/stellate88/Prof.cpp src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp src/stellate88/SmartMeter.cpp src/stellate88/SmartEq.cpp src/stellate88/Micro.cpp)
+  src/stellate88/Prof.cpp src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp src/stellate88/SmartEq.cpp src/stellate88/Micro.cpp)
 # The engine's maths: musl's sin, exp, pow and the rest (third_party/musl-math, MIT), renamed s88m_*, so the plugin
 # and the browser (wasm/build.sh builds the same files) compute alike, bit for bit (src/stellate88/Maths.h; ENGINE-REVIEW
 # change 10). No fused multiply-adds and musl's FMA paths off (__FP_FAST_FMA undefined), as wasm has none.
@@ -370,8 +370,6 @@ add_executable(s88smartmix tests/s88smartmix.cpp)
 target_link_libraries(s88smartmix PRIVATE s88_engine)
 target_compile_definitions(s88smartmix PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88smartmix COMMAND s88smartmix WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
-add_test(NAME s88smartmix_outcome COMMAND s88smartmix outcome WORKING_DIRECTORY ${CMAKE_BINARY_DIR}) # (its ops applied and rendered)
-add_test(NAME s88smartmix_model COMMAND s88smartmix model WORKING_DIRECTORY ${CMAKE_BINARY_DIR}) # (the model alone, as the screen asks: the band's songs)
 
 # SMART MIX's EQ and dynamics (17.3): the spectra against renders, idempotent, the low end's owners, the genres, restraint
 add_executable(s88smarteq tests/s88smarteq.cpp)
@@ -453,10 +451,6 @@ add_executable(s88replace tests/s88replace.cpp)
 target_link_libraries(s88replace PRIVATE s88_engine)
 add_test(NAME s88replace COMMAND s88replace WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
-# SMART MIX's calibration (it renders; SMART MIX does not): node tools/smartcal_corpus.js DIR, then build/s88smartcal DIR
-# [--write] (the corpus against the estimate by kind, density, insert; --write fits SmartMixFit.h and SmartMixPresets.h)
-add_executable(s88smartcal tools/smartmix_cal.cpp)
-target_link_libraries(s88smartcal PRIVATE s88_engine)
 
 # Casting, heard (docs/STELLATE88.md 27): a band song's mix to WAV, its singer's pitch and roughness (build/s88cast);
 # the test builds DEATH METAL and GRAND OPERA and holds the growl low and rough, the soprano high and clean

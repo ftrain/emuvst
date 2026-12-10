@@ -1899,310 +1899,70 @@ Each sound's own level in its role is measured: `tools/band_trims.js` builds 200
 takes away the profiles' roleDb, and writes each sound's trim (85% of its mean deviation, at most 8 dB) into
 `B.SOUND_TRIMS` (KIT <name> for a kit). SMART MIX, when it lands, refines from there with `roleTargetsDb`.
 
-## 17. SMART MIX: the mix from the model, never a render (2026-12-06)
+## 17. SMART MIX: the mix from the notes and the roles (2026-12-06; rebuilt 2026-12-10)
 
-Paul: *"There should be a one click smartmix function that evaluates the dynamic range of each track based on its notes
-and adjusts the mix accordingly."* Then: *"It should never render! It should evaluate the math of each track and the
-range of the notes."*
+Paul: "It should never render! It should evaluate the math of each track and the range of the notes." And, 2026-12-10:
+"You're not supposed to measure. You're supposed to analyze note ranges and instrument function and mix based on that"
+("otherwise it gets into a combinatorial disaster"). SMART MIX is a 1988 engineer's card worked from the score:
+nothing is rendered, measured or simulated, and no sound's make-up (its operators, filter, samples) is looked into.
 
-`smartMix(opts) -> {ops, report}` (src/stellate88/SmartMix.h; Commands.cpp, so the plugin, the browser and the native
-app answer it alike; ui/bridge.js documents the args and the return for the screen). Arithmetic over the model, a few
-milliseconds (STAR PATH, 14 tracks: 14 ms for the whole call, two estimates):
-- **The patch:** a reference loudness (a held C3 at velocity 100, its loudest 400 ms, as the preset leveller measures
-  it) from the carriers' levels, kinds and velocity sensitivities, their envelopes' power, unison, the spectrum at the
-  note (harmonics falling by kind: a sine one, a triangle n^-4, a saw n^-2, FM brighter with its modulation, a noise
-  white through its pos) through the filter's response (mode, cut keytracked, opened by the mod envelope where it is in
-  the note: an acid sweep, a riser's high-pass) and BS.1770's K-weighting; a sample zone's own K-weighted loudest 400 ms
-  (`Sample::loudDb`, worked out once when the library loads); the compensation, patch.level, patch.gain. Its
-  constants are calibrated against the engine offline (17.2), and each factory sound has its own measured trim.
-- **The notes:** each section as its scene plays it (`renderPattern`: mangles, velocity lanes, follow), each note's
-  energy (velocity through each carrier's sensitivity, its envelope integrated over its length and release, MONO cut
-  at the next note, its register), drums per pad hit and accent, LEVEL and CUTOFF lanes, mute; a bin a beat.
-- **The track:** its loudness while it plays (BS.1770's gating over the beats), its activity (the share of beats), its
-  dynamic range (P95 - P10 of its beats), its velocities' spread, an estimated peak (a crest by role); through its
-  inserts (a TRANCE GATE's duty; a DRIVE's gain into its clip; a CRUSHER's noise) and strip.
-- **The master:** the tracks and their reverb sends, the master level and the trim, the limiter's ceiling.
-- Measured against the engine on the demo songs: the tracks within 1.7 LU rms (94 of 128 within 2 LU, whole songs and
-  their first minutes); the masters within 1.8 LU. SMART MIX's moves against the leveller's rule applied to measured
-  loudness over the same 40 s: 37 of 52 within 1.5 dB, 43 within 2.5 (`s88smartmix`).
-- **The mix:** the tracks to their roles' places (the leveller's anchor, a 1.5 LU dead band, the fader's top; a peaky
-  track kept 3 dB under full scale), then song.mix.gain for -14 LUFS within the limiter's cap; idempotent. `opts.profile`
-  = `{roleTargets: {DRUMS, BASS, LEAD, PAD, KEYS, VOX, PERC, FX: dB}, drums: dB, space: dB}`: a genre's places (BUILD
-  passes its genre's), the drums and percussion up by `drums`, the reverbs' returns set so their wet sits `space` dB
-  under the dry mix. Absent: the leveller's targets. The band's genre profiles (16.1, B.MIX_PROFILES) come as
-  `{roleDb: {drums, bass, keys, pad, lead, voice}}`, offsets on these places; BUILD (and a path) runs SMART MIX on the
-  song it made before the screen takes it (`opts.song`), so BUILD stays one undo step (v-band.js: the composer's own
-  hook, B.smartMix, is called inside build and cannot wait for the engine).
-- A role that wants more with its fader at 100 (post-rock's drums) brings the others down instead (up to 24 dB) and the
-  master's trim brings the song back up: no fader past 100. A song left quiet with its trim at 0 (BUILD's post-rock and
-  ambient, about -20 LUFS) gets its trim: -14.
-- Found on the way: `build/s88level songs` hears a song's first `song.loop` bars (a version-2 field), so on RIVER (8
-  bars) it balanced the intro and never heard the singer or the keys. Over the whole song RIVER's singer is 14 dB over
-  its drums; SMART MIX by the roles would bring it down 17 dB (or a profile says otherwise).
+- **The premise.** Every factory sound is levelled to one loudness (tools/level_presets.cpp: -20 LUFS, C3 at velocity
+  100, the track at 100; ctest s88levels holds them there), as a manual's sounds were. So a fader says how loud a
+  part is.
+- **The notes** (src/stellate88/SmartMix.cpp `analyze`): every section of the song as its scene places the patterns
+  (renderPattern: the notes as played, mangles, MANGLE layers' own notes, lanes on velocity, pads muted live, by the
+  scene or by a lane). For each part: its range (lowest, 10th percentile, median, 90th, highest; a tone of the patch an
+  octave or two down, a ratio of 0.5 or a sample's coarse, counted), its notes at once (time-weighted; a kit's hits a
+  beat), its velocities, the time between its notes, the beats it plays in; a kit's kick (a pad's drum model, a pad,
+  sample or name that says KICK). An AUDIO track plays where its clips are.
+- **The function.** Its role (Mix.h `inferRole`: DRUMS, BASS, LEAD, VOICE, PAD, KEYS, OTHER, or the one the track is
+  set to) and the role's place against the drums (`ROLE_TARGET_DB`: drums 0, voice -1, bass -2, lead -2.5, keys -4.5,
+  pads -5.5, the rest -7; a genre's profile moves them, B.MIX_PROFILES' roleDb); a second kit or one named PERC takes
+  PERC's. The arrangement: under six parts the keys, pads and the rest come forward half a dB a part, at most 1.5.
+- **The level by rule** (`Part.ruleDb`): -20 LUFS, plus the fader (and its LEVEL lanes, a GROUP's level or mute, the
+  inserts' gains as the effects pack prints them, an AUDIO clip's gain), plus the velocities (20 log of the mean over
+  100), plus 3 dB a doubling of the notes at once (a kit: of its hits a beat over two), less 2 dB an octave that the
+  part's middle note sits under C2. The constants are a card's (SmartMix.h), not fitted to anything.
+- **The faders.** The anchor is the parts' middle against their places; each part goes toward its place through the
+  leveller's dead band (`deadBandMove`: left within 1.5 dB, to 1.0 of it past 2); a part that should come up but is at
+  the top of its fader brings the others down instead; a fader is never pushed past 100 (one over it may come down).
+  LEVEL lanes move with their fader. The master's trim (song.mix.gain) takes the parts' sum while anything plays,
+  through the MASTER fader, to the target (-14 LUFS).
+- **Its accuracy** is not a measurement's: it is right as far as the sounds are levelled and the rules hold. A sound
+  edited a long way from its preset, or a user's sample, is mixed as if it were levelled.
+- **Tests:** tests/s88smartmix.cpp (the notes read; each rule's numbers; every demo song's parts at their places after
+  it, a second run moving nothing, the master at the target; a part 20 dB too loud brought back; a profile's lean);
+  tests/s88smarteq.cpp (17.3). Every demo song under 20 ms.
+- **Gone** (2026-12-10): the model of each sound (its carriers' harmonics, filter curves, envelopes' power), the meter
+  that rendered each sound's notes (SmartMeter), the excerpt played through the inserts, the fitted constants and the
+  factory sounds' measured trims (SmartMixFit.h, SmartMixPresets.h, SmartEqFit.h), the calibration tool and corpus
+  (s88smartcal), each sample's measured loudness and spectrum at load, a reverb's rendered impulse. Git has them.
 
-### 17.2 SMART MIX calibrated (2026-12-06)
+### 17.3 SMART MIX's EQ and inserts (src/stellate88/SmartEq.cpp)
 
-The MORE LIKE engineer found SMART MIX's estimate off in dense band sections. On GREGORIAN > TECHNO journeys it had the
-schola 8-10 LU too quiet and the 909 drums 5-7 LU too loud, and it took no account of LEVEL lanes. It is still analytic
-and instant (no rendering when it runs). It is calibrated offline against a corpus:
-
-- **The corpus** (`node tools/smartcal_corpus.js DIR`), 336 songs and 1271 tracks:
-  - 212 band builds (106 genres, the chants among them, two seeds each);
-  - the 11 demo songs;
-  - 32 MORE LIKE moves;
-  - 4 JOURNEYs and their 48 sections, each cut to a song as B.journeyMix cuts it;
-  - 29 songs with LEVEL and VELOCITY lanes (a journey mixed section by section, and band builds with a swell and an
-    accent lane).
-- **The tool** (`build/s88smartcal DIR [--write]`):
-  - Renders each song (60 s; a section whole). Each track's integrated loudness at its strip and the master's are
-    measured against the estimate and reported by kind of sound, density, insert, role and lanes (the renders kept
-    in DIR/measured.txt).
-  - `--write` holds every factory sound alone (patches at C1, C2, C3 and C4; kit pads at their notes) and fits the
-    model's constants on those (SmartMixFit.h). The residue becomes each sound's trim, keyed by name and structure
-    (SmartMixPresets.h; an edited sound whose structure changes falls back to the model).
-  - It then fits the song-level constants on half the corpus and adjusts each sound's trim by how songs play it, drawn
-    toward zero when it appears in few songs. The other half is the check.
-- **What was wrong in the model, and is now modeled:**
-  - Inserts came before the arbiter's trim (patch.gain and the compensation), so a DRIVE saw the wrong level.
-  - A DRIVE's and a CRUSHER's clipper met a peaky track too late (now the crest of a kit or a patch, and a curve). Their
-    tone low-pass was missing (a hat through a 9.6 kHz tone, by `Sample::rmsHz` and the drum models' energy).
-  - A CRUSHER's drive was missing.
-  - COMPRESSOR and TRANSIENT were not modeled at all.
-  - A short sample's figure counted its silence twice.
-  - The kit's pads were measured at the wrong pads (a kit plays note mod 8; the fitter struck 36 + p).
-  - Choke groups and retriggers were ignored. A closed hat cuts the open hat, and hits on one step play the higher pad
-    first, so the lower one rings on.
-  - LEVEL lanes are now step by step and time-weighted. They hold their last value, and a pattern without one gives the
-    fader back.
-  - Each kind of sound in a song against the same sound held alone (keys' chords, a singer's words).
-
-| Corpus: tracks within 2 LU of the engine | before | after |
-|---|---|---|
-| all (1189 tracks, before the lane songs) | 71.8% (rms 2.19) | 93.6% (rms 1.18; 1271 tracks) |
-| the half not fitted on | (none) | 94.4% |
-| VOICE choirs (the schola) | 38% (mean -1.9) | 93% (mean 0.0) |
-| 909 kits | 28% (mean +4.8) | 92% (mean +0.7) |
-| SAMPLE | 71% | 94% |
-| DRIVE insert | 67% | 96% |
-| CRUSHER insert | 35% | 87% |
-| journey sections | 55% | 87% |
-| LEVEL/VELOCITY lanes | (none) | 94% |
-| the masters | (not fitted) | 93.5% (rms 1.0) |
-
-- **GREGORIAN > TECHNO, section by section:** the schola is within 1.9 LU and the 909 drums within 0.7 (section 7, hats
-  only: -30.2 against -30.8, from +7.7).
-- **The slowest estimate:** 14 ms.
-- **What is left:** a noise riser (+5); a lone voice's section's master (the master bus's glue, tape and echo, up to
-  2.1 LU); euclid's sampled LOG DRUM, 3.5 LU under the engine.
-- **LEVEL lanes in SMART MIX:** where a track's lanes hold, the strip's level is the lane's value, so SMART MIX moves
-  the track's LEVEL lanes with its fader by the same amount (ops on their values, at most 127). The report gives
-  `levelNow` and `levelWant`: what the track plays at, lanes included, before and after. B.journeyMix reads `levelWant`,
-  so a second pass starts from the first one's lanes.
-- **RIVER** (the screen engineer: SMART MIX moved LEAD 70 > 12 and SINGER 100 > 14). The estimate agrees with the
-  render (each track within 2 LU). The leveller had judged RIVER on its first 16 bars (RIVER has no loop), where the
-  singer has hardly begun (-37 LUFS; over the song, -19). `s88level songs` now hears a song as SONG mode plays it (its
-  sections, up to 240 s). On the same window it agrees with SMART MIX: SINGER +15.4 LU over its role (SMART MIX
-  -14.9 dB), LEAD +13.8 (-14.2), GATE PAD +17.3 (-16.6). RIVER's levels in ui/songs are still the ones from its intro;
-  re-levelling the demos (`s88level songs --write`, then `node tools/make_songs.js`) is Paul's call.
-- **The regression** (`s88smartmix`): every demo song and every section of the GREGORIAN > TECHNO journey
-  (tests/fixtures) is levelled by the leveller's rule on its rendered loudness, then given to SMART MIX. It moves no
-  fader more than 2 dB in 18 of 19 and none more than 3. RIVER's largest move is 1.6 dB; the worst is euclid's LOG
-  DRUM at 3.0.
-
-### 17.3 SMART MIX's EQ and inserts (2026-12-06, branch s88-smarteq)
-
-Paul: *"The demo song -- all the EQs are the same. The smart mix function does nothing with the EQ."* Then: *"none of
-the tracks seem to have meaningful inserts"*. SMART MIX now sets the strip EQ and the dynamics inserts too, from the
-same model (src/stellate88/SmartEq.h, beside SmartMix.cpp's loudness so the two change apart). Still never a render.
-
-- **The spectrum.** Each track's power in nine octave bands (32 Hz .. 16 kHz, edges a quarter tone between B and C so
-  no note's fundamental sits on one), and the same K-weighted, from its notes as the sections play them (each note's
-  energy, as the loudness has it) and its sound: each carrier's harmonics by kind (a saw's n^-2, a pulse by its width, a
-  triangle's odd n^-4, FM by its index, PD and a TABLE frame by the DFT of their own cycle, PLUCK by its damping, VOICE
-  through the formants of its voice type with its singers' intervals, a drum model's parts: a kick's body and click, a
-  snare's heads and noise, the hats' metal), a SAMPLE by its own spectrum in third octaves (`Sample::spec3`, worked out
-  once when the library loads, from its loudest 400 ms) moved with the pitch it plays at; the voice filter's own curve
-  (the SVF's and the ladder's, resonance and all) where its envelope sweeps it; the inserts' tone (DRIVE, CRUSHER: their
-  harmonics up and their low-pass; FILTER's sweep). A sound kind's and a drum model's corrections per band and a sampled
-  kit's are fitted (SmartEqFit.h: on the factory sounds held alone, then on half the corpus's songs).
-- **Its accuracy** (`build/s88smartcal DIR --eq`; each spectrum as dB against its total, a band counted when it is within
-  30 dB of the render's loudest, each floored 40 dB under it):
-
-| bands within 3 dB of the renders | model alone | fitted |
-|---|---|---|
-| the corpus's 1271 tracks | 42.7% (rms 8.9 dB; 31.25 Hz edges, a Hann FFT) | 74.4% (rms 5.1) |
-| the half of the corpus not fitted on (606 tracks) | | 74.6% (rms 5.1); centroid within a third of an octave: 79% |
-| by band, that half: 32 Hz / 63 / 125 / 250 / 500 / 1K / 2K / 4K / 8K | | 70 / 77 / 77 / 82 / 85 / 75 / 66 / 62 / 56% (rms 6.7 / 4.6 / 3.9 / 3.5 / 3.0 / 3.9 / 6.0 / 7.7 / 8.9 dB) |
-| SAMPLE (446 tracks) | 47% (its RMS frequency as a slope) | 80% (its own third octaves) |
-| a sampled kit (219) | 45% | 81% |
-| VOICE solo / choir (223 / 86) | 15% / 17% | 71% / 64% |
-| OSC (143), TABLE (23), FM (31) | 52% / 88% / 35% | 67% / 84% / 43% |
-| the demo songs, 30 s each (s88smarteq, after the budget) | | 63% (264 bands) |
-| a fresh corpus after the budget's merge (its trimmed library; not fitted on at all: 1246 tracks) | | 72.6% (rms 5.2); centroid 77%; by band 68 / 73 / 77 / 84 / 79 / 72 / 65 / 61 / 53% |
-| refitted after the DAC's merge (a fresh corpus, 1246 tracks; the half not fitted on, 595) | | 72.5% (rms 5.1); not fitted on 72.7%; centroid 77%; by band 65 / 74 / 77 / 82 / 80 / 70 / 66 / 62 / 55% |
-
-  The measurement: an FFT of 131072 points through a Blackman-Harris window (tests/Loudness.h octaveBands); a Hann
-  window of 8192 put a C2's fundamental a third into the band under it. The model's band edges moved a quarter tone
-  (every C sat 3 Hz over 62.5 Hz). Weakest: PLUCK, FM, a SINE's lone partial at a band's edge, and the 32 Hz band
-  (the notes' edges put more there than the model's floor).
-- **The low end.** One or two parts own it: the kick (the kit with the most under 125 Hz) and the bass (none of them:
-  the part that goes lowest). Which has the bottom under 60 Hz is the genre's (`lowOwner`) or the louder there; the
-  other, where it reaches as low, gets -2..-4 dB on the low shelf at 60 Hz. Every other part gets a LOW CUT half an
-  octave under its lowest note (its lowest partial that counts; not under 50 Hz, where it takes nothing), and where it
-  still has low end beside the owners' (within 14 dB, while they play) -1.5..-5 dB on the low shelf at 150 Hz.
-- **Crowding.** A lesser part (keys, a pad, another) that plays with the lead or the voice and sits within 6 dB of it
-  in one of its loud bands (500 Hz .. 8 kHz), at their roles' places, is dipped on the bell there (an octave wide,
-  1.5..3 dB, less as they play together less).
-- **Presence and air.** The lead's and the voice's bell (2.5, 3 kHz) and every role's high shelf by the genre's lean,
-  less where the track is already bright against its role's median (SmartEqFit.h) and more where it is dull; nothing
-  where it has nothing up there.
-- **The build-up.** The mix's sum (each track at its place, as much as it plays, with the moves above) against the
-  corpus's median mix at 125-500 Hz: over by 1.5 dB, the one or two parts that make most of it (not the owners, the
-  voice, the drums) dipped there.
-- **Restraint and respect.** No band past 6 dB; under 1 dB is no move. A band already doing as much the same way is
-  left; one set the other way is kept and reported (`kept`). Every wish is worked out from the song as it came (the
-  spectra before the EQ, the places), so a second run asks for what the first made: it changes nothing.
-- **Loudness.** The EQ's change on each track is its gain on the track's K-weighted spectrum (it was a quarter of the
-  three gains), and SMART MIX estimates the song again with its EQ and inserts before it sets the levels.
-- **The dynamics.** A COMPRESSOR that is there: its threshold where it takes a role's few dB (drums and bass 4, voice
-  and lead 3, keys 2.5, pad 1.5, parallel 9; more for a part that swings) off the loud beats it hears (the 90th
-  percentile, its detector's half peak, half mean square), its ratio by role (parallel 8:1), its attack by role and the
-  notes' own attack (a kit's hits through), its release from the notes' spacing. TRANSIENT: its attack from the genre's
-  punch, its sustain shorter on a busy kit and longer where the genre wants ring (post-rock), its speed with the tempo.
-  A COMPRESSOR added where a part swings (its level 9..12 dB by role, or its velocities 45 apart) and the genre allows
-  (`dyn.add`; none given: the bass, the voice, the lead). Never a DRIVE, a CRUSHER, a gate.
-- **The report.** Each track's `eq` ([{what, from, to, why, kept}]) and `inserts` ([{slot, type, what, from, to, why}]);
-  `report.eq`: the low end's owners, who has under 60 Hz, the build-up. HI-RES's panel lists each change in a row (its
-  reason in its tooltip); LO-RES's MASTER lists them, a line each with its reason. One UNDO takes back all of it.
-- **NEW SONG and MIX IN** (BUILD and MORE LIKE) hand SMART MIX their genre's lean (B.smartProfile). The SMART MIX button hands it the song's BAND genre, if any.
-- **Quick:** RIVER (eight tracks, 222 s), the whole call 28 ms (the levels alone took 39: two full estimates). Three
-  estimates, but the second works out again only the tracks whose inserts changed (a new EQ alone is its gain on the
-  track's spectrum) and the third keeps each track by its new fader (one whose LEVEL lanes moved, again); the spectra
-  are kept between them. STAR PATH (14 tracks, before the budget took it out) was 26 ms with three full estimates.
-- **Loudness, recalibrated:** BUILD now puts COMPRESSORs on basses and voices, and the model had them 3.6 LU too loud
-  (its detector heard a beat's mean, the compressor the notes' level while they sound). A detector offset is fitted
-  (`compDet` 6.35 dB, a kit's `compDetK` 7.15; SmartMixFit.h). On a new corpus (the same 336 songs, built by the new
-  producer, 760 tracks with a COMPRESSOR): 91.7% of 1271 tracks within 2 LU (rms 1.19; 92.4% on the half not fitted on;
-  the COMPRESSOR tracks 88-94%), the masters 97.6% (rms 0.91). 17.2's corpus without the compressors was 93.6%. A fresh corpus after the budget's
-  merge (its trimmed library, not fitted on): 92.0% of 1246 tracks (rms 1.18), the masters 96.1%. Refitted after the DAC's merge (the
-  converter, ROOM gone, pad mutes; `s88smartcal --write`, `--write-eq`, `--write` on a fresh corpus): 95.3% of 1246
-  tracks within 2 LU (rms 1.09; 95.0% on the half not fitted on), the masters 97.9% (rms 0.86).
-  `s88smartmix`'s levelled songs: no fader past 3.5 dB (euclid's LOG DRUM, 3.4).
-- **What is left:** the bass with a COMPRESSOR is still estimated 0.5 LU loud (87% within 2 LU); a SINE's spectrum when
-  its one partial sits on a band's edge; the build-up rule leaves a choir's voices alone, so a choir's 250 Hz excess
-  (choir.json: 5 dB over the median mix) is reported and not dipped.
-- **The demos** (by hand, not committed: s88-budget re-authors them; the eight-track demos after its merge): RIVER:
-  its DRUMS' COMPRESSOR and TRANSIENT, the BASS's, SINGER's and CHOIR's compressors set from their levels (4 dB off the
-  drums and the bass at 4:1, 3 off the voices at 2:1, releases from the notes' spacing); KEYS, PAD, TEXTURE, LEAD,
-  SINGER, CHOIR a LOW CUT under their lowest notes; TEXTURE dipped under the LEAD, the LEAD under the SINGER; the
-  voices' presence and air; PAD's own +1.4 dB of air kept. ACID JAM: the kick owns under 60 Hz with the 808 SUB; the
-  303 and the SCREAM cleared under 150 Hz for the SUB; the STAB dipped under the SCREAM. EUCLID: the KICK track (not the
-  WORLD kit) owns the bottom with BASS 3/8, the bass -2.5 dB under 60 Hz, the other kits cleared under 150 Hz. CHOIR:
-  the upper voices cut under their lowest notes, presence on each, the organ darker. True peaks and each mix's octave
-  balance within 1.5 dB of before.
-
-### 17.4 SMART MIX and the DSP-88's chain (2026-12-06, branch s88-smartfx)
-
-The chain (3.1: song.fxOrder, each slot's FEED into the next, the reverbs last), FUZZ and DOUBLER, REVERSE, a track's
-WIDTH and rev C, in SMART MIX's arithmetic (SmartMix.h chainOut, chainReturnPower, slotGainDb, sideShare). No render.
-
-- **Each slot's own gain.** What goes into a slot comes out times its own gain: an echo's repeats 1/(1 - fb^2) (fb its
-  FEEDBACK x 0.85, a TAPE ECHO's x 0.95, as Reverb.cpp has them), a reverb its energy from its program
-  (reverbEnergyDb), rev C's ENSEMBLE -0.8 dB against rev B's, anything else unity. A slot's output goes on into the next
-  slot that is on, by its FEED (power: its square), so an echo feeding the reverb feeds it its repeats too. The mix gets
-  each slot's output by its RETURN.
-- **Space** (a profile's `space`, 17) is the reverbs' (REVERSE among them): what the echo feeds a reverb counts, as the
-  reverb's output; the echo's own repeats at its own return do not. A dry echo is rhythm, not room.
-- **FUZZ.** Two clipped stages of 2..60 times: what comes out is LEVEL's (its saturated output, fitted, `fuzzDb`, times
-  LEVEL squared and the tone stack's 0.5), whatever goes in; a beat under its expander's -70 dBFS stays quiet. Its
-  spectrum: the clipper's harmonics up, its stages' 4.2 kHz low-pass.
-- **DOUBLER.** The part again, late and wandering, uncorrelated with itself: on a mono part +`doublerDb` at MIX 100
-  (fitted; 1.9 dB, the two sides' 0.72 each), less with MIX. Its SPREAD puts half its share in the side.
-- **WIDTH** scales the side's power by (width/100)^2 and never the mono sum: a part's side share (`sideShare`: a unison's
-  spread by the patch's width, its carriers' pans, a kit's pads' pans, by a fitted `side`, and a DOUBLER's spread) gets
-  louder or quieter, a mono part not at all.
-- **The corpus** (tools/smartcal_corpus.js) adds BAND builds with a DOUBLER on the lead, a FUZZ on the third chair,
-  widths 40..200, the echo fed hard into the reverb, rev B and C (`fx`).
-- **Accuracy** (a fresh corpus of 352 songs and 1361 tracks, 15 of them the `fx` set): 95.3% of the tracks within 2 LU
-  (rms 1.05; 95.7% on the half not fitted on), the masters 97.7% (rms 0.88); the `fx` songs' tracks 93%, FUZZ tracks 6
-  of 7 within 2 LU, DOUBLER tracks 5 of 7 (two estimated 1.5-2.4 LU loud). The spectra: 72.0% of bands within 3 dB (72.8% held out), the centroid within a third of an octave
-  77%. The full refit (`--write`, `--write-eq`, `--write`) left the spectra where they were (72.0%) and took the tracks
-  to 94.5% within 2 LU (its objective is a Huber loss, not the share within 2 LU, and it pulled the DOUBLER to 1.3 dB
-  and the side to 1.3 on two DOUBLER tracks), so the earlier constants stay and the chain's three are fitted alone for
-  the share within 2 LU (`s88smartcal DIR --fit-fx`): none moved from the arithmetic's (FUZZ -6 dB, DOUBLER 1.9 dB,
-  the side 0.3). The corpus has too few FUZZ and DOUBLER tracks to fit them closer.
-- **Refitted after the merge with stellate88** (2026-12-07, branch s88-smartfx3: section 31's library and noises, the
-  MANGLE layers in the estimate, the JOURNEYs gone from the corpus and the `lanes` set in). A fresh corpus of 282 songs
-  and 1159 tracks (212 band, 12 demo, 32 morelike, 11 lanes, 15 fx); `s88smartcal DIR --write`. Before the refit (the
-  constants as merged) 94.0% of the tracks within 2 LU (rms 1.14; 93.9% held out), the masters 97.2%; after it 94.6%
-  (rms 1.11; 94.3% held out), the masters 98.6% (rms 0.80); the `fx` set's tracks 92% (97% against the song's others).
-  The chain's three stayed where the arithmetic put them (FUZZ -6 dB, DOUBLER 1.9 dB, the side 0.3). What moved: the
-  crest terms (crestK 0.95 to -0.05, crestP to 0), TRIANGLE (-8.2 to -4.6 dB) and PULSE&TRI&SAW (-9.5 to -33.5 dB: the
-  AND-ed waves are quiet, but the corpus has very few of them; the fit is free to send a rare wave a long way), PLUCK
-  (-24.55 to -22.7), the ctx terms. Section 31's library and noises (13..38) are not in the corpus's BAND builds, so
-  they keep the values they were given (near their nearest classic wave) and stay unfitted.
-- **Refitted again on merging into stellate88** (2026-12-07, with the effects pack and the factory programming: the
-  effects pack's insert levels beside FUZZ and DOUBLER; the reverbs' wet from `chainOut`, which already holds each reverb's
-  energy, so the pack's own energy factor is not applied twice). A wave fewer than three factory sounds play is now left
-  out of the fit and held within 3 dB of the median of the waves fitted: unbounded, PULSE&TRI&SAW (played by one sound,
-  PULSE TRI ORGAN) went to -39.5 dB, further than that sound's trim (24 dB at most) could bring back. Held, it is -15 dB,
-  and the fit is as good: 94.3% of 1159 tracks within 2 LU (93.8% held out), the masters 98.9%.
-- **Tests** (s88smartmix 8): the echo's 1/(1 - fb^2), its feed into the hall, space counting the reverb's output and not
-  the echo's, rev C's ENSEMBLE, WIDTH on a part with a side and none on a mono part, the DOUBLER's gain, a FUZZ as loud
-  with its input 12 dB down. s88smarteq: SMART MIX never adds a FUZZ or a DOUBLER; a second run changes nothing.
-
-### 17.5 SMART MIX hears its notes (2026-12-08, roadmap 7, docs/ENGINE-REVIEW.md 4.4)
-
-Paul: *"Measure for smart mix."* This loosens section 17's *"It should never render!"*: SMART MIX renders a note of
-each sound alone, never the song. The engine review found its worst misses were not the arithmetic but the factory
-sounds' fitted trims, measured on 1.6 s notes and applied to every length: SWEEP BASS +17 to 24 dB on 0.18 s notes.
-
-- **The meter** (src/stellate88/SmartMeter.h, `smart::Meter`): one note of a track's sound (or a MANGLE layer's) on an
-  engine of its own at 24 kHz. One track, at a flat strip at unity, with no inserts or sends; the song's machine,
-  converter and tuning. Measured as BS.1770 hears it (K-weighted, both sides). A note is held until its power
-  changes at a steady rate (held level, or a pluck's fade), dies away, or reaches 4.5 s, then let go. The curve keeps
-  its energy as it grows and its release's energy against the power it let go at, so one render serves every length.
-  Buckets: an octave of notes, two velocities (48, 112), and a CUTOFF lane in 16s. A lane's note is heard for 0.5 s
-  against the lane-less one, and the lane-less curve is scaled by that.
-- **What SMART MIX does with it**: for each pitched note (by bucket and length) it divides the measured energy by the
-  model's own energy for that note. It scales the note's modelled energy by that ratio: the model keeps how the energy
-  falls in time, and the meter says how much there is. With the meter on, the factory trims (SmartMixPresets.h) are
-  not applied. `opts.measure: 0` gives the model alone, as the calibration tool fits it.
-- **Remembered**: by a hash of each track's sound JSON, decay, converter, tuning and mode (Meter::bind), in the studio's
-  meter, which is recreated only when the bank changes. A second SMART MIX on the same song renders nothing. The
-  same song always gives the same answer.
-- **Cost**: RIVER's first SMART MIX 0.9 s (45 notes, 87 s of audio at one track), again 28 ms; AFROBEAT 0.4 s, FIFTY
-  HERTZ 0.2 s, CHOIR 0.17 s.
-- **Measured** (`s88smartmix outcome`, new): SMART MIX's ops applied to each demo song, rendered for 60 s and each
-  track measured. 50 of 61 tracks land within 1.5 LU of where SMART MIX said, and none is further than 3.6 (AFROBEAT's
-  GUITAR, whose WAH insert is still reckoned, not measured).
-- **Drums**: each kit pad is struck alone (its pad strip flat) at the two velocities, and its first 250 ms are
-  measured against the model's hit (`Meter::padEnergy`). That span fits best: an open hat's or a cymbal's tail is
-  choked or masked by the next hits, and counting it whole made the ACID songs' drums 1 dB too loud. Over the nine demo
-  drum tracks the summed miss went from 7.4 to 6.2 dB. BAND ACID HOUSE's drums are still 1.6 under, because their DRIVE
-  and COMPRESSOR are reckoned.
-- **Inserts, tried and not landed** (2026-12-08). A note alone through an insert misleads when the insert hangs on its
-  input's level. AFROBEAT's GUITAR has an auto WAH whose filter opens with the level: one note through it read -8.5 dB,
-  because the part plays chords. Measuring the part itself (its pattern looped alone, with its inserts and without, as
-  gated loudness) read -2.9, -3.9 and -7.5 dB on its three patterns. Yet the song's first minute, rendered with the WAH
-  and without, differs by only 1.6 dB (the guitar soloed, before SMART MIX's moves). The reason: patterns 0 and 1 carry
-  a lane on INSERT 1 P1, the WAH's MODE, which holds it on its fixed pedal much of the time, and pattern 2 has no lane,
-  so it keeps whatever MODE the lane left. A pattern looped alone never has that state; only the arrangement played in
-  order does. With either measure the outcome got worse (44 of 61 tracks within 1.5 LU, the GUITAR 7 out), so inserts
-  stay reckoned. Measuring them truly means rendering the part over its arrangement (about the song's length per track,
-  twice), or the review's after-the-fact check (render each scene's excerpt once the ops are applied and correct what
-  missed).
-- **The excerpt** (Paul chose it, 2026-12-08). With the meter on, once SMART MIX has planned its inserts and EQ, the
-  song as they leave it is played from its start for 20 s (its sections in order, so a lane's state carries as it does)
-  on an engine of its own, at 24 kHz. Only the tracks with an insert (on the track or a kit pad's strip) and the tracks
-  that key them are played; the rest are emptied of notes and keep their places. Each track with an insert is measured
-  (BS.1770 gated, at its strip's output) and set against what the model says for the same 20 s: the difference (at
-  most 12 dB either way) moves that track's estimate before its level is worked out, and the report gives it
-  (`excerpt`, dB). Remembered by the song and the ops, so a second call renders nothing. `opts.excerpt: 0` leaves it
-  out. Outcome: 51 of 61 tracks within 1.5 LU (49 before), the worst 3.4 (euclid's SHAKE, a drum track with no
-  insert); AFROBEAT's GUITAR from 3.6 to 2.0. RIVER's first call 1.3 s native (0.96 before).
-- **Not yet measured**: the reverbs' energy. These are next in roadmap 7, and the fitted
-  tables go when nothing needs them.
+By rule from the same notes and roles (SmartEq.h has the list):
+- **The low end** has one or two owners: the kick (the first kit with a kick) and the bass (the BASS part that goes
+  lowest); with neither, the part that goes lowest. Under 60 Hz: the genre's choice (profile eq.lowOwner), else the bass
+  when it goes under 55 Hz (A1), else the kick; the other is shelved 3 dB at 60 Hz (a bass that stays over 70 Hz is
+  left). A genre's weight on the owners (eq.low, lowHz).
+- **Every other part** is cut under its lowest note (eq.margin 0.71: half an octave down; none under 50 Hz); a kit with
+  no kick is cut at 90 Hz; a part that plays under 125 Hz with the owners is shelved there, 1.5 dB and 2 more an octave
+  its 10th-percentile note sits under 125 Hz (at most the role's eq.clear: pads 5, keys 4, others 3).
+- **Crowding:** a lesser part (keys, pad, another) whose notes (10th to 90th percentile) cross the lead's or the
+  voice's while they play together (a quarter of its beats) is dipped where the lead's notes carry (twice its median
+  note's pitch, 300 Hz to 5 kHz, Q 1.4), 1.5 dB and up to 1.5 more by how much of the lead's range it crosses.
+- **Presence and air** by role and genre: the voice +2 dB at 3 kHz, the lead +1.5 at 2.5 kHz; air (a high shelf) for
+  the drums +1, the lead +1.5, the voice +2, the pads -1.5.
+- **The build-up:** three or more parts (not the owners, the lead or the voice) with their middle notes in 125-500 Hz,
+  each playing half its beats with two of the others: the two that sound most there (notes at once, share of the song)
+  dipped 2 dB at 220 or 350 Hz.
+- Small moves (6 dB at most), relative to what is there: a band already doing as much is left, one set the other way
+  is kept; run twice, the second run changes nothing.
+- **The dynamics:** a COMPRESSOR's threshold from the part's level by rule before its fader (what an insert hears), its
+  loud notes (its 90th-percentile velocity) and a crest by role; its ratio and attack by role; its release from the
+  notes' spacing and the tempo. TRANSIENT by role and genre (shorter on a kit of more than three hits a beat). A
+  COMPRESSOR added where the velocities spread wide (90th less 10th percentile over 45; a kit's over 50) and the genre
+  allows it (dyn.add; by default the bass, the voice and the lead). Never a character effect.
 
 ## 17. Dynamics: COMPRESSOR and TRANSIENT inserts (2026-12-06)
 
@@ -4710,8 +4470,8 @@ echoes add their repeats' power to the dry, WIDER its mono loss, SPONSOR DUCK it
 loss, SHOEBOX its HALL or its swell, whichever is louder (the swell's mean over 0.75 s, a note's time, fitted in
 s88doomed); the LAUGH TRACK as nothing (now and then). The estimates hold on a part that plays now and then. They do
 not on a part with long rests (the SHOEBOX swells through them) or on a strictly periodic part (the repeats line up
-with the notes). There SMART MIX's excerpt (17.5) hears what the model cannot: so CHANNEL 88 SIGN-OFF puts its news,
-and an orchestra hit, in its first 20 s. Costs (Model.cpp `INS_COST`): 120, 80, 32, 12, 160,
+with the notes). (SMART MIX's excerpt, which heard these through the engine, went with the rebuild of 2026-12-10:
+SMART MIX now counts an insert's gain as `packLevel` prints it, 17.) Costs (Model.cpp `INS_COST`): 120, 80, 32, 12, 160,
 60, 100, 204 cycles a sample.
 
 Tests: `s88doomed` (ctest). BOUNCE's sixteen gaps each 0.8 of the last, the last under 12 ms, the repeats where the taps

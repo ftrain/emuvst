@@ -240,7 +240,7 @@ A.smartProfile = song => {
 /** @type {(ops: unknown) => Op[]} */
 const goodOps = ops => (Array.isArray(ops) ? ops : []).filter(o => o && (o.op === 'set' || o.op === 'splice' || o.op === 'move') && Array.isArray(o.path));
 C.defs('mix', [
-  { id: 'mix.smart', args: {}, whyNot: 'SMART MIX is working', label: 'SMART MIX', short: 'SMART MIX', icon: 'smartmix', when: () => !U.mix.busy, tip: 'Set each track\'s level, pan, EQ and sends by its role', gen: () => ({}),
+  { id: 'mix.smart', args: {}, whyNot: 'SMART MIX is working', label: 'SMART MIX', short: 'SMART MIX', icon: 'smartmix', when: () => !U.mix.busy, tip: 'Set each track\'s level, EQ and dynamics from its notes and role', gen: () => ({}),
     run: c => { U.mix.busy = 1; Host.say('Mixing…');
       const prof = A.smartProfile ? A.smartProfile(M.song) : undefined;
       const ask = M.smartMix ? Promise.resolve(M.smartMix(prof ? { profile: prof } : {})).catch(() => null) : Promise.resolve(null);

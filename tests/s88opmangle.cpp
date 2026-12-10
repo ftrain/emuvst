@@ -322,13 +322,13 @@ int main() {
         r2.studio.setSong(held);
         r2.run(2);
         const Song b = r2.e().current()->song;
-        const auto ea = smart::estimate(a, r2.studio.bank()), eb = smart::estimate(b, r2.studio.bank());
-        check(ea.tracks[0].sounds && std::fabs(ea.tracks[0].meanDb - eb.tracks[0].meanDb) > 0.5,
-              "SMART MIX: an arpeggiated layer is estimated from its own notes, not the held one (" + std::to_string(ea.tracks[0].meanDb) + " vs " + std::to_string(eb.tracks[0].meanDb) + " dB)");
+        const auto ea = smart::analyze(a), eb = smart::analyze(b);
+        check(ea.tracks[0].sounds && ea.tracks[0].ioi > 0 && ea.tracks[0].ioi < eb.tracks[0].ioi / 4,
+              "SMART MIX: an arpeggiated layer is read from its own notes, not the held one (" + std::to_string(ea.tracks[0].ioi) + " s between notes, held " + std::to_string(eb.tracks[0].ioi) + ")");
         const std::string nothing = song(patch(fm(14, 100), mangle(ARP), OFF, OFF), "");
         r2.studio.setSong(nothing);
         r2.run(2);
-        const auto en = smart::estimate(r2.e().current()->song, r2.studio.bank());
+        const auto en = smart::analyze(r2.e().current()->song);
         check(!en.tracks[0].sounds, "SMART MIX: no notes, no layer");
     }
     std::printf(failures ? "OPMANGLE TEST FAILED (%d)\n" : "OPMANGLE TEST PASSED\n", failures);

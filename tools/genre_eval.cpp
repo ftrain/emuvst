@@ -326,7 +326,7 @@ int main(int argc, char** argv) {
                 st->setSong(doc);
                 Song song = songFromJson(st->song());
                 resolveSamples(song, st->bank());
-                const Json r = smart::smartMix(song, st->song(), st->bank(), c["smart"].isObject() ? c["smart"] : Json::object());
+                const Json r = smart::smartMix(song, st->song(), c["smart"].isObject() ? c["smart"] : Json::object());
                 doc = st->song();
                 applyOps(doc, r["ops"]);
                 smartReport = r["report"];
