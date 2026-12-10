@@ -76,12 +76,13 @@ struct Measure {
         else { tr.set("mode", Json(0)); tr.set("patch", item["patch"]); }
         st->setSong(song);
         Engine& e = st->engine();
-        std::vector<float> L(BLOCK), R(BLOCK), ml, mr;
+        std::vector<float> L(BLOCK), R(BLOCK);
+        meas::LoudnessMeter mm(SR);
         e.process(L.data(), R.data(), nullptr, BLOCK);
-        auto run = [&](double secs) { for (int b = 0; b < int(secs * SR / BLOCK); ++b) { e.process(L.data(), R.data(), nullptr, BLOCK); ml.insert(ml.end(), L.begin(), L.end()); mr.insert(mr.end(), R.begin(), R.end()); } };
+        auto run = [&](double secs) { for (int b = 0; b < int(secs * SR / BLOCK); ++b) { e.process(L.data(), R.data(), nullptr, BLOCK); mm.push(L.data(), R.data(), BLOCK); } };
         if (kit) for (int p = 0; p < 8; ++p) { e.noteOn(0, p, 100); run(0.3); }
         else { e.noteOn(0, 48, 100); run(1.2); e.noteOff(0, 48); run(0.4); }
-        return meas::loudness(ml, mr, SR).momentaryMax; // the loudest 400 ms: fair to a pluck and a pad alike
+        return mm.result().momentaryMax; // the loudest 400 ms: fair to a pluck and a pad alike
     }
     // a song: the whole (through the master) and each track (its output, as the mix hears it)
     struct SongLoud { double whole; std::vector<double> tracks; std::vector<int> roles; double limP99 = 0; };
@@ -89,7 +90,7 @@ struct Measure {
         auto st = fresh();
         st->setSong(song);
         Engine& e = st->engine();
-        std::vector<float> L(BLOCK), R(BLOCK), ml, mr;
+        std::vector<float> L(BLOCK), R(BLOCK);
         std::vector<std::vector<float>> to(32, std::vector<float>(BLOCK));
         float* outs[32];
         for (int c = 0; c < 32; ++c) outs[c] = to[size_t(c)].data();
@@ -97,7 +98,9 @@ struct Measure {
         st->setTransport(1, 0, 0, -1);
         st->command({ Command::Play });
         const int nt = int(song["tracks"].size());
-        std::vector<std::vector<float>> tl(static_cast<size_t>(nt)), tr(static_cast<size_t>(nt));
+        // (metered as it plays: the 100 ms energies kept, not the samples; a whole song's tracks held 2.1 GB)
+        meas::LoudnessMeter mm(SR);
+        std::vector<meas::LoudnessMeter> tm(static_cast<size_t>(nt), meas::LoudnessMeter(SR));
         // the song as SONG mode plays it from the top: its sections in order, repeats included (a song without sections:
         // its loop). It heard only the loop (16 bars when a song has none) and judged RIVER by its intro, where the
         // singer has hardly begun; SMART MIX hears the whole, and the two disagreed by 15 LU
@@ -109,19 +112,15 @@ struct Measure {
         for (int b = 0; b < int(secs * SR / BLOCK); ++b) {
             e.process(L.data(), R.data(), outs, BLOCK);
             lim.push_back(e.status().mix.limiterGr);
-            ml.insert(ml.end(), L.begin(), L.end());
-            mr.insert(mr.end(), R.begin(), R.end());
-            for (int t = 0; t < nt; ++t) {
-                tl[size_t(t)].insert(tl[size_t(t)].end(), to[size_t(2 * t)].begin(), to[size_t(2 * t)].end());
-                tr[size_t(t)].insert(tr[size_t(t)].end(), to[size_t(2 * t + 1)].begin(), to[size_t(2 * t + 1)].end());
-            }
+            mm.push(L.data(), R.data(), BLOCK);
+            for (int t = 0; t < nt; ++t) tm[size_t(t)].push(to[size_t(2 * t)].data(), to[size_t(2 * t + 1)].data(), BLOCK);
         }
         SongLoud r;
-        r.whole = meas::loudness(ml, mr, SR).integrated;
+        r.whole = mm.result().integrated;
         std::sort(lim.begin(), lim.end());
         r.limP99 = lim.empty() ? 0 : lim[lim.size() * 99 / 100];
         const Status s = e.status();
-        for (int t = 0; t < nt; ++t) { r.tracks.push_back(meas::loudness(tl[size_t(t)], tr[size_t(t)], SR).integrated); r.roles.push_back(s.mix.role[t]); }
+        for (int t = 0; t < nt; ++t) { r.tracks.push_back(tm[size_t(t)].result().integrated); r.roles.push_back(s.mix.role[t]); }
         return r;
     }
 };

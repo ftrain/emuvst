@@ -362,6 +362,10 @@ length"; it runs with `seconds: 60`.) And the 50 ms speed check is made on RIVER
 - **Streaming loudness in the tools.** `level_presets.cpp`, `mix_measure.cpp` and the tests keep whole songs in RAM
   (2.1 GB for `s88level songs`). BS.1770 gating needs only the 100 ms block energies: a streaming meter in
   tests/Loudness.h makes the tools constant-memory, which matters if a worker ever renders in the browser.
+  **Made 2026-12-10:** `meas::LoudnessMeter` (tests/Loudness.h) takes samples as they are rendered and keeps only the
+  100 ms block energies; `meas::loudness` is it, fed a whole buffer (the same sums in the same order: every number bit
+  for bit). The leveller meters as it plays: `s88level songs` from 2.04 GB at its peak to 322 MB, its output byte for
+  byte (songs and presets). mix_measure keeps its samples: it hears a song's loop alone, and its masking needs them.
 
 ---
 

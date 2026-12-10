@@ -299,6 +299,11 @@ Things already known to look at:
   92 (the rotation alone 227 to 192). s88fxpack: every one of the 19 send programs asleep after 40 s of silence, the
   same as awake to -120 dB until it slept, the next burst as loud within 1.5 dB. Five demo songs' goldens moved
   (re-blessed: the rotation's rounding, and tails under -140 dB), no preset's.*
+- *Review change 7 is done (ENGINE-REVIEW 2.2): the inserts' CHOPPER ring (2026-12-08) and the pack's programs
+  (2026-12-09) made when a song first asks for them; a prepared engine at 48 kHz 52 MB to 24.3 MB. The send slots' 5 MB
+  left on purpose. Made 2026-12-10 (Paul: "Engine review"): the tools' loudness streamed (ENGINE-REVIEW 4.5):
+  `s88level songs` 2.04 GB at its peak to 322 MB, byte for byte. Left of the review: change 2's last step, the
+  spectra measured, so the fitted tables can go.*
 
 ## 8. Many frontends on one engine; languages; right to left (parked, Paul 2026-12-09)
 

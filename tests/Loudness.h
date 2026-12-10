@@ -35,41 +35,56 @@ inline void kweight(double sr, Bq& shelf, Bq& hp) {
 
 struct Loudness { double integrated = -70, shortMax = -70, momentaryMax = -70; };
 
-// stereo (R may equal L for mono: then it counts once, as BS.1770 does for a mono file)
-inline Loudness loudness(const std::vector<float>& L, const std::vector<float>& R, double sr) {
-    const bool mono = &L == &R;
+// BS.1770 loudness, streamed: samples go in as they are rendered and only the K-weighted energy of each 100 ms block
+// is kept (gating needs nothing else), so a song's length costs 80 bytes a second, not its samples. mono: R ignored, the
+// one channel counted once, as BS.1770 does for a mono file
+struct LoudnessMeter {
     Bq s[2], h[2];
-    kweight(sr, s[0], h[0]); kweight(sr, s[1], h[1]);
-    const size_t hop = size_t(sr * 0.1), n = L.size();
-    std::vector<double> e(n / hop + 1, 0.0); // K-weighted energy per 100 ms
-    for (size_t i = 0; i < n; ++i) {
-        const double l = h[0].run(s[0].run(L[i]));
-        double v = l * l;
-        if (!mono) { const double r = h[1].run(s[1].run(R[i])); v += r * r; }
-        e[i / hop] += v;
-    }
-    const size_t nh = n / hop;
-    auto lk = [](double ms) { return ms > 0 ? -0.691 + 10 * std::log10(ms) : -200.0; };
-    std::vector<double> blocks; // 400 ms, 75% overlap
-    Loudness out;
-    for (size_t k = 3; k < nh; ++k) {
-        const double ms = (e[k] + e[k - 1] + e[k - 2] + e[k - 3]) / double(4 * hop);
-        blocks.push_back(ms);
-        out.momentaryMax = std::max(out.momentaryMax, lk(ms));
-        if (k >= 29) {
-            double s3 = 0;
-            for (size_t j = k - 29; j <= k; ++j) s3 += e[j];
-            out.shortMax = std::max(out.shortMax, lk(s3 / double(30 * hop)));
+    size_t hop = 1, at = 0;
+    double acc = 0;
+    bool mono = false;
+    std::vector<double> e; // K-weighted energy per whole 100 ms block
+    LoudnessMeter(double sr, bool isMono = false) : hop(size_t(sr * 0.1)), mono(isMono) { kweight(sr, s[0], h[0]); kweight(sr, s[1], h[1]); }
+    void push(const float* L, const float* R, size_t n) {
+        for (size_t i = 0; i < n; ++i) {
+            const double l = h[0].run(s[0].run(L[i]));
+            double v = l * l;
+            if (!mono) { const double r = h[1].run(s[1].run(R[i])); v += r * r; }
+            acc += v;
+            if (++at == hop) { e.push_back(acc); acc = 0; at = 0; }
         }
     }
-    double sum = 0; int cnt = 0;
-    for (double b : blocks) if (lk(b) > -70) { sum += b; ++cnt; }
-    if (cnt == 0) return out;
-    const double rel = lk(sum / cnt) - 10;
-    sum = 0; cnt = 0;
-    for (double b : blocks) if (lk(b) > -70 && lk(b) > rel) { sum += b; ++cnt; }
-    out.integrated = cnt ? lk(sum / cnt) : -70;
-    return out;
+    Loudness result() const {
+        const size_t nh = e.size();
+        auto lk = [](double ms) { return ms > 0 ? -0.691 + 10 * std::log10(ms) : -200.0; };
+        std::vector<double> blocks; // 400 ms, 75% overlap
+        Loudness out;
+        for (size_t k = 3; k < nh; ++k) {
+            const double ms = (e[k] + e[k - 1] + e[k - 2] + e[k - 3]) / double(4 * hop);
+            blocks.push_back(ms);
+            out.momentaryMax = std::max(out.momentaryMax, lk(ms));
+            if (k >= 29) {
+                double s3 = 0;
+                for (size_t j = k - 29; j <= k; ++j) s3 += e[j];
+                out.shortMax = std::max(out.shortMax, lk(s3 / double(30 * hop)));
+            }
+        }
+        double sum = 0; int cnt = 0;
+        for (double b : blocks) if (lk(b) > -70) { sum += b; ++cnt; }
+        if (cnt == 0) return out;
+        const double rel = lk(sum / cnt) - 10;
+        sum = 0; cnt = 0;
+        for (double b : blocks) if (lk(b) > -70 && lk(b) > rel) { sum += b; ++cnt; }
+        out.integrated = cnt ? lk(sum / cnt) : -70;
+        return out;
+    }
+};
+
+// stereo (R may equal L for mono: then it counts once, as BS.1770 does for a mono file)
+inline Loudness loudness(const std::vector<float>& L, const std::vector<float>& R, double sr) {
+    LoudnessMeter m(sr, &L == &R);
+    m.push(L.data(), R.data(), L.size());
+    return m.result();
 }
 
 // true peak: the largest of the samples and 3 points between each pair (a 4x windowed-sinc interpolation), in dBTP
