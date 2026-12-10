@@ -233,7 +233,7 @@ int main() {
         r.ip.provision(s.type);
         for (size_t i = 0; i < car.L.size(); i += BLOCK) {
             FxCtx c; c.side = side.data() + i; c.inc16 = r.clk.inc16;
-            r.ip.process(s, &o.L[i], &o.R[i], BLOCK, r.clk, 7, &c);
+            r.ip.process(s, &o.L[i], &o.R[i], int(std::min<size_t>(BLOCK, o.L.size() - i)), r.clk, 7, &c);
             if (i + BLOCK == size_t(0.45 * SR) / BLOCK * BLOCK) for (int k = 0; k < Vocoder::BANDS; ++k) envAt1[k] = r.ip.vocoder().bandEnv(k);
             if (i + BLOCK == size_t(0.95 * SR) / BLOCK * BLOCK) for (int k = 0; k < Vocoder::BANDS; ++k) envAt2[k] = r.ip.vocoder().bandEnv(k);
         }
@@ -277,7 +277,7 @@ int main() {
         Stereo o = in;
         for (size_t i = 0; i < in.L.size(); i += BLOCK) {
             InsertSlot s = slot(INS_ROTARY, { double(i) / SR < 1 ? 1.f : double(i) / SR < 4 ? 2.f : 0.f, 30, 60, 50 });
-            r.ip.process(s, &o.L[i], &o.R[i], BLOCK, r.clk, 7);
+            r.ip.process(s, &o.L[i], &o.R[i], int(std::min<size_t>(BLOCK, o.L.size() - i)), r.clk, 7);
             horn.push_back(r.ip.rotaryProc().hornHz()); drum.push_back(r.ip.rotaryProc().drumHz());
         }
         auto at = [&](std::vector<double>& v, double t) { return v[std::min(v.size() - 1, size_t(t * SR / BLOCK))]; };
@@ -376,7 +376,7 @@ int main() {
             const double t = double(i) / SR;
             const InsertSlot s = slot(INS_TAPE, { 20, 0, 0, t >= 0.5 && t < 1.6 ? 1.f : 0.f });
             FxCtx c; c.bpm = 120; c.inc16 = r.clk.inc16;
-            r.ip.process(s, &o.L[i], &o.R[i], BLOCK, r.clk, 7, &c);
+            r.ip.process(s, &o.L[i], &o.R[i], int(std::min<size_t>(BLOCK, o.L.size() - i)), r.clk, 7, &c);
             speed.push_back(r.ip.packInsert().tapeSpeed());
         }
         auto sAt = [&](double t) { return speed[std::min(speed.size() - 1, size_t(t * SR / BLOCK))]; };
@@ -457,7 +457,7 @@ int main() {
             const double t = double(i) / SR;
             const InsertSlot s = slot(INS_VINYL, { 0, 0, 0, t >= 0.5 && t < 2.0 ? 1.f : 0.f });
             FxCtx c; c.bpm = 120; c.inc16 = r.clk.inc16;
-            r.ip.process(s, &o.L[i], &o.R[i], BLOCK, r.clk, 7, &c);
+            r.ip.process(s, &o.L[i], &o.R[i], int(std::min<size_t>(BLOCK, o.L.size() - i)), r.clk, 7, &c);
             speed.push_back(r.ip.packInsert().vinylSpeed());
         }
         auto sAt = [&](double t) { return speed[std::min(speed.size() - 1, size_t(t * SR / BLOCK))]; };
@@ -476,7 +476,7 @@ int main() {
             Stereo o = imp;
             Clock clk; clk.inc16 = 8 / SR;
             const InsertSlot s = slot(INS_HALL, { 60, 20, 50, 80 }, 50);
-            for (size_t i = 0; i < o.L.size(); i += BLOCK) ip.process(s, &o.L[i], &o.R[i], BLOCK, clk, 7);
+            for (size_t i = 0; i < o.L.size(); i += BLOCK) ip.process(s, &o.L[i], &o.R[i], int(std::min<size_t>(BLOCK, o.L.size() - i)), clk, 7);
             check(!ip.hosting() && rmsDb(o, size_t(0.3 * SR), size_t(1 * SR)) < -200, "a HALL insert not provisioned: dry (no tail)");
         }
         const Stereo h = through(INS_HALL, { 60, 20, 50, 80 }, imp, 50);

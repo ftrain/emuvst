@@ -200,18 +200,18 @@ int typeMask(std::vector<uint8_t> &m, int font, const std::string &str, int maxS
 // (depth and outline, glow, shadow); 64..255 the face, 32 rows of its gradient by 6 steps of coverage.
 // Its page (43.16): MOTION (0 its bob; STILL, ROLL UP, CRAWL LEFT, ZOOM, SHAKE), SIZE (0: as big as fits), TYPE (the
 // letters typed in, this many a second over four; 0 all at once), COLOUR (0 the note's), PLACE (MIDDLE, TOP, BOTTOM).
-void words(const std::string &txt0, uint32_t seed, int speed, int t, Frame &f, int note, int font, int look, const Knobs *k) {
+void words(const std::string &txt0, uint32_t seed, int speed, int t, Frame &f, int note, int font, int look, const Knobs *kb) {
   f.px.fill(0);
   f.pal.fill(0);
   bool pitched = note >= 0;
-  int hue = hueOf(k, 3, pitched ? (note % 12) * 256 / 12 : int((seed * 53) & 255)), r0, g0, b0;
+  int hue = hueOf(kb, 3, pitched ? (note % 12) * 256 / 12 : int((seed * 53) & 255)), r0, g0, b0;
   wheel(hue, r0, g0, b0);
-  int tt = t * speed / 16, topY = 0, motion = kv(k, 0), maxSize = kv(k, 1) ? clampi(kv(k, 1) / 2, 7, 120) : 90;
+  int tt = t * speed / 16, topY = 0, motion = kv(kb, 0), maxSize = kv(kb, 1) ? clampi(kv(kb, 1) / 2, 7, 120) : 90;
   std::string txt = txt0;
-  if (kv(k, 2)) {  // TYPE: as big as the whole would be, the letters so far; a beat's rest at the end, then again
+  if (kv(kb, 2)) {  // TYPE: as big as the whole would be, the letters so far; a beat's rest at the end, then again
     Mask whole;
     maxSize = std::max(7, typeMask(whole, clampi(font, 0, FONTS - 1), txt0, maxSize, 0, 0, nullptr));
-    int n = int(txt0.size()), shown = (t * kv(k, 2) / 120) % (n + 12);
+    int n = int(txt0.size()), shown = (t * kv(kb, 2) / 120) % (n + 12);
     txt = txt0.substr(0, size_t(std::min(n, shown)));
     if (txt.empty() || txt == "/") return;
   }
@@ -220,7 +220,7 @@ void words(const std::string &txt0, uint32_t seed, int speed, int t, Frame &f, i
   if (motion == 4) maxSize = std::max(7, maxSize * (8 + (tt & 255) * 8 / 256) / 16);  // ZOOM: half size to full, again
   // ENTRANCE (43.16): how new words come in, over 10 frames: CUT, POP (from small, a little past, back), SLIDE (in from
   // the right), DROP (from above, a bounce), SPIN (turned edge-on to face you, as a card)
-  int ent = kv(k, 5), age = k ? kv(k, 7) : 255, et = age < 10 ? age : 10;
+  int ent = kv(kb, 5), age = kb ? kv(kb, 7) : 255, et = age < 10 ? age : 10;
   if (ent == 1 && et < 10) maxSize = std::max(7, maxSize * (et < 7 ? 40 + et * 72 / 7 : 112 - (et - 7) * 4) / 100);
   size = typeMask(m, clampi(font, 0, FONTS - 1), txt, maxSize, tt * 2, bob, &topY);
   if (!size) return;
@@ -239,7 +239,7 @@ void words(const std::string &txt0, uint32_t seed, int speed, int t, Frame &f, i
     for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) { int sx = W / 2 + (x - W / 2) * 256 / spinW; if (sx >= 0 && sx < W) sq[size_t(y * W + x)] = m[size_t(y * W + sx)]; }
     m.swap(sq);
   }
-  int place = kv(k, 4);
+  int place = kv(kb, 4);
   if (place) {  // TOP: its top 12 px from the screen's; BOTTOM: its foot 12 px from the bottom (a lower third)
     int y0 = H, y1 = -1;
     for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) if (m[size_t(y * W + x)]) { y0 = std::min(y0, y); y1 = y; break; }
@@ -342,11 +342,11 @@ void words(const std::string &txt0, uint32_t seed, int speed, int t, Frame &f, i
 
 // ---- the line art ---------------------------------------------------------------------------------------------------
 // Each one's page (43.16): four settings of its own and COLOUR (the fifth), each 0 its own.
-void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const Knobs *k) {
+void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const Knobs *kb) {
   f.px.fill(0);
   f.pal.fill(0);
   bool pitched = note >= 0;
-  int hue = hueOf(k, 4, pitched ? (note % 12) * 256 / 12 : int((seed * 71) & 255)), oct = pitched ? note / 12 - 5 : 0;
+  int hue = hueOf(kb, 4, pitched ? (note % 12) * 256 / 12 : int((seed * 71) & 255)), oct = pitched ? note / 12 - 5 : 0;
   int r0, g0, b0;
   wheel(hue, r0, g0, b0);
   int tt = t * speed / 16;
@@ -367,8 +367,8 @@ void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const K
   switch (g) {
     case Gen::GRID: {
       // A floor of lines to the horizon, coming at you; a sky glowing at the horizon over it; a sun if the seed says
-      int hz = kv(k, 3) ? clampi(kv(k, 3) * H / 256, 30, 150) : H * 9 / 20, rows = kv(k, 0) ? clampi(kv(k, 0), 4, 16) : clampi(8 + oct * 2, 4, 16), cols = kv(k, 1) ? clampi(kv(k, 1), 5, 24) : clampi(10 + oct * 3, 5, 24);
-      bool sun = kv(k, 2) ? kv(k, 2) == 1 : (seed & 1);  // SUN: its own (the seed's), ON or OFF
+      int hz = kv(kb, 3) ? clampi(kv(kb, 3) * H / 256, 30, 150) : H * 9 / 20, rows = kv(kb, 0) ? clampi(kv(kb, 0), 4, 16) : clampi(8 + oct * 2, 4, 16), cols = kv(kb, 1) ? clampi(kv(kb, 1), 5, 24) : clampi(10 + oct * 3, 5, 24);
+      bool sun = kv(kb, 2) ? kv(kb, 2) == 1 : (seed & 1);  // SUN: its own (the seed's), ON or OFF
       for (int k = 1; k < 64; ++k) { int i = k * 4; f.pal[size_t(k)] = mix(0, 0, 1, r0 / 2 + 2, g0 / 3, b0 / 2 + 3, i); }     // sky
       for (int k = 64; k < 128; ++k) f.pal[size_t(k)] = rgb12(r0 * (k - 64) / 400, g0 * (k - 64) / 400, b0 * (k - 64) / 300);  // floor
       for (int k = 128; k < 256; ++k) f.pal[size_t(k)] = mix(r0 / 2, g0 / 2, b0 / 2, 15, 15, 15, (k - 128) * 2);              // lines
@@ -406,7 +406,7 @@ void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const K
     }
     case Gen::SWOOP: {
       // Three ribbons sweeping across, airbrushed: bright along their crest, soft to their edges, a hard top line
-      int ribbons = kv(k, 0) ? clampi(kv(k, 0), 1, 3) : 3;
+      int ribbons = kv(kb, 0) ? clampi(kv(kb, 0), 1, 3) : 3;
       for (int r = 0; r < ribbons; ++r) {
         int rr, gg, bb;
         wheel(hue + r * 40, rr, gg, bb);
@@ -416,9 +416,9 @@ void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const K
       for (int r = 0; r < ribbons; ++r) {
         s = s * 1103515245u + 12345u;
         int amp = 30 + int(s >> 24) % 40, freq = 1 + int(s >> 16) % 2 + (pitched && oct > 0 ? oct : 0), ph = int(s >> 8) & 255;
-        if (kv(k, 1)) amp = kv(k, 1) * 80 / 255;
-        if (kv(k, 2)) freq = clampi(kv(k, 2), 1, 6);
-        int cy = H / 4 + r * H / 4, thick0 = kv(k, 3) ? clampi(kv(k, 3), 3, 40) + r * 2 : 10 + r * 4;
+        if (kv(kb, 1)) amp = kv(kb, 1) * 80 / 255;
+        if (kv(kb, 2)) freq = clampi(kv(kb, 2), 1, 6);
+        int cy = H / 4 + r * H / 4, thick0 = kv(kb, 3) ? clampi(kv(kb, 3), 3, 40) + r * 2 : 10 + r * 4;
         for (int x = 0; x < W; ++x) {
           int a = x * 256 * freq / W + ph + tt * (r + 2) / 2;
           int y = cy + sin8(a) * amp / 127, th = thick0 + sin8(a / 2 + 64) * thick0 / 254;
@@ -438,8 +438,8 @@ void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const K
     case Gen::GLOBE: {
       // A wire globe turning, tipped towards you: its lines of latitude and longitude, the far side dimmer
       glowPal();
-      int R = kv(k, 0) ? clampi(kv(k, 0) * 95 / 255, 20, 95) : clampi(70 + oct * 12, 30, 95), cx = W / 2, cy = H / 2, tilt = kv(k, 1) ? kv(k, 1) - 128 : 20;
-      int latStep = kv(k, 2) ? clampi(32 - kv(k, 2) * 24 / 255, 8, 32) : 16, lonStep = kv(k, 2) ? clampi(42 - kv(k, 2) * 32 / 255, 10, 42) : 21;
+      int R = kv(kb, 0) ? clampi(kv(kb, 0) * 95 / 255, 20, 95) : clampi(70 + oct * 12, 30, 95), cx = W / 2, cy = H / 2, tilt = kv(kb, 1) ? kv(kb, 1) - 128 : 20;
+      int latStep = kv(kb, 2) ? clampi(32 - kv(kb, 2) * 24 / 255, 8, 32) : 16, lonStep = kv(kb, 2) ? clampi(42 - kv(kb, 2) * 32 / 255, 10, 42) : 21;
       int ct = sin8(tilt + 64), st = sin8(tilt);
       auto proj = [&](int lat, int lon, int &x, int &y, int &z) {  // angles 0..255; returns 1/16 px
         int cl = sin8(lat + 64), sl = sin8(lat), cn = sin8(lon + 64), sn = sin8(lon);
@@ -460,17 +460,17 @@ void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const K
           proj(-64 + k * 128 / 32, lo + spin, x0, y0, z0), proj(-64 + (k + 1) * 128 / 32, lo + spin, x1, y1, z1);
           line(L, x0, y0, x1, y1, z0 + z1 > 0 ? 255 : 90);
         }
-      glowOut(3, kv(k, 3) ? kv(k, 3) : 96);
+      glowOut(3, kv(kb, 3) ? kv(kb, 3) : 96);
       break;
     }
     case Gen::FLARE: {
       // A lens flare: a light moving on a slow figure, its glow, its rays and a long streak across, a halo, and
       // ghosts strung back through the middle of the lens
       for (int k = 1; k < 256; ++k) f.pal[size_t(k)] = k < 128 ? rgb12(r0 * k / 127, g0 * k / 127, b0 * k / 127) : mix(r0, g0, b0, 15, 15, 15, (k - 128) * 2);
-      int path = kv(k, 3) ? kv(k, 3) : 128;  // PATH: how far it wanders (128 its own)
+      int path = kv(kb, 3) ? kv(kb, 3) : 128;  // PATH: how far it wanders (128 its own)
       int lx = W / 2 + sin8(tt / 2 + int(seed * 17)) * 110 * path / (127 * 128), ly = H / 2 + sin8(tt / 3 + 64 + int(seed * 5)) * 60 * path / (127 * 128);
-      int rays = kv(k, 0) ? clampi(kv(k, 0), 2, 16) : clampi(6 + oct * 2, 4, 12), streak = kv(k, 1) ? kv(k, 1) - 1 : 60;
-      bool ghosts = kv(k, 2) != 2;  // GHOSTS: its own (on), ON, OFF
+      int rays = kv(kb, 0) ? clampi(kv(kb, 0), 2, 16) : clampi(6 + oct * 2, 4, 12), streak = kv(kb, 1) ? kv(kb, 1) - 1 : 60;
+      bool ghosts = kv(kb, 2) != 2;  // GHOSTS: its own (on), ON, OFF
       std::vector<int> acc(size_t(PIXELS), 0);
       for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
@@ -506,8 +506,8 @@ void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const K
       // A laser show: beams fanned from a point below the screen, sweeping back and forth (each its own phase), a
       // bright spot where each leaves; the beams and their haze glowing. The octave sets how many.
       glowPal();
-      int beams = kv(k, 0) ? clampi(kv(k, 0), 2, 16) : clampi(6 + oct * 2, 3, 14), ox = W / 2 * 16, oy = (H + 8) * 16, sweep = kv(k, 1) ? kv(k, 1) / 4 : 22;
-      bool fan2 = kv(k, 2) ? kv(k, 2) == 1 : (seed & 2) != 0;  // A SECOND FAN: its own (the seed's), ON or OFF
+      int beams = kv(kb, 0) ? clampi(kv(kb, 0), 2, 16) : clampi(6 + oct * 2, 3, 14), ox = W / 2 * 16, oy = (H + 8) * 16, sweep = kv(kb, 1) ? kv(kb, 1) / 4 : 22;
+      bool fan2 = kv(kb, 2) ? kv(kb, 2) == 1 : (seed & 2) != 0;  // A SECOND FAN: its own (the seed's), ON or OFF
       uint32_t s = seed ? seed : 1;
       for (int b = 0; b < beams; ++b) {
         s = s * 1103515245u + 12345u;
@@ -526,7 +526,7 @@ void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const K
         }
       for (int y = H - 14; y < H; ++y)  // the source's hot spot, below the screen's edge
         for (int x = W / 2 - 16; x < W / 2 + 16; ++x) { int d = iabs(x - W / 2) * 2 + (H - y) * 3; if (d < 40) L[size_t(y * W + x)] = uint8_t(std::max<int>(L[size_t(y * W + x)], 255 - d * 5)); }
-      glowOut(4, kv(k, 3) ? kv(k, 3) : 230);
+      glowOut(4, kv(kb, 3) ? kv(kb, 3) : 230);
       break;
     }
     default: break;

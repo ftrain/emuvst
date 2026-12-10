@@ -261,7 +261,7 @@ int main(int argc, char** argv) {
             const size_t n = size_t(SR * 5);
             std::vector<float> iL(n, 0.f), iR(n, 0.f), oL(n), oR(n);
             iL[0] = iR[0] = 1;
-            for (size_t i = 0; i < n; i += BLOCK) fx.process(&iL[i], &iR[i], &oL[i], &oR[i], BLOCK);
+            for (size_t i = 0; i < n; i += BLOCK) fx.process(&iL[i], &iR[i], &oL[i], &oR[i], int(std::min<size_t>(BLOCK, n - i)));
             double e = 0, tail = 0, pk = 0;
             bool finite = true;
             for (size_t i = 0; i < n; ++i) {

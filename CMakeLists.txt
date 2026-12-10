@@ -49,6 +49,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
   return()
 endif()
 
+# S88_PLUGINS=OFF: the engine, the VSE-88 and their tests alone, with no JUCE and nothing fetched (a Linux box or a
+# cloud session without the plugins' GUI libraries): cmake -B build -G Ninja -DS88_PLUGINS=OFF
+option(S88_PLUGINS "Build the plugins (JUCE) and the C64 plugin; OFF: the engine, the VSE-88 and their tests alone" ON)
+if(S88_PLUGINS)
 # --- Code: JUCE (plugin), chips (C64 emulator), reSID (SID chip) -------------
 FetchContent_Declare(juce  GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 9.0.6 GIT_SHALLOW TRUE)
 FetchContent_Declare(chips GIT_REPOSITORY https://github.com/floooh/chips.git GIT_TAG 7ef8776f637a6424ac615da64de6b968b06de791)
@@ -119,8 +123,9 @@ target_link_libraries(EmuVST PRIVATE machine EmuVSTData juce::juce_audio_utils
 add_executable(smoketest tests/smoketest.cpp)
 target_link_libraries(smoketest PRIVATE machine)
 target_compile_definitions(smoketest PRIVATE RES_DIR="${RES}")
-enable_testing()
 add_test(NAME smoketest COMMAND smoketest WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+endif() # S88_PLUGINS
+enable_testing()
 
 # =============================================================================
 # STELLATE 88: an imaginary 1986 groovebox (src/stellate88, ui/)
@@ -133,6 +138,11 @@ if(MSVC)
   target_compile_options(s88_engine PRIVATE /W4)
 else()
   target_compile_options(s88_engine PRIVATE -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion -O2)
+  # (x86-64 without AVX: the four-voice lanes' double and mask vectors are 256 bits wide and pass in memory, between the
+  # engine's own functions only; the compiler's note on that ABI is not a fault)
+  if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
+    target_compile_options(s88_engine PRIVATE -Wno-psabi)
+  endif()
   # S88_WERROR=ON (tools/check.sh full builds the engine and the VSE-88 so): any warning stops the build
   option(S88_WERROR "the engine and the VSE-88 built with -Werror" OFF)
   if(S88_WERROR)
@@ -254,6 +264,7 @@ target_link_libraries(s88measure PRIVATE s88_engine)
 target_compile_definitions(s88measure PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 target_compile_options(s88measure PRIVATE -O2)
 
+if(S88_PLUGINS)
 # The plugin: the engine, MIDI from the host, host sync, nine stereo outputs, and the
 # screen (everything in ui/, served from BinaryData to a WebBrowserComponent).
 juce_add_plugin(STELLATE88
@@ -304,6 +315,7 @@ foreach(fmt VST3 AU Standalone)
       VERBATIM)
   endif()
 endforeach()
+endif() # S88_PLUGINS
 
 # MXA-88 and DSP-88 rev B: the trim, the master, the reverbs and the REMIX, by the numbers
 add_executable(s88mix tests/s88mix.cpp)

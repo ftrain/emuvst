@@ -5,6 +5,7 @@
  * Generated from the files' own symbols by tools/musl_prefix.sh: run it when a file is added. */
 #ifndef S88M_PREFIX_H
 #define S88M_PREFIX_H
+#include "s88m_glibc.h" /* (Linux: glibc's <math.h> and the renames below) */
 #define hidden __attribute__((__visibility__("hidden")))
 #define __cos s88m___cos
 #define __cosdf s88m___cosdf

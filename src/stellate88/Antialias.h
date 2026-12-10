@@ -147,8 +147,9 @@ class FlushDenormals {
 public:
     FlushDenormals() {
 #if defined(__SSE2__) || defined(_M_X64)
-        old = _mm_getcsr();
-        _mm_setcsr(old | 0x8040);
+        const unsigned csr = _mm_getcsr();
+        old = csr;
+        _mm_setcsr(csr | 0x8040u);
 #elif defined(__aarch64__)
         uint64_t f;
         __asm__ __volatile__("mrs %0, fpcr" : "=r"(f));

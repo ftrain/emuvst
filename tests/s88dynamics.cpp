@@ -87,7 +87,7 @@ int main() {
         compP(s.p, -40, 20, atk, rel);
         std::vector<float> L(in), R(in);
         Clock clk;
-        for (size_t i = 0; i < in.size(); i += BLOCK) ip.process(s, &L[i], &R[i], BLOCK, clk, 1);
+        for (size_t i = 0; i < in.size(); i += BLOCK) ip.process(s, &L[i], &R[i], int(std::min<size_t>(BLOCK, in.size() - i)), clk, 1);
         // the gain per millisecond (the peak of out against the peak of in, over 1 ms windows)
         auto gainAt = [&](double t) { return peakDb(L, t, t + 0.001) - peakDb(in, t, t + 0.001); };
         const double g0 = gainAt(0.45), g1 = gainAt(1.15), g2 = gainAt(1.95);
