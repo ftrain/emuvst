@@ -33,8 +33,8 @@ the order above, two or three tracks at once.
 
 ## 2. Small fixes (an hour or two each)
 
-1. **Genre search filters.** COMPOSE's search shows only the genres that match (it highlights them today). Both views.
-2. **The splash's logotype colour-cycles.** The STELLATE 88 wordmark runs through the palette, as a 1988 title screen.
+1. **Genre search filters.** COMPOSE's search shows only the genres that match (it highlights them today). Both views. *Made (52b70c9).*
+2. **The splash's logotype colour-cycles.** The STELLATE 88 wordmark runs through the palette, as a 1988 title screen. *Made (c557c35).*
    Off under reduced motion.
 3. **No SID.** Every mention of the SID (the C64's chip: the AND-ed waves' history, comments, the spec, the UI's words)
    becomes the **STELLATE 84**, the fictional machine before this one. The waves keep their sound; the story is ours.
@@ -796,6 +796,8 @@ feed of generated synth music plus scrolling text and ads. Therefore we should s
   no breath), SWEDISH COOK (sing-song pitch, rounded vowels, a bounce), MRS. PIG (a diva's vibrato and swoop through a
   snout), and a nasal frog tenor (Paul's "Kermie"). Each its tract, range, breath, vibrato and wobble, levelled. The
   names that are someone else's characters get our own names on the panel; Paul's names stay in this note.
+  *Made (2026-12-08, 838f79d; spec 21.7): GHOST CHOIR, BREATHER, GOBLINS, COCAINE, LUTEFISK, PRIMA SOW, POND TENOR,
+  each levelled within 2 dB of the TENOR. The story above was made in the same commit (the head of docs/STELLATE88.md).*
 - **Effects that were obviously bad in retrospect** (Paul: "What can we do with ping pong that was obviously bad in
   retrospect. Like each effect gets clickier or the balls do a repeating ever faster bounce"). Ideas, each an insert
   or a mode on one we have, in the house manner:
