@@ -133,6 +133,11 @@ Measured 2026-12-07: a merge's check took 12 to 14 minutes. The native build of 
   slower): `rest`, then the sweep in 16 parts by song and track, 31 s; each track on a fresh machine, as its own part
   found it measuring what the track before had left playing (BOSSA's bass, silent in its first bar, was measured as
   playing). s88arrange 47 s to 13 s: `rest`, and following the chords in 8 parts by song.
+  Then the next four the same way (2026-12-10, Paul: "Go"): s88budget 85 s (every demo song played through) to 25 s,
+  s88golden 48 s to 10 s (by a hash of each name, so each part still finds a golden gone), s88sound 39 s and s88mix 38 s
+  to about 15 s. No test now runs past 40 s, but the whole of ctest stays at 100 s on this Mac: its 134 tests are 1,670
+  s of work over 18 jobs, so the cores are the limit. Faster now means less work: the tests that render whole songs to
+  read their notes (s88arrange's following, s88budget's pool) could read them without the audio.
 
 ## 5. Dead code and legacy thinking
 

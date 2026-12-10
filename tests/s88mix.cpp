@@ -72,11 +72,17 @@ std::string patch(const std::string& ops, const std::string& extra = "") {
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     const std::string ui = S88_UI_DIR;
+    // (no arguments: everything. `rest`: all but REMIX at every mode and length. `remix K N`: that alone, every Nth mode
+    // from the Kth, so ctest runs it in N parts side by side: 32 of the 38 s whole)
+    const std::string mode = argc > 1 ? argv[1] : "";
+    const bool rest = mode != "remix", remixOn = mode != "rest";
+    const int partN = mode == "remix" && argc > 3 ? std::max(1, std::atoi(argv[3])) : 1, partK = partN > 1 ? std::atoi(argv[2]) % partN : 0;
     const std::string lib = readFile(ui + "/samples.json"), wav = readFile(ui + "/samples.wav");
     Rig rig(lib, wav);
 
+    if (rest) { // (everything before REMIX at every mode and length)
     // ---------------------------------------------------------------- nothing dips the bass under the kick (ROOM is gone)
     {
         double dips[2] = {}, upper[2] = {};
@@ -505,8 +511,10 @@ int main() {
         check(atHalf > 135 && atHalf < 145 && at2 == 160 && worst < 0.5, "a tempo change while playing glides there in a straight line over 2 s");
     }
 
+    } // (rest)
+
     // ---------------------------------------------------------------- REMIX: every mode at every length
-    {
+    if (remixOn) {
         bool ok = false;
         Json s = Json::parse(readFile(ui + "/songs/acid-jam.json"), &ok);
         const double bpm = s["bpm"].num(120), bar = 60 / bpm * 4;
@@ -517,7 +525,7 @@ int main() {
         r.st.command({ Command::Play });
         for (int b = 0; b < int(1.0 * SR / BLOCK); ++b) r.block(false);
         for (int m = 0; m < RM_COUNT; ++m)
-            for (int len = 0; len < numRemixLen; ++len) {
+            for (int len = 0; len < numRemixLen && m % partN == partK; ++len) {
                 ++runs;
                 bool handled = false;
                 Json args = Json::array();
@@ -545,7 +553,7 @@ int main() {
     // the separate outputs (2b.2): a track's output carries that track and nothing else. Four tracks, each holding a
     // note (110, 156, 233, 349 Hz: none a harmonic of another), the mixer's helpers off; each output's own tone against the others'
     // (a DFT bin each); the outputs of tracks the song does not have are silent, and a muted track's output too.
-    {
+    if (rest) {
         auto goertzel = [](const std::vector<float>& x, size_t a, double hz) {
             const double w = 2 * M_PI * hz / SR, N = double(x.size() - a); double re = 0, im = 0; size_t k = 0;
             for (size_t i = a; i < x.size(); ++i, ++k) { const double v = x[i] * (0.5 - 0.5 * std::cos(2 * M_PI * double(k) / N)); re += v * std::cos(w * double(k)); im -= v * std::sin(w * double(k)); } // (a Hann window: no leakage)

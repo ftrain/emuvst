@@ -78,15 +78,20 @@ std::string songOf(const std::string& tracks, const std::string& scenes, const s
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     const std::string ui = S88_UI_DIR, tests = S88_TESTS_DIR;
+    // (no arguments: everything. `rest`: all but the demo songs played through. `songs K N`: those alone, every Nth song
+    // from the Kth, so ctest runs them in N parts side by side: 82 of the 85 s whole)
+    const std::string mode = argc > 1 ? argv[1] : "";
+    const bool rest = mode != "songs", songsOn = mode != "rest";
+    const int partN = mode == "songs" && argc > 3 ? std::max(1, std::atoi(argv[3])) : 1, partK = partN > 1 ? std::atoi(argv[2]) % partN : 0;
     const std::string meta = readFile(ui + "/samples.json"), wav = readFile(ui + "/samples.wav");
 
     // ---- eight tracks: the engine's slots, the host's parameters
     check(numTracks == 8 && numParams == 97 + 8 * EP_COUNT + numGroups * GP_COUNT + EP_COUNT, "eight tracks: the engine's slots and the host parameters (97, then 8 x 4 EQ, 2 x 5 GROUP, 4 MASTER EQ)");
 
     // ---- the fold-down, against the fixtures (the JS kernel's ui/os/doc/fold.js is checked against the same)
-    {
+    if (rest) {
         const bool write = std::getenv("S88_WRITE_FIXTURES") != nullptr;
         int n = 0, ok = 0;
         for (const char* f : { "river11", "euclid10" }) {
@@ -122,7 +127,7 @@ int main() {
     }
 
     // ---- program change: track 0 plays a saw in section 1 (bars 0-1) and program 1 (silent) in section 2 (bars 2-3)
-    {
+    if (rest) {
         Rig r;
         r.studio.loadLibrary(meta, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
         const std::string notes = "{\"s\":0,\"n\":60,\"l\":4,\"v\":100},{\"s\":8,\"n\":64,\"l\":4,\"v\":100}";
@@ -169,7 +174,7 @@ int main() {
     }
 
     // ---- the pool: a note past it takes the least audible voice anywhere
-    {
+    if (rest) {
         Rig r;
         Engine& e = r.e();
         const std::string s = songOf(track("A", patch(4), "") + "," + track("B", patch(4), ""), "[{\"id\":\"s1\",\"pats\":[0,0]}]", "[]");
@@ -223,7 +228,7 @@ int main() {
     }
 
     // ---- RAM: samples made on the machine fit in it; past it, cut short; full, refused
-    {
+    if (rest) {
         Studio st;
         st.loadLibrary(meta, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
         st.prepare(SR, BLOCK);
@@ -243,7 +248,7 @@ int main() {
 
     // ---- the EXPANDED card's disk (roadmap 14.6, section 45): long user samples go there; the period machine makes 12 s
     // at most; the MEMORY page's tally item by item, and what would not fit without the card
-    {
+    if (rest) {
         Studio st;
         st.loadLibrary(meta, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
         st.prepare(SR, BLOCK);
@@ -272,11 +277,16 @@ int main() {
     }
 
     // ---- every demo song fits its machine's pool (RIVER asks for EXPANDED: its singer and choir, honestly priced, pass 256), and a render is the same twice
-    {
+    if (songsOn) {
         int fit = 0, n = 0;
-        for (const auto& f : std::filesystem::directory_iterator(ui + "/songs")) {
+        std::vector<std::filesystem::path> songs;
+        for (const auto& f : std::filesystem::directory_iterator(ui + "/songs"))
+            if (f.path().extension() == ".json" && f.path().filename() != "index.json") songs.push_back(f.path());
+        std::sort(songs.begin(), songs.end());
+        for (size_t si = 0; si < songs.size(); ++si) {
+            if (int(si % size_t(partN)) != partK) continue;
+            const std::filesystem::directory_entry f(songs[si]);
             const std::string name = f.path().filename().string();
-            if (f.path().extension() != ".json" || name == "index.json") continue;
             Rig r;
             r.studio.loadLibrary(meta, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
             const Json j = parsed(readFile(f.path().string()));
@@ -292,7 +302,7 @@ int main() {
             ++n; fit += after == before ? 1 : 0;
             if (after != before) std::printf("     %s: %u notes taken by the budget\n", name.c_str(), after - before);
         }
-        check(n >= 10 && fit == n, "every demo song plays within its machine's pool, RIVER with the EXPANDED card (" + std::to_string(fit) + " of " + std::to_string(n) + ")");
+        check((n >= 10 || partN > 1) && fit == n, "every demo song plays within its machine's pool, RIVER with the EXPANDED card (" + std::to_string(fit) + " of " + std::to_string(n) + ")");
         auto render = [&]() {
             Rig r;
             r.studio.loadLibrary(meta, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
@@ -305,10 +315,10 @@ int main() {
             for (int b = 0; b < barBlocks(104, 4); ++b) { r.run(1); for (float x : r.L) sum += double(x) * double(x); }
             return sum;
         };
-        const double a = render(), b = render();
+        const double a = partK == 0 ? render() : 1, b = partK == 0 ? render() : 1; // (in the first part)
         check(a > 0 && a == b, "RIVER's peak renders the same twice, bit for bit");
     }
-    {   // OP_COST is in C++ (Model.cpp) and in the screen (ui/model.js M.OP_COST): the two held equal, kind by kind
+    if (rest) {   // OP_COST is in C++ (Model.cpp) and in the screen (ui/model.js M.OP_COST): the two held equal, kind by kind
         // (docs/ENGINE-REVIEW.md change 3)
         const std::string js = readFile(ui + "/model.js");
         const size_t at = js.find("M.OP_COST = {"), end = at == std::string::npos ? at : js.find('}', at);

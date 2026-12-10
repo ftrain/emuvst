@@ -222,13 +222,19 @@ void basic(const std::string& name, const std::vector<float>& x, double minPeak 
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     const std::string ui = S88_UI_DIR;
+    // (no arguments: everything. `rest`: all but every patch preset. `presets K N`: that alone, every Nth preset from
+    // the Kth, so ctest runs it in N parts side by side: 33 of the 39 s whole)
+    const std::string mode = argc > 1 ? argv[1] : "";
+    const bool rest = mode != "presets", presetsOn = mode != "rest";
+    const int partN = mode == "presets" && argc > 3 ? std::max(1, std::atoi(argv[3])) : 1, partK = partN > 1 ? std::atoi(argv[2]) % partN : 0;
     const std::string lib = readFile(ui + "/samples.json"), wav = readFile(ui + "/samples.wav");
     Rig rig(lib, wav);
     const char* whisper = std::getenv("S88_WHISPER");
     std::vector<std::string> speechWavs;
 
+    if (rest) { // (everything before the presets)
     // ---------------------------------------------------------------- pitch of the pitched types
     struct PitchCase { const char* name; std::string op; double hz; };
     const std::vector<PitchCase> pitched = {
@@ -607,8 +613,10 @@ int main() {
         check(eight < 0.16 * S88_CPU_SCALE, "eight 4-singer choirs at once run under 16% of a core");
     }
 
+    } // (rest)
+
     // ---------------------------------------------------------------- every patch preset, at C3 and C5
-    {
+    if (presetsOn) {
         const char* cd = std::getenv("S88_CONTENT");
         const std::string dir = cd != nullptr && *cd ? cd : ui;
         const std::string presets = readFile(dir + "/presets/patches.json");
@@ -620,7 +628,9 @@ int main() {
             Rig pr(slib, swav);
             pr.studio.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
             int bad = 0, quiet = 0, loud = 0, offPitch = 0, n = 0;
+            int idx = 0;
             for (const auto& item : list.items()) {
+                if (idx++ % partN != partK) continue;
                 const Json& p = item["patch"].isObject() ? item["patch"] : item;
                 const std::string name = item["name"].str(p["name"].str("?")), cat = item["cat"].str("");
                 // for a fair pitch, the routes to PITCH (vibrato, scoops) are taken out; the sound is otherwise the preset's
