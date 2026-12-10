@@ -6157,6 +6157,7 @@ bit. Nothing fuses (`-ffp-contract=off`, as the engine) and the maths is the eng
 | KPOW d a b, KSIN d a, KFLOOR d a | a^b (0 for a < 0), sin(2 pi a), floor |
 | KIFNEG d a | d = a if d < 0 (a register's first value: -1 in `init`) |
 | KLEN d line | the line's length in samples (the seconds asked x SR, and 4) |
+| KLAST d b | block b's last sample: a signal read as a control (an envelope steering a filter) |
 | QLP QHP QAP q a imm | biquad q designed: low-, high-, all-pass at a Hz, Q imm (0.1..40) |
 
 | block | cycles | does, for each sample of the chunk |
@@ -6214,7 +6215,7 @@ or kept in C++ where the microcode cannot match it.
 [{ id, type, x, y, p }], wires: [{ from, out, to, in }] }` (a port by its name or its place). `S88Micro.compile(graph)`
 makes a program, or says in words why not; the engine never sees the graph. The nodes (`S88Micro.NODES`, each with
 its sockets, its params and a line about it): IN (the track, L and R) and OUT; KNOB (one of the insert's four, LO to
-HI, straight or exponential), NUMBER, BEATS (a length at the song's tempo), C+ and Cx (controls added, multiplied);
+HI, straight or exponential), NUMBER, BEATS (a length at the song's tempo), C+ and Cx (controls added, multiplied), CONTROL (a signal read as a control, its last value a chunk);
 GAIN, ADD, MULT, MIX; LOWPASS, HIGHPASS, ALLPASS (a biquad channel each: 32 in all); DELAY (its MAX is its memory, at
 most four); LFO, NOISE; DRIVE (tanh), SATURATE (the echo's cubic), CLIP, RECTIFY, FOLLOW (an envelope), SMOOTH. A socket
 is a signal (a block) or a control (a value a chunk); a control into a signal's socket is held across the chunk, a
@@ -6244,3 +6245,23 @@ summed, then written; the core's price the engine's; and through the browser's e
 inserts on every track: IN to OUT bit for bit as without them, GAIN 0 silent, a LOWPASS at 100 Hz darker.
 `tests/wasm_vs_native.mjs`: ACID JAM with the microcode ECHO as a USER insert on every track, heard, and bit for bit
 in the browser's engine and the plugin's.
+
+**DESIGN, the page** (`ui/os/app/design.js`, its commands; `ui/os/hires/pages/v-design.js`). A utilities page of six
+tools: GENRE, VIDEO EFFECT, MUSIC EFFECT, MANGLER, WIPE and VOICE DESIGN. MUSIC EFFECT DESIGN is the first made; the
+others say what they will make, and come next on the same microcode. Down the left, the song's designs (NEW: empty,
+the track in to out, or from one of five factory patches: TAPE DELAY, AUTO-WAH, TREMOLO, RING MOD, DIRT BOX), RENAME,
+DELETE and USE (a USER insert playing it on the track). In the middle the patch: nodes as bevelled boxes on a board,
+dragged by their titles; inputs down a box's left, outputs down its right; a click on an output then an input plugs a
+cable (one in each input; a click on a plugged input pulls it), amber for a signal, blue for a control. On the right
+the node picked (what it is, its settings as sliders), the insert's four knob names, the price (cycles a sample, the
+song's DSP-88 load) and the program listing. Every edit recompiles; a patch that does not compile keeps its error,
+shown in red, and its insert passes the track dry until it does. Every edit is a command in the core (`design.*`).
+
+**USER on MIX.** A USER insert's four knobs are named by its design, and the free cell beside MIX picks which design
+it plays (`insert.prog`), with a pencil that opens it on DESIGN (`design.edit`). Deleting a design renumbers the USER
+inserts that play later ones and leaves the ones that played it dry (`prog` -1).
+
+The node kinds (`S88Micro.NODES`): IN, OUT; KNOB (an insert knob, 0..1), NUMBER, BEATS (a length in beats, seconds),
+C+ and Cx (control arithmetic), CONTROL (a signal's last value as a control: FOLLOW into a filter's frequency);
+GAIN, ADD, MULT, MIX; LOWPASS, HIGHPASS, ALLPASS; DELAY (a line; its output read before its input is written, so a
+feedback loop needs one); LFO, NOISE; DRIVE, SATURATE, CLIP, RECTIFY; FOLLOW, SMOOTH.

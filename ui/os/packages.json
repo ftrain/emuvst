@@ -145,6 +145,7 @@
     "sample.js",
     "audio.js",
     "memory.js",
+    "design.js",
     "help.js",
     "files.js",
     "band.js",
@@ -236,6 +237,7 @@
     "pages/v-perform.js",
     "pages/v-band.js",
     "pages/v-files.js",
+    "pages/v-design.js",
     "vid.js",
     "channel.js",
     "pages/v-vid.js"

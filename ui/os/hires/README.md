@@ -41,6 +41,7 @@ not moved to `app/` yet define them here too (the root README says how they move
 - `pages/v-perform.js`
 - `pages/v-band.js`
 - `pages/v-files.js`
+- `pages/v-design.js`
 - `vid.js`
 - `channel.js`
 - `pages/v-vid.js`

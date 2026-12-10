@@ -10,7 +10,7 @@
     ["KSET", "W", "-", "-", 1, 1, 1], ["KMOV", "W", "K", "-", 1, 1, 0], ["KADD", "W", "K", "K", 1, 1, 0], ["KSUB", "W", "K", "K", 1, 1, 0],
     ["KMUL", "W", "K", "K", 1, 1, 0], ["KDIV", "W", "K", "K", 1, 1, 0], ["KMIN", "W", "K", "K", 1, 1, 0], ["KMAX", "W", "K", "K", 1, 1, 0],
     ["KADDI", "W", "K", "-", 1, 1, 1], ["KMULI", "W", "K", "-", 1, 1, 1], ["KPOW", "W", "K", "K", 1, 1, 0], ["KSIN", "W", "K", "-", 1, 1, 0],
-    ["KFLOOR", "W", "K", "-", 1, 1, 0], ["KIFNEG", "W", "K", "-", 1, 1, 0], ["KLEN", "W", "L", "-", 1, 1, 0],
+    ["KFLOOR", "W", "K", "-", 1, 1, 0], ["KIFNEG", "W", "K", "-", 1, 1, 0], ["KLEN", "W", "L", "-", 1, 1, 0], ["KLAST", "W", "B", "-", 1, 1, 0],
     ["QLP", "Q", "K", "-", 1, 1, 1], ["QHP", "Q", "K", "-", 1, 1, 1], ["QAP", "Q", "K", "-", 1, 1, 1],
     ["BSET", "B", "-", "-", 2, 0, 1], ["BK", "B", "K", "-", 2, 0, 0], ["BMOV", "B", "B", "-", 2, 0, 0], ["BADD", "B", "B", "B", 2, 0, 0],
     ["BSUB", "B", "B", "B", 2, 0, 0], ["BMUL", "B", "B", "B", 2, 0, 0], ["BADDK", "B", "B", "K", 2, 0, 0], ["BMULK", "B", "B", "K", 2, 0, 0],
@@ -75,7 +75,7 @@
   const NODES = {
     IN: { group: 'IO', ins: [], outs: [['L', 'a'], ['R', 'a']], params: [], about: 'THE TRACK, LEFT AND RIGHT' },
     OUT: { group: 'IO', ins: [['L', 'a'], ['R', 'a']], outs: [], params: [], about: 'WHAT COMES OUT, LEFT AND RIGHT' },
-    KNOB: { group: 'CONTROL', ins: [], outs: [['v', 'c']], params: [['knob', 0, 0, 3], ['lo', 0, -100000, 100000], ['hi', 1, -100000, 100000], ['curve', 0, 0, 1]], about: 'ONE OF THE INSERT\'S FOUR KNOBS, FROM LO TO HI (CURVE 1: EXPONENTIAL)' },
+    KNOB: { group: 'CONTROL', ins: [], outs: [['v', 'c']], params: [['knob', 0, 0, 3], ['lo', 0, -100000, 100000], ['hi', 1, -100000, 100000], ['curve', 0, 0, 1]], about: 'AN INSERT KNOB, FROM LO TO HI (CURVE 1 IS EXPONENTIAL)' },
     NUMBER: { group: 'CONTROL', ins: [], outs: [['v', 'c']], params: [['v', 1, -100000, 100000]], about: 'A NUMBER' },
     BEATS: { group: 'CONTROL', ins: [], outs: [['secs', 'c']], params: [['beats', 1, 0.0625, 16]], about: 'A LENGTH IN BEATS, IN SECONDS AT THE SONG\'S TEMPO' },
     'C+': { group: 'CONTROL', ins: [['a', 'c'], ['b', 'c']], outs: [['v', 'c']], params: [['a', 0, -100000, 100000], ['b', 0, -100000, 100000]], about: 'A + B' },
@@ -95,6 +95,7 @@
     CLIP: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['level', 1, 0, 16]], about: 'CLIPPED HARD AT LEVEL' },
     RECTIFY: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [], about: 'THE SIGNAL\'S SIZE (ABS)' },
     FOLLOW: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['ms', 10, 0.1, 2000]], about: 'AN ENVELOPE: THE SIZE, SMOOTHED OVER MS' },
+    CONTROL: { group: 'CONTROL', ins: [['in', 'a']], outs: [['v', 'c']], params: [], about: 'A SIGNAL READ AS A CONTROL (ITS LAST VALUE, EVERY 64 SAMPLES): AN ENVELOPE STEERING A FILTER' },
     SMOOTH: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['ms', 10, 0.1, 2000]], about: 'A ONE-POLE LOW-PASS OVER MS' },
   };
 
@@ -204,6 +205,7 @@
           const a = input(n, 0, 'c'), b = input(n, 1, 'c'), k = kNew();
           emit(T === 'C+' ? 'KADD' : 'KMUL', k, a.c, b.c); out(0, { c: k }); continue;
         }
+        if (T === 'CONTROL') { const x = input(n, 0, 'a'), k = kNew(); emit('KLAST', k, x.a); done(x); out(0, { c: k }); continue; }
         if (T === 'NOISE') { const s = kNew(0x9E3779B9 >>> 0 ^ (nextK * 7919)), b = bTake(); emit('BNOISE', b, s); out(0, { a: b }); continue; }
         if (T === 'LFO') {
           const hz = input(n, 0, 'c'), dep = input(n, 1, 'c'), inc = kNew(), ph = kNew(), b = bTake();

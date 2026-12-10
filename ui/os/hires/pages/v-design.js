@@ -1,0 +1,172 @@
+// STELLATE 88 page: DESIGN (docs/STELLATE88.md section 49), the design tools. Down the left, the six tools and the
+// song's designs; in the middle the patch, in the machine's manner: boxes for the nodes, cables between their
+// sockets (a signal's amber, a control's blue), the track in at the left and out at the right; on the right, the node
+// picked (what it is, its settings), the insert's four knobs as the design names them, its price in the DSP-88's
+// cycles and the program it compiles to, listed. The logic and the commands: the core's, os/app/design.js.
+(function () {
+'use strict';
+const Host = window.S88Host;
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C, MC = window.S88Micro, A = window.S88App;
+const U = V.U;
+const clamp = Host.clamp;
+V.add({ key: 'design', name: 'DESIGN', icon: 'pencil', tip: 'Design your own effects: patches of nodes, run in the DSP-88\'s microcode', draw });
+
+const LEFT = 196, RIGHT = 236, NW = 96, TH = 14, ROW = 12; // the columns; a node's width, its title, a socket's row
+const AUDIO = 'amber', CTRL = 't4';
+const pan = { prog: -1, x: 0, y: 0 }; // (the board's view: where it is panned to, for the design shown)
+/** a node's box at the patch's origin: its height from its sockets
+ * @param {MicroNode} n */
+const nodeH = n => { const T = MC.NODES[n.type]; return TH + 4 + Math.max(1, T.ins.length, T.outs.length) * ROW; };
+/** @param {MicroNode} n @param {number} i @param {boolean} out @param {number} ox @param {number} oy */
+const sock = (n, i, out, ox, oy) => ({ x: ox + (n.x || 0) + (out ? NW : 0), y: oy + (n.y || 0) + TH + 4 + i * ROW + ROW / 2 });
+
+/** @param {Rect} r */
+function draw(r) {
+  const c = V.header(r, 'DESIGN', 'pencil');
+  tools(c.x + 6, c.y, LEFT - 10, c.h - 6);
+  const tool = A.DESIGN_TOOLS[U.design.tool] || A.DESIGN_TOOLS[2];
+  const mx = c.x + LEFT, mw = c.w - LEFT - RIGHT - 6;
+  if (!tool.ready) { soon(tool, mx, c.y, mw + RIGHT, c.h - 6); return; }
+  const p = A.designProg(M.song);
+  patch(p, mx, c.y, mw, c.h - 6);
+  side(p, mx + mw + 6, c.y, RIGHT - 6, c.h - 6);
+}
+
+// ======================================================================= the tools and the designs
+/** @param {number} x @param {number} y @param {number} w @param {number} h */
+function tools(x, y, w, h) {
+  const r = K.panel(x, y, w, 6 * 20 + 24, 'TOOLS', { icon: 'pencil' });
+  A.DESIGN_TOOLS.forEach((t, i) => {
+    const yy = r.y + i * 20, on = U.design.tool === i;
+    K.button('dz.tool' + i, r.x, yy, r.w, 18, { cmd: 'design.tool', args: { value: i }, label: t.name.replace(/ DESIGN$/, ''), icon: t.icon, on, col: 'select', tip: C.tipOf('design.tool', { value: i }) + (t.ready ? '' : ' (to come)') });
+    if (!t.ready) K.label('dz.soon' + i, r.x + r.w - 34, yy + 9, 30, 'SOON', on ? 'ink' : 'g6', 'small', 'right');
+  });
+  const tool = A.DESIGN_TOOLS[U.design.tool];
+  if (!tool || !tool.ready) return;
+  const y2 = y + 6 * 20 + 34, list = /** @type {MicroProg[]} */ (/** @type {any} */ (M.song).micro || []);
+  const q = K.panel(x, y2, w, h - (y2 - y), 'DESIGNS', { icon: 'link' });
+  K.menuButton('dz.new', q.x, q.y, 70, 18, { cmd: 'design.new', label: 'NEW', primary: true, menuW: 220, items: () => [{ cmd: 'design.new', args: {}, label: 'EMPTY: IN TO OUT' }].concat(A.DESIGN_FACTORY.map((f, i) => ({ cmd: 'design.new', args: { factory: i }, label: f.name }))) });
+  K.button('dz.ren', q.x + 74, q.y, 22, 18, { cmd: 'design.rename', label: '' });
+  K.button('dz.del', q.x + 100, q.y, 22, 18, { cmd: 'design.remove', label: '' });
+  K.button('dz.use', q.x + 126, q.y, q.w - 126, 18, { cmd: 'design.use', label: 'USE', icon: null });
+  const ly = q.y + 22, rows = Math.max(1, Math.floor((q.h - 26) / 18));
+  if (!list.length) { G.wrap('NO DESIGNS YET. NEW MAKES ONE: EMPTY, OR FROM ONE OF THE FACTORY\'S.', q.w, 'small').forEach((s, i) => G.text(q.x, ly + 8 + i * 11, s, 'g5', 'small')); return; }
+  K.list('dz.list', q.x, ly, q.w, rows * 18, { n: list.length, rowH: 18, sel: U.design.prog, cmd: 'design.prog',
+    tip: i => list[i].error ? 'It does not compile: ' + list[i].error : list[i].name + ': ' + (list[i].cost || 0) + ' cycles a sample',
+    click: i => C.exec('design.prog', { value: i }),
+    draw: (i, rx, ry, rw, rh, hv, sel) => { const pr = list[i]; G.text(rx + 4, ry + rh / 2, G.fit(pr.name, rw - 50, 'ui'), sel ? 'white' : 'ink', 'ui'); G.rtext(rx + rw - 4, ry + rh / 2, pr.error ? '!' : String(pr.cost || 0), pr.error ? 'rec' : sel ? 'white' : 'g5', 'small'); } });
+}
+
+/** a tool still to come: what it will make
+ * @param {{ name: string, about: string }} t @param {number} x @param {number} y @param {number} w @param {number} h */
+function soon(t, x, y, w, h) {
+  const r = K.panel(x, y, w, 120, t.name, { icon: 'pencil' });
+  G.wrap(t.about + '. IT RUNS IN THE SAME MICROCODE AS MUSIC EFFECT DESIGN, AND COMES NEXT.', r.w - 8, 'ui').forEach((s, i) => G.text(r.x + 4, r.y + 12 + i * 16, s, 'ink', 'ui'));
+}
+
+// ======================================================================= the patch
+/** @param {MicroProg | null} p @param {number} x @param {number} y @param {number} w @param {number} h */
+function patch(p, x, y, w, h) {
+  const r = K.panel(x, y, w, h, p ? p.name + (p.error ? '  ·  DOES NOT COMPILE' : '  ·  ' + (p.cost || 0) + ' CYCLES') : 'NO DESIGN', { icon: 'link', col: p && p.error ? 'rec' : 'g3' });
+  const g = p && p.graph;
+  if (!g) { G.wrap('NEW, ON THE LEFT, MAKES A DESIGN: THE TRACK IN AND OUT, THEN NODES BETWEEN.', r.w - 20, 'ui').forEach((s, i) => G.text(r.x + 10, r.y + 20 + i * 16, s, 'g5', 'ui')); return; }
+  // the add-a-node menu, by group
+  const types = A.DESIGN_NODE_TYPES;
+  K.menuButton('dz.add', r.x, r.y, 110, 18, { cmd: 'design.add', label: 'ADD A NODE', icon: 'plus', menuW: 200, items: () => types.map(t => ({ cmd: 'design.add', args: { type: t, x: pan.x + 120 + Math.floor(Math.random() * 12) * 8, y: pan.y + 40 + Math.floor(Math.random() * 16) * 8 }, label: t, hint: MC.NODES[t].group, tip: MC.NODES[t].about })) });
+  K.button('dz.rm', r.x + 114, r.y, 22, 18, { cmd: 'design.removeNode', args: { id: U.design.sel }, label: '' });
+  if (U.design.wire) K.label('dz.wiring', r.x + 142, r.y + 9, r.w - 146, 'NOW AN INPUT: CLICK ONE (OR THE PATCH TO LET GO)', 'amber', 'small');
+  // the board, and when the patch is bigger than it, a bar under it and beside it to pan
+  const ext = g.nodes.reduce((e, n) => [Math.max(e[0], (n.x || 0) + NW + 16), Math.max(e[1], (n.y || 0) + nodeH(n) + 16)], [0, 0]);
+  const SB = K.SB(), wantX = ext[0] > r.w, wantY = ext[1] > r.h - 22 - (wantX ? SB : 0);
+  const px = r.x, py = r.y + 22, pw = r.w - (wantY ? SB : 0), ph = r.h - 22 - (wantX ? SB : 0);
+  if (pan.prog !== U.design.prog) Object.assign(pan, { prog: U.design.prog, x: 0, y: 0 });
+  pan.x = clamp(pan.x, 0, Math.max(0, ext[0] - pw)); pan.y = clamp(pan.y, 0, Math.max(0, ext[1] - ph));
+  if (wantX) K.scrollbar('dz.sbx', px, py + ph, pw, SB, { axis: 'x', pos: pan.x, view: pw, total: ext[0], notch: 16, set: v => { pan.x = v; }, area: { x: px, y: py, w: pw, h: ph }, tip: 'Pan the patch' });
+  if (wantY) K.scrollbar('dz.sby', px + pw, py, SB, ph, { axis: 'y', pos: pan.y, view: ph, total: ext[1], notch: 16, set: v => { pan.y = v; }, area: { x: px, y: py, w: pw, h: ph }, tip: 'Pan the patch' });
+  G.fill(px, py, pw, ph, 'g2');
+  for (let gx = px + 8; gx < px + pw; gx += 16) for (let gy = py + 8; gy < py + ph; gy += 16) G.fill(gx, gy, 1, 1, 'g4'); // (the board's holes)
+  K.region(px, py, pw, ph, { id: 'dz.board', under: true, cmd: 'design.select', tip: 'The patch: drag a node by its title; an output, then an input, plugs a cable', click: () => { U.design.wire = null; C.exec('design.select', { id: '' }); } });
+  G.clip(px, py, pw, ph);
+  const ox = px + 4 - pan.x, oy = py + 4 - pan.y, byId = new Map(g.nodes.map(n => [n.id, n]));
+  // the cables, under the boxes
+  for (const wr of g.wires) {
+    const a = byId.get(wr.from), b = byId.get(wr.to); if (!a || !b) continue;
+    const oi = typeof wr.out === 'number' ? wr.out : MC.NODES[a.type].outs.findIndex(q => q[0] === wr.out), ii = typeof wr.in === 'number' ? wr.in : MC.NODES[b.type].ins.findIndex(q => q[0] === wr.in);
+    if (oi < 0 || ii < 0) continue;
+    const s = sock(a, oi, true, ox, oy), e = sock(b, ii, false, ox, oy), kind = MC.NODES[a.type].outs[oi][1];
+    cable(s.x, s.y, e.x, e.y, kind === 'a' ? AUDIO : CTRL);
+  }
+  // the boxes
+  for (const n of g.nodes) node(n, ox, oy, px, py, pw, ph);
+  G.unclip();
+}
+/** a cable that sags a little between two sockets
+ * @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 @param {Colour} c */
+function cable(x0, y0, x1, y1, c) {
+  const sag = 12 + Math.abs(x1 - x0) * 0.08, hx = Math.min(30, Math.max(4, (x1 - x0) / 2)), pts = []; // (handles no longer than half the way: a short cable does not loop)
+  for (let i = 0; i <= 16; ++i) { const t = i / 16, u = 1 - t; pts.push([u * u * u * x0 + 3 * u * u * t * (x0 + hx) + 3 * u * t * t * (x1 - hx) + t * t * t * x1, u * u * u * y0 + 3 * u * u * t * (y0 + sag) + 3 * u * t * t * (y1 + sag) + t * t * t * y1]); }
+  G.poly(pts, 'black', 3); G.poly(pts, c, 1);
+}
+/** @param {MicroNode} n @param {number} ox @param {number} oy @param {number} px @param {number} py @param {number} pw @param {number} ph */
+function node(n, ox, oy, px, py, pw, ph) {
+  const T = MC.NODES[n.type], x = ox + (n.x || 0), y = oy + (n.y || 0), h = nodeH(n), on = U.design.sel === n.id;
+  if (x > px + pw || y > py + ph || x + NW < px || y + h < py) return;
+  /** a control only where the board shows it whole @param {number} rx @param {number} ry @param {number} rw @param {number} rh */
+  const shown = (rx, ry, rw, rh) => rx >= px && ry >= py && rx + rw <= px + pw && ry + rh <= py + ph;
+  const io = n.type === 'IN' || n.type === 'OUT';
+  G.fill(x + 2, y + 2, NW, h, 'black');
+  G.bevel(x, y, NW, h, true, on ? 'g13' : 'face'); G.frame(x - 1, y - 1, NW + 2, h + 2, on ? 'amber' : 'ink');
+  G.fill(x, y, NW, TH, io ? 'g3' : T.group === 'CONTROL' ? CTRL : 'g5');
+  G.text(x + 4, y + TH / 2, G.fit(n.type + (n.type === 'KNOB' ? ' ' + (((n.p || {}).knob || 0) + 1) : ''), NW - 8, 'small'), 'white', 'small');
+  // its title: select, and drag to move
+  if (shown(x, y, NW, TH)) K.region(x, y, NW, TH, { id: 'dz.n.' + n.id, float: true, cursor: 'hand', cursorDrag: 'grabbing', cmd: 'design.move', tip: n.type + ': ' + T.about.toLowerCase() + '. Drag to move',
+    down: (mx, my) => { C.exec('design.select', { id: n.id }); if (K.drag) /** @type {any} */ (K.drag).at = [mx - x, my - y]; },
+    up: (mx, my, d) => { if (!d || !d.moved) return; const at = /** @type {any} */ (d).at || [0, 0]; C.exec('design.move', { id: n.id, x: clamp(Math.round((mx - at[0] - ox) / 8) * 8, 0, 1600), y: clamp(Math.round((my - at[1] - oy) / 8) * 8, 0, 1200) }); } });
+  // the sockets: inputs down the left, outputs down the right
+  T.ins.forEach((q, i) => {
+    const s = sock(n, i, false, ox, oy), wired = /** @type {MicroGraph} */ ((A.designProg(M.song) || {}).graph).wires.some(w => w.to === n.id && (w.in === i || w.in === q[0]));
+    G.fill(s.x - 3, s.y - 3, 6, 6, 'black'); G.fill(s.x - 2, s.y - 2, 4, 4, q[1] === 'a' ? AUDIO : CTRL);
+    G.text(s.x + 6, s.y, q[0].toUpperCase(), 'ink', 'small');
+    if (shown(s.x - 4, s.y - 5, 30, 10)) K.region(s.x - 4, s.y - 5, 30, 10, { id: 'dz.i.' + n.id + '.' + i, float: true, cursor: 'finger', cmds: ['design.wire', 'design.unwire'], tip: q[0].toUpperCase() + ' (' + (q[1] === 'a' ? 'a signal' : 'a control') + ')' + (wired ? ': click to pull its cable' : U.design.wire ? ': click to plug the cable in' : ''),
+      click: () => { const w = U.design.wire; if (w) C.exec('design.wire', { from: w.from, out: w.out, to: n.id, in: i }); else if (wired) C.exec('design.unwire', { to: n.id, in: i }); } });
+  });
+  T.outs.forEach((q, i) => {
+    const s = sock(n, i, true, ox, oy), lit = U.design.wire && U.design.wire.from === n.id && U.design.wire.out === i;
+    G.fill(s.x - 3, s.y - 3, 6, 6, lit ? 'white' : 'black'); G.fill(s.x - 2, s.y - 2, 4, 4, q[1] === 'a' ? AUDIO : CTRL);
+    G.rtext(s.x - 6, s.y, q[0].toUpperCase(), 'ink', 'small');
+    if (shown(s.x - 26, s.y - 5, 30, 10)) K.region(s.x - 26, s.y - 5, 30, 10, { id: 'dz.o.' + n.id + '.' + i, float: true, cursor: 'finger', cmd: 'design.wire', tip: q[0].toUpperCase() + ': click, then an input, to plug a cable', click: () => { U.design.wire = lit ? null : { from: n.id, out: i }; } });
+  });
+}
+
+// ======================================================================= the node, the knobs, the price, the listing
+/** @param {MicroProg | null} p @param {number} x @param {number} y @param {number} w @param {number} h */
+function side(p, x, y, w, h) {
+  const g = p && p.graph, n = g ? g.nodes.find(q => q.id === U.design.sel) : null;
+  const top = K.panel(x, y, w, 150, n ? n.type : 'THE NODE', { icon: 'hand' });
+  if (!n) G.wrap('CLICK A NODE\'S TITLE: ITS SETTINGS SHOW HERE.', top.w, 'small').forEach((s, i) => G.text(top.x, top.y + 8 + i * 11, s, 'g5', 'small'));
+  else {
+    const T = MC.NODES[n.type], lines = G.wrap(T.about, top.w, 'small').slice(0, 3);
+    lines.forEach((s, i) => G.text(top.x, top.y + 6 + i * 10, s, 'g5', 'small'));
+    T.params.slice(0, 5).forEach((q, i) => {
+      const yy = top.y + 10 + lines.length * 10 + i * 19, log = q[2] > 0 && q[3] / q[2] >= 100;
+      K.slider('dz.q' + i, top.x, yy, top.w, 16, C.bind('design.param', { id: n.id, name: q[0] }, { label: q[0].toUpperCase(), lw: 54, vw: 52, min: q[2], max: q[3], def: q[1],
+        step: Number.isInteger(q[1]) && q[3] - q[2] <= 16 ? 1 : undefined, fmt: (/** @type {number} */ v) => Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'K' : String(+(+v).toPrecision(3)), curve: log ? 'log' : undefined }));
+    });
+  }
+  // the four knobs, as the USER insert shows them
+  const ky = y + 160, kp = K.panel(x, ky, w, 2 * 20 + 24, 'THE INSERT\'S KNOBS', { icon: 'pMix' });
+  const knobs = (p && p.knobs) || ['P1', 'P2', 'P3', 'P4'];
+  for (let k = 0; k < 4; ++k) K.button('dz.k' + k, kp.x + (k % 2) * (kp.w / 2), kp.y + Math.floor(k / 2) * 20, kp.w / 2 - 2, 18, { cmd: 'design.knob', args: { k }, label: (k + 1) + ' ' + (knobs[k] || 'P' + (k + 1)), icon: null });
+  // the price and the program
+  const ly = ky + 74, lp = K.panel(x, ly, w, h - (ly - y), 'MICROCODE', { icon: 'mMEMORY' });
+  if (!p) return;
+  const cost = p.cost || 0, load = M.dspLoad ? M.dspLoad(M.song).load : 0;
+  K.label('dz.cost', lp.x, lp.y + 6, lp.w, p.error ? 'DOES NOT COMPILE' : cost + ' CYCLES A SAMPLE  ·  ' + (p.code || []).length + ' STEPS', p.error ? 'rec' : 'ink', 'small');
+  K.meter(lp.x, lp.y + 14, lp.w, 4, Math.min(1, cost / MC.CAPACITY), { bg: 'g8', pad: 0 });
+  K.label('dz.load', lp.x, lp.y + 26, lp.w, 'THE SONG\'S DSP-88: ' + Math.round(100 * load / (M.DSP_CAPACITY || 1536)) + '%', 'g5', 'small');
+  const body = p.error ? G.wrap(p.error, lp.w, 'small') : A.designListing(M.song);
+  const room = Math.max(0, Math.floor((lp.h - 40) / 10));
+  body.slice(0, room).forEach((s, i) => G.text(lp.x, lp.y + 40 + i * 10, G.fit(s, lp.w, 'small'), p.error ? 'rec' : 'ink', 'small'));
+  if (body.length > room) G.text(lp.x, lp.y + 40 + room * 10, '… ' + (body.length - room) + ' MORE', 'g5', 'small');
+}
+})();

@@ -58,6 +58,12 @@
       "cmds": ["insert.type", "menu.insertPreset", "insert.bypass", "insert.remove", "insert.mix", "insert.param", "insert.gate", "insert.key", "insert.keyHp"]
     },
     {
+      "name": "A USER INSERT",
+      "where": "the insert editor, with a USER insert in front",
+      "text": "A USER insert plays one of your designs from DESIGN. Its knobs are named by the design. DESIGN, beside MIX, picks which design it plays, and the pencil opens it on DESIGN.",
+      "cmds": ["insert.prog"]
+    },
+    {
       "name": "MASTER EQ, LISTEN",
       "where": "under the strips, beside the insert editor",
       "text": "EQ turns the master EQ on or off, with LO, MID, HI and LC. MONO lets you hear the mix in mono without changing the song. A and B hold two mixes: press B, change the mix, then switch between A (as it was) and B (the new one). The meter shows the phase: +1 is mono, under 0 cancels in mono. S shows how wide the mix is.",

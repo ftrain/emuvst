@@ -41,7 +41,7 @@ enum Kind : uint8_t { K_NONE, K_B, K_K, K_KW, K_Q, K_L, K_CH };
 enum Op : uint8_t {
     NOP,
     // scalars (once a chunk)
-    KSET, KMOV, KADD, KSUB, KMUL, KDIV, KMIN, KMAX, KADDI, KMULI, KPOW, KSIN, KFLOOR, KIFNEG, KLEN,
+    KSET, KMOV, KADD, KSUB, KMUL, KDIV, KMIN, KMAX, KADDI, KMULI, KPOW, KSIN, KFLOOR, KIFNEG, KLEN, KLAST,
     QLP, QHP, QAP, // a biquad designed: low-pass, high-pass, all-pass (Biquad's own), at the frequency in a K, the Q immediate
     // blocks (each over the chunk)
     BSET, BK, BMOV, BADD, BSUB, BMUL, BADDK, BMULK, BADDI, BMULI, BMIN, BMAX, BCLIP, BABS, BTANH, BSAT, BSIN,

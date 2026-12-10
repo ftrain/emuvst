@@ -13,8 +13,11 @@ LO.FRAME = ['transport.play', 'transport.loop', 'transport.stop', 'transport.rec
 // what LO-RES leaves out, and why (an id, or 'prefix.*')
 // HI-RES pages LO-RES has no page for yet, and why
 /** @type {Record<string, string>} */
-const LATER_PAGES = { help: "HELP, the manual: LO-RES's own is with LO-RES, at the roadmap's end" };
+const LATER_PAGES = { help: "HELP, the manual: LO-RES's own is with LO-RES, at the roadmap's end", design: "DESIGN, the patch editor: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)" };
 LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own: LO.EXCLUDE[id] = 'why')
+  'design.*': "DESIGN, the patch editor: HI-RES's for now (with LO-RES, at the roadmap's end)",
+  'go.design': "DESIGN: HI-RES's for now (with LO-RES, at the roadmap's end)",
+  'insert.prog': "a USER insert's design: HI-RES's for now (with DESIGN on LO-RES, at the roadmap's end)",
   'help.open': "HELP, the manual: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)",
   'help.chapter': "HELP's chapters: HI-RES's for now (with LO-RES, at the roadmap's end)",
   'help.back': "HELP's BACK: HI-RES's for now (with LO-RES, at the roadmap's end)",

@@ -12,7 +12,7 @@ const C = window.S88C, L = window.S88L;
 const A = window.S88App;
 const U = window.S88State.U;
 /** the chapters in order: THE MACHINE, then the pages as their tabs run */
-const CHAPTERS = ['machine', 'arrange', 'chords', 'notes', 'sound', 'table', 'driver', 'mod', 'sample', 'audio', 'memory', 'mix', 'vid', 'band', 'files'];
+const CHAPTERS = ['machine', 'arrange', 'chords', 'notes', 'sound', 'table', 'driver', 'mod', 'sample', 'audio', 'memory', 'mix', 'vid', 'band', 'files', 'design'];
 // the icons drawn here rather than in tools/icons/src (the VID page's, os/app/video.js): the glossary's last family
 /** @type {HelpIconFamily[]} */
 const DRAWN = [{ family: 'video', title: 'Video', icons: [

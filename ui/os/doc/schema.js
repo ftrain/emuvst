@@ -86,7 +86,8 @@ function build(M) {
   // GATE listens to: -1 the track itself, or another track (by index; keyPad -1 the whole track, 0..7 one pad of a kit);
   // the key's high-pass, 0 off, else the LOW CUT's scale (M.eqCutHz)
   const insert = obj({ type: oneOf(M.INSERT_TYPES.map((/** @type {any} */ t) => t.name), 'OFF'), p: arr(num(0, 100, 50), 0, 8), steps: int(0, 0xFFFF, 0xFFFF), mix: num(0, 100, 100), mode: int(0, 2, 0), on: bit(1),
-    key: int(-1, (M.MAX_TRACKS || 8) - 1, -1), keyPad: int(-1, 7, -1), keyHp: num(0, 127, 0) });
+    key: int(-1, (M.MAX_TRACKS || 8) - 1, -1), keyPad: int(-1, 7, -1), keyHp: num(0, 127, 0),
+    prog: int(-1, 63, -1) }); // (section 49: a USER insert's program, song.micro[prog]; -1 none)
   S.insert = insert;
   // the strip EQ (14.1): 0..127 each; gains 64 flat (0 -15 dB, 127 +15 dB); the frequencies and Q on log scales through
   // their defaults (lowF 20..500 Hz, 64 = 100 Hz; midF 200 Hz..8 kHz, 55 = 1 kHz; midQ 0.3..6, 51 = 1; highF 1.5..16 kHz,
@@ -195,6 +196,9 @@ function build(M) {
     seed: int(0, 1e9, 1), tables: arr(table, 0, 64), band: nul(any(null)),
     // the cubes resampled on the machine (section 46): a name the TABLE operators play, the media id of its frames
     cubes: arr(obj({ name: str(24, 'CUBE'), media: int(1, 0x7FFFFFFF, 1), dims: arr(int(1, 8, 1), 3, 3) }, { req: ['media'] }), 0, 16),
+    // the song's microcode programs (section 49): each { mc, name, about, knobs, lines, init, code } as the engine reads
+    // it (src/stellate88/MicroProg.h), with DESIGN's graph it was compiled from, its cost and any error (S88Micro)
+    micro: arr(obj({ name: str(24, 'USER') }, { open: true }), 0, 64),
     pron: obj({}, { open: true }), // the song's own pronunciations: a word to ARPAbet ({ read: 'R IY1 D' })
     fold: nul(any(null)), // what the fold-down did to a song of more than eight tracks (section 22; ui/os/doc/fold.js)
     machine: obj({ expanded: bit(0), dac: oneOf(['PERIOD', 'CLEAN', '8-BIT'], 'CLEAN'), dsp: oneOf(['B', 'C'], 'B') }), // dsp: the DSP-88's revision (3.1; missing: B, as an older song sounded) // the machine the song asks for: the EXPANDED card (section 22); the converter, PERIOD (the ISD-88's own) or CLEAN (a hi-fi card, section 20)

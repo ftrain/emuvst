@@ -983,7 +983,13 @@ fields sit on top of them and don't move when the voice changes, apart from LENG
    DRIVE, SATURATE, CLIP, RECTIFY, FOLLOW, SMOOTH ...) to a program: what goes nowhere left out, loops only through a
    DELAY, registers given back, refusals in words; the core's verifier and price held to the engine's. Tests:
    micro.test.mjs (refusals, order, price, and compiled USER inserts in the browser's engine: IN to OUT bit for bit).
-   Next: the USER insert on the screen, then DESIGN.*
+   Step 3, made (2026-12-09): DESIGN, a page of six tools, MUSIC EFFECT DESIGN first: the song's designs (NEW, empty
+   or from five factory patches: TAPE DELAY, AUTO-WAH, TREMOLO, RING MOD, DIRT BOX), the patch as boxes and cables on
+   a board (drag a node, an output then an input plugs a cable), the node's settings, the four knob names, the price
+   and the listing; every edit a `design.*` command in the core, recompiled. On MIX a USER insert's knobs are named by
+   its design, which a picker chooses (`insert.prog`), and a pencil opens it on DESIGN. A CONTROL node (KLAST).
+   Next (step 4): more factory effects ported to microcode, then the other tools (MANGLER, WIPE, VIDEO EFFECT, GENRE,
+   VOICE DESIGN) and a USER oscillator.*
 
 ## Found on the way (2026-12-09)
 

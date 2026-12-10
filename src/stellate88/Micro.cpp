@@ -30,6 +30,7 @@ const OpInfo OPS[OP_COUNT] = {
     { "KFLOOR", K_KW, K_K, K_NONE, 1, true, false },
     { "KIFNEG", K_KW, K_K, K_NONE, 1, true, false },    // d = a, if d < 0 (a register's first value: -1 in init)
     { "KLEN", K_KW, K_L, K_NONE, 1, true, false },      // d = line a's length in samples
+    { "KLAST", K_KW, K_B, K_NONE, 1, true, false },     // d = block a's last sample (a signal read as a control, once a chunk)
     { "QLP", K_Q, K_K, K_NONE, 1, true, true },         // biquad d a low-pass at a Hz, Q imm
     { "QHP", K_Q, K_K, K_NONE, 1, true, true },
     { "QAP", K_Q, K_K, K_NONE, 1, true, true },
@@ -217,6 +218,7 @@ void Machine::run(const float* inL, const float* inR, float* outL, float* outR, 
             case KFLOOR: kd = std::floor(ka); break;
             case KIFNEG: if (kd < 0) kd = ka; break;
             case KLEN: kd = double(L[in.a].buf.size()); break;
+            case KLAST: kd = B[in.a][m - 1]; break;
             case QLP: Q[in.d].lowpass(ka, im, sr); break;
             case QHP: Q[in.d].highpass(ka, im, sr); break;
             case QAP: Q[in.d].allpass(ka, im, sr); break;

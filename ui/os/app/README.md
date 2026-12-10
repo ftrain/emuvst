@@ -23,6 +23,9 @@ pages share is on `S88App` (A). HI-RES's `V` reads through to it, so the drawing
   buses (`group.*`), a DRUMS track's pad strips (`pad.*`), the KEYs (`insert.key`, `insert.keyHp`), the master EQ, MONO,
   the A/B. Shared: `A.insList`, `A.insOwner`, `A.insOps` (an insert of a track, a GROUP or a pad), `A.keyChoices`,
   `A.padStrip`, `A.groups`, `A.remapKeys`; `A.deskLo` for drawing.
+- `design.js`: DESIGN (section 49): the design tools; MUSIC EFFECT DESIGN's patches of nodes compiled to the DSP-88's
+  microcode (`S88Micro`) and kept in `song.micro` (`design.*`; `insert.prog` on MIX picks the one a USER insert plays).
+  Shared: `A.DESIGN_TOOLS`, `A.DESIGN_FACTORY`, `A.DESIGN_NODE_TYPES`, `A.designProg`, `A.designEntry`, `A.designListing`.
 - `mix.js`: MIX (sections 3 and 35): the inserts (`insert.*`), the sends, levels, pans, roles, the effects and their
   chain (`fx.*`), the master (`mix.*`, `song.master`), SMART MIX. Shared: `A.mixCols` (the strips in order),
   `A.smartReport`, `A.smartItems`, `A.cutText`; `A.mixLo` for drawing.
