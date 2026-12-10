@@ -666,8 +666,17 @@ kept, so references to them still hold).
 - *Made (2026-12-10)*: the LO-RES pages put off until now. THE VOICE (SOUND, a VOICE operator: every one of the
   voice's own values, the VOICES list, SAVE); MEMORY's CPU and SYSTEM views (the poll and SYSTEM's lines and verdict
   now the core's, both screens read them); HELP under MORE (a chapter at a time, SHOW ME, BACK; a long press on any
-  control offers HELP, the manual at its command). The tutorials stay HI-RES's (their steps are its controls). Not
-  yet: VID's controls; DESIGN waits on its own session.
+  control offers HELP, the manual at its command). The tutorials stay HI-RES's (their steps are its controls). DESIGN
+  waits on its own session.
+- *Made (2026-12-10)*: LO-RES VID's controls (Paul: "Yes"). Eight views behind one views button: PICTURE (on its
+  side the picture on the left, a tap FULL SCREEN, the four channels' faders, MUTE and SOLO on the right), CHANNEL (the
+  picked channel's source, presets, own settings, blend, place, envelope and what plays it), SETUP, CLIPS, LIBRARY
+  (the films as running tiles), CUES, WIPES (the family's tiles, a cue's edge) and BLOCKS. Upright every view has the
+  picture on top. FULL SCREEN works in LO-RES (a tap leaves; leaving the card leaves it). A master fader's long-press
+  RESET no longer hands PERFORM a SMOOTH it doesn't take. Also found by the walk: a click or tap on FULL SCREEN never
+  left it (HI-RES too: only Escape did); ADD CUE after bar 999 was refused; a second tap on MORE now scrolls its list to
+  the top. The touch walk signs the cable channel off after each gesture, as the HI-RES walk does. 632 of 632 routes by
+  touch at 320 and 433 wide and 560 high. Screenshots: docs/lores/iphone-*-vid*.png.
 
 ### 9. An accessible STELLATE 88 (low vision, blind)
 
@@ -805,7 +814,7 @@ feed of generated synth music plus scrolling text and ads. Therefore we should s
   - no undo steps pile up; a slot that fails is skipped; your song comes back on SIGN OFF;
   - tested with a night on the test's clock (10:40 PM to 6:05 AM).
   
-  Not yet: ad clips (the ads are stills) and the LO-RES controls (VID is HI-RES's until LO-RES's turn).
+  Not yet: ad clips (the ads are stills). LO-RES's controls: made 2026-12-10.
 
 ## VSE-88: text of your own, and scrolling text (Paul, 2026-12-08)
 

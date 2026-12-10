@@ -135,5 +135,15 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
 ['sub.pick', 'sub.show', 'sub.addVar', 'sub.dupVar', 'sub.rep', 'sub.dissolve', 'sub.resize', 'sub.move'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB; });
 ['sub.delVar', 'sub.moveVar'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB.concat([['sub.addVar', {}]]); });
 ['mangle.select', 'mangle.bypass', 'mangle.left', 'mangle.right', 'mangle.remove', 'mangle.param', 'mangle.saveSet'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['mangle.add', {}], ['mangle.add', {}]]; });
+// (an AUDIO track's edits want a take: one imported; an operator's tabs a pitched track's operator that sounds; the CUBE a
+// pitched track)
+const TAKE = [['track.mode', { v: 3 }], ['audio.import', {}]];
+['audio.select', 'audio.selectAll', 'audio.edit', 'audio.trim', 'audio.cube'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || TAKE; });
+LO.PATHS['audio.selectNone'] = TAKE.concat([['audio.selectAll', {}]]);
+LO.PATHS['audio.untrim'] = TAKE.concat([['audio.selectAll', {}], ['audio.trim', {}]]);
+LO.PATHS['audio.effect'] = TAKE.concat([['audio.fx', { value: 3 }]]);
+LO.PATHS['op.tab'] = LO.PATHS['op.tab'] || [['op.kind', { type: 'SAMPLE' }, PITCHED]];
+LO.PATHS['table.cube'] = LO.PATHS['table.cube'] || [['lo.view', { page: 'table', v: 'frames' }, PITCHED]];
+LO.PATHS['table.back'] = LO.PATHS['table.back'] || [['lo.view', { page: 'table', v: 'frames' }, PITCHED]];
 LO.pathOf = id => LO.PATHS[id] || null;
 })();

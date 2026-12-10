@@ -66,7 +66,7 @@ function picture(x, y, w, h) {
 // FULL SCREEN: the picture alone, as big as it goes in whole pixels (SOFT and TV: as big as it goes), on black; a click
 // or Escape leaves. Drawn instead of the screen while it is on (main.js asks first)
 vid.drawFull = () => {
-  const ui = /** @type {VidUi & { fullAt?: number }} */ (vid.ui()); if (ui.full && (U.page !== 'vid' || (U.lo && U.lo.on))) ui.full = 0; // (leaving VID, or in LO-RES, leaves it)
+  const ui = /** @type {VidUi & { fullAt?: number }} */ (vid.ui()); if (ui.full && (U.page !== 'vid' || (U.lo && U.lo.on && (U.lo.tab !== 'more' || U.lo.card !== 'vid')))) ui.full = 0; // (leaving VID, or LO-RES's VID card, leaves it)
   if (!ui.full) return false;
   G.begin(); const W = G.W || 1024, H = G.H || 640;
   G.fill(0, 0, W, H, 'black');
@@ -76,8 +76,8 @@ vid.drawFull = () => {
   const sharp = vid.master(M.song).screen === 'SHARP', k = Math.min(W / vid.W, H / vid.H), sc = sharp ? Math.max(1, Math.floor(k)) : k;
   const w = vid.W * sc, h = vid.H * sc;
   picture(Math.round((W - w) / 2), Math.round((H - h) / 2), w, h);
-  K.region(0, 0, W, H, { id: 'vid.fullPic', cmd: 'vid.full', tip: 'Click or press Escape to leave' });
-  if (K.now() - (ui.fullAt || 0) < 2500) K.label('vid.fullSay', 8, H - 10, 300, 'F OR ESCAPE LEAVES', 'g8', 'small');
+  K.region(0, 0, W, H, { id: 'vid.fullPic', cmd: 'vid.full', cursor: 'finger', tip: 'Click or press Escape to leave', click: () => C.exec('vid.full') });
+  if (K.now() - (ui.fullAt || 0) < 2500) K.label('vid.fullSay', 8, H - 10, Math.min(300, W - 16), U.lo && U.lo.on ? 'A TAP LEAVES' : 'F OR ESCAPE LEAVES', 'g8', 'small');
   return true;
 };
 

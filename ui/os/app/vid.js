@@ -179,7 +179,7 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
   { id: 'vid.cueAdd', args: {}, label: 'ADD CUE', icon: 'plus', tip: 'A cue on the bar after the last, a channel wiped in', when: c => vid.cues(c.s).length < vid.MAX_CUES, gen: () => ({}),
     // (playing: on the next bar, so it shows at once; else four bars after the last, or bar 2, so the channel is seen to come in)
     run: c => { const l = vid.cues(c.s), last = l[l.length - 1], next = vid.playing() ? Math.floor(vid.pos() / 16) + 1 : -1;
-      return vid.cueAddOps(c.s, last ? { bar: Math.min(999, next >= 0 ? next : last.bar + 4), ch: (last.ch + 1) % 4, do: 'WIPE IN', wipe: (last.wipe + 1) % vid.WIPE_COUNT } : { bar: next >= 0 ? next : 1, ch: 1, do: 'WIPE IN', wipe: 0 }); } },
+      return vid.cueAddOps(c.s, last ? { bar: Math.min(999, next >= 0 ? next : last.bar + 4), ch: (last.ch + 1) % 4, do: 'WIPE IN', wipe: (last.wipe + 1) % vid.WIPE_COUNT } : { bar: Math.min(999, next >= 0 ? next : 1), ch: 1, do: 'WIPE IN', wipe: 0 }); } },
   { id: 'vid.cuePlay', args: { k: 'int' }, label: 'PLAY THE CUE', icon: 'play', tip: (c, a) => 'Play from the bar before cue ' + ((a.k | 0) + 1) + ', to see it', gen: cueGen(() => ({})),
     run: (c, a) => { const q = vid.cues(c.s)[a.k | 0]; if (q) A.transport({ type: 'LOCATE', bar: Math.max(0, q.bar - 1) }); } },
   { id: 'vid.cueDel', args: { k: 'int' }, label: 'DELETE CUE', icon: 'del', tip: 'Take the cue out', gen: cueGen(() => ({})), run: (c, a) => vid.cueDelOps(c.s, a.k | 0) },

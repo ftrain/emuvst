@@ -1,18 +1,205 @@
-// STELLATE 88: LO-RES VID (docs/STELLATE88.md 43; HI-RES's VID, os/hires/pages/v-vid.js). The VSE-88's picture as a
-// card of MORE; its controls are HI-RES's until LO-RES's turn at the end of the roadmap.
+// STELLATE 88: LO-RES VID (docs/STELLATE88.md 43; HI-RES's VID, os/hires/pages/v-vid.js). The VSE-88 as a card of
+// MORE, its HI-RES page's panels as views a finger can work: PICTURE (the picture, FULL SCREEN, the four channels'
+// faders, MUTE and SOLO), CHANNEL (the picked channel: its source, presets, its own settings, envelope and what plays
+// it), SETUP (the chip, the master, the cartridge, KARAOKE), CLIPS, LIBRARY, CUES, WIPES and BLOCKS. Held upright
+// every view has the picture at its top.
 (function () {
 'use strict';
-const G = window.S88G, K = window.S88K, V = window.S88V, LO = V.lo, vid = V.vid;
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C, LO = V.lo, vid = V.vid;
+const A = window.S88App, VP = A.vidParts, CH = [0, 1, 2, 3], SLOTS = VP.SLOTS, CHCOL = VP.CHCOL;
+const BL = () => V.channel; // (BLOCKS: os/hires/channel.js)
 LO.EXCLUDE = LO.EXCLUDE || {};
-LO.EXCLUDE['vid.*'] = "the VSE-88's VID page: its LO-RES controls come with the rest of LO-RES, at the end of the roadmap (Paul, 2026-12-08)";
-// LO-RES (13.7): VID stands as a card of MORE, the picture alone; its controls are HI-RES's until LO-RES's turn
-LO.add({ key: 'vid', name: 'VID', icon: 'pVid', tab: 'more', hi: 'vid', covers: [], tip: 'The VSE-88\'s picture', draw(r, p) {
-  const b = LO.header(r, p);
+LO.EXCLUDE['vid.view'] = "HI-RES's right-hand panel: LO-RES has its panels as views of its own (lo.view)";
+LO.EXCLUDE['vid.source'] = "HI-RES's SOURCE panel: LO-RES's CHANNEL view is the card and the source's page in one";
+LO.EXCLUDE['vid.fullOff'] = 'Escape: on LO-RES a tap on the picture leaves FULL SCREEN';
+// ---- the choices, as LO.pick lists them
+const tracks = () => ['NONE'].concat(M.song.tracks.map(t => t.name));
+const O = /** @type {Record<string, (a: any) => any[]>} */ ({
+  'vid.gen': () => vid.GENS, 'vid.blend': () => vid.BLENDS, 'vid.font': () => vid.FONTS, 'vid.look': () => vid.LOOKS, 'vid.trig': () => vid.TRIGS,
+  'vid.clip': () => SLOTS.map(k => VP.slotName(M.song, k)), 'vid.from': tracks, 'vid.fps': () => ['30 FPS', '25 FPS'], 'vid.wide': () => ['320x200', 'WIDE 384x216'],
+  'vid.pulse': () => vid.PULSES, 'vid.screen': () => vid.SCREENS, 'vid.karaFrom': tracks, 'vid.libSlot': () => SLOTS.map(k => VP.slotName(M.song, k)),
+  'vid.libLen': () => ['MOST'].concat(vid.LIB_FRAMES.map(k => k + ' FRAMES')), 'vid.cueCh': () => ['1', '2', '3', '4'], 'vid.cueBcol': () => vid.BCOLS, 'vid.cueDo': () => vid.CUE_DO,
+  'vid.wipeFam': () => Array.from({ length: vid.ready() ? vid.wipeFamilies() : 0 }, (_, f) => vid.familyName(f)),
+  'vid.wipePage': () => Array.from({ length: wipePages() }, (_, p) => 'PAGE ' + (p + 1)),
+  'vid.knob': a => ((vid.KNOBS[vid.get(M.song, a.ch | 0, 'gen')] || [])[a.j | 0] || {}).opts || [],
+  'vid.boxBg': () => BL().BACKS, 'vid.boxKind': () => BL().KINDS, 'vid.boxFont': () => vid.FONTS.slice(0, vid.cartIn() ? 12 : 4), 'vid.boxLook': () => vid.LOOKS,
+  'vid.boxMusic': () => BL().musics(), 'vid.boxLen': () => BL().LENS, 'vid.boxWipe': () => ['CUT'].concat(vid.WIPES),
+  'vid.boxPre': a => { const b = BL().boxes()[a.n | 0]; return b ? BL().presetsOf(b).map((/** @type {any[]} */ p) => p[0]) : []; },
+});
+Object.assign(LO.opts, O);
+// ---- rows
+const idOf = (/** @type {string} */ cmd, /** @type {any} */ args) => 'lo.vd.' + cmd.slice(4) + Object.values(args || {}).join('.');
+// a value as a bar (its range the command's, VID's or BLOCKS')
+const bar = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label, /** @type {string} */ col, /** @type {any} */ o) => ({ h: LO.ROW, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) =>
+  LO.bar(idOf(cmd, args), x, y, w, h, Object.assign(VP.bind(cmd, args), BL().RANGES[cmd] || {}, o || {}), label, col || 'select') });
+const num = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label, /** @type {any} */ o) => ({ h: LO.ROW, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) =>
+  LO.num(idOf(cmd, args), x, y, w, h, Object.assign(VP.bind(cmd, args), BL().RANGES[cmd] || {}, { label }, o || {})) });
+const pick = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label) => ({ pick: cmd, args, label });
+const btn = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label, /** @type {string | null} */ icon, /** @type {any} */ o) => ({ btn: Object.assign({ cmd, args, label, icon }, o || {}) });
+const field = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {number} */ max) => ({ field: cmd, args, max, upper: true });
+// the picture, as big as it goes in the width it is given (at most its rows' height)
+function picture(/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) {
   if (!vid.ready() && vid.state !== 'NONE') vid.load();
+  if (V.channel && !V.channel.on()) vid.override = (vid.ui().view | 0) === 5 ? V.channel.preview(vid.ui().box | 0) : null;
   vid.pump(K.now());
-  const sc = Math.max(1, Math.min(Math.floor(b.w / vid.W), Math.floor((b.h - 14) / vid.H))), fw = Math.min(b.w, b.h - 14 > 0 ? (b.h - 14) * vid.W / vid.H : b.w);
-  const w = sc * vid.W <= b.w && sc * vid.H <= b.h - 14 ? sc * vid.W : fw, h = w * vid.H / vid.W, x = b.x + (b.w - w) / 2, y = b.y;
-  G.fill(x, y, w, h, 'black'); const cv = vid.canvas(); if (cv) G.image(cv, x, y, w, h);
-  K.elide('lo.vid.say', b.x + 2, y + h + 7, b.w - 4, 'ITS CONTROLS ARE ON HI-RES', 'g5', 'small');
-} });
+  const pw = Math.min(w, h * vid.W / vid.H), ph = pw * vid.H / vid.W, px = x + (w - pw) / 2;
+  G.fill(px, y, pw, ph, 'black'); const cv = vid.canvas(); if (cv) G.image(cv, px, y, pw, ph);
+}
+const picRow = (/** @type {number} */ h) => ({ h, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ hh) => picture(x, y, w, hh) });
+// the channel buttons: which one CHANNEL shows
+const chans = () => ({ row: CH.map(i => btn('vid.sel', { ch: i }, (i + 1) + ' ' + vid.get(M.song, i, 'gen'), null, { on: (vid.ui().sel | 0) === i, col: CHCOL[i] })) });
+
+// ======================================================================= the views
+function pictureRows(/** @type {number} */ w, /** @type {number} */ room) {
+  const s = M.song, rows = /** @type {any[]} */ ([picRow(Math.min(Math.round(w * vid.H / vid.W), Math.max(60, room - 4 * (LO.ROW + LO.GAP) - 30)))]);
+  rows.push({ row: [btn('vid.full', {}, 'FULL SCREEN', 'full'), { label: vid.meter() ? 'CHIP ' + Math.round(vid.meter().next / vid.meter().budget * 100) + '% · ' + Math.round(vid.meter().rate) + ' FPS' : '', col: 'g5' }] });
+  CH.forEach(i => rows.push({ row: [Object.assign(btn('vid.sel', { ch: i }, String(i + 1), null, { on: (vid.ui().sel | 0) === i, col: CHCOL[i] }), { w: 26 }), bar('vid.fader', { ch: i }, vid.get(s, i, 'gen'), CHCOL[i]),
+    Object.assign(btn('vid.mute', { ch: i }, '', 'mute'), { w: 28 }), Object.assign(btn('vid.solo', { ch: i }, '', 'solo'), { w: 28 })] }));
+  return rows;
+}
+function channelRows() {
+  const s = M.song, i = vid.ui().sel | 0, a = { ch: i }, gen = vid.get(s, i, 'gen'), list = vid.KNOBS[gen] || [], pre = vid.PRESETS[gen] || [], env = !!vid.get(s, i, 'env.on');
+  const rows = /** @type {any[]} */ ([chans(), { row: [pick('vid.gen', a, 'SOURCE'), btn('vid.random', a, pre.length ? 'RANDOM' : 'NEW SEED', 'dice')] }]);
+  for (let k = 0; k < pre.length; k += 4) rows.push({ row: pre.slice(k, k + 4).map((p, j) => btn('vid.preset', { ch: i, k: k + j }, p[0], null)) });
+  if (gen === 'WORDS') rows.push(field('vid.text', a, 49), { row: [pick('vid.font', a, 'FONT'), pick('vid.look', a, 'LOOK')] });
+  if (gen === 'CLIP') rows.push(pick('vid.clip', a, 'CLIP'), { row: [num('vid.loopA', a, 'FROM'), num('vid.loopB', a, 'TO'), btn('vid.ping', a, 'PING-PONG', null)] });
+  list.forEach((d, j) => rows.push(d.opts ? pick('vid.knob', { ch: i, j }, d.label) : bar('vid.knob', { ch: i, j }, d.label, CHCOL[i], { min: 0, max: d.max, fmt: d.fmt || (v => String(v)) })));
+  rows.push({ head: 'IN THE PICTURE' }, pick('vid.blend', a, 'BLEND'), bar('vid.seed', a, 'SEED', CHCOL[i]), bar('vid.speed', a, 'SPEED', CHCOL[i]), bar('vid.x', a, 'X', CHCOL[i]), bar('vid.y', a, 'Y', CHCOL[i]), bar('vid.zoom', a, 'ZOOM', CHCOL[i]));
+  rows.push({ head: 'WHAT PLAYS IT' }, pick('vid.from', a, 'NOTES FROM'), { row: [btn('vid.env', a, 'ENVELOPE', 'smooth'), btn('vid.level', a, 'LEVEL', 'meter')] }, pick('vid.trig', a, 'STARTS ON'));
+  if (env) ['vid.a', 'vid.d', 'vid.s', 'vid.r'].forEach(id => rows.push(bar(id, a, C.labelOf(id, a), CHCOL[i])));
+  return rows;
+}
+function setupRows() {
+  const m = vid.master(M.song), k = vid.kara(M.song), miss = vid.cartMissing(M.song);
+  return [{ row: [pick('vid.fps', {}, 'RATE'), pick('vid.wide', {}, 'SIZE')] }, pick('vid.screen', {}, 'SCREEN'), pick('vid.pulse', {}, 'PULSE'),
+    m.pulse ? bar('vid.depth', {}, 'PULSE DEPTH', 'amber') : null, bar('vid.trails', {}, 'SMEAR', 'amber'), vid.of(M.song).wide ? null : bar('vid.echo', {}, 'STUTTER', 'amber'),
+    m.echo && !vid.of(M.song).wide ? bar('vid.echoMix', {}, 'STUTTER MIX', 'amber') : null, bar('vid.scan', {}, 'SCANLINES', 'amber'),
+    { head: 'TYPE CARTRIDGE 1' }, btn('vid.cart', {}, vid.cartIn() ? 'IN: TAKE IT OUT' : 'OUT: PUT IT IN', 'save', { col: miss.length ? 'rec' : undefined }),
+    { text: vid.cartIn() ? 'ITS FACES: ' + vid.FONTS.slice(vid.CART.first).join(' ') : miss.length ? 'THIS SONG WANTS IT: ' + miss.join(', ') : 'OUT: WORDS HAS FOUR FACES', col: miss.length ? 'rec' : 'g5' },
+    { head: 'KARAOKE' }, { row: [btn('vid.kara', {}, 'KARAOKE', 'rename'), btn('vid.karaBars', {}, 'PITCH BARS', null)] }, pick('vid.karaFrom', {}, 'SINGER'),
+    { text: k.on ? (vid.titleNow && vid.titleNow.l1 ? vid.titleNow.l1 : 'THE LINES SHOW WHILE IT PLAYS') : 'OFF', col: 'g5' }];
+}
+const clipFields = (/** @type {any} */ a, /** @type {string[]} */ ids) => ids.map(id => ({ row: [{ label: C.labelOf(id, a), col: 'g5', w: 64 }, Object.assign(field(id, a, 200), { w: '1fr' })] }));
+function clipsRows() {
+  const s = M.song, sel = vid.ui().clip | 0, c = vid.clips(s)[sel];
+  const rows = /** @type {any[]} */ ([{ text: 'CLIP MEMORY ' + Math.round(vid.clipBytes(s) / 1024) + ' OF ' + Math.round(vid.CLIP_RAM / 1024) + ' KB', col: 'g5' }]);
+  SLOTS.forEach(k => { const q = vid.clips(s)[k]; rows.push({ row: [Object.assign(btn('vid.clipPick', { slot: k }, VP.slotName(s, k) + (q ? ' · ' + q.n + 'F' : ''), null, { on: k === sel }), { w: '4fr' }),
+    btn('vid.clipImport', { slot: k }, '', 'import'), btn('vid.clipTest', { slot: k }, '', 'star'), q ? btn('vid.clipDel', { slot: k }, '', 'del') : { label: '' }] }); });
+  rows.push({ head: 'SLOT ' + (sel + 1) });
+  if (!c) rows.push({ text: 'EMPTY: A FILE, THE TEST CARD, OR A FILM', col: 'g5' }, btn('lo.view', { page: 'vid', v: 'library' }, 'THE LIBRARY', 'open'));
+  else rows.push(...clipFields({ slot: sel }, ['vid.clipName', 'vid.clipNote', 'vid.clipTitle', 'vid.clipYear', 'vid.clipCat', 'vid.clipLicence']));
+  return rows;
+}
+function libraryRows() {
+  const L0 = vid.library(), sel = Math.min(vid.ui().lib | 0, Math.max(0, L0.length - 1)), n = vid.libCount(M.song, vid.ui().clip | 0);
+  if (!L0.length) return [{ text: 'THE LIBRARY COMES IN FROM CLIPS/INDEX.JSON', col: 'g5' }];
+  const rows = /** @type {any[]} */ ([{ text: L0.length + ' FILMS, THE MACHINE\'S AND THE PRELINGER ARCHIVES\'', col: 'g5' }]);
+  // the films, a tile each: its loop running when picked
+  const cols = LO.R.w >= 400 ? 4 : 3;
+  for (let k = 0; k < L0.length; k += cols) rows.push({ h: 44, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w) => {
+    const cs = K.cols(x, w, Array(cols).fill('1fr'), 2);
+    L0.slice(k, k + cols).forEach((f, j) => { const kk = k + j, [tx, tw] = cs[j], img = vid.libLoad(f), on = kk === sel;
+      G.fill(tx, y, tw, 44, 'black');
+      if (img && img.complete && img.naturalWidth) { const fr = on ? Math.floor(K.now() * 12 / 1000) % 64 : 0, fw = img.naturalWidth / 8, fh = img.naturalHeight / 8; G.imagePart(img, (fr % 8) * fw, Math.floor(fr / 8) * fh, fw, fh, tx, y, tw, 44); }
+      else K.elide('lo.vd.libT' + kk, tx + 2, y + 22, tw - 4, f.name, 'g8', 'small', 'center');
+      if (on) G.frame(tx, y, tw, 44, 'amber', 2);
+      K.region(tx, y, tw, 44, { id: 'lo.vd.lib' + kk, cmd: 'vid.libPick', args: { k: kk }, cursor: 'finger', tip: f.name + ', ' + f.year, click: () => C.exec('vid.libPick', { k: kk }) }); });
+  } });
+  rows.push({ head: (L0[sel] || {}).name || 'A FILM' }, ...clipFields({ k: sel }, ['vid.libName', 'vid.libNote', 'vid.libTitle', 'vid.libYear', 'vid.libCat', 'vid.libLicence']),
+    { row: [pick('vid.libSlot', {}, 'INTO'), pick('vid.libLen', {}, '')] }, btn('vid.libPut', {}, n ? 'PUT IN SLOT · ' + n + ' FRAMES' : 'NO ROOM IN THE CLIP MEMORY', 'import'));
+  return rows;
+}
+// (a cue's wipe: picked on WIPES, which shows it)
+const toWipes = (/** @type {number} */ k) => { C.exec('vid.wipeSheet', { k }); C.exec('lo.view', { page: 'vid', v: 'wipes' }); };
+function cuesRows() {
+  const l = vid.cues(M.song), play = vid.playing(), now = play ? vid.cueNow(M.song, vid.pos()) : [-1, -1, -1, -1];
+  const rows = /** @type {any[]} */ ([btn('vid.cueAdd', {}, 'ADD A CUE', 'plus'),
+    { text: !l.length ? 'NO CUES: EVERY CHANNEL IN, ALL THE SONG' : play ? 'NOW BAR ' + (Math.floor(vid.pos() / 16) + 1) + ': THE CUES IN FORCE ARE LIT' : 'STOPPED: PLAY TO SEE THE CUES', col: 'g5' }]);
+  l.forEach((q, k) => { const a = { k }, cut = /^CUT/.test(q.do);
+    rows.push({ head: 'CUE ' + (k + 1) + (now[q.ch & 3] === k ? ' · IN FORCE' : '') });
+    rows.push({ row: [num('vid.cueBar', a, 'BAR', { fmt: (/** @type {number} */ v) => String(v + 1) }), pick('vid.cueCh', a, 'CH'), Object.assign(pick('vid.cueDo', a, ''), { w: '2fr' })] });
+    rows.push({ row: [Object.assign(btn('vid.wipeSheet', a, cut ? 'A CUT' : vid.wipeName(q.wipe | 0), null, { click: () => toWipes(k) }), { w: '2fr' }), cut ? { label: '' } : num('vid.cueBeats', a, 'BEATS'),
+      btn('vid.cuePlay', a, '', 'play'), btn('vid.cueDel', a, '', 'del')] }); });
+  return rows;
+}
+const wipePages = () => { if (!vid.ready()) return 1; const ui = vid.ui(), nf = vid.wipeFamilies(); return Math.max(1, Math.ceil(vid.familyOf(Math.max(0, Math.min(nf - 1, ui.fam | 0))).length / 12)); };
+function wipesRows() {
+  const ui = /** @type {any} */ (vid.ui()), l = vid.cues(M.song), k = Math.max(0, Math.min(l.length - 1, ui.cue | 0)), cue = l[k];
+  if (!vid.ready()) return [{ text: 'THE VSE-88 IS STARTING', col: 'g5' }];
+  const nf = vid.wipeFamilies(), list = vid.familyOf(Math.max(0, Math.min(nf - 1, ui.fam | 0))), picked = cue ? cue.wipe | 0 : (ui.tryW || 0) | 0, pages = wipePages();
+  if (ui.page < 0) ui.page = cue ? Math.max(0, Math.floor(list.indexOf(cue.wipe | 0) / 12)) : 0; // (opened from a cue: its page)
+  const pg = Math.max(0, Math.min(pages - 1, ui.page | 0)), shown = list.slice(pg * 12, pg * 12 + 12), cols = 4, now = K.now();
+  const rows = /** @type {any[]} */ ([{ text: cue ? 'CUE ' + (k + 1) + ' · ' + vid.wipeName(cue.wipe | 0) : 'NO CUE: A WIPE TAPPED IS TRIED', col: 'ink' },
+    { row: [Object.assign(pick('vid.wipeFam', {}, ''), { w: '2fr' }), pages > 1 ? pick('vid.wipePage', {}, '') : { label: list.length + ' WIPES', col: 'g5' }, btn('vid.wipeTry', { value: picked }, 'TRY', 'play')] }]);
+  if (cue) rows.push({ row: [num('vid.cueSoft', { k }, 'SOFT'), num('vid.cueBorder', { k }, 'EDGE'), pick('vid.cueBcol', { k }, ''), btn('vid.cueRev', { k }, '', 'flip')] });
+  for (let j = 0; j < shown.length; j += cols) rows.push({ h: 40, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w) => {
+    const cs = K.cols(x, w, Array(cols).fill('1fr'), 2);
+    shown.slice(j, j + cols).forEach((id, c) => { const [tx, tw] = cs[c], on = picked === id, ic = on ? vid.iconRunning(id, now, cue) : vid.icon(id);
+      G.fill(tx, y, tw, 40, on ? 'g14' : 'g11'); if (ic) G.image(ic, tx + 2, y + 2, tw - 4, 26); else G.fill(tx + 2, y + 2, tw - 4, 26, 'black');
+      if (on) G.frame(tx, y, tw, 40, 'amber', 2);
+      K.elide('lo.vd.wn' + (j + c), tx + 2, y + 34, tw - 4, vid.wipeName(id), on ? 'ink' : 'g5', 'small', 'center');
+      const cmd = cue ? 'vid.cueWipe' : 'vid.wipeTry', args = cue ? { k, value: id } : { value: id };
+      K.region(tx, y, tw, 40, { id: 'lo.vd.wipe' + (j + c), cmd, args, cursor: 'finger', tip: C.tipOf(cmd, args), click: () => { if (!cue) ui.tryW = id; C.exec(cmd, args); } }); });
+  } });
+  return rows;
+}
+function blocksRows() {
+  const B = BL(), list = B.boxes(), ui = vid.ui(), st = B.st(), sel = Math.max(0, Math.min(list.length - 1, ui.box | 0)), b = list[sel], a = { n: sel };
+  const rows = /** @type {any[]} */ ([btn('vid.blocksAir', {}, st.on ? 'OFF THE AIR' : 'ON THE AIR', 'power', { col: 'rec' }),
+    { text: st.on ? 'ON THE AIR: BOX ' + (st.at + 1) + ', LOOP ' + (st.loop + 1) : 'OFF THE AIR: THE BOXES PLAY IN ORDER, IN A LOOP', col: st.on ? 'rec' : 'g5' }]);
+  const items = list.map((q, n) => btn('vid.boxPick', { n }, (n + 1) + ' ' + q.bg + (q.skip ? ' · SKIP' : ''), null, { on: n === sel, col: st.on && st.at === n ? 'rec' : undefined }));
+  if (list.length < B.MAX) items.push(btn('vid.boxAdd', {}, 'ADD', 'plus'));
+  for (let k = 0; k < items.length; k += 3) rows.push({ row: items.slice(k, k + 3).concat(Array(3 - Math.min(3, items.length - k)).fill({ label: '' })) });
+  if (!b) return rows;
+  rows.push({ head: 'BOX ' + (sel + 1) }, { row: [btn('vid.boxMove', { n: sel, d: -1 }, '', 'left'), btn('vid.boxMove', { n: sel, d: 1 }, '', 'right'), btn('vid.boxDup', a, '', 'dup'), btn('vid.boxSkip', a, '', 'mute'), btn('vid.boxDel', a, '', 'del')] },
+    { row: [Object.assign(pick('vid.boxBg', a, 'PICTURE'), { w: '2fr' }), btn('vid.boxRandom', a, '', 'dice')] }, pick('vid.boxPre', a, 'PRESET'),
+    pick('vid.boxKind', a, 'WORDS'), { row: [pick('vid.boxFont', a, ''), pick('vid.boxLook', a, '')] },
+    b.kind === 'CARD' ? field('vid.boxText', a, 49) : { text: 'IT SAYS ' + B.says(b), col: 'g5' }, { row: [{ label: 'CRAWL', col: 'g5', w: 52 }, Object.assign(field('vid.boxCrawl', a, 120), { w: '1fr' })] },
+    pick('vid.boxMusic', a, 'MUSIC'), { row: [pick('vid.boxLen', a, ''), (b.len || 'SECONDS') === 'BARS' ? num('vid.boxBars', a, 'BARS') : (b.len || 'SECONDS') === 'SONG' ? { label: 'ITS MUSIC\'S', col: 'g5' } : num('vid.boxSecs', a, 'SECONDS'), num('vid.boxEvery', a, 'EVERY')] },
+    pick('vid.boxWipe', a, 'COMES IN BY'));
+  return rows;
+}
+const VIEWS = /** @type {[string, string, () => any[], string[]][]} */ ([
+  ['pic', 'PICTURE', () => [], ['vid.full', 'vid.fader', 'vid.mute', 'vid.solo', 'vid.sel']],
+  ['chan', 'CHANNEL', channelRows, ['vid.sel', 'vid.gen', 'vid.random', 'vid.preset', 'vid.text', 'vid.font', 'vid.look', 'vid.clip', 'vid.loopA', 'vid.loopB', 'vid.ping', 'vid.knob', 'vid.blend', 'vid.seed', 'vid.speed',
+    'vid.x', 'vid.y', 'vid.zoom', 'vid.from', 'vid.env', 'vid.level', 'vid.trig', 'vid.a', 'vid.d', 'vid.s', 'vid.r']],
+  ['setup', 'SETUP', setupRows, ['vid.fps', 'vid.wide', 'vid.screen', 'vid.pulse', 'vid.depth', 'vid.trails', 'vid.echo', 'vid.echoMix', 'vid.scan', 'vid.cart', 'vid.kara', 'vid.karaBars', 'vid.karaFrom']],
+  ['clips', 'CLIPS', clipsRows, ['vid.clipPick', 'vid.clipImport', 'vid.clipTest', 'vid.clipDel', 'vid.clipName', 'vid.clipNote', 'vid.clipTitle', 'vid.clipYear', 'vid.clipCat', 'vid.clipLicence']],
+  ['library', 'LIBRARY', libraryRows, ['vid.libPick', 'vid.libName', 'vid.libNote', 'vid.libTitle', 'vid.libYear', 'vid.libCat', 'vid.libLicence', 'vid.libSlot', 'vid.libLen', 'vid.libPut']],
+  ['cues', 'CUES', cuesRows, ['vid.cueAdd', 'vid.cueBar', 'vid.cueCh', 'vid.cueDo', 'vid.wipeSheet', 'vid.cueBeats', 'vid.cuePlay', 'vid.cueDel']],
+  ['wipes', 'WIPES', wipesRows, ['vid.wipeFam', 'vid.wipePage', 'vid.wipeTry', 'vid.cueWipe', 'vid.cueSoft', 'vid.cueBorder', 'vid.cueBcol', 'vid.cueRev']],
+  ['blocks', 'BLOCKS', blocksRows, ['vid.blocksAir', 'vid.boxPick', 'vid.boxAdd', 'vid.boxMove', 'vid.boxDup', 'vid.boxSkip', 'vid.boxDel', 'vid.boxBg', 'vid.boxRandom', 'vid.boxPre', 'vid.boxKind',
+    'vid.boxFont', 'vid.boxLook', 'vid.boxText', 'vid.boxCrawl', 'vid.boxMusic', 'vid.boxLen', 'vid.boxBars', 'vid.boxSecs', 'vid.boxEvery', 'vid.boxWipe']],
+]);
+// (a cue's values want a cue; a box's, BLOCKS' own; the WIPES a cue's edge wants)
+LO.PATHS = LO.PATHS || {};
+['vid.cueBar', 'vid.cueCh', 'vid.cueDo', 'vid.wipeSheet', 'vid.cueBeats', 'vid.cuePlay', 'vid.cueDel', 'vid.cueWipe', 'vid.cueSoft', 'vid.cueBorder', 'vid.cueBcol', 'vid.cueRev'].forEach(id => { LO.PATHS[id] = [['vid.cueAdd', {}]]; });
+['vid.clipDel', 'vid.clipName', 'vid.clipNote', 'vid.clipTitle', 'vid.clipYear', 'vid.clipCat', 'vid.clipLicence'].forEach(id => { LO.PATHS[id] = [['vid.clipTest', { slot: 0 }], ['vid.clipPick', { slot: 0 }]]; });
+// (a channel's WORDS or CLIP values want it drawing that; the pulse's depth a pulse; a box's bars a box timed in bars)
+const gen = (/** @type {string} */ g) => [['vid.sel', { ch: 0 }], ['vid.gen', { ch: 0, value: vid.GENS.indexOf(g) }]];
+['vid.text', 'vid.font', 'vid.look'].forEach(id => { LO.PATHS[id] = gen('WORDS'); });
+['vid.clip', 'vid.loopA', 'vid.loopB', 'vid.ping'].forEach(id => { LO.PATHS[id] = gen('CLIP'); });
+LO.PATHS['vid.depth'] = [['vid.pulse', { value: 1 }]];
+LO.PATHS['vid.boxBars'] = [['vid.boxAdd', {}], ['vid.boxPick', { n: 0 }], ['vid.boxLen', { n: 0, value: 1 }]];
+LO.PATHS['vid.boxSecs'] = [['vid.boxAdd', {}], ['vid.boxPick', { n: 0 }], ['vid.boxLen', { n: 0, value: 0 }]];
+LO.add({ key: 'vid', name: 'VID', icon: 'pVid', tab: 'more', hi: 'vid', tip: 'The VSE-88: the picture, its channels, cues, clips and boxes',
+  views: VIEWS.map(([key, name, , covers]) => ({ key, name, covers })),
+  draw(r, p) {
+    // (eight views: a button that names the one shown and lists them all, as NOTES has)
+    const v = LO.viewOf('vid'), V0 = VIEWS.find(q => q[0] === v) || VIEWS[0];
+    LO.btn('lo.back', r.x + 2, r.y + 1, 28, 26, { cmd: 'lo.card', args: { card: '' }, label: '' });
+    G.icon('pVid', r.x + 34, r.y + 6, 'ink', 'amber', 16); LO.title(r.x + 54, r.y + 14, 40, 'VID');
+    LO.viewBtn('lo.vd.views', r.x + 98, r.y + 1, r.w - 100, 'vid');
+    const b = { x: r.x, y: r.y + 29, w: r.w, h: r.h - 29 };
+    if (V0[0] === 'pic' && b.h < 260) { // (on its side: the picture on the left, a tap on it FULL SCREEN; the channels on the right)
+      const pw = Math.min(Math.round(b.h * vid.W / vid.H), b.w - 136), ph = Math.round(pw * vid.H / vid.W);
+      picture(b.x + 2, b.y, pw, ph);
+      K.region(b.x + 2, b.y, pw, ph, { id: 'lo.vd.full', cmd: 'vid.full', cursor: 'finger', tip: 'The picture alone, filling the screen. A tap leaves', click: () => C.exec('vid.full') });
+      LO.form('lo.vd.pic', { x: b.x + pw + 4, y: b.y, w: b.w - pw - 4, h: b.h }, pictureRows(0, 0).slice(2), { pair: false }); return; }
+    if (V0[0] === 'pic') { LO.form('lo.vd.pic', b, pictureRows(b.w - 14, b.h), { pair: false }); return; }
+    // (upright: the picture over every view)
+    const tall = b.h >= 260, ph = tall ? Math.round(b.w * vid.H / vid.W) : 0;
+    if (tall) picture(b.x, b.y, b.w, ph);
+    LO.form('lo.vd.' + v, { x: b.x, y: b.y + ph + (tall ? 2 : 0), w: b.w, h: b.h - ph - (tall ? 2 : 0) }, V0[2]());
+  } });
 })();

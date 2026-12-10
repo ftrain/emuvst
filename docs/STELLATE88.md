@@ -5236,7 +5236,10 @@ song without `video` draws the defaults (channel 1 a PLASMA at full, the rest fa
   pitch comes from and its opacity now. A click on a strip picks it (`vid.sel`).
 - **The card** of the strip picked, under them: SEED, SPEED, X, Y, ZOOM, ENVELOPE (`vid.env`) and ATTACK, DECAY,
   SUSTAIN, RELEASE (in frames; greyed while the envelope is off).
-- **LO-RES**: a card of MORE, VID, showing the picture alone; its controls wait for LO-RES's turn (`LO.EXCLUDE['vid.*']`).
+- **LO-RES**: a card of MORE, VID (os/lores/lo-vid.js), its HI-RES panels as eight views behind one views button:
+  PICTURE, CHANNEL (the card and the source's page in one), SETUP, CLIPS, LIBRARY, CUES, WIPES and BLOCKS. Upright the
+  picture heads every view; on its side PICTURE puts it left of the channels, a tap on it FULL SCREEN (a tap leaves).
+  Only vid.view, vid.source and vid.fullOff stay HI-RES's (LO-RES has views of its own; a tap leaves FULL SCREEN).
 
 Tests: `tests/ui/vid.js` (the tab, the chip loaded, the controls on the page, the video made on the first edit and
 valid, undo and redo, the card following the strip, one track a channel, a track's note at its step taking the

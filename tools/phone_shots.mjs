@@ -24,6 +24,11 @@ for (const [name, w, h] of [['upright', 393, 852], ['side', 852, 393]]) {
   const grid = await page.evaluate(() => [window.S88G.W, window.S88G.H]);
   console.log(name, w + 'x' + h, 'grid', grid.join('x'));
   const shots = [['notes', "C.exec('lo.tab', { tab: 'notes' })"], ['play', "C.exec('lo.tab', { tab: 'play' })"], ['mix', "C.exec('lo.tab', { tab: 'mix' })"],
+    ['vid', "C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'vid' }); C.exec('lo.view', { page: 'vid', v: 'pic' })"],
+    ['vid-chan', "C.exec('lo.view', { page: 'vid', v: 'chan' })"],
+    ['vid-cues', "C.exec('vid.cueAdd'); C.exec('vid.cueAdd'); C.exec('lo.view', { page: 'vid', v: 'cues' })"],
+    ['vid-wipes', "C.exec('lo.view', { page: 'vid', v: 'wipes' })"],
+    ['vid-blocks', "C.exec('lo.view', { page: 'vid', v: 'blocks' })"],
     ['voice', "C.exec('track.select', { t: 0 }); C.exec('op.kind', { k: 3, type: 'VOICE' }); C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'sound' }); C.exec('lo.view', { page: 'sound', v: 'own' })"]];
   for (const [k, js] of shots) {
     await page.evaluate(js => { const C = window.S88C; new Function('C', js)(C); }, js);

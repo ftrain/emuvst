@@ -98,7 +98,7 @@ LO.go = key => {
   l.last = U.page;
 };
 // (MORE again: back to its list)
-LO.goTab = tab => { if (tab === 'more') { const l = lo(); if (l.tab === 'more' && !l.sheet) l.card = ''; l.tab = 'more'; l.sheet = null; if (l.card && LO.page(l.card) && LO.page(l.card).hi && !V.pageWhy(LO.page(l.card).hi)) V.go(LO.page(l.card).hi); l.last = U.page; return; } LO.go(tab); };
+LO.goTab = tab => { if (tab === 'more') { const l = lo(); if (l.tab === 'more' && !l.sheet && !l.card && l.scr && l.scr['lo.more']) l.scr['lo.more'].y = 0; /* (on the list already: to its top) */ if (l.tab === 'more' && !l.sheet) l.card = ''; l.tab = 'more'; l.sheet = null; if (l.card && LO.page(l.card) && LO.page(l.card).hi && !V.pageWhy(LO.page(l.card).hi)) V.go(LO.page(l.card).hi); l.last = U.page; return; } LO.go(tab); };
 
 // ======================================================================= the commands (scope 'lores': in force in LO-RES)
 const rnd = (r, n) => Math.floor(r() * n);

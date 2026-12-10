@@ -99,7 +99,8 @@ C.defs('arrange', [
 // and smooth), tip, menu (right-click), dest}
 V.perfBarOpts = (cl, o) => ({ get: () => valueOf(cl), min: cl.min, max: cl.max, def: cl.def, mid: !!(cl.P && 'mid' in cl.P && cl.P.mid), col: o.col, label: o.label, fmt: o.fmt, target: U.perform.targets[cl.key],
   lane: o.lane, dest: o.dest, tip: o.tip, cmd: o.cmd, args: o.args, cmds: o.menu ? [o.cmd, 'menu.perfCell'] : [o.cmd], menu: o.menu, kind: 'perf',
-  set: (value, final, smooth) => C.exec(o.cmd, Object.assign({}, o.args, { value, final, smooth }), { merge: K.drag ? 'drag:' + K.drag.t0 : null }) });
+  set: (value, final, smooth) => C.exec(o.cmd, Object.assign({}, o.args, { value, final }, smooth != null && 'smooth' in ((C.get(o.cmd) || {}).args || {}) ? { smooth } : {}), // (a master fader takes no SMOOTH)
+    { merge: K.drag ? 'drag:' + K.drag.t0 : null }) });
 /** @param {PerfCtl} cl @param {number} x @param {number} y @param {number} w @param {number} h @param {HiPerfBar & { id: string }} o */
 const bar = (cl, x, y, w, h, o) => K.bar(o.id, x, y, w, h, V.perfBarOpts(cl, o));
 // the master volume, as a bar (the transport row, on every page; PERFORM's OUT and MIX's MASTER are the same level)

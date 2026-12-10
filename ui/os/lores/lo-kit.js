@@ -46,7 +46,7 @@ LO.bar = (id, x, y, w, h, o, label, col) => K.bar(id, x, y, w, h, Object.assign(
 // a choice: its name and what it is now; a tap lists the choices (a sheet). o: {cmd, args, label, opts (else the
 // command's), fmt}
 LO.pick = (id, x, y, w, h, o) => {
-  const b = C.bind(o.cmd, o.args || {}), v = LO.getOf(o.cmd, o.args || {}), opts = o.opts || LO.optsOf(o.cmd, o.args || {}), cur = opts[v] != null ? (typeof opts[v] === 'string' ? opts[v] : opts[v].label) : String(v);
+  const b = C.bind(o.cmd, o.args || {}), v = LO.getOf(o.cmd, o.args || {}), opts = o.opts || LO.optsOf(o.cmd, o.args || {}), cur = opts[v] != null ? (typeof opts[v] === 'string' ? opts[v] : opts[v].label) : v < 0 ? 'NONE' : String(v); // (no index: none of them, as a box with no preset)
   const pr = K.isDrag(id) && !K.drag.moved, lw = o.label ? Math.min(Math.floor(w * 0.45), Math.ceil(G.tw(o.label, 'small')) + 8) : 0;
   // can it be chosen now: a value command, with its value (C.bind's); one whose when looks at the choice: not judged by
   // the one shown (C.readsValue); else with its args

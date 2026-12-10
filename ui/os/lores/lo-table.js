@@ -158,8 +158,8 @@ function morph(r, p) {
 }
 
 LO.add({ key: 'table', name: 'TABLE', icon: 'pTable', tab: 'more', hi: 'table', tip: 'Wavetables, the cube and the automorph',
-  covers: ['table.open', 'op.kind', 'op.select', 'table.back'],
-  views: [{ key: 'frames', name: 'FRAMES', covers: ['table.set', 'table.new', 'table.copy', 'table.cube', 'table.rename', 'table.delete', 'table.use', 'table.newCube', 'table.frame', 'table.aimAt', 'table.addFrame', 'table.dupFrame', 'table.delFrame', 'table.moveFrame', 'table.drawFrame', 'table.playFrom', 'table.morphTo'] },
+  covers: ['table.open', 'op.kind', 'op.select'],
+  views: [{ key: 'frames', name: 'FRAMES', covers: ['table.back', 'table.set', 'table.new', 'table.copy', 'table.cube', 'table.rename', 'table.delete', 'table.use', 'table.newCube', 'table.frame', 'table.aimAt', 'table.addFrame', 'table.dupFrame', 'table.delFrame', 'table.moveFrame', 'table.drawFrame', 'table.playFrom', 'table.morphTo'] },
     { key: 'grid', name: 'GRID', covers: ['table.place', 'table.layer', 'table.aim', 'morph.aimPoint', 'table.aimAt', 'sound.audition', 'op.value'] },
     { key: 'wave', name: 'WAVE', covers: ['table.draw', 'table.tool', 'table.shape', 'table.frameOp', 'table.harmonics', 'lo.sheet'] },
     { key: 'cube', name: 'CUBE', covers: ['table.turn', 'table.view', 'table.squareOn', 'op.value'] },

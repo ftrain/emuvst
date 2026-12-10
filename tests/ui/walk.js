@@ -246,6 +246,7 @@ module.exports = (H, assert) => {
       if (!g) return [];
       n++; log.push(g + ' ' + pick.id); if (log.length > 40) log.shift(); pressed.set(key(pick), (pressed.get(key(pick)) || 0) + 1);
       await settle();
+      if (V.channel && V.channel.on()) V.channel.stop(); // (VID's ON THE AIR, or a song that signs on: signed off at once, as the HI-RES walk does, or its songs would come in on their own)
       cmdsOf(pick).forEach(id => { const c = C.get(id); if (c && c.scope === 'ui') C.reached.set(id, (C.reached.get(id) || 0) + 1); });
       const ran = [...C.reached.entries()].filter(([id, k]) => k !== (was.get(id) || 0)).map(([id]) => id);
       if (stopped && !ran.some(id => STARTS.has(id)) && (V.playing() || V.chart().state !== 'STOPPED')) failure = { why: ['the transport left STOPPED without a PLAY, LOOP or REC: ' + ran.join(' ')] };
@@ -272,7 +273,7 @@ module.exports = (H, assert) => {
     const at = (id, a) => id === 'lo.tab' ? U.lo.tab === a.tab && !U.lo.sheet : id === 'lo.card' ? U.lo.tab === 'more' && U.lo.card === a.card && !U.lo.sheet : id === 'lo.view' ? LO.viewOf(a.page) === a.v && !U.lo.sheet : false;
     const kindOf = t => t.mode === 3 ? 'drum' : t.mode === 1 || t.mode === 2 ? 'mono' : 'poly';
     const kindFits = (want, t) => !want || (want === 'pitched' ? kindOf(t) !== 'drum' : want === kindOf(t));
-    const closer = hs => hs.find(h => /^lo\.(sh|mn)\.x$|^lo\.np\.CANCEL$|^lo\.kb\.cancel$|^dlg\.b0$|^lo\.tip$/.test(h.id));
+    const closer = hs => hs.find(h => /^lo\.(sh|mn)\.x$|^lo\.np\.CANCEL$|^lo\.kb\.cancel$|^dlg\.b0$|^lo\.tip$|^vid\.fullPic$/.test(h.id)); // (VID's FULL SCREEN: a tap leaves)
     // a drag across a control the way it moves (a bar sideways, a handle up and down), or a tap
     const firm = h => { const [x, y] = H.center(h); if (!(h.move || (h.up && h.down))) { H.frames(1); H.down(x, y, touch); H.up(x, y, touch); H.frames(1); return 'tap'; }
       if (h.axis === 'x' || h.kind === 'slider' || h.kind === 'perf' || h.kind === 'field' || h.w > 2 * h.h) { H.drag(h.x + h.w * 0.3, y, h.x + h.w * 0.7, y, 5, touch); return 'drag'; }
@@ -326,6 +327,7 @@ module.exports = (H, assert) => {
           if (!pick && sweepPhase === 'down') { const dn = sc.find(h => st(h).y < (st(h).max || 0) - 27 && grip(h, true)); if (dn && scrolls++ < 40) { pick = dn; how = h => roll(h, true); } else { sweepPhase = 'page'; tries = 0; } }
           if (!pick) { const pg = hs.filter(h => !h.layer && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h && h.cmd !== 'view.scroll' && h.cmd !== 'lo.view' && !(h.cmd === 'lo.sheet' && (h.args || {}).kind === 'views') && !/^lo\.(tab|card|back|hires)/.test(h.id));
             pick = pg[tries++ % Math.max(1, pg.length)] || null; how = null; if (tries >= pg.length) { sweepPhase = 'up'; scrolls = 0; } } }
+        if (!pick) pick = closer(hs) || null; // (FULL SCREEN, a tip: out of it)
         if (!pick) return false;
         { const line = g + ': ' + pick.id + ' ' + JSON.stringify(pick.args || {}) + ' on ' + U.lo.tab + '/' + U.lo.card + ' ' + JSON.stringify(U.lo.view) + (U.lo.sheet ? ' sheet ' + U.lo.sheet.kind : '') + ' top ' + top;
           (trail[id] = trail[id] || []).push(line); if (trail[id].length > 12) trail[id].shift(); // (what it tried last: in the coverage file when it is never reached)
@@ -351,7 +353,7 @@ module.exports = (H, assert) => {
     const covered = { seed: SEED, gestures: n, explored, commands: want.length, reached: want.length - never.length, never, byTouchTests: unreached().filter(id => H.touched && H.touched.has(id)).sort(), tried: Object.fromEntries(never.map(id => [id, [].concat(...(LO.pathOf(id) || []).map(x => trail[x[0]] ? ['(' + x[0] + ')'].concat(trail[x[0]].slice(-4)) : []), trail[id] || [])])), counts: Object.fromEntries([...C.reached.entries()].filter(([id]) => wantSet.has(id)).sort()) };
     if (!process.env.LO_W && !process.env.LO_H) write(path.join(__dirname, file + '.json'), JSON.stringify(covered, null, 1) + '\n'); // (the file is the usual size's)
     console.log(`     walked ${n} gestures by touch (seed ${SEED}, LO-RES; ${explored} looking around, then each one left): ${covered.reached} of ${covered.commands} LO-RES routes reached`);
-    await reset();
+    await reset(); if (V.vid && V.vid.cartIn && !V.vid.cartIn()) V.vid.setCart(true); // (the cartridge back in, as the HI-RES walk leaves it)
     if (failure) assert.fail('gesture ' + n + ': ' + failure.why.join('\n') + '\nthe last gestures:\n  ' + log.slice(-15).join('\n  '));
     allReached(never, 'every command LO-RES reaches (LO.add covers, less LO.EXCLUDE) is reached by a finger, in the walk or in a touch test');
   }
