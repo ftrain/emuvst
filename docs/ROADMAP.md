@@ -1063,6 +1063,24 @@ fields sit on top of them and don't move when the voice changes, apart from LENG
    its design, which a picker chooses (`insert.prog`), and a pencil opens it on DESIGN. A CONTROL node (KLAST).
    Next (step 4): more factory effects ported to microcode, then the other tools (MANGLER, WIPE, VIDEO EFFECT, GENRE,
    VOICE DESIGN) and a USER oscillator.*
+   Paul (2026-12-10): "A real editor and genre editor / A real theme and drum pattern library / A real video and audio
+   effects builder tools / Real audio building blocks / We said we'd do those under utils". What there is: COMPOSE
+   once let you type a genre's themes and click its drum lanes on a grid, but never saved a genre (the view went in
+   bf251e0, 2026-12-06); ui/genres.json holds 516 genres, each with 3 melodic themes (bass, keys, lead), 404 with drum
+   lanes (K S C H O T R B), and a tempo, chord cycles, a plan and sounds. The plan, after step 4, on DESIGN:
+   - *Step 5, GENRE DESIGN, the genre editor*: a genre of your own from empty or from any of the 516: its three
+     themes typed and heard, its drum lanes clicked on a grid, its tempo, chord cycles, plan and sounds; saved to the
+     genre list (kept beside the factory's, as a voice is kept on the shelf, so every song can use it), and COMPOSE's
+     NEW SONG and MIX IN take it like any other. Its commands in the core, its own manual chapter.
+   - *Step 6, THE LIBRARY of themes and drum patterns*: the factory's themes (3 a genre) and drum patterns (404),
+     browsed by genre, kind and feel, auditioned, picked into a genre being designed or into a track's pattern; and
+     your own saved to it from a pattern or from GENRE DESIGN. One library, on DESIGN, which GENRE DESIGN draws on.
+   - *Step 7, the effect builders made real*: MUSIC EFFECT DESIGN's board grown into the tool for every effect (the
+     factory's effects opened as patches as they are ported), and VIDEO EFFECT and WIPE DESIGN on the same board with
+     the microcode's pixel primitives (a VSE-88 USER generator, effect and wipe), MANGLER DESIGN after them.
+   - *Step 8, THE BLOCKS*: the audio building blocks as a toolkit of their own: each node kind with its page in the
+     manual and a sound to hear, and blocks you make, a group of nodes saved as one (its own inputs, outputs and
+     knobs) and used in any design; then VOICE DESIGN and the USER oscillator built from them.
 
 ## Found on the way (2026-12-09)
 
