@@ -307,10 +307,12 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
             const float x = key != nullptr ? std::fabs(kx) : std::max(std::fabs(L[i]), std::fabs(R[i]));
             cPk = x > cPk ? x : float(cPk * rel + x * (1 - rel));
             cMs += float(((key != nullptr ? kx * kx : (L[i] * L[i] + R[i] * R[i]) * 0.5f) - cMs) * msK);
-            const float lv = 0.5f * (20 * s88m::log10(cPk + 1e-9f)) + 0.5f * (10 * s88m::log10(cMs + 1e-12f));
+            // (half the peak's dB and half the mean square's, as one logarithm of their product: 5 log10(pk^2 ms),
+            // taken in base 2; the floors' product, 1e-30, is still a normal float)
+            const float pk = cPk + 1e-9f, lv = 1.50514998f * s88m::log2(pk * pk * (cMs + 1e-12f));
             const float want = dyn::compGainDb(lv, thr, rat);
             cGr = want < cGr ? float(want + (cGr - want) * atk) : float(want + (cGr - want) * rel);
-            const float g = s88m::pow(10.f, (cGr + mk) / 20);
+            const float g = s88m::exp2((cGr + mk) * 0.166096405f); // (10^(dB/20), as a power of two: the cheaper call)
             wet += (target - wet) * wk;
             L[i] += (L[i] * g - L[i]) * wet;
             R[i] += (R[i] * g - R[i]) * wet;

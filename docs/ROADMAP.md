@@ -321,8 +321,10 @@ Things already known to look at:
   their ring read took `fmod` of a place nearly always inside the ring (fmod gives such a place back exactly: now
   skipped there), and MAIL ECHO worked out each repeat's darkening (an `exp` and a `pow`) every sample (now when its
   generations shuffle). CHANNEL 88 1,245 to 1,164 ns a sample, KARAOKE AT THE MALL 855 to 763; goldens unchanged.
-  Left, not bit-exact: the COMPRESSOR insert's two `log10`s and a `pow` a sample (RIVER's next largest cost past the
-  voices and the HALL).*
+  Then, not bit-exact (Paul: "Yes do it"): the COMPRESSOR insert's detector one logarithm (of the peak squared times
+  the mean square) where it was two, and its gain a power of two where it was `pow(10, dB/20)`. The songs with one 3 to
+  6% faster (RIVER 1,300 to 1,254 ns a sample); their renders differ by 89 to 95 dB under the music, the level by
+  0.0000 dB. The four songs' goldens re-blessed (ACID HOUSE, CHANT + BEAT, FIFTY HERTZ, RIVER), no preset's.*
 - *Review change 2 ("measure instead of fit") is superseded: Paul, 2026-12-09, "SMART MIX, the old way, smarter",
   and 2026-12-10: "Smart mix is not supposed to use audio. It's supposed to calculate based on note ranges otherwise
   it gets into a combinatorial disaster." SMART MIX is the model: notes, ranges and the factory sounds' known levels
