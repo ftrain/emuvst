@@ -13,7 +13,10 @@ inline float coefMs(double ms, double sr) { return float(1 - s88m::exp(-1 / (std
 inline float lcg(uint32_t& s) { s = s * 1664525u + 1013904223u; return float(int32_t(s)) * (1.f / 2147483648.f); } // -1..1
 inline float ringAt(const std::vector<int16_t>& r, double p) {
     const size_t n = r.size();
-    double q = std::fmod(p, double(n));
+    const double dn = double(n);
+    // (a place inside one turn of the ring, as nearly every one is, is its own remainder: fmod gives it back exactly,
+    // so it is skipped there; it cost a third of PING-PONG II)
+    double q = p < dn && p > -dn ? p : std::fmod(p, dn);
     if (!(q >= 0)) q = q < 0 ? q + double(n) : 0;
     const size_t i = std::min(n - 1, size_t(q)), j = (i + 1) % n;
     const float f = float(q - double(i));
@@ -161,6 +164,10 @@ void Doomed::mail(const float* p, float* L, float* R, int n, const FxCtx& c, flo
     Tap tp[TAPS];
     taps(INS_MAILECHO, p, c.bpm, tp);
     const double round = tp[0].d * MAIL_TAPS;
+    // each repeat's darkening by its generation, worked out when the generations change (it was every sample)
+    float lks[MAIL_TAPS];
+    auto darkness = [&]() { for (int k = 0; k < MAIL_TAPS; ++k) lks[k] = float(1 - s88m::exp(-2 * PI * (1500 + 9000 * tone) * s88m::pow(0.7, perm[k]) / sr)); };
+    darkness();
     for (int i = 0; i < n; ++i) {
         const long ep = long(double(t) / round);
         if (ep != epoch) { // a new round of post: the generations shuffled
@@ -171,12 +178,13 @@ void Doomed::mail(const float* p, float* L, float* R, int n, const FxCtx& c, flo
                 if (hash01(h) < lost) std::swap(perm[k], perm[k + 1 + int(hash32(h, 1) % uint32_t(MAIL_TAPS - 1 - k))]);
             }
             taps(INS_MAILECHO, p, c.bpm, tp);
+            darkness();
         }
         r[0][rW] = toRing(L[i]);
         r[1][rW] = toRing(R[i]);
         float y[2] = { L[i], R[i] };
         for (int k = 0; k < MAIL_TAPS; ++k) {
-            const float lk = float(1 - s88m::exp(-2 * PI * (1500 + 9000 * tone) * s88m::pow(0.7, perm[k]) / sr));
+            const float lk = lks[k];
             tG[k] += (tp[k].g - tG[k]) * gk;
             for (int ch = 0; ch < 2; ++ch) {
                 tLp[k][ch] += (ringAt(r[ch], double(rW) - tp[k].d) - tLp[k][ch]) * lk;

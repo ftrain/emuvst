@@ -316,6 +316,13 @@ Things already known to look at:
   (2026-12-09) made when a song first asks for them; a prepared engine at 48 kHz 52 MB to 24.3 MB. The send slots' 5 MB
   left on purpose. Made 2026-12-10 (Paul: "Engine review"): the tools' loudness streamed (ENGINE-REVIEW 4.5):
   `s88level songs` 2.04 GB at its peak to 322 MB, byte for byte.*
+- *Made (2026-12-10, Paul: "Then do the cpu stuff"), bit for bit: the demo songs profiled (build/s88voicebench, then
+  `sample`). The voices are most of every song; past them, the doomed effects spent their time in the maths library:
+  their ring read took `fmod` of a place nearly always inside the ring (fmod gives such a place back exactly: now
+  skipped there), and MAIL ECHO worked out each repeat's darkening (an `exp` and a `pow`) every sample (now when its
+  generations shuffle). CHANNEL 88 1,245 to 1,164 ns a sample, KARAOKE AT THE MALL 855 to 763; goldens unchanged.
+  Left, not bit-exact: the COMPRESSOR insert's two `log10`s and a `pow` a sample (RIVER's next largest cost past the
+  voices and the HALL).*
 - *Review change 2 ("measure instead of fit") is superseded: Paul, 2026-12-09, "SMART MIX, the old way, smarter",
   and 2026-12-10: "Smart mix is not supposed to use audio. It's supposed to calculate based on note ranges otherwise
   it gets into a combinatorial disaster." SMART MIX is the model: notes, ranges and the factory sounds' known levels
