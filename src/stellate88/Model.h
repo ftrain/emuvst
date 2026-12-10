@@ -44,7 +44,11 @@ enum DrumModel { DR_KICK808, DR_KICK909, DR_SNARE808, DR_SNARE909, DR_TOM, DR_CO
 // the singers (spec section 21, "Voice types"): the classic four, ROBOT and WHISPER, then the characters (roadmap 14.3)
 enum VoiceType { VT_BASS, VT_TENOR, VT_ALTO, VT_SOPRANO, VT_ROBOT, VT_WHISPER, VT_CHILD, VT_OLDMAN, VT_OLDWOMAN, VT_GALACTUS,
                  VT_CHIPMUNK, VT_DIVA, VT_MONK, VT_GHOST, VT_BREATHER, VT_GOBLINS, VT_COCAINE, VT_LUTEFISK, VT_PRIMASOW,
-                 VT_PONDTENOR, VT_COUNT };
+                 VT_PONDTENOR,
+                 // Paul's new voices (roadmap, Voices you design 2) and the others to try
+                 VT_SCREAMER, VT_YELLER, VT_SCATTER, VT_CROONER, VT_HOTLADY, VT_ENCHANTRESS, VT_PERSIANCAT, VT_BELTER,
+                 VT_FALSETTO, VT_SOULSHOUTER, VT_YODELER, VT_THROATSINGER, VT_DEATHGROWL, VT_PUNKSNEER, VT_CHANTEUSE,
+                 VT_FLAMENCO, VT_BLUESMOAN, VT_LULLABY, VT_AUTOTUNE, VT_COUNT };
 enum Harmony { HM_UNISON, HM_OCTAVES, HM_FIFTHS, HM_TRIAD, HM_SPREAD, HM_COUNT };
 enum GlideMode { GM_ALWAYS, GM_LEGATO, GM_SLIDE };
 enum TrackMode { MODE_POLY, MODE_MONO, MODE_DRUMS = 3, MODE_AUDIO = 4 }; // (2 is not used). AUDIO: clips on the song's bars (section 44)
@@ -150,6 +154,12 @@ struct VoiceTypeInfo {
     int minSingers = 1;
     // ROBOT's steady buzz (no vibrato, no drift) and WHISPER's breath without voicing, as values a voice of one's own may take
     bool buzz = false, unvoiced = false;
+    // the new voices' (Voices you design 2): PRESS (0..1: pushed, the glottis pressed and the effort up: a belt, a
+    // shout, a scream), GROWL and WHISTLE (0..100, under the singer's own: the louder wins), FLIP (semitones: a quick
+    // turn up and back at each note's start, twice: tahrir, a yodel), SNAP (each pitch snapped to the semitone, no
+    // vibrato, no scoop: the step audible)
+    float press = 0, growl = 0, whistle = 0, flip = 0;
+    bool snap = false;
 };
 struct Op {
     int type = OP_OFF, wave = 0;

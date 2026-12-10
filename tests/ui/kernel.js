@@ -540,7 +540,7 @@ module.exports = (H, assert) => {
       V.undo(); H.frames(1); assert(op().voiceType !== 2 && !op().voice, 'one undo takes the voice and its values back');
       // THE VOICE: every value a field, the lints holding
       C.exec('voice.values'); H.frames(2);
-      assert(U.voiceValues === 1 && !H.hit('vc.type') && H.hit('vc.square'), 'VOICE: the values in THE SINGER\'s place, the square beside them');
+      assert(U.voiceValues === 1 && !H.hit('vc.type') && !H.hit('vc.square'), 'VOICE: the values in THE SINGER\'s place and the square\'s');
       const FIELDS = window.S88App.VOICE_FIELDS, missing = FIELDS.filter(k => !H.hit('vc.v.' + k));
       assert.deepStrictEqual(missing, [], 'each of the voice\'s ' + FIELDS.length + ' values has its field');
       K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
@@ -620,7 +620,8 @@ module.exports = (H, assert) => {
     assert(wc && wf && wc.y === say.y && wf.x + wf.w <= say.x, 'COARSE and FINE beside SAY IT');
     assert.strictEqual(wc.get(), 48); assert.strictEqual(wf.get(), 50);
     // the characters: picked by name, their tract shown when TRACT LENGTH is 0
-    assert.deepStrictEqual(D.VOICE_TYPES.slice(6), ['CHILD', 'OLD MAN', 'OLD WOMAN', 'GALACTUS', 'CHIPMUNK', 'DIVA', 'MONK', 'GHOST CHOIR', 'BREATHER', 'GOBLINS', 'COCAINE', 'LUTEFISK', 'PRIMA SOW', 'POND TENOR']);
+    assert.deepStrictEqual(D.VOICE_TYPES.slice(6, 20), ['CHILD', 'OLD MAN', 'OLD WOMAN', 'GALACTUS', 'CHIPMUNK', 'DIVA', 'MONK', 'GHOST CHOIR', 'BREATHER', 'GOBLINS', 'COCAINE', 'LUTEFISK', 'PRIMA SOW', 'POND TENOR']);
+    assert.deepStrictEqual(D.VOICE_TYPES, M.VOICE_TYPES, 'the screen\'s names are the model\'s'); assert.deepStrictEqual(D.VOICE_TYPES, M.VOICES.map(v => v.name), 'and the engine\'s');
     assert.strictEqual(D.VOICE_TYPES.length, M.VOICE_LEN.length, 'a tract for every voice type');
     C.exec('voice.type', { value: D.VOICE_TYPES.indexOf('GALACTUS') }); H.frames(1);
     assert.strictEqual(op().voiceType, 9); assert(!op().len, 'TRACT LENGTH left at 0: the type\'s');

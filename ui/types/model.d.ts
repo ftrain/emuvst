@@ -15,6 +15,7 @@ interface VoiceValues {
   vibDepth: number; vibRate: number; wobble: number; gain: number; sharp: number; nasal: number; round: number;
   bounce: number; swoop: number; apart: number; cackle: number; speed: number; tail: number; fewest: number;
   buzz: number; unvoiced: number;
+  press: number; growl: number; whistle: number; flip: number; snap: number;
 }
 interface Operator {
   type: string; wave: number; pos: number; ratio: number; fine: number; fixed: number; hz: number; level: number; fb: number;

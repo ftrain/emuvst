@@ -48,13 +48,14 @@ function build(M) {
     level: num(0, 127, 100), fb: num(0, 127, 0), unison: int(1, 8, 1), detune: num(0, 100, 12), pan: num(-100, 100, 0), pw: num(0, 100, 50), bend: num(-100, 100, 0),
     sample: either(str(64, ''), int(-1, 99999, 0)), rrMode: int(0, 3, 1), slice: int(-2, 999, -1), start: num(0, 100, 0), rev: bit(0), keytrack: num(0, 100, 1), vel: num(0, 100, 50),
     vowel: num(-100, 100, 0), cons: num(0, 100, 100), breath: num(0, 100, 0), env, table: str(32, 'SAW'), morph: nul(morph), damp: num(0, 100, 40), snap: num(0, 100, 50),
-    choir: int(1, 4, 1), harmony: int(0, 4, 0), voiceType: int(0, 19, 1), posY: num(0, 127, 0), posZ: num(0, 127, 0),
+    choir: int(1, 4, 1), harmony: int(0, 4, 0), voiceType: int(0, 38, 1), posY: num(0, 127, 0), posZ: num(0, 127, 0),
     // the singing voice (docs/STELLATE88.md section 21): len 0 is the voice type's length; singRing the singer's RING
     // its voice's own values (Voices you design; Model.cpp voiceFromJson's ranges): missing or null, its voiceType's
     voice: nul(obj({ name: str(24, ''), len: num(8, 30, 17.5), lo: int(0, 127, 48), hi: int(0, 127, 72), keep: bit(0), breath: num(0, 1, 0.03), jitter: num(0, 0.1, 0.008),
       shimmer: num(0, 0.5, 0.06), vibDepth: num(0, 4, 1), vibRate: num(0.2, 3, 1), wobble: num(0, 1, 0), gain: num(0.1, 2, 1), sharp: num(-100, 100, 0), nasal: num(0, 100, 0),
       round: num(0, 1, 0), bounce: num(0, 12, 0), swoop: num(0, 12, 0), apart: num(0, 100, 0), cackle: num(0, 1, 0), speed: num(0.25, 4, 1), tail: num(0, 4000, 0),
-      fewest: int(1, 4, 1), buzz: bit(0), unvoiced: bit(0) })),
+      fewest: int(1, 4, 1), buzz: bit(0), unvoiced: bit(0),
+      press: num(0, 1, 0), growl: num(0, 100, 0), whistle: num(0, 100, 0), flip: num(0, 7, 0), snap: bit(0) })),
     engine: int(0, 3, 0), seng: arr(int(-1, 3, -1), 0, 4), glottis: int(0, 1, 0), len: num(0, 19, 0), rd: num(0.3, 2.7, 0.8), effort: num(0, 100, 50), singRing: num(0, 100, 15),
     open: num(-100, 100, 0), tongue: num(-100, 100, 0), nasal: num(0, 100, 0), growl: num(0, 100, 0), fry: num(0, 100, 0), vibRate: num(3, 9, 5.5), vibDelay: num(0, 2000, 250),
     vibReg: num(0, 100, 60), scoop: num(0, 100, 15), overshoot: num(0, 100, 40), diction: num(0, 100, 50), legato: num(0, 100, 50), just: num(0, 100, 0),

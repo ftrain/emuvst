@@ -196,6 +196,7 @@ private:
     double sr = 48000, frameLen = 480, frameAt = 0, ageMs = 0, noteMs = 0;
     float stepMs = 10, transK = 1, cons = 1, breath = 0, jitter = 0.01f, shimmer = 0.06f, gain = 1;
     float vibD = 1, vibR = 1, wobble = 0; // the voice type's vibrato (depth, rate) and wobble
+    float press = 0, growlT = 0, whistleT = 0, flip = 0; bool snap = false; // the new voices' (Model.h)
     float sharp = 0, nasalT = 0, round = 0, bounce = 0, apart = 0, cackle = 0; // ... and the doomed workstation's (Model.h)
     float tailMs = 0, fadeLeft = 0, fadeG = 1; // a tail: ms of fade after the key, what is left of it, the gain now
     bool fading = false;

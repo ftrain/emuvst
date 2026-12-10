@@ -111,6 +111,11 @@ const VFIELDS = [
   ['fewest', 'FEWEST', 'The fewest singers the voice has, whatever SINGERS says', 1, v => String(v | 0)],
   ['buzz', 'BUZZ', 'ON: a steady buzz, no vibrato and no drift (the ROBOT\'s)', 1, onOff],
   ['unvoiced', 'WHISPER', 'ON: breath without voicing (the WHISPER\'s)', 1, onOff],
+  ['press', 'PRESS', 'Pushed: the glottis pressed, the effort up. A belt, a shout, a scream', 0.05, dec2],
+  ['growl', 'GROWL', 'A growl of the voice\'s own, under the singer\'s GROWL', 1, v => String(Math.round(v))],
+  ['whistle', 'WHISTLE', 'An overtone whistle of the voice\'s own, under the singer\'s WHISTLE', 1, v => String(Math.round(v))],
+  ['flip', 'FLIP', 'Two quick turns up and back as each note starts, in semitones', 0.1, fix(1)],
+  ['snap', 'SNAP', 'ON: each pitch snapped to the semitone, no vibrato, no scoop', 1, onOff],
 ];
 A.VOICE_FIELDS = VFIELDS.map(f => /** @type {string} */ (f[0]));
 // the factory voices on the shelf (FILES, PRESETS, VOICES; the VOICES menu), a line about each: the engine's own values
@@ -120,7 +125,16 @@ const ABOUT = ['Low and dark, the bottom of the choir', 'The plain man\'s voice,
   'Shaky and breathy, higher, the vibrato wandering', 'Huge and slow, a 26 cm throat, far below the bass', 'Tiny and high, above the soprano',
   'A wide vibrato and the highest range', 'Low and still, a chant without vibrato', 'Three at least, breathy, drifting apart, the vowel held on',
   'Mostly breath, low and slow, no vibrato', 'Four at least, tiny, nasal, fast and cackling', 'Fast, 30 cents sharp, no breath',
-  'A sing-song bounce and rounded vowels', 'A diva\'s vibrato and a big swoop, through a snout', 'A nasal frog tenor'];
+  'A sing-song bounce and rounded vowels', 'A diva\'s vibrato and a big swoop, through a snout', 'A nasal frog tenor',
+  'Pressed to the limit, rough and growling', 'Pushed and a little sharp, the words quick', 'Fast syllables, a swoop and a flick into each note',
+  'Low and close, a slow vibrato, a scoop up into each note', 'Breathy and slow, a lazy scoop, the notes left hanging',
+  'Two at least, airy and high, drifting, each note held on', 'A smoky alto, quick yodelled turns at each note (tahrir)',
+  'Chest voice up high, pressed, a wide vibrato', 'A man\'s voice above its range, breathy and light',
+  'Pushed and gritty, a swoop into each note', 'A big flip up and back at each note, the yodel\'s break',
+  'A low drone, an overtone whistled over it (WHISTLE)', 'All growl, pressed and breathy, very low',
+  'Nasal, pushed, a little flat', 'A fast, even vibrato, a little nasal, rounded', 'Pressed and rough, a quick turn at each note',
+  'Low, a long swoop up, a growl, notes left hanging', 'Soft and slow, rounded, quiet, held on',
+  'Each pitch snapped to the semitone, no vibrato, no scoop'];
 L.builtin.voices = M.VOICES.map((v, i) => { const voice = /** @type {VoiceValues} */ (Object.assign({}, v)); delete voice.name; return { name: v.name || D.VOICE_TYPES[i], cat: 'FACTORY', type: i, about: ABOUT[i] || '', voice }; });
 A.hasVoice = c => hasV(c);
 // the VOICES menu: the factory's and yours, then SAVE (the loaded one ticked by name)

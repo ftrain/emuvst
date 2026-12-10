@@ -74,10 +74,10 @@ int main() {
     for (const auto& v : voices.items()) {
         bool all = v["name"].isString();
         for (const char* k : { "len", "lo", "hi", "keep", "breath", "jitter", "shimmer", "vibDepth", "vibRate", "wobble", "gain", "sharp", "nasal", "round", "bounce",
-                               "swoop", "apart", "cackle", "speed", "tail", "fewest", "buzz", "unvoiced" }) all = all && v[k].isNumber();
+                               "swoop", "apart", "cackle", "speed", "tail", "fewest", "buzz", "unvoiced", "press", "growl", "whistle", "flip", "snap" }) all = all && v[k].isNumber();
         full += all;
     }
-    check(full == int(voices.size()), "each with every one of its 23 values (" + std::to_string(full) + ")");
+    check(full == int(voices.size()), "each with every one of its 28 values (" + std::to_string(full) + ")");
     // ---- the screen's copy (ui/model.js M.VOICES): the engine's, written by this test (S88_UPDATE_GOLDEN=1)
     {
         const std::string path = UI + "/model.js", js = readFile(path), head = "M.VOICES = ";
@@ -110,6 +110,21 @@ int main() {
         Json hush = voices[size_t(VT_TENOR)];
         hush.set("unvoiced", 1);
         check(render(choirOn(base, VT_TENOR, &hush), 3) != a, "a TENOR given UNVOICED whispers (another render)");
+    }
+    // ---- 5. the new voices (Voices you design 2) sing, each its own; each new value heard on a TENOR
+    {
+        double r0 = 0;
+        const uint64_t ten = render(choirOn(base, VT_TENOR, nullptr), 3, &r0);
+        int sing = 0; std::string quiet;
+        for (int vt = VT_SCREAMER; vt < VT_COUNT; ++vt) { double r = 0; const uint64_t h2 = render(choirOn(base, vt, nullptr), 3, &r); if (r > -50 && std::isfinite(r) && h2 != ten) ++sing; else quiet += " " + std::string(voiceTypeInfo(vt).name); }
+        check(sing == VT_COUNT - VT_SCREAMER, "the " + std::to_string(VT_COUNT - VT_SCREAMER) + " new voices sing, each its own (" + std::to_string(sing) + ")" + (quiet.empty() ? "" : ":" + quiet));
+        for (auto [k, v] : std::initializer_list<std::pair<const char*, double>>{ { "press", 1 }, { "growl", 80 }, { "whistle", 80 }, { "flip", 3 }, { "snap", 1 } }) {
+            Json t = voices[size_t(VT_TENOR)]; t.set(k, v); double r = 0;
+            check(render(choirOn(base, VT_TENOR, &t), 3, &r) != ten && r > -50, std::string("a TENOR given ") + k + " sings otherwise");
+        }
+        Json lo = Json::object(); lo.set("flip", 99.0); lo.set("press", 5.0); lo.set("snap", 1);
+        const VoiceTypeInfo v = voiceFromJson(lo, VT_TENOR);
+        check(v.flip == 7 && v.press == 1 && v.snap, "FLIP at most 7, PRESS at most 1, SNAP on");
     }
     // ---- 4.
     {

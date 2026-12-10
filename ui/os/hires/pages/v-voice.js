@@ -98,7 +98,7 @@ V.voicePanel = (op, k, x, y, w, h) => {
   /** @param {string} id @param {string} cmd @param {number} cx @param {number} cy @param {number} cw @param {number} [lw] */
   const F = (id, cmd, cx, cy, cw, lw) => K.field(id, cx, cy, cw, 18, Object.assign(C.bind(cmd), { label: /** @type {string | undefined} */ (C.bind(cmd).label), lw: lw || 70 }));
   /** @type {Record<string, (v: number) => string>} */
-  const SHORT = { 'voice.type': v => ['BASS', 'TEN', 'ALTO', 'SOP', 'ROBOT', 'WHSP', 'CHILD', 'OLD M', 'OLD W', 'GLCTS', 'CHIP', 'DIVA', 'MONK'][v] || '', 'voice.glottis': v => GLOTTIS[v] || '', 'voice.engine': v => ['KLT', 'TUBE', 'FOF', 'CUBE'][v] || '', 'voice.harmony': v => (D.HARMONY[v] || '').slice(0, 4) };
+  const SHORT = { 'voice.type': v => ['BASS', 'TEN', 'ALTO', 'SOP', 'ROBOT', 'WHSP', 'CHILD', 'OLD M', 'OLD W', 'GLCTS', 'CHIP', 'DIVA', 'MONK'][v] || (D.VOICE_TYPES[v] || '').split(' ')[0].slice(0, 7), 'voice.glottis': v => GLOTTIS[v] || '', 'voice.engine': v => ['KLT', 'TUBE', 'FOF', 'CUBE'][v] || '', 'voice.harmony': v => (D.HARMONY[v] || '').slice(0, 4) };
   /** @param {string} id @param {string} cmd @param {number} cx @param {number} cy @param {number} cw @param {number} [lw] */
   const P = (id, cmd, cx, cy, cw, lw) => K.pick(id, cx, cy, cw, 18, Object.assign(C.bind(cmd), { label: /** @type {string | undefined} */ (C.bind(cmd).label), lw: lw || 70, short: SHORT[cmd] }));
   // ---- THE CHOIR: the singers (each its engine), how they sing together
@@ -125,13 +125,16 @@ V.voicePanel = (op, k, x, y, w, h) => {
   F('vc.cons', 'voice.cons', at(0, 6).x, at(0, 6).y, at(0, 6).w, 58); F('vc.breath', 'voice.breath', at(1, 6).x, at(1, 6).y, at(1, 6).w, 58); }
   // ---- THE SINGER: the throat, the glottis, the pitch (three columns)
   const own = !!U.voiceValues; // THE VOICE: the voice's own values in THE SINGER's place
-  const srr = K.panel(x2, sy, w2, sh, own ? 'THE VOICE' : 'THE SINGER', { col: 'g3', icon: 'pVoice' });
-  K.button('vc.values', x2 + w2 - 64, sy + 2, 60, 16, { cmd: 'voice.values', label: own ? 'SINGER' : 'VOICE', font: 'small', icon: null });
-  if (own) K.menuButton('vc.presets', x2 + w2 - 134, sy + 2, 66, 16, { cmd: 'menu.voicePreset', label: 'VOICES', font: 'small', icon: 'star', menuW: 220, items: () => window.S88App.voiceItems() });
+  const wv = own ? x3 + w3 - x2 : w2; // (THE VOICE takes the square's room too: its values in four columns)
+  const srr = K.panel(x2, sy, wv, sh, own ? 'THE VOICE' : 'THE SINGER', { col: 'g3', icon: 'pVoice' });
+  K.button('vc.values', x2 + wv - 64, sy + 2, 60, 16, { cmd: 'voice.values', label: own ? 'SINGER' : 'VOICE', font: 'small', icon: null });
+  if (own) K.menuButton('vc.presets', x2 + wv - 134, sy + 2, 66, 16, { cmd: 'menu.voicePreset', label: 'VOICES', font: 'small', icon: 'star', menuW: 220, items: () => window.S88App.voiceItems() });
   const rows = Math.max(1, Math.floor((srr.h - 2) / 22));
   const sg = K.grid(srr.x, srr.y + 2, srr.w, 22 * rows, 3, rows, 6);
-  if (own) // every value of the voice it sings with (its own once one is changed; choosing a VOICE writes them)
-    window.S88App.VOICE_FIELDS.forEach((key, i) => { const cl = sg(i % 3, Math.floor(i / 3)); if (Math.floor(i / 3) < rows) F('vc.v.' + key, 'voice.own.' + key, cl.x, cl.y, cl.w, 68); });
+  if (own) { // every value of the voice it sings with (its own once one is changed; choosing a VOICE writes them), the square's room too
+    const vg = K.grid(srr.x, srr.y + 2, srr.w, 22 * rows, 4, rows, 6);
+    window.S88App.VOICE_FIELDS.forEach((key, i) => { const cl = vg(i % 4, Math.floor(i / 4)); if (Math.floor(i / 4) < rows) F('vc.v.' + key, 'voice.own.' + key, cl.x, cl.y, cl.w, 68); });
+    return; }
   const cells = [['P', 'vc.type', 'voice.type'], ['P', 'vc.glot', 'voice.glottis'], ['F', 'vc.len', 'voice.len'], ['F', 'vc.rd', 'voice.rd'], ['F', 'vc.effort', 'voice.effort'], ['F', 'vc.ring', 'voice.ring'],
     ['F', 'vc.open', 'voice.open'], ['F', 'vc.tongue', 'voice.tongue'], ['F', 'vc.nasal', 'voice.nasal'], ['F', 'vc.growl', 'voice.growl'], ['F', 'vc.fry', 'voice.fry'], ['F', 'vc.vowel', 'voice.vowel'],
     ['F', 'vc.vibRate', 'voice.vibRate'], ['F', 'vc.vibDelay', 'voice.vibDelay'], ['F', 'vc.vibReg', 'voice.vibReg'], ['F', 'vc.scoop', 'voice.scoop'], ['F', 'vc.overshoot', 'voice.overshoot'], ['F', 'vc.whistle', 'voice.whistle'],

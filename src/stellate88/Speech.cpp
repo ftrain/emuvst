@@ -129,6 +129,8 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     vibR = ti.vibRate;
     wobble = ti.wobble;
     sharp = ti.sharp; nasalT = ti.nasal; round = ti.round; bounce = ti.bounce; apart = ti.apart; cackle = ti.cackle;
+    press = ti.press; growlT = ti.growl; whistleT = ti.whistle; flip = ti.flip; snap = ti.snap;
+    if (snap) vibD = 0;
     tailMs = ti.tail; fading = false; fadeLeft = 0; fadeG = 1;
     keepLo = ti.keep ? ti.lo : -1;
     keepHi = ti.hi;
@@ -146,7 +148,7 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     inhaleMs = 0;
     inhaleAmt = su.inhale / 100;
     inhaleBp.set(1600, 2200, sr);
-    scoopNow = legato ? 0.f : su.scoop / 100 * 2.5f + ti.swoop; // semitones below (a character's swoop on top)
+    scoopNow = legato || ti.snap ? 0.f : su.scoop / 100 * 2.5f + ti.swoop; // semitones below (a character's swoop on top)
     // the harmony: semitones per singer
     int iv[maxSingers] = { 0, 0, 0, 0 };
     switch (su.harmony) {
@@ -629,11 +631,19 @@ void Choir::control(int count, const ChoirCtl& ctl) {
         }
         if (foldOct != 0) c.hz *= s88m::exp2(double(foldOct));
     }
+    // SNAP: the pitch snapped to the semitone (a slide or a bend steps), before COARSE and FINE
+    if (snap) { const double m = 69 + 12 * s88m::log2(std::max(1.0, c.hz) / 440); c.hz = 440 * s88m::exp2((std::round(m) - 69) / 12); c.overshoot = 0; c.legato = 0; }
     if (c.tune != 0) c.hz *= s88m::exp2(double(c.tune) / 12);
     // the doomed workstation's singers: pushed sharp, a sing-song bounce on each note, a nose, rounded vowels
     if (sharp != 0) c.hz *= s88m::exp2(double(sharp) / 1200);
     if (bounce != 0) c.hz *= s88m::exp2(double(bounce) * s88m::sin(2 * PI * 2.2 * noteMs / 1000) / 12);
     if (nasalT > 0) c.nasal = std::max(c.nasal, nasalT);
+    // the new voices': FLIP (two quick turns up and back in a note's first 240 ms), PRESS (Rd pressed, the effort up),
+    // GROWL and WHISTLE under the singer's own
+    if (flip > 0 && noteMs < 240) { const double u = s88m::sin(PI * noteMs / 120); c.hz *= s88m::exp2(double(flip) * u * u / 12); }
+    if (press > 0) { c.rd *= 1 - 0.6f * press; c.effort = std::min(100.f, c.effort + 50 * press); }
+    if (growlT > 0) c.growl = std::max(c.growl, growlT);
+    if (whistleT > 0) c.whistle = std::max(c.whistle, whistleT);
     if (round > 0) c.vowelShift = clampf(c.vowelShift + round, -1, 1);
     cons = c.cons;
     const double dt = count / sr;

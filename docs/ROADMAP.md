@@ -943,6 +943,14 @@ fields sit on top of them and don't move when the voice changes, apart from LENG
    WHISTLE), DEATH GROWL, PUNK SNEER, CHANTEUSE (French cabaret), FLAMENCO (melisma, Phrygian), BLUES MOAN, LULLABY,
    AUTOTUNE (each note snapped, the step audible). With the cube: a voice can also pick its recorded vowels (breathy to
    pressed, one singer's cube or another's), not only shape the throat. Each one tuned by ear: Paul's to judge.
+   *Made, first cut (2026-12-09), for Paul's ear: 19 new factory voices, SCREAMER, YELLER, SCATTER, CROONER, HOT LADY,
+   ENCHANTRESS, PERSIAN CAT, BELTER, FALSETTO, SOUL SHOUTER, YODELER, THROAT SINGER, DEATH GROWL, PUNK SNEER, CHANTEUSE,
+   FLAMENCO, BLUES MOAN, LULLABY, AUTOTUNE (39 in all), each a classic singer's values with its own over them. Five new
+   values a voice may take, 0 for the old voices (every one bit for bit): PRESS (the glottis pressed, the effort up),
+   GROWL and WHISTLE (under the singer's own), FLIP (two quick turns up and back at each note's start: tahrir, a yodel),
+   SNAP (the pitch snapped to the semitone, no vibrato, no scoop). THE VOICE shows all 28 in four columns over the
+   square's room. Not yet: SCATTER's nonsense syllables (it sings the words it is given, fast), PERSIAN CAT's dastgah
+   modes (the song's scale), a voice choosing its recorded vowels on the cube. Test: s88voicedesign 5.*
 3. **CUBE the singer's default source**, not KLATT ("The cube voice is excellent"). New songs and the factory singers
    on CUBE; the demo songs regenerated and the goldens re-blessed, once.
 4. **THE CUBE as a tab beside THE THROAT** (THROAT | CUBE | SQUARE): the vowel cube drawn in the retro style, its

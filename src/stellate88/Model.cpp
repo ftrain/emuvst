@@ -731,6 +731,10 @@ void prepareWords(Track& t, const Song& s) {
 }
 } // namespace
 
+// a new voice: a classic singer's values, its own over them (the table's first rows, written out)
+static const VoiceTypeInfo CLASSIC[4] = { { "BASS", 19.0f, 40, 64, false, 0.03f, 0.008f, 0.06f, 1, 1, 0, 1 }, { "TENOR", 17.5f, 48, 72, false, 0.03f, 0.008f, 0.06f, 1, 1, 0, 1 },
+    { "ALTO", 15.6f, 53, 77, false, 0.05f, 0.007f, 0.05f, 1, 1, 0, 1 }, { "SOPRANO", 14.6f, 60, 84, false, 0.06f, 0.006f, 0.05f, 1, 1, 0, 1 } };
+template <class F> static VoiceTypeInfo V(const char* name, int from, F f) { VoiceTypeInfo v = CLASSIC[from]; v.name = name; f(v); return v; }
 // name, tract cm, range lo..hi, keep to it; breath, jitter, shimmer; vibrato depth and rate (x the operator's), wobble, gain
 static const VoiceTypeInfo VOICE_TYPES[VT_COUNT] = {
     { "BASS", 19.0f, 40, 64, false, 0.03f, 0.008f, 0.06f, 1, 1, 0, 1 },
@@ -756,6 +760,26 @@ static const VoiceTypeInfo VOICE_TYPES[VT_COUNT] = {
     { "LUTEFISK", 17.0f, 50, 74, true, 0.04f, 0.010f, 0.06f, 1.2f, 1, 0.2f, 1, 0, 0, 0.5f, 2.0f, 0, 0, 0, 1.1f, 0, 1 },        // Paul's "Swedish cook": sing-song, rounded vowels, a bounce
     { "PRIMA SOW", 13.8f, 60, 91, true, 0.05f, 0.008f, 0.05f, 2.4f, 1, 0.2f, 1, 0, 60, 0, 0, 4.0f, 0, 0, 1, 0, 1 },       // Paul's "Mrs. Pig": a diva's vibrato and swoop through a snout
     { "POND TENOR", 16.0f, 50, 74, true, 0.03f, 0.010f, 0.06f, 0.8f, 1.2f, 0.1f, 1, 0, 70, 0, 0, 1.0f, 0, 0, 1, 0, 1 },     // Paul's "Kermie": a nasal frog tenor
+    // the new voices (roadmap, Voices you design 2): each from a classic singer, its own values over it (V below)
+    V("SCREAMER", VT_TENOR, [](VoiceTypeInfo& v) { v.len = 16.5f; v.lo = 52; v.hi = 79; v.keep = true; v.breath = 0.08f; v.jitter = 0.03f; v.shimmer = 0.15f; v.vibDepth = 0.3f; v.press = 1; v.growl = 40; v.gain = 0.9f; }),
+    V("YELLER", VT_TENOR, [](VoiceTypeInfo& v) { v.len = 17; v.lo = 50; v.hi = 74; v.keep = true; v.breath = 0.05f; v.jitter = 0.015f; v.shimmer = 0.08f; v.vibDepth = 0.4f; v.press = 0.8f; v.sharp = 10; v.speed = 1.1f; }),
+    V("SCATTER", VT_TENOR, [](VoiceTypeInfo& v) { v.len = 16.5f; v.lo = 50; v.hi = 77; v.keep = true; v.breath = 0.04f; v.vibDepth = 0.6f; v.speed = 1.8f; v.swoop = 2; v.flip = 0.8f; }),
+    V("CROONER", VT_BASS, [](VoiceTypeInfo& v) { v.len = 18.2f; v.lo = 43; v.hi = 67; v.keep = true; v.breath = 0.08f; v.vibDepth = 0.8f; v.vibRate = 0.75f; v.swoop = 1.5f; v.round = 0.15f; }),
+    V("HOT LADY", VT_ALTO, [](VoiceTypeInfo& v) { v.len = 15.4f; v.lo = 52; v.hi = 76; v.keep = true; v.breath = 0.15f; v.vibDepth = 1.1f; v.vibRate = 0.9f; v.swoop = 1; v.round = 0.1f; v.speed = 0.9f; v.tail = 300; }),
+    V("ENCHANTRESS", VT_SOPRANO, [](VoiceTypeInfo& v) { v.len = 14.8f; v.lo = 57; v.hi = 81; v.keep = true; v.breath = 0.1f; v.vibDepth = 1.3f; v.vibRate = 0.8f; v.wobble = 0.15f; v.swoop = 0.5f; v.round = 0.2f; v.apart = 6; v.tail = 1200; v.minSingers = 2; }),
+    V("PERSIAN CAT", VT_ALTO, [](VoiceTypeInfo& v) { v.len = 15.8f; v.lo = 50; v.hi = 76; v.keep = true; v.breath = 0.12f; v.jitter = 0.01f; v.vibDepth = 0.9f; v.vibRate = 1.1f; v.flip = 2.5f; v.swoop = 0.8f; v.nasal = 15; }),
+    V("BELTER", VT_ALTO, [](VoiceTypeInfo& v) { v.len = 15.4f; v.lo = 55; v.hi = 79; v.keep = true; v.breath = 0.02f; v.vibDepth = 1.4f; v.vibRate = 1.05f; v.press = 0.7f; }),
+    V("FALSETTO", VT_TENOR, [](VoiceTypeInfo& v) { v.lo = 64; v.hi = 86; v.keep = true; v.breath = 0.18f; v.vibRate = 1.1f; v.round = 0.1f; v.gain = 0.9f; }),
+    V("SOUL SHOUTER", VT_TENOR, [](VoiceTypeInfo& v) { v.len = 17.8f; v.lo = 48; v.hi = 72; v.keep = true; v.jitter = 0.012f; v.vibDepth = 1.3f; v.swoop = 2; v.press = 0.6f; v.growl = 25; }),
+    V("YODELER", VT_TENOR, [](VoiceTypeInfo& v) { v.len = 17; v.lo = 50; v.hi = 79; v.keep = true; v.vibDepth = 0.6f; v.speed = 1.1f; v.flip = 5; }),
+    V("THROAT SINGER", VT_BASS, [](VoiceTypeInfo& v) { v.len = 19; v.lo = 36; v.hi = 55; v.keep = true; v.breath = 0.02f; v.vibDepth = 0; v.press = 0.4f; v.whistle = 70; }),
+    V("DEATH GROWL", VT_BASS, [](VoiceTypeInfo& v) { v.len = 20; v.lo = 33; v.hi = 57; v.keep = true; v.breath = 0.3f; v.jitter = 0.04f; v.shimmer = 0.25f; v.vibDepth = 0; v.press = 1; v.growl = 100; }),
+    V("PUNK SNEER", VT_TENOR, [](VoiceTypeInfo& v) { v.len = 16.5f; v.lo = 50; v.hi = 74; v.keep = true; v.vibDepth = 0.2f; v.sharp = -15; v.nasal = 55; v.press = 0.6f; v.speed = 1.2f; }),
+    V("CHANTEUSE", VT_ALTO, [](VoiceTypeInfo& v) { v.len = 15.2f; v.lo = 52; v.hi = 76; v.keep = true; v.breath = 0.07f; v.vibDepth = 1.6f; v.vibRate = 1.15f; v.round = 0.2f; v.nasal = 20; v.swoop = 0.6f; }),
+    V("FLAMENCO", VT_TENOR, [](VoiceTypeInfo& v) { v.len = 16.8f; v.lo = 50; v.hi = 76; v.keep = true; v.breath = 0.06f; v.jitter = 0.014f; v.vibDepth = 0.8f; v.press = 0.5f; v.flip = 1.5f; v.growl = 10; }),
+    V("BLUES MOAN", VT_BASS, [](VoiceTypeInfo& v) { v.len = 18; v.lo = 43; v.hi = 67; v.keep = true; v.breath = 0.1f; v.vibDepth = 1.2f; v.vibRate = 0.8f; v.swoop = 3; v.growl = 15; v.speed = 0.8f; v.tail = 500; }),
+    V("LULLABY", VT_ALTO, [](VoiceTypeInfo& v) { v.len = 15.2f; v.lo = 55; v.hi = 76; v.keep = true; v.breath = 0.12f; v.vibDepth = 0.5f; v.vibRate = 0.8f; v.round = 0.3f; v.speed = 0.75f; v.gain = 0.85f; v.tail = 600; }),
+    V("AUTOTUNE", VT_TENOR, [](VoiceTypeInfo& v) { v.len = 17; v.lo = 36; v.hi = 84; v.breath = 0.03f; v.jitter = 0; v.shimmer = 0.02f; v.vibDepth = 0; v.snap = true; }),
 };
 const VoiceTypeInfo& voiceTypeInfo(int vt) { return VOICE_TYPES[std::clamp(vt, 0, VT_COUNT - 1)]; }
 float voiceTypeLen(int vt) { return voiceTypeInfo(vt).len; }
@@ -770,6 +794,7 @@ const VoiceField VOICE_FIELDS[] = {
     { "nasal", &VoiceTypeInfo::nasal, 0, 100 }, { "round", &VoiceTypeInfo::round, 0, 1 }, { "bounce", &VoiceTypeInfo::bounce, 0, 12 },
     { "swoop", &VoiceTypeInfo::swoop, 0, 12 }, { "apart", &VoiceTypeInfo::apart, 0, 100 }, { "cackle", &VoiceTypeInfo::cackle, 0, 1 },
     { "speed", &VoiceTypeInfo::speed, 0.25f, 4 }, { "tail", &VoiceTypeInfo::tail, 0, 4000 },
+    { "press", &VoiceTypeInfo::press, 0, 1 }, { "growl", &VoiceTypeInfo::growl, 0, 100 }, { "whistle", &VoiceTypeInfo::whistle, 0, 100 }, { "flip", &VoiceTypeInfo::flip, 0, 7 },
 };
 } // namespace
 VoiceTypeInfo voiceFromJson(const Json& j, int vt) {
@@ -781,6 +806,7 @@ VoiceTypeInfo voiceFromJson(const Json& j, int vt) {
     if (j["keep"].isNumber()) v.keep = j["keep"].num() != 0; // (true or false, or 1 or 0)
     if (j["buzz"].isNumber()) v.buzz = j["buzz"].num() != 0; // (true or false, or 1 or 0)
     if (j["unvoiced"].isNumber()) v.unvoiced = j["unvoiced"].num() != 0; // (true or false, or 1 or 0)
+    if (j["snap"].isNumber()) v.snap = j["snap"].num() != 0;
     if (j["fewest"].isNumber()) v.minSingers = std::clamp(int(j["fewest"].integer()), 1, 4);
     return v;
 }
@@ -791,7 +817,7 @@ std::string voiceTypesJson() {
         Json o = Json::object();
         o.set("name", std::string(v.name));
         for (const VoiceField& f : VOICE_FIELDS) { char b[32]; std::snprintf(b, sizeof b, "%.7g", double(v.*(f.f))); o.set(f.key, std::strtod(b, nullptr)); } // (the float's short decimal: 0.03, not 0.0299999993)
-        o.set("lo", v.lo); o.set("hi", v.hi); o.set("keep", v.keep ? 1 : 0); o.set("buzz", v.buzz ? 1 : 0); o.set("unvoiced", v.unvoiced ? 1 : 0);
+        o.set("lo", v.lo); o.set("hi", v.hi); o.set("keep", v.keep ? 1 : 0); o.set("buzz", v.buzz ? 1 : 0); o.set("unvoiced", v.unvoiced ? 1 : 0); o.set("snap", v.snap ? 1 : 0);
         o.set("fewest", v.minSingers);
         a.push(o);
     }
