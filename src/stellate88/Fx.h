@@ -63,10 +63,16 @@ public:
     void setCtx(const FxCtx* c) { ctx = c; } // the song as it plays (the pack's programs: its key, its chord), or nullptr
     void process(const float* inL, const float* inR, float* outL, float* outR, int n);
     void reset();
+    bool sleeping() const { return asleep; } // asleep on silence (Fx.cpp process)
+    static bool sleepOn;                      // (tests: off, to compare)
 
 private:
     double lfoInc(double freeHz, int k); // per sample; synced: locked to the clock (and phase set from it)
     void ensembleC(const float* inL, const float* inR, float* outL, float* outR, int n);
+    void run(const float* inL, const float* inR, float* outL, float* outR, int n); // the program, awake
+    bool asleep = false;
+    double quietN = 0;
+    int sleptType = -1;
     double clkPos = 0, clkInc = 0;
     // ---- DSP-88 rev B hook: HALL PLATE ROOM GATED SHIMMER are Reverb, ECHO PING-PONG TAPE ECHO are Echo (Reverb.cpp)
     std::unique_ptr<Reverb> verb;

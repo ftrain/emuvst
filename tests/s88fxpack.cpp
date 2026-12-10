@@ -562,6 +562,45 @@ int main() {
             std::printf("       %-11s %6.1f ns  %4d cycles (send)\n", FX_NAMES[t], best, FX_COST[t]);
         }
     }
+    { // a send slot sleeps on silence (ENGINE-REVIEW change 7): a burst, 40 s of nothing, a burst. Every program:
+      // the same as awake (to -120 dB) until it sleeps; asleep once its tail is under -140 dB; the second burst as loud
+      // (within 1.5 dB: a PHASER's or HARMONIZER's oscillators woken where a reset puts them colour it a little)
+        const Stereo burst = noise(0.3, 0.2);
+        const size_t B = size_t(40.3 * SR), N = B + size_t(2 * SR);
+        Stereo in { std::vector<float>(N), std::vector<float>(N) };
+        for (size_t i = 0; i < burst.L.size(); ++i) { in.L[i] = in.L[B + i] = burst.L[i]; in.R[i] = in.R[B + i] = burst.R[i]; }
+        int slept = 0, same = 0, loud = 0, n = 0;
+        std::string odd;
+        for (int t = FX_OFF + 1; t < FX_COUNT; ++t) {
+            Stereo o[2];
+            bool asleep = false;
+            for (int on = 0; on < 2; ++on) {
+                FxSlotProc::sleepOn = on == 1;
+                FxSlotProc fx;
+                fx.prepare(SR);
+                FxSlot sl; sl.type = t; sl.p[0] = sl.p[1] = sl.p[2] = sl.p[3] = 60;
+                o[on] = { std::vector<float>(N), std::vector<float>(N) };
+                for (size_t i = 0; i < N; i += BLOCK) {
+                    const int m = int(std::min<size_t>(BLOCK, N - i));
+                    fx.set(sl, 120, DSP_REV_C);
+                    fx.setClock(double(i) / SR * 8, 8 / SR);
+                    if (on && i + BLOCK > B && i <= B) asleep = fx.sleeping(); // (before the block the burst wakes it in)
+                    fx.process(&in.L[i], &in.R[i], &o[on].L[i], &o[on].R[i], m);
+                }
+            }
+            FxSlotProc::sleepOn = true;
+            ++n;
+            double dmax = 0; // before the second burst
+            for (size_t i = 0; i < B; ++i) dmax = std::max(dmax, double(std::max(std::fabs(o[0].L[i] - o[1].L[i]), std::fabs(o[0].R[i] - o[1].R[i]))));
+            const double a = rmsDb(o[0], B, N), b = rmsDb(o[1], B, N);
+            if (asleep) ++slept; else odd += std::string(" ") + FX_NAMES[t] + "(awake)";
+            if (dmax < 1e-6) ++same; else odd += std::string(" ") + FX_NAMES[t] + "(differs " + f2(20 * std::log10(dmax)) + " dB)";
+            if (std::fabs(a - b) < 1.5) ++loud; else odd += std::string(" ") + FX_NAMES[t] + "(burst " + f2(b - a) + " dB)";
+        }
+        check(slept == n, "a send slot asleep after 40 s of silence: " + std::to_string(slept) + " of " + std::to_string(n) + " programs" + odd);
+        check(same == n, "asleep, the same as awake to -120 dB until it slept: " + std::to_string(same) + " of " + std::to_string(n));
+        check(loud == n, "woken, the next burst as loud (1.5 dB: its oscillators start again from where a reset puts them): " + std::to_string(loud) + " of " + std::to_string(n));
+    }
     std::printf("%s\n", failures ? "FX PACK TEST FAILED" : "FX PACK TEST PASSED");
     return failures ? 1 : 0;
 }

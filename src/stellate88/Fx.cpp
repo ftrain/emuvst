@@ -144,12 +144,16 @@ void FxSlotProc::ensembleC(const float* inL, const float* inR, float* outL, floa
     if (sync) { const double beats = RATE_SYNC_BEATS[std::clamp(div, 0, numRateSync - 1)]; ensSlow = clkPos / (beats * 4); ensSlow -= std::floor(ensSlow); }
     double co[2][LINES], so[2][LINES]; // each line's phase offset, as a rotation
     for (int c = 0; c < 2; ++c) for (int k = 0; k < LINES; ++k) { const double off = 2 * PI * (double(k) / LINES + c / 8.0); co[c][k] = s88m::cos(off); so[c][k] = s88m::sin(off); }
+    // the two oscillators as rotations: their sin and cos taken once a block (at the first sample's phase), then turned
+    // a step a sample (the phases still counted, for SYNC and the next block)
+    const double rcS = s88m::cos(2 * PI * incSlow), rsS = s88m::sin(2 * PI * incSlow), rcF = s88m::cos(2 * PI * incFast), rsF = s88m::sin(2 * PI * incFast);
+    double cs = s88m::cos(2 * PI * (ensSlow + incSlow)), ss = s88m::sin(2 * PI * (ensSlow + incSlow));
+    double cf = s88m::cos(2 * PI * (ensFast + incFast)), sf = s88m::sin(2 * PI * (ensFast + incFast));
     for (int i = 0; i < n; ++i) {
         ens[0].push(inL[i]);
         ens[1].push(inR[i]);
         ensSlow += incSlow; if (ensSlow >= 1) ensSlow -= 1;
         ensFast += incFast; if (ensFast >= 1) ensFast -= 1;
-        const double ss = s88m::sin(2 * PI * ensSlow), cs = s88m::cos(2 * PI * ensSlow), sf = s88m::sin(2 * PI * ensFast), cf = s88m::cos(2 * PI * ensFast);
         float side[2] = { 0, 0 };
         for (int c = 0; c < 2; ++c) {
             float acc = 0;
@@ -163,10 +167,35 @@ void FxSlotProc::ensembleC(const float* inL, const float* inR, float* outL, floa
         const float l = side[0] * 1.19f, r = side[1] * 1.19f, m = (l + r) * 0.5f;
         outL[i] = m + (l - m) * w;
         outR[i] = m + (r - m) * w;
+        const double cs2 = cs * rcS - ss * rsS, cf2 = cf * rcF - sf * rsF;
+        ss = ss * rcS + cs * rsS; cs = cs2;
+        sf = sf * rcF + cf * rsF; cf = cf2;
     }
 }
 
+// A slot asleep: its input and its output both under -140 dBFS (QUIET) for half a second, it is cleared and does no work,
+// its output silence, until its input comes back (ENGINE-REVIEW change 7). Not bit-exact: a tail is cut off at -140 dB
+// (a hall's takes 20 s or more to reach zero), below a 24-bit converter's floor. sleepOn: tests compare it off.
+bool FxSlotProc::sleepOn = true;
 void FxSlotProc::process(const float* inL, const float* inR, float* outL, float* outR, int n) {
+    constexpr float QUIET = 1e-7f;
+    float in = 0;
+    for (int i = 0; i < n; ++i) in = std::max(in, std::max(std::fabs(inL[i]), std::fabs(inR[i])));
+    if (type != sleptType) { asleep = false; quietN = 0; sleptType = type; }
+    if (asleep && in < QUIET && sleepOn) {
+        std::fill(outL, outL + n, 0.f);
+        std::fill(outR, outR + n, 0.f);
+        return;
+    }
+    asleep = false;
+    run(inL, inR, outL, outR, n);
+    float out = 0;
+    for (int i = 0; i < n; ++i) out = std::max(out, std::max(std::fabs(outL[i]), std::fabs(outR[i])));
+    quietN = in < QUIET && out < QUIET ? quietN + n : 0;
+    if (quietN >= sr * 0.5 && sleepOn && type != FX_OFF) { reset(); asleep = true; quietN = 0; }
+}
+
+void FxSlotProc::run(const float* inL, const float* inR, float* outL, float* outR, int n) {
     if (sync && (type == FX_ENSEMBLE || type == FX_FLANGER || type == FX_PHASER)) { // locked to the bar
         const double beats = RATE_SYNC_BEATS[std::clamp(div, 0, numRateSync - 1)];
         for (int k = 0; k < 3; ++k) { double ph = clkPos / (beats * 4) + k / 3.0; lfo[k] = ph - std::floor(ph) + 1e-9; }

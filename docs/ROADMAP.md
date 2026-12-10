@@ -291,6 +291,14 @@ Things already known to look at:
   sin/cos a sample (Fx.cpp:152). A slot that sleeps on silence (bit-exact only if its LFOs keep their phase and its
   lines are exactly zero) and the ENSEMBLE's LFO as a rotation (not bit-exact: its goldens move) are the cheaper wins,
   for change 7.*
+  *Made (2026-12-10), both. **A send slot sleeps on silence** (Fx.cpp FxSlotProc::process): its input and its output
+  under -140 dBFS for half a second, it is cleared and does no work until its input comes back. Not bit-exact (a
+  hall's tail would take 20 s or more to reach zero; it is cut at -140, under a 24-bit converter's floor); woken, its
+  oscillators start where a reset puts them. **The rev C ENSEMBLE's two oscillators turn as rotations**, their sin and
+  cos taken once a block. The machine idle (INIT, nothing playing): 256 ns a sample to 96; a rev C song silent, 227 to
+  92 (the rotation alone 227 to 192). s88fxpack: every one of the 19 send programs asleep after 40 s of silence, the
+  same as awake to -120 dB until it slept, the next burst as loud within 1.5 dB. Five demo songs' goldens moved
+  (re-blessed: the rotation's rounding, and tails under -140 dB), no preset's.*
 
 ## 8. Many frontends on one engine; languages; right to left (parked, Paul 2026-12-09)
 
