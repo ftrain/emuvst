@@ -1139,3 +1139,42 @@ fields sit on top of them and don't move when the voice changes, apart from LENG
   load, the engine's parser): the one conversion kept, for songs people saved. tools/check_content.js wants names, a
   version 4 song and the voice types there are now.
 
+
+## VSE-88: three picture programs, layered in the channels (Paul, 2026-12-10)
+
+Paul: *"Add a vintage drawing program and photo editor. It should allow me to add text. Then create a vector animation
+program that lets me tween and move things around and move things on a path. Then create a 3d program that lets me
+create low poly animations ala max headroom and Utah teapot. You can see how these could be layered and blended in our
+channel mixer. Things can still read note events."*
+
+Each program makes a **source** for a VSE-88 channel (43.2), beside CLIP, WORDS and the generators, so its pictures
+are layered and blended in the channel mixer like any other (ADD, MULTIPLY, SCREEN, DIFFERENCE, KEY-OVER, opacity, the
+wipes), and each reads the channel's notes as the generators do (43.4: pitch, velocity, the envelope, the followers).
+What a program makes is stored in the song and counted against the VSE-88's memory, as clips are. In order:
+
+1. **PAINT: a drawing program and photo editor, in the 1988 manner.** A 320x200 picture in the channel's palette
+   (256 of 4,096): pencil, brush (sizes and shapes), line, rectangle and ellipse (outline or filled), flood fill,
+   spray, a dithered fill, cut and paste a block, flip and rotate a block, zoom (FatBits), undo. The palette edited (a
+   colour's 4-bit R, G, B) and **colour cycling** (a range of the palette rotated, as the paint programs of the day did,
+   its speed in steps or synced to the beat). **Photos**: an image imported and quantised to the palette (with a
+   dither), then retouched: brightness and contrast, posterise, the palette remapped, a crop and a scale. **Text**:
+   the type ROM's faces and TYPE CARTRIDGE 1 (43.10, 43.13), placed, coloured, outlined and shadowed, then pixels like
+   the rest. A picture is a **still** source; a few of them a **flipbook** stepped by notes (each note the next page,
+   or the page its pitch names).
+2. **MOTION: a vector animation program.** Shapes (lines, polygons, ellipses, text, and a PAINT picture as a sprite)
+   on a stage, each with a position, scale, rotation, colour and opacity. **Keyframes** on a timeline in bars and
+   beats, with **tweens** between them (linear, ease in, ease out, and the lane shapes the audio's lanes have); a shape
+   **moved along a path** (a curve drawn on the stage, the shape optionally turned to follow it). A key can wait for a
+   note: a shape jumps, flashes or starts its path on a note, a velocity scales a move, a pitch picks a position.
+   Drawn as vectors, in the chip's colours, at the channel's frame rate.
+3. **SOLID: a low-poly 3D program.** Objects made from primitives (cube, sphere, cylinder, cone, torus, a lathe from a
+   drawn profile, an extruded letter) and the **teapot** (Martin Newell's 1975 patches, the standard test object of
+   the day, tessellated low). Flat and Gouraud shading in the palette, wireframe, a light or two, a camera; keyframes
+   and tweens as MOTION's, for objects and the camera. The look: the mid-1980s TV computer-graphics look, chunky faces,
+   glossy flat colour, a perspective grid and a sweeping camera (the look only: no existing character, face or show's
+   material reproduced). Notes drive it as MOTION's do (a spin on the beat, a head nod per syllable from the singer's
+   track's words).
+
+Underneath, the three share: one stage and timeline (MOTION's, which SOLID's keys use too), one way of reading the
+channel's notes, and the chip's budget (each counted in pixels drawn and polygons, priced against the frame, as the
+generators are). Each is a page of VID on HI-RES in the machine's style; LO-RES later, with LO-RES's turn.
