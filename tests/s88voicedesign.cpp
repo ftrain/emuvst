@@ -141,6 +141,37 @@ int main() {
         const VoiceTypeInfo v = voiceFromJson(lo, VT_TENOR);
         check(v.flip == 7 && v.press == 1 && v.snap, "FLIP at most 7, PRESS at most 1, SNAP on");
     }
+    // ---- 6. a song replays the same each time (its random streams seeded from song.seed at PLAY): the choir played
+    // 4 s, stopped, left 30 s (its tails gone), played again: the two takes the same (to -120 dB); and another seed
+    // sings otherwise
+    {
+        auto takes = [&](const Json& song, std::vector<float>& a, std::vector<float>& b) {
+            Studio st;
+            st.loadTables(tablesJson(), reinterpret_cast<const uint8_t*>(tablesWav().data()), tablesWav().size());
+            st.prepare(SR, BLOCK);
+            st.setSong(song);
+            std::vector<float> L(BLOCK), R(BLOCK);
+            st.engine().process(L.data(), R.data(), nullptr, BLOCK);
+            st.setTransport(1, 0, 0, -1);
+            for (int take = 0; take < 2; ++take) {
+                std::vector<float>& out = take == 0 ? a : b;
+                st.command({ Command::Play });
+                for (int k = 0; k < int(4 * SR / BLOCK); ++k) { st.engine().process(L.data(), R.data(), nullptr, BLOCK); out.insert(out.end(), L.begin(), L.end()); }
+                st.command({ Command::Stop });
+                for (int k = 0; k < int(30 * SR / BLOCK); ++k) st.engine().process(L.data(), R.data(), nullptr, BLOCK);
+            }
+        };
+        std::vector<float> a, b, c, d;
+        takes(base, a, b);
+        double dmax = 0, peak = 0;
+        for (size_t i = 0; i < a.size(); ++i) { dmax = std::max(dmax, double(std::fabs(a[i] - b[i]))); peak = std::max(peak, double(std::fabs(a[i]))); }
+        check(peak > 0.01 && dmax < 1e-6, "the choir played, stopped and played again: the same both times (the largest difference " + std::to_string(20 * std::log10(dmax + 1e-30)) + " dB)");
+        Json other = base; other.set("seed", 99);
+        takes(other, c, d);
+        bool differs = false;
+        for (size_t i = 0; i < a.size() && i < c.size(); ++i) differs = differs || a[i] != c[i];
+        check(differs, "and another song seed sings otherwise");
+    }
     // ---- 4.
     {
         Json j = Json::object();

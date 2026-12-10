@@ -17,6 +17,7 @@ public:
     void set(int type, const float p[4], int rev = DSP_REV_B); // p: the slot's parameters, 0..1; rev: the DSP-88's (C: SHIMMER rev C)
     void process(const float* inL, const float* inR, float* outL, float* outR, int n);
     void reset();
+    void restart(); // its oscillators where a new one's start (at PLAY: a song replays the same); the tail rings on
 
 private:
     static constexpr int N = 8;
@@ -76,6 +77,7 @@ public:
     void set(int type, const float p[4], int sync, int div, double bpm);
     void process(const float* inL, const float* inR, float* outL, float* outR, int n);
     void reset();
+    void restart(); // the tape's wow, flutter and wander where a new one's start (at PLAY); the echoes ring on
 
 private:
     float tape(float x, int c); // the feedback's tape: band, head bump, saturation

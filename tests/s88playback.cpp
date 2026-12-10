@@ -502,7 +502,9 @@ int main() {
                             d += (double(La[i]) - Lb[i]) * (double(La[i]) - Lb[i]) + (double(Ra[i]) - Rb[i]) * (double(Ra[i]) - Rb[i]);
                             e += double(Lb[i]) * Lb[i] + double(Rb[i]) * Rb[i] + double(La[i]) * La[i] + double(Ra[i]) * Ra[i];
                         }
-                        moved = std::sqrt(d / std::max(1e-20, e)) > 0.03;
+                        // (a song replays the same at every PLAY, so any difference is the control's: 1% of the sound. A
+                        // choir's ENV, its filter envelope opening a 300 ms sweep on long sung notes, moves it 2.4..2.8%)
+                        moved = std::sqrt(d / std::max(1e-20, e)) > 0.01;
                     }
                     auto& tl = tally[p.k];
                     tl.second++;

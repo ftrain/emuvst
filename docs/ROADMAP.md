@@ -1041,6 +1041,15 @@ fields sit on top of them and don't move when the voice changes, apart from LENG
   draws (the singers' drift, RANDOM, a DRUM's noise) depend on what played before it. Seeding them from the song's
   own `seed` at PLAY would make a song replay identically (and a test vary its draws by the seed); RANDOM would then
   repeat each time round. A design call: Paul's.
+  *Decided and made (2026-12-10, Paul: "Yes, seed at PLAY"): at PLAY each track's stream is seeded from song.seed
+  (seed 1: the streams a new engine had), the voice cards' slow drift runs from PLAY's sample, not the engine's clock,
+  the send effects' oscillators (the reverbs' modulation, the echoes' wow and wander, the chorus family's LFOs) start
+  where a new slot's do, and the tracks' memory across notes (the last pitch a glide comes from, the round robin, the
+  accent run, the last vowel) starts fresh. Found on the way: a new sung word read the last note's control block and
+  the inhale's filter state from whatever its voice sang before (now clean). A tail still ringing at PLAY rings on.
+  Test (s88voicedesign 6): the choir played 4 s, stopped, left 30 s, played again: bit for bit; another seed sings
+  otherwise. s88playback's perform check now asks 1% of the sound, not 3% (the renders no longer differ by chance: a
+  choir's ENV moves it 2.4 to 2.8%). Every demo song with a seed of its own moved once (14 goldens re-blessed).*
 - **Our files name every route's destination** (made, 2026-12-09; roadmap 5's "old numeric mod destinations"): the
   presets and the demo songs wrote 3,052 old numbers; tools/make_presets.js and make_songs.js write names now (and
   fail on a number), the goldens unchanged by it. A saved song's old number is still read (the screen's M.destId on

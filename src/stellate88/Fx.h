@@ -64,6 +64,7 @@ public:
     void process(const float* inL, const float* inR, float* outL, float* outR, int n);
     void reset();
     bool sleeping() const { return asleep; } // asleep on silence (Fx.cpp process)
+    void restart(); // at PLAY: its oscillators where a new slot's start, so a song replays the same (its tails ring on)
     static bool sleepOn;                      // (tests: off, to compare)
 
 private:

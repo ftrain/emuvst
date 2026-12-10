@@ -75,6 +75,7 @@ void FxSlotProc::reset() {
     if (dim) dim->reset();
     if (reso) reso->reset();
     ensSlow = ensFast = 0;
+    lfo[0] = lfo[1] = lfo[2] = 0; // (a reset slot as a new one: its oscillators where they start)
     for (auto& d : dl) d.clear();
     for (auto& d : ens) d.clear();
     tone.reset();
@@ -83,6 +84,13 @@ void FxSlotProc::reset() {
     phFb[0] = phFb[1] = 0;
     hold[0] = hold[1] = 0;
     holdN = 0;
+}
+
+void FxSlotProc::restart() {
+    if (verb) verb->restart();
+    if (echo) echo->restart();
+    ensSlow = ensFast = 0;
+    lfo[0] = lfo[1] = lfo[2] = 0;
 }
 
 void FxSlotProc::set(const FxSlot& slot, double newBpm, int newRev) {

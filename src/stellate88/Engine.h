@@ -347,6 +347,7 @@ private:
     double s16() const { return sr * 60.0 / bpm / 4; }
     // each track's own random stream (2026-12-09): one track's notes or sound never move another's draws
     uint32_t rnd(int t);
+    void seedStreams(uint32_t songSeed); // the streams from the song seed (made, and at PLAY)
     float frand(int t) { return float(rnd(t) >> 8) / float(1 << 24); }      // 0..1
     float srand(int t) { return frand(t) * 2 - 1; }                         // -1..1
 
@@ -439,6 +440,7 @@ private:
     LiveEv liveQ[maxLive];
     int numLive = 0;
     uint64_t sampleClock = 0;
+    uint64_t cardOrigin = 0; // the sample PLAY was pressed on: the voice cards' slow drift runs from it (a song replays the same)
     int blockPos = 0;      // the sample in the block being handled (MIDI, events)
     double free16 = 0;     // the step clock while the transport is stopped (live ARPs, inserts)
     std::unique_ptr<NoteList> scratch, scratch2, liveList;

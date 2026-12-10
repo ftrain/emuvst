@@ -56,6 +56,11 @@ void Reverb::reset() {
     gate = gateEnv = gateTimer = 0;
 }
 
+void Reverb::restart() {
+    for (int k = 0; k < N; ++k) { lfoC[k] = float(s88m::cos(k * 0.77)); lfoS[k] = float(s88m::sin(k * 0.77)); }
+    shimPh = 0; shimPhR = 0.25;
+}
+
 void Reverb::set(int t, const float* p, int r) {
     if (t != type || r != rev) reset();
     type = t;
@@ -308,6 +313,13 @@ void Echo::reset() {
     now = -1;
     wowPh[0] = wowPh[1] = flPh[0] = flPh[1] = 0;
     drift = driftT = 0;
+    rs = 0x9E3779B9u; // (the tape's wander from where a new one starts)
+}
+
+void Echo::restart() {
+    wowPh[0] = wowPh[1] = flPh[0] = flPh[1] = 0;
+    drift = driftT = 0;
+    rs = 0x9E3779B9u;
 }
 
 void Echo::set(int t, const float* np, int sync, int div, double bpm) {

@@ -105,6 +105,9 @@ void Bp::set(double f, double bw, double sr) {
 void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSetup& su, double rate) {
     const bool legato = on && !fin; // a word sung straight on from the last: no gap, the filters keep ringing
     sing::lfTables();               // (built already: Engine::prepare)
+    // a new word (not legato) starts clean: nothing of what this voice sang before (its last control block, the inhale's
+    // filter) carries into it, so a note sounds the same whichever voice sings it
+    if (!legato) { c = ChoirCtl(); inhaleBp = Bp(); }
     segs = s;
     nsegs = std::max(1, count);
     hold = holdIdx;

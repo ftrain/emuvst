@@ -177,6 +177,16 @@ void Engine::launchScene(int i, const int8_t* pats, int setMask, int mutesBefore
 void Engine::play() {
     if (playing || cur == nullptr) return;
     playing = true;
+    seedStreams(cur->song.seed); // a song replays the same each time
+    cardOrigin = sampleClock;
+    for (auto& f : fx) f.restart(); // (the send effects' oscillators too)
+    for (auto& v : voices) if (!v.on) v.age = 0; // (and its notes find the voices in the same order as the first time)
+    for (auto& rt : trk) { // the performance's memory across notes, fresh: no glide from the last take's last note
+        rt.lastPitch = -1; rt.lastStartAt = 0; rt.lastVoice = -1; rt.accRun = 0; rt.lastAccentAge = 0;
+        rt.haveVowel = false; rt.nSung = 0; rt.word = 0; rt.songWord = -1;
+        for (double& f : rt.lastFollow) f = -1;
+        for (auto& r : rt.rr) for (int& x : r) x = 0;
+    }
     pos16 = mode == 1 ? double(startBar) * 16 : 0;
     if (mode == 0) sceneOrigin = 0; // the scene looping starts with the transport
     relocate(pos16);

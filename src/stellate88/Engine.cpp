@@ -31,8 +31,7 @@ Engine::Engine() : voices(size_t(2 * numTracks * numVoices)), ghosts(size_t(numT
     for (int t = 0; t < numTracks; ++t) { ladders[t] = isd::Ladder::make(t); ladders8[t] = isd::Ladder::make8(t); }
     (void)oscLib(); // (section 31: the library's cycles are made now, not on the first note)
     for (int i = 0; i < numPerformTargets; ++i) { paramOut[i] = 0; paramDirty[i] = false; }
-    // (the first track's stream starts where the engine's one stream did, 0x1234567)
-    for (int t = 0; t < numTracks; ++t) seeds[size_t(t)] = t == 0 ? 0x1234567u : hash32(0x1234567u, uint32_t(t), 0x5EEDu) | 1u;
+    seedStreams(1);
     for (auto& rt : trk) {
         for (float& l : rt.lane) l = -1;
         rt.glane.assign(dests().size(), -1.f);
@@ -234,6 +233,14 @@ Status Engine::status() const {
     const std::lock_guard<std::mutex> lock(statusMutex);
     if (sLatest.load(std::memory_order_acquire) & 4) sFront = sLatest.exchange(sFront, std::memory_order_acq_rel) & 3;
     return sbuf[sFront];
+}
+
+// each track's random stream from the song's seed (song.seed): set when the engine is made and again at every PLAY, so
+// a song replays the same each time, whatever played before it (its singers' drift, RANDOM, a DRUM's noise). Seed 1:
+// the first track's stream where the engine's one stream started, 0x1234567, the others hashed from it
+void Engine::seedStreams(uint32_t songSeed) {
+    const uint32_t base = songSeed == 1 ? 0x1234567u : hash32(0x1234567u, songSeed, 0xB10Cu) | 1u;
+    for (int t = 0; t < numTracks; ++t) seeds[size_t(t)] = t == 0 ? base : hash32(base, uint32_t(t), 0x5EEDu) | 1u;
 }
 
 uint32_t Engine::rnd(int t) {
