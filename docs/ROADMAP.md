@@ -282,6 +282,15 @@ Things already known to look at:
   views read the engine's own timing (spec 22.9). Left of 7: the cheap savings (change 7, in part).*
 - **SIMD across unison for MONO and LEGATO tracks** (ENGINE-REVIEW change 10's second half): Paul, 2026-12-09, "Simd is
   fine". Measured first; the goldens re-blessed once if it moves them. Next after SMART MIX the old way.
+  *Measured (2026-12-09, build/s88voicebench, native, a song with one track playing, sends' returns at 0): the machine
+  idle 296 ns a sample; one MONO SUPERSAW note at unison 1, 332; at unison 8 on its three oscillators, 390; a POLY
+  four-note chord, 413. The unison copies of the heaviest sound cost about 58 ns of 390: SIMD across them would save at
+  most about 40 (10%), and the demo songs' MONO and LEGATO tracks use 2 copies on one oscillator (a few ns). Not built:
+  not worth a re-blessing of every unison golden. What the idle machine spends instead: about half on the three send
+  slots processing silence (the HALL, the PING-PONG's echo, the ENSEMBLE), about 18% on the ENSEMBLE's four double
+  sin/cos a sample (Fx.cpp:152). A slot that sleeps on silence (bit-exact only if its LFOs keep their phase and its
+  lines are exactly zero) and the ENSEMBLE's LFO as a rotation (not bit-exact: its goldens move) are the cheaper wins,
+  for change 7.*
 
 ## 8. Many frontends on one engine; languages; right to left (parked, Paul 2026-12-09)
 

@@ -327,6 +327,10 @@ target_link_libraries(s88level PRIVATE s88_engine)
 add_test(NAME s88levels COMMAND s88level presets ${CMAKE_SOURCE_DIR}/ui --check)
 
 # The ISD-88's budget against the demo songs (section 22): peak slots, time over the pool, notes taken (build/s88budget [ui] [songs])
+# The voices' cost (roadmap 7): song files rendered and timed (build/s88voicebench SECS a.json ...)
+add_executable(s88voicebench tools/voice_bench.cpp)
+target_link_libraries(s88voicebench PRIVATE s88_engine)
+target_compile_definitions(s88voicebench PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_executable(s88budget tools/budget_check.cpp)
 target_link_libraries(s88budget PRIVATE s88_engine)
 
