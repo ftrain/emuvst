@@ -128,7 +128,11 @@ Measured 2026-12-07: a merge's check took 12 to 14 minutes. The native build of 
   310 s to 50 s, ctest as a whole 6.5 min to under 3 on 20 cores; a test-only change checks in 5.2 min (build 1 min,
   ctest 2.9, UI 1.4). ccache is installed (Paul, 2026-12-07) and the plugins' link-time
   optimisation is a switch (S88_LTO, on for releases, off in the working build): a clean native build 77 s to 26 s, an
-  engine change 2.5 to 4.5 min to 2 s (the time was LTO's link, about 50 s a plugin, which ccache cannot keep). Left: s88arrange (52 s), s88playback (45 s).
+  engine change 2.5 to 4.5 min to 2 s (the time was LTO's link, about 50 s a plugin, which ccache cannot keep). *Made (2026-12-10)*: the last two split the same way. s88playback had
+  grown to 313 s (its perform sweep renders every demo song's tracks; the singers on CUBE and the new songs made it
+  slower): `rest`, then the sweep in 16 parts by song and track, 31 s; each track on a fresh machine, as its own part
+  found it measuring what the track before had left playing (BOSSA's bass, silent in its first bar, was measured as
+  playing). s88arrange 47 s to 13 s: `rest`, and following the chords in 8 parts by song.
 
 ## 5. Dead code and legacy thinking
 

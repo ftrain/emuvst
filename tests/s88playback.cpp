@@ -96,11 +96,16 @@ std::string userSet(const std::string& name, int n, const std::string& dims) {
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     const std::string ui = S88_UI_DIR;
+    // (no arguments: everything. `rest`: all but the perform sweep. `sweep K N`: the sweep alone, over every Nth demo
+    // song's track from the Kth, so ctest runs it in N parts side by side: it took over 4 minutes alone)
+    const std::string mode = argc > 1 ? argv[1] : "";
+    const bool rest = mode != "sweep", sweep = mode != "rest";
+    const int partN = mode == "sweep" && argc > 3 ? std::max(1, std::atoi(argv[3])) : 1, partK = partN > 1 ? std::atoi(argv[2]) % partN : 0;
 
     // ---------------------------------------------------------------- trilinear reading
-    {
+    if (rest) {
         const auto fr = sineFrames(8);
         const int d[3] = { 2, 2, 2 };
         const WaveSet s = makeWaveSet("CUBE", "T", fr, d);
@@ -142,7 +147,7 @@ int main() {
     }
 
     // ---------------------------------------------------------------- the ROM's cubes
-    {
+    if (rest) {
         const std::string tj = readFile(ui + "/tables.json"), tw = readFile(ui + "/tables.wav");
         auto rom = loadTableRom(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
         int cubes = 0;
@@ -161,7 +166,7 @@ int main() {
     }
 
     // ---------------------------------------------------------------- a morph's path through the cube, in time
-    for (int loop = 0; loop < 3; ++loop) {
+    if (rest) for (int loop = 0; loop < 3; ++loop) {
         Rig rig(240); // 5 ms blocks
         const std::string morph = "\"morph\":{\"on\":1,\"from\":0,\"loop\":" + std::to_string(loop) +
                                   ",\"stages\":[{\"to\":7,\"time\":500},{\"x\":127,\"y\":0,\"z\":0,\"time\":500}]}";
@@ -193,7 +198,7 @@ int main() {
     }
 
     // ---------------------------------------------------------------- tablePos: the axes, the routes, no TABLE
-    {
+    if (rest) {
         Rig rig;
         const std::string a = trackWith(patchWith(tableOp("\"table\":\"CUBE\",\"pos\":127,\"posY\":0,\"posZ\":63.5")));
         const std::string b = trackWith(patchWith("{\"type\":\"OSC\",\"wave\":2}"));
@@ -222,13 +227,13 @@ int main() {
     }
 
     // ---------------------------------------------------------------- HOLD LAST loads as LOOP; morph `to` past 7
-    {
+    if (rest) {
         const Song s = songFromJson(parsed(songWith(trackWith(patchWith(tableOp("\"table\":\"SAW\",\"morph\":{\"on\":1,\"loop\":3,\"stages\":[{\"to\":40}]}"))))));
         check(s.tracks[0].patch.ops[0].morph.loop == 1 && s.tracks[0].patch.ops[0].morph.st[0].to == 40, "morph: HOLD LAST loads as LOOP; a stage may go to frame 40");
     }
 
     // ---------------------------------------------------------------- the zipper on a 2-bar filter fade
-    {
+    if (rest) {
         // a sine through the resonant filter, its cutoff ramped 30 -> 90 over 2 bars (4 s) in 512-sample blocks;
         // the zipper: the energy of the fourth difference (a steep high-pass) against a render whose cutoff stands still
         auto render = [&](bool ramp, float cutStatic) {
@@ -257,7 +262,7 @@ int main() {
     }
 
     // ---------------------------------------------------------------- one ARP for the pattern's and the live notes
-    {
+    if (rest) {
         Rig rig(512);
         const std::string arp = "\"mangles\":[{\"type\":\"ARP\",\"on\":1,\"p\":{\"mode\":0,\"rate\":1,\"oct\":1,\"gate\":50}}]";
         const std::string pat = ",\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[{\"s\":0,\"n\":60,\"l\":16,\"v\":100},{\"s\":0,\"n\":64,\"l\":16,\"v\":100},{\"s\":0,\"n\":67,\"l\":16,\"v\":100}]}],";
@@ -304,7 +309,7 @@ int main() {
     }
 
     // ---------------------------------------------------------------- the key lift
-    {
+    if (rest) {
         Rig rig(512);
         // track 1: a C every bar through FOLLOW; track 2: a THEME; track 3: PROGRESSION from the song's chord track
         const std::string patC = ",\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[{\"s\":0,\"n\":60,\"l\":2,\"v\":100}]}]";
@@ -345,7 +350,7 @@ int main() {
     }
 
     // ---------------------------------------------------------------- three inserts in series
-    {
+    if (rest) {
         // the track dry, then through GATE > CHOPPER > FILTER in the engine; the same three run by hand in that order
         // on the dry track must match it, and the other order must not
         const std::string pat = ",\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[{\"s\":0,\"n\":48,\"l\":16,\"v\":100},{\"s\":0,\"n\":55,\"l\":16,\"v\":100}]}]";
@@ -409,13 +414,10 @@ int main() {
     // (the strip, where PAN acts) the balance must swing by half the track's level, and on the master it must swing
     // above the mono bass (MIX MONO BASS folds a hard-panned kick to the middle under monoHz, as it is meant to; a
     // kick-heavy kit then barely moves the master's balance by its whole energy, though its hats go left and right)
-    if (!std::getenv("S88_SKIP_SWEEP")) {
+    if (sweep && !std::getenv("S88_SKIP_SWEEP")) {
         namespace fs = std::filesystem;
         const std::string lj = readFile(ui + "/samples.json"), lw = readFile(ui + "/samples.wav");
         const std::string tj = readFile(ui + "/tables.json"), tw = readFile(ui + "/tables.wav");
-        Rig rig(512);
-        rig.studio.loadLibrary(lj, reinterpret_cast<const uint8_t*>(lw.data()), lw.size());
-        rig.studio.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
         struct P { const char* k; float lo, hi; };
         const P params[] = { { "level", 20, 100 }, { "cutoff", 25, 125 }, { "res", 0, 110 }, { "drive", 0, 110 }, { "env", 0, 100 },
                              { "decay", 5, 95 }, { "age", 0, 110 }, { "sendA", 0, 100 }, { "sendB", 0, 100 }, { "sendC", 0, 100 }, { "pan", -100, 100 } };
@@ -424,10 +426,17 @@ int main() {
         std::vector<fs::path> files;
         for (const auto& f : fs::directory_iterator(ui + "/songs")) if (f.path().extension() == ".json" && f.path().filename() != "index.json") files.push_back(f.path());
         std::sort(files.begin(), files.end());
-        for (const auto& f : files) {
+        for (size_t fi = 0; fi < files.size(); ++fi) {
+            const auto& f = files[fi];
             const Json song = parsed(readFile(f.string()));
             const int nt = std::min(int(song["tracks"].size()), numTracks);
             for (int t = 0; t < nt; ++t) {
+                if (int((fi * size_t(numTracks) + size_t(t)) % size_t(partN)) != partK) continue; // (a song's tracks cost alike: the others render, muted)
+                // (a fresh machine for each track, so what one measures never rides on what played before it: a
+                // song's transport and its tracks' voices are the last render's, and the parts run in any order)
+                Rig rig(512);
+                rig.studio.loadLibrary(lj, reinterpret_cast<const uint8_t*>(lw.data()), lw.size());
+                rig.studio.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
                 double trackEnergy = 0, trackBal = 0, trackAbs = 0;
                 auto render = [&](const char* k, float v, std::vector<float>& L, std::vector<float>& R) {
                     Json j = song;
@@ -517,11 +526,11 @@ int main() {
         for (const auto& kv : tally) line += kv.first + " " + std::to_string(kv.second.first) + "/" + std::to_string(kv.second.second) + "  ";
         std::printf("     perform controls that moved the sound: %s\n", line.c_str());
         for (size_t i = 0; i < stuck.size() && i < 40; ++i) std::printf("     stuck: %s\n", stuck[i].c_str());
-        check(stuck.empty() && !tally.empty(), "every perform control moves the sound of every demo track that plays (" + std::to_string(stuck.size()) + " stuck)");
+        check(stuck.empty() && (!tally.empty() || partN > 1), "every perform control moves the sound of every demo track that plays (" + std::to_string(stuck.size()) + " stuck)");
     }
 
     // ---------------------------------------------------------------- the fuzzers' finds, replayed
-    {
+    if (rest) {
         namespace fs = std::filesystem;
         int n = 0;
         bool ok = true;
