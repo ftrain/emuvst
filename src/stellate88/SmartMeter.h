@@ -5,7 +5,6 @@
 // the same song renders nothing.
 #pragma once
 #include "Json.h"
-#include "SmartEq.h"
 #include "Model.h"
 #include "Samples.h"
 #include <algorithm>
@@ -33,10 +32,6 @@ public:
     // a hit of track t's kit pad (a DRUMS track) at vel: its energy over its first 250 ms, as noteEnergy measures it
     // (the pad's strip flat; a hit is one-shot)
     double padEnergy(const Song& s, int t, int pad, int vel);
-    // the spectrum a note of track t's sound has from 50 to 400 ms, as noteEnergy's render heard it (velocity 100, its
-    // octave's bucket, the CUTOFF lane's if any), moved to note by the fraction of an octave between them: power per
-    // band and K-weighted, the K-weighted summing to 1 (SmartEq.h Shape; lowHz left 0: the model's). false: silent
-    bool noteShape(const Song& s, int t, int src, int note, int lane, Shape& out);
     // the song played from its start for secs, as it is (its inserts, EQ, faders, lanes, the arrangement in order): each
     // track's loudness at its strip's output, BS.1770 gated (LUFS; -100: under the gate). What a model of an insert that
     // hangs on its input's level, or on a lane's state left from the pattern before, cannot know (spec 17.5). Remembered
@@ -50,20 +45,18 @@ public:
     static int laneBucket(int lane) { return lane < 0 ? -1 : std::clamp((lane + 8) / 16 * 16, 0, 127); }
     static int lenBucket(double held);           // (SmartMix's ratio cache) 0.04 s times 1.25^k
     static double lenOf(int bucket);
-    bool shapes = true;   // SMART MIX takes a note's spectrum over 1 kHz from noteShape (SmartMix.cpp); false: the model's alone
     int rendered = 0;     // notes rendered (for the tests and the timing)
     double renderMs = 0;  // and the time they took
     double audioSecs = 0; // and the audio they made
 private:
     // a note held for secs: its energy at the end of each block, and its release's energy over the power it let go at
-    struct Curve { std::vector<double> cum, pow; double tail = 0, sustain = 0, rate = 0; double su[NB] = {}, sk[NB] = {}; }; // (settled: its power then, and its fall, per s in nepers of power, for longer notes)
+    struct Curve { std::vector<double> cum, pow; double tail = 0, sustain = 0, rate = 0; }; // (settled: its power then, and its fall, per s in nepers of power, for longer notes)
     Curve render(const Song& s, int t, int src, int note, int vel, double secs, int lane, bool whole); // (whole: settling, and its release)
     static double at(const Curve& c, double held);
     Bank bank;
     std::vector<uint64_t> keys; // by track and source: (t * 9 + src + 1)
     std::unordered_map<uint64_t, Curve> cache;
     std::unordered_map<uint64_t, std::vector<double>> excerpts;
-    std::unordered_map<uint64_t, Curve> laneShapes; // (a CUTOFF lane's note's spectrum)
     std::unordered_map<uint64_t, double> lanes; // (a CUTOFF lane's note over the lane-less one's)
 };
 

@@ -2,7 +2,7 @@
 // EQs are the same. The smart mix function does nothing with the EQ." ... "none of the tracks seem to have meaningful
 // inserts". SMART MIX works them out from each track's notes and sound, never a render:
 //   1. the spectral estimate against the engine: the demo songs' tracks (30 s of each rendered here, for the test only)
-//      in nine octave bands, against the estimate's (dB against each spectrum's total): most bands within 3 dB; and as the screen calls it, with SMART MIX's meter (each note's slope over 1 kHz measured): better
+//      in nine octave bands, against the estimate's (dB against each spectrum's total): most bands within 3 dB
 //   2. idempotent: every demo song and every BAND fixture, SMART MIX applied, then again: no EQ or insert op the second
 //      time, no level more than 0.2 dB
 //   3. the low end: one or two owners (the kick, the bass), under-60 Hz to the genre's; a part's LOW CUT under its
@@ -12,12 +12,10 @@
 //      a gate added; a part that swings gets a COMPRESSOR where the genre allows, set from its level (and not twice)
 //   6. quick: the demo song with the most tracks, the whole call, under 50 ms
 #include "../src/stellate88/SmartMix.h"
-#include "../src/stellate88/SmartMeter.h"
 #include "../src/stellate88/Studio.h"
 #include "Loudness.h"
 #include <algorithm>
 #include <chrono>
-#include <cstdlib>
 #include <dirent.h>
 #include <cstdio>
 #include <fstream>
@@ -76,12 +74,6 @@ int main() {
     {
         int bands = 0, in3 = 0, cent = 0, spectra = 0;
         double perBand[smart::NB] = {}, perBandN[smart::NB] = {};
-        // (the same renders against two more estimates: the model without the factory sounds' fitted trims, and SMART MIX
-        // as the screen calls it, with its meter (each note's slope over 1 kHz measured); S88_EQ_TRACKS=1 prints each
-        // track's)
-        const bool ways = true;
-        int wBands[3] = {}, wIn3[3] = {};
-        double wPer[3][smart::NB] = {}, wPerN[3][smart::NB] = {};
         for (const std::string& f : DEMOS) {
             auto st = fresh();
             st->setSong(readFile(UI + "/songs/" + f));
@@ -89,16 +81,6 @@ int main() {
             resolveTables(song, st->bank().tables.get());
             resolveSamples(song, st->bank());
             const smart::SongEst est = smart::estimate(song, st->bank(), smart::fitted(), 30);
-            std::vector<smart::SongEst> alt;
-            if (ways) {
-                smart::Calib nt0 = smart::fitted(); nt0.presets = false;
-                alt.push_back(smart::estimate(song, st->bank(), nt0, 30));
-                smart::Meter meter(st->bank());
-                meter.bind(st->song());
-                smart::useMeter(&meter);
-                alt.push_back(smart::estimate(song, st->bank(), smart::fitted(), 30));
-                smart::useMeter(nullptr);
-            }
             Engine& e = st->engine();
             const int nt = song.nTracks;
             std::vector<float> L(BLOCK), R(BLOCK);
@@ -127,38 +109,13 @@ int main() {
                     const double d = std::max(es[b], top - 40) - mes[b];
                     ++bands; in3 += std::fabs(d) <= 3; perBand[b] += std::fabs(d) <= 3; perBandN[b] += 1;
                 }
-                if (std::getenv("S88_EQ_TRACKS") && alt.size() == 2) { // (each track: the render's bands, then the model's and the meter's differences)
-                    std::printf("     %-18s %-10s", f.c_str(), song.tracks[size_t(t)].name.c_str());
-                    for (int b = 0; b < smart::NB; ++b) std::printf(" %6.1f", mes[b]);
-                    for (size_t w = 0; w < 2; ++w) { const smart::TrackEst& y = alt[w].tracks[size_t(t)]; double ew[smart::NB], sw = 0;
-                        for (int b = 0; b < smart::NB; ++b) { ew[b] = y.spec.u[b] * smart::eqBandPower(song.tracks[size_t(t)].eq, b); sw += ew[b]; }
-                        std::printf(" |");
-                        for (int b = 0; b < smart::NB; ++b) std::printf(" %+5.1f", mes[b] < top - 30 ? 0.0 : std::max(10 * std::log10(ew[b] / sw + 1e-30), top - 40) - mes[b]); }
-                    std::printf(" mode %d\n", song.tracks[size_t(t)].mode);
-                }
-                for (size_t w = 0; w < alt.size(); ++w) {
-                    const smart::TrackEst& y = alt[w].tracks[size_t(t)];
-                    double ew[smart::NB], sw = 0;
-                    for (int b = 0; b < smart::NB; ++b) { ew[b] = y.spec.u[b] * smart::eqBandPower(song.tracks[size_t(t)].eq, b); sw += ew[b]; }
-                    for (int b = 0; b < smart::NB; ++b) {
-                        if (mes[b] < top - 30) continue;
-                        const double d = std::max(10 * std::log10(ew[b] / sw + 1e-30), top - 40) - mes[b];
-                        ++wBands[w]; wIn3[w] += std::fabs(d) <= 3; wPer[w][b] += std::fabs(d) <= 3; wPerN[w][b] += 1;
-                    }
-                }
             }
-        }
-        for (int w = 0; ways && w < 2; ++w) {
-            std::printf("     %s: %d of %d bands within 3 dB (%.0f%%):", w == 0 ? "the model, no trims" : "with the meter (the screen's)", wIn3[w], wBands[w], wBands[w] ? 100.0 * wIn3[w] / wBands[w] : 0.0);
-            for (int b = 0; b < smart::NB; ++b) std::printf(" %s %.0f%%", smart::BAND_NAMES[b], wPerN[w][b] > 0 ? 100 * wPer[w][b] / wPerN[w][b] : 0.0);
-            std::printf("\n");
         }
         std::printf("     the demo songs' tracks: %d spectra, %d bands; within 3 dB by band:", spectra, bands);
         for (int b = 0; b < smart::NB; ++b) std::printf(" %s %.0f%%", smart::BAND_NAMES[b], perBandN[b] > 0 ? 100 * perBand[b] / perBandN[b] : 0.0);
         std::printf("\n");
         check(spectra > 40 && in3 >= int(0.55 * bands), "the spectra estimated: " + std::to_string(in3) + " of " + std::to_string(bands) + " bands within 3 dB of the engine's (55% at least; the corpus: build/s88smartcal --eq, 75%)");
         check(cent >= int(0.7 * spectra), "the spectra's centroids within half an octave: " + std::to_string(cent) + " of " + std::to_string(spectra) + " (70% at least)");
-        check(wIn3[1] >= int(0.56 * wBands[1]), "with SMART MIX's meter (the screen's: each note's slope over 1 kHz measured): " + std::to_string(wIn3[1]) + " of " + std::to_string(wBands[1]) + " bands within 3 dB (56% at least; the model's alone 54%)");
     }
 
     // ---- 2. idempotent, 5. restraint, 3. the low end: every demo song and every fixture

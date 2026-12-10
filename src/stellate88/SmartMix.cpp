@@ -704,17 +704,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                     const auto ck = std::make_tuple(t, sk, long(std::lround(toneFc)));
                     if (spectrumCache && spectrumCache->count(ck)) si = spectra.emplace(sk, spectrumCache->at(ck)).first;
                     else {
-                        Shape sh = voiceOf(SP, note, 100, bank, c, comp, lane, toneFc, true).shape;
-                        // (with the meter: over 1 kHz the note's measured slope, where the model's harmonics and filter
-                        // curves guess worst; under it the model, which the measured note's attack and velocity would
-                        // brighten. s88smarteq: 54% of the demo tracks' bands within 3 dB to 57%, 2K 42% to 53%, 8K 24% to 38%)
-                        Shape m;
-                        if (meter() && meter()->shapes && meter()->noteShape(s, t, src, note, lane, m) && m.u[5] > 0 && m.k[5] > 0) {
-                            for (int b = 6; b < NB; ++b) { sh.u[b] = sh.u[5] * m.u[b] / m.u[5]; sh.k[b] = sh.k[5] * m.k[b] / m.k[5]; }
-                            const double tk = sh.sumK();
-                            if (tk > 0) for (int b = 0; b < NB; ++b) { sh.u[b] /= tk; sh.k[b] /= tk; }
-                        }
-                        si = spectra.emplace(sk, sh).first;
+                        si = spectra.emplace(sk, voiceOf(SP, note, 100, bank, c, comp, lane, toneFc, true).shape).first;
                         if (spectrumCache) spectrumCache->emplace(ck, si->second);
                     }
                 }

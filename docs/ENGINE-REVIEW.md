@@ -15,6 +15,10 @@ claims from the literature quoted from memory, say so.
 
 ## 0. The changes argued for, ranked (value against risk)
 
+**Superseded in part (Paul, 2026-12-09 and 2026-12-10):** SMART MIX does not render or measure audio; it calculates
+from the notes, their ranges and each sound's known level. Changes 2 and 6, and 4.4's case for measuring, are not
+the direction: the screen calls the model alone (`measure: 0`).
+
 | # | change | sound | CPU / memory | risk |
 |---|---|---|---|---|
 | 1 | SMART MIX: fix the dynamics-insert estimate that leaves FIFTY HERTZ's bass 5.6 LU under its target, and add the missing test: apply the ops, render, measure | none (a mix tool) | none | low |
@@ -366,11 +370,6 @@ length"; it runs with `seconds: 60`.) And the 50 ms speed check is made on RIVER
   100 ms block energies; `meas::loudness` is it, fed a whole buffer (the same sums in the same order: every number bit
   for bit). The leveller meters as it plays: `s88level songs` from 2.04 GB at its peak to 322 MB, its output byte for
   byte (songs and presets). mix_measure keeps its samples: it hears a song's loop alone, and its masking needs them.
-  **Made 2026-12-10, (2)'s spectra:** `Meter::noteShape` measures a note's spectrum from the render noteEnergy already
-  makes; SMART MIX with its meter takes its slope over 1 kHz (spec 17.3). s88smarteq: 54% to 57% of the demo tracks'
-  bands within 3 dB, checked at 56%. The whole measured spectrum scored 51% (brighter under 1 kHz than the songs: the
-  note's attack, velocity 112), so the model keeps the bands under 1 kHz. `SmartMixPresets.h` stays for BAND's
-  model-only mix (Paul preferred it); retiring it is a decision about BAND's sound.
 
 ---
 

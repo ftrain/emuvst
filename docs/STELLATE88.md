@@ -2025,11 +2025,6 @@ same model (src/stellate88/SmartEq.h, beside SmartMix.cpp's loudness so the two 
   (the SVF's and the ladder's, resonance and all) where its envelope sweeps it; the inserts' tone (DRIVE, CRUSHER: their
   harmonics up and their low-pass; FILTER's sweep). A sound kind's and a drum model's corrections per band and a sampled
   kit's are fitted (SmartEqFit.h: on the factory sounds held alone, then on half the corpus's songs).
-  With the meter (17.5: the screen's SMART MIX) a note's spectrum over 1 kHz is measured instead (`Meter::noteShape`:
-  the note it already renders, 50 to 400 ms, Welch's averaged 2048-point frames into the nine bands, moved from its
-  octave's bucket to the note), kept as a slope from the model's 1K band; under 1 kHz the model stays (the measured
-  note's attack and velocity 112 make it brighter there than the song). On the demo songs' tracks (s88smarteq) 54% of
-  bands within 3 dB to 57%: 2K 42% to 53%, 4K 38% to 41%, 8K 24% to 38%. BAND's mix (`measure: 0`) is the model's.
 - **Its accuracy** (`build/s88smartcal DIR --eq`; each spectrum as dB against its total, a band counted when it is within
   30 dB of the render's loudest, each floored 40 dB under it):
 

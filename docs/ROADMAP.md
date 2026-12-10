@@ -302,12 +302,12 @@ Things already known to look at:
 - *Review change 7 is done (ENGINE-REVIEW 2.2): the inserts' CHOPPER ring (2026-12-08) and the pack's programs
   (2026-12-09) made when a song first asks for them; a prepared engine at 48 kHz 52 MB to 24.3 MB. The send slots' 5 MB
   left on purpose. Made 2026-12-10 (Paul: "Engine review"): the tools' loudness streamed (ENGINE-REVIEW 4.5):
-  `s88level songs` 2.04 GB at its peak to 322 MB, byte for byte. And change 2's last step: the spectra measured
-  (spec 17.3). Measured whole, a note's spectrum scored worse than the model (51% of bands within 3 dB against 55%: the
-  meter's note, velocity 112 and its first 400 ms, is brighter under 1 kHz than the song); its slope over 1 kHz on the
-  model's under it scores 57%, against 54% for the screen's SMART MIX before (8K 24% to 38%). That path no longer needs
-  the factory trims for its spectra. The trims (SmartMixPresets.h) stay: BAND mixes with the model alone (`measure: 0`,
-  "the model's mix: Paul preferred it"), and they serve it. Retiring them would change BAND's mixes: Paul's call.*
+  `s88level songs` 2.04 GB at its peak to 322 MB, byte for byte.*
+- *Review change 2 ("measure instead of fit") is superseded: Paul, 2026-12-09, "SMART MIX, the old way, smarter",
+  and 2026-12-10: "Smart mix is not supposed to use audio. It's supposed to calculate based on note ranges otherwise
+  it gets into a combinatorial disaster." SMART MIX is the model: notes, ranges and the factory sounds' known levels
+  (SmartMixPresets.h stays: it is that table). A spectrum measured from a rendered note was added and reverted the
+  same day (3e3c30b). The meter (SmartMeter.h) is unused by the screen; whether it leaves the engine is Paul's call.*
 
 ## 8. Many frontends on one engine; languages; right to left (parked, Paul 2026-12-09)
 
