@@ -4,7 +4,8 @@
 'use strict';
 const assert = require('assert');
 const { boot } = require('./harness');
-const only = process.argv[2];
+const only = process.argv[2]; // (a name's part, or /a regular expression/)
+const picked = (/** @type {string} */ name) => !only || (/^\/.+\/$/.test(only) ? new RegExp(only.slice(1, -1)).test(name) : name.includes(only));
 const results = [], times = []; // (TIMES=1: the slowest tests, after the results)
 // a test awaiting what never comes (a real timer: the screen's run on the virtual clock) empties node's loop, and node
 // would leave quietly with 0: say which, and fail
@@ -21,7 +22,7 @@ process.on('beforeExit', () => { process.stdout.write('HARNESS the test never fi
     assert.deepStrictEqual([...H.iconAsks2].map(([k, w]) => k + ' (' + w + ')'), [], 'LO-RES icons without their two-dot drawing');
   };
   for (const [name, fn] of Object.entries(tests)) {
-    if (only && !name.includes(only)) continue;
+    if (!picked(name)) continue;
     const before = H.errors.length, t0 = Date.now(); current = name;
     try { await fn(); if (H.V.channel && H.V.channel.on()) { H.V.channel.stop(); throw new Error('the cable channel left running'); } if (H.V.vid && H.V.vid.cartIn && !H.V.vid.cartIn()) { H.V.vid.setCart(true); throw new Error('the type cartridge left out'); } if (H.errors.length > before) throw new Error('errors: ' + H.errors.slice(before, before + 3).join(' | ')); results.push([name, 'ok']); }
     catch (e) { results.push([name, 'FAIL', e && e.message ? e.message.slice(0, 1500) + (process.env.STACK ? '\n' + e.stack : '') : String(e)]); }

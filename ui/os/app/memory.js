@@ -50,6 +50,57 @@ const parts = r => {
   if (r.worklet && r.worklet.blocks) rows.push(['THE PAGE\'S COPIES', Math.max(0, r.worklet.ms - (r.total || 0) * r.worklet.blocks / Math.max(1, r.blocks)), 'The browser\'s part: the sound copied out, the status in']);
   return rows;
 };
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+// the engine's report, once a second while a CPU or SYSTEM view shows (either screen's)
+A.memPoll = () => {
+  const t = now();
+  if (CPU.waiting || t - CPU.at < 1000 || !M.call) return;
+  CPU.at = t; CPU.waiting = true;
+  Promise.resolve(M.call('cpu')).then((/** @type {EngineCpu | null} */ r) => {
+    CPU.waiting = false;
+    if (!r || typeof r !== 'object' || !r.ready) return;
+    CPU.last = r; CPU.lateAll += late(r); if (late(r)) CPU.lateAt = now();
+    CPU.hist.push({ load: load(r), peak: peakPct(r) }); if (CPU.hist.length > 60) CPU.hist.shift();
+  }, () => { CPU.waiting = false; });
+};
+// SYSTEM: the machine as it runs, a line each, then what it comes to (the headroom, and where the time goes)
+/** @param {Partial<EngineBudget>} R @param {boolean} ex @param {any} sc the screen's own (V.perf.last) @returns {{ lines: string[][], verdict: string[][] }} */
+A.memSystem = (R, ex, sc) => {
+  const r = CPU.last, web = M.backend === 'web';
+  const nav = /** @type {any} */ (typeof navigator !== 'undefined' ? navigator : {}), ctx = web && window.S88Web && window.S88Web.context ? window.S88Web.context() : null;
+  const L = r ? load(r) : 0, pk = r ? peakPct(r) : 0; // (read only where r is)
+  const lines = [
+    ['THE ENGINE', web ? 'THE PLUGIN\'S C++, AS WEBASSEMBLY, IN AN AUDIOWORKLET' : 'NATIVE C++, ON THE HOST\'S AUDIO THREAD'],
+    ['ITS CLOCK', r ? (r.clock || 'THE HOST\'S STEADY CLOCK') : 'MEASURING'],
+    ['SAMPLE RATE', (r ? r.sampleRate : M.sampleRate ? M.sampleRate() : 48000) + ' HZ · BLOCKS OF ' + (r && r.block ? r.block : '?') + (r ? ' (' + r.blockMs.toFixed(2) + ' MS EACH)' : '')],
+    ['OUTPUT LATENCY', ctx && ctx.baseLatency != null ? Math.round(1000 * (ctx.baseLatency + (ctx.outputLatency || 0))) + ' MS (THE BROWSER\'S BUFFER AND THE DEVICE)' : 'THE HOST\'S'],
+    ['AUDIO THREAD', r ? P(L) + ' ON AVERAGE · LONGEST BLOCK ' + P(pk) + ' OF ITS TIME' : 'MEASURING'],
+    ['LATE BLOCKS', r ? CPU.lateAll + ' SINCE THIS PAGE OPENED (EACH LIKELY A CLICK)' : 'MEASURING'],
+    ['THE CHIP\'S BUDGET', (M.status && M.status.slots != null ? M.status.slots : 0) + ' OF ' + (R.pool || (ex ? 512 : 256)) + ' SLOTS NOW' + (r ? ' · PEAK ' + r.slotsPeak + ' THIS SECOND' : '') + (ex ? ' (EXPANDED)' : '')],
+    ['ENGINE MEMORY', r && r.heap ? M.bytesText(r.heap) + ' OF WEBASSEMBLY HEAP' : 'THE HOST\'S'],
+    ['ROM · RAM', M.bytesText(R.romUsed || 0) + ' OF ' + M.bytesText(R.rom || 0) + ' · ' + M.bytesText(R.ramUsed || 0) + ' OF ' + M.bytesText(R.ram || 0)],
+    ['THE SCREEN', sc ? Math.round(sc.fps) + ' FRAMES A SECOND · ' + sc.draw.toFixed(1) + ' MS EACH · ' + P(100 * sc.busy) + ' OF THE PAGE' : 'MEASURING'],
+    ['THE VSE-88', sc && sc.vid > 0.005 ? sc.vid.toFixed(2) + ' MS A FRAME, ON THE PAGE (NEVER THE AUDIO THREAD)' : 'NOT RUNNING: IT DRAWS ONLY WHILE A SONG THAT USES IT PLAYS'],
+    ['SMART MIX', web ? 'A SECOND ENGINE IN A WORKER, OFF THE AUDIO THREAD' : 'THE MESSAGE THREAD'],
+    ['THIS COMPUTER', (nav.hardwareConcurrency ? nav.hardwareConcurrency + ' CORES' : 'CORES UNKNOWN') + (nav.deviceMemory ? ' · ' + nav.deviceMemory + ' GB' : '') + ' · SCREEN AT ' + (window.devicePixelRatio || 1) + 'X'],
+  ];
+  // what it comes to: the headroom, and the heaviest part when there is little
+  const verdict = [];
+  if (!r) verdict.push(['MEASURING', 'wellText']);
+  else {
+    const ago = Math.round((now() - CPU.lateAt) / 1000);
+    if (CPU.lateAll > 0) verdict.push(['THE AUDIO RAN LATE ' + CPU.lateAll + (CPU.lateAll === 1 ? ' TIME' : ' TIMES') + ', THE LAST ' + (ago < 2 ? 'JUST NOW' : ago + ' S AGO') + ': A CLICK EACH, LIKELY', ago < 10 ? 'rec' : 'amber']);
+    if (L < 30 && pk < 60) verdict.push(['PLENTY OF ROOM: THE AUDIO THREAD IS ' + P(L) + ' BUSY', 'play']);
+    else if (L < 60 && pk < 90) verdict.push(['ROOM ENOUGH, BUT WATCH THE LONGEST BLOCKS (' + P(pk) + ')', 'amber']);
+    else verdict.push(['TIGHT: ' + P(L) + ' ON AVERAGE, ' + P(pk) + ' AT WORST', 'rec']);
+    const top = parts(r).slice().sort((/** @type {any[]} */ p, /** @type {any[]} */ q) => q[1] - p[1])[0];
+    if (top && top[1] > 0) verdict.push(['THE HEAVIEST PART: ' + top[0] + ', ' + P(pct(r, top[1])), 'wellText']);
+    const tv = (r.voices || []).map((/** @type {number} */ v, /** @type {any} */ t) => [t, v + ((r.inserts || [])[t] || 0)]).sort((/** @type {any} */ p, /** @type {any} */ q) => q[1] - p[1])[0], tr = (M.song && M.song.tracks) || [];
+    if (tv && tv[1] > 0 && tr[tv[0]]) verdict.push(['THE HEAVIEST TRACK: ' + tr[tv[0]].name + ', ' + P(pct(r, tv[1])), 'wellText']);
+    if (L >= 60) verdict.push(['TO LIGHTEN IT: FEWER UNISON VOICES, NO ACID FILTER, FEWER INSERTS', 'wellText']);
+  }
+  return { lines, verdict };
+};
 // what the page's drawing reads
 A.memoryParts = { VIEWS, MS, KINDS, KCOL, storeOf, B, itemLine, CPU, pct, load, peakPct, late, P, heat, parts };
 })();

@@ -656,6 +656,18 @@ kept, so references to them still hold).
 - *Progress (2026-12-08)*: the page's phone CSS keeps the grid's own shape (`--ar`), so a phone held on its side gets
   the wide grid (433 at 740x340) filling the height; portrait shows the 16:10 grid across the width. Not yet: the safe
   areas, a portrait layout of its own, the walk at three sizes, the screenshots.
+- *Made (2026-12-10, Paul: "Tall grid, smaller targets")*: held upright, LO-RES is 320 wide and 400, 480, 560 or 640
+  high (an iPhone's safe area: 560), the transport on top and the tabs below, the page between taller; the canvas fills
+  the width (targets about 32 points; on its side, 44). A phone's box is its safe area. Every page, view, card and
+  sheet linted at the four heights too; `check.sh full` walks it by touch at 320, 400 and 433 wide and 480, 560 and
+  640 high (passing at 560: 528 of 528 routes). iPhone 15 screenshots both ways: docs/lores/iphone-*.png
+  (tools/phone_shots.mjs). Spec 13.6. Not yet: pages that use the extra height upright (PLAY's TONE keeps three bars
+  and leaves the rest empty).
+- *Made (2026-12-10)*: the LO-RES pages put off until now. THE VOICE (SOUND, a VOICE operator: every one of the
+  voice's own values, the VOICES list, SAVE); MEMORY's CPU and SYSTEM views (the poll and SYSTEM's lines and verdict
+  now the core's, both screens read them); HELP under MORE (a chapter at a time, SHOW ME, BACK; a long press on any
+  control offers HELP, the manual at its command). The tutorials stay HI-RES's (their steps are its controls). Not
+  yet: VID's controls; DESIGN waits on its own session.
 
 ### 9. An accessible STELLATE 88 (low vision, blind)
 

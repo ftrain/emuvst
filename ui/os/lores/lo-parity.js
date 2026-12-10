@@ -13,21 +13,16 @@ LO.FRAME = ['transport.play', 'transport.loop', 'transport.stop', 'transport.rec
 // what LO-RES leaves out, and why (an id, or 'prefix.*')
 // HI-RES pages LO-RES has no page for yet, and why
 /** @type {Record<string, string>} */
-const LATER_PAGES = { help: "HELP, the manual: LO-RES's own is with LO-RES, at the roadmap's end", design: "DESIGN, the patch editor: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)" };
+const LATER_PAGES = { design: "DESIGN, the patch editor: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)" };
 LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own: LO.EXCLUDE[id] = 'why')
   'design.*': "DESIGN, the patch editor: HI-RES's for now (with LO-RES, at the roadmap's end)",
   'go.design': "DESIGN: HI-RES's for now (with LO-RES, at the roadmap's end)",
   'insert.prog': "a USER insert's design: HI-RES's for now (with DESIGN on LO-RES, at the roadmap's end)",
-  'help.open': "HELP, the manual: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)",
-  'help.chapter': "HELP's chapters: HI-RES's for now (with LO-RES, at the roadmap's end)",
-  'help.back': "HELP's BACK: HI-RES's for now (with LO-RES, at the roadmap's end)",
-  'help.show': "HELP's SHOW ME: HI-RES's for now (with LO-RES, at the roadmap's end)",
-  'go.help': "HELP: HI-RES's for now (with LO-RES, at the roadmap's end)",
-  'tutorial.start': "the tutorials: HI-RES's for now (with LO-RES, at the roadmap's end)",
-  'tutorial.stop': "the tutorials: HI-RES's for now (with LO-RES, at the roadmap's end)",
-  'tutorial.skip': "the tutorials: HI-RES's for now (with LO-RES, at the roadmap's end)",
+  'tutorial.start': "the tutorials run in HI-RES: their steps are its controls (LO-RES's HELP says so)",
+  'tutorial.stop': "the tutorials run in HI-RES: their steps are its controls (LO-RES's HELP says so)",
+  'tutorial.skip': "the tutorials run in HI-RES: their steps are its controls (LO-RES's HELP says so)",
   'tuning.set': 'run by the Scala import (tuning.import), which LO-RES has on SETUP',
-  'memory.view': "MEMORY's CPU and SYSTEM views: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)",
+  'memory.view': "HI-RES's MEMORY, CPU and SYSTEM switch: LO-RES has them as views of its own (lo.view)",
   'transport.toggle': 'the space bar: PLAY and STOP are on the transport',
   'list.choose': "HI-RES's list rows: each row of LO-RES's lists names the command it runs",
   'keys.note': "the computer keyboard's piano (A to K): KEYS plays the same notes with a finger",

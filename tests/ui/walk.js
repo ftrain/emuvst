@@ -215,7 +215,7 @@ module.exports = (H, assert) => {
     const [x, y] = p, drag = (h.move || (h.up && h.down)) && (h.axis || h.kind === 'slider' || h.kind === 'perf' || h.kind === 'field' || r() < 0.5);
     if (r() < 0.04 && h.set && !h.layer) { H.frames(1); H.down(x, y, touch); H.wait(700); H.frames(1); H.up(x, y, touch); H.frames(1); return 'hold'; }
     if (drag) {
-      const horiz = h.axis === 'x' || (!h.axis && r() < 0.5), x1 = horiz ? h.x + 1 + r() * Math.max(0, h.w - 2) : x + (r() - 0.5) * 20, y1 = horiz ? y + (r() - 0.5) * 4 : h.h < 40 ? Math.max(30, Math.min(170, y + (r() - 0.5) * 120)) : h.y + 1 + r() * Math.max(0, h.h - 2);
+      const horiz = h.axis === 'x' || (!h.axis && r() < 0.5), x1 = horiz ? h.x + 1 + r() * Math.max(0, h.w - 2) : x + (r() - 0.5) * 20, y1 = horiz ? y + (r() - 0.5) * 4 : h.h < 40 ? Math.max(30, Math.min(LO.TABY - 2, y + (r() - 0.5) * 120)) : h.y + 1 + r() * Math.max(0, h.h - 2);
       H.drag(x, y, x1, y1, 5, touch); return 'drag';
     }
     H.frames(1); H.down(x, y, touch); H.up(x, y, touch); H.frames(1); return 'tap';
@@ -226,7 +226,7 @@ module.exports = (H, assert) => {
     // the store and the transport new, Math.random seeded (BAND's ANY and its seeds, REMIX's dice, a noise wave)
     const random0 = Math.random; Math.random = prng(SEED ^ 0x5eed);
     H.saved.songs.clear(); Object.keys(H.saved.presets).forEach(k => delete H.saved.presets[k]); Object.keys(window.S88L.user).forEach(k => { window.S88L.user[k] = []; });
-    const start0 = start, exec0 = C.exec; start = BOOT; if (process.env.LO_W) V.lo.grid = { w: +process.env.LO_W, d: 2 }; // (LO_W=433: the walk at another width)
+    const start0 = start, exec0 = C.exec; start = BOOT; if (process.env.LO_W || process.env.LO_H) V.lo.grid = { w: +(process.env.LO_W || 0), h: +(process.env.LO_H || 0), d: 2 }; // (LO_W=433, or LO_H=560 held upright: the walk at another size; check.sh full walks three each way)
     C.exec = (id, args, o) => { execd.push([id, args || {}]); return exec0(id, args, o); }; // (what a gesture ran, with what)
     try { await walkLO(file); } finally { Math.random = random0; start = start0; C.exec = exec0; V.lo.grid = null; }
   }
@@ -276,7 +276,7 @@ module.exports = (H, assert) => {
     // a drag across a control the way it moves (a bar sideways, a handle up and down), or a tap
     const firm = h => { const [x, y] = H.center(h); if (!(h.move || (h.up && h.down))) { H.frames(1); H.down(x, y, touch); H.up(x, y, touch); H.frames(1); return 'tap'; }
       if (h.axis === 'x' || h.kind === 'slider' || h.kind === 'perf' || h.kind === 'field' || h.w > 2 * h.h) { H.drag(h.x + h.w * 0.3, y, h.x + h.w * 0.7, y, 5, touch); return 'drag'; }
-      H.drag(x, y, x + 6, Math.min(170, y + 40), 5, touch); return 'drag'; };
+      H.drag(x, y, x + 6, Math.min(LO.TABY - 2, y + 40), 5, touch); return 'drag'; };
     async function reach(id, args, budget, opt = {}) { // a finger until `id` runs (with these args, if any), at most budget gestures (opt.track: on a kind of track)
       const rs = routes.get(id) || [{ page: '', view: null }]; let tries = 0, scrolls = 0, typed = false, sweepPhase = 'up'; const local = new Map(); // (what it pressed on this way: each thing a few times at most)
       for (let g = 0; g < budget && !failure; ++g) {
@@ -349,7 +349,7 @@ module.exports = (H, assert) => {
     }
     const never = unreached().filter(id => !(H.touched && H.touched.has(id))).sort(); // (a scripted touch test, tests/ui/lores.js, may have reached it with a finger)
     const covered = { seed: SEED, gestures: n, explored, commands: want.length, reached: want.length - never.length, never, byTouchTests: unreached().filter(id => H.touched && H.touched.has(id)).sort(), tried: Object.fromEntries(never.map(id => [id, [].concat(...(LO.pathOf(id) || []).map(x => trail[x[0]] ? ['(' + x[0] + ')'].concat(trail[x[0]].slice(-4)) : []), trail[id] || [])])), counts: Object.fromEntries([...C.reached.entries()].filter(([id]) => wantSet.has(id)).sort()) };
-    write(path.join(__dirname, file + '.json'), JSON.stringify(covered, null, 1) + '\n');
+    if (!process.env.LO_W && !process.env.LO_H) write(path.join(__dirname, file + '.json'), JSON.stringify(covered, null, 1) + '\n'); // (the file is the usual size's)
     console.log(`     walked ${n} gestures by touch (seed ${SEED}, LO-RES; ${explored} looking around, then each one left): ${covered.reached} of ${covered.commands} LO-RES routes reached`);
     await reset();
     if (failure) assert.fail('gesture ' + n + ': ' + failure.why.join('\n') + '\nthe last gestures:\n  ' + log.slice(-15).join('\n  '));

@@ -113,7 +113,7 @@ interface S88GfxApi {
   mode: VideoMode;
   /** false when it was the mode already */
   setMode(m: VideoMode): boolean;
-  setLores(w: number, d: number): void;
+  setLores(w: number, d: number, h?: number): void;
   /** one dot, in logical pixels */
   dot(): number;
   /** the palette's colours by name, as '#rrggbb' */

@@ -20,13 +20,10 @@ LO.PATHS['voice.aimPoint'] = AIM;
 ['voice.leg', 'voice.pathOn', 'voice.pathClear', 'voice.pathLoop'].forEach(id => { LO.PATHS[id] = PATH; });
 LO.EXCLUDE = LO.EXCLUDE || {};
 LO.EXCLUDE['voice.wide'] = 'LO-RES shows an operator a page at a time: a VOICE operator is always whole there';
-LO.EXCLUDE['menu.voicePreset'] = LO.EXCLUDE['voice.keep'] = "THE VOICE's VOICES menu: LO-RES's own is with LO-RES, at the roadmap's end (FILES, PRESETS, VOICES has them)";
-LO.EXCLUDE['voice.values'] = "HI-RES's THE SINGER turned to THE VOICE: LO-RES's own is with LO-RES, at the roadmap's end";
-for (const k of ['len', 'lo', 'hi', 'keep', 'breath', 'jitter', 'shimmer', 'vibDepth', 'vibRate', 'wobble', 'gain', 'sharp', 'nasal', 'round', 'bounce', 'swoop', 'apart', 'cackle', 'speed', 'tail', 'fewest', 'buzz', 'unvoiced', 'press', 'growl', 'whistle', 'flip', 'cubeReg', 'snap', 'scat'])
-  LO.EXCLUDE['voice.own.' + k] = "THE VOICE's values: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)";
+LO.EXCLUDE['voice.values'] = "HI-RES's THE SINGER turned to THE VOICE: LO-RES has THE VOICE as a view of its own";
 LO.EXCLUDE['voice.throat'] = "HI-RES's third panel turned between the vowel square and the throat: LO-RES has THROAT as a view of its own";
 
-// SOUND's three views of a VOICE operator (lo-sound.js reads them: LO.VOICE_VIEWS before it adds the page)
+// SOUND's views of a VOICE operator (lo-sound.js reads them: LO.VOICE_VIEWS before it adds the page)
 const LYRIC = /** @type {any[]} */ (['voice.say']);
 LO.VOICE_VIEWS = [
   { key: 'choir', name: 'CHOIR', linked: true, parent: 'op', covers: LYRIC.concat(['voice.singers', 'voice.harmony', 'voice.engine', 'voice.singerEngine', 'voice.just', 'voice.scatter', 'voice.spread', 'voice.blend', 'voice.stage', 'voice.inhale', 'voice.shape', 'voice.diction', 'voice.cons', 'voice.legato']) },
@@ -34,7 +31,11 @@ LO.VOICE_VIEWS = [
     'voice.vib', 'voice.rate', 'voice.coarse', 'voice.fine', 'voice.vibRate', 'voice.vibDelay', 'voice.vibReg', 'voice.scoop', 'voice.overshoot', 'voice.whistle', 'voice.wharm'] },
   { key: 'vowel', name: 'VOWEL', linked: true, parent: 'op', covers: ['voice.square', 'voice.aimPoint', 'voice.pull', 'voice.vowel', 'voice.aim', 'voice.pathOn', 'voice.pathClear', 'voice.pathLoop', 'voice.leg'] },
   { key: 'throat', name: 'THROAT', linked: true, parent: 'op', covers: [] }, // (14.4: the tract as it sings; nothing to set)
+  // THE VOICE: the voice's own values (HI-RES's THE SINGER turned over), the VOICES list and SAVE
+  { key: 'own', name: 'THE VOICE', linked: true, parent: 'op', covers: ['voice.keep'].concat(window.S88App.VOICE_FIELDS.map(k => 'voice.own.' + k)) },
 ];
+// the VOICES list: the factory's and yours (the HI-RES menu's items, a row each)
+LO.SHEETS.voices = () => ({ title: 'VOICES', items: window.S88App.voiceItems().map(it => it.sep ? (it.label ? { head: it.label } : null) : it.cmd === 'voice.keep' ? { label: 'SAVE THIS VOICE…', icon: 'save', cmd: 'voice.keep' } : { label: it.args.name, cmd: it.cmd, args: it.args }).filter(Boolean) });
 // (the rest: a VOICE operator chosen first, so OPERATOR links to the three views)
 ['voice.wave', 'voice.wavePos'].forEach(id => { LO.PATHS[id] = MAKE.concat([['voice.glottis', { value: 1 }]]); }); // (a wavetable glottis)
 LO.VOICE_VIEWS.forEach(vw => vw.covers.forEach(id => { if (id.startsWith('voice.') && !LO.PATHS[id]) LO.PATHS[id] = MAKE; }));
@@ -53,6 +54,9 @@ LO.voiceView = (r, p, v) => {
     rows.push({ row: [0, 1, 2, 3].map(s => s < (o.choir || 1) ? { pick: 'voice.singerEngine', args: { s }, label: String(s + 1), fmt: q => ENG_SHORT[q] } : { label: '' }) });
     rows.push({ head: 'TOGETHER' });
     ['voice.just', 'voice.scatter', 'voice.spread', 'voice.blend', 'voice.stage', 'voice.inhale', 'voice.shape', 'voice.diction', 'voice.cons', 'voice.legato'].forEach(cmd => rows.push({ bar: cmd, col: 'select' }));
+  } else if (v === 'own') {
+    rows.push({ row: [{ btn: { cmd: 'lo.sheet', args: { kind: 'voices' }, label: 'VOICES', icon: 'star' } }, { btn: { cmd: 'voice.keep', label: 'SAVE', icon: 'save' } }] });
+    window.S88App.VOICE_FIELDS.forEach(k => rows.push({ bar: 'voice.own.' + k, col: 'select' }));
   } else if (v === 'throat') {
     rows.push({ h: 128, draw: (x, y, w) => V.tractView('lo.vc.tract', x, y, w, 128) });
     rows.push({ text: 'THE TONGUE AND LIPS MOVE AS IT SINGS', col: 'g5' });

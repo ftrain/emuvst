@@ -14,7 +14,7 @@ G.MODES = { hires: [1024, 640, 1], lores: [320, 200, 2] };
 G.mode = 'hires';
 G.setMode = m => { const md = G.MODES[m]; if (!md || (m === G.mode && G.W === md[0] && G.H === md[1] && G.D === md[2])) return false; G.mode = m; [G.W, G.H, G.D] = md; G.setFonts(); G.resize(); return true; };
 // LO-RES's grid: its width (320 to 433) and its density (1 or 2)
-G.setLores = (w, d) => { G.MODES.lores = [w | 0, 200, d === 1 ? 1 : 2]; if (G.mode === 'lores') G.setMode('lores'); };
+G.setLores = (w, d, h = 200) => { G.MODES.lores = [w | 0, h | 0 || 200, d === 1 ? 1 : 2]; if (G.mode === 'lores') G.setMode('lores'); }; // (h: 200, or taller held upright)
 G.dot = () => 1 / G.D; // one dot, in logical pixels
 
 // ======================================================================= palette: 256 of 4,096
@@ -82,12 +82,15 @@ G.resize = () => {
   // window scales it by whole numbers
   if (typeof window !== 'undefined' && window.S88Blitter) devW = W * G.D; // (a dot is a pixel of the framebuffer)
   else if (G.mode === 'lores') { // whole device pixels a dot, if that is not much smaller than whole pixels a logical pixel
-    const st = cv.style, key = [W, G.D, dpr, typeof innerWidth !== 'undefined' ? innerWidth : 0, typeof innerHeight !== 'undefined' ? innerHeight : 0].join('/');
+    const st = cv.style, key = [W, H, G.D, dpr, typeof innerWidth !== 'undefined' ? innerWidth : 0, typeof innerHeight !== 'undefined' ? innerHeight : 0].join('/');
     if (st && key !== fitKey) { fitKey = key; st.width = ''; if (st.setProperty) { st.setProperty('--ar', String(W / H)); st.setProperty('--aw', String(W)); st.setProperty('--ah', String(H)); } }
     const r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { width: W, height: H };
     const room = (r.width || W) * dpr, perDot = Math.floor(room / (W * G.D) + 1e-6), perPx = Math.max(1, Math.floor(room / W + 1e-6));
     // (an iPhone: 5 device px a logical pixel fits, 2 a dot only 4; then a dot is 2 or 3 device px, too small to see)
     devW = perDot >= 1 && perDot * G.D >= 0.85 * perPx ? W * G.D * perDot : W * perPx;
+    // (held upright, 320 wide: the width filled, as HI-RES fills its window. Whole pixels would leave an iPhone a fifth
+    // of its width and make a 26 px target 26 pt; filled, about 32)
+    if (H > 200 && r.width) devW = Math.max(devW, Math.floor(room));
     if (st && !st.width && r.width) st.width = (devW / dpr) + 'px';
   } else {
     if (fitKey && cv.style) { const st = cv.style; st.width = ''; fitKey = ''; if (st.removeProperty) ['--ar', '--aw', '--ah'].forEach(k => st.removeProperty(k)); }

@@ -14,29 +14,40 @@ const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, X = window.S88Transport, E = window.S88Edits;
 const clamp = Host.clamp;
 const LO = V.lo;
-const H = 200, TOP = 29, TABY = 172; // the transport 0..28, the page 29..171, the tabs 172..199
-let W = 320; // the grid's width, LO.W: every page lays out against it (LO.R.w), never against 320
+const TOP = 29; // the transport 0..28; the page TOP..TABY-1; the tabs the last 28 rows (TABY 172 at 200 high)
+let W = 320, H = 200, TABY = 172; // the grid, LO.W x LO.H: every page lays out against its rect (LO.R), never 320 x 200
 LO.R = { x: 0, y: TOP, w: W, h: TABY - TOP }; // the page's rect
 Object.defineProperty(LO, 'W', { get: () => W, configurable: true });
+Object.defineProperty(LO, 'H', { get: () => H, configurable: true });
+Object.defineProperty(LO, 'TABY', { get: () => TABY, configurable: true });
 // The width: the widest of these that the screen's shape holds, so a phone in landscape gets 433 and a 16:10 window
 // 320. A few widths, not any: each one is drawn and linted by the tests (every page, view and sheet), and a
 // screenshot or a layout bug names one; a width between two is the narrower one, with a little more margin.
 LO.WIDTHS = [320, 360, 400, 433];
-LO.fitWidth = aspect => LO.WIDTHS.filter(w => w <= aspect * H + 0.5).pop() || LO.WIDTHS[0];
+LO.fitWidth = aspect => LO.WIDTHS.filter(w => w <= aspect * 200 + 0.5).pop() || LO.WIDTHS[0];
+// Held upright (Paul, 2026-12-10: "Tall grid, smaller targets"): 320 wide and as tall as the screen's shape holds, of
+// these (each drawn and linted by the tests): the page grows, the transport and the tabs stay where they are. On an
+// iPhone upright a logical pixel is about 3.7 device pixels, so a 26 px target is about 32 pt (on its side, 44)
+LO.HEIGHTS = [200, 400, 480, 560, 640];
+LO.fitHeight = aspect => aspect >= 1 ? 200 : LO.HEIGHTS.filter(h => h <= 320 / aspect + 0.5).pop() || 200;
 // LO.grid: {w, d} chosen by the host (the native app's --lores W D) or the page (?lw=433&dots=1); else the width the
 // window's shape holds, at two dots a logical pixel
 LO.grid = null;
-LO.gridQuery = search => { const w = /[?&]lw=(\d+)/.exec(search || ''), d = /[?&]dots=([12])/.exec(search || ''); return w || d ? { w: w ? +w[1] : 0, d: d ? +d[1] : 0 } : null; };
+LO.gridQuery = search => { const w = /[?&]lw=(\d+)/.exec(search || ''), h = /[?&]lh=(\d+)/.exec(search || ''), d = /[?&]dots=([12])/.exec(search || ''); return w || h || d ? { w: w ? +w[1] : 0, h: h ? +h[1] : 0, d: d ? +d[1] : 0 } : null; };
 const gridNow = () => {
   const q = LO.grid || (typeof location !== 'undefined' ? LO.gridQuery(location.search) : null) || {};
-  let w = q.w | 0;
-  if (!w) { // (the page's box: the window less its margins, as index.html's CSS has it; the plugin's and the native app's are the window)
+  let w = q.w | 0, h = q.h | 0;
+  if (!w && !h) { // (the page's box: the window less its margins, as index.html's CSS has it; a phone's, its safe area; the plugin's and the native app's are the window)
     const iw = typeof innerWidth === 'number' ? innerWidth : 1024, ih = typeof innerHeight === 'number' ? innerHeight : 640, bare = M.plugin || (typeof window !== 'undefined' && window.S88Blitter);
-    w = window.S88Blitter ? LO.WIDTHS[0] : LO.fitWidth(bare ? iw / ih : (iw - 60) / Math.max(1, ih - 40));
+    const a = bare || LO.phoneBox() ? iw / Math.max(1, ih) : (iw - 60) / Math.max(1, ih - 40);
+    if (window.S88Blitter) { w = LO.WIDTHS[0]; h = 200; } else { h = LO.fitHeight(a); w = h > 200 ? 320 : LO.fitWidth(a); }
   }
-  return { w: Math.max(LO.WIDTHS[0], Math.min(LO.WIDTHS[LO.WIDTHS.length - 1], w)), d: q.d === 1 ? 1 : 2 };
+  if (h > 200) w = 320; // (upright: 320 wide)
+  return { w: Math.max(LO.WIDTHS[0], Math.min(LO.WIDTHS[LO.WIDTHS.length - 1], w || 320)), h: LO.HEIGHTS.includes(h) ? h : 200, d: q.d === 1 ? 1 : 2 };
 };
-LO.TOP = TOP; LO.TABY = TABY;
+LO.TOP = TOP;
+// a phone (a touch screen, small): index.html's CSS gives it the whole screen less its safe areas, no margins
+LO.phoneBox = () => typeof matchMedia === 'function' && (matchMedia('(pointer: coarse) and (max-height: 700px)').matches || matchMedia('(pointer: coarse) and (max-width: 700px)').matches || matchMedia('(display-mode: standalone)').matches);
 const lo = () => U.lo;
 
 // ======================================================================= the pages, and how each is reached
@@ -66,7 +77,7 @@ LO.viewOf = key => { const p = LO.page(key); if (!p || !p.views) return null; co
 LO.viewBtn = (id, x, y, w, key) => { const p = LO.page(key), v = (p.views || []).find(q => q.key === LO.viewOf(key)) || {};
   LO.btn(id, x, y, w, 26, { cmd: 'lo.sheet', args: { kind: 'views', page: key }, label: v.name || 'VIEW', icon: 'caret', col: 'select', tip: 'Other views of this page' }); };
 // the LO-RES page a HI-RES page is shown on: a tab's, else MORE's card (PLAY and ARRANGE are both ARRANGE's)
-const pageFor = hi => { const l = lo(); if (hi === 'arrange') return l.tab === 'play' ? 'play' : 'arrange'; const p = LO.pages.find(q => q.hi === hi && q.tab !== 'more') || LO.pages.find(q => q.hi === hi); return p ? p.key : null; };
+const pageFor = hi => { const l = lo(); if (hi === 'arrange') return l.tab === 'play' || (l.tab !== 'arrange' && U.arrange.view === 1) ? 'play' : 'arrange'; /* (from elsewhere: the view it was left in) */ const p = LO.pages.find(q => q.hi === hi && q.tab !== 'more') || LO.pages.find(q => q.hi === hi); return p ? p.key : null; };
 LO.pageFor = pageFor;
 // U.page is the truth (a command that goes to a page, such as NEW SONG, shows it here too): when it moves, LO-RES follows
 function sync() {
@@ -195,7 +206,7 @@ LO.header = (r, p, o = {}) => {
 // ======================================================================= the sheets: full-screen lists
 // SHEETS[kind](sheet) -> {title, items: [{label, hint, icon, col, on, cmd, args, act}]}: a row runs its command (or
 // act) and the sheet closes
-const SHEET_NAMES = { word: ['THE WORD', 'pVoice', 'The word picked: its sounds, how early, how it is said'], tracks: ['TRACKS', 'hand', 'Choose a track, or add one'], patterns: ['PATTERNS', 'pPattern', "Choose a pattern"], presets: ['PRESETS', 'star', 'Load a preset into the track'],
+const SHEET_NAMES = { voices: ['VOICES', 'star', 'Load a voice: the factory\'s or one you saved'], word: ['THE WORD', 'pVoice', 'The word picked: its sounds, how early, how it is said'], tracks: ['TRACKS', 'hand', 'Choose a track, or add one'], patterns: ['PATTERNS', 'pPattern', "Choose a pattern"], presets: ['PRESETS', 'star', 'Load a preset into the track'],
   songs: ['OPEN A SONG', 'open', 'Open a song'], grooves: ['GROOVES', 'star', 'Load a groove into the pattern'], inserts: ['INSERTS', 'link', "The strip's inserts"],
   slot: ['THIS INSERT', 'link', 'Remove, move or copy this insert'], slotTo: ['MOVE OR COPY TO', 'hand', 'Move or copy the insert to'], smooth: ['SMOOTH', 'stairs', 'How long a move takes'],
   pick: ['CHOOSE', 'caret', 'The choices'], views: ['VIEWS', 'more16', "Choose a view"] };
@@ -268,6 +279,8 @@ const cardActs = h => {
   if (h.set && h.def != null) out.push({ id: 'reset', label: 'RESET', cmd: 'dialog.answer', tip: 'Reset', act: () => h.set(h.def) });
   else if (h.dbl) out.push({ id: 'reset', label: 'RESET', cmd: 'dialog.answer', tip: 'Reset', act: () => h.dbl() });
   (h.extra || []).forEach(x => { if (C.when(x.cmd, x.args || {})) out.push(x); });
+  // (the manual at this control's command, if it has one there)
+  const H = window.S88App.help; if (h.cmd && H && H.find(h.cmd)) out.push({ id: 'help', label: 'HELP', cmd: 'help.open', args: { cmd: h.cmd }, tip: 'What this is for, in the manual' });
   if (h.dest && C.get('mod.modulate')) { const a = { dst: h.dest.id, t: h.dest.t }; if (C.when('mod.modulate', a)) out.push({ id: 'mod', label: 'MODULATE', cmd: 'mod.modulate', args: a }); if (C.when('lane.automate', a)) out.push({ id: 'auto', label: 'AUTOMATE', cmd: 'lane.automate', args: a }); }
   return out;
 };
@@ -332,7 +345,7 @@ let booted = false;
 LO.frame = () => {
   if (!booted) { booted = true; if (LO.startMode()) U.lo.on = 1; }
   const on = !!U.lo.on;
-  if (on) { const gr = gridNow(), md = G.MODES.lores; if (md[0] !== gr.w || md[2] !== gr.d) G.setLores(gr.w, gr.d); W = G.MODES.lores[0]; LO.R.w = W; }
+  if (on) { const gr = gridNow(), md = G.MODES.lores; if (md[0] !== gr.w || md[1] !== gr.h || md[2] !== gr.d) G.setLores(gr.w, gr.d, gr.h); W = G.MODES.lores[0]; H = G.MODES.lores[1]; TABY = H - 28; LO.R.w = W; LO.R.h = TABY - TOP; }
   G.setMode(on ? 'lores' : 'hires');
   if (!on) return false;
   G.begin();

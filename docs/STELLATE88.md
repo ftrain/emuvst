@@ -1519,14 +1519,23 @@ layout grid the same. However, assume that we might want to adjust that grid for
   Wider: lists take three columns (400 and up), a form puts two values side by side (360 and up: MIX's strip shows
   twice as much), the piano roll shows more steps (a thin bar along its bottom says where they are in the pattern),
   and the transport's LCD says the song's name and the scene.
-- **Tests.** Every page, view, card and sheet in every kind of track is drawn and linted at 320, 360, 400 and 433
-  (overflow, bounds, the 26 px target, overlaps, nothing off the right edge). The pixel rule at two dots: on a screen of
+- **Upright** (Paul, 2026-12-10: "Tall grid, smaller targets"). A screen taller than it is wide gets a grid 320 wide and
+  as tall as its shape holds, one of 400, 480, 560 and 640 (`LO.HEIGHTS`; `LO.H`, `?lh=560`): an iPhone held upright,
+  its safe area 393 x 759 points, is 320 x 560. The transport stays at the top and the tabs at the bottom
+  (`LO.TABY` = `LO.H` - 28); the page between grows, and its lists, forms and roll show more. Upright the canvas fills
+  the width rather than taking whole device pixels (3 a logical pixel on an iPhone would leave a fifth of the screen
+  and make a 26 px target 26 points): a logical pixel is about 1.2 points, a target about 32 (44 on its side). A phone
+  (a coarse pointer, small, or the app installed) takes its box from the safe area, not the desktop's margins.
+- **Tests.** Every page, view, card and sheet in every kind of track is drawn and linted at 320, 360, 400 and 433, and
+  upright at 320 by 400, 480, 560 and 640 (overflow, bounds, the 26 px target, overlaps, nothing off an edge). The pixel rule at two dots: on a screen of
   4 device px a logical pixel, every fill, rect, image and word lands on the dot grid, no line is thinner than a dot,
-  the finer faces and icons are used. The touch walk takes `LO_W=433` (and passes at each width). ctest
+  the finer faces and icons are used. The touch walk takes `LO_W=433` or `LO_H=560`; `tools/check.sh full` walks it at
+  320, 400 and 433 wide and 480, 560 and 640 high, with the scripted touch tests. ctest
   `s88native_lores_wide` starts the app with `--lores 433 2`. HALF's drawn-versus-hit lint (the exploration on branch s88-lores-half) has
   nothing to check here: without half-height rows a control is drawn the size of its target.
 - **iPhone shots** (tools/lores_phone.mjs: a native shot scaled as the phone scales it, in an iPhone 15 at true
-  scale): docs/lores-dense/.
+  scale): docs/lores-dense/. In a browser as an iPhone 15, upright and on its side (tools/phone_shots.mjs):
+  docs/lores/iphone-*.png.
 
 ### 13.7 Keeping two screens (2026-12-06, branch s88-lores2)
 

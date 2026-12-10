@@ -120,6 +120,11 @@ full)
   fi
   core_test
   ui_tests QUICK=0 SEED="$SEED" FUZZ=${FUZZ:-5000} > >(tee "$OUT/ui.log")
+  # LO-RES by touch at three phone sizes each way (with the scripted touch tests, which reach what a walk can't) (on its side 320, 400, 433 wide; upright 480, 560, 640 high)
+  for g in "LO_W=320" "LO_W=400" "LO_W=433" "LO_H=480" "LO_H=560" "LO_H=640"; do
+    step "the LO-RES touch walk ($g)"
+    env QUICK=0 SEED="$SEED" "$g" node tests/ui/run.js "/^lo-res:|LO-RES walk, by touch/" > "$OUT/ui-$g.log" 2>&1 && tail -1 "$OUT/ui-$g.log" || { tail -20 "$OUT/ui-$g.log"; FAILED=1; }
+  done
   ;;
 *) echo "usage: zsh tools/check.sh quick|full"; exit 2 ;;
 esac

@@ -52,7 +52,7 @@ function draw(r) {
   const b = V.header(r, 'MEMORY', 'mMEMORY', 'g2');
   K.seg('mem.view', r.x + r.w - 344, r.y + 4, 210, 18, Object.assign(C.bind('memory.view'), { opts: VIEWS, col: 'amber', ink: 'black', font: 'small' }));
   K.button('mem.card', r.x + r.w - 128, r.y + 4, 122, 18, { cmd: 'machine.expanded', on: ex, label: ex ? 'CARD IN' : 'CARD OUT', font: 'small' });
-  if (MS.view) { poll(); if (MS.view === 1) cpuView(b); else systemView(b, R, ex); return; }
+  if (MS.view) { window.S88App.memPoll(); if (MS.view === 1) cpuView(b); else systemView(b, R, ex); return; }
   const x0 = b.x + 6, w0 = b.w - 12;
   // ---- the stores
   let y = b.y + 2;
@@ -88,17 +88,6 @@ function draw(r) {
   K.region(lc[1][0], y, lc[1][1], lh, { id: 'mem.without', tip: ex ? 'What the song holds that the machine without the card cannot' : 'Takes that do not fit play nothing' });
 }
 
-function poll() {
-  const now = K.now();
-  if (CPU.waiting || now - CPU.at < 1000 || !M.call) return;
-  CPU.at = now; CPU.waiting = true;
-  Promise.resolve(M.call('cpu')).then((/** @type {EngineCpu | null} */ r) => {
-    CPU.waiting = false;
-    if (!r || typeof r !== 'object' || !r.ready) return;
-    CPU.last = r; CPU.lateAll += late(r); if (late(r)) CPU.lateAt = K.now();
-    CPU.hist.push({ load: load(r), peak: peakPct(r) }); if (CPU.hist.length > 60) CPU.hist.shift();
-  }, () => { CPU.waiting = false; });
-}
 /** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {number} v @param {string} tip */
 function meter(id, x, y, w, h, v, tip) { // a bar 0..100 %, its colour by how full
   G.well(x, y, w, h, 'well');
@@ -164,39 +153,8 @@ function cpuView(b) {
 // the review: the machine as it runs, line by line, then what it comes to
 /** @param {{ x: number, y: number, w: number, h: number }} b @param {Partial<EngineBudget>} R @param {boolean} ex */
 function systemView(b, R, ex) {
-  const x0 = b.x + 6, w0 = b.w - 12, r = CPU.last, sc = V.perf && V.perf.last, web = M.backend === 'web';
-  const nav = /** @type {any} */ (typeof navigator !== 'undefined' ? navigator : {}), ctx = web && window.S88Web && window.S88Web.context ? window.S88Web.context() : null;
-  const L = r ? load(r) : 0, pk = r ? peakPct(r) : 0; // (read only where r is)
-  const lines = [
-    ['THE ENGINE', web ? 'THE PLUGIN\'S C++, AS WEBASSEMBLY, IN AN AUDIOWORKLET' : 'NATIVE C++, ON THE HOST\'S AUDIO THREAD'],
-    ['ITS CLOCK', r ? (r.clock || 'THE HOST\'S STEADY CLOCK') : 'MEASURING'],
-    ['SAMPLE RATE', (r ? r.sampleRate : M.sampleRate ? M.sampleRate() : 48000) + ' HZ · BLOCKS OF ' + (r && r.block ? r.block : '?') + (r ? ' (' + r.blockMs.toFixed(2) + ' MS EACH)' : '')],
-    ['OUTPUT LATENCY', ctx && ctx.baseLatency != null ? Math.round(1000 * (ctx.baseLatency + (ctx.outputLatency || 0))) + ' MS (THE BROWSER\'S BUFFER AND THE DEVICE)' : 'THE HOST\'S'],
-    ['AUDIO THREAD', r ? P(L) + ' ON AVERAGE · LONGEST BLOCK ' + P(pk) + ' OF ITS TIME' : 'MEASURING'],
-    ['LATE BLOCKS', r ? CPU.lateAll + ' SINCE THIS PAGE OPENED (EACH LIKELY A CLICK)' : 'MEASURING'],
-    ['THE CHIP\'S BUDGET', (M.status && M.status.slots != null ? M.status.slots : 0) + ' OF ' + (R.pool || (ex ? 512 : 256)) + ' SLOTS NOW' + (r ? ' · PEAK ' + r.slotsPeak + ' THIS SECOND' : '') + (ex ? ' (EXPANDED)' : '')],
-    ['ENGINE MEMORY', r && r.heap ? M.bytesText(r.heap) + ' OF WEBASSEMBLY HEAP' : 'THE HOST\'S'],
-    ['ROM · RAM', M.bytesText(R.romUsed || 0) + ' OF ' + M.bytesText(R.rom || 0) + ' · ' + M.bytesText(R.ramUsed || 0) + ' OF ' + M.bytesText(R.ram || 0)],
-    ['THE SCREEN', sc ? Math.round(sc.fps) + ' FRAMES A SECOND · ' + sc.draw.toFixed(1) + ' MS EACH · ' + P(100 * sc.busy) + ' OF THE PAGE' : 'MEASURING'],
-    ['THE VSE-88', sc && sc.vid > 0.005 ? sc.vid.toFixed(2) + ' MS A FRAME, ON THE PAGE (NEVER THE AUDIO THREAD)' : 'NOT RUNNING: IT DRAWS ONLY WHILE A SONG THAT USES IT PLAYS'],
-    ['SMART MIX', web ? 'A SECOND ENGINE IN A WORKER, OFF THE AUDIO THREAD' : 'THE MESSAGE THREAD'],
-    ['THIS COMPUTER', (nav.hardwareConcurrency ? nav.hardwareConcurrency + ' CORES' : 'CORES UNKNOWN') + (nav.deviceMemory ? ' · ' + nav.deviceMemory + ' GB' : '') + ' · SCREEN AT ' + (window.devicePixelRatio || 1) + 'X'],
-  ];
-  // what it comes to: the headroom, and the heaviest part when there is little
-  const verdict = [];
-  if (!r) verdict.push(['MEASURING', 'wellText']);
-  else {
-    const ago = Math.round((K.now() - CPU.lateAt) / 1000);
-    if (CPU.lateAll > 0) verdict.push(['THE AUDIO RAN LATE ' + CPU.lateAll + (CPU.lateAll === 1 ? ' TIME' : ' TIMES') + ', THE LAST ' + (ago < 2 ? 'JUST NOW' : ago + ' S AGO') + ': A CLICK EACH, LIKELY', ago < 10 ? 'rec' : 'amber']);
-    if (L < 30 && pk < 60) verdict.push(['PLENTY OF ROOM: THE AUDIO THREAD IS ' + P(L) + ' BUSY', 'play']);
-    else if (L < 60 && pk < 90) verdict.push(['ROOM ENOUGH, BUT WATCH THE LONGEST BLOCKS (' + P(pk) + ')', 'amber']);
-    else verdict.push(['TIGHT: ' + P(L) + ' ON AVERAGE, ' + P(pk) + ' AT WORST', 'rec']);
-    const top = parts(r).slice().sort((/** @type {any[]} */ p, /** @type {any[]} */ q) => q[1] - p[1])[0];
-    if (top && top[1] > 0) verdict.push(['THE HEAVIEST PART: ' + top[0] + ', ' + P(pct(r, top[1])), 'wellText']);
-    const tv = (r.voices || []).map((/** @type {number} */ v, /** @type {any} */ t) => [t, v + ((r.inserts || [])[t] || 0)]).sort((/** @type {any} */ p, /** @type {any} */ q) => q[1] - p[1])[0], tr = (M.song && M.song.tracks) || [];
-    if (tv && tv[1] > 0 && tr[tv[0]]) verdict.push(['THE HEAVIEST TRACK: ' + tr[tv[0]].name + ', ' + P(pct(r, tv[1])), 'wellText']);
-    if (L >= 60) verdict.push(['TO LIGHTEN IT: FEWER UNISON VOICES, NO ACID FILTER, FEWER INSERTS', 'wellText']);
-  }
+  const x0 = b.x + 6, w0 = b.w - 12;
+  const { lines, verdict } = window.S88App.memSystem(R, ex, V.perf && V.perf.last);
   const lh = 15, top = b.y + 2, hh = 22 + lines.length * lh;
   G.well(x0, top, w0, hh, 'well');
   K.label('sys.h', x0 + 8, top + 9, 400, 'THE MACHINE AS IT RUNS', 'wellDim', 'small');

@@ -174,5 +174,7 @@ icons.mHELP = { is: 'the manual: a blue book, spiral bound, a white question mar
   16: P => { P.rect(3, 2, 11, 12, 'b').outline(); for (const y of [4, 7, 10, 13]) P.rect(1, y, 3, 1, 'S');
     return P.bits(6, 4, [' WWW ', 'W   W', '    W', '   W ', '  W  ', '     ', '  W  ']); },
   24: P => { P.rect(4, 2, 17, 20, 'b').outline(); for (const y of [4, 8, 12, 16, 20]) P.rect(2, y, 4, 1, 'S');
-    return P.bits(9, 6, [' WWWW ', 'WW  WW', '    WW', '   WW ', '  WW  ', '  WW  ', '      ', '  WW  ', '  WW  ']); } };
+    return P.bits(9, 6, [' WWWW ', 'WW  WW', '    WW', '   WW ', '  WW  ', '  WW  ', '      ', '  WW  ', '  WW  ']); },
+  32: P => { P.rect(6, 3, 22, 26, 'b').outline(); for (const y of [5, 10, 15, 20, 25]) P.rect(3, y, 5, 2, 'S');
+    return P.bits(12, 8, ['  WWWW  ', ' WWWWWW ', 'WWW  WWW', '     WWW', '    WWW ', '   WWW  ', '   WW   ', '   WW   ', '        ', '        ', '   WW   ', '   WW   ']); } };
 void sin; void saw; void tri;

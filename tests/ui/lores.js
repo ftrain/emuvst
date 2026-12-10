@@ -65,21 +65,23 @@ module.exports = (H, assert) => {
     } finally { M.plugin = plug2; if (had) Object.defineProperty(global, 'navigator', had); else delete global.navigator; global.innerWidth = size[0]; global.innerHeight = size[1]; }
   };
 
-  T['lo-res: every page, view, card and sheet draws in every kind of track at every width (320, 360, 400, 433); no overflow, every target a command with a tooltip, nothing overlaps, nothing off its page, every target at least 26 px'] = async () => {
+  T['lo-res: every page, view, card and sheet draws in every kind of track at every width (320, 360, 400, 433) and held upright (320 by 400, 480, 560, 640); no overflow, every target a command with a tooltip, nothing overlaps, nothing off its page, every target at least 26 px'] = async () => {
     await lores(async () => {
       K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); V.errors.length = 0;
       const over = [], icon0 = G.icon, missing = new Set(); let n = 0;
       G.icon = (name, ...rest) => { if (!G.hasIcon(name)) missing.add(name); return icon0(name, ...rest); };
       try {
-        for (const w of LO.WIDTHS) {
-          LO.grid = { w, d: 2 }; H.frames(1); assert.strictEqual(G.W, w, 'the grid ' + w + ' wide'); assert.strictEqual(G.D, 2);
+        const grids = LO.WIDTHS.map(w => ({ w, h: 200 })).concat(LO.HEIGHTS.filter(h => h > 200).map(h => ({ w: 320, h })));
+        for (const { w, h: gh } of grids) {
+          LO.grid = { w, h: gh, d: 2 }; H.frames(1); assert.strictEqual(G.W, w, 'the grid ' + w + ' wide'); assert.strictEqual(G.H, gh, 'the grid ' + gh + ' high'); assert.strictEqual(G.D, 2);
+          assert.strictEqual(LO.TABY, gh - 28, 'the tabs at the bottom'); assert.strictEqual(LO.R.h, gh - 28 - LO.TOP, 'the page between');
           for (const v of everyView()) { n++; K.overlaps.clear(); K.overlapCheck().forEach(o => over.push(w + ' ' + v + ': ' + o)); assert(K.hits.length > 6, v + ' has controls');
-            const off = K.hits.filter(h => !h.layer && h.x + h.w > w + 0.5); assert.deepStrictEqual(off.map(h => h.id), [], w + ' ' + v + ': off the right edge'); }
+            const off = K.hits.filter(h => !h.layer && (h.x + h.w > w + 0.5 || h.y + h.h > gh + 0.5)); assert.deepStrictEqual(off.map(h => h.id), [], w + 'x' + gh + ' ' + v + ': off the edge'); }
           // (wider: the room goes to the page, not to a gap on the right)
           C.exec('lo.tab', { tab: 'mix' }); H.frames(1); assert(K.hits.some(h => !h.layer && h.y > LO.TOP && h.y < LO.TABY && h.x + h.w > w - 40), w + ': MIX reaches the right edge');
         }
       } finally { G.icon = icon0; LO.grid = null; H.frames(1); }
-      assert(n > 240, n + ' views');
+      assert(n > 480, n + ' views');
       assert.deepStrictEqual(V.errors, [], 'a page threw');
       assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '" ' + l.need + '/' + l.have), [], 'the lints (overflow, bounds, the 26 px target)');
       assert.deepStrictEqual([...K.cmdless], [], 'regions that name no command');
@@ -156,6 +158,24 @@ module.exports = (H, assert) => {
       const h2 = hit('lo.n.st5'), [x2, y2] = H.center(h2), j0 = json();
       H.handlers.pointerdown(H.ev(x2, y2, { pointerType: 'touch', pointerId: 7, isPrimary: false })); H.handlers.pointerup(H.ev(x2, y2, { pointerType: 'touch', pointerId: 7, isPrimary: false })); H.frames(1);
       assert.strictEqual(json(), j0, 'a second finger does nothing'); tap(x2, y2); assert.notStrictEqual(json(), j0, 'the first one still works'); V.undo();
+    });
+  };
+
+  T['lo-res: HELP: the manual a chapter at a time by touch; SHOW ME and BACK; a long press on a control opens it at that control'] = async () => {
+    await window.S88App.help.load();
+    await lores(async () => {
+      tapId('lo.tab.more'); tapId('lo.more.help'); assert.strictEqual(U.page, 'help'); H.frames(1);
+      tapId('lo.hp.ch'); row('SOUND'); assert.strictEqual(U.help.ch, 'sound', 'a chapter from the list');
+      assert(K.hits.some(h => /^lo\.hp\.sound/.test(h.id)), 'its text, scrolling');
+      tapId('lo.hp.show'); assert.strictEqual(U.page, 'sound', 'SHOW ME: its page'); assert.strictEqual(U.lo.card, 'sound');
+      C.exec('help.open', { ch: 'icons' }); H.frames(2); assert.strictEqual(U.lo.card, 'help', 'HELP follows U.page');
+      tapId('lo.hp.back'); assert.strictEqual(U.page, 'sound', 'BACK');
+      // a long press on a control: HELP, the manual at its command, scrolled to it
+      const t = trackOfMode(0); V.selectTrack(t); tapId('lo.tab.play'); view('play', 'bars'); H.frames(1);
+      const [x, y] = H.center(hit('lo.CUTOFF.' + t)); H.down(x, y, touch); H.wait(700); H.frames(1); H.up(x, y, touch); H.frames(1);
+      const cmd = U.lo.tip.h.cmd; tapId('lo.tip.help');
+      assert.strictEqual(U.page, 'help'); assert.strictEqual(U.help.cmd, cmd, 'at ' + cmd); assert(U.lo.scr['lo.hp.' + U.help.ch].y > 0 || U.help.ch === 'arrange', 'scrolled to it');
+      tapId('lo.hp.back'); assert.strictEqual(U.lo.tab, 'play');
     });
   };
 
@@ -597,7 +617,7 @@ module.exports = (H, assert) => {
       // COMPOSE: a genre tapped, NEW SONG made (it plays, COMPOSE stays), ANOTHER, UNDO; MIX IN; a double tap on a genre: ARRANGE
       V.setSong(require('fs').readFileSync(require('path').join(__dirname, '../../ui/songs/river.json'), 'utf8')); V.resetHistory(); const river = json();
       tapId('lo.tab.more'); tapId('lo.more.band'); view('band', 'genres'); C.exec('band.search', { value: '' }); H.frames(1);
-      const rows = () => K.hits.filter(h => h.cmd === 'band.pick' && h.h >= 20 && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h);
+      const rows = () => K.hits.filter(h => h.cmd === 'band.pick' && h.h >= 10 && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h); // (a family's heading between: the second row may be cut by the bottom)
       const r0 = rows()[0], g0 = r0.args.name; tap(...H.center(r0)); assert.strictEqual(U.band.genre, g0, 'a tap picks it');
       view('band', 'new'); U.band.seed = 5; tapId('lo.bd.n.3.0'); await H.tick(8); H.frames(1);
       assert(C.reached.get('band.newSong') > 0 && M.song.band.genre === g0 && M.song.band.seed === 5, 'NEW SONG: ' + JSON.stringify(M.song.band && [M.song.band.genre, M.song.band.seed]));
