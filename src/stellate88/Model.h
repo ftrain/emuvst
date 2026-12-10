@@ -131,6 +131,26 @@ struct MemoryTally {
 struct Env { float a = 2, d = 400, s = 80, r = 300; };
 enum { MORPH_AUTO = 0, MORPH_ENV = 1 };
 
+// A voice, as data: the factory's (Model.cpp VOICE_TYPES) or an operator's own (Op::voice, its JSON "voice"): its tract (cm), its range (MIDI lo..hi; a character with keep set sings
+// a note outside it an octave or more in, the classic singers sing any note), the breath (aspiration), jitter and
+// shimmer of its glottis, its vibrato (depth and rate, times the operator's), its wobble (0..1: an old voice's
+// unsteadiness, the vibrato wandering, the pitch drifting, the level trembling) and a gain that levels it with the rest
+struct VoiceTypeInfo {
+    const char* name;
+    float len;
+    int lo, hi;
+    bool keep;
+    float breath, jitter, shimmer, vibDepth, vibRate, wobble, gain;
+    // the doomed workstation's last singers (roadmap, "The doomed workstation"): pushed sharp (cents), a nose (0..100,
+    // over the singer's NASAL), vowels rounded (0..1 toward UW), a sing-song bounce (semitones), a scoop of their own
+    // (semitones, a swoop up into each note), the singers drifting apart (cents a second, for two seconds), a cackle
+    // (0..1), the words faster (x), a tail (ms: the held vowel fading out after
+    // the key, 0 none) and the fewest singers it has
+    float sharp = 0, nasal = 0, round = 0, bounce = 0, swoop = 0, apart = 0, cackle = 0, speed = 1, tail = 0;
+    int minSingers = 1;
+    // ROBOT's steady buzz (no vibrato, no drift) and WHISPER's breath without voicing, as values a voice of one's own may take
+    bool buzz = false, unvoiced = false;
+};
 struct Op {
     int type = OP_OFF, wave = 0;
     float pos = 0;
@@ -169,6 +189,10 @@ struct Op {
     float damp = 40, snap = 50;
     // VOICE
     int choir = 1, harmony = 0, voiceType = VT_TENOR;
+    // the voice's values (roadmap, "Voices you design"): its own when the song gives them (JSON "voice"), else the factory
+    // voice voiceType names (an older song's, every one before 2026-12-09: as it was). voiceType stays its starting point
+    VoiceTypeInfo voice {};
+    bool ownVoice = false;
     // the singing voice (spec section 21). engine: every singer's (0 KLATT, 1 TUBE, 2 FOF, 3 CUBE: section 47) unless its own (seng, -1: as
     // engine) says; glottis: 0 the LF model, 1 WAVE (this operator's table, its frames by posZ). len: the tract in cm
     // (13..19; 0: as the voice type has it). rd: Fant's Rd (0.3 pressed .. 2.7 breathy). The vowel square is pos, posY
@@ -703,25 +727,13 @@ void paramToSong(Song& s, int i, float v);
 void paramToJson(Json& song, int i, float v); // the same, in the song's JSON
 float paramFromJson(const Json& song, int i);
 
-// A voice type, as data (Model.cpp VOICE_TYPES): its tract (cm), its range (MIDI lo..hi; a character with keep set sings
-// a note outside it an octave or more in, the classic singers sing any note), the breath (aspiration), jitter and
-// shimmer of its glottis, its vibrato (depth and rate, times the operator's), its wobble (0..1: an old voice's
-// unsteadiness, the vibrato wandering, the pitch drifting, the level trembling) and a gain that levels it with the rest
-struct VoiceTypeInfo {
-    const char* name;
-    float len;
-    int lo, hi;
-    bool keep;
-    float breath, jitter, shimmer, vibDepth, vibRate, wobble, gain;
-    // the doomed workstation's last singers (roadmap, "The doomed workstation"): pushed sharp (cents), a nose (0..100,
-    // over the singer's NASAL), vowels rounded (0..1 toward UW), a sing-song bounce (semitones), a scoop of their own
-    // (semitones, a swoop up into each note), the singers drifting apart (cents a second, for two seconds), a cackle
-    // (0..1), the words faster (x), a tail (ms: the held vowel fading out after
-    // the key, 0 none) and the fewest singers it has
-    float sharp = 0, nasal = 0, round = 0, bounce = 0, swoop = 0, apart = 0, cackle = 0, speed = 1, tail = 0;
-    int minSingers = 1;
-};
 const VoiceTypeInfo& voiceTypeInfo(int voiceType);
+// the voice an operator sings with: its own, or its voice type's from the factory
+inline const VoiceTypeInfo& voiceOf(const Op& o) { return o.ownVoice ? o.voice : voiceTypeInfo(o.voiceType); }
+// the factory voices as JSON (the screen's, "voices"): [{name, len, lo, hi, keep, breath, ...}]
+std::string voiceTypesJson();
+// an operator's "voice" read (missing fields: the voice type's)
+VoiceTypeInfo voiceFromJson(const Json& j, int voiceType);
 // the tract length (cm) a voice type sings with (BASS 19 .. SOPRANO 14.6; ROBOT, WHISPER a tenor's; GALACTUS 26)
 float voiceTypeLen(int voiceType);
 

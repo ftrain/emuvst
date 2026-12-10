@@ -1,0 +1,113 @@
+// Voices you design (roadmap, "Voices you design", step 1): a VOICE operator's values are its own when the song gives
+// them ("voice": {len, lo, hi, keep, breath, jitter, shimmer, vibDepth, vibRate, wobble, gain, sharp, nasal, round,
+// bounce, swoop, apart, cackle, speed, tail, fewest, buzz, unvoiced}), else its voice type's from the factory.
+//   1. the engine lists the factory voices ("voices"), every one, each with every value
+//   2. each factory voice, written out as its own values, sings bit for bit as the voice type alone (an old song)
+//   3. a voice changed by hand is heard: a longer tract, a wider vibrato, another render; the same values, the same
+//   4. a value out of range is held to it; a missing value is the voice type's
+#include "../src/stellate88/Studio.h"
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace s88;
+
+namespace {
+int failures = 0;
+void check(bool ok, const std::string& what) { std::printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str()); if (!ok) ++failures; }
+std::string readFile(const std::string& p) { std::ifstream f(p, std::ios::binary); std::stringstream s; s << f.rdbuf(); return s.str(); }
+constexpr double SR = 48000;
+constexpr int BLOCK = 512;
+const std::string UI = S88_UI_DIR;
+
+uint64_t render(const Json& song, double secs, double* rms = nullptr) {
+    Studio st;
+    st.prepare(SR, BLOCK);
+    st.setSong(song);
+    std::vector<float> L(BLOCK), R(BLOCK);
+    st.engine().process(L.data(), R.data(), nullptr, BLOCK);
+    st.setTransport(1, 0, 0, -1);
+    st.command({ Command::Play });
+    uint64_t h = 1469598103934665603ull;
+    double sq = 0; size_t n = 0;
+    for (int b = 0; b < int(secs * SR / BLOCK); ++b) {
+        st.engine().process(L.data(), R.data(), nullptr, BLOCK);
+        for (int i = 0; i < BLOCK; ++i) for (float x : { L[size_t(i)], R[size_t(i)] }) { uint32_t u; std::memcpy(&u, &x, 4); h = (h ^ u) * 1099511628211ull; sq += double(x) * x; ++n; }
+    }
+    if (rms) *rms = 10 * std::log10(sq / double(std::max<size_t>(1, n)) + 1e-30);
+    return h;
+}
+// the choir song with every singer on voice type vt, and (own) its values written out
+Json choirOn(const Json& base, int vt, const Json* own) {
+    Json s = base;
+    Json& tr = *s.find("tracks");
+    for (size_t t = 0; t < tr.size(); ++t) {
+        Json& ops = *tr.at(t).find("patch")->find("ops");
+        for (size_t k = 0; k < ops.size(); ++k) {
+            Json& o = ops.at(k);
+            if (o["type"].str("") != "VOICE") continue;
+            o.set("voiceType", vt);
+            if (own) o.set("voice", *own);
+        }
+    }
+    return s;
+}
+} // namespace
+
+int main() {
+    bool ok = false;
+    const Json base = Json::parse(readFile(UI + "/songs/choir.json"), &ok);
+    check(ok, "the choir song reads");
+    Studio st;
+    st.prepare(SR, BLOCK);
+    bool h = false;
+    const Json voices = st.call("voices", Json::array(), h);
+    // ---- 1.
+    check(voices.isArray() && int(voices.size()) == VT_COUNT, "the engine lists the factory voices: " + std::to_string(voices.size()) + " of " + std::to_string(VT_COUNT));
+    int full = 0;
+    for (const auto& v : voices.items()) {
+        bool all = v["name"].isString();
+        for (const char* k : { "len", "lo", "hi", "keep", "breath", "jitter", "shimmer", "vibDepth", "vibRate", "wobble", "gain", "sharp", "nasal", "round", "bounce",
+                               "swoop", "apart", "cackle", "speed", "tail", "fewest", "buzz", "unvoiced" }) all = all && v[k].isNumber();
+        full += all;
+    }
+    check(full == int(voices.size()), "each with every one of its 23 values (" + std::to_string(full) + ")");
+    // ---- 2.
+    int same = 0;
+    std::string differ;
+    for (int vt = 0; vt < int(voices.size()); ++vt) {
+        const Json& v = voices[size_t(vt)];
+        const uint64_t a = render(choirOn(base, vt, nullptr), 3), b = render(choirOn(base, vt, &v), 3);
+        if (a == b) ++same; else differ += " " + v["name"].str("?");
+    }
+    check(same == int(voices.size()), "each factory voice written out as its own values sings bit for bit as before: " + std::to_string(same) + " of " + std::to_string(voices.size()) + (differ.empty() ? "" : " (not:" + differ + ")"));
+    // ---- 3.
+    {
+        Json mine = voices[size_t(VT_TENOR)];
+        mine.set("len", 14.0); mine.set("vibDepth", 2.5); mine.set("breath", 0.2);
+        double r0 = 0, r1 = 0;
+        const uint64_t a = render(choirOn(base, VT_TENOR, nullptr), 3, &r0), b = render(choirOn(base, VT_TENOR, &mine), 3, &r1), c = render(choirOn(base, VT_TENOR, &mine), 3);
+        check(a != b && r1 > -60, "a TENOR made by hand (a 14 cm tract, a wide vibrato, more breath) sings, and not as the TENOR (" + std::to_string(r1) + " dB)");
+        check(b == c, "and the same values sing the same twice");
+        // a WHISPER's unvoiced, given to a TENOR: no voicing (the render changes)
+        Json hush = voices[size_t(VT_TENOR)];
+        hush.set("unvoiced", 1);
+        check(render(choirOn(base, VT_TENOR, &hush), 3) != a, "a TENOR given UNVOICED whispers (another render)");
+    }
+    // ---- 4.
+    {
+        Json j = Json::object();
+        j.set("len", 99.0); j.set("vibRate", -5.0); j.set("fewest", 9);
+        const VoiceTypeInfo v = voiceFromJson(j, VT_ALTO);
+        const VoiceTypeInfo& alto = voiceTypeInfo(VT_ALTO);
+        check(v.len == 30 && v.vibRate == 0.2f && v.minSingers == 4, "a value out of range held to it (tract 30 cm, rate 0.2, four singers at most)");
+        check(v.breath == alto.breath && v.lo == alto.lo && v.hi == alto.hi && v.jitter == alto.jitter, "a missing value is the voice type's (ALTO's breath, range, jitter)");
+    }
+    std::printf("%s: %d failure(s)\n", failures ? "FAIL" : "ok", failures);
+    return failures ? 1 : 0;
+}

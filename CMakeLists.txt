@@ -355,6 +355,11 @@ target_link_libraries(s88dynamics PRIVATE s88_engine)
 add_test(NAME s88dynamics COMMAND s88dynamics WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # SMART MIX: quick, deterministic, the estimate against the engine, idempotent, a track 20 dB too loud
+# Voices you design: an operator's own voice values; each factory voice written out sings bit for bit as before
+add_executable(s88voicedesign tests/s88voicedesign.cpp)
+target_link_libraries(s88voicedesign PRIVATE s88_engine)
+target_compile_definitions(s88voicedesign PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+add_test(NAME s88voicedesign COMMAND s88voicedesign WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 add_executable(s88smartmix tests/s88smartmix.cpp)
 target_link_libraries(s88smartmix PRIVATE s88_engine)
 target_compile_definitions(s88smartmix PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")

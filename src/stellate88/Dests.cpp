@@ -366,7 +366,7 @@ float destBase(const DestDef& d, const Patch& p) {
     Patch& q = const_cast<Patch&>(p);
     if (d.field == F_OP_PITCH) return 0; // (semitones on top of the fine tuning)
     if (d.field == F_LFO_AMOUNT) return p.lfo[size_t(std::clamp(d.op, 0, 3))].depth; // (its depth: 100 unless set, section 31)
-    if (d.field == F_SG_LEN) { for (const Op& x : p.ops) if (x.type == OP_VOICE) return x.len >= 13 ? x.len : voiceTypeLen(x.voiceType); return 17.5f; }
+    if (d.field == F_SG_LEN) { for (const Op& x : p.ops) if (x.type == OP_VOICE) return x.len >= 13 ? x.len : voiceOf(x).len; return 17.5f; }
     if (const float* f = fieldOf(d, q, d.op)) return *f;
     if (const int* i = intFieldOf(d, q)) return float(*i);
     return 0;

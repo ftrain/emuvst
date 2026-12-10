@@ -383,6 +383,8 @@ Op opFrom(const Json& j) {
     o.choir = std::clamp(inum(j, "choir", o.choir), 1, 4);
     o.harmony = std::clamp(inum(j, "harmony", o.harmony), 0, HM_COUNT - 1);
     o.voiceType = std::clamp(inum(j, "voiceType", o.voiceType), 0, VT_COUNT - 1);
+    o.ownVoice = j["voice"].isObject();
+    if (o.ownVoice) o.voice = voiceFromJson(j["voice"], o.voiceType);
     // the singing voice (section 21): missing, an older song's singer sings as it did, only better
     o.engine = std::clamp(inum(j, "engine", o.engine), 0, 3);
     o.glottis = std::clamp(inum(j, "glottis", o.glottis), 0, 1);
@@ -735,8 +737,8 @@ static const VoiceTypeInfo VOICE_TYPES[VT_COUNT] = {
     { "TENOR", 17.5f, 48, 72, false, 0.03f, 0.008f, 0.06f, 1, 1, 0, 1 },
     { "ALTO", 15.6f, 53, 77, false, 0.05f, 0.007f, 0.05f, 1, 1, 0, 1 },
     { "SOPRANO", 14.6f, 60, 84, false, 0.06f, 0.006f, 0.05f, 1, 1, 0, 1 },
-    { "ROBOT", 17.5f, 36, 84, false, 0.0f, 0.0f, 0.0f, 1, 1, 0, 1 },   // a steady buzz, no vibrato, no drift
-    { "WHISPER", 17.5f, 36, 84, false, 0.0f, 0.0f, 0.0f, 1, 1, 0, 1 }, // no voicing at all
+    { "ROBOT", 17.5f, 36, 84, false, 0.0f, 0.0f, 0.0f, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, true, false },   // a steady buzz, no vibrato, no drift
+    { "WHISPER", 17.5f, 36, 84, false, 0.0f, 0.0f, 0.0f, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, false, true }, // no voicing at all
     // the characters (roadmap 14.3): each keeps to its range
     { "CHILD", 12.0f, 60, 84, true, 0.07f, 0.010f, 0.06f, 0.5f, 1.1f, 0.2f, 0.75f }, // a short tract, high and light, little vibrato
     { "OLD MAN", 18.0f, 43, 64, true, 0.10f, 0.025f, 0.14f, 1.7f, 0.8f, 1.0f, 1 },  // breathy and rough, a slow wide wobble
@@ -757,6 +759,44 @@ static const VoiceTypeInfo VOICE_TYPES[VT_COUNT] = {
 };
 const VoiceTypeInfo& voiceTypeInfo(int vt) { return VOICE_TYPES[std::clamp(vt, 0, VT_COUNT - 1)]; }
 float voiceTypeLen(int vt) { return voiceTypeInfo(vt).len; }
+
+// a voice's values, by name (the JSON's "voice": the same names on the screen), with their ranges
+namespace {
+struct VoiceField { const char* key; float VoiceTypeInfo::*f; float lo, hi; };
+const VoiceField VOICE_FIELDS[] = {
+    { "len", &VoiceTypeInfo::len, 8, 30 }, { "breath", &VoiceTypeInfo::breath, 0, 1 }, { "jitter", &VoiceTypeInfo::jitter, 0, 0.1f },
+    { "shimmer", &VoiceTypeInfo::shimmer, 0, 0.5f }, { "vibDepth", &VoiceTypeInfo::vibDepth, 0, 4 }, { "vibRate", &VoiceTypeInfo::vibRate, 0.2f, 3 },
+    { "wobble", &VoiceTypeInfo::wobble, 0, 1 }, { "gain", &VoiceTypeInfo::gain, 0.1f, 2 }, { "sharp", &VoiceTypeInfo::sharp, -100, 100 },
+    { "nasal", &VoiceTypeInfo::nasal, 0, 100 }, { "round", &VoiceTypeInfo::round, 0, 1 }, { "bounce", &VoiceTypeInfo::bounce, 0, 12 },
+    { "swoop", &VoiceTypeInfo::swoop, 0, 12 }, { "apart", &VoiceTypeInfo::apart, 0, 100 }, { "cackle", &VoiceTypeInfo::cackle, 0, 1 },
+    { "speed", &VoiceTypeInfo::speed, 0.25f, 4 }, { "tail", &VoiceTypeInfo::tail, 0, 4000 },
+};
+} // namespace
+VoiceTypeInfo voiceFromJson(const Json& j, int vt) {
+    VoiceTypeInfo v = voiceTypeInfo(vt);
+    v.name = nullptr; // (its own: the screen keeps the name it was made from, voiceType)
+    for (const VoiceField& f : VOICE_FIELDS) if (j[f.key].isNumber()) v.*(f.f) = clampf(float(j[f.key].num()), f.lo, f.hi);
+    if (j["lo"].isNumber()) v.lo = std::clamp(int(j["lo"].integer()), 0, 127);
+    if (j["hi"].isNumber()) v.hi = std::clamp(int(j["hi"].integer()), v.lo, 127);
+    if (j["keep"].isNumber()) v.keep = j["keep"].num() != 0; // (true or false, or 1 or 0)
+    if (j["buzz"].isNumber()) v.buzz = j["buzz"].num() != 0; // (true or false, or 1 or 0)
+    if (j["unvoiced"].isNumber()) v.unvoiced = j["unvoiced"].num() != 0; // (true or false, or 1 or 0)
+    if (j["fewest"].isNumber()) v.minSingers = std::clamp(int(j["fewest"].integer()), 1, 4);
+    return v;
+}
+std::string voiceTypesJson() {
+    Json a = Json::array();
+    for (int i = 0; i < VT_COUNT; ++i) {
+        const VoiceTypeInfo& v = VOICE_TYPES[i];
+        Json o = Json::object();
+        o.set("name", std::string(v.name));
+        for (const VoiceField& f : VOICE_FIELDS) o.set(f.key, double(v.*(f.f)));
+        o.set("lo", v.lo); o.set("hi", v.hi); o.set("keep", v.keep ? 1 : 0); o.set("buzz", v.buzz ? 1 : 0); o.set("unvoiced", v.unvoiced ? 1 : 0);
+        o.set("fewest", v.minSingers);
+        a.push(o);
+    }
+    return a.dump();
+}
 
 // An older song's lyric (track.lyric, a word a note in the order they play) put onto its notes: the patterns in the
 // order the song first plays them (the sections, then the rest; with no sections the current one first), each onset

@@ -490,6 +490,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     if (cmd == "stutter") { C c { C::Stutter, int(B(0)), I(1, 2) }; c.x = float(a[2].isNumber() ? D(2) : 1.0); if (c.x > 1) c.x /= 100; command(c); return true; }
     if (cmd == "bake") return render(I(0), I(1), 0)["notes"]; // (the old name: render's notes)
     if (cmd == "mangles") { bool ok = false; return Json::parse(manglesTableJson(), &ok); }
+    if (cmd == "voices") { bool ok = false; return Json::parse(voiceTypesJson(), &ok); } // the factory voices, their values
     if (cmd == "params") return paramsJson();
     if (cmd == "dests") { bool ok = false; return Json::parse(destsJson(), &ok); } // everything modulatable (Dests.h; model.js M.DESTS)
     handled = false;

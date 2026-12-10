@@ -117,7 +117,8 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     ageMs = legato ? ageMs : 0;
     noteMs = 0;
     type = std::clamp(su.voiceType, 0, VT_COUNT - 1);
-    const VoiceTypeInfo& ti = voiceTypeInfo(type);
+    const VoiceTypeInfo& ti = su.voice != nullptr ? *su.voice : voiceTypeInfo(type);
+    buzz = ti.buzz; unvoiced = ti.unvoiced;
     n = std::clamp(std::max(su.singers, ti.minSingers), 1, maxSingers);
     stepMs = 10 * std::max(0.1f, su.rate / 100) * ti.speed;
     transK = std::clamp(su.glide / 35, 0.2f, 4.f);
@@ -479,7 +480,7 @@ void Choir::tubeShape(int i, const ChoirFrame& F) {
     float a[tract::NS];
     areaOf(F, a);
     const float velum = F.velum + c.nasal / 100 * 0.25f;
-    tube.shape(i, a, LEN_REF / s.scale, velum, F.abd + (type == VT_WHISPER ? 0.2f : 0.f), true);
+    tube.shape(i, a, LEN_REF / s.scale, velum, F.abd + (unvoiced ? 0.2f : 0.f), true);
 }
 
 void Choir::coeffs(Singer& s, const ChoirFrame& F) {
@@ -512,7 +513,7 @@ void Choir::coeffs(Singer& s, const ChoirFrame& F) {
 // a glottal closure: the next period's pitch, Rd, tables and amplitude (pitch-synchronous)
 void Choir::period(Singer& s) {
     const sing::LfTables& T = sing::lfTables();
-    const bool robot = type == VT_ROBOT;
+    const bool robot = buzz;
     // the pitch: the second-order system's, the vibrato (in late, growing), the drift, the jitter
     const float vEnv = smoothstep(float((ageMs - c.vibDelay) / 350));
     const float depth = robot ? 0.f : c.vibDepth * vibD * (0.5f + c.shape / 100) * (1 + 0.25f * s.vibDw) * vEnv;
@@ -661,7 +662,7 @@ void Choir::control(int count, const ChoirCtl& ctl) {
     levelK = s88m::pow(10.f, (effortNow - 50) / 50 * 4 / 20);
     aspK = breath + c.breath + soft * 0.2f;
     // the pitch's dynamics: OVERSHOOT sets the damping (1 none .. 0.3 a lot), LEGATO how slowly the pitch moves
-    const bool robot = type == VT_ROBOT;
+    const bool robot = buzz;
     const double zeta = robot ? 1.0 : 1.0 - 0.7 * c.overshoot / 100;
     const double wn = 2 * PI * (robot ? 20.0 : 14.0 * s88m::exp2(-c.legato / 100 * 2.5));
     const double base = 12 * s88m::log2(std::max(1.0, c.hz) / 440);
@@ -787,7 +788,7 @@ float Choir::klatt(Singer& s, float src, float aspN, float in, float av, float a
     s.xPrev = x;
     // a singer evens the vowels out: EE, OO and a hum let less of the buzz through the tract than AH does. The voiced
     // sound's power (over its voicing) is followed while it is voiced; control() brings it toward AH's, partly
-    if (av > 0.25f && type != VT_WHISPER) { s.pw += (bright * bright / (av * av) - s.pw) * agcPw; s.voiced = true; }
+    if (av > 0.25f && !unvoiced) { s.pw += (bright * bright / (av * av) - s.pw) * agcPw; s.voiced = true; }
     float out = bright * s.agc * 0.55f;
     if (s.whG > 0) out += s.wh.run(bright) * s.whG * 2.5f * s.agc;
     return out * levelK + fr * 0.5f;
@@ -851,7 +852,7 @@ float Choir::fofRun(Singer& s, float src, float aspN, float av, float ah, float 
     // the breath and the H: noise through band-passes at F1..F3
     const float nz = aspN * (ah * 0.9f + aspK * av * 0.6f);
     if (nz != 0) y += (s.fn[0].run(nz) + 0.7f * s.fn[1].run(nz) + 0.4f * s.fn[2].run(nz)) * 2.5f;
-    if (av > 0.25f && type != VT_WHISPER) { s.pw += (y * y / (av * av) - s.pw) * agcPw; s.voiced = true; }
+    if (av > 0.25f && !unvoiced) { s.pw += (y * y / (av * av) - s.pw) * agcPw; s.voiced = true; }
     float out = y * s.agc * 0.55f;
     if (s.whG > 0) out += s.wh.run(y) * s.whG * 2.5f * s.agc;
     return out * levelK + parallel(s, af, ab, k) * 0.5f;
@@ -911,7 +912,7 @@ float Choir::cubeRun(Singer& s, float src, float aspN, float in, float av, float
     if (vw >= 0.5f) {
         s.pw = pw;
         s.voiced = vd;
-        if (av * vw > 0.25f && type != VT_WHISPER) { s.pw += (y * y - s.pw) * agcPw; s.voiced = true; }
+        if (av * vw > 0.25f && !unvoiced) { s.pw += (y * y - s.pw) * agcPw; s.voiced = true; }
     }
     return y * av * vw * s.agc * 0.55f * levelK + rest;
 }
@@ -925,7 +926,7 @@ void Choir::run(float in, float& L, float& R) {
         if (s.wait > 0) continue;
         const ChoirFrame &a = s.from, &b = s.to;
         float av = lerpf(a.av, b.av, k), ah = lerpf(a.ah, b.ah, k) * cons, af = lerpf(a.af, b.af, k) * cons, ab = lerpf(a.ab, b.ab, k) * cons;
-        if (type == VT_WHISPER) { ah = std::max(ah, av * 0.7f); av = 0; }
+        if (unvoiced) { ah = std::max(ah, av * 0.7f); av = 0; }
         float flow = 0;
         const float src = glottis(s, flow);
         // aspiration: the H and the breath, gated by the glottal flow (pulsed), with what leaks through when it closes
@@ -933,7 +934,7 @@ void Choir::run(float in, float& L, float& R) {
         s.asp += (nz - s.asp) * 0.5f;
         const float gr = c.growl / 100;
         // (a whisper holds the glottis open: its noise is not pulsed)
-        const float aspN = type == VT_WHISPER ? s.asp * 1.25f : s.asp * (s.leak + (1 - s.leak) * flow) * (1 + gr * 0.8f);
+        const float aspN = unvoiced ? s.asp * 1.25f : s.asp * (s.leak + (1 - s.leak) * flow) * (1 + gr * 0.8f);
         if (s.engine == SE_TUBE) { // (the tube runs its lanes together, after)
             tSrc[i] = src * av + in * 0.5f;
             tFlow[i] = flow;
@@ -956,7 +957,7 @@ void Choir::run(float in, float& L, float& R) {
             Singer& s = sg[i];
             if (s.engine != SE_TUBE || s.wait > 0) continue;
             s.tubeLp += (y[i] * TUBE_GAIN - s.tubeLp) * tubeLpK; const float x = s.tubeLp, av = tAv[i];
-            if (av > 0.25f && type != VT_WHISPER) { s.pw += (x * x / (av * av) - s.pw) * agcPw; s.voiced = true; }
+            if (av > 0.25f && !unvoiced) { s.pw += (x * x / (av * av) - s.pw) * agcPw; s.voiced = true; }
             float out = x * s.agc * 0.55f;
             if (s.whG > 0) out += s.wh.run(x) * s.whG * 2.5f * s.agc;
             out *= levelK * s.gainNow;

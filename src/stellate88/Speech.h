@@ -104,6 +104,7 @@ struct Singer {
 
 struct ChoirSetup {
     int singers = 1, harmony = HM_UNISON, voiceType = VT_TENOR;
+    const VoiceTypeInfo* voice = nullptr; // the voice's values (the operator's voiceOf); null: voiceType's from the factory
     int note = 60, key = 0;
     const std::vector<int>* scale = nullptr;
     float detune = 12;  // cents of spread between singers
@@ -191,6 +192,7 @@ private:
     int nsegs = 0, hold = -1;
     bool released = false, fin = true, on = false;
     int n = 1, type = VT_TENOR;
+    bool buzz = false, unvoiced = false; // (the voice's: ROBOT's steady buzz, WHISPER's breath unvoiced)
     double sr = 48000, frameLen = 480, frameAt = 0, ageMs = 0, noteMs = 0;
     float stepMs = 10, transK = 1, cons = 1, breath = 0, jitter = 0.01f, shimmer = 0.06f, gain = 1;
     float vibD = 1, vibR = 1, wobble = 0; // the voice type's vibrato (depth, rate) and wobble

@@ -209,6 +209,7 @@ static void choirSetup(ChoirSetup& cs, const Op& o, const Patch& P, int note, co
     cs.singers = o.choir;
     cs.harmony = o.harmony;
     cs.voiceType = o.voiceType;
+    cs.voice = &voiceOf(o);
     cs.note = note;
     cs.key = song.key;
     cs.scale = &scaleSteps(song.scale);
@@ -828,7 +829,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             cc.sqPull = o.vsq / 100;
             cc.hz = baseHz;
             cc.tune = o.singCoarse + o.singFine / 100; // COARSE, FINE (roadmap 14.2)
-            cc.len = o.len >= 13 ? o.len : Choir::lenOfType(o.voiceType);
+            cc.len = o.len >= 13 ? o.len : voiceOf(o).len;
             cc.size = P.speech.size;
             cc.rd = o.rd; cc.effort = o.effort; cc.ring = o.singRing; cc.open = o.open; cc.tongue = o.tongue; cc.nasal = o.nasal;
             cc.breath = o.breath / 100; cc.growl = o.growl; cc.fry = o.fry;

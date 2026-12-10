@@ -223,17 +223,18 @@ void carrierShape(const Patch& P, int k, int note, const Bank& bank, double fc, 
     case OP_VOICE: {
         static const double SC[6] = { 0.9, 1.0, 1.12, 1.2, 1.0, 1.0 }; // (the classic six; a character's from its tract)
         const int vt = std::clamp(o.voiceType, 0, VT_COUNT - 1);
-        const double sc = vt < 6 ? SC[vt] : 17.5 / double(voiceTypeLen(vt));
+        const double sc = o.ownVoice ? 17.5 / double(o.voice.len) : vt < 6 ? SC[vt] : 17.5 / double(voiceTypeLen(vt)); // (a voice of its own: from its tract)
+        const bool unv = voiceOf(o).unvoiced;
         // its singers (Speech.cpp: one to four, the harmony's intervals, a singer an octave down a longer tract)
         static const int IV[HM_COUNT][4] = { { 0, 0, 0, 0 }, { 0, -12, 12, -12 }, { 0, 7, -5, 12 }, { 0, 4, 7, -12 }, { 0, -12, 12, 19 } };
         const int ns = std::clamp(o.choir, 1, 4), hm = std::clamp(o.harmony, 0, HM_COUNT - 1);
-        if (o.voiceType != VT_WHISPER) for (int i = 0; i < ns; ++i) {
+        if (!unv) for (int i = 0; i < ns; ++i) {
             const int iv = IV[hm][i];
             const double fi = f0 * s88m::pow(2.0, iv / 12.0), si = sc * (iv < 0 ? 0.94 : iv > 7 ? 1.06 : 1);
             const int Hi = std::max(1, std::min(400, int(20000 / std::max(10.0, fi))));
             for (int n = 1; n <= Hi; ++n) a.add(fi * n, s88m::pow(double(n), -2) * tract(fi * n, si) / ns);
         }
-        const double br = o.voiceType == VT_WHISPER ? 1 : std::clamp(double(o.breath), 0.0, 100.0) / 100 * 0.05;
+        const double br = unv ? 1 : std::clamp(double(o.breath), 0.0, 100.0) / 100 * 0.05;
         if (br > 0) a.cont([&](double f) { return br * 0.02 * tract(f, sc) * f / 1000; });
         break;
     }
