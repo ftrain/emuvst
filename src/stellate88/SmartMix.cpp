@@ -704,7 +704,17 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                     const auto ck = std::make_tuple(t, sk, long(std::lround(toneFc)));
                     if (spectrumCache && spectrumCache->count(ck)) si = spectra.emplace(sk, spectrumCache->at(ck)).first;
                     else {
-                        si = spectra.emplace(sk, voiceOf(SP, note, 100, bank, c, comp, lane, toneFc, true).shape).first;
+                        Shape sh = voiceOf(SP, note, 100, bank, c, comp, lane, toneFc, true).shape;
+                        // (with the meter: over 1 kHz the note's measured slope, where the model's harmonics and filter
+                        // curves guess worst; under it the model, which the measured note's attack and velocity would
+                        // brighten. s88smarteq: 54% of the demo tracks' bands within 3 dB to 57%, 2K 42% to 53%, 8K 24% to 38%)
+                        Shape m;
+                        if (meter() && meter()->shapes && meter()->noteShape(s, t, src, note, lane, m) && m.u[5] > 0 && m.k[5] > 0) {
+                            for (int b = 6; b < NB; ++b) { sh.u[b] = sh.u[5] * m.u[b] / m.u[5]; sh.k[b] = sh.k[5] * m.k[b] / m.k[5]; }
+                            const double tk = sh.sumK();
+                            if (tk > 0) for (int b = 0; b < NB; ++b) { sh.u[b] /= tk; sh.k[b] /= tk; }
+                        }
+                        si = spectra.emplace(sk, sh).first;
                         if (spectrumCache) spectrumCache->emplace(ck, si->second);
                     }
                 }
@@ -959,7 +969,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                 // ENV UP/DOWN move POS by RANGE with the part's level (its peak, -45 to -5 dBFS). The model alone only: with the
                 // meter the excerpt hears the WAH, and a correction from 20 s carries only for a level that does not move with them
                 const int mode = std::clamp(int(in.p[0] / 100 * 3), 0, 2);
-                const double pos0 = std::clamp(in.p[1], 0.f, 100.f) / 100, range = std::clamp(in.p[2], 0.f, 100.f) / 100, q = 1.5 + 9 * std::clamp(in.p[3], 0.f, 100.f) / 100;
+                const double pos0 = std::clamp(in.p[1], 0.f, 100.f) / 100, range = std::clamp(in.p[2], 0.f, 100.f) / 100, wq = 1.5 + 9 * std::clamp(in.p[3], 0.f, 100.f) / 100;
                 auto gainAt = [&](double e01) {
                     const double pos = std::clamp(mode == 1 ? pos0 + range * e01 : mode == 2 ? pos0 - range * e01 : pos0, 0.0, 1.0), fc = 250 * s88m::pow(12.0, pos);
                     double a2 = 0, w = 0;
@@ -967,8 +977,8 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                         if (te.spec.k[b] <= 0) continue;
                         double m = 0;
                         for (int i = 0; i < 4; ++i) {
-                            const double x = bandLo(b) * s88m::pow(2.0, (i + 0.5) / 4) / fc, d = (1 - x * x) * (1 - x * x) + x * x / (q * q);
-                            m += (2.2 * 2.2 * (x * x / (q * q)) + 0.25 * 0.25) / d / 4; // (the band-pass normalised to 1 at its peak, the low-pass beside it)
+                            const double x = bandLo(b) * s88m::pow(2.0, (i + 0.5) / 4) / fc, d = (1 - x * x) * (1 - x * x) + x * x / (wq * wq);
+                            m += (2.2 * 2.2 * (x * x / (wq * wq)) + 0.25 * 0.25) / d / 4; // (the band-pass normalised to 1 at its peak, the low-pass beside it)
                         }
                         a2 += te.spec.k[b] * m; w += te.spec.k[b];
                     }

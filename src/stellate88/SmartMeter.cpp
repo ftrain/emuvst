@@ -37,6 +37,37 @@ struct KWeight {
         return z;
     }
 };
+// a note's spectrum (Welch: 2048-point Hann frames, half overlapping, their powers averaged) into the nine octave bands
+// (the first takes what is under it, the last what is over); x and kx: the signal and the same K-weighted, each channel
+void bandsOf(const std::vector<float>* x, int nch, double* out) {
+    constexpr int N = 2048;
+    static const std::vector<double> win = [] { std::vector<double> w(N); for (int i = 0; i < N; ++i) w[size_t(i)] = 0.5 - 0.5 * s88m::cos(2 * 3.14159265358979323846 * i / N); return w; }();
+    std::vector<double> re(N), im(N);
+    for (int b = 0; b < NB; ++b) out[b] = 0;
+    for (int ch = 0; ch < nch; ++ch) {
+        const std::vector<float>& v = x[ch];
+        const size_t n = v.size();
+        for (size_t f0 = 0; f0 + (n < N ? n : N) <= n; f0 += N / 2) {
+            for (int i = 0; i < N; ++i) { const size_t j = f0 + size_t(i); re[size_t(i)] = j < n ? v[j] * win[size_t(i)] : 0.0; im[size_t(i)] = 0; }
+            // (an in-place radix-2 FFT)
+            for (int i = 1, j = 0; i < N; ++i) { int bit = N >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { std::swap(re[size_t(i)], re[size_t(j)]); std::swap(im[size_t(i)], im[size_t(j)]); } }
+            for (int len = 2; len <= N; len <<= 1) {
+                const double a = -2 * 3.14159265358979323846 / len, wr = s88m::cos(a), wi = s88m::sin(a);
+                for (int i = 0; i < N; i += len) {
+                    double cr = 1, ci = 0;
+                    for (int k = 0; k < len / 2; ++k) {
+                        const size_t p = size_t(i + k), q = size_t(i + k + len / 2);
+                        const double tr = re[q] * cr - im[q] * ci, ti = re[q] * ci + im[q] * cr;
+                        re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti;
+                        const double nc = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nc;
+                    }
+                }
+            }
+            for (int k = 1; k < N / 2; ++k) out[bandOf(double(k) * SR / N)] += re[size_t(k)] * re[size_t(k)] + im[size_t(k)] * im[size_t(k)];
+            if (n < N) break;
+        }
+    }
+}
 } // namespace
 
 void useMeter(Meter* m) { current = m; }
@@ -107,6 +138,45 @@ double Meter::noteEnergy(const Song& s, int t, int src, int note, int vel, doubl
     return at(c, held) * it->second;
 }
 
+bool Meter::noteShape(const Song& s, int t, int src, int note, int lane, Shape& out) {
+    const int nb = noteBucket(note), vb = velBucket(100), cb = laneBucket(lane);
+    const size_t ki = size_t(t) * 9 + size_t(src + 1);
+    const uint64_t base = ki < keys.size() ? keys[ki] : 0;
+    const Curve* c = nullptr;
+    Curve tmp;
+    if (cb < 0) {
+        const uint64_t k = mix(mix(mix(base, uint64_t(nb)), uint64_t(vb)), 0);
+        auto it = cache.find(k);
+        if (it == cache.end() || base == 0) it = cache.insert_or_assign(k, render(s, t, src, nb, vb, MAX_HOLD, -1, true)).first;
+        c = &it->second;
+    } else {
+        const uint64_t k = mix(mix(mix(mix(base, uint64_t(nb)), uint64_t(vb)), uint64_t(cb + 1)), 0x5A4E);
+        auto it = laneShapes.find(k);
+        if (it == laneShapes.end() || base == 0) {
+            tmp = render(s, t, src, nb, vb, LANE_HOLD, cb, false);
+            Curve keep; for (int b = 0; b < NB; ++b) { keep.su[b] = tmp.su[b]; keep.sk[b] = tmp.sk[b]; }
+            it = laneShapes.insert_or_assign(k, keep).first;
+        }
+        c = &it->second;
+    }
+    // (moved from the bucket's note to this one: each band's power slid by the fraction of an octave between them)
+    const double sh = double(note - nb) / 12;
+    Shape r;
+    for (int b = 0; b < NB; ++b) {
+        const double to = double(b) + sh;
+        const int lo = int(std::floor(to));
+        const double f = to - lo;
+        const int b0 = std::clamp(lo, 0, NB - 1), b1 = std::clamp(lo + 1, 0, NB - 1);
+        r.u[b0] += c->su[b] * (1 - f); r.u[b1] += c->su[b] * f;
+        r.k[b0] += c->sk[b] * (1 - f); r.k[b1] += c->sk[b] * f;
+    }
+    const double tot = r.sumK();
+    if (!(tot > 0)) return false;
+    for (int b = 0; b < NB; ++b) { r.u[b] /= tot; r.k[b] /= tot; }
+    out = r;
+    return true;
+}
+
 double Meter::padEnergy(const Song& s, int t, int pad, int vel) {
     const int vb = velBucket(vel);
     const size_t ki = size_t(t) * 9;
@@ -153,10 +223,18 @@ Meter::Curve Meter::render(const Song& s, int t, int src, int note, int vel, dou
     for (int b = 0; b < 2; ++b) eng->process(L.data(), R.data(), op, BLOCK); // (the snapshot taken)
     const double g = s88m::pow(10.0, -0.0691) / SR;
     KWeight kl, kr;
+    // (the spectrum's span, 50 to 400 ms: the two sides plain and K-weighted, for noteShape)
+    const size_t sp0 = size_t(0.05 * SR), sp1 = size_t(0.4 * SR);
+    size_t pos = 0;
+    std::vector<float> sx[4];
     auto block = [&]() {
         eng->process(L.data(), R.data(), op, BLOCK);
         double be = 0;
-        for (int i = 0; i < BLOCK; ++i) { const double a = kl(outs[0][size_t(i)]), b = kr(outs[1][size_t(i)]); be += a * a + b * b; }
+        for (int i = 0; i < BLOCK; ++i) {
+            const double a = kl(outs[0][size_t(i)]), b = kr(outs[1][size_t(i)]); be += a * a + b * b;
+            if (pos >= sp0 && pos < sp1) { sx[0].push_back(outs[0][size_t(i)]); sx[1].push_back(outs[1][size_t(i)]); sx[2].push_back(float(a)); sx[3].push_back(float(b)); }
+            ++pos;
+        }
         return be * g;
     };
     // (a CUTOFF lane as the sequencer sets it: from where the patch's cut is, a driver's FILTER table moved with it)
@@ -187,6 +265,7 @@ Meter::Curve Meter::render(const Song& s, int t, int src, int note, int vel, dou
     }
     be.resize(size_t(held));
     const int heldDone = held;
+    if (!sx[0].empty()) { bandsOf(sx, 2, c.su); bandsOf(sx + 2, 2, c.sk); }
     // the power a note let go at block b has: the last 20 ms's (a block's alone swings with a low note's cycle)
     const int win = std::max(1, int(0.02 * SR / BLOCK));
     for (int b = 0; b < heldDone; ++b) { recent += be[size_t(b)]; if (b >= win) recent -= be[size_t(b - win)]; c.pow.push_back(std::max(0.0, recent) / (double(std::min(b + 1, win)) * bs)); }
