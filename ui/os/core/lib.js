@@ -76,13 +76,14 @@ const cache = {};
 L.fetchJSON = url => cache[url] || (cache[url] = (async () => {
   try { if (typeof fetch === 'undefined') return null; const r = await fetch(url); if (!r.ok) return null; return await r.json(); } catch (e) { return null; }
 })());
-L.KINDS = { patches: 'presets/patches.json', kits: 'presets/kits.json', fx: 'presets/fx.json', inserts: 'presets/inserts.json', mangles: 'presets/mangles.json', grooves: 'presets/grooves.json' };
+L.KINDS = { patches: 'presets/patches.json', kits: 'presets/kits.json', fx: 'presets/fx.json', inserts: 'presets/inserts.json', mangles: 'presets/mangles.json', grooves: 'presets/grooves.json', voices: '' }; // (voices: the engine's, built in by app/voice.js)
 L.presets = {}; // kind -> [{name, cat, ...}] once loaded
 L.user = {}; // kind -> [{name, json}]
 /** @type {Record<string, Promise<unknown>>} */
 const presetWait = {}; // kind -> a promise: the presets and the ones saved here are in
 L.loadPresets = kind => {
-  if (!L.presets[kind]) { L.presets[kind] = []; presetWait[kind] = Promise.all([L.fetchJSON(L.KINDS[kind]).then(v => { if (Array.isArray(v)) L.presets[kind] = v.concat(L.builtin[kind] || []); else L.presets[kind] = (L.builtin[kind] || []).slice(); }), L.refreshUser(kind).catch(() => {})]); }
+  if (!L.presets[kind]) { L.presets[kind] = L.KINDS[kind] ? [] : (L.builtin[kind] || []).slice(); // (no file: the built-in ones at once)
+    presetWait[kind] = Promise.all([(L.KINDS[kind] ? L.fetchJSON(L.KINDS[kind]) : Promise.resolve(null)).then(v => { if (Array.isArray(v)) L.presets[kind] = v.concat(L.builtin[kind] || []); else L.presets[kind] = (L.builtin[kind] || []).slice(); }), L.refreshUser(kind).catch(() => {})]); }
   return L.presets[kind];
 };
 L.presetsReady = kind => { L.loadPresets(kind); return presetWait[kind]; };

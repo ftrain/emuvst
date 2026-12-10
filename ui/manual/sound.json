@@ -186,10 +186,12 @@
     },
     {
       "name": "THE VOICE",
-      "where": "The third panel of an expanded VOICE card, with VOICE at its top",
-      "text": "Every value of the voice the singers sing with: its tract, its range, its breath and unsteadiness, its vibrato against THE SINGER's, and the character's quirks (a nose, a bounce, a swoop, a cackle, a tail). Choosing a VOICE writes its values here; change any one and the voice is the sound's own, saved with it. The rest of THE SINGER sits on top of these.",
+      "where": "THE SINGER of an expanded VOICE card, turned with VOICE at its top",
+      "text": "Every value of the voice: its tract, range, breath and unsteadiness, its vibrato against THE SINGER's, and its quirks (a nose, a bounce, a swoop, a cackle, a tail). Choosing a VOICE writes its values here; change one and the voice is the sound's own. VOICES loads the factory's or yours; SAVE keeps this one as yours (FILES, PRESETS, VOICES has them too).",
       "cmds": [
         "voice.values",
+        "menu.voicePreset",
+        "voice.keep",
         "voice.own.len",
         "voice.own.lo",
         "voice.own.hi",
@@ -288,9 +290,10 @@
       "title": "Make a voice of your own",
       "steps": [
         "Expand the choir and choose a VOICE to start from.",
-        "Press VOICE at the top of the third panel.",
+        "Press VOICE at the top of THE SINGER.",
         "Change TRACT, AIR, VIB X or any other value. One undo takes each back.",
-        "Save the sound: the voice is kept with it."
+        "Save the sound: the voice is kept with it.",
+        "Or VOICES, SAVE THIS VOICE: it is on the VOICES menu of every singer from then on."
       ]
     }
   ]

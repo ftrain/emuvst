@@ -9,7 +9,7 @@ type RunnableCommand = CommandSpec & { run(ctx: CommandCtx, args: CommandArgs): 
 /** a page of the screen (A.add): its key, its tab's name, icon and tip, the page whose tab it sits under, its drawing */
 interface ScreenPage { key: string; name: string; icon: string; tip: string; parent?: string; draw(r: Rect): void }
 /** where a preset goes (A.presetPicker, A.presetOps) */
-type PresetFor = 'kit' | 'pad' | 'patch' | 'insert' | 'fx' | 'mangles' | 'grooves';
+type PresetFor = 'kit' | 'pad' | 'patch' | 'insert' | 'fx' | 'mangles' | 'grooves' | 'voice';
 /** where you are, for the presets: what for (omitted: the track's sound), the track, a slot, a pad, an operator's MANGLE
  *  tab; all: the mangle sets this track cannot run too, marked */
 interface PresetContext { for?: PresetFor; t?: number; slot?: number; pad?: number; op?: number; all?: boolean }
@@ -22,6 +22,8 @@ interface PickRec {
   modes?: (number | string)[]; tracks?: unknown; mode?: number; mangles?: Mangle[];
   pattern?: { name: string; len: number; notes: Note[] }; drums?: { name: string; len: number; notes: Note[] }; bass?: { name: string; len: number; notes: Note[] };
   feel?: string; bpm?: unknown; swing?: unknown; fits?: boolean; kind?: string;
+  /** a voice's: its values, the VOICE it was made from, a line about it */
+  voice?: VoiceValues; type?: number; about?: string;
   [k: string]: unknown;
 }
 /** a preset the picker offers */

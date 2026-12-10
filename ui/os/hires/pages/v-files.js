@@ -87,7 +87,7 @@ function diskBox(c) {
 /** @param {Rect} c */
 function presets(c) {
   const kind = U.files.kind;
-  KINDS.forEach((k, v) => { const w = (c.w - 12 - 5 * 2) / 6; K.button('fl.kind.' + v, c.x + 6 + v * (w + 2), c.y, w, 20, { cmd: 'presets.kind', args: { v } }); });
+  KINDS.forEach((k, v) => { const w = (c.w - 12 - (KINDS.length - 1) * 2) / KINDS.length; K.button('fl.kind.' + v, c.x + 6 + v * (w + 2), c.y, w, 20, { cmd: 'presets.kind', args: { v } }); });
   const all = allOf(kind), cats = ['ALL'].concat([...new Set(all.map(catOf))]);
   const y = c.y + 28, h = c.h - 34;
   K.list('fl.cats', c.x + 6, y, 150, h, { n: cats.length, rowH: 20, sel: Math.max(0, cats.indexOf(U.files.cat)), cmd: 'presets.cat',
@@ -102,7 +102,7 @@ function presets(c) {
   const ix = lx + lw + 10, iw = c.x + c.w - 6 - ix;
   const r = K.panel(ix, y, iw, h, p ? p.name : 'PRESET', { col: 'g3', icon: 'star' });
   if (!p) { K.label('fl.pick', r.x, r.y + 10, r.w, 'No preset selected', 'g4'); return; }
-  const where = { patches: V.drum() ? 'pad ' + (U.pad + 1) + ' of ' + V.tr().name : 'the sound of ' + V.tr().name, kits: 'the kit of ' + V.tr().name, fx: 'effect slot A', inserts: 'the insert of ' + V.tr().name, mangles: 'the mangles of ' + V.tr().name, grooves: 'the pattern ' + V.pattern().name + ' of ' + V.tr().name }[kind];
+  const where = { patches: V.drum() ? 'pad ' + (U.pad + 1) + ' of ' + V.tr().name : 'the sound of ' + V.tr().name, kits: 'the kit of ' + V.tr().name, fx: 'effect slot A', inserts: 'the insert of ' + V.tr().name, mangles: 'the mangles of ' + V.tr().name, grooves: 'the pattern ' + V.pattern().name + ' of ' + V.tr().name, voices: 'the singer of ' + V.tr().name }[kind];
   K.label('fl.pw', r.x, r.y + 8, r.w, 'Goes into ' + where + '.', 'ink');
   K.label('fl.pcat', r.x, r.y + 24, r.w, 'CATEGORY ' + catOf(p) + (p.src === 'USER' ? ' · YOURS' : ''), 'g4', 'small');
   if (kind === 'fx') ['A', 'B', 'C'].forEach((s, k) => K.button('fl.fx' + k, r.x + k * 70, r.y + 40, 64, 24, { cmd: 'preset.load', args: { for: 'fx', slot: k, name: p.name }, label: 'SLOT ' + s, icon: null, tip: 'Load into effect slot ' + s }));

@@ -162,7 +162,7 @@ A.removeTrack = i => { const name = M.song.tracks[i] && M.song.tracks[i].name; i
 A.moveTrack = (from, to) => { if (Doc.dispatch(E.moveTrack(M.song, from, to), { label: 'MOVE TRACK' })) A.selectTrack(to); };
 // ======================================================================= presets, by where you are (one rule)
 // presetPicker(context) -> {kind, title, items: [{name, cat, src, rec}]}: only what fits. context: {for: 'kit' | 'pad' |
-// 'patch' | 'insert' | 'fx' | 'mangles' | 'grooves', t, slot, pad}; omitted, it is the selected track's sound (a kit
+// 'patch' | 'insert' | 'fx' | 'mangles' | 'grooves' | 'voice', t, slot, pad}; omitted, it is the selected track's sound (a kit
 // on a drum track, the pad's sound with a pad chosen, the patch otherwise). Load with the command preset.load.
 // the ops that load a preset: what (a presetPicker item's rec), into where (the same context)
 A.presetOps = (cx, rec) => {
@@ -180,6 +180,14 @@ A.presetOps = (cx, rec) => {
   else if (want === 'mangles') { // onto the pattern, or an operator's MANGLE tab (cx.op: as many as it holds)
     if (cx.op != null && A.soundPath) ops.push(O.set(A.soundPath(window.S88C.ctx()).concat('ops', cx.op, 'mangles'), A.clone(rec.mangles || []).slice(0, M.MAX_OP_MANGLES || 2)));
     else ops.push(O.set(P.concat('patterns', tr.cur || 0, 'mangles'), A.clone(rec.mangles || []))); }
+  else if (want === 'voice') { // the singer's voice: its values, and the type it was made from (the VOICE menu says it)
+    const sp = A.soundPath ? A.soundPath(window.S88C.ctx()) : P.concat('patch'), pt = /** @type {Patch | undefined} */ (O.get(s, sp)), k = cx.op != null ? cx.op : pt ? pt.ops.findIndex(o => o.type === 'VOICE') : -1;
+    if (pt && k >= 0 && pt.ops[k] && pt.ops[k].type === 'VOICE' && rec.voice) {
+      const o = pt.ops[k], at = sp.concat('ops', k);
+      ops.push(O.set(at.concat('voice'), A.clone(rec.voice)));
+      if (typeof rec.type === 'number' && rec.type !== o.voiceType) ops.push(O.set(at.concat('voiceType'), rec.type));
+      if (o.len) ops.push(O.set(at.concat('len'), 0));
+    } }
   else if (want === 'grooves') {
     const p = tr.cur || 0; ops.push(...E.replacePattern(s, t, p, A.clone(/** @type {NonNullable<PickRec['pattern']>} */ (rec.pattern))));
     // a groove that has its tempo and feel (the factory's): the song takes them with it, its swing and what it swings
@@ -223,9 +231,10 @@ A.presetPicker = (cx = {}) => {
   else if (want === 'mangles') { // (a set fits when this track can run every mangle in it; cx.all: the ones that do not too, marked)
     kind = 'mangles'; const can = new Set(D.manglesFor(cx.op != null ? 0 : tr.mode).map(d => d.type)), fits = (/** @type {PickRec} */ p) => /** @type {Mangle[]} */ (p.mangles).every(m => can.has(m.type));
     list = rom('mangles').concat(users('mangles').map(shape)).filter(p => Array.isArray(p.mangles) && (cx.all || fits(p))).map(p => Object.assign({}, p, { fits: fits(p), kind: typeof p.tracks === 'string' ? p.tracks : Array.isArray(p.modes) && p.modes.length === 1 ? ({ 0: 'POLY', 1: 'MONO', 3: 'DRUMS' })[p.modes[0]] || String(p.modes[0]) : 'ALL' })); }
+  else if (want === 'voice') { kind = 'voices'; list = rom('voices').concat(users('voices')).filter(p => p.voice); }
   else if (want === 'grooves') { kind = 'grooves'; list = rom('grooves').concat(users('grooves').map(shape)).filter(p => p.pattern && Array.isArray(p.pattern.notes) && (p.mode == null || (p.mode === 3) === drum)); }
   else list = [];
-  const TITLE = { kit: 'KITS', pad: 'DRUM SOUNDS', patch: 'SOUNDS', insert: 'INSERTS', fx: 'EFFECTS', mangles: 'MANGLE CHAINS', grooves: 'GROOVES' };
+  const TITLE = { kit: 'KITS', pad: 'DRUM SOUNDS', patch: 'SOUNDS', insert: 'INSERTS', fx: 'EFFECTS', mangles: 'MANGLE CHAINS', grooves: 'GROOVES', voice: 'VOICES' };
   return { kind, for: want, title: TITLE[want] || '', t, items: list.map(p => ({ name: p.name, cat: p.cat || (p.mode != null ? D.MODE_NAME(p.mode) : 'OTHER'), src: p.src, rec: p, fits: p.fits !== false, kind: p.kind })) };
 };
 // what the page's drawing reads

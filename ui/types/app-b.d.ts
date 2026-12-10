@@ -136,6 +136,8 @@ interface S88AppApi {
   voiceWideOp(pt: Patch): number; // (voice.js)
   voiceOf(o: Partial<Operator> | null | undefined): VoiceValues; // (voice.js: its own voice, or its type's)
   VOICE_FIELDS: string[]; // (voice.js: THE VOICE's values, in order)
+  hasVoice(c: CommandCtx): boolean; // (voice.js: the sound has a VOICE operator)
+  voiceItems(): MenuItem[]; // (voice.js: the VOICES menu)
   /** a song saved since the disk box last asked */
   filesDirty: boolean; // (files.js)
   filesParts: FilesParts; // (files.js)

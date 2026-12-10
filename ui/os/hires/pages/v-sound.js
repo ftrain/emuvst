@@ -306,7 +306,7 @@ function back(op, k, x, y, w, heard, tc) {
   // RATIO, or HZ when FIXED, the switch beside it (both ways: FIXED lit is HZ, off is RATIO), then FINE
   const ratio = () => {
     const c0 = g(row, 0), tw = 34, cell = Object.assign({}, c0, { w: c0.w - tw - 2 });
-    if (op.fixed) F('hz', cell, 'hz', { label: 'HZ' });
+    if (op.fixed) F('hz', cell, 'hz', { label: cell.w >= 90 ? 'HZ' : undefined }); // (narrow, the number alone: FIXED lit beside it says hertz)
     else Pk('ratio', cell, 'ratio', { label: undefined, opts: D.RATIOS.map(v => 'x' + v), cols: 2 });
     K.button('op' + k + '.fixed', c0.x + c0.w - tw, c0.y, tw, 18, { cmd: 'op.value', args: { k, key: 'fixed', value: op.fixed ? 0 : 1 }, label: 'FIXED', font: 'small', on: !!op.fixed, col: 'select',
       tip: op.fixed ? 'Back to a ratio of the note' : 'A fixed pitch in hertz' });

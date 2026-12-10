@@ -560,6 +560,40 @@ module.exports = (H, assert) => {
       assert.deepStrictEqual(S.validate(M.song), [], 'and the song is valid');
     } finally { U.voiceValues = 0; V.setSong(start); U.voiceWide = -1; H.frames(2); }
   };
+  T['voice: a voice is a preset: the factory\'s on the shelf with a line each, yours saved and loaded back, one undo'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); H.page('sound'); U.voiceWide = -1;
+    const start = json(M.song), L = window.S88L;
+    try {
+      C.exec('op.kind', { k: 3, type: 'VOICE' }); C.exec('voice.wide', { k: 3 }); H.frames(2);
+      const op = () => M.song.tracks[t].patch.ops[3];
+      // the factory's: the twenty, each with its about line (the tooltip) and its own values
+      await L.presetsReady('voices'); await L.refreshUser('voices');
+      const pk = V.presetPicker({ for: 'voice' }), rom = pk.items.filter(i => i.src !== 'USER');
+      assert.deepStrictEqual(rom.map(i => i.name), D.VOICE_TYPES, 'the factory\'s voices on the shelf, in the VOICE menu\'s order');
+      assert(rom.every(i => i.rec.about && i.rec.about.length <= 80), 'each with a line about it');
+      assert.strictEqual(C.tipOf('preset.load', { for: 'voice', name: 'DIVA' }), rom[11].rec.about, 'the line is its tooltip');
+      C.exec('preset.load', { for: 'voice', name: 'DIVA' }); H.frames(1);
+      const diva = Object.assign({}, M.VOICES[11]); delete diva.name;
+      assert.deepStrictEqual([op().voiceType, op().voice], [11, diva], 'DIVA loaded: her type and her values');
+      V.undo(); H.frames(1); assert(op().voiceType !== 11 && !op().voice, 'one undo');
+      // the VOICES menu on THE VOICE: the factory's, then SAVE
+      C.exec('voice.values'); H.frames(2);
+      assert(H.hit('vc.presets'), 'VOICES on THE VOICE');
+      const items = window.S88App.voiceItems();
+      assert(items.some(i => i.cmd === 'voice.keep') && items.filter(i => i.cmd === 'preset.load').length >= 20, 'the menu: the voices and SAVE');
+      // made by hand, saved, loaded onto another singer
+      C.exec('voice.type', { value: 17 }); C.exec('voice.own.bounce', { value: 6 }); C.exec('voice.own.sharp', { value: -20 }); H.frames(1);
+      const mine = JSON.parse(JSON.stringify(op().voice));
+      await C.exec('voice.keep', { value: 'TEST SWEDE' });
+      const it = V.presetPicker({ for: 'voice' }).items.find(i => i.name === 'TEST SWEDE');
+      assert(it && it.src === 'USER' && /LUTEFISK/.test(String(it.rec.about)), 'saved as yours, with a line: made from LUTEFISK');
+      C.exec('voice.type', { value: 0 }); H.frames(1); assert.strictEqual(op().voice.bounce, 0, 'BASS chosen over it');
+      C.exec('preset.load', { for: 'voice', name: 'TEST SWEDE' }); H.frames(1);
+      assert.deepStrictEqual([op().voiceType, op().voice], [17, mine], 'loaded back: its type and its values, value for value');
+      assert.deepStrictEqual(S.validate(M.song), [], 'and the song is valid');
+      await L.api('deletePreset', 'voices', 'TEST SWEDE'); await L.refreshUser('voices');
+    } finally { U.voiceValues = 0; V.setSong(start); U.voiceWide = -1; H.frames(2); }
+  };
   T['voice: COARSE and FINE on the VOICE card and the expanded choir, one undo a drag, kept in range; the characters in SINGER'] = async () => {
     const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); H.page('sound'); U.voiceWide = -1;
     const start = json(M.song), op = () => V.patch().ops[3];

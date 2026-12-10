@@ -20,7 +20,8 @@ LO.PATHS['voice.aimPoint'] = AIM;
 ['voice.leg', 'voice.pathOn', 'voice.pathClear', 'voice.pathLoop'].forEach(id => { LO.PATHS[id] = PATH; });
 LO.EXCLUDE = LO.EXCLUDE || {};
 LO.EXCLUDE['voice.wide'] = 'LO-RES shows an operator a page at a time: a VOICE operator is always whole there';
-LO.EXCLUDE['voice.values'] = "HI-RES's third panel turned to THE VOICE: LO-RES's own is with LO-RES, at the roadmap's end";
+LO.EXCLUDE['menu.voicePreset'] = LO.EXCLUDE['voice.keep'] = "THE VOICE's VOICES menu: LO-RES's own is with LO-RES, at the roadmap's end (FILES, PRESETS, VOICES has them)";
+LO.EXCLUDE['voice.values'] = "HI-RES's THE SINGER turned to THE VOICE: LO-RES's own is with LO-RES, at the roadmap's end";
 for (const k of ['len', 'lo', 'hi', 'keep', 'breath', 'jitter', 'shimmer', 'vibDepth', 'vibRate', 'wobble', 'gain', 'sharp', 'nasal', 'round', 'bounce', 'swoop', 'apart', 'cackle', 'speed', 'tail', 'fewest', 'buzz', 'unvoiced'])
   LO.EXCLUDE['voice.own.' + k] = "THE VOICE's values: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)";
 LO.EXCLUDE['voice.throat'] = "HI-RES's third panel turned between the vowel square and the throat: LO-RES has THROAT as a view of its own";

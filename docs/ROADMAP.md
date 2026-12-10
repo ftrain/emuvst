@@ -931,7 +931,11 @@ fields sit on top of them and don't move when the voice changes, apart from LENG
    first, one undo). The engine's table is the screen's ("voices"; ui/model.js M.VOICES held to it by
    s88voicedesign). Tests: each of the 20 factory voices written out sings bit for bit as the type alone; a TENOR made
    by hand sings otherwise and the same twice; on the screen, a voice made by hand saved with the song and loaded back
-   value for value. Not yet: a voice as a preset of its own (saved, shelved, shared, with an about line).*
+   value for value. And the shelf (2026-12-09): a voice is a preset of its own ("voices"): the factory's twenty, each
+   with a line about it (its tooltip), and yours, kept with SAVE THIS VOICE (its type and values, "made from" its
+   type). The VOICES menu on THE VOICE loads either (its type and its values, one undo); FILES, PRESETS has a VOICES
+   shelf too. Shared as a sound is: in the song, and in the user's presets folder. Test: DIVA loaded and undone; a
+   LUTEFISK made by hand, saved, BASS chosen over it, loaded back value for value.*
 2. **New voices** (Paul's): SCREAMER, YELLER, SCATTER (scat: fast nonsense syllables, a swoop into each note),
    CROONER (low, close, slow vibrato, a scoop), HOT LADY, ENCHANTRESS, PERSIAN CAT (a sexy jazz singer in Tehran: a
    smoky alto, tahrir's quick yodelled ornaments, the dastgah's modes). Others to try: BELTER (Broadway, chest voice

@@ -9,6 +9,7 @@ const C = window.S88C;
 const O = window.S88Ops;
 const clamp = Host.clamp;
 const A = window.S88App;
+const L = window.S88L;
 const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
 const PP = (/** @type {CommandCtx} */ c) => c.drum ? ['tracks', c.t, 'kit', Math.min(U.pad, (c.tr.kit || []).length - 1)] : ['tracks', c.t, 'patch'];
 const pt = (/** @type {CommandCtx} */ c) => /** @type {Patch | undefined} */ (O.get(c.s, PP(c)));
@@ -112,6 +113,19 @@ const VFIELDS = [
   ['unvoiced', 'WHISPER', 'ON: breath without voicing (the WHISPER\'s)', 1, onOff],
 ];
 A.VOICE_FIELDS = VFIELDS.map(f => /** @type {string} */ (f[0]));
+// the factory voices on the shelf (FILES, PRESETS, VOICES; the VOICES menu), a line about each: the engine's own values
+const ABOUT = ['Low and dark, the bottom of the choir', 'The plain man\'s voice, the one the others are measured from',
+  'Low woman\'s voice, warm', 'High woman\'s voice, clear', 'A steady buzz, no vibrato, no drift', 'Breath and no voice',
+  'Small and high, a short throat, a little quieter', 'Shaky and breathy, the vibrato wide and wandering',
+  'Shaky and breathy, higher, the vibrato wandering', 'Huge and slow, a 26 cm throat, far below the bass', 'Tiny and high, above the soprano',
+  'A wide vibrato and the highest range', 'Low and still, a chant without vibrato', 'Three at least, breathy, drifting apart, the vowel held on',
+  'Mostly breath, low and slow, no vibrato', 'Four at least, tiny, nasal, fast and cackling', 'Fast, 30 cents sharp, no breath',
+  'A sing-song bounce and rounded vowels', 'A diva\'s vibrato and a big swoop, through a snout', 'A nasal frog tenor'];
+L.builtin.voices = M.VOICES.map((v, i) => { const voice = /** @type {VoiceValues} */ (Object.assign({}, v)); delete voice.name; return { name: v.name || D.VOICE_TYPES[i], cat: 'FACTORY', type: i, about: ABOUT[i] || '', voice }; });
+A.hasVoice = c => hasV(c);
+// the VOICES menu: the factory's and yours, then SAVE (the loaded one ticked by name)
+A.voiceItems = () => { const pk = A.presetPicker({ for: 'voice' }), mine = pk.items.filter(i => i.src === 'USER'), it = (/** @type {PresetItem} */ i) => /** @type {MenuItem} */ ({ cmd: 'preset.load', args: { for: 'voice', name: i.name } });
+  return /** @type {MenuItem[]} */ ([]).concat(mine.length ? [{ sep: true, label: 'YOURS' }] : [], mine.map(it), [{ sep: true, label: 'THE FACTORY\'S' }], pk.items.filter(i => i.src !== 'USER').map(it), [{ sep: true }, { cmd: 'voice.keep' }]); };
 const voicePath = (/** @type {CommandCtx} */ c) => opPath(c).concat('voice');
 /** @param {typeof VFIELDS[number]} f @returns {CommandSpec} */
 const ownDef = ([key, label, tip, step, fmt]) => ({ id: 'voice.own.' + key, args: { value: 'num' }, label, short: label, noIcon: 'a number', requires: ['voice.op'], needs: needsV, tip,
@@ -145,6 +159,11 @@ C.defs('sound', [
     gen: (c, r) => ({ x: rnd(r, 128), y: rnd(r, 128) }),
     run: (c, a) => { const o = voi(c), P = opPath(c), x = Math.round(a.x), y = Math.round(a.y); const ops = []; if (o.pos !== x) ops.push(O.set(P.concat('pos'), x)); if ((o.posY || 0) !== y) ops.push(O.set(P.concat('posY'), y)); if (!o.vsq) ops.push(O.set(P.concat('vsq'), 100)); return ops; } },
   ...VFIELDS.map(ownDef),
+  { id: 'menu.voicePreset', args: { open: 'fn?' }, label: 'VOICES', short: 'VOICES', icon: 'star', requires: ['voice.op'], needs: needsV, tip: 'Load a voice: the factory\'s or one you saved', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'voice.keep', args: {}, label: 'SAVE THIS VOICE…', short: 'SAVE', icon: 'save', requires: ['voice.op'], needs: needsV, tip: 'Keep this voice\'s values as a voice preset of your own',
+    prompt: { title: 'SAVE A VOICE', text: 'A name for this voice:', value: c => (D.VOICE_TYPES[voi(c).voiceType | 0] || 'VOICE') + ' ' + 'MINE', max: 14 }, gen: (c, r) => ({ value: 'MINE ' + rnd(r, 99) }),
+    run: (c, a) => { const o = voi(c), from = D.VOICE_TYPES[o.voiceType != null ? o.voiceType : 1] || 'TENOR';
+      return L.saveUser('voices', a.value, { name: a.value, cat: 'USER', type: o.voiceType != null ? o.voiceType : 1, about: 'Your voice, made from ' + from, voice: A.clone(voiceOf(o)) }).then(() => { Host.say('Saved the voice ' + a.value); return null; }); } },
   { id: 'voice.values', args: {}, label: 'THE VOICE', noIcon: 'its name', on: () => !!U.voiceValues, requires: ['voice.op'], needs: needsV, tip: 'The voice\'s own values, or THE SINGER', gen: () => ({}),
     run: () => { U.voiceValues = U.voiceValues ? 0 : 1; } },
   { id: 'voice.throat', args: {}, label: 'THE THROAT', noIcon: 'its name', on: () => !!U.voiceThroat, requires: ['voice.op'], needs: needsV, tip: 'The throat as it sings, or the vowel square', gen: () => ({}),

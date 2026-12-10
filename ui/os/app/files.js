@@ -20,9 +20,9 @@ const tabAt = (/** @type {number} */ v) => /** @type {FilesTab} */ (TABS[v]);
 const tabOf = () => U.files.tab === 2 || U.files.tab === 3 ? U.files.tab : 1;
 // the kinds of preset: [key, name, icon]
 /** @type {[string, string, string][]} */
-const KINDS = [['patches', 'SOUNDS', 'pSound'], ['kits', 'KITS', 'mDRUMS'], ['fx', 'EFFECTS', 'pMix'], ['inserts', 'INSERTS', 'link'], ['mangles', 'MANGLES', 'pMangle'], ['grooves', 'GROOVES', 'pPattern']];
+const KINDS = [['patches', 'SOUNDS', 'pSound'], ['kits', 'KITS', 'mDRUMS'], ['fx', 'EFFECTS', 'pMix'], ['inserts', 'INSERTS', 'link'], ['mangles', 'MANGLES', 'pMangle'], ['grooves', 'GROOVES', 'pPattern'], ['voices', 'VOICES', 'oVOICE']];
 /** @type {Record<string, string | null>} */
-const FOR = { patches: null, kits: 'kit', fx: 'fx', inserts: 'insert', mangles: 'mangles', grooves: 'grooves' };
+const FOR = { patches: null, kits: 'kit', fx: 'fx', inserts: 'insert', mangles: 'mangles', grooves: 'grooves', voices: 'voice' };
 /** @type {Map<string, HTMLImageElement>} */
 const images = new Map();
 const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);

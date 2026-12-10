@@ -127,6 +127,7 @@ V.voicePanel = (op, k, x, y, w, h) => {
   const own = !!U.voiceValues; // THE VOICE: the voice's own values in THE SINGER's place
   const srr = K.panel(x2, sy, w2, sh, own ? 'THE VOICE' : 'THE SINGER', { col: 'g3', icon: 'pVoice' });
   K.button('vc.values', x2 + w2 - 64, sy + 2, 60, 16, { cmd: 'voice.values', label: own ? 'SINGER' : 'VOICE', font: 'small', icon: null });
+  if (own) K.menuButton('vc.presets', x2 + w2 - 134, sy + 2, 66, 16, { cmd: 'menu.voicePreset', label: 'VOICES', font: 'small', icon: 'star', menuW: 220, items: () => window.S88App.voiceItems() });
   const rows = Math.max(1, Math.floor((srr.h - 2) / 22));
   const sg = K.grid(srr.x, srr.y + 2, srr.w, 22 * rows, 3, rows, 6);
   if (own) // every value of the voice it sings with (its own once one is changed; choosing a VOICE writes them)
