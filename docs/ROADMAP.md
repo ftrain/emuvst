@@ -965,8 +965,8 @@ Paul: "Maybe smart mix needs to go back how it was. I think I preferred that." "
   a pad crossing the lead's notes dipped where the lead carries, the build-up where three parts crowd 125-500 Hz); the
   compressor from the velocities' spread. Gone: the model of each sound, the meter, the excerpt, SmartMixFit.h,
   SmartMixPresets.h, SmartEqFit.h, s88smartcal and its corpus, the samples' measured loudness and spectrum (about 3,000
-  lines). Every demo song: its parts at their places after one run, a second run moving nothing, under 20 ms. Not
-  heard yet: the BAND songs mixed by it.*
+  lines). Every demo song: its parts at their places after one run, a second run moving nothing, under 20 ms. Heard
+  on the four BAND songs, before and after (Paul: "Smart mix sounds great"): the rules' numbers stay as they are.*
 
 ## Voices you design, the cube singer, and DESIGN (Paul, 2026-12-09)
 
