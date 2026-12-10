@@ -67,6 +67,13 @@ struct Calib {
 uint32_t soundPrint(const Patch& P);
 // a factory sound's measured loudness against the model's (dB, at a note: between C1 and C5), 0 for any other sound
 double presetTrimDb(const Patch& P, int note);
+// the leveller's dead band (SMART MIX and tools/level_presets.cpp): a track within 1.5 LU of its place is left; past
+// 2 it is brought to 1.0 of it; between, the move ramps up from nothing (so a hair past the edge moves a hair, and a
+// second run, its estimate a hair different, moves nothing to speak of). off: LU above its place; the move, LU up
+inline double deadBandMove(double off) {
+    const double a = off < 0 ? -off : off, m = a <= 1.5 ? 0.0 : a < 2.0 ? (a - 1.5) * 2 : a - 1.0;
+    return off < 0 ? -m : m;
+}
 // (a tool's: trims of its own in place of SmartMixPresets.h's, as it fits them; none: back to those)
 struct PresetTrim { std::string name; uint32_t print = 0; float db[4] = {}; };
 void usePresetTrims(const std::vector<PresetTrim>* trims);

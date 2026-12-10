@@ -170,7 +170,9 @@ double opClass(const Patch& P, int k, int note, int vel, const Bank& bank, const
     case OP_TABLE: return c.table;
     case OP_PD: return c.pd;
     case OP_PLUCK: return c.pluck;
-    case OP_VOICE: return c.voice;
+    case OP_VOICE: { // EFFORT (the velocity moves it): the singer's level, 4 dB a 50 above or below 50 (Speech.cpp levelK)
+        const double eff = std::clamp(double(o.effort) + (vel - 100) * 0.5, 0.0, 100.0);
+        return c.voice + (eff - 50) / 50 * 4; }
     case OP_SAMPLE: {
         int rr = 0;
         const int z = bank.pick(o.sample, note, vel, 0, rr, 0);
@@ -185,7 +187,19 @@ double opClass(const Patch& P, int k, int note, int vel, const Bank& bank, const
 // a voice of a patch at a note and velocity: its carriers' weights, and how each one's power runs in time
 struct Voice {
     static constexpr int NM = 5; // the mod envelope's levels the filter is worked out at: 0, 1/4 .. 1
-    struct Car { double w[NM] = {}; Env e; double pluckK = 0; double sampleSecs = 1e9; };
+    struct Car {
+        double w[NM] = {}; Env e; double pluckK = 0; double sampleSecs = 1e9;
+        // a sample's own dying away (Sample::decay), read at its speed (played above its root it goes by faster)
+        const std::vector<float>* decay = nullptr; double speed = 1; bool loops = false;
+        double own(double t) const {
+            if (!decay || decay->empty()) return 1;
+            const double x = t * speed / Sample::DECAY_DT;
+            const size_t n = decay->size();
+            if (x >= double(n - 1)) return loops ? double(decay->back()) : x >= double(n) ? 0.0 : double(decay->back());
+            const size_t i = size_t(x); const double f = x - double(i);
+            return double((*decay)[i]) + (double((*decay)[i + 1]) - double((*decay)[i])) * f;
+        }
+    };
     std::vector<Car> cars;
     Env menv;
     double tone = 1; // the share of its power an insert's tone low-pass passes (the carriers' at their peak, weighted)
@@ -203,7 +217,7 @@ struct Voice {
             if (t >= c.sampleSecs) continue;
             double a = t < held ? envHeld(c.e, t * 1000) : envHeld(c.e, held * 1000) * s88m::exp(-4.6 * (t - held) * 1000 / std::max(1.f, c.e.r));
             if (c.pluckK > 0) a *= s88m::exp(-c.pluckK * t);
-            p += (c.w[i] + (c.w[i + 1] - c.w[i]) * f) * a * a;
+            p += (c.w[i] + (c.w[i + 1] - c.w[i]) * f) * a * a * c.own(t);
         }
         return p * fromDb10(gainDb);
     }
@@ -265,9 +279,10 @@ Voice voiceOf(const Patch& P, int note, int vel, const Bank& bank, const Calib& 
             if (z >= 0 && z < int(bank.samples.size())) {
                 const Sample& sm = bank.samples[size_t(z)];
                 const double hz = 440 * s88m::pow(2.0, (note - 69) / 12.0), root = 440 * s88m::pow(2.0, (sm.root - 69) / 12.0);
-                if (sm.loop < 0 && sm.rate > 0) {
-                    car.sampleSecs = double(sm.length()) / sm.rate * root / hz;
-                    // its figure is its loudest 400 ms: a shorter one's silence is in it; its power while it plays
+                if (sm.loop < 0 && sm.rate > 0) car.sampleSecs = double(sm.length()) / sm.rate * root / hz;
+                // its own dying away, against its loudest 400 ms (a shorter one's silence in that figure: its frames above 1)
+                if (!sm.decay.empty()) { car.decay = &sm.decay; car.speed = hz / root; car.loops = sm.loop >= 0; }
+                else if (sm.loop < 0 && sm.rate > 0) {
                     const double nat = double(sm.length()) / sm.rate;
                     if (nat > 0.005 && nat < 0.4) for (double& w : car.w) w *= 0.4 / nat;
                 }
@@ -1409,7 +1424,7 @@ Json mixLevels(const Song& s, const Json& doc, const Bank& bank, const Json& opt
         std::string why = tr.mute ? "muted" : !x.sounds ? "silent" : "within";
         if (x.sounds && levels) {
             const double off = x.activeDb - (A + offsetOf(t));
-            if (std::fabs(off) > 1.5) { delta = -(off - (off > 0 ? 1.0 : -1.0)); why = off > 0 ? "down" : "up"; } // to the dead band's edge
+            if (std::fabs(off) > 1.5) { delta = -deadBandMove(off); why = off > 0 ? "down" : "up"; } // toward the dead band (Mix.h deadBandMove)
             // peaky: headroom at the strip
             if (x.peakDb + delta > headroom) { delta = headroom - x.peakDb; why = "headroom"; }
         }

@@ -103,6 +103,18 @@ void Bank::index() {
             if (!loops && i + 1 >= d.size()) break;
         }
         sm.loudDb = float(10 * s88m::log10(std::max(best / double(w), 1e-12)));
+        { // how it dies away: each 50 ms frame's mean square against the loudest 400 ms's (to 8 s, or its end)
+            const size_t fw = std::max<size_t>(1, size_t(sr * Sample::DECAY_DT)), have = loops ? total : std::min(total, d.size());
+            const double ref = std::max(best / double(w), 1e-12);
+            sm.decay.clear();
+            for (size_t f = 0; f * fw < have && sm.decay.size() < 160; ++f) {
+                if (loops && (f + 1) * fw > have) break; // (a looped one's last frame holds: a whole one, never a part)
+                double q = 0; size_t n = 0;
+                for (size_t i = f * fw; i < std::min(have, (f + 1) * fw); ++i) { q += e[i]; ++n; }
+                sm.decay.push_back(float(q / double(fw) / ref)); // (a last part-frame counted over a whole one: its silence in it)
+                (void)n;
+            }
+        }
         { // its RMS frequency: sqrt(E[x'^2] / E[x^2]) / 2 pi (a sine's own frequency; a noise's spread)
             double e0 = 0, e1 = 0;
             for (size_t i = 1; i < d.size(); ++i) { const double dx = double(d[i]) - d[i - 1]; e0 += double(d[i]) * d[i]; e1 += dx * dx; }

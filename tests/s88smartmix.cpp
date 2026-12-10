@@ -229,7 +229,7 @@ int main(int argc, char** argv) {
                 for (int t = 0; t < nt; ++t) {
                     if (meas[size_t(t)] < -60 || !est.tracks[size_t(t)].sounds) continue;
                     const double d = meas[size_t(t)] - (A + off(est.tracks[size_t(t)].role));
-                    const double mv = std::fabs(d) > 1.5 ? -(d - (d > 0 ? 1.0 : -1.0)) : 0.0;
+                    const double mv = -smart::deadBandMove(d);
                     const double sm = r["report"]["tracks"][size_t(t)]["moved"].num(0);
                     ++agreeN; agree += std::fabs(sm - mv) <= 1.5; agree25 += std::fabs(sm - mv) <= 2.5;
                 }

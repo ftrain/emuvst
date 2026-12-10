@@ -17,6 +17,7 @@
 //                                           then run make_songs.js. Run it again after: the trims add up.
 #include "../src/stellate88/MixConst.h"
 #include "../src/stellate88/Studio.h"
+#include "../src/stellate88/SmartMix.h"
 #include "../tests/Loudness.h"
 #include <cstdio>
 #include <cstring>
@@ -232,7 +233,7 @@ int main(int argc, char** argv) {
                 // inside 1.5 LU: left as the composer had it; outside: brought to the edge (6 dB at most at a time; level <= 100)
                 if (std::fabs(off) <= 1.5) continue;
                 worst = std::max(worst, std::fabs(off));
-                double delta = -(off - (off > 0 ? 1.0 : -1.0));
+                double delta = -smart::deadBandMove(off);
                 delta = std::clamp(delta, -6.0, 6.0);
                 const double lv = tj["level"].num(80);
                 delta = std::min(delta, 20 * std::log10(100 / std::max(1.0, lv)));

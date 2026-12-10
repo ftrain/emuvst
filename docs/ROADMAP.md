@@ -908,6 +908,16 @@ Paul: "Maybe smart mix needs to go back how it was. I think I preferred that." "
   CANTOR land 0.3), the GRAND PIANO's chords 1.5 to 2 and BOSSA's FLUTE 2.1 (the model under on them). Across all
   fifteen demo songs the model alone: 55 of 76 within 1.5 (CHANNEL 88's HITS, ANNOUNCER and WEATHER, FIFTY HERTZ's
   BASS and TRANCE GATE's RISER are the far ones, next to reckon better).*
+- *Made (2026-12-10), the leftovers. The calibration corpus (284 songs, 1,174 tracks) showed no bias by kind (SAMPLE
+  +0.2, the compressed VOX LEAD 0.0): the misses were particular. Two things the model did not know, now reckoned, and
+  the constants and every factory trim refitted once (s88smartcal --write): **a sample dies away by itself** (each
+  sample's K-weighted power in 50 ms frames, Sample::decay, read at its speed): the GRAND PIANO's spread over 47 songs
+  from 2.1 to 1.7 SD; and **EFFORT** (the singer's own 4 dB a 50, the velocity moving it, as Speech.cpp's levelK): the
+  rock, punk and metal singers were 1.4 to 2.3 under; ACID HOUSE's SINGER from 2.5 to 1.7. Across the corpus 93% within
+  2 LU (rms 1.20, was 1.27; the half not fitted on 92%, was 91%). The dead band's move is continuous now (Mix: none to
+  1.5, a ramp to 2, then to 1.0 of its place as before; SmartMix.h deadBandMove, the leveller's too), so a second run
+  never moves a track a hair past the edge by half a dB. The band's four songs: 12 of 16 within 1.5, 15 within 2, the
+  worst BOSSA's FLUTE 2.1 (long held notes reckoned under; the flute across the corpus +0.1).*
 
 ## Voices you design, the cube singer, and DESIGN (Paul, 2026-12-09)
 
