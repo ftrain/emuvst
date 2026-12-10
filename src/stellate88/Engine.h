@@ -238,6 +238,10 @@ public:
     void remixStop(bool now) { if (now) remixer.stop(); else remixer.release(); }
     void clearLive();
     std::vector<NoteLogEntry>* noteLog = nullptr; // tests: reserve() it first; the engine stops at capacity
+    // tests that read only the notes: the sequencer runs and every note is triggered (and logged), but no voice is
+    // rendered and nothing mixed; the output is silence. Voices never end, so the pool steals as it fills: a test of
+    // the pool, or of the sound, leaves it off
+    bool notesOnly = false;
     void setSimd(bool on) { simdOn = on; } // the SIMD voice engine on (default) or the scalar reference
     void setMode(int m) { mode = m; }
     void setRec(bool r) { rec = r; }

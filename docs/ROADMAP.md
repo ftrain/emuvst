@@ -136,8 +136,12 @@ Measured 2026-12-07: a merge's check took 12 to 14 minutes. The native build of 
   Then the next four the same way (2026-12-10, Paul: "Go"): s88budget 85 s (every demo song played through) to 25 s,
   s88golden 48 s to 10 s (by a hash of each name, so each part still finds a golden gone), s88sound 39 s and s88mix 38 s
   to about 15 s. No test now runs past 40 s, but the whole of ctest stays at 100 s on this Mac: its 134 tests are 1,670
-  s of work over 18 jobs, so the cores are the limit. Faster now means less work: the tests that render whole songs to
-  read their notes (s88arrange's following, s88budget's pool) could read them without the audio.
+  s of work over 18 jobs, so the cores are the limit. Faster now means less work.
+  Less work, begun (Paul: "Skip audio"): `Engine::notesOnly`, for tests that read only the notes: the sequencer runs and
+  every note is triggered and logged, no voice is rendered and nothing mixed. s88arrange plays its note checks under it,
+  47 s to 5 s whole (its split taken back out), and checks that 8 bars of four demo songs (singers, a 303 line, the band,
+  layers) trigger the same notes at the same places either way. s88budget's pool cannot use it: a voice ends when its
+  envelope does, so the pool needs the voices rendered.
 
 ## 5. Dead code and legacy thinking
 

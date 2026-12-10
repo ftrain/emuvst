@@ -180,7 +180,7 @@ double Engine::keyPitch(int t, double n) const {
 }
 
 void Engine::renderSpan(int i0, int i1) {
-    if (i1 <= i0) return;
+    if (i1 <= i0 || notesOnly) return;
     for (int t = 0; t < cur->song.nTracks; ++t) {
         const double tq = profNowMs(); // (MEMORY's CPU: each track's voices)
         if (cur->song.tracks[size_t(t)].mode == MODE_AUDIO) renderClips(t, i0, i1);
@@ -711,7 +711,12 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     else free16 += n / sps;
     expectedPos = p1;
 
-    mix(mainL, mainR, trackOuts, n);
+    if (!notesOnly) mix(mainL, mainR, trackOuts, n);
+    else {
+        std::fill_n(mainL, n, 0.f);
+        std::fill_n(mainR, n, 0.f);
+        if (trackOuts != nullptr) for (int ch = 0; ch < 2 * numTracks; ++ch) if (trackOuts[ch] != nullptr) std::fill_n(trackOuts[ch], n, 0.f);
+    }
 
     // capture: the tape, and a resample of the master or one track
     if (!tape.empty()) {

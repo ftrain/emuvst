@@ -207,10 +207,7 @@ target_compile_definitions(s88mixcheck PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/u
 add_executable(s88arrange tests/s88arrange.cpp)
 target_link_libraries(s88arrange PRIVATE s88_engine)
 target_compile_definitions(s88arrange PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
-add_test(NAME s88arrange COMMAND s88arrange rest WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
-foreach(k RANGE 7) # (following the chords, each song played twice, in eight parts side by side: 34 of its 47 s)
-  add_test(NAME s88arrange_follow_${k} COMMAND s88arrange follow ${k} 8 WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
-endforeach()
+add_test(NAME s88arrange COMMAND s88arrange WORKING_DIRECTORY ${CMAKE_BINARY_DIR}) # (its note checks play notes only: 47 s to 5)
 
 # The sung voice: as loud as a saw, legato phrases without holes or clicks, the vowel on the beat
 add_executable(s88voice tests/s88voice.cpp)
