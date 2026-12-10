@@ -19,12 +19,16 @@ void fft(std::vector<cd>& a, bool inverse) { // iterative radix 2, in place; inv
         j ^= bit;
         if (i < j) std::swap(a[i], a[j]);
     }
+    // each stage's turns are worked out once (not once for every block of the stage: a sine and a cosine a butterfly,
+    // fourteen times over at 16384 points), and by the machine's own maths, as every table is (std::polar took the
+    // platform's sine and cosine, the one place a table's last bit was the C library's to choose)
+    std::vector<cd> w(n / 2);
     for (size_t len = 2; len <= n; len <<= 1) {
         const double ang = 2 * PI_ / double(len) * (inverse ? 1 : -1);
+        for (size_t k = 0; k < len / 2; ++k) w[k] = cd(s88m::cos(ang * double(k)), s88m::sin(ang * double(k)));
         for (size_t i = 0; i < n; i += len)
             for (size_t k = 0; k < len / 2; ++k) {
-                const cd w = std::polar(1.0, ang * double(k));
-                const cd u = a[i + k], v = a[i + k + len / 2] * w;
+                const cd u = a[i + k], v = a[i + k + len / 2] * w[k];
                 a[i + k] = u + v;
                 a[i + k + len / 2] = u - v;
             }
@@ -115,7 +119,7 @@ LfTables::LfTables() {
         const double g = 1 / std::sqrt(2 * p);
         gain[r] = float(g);
         hmag[r][0] = 0;
-        for (int h = 1; h <= MAXH; ++h) hmag[r][h] = float(2 * std::abs(X[size_t(h)]) / M * g);
+        for (int h = 1; h <= MAXH; ++h) hmag[r][h] = float(2 * s88m::hypot(X[size_t(h)].real(), X[size_t(h)].imag()) / M * g);
         for (int m = 0; m < MIPS; ++m) {
             const int L = len[m];
             std::vector<cd> Y(size_t(L), cd(0, 0));

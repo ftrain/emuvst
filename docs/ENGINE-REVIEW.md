@@ -575,3 +575,161 @@ listener would notice (not every hash).
   extent, Ternström's scatter figures and Klatt's flutter frequencies should be checked against the papers before
   they become defaults.
 - Why the tracker read CHOIR 1 a fourth flat: three candidate mechanisms, none reproduced here.
+
+---
+
+## 10. The chips' maths, a second pass (2026-12-10)
+
+Asked for as "review the chips code for math we could do to make things better". Read: the voice (Synth.cpp's
+control and sample loops, VoiceDsp.h, VoiceSimd.cpp, Filter.h, Antialias.h, Simd.h), the DSP-88 (Fx.cpp, Fx.h,
+Reverb.cpp, FxPack.cpp, Doomed.cpp, Insert.cpp), the tables' builders (Tables.cpp, OscLib.cpp, Glottis.cpp, Audio.cpp)
+and the maths layer (Maths.h, third_party/musl-math). Branch `stellate88` at e5e18a2.
+
+**How it was measured.** Not the M1 of sections 0 to 9: an x86-64 Linux machine (4 cores, clang 18, libstdc++), the
+Release build with `-DS88_PLUGINS=OFF`, 48 kHz. `build/s88voicebench 4 <songs>` for the times (the best of two runs;
+a shared machine, so differences under 3% are noise), `valgrind --tool=callgrind` on the same program for where the
+instructions go, `valgrind` and glibc's malloc for memory, `build/s88golden` and `tests/wasm_vs_native.mjs` for the
+bits. Every number below is this machine's; the Mac's will differ, the ratios less.
+
+### 10.1 Found on the way: the render was not the same on every platform
+
+Running the suite on a second platform for the first time: 113 of 118. The five that failed were two faults.
+
+- **Events at one position had no order.** `Process.cpp` sorted a block's due events by position alone, and
+  `std::sort` leaves ties where it likes. libc++ (macOS, Emscripten) sorts fewer than 24 by insertion, which keeps
+  them as they came; libstdc++ does so only up to 16. A bar's first sixteenth in an eight-track song is more than 16
+  events (a STEP a track, the kit's hits, the chords' notes), so on Linux the chord's notes reached the voice card in
+  another order, each took another voice (another drift, another place in the stereo spread), and CHANNEL 88, FIFTY
+  HERTZ, KARAOKE MALL, RIVER and TRANCE GATE rendered 5 to 15 dB under full scale away from the browser's engine from
+  the first note. It would have parted the Mac from the browser too on the day either library changed its threshold,
+  or a song put 24 events on one sixteenth. **Fixed:** each event carries its place as taken and ties sort by it, a
+  total order, so the algorithm no longer matters. No golden moved: the 263 preset and 15 song goldens blessed on the
+  Mac reproduce on x86-64 Linux bit for bit, and the native x86-64 engine now matches the wasm on all fifteen songs.
+  So section 7's "the goldens are per platform" no longer holds: with contraction off (change 9) and this, there is
+  one set.
+- **Three tests ran off the end of their buffers** (s88fxpack's VOCODER, TAPE and VINYL cases, s88mix's reverb
+  tails, s88dynamics): whole 256-sample blocks into buffers whose length is no multiple of 256. macOS's malloc let it
+  pass; glibc's aborted. Fixed in the tests; the engine was not at fault. `valgrind`: clean.
+
+Still open, harmless today: three other sorts whose ties are the library's to order. `Samples.cpp:112` (a group's
+zones by their low key: two zones from one key would trade places), `Song3.cpp:170` (the median scene), and
+`Engine.cpp:794` (the play positions shown, not heard). The rule worth keeping: a sort whose order is heard sorts by a
+total order.
+
+And one place the tables' last bit was the C library's to choose: `Glottis.cpp`'s FFT took its turns from
+`std::polar` and its magnitudes from `std::abs` (the platform's sine, cosine and hypot, not `s88m`'s), as did
+`Audio.cpp`'s table from a recording. Both now use the machine's own maths. No golden moved (the tables are floats,
+and the libraries agreed to more places than a float keeps), but nothing held them to that.
+
+### 10.2 Where the time goes (callgrind, instructions; a 4 s render three times, so the start is in it)
+
+| | RIVER | AFROBEAT | CHANNEL 88 | TRANCE GATE |
+|---|---|---|---|---|
+| the voices (the lanes, the scalar loop, the control block, the tables' reads) | 37% | 11% | 19% | 35% |
+| the reverbs and echoes | 9% | 17% | 14% | 11% |
+| the doomed effects | | | 25% | |
+| the desk (strips, EQ, inserts, the send slots, master) | 15% | 19% | 9% | 12% |
+| the C library's `floor` and `round`, called from the lanes and the doomed effects | 1% | | 2% | 3% |
+| the start (the tables' FFTs, the sample library, the song read) | 26% | 42% | 23% | 30% |
+| clearing and copying memory | 4% | 7% | 3% | 4% |
+| the rest (each under 1%) | 7% | 5% | 4% | 5% |
+
+Once playing, the maths library is small: no `s88m` function is over 0.7% of any of the four (`log2f` and `exp2f`,
+the compressor's, lead; `pow` is 0.5%). A call costs, on this machine: `sin(double)` 6 ns, `sinf` and `cosf` 4,
+`powf` 9, `pow(2.0, x)` 18, `exp2` 4; a song is 400 to 1,700 ns a sample. So the per-sample transcendentals that are
+left (10.6 names every one I found) are each one or two percent of a song that has that effect on, at most, and there
+is no large one hiding. The voices' arithmetic is what review changes 4, 7 and 10 left it: I found nothing in
+`opWave`, the BLEPs, the ZDF filters or the ADAA saturator that is both cheaper and the same bits, bar the small ones
+in 10.5. What was large was not transcendental at all: a division (10.3), and a call where an instruction would do
+(10.4).
+
+### 10.3 Made, bit for bit (goldens unchanged, wasm rebuilt and compared)
+
+- **The doomed effects' and the CHOPPER's ring read** (new `Ring.h`: one reader where Doomed.cpp, FxPack.cpp and
+  Insert.cpp each had a copy). A read worked out its place (a compare, an `fmod` outside one turn, a float to an
+  index, the fraction) and then wrapped the next sample's index with `% n`, a 64-bit division; and both channels of a
+  track did all of it at the same place. Now the place is worked out once for the two channels and the wrap is a
+  compare. PING-PONG II read twice per repeat per sample (24 divisions a sample at twelve repeats); it was 14% of
+  CHANNEL 88's instructions. FxPack.cpp's and Insert.cpp's copies also gain the `fmod` skip Doomed.cpp's had.
+  **CHANNEL 88 1,706 to 1,521 ns a sample (-11%), KARAOKE AT THE MALL 953 to 860 (-10%)**; the other songs within
+  noise.
+- **ENSEMBLE (rev B)**: each of its three lines' pan gains (a cosine and a sine of the pan, which is the WIDTH knob
+  times -1, 0, 1) was worked out every sample: six trig calls a sample (24 ns) for three constants. Once a block.
+- **PHASER**: every 16 samples each of its 2 to 10 stages worked out the same all-pass coefficients (a sine, a
+  cosine, five divisions). Once, then copied.
+- **The glottis tables' FFT** (Glottis.cpp, 13 rows at the start): `std::polar` once a butterfly, the same turn
+  worked out again for every block of a stage (at 16384 points, fourteen times over). Each stage's turns once, by
+  `s88m`. The engine's start 0.33 s to 0.30 s here.
+
+### 10.4 x86-64 only: the lanes called the C library to take a floor
+
+`Simd.h`'s `floor(d4)` and `round(d4)` are `__builtin_elementwise_floor` and `_round`. On arm64 and in WebAssembly
+those are one instruction. On x86-64 built for the baseline (SSE2) there is no such instruction, so each became four
+calls to the C library's `floor`: 126 million calls in a 12 s render of TRANCE GATE, with the vectors spilled round
+each. SSE4.1 has `roundpd`, exact as the call is. **Built with `-msse4.1`: TRANCE GATE 1,109 to 815 ns a sample
+(-26%), RIVER 1,054 to 974 (-8%), CHANNEL 88 1,451 to 1,326 (-9%)**, each render the same to the bit as the SSE2
+build's (compared sample for sample) and as the wasm's.
+
+Made the default for x86-64 (`S88_SSE41`, CMakeLists.txt; `-DS88_SSE41=OFF` for the old build). It sets a floor
+under the hardware: Intel since 2008 (Penryn), AMD since 2011 (Bulldozer); and, as far as I know, every Mac
+that runs macOS 10.12 or later.
+**Paul to say if that floor is wrong for the plugin.** Not touched: a Mac's universal build takes its flags per slice
+(`-Xarch_x86_64 -msse4.1`), which I could not try here; CMake's `CMAKE_SYSTEM_PROCESSOR` test only sees a native x86
+build. Further on the same road and not proposed: AVX2 (the four doubles of a `d4` in one register, not two) wants a
+2013 processor and a second build.
+
+### 10.5 Bit-exact, seen, not made (each small)
+
+- **The unison spread's pan** in the sample-major loops (`Synth.cpp:1167`, `VoiceSimd.cpp:438` and `:524`):
+  `(2u / (nu - 1) - 1) * width / 100` for every unison copy of every sample, two divisions for a value fixed for the
+  block. The operator-major loop already takes it out. Only patches that take the sample-major path with UNISON
+  above 1 pay it.
+- **Three `pow`s every control block that depend on a knob alone**: PLUCK's decay (`pow(0.005, damp / 100)`),
+  DRUM's tune, and a SAMPLE operator's fine tune when it does not track the keys. `Memo` exists for exactly this.
+- **Four copies of one radix-2 FFT** (Tables.cpp, OscLib.cpp, Glottis.cpp, Audio.cpp's `fftc`), each multiplying
+  with `std::complex`'s `*`, which carries C99's check for NaN on every product (the `complex` header is 8 to 11%
+  of a short render's instructions, all of it at the start). One FFT with the product written out is the same bits
+  for finite input and would take perhaps 30 ms off a 0.3 s start. The browser pays the start on every page load.
+- **Rev C ENSEMBLE** takes the cosine and sine of its eight lines' fixed phase offsets every block (16 calls for 16
+  constants).
+- **The ACID ladder** (Filter.h): ten `1 / sqrt(1 + x^2)` slopes and some twenty divisions a sample a channel, in
+  scalar. Square root and division round exactly, so four at a time in an `f4` is the same bits. Not measured; the
+  ladder is one voice of an acid line, so the gain is a few percent of ACID JAM at most.
+
+### 10.6 Not bit-exact: looked at, measured, and not worth a golden
+
+Each of these would move the goldens of the songs with that effect on, and each is the kind of change that looks
+large until it is timed (the calls' costs are in 10.2):
+
+| | where | now | instead | worth, a sample |
+|---|---|---|---|---|
+| a | LAUGH TRACK, each laugher's syllable (`Doomed.cpp`, `laugh`) | `pow(sin(x), 2)` a laugher | `s * s` | 9 ns a laugher sounding |
+| b | VHS's wow and flutter (`Doomed.cpp`, `vhs`) | two double sines | `sin2pi` (FxMath.h, as the echoes' wow uses) or a rotation | 12 ns |
+| c | ENSEMBLE and FLANGER, rev B (`Fx.cpp`) | three double sines, and one | rotations re-seeded each block, as rev C's ENSEMBLE has | 18 ns, 6 ns |
+| d | SHIMMER's grain windows (`Reverb.cpp`) | two (rev B) or four (rev C) double sines | the two grains are half a cycle apart, `sin(pi ph)` and `cos(pi ph)` in size: one rotation | 12 to 24 ns |
+| e | the control block's `pow(2.0, x)` (pitch, detune, rates) | `pow`, 18 ns | `exp2`, 4 ns | a few calls a voice every 16 samples: about 1 ns a voice |
+| f | `mono / float(nu)`, an operator a sample | a division | times `1 / nu` (the same bits when UNISON is a power of two) | a few ns an operator; moves every preset with UNISON 3, 5, 6 or 7 |
+
+**My advice: none of them.** The largest is 1.5% of the one song that has it. If any is wanted for tidiness it is
+(c), which would make rev B's ENSEMBLE run as rev C's already does. The COMPRESSOR's logarithm (2026-12-10, 3 to 6%)
+was the last change of this kind that paid for its golden.
+
+### 10.7 Looked at and found sound
+
+- The reverb's line oscillators (float rotations, `Reverb.cpp:188`) are brought back to the unit circle every block
+  (`m = 1.5 - 0.5 (c^2 + s^2)`). Without it the 1.29 Hz line's would grow 4% a minute (its cosine step rounds to
+  exactly 1.0f); with it, nothing. Rev C ENSEMBLE's are re-seeded from the phase each block.
+- `DelayLine::tap`: one subtraction and two compares, no division; the reverbs are their memory, not their maths.
+- Denormals: `FlushDenormals` in `Engine::process` flushes on x86 and arm64; WebAssembly cannot, and renders the
+  fifteen songs to the same bits, so no render leans on the flush (the strings, the ladders and the saturators flush
+  their own states by hand).
+- The SIMD lanes against the scalar reference on x86-64: the same bits (RIVER, ACID JAM, and `s88golden`'s own check
+  of every preset).
+
+### 10.8 Unsure
+
+- All times are one x86-64 machine's; nothing here was run on Apple silicon or in a browser. The bit-exact claims do
+  not depend on the machine (the goldens are the Mac's own, and they passed); the speed claims do.
+- `ui/s88engine.wasm` was rebuilt here with Emscripten 7.0.4, not the Mac's: it renders bit for bit with the native
+  engine and passes `tests/wasm.test.mjs`, but its bytes differ from what the Mac would make of the same source.
+- 10.2's table is instruction counts, which flatter code that misses the cache and punish code that does not.

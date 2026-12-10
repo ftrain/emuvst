@@ -1,6 +1,7 @@
 // DSP-88: the effects pack (docs/STELLATE88.md section 37). FxPack.h has the list; Insert.cpp and Fx.cpp run them.
 #include "FxPack.h"
 #include "Mangles.h"
+#include "Ring.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -27,26 +28,6 @@ inline float softSat(float x) { // a rational tanh: 1 at 3 and over
     return x * (27 + x * x) / (27 + 9 * x * x);
 }
 inline float lcg(uint32_t& s) { s = s * 1664525u + 1013904223u; return float(int32_t(s)) * (1.f / 2147483648.f); } // -1..1
-// a ring of 16-bit samples (+-2 full scale, the CHOPPER's), read between its samples
-inline float ringAt(const std::vector<int16_t>& r, double p) {
-    const size_t n = r.size();
-    double q = std::fmod(p, double(n));
-    if (!(q >= 0)) q = q < 0 ? q + double(n) : 0;
-    const size_t i = std::min(n - 1, size_t(q)), j = (i + 1) % n;
-    const float f = float(q - double(i));
-    return (float(r[i]) + float(r[j] - r[i]) * f) * (1.f / 16384);
-}
-// the same, by four points (a Hermite cubic): flat to 12 kHz between samples, where the line loses 3 dB (VINYL's)
-inline float ringAt4(const std::vector<int16_t>& r, double p) {
-    const size_t n = r.size();
-    double q = std::fmod(p, double(n));
-    if (!(q >= 0)) q = q < 0 ? q + double(n) : 0;
-    const size_t i = std::min(n - 1, size_t(q));
-    const float f = float(q - double(i));
-    const float y0 = r[(i + n - 1) % n], y1 = r[i], y2 = r[(i + 1) % n], y3 = r[(i + 2) % n];
-    const float c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2 * y2 - 0.5f * y3, c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
-    return (((c3 * f + c2) * f + c1) * f + y1) * (1.f / 16384);
-}
 inline int16_t toRing(float x) { return int16_t(std::lround(clampf(std::isfinite(x) ? x : 0.f, -1.99f, 1.99f) * 16384)); }
 // a float biquad (transposed direct form II), mono, for the vocoder's bank
 struct Bqf {
@@ -803,7 +784,7 @@ void PackInsert::tape(const float* p, float* L, float* R, int n, const FxCtx& c,
             const double lag = double(tW) - tRead;
             if (!stop && tSpeed >= 1 && lag <= base + 1) tStopping = false; // (caught up)
             const float amp = s88m::pow(tSpeed, 0.8f);
-            for (int ch = 0; ch < 2; ++ch) y[ch] = ringAt(ring[ch], tRead) * amp;
+            { const RingAt ra(ring[0].size(), tRead); for (int ch = 0; ch < 2; ++ch) y[ch] = ra.line(ring[ch]) * amp; }
             if (!stop && tSpeed >= 1) { // back at speed: fade from where it is to the track now (40 ms), then follow it
                 const double f = std::min(1.0, (lag - base) / (0.04 * sr));
                 tRead = tRead + (live - tRead) * std::min(1.0, 1 / (0.04 * sr) / std::max(1e-6, f));
@@ -811,7 +792,7 @@ void PackInsert::tape(const float* p, float* L, float* R, int n, const FxCtx& c,
             }
         } else {
             tRead = live;
-            for (int ch = 0; ch < 2; ++ch) y[ch] = ringAt(ring[ch], live);
+            { const RingAt ra(ring[0].size(), live); for (int ch = 0; ch < 2; ++ch) y[ch] = ra.line(ring[ch]); }
         }
         if (hiss > 0) {
             const float lv = s88m::pow(10.f, (-78 + 36 * hiss) / 20) * tSpeed;
@@ -924,7 +905,7 @@ void PackInsert::vinyl(const float* p, float* L, float* R, int n, const FxCtx& c
             vRead += vSpeed;
             const double lag = double(vW) - vRead;
             if (!stop && vSpeed >= 1 && lag <= base + 1) vStopping = false; // (caught up)
-            for (int ch = 0; ch < 2; ++ch) y[ch] = ringAt4(ring[ch], vRead) * vSpeed;
+            { const RingAt ra(ring[0].size(), vRead); for (int ch = 0; ch < 2; ++ch) y[ch] = ra.cubic(ring[ch]) * vSpeed; }
             if (!stop && vSpeed >= 1) { // up to speed: fade from where it is to the track now (40 ms), then follow it
                 const double f = std::min(1.0, (lag - base) / (0.04 * sr));
                 vRead = vRead + (live - vRead) * std::min(1.0, 1 / (0.04 * sr) / std::max(1e-6, f));
@@ -932,7 +913,7 @@ void PackInsert::vinyl(const float* p, float* L, float* R, int n, const FxCtx& c
             }
         } else {
             vRead = live;
-            for (int ch = 0; ch < 2; ++ch) y[ch] = ringAt4(ring[ch], live);
+            { const RingAt ra(ring[0].size(), live); for (int ch = 0; ch < 2; ++ch) y[ch] = ra.cubic(ring[ch]); }
         }
         // the surface, turning with the platter
         const float sp = vSpeed;

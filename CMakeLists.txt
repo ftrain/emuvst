@@ -140,8 +140,17 @@ else()
   target_compile_options(s88_engine PRIVATE -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion -O2)
   # (x86-64 without AVX: the four-voice lanes' double and mask vectors are 256 bits wide and pass in memory, between the
   # engine's own functions only; the compiler's note on that ABI is not a fault)
+  # S88_SSE41 (x86-64 only; on by default): the engine built for SSE4.1, which has floor and round as instructions. Without
+  # it the four-voice lanes' floor (Simd.h) is four calls into the C library a vector, a sample, an operator: with it
+  # TRANCE GATE renders 26% faster, RIVER and CHANNEL 88 8% (docs/ENGINE-REVIEW.md 10.4), and to the same bit (the
+  # instructions round exactly as the calls do). Every x86-64 processor since 2008 (Intel) and 2011 (AMD) has it;
+  # -DS88_SSE41=OFF builds for the ones before.
+  option(S88_SSE41 "x86-64: build the engine for SSE4.1 (floor and round as instructions)" ON)
   if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
     target_compile_options(s88_engine PRIVATE -Wno-psabi)
+    if(S88_SSE41)
+      target_compile_options(s88_engine PRIVATE -msse4.1)
+    endif()
   endif()
   # S88_WERROR=ON (tools/check.sh full builds the engine and the VSE-88 so): any warning stops the build
   option(S88_WERROR "the engine and the VSE-88 built with -Werror" OFF)

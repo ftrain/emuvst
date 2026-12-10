@@ -325,6 +325,25 @@ Things already known to look at:
   the mean square) where it was two, and its gain a power of two where it was `pow(10, dB/20)`. The songs with one 3 to
   6% faster (RIVER 1,300 to 1,254 ns a sample); their renders differ by 89 to 95 dB under the music, the level by
   0.0000 dB. The four songs' goldens re-blessed (ACID HOUSE, CHANT + BEAT, FIFTY HERTZ, RIVER), no preset's.*
+- *Made (2026-12-10, Paul: "review the chips code for math we could do to make things better"): ENGINE-REVIEW
+  section 10, on an x86-64 Linux machine, the first run of the suite off the Mac (113 of 118, then 118 of 118).
+  **Stability, found on the way:** a block's events at one position were sorted with no order among themselves, and
+  the C++ library chose it: under Linux's library a bar's first hits reached the voice card in another order once
+  more than 16 fell in a block, and five demo songs rendered apart from the browser's from the first note. Ties now
+  sort by the order taken. Every golden blessed on the Mac reproduces on Linux bit for bit, none re-blessed, and
+  native x86-64 matches the wasm on all fifteen songs: the goldens are one set, not one a platform. Three tests ran
+  whole blocks off the end of their buffers (macOS let it pass, glibc aborted): fixed. The engine, the VSE-88 and
+  their tests build without JUCE (`-DS88_PLUGINS=OFF`) and with `S88_WERROR` on clang 18. The glottis tables and a
+  table made from a recording took their sines from the platform's C library: now the machine's own. **The maths, bit
+  for bit:** the inserts' ring read (Ring.h: one reader for the three copies) worked out its place twice a stereo
+  read and wrapped with a 64-bit division: CHANNEL 88 1,706 to 1,521 ns a sample, KARAOKE AT THE MALL 953 to 860.
+  Rev B ENSEMBLE's pan gains once a block (six trig calls a sample), PHASER's all-pass coefficients once for its
+  stages, the glottis FFT's turns once a stage. **x86-64 only:** the four-voice lanes' `floor` was four calls into
+  the C library a vector; built for SSE4.1 (`S88_SSE41`, on by default: Paul to say if a 2008 Intel, 2011 AMD floor
+  is wrong) TRANCE GATE 1,109 to 815 ns a sample, RIVER 1,054 to 974, to the same bit. **Not made:** six
+  golden-moving candidates (the effects' per-sample sines as rotations, `pow(2, x)` as `exp2`, and so on) were
+  timed and are each under 2% of a song that has the effect on: advice, none (ENGINE-REVIEW 10.6). The wasm in this
+  commit was built here with Emscripten 7.0.4 and renders bit for bit with the native engine.*
 - *Review change 2 ("measure instead of fit") is superseded: Paul, 2026-12-09, "SMART MIX, the old way, smarter",
   and 2026-12-10: "Smart mix is not supposed to use audio. It's supposed to calculate based on note ranges otherwise
   it gets into a combinatorial disaster." SMART MIX is the model: notes, ranges and the factory sounds' known levels

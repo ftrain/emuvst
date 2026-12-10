@@ -1,5 +1,6 @@
 #include "Doomed.h"
 #include "Mangles.h"
+#include "Ring.h"
 #include <algorithm>
 #include <cmath>
 #include "Maths.h"
@@ -11,17 +12,6 @@ inline float u01(float v) { return clampf(v, 0, 100) / 100; }
 inline int pick(float v, int n) { return std::clamp(int(std::lround(v)), 0, n - 1); }
 inline float coefMs(double ms, double sr) { return float(1 - s88m::exp(-1 / (std::max(0.01, ms) * 0.001 * sr))); }
 inline float lcg(uint32_t& s) { s = s * 1664525u + 1013904223u; return float(int32_t(s)) * (1.f / 2147483648.f); } // -1..1
-inline float ringAt(const std::vector<int16_t>& r, double p) {
-    const size_t n = r.size();
-    const double dn = double(n);
-    // (a place inside one turn of the ring, as nearly every one is, is its own remainder: fmod gives it back exactly,
-    // so it is skipped there; it cost a third of PING-PONG II)
-    double q = p < dn && p > -dn ? p : std::fmod(p, dn);
-    if (!(q >= 0)) q = q < 0 ? q + double(n) : 0;
-    const size_t i = std::min(n - 1, size_t(q)), j = (i + 1) % n;
-    const float f = float(q - double(i));
-    return (float(r[i]) + float(r[j] - r[i]) * f) * (1.f / 16384);
-}
 inline int16_t toRing(float x) { return int16_t(std::lround(clampf(std::isfinite(x) ? x : 0.f, -1.99f, 1.99f) * 16384)); } // +-2 full scale
 constexpr float BOUNCE_R = 0.8f; // PING-PONG II's BOUNCE: each repeat this much sooner than the last
 constexpr int MAIL_TAPS = 6;
@@ -126,7 +116,8 @@ void Doomed::pingpong(const float* p, float* L, float* R, int n, const FxCtx& c,
         float yl = L[i], yr = R[i];
         for (int k = 0; k < nt; ++k) {
             const double at = double(rW) - tp[k].d;
-            float v = 0.5f * (ringAt(r[0], at) + ringAt(r[1], at));
+            const RingAt ra(N, at); // (one place, both channels: Ring.h)
+            float v = 0.5f * (ra.line(r[0]) + ra.line(r[1]));
             float g = tp[k].g;
             tLp[k][0] += (std::fabs(v) - tLp[k][0]) * lpK; // (the net's thud: the ball's level, low-passed twice)
             tLp[k][1] += (tLp[k][0] - tLp[k][1]) * lpK;
@@ -186,8 +177,9 @@ void Doomed::mail(const float* p, float* L, float* R, int n, const FxCtx& c, flo
         for (int k = 0; k < MAIL_TAPS; ++k) {
             const float lk = lks[k];
             tG[k] += (tp[k].g - tG[k]) * gk;
+            const RingAt ra(r[0].size(), double(rW) - tp[k].d);
             for (int ch = 0; ch < 2; ++ch) {
-                tLp[k][ch] += (ringAt(r[ch], double(rW) - tp[k].d) - tLp[k][ch]) * lk;
+                tLp[k][ch] += (ra.line(r[ch]) - tLp[k][ch]) * lk;
                 y[ch] += tLp[k][ch] * tG[k];
             }
         }
@@ -343,8 +335,9 @@ void Doomed::vhs(const float* p, float* L, float* R, int n, const FxCtx& c, floa
         else if (dr > 0 && (lcg(vRs) + 1) * 0.5f < dr * 0.5f / float(sr)) vDropLeft = (0.03 + 0.06 * (lcg(vRs) + 1)) * sr;
         vDrop += ((vDropLeft > 0 ? 0.06f : 1.f) - vDrop) * dk;
         float y[2];
+        const RingAt ra(r[0].size(), double(rW) - ms * sr / 1000);
         for (int ch = 0; ch < 2; ++ch) {
-            const float x = vLp.run(ringAt(r[ch], double(rW) - ms * sr / 1000), ch);
+            const float x = vLp.run(ra.line(r[ch]), ch);
             y[ch] = x * vDrop + tick + lcg(vRs) * (0.0015f * (0.5f + tone) + 0.03f * (1 - vDrop));
         }
         wet += (wt - wet) * wk;

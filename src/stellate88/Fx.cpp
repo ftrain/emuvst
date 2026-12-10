@@ -15,12 +15,15 @@ inline float fastTanh(float x) { // Pade approximation, exact enough for a drive
     return x * (135135 + x2 * (17325 + x2 * (378 + x2))) / (135135 + x2 * (62370 + x2 * (3150 + x2 * 28)));
 }
 // WebAudio's StereoPannerNode on a stereo input
-inline void stereoPan(float pan, float& L, float& R) {
-    const float x = pan <= 0 ? pan + 1 : pan;
-    const float gl = s88m::cos(x * float(PI) / 2), gr = s88m::sin(x * float(PI) / 2);
-    if (pan <= 0) { const float l = L + R * gl; R = R * gr; L = l; }
-    else { const float r = R + L * gr; L = L * gl; R = r; }
-}
+// (its two gains are the pan's alone: worked out once a block, not once a sample)
+struct PanGains {
+    float pan, gl, gr;
+    explicit PanGains(float pn) : pan(pn) { const float x = pan <= 0 ? pan + 1 : pan; gl = s88m::cos(x * float(PI) / 2); gr = s88m::sin(x * float(PI) / 2); }
+    void run(float& L, float& R) const {
+        if (pan <= 0) { const float l = L + R * gl; R = R * gr; L = l; }
+        else { const float r = R + L * gr; L = L * gl; R = r; }
+    }
+};
 } // namespace
 
 void Biquad::lowpass(double hz, double q, double sr) {
@@ -232,6 +235,7 @@ void FxSlotProc::run(const float* inL, const float* inR, float* outL, float* out
         return;
     case FX_ENSEMBLE: {
         if (rev == DSP_REV_C) { ensembleC(inL, inR, outL, outR, n); return; }
+        const PanGains pans[3] = { PanGains(float(0 - 1) * p[2]), PanGains(float(1 - 1) * p[2]), PanGains(float(2 - 1) * p[2]) };
         for (int i = 0; i < n; ++i) {
             ens[0].push(inL[i]);
             ens[1].push(inR[i]);
@@ -242,7 +246,7 @@ void FxSlotProc::run(const float* inL, const float* inR, float* outL, float* out
                 if (lfo[k] >= 1) lfo[k] -= 1;
                 const double d = (0.01 + k * 0.005 + s88m::sin(2 * PI * lfo[k]) * (0.001 + p[1] * 0.006)) * sr;
                 float l = lp2[k].run(ens[0].tap(d), 0), r = lp2[k].run(ens[1].tap(d), 1);
-                stereoPan(float(k - 1) * p[2], l, r);
+                pans[k].run(l, r);
                 L += l;
                 R += r;
             }
@@ -273,7 +277,8 @@ void FxSlotProc::run(const float* inL, const float* inR, float* outL, float* out
             lfo[0] += lfoInc(0.05 + p[0] * 4, 0) * m;
             if (lfo[0] >= 1) lfo[0] -= 1;
             const double hz = std::max(20.0, 700 + s88m::sin(2 * PI * lfo[0]) * (100 + p[1] * 1500));
-            for (int k = 0; k < stages; ++k) aps[k].allpass(hz, 1.0, sr);
+            aps[0].allpass(hz, 1.0, sr); // (every stage's coefficients are the same: worked out once, a sine and a cosine)
+            for (int k = 1; k < stages; ++k) aps[k].coefs(aps[0]);
             for (int j = i; j < i + m; ++j) {
                 float l = inL[j] + phFb[0] * fbk, r = inR[j] + phFb[1] * fbk;
                 for (int k = 0; k < stages; ++k) { l = aps[k].run(l, 0); r = aps[k].run(r, 1); }

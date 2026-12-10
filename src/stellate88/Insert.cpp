@@ -1,5 +1,6 @@
 #include "Insert.h"
 #include "Mangles.h"
+#include "Ring.h"
 #include <algorithm>
 #include <cmath>
 #include "Maths.h"
@@ -13,14 +14,6 @@ inline float softClip(float x) {
     return x * (27 + x * x) / (27 + 9 * x * x);
 }
 inline double rateBeats(float idx) { return RATE_SYNC_BEATS[std::clamp(int(std::lround(idx)), 0, numRateSync - 1)]; }
-inline float ringAt(const std::vector<int16_t>& r, double p) {
-    const size_t n = r.size();
-    double q = std::fmod(p, double(n));
-    if (!(q >= 0)) q = q < 0 ? q + double(n) : 0;
-    const size_t i = std::min(n - 1, size_t(q)), j = (i + 1) % n;
-    const float f = float(q - double(i));
-    return (float(r[i]) + float(r[j] - r[i]) * f) * (1.f / 16384);
-}
 // the FUZZ's clipper, x / sqrt(1 + x^2) (a diode pair's soft knee), antialiased to the first order: the difference of
 // its antiderivative sqrt(1 + x^2) over the step (Parker, Zavalishin, Le Bivic 2016), the clipper at the midpoint when
 // the step is too small for that

@@ -485,8 +485,9 @@ std::vector<float> cubeFrame(const float* x, size_t n, double rate, double f0, d
     // the harmonics' magnitudes (every NP-th bin), one set of phases (Schroeder's) for every frame
     std::vector<std::complex<double>> fr(size_t(pts), 0);
     for (int h = 1; h <= HM && h <= top; ++h) {
-        const double m = std::abs(s[size_t(h * NP)]) * (soft > 0 ? s88m::pow(double(h), -1.1 * soft) : 1.0), ph = -PI_A * double(h) * double(h) / HM;
-        fr[size_t(h)] = std::polar(m, ph);
+        // (the size and the turn by the machine's own maths, not the platform's hypot, sine and cosine)
+        const double m = s88m::hypot(s[size_t(h * NP)].real(), s[size_t(h * NP)].imag()) * (soft > 0 ? s88m::pow(double(h), -1.1 * soft) : 1.0), ph = -PI_A * double(h) * double(h) / HM;
+        fr[size_t(h)] = std::complex<double>(m * s88m::cos(ph), m * s88m::sin(ph));
         fr[size_t(pts - h)] = std::conj(fr[size_t(h)]);
     }
     fftc(fr, true);

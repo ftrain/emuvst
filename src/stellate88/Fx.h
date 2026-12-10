@@ -14,6 +14,7 @@ struct Biquad {
     void lowpass(double hz, double q, double sr);
     void allpass(double hz, double q, double sr);
     void highpass(double hz, double q, double sr);
+    void coefs(const Biquad& o) { b0 = o.b0; b1 = o.b1; b2 = o.b2; a1 = o.a1; a2 = o.a2; } // another's coefficients, its own state
     void reset() { z1[0] = z1[1] = z2[0] = z2[1] = 0; }
     float run(float x, int c) {
         const double y = b0 * x + z1[c];
