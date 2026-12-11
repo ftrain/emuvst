@@ -155,18 +155,31 @@ function draw(r) {
 }
 // presets that fit where you are (V.presetPicker): a kit on a drum track, drum sounds for a pad, patches elsewhere
 // a ROM card's presets are not in the list itself (it would need an eighth column): one line a card, which opens
-// that card's own list in its place (card: that card's)
-/** @param {PresetContext} cx @param {string | null} [card] @param {{ id: string, x: number, y: number, w: number }} [at] @returns {MenuItem[]} */
-function presetItems(cx, card, at) {
+// that card's own list in its place (card: that card's). When the list still needs more columns than the screen has
+// at its names' width (the patches, on a small screen), a category is one line too, opening its own list (cat)
+/** @param {PresetContext} cx @param {string | null} [card] @param {{ id: string, x: number, y: number, w: number }} [at] @param {string} [only] @returns {MenuItem[]} */
+function presetItems(cx, card, at, only) {
   const pk = V.presetPicker(cx), items = /** @type {MenuItem[]} */ ([]), cardOf = (/** @type {PresetItem} */ it) => /** @type {string | undefined} */ (it.rec && it.rec.card);
-  if (pk.for === 'patch' && !card) items.push({ cmd: 'sound.init', label: 'INIT' });
-  const own = pk.items.filter(it => card ? cardOf(it) === card : !cardOf(it)), cards = card ? [] : [...new Set(pk.items.map(cardOf).filter(Boolean))];
+  /** the list a line opens, in the menu's place @param {string | null} c @param {string} [k] */
+  const sub = (c, k) => () => { if (!at) return; const m = presetItems(cx, c, at, k).map(x => x && x.cmd ? Object.assign(C.itemOpts(x.cmd, x.args), x) : x); K.openMenu(at.id, at.x, at.y, at.w, m, -1, i => { const s = m[i]; if (s && s.cmd) C.exec(s.cmd, s.args); else if (s && s.act) s.act(); }); };
+  if (pk.for === 'patch' && !card && !only) items.push({ cmd: 'sound.init', label: 'INIT' });
+  const own = pk.items.filter(it => (card ? cardOf(it) === card : !cardOf(it)) && (!only || it.cat === only)), cards = card || only ? [] : [...new Set(pk.items.map(cardOf).filter(Boolean))];
   if (card) items.push({ sep: true, label: card + ' CARD' });
+  const head = items.length;
   let cat = null;
   for (const it of own) { if (it.cat !== cat) { items.push({ sep: true, label: it.cat }); cat = it.cat; } items.push(Object.assign({ cmd: 'preset.load', args: Object.assign({ name: it.name }, cx), hint: it.src === 'USER' ? 'USER' : '' }, pk.for === 'pad' ? { label: (it.rec.patch && it.rec.patch.name) || it.name, icon: 'oDRUM' } : pk.for === 'patch' ? { icon: null } : {})); } // (a sound's list: no star on each, so seven columns hold the names)
   if (cards.length) items.push({ sep: true, label: 'ROM CARDS' });
-  for (const c of cards) items.push({ label: c + ' CARD', hint: String(pk.items.filter(it => cardOf(it) === c).length), act: () => { if (!at) return; const sub = presetItems(cx, c, at).map(x => x && x.cmd ? Object.assign(C.itemOpts(x.cmd, x.args), x) : x); K.openMenu(at.id, at.x, at.y, at.w, sub, -1, i => { const s = sub[i]; if (s && s.cmd) C.exec(s.cmd, s.args); else if (s && s.act) s.act(); }); } });
+  for (const c of cards) items.push({ label: c + ' CARD', hint: String(pk.items.filter(it => cardOf(it) === c).length), act: sub(c) });
   if (!pk.items.length) items.push({ label: 'NONE LOADED', disabled: true });
+  // too many for the screen at the names' width (K.drawMenu would squeeze the columns and cut the names): by category
+  if (at && !card && !only) {
+    const need = Math.max(...items.map(it => G.tw(it.label || '', 'ui') + (it.icon ? 34 : 18) + (it.hint ? G.tw(it.hint, 'small') + 12 : 0)));
+    if (items.length > Math.max(1, Math.floor((G.W - 8) / need)) * Math.floor((G.H - 40) / K.H)) {
+      const cats = [...new Set(own.map(it => it.cat))];
+      items.splice(head, items.length - head - (cards.length ? cards.length + 1 : 0), { sep: true, label: 'CATEGORIES' },
+        ...cats.map(k => ({ label: k, hint: String(own.filter(it => it.cat === k).length), act: sub(null, k) })));
+    }
+  }
   return items;
 }
 
