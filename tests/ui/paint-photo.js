@@ -142,10 +142,10 @@ module.exports = (H, assert) => {
 
   T['paint-photo: a photo kept plays on a channel of the VSE-88 as any picture does, pixel for pixel in its palette\'s colours'] = async () => {
     const slot = free(); const h0 = Doc.history.length;
-    vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm'));
-    open(slot); await vid.load();
+    open(slot); if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); } // (the chip loaded once, as VID's tests load it)
     PP.hold('hills.png', photo(800, 500)); set({ dither: 3, colours: 64 }); const m = PP.made(M.song);
     assert.strictEqual(C.exec('paint.photo.keep'), true);
+    for (const k of [0, 1, 2, 3]) for (const w of ['solo', 'mute']) if (vid.get(M.song, k, w)) C.exec('vid.' + w, { ch: k }); // (a SOLO or a MUTE a test before left on)
     for (const k of [0, 2, 3]) C.exec('vid.fader', { ch: k, value: 0 });
     C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf('CLIP') }); C.exec('vid.clip', { ch: 1, value: slot }); C.exec('vid.blend', { ch: 1, value: 0 }); C.exec('vid.fader', { ch: 1, value: 255 });
     vid.step(1); vid.step(1); const out = vid.rgba();
