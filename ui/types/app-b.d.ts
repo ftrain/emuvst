@@ -381,7 +381,7 @@ interface S88AppApi {
   /** (COURSES, os/app/course.js) the courses shipped, the one under way as its card shows it, the roll's overlay, the card in words */
   courses(): string[];
   course(): { name: string, title: string, at: number, phases: number, phase: string, card: string[], task: string, check: number | string, example: boolean, passed: boolean, next: boolean, exampleOk: boolean, voices: number[] } | null;
-  courseOverlay(): { other: number, notes: { s: number, n: number, l: number }[], verts: (CPVert & { motion: string })[], marks: { at: number, voice: string, rule: string, text: string, unit: number }[], cf: number, cp: number } | null;
+  courseOverlay(): { other: number, notes: { s: number, n: number, l: number }[], verts: { at: number, num: number | string, kind: string }[], marks: { at: number, voice: string, rule: string, text: string, unit: number, n?: number }[], cf: number, cp: number } | null;
   courseText(): string[];
   courseParse(name: string, text: string): any;
   consolePreview(typing?: string): { from: number, to: number, notes: { s: number, n: number, l: number }[], ghost: { s: number, n: number, l: number }[], error: string, cursor: number, sel: number[] | null, span: number[], drum: boolean, unit: string } | null;

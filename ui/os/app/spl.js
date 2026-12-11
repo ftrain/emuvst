@@ -56,12 +56,12 @@ const SHIPPED = [
   { kind: 'songs', name: 'SONGS', about: 'The demo songs, each from an empty machine', files: ['acid-jam', 'acid-line', 'channel-88', 'euclid', 'fifty-hertz', 'fugue', 'karaoke-mall', 'necklaces', 'new-river', 'trance-gate'] },
   { kind: 'examples', name: 'EXAMPLES', about: 'Short scripts that show one thing', files: ['fugue'] },
   { kind: 'lessons', name: 'LESSONS', about: 'The console\'s lessons, run whole', files: ['acid', 'fugue'] },
-  { kind: 'courses', name: 'COURSES', about: 'The courses, run whole: their examples and model answers', files: ['counterpoint'] },
+  { kind: 'courses', name: 'COURSES', about: 'The courses, run whole: their examples and model answers', files: ['bass', 'counterpoint', 'drums', 'harmony'] },
   { kind: 'studios', name: 'STUDIES', about: 'THE STUDIOS\' pieces, each from an empty machine', files: ['grain-study', 'oscillator-study', 'splice-study', 'tape-study'] },
   { kind: 'racks', name: 'RACKS', about: 'Patches on DESIGN, a module at a time', files: ['east', 'west'] },
   { kind: 'pictures', name: 'PICTURES', about: 'MOTION and SOLID scenes on the VSE-88', files: ['solid', 'title'] },
   { kind: 'mangles', name: 'MANGLES', about: 'The machine\'s mangles, written in SPL', files: ['acid', 'answer', 'call', 'canon', 'drop', 'euclid', 'harmony-voice', 'humanize', 'octave', 'scale', 'thin', 'velocity'] },
-  { kind: '', name: 'LIBRARIES', about: 'The words the scripts use (use "NAME")', files: ['course', 'euclid', 'genres', 'grooves', 'lesson', 'mangles', 'racks', 'songs', 'studios'] },
+  { kind: '', name: 'LIBRARIES', about: 'The words the scripts use (use "NAME")', files: ['course', 'euclid', 'genres', 'grooves', 'lesson', 'mangles', 'racks', 'songs', 'studios', 'writing'] },
 ];
 A.SPL_SHIPPED = SHIPPED;
 const pathOf = (/** @type {string} */ kind, /** @type {string} */ file) => (kind ? kind + '/' : '') + file;

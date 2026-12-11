@@ -4,7 +4,10 @@
 (function () {
 'use strict';
 const G = window.S88G, V = window.S88V, U = V.U, A = window.S88App, LO = /** @type {S88LoRes} */ (V.lo);
-const ABOUT = /** @type {Record<string, string>} */ ({ counterpoint: 'Two tunes at once, each its own: nine phases, from two notes to a short piece over a cantus. A card each, an example to hear and see, a line to write, and a check.' });
+const ABOUT = /** @type {Record<string, string>} */ ({ counterpoint: 'Two tunes at once, each its own: nine phases, from two notes to a short piece over a cantus. A card each, an example to hear and see, a line to write, and a check.',
+  harmony: 'Four voices in the chorale style: the triad, spacing and doubling, parallels, common tones, inversions, cadences, the seventh, a tune harmonised.',
+  bass: 'Bass lines under chords: the root, the beat, root and fifth, the chord\'s tones, octaves, leading in, walking, off the beat, an acid line.',
+  drums: 'A groove a family, each on one of the kits: four on the floor, the backbeat, the hats\' shape, ghost notes, swing, half time, the clave, a broken beat, a fill.' });
 LO.add({ key: 'course', name: 'COURSES', icon: 'mHELP', tab: 'more', hi: null, tip: 'Courses: learn a craft a phase at a time, each with an example, a task and a check',
   views: [{ key: 'list', name: 'COURSES', covers: ['course.open', 'course.next', 'course.back', 'course.hear', 'course.show', 'course.check', 'course.skip', 'course.stop', 'course.card'] }],
   draw(r, p) {
