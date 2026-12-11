@@ -7771,8 +7771,7 @@ from MIDI (0x80's velocity; a 0x90 at velocity 0 is 64; a key let go under the s
 when the pedal lets go) and from the song (a note's `rv`, 0..127, 64 when absent, the sequencer sending it with the
 note-off; the commands noteOff and liveNoteOff take it as a third argument). PRESSURE (PRES) is the larger of the
 channel's pressure (0xD0) and that key's polyphonic pressure (0xA0), 0..1; a key's own pressure clears when it is let
-go, both clear at all-controllers-off (CC121). Neither is drawn by the note editor yet: `rv` is written by hand or by
-the sequencer's default, and a MIDI recording does not keep it.
+go, both clear at all-controllers-off (CC121). NOTES draws `rv` and a MIDI recording keeps it (57.7).
 
 ### 57.4 FRAMES
 
@@ -7800,3 +7799,17 @@ one flag a model, `B.KIND_UNI`; tests/s88kinds checks that line against the engi
 `M.KINDS`, and prices 400 random patches by the band and by the screen, the same each time. Halving in `fitBudget`
 counts what a halved unison really saves (nothing for a kind without unison). Every factory genre at seeds 1 and 2
 builds the same song as before, byte for byte: no factory sound was priced differently.
+
+### 57.7 RELEASE VEL on NOTES, and kept by a recording
+
+A note's `rv` (57.3) is edited as its velocity is. NOTES's lane tabs have RELEASE VEL after VELOCITY (`lane.tab` j -2;
+j -1 stays VELOCITY): a bar a step, drawn, a LINE, RANDOM, HUMAN and CLEAR (back to 64) on the selected notes or on all
+of them, from 0 to 127 (velocity from 1). The note panel has REL VEL beside VEL (`sel.field` k `rv`). LO-RES: EDIT's
+RELEASE VEL bar under VELOCITY, and RELEASE VEL in the LANES sheet, drawn as the velocity is. A note never touched
+has no `rv` and plays at 64, as before; the song's JSON gains nothing new.
+A recording keeps it: the engine's record of a key let go carries its note-off velocity (`RecordEvent::rv`, MIDI's
+0x80 velocity; a 0x90 at velocity 0 is 64; under the sustain pedal, the velocity the key came up with) and the
+recorded note gets `rv` unless it is 64. The screen's computer keys and pads have no release velocity: 64.
+Tests: tests/ui/kernel.js (the tab drawn by the mouse, a line, CLEAR, RANDOM, REL VEL on a selection and kept in
+range, LO-RES's bar and lane, undo); tests/s88kinds.cpp (a MIDI recording: 20 kept, a note-on at 0 left at 64, 110
+let go under the pedal).

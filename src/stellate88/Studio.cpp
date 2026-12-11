@@ -336,7 +336,10 @@ void Studio::applyRecord(const RecordEvent& e) {
         items.push_back(std::move(n));
     } else {
         for (auto& n : items)
-            if (n["s"].integer(-1) == e.s && n["n"].integer(-1) == e.n) n.set("l", e.l);
+            if (n["s"].integer(-1) == e.s && n["n"].integer(-1) == e.n) {
+                n.set("l", e.l);
+                if (e.rv != 64 || n.find("rv") != nullptr) n.set("rv", e.rv); // (its release velocity, 64 when absent: section 57.7)
+            }
     }
 }
 

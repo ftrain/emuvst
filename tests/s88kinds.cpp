@@ -13,6 +13,7 @@
 #include <cstring>
 #include <fstream>
 #include <sstream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -410,6 +411,33 @@ int main(int argc, char** argv) {
         const auto ch = press(0xD0, 127, 0), poly = press(0xA0, 57, 127), other = press(0xA0, 60, 127);
         check(rms(ch, 0.2, 0.5) > 0.01 && rms(ch, 1.0, 1.5) < 0.05 * rms(ch, 0.2, 0.5), "PRESSURE: the channel's moves every voice");
         check(rms(poly, 1.0, 1.5) < 0.05 * rms(poly, 0.2, 0.5) && rms(other, 1.0, 1.5) > 0.8 * rms(other, 0.2, 0.5), "and a key's own moves that key's voice, not another's");
+    }
+
+    // ---------------------------------------------------------------- 57.7 a MIDI recording keeps how each key came up
+    {
+        const std::string sine = "\"type\":\"OSC\",\"wave\":0,\"level\":80,\"env\":{\"a\":5,\"d\":400,\"s\":100,\"r\":200}";
+        Studio st;
+        st.prepare(SR, 256);
+        st.setSong(song(sine, ""));
+        st.setTransport(0, 1, 0, 100);
+        st.command({ Command::Play });
+        std::vector<float> L(256), R(256);
+        const auto blk = [&](std::vector<MidiEvent> ev) { st.engine().process(L.data(), R.data(), nullptr, 256, ev.data(), int(ev.size())); st.idle(); };
+        // key 57 up at 20 (0x80), key 60 by a note-on at velocity 0 (64), key 64 up at 110 under the sustain pedal
+        for (int b = 0; b < 120; ++b) {
+            std::vector<MidiEvent> e;
+            if (b == 2) { e.push_back({ 0, 0x90, 57, 100 }); e.push_back({ 0, 0x90, 60, 90 }); }
+            if (b == 60) { e.push_back({ 0, 0x80, 57, 20 }); e.push_back({ 0, 0x90, 60, 0 }); }
+            if (b == 70) { e.push_back({ 0, 0xB0, 64, 127 }); e.push_back({ 0, 0x90, 64, 80 }); }
+            if (b == 90) e.push_back({ 0, 0x80, 64, 110 });
+            if (b == 110) e.push_back({ 0, 0xB0, 64, 0 });
+            blk(e);
+        }
+        std::map<int, int> rv, len;
+        for (const Json& n : st.song()["tracks"][0]["patterns"][0]["notes"].items()) { rv[int(n["n"].integer(-1))] = int(n["rv"].integer(-1)); len[int(n["n"].integer(-1))] = int(n["l"].integer(0)); }
+        check(rv.size() == 3 && rv[57] == 20 && rv[60] == -1 && rv[64] == 110 && len[57] > 1,
+              "a MIDI recording keeps each note-off's velocity as the note's rv (20; a note-on at 0 leaves it out, 64; 110 let go under the pedal): " +
+              std::to_string(rv[57]) + " " + std::to_string(rv[60]) + " " + std::to_string(rv[64]));
     }
 
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);

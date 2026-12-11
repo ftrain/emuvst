@@ -89,7 +89,7 @@ struct Command {
 };
 
 // Notes recorded on the audio thread, for the message thread to write into the song.
-struct RecordEvent { bool on = true; int t = 0, pat = 0, s = 0, n = 0, v = 100, o = 0, l = 1; };
+struct RecordEvent { bool on = true; int t = 0, pat = 0, s = 0, n = 0, v = 100, o = 0, l = 1, rv = 64; }; // (rv: the note-off's velocity, section 57.7)
 
 // A MIDI message for the engine, at a sample offset in the block.
 struct MidiEvent { int offset = 0; uint8_t status = 0, d1 = 0, d2 = 0; };
@@ -220,7 +220,7 @@ public:
     void noteOffLayer(int t, int j, int note, int rvel = 64);
     int liveNoteOn(int t, int note, int vel);
     void liveNoteOff(int t, int note, int rvel = 64);
-    void recordOff(int t, int note);
+    void recordOff(int t, int note, int rvel = 64);
     uint32_t glides(int t) const; // notes on track t that have started (or moved) with a glide since the engine started
     void play();
     void stop();
