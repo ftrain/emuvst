@@ -8,6 +8,7 @@
 #include "../src/stellate88/Studio.h"
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -28,10 +29,10 @@ std::string lj, lw, tj, tw;
 std::string readFile(const std::string& p) { std::ifstream f(p, std::ios::binary); std::stringstream s; s << f.rdbuf(); return s.str(); }
 
 // a song of one POLY track, its sound one operator (JSON, without its braces); notes [s, n, l] in sixteenths (0.125 s)
-std::string song(const std::string& op, const std::string& notes) {
+std::string song(const std::string& op, const std::string& notes, const std::string& mod = "") {
     return "{\"v\":3,\"name\":\"K\",\"bpm\":120,\"key\":0,\"scale\":\"MINOR\",\"master\":80,\"machine\":{\"dac\":\"CLEAN\"},\"tracks\":[{\"name\":\"A\",\"mode\":0,\"level\":80,\"pan\":0,"
            "\"sends\":[0,0,0],\"follow\":\"OFF\",\"patch\":{\"name\":\"P\",\"algo\":11,\"filter\":0,\"level\":90,\"slop\":0,\"ops\":[{" + op + "},{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}],"
-           "\"lfo\":[{\"shape\":0,\"rate\":70},{\"shape\":7,\"rate\":30}],\"mod\":[]},\"patterns\":[{\"name\":\"A\",\"len\":64,\"notes\":[" + notes + "]}]}],\"scenes\":[{\"id\":\"s1\",\"pats\":[0]}],"
+           "\"lfo\":[{\"shape\":0,\"rate\":70},{\"shape\":7,\"rate\":30}],\"mod\":[" + mod + "]},\"patterns\":[{\"name\":\"A\",\"len\":64,\"notes\":[" + notes + "]}]}],\"scenes\":[{\"id\":\"s1\",\"pats\":[0]}],"
            "\"sections\":[{\"scene\":\"s1\",\"bars\":4}],\"fx\":[{\"type\":\"HALL\",\"ret\":0},{\"type\":\"ECHO\",\"ret\":0},{\"type\":\"ENSEMBLE\",\"ret\":0}]}";
 }
 std::string op(const std::string& type, int wave, const std::string& more = "", const std::string& env = "\"a\":5,\"d\":400,\"s\":100,\"r\":200") {
@@ -52,6 +53,23 @@ std::vector<float> render(const std::string& s, double secs = 2.5, double* nsPer
     if (nsPerSample != nullptr) *nsPerSample = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - t0).count() / double(out.size());
     return out;
 }
+// a song played by MIDI, stopped (live): at(block) the events of a block of 256 samples
+template <class F> std::vector<float> renderMidi(const std::string& s, double secs, F at) {
+    Studio st;
+    st.prepare(SR, 256);
+    st.loadLibrary(lj, reinterpret_cast<const uint8_t*>(lw.data()), lw.size());
+    st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+    st.setSong(s);
+    std::vector<float> L(256), R(256), out;
+    for (int b = 0; b < int(secs * SR / 256); ++b) {
+        std::vector<MidiEvent> ev = at(b);
+        st.engine().process(L.data(), R.data(), nullptr, 256, ev.data(), int(ev.size()));
+        st.idle();
+        out.insert(out.end(), L.begin(), L.end());
+    }
+    return out;
+}
+int blockAt(double secs) { return int(secs * SR / 256); }
 double rms(const std::vector<float>& a, double t0, double t1) {
     double e = 0;
     const size_t i0 = size_t(t0 * SR), i1 = std::min(a.size(), size_t(t1 * SR));
@@ -158,6 +176,16 @@ int main(int argc, char** argv) {
         const auto jet = render(song(op("PHYS", 1, ",\"pos\":60,\"posY\":50,\"damp\":30,\"snap\":20"), note(n + 12, 28)), 4.0);
         check(rms(jet, 2.5, 3.2) > 0.6 * rms(jet, 0.8, 1.5) && rms(jet, 2.5, 3.2) > 0.01, "a jet-blown pipe sustains");
         check(std::fabs(cents(pitch(jet, 1.0, 1.5), hzOf(n + 12))) < 40, "at the key's pitch (" + num(cents(pitch(jet, 1.0, 1.5), hzOf(n + 12))) + " cents)");
+        { // JET down the keys: it once overblew below about A2 (its loop's filters fixed, brighter low down); now the same shape on every key
+            double worst = 0;
+            int at = 0;
+            for (int k = 36; k <= 84; k += 4) {
+                const auto j = render(song(op("PHYS", 1, ",\"pos\":60,\"posY\":64,\"damp\":30,\"snap\":25"), note(k, 28)), 1.6);
+                const double c = cents(pitch(j, 1.0, 1.5, 25, 3000), hzOf(k));
+                if (!(std::fabs(c) <= std::fabs(worst))) { worst = c; at = k; }
+            }
+            check(std::fabs(worst) < 10, "JET plays at the key's pitch from C2 to C6, not overblown (at worst " + num(worst) + " cents, key " + std::to_string(at) + ")");
+        }
         // the bell: its partials where a bell's are (the tierce a minor third over the prime, the hum an octave under), not at harmonics
         const auto bell = render(song(op("PHYS", 3, ",\"pos\":90,\"posY\":60,\"damp\":15", "\"a\":0,\"d\":400,\"s\":100,\"r\":2000"), note(n + 12, 28)), 3.0);
         const double f = hzOf(n + 12), prime = near(bell, f, 0.1, 1.1, 0.004);
@@ -305,6 +333,73 @@ int main(int argc, char** argv) {
         const auto lz = render(song(op("CHAOS", 0, ",\"pos\":127"), note(n, 28)), 2.5), lz2 = render(song(op("CHAOS", 0, ",\"pos\":127"), note(n + 12, 28)), 2.5);
         const auto centroid = [&](const std::vector<float>& a) { double s = 0, w = 0; for (double f = 40; f < 6000; f *= 1.06) { const double v = at(a, f, 1.0, 1.5); s += v * f; w += v; } return s / (w + 1e-12); };
         check(centroid(lz2) > 1.3 * centroid(lz), "LORENZ: stepped at the key's rate, an octave up is an octave brighter (" + num(centroid(lz)) + " to " + num(centroid(lz2)) + " Hz)");
+    }
+
+    // ---------------------------------------------------------------- 57.1 CHORUS: the unison by a ratio
+    {
+        const int n = 57;
+        const double f = hzOf(n);
+        const std::string sine = "\"type\":\"OSC\",\"wave\":0,\"level\":80,\"env\":{\"a\":5,\"d\":400,\"s\":100,\"r\":200}";
+        const auto one = render(song(sine, note(n, 16)), 1.5), off = render(song(sine + ",\"chorus\":0", note(n, 16)), 1.5);
+        check(one == off, "CHORUS 0 is no chorus: a sound without it plays as it did");
+        for (double r : { 2.01, 3.17 }) {
+            const auto c = render(song(sine + ",\"chorus\":" + num(r), note(n, 16)), 1.5);
+            const double a0 = near(c, f, 0.5, 1.5, 0.004), a1 = near(c, f * r, 0.5, 1.5, 0.004), a2 = near(c, f * 2, 0.5, 1.5, 0.004);
+            check(a0 > 0.03 && std::fabs(a1 / a0 - 1) < 0.35 && (r < 3 || a2 < 0.05 * a0), // (2.01 is too near 2 for a second's window to tell apart)
+                  "CHORUS " + num(r) + " doubles one voice at the ratio, not at a harmonic: " + num(a0) + " at the note, " + num(a1) + " at x" + num(r) + ", " + num(a2) + " at x2");
+        }
+        // a ratio, not cents: three voices from the note to x 1.01, the same ratio on any key (the beat follows the pitch)
+        const auto lo = render(song(sine + ",\"unison\":3,\"chorus\":1.01", note(45, 16)), 1.5), hi = render(song(sine + ",\"unison\":3,\"chorus\":1.01", note(69, 16)), 1.5);
+        const double l1 = near(lo, hzOf(45) * 1.01, 0.5, 1.5, 0.001), h1 = near(hi, hzOf(69) * 1.01, 0.5, 1.5, 0.001), l0 = near(lo, hzOf(45), 0.5, 1.5, 0.001), h0 = near(hi, hzOf(69), 0.5, 1.5, 0.001);
+        check(l1 > 0.5 * l0 && h1 > 0.5 * h0, "three voices to x1.01: the top voice is 1% over the note on any key (" + num(l1 / l0) + ", " + num(h1 / h0) + ")");
+        Op o; o.type = OP_OSC; o.unison = 1; o.chorus = 2.01f;
+        Op t = o; t.unison = 3;
+        check(unisonOf(o) == 2 && unisonOf(t) == 3, "a single voice with CHORUS is two in the pool; a unison of three stays three");
+        Op k; k.type = OP_PHYS; k.unison = 4; k.chorus = 1.5f;
+        check(unisonOf(k) == 1, "a model that takes no unison takes no chorus either");
+    }
+
+    // ---------------------------------------------------------------- 57.2 the kinds' unison
+    {
+        const int n = 57;
+        const std::string cheb = ",\"partials\":[100,60,40,30,20,15,10,8,6,5,4,3,2,2,1,1],\"pos\":90,\"posY\":0";
+        const auto s1 = render(song(op("SHAPER", 0, cheb), note(n, 24)), 2.0), s3 = render(song(op("SHAPER", 0, cheb + ",\"unison\":3,\"detune\":30"), note(n, 24)), 2.0);
+        const auto wobble = [&](const std::vector<float>& a) { double lo = 1e9, hi = 0; for (double t = 0.6; t < 1.6; t += 0.04) { const double r = rms(a, t, t + 0.04); lo = std::min(lo, r); hi = std::max(hi, r); } return hi / (lo + 1e-12); };
+        check(wobble(s3) > 1.5 * wobble(s1) && std::fabs(cents(pitch(s3, 0.6, 1.0), hzOf(n))) < 15, "SHAPER in unison: three copies a few cents apart beat (" + num(wobble(s1)) + " to " + num(wobble(s3)) + "), at the key's pitch");
+        const auto f3 = render(song(op("FORMANT", 0, ",\"pos\":0,\"posY\":64,\"posZ\":40,\"unison\":3,\"detune\":20"), note(45, 24)), 2.0);
+        double best = 0, pf = 0;
+        for (double hz = 300; hz < 1200; hz += 10) { const double v = at(f3, hz, 0.5, 1.5); if (v > best) { best = v; pf = hz; } }
+        check(rms(f3, 0.5, 1.5) > 0.005 && std::fabs(pf - 650) < 220, "FOF in unison: a choir of three, the vowel A's formant where it was (" + num(pf) + " Hz)");
+        for (const char* m : { "0", "1", "2" }) { // LA, VECTOR's sequence: in unison, still in range and the same twice
+            const std::string t = std::string(m) == "0" ? "LA" : "VECTOR";
+            const std::string more = t == "LA" ? SMP : ",\"table\":\"DRAWBARS\"";
+            const std::string sg = song(op(t, t == "LA" ? std::atoi(m) : 1 + std::atoi(m) % 2, more + ",\"unison\":4,\"detune\":15"), note(n, 16));
+            const auto a = render(sg, 1.5), b = render(sg, 1.5);
+            check(a == b && finite(a) && peak(a) < 1.2 && rms(a, 0.3, 1.0) > 2e-3, t + " in unison sounds, in range, the same twice");
+        }
+        const auto p1 = render(song(op("PHYS", 0, ",\"pos\":70,\"posY\":50"), note(n, 16)), 1.5), p4 = render(song(op("PHYS", 0, ",\"pos\":70,\"posY\":50,\"unison\":4,\"detune\":20"), note(n, 16)), 1.5);
+        check(p1 == p4, "a model that takes no unison (a reed) plays one voice whatever its UNISON");
+        const auto chor = render(song(op("SHAPER", 0, cheb + ",\"chorus\":2.01"), note(n, 24)), 2.0);
+        check(near(chor, hzOf(n) * 2.01, 0.6, 1.6, 0.004) > 0.3 * near(chor, hzOf(n), 0.6, 1.6, 0.004), "and a kind's CHORUS doubles it at the ratio");
+    }
+
+    // ---------------------------------------------------------------- 57.3 RELEASE VEL and PRESSURE
+    {
+        const std::string sine = "\"type\":\"OSC\",\"wave\":0,\"level\":80,\"env\":{\"a\":5,\"d\":400,\"s\":100,\"r\":1500}";
+        const std::string toVol = "{\"src\":14,\"dst\":\"VOICE VOLUME\",\"amt\":-100}";
+        const auto rnote = [](int rv) { return "{\"s\":0,\"n\":57,\"l\":8,\"v\":100,\"rv\":" + std::to_string(rv) + "}"; };
+        const auto soft = render(song(sine, rnote(0), toVol), 2.5), hard = render(song(sine, rnote(127), toVol), 2.5);
+        check(rms(soft, 0.2, 0.9) == rms(hard, 0.2, 0.9) && rms(hard, 1.2, 1.6) < 0.05 * rms(soft, 1.2, 1.6) && rms(soft, 1.2, 1.6) > 0.01,
+              "RELEASE VEL from the sequencer (a note's rv): nothing while the key is down, then the tail as the note was let go (" + num(rms(soft, 1.2, 1.6)) + ", " + num(rms(hard, 1.2, 1.6)) + ")");
+        const std::string live = song(sine, "", toVol);
+        const auto up = [&](int rv) { return renderMidi(live, 2.0, [rv](int b) { std::vector<MidiEvent> e; if (b == 0) e.push_back({ 0, 0x90, 57, 100 }); if (b == blockAt(0.8)) e.push_back({ 0, 0x80, 57, uint8_t(rv) }); return e; }); };
+        const auto ms = up(0), mh = up(127);
+        check(rms(ms, 0.2, 0.7) > 0.01 && rms(mh, 1.0, 1.4) < 0.05 * rms(ms, 1.0, 1.4), "and from MIDI: a note-off's velocity");
+        const std::string pr = song(sine, "", "{\"src\":15,\"dst\":\"VOICE VOLUME\",\"amt\":-100}");
+        const auto press = [&](uint8_t st, uint8_t d1, uint8_t d2) { return renderMidi(pr, 1.6, [=](int b) { std::vector<MidiEvent> e; if (b == 0) e.push_back({ 0, 0x90, 57, 100 }); if (b == blockAt(0.6)) e.push_back({ 0, st, d1, d2 }); return e; }); };
+        const auto ch = press(0xD0, 127, 0), poly = press(0xA0, 57, 127), other = press(0xA0, 60, 127);
+        check(rms(ch, 0.2, 0.5) > 0.01 && rms(ch, 1.0, 1.5) < 0.05 * rms(ch, 0.2, 0.5), "PRESSURE: the channel's moves every voice");
+        check(rms(poly, 1.0, 1.5) < 0.05 * rms(poly, 0.2, 0.5) && rms(other, 1.0, 1.5) > 0.8 * rms(other, 0.2, 0.5), "and a key's own moves that key's voice, not another's");
     }
 
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);

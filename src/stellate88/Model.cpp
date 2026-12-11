@@ -194,11 +194,17 @@ int opCost(const Op& o) {
     if (o.type == OP_OSC) return o.wave == W_SUPERSAW ? 3 : o.wave == W_ADDITIVE ? 2 : 1;
     return OP_COST[o.type];
 }
+int unisonOf(const Op& o) {
+    if (o.type == OP_VOICE || o.type == OP_PLUCK || o.type == OP_DRUM || (o.type == OP_OSC && isNoiseWave(o.wave))) return 1;
+    if (o.type >= OP_PHYS && !kind::takesUnison(o.type, o.wave)) return 1;
+    const int n = std::clamp(o.unison, 1, 8);
+    return o.chorus > 0 && n < 2 ? 2 : n;
+}
 int patchCost(const Patch& p) {
     int c = 0;
     for (const auto& o : p.ops) {
         if (o.type <= OP_OFF || o.type >= OP_TYPE_COUNT) continue;
-        const int n = o.type == OP_VOICE ? std::clamp(o.choir, 1, 4) : o.type == OP_PLUCK || o.type == OP_DRUM || o.type >= OP_PHYS || (o.type == OP_OSC && isNoiseWave(o.wave)) ? 1 : std::clamp(o.unison, 1, 8);
+        const int n = o.type == OP_VOICE ? std::clamp(o.choir, 1, 4) : unisonOf(o);
         c += opCost(o) * n;
         if (o.sync || o.ring) c += 1; // (section 24: a synced or ringed operator reads another's phase sample by sample, off the SIMD lanes)
     }
@@ -380,6 +386,7 @@ Op opFrom(const Json& j) {
     o.fb = num(j, "fb", 0);
     o.unison = std::clamp(inum(j, "unison", 1), 1, 8);
     o.detune = num(j, "detune", 12);
+    { const float ch = num(j, "chorus", 0); o.chorus = ch > 0 ? clampf(ch, 0.125f, 8) : 0.f; }
     o.pan = num(j, "pan", 0);
     o.pw = num(j, "pw", 50);
     o.bend = num(j, "bend", 0);
@@ -517,7 +524,7 @@ NoteEv noteFrom(const Json& j) {
         n.p = inum(j, "p", 100); n.c = inum(j, "c", 0); n.r = std::max(1, inum(j, "r", 1)); n.o = num(j, "o", 0);
         n.g = inum(j, "g", 0) ? 1 : 0; n.a = inum(j, "a", 0) ? 1 : 0;
     }
-    if (j.isObject()) { n.g = inum(j, "g", 0) ? 1 : 0; n.a = inum(j, "a", 0) ? 1 : 0; n.lead = int16_t(std::clamp(inum(j, "cl", -1), -1, 400)); }
+    if (j.isObject()) { n.g = inum(j, "g", 0) ? 1 : 0; n.a = inum(j, "a", 0) ? 1 : 0; n.lead = int16_t(std::clamp(inum(j, "cl", -1), -1, 400)); n.rv = std::clamp(inum(j, "rv", 64), 0, 127); }
     n.v = std::clamp(n.v, 1, 127);
     n.r = std::clamp(n.r, 1, 16);
     n.o = clampf(n.o, -50, 50);

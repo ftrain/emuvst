@@ -93,11 +93,14 @@ const withKind = (/** @type {Operator} */ op, /** @type {string} */ ty) => {
   if (ty === 'TABLE' && !o.morph) o.morph = D.newMorph();
   if (ty === 'DRUM' && o.env) { o.env.a = 0; o.env.s = 0; }
   if (ty === 'PLUCK' || ty === 'DRUM') o.wave = Math.min(o.wave || 0, ty === 'PLUCK' ? 3 : 11);
-  if (M.KINDS[ty]) { if (op.type !== ty) Object.assign(o, M.opTypeDefaults(ty)); o.wave = Math.min(o.wave || 0, M.KINDS[ty].models.length - 1); o.unison = 1; } // (spec 57: a kind starts at its own knobs; its wave is its model; no unison)
+  if (M.KINDS[ty]) { if (op.type !== ty) Object.assign(o, M.opTypeDefaults(ty)); o.wave = Math.min(o.wave || 0, M.KINDS[ty].models.length - 1); o.unison = 1; delete o.chorus; } // (spec 57: a kind starts at its own knobs; its wave is its model; one voice)
   if (ty === 'OFF') delete o.mangles; // (a chain on a silent operator plays nothing: it goes with the sound)
   return o;
 };
 const kArgs = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => ({ k: rnd(r, 4) });
+// an operator with a unison (UNISON, SPRD and CHORUS): FM, TABLE, PD, an OSC's pitched waves, a kind's model that takes it (spec 57.2)
+const unisonOk = (/** @type {Partial<Operator> | null | undefined} */ op) => !!op && (['FM', 'TABLE', 'PD'].includes(op.type || '') || (op.type === 'OSC' && !M.isNoiseWave(op.wave | 0)) || M.kindUnison(op));
+A.opUnison = unisonOk;
 // ---- MORPH (roadmap 14.8): OFF, ENV (an envelope on one axis of a TABLE operator's point: op.morph.env, depth, axis) or
 // AUTO (the AUTOMORPH path, set on TABLE). op.morph.mode missing is AUTO (every song before 14.8)
 const MORPH_MODES = ['OFF', 'ENV', 'AUTO'], AXES = ['X', 'Y', 'Z'];
@@ -106,7 +109,7 @@ const tableSetOf = (/** @type {Partial<Operator>} */ op) => D.tableSets(M.song).
 const morphEnvOf = (/** @type {Partial<Operator>} */ op) => { const m = op.morph || /** @type {Partial<Morph>} */ ({}); return { env: Object.assign({ a: 0, d: 2000, s: 40, r: 300 }, m.env || {}), depth: m.depth != null ? m.depth : 100, axis: Math.max(0, AXES.indexOf(m.axis || 'Z')) }; };
 // what moves each axis of operator k (written beside it): the routes to TABLE X, Y and Z by their sources, MORPH's envelope, the automorph
 /** @type {Record<string, string>} */
-const SRC_SHORT = { 'MOD ENV': 'ENV', 'LFO 1': 'LFO1', 'LFO 2': 'LFO2', 'LFO 3': 'LFO3', 'LFO 4': 'LFO4', 'GLOBAL LFO': 'GLFO', VELOCITY: 'VEL', KEY: 'KEY', 'MOD WHEEL': 'WHEEL', RANDOM: 'RND', 'AMP ENV': 'AMP', LANE: 'LANE', SINGER: 'SING' };
+const SRC_SHORT = { 'MOD ENV': 'ENV', 'LFO 1': 'LFO1', 'LFO 2': 'LFO2', 'LFO 3': 'LFO3', 'LFO 4': 'LFO4', 'GLOBAL LFO': 'GLFO', VELOCITY: 'VEL', KEY: 'KEY', 'MOD WHEEL': 'WHEEL', RANDOM: 'RND', 'AMP ENV': 'AMP', LANE: 'LANE', SINGER: 'SING', 'RELEASE VEL': 'RVEL', PRESSURE: 'PRES' };
 const axisDrivers = (/** @type {Patch} */ pt, /** @type {number} */ k) => {
   const op = (pt.ops || [])[k] || /** @type {Partial<Operator>} */ ({}), out = /** @type {string[][]} */ ([[], [], []]);
   for (const m of pt.mod || []) {
@@ -159,6 +162,11 @@ C.defs('sound', [
   { id: 'op.select', args: { k: 'int' }, label: 'AN OPERATOR', icon: 'pSound', tip: (c, a) => 'Select operator ' + OPN[a.k], gen: kArgs, run: (c, a) => { U.op = a.k; } },
   { id: 'op.init', args: { k: 'int' }, label: 'INIT THE OPERATOR', icon: 'init', when: (c, a) => !!opOf(c, a.k), tip: 'Reset this operator, keeping its kind', gen: kArgs, run: (c, a) => { const o = withKind(D.initOp(), opOf(c, a.k).type || 'OFF'), mg = opOf(c, a.k).mangles; if (Array.isArray(mg) && o.type !== 'OFF') o.mangles = O.clone(mg); /* (its MANGLE tab is not its sound) */ return [O.set(PP(c).concat('ops', a.k), o)]; } },
   { id: 'op.copy', args: { k: 'int' }, label: 'COPY TO THE NEXT', icon: 'dup', when: (c, a) => !!opOf(c, a.k), tip: 'Copy this operator to the next one', gen: kArgs, run: (c, a) => { Host.say('Copied ' + OPN[a.k] + ' to ' + OPN[(a.k + 1) % 4]); return [O.set(PP(c).concat('ops', (a.k + 1) % 4), O.clone(opOf(c, a.k)))]; } },
+  // CHORUS (spec 57.1): the unison tuned by a frequency ratio, not DETUNE's cents; on, it doubles a single voice
+  { id: 'op.chorus', args: { k: 'int' }, label: 'CHORUS', short: 'CHORUS', noIcon: 'a field', when: (c, a) => unisonOk(opOf(c, a.k)), whyNot: 'Only an operator with a unison has a chorus',
+    tip: 'The unison tuned by a ratio, not cents: 1.005 thickens, 2.010 or 3.170 rings like a bell. OFF: SPRD tunes it',
+    value: { path: (c, a) => PP(c).concat('ops', a.k, 'chorus'), min: () => 0, max: () => 8, def: () => 0, step: 0.001, fmt: (/** @type {number} */ v) => v > 0 ? 'x' + (+v).toFixed(3) : 'OFF' },
+    gen: (c, r) => ({ k: rnd(r, 4), value: [0, 1.005, 2.01, 3.17][rnd(r, 4)] }) },
   { id: 'op.value', args: { k: 'int', key: 'str' }, label: 'AN OPERATOR SETTING', noIcon: 'a field', when: (c, a) => !!opOf(c, a.k) && !!OPF[a.key], tip: (c, a) => f(OPF, a.key)[5],
     value: { path: (c, a) => PP(c).concat('ops', a.k, a.key), min: (c, a) => f(OPF, a.key)[1], max: (c, a) => f(OPF, a.key)[2], def: (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => f(OPF, a.key)[3] },
     gen: (c, r) => { const keys = Object.keys(OPF), key = keys[rnd(r, keys.length)], [, lo, hi] = OPF[key]; return { k: rnd(r, 4), key, value: lo + rnd(r, hi - lo + 1) }; } },

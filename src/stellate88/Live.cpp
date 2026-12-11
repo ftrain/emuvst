@@ -148,13 +148,13 @@ void Engine::liveInTo(int t, int lay, int note, int vel, uint64_t at) {
     emitLive(t, lay, list, n, at, note);
 }
 
-void Engine::liveUp(int t, int note, uint64_t at) {
+void Engine::liveUp(int t, int note, uint64_t at, int rvel) {
     if (cur == nullptr || t < 0 || t >= numTracks) return;
-    liveUpTo(t, -1, note, at);
-    for (int j = 0; j < maxLayers; ++j) liveUpTo(t, j, note, at); // (every layer: a key down before a program change comes up after it)
+    liveUpTo(t, -1, note, at, rvel);
+    for (int j = 0; j < maxLayers; ++j) liveUpTo(t, j, note, at, rvel); // (every layer: a key down before a program change comes up after it)
 }
 
-void Engine::liveUpTo(int t, int lay, int note, uint64_t at) {
+void Engine::liveUpTo(int t, int lay, int note, uint64_t at, int rvel) {
     TrackRt& rt = trk[size_t(t)];
     LiveRt& L = liveRt(t, lay);
     note &= 127;
@@ -177,9 +177,9 @@ void Engine::liveUpTo(int t, int lay, int note, uint64_t at) {
     }
     for (int q = 0; q < L.nouts[note]; ++q) {
         const auto& o = L.outs[note][q];
-        if (o.on > at) pushLive(o.on + 1, ev::OFF, t, o.n, 0, 0, lay);
-        else if (lay < 0) noteOff(t, o.n);
-        else noteOffLayer(t, lay, o.n);
+        if (o.on > at) pushLive(o.on + 1, ev::OFF, t, o.n, rvel, 0, lay);
+        else if (lay < 0) noteOff(t, o.n, rvel);
+        else noteOffLayer(t, lay, o.n, rvel);
     }
     L.nouts[note] = 0;
 }
@@ -253,8 +253,8 @@ int Engine::liveNoteOn(int t, int n, int vel) {
     return 0;
 }
 
-void Engine::liveNoteOff(int t, int n) {
-    liveUp(t, n, sampleClock + uint64_t(blockPos));
+void Engine::liveNoteOff(int t, int n, int rvel) {
+    liveUp(t, n, sampleClock + uint64_t(blockPos), rvel);
     recordOff(t, n);
 }
 
@@ -289,10 +289,17 @@ void Engine::handleMidi(const MidiEvent& e) {
             rt.sustained[note] = false;
             liveNoteOn(t, note, e.d2);
         } else if (type == 0x80 || type == 0x90) {
+            const int rvel = type == 0x80 ? e.d2 : 64; // (its release velocity: a note-on at 0 has none, 64 as MIDI has it)
+            rt.polyPressure[note & 127] = 0;
             if (rt.sustain) { // the key is up: its length is recorded now, the sound waits for the pedal
                 rt.sustained[note] = true;
+                rt.keyRel[note & 127] = uint8_t(rvel & 127);
                 recordOff(t, note);
-            } else liveNoteOff(t, note);
+            } else liveNoteOff(t, note, rvel);
+        } else if (type == 0xD0) { // channel pressure (section 57.3)
+            rt.pressure = float(e.d1 & 127) / 127.f;
+        } else if (type == 0xA0) { // a key's own pressure
+            rt.polyPressure[note & 127] = float(e.d2 & 127) / 127.f;
         } else if (type == 0xE0) {
             rt.bend = float(((e.d2 << 7) | e.d1) - 8192) / 8192.f * 2;
         } else if (type == 0xB0) {
@@ -309,7 +316,7 @@ void Engine::handleMidi(const MidiEvent& e) {
             case 64:
                 rt.sustain = e.d2 >= 64;
                 if (!rt.sustain)
-                    for (int n = 0; n < 128; ++n) if (rt.sustained[n]) { rt.sustained[n] = false; liveUp(t, n, sampleClock + uint64_t(blockPos)); }
+                    for (int n = 0; n < 128; ++n) if (rt.sustained[n]) { rt.sustained[n] = false; liveUp(t, n, sampleClock + uint64_t(blockPos), rt.keyRel[n]); }
                 break;
             case 120: case 123: { // all sound off (now), all notes off (released)
                 releaseTrack(t, e.d1 == 120);
@@ -322,7 +329,7 @@ void Engine::handleMidi(const MidiEvent& e) {
                 numLive = w;
                 break;
             }
-            case 121: rt.bend = 0; rt.modWheel = 0; rt.sustain = false; rt.ccGlide = -1; rt.ccGlideOn = -1; tr.patch.glide = tr.baseGlide; break;
+            case 121: rt.bend = 0; rt.modWheel = 0; rt.pressure = 0; for (float& p : rt.polyPressure) p = 0; rt.sustain = false; rt.ccGlide = -1; rt.ccGlideOn = -1; tr.patch.glide = tr.baseGlide; break;
             default: break;
             }
         }

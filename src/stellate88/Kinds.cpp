@@ -118,16 +118,36 @@ const Twiddle TW;
 
 const Def* defOf(int opType) { return opType >= OP_PHYS && opType < OP_PHYS + count(DEFS) ? &DEFS[opType - OP_PHYS] : nullptr; }
 
+bool takesUnison(int opType, int wave) {
+    const Def* d = defOf(opType);
+    return d != nullptr && d->models[wave < 0 ? 0 : wave >= d->nModels ? d->nModels - 1 : wave].uni;
+}
+
+namespace {
+int copiesOf(const Model& m, const Ctl& c) { return m.uni && c.nu > 1 ? (c.nu > 8 ? 8 : c.nu) : 1; }
+// copy u's control: its pitch, and (at its start) where its cycle starts, spread by the golden ratio
+Ctl copyCtl(const Ctl& c, int u) {
+    Ctl q = c;
+    q.hz = c.hz * c.mult[u];
+    const double ph = double(u) * 0.6180339887498949;
+    q.phase = float(ph - double(int(ph)));
+    return q;
+}
+} // namespace
+
 void noteOn(State& s, float* buf, const Ctl& c) {
     const Def* d = defOf(c.op->type);
     s.tick = nullptr;
     s.model = -1;
+    s.nu = 1;
     if (d == nullptr) return;
     s.model = c.wave < 0 ? 0 : c.wave >= d->nModels ? d->nModels - 1 : c.wave;
     std::memset(buf, 0, sizeof(float) * memLen);
     std::memset(s.st, 0, sizeof s.st);
     const Model& m = d->models[s.model];
-    m.start({ buf, s.st }, c);
+    s.nu = copiesOf(m, c);
+    if (s.nu == 1) m.start({ buf, s.st }, c);
+    else for (int u = 0; u < s.nu; ++u) m.start(copyMem(s, buf, u), copyCtl(c, u));
     s.tick = m.tick;
 }
 
@@ -135,8 +155,11 @@ void control(State& s, float* buf, const Ctl& c) {
     const Def* d = defOf(c.op->type);
     if (d == nullptr) { s.tick = nullptr; return; }
     const int want = c.wave < 0 ? 0 : c.wave >= d->nModels ? d->nModels - 1 : c.wave;
-    if (want != s.model || s.tick == nullptr) noteOn(s, buf, c); // (the model changed under the note: it starts again)
-    d->models[s.model].block({ buf, s.st }, c);
+    // (the model, or its unison, changed under the note: it starts again)
+    if (want != s.model || s.tick == nullptr || copiesOf(d->models[want], c) != s.nu) noteOn(s, buf, c);
+    const Model& m = d->models[s.model];
+    if (s.nu == 1) m.block({ buf, s.st }, c);
+    else for (int u = 0; u < s.nu; ++u) m.block(copyMem(s, buf, u), copyCtl(c, u));
 }
 
 const char* jsTable() {
@@ -145,7 +168,9 @@ const char* jsTable() {
     for (const Def& d : DEFS) {
         js += std::string("  ") + d.name + ": { tip: '" + d.tip + "', cost: " + std::to_string(d.cost) + ", models: [";
         for (int m = 0; m < d.nModels; ++m) js += std::string(m ? ", '" : "'") + d.models[m].name + "'";
-        js += "], fields: [";
+        unsigned uni = 0;
+        for (int m = 0; m < d.nModels; ++m) if (d.models[m].uni) uni |= 1u << m;
+        js += "], uni: " + std::to_string(uni) + ", fields: [";
         for (int f = 0; f < d.nFields; ++f)
             js += std::string(f ? ", ['" : "['") + d.fields[f].key + "', '" + d.fields[f].label + "', '" + d.fields[f].tip + "', " + std::to_string(d.fields[f].models) + "]";
         js += "] },\n";

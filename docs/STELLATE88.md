@@ -7441,7 +7441,7 @@ the same table: `M.KINDS` in `ui/model.js`, held equal to the engine's line for 
 it; tests/s88kinds compares). A model's memory is the operator's string buffer (4096 samples, cleared at the note)
 and 2 KB of state (`OpState::kind`): no allocation at a note. `start` runs at the note, `block` once a control
 block (the knobs, the modulation, pitch), `tick` once a sample. `pos`, `posY` and `posZ` are moved by the routes
-TABLE X, TABLE Y and TABLE Z. A kind plays one voice (no unison) and runs on the scalar path.
+TABLE X, TABLE Y and TABLE Z. A kind runs on the scalar path; the ones that take unison are in 57.2.
 
 | kind | models | what it is | slots |
 |---|---|---|---|
@@ -7465,15 +7465,79 @@ TABLE X, TABLE Y and TABLE Z. A kind plays one voice (no unison) and runs on the
 
 What is not here yet. RESYNTH follows harmonics only, and its analysis is made as the note plays, not stored and
 edited. LPC is an operator's model; WORDS and the singers do not use it, and it does not tell voiced from unvoiced
-(BREATH is a knob). JET overblows below about A2. The slot prices are estimates, to be measured (s88budget). A kind
-ignores unison. The kinds' icons are those of the nearest older kind.
+(BREATH is a knob). The slot prices are estimates, to be measured (s88budget). PHYS, ADD, SPECTRA, CHAOS, LPC and the
+JOYSTICK take no unison (57.2).
 
 Presets (tools/make_presets.js, levelled as the rest): REED PIPE, JET FLUTE, ROSIN STRING, STRUCK BELL, WOOD BAR,
 STEEL DISC, SCANNED STRING; ADDITIVE ORGAN, GLASS PARTIALS, SWELLING PARTIALS, RESYNTH CHOIR; FROZEN CHOIR, STRETCHED
 PIANO, SMEARED STRINGS; VECTOR PAD, WAVE SEQUENCE, SHUFFLED WAVES; BREATH AND SAW, QUILL AND SQUARE, MALLET AND SINE;
 SHAPED BRASS, CURVED BASS; FOF SOPRANO, VOSIM VOICE, LPC ROBOT, LPC CHOIR; LORENZ DRONE, LOGISTIC LEAD, HENON STORM.
+With 57.1 and 57.2: RATIO BELL (two FM operators each doubled, at x2.01 and x3.17), RATIO STRINGS (three saws up to x1.006, PRESSURE
+opening the filter, RELEASE VEL closing it), FOF ENSEMBLE (FOF in a unison of three), SHAPED SECTION (CHEBYSHEV in
+a unison of four).
 
 Tests: tests/s88kinds.cpp (the table equal on both sides; every model sounds, stays in range and plays the same
 twice; a reed, a jet and a bow sustain at the key's pitch; a bell's partials are not harmonics; a partial has its own
 envelope; RESYNTH leans as its sample does; the freeze holds a spectrum, the stretch keeps the pitch; a formant stays
-put across the keys; the maps go from a square to noise).
+put across the keys; the maps go from a square to noise). With 57.1 to 57.5: CHORUS off is the old sound bit for bit; a doubled voice at
+x2.01 and x3.17 lands there; three voices spread to x1.01 on two keys; the kinds' unison beats (SHAPER), keeps its
+formants (FOF), stays bounded (LA, VECTOR) and leaves a kind without it as it was (a reed at unison 4 is unison 1);
+RELEASE VEL from the sequencer and MIDI, channel and poly PRESSURE; JET in tune within 10 cents from C2 to C6.
+
+The kinds' icons (tools/icons/src/p-kinds.mjs, each drawn at 32, 24, 16 and 12): PHYS a row of organ pipes on
+their wind chest, ADD the partials as bars on a scope, SPECTRA a prism parting a beam into its colours, VECTOR a
+joystick, LA a scope whose wave starts ragged and settles into a sine, SHAPER a scope with an S-shaped transfer
+curve on its axes, FORMANT a pair of open lips, CHAOS a double pendulum.
+
+### 57.1 CHORUS: unison by ratio
+
+An operator's CHORUS (`chorus` in the patch, a ratio; 0 or absent is off, otherwise 0.125 to 8) spreads its unison by
+a frequency ratio instead of a detune in cents: voice u of n sits at CHORUS^(u/(n-1)) times the note, the first on
+the note itself. So x1.005 is a few cents' beating at every pitch alike (cents beat faster up the keyboard; a ratio
+beats at a fixed share of the pitch, and an offset in hertz is what a ratio is not), x2.01 a doubled octave just off,
+x1.5 a fifth. With CHORUS on and UNISON at 1 the operator plays two voices (the note and the note times CHORUS): a
+doubling needs no unison set. While CHORUS is on, DETUNE and its routes do not spread the voices; WIDTH pans them as
+before. It applies wherever unison does: OSC, TABLE, FM, PD (both renderers: the scalar loop and the SIMD voices
+build their increments from the same per-voice ratios, Synth.cpp) and the kinds of 57.2. A patch without `chorus`
+renders bit for bit as before (the preset and song goldens did not move). The voice count, and so the slots, is
+`unisonOf(op)` on both sides (Model.cpp, `M.unisonOf`). SOUND shows CHORUS (CHOR when narrow) beside UNISON and
+SPREAD, LO-RES in the same rows; the field reads OFF or x1.005.
+
+### 57.2 The kinds' unison
+
+A model marked `uni` in the table (`M.KINDS[k].uni`, a mask per model, from the engine's line) plays up to eight
+copies of itself: copy u keeps its state in the operator's memory at u x 2 KB (the copies and the memory cannot
+both be had, so only models that keep nothing in the memory take it), starts at a golden-ratio share of the period
+so the copies do not sum to one loud click, and is spread by DETUNE or CHORUS as an oscillator is. Each copy uses the
+same seed, so SHUFFLE's copies pick the same frames. The ones that have it: SHAPER (CHEBYSHEV, CURVE), LA (all five),
+FORMANT FOF and VOSIM (each copy a pulse train at its own pitch, the formants held), VECTOR SEQUENCE and SHUFFLE.
+The ones that do not, and why: PHYS (one body in the memory, its delay line or its bank of modes; an ensemble of
+bodies is more notes), ADD (sixteen oscillators already, the dearest to multiply), SPECTRA (the phase vocoder's
+frames are the memory), LPC and LPC SAMPLE (the lattice's sample window is the memory), CHAOS (no steady pitch to
+beat against), VECTOR JOYSTICK (SPRD already detunes its four corners). For those UNISON is hidden and counted as one.
+
+### 57.3 RELEASE VEL and PRESSURE
+
+Two modulation sources join the matrix. RELEASE VEL (RVEL) is 0 while the key is held and the key's note-off velocity
+(0..1) once it is let go, so a route can make the release faster, brighter or louder by how the key came up. It comes
+from MIDI (0x80's velocity; a 0x90 at velocity 0 is 64; a key let go under the sustain pedal keeps its velocity for
+when the pedal lets go) and from the song (a note's `rv`, 0..127, 64 when absent, the sequencer sending it with the
+note-off; the commands noteOff and liveNoteOff take it as a third argument). PRESSURE (PRES) is the larger of the
+channel's pressure (0xD0) and that key's polyphonic pressure (0xA0), 0..1; a key's own pressure clears when it is let
+go, both clear at all-controllers-off (CC121). Neither is drawn by the note editor yet: `rv` is written by hand or by
+the sequencer's default, and a MIDI recording does not keep it.
+
+### 57.4 FRAMES
+
+The roadmap's FRAMES (a wavetable's frame moved by its own envelope, frames made from a sample) is already here:
+MORPH ENV (41, 14.8) is an envelope on one axis of a TABLE's cube point, and RESAMPLE TO CUBE (46) makes the frames
+from a sample, a harmonic analysis per frame. Nothing was added.
+
+### 57.5 JET down to the bass
+
+JET overblew to its second register below about A2 and ran sharp above it: the loop's low-pass and its DC blocker
+were set for the middle of the keyboard, and their delay was not taken from the bore. Now the low-pass follows the
+pitch (its coefficient in proportion to the frequency below 220 Hz, by the square root above), the DC blocker's
+corner sits at an eighth of the note, and the phase delay of both at the note is subtracted from the bore's length.
+The jet plays within a few cents from the lowest note its memory holds (about 35 Hz at 48 kHz, a D1; twice that at
+96 kHz) to the top. The JET FLUTE preset's golden line moved (its notes are the same, now in tune).

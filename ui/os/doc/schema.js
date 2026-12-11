@@ -45,7 +45,7 @@ function build(M) {
   S.mangle = obj({ type: str(24, 'EUCLID'), on: bit(1), p: obj({}, { open: true }), prog: int(-1, 63, -1) }, { req: ['type'] }); // prog: a USER mangle's design (49, MANGLER DESIGN)
   S.op = obj({
     type: oneOf(M.OPTYPES, 'OFF'), wave: int(0, 38, 0), pos: num(0, 127, 0), ratio: num(0, 32, 3), fine: num(-100, 100, 0), fixed: bit(0), hz: num(0, 30000, 440),
-    level: num(0, 127, 100), fb: num(0, 127, 0), unison: int(1, 8, 1), detune: num(0, 100, 12), pan: num(-100, 100, 0), pw: num(0, 100, 50), bend: num(-100, 100, 0),
+    level: num(0, 127, 100), fb: num(0, 127, 0), unison: int(1, 8, 1), detune: num(0, 100, 12), chorus: num(0, 8, 0), pan: num(-100, 100, 0), pw: num(0, 100, 50), bend: num(-100, 100, 0),
     sample: either(str(64, ''), int(-1, 99999, 0)), rrMode: int(0, 3, 1), slice: int(-2, 999, -1), start: num(0, 100, 0), rev: bit(0), keytrack: num(0, 100, 1), vel: num(0, 100, 50),
     vowel: num(-100, 100, 0), cons: num(0, 100, 100), breath: num(0, 100, 0), env, table: str(32, 'SAW'), morph: nul(morph), damp: num(0, 100, 40), snap: num(0, 100, 50),
     choir: int(1, 4, 1), harmony: int(0, 4, 0), voiceType: int(0, 38, 1), posY: num(0, 127, 0), posZ: num(0, 127, 0), live: bit(0), // (live: 52, a TABLE playing its set's voice design per voice)
@@ -78,10 +78,10 @@ function build(M) {
   // DRAWN), steps DRAWN's drawn table (16 or 32, -100..100; none: the old curve)
   const lfo = obj({ shape: int(0, 12, 0), rate: num(0, 127, 50), div: int(0, 20, 0), delay: num(0, 10000, 0), retrig: bit(1), uni: bit(0),
     depth: num(0, 100, 100), glide: num(0, 100, 0), steps: arr(num(-100, 100, 0), 0, 32) });
-  // a route: a source (M.MOD_SRCS: 12 LFO 3, 13 LFO 4), a destination by name (M.DESTS; an older song's number reads as
+  // a route: a source (M.MOD_SRCS: 12 LFO 3, 13 LFO 4, 14 RELEASE VEL, 15 PRESSURE), a destination by name (M.DESTS; an older song's number reads as
   // the name it always was: M.destId), an amount
-  const route = obj({ src: int(0, (M.MOD_SRCS || []).length - 1 || 13, 0), dst: either(oneOf(M.DESTS ? M.DESTS.map((/** @type {any} */ x) => x.id) : ['OFF'], 'OFF'), int(0, 24, 0)), amt: num(-100, 100, 0),
-    via: int(0, (M.MOD_SRCS || []).length - 1 || 13, 0) }); // (via: a second source the amount is scaled by, section 31)
+  const route = obj({ src: int(0, (M.MOD_SRCS || []).length - 1 || 15, 0), dst: either(oneOf(M.DESTS ? M.DESTS.map((/** @type {any} */ x) => x.id) : ['OFF'], 'OFF'), int(0, 24, 0)), amt: num(-100, 100, 0),
+    via: int(0, (M.MOD_SRCS || []).length - 1 || 15, 0) }); // (via: a second source the amount is scaled by, section 31)
   // an insert slot (a track's, a GROUP's, a pad strip's). key, keyPad, keyHp (section 35): what a COMPRESSOR or NOISE
   // GATE listens to: -1 the track itself, or another track (by index; keyPad -1 the whole track, 0..7 one pad of a kit);
   // the key's high-pass, 0 off, else the LOW CUT's scale (M.eqCutHz)
@@ -110,7 +110,7 @@ function build(M) {
   // the words (spec 21.x): w the syllable a note sings ("hal-" goes on into the next, "-" carries the vowel on, "_" a breath),
   // ph its own phonemes (ARPAbet), cl how many ms before the beat its consonants start (-1: as long as they are)
   S.note = obj({ s: int(0, 255, 0), n: int(0, 127, 60), l: num(0.01, 256, 1), v: int(1, 127, 100), p: int(0, 100, 100), c: int(0, 5, 0), r: int(1, 8, 1), o: num(-100, 100, 0), g: bit(0), a: bit(0),
-    w: str(24, ""), ph: str(64, ""), cl: int(-1, 400, -1) }, { req: ["s", "n"] });
+    w: str(24, ""), ph: str(64, ""), cl: int(-1, 400, -1), rv: int(0, 127, 64) }, { req: ["s", "n"] }); // (rv: its release velocity, spec 57.3)
   // version 3 (section 11): a pattern carries its mangles and its lanes. A lane's dst names what it moves: a perform
   // parameter or a synth target by its name in LANE.DSTS ('CUTOFF', 'SEND A' ...), 'VELOCITY', or a mangle's parameter
   // as 'MANGLE <index in pattern.mangles> <parameter id>' ('MANGLE 0 hits').

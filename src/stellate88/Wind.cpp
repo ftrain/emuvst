@@ -11,11 +11,11 @@ namespace {
 struct Pipe {
     double len, jet;       // the bore's delay and the jet's, in samples
     int w;
-    float breath, envT, envS, noise, slope, loss, x1, lp, dcX, dcY, press, lpk;
+    float breath, envT, envS, noise, slope, loss, x1, lp, dcX, dcY, press, lpk, dcR;
     Rng rng;
 };
 constexpr int HALF = memLen / 2;
-constexpr double KCAL = 0.7;
+double JCAL = 1.0; // the loop's own sample (the line read a sample back)
 
 inline float tap(const float* b, int w, double d, int mask) { // the line read d samples back, between two points
     const int i = int(d);
@@ -24,16 +24,26 @@ inline float tap(const float* b, int w, double d, int mask) { // the line read d
     return a + (c - a) * f;
 }
 
+// the phase delay at w (radians a sample) of a one-pole low-pass y += k (x - y), and of a DC blocker (1 - 1/z) / (1 - R/z)
+// (negative: it leads)
+inline double lpDelay(double k, double w) { return s88m::atan2((1 - k) * s88m::sin(w), 1 - (1 - k) * s88m::cos(w)) / w; }
+inline double dcDelay(double R, double w) { return (s88m::atan2(R * s88m::sin(w), 1 - R * s88m::cos(w)) - (PI - w) / 2) / w; }
+
 void set(Mem m, const Ctl& c, bool jet) {
     Pipe& p = state<Pipe>(m);
-    const double per = c.sr / (c.hz > 1 ? c.hz : 1);
+    const double hz = c.hz > 1 ? c.hz : 1, per = c.sr / hz;
     // REED: the bore is half a wave long (closed at the reed), less the loop's own delay. JET: a wave and a half
-    p.len = jet ? per * 1.5 - 0.2 : per * 0.5 - 1.5; // (the jet's pipe sounds its second mode, a fifth over its length's own)
+    p.len = jet ? per * 1.5 : per * 0.5 - 1.5; // (the jet's pipe sounds its second mode, a fifth over its length's own)
     const double top = jet ? HALF - 4 : memLen - 4;
-    if (jet) { // the low-pass in its loop, more of it on a low note; its delay taken off the pipe
-        const double k = 0.3 * std::sqrt((c.hz > 20 ? c.hz : 20) / 220) * (1.2 - double(c.op->damp) / 100);
-        p.lpk = float(k < 0.06 ? 0.06 : k > 0.6 ? 0.6 : k);
-        p.len -= KCAL * (1 - double(p.lpk)) / double(p.lpk);
+    if (jet) {
+        // the low-pass in its loop and the DC blocker after it, both set by the pitch (the same shape on every key, so a
+        // low note does not find its upper modes brighter and jump to one), their delay at the note taken off the pipe
+        const double k = 0.3 * (hz < 220 ? hz / 220 : std::sqrt(hz / 220)) * (1.2 - double(c.op->damp) / 100);
+        p.lpk = float(k < 0.004 ? 0.004 : k > 0.6 ? 0.6 : k);
+        const double R = 1 - 2 * PI * hz / 8 / c.sr;
+        p.dcR = float(R < 0.9 ? 0.9 : R > 0.9995 ? 0.9995 : R);
+        const double w = 2 * PI * hz / c.sr;
+        p.len -= lpDelay(double(p.lpk), w) + dcDelay(double(p.dcR), w) + JCAL;
     }
     p.len = p.len < 2 ? 2 : p.len > top ? top : p.len;
     p.jet = p.len * (0.30 + 0.04 * double(c.posY));
@@ -78,7 +88,7 @@ float tickJet(Mem m, float pm) {
     const float out = tap(bore, p.w - 1, p.len, HALF - 1);
     p.lp += (out - p.lp) * p.lpk; // (a pipe loses its top quickly: without that it jumps to a higher mode)
     const float t0 = -p.lp;
-    const float temp = t0 - p.dcX + 0.995f * p.dcY; // (no standing pressure in the pipe)
+    const float temp = t0 - p.dcX + p.dcR * p.dcY; // (no standing pressure in the pipe)
     p.dcX = t0;
     p.dcY = snap0(temp);
     jet[p.w & (HALF - 1)] = breath - 0.5f * temp + pm * 0.1f;

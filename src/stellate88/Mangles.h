@@ -58,6 +58,7 @@ struct MNote {
     int16_t n = 60;
     uint8_t v = 100, flags = 0; // flags: G slide, A accent, FILL only on a fill, NOFILL only off one
     int16_t u = -1, lead = -1;  // the syllable it sings (Track::words; -1: the vowel before, carried on), its consonants' lead (ms)
+    uint8_t rv = 64;            // its release velocity (section 57.3)
     enum : uint8_t { G = 1, A = 2, FILL = 4, NOFILL = 8 };
 };
 struct NoteList {

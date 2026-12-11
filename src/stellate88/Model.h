@@ -179,6 +179,9 @@ struct Op {
     float hz = 440, level = 100, fb = 0;
     int unison = 1;
     float detune = 12, pan = 0, pw = 50, bend = 0;
+    // CHORUS (section 57.1): the unison tuned by a frequency ratio (1.005, 2.01; 0.125 .. 8), not by DETUNE's cents: the
+    // first voice at the note, the last at the ratio, the rest evenly between (in pitch); on, it doubles a single voice. 0: off
+    float chorus = 0;
     int sample = 0, rrMode = 1, slice = -1;
     std::string sampleName; // the library group the song names (version 2); resolved to `sample` by resolveSamples()
     float start = 0;
@@ -257,9 +260,10 @@ enum { LFO_SH = 6, LFO_SMOOTH = 7, LFO_DRAWN = 11, LFO_GLIDESH = 12, numLfoShape
 // code for it (Dests.h), 0 for a general destination; slot: a general voice destination's place in its track's list (Track::genV)
 // via: a second source (M.MOD_SRCS, 0 none) the amount is scaled by, the classic MOD WHEEL x LFO 1 to PITCH (section 31)
 struct Route { int src = 0, dst = 0; float amt = 0; int code = 0, slot = -1, via = 0; };
-// a route's source (M.MOD_SRCS): 0 OFF .. 11 SINGER as ever, then LFO 3, LFO 4; its destination (M.MOD_DSTS): 0 OFF .. 22
-// TABLE Z, then LFO 3 RATE, LFO 4 RATE
-enum { MS_LFO3 = 12, MS_LFO4 = 13, numModSrcs = 14 };
+// a route's source (M.MOD_SRCS): 0 OFF .. 11 SINGER as ever, then LFO 3, LFO 4, RELEASE VEL (the key's velocity as it
+// was let go: 0 while it is held), PRESSURE (the keyboard's: the channel's, or this key's own, the greater; section 57.3);
+// its destination (M.MOD_DSTS): 0 OFF .. 22 TABLE Z, then LFO 3 RATE, LFO 4 RATE
+enum { MS_LFO3 = 12, MS_LFO4 = 13, MS_RELVEL = 14, MS_PRESSURE = 15, numModSrcs = 16 };
 enum { MD_LFO3RATE = 23, MD_LFO4RATE = 24, numModDsts = 25 };
 struct Speech { float rate = 100, size = 100, vib = 30, glide = 35; };
 
@@ -358,7 +362,8 @@ Algo algoOf(const Patch& p);
 constexpr int maxOpMangles = 2, maxLayers = numOps;
 // g slide, a accent; u the syllable it sings (an index into Track::words, set when the song is read), lead how many ms
 // before the beat its consonants start (-1: as long as they are)
-struct NoteEv { int s = 0, n = 60, l = 1, v = 100, p = 100, c = 0, r = 1; float o = 0; int g = 0, a = 0; int16_t u = -1, lead = -1; };
+// rv: its release velocity (JSON "rv", 0..127; 64 as a keyboard without one sends: section 57.3)
+struct NoteEv { int s = 0, n = 60, l = 1, v = 100, p = 100, c = 0, r = 1; float o = 0; int g = 0, a = 0; int16_t u = -1, lead = -1; int rv = 64; };
 
 // speech (Phonemes.cpp): a segment is one Klatt target. kind: V vowel, G the glide of a diphthong, S semivowel,
 // N nasal, F fricative, C stop closure, B burst, A aspiration, P pause
@@ -724,6 +729,9 @@ int unfollowTrack(const Song& s, int n, const Chord& ch, const Chord& home, int 
 // it written two ways, or with mangles) stays OFF. What plays is the same, note for note.
 Json adoptFollow(const Json& v3);
 Patch patchFromJson(const Json& j);
+// the voices an operator sounds (its unison, doubled by CHORUS; 1 for those that have none: a VOICE's singers are its own,
+// PLUCK, DRUM, a noise, a kind's model that takes none: section 57.2)
+int unisonOf(const Op& o);
 int opCost(const Op& o);       // one sounding operator's slots a unison voice (OP_COST; an OSC's SUPERSAW and ADDITIVE more: section 31)
 int voiceCost(const Patch& p); // the voice's own parts' slots: its filter, drive and DAC grit (section 22.10)
 int patchCost(const Patch& p); // the slots one note of the patch takes (OP_COST; a driver, sync and ring a slot more: section 24)

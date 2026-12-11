@@ -19,7 +19,7 @@ interface VoiceValues {
 }
 interface Operator {
   type: string; wave: number; pos: number; ratio: number; fine: number; fixed: number; hz: number; level: number; fb: number;
-  unison: number; detune: number; pan: number; pw: number; bend: number; sample: string | number; rrMode: number; slice: number;
+  unison: number; detune: number; chorus?: number; pan: number; pw: number; bend: number; sample: string | number; rrMode: number; slice: number;
   start: number; rev: number; keytrack: number; vel: number; vowel: number; cons: number; breath: number; env: Env; table: string;
   posY: number; posZ: number; morph: Morph; damp: number; snap: number; choir: number; harmony: number; voiceType: number;
   /** (52) a TABLE playing its set's voice design per voice, 1; the print, 0 */
@@ -157,7 +157,8 @@ interface S88Model {
 
   // the budget (section 22)
   OP_COST: Record<string, number>; MAX_OP_MANGLES: number;
-  KINDS: Record<string, { tip: string; cost: number; models: string[]; fields: [string, string, string, number][] }>; kindFields(op: Partial<Operator> | null | undefined): [string, string, string, number][]; // (spec 55)
+  KINDS: Record<string, { tip: string; cost: number; models: string[]; uni: number; fields: [string, string, string, number][] }>; kindFields(op: Partial<Operator> | null | undefined): [string, string, string, number][]; // (spec 55)
+  kindUnison(op: Partial<Operator> | null | undefined): boolean; unisonOf(o: Partial<Operator> | null | undefined): number; // (spec 57.1, 57.2)
   opLayers(p: Patch | null | undefined, mode: number): { op: number }[];
   opChainsV4<P extends { ops?: any } | null | undefined>(p: P, drums: boolean): P;
   BUDGET: { pool: number; poolExpanded: number; rom: number; ram: number; ramExpanded: number };

@@ -191,6 +191,7 @@ const Patch& Engine::primeVoice(Voice& v, const Patch& base, int t) {
     const int lane = rt.laneNow;
     float src[numModSrcs] = {};
     src[4] = glfo; src[5] = v.vel; src[6] = float(v.note - 60) / 24; src[7] = std::max(rt.modWheel, modWheelUi); src[10] = lane < 0 ? 0.f : float(lane - 64) / 64;
+    src[MS_PRESSURE] = std::max(rt.pressure, rt.polyPressure[v.note & 127]); // (RELEASE VEL: 0, its key is down)
     for (const Route& r : base.mod) if (r.slot >= 0 && r.src && r.amt != 0) gx[r.slot] += r.via ? src[r.src] * r.amt / 100 * src[r.via] : src[r.src] * r.amt / 100;
     for (int j = 0; j < tr.nGenV; ++j) {
         const DestDef& d = dests()[size_t(tr.genV[j])];
@@ -267,6 +268,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
     v.released = false;
     v.note = note;
     v.vel = float(vel) / 127.f;
+    v.relVel = 0;
     v.age = ++ageCount;
     rt.newestAge = v.age;
     v.gen = tr.nGenV > 0; // (a general voice destination: its own copy of the patch, from its first control block)
@@ -491,6 +493,7 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
     if (!glide || v.glideMs <= 0) v.pitch = v.pitchTarget;
     else if (v.pitch != v.pitchTarget) ++rt.glides;
     v.vel = float(vel) / 127.f;
+    v.relVel = 0;
     rt.lastPitch = note;
     if (v.nstack < 16) v.stack[v.nstack++] = note;
     else { std::memmove(v.stack, v.stack + 1, sizeof(int) * 15); v.stack[15] = note; }
@@ -637,7 +640,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     float lv3 = P.lfoUsed[3] ? lfoValue(P.lfo[3], v.lfoAdd[3], v.lfoPh + 2, v.lfoHold + 4, 1, v.lfoT, dt, bpm, rnd(v.t), v.mLfo[3]) : 0.f;
     lv0 *= v.lfoAmt[0]; lv1 *= v.lfoAmt[1]; lv2 *= v.lfoAmt[2]; lv3 *= v.lfoAmt[3]; // (LFO n AMOUNT, from the last block; its depth, section 31)
     const float src[numModSrcs] = { 0, v.menv, lv0, lv1, glfo, v.vel, float(v.note - 60) / 24, std::max(rt.modWheel, modWheelUi), v.rnd, amp,
-                                    lane < 0 ? 0.f : float(lane - 64) / 64, singer, lv2, lv3 };
+                                    lane < 0 ? 0.f : float(lane - 64) / 64, singer, lv2, lv3, v.relVel, std::max(rt.pressure, rt.polyPressure[v.note & 127]) };
     float lfoRate[4] = { 0, 0, 0, 0 };
     float gx[Track::maxGen];
     if (v.gen) for (int j = 0; j < tr.nGenV; ++j) gx[j] = 0;
@@ -904,7 +907,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         const Op& o = P.ops[size_t(k)];
         OpState& s = v.ops[k];
         if (o.type == OP_OFF) continue;
-        const int nu = o.type == OP_VOICE || o.type == OP_PLUCK || o.type == OP_DRUM || (o.type == OP_OSC && isNoiseWave(o.wave)) || (s.live && o.liveProg >= 0) ? 1 : o.unison;
+        const int nu = s.live && o.liveProg >= 0 ? 1 : unisonOf(o); // (CHORUS doubles a single voice; a kind's model may take none: 57.2)
         nus[k] = nu;
         wp[k] = clampf(o.bend + bend, 0, 127);
         pwv[k] = clampf(o.pw + pw, 2, 98) / 100;
@@ -929,9 +932,11 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         // ROOT (section 31): the key the operator's own sample plays at its pitch; every zone moves with it (their roots apart as recorded)
         const int rootShift = o.type == OP_SAMPLE && o.root >= 0 ? o.root - (o.sample >= 0 && size_t(o.sample) < bank.samples.size() ? bank.samples[size_t(o.sample)].root : 60) : 0;
         double maxInc = 0;
-        // the unison spread: 2^(detune (2u / (nu - 1) - 1) / 1200), as a lowest ratio and a step (two powers, not nu)
-        const double dStep = nu > 1 ? s.mDetStep.pow2((o.detune + det) * 2.0 / (nu - 1) / 1200) : 1;
-        double dm = nu > 1 ? s.mDetLow.pow2(-(o.detune + det) / 1200) : 1;
+        // the unison spread: 2^(detune (2u / (nu - 1) - 1) / 1200), as a lowest ratio and a step (two powers, not nu);
+        // CHORUS (57.1): from the note to its ratio, r^(u / (nu - 1)) (DETUNE and its routes have no say)
+        const bool byRatio = nu > 1 && o.chorus > 0;
+        const double dStep = byRatio ? s.mDetStep.pow2(s88m::log2(double(o.chorus)) / (nu - 1)) : nu > 1 ? s.mDetStep.pow2((o.detune + det) * 2.0 / (nu - 1) / 1200) : 1;
+        double dm = byRatio ? 1 : nu > 1 ? s.mDetLow.pow2(-(o.detune + det) / 1200) : 1;
         for (int u = 0; u < nu; ++u, dm *= dStep) {
             inc[k][u] = opHz[k] * dm / sr;
             maxInc = std::max(maxInc, inc[k][u]);
@@ -1060,7 +1065,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             d.accent = v.accent ? clampf(v.accAmt, 0, 1) : 0.f;
             break;
         }
-        default: if (o.type >= OP_PHYS) { nus[k] = 1; kindBlock(s, o, v, opHz[k], n, clampf((o.pos + tpos) / 127, 0, 1), clampf((o.posY + tLane[1] + tposY) / 127, 0, 1), clampf((o.posZ + tLane[2] + tposZ) / 127, 0, 1)); } break; // (section 57)
+        default: if (o.type >= OP_PHYS) { kindBlock(s, o, v, opHz[k], n, clampf((o.pos + tpos) / 127, 0, 1), clampf((o.posY + tLane[1] + tposY) / 127, 0, 1), clampf((o.posZ + tLane[2] + tposZ) / 127, 0, 1), nu, det); nus[k] = s.kind.nu; } break; // (section 57; its unison, 57.2)
         }
     }
     b.fm = fm;
@@ -1168,7 +1173,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                 mono = s.liveY;
             } else if (o.type == OP_DRUM) {
                 mono = drumSample(s.dr, dp[k], pm);
-            } else if (o.type >= OP_PHYS) { // (section 57: a kind's model, a sample at a time)
+            } else if (o.type >= OP_PHYS && nu == 1) { // (section 57: a kind's model, a sample at a time)
                 mono = s.kind.tick != nullptr ? s.kind.tick({ s.pl.buf, s.kind.st }, ring ? 0.f : pm + fbk) * (ring ? ringIn : 1.f) * rsign : 0.f;
             } else for (int u = 0; u < nu; ++u) {
                 float w = 0;
@@ -1195,7 +1200,8 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                         w = hermite(d, p, size_t(end), loops ? sm->loop : -1);
                         s.sp[u] = p + rate * (1 + pm * 0.04);
                     }
-                } else w = opWave(s, o, wv, k, u, blk, pm, fbk, j, wrapped[k]); // (VoiceDsp.h: the lanes' too)
+                } else if (o.type >= OP_PHYS) w = s.kind.tick != nullptr ? kind::tickCopy(s.kind, s.pl.buf, u, ring ? 0.f : pm + fbk) : 0.f; // (57.2: a kind's unison, a copy of its model a voice)
+                else w = opWave(s, o, wv, k, u, blk, pm, fbk, j, wrapped[k]); // (VoiceDsp.h: the lanes' too)
                 if (ring) w *= ringIn;
                 if (tricks) w *= rsign;
                 mono += w;

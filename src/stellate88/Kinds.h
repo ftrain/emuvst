@@ -31,11 +31,18 @@ struct Ctl {
     float vel = 1, env = 0;            // the note's velocity 0..1; the operator's envelope now
     bool held = true;                  // the key is down
     uint32_t seed = 1;
+    // its unison (57.2): the copies of the model wanted (a model that takes none plays one) and each one's pitch over hz;
+    // phase, where a copy's cycle starts at the note (0 the first's; a model with a phase starts there)
+    int nu = 1;
+    double mult[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+    float phase = 0;
 };
 using Start = void (*)(Mem, const Ctl&);
 using Block = void (*)(Mem, const Ctl&);
 using Tick = float (*)(Mem, float pm); // one sample; pm: the modulators' sum (as an oscillator's phase modulation)
-struct Model { const char* name; Start start; Block block; Tick tick; };
+// uni: it takes unison (57.2), each copy of it a voice, its state in the operator's memory (a model that uses that memory
+// for itself cannot)
+struct Model { const char* name; Start start; Block block; Tick tick; bool uni = false; };
 // a field of the editor: the operator's value it sets (its JSON key), the label and tip, and the models that have it
 // (bit m: model m; 0: all)
 struct Field { const char* key; const char* label; const char* tip; unsigned models; };
@@ -52,7 +59,14 @@ struct State {
     alignas(16) unsigned char st[stateBytes];
     int model = -1;
     Tick tick = nullptr;
+    int nu = 1; // the copies sounding (57.2): one in st, or two to eight in the operator's memory, a state each
 };
+// a copy's memory: the operator's own (and st) for one; else its state at u's place in the memory, and no memory of its own
+inline Mem copyMem(State& s, float* buf, int u) { return s.nu > 1 ? Mem { nullptr, buf + u * int(stateBytes / sizeof(float)) } : Mem { buf, s.st }; }
+inline float tickCopy(State& s, float* buf, int u, float pm) { return s.tick(copyMem(s, buf, u), pm); }
+static_assert(8 * stateBytes <= memLen * int(sizeof(float)), "eight copies' states fit the operator's memory");
+// the model an operator of this type and wave plays takes unison
+bool takesUnison(int opType, int wave);
 void noteOn(State& s, float* buf, const Ctl& c);  // the note's start: the memory zeroed, the model's start
 void control(State& s, float* buf, const Ctl& c); // a control block (a model changed under a held note starts again)
 // the table as the screen's (the lines of ui/model.js M.KINDS, one a kind)

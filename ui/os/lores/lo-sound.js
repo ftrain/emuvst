@@ -133,7 +133,10 @@ function operator(r, p) {
     if (pitched) tg.push(toggle(k, 'fixed', 'FIXED PITCH'));
     if (t === 'SAMPLE') tg.push(toggle(k, 'rev', 'REVERSE'), toggle(k, 'keytrack', 'KEYS'));
     if (tg.length) rows.push({ row: tg });
-    if (['FM', 'TABLE', 'PD'].includes(t) || (t === 'OSC' && !noise)) { rows.push(opRow(k, 'unison', 'UNISON')); rows.push(opRow(k, 'detune', 'SPREAD')); }
+    if (window.S88App.opUnison(op)) { // (spec 57.1, 57.2: CHORUS tunes the unison by a ratio; a kind's model that takes a unison has one)
+      rows.push(opRow(k, 'unison', 'UNISON')); rows.push(opRow(k, 'detune', 'SPREAD'));
+      rows.push({ bar: 'op.chorus', args: { k }, label: 'CHORUS', col: 'op' + t, o: {} });
+    }
     rows.push(opRow(k, 'pan')); rows.push(opRow(k, 'vel', 'VELOCITY'));
     rows.push({ head: 'ITS ENVELOPE' });
     envRows('op', k, op.env || {}).forEach(x => rows.push(x));

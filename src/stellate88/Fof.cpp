@@ -41,7 +41,7 @@ void set(Mem m, const Ctl& c) {
 }
 void start(Mem m, const Ctl& c) {
     Fofs& f = state<Fofs>(m);
-    f.ph = 1; // (the first grains on the first sample)
+    f.ph = 1 - double(c.phase); // (the first grains on the first sample; a unison's other copies a part of a period on)
     set(m, c);
 }
 float tick(Mem m, float pm) {
@@ -81,6 +81,6 @@ float tick(Mem m, float pm) {
 }
 
 } // namespace
-const Model FOF = { "FOF", start, set, tick };
+const Model FOF = { "FOF", start, set, tick, true };
 } // namespace kind
 } // namespace s88

@@ -18,6 +18,15 @@ void lend(kind::Ctl& c, const Op& o, const Bank& bank, int note) {
     }
     if (o.type == OP_VECTOR) c.tab = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
 }
+// its unison (57.2): nu copies, spread as an oscillator's (DETUNE's cents about the note, its routes' det added), or by
+// CHORUS's ratio (from the note to it)
+void spread(kind::Ctl& c, const Op& o, int nu, float det) {
+    c.nu = nu < 1 ? 1 : nu > 8 ? 8 : nu;
+    for (int u = 0; u < c.nu; ++u) {
+        const double x = c.nu > 1 ? double(u) / (c.nu - 1) : 0;
+        c.mult[u] = c.nu == 1 ? 1 : o.chorus > 0 ? s88m::pow(double(o.chorus), x) : s88m::pow(2.0, double(o.detune + det) * (2 * x - 1) / 1200);
+    }
+}
 } // namespace
 
 void Engine::kindStart(OpState& s, const Op& o, int note, float vel, uint32_t seed) {
@@ -32,10 +41,11 @@ void Engine::kindStart(OpState& s, const Op& o, int note, float vel, uint32_t se
     c.pos = kind::clip(o.pos / 127, 0, 1);
     c.posY = kind::clip(o.posY / 127, 0, 1);
     c.posZ = kind::clip(o.posZ / 127, 0, 1);
+    spread(c, o, unisonOf(o), 0);
     kind::noteOn(s.kind, s.pl.buf, c);
 }
 
-void Engine::kindBlock(OpState& s, const Op& o, const Voice& v, double hz, int n, float pos, float posY, float posZ) {
+void Engine::kindBlock(OpState& s, const Op& o, const Voice& v, double hz, int n, float pos, float posY, float posZ, int nu, float det) {
     kind::Ctl c;
     lend(c, o, cur->bank, v.note);
     c.hz = hz;
@@ -50,6 +60,7 @@ void Engine::kindBlock(OpState& s, const Op& o, const Voice& v, double hz, int n
     c.posZ = posZ;
     c.env = s.env;
     c.held = s.st == 1 || s.st == 2;
+    spread(c, o, nu, det);
     kind::control(s.kind, s.pl.buf, c);
 }
 

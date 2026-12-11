@@ -1276,6 +1276,7 @@ void buildBar(const MangleCtx& c0, const BarSource& src, long kStart, NoteList& 
                 x.len = reps > 1 && q + 1 < reps ? 0.9f / float(reps) : float(nt.l) - float(q) / float(reps);
                 x.n = int16_t(nt.n);
                 x.u = q == 0 ? nt.u : int16_t(-1); x.lead = nt.lead; // (a ratchet's repeats carry the vowel on)
+                x.rv = uint8_t(nt.rv);
                 x.v = clampVel(float(laneVel > 0 ? laneVel : nt.v) * (1 - float(q) * 0.12f));
                 if (nt.g && q == 0) x.flags |= MNote::G;
                 if (nt.a) x.flags |= MNote::A;

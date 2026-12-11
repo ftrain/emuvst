@@ -21,11 +21,11 @@ void Engine::runCommand(const Command& c) {
     case Command::Play: play(); break;
     case Command::Stop: stop(); break;
     case Command::NoteOn: noteOn(c.a, c.b, c.c); break;
-    case Command::NoteOff: noteOff(c.a, c.b); break;
+    case Command::NoteOff: noteOff(c.a, c.b, c.c); break;
     // a note played on the screen (its pads, its keys) as a keyboard's MIDI note: on a drum track the pads start at C1
     // (36), as handleMidi maps them, so a pad's note is 36 + pad (and records pad)
     case Command::LiveNoteOn: liveNoteOn(c.a, screenNote(c.a, c.b), c.c); break;
-    case Command::LiveNoteOff: liveNoteOff(c.a, screenNote(c.a, c.b)); break;
+    case Command::LiveNoteOff: liveNoteOff(c.a, screenNote(c.a, c.b), c.c); break;
     case Command::Queue: queuePattern(c.a, c.b); break;
     case Command::SetCur:
         if (c.a >= 0 && c.a < numTracks) { trk[size_t(c.a)].cur = c.b; trk[size_t(c.a)].queued = -1; trk[size_t(c.a)].barDirty = true; }
@@ -677,9 +677,9 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         if (nextLive <= nextDue && nextLive <= nextMidi && li >= 0) {
             const LiveEv e = liveQ[li];
             liveQ[li] = liveQ[--numLive];
-            if (e.layer >= 0) { if (e.type == ev::ON) noteOnLayer(e.t, e.layer, e.note, e.vel, e.flags); else noteOffLayer(e.t, e.layer, e.note); }
+            if (e.layer >= 0) { if (e.type == ev::ON) noteOnLayer(e.t, e.layer, e.note, e.vel, e.flags); else noteOffLayer(e.t, e.layer, e.note, e.vel); }
             else if (e.type == ev::ON) noteOn(e.t, e.note, e.vel, e.flags);
-            else noteOff(e.t, e.note);
+            else noteOff(e.t, e.note, e.vel);
             continue;
         }
         if (nextMidi <= nextDue) { handleMidi(midi[mj++]); continue; }
@@ -691,7 +691,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
             if (e.layer >= 0) noteOnLayer(e.t, e.layer, e.note, e.vel, e.flags, e.pat - 1, e.u, e.ut, e.lead);
             else noteOn(e.t, e.note, e.vel, e.flags, e.pat - 1, e.u, e.ut, e.lead);
             break;
-        case ev::OFF: if (e.layer >= 0) noteOffLayer(e.t, e.layer, e.note); else noteOff(e.t, e.note); break;
+        case ev::OFF: if (e.layer >= 0) noteOffLayer(e.t, e.layer, e.note, e.vel); else noteOff(e.t, e.note, e.vel); break; // (vel: its release velocity)
         case ev::HR: hardRestart(e.t, e.layer); break;
         case ev::STEP:
             rt.playStep = e.pat >= 0 ? e.local : -1;

@@ -39,6 +39,7 @@ interface S88AppApi {
   soundLo: { OPF: Record<string, SoundField>; ENVF: Record<string, SoundField>; PF: Record<string, SoundField>; OPN: string[] }; // (sound.js)
   /** operator k of the sound in front */
   soundOp(c: CommandCtx, k: number): Operator; // (sound.js)
+  opUnison(op: Partial<Operator> | null | undefined): boolean; // (sound.js: UNISON, SPRD and CHORUS, spec 57.2)
   soundParts: {
     OPN: string[]; clamp(v: number, a: number, b: number): number; rnd(r: () => number, n: number): number; PP(c: CommandCtx): Path;
     opOf(c: CommandCtx, k: number): Operator; chainOk(c: CommandCtx, k: number): boolean; tabOf(c: CommandCtx, k: number): 'MANGLE' | 'SOUND';

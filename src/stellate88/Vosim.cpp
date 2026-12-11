@@ -21,7 +21,7 @@ void set(Mem m, const Ctl& c) {
     v.pulses = 1 + int(clip(c.posY, 0, 1) * 7.99f);
     v.decay = 0.95f - 0.75f * clip(c.posZ, 0, 1);
 }
-void start(Mem m, const Ctl& c) { Vos& v = state<Vos>(m); v.ph = 1; v.at = 99; set(m, c); }
+void start(Mem m, const Ctl& c) { Vos& v = state<Vos>(m); v.ph = 1 - double(c.phase); v.at = 99; set(m, c); }
 float tick(Mem m, float pm) {
     Vos& v = state<Vos>(m);
     const double inc = v.inc * (1 + double(pm) > 0.05 ? 1 + double(pm) : 0.05);
@@ -41,6 +41,6 @@ float tick(Mem m, float pm) {
 }
 
 } // namespace
-const Model VOSIM = { "VOSIM", start, set, tick };
+const Model VOSIM = { "VOSIM", start, set, tick, true };
 } // namespace kind
 } // namespace s88
