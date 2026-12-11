@@ -129,7 +129,29 @@ C.defs('global', [
     tip: (c, a) => { const pk = A.presetPicker(a), it = pk.items.find(i => i.name === a.name); return it && it.rec && it.rec.about ? /** @type {string} */ (it.rec.about) : it ? 'Load ' + it.name + (it.cat ? ' (' + it.cat + ')' : '') + ' into ' + ({ kit: 'the kit', pad: 'pad ' + ((a.pad != null ? a.pad : U.pad) + 1), patch: 'the sound', insert: 'insert slot ' + ((a.slot || 0) + 1), fx: 'effect slot ' + 'ABC'[a.slot || 0], mangles: 'the mangles', grooves: 'the pattern', library: 'the pattern', voice: 'the singer' })[pk.for] : 'Load a preset'; }, // a preset with a note (its about: spec 37.1) says that instead
     gen: (c, r) => { const fors = /** @type {PresetFor[]} */ (c.drum ? ['kit', 'pad'] : ['patch']).concat(['insert', 'fx', 'mangles', 'grooves', 'library', 'voice']), f = fors[Math.floor(r() * fors.length)], cx = { for: f, slot: f === 'fx' ? Math.floor(r() * 3) : 0, pad: f === 'pad' ? Math.floor(r() * 8) : undefined }, it = A.presetPicker(cx).items; return it.length ? Object.assign(cx, { name: it[Math.floor(r() * it.length)].name }) : null; },
     run: (c, a) => { const it = A.presetPicker(a).items.find(i => i.name === a.name); if (!it) return []; Host.say('Loaded ' + it.name); return A.presetOps(a, it.rec); } },
+  // a pattern heard before it is picked (a groove, THE LIBRARY's): once through, on the track's own sound at the song's
+  // tempo; the pattern you have is not touched. Again, or another, stops the one playing
+  { id: 'preset.hear', args: { for: 'str', name: 'str' }, label: 'HEAR IT', icon: 'speaker', when: (c, a) => (a.for === 'library' || a.for === 'grooves') && !!hearable(a),
+    tip: (c, a) => 'Hear ' + (a.name || 'the pattern') + ' once on ' + c.tr.name + ', before you load it',
+    gen: (c, r) => { const f = r() < 0.5 ? 'library' : 'grooves', it = A.presetPicker({ for: f }).items; return it.length ? { for: f, name: it[Math.floor(r() * it.length)].name } : null; },
+    run: (c, a) => { const p = hearable(a); if (p) A.hearPattern(c.t, p); } },
 ]);
+/** @param {{ for?: string, name?: string }} a */
+function hearable(a) { const it = A.presetPicker(/** @type {PresetContext} */ (a)).items.find(i => i.name === a.name), p = it && it.rec.pattern; return p && Array.isArray(p.notes) && p.notes.length ? p : null; }
+/** @type {ReturnType<typeof setTimeout>[]} */
+let hearing = [];
+// a pattern played once by the clock of the page (no song edited): on a drum track a note's n is its pad
+A.hearPattern = (t, p) => {
+  hearing.forEach(clearTimeout); hearing = [];
+  const tr = M.song.tracks[t]; if (!tr) return;
+  const step = 15000 / (M.song.bpm || 120), drum = tr.mode === 3;
+  if (M.start) M.start();
+  for (const x of p.notes) {
+    const n = drum ? ((tr.kit && tr.kit[x.n] && typeof tr.kit[x.n].note === 'number') ? /** @type {number} */ (tr.kit[x.n].note) : 36 + x.n) : x.n, v = x.v || 100;
+    hearing.push(setTimeout(() => { try { M.noteOn(t, n, v); } catch (e) { /* no engine */ } }, x.s * step));
+    hearing.push(setTimeout(() => { try { M.noteOff(t, n); } catch (e) { /* no engine */ } }, (x.s + Math.max(0.5, (x.l || 1) - 0.1)) * step));
+  }
+};
 /** @returns {MenuItem[]} */
 A.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }, { sep: true }, { cmd: 'view.lores', args: { on: 1 } }, { cmd: 'machine.expanded' }, { cmd: 'setup.boot' }];
 A.addTrackItems = () => {

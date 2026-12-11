@@ -94,10 +94,11 @@ function presets(c) {
     draw: (i, x, yy, w, hh, hv, sel) => { G.icon('folder', x + 4, yy + 4, sel ? 'white' : 'g4'); K.label('fl.cat' + i, x + 20, yy + hh / 2, w - 24, cats[i], sel ? 'white' : 'ink'); }, click: i => C.exec('presets.cat', { cat: cats[i] }), tip: i => 'Show ' + cats[i] });
   const shown = shownPresets();
   const lx = c.x + 164, lw = 300;
-  K.list('fl.pre', lx, y, lw, h, { n: shown.length, rowH: 20, sel: U.files.sel, cmds: ['presets.pick', 'preset.load'],
+  K.textField('fl.q', lx, y, lw, 18, { cmd: 'presets.search', get: () => U.files.q || '', set: v => C.exec('presets.search', { value: v }), allowEmpty: true, placeholder: 'find… (a name, a genre)', max: 24, tip: C.tipOf('presets.search') });
+  K.list('fl.pre', lx, y + 24, lw, h - 24, { n: shown.length, rowH: 20, sel: U.files.sel, cmds: ['presets.pick', 'preset.load'],
     draw: (i, x, yy, w, hh, hv, sel) => { const p = shown[i]; K.label('fl.pn' + i, x + 6, yy + hh / 2, w - 70, p.name, sel ? 'white' : 'ink'); K.label('fl.pc' + i, x + w - 64, yy + hh / 2, 60, p.src === 'USER' ? 'USER' : catOf(p), sel ? 'white' : 'g5', 'small', 'right'); },
     click: i => C.exec('presets.pick', { i }), dbl: i => { C.exec('presets.pick', { i }); load(kind, shown[i]); }, tip: i => shown[i].name });
-  if (!shown.length) K.label('fl.nopre', lx + 10, y + 16, lw - 20, L.presets[kind] && L.presets[kind].length ? 'None in ' + U.files.cat : 'Loading presets…', 'g5');
+  if (!shown.length) K.label('fl.nopre', lx + 10, y + 40, lw - 20, L.presets[kind] && L.presets[kind].length ? 'None in ' + U.files.cat : 'Loading presets…', 'g5');
   const p = shown[U.files.sel];
   const ix = lx + lw + 10, iw = c.x + c.w - 6 - ix;
   const r = K.panel(ix, y, iw, h, p ? p.name : 'PRESET', { col: 'g3', icon: 'star' });
@@ -113,6 +114,7 @@ function presets(c) {
   }
   if (kind === 'fx') ['A', 'B', 'C'].forEach((s, k) => K.button('fl.fx' + k, r.x + k * 70, r.y + 40, 64, 24, { cmd: 'preset.load', args: { for: 'fx', slot: k, name: p.name }, label: 'SLOT ' + s, icon: null, tip: 'Load into effect slot ' + s }));
   else K.button('fl.load', r.x, r.y + 40, 160, 28, { cmd: 'preset.load', args: loadArgs(kind, p), label: 'LOAD', icon: 'import', primary: true, tip: 'Load it into ' + where });
+  if (kind === 'library' || kind === 'grooves') K.button('fl.hear', r.x + 168, r.y + 40, 110, 28, { cmd: 'preset.hear', args: { for: kind, name: p.name }, label: 'HEAR IT', icon: 'speaker' });
   if (p.src === 'USER') K.button('fl.pdel', r.x + r.w - 100, r.y + 40, 100, 28, { cmd: 'preset.delete', args: { kind, name: p.name }, label: 'DELETE' });
 }
 V.files = { KINDS, allOf, catOf, shownPresets, diskItems, INITS, refresh, loadArgs: (/** @type {string} */ k, /** @type {{ name: string }} */ p) => loadArgs(k, p) }; // (LO-RES's FILES lists them too)

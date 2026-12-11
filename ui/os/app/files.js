@@ -38,7 +38,9 @@ function factsOf(it) {
 // every preset of a kind, the factory's and yours
 const allOf = (/** @type {string} */ kind) => /** @type {PresetRec[]} */ (kind === 'library' ? A.patternLibrary() : L.loadPresets(kind) || []).map(p => Object.assign({ src: 'ROM' }, p)).concat((L.user[kind] || []).map(u => { try { return Object.assign({ src: 'USER', cat: 'USER' }, typeof u.json === 'string' ? JSON.parse(u.json) : u.json, { name: u.name }); } catch (e) { return null; } }).filter(Boolean));
 const catOf = (/** @type {PresetRec} */ p) => p.cat || (p.mode != null ? D.MODE_NAME(p.mode) : p.modes ? p.modes.map(D.MODE_NAME).join('/') : 'OTHER');
-const shownPresets = () => { const all = allOf(U.files.kind); return all.filter(p => U.files.cat === 'ALL' || catOf(p) === U.files.cat); };
+// (the search: part of a name, a genre's or its family's; THE LIBRARY's patterns are found by any genre that plays them)
+const found = (/** @type {PresetRec} */ p, /** @type {string} */ q) => !q || [p.name, p.genre, p.family].concat(/** @type {string[]} */ (p.genres || [])).some(x => typeof x === 'string' && x.toUpperCase().includes(q));
+const shownPresets = () => { const all = allOf(U.files.kind), q = U.files.q || ''; return all.filter(p => (U.files.cat === 'ALL' || catOf(p) === U.files.cat) && found(p, q)); };
 // the disks, in their order: the empty song, yours (as the disk box lists them), the demos (the INIT template is the
 // empty song's disk already)
 const diskItems = () => /** @type {DiskItem[]} */ ([{ kind: 'new', name: 'EMPTY SONG', sub: 'NEW' }])
@@ -76,7 +78,9 @@ C.defs('files', [
       else { const b = await L.api('loadSong', a.name); if (!b) return Host.say("Couldn't read " + a.name); const s = await L.songFromPNG(P.fromB64(b)); if (!s) return Host.say(a.name + ' has no song in it'); Doc.load(s, { undoable: true, label: 'OPEN' }); }
       Host.say('Opened ' + M.song.name);
     } },
-  { id: 'presets.kind', args: { v: 'int' }, label: 'PRESET KIND', short: (c, a) => KINDS[a.v][1], on: (c, a) => U.files.kind === KINDS[a.v][0], icon: (c, a) => KINDS[a.v][2], tip: (c, a) => 'Presets: ' + KINDS[a.v][1].toLowerCase(), gen: (c, r) => ({ v: rnd(r, KINDS.length) }), run: (c, a) => { U.files.kind = KINDS[a.v][0]; U.files.cat = 'ALL'; U.files.sel = -1; } },
+  { id: 'presets.kind', args: { v: 'int' }, label: 'PRESET KIND', short: (c, a) => KINDS[a.v][1], on: (c, a) => U.files.kind === KINDS[a.v][0], icon: (c, a) => KINDS[a.v][2], tip: (c, a) => 'Presets: ' + KINDS[a.v][1].toLowerCase(), gen: (c, r) => ({ v: rnd(r, KINDS.length) }), run: (c, a) => { U.files.kind = KINDS[a.v][0]; U.files.cat = 'ALL'; U.files.q = ''; U.files.sel = -1; } },
+  { id: 'presets.search', args: { value: 'str' }, label: 'FIND A PRESET', noIcon: 'text', tip: 'Type part of a name, or of a genre: the list shows only those',
+    gen: (c, r) => ({ value: ['HOUSE', 'DUB', 'BASS', ''][rnd(r, 4)] }), run: (c, a) => { U.files.q = String(a.value || '').toUpperCase().slice(0, 24); U.files.sel = -1; } },
   { id: 'presets.cat', args: { cat: 'str' }, label: 'PRESET CATEGORY', icon: 'folder', tip: (c, a) => 'Show ' + a.cat, gen: (c, r) => { const cats = /** @type {string[]} */ (['ALL']).concat([...new Set(allOf(U.files.kind).map(catOf))]); return { cat: cats[rnd(r, cats.length)] }; }, run: (c, a) => { U.files.cat = a.cat; U.files.sel = -1; } },
   { id: 'presets.pick', args: { i: 'int' }, label: 'LOOK AT A PRESET', icon: 'star', tip: 'Select a preset', gen: (c, r) => { const n = shownPresets().length; return n ? { i: rnd(r, n) } : null; }, run: (c, a) => { U.files.sel = a.i; } },
   { id: 'preset.delete', args: { kind: 'str', name: 'str' }, label: 'DELETE A PRESET', icon: 'trash', tip: (c, a) => 'Delete your preset ' + a.name, when: (c, a) => !!a.name, needs: () => KINDS.some(([k]) => (L.user[k] || []).length) ? null : ['sound.keep', { value: 'MINE' }], confirm: { title: 'DELETE PRESET', text: (c, a) => 'Delete ' + a.name + '?', ok: 'DELETE' },

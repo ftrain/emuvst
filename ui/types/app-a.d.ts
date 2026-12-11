@@ -656,6 +656,8 @@ interface S88AppApi {
   presetOps(cx: PresetContext, rec: PickRec): Op[];
   /** THE LIBRARY: the factory's drum patterns and its genres' themes, the themes in the song's key and scale */
   patternLibrary(): PickRec[];
+  /** a pattern played once on a track's sound at the song's tempo (preset.hear), the one before stopped */
+  hearPattern(t: number, p: { len: number; notes: { s: number; n: number; l?: number; v?: number }[] }): void;
   presetPicker(cx?: PresetContext): PresetPick;
   ramp(param: number | string, value: number, smooth?: string | null, local?: RampLocal | null): void;
   removeTrack(i: number): void;

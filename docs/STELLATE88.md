@@ -6826,7 +6826,14 @@ and leaves the song's tempo, swing and key as they are (a GROOVE takes its tempo
 of a song, not its start). FILES's PRESETS has a LIBRARY kind, its categories DRUMS, BASS, KEYS and LEAD, and the
 picked one shows its genre and family, how many more genres share it, and its cells as the genre writes them.
 
-Not yet (roadmap 3): browsing by genre and feel, hearing one before it is picked, saving your own into it, GENRE DESIGN
+Every kind of preset can be searched (`presets.search`, `U.files.q`: part of a name, or of a genre or family; a library
+pattern is found by any genre that plays it). `preset.hear { for: 'library' | 'grooves', name }` plays a pattern once
+on the track's own sound at the song's tempo (`A.hearPattern`: notes on and off by the screen's clock, a drum pattern's
+pads by the kit's notes), the song untouched; hearing another stops the one playing. HI-RES and LO-RES FILES both
+have the search box and HEAR IT.
+
+Not yet (roadmap 3): browsing by feel, saving your own into it, GENRE DESIGN
 drawing on it, a theme past one bar, a genre's colour, trim and tone shown. Tests: tests/ui/tests.js (each drum
 pattern once, a theme a genre per role, the kick of HOUSE DRUMS on pad 1 four to the floor, the tempo kept, drums
-refused off a drum track, HOUSE BASS on C2 then D2 with the key, FILES's LIBRARY with the lints).
+refused off a drum track, HOUSE BASS on C2 then D2 with the key, FILES's LIBRARY with the lints, the search by
+genre, HEAR IT's four notes on the track and the song untouched).

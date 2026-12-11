@@ -1275,7 +1275,16 @@ module.exports = (H, assert) => {
     assert(V.files.shownPresets().length === n && H.hit('fl.load'), 'the leads, one picked: ' + V.files.shownPresets().length);
     K.lint.clear(); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
     assert.deepStrictEqual([[...K.lint.keys()], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], []], 'the lints hold');
-    U.files.kind = 'patches'; U.files.cat = 'ALL'; U.files.sel = -1; U.files.tab = 0;
+    // the search finds a pattern by any genre that plays it; HEAR IT plays it on the track's sound and edits nothing
+    C.exec('presets.cat', { cat: 'ALL' }); C.exec('presets.search', { value: 'dub' }); const fs = V.files.shownPresets();
+    assert(fs.length && fs.length < lib.length && fs.every(r => /DUB/.test([r.name, r.genre, r.family].concat(r.genres).join(' '))), 'found by genre: ' + fs.length);
+    C.exec('presets.pick', { i: 0 }); H.frames(2); assert(H.hit('fl.hear') && H.hit('fl.q'), 'HEAR IT and the search box');
+    const on = [], was = M.noteOn, before = json(); M.noteOn = (t, n, v) => on.push([t, n]);
+    try { assert(C.exec('preset.hear', { for: 'library', name: 'HOUSE BASS' }) !== false, 'heard'); await H.until(() => on.length >= 4, 15000 / M.song.bpm * 16 + 50); }
+    finally { M.noteOn = was; }
+    assert.deepStrictEqual(on.map(x => x[1]), [38, 38, 38, 38], 'four notes on the track: ' + json(on)); assert(on.every(x => x[0] === m), 'on its track');
+    assert.strictEqual(json(), before, 'the song untouched');
+    U.files.kind = 'patches'; U.files.cat = 'ALL'; U.files.q = ''; U.files.sel = -1; U.files.tab = 0;
     Doc.load(JSON.parse(saved));
   };
   return T;

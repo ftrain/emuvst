@@ -41,8 +41,12 @@ function presets(r, p) {
   LO.btn('lo.fl.cat', cs[1][0], b.y, cs[1][1], 26, { cmd: 'lo.sheet', args: { kind: 'presetCats' }, label: G.fit(String(U.files.cat), cs[1][1] - 30, 'small'), icon: 'folder', tip: 'Which category' });
   LO.btn('lo.fl.load', cs[2][0], b.y, cs[2][1], 26, { cmd: 'preset.load', args: sel ? F().loadArgs(kind, sel) : { name: '' }, label: 'LOAD', icon: 'import', face: sel ? 'select' : null, inkOff: sel ? 'white' : 'ink', disabled: !sel || !C.when('preset.load', F().loadArgs(kind, sel)), tip: sel ? 'Load ' + sel.name + ' into the track' : 'Tap a preset first' });
   LO.btn('lo.fl.pdel', cs[3][0], b.y, cs[3][1], 26, { cmd: 'preset.delete', args: { kind, name: sel && sel.src === 'USER' ? sel.name : '' }, label: '', tip: 'Delete this preset' });
-  if (!shown.length) { K.label('lo.fl.nop', x + 4, b.y + 44, w - 8, 'NONE HERE', 'g5', 'small'); return; }
-  LO.list('lo.fl.p', { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, shown.map((q, i) => ({ label: q.name, hint: q.src === 'USER' ? 'YOURS' : F().catOf(q), on: i === U.files.sel, cmd: 'presets.pick', args: { i }, leads: q.src === 'USER' ? ['preset.delete'] : null })).sort((a, c) => (c.hint === 'YOURS') - (a.hint === 'YOURS'))); // (yours first)
+  // the search, and a pattern heard before it is loaded (a groove, THE LIBRARY's)
+  const hear = kind === 'library' || kind === 'grooves', cq = K.cols(x, w, hear ? ['1fr', 90] : ['1fr'], 2);
+  K.textField('lo.fl.q', cq[0][0], b.y + 28, cq[0][1], 26, { cmd: 'presets.search', get: () => U.files.q || '', set: v => C.exec('presets.search', { value: v }), allowEmpty: true, max: 24, font: 'small', elide: true, placeholder: 'find…', tip: C.tipOf('presets.search') });
+  if (hear) LO.btn('lo.fl.hear', cq[1][0], b.y + 28, cq[1][1], 26, { cmd: 'preset.hear', args: { for: kind, name: sel ? sel.name : '' }, label: 'HEAR', icon: 'speaker', disabled: !sel || !C.when('preset.hear', { for: kind, name: sel.name }), tip: 'Hear the pattern once, before you load it' });
+  if (!shown.length) { K.label('lo.fl.nop', x + 4, b.y + 72, w - 8, 'NONE HERE', 'g5', 'small'); return; }
+  LO.list('lo.fl.p', { x: b.x, y: b.y + 56, w: b.w, h: b.h - 56 }, shown.map((q, i) => ({ label: q.name, hint: q.src === 'USER' ? 'YOURS' : F().catOf(q), on: i === U.files.sel, cmd: 'presets.pick', args: { i }, leads: q.src === 'USER' ? ['preset.delete'] : null })).sort((a, c) => (c.hint === 'YOURS') - (a.hint === 'YOURS'))); // (yours first)
 }
 LO.SHEETS.presetKinds = () => ({ title: 'PRESETS', items: V.files.KINDS.map(([k, n], v) => ({ label: n, cmd: 'presets.kind', args: { v }, on: U.files.kind === k })) });
 LO.SHEETS.presetCats = () => { const all = V.files.allOf(U.files.kind), cats = ['ALL'].concat([...new Set(all.map(V.files.catOf))]); return { title: 'CATEGORY', items: cats.map(cat => ({ label: cat, icon: 'folder', cmd: 'presets.cat', args: { cat }, on: U.files.cat === cat })) }; };
@@ -56,7 +60,7 @@ function inits(r, p) {
 LO.add({ key: 'files', name: 'FILES', icon: 'pFiles', tab: 'more', hi: 'files', tip: 'Save, open, presets, init',
   views: [{ key: 'song', name: 'SONG', covers: ['file.save', 'file.saveAs', 'file.rename', 'file.export', 'file.import', 'file.new', 'file.open'] },
     { key: 'disks', name: 'DISKS', covers: ['files.tab', 'song.init', 'disk.open', 'disk.delete'] },
-    { key: 'presets', name: 'PRESETS', covers: ['presets.kind', 'presets.cat', 'presets.pick', 'preset.load', 'preset.delete'] },
+    { key: 'presets', name: 'PRESETS', covers: ['presets.kind', 'presets.cat', 'presets.search', 'presets.pick', 'preset.load', 'preset.hear', 'preset.delete'] },
     { key: 'init', name: 'INIT', covers: ['init.part'] }],
   draw(r, p) {
     // (NEW SONG and OPEN go to a tab of HI-RES FILES: the view follows)

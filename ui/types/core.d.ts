@@ -279,7 +279,7 @@ interface UiState {
     genre: string | null; seed: number; amount: number; said: string; sort: string; desc: number; q: string; reveal: string | null;
     members: number[]; length: string; lyric: string;
   };
-  files: { tab: number; kind: string; cat: string; sel: number; songs: SongEntry[] | null; loading: boolean };
+  files: { tab: number; kind: string; cat: string; q: string; sel: number; songs: SongEntry[] | null; loading: boolean };
   design: { tool: number; prog: number; sel: string; wire: { from: string; out: number } | null; view: number;
     /** GENRE DESIGN's: the genre being designed, changed since saved, the search, the genre it was opened from */
     g: BandGenre | null; gdirty: number; gq: string; gsel: string };
