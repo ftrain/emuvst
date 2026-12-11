@@ -175,7 +175,7 @@ const WORDS = {
 };
 
 // a block (def, repeat, for, while, if) gathers its lines until its end, and runs whole
-const OPEN = /^(def|repeat|for|while|if)\b/, END = /^end\b/;
+const OPEN = /^(def|repeat|for|while|if|mangle)\b/, END = /^end\b/;
 /** how deep a line leaves the block it is in @param {string} src */
 const depth = src => src.split('\n').reduce((d, l) => { const t = l.replace(/#.*$/, '').trim(); return d + (OPEN.test(t) && !/\bend$/.test(t) ? 1 : 0) - (END.test(t) ? 1 : 0); }, 0);
 
