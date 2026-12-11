@@ -15,6 +15,14 @@ and they are given here in brackets.
   new HI-RES feature adds, so parity holds (the LO-RES parity test and the touch walk).
 - **Deferred (2026-12-09):** "Defer open source and plugins." No code signing until Paul asks (2026-12-08).
 - **Last (2026-12-07):** the visual pass and the icons. After them, plugins people share as PNGs.
+- **The architecture (2026-12-11):** "low level things expressed in microcode, high level things expressed in SPL, a
+  rich development environment, and a rich, extensible component library. Then if we want a new frontend (i.e. to
+  eject from the retro fiction) we simply make it. If we want to refactor out plugins, we can do that too. If we want
+  to teach people how to compose a fugue or an acid track, we have an engine for making tutorials for building up
+  songs from one note to a whole song." So: what runs per sample is microcode (and the engine's block instructions
+  under it); what builds (songs, genres, designs, racks, voices, the composer, the demos, the tests' set-ups) is SPL
+  over the commands; the screens are views of both and hold no logic of their own; the library is SPL functions and
+  microcode blocks. A tutorial is an SPL program run a step at a time, each step said, heard and undoable.
 - **Kept (2026-12-08):** the ROM cards' CUBE patches keep the sound the long-frame fix gave them (88211c4).
 
 ## Next, in order
@@ -99,6 +107,11 @@ DESIGN.
    the jacks' lights showing the signal; the same graph as DESIGN's board, two views of one patch. Before them, from
    what Pd has and DESIGN lacks: notes and gates into a design, tables (wavetables, samples), per-sample logic and an
    EXPR node, buses between designs.
+   *(2026-12-11, Paul: a rack is an SPL program. The order: the block instructions in the engine; each module an SPL
+   function in a library (ui/spl/racks/east.spl, west.spl, big70s.spl) that adds its nodes, wires them, names its
+   knobs and returns its jacks; `patch(a.out, b.in)` a cable (design.wire); a rack a script ending in a playable patch,
+   one undo step; the rack view and DESIGN's board two drawings of the graph it built, a hand re-patch writable back as
+   a script; the console reading the cables aloud. First: `patch`, and one EAST voice from the nodes there today.)*
 
 ### 1b. THE STUDIOS: the research cards [Paul, 2026-12-11]
 
