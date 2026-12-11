@@ -5,7 +5,7 @@ interface HelpArea { name: string; where?: string; text: string; cmds: string[] 
 /** one task, step by step */
 interface HelpHowto { title: string; steps: string[] }
 /** a chapter: a page of the machine (or THE MACHINE, what is everywhere) */
-interface HelpChapter { key: string; title: string; lead: string; about: string[]; areas: HelpArea[]; howto: HelpHowto[] }
+interface HelpChapter { key: string; title: string; lead: string; about: string[]; areas: HelpArea[]; howto: HelpHowto[]; parts?: string }
 /** an icon family in the glossary: each icon, what it is a picture of */
 interface HelpIconFamily { family: string; title: string; icons: { name: string; is: string }[] }
 /** a tutorial's step: done when cmd (or one of cmds) runs, with args among its arguments if given; try: an example of
