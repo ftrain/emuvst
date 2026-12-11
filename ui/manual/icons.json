@@ -205,4 +205,14 @@
 {"name":"driver","is":"a tracker's table on a screen, rows of numbers, the row playing lit: the STELLATE 84 music driver"},
 {"name":"padmute","is":"a drum pad struck through in red: this pad muted"},
 {"name":"lowcut","is":"the high-pass curve on a screen, the lows rolled off: LOW CUT"},
-{"name":"budget","is":"a strip of slots, most of them taken: the chip budget"}]}]
+{"name":"budget","is":"a strip of slots, most of them taken: the chip budget"},
+{"name":"shLine","is":"a straight blue rod from corner to corner: a line"},
+{"name":"shCurve","is":"a blue rod bent in an arch: a curve"},
+{"name":"shBox","is":"an empty blue frame: a box drawn round"},
+{"name":"shSolidBox","is":"a solid blue block: a filled box"},
+{"name":"shOval","is":"an empty blue ring, wider than tall: an ellipse drawn round"},
+{"name":"shSolidOval","is":"a solid blue egg on its side: a filled ellipse"},
+{"name":"shShape","is":"a lumpy blue cut-out: a shape drawn round and filled"},
+{"name":"shSpray","is":"a red spray can and its mist of dots: the airbrush"},
+{"name":"shDither","is":"a card of white and blue in a checker: a dithered fill"},
+{"name":"shGradient","is":"a card shaded in bands, purple through red and yellow to white: a gradient fill"}]}]

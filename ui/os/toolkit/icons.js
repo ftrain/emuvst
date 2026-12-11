@@ -459,6 +459,26 @@ const I = G.ICONS = {
   'fx:VINYL': { 12: ['.........##.', '...####.#WW#', '..#KKKK##WW#', '.#KKKKKK#WW#', '#KKKKKKKKWW#', '#KKKrrKKWW#.', '#KKKrrKKWW#.', '#KKKKKKKK#..', '.#KKKKKK#...', '..#KKKK#....', '...####.....', '............'], 16: ['................', '............##..', '...........#WW#.', '.....####..#WW#.', '...##KKKK###WW#.', '..#KKddddKK#WW#.', '..#KddddKKK#WW#.', '.#KKddKKKKKWW#..', '.#KKKKrrrKKWW#..', '.#KKKKrrrKWW#...', '.#KKKKrrrKWW#...', '..#KKKKKKKK#....', '..#KKKKKKKK#....', '...##KKKK##.....', '.....####.......', '................'] },
   // a telephone handset: the sound down a phone line
   'fx:LO-FI': { 12: ['.####.......', '#rrrr#......', '#rrrr#......', '#rrrr##.....', '.##rrrr#....', '...##rrr#...', '.....#rr###.', '......#rrrr#', '......#rrrr#', '.......#rrr#', '.......#rrr#', '........###.'], 16: ['................', '..#####.........', '.#rrrrr#........', '.#rrrrr#........', '.#rrrrr##.......', '..##rrrrr#......', '...#rrrrrr#.....', '....##rrrrr#....', '......##rrr###..', '.......#rrrrrr#.', '........#rrrrr#.', '........#rrrrr#.', '.........##rrr#.', '..........#rrr#.', '...........###..', '................'] },
+  // a straight blue rod from corner to corner: a line
+  shLine: { 12: ['........###.', '.......#bbb#', '......#bbbb#', '.....#bbbbb#', '....#bbbbb#.', '...#bbbbb#..', '..#bbbbb#...', '.#bbbbb#....', '#bbbbb#.....', '#bbbb#......', '#bbb#.......', '.###........'] },
+  // a blue rod bent in an arch: a curve
+  shCurve: { 12: ['............', '............', '............', '....####....', '..##bbbb##..', '.#bbbbbbbb#.', '.#bbbbbbbb#.', '#bbbb##bbbb#', '#bbb#..#bbb#', '.###....###.', '............', '............'] },
+  // an empty blue frame: a box drawn round
+  shBox: { 12: ['............', '.##########.', '#bbbbbbbbbb#', '#bbbbbbbbbb#', '#bb######bb#', '#bb#....#bb#', '#bb#....#bb#', '#bb######bb#', '#bbbbbbbbbb#', '#bbbbbbbbbb#', '.##########.', '............'] },
+  // a solid blue block: a filled box
+  shSolidBox: { 12: ['............', '.##########.', '#bbbbbbbbbb#', '#bbbbbbbbbb#', '#bbbbbbbbbb#', '#bbbbbbbbbb#', '#bbbbbbbbbb#', '#bbbbbbbbbb#', '#bbbbbbbbbb#', '#bbbbbbbbbb#', '.##########.', '............'] },
+  // an empty blue ring, wider than tall: an ellipse drawn round
+  shOval: { 12: ['............', '....####....', '..##bbbb##..', '.#bbbbbbbb#.', '#bbb####bbb#', '#bb#....#bb#', '#bb#....#bb#', '#bbb####bbb#', '.#bbbbbbbb#.', '..##bbbb##..', '....####....', '............'] },
+  // a solid blue egg on its side: a filled ellipse
+  shSolidOval: { 12: ['............', '....####....', '..##bbbb##..', '.#bbbbbbbb#.', '#bbbbbbbbbb#', '#bbbbbbbbbb#', '#bbbbbbbbbb#', '#bbbbbbbbbb#', '.#bbbbbbbb#.', '..##bbbb##..', '....####....', '............'] },
+  // a lumpy blue cut-out: a shape drawn round and filled
+  shShape: { 12: ['...##.....#.', '..#bb#..##b#', '.#bbbb##bbb#', '#bbbbbbbbb#.', '#bbbbbbbbb#.', '#bbbbbbbbb#.', '#bbbbbbbbb#.', '#bbbbbbbbb#.', '#bbbbbbbbb#.', '#bbbb##bbbb#', '#b###..###b#', '.#........#.'] },
+  // a red spray can and its mist of dots: the airbrush
+  shSpray: { 12: ['........#..#', '......#..#..', '..####..#..#', '.#SSSS#..#..', '.######.....', '#rrrrrr#....', '#rWrrrr#....', '#rWrrrr#....', '#rrrrrr#....', '#rrrrrr#....', '#rrrrrr#....', '.######.....'] },
+  // a card of white and blue in a checker: a dithered fill
+  shDither: { 12: ['.##########.', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '.##########.'] },
+  // a card shaded in bands, purple through red and yellow to white: a gradient fill
+  shGradient: { 12: ['.##########.', '#PPPPPPPPPP#', '#PPPPPPPPPP#', '#EEEEEEEEEE#', '#EEEEEEEEEE#', '#OOOOOOOOOO#', '#OOOOOOOOOO#', '#JJJJJJJJJJ#', '#JJJJJJJJJJ#', '#WWWWWWWWWW#', '#WWWWWWWWWW#', '.##########.'] },
 };
 const PT = G.POINTERS = {
   // the arrow: point

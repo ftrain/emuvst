@@ -60,7 +60,7 @@
     {
       "name": "SHAPES",
       "where": "PAINT",
-      "text": "Being built: the lines, curves, boxes and ellipses, filled or not, the airbrush and the patterned fills.",
+      "text": "Press, drag, let go. LINE, CURVE (bent through the point dragged farthest out), BOX and OVAL (from its middle; TV ROUND: a circle round on the TV) draw with the brush; SOLID BOX, SOLID OVAL and SHAPE (drawn round) fill with the colour. AIRBRUSH sprays dots as you move. DITHER and GRADIENT fill the area you press: dots of the colour on the background, or shades from the colour on. Settings: TOOL.",
       "cmds": []
     },
     {
