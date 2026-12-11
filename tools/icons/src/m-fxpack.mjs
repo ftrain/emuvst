@@ -3,7 +3,7 @@
 // the coil of a reverb tank's spring (SPRING), a rotary speaker's horn spinning over its cabinet (ROTARY), a wah pedal
 // from the side (WAH), a wave swelling and shrinking on a screen (TREMOLO), a light bulb lit (EXCITER), an open mouth
 // (FORMANT), an S struck through (DE-ESSER), the ring modulator's sign (RING MOD), a rack unit's four push buttons
-// (DIMENSION), a cassette (TAPE), a tuning fork (RESONATOR) a telephone handset (LO-FI) and a record (VINYL).
+// (SPACE), a cassette (TAPE), a tuning fork (RESONATOR) a telephone handset (LO-FI) and a record (VINYL).
 const PI = Math.PI;
 // a wave's height column by column, a bar of flat colour centred on the screen's middle row (between rows c - 1 and c)
 const swell = (P, x0, hs, c) => { hs.forEach((h, i) => P.rect(x0 + i, c - h / 2, 1, h, 'A')); return P; };
@@ -42,7 +42,7 @@ export const icons = {
   'fx:RING MOD': { is: 'a ring with a cross in it: the ring modulator\'s sign, two signals multiplied',
     12: P => P.ring(6, 6, 5, 2, 'o').outline().line(4, 4, 7, 7, 'K').line(7, 4, 4, 7, 'K'),
     16: P => P.ring(8, 8, 6, 2, 'o').outline().line(5, 5, 10, 10, 'K').line(10, 5, 5, 10, 'K') },
-  'fx:DIMENSION': { is: 'a rack unit with four push buttons in a row: the Dimension\'s four modes',
+  'fx:SPACE': { is: 'a rack unit with four push buttons in a row: the chorus\'s four modes',
     12: P => { P.rect(1, 2, 10, 4, 'd').rect(1, 6, 10, 4, 'K').outline(); for (const x of [2, 4, 7, 9]) P.rect(x, 7, 1, 2, 'W'); return P.rect(2, 3, 1, 1, 'E'); },
     16: P => { P.rect(2, 3, 11, 4, 'd').rect(2, 8, 11, 4, 'w').outline(); for (const x of [4, 7, 10]) P.rect(x, 8, 1, 4, '#'); return P.rect(2, 7, 11, 1, '#').rect(3, 4, 1, 1, 'E'); } },
   'fx:TAPE': { is: 'a cassette, its tape wound on the left hub: tape (its warmth, its hiss)',

@@ -18,7 +18,7 @@ drums({K: four(), H: sixteenths(), O: offbeats()})
 themes(themes_techno())
 
 drummer("DRUM:TIGHT KIT", "10", 6, 0)
-bass("ANALOG:ACID", "303", 0, 6, 0)
+bass("ANALOG:ACID", "ACID", 0, 6, 0)
 chair3("LOFI:ARP 8BIT", "ARP", "SYNTH", "LINE", -10, 0)
 lead("TRIO:SYNC LEAD", "SYNTH", "SYNTH", "VARY", "NONE", -2, 0)
 colour(0, "SOFT", 55, 100, 0, 0, 8, "NONE", 0, "FREE", 0)

@@ -54,7 +54,7 @@ Engine::~Engine() {
 
 void Engine::prepare(double rate, int block) {
     sr = rate;
-    sing::lfTables(); // the singing voice's glottal tables, built here rather than on the audio thread
+    sing::pulseTables(); // the singing voice's glottal tables, built here rather than on the audio thread
     maxBlock = std::max(16, block);
     trackBuf.assign(size_t(numTracks * 2 * maxBlock), 0.f);
     vblocks.clear(); // four voices' control blocks for a whole block, and the reference's one
@@ -279,7 +279,7 @@ int Engine::noteOn(int t, int note, int vel, int flags, int prog, int u, int ut,
     TrackRt& rtp = trk[size_t(t)];
     if (prog >= 0) rtp.prog = tr.progOk(prog); // (a scheduled note's program: what live notes play from now on)
     const int pg = tr.progOk(rtp.prog);
-    // a pad muted live never triggers: it neither sounds nor chokes its group (a 909's mute; the sequence, the mangles
+    // a pad muted live never triggers: it neither sounds nor chokes its group (a drum machine's mute; the sequence, the mangles
     // and the SUBs go on as ever, Sequencer.cpp drops the scene's and the lanes' muted pads before they get here)
     if (tr.mode == MODE_DRUMS && (livePadMask(tr) >> imod(note, 8)) & 1) return -1;
     // every operator lifted into a MANGLE's layer: the track's own sound has nothing left to play (its layers play)

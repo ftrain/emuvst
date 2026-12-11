@@ -120,7 +120,7 @@ export const icons = {
       '..oooo....',
       'oooo......']).outline(),
     24: P => P.bits(2, 4, ['oooooo', '  oooooo', '    oooooo', '      oooooo', '        oooooo', '          oooooo', '            oooooo', '              oooooo', '            oooooo', '          oooooo', '        oooooo', '      oooooo', '    oooooo', '  oooooo', 'oooooo']).outline() },
-  slide: { is: 'a playground slide: one note slides into the next (303 slide)',
+  slide: { is: 'a playground slide: one note slides into the next (the acid slide)',
     12: P => P.bits(2, 1, [
       'qqq......',
       'qqqq.....',

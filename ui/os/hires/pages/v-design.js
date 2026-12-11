@@ -207,7 +207,7 @@ function rack(g, x, y, w, h) {
   rpan.y = clamp(rpan.y, 0, Math.max(0, total + 8 - h));
   if (wantY) K.scrollbar('rk.sby', x + pw, y, SB, h, { axis: 'y', pos: rpan.y, view: h, total: total + 8, notch: 16, set: v => { rpan.y = v; }, area: { x, y, w: pw, h }, tip: 'Scroll the rack' });
   G.fill(x, y, pw, h, 'black');
-  K.region(x, y, pw, h, { id: 'rk.rack', under: true, cmd: 'design.select', tip: 'The rack: click an output jack, then an input, for a cable. Drag a knob to turn it', click: () => { U.design.wire = null; C.exec('design.select', { id: '' }); } });
+  K.region(x, y, pw, h, { id: 'rk.rack', under: true, cmd: 'design.select', tip: 'The rack: click an output jack, then an input, for a cable. Drag a knob to turn', click: () => { U.design.wire = null; C.exec('design.select', { id: '' }); } });
   G.clip(x, y, pw, h);
   const ox = x + 4, oy = y + 4 - rpan.y, shown = (/** @type {number} */ rx, /** @type {number} */ ry, /** @type {number} */ rw, /** @type {number} */ rh) => ry >= y && ry + rh <= y + h && rx >= x && rx + rw <= x + pw;
   /** @type {Map<string, { x: number, y: number }>} */ const hole = new Map();

@@ -15,9 +15,9 @@ preset.load for="fx" slot=1 name="PING-PONG 1/8"
 preset.load for="fx" slot=2 name="ENSEMBLE"
 tracks(6)
 
-# ---- the drums: a 909
+# ---- the drums: the CLUB kit
 setup(0, 2, "DRUMS", 72.3, [10, 0, 0])
-preset.load for="kit" name="909" t=0
+preset.load for="kit" name="CLUB" t=0
 beat("FLOOR", {K: "x...x...x...x...", C: "....x.......x...", O: "..x...x...x...x.", H: "xxxxxxxxxxxxxxxx"}, 104, 76, 120, 0)
 pattern.new
 beat("INTRO", {K: "x...x...x...x...", H: "..x...x...x...x."}, 104, 76, 120, 0)

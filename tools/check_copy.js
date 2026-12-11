@@ -99,6 +99,7 @@ function scan() {
   }
   // the real names taken out, anywhere in the machine (tools/real_names.js keeps the list)
   for (const b of require('./real_names.js').scan()) bad.push(b + ': a real name');
+  for (const b of require('./real_names.js').shown()) bad.push(b);
   return bad;
 }
 

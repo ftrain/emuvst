@@ -758,7 +758,7 @@ module.exports = (H, assert) => {
     assert.strictEqual(json(M.song), start, 'undo, step by step, back to the start');
     C.exec('roll.draw');
   };
-  T['notes: a SUB\'s box by hand: grown, shrunk (the variant notes it drops said first, undone), moved, stopped at a neighbour and the pattern\'s edge; the drum grid and the 303 steps'] = async () => {
+  T['notes: a SUB\'s box by hand: grown, shrunk (the variant notes it drops said first, undone), moved, stopped at a neighbour and the pattern\'s edge; the drum grid and the STEPS'] = async () => {
     const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); C.exec('pattern.new'); U.roll.fold = 0; U.roll.zx = 0; U.roll.zy = 0; U.roll.scroll = 54; H.page('notes');
     const start = json(M.song), p = () => V.pattern(), u = (k = 0) => p().subs[k], at = (k = 0) => [u(k).s, u(k).len, u(k).lo, u(k).hi];
     const plain = () => p().notes.map(n => [n.s, n.n]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), rel = v => u().vars[v].notes.map(n => [n.s, n.n]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -816,7 +816,7 @@ module.exports = (H, assert) => {
     const dg = H.hit('dg.grid'), dsw = dg.w / p().len, drh = dg.h / 8, [dtx, dty] = H.center(H.hit('sub.t0')); H.drag(dtx, dty, dtx, dty - drh); assert.deepStrictEqual(at(), [0, 4, 5, 7], 'a pad more');
     H.page('notes'); const [drx, dry] = H.center(H.hit('sub.r0')); H.drag(drx, dry, drx + 2 * dsw, dry); assert.deepStrictEqual(at(), [0, 6, 5, 7], 'two steps more');
     H.page('notes'); const [dbx, dby] = H.center(H.hit('sub.b0')); H.drag(dbx, dby, dbx, dby + 2 * drh); assert.deepStrictEqual(at(), [0, 6, 5, 7], 'no pad past the eighth');
-    // the 303 steps: only its ends and a drag inside
+    // the STEPS: only its ends and a drag inside
     const m = M.song.tracks.findIndex(x => x.mode === 1 || x.mode === 2); V.selectTrack(m); C.exec('pattern.new'); U.roll.view = 1; C.exec('sub.add', { s: 2, len: 4, lo: 0, hi: 127 }); H.page('notes');
     assert(!H.hit('sub.t0'), 'no rows on the steps'); const ssw = H.hit('st.notes').w / p().len, [sx, sy] = H.center(H.hit('sub.r0')); H.drag(sx, sy, sx + 2 * ssw, sy); assert.deepStrictEqual(at(), [2, 6, 0, 127], 'two steps more');
     H.page('notes'); const [smx, smy] = H.center(H.hit('sub.move0')); H.drag(smx, smy, smx - 2 * ssw, smy + 30); assert.deepStrictEqual(at(), [0, 6, 0, 127], 'moved to the start');
@@ -826,7 +826,7 @@ module.exports = (H, assert) => {
   };
   // (the walk: a LOOP-length CCM song from COMPOSE, its drums one SUB over every step and pad; with the SUB tool its move
   // grip was the drum grid's own rect, two controls on one spot)
-  T['notes: a SUB over the whole grid in view (drums, 303 steps, roll): its move grip sits on the grid, nothing overlaps'] = async () => {
+  T['notes: a SUB over the whole grid in view (drums, STEPS, roll): its move grip sits on the grid, nothing overlaps'] = async () => {
     const t0 = U.track, start = json(M.song), p = () => V.pattern();
     C.exec('roll.sub');
     for (const [pred, view, lo, hi, grid] of [[x => x.mode === 3, 0, 0, 7, 'dg.grid'], [x => x.mode === 1 || x.mode === 2, 1, 0, 127, 'st.notes'], [x => x.mode === 0, 0, 0, 127, 'roll.grid']]) {
@@ -934,12 +934,31 @@ module.exports = (H, assert) => {
     const r = require('child_process').spawnSync(process.execPath, [path.join(R, '../tools/os_packages.mjs'), '--check'], { encoding: 'utf8' });
     assert.strictEqual(r.status, 0, r.stdout + r.stderr);
   };
-  T['no knobs: the toolkit has no knob widget, no page draws a rotary control; values are bars (14.2)'] = async () => {
+  T['no knobs: the toolkit has no knob widget, no page draws a rotary control; values are bars (14.2), but for THE RACKS\' RACK view (49.1)'] = async () => {
     assert.strictEqual(K.knob, undefined, 'no K.knob'); assert.strictEqual(K.miniKnob, undefined, 'no K.miniKnob');
     const files = H.osFiles();
     // (a word before K is another name: THE RACKS' faceplates, RK.knob, are a module's rows, not the toolkit's widget)
     for (const f of files) assert(!/\bK\.(mini)?[kK]nob\b|[kK]nob\s*=\s*\(/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '')), path.basename(f) + ' draws no knob');
-    for (const p of VIEWS()) { H.page(p.key); assert(!K.hits.some(h => /knob/i.test(h.kind || '')), p.key + ': no knob region'); }
+    // the one exception (14.2): the RACK view draws its modules' settings as round knob faces, regions rk.k.*, a picture of
+    // the hardware; they are drawn by v-design.js alone, and only with DESIGN's RACK view up
+    const rackKnob = (/** @type {any} */ h) => /^rk\.k\./.test(h.id || '');
+    for (const f of files) if (path.basename(f) !== 'v-design.js') assert(!/'rk\.k\./.test(fs.readFileSync(f, 'utf8')), path.basename(f) + ' draws none of the RACK view\'s knobs');
+    const view0 = U.design.view, start = V.clone(M.song);
+    try {
+      for (const v of [0, 1]) {
+        U.design.view = v;
+        for (const p of VIEWS()) {
+          H.page(p.key); H.frames(1);
+          assert(!K.hits.some(h => /knob/i.test(h.kind || '')), p.key + ': no knob region');
+          if (!(p.key === 'design' && v === 1)) assert(!K.hits.some(rackKnob), p.key + (v ? ' (RACK)' : '') + ': no round knob');
+        }
+      }
+      // and the exception is there: a rack on DESIGN's RACK view turns its settings by knob faces
+      await window.S88C.exec('song.init', {}, { confirmed: true }); H.frames(1);
+      const r = await window.S88App.splRun(fs.readFileSync(path.join(R, 'spl', 'racks', 'east.spl'), 'utf8')); assert(r.ok, 'east.spl: ' + r.error);
+      H.page('design'); U.design.view = 1; H.frames(2); assert(K.hits.some(rackKnob), 'the RACK view: its knobs');
+      U.design.view = 0; H.frames(2); assert(!K.hits.some(rackKnob), 'the BOARD view: none');
+    } finally { U.design.view = view0; window.S88App.setSong(start); H.frames(1); }
   };
   T['icons: made from their vector sources; every icon the pages named exists, at a size it is drawn at; colour icons outlined in black'] = async () => {
     const run = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '../../tools/make_icons.mjs'), '--check'], { encoding: 'utf8' });

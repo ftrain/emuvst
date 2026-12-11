@@ -18,7 +18,7 @@ drums({K: "x..x..x.x..x....", S: "....x..x..x.x...", H: "x.x.x.x.x.x.x.xx"})
 themes(themes_synthpop())
 
 drummer("DRUM:TIGHT KIT", "80", 3, 0)
-bass("ANALOG:ACID", "303", 0, 6, 0)
+bass("ANALOG:ACID", "ACID", 0, 6, 0)
 chair3("PHYS:BOWED METAL", "PAD", "SYNTH", "STAB", 13, 0)
 lead("VOICE:CHOIR AAH", "CHOIR", "SINGER", "VARY", "NONE", -11, 0)
 colour(0, "SOFT", 40, 80, 0, 0, 25, "NONE", 0, "FREE", 0)

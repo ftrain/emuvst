@@ -72,7 +72,7 @@ int main() {
 
     // ---- 1. the rules on a small song
     {
-        // KICK (a kit with an 808 kick), BASS (E1 to E2), KEYS (chords A2 to E4), PAD (C4 to C5, held), LEAD (C4 to G5)
+        // KICK (a kit with a BOOM KICK), BASS (E1 to E2), KEYS (chords A2 to E4), PAD (C4 to C5, held), LEAD (C4 to G5)
         auto notes = [](std::initializer_list<int> ns, int len, int step, int vel = 100) { std::string s; int k = 0; for (int n : ns) { s += std::string(s.empty() ? "" : ",") + "{\"s\":" + std::to_string(k * step) + ",\"n\":" + std::to_string(n) + ",\"l\":" + std::to_string(len) + ",\"v\":" + std::to_string(vel) + "}"; ++k; } return s; };
         auto track = [](const std::string& name, int mode, const std::string& ns, const std::string& more = "") {
             return "{\"name\":\"" + name + "\",\"mode\":" + std::to_string(mode) + ",\"level\":80,\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[" + ns + "]}]" + more + "}";

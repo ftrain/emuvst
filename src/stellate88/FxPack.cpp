@@ -400,22 +400,22 @@ void Rotary::process(const float* p, const float* inL, const float* inR, float* 
     gl.end();
 }
 
-// ============================================================================ DIMENSION
-// The Dimension D (SDD-320): the track as one into a bucket-brigade line read twice, the two reads swept in antiphase by
+// ============================================================================ SPACE
+// A mono-compatible chorus of the early 1980s: the track as one into a bucket-brigade line read twice, the two reads swept in antiphase by
 // one triangle (the four buttons: a slower, shallower sweep to a faster, deeper one), each through the BBD's filter
 // (TONE), and their difference added to the left and taken from the right. The sides move; their sum is the input,
 // untouched: whatever it does in stereo, it does nothing in mono. WIDTH how much of it.
 namespace { constexpr double DIM_HZ[4] = { 0.22, 0.25, 0.33, 0.5 }, DIM_MS[4] = { 0.45, 0.7, 1.0, 1.4 }; }
 
-void Dimension::prepare(double rate) {
+void Space::prepare(double rate) {
     sr = rate;
     bbd.init(size_t(sr * 0.012));
     lpHz = -1;
     reset();
 }
-void Dimension::reset() { bbd.clear(); lp[0].reset(); lp[1].reset(); ph = 0; gl.have = false; }
+void Space::reset() { bbd.clear(); lp[0].reset(); lp[1].reset(); ph = 0; gl.have = false; }
 
-void Dimension::process(const float* p, const float* inL, const float* inR, float* outL, float* outR, int n, const FxCtx&) {
+void Space::process(const float* p, const float* inL, const float* inR, float* outL, float* outR, int n, const FxCtx&) {
     const int mode = pick(p[0], 4);
     const float hz = 3000 + 9000 * u01(p[2]);
     if (hz != lpHz) { lp[0].lowpass(hz, 0.6, sr); lp[1].lowpass(hz, 0.6, sr); lpHz = hz; }

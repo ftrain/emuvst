@@ -36,13 +36,13 @@ void fft(std::vector<cd>& a, bool inverse) { // iterative radix 2, in place; inv
 }
 } // namespace
 
-LfShape lfShape(double rd) {
+PulseShape pulseShape(double rd) {
     rd = std::clamp(rd, 0.3, 2.7);
-    // Fant (1995), "The LF-model revisited": the R parameters predicted from Rd
+    // the four-parameter model as revised in 1995: the R parameters predicted from Rd
     const double ra = (-1 + 4.8 * rd) / 100, rk = (22.4 + 11.8 * rd) / 100;
     const double x = 0.11 * rd / (0.5 + 1.2 * rk) - ra;
     const double rg = rk / (4 * x);
-    LfShape s;
+    PulseShape s;
     s.tp = 1 / (2 * rg);
     s.te = s.tp * (1 + rk);
     s.ta = ra;
@@ -76,12 +76,12 @@ LfShape lfShape(double rd) {
     return s;
 }
 
-double lfValue(const LfShape& s, double t) {
+double pulseValue(const PulseShape& s, double t) {
     if (t <= s.te) return s.E0 * s88m::exp(s.alpha * t) * s88m::sin(PI_ / s.tp * t);
     return -(1 / (s.eps * s.ta)) * (s88m::exp(-s.eps * (t - s.te)) - s88m::exp(-s.eps * (1 - s.te)));
 }
 
-LfTables::LfTables() {
+PulseTables::PulseTables() {
     int o = 0;
     for (int m = 0; m < MIPS; ++m) {
         harm[m] = int(std::floor(2 * s88m::pow(2.0, m / 2.0) + 1e-9)); // 2, 2.83 -> 2 ...: half octaves
@@ -98,10 +98,10 @@ LfTables::LfTables() {
     std::vector<cd> X(M);
     for (int r = 0; r < RD_N; ++r) {
         const double rd = RD_LO + RD_STEP * float(r);
-        const LfShape s = lfShape(rd);
+        const PulseShape s = pulseShape(rd);
         te[r] = float(s.te);
         std::vector<double> x(M);
-        for (int i = 0; i < M; ++i) x[size_t(i)] = lfValue(s, double(i) / M);
+        for (int i = 0; i < M; ++i) x[size_t(i)] = pulseValue(s, double(i) / M);
         // the flow, integrated (zero at the start, and back to zero by the area balance)
         double u = 0, umax = 1e-12;
         std::vector<double> U(M + 1);
@@ -135,14 +135,14 @@ LfTables::LfTables() {
     }
 }
 
-const LfTables& lfTables() {
-    static const LfTables t;
+const PulseTables& pulseTables() {
+    static const PulseTables t;
     return t;
 }
 
 int lfMip(double f0, double sr) {
     const double hmax = 0.46 * sr / std::max(1.0, f0);
-    const LfTables& T = lfTables();
+    const PulseTables& T = pulseTables();
     int m = 0;
     while (m < MIPS - 1 && double(T.harm[m + 1]) <= hmax) ++m;
     return m;

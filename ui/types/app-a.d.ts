@@ -492,7 +492,7 @@ type LaneShapedAt = (shape: string, k0: number, prev: number, cur: number, next:
 interface MangleAt { op?: number }
 /** a grid's rows, as a SUB's box reads them: the row's note from the top, where notes rise downward */
 interface NoteRows { y0: number; rh: number; n: number; note(r: number): number | null | undefined; down: boolean }
-/** a grid as a SUB's drag reads it: step 0's x, a step's width, its rows (null: the 303 steps) */
+/** a grid as a SUB's drag reads it: step 0's x, a step's width, its rows (null: the STEPS) */
 interface NoteGeo { gx: number; sw: number; rows: NoteRows | null }
 /** a drag on the roll, as the page keeps it: where a SUB's grab began, the band's corner, the moves so far */
 interface NoteDrag { x0: number; y0: number; t0: number; mode?: string; bx?: number; by?: number; ds?: number; dn?: number; [k: string]: unknown }

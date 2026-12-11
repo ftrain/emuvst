@@ -11,7 +11,7 @@ const M = window.S88, D = window.S88D = /** @type {S88DefsApi} */ ({});
  * @returns {NonNullable<S88Model[K]> | T} */
 const pref = (name, fallback, ok) => { const v = M && M[name]; return v && (!ok || ok(v)) ? v : fallback; };
 
-D.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'PHYS', 'ADD', 'SPECTRA', 'VECTOR', 'LA', 'SHAPER', 'FORMANT', 'CHAOS'];
+D.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'PHYS', 'ADD', 'SPECTRA', 'VECTOR', 'SPLICE', 'SHAPER', 'FORMANT', 'CHAOS'];
 if (M.OPTYPES && M.OPTYPES.length >= 9) D.OPTYPES = M.OPTYPES.slice();
 D.OPTYPE_TIP = { OFF: 'Silent', OSC: 'Oscillator', FM: 'Sine with feedback, for FM', TABLE: 'Wavetable',
   PD: 'Phase distortion', PLUCK: 'Plucked string', SAMPLE: 'Sample from the library', VOICE: 'Formant singer, 1 to 4 voices', DRUM: 'Analog drum' };
@@ -34,7 +34,7 @@ D.WAVE_TIP = { 0: 'A pure tone', 1: 'Soft and hollow, odd harmonics', 2: 'Bright
   36: "A chip's long noise, pitched by the note", 37: "A chip's short noise loop, a metallic tone at the note", 38: 'Random steps at the note\'s pitch' };
 D.PD_SHAPES = pref('PD_SHAPES', ['SAW', 'SQUARE', 'PULSE', 'DOUBLE SINE', 'SAW-PULSE', 'RESO 1', 'RESO 2', 'RESO 3']);
 D.PLUCK_EXC = pref('PLUCK_EXCITE', ['NOISE', 'SOFT', 'PICK', 'BOWED']);
-D.DRUMS = pref('DRUM_MODELS', ['808 KICK', '909 KICK', '808 SNARE', '909 SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL']);
+D.DRUMS = pref('DRUM_MODELS', ['BOOM KICK', 'CLUB KICK', 'BOOM SNARE', 'CLUB SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL']);
 D.RATIOS = pref('RATIOS', [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16]);
 D.ALGOS = pref('ALGOS', [
   { name: 'STACK', mods: [[], [0], [1], [2]], out: [3] },
@@ -163,7 +163,7 @@ D.RATE_SYNC = M.RATE_SYNC || ['4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', 
 // a table from model.js as names, whatever its entries are
 D.names = list => (list || []).map(x => { if (x == null) return ''; if (typeof x !== 'object') return String(x); const o = /** @type {{ name?: unknown, label?: unknown, id?: unknown }} */ (x); return String(o.name || o.label || o.id || ''); });
 // help sentences in sentence case (the engine's tables write them in capitals): labels are CAPS, help is a sentence
-D.sentence = s => { s = String(s || '').trim(); if (!s || /[a-z]/.test(s)) return s; const t = s.toLowerCase().replace(/\b(i|ii|iii|iv|v|vi|vii)\b/g, m => m.toUpperCase()).replace(/\b(lfo|midi|fm|pd|dac|bpm|ms|eq|adsr|303|808|909|kx\S*)\b/g, m => m.toUpperCase()); return t.charAt(0).toUpperCase() + t.slice(1); };
+D.sentence = s => { s = String(s || '').trim(); if (!s || /[a-z]/.test(s)) return s; const t = s.toLowerCase().replace(/\b(i|ii|iii|iv|v|vi|vii)\b/g, m => m.toUpperCase()).replace(/\b(lfo|midi|fm|pd|dac|bpm|ms|eq|adsr|kx\S*)\b/g, m => m.toUpperCase()); return t.charAt(0).toUpperCase() + t.slice(1); };
 D.INSERT_TIP_0 = { OFF: 'No insert', 'TRANCE GATE': '16-step gate in time with the song', CHOPPER: 'Repeats, reverses or skips slices at random',
   FILTER: 'Resonant filter swept by an LFO', DRIVE: 'Overdrive', CRUSHER: 'Bit and rate crusher', AUTOPAN: 'Autopan in time with the song',
   COMPRESSOR: 'Compressor, with a mix for parallel compression', TRANSIENT: 'More or less attack and sustain',
@@ -249,7 +249,7 @@ D.MANGLE_DEFS = [
   { type: 'GROOVE', kind: 'gen', modes: [3], tip: "A genre's drum pattern on this kit", p: [['genre', 'GENRE', 't', 0, 0, 'HOUSE']] },
   { type: 'ARP', kind: 'gen', modes: MP, tip: 'Arpeggiate the held notes', p: [['mode', 'MODE', 'o', ['UP', 'DOWN', 'UP-DOWN', 'RANDOM', 'ORDER', 'CHORD'], 0, 0], ['rate', 'RATE', 'o', 'DIVS', 0, 1], ['oct', 'OCTAVES', 'n', 1, 4, 1], ['gate', 'GATE %', 'n', 5, 100, 50], ['latch', 'LATCH', 'o', ['OFF', 'ON'], 0, 0]] },
   { type: 'PROGRESSION', kind: 'gen', modes: [0, 1], tip: 'Chords you type, or the song chords', p: [['text', 'CHORDS', 't', 0, 0, 'SONG'], ['bars', 'BARS EACH', 'n', 1, 8, 1], ['style', 'STYLE', 'o', ['BLOCK', 'STAB', 'OFFBEAT', 'STRUM', 'PAD', 'ARP'], 0, 0], ['low', 'LOW NOTE', 'n', 24, 84, 48], ['spread', 'SPREAD', 'n', 0, 3, 0], ['vel', 'VELOCITY', 'n', 1, 127, 90]] },
-  { type: 'ACID', kind: 'gen', modes: [1], tip: 'A 303 line with slides and accents', p: [['seed', 'SEED', 'n', 0, 999, 1], ['steps', 'STEPS', 'n', 1, 32, 16], ['density', 'DENSITY %', 'n', 0, 100, 70], ['slide', 'SLIDE %', 'n', 0, 100, 25], ['accent', 'ACCENT %', 'n', 0, 100, 30], ['range', 'OCTAVES', 'n', 1, 3, 1], ['lock', 'LOCK', 'o', ['OFF', 'ON'], 0, 1]] },
+  { type: 'ACID', kind: 'gen', modes: [1], tip: 'An acid line with slides and accents', p: [['seed', 'SEED', 'n', 0, 999, 1], ['steps', 'STEPS', 'n', 1, 32, 16], ['density', 'DENSITY %', 'n', 0, 100, 70], ['slide', 'SLIDE %', 'n', 0, 100, 25], ['accent', 'ACCENT %', 'n', 0, 100, 30], ['range', 'OCTAVES', 'n', 1, 3, 1], ['lock', 'LOCK', 'o', ['OFF', 'ON'], 0, 1]] },
   { type: 'THEME', kind: 'gen', modes: ALL, tip: 'A theme that follows the chords', p: [['text', 'THEME', 't', 0, 0, '1-..5-..3-..5-..']] },
   { type: 'FOLLOW', kind: 'rew', modes: MP, tip: 'Transpose the notes with the chords', p: [['how', 'HOW', 'o', ['DEGREE', 'SEMITONE'], 0, 0]] },
   { type: 'SCALE', kind: 'rew', modes: MP, tip: 'Snap or drop notes outside the scale', p: [['how', 'HOW', 'o', ['SNAP', 'DROP'], 0, 0]] },

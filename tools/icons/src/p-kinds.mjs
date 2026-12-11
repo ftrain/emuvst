@@ -2,7 +2,7 @@
 // INIT grid, LO-RES), 16 and 12, each size drawn for itself in the style of the operators (d-operators.mjs):
 // PHYS a row of organ pipes on their wind chest (a body that is blown, bowed or struck), ADD the drawbars of an
 // organ pulled out (partials added up), SPECTRA a prism parting a beam into its colours (a sound held as its
-// spectrum), VECTOR a joystick (four sources mixed by where it leans), LA a scope whose wave starts ragged and
+// spectrum), VECTOR a joystick (four sources mixed by where it leans), SPLICE a scope whose wave starts ragged and
 // settles into a sine (a sampled attack on a synthesised sustain), SHAPER a scope showing an S-shaped transfer
 // curve (a sine through a curve), FORMANT a pair of open lips (the mouth that shapes a vowel), CHAOS a double
 // pendulum (two arms that never swing the same way twice).
@@ -13,12 +13,12 @@ const wave = (P, x0, ys, ch) => { let py = null; ys.forEach((y, i) => { const x 
 const wave2 = (P, x0, ys, ch) => { wave(P, x0, ys, ch); return wave(P, x0, ys.map(y => y + 1), ch); };
 const samp = (fn, w, yc, amp) => Array.from({ length: w }, (_, i) => Math.round(yc - fn((i + 0.5) / w) * amp));
 
-// the waves on the scopes: LA ragged for its first third, then a sine; SHAPER the S of a soft clipper
+// the waves on the scopes: SPLICE ragged for its first third, then a sine; SHAPER the S of a soft clipper
 const RAG = [0.9, -1, 0.7, -0.6];
-const la = p => p < 0.36 ? RAG[Math.min(RAG.length - 1, Math.floor(p / 0.36 * RAG.length))] : 0.8 * Math.sin((p - 0.36) / 0.64 * 2 * Math.PI * 1.5);
+const splice = p => p < 0.36 ? RAG[Math.min(RAG.length - 1, Math.floor(p / 0.36 * RAG.length))] : 0.8 * Math.sin((p - 0.36) / 0.64 * 2 * Math.PI * 1.5);
 const shape = p => Math.tanh(3.5 * (2 * p - 1)) / Math.tanh(3.5);
 
-// ---------------------------------------------------------------- the scopes (LA, SHAPER), as the operators draw them
+// ---------------------------------------------------------------- the scopes (SPLICE, SHAPER), as the operators draw them
 const scope12 = (ys, wch, mat, axes) => P => {
   P.rect(0, 1, 12, 11, '#').rect(1, 2, 10, 6, 'K').rect(1, 9, 10, 2, mat).px(9, 9, 'E');
   if (axes) P.rect(1, 5, 10, 1, 'T').rect(5, 2, 1, 6, 'T');
@@ -182,8 +182,8 @@ const KINDS = {
   ADD: ['the drawbars of an organ, pulled out: partials added up', ADD],
   SPECTRA: ['a prism parting a beam into its colours: a sound held as its spectrum', SPECTRA],
   VECTOR: ['a joystick: four sources mixed by where it leans', VECTOR],
-  LA: ['a scope whose wave starts ragged and settles into a sine: a sampled attack on a synthesised sustain', {
-    12: scope12(samp(la, 10, 4.5, 2.5), 'A', 'b'), 16: scope16(samp(la, 12, 5.5, 3), 'A', 'b'), 24: scope24(la, 'A', 'b'), 32: scope32(la, 'A', 'b') }],
+  SPLICE: ['a scope whose wave starts ragged and settles into a sine: a sampled attack on a synthesised sustain', {
+    12: scope12(samp(splice, 10, 4.5, 2.5), 'A', 'b'), 16: scope16(samp(splice, 12, 5.5, 3), 'A', 'b'), 24: scope24(splice, 'A', 'b'), 32: scope32(splice, 'A', 'b') }],
   SHAPER: ['a scope showing an S-shaped transfer curve: a sine bent through it', {
     12: scope12(samp(shape, 10, 4.5, 2.5), 'O', 'y', true), 16: scope16(samp(shape, 12, 5.5, 3), 'O', 'y', true), 24: scope24(shape, 'O', 'y', true), 32: scope32(shape, 'O', 'y', true) }],
   FORMANT: ['a pair of open lips: formants, the mouth shaping a vowel', FORMANT],

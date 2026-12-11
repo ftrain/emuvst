@@ -113,7 +113,7 @@ note    = { s, n, l, v, p, c, r, o, g, a }
 ```
 `s` step, `n` MIDI note (or pad 0..7 on a drum track), `l` length in steps, `v` velocity, `p` chance %,
 `c` condition, `r` ratchet, `o` offset; new: **`g` slide** (1 = glide into this note from the one
-before, 303 style; on a drum track, nothing) and **`a` accent** (1 = accent).
+before, acid style; on a drum track, nothing) and **`a` accent** (1 = accent).
 
 ### Patch (one voice of the ISD-88)
 
@@ -125,7 +125,7 @@ New or changed fields over version 1, defaults in brackets:
   A slide onto a MONO voice already let go (its release still sounding) holds the gate again with that note alone on
   the voice's key stack, so its off ends the voice (before 2026-12-11 the note let go stayed on the stack and the voice
   sounded on through rests and into the next section: `s88arrange`).
-- `accent` 0..100 [50]: what an accented note does: louder, the filter envelope deeper and its decay shorter (303).
+- `accent` 0..100 [50]: what an accented note does: louder, the filter envelope deeper and its decay shorter (the acid line's).
 - `bits` 8..16 [16], `rate` 0 FULL | 1 32K | 2 22K | 3 11K [0], `law` 0 LINEAR | 1 COMPAND [0]: the voice's word, its
   width, its own clock (a hold at that rate, a choice of grit) and its companding (mu-law, 255); section 20.
 - `filter` 0 OFF | 1 LOW 12 | 2 LOW 24 | 3 BAND | 4 HIGH | 5 NOTCH | 6 ACID 24 [1] (section 12: ACID 24 is the nonlinear ladder).
@@ -153,7 +153,7 @@ op = { type, wave, pos, posY, posZ, ratio, fine, fixed, hz, level, fb, unison, d
 | PLUCK | a plucked string (a delay line fed back through a filter), excited by noise or by its modulators | 0 NOISE, 1 SOFT, 2 PICK, 3 BOWED | brightness; `damp` is the decay |
 | SAMPLE | a sample from the library (as v1) | | |
 | VOICE | the formant singer: a choir of 1 to 4 (section 2) | | the vowel offset |
-| DRUM | an analog drum circuit: 808 KICK, 909 KICK, 808 SNARE, 909 SNARE, TOM, CONGA, RIM, CLAP, CLOSED HAT, OPEN HAT, CYMBAL, COWBELL | the model | tone; `snap` is the attack/noise amount; env.d is the decay |
+| DRUM | an analog drum circuit: BOOM KICK, CLUB KICK, BOOM SNARE, CLUB SNARE, TOM, CONGA, RIM, CLAP, CLOSED HAT, OPEN HAT, CYMBAL, COWBELL | the model | tone; `snap` is the attack/noise amount; env.d is the decay |
 
 Any operator that sounds can also have a chain of its own mangles, on its card's MANGLE tab: it then plays the notes
 they make, as a layer (section 30). Until song version 4 that chain was a tenth kind, a MANGLE operator acting on the
@@ -197,7 +197,7 @@ as a kind of choir."*
 
 The target is a mid-80s text-to-speech box singing through a 1988 chip: a cascade formant synthesiser.
 
-- **Source:** a glottal pulse at the note's pitch (a Rosenberg or LF pulse, not a buzz or noise),
+- **Source:** a glottal pulse at the note's pitch (a smooth or a four-parameter pulse, not a buzz or noise),
   with a little jitter and shimmer, aspiration noise mixed by `breath`, and vibrato from `patch.speech.vib`.
 - **Tract:** five formant resonators in cascade (F1 to F5, with bandwidths), a nasal pole and zero
   for M, N and NG, and a parallel branch of resonators for fricatives and bursts (S, SH, F, TH,
@@ -234,7 +234,7 @@ The target is a mid-80s text-to-speech box singing through a 1988 chip: a cascad
 - **Proof:** a rendered word has a clear fundamental at the note's pitch and formant peaks where the
   phoneme table puts them, and the test renders "hello world" and the demo lyric to WAV. If a speech
   recogniser (whisper) can be installed, the test transcribes the render.
-- **Since section 21** (the singing voice): the source is an LF glottis read pitch-synchronously, each singer has a
+- **Since section 21** (the singing voice): the source is a PULSE glottis read pitch-synchronously, each singer has a
   singer's pitch (overshoot, scoop, a vibrato that comes in late), and a singer chooses RESON (this section's cascade),
   TUBE (a waveguide of the vocal tract) or FOF; the director's controls are PURE, SCATTER, SPREAD, BLEND, STAGE, BREATH
   SYNC, WHISTLE and SHAPE.
@@ -615,12 +615,12 @@ In STELLATE 88:
 - **Wavetables:** ROM sets in `ui/tables.json` + `ui/tables.wav`: the old saw and square sets, plus new
   sets from single cycles of the samples (organ, voice, piano, strings, bells), formant sweeps, PWM,
   sync sweeps, additive and FM-made sets.
-- **Presets** (`ui/presets/*.json`): at least 120 patches across BASS (incl. 303-style), LEAD, PAD, KEYS,
-  PLUCK, BRASS, STRINGS, ORGAN, BELL, VOX (choir), FX, TEXTURE; kits: 808, 909, RHYTHM BOX style,
+- **Presets** (`ui/presets/*.json`): at least 120 patches across BASS (incl. acid), LEAD, PAD, KEYS,
+  PLUCK, BRASS, STRINGS, ORGAN, BELL, VOX (choir), FX, TEXTURE; kits: BOOM, CLUB, RHYTHM BOX style,
   12-BIT style, the FluidR3 kits, PERC, LO-FI; effect, insert and mangle presets; pattern grooves; song templates.
 - **Demo songs** (`ui/songs/*.json`): RIVER finished as a full song (Paul: *"Excellent work on the
   sample song. Go ahead and finish it."*), plus a few short ones that show off a feature each: an
-  808/909/303 jam, a trance-gated pad, a choir, a Stellate build.
+  drum-machine acid jam, a trance-gated pad, a choir, a Stellate build.
 
 ## 10. Round 3: order, pixels and the cube (2026-12-05)
 
@@ -879,7 +879,7 @@ Tests: `s88laneshape` plays each shape on a CUTOFF lane and reads the value each
 
 ### Zoom
 
-Every time-based view (the piano roll, the drum grid, the 303 steps, lanes, ARRANGE) zooms in and out horizontally,
+Every time-based view (the piano roll, the drum grid, the STEPS, lanes, ARRANGE) zooms in and out horizontally,
 and the piano roll and lanes vertically, with + and − buttons, Cmd-scroll and a pinch; zoom is per view in the state
 store.
 
@@ -1490,7 +1490,7 @@ tabs sit under the thumb. Everything a page does is still a registry command, so
 same vocabulary, not a second program: the walk drives both, and a fix in a command fixes both.
 
 **Not done yet**: LO-RES pages for SOUND (operators as one card at a time), MOD, TABLE, SAMPLE, VOICE, CHORDS, BAND;
-the REMIX pads and SMOOTH on PLAY; lanes and mangles on NOTES; the 303 step view (mono tracks use the roll); inserts
+the REMIX pads and SMOOTH on PLAY; lanes and mangles on NOTES; the STEPS view (mono tracks use the roll); inserts
 and the effects' settings on MIX; text entry without a hardware keyboard (renames take key events); multi-touch (two
 fingers on two bars); the native window does not resize itself on a mode change, and the View menu item has no check
 mark; the browser does not remember the mode between visits.
@@ -1631,7 +1631,7 @@ first row (NOTES, with more, as a VIEW button that lists them).
 | page | views | what a finger does there |
 |---|---|---|
 | PLAY (ARRANGE's PERFORM) | BARS, REMIX, MOVES | a track at a time, its patterns queued, three bars of a set played as gestures; the thirteen remix pads, length, target, mix, seed; SMOOTH, LATCH/HOLD, ONCE/LOOP/PING-PONG, the recorded lanes cleared, the master's bars |
-| NOTES | NOTES, STEPS, SUBS, EDIT, LANES, MANGLES, PATTERN, TRACK | drums: pads, sixteen steps, a TOOL (hit, accent, accent all, loudness, SUB); pitched: the roll with DRAW, SELECT or SUB; mono: the 303 steps; SUBs drawn as a box, their variants added, shown, moved, repeated, deleted, made plain notes; what to do with notes chosen; velocity and lanes drawn with a finger; the mangle chain and its settings; the pattern's and the track's settings |
+| NOTES | NOTES, STEPS, SUBS, EDIT, LANES, MANGLES, PATTERN, TRACK | drums: pads, sixteen steps, a TOOL (hit, accent, accent all, loudness, SUB); pitched: the roll with DRAW, SELECT or SUB; mono: the STEPS; SUBs drawn as a box, their variants added, shown, moved, repeated, deleted, made plain notes; what to do with notes chosen; velocity and lanes drawn with a finger; the mangle chain and its settings; the pattern's and the track's settings |
 | ARRANGE | SONG, SECTION, SCENES | the sections a row each: a handle drags it, a grip stretches it, a tap chooses then opens; the chosen section: play, rename, colour, ghost, unlink, take out, its chords, what each track plays there (NEW NOTES, REST, ALONE); the scenes as tiles |
 | MIX | STRIP, INSERTS, EFFECTS, MASTER | the strip's bars, EQ, sends, role, arbiter; three insert slots (type, on, move, copy, presets, settings, the gate's steps); effects A, B, C; SMART MIX, the master, the MXA-88 |
 | MORE | cards | SOUND (operators one at a time, envelopes, algorithms, the voice settings), TABLE (frames, a wave drawn with a finger, harmonics, the cube, the morph path), MOD (LFOs one at a time, routes, the mod envelope), VOICE, SAMPLE, CHORDS, COMPOSE (the genres as a list, BUILD, MORE LIKE, a JOURNEY picked from the list in order; no star map), FILES, KEYS, SETUP, HI-RES, ABOUT |
@@ -1790,6 +1790,12 @@ fits; the master section may keep vertical faders).
 
 The STELLATE 88 has no knobs: values are bar-sliders (and vertical faders in the master section). The toolkit has no
 knob widget (K.knob and K.miniKnob are gone, K.slider is a bar), and a test checks that no page draws one.
+
+**The one exception** (Paul, 2026-12-11): THE RACKS' RACK view (DESIGN, a voice's patch seen as a rack, 49.1) draws
+each module's settings as round knob faces, because it is a picture of the hardware: faceplates, knobs and jacks, as
+the modules were built. Only there; everywhere else, the RACKS' BOARD view included, a value is a bar-slider. The
+test names the exception: the RACK view's knobs (regions `rk.k.*`, drawn by `ui/os/hires/pages/v-design.js`) are on
+DESIGN with the RACK view up and on no other page or view.
 
 ### 14.3 PERFORM is a view of ARRANGE
 
@@ -2127,7 +2133,7 @@ Commands: `roll.sub`, `sub.add {s, len, lo, hi}`, `sub.pick {k}`, `sub.show {k, 
 `E.subFits`, `E.variantAt` (the engine's, for the lit cell), `E.variantNotes`. A pattern's length cut short cuts its
 SUBs (one that starts past the end goes); INIT PATTERN removes them; a groove loads with its own (or none).
 
-![NOTES on ACID JAM's 303: the ANSWER's second bar a SUB of four variants](subseq/notes-303.png)
+![NOTES on ACID JAM's ACID: the ANSWER's second bar a SUB of four variants](subseq/notes-303.png)
 
 **Elsewhere.** ARRANGE (and PERFORM, its other view) marks a cell whose pattern has SUBs with the three cards at its
 right. The engine's status carries `playPass` per track (bridge: `M.trackState[t].pass`), which lights the variant
@@ -2150,7 +2156,7 @@ pitched pattern's SUBs with its register and gives their variants' notes the sam
 
 **The demo.** ACID JAM (tools/acid_subs.js, applied by tools/make_songs.js after the engine's migration): the drums'
 FULL has a SUB over the closed and open hats of its second half bar (A as written twice, a run of sixteenths, the open
-hat on the offbeats, a gap); the 303's ANSWER has one over its second bar, C2 to G3 (A as written, a climb, the bottom,
+hat on the offbeats, a gap); the ACID track's ANSWER has one over its second bar, C2 to G3 (A as written, a climb, the bottom,
 a scream), so each 8-bar section hears all four. Neither pattern plays in the song's first 8 bars, which the golden
 render hears, so `tests/golden` is unchanged.
 
@@ -2170,7 +2176,7 @@ sheet, a variant shown, MORE, the variant playing marked, the roll's frames, the
   its edges). Drag an edge or a corner to resize it, snapping to steps and rows; drag inside it to move it; a click
   inside still picks it. With DRAW or SELECT, the box's letter tag is the grip: drag it to move the SUB, click it to show
   its chain. So moving never fights drawing: inside a box, DRAW draws notes as before, and only the tag (and, with the
-  SUB tool, the whole box) moves it. The 303 steps have no rows: there, only the ends and a drag inside. Nothing changes
+  SUB tool, the whole box) moves it. The STEPS have no rows: there, only the ends and a drag inside. Nothing changes
   until the drag ends (one undo step); meanwhile the box it will be is drawn dashed, with **DROPS 2 NOTES** in red when
   the resize would drop notes of other variants.
 - **The notes.** The pattern's notes never move and never go: the box only decides which of them are the shown
@@ -2304,8 +2310,8 @@ fresh) 92.5% of tracks are within 2 LU after, 92.6% before (the same corpus thro
 any refit; the presets' offsets were refitted (`build/s88smartcal DIR --write`, SmartMixPresets.h only: the model's fit
 (SmartMixFit.h) refitted too unsettled the space step, a second SMART MIX run moving the returns) for 91.7%, and the
 chant section of the GREGORIAN > TECHNO journey that SMART MIX had moved 2.3 dB comes to 1.6. The demo songs were re-levelled (`build/s88level songs --write`, `tools/make_songs.js`, until
-it settled: two passes), not for the converter but for ROOM: without its ducking ACID JAM's 808 SUB came up 2.8 LU
-against its role, EUCLID's BASS 3/8 2.4, JAZZ HEAD's UPRIGHT 1.6, BOSSA's GUITAR and ACID HOUSE's 303 0.5 to 0.7.
+it settled: two passes), not for the converter but for ROOM: without its ducking ACID JAM's BOOM SUB came up 2.8 LU
+against its role, EUCLID's BASS 3/8 2.4, JAZZ HEAD's UPRIGHT 1.6, BOSSA's GUITAR and ACID HOUSE's ACID 0.5 to 0.7.
 
 ### 20.3 ROOM cut
 
@@ -2336,7 +2342,7 @@ three tracts to choose from, and a director's controls over the choir. Old songs
 better (section 21.6). The words (dictionary, letter to sound, stress, syllables, melisma) are WORDS' (section 21.x,
 branch s88-words); the two meet in the phoneme stream (21.5).
 
-Files: `Glottis.h/.cpp` (the LF tables), `Speech.h/.cpp` (the choir, the singer's pitch, RESON and FOF), `Tube.h` (the
+Files: `Glottis.h/.cpp` (the PULSE tables), `Speech.h/.cpp` (the choir, the singer's pitch, RESON and FOF), `Tube.h` (the
 waveguide, its SIMD lanes), `Tract.h` and `TractData.h` (Story's modes, from `tools/tract_fit.cpp`), `PhonemeStream.h`
 (the interface with WORDS), `Phonemes.cpp` (the tube's consonant gestures); the screen's `ui/os/hires/pages/v-voice.js` and
 `ui/os/lores/lo-voice.js`; the proof `tests/s88voice.cpp`; renders `tools/sing_render.cpp` (`build/s88sing`).
@@ -2361,9 +2367,9 @@ the lanes reach all of them.
 | control | key | range | what it does |
 |---|---|---|---|
 | ENGINE | `engine`, `seng[4]` | RESON TUBE FOF | the tract, for every singer, or each its own |
-| GLOTTIS | `glottis` | LF WAVE | the LF model, or a ROM wavetable (`table`, its frame `posZ`) |
+| GLOTTIS | `glottis` | PULSE WAVE | the four-parameter pulse (named LF until 2026-12-11; the song keeps 0), or a ROM wavetable (`table`, its frame `posZ`) |
 | TRACT LENGTH | `len` | 13..19 cm (0: the voice type's) | the formants scale as 17.5 / L |
-| RD | `rd` | 0.3..2.7 (0.8) | Fant's shape parameter: pressed .. breathy |
+| RD | `rd` | 0.3..2.7 (0.8) | the pulse's shape parameter: pressed .. breathy |
 | EFFORT | `effort` | 0..100 (50) | Rd, the spectral tilt, the level and the breath together; velocity moves it |
 | RING | `singRing` | 0..100 (15) | the singer's formant: the epilarynx narrowed, F3..F5 drawn together near 3 kHz |
 | OPEN, TONGUE | `open`, `tongue` | -100..100 | the jaw (F1) and the tongue (F2), in the tube along the plane's gradients |
@@ -2394,9 +2400,9 @@ the note's own); a choral soprano `voiceType 3 (or len 14.6), rd 1.1, effort 45,
 
 ### 21.2 The source and the singing physics
 
-**The LF glottis.** The four-parameter glottal flow derivative (1985), E(t) = E0 e^(a t) sin(pi t / tp) to
+**The PULSE glottis.** The four-parameter glottal flow derivative (1985), E(t) = E0 e^(a t) sin(pi t / tp) to
 the main excitation te, then the exponential return -(Ee / (eps ta)) (e^(-eps (t - te)) - e^(-eps (tc - te))) to closure.
-Its shape comes from one number, Fant's Rd (1995): Ra = (-1 + 4.8 Rd) / 100, Rk = (22.4 + 11.8 Rd) / 100,
+Its shape comes from one number, Rd (the model's 1995 revision): Ra = (-1 + 4.8 Rd) / 100, Rk = (22.4 + 11.8 Rd) / 100,
 Rg = Rk / (4 (0.11 Rd / (0.5 + 1.2 Rk) - Ra)); then tp = 1 / (2 Rg), te = tp (1 + Rk), ta = Ra (in periods). Epsilon is
 solved from eps ta = 1 - e^(-eps (1 - te)) (Newton), alpha from zero net flow over the period (bisection: the open phase's
 area balances the return's), E0 from continuity at te. Thirteen rows, Rd 0.3 to 2.7, each sampled at 16384 points and
@@ -2446,7 +2452,7 @@ each period 1.2 to 3 times at random, pressed (Rd toward 0.35), uneven: creak.
 **RESON** is section 2's cascade (F5..F1, the nasal pole and zero, the parallel noise branch), its resonators recomputed
 when the frame moves. **FOF** (Rodet 1984) starts, at each closure, a grain per formant: sin(2 pi F t) e^(-pi B t)
 under a raised-cosine attack (2.2 to 3.8 ms, softer singing slower; F1's twice as long so its skirt does not bury F2),
-its amplitude the LF row's harmonic at F times the cascade's gain there. Up to six grains a formant overlap. Glassy and
+its amplitude the PULSE row's harmonic at F times the cascade's gain there. Up to six grains a formant overlap. Glassy and
 cheap. **TUBE** is a tube-section waveguide (scattering junctions) (`Tube.h`), the description at the top of that file:
 
 - Sections one tick long at twice the output rate (0.365 cm at 96 kHz: 48 for 17.5 cm, "about 44"); the junction
@@ -3134,7 +3140,7 @@ scene.padMute = [mask, ...]   // per track (bit n: pad n dropped there); optiona
 
 **Automatable.** Eight destinations, `PAD 1 MUTE` .. `PAD 8 MUTE` (group PADS, track scope, 0..1, a lane's 64 and up
 mutes): the names are numbered because destinations are one namespace for every track (Dests.cpp) and pads' names
-change with the kit; the screen labels each by its pad (`PAD 1 MUTE · 909 KICK`). Only a drum track's lane offers them,
+change with the kit; the screen labels each by its pad (`PAD 1 MUTE · CLUB KICK`). Only a drum track's lane offers them,
 and no route does (a pad is on or off at a step: M.LANE_ONLY). A lane holds its value through its -1 steps as every lane
 does, and the pad plays again when the pattern has no such lane.
 
@@ -3143,7 +3149,7 @@ compute as ever; what they make is dropped at the end, so a muted pad is simply 
 pads are dropped as each step is scheduled; the live mask in `noteOn`, which also covers live notes.
 
 **The choke: a muted pad never triggers, so it chokes nothing.** A closed hat muted does not cut the open hat it would
-have cut: the open hat rings as if the closed hat were not written (as on a 909, where a muted instrument's trigger is
+have cut: the open hat rings as if the closed hat were not written (as on the drum machines of the 1980s, where a muted instrument's trigger is
 gone). The pads that play still choke each other as ever.
 
 **SMART MIX** (SmartMix.cpp) leaves the muted pads out of its estimate (live, the scene's, a lane's), and they do not
@@ -3480,7 +3486,7 @@ instrument and is not cast.
   amp with it. 22 genres changed amp: THRASH, DOOM, SLUDGE, NWOBHM, PROG, GOTHIC and SYMPH METAL, SCREAMO, GREBO, SKA
   PUNK, VERSAILLES, POST-GRUNGE now DRIVE; GOTHIC ROCK, POST-ROCK, SPACE ROCK CLEAN; SHOEGAZE WASH.
 - **Kits**: RHYTHM BOX (Vienna, new pop, synth duos, cold wave, the Berlin school), ELECTRONIC (IDM, industrial, synth prog,
-  hyperpop), 808 SAMPLES (Miami bass, electro, crunk, G-funk, synth soul), ACOUSTIC (folk rock, country, roots, the
+  hyperpop), BOOM SAMPLES (Miami bass, electro, crunk, G-funk, synth soul), ACOUSTIC (folk rock, country, roots, the
   African guitar bands) and WORLD PERC (Arabic, Persian, ancient, early music, Irish: the darbuka, the frame drum, finger
   cymbals) are cast now. Rock's kits (METAL, PUNK, ROCK, PROG, GRUNGE, GOTH ... on POWER, STANDARD, ROOM, ACOUSTIC) have
   a **crash** on the clap pad, where the genre's own drums have no clap, struck on each section's downbeat (`castKit`,
@@ -3514,7 +3520,7 @@ the score after is a regression check, not proof of taste. Given another tree's 
 | PROG FOLK 4: a FAT BASS; PROG METAL 4: a SQUARE BASS | PICK BASS |
 | GRAND OPERA, BEL CANTO, VERISMO, OPERETTA, OPERA SERIA, MUSIKDRAMA, ORATORIO, LIED, BARCAROLLE 3: untrained | OPERA SOPRANO, OPERA TENOR, ART SONG |
 | BERLINSCHOOL, DUNGEONSYNTH 3: an upright under synthesizers | LADDER BASS |
-| CRUNK, STHN HIP-HOP, BLOCKPARTY 3: an upright, a rapper singing | 808 SUB, RAP |
+| CRUNK, STHN HIP-HOP, BLOCKPARTY 3: an upright, a rapper singing | BOOM SUB, RAP |
 
 ### 27.4 Heard
 
@@ -3541,7 +3547,7 @@ text); no man's voice cast in a soprano's range; metal's bass electric, its guit
 on the downbeats; TECHNO, HOUSE, ACID HOUSE and TRANCE on machines; jazz on an upright; TARAB, MUWASHSHAH and ANDALUSI on
 WORLD PERC; the style tags (HEAVY METAL is METAL, QAWWALI INDIAN, IRISH TRAD CELTIC; every genre has one); the roles; a
 journey to DEATH METAL growls; every genre's B.styleOf the overlay's production style, the evaluation's guess without the overlay; DEATH METAL's doubled guitar its own sound, chain and role. Its range check reads a singer's register from the cast; CONSCIOUS joins the kit
-check's kept list (hip hop is the 808). `tools/test_morelike.js`: a folk song moved to DEATH METAL growls, to GRAND
+check's kept list (hip hop is the BOOM kit). `tools/test_morelike.js`: a folk song moved to DEATH METAL growls, to GRAND
 OPERA sings trained, to TECHNO takes its deadpan voice. `tools/check_content.js`: every genre a tag, every tag a vocal
 style, every voice named exists, the crash samples exist.
 
@@ -3567,7 +3573,7 @@ singer's F0 414 Hz to 65, its roughness 0.01 to 0.40), JUBILEE QT. Over all genr
 from 19 genres to 11, no distortion where needed from 31 to 23, too dark from 195 to 179. Further: LAUTARI 2, BEIRUT
 TARAB and BULGARIAN (the darbuka and the frame drum are darker than congas and shakers, and the singer replaces
 Stellate's gamelan lead), CONSCIOUS, JAZZ RAP, CHOPPED, WHISPER RAP, WITCH HOUSE and FOOTWORK (a spoken rapper in a
-man's chest register and the 808 or a sub under it are darker than the sung line and the slap bass were), VAPORWAVE.
+man's chest register and the BOOM SUB or a sub under it are darker than the sung line and the slap bass were), VAPORWAVE.
 Wrong dynamics rises from 96 genres to 116 and too wet from 7 to 18: the production tables meet styles they had not
 seen for those genres (the overlay's), a calibration for s88-genreeval's tables, not the casting.
 
@@ -4236,7 +4242,7 @@ four ways. All of it is in the toolkit (ui/os/toolkit/kit.js); the views only sw
   (`K.muteSolo`, `K.MS_ROW` wide in a row of tracks), `K.H` for a menu's row.
 - **Tabs and segments**: `K.seg` takes commands (`items: [{cmd, args}]`, each segment the command's button: its
   label, its on, its ghost); `K.tabs` draws the page tabs (`style: 'page'`) and a page's views (ARRANGE, NOTES'
-  303, TABLE, FILES); PERFORM's ONCE / LOOP / PING-PONG and LATCH / HOLD are segments.
+  STEPS, TABLE, FILES); PERFORM's ONCE / LOOP / PING-PONG and LATCH / HOLD are segments.
 - **Gone**: `K.vslider` (nothing used it: the STELLATE 88 has no knobs and no faders).
 
 ## 34. COMPOSE: a new song from a genre, a genre mixed in; JOURNEY removed (2026-12-06, branch s88-compose2)
@@ -4391,7 +4397,7 @@ filter mode) are as they were, so no slot cost changes (section 22):
   LFO, before DEPTH existed: section 31.6. Written as DEPTH, 69 patches render differently from that form, because the
   held LFO no longer throws its dice and every random draw after it moves on; at rest and at full wheel they are the same.)
 - **Keytracking** where an instrument darkens or brightens across its range (pianos and mallets 40 to 50, tuba 50,
-  basses 20 to 35); **accent** on the mono basses (55 to 85, the 303s highest); **stereo** by key on pianos, harp,
+  basses 20 to 35); **accent** on the mono basses (55 to 85, the ACID basses highest); **stereo** by key on pianos, harp,
   mallets and string sections (panMode 3), alternating on plucks and arps (1), at random on bell tree, birds, crystal
   and gamelan (2); **releases** as long as the instrument rings (a marimba, a dulcimer, a kalimba, steel pans and a
   music box have no dampers).
@@ -4450,8 +4456,9 @@ bus (Fx.cpp): the same code either way. Memory in `prepare()`; `process()` does 
     most RANGE (24 dB). LISTEN: the band alone.
   - **RING MOD**: the track times a carrier: FIXED (FREQ 30 Hz..3 kHz), NOTE (the track's newest note), KEY (the
     song's); there FREQ is +-24 semitones. DRIFT, SHAPE (sine to nearly square).
-  - **DIMENSION** (insert, send): the SDD-320: two BBD reads in antiphase, their difference added left and taken
-    right; the mono sum untouched. MODE (the four buttons), WIDTH, TONE.
+  - **SPACE** (insert, send): an early-1980s studio chorus that widens and stays in mono: two BBD reads in antiphase,
+    their difference added left and taken right; the mono sum untouched. MODE (the four buttons), WIDTH, TONE. (It
+    was DIMENSION until 2026-12-11: an older song's is read as SPACE, by `S.RENAMED` and by the engine.)
   - **TAPE**: 15 ips: DRIVE (saturation, the head bump at 65 Hz, the lost top), WOW (and flutter), HISS, **STOP**
     (PLAY or STOP: the transport slows to nothing over a beat, pitch and level falling, and starts again; meant to be
     automated). It uses the insert's CHOPPER ring.
@@ -4470,19 +4477,19 @@ bus (Fx.cpp): the same code either way. Memory in `prepare()`; `process()` does 
   the send's four parameters and a MIX (30 for the reverbs and echoes, 50 for the rest). An echo's TIME is its synced
   division (1/16..1 BAR). Its wet as the send's at RETURN 100. The delay memory is made off the audio thread the first
   time a song asks for it (`InsertProc::provision`, from `Engine::setSnapshot`); until then the insert passes dry.
-- **The send slot's list**: SPRING, HARMONIZER, ROTARY, DIMENSION, RESONATOR appended to `FX_TYPES` (the old
+- **The send slot's list**: SPRING, HARMONIZER, ROTARY, SPACE, RESONATOR appended to `FX_TYPES` (the old
   indexes hold). SPRING counts as a reverb (the chain puts it last, 3.1). A pack type picked on a slot starts at its
   own settings; a list setting (TANKS, INTERVAL, MODE, SPEED, NOTE) is a pick, on MIX and LO-RES.
 - **Destinations FX A P1..FX C P4** (`F_T_FXP`, group EFFECTS, appended): a send slot's four parameters, song-wide as
   FEED (every track's routes and lanes add). Named by the slot's effect: `EFFECT B · ROTARY · SPREAD`
   (`FX B · ROTARY · SPREAD` short). MOD's cluster is FX.
-- **The budget** (22.8): FX_COST SPRING 200, HARMONIZER 100, ROTARY 100, DIMENSION 40, RESONATOR 100. INS_COST
-  HARMONIZER 100, VOCODER 300, SPRING 200, ROTARY 100, WAH, TREMOLO, EXCITER, DE-ESSER, RING MOD, DIMENSION 40,
+- **The budget** (22.8): FX_COST SPRING 200, HARMONIZER 100, ROTARY 100, SPACE 40, RESONATOR 100. INS_COST
+  HARMONIZER 100, VOCODER 300, SPRING 200, ROTARY 100, WAH, TREMOLO, EXCITER, DE-ESSER, RING MOD, SPACE 40,
   FORMANT, TAPE, LO-FI 60, RESONATOR 100; a send's program as an insert what the send costs.
 - **SMART MIX** (SmartMix.cpp): each pack insert's level at its MIX from `packLevel` (its wet's power against the
   track's, and whether it adds as amplitude or as power); the sends' from `packSendDb`; SPRING's tail as a hall's of
   its LENGTH.
-- **Presets**: 13 send presets (DUB SPRING TANK, ROTARY FAST, DIMENSION D, THIRDS IN KEY, CHORD RESONATOR...), 58
+- **Presets**: 13 send presets (DUB SPRING TANK, ROTARY FAST, SPACE CHORUS, THIRDS IN KEY, CHORD RESONATOR...), 58
   insert presets (three to five a program: ROBOT VOICE, FUNK QUACK, HARMONIC TREM, DE-ESS, TAPE STOP, TELEPHONE...;
   HALL INSERT, PLATE ON THE VOICE, SLAP ECHO... for the sends' programs).
 - **Icons**: one each, drawn (tools/icons/src/m-fxpack.mjs): a note and its third, a string synth with its
@@ -4493,14 +4500,14 @@ bus (Fx.cpp): the same code either way. Memory in `prepare()`; `process()` does 
   and a TREMOLO on the guitar; funk an auto-WAH on the chords and a slapped bass; a HARMONIZER on trance's lead (a
   fifth) and pop's (a third in the key), never a singer's; a ROTARY on a gospel (FAST) or jazz (SLOW) organ; a
   VOCODER on synth-pop and electro chords, its key the singer, else the drums; an EXCITER on the lead and the chords
-  of a genre the evaluation found too dark (25: `B.TOO_DARK`); a DIMENSION on the 80s' pop chords. A light touch
-  (exciter, de-esser, Dimension, tape) only on a track with no insert yet; three at most; an insert a layer doubles
+  of a genre the evaluation found too dark (25: `B.TOO_DARK`); a SPACE on the 80s' pop chords. A light touch
+  (exciter, de-esser, SPACE, tape) only on a track with no insert yet; three at most; an insert a layer doubles
   goes on its double. What would push an insert past the DSP-88's budget is taken off, the last added first.
   Chants get none.
 - **Tests.** `s88fxpack` (ctest): HARMONIZER's shift and harmony in key, DETUNE, as a send; VOCODER's bands follow
   the key and are silent without it; SPRING rings, is dispersive, three tanks wide; ROTARY's speeds and inertia,
   BRAKE; WAH, TREMOLO (depth, SYNC 1/8, HARMONIC sums back), VIBRATO; EXCITER, FORMANT, DE-ESSER (and LISTEN), RING
-  MOD, DIMENSION (mono untouched), TAPE STOP and WOW, RESONATOR in key and on a chord, LO-FI's band; a HALL insert
+  MOD, SPACE (mono untouched), TAPE STOP and WOW, RESONATOR in key and on a chord, LO-FI's band; a HALL insert
   dry before provisioning, its tail after, MIX 0 exact; an ECHO insert synced; every program finite; a song with the
   pack renders the same twice and through the scalar voices; a keyed VOCODER heard; SMART MIX's estimate within
   1.5 dB of each insert's level. tests/ui: MIX (37) (the lists, VOCODER KEY and its refusal, one undo, HALL as an
@@ -4718,7 +4725,7 @@ The roadmap's 2b.5. A **ROM card** plugs into the ISD-88 beside its 16 MB ROM an
 analysed from recordings: X the register (eight notes, low to high), Y the velocity (soft to hard), Z time (the
 strike's spectrum through the decay's), each frame one cycle. The machine already reads cubes (a TABLE operator,
 trilinear between the eight frames around its point; KEY and VELOCITY route to TABLE X and Y, the operator's MORPH envelope walks Z), so a
-card is its cubes and the presets that wire them. The first two: **PIANO** (GRAND, BRIGHT, CP-70, TINE, REED EP,
+card is its cubes and the presets that wire them. The first two: **PIANO** (GRAND, BRIGHT, ELEC GRAND, TINE, REED EP,
 HARPSI and CLAV) and **GUITARS** (NYLON, STEEL, CLEAN, MUTED and DRIVE, and the FINGER, PICK, FRETLESS and SLAP
 basses), each a cube of 8 x 4 x 8 frames. Then the held cards: **WINDS** (TENOR, ALTO and BARI SAX, FLUTE, CLARINET,
 OBOE), **BRASS** (TRUMPET, TROMBONE, HORN, TUBA, MUTED TPT, BRASS SEC), **STRINGS** (VIOLIN, CELLO, STRING SEC, and
@@ -4731,15 +4738,15 @@ presets put BREATH on the MOD WHEEL (TABLE Z from a soft breath up), the velocit
 vibrato, and the instrument's own sample for 70 ms over the start (the tongue, the bow's bite); TROMBONE glides.
 
 **The GRAND CUBE's own hammer.** CUBE GRAND's attack layer is **GRAND STRIKE**, cut from the same grand's recordings
-as its cube (`make_cube.py --kawai DIR STRIKES`): the first 110 ms of each of the cube's eight notes at its four
+as its cube (`make_cube.py --vcsl-grand DIR STRIKES`): the first 110 ms of each of the cube's eight notes at its four
 recorded dynamics, faded out, one gain for the group so the layers keep their dynamics, each tuned to its note's
 measured pitch. Four velocity layers, so the operator's own velocity scaling is light (40). It is appended to the
 sample library's end (the library's entries share data, so the file is kept as it is).
 
 **A card's samples.** A sample library entry may carry `card` too (`Sample::card`): its data is the card's memory, not
-the ROM's (`Bank::romSampleBytes` leaves it out). The first is **KAWAI GRAND** on the PIANO card: the recorded grand's eight
+the ROM's (`Bank::romSampleBytes` leaves it out). The first is **WARM GRAND** on the PIANO card: the recorded grand's eight
 notes at its four recorded dynamics as **velocity layers** (2 s each, a short loop in the tail, one gain for the group
-so the layers keep their dynamics; 4 MB), and its preset WARM GRAND (the operator's velocity scaling light, 30: the
+so the layers keep their dynamics; 4 MB), and its preset of the same name (the operator's velocity scaling light, 30: the
 layers carry the dynamics). The ROM's own library is full (16.48 of 16.78 MB), so layered instruments ride on cards.
 
 **Longer frames.** A card's frame is **1024 points** (`pts`; 2048 allowed), 511 harmonics: a low piano note's
@@ -4770,7 +4777,7 @@ filter. Y is that filter where FluidR3 has one, and a hammer's tilt (a softer st
 harmonic h by h^(-1.1 x softness)) where it has none. The **GRAND CUBE** is real dynamics instead: VCSL's grand
 (CC0, Paul's go-ahead 2026-12-07: 32 files, 93 MB, fetched to build, not shipped), eight notes (C1, C3, C4, A#4,
 A#5, C7, A7, C8: the nearest it has at all four dynamics to the cube's eight) each struck four ways, soft to hard,
-each frame at its recording's own measured pitch (a piano's is stretched) from the strike (`make_cube.py --kawai`).
+each frame at its recording's own measured pitch (a piano's is stretched) from the strike (`make_cube.py --vcsl-grand`).
 It is darker than FluidR3's grand (the spectrum's centre at middle C 1.5 harmonics hard, 1.1 soft, against the
 modelled 4.4 and 2.1), and the difference between soft and hard is the instrument's own.
 
@@ -4778,7 +4785,7 @@ modelled 4.4 and 2.1), and the difference between soft and hard is the instrumen
 ELEC GRAND, CUBE TINE, CUBE REED EP, CUBE HARPSI, CUBE CLAV. GUITARS, in PLUCK and BASS: CUBE NYLON, CUBE STEEL, CUBE
 CLEAN GTR, CUBE MUTED GTR, CUBE DRIVE GTR, CUBE FINGER BASS, CUBE PICK BASS, CUBE FRETLESS, CUBE SLAP BASS. Each is the
 cube on operator A (two voices a few cents apart, a piano's or a guitar's strings beating; one for a bass) and an
-**attack layer**, as 1987's LA synthesis did: operator B plays the library's own recording for its first 60 ms only
+**attack layer**, as a SPLICE operator does (57): operator B plays the library's own recording for its first 60 ms only
 (the hammer, the tine's tick, the quill, the pick). KEY moves X to the note's register: a cube's eight notes span lo
 to hi, so KEY (its +-24 semitones) routes at 2400 / (hi - lo) percent from X at middle C's place; VELOCITY moves Y
 100%; the operator's MORPH envelope walks Z (TIME) from 127 down, so the timbre starts at the strike and decays, and
@@ -6738,12 +6745,12 @@ ship; the recordings were deleted once the ROM was made. The rest of the ROM is 
 ### 47.2 How the singer sings it
 
 - **The voiced sound** is the cube read at the glottis's own phase (`Choir::cubeRun`), so the period's jitter, shimmer,
-  GROWL and FRY move it as they move the LF source; the pitch, the vibrato, SCOOP and OVERSHOOT are the singer's.
+  GROWL and FRY move it as they move the PULSE source; the pitch, the vibrato, SCOOP and OVERSHOOT are the singer's.
 - **X** follows the sung pitch (between the eight registers, linearly in semitones; held at the ends).
 - **Y** is where the frame's vowel lies along the arc: the nearest point to (q1, q2), Story's vowel plane, on the arc's
   four legs. So the word's vowel, the vowel arc (VOWEL ARC, its route and lane) and the coarticulation into a consonant
   all move it. OPEN, TONGUE and the vowel square do not (they shape a tract the cube does not have).
-- **Z** is the singer's EFFORT (velocity, SHAPE and EFFORT: section 21.2): 0 BREATHY, 50 STRAIGHT, 100 BELT. The LF
+- **Z** is the singer's EFFORT (velocity, SHAPE and EFFORT: section 21.2): 0 BREATHY, 50 STRAIGHT, 100 BELT. The PULSE
   source's tilt does not apply; the ±4 dB level does.
 - **The consonants**: where the tract closes (a consonant's constriction weight, M, L, V, Z ...) the cube gives way to
   RESON's voicing over the constriction's own transition; frication, bursts, aspiration and the breath are RESON's
@@ -7256,6 +7263,9 @@ roadmap 1.6).
   tests/s88micro.cpp: KNOTE allowed in version 2, refused in version 1, past imm 1 or into an input; version 3 not
   known; 1 and 1 until told. tests/ui/racks.js: EAST and WEST made of the blocks, version 2, and EAST's envelope
   releasing with the key though the operator's is held open.
+- **The RACK view's knobs** are the exception to 14.2's no knobs: a picture of the hardware, so a module's settings
+  are round knob faces (a drag up or down turns one, the wheel too, a double-click its start), on the RACK view only.
+  The BOARD view, the node's settings beside it and every other page keep bar-sliders.
 
 **49.2 ENV's RELEASE, a knob of its own** (2026-12-11, roadmap 1.6's "a knob that drives two settings").
 A rack's knob is one node's setting (`knobs` on the node, `A.rackOf`); one value into several settings is already
@@ -7924,8 +7934,9 @@ clip dropped each way, undo).
 ## 57. SYNTHESIS: the kinds past DRUM (2026-12-11, roadmap 1c)
 
 Eight more kinds of operator, appended after MANGLE (saved songs hold the numbers; none moved): PHYS, ADD, SPECTRA,
-VECTOR, LA, SHAPER, FORMANT, CHAOS. Each is the smallest true version of its technique, and each has models, picked
-by the operator's `wave` as a DRUM's is.
+VECTOR, SPLICE, SHAPER, FORMANT, CHAOS. Each is the smallest true version of its technique, and each has models, picked
+by the operator's `wave` as a DRUM's is. (SPLICE was named LA until the fiction's names were settled, 2026-12-11: an older song's `LA` is read as
+SPLICE, by the screen's `S.RENAMED` and by the engine's `opType`.)
 
 One table says them all (`src/stellate88/Kinds.cpp`, `kind::Def`): a kind's models `{name, start, block, tick}`, its
 fields `{key, label, tip, models}` and its price in slots. A field is one of the operator's existing numbers under
@@ -7948,7 +7959,7 @@ TABLE X, TABLE Y and TABLE Z. A kind runs on the scalar path; the ones that take
 | | GRAINS | grains of a sample at the key's pitch: size, density, place, spray, pitch thrown, window (56.2) | |
 | VECTOR | JOYSTICK | four frames of a wavetable set at the corners, X and Y the stick | 4 |
 | | SEQUENCE, SHUFFLE | the set's frames in a row by the tempo (STEP), cut or cross-faded (XFADE); SHUFFLE picks by chance | |
-| LA | SAW, SQUARE, PULSE, TRIANGLE, SINE | a sampled attack (JOIN how long, MIX how loud), then the plain wave | 3 |
+| SPLICE | SAW, SQUARE, PULSE, TRIANGLE, SINE | a sampled attack (JOIN how long, MIX how loud), then the plain wave | 3 |
 | SHAPER | HARMONIC | a sine through the sum of the polynomials the bars ask for: bar n is harmonic n at full drive | 2 |
 | | CURVE | a sine through the drawn curve; ENV pushes it further with the envelope, BIAS off centre | |
 | FORMANT | FOF | a decaying burst of each of five formants, begun every period | 6 |
@@ -7976,12 +7987,12 @@ twice; a reed, a jet and a bow sustain at the key's pitch; a bell's partials are
 envelope; RESYNTH leans as its sample does; the freeze holds a spectrum, the stretch keeps the pitch; a formant stays
 put across the keys; the maps go from a square to noise). With 57.1 to 57.5: CHORUS off is the old sound bit for bit; a doubled voice at
 x2.01 and x3.17 lands there; three voices spread to x1.01 on two keys; the kinds' unison beats (SHAPER), keeps its
-formants (FOF), stays bounded (LA, VECTOR) and leaves a kind without it as it was (a reed at unison 4 is unison 1);
+formants (FOF), stays bounded (SPLICE, VECTOR) and leaves a kind without it as it was (a reed at unison 4 is unison 1);
 RELEASE VEL from the sequencer and MIDI, channel and poly PRESSURE; JET in tune within 10 cents from C2 to C6.
 
 The kinds' icons (tools/icons/src/p-kinds.mjs, each drawn at 32, 24, 16 and 12): PHYS a row of organ pipes on
 their wind chest, ADD the partials as bars on a scope, SPECTRA a prism parting a beam into its colours, VECTOR a
-joystick, LA a scope whose wave starts ragged and settles into a sine, SHAPER a scope with an S-shaped transfer
+joystick, SPLICE a scope whose wave starts ragged and settles into a sine, SHAPER a scope with an S-shaped transfer
 curve on its axes, FORMANT a pair of open lips, CHAOS a double pendulum.
 
 ### 57.1 CHORUS: unison by ratio
@@ -8004,7 +8015,7 @@ A model marked `uni` in the table (`M.KINDS[k].uni`, a mask per model, from the 
 copies of itself: copy u keeps its state in the operator's memory at u x 2 KB (the copies and the memory cannot
 both be had, so only models that keep nothing in the memory take it), starts at a golden-ratio share of the period
 so the copies do not sum to one loud click, and is spread by DETUNE or CHORUS as an oscillator is. Each copy uses the
-same seed, so SHUFFLE's copies pick the same frames. The ones that have it: SHAPER (HARMONIC, CURVE), LA (all five),
+same seed, so SHUFFLE's copies pick the same frames. The ones that have it: SHAPER (HARMONIC, CURVE), SPLICE (all five),
 FORMANT FOF and VOSIM (each copy a pulse train at its own pitch, the formants held), VECTOR SEQUENCE and SHUFFLE.
 The ones that do not, and why: PHYS (one body in the memory, its delay line or its bank of modes; an ensemble of
 bodies is more notes), ADD (sixteen oscillators already, the dearest to multiply), SPECTRA (the phase vocoder's
@@ -8098,15 +8109,15 @@ drawn scales its envelope, the noise bar, ANALYSE again the same, LO-RES's ANALY
 
 ## 58. THE GM CARD: the 128 General MIDI programs and a drum kit (2026-12-11, roadmap 1b)
 
-A card of samples from 1991, the year General MIDI reached the workstations: FluidR3 GM's 128 melodic programs and
-its Standard kit (ui/CREDITS.txt). It is not in the ROM and not in the period machine's RAM: like a ROM card (41) it
+A card of samples from 1991, the year General MIDI reached the workstations: the 128 melodic programs and the standard
+kit of a free General MIDI set from the 1990s (ui/CREDITS.txt). It is not in the ROM and not in the period machine's RAM: like a ROM card (41) it
 holds its own memory, and it is only fetched when it is put in, so the page and the offline copy (the PWA) do not
 carry it.
 
 - **The pack**: `ui/cards/gm.json` (what is on it: the programs, each a group `GM 001 ACOUSTIC GRAND PIANO` with its
   family, mode and envelope; the kit, `GM DRUMS`, one zone a key from 27 to 87; every zone's root, loop and tuning)
   and `ui/cards/gm.bin` (8.9 MB: 8-bit mu-law at 32 kHz, a byte a frame; 451 zones). `tools/make_gm_card.py SF2`
-  writes both from FluidR3_GM.sf2, the same bytes every time (its SHA-256 is in gm.json and checked by
+  writes both from that set's SoundFont (the file ui/CREDITS.txt names), the same bytes every time (its SHA-256 is in gm.json and checked by
   `tests/gm_card.test.mjs`). Pianos, mallets and plucked programs decay to silence (their own tails); the others are
   looped and hold. Each program and the kit are peak-normalised on their own.
 - **In and out**: `song.machine.gm` asks for it (`machine.gm`, the GM slot on MEMORY, both screens). The screen puts

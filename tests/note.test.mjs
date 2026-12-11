@@ -87,7 +87,7 @@ const mono0 = notesWith(1);
 const inKey = (n, key, sc) => sc.includes(((n - key) % 12 + 12) % 12);
 const scale = notesWith(1, ...user('SCALE', [0, 0, 0, 0]));
 const steps = { MINOR: [0, 2, 3, 5, 7, 8, 10], MAJOR: [0, 2, 4, 5, 7, 9, 11] }[base.scale || 'MAJOR'] || [0, 2, 3, 5, 7, 8, 10];
-check(mono0.length > 0 && scale.length === mono0.length && scale.every(x => inKey(x.n, base.key | 0, steps)), 'SCALE: the 303\'s ' + mono0.length + ' notes all in the song\'s scale');
+check(mono0.length > 0 && scale.length === mono0.length && scale.every(x => inKey(x.n, base.key | 0, steps)), 'SCALE: the acid line\'s ' + mono0.length + ' notes all in the song\'s scale');
 const oct = notesWith(1, ...user('OCTAVE', [100, 1, 0, 0]));
 check(oct.length === mono0.length && oct.every((x, i) => x.n === Math.min(127, mono0[i].n + 12)), 'OCTAVE at 100%: every note an octave up');
 // THIN at 100%: only the notes on the beat are left; VELOCITY: accents every 4 steps, the rest 80

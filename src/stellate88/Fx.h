@@ -48,7 +48,7 @@ struct DelayLine {
 };
 
 class Reverb; // DSP-88 rev B (Reverb.h)
-class Spring; class Harmonizer; class Rotary; class Dimension; class Resonator; struct FxCtx; // the effects pack (FxPack.h)
+class Spring; class Harmonizer; class Rotary; class Space; class Resonator; struct FxCtx; // the effects pack (FxPack.h)
 class Echo;
 class Reverse;
 
@@ -84,7 +84,7 @@ private:
     std::unique_ptr<Spring> spring;
     std::unique_ptr<Harmonizer> harm;
     std::unique_ptr<Rotary> rotary;
-    std::unique_ptr<Dimension> dim;
+    std::unique_ptr<Space> dim;
     std::unique_ptr<Resonator> reso;
     float raw[4] = { 50, 50, 50, 50 };
     const FxCtx* ctx = nullptr;

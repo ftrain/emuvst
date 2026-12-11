@@ -519,7 +519,7 @@ function voice(tr, pt, x, y, w, h, drum) {
   Pk('gmode', g(0, 1), 'glideMode', { opts: D.GLIDE_MODES.map((s, i) => ({ label: s, icon: i === 2 ? 'slide' : 'smooth' })) });
   Fd('accent', g(0, 2), 'accent');
   /** @type {Record<string, string>} */
-  const FT = { OFF: 'No filter', 'LOW 12': 'A gentle low-pass, 12 dB', 'LOW 24': 'A steep low-pass, 24 dB', BAND: 'Band-pass', HIGH: 'High-pass', NOTCH: 'Notch', 'ACID 24': 'A 24 dB ladder low-pass, 303 style' };
+  const FT = { OFF: 'No filter', 'LOW 12': 'A gentle low-pass, 12 dB', 'LOW 24': 'A steep low-pass, 24 dB', BAND: 'Band-pass', HIGH: 'High-pass', NOTCH: 'Notch', 'ACID 24': 'A 24 dB ladder low-pass, acid style' };
   Pk('filter', g(1, 0), 'filter', { opts: D.FILTERS.map(n => ({ label: n, tip: FT[n] || n })), short: (/** @type {number} */ v) => D.FILTERS[v].replace(/ /g, '') });
   S('cut', g(1, 1), 'cut', { lw: 34, vw: 28, col: 'amber' });
   S('res', g(1, 2), 'res', { lw: 34, vw: 28, col: 'amber' });

@@ -68,7 +68,7 @@ preset.load for="fx" slot=2 name="ENSEMBLE"
 tracks(7)
 
 # ---- the wheels
-drums(0, "KICK 5/16", "808", 58.9, 0, 0, 0, 0)
+drums(0, "KICK 5/16", "BOOM", 58.9, 0, 0, 0, 0)
 wheel("5 IN 16", 16, 5, 0, 0, 110)
 spare(0, 16, 5, 0, 0, 110, 0)
 pattern.new

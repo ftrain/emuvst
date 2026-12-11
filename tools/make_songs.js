@@ -3,7 +3,7 @@
 // pitched track that can follows the chords, its notes written against the home chord, playing the same); the band's
 // are version 4 from the composer:
 //   river.json        RIVER, the 16-bar D dorian groove of ui/model.js demo(), finished as a whole song on eight tracks
-//   acid-jam.json     808 kit, a 303 bass with slides and accents, 909 hats; SUBs vary the hats and the 303 (tools/acid_subs.js)
+//   acid-jam.json     BOOM kit, an acid bass with slides and accents, CLUB hats; SUBs vary the hats and the acid line (tools/acid_subs.js)
 //   trance-gate.json  a gated supersaw pad, four on the floor
 //   choir.json        a hymn for a four-voice formant choir
 //   euclid.json       polyrhythmic euclidean percussion
@@ -324,13 +324,13 @@ function riverPost(song) {
 
 // ======================================================================= ACID JAM
 function acidJam() {
-  const kit = kitOf('808'), k909 = kitOf('909');
-  kit[3] = k909[3]; kit[4] = k909[4]; kit[7] = k909[7];   // 909 hats and ride over the 808
+  const kit = kitOf('BOOM'), k909 = kitOf('CLUB');
+  kit[3] = k909[3]; kit[4] = k909[4]; kit[7] = k909[7];   // CLUB hats and ride over the BOOM kit
   const T = [
     track(0, { name: 'DRUMS', mode: 3, kit, level: 96, sends: [8, 0, 0] }),
-    track(1, { name: '303', color: 'ORANGE', mode: 1, patch: patchOf('303 ACID'), level: 86, sends: [10, 30, 0], inserts: insertsOf('TAPE DRIVE') }),
-    track(2, { name: '303 SCREAM', color: 'YELLOW', mode: 1, patch: patchOf('303 SCREAM'), level: 70, sends: [15, 40, 0], mangles: manglesOf('303 ACID') }),
-    track(3, { name: '808 SUB', color: 'GREEN', mode: 1, patch: patchOf('808 SUB'), level: 82 }),
+    track(1, { name: 'ACID', color: 'ORANGE', mode: 1, patch: patchOf('ACID BOX'), level: 86, sends: [10, 30, 0], inserts: insertsOf('TAPE DRIVE') }),
+    track(2, { name: 'SCREAM', color: 'YELLOW', mode: 1, patch: patchOf('ACID SCREAM'), level: 70, sends: [15, 40, 0], mangles: manglesOf('ACID BOX') }),
+    track(3, { name: 'BOOM SUB', color: 'GREEN', mode: 1, patch: patchOf('BOOM SUB'), level: 82 }),
     track(4, { name: 'STAB', color: 'PURPLE', mode: 0, patch: patchOf('RAVE STAB'), level: 64, sends: [25, 35, 0] }),
   ];
   const lanes = (spec, len = 16) => { const out = []; Object.entries(spec).forEach(([k, s]) => s.split('').forEach((c, i) => { if (c !== '.' && i < len) out.push(N(i, 'KSCHOTRB'.indexOf(k), 1, c === 'X' ? 122 : k === 'H' ? 78 : 104, c === 'X' ? { a: 1 } : {})); })); return out; };
@@ -338,7 +338,7 @@ function acidJam() {
     pat('FULL', 16, lanes({ K: 'x...x...x...x...', C: '....x.......x...', H: 'x.X.x.X.x.X.x.X.', O: '..x.......x...x.', B: 'x...............' })),
     pat('ROLL', 16, lanes({ K: 'x...x...x...x...', S: '........xxxxXXXX', H: 'x.x.x.x.x.x.x.x.' })),
     pat('BREAK', 16, lanes({ H: 'x.x.x.x.x.x.x.x.', O: '..............x.', R: '...x..x....x..x.' }))];
-  // the 303: C minor, slides (g) into notes run legato, accents (a) on the push
+  // the acid line: C minor, slides (g) into notes run legato, accents (a) on the push
   const C = 36, A = (s, n, l, g, a) => N(s, C + n, l || 1, a ? 120 : 96, Object.assign(g ? { g: 1 } : {}, a ? { a: 1 } : {}));
   T[1].patterns = [pat('SQUELCH', 16, [A(0, 0, 1, 0, 1), A(2, 12), A(3, 0, 2, 1), A(5, 3, 1, 0, 1), A(6, 0, 2, 1), A(8, 7, 1, 0, 1), A(10, 10, 1), A(11, 12, 2, 1), A(13, 0, 1, 0, 1), A(14, 15, 2, 1)],
     { dst: 1, vals: Array.from({ length: 16 }, (_, k) => 30 + k * 4) }),
@@ -356,7 +356,7 @@ function acidJam() {
   put(0, 36, 11, 1); put(0, 47, 1, 2); put(1, 36, 12, 1); put(2, 36, 12, 0); put(3, 36, 12, 0); put(4, 36, 12, 0);
   const song = { name: 'ACID JAM', bpm: 128, swing: 54, swingDiv: 16, key: 0, scale: 'MINOR', tracks: T, clips, loop: [0, 48],
     fx: [fxOf('DRUM ROOM'), fxOf('ECHO 1/8 DOT'), fxOf('JET FLANGER')], prog: { text: 'i', bars: 1 },
-    scenes: [{ name: 'KICK + 303', pats: [0, 0, 0, 0, 0], on: [1, 1, 0, 0, 0], color: 'ORANGE' }, { name: 'SUB', pats: [1, 0, 0, 0, 0], on: [1, 1, 0, 1, 0], color: 'GREEN' },
+    scenes: [{ name: 'KICK+ACID', pats: [0, 0, 0, 0, 0], on: [1, 1, 0, 0, 0], color: 'ORANGE' }, { name: 'SUB', pats: [1, 0, 0, 0, 0], on: [1, 1, 0, 1, 0], color: 'GREEN' },
       { name: 'FULL ACID', pats: [1, 1, 0, 0, 0], on: [1, 1, 1, 1, 1], color: 'RED' }, { name: 'BREAK', pats: [3, 0, 0, 0, 0], on: [1, 1, 0, 0, 0], color: 'TEAL' }] };
   return finish(song);
 }
@@ -364,7 +364,7 @@ function acidJam() {
 // ======================================================================= TRANCE GATE
 function tranceGate() {
   const T = [
-    track(0, { name: 'DRUMS', mode: 3, kit: kitOf('909'), level: 94, sends: [10, 0, 0] }),
+    track(0, { name: 'DRUMS', mode: 3, kit: kitOf('CLUB'), level: 94, sends: [10, 0, 0] }),
     track(1, { name: 'BASS', color: 'ORANGE', mode: 1, patch: patchOf('FAT BASS'), level: 84, sends: [0, 0, 0],
       eq: { on: 1, low: 51.2, lowF: 49.8, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 } }), // the sub under 70 Hz left to the kick, -3 dB (ROOM's work, cut in round 12)
     track(2, { name: 'GATE PAD', color: 'TEAL', mode: 0, patch: patchOf('SUPERSAW'), level: 76, sends: [35, 30, 20], inserts: insertsOf('GATE CLASSIC') }),
@@ -432,7 +432,7 @@ function euclid() {
   const hitsOn = (steps, hits, rot, pad, v) => bj(steps, hits, rot).map((h, i) => h ? N(i, pad, 1, v - (i % 4 ? 15 : 0)) : null).filter(Boolean);
   const kit = kitOf('PERC'), world = kitOf('WORLD PERC');
   const T = [
-    track(0, { name: 'KICK 5/16', mode: 3, kit: kitOf('808'), level: 92, mangles: [{ type: 'EUCLID', on: 0, p: { steps: 16, hits: 5, rot: 0, note: 0, vel: 110, accent: 0, len: 1 } }] }),
+    track(0, { name: 'KICK 5/16', mode: 3, kit: kitOf('BOOM'), level: 92, mangles: [{ type: 'EUCLID', on: 0, p: { steps: 16, hits: 5, rot: 0, note: 0, vel: 110, accent: 0, len: 1 } }] }),
     track(1, { name: 'CONGA 7/12', color: 'ORANGE', mode: 3, kit, level: 82, pan: -20, sends: [15, 0, 0], human: 12, mangles: [{ type: 'EUCLID', on: 0, p: { steps: 12, hits: 7, rot: 2, note: 0, vel: 100, accent: 3, len: 1 } }] }),
     track(2, { name: 'SHAKE 9/16', color: 'YELLOW', mode: 3, kit, level: 70, pan: 25, human: 10, mangles: [{ type: 'EUCLID', on: 0, p: { steps: 16, hits: 9, rot: 1, note: 2, vel: 90, accent: 2, len: 1 } }] }),
     track(3, { name: 'WORLD 3/7', color: 'GREEN', mode: 3, kit: world, level: 78, pan: 10, sends: [20, 15, 0], mangles: [{ type: 'EUCLID', on: 0, p: { steps: 7, hits: 3, rot: 0, note: 0, vel: 100, accent: 0, len: 1 } }] }),
@@ -566,14 +566,14 @@ write('river.json', river(), 'demo', 'The demo on eight tracks. D dorian: intro,
   const song = JSON.parse(fs.readFileSync(out, 'utf8'));
   const bars = song.sections.reduce((a, x) => a + (x.bars || 1) * (x.repeat || 1), 0), secs = Math.round(bars * 4 * 60 / song.bpm);
   idx.push({ file: 'new-river.json', name: song.name, kind: 'demo', about: 'The tour of the machine, written in SPL. A sung verse and chorus, a drop into the STELLATE 84, and karaoke on VID.', bpm: song.bpm, bars, length: Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'), tracks: song.tracks.length }); }
-write('acid-jam.json', acidJam(), 'showcase', 'An 808 kit with 909 hats, a sliding 303 bass, a second 303 from the ACID mangle, a sub and rave stabs. SUBs vary the hats and the 303 each time round.', require('./acid_subs.js'));
+write('acid-jam.json', acidJam(), 'showcase', 'A BOOM kit with CLUB hats, a sliding acid bass, a second one from the ACID mangle, a sub and rave stabs. SUBs vary the hats and the acid line each time round.', require('./acid_subs.js'));
 write('trance-gate.json', tranceGate(), 'showcase', 'A supersaw pad through the TRANCE GATE insert, four on the floor, an offbeat bass and a riser.');
 write('choir.json', choir(), 'showcase', 'A hymn for four singers: soprano, alto, tenor and bass.');
 write('euclid.json', euclid(), 'showcase', 'Euclidean rhythms against each other: 5 in 16, 7 in 12, 9 in 16, 3 in 7, 5 in 12, 4 in 9, 3 in 8.');
 write('band-bossa.json', bandSong('BOSSA', 11, 'BOSSA BAND'), 'band', 'Built by the band from BOSSA.');
 write('band-afrobeat.json', bandSong('AFROBEAT', 4, 'AFROBEAT BAND'), 'band', 'Built by the band from AFROBEAT.');
 write('band-jazz.json', bandSong('JAZZ', 2, 'JAZZ HEAD'), 'band', 'A jazz head built by the band: head, traded solos, head, tag.');
-write('band-acid-house.json', bandSong('ACID HOUSE', 7, 'ACID HOUSE BAND'), 'band', 'A dance plan from ACID HOUSE: builds, drops and a 303 that slides.');
+write('band-acid-house.json', bandSong('ACID HOUSE', 7, 'ACID HOUSE BAND'), 'band', 'A dance plan from ACID HOUSE: builds, drops and an acid line that slides.');
 write('chant-beat.json', chantBeat(), 'band', 'GREGORIAN chant over a drone, with a TRIP HOP drummer and a DUB bass added.');
 { const c64 = require('./c64_song.js'); write('fifty-hertz.json', c64(), 'showcase', 'A STELLATE 84 tune on the music driver: chords on one voice at 50 Hz, STELLATE 84 drums, a PWM lead with slides and late vibrato.', c64.post); }
 // the songs written in SPL (docs/STELLATE88.md 54): ui/spl/songs/NAME.spl is the source, run by `node tools/spl.js ui/spl/songs/NAME.spl ui/songs/NAME.json`

@@ -503,7 +503,7 @@ void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Cloc
             case INS_VOCODER: pks->voc.process(p, xl, xr, yl, yr, m, cc); break;
             case INS_SPRING: pks->spring.process(p, xl, xr, yl, yr, m, cc); break;
             case INS_ROTARY: pks->rot.process(p, xl, xr, yl, yr, m, cc); break;
-            case INS_DIMENSION: pks->dim.process(p, xl, xr, yl, yr, m, cc); break;
+            case INS_SPACE: pks->dim.process(p, xl, xr, yl, yr, m, cc); break;
             case INS_RESONATOR: pks->reso.process(p, xl, xr, yl, yr, m, cc); break;
             case INS_AUTOTALENT: pks->harm.autoTalent(p, xl, xr, yl, yr, m, cc); break;
             default: return;

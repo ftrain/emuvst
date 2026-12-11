@@ -152,7 +152,7 @@ module.exports = (H, assert) => {
     H.click(...H.center(K.hits.find(h => h.menuItem === 3))); assert.strictEqual(U.roll.fold, 3);
     U.roll.fold = 0;
   };
-  T['drum grid: hits, accents; 303 steps: gate, slide, accent'] = async () => {
+  T['drum grid: hits, accents; STEPS: gate, slide, accent'] = async () => {
     keys(trackOfMode(3)); U.roll.tool = 0; H.page('notes'); const p = V.pattern();
     const g = H.hit('dg.grid'), sw = g.w / p.len, rh = g.h / 8;
     const step = Array.from({ length: p.len }, (_, s) => s).find(s => !p.notes.some(n => n.n === 7 && n.s === s));
@@ -603,7 +603,7 @@ module.exports = (H, assert) => {
     const labels = K.menu.opts.filter(o => !o.sep).map(o => o.label), kits = (L.presets.kits || []).map(k => k.name), pats = (L.presets.patches || []).map(p => p.name);
     assert(labels.length > 2 && labels.every(l => kits.includes(l) || l === 'INIT KIT'), 'kits only: ' + labels.slice(0, 8));
     assert(!labels.some(l => pats.includes(l) && !kits.includes(l)), 'no patches');
-    const i = labels.findIndex(l => l === '909') >= 0 ? labels.indexOf('909') : 1, kit = L.presets.kits.find(k => k.name === labels[i]), mi = K.menu.opts.findIndex(o => !o.sep && o.label === labels[i]);
+    const i = labels.findIndex(l => l === 'CLUB') >= 0 ? labels.indexOf('CLUB') : 1, kit = L.presets.kits.find(k => k.name === labels[i]), mi = K.menu.opts.findIndex(o => !o.sep && o.label === labels[i]);
     const before = json(); H.click(...H.center(K.hits.find(h => h.menuItem === mi))); H.frames(1);
     assert.deepStrictEqual(M.song.tracks[t].kit.map(p => p.name), kit.kit.slice(0, 8).map(p => p.name), 'all eight pads');
     assert.notStrictEqual(json(), before, 'the song changed'); assert(V.canUndo(), 'and it committed (undo has it)');
@@ -1094,7 +1094,7 @@ module.exports = (H, assert) => {
     const saved = json();
     try {
       closeAll(); keys(0); H.page('mix');
-      const PACK = ['HARMONIZER', 'VOCODER', 'SPRING', 'ROTARY', 'WAH', 'TREMOLO', 'EXCITER', 'FORMANT', 'DE-ESSER', 'RING MOD', 'DIMENSION', 'TAPE', 'RESONATOR', 'LO-FI'];
+      const PACK = ['HARMONIZER', 'VOCODER', 'SPRING', 'ROTARY', 'WAH', 'TREMOLO', 'EXCITER', 'FORMANT', 'DE-ESSER', 'RING MOD', 'SPACE', 'TAPE', 'RESONATOR', 'LO-FI'];
       const SENDS = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE', 'ECHO', 'PING-PONG', 'TAPE ECHO', 'ENSEMBLE', 'FLANGER', 'PHASER'];
       // the lists: the insert picker has the pack and the sends' programs, the send slot's the pack's five
       while (V.inserts(V.tr()).length) C.exec('insert.remove', { t: 0, slot: 0 });
@@ -1103,7 +1103,7 @@ module.exports = (H, assert) => {
       const labels = K.menu.opts.map(o => o.label || o);
       for (const n of PACK.concat(SENDS)) assert(labels.includes(n), 'the insert list has ' + n);
       closeAll();
-      for (const n of ['SPRING', 'HARMONIZER', 'ROTARY', 'DIMENSION', 'RESONATOR']) assert(D.FX_TYPES.includes(n), 'the send list has ' + n);
+      for (const n of ['SPRING', 'HARMONIZER', 'ROTARY', 'SPACE', 'RESONATOR']) assert(D.FX_TYPES.includes(n), 'the send list has ' + n);
       // VOCODER: a KEY pick (the desk's, section 35); another track is its key, its own track and the pads not offered, NONE
       // clears it, no KEY HP (the engine high-passes only a COMPRESSOR's or NOISE GATE's key)
       C.exec('insert.type', { t: 0, slot: 0, value: D.INSERTS.indexOf('VOCODER') }); H.frames(1);

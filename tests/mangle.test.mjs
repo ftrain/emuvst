@@ -78,9 +78,9 @@ const str = s => { const n = m.lengthBytesUTF8(s) + 1, p = m._malloc(n); m.strin
 const load = (f, file) => { const j = str(readFileSync(ui(file + '.json'), 'utf8')), b = readFileSync(ui(file + '.wav')), p = m._malloc(b.length); m.HEAPU8.set(b, p); f(j, p, b.length); m._free(j); m._free(p); };
 m._s88_init(48000, 128); load(m._s88_load_library, 'samples'); load(m._s88_load_tables, 'tables');
 const call = (cmd, ...args) => { const a = str(cmd), b = str(JSON.stringify(args)), r = m._s88_call(a, b); m._free(a); m._free(b); const t = r ? m.UTF8ToString(r) : ''; return t ? JSON.parse(t) : null; };
-const base = JSON.parse(readFileSync(ui('songs/acid-jam.json'), 'utf8')), TR = 1; // (the 303: a line of ten notes in a bar of 16 steps)
+const base = JSON.parse(readFileSync(ui('songs/acid-jam.json'), 'utf8')), TR = 1; // (the ACID track: a line of ten notes in a bar of 16 steps)
 base.tracks[TR].patterns[0].notes.forEach((n, i) => { if (i % 3 === 1) n.n += 1; }); // (some notes off the scale, for SCALE and DROP)
-/** the notes of some bars of a track (the 303) with a mangle on its pattern: the factory's ({ type, p }), or a script's with its knobs */
+/** the notes of some bars of a track (the ACID track) with a mangle on its pattern: the factory's ({ type, p }), or a script's with its knobs */
 const plays = (mangle, knobs, bars = 1, tr = TR) => {
   const s = JSON.parse(JSON.stringify(base)), b = typeof mangle === 'string' ? made[mangle] : null;
   s.micro = b ? [{ name: b.name, tool: 'MANGLER', graph: {}, code: [], kind: b.c.prog.kind, nm: b.c.prog.nm }] : [];
@@ -92,7 +92,7 @@ const order = (x, y) => x.s - y.s || x.n - y.n || x.v - y.v;
 /** bar b of what was played, its notes' starts from the bar's */
 const barOf = (l, b) => l.filter(x => x.s >= b * 16 && x.s < b * 16 + 16).map(x => Object.assign({}, x, { s: x.s - b * 16 }));
 const line = plays(null), pitch = l => l.map(x => x.s + ':' + x.n).join(' ');
-check(line.length === 10, 'the 303\'s bar: ' + pitch(line));
+check(line.length === 10, 'the acid line\'s bar: ' + pitch(line));
 // EUCLID: the factory's hits, step for step, in the first bar
 {
   const sets = [[3, 8, 0], [5, 8, 1], [4, 16, 0], [7, 12, 2], [5, 16, 3], [2, 5, 0], [9, 16, 0]];

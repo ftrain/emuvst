@@ -18,7 +18,7 @@ drums({K: "x..x..x...x.....", S: backbeat(), C: "....x.......x..x", H: "x.xxx.xx
 themes(themes_gospel())
 
 drummer("DRUM:TIGHT KIT", "80", 11, 0)
-bass("ANALOG:ACID", "303", 0, 2, 0)
+bass("ANALOG:ACID", "ACID", 0, 2, 0)
 chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", -11, 0)
 lead("VOICE:CHOIR AAH", "CHOIR", "SINGER", "HOLD", "NONE", -19, 1)
 colour(0, "SOFT", 30, 60, 0, 0, 30, "NONE", 0, "FREE", 0)

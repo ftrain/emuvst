@@ -11,7 +11,7 @@
 //   FORMANT     three formants through the singing voice's vowels                                          insert
 //   DE-ESSER    a split-band compressor on the esses                                                       insert
 //   RING MOD    the track times a carrier: a fixed frequency, the track's note or the song's key           insert
-//   DIMENSION   the Dimension D: two BBD lines in antiphase, added as a side signal (mono-compatible)     both
+//   SPACE       a chorus that widens: two BBD lines in antiphase, added as a side signal (mono-compatible) both
 //   TAPE        a tape machine: saturation, head bump, wow and flutter, hiss, TAPE STOP                    insert
 //   RESONATOR   tuned combs: the song's key, a note or the chord playing                                  both
 //   LO-FI       a telephone, a radio or a megaphone                                                        insert
@@ -158,7 +158,7 @@ private:
     PGlide gl;
 };
 
-class Dimension {
+class Space {
 public:
     void prepare(double sr);
     void reset();

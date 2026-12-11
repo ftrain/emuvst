@@ -1,9 +1,9 @@
 # Builds the STELLATE 88's ROM cards (docs/STELLATE88.md section 41): instruments as wave cubes analysed from
 # recordings, appended to the wavetable ROM (ui/tables.json + ui/tables.wav) as sets with a `card` and `pts`.
 #
-#   python3 -I tools/make_cube.py UI_DIR FluidR3_GM.sf2 [--kawai DIR] [CARD ... | SAMPLES]   (SAMPLES: only the Kawai's sample groups)
+#   python3 -I tools/make_cube.py UI_DIR FluidR3_GM.sf2 [--vcsl-grand DIR] [CARD ... | SAMPLES]   (SAMPLES: only the Kawai's sample groups)
 #
-# --kawai DIR: the GRAND CUBE from VCSL's grand (CC0) instead, its four recorded dynamics as Y: DIR holds
+# --vcsl-grand DIR: the GRAND CUBE from VCSL's grand (CC0) instead, its four recorded dynamics as Y: DIR holds
 # NOTE_vL.wav (NOTE the MIDI note, L 1..4 soft to hard; VCSL's GPiano_sus_<name>_vL_rr1_Player.wav, whose names put
 # middle C at C3), for the notes in KAWAI_NOTES.
 #
@@ -18,7 +18,7 @@
 #
 # FluidR3 (MIT) has one strike per key, with velocity a filter over the same recording: Y is that filter (the
 # SoundFont's own initialFilterFc per velocity zone) where FluidR3 has one, and a hammer's tilt (a softer strike rolls
-# the upper partials off) where it has none. With --kawai the GRAND CUBE's Y is four real strikes, soft to hard.
+# the upper partials off) where it has none. With --vcsl-grand the GRAND CUBE's Y is four real strikes, soft to hard.
 #
 # Re-running replaces the cards it builds and keeps the rest of the ROM as it is (tools/make_tables.py writes that).
 import json, os, sys
@@ -30,9 +30,9 @@ from sf2 import SF2, G_KEYRANGE, G_VELRANGE, G_ROOT, G_COARSE, G_FINE, G_SLOOP, 
 UI, SF = sys.argv[1], sys.argv[2]
 rest = sys.argv[3:]
 KAWAI = None
-if '--kawai' in rest:
-    KAWAI = rest[rest.index('--kawai') + 1]
-    del rest[rest.index('--kawai'):rest.index('--kawai') + 2]
+if '--vcsl-grand' in rest:
+    KAWAI = rest[rest.index('--vcsl-grand') + 1]
+    del rest[rest.index('--vcsl-grand'):rest.index('--vcsl-grand') + 2]
 ONLY = set(rest)
 KAWAI_NOTES = [24, 36, 48, 58, 70, 84, 93, 105]  # (VCSL's notes with all four dynamics nearest the cube's eight)
 PTS = 1024
@@ -48,7 +48,7 @@ BREATH = np.linspace(-1.0, 0.6, 8)                       # Z for held sources: d
 
 # card -> [(set name, GM program, lowest note, highest note, plucked or struck (Z is time) or held)]
 CARDS = {
-    'PIANO': [('GRAND CUBE', 0, 21, 108, True), ('BRIGHT CUBE', 1, 21, 108, True), ('CP-70 CUBE', 2, 28, 103, True),
+    'PIANO': [('GRAND CUBE', 0, 21, 108, True), ('BRIGHT CUBE', 1, 21, 108, True), ('ELEC GRAND CUBE', 2, 28, 103, True),
               ('TINE CUBE', 4, 28, 103, True), ('REED EP CUBE', 5, 28, 103, True), ('HARPSI CUBE', 6, 29, 89, True),
               ('CLAV CUBE', 7, 29, 89, True)],
     'GUITARS': [('NYLON CUBE', 24, 40, 84, True), ('STEEL CUBE', 25, 40, 84, True), ('CLEAN GTR CUBE', 27, 40, 86, True),
@@ -188,15 +188,15 @@ def cube(name, prog, lo, hi, struck):
     return frames
 
 
-# --kawai also writes two sample groups into the sample library (ui/samples.json + .wav), from the same recordings:
+# --vcsl-grand also writes two sample groups into the sample library (ui/samples.json + .wav), from the same recordings:
 # - GRAND STRIKE: the attack layer of the GRAND CUBE's presets (the hammer is the same piano as the cube), STRIKE_MS of
 #   each, faded out;
-# - KAWAI GRAND (on the PIANO card: its own memory, not the 16 MB ROM's): the piano itself with its four recorded
+# - WARM GRAND (on the PIANO card: its own memory, not the 16 MB ROM's): the piano itself with its four recorded
 #   dynamics as velocity layers, LAYER_S of each, a short loop in the tail as the library's pianos.
 # Eight zones (the cube's notes) by four velocity layers, their levels as played (one gain a group), each tuned to its
 # note's measured pitch. Appended: the library's entries share and overlap their data, so the file is kept as it is; a
 # re-run drops these groups only when they are the file's tail.
-STRIKE, STRIKE_MS, LAYERS, LAYER_S, SRATE = 'GRAND STRIKE', 110, 'KAWAI GRAND', 2.0, 32000
+STRIKE, STRIKE_MS, LAYERS, LAYER_S, SRATE = 'GRAND STRIKE', 110, 'WARM GRAND', 2.0, 32000
 
 
 def kawai_samples():

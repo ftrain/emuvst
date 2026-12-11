@@ -18,7 +18,7 @@ inline float lerpf(float a, float b, float t) { return a + (b - a) * t; }
 inline float smoothstep(float x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
 constexpr float EMPH = 2.0f;     // KLATT's output stage: a lift in the highs
 constexpr float AGC_REF = 1.63f; // the voiced power (at full voicing) that AH has at A3: what the vowels are evened to
-constexpr float SRC_GAIN = 0.42f; // the LF tables (unit power from 300 Hz to 4 kHz) to the level the tract was tuned for
+constexpr float SRC_GAIN = 0.42f; // the PULSE tables (unit power from 300 Hz to 4 kHz) to the level the tract was tuned for
 constexpr float LEN_REF = 17.5f; // cm: the tract the phoneme table's formants are for (an adult male's)
 constexpr float TUBE_GAIN = 0.55f; // TUBE's radiated sound to KLATT's level (the AGC evens the rest)
 constexpr float TUBE_ASP = 0.6f;  // the aspiration into the tube's glottis
@@ -104,7 +104,7 @@ void Bp::set(double f, double bw, double sr) {
 
 void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSetup& su, double rate) {
     const bool legato = on && !fin; // a word sung straight on from the last: no gap, the filters keep ringing
-    sing::lfTables();               // (built already: Engine::prepare)
+    sing::pulseTables();               // (built already: Engine::prepare)
     // a new word (not legato) starts clean: nothing of what this voice sang before (its last control block, the inhale's
     // filter) carries into it, so a note sounds the same whichever voice sings it
     if (!legato) { c = ChoirCtl(); inhaleBp = Bp(); }
@@ -517,7 +517,7 @@ void Choir::coeffs(Singer& s, const ChoirFrame& F) {
 
 // a glottal closure: the next period's pitch, Rd, tables and amplitude (pitch-synchronous)
 void Choir::period(Singer& s) {
-    const sing::LfTables& T = sing::lfTables();
+    const sing::PulseTables& T = sing::pulseTables();
     const bool robot = buzz;
     // the pitch: the second-order system's, the vibrato (in late, growing), the drift, the jitter
     const float vEnv = smoothstep(float((ageMs - c.vibDelay) / 350));
@@ -604,7 +604,7 @@ float Choir::glottis(Singer& s, float& flow) {
         const float a = sing::lfRead(s.t0, s.len, p0), b = sing::lfRead(s.t1, s.len, p1);
         v = (a + (b - a) * s.w) * SRC_GAIN;
     }
-    flow = sing::flowRead(sing::lfTables(), s.row, s.w, s.ph);
+    flow = sing::flowRead(sing::pulseTables(), s.row, s.w, s.ph);
     if (s.tiltA < 1) { s.tiltZ += (v - s.tiltZ) * s.tiltA; v = s.tiltZ; }
     return v * s.amp;
 }
@@ -809,10 +809,10 @@ float Choir::klatt(Singer& s, float src, float aspN, float in, float av, float a
 
 // FOF: at each glottal closure a grain starts for each formant, a sinusoid at the formant's frequency under an
 // envelope that rises over the skirt's time ((1 - cos) / 2, its width the skirt's bandwidth) and decays as the
-// formant's bandwidth says (exp(-pi B t)); its amplitude is the source's at that frequency (the LF table's harmonic,
+// formant's bandwidth says (exp(-pi B t)); its amplitude is the source's at that frequency (the PULSE table's harmonic,
 // this period's Rd) times the tract's gain there. Rodet (1984)
 void Choir::fofStart(Singer& s, float av) {
-    const sing::LfTables& T = sing::lfTables();
+    const sing::PulseTables& T = sing::pulseTables();
     // the skirt: sharper (a wider skirt, a brighter grain) the harder the singer sings
     // (F1's the longest: its skirt is what would bury F2 under it)
     const float attMs = 2.2f + 1.6f * clampf((60 - effortNow) / 60, 0, 1);
@@ -820,7 +820,7 @@ void Choir::fofStart(Singer& s, float av) {
         const int attN = std::max(2, int(attMs * (k == 0 ? 2.f : 1.f) * 0.001f * float(sr)));
         const float f = s.fofF[k];
         if (f >= 0.46f * float(sr) || av <= 1e-4f) continue;
-        const float hh = std::clamp(f / std::max(20.f, s.hz), 1.f, float(sing::LfTables::MAXH - 1));
+        const float hh = std::clamp(f / std::max(20.f, s.hz), 1.f, float(sing::PulseTables::MAXH - 1));
         const int h = int(hh);
         const float u = hh - float(h);
         const float m0 = T.hmag[s.row][h] + (T.hmag[s.row][h + 1] - T.hmag[s.row][h]) * u;

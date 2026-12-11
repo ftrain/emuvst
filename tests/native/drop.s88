@@ -30,12 +30,12 @@ expect-js S88.song.name === 'RIVER' && /^Opened RIVER/.test(S88K.toast.text)
 key cmd+z
 expect song.name == "OTHER"
 # several at once: the first song opens, the others counted
-drop docs/boot/failure.png @last-export ui/songs/river.json s88_303.wav
+drop docs/boot/failure.png @last-export ui/songs/river.json s88_acid.wav
 expect-js S88.song.name === 'DROPPED' && S88K.toast.text === 'Opened DROPPED. 3 other files ignored'
 key cmd+z
 # a sample: to the importer
-drop s88_303.wav
-expect-js /^Imported s88_303.wav/.test(S88K.toast.text) && S88V.U.page === 'sample'
+drop s88_acid.wav
+expect-js /^Imported s88_acid.wav/.test(S88K.toast.text) && S88V.U.page === 'sample'
 # as the Finder opens one
 open ui/songs/river.json
 expect song.name == "RIVER"

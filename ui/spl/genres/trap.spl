@@ -18,7 +18,7 @@ drums({K: "x.....x...x.....", S: "........x.......", H: "x.x.x.x.xxx.x.xx"})
 themes(themes_trap())
 
 drummer("DRUM:DEEP KIT", "80", 3, 0)
-bass("ANALOG:SUB BASS", "808", 0, -8, 0)
+bass("ANALOG:SUB BASS", "BOOM", 0, -8, 0)
 chair3("FM6:BELL", "BELLS", "SYNTH", "LINE", -2, 0)
 lead("FM6:FLUTE", "FLUTE", "HORN", "VARY", "NONE", -27, 0)
 colour(0, "SOFT", 40, 70, 0, 0, 10, "NONE", 0, "FREE", 0)

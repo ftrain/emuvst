@@ -114,12 +114,12 @@ const D = (name, ...steps) => { S[name] = steps; };
 D('INIT', flat('vel', 'the empty patch to start from'), flat('wheel', 'the empty patch to start from'));
 
 // ---- BASS: velocity opens the filter and the attack; accent on the mono synth basses; the wheel opens the filter
-D('303 ACID', acc(85), wh('CUTOFF', 25), wh('RESONANCE', 15));
-D('303 SQUELCH', wh('CUTOFF', 25), wh('RESONANCE', 10));
-D('303 RUBBER', acc(80), wh('CUTOFF', 25));
-D('303 DEEP', acc(70), wh('CUTOFF', 30));
-D('303 SCREAM', acc(85), wh('CUTOFF', 20), wh('DRIVE', 30));
-D('808 SUB', ov(40), route('VEL', 'DRIVE', 15), p => { p.drive = 16; }, acc(70), kt(0), wh('DRIVE', 45));
+D('ACID BOX', acc(85), wh('CUTOFF', 25), wh('RESONANCE', 15));
+D('ACID SQUELCH', wh('CUTOFF', 25), wh('RESONANCE', 10));
+D('ACID RUBBER', acc(80), wh('CUTOFF', 25));
+D('ACID DEEP', acc(70), wh('CUTOFF', 30));
+D('ACID SCREAM', acc(85), wh('CUTOFF', 20), wh('DRIVE', 30));
+D('BOOM SUB', ov(40), route('VEL', 'DRIVE', 15), p => { p.drive = 16; }, acc(70), kt(0), wh('DRIVE', 45));
 D('SUB BASS', ov(40), vc(10), fe(14, 0, 250, 0, 150, 4), kt(20), acc(60), wh('CUTOFF', 30));
 D('FAT BASS', ov(40), vc(15), acc(70), kt(25), wh('CUTOFF', 30));
 D('SQUARE BASS', ov(40), vc(12), acc(65), kt(25), wh('CUTOFF', 30));

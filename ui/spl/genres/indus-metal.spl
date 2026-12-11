@@ -18,7 +18,7 @@ drums(drums_electro_body())
 themes(themes_punk())
 
 drummer("DRUM:TIGHT KIT", "TIGHT", 7, 1)
-bass("ANALOG:ACID", "303", 0, 11, 0)
+bass("ANALOG:ACID", "ACID", 0, 11, 0)
 chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 16, 0)
 lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "FUZZ", -15, 1)
 colour(0, "HARD", 55, 70, 0, 0, 0, "NONE", 0, "FREE", 0)

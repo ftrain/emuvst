@@ -54,22 +54,22 @@ DROP = {
 # the drum kits: every kit keeps the parts a kit plays (KICK SNARE RIM CLAP HAT OPEN HAT TOM MID RIDE COWBELL);
 # their second kick and snare are near duplicates of the first; the ride bells, the unshared toms and pedal hats and
 # ORCH's own crash were in no kit. The kits' shared crash, pedal hat, low and high toms and tambourine stay.
-KITS = 'STD ROOM POWER ELEC 808 JAZZ BRUSH ORCH'.split()
+KITS = 'STD ROOM POWER ELEC BOOM JAZZ BRUSH ORCH'.split()
 for k in KITS:
     DROP[k + ' KICK 2'] = 'a second kick, a near duplicate of ' + k + ' KICK (in no kit)'
     DROP[k + ' SNARE 2'] = 'a second snare, a near duplicate of ' + k + ' SNARE (in no kit)'
     DROP[k + ' RIDE BELL'] = 'in no kit; the RIDE stays'
-for k in ['POWER', 'ELEC', '808', 'ORCH']:  # their own toms (STD ROOM JAZZ BRUSH share one set, which stays)
+for k in ['POWER', 'ELEC', 'BOOM', 'ORCH']:  # their own toms (STD ROOM JAZZ BRUSH share one set, which stays)
     DROP[k + ' TOM LO'] = 'in no kit; ' + k + ' TOM MID stays'
     DROP[k + ' TOM HI'] = 'in no kit; ' + k + ' TOM MID stays'
-for k in ['808', 'ORCH']:
+for k in ['BOOM', 'ORCH']:
     DROP[k + ' PEDAL HAT'] = 'in no kit; ' + k + ' HAT stays'
 DROP['ORCH CRASH'] = 'in no kit; the kits\' shared crash and CYMBAL stay'
 
 # fewer zones: group -> zones a layer keeps
 ZONES = {
     'GRAND PIANO': 5, 'UPRIGHT PIANO': 4, 'FELT PIANO': 4, 'HONKY TONK': 3,
-    'TINE EP': 4, 'FM EP': 3, 'HARPSICHORD': 3, 'CLAVINET': 3, 'CELESTA': 3,
+    'TINE EP': 4, 'FM EP': 3, 'HARPSICHORD': 3, 'CLAV': 3, 'CELESTA': 3,
     'DRAWBAR ORGAN': 4, 'ROCK ORGAN': 3, 'CHURCH ORGAN': 4, 'REED ORGAN': 3, 'ACCORDION': 3,
     'VIBRAPHONE': 3, 'XYLOPHONE': 3, 'TUBULAR BELLS': 3, 'MUSIC BOX': 3, 'DULCIMER': 3, 'STEEL DRUMS': 3,
     'CHURCH BELL': 3, 'BALAFON': 4,
@@ -89,7 +89,7 @@ RR = {'CONGA': 1, 'FRAME DRUM': 1}
 # shorter samples, seconds (the loop or the fade rebuilt as the header says)
 CAP = {
     'GRAND PIANO': 1.0, 'UPRIGHT PIANO': 1.0, 'FELT PIANO': 1.0, 'HONKY TONK': 0.8,
-    'TINE EP': 0.8, 'FM EP': 0.7, 'HARPSICHORD': 0.6, 'CLAVINET': 0.6, 'CELESTA': 0.7,
+    'TINE EP': 0.8, 'FM EP': 0.7, 'HARPSICHORD': 0.6, 'CLAV': 0.6, 'CELESTA': 0.7,
     'VIBRAPHONE': 0.9, 'XYLOPHONE': 0.5, 'TUBULAR BELLS': 1.2, 'MUSIC BOX': 0.7, 'DULCIMER': 0.7, 'STEEL DRUMS': 0.6,
     'CHURCH BELL': 1.0, 'BALAFON': 0.7, 'CRYSTAL': 0.6,
     'NYLON GUITAR': 0.8, 'STEEL GUITAR': 0.8, 'CLEAN GUITAR': 0.8, 'JAZZ GUITAR': 0.8, 'DIST GUITAR': 0.7,
@@ -288,7 +288,7 @@ def main():
 
 
 # decaying (tail-looped) instruments, as tools/make_library.py made them ('tail' mode); every other looped zone is a sustain
-TAIL = {'GRAND PIANO', 'BRIGHT PIANO', 'HONKY TONK', 'TINE EP', 'FM EP', 'HARPSICHORD', 'CLAVINET', 'CELESTA', 'VIBRAPHONE',
+TAIL = {'GRAND PIANO', 'BRIGHT PIANO', 'HONKY TONK', 'TINE EP', 'FM EP', 'HARPSICHORD', 'CLAV', 'CELESTA', 'VIBRAPHONE',
         'TUBULAR BELLS', 'MUSIC BOX', 'DULCIMER', 'STEEL DRUMS', 'CHURCH BELL', 'NYLON GUITAR', 'STEEL GUITAR', 'FUNK GUITAR',
         'TWELVE STRING', 'SITAR', 'BANJO', 'SHAMISEN', 'KOTO', 'MANDOLIN', 'UKULELE', 'UPRIGHT BASS', 'FINGER BASS',
         'PICK BASS', 'FRETLESS BASS', 'SLAP BASS', 'CRYSTAL', 'UPRIGHT PIANO', 'CLEAN GUITAR', 'JAZZ GUITAR', 'DIST GUITAR',

@@ -7,7 +7,7 @@
 //   WAH: the pedal moves the sound; ENV UP opens with the level
 //   TREMOLO: its depth, its synced period; VIBRATO moves the pitch
 //   EXCITER adds harmonics over FREQ; FORMANT's vowels differ; DE-ESSER takes the 6..9 kHz down and leaves the rest
-//   RING MOD: the sum and the difference, not the note; DIMENSION: the mono sum untouched
+//   RING MOD: the sum and the difference, not the note; SPACE: the mono sum untouched
 //   TAPE: STOP decelerates to nothing, and starts again; RESONATOR rings at the key; LO-FI: the telephone's band
 //   a send's program as an insert: dry until provisioned, MIX 0 is the track, a HALL rings on
 #include "../src/stellate88/Studio.h"
@@ -346,7 +346,7 @@ int main() {
         const auto z = spectrum(li.L, size_t(0.9 * SR), 16384);
         check(db(bandPower(z, 16384, 100, 2000)) < db(bandPower(x, 16384, 100, 2000)) - 30, "DE-ESSER LISTEN: the band alone");
     }
-    // ================================================================ RING MOD, DIMENSION
+    // ================================================================ RING MOD, SPACE
     {
         const Stereo in = tone(1, 440, 0.25);
         const Stereo o = through(INS_RINGMOD, { 0, float(100 * std::log(100.0 / 30) / std::log(100.0)), 0, 0 }, in);
@@ -360,10 +360,10 @@ int main() {
               "RING MOD NOTE: the carrier on the track's note (A3, 220 Hz): 440 becomes 220 and 660");
         Stereo st = chord(1, 0.2);
         for (size_t i = 0; i < st.R.size(); ++i) st.R[i] = 0.5f * st.L[i] + 0.1f * float(std::sin(2 * M_PI * 3000 * double(i) / SR));
-        const Stereo d = through(INS_DIMENSION, { 3, 100, 60 }, st);
+        const Stereo d = through(INS_SPACE, { 3, 100, 60 }, st);
         double err = 0, side = 0;
         for (size_t i = 0; i < st.L.size(); ++i) { err = std::max(err, double(std::fabs((d.L[i] + d.R[i]) - (st.L[i] + st.R[i])))); side += std::fabs((d.L[i] - d.R[i]) - (st.L[i] - st.R[i])); }
-        check(err < 1e-5 && side > 1, "DIMENSION: the mono sum untouched (" + f2(err * 1e6) + "e-6), the sides moved");
+        check(err < 1e-5 && side > 1, "SPACE: the mono sum untouched (" + f2(err * 1e6) + "e-6), the sides moved");
     }
     // ================================================================ TAPE
     {
@@ -499,7 +499,7 @@ int main() {
         const std::string ins1 = "[{\"type\":\"HARMONIZER\",\"p\":[16,1,10,50],\"mix\":50},{\"type\":\"ROTARY\",\"p\":[2,30,60,50]},{\"type\":\"SPRING\",\"p\":[1,50,60,30],\"mix\":30}]";
         const std::string ins2 = "[{\"type\":\"VOCODER\",\"p\":[30,40,40,50],\"key\":2},{\"type\":\"TAPE\",\"p\":[40,40,20,0]},{\"type\":\"HALL\",\"p\":[60,20,50,80],\"mix\":30}]";
         const std::string ins3 = "[{\"type\":\"TREMOLO\",\"p\":[1,50,60,6]},{\"type\":\"RESONATOR\",\"p\":[2,0,80,30],\"mix\":40},{\"type\":\"ECHO\",\"p\":[5,40,60,0],\"mix\":30}]";
-        const std::string fx = "[{\"type\":\"SPRING\",\"p\":[2,60,70,40],\"ret\":60},{\"type\":\"HARMONIZER\",\"p\":[24,0,0,0],\"ret\":40},{\"type\":\"DIMENSION\",\"p\":[2,100,60,50],\"ret\":50}]";
+        const std::string fx = "[{\"type\":\"SPRING\",\"p\":[2,60,70,40],\"ret\":60},{\"type\":\"HARMONIZER\",\"p\":[24,0,0,0],\"ret\":40},{\"type\":\"SPACE\",\"p\":[2,100,60,50],\"ret\":50}]";
         const Json s = song({ track("A", ins1, 57), track("B", ins2, 45), track("C", ins3, 64) }, fx);
         const Stereo a = rig.render(s, 4), b = rig.render(s, 4), c = rig.render(s, 4, false);
         check(hashOf(a) == hashOf(b), "a song with the pack on its inserts and sends renders the same twice");
@@ -524,7 +524,7 @@ int main() {
             { INS_HARMONIZER, { 19, 0, 0, 0 }, 100 }, { INS_HARMONIZER, { 12, 2, 40, 80 }, 50 }, { INS_SPRING, { 1, 50, 60, 30 }, 30 }, { INS_ROTARY, { 1, 30, 60, 50 }, 100 },
             { INS_WAH, { 0, 50, 0, 50 }, 100 }, { INS_TREMOLO, { 0, 50, 60, 0 }, 100 }, { INS_TREMOLO, { 1, 50, 60, 0 }, 100 }, { INS_TREMOLO, { 2, 50, 60, 0 }, 100 },
             { INS_EXCITER, { 40, 50, 50, 30 }, 100 }, { INS_FORMANT, { 50, 50, 50, 0 }, 100 }, { INS_DEESSER, { 40, 50, 50, 0 }, 100 }, { INS_RINGMOD, { 0, 40, 0, 0 }, 100 },
-            { INS_DIMENSION, { 1, 100, 60 }, 100 }, { INS_TAPE, { 40, 30, 10, 0 }, 100 }, { INS_RESONATOR, { 1, 0, 70, 30 }, 50 }, { INS_LOFI, { 0, 30, 10, 50 }, 100 },
+            { INS_SPACE, { 1, 100, 60 }, 100 }, { INS_TAPE, { 40, 30, 10, 0 }, 100 }, { INS_RESONATOR, { 1, 0, 70, 30 }, 50 }, { INS_LOFI, { 0, 30, 10, 50 }, 100 },
             { INS_LOFI, { 2, 60, 10, 50 }, 100 }, { INS_VINYL, { 0, 30, 30, 0 }, 100 }, { INS_VINYL, { 2, 60, 0, 0 }, 100 }, { INS_HALL, { 60, 20, 50, 80 }, 30 }, { INS_PLATE, { 50, 40, 20, 80 }, 30 }, { INS_ECHO, { 5, 40, 60, 0 }, 30 },
             { INS_ENSEMBLE, { 30, 50, 80, 60 }, 50 }, { INS_FLANGER, { 30, 50, 40, 50 }, 100 }, { INS_PHASER, { 30, 50, 40, 50 }, 100 }, { INS_VOCODER, { 30, 30, 30, 50 }, 100 },
         };

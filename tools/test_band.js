@@ -185,7 +185,7 @@ console.log('time', ((Date.now() - t0) / 1000).toFixed(1) + ' s');
 // kit sanity: an acoustic band on a drum machine, or a synth band on an acoustic kit, is flagged
 const ACOUSTIC_WHO = /UPRIGHT|BASSES|PIANO|ORGAN|STRINGS|HORNS|TRUMPET|SAX|FIDDLE|VIOLIN|CELLO|BANJO|ACCORDION|SQUEEZE|CLARINET|FLUTE|HARP|SITAR|OUD|LUTE|GUITAR|TINES|VIBES|TUBA|BRASS|MANDOLIN/;
 const kitFlags = [], kitKept = [];
-// looked at and kept: hip hop is the 808 whatever the band samples; gqom is a machine genre; goth's Doktor Avalanche and
+// looked at and kept: hip hop is the BOOM kit whatever the band samples; gqom is a machine genre; goth's Doktor Avalanche and
 // cold wave's boxes were drum machines; rock, prog and metal named so keep a drummer whatever synths the band holds;
 // drum and bass is breaks; motorik and new jack bands play live
 const KIT_KEPT = new Set(['GQOM', 'ALT HIP-HOP', 'STHN HIP-HOP', 'HIP-HOP SOUL', 'INDUS ROCK', 'ARENA FUNK', 'PROG METAL', 'BOOGIE ROCK', 'ROCK OPERA',
@@ -230,8 +230,8 @@ console.log('flows (addMember):\n  ' + flows.join('\n  '));
   if (s.bpm === river.bpm && s.key === river.key) kept.push('tempo and key');
   if (s.tracks.length !== s.band.members.filter(m => m >= 0).length) kept.push(s.tracks.length + ' tracks for a band of ' + s.band.members.filter(m => m >= 0).length);
   if (!/^ACID HOUSE/.test(s.name)) kept.push('the name ' + s.name);
-  const t303 = s.tracks.find(t => t.patch && /303/.test(t.patch.name));
-  if (!t303) kept.push('no 303');
+  const tAcid = s.tracks.find(t => t.patch && /ACID/.test(t.patch.name));
+  if (!tAcid) kept.push('no acid bass');
   console.log('ACID HOUSE over RIVER: ' + s.name + ', ' + s.tracks.map(t => t.name + '=' + (t.patch ? t.patch.name : '?') + (t.inserts.length ? '+' + t.inserts.map(i => i.type).join('+') : '')).join(', ') + '; fx ' + s.fx.map(f => f.type).join(', ') + (kept.length ? '; KEPT: ' + kept.join(', ') : '; nothing of RIVER kept'));
   if (kept.length) problems.push('build over RIVER kept: ' + kept.join(', '));
 }

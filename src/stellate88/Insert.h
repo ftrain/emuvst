@@ -90,7 +90,7 @@ private:
     void pack(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, const FxCtx& c, float target, float wk);
     // the effects pack (section 37), and the doomed (section 37.1): made in prepare(), or, lazily, when first asked for
     struct PackSet {
-        PackInsert pk; Harmonizer harm; Vocoder voc; Spring spring; Rotary rot; Dimension dim; Resonator reso; Doomed doom;
+        PackInsert pk; Harmonizer harm; Vocoder voc; Spring spring; Rotary rot; Space dim; Resonator reso; Doomed doom;
         void prepare(double rate, std::vector<int16_t>* rg) { pk.prepare(rate, rg); doom.prepare(rate, rg); harm.prepare(rate); voc.prepare(rate); spring.prepare(rate); rot.prepare(rate); dim.prepare(rate); reso.prepare(rate); }
         void reset() { pk.reset(); doom.reset(); harm.reset(); voc.reset(); spring.reset(); rot.reset(); dim.reset(); reso.reset(); }
     };

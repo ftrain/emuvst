@@ -24,7 +24,7 @@ const OPDEF = { type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fixed: 0, hz: 4
 const op = o => Object.assign(JSON.parse(JSON.stringify(OPDEF)), o);
 const W = { SINE: 0, TRIANGLE: 1, SAW: 2, PULSE: 3, 'TRI&SAW': 4, 'PULSE&SAW': 5, NOISE: 6, METAL: 7, 'PULSE&TRI': 11, 'PULSE&TRI&SAW': 12 };
 const PDS = { SAW: 0, SQUARE: 1, PULSE: 2, 'DOUBLE SINE': 3, 'SAW-PULSE': 4, 'RESO 1': 5, 'RESO 2': 6, 'RESO 3': 7 };
-const DRUMS = ['808 KICK', '909 KICK', '808 SNARE', '909 SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL'];
+const DRUMS = ['BOOM KICK', 'CLUB KICK', 'BOOM SNARE', 'CLUB SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL'];
 const osc = (w, o) => op(Object.assign({ type: 'OSC', wave: W[w] }, o));
 const fm = (ratio, o) => op(Object.assign({ type: 'FM', ratio: R(ratio) }, o));
 const tab = (t, o) => op(Object.assign({ type: 'TABLE', table: t }, o));
@@ -70,12 +70,12 @@ P('INIT', 'INIT', { ops: [osc('SAW', { env: env(2, 400, 80, 300) })] });
 // ======================================================================= BASS
 const acid = (name, o) => P('BASS', name, Object.assign({ algo: 'LAYER', filter: 'LP24', cut: 46, res: 78, drive: 25, fenv: 70, keytrack: 20,
   menv: env(0, 220, 0, 120), glide: 70, glideMode: 2, accent: 80, ops: [osc('SAW', { env: env(0, 900, 70, 40), vel: 30 })], mod: [route('VEL', 'CUT', 15)] }, o));
-acid('303 ACID', {});
-acid('303 SQUELCH', { res: 90, cut: 38, fenv: 85, drive: 45, menv: env(0, 160, 0, 90), accent: 95 });
-acid('303 RUBBER', { ops: [osc('PULSE', { pw: 50, env: env(0, 700, 60, 40) })], res: 70, cut: 50, fenv: 55 });
-acid('303 DEEP', { cut: 30, res: 64, fenv: 50, drive: 10, menv: env(0, 400, 10, 150), accent: 65 });
-acid('303 SCREAM', { cut: 56, res: 96, drive: 70, fenv: 75, grit: 30, lfo: [lfo(1, 0, { sync: SYNC['2 BARS'] })], mod: [route('LFO1', 'CUT', 25), route('VEL', 'CUT', 15)] });
-P('BASS', '808 SUB', { algo: 'LAYER', filter: 'LP12', cut: 70, res: 0, drive: 30, glide: 50, glideMode: 1, ops: [osc('SINE', { env: env(0, 1800, 0, 300), bend: 0 }),
+acid('ACID BOX', {});
+acid('ACID SQUELCH', { res: 90, cut: 38, fenv: 85, drive: 45, menv: env(0, 160, 0, 90), accent: 95 });
+acid('ACID RUBBER', { ops: [osc('PULSE', { pw: 50, env: env(0, 700, 60, 40) })], res: 70, cut: 50, fenv: 55 });
+acid('ACID DEEP', { cut: 30, res: 64, fenv: 50, drive: 10, menv: env(0, 400, 10, 150), accent: 65 });
+acid('ACID SCREAM', { cut: 56, res: 96, drive: 70, fenv: 75, grit: 30, lfo: [lfo(1, 0, { sync: SYNC['2 BARS'] })], mod: [route('LFO1', 'CUT', 25), route('VEL', 'CUT', 15)] });
+P('BASS', 'BOOM SUB', { algo: 'LAYER', filter: 'LP12', cut: 70, res: 0, drive: 30, glide: 50, glideMode: 1, ops: [osc('SINE', { env: env(0, 1800, 0, 300), bend: 0 }),
   osc('TRIANGLE', { level: 25, env: env(0, 120, 0, 50) })], mod: [route('ENV', 'PITCH', 12)], menv: env(0, 45, 0, 40) });
 P('BASS', 'SUB BASS', { filter: 'LP12', cut: 60, ops: [osc('SINE', { env: env(2, 300, 90, 120) }), osc('TRIANGLE', { level: 30, env: env(2, 300, 90, 120) })] });
 P('BASS', 'FAT BASS', { algo: 'LAYER', filter: 'LP24', cut: 58, res: 25, drive: 30, fenv: 45, menv: env(0, 260, 20, 150), glide: 20, glideMode: 1,
@@ -161,7 +161,7 @@ P('PAD', 'FANTASIA', { width: 90, ops: [smp('FANTASIA', { env: env(50, 3000, 80,
 // ======================================================================= KEYS
 P('KEYS', 'GRAND PIANO', { filter: 'OFF', ops: [smp('GRAND PIANO', { env: env(0, 6000, 0, 400), vel: 70 })] });
 // the PIANO card's sampled grand: the recorded grand at its four recorded dynamics (velocity layers), so the velocity scales less
-P('KEYS', 'WARM GRAND', { filter: 'OFF', ops: [smp('KAWAI GRAND', { env: env(0, 8000, 0, 450), vel: 30 })] }, { card: 'PIANO' });
+P('KEYS', 'WARM GRAND', { filter: 'OFF', ops: [smp('WARM GRAND', { env: env(0, 8000, 0, 450), vel: 30 })] }, { card: 'PIANO' });
 P('KEYS', 'BRIGHT PIANO', { filter: 'OFF', ops: [smp('GRAND PIANO', { env: env(0, 5000, 0, 350), vel: 70 })] });
 P('KEYS', 'UPRIGHT PIANO', { filter: 'OFF', ops: [smp('UPRIGHT PIANO', { env: env(0, 5000, 0, 350), vel: 70 })] });
 P('KEYS', 'FELT PIANO', { filter: 'LP12', cut: 88, ops: [smp('FELT PIANO', { env: env(5, 5000, 0, 600), vel: 50 })], age: 20 });
@@ -173,7 +173,7 @@ P('KEYS', 'SAMPLED EP', { filter: 'LP12', cut: 104, ops: [smp('TINE EP', { env: 
 P('KEYS', 'HARPSICHORD', { filter: 'OFF', ops: [smp('HARPSICHORD', { env: env(0, 3000, 0, 200) })] });
 // the band sits on the clav's honk (about 1.3 kHz at velocity 100); at cut 96 the velocity route swept it to 9 kHz and
 // passed only the top partials, 20 dB down, past what the leveller's 24 dB may make up
-P('KEYS', 'CLAV', { filter: 'BAND', cut: 58, res: 30, ops: [smp('CLAVINET', { env: env(0, 1500, 20, 100) })], mod: [route('VEL', 'CUT', 30)] });
+P('KEYS', 'CLAV', { filter: 'BAND', cut: 58, res: 30, ops: [smp('CLAV', { env: env(0, 1500, 20, 100) })], mod: [route('VEL', 'CUT', 30)] });
 // the ROM cards (section 41): a cube a voice, played the way the card's cubes were cut. KEY moves X to the register
 // (a cube's eight notes span lo..hi: X is (note - lo) / (hi - lo) of the way, so KEY's +-24 semitones route at
 // 2400 / (hi - lo) percent, centred on middle C's place), VELOCITY moves Y, and MORPH, the operator's envelope on the
@@ -182,7 +182,7 @@ P('KEYS', 'CLAV', { filter: 'BAND', cut: 58, res: 30, ops: [smp('CLAVINET', { en
 // out to the last frame; let go, it releases to the end. The level holds too, at `s` (a real sustain: Paul, 2026-12-07,
 // "It's hard to get a good sustain out of the piano"). Two cube voices a hair apart beat as strings do; a SAMPLE
 // operator under them plays only the first 60 ms of the library's recording: the hammer, the tine's tick, the quill,
-// the pick, as LA synthesis did.
+// the pick, as SPLICE does (a sampled attack on a synthesised sustain).
 const morphEnv = (a, d, s, r, depth, axis) => ({ on: 1, mode: 'ENV', from: 0, stages: [], loop: 0, env: env(a, d, s, r), depth, axis });
 const cubeVoice = (cat, card, name, table, attack, lo, hi, o) => P(cat, name, Object.assign({ algo: 'LAYER', filter: 'OFF',
   ops: [tab(table, { pos: Math.round(127 * (60 - lo) / (hi - lo)), posY: 0, posZ: 127, unison: o.beat ? 2 : 1, detune: o.beat || 12, env: env(0, o.d, o.s, o.r), vel: 75,
@@ -193,11 +193,11 @@ const cubeVoice = (cat, card, name, table, attack, lo, hi, o) => P(cat, name, Ob
 const piano = (name, table, attack, lo, hi, o) => cubeVoice('KEYS', 'PIANO', name, table, attack, lo + 3, hi - 3, o);
 piano('CUBE GRAND', 'GRAND CUBE', 'GRAND STRIKE', 21, 108, { z: 4000, d: 7000, s: 35, zs: 45, r: 450, beat: 4, hammer: 45, hvel: 40 }); // (the recorded grand's own strikes: four layers, so the velocity scales less)
 piano('CUBE BRIGHT', 'BRIGHT CUBE', 'GRAND PIANO', 21, 108, { z: 3500, d: 6000, s: 35, zs: 50, r: 400, beat: 5, hammer: 50 });
-piano('CUBE ELEC GRAND', 'CP-70 CUBE', 'GRAND PIANO', 28, 103, { z: 3000, d: 5000, s: 35, zs: 45, r: 350, beat: 8, hammer: 40 });
+piano('CUBE ELEC GRAND', 'ELEC GRAND CUBE', 'GRAND PIANO', 28, 103, { z: 3000, d: 5000, s: 35, zs: 45, r: 350, beat: 8, hammer: 40 });
 piano('CUBE TINE', 'TINE CUBE', 'TINE EP', 28, 103, { z: 2500, d: 5000, s: 40, zs: 45, r: 450, beat: 3, hammer: 35 });
 piano('CUBE REED EP', 'REED EP CUBE', 'TINE EP', 28, 103, { z: 2000, d: 4000, s: 40, zs: 45, r: 300, beat: 3, hammer: 30 });
 piano('CUBE HARPSI', 'HARPSI CUBE', 'HARPSICHORD', 29, 89, { z: 2500, d: 3500, s: 25, zs: 40, r: 200, beat: 6, hammer: 55 });
-piano('CUBE CLAV', 'CLAV CUBE', 'CLAVINET', 29, 89, { z: 1200, d: 1600, s: 30, zs: 40, r: 90, beat: 2, hammer: 45 });
+piano('CUBE CLAV', 'CLAV CUBE', 'CLAV', 29, 89, { z: 1200, d: 1600, s: 30, zs: 40, r: 90, beat: 2, hammer: 45 });
 const guitar = (cat, name, table, attack, lo, hi, o) => cubeVoice(cat, 'GUITARS', name, table, attack, lo + 3, hi - 3, o);
 guitar('PLUCK', 'CUBE NYLON', 'NYLON CUBE', 'NYLON GUITAR', 40, 84, { z: 2500, d: 4000, s: 25, zs: 45, r: 300, beat: 3, hammer: 50 });
 guitar('PLUCK', 'CUBE STEEL', 'STEEL CUBE', 'STEEL GUITAR', 40, 84, { z: 2500, d: 4500, s: 25, zs: 45, r: 300, beat: 4, hammer: 50 });
@@ -459,7 +459,7 @@ P('BASS', 'RATCHET BASS', { filter: 'LP24', cut: 70, res: 20, fenv: 30, menv: en
 // ======================================================================= the kinds of section 57 (Kinds.cpp; M.KINDS)
 // an operator of a kind: its model by name, and every knob said (pos, posY, posZ 0..127; damp, snap, dens 0..100)
 const KMODELS = { PHYS: ['REED', 'JET', 'BOWED', 'BELL', 'BAR', 'MALLET', 'DISC', 'TUBE', 'SCANNED'], ADD: ['DRAWN', 'RESYNTH'], SPECTRA: ['STRETCH', 'FREEZE', 'SMEAR', 'GRAINS'],
-  VECTOR: ['JOYSTICK', 'SEQUENCE', 'SHUFFLE'], LA: ['SAW', 'SQUARE', 'PULSE', 'TRIANGLE', 'SINE'], SHAPER: ['HARMONIC', 'CURVE'], FORMANT: ['FOF', 'VOSIM', 'LPC', 'LPC SAMPLE'],
+  VECTOR: ['JOYSTICK', 'SEQUENCE', 'SHUFFLE'], SPLICE: ['SAW', 'SQUARE', 'PULSE', 'TRIANGLE', 'SINE'], SHAPER: ['HARMONIC', 'CURVE'], FORMANT: ['FOF', 'VOSIM', 'LPC', 'LPC SAMPLE'],
   CHAOS: ['BUTTERFLY', 'SPIRAL', 'LOGISTIC', 'BOOMERANG'] };
 const knd = (type, model, o) => { const w = KMODELS[type].indexOf(model); if (w < 0) throw new Error(type + ' ' + model);
   return op(Object.assign({ type, wave: w, pos: 64, posY: 64, posZ: 0, damp: 50, snap: 0, dens: 50 }, o)); };
@@ -496,9 +496,9 @@ P('PAD', 'VECTOR PAD', { filter: 'LP12', cut: 108, width: 80, ops: [knd('VECTOR'
   lfo: [lfo(1, 28), lfo(0, 22)], mod: [route('LFO1', 'TPOS', 45), route('LFO2', 'TPOSY', 45)] }, { note: 'four waves at the corners, two slow hands on the stick' });
 P('KEYS', 'WAVE SEQUENCE', { filter: 'LP12', cut: 110, width: 50, ops: [knd('VECTOR', 'SEQUENCE', { table: 'DRAWBARS', dens: 25, damp: 30, env: env(5, 3000, 90, 600) })] }, { note: 'a row of waves in step with the tempo' });
 P('TEXTURE', 'SHUFFLED WAVES', { filter: 'LP12', cut: 104, width: 70, ops: [knd('VECTOR', 'SHUFFLE', { table: 'VOWELS', dens: 40, damp: 80, env: env(200, 3000, 90, 1500) })] });
-P('KEYS', 'BREATH AND SAW', { filter: 'LP12', cut: 104, width: 50, ops: [knd('LA', 'SAW', { sample: 'SHAKUHACHI', pos: 45, posY: 70, snap: 70, env: env(5, 2500, 80, 700) })] }, { note: 'a sampled breath, then a plain saw: the ear hears one instrument' });
-P('PLUCK', 'QUILL AND SQUARE', { filter: 'LP12', cut: 110, ops: [knd('LA', 'SQUARE', { sample: 'HARPSICHORD', pos: 30, posY: 80, snap: 80, env: env(0, 1800, 30, 400) })] });
-P('BELL', 'MALLET AND SINE', { filter: 'OFF', ops: [knd('LA', 'SINE', { sample: 'MARIMBA', pos: 35, posY: 60, snap: 75, env: env(0, 2500, 0, 800) })] });
+P('KEYS', 'BREATH AND SAW', { filter: 'LP12', cut: 104, width: 50, ops: [knd('SPLICE', 'SAW', { sample: 'SHAKUHACHI', pos: 45, posY: 70, snap: 70, env: env(5, 2500, 80, 700) })] }, { note: 'a sampled breath, then a plain saw: the ear hears one instrument' });
+P('PLUCK', 'QUILL AND SQUARE', { filter: 'LP12', cut: 110, ops: [knd('SPLICE', 'SQUARE', { sample: 'HARPSICHORD', pos: 30, posY: 80, snap: 80, env: env(0, 1800, 30, 400) })] });
+P('BELL', 'MALLET AND SINE', { filter: 'OFF', ops: [knd('SPLICE', 'SINE', { sample: 'MARIMBA', pos: 35, posY: 60, snap: 75, env: env(0, 2500, 0, 800) })] });
 P('BRASS', 'SHAPED BRASS', { filter: 'OFF', ops: [knd('SHAPER', 'HARMONIC', { partials: bars(100, 70, 60, 45, 35, 25, 18, 12), pos: 40, posY: 110, posZ: 0, env: env(40, 400, 85, 200) })], mod: [route('VEL', 'TPOS', 30)] },
   { note: 'a sine through a curve: the louder, the brighter, as a horn is' });
 P('BASS', 'CURVED BASS', { filter: 'LP24', cut: 96, res: 10, ops: [knd('SHAPER', 'CURVE', { partials: bars(0, 10, 25, 45, 70, 90, 100, 100, 100, 100, 90, 70, 45, 25, 10, 0), pos: 85, posY: 80, posZ: 20, ratio: R(0.5), env: env(0, 500, 60, 120) })] });
@@ -549,23 +549,23 @@ const SHOT_DECAY = { GONG: 1500, CYMBAL: 1100, 'ORCH HAT': 260 };
 const sp = (name, o) => smp(name, Object.assign({ keytrack: 0, env: SHOT_DECAY[name] ? env(0, SHOT_DECAY[name], 0, SHOT_DECAY[name] / 2) : env(0, 3000, 100, 150) }, o));
 const KITS = [];
 const K = (name, cat, pads) => KITS.push({ name, cat, pads: PADS, kit: pads.map((p, i) => p ? padP(i, p[0], p[1], p[2]) : padP(i, PADS[i], [])) });
-K('INIT KIT', 'INIT', [['KICK', [drum('808 KICK')]], ['SNARE', [drum('808 SNARE')]], ['CLAP', [drum('CLAP')]], ['HAT', [drum('CLOSED HAT')]], ['OPEN HAT', [drum('OPEN HAT')]], ['TOM', [drum('TOM')]], ['RIM', [drum('RIM')]], ['COWBELL', [drum('COWBELL')]]]);
-K('808', 'ANALOG', [['808 KICK', [drum('808 KICK', { pos: 40, snap: 20, env: env(0, 900, 0, 200) })], { mod: [route('VEL', 'VOL', 30)] }],
-  ['808 SNARE', [drum('808 SNARE', { pos: 60, snap: 60, env: env(0, 220, 0, 100) })]], ['808 CLAP', [drum('CLAP', { pos: 50, snap: 70, env: env(0, 300, 0, 100) })]],
-  ['808 HAT', [drum('CLOSED HAT', { pos: 70, env: env(0, 60, 0, 40) })]], ['808 OPEN', [drum('OPEN HAT', { pos: 70, env: env(0, 450, 0, 120) })]],
-  ['808 TOM', [drum('TOM', { pos: 40, env: env(0, 400, 0, 150) })]], ['808 RIM', [drum('RIM', { pos: 60 })]], ['808 COWBELL', [drum('COWBELL', { pos: 50, env: env(0, 300, 0, 100) })]]]);
-K('909', 'ANALOG', [['909 KICK', [drum('909 KICK', { pos: 50, snap: 60, env: env(0, 450, 0, 120) })], { drive: 20 }],
-  ['909 SNARE', [drum('909 SNARE', { pos: 60, snap: 70, env: env(0, 260, 0, 120) })]], ['909 CLAP', [drum('CLAP', { pos: 60, snap: 80, env: env(0, 280, 0, 100) })]],
-  ['909 HAT', [sp('808 HAT', { level: 50 }), drum('CLOSED HAT', { pos: 90, env: env(0, 70, 0, 40) })]], ['909 OPEN', [sp('808 OPEN HAT', { level: 50 }), drum('OPEN HAT', { pos: 90, env: env(0, 500, 0, 150) })]],
-  ['909 TOM', [drum('TOM', { pos: 55, snap: 30, env: env(0, 350, 0, 120) })]], ['909 RIM', [drum('RIM', { pos: 70 })]], ['909 RIDE', [sp('POWER RIDE', { level: 80 })]]]);
-K('RHYTHM BOX', 'ANALOG', [['BOX KICK', [drum('808 KICK', { pos: 70, snap: 10, env: env(0, 250, 0, 80) })]], ['BOX SNARE', [drum('808 SNARE', { pos: 40, snap: 40, env: env(0, 150, 0, 60) })]],
+K('INIT KIT', 'INIT', [['KICK', [drum('BOOM KICK')]], ['SNARE', [drum('BOOM SNARE')]], ['CLAP', [drum('CLAP')]], ['HAT', [drum('CLOSED HAT')]], ['OPEN HAT', [drum('OPEN HAT')]], ['TOM', [drum('TOM')]], ['RIM', [drum('RIM')]], ['COWBELL', [drum('COWBELL')]]]);
+K('BOOM', 'ANALOG', [['BOOM KICK', [drum('BOOM KICK', { pos: 40, snap: 20, env: env(0, 900, 0, 200) })], { mod: [route('VEL', 'VOL', 30)] }],
+  ['BOOM SNARE', [drum('BOOM SNARE', { pos: 60, snap: 60, env: env(0, 220, 0, 100) })]], ['BOOM CLAP', [drum('CLAP', { pos: 50, snap: 70, env: env(0, 300, 0, 100) })]],
+  ['BOOM HAT', [drum('CLOSED HAT', { pos: 70, env: env(0, 60, 0, 40) })]], ['BOOM OPEN', [drum('OPEN HAT', { pos: 70, env: env(0, 450, 0, 120) })]],
+  ['BOOM TOM', [drum('TOM', { pos: 40, env: env(0, 400, 0, 150) })]], ['BOOM RIM', [drum('RIM', { pos: 60 })]], ['BOOM COWBELL', [drum('COWBELL', { pos: 50, env: env(0, 300, 0, 100) })]]]);
+K('CLUB', 'ANALOG', [['CLUB KICK', [drum('CLUB KICK', { pos: 50, snap: 60, env: env(0, 450, 0, 120) })], { drive: 20 }],
+  ['CLUB SNARE', [drum('CLUB SNARE', { pos: 60, snap: 70, env: env(0, 260, 0, 120) })]], ['CLUB CLAP', [drum('CLAP', { pos: 60, snap: 80, env: env(0, 280, 0, 100) })]],
+  ['CLUB HAT', [sp('BOOM HAT', { level: 50 }), drum('CLOSED HAT', { pos: 90, env: env(0, 70, 0, 40) })]], ['CLUB OPEN', [sp('BOOM OPEN HAT', { level: 50 }), drum('OPEN HAT', { pos: 90, env: env(0, 500, 0, 150) })]],
+  ['CLUB TOM', [drum('TOM', { pos: 55, snap: 30, env: env(0, 350, 0, 120) })]], ['CLUB RIM', [drum('RIM', { pos: 70 })]], ['CLUB RIDE', [sp('POWER RIDE', { level: 80 })]]]);
+K('RHYTHM BOX', 'ANALOG', [['BOX KICK', [drum('BOOM KICK', { pos: 70, snap: 10, env: env(0, 250, 0, 80) })]], ['BOX SNARE', [drum('BOOM SNARE', { pos: 40, snap: 40, env: env(0, 150, 0, 60) })]],
   ['BOX CLAP', [drum('CLAP', { pos: 30, env: env(0, 200, 0, 80) })]], ['BOX HAT', [drum('CLOSED HAT', { pos: 40, env: env(0, 40, 0, 30) })], { filter: 'HIGH', cut: 90 }],
   ['BOX CYMBAL', [drum('CYMBAL', { pos: 40, env: env(0, 600, 0, 200) })]], ['BOX BONGO', [drum('CONGA', { pos: 80, env: env(0, 180, 0, 60) })]], ['BOX RIM', [drum('RIM', { pos: 40 })]],
   ['BOX GUIRO', [sp('GUIRO', { level: 70 })]]]);
 K('12-BIT', 'SAMPLED', [['12-BIT KICK', [sp('ELEC KICK')], { filter: 'LP12', cut: 90, bits: 12, rate: 1 }], ['12-BIT SNARE', [sp('ROOM SNARE')], { bits: 12, rate: 1 }], ['12-BIT CLAP', [sp('STD CLAP')], { bits: 12, rate: 1 }],
   ['12-BIT HAT', [sp('STD HAT')], { bits: 12, rate: 1 }], ['12-BIT OPEN', [sp('STD OPEN HAT')], { bits: 12, rate: 1 }], ['12-BIT TOM', [sp('ELEC TOM MID', { keytrack: 1 })], { bits: 12, rate: 1 }],
   ['12-BIT RIM', [sp('STD RIM')], { bits: 12, rate: 1 }], ['12-BIT COWBELL', [sp('STD COWBELL')], { bits: 12, rate: 1 }]]);
-const fluid = (name, k, cat) => K(name, cat || 'FLUID', [[k + ' KICK', [sp(k + ' KICK')]], [k + ' SNARE', [sp(k + ' SNARE')]], [k + ' CLAP', [sp(k + ' CLAP')]], [k + ' HAT', [sp(k + ' HAT')]],
+const fluid = (name, k, cat) => K(name, cat || 'GM SET', [[k + ' KICK', [sp(k + ' KICK')]], [k + ' SNARE', [sp(k + ' SNARE')]], [k + ' CLAP', [sp(k + ' CLAP')]], [k + ' HAT', [sp(k + ' HAT')]],
   [k + ' OPEN HAT', [sp(k + ' OPEN HAT')]], [k + ' TOM', [sp(k + ' TOM MID')]], [k + ' RIM', [sp(k + ' RIM')]], [k + ' RIDE', [sp(k + ' RIDE')]]]);
 // the STELLATE 84 drum kit (section 24): each pad a driver program, the STELLATE 84 way: a noise hit, then a tone that falls; the clap a
 // sample through the 4-bit digi trick
@@ -579,12 +579,12 @@ K('S84 DRUMS', 'CHIP', [
   ['S84 BLIP', [osc('PULSE&TRI', { pw: 50, env: env(0, 50, 0, 25) })], { drv: drv({ arp: dtab([drow(1, 84, { m: 1 }), drow(1, 96, { m: 1 })]) }) }],
   ['S84 BELL', [osc('PULSE', { ratio: R(2.5), level: 0, env: env(0, 1000, 100, 400) }), osc('TRIANGLE', { ring: 1, env: env(0, 700, 0, 300) })], { filter: 'OFF' }],
 ]);
-fluid('STANDARD', 'STD'); fluid('ROOM', 'ROOM'); fluid('POWER', 'POWER'); fluid('ELECTRONIC', 'ELEC'); fluid('808 SAMPLES', '808'); fluid('JAZZ', 'JAZZ'); fluid('BRUSH', 'BRUSH'); fluid('ORCHESTRA', 'ORCH');
+fluid('STANDARD', 'STD'); fluid('ROOM', 'ROOM'); fluid('POWER', 'POWER'); fluid('ELECTRONIC', 'ELEC'); fluid('BOOM SAMPLES', 'BOOM'); fluid('JAZZ', 'JAZZ'); fluid('BRUSH', 'BRUSH'); fluid('ORCHESTRA', 'ORCH');
 K('PERC', 'SAMPLED', [['CONGA', [sp('CONGA')]], ['BONGO', [sp('BONGO')]], ['SHAKER', [sp('SHAKER')]], ['CABASA', [sp('CABASA')]], ['TAMBOURINE', [sp('TAMBOURINE')]], ['TUMBA', [sp('TUMBA')]], ['CLAVES', [sp('CLAVES')]], ['AGOGO', [sp('AGOGO')]]]);
 K('LO-FI', 'SAMPLED', [['DUSTY KICK', [sp('ROOM KICK')], { bits: 8, rate: 3, filter: 'LP12', cut: 80, age: 60 }], ['DUSTY SNARE', [sp('BRUSH SNARE')], { bits: 8, rate: 3, age: 60 }],
   ['DUSTY CLAP', [sp('CLAP')], { bits: 8, rate: 2, age: 50 }], ['DUSTY HAT', [sp('JAZZ HAT')], { bits: 8, rate: 2, filter: 'LP12', cut: 96 }], ['DUSTY OPEN', [sp('JAZZ OPEN HAT')], { bits: 8, rate: 2 }],
   ['DUSTY TOM', [sp('JAZZ TOM MID')], { bits: 8, rate: 3 }], ['DUSTY RIM', [sp('JAZZ RIM')], { bits: 8, rate: 3 }], ['VINYL', [drum('OPEN HAT', { pos: 10, snap: 0, level: 30, env: env(0, 2000, 0, 300) })], { filter: 'BAND', cut: 70, res: 10 }]]);
-K('ELECTRO', 'ANALOG', [['ELECTRO KICK', [drum('808 KICK', { pos: 30, snap: 50, env: env(0, 600, 0, 150) })], { drive: 30 }], ['ELECTRO SNARE', [drum('909 SNARE', { pos: 80, snap: 90, env: env(0, 180, 0, 80) })], { bits: 12 }],
+K('ELECTRO', 'ANALOG', [['ELECTRO KICK', [drum('BOOM KICK', { pos: 30, snap: 50, env: env(0, 600, 0, 150) })], { drive: 30 }], ['ELECTRO SNARE', [drum('CLUB SNARE', { pos: 80, snap: 90, env: env(0, 180, 0, 80) })], { bits: 12 }],
   ['ELECTRO CLAP', [drum('CLAP', { pos: 70 })]], ['ELECTRO HAT', [drum('CLOSED HAT', { pos: 100, env: env(0, 40, 0, 30) })]], ['ELECTRO OPEN', [drum('OPEN HAT', { pos: 100, env: env(0, 300, 0, 100) })]],
   ['ZAP TOM', [osc('SINE', { env: env(0, 300, 0, 100) })], { menv: env(0, 200, 0, 100), mod: [route('ENV', 'PITCH', 60)] }], ['ELECTRO RIM', [drum('RIM', { pos: 90 })]], ['ELECTRO BELL', [drum('COWBELL', { pos: 80 })]]]);
 K('ACOUSTIC', 'SAMPLED', [['KICK', [sp('KICK', { rrMode: 1 })]], ['SNARE', [sp('SNARE', { rrMode: 1 })]], ['CLAP', [sp('CLAP', { rrMode: 3 })]], ['HAT', [sp('HAT CLOSED', { rrMode: 1 })]], ['OPEN HAT', [sp('HAT OPEN')]],
@@ -613,14 +613,14 @@ const FX = [
   ['BIT CRUSHER', { type: 'CRUSHER', p: [30, 40, 30, 50], ret: 60, sync: 0 }], ['WARM DRIVE', { type: 'DRIVE', p: [40, 50, 30, 70], ret: 60, sync: 0 }],
   // the effects pack's sends (section 37): p as ui/model.js M.PACK (a list's index): SPRING [tanks (0 one .. 2 three), length,
   // drip, boing]; HARMONIZER [interval (0 -12 .. 24 +12), mode (0 shift, 1 harmony, 2 detune), detune, spread]; ROTARY [speed
-  // (0 brake, 1 slow, 2 fast), drive, spread, balance]; DIMENSION [mode (0..3: the four buttons), width, tone]; RESONATOR
+  // (0 brake, 1 slow, 2 fast), drive, spread, balance]; SPACE [mode (0..3: the four buttons), width, tone]; RESONATOR
   // [mode (0 key, 1 note, 2 chord), note (0 C .. 11 B), feedback, damping]
   ['DUB SPRING TANK', { type: 'SPRING', p: [2, 70, 70, 60], ret: 70, sync: 0 }], ['SURF SPRING TANK', { type: 'SPRING', p: [1, 55, 85, 45], ret: 65, sync: 0 }],
   ['TIGHT SPRING', { type: 'SPRING', p: [0, 30, 50, 20], ret: 60, sync: 0 }],
   ['OCTAVE ABOVE', { type: 'HARMONIZER', p: [24, 0, 0, 0], ret: 50, sync: 0 }], ['FIFTH ABOVE', { type: 'HARMONIZER', p: [19, 0, 0, 30], ret: 50, sync: 0 }],
   ['WIDE DETUNE', { type: 'HARMONIZER', p: [12, 2, 40, 100], ret: 60, sync: 0 }], ['THIRDS IN KEY', { type: 'HARMONIZER', p: [16, 1, 0, 40], ret: 50, sync: 0 }],
   ['ROTARY SLOW', { type: 'ROTARY', p: [1, 20, 60, 50], ret: 70, sync: 0 }], ['ROTARY FAST', { type: 'ROTARY', p: [2, 25, 70, 50], ret: 70, sync: 0 }],
-  ['DIMENSION D', { type: 'DIMENSION', p: [1, 100, 60, 50], ret: 60, sync: 0 }], ['DIMENSION DEEP', { type: 'DIMENSION', p: [3, 100, 50, 50], ret: 60, sync: 0 }],
+  ['SPACE CHORUS', { type: 'SPACE', p: [1, 100, 60, 50], ret: 60, sync: 0 }], ['SPACE DEEP', { type: 'SPACE', p: [3, 100, 50, 50], ret: 60, sync: 0 }],
   ['KEY RESONATOR', { type: 'RESONATOR', p: [0, 0, 75, 35], ret: 50, sync: 0 }], ['CHORD RESONATOR', { type: 'RESONATOR', p: [2, 0, 85, 30], ret: 50, sync: 0 }],
 ].map(([name, fx]) => ({ name, fx }));
 // insert p, as ui/model.js M.INSERT_TYPES: TRANCE GATE [rate (0 1/16, 1 1/8, 2 1/32), depth, smooth, swing]; CHOPPER [slice (0 1/32, 1 1/16,
@@ -693,8 +693,8 @@ const INSERTS = [
     ['DE-ESS', 'DE-ESSER', [40, 45, 50, 0], 100], ['DE-ESS HARD', 'DE-ESSER', [35, 35, 75, 0], 100], ['DE-ESS BRIGHT', 'DE-ESSER', [70, 45, 40, 0], 100],
     // RING MOD [mode (0 fixed, 1 note, 2 key), freq (fixed: 30 Hz .. 3 kHz; note and key: -24 .. +24 semitones), drift, shape]
     ['RING BELL', 'RING MOD', [0, 55, 0, 0], 100], ['RING ON NOTE', 'RING MOD', [1, 64, 0, 0], 60], ['RING ROBOT', 'RING MOD', [0, 25, 0, 30], 100],
-    // DIMENSION [mode (the four buttons), width, tone]
-    ['DIMENSION 2', 'DIMENSION', [1, 100, 60, 50], 100], ['DIMENSION 4', 'DIMENSION', [3, 100, 60, 50], 100], ['DIMENSION SUBTLE', 'DIMENSION', [0, 70, 60, 50], 100],
+    // SPACE [mode (the four buttons), width, tone]
+    ['SPACE 2', 'SPACE', [1, 100, 60, 50], 100], ['SPACE 4', 'SPACE', [3, 100, 60, 50], 100], ['SPACE SUBTLE', 'SPACE', [0, 70, 60, 50], 100],
     // TAPE [drive, wow, hiss, stop (0 play, 1 stop: automate it)]
     ['TAPE WARMTH', 'TAPE', [45, 15, 0, 0], 100], ['WORN CASSETTE', 'TAPE', [60, 70, 40, 0], 100], ['TAPE STOP', 'TAPE', [30, 10, 0, 0], 100],
     // RESONATOR [mode (0 key, 1 note, 2 chord), note (C .. B), feedback, damping]
@@ -746,7 +746,7 @@ const mg = (type, p) => ({ type, on: 1, p });
 const ARPM = { UP: 0, DOWN: 1, 'UP-DOWN': 2, RANDOM: 3, ORDER: 4, CHORD: 5 }, STYLE = { BLOCK: 0, STAB: 1, OFFBEAT: 2, STRUM: 3, PAD: 4, ARP: 5 };
 const LANEMAP = { K: 0, S: 1, C: 2, H: 3, O: 4, T: 5, R: 6, B: 7 };   // the band kits' pads, in lane order
 const MANGLES = [
-  ['303 ACID', 'MONO', [mg('ACID', { seed: 303, steps: 16, density: 70, slide: 30, accent: 35, range: 1, lock: 1, note: 36 }), mg('SLIDE', { slide: 25, accent: 30 })]],
+  ['ACID BOX', 'MONO', [mg('ACID', { seed: 303, steps: 16, density: 70, slide: 30, accent: 35, range: 1, lock: 1, note: 36 }), mg('SLIDE', { slide: 25, accent: 30 })]],
   ['ACID WANDER', 'MONO', [mg('ACID', { seed: 198, steps: 32, density: 60, slide: 40, accent: 25, range: 2, lock: 0, note: 36 }), mg('SCALE', { how: 0 })]],
   ['EUCLID TRIBE', 'DRUMS', [mg('EUCLID', { steps: 16, hits: 5, rot: 0, note: 0, vel: 110, accent: 0, len: 1 }), mg('EUCLID', { steps: 12, hits: 7, rot: 2, note: 3, vel: 80, accent: 3, len: 1 }),
     mg('EUCLID', { steps: 7, hits: 3, rot: 0, note: 5, vel: 90, accent: 0, len: 1 }), mg('EUCLID', { steps: 9, hits: 4, rot: 1, note: 6, vel: 85, accent: 2, len: 1 }), mg('HUMANIZE', { time: 6, vel: 10 })]],
@@ -778,11 +778,11 @@ const MANGLES = [
 const lanesTo = (lanes, len) => { const notes = []; Object.entries(lanes).forEach(([k, s]) => s.split('').forEach((c, i) => { if (c !== '.' && i < len) notes.push({ s: i, n: 'KSCHOTRB'.indexOf(k), l: 1, v: c === 'X' ? 120 : k === 'H' ? 80 : 100, p: 100, c: 0, r: 1, o: 0, ...(c === 'X' ? { a: 1 } : {}) }); })); return notes.sort((a, b) => a.s - b.s || a.n - b.n); };
 const bassTo = (spec, len) => spec.map(([s, n, l, g, a]) => ({ s, n: 36 + n, l: l || 1, v: a ? 120 : 100, p: 100, c: 0, r: 1, o: 0, ...(g ? { g: 1 } : {}), ...(a ? { a: 1 } : {}) })).filter(x => x.s < len);
 const GROOVES = [
-  ['808 BOOM-BAP', 'HIP HOP', 90, 58, { K: 'x.........x.x...', S: '....x.......x...', H: 'x.x.x.x.x.x.x.x.', O: '..............x.' }, [[0, 0, 3], [10, 0, 2], [12, 3, 2], [14, -2, 2]]],
-  ['909 FOUR ON THE FLOOR', 'HOUSE', 124, 50, { K: 'x...x...x...x...', C: '....x.......x...', H: 'xxxxxxxxxxxxxxxx', O: '..x...x...x...x.' }, [[2, 0, 1], [6, 0, 1], [10, 0, 1], [14, 12, 1]]],
+  ['DEEP BOOM-BAP', 'HIP HOP', 90, 58, { K: 'x.........x.x...', S: '....x.......x...', H: 'x.x.x.x.x.x.x.x.', O: '..............x.' }, [[0, 0, 3], [10, 0, 2], [12, 3, 2], [14, -2, 2]]],
+  ['CLUB FOUR ON THE FLOOR', 'HOUSE', 124, 50, { K: 'x...x...x...x...', C: '....x.......x...', H: 'xxxxxxxxxxxxxxxx', O: '..x...x...x...x.' }, [[2, 0, 1], [6, 0, 1], [10, 0, 1], [14, 12, 1]]],
   ['HOUSE PIANO GROOVE', 'HOUSE', 122, 54, { K: 'x...x...x...x...', C: '....x.......x...', O: '..x...x...x...x.', H: 'x.x.x.x.x.x.x.x.' }, [[0, 0, 2], [3, 0, 1], [6, 7, 1], [8, 0, 2], [11, 10, 1], [14, 12, 1]]],
   ['TECHNO DRIVE', 'TECHNO', 132, 50, { K: 'x...x...x...x...', H: '..x...x...x...x.', R: '...x..x....x..x.', C: '....x.......x...' }, [[0, 0, 1], [2, 0, 1], [4, 0, 1], [6, 12, 1], [8, 0, 1], [10, 0, 1], [12, 0, 1], [14, 3, 1]]],
-  ['303 ACID LINE', 'ACID', 128, 50, { K: 'x...x...x...x...', H: '..x...x...x...x.', C: '....x.......x...' }, [[0, 0, 1, 0, 1], [2, 12, 1], [3, 0, 1, 1], [4, 3, 1, 0, 1], [6, 0, 2], [8, 7, 1, 0, 1], [9, 10, 1, 1], [10, 12, 1], [12, 0, 1, 0, 1], [14, 15, 2, 1]]],
+  ['ACID BOX LINE', 'ACID', 128, 50, { K: 'x...x...x...x...', H: '..x...x...x...x.', C: '....x.......x...' }, [[0, 0, 1, 0, 1], [2, 12, 1], [3, 0, 1, 1], [4, 3, 1, 0, 1], [6, 0, 2], [8, 7, 1, 0, 1], [9, 10, 1, 1], [10, 12, 1], [12, 0, 1, 0, 1], [14, 15, 2, 1]]],
   ['BREAKBEAT', 'BREAKS', 130, 52, { K: 'x.x.......x.....', S: '....x..x.x..x..x', H: 'x.x.x.x.x.x.x.x.' }, [[0, 0, 3], [6, 0, 1], [10, 7, 2], [12, 5, 2]]],
   ['JUNGLE AMEN', 'JUNGLE', 170, 50, { K: 'x.x.......xx....', S: '....x..x.x..x..x', H: 'x.x.x.x.x.x.x.x.', O: '..............x.' }, [[0, 0, 8], [8, -2, 4], [12, -5, 4]]],
   ['ELECTRO', 'ELECTRO', 118, 50, { K: 'x.....x...x.....', S: '....x.......x...', H: 'x.x.x.x.x.x.x.x.', T: '..........x..x..' }, [[0, 0, 1], [3, 0, 1], [6, 0, 1], [8, 7, 1], [10, 0, 1], [13, 10, 1]]],

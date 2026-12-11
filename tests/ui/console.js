@@ -217,7 +217,7 @@ module.exports = (H, assert) => {
       assert(tr().patch.name === name && Doc.history.length === h + 1 && heard.length === 1 && heard[0].t === t && said().some(s => /NOW PLAYS/.test(s)), 'a number puts the sound on, one undo step, and plays it: ' + tr().patch.name + ' ' + said().join('|'));
       await run('3'); assert(tr().patch.name === list[2].replace(/^sound use /, '') && heard.length === 2, 'another number tries another from the same list');
       await run('undo'); await run('undo'); assert(tr().patch.name === was, 'undo steps back to the sound it had');
-      await run('sound 303 acid'); assert(U.console.links.some(l => l.line === 'sound use 303 ACID'), 'part of a name finds a sound');
+      await run('sound acid box'); assert(U.console.links.some(l => l.line === 'sound use ACID BOX'), 'part of a name finds a sound');
       await run('sound use nosuch thing'); assert(errs().some(s => /NO SOUND CALLED NOSUCH THING/.test(s)), 'a sound there is not');
       // the operator: its kind, then its wave; the selection heard when there is one
       await run('osc a'); assert(said().some(s => /OPERATOR A: \w+/.test(s)) && U.console.links.map(l => l.label).slice(0, 9).join(' ') === 'OFF OSC FM TABLE PD PLUCK SAMPLE VOICE DRUM', 'osc: what it is, the kinds it could be: ' + said().join('|'));
@@ -231,7 +231,7 @@ module.exports = (H, assert) => {
       await run('osc b'); assert(U.op === 1 && said().some(s => /OPERATOR B:/.test(s)), 'osc b: the second operator');
       await run('osc nosuch'); assert(errs().some(s => /NO KIND OF OPERATOR/.test(s)), 'a kind there is not');
       // a drum track: its kits
-      const d = M.song.tracks.findIndex(x => x.mode === 3); await run('in track ' + (d + 1)); await run('sound 808'); assert(U.console.links.some(l => l.line === 'sound use 808') && said().some(s => /KIT/.test(s)), 'a drum track: kits: ' + said().join('|'));
+      const d = M.song.tracks.findIndex(x => x.mode === 3); await run('in track ' + (d + 1)); await run('sound boom'); assert(U.console.links.some(l => l.line === 'sound use BOOM') && said().some(s => /KIT/.test(s)), 'a drum track: kits: ' + said().join('|'));
     } finally { A.hearPattern = hp; U.op = 0; A.consoleReset(); U.console.cur = null; U.console.links = null; A.setSong(start); H.frames(1); }
   };
   T['console: open: the machine\'s own scripts by kind as links; one opened into SCRIPT and said, run as one undo step; spl.open and the OPEN menu on SCRIPT'] = async () => {
@@ -270,7 +270,7 @@ module.exports = (H, assert) => {
       assert(tab('lesson ').list.includes('acid') && tab('lesson ').list.includes('next'), 'the lessons and the ways on: ' + tab('lesson ').list.join(' '));
       const t = M.song.tracks.findIndex(x => x.mode === 1 && x.patterns && x.patterns.length); await A.consoleLine('in track ' + (t + 1));
       assert(tab('sound ').list.includes('use') && tab('sound ').list.includes('bass'), 'sound: use and the kinds: ' + tab('sound ').list.slice(0, 12).join(' '));
-      assert.strictEqual(tab('sound use 303 ac').text, 'sound use 303 acid ', 'a sound by its name');
+      assert.strictEqual(tab('sound use acid bo').text, 'sound use acid box ', 'a sound by its name');
       assert(tab('osc p').list.includes('pd') && tab('osc p').list.includes('pluck'), 'osc: the kinds of operator: ' + tab('osc p').list.join(' '));
       assert(tab('osc ').list.includes('wave') && tab('osc ').list.includes('b'), 'osc: wave and the operators');
       await A.consoleLine('osc a'); await A.consoleLine('osc osc'); // (an OSC, with its waves, whatever a test before left on the track)

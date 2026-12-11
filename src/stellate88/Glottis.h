@@ -21,11 +21,11 @@ constexpr float RD_LO = 0.3f, RD_HI = 2.7f, RD_STEP = 0.2f;
 constexpr int MIPS = 16;          // harmonics kept: 2, 3, 4, 6, 8, 11, 16, 22, 32, 45, 64, 90, 128, 181, 256, 362
 constexpr int FLOW_N = 256;       // points of the coarse flow, a period
 
-struct LfShape { double tp, te, ta, alpha, eps, E0; }; // in periods (Ee = 1)
-LfShape lfShape(double rd);       // Fant (1995)'s Rd to Ra, Rk, Rg, then the LF equations solved for alpha and epsilon
-double lfValue(const LfShape& s, double t); // dU/dt at t (0..1 of a period), Ee = 1
+struct PulseShape { double tp, te, ta, alpha, eps, E0; }; // in periods (Ee = 1)
+PulseShape pulseShape(double rd);       // Rd (the 1995 revision) to Ra, Rk, Rg, then the PULSE equations solved for alpha and epsilon
+double pulseValue(const PulseShape& s, double t); // dU/dt at t (0..1 of a period), Ee = 1
 
-struct LfTables {
+struct PulseTables {
     int harm[MIPS], len[MIPS], off[MIPS];
     int rowLen = 0;
     std::vector<float> d;             // RD_N rows of the mips, each mip len + 1 points (a guard)
@@ -34,10 +34,10 @@ struct LfTables {
     float gain[RD_N];                 // the normalisation each row got (for the record)
     static constexpr int MAXH = 362;
     float hmag[RD_N][MAXH + 1];       // each harmonic's amplitude (FOF weighs its formants' grains by the source there)
-    LfTables();
+    PulseTables();
     const float* table(int row, int mip) const { return d.data() + size_t(row) * size_t(rowLen) + size_t(off[mip]); }
 };
-const LfTables& lfTables(); // built once (call it before the audio thread does: Engine::prepare)
+const PulseTables& pulseTables(); // built once (call it before the audio thread does: Engine::prepare)
 
 // the largest mip whose top harmonic stays under 0.46 of the rate
 int lfMip(double f0, double sr);
@@ -57,7 +57,7 @@ inline float lfRead(const float* t, int len, double ph) {
     const float f = float(x - double(i));
     return t[i] + (t[i + 1] - t[i]) * f;
 }
-inline float flowRead(const LfTables& T, int row, float w, double ph) {
+inline float flowRead(const PulseTables& T, int row, float w, double ph) {
     const double x = ph * FLOW_N;
     int i = int(x);
     if (i >= FLOW_N) i = FLOW_N - 1;

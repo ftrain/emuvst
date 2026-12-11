@@ -269,7 +269,7 @@ module.exports = (H, assert) => {
     });
   };
 
-  T['lo-res: NOTES: a drum\'s pads, steps and tools; a 303\'s steps; lanes drawn; a mangle added and set; the views listed'] = async () => {
+  T['lo-res: NOTES: a drum\'s pads, steps and tools; a mono track\'s steps; lanes drawn; a mangle added and set; the views listed'] = async () => {
     await lores(async () => {
       const d = trackOfMode(3); V.selectTrack(d); tapId('lo.tab.notes'); view('notes', 'grid'); U.lo.dtool = 0; H.frames(1);
       tapId('lo.n.pad2'); assert.strictEqual(U.pad, 2, 'a pad chosen');
@@ -284,7 +284,7 @@ module.exports = (H, assert) => {
       const m = trackOfMode(1); V.selectTrack(m); view('notes', 'steps'); assert.strictEqual(LO.viewOf('notes'), 'steps');
       const sp = hit('lo.n.sp0'), [x, y] = H.center(sp), P = () => M.song.tracks[m].patterns[M.song.tracks[m].cur];
       drag(sp, x, y + 10, x, y - 20); assert(C.reached.get('step.pitch') > 0, 'a drag sets the step\'s note');
-      V.selectTrack(d); assert.notStrictEqual(LO.viewOf('notes'), 'steps', 'a drum has no 303 steps'); void P;
+      V.selectTrack(d); assert.notStrictEqual(LO.viewOf('notes'), 'steps', 'a drum has no STEPS'); void P;
     });
   };
 
@@ -425,7 +425,7 @@ module.exports = (H, assert) => {
       tapId('lo.tab.arrange'); U.arrange.at = 0; view('arrange', 'section'); H.frames(1);
       const sc = () => window.S88Edits.sceneOf(M.song, 0), d0 = window.S88Edits.scenePads(sc(), d);
       let b = null; for (let k = 0; k < 40 && !b; ++k) { b = K.hits.find(h => h.id === 'lo.ar.pad' + d + '.0' && h.h >= 20 && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h); if (!b) { U.lo.scr['lo.ar.sec'] = { y: k * 28, v: 0 }; H.frames(1); } }
-      // (and a 303's TIE by a finger: the touch walk's reach shifts with what is on the screen)
+      // (and a mono track's TIE by a finger: the touch walk's reach shifts with what is on the screen)
       V.selectTrack(trackOfMode(1)); tapId('lo.tab.notes'); view('notes', 'steps'); U.lo.dtool = 0; H.frames(1); const ty = M.song.tracks[trackOfMode(1)]; const tl = JSON.stringify(ty.patterns[ty.cur].notes);
       tapId('lo.n.fl0'); assert.notStrictEqual(JSON.stringify(M.song.tracks[trackOfMode(1)].patterns[ty.cur].notes), tl, 'TIE on a step'); V.undo();
       U.lo.dtool = 1; H.frames(1); tapId('lo.n.fl0'); assert(C.reached.get('step.slide') > 0, 'SLIDE on a step'); V.undo(); U.lo.dtool = 0;

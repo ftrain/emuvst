@@ -18,7 +18,7 @@ drums({K: four(), S: "...x..x....x..x.", H: eighths()})
 themes(themes_reggaeton())
 
 drummer("DRUM:DEEP KIT", "80", 5, 0)
-bass("ANALOG:SUB BASS", "808", 0, -9, 0)
+bass("ANALOG:SUB BASS", "BOOM", 0, -9, 0)
 chair3("ANALOG:PLUCK", "SYNTH", "SYNTH", "STAB", 5, 0)
 lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -19, 1)
 colour(0, "SOFT", 45, 80, 0, 0, 10, "NONE", 0, "FREE", 0)

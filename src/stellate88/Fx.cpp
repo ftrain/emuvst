@@ -56,7 +56,7 @@ void FxSlotProc::prepare(double rate) {
     if (!spring) spring = std::make_unique<Spring>();
     if (!harm) harm = std::make_unique<Harmonizer>();
     if (!rotary) rotary = std::make_unique<Rotary>();
-    if (!dim) dim = std::make_unique<Dimension>();
+    if (!dim) dim = std::make_unique<Space>();
     if (!reso) reso = std::make_unique<Resonator>();
     spring->prepare(sr); harm->prepare(sr); rotary->prepare(sr); dim->prepare(sr); reso->prepare(sr);
     verb->prepare(sr);
@@ -217,13 +217,13 @@ void FxSlotProc::run(const float* inL, const float* inR, float* outL, float* out
         verb->process(inL, inR, outL, outR, n);
         return;
     // the effects pack (FxPack.h, section 37): the same programs the inserts run
-    case FX_SPRING: case FX_HARMONIZER: case FX_ROTARY: case FX_DIMENSION: case FX_RESONATOR: {
+    case FX_SPRING: case FX_HARMONIZER: case FX_ROTARY: case FX_SPACE: case FX_RESONATOR: {
         static const FxCtx none;
         const FxCtx& c = ctx ? *ctx : none;
         if (type == FX_SPRING) spring->process(raw, inL, inR, outL, outR, n, c);
         else if (type == FX_HARMONIZER) harm->process(raw, inL, inR, outL, outR, n, c);
         else if (type == FX_ROTARY) rotary->process(raw, inL, inR, outL, outR, n, c);
-        else if (type == FX_DIMENSION) dim->process(raw, inL, inR, outL, outR, n, c);
+        else if (type == FX_SPACE) dim->process(raw, inL, inR, outL, outR, n, c);
         else reso->process(raw, inL, inR, outL, outR, n, c);
         return;
     }
