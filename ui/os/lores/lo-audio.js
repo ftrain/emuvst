@@ -5,25 +5,27 @@
 (function () {
 'use strict';
 const Host = window.S88Host;
-const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const clamp = Host.clamp;
 // (an icon only where it has its two-dot drawing, LO-RES's size: the editor's tools have theirs at 12 and 16 only, so their labels stand alone)
-const dots = icon => !!icon && G.iconSizes(icon).includes(/16$/.test(icon) ? 32 : 24);
+const dots = (/** @type {string | null | undefined} */ icon) => !!icon && G.iconSizes(icon).includes(/16$/.test(icon) ? 32 : 24);
+/** @type {LoBtnCell} */
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: dots(icon) ? icon : null }, o || {}) });
 const RATE = 44100;
-const takeOf = id => (M.takes || []).find(x => x.id === id);
-const fmtStep = v => { const b = Math.floor(v / 16), q = Math.floor((v % 16) / 4); return (b + 1) + '.' + (q + 1) + (v % 4 ? '.' + (v % 4 + 1) : ''); };
+const takeOf = (/** @type {number} */ id) => (M.takes || []).find(x => x.id === id);
+const fmtStep = (/** @type {number} */ v) => { const b = Math.floor(v / 16), q = Math.floor((v % 16) / 4); return (b + 1) + '.' + (q + 1) + (v % 4 ? '.' + (v % 4 + 1) : ''); };
 LO.EXCLUDE['audio.move'] = "HI-RES's drag of a clip along the bars: LO-RES moves it with the clip's AT (audio.value)";
 LO.opts['audio.fx'] = () => (V.AUDIO_FX || []).map((n, k) => { const ins = (V.tr().inserts || [])[k]; return k < 3 && ins ? (k + 1) + ' ' + ins.type : n; });
 LO.gets['audio.fx'] = () => (U.audio && U.audio.fx) | 0;
-const notAudio = (b) => { if (V.tr().mode === 4) return false; LO.form('lo.au.not', b, [{ text: 'A ' + D.MODE_NAME(V.tr().mode) + ' TRACK. MAKE IT AN AUDIO TRACK:', col: 'g5' }, { row: [B('track.mode', { v: 3 }, 'AUDIO', 'mAUDIO', { col: 'amber', ink: 'ink' })] }]); return true; };
+const notAudio = (/** @type {Rect} */ b) => { if (V.tr().mode === 4) return false; LO.form('lo.au.not', b, [{ text: 'A ' + D.MODE_NAME(V.tr().mode) + ' TRACK. MAKE IT AN AUDIO TRACK:', col: 'g5' }, { row: [B('track.mode', { v: 3 }, 'AUDIO', 'mAUDIO', { col: 'amber', ink: 'ink' })] }]); return true; };
 
+/** @param {Rect} r @param {LoPage} p */
 function clipsView(r, p) {
   const b = LO.header(r, p); if (notAudio(b)) return;
   const tr = V.tr(), a = U.audio, cls = tr.clips || [], cl = cls[a.clip], takes = (M.takes || []).filter(t => t.kind === 'AUDIO');
-  const FM = { at: fmtStep, loops: v => v + 'X', gain: v => (v > 0 ? '+' : '') + v + ' DB', fadeIn: v => Math.round(v / RATE * 1000) + ' MS', fadeOut: v => Math.round(v / RATE * 1000) + ' MS' };
+  const FM = { at: fmtStep, loops: (/** @type {number} */ v) => v + 'X', gain: (/** @type {number} */ v) => (v > 0 ? '+' : '') + v + ' DB', fadeIn: (/** @type {number} */ v) => Math.round(v / RATE * 1000) + ' MS', fadeOut: (/** @type {number} */ v) => Math.round(v / RATE * 1000) + ' MS' };
   const F = V.AUDIO_CLIPF || {};
-  const num = key => ({ num: 'audio.value', args: { key }, label: F[key][0], o: { min: F[key][1], max: F[key][2], def: F[key][3], step: F[key][4], fmt: FM[key] } });
+  const num = (/** @type {'at' | 'loops' | 'gain' | 'fadeIn' | 'fadeOut'} */ key) => ({ num: 'audio.value', args: { key }, label: F[key][0], o: { min: F[key][1], max: F[key][2], def: F[key][3], step: F[key][4], fmt: FM[key] } });
   LO.form('lo.au.c', b, [
     { row: [B('audio.import', {}, 'IMPORT', 'import'), B('audio.remove', {}, 'REMOVE', 'trash')] },
     { head: cls.length ? 'CLIPS' : 'NO CLIPS YET' },
@@ -37,6 +39,7 @@ function clipsView(r, p) {
   ]);
 }
 
+/** @param {Rect} r @param {LoPage} p */
 function editView(r, p) {
   const b = LO.header(r, p); if (notAudio(b)) return;
   const tr = V.tr(), a = U.audio, cl = (tr.clips || [])[a.clip], t = cl && takeOf(cl.media), n = t ? t.frames : 0, TOOLS = V.AUDIO_TOOLS || [];
@@ -46,7 +49,7 @@ function editView(r, p) {
       G.well(x, y, w, h, 'well');
       if (!t) { K.elide('lo.au.nt', x + 4, y + h / 2, w - 8, cl ? 'ITS TAKE IS NOT HERE' : 'NO CLIP CHOSEN', 'wellDim', 'small'); return; }
       V.audioWave(x, y + 10, w, h - 12, cl.media, 0, n, 't3');
-      const fx = f => x + f / Math.max(1, n) * w;
+      const fx = (/** @type {number} */ f) => x + f / Math.max(1, n) * w;
       if (a.sel) { G.alpha(0.35); G.fill(fx(a.sel[0]), y, Math.max(1, fx(a.sel[1]) - fx(a.sel[0])), h, 'amber'); G.alpha(1); }
       K.elide('lo.au.tn', x + 4, y + 6, w - 8, t.name + ' · ' + V.fmtTakeLen(n) + (a.sel ? ' · SEL ' + V.fmtTakeLen(a.sel[1] - a.sel[0]) : ''), 'wellText', 'small');
       K.region(x, y, w, h, { id: 'lo.au.wave', cursor: 'ew', cmd: 'audio.select', tip: 'Drag across to select',
@@ -56,16 +59,17 @@ function editView(r, p) {
     } },
     { row: [B('audio.selectAll', {}, 'ALL', 'check'), B('audio.selectNone', {}, 'NONE', 'del'), B('audio.trim', {}, 'TRIM', 'ruler'), B('audio.untrim', {}, 'WHOLE', 'jump')] },
     ...pairs,
-    { row: [{ num: 'audio.gain', label: 'GAIN BY', o: { min: -48, max: 24, step: 0.5, fmt: v => (v > 0 ? '+' : '') + v + ' DB' } }, { pick: 'audio.fx', label: 'EFFECT' }] },
+    { row: [{ num: 'audio.gain', label: 'GAIN BY', o: { min: -48, max: 24, step: 0.5, fmt: (/** @type {number} */ v) => (v > 0 ? '+' : '') + v + ' DB' } }, { pick: 'audio.fx', label: 'EFFECT' }] },
     { row: [B('audio.effect', {}, 'APPLY THE EFFECT', 'bake'), B('audio.cube', {}, 'CUBE', 'cube16')] },
   ]);
 }
 
+/** @param {Rect} r @param {LoPage} p */
 function recordView(r, p) {
   const b = LO.header(r, p); if (notAudio(b)) return;
   const rec = M.audioRec || {};
   LO.form('lo.au.r', b, [
-    { row: [{ num: 'audio.recIn', label: 'PUNCH IN', o: { min: 1, max: 999 } }, { num: 'audio.recOut', label: 'PUNCH OUT', o: { min: 0, max: 999, fmt: v => v ? String(v) : 'STOP' } }] },
+    { row: [{ num: 'audio.recIn', label: 'PUNCH IN', o: { min: 1, max: 999 } }, { num: 'audio.recOut', label: 'PUNCH OUT', o: { min: 0, max: 999, fmt: (/** @type {number} */ v) => v ? String(v) : 'STOP' } }] },
     { num: 'audio.recCount', label: 'COUNT IN', o: { min: 0, max: 4 } },
     { row: [B('audio.record', {}, 'RECORD', 'rec', { acc: 'rec', on: rec.state > 0, col: 'rec' }), B('audio.recStop', {}, 'STOP', 'stop')] },
     { h: 22, draw: (x, y, w, h) => { K.meter(x, y + 2, w, 6, rec.input || 0, {}); K.elide('lo.au.rs', x + 2, y + 15, w - 4, ['INPUT', 'COUNTING IN', 'RECORDING'][clamp(rec.state | 0, 0, 2)], rec.state === 2 ? 'rec' : 'g4', 'small'); } },
