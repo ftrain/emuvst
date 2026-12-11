@@ -486,7 +486,7 @@ const castBad = [];
     band.setCast(keep); }
   // Stellate's own choice wins (section 27.7): every chair the overlay recasts away from B.ownSound / B.ownKit (the
   // composer on Stellate's genre data, no overlay) is recast by a cast.json entry that names that genre, by its whole
-  // name, on purpose; the style tag recasts nothing. MINNEAPOLIS lost its synth-funk to a FUNK tag's clavinet.
+  // name, on purpose; the style tag recasts nothing. MINNEAPOLIS lost its synth-funk to a FUNK tag's clav.
   { const C = band.cast(), names = re => re.replace(/[\^$()]/g, '').split('|'), unnamed = [];
     for (const { name } of band.genres()) {
       const g = band.genre(name);
@@ -501,8 +501,8 @@ const castBad = [];
     // a FUNK tag alone recasts nothing: a genre tagged FUNK keeps what the composer gives it
     const tagged = band.genres().map(x => band.genre(x.name)).filter(x => band.tagOf(x) === 'FUNK' && !band.castSoundRule(x, 2));
     want(tagged.every(x => band.soundFor(x, 2) === band.ownSound(x, 2)), 'a FUNK tag recast a keyboard'); }
-  // MINNEAPOLIS (Paul: "supposed to be Prince-like and Stellate captured it pretty well"): Stellate's own band, a
-  // LinnDrum, its synth bass, its synth pad stabs; the cast only adds the singer, a man's falsetto
+  // MINNEAPOLIS (Paul: the city's 1980s synth-funk, which Stellate captured pretty well): Stellate's own band, a
+  // 12-bit drum machine, its synth bass, its synth pad stabs; the cast only adds the singer, a man's falsetto
   { const s = built('MINNEAPOLIS'), t = m => memberTrack(s, m), v = vopOf(t(3)), ns = leadNotes(s), g = band.genre('MINNEAPOLIS');
     want([0, 1, 2, 3].every(m => t(m).sound === band.soundFor(g, m)) && t(0).sound === '12-BIT' && t(1).sound === 'LADDER BASS' && t(2).sound === 'CHORUS PAD' && [1, 2].every(m => band.soundFor(g, m) === band.ownSound(g, m)), 'MINNEAPOLIS: the band is ' + [0, 1, 2].map(m => t(m).sound).join(', '));
     want(v && v.voiceType === 1 && med(ns) >= 62 && s.band.cast.voice === 'FALSETTO', 'MINNEAPOLIS: the singer is not a falsetto (median ' + med(ns) + ')'); }

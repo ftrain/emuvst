@@ -9,7 +9,7 @@
 //   a CUTOFF route moves the cutoff 127 at amount 100 times its source; VELOCITY is 0..1, and the leveller and the band
 //   play at 100 (0.79): `vc(n)` takes n off the cutoff and routes VELOCITY to it at n, so a note at 100 sounds where it
 //   did, a hard one opens past it and a soft one closes (n 15 is about an octave between velocity 30 and 127).
-//   an operator's `vel` is how far its level follows velocity (0 none, 100 all of it); on a modulator it is the DX7's
+//   an operator's `vel` is how far its level follows velocity (0 none, 100 all of it); on a modulator it is the six-operator FM synths'
 //   key velocity sensitivity: harder is brighter. `mv` sets it and lifts the level so a note at 100 is as bright as before.
 //   the mod wheel reads 0 at rest, so a wheel route changes nothing a song plays.
 // The wheel's vibrato. A route's amount is fixed; an LFO's depth is a destination (LFO n AMOUNT, 100 unless moved).

@@ -5,7 +5,7 @@
 #
 #   python3 -I tools/make_tables.py UI_DIR
 #
-# Synthesised sets (additive, sync, PWM, FM, PPG-style digital, CZ-style resonance, folding, noise) and
+# Synthesised sets (additive, sync, PWM, FM, early-wavetable digital, phase-distortion resonance, folding, noise) and
 # single cycles taken from the sample library (ui/samples.json + ui/samples.wav): each sampled frame is
 # the average of four periods at a moment of a note, read pitch-synchronously, kept to its first 64
 # harmonics (no aliasing when played up the keyboard) and turned so its fundamental starts at phase 0,
@@ -173,7 +173,7 @@ add('FM METAL', 'FM', [fm(1, 11, i, 0.6) for i in np.linspace(0.5, 7, 8)])
 add('FM BASS', 'FM', [fm(1, 1, i, 0.9) for i in np.linspace(0.3, 3.5, 8)])
 add('FM EP', 'FM', [bandlimit(fm(1, 1, 0.6 + i * 0.2) + 0.4 * fm(1, 14, 3.0 - i * 0.4)) for i in range(8)])
 
-# ------------------------------------------------------------------ DIGITAL (late-80s PPG-ish: stepped, bit-reduced, abrupt)
+# ------------------------------------------------------------------ DIGITAL (late-80s wavetable-ish: stepped, bit-reduced, abrupt)
 def quant(x, bits):
     q = 2 ** (bits - 1)
     return np.round(norm(x, 1.0) * q) / q
@@ -192,7 +192,7 @@ add('DIGITAL 6', 'DIGITAL', [bl(quant(np.where(ph < 0.5, fold_saw(g), -fold_saw(
 steps = [rng.uniform(-1, 1, 64) for _ in range(8)]
 add('DIGITAL 7', 'DIGITAL', [bl(np.repeat(st[:n], N // n)) for st, n in zip(steps, (2, 4, 4, 8, 8, 16, 32, 64))])
 add('DIGITAL 8', 'DIGITAL', [bl(quant(formant(VOW[v], f0=170), 4)) for v in ('AA', 'AE', 'EH', 'IY', 'ER', 'UH', 'AO', 'UW')])
-# CZ-style resonance: a sine at the resonance, windowed by a falling saw (RESO SWEEP) or a square (RESO SQUARE)
+# phase-distortion resonance: a sine at the resonance, windowed by a falling saw (RESO SWEEP) or a square (RESO SQUARE)
 add('RESO SWEEP', 'DIGITAL', [bandlimit((1 - ph) * np.sin(TWO_PI * k * ph)) for k in np.geomspace(1.5, 14, 8)])
 add('RESO SQUARE', 'DIGITAL', [bandlimit(np.where(ph < 0.5, 1, -1) * np.sin(TWO_PI * k * (ph % 0.5) * 2) * (1 - (ph % 0.5) * 2)) for k in np.geomspace(1.0, 10, 8)])
 add('FOLD', 'DIGITAL', [bandlimit(np.sin(g * np.sin(TWO_PI * ph))) for g in np.geomspace(1, 12, 8)])

@@ -9,7 +9,7 @@
 //                                           the MXA-88 applies per track, and goes into tools/levels.json (which
 //                                           tools/make_presets.js applies through tools/mix_levels.js).
 //   build/s88level presets [ui] --check     fails (exit 1) when a preset is more than 1.5 LU from the target (ctest
-//                                           s88levels: a preset too quiet for the 24 dB trim, as CLAVINET and BOWED
+//                                           s88levels: a preset too quiet for the 24 dB trim, as CLAV and BOWED
 //                                           STRING were, or one changed without levelling)
 //   build/s88level songs [ui] [--write]     every demo song (its sections, up to 240 s): each track's loudness against its
 //                                           role's place in the mix, then the whole to -14 LUFS. --write puts the trims

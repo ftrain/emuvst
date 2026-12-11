@@ -160,7 +160,7 @@ P('PAD', 'FANTASIA', { width: 90, ops: [smp('FANTASIA', { env: env(50, 3000, 80,
 
 // ======================================================================= KEYS
 P('KEYS', 'GRAND PIANO', { filter: 'OFF', ops: [smp('GRAND PIANO', { env: env(0, 6000, 0, 400), vel: 70 })] });
-// the PIANO card's sampled grand: the Kawai at its four recorded dynamics (velocity layers), so the velocity scales less
+// the PIANO card's sampled grand: the recorded grand at its four recorded dynamics (velocity layers), so the velocity scales less
 P('KEYS', 'WARM GRAND', { filter: 'OFF', ops: [smp('KAWAI GRAND', { env: env(0, 8000, 0, 450), vel: 30 })] }, { card: 'PIANO' });
 P('KEYS', 'BRIGHT PIANO', { filter: 'OFF', ops: [smp('GRAND PIANO', { env: env(0, 5000, 0, 350), vel: 70 })] });
 P('KEYS', 'UPRIGHT PIANO', { filter: 'OFF', ops: [smp('UPRIGHT PIANO', { env: env(0, 5000, 0, 350), vel: 70 })] });
@@ -191,7 +191,7 @@ const cubeVoice = (cat, card, name, table, attack, lo, hi, o) => P(cat, name, Ob
   mod: [route('KEY', 'TPOS', Math.round(2400 / (hi - lo))), route('VEL', 'TPOSY', 100)] }, o.patch || {}), { card });
 // (make_cube.py's eight notes: lo + 3 .. hi - 3 of each instrument's range)
 const piano = (name, table, attack, lo, hi, o) => cubeVoice('KEYS', 'PIANO', name, table, attack, lo + 3, hi - 3, o);
-piano('CUBE GRAND', 'GRAND CUBE', 'GRAND STRIKE', 21, 108, { z: 4000, d: 7000, s: 35, zs: 45, r: 450, beat: 4, hammer: 45, hvel: 40 }); // (the Kawai's own strikes: four layers, so the velocity scales less)
+piano('CUBE GRAND', 'GRAND CUBE', 'GRAND STRIKE', 21, 108, { z: 4000, d: 7000, s: 35, zs: 45, r: 450, beat: 4, hammer: 45, hvel: 40 }); // (the recorded grand's own strikes: four layers, so the velocity scales less)
 piano('CUBE BRIGHT', 'BRIGHT CUBE', 'GRAND PIANO', 21, 108, { z: 3500, d: 6000, s: 35, zs: 50, r: 400, beat: 5, hammer: 50 });
 piano('CUBE ELEC GRAND', 'CP-70 CUBE', 'GRAND PIANO', 28, 103, { z: 3000, d: 5000, s: 35, zs: 45, r: 350, beat: 8, hammer: 40 });
 piano('CUBE TINE', 'TINE CUBE', 'TINE EP', 28, 103, { z: 2500, d: 5000, s: 40, zs: 45, r: 450, beat: 3, hammer: 35 });
@@ -415,7 +415,7 @@ const sidArp = (name, notes) => P('S84', name, { filter: 'OFF', slop: 0, ops: [o
 sidArp('S84 CHORD MAJOR', [0, 4, 7]);
 sidArp('S84 CHORD MINOR', [0, 3, 7]);
 sidArp('S84 CHORD 7TH', [0, 4, 7, 10]);
-// the Hubbard lead: a pulse whose width sweeps, vibrato after a moment, slides where a note says so, notes that always attack
+// the S84 vibrato lead: a pulse whose width sweeps, vibrato after a moment, slides where a note says so, notes that always attack
 P('S84', 'S84 VIBRATO LEAD', { filter: 'LP12', cut: 104, res: 15, slop: 0, glideMode: 2, ops: [osc('PULSE', { pw: 40, env: env(3, 700, 80, 260) })],
   drv: drv({ hr: 2, porta: 80, vib: { depth: 40, speed: 8, delay: 18 }, wave: dtab([drow(1, 2), drow(1, 3)]), pulse: pwm(700, 24, 60) }) });
 // the sync lead: B a saw restarted by A (silent), its pitch swept down by the mod envelope
@@ -655,7 +655,7 @@ const INSERTS = [
   ['SUSTAIN', { type: 'TRANSIENT', p: [50, 80, 50, 50], steps: 0xFFFF, mix: 100 }],
   ['TIGHT', { type: 'TRANSIENT', p: [65, 20, 50, 50], steps: 0xFFFF, mix: 100 }],
   ['SOFT ATTACK', { type: 'TRANSIENT', p: [25, 55, 50, 50], steps: 0xFFFF, mix: 100 }],
-  // FUZZ [sustain, tone, mids, level] (a Big Muff's); DOUBLER [time, depth, spread, tone] (ADT)
+  // FUZZ [sustain, tone, mids, level] (a two-stage fuzz pedal's); DOUBLER [time, depth, spread, tone] (ADT)
   ['FUZZ WALL', { type: 'FUZZ', p: [85, 45, 35, 60], steps: 0xFFFF, mix: 100 }],
   ['FUZZ SCOOP', { type: 'FUZZ', p: [65, 50, 0, 60], steps: 0xFFFF, mix: 100 }],
   ['FUZZ BLEND', { type: 'FUZZ', p: [75, 60, 50, 60], steps: 0xFFFF, mix: 50 }],
