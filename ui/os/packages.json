@@ -131,7 +131,7 @@
    "name": "app",
    "dir": "app",
    "about": "Each page's logic and commands, no drawing: what every surface runs by name. Shared helpers on S88App (A).",
-   "exports": ["S88Raster", "S88Dve"],
+   "exports": ["S88Raster", "S88Dve", "S88Motion", "S88Solid"],
    "uses": [
     "engine",
     "host",
@@ -173,6 +173,9 @@
     "paint-palette.js",
     "paint-text.js",
     "paint-photo.js",
+    "motion-core.js",
+    "solid-core.js",
+    "motion.js",
     "blocks.js",
     "budget.js",
     "cube.js",
@@ -274,6 +277,7 @@
     "pages/v-paint-palette.js",
     "pages/v-paint-text.js",
     "pages/v-paint-photo.js",
+    "pages/v-motion.js",
     "pages/v-vid.js"
    ]
   },
@@ -315,6 +319,7 @@
     "lo-help.js",
     "lo-console.js",
     "lo-paint.js",
+    "lo-motion.js",
     "lo-vid.js",
     "lo-parity.js"
    ]

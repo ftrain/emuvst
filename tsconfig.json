@@ -19,6 +19,7 @@
     "ui/types/paint-brush.d.ts",
     "ui/types/paint-move.d.ts",
     "ui/types/paint-text.d.ts",
+    "ui/types/motion.d.ts",
     "ui/types/paint-palette.d.ts",
     "ui/types/paint-photo.d.ts",
     "ui/types/kernel.d.ts",

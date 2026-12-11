@@ -195,7 +195,17 @@ function build(M) {
     // (43.18) PAINT's: a string a frame (each the frame's pairs, as data), in place of data; and colour cycling, ranges of
     // the palette turned round as it plays (rate: steps a second, or with beat steps a beat; rev: the other way)
     fd: arr(str(180000, ''), 0, 64), cycle: arr(obj({ lo: int(0, 255, 1), hi: int(0, 255, 1), rate: int(0, 255, 0), beat: bit(0), rev: bit(0), on: bit(1) }), 0, 4) });
-  S.video = obj({ fps: oneOf([30, 25], 30), wide: bit(0), channels: arr(S.vidChannel, 4, 4), master: nul(S.vidMaster), cues: arr(S.vidCue, 0, 18), clips: arr(nul(S.vidClip), 0, 8),
+  // MOTION and SOLID (43.21, 43.22): a scene of shapes on the stage, each with keys on a timeline in sixteenths (a key
+  // is a whole pose and the tween that leaves it), drawn each frame into a clip slot a channel's CLIP source plays
+  const motPt = arr(int(-999, 999, 0), 2, 2);
+  S.motKey = obj({ t: int(0, 256, 0), x: int(-999, 999, 160), y: int(-999, 999, 100), z: int(-999, 999, 0), s: int(1, 1600, 100), r: int(-3600, 3600, 0), rx: int(-3600, 3600, 0), ry: int(-3600, 3600, 0), p: int(0, 1000, 0),
+    ease: oneOf(['LINEAR', 'EASE IN', 'EASE OUT', 'BOTH', 'STEP', 'GLIDE', 'CURVE', 'RISE', 'FALL'], 'LINEAR'), wait: bit(0) }, { req: ['t'] });
+  S.motShape = obj({ kind: oneOf(['LINE', 'BOX', 'OVAL', 'POLY', 'TEXT', 'SPRITE', 'CUBE', 'BALL', 'TUBE', 'CONE', 'RING', 'LATHE', 'LETTER', 'TEAPOT'], 'BOX'), col: int(0, 255, 1), fill: bit(1), w: int(1, 640, 80), h: int(1, 400, 60), n: int(3, 24, 5),
+    pts: arr(motPt, 0, 64), text: str(24, ''), clip: int(0, 7, 0), path: arr(motPt, 0, 128), follow: bit(0), vel: int(0, 100, 0), pitch: oneOf(['OFF', 'X', 'Y', 'PATH'], 'OFF'),
+    shade: oneOf(['FLAT', 'GOURAUD', 'WIRE'], 'FLAT'), dither: bit(1), keys: arr(S.motKey, 1, 32) }, { req: ['kind', 'keys'] });
+  S.motScene = obj({ name: str(16, 'SCENE'), slot: int(0, 7, 7), bars: int(1, 16, 2), loop: bit(1), bg: int(0, 255, 0), track: int(-1, 15, -1), shapes: arr(S.motShape, 0, 16),
+    cam: obj({ yaw: int(-360, 360, 0), pitch: int(-90, 90, 0), eye: int(64, 4000, 400) }), lights: arr(obj({ az: int(-360, 360, 0), el: int(-90, 90, 0), level: int(0, 100, 0) }), 2, 2), amb: int(0, 100, 20) }, { req: ['shapes'] });
+  S.video = obj({ fps: oneOf([30, 25], 30), wide: bit(0), channels: arr(S.vidChannel, 4, 4), master: nul(S.vidMaster), cues: arr(S.vidCue, 0, 18), clips: arr(nul(S.vidClip), 0, 8), motion: arr(nul(S.motScene), 0, 4),
     kara: nul(obj({ on: bit(0), t: int(-1, 15, -1), bars: bit(1) })) }); // karaoke: the lines of the track that sings, over the picture
   S.song = obj({
     v: int(1, 4, 4), name: str(24, 'UNTITLED'), id: str(64, ''), bpm: num(20, 300, 120), swing: num(50, 75, 50), swingDiv: oneOf([8, 16], 16), key: int(0, 11, 0),
