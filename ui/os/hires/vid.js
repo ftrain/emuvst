@@ -116,11 +116,12 @@ let pixIn = ['', '', '', '', '', '', '', '', '', '', '', ''];
 const loadClips = (/** @type {Song} */ s) => {
   if (!clipsIn) clipsIn = [];
   for (let slot = 0; slot < vid.CLIP_SLOTS; ++slot) {
-    const c = vid.clips(s)[slot] || null; if (slot < clipsIn.length && clipsIn[slot] === c) continue; while (clipsIn.length <= slot) clipsIn.push(null);
+    const lv = vid.liveClip ? vid.liveClip(s, slot) : null; // (MOTION, SOLID, 43.21: a slot a scene draws a frame at a time; the same object while its frame is)
+    const c = /** @type {VidClip | null} */ (lv) || vid.clips(s)[slot] || null; if (slot < clipsIn.length && clipsIn[slot] === c) continue; while (clipsIn.length <= slot) clipsIn.push(null);
     const was = clipsIn[slot]; clipsIn[slot] = c;
     const be = X.backend();
-    if (c && was && be && be.cycle && was.data === c.data && was.fd === c.fd && was.n === c.n && was.pal === c.pal) { be.cycle(slot, c.cycle); continue; }
-    const fr = vid.clipFrames(c);
+    if (!lv && c && was && be && be.cycle && was.data === c.data && was.fd === c.fd && was.n === c.n && was.pal === c.pal) { be.cycle(slot, c.cycle); continue; }
+    const fr = lv ? lv.frames : vid.clipFrames(c);
     chip().clip(slot, fr ? { pal: /** @type {VidClip} */ (c).pal, frames: fr, cycle: /** @type {VidClip} */ (c).cycle } : null); // (frames: a clip there)
   }
 };

@@ -231,7 +231,7 @@ MO.draw = (bm, shape, pose, o = {}) => {
 };
 // the scene at t (sixteenths; looped, or held on its last pose): a frame of palette indexes, and what it cost.
 // o: notes (MO.unroll's), sprite(slot) -> { w, h, px } | null, base (a picture under it: copied), only (one shape)
-MO.timeIn = (sc, t) => { const n = MO.len(sc); return sc.loop ? ((t % n) + n) % n : clamp(t, 0, n); };
+MO.timeIn = (sc, t) => { const n = MO.len(sc); return sc.loop && t !== n ? ((t % n) + n) % n : clamp(t, 0, n); }; // (its very end is its last pose, looped or not: the cursor there shows the last key)
 MO.render = (sc, t, o = {}) => {
   const bm = { w: MO.W, h: MO.H, px: o.base && o.base.length === MO.W * MO.H ? o.base.slice() : new Uint8Array(MO.W * MO.H).fill(sc.bg & 255) };
   const tt = MO.timeIn(sc, t), ctx = Object.assign({}, o, { scene: sc, z: null });

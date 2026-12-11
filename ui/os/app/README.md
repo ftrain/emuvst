@@ -41,6 +41,15 @@ pages share is on `S88App` (A). HI-RES's `V` reads through to it, so the drawing
     draw modes; pure, so `tests/paint.test.mjs` runs it in node
   - `dve.js` (`S88Dve`): a brush (later a channel) turned about X, Y and Z, moved in X, Y and Z, in perspective, with
     MOVE's poses, easing and trails; integers only, so the chip's C++ can make the same pixels
+- `motion.js`: MOTION and SOLID, the VSE-88's animation programs (43.21, 43.22), two views of VID: a scene
+  (`song.video.motion`) of shapes on a stage with keys on a timeline in bars and beats (`motion.*`, `solid.*`), drawn a
+  frame at a time into a slot of the clip memory as the song plays (`vid.liveClip`, asked by the chip's driver). Shared:
+  `A.motion` (the scenes, the pose at the cursor, the cost against the chip's budget). The pure parts, run in node by
+  `tests/motion.test.mjs`:
+  - `motion-core.js` (`S88Motion`): the timeline (tweens, a key that waits for a note, a velocity, a pitch, a path) and
+    the flat shapes drawn into a frame of palette indexes, counted for the budget
+  - `solid-core.js` (`S88Solid`): meshes (the primitives, a lathe, extruded letters, the teapot), a depth buffer,
+    FLAT, GOURAUD and WIRE shading down a row of the palette, with a dither
 - `mix.js`: MIX (sections 3 and 35): the inserts (`insert.*`), the sends, levels, pans, roles, the effects and their
   chain (`fx.*`), the master (`mix.*`, `song.master`), SMART MIX. Shared: `A.mixCols` (the strips in order),
   `A.smartReport`, `A.smartItems`, `A.cutText`; `A.mixLo` for drawing.

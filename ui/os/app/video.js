@@ -266,7 +266,7 @@ vid.inUse = s => !!(s && (s.video || s.tracks.some(t => ((t.vid || 0) | 0) > 0))
 const VID_SHAPE = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0, clip: 0, lib: 0, libN: 0 };
 St.SHAPE.vid = VID_SHAPE;
 // (by number, as the songs and the tests keep them: SETUP was MASTER, BLOCKS was CABLE; SOURCE is the channel's page)
-vid.VIEWS = ['CHANNELS', 'SETUP', 'CLIPS', 'CUES', 'WIPES', 'BLOCKS', 'SOURCE', 'LIBRARY', 'PAINT']; // (PAINT: 43.18, os/app/paint.js)
+vid.VIEWS = ['CHANNELS', 'SETUP', 'CLIPS', 'CUES', 'WIPES', 'BLOCKS', 'SOURCE', 'LIBRARY', 'PAINT', 'MOTION', 'SOLID']; // (PAINT: 43.18, os/app/paint.js)
 vid.ui = () => U.vid || (U.vid = Object.assign({}, VID_SHAPE)); // (the shape the store declares, every field)
 // ======================================================================= clips (43.8): quantised, run-length coded
 // RGBA frames (320 x 200 x 4 bytes each) to a clip: the colours cut to 12 bits, the 255 most used a palette (index 0
