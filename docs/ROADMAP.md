@@ -49,6 +49,8 @@ DESIGN.
 4. **THE BLOCKS**: every node kind with its page in the manual and a sound to hear it by. Blocks you make (a group of
    nodes saved as one, with its own inputs, outputs and knobs) can be used in any design. Then VOICE DESIGN and the
    **USER oscillator** (per voice, the harder one) are built from them.
+   *(2026-12-11, spec 51: the first part. THE BLOCKS, a chapter of the manual read from the three microcodes' tables,
+   a page a node kind; a sound block's HEAR, its own small patch round a test sound made on the screen.)*
 5. **SPL, the Stellate Programming Language, v1** (Paul, 2026-12-11: "a little scripting language that gives total
    access to the engine, video, etc. ... It should define not just outputs but the entire application state. There'd
    be an editor in utils"). A line language over the core's commands, not over the song's data: each statement a

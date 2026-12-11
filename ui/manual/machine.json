@@ -158,6 +158,14 @@
     "help.show",
     "tutorial.start"
    ]
+  },
+  {
+   "name": "THE BLOCKS",
+   "where": "a chapter of the manual",
+   "text": "Every kind of block a design is made of, for the sound, the notes and the pictures, has a page in THE BLOCKS: what it does, its sockets in and out, and its settings. A sound block's page has HEAR: four plucked notes through a small patch round the block, made on the screen. No track is touched.",
+   "cmds": [
+    "help.hear"
+   ]
   }
  ],
  "howto": [

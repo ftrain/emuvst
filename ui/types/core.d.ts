@@ -210,6 +210,8 @@ interface S88LibApi {
   band(): any;
   // set by ui/os/app/sample.js
   preview(i: number, note: number): boolean;
+  /** a sound made on the screen, played as the preview is (THE BLOCKS' HEAR) */
+  playBuffer(chs: Float32Array[], rate: number): boolean;
   previewCtx?: BaseAudioContext;
 }
 declare var S88L: S88LibApi;
@@ -508,6 +510,10 @@ interface S88MicroApi {
   VOICE_PTS: number; VOICE_FRAMES: number;
   /** a voice design's frames: 256 points each, -1..1 (16 along SHAPE when it reads KNOB 1, else one) */
   voiceFrames(p: Partial<MicroProg>, shape: boolean, knobs?: number[]): Float32Array[];
+  /** THE BLOCKS: a sound block's own small patch round the test sound (none for NATIVE), and its sound */
+  demo(type: string): MicroGraph | null;
+  demoSound(type: string, sr: number): { L: Float32Array; R: Float32Array } | null;
+  DEMO_SECS: number;
   readsShape(g: MicroGraph | null | undefined): boolean;
 }
 declare var S88Micro: S88MicroApi;

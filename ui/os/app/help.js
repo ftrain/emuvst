@@ -22,8 +22,30 @@ const PARTS = { genre: { page: 'design', cmd: 'design.tool', args: { value: 0 },
 const DRAWN = [{ family: 'video', title: 'Video', icons: [
   { name: 'pVid', is: 'a monitor showing colour bars: the VID page' },
   { name: 'full', is: 'four corners pointing out: the picture full screen' }] }];
+// the chapters after the pages': the glossaries (THE ICONS, THE BLOCKS) and the tutorials
+/** @type {Record<string, string>} */
+const EXTRA = { icons: 'THE ICONS', blocks: 'THE BLOCKS', tutorials: 'TUTORIALS' };
+// THE BLOCKS (roadmap 4): every node kind of the three microcodes, a page each, read from their tables (so the manual
+// cannot fall behind them): the sound's (S88Micro: MUSIC EFFECT and VOICE DESIGN), the notes' (S88Note: MANGLER
+// DESIGN), the pictures' (S88Pix: VIDEO EFFECT and WIPE DESIGN)
+const FAMILIES = [
+  { key: 'sound', title: 'SOUND', api: 'S88Micro', about: 'The blocks of MUSIC EFFECT DESIGN and VOICE DESIGN. A signal (S) runs at the sample rate; a control (C) once every 64 samples. A setting not cabled is the number you set; cabled, the cable sets it.' },
+  { key: 'notes', title: 'NOTES', api: 'S88Note', about: 'The blocks of MANGLER DESIGN, run once for every note going past: each reads or makes a number, and OUT says what the note becomes.' },
+  { key: 'pictures', title: 'PICTURES', api: 'S88Pix', about: 'The blocks of VIDEO EFFECT and WIPE DESIGN, run once for every pixel: each reads or makes a number, and OUT says the pixel\'s colour, or when a wipe reaches it.' },
+];
+/** @param {number} v */
+const num = v => String(Math.round(v * 1000) / 1000);
+/** @returns {HelpBlockFamily[]} */
+const blocks = () => FAMILIES.map(f => {
+  const api = /** @type {{ NODES?: Record<string, MicroNodeType> } | undefined} */ (/** @type {any} */ (window)[f.api]), nodes = api && api.NODES ? api.NODES : {};
+  /** @param {[string, string][]} l */
+  const ports = l => l.map(([n, k]) => n.toUpperCase() + (f.key === 'sound' ? ' (' + (k === 'c' ? 'C' : 'S') + ')' : '')).join(', ');
+  return { key: f.key, title: f.title, about: f.about, nodes: Object.keys(nodes).map(type => { const d = nodes[type];
+    return { type, group: d.group, about: d.about, ins: ports(d.ins), outs: ports(d.outs),
+      params: d.params.map(([n, def, lo, hi]) => n.toUpperCase() + ' ' + num(lo) + ' TO ' + num(hi) + ' (' + num(def) + ')').join(', ') }; }) };
+});
 /** @type {HelpApi} */
-const H = A.help = { CHAPTERS, ch: {}, icons: [], tuts: [], ready: null, load: () => Promise.resolve(), find: () => null, tut: () => null, step: () => null,
+const H = A.help = { CHAPTERS, EXTRA: Object.keys(EXTRA), titleOf: key => EXTRA[key] || (H.ch[key] || { title: key.toUpperCase() }).title, blocks, ch: {}, icons: [], tuts: [], ready: null, load: () => Promise.resolve(), find: () => null, tut: () => null, step: () => null,
   partIcon: key => PARTS[key] ? PARTS[key].icon : '',
   hovered: () => '' }; // (hovered: the command of the control under the pointer, the surface's to say: F1 looks it up)
 H.load = () => H.ready || (H.ready = Promise.all([
@@ -55,7 +77,7 @@ C.defs('global', [
     run: (c, a) => {
       const id = a.cmd !== undefined ? String(a.cmd) : H.hovered(), at = id ? H.find(id) : null;
       if (U.page !== 'help') U.help.from = U.page;
-      U.help.ch = a.ch && (CHAPTERS.includes(String(a.ch)) || a.ch === 'icons' || a.ch === 'tutorials') ? String(a.ch) : at ? at.ch : chapterOfPage(U.page);
+      U.help.ch = a.ch && (CHAPTERS.includes(String(a.ch)) || !!EXTRA[String(a.ch)]) ? String(a.ch) : at ? at.ch : chapterOfPage(U.page);
       U.help.cmd = at ? id : '';
       H.load(); Host.go('help');
     } },
@@ -65,15 +87,20 @@ C.defs('global', [
     when: () => !!H.step(), gen: () => ({}), run: () => { U.help.step++; } },
 ]);
 C.defs('help', [
-  { id: 'help.chapter', args: { ch: 'str' }, label: (c, a) => a.ch ? (a.ch === 'icons' ? 'THE ICONS' : a.ch === 'tutorials' ? 'TUTORIALS' : (H.ch[String(a.ch)] || { title: String(a.ch).toUpperCase() }).title) : 'A CHAPTER',
+  { id: 'help.chapter', args: { ch: 'str' }, label: (c, a) => a.ch ? H.titleOf(String(a.ch)) : 'A CHAPTER',
     noIcon: 'a chapter: its title', tip: 'Read this chapter',
-    gen: (c, r) => ({ ch: CHAPTERS.concat(['icons', 'tutorials'])[Math.floor(r() * (CHAPTERS.length + 2))] }),
+    gen: (c, r) => { const ks = CHAPTERS.concat(Object.keys(EXTRA)); return { ch: ks[Math.floor(r() * ks.length)] }; },
     run: (c, a) => { U.help.ch = String(a.ch); U.help.cmd = ''; } },
   { id: 'help.back', args: {}, label: 'BACK', icon: 'left', keys: ['esc'], tip: 'Back to the page you were on',
     gen: () => ({}), run: () => Host.go(U.help.from && U.help.from !== 'help' ? U.help.from : 'notes') },
   { id: 'help.show', args: { ch: 'str' }, label: 'SHOW ME', icon: 'right', tip: 'Go to the page this chapter is about',
     when: (c, a) => CHAPTERS.includes(String(a.ch)) && a.ch !== 'machine',
     gen: (c, r) => ({ ch: CHAPTERS[1 + Math.floor(r() * (CHAPTERS.length - 1))] }), run: (c, a) => { const p = PARTS[String(a.ch)]; Host.go(p ? p.page : String(a.ch)); if (p) C.exec(p.cmd, Object.assign({}, p.args)); } },
+  // THE BLOCKS: a sound block heard, its own small patch round the test sound (S88Micro.demo), made on the screen
+  { id: 'help.hear', args: { type: 'str' }, label: (c, a) => a.type ? 'HEAR ' + String(a.type) : 'HEAR A BLOCK', icon: 'speaker', tip: 'Hear this block: four plucked notes through a small patch round it',
+    when: (c, a) => !!(window.S88Micro && window.S88Micro.demo(String(a.type))),
+    gen: (c, r) => { const ks = window.S88Micro ? Object.keys(window.S88Micro.NODES).filter(k => k !== 'NATIVE') : []; return ks.length ? { type: ks[Math.floor(r() * ks.length)] } : null; },
+    run: (c, a) => { const MC = window.S88Micro, sr = 32000, s = MC.demoSound(String(a.type), sr); if (!s) { Host.say('Nothing to hear for ' + a.type); return; } L.playBuffer([s.L, s.R], sr); Host.say('Hearing ' + a.type); } },
   { id: 'tutorial.start', args: { key: 'str' }, label: (c, a) => ((H.tuts.find(t => t.key === a.key) || { title: '' }).title || 'A TUTORIAL'),
     icon: 'play', tip: 'Start this tutorial: it shows each step along the bottom',
     when: (c, a) => H.tuts.some(t => t.key === a.key),

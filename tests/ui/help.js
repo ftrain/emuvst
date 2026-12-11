@@ -5,7 +5,7 @@
 // tutorial, played step by step, makes its song.
 'use strict';
 module.exports = (H, assert) => {
-  const { M, K, V, U } = H, C = window.S88C, A = window.S88App;
+  const { M, K, V, U, L } = H, C = window.S88C, A = window.S88App;
   const T = {};
   const lints = what => { K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
     assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
@@ -34,11 +34,21 @@ module.exports = (H, assert) => {
     await ready();
     H.page('notes'); C.exec('help.open', { cmd: '' }); H.frames(2);
     assert.strictEqual(U.page, 'help'); assert.strictEqual(U.help.ch, 'notes', 'opened at the page it was opened from');
-    for (const ch of A.help.CHAPTERS.concat(['icons', 'tutorials'])) {
+    for (const ch of A.help.CHAPTERS.concat(A.help.EXTRA)) {
       C.exec('help.chapter', { ch }); H.frames(1); lints('HELP ' + ch);
       // scrolled to the end, too
       const sc = K.scrolls['hp.text']; sc.v = 1e6; H.frames(1); lints('HELP ' + ch + ' at its end'); sc.v = 0;
     }
+    // THE BLOCKS: every node kind of the three microcodes, a page each, its sockets and settings
+    const fams = A.help.blocks(), count = o => Object.keys(o.NODES).length;
+    assert.deepStrictEqual(fams.map(f => f.nodes.length), [count(window.S88Micro), count(window.S88Note), count(window.S88Pix)], 'every node kind');
+    const lp = fams[0].nodes.find(b => b.type === 'LOWPASS'); assert(lp && /HZ \(C\)/.test(lp.ins) && /Q 0.1 TO 40 \(0.707\)/.test(lp.params), 'its sockets and settings: ' + JSON.stringify(lp));
+    C.exec('help.chapter', { ch: 'blocks' }); H.frames(1); assert(H.texts.some(x => x.s === 'THE BLOCKS'), 'THE BLOCKS drawn');
+    // a sound block heard: its own small patch round the test sound, made on the screen; NATIVE none
+    const c0 = L.calls.length; C.exec('help.hear', { type: 'LOWPASS' });
+    assert.deepStrictEqual(L.calls.slice(c0).filter(x => x[0] === 'playBuffer'), [['playBuffer', 2, 64000, 32000]], 'two seconds of it');
+    assert.strictEqual(C.exec('help.hear', { type: 'NATIVE' }), false, 'NATIVE: nothing to hear');
+    const s = window.S88Micro.demoSound('DELAY', 32000), dry = window.S88Micro.demoSound('IN', 32000); assert(s && dry && s.L.some((v, i) => Math.abs(v - dry.L[i]) > 0.01), 'the DELAY heard as itself, not the dry sound');
     C.exec('help.back'); H.frames(1);
     assert.strictEqual(U.page, 'notes', 'BACK returns to the page');
   };

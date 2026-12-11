@@ -442,6 +442,63 @@
     if (peak > 1e-9) for (const w of out) for (let i = 0; i < N; ++i) w[i] /= peak;
     return out;
   }
+  // ---- THE BLOCKS (roadmap 4): a sound to hear each block by. A test sound (four plucked saw notes, a click on each)
+  // through a small patch round the block, rendered here by the interpreter (machine): no engine, no track touched.
+  // [id, type, params] and [from, out, to, in]; the block is 'b'. NATIVE has none (its C++ is the engine's)
+  const DEMO_SECS = 2;
+  /** @param {[string, string, Record<string, number>?][]} nodes @param {[string, string | number, string, string | number][]} wires */
+  const DG = (nodes, wires) => ({ knobs: ['K1', 'K2', 'K3', 'K4'], defaults: [50, 50, 50, 50],
+    nodes: /** @type {[string, string, Record<string, number>?][]} */ ([['in', 'IN'], ['out', 'OUT']]).concat(nodes).map(([id, type, p], i) => ({ id, type, x: 30 + 120 * i, y: 150, p: Object.assign({}, p || {}) })),
+    wires: wires.map(([from, out, to, inp]) => ({ from, out, to, in: inp })) });
+  /** the block's own patch: through it, or (a control) steering a filter the test sound goes through @param {string} type */
+  function demo(type) {
+    const d = NODES[type]; if (!d || type === 'NATIVE') return null;
+    const thru = (/** @type {Record<string, number>} */ p) => DG([['b', type, p]], [['in', 'L', 'b', 0], ['b', 0, 'out', 'L'], ['b', 0, 'out', 'R']]);
+    const steer = (/** @type {[string, string, Record<string, number>?][]} */ ctl, /** @type {[string, string | number, string, string | number][]} */ w) => DG(ctl.concat([['f', 'LOWPASS', { q: 4 }]]),
+      w.concat([['in', 'L', 'f', 'in'], ['f', 0, 'out', 'L'], ['f', 0, 'out', 'R']]));
+    switch (type) {
+      case 'IN': case 'OUT': return DG([], [['in', 'L', 'out', 'L'], ['in', 'R', 'out', 'R']]);
+      case 'LFO': return DG([['b', 'LFO', { hz: 220, depth: 0.4 }]], [['b', 0, 'out', 'L'], ['b', 0, 'out', 'R']]);
+      case 'NOISE': return DG([['b', 'NOISE'], ['g', 'GAIN', { amt: 0.25 }]], [['b', 0, 'g', 'in'], ['g', 0, 'out', 'L'], ['g', 0, 'out', 'R']]);
+      case 'ADD': return DG([['o', 'LFO', { hz: 330, depth: 0.2 }], ['b', 'ADD']], [['in', 'L', 'b', 'a'], ['o', 0, 'b', 'b'], ['b', 0, 'out', 'L'], ['b', 0, 'out', 'R']]);
+      case 'MULT': return DG([['o', 'LFO', { hz: 6, depth: 1 }], ['b', 'MULT']], [['in', 'L', 'b', 'a'], ['o', 0, 'b', 'b'], ['b', 0, 'out', 'L'], ['b', 0, 'out', 'R']]);
+      case 'MIX': return DG([['n', 'NOISE'], ['b', 'MIX', { x: 0.3 }]], [['in', 'L', 'b', 'a'], ['n', 0, 'b', 'b'], ['b', 0, 'out', 'L'], ['b', 0, 'out', 'R']]);
+      case 'DELAY': return DG([['b', 'DELAY', { secs: 0.18, max: 1 }], ['g', 'GAIN', { amt: 0.6 }], ['a', 'ADD']], [['in', 'L', 'b', 'in'], ['b', 0, 'g', 'in'], ['in', 'L', 'a', 'a'], ['g', 0, 'a', 'b'], ['a', 0, 'out', 'L'], ['a', 0, 'out', 'R']]);
+      case 'GAIN': return thru({ amt: 0.5 });
+      case 'DRIVE': return thru({ drive: 8 });
+      case 'CLIP': return thru({ level: 0.15 });
+      case 'SINE': return DG([['g', 'GAIN', { amt: 2 }], ['b', 'SINE'], ['h', 'GAIN', { amt: 0.4 }]], [['in', 'L', 'g', 'in'], ['g', 0, 'b', 'in'], ['b', 0, 'h', 'in'], ['h', 0, 'out', 'L'], ['h', 0, 'out', 'R']]);
+      case 'LOWPASS': return thru({ hz: 600, q: 4 });
+      case 'HIGHPASS': return thru({ hz: 1500, q: 2 });
+      case 'FOLLOW': case 'SMOOTH': return DG([['b', type, { ms: type === 'FOLLOW' ? 30 : 2 }], ['o', 'LFO', { hz: 220, depth: 1 }], ['m', 'MULT']],
+        type === 'FOLLOW' ? [['in', 'L', 'b', 'in'], ['b', 0, 'm', 'a'], ['o', 0, 'm', 'b'], ['m', 0, 'out', 'L'], ['m', 0, 'out', 'R']] : [['in', 'L', 'b', 'in'], ['b', 0, 'out', 'L'], ['b', 0, 'out', 'R']]);
+      case 'KNOB': return steer([['b', 'KNOB', { knob: 0, lo: 200, hi: 4000 }]], [['b', 0, 'f', 'hz']]);
+      case 'NUMBER': return steer([['b', 'NUMBER', { v: 400 }]], [['b', 0, 'f', 'hz']]);
+      case 'C+': return steer([['b', 'C+', { a: 300, b: 500 }]], [['b', 0, 'f', 'hz']]);
+      case 'Cx': return steer([['b', 'Cx', { a: 300, b: 4 }]], [['b', 0, 'f', 'hz']]);
+      case 'BEATS': return DG([['b', 'BEATS', { beats: 0.5 }], ['d', 'DELAY', { max: 1 }], ['g', 'GAIN', { amt: 0.6 }], ['a', 'ADD']],
+        [['b', 0, 'd', 'secs'], ['in', 'L', 'd', 'in'], ['d', 0, 'g', 'in'], ['in', 'L', 'a', 'a'], ['g', 0, 'a', 'b'], ['a', 0, 'out', 'L'], ['a', 0, 'out', 'R']]);
+      case 'CONTROL': return steer([['e', 'FOLLOW', { ms: 40 }], ['b', 'CONTROL'], ['x', 'Cx', { b: 6000 }]], [['in', 'L', 'e', 'in'], ['e', 0, 'b', 'in'], ['b', 0, 'x', 'a'], ['x', 0, 'f', 'hz']]);
+      default: return d.ins.length && d.ins[0][1] === 'a' && d.outs.length ? thru({}) : null;
+    }
+  }
+  /** the test sound: four plucked saw notes, A2 E3 C3 A3, half a second each, a click on each @param {number} sr */
+  function testSound(sr) {
+    const n = Math.round(DEMO_SECS * sr), x = new Float32Array(n), notes = [110, 164.81, 130.81, 220]; let seed = 7, ph = 0;
+    for (let i = 0; i < n; ++i) { const k = Math.min(3, Math.floor(i / (sr / 2))), t = i / sr - k / 2; ph = (ph + notes[k] / sr) % 1;
+      seed = (seed * 1103515245 + 12345) >>> 0; const click = t < 0.004 ? ((seed >>> 8) / 8388608 - 1) * 0.5 : 0;
+      x[i] = (0.5 * (2 * ph - 1) + click) * Math.exp(-t * 4); }
+    return x;
+  }
+  /** the block's sound: { L, R } for DEMO_SECS at sr, or null (none for it, or it does not compile) @param {string} type @param {number} sr */
+  function demoSound(type, sr) {
+    const g = demo(type); if (!g) return null;
+    const c = compile(g, 'HEAR ' + type); if (!c.ok || !c.prog) return null;
+    const x = testSound(sr), r = machine(c.prog, sr).run(x, x, [50, 50, 50, 50], 120, 0, 0);
+    let peak = 0; for (const ch of [r.L, r.R]) for (let i = 0; i < ch.length; ++i) { if (!Number.isFinite(ch[i])) ch[i] = 0; peak = Math.max(peak, Math.abs(ch[i])); }
+    if (peak > 0.9) for (const ch of [r.L, r.R]) for (let i = 0; i < ch.length; ++i) ch[i] *= 0.9 / peak;
+    return { L: Float32Array.from(r.L), R: Float32Array.from(r.R) };
+  }
   // the machine's own waves, opened as voice designs (the OSC's, as patches: a SINE here is Bhaskara's, within 0.2%)
   // [id, type, x, y, params] and [from, out, to, in]
   const V = (about, knobs, defaults, nodes, wires) => ({ about, graph: { knobs, defaults,
@@ -475,5 +532,5 @@
         ['h1', 0, 'a1', 'a'], ['h3', 0, 'a1', 'b'], ['h2', 0, 'a2', 'a'], ['h4', 0, 'a2', 'b'], ['h6', 0, 'a3', 'a'], ['h8', 0, 'a3', 'b'], ['a1', 0, 'a4', 'a'], ['a2', 0, 'a4', 'b'], ['a4', 0, 'a5', 'a'], ['a3', 0, 'a5', 'b'], ['a5', 0, 'out', 'L']]),
   };
 
-  window.S88Micro = { VERSION, CHUNK, NBUF, NK, KIN, NBQ, NLINE, LINE_SECS, MAXCODE, CAPACITY, NNAT, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, VOICES, VOICE_PTS, VOICE_FRAMES, voiceFrames, readsShape };
+  window.S88Micro = { VERSION, CHUNK, NBUF, NK, KIN, NBQ, NLINE, LINE_SECS, MAXCODE, CAPACITY, NNAT, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, VOICES, VOICE_PTS, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, readsShape };
 })();

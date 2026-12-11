@@ -6865,3 +6865,26 @@ genre, HEAR IT's four notes on the track and the song untouched, yours kept and 
 SWUNG, IN 3 and FAST, the look shown), tests/ui/design.js (FROM THE LIBRARY: something for each chair, the
 family first, a theme and the drums taken, a theme refused as drums; a theme of two bars: the second a copy, a
 note in it by command and by click, 32 columns, the band reading two bars, one bar again).
+
+## 51. THE BLOCKS (2026-12-11, roadmap 4)
+
+Every node kind of the three microcodes has its page in the manual, in a chapter of its own after THE ICONS: THE BLOCKS
+(`help.chapter { ch: 'blocks' }`; HI-RES and LO-RES HELP). The pages are read from the microcodes' own tables, so the
+manual cannot fall behind them (`A.help.blocks()`): SOUND, the DSP-88's (S88Micro.NODES: MUSIC EFFECT and VOICE
+DESIGN), NOTES, the note microcode's (S88Note.NODES: MANGLER DESIGN), and PICTURES, the pixel microcode's
+(S88Pix.NODES: VIDEO EFFECT and WIPE DESIGN). A page is the block's name and group, what it does (its `about`), its
+sockets in and out (a sound block's marked S for a signal, C for a control), and its settings, lowest to highest,
+where each starts.
+
+A sound to hear it by: a sound block's page has HEAR (`help.hear { type }`). The block's own small patch
+(`S88Micro.demo(type)`: the block alone between IN and OUT where it takes a signal; LFO at 220 Hz; NOISE turned down;
+ADD, MULT and MIX with a second source; DELAY and BEATS with the dry sound under the echo; a control block steering a
+resonant low-pass; CONTROL an envelope opening one) is compiled and run over a test sound, four plucked saw notes (A2
+E3 C3 A3, half a second each, a click on each), by the core's interpreter (`S88Micro.demoSound(type, sr)`, two seconds,
+peaks held under 0.9), and played as a sample's preview is (`L.playBuffer`). No engine, no track touched. NATIVE has
+none: its C++ is the engine's.
+
+Not yet (roadmap 4): a sound for the note and pixel blocks; blocks you make, a group of nodes saved as one with its own
+inputs, outputs and knobs, used in any design; VOICE DESIGN and the USER oscillator built from them. Tests:
+tests/ui/help.js (every node kind a page, LOWPASS's sockets and settings, the chapter drawn with the lints in both
+modes, HEAR's two seconds, NATIVE refused, the DELAY heard as itself).

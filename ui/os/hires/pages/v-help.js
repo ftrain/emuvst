@@ -15,11 +15,11 @@ H.hovered = () => { const h = K.hover; return h ? String(h.cmd || (h.cmds && h.c
 V.add({ key: 'help', name: 'HELP', icon: 'mHELP', parent: 'help', tip: 'The manual: every page, control and icon explained', draw });
 const ROW = 16, PAD = 10, LEFT = 196;
 /** a line of the laid-out chapter
- * @typedef {{ t: 'title' | 'h' | 'sub' | 'p' | 'dim' | 'gap' | 'cmd' | 'icon' | 'tut', s?: string, x?: number, id?: string, icon?: string, key?: string }} Line */
+ * @typedef {{ t: 'title' | 'h' | 'sub' | 'p' | 'dim' | 'gap' | 'cmd' | 'icon' | 'tut' | 'hear', s?: string, x?: number, id?: string, icon?: string, key?: string }} Line */
 /** @param {string} key @returns {string} the chapter's title */
-const titleOf = key => key === 'icons' ? 'THE ICONS' : key === 'tutorials' ? 'TUTORIALS' : (H.ch[key] || { title: key.toUpperCase() }).title;
+const titleOf = key => H.titleOf(key);
 /** @param {string} key @returns {string} its icon */
-const iconOf = key => key === 'machine' ? 'mHELP' : key === 'icons' ? 'pencil' : key === 'tutorials' ? 'play' : H.partIcon(key) || ((V.page(key) || { icon: 'mHELP' }).icon || 'mHELP');
+const iconOf = key => key === 'machine' ? 'mHELP' : key === 'icons' ? 'pencil' : key === 'blocks' ? 'link' : key === 'tutorials' ? 'play' : H.partIcon(key) || ((V.page(key) || { icon: 'mHELP' }).icon || 'mHELP');
 /** the icon size drawn in a row: 12, else 16; none past that
  * @param {string} name */
 const rowSize = name => { const s = G.iconSizes(name); return s.includes(12) ? 12 : s.includes(16) ? 16 : 0; };
@@ -38,6 +38,19 @@ function layout(ch, w) {
   if (ch === 'icons') {
     para('Every picture on the machine is a thing you would find in a 1988 studio: what it shows tells you what it does. Here is each one, family by family.');
     for (const f of H.icons) { gap(); L.push({ t: 'h', s: f.title.toUpperCase() }); for (const i of f.icons) { const ls = G.wrap(i.is, w - 24); ls.forEach((s, j) => L.push({ t: j ? 'p' : 'icon', s, x: 24, icon: j ? undefined : i.name })); } }
+  } else if (ch === 'blocks') {
+    para('A design is blocks and the cables between them. Here is every kind of block, for the sound, the notes and the pictures: what it does, its sockets in and out, and its settings, from the lowest to the highest (where it starts).');
+    for (const f of H.blocks()) {
+      gap(); L.push({ t: 'h', s: f.title }); para(f.about, 'dim'); gap();
+      for (const b of f.nodes) {
+        L.push({ t: 'sub', s: b.type + '  (' + b.group + ')' }); para(b.about);
+        if (b.ins) para('IN: ' + b.ins, 'dim', 12);
+        if (b.outs) para('OUT: ' + b.outs, 'dim', 12);
+        if (b.params) para('SETTINGS: ' + b.params, 'dim', 12);
+        if (f.key === 'sound' && C.when('help.hear', { type: b.type })) L.push({ t: 'hear', s: 'HEAR ' + b.type, key: b.type, x: 12 });
+        gap();
+      }
+    }
   } else if (ch === 'tutorials') {
     para('Each tutorial makes a whole first song, one step at a time. Its steps show along the bottom of the screen; a step is done when you do it, and the next one shows. You can SKIP a step or STOP at any time: the song stays as it is.');
     gap();
@@ -86,7 +99,7 @@ function draw(r) {
   const ch = U.help.ch;
   if (C.when('help.show', { ch })) K.button('hp.show', r.x + r.w - 6 - 80 - 6 - 96, r.y + 4, 96, 18, { cmd: 'help.show', args: { ch }, label: 'SHOW ME' });
   // the chapters
-  const keys = H.CHAPTERS.concat(['icons', 'tutorials']), lx = c.x + 8, ly = c.y, lh = c.h - 8;
+  const keys = H.CHAPTERS.concat(H.EXTRA), lx = c.x + 8, ly = c.y, lh = c.h - 8;
   K.list('hp.ch', lx, ly, LEFT, lh, { n: keys.length, rowH: 20, sel: keys.indexOf(ch), cmd: 'help.chapter',
     tip: i => 'Read ' + titleOf(keys[i]), click: i => C.exec('help.chapter', { ch: keys[i] }),
     draw: (i, x, y, w, h, hv, sel) => { const ic = iconOf(keys[i]); if (rowSize(ic)) G.icon(ic, x + 5, y + (h - rowSize(ic)) / 2, sel ? 'white' : 'ink', null, rowSize(ic));
@@ -98,9 +111,9 @@ function draw(r) {
   if (U.help.cmd !== shownCmd || (lit >= 0 && laid.key && shownCmd === '')) { sc.v = lit >= 0 ? Math.max(0, lit - 4) : 0; shownCmd = U.help.cmd; }
   if (!U.help.cmd) shownCmd = '';
   K.list('hp.text', tx, ly, tw, lh, { n: lines.length, rowH: ROW, plain: true, sel: lit, cmd: 'view.scroll',
-    tip: i => { const l = lines[i]; return l.t === 'cmd' ? tipOf(String(l.id)) || labelOf(String(l.id)) : l.t === 'tut' ? 'Start this tutorial' : 'The manual: scroll to read on'; },
-    click: i => { const l = lines[i]; if (l.t === 'tut') C.exec('tutorial.start', { key: String(l.key) }); },
-    cmds: ['view.scroll', 'tutorial.start'],
+    tip: i => { const l = lines[i]; return l.t === 'cmd' ? tipOf(String(l.id)) || labelOf(String(l.id)) : l.t === 'tut' ? 'Start this tutorial' : l.t === 'hear' ? C.tipOf('help.hear', { type: String(l.key) }) : 'The manual: scroll to read on'; },
+    click: i => { const l = lines[i]; if (l.t === 'tut') C.exec('tutorial.start', { key: String(l.key) }); else if (l.t === 'hear') C.exec('help.hear', { type: String(l.key) }); },
+    cmds: ['view.scroll', 'tutorial.start', 'help.hear'],
     draw: (i, x, y, w, h, hv, sel) => row(lines[i], i, x + PAD, y, w - 2 * PAD, h, sel) });
 }
 /** @param {Line} l @param {number} i @param {number} x @param {number} y @param {number} w @param {number} h @param {boolean} sel */
@@ -111,6 +124,7 @@ function row(l, i, x, y, w, h, sel) {
   if (l.t === 'sub') { K.elide('hp.s.' + i, x, cy, w, String(l.s), sel ? 'white' : 'g3', 'head'); return; }
   if (l.t === 'p' || l.t === 'dim') { const lx = x + (l.x || 0); if (l.key) G.text(x + 4, cy, l.key, 'g5', 'ui'); G.text(lx, cy, String(l.s), l.t === 'dim' ? 'g5' : ink, 'ui'); return; }
   if (l.t === 'icon') { const n = String(l.icon), s = rowSize(n); if (s) G.icon(n, x + 2, y + (h - s) / 2, 'ink', 'amber', s); G.text(x + (l.x || 0), cy, String(l.s), ink, 'ui'); return; }
+  if (l.t === 'hear') { const hx = x + (l.x || 0); G.icon('speaker', hx, y + (h - 12) / 2, ink, null, 12); K.elide('hp.hear.' + i, hx + 18, cy, w - 18 - (l.x || 0), String(l.s), sel ? 'white' : 'select', 'ui'); return; }
   if (l.t === 'tut') { G.icon('play', x + 2, y + (h - 12) / 2, ink, null, 12); K.elide('hp.tut.' + i, x + 24, cy, w - 24, String(l.s), sel ? 'white' : 'select', 'head'); return; }
   if (l.t === 'cmd') {
     const id = String(l.id), ic = cmdIcon(id), lx = x + (l.x || 0);

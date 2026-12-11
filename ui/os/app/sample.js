@@ -46,6 +46,20 @@ L.preview = (i, note) => {
     amp.gain.value = 0.8; src.connect(amp); amp.connect(ctx.destination); src.start(); voice = src; return true;
   } catch (e) { return false; }
 };
+// a sound made on the screen (THE BLOCKS' HEAR, 4): its channels at its rate, played as the preview is (it stops the one
+// before; the native machine's context has none)
+L.playBuffer = (chs, rate) => {
+  L.calls.push(['playBuffer', chs.length, chs[0] ? chs[0].length : 0, rate]);
+  try { if (voice) { voice.stop(); voice = null; } } catch (e) { voice = null; }
+  if (!chs.length || typeof AudioContext === 'undefined' && typeof webkitAudioContext === 'undefined') return false;
+  try {
+    const ctx = /** @type {AudioContext} */ ((window.S88Web && window.S88Web.context && window.S88Web.context()) || L.previewCtx || (L.previewCtx = new (window.AudioContext || window.webkitAudioContext)()));
+    if (ctx.state !== 'running' && ctx.resume) ctx.resume();
+    const buf = ctx.createBuffer(chs.length, chs[0].length, rate);
+    chs.forEach((c, k) => buf.getChannelData(k).set(c));
+    const src = ctx.createBufferSource(), amp = ctx.createGain(); src.buffer = buf; amp.gain.value = 0.8; src.connect(amp); amp.connect(ctx.destination); src.start(); voice = src; return true;
+  } catch (e) { return false; }
+};
 const audition = (/** @type {SampleGroup} */ g) => { const note = U.sample.last || 60, z = zoneFor(g, note); U.sample.audition = g.group; L.preview(z, note); };
 /** @param {SampleGroup | null | undefined} g @returns {Op[]} */
 function use(g) {

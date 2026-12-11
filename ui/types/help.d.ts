@@ -13,8 +13,15 @@ interface HelpIconFamily { family: string; title: string; icons: { name: string;
 interface HelpStep { text: string; cmd?: string; cmds?: string[]; args?: Record<string, unknown>; try?: Record<string, unknown>; page?: string }
 /** a tutorial: a first song, step by step; page: where it starts */
 interface HelpTutorial { key: string; title: string; about: string; page?: string; steps: HelpStep[] }
+/** THE BLOCKS: a microcode's node kinds, a page each (its ports and settings as text) */
+interface HelpBlockFamily { key: string; title: string; about: string; nodes: { type: string; group: string; about: string; ins: string; outs: string; params: string }[] }
 interface HelpApi {
   CHAPTERS: string[];
+  /** the chapters after the pages': icons, blocks, tutorials */
+  EXTRA: string[];
+  titleOf(key: string): string;
+  /** THE BLOCKS, read from the three microcodes' tables */
+  blocks(): HelpBlockFamily[];
   ch: Record<string, HelpChapter>;
   icons: HelpIconFamily[];
   tuts: HelpTutorial[];

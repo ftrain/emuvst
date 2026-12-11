@@ -5,8 +5,8 @@
 'use strict';
 const G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
 const H = /** @type {HelpApi} */ (window.S88App.help);
-const KEYS = () => H.CHAPTERS.concat(['icons', 'tutorials']);
-const titleOf = (/** @type {string} */ k) => k === 'icons' ? 'THE ICONS' : k === 'tutorials' ? 'TUTORIALS' : (H.ch[k] || { title: k.toUpperCase() }).title;
+const KEYS = () => H.CHAPTERS.concat(H.EXTRA);
+const titleOf = (/** @type {string} */ k) => H.titleOf(k);
 const labelOf = (/** @type {string} */ id) => { try { return C.labelOf(id, {}) || id; } catch (e) { return id; } };
 const tipOf = (/** @type {string} */ id) => { try { return C.tipOf(id, {}) || ''; } catch (e) { return ''; } };
 // an icon at a size LO-RES draws it (its two-dot drawing there), else none
@@ -21,6 +21,12 @@ function rows(ch, w) {
     para('Every picture on the machine is a thing you would find in a 1988 studio: what it shows tells you what it does.');
     for (const f of H.icons) { R.push({ head: f.title.toUpperCase() }); for (const i of f.icons) { const s = sizeOf(i.name), ls = G.wrap(i.is, w - 22, 'small');
       R.push({ h: Math.max(s + 2, ls.length * 12 + 2), draw: (/** @type {number} */ x, /** @type {number} */ y) => { if (s) G.icon(i.name, x + 2, y + 1, 'ink', 'amber', s); ls.forEach((l, j) => K.elide('lo.hp.i.' + i.name + '.' + j, x + 22, y + 7 + j * 12, w - 22, l, 'ink', 'small')); } }); } }
+  } else if (ch === 'blocks') {
+    para('Every kind of block a design is made of: what it does, its sockets and its settings (lowest to highest, where it starts).');
+    for (const f of H.blocks()) { R.push({ head: f.title }); para(f.about, 'g5');
+      for (const b of f.nodes) { R.push({ head: b.type + ' (' + b.group + ')' }); para(b.about);
+        if (b.ins) para('IN: ' + b.ins, 'g5'); if (b.outs) para('OUT: ' + b.outs, 'g5'); if (b.params) para('SETTINGS: ' + b.params, 'g5');
+        if (f.key === 'sound' && C.when('help.hear', { type: b.type })) R.push({ btn: { cmd: 'help.hear', args: { type: b.type }, label: 'HEAR ' + b.type } }); } }
   } else if (ch === 'tutorials') {
     para('Each tutorial makes a whole first song, a step at a time. They run in HI-RES: their steps are its controls.');
     R.push({ btn: { cmd: 'view.lores', args: { on: 0 }, label: 'HI-RES' } });
@@ -40,7 +46,7 @@ function rows(ch, w) {
 }
 let litFor = '';
 LO.add({ key: 'help', name: 'HELP', icon: 'mHELP', tab: 'more', hi: 'help', tip: 'The manual: what every page, control and icon is for',
-  views: [{ key: 'read', name: 'HELP', covers: ['help.chapter', 'help.show', 'help.back', 'help.open'] }],
+  views: [{ key: 'read', name: 'HELP', covers: ['help.chapter', 'help.show', 'help.back', 'help.open', 'help.hear'] }],
   draw(r, p) {
     H.load();
     const b = LO.header(r, p, { title: 'HELP' }), ch = U.help.ch || 'machine', f = K.flow(b.x, b.y, 2), show = C.when('help.show', { ch });
