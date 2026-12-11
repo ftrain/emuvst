@@ -224,7 +224,7 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const 
     }
     case Gen::CYCLE: {
       // Rings about the centre; the field stands still and the palette rotates (the chip draws it once).
-      // Its page (43.16): RINGS (how many), SHAPE (RINGS, SPIRAL, DIAMOND, SQUARE, WAVES), PALETTE, DRIFT (the centre
+      // Its page (43.16): RINGS (how many), SHAPE (RINGS, SPIRAL, DIAMOND, SQUARE, WAVES, PLASMA), PALETTE, DRIFT (the centre
       // wandering) and BANDS (the colours in hard steps). 0 its own.
       Pal base;
       if (kn(k, 2)) namedPalette(kn(k, 2), base); else smoothPalette(seed, base);
@@ -234,6 +234,9 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const 
       if (pitched) ring = ring + oct < 1 ? 1 : ring + oct;
       if (kn(k, 0)) ring = clampI(kn(k, 0), 1, 16);
       int shape = kn(k, 1), drift = kn(k, 3);
+      // PLASMA (43.35): PLASMA's own four sines from the seed, held at its first frame; the palette turning through it
+      // is the motion, as the demos made a plasma for nothing a frame
+      int q1 = 2 + int(xorshift(s) % 4), q2 = 2 + int(xorshift(s) % 4), q3 = 1 + int(xorshift(s) % 3), r1 = int(xorshift(s) & 255), r2 = int(xorshift(s) & 255), r3 = int(xorshift(s) & 255);
       int cx = W / 2 + (drift ? sin8(t * 2) * drift * 80 / (127 * 255) : 0), cy = H / 2 + (drift ? sin8(t * 3 + 64) * drift * 50 / (127 * 255) : 0);
       for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
@@ -243,6 +246,7 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const 
           else if (shape == 2) r = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
           else if (shape == 3) r = std::max(dx < 0 ? -dx : dx, dy < 0 ? -dy : dy);
           else if (shape == 4) r = y + sin8(x * 2) / 6 + sin8(x * 5 / 2 + 80) / 10;
+          else if (shape == 5) r = (sin8(x * q1 + r1) + sin8(y * q2 + r2) + sin8((x + y) * q3 + r3) + sin8(sin8(x) / 2 + y * q1) + 512) / 4;
           else r = isqrt(dx * dx + dy * dy);
           f.px[size_t(y * W + x)] = uint8_t((r * ring) & 255);
         }
@@ -707,6 +711,32 @@ uint32_t covered(const Channel &c) {
   for (int sy = 0; sy < H; ++sy) rows += frameCoord(sy, H, c.y, zoomOf(c)) >= 0;
   return cols * rows;
 }
+// The wipe (43.8): one there (the ROM's, or the channel's own program)
+bool wiped(const Channel &c) { return (c.wipe >= 0 && c.wipe < wipeCount()) || (c.wipe == WIPE_USER && c.pixWipe); }
+// Wiped all the way out (a WIPE OUT done, a CUT OUT, before a WIPE IN): nothing of it shows, so it is not drawn
+bool hidden(const Channel &c) { return wiped(c) && c.wipePos <= 0; }
+// The cells (43.35): whether the mixer reads them (a border along a wipe's edge is drawn wherever the edge is, so not then)
+constexpr int CELL = 8;
+bool byCells(const Channel &c) {
+  const bool border = c.wipeBorder > 0 && c.wipePos > 0 && c.wipePos < 256 && wiped(c);
+  return !border && c.cells.size() == size_t((W / CELL) * H);
+}
+// The screen pixels the mixer reads: those covered whose frame cell is set. One function for the drawing's rule and
+// the counting, as frameCoord is.
+uint32_t mixed(const Channel &c) {
+  if (!byCells(c)) return covered(c);
+  const int z = zoomOf(c);
+  std::array<int16_t, MAX_W> col;
+  for (int sx = 0; sx < W; ++sx) col[size_t(sx)] = int16_t(frameCoord(sx, W, c.x, z));
+  uint32_t n = 0;
+  for (int sy = 0; sy < H; ++sy) {
+    const int fy = frameCoord(sy, H, c.y, z);
+    if (fy < 0) continue;
+    const uint8_t *row = &c.cells[size_t(fy * (W / CELL))];
+    for (int sx = 0; sx < W; ++sx) n += col[size_t(sx)] >= 0 && row[col[size_t(sx)] / CELL];
+  }
+  return n;
+}
 }  // namespace
 
 Chip::Chip(int fps) : fps_(fps == 25 ? 25 : 30) {}
@@ -724,15 +754,19 @@ uint32_t Chip::frameCost() const {
   for (int i = 0; i < CHANNELS; ++i) {
     if (!audible(i)) continue;
     const Channel &c = ch[size_t(i)];
-    const bool ownWipe = c.wipe == WIPE_USER && c.pixWipe;  // (its ramp drawn once a program, as the ROM's once a wipe)
-    int perPixel = genCost(c.gen) + blendCost(c.blend) + (c.gen == Gen::USER && c.pixGen ? pixCost(*c.pixGen) : 0) + (c.pixFx ? pixCost(*c.pixFx) : 0) +
-                   (c.wipe >= 0 || ownWipe ? 1 + (c.wipeSoft > 0 || c.wipeBorder > 0 ? 1 : 0) : 0) +
+    if (hidden(c)) continue;  // wiped all the way out: not drawn, as a faded one (43.35)
+    // the wipe's cycle while it runs (done, at 256, it is the whole frame, as no wipe)
+    const bool wiping = wiped(c) && c.wipePos < 256;
+    int perPixel = genCost(c.gen) + blendCost(c.blend) + (wiping ? 1 + (c.wipeSoft > 0 || c.wipeBorder > 0 ? 1 : 0) : 0) +
                   (c.gen == Gen::WORDS && (c.look == 1 || c.look == 2) ? 2 : 0);  // AIRBRUSH and NEON blur
+    // its programs (43.20) run on every pixel it covers, whatever they draw
+    const int prog = (c.gen == Gen::USER && c.pixGen ? pixCost(*c.pixGen) : 0) + (c.pixFx ? pixCost(*c.pixFx) : 0);
     // turned (43.19): every pixel of the DVE's box is traced, whether the frame lands there or not (its zoom is the
-    // DVE's own, in the trace); flat: the pixels covered, a zoom a cycle more
+    // DVE's own, in the trace); flat: the pixels covered by its programs, the pixels of its set cells by the rest, a
+    // zoom a cycle more
     const Dve dv = dveOf(c);
-    if (dv.on) cost += dv.box() * uint32_t(perPixel + DVE_COST);
-    else cost += covered(c) * uint32_t(perPixel + (c.zoom != 256 ? 1 : 0));  // palettes load in the vertical blank: free
+    if (dv.on) cost += dv.box() * uint32_t(perPixel + prog + DVE_COST);
+    else cost += covered(c) * uint32_t(prog) + mixed(c) * uint32_t(perPixel + (c.zoom != 256 ? 1 : 0));  // palettes load in the vertical blank: free
     if (c.gen == Gen::CLIP) {  // a clip's colour cycling (43.18): its ranges turned each frame
       const Clip &k = clips[size_t(c.clip & (CLIP_SLOTS - 1))];
       if (!k.frames.empty()) cost += cycleCost(k.cycle);
@@ -772,8 +806,8 @@ bool Chip::tick() {
   if (debt_ == 0) {  // the chip is free: start (and, in the model, finish) the next frame now, at this frame's time
     for (int k = 0; k < CLIP_SLOTS; ++k)  // (MOTION and SOLID, 43.33: the scenes on the air drawn first, their cost the frame's)
       if (sceneOnAir(k)) drawScene(k, sceneTime[size_t(k)]);
-    lastCost_ = frameCost();
     render(t_, pic_);
+    lastCost_ = frameCost();  // (counted as drawn: each channel's cells, 43.35)
     ++drawn_;
     drew = true;
     debt_ = lastCost_;
@@ -792,8 +826,9 @@ void Chip::render(int t, Picture &pic) {
 
 void Chip::drawChannel(int i, int t, Picture &pic) {
   Channel &c = ch[size_t(i)];
+  if (c.gen == Gen::WORDS && c.text != c.textWas) c.textWas = c.text, c.textAt = t;  // (ENTRANCE: the frames since the words changed, in the eighth setting)
+  if (hidden(c)) return;  // wiped all the way out: neither drawn nor mixed (43.35)
   if (c.gen == Gen::WORDS) {
-    if (c.text != c.textWas) c.textWas = c.text, c.textAt = t;  // (ENTRANCE: the frames since the words changed, in the eighth setting)
     Knobs k = c.knob; k[7] = std::min(255, std::max(0, t - c.textAt));
     words(c.text, c.seed, c.speed, t, c.frame, c.note, c.font >= DISK_FIRST ? (disk ? c.font : 0) : c.font >= CART_FIRST && !cart ? 0 : c.font, c.look, &k);
   }
@@ -865,6 +900,19 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
   // (KEY-OVER keys colour 0 out; the generators drawn on black leave their black out whatever the blend)
   bool keyed = c.blend == Blend::KEY || c.gen == Gen::STARS || c.gen == Gen::CUBE || c.gen == Gen::WORDS ||
                c.gen == Gen::SWOOP || c.gen == Gen::GLOBE || c.gen == Gen::LASER;
+  // its cells (43.35), as the frame was drawn: a cell is set where one of its 8 pixels changes the picture. A pixel
+  // that does not: colour 0 keyed out, or black added, screened or differenced (the picture under it as it was)
+  {
+    const bool blackClear = c.blend == Blend::ADD || c.blend == Blend::SCREEN || c.blend == Blend::DIFFERENCE;
+    std::array<uint8_t, 256> shows;
+    for (int k = 0; k < 256; ++k) shows[size_t(k)] = !((keyed && k == 0) || (blackClear && lut[size_t(k)] == 0));
+    const int cw = W / CELL;
+    c.cells.assign(size_t(cw * H), 0);
+    for (int y = 0; y < H; ++y)
+      for (int x = 0; x < W; ++x)
+        if (shows[c.frame.px[size_t(y * W + x)]]) c.cells[size_t(y * cw + x / CELL)] = 1;
+  }
+  const bool cells = byCells(c);
   // the wipe: its ramp (drawn once a pattern), the edge's position scaled so 256 is all of it even with a soft edge
   const uint8_t *ramp = nullptr;
   int soft = c.wipeSoft < 0 ? 0 : c.wipeSoft > 64 ? 64 : c.wipeSoft, border = c.wipeBorder < 0 ? 0 : c.wipeBorder > 32 ? 32 : c.wipeBorder;
@@ -922,9 +970,10 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
   for (int sy = 0; sy < H; ++sy) {
     int fy = frameCoord(sy, H, c.y, zoomOf(c));
     if (fy < 0) continue;
+    const uint8_t *row = cells ? &c.cells[size_t(fy * (W / CELL))] : nullptr;
     for (int sx = 0; sx < W; ++sx) {
       int fx = col[size_t(sx)];
-      if (fx >= 0) put(sx, sy, fx, fy);
+      if (fx >= 0 && (!row || row[fx / CELL])) put(sx, sy, fx, fy);  // (a cell not set: every pixel of it leaves the picture as it is)
     }
   }
 }

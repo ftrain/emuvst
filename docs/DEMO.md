@@ -73,7 +73,4 @@ start-up screen, or let it run and click once to start.
 
 ## What to avoid
 
-- **CHIP LOAD on the new video songs.** NEW RIVER, KARAOKE AT THE MALL and CHANNEL 88 SIGN-OFF run their video channels
-  over the budget: the CHIP LOAD reads 190 to 210% and goes red, and VID drops to 15 frames a second (10 on LO-RES).
-  The sound holds. Do not open the chip's load page on these songs.
 - **Preset names.** Two presets in the PAD and POLY lists carry names that are due to be renamed. Pick VECTOR PAD.

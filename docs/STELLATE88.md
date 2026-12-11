@@ -4898,9 +4898,9 @@ yet. The audio engine is untouched (`s88golden` the same).
 Every number in the chip is an integer, so a frame is the same on every machine and its checksum is a golden (as the
 audio's renders are).
 
-**The budget.** Each frame is counted in cycles before it is drawn: what each channel's source, treatment, zoom and
-blend cost a pixel, times the pixels it covers, plus the master. A channel that is muted, not soloed, or at opacity 0
-costs nothing (an envelope's release gives its cycles back). The meter shows the frame's cost against the budget. Over
+**The budget.** Each frame is counted in cycles: what each channel's source, treatment, zoom and blend cost a pixel,
+times the pixels it mixes (those it covers whose cell is set, 43.35), plus the master. A channel that is muted, not soloed, at opacity 0 or
+wiped all the way out costs nothing (an envelope's release gives its cycles back). The meter shows the frame's cost against the budget. Over
 budget the chip **drops the frame rate, not the frame**: a frame costing more than one frame's cycles takes as many
 frame periods as it needs, and the screen holds the last frame until it is done, so the rate falls to 30/2, 30/3 ...
 and every frame shown is whole. The picture keeps the song's time: a frame is drawn at the time it starts, so a slow
@@ -5449,7 +5449,7 @@ bouncing-ball sing-along), Out of This World (the Devil's bread), To New Horizon
 
 **Every source a page.** CYCLE, WORDS, CLIP and the line art have their settings now (43.15 gave the first six theirs),
 each 0 its own so every song draws as it did:
-- CYCLE: RINGS, SHAPE (RINGS, SPIRAL, DIAMOND, SQUARE, WAVES), PALETTE, DRIFT (the centre wandering), BANDS (the
+- CYCLE: RINGS, SHAPE (RINGS, SPIRAL, DIAMOND, SQUARE, WAVES; PLASMA from 43.35), PALETTE, DRIFT (the centre wandering), BANDS (the
   colours in hard steps).
 - WORDS: MOTION (BOB, STILL, ROLL UP, CRAWL LEFT, ZOOM, SHAKE), SIZE, TYPE (the letters typed in, then a rest and
   again), COLOUR, PLACE (MIDDLE, TOP, BOTTOM, measured from the letters drawn).
@@ -6398,7 +6398,7 @@ D dorian at 104, 56 bars, the machine's eight tracks. What it shows, and where:
 | CHORDS | two sequences: the verses' (I, IV, I, VII) and the choruses' (I, III, VII, IV), a scene choosing its own |
 | SONG | fifteen sections from thirteen scenes (the second chorus is the first's scenes again), a 3-bar section and a 1-bar CLIMB |
 | MIX | three sends (hall, dotted echo, ensemble), pans, width; GLUE and TAPE on the master, -16 LUFS without the limiter working |
-| VID | a plasma; stars the ARP's notes play through an envelope; a flare the drums fire; the title in WORDS, wiped in and out by five cues; KARAOKE from the SINGER with pitch bars; PULSE and SMEAR |
+| VID | a plasma (CYCLE's PLASMA: drawn once, its colours turning, 43.35); stars the ARP's notes play through an envelope; a flare the drums fire; the title in WORDS, wiped in and out by five cues; KARAOKE from the SINGER with pitch bars; PULSE |
 
 An AUDIO track is the one kind it has none of: a take is recorded, not written.
 
@@ -6530,6 +6530,55 @@ gap to see into the pot through.
 Tests: `tests/motion.test.mjs` (meshes, depth, shading, the camera keyed, the camera lifted looks down at a cube's
 lit top), the random scenes of 43.33 (solids of every kind and shading among them), and `tests/ui/motion.js`
 (SOLID by commands, camera keys, LO-RES at every width).
+
+### 43.35 CHIP LOAD: what the chip draws, counted as it draws it (2026-12-11, as built)
+
+Paul: "Why is CHIP LOAD so high? Does the chip need more juice or smarter math?" NEW RIVER read 195% (15 frames a
+second), KARAOKE AT THE MALL 207% (10 on LO-RES), CHANNEL 88 SIGN-OFF 188%. The budget (43.1) is the design, and its
+numbers agree with each other: 15.36 MHz, 8 cycles a pixel, two PLASMAs added exactly a frame. What was wrong was the
+counting, and the mixer it counted: every channel on the air was charged for every pixel of the screen, whatever it
+drew there and whether it showed at all.
+
+- **Wiped out is off.** A channel whose wipe is at 0 (a WIPE OUT done, a CUT OUT, before its first WIPE IN) shows
+  nothing, yet cost its source, its blend and the wipe on every pixel: NEW RIVER's title, wiped out for most of the
+  song, cost half a frame. Such a channel is now neither drawn nor counted, as a faded one. A wipe at 256 (done) is no
+  wipe: its cycle a pixel is charged only while it runs.
+- **The cell map.** A source's write port keeps a bit for each 8 pixels of a row of its frame, set where one of the 8
+  changes the picture; not where every one is colour 0 keyed out (KEY-OVER, and the sources drawn on black: STARS,
+  CUBE, WORDS, SWOOP, GLOBE, LASER) or black added, screened or differenced (which leave the picture as it was). The
+  map is 40 bits a line, read in the horizontal blank; the mixer reads only the set cells, and the channel's source,
+  blend, wipe and blur are charged on those pixels alone. Stars, a globe of lines, a laser fan, a title cost what they
+  draw: STARS went from a quarter of a frame to 1%, a title from half to 5 to 14%. A source that fills the screen (a
+  PLASMA, a GRID's sky and floor, a FLARE's glow) costs what it did. A pixel microcode source or effect (43.20) runs on
+  every pixel it covers and is charged so; a turned channel (43.19) still pays its DVE's whole box. While a wipe's
+  BORDER runs, every cell is read (the border is drawn wherever the edge is).
+- **Counted as drawn.** The frame is now counted once it is drawn (the cells are the frame's), so the meter is that
+  frame's. `vse_next_cost` counts the channels as they are now with the cells as last drawn.
+- **CYCLE's PLASMA.** CYCLE has a sixth SHAPE, PLASMA: PLASMA's own four sines from the seed, drawn once, the palette
+  turning through it, as the demos made a plasma: 1 cycle a pixel (its blend) where PLASMA is 4.
+
+The picture is unchanged, pixel for pixel: every frame either way is the same (the tests' runs, drawn at every period,
+agree). What moves is the frame rate where the old count held a frame too long: the second pass's golden is now
+`0x47b39220` and the broadcast look's `0x4c79d0bd` (more of their frames drawn); the other goldens hold.
+
+Two songs were also asking for more than a frame, honestly. NEW RIVER had two sources that fill the screen every frame,
+a PLASMA and a FLARE (8 cycles a pixel, the whole budget), under SMEAR and the karaoke: its plasma is now CYCLE's, and
+SMEAR (TRAILS) is off (the plasma under the stars hid it). KARAOKE AT THE MALL's lasers wiped out while the title wiped in, at
+bar 36: they cut now.
+
+| song | before: mean, peak, frames a second | after |
+|---|---|---|
+| NEW RIVER | 191%, 195%, 15 | 67%, 90%, 30 |
+| KARAOKE AT THE MALL | 215%, 220%, 10.7 | 63%, 84%, 30 |
+| CHANNEL 88 SIGN-OFF | 208%, 213%, 10.3 | 44%, 90%, 30 |
+
+(The songs played through the screen's driver at 30 frames a second, the meter read every period.) What a channel
+costs is no longer a fixed price a pixel times the screen: a title costs more the bigger it is, a starfield more the
+more stars. The meter shows it.
+
+Tests: `tests/vse88.cpp` (the goldens; a wipe at 0 costs nothing, a wipe done nothing more; STARS cost their
+cells, under a quarter of the screen's price), `tests/vse88.test.mjs` (the goldens; a scene's cost is the frame's less the
+same frame's without it).
 
 ## 45. The EXPANDED card, all of it: the disk, the slots, the MEMORY page (2026-12-08, roadmap 14.6)
 
