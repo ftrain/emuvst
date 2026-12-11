@@ -456,18 +456,20 @@ A.rackOf = (g, tool = toolNow()) => {
     const from = jack(a, 'out', oi), to = jack(b, 'in', ii); from.wired = to.wired = true;
     cables.push({ from, to, a: ma.name, b: mb.name, kind: from.kind });
   }
+  const o = modules.findIndex(m => m.name === 'OUT' && m.nodes.some(id => (by.get(id) || { type: '' }).type === 'OUT')); if (o >= 0) modules.push(modules.splice(o, 1)[0]); // (OUT at the end of the rails)
   return { modules, cables };
 };
 /** the rack read aloud, a line a cable: "VCO 1 SAW INTO MIXER IN 1" @type {(g: MicroGraph | null | undefined, tool?: string) => string[]} */
 A.rackSay = (g, tool) => A.rackOf(g, tool).cables.map(c => c.a + ' ' + c.from.name + ' INTO ' + c.b + ' ' + c.to.name);
 /** the patch written back as an SPL script (a hand re-patch kept: RUN makes it again, from nothing): each node with its
- * module, jacks and knobs, its settings where they are not the node's own, then the cables, each said in a comment
+ * module, jacks and knobs, its settings, then the cables, each said in a comment
  * @type {(p: MicroProg | null | undefined) => string} */
 A.rackScript = p => {
   const g = p && p.graph; if (!p || !g) return '';
-  const tool = toolOfProg(p), NTs = kitOf(tool).NODES, q = (/** @type {unknown} */ x) => JSON.stringify(String(x)), num = (/** @type {number} */ v) => String(+(+v).toPrecision(8));
+  const tool = toolOfProg(p), NTs = kitOf(tool).NODES, q = (/** @type {unknown} */ x) => JSON.stringify(String(x)), num = (/** @type {number} */ v) => String(+v);
   const face = (/** @type {Record<string, string> | undefined} */ m) => m ? q(Object.keys(m).map(k => k + '=' + m[k]).join(',')) : '';
-  const out = ['spl 2', '# ' + p.name + ': a ' + (tool === 'VOICE' ? 'rack (a voice design)' : tool.toLowerCase() + ' design') + ', written back as the script that makes it.', 'design.tool value=' + TOOL_AT[tool], 'design.new'];
+  const rem = (/** @type {string} */ t) => ['#', t].join(' '); // (an SPL comment: the script's, not the screen's copy)
+  const out = ['spl 2', rem(p.name + ': a ' + (tool === 'VOICE' ? 'rack (a voice design)' : tool.toLowerCase() + ' design') + ', written back as the script that makes it.'), 'design.tool value=' + TOOL_AT[tool], 'design.new'];
   if (tool === 'VOICE') out.push('design.removeNode id="s"');
   if (tool === 'MUSIC EFFECT') out.push('design.unwire to="out" in=0', 'design.unwire to="out" in=1');
   out.push('design.rename value=' + q(p.name));
@@ -476,14 +478,14 @@ A.rackScript = p => {
   let mod = '';
   for (const n of g.nodes) {
     const T = NTs[n.type]; if (!T) continue;
-    if ((n.mod || '') !== mod) { mod = n.mod || ''; if (mod) out.push('', '# ---- ' + mod); }
+    if ((n.mod || '') !== mod) { mod = n.mod || ''; if (mod) out.push('', rem('---- ' + mod)); }
     if (n.type === 'IN' || n.type === 'OUT') out.push('design.move id=' + q(n.id) + ' x=' + (n.x || 0) + ' y=' + (n.y || 0));
-    else if (n.type === 'BLOCK') { out.push('# (the block ' + (n.block ? n.block.name : '') + ': one of your own, added from ADD A NODE)'); continue; }
+    else if (n.type === 'BLOCK') { out.push(rem('(the block ' + (n.block ? n.block.name : '') + ': one of your own, added from ADD A NODE)')); continue; }
     else out.push('design.add type=' + q(n.type) + ' id=' + q(n.id) + ' x=' + (n.x || 0) + ' y=' + (n.y || 0) + (n.mod ? ' mod=' + q(n.mod) : '') + (n.jin ? ' ins=' + face(n.jin) : '') + (n.jout ? ' outs=' + face(n.jout) : '') + (n.knobs ? ' knobs=' + face(n.knobs) : ''));
     if (n.type === 'EXPR' && n.f) out.push('design.formula id=' + q(n.id) + ' value=' + q(n.f));
-    for (const d of T.params || []) if (n.p && n.p[d[0]] != null && +n.p[d[0]] !== +d[1]) out.push('design.param id=' + q(n.id) + ' name=' + q(d[0]) + ' value=' + num(n.p[d[0]]));
+    for (const d of T.params || []) if (n.p && n.p[d[0]] != null) out.push('design.param id=' + q(n.id) + ' name=' + q(d[0]) + ' value=' + num(n.p[d[0]]));
   }
-  out.push('', '# ---- the cables');
+  out.push('', rem('---- the cables'));
   const R = A.rackOf(g, tool), said = new Map(R.cables.map(c => [c.to.node + ':' + c.to.port, c.a + ' ' + c.from.name + ' INTO ' + c.b + ' ' + c.to.name]));
   const by = new Map(g.nodes.map(n => [n.id, n])), lines = /** @type {[boolean, string][]} */ ([]);
   for (const w of g.wires) {
@@ -491,7 +493,7 @@ A.rackScript = p => {
     const oi = typeof w.out === 'number' ? w.out : NTs[a.type].outs.findIndex(x => x[0] === w.out), ii = typeof w.in === 'number' ? w.in : NTs[b.type].ins.findIndex(x => x[0] === w.in);
     if (oi < 0 || ii < 0) continue;
     const s = said.get(b.id + ':' + ii);
-    lines.push([!!s, 'design.wire from=' + q(a.id) + ' out=' + oi + ' to=' + q(b.id) + ' in=' + ii + (s ? '   # ' + s : '')]);
+    lines.push([!!s, 'design.wire from=' + q(a.id) + ' out=' + oi + ' to=' + q(b.id) + ' in=' + ii + (s ? '   ' + rem(s) : '')]);
   }
   // (behind the faceplates first, then the cables you see)
   return out.concat(lines.filter(l => !l[0]).map(l => l[1]), lines.filter(l => l[0]).map(l => l[1])).join('\n') + '\n';

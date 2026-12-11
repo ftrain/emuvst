@@ -48,7 +48,7 @@ Doc.dispatch = (ops, o = {}) => {
   if (o.history !== false) {
     const top = history[history.length - 1];
     if (o.merge && top && top.merge === o.merge) { top.ops = top.ops.concat(O.clone(ops)); top.inv = O.clone(inv).concat(top.inv); }
-    else { history.push({ label: o.label || 'EDIT', ops: O.clone(ops), inv: O.clone(inv), merge: o.merge || null }); if (history.length > LIMIT) history.shift(); }
+    else { history.push({ label: o.label || 'EDIT', ops: O.clone(ops), inv: O.clone(inv), merge: o.merge || null }); trim(); }
     future.length = 0;
   }
   if (Doc.log) Doc.log.push({ label: o.label, ops, source: o.source || 'user' });
@@ -64,15 +64,18 @@ function refuse(o, op, errs) {
 }
 // (SPL, 53) the undo steps made since history had `from`, made one (a script's RUN: one step, whatever it ran)
 Doc.collapse = (from, label) => {
-  if (history.length - from < 2) { if (history.length > from) history[history.length - 1].label = label; return; }
+  if (history.length - from < 2) { if (history.length > from) history[history.length - 1].label = label; trim(); return; }
   const es = history.splice(from), ops = es.flatMap(e => e.ops), inv = es.slice().reverse().flatMap(e => e.inv);
-  history.push({ label, ops, inv, merge: null });
+  history.push({ label, ops, inv, merge: null }); trim();
 };
 // a run of commands (a script, a console line): the song looked at for changes made in place once before and once
 // after, not before each command (that look walks the whole song: 89% of a script's time). Nested runs count.
 let quiet = 0;
 Doc.begin = () => { if (!quiet++) Doc.sync(); };
-Doc.end = () => { if (quiet > 0 && !--quiet) Doc.sync(); };
+Doc.end = () => { if (quiet === 1) Doc.sync(); if (quiet > 0) --quiet; };
+// the oldest steps let go past the limit, but never inside a run: a script of 180 commands in a session with a full
+// history is still one undo step (Doc.collapse counts from where the run began, and lets go after)
+function trim() { if (!quiet) while (history.length > LIMIT) history.shift(); }
 // the end of a gesture: the next dispatch with the same merge key starts a new undo step
 Doc.seal = () => { const top = history[history.length - 1]; if (top) top.merge = null; };
 
@@ -86,7 +89,7 @@ Doc.sync = (label) => {
   /** @type {string[]} */ const errs = S.validate(M.song);
   if (errs.length) Doc.errors.push('an edit in place left the song invalid: ' + errs.slice(0, 3).join('; '));
   shadow = O.clone(M.song);
-  history.push({ label: label || 'EDIT', ops, inv, inPlace: true }); if (history.length > LIMIT) history.shift();
+  history.push({ label: label || 'EDIT', ops, inv, inPlace: true }); trim();
   future.length = 0;
   if (Doc.log) Doc.log.push({ label: label || 'EDIT', ops, source: 'inplace' });
   changed('inplace');
