@@ -15,8 +15,9 @@ const MA = A.motion = /** @type {MotionApp} */ ({});
 MA.core = MO; MA.solid = SO;
 // ======================================================================= the screen's state (not the song's)
 // scene: the scene shown (0..3); sel: its shape picked; at: the timeline's cursor, in sixteenths; tool: what a drag
-// on the stage does (MOVE the shape: a key; PATH: its path drawn; DRAW: a polygon's corners, a lathe's profile)
-const SHAPE = { scene: 0, sel: 0, at: 0, tool: 'MOVE' };
+// on the stage does (MOVE the shape: a key; PATH: its path drawn; DRAW: a polygon's corners, a lathe's profile);
+// tab: what the panel's foot shows, the SCENE or the SHAPE
+const SHAPE = { scene: 0, sel: 0, at: 0, tool: 'MOVE', tab: 'SCENE' };
 St.SHAPE.motion = SHAPE;
 if (!U.motion) U.motion = Object.assign({}, SHAPE);
 MA.ui = () => U.motion || (U.motion = Object.assign({}, SHAPE));
@@ -90,16 +91,16 @@ MA.onAir = (s, sc) => [0, 1, 2, 3].filter(i => { const c = vid.chan(s, i); retur
 const FLAT = MO.KINDS, SOLID = MO.SOLIDS;
 MA.PROPS = [
   { key: 'col', label: 'COLOUR', tip: 'The shape\'s colour. A solid is shaded along its row of the palette', min: 0, max: 255 },
-  { key: 'fill', label: 'FILLED', tip: 'Filled, or its outline alone', min: 0, max: 1, list: ['OUTLINE', 'FILLED'], kinds: ['BOX', 'OVAL', 'POLY'] },
+  { key: 'fill', label: 'FILLED', short: 'FILL', tip: 'Filled, or its outline alone', min: 0, max: 1, list: ['OUTLINE', 'FILLED'], kinds: ['BOX', 'OVAL', 'POLY'] },
   { key: 'w', label: 'WIDTH', tip: 'How wide it is, in pixels. A solid\'s size', min: 1, max: 640, kinds: ['LINE', 'BOX', 'OVAL', 'POLY'].concat(SOLID) },
   { key: 'h', label: 'HEIGHT', tip: 'How tall it is, in pixels. A line\'s thickness, a letter\'s height', min: 1, max: 400, kinds: ['LINE', 'BOX', 'OVAL', 'POLY', 'TEXT'] },
   { key: 'n', label: 'SIDES', tip: 'A polygon\'s sides. A solid\'s steps round: fewer is cheaper', min: 3, max: 24, kinds: ['POLY', 'BALL', 'TUBE', 'CONE', 'RING', 'LATHE', 'TEAPOT'] },
   { key: 'clip', label: 'PICTURE', tip: 'The slot of the clip memory whose picture is the sprite', min: 0, max: 7, list: [0, 1, 2, 3, 4, 5, 6, 7].map(k => 'SLOT ' + (k + 1)), kinds: ['SPRITE'] },
-  { key: 'shade', label: 'SHADING', tip: 'A shade a face, a shade run across each face, or its edges', min: 0, max: 2, list: MO.SHADES, kinds: SOLID, str: true },
+  { key: 'shade', label: 'SHADING', short: 'SHADE', tip: 'A shade a face, a shade run across each face, or its edges', min: 0, max: 2, list: MO.SHADES, kinds: SOLID, str: true },
   { key: 'dither', label: 'DITHER', tip: 'Two steps of the colour mixed in a pattern, for the shades between', min: 0, max: 1, list: ['OFF', 'ON'], kinds: SOLID },
-  { key: 'follow', label: 'TURN TO FOLLOW', tip: 'The shape turns to head the way its path goes', min: 0, max: 1, list: ['OFF', 'ON'] },
+  { key: 'follow', label: 'TURN TO FOLLOW', short: 'FOLLOW', tip: 'The shape turns to head the way its path goes', min: 0, max: 1, list: ['OFF', 'ON'] },
   { key: 'vel', label: 'VELOCITY', tip: 'How far a note\'s velocity scales each move. 0: not at all', min: 0, max: 100 },
-  { key: 'pitch', label: 'PITCH PICKS', tip: 'The newest note\'s pitch picks its place: across, up, or along the path', min: 0, max: 3, list: MO.PITCHES, str: true },
+  { key: 'pitch', label: 'PITCH PICKS', short: 'PITCH', tip: 'The newest note\'s pitch picks its place: across, up, or along the path', min: 0, max: 3, list: MO.PITCHES, str: true },
 ];
 MA.propsOf = sh => sh ? MA.PROPS.filter(p => !p.kinds || p.kinds.includes(sh.kind)) : [];
 const prop = (/** @type {unknown} */ key) => MA.PROPS.find(p => p.key === key) || null;
@@ -241,6 +242,9 @@ C.defs('vid', [
     run: (c, a) => editShape(c.s, sh => { const l = MA.thin(a.pts, sh.kind === 'LATHE' ? 16 : MO.MAX_PTS); sh.pts = l.length >= (sh.kind === 'LATHE' ? 2 : 3) ? l : []; }) },
   { id: 'motion.tool', args: { key: 'str' }, label: (c, a) => { const t = MA.TOOLS.find(q => q[0] === a.key); return t ? t[1] : 'A TOOL'; }, noIcon: 'its name', tip: (c, a) => { const t = MA.TOOLS.find(q => q[0] === a.key); return t ? t[2] : 'What a drag on the stage does'; },
     on: (c, a) => MA.ui().tool === a.key, when: (c, a) => MA.TOOLS.some(q => q[0] === a.key), gen: (c, r) => ({ key: MA.TOOLS[rnd(r, MA.TOOLS.length)][0] }), run: (c, a) => { MA.ui().tool = String(a.key); } },
+  { id: 'motion.tab', args: { key: 'str' }, label: (c, a) => a.key === 'SHAPE' ? 'THE SHAPE' : 'THE SCENE', noIcon: 'its name', tip: (c, a) => a.key === 'SHAPE' ? 'The picked shape\'s settings, and its pose at the cursor' : 'The scene: its length, where it plays, camera, lights, cost',
+    on: (c, a) => (MA.ui().tab === 'SHAPE' && picked(c || C.ctx()) ? 'SHAPE' : 'SCENE') === a.key, when: (c, a) => a.key === 'SCENE' || (a.key === 'SHAPE' && picked(c)), whyNot: NO_SHAPE, gen: (c, r) => ({ key: picked(c) && r() < 0.5 ? 'SHAPE' : 'SCENE' }),
+    run: (c, a) => { MA.ui().tab = a.key === 'SHAPE' ? 'SHAPE' : 'SCENE'; } },
   // ---- SOLID's own: the camera, the lights, a spin
   { id: 'solid.cam', needs: needScene, args: { key: 'str', value: 'int' }, label: (c, a) => (CAM[String(a.key)] || ['CAMERA'])[0], noIcon: 'a number', tip: (c, a) => (CAM[String(a.key)] || [0, 'The camera that sees the solids'])[1], when: (c, a) => has(c) && !!CAM[String(a.key)], whyNot: NO_SCENE,
     get: (c, a) => { const sc = MA.scene(c.s); return sc && sc.cam ? /** @type {any} */ (sc.cam)[String(a.key)] | 0 : 0; },

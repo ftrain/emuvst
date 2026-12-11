@@ -1,0 +1,73 @@
+// STELLATE 88: LO-RES MOTION and SOLID (docs/STELLATE88.md 43.21, 43.22; HI-RES's, os/hires/pages/v-motion.js). Two
+// views of VID for a finger: the stage (HI-RES's own: a drag does what the tool says) across the top held upright, on
+// the left on its side; beside or under it the rows: the scene, the shapes to add (MOTION's flat ones, SOLID's
+// solids), the shape picked, the tools, the timeline's cursor and keys, the shape's settings and its pose at the
+// cursor, then the scene (its length, where it plays; on SOLID the camera and the lights) and what it costs the chip.
+// lo-vid.js adds the views (LO.motionView) and their commands (LO.MOTION_COVERS, LO.SOLID_COVERS).
+(function () {
+'use strict';
+const M = window.S88, K = window.S88K, V = window.S88V, C = window.S88C, LO = V.lo;
+const A = window.S88App, MA = A.motion, MO = window.S88Motion;
+LO.EXCLUDE['motion.tab'] = "HI-RES's panel shows THE SCENE or THE SHAPE: LO-RES lists both, one under the other";
+// ---- rows
+const blank = { label: '' };
+// (LO-RES draws an icon only from its own two-dot drawing, 24 px)
+const two = (/** @type {string} */ ic) => (window.S88G.iconSizes(ic).includes(24) ? ic : null);
+const btn = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label, /** @type {any} */ o = null) => ({ btn: Object.assign({ cmd, args, label, icon: null }, o || {}) });
+const bar = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label, /** @type {number} */ min, /** @type {number} */ max) => ({ h: LO.ROW, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => {
+  const b = C.bind(cmd, args), set = (/** @type {number} */ v) => { if (v !== b.get()) C.exec(cmd, Object.assign({}, args, { value: v }), { merge: K.drag ? 'drag:' + K.drag.t0 : null }); };
+  return LO.bar('lo.mo.' + cmd.replace('.', '-') + Object.values(args).map(v => '.' + v).join(''), x, y, w, h, Object.assign(b, { min, max, set }), label, 'amber'); } });
+const pick = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label) => ({ pick: cmd, args, label });
+const rowsOf = (/** @type {any[]} */ cells, /** @type {number} */ per) => { const out = []; for (let k = 0; k < cells.length; k += per) out.push({ row: cells.slice(k, k + per).concat(Array(per - Math.min(per, cells.length - k)).fill(blank)) }); return out; };
+const perRow = (/** @type {number} */ w, /** @type {number} */ min) => Math.max(2, Math.floor((w - K.SB() - LO.GAP + 2) / (min + 2)));
+/** a setting or a number of the pose: a choice as a list, a number as a bar */
+const control = (/** @type {string} */ cmd, /** @type {any} */ q) => q.list ? pick(cmd, { key: q.key }, q.label) : bar(cmd, { key: q.key }, q.label, q.min, q.max);
+function rows(/** @type {boolean} */ solid, /** @type {number} */ w) {
+  const s = M.song, sc = MA.scene(s), sh = MA.shape(s), out = /** @type {any[]} */ ([pick('motion.scene', {}, 'SCENE')]);
+  if (!sc) return out.concat([btn('motion.new', {}, 'NEW SCENE'), { text: solid ? 'SOLIDS ON A STAGE, TURNED BY KEYS' : 'SHAPES ON A STAGE, MOVED BY KEYS', col: 'g5' }]);
+  const kinds = solid ? MO.SOLIDS : MO.KINDS, add = solid ? 'solid.add' : 'motion.add';
+  out.push({ head: solid ? 'ADD A SOLID' : 'ADD A SHAPE' }, ...rowsOf(kinds.map((/** @type {string} */ kind) => btn(add, { kind }, kind)), Math.min(4, perRow(w, 60))));
+  if (sc.shapes.length) out.push({ head: 'THE SHAPE' }, pick('motion.pick', {}, 'SHAPE'), { row: [btn('motion.del', {}, 'REMOVE'), btn('motion.raise', { d: -1 }, 'BEHIND'), btn('motion.raise', { d: 1 }, 'IN FRONT')] });
+  out.push({ head: 'A DRAG ON THE STAGE' }, { row: MA.TOOLS.map((/** @type {string[]} */ t) => btn('motion.tool', { key: t[0] }, t[1])) });
+  out.push({ head: 'THE TIMELINE: ' + MA.timeText(MA.at(s)) }, bar('motion.at', {}, 'CURSOR', 0, MO.len(sc)));
+  if (sh) {
+    out.push({ row: [btn('motion.keyGo', { d: -1 }, 'KEY', { icon: two('left') }), btn('motion.keyGo', { d: 1 }, 'KEY', { icon: two('right') })] }, { row: [btn('motion.key', {}, '+ KEY'), btn('motion.keyDel', {}, '- KEY')] });
+    out.push(pick('motion.ease', {}, 'TWEEN'), btn('motion.wait', {}, 'WAIT FOR A NOTE'));
+    if (solid && MO.isSolid(sh.kind)) out.push(btn('solid.spin', {}, 'SPIN OVER THE TIMELINE'));
+    out.push({ head: MA.nameOf(sh) }, ...MA.propsOf(sh).map((/** @type {any} */ q) => control('motion.set', q)));
+    if (sh.kind === 'TEXT' || sh.kind === 'LETTER') out.push({ field: 'motion.text', args: {}, max: sh.kind === 'LETTER' ? 8 : 24, upper: true });
+    out.push({ head: 'ITS POSE AT THE CURSOR' }, ...MA.poseOf(sh).map((/** @type {any} */ q) => control('motion.pose', q)));
+  }
+  out.push({ head: 'THE SCENE' }, bar('motion.bars', {}, 'BARS', 1, MO.MAX_BARS), btn('motion.loop', {}, 'LOOP'), pick('motion.slot', {}, 'PLAYS INTO'),
+    { text: 'ON CHANNEL', col: 'g5' }, ...rowsOf([0, 1, 2, 3].map(ch => btn('motion.air', { ch }, String(ch + 1))), w < 150 ? 2 : 4), pick('motion.track', {}, 'NOTES FROM'), bar('motion.bg', {}, 'BACKGROUND', 0, 255));
+  if (solid) {
+    out.push({ head: 'CAMERA AND LIGHTS' }, ...Object.keys(MA.CAM).map(key => bar('solid.cam', { key }, MA.CAM[key][0], MA.CAM[key][2], MA.CAM[key][3])), bar('solid.amb', {}, 'ROOM LIGHT', 0, 100));
+    for (let n = 0; n < 2; ++n) for (const key of Object.keys(MA.LIGHT)) out.push(bar('solid.light', { n, key }, 'LIGHT ' + (n + 1) + ' ' + MA.LIGHT[key][0], MA.LIGHT[key][2], MA.LIGHT[key][3]));
+  }
+  const cost = MA.cost(s);
+  if (cost) out.push({ text: 'FRAME ' + Math.round(cost.cost / 1000) + 'K OF ' + Math.round(cost.budget / 1000) + 'K: ' + Math.round(cost.rate) + ' FPS', col: cost.cost > cost.budget ? 'rec' : 'g5' }, { text: 'MEMORY ' + (cost.bytes / 1024).toFixed(1) + ' KB', col: 'g5' });
+  out.push(btn('motion.remove', {}, 'REMOVE THE SCENE'));
+  return out;
+}
+// b: the room under VID's title. On its side the stage on the left; held upright, across the top
+LO.motionView = (/** @type {{x: number, y: number, w: number, h: number}} */ b, /** @type {boolean} */ solid) => {
+  const view = V.vidViews && V.vidViews.MOTION; if (!view) return;
+  const side = b.h < 260, cw = side ? Math.min(Math.round(b.h * MO.W / MO.H), b.w - 132) : b.w, ch = Math.round(cw * MO.H / MO.W);
+  view.canvas(b.x + 2, b.y + 2, cw - 4, ch - 4);
+  const r = side ? { x: b.x + cw + 2, y: b.y, w: b.w - cw - 2, h: b.h } : { x: b.x, y: b.y + ch + 2, w: b.w, h: b.h - ch - 2 };
+  LO.form(solid ? 'lo.so' : 'lo.mo', r, rows(solid, r.w), { pair: false });
+};
+// the commands each view covers, and what a finger does first for some: a scene, a shape, a solid
+LO.MOTION_COVERS = ['motion.*'];
+LO.SOLID_COVERS = ['solid.*'];
+LO.PATHS = LO.PATHS || {};
+const SCENE = /** @type {any[]} */ ([['motion.new', {}]]), SHAPED = SCENE.concat([['motion.add', { kind: 'BOX' }]]), SOLID = SCENE.concat([['solid.add', { kind: 'CUBE' }]]);
+['motion.remove', 'motion.bars', 'motion.slot', 'motion.bg', 'motion.loop', 'motion.air', 'motion.track', 'motion.add', 'motion.at', 'solid.add', 'solid.cam', 'solid.light', 'solid.amb'].forEach(id => { LO.PATHS[id] = SCENE; });
+['motion.pick', 'motion.del', 'motion.set', 'motion.key', 'motion.pose', 'motion.keyGo', 'motion.ease', 'motion.wait'].forEach(id => { LO.PATHS[id] = SHAPED; });
+LO.PATHS['motion.raise'] = SHAPED.concat([['motion.add', { kind: 'OVAL' }]]);
+LO.PATHS['motion.keyDel'] = SHAPED.concat([['motion.at', { value: 8 }], ['motion.key', {}]]);
+LO.PATHS['motion.path'] = SHAPED.concat([['motion.tool', { key: 'PATH' }]]);
+LO.PATHS['motion.points'] = SCENE.concat([['motion.add', { kind: 'POLY' }], ['motion.tool', { key: 'DRAW' }]]);
+LO.PATHS['motion.text'] = SCENE.concat([['motion.add', { kind: 'TEXT' }]]);
+LO.PATHS['solid.spin'] = SOLID;
+})();

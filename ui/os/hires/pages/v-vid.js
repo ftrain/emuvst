@@ -22,7 +22,7 @@ const page = { key: 'vid', name: 'VID', icon: 'pVid', tip: 'The VSE-88: four cha
 /** @param {Rect} r */
 function draw(r) {
   const c = V.header(r, 'VID', 'pVid'), ui = vid.ui(), s = M.song;
-  K.seg('vid.view', r.x + r.w - 566, r.y + 4, 560, 18, Object.assign(bind('vid.view', {}), { opts: vid.VIEWS, col: 'amber', ink: 'black', font: 'small' }));
+  K.seg('vid.view', r.x + r.w - 706, r.y + 4, 700, 18, Object.assign(bind('vid.view', {}), { opts: vid.VIEWS, col: 'amber', ink: 'black', font: 'small' }));
   if (!vid.ready() && vid.state !== 'NONE') vid.load();
   // BLOCKS: the box picked shows on the picture while its view is up (on the air, the channel's own)
   if (V.channel && !V.channel.on()) vid.override = ui.view === 5 ? V.channel.preview(ui.box | 0) : null;
@@ -31,13 +31,15 @@ function draw(r) {
   // ---- the picture, twice its size
   const px = c.x + 8, py = c.y + 2, pw = 640, ph = Math.round(640 * vid.H / vid.W); // (twice 320 x 200; WIDE in the same width)
   // (PAINT: the picture being painted in its place, 43.18: os/hires/pages/v-paint.js)
+  const own = V.vidViews ? V.vidViews[vid.VIEWS[ui.view]] : null; // (MOTION, SOLID, 43.21: a view with a stage of its own in the picture's place, os/hires/pages/v-motion.js)
   if (ui.view === 8 && V.paintCanvas) V.paintCanvas(px, py, pw, Math.max(ph, 400));
+  else if (own) own.canvas(px, py, pw, Math.max(ph, 400));
   else {
     G.fill(px - 2, py - 2, pw + 4, ph + 4, 'black');
     picture(px, py, pw, ph);
     K.region(px, py, pw, ph, { id: 'vid.pic', cmd: 'vid.sel', args: { ch: ui.sel }, tip: 'The picture, 320 by 200, its four channels mixed' });
   }
-  { const uy = py + (ui.view === 8 ? Math.max(ph, 400) : ph) + 6; under(px, uy, pw, c.y + c.h - uy - 4); }
+  { const uy = py + (ui.view === 8 || own ? Math.max(ph, 400) : ph) + 6; under(px, uy, pw, c.y + c.h - uy - 4); }
   // ---- the view, down the right
   const sx = px + pw + 12, sw = c.x + c.w - 6 - sx, top = c.y + 2, h = c.y + c.h - 4 - top;
   if (ui.view === 1) setup(sx, top, sw, h, s);
@@ -48,6 +50,7 @@ function draw(r) {
   else if (ui.view === 6) source(sx, top, sw, h, s);
   else if (ui.view === 7) library(sx, top, sw, h, s);
   else if (ui.view === 8 && V.paintPanel) V.paintPanel(sx, top, sw, h);
+  else if (own) own.panel(sx, top, sw, h);
   else {
     const sh = 70;
     CH.forEach(i => strip(i, sx, top + i * (sh + 4), sw, sh, s, ui.sel === i));

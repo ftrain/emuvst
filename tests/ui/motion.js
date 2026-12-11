@@ -64,5 +64,56 @@ module.exports = (H, assert) => {
     }
     C.exec('motion.remove'); assert.strictEqual(vid.liveClip(M.song, sc.slot), null);
   };
+  T['motion: the MOTION and SOLID views draw with their lints holding: no scene, a scene, shapes of every kind, both tabs; a drag on the stage is one key, one undo step; a press on the timeline moves the cursor'] = async () => {
+    H.page('vid'); C.exec('motion.scene', { value: 2 }); if (MA.scene(M.song)) C.exec('motion.remove');
+    for (const [name, view] of [['MOTION', vid.VIEWS.indexOf('MOTION')], ['SOLID', vid.VIEWS.indexOf('SOLID')]]) {
+      C.exec('vid.view', { value: view }); H.frames(2); assert(H.hit('motion.stage') && H.hit('motion.new'), name + ': the stage and NEW SCENE'); lints(name + ', no scene');
+    }
+    C.exec('vid.view', { value: vid.VIEWS.indexOf('MOTION') }); H.frames(1); { const h = H.hit('motion.new'); H.click(h.x + 5, h.y + 5); } H.frames(1); assert(MA.scene(M.song), 'NEW SCENE made one');
+    lints('MOTION, an empty scene');
+    for (const kind of MO.KINDS) { const h = H.hit('motion.add.' + kind); assert(h, '+ ' + kind); H.click(h.x + 5, h.y + 5); H.frames(1); C.exec('motion.tab', { key: 'SHAPE' }); lints('MOTION with a ' + kind + ', THE SHAPE'); C.exec('motion.tab', { key: 'SCENE' }); }
+    lints('MOTION, THE SCENE'); assert.strictEqual(MA.scene(M.song).shapes.length, MO.KINDS.length);
+    // a drag on the stage with MOVE: the picked shape's key at the cursor, one undo step
+    C.exec('motion.pick', { value: 1 }); C.exec('motion.tool', { key: 'MOVE' }); C.exec('motion.at', { value: 8 }); H.frames(1);
+    const st = H.hit('motion.stage'), at = (x, y) => [st.x + x * st.w / 320, st.y + y * st.h / 200], undo0 = window.S88Doc.history.length;
+    { const [x0, y0] = at(100, 100), [x1, y1] = at(200, 50); H.drag(x0, y0, x1, y1, 8); H.frames(1); }
+    const k = MA.scene(M.song).shapes[1].keys; assert.deepStrictEqual(k.map(q => q.t), [0, 8]); assert(Math.abs(k[1].x - 200) <= 1 && Math.abs(k[1].y - 50) <= 1, 'the key where the drag ended: ' + k[1].x + ',' + k[1].y);
+    assert.strictEqual(window.S88Doc.history.length, undo0 + 1, 'one undo step');
+    // PATH: a drag draws the path; DRAW: a polygon's corners
+    C.exec('motion.tool', { key: 'PATH' }); H.frames(1); { const [x0, y0] = at(40, 40), [x1, y1] = at(280, 160); H.drag(x0, y0, x1, y1, 8); H.frames(1); }
+    assert(MA.scene(M.song).shapes[1].path.length >= 2, 'a path drawn'); C.exec('motion.tab', { key: 'SHAPE' }); lints('MOTION, a shape with a path'); assert(H.hit('motion.pose.p'), 'ALONG PATH is there');
+    C.exec('motion.pick', { value: 3 }); C.exec('motion.tool', { key: 'DRAW' }); H.frames(1); { const [x0, y0] = at(140, 80), [x1, y1] = at(200, 130); H.drag(x0, y0, x1, y1, 6); H.frames(1); }
+    assert(MA.scene(M.song).shapes[3].pts.length >= 3, 'corners drawn'); C.exec('motion.tool', { key: 'MOVE' });
+    // the timeline
+    { const tl = H.hit('motion.timeline'); H.click(tl.x + tl.w / 2, tl.y + 3); H.frames(1); assert.strictEqual(MA.at(M.song), 16, 'the cursor at the middle of two bars'); }
+    // SOLID: the same scene, the solids to add
+    C.exec('vid.view', { value: vid.VIEWS.indexOf('SOLID') }); H.frames(1);
+    for (const kind of MO.SOLIDS) { const h = H.hit('motion.add.' + kind); assert(h, '+ ' + kind); H.click(h.x + 5, h.y + 5); H.frames(1); C.exec('motion.tab', { key: 'SHAPE' }); lints('SOLID with a ' + kind + ', THE SHAPE'); }
+    C.exec('motion.tab', { key: 'SCENE' }); lints('SOLID, THE SCENE, fourteen shapes'); assert(H.hit('motion.cost'), 'the cost is shown');
+    assert.strictEqual(MA.scene(M.song).shapes.length, 14); C.exec('motion.remove'); C.exec('motion.scene', { value: 0 }); C.exec('vid.view', { value: 0 });
+  };
+  // (LO-RES: the two views as rows, with a scene of every kind of shape, scrolled through at every size)
+  T['motion: LO-RES MOTION and SOLID, with every kind of shape, at every width and held upright: the lints hold; a tap adds a shape'] = async () => {
+    const LO = V.lo, Doc = window.S88Doc, closeAll = () => { K.menu = null; K.dialog = null; K.edit = null; K.drag = null; U.lo.sheet = null; U.lo.tip = null; U.lo.explain = 0; U.lo.numpad = null; U.lo.card = ''; U.lo.view = {}; U.lo.scr = {}; };
+    const touch = { pointerType: 'touch', pointerId: 2, isPrimary: true }, h0 = Doc.history.length;
+    closeAll(); C.exec('view.lores', { on: 1 }); H.frames(2);
+    try {
+      K.lint.clear(); V.errors.length = 0; const over = [];
+      C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'vid' }); C.exec('motion.scene', { value: 3 }); if (MA.scene(M.song)) C.exec('motion.remove');
+      for (const v of ['motion', 'solid']) { C.exec('lo.view', { page: 'vid', v }); H.frames(2); assert(H.hit('motion.stage'), v + ': the stage'); }
+      C.exec('lo.view', { page: 'vid', v: 'motion' }); C.exec('motion.new', {}); H.frames(2);
+      // a tap on a kind adds it
+      { const h = K.hits.find(q => q.cmd === 'motion.add' && q.args && q.args.kind === 'BOX'); assert(h, 'BOX is there to tap'); const [x, y] = H.center(h); H.down(x, y, touch); H.up(x, y, touch); H.frames(1); assert.strictEqual(MA.scene(M.song).shapes.length, 1, 'a tap added a box'); }
+      C.exec('motion.path', { pts: [[20, 20], [300, 180]] }); C.exec('motion.add', { kind: 'TEXT' }); C.exec('motion.add', { kind: 'SPRITE' }); C.exec('solid.add', { kind: 'LETTER' }); C.exec('solid.add', { kind: 'LATHE' });
+      const grids = LO.WIDTHS.map(w => ({ w, h: 200 })).concat(LO.HEIGHTS.filter(h => h > 200).map(h => ({ w: 320, h })));
+      for (const { w, h } of grids.concat([{ w: 0, h: 0 }])) { LO.grid = w ? { w, h, d: 2 } : null;
+        for (const [v, id] of [['motion', 'lo.mo'], ['solid', 'lo.so']]) for (let pk = 0; pk < 5; ++pk) { C.exec('lo.view', { page: 'vid', v }); C.exec('motion.pick', { value: pk }); H.frames(1);
+          for (let k = 0; k < 40; ++k) { K.overlaps.clear(); H.frames(1); K.overlapCheck().forEach(o => over.push(w + 'x' + h + ' ' + v + ': ' + o)); const st = U.lo.scr[id]; if (!st || st.y >= (st.max || 0)) break; LO.scrollBy(id, 60); }
+          U.lo.scr[id] = { y: 0, v: 0, t: 0 }; } }
+      assert.deepStrictEqual(V.errors, [], 'a page threw');
+      assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '" ' + l.need + '/' + l.have), [], 'the lints (overflow, bounds, the 26 px target)');
+      assert.deepStrictEqual([...new Set(over)], [], 'controls that overlap');
+    } finally { LO.grid = null; while (Doc.history.length > h0) V.undo(); closeAll(); C.exec('view.lores', { on: 0 }); C.exec('motion.scene', { value: 0 }); H.frames(2); }
+  };
   return T;
 };

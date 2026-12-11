@@ -270,6 +270,7 @@
     "pages/v-paint-move.js",
     "pages/v-paint-palette.js",
     "pages/v-paint-text.js",
+    "pages/v-motion.js",
     "pages/v-vid.js"
    ]
   },
@@ -311,6 +312,7 @@
     "lo-help.js",
     "lo-console.js",
     "lo-paint.js",
+    "lo-motion.js",
     "lo-vid.js",
     "lo-parity.js"
    ]
