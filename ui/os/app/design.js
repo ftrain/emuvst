@@ -120,7 +120,7 @@ C.defs('design', [
       U.design.prog = Math.max(0, i - 1); U.design.sel = '';
       return ops;
     } },
-  { id: 'design.add', args: { type: 'str', x: 'int?', y: 'int?' }, label: 'ADD A NODE', icon: 'plus', when: (c, a) => okProg(c) && !!MC.NODES[a.type] && a.type !== 'IN' && a.type !== 'OUT', tip: (c, a) => MC.NODES[a.type] ? 'Add a ' + a.type + ': ' + MC.NODES[a.type].about.toLowerCase() : 'Add a node',
+  { id: 'design.add', args: { type: 'str', x: 'int?', y: 'int?' }, label: 'ADD A NODE', icon: 'plus', when: (c, a) => okProg(c) && !!MC.NODES[a.type] && a.type !== 'IN' && a.type !== 'OUT', tip: (c, a) => MC.NODES[a.type] ? 'Add ' + (/^[AEIOU]/.test(a.type) ? 'an ' : 'a ') + a.type + ': ' + MC.NODES[a.type].about.toLowerCase().split(/: | \(|\. /)[0] : 'Add a node', // (its about to the first aside: one plain phrase)
     gen: (c, r) => ({ type: nodeTypes[rnd(r, nodeTypes.length)], x: 20 + rnd(r, 500), y: 20 + rnd(r, 300) }),
     run: (c, a) => editGraph(c, g => { const id = newId(g, a.type); g.nodes.push({ id, type: a.type, x: a.x != null ? a.x : 200 + (g.nodes.length % 5) * 20, y: a.y != null ? a.y : 60 + (g.nodes.length % 7) * 30, p: {} }); U.design.sel = id; }) },
   { id: 'design.select', args: { id: 'str' }, label: 'A NODE', icon: 'hand', when: (c, a) => !a.id || okNode(c, a), tip: 'Select the node: its settings show', gen: (c, r) => { const n = someNode(c, r); return n ? { id: n.id } : null; },
