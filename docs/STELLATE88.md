@@ -6899,3 +6899,28 @@ oscillator built from them. Tests: tests/ui/help.js (every node kind a page, LOW
 drawn with the lints in both modes, HEAR's two seconds, NATIVE refused, the DELAY heard as itself), tests/ui/design.js
 (the TREMOLO kept as a block, added to an empty design and cabled, the same sound to 1e-4, first in ADD A NODE,
 DELETE asking first, the design keeping its copy).
+
+## 52. LIVE: the USER oscillator, a voice design run as the note sounds (2026-12-11, roadmap 4, planned)
+
+VOICE DESIGN prints a design into a wavetable set (section 49); a TABLE operator plays the set. **LIVE**, a switch on a
+TABLE operator whose set was printed from a design, plays the design itself instead: its program runs per voice, every
+sample, as the note sounds. At rest LIVE sounds as the print (the same patch over the same cycle); what it adds is what
+a print cannot hold: a filter or a follower inside the patch carries its state from cycle to cycle, NOISE is new each
+cycle, and SHAPE and the three settings move while the note sounds, smoothly, not frame by frame.
+
+- **The rate.** The design is written for a cycle of rate 256 (an LFO at 3 Hz is the third harmonic). Live, the
+  machine is told its rate is the engine's rate over the note's frequency (the samples a cycle; its K4 and K6), so an
+  LFO at 3 Hz is still the third harmonic and a filter's Hz still a harmonic, at any pitch, through bends and glides
+  (the rate set each control block). IN's L and R are the operator's phase, 0 to 1 a cycle, phase modulation and
+  feedback added as an oscillator's are.
+- **The knobs.** KNOB 1, SHAPE, is the operator's table position (POS, its modulation and lanes, 0 to 1); KNOBs 2 to 4
+  the design's three settings (`defaults[1..3]`).
+- **What it may hold.** No DELAY and no NATIVE (a voice's machine has no lines and calls no insert): a design with
+  either is refused LIVE (its print still plays). One machine a voice and operator, no unison (as PLUCK and VOICE):
+  a pool of machines the engine makes when the song loads, never on the audio thread; a note that finds the pool empty
+  plays the print. A LIVE operator's voices run the reference renderer, not the lanes.
+- **The price.** The design's cycles a sample, per voice, on the CPU (not the DSP-88's budget, which is the inserts'):
+  shown on SOUND beside LIVE.
+
+Steps: (1) the engine reads a design's voice program (`song.micro[i].wave`) and runs it per voice in a test, matching
+the print at rest; (2) the operator's LIVE switch, the pool, the renderer; (3) SOUND's switch, its price, the manual.
