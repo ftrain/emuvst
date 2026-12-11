@@ -27,8 +27,12 @@ interface Operator {
   /** its voice's own values (missing: its voiceType's from the factory) */
   voice?: VoiceValues | null;
   sub: number; dens: number; pmod: number; partials: number[]; mangles?: any[]; sync?: number; ring?: number;
+  /** ADD RESYNTH's analysis kept (spec 57.8); none: analysed as it plays */
+  rs?: Resynth | null;
   [k: string]: any;
 }
+/** ADD RESYNTH's analysis: a frame every hop ms, each partial's level 0..100 of g (a), its ratio to the sample's pitch (r), the noise n 0..100 */
+interface Resynth { hop: number; g: number; n: number; r: number[]; a: number[][] }
 /** a TABLE operator's morph: from a frame, through stages (M.morph) */
 /** a point on a cube (0..127 each way) */
 interface MorphPoint { x: number; y: number; z: number }

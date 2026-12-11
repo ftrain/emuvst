@@ -6,6 +6,7 @@
 //   build/s88kinds --js prints the screen's table; --time each kind's cost a sample
 #include "../src/stellate88/Kinds.h"
 #include "../src/stellate88/Studio.h"
+#include "../src/stellate88/Samples.h"
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -13,6 +14,7 @@
 #include <cstring>
 #include <fstream>
 #include <sstream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -138,6 +140,16 @@ int main(int argc, char** argv) {
         check(kind::defOf(OP_DRUM) == nullptr && kind::defOf(OP_OFF) == nullptr && kind::defOf(OP_TYPE_COUNT) == nullptr, "the first nine are not kinds");
         const std::string js = readFile(ui + "/model.js"), want = kind::jsTable();
         check(js.find(want) != std::string::npos, "ui/model.js M.KINDS is the engine's table, line for line (build/s88kinds --js prints it)");
+        // the band's planner prices a kind's unison too (ui/stellate.js B.KIND_UNI, spec 57.6): its flags, model by model
+        std::string uni = "B.KIND_UNI = { ";
+        for (int t = OP_PHYS; t < OP_TYPE_COUNT; ++t) {
+            const kind::Def* d = kind::defOf(t);
+            uni += std::string(t > OP_PHYS ? ", " : "") + d->name + ": [";
+            for (int m = 0; m < d->nModels; ++m) uni += std::string(m ? ", " : "") + (kind::takesUnison(t, m) ? "1" : "0");
+            uni += "]";
+        }
+        uni += " };";
+        check(readFile(ui + "/stellate.js").find(uni) != std::string::npos, "ui/stellate.js B.KIND_UNI is the engine's unison, model by model: " + uni);
     }
 
     // ---------------------------------------------------------------- every model: sounds, in range, twice the same
@@ -225,6 +237,69 @@ int main(int argc, char** argv) {
         check(dot / std::sqrt(ea * eb + 1e-30) > 0.9, "and they are the sample's: its first ten harmonics, alike (" + num(dot / std::sqrt(ea * eb + 1e-30)) + ")");
         const auto held = render(song(op("ADD", 1, ",\"partials\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"posZ\":127,\"pos\":64,\"sample\":\"XYLOPHONE\",\"start\":10,\"dens\":0"), note(n, 28)), 3.0);
         check(rms(held, 2.5, 3.0) > 0.8 * rms(held, 0.5, 1.0) && rms(held, 2.5, 3.0) > 0.003, "SPEED 0 holds one moment of a sample that dies away");
+    }
+
+    // ---------------------------------------------------------------- 57.8 RESYNTH kept: analysed once, edited, played
+    {
+        const int n = 57;
+        const double f = hzOf(n);
+        // a made tone: partials at 1, 2.2 and 3.2 times its pitch (C4), the second loud, the third fading, then noise
+        Sample sm;
+        sm.rate = 32000; sm.root = 60;
+        const double f0 = hzOf(60);
+        auto pcm = std::make_shared<std::vector<float>>(size_t(32000));
+        uint32_t z = 7;
+        const auto tone = [&](double noise) {
+            for (size_t i = 0; i < pcm->size(); ++i) {
+                const double t = double(i) / 32000;
+                z ^= z << 13; z ^= z >> 17; z ^= z << 5;
+                (*pcm)[i] = float(0.3 * std::sin(2 * M_PI * f0 * t) + 0.5 * std::sin(2 * M_PI * f0 * 2.2 * t) + 0.2 * std::exp(-3 * t) * std::sin(2 * M_PI * f0 * 3.2 * t) + noise * (double(z >> 8) / double(1 << 23) - 1));
+            }
+            sm.data = pcm;
+            Resynth r;
+            kind::analyseResynth(sm, r);
+            return r;
+        };
+        const Resynth clean = tone(0), noisy = tone(0.3);
+        check(clean.frames > 8 && clean.frames <= rsMaxFrames && std::fabs(clean.ratio[0] - 1) < 0.01 && std::fabs(clean.ratio[1] - 2.2f) < 0.01 && std::fabs(clean.ratio[2] - 3.2f) < 0.01,
+              "RESYNTH kept: each partial found where it lies, not at the harmonic (" + num(clean.ratio[0]) + " " + num(clean.ratio[1]) + " " + num(clean.ratio[2]) + "), in " + std::to_string(clean.frames) + " frames");
+        const int mid = clean.frames / 2;
+        check(std::fabs(clean.gain - 0.5f) < 0.03 && std::fabs(clean.amp[size_t(mid)][1] - 100) < 3 && std::fabs(clean.amp[size_t(mid)][0] - 60) < 4,
+              "its levels: the loudest partial 100 of the gain (0.5 as made: " + num(clean.gain) + "), the first 60 (" + num(clean.amp[size_t(mid)][0]) + ")");
+        check(clean.amp[1][2] > 3 * clean.amp[size_t(clean.frames - 1)][2], "each partial's own envelope: the third fades (" + num(clean.amp[1][2]) + " to " + num(clean.amp[size_t(clean.frames - 1)][2]) + ")");
+        check(clean.noise < 10 && noisy.noise > 30, "the noise the partials leave: " + num(clean.noise) + " without, " + num(noisy.noise) + " with");
+        // the command the screen asks it by, on a ROM sample; the operator keeps what it answers and plays from that
+        Studio st;
+        st.prepare(SR, 256);
+        st.loadLibrary(lj, reinterpret_cast<const uint8_t*>(lw.data()), lw.size());
+        st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+        bool handled = false;
+        Json args = Json::array(); args.push("DRAWBAR ORGAN");
+        const Json got = st.call("resynthOf", args, handled);
+        check(handled && got["a"].size() >= 2 && got["r"].size() == 16 && got["g"].num(0) > 0, "resynthOf(DRAWBAR ORGAN): its frames, ratios and gain (" + std::to_string(got["a"].size()) + " frames)");
+        Json none = Json::array(); none.push("NO SUCH SAMPLE"); bool h2 = false;
+        check(st.call("resynthOf", none, h2).isNull(), "and nothing for a sample there is not");
+        const std::string kept = got.dump();
+        const std::string base = ",\"partials\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"posZ\":127,\"pos\":64,\"dens\":50";
+        const auto live = render(song(op("ADD", 1, base + ",\"sample\":\"DRAWBAR ORGAN\""), note(n, 28)), 3.0);
+        const auto stored = render(song(op("ADD", 1, base + ",\"sample\":\"DRAWBAR ORGAN\",\"rs\":" + kept), note(n, 28)), 3.0);
+        const auto alone = render(song(op("ADD", 1, base + ",\"sample\":\"NO SUCH SAMPLE\",\"rs\":" + kept), note(n, 28)), 3.0);
+        double dot = 0, ea = 0, eb = 0;
+        for (int h = 1; h <= 10; ++h) { const double x = at(stored, f * h, 0.5, 1.5), y = at(live, f * h, 0.5, 1.5); dot += x * y; ea += x * x; eb += y * y; }
+        check(dot / std::sqrt(ea * eb + 1e-30) > 0.9 && std::fabs(cents(pitch(stored, 0.5, 1.0), f)) < 10 && rms(stored, 0.5, 1.5) > 0.3 * rms(live, 0.5, 1.5) && rms(stored, 0.5, 1.5) < 3 * rms(live, 0.5, 1.5),
+              "played from what was kept: at the key's pitch, its first ten partials as the live analysis has them (" + num(dot / std::sqrt(ea * eb + 1e-30)) + "), as loud (" + num(rms(stored, 0.5, 1.5)) + " against " + num(rms(live, 0.5, 1.5)) + ")");
+        check(alone == stored, "and the sample is not read: the same with no sample at all");
+        // edited: the third partial's every frame doubled (up to 100), the noise raised
+        Json ed = got;
+        for (auto& fr : ed.find("a")->items()) fr.items()[2] = Json(std::min(100.0, fr[2].num(0) * 2 + 20));
+        const auto more = render(song(op("ADD", 1, base + ",\"rs\":" + ed.dump()), note(n, 28)), 3.0);
+        check(at(more, f * 3, 0.5, 1.5) > 1.5 * at(stored, f * 3, 0.5, 1.5) && std::fabs(at(more, f, 0.5, 1.5) / at(stored, f, 0.5, 1.5) - 1) < 0.05,
+              "an edited partial plays as edited, the rest as they were (" + num(at(more, f * 3, 0.5, 1.5) / at(stored, f * 3, 0.5, 1.5)) + ")");
+        Json nz = got; nz.set("n", 60.0);
+        const auto hiss = render(song(op("ADD", 1, base + ",\"rs\":" + nz.dump()), note(n, 28)), 3.0);
+        double off = 0, offWas = 0;
+        for (double x = 1.3; x < 9; x += 0.5) { off += at(hiss, f * x, 0.5, 1.5); offWas += at(stored, f * x, 0.5, 1.5); }
+        check(off > 3 * offWas && finite(hiss) && peak(hiss) < 1.2, "NOISE: between the partials, the residue (" + num(off / (offWas + 1e-12)) + " times)");
     }
 
     // ---------------------------------------------------------------- SPECTRA
@@ -400,6 +475,33 @@ int main(int argc, char** argv) {
         const auto ch = press(0xD0, 127, 0), poly = press(0xA0, 57, 127), other = press(0xA0, 60, 127);
         check(rms(ch, 0.2, 0.5) > 0.01 && rms(ch, 1.0, 1.5) < 0.05 * rms(ch, 0.2, 0.5), "PRESSURE: the channel's moves every voice");
         check(rms(poly, 1.0, 1.5) < 0.05 * rms(poly, 0.2, 0.5) && rms(other, 1.0, 1.5) > 0.8 * rms(other, 0.2, 0.5), "and a key's own moves that key's voice, not another's");
+    }
+
+    // ---------------------------------------------------------------- 57.7 a MIDI recording keeps how each key came up
+    {
+        const std::string sine = "\"type\":\"OSC\",\"wave\":0,\"level\":80,\"env\":{\"a\":5,\"d\":400,\"s\":100,\"r\":200}";
+        Studio st;
+        st.prepare(SR, 256);
+        st.setSong(song(sine, ""));
+        st.setTransport(0, 1, 0, 100);
+        st.command({ Command::Play });
+        std::vector<float> L(256), R(256);
+        const auto blk = [&](std::vector<MidiEvent> ev) { st.engine().process(L.data(), R.data(), nullptr, 256, ev.data(), int(ev.size())); st.idle(); };
+        // key 57 up at 20 (0x80), key 60 by a note-on at velocity 0 (64), key 64 up at 110 under the sustain pedal
+        for (int b = 0; b < 120; ++b) {
+            std::vector<MidiEvent> e;
+            if (b == 2) { e.push_back({ 0, 0x90, 57, 100 }); e.push_back({ 0, 0x90, 60, 90 }); }
+            if (b == 60) { e.push_back({ 0, 0x80, 57, 20 }); e.push_back({ 0, 0x90, 60, 0 }); }
+            if (b == 70) { e.push_back({ 0, 0xB0, 64, 127 }); e.push_back({ 0, 0x90, 64, 80 }); }
+            if (b == 90) e.push_back({ 0, 0x80, 64, 110 });
+            if (b == 110) e.push_back({ 0, 0xB0, 64, 0 });
+            blk(e);
+        }
+        std::map<int, int> rv, len;
+        for (const Json& n : st.song()["tracks"][0]["patterns"][0]["notes"].items()) { rv[int(n["n"].integer(-1))] = int(n["rv"].integer(-1)); len[int(n["n"].integer(-1))] = int(n["l"].integer(0)); }
+        check(rv.size() == 3 && rv[57] == 20 && rv[60] == -1 && rv[64] == 110 && len[57] > 1,
+              "a MIDI recording keeps each note-off's velocity as the note's rv (20; a note-on at 0 leaves it out, 64; 110 let go under the pedal): " +
+              std::to_string(rv[57]) + " " + std::to_string(rv[60]) + " " + std::to_string(rv[64]));
     }
 
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);

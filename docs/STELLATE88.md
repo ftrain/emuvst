@@ -7208,6 +7208,17 @@ roadmap 1.6).
   known; 1 and 1 until told. tests/ui/racks.js: EAST and WEST made of the blocks, version 2, and EAST's envelope
   releasing with the key though the operator's is held open.
 
+**49.2 ENV's RELEASE, a knob of its own** (2026-12-11, roadmap 1.6's "a knob that drives two settings").
+A rack's knob is one node's setting (`knobs` on the node, `A.rackOf`); one value into several settings is already
+said by the design itself, a NUMBER cabled to each (through a Cx where each wants its own scale), which is how DECAY
+used to set both the decay and the release. So the design model is unchanged and old designs load and play as they
+did; what changed is the module. ENV (`ui/spl/racks.spl`) has a fourth knob, RELEASE (node `r`, in ms, through a Cx
+of 0.001 into the held FUNC's fall), set at first to the DECAY it is made with, so EAST plays the same values as
+before until RELEASE is turned; DECAY moves the fall to SUSTAIN alone. The signature `env(r, name, attack, decay,
+sustain)` is the same, so scripts that call it run unchanged. Tests: tests/ui/racks.js (ENV 1's knobs ATTACK, DECAY,
+SUSTAIN, RELEASE; RELEASE starting at DECAY; turned to 15 ms by `design.param`, the note gone 0.1 s after the key
+where the 500 ms release still sounds, and the held note the same).
+
 ## 50. THE LIBRARY of themes and drum patterns (2026-12-11, roadmap 3)
 
 The factory's patterns, to pick from: every drum pattern of the 516 genres (307 different ones: a pattern many genres
@@ -7899,8 +7910,8 @@ TABLE X, TABLE Y and TABLE Z. A kind runs on the scalar path; the ones that take
 | CHAOS | BUTTERFLY, SPIRAL | the equations stepped at a rate that follows the key; CHAOS their one constant | 2 |
 | | LOGISTIC, BOOMERANG | a map stepped at the key's pitch: at rest a square, at full noise; SMOOTH glides the steps | |
 
-What is not here yet. RESYNTH follows harmonics only, and its analysis is made as the note plays, not stored and
-edited. LPC is an operator's model; WORDS and the singers do not use it, and it does not tell voiced from unvoiced
+What is not here yet. RESYNTH's partials are found near the harmonics only (within 0.3 of one; 57.8 keeps them).
+LPC is an operator's model; WORDS and the singers do not use it, and it does not tell voiced from unvoiced
 (BREATH is a knob). The slot prices are estimates, to be measured (s88budget). PHYS, ADD, SPECTRA, CHAOS, LPC and the
 JOYSTICK take no unison (57.2).
 
@@ -7960,8 +7971,7 @@ from MIDI (0x80's velocity; a 0x90 at velocity 0 is 64; a key let go under the s
 when the pedal lets go) and from the song (a note's `rv`, 0..127, 64 when absent, the sequencer sending it with the
 note-off; the commands noteOff and liveNoteOff take it as a third argument). PRESSURE (PRES) is the larger of the
 channel's pressure (0xD0) and that key's polyphonic pressure (0xA0), 0..1; a key's own pressure clears when it is let
-go, both clear at all-controllers-off (CC121). Neither is drawn by the note editor yet: `rv` is written by hand or by
-the sequencer's default, and a MIDI recording does not keep it.
+go, both clear at all-controllers-off (CC121). NOTES draws `rv` and a MIDI recording keeps it (57.7).
 
 ### 57.4 FRAMES
 
@@ -7977,3 +7987,63 @@ pitch (its coefficient in proportion to the frequency below 220 Hz, by the squar
 corner sits at an eighth of the note, and the phase delay of both at the note is subtracted from the bore's length.
 The jet plays within a few cents from the lowest note its memory holds (about 35 Hz at 48 kHz, a D1; twice that at
 96 kHz) to the top. The JET FLUTE preset's golden line moved (its notes are the same, now in tune).
+
+### 57.6 The band prices a kind's unison
+
+The band's planner (ui/stellate.js `B.patchCost`, what `B.budget` and `B.fitBudget` count a section's notes in) now
+prices a patch as the engine does (Model.cpp `patchCost`) and the screen (`M.patchCost`): an operator's slots a voice
+(an OSC's SUPERSAW 3 and ADDITIVE 2), times the voices it sounds (`B.unisonOf`: a kind's model that takes no unison
+plays one, CHORUS on a single voice two, a noise wave one), a slot more for sync or ring and for a driven voice, then
+the voice's own parts. The band cannot read `M.KINDS` (it also runs alone in node), so it keeps the kinds' unison as
+one flag a model, `B.KIND_UNI`; tests/s88kinds checks that line against the engine's table, tests/ui/kinds.js against
+`M.KINDS`, and prices 400 random patches by the band and by the screen, the same each time. Halving in `fitBudget`
+counts what a halved unison really saves (nothing for a kind without unison). Every factory genre at seeds 1 and 2
+builds the same song as before, byte for byte: no factory sound was priced differently.
+
+### 57.7 RELEASE VEL on NOTES, and kept by a recording
+
+A note's `rv` (57.3) is edited as its velocity is. NOTES's lane tabs have RELEASE VEL after VELOCITY (`lane.tab` j -2;
+j -1 stays VELOCITY): a bar a step, drawn, a LINE, RANDOM, HUMAN and CLEAR (back to 64) on the selected notes or on all
+of them, from 0 to 127 (velocity from 1). The note panel has REL VEL beside VEL (`sel.field` k `rv`). LO-RES: EDIT's
+RELEASE VEL bar under VELOCITY, and RELEASE VEL in the LANES sheet, drawn as the velocity is. A note never touched
+has no `rv` and plays at 64, as before; the song's JSON gains nothing new.
+A recording keeps it: the engine's record of a key let go carries its note-off velocity (`RecordEvent::rv`, MIDI's
+0x80 velocity; a 0x90 at velocity 0 is 64; under the sustain pedal, the velocity the key came up with) and the
+recorded note gets `rv` unless it is 64. The screen's computer keys and pads have no release velocity: 64.
+Tests: tests/ui/kernel.js (the tab drawn by the mouse, a line, CLEAR, RANDOM, REL VEL on a selection and kept in
+range, LO-RES's bar and lane, undo); tests/s88kinds.cpp (a MIDI recording: 20 kept, a note-on at 0 left at 64, 110
+let go under the pedal).
+
+### 57.8 RESYNTH kept and edited
+
+ADD's RESYNTH measured its sample as the note played (a frame every 1024 samples, at the exact harmonics). Now the
+analysis can be kept in the operator, `rs` in the song: `{ hop, g, n, r: [16], a: [[16], ...] }`. `r` is each partial's
+frequency over the sample's own pitch, found where it lies: the strongest of 25 places within 0.3 of its harmonic,
+over the four loudest frames, refined by a parabola (a peak at the edge of the search is another partial's, and the
+harmonic is kept). `a` is each partial's level frame by frame, 0..100 of `g` (the loudest partial's amplitude): at
+most 32 frames evenly over the sample, `hop` ms apart (a quarter of a window at least), a Hann window of four periods
+of the sample's pitch (512 to 4096 frames). `n` is the noise left between the partials, 0..100: the median level
+halfway between each two partials, as a noise's would read there, against the partials' energy, over the frames
+inside the sample. The engine measures it (`kind::analyseResynth`, the call `resynthOf(group)`, at the zone under C4;
+off the audio thread in the plugin, between blocks in the browser's worklet).
+
+Played from `rs`, the sample is not read: the place moves through the frames in ms of the sample (SPEED as before, 0
+holds one moment; START where it begins; the last frame held), each partial at the key's pitch times its ratio (and
+STRETCH), its level between the two frames either side, MORPH from the drawn partials to these as before, and the
+noise as white noise as loud, against the partials, as it was found (MORPH scales it too). An operator with no `rs`
+plays exactly as before: the live analysis, bit for bit (every preset and song golden the same, RESYNTH CHOIR among
+them).
+
+When it is made: choosing a sample for ADD on RESYNTH (`op.sample`, one undo step with its analysis), or ANALYSE
+(`op.resynth`, again whenever wanted, edits gone). An old song's RESYNTH keeps analysing live until one of these. The
+editor: on RESYNTH the PARTIALS box shows, with nothing kept, the drawn partials and LIVE; kept, a bar a partial at
+its loudest and the noise in grey (17 bars), each drawn (`op.rsPartial` h 0..15: the partial's whole envelope scaled
+so its loudest is the value; h 16 the noise). ANALYSE sits beside the box on HI-RES, above the rows on LO-RES, whose
+box is the same. The ratios are kept but not drawn. The manual has a part for it in SOUND (ADD'S RESYNTH, KEPT).
+
+Tests: tests/s88kinds.cpp (a made tone at 1, 2.2 and 3.2 times its pitch: the ratios found to 0.01, the levels 60
+and 100 of a gain of 0.5, the third's fall, its noise 0 clean and over 30 with noise; `resynthOf` on DRAWBAR ORGAN and
+on no sample; played from what was kept at the key's pitch, its first ten partials as the live analysis has them;
+the same with the sample gone; an edited partial louder and the rest unmoved; NOISE between the partials);
+tests/ui/kinds.js (the browser's engine answering: a sample chosen and kept in one undo step, the song valid, a bar
+drawn scales its envelope, the noise bar, ANALYSE again the same, LO-RES's ANALYSE and bars).

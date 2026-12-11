@@ -13,6 +13,7 @@ module.exports = (H, assert) => {
   const SONGS = fs.readdirSync(R + 'songs').filter(f => f.endsWith('.json') && f !== 'index.json');
   const prng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const json = x => JSON.stringify(x);
+  const LO_SHEET = k => V.lo.SHEETS[k]({ kind: k });
 
   // ------------------------------------------------------------------ random ops on a document
   // a random place in doc: its path, and a valid op there (set a scalar like it, splice an array, move in an array)
@@ -454,6 +455,41 @@ module.exports = (H, assert) => {
     const v0 = p().notes.map(n => n.v); C.exec('sel.none'); C.exec('lane.randomize', { j: -1, seed: 9 }); assert.notDeepStrictEqual(p().notes.map(n => n.v), v0, 'velocity randomized');
     assert.deepStrictEqual(S.validate(M.song), []);
     while (p().lanes.length > n0) V.undo();
+  };
+  T['notes: RELEASE VEL (57.7): its tab drawn by hand, a line, the note panel\'s REL VEL, LO-RES\'s row and lane; 64 when absent; undo'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); C.exec('pattern.new'); H.page('notes');
+    const p = () => V.pattern(), start = json(M.song);
+    C.exec('note.add', { notes: [{ s: 0, n: 60, l: 1 }, { s: 4, n: 62, l: 1 }, { s: 8, n: 64, l: 1 }] }); C.exec('sel.none');
+    assert(p().notes.every(n => n.rv == null), 'a new note has no rv: 64, as the engine reads it');
+    // HI-RES: the tab, then a value drawn at step 4 by the mouse
+    C.exec('lane.tab', { j: -2 }); H.page('notes');
+    assert(H.hit('lane.t-2') && H.hit('low.rvel'), 'the RELEASE VEL tab and its well');
+    const w = H.hit('low.rvel'), labW = 38, sw = (w.w) / p().len; void labW;
+    H.click(w.x + 4.5 * sw, w.y + w.h * 0.25);
+    const drawn = p().notes.find(n => n.s === 4).rv;
+    assert(drawn > 80 && drawn < 110 && p().notes.find(n => n.s === 0).rv == null, 'the note at step 4 drawn high, the others not: ' + drawn);
+    assert(p().notes.every(n => n.v === 100 || n.v == null), 'velocity untouched');
+    C.exec('lane.line', { j: -2, s0: 0, v0: 0, s1: 8, v1: 127 });
+    assert.deepStrictEqual(p().notes.map(n => n.rv), [0, 64, 127], 'a line from 0 to 127 across the notes');
+    C.exec('lane.clear', { j: -2 }); assert.deepStrictEqual(p().notes.map(n => n.rv), [64, 64, 64], 'CLEAR: back to 64');
+    C.exec('lane.randomize', { j: -2, seed: 3 }); assert(p().notes.every(n => n.rv >= 0 && n.rv <= 127), 'randomized, in range');
+    // the note panel: REL VEL on the selected notes
+    C.exec('lane.tab', { j: -1 }); C.exec('sel.all'); H.page('notes');
+    assert(H.hit('sel.rv'), 'the note panel has REL VEL');
+    C.exec('sel.field', { k: 'rv', value: 20 }); assert.deepStrictEqual(p().notes.map(n => n.rv), [20, 20, 20], 'REL VEL set on the selection');
+    C.exec('sel.field', { k: 'rv', value: 300 }); assert.deepStrictEqual(p().notes.map(n => n.rv), [127, 127, 127], 'kept within 0..127');
+    assert.deepStrictEqual(S.validate(M.song), []);
+    // LO-RES: EDIT's RELEASE VEL row, and the lane in the LANES sheet
+    C.exec('view.lores', { on: 1 }); H.frames(2);
+    try {
+      C.exec('lo.tab', { tab: 'notes' }); C.exec('lo.view', { page: 'notes', v: 'edit' }); U.lo.scr['lo.n.ed'] = { y: 400, v: 0, max: 2000 }; H.frames(2);
+      assert(H.hit('lo.n.rvel'), 'LO-RES EDIT: a RELEASE VEL row');
+      const sh = LO_SHEET('lanes'); assert(sh.items.some(i => i.label === 'RELEASE VEL' && i.args.j === -2), 'the LANES sheet lists RELEASE VEL');
+      C.exec('lane.tab', { j: -2 }); C.exec('lo.view', { page: 'notes', v: 'lanes' }); H.frames(2);
+      assert(H.texts.some(x => x.s === 'RELEASE VEL'), 'LO-RES LANES shows RELEASE VEL');
+    } finally { C.exec('view.lores', { on: 0 }); C.exec('lane.tab', { j: -1 }); H.frames(2); }
+    while (json(M.song) !== start && V.canUndo()) V.undo();
+    assert.strictEqual(json(M.song), start, 'undone');
   };
   T['notes: lane shapes: a lane\'s SHAPE picked and its INTENSITY dragged, one undo each; the curve drawn; the song carries them'] = async () => {
     H.page('notes'); const p = () => V.pattern(), n0 = p().lanes.length, start = json(M.song);

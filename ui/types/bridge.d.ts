@@ -121,6 +121,8 @@ interface S88Model {
   audioCubeCancel(): Promise<any>;
   audioCubeTake(id: number, from: number, to: number, name?: string): Promise<any>;
   audioCubePicture(id: number): Promise<any>;
+  /** ADD RESYNTH (57.8): the sample's analysis, to keep in the operator (null: no such sample) */
+  resynthOf(group: string): Promise<Resynth | null>;
   audioOut(ids: number[]): Promise<TakeFile[]>;
   audioIn(list: TakeFile[] | null | undefined): Promise<Record<number, number>>;
 

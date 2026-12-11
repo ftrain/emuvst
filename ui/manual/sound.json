@@ -78,6 +78,15 @@
       ]
     },
     {
+      "name": "ADD'S RESYNTH, KEPT",
+      "where": "the partials' box of an ADD operator on RESYNTH",
+      "text": "ADD on RESYNTH keeps what it finds in its sample: each partial's pitch and its level moment by moment, and the noise between them. ANALYSE does it, and choosing a sample does it again. The box then shows a bar for each partial at its loudest and the noise in grey: draw them to change them. Until then it says LIVE and finds them as it plays.",
+      "cmds": [
+        "op.resynth",
+        "op.rsPartial"
+      ]
+    },
+    {
       "name": "A SAMPLE OPERATOR",
       "where": "a SAMPLE card",
       "text": "The button at the top opens the library by category: pick an instrument. PLAY says which take each hit plays. A chopped sample has a choice of WHOLE, BY KEY (a slice under each key) or one slice; otherwise START. KEYS makes the pitch follow the keys, REV plays it backwards, and ROOT is the key that plays it at its own pitch.",

@@ -44,5 +44,62 @@ module.exports = (H, assert) => {
     } finally { C.exec('view.lores', { on: 0 }); H.frames(2); }
     M.song = start; V.selectTrack(0); H.page('sound');
   };
+  T['kinds: ADD RESYNTH kept (57.8): a sample chosen is analysed and kept, its partials drawn as bars and edited, LO-RES too; LIVE until then; undo'] = async () => {
+    const start = V.clone(M.song), over0 = H.replyOverride;
+    // the browser's engine with the ROM's samples, answering resynthOf as the worklet does (the harness's has none)
+    const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..', '..', 'ui');
+    const m = await require(path.join(root, 's88engine.js'))({ wasmBinary: fs.readFileSync(path.join(root, 's88engine.wasm')), print() {}, printErr() {} });
+    m._s88_init(48000, 128);
+    const str = (/** @type {string} */ x) => { const n = m.lengthBytesUTF8(x) + 1, q = m._malloc(n); m.stringToUTF8(x, q, n); return q; };
+    { const lib = fs.readFileSync(path.join(root, 'samples.wav')), pb = m._malloc(lib.length); m.HEAPU8.set(lib, pb); m._s88_load_library(str(fs.readFileSync(path.join(root, 'samples.json'), 'utf8')), pb, lib.length); }
+    H.replyOverride = (/** @type {string} */ cmd, /** @type {unknown[]} */ args) => { if (cmd !== 'resynthOf') return over0 ? over0(cmd, args) : undefined; const a = str(cmd), b = str(JSON.stringify(args)); try { return JSON.parse(m.UTF8ToString(m._s88_call(a, b))); } finally { m._free(a); m._free(b); } };
+    try {
+      V.selectTrack(trackOfMode(0)); U.op = 0; H.page('sound');
+      C.exec('op.kind', { k: 0, type: 'ADD' }); C.exec('op.value', { k: 0, key: 'wave', value: 1 }); H.page('sound');
+      const op = () => V.patch().ops[0];
+      assert(!op().rs && H.hit('op0.parts') && H.texts.some(x => x.s === 'LIVE') && H.hit('op0.rs'), 'RESYNTH with nothing kept: the drawn partials, LIVE, and ANALYSE');
+      const n0 = window.S88Doc.history.length;
+      await C.exec('op.sample', { k: 0, group: 'CHOIR AAH' }); H.page('sound');
+      const rs = op().rs;
+      assert(rs && rs.r.length === 16 && rs.a.length >= 2 && rs.a.length <= 32 && rs.a.every(f => f.length === 16) && rs.g > 0 && rs.hop > 0, 'the sample chosen, its analysis kept: ' + JSON.stringify(rs || {}).slice(0, 120));
+      assert(Math.abs(rs.r[0] - 1) < 0.3 && rs.a.some(f => f.some(v => v === 100)), 'the first partial near the note, the loudest at 100');
+      assert.strictEqual(window.S88Doc.history.length, n0 + 1, 'one undo step: the sample and its analysis');
+      assert.deepStrictEqual(window.S88Schema.validate(M.song), [], 'the song valid');
+      assert(H.hit('op0.rsparts') && !H.texts.some(x => x.s === 'LIVE'), 'its bars on the card');
+      // a bar drawn: the second partial at 40 at its loudest, its envelope kept in shape
+      const was = rs.a.map(f => f[1]), peak = Math.max(...was);
+      const b = H.hit('op0.rsparts'), bw = (b.w - 4) / 17;
+      H.click(b.x + 2 + 1.5 * bw, b.y + b.h - 2 - (b.h - 4) * 0.4);
+      const now = op().rs.a.map(f => f[1]), p2 = Math.max(...now);
+      assert(Math.abs(p2 - 40) <= 4 && now.every((v, i) => Math.abs(v - Math.min(100, was[i] * p2 / peak)) < 0.2), 'the second partial drawn to ' + p2 + ', its envelope scaled');
+      C.exec('op.rsPartial', { k: 0, h: 16, value: 25 }); assert.strictEqual(op().rs.n, 25, 'the noise bar');
+      C.exec('op.rsPartial', { k: 0, h: 0, value: 0 }); assert(op().rs.a.every(f => f[0] === 0), 'a partial drawn to nothing');
+      // ANALYSE again: the sample's own partials back
+      await C.exec('op.resynth', { k: 0 }); assert.deepStrictEqual(op().rs, rs, 'ANALYSE again: as found, the same each time');
+      // LO-RES: ANALYSE and the bars
+      C.exec('view.lores', { on: 1 }); H.frames(2);
+      try {
+        C.exec('lo.card', { card: 'sound' }); C.exec('lo.view', { page: 'sound', v: 'op' }); H.frames(2);
+        assert(K.hits.some(h => h.cmd === 'op.resynth'), 'LO-RES: ANALYSE');
+        U.lo.scr['lo.op'] = { y: 160, v: 0, max: 2000 }; H.frames(2);
+        assert(H.hit('op0.rsparts'), 'LO-RES: the kept bars, further down');
+      } finally { C.exec('view.lores', { on: 0 }); H.frames(2); }
+    } finally { H.replyOverride = over0; M.song = start; V.selectTrack(0); H.page('sound'); }
+  };
+  T['kinds: the band prices a patch as the screen and the engine do, a kind\'s unison and CHORUS included (57.6)'] = () => {
+    const B = window.S88.band;
+    for (const [ty, kd] of Object.entries(M.KINDS)) assert.deepStrictEqual(B.KIND_UNI[ty], kd.models.map((_, m) => (kd.uni >> m) & 1), ty + ': the band knows which models take unison');
+    let seed = 7; const rnd = n => { seed = (seed * 1103515245 + 12345) >>> 0; return (seed >>> 8) % n; };
+    const types = Object.keys(M.OP_COST);
+    for (let i = 0; i < 400; ++i) {
+      const ops = [0, 1, 2, 3].map(() => ({ type: types[rnd(types.length)], wave: rnd(40), unison: 1 + rnd(9), choir: 1 + rnd(5), chorus: rnd(3) ? 0 : 1.005, sync: rnd(6) ? 0 : 1, ring: rnd(8) ? 0 : 1 }));
+      const p = { ops, filter: rnd(8), drive: rnd(2), bits: rnd(2) ? 16 : 8, rate: rnd(2), crush: rnd(3) ? 0 : 1, age: rnd(3) ? 0 : 1 };
+      assert.strictEqual(B.patchCost(p), M.patchCost(p), 'the band and the screen price ' + JSON.stringify(p));
+    }
+    const shaper = { ops: [{ type: 'SHAPER', wave: 0, unison: 4 }] }, reed = { ops: [{ type: 'PHYS', wave: 0, unison: 4 }] };
+    assert.strictEqual(B.patchCost(shaper), 8, 'SHAPER in a unison of four: 2 slots a voice, four voices');
+    assert.strictEqual(B.patchCost(reed), 4, 'a REED takes no unison: one voice');
+    assert.strictEqual(B.patchCost({ ops: [{ type: 'OSC', wave: 0, unison: 1, chorus: 2.01 }] }), 2, 'CHORUS on a single voice doubles it');
+  };
   return T;
 };

@@ -164,17 +164,20 @@ def vcf(r, name)
 end
 
 # ENV: the key's envelope. While the key is held: up over ATTACK ms, down over DECAY ms to SUSTAIN (0 to 1), held
-# there; let go, down to 0 over DECAY ms again (the release as long as the decay, as some old ones had it). Two
-# function generators on the GATE: one held while the key is, one fired as it goes down. Jacks: out.
-# Knobs: ATTACK, DECAY, SUSTAIN
+# there; let go, down to 0 over RELEASE ms. RELEASE starts as long as DECAY (as some old ones had it, one knob for both)
+# and is a knob of its own (spec 49.2). Two function generators on the GATE: one held while the key is (up over
+# ATTACK, let go down over RELEASE), one fired as it goes down (the fall over DECAY to SUSTAIN). Jacks: out.
+# Knobs: ATTACK, DECAY, SUSTAIN, RELEASE
 def env(r, name, attack, decay, sustain)
   let m = module(r, name)
   let gate = node(m, "gate", "GATE", "", "", "")
   let a = node(m, "a", "NUMBER", "", "", "v=ATTACK")
   let d = node(m, "d", "NUMBER", "", "", "v=DECAY")
   let s = node(m, "s", "NUMBER", "", "", "v=SUSTAIN")
+  let rel = node(m, "r", "NUMBER", "", "", "v=RELEASE")
   let ats = node(m, "as", "Cx", "", "", "")
   let ds = node(m, "ds", "Cx", "", "", "")
+  let rs = node(m, "rs", "Cx", "", "", "")
   let hold = node(m, "hold", "FUNC", "", "", "")
   let fall = node(m, "fall", "FUNC", "", "", "")
   let lvl = formula(m, "lvl", "A * (1 - B) + B", "")
@@ -182,16 +185,19 @@ def env(r, name, attack, decay, sustain)
   set(a, "v", attack)
   set(d, "v", decay)
   set(s, "v", sustain)
+  set(rel, "v", decay)
   set(ats, "b", 0.001)
   set(ds, "b", 0.001)
+  set(rs, "b", 0.001)
   set(hold, "mode", 2)
   set(fall, "rise", 0.0002)
   set(fall, "shape", -0.6)
   wire(a, ats, 0)
   wire(d, ds, 0)
+  wire(rel, rs, 0)
   wire(gate, hold, 0)
   wire(ats, hold, 1)
-  wire(ds, hold, 2)
+  wire(rs, hold, 2)
   wire(gate, fall, 0)
   wire(ds, fall, 2)
   wire(fall, lvl, 0)

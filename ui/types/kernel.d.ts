@@ -13,7 +13,7 @@ type Op = SetOp | SpliceOp | MoveOp;
 
 interface Note {
   s: number; n: number; l?: number; v?: number; p?: number; c?: number; r?: number; o?: number; g?: number; a?: number;
-  w?: string; ph?: string; cl?: number;
+  w?: string; ph?: string; cl?: number; rv?: number;
 }
 interface Mangle { type: string; on?: number; p?: Record<string, any>; prog?: number }
 interface Lane { dst: string; vals: number[]; play?: string; on?: number; shape?: string; intensity?: number }

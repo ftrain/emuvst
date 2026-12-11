@@ -2254,11 +2254,32 @@ const soundTrim = (snd, m) => { const T = trimsNow || B.SOUND_TRIMS || {}; retur
 // halved, a choir of four down to two) until it fits.
 B.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 6, PHYS: 4, ADD: 6, SPECTRA: 12, VECTOR: 4, LA: 3, SHAPER: 2, FORMANT: 6, CHAOS: 2 };
 B.POOL = 256;
-B.patchCost = p => (p && Array.isArray(p.ops) ? p.ops : []).reduce((a, o) => {
-  if (!o || !B.OP_COST[o.type]) return a;
-  const n = o.type === 'VOICE' ? clamp(o.choir || 1, 1, 4) : o.type === 'PLUCK' || o.type === 'DRUM' ? 1 : clamp(o.unison || 1, 1, 8);
-  return a + B.OP_COST[o.type] * n;
-}, 0) + (p && p.ops && p.ops.some(o => o && B.OP_COST[o.type]) ? (/** @type {number} */ (p.filter) >= 1 && /** @type {number} */ (p.filter) <= 5 ? 1 : p.filter === 6 ? 6 : 0) + (/** @type {number} */ (p.drive) > 0 ? 1 : 0) + (p.bits != null && p.bits < 16 ? 1 : 0) + (/** @type {number} */ (p.rate) > 0 ? 1 : 0) + (/** @type {number} */ (p.crush) > 0 ? 1 : 0) + (/** @type {number} */ (p.age) > 0 ? 1 : 0) : 0);   // (an operator alone: none, each undefined, never > 0) // (the voice's own parts: Model.cpp's voiceCost)
+// a kind's models that take unison (spec 57.2), one flag a model: the engine's table (Kinds.cpp; tests/s88kinds holds the
+// line to it, tests/ui/kinds.js to M.KINDS)
+B.KIND_UNI = { PHYS: [0, 0, 0, 0, 0, 0, 0, 0, 0], ADD: [0, 0], SPECTRA: [0, 0, 0, 0], VECTOR: [0, 1, 1], LA: [1, 1, 1, 1, 1], SHAPER: [1, 1], FORMANT: [1, 1, 0, 0], CHAOS: [0, 0, 0, 0] };
+// the voices an operator sounds (Model.cpp unisonOf, M.unisonOf): its unison, doubled by CHORUS; 1 for those without
+/** @param {Operator} o */
+B.unisonOf = o => {
+  if (o.type === 'VOICE' || o.type === 'PLUCK' || o.type === 'DRUM' || (o.type === 'OSC' && o.wave >= 29 && o.wave <= 38)) return 1;   // (a noise wave: W_NOISE0..W_NOISE1)
+  const u = B.KIND_UNI[o.type];
+  if (u && !u[clamp(o.wave | 0, 0, u.length - 1)]) return 1;
+  const n = clamp(o.unison || 1, 1, 8);
+  return /** @type {number} */ (o.chorus) > 0 && n < 2 ? 2 : n;
+};
+// one operator's slots a voice (Model.cpp opCost): an OSC's SUPERSAW 3, ADDITIVE 2
+/** @param {Operator} o */
+B.opCost = o => o.type === 'OSC' ? (o.wave === 27 ? 3 : o.wave === 28 ? 2 : 1) : B.OP_COST[o.type];
+// the slots one note of a patch takes (Model.cpp patchCost, M.patchCost: the same number, tests/ui/kinds.js)
+/** @param {Partial<Patch> | null | undefined} p */
+B.patchCost = p => {
+  const c = (p && Array.isArray(p.ops) ? p.ops : []).reduce((a, o) => {
+    if (!o || !B.OP_COST[o.type]) return a;
+    const n = o.type === 'VOICE' ? clamp(o.choir || 1, 1, 4) : B.unisonOf(o);
+    return a + B.opCost(o) * n + (o.sync || o.ring ? 1 : 0);   // (section 24: sync and ring read another operator, off the SIMD lanes)
+  }, 0) + (p && p.drv ? 1 : 0);   // (a driven voice ticks a voice at a time)
+  if (!p || c <= 0) return 0;
+  return c + (/** @type {number} */ (p.filter) >= 1 && /** @type {number} */ (p.filter) <= 5 ? 1 : p.filter === 6 ? 6 : 0) + (/** @type {number} */ (p.drive) > 0 ? 1 : 0) + (p.bits != null && p.bits < 16 ? 1 : 0) + (/** @type {number} */ (p.rate) > 0 ? 1 : 0) + (/** @type {number} */ (p.crush) > 0 ? 1 : 0) + (/** @type {number} */ (p.age) > 0 ? 1 : 0);   // (the voice's own parts: Model.cpp's voiceCost; an operator alone has none)
+};
 /** @param {BandTrack} tr @param {number} prog @returns {{ patch: Patch | null | undefined, kit: Patch[] | null | undefined }} */
 const soundOf = (tr, prog) => { const g = prog > 0 && tr.programs ? tr.programs[prog - 1] : null; return g ? { patch: g.patch || tr.patch, kit: g.kit || tr.kit } : { patch: tr.patch, kit: tr.kit }; };
 /** @param {Patch | null | undefined} p */
@@ -2330,9 +2351,10 @@ B.fitBudget = (song, pool) => {
   for (let guard = 0; guard < 64 && b.peak > pool; ++guard) {
     let best = /** @type {{ o: Operator, save: number, t: number, name: string, k: number } | null} */ (null); // the dearest operator anywhere the busiest section plays
     (song.tracks || []).forEach((tr, t) => [tr.patch].concat(tr.kit || [], ...(tr.programs || []).map(g => [g.patch].concat(g.kit || []))).forEach(p => (p && p.ops || []).forEach((o, k) => {
-      const n = o.type === 'VOICE' ? o.choir || 1 : o.type === 'PLUCK' || o.type === 'DRUM' ? 1 : o.unison || 1;
-      if (n <= 1 || !B.OP_COST[o.type]) return;
-      const save = B.OP_COST[o.type] * (n - Math.ceil(n / 2));
+      if (!o || !B.OP_COST[o.type]) return;
+      const voice = o.type === 'VOICE', n = voice ? o.choir || 1 : B.unisonOf(o), own = voice ? n : o.unison || 1;   // (the voices it sounds, and what halving takes)
+      if (n <= 1 || own <= 1) return;
+      const save = B.opCost(o) * (n - (voice ? Math.ceil(n / 2) : B.unisonOf(Object.assign({}, o, { unison: Math.ceil(own / 2) }))));
       if (!best || save > best.save) best = { o, save, t, name: tr.name, k };
     })));
     if (!best) break;

@@ -255,10 +255,10 @@ int Engine::liveNoteOn(int t, int n, int vel) {
 
 void Engine::liveNoteOff(int t, int n, int rvel) {
     liveUp(t, n, sampleClock + uint64_t(blockPos), rvel);
-    recordOff(t, n);
+    recordOff(t, n, rvel);
 }
 
-void Engine::recordOff(int t, int n) {
+void Engine::recordOff(int t, int n, int rvel) {
     if (t < 0 || t >= numTracks || n < 0 || n > 127 || cur == nullptr) return;
     TrackRt& rt = trk[size_t(t)];
     if (!rt.recHeld[n]) return;
@@ -269,6 +269,7 @@ void Engine::recordOff(int t, int n) {
     RecordEvent e;
     e.on = false; e.t = t; e.pat = pat; e.s = rt.recS[n]; e.n = rt.recN[n];
     e.l = std::clamp(int(std::lround(now - rt.recAt[n])), 1, tr.patterns[size_t(pat)].len);
+    e.rv = std::clamp(rvel, 0, 127); // (how the key came up: the note's rv, section 57.7)
     records.push(e);
 }
 
@@ -294,7 +295,7 @@ void Engine::handleMidi(const MidiEvent& e) {
             if (rt.sustain) { // the key is up: its length is recorded now, the sound waits for the pedal
                 rt.sustained[note] = true;
                 rt.keyRel[note & 127] = uint8_t(rvel & 127);
-                recordOff(t, note);
+                recordOff(t, note, rvel);
             } else liveNoteOff(t, note, rvel);
         } else if (type == 0xD0) { // channel pressure (section 57.3)
             rt.pressure = float(e.d1 & 127) / 127.f;

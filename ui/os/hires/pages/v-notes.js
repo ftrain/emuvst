@@ -658,11 +658,12 @@ const W = V.W;
 /** @param {Track} tr @param {HiPattern} p @param {number} x0 @param {number} y0 @param {number} w @param {number} h @param {number} xs @param {number} vis @param {number} [rr] */
 function lower(tr, p, x0, y0, w, h, xs, vis, rr = 0) {
   const ctx = C.ctx(), selIdx = sel(ctx), first = selIdx.length ? p.notes[selIdx[0]] : null;
-  U.roll.lane = U.roll.lane >= p.lanes.length || U.roll.lane < -1 ? -1 : U.roll.lane;
-  const j = U.roll.lane, sideW = first && !V.drum() && j === -1 ? 300 : 0, lw = w - (sideW ? sideW + 8 : 0);
+  U.roll.lane = U.roll.lane >= p.lanes.length || U.roll.lane < -2 ? -1 : U.roll.lane;
+  const j = U.roll.lane, sideW = first && !V.drum() && j < 0 ? 300 : 0, lw = w - (sideW ? sideW + 8 : 0);
   // the tabs: velocity, then each lane, then + LANE
   const f = K.flow(x0, y0, 3);
   K.button('lane.t-1', f.take(70), y0, 70, 18, { cmd: 'lane.tab', args: { j: -1 }, font: 'small' });
+  K.button('lane.t-2', f.take(88), y0, 88, 18, { cmd: 'lane.tab', args: { j: -2 }, font: 'small' }); // (how each key came up: spec 57.7)
   p.lanes.forEach((l, k) => { const nm = laneName(ctx, k), lw2 = Math.min(120, Math.ceil(G.tw(nm, 'small')) + 14); if (f.x + lw2 > x0 + lw - 60) return; K.button('lane.t' + k, f.take(lw2), y0, lw2, 18, { cmd: 'lane.tab', args: { j: k }, label: G.fit(nm, lw2 - 8, 'small'), font: 'small', face: l.on === 0 ? 'g9' : null }); }); // (a long name, INSERT 1 · FILTER · RESONANCE, cut to its 120 px)
   K.menuButton('lane.add', f.take(56), y0, 56, 18, { cmd: 'menu.laneAdd', menuW: 220, items: () => destItems(C.ctx(), 'lane.add', {}) });
   K.button('lane.zo', f.take(20), y0, 20, 18, { cmd: 'lane.zoom', args: { d: -1 } }); K.button('lane.zi', f.take(20), y0, 20, 18, { cmd: 'lane.zoom', args: { d: 1 } });
@@ -690,14 +691,14 @@ function lower(tr, p, x0, y0, w, h, xs, vis, rr = 0) {
   // the values
   const gy = y1 + 22, gh = y0 + h - gy, labW = V.drum() ? 128 : V.mono() && U.roll.view === 1 ? 70 : 38, gx0 = x0 + labW, gw = lw - labW - (sideW ? 0 : rr), sw = gw / vis, gx = gx0 - xs * sw;
   G.well(x0, gy, lw, gh, 'well');
-  K.label('lane.lab', x0 + 4, gy + gh / 2, labW - 8, j < 0 ? 'VEL' : 'LANE', 'wellText', 'small');
+  K.label('lane.lab', x0 + 4, gy + gh / 2, labW - 8, j === -2 ? 'REL' : j < 0 ? 'VEL' : 'LANE', 'wellText', 'small');
   const col = G.TRACK[U.track % 8];
   G.clip(gx0, gy, gw, gh);
   for (let st = 0; st <= p.len; ++st) G.fill(gx + st * sw, gy, 1, gh, st % 4 === 0 ? 'wellLine2' : 'wellLine');
   const ps = V.playStep(U.track);
   if (ps != null) G.fill(gx + ps * sw, gy, 2, gh, 'play');
   const bar = (/** @type {number} */ st, /** @type {number} */ v, /** @type {Colour} */ c2) => G.fill(gx + st * sw + 2, Math.round(gy + gh - (gh - 4) * v / 127), Math.max(1, sw - 3), Math.round((gh - 4) * v / 127), c2);
-  if (j < 0) { const chosen = new Set(selIdx); for (let st = 0; st < p.len; ++st) { const ns = p.notes.filter((n, i) => n.s === st && (selIdx.length ? chosen.has(i) : !V.drum() || n.n === U.pad)); if (ns.length) bar(st, Math.max(...ns.map(n => n.v)), selIdx.length ? col + 'l' : col); } }
+  if (j < 0) { const chosen = new Set(selIdx), rel = j === -2; for (let st = 0; st < p.len; ++st) { const ns = p.notes.filter((n, i) => n.s === st && (selIdx.length ? chosen.has(i) : !V.drum() || n.n === U.pad)); if (ns.length) bar(st, Math.max(...ns.map(n => rel ? (n.rv == null ? 64 : n.rv) : /** @type {number} */ (n.v))), rel ? (selIdx.length ? 't3' : 'g6') : selIdx.length ? col + 'l' : col); } }
   else {
     const l = p.lanes[j];
     l.vals.forEach((v, st) => { if (v >= 0) bar(st, v, l.on === 0 ? 'g6' : 't3'); });
@@ -715,20 +716,21 @@ function lower(tr, p, x0, y0, w, h, xs, vis, rr = 0) {
   if (U.roll.lline) { const [a, b, c2, d2] = U.roll.lline; G.line(a, b, c2, d2, 'white', 1); }
   G.unclip();
   const stepAt = (/** @type {number} */ mx) => clamp(Math.floor((mx - gx) / sw), 0, p.len - 1), valAt = (/** @type {number} */ my) => clamp(Math.round((gy + gh - my) / gh * 127), 0, 127);
-  K.region(gx0, gy, gw, gh, { id: j < 0 ? 'low.vel' : 'low.lane', cursor: 'pencil', cmds: ['lane.set', 'lane.line'], tip: (U.roll.ltool ? 'Draw a straight line' : j < 0 ? (selIdx.length ? 'Velocity of the selected notes' : 'Draw velocities') : 'Draw the lane'),
+  K.region(gx0, gy, gw, gh, { id: j === -2 ? 'low.rvel' : j < 0 ? 'low.vel' : 'low.lane', cursor: 'pencil', cmds: ['lane.set', 'lane.line'], tip: (U.roll.ltool ? 'Draw a straight line' : j === -2 ? (selIdx.length ? 'Release velocity of the selected notes' : 'Draw release velocities') : j < 0 ? (selIdx.length ? 'Velocity of the selected notes' : 'Draw velocities') : 'Draw the lane'),
     down: (mx, my) => { const d = /** @type {KitDrag} */ (K.drag); d.s0 = stepAt(mx); d.v0 = valAt(my); if (U.roll.ltool) return; C.exec('lane.set', { j, s: d.s0, v: d.v0 }, { merge: 'drag:' + d.t0 }); },
     move: (mx, my) => { const d = /** @type {KitDrag} */ (K.drag); if (U.roll.ltool) { U.roll.lline = [gx + (d.s0 + 0.5) * sw, gy + gh - (gh - 4) * d.v0 / 127, mx, my]; return; } C.exec('lane.set', { j, s: stepAt(mx), v: valAt(my) }, { merge: 'drag:' + d.t0 }); },
     up: (mx, my, d) => { U.roll.lline = null; if (U.roll.ltool && d) { const s1 = stepAt(mx), v1 = valAt(my); C.exec('lane.line', s1 >= d.s0 ? { j, s0: d.s0, v0: d.v0, s1, v1 } : { j, s0: s1, v0: v1, s1: d.s0, v1: d.v0 }); } },
     dbl: mx => { if (j >= 0) C.exec('lane.set', { j, s: stepAt(/** @type {number} */ (mx)), v: -1 }); }, // (the kit gives it the point)
     hwheel: stepsWheel });
   if (sideW && first) { // the selected notes: their settings, together
-    /** @template {object} X @param {'v' | 'p' | 'c' | 'r' | 'g' | 'a'} k @param {X} extra */
-    const fb = (k, extra) => ({ cmd: 'sel.field', args: { k }, get: () => first[k] == null ? /** @type {Record<string, number>} */ ({ c: 0, r: 1, g: 0, a: 0 })[k] : first[k], set: (/** @type {number} */ v) => C.exec('sel.field', { k, value: v }), tip: C.tipOf('sel.field', { k }), ...extra });
+    /** @template {object} X @param {'v' | 'p' | 'c' | 'r' | 'g' | 'a' | 'rv'} k @param {X} extra */
+    const fb = (k, extra) => ({ cmd: 'sel.field', args: { k }, get: () => first[k] == null ? /** @type {Record<string, number>} */ ({ c: 0, r: 1, g: 0, a: 0, rv: 64 })[k] : first[k], set: (/** @type {number} */ v) => C.exec('sel.field', { k, value: v }), tip: C.tipOf('sel.field', { k }), ...extra });
     const sx = x0 + lw + 8;
     G.fill(sx, y1, sideW, y0 + h - y1, 'g12'); G.frame(sx, y1, sideW, y0 + h - y1, 'g6');
     K.label('sel.t', sx + 6, y1 + 9, sideW - 12, selIdx.length > 1 ? selIdx.length + ' NOTES · THE FIRST ' + M.noteName(first.n) : 'NOTE ' + M.noteName(first.n) + ' · STEP ' + (first.s + 1), 'ink', 'small');
-    const g2 = K.grid(sx + 6, y1 + 20, sideW - 12, y0 + h - y1 - 26, 2, 3, 4);
+    const g2 = K.grid(sx + 6, y1 + 20, sideW - 12, y0 + h - y1 - 26, 2, 4, 4);
     let cc = g2(0, 0); K.field('sel.v', cc.x, cc.y, cc.w, cc.h, fb('v', { label: 'VEL', min: 1, max: 127, def: 100 }));
+    cc = g2(0, 3); K.field('sel.rv', cc.x, cc.y, cc.w, cc.h, fb('rv', { label: 'REL VEL', min: 0, max: 127, def: 64 })); // (its release velocity, spec 57.7)
     cc = g2(1, 0); K.field('sel.p', cc.x, cc.y, cc.w, cc.h, fb('p', { label: 'CHANCE', min: 0, max: 100, def: 100, fmt: K.pct }));
     cc = g2(0, 1); K.pick('sel.c', cc.x, cc.y, cc.w, cc.h, fb('c', { label: 'WHEN', opts: D.CONDS, def: 0 }));
     cc = g2(1, 1); K.field('sel.r', cc.x, cc.y, cc.w, cc.h, fb('r', { label: 'RATCHET', min: 1, max: 8, def: 1 }));

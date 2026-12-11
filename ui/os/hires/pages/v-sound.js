@@ -368,7 +368,8 @@ function back(op, k, x, y, w, heard, tc) {
     case 'PLUCK': F('pos', g(row, 0), 'pos', { label: 'BRIGHT', def: 80, tip: 'Brightness' }); F('damp', g(row, 1), 'damp'); row++; ratio(); pmod(); panVel(); break;
     default: if (M.KINDS[t]) { // (spec 57) a kind's fields, from the engine's table (M.KINDS): two a row, then pitch and pan
       M.kindFields(op).forEach(([key, label, tip], i) => { const c = g(row + (i >> 1), i & 1);
-        if (key === 'partials') partialsBox(op, k, c.x, c.y, c.w, 18, tc);
+        if (key === 'partials' && window.S88App.isResynth(op)) { rsBox(op, k, c.x, c.y, c.w - 58, 18, tc); K.button('op' + k + '.rs', c.x + c.w - 56, c.y, 56, 18, { cmd: 'op.resynth', args: { k }, font: 'small', icon: null }); } // (57.8: what was kept, or the drawn ones while it is found live)
+        else if (key === 'partials') partialsBox(op, k, c.x, c.y, c.w, 18, tc);
         else if (key === 'sample') K.menuButton('op' + k + '.smp', c.x, c.y, c.w, 18, { cmd: 'menu.opSample', label: D.sampleLabel(op), menuW: 160, items: () => sampleCats(k, op) });
         else if (key === 'table') { const sets = D.tableSets(M.song); K.pick('op' + k + '.table', c.x, c.y, c.w, 18, { cmd: 'op.table', opts: sets.map(s => s.name), get: () => Math.max(0, sets.findIndex(s => s.name === (op.table || 'SAW'))), set: v => C.exec('op.table', { k, value: v }), def: 0, tip: C.tipOf('op.table', { k }) }); }
         else F(key, c, key, { label, tip }); });
@@ -400,6 +401,20 @@ function back(op, k, x, y, w, heard, tc) {
 }
 // ADDITIVE's sixteen partials as bars: drag across them to draw (section 31); one undo step a drag
 V.partialsBox = (op, k, x, y, w, h, tc) => partialsBox(op, k, x, y, w, h, tc);
+V.rsBox = (op, k, x, y, w, h, tc) => rsBox(op, k, x, y, w, h, tc);
+// ADD RESYNTH's kept analysis (57.8): a bar a partial at its loudest, the noise last in grey, each drawn to set it (its own
+// envelope kept, scaled); with nothing kept, the drawn partials (MORPH's other end) and LIVE over them
+/** @param {Operator} op @param {number} k @param {number} x @param {number} y @param {number} w @param {number} h @param {Colour} tc */
+function rsBox(op, k, x, y, w, h, tc) {
+  const rs = op.rs;
+  if (!rs) { partialsBox(op, k, x, y, w, h, tc); K.label('op' + k + '.rslive', x + w - 30, y + h / 2, 28, 'LIVE', 'g6', 'small'); return; }
+  const n = 17, bw = (w - 4) / n, id = 'op' + k + '.rsparts';
+  G.well(x, y, w, h);
+  for (let i = 0; i < n; ++i) { const v = i < 16 ? window.S88App.rsPeak(rs, i) : rs.n || 0, bh = Math.round((h - 4) * v / 100); if (bh > 0) G.fill(Math.round(x + 2 + i * bw), y + h - 2 - bh, Math.max(1, Math.round(bw) - 1), bh, i < 16 ? tc : 'g6'); }
+  const at = (/** @type {number} */ mx, /** @type {number} */ my) => ({ h: clamp(Math.floor((mx - x - 2) / bw), 0, n - 1), value: clamp(Math.round((y + h - 2 - my) / (h - 4) * 100), 0, 100) });
+  const draw = (/** @type {number} */ mx, /** @type {number} */ my) => C.exec('op.rsPartial', Object.assign({ k }, at(mx, my)), { merge: 'rsparts:' + (K.drag ? K.drag.t0 : 0) });
+  K.region(x, y, w, h, { id, cmd: 'op.rsPartial', cursor: 'pencil', tip: C.tipOf('op.rsPartial', { k, h: 0 }), down: draw, move: draw });
+}
 /** @param {Operator} op @param {number} k @param {number} x @param {number} y @param {number} w @param {number} h @param {Colour} tc */
 function partialsBox(op, k, x, y, w, h, tc) {
   const ps = Array.isArray(op.partials) ? op.partials : [100], n = 16, bw = (w - 4) / n, id = 'op' + k + '.parts';

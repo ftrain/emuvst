@@ -72,7 +72,7 @@
     {
       "name": "VELOCITY AND THE LANES",
       "where": "the bottom of the page",
-      "text": "Tabs for VELOCITY and each lane, then + LANE to add one that moves any setting. Draw the values with DRAW, or a straight line with LINE. A lane can play LOOP, ONCE or PING-PONG, be turned off, and move between its steps in a SHAPE (STEP, GLIDE, CURVE, RISE, FALL) by its INT. RAMP, SMOOTH, INVERT, RANDOMIZE, HUMANIZE and CLEAR reshape it.",
+      "text": "Tabs for VELOCITY, RELEASE VEL (how fast each key comes up) and each lane, then + LANE to add one that moves any setting. Draw the values with DRAW, or a straight line with LINE. A lane can play LOOP, ONCE or PING-PONG, be turned off, and move between its steps in a SHAPE (STEP, GLIDE, CURVE, RISE, FALL) by its INT. RAMP, SMOOTH, INVERT, RANDOMIZE, HUMANIZE and CLEAR reshape it.",
       "cmds": ["lane.tab", "menu.laneAdd", "lane.add", "menu.laneDst", "lane.dst", "lane.play", "lane.on", "lane.shape", "lane.intensity", "lane.tool", "lane.set", "lane.line", "lane.ramp", "lane.smooth", "lane.invert", "lane.randomize", "lane.humanize", "lane.clear", "lane.remove", "lane.zoom", "sel.velocity"]
     },
     {
@@ -83,8 +83,8 @@
     },
     {
       "name": "THE NOTE PANEL",
-      "where": "beside the velocity lane, while notes are selected",
-      "text": "The selected notes' settings, set for all of them together: VEL, the CHANCE it plays, WHEN it plays (ALWAYS, 1 IN 2 to 1 IN 4, FILL or NOT FILL), RATCHET (repeats within its step), SLIDE and ACCENT.",
+      "where": "beside the velocity lanes, while notes are selected",
+      "text": "The selected notes' settings, set for all of them together: VEL, REL VEL (its release velocity, 64 unless set), the CHANCE it plays, WHEN it plays (ALWAYS, 1 IN 2 to 1 IN 4, FILL or NOT FILL), RATCHET (repeats within its step), SLIDE and ACCENT.",
       "cmds": ["sel.field"]
     }
   ],

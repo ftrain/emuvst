@@ -2,6 +2,7 @@
 // WasmApi.cpp both come here; they add only what is theirs (files, dialogs, decoding audio files).
 #include "Mangles.h"
 #include "Micro.h"
+#include "Kinds.h"
 #include "Studio.h"
 #include <set>
 #include "Words.h"
@@ -260,6 +261,22 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         const int op = a[1].isString() ? audioEditIndex(a[1].str()) : I(1, -1);
         const int r = editAudio(I(0, -1), op, long(D(2, 0)), long(D(3, 0)), a[4]);
         return r;
+    }
+    // ---- ADD RESYNTH's analysis kept (57.8): (sample group) -> { hop, g, n, r, a } for the operator's "rs", null if none
+    if (cmd == "resynthOf") {
+        const int i = bnk.findGroup(a[0].str(""));
+        int rr = 0;
+        const int at = i >= 0 ? bnk.pick(i, 60, 100, 0, rr, 0) : -1;
+        if (at < 0 || size_t(at) >= bnk.samples.size() || !bnk.samples[size_t(at)].data) return Json();
+        Resynth r;
+        kind::analyseResynth(bnk.samples[size_t(at)], r);
+        if (r.frames < 1) return Json();
+        Json o = Json::object(), ra = Json::array(), fr = Json::array();
+        o.set("hop", std::round(double(r.hop) * 100) / 100); o.set("g", double(r.gain)); o.set("n", double(r.noise));
+        for (int h = 0; h < numPartials; ++h) ra.push(double(r.ratio[size_t(h)]));
+        for (int f = 0; f < r.frames; ++f) { Json x = Json::array(); for (int h = 0; h < numPartials; ++h) x.push(double(r.amp[size_t(f)][size_t(h)])); fr.push(x); }
+        o.set("r", ra); o.set("a", fr);
+        return o;
     }
     // ---- RESAMPLE TO CUBE (14.9, section 46)
     if (cmd == "audioCube") return startCube(I(0, -1), a[1].str("")); // (track, name) -> started; audioCubeStatus says when it is done

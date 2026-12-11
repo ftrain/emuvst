@@ -298,8 +298,8 @@ function subs(r) {
 
 // ======================================================================= EDIT: what to do with the notes chosen
 const selN = () => U.roll.sel.map(i => V.pattern().notes[i]).filter(Boolean);
-const selAvg = (/** @type {string} */ k) => { const ns = selN(); return ns.length ? Math.round(ns.reduce((a, n) => a + (/** @type {Record<string, number>} */ (/** @type {unknown} */ (n))[k] == null ? /** @type {Record<string, number>} */ ({ v: 100, p: 100, c: 0, r: 1, g: 0, a: 0 })[k] : /** @type {Record<string, number>} */ (/** @type {unknown} */ (n))[k]), 0) / ns.length) : 0; };
-const fieldBind = (/** @type {string} */ k, /** @type {string} */ label, /** @type {number} */ min, /** @type {number} */ max) => ({ cmd: 'sel.field', get: () => selAvg(k), set: (/** @type {number} */ v) => C.exec('sel.field', { k, value: v }), min, max, step: 1, def: /** @type {Record<string, number>} */ ({ v: 100, p: 100, c: 0, r: 1 })[k], tip: C.tipOf('sel.field', { k }), label });
+const selAvg = (/** @type {string} */ k) => { const ns = selN(); return ns.length ? Math.round(ns.reduce((a, n) => a + (/** @type {Record<string, number>} */ (/** @type {unknown} */ (n))[k] == null ? /** @type {Record<string, number>} */ ({ v: 100, p: 100, c: 0, r: 1, g: 0, a: 0, rv: 64 })[k] : /** @type {Record<string, number>} */ (/** @type {unknown} */ (n))[k]), 0) / ns.length) : 0; };
+const fieldBind = (/** @type {string} */ k, /** @type {string} */ label, /** @type {number} */ min, /** @type {number} */ max) => ({ cmd: 'sel.field', get: () => selAvg(k), set: (/** @type {number} */ v) => C.exec('sel.field', { k, value: v }), min, max, step: 1, def: /** @type {Record<string, number>} */ ({ v: 100, p: 100, c: 0, r: 1, rv: 64 })[k], tip: C.tipOf('sel.field', { k }), label });
 // the word picked (WORDS): its sounds and where they came from, how early its consonants come, how it is said, the
 // language, the words of another track, SAY IT
 LO.SHEETS.word = () => {
@@ -336,6 +336,7 @@ function edit(r) {
     { row: [B('notes.transpose', { d: -1 }, 'TRANSPOSE', 'down'), B('notes.transpose', { d: 1 }, 'TRANSPOSE', 'up'), B('words.open', {}, 'LYRIC', 'pVoice')] },
     { head: 'THE NOTES CHOSEN' },
     { draw: (/** @type {number} */ xx, /** @type {number} */ y, /** @type {number} */ ww, /** @type {number} */ h) => LO.bar('lo.n.vel', xx, y, ww, h, { cmd: 'sel.velocity', args: {}, get: () => selAvg('v'), set: v => C.exec('sel.velocity', { v }), min: 1, max: 127, step: 1, def: 100, tip: C.tipOf('sel.velocity') }, 'VELOCITY', 'select') },
+    { draw: (/** @type {number} */ xx, /** @type {number} */ y, /** @type {number} */ ww, /** @type {number} */ h) => LO.bar('lo.n.rvel', xx, y, ww, h, fieldBind('rv', 'RELEASE VEL', 0, 127), 'RELEASE VEL', 'select') },
     { draw: (/** @type {number} */ xx, /** @type {number} */ y, /** @type {number} */ ww, /** @type {number} */ h) => LO.bar('lo.n.chance', xx, y, ww, h, fieldBind('p', 'CHANCE', 0, 100), 'CHANCE', 'select') },
     { row: [{ draw: (/** @type {number} */ xx, /** @type {number} */ y, /** @type {number} */ ww, /** @type {number} */ h) => LO.num('lo.n.cond', xx, y, ww, h, fieldBind('c', 'CONDITION', 0, 5)) }, { draw: (/** @type {number} */ xx, /** @type {number} */ y, /** @type {number} */ ww, /** @type {number} */ h) => LO.num('lo.n.rep', xx, y, ww, h, fieldBind('r', 'REPEAT', 1, 8)) },
       B('sel.field', { k: 'g', value: selAvg('g') ? 0 : 1 }, 'GLIDE', 'slide'), B('sel.field', { k: 'a', value: selAvg('a') ? 0 : 1 }, 'ACCENT', 'accent')], h: 30 },
@@ -343,18 +344,18 @@ function edit(r) {
 }
 
 // ======================================================================= LANES: velocity and the lanes, a finger draws them
-LO.opts['lane.tab'] = () => ['VELOCITY'].concat(V.pattern().lanes.map(l => V.laneDstLabel(l.dst)));
-LO.gets['lane.tab'] = () => (U.roll.lane | 0) + 1;
+LO.opts['lane.tab'] = () => ['VELOCITY'].concat(V.pattern().lanes.map(l => V.laneDstLabel(l.dst)), ['RELEASE VEL']);
+LO.gets['lane.tab'] = () => U.roll.lane === -2 ? V.pattern().lanes.length + 1 : (U.roll.lane | 0) + 1;   // (RELEASE VEL, -2, listed last)
 /** @param {Rect} r */
 function lanes(r) {
   const pat = V.pattern(), x = r.x + 2, w = r.w - 4, y1 = r.y + 1, col = G.TRACK[U.track % 8];
-  if (U.roll.lane >= pat.lanes.length) U.roll.lane = -1;
+  if (U.roll.lane >= pat.lanes.length || U.roll.lane < -2) U.roll.lane = -1;
   const j = U.roll.lane, ln = pat.lanes[j], len = pat.len;
   LO.viewBtn('lo.n.view', x, y1, 72, 'notes');
   // which lane: VELOCITY or one of the pattern's (a sheet of them); add one
-  LO.btn('lo.n.lane', x + 74, y1, w - 74 - 60, 26, { cmd: 'lo.sheet', args: { kind: 'lanes' }, label: j < 0 ? 'VELOCITY' : G.fit(V.laneDstLabel(ln.dst), w - 74 - 60 - 32, 'small'), icon: 'caret', leads: ['lane.dst', 'lane.on', 'lane.play', 'lane.remove'], tip: 'Which lane' });
+  LO.btn('lo.n.lane', x + 74, y1, w - 74 - 60, 26, { cmd: 'lo.sheet', args: { kind: 'lanes' }, label: j === -2 ? 'RELEASE VEL' : j < 0 ? 'VELOCITY' : G.fit(V.laneDstLabel(ln.dst), w - 74 - 60 - 32, 'small'), icon: 'caret', leads: ['lane.dst', 'lane.on', 'lane.play', 'lane.remove'], tip: 'Which lane' });
   LO.btn('lo.n.ladd', x + w - 58, y1, 58, 26, { cmd: 'lo.sheet', args: { kind: 'laneAdd' }, label: 'ADD', icon: 'plus', primary: true, tip: 'Add a lane' });
-  const vals = j < 0 ? Array.from({ length: len }, (_, s) => { const ns = pat.notes.filter(n => n.s === s); return ns.length ? Math.max(...ns.map(n => n.v || 100)) : -1; }) : ln.vals;
+  const vals = j < 0 ? Array.from({ length: len }, (_, s) => { const ns = pat.notes.filter(n => n.s === s); return ns.length ? Math.max(...ns.map(n => j === -2 ? (n.rv == null ? 64 : n.rv) : n.v || 100)) : -1; }) : ln.vals;   // (-2: each note's release velocity, spec 57.7)
   const B = /** @type {LoBtnCell} */ ((cmd, args, label, icon) => ({ btn: { cmd, args, label, icon: icon || null } })), A = { j };
   LO.form('lo.n.ln', { x: r.x + 2, y: r.y + 29, w: r.w - 4, h: r.h - 30 }, [
     { h: 60, draw: (/** @type {number} */ gx, /** @type {number} */ gy, /** @type {number} */ gw, /** @type {number} */ gh) => {
@@ -377,7 +378,7 @@ function lanes(r) {
     ln && (ln.shape || 'STEP') !== 'STEP' ? { bar: 'lane.intensity', args: A, label: 'INTENSITY', col: 'g3', o: { min: 0, max: 100, def: 50, step: 1, fmt: (/** @type {number} */ v) => Math.round(v) + '%' } } : null,
   ]);
 }
-LO.SHEETS.lanes = () => ({ title: 'LANES', items: [{ label: 'VELOCITY', cmd: 'lane.tab', args: { j: -1 }, on: U.roll.lane === -1 }].concat(V.pattern().lanes.map((l, j) => ({ label: V.laneDstLabel(l.dst), hint: l.on === 0 ? 'OFF' : l.play, cmd: 'lane.tab', args: { j }, on: U.roll.lane === j }))) });
+LO.SHEETS.lanes = () => ({ title: 'LANES', items: [{ label: 'VELOCITY', cmd: 'lane.tab', args: { j: -1 }, on: U.roll.lane === -1 }, { label: 'RELEASE VEL', hint: 'KEY UP', cmd: 'lane.tab', args: { j: -2 }, on: U.roll.lane === -2 }].concat(V.pattern().lanes.map((l, j) => ({ label: V.laneDstLabel(l.dst), hint: l.on === 0 ? 'OFF' : l.play, cmd: 'lane.tab', args: { j }, on: U.roll.lane === j }))) });
 LO.SHEETS.laneAdd = () => ({ title: 'ADD A LANE', items: V.laneDsts().map(dst => ({ label: V.laneDstLabel(dst), cmd: 'lane.add', args: { dst } })) });
 LO.SHEETS.laneDst = () => { const j = U.roll.lane; return { title: 'THE LANE MOVES', items: V.laneDsts().map(dst => ({ label: V.laneDstLabel(dst), cmd: 'lane.dst', args: { j, dst }, on: (V.pattern().lanes[j] || {}).dst === dst })) }; };
 
