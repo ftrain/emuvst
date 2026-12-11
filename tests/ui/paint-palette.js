@@ -75,6 +75,11 @@ module.exports = (H, assert) => {
     assert(f0.every((v, i) => g0[i] === map(v)) && f1.every((v, i) => g1[i] === map(v)), 'and their pixels');
     assert(Doc.history[Doc.history.length - 2] === top0);
     assert(!C.when('paint.swap', { a: 7, b: 7 }), 'a colour with itself: nothing');
+    // the cycles stay where they are, as the 1988 paint programs had them: a range is palette places, not colours
+    Doc.dispatch(PT.cycleOps(M.song, [{ lo: 4, hi: 8, rate: 8, beat: 0, rev: 0, on: 1 }]), { label: 'TEST' });
+    const cyc0 = JSON.stringify(PT.cyclesOf(M.song)); C.exec('paint.swap', { a: 5, b: 9 });
+    assert.strictEqual(JSON.stringify(PT.cyclesOf(M.song)), cyc0, 'SWAP across a cycle\'s edge leaves its range as it was');
+    V.undo(); Doc.dispatch(PT.cycleOps(M.song, []), { label: 'TEST' });
     // a clip from a file (its frames one string): the same look, kept as a string a frame now
     const rgba = k => { const p = new Uint8ClampedArray(PT.W * PT.H * 4); for (let i = 0; i < PT.W * PT.H; ++i) { p[i * 4] = (i + k * 40) % 256; p[i * 4 + 1] = (i >> 6) & 255; p[i * 4 + 3] = 255; } return p; };
     Doc.dispatch(vid.clipOps(M.song, slot, vid.clipFromRGBA('FILE', [rgba(0), rgba(1)])), { label: 'TEST' });

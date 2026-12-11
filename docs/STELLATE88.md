@@ -5899,8 +5899,11 @@ pulled toward its own grey (g = its Y x 15, rounded) in 12-bit steps, each step 
 and the hue holds, until it is legal (a grey always is); the legal colours are left as they are. Full red becomes #D11.
 
 The chip's side (the CLIP source's palette turned by the same rule) is 43.19. The key's checker, the guides and
-twitter are the screen's only (nothing of them is in the song); TV ROUND is the ellipse tool's. SWAP does not move the
-cycles' ranges: a cycle over one of the two entries swapped turns differently after.
+twitter are the screen's only (nothing of them is in the song); TV ROUND is the ellipse tool's. SWAP leaves the cycles'
+ranges where they are, as the 1988 paint programs did: a range is a run of palette places (an IFF picture's CRNG,
+low to high), not of colours, and their exchange of two colours never moved one. So a swap across a range's edge
+changes what turns: a colour swapped into the run cycles after, one swapped out stops (Paul, 2026-12-11: "Just do what
+legacy systems did for cycling").
 
 ### 43.19 The chip's side of PAINT: colour cycling, a channel turned in depth, STEP (2026-12-11, as built)
 
