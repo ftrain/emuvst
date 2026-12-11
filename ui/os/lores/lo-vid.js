@@ -5,7 +5,7 @@
 // every view has the picture at its top.
 (function () {
 'use strict';
-const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C, LO = V.lo, vid = V.vid;
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo), vid = V.vid;
 const A = window.S88App, VP = A.vidParts, CH = [0, 1, 2, 3], SLOTS = VP.SLOTS, CHCOL = VP.CHCOL;
 const BL = () => V.channel; // (BLOCKS: os/hires/channel.js)
 LO.EXCLUDE = LO.EXCLUDE || {};
@@ -31,12 +31,15 @@ Object.assign(LO.opts, O);
 // ---- rows
 const idOf = (/** @type {string} */ cmd, /** @type {any} */ args) => 'lo.vd.' + cmd.slice(4) + Object.values(args || {}).join('.');
 // a value as a bar (its range the command's, VID's or BLOCKS')
-const bar = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label, /** @type {string} */ col, /** @type {any} */ o) => ({ h: LO.ROW, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) =>
+/** @param {string} cmd @param {any} args @param {string} label @param {string} col @param {any} [o] */
+const bar = (cmd, args, label, col, o) => ({ h: LO.ROW, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) =>
   LO.bar(idOf(cmd, args), x, y, w, h, Object.assign(VP.bind(cmd, args), BL().RANGES[cmd] || {}, o || {}), label, col || 'select') });
-const num = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label, /** @type {any} */ o) => ({ h: LO.ROW, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) =>
+/** @param {string} cmd @param {any} args @param {string} label @param {any} [o] */
+const num = (cmd, args, label, o) => ({ h: LO.ROW, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) =>
   LO.num(idOf(cmd, args), x, y, w, h, Object.assign(VP.bind(cmd, args), BL().RANGES[cmd] || {}, { label }, o || {})) });
 const pick = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label) => ({ pick: cmd, args, label });
-const btn = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label, /** @type {string | null} */ icon, /** @type {any} */ o) => ({ btn: Object.assign({ cmd, args, label, icon }, o || {}) });
+/** @param {string} cmd @param {any} args @param {string} label @param {string | null} icon @param {any} [o] */
+const btn = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon }, o || {}) });
 const field = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {number} */ max) => ({ field: cmd, args, max, upper: true });
 // the picture, as big as it goes in the width it is given (at most its rows' height)
 function picture(/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) {
@@ -53,7 +56,7 @@ const chans = () => ({ row: CH.map(i => btn('vid.sel', { ch: i }, (i + 1) + ' ' 
 // ======================================================================= the views
 function pictureRows(/** @type {number} */ w, /** @type {number} */ room) {
   const s = M.song, rows = /** @type {any[]} */ ([picRow(Math.min(Math.round(w * vid.H / vid.W), Math.max(60, room - 4 * (LO.ROW + LO.GAP) - 30)))]);
-  rows.push({ row: [btn('vid.full', {}, 'FULL SCREEN', 'full'), { label: vid.meter() ? 'CHIP ' + Math.round(vid.meter().next / vid.meter().budget * 100) + '% · ' + Math.round(vid.meter().rate) + ' FPS' : '', col: 'g5' }] });
+  rows.push({ row: [btn('vid.full', {}, 'FULL SCREEN', 'full'), { label: vid.meter() ? 'CHIP ' + Math.round(/** @type {VidMeter} */ (vid.meter()).next / /** @type {VidMeter} */ (vid.meter()).budget * 100) + '% · ' + Math.round(/** @type {VidMeter} */ (vid.meter()).rate) + ' FPS' : '', col: 'g5' }] });
   CH.forEach(i => rows.push({ row: [Object.assign(btn('vid.sel', { ch: i }, String(i + 1), null, { on: (vid.ui().sel | 0) === i, col: CHCOL[i] }), { w: 26 }), bar('vid.fader', { ch: i }, vid.get(s, i, 'gen'), CHCOL[i]),
     Object.assign(btn('vid.mute', { ch: i }, '', 'mute'), { w: 28 }), Object.assign(btn('vid.solo', { ch: i }, '', 'solo'), { w: 28 })] }));
   return rows;
