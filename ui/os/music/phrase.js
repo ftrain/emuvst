@@ -226,9 +226,12 @@ const rows = (notes, o = {}) => trackerCells(notes, o).map((c, i) => String((o.f
 // step, imitated a third below, over the dominant held. A stretto: the entries again, half a subject apart. The close:
 // a pedal on the tonic and the tonic chord. Then the strong beats made consonant: a note a second, a tritone or a
 // seventh from the voices under it moves a step of the scale. What it gives is notes, a voice each, for the screen to
-// write and a person to hear, read (show) and change.
-/** @param {PNote[]} subj @param {{ voices?: number, key?: number, scale?: string }} [o]
- * @returns {{ voices: PNote[][], len: number, plan: string[] }} */
+// write and a person to hear, read (show) and change. o.upto: the fugue as far as a stage and no further (FUGUE_STAGES,
+// from 1: the subject alone, the answer after it, the countersubject and the rest of the exposition, the episode, the
+// stretto, the close), its notes the whole fugue's own, so it is heard as it is built (a lesson's steps).
+const FUGUE_STAGES = ['SUBJECT', 'ANSWER', 'COUNTERSUBJECT', 'EPISODE', 'STRETTO', 'CLOSE'];
+/** @param {PNote[]} subj @param {{ voices?: number, key?: number, scale?: string, upto?: number }} [o]
+ * @returns {{ voices: PNote[][], len: number, plan: string[], stage: number, ends: number[] }} (ends: the step each stage ends at) */
 const fugue = (subj, o = {}) => {
   const V = Math.max(2, Math.min(4, o.voices || 3)), key = o.key || 0, sc = o.scale || 'MAJOR';
   const s0 = Math.min(...subj.map(x => x.s)), S = subj.map(x => ({ s: x.s - s0, n: x.n, l: Math.max(1, Math.round(x.l)) })).sort((a, b) => a.s - b.s || b.n - a.n);
@@ -240,32 +243,33 @@ const fugue = (subj, o = {}) => {
   const CS = dia(inv, -2), FREE = P.retro(CS, 0, L).map((/** @type {PNote} */ x) => ({ s: x.s, n: x.n, l: x.l }));
   /** a voice's entry: the subject or the answer, in its register */ const entry = (/** @type {number} */ v) => oct(v % 2 ? dia(S, 4) : S, -Math.floor(v / 2));
   /** @type {PNote[][]} */ const vs = Array.from({ length: V }, () => []);
-  const plan = [];
+  const plan = [], upto = Math.max(1, Math.min(6, Math.round(o.upto || 6)));
+  /** the stage a note came with */ const G = new Map(), tag = (/** @type {PNote[]} */ ns, /** @type {number} */ g) => { for (const x of ns) G.set(x, g); return ns; };
   // the exposition
   for (let v = 0; v < V; ++v) {
-    vs[v].push(...at(entry(v), v * L));
-    for (let k = v + 1; k < V; ++k) vs[v].push(...at(oct(k === v + 1 ? CS : FREE, -Math.floor(v / 2)), k * L));
+    vs[v].push(...tag(at(entry(v), v * L), v < 2 ? v + 1 : 3));
+    for (let k = v + 1; k < V; ++k) vs[v].push(...tag(at(oct(k === v + 1 ? CS : FREE, -Math.floor(v / 2)), k * L), 3));
   }
   plan.push('EXPOSITION: ' + V + ' ENTRIES, A SUBJECT A BAR' + (L === 16 ? '' : ' (' + L + ' STEPS)') + ', THE ANSWER A FIFTH UP');
   // the episode
   const E0 = V * L, head = S.filter(x => x.s < L / 2), H = Math.max(2, L / 2);
-  for (let k = 0; k < 2; ++k) { vs[0].push(...at(dia(head, -k), E0 + k * H)); vs[1].push(...at(dia(head, -2 - k), E0 + L / 4 + k * H).filter(x => x.s < E0 + L)); }
+  for (let k = 0; k < 2; ++k) { vs[0].push(...tag(at(dia(head, -k), E0 + k * H), 4)); vs[1].push(...tag(at(dia(head, -2 - k), E0 + L / 4 + k * H).filter(x => x.s < E0 + L), 4)); }
   const tonic = S[0].n - (((S[0].n - key) % 12) + 12) % 12, low = tonic - 12 * Math.ceil(V / 2);
-  vs[V - 1].push({ s: E0, n: low + 7, l: L });
+  vs[V - 1].push(...tag([{ s: E0, n: low + 7, l: L }], 4));
   plan.push('EPISODE: THE HEAD SEQUENCED DOWN, IMITATED A THIRD BELOW, OVER THE DOMINANT');
   // the stretto
   const T0 = E0 + L;
   const C0 = Math.ceil((T0 + (V - 1) * (L / 2) + L) / 16) * 16, chord = V === 3 ? [0, 2, 0] : [0, 4, 2, 0]; // (the close on a downbeat, the third in it)
-  for (let v = 0; v < V; ++v) { const t = T0 + v * (L / 2); vs[v].push(...at(entry(v), t)); for (let u = t + L, k = 0; u < C0; u += L, ++k) vs[v].push(...at(oct(k % 2 ? FREE : CS, -Math.floor(v / 2)), u).filter(x => x.s < C0)); }
+  for (let v = 0; v < V; ++v) { const t = T0 + v * (L / 2); vs[v].push(...tag(at(entry(v), t), 5)); for (let u = t + L, k = 0; u < C0; u += L, ++k) vs[v].push(...tag(at(oct(k % 2 ? FREE : CS, -Math.floor(v / 2)), u).filter(x => x.s < C0), 5)); }
   plan.push('STRETTO: THE ENTRIES HALF A SUBJECT APART');
   // the close
   for (let v = 0; v < V; ++v) {
     const last = vs[v].length ? vs[v][vs[v].length - 1].n : tonic; let n = v === V - 1 ? low : stepBy(tonic, chord[v], key, sc);
     if (v !== V - 1) while (n - last > 6) n -= 12; if (v !== V - 1) while (last - n > 6) n += 12;
-    vs[v].push({ s: C0, n, l: 16 });
+    vs[v].push(...tag([{ s: C0, n, l: 16 }], 6));
   }
   plan.push('CLOSE: THE TONIC CHORD, THE BASS ON THE TONIC');
-  const len = Math.min(256, C0 + 16);
+  const ends = [L, 2 * L, V * L, E0 + L, C0, C0 + 16], len = Math.min(256, Math.ceil(ends[upto - 1] / 16) * 16);
   // the strong beats made consonant, each voice against those below it
   const sounding = (/** @type {PNote[]} */ ns, /** @type {number} */ t) => ns.find(x => x.s <= t && x.s + x.l > t);
   for (let v = 0; v < V - 1; ++v) for (const x of vs[v]) {
@@ -275,14 +279,14 @@ const fugue = (subj, o = {}) => {
       if (!bad) break; x.n = stepBy(x.n, tries === 1 ? -2 : 1, key, sc);
     }
   }
-  const out = vs.map(ns => ns.filter(x => x.s < len && x.n >= 0 && x.n <= 127).map(x => ({ s: x.s, n: x.n, l: Math.max(1, Math.min(x.l, len - x.s)) })).sort((a, b) => a.s - b.s));
+  const out = vs.map(ns => ns.filter(x => G.get(x) <= upto && x.s < len && x.n >= 0 && x.n <= 127).map(x => ({ s: x.s, n: x.n, l: Math.max(1, Math.min(x.l, len - x.s)) })).sort((a, b) => a.s - b.s));
   // a voice is one line: a note cut where the next begins
   for (const ns of out) for (let i = 0; i + 1 < ns.length; ++i) if (ns[i + 1].s > ns[i].s && ns[i].s + ns[i].l > ns[i + 1].s) ns[i].l = ns[i + 1].s - ns[i].s;
-  return { voices: out, len, plan };
+  return { voices: out, len, plan: plan.slice(0, Math.max(1, upto - 2)), stage: upto, ends };
 };
 
 const P = {
-  BAR, read, write, readTracker, writeTracker, rows, tname, name, scaleOf, stepBy, SCALES,
+  BAR, FUGUE_STAGES, read, write, readTracker, writeTracker, rows, tname, name, scaleOf, stepBy, SCALES,
   /** semitones */ transpose: (/** @type {PNote[]} */ ns, /** @type {number} */ by) => ns.map(x => Object.assign({}, x, { n: x.n + by })),
   /** steps of the key's scale */ diatonic: (/** @type {PNote[]} */ ns, /** @type {number} */ by, /** @type {number} */ key, /** @type {string} */ scale) => ns.map(x => Object.assign({}, x, { n: stepBy(x.n, by, key, scale) })),
   /** upside down about the first note, in the key */ invert: (/** @type {PNote[]} */ ns, /** @type {number} */ key, /** @type {string} */ scale) => {

@@ -10,7 +10,7 @@ const opts = { get: () => U.console.draft || '', set: v => { U.console.draft = v
 const run = v => { U.console.draft = ''; C.exec('console.line', { value: v }); };
 const draft = () => K.edit && K.edit.id === 'lo.con.field' ? K.edit.value : U.console.draft || '';
 LO.add({ key: 'console', name: 'CONSOLE', icon: 'pConsole', tab: 'more', hi: null, tip: 'Type to the machine: commands, SPL and words like help, where, ls 0',
-  views: [{ key: 'type', name: 'CONSOLE', covers: ['console.line', 'console.clear'] }],
+  views: [{ key: 'type', name: 'CONSOLE', covers: ['console.line', 'console.clear', 'phrase.put', 'phrase.move', 'phrase.fugue'] }],
   draw(r, p) {
     const b = LO.header(r, p, { title: 'CONSOLE' }), co = U.console, rowY = b.y + b.h - LO.ROW, f = K.flow(b.x, rowY, 2);
     if (co.prefill) { const v = co.prefill; co.prefill = ''; co.draft = v; if (K.edit && K.edit.id === 'lo.con.field') { K.edit.value = v; K.edit.caret = K.edit.anchor = v.length; } } // (show: the notes to edit)

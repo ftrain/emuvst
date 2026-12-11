@@ -58,6 +58,17 @@ check(P.name(61, 0) === 'c#4' && P.name(61, 5) === 'db4', 'names by the key');
   check(f.plan.length === 4, 'what it did, in words: ' + f.plan.join(' / '));
 }
 if (failures) { console.log(failures + ' FAILED'); process.exit(1); }
+{ // a fugue as far as a stage: the whole fugue's own notes, so each stage is heard as it arrives
+  const subj = P.read('c4 [d e] f [e d]').notes, o = { voices: 3, key: 0, scale: 'MAJOR' }, full = P.fugue(subj, o);
+  const st = [1, 2, 3, 4, 5, 6].map(k => P.fugue(subj, Object.assign({ upto: k }, o))), count = f => f.voices.reduce((n, v) => n + v.length, 0);
+  check(P.FUGUE_STAGES.length === 6 && st[0].stage === 1 && st[0].len === 16 && J(st[0].voices.map(v => v.length)) === J([subj.length, 0, 0]), 'stage 1: the subject alone, a bar: ' + J(st[0].voices.map(v => v.length)));
+  check(st[1].len === 32 && st[1].voices[1].length === subj.length && st[1].voices[1].every(x => x.s >= 16) && st[1].voices[1][0].n === 67 && !st[1].voices[2].length, 'stage 2: the answer a fifth up, a bar later, alone');
+  check(st[2].len === 48 && st[2].voices[0].some(x => x.s >= 16) && st[2].voices[2].length > 0, 'stage 3: the countersubject under the answer, the third entry');
+  check(st.every((f, i) => !i || (f.len >= st[i - 1].len && count(f) > count(st[i - 1]))), 'each stage adds to the one before: ' + J(st.map(count)));
+  check(J(st[5]) === J(full) && full.stage === 6, 'stage 6 is the whole fugue');
+  const has = (f, g) => g.voices.every((v, i) => v.every(x => f.voices[i].some(y => y.s === x.s && y.n === x.n)));
+  check(st.every(f => has(full, f)), 'a stage\'s notes are the whole fugue\'s own (pitch and place)');
+}
 // intervals
 { let r = P.read('c4 +2 +2 -4', { mode: 'interval' });
   check(r.ok && J(r.notes.map(x => x.n)) === '[60,62,64,60]', 'intervals: semitones from the note before: ' + J(r));
