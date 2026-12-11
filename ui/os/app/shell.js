@@ -142,14 +142,16 @@ C.defs('global', [
 function hearable(a) { const it = A.presetPicker(/** @type {PresetContext} */ (a)).items.find(i => i.name === a.name), p = it && it.rec.pattern; return p && Array.isArray(p.notes) && p.notes.length ? p : null; }
 /** @type {ReturnType<typeof setTimeout>[]} */
 let hearing = [];
-// a pattern played once by the clock of the page (no song edited): on a drum track a note's n is its pad
+// a pattern played once by the clock of the page (no song edited): on a drum track a note's n is its pad, and the
+// engine's noteOn takes the pad (0 to 7) there, as the sequencer plays it, at the note's own level (a ghost soft, an
+// accent loud)
 A.hearPattern = (t, p) => {
   hearing.forEach(clearTimeout); hearing = [];
   const tr = M.song.tracks[t]; if (!tr) return;
   const step = 15000 / (M.song.bpm || 120), drum = tr.mode === 3;
   if (M.start) M.start();
   for (const x of p.notes) {
-    const n = drum ? ((tr.kit && tr.kit[x.n] && typeof tr.kit[x.n].note === 'number') ? /** @type {number} */ (tr.kit[x.n].note) : 36 + x.n) : x.n, v = x.v || 100;
+    const n = drum ? ((x.n % 8) + 8) % 8 : x.n, v = x.v || 100;
     hearing.push(setTimeout(() => { try { M.noteOn(t, n, v); } catch (e) { /* no engine */ } }, x.s * step));
     hearing.push(setTimeout(() => { try { M.noteOff(t, n); } catch (e) { /* no engine */ } }, (x.s + Math.max(0.5, (x.l || 1) - 0.1)) * step));
   }

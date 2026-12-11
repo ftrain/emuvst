@@ -281,6 +281,9 @@ const conOpts = /** @type {Bound<TextOpts, 'get' | 'set'>} */ ({ get: () => U.co
     if (e.key === 'Tab') { const r = A.consoleComplete(ed.value); set(r.text); if (r.list.length) { co.log.push({ k: 'out', s: r.list.slice(0, 40).join('  ') + (r.list.length > 40 ? '  ...' : '') }); co.scroll = 0; } return true; }
     return false;
   } });
+/** where the console's strip starts while it is open (the screen's foot while it is not): what is over the page above it
+ * (a course's card) leaves the log undimmed */
+V.consoleTop = () => U.console.open ? 622 - CON_H - 1 : G.H;
 function consoleStrip() {
   const co = U.console; if (!co.open) return;
   const A = window.S88App, y0 = 622 - CON_H, lh = 13, fy = 622 - 26;

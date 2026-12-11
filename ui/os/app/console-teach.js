@@ -89,10 +89,16 @@ K.WORDS.lesson = async (/** @type {string[]} */ ws) => {
   }
   if (DO[w]) return DO[w]();
   const l = await fetchLesson(w); if (!l || !l.steps.length) return K.err('NO LESSON CALLED ' + w.toUpperCase() + '. lesson LISTS THEM');
+  if (A.course && A.course()) await C.exec('course.stop', {}); // (one at a time: a course under way is left, as its STOP leaves it)
   L = Object.assign(l, { at: -1, marks: /** @type {number[]} */ ([]) }); U.console.at.length = 0; // (the lesson chooses its tracks: out of any part)
   K.out(l.title + ': ' + l.steps.length + ' STEPS. EACH IS SAID AND HEARD. A NUMBER FOLLOWS A LINK; BETWEEN STEPS THE MACHINE IS YOURS.');
   return runStep(0);
 };
+/** the lesson under way left, as its STOP leaves it (a course opened: one at a time) */
+A.lessonStop = () => { if (L) DO.stop(); };
+// a lesson under way: next and back alone step it, as lesson next and lesson back (the cursor's own: > and <, next N, prev)
+K.before.push(async line => { const w = line.trim().toLowerCase(); if (!L || (w !== 'next' && w !== 'back')) return false;
+  K.out('= lesson ' + w); await DO[w](); return true; });
 // a lesson under way and another line run: the way on stays in reach. A line with links of its own gains one more,
 // said; after any other the lesson's links stand as they were last said (their numbers still answer)
 K.after.push(line => { if (!L || /^\s*lesson\b/.test(line)) return; const co = U.console;

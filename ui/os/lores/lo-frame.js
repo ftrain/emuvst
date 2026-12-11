@@ -245,7 +245,7 @@ const SHEETS = LO.SHEETS = {
     const F = U.files; if (!F.songs && !F.loading) { F.loading = true; window.S88L.api('listSongs').then(l => { F.songs = Array.isArray(l) ? l.map(x => ({ name: x.name, modified: x.modified, png: x.png })) : []; F.loading = false; }, () => { F.songs = []; F.loading = false; }); }
     return { title: 'OPEN A SONG', items: [{ label: 'EMPTY SONG', cmd: 'song.init' }]
       .concat((F.songs || []).map(s => ({ label: s.name, hint: 'SAVED', cmd: 'disk.open', args: { name: s.name, kind: 'saved' } })))
-      .concat(window.S88L.loadSongIndex().map(t => ({ label: t.name, hint: 'DEMO', cmd: 'disk.open', args: { name: t.name, kind: 'demo', file: t.file } }))) };
+      .concat(window.S88App.filesParts.songsListed().map(t => ({ label: t.name, hint: t.needs ? 'NEEDS ' + t.needs : 'DEMO', cmd: 'disk.open', args: { name: t.name, kind: 'demo', file: t.file } }))) }; // (the demos, then the extras)
   },
   // a choice (LO.pick): every option of a command's value
   pick: s => { const b = C.bind(s.cmd, s.args || {}), opts = LO.optsOf(s.cmd, s.args || {}), cur = LO.getOf(s.cmd, s.args || {});

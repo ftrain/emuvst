@@ -216,6 +216,62 @@ module.exports = (H, assert) => {
     } finally { if (A.course()) C.exec('course.stop', {}); C.exec('transport.stop', {}); A.setSong(start); H.frames(1); }
   };
 
+  /** the engine, as the browser has it (WebAssembly, the sample library and the tables in): the song set, a scene
+   * launched and played; the samples' RMS over SECS, both channels */
+  const engineHears = async (song, scene, secs = 1.5) => {
+    const fs = require('fs'), path = require('path'), R = path.join(__dirname, '..', '..', 'ui') + '/';
+    const m = await require(R + 's88engine.js')({ wasmBinary: fs.readFileSync(R + 's88engine.wasm'), print() {}, printErr() {} });
+    m._s88_init(48000, 128);
+    const str = x => { const n = m.lengthBytesUTF8(x) + 1, q = m._malloc(n); m.stringToUTF8(x, q, n); return q; };
+    const load = (json, wav, f) => { const j = str(fs.readFileSync(R + json, 'utf8')), b = fs.readFileSync(R + wav), q = m._malloc(b.length); m.HEAPU8.set(b, q); f(j, q, b.length); m._free(j); m._free(q); };
+    load('samples.json', 'samples.wav', (j, q, n) => m._s88_load_library(j, q, n)); load('tables.json', 'tables.wav', (j, q, n) => m._s88_load_tables(j, q, n));
+    const call = (cmd, ...args) => { const a = str(cmd), b = str(JSON.stringify(args)); try { return JSON.parse(m.UTF8ToString(m._s88_call(a, b))); } finally { m._free(a); m._free(b); } };
+    call('setSong', JSON.stringify(song)); call('launchScene', scene); call('play');
+    let sum = 0, n = 0;
+    for (let k = 0; k < secs * 48000 / 128; ++k) { m._s88_process(128); for (const o of [m._s88_out_left() >> 2, m._s88_out_right() >> 2]) for (let i = 0; i < 128; ++i) { const x = m.HEAPF32[o + i]; sum += x * x; ++n; } }
+    return Math.sqrt(sum / n);
+  };
+
+  T['course: HEAR is heard, through the engine (WebAssembly): every course\'s example, the transport started; on DRUM GROOVES the drums alone, through their pads'] = async () => {
+    const start = V.clone(M.song); setUp();
+    try {
+      for (const name of A.courses()) {
+        await C.exec('course.open', { name }); H.frames(1); const v = A.course().voices;
+        const c0 = H.calls.length; await C.exec('course.hear', { which: 'example' }); H.frames(2);
+        const sent = H.calls.slice(c0), ls = sent.find(c => c[0] === 'launchScene');
+        assert(ls && sent.some(c => c[0] === 'play') && M.transport.playing && U.course.hearing === 'example', name + ': HEAR launches the scene and starts the transport: ' + sent.map(c => c[0]).join(' '));
+        assert(A.chart().state === 'LOOPING SCENE' && C.describe('transport.loop').on, name + ': the transport shows it: LOOP lit (a scene, once round): ' + A.chart().state);
+        const song = V.clone(M.song), sc = song.scenes.find(x => x.id === ls[1]);
+        if (name === 'drums') sc.pats[v[2]] = -1; // (the bass under it resting: what is heard is the drums)
+        const rms = await engineHears(song, ls[1]);
+        assert(rms > 0.003, name + ': the example is heard: rms ' + rms.toFixed(4));
+        C.exec('transport.stop', {}); C.exec('course.stop', {}); H.frames(1);
+      }
+    } finally { if (A.course()) C.exec('course.stop', {}); C.exec('transport.stop', {}); A.setSong(start); H.frames(1); }
+  };
+
+  T['course: the card over THE CONSOLE leaves its log undimmed and in reach: the card above the strip'] = async () => {
+    const start = V.clone(M.song); setUp();
+    try {
+      H.page('arrange'); U.console.open = 1; await C.exec('course.open', { name: 'counterpoint' }); H.frames(2);
+      const bg = H.hit('course.bg'), top = V.consoleTop(), nx = H.hit('course.next');
+      assert(top < 622 && bg && bg.y + bg.h <= top + 1 && nx && nx.y + nx.h <= top, 'the card and its dimming above the console: ' + JSON.stringify([bg && [bg.y, bg.h], nx && [nx.y, nx.h], top]));
+      assert(H.hit('console.log') && H.hit('console.field'), 'the console still answers');
+      U.console.open = 0; H.frames(2); const bg2 = H.hit('course.bg'); assert(bg2 && bg2.y + bg2.h > top, 'the console shut: the whole page dimmed');
+    } finally { U.console.open = 0; if (A.course()) C.exec('course.stop', {}); A.setSong(start); H.frames(1); }
+  };
+
+  T['course: a drum track heard by the page (a pattern before it is picked, the console\'s hear): each hit on its own pad, at its own level'] = () => {
+    const start = V.clone(M.song);
+    try {
+      const t = M.song.tracks.findIndex(x => x.mode === 3); assert(t >= 0, 'a drum track');
+      const c0 = H.calls.length;
+      A.hearPattern(t, { len: 4, notes: [{ s: 0, n: 0, l: 1, v: 120 }, { s: 1, n: 1, l: 1, v: 36 }, { s: 2, n: 7, l: 1 }] }); H.wait(2000);
+      const on = H.calls.slice(c0).filter(c => c[0] === 'noteOn').map(c => [c[1], c[2], c[3]]);
+      assert.deepStrictEqual(on, [[t, 0, 120], [t, 1, 36], [t, 7, 100]], 'the pads, the levels: ' + JSON.stringify(on));
+    } finally { A.setSong(start); H.frames(1); }
+  };
+
   T['course: LO-RES SHOW zoomed to fit: the whole cantus across a phone, both voices in view; - goes back to the zoom steps; the card\'s third row'] = async () => {
     const start = V.clone(M.song); setUp();
     try {

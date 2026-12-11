@@ -75,5 +75,24 @@ module.exports = (H, assert) => {
     assert(song.tracks[0].follow === 'OFF', 'the kit does not follow the chords');
     assert.deepStrictEqual(S.validate(song), [], 'a valid song');
   };
+
+  T['gm: THE GM CARD is optional: GENERAL MIDI an extra, listed apart from the demos and asked about before it fetches the card; the boot song and the PWA ask for none of it'] = async () => {
+    await window.S88L.songIndexReady();
+    const F = A.filesParts, items = F.diskItems(), gm = items.find(d => d.file === 'general-midi.json');
+    assert(gm && gm.needs === 'THE GM CARD' && gm.sub === 'NEEDS THE GM CARD', 'the disk says what it needs: ' + JSON.stringify(gm));
+    const sh = F.shelves(items, 4), names = sh.map(r => r.name).filter(Boolean), at = g => sh.findIndex(r => r.name === g);
+    assert(names.join() === 'YOUR SONGS,DEMOS,EXTRAS', 'the shelves: yours, the demos, the extras: ' + names.join());
+    const demos = sh.slice(at('DEMOS'), at('EXTRAS')).flatMap(r => r.items);
+    assert(!demos.some(d => d.file === 'general-midi.json') && sh.slice(at('EXTRAS')).flatMap(r => r.items).some(d => d.file === 'general-midi.json'), 'not among the demos: an extra');
+    assert(F.songsListed().map(t => t.file).pop() === 'general-midi.json', 'listed last (LO-RES\'s OPEN A SONG too)');
+    const was = M.cardIn && M.cardIn('GM');
+    const text = (C.get('disk.open').confirm.text)({ s: M.song }, { kind: 'demo', name: 'GENERAL MIDI', file: 'general-midi.json' });
+    if (!was) assert(/needs THE GM CARD.*9 MB/.test(text), 'opening it asks first, saying what it fetches: ' + text);
+    assert(!/needs/.test((C.get('disk.open').confirm.text)({ s: M.song }, { kind: 'demo', name: 'RIVER', file: 'river.json' })), 'a demo: no such word');
+    // nothing of the card at boot or in the installed app
+    const river = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ui', 'songs', 'river.json'), 'utf8')), demo = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'DEMO.md'), 'utf8');
+    assert(!(river.machine && river.machine.gm) && !/GENERAL MIDI|GM CARD/.test(demo), 'the boot song asks for no card; the demo script does not use it');
+    assert(/files\.filter\(f => !f\.startsWith\('cards\/'\)\)/.test(fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'build_pwa.mjs'), 'utf8')), 'the PWA installs without ui/cards/');
+  };
   return T;
 };

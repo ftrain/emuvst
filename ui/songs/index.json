@@ -182,12 +182,13 @@
  {
   "file": "general-midi.json",
   "name": "GENERAL MIDI",
-  "kind": "showcase",
-  "about": "THE GM CARD: its drum kit, a fingered bass, a grand piano, strings and a flute, five of its 128 programs. The song puts the card in.",
+  "kind": "extra",
+  "about": "THE GM CARD: its drum kit, a fingered bass, a grand piano, strings and a flute, five of its 128 programs. An extra: opening it puts the card in, 9 MB fetched then.",
   "bpm": 100,
   "bars": 24,
   "length": "0:58",
-  "tracks": 5
+  "tracks": 5,
+  "needs": "THE GM CARD"
  },
  {
   "file": "init.json",

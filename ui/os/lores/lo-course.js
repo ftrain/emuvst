@@ -5,11 +5,11 @@
 (function () {
 'use strict';
 const G = window.S88G, V = window.S88V, U = V.U, A = window.S88App, LO = /** @type {S88LoRes} */ (V.lo);
-const ABOUT = /** @type {Record<string, string>} */ ({ counterpoint: 'Two tunes at once, each its own: nine phases, from two notes to a short piece over a cantus. A card each, an example to hear and see, a line to write, and a check.',
-  harmony: 'Four voices in the chorale style: the triad, spacing and doubling, parallels, common tones, inversions, cadences, the seventh, a tune harmonised.',
-  bass: 'Bass lines under chords: the root, the beat, root and fifth, the chord\'s tones, octaves, leading in, walking, off the beat, an acid line.',
-  drums: 'A groove a family, each on one of the kits: four on the floor, the backbeat, the hats\' shape, ghost notes, swing, half time, the clave, a broken beat, a fill.' });
-LO.add({ key: 'course', name: 'COURSES', icon: 'mHELP', tab: 'more', hi: null, tip: 'Courses: a craft a phase at a time, with an example, a task and a check',
+const ABOUT = /** @type {Record<string, string>} */ ({ counterpoint: 'TWO TUNES AT ONCE, EACH ITS OWN: NINE PHASES, FROM TWO NOTES TO A SHORT PIECE OVER A CANTUS. A CARD EACH, AN EXAMPLE TO HEAR AND SEE, A LINE TO WRITE, AND A CHECK.',
+  harmony: 'FOUR VOICES IN THE CHORALE STYLE: THE TRIAD, SPACING AND DOUBLING, PARALLELS, COMMON TONES, INVERSIONS, CADENCES, THE SEVENTH, A TUNE HARMONISED.',
+  bass: 'BASS LINES UNDER CHORDS: THE ROOT, THE BEAT, ROOT AND FIFTH, THE CHORD\'S TONES, OCTAVES, LEADING IN, WALKING, OFF THE BEAT, AN ACID LINE.',
+  drums: 'A GROOVE A FAMILY, EACH ON ONE OF THE KITS: FOUR ON THE FLOOR, THE BACKBEAT, THE HATS\' SHAPE, GHOST NOTES, SWING, HALF TIME, THE CLAVE, A BROKEN BEAT, A FILL.' });
+LO.add({ key: 'course', name: 'COURSES', icon: 'mCOURSE', tab: 'more', hi: null, tip: 'Courses: a craft a phase at a time, with an example, a task and a check',
   views: [{ key: 'list', name: 'COURSES', covers: ['course.open', 'course.resume', 'course.forget', 'course.next', 'course.back', 'course.hear', 'course.show', 'course.check', 'course.skip', 'course.stop', 'course.card', 'course.cantus', 'course.mend'] }],
   draw(r, p) {
     const b = LO.header(r, p, { title: 'COURSES' }), c = A.course(), w = LO.textW(b), R = /** @type {any[]} */ ([]);

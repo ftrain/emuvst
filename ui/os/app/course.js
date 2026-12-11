@@ -115,7 +115,7 @@ const runPhase = async (i, whole = i === 0) => {
   C.exec('transport.stop', {}); hush();
   const k = Math.min(co.pick[i] || 0, p.choices.length);
   const src = (whole ? co.pre + '\n' : '') + [p.lead, p.example ? p.example.src : '', p.given, k ? choiceSrc(p, k) : ''].join('\n');
-  Doc.seal(); Doc.begin(); let r; try { r = await sess.run(src); if (r.ok) { const ops = sceneOps(); if (ops.length) Doc.dispatch(ops, { label: 'SCENES' }); } } finally { Doc.end(); }
+  Doc.seal(); Doc.begin(); let r; running++; try { r = await sess.run(src); if (r.ok) { const ops = sceneOps(); if (ops.length) Doc.dispatch(ops, { label: 'SCENES' }); } } finally { running--; Doc.end(); }
   Doc.collapse(h0, ('COURSE ' + (i + 1) + ': ' + p.title).slice(0, 32));
   if (!r.ok) { while (Doc.history.length > h0 && Doc.canUndo()) A.undo(); Host.say('THE PHASE COULD NOT RUN' + (r.line ? ' (LINE ' + r.line + ')' : '') + ': ' + r.error); return false; }
   co.marks[i] = h0; co.at = i; co.passed[i] = false; co.pick[i] = k; fresh();
@@ -129,6 +129,7 @@ const finish = () => { const co = CO; if (!co) return; note(p => { p.end = 1; })
 /** a course opened, at its first phase or (resumed) where it was left @param {string} name @param {number} at */
 const begin = async (name, at) => {
   const co = await fetchCourse(name); if (!co || !co.phases.length) { Host.say('NO COURSE CALLED ' + name.toUpperCase()); return false; }
+  if (A.lessonStop) A.lessonStop(); // (one at a time: a lesson under way is left, as its STOP leaves it)
   if (!at && kept[name] && kept[name].end) { delete kept[name]; keep(); } // (finished, begun again: a new go)
   const kp = progOf(name), pick = co.phases.map((p, i) => Math.min(Number(kp.pick[i]) || 0, p.choices.length));
   CO = Object.assign(co, { at: -1, marks: /** @type {number[]} */ ([]), passed: /** @type {boolean[]} */ ([]), skipped: /** @type {boolean[]} */ ([]), exOk: /** @type {boolean[]} */ ([]), pick });
@@ -193,7 +194,7 @@ const WHICH = (/** @type {any} */ a) => a.which === 'example' || a.which === 'ta
 const leftAt = name => { const p = kept[name] ? progOf(name) : null; return p && !p.end && p.at > 0 ? p.at : -1; };
 const UP = (/** @type {any} */ a) => String(a.name || '').toUpperCase();
 C.defs('global', [
-  { id: 'course.open', args: { name: 'str' }, label: (c, a) => a.name ? String(a.name).toUpperCase() : 'A COURSE', icon: 'mHELP', tip: (c, a) => 'Start the course ' + UP(a) + ': a card a phase, an example, a task, a check',
+  { id: 'course.open', args: { name: 'str' }, label: (c, a) => a.name ? String(a.name).toUpperCase() : 'A COURSE', icon: 'mCOURSE', tip: (c, a) => 'Start the course ' + UP(a) + ': a card a phase, an example, a task, a check',
     when: (c, a) => COURSES.includes(String(a.name)), whyNot: (c, a) => 'No course called ' + UP(a), gen: () => ({ name: 'counterpoint' }),
     run: async (c, a) => { await begin(String(a.name), 0); return null; } },
   { id: 'course.resume', args: { name: 'str' }, label: 'RESUME', icon: 'play', tip: (c, a) => { const k = leftAt(String(a.name)); return 'Go back to where you left ' + UP(a) + (k >= 0 ? ': phase ' + (k + 1) : ''); },
@@ -220,7 +221,7 @@ C.defs('global', [
   { id: 'course.cantus', args: {}, label: 'NEW CANTUS', icon: 'dice', tip: () => { const p = ph(); return 'Another cantus to write against' + (p && p.choices.length ? ' (' + ((pickNow() + 1) % (p.choices.length + 1) + 1) + ' of ' + (p.choices.length + 1) + ')' : '') + ': your line starts again'; },
     when: () => { const p = ph(); return !!p && !!p.task && p.choices.length > 0; }, whyNot: () => CO ? 'This phase has one cantus' : noCourse, gen: () => ({}),
     run: async () => { const co = CO, p = ph(); if (!co || !p) return null; hush(); const k = (pickNow() + 1) % (p.choices.length + 1), h0 = Doc.history.length;
-      Doc.seal(); Doc.begin(); let r; try { r = await sess.run(choiceSrc(p, k)); } finally { Doc.end(); }
+      Doc.seal(); Doc.begin(); let r; running++; try { r = await sess.run(choiceSrc(p, k)); } finally { running--; Doc.end(); }
       Doc.collapse(h0, 'NEW CANTUS');
       if (!r.ok) { Host.say('THAT CANTUS COULD NOT BE WRITTEN: ' + r.error); return null; }
       co.pick[co.at] = k; co.passed[co.at] = false; const open = U.course.open, shown = U.course.shown; fresh(); U.course.open = open; U.course.shown = shown; note();
@@ -244,8 +245,16 @@ C.defs('global', [
   { id: 'course.card', args: { open: 'bool?' }, label: () => U.course.open ? 'TUCK' : 'CARD', icon: 'fold', tip: () => U.course.open ? 'Tuck the card into a strip while you work' : 'Bring the card back', when: has, whyNot: noCourse, gen: () => ({}),
     run: (c, a) => { U.course.open = a.open === undefined ? (U.course.open ? 0 : 1) : a.open ? 1 : 0; } },
   { id: 'course.stop', args: {}, label: 'STOP', icon: 'stop', tip: 'Leave the course: what it made and what you wrote stay, and where you were (RESUME)', when: has, whyNot: noCourse, gen: () => ({}),
-    run: () => { const co = CO; if (!co) return; hush(); pickNow(); note(); CO = null; fresh(); U.course.open = 0; Host.say('LEFT ' + co.title + ' AT PHASE ' + (co.at + 1) + '. WHAT IT MADE STAYS: UNDO STEPS BACK.'); } },
+    run: () => leave() },
 ]);
+
+/** the course left, where it was kept (RESUME goes back there) @param {string} [why] */
+const leave = why => { const co = CO; if (!co) return; hush(); pickNow(); note(); CO = null; fresh(); U.course.open = 0; Host.say('LEFT ' + co.title + ' AT PHASE ' + (co.at + 1) + (why || '') + '. WHAT IT MADE STAYS: UNDO STEPS BACK.'); };
+// another song put in place of the course's (a disk opened, a script run, an empty song) leaves the course, as its STOP
+// does: the card would say a phase of a song no longer there. (A phase's own run makes the course's song: not that.)
+let running = 0;
+const setSong0 = A.setSong;
+A.setSong = (json, name, o) => { if (CO && !running) leave(': ANOTHER SONG CAME IN'); return setSong0(json, name, o); };
 
 // ============================================================ what the screens and the console read
 A.courses = () => COURSES.slice();
@@ -300,6 +309,9 @@ if (K) {
     if (!COURSES.includes(w)) return K.err('NO COURSE CALLED ' + w.toUpperCase() + '. course LISTS THEM');
     await C.exec('course.open', { name: w }); for (const l of A.courseText().slice(1)) K.out(l); offer();
   };
+  // a course under way: next and back alone go on and back, as course next and course back (the console's cursor: > and <)
+  K.before.push(async line => { const w = line.trim().toLowerCase(); if (!CO || (w !== 'next' && w !== 'back')) return false;
+    K.out('= course ' + w); await K.WORDS.course([w], 'course ' + w); return true; });
   K.reset.push(() => { /* (a course outlives the console's session: it has its own) */ });
 }
 })();

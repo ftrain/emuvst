@@ -251,7 +251,7 @@ interface ChopBy { id: string; tip: string; n?: number; parts?: number }
 /** a FILES tab (files.js TABS) */
 interface FilesTab { label: string; icon: string; tip: string }
 /** a disk in the disk box: the empty song, one saved (its PNG), or a demo (its file and tempo) */
-interface DiskItem { kind: 'new' | 'saved' | 'demo'; name: string; sub: string; png?: string; file?: string; bpm?: number }
+interface DiskItem { kind: 'new' | 'saved' | 'demo'; name: string; sub: string; png?: string; file?: string; bpm?: number; needs?: string }
 /** a demo's facts for its disk: its tempo, its genre and the genre's family */
 interface DiskFacts { bpm?: number; genre?: string; family?: string }
 /** an INIT of a part of the song: its name, icon, tip, and what it does (ops, or the song replaced) */
@@ -261,7 +261,7 @@ interface FilesParts {
   TABS: (FilesTab | null)[]; tabOf(): number; KINDS: [string, string, string][]; images: Map<string, HTMLImageElement>;
   rnd(r: () => number, n: number): number; factsOf(it: DiskItem): DiskFacts;
   allOf(kind: string): (PresetRec & { src?: string })[]; catOf(p: PresetRec): string; shownPresets(): (PresetRec & { src?: string })[];
-  diskItems(): DiskItem[]; INITS(): FilesInit[]; shelves(items: DiskItem[], cols: number): { name: string; items: DiskItem[] }[];
+  diskItems(): DiskItem[]; songsListed(): SongIndexEntry[]; INITS(): FilesInit[]; shelves(items: DiskItem[], cols: number): { name: string; items: DiskItem[] }[];
   loadArgs(kind: string, p: { name: string }): { for: string; name: string; pad?: number }; load(kind: string, p: { name: string }): void;
 }
 /** a clip of an AUDIO track (track.clips): its take (media), where (at, sixteenths), its trim (from, len frames; 0 the
@@ -380,6 +380,8 @@ interface S88AppApi {
   consoleParts: { WORDS: Record<string, (w: string[], line: string) => any>, COMPLETE: Record<string, (w: string[]) => string[]>, out(s: string): void, err(s: string): void, trackHere(): number, runSpl(src: string, label: string): Promise<{ ok: boolean, out: string[], error?: string, line?: number }>, before: ((line: string) => boolean | Promise<boolean>)[], names(): string[], after: ((line: string) => void)[], reset: (() => void)[], links?: (ls: [string, string][]) => void };
   /** the lesson under way at the console (os/app/console-lesson.js), or null */
   lesson(): { name: string, title: string, at: number, steps: number, step: string } | null;
+  /** the lesson under way left, as its STOP leaves it (a course opened: one at a time) */
+  lessonStop(): void;
   /** (COURSES, os/app/course.js) the courses shipped, the one under way as its card shows it, the roll's overlay, the card in words */
   courses(): string[];
   course(): { name: string, title: string, at: number, phases: number, phase: string, card: string[], task: string, check: number | string, example: boolean, passed: boolean, next: boolean, exampleOk: boolean, voices: number[], cantus: number, cantusOf: number, mend: boolean, resume: number, done: string } | null;

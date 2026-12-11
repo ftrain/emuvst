@@ -41,15 +41,17 @@ start-up screen, or let it run and click once to start.
 
         lesson fugue
 
-   The lesson says its first step and plays it. Type the step's link number, `1`, to go on. Two or three steps are
-   enough. Do not type `next`: in the console that word moves the cursor, not the lesson. `lesson next` also works.
-2. Finish or leave the lesson before the course. Then:
+   The lesson says its first step and plays it. Type `next` (or the step's link number, `1`) to go on, `back` to take
+   a step back. Two or three steps are enough.
+2. Then:
 
         course counterpoint
 
-   The course card opens at 1 OF 9. WRITE, then put a wrong line on NOTES (two voices a fifth apart, moving in
-   parallel). CHECK. The marks show on NOTES under the faults. TUCK puts the card away, so the console behind it can be
-   read.
+   The lesson is left (one at a time: a course opened stops a lesson, a lesson opened stops a course) and the course
+   card opens at 1 OF 9, above the console, which stays readable. HEAR plays the example on the transport: LOOP lights
+   and the cursor runs on NOTES, once round. WRITE, then put a wrong line on NOTES (two voices a fifth apart, moving in
+   parallel). CHECK. The marks show on NOTES under the faults. `next` and `back` at the console move the course on and
+   back too. Opening another song (a disk, `open run`) leaves the course, its place kept.
 3. Show the finished piece:
 
         open fugue
@@ -74,10 +76,4 @@ start-up screen, or let it run and click once to start.
 - **CHIP LOAD on the new video songs.** NEW RIVER, KARAOKE AT THE MALL and CHANNEL 88 SIGN-OFF run their video channels
   over the budget: the CHIP LOAD reads 190 to 210% and goes red, and VID drops to 15 frames a second (10 on LO-RES).
   The sound holds. Do not open the chip's load page on these songs.
-- **`next` in a lesson.** It moves the console's cursor. Use the step's number or `lesson next`.
-- **A lesson and a course at once.** `course counterpoint` during a lesson runs both, and `open run` then swaps the
-  course's song out under the card. One at a time.
-- **HEAR on the course card.** It plays the example without the transport: PLAY does not light and the position does
-  not move.
-- **The course card over the console.** It dims the log. TUCK first.
 - **Preset names.** Two presets in the PAD and POLY lists carry names that are due to be renamed. Pick VECTOR PAD.

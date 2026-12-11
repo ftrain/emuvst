@@ -112,6 +112,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `mMEMORY` | 12, 16, 24, 32 | a memory card: its chips in a row on the green board, its gold fingers (the MEMORY page, section 45) | v-design:107, v-design:359, v-design:418, v-design:479, v-design:520, page memory |
 | `pConsole` | 12, 16, 24, 32 | a little screen, a green prompt and its cursor on black: THE CONSOLE, the machine at a prompt (section 54) | console.open, page console |
 | `mHELP` | 12, 16, 24, 32 | the manual: a blue book, spiral bound, a white question mark on its cover (the HELP page) | course.open, str?, course-card:32, page help, v-help:22, drawn in v-help, ... |
+| `mCOURSE` | 12, 16, 24, 32 | a mortarboard: the square board, the cap under it, a yellow tassel hanging over its edge (COURSES) |  |
 
 ## Operators
 

@@ -45,10 +45,15 @@ const FEELS = () => ['ALL'].concat(L.band().LIB_FEELS || []);
 const feels = (/** @type {PresetRec} */ p, /** @type {string} */ f) => !f || f === 'ALL' || p.feel === f || p.tempo === f;
 const shownPresets = () => { const all = allOf(U.files.kind), q = U.files.q || '', f = U.files.kind === 'library' ? U.files.feel : 'ALL'; return all.filter(p => (U.files.cat === 'ALL' || catOf(p) === U.files.cat) && found(p, q) && feels(p, f)); };
 // the disks, in their order: the empty song, yours (as the disk box lists them), the demos (the INIT template is the
-// empty song's disk already)
+// empty song's disk already), then the extras: a song that needs what is not in the machine until it is put in (THE GM
+// CARD's, 9 MB fetched then), listed apart and asked about before it opens
 const diskItems = () => /** @type {DiskItem[]} */ ([{ kind: 'new', name: 'EMPTY SONG', sub: 'NEW' }])
   .concat((U.files.songs || []).map(/** @returns {DiskItem} */ s => ({ kind: 'saved', name: s.name, png: s.png, sub: s.modified ? new Date(s.modified).toISOString().slice(0, 10) : 'SAVED' })))
-  .concat(L.loadSongIndex().filter(t => t.kind !== 'template').map(/** @returns {DiskItem} */ t => ({ kind: 'demo', name: t.name, file: t.file, bpm: t.bpm, sub: 'DEMO' })));
+  .concat(songsListed().map(/** @returns {DiskItem} */ t => Object.assign({ kind: /** @type {'demo'} */ ('demo'), name: t.name, file: t.file, bpm: t.bpm, sub: t.needs ? 'NEEDS ' + t.needs : 'DEMO' }, t.needs ? { needs: String(t.needs) } : {})));
+/** the songs the machine comes with, as the lists show them: the demos, then the extras (the INIT template left out) */
+const songsListed = () => { const all = L.loadSongIndex().filter(t => t.kind !== 'template'); return all.filter(t => !t.needs).concat(all.filter(t => !!t.needs)); };
+/** what a song the machine comes with needs that may not be in (THE GM CARD), or '' @param {string | undefined} file */
+const needsOf = file => { const t = L.loadSongIndex().find(x => x.file === file); return t && t.needs && !(String(t.needs) === 'THE GM CARD' && M.cardIn && M.cardIn('GM')) ? String(t.needs) : ''; };
 /** @returns {FilesInit[]} */
 const INITS = () => {
   const s = M.song, t = U.track, tr = A.tr(), T = ['tracks', t];
@@ -74,7 +79,7 @@ const replace = (/** @type {string} */ label, /** @type {unknown} */ make) => ({
 C.defs('files', [
   { id: 'song.init', args: {}, label: 'EMPTY SONG', short: 'EMPTY SONG', icon: 'newdoc', tip: 'Start an empty song at 120 BPM', confirm: replace('an empty song'), gen: () => ({}), run: () => { A.setSong(A.INIT.song()); Host.say('New song: ' + M.song.name); } },
   { id: 'disk.open', args: { file: 'str?', kind: 'str', name: 'str' }, label: 'OPEN A DISK', icon: 'open', tip: (c, a) => 'Open ' + a.name, when: (c, a) => !!a.name,
-    confirm: { title: (c, a) => 'OPEN ' + a.name, text: (c, a) => 'Replace ' + c.s.name + ' with ' + a.name + '? Save first if you want to keep it.', ok: 'OPEN' },
+    confirm: { title: (c, a) => 'OPEN ' + a.name, text: (c, a) => (a.kind === 'demo' && needsOf(a.file) ? a.name + ' needs ' + needsOf(a.file) + ': opening it puts the card in, 9 MB fetched now. ' : '') + 'Replace ' + c.s.name + ' with ' + a.name + '? Save first if you want to keep it.', ok: 'OPEN' },
     gen: (c, r) => { const it = diskItems().filter(d => d.kind !== 'new'); const x = it[rnd(r, it.length)]; return x ? { kind: x.kind, name: x.name, file: x.file } : null; },
     run: async (c, a) => {
       if (a.kind === 'demo') { const j = await L.fetchJSON('songs/' + a.file); if (!j) return Host.say("Couldn't load " + a.name); A.setSong(j); }
@@ -103,7 +108,7 @@ C.defs('files', [
 /** @param {DiskItem[]} items @param {number} cols */
 function shelves(items, cols) {
   /** @type {[string, DiskItem[]][]} */
-  const groups = [['YOUR SONGS', items.filter(d => d.kind !== 'demo')], ['DEMOS', items.filter(d => d.kind === 'demo')]];
+  const groups = [['YOUR SONGS', items.filter(d => d.kind !== 'demo')], ['DEMOS', items.filter(d => d.kind === 'demo' && !d.needs)], ['EXTRAS', items.filter(d => d.kind === 'demo' && !!d.needs)]];
   /** @type {{ name: string, items: DiskItem[] }[]} */
   const rows = [];
   groups.forEach(([name, list]) => { for (let i = 0; i < list.length; i += cols) rows.push({ name: i ? '' : name, items: list.slice(i, i + cols) }); });
@@ -115,5 +120,5 @@ function load(/** @type {string} */ kind, /** @type {{ name: string }} */ p) { C
 // the songs on the disk, asked again (A.filesDirty: a save since)
 A.filesRefresh = () => { const F = U.files; if (F.loading) return; F.loading = true; L.api('listSongs').then(l => { F.songs = Array.isArray(l) ? l.map((/** @type {SongEntry} */ x) => ({ name: x.name, modified: x.modified, png: x.png })) : []; F.loading = false; A.filesDirty = false; }, () => { F.songs = []; F.loading = false; }); };
 
-A.filesParts = { TABS, tabOf, KINDS, images, rnd, factsOf, allOf, catOf, shownPresets, diskItems, INITS, shelves, loadArgs, load };
+A.filesParts = { TABS, tabOf, KINDS, images, rnd, factsOf, allOf, catOf, shownPresets, diskItems, songsListed, INITS, shelves, loadArgs, load };
 })();

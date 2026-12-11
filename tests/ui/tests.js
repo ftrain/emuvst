@@ -611,7 +611,9 @@ module.exports = (H, assert) => {
     const padNames = new Set([].concat(...L.presets.kits.filter(k => k.kit).map(k => k.kit.map(p => p.name))));
     assert(K.menu.opts.filter(o => !o.sep).every(o => padNames.has(o.label)), 'a pad picks drum sounds only'); closeAll();
     keys(trackOfMode(0)); H.page('sound'); H.clickId('snd.preset'); H.frames(1);
-    assert(!K.menu.opts.some(o => kits.includes(o.label) && o.label !== 'INIT'), 'POLY and MONO get patches, not kits'); closeAll();
+    assert(!K.menu.opts.some(o => kits.includes(o.label) && o.label !== 'INIT'), 'POLY and MONO get patches, not kits');
+    if (K.menu.opts.some(o => o.sep && o.label === 'CATEGORIES')) assert.strictEqual(K.menu.opts.filter(o => !o.sep && o.label === 'INIT').length, 1, 'by category: INIT once, its first line (no INIT category under it): ' + K.menu.opts.map(o => o.label).join('|'));
+    closeAll();
     V.setSong(before); H.frames(1);
   };
   T['table: draw a frame (a copy of ROM)'] = async () => {

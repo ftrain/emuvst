@@ -586,7 +586,9 @@ spl('karaoke-mall.json', 'showcase', 'The VSE-88 karaoke gamble, 1989: five of i
 spl('necklaces.json', 'showcase', 'Grown from the euclid library in SPL: a table of necklaces (beads spread evenly round a ring of steps), each turned for the second half, the tunes walks from the seeded random source. The same piece every run.');
 spl('fugue.json', 'showcase', 'A short fugue in A minor for three voices, written out as plain notes: a subject and a countersubject as lists, and everything else those two moved (the answer, the bass, the major, the stretto).');
 spl('acid-line.json', 'showcase', 'An acid track a part at a time: a line written by hand with slides and accents, its filter on a lane; a second line the ACID mangle writes from a seed; DEVELOP and HUMANIZE on the rest.');
-write('general-midi.json', generalMidi(), 'showcase', 'THE GM CARD: its drum kit, a fingered bass, a grand piano, strings and a flute, five of its 128 programs. The song puts the card in.', gmPost);
+// (an extra, not a demo: it needs THE GM CARD, 9 MB the machine fetches when the card is put in; the files list it apart
+// and opening it says so first)
+write('general-midi.json', generalMidi(), 'extra', 'THE GM CARD: its drum kit, a fingered bass, a grand piano, strings and a flute, five of its 128 programs. An extra: opening it puts the card in, 9 MB fetched then.', gmPost); idx[idx.length - 1].needs = 'THE GM CARD';
 write('init.json', init(), 'template', 'An empty song: four tracks, an INIT kit and INIT sounds.');
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
 require('./words_demo.js').apply(); // (the words on the notes, CHANT BEAT in Latin, HYMN: spec 21.x)

@@ -19,8 +19,9 @@ V.courseCard = () => {
   try {
     if (!U.course.open) return tucked(c, lo, f, bh);
     if (lo) return loCard(c);
-    G.dither(0, 0, G.W, G.H, 'black', null);
-    K.region(0, 0, G.W, G.H, { id: 'course.bg', cmd: 'course.card', tip: 'Tuck the card away: it waits in a strip at the foot while you work', click: () => C.exec('course.card', { open: false }) });
+    const top = V.consoleTop ? Math.min(G.H, V.consoleTop()) : G.H; // (the console open under it: its log not dimmed, still typed to)
+    G.dither(0, 0, G.W, top, 'black', null);
+    K.region(0, 0, G.W, top, { id: 'course.bg', cmd: 'course.card', tip: 'Tuck the card away: it waits in a strip at the foot while you work', click: () => C.exec('course.card', { open: false }) });
     const w = Math.min(lo ? G.W - 8 : 560, G.W - 8), iw = w - 12 - (lo ? 0 : 8), x = Math.round((G.W - w) / 2);
     const wrap = (/** @type {string} */ s) => G.wrap(s, iw, f);
     const card = c.card.flatMap(wrap), task = c.task ? wrap(c.task) : [], res = U.course.lines.flatMap(wrap);
@@ -28,8 +29,8 @@ V.courseCard = () => {
     const exH = c.example ? bh + gap : 0, taskH = c.task ? lh + task.length * lh + gap + bh + gap : 0, resH = shownRes.length ? shownRes.length * lh + gap : 0;
     const mendH = c.mend ? bh + gap : 0, backH = c.resume >= 0 ? bh + gap : 0;
     const h = (lo ? 22 : 30) + lh + gap + backH + card.length * lh + gap + exH + taskH + resH + mendH + bh + (lo ? 8 : 14);
-    const y = Math.max(lo ? 2 : 40, Math.round((G.H - h) / 2) - (lo ? 0 : 30));
-    const r = K.panel(x, y, w, h, c.title + '   ' + (c.at + 1) + ' OF ' + c.phases, { col: 'select', icon: lo ? undefined : 'mHELP' });
+    const y = Math.max(lo ? 2 : 40, Math.min(Math.round((G.H - h) / 2) - (lo ? 0 : 30), top - h - 4));
+    const r = K.panel(x, y, w, h, c.title + '   ' + (c.at + 1) + ' OF ' + c.phases, { col: 'select', icon: lo ? undefined : 'mCOURSE' });
     const ix = r.x + (lo ? 0 : 4); let cy = r.y + (lo ? 0 : 2);
     K.label('course.ph', ix, cy + lh / 2, iw, c.phase + (c.done ? '   (' + c.done.toUpperCase() + ')' : ''), 'ink', lo ? 'small' : 'head'); cy += lh + gap;
     if (c.resume >= 0) { // (opened again: where it was left, a press away)

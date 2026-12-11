@@ -185,4 +185,12 @@ icons.mHELP = { is: 'the manual: a blue book, spiral bound, a white question mar
     return P.bits(9, 6, [' WWWW ', 'WW  WW', '    WW', '   WW ', '  WW  ', '  WW  ', '      ', '  WW  ', '  WW  ']); },
   32: P => { P.rect(6, 3, 22, 26, 'b').outline(); for (const y of [5, 10, 15, 20, 25]) P.rect(3, y, 5, 2, 'S');
     return P.bits(12, 8, ['  WWWW  ', ' WWWWWW ', 'WWW  WWW', '     WWW', '    WWW ', '   WWW  ', '   WW   ', '   WW   ', '        ', '        ', '   WW   ', '   WW   ']); } };
+// a mortarboard, the scholar's square cap, for COURSES: the board seen from the front and a little above (a wide
+// diamond, its own outline over the cap), the cap under it, a yellow tassel from the button over the board's edge
+const board = (P, top, cap, tassel) => { P.rect(...cap, 'k').poly(top, 'n').keyline('n').outline().swap('n', 'k'); return tassel(P); };
+icons.mCOURSE = { is: 'a mortarboard: the square board, the cap under it, a yellow tassel hanging over its edge (COURSES)',
+  12: P => board(P, [[0, 4], [6, 1], [12, 4], [6, 7]], [3, 5, 6, 5], P => P.px(6, 4, 'J').line(7, 4, 10, 5, 'J').rect(10, 6, 1, 4, 'J')),
+  16: P => board(P, [[2, 6], [8, 3], [14, 6], [8, 9]], [5, 7, 6, 5], P => P.rect(8, 6, 1, 1, 'J').line(9, 6, 12, 7, 'J').rect(12, 8, 1, 4, 'J')),
+  24: P => board(P, [[2, 9], [12, 4], [22, 9], [12, 14]], [7, 11, 10, 8], P => P.rect(11, 8, 2, 2, 'J').line(13, 9, 19, 11, 'J').rect(19, 12, 1, 5, 'J').rect(18, 17, 3, 2, 'J')),
+  32: P => board(P, [[3, 12], [16, 5.5], [29, 12], [16, 18.5]], [9, 15, 14, 11], P => P.rect(15, 11, 2, 2, 'J').line(17, 12, 25, 15, 'J').rect(25, 16, 1, 7, 'J').rect(24, 23, 3, 3, 'J')) };
 void sin; void saw; void tri;

@@ -145,7 +145,7 @@ interface PresetRec {
   [k: string]: unknown;
 }
 /** a demo song (songs/index.json) */
-interface SongIndexEntry { name: string; file: string; bpm?: number; kind?: string; [k: string]: unknown }
+interface SongIndexEntry { name: string; file: string; bpm?: number; kind?: string; needs?: string; [k: string]: unknown }
 /** the host's downloads capability (a claude.ai artifact's) */
 interface DownloadsCap { save(o: { filename: string; data: Blob }): unknown }
 /** how a file went out: saved (where), cancelled, or not */

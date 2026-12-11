@@ -161,6 +161,26 @@ module.exports = (H, assert) => {
       await run('lesson nosuch'); assert(errs().some(s => /NO LESSON CALLED NOSUCH/.test(s)), 'a lesson there is not');
     } finally { C.exec('transport.stop', {}); A.consoleReset(); U.console.cur = null; U.console.links = null; U.console.prefill = ''; A.setSong(start); H.frames(1); }
   };
+  T['console: next and back alone step a lesson (and a course) under way, not the cursor; a lesson and a course one at a time'] = async () => {
+    const start = V.clone(M.song); A.consoleReset(); if (A.course()) C.exec('course.stop', {});
+    const errs = () => U.console.log.filter(e => e.k === 'err').map(e => e.s);
+    try {
+      await run('lesson fugue'); assert(A.lesson() && A.lesson().at === 0, 'the lesson at its first step');
+      const at0 = U.console.cur ? U.console.cur.at : 0, h = Doc.history.length;
+      await run('next'); assert(A.lesson().at === 1 && Doc.history.length === h + 1 && (U.console.cur ? U.console.cur.at : 0) === at0, 'next: the lesson\'s next step, the cursor where it was: ' + errs().join('|'));
+      await run('back'); assert(A.lesson().at === 0, 'back: the step undone');
+      // a course opened over the lesson: the lesson left (its STOP); a lesson opened over the course: the course left
+      await run('course counterpoint'); assert(A.course() && !A.lesson() && said().some(s => /^LEFT /.test(s)), 'a course opened: the lesson left');
+      const c0 = A.course().at; await run('course skip'); assert(A.course().at === c0 + 1, 'SKIP');
+      await run('back'); assert(A.course().at === c0, 'back, alone: the course\'s phase back: ' + errs().join('|'));
+      await run('next'); assert(said()[0] === '= course next' && A.course().at === c0 + 1 && !errs().length, 'next, alone: the course\'s next phase: ' + said().join('|'));
+      await run('lesson acid'); assert(A.lesson() && A.lesson().name === 'acid' && !A.course(), 'a lesson opened: the course left');
+      await run('lesson stop'); await run('next'); assert(!A.lesson(), 'no lesson: next is the cursor\'s again');
+      // another song in place of the course's (a script run, a disk, an empty song): the course left, not its card over the new song
+      await run('course counterpoint'); assert(A.course(), 'the course again'); await C.exec('song.init', {}, { confirmed: true }); H.frames(1);
+      assert(!A.course() && !U.course.open && A.courseProgress('counterpoint').kept, 'an empty song: the course left, where it was kept');
+    } finally { C.exec('transport.stop', {}); if (A.course()) C.exec('course.stop', {}); A.consoleReset(); U.console.cur = null; U.console.links = null; A.setSong(start); H.frames(1); }
+  };
   T['console: a phrase as a value: x = sel keeps one, x | up 2 moves it (said, nothing written), y = x | inv keeps the result, = x writes it; a script reads it'] = async () => {
     const start = V.clone(M.song); A.consoleReset();
     const errs = () => U.console.log.filter(e => e.k === 'err').map(e => e.s), heard = [], hp = A.hearPattern; A.hearPattern = (t, p) => { heard.push(p.notes.map(x => x.n)); };

@@ -175,7 +175,8 @@ function presetItems(cx, card, at, only) {
   if (at && !card && !only) {
     const need = Math.max(...items.map(it => G.tw(it.label || '', 'ui') + (it.icon ? 34 : 18) + (it.hint ? G.tw(it.hint, 'small') + 12 : 0)));
     if (items.length > Math.max(1, Math.floor((G.W - 8) / need)) * Math.floor((G.H - 40) / K.H)) {
-      const cats = [...new Set(own.map(it => it.cat))];
+      // (the INIT category holds INIT alone, the menu's first line already: not a second INIT under CATEGORIES)
+      const cats = [...new Set(own.map(it => it.cat))].filter(k => !(pk.for === 'patch' && k === 'INIT' && own.filter(it => it.cat === k).every(it => it.name === 'INIT')));
       items.splice(head, items.length - head - (cards.length ? cards.length + 1 : 0), { sep: true, label: 'CATEGORIES' },
         ...cats.map(k => ({ label: k, hint: String(own.filter(it => it.cat === k).length), act: sub(null, k) })));
     }
