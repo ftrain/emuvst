@@ -435,7 +435,10 @@ function sampleCats(k, op) {
  // what each handle (pts 1..4) moves: across, then up and down
 /** @param {Env} e @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {Colour} col @param {HiEnvWhere} [where] @param {number} [k] */
 function envBox(e, id, x, y, w, h, col, where = 'op', k = 0) {
-  const gh = Math.max(14, Math.min(where === 'op' ? 30 : 60, h - 46)); // (an operator's: short, a strip of a picture)
+  // (an operator's: short, a strip of a picture; a card with six rows of settings, on a drum track, has no room for it:
+  // the fields alone, A D S R, the corners dragged nowhere)
+  const gh = h < 60 ? 0 : Math.max(14, Math.min(where === 'op' ? 30 : 60, h - 46));
+  if (!gh) { const cs = K.cols(x, w, ['1fr', '1fr'], 6); ['a', 'd', 's', 'r'].forEach((key, i) => K.field(id + '.' + key, cs[i & 1][0], y + (i >> 1) * 22, cs[i & 1][1], 18, envBind(where, k, key))); return; }
   G.well(x, y, w, gh, 'well');
   const gid = id + '.g', dragging = K.isDrag(gid) && K.drag && K.drag.env;
   const tot = dragging ? dragging.tot : e.a + e.d + e.r + 300, sx = (/** @type {number} */ v) => Math.round(x + 2 + v / tot * (w - 5)), top = y + 3, bot = y + gh - 3, sy = Math.round(bot - (bot - top) * e.s / 100);
