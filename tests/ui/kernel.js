@@ -928,6 +928,13 @@ module.exports = (H, assert) => {
     H.replyOverride = (cmd, args) => { if (cmd !== 'adoptFollow') return undefined; const o = JSON.parse(args[0]); o.tracks[t].follow = 'DEGREE'; o.tracks[t].patterns[p0].notes[0].n += 2; return o; };
     await C.exec('follow.adopt', { t }); H.replyOverride = null;
     assert.strictEqual(M.song.tracks[t].follow, 'DEGREE', 'it follows'); assert.strictEqual(M.song.tracks[t].patterns[p0].notes[0].n, JSON.parse(before).patterns[p0].notes[0].n + 2, 'its note, written against the home chord');
+    V.undo(); assert.strictEqual(JSON.stringify(M.song.tracks[t]), before, 'one undo');
+    // the engine cannot keep the sound (a pattern over changing chords): MAKE THEM FOLLOW follows all the same, the notes as written, and goes
+    H.replyOverride = (cmd, args) => { if (cmd !== 'adoptFollow') return undefined; const o = JSON.parse(args[0]); o.tracks[t].follow = 'OFF'; return o; };
+    await C.exec('follow.adopt', {}); H.replyOverride = null;
+    assert.strictEqual(M.song.tracks[t].follow, 'DEGREE', 'it follows, though the engine could not keep its sound');
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(M.song.tracks[t].patterns)), JSON.parse(before).patterns, 'its notes as written');
+    assert.deepStrictEqual(V.unfollowing(M.song), [], 'every pitched track follows'); H.page('chords'); assert(!H.hit('ch.adopt'), 'and the button goes');
     V.undo(); assert.strictEqual(JSON.stringify(M.song.tracks[t]), before, 'one undo'); V.undo();
   };
   T['packages (ui/os/packages.json): every file in one, loaded in order, each using only what it names; a README each'] = async () => {

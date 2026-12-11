@@ -456,7 +456,7 @@ function track(r) {
     drum ? { row: [B('drum.sound', { pad: U.pad }, 'EDIT THE SOUND OF PAD ' + (U.pad + 1), 'pSound')] } : null,
     drum ? null : { head: 'THE CHORDS' },
     drum ? null : { pick: 'track.follow', args: { t }, label: 'FOLLOWS' },
-    drum ? null : { row: [B('follow.adopt', { t }, 'FOLLOW, KEEP THE SOUND', 'follow'), B('follow.adopt', {}, 'EVERY TRACK', 'follow')] },
+    drum ? null : { row: [B('follow.adopt', { t }, 'FOLLOW CHORDS', 'follow'), B('follow.adopt', {}, 'EVERY TRACK', 'follow')] },
     { text: n + ' TRACKS. ' + D.MODE_NAME(V.tr().mode) + ' ON MIDI CHANNEL ' + (V.tr().midiCh || t + 1), col: 'g5' },
   ]);
 }
