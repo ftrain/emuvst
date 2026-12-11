@@ -52,6 +52,7 @@ module.exports = (H, assert) => {
   };
 
   T['motion: on the air: a channel plays the slot the scene draws into; the chip gets a new frame as the song moves, and the picture changes'] = async () => {
+    const st0 = M.status, tp0 = M.transport; M.status = { transport: { playing: false } }; M.transport = Object.assign({}, tp0, { playing: false }); // (stopped, whatever a test before left: the cursor's time is the scene's)
     fresh(0); C.exec('motion.add', { kind: 'BOX', w: 60, h: 60, x: 60, col: 2 }); C.exec('motion.at', { value: 32 }); C.exec('motion.key', { x: 260 }); C.exec('motion.at', { value: 0 });
     C.exec('motion.air', { ch: 0 }); const sc = MA.scene(M.song), c = vid.chan(M.song, 0);
     assert.deepStrictEqual([c.gen, c.clip, c.fader], ['CLIP', sc.slot, 255]); assert.deepStrictEqual(MA.onAir(M.song, sc), [0]);
@@ -63,7 +64,7 @@ module.exports = (H, assert) => {
       C.exec('motion.at', { value: 0 }); H.frames(2); vid.step(2); assert.notStrictEqual(vid.checksum(), p0, 'the chip\'s picture moved with the scene');
       for (let i = 1; i < 4; ++i) if (vid.chan(M.song, i).mute) C.exec('vid.mute', { ch: i });
     }
-    C.exec('motion.remove'); assert.strictEqual(vid.liveClip(M.song, sc.slot), null);
+    C.exec('motion.remove'); assert.strictEqual(vid.liveClip(M.song, sc.slot), null); M.status = st0; M.transport = tp0;
   };
   T['motion: the MOTION and SOLID views draw with their lints holding: no scene, a scene, shapes of every kind, both tabs; a drag on the stage is one key, one undo step; a press on the timeline moves the cursor'] = async () => {
     H.page('vid'); C.exec('motion.scene', { value: 2 }); if (MA.scene(M.song)) C.exec('motion.remove');

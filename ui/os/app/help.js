@@ -12,11 +12,12 @@ const C = window.S88C, L = window.S88L;
 const A = window.S88App;
 const U = window.S88State.U;
 /** the chapters in order: THE MACHINE, then the pages as their tabs run */
-const CHAPTERS = ['machine', 'arrange', 'chords', 'notes', 'sound', 'table', 'driver', 'mod', 'sample', 'audio', 'memory', 'mix', 'vid', 'paint', 'band', 'files', 'design', 'genre', 'studios'];
+const CHAPTERS = ['machine', 'arrange', 'chords', 'notes', 'sound', 'table', 'driver', 'mod', 'sample', 'audio', 'memory', 'mix', 'doomed', 'vid', 'paint', 'band', 'files', 'design', 'genre', 'studios'];
 // a chapter about a part of a page (the others are a page's each): its page, the command that shows the part, its icon
-/** @type {Record<string, { page: string, cmd: string, args: CommandArgs, icon: string, at: () => boolean }>} */
+/** @type {Record<string, { page: string, cmd?: string, args?: CommandArgs, icon: string, at: () => boolean }>} */
 const PARTS = { genre: { page: 'design', cmd: 'design.tool', args: { value: 0 }, icon: 'pBand', at: () => U.design.tool === 0 },
   studios: { page: 'design', cmd: 'design.tool', args: { value: 2 }, icon: 'folder', at: () => false },
+  doomed: { page: 'mix', icon: 'star', at: () => false }, // (the karaoke inserts of 37.1: MIX's, with no part of the page to show)
   paint: { page: 'vid', cmd: 'vid.view', args: { value: 8 }, icon: 'pVid', at: () => !!U.vid && U.vid.view === 8 } }; // (PAINT: VID's view 8, 43.18)
 // the icons drawn here rather than in tools/icons/src (the VID page's, os/app/video.js): the glossary's last family
 /** @type {HelpIconFamily[]} */
@@ -96,7 +97,7 @@ C.defs('help', [
     gen: () => ({}), run: () => Host.go(U.help.from && U.help.from !== 'help' ? U.help.from : 'notes') },
   { id: 'help.show', args: { ch: 'str' }, label: 'SHOW ME', icon: 'right', tip: 'Go to the page this chapter is about',
     when: (c, a) => CHAPTERS.includes(String(a.ch)) && a.ch !== 'machine',
-    gen: (c, r) => ({ ch: CHAPTERS[1 + Math.floor(r() * (CHAPTERS.length - 1))] }), run: (c, a) => { const p = PARTS[String(a.ch)]; Host.go(p ? p.page : String(a.ch)); if (p) C.exec(p.cmd, Object.assign({}, p.args)); } },
+    gen: (c, r) => ({ ch: CHAPTERS[1 + Math.floor(r() * (CHAPTERS.length - 1))] }), run: (c, a) => { const p = PARTS[String(a.ch)]; Host.go(p ? p.page : String(a.ch)); if (p && p.cmd) C.exec(p.cmd, Object.assign({}, p.args)); } },
   // THE BLOCKS: a sound block heard, its own small patch round the test sound (S88Micro.demo), made on the screen
   { id: 'help.hear', args: { type: 'str' }, label: (c, a) => a.type ? 'HEAR ' + String(a.type) : 'HEAR A BLOCK', icon: 'speaker', tip: 'Hear this block: four plucked notes through a small patch round it',
     when: (c, a) => !!(window.S88Micro && window.S88Micro.demo(String(a.type))),

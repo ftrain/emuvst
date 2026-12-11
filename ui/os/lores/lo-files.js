@@ -4,13 +4,15 @@
 (function () {
 'use strict';
 const Host = window.S88Host;
-const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, L = window.S88L, LO = V.lo;
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, L = window.S88L, LO = /** @type {S88LoRes} */ (V.lo);
 const clamp = Host.clamp;
 const F = () => V.files;
+/** @type {LoBtnCell} */
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
 const VIEWS_OF_TAB = ['disks', 'disks', 'presets', 'init'];
 let lastTab = -1;
 
+/** @param {Rect} r @param {LoPage} p */
 function song(r, p) {
   const b = LO.header(r, p), s = M.song;
   LO.form('lo.fl.s', b, [
@@ -21,6 +23,7 @@ function song(r, p) {
   ]);
 }
 
+/** @param {Rect} r @param {LoPage} p */
 function disks(r, p) {
   const b = LO.header(r, p), x = b.x + 2, w = b.w - 4, Fl = U.files;
   if (!Fl.songs && !Fl.loading) F().refresh();
@@ -34,6 +37,7 @@ function disks(r, p) {
 }
 LO.SHEETS.diskDelete = () => ({ title: 'DELETE A SONG', items: (U.files.songs || []).map(s => ({ label: s.name, icon: 'trash', cmd: 'disk.delete', args: { name: s.name } })) });
 
+/** @param {Rect} r @param {LoPage} p */
 function presets(r, p) {
   const b = LO.header(r, p), x = b.x + 2, w = b.w - 4, kind = U.files.kind, KINDS = F().KINDS, shown = F().shownPresets(), sel = shown[U.files.sel];
   const cs = K.cols(x, w, ['1fr', '1fr', '1fr', 30], 2), kn = (KINDS.find(k => k[0] === kind) || KINDS[0])[1];
@@ -47,14 +51,15 @@ function presets(r, p) {
   if (lib) LO.btn('lo.fl.feel', cq[1][0], b.y + 28, cq[1][1], 26, { cmd: 'lo.sheet', args: { kind: 'presetFeels' }, label: G.fit(String(U.files.feel || 'ALL'), cq[1][1] - 30, 'small'), icon: 'caret', tip: 'By feel or tempo' });
   if (hear) LO.btn('lo.fl.hear', ch[0], b.y + 28, ch[1], 26, { cmd: 'preset.hear', args: { for: kind, name: sel ? sel.name : '' }, label: 'HEAR', icon: 'speaker', disabled: !sel || !C.when('preset.hear', { for: kind, name: sel.name }), tip: 'Hear the pattern once, before you load it' });
   if (!shown.length) { K.label('lo.fl.nop', x + 4, b.y + 72, w - 8, 'NONE HERE', 'g5', 'small'); return; }
-  LO.list('lo.fl.p', { x: b.x, y: b.y + 56, w: b.w, h: b.h - 56 }, shown.map((q, i) => ({ label: q.name, hint: q.src === 'USER' ? 'YOURS' : F().catOf(q), on: i === U.files.sel, cmd: 'presets.pick', args: { i }, leads: q.src === 'USER' ? ['preset.delete'] : null })).sort((a, c) => (c.hint === 'YOURS') - (a.hint === 'YOURS'))); // (yours first)
+  LO.list('lo.fl.p', { x: b.x, y: b.y + 56, w: b.w, h: b.h - 56 }, shown.map((q, i) => ({ label: q.name, hint: q.src === 'USER' ? 'YOURS' : F().catOf(q), on: i === U.files.sel, cmd: 'presets.pick', args: { i }, leads: q.src === 'USER' ? ['preset.delete'] : null })).sort((a, c) => +(c.hint === 'YOURS') - +(a.hint === 'YOURS'))); // (yours first)
 }
 LO.SHEETS.presetKinds = () => ({ title: 'PRESETS', items: V.files.KINDS.map(([k, n], v) => ({ label: n, cmd: 'presets.kind', args: { v }, on: U.files.kind === k })) });
 LO.SHEETS.presetFeels = () => { const fs = ['ALL'].concat(L.band().LIB_FEELS || []); return { title: 'FEEL', items: fs.map((f, value) => ({ label: f, cmd: 'presets.feel', args: { value }, on: (U.files.feel || 'ALL') === f })) }; };
 LO.SHEETS.presetCats = () => { const all = V.files.allOf(U.files.kind), cats = ['ALL'].concat([...new Set(all.map(V.files.catOf))]); return { title: 'CATEGORY', items: cats.map(cat => ({ label: cat, icon: 'folder', cmd: 'presets.cat', args: { cat }, on: U.files.cat === cat })) }; };
 
+/** @param {Rect} r @param {LoPage} p */
 function inits(r, p) {
-  const b = LO.header(r, p), list = F().INITS(), rows = [];
+  const b = LO.header(r, p), list = F().INITS(), rows = /** @type {LoRow[]} */ ([]);
   for (let i = 0; i < list.length; i += 3) rows.push({ row: [0, 1, 2].map(k => list[i + k] ? B('init.part', { i: i + k }, list[i + k][0], list[i + k][1]) : { draw() {} }) });
   LO.form('lo.fl.i', b, rows);
 }

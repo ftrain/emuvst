@@ -3,7 +3,7 @@
 // control's command (as F1 does over one in HI-RES). The tutorials are HI-RES's: their steps are its controls.
 (function () {
 'use strict';
-const G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
+const G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const H = /** @type {HelpApi} */ (window.S88App.help);
 const KEYS = () => H.CHAPTERS.concat(H.EXTRA);
 const titleOf = (/** @type {string} */ k) => H.titleOf(k);
@@ -16,7 +16,7 @@ LO.SHEETS.helpChapters = () => ({ title: 'CHAPTERS', items: KEYS().map(k => ({ l
 function rows(ch, w) {
   /** @type {any[]} */
   const R = []; let at = -1;
-  const para = (/** @type {string} */ s, /** @type {string} [col] */ col) => G.wrap(s, w, 'small').forEach(l => R.push({ text: l, col }));
+  const para = (/** @type {string} */ s, /** @type {string | undefined} */ col = undefined) => G.wrap(s, w, 'small').forEach(l => R.push({ text: l, col }));
   if (ch === 'icons') {
     para('Every picture on the machine is a thing you would find in a 1988 studio: what it shows tells you what it does.');
     for (const f of H.icons) { R.push({ head: f.title.toUpperCase() }); for (const i of f.icons) { const s = sizeOf(i.name), ls = G.wrap(i.is, w - 22, 'small');

@@ -477,6 +477,13 @@ add_executable(s88audio tests/s88audio.cpp)
 target_link_libraries(s88audio PRIVATE s88_engine)
 add_test(NAME s88audio COMMAND s88audio WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# the native machine's audio input (roadmap 6; src/machine/Capture88.h): the ring between an input device and the sound
+# chips, driven by a fake device (no SDL), and through it into the AUDIO track's recorder
+find_package(Threads REQUIRED)
+add_executable(s88capture tests/s88capture.cpp)
+target_link_libraries(s88capture PRIVATE s88_engine Threads::Threads)
+add_test(NAME s88capture COMMAND s88capture WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # lane shapes (roadmap 14.1): STEP, GLIDE, CURVE, RISE, FALL followed each control block; old songs as STEP, sample for sample
 add_executable(s88laneshape tests/s88laneshape.cpp)
 target_link_libraries(s88laneshape PRIVATE s88_engine)

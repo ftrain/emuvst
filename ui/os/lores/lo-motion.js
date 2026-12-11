@@ -16,7 +16,7 @@ const two = (/** @type {string} */ ic) => (window.S88G.iconSizes(ic).includes(24
 const btn = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label, /** @type {any} */ o = null) => ({ btn: Object.assign({ cmd, args, label, icon: null }, o || {}) });
 const bar = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label, /** @type {number} */ min, /** @type {number} */ max) => ({ h: LO.ROW, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => {
   const b = C.bind(cmd, args), set = (/** @type {number} */ v) => { if (v !== b.get()) C.exec(cmd, Object.assign({}, args, { value: v }), { merge: K.drag ? 'drag:' + K.drag.t0 : null }); };
-  return LO.bar('lo.mo.' + cmd.replace('.', '-') + Object.values(args).map(v => '.' + v).join(''), x, y, w, h, Object.assign(b, { min, max, set }), label, 'amber'); } });
+  return LO.bar('lo.mo.' + cmd.replace('.', '-') + Object.values(args).map(v => '.' + v).join(''), x, y, w, h, /** @type {any} */ (Object.assign(b, { min, max, set })), label, 'amber'); } });
 const pick = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label) => ({ pick: cmd, args, label });
 const rowsOf = (/** @type {any[]} */ cells, /** @type {number} */ per) => { const out = []; for (let k = 0; k < cells.length; k += per) out.push({ row: cells.slice(k, k + per).concat(Array(per - Math.min(per, cells.length - k)).fill(blank)) }); return out; };
 const perRow = (/** @type {number} */ w, /** @type {number} */ min) => Math.max(2, Math.floor((w - K.SB() - LO.GAP + 2) / (min + 2)));

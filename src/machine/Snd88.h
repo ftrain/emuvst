@@ -1,8 +1,10 @@
 // The sound chips (ISD-88 x16, DSP-88, MXA-88): the engine, as high-level emulation (spec 13.1). Software sees them
 // only through the command port. Two ways to run: live, on an SDL3 audio stream (48 kHz, small blocks, the audio
 // thread pulls); or in machine time (headless), rendering exactly the samples the scheduler's time covers, so a
-// headless run is the same every time.
+// headless run is the same every time. The input (the AUDIO track's recorder): an SDL3 recording stream into a
+// Capture88, pulled before each block; opened when DMAOS first asks (audioInput, as the browser's microphone).
 #pragma once
+#include "Capture88.h"
 #include "Engine.h"
 #include "Scheduler.h"
 #include <atomic>
@@ -26,6 +28,9 @@ public:
     bool openLive();   // the SDL3 audio stream; false if there is no audio device
     void closeLive();
     bool live() const { return stream != nullptr; }
+    // the input device, on or off (the command port's audioInput): true when frames will come. Headless: none
+    bool input(bool on);
+    Capture88 in; // what the input device has handed over (a test may push into it)
     void runUntil(Time t) override; // headless: render up to t
     void reset() override;
 
@@ -41,10 +46,12 @@ public:
 private:
     void render(float* interleaved, int n);
     static void pull(void* self, SDL_AudioStream* s, int additional, int total);
+    static void push(void* self, SDL_AudioStream* s, int additional, int total);
     s88::Studio& studio;
     MidiRing& midi;
     SDL_AudioStream* stream = nullptr;
-    std::vector<float> L, R, inter;
+    SDL_AudioStream* inStream = nullptr;
+    std::vector<float> L, R, inter, inL, inR, inInter;
     std::vector<s88::MidiEvent> events;
     std::FILE* wav = nullptr;
     int64_t wavFrames = 0;

@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 const Host = window.S88Host;
-const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const clamp = Host.clamp;
 
 // the list: three columns of big buttons, then a row of its own for HI-RES, ABOUT and the start-up screen's setting
@@ -16,7 +16,7 @@ LO.add({ key: 'more', name: 'MORE', icon: 'more16', tab: 'more', hi: null, cover
   LO.scroller('lo.more', { x: r.x, y: r.y, w: r.w, h: r.h }, mH, y0 => {
     cards.forEach((k, i) => { const c = cs[i % 3], y = y0 + 2 + Math.floor(i / 3) * 28, why = k.hi ? V.pageWhy(k.hi) : '';
       LO.btn('lo.more.' + k.key, c[0], y, c[1], 26, { cmd: 'lo.card', args: { card: k.key }, label: k.name, icon: k.icon, inkOff: why ? 'g6' : 'ink' }); });
-    const tw = s => Math.ceil(G.tw(s, 'small')), y1 = y0 + 2 + rows * 28, es = LO.fitCols(x, w, [tw('HI-RES') + 23, tw('ABOUT') + 23, tw('START-UP: SHORT') + 23], 2);
+    const tw = (/** @type {string} */ s) => Math.ceil(G.tw(s, 'small')), y1 = y0 + 2 + rows * 28, es = LO.fitCols(x, w, [tw('HI-RES') + 23, tw('ABOUT') + 23, tw('START-UP: SHORT') + 23], 2);
     LO.btn('lo.hires', es[0][0], y1, es[0][1], 26, { cmd: 'view.lores', args: { on: 0 }, label: 'HI-RES', icon: 'pPerform', tip: 'Switch to HI-RES' });
     LO.btn('lo.about', es[1][0], y1, es[1][1], 26, { cmd: 'app.about', label: 'ABOUT' });
     LO.btn('lo.boot', es[2][0], y1, es[2][1], 26, { cmd: 'setup.boot' });
@@ -38,7 +38,7 @@ LO.add({ key: 'keys', name: 'KEYS', icon: 'piano', tab: 'more', hi: null, tip: '
     K.label('lo.k.o', x + w - 32 - 58, b.y + 13, 56, 'OCT ' + K.signed(U.oct), 'ink', 'small', 'center');
     LO.btn('lo.k.up', x + w - 30, b.y, 30, 26, { cmd: 'keys.octUp', label: '' });
   }
-  const sc = M.SCALES[M.song.scale] || M.SCALES.MINOR, base = 48 + M.song.key + U.oct * 12, gy = b.y + 28, gh = b.y + b.h - gy, ph = Math.floor((gh - 2) / 2);
+  const sg = /** @type {HiSong} */ (M.song), sc = M.SCALES[sg.scale] || M.SCALES.MINOR, base = 48 + sg.key + U.oct * 12, gy = b.y + 28, gh = b.y + b.h - gy, ph = Math.floor((gh - 2) / 2);
   const mw = 28, per = drum ? 4 : 8, cs = K.cols(x, w - mw - 2, Array(per).fill('1fr'), 2), held = U.keys.held;
   for (let k = 0; k < 2 * per; ++k) {
     const n = drum ? 36 + k : base + Math.floor(k / sc.length) * 12 + sc[k % sc.length], c = cs[k % per], y = gy + (1 - Math.floor(k / per)) * (ph + 2), hh = ph, id = 'lo.k.' + k, on = held[id] != null;
@@ -53,7 +53,7 @@ LO.add({ key: 'keys', name: 'KEYS', icon: 'piano', tab: 'more', hi: null, tip: '
   const mx = x + w - mw, mh = (M.modWheel || 0) * (gh - 4);
   G.well(mx, gy, mw, gh, 'well'); G.fill(mx + 2, gy + gh - 2 - mh, mw - 4, mh, 't3');
   K.label('lo.k.mw', mx, gy + 6, mw, 'MOD', 'white', 'small', 'center');
-  const wheel = my => C.exec('keys.modwheel', { value: clamp((gy + gh - my) / gh, 0, 1) });
+  const wheel = (/** @type {number} */ my) => C.exec('keys.modwheel', { value: clamp((gy + gh - my) / gh, 0, 1) });
   K.region(mx, gy, mw, gh, { id: 'lo.k.mod', cursor: 'ns', cmd: 'keys.modwheel', tip: C.tipOf('keys.modwheel'), down: (a, my) => wheel(my), move: (a, my) => wheel(my), dbl: () => C.exec('keys.modwheel', { value: 0 }) });
 } });
 

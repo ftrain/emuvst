@@ -4,7 +4,7 @@
 // the touch walk (tests/ui/walk.js) cannot reach a covered command by tapping and dragging. Loaded after the pages.
 (function () {
 'use strict';
-const V = window.S88V, C = window.S88C, LO = V.lo;
+const V = window.S88V, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 
 // the frame's own (every LO-RES page has them): the transport, undo, the tempo, the tabs, the lists, the long press
 LO.FRAME = ['transport.play', 'transport.loop', 'transport.stop', 'transport.rec', 'edit.undo', 'song.bpm', 'lo.tab', 'lo.card', 'lo.view', 'lo.explain', 'lo.tipClose',
@@ -64,12 +64,12 @@ LO.FEATURES = Object.assign(LO.FEATURES || {}, {
 });
 
 // ======================================================================= the routes
-const match = (pat, id) => pat.endsWith('.*') ? id.startsWith(pat.slice(0, -1)) : pat === id;
+const match = (/** @type {string} */ pat, /** @type {string} */ id) => pat.endsWith('.*') ? id.startsWith(pat.slice(0, -1)) : pat === id;
 // where each command is reached: id -> [{page, view}] (page '' is the frame)
 LO.routes = () => {
-  const out = new Map(), add = (id, r) => { if (!out.has(id)) out.set(id, []); out.get(id).push(r); };
+  const out = /** @type {Map<string, LoRoute[]>} */ (new Map()), add = (/** @type {string} */ id, /** @type {LoRoute} */ r) => { if (!out.has(id)) out.set(id, []); /** @type {LoRoute[]} */ (out.get(id)).push(r); };
   const all = C.all().map(c => c.id);
-  const take = (pats, r) => (pats || []).forEach(p => all.filter(id => match(p, id)).forEach(id => add(id, r)));
+  const take = (/** @type {string[] | undefined} */ pats, /** @type {LoRoute} */ r) => (pats || []).forEach(p => all.filter(id => match(p, id)).forEach(id => add(id, r)));
   take(LO.FRAME, { page: '', view: null });
   LO.pages.forEach(p => { take(p.covers, { page: p.key, view: null }); (p.views || []).forEach(v => take(v.covers, { page: p.key, view: v.key })); });
   return out;
@@ -81,7 +81,7 @@ LO.parity = () => {
   const ids = C.all().map(c => c.id), routes = LO.routes();
   const missing = ids.filter(id => !routes.has(id) && !LO.excluded(id));
   const stale = Object.keys(LO.EXCLUDE).filter(p => !ids.some(id => match(p, id)));
-  const nothing = []; LO.pages.forEach(p => [{ key: '', covers: p.covers }].concat(p.views || []).forEach(v => (v.covers || []).forEach(pat => { if (!ids.some(id => match(pat, id))) nothing.push(p.key + (v.key ? '/' + v.key : '') + ': ' + pat); })));
+  const nothing = /** @type {string[]} */ ([]); LO.pages.forEach(p => /** @type {{ key: string, covers?: string[] }[]} */ ([{ key: '', covers: p.covers }]).concat(p.views || []).forEach(v => (v.covers || []).forEach(pat => { if (!ids.some(id => match(pat, id))) nothing.push(p.key + (v.key ? '/' + v.key : '') + ': ' + pat); })));
   const pages = V.pages.filter(p => !LO.pages.some(q => q.hi === p.key) && !LATER_PAGES[p.key]).map(p => p.key);
   const features = /** @type {any[]} */ ([]); Object.entries(LO.FEATURES).forEach(([hi, f]) => Object.entries(f).forEach(([name, where]) => { if (!LO.page(where) && !/ /.test(where)) features.push(hi + ': ' + name + ' -> ' + where); }));
   return { missing, stale, nothing, pages, features, routes };
@@ -89,7 +89,7 @@ LO.parity = () => {
 // how to get to a page by touch: the commands a finger runs, in order (the touch walk follows them)
 LO.navTo = (key, view) => {
   const p = LO.page(key); if (!p) return [];
-  const steps = p.tab === 'more' ? [['lo.tab', { tab: 'more' }], ['lo.card', { card: key }]] : [['lo.tab', { tab: key }]];
+  const steps = /** @type {LoStep[]} */ (p.tab === 'more' ? [['lo.tab', { tab: 'more' }], ['lo.card', { card: key }]] : [['lo.tab', { tab: key }]]);
   const vw = view && p.views ? p.views.find(v => v.key === view) : null;
   // (a linked view is reached from a button of its parent view: the parent first, unless the finger is there already)
   if (vw && vw.linked && vw.parent && LO.viewOf(key) !== view) steps.push(['lo.view', { page: key, v: vw.parent }]);

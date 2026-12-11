@@ -8,6 +8,7 @@ std::string Seq88::call(const std::string& cmd, const std::string& argsJson) {
     bool ok = false;
     s88::Json args = s88::Json::parse(argsJson, &ok);
     if (!ok || !args.isArray()) args = s88::Json::array();
+    if (cmd == "audioInput") return audioInput && audioInput(args.size() > 0 && args[size_t(0)].num() != 0) ? "true" : "false";
     s88::Json r;
     if (fdc.call(cmd, args, r)) return r.dump();
     bool handled = false;

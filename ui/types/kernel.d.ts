@@ -33,11 +33,20 @@ interface Section { scene: string; bars: number; repeat?: number; pc?: number[] 
 interface Chord { deg?: string; root?: string; q: string; inv?: number; bass?: string; beats: number; tr?: number }
 interface Prog { id: string; name?: string; chords: Chord[]; home?: Chord | null }
 interface Group { name?: string; level?: number; pan?: number; sends?: number[]; sendPre?: number[]; [k: string]: any }
+/** a send effect's slot (song.fx: the load makes them three) */
+interface SongFx { type: string; p: number[]; ret?: number; sync?: number; div?: number; feed?: number; [k: string]: unknown }
+/** a table set of the song's own (song.tables): its frames as text, its cube's sides, the design it was printed from */
+interface SongTable { name: string; frames: string[]; dims?: number[]; design?: number }
+/** the master section (song.mix: every field optional; M.MIX_DEFAULTS has what a song leaves out) */
+interface SongMix {
+  gain?: number; monoBass?: number; monoHz?: number; comp?: number; glue?: number; tape?: number; limiter?: number; ceiling?: number; bits?: number;
+  dither?: number; eq?: any; [k: string]: unknown;
+}
 interface Song {
   v?: number; name?: string; id?: string; bpm?: number; swing?: number; swingDiv?: number; key?: number; scale?: string; tuning?: any;
   master?: number; tracks: Track[]; tempo?: { bar: number; bpm: number }[]; scenes: Scene[]; sections: Section[]; curScene?: number;
-  fx?: any[]; fxOrder?: number[]; fxPin?: number; prog?: { text?: string; bars?: number }; progs?: Prog[]; perform?: any; seed?: number; micro?: MicroProg[];
-  tables?: any[]; band?: any; pron?: Record<string, string>; fold?: any; machine?: any; mix?: any; video?: any; groups?: Group[]; remix?: any; cubes?: any[];
+  fx?: SongFx[]; fxOrder?: number[]; fxPin?: number; prog?: { text?: string; bars?: number }; progs?: Prog[]; perform?: any; seed?: number; micro?: MicroProg[];
+  tables?: SongTable[]; band?: any; pron?: Record<string, string>; fold?: any; machine?: any; mix?: SongMix; video?: any; groups?: Group[]; remix?: any; cubes?: any[];
 }
 
 /** ui/os/doc/ops.js: window.S88Ops */

@@ -8,10 +8,11 @@
 //   MIX IN     how far (25, 50, 75, 100%); MIX IN (heard from the next bar); UNDO; what changed.
 (function () {
 'use strict';
-const M = window.S88, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
+const M = window.S88, V = window.S88V, U = V.U, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const Bd = () => V.band;
+/** @type {LoBtnCell} */
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
-const wfix = rows => rows.map(rw => rw && rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw);
+const wfix = (/** @type {LoRows} */ rows) => rows.map(rw => rw && rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw);
 const genre = () => { const list = Bd().genres(); if (!U.band.genre && list.length) Bd().select((M.song.band && M.song.band.genre) || list[0].name); return U.band.genre; };
 const K = window.S88K, G = window.S88G;
 
@@ -19,14 +20,15 @@ const K = window.S88K, G = window.S88G;
 function sorted() {
   const list = Bd().genres(), Bs = U.band, col = Bd().COLS.find(k => k[0] === Bs.sort) || Bd().COLS[0], key = col[1], dir = Bs.desc ? -1 : 1, q = (Bs.q || '').toUpperCase().trim();
   const shown = Bd().shownOf(list); // (the search: name, place, family or mode)
-  if (Bs.sort === 'FAMILY' && !q) { const out = []; [...new Set(shown.map(g => g.family))].sort().forEach(f => { out.push({ head: f }); shown.filter(g => g.family === f).sort((a, b) => a.name < b.name ? -1 : 1).forEach(g => out.push(g)); }); return dir < 0 ? out.reverse() : out; }
-  const val = g => key === 'year' ? (Array.isArray(g.year) ? g.year[0] : g.year) : g[key];
+  if (Bs.sort === 'FAMILY' && !q) { const out = /** @type {(GenreRow | { head: string })[]} */ ([]); [...new Set(shown.map(g => g.family))].sort().forEach(f => { out.push({ head: f }); shown.filter(g => g.family === f).sort((a, b) => a.name < b.name ? -1 : 1).forEach(g => out.push(g)); }); return dir < 0 ? out.reverse() : out; }
+  const val = (/** @type {GenreRow} */ g) => key === 'year' ? (Array.isArray(g.year) ? g.year[0] : g.year) : g[key];
   return shown.slice().sort((a, b) => { const va = val(a), vb = val(b); if (va == null && vb == null) return a.name < b.name ? -1 : 1; if (va == null) return 1; if (vb == null) return -1; return (va < vb ? -1 : va > vb ? 1 : a.name < b.name ? -1 : 1) * dir; });
 }
-const rowsOf = () => sorted().map(g => g.head ? { head: g.head } : { label: g.name, hint: String(g.bpm || ''), col: Bd().famCol(g.family), on: g.name === U.band.genre, cmd: 'band.pick', args: { name: g.name },
+const rowsOf = () => sorted().map(g => 'head' in g ? { head: g.head } : { label: g.name, hint: String(g.bpm || ''), col: Bd().famCol(g.family), on: g.name === U.band.genre, cmd: 'band.pick', args: { name: g.name },
   cmds: ['band.pick', 'band.play'], dbl: () => C.exec('band.play', { name: g.name }) });
 
 // ======================================================================= GENRES: the list
+/** @param {Rect} r @param {LoPage} p */
 function genres(r, p) {
   const b = LO.header(r, p), x = b.x + 2, w = b.w - 4;
   const cs = K.cols(x, w, ['2fr', '1fr', '1fr'], 2);
@@ -43,24 +45,26 @@ const said = () => G.wrap(U.band.said || 'NOTHING MADE YET', 280, 'small').slice
 const undoRow = () => { const st = Bd().lastStep(); return { row: [B('band.undo', {}, st ? 'UNDO ' + st : 'UNDO', 'undo', { w: '2fr' }), B('band.toArrange', {}, 'ARRANGE', 'pSong')] }; };
 
 // ======================================================================= NEW SONG: the genre, the seed, ANOTHER, the song
+/** @param {Rect} r @param {LoPage} p */
 function newSong(r, p) {
   const b = LO.header(r, p), name = genre(), rec = name ? Bd().genreRec(name) : null;
   if (!rec) { K.label('lo.bd.none', b.x + 6, b.y + 14, b.w - 12, 'PICK A GENRE FIRST', 'g5', 'small'); return; }
   LO.form('lo.bd.n', b, wfix([
     { text: name + ' · ' + Bd().aboutOf(rec), col: 'ink' },
     { text: Bd().bandOf(rec).join(' · '), col: 'g5' },
-    { h: 30, row: [{ draw: (x, y, w, h) => LO.num('lo.bd.seed', x, y, w, h, { cmd: 'band.seed', get: () => U.band.seed, set: v => C.exec('band.seed', { value: v }), min: 1, max: 9999, step: 1, def: 1, tip: C.tipOf('band.seed'), label: 'SEED' }) }, B('band.another', {}, 'ANOTHER', 'dice')] },
+    { h: 30, row: [{ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => LO.num('lo.bd.seed', x, y, w, h, { cmd: 'band.seed', get: () => U.band.seed, set: v => C.exec('band.seed', { value: v }), min: 1, max: 9999, step: 1, def: 1, tip: C.tipOf('band.seed'), label: 'SEED' }) }, B('band.another', {}, 'ANOTHER', 'dice')] },
     { h: 30, row: [B('band.newSong', { genre: name }, 'NEW ' + name + ' SONG', 'play', { primary: true })] },
     undoRow(),
     { head: 'WHO PLAYS, HOW LONG, THE LYRIC' },
     { row: Bd().ROLES.map((role, m) => B('band.member', { m }, role, null, { col: 'select', on: !!Bd().bandMembers()[m] })) },
     { row: Bd().LENGTHS.map(L => B('band.length', { value: L }, L, null, { col: 'select', on: Bd().bandLength() === L })) },
-    { row: [{ label: 'LYRIC', w: 44 }, { draw: (x, y, w, h) => K.textField('lo.bd.lyric', x, y, w, h, { cmd: 'band.lyric', get: () => U.band.lyric || '', set: v => C.exec('band.lyric', { value: v }), upper: false, allowEmpty: true, max: 240, font: 'small', elide: true, placeholder: 'THE STYLE\'S WORDS', title: 'THE LYRIC', tip: C.tipOf('band.lyric') }) }] },
+    { row: [{ label: 'LYRIC', w: 44 }, { draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => K.textField('lo.bd.lyric', x, y, w, h, { cmd: 'band.lyric', get: () => U.band.lyric || '', set: v => C.exec('band.lyric', { value: v }), upper: false, allowEmpty: true, max: 240, font: 'small', elide: true, placeholder: 'THE STYLE\'S WORDS', title: 'THE LYRIC', tip: C.tipOf('band.lyric') }) }] },
     ...said(),
   ]));
 }
 
 // ======================================================================= MIX IN: this song toward the genre
+/** @param {Rect} r @param {LoPage} p */
 function mixIn(r, p) {
   const b = LO.header(r, p), name = genre();
   if (!name) { K.label('lo.bd.none', b.x + 6, b.y + 14, b.w - 12, 'PICK A GENRE FIRST', 'g5', 'small'); return; }

@@ -5,21 +5,23 @@
 (function () {
 'use strict';
 const Host = window.S88Host;
-const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const clamp = Host.clamp;
 const groups = () => D.sampleGroups();
 const listNow = () => { const q = (U.sample.q || '').toUpperCase().trim(); return q ? groups().filter(g => g.group.toUpperCase().includes(q) || g.cat.includes(q)) : groups().filter(g => g.cat === U.sample.cat); };
 const target = () => V.drum() ? 'PAD ' + (U.pad + 1) : 'OPERATOR ' + 'ABCD'[U.op];
+/** @type {LoBtnCell} */
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
 LO.opts['sample.chopBy'] = () => (V.CHOP_BY || []).map(x => x.id);
 LO.gets['sample.chopBy'] = () => U.sample.chopBy | 0;
 
+/** @param {Rect} r @param {LoPage} p */
 function library(r, p) {
   const b = LO.header(r, p), cats = D.sampleCats(), x = b.x + 2, w = b.w - 4, q = (U.sample.q || '').trim();
   if (typeof U.sample.cat !== 'string' || !cats.includes(U.sample.cat)) U.sample.cat = cats[0];
   const f = K.cols(x, w, ['1.2fr', '1.6fr', 30, 30, 30], 2);
   LO.btn('lo.sm.cat', f[0][0], b.y, f[0][1], 26, { cmd: 'lo.sheet', args: { kind: 'sampleCats' }, label: q ? 'ALL' : U.sample.cat, icon: 'folder', tip: 'Category' });
-  K.textField('lo.sm.q', f[1][0], b.y, f[1][1], 26, Object.assign(C.bind('sample.search'), { set: v => C.exec('sample.search', { value: v }), allowEmpty: true, upper: false, max: 24, font: 'small', elide: true, placeholder: 'SEARCH', title: 'SEARCH THE LIBRARY' }));
+  K.textField('lo.sm.q', f[1][0], b.y, f[1][1], 26, Object.assign(C.bind('sample.search'), { set: (/** @type {string} */ v) => C.exec('sample.search', { value: v }), allowEmpty: true, upper: false, max: 24, font: 'small', elide: true, placeholder: 'SEARCH', title: 'SEARCH THE LIBRARY' }));
   LO.btn('lo.sm.qx', f[2][0], b.y, f[2][1], 26, { cmd: 'sample.clearSearch', label: '' });
   LO.btn('lo.sm.prev', f[3][0], b.y, f[3][1], 26, { cmd: 'sample.prev', label: '' });
   LO.btn('lo.sm.next', f[4][0], b.y, f[4][1], 26, { cmd: 'sample.next', label: '' });
@@ -30,13 +32,14 @@ function library(r, p) {
 }
 LO.SHEETS.sampleCats = () => ({ title: 'THE LIBRARY', items: D.sampleCats().map(cat => ({ label: cat, hint: String(groups().filter(g => g.cat === cat).length), icon: 'folder', cmd: 'sample.cat', args: { cat }, on: !U.sample.q && U.sample.cat === cat })) });
 
+/** @param {Rect} r @param {LoPage} p */
 function chosen(r, p) {
   const b = LO.header(r, p), g = groups().find(q => q.group === U.sample.sel);
   if (!g) { K.label('lo.sm.nosel', b.x + 6, b.y + 14, b.w - 12, 'NONE CHOSEN', 'g5', 'small'); return; }
   const zi = V.sampleZoneShown ? V.sampleZoneShown() : -1, si = zi >= 0 ? zi : g.best, s = M.samples[si];
   const tk = V.drum() ? 0 : U.op, top = (V.patch() || { ops: [] }).ops[tk];
   LO.form('lo.sm.c', b, [
-    { h: 46, draw: (x, y, w, h) => {
+    { h: 46, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => {
       G.well(x, y, w, h, 'well'); G.fill(x, y + h / 2, w, 1, 'wellLine2');
       if (s && s.data && s.data.length) { const n = s.data.length, cols = Math.floor(w), per = Math.max(1, Math.floor(n / cols / 16));
         for (let c = 0; c < cols; ++c) { let lo = 0, hi = 0; const a = Math.floor(c * n / cols), e = Math.floor((c + 1) * n / cols); for (let i = a; i < e; i += per) { const v = s.data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
@@ -52,6 +55,7 @@ function chosen(r, p) {
   ].filter(Boolean));
 }
 
+/** @param {Rect} r @param {LoPage} p */
 function tape(r, p) {
   const b = LO.header(r, p), x = b.x + 2, w = b.w - 4, cs = K.cols(x, w, ['1fr', '1fr'], 2);
   LO.btn('lo.sm.res', cs[0][0], b.y, cs[0][1], 26, { cmd: 'sample.resample', icon: 'rec', acc: 'rec' });

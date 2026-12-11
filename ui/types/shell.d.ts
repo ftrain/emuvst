@@ -47,15 +47,7 @@ interface VidApi { drawFull(): boolean }
 /** what opening dropped files did */
 interface OpenFilesResult { ok: boolean; kind: 'song' | 'instrument' | 'sample' | 'none'; text: string }
 
-/** LO-RES on the screen (V.lo, ui/os/lores/): its pages, its frame, the mode it starts in */
-interface S88LoRes {
-  pages: { key: string; [k: string]: any }[]; // (a page's own fields: lo-frame.js's LO.add)
-  /** draws LO-RES's frame; false when it is off */
-  frame(): boolean;
-  startMode(): boolean;
-  goTab(tab: string): void;
-  [k: string]: any; // (the rest of LO-RES's namespace: parked, not yet typed)
-}
+// (LO-RES's own namespace, V.lo: S88LoRes in ui/types/lores.d.ts)
 
 // ======================================================================= the start-up screen (ui/os/hires/boot.js): window.S88BootScreen
 type BootMode = 'full' | 'short' | 'off';

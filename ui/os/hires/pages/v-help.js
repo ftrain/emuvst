@@ -61,7 +61,7 @@ function layout(ch, w) {
     if (!c) { para('(This chapter is still loading.)', 'dim'); laid = { key: '', lines: L }; return L; }
     para(c.lead); gap();
     for (const p of c.about || []) { para(p); gap(); }
-    if ((c.areas || []).length) { L.push({ t: 'h', s: 'THE PARTS OF THE PAGE' }); gap(); }
+    if ((c.areas || []).length) { L.push({ t: 'h', s: c.parts || 'THE PARTS OF THE PAGE' }); gap(); }
     for (const a of c.areas || []) {
       L.push({ t: 'sub', s: a.name + (a.where ? '  (' + a.where.toUpperCase() + ')' : '') });
       para(a.text);

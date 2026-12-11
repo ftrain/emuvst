@@ -25,7 +25,7 @@ const ROLES = () => M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD',
 /** @type {Record<string, string>} */
 const ROLE_SHORT = { AUTO: 'AUTO', DRUMS: 'DRUMS', BASS: 'BASS', LEAD: 'LEAD', VOICE: 'VOICE', PAD: 'PAD', KEYS: 'KEYS', OTHER: 'OTHER' };
 /** @type {(s: Song) => MixSettings} */
-const mixOf = s => Object.assign(M.MIX_DEFAULTS ? M.MIX_DEFAULTS() : {}, s.mix || {});
+const mixOf = s => /** @type {MixSettings} */ (Object.assign(M.MIX_DEFAULTS ? M.MIX_DEFAULTS() : {}, s.mix || {}));
 // the engine's MXA-88 status (M.status.mix), for a track or the master
 const mixStat = (/** @type {string} */ k, /** @type {number | null | undefined} */ t) => { const m = M.status && M.status.mix; if (!m || m[k] == null) return null; return t == null ? m[k] : m[k][t]; };
 const dbf = (/** @type {number} */ v) => (v > 0 ? '+' : '') + (Math.round(v * 10) / 10).toFixed(1);

@@ -24,6 +24,8 @@ public:
     std::string call(const std::string& cmd, const std::string& argsJson);
     // the status page, posted to CPU A (JSON text)
     std::function<void(const std::string&)> onStatus;
+    // audioInput(on): the input device on or off (the sound chips': Snd88::input), as ui/web-backend.js's microphone
+    std::function<bool(bool)> audioInput;
     void runUntil(Time t) override;
     void reset() override { Device::reset(); nextStatus = 0; }
     int sampleRate = 48000;
