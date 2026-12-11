@@ -1,10 +1,10 @@
 spl 2
-# MOTOWN, a family of its own: 126 BPM, straight, 4/4, in A# ION.
-# Run from an empty machine: node tools/genres.js motown
+# TAMBOURINE, a family of its own: 126 BPM, straight, 4/4, in A# ION.
+# Run from an empty machine: node tools/genres.js tambourine
 use "genres"
 use "grooves"
 
-genre("MOTOWN", "")
+genre("TAMBOURINE", "")
 tempo(126, 0)
 meter("4/4")
 key("A#", "ION", "ION")
@@ -28,4 +28,4 @@ colour(3, "OFF", 0, 0, 15, 15, 40, "VIB", 1, "FREE", 8)
 rules(1, 0, 4, ["HUMAN", "LEAN", "HARM"])
 
 began(1959, "", "common")
-placed(0.4407, 0.4897, "near MOTOWN", [])
+placed(0.4407, 0.4897, "near TAMBOURINE", [])

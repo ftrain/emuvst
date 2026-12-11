@@ -19,7 +19,7 @@ themes(themes_synthpop())
 
 drummer("DRUM:DRUM KIT", "10", 4, 0)
 bass("ANALOG:ACID", "303", 0, 4, 0)
-chair3("ANALOG:PROPHET", "SYNTH", "SYNTH", "STAB", -16, 0)
+chair3("ANALOG:POLY SYNTH", "SYNTH", "SYNTH", "STAB", -16, 0)
 lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -16, 0)
 colour(0, "SOFT", 40, 80, 0, 0, 25, "NONE", 0, "FREE", 0)
 colour(1, "SOFT", 40, 90, 0, 0, 0, "NONE", 0, "FREE", 0)

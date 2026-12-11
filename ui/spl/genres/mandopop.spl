@@ -19,7 +19,7 @@ themes(themes_city_pop())
 
 drummer("DRUM:TIGHT KIT", "TIGHT", 12, 1)
 bass("PHYS:PLUCK", "UPRIGHT", 0, 26, 0)
-chair3("FM6:TINE EP", "RHODES", "KEYS", "STAB", -1, 0)
+chair3("FM6:TINE EP", "TINES", "KEYS", "STAB", -1, 0)
 lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -16, 1)
 colour(0, "SOFT", 30, 60, 0, 0, 20, "NONE", 0, "FREE", 0)
 colour(1, "SOFT", 40, 70, 0, 0, 0, "NONE", 0, "FREE", 0)

@@ -183,7 +183,7 @@ if (rangeErr.length) console.log('range: ' + rangeErr.slice(0, 12).join('; '));
 if (problems.length) console.log(problems.length + ' problems:\n  ' + problems.slice(0, 40).join('\n  '));
 console.log('time', ((Date.now() - t0) / 1000).toFixed(1) + ' s');
 // kit sanity: an acoustic band on a drum machine, or a synth band on an acoustic kit, is flagged
-const ACOUSTIC_WHO = /UPRIGHT|BASSES|PIANO|ORGAN|STRINGS|HORNS|TRUMPET|SAX|FIDDLE|VIOLIN|CELLO|BANJO|ACCORDION|SQUEEZE|CLARINET|FLUTE|HARP|SITAR|OUD|LUTE|GUITAR|RHODES|VIBES|TUBA|BRASS|MANDOLIN/;
+const ACOUSTIC_WHO = /UPRIGHT|BASSES|PIANO|ORGAN|STRINGS|HORNS|TRUMPET|SAX|FIDDLE|VIOLIN|CELLO|BANJO|ACCORDION|SQUEEZE|CLARINET|FLUTE|HARP|SITAR|OUD|LUTE|GUITAR|TINES|VIBES|TUBA|BRASS|MANDOLIN/;
 const kitFlags = [], kitKept = [];
 // looked at and kept: hip hop is the 808 whatever the band samples; gqom is a machine genre; goth's Doktor Avalanche and
 // cold wave's boxes were drum machines; rock, prog and metal named so keep a drummer whatever synths the band holds;

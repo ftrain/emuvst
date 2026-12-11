@@ -19,7 +19,7 @@ themes(themes_boom_bap())
 
 drummer("DRUM:DEEP KIT", "80", 2, 0)
 bass("ANALOG:SUB BASS", "BASS", 0, -9, 0)
-chair3("FM6:TINE EP", "RHODES", "KEYS", "STAB", -2, 0)
+chair3("FM6:TINE EP", "TINES", "KEYS", "STAB", -2, 0)
 lead("FM6:FLUTE", "FLUTE", "HORN", "VARY", "NONE", -27, 0)
 colour(0, "CRUSH", 70, 55, 0, 0, 10, "NONE", 0, "FREE", 0)
 colour(1, "SOFT", 50, 90, 0, 0, 0, "NONE", 0, "FREE", 0)
