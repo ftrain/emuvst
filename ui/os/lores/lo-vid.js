@@ -188,8 +188,8 @@ LO.add({ key: 'vid', name: 'VID', icon: 'pVid', tab: 'more', hi: 'vid', tip: 'Th
     // (eight views: a button that names the one shown and lists them all, as NOTES has)
     const v = LO.viewOf('vid'), V0 = VIEWS.find(q => q[0] === v) || VIEWS[0];
     LO.btn('lo.back', r.x + 2, r.y + 1, 28, 26, { cmd: 'lo.card', args: { card: '' }, label: '' });
-    G.icon('pVid', r.x + 34, r.y + 6, 'ink', 'amber', 16); LO.title(r.x + 54, r.y + 14, 40, 'VID');
-    LO.viewBtn('lo.vd.views', r.x + 98, r.y + 1, r.w - 100, 'vid');
+    G.icon('pVid', r.x + 34, r.y + 6, 'ink', 'amber', 16); LO.title(r.x + 54, r.y + 14, 44, 'VID');
+    LO.viewBtn('lo.vd.views', r.x + 102, r.y + 1, r.w - 104, 'vid');
     const b = { x: r.x, y: r.y + 29, w: r.w, h: r.h - 29 };
     if (V0[0] === 'pic' && b.h < 260) { // (on its side: the picture on the left, a tap on it FULL SCREEN; the channels on the right)
       const pw = Math.min(Math.round(b.h * vid.W / vid.H), b.w - 136), ph = Math.round(pw * vid.H / vid.W);

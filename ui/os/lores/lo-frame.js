@@ -1,6 +1,7 @@
 // STELLATE 88 system software: LO-RES (spec 13.6, 13.7). The VDP-88's second video mode, the TV mode a 1988 home
 // machine would have: 200 logical pixels high and 320 wide (16:10), or wider for a wider screen (LO.W: 360, 400, 433 for
-// a phone's 19.5:9), drawn at two dots a logical pixel (G.D) so its type, icons and lines are finer than its grid. On
+// a phone's 19.5:9), drawn at two dots a logical pixel (G.D) so its icons and lines are finer than its grid (its words are a font pixel a
+// logical pixel, 13.6.2: large enough to read on a phone at arm's length). On
 // an iPhone in landscape a logical pixel is 5 device pixels (433 x 200 is 2165 x 1000, a logical pixel about 1.7 pt,
 // so 26 px is a 44 pt finger); on a desktop, a playful TV mode and the layout for a small window. The same command registry and the same toolkit as HI-RES; only the
 // arrangement changes: one thing at a time (one track, one strip, one operator), a tab bar of icons at the bottom, the
@@ -162,7 +163,8 @@ function transport() {
   // (a wider screen: the LCD takes the room, and says the song's name and where it is)
   const lw = 62 + (W - 320), lx = f.take(lw); G.well(lx, y, lw, h, 'lcd');
   const pos = T.playing ? Math.max(0, Math.floor(T.posSteps || 0)) : 0, bar = Math.floor(pos / 16) + 1, beat = Math.floor(pos % 16 / 4) + 1;
-  K.label('lo.t.pos', lx + 3, y + 8, 40, bar + '.' + beat, T.playing ? 'lcdText' : 'lcdDim', 'small');
+  const ps = bar + '.' + beat; // (past bar 999 there is no room for the beat)
+  K.label('lo.t.pos', lx + 3, y + 8, 42, G.tw(ps, 'small') > 42 ? String(bar) : ps, T.playing ? 'lcdText' : 'lcdDim', 'small');
   // the state; looping, the scene that loops (as HI-RES's SCENE button names it)
   const lp = X.looping(st), sn = lp ? G.fit((M.song.scenes[V.playingScene()] || {}).name || X.LABEL[st.state], 40, 'small') : X.LABEL[st.state];
   K.label('lo.t.state', lx + 3, y + 19, 40, sn, st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small');
@@ -178,14 +180,18 @@ function transport() {
 // ======================================================================= the tab bar: icons, at the bottom (where a thumb is)
 function tabBar() {
   G.fill(0, TABY - 1, W, H - TABY + 1, 'g3'); G.fill(0, TABY - 1, W, 1, 'black');
-  const tw = W / TABS.length, l = lo();
+  // (a tab: its icon, then its name beside it, at the size of every other word. Each is as wide as its name asks, and
+  // what is left over is shared out: five of equal width would not hold ARRANGE at 320)
+  const l = lo(), need = TABS.map(T => 16 + 3 + Math.ceil(G.tw(T.name, 'small'))), spare = Math.max(0, W - need.reduce((a, n) => a + n, 0));
+  let x = 0;
   TABS.forEach((T, i) => {
-    const x = Math.round(i * tw), w = Math.round((i + 1) * tw) - x, on = l.tab === T.key && !l.sheet, id = 'lo.tab.' + T.key;
+    const x1 = i === TABS.length - 1 ? W : Math.round(x + need[i] + spare / TABS.length), w = x1 - x, on = l.tab === T.key && !l.sheet, id = 'lo.tab.' + T.key, ix = x + Math.round((w - need[i]) / 2);
     if (on) { G.fill(x, TABY - 1, w - 1, H - TABY + 1, 'g13'); G.fill(x, H - 1, w - 1, 1, 'white'); G.fill(x + w - 1, TABY, 1, H - TABY, 'black'); }
     else K.bevel3(x + 2, TABY + 2, w - 4, H - TABY - 3, K.isDrag(id), 'g11');
-    G.icon(T.icon, x + Math.round((w - 16) / 2), TABY + 2, on ? 'ink' : 'g3', on ? 'amber' : null, 16);
-    K.label(id + '.l', x + 2, TABY + 22, w - 4, T.name, on ? 'ink' : 'g3', 'small', 'center');
+    G.icon(T.icon, ix, TABY + 6, on ? 'ink' : 'g3', on ? 'amber' : null, 16);
+    K.label(id + '.l', ix + 19, TABY + 14, need[i] - 19, T.name, on ? 'ink' : 'g3', 'small');
     K.region(x, TABY, w, H - TABY, { id, cursor: 'finger', cmd: 'lo.tab', args: { tab: T.key }, tip: C.tipOf('lo.tab', { tab: T.key }), click: () => C.exec('lo.tab', { tab: T.key }) });
+    x = x1;
   });
 }
 
@@ -197,7 +203,10 @@ LO.header = (r, p, o = {}) => {
   let cx = x;
   if (card) { LO.btn('lo.back', cx, y, 28, 26, { cmd: 'lo.card', args: { card: '' }, label: '' }); cx += 30; }
   if (p.views && p.views.length > 1) {
-    const vs = p.views.filter(v => !v.linked), cs = K.cols(cx, x + w - cx, vs.map(v => v.w || '1fr'), 2), cur = LO.viewOf(p.key); // (a linked view: reached from a button of another, not a tab)
+    // (a linked view: reached from a button of another, not a tab. The tabs are of one width where that holds every
+    // name; where it does not, each is as wide as its name asks: MIX's six at 320)
+    const vs = p.views.filter(v => !v.linked), cur = LO.viewOf(p.key), need = vs.map(v => Math.ceil(G.tw(v.name, 'small')) + (v.icon ? 17 : 0) + 6), eq = K.cols(cx, x + w - cx, vs.map(v => v.w || '1fr'), 2);
+    const cs = eq.every((c, i) => c[1] >= need[i]) ? eq : LO.fitCols(cx, x + w - cx, need, 2);
     vs.forEach((v, i) => LO.btn('lo.v.' + p.key + '.' + v.key, cs[i][0], y, cs[i][1], 26, { cmd: 'lo.view', args: { page: p.key, v: v.key }, label: v.name, icon: v.icon || null, on: cur === v.key || ((p.views.find(q => q.key === cur) || {}).parent === v.key), col: 'select' }));
   } else if (card) { G.icon(p.icon, cx + 2, y + 5, 'ink', 'amber', 16); LO.title(cx + 22, y + 13, x + w - cx - 24, o.title || p.name); }
   return { x: r.x, y: r.y + 29, w: r.w, h: r.h - 29 };
@@ -252,7 +261,8 @@ function sheet() {
   const s = lo().sheet, def = LO.sheetDef(s); if (!def) { lo().sheet = null; return; }
   const y0 = TOP, h = H - TOP;
   G.fill(0, y0, W, h, 'g2');
-  K.elide('lo.sh.title', 6, y0 + 15, W - 44, def.title, 'white', 'title'); // (it may hold a name: cut, not a lint)
+  // (it may hold a name: cut, not a lint. One too long to show large is at the size of the other words, whole)
+  K.elide('lo.sh.title', 6, y0 + 15, W - 44, def.title, 'white', G.tw(def.title, 'title') <= W - 44 ? 'title' : 'small');
   LO.btn('lo.sh.x', W - 32, y0 + 1, 30, 26, { cmd: 'lo.sheetClose', label: '' });
   LO.list('lo.sh', { x: 0, y: y0 + 29, w: W, h: h - 29 }, def.items, { state: s.sc = s.sc || { y: 0, v: 0 }, after: () => { lo().sheet = null; } });
   if (!def.items.length) K.label('lo.sh.none', 8, y0 + 44, W - 16, 'NOTHING HERE YET', 'g9', 'small');
@@ -291,13 +301,14 @@ function tipCard() {
   const text = l.tip ? l.tip.text : hover || (fresh ? K.toast.text : '');
   if (!text) return;
   const acts = l.tip && l.tip.h ? cardActs(l.tip.h) : [];
-  const w = W - 12, lines = G.wrap(text, w - 16, 'small').slice(0, 5), th = Math.max(LO.MIN, lines.length * 10 + 10), h = th + (acts.length ? 30 : 0), x = 6, y = TABY - 4 - h, ty = y + (th - lines.length * 10) / 2 + 5;
+  const LH = 12, w = W - 12, lines = G.wrap(text, w - 16, 'small').slice(0, 5), th = Math.max(LO.MIN, lines.length * LH + 8), h = th + (acts.length ? 30 : 0), x = 6, y = TABY - 4 - h, ty = y + (th - lines.length * LH) / 2 + LH / 2;
   K.overlayBegin(1);
   G.fill(x + 3, y + 3, w, h, 'black'); G.fill(x, y, w, h, l.tip || hover ? 'tip' : 'paper'); G.frame(x, y, w, h, 'ink');
   // (a card floats over the page: it is meant to cover what is under it, until a tap closes it)
   if (l.tip) K.region(x, y, w, h, { id: 'lo.tip', cursor: 'finger', float: true, cmd: 'lo.tipClose', tip: 'Tap to close', click: () => C.exec('lo.tipClose') });
-  lines.forEach((s, i) => K.elide('lo.tip.' + i, x + 7, ty + i * 10, w - 14, s, fresh && !l.tip && !hover ? 'recDk' : 'ink', 'small'));
-  if (acts.length) { const cs = K.cols(x + 4, w - 8, acts.map(() => '1fr'), 2); acts.forEach((a, i) => LO.btn('lo.tip.' + a.id, cs[i][0], y + th, cs[i][1], 26, { cmd: a.cmd, args: a.args, label: a.label, icon: null, tip: a.tip, click: () => { l.tip = null; if (a.act) a.act(); else C.exec(a.cmd, a.args); } })); }
+  lines.forEach((s, i) => K.elide('lo.tip.' + i, x + 7, ty + i * LH, w - 14, s, fresh && !l.tip && !hover ? 'recDk' : 'ink', 'small'));
+  // (each as wide as its word asks: five of one width would not hold MODULATE at 320)
+  if (acts.length) { const cs = LO.fitCols(x + 4, w - 8, acts.map(a => Math.ceil(G.tw(a.label, 'small')) + 6), 2); acts.forEach((a, i) => LO.btn('lo.tip.' + a.id, cs[i][0], y + th, cs[i][1], 26, { cmd: a.cmd, args: a.args, label: a.label, icon: null, tip: a.tip, click: () => { l.tip = null; if (a.act) a.act(); else C.exec(a.cmd, a.args); } })); }
   K.overlayBegin(0);
 }
 // a press held still for half a second: the card says what it does (and the release does not click it)

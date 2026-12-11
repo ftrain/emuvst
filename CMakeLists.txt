@@ -242,6 +242,10 @@ add_executable(s88micro tests/s88micro.cpp)
 target_link_libraries(s88micro PRIVATE s88_engine)
 target_compile_definitions(s88micro PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88micro COMMAND s88micro WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# the VDP-88's character ROM (src/machine/Fonts88.cpp, which needs nothing of the native machine's): Departure Mono 44
+# made from the 22, and the 22 the 11 doubled
+add_executable(s88fonts tests/s88fonts.cpp src/machine/Fonts88.cpp)
+add_test(NAME s88fonts COMMAND s88fonts)
 add_executable(s88voicetypes tests/s88voicetypes.cpp)
 target_link_libraries(s88voicetypes PRIVATE s88_engine)
 add_test(NAME s88voicetypes COMMAND s88voicetypes WORKING_DIRECTORY ${CMAKE_BINARY_DIR})

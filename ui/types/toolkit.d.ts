@@ -85,7 +85,7 @@ declare var S88Text: S88TextApi;
 /** a face: its CSS font, its pixel size and its cap height */
 interface FontSpec { css: string; size: number; cap: number }
 /** a string G.text drew while G.texts was an array (the text lint) */
-interface TextRecord { x: number; y: number; w: number; h: number; s: string; clip: Rect | null; at: number }
+interface TextRecord { x: number; y: number; w: number; h: number; s: string; clip: Rect | null; at: number; layer?: number }
 /** a canvas to put RGBA bytes into (G.rgbaCanvas) */
 interface RgbaCanvas { canvas: HTMLCanvasElement; put(bytes: ArrayLike<number>): void }
 /** an icon's bitmaps: one, or one a size (12, 16, 24, 32) */
@@ -584,6 +584,8 @@ interface S88KitApi {
   now(): number;
   say(s: string): void;
   overlayBegin(l: number): void;
+  /** the layer being drawn on: 0 the screen, 1 and 2 the overlays */
+  layerNow(): number;
   /** a region that scrolls what is drawn in it */
   scrollHost: Region | null;
   region(x: number, y: number, w: number, h: number, o: RegionOpts): Region;

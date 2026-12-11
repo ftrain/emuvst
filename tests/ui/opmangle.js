@@ -121,7 +121,10 @@ module.exports = (H, assert) => {
       assert(it && it.args.op === 2, 'STRUM offered (a layer is a POLY part), for operator C');
       C.exec(it.cmd, it.args); C.exec('lo.sheetClose'); H.frames(2);
       assert.deepStrictEqual(V.patch().ops[2].mangles.map(m => m.type), ['STRUM'], 'added');
-      assert(K.hits.some(h => h.cmd === 'mangle.select') && K.hits.some(h => h.cmd === 'mangle.param'), 'its row and its settings, as NOTES shows them');
+      // (the form scrolls: its rows are looked for at the top and at the bottom of it)
+      const seen = new Set(K.hits.map(h => h.cmd)); Object.values(U.lo.scr).forEach(s => { s.y = 1e6; }); H.frames(2); K.hits.forEach(h => seen.add(h.cmd));
+      Object.values(U.lo.scr).forEach(s => { s.y = 0; }); H.frames(1);
+      assert(seen.has('mangle.select') && seen.has('mangle.param'), 'its row and its settings, as NOTES shows them');
       V.undo(); assert(!(V.patch().ops[2].mangles || []).length, 'one undo');
       // the kind sheet: no MANGLE kind
       C.exec('lo.sheet', { kind: 'opKind', k: 2 }); H.frames(1);

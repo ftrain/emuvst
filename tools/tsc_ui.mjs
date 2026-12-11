@@ -13,7 +13,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), B
 // the checker as node finds it from here (this checkout's node_modules or one above it); none is a failure, not a pass
 // (2026-12-09: a worktree without node_modules ran nothing and said "no new type errors")
 let TSC = '';
-try { TSC = createRequire(path.join(ROOT, 'package.json')).resolve('typescript/bin/tsc'); } catch (e) { console.error('no TypeScript checker found (npm install): the screen is not checked'); process.exit(1); }
+// (TypeScript 7's package exports no ./bin/tsc, so asking node for it fails with the checker installed: then its file
+// in this checkout's node_modules, where npm put it)
+try { TSC = createRequire(path.join(ROOT, 'package.json')).resolve('typescript/bin/tsc'); } catch (e) { const own = path.join(ROOT, 'node_modules/typescript/bin/tsc'); if (fs.existsSync(own)) TSC = own; else { console.error('no TypeScript checker found (npm install): the screen is not checked'); process.exit(1); } }
 let out = '';
 try { out = execFileSync(process.execPath, [TSC, '-p', 'tsconfig.ui.json'], { cwd: ROOT, encoding: 'utf8' }); } catch (e) { out = String(e.stdout || ''); if (!out) { console.error('the checker did not run: ' + e.message); process.exit(1); } }
 // the files tsconfig.json checks strictly are left to it (without strict null checks the checker reads their types

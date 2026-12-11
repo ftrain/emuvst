@@ -28,10 +28,12 @@ LO.trackHeader = (x, y, w, h, o = {}) => {
   G.fill(cx + 2, y + 2, K.STRIPE, h - 4, col);
   const silent = !o.title && (tr.mute || (s.tracks.some(q => q.solo) && !tr.solo));
   if (!o.title) G.icon(D.MODE_ICON[tr.mode] || 'mPOLY', cx + 10, y + 3, silent ? 'g7' : 'ink');
-  K.elide('lo.trk.n', cx + (o.title ? 11 : 25), y + (h >= 30 ? 9 : 8), cw - (o.title ? 15 : 29), o.title || tr.name, silent ? 'g6' : 'ink', h >= 30 ? 'title' : 'small');
+  // (the name large where the card is tall enough to hold it over the line: the upright screen's)
+  const tall = h >= 38;
+  K.elide('lo.trk.n', cx + (o.title ? 11 : 25), y + (tall ? 11 : 8), cw - (o.title ? 15 : 29), o.title || tr.name, silent ? 'g6' : 'ink', tall ? 'title' : 'small');
   const pat = tr.patterns[tr.cur], ps = V.playStep(t), sc = s.scenes[s.curScene];
   const line = o.line || ((t + 1) + '/' + s.tracks.length + ' · ' + (pat ? pat.name : '—') + (ps != null && pat ? ' ' + (ps % pat.len + 1) + '/' + pat.len : '') + (sc ? ' · ' + sc.name : ''));
-  K.elide('lo.trk.l', cx + 10, y + h - 8, cw - 14, line, 'g5', 'small');
+  K.elide('lo.trk.l', cx + 10, y + h - (tall ? 10 : h >= 30 ? 9 : 8), cw - 14, line, 'g5', 'small');
   K.meter(cx + 10, y + h - 3, cw - 14, 1, M.meters && M.meters[o.title ? M.meters.length - 1 : t], { bg: o.title ? 'g12' : 'g13', pad: 0 });
   K.region(cx, y, cw, h, { id, cursor: 'finger', cmds: ['lo.sheet', 'lo.track'], args: { kind: 'tracks' }, tip: (o.title || tr.name) + '',
     click: (mx, my, d) => { if (d && Math.abs(mx - d.x0) > 24) { C.exec('lo.track', { d: mx < d.x0 ? 1 : -1 }); return; } if (d && d.moved) return; C.exec('lo.sheet', { kind: 'tracks' }); },
@@ -71,8 +73,9 @@ LO.smoothNow = () => (M.song.perform && M.song.perform.smooth) || 'STEP';
 // ======================================================================= BARS
 function bars(r) {
   const t = U.track, tr = M.song.tracks[t], x = r.x + 2, w = r.w - 4;
-  LO.trackHeader(x, r.y + 1, w, 30);
-  const y2 = r.y + 33, sw = 54, vw = 46;
+  const hh = r.h >= 200 ? 40 : 30; // (the upright screen has the room for the name large)
+  LO.trackHeader(x, r.y + 1, w, hh);
+  const y2 = r.y + hh + 3, sw = 56, vw = 46;
   LO.patternChips(x, y2, w - sw - 2 - 32 - 2 * (vw + 2), 26);
   LO.btn('lo.p.remix', x + w - sw - 32 - 2 * (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'remix' }, label: 'REMIX', icon: null, tip: 'REMIX pads' });
   LO.btn('lo.p.moves', x + w - sw - 32 - (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'moves' }, label: 'MOVES', icon: null, tip: 'Move timing, recorded lanes, the master' });
@@ -96,7 +99,7 @@ function pads(x, y, w, h) {
     LO.btn('lo.pm.' + k, c[0], y0, bw, rh, { cmd: 'pad.mute', args: { t, pad: k }, label: '', icon: null, on: false, face: off ? 'g8' : null });
     if (!off) G.fill(c[0] + 3, y0 + rh - 6, bw - 6, 3, col);
     if (muted) G.icon('mute', c[0] + bw - 15, y0 + 3, 'g4');
-    K.elide('lo.pm.n' + k, c[0] + 4, y0 + rh / 2 - 2, bw - (muted ? 20 : 8), V.padShort(tr, k), off ? 'g6' : 'ink', 'small');
+    K.label('lo.pm.n' + k, c[0] + 3, y0 + rh / 2 - 2, bw - (muted ? 19 : 6), LO.short(V.padShort(tr, k), bw - (muted ? 19 : 6)), off ? 'g6' : 'ink', 'small');
     LO.btn('lo.ps.' + k, c[0] + bw + 2, y0, sw, rh, { cmd: 'pad.solo', args: { t, pad: k }, label: '', col: 'amber', ink: 'ink', on: solo });
   }
 }
@@ -109,8 +112,10 @@ LO.opts['remix.slice'] = () => ['SHRINK', '1/4', '1/8', '1/16', '1/32'];
 LO.opts['remix.edit'] = () => M.REMIX_EDITS;
 function remix(r, p) {
   const b = LO.header(r, p), R = U.perform.remix, modes = remixModes();
-  const pads = /** @type {any[]} */ ([]); for (let i = 0; i < modes.length; i += 3) pads.push({ row: modes.slice(i, i + 3).map(m => ({ btn: { cmd: 'remix.pad', args: { mode: m }, label: m, icon: G.remixIcon ? G.remixIcon(m) : 'stutter', iconSize: 16, on: R.mode === m, col: 'amber', ink: 'ink',
-    hold: R.hold ? on => C.exec('remix.pad', { mode: m, on }) : null, click: R.hold ? null : () => C.exec('remix.pad', { mode: m }) } })).concat(Array(3 - Math.min(3, modes.length - i)).fill(null).map(() => ({ draw() {} }))) });
+  // (three pads a row where each holds its picture and DOUBLE TIME beside it; two on a narrow screen)
+  const per = r.w >= LO.PAIR_W ? 3 : 2;
+  const pads = /** @type {any[]} */ ([]); for (let i = 0; i < modes.length; i += per) pads.push({ row: modes.slice(i, i + per).map(m => ({ btn: { cmd: 'remix.pad', args: { mode: m }, label: m, icon: G.remixIcon ? G.remixIcon(m) : 'stutter', iconSize: 16, on: R.mode === m, col: 'amber', ink: 'ink',
+    hold: R.hold ? on => C.exec('remix.pad', { mode: m, on }) : null, click: R.hold ? null : () => C.exec('remix.pad', { mode: m }) } })).concat(Array(per - Math.min(per, modes.length - i)).fill(null).map(() => ({ draw() {} }))) });
   LO.form('lo.rx', b, pads.concat([
     { row: [{ pick: 'remix.len', label: 'LENGTH' }, { pick: 'remix.target', label: 'ON' }] },
     { row: [{ btn: { cmd: 'remix.hold', args: { v: 0 }, col: 'select' } }, { btn: { cmd: 'remix.hold', args: { v: 1 }, col: 'select' } }] },

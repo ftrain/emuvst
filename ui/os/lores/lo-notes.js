@@ -60,10 +60,12 @@ function drums(r) {
     const on = U.pad === k, act = M.activity && M.activity[t] ? M.activity[t][k] || 0 : 0, off = V.padOff(tr, k);
     const pa = padTool === 'MUTE' ? ['pad.mute', { t, pad: k }] : padTool === 'SOLO' ? ['pad.solo', { t, pad: k }] : ['drum.pad', { pad: k, tap: true }];
     LO.btn('lo.n.pad' + k, cs[k][0], y2, cs[k][1], 28, { cmd: pa[0], args: pa[1], label: '', icon: null, on, col, ink: 'ink', face: off && !on ? 'g9' : null });
-    if (act > 0.3) G.fill(cs[k][0] + 3, y2 + 3, 4, 4, 'rec');
-    if (V.padBit(tr, 'padMute', k)) G.icon('mute', cs[k][0] + cs[k][1] - 14, y2 + 2, 'g5');
-    if (V.padBit(tr, 'padSolo', k)) G.fill(cs[k][0] + 3, y2 + 23, cs[k][1] - 6, 2, 'amber');
-    K.elide('lo.n.padl' + k, cs[k][0] + 3, y2 + 14, cs[k][1] - 6, V.padShort(tr, k), off ? 'g7' : on ? 'ink' : 'g3', 'small', 'center');
+    // (its name on two lines, the first word over the rest; a muted pad has the mark in place of the second line)
+    const muted = V.padBit(tr, 'padMute', k);
+    if (act > 0.3) G.fill(cs[k][0] + 3, y2 + 2, cs[k][1] - 6, 2, 'rec');
+    if (muted) G.icon('mute', cs[k][0] + Math.floor((cs[k][1] - 12) / 2), y2 + 13, 'g5');
+    if (V.padBit(tr, 'padSolo', k)) G.fill(cs[k][0] + 3, y2 + 24, cs[k][1] - 6, 2, 'amber');
+    LO.name2('lo.n.padl' + k, cs[k][0] + 1, y2 + 8, cs[k][1] - 2, V.padShort(tr, k), off ? 'g7' : on ? 'ink' : 'g3', { one: muted });
   }
   // the sixteen steps of the pad: two rows of eight
   const y3 = y2 + 31, sh = 30;

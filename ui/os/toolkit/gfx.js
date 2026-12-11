@@ -3,7 +3,8 @@
 // is ever bitmap-scaled. 256 colours chosen from 4,096, named in one table. Defines window.S88G.
 // Two video modes (spec 13.6): HI-RES 1024 x 640 and LO-RES (the TV mode, the phone) 200 high and 320 to 433 wide;
 // G.W and G.H are the mode's, in logical pixels: the layout grid. G.D is the mode's density, dots a logical pixel:
-// HI-RES 1; LO-RES 2 (its grid as it was, drawn with twice the dots: finer type, icons and lines). The smallest thing
+// HI-RES 1; LO-RES 2 (its grid as it was, drawn with twice the dots: finer icons and lines; its words are HI-RES's
+// size, a font pixel a logical pixel). The smallest thing
 // drawn is a dot.
 (function () {
 'use strict';
@@ -291,9 +292,9 @@ G.dither = (x, y, w, h, a, b) => {
 /** @type {Map<string, number>} */
 const TW = new Map();
 // Text is placed by its cap height so it sits in the vertical middle of whatever holds it.
-// The sizes are logical pixels. At two dots a pixel (LO-RES) the faces are drawn at their own pixel sizes in dots:
-// Departure Mono 11 for the small words (half a logical pixel a font pixel: fine, and narrower than Silkscreen 8),
-// Departure Mono 22 for titles, Pixelify 16 for the logo.
+// The sizes are logical pixels. At two dots a pixel (LO-RES, a phone's screen) the words are Departure Mono at 11
+// (22 dots: a font pixel a logical pixel, as on the desk) and titles at 22 (44 dots); they were once half that, 11
+// dots, too fine to read on a phone held at arm's length. The logo is Pixelify at 8 (16 dots, the size it is baked at).
 const FONTS1 = {
   ui: { css: '11px "Departure Mono", monospace', size: 11, cap: 8 },
   big: { css: '22px "Departure Mono", monospace', size: 22, cap: 16 },
@@ -304,12 +305,12 @@ const FONTS1 = {
   logo: { css: '700 16px "Pixelify Sans", sans-serif', size: 16, cap: 11 },
 };
 const FONTS2 = {
-  ui: { css: '5.5px "Departure Mono", monospace', size: 5.5, cap: 4 },
-  big: { css: '11px "Departure Mono", monospace', size: 11, cap: 8 },
-  small: { css: '5.5px "Departure Mono", monospace', size: 5.5, cap: 4 },
-  label: { css: '5.5px "Departure Mono", monospace', size: 5.5, cap: 4 },
-  title: { css: '11px "Departure Mono", monospace', size: 11, cap: 8 },
-  head: { css: '5.5px "Departure Mono", monospace', size: 5.5, cap: 4 },
+  ui: { css: '11px "Departure Mono", monospace', size: 11, cap: 8 },
+  big: { css: '22px "Departure Mono", monospace', size: 22, cap: 16 },
+  small: { css: '11px "Departure Mono", monospace', size: 11, cap: 8 },
+  label: { css: '11px "Departure Mono", monospace', size: 11, cap: 8 },
+  title: { css: '22px "Departure Mono", monospace', size: 22, cap: 16 },
+  head: { css: '11px "Departure Mono", monospace', size: 11, cap: 8 },
   logo: { css: '700 8px "Pixelify Sans", sans-serif', size: 8, cap: 5.5 },
 };
 G.FONTS = FONTS1;
@@ -331,9 +332,10 @@ G.resetMeasure = () => TW.clear();
 G.text = (x, cy, s, c = 'ink', f = 'ui') => {
   const F = G.FONTS[f]; g.font = F.css; g.fillStyle = col(c); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
   g.fillText(String(s), snap(x), snap(cy + F.cap / 2));
-  if (G.texts && String(s).trim()) G.texts.push({ x, y: cy - F.cap / 2, w: G.tw(s, f), h: F.cap, s: String(s), clip: G.clips[G.clips.length - 1] || null, at: K0() });
+  if (G.texts && String(s).trim()) G.texts.push({ x, y: cy - F.cap / 2, w: G.tw(s, f), h: F.cap, s: String(s), clip: G.clips[G.clips.length - 1] || null, at: K0(), layer: L0() });
 };
 const K0 = () => (window.S88K && window.S88K.hits ? window.S88K.hits.length : 0); // (how many controls were drawn before it)
+const L0 = () => (window.S88K && window.S88K.layerNow ? window.S88K.layerNow() : 0); // (and the layer it was drawn on: the screen's, or an overlay's)
 G.ctext = (x, cy, w, s, c, f) => G.text(x + (w - G.tw(s, f)) / 2, cy, s, c, f);
 G.rtext = (x, cy, s, c, f) => G.text(x - G.tw(s, f), cy, s, c, f);
 G.fit = (s, w, f = 'ui') => { s = String(s); if (G.tw(s, f) <= w) return s; while (s.length > 1 && G.tw(s + '…', f) > w) s = s.slice(0, -1); return s + '…'; };

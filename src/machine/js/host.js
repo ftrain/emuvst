@@ -66,9 +66,10 @@ function colour(s) { // -> [palette index, alpha 0..255] (alpha 0: draws nothing
 }
 const fonts = new Map();
 const fontOf = css => { let f = fonts.get(css); if (f === undefined) fonts.set(css, f = N.font(String(css))); return f; };
-// a font at k framebuffer pixels a unit (LO-RES at two dots a pixel: 5.5px is Departure Mono 11): the character ROM's
-// face of that pixel size, and how much wider than its size in units it draws ([font, units a framebuffer pixel])
-const NATIVE_PX = [11, 22, 8, 16, 16]; // (Fonts88.h's F_DEP11, F_DEP22, F_SILK8, F_SILK16, F_PIX16B)
+// a font at k framebuffer pixels a unit (LO-RES at two dots a pixel: 11px is Departure Mono 22, 22px its 44): the
+// character ROM's face of that pixel size, and how much wider than its size in units it draws ([font, units a
+// framebuffer pixel])
+const NATIVE_PX = [11, 22, 8, 16, 16, 44]; // (Fonts88.h's F_DEP11, F_DEP22, F_SILK8, F_SILK16, F_PIX16B, F_DEP44)
 const fontAt = (css, k) => {
   css = String(css); const m = /(\d+(?:\.\d+)?)px/.exec(css), px = m ? +m[1] : 11, dev = px * (k || 1);
   const f = fontOf(m ? css.replace(m[0], (Math.round(dev * 2) / 2) + 'px') : css), nat = NATIVE_PX[f] || dev;

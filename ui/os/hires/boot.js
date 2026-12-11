@@ -260,18 +260,20 @@ function drawLo(lines, el) {
   if (S.mode === 'full') { // the memory test on one line: each region's count, then OK
     const regs = BS.regions(), done = counted(regs, el), cur = Math.max(0, done.findIndex((n, i) => n < regs[i].size)), all = done.every((n, i) => n >= regs[i].size);
     const r = all ? null : regs[cur];
-    G.text(8, y, 'MEMORY', 'wellDim', 'small');
-    K.label('boot.mem', 52, y, W - 52 - 30, all ? kText(done.reduce((a, n) => a + n, 0)) + ' TESTED' : /** @type {BootRegion} */ (r).name + ' ' + kText(done[cur]), 'wellText', 'small');
-    G.text(W - 20, y, all ? 'OK' : '..', all ? 'ok' : 'amber', 'small');
+    G.text(19, y, 'MEMORY', 'wellDim', 'small');
+    K.label('boot.mem', 114, y, W - 114 - 24, all ? kText(done.reduce((a, n) => a + n, 0)) + ' TESTED' : /** @type {BootRegion} */ (r).name + ' ' + kText(done[cur]), 'wellText', 'small');
+    G.rtext(W - 4, y, all ? 'OK' : '..', all ? 'ok' : 'amber', 'small');
     y += 10;
   }
   const sys = lines.filter(l => l.group !== 'ext'), lh = 13, room = Math.floor((166 - y) / lh), shown = sys.slice(Math.max(0, sys.length - room));
   shown.forEach((l, i) => {
     const ly2 = y + 2 + i * lh + 6, fail = l.state === 'fail', st = STATUS[String(l.state)];
-    G.icon(l.icon || 'bt:chip', 8, ly2 - 6, 'wellText', null, 12);
-    K.label('boot.l' + i, 24, ly2, 84, l.label || '', fail ? 'rec' : 'white', 'small');
-    K.label('boot.d' + i, 112, ly2, W - 112 - 28, fail ? l.why || '' : l.detail || (l.state === 'busy' ? 'LOADING' + dots() : ''), fail ? 'rec' : l.warn ? 'amber' : 'wellText', 'small');
-    G.text(W - 22, ly2, st ? st[0] : dots(), st ? (l.warn && l.state === 'ok' ? 'amber' : st[1]) : 'amber', 'small');
+    // (the words are a font pixel a logical pixel: thirteen letters of name, then what it found, cut where the status begins)
+    const sts = st ? st[0] : dots(), dw = W - 114 - Math.max(14, G.tw(sts, 'small')) - 6;
+    G.icon(l.icon || 'bt:chip', 4, ly2 - 6, 'wellText', null, 12);
+    K.label('boot.l' + i, 19, ly2, 92, G.fit(l.label || '', 92, 'small'), fail ? 'rec' : 'white', 'small');
+    K.label('boot.d' + i, 114, ly2, dw, G.fit(fail ? l.why || '' : l.detail || (l.state === 'busy' ? 'LOADING' + dots() : ''), dw, 'small'), fail ? 'rec' : l.warn ? 'amber' : 'wellText', 'small');
+    G.rtext(W - 4, ly2, sts, st ? (l.warn && l.state === 'ok' ? 'amber' : st[1]) : 'amber', 'small');
   });
   const ext = lines.filter(l => l.group === 'ext'), slot = 24, ex = Math.round((W - 12 * slot) / 2);
   ext.forEach((l, i) => G.icon(l.icon || '', ex + i * slot + 4, 168, 'wellText', null, 16));

@@ -16,7 +16,7 @@ LO.add({ key: 'memory', name: 'MEMORY', icon: 'mMEMORY', tab: 'more', hi: 'memor
       const size = R[st] || 0, used = R[st + 'Used'] || 0;
       G.well(x, y, w, h, 'well');
       if (size) G.fill(x + 1, y + 1, Math.round((w - 2) * Math.min(1, used / size)), h - 2, used / size > 0.95 ? 'amber' : st === 'rom' ? 'g5' : 'select');
-      K.elide('lo.mem.' + st, x + 4, y + h / 2, w - 8, st.toUpperCase() + ' ' + (size ? B(used) + ' / ' + B(size) : 'NONE'), 'wellText', 'small');
+      K.elide('lo.mem.' + st, x + 4, y + h / 2, w - 8, st.toUpperCase() + ' ' + (size ? B(used) + ' / ' + B(size) : 'NONE'), size && used / size > 0.95 ? 'ink' : 'wellText', 'small'); // (a full one is amber: its words dark on it)
     } });
     const unl = R.unloaded || [], without = V.memWithout ? V.memWithout(R) : [];
     LO.form('lo.mem', b, [
@@ -47,10 +47,10 @@ function cpuRows() {
   return rows;
 }
 function sysRows() {
-  const R = V.budgetRaw(), ex = !!(M.song && M.song.machine && M.song.machine.expanded), { lines, verdict } = A.memSystem(R, ex, V.perf && V.perf.last), w = LO.R.w - 20, rows = /** @type {any[]} */ ([{ head: 'WHAT IT COMES TO' }]);
-  verdict.forEach(([t, c]) => G.wrap(t, w, 'small').forEach(l => rows.push({ text: l, col: c === 'wellText' ? 'ink' : c })));
+  const R = V.budgetRaw(), ex = !!(M.song && M.song.machine && M.song.machine.expanded), { lines, verdict } = A.memSystem(R, ex, V.perf && V.perf.last), rows = /** @type {any[]} */ ([{ head: 'WHAT IT COMES TO' }]);
+  verdict.forEach(([t, c]) => rows.push({ text: t, col: c === 'wellText' ? 'ink' : c })); // (a form wraps its words)
   rows.push({ head: 'THE MACHINE AS IT RUNS' });
-  lines.forEach(([k, v]) => { rows.push({ text: k, col: 'g5' }); G.wrap(v, w, 'small').forEach(l => rows.push({ text: l })); });
+  lines.forEach(([k, v]) => { rows.push({ text: k, col: 'g5' }); rows.push({ text: v }); });
   return rows;
 }
 })();

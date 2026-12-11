@@ -20,7 +20,7 @@ function rows(ch, w) {
   if (ch === 'icons') {
     para('Every picture on the machine is a thing you would find in a 1988 studio: what it shows tells you what it does.');
     for (const f of H.icons) { R.push({ head: f.title.toUpperCase() }); for (const i of f.icons) { const s = sizeOf(i.name), ls = G.wrap(i.is, w - 22, 'small');
-      R.push({ h: Math.max(s + 2, ls.length * 10 + 2), draw: (/** @type {number} */ x, /** @type {number} */ y) => { if (s) G.icon(i.name, x + 2, y + 1, 'ink', 'amber', s); ls.forEach((l, j) => K.elide('lo.hp.i.' + i.name + '.' + j, x + 22, y + 6 + j * 10, w - 22, l, 'ink', 'small')); } }); } }
+      R.push({ h: Math.max(s + 2, ls.length * 12 + 2), draw: (/** @type {number} */ x, /** @type {number} */ y) => { if (s) G.icon(i.name, x + 2, y + 1, 'ink', 'amber', s); ls.forEach((l, j) => K.elide('lo.hp.i.' + i.name + '.' + j, x + 22, y + 7 + j * 12, w - 22, l, 'ink', 'small')); } }); } }
   } else if (ch === 'tutorials') {
     para('Each tutorial makes a whole first song, a step at a time. They run in HI-RES: their steps are its controls.');
     R.push({ btn: { cmd: 'view.lores', args: { on: 0 }, label: 'HI-RES' } });
@@ -32,7 +32,7 @@ function rows(ch, w) {
     for (const a of c.areas || []) {
       R.push({ head: a.name + (a.where ? ' (' + a.where.toUpperCase() + ')' : '') }); para(a.text);
       for (const id of a.cmds || []) { if (id === U.help.cmd) at = R.length; const lit = id === U.help.cmd;
-        R.push({ text: labelOf(id), col: lit ? 'select' : 'ink' }); const tp = tipOf(id); if (tp) G.wrap(tp, w - 8, 'small').forEach(l => R.push({ text: '  ' + l, col: lit ? 'select' : 'g5' })); }
+        R.push({ text: labelOf(id), col: lit ? 'select' : 'ink' }); const tp = tipOf(id); if (tp) G.wrap(tp, w - 16, 'small').forEach(l => R.push({ text: '  ' + l, col: lit ? 'select' : 'g5' })); }
     }
     for (const h of c.howto || []) { R.push({ head: 'HOW TO ' + h.title.toUpperCase() }); h.steps.forEach((s, i) => para((i + 1) + '. ' + s)); }
   }
@@ -47,7 +47,7 @@ LO.add({ key: 'help', name: 'HELP', icon: 'mHELP', tab: 'more', hi: 'help', tip:
     LO.btn('lo.hp.ch', f.take(b.w - (show ? 148 : 64)), b.y, b.w - (show ? 148 : 64), 26, { cmd: 'lo.sheet', args: { kind: 'helpChapters' }, label: titleOf(ch), icon: 'caret', col: 'select', tip: 'The chapters' });
     if (show) LO.btn('lo.hp.show', f.take(82), b.y, 82, 26, { cmd: 'help.show', args: { ch }, label: 'SHOW ME', icon: null });
     LO.btn('lo.hp.back', f.take(60), b.y, 60, 26, { cmd: 'help.back', label: 'BACK', icon: null });
-    const box = { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, { rows: R, at } = rows(ch, box.w - 30), id = 'lo.hp.' + ch;
+    const box = { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, { rows: R, at } = rows(ch, LO.textW(box)), id = 'lo.hp.' + ch;
     // (opened at a command: scrolled to it, once)
     const key = ch + ':' + U.help.cmd; if (at >= 0 && litFor !== key) { litFor = key; let y = 0; for (let i = 0; i < at; ++i) y += (R[i].head ? 14 : R[i].text != null ? 12 : R[i].h || LO.ROW) + LO.GAP; U.lo.scr[id] = { y: Math.max(0, y - 20), v: 0, t: 0 }; }
     LO.form(id, box, R, { pair: false, snap: 0 });

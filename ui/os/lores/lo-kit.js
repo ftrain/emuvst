@@ -7,7 +7,7 @@
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C;
 const clamp = K.clamp;
-const LO = V.lo = V.lo || {};
+const LO = /** @type {S88LoRes} */ (V.lo = V.lo || /** @type {S88LoRes} */ ({}));
 LO.EXCLUDE = LO.EXCLUDE || {}; LO.FEATURES = LO.FEATURES || {}; // (a page's file may add to them: lo-parity.js)
 LO.MIN = 26; // the smallest target, logical px on its short side (a 44 pt finger at x5)
 LO.ROW = 26; // a row of controls
@@ -16,6 +16,25 @@ LO.GAP = 2;
 // ======================================================================= buttons, numbers, bars
 // a button (K.button, its label in Silkscreen 8)
 LO.btn = (id, x, y, w, h, o) => K.button(id, x, y, w, h, Object.assign({ font: 'small', iconSize: o.icon && /16$/.test(o.icon) ? 16 : 12 }, o));
+// columns as wide as their words ask: needs[i] px each, what is left over shared out equally (when there is not the
+// room for every need, each gives up the same share). [[x, w], ...] as K.cols gives
+LO.fitCols = (x, w, needs, gap = 2) => {
+  const n = needs.length, room = w - gap * (n - 1), spare = (room - needs.reduce((a, q) => a + q, 0)) / n, out = [];
+  let acc = 0, cx = x;
+  needs.forEach((q, i) => { acc += q + spare; const x1 = i === n - 1 ? x + w : x + Math.round(acc) + gap * i; out.push([cx, x1 - cx]); cx = x1 + gap; });
+  return out;
+};
+// a name in a box too narrow for it. There is not the room to spend a letter on …, so it is cut to the letters that
+// fit: LO.cut(s, w). LO.short: the whole name where it fits, else its first word, cut. LO.name2 draws it on two lines,
+// its first word over the rest (CLOSED HAT on a drum pad: CLOSE over HAT); cy is the middle of the first line, and a
+// name of one word leaves the second empty. A drum pad's name is its sound's, and the tip has it whole
+LO.cut = (s, w, f = 'small') => { s = String(s); while (s.length > 1 && G.tw(s, f) > w) s = s.slice(0, -1); return s.trim(); };
+LO.short = (s, w, f = 'small') => { s = String(s); return G.tw(s, f) <= w ? s : LO.cut(s.split(' ')[0], w, f); };
+LO.name2 = (id, x, cy, w, s, c, o = {}) => {
+  s = String(s); const sp = s.indexOf(' '), one = sp < 0 || o.one, a = LO.cut(one ? s : s.slice(0, sp), w), b = one ? '' : LO.cut(s.slice(sp + 1), w);
+  K.label(id, x, cy, w, a, c, 'small', 'center');
+  if (b) K.label(id + '.2', x, cy + 11, w, b, c, 'small', 'center');
+};
 // a heading in a page: the name large
 LO.title = (x, y, w, s, c = 'ink') => K.elide('lo.h:' + s, x, y, w, s, c, 'title');
 // a caption over a group of rows, ruled
@@ -29,9 +48,11 @@ const valueHooks = o => ({ get: o.get, set: v => { v = clamp(Math.round(v / (o.s
 LO.num = (id, x, y, w, h, o) => {
   const v = o.get(), act = K.isDrag(id) && K.drag.moved, off = K.ghosted(o);
   if (off) K.ghostBox(x, y, w, h); else K.sunken(x, y, w, h, act ? 'select' : 'paper');
-  if (o.label) K.elide(id + '.l', x + 3, y + 6, w - 6, o.label, off ? K.GHOST.ink : act ? 'white' : 'g5', 'small');
-  const vs = o.fmt ? o.fmt(v) : String(v), big = h >= 34 && G.tw(vs, 'title') <= w - 6;
-  K.elide(id + '.v', x + 3, y + (o.label ? h / 2 + 4 : h / 2), w - 6, vs, off ? K.GHOST.ink : act ? 'white' : 'ink', big ? 'title' : 'small', 'center');
+  // (its label at the top left, its value beside it on the right in a row's height, or large under it in a taller box)
+  const vs = o.fmt ? o.fmt(v) : String(v), big = h >= 34 && G.tw(vs, 'title') <= w - 6, lw = o.label ? Math.ceil(G.tw(o.label, 'small')) : 0, side = !big && !!o.label && lw + 6 + Math.ceil(G.tw(vs, 'small')) <= w - 8;
+  if (o.label) K.elide(id + '.l', x + 4, side ? y + h / 2 : y + 7, side ? lw : w - 8, o.label, off ? K.GHOST.ink : act ? 'white' : 'g5', 'small');
+  if (side) K.elide(id + '.v', x + 4 + lw + 6, y + h / 2, w - 8 - lw - 6, vs, off ? K.GHOST.ink : act ? 'white' : 'ink', 'small', 'right');
+  else K.elide(id + '.v', x + 3, y + (o.label ? (big ? h / 2 + 5 : h - 7) : h / 2), w - 6, vs, off ? K.GHOST.ink : act ? 'white' : 'ink', big ? 'title' : 'small', 'center');
   if (off) return K.ghostRegion(id, x, y, w, h, o, 'field');
   const hk = valueHooks(o), step = hk.step, range = (o.max - o.min) || 1;
   return K.region(x, y, w, h, Object.assign(hk, { id, cursor: 'ew', kind: 'field', axis: 'x', cmd: o.cmd, args: o.args, tip: o.tip || 'A value',
@@ -47,13 +68,14 @@ LO.bar = (id, x, y, w, h, o, label, col) => K.bar(id, x, y, w, h, Object.assign(
 // command's), fmt}
 LO.pick = (id, x, y, w, h, o) => {
   const b = C.bind(o.cmd, o.args || {}), v = LO.getOf(o.cmd, o.args || {}), opts = o.opts || LO.optsOf(o.cmd, o.args || {}), cur = opts[v] != null ? (typeof opts[v] === 'string' ? opts[v] : opts[v].label) : v < 0 ? 'NONE' : String(v); // (no index: none of them, as a box with no preset)
-  const pr = K.isDrag(id) && !K.drag.moved, lw = o.label ? Math.min(Math.floor(w * 0.45), Math.ceil(G.tw(o.label, 'small')) + 8) : 0;
+  // (its name has what it asks, up to what the choice shown leaves it, and never less than 45% of the box)
+  const shown = String(o.fmt ? o.fmt(v) : cur), pr = K.isDrag(id) && !K.drag.moved, lw = o.label ? Math.min(Math.ceil(G.tw(o.label, 'small')) + 8, Math.max(Math.floor(w * 0.45), w - 18 - Math.ceil(G.tw(shown, 'small')))) : 0;
   // can it be chosen now: a value command, with its value (C.bind's); one whose when looks at the choice: not judged by
   // the one shown (C.readsValue); else with its args
   const c = C.get(o.cmd), off = c && (c.value || c.get) ? !!b.disabled : !C.readsValue(o.cmd) && !C.can(o.cmd, o.args || {});
   if (off) K.ghostBox(x, y, w, h); else K.bevel3(x, y, w, h, pr, 'g12'); // (a choice that cannot be made now: a ghost, K.GHOST)
   if (o.label) K.elide(id + '.l', x + 4, y + h / 2, lw - 6, o.label, off ? K.GHOST.ink : 'g5', 'small');
-  K.elide(id + '.v', x + lw + 2, y + h / 2, w - lw - 16, o.fmt ? o.fmt(v) : cur, off ? K.GHOST.ink : 'ink', 'small');
+  K.elide(id + '.v', x + lw + 2, y + h / 2, w - lw - 16, shown, off ? K.GHOST.ink : 'ink', 'small');
   if (off) { G.icon('caret', x + w - 13, y + (h - 12) / 2, K.GHOST.ink); return K.ghostRegion(id, x, y, w, h, { cmd: o.cmd, args: o.args || {}, tip: b.tip }, 'pick'); }
   G.icon('caret', x + w - 13, y + (h - 12) / 2, 'g3');
   return K.region(x, y, w, h, { id, cursor: 'finger', kind: 'pick', cmd: o.cmd, args: o.args || {}, cmds: [o.cmd, 'lo.sheet'], leads: o.leads || [].concat(...opts.map(op => (op && op.leads) || [])), tip: b.tip || 'Tap for the choices',
@@ -111,13 +133,24 @@ LO.scrollBy = (id, by) => { const s = U.lo.scr[id]; if (s) { s.v = 0; s.y = clam
 //   {row: [cell, ...]}                   cells side by side (each one of the above; w: px or '2fr')
 //   {h, draw(x, y, w, h)}                anything else, drawn
 // They are laid out down the page, 2 px apart, and scroll when they do not fit. The ids are id + '.' + row + '.' + cell.
-const rowH = rw => rw.head ? 14 : rw.text != null ? 12 : rw.h || LO.ROW;
+// (a line of words that does not fit goes on to the next line, three at the most: the width it is laid out in is the
+// form's less the scroll bar, so it does not change when the bar comes)
+const TEXT_LH = 12;
+// (the width a form in r wraps its words in: for a page that wraps its own, a manual's paragraphs, so a line is not
+// wrapped twice)
+LO.textW = r => r.w - K.SB() - LO.GAP - 6;
+const textLines = (rw, w) => { if (!rw._l || rw._w !== w || rw._s !== rw.text) { rw._w = w; rw._s = rw.text; rw._l = G.wrap(String(rw.text), w - 6, 'small').slice(0, 3); } return rw._l; };
+const rowH = (rw, w) => rw.head ? 14 : rw.text != null ? TEXT_LH * Math.max(1, textLines(rw, w).length) : rw.h || LO.ROW;
 function cell(id, c, x, y, w, h) {
   if (c.bar) return LO.bar(id, x, y, w, h, Object.assign(C.bind(c.bar, c.args || {}), c.o || {}), c.label != null ? c.label : C.labelOf(c.bar, c.args || {}), c.col);
   if (c.num) return LO.num(id, x, y, w, h, Object.assign(C.bind(c.num, c.args || {}), { label: c.label != null ? c.label : C.labelOf(c.num, c.args || {}) }, c.o || {}));
   if (c.pick) return LO.pick(id, x, y, w, h, { cmd: c.pick, args: c.args, label: c.label != null ? c.label : C.labelOf(c.pick, c.args || {}), opts: c.opts, fmt: c.fmt });
   if (c.field) return K.textField(id, x, y, w, h, Object.assign(C.bind(c.field, c.args || {}), { max: c.max || 20, font: 'small', elide: true, upper: c.upper }));
-  if (c.btn) { const b = Object.assign({ icon: null }, c.btn); if (typeof b.label === 'string' && b.label) b.label = G.fit(b.label, w - (b.icon ? 26 : 8), b.font || 'small'); return LO.btn(id, x, y, w, h, b); } // (a label may hold a name: cut to fit)
+  if (c.btn) { const b = Object.assign({ icon: null }, c.btn);
+    if (typeof b.label === 'string' && b.label) { const f = b.font || 'small', isz = b.iconSize || (b.icon && /16$/.test(b.icon) ? 16 : 12), tw = G.tw(b.label, f);
+      if (b.icon && tw > w - isz - 7 && tw <= w - 6) b.icon = null; // (its words before its picture: the icon goes when only the words fit)
+      b.label = G.fit(b.label, w - (b.icon ? isz + 7 : 6), f); } // (a label may hold a name: cut to fit)
+    return LO.btn(id, x, y, w, h, b); }
   if (c.draw) return c.draw(x, y, w, h);
   if (c.label) return K.elide(id, x + 2, y + h / 2, w - 4, c.label, c.col || 'ink', 'small');
 }
@@ -129,7 +162,7 @@ LO.form = (id, r, rows, o = {}) => {
   rows = rows.filter(Boolean);
   const pair = o.pair !== false && r.w >= LO.PAIR_W, lines = [];
   rows.forEach((rw, i) => { const last = lines[lines.length - 1]; if (pair && one(rw) && last && last.length === 1 && one(last[0][1])) last.push([i, rw]); else lines.push([[i, rw]]); });
-  const lineH = ln => rowH(ln[0][1]), total = lines.reduce((a, ln) => a + lineH(ln) + LO.GAP, 0);
+  const tw = r.w - K.SB() - LO.GAP, lineH = ln => rowH(ln[0][1], tw), total = lines.reduce((a, ln) => a + lineH(ln) + LO.GAP, 0);
   return LO.scroller(id, r, total, y0 => {
     let y = y0;
     const x = r.x, w = LO.innerW(r, total);
@@ -139,7 +172,7 @@ LO.form = (id, r, rows, o = {}) => {
         if (ln.length > 1) { const cs = K.cols(x, w, ln.map(() => '1fr'), LO.GAP); ln.forEach(([i, rw], j) => cell(id + '.' + i, rw, cs[j][0], y, cs[j][1], h)); }
         else { const [i, rw] = ln[0], rid = id + '.' + i;
           if (rw.head) LO.head(rid, x, y, w, rw.head);
-          else if (rw.text != null) K.elide(rid, x + 3, y + 6, w - 6, rw.text, rw.col || 'ink', 'small');
+          else if (rw.text != null) textLines(rw, tw).forEach((ln2, k) => K.elide(k ? rid + '.' + k : rid, x + 3, y + TEXT_LH / 2 + k * TEXT_LH, w - 6, ln2, rw.col || 'ink', 'small'));
           else if (rw.row) { const cs = K.cols(x, w, rw.row.map(c => c.w || '1fr'), LO.GAP); rw.row.forEach((c, j) => c && cell(rid + '.' + j, c, cs[j][0], y, cs[j][1], h)); }
           else cell(rid, rw, x, y, w, h); }
       }
@@ -189,12 +222,12 @@ const KEYS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL\'', 'ZXCVBNM-.,'];
 LO.drawKeyboard = () => {
   const ed = K.edit; if (!ed) return;
   K.overlayBegin(2);
-  const W = G.W, H = G.H, d = K.dialog, lower = ed.o && ed.o.upper === false && !U.lo.shift, P = 27, KH = 26, Y0 = 36; // (rows 27 apart: a finger's 26, and a line between)
+  const W = G.W, H = G.H, d = K.dialog, lower = ed.o && ed.o.upper === false && !U.lo.shift, P = 27, KH = 26, Y0 = 38; // (rows 27 apart: a finger's 26, and a line between; the title and the field over them)
   G.fill(0, 0, W, H, 'g2');
   K.region(0, 0, W, H, { id: 'lo.kb.bg', keepEdit: true, cmd: 'text.type', tip: 'Letters' });
   const title = d ? d.title : (ed.o && ed.o.title) || 'TYPE';
-  K.elide('lo.kb.t', 6, 4, W - 12, title, 'white', 'small');
-  K.textBox('lo.kb.field', 4, 8, W - 8, KH, Object.assign({}, ed.o, { font: 'title', editOf: ed.id, placeholder: null, elide: false, tip: 'Tap to put the caret there' }), !!ed.multi);
+  K.elide('lo.kb.t', 6, 5, W - 12, title, 'white', 'small');
+  K.textBox('lo.kb.field', 4, 11, W - 8, KH, Object.assign({}, ed.o, { font: 'title', editOf: ed.id, placeholder: null, elide: false, tip: 'Tap to put the caret there' }), !!ed.multi);
   const type = key => K.key({ key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, preventDefault() {} });
   const cs = K.cols(2, W - 4, Array(10).fill('1fr'), 2);
   KEYS.forEach((row, j) => [...row].forEach((ch, i) => {
@@ -230,16 +263,17 @@ LO.drawMenu = () => {
   G.fill(0, 0, W, H, 'g2');
   K.region(0, 0, W, H, { id: 'menu.bg' });
   const title = (m.title || (C.get(m.cmd) ? C.labelOf(m.cmd, {}) : '') || 'CHOOSE');
-  K.elide('lo.mn.t', 6, 15, W - 44, title, 'white', 'title');
+  K.elide('lo.mn.t', 6, 15, W - 44, title, 'white', G.tw(title, 'title') <= W - 44 ? 'title' : 'small'); // (a long one: whole, at the size of the other words)
   LO.btn('lo.mn.x', W - 32, 1, 30, 26, { label: '', icon: 'del', cmd: 'menu.choose', tip: 'Close the list', click: () => { K.menu = null; } });
   const items = m.opts.map((op, i) => Object.assign({ i }, typeof op === 'string' ? { label: op } : op));
-  LO.list('lo.mn', { x: 0, y: top, w: W, h: H - top }, items.map(it => it.sep ? (it.label ? { head: it.label } : null) : { label: it.label || '', hint: it.hint, icon: it.icon, on: it.i === m.cur, disabled: it.disabled, cmd: it.cmd || m.cmd || 'menu.choose',
+  LO.list('lo.mn', { x: 0, y: top, w: W, h: H - top }, items.map(it => it.sep ? (it.label ? { head: it.label } : null) : { label: it.label || '', short: it.cmd && C.get(it.cmd) ? () => C.buttonOpts(it.cmd, it.args).label : null, hint: it.hint, icon: it.icon, on: it.i === m.cur, disabled: it.disabled, cmd: it.cmd || m.cmd || 'menu.choose',
     act: () => { const mm = K.menu; K.menu = null; if (!it.disabled) mm.set(it.i); K.onEdit(); } }).filter(Boolean), { state: m.sc = m.sc || { y: 0, v: 0 } });
   K.overlayBegin(0);
 };
 
 // ======================================================================= a list of big rows in two columns (sheets, menus)
-// items: [{label, hint, icon, col, on, disabled, cmd, args, act, dbl}] or {head} (a caption across). A tap runs act, or
+// items: [{label, short, hint, icon, col, on, disabled, cmd, args, act, dbl}] or {head} (a caption across; short(): the
+// label where the whole one does not fit, a command's short one). A tap runs act, or
 // the command; o.after(): what follows a choice (a sheet closes). dbl: a double tap (two taps on the row, the first a
 // tap and not a flick: two quick flicks to scroll are not a double tap)
 let lastTap = { id: '', t: 0 };
@@ -261,8 +295,10 @@ LO.list = (id, r, items, o = {}) => {
       let tx = x + 5;
       if (it.col) { G.fill(x + 3, yy + 3, K.STRIPE, RH - 6, it.col); tx += 6; }
       if (it.icon && G.hasIcon(it.icon)) { G.icon(it.icon, tx, yy + 7, !ok ? 'g7' : on ? 'white' : 'ink', null, 12); tx += 15; }
-      const hw = it.hint ? Math.min(64, Math.ceil(G.tw(it.hint, 'small')) + 4) : 0;
-      K.elide(rid + '.l', tx, yy + RH / 2, a.w - (tx - x) - hw - 6, it.label, !ok ? 'g7' : on ? 'white' : 'ink', 'small');
+      // (the name first: the hint has what the name leaves, whole, or cut where four letters of it still show; else none)
+      const room = a.w - (tx - x) - 6, lab = it.short && G.tw(it.label, 'small') > room ? it.short() || it.label : it.label, free = room - Math.ceil(G.tw(lab, 'small')) - 6, hn = it.hint ? Math.ceil(G.tw(it.hint, 'small')) + 4 : 0;
+      const hw = !hn ? 0 : free >= hn ? hn : free >= Math.ceil(G.tw('MMMM…', 'small')) ? free : 0;
+      K.elide(rid + '.l', tx, yy + RH / 2, a.w - (tx - x) - hw - 6, lab, !ok ? 'g7' : on ? 'white' : 'ink', 'small');
       if (hw) K.elide(rid + '.h', x + a.w - hw - 4, yy + RH / 2, hw, it.hint, on ? 'white' : 'g6', 'small', 'right');
       K.region(x, yy, a.w - 1, RH, { id: rid, cursor: 'finger', cmd: it.cmd || 'list.choose', cmds: it.cmds, args: it.args, leads: it.leads, tip: it.tip || (it.cmd ? C.tipOf(it.cmd, it.args || {}) : it.label),
         click: (mx, my, d) => { if (d && d.moved) return; lastTap = { id: rid, t: K.now() }; if (!ok) { K.say((it.cmd && C.whyNot(it.cmd, it.args || {})) || 'Not here'); return; } if (o.after) o.after(it); if (it.act) it.act(); else C.exec(it.cmd, it.args || {}); },

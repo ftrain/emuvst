@@ -44,6 +44,7 @@ const C = () => window.S88C; // the command registry (ui/os/core/commands.js)
 let lastDown = { id: '', t: 0 };
 let layer = 0; // 0 the screen, 1 a menu, 2 a dialog
 K.overlayBegin = l => { layer = l; };
+K.layerNow = () => layer;
 
 // ======================================================================= regions
 K.scrollHost = null; // a region that scrolls what is drawn in it (LO-RES's lists): a drag that starts on a control in it, along its axis, scrolls it
@@ -93,21 +94,23 @@ K.movedBy = (t, r) => { if (!r || !r.length) return t; const full = t + '. Moved
   const bare = t + '. Moved by ' + r.map(x => String(x).replace(/ \(route \d+\)$/, '')).join(', '); if (bare.length <= 80) return bare; const n = t + '. Moved by ' + r.length + (r.length === 1 ? ' route' : ' routes'); return n.length <= 80 ? n : t; }; // (a long tip: as it is, the M mark says it is moved)
 /** @param {CmdBound & { dest?: RouteDest | null }} o */
 const destTip = o => { const t = o.tip || o.label || ''; if (!o.dest || !K.destHook) return t; return K.movedBy(t, K.destHook.routes(o.dest)); };
-// the text lint (the design sweep's, tools/shots.mjs): no two strings drawn on the screen's layer overlap, and no
-// string runs across a control's edge (a label inside its control, or wholly beside it, is fine). Its record is the
-// strings G.text drew while G.texts was an array, each cut by the clip it was drawn in. Returns "where: what" lines.
+// the text lint (the design sweep's, tools/shots.mjs, and LO-RES's every view, tests/ui/lores.js): no two strings drawn
+// on one layer overlap, and no string runs across the edge of a control of its layer (a label inside its control, or
+// wholly beside it, is fine). A layer: the screen's, or an overlay's (a menu, the number pad, a card), which is drawn
+// over the screen and is not held against what it covers. Its record is the strings G.text drew while G.texts was an
+// array, each cut by the clip it was drawn in. Returns "where: what" lines.
 K.textCheck = (texts, hits) => {
   const out = [], E = 1;
-  /** @param {TextRecord} t @returns {{ x: number, y: number, w: number, h: number, s: string } | null} */
-  const cut = t => { const c = t.clip; if (!c) return t; const x0 = Math.max(t.x, c.x), y0 = Math.max(t.y, c.y), x1 = Math.min(t.x + t.w, c.x + c.w), y1 = Math.min(t.y + t.h, c.y + c.h); return x1 - x0 > E && y1 - y0 > E ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0, s: t.s } : null; };
-  const ts = /** @type {{ x: number, y: number, w: number, h: number, s: string }[]} */ (texts.map(cut).filter(Boolean));
+  /** @param {TextRecord} t @returns {{ x: number, y: number, w: number, h: number, s: string, layer: number } | null} */
+  const cut = t => { const c = t.clip, layer = t.layer || 0; if (!c) return { x: t.x, y: t.y, w: t.w, h: t.h, s: t.s, layer }; const x0 = Math.max(t.x, c.x), y0 = Math.max(t.y, c.y), x1 = Math.min(t.x + t.w, c.x + c.w), y1 = Math.min(t.y + t.h, c.y + c.h); return x1 - x0 > E && y1 - y0 > E ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0, s: t.s, layer } : null; };
+  const ts = /** @type {{ x: number, y: number, w: number, h: number, s: string, layer: number }[]} */ (texts.map(cut).filter(Boolean));
   /** @param {Rect} a @param {Rect} b */
   const hit = (a, b) => a.x + a.w - E > b.x && b.x + b.w - E > a.x && a.y + a.h - E > b.y && b.y + b.h - E > a.y;
-  for (let i = 0; i < ts.length; ++i) for (let j = i + 1; j < ts.length; ++j) if (ts[i].s !== ts[j].s && hit(ts[i], ts[j])) out.push('text over text: "' + ts[i].s + '" × "' + ts[j].s + '" at ' + Math.round(ts[i].x) + ',' + Math.round(ts[i].y));
-  const ctl = (hits || []).filter(h => h.layer === 0 && !h.under && !h.modal && h.w > 4 && h.h > 4 && (h.down || h.click || h.dbl));
+  for (let i = 0; i < ts.length; ++i) for (let j = i + 1; j < ts.length; ++j) if (ts[i].layer === ts[j].layer && ts[i].s !== ts[j].s && hit(ts[i], ts[j])) out.push('text over text: "' + ts[i].s + '" × "' + ts[j].s + '" at ' + Math.round(ts[i].x) + ',' + Math.round(ts[i].y));
+  const ctl = (hits || []).filter(h => !h.under && !h.modal && h.w > 4 && h.h > 4 && (h.down || h.click || h.dbl));
   /** @param {Rect} t @param {Rect} h */
   const inside = (t, h) => t.x >= h.x - E && t.y >= h.y - E && t.x + t.w <= h.x + h.w + E && t.y + t.h <= h.y + h.h + E;
-  for (const t of ts) for (const h of ctl) if (hit(t, h) && !inside(t, h)) { out.push('text across a control: "' + t.s + '" × ' + h.id + ' at ' + Math.round(t.x) + ',' + Math.round(t.y)); break; }
+  for (const t of ts) for (const h of ctl) if ((h.layer | 0) === t.layer && hit(t, h) && !inside(t, h)) { out.push('text across a control: "' + t.s + '" × ' + h.id + ' at ' + Math.round(t.x) + ',' + Math.round(t.y)); break; }
   return out;
 };
 // the bounds lint: nothing a person can use lies off the 1024 x 640 screen (a menu, a pop-up, a page's control), and a
@@ -308,9 +311,11 @@ K.button = (id, x, y, w, h, o) => {
   const isz = o.iconSize || (h >= 30 ? 24 : 12), lab = o.label != null && o.label !== '' ? String(o.label) : '';
   const f = o.font || 'ui', off = pressed ? 1 : 0;
   if (o.icon && lab) {
-    const tw = Math.min(G.tw(lab, f), w - isz - 10), total = isz + 5 + tw, ix = x + Math.max(4, (w - total) / 2);
+    // (where the two do not fit with the usual air about them, they close up: LO-RES's narrow buttons)
+    const close = G.tw(lab, f) > w - isz - 13, gap = close ? 3 : 5, pad = close ? 2 : 4;
+    const tw = Math.min(G.tw(lab, f), w - isz - gap - 2 * pad + (close ? 0 : 3)), total = isz + gap + tw, ix = x + Math.max(pad, (w - total) / 2);
     G.icon(o.icon, ix + off, y + (h - isz) / 2 + off, ink, o.disabled ? null : o.acc, isz);
-    K.label(id, ix + isz + 5 + off, y + h / 2 + off, w - (ix - x) - isz - 9, lab, ink, f);
+    K.label(id, ix + isz + gap + off, y + h / 2 + off, w - (ix - x) - isz - gap - pad, lab, ink, f);
   } else if (o.icon) G.icon(o.icon, x + (w - isz) / 2 + off, y + (h - isz) / 2 + off, ink, o.disabled ? null : o.acc, isz);
   else K.label(id, x + 3 + off, y + h / 2 + off, w - 6, lab, ink, f, 'center');
   if (o.disabled) return K.ghostRegion(id, x, y, w, h, Object.assign({}, o, { tip: o.tip || lab }), 'button');
@@ -551,9 +556,11 @@ K.bar = (id, x, y, w, h, /** @type {Bound<BarOpts, 'get' | 'set' | 'min' | 'max'
   if (mv) K.badge(x + w - 1 - K.BADGE_W, y + 1, bh, 'M');
   if (o.text !== false && h >= 9) {
     const ink = off ? K.GHOST.ink : 'white', lx = x + 3 + (lane ? K.BADGE_W + 1 : 0), rx = x + w - 3 - (mv ? K.BADGE_W + 1 : 0), show = o.target != null ? o.target : v;
-    const vs = w > 26 ? (o.fmt ? o.fmt(show) : String(Math.round(show))) : '', vw = vs ? Math.ceil(G.tw(vs, 'small')) + 2 : 0;
+    let vs = w > 26 ? (o.fmt ? o.fmt(show) : String(Math.round(show))) : '', vw = vs ? Math.ceil(G.tw(vs, 'small')) + 2 : 0, lab = o.label;
+    // (a finger's bar too narrow for its name beside its value: the name, and the value in its place while it is dragged)
+    if (o.touch && lab && vs && rx - lx - vw - 3 < Math.min(G.tw(lab, 'small'), G.tw('MMMMM…', 'small'))) { if (K.isDrag(id)) lab = ''; else { vs = ''; vw = 0; } }
     const sd = G.dot(); // (the shadow: a dot down and right, a pixel on the desk, half of one on LO-RES's two dots)
-    if (o.label) { if (!off) K.elide(id + '.n', lx + sd, y + h / 2 + sd, rx - lx - vw - 3, o.label, 'black', 'small'); K.elide(id + '.nn', lx, y + h / 2, rx - lx - vw - 3, o.label, ink, 'small'); }
+    if (lab) { if (!off) K.elide(id + '.n', lx + sd, y + h / 2 + sd, rx - lx - vw - 3, lab, 'black', 'small'); K.elide(id + '.nn', lx, y + h / 2, rx - lx - vw - 3, lab, ink, 'small'); }
     if (vs) { if (!off) K.label(id + '.vs', rx - vw + sd, y + h / 2 + sd, vw, vs, 'black', 'small', 'right'); K.label(id + '.v', rx - vw, y + h / 2, vw, vs, ink, 'small', 'right'); }
   }
   const [hx, hy, hw, hh] = o.hit || [x, y, w, h];

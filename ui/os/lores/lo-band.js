@@ -33,7 +33,7 @@ function genres(r, p) {
   K.textField('lo.bd.q', cs[0][0], b.y, cs[0][1], 26, { cmd: 'band.search', get: () => U.band.q || '', set: v => C.exec('band.search', { value: v }), allowEmpty: true, upper: false, max: 24, font: 'small', elide: true, placeholder: 'SEARCH', title: 'SEARCH A GENRE', tip: C.tipOf('band.search') });
   LO.btn('lo.bd.any', cs[1][0], b.y, cs[1][1], 26, { cmd: 'band.any', label: 'ANY', icon: 'dice' });
   LO.btn('lo.bd.sort', cs[2][0], b.y, cs[2][1], 26, { cmd: 'lo.sheet', args: { kind: 'bandSort' }, label: U.band.sort || 'SORT', icon: 'caret', tip: 'Sort the genres' });
-  K.elide('lo.bd.how', x + 2, b.y + 34, w - 4, 'TAP: PICK IT · DOUBLE TAP: PLAY A NEW SONG IN IT', 'g5', 'small');
+  K.elide('lo.bd.how', x + 2, b.y + 34, w - 4, 'TAP: PICK IT · DOUBLE TAP: A NEW SONG', 'g5', 'small');
   LO.list('lo.bd.l', { x: b.x, y: b.y + 40, w: b.w, h: b.h - 40 }, rowsOf());
 }
 LO.SHEETS.bandSort = () => ({ title: 'SORT THE GENRES', items: V.band.COLS.map(([col]) => ({ label: col + (U.band.sort === col ? (U.band.desc ? ' DOWN' : ' UP') : ''), cmd: 'band.sort', args: { col }, on: U.band.sort === col })) });

@@ -160,13 +160,13 @@ LO.SHEETS.opSample = sh => { const gs = D.sampleGroups(), items = [], op = V.pat
 function algorithm(r, p) {
   const b = LO.header(r, p), pt = V.patch(), kinds = (pt.ops || []).map(o => (o && o.type) || 'OFF'), x = b.x + 2, w = b.w - 4;
   const played = D.algoPlayed(D.ALGOS[pt.algo] || D.ALGOS[0], M.opLayers ? M.opLayers(pt, V.tr().mode) : [], pt); // (a layer lifted out)
-  K.elide('lo.alg.t', x + 2, b.y + 6, w - 4, (pt.algo + 1) + ' ' + (D.ALGO_TIP[pt.algo] || (D.ALGOS[pt.algo] || {}).name || ''), 'ink', 'small');
-  const cs = K.cols(x, w, ['1fr', '1fr', '1fr', '1fr'], 2), th = 31, y0 = b.y + 12;
+  K.elide('lo.alg.t', x + 2, b.y + 7, w - 4, (pt.algo + 1) + ' ' + (D.ALGO_TIP[pt.algo] || (D.ALGOS[pt.algo] || {}).name || ''), 'ink', 'small');
+  const cs = K.cols(x, w, ['1fr', '1fr', '1fr', '1fr'], 2), th = 31, y0 = b.y + 14;
   D.ALGOS.forEach((al, i) => {
     const c = cs[i % 4], y = y0 + Math.floor(i / 4) * (th + 2), on = pt.algo === i, id = 'lo.alg.' + i;
     K.bevel3(c[0], y, c[1], th, K.isDrag(id), on ? 'white' : 'g12'); if (on) K.selFrame(c[0], y, c[1], th);
-    G.algoArt(on ? played : al, c[0] + 14, y + 3, c[1] - 18, th - 6, { kinds: on ? kinds : null, ink: on ? 'ink' : 'g3' });
-    K.label(id + '.n', c[0] + 3, y + 8, 12, String(i + 1), on ? 'ink' : 'g4', 'small');
+    G.algoArt(on ? played : al, c[0] + 18, y + 3, c[1] - 22, th - 6, { kinds: on ? kinds : null, ink: on ? 'ink' : 'g3' });
+    K.label(id + '.n', c[0] + 3, y + 8, 16, String(i + 1), on ? 'ink' : 'g4', 'small');
     K.region(c[0], y, c[1], th, { id, cursor: 'finger', cmd: 'sound.algo', args: { value: i }, tip: C.tipOf('sound.algo', { value: i }), click: () => C.exec('sound.algo', { value: i }) });
   });
 }

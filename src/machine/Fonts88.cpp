@@ -7,7 +7,36 @@
 
 namespace s88m {
 
-const BakedFont88& font88(int id) { return *kBakedFonts[(id >= 0 && id < F_COUNT) ? id : 0]; }
+void double88(const BakedFont88& src, const char* name, DoubledFont88& out) {
+    out.glyphs.clear();
+    out.bits.clear();
+    for (int k = 0; k < src.count; ++k) {
+        const Glyph88& g = src.glyphs[k];
+        Glyph88 d{ g.cp, g.adv64 * 2, g.left * 2, g.top * 2, g.w * 2, g.h * 2, static_cast<unsigned>(out.bits.size()) };
+        const int sb = (g.w + 7) / 8, db = (d.w + 7) / 8;
+        for (int y = 0; y < g.h; ++y) {
+            std::vector<unsigned char> row(static_cast<size_t>(db), 0);
+            const unsigned char* in = src.bits + g.off + static_cast<size_t>(y) * sb;
+            for (int x = 0; x < g.w; ++x)
+                if (in[x >> 3] & (0x80 >> (x & 7))) {
+                    row[static_cast<size_t>((2 * x) >> 3)] |= static_cast<unsigned char>(0x80 >> ((2 * x) & 7));
+                    row[static_cast<size_t>((2 * x + 1) >> 3)] |= static_cast<unsigned char>(0x80 >> ((2 * x + 1) & 7));
+                }
+            out.bits.insert(out.bits.end(), row.begin(), row.end()); // (each row twice)
+            out.bits.insert(out.bits.end(), row.begin(), row.end());
+        }
+        out.glyphs.push_back(d);
+    }
+    out.font = BakedFont88{ name, src.px * 2, src.ascent * 2, src.descent * 2, out.glyphs.data(), src.count, out.bits.data() };
+}
+
+const BakedFont88& font88(int id) {
+    if (id == F_DEP44) {
+        static const DoubledFont88* d = [] { auto* p = new DoubledFont88; double88(*kBakedFonts[F_DEP22], "Departure Mono 44", *p); return p; }();
+        return d->font;
+    }
+    return *kBakedFonts[(id >= 0 && id < F_DEP44) ? id : 0];
+}
 
 static const Glyph88* find(const BakedFont88& f, int cp) {
     const Glyph88* b = f.glyphs;
@@ -21,7 +50,7 @@ const Glyph88* glyph88(int id, int cp, const BakedFont88** from) {
     if (const Glyph88* g = find(f, cp)) { *from = &f; return g; }
     // the browser's fallback: another of the machine's fonts at a size near this one's
     static const int near[F_COUNT][4] = { { F_SILK8, F_PIX16B, -1, -1 }, { F_SILK16, F_PIX16B, -1, -1 }, { F_DEP11, F_PIX16B, -1, -1 },
-                                          { F_DEP22, F_PIX16B, -1, -1 }, { F_DEP22, F_SILK16, -1, -1 } };
+                                          { F_DEP22, F_PIX16B, -1, -1 }, { F_DEP22, F_SILK16, -1, -1 }, { F_SILK16, F_PIX16B, -1, -1 } };
     for (int k = 0; k < 4 && near[id][k] >= 0; ++k)
         if (const Glyph88* g = find(font88(near[id][k]), cp)) { *from = &font88(near[id][k]); return g; }
     *from = &f;
@@ -38,7 +67,7 @@ int fontForCss(const std::string& css) {
         }
     if (css.find("Silkscreen") != std::string::npos) return px >= 12 ? F_SILK16 : F_SILK8;
     if (css.find("Pixelify") != std::string::npos) return F_PIX16B;
-    return px >= 16 ? F_DEP22 : F_DEP11;
+    return px >= 33 ? F_DEP44 : px >= 16 ? F_DEP22 : F_DEP11;
 }
 
 int nextCodepoint(const std::string& s, size_t& i) {

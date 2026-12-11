@@ -3,6 +3,7 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <vector>
 
 struct Glyph88 {
     int cp;      // codepoint
@@ -22,7 +23,18 @@ struct BakedFont88 {
 
 namespace s88m {
 
-enum FontId { F_DEP11, F_DEP22, F_SILK8, F_SILK16, F_PIX16B, F_COUNT };
+// (F_DEP44 is not baked: it is F_DEP22 with every pixel doubled, made when first asked for. Departure Mono is drawn on
+// an 11-pixel grid, so its 22 is its 11 doubled, glyph for glyph (tests/s88fonts.cpp holds that), and its 44 its 22
+// doubled. LO-RES's titles ask for it: 22 logical pixels at two dots a pixel)
+enum FontId { F_DEP11, F_DEP22, F_SILK8, F_SILK16, F_PIX16B, F_DEP44, F_COUNT };
+
+// a face with every pixel doubled: its glyphs and rows, and the font that points at them
+struct DoubledFont88 {
+    std::vector<Glyph88> glyphs;
+    std::vector<unsigned char> bits;
+    BakedFont88 font;
+};
+void double88(const BakedFont88& src, const char* name, DoubledFont88& out);
 
 const BakedFont88& font88(int id);
 // a glyph of font id, or of the other fonts when it has none (as a browser falls back), or '?'

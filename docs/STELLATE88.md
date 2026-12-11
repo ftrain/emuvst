@@ -1501,10 +1501,11 @@ layout grid the same. However, assume that we might want to adjust that grid for
   to the dot grid (then to whole device pixels), a fill is never thinner than a dot, and lines, curves, rings and
   fills are rasterised in dots (gfx.js; the VDP-88's blitter gets dot coordinates). A line with no width given is one
   dot; a width given is logical pixels. The checkerboard is a dot a cell.
-- **Type.** At two dots the small words are Departure Mono at its 11 px design in dots (5.5 logical px, cap 4): a font
-  pixel is half a logical pixel, and the words are narrower than Silkscreen 8's. Titles and the number pad's digits are
-  Departure Mono 22 in dots (11 logical px, cap 8). `G.FONTS` is the density's table; the native host draws the
-  character ROM face of the size in dots and measures in logical pixels.
+- **Type.** At two dots the words are Departure Mono 11 (22 dots: a font pixel is a logical pixel, as on the desk,
+  cap 8) and titles and the number pad's digits Departure Mono 22 (44 dots, cap 16). `G.FONTS` is the density's table;
+  the native host draws the character ROM face of the size in dots and measures in logical pixels. (Until 2026-12-11
+  the words were half that, the 11 px design a dot a font pixel, 5.5 logical px: fine, and too small to read on a
+  phone. See 13.6.2.)
 - **Icons.** Every icon LO-RES shows has a hand-drawn drawing at twice its size (24s for the 12s, 32s for the 16s;
   branch s88-icons6), and at two dots `G.icon` draws that one, a dot a cell: finer, not fatter. A test fails if a
   LO-RES icon has none.
@@ -1529,13 +1530,57 @@ layout grid the same. However, assume that we might want to adjust that grid for
 - **Tests.** Every page, view, card and sheet in every kind of track is drawn and linted at 320, 360, 400 and 433, and
   upright at 320 by 400, 480, 560 and 640 (overflow, bounds, the 26 px target, overlaps, nothing off an edge). The pixel rule at two dots: on a screen of
   4 device px a logical pixel, every fill, rect, image and word lands on the dot grid, no line is thinner than a dot,
-  the finer faces and icons are used. The touch walk takes `LO_W=433` or `LO_H=560`; `tools/check.sh full` walks it at
+  the words are Departure Mono 11 and 22 and the icons their two-dot drawings. The touch walk takes `LO_W=433` or `LO_H=560`; `tools/check.sh full` walks it at
   320, 400 and 433 wide and 480, 560 and 640 high, with the scripted touch tests. ctest
   `s88native_lores_wide` starts the app with `--lores 433 2`. HALF's drawn-versus-hit lint (the exploration on branch s88-lores-half) has
   nothing to check here: without half-height rows a control is drawn the size of its target.
 - **iPhone shots** (tools/lores_phone.mjs: a native shot scaled as the phone scales it, in an iPhone 15 at true
   scale): docs/lores-dense/. In a browser as an iPhone 15, upright and on its side (tools/phone_shots.mjs):
   docs/lores/iphone-*.png.
+
+#### 13.6.2 LO-RES's words at twice the size (2026-12-11)
+
+Paul: *"All the text in lores could safely be 2x the size at least."* The words were Departure Mono's 11 px design
+drawn a dot a font pixel, 5.5 logical pixels with a cap of 4: about 5 points on an iPhone on its side. They are now
+the same face at 11 logical pixels (22 dots, a cap of 8), which is the size of the desk's words, and titles at 22 (44
+dots). Icons and lines stay at two dots a pixel, so the screen is still finer than its grid; only the words grew. The
+grid, the 26 px target, the tab bar's 28 px and the page between did not change. What moved to make the room:
+
+- **The tab bar**: a tab is its icon and its name side by side, each tab as wide as its name asks and the spare shared
+  out (five of one width would not hold ARRANGE at 320).
+- **Columns by their words** (`LO.fitCols`): a page's view tabs when one width does not hold every name (MIX's six at
+  320), the tip card's actions (TYPE, RESET, HELP, MODULATE, AUTOMATE), and MORE's last row (HI-RES, ABOUT and the
+  start-up setting, on a row of their own).
+- **A button's icon and words close up** where the usual air would not hold them (the toolkit's `K.button`: 2 px
+  margins and a 3 px gap, only where the words would not fit otherwise, so nothing on HI-RES moved); a form's button
+  whose words fit only alone drops its icon.
+- **A number box** (`LO.num`) has its name on the left and its value on the right in a row's height, and the value
+  large under the name in a taller box. **A choice** (`LO.pick`) gives its name what the choice shown leaves, never
+  less than 45 % of the box.
+- **A line of words in a form wraps**, three lines at the most, in the width the form has beside its scroll bar
+  (`LO.textW`, which HELP wraps its paragraphs in, so no line is wrapped twice). The tip card's lines are 12 apart.
+- **A finger's bar too narrow for its name beside its value** shows the name, and the value in its place while it is
+  dragged (VID's four channel faders beside the picture).
+- **Sheets and menus**: a row's name has the room first and its hint what is left (whole, or cut where four letters
+  still show, else none); a title too long to show large is at the size of the other words, whole; a menu's row takes
+  its command's short label where the long one does not fit.
+- **PLAY**: the track card's name is at the words' size on a screen on its side, where the card is 30 high, and large
+  on the upright screen, where the card is 40. REMIX's pads are two a row under 340 wide.
+- **Drum pads**: NOTES's eight pads have the sound's name on two lines, the first word over the rest (OPEN over HAT),
+  cut to the letters that fit with no ellipsis; a muted pad has the mark in place of the second line, and the flash
+  of a pad that sounds is a bar along its top. KEYS's eight drum pads are two rows of four, the first four below, each
+  wide enough for its name.
+- **The keyboard**: its title sits clear of the top edge, the field under it, the keys 2 px lower (the last row ends at
+  199 of 200).
+
+The text lint is part of the every-view test now: `K.textCheck` compares the words drawn in a frame, text against text
+and text against a control's edge, within one layer (an overlay is not held against what it covers); `G.texts`
+records the layer. **The native machine**: 22 px at two dots asks the character ROM for Departure Mono 44, which is
+not baked. It is made at start-up from the 22 with every pixel doubled (`double88`, src/machine/Fonts88.cpp), which is
+exact: the face is drawn on an 11-pixel grid, and ctest `s88fonts` holds that the baked 22 is the baked 11 doubled,
+glyph for glyph (1,069 glyphs, none differ). The native app itself is built only on macOS with SDL3 and was not run
+for this change. Found on the way: AUDIO's three views offered a button with no words on a track that is not an audio
+track (it says AUDIO now); MEMORY's ROM bar had pale words on amber when full (dark now).
 
 ### 13.7 Keeping two screens (2026-12-06, branch s88-lores2)
 

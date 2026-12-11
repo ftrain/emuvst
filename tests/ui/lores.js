@@ -68,7 +68,7 @@ module.exports = (H, assert) => {
   T['lo-res: every page, view, card and sheet draws in every kind of track at every width (320, 360, 400, 433) and held upright (320 by 400, 480, 560, 640); no overflow, every target a command with a tooltip, nothing overlaps, nothing off its page, every target at least 26 px'] = async () => {
     await lores(async () => {
       K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); V.errors.length = 0;
-      const over = [], icon0 = G.icon, missing = new Set(); let n = 0;
+      const over = [], icon0 = G.icon, missing = new Set(), words = new Set(); let n = 0;
       G.icon = (name, ...rest) => { if (!G.hasIcon(name)) missing.add(name); return icon0(name, ...rest); };
       try {
         const grids = LO.WIDTHS.map(w => ({ w, h: 200 })).concat(LO.HEIGHTS.filter(h => h > 200).map(h => ({ w: 320, h })));
@@ -76,11 +76,14 @@ module.exports = (H, assert) => {
           LO.grid = { w, h: gh, d: 2 }; H.frames(1); assert.strictEqual(G.W, w, 'the grid ' + w + ' wide'); assert.strictEqual(G.H, gh, 'the grid ' + gh + ' high'); assert.strictEqual(G.D, 2);
           assert.strictEqual(LO.TABY, gh - 28, 'the tabs at the bottom'); assert.strictEqual(LO.R.h, gh - 28 - LO.TOP, 'the page between');
           for (const v of everyView()) { n++; K.overlaps.clear(); K.overlapCheck().forEach(o => over.push(w + ' ' + v + ': ' + o)); assert(K.hits.length > 6, v + ' has controls');
+            // (the text lint: the view drawn once more with every string recorded: none over another, none across a control's edge)
+            G.texts = []; G.clips = []; H.frames(1); const texts = G.texts; G.texts = null; K.textCheck(texts, K.hits).forEach(t => words.add(w + 'x' + gh + ' ' + v + ': ' + t));
             const off = K.hits.filter(h => !h.layer && (h.x + h.w > w + 0.5 || h.y + h.h > gh + 0.5)); assert.deepStrictEqual(off.map(h => h.id), [], w + 'x' + gh + ' ' + v + ': off the edge'); }
           // (wider: the room goes to the page, not to a gap on the right)
           C.exec('lo.tab', { tab: 'mix' }); H.frames(1); assert(K.hits.some(h => !h.layer && h.y > LO.TOP && h.y < LO.TABY && h.x + h.w > w - 40), w + ': MIX reaches the right edge');
         }
       } finally { G.icon = icon0; LO.grid = null; H.frames(1); }
+      if (process.env.WORDS) console.log([...words].join('\n')); // (WORDS=1: every finding of the text lint, not the first thirty)
       assert(n > 480, n + ' views');
       assert.deepStrictEqual(V.errors, [], 'a page threw');
       assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '" ' + l.need + '/' + l.have), [], 'the lints (overflow, bounds, the 26 px target)');
@@ -88,10 +91,11 @@ module.exports = (H, assert) => {
       assert.deepStrictEqual([...K.tipless], [], 'controls without a tooltip');
       assert.deepStrictEqual(over, [], 'controls that overlap');
       assert.deepStrictEqual([...missing], [], 'icons that do not exist');
+      assert.deepStrictEqual([...words].slice(0, 30), [], 'words drawn over other words, or across a control\'s edge (' + words.size + ')');
     });
   };
 
-  T['lo-res: the pixel rule at two dots a pixel: on a screen of 4 device px a logical pixel, everything drawn lands on the dot grid, no line thinner than a dot, the finer faces and icons used'] = async () => {
+  T['lo-res: the pixel rule at two dots a pixel: on a screen of 4 device px a logical pixel, everything drawn lands on the dot grid, no line thinner than a dot, the words at Departure Mono 11 and 22 and the two-dot icons used'] = async () => {
     await lores(async () => {
       const dpr0 = global.devicePixelRatio, off = new Map(), thin = [], fonts = new Set(), on = v => Math.abs(v * G.D - Math.round(v * G.D)) < 1e-6;
       const note = (k, a) => { if (!a.every(on)) { const key = k + ' ' + a.map(v => +v.toFixed(3)).join(','); off.set(key, (off.get(key) || 0) + 1); } };
@@ -108,7 +112,8 @@ module.exports = (H, assert) => {
       } finally { H.spy(null); G.line = line0; G.poly = poly0; G.ring = ring0; G.icon = icon0; LO.grid = null; global.devicePixelRatio = dpr0; G.resize(); H.frames(1); }
       assert.deepStrictEqual([...off.keys()].slice(0, 12), [], 'drawn off the dot grid');
       assert.deepStrictEqual(thin, [], 'lines thinner than a dot');
-      assert([...fonts].every(f => /Departure Mono|Pixelify/.test(f)) && [...fonts].some(f => /^5\.5px/.test(f)), 'the finer faces: ' + [...fonts].join(' | '));
+      // (the words at the desk's size: Departure Mono 11 and 22, a font pixel a logical pixel, two dots; nothing finer)
+      assert([...fonts].every(f => /^(11|22)px "Departure Mono"|Pixelify/.test(f)) && [...fonts].some(f => /^11px/.test(f)) && [...fonts].some(f => /^22px/.test(f)), 'the faces: ' + [...fonts].join(' | '));
       assert(big > 100, 'the icons\' two-dot drawings: ' + big);
     });
   };
@@ -529,7 +534,8 @@ module.exports = (H, assert) => {
       H.replyOverride = cmd => cmd === 'smartMix' ? { ops: [{ op: 'set', path: ['tracks', 1, 'eq'], value: Object.assign({}, V.EQ_DEF, { cut: 40 }) }, { op: 'set', path: ['tracks', 1, 'inserts'], value: [{ type: 'COMPRESSOR', p: [45, 46, 50, 60], steps: 0xFFFF, mix: 100, on: 1, mode: 0 }] }],
         report: { tracks: [{ t: 1, role: 'BASS', levelBefore: 70, levelAfter: 70, eq: [{ what: 'LOW CUT', to: '46 HZ', why: 'under its lowest note, C2' }], inserts: [{ type: 'COMPRESSOR', what: 'added', why: 'uneven, its level swings 11 dB' }] }], master: {} } } : undefined;
       tap(...H.center(K.hits.find(h => h.cmd === 'mix.smart'))); await H.until(() => !!U.mix.smart); H.frames(1); H.replyOverride = null;
-      assert(H.texts.some(x => /CUT 46 HZ · Low cut: under its lowest note, C2/.test(x.s)) && H.texts.some(x => /\+COMP · Added COMPRESSOR/.test(x.s)), 'LO-RES lists each change with its reason');
+      { const said = H.texts.map(x => x.s).join(' '); // (a long line goes on to the next: read them together)
+        assert(/CUT 46 HZ · Low cut: under its lowest note, C2/.test(said) && /\+COMP · Added COMPRESSOR/.test(said), 'LO-RES lists each change with its reason'); }
       tap(...H.center(K.hits.find(h => h.cmd === 'mix.smartUndo'))); assert.strictEqual(JSON.stringify(V.inserts(M.song.tracks[1])), ins0, 'UNDO: the inserts'); assert.strictEqual(JSON.stringify(M.song.tracks[1].eq || null), eq0, 'UNDO: the EQ');
     });
     while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });

@@ -729,6 +729,19 @@ kept, so references to them still hold).
   the top. The touch walk signs the cable channel off after each gesture, as the HI-RES walk does. 632 of 632 routes by
   touch at 320 and 433 wide and 560 high. Screenshots: docs/lores/iphone-*-vid*.png.
 
+- *LO-RES's words at twice the size, made (2026-12-11, Paul: "All the text in lores could safely be 2x the size at
+  least"): docs/STELLATE88.md 13.6.2. The words are Departure Mono 11 at two dots a pixel (22 dots, the desk's size;
+  they were 11 dots, about 5 points on a phone) and titles 22; icons and lines stay fine. The grid, the 26 px target and
+  the pages' sizes did not change, so the room was made in the layouts: the tab bar's tabs by their names, view tabs
+  and the tip card's actions as wide as their words (LO.fitCols), a number box's name beside its value, form text that
+  wraps, sheet rows that give the name the room before the hint, drum pad names on two lines, KEYS's drum pads two
+  rows of four, REMIX's pads two a row when narrow, PLAY's track name large only on the upright screen. The text lint
+  (K.textCheck: words over words, words across a control's edge, by layer) is part of the every-view test. The native
+  machine has Departure Mono 44 made from the 22 doubled (ctest s88fonts: the baked 22 is the baked 11 doubled, 1,069
+  glyphs); the native app was not built or run here. Found on the way: AUDIO's wordless button, MEMORY's pale words on
+  a full bar. Checked: the LO-RES tests, the touch walk on six seeds at 320 wide, every view looked at in Chromium at
+  320 by 200.*
+
 ### 9. An accessible STELLATE 88 (low vision, blind)
 
 Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's command declarations. Starting points:
