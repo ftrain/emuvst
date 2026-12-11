@@ -138,7 +138,7 @@
     VCO: { group: 'SOURCE', ins: [['hz', 'c'], ['pitch', 'a'], ['fm', 'a'], ['sync', 'a'], ['width', 'a']], outs: [['saw', 'a'], ['pulse', 'a'], ['tri', 'a']],
       params: [['hz', 110, 0, 20000], ['width', 0.5, 0.02, 0.98], ['fmamt', 1, 0, 16]],
       about: 'AN OSCILLATOR WITHOUT ALIASING: SAW, PULSE (ITS WIDTH) AND TRIANGLE AT HZ, RAISED PITCH OCTAVES. SYNC STARTS ITS CYCLE OVER EACH TIME THAT SIGNAL RISES THROUGH 0; FM x FMAMT BENDS ITS FREQUENCY, THROUGH ZERO AND BACKWARDS' },
-    LADDER: { group: 'FILTER', ins: [['in', 'a'], ['hz', 'a'], ['res', 'a']], outs: [['out', 'a']], params: [['hz', 1000, 5, 20000], ['res', 0.5, 0, 1.2], ['drive', 1, 0.1, 16]],
+    LADDER: { group: 'FILTER', ins: [['in', 'a'], ['hz', 'a'], ['res', 'a']], outs: [['out', 'a']], params: [['hz', 1000, 0.1, 20000], ['res', 0.5, 0, 1.2], ['drive', 1, 0.1, 16]],
       about: 'THE LADDER FILTER: FOUR POLES, 24 dB AN OCTAVE, THE FEEDBACK SOFTLY CLIPPED. AT RES 1 IT SINGS ON ITS OWN AT HZ. HZ AND RES TAKE SIGNALS: AN ENVELOPE SWEEPS IT' },
     FOLD: { group: 'SHAPE', ins: [['in', 'a'], ['fold', 'a']], outs: [['out', 'a']], params: [['fold', 2, 0, 16], ['bias', 0, -1, 1]],
       about: 'THE WAVEFOLDER: THE SIGNAL TIMES FOLD, PLUS BIAS, TURNED BACK EACH TIME IT PASSES 1 OR -1. MORE FOLD, MORE HARMONICS' },
@@ -744,13 +744,13 @@
             case 'BLADDER': {
               const q = im | 0, hz = B[q & 15], rs = B[(q >> 4) & 15];
               let s1 = K[bi], s2 = K[bi + 1], s3 = K[bi + 2], s4 = K[bi + 3], y = K[bi + 4];
-              const drive = K[bi + 5], w = RPI / (2 * sr), top = 0.45 * sr;
+              const drive = K[bi + 5], w = RPI / (2 * sr), top = 0.45 * sr, low = 0.0001 * sr;
               let lf = 0, lr = 0, G = 0, kf = 0, have = false;
               for (let i = 0; i < m; ++i) {
                 let f = hz[i], r = rs[i];
                 if (!have || f !== lf || r !== lr) {
                   lf = f; lr = r; have = true;
-                  f = !(f >= 5) ? 5 : f > top ? top : f;
+                  f = !(f >= low) ? low : f > top ? top : f;
                   r = !(r >= 0) ? 0 : r > 1.2 ? 1.2 : r;
                   const x = f * w, t = tanP(x * 0.5), rho = (1 - t) / (1 + t), r2 = 1 + rho * rho;
                   let xc = x / rho;

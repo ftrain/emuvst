@@ -6557,6 +6557,37 @@ delay is longer than the chunk: a delay of 64 samples or more is exactly a sampl
 thousands). The prices are about three times the ns a stereo sample each takes, interpreted, as `FX_COST` is three
 times the C++'s: the interpreter is honest about being slower.
 
+**THE RACKS' blocks** (2026-12-11, roadmap 6). Twelve more block instructions, each a whole module's loop over the
+chunk's samples inside one instruction (a chunk of 64 cannot feed a sample back to itself; these can). Each keeps its
+memory and its settings in a run of scalar registers from K b (all its own to write; the verifier refuses a run past
+K63 or among the inputs) and names its other inputs, block registers, in its immediate, a hex digit each (a whole
+number in range, or refused). They are written in doubles with + - x / and floor alone (a Pade tanh and tan, 2^x as a
+power of two times a polynomial), so the core's interpreter computes them to the engine's last bit; run a sample at a
+time, as a voice's machine runs, they play as on the whole block.
+
+| block | cycles | does | K b.. | imm |
+|---|---|---|---|---|
+| BVCO d a b imm | 20 | an oscillator without aliasing (PolyBLEP steps, PolyBLAMP corners, a sample late): its pitch raised a octaves; hard sync when the sync input rises through 0, the phase started over at the crossing; through-zero FM, frequency x (1 + FM x amount), backwards when under 0 | phase, held sample, last sync, Hz, FM amount | wave (0 saw, 1 pulse, 2 triangle) + 16 FM + 256 sync + 4096 width |
+| BLADDER d a b imm | 96 | the ladder filter: four one-poles, tanh of (in x drive - feedback), twice a sample; the cutoff and the resonance moved for the sample the feedback is late, so it sings in tune at resonance 1 | four stages, the last output, drive | Hz + 16 resonance |
+| BFOLD d a b imm | 12 | a x gain + bias through the FOLD wave's triangle fold, averaged exactly over each sample's travel (its integral's difference: oversampling without end) | the last input, bias | gain |
+| BLPG d a b imm | 36 | the low-pass gate: its level follows the control up at once and down slowly, quicker from the top; the level opens a two-pole low-pass (Hz open, octaves down when shut) and scales the signal | level, two stages, rise, fall, Hz, octaves | control + 16 mode (0 both, 1 level, 2 filter) |
+| BFUNC d a b imm | 8 | a function generator, 0..1: fired when a rises over a half, rising then falling by a step a sample, bent by y (1 + k) / (1 + k y) | value, stage, last trigger, rise, fall, k | 0 fired, 1 cycles, 2 held while a is high |
+| BSH d a b imm | 6 | a held when the trigger rises over a half | the held, the last trigger | trigger |
+| BSLEW d a b | 6 | a followed no faster than K b+1 up, K b+2 down, a sample | value, up, down | |
+| BQUANT d a imm | 8 | a pitch in octaves to the nearest note of a scale | | a bit a semitone above the key + 4096 key; no bits: the song's (`Machine::setScale`) |
+| BAND BOR BGT d a b | 2 | 1 where a and b, a or b are over a half; where a > b | | |
+| BDRIFT d b | 8 | a slow random wander, -1..1: a new aim every K b+4 samples, smoothed; seeded apart in each voice (`Machine::setVoice`) | generator, countdown (-1 at first), aim, value, samples, smoothing | |
+
+Their nodes (`S88Micro.NODES`, so the board and THE BLOCKS have them): **VCO** (hz, pitch, fm, sync, width in; saw,
+pulse, tri out, an instruction for each one cabled, in step), **LADDER** (in, hz, res; drive), **FOLD** (in, fold; bias),
+**LPG** (in, ctl; mode, attack and fall in ms, hz, range), **FUNC** (trig, rise, fall in seconds; mode, shape), **SH** (in,
+trig), **SLEW** (in; up, down), **QUANT** (in; scale, key), **AND**, **OR**, **GREATER** (a, b) and **DRIFT** (rate, depth).
+Their signal inputs take a control too. A time is real time at 48 kHz whatever the rate (as FOLLOW's), so in a voice
+design run LIVE (section 52) an envelope lasts as long at any pitch, while a Hz there is a harmonic: a VCO at HZ 1 is
+the note. A voice's machine starts afresh at each note, so a NUMBER 1 into FUNC's TRIG fires it at the note's start.
+Tests: tests/racks.test.mjs (ctest s88racks: each as it should sound; the engine against the core to the bit, the
+patches and 400 random programs; a rack voice LIVE), tests/s88micro.cpp (the tables, the refusals, a sample at a time).
+
 **A program** is data, in the song (`song.micro`, an array) and in a file:
 
 ```

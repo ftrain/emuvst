@@ -236,4 +236,30 @@ const zeroUp = (x, a, b) => { let n = 0; for (let i = a + 1; i < b; ++i) if (x[i
   }
   check(!bad, exact + ' random programs of the rack instructions the same to the last bit in the core and the engine' + (bad ? ': ' + bad : ''));
 }
+// ---------------------------------------------------------------- a rack voice, LIVE (spec 52): the design run per voice
+// A VCO at HZ 1 is the note's pitch there (a voice's rate is the samples a cycle), a LADDER's HZ a harmonic, and a time
+// is real time. A voice's machine starts afresh at each note, so a NUMBER 1 into a FUNC's TRIG fires it at the note's start.
+{
+  const b64 = f => { let t = ''; for (let i = 0; i < 256; ++i) t += String.fromCharCode((Math.max(-127, Math.min(127, Math.round(f[i] * 127))) + 256) & 255); return Buffer.from(t, 'latin1').toString('base64'); };
+  const g = G({ v: ['VCO', { hz: 1 }], one: ['NUMBER', { v: 1 }], e: ['FUNC', { mode: 0, rise: 0.002, fall: 0.2 }], amt: ['NUMBER', { v: 40 }], x: ['MULT'], lo: ['NUMBER', { v: 1.5 }], a: ['ADD'], f: ['LADDER', { res: 0.3 }] },
+    [['one', 0, 'e', 'trig'], ['e', 0, 'x', 'a'], ['amt', 0, 'x', 'b'], ['x', 0, 'a', 'a'], ['lo', 0, 'a', 'b'], ['a', 0, 'f', 'hz'], ['v', 'saw', 'f', 'in'], ['f', 0, 'o', 'L']]);
+  const c = MC.compile(g, 'RACK'), w = { mc: 1, name: 'RACK', lines: [], init: c.prog.init, code: c.prog.code };
+  const entry = { mc: 1, name: 'RACK', tool: 'VOICE', lines: [], init: [], code: [], wave: w, defaults: [0, 50, 50, 50], gain: MC.voiceGain(w, false, [50, 50, 50]) }, frames = MC.voiceFrames(w, false, [50, 50, 50]).map(b64);
+  const song = JSON.stringify({ v: 3, name: 'T', bpm: 120, key: 0, scale: 'MINOR', master: 80, micro: [entry], tables: [{ name: 'RACK', frames, design: 0 }],
+    tracks: [{ name: 'A', mode: 0, level: 100, pan: 0, follow: 'OFF', patch: { name: 'P', algo: 11, filter: 0, level: 90, slop: 0, width: 0,
+      ops: [{ type: 'TABLE', table: 'RACK', level: 100, pos: 0, unison: 1, vel: 0, live: 1, env: { a: 1, d: 100, s: 100, r: 30 } }], mod: [] },
+      patterns: [{ name: 'A', len: 16, notes: [] }] }], scenes: [{ id: 's1', pats: [0] }], sections: [{ scene: 's1', bars: 8 }],
+    fx: [{ type: 'OFF' }, { type: 'OFF' }, { type: 'OFF' }], mix: { gain: 0, monoBass: 0, comp: 0, glue: 0, tape: 0, limiter: 0, bits: 24, dither: 0 }, machine: { dac: 'CLEAN' } });
+  const play = note => { call('setSong', song); for (let b = 0; b < 8; ++b) eng._s88_process(128); call('noteOn', 0, note, 100); const out = [];
+    for (let b = 0; b < 375; ++b) { eng._s88_process(128); out.push(...eng.HEAPF32.subarray(eng._s88_out_left() >> 2, (eng._s88_out_left() >> 2) + 128)); }
+    call('noteOff', 0, note); for (let b = 0; b < 40; ++b) eng._s88_process(128); return Float32Array.from(out); };
+  const y = play(57), hi = play(69), m0 = spectrum(y, 600, 4096), m1 = spectrum(y, 30000, 4096), h = (m, k) => harm(m, 220 * 32768 / 4096, k);
+  // (a 4096-point spectrum: 220 Hz at bin 18.8; its harmonics read by the loudest bin near each)
+  const top = (m, lo, hi2) => { let s = 0; for (let i = lo; i < hi2; ++i) s += m[i] * m[i]; return Math.sqrt(s); };
+  const pk = m => { let b = 1; for (let i = 2; i < 200; ++i) if (m[i] > m[b]) b = i; return b * SR / 4096; };
+  check(c.ok && rms(y, 600, 4696) > 0.01 && Math.abs(pk(m1) - 220) < 12 && Math.abs(pk(spectrum(hi, 30000, 4096)) - 440) < 12, 'a rack voice LIVE in the engine: a VCO at HZ 1 plays the note (A3 ' + pk(m1).toFixed(0) + ' Hz, A4 ' + pk(spectrum(hi, 30000, 4096)).toFixed(0) + ')');
+  const br0 = top(m0, 60, 2000) / top(m0, 10, 60), br1 = top(m1, 60, 2000) / top(m1, 10, 60);
+  check(br0 > 4 * br1 && br1 < 0.2, 'and a FUNC fired at the note\'s start sweeps its LADDER shut: bright at first (' + br0.toFixed(3) + ' of the lows over 700 Hz), dull 0.6 s on (' + br1.toFixed(3) + ')');
+  void h;
+}
 process.exit(failures ? 1 : 0);

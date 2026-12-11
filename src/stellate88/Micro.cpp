@@ -405,14 +405,14 @@ void Machine::run(const float* inL, const float* inR, float* outL, float* outR, 
                 const double* rs = B[(q >> 4) & 15];
                 double* k = &K[in.b];
                 double s1 = k[0], s2 = k[1], s3 = k[2], s4 = k[3], y = k[4];
-                const double drive = k[5], w = RPI / (2 * sr), top = 0.45 * sr;
+                const double drive = k[5], w = RPI / (2 * sr), top = 0.45 * sr, low = 0.0001 * sr; // (4.8 Hz at 48 kHz; a voice's rate is a cycle, its Hz a harmonic)
                 double lf = 0, lr = 0, G = 0, kf = 0;
                 bool have = false;
                 for (int i = 0; i < m; ++i) {
                     double f = hz[i], r = rs[i];
                     if (!have || f != lf || r != lr) { // (worked out again only when the cutoff or the resonance moves)
                         lf = f; lr = r; have = true;
-                        f = !(f >= 5) ? 5 : f > top ? top : f;
+                        f = !(f >= low) ? low : f > top ? top : f;
                         r = !(r >= 0) ? 0 : r > 1.2 ? 1.2 : r;
                         // (the feedback is a sample late: the cutoff and the resonance moved to where it then rings in tune)
                         const double x = f * w, t = tanP(x * 0.5), rho = (1 - t) / (1 + t), r2 = 1 + rho * rho;
