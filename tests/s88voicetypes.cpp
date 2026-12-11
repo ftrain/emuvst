@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -120,6 +121,27 @@ int main() {
         rig.song(voice(VT_CHILD, "\"singCoarse\":-12"));
         const double c = f0Of(rig.hold(72, 1.4));
         check(std::abs(c / hzOf(60) - 1) < 0.015, "a CHILD's COARSE -12 is an octave under its note (C5 sung at C4): " + std::to_string(c) + " Hz");
+        // CUBE with its sung vowels (the tables' SUNG VOWEL CUBE, as the app has it): the demo's singer, an ALTO, COARSE 0 and +7
+        {
+            std::string ui = "ui";
+            for (const char* d : { "ui", "../ui", "../../ui" }) if (std::ifstream(std::string(d) + "/tables.json")) { ui = d; break; }
+            auto rd = [](const std::string& p) { std::ifstream f(p, std::ios::binary); std::stringstream q; q << f.rdbuf(); return q.str(); };
+            const std::string tj = rd(ui + "/tables.json"), tw = rd(ui + "/tables.wav");
+            for (int sc : { 0, 7, -5 }) {
+                Rig rc;
+                rc.studio.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+                rc.song(voice(1, "\"engine\":3,\"singCoarse\":" + std::to_string(sc)));
+                const double h = f0Of(rc.hold(57, 1.4));
+                check(std::abs(h / hzOf(57 + sc) - 1) < 0.015, "CUBE, its vowels loaded, COARSE " + std::to_string(sc) + ": " + std::to_string(h) + " Hz, " + std::to_string(hzOf(57 + sc)) + " wanted");
+            }
+        }
+        // every engine hears it: RESON, TUBE, FOF and CUBE each sung a fifth up
+        for (int e = 0; e < 4; ++e) {
+            Rig re;
+            re.song(voice(VT_TENOR, "\"engine\":" + std::to_string(e) + ",\"singCoarse\":7"));
+            const double h = f0Of(re.hold(57, 1.4));
+            check(std::abs(h / hzOf(64) - 1) < 0.015, "engine " + std::to_string(e) + ": COARSE +7 sings a fifth up: " + std::to_string(h) + " Hz for A3 (E4 330)");
+        }
     }
 
     // ---- 14.3: the voice types ----
