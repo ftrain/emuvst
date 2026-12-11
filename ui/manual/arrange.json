@@ -54,7 +54,7 @@
     {
       "name": "TRANSITION",
       "where": "the panel on the right, below the moves",
-      "text": "Sixteen pads that bend the end of a scene into the next: STUTTER, SLOWDOWN, REVERSE, GATE, CHOPPER and the rest. Point at a pad for what it does. Press one and it waits for the end of the scene playing: LEN is how many of its last bars it plays over, so with 2 BARS the scene's last two bars become the transition, and the next scene starts clean. With less than LEN left it starts at once. Beside TRANSITION the panel says when it starts, then how much is left. In SONG the scene ends where the next section begins; looping a scene, where its longest pattern comes round. HOLD instead runs a pad at once, while you hold it. ON is the master or one track, MIX how much. SLICE, EDIT, CHOP and SEED shape the ones their tips name.",
+      "text": "Sixteen pads that turn a scene's last bars into a transition. Press one: it waits, then plays over the scene's last LEN bars, and the next scene starts clean. Less than LEN left: it starts at once. HOLD plays a pad now, while held. ON is the master or one track, MIX how much. Point at a pad for what it does.",
       "cmds": ["remix.pad", "remix.len", "remix.hold", "remix.target", "remix.mix", "remix.slice", "remix.edit", "remix.amount", "remix.seed", "remix.dice"]
     }
   ],
