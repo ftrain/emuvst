@@ -113,14 +113,32 @@
     {
       "name": "THE PALETTE AND CYCLING",
       "where": "PAINT",
-      "text": "Being built: the colours changed, spread and cycled.",
-      "cmds": []
+      "text": "PALETTE: the drawing colour's red, green and blue, 0 to 15. SPREAD ramps the colours between it and the background, COPY puts it in the background's place, SWAP exchanges the two and their pixels, so nothing looks different. READY-MADE: the default, greys, or TV safe. CYCLE turns up to four runs of the palette as the picture plays, by the second or the beat; PREVIEW turns them on the canvas.",
+      "cmds": [
+        "paint.gun",
+        "paint.colour",
+        "paint.spread",
+        "paint.copyColour",
+        "paint.swap",
+        "paint.palette",
+        "paint.cycleRange",
+        "paint.cycleAdd",
+        "paint.cycleDel",
+        "paint.cycleSet",
+        "paint.cycleFrom",
+        "paint.cyclePreview"
+      ]
     },
     {
       "name": "THE TV",
       "where": "PAINT",
-      "text": "Being built: the safe areas, the key, twitter and legal colours.",
-      "cmds": []
+      "text": "SAFE AREAS frames what every set shows (ACTION SAFE, 90%) and where words are safe (TITLE SAFE, 80%). SHOW THE KEY draws colour 0 as a checker. TWITTER marks the rows where a line one pixel high would flicker on an interlaced set. The colours too bright or too strong for a composite signal are marked and counted; MAKE SAFE pulls each toward its own grey until it is legal.",
+      "cmds": [
+        "paint.guides",
+        "paint.key",
+        "paint.twitter",
+        "paint.makeSafe"
+      ]
     }
   ],
   "howto": [
