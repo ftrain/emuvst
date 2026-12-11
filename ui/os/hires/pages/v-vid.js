@@ -178,6 +178,9 @@ function source(x, y, w, h, s) {
   const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 10), f = (/** @type {string} */ id, /** @type {number} */ col, /** @type {FieldOpts} */ o) => K.field(id + 's', cs[col][0], ry, cs[col][1], 18, bind(id, { ch: i }, o));
   f('vid.seed', 0, { label: 'SEED', lw: 46 }); f('vid.speed', 1, { label: 'SPEED', lw: 46 }); ry += 22;
   f('vid.x', 0, { label: 'X', lw: 46 }); f('vid.y', 1, { label: 'Y', lw: 46 }); ry += 22;
+  // the channel turned in depth (43.19), as the mixer has it: EYE dim while it faces the eye
+  f('vid.rotX', 0, { label: 'ROT X', lw: 46 }); f('vid.rotY', 1, { label: 'ROT Y', lw: 46 }); ry += 22;
+  f('vid.rotZ', 0, { label: 'ROT Z', lw: 46 }); f('vid.eye', 1, Object.assign({ label: 'EYE', lw: 46 }, vid.get(s, i, 'rotX') % 360 || vid.get(s, i, 'rotY') % 360 ? {} : { dim: true })); ry += 22;
   f('vid.zoom', 0, { label: 'ZOOM', lw: 46, step: 8 });
   K.button('vid.envs', cs[1][0], ry, cs[1][1], 18, { cmd: 'vid.env', args: { ch: i }, label: 'ENVELOPE', icon: 'smooth' }); ry += 24;
   // the envelope as a curve: attack up, decay to the sustain, held, released (a drag on it: its four fields)

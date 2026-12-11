@@ -77,7 +77,7 @@ module.exports = (H, assert) => {
     C.exec('vid.sel', { ch: 0 }); view(0, ['vid.view.0', 'vid.gen0', 'vid.trig0.0', 'vid.level0']);
     view(1, ['vid.fps.0', 'vid.screen.0', 'vid.trails', 'vid.echo', 'vid.echoMix', 'vid.pulse', 'vid.depth', 'vid.scan', 'vid.cartSlot', 'vid.cart', 'vid.kara', 'vid.karaFrom']);
     view(5, ['vid.blocksAir', 'vid.box0', 'vid.boxMusic', 'vid.boxLen', 'vid.boxWipe']); // (LENGTH, drawn whatever the box picked is timed by: its SECONDS, BARS or ITS MUSIC'S OWN beside it)
-    view(6, ['vid.srcGen', 'vid.srcCh0', 'vid.random', 'vid.seeds']);
+    view(6, ['vid.srcGen', 'vid.srcCh0', 'vid.random', 'vid.seeds', 'vid.rotXs', 'vid.rotYs', 'vid.rotZs', 'vid.eyes']); // (the channel's turns, as the mixer has them)
     view(2, ['vid.clipImport0', 'vid.clipImport7']);
     view(3, ['vid.cueAdd']);
     // ---- a source's own controls: WORDS its text, CLIP its slot and loop
