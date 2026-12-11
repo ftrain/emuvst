@@ -152,7 +152,7 @@ module.exports = (H, assert) => {
     H.click(...H.center(K.hits.find(h => h.menuItem === 3))); assert.strictEqual(U.roll.fold, 3);
     U.roll.fold = 0;
   };
-  T['drum grid: hits, accents; 303 steps: gate, slide, accent'] = async () => {
+  T['drum grid: hits, accents; STEPS: gate, slide, accent'] = async () => {
     keys(trackOfMode(3)); U.roll.tool = 0; H.page('notes'); const p = V.pattern();
     const g = H.hit('dg.grid'), sw = g.w / p.len, rh = g.h / 8;
     const step = Array.from({ length: p.len }, (_, s) => s).find(s => !p.notes.some(n => n.n === 7 && n.s === s));
@@ -603,7 +603,7 @@ module.exports = (H, assert) => {
     const labels = K.menu.opts.filter(o => !o.sep).map(o => o.label), kits = (L.presets.kits || []).map(k => k.name), pats = (L.presets.patches || []).map(p => p.name);
     assert(labels.length > 2 && labels.every(l => kits.includes(l) || l === 'INIT KIT'), 'kits only: ' + labels.slice(0, 8));
     assert(!labels.some(l => pats.includes(l) && !kits.includes(l)), 'no patches');
-    const i = labels.findIndex(l => l === '909') >= 0 ? labels.indexOf('909') : 1, kit = L.presets.kits.find(k => k.name === labels[i]), mi = K.menu.opts.findIndex(o => !o.sep && o.label === labels[i]);
+    const i = labels.findIndex(l => l === 'CLUB') >= 0 ? labels.indexOf('CLUB') : 1, kit = L.presets.kits.find(k => k.name === labels[i]), mi = K.menu.opts.findIndex(o => !o.sep && o.label === labels[i]);
     const before = json(); H.click(...H.center(K.hits.find(h => h.menuItem === mi))); H.frames(1);
     assert.deepStrictEqual(M.song.tracks[t].kit.map(p => p.name), kit.kit.slice(0, 8).map(p => p.name), 'all eight pads');
     assert.notStrictEqual(json(), before, 'the song changed'); assert(V.canUndo(), 'and it committed (undo has it)');

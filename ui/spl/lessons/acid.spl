@@ -1,5 +1,5 @@
 spl 2
-# AN ACID TRACK, FROM ONE NOTE: a lesson (lesson acid at THE CONSOLE; docs/STELLATE88.md 54). One note on a 303, a
+# AN ACID TRACK, FROM ONE NOTE: a lesson (lesson acid at THE CONSOLE; docs/STELLATE88.md 54). One note on an acid bass, a
 # line from it, the ACID mangle playing round it, slides and accents, the filter opening on a lane, drums under it, and
 # three sections of a song. Each step works on what is there: the line is built from the learner's own first note, a
 # mangle, a lane or a beat already made is kept. Run whole: node tools/spl.js ui/spl/lessons/acid.spl
@@ -26,10 +26,10 @@ song.bpm value=126
 song.key value=0
 song.scale value="MINOR"
 track.select t=1
-track.rename t=1 value="303"
-preset.load for="patch" name="303 ACID" t=1
+track.rename t=1 value="ACID"
+preset.load for="patch" name="ACID BOX" t=1
 phrase.put t=1 bar=1 text="c2 ~ ~ ~"
-say "AN EMPTY SONG AT 126, AND ONE LOW C ON A 303: ONE OSCILLATOR, ONE FILTER, ONE NOTE AT A TIME."
+say "AN EMPTY SONG AT 126, AND ONE LOW C ON AN ACID BASS: ONE OSCILLATOR, ONE FILTER, ONE NOTE AT A TIME."
 say "ACID IS THIS SOUND MOVING. = d2 ~ ~ ~ STARTS FROM ANOTHER NOTE. THEN NEXT."
 
 step("A LINE")
@@ -62,7 +62,7 @@ if mangleat(1, "SLIDE") < 0
 end
 mangle.param i=mangleat(1, "SLIDE") k="slide" value=40
 mangle.param i=mangleat(1, "SLIDE") k="accent" value=35
-say "TWO THINGS MAKE A 303 TALK. A SLIDE GLIDES INTO A NOTE FROM THE ONE BEFORE; AN ACCENT HITS IT HARDER AND BRIGHTER."
+say "TWO THINGS MAKE AN ACID BASS TALK. A SLIDE GLIDES INTO A NOTE FROM THE ONE BEFORE; AN ACCENT HITS IT HARDER AND BRIGHTER."
 say "THE SLIDE MANGLE GIVES THEM TO SOME NOTES. BY HAND: step.slide s=2, step.accent s=0 (STEPS FROM 0)."
 
 step("THE FILTER MOVING")
@@ -82,17 +82,17 @@ say "DRAW IT YOURSELF: lane.set j=0 s=4 v=120 (THE LANE, THE STEP, THE VALUE TO 
 step("DRUMS UNDER IT")
 track.select t=0
 if len(notesof(0)) == 0
-  preset.load for="kit" name="808" t=0
+  preset.load for="kit" name="BOOM" t=0
   beat("FOUR", {K: "x...x...x...x...", C: "....x.......x...", H: "..x...x...x...x.", O: "..............x."}, 104, 78, 122, 1)
 end
-say "A KICK ON EVERY BEAT, A CLAP ON TWO AND FOUR, A HAT BETWEEN THE KICKS. THE 303 SITS ON TOP."
-say "in track 303 GOES BACK TO THE LINE. YOU ARE ON THE DRUMS NOW."
+say "A KICK ON EVERY BEAT, A CLAP ON TWO AND FOUR, A HAT BETWEEN THE KICKS. THE ACID SITS ON TOP."
+say "in track ACID GOES BACK TO THE LINE. YOU ARE ON THE DRUMS NOW."
 
 step("A SONG")
-part(0, "303 ALONE", 4, [-1, song.tracks[1].cur, -1, -1, -1, -1, -1, -1])
+part(0, "ACID ALONE", 4, [-1, song.tracks[1].cur, -1, -1, -1, -1, -1, -1])
 part(1, "ACID", 8, [song.tracks[0].cur, song.tracks[1].cur, -1, -1, -1, -1, -1, -1])
 again(2, 0, 2)
 track.select t=1
 play("song")
-say "THREE SECTIONS: THE 303 ALONE FOR FOUR BARS, EIGHT WITH THE DRUMS, TWO ALONE TO END. ONE NOTE HAS BECOME A SONG."
+say "THREE SECTIONS: THE ACID ALONE FOR FOUR BARS, EIGHT WITH THE DRUMS, TWO ALONE TO END. ONE NOTE HAS BECOME A SONG."
 say "lx 2 LOOPS A SECTION WHILE YOU WORK ON IT. section.bars k=1 bars=16 MAKES THE MIDDLE LONGER."

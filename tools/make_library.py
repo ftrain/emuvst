@@ -41,7 +41,7 @@ fl('HONKY TONK', 'PIANO', 3, 5, 1.1, 'tail')
 fl('TINE EP', 'KEYS', 4, 5, 1.1, 'tail')
 fl('FM EP', 'KEYS', 5, 5, 1.0, 'tail')
 fl('HARPSICHORD', 'KEYS', 6, 5, 0.9, 'tail', rate=44100)
-fl('CLAVINET', 'KEYS', 7, 5, 0.8, 'tail')
+fl('CLAV', 'KEYS', 7, 5, 0.8, 'tail')
 fl('CELESTA', 'KEYS', 8, 4, 1.0, 'tail', rate=44100)
 fl('DRAWBAR ORGAN', 'KEYS', 16, 5, 0.45)
 fl('PERC ORGAN', 'KEYS', 17, 5, 0.5)
@@ -144,7 +144,7 @@ P = [
 ]
 
 # the drum kits (FluidR3 bank 128)
-KITS = [('STD', 0), ('ROOM', 8), ('POWER', 16), ('ELEC', 24), ('808', 25), ('JAZZ', 32), ('BRUSH', 40), ('ORCH', 48)]
+KITS = [('STD', 0), ('ROOM', 8), ('POWER', 16), ('ELEC', 24), ('BOOM', 25), ('JAZZ', 32), ('BRUSH', 40), ('ORCH', 48)]
 PARTS = [('KICK', 36), ('KICK 2', 35), ('SNARE', 38), ('SNARE 2', 40), ('RIM', 37), ('CLAP', 39), ('HAT', 42),
          ('PEDAL HAT', 44), ('OPEN HAT', 46), ('TOM LO', 41), ('TOM MID', 45), ('TOM HI', 48), ('CRASH', 49),
          ('RIDE', 51), ('RIDE BELL', 53), ('COWBELL', 56), ('TAMB', 54)]

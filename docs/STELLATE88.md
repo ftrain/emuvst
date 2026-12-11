@@ -113,7 +113,7 @@ note    = { s, n, l, v, p, c, r, o, g, a }
 ```
 `s` step, `n` MIDI note (or pad 0..7 on a drum track), `l` length in steps, `v` velocity, `p` chance %,
 `c` condition, `r` ratchet, `o` offset; new: **`g` slide** (1 = glide into this note from the one
-before, 303 style; on a drum track, nothing) and **`a` accent** (1 = accent).
+before, acid style; on a drum track, nothing) and **`a` accent** (1 = accent).
 
 ### Patch (one voice of the ISD-88)
 
@@ -125,7 +125,7 @@ New or changed fields over version 1, defaults in brackets:
   A slide onto a MONO voice already let go (its release still sounding) holds the gate again with that note alone on
   the voice's key stack, so its off ends the voice (before 2026-12-11 the note let go stayed on the stack and the voice
   sounded on through rests and into the next section: `s88arrange`).
-- `accent` 0..100 [50]: what an accented note does: louder, the filter envelope deeper and its decay shorter (303).
+- `accent` 0..100 [50]: what an accented note does: louder, the filter envelope deeper and its decay shorter (the acid line's).
 - `bits` 8..16 [16], `rate` 0 FULL | 1 32K | 2 22K | 3 11K [0], `law` 0 LINEAR | 1 COMPAND [0]: the voice's word, its
   width, its own clock (a hold at that rate, a choice of grit) and its companding (mu-law, 255); section 20.
 - `filter` 0 OFF | 1 LOW 12 | 2 LOW 24 | 3 BAND | 4 HIGH | 5 NOTCH | 6 ACID 24 [1] (section 12: ACID 24 is the nonlinear ladder).
@@ -153,7 +153,7 @@ op = { type, wave, pos, posY, posZ, ratio, fine, fixed, hz, level, fb, unison, d
 | PLUCK | a plucked string (a delay line fed back through a filter), excited by noise or by its modulators | 0 NOISE, 1 SOFT, 2 PICK, 3 BOWED | brightness; `damp` is the decay |
 | SAMPLE | a sample from the library (as v1) | | |
 | VOICE | the formant singer: a choir of 1 to 4 (section 2) | | the vowel offset |
-| DRUM | an analog drum circuit: 808 KICK, 909 KICK, 808 SNARE, 909 SNARE, TOM, CONGA, RIM, CLAP, CLOSED HAT, OPEN HAT, CYMBAL, COWBELL | the model | tone; `snap` is the attack/noise amount; env.d is the decay |
+| DRUM | an analog drum circuit: BOOM KICK, CLUB KICK, BOOM SNARE, CLUB SNARE, TOM, CONGA, RIM, CLAP, CLOSED HAT, OPEN HAT, CYMBAL, COWBELL | the model | tone; `snap` is the attack/noise amount; env.d is the decay |
 
 Any operator that sounds can also have a chain of its own mangles, on its card's MANGLE tab: it then plays the notes
 they make, as a layer (section 30). Until song version 4 that chain was a tenth kind, a MANGLE operator acting on the
@@ -615,12 +615,12 @@ In STELLATE 88:
 - **Wavetables:** ROM sets in `ui/tables.json` + `ui/tables.wav`: the old saw and square sets, plus new
   sets from single cycles of the samples (organ, voice, piano, strings, bells), formant sweeps, PWM,
   sync sweeps, additive and FM-made sets.
-- **Presets** (`ui/presets/*.json`): at least 120 patches across BASS (incl. 303-style), LEAD, PAD, KEYS,
-  PLUCK, BRASS, STRINGS, ORGAN, BELL, VOX (choir), FX, TEXTURE; kits: 808, 909, RHYTHM BOX style,
+- **Presets** (`ui/presets/*.json`): at least 120 patches across BASS (incl. acid), LEAD, PAD, KEYS,
+  PLUCK, BRASS, STRINGS, ORGAN, BELL, VOX (choir), FX, TEXTURE; kits: BOOM, CLUB, RHYTHM BOX style,
   12-BIT style, the FluidR3 kits, PERC, LO-FI; effect, insert and mangle presets; pattern grooves; song templates.
 - **Demo songs** (`ui/songs/*.json`): RIVER finished as a full song (Paul: *"Excellent work on the
   sample song. Go ahead and finish it."*), plus a few short ones that show off a feature each: an
-  808/909/303 jam, a trance-gated pad, a choir, a Stellate build.
+  drum-machine acid jam, a trance-gated pad, a choir, a Stellate build.
 
 ## 10. Round 3: order, pixels and the cube (2026-12-05)
 
@@ -879,7 +879,7 @@ Tests: `s88laneshape` plays each shape on a CUTOFF lane and reads the value each
 
 ### Zoom
 
-Every time-based view (the piano roll, the drum grid, the 303 steps, lanes, ARRANGE) zooms in and out horizontally,
+Every time-based view (the piano roll, the drum grid, the STEPS, lanes, ARRANGE) zooms in and out horizontally,
 and the piano roll and lanes vertically, with + and − buttons, Cmd-scroll and a pinch; zoom is per view in the state
 store.
 
@@ -1490,7 +1490,7 @@ tabs sit under the thumb. Everything a page does is still a registry command, so
 same vocabulary, not a second program: the walk drives both, and a fix in a command fixes both.
 
 **Not done yet**: LO-RES pages for SOUND (operators as one card at a time), MOD, TABLE, SAMPLE, VOICE, CHORDS, BAND;
-the REMIX pads and SMOOTH on PLAY; lanes and mangles on NOTES; the 303 step view (mono tracks use the roll); inserts
+the REMIX pads and SMOOTH on PLAY; lanes and mangles on NOTES; the STEPS view (mono tracks use the roll); inserts
 and the effects' settings on MIX; text entry without a hardware keyboard (renames take key events); multi-touch (two
 fingers on two bars); the native window does not resize itself on a mode change, and the View menu item has no check
 mark; the browser does not remember the mode between visits.
@@ -1631,7 +1631,7 @@ first row (NOTES, with more, as a VIEW button that lists them).
 | page | views | what a finger does there |
 |---|---|---|
 | PLAY (ARRANGE's PERFORM) | BARS, REMIX, MOVES | a track at a time, its patterns queued, three bars of a set played as gestures; the thirteen remix pads, length, target, mix, seed; SMOOTH, LATCH/HOLD, ONCE/LOOP/PING-PONG, the recorded lanes cleared, the master's bars |
-| NOTES | NOTES, STEPS, SUBS, EDIT, LANES, MANGLES, PATTERN, TRACK | drums: pads, sixteen steps, a TOOL (hit, accent, accent all, loudness, SUB); pitched: the roll with DRAW, SELECT or SUB; mono: the 303 steps; SUBs drawn as a box, their variants added, shown, moved, repeated, deleted, made plain notes; what to do with notes chosen; velocity and lanes drawn with a finger; the mangle chain and its settings; the pattern's and the track's settings |
+| NOTES | NOTES, STEPS, SUBS, EDIT, LANES, MANGLES, PATTERN, TRACK | drums: pads, sixteen steps, a TOOL (hit, accent, accent all, loudness, SUB); pitched: the roll with DRAW, SELECT or SUB; mono: the STEPS; SUBs drawn as a box, their variants added, shown, moved, repeated, deleted, made plain notes; what to do with notes chosen; velocity and lanes drawn with a finger; the mangle chain and its settings; the pattern's and the track's settings |
 | ARRANGE | SONG, SECTION, SCENES | the sections a row each: a handle drags it, a grip stretches it, a tap chooses then opens; the chosen section: play, rename, colour, ghost, unlink, take out, its chords, what each track plays there (NEW NOTES, REST, ALONE); the scenes as tiles |
 | MIX | STRIP, INSERTS, EFFECTS, MASTER | the strip's bars, EQ, sends, role, arbiter; three insert slots (type, on, move, copy, presets, settings, the gate's steps); effects A, B, C; SMART MIX, the master, the MXA-88 |
 | MORE | cards | SOUND (operators one at a time, envelopes, algorithms, the voice settings), TABLE (frames, a wave drawn with a finger, harmonics, the cube, the morph path), MOD (LFOs one at a time, routes, the mod envelope), VOICE, SAMPLE, CHORDS, COMPOSE (the genres as a list, BUILD, MORE LIKE, a JOURNEY picked from the list in order; no star map), FILES, KEYS, SETUP, HI-RES, ABOUT |
@@ -1790,6 +1790,12 @@ fits; the master section may keep vertical faders).
 
 The STELLATE 88 has no knobs: values are bar-sliders (and vertical faders in the master section). The toolkit has no
 knob widget (K.knob and K.miniKnob are gone, K.slider is a bar), and a test checks that no page draws one.
+
+**The one exception** (Paul, 2026-12-11): THE RACKS' RACK view (DESIGN, a voice's patch seen as a rack, 49.1) draws
+each module's settings as round knob faces, because it is a picture of the hardware: faceplates, knobs and jacks, as
+the modules were built. Only there; everywhere else, the RACKS' BOARD view included, a value is a bar-slider. The
+test names the exception: the RACK view's knobs (regions `rk.k.*`, drawn by `ui/os/hires/pages/v-design.js`) are on
+DESIGN with the RACK view up and on no other page or view.
 
 ### 14.3 PERFORM is a view of ARRANGE
 
@@ -2127,7 +2133,7 @@ Commands: `roll.sub`, `sub.add {s, len, lo, hi}`, `sub.pick {k}`, `sub.show {k, 
 `E.subFits`, `E.variantAt` (the engine's, for the lit cell), `E.variantNotes`. A pattern's length cut short cuts its
 SUBs (one that starts past the end goes); INIT PATTERN removes them; a groove loads with its own (or none).
 
-![NOTES on ACID JAM's 303: the ANSWER's second bar a SUB of four variants](subseq/notes-303.png)
+![NOTES on ACID JAM's ACID: the ANSWER's second bar a SUB of four variants](subseq/notes-303.png)
 
 **Elsewhere.** ARRANGE (and PERFORM, its other view) marks a cell whose pattern has SUBs with the three cards at its
 right. The engine's status carries `playPass` per track (bridge: `M.trackState[t].pass`), which lights the variant
@@ -2150,7 +2156,7 @@ pitched pattern's SUBs with its register and gives their variants' notes the sam
 
 **The demo.** ACID JAM (tools/acid_subs.js, applied by tools/make_songs.js after the engine's migration): the drums'
 FULL has a SUB over the closed and open hats of its second half bar (A as written twice, a run of sixteenths, the open
-hat on the offbeats, a gap); the 303's ANSWER has one over its second bar, C2 to G3 (A as written, a climb, the bottom,
+hat on the offbeats, a gap); the ACID track's ANSWER has one over its second bar, C2 to G3 (A as written, a climb, the bottom,
 a scream), so each 8-bar section hears all four. Neither pattern plays in the song's first 8 bars, which the golden
 render hears, so `tests/golden` is unchanged.
 
@@ -2170,7 +2176,7 @@ sheet, a variant shown, MORE, the variant playing marked, the roll's frames, the
   its edges). Drag an edge or a corner to resize it, snapping to steps and rows; drag inside it to move it; a click
   inside still picks it. With DRAW or SELECT, the box's letter tag is the grip: drag it to move the SUB, click it to show
   its chain. So moving never fights drawing: inside a box, DRAW draws notes as before, and only the tag (and, with the
-  SUB tool, the whole box) moves it. The 303 steps have no rows: there, only the ends and a drag inside. Nothing changes
+  SUB tool, the whole box) moves it. The STEPS have no rows: there, only the ends and a drag inside. Nothing changes
   until the drag ends (one undo step); meanwhile the box it will be is drawn dashed, with **DROPS 2 NOTES** in red when
   the resize would drop notes of other variants.
 - **The notes.** The pattern's notes never move and never go: the box only decides which of them are the shown
@@ -2304,8 +2310,8 @@ fresh) 92.5% of tracks are within 2 LU after, 92.6% before (the same corpus thro
 any refit; the presets' offsets were refitted (`build/s88smartcal DIR --write`, SmartMixPresets.h only: the model's fit
 (SmartMixFit.h) refitted too unsettled the space step, a second SMART MIX run moving the returns) for 91.7%, and the
 chant section of the GREGORIAN > TECHNO journey that SMART MIX had moved 2.3 dB comes to 1.6. The demo songs were re-levelled (`build/s88level songs --write`, `tools/make_songs.js`, until
-it settled: two passes), not for the converter but for ROOM: without its ducking ACID JAM's 808 SUB came up 2.8 LU
-against its role, EUCLID's BASS 3/8 2.4, JAZZ HEAD's UPRIGHT 1.6, BOSSA's GUITAR and ACID HOUSE's 303 0.5 to 0.7.
+it settled: two passes), not for the converter but for ROOM: without its ducking ACID JAM's BOOM SUB came up 2.8 LU
+against its role, EUCLID's BASS 3/8 2.4, JAZZ HEAD's UPRIGHT 1.6, BOSSA's GUITAR and ACID HOUSE's ACID 0.5 to 0.7.
 
 ### 20.3 ROOM cut
 
@@ -3134,7 +3140,7 @@ scene.padMute = [mask, ...]   // per track (bit n: pad n dropped there); optiona
 
 **Automatable.** Eight destinations, `PAD 1 MUTE` .. `PAD 8 MUTE` (group PADS, track scope, 0..1, a lane's 64 and up
 mutes): the names are numbered because destinations are one namespace for every track (Dests.cpp) and pads' names
-change with the kit; the screen labels each by its pad (`PAD 1 MUTE · 909 KICK`). Only a drum track's lane offers them,
+change with the kit; the screen labels each by its pad (`PAD 1 MUTE · CLUB KICK`). Only a drum track's lane offers them,
 and no route does (a pad is on or off at a step: M.LANE_ONLY). A lane holds its value through its -1 steps as every lane
 does, and the pad plays again when the pattern has no such lane.
 
@@ -3143,7 +3149,7 @@ compute as ever; what they make is dropped at the end, so a muted pad is simply 
 pads are dropped as each step is scheduled; the live mask in `noteOn`, which also covers live notes.
 
 **The choke: a muted pad never triggers, so it chokes nothing.** A closed hat muted does not cut the open hat it would
-have cut: the open hat rings as if the closed hat were not written (as on a 909, where a muted instrument's trigger is
+have cut: the open hat rings as if the closed hat were not written (as on the drum machines of the 1980s, where a muted instrument's trigger is
 gone). The pads that play still choke each other as ever.
 
 **SMART MIX** (SmartMix.cpp) leaves the muted pads out of its estimate (live, the scene's, a lane's), and they do not
@@ -3480,7 +3486,7 @@ instrument and is not cast.
   amp with it. 22 genres changed amp: THRASH, DOOM, SLUDGE, NWOBHM, PROG, GOTHIC and SYMPH METAL, SCREAMO, GREBO, SKA
   PUNK, VERSAILLES, POST-GRUNGE now DRIVE; GOTHIC ROCK, POST-ROCK, SPACE ROCK CLEAN; SHOEGAZE WASH.
 - **Kits**: RHYTHM BOX (Vienna, new pop, synth duos, cold wave, the Berlin school), ELECTRONIC (IDM, industrial, synth prog,
-  hyperpop), 808 SAMPLES (Miami bass, electro, crunk, G-funk, synth soul), ACOUSTIC (folk rock, country, roots, the
+  hyperpop), BOOM SAMPLES (Miami bass, electro, crunk, G-funk, synth soul), ACOUSTIC (folk rock, country, roots, the
   African guitar bands) and WORLD PERC (Arabic, Persian, ancient, early music, Irish: the darbuka, the frame drum, finger
   cymbals) are cast now. Rock's kits (METAL, PUNK, ROCK, PROG, GRUNGE, GOTH ... on POWER, STANDARD, ROOM, ACOUSTIC) have
   a **crash** on the clap pad, where the genre's own drums have no clap, struck on each section's downbeat (`castKit`,
@@ -3514,7 +3520,7 @@ the score after is a regression check, not proof of taste. Given another tree's 
 | PROG FOLK 4: a FAT BASS; PROG METAL 4: a SQUARE BASS | PICK BASS |
 | GRAND OPERA, BEL CANTO, VERISMO, OPERETTA, OPERA SERIA, MUSIKDRAMA, ORATORIO, LIED, BARCAROLLE 3: untrained | OPERA SOPRANO, OPERA TENOR, ART SONG |
 | BERLINSCHOOL, DUNGEONSYNTH 3: an upright under synthesizers | LADDER BASS |
-| CRUNK, STHN HIP-HOP, BLOCKPARTY 3: an upright, a rapper singing | 808 SUB, RAP |
+| CRUNK, STHN HIP-HOP, BLOCKPARTY 3: an upright, a rapper singing | BOOM SUB, RAP |
 
 ### 27.4 Heard
 
@@ -3541,7 +3547,7 @@ text); no man's voice cast in a soprano's range; metal's bass electric, its guit
 on the downbeats; TECHNO, HOUSE, ACID HOUSE and TRANCE on machines; jazz on an upright; TARAB, MUWASHSHAH and ANDALUSI on
 WORLD PERC; the style tags (HEAVY METAL is METAL, QAWWALI INDIAN, IRISH TRAD CELTIC; every genre has one); the roles; a
 journey to DEATH METAL growls; every genre's B.styleOf the overlay's production style, the evaluation's guess without the overlay; DEATH METAL's doubled guitar its own sound, chain and role. Its range check reads a singer's register from the cast; CONSCIOUS joins the kit
-check's kept list (hip hop is the 808). `tools/test_morelike.js`: a folk song moved to DEATH METAL growls, to GRAND
+check's kept list (hip hop is the BOOM kit). `tools/test_morelike.js`: a folk song moved to DEATH METAL growls, to GRAND
 OPERA sings trained, to TECHNO takes its deadpan voice. `tools/check_content.js`: every genre a tag, every tag a vocal
 style, every voice named exists, the crash samples exist.
 
@@ -3567,7 +3573,7 @@ singer's F0 414 Hz to 65, its roughness 0.01 to 0.40), JUBILEE QT. Over all genr
 from 19 genres to 11, no distortion where needed from 31 to 23, too dark from 195 to 179. Further: LAUTARI 2, BEIRUT
 TARAB and BULGARIAN (the darbuka and the frame drum are darker than congas and shakers, and the singer replaces
 Stellate's gamelan lead), CONSCIOUS, JAZZ RAP, CHOPPED, WHISPER RAP, WITCH HOUSE and FOOTWORK (a spoken rapper in a
-man's chest register and the 808 or a sub under it are darker than the sung line and the slap bass were), VAPORWAVE.
+man's chest register and the BOOM SUB or a sub under it are darker than the sung line and the slap bass were), VAPORWAVE.
 Wrong dynamics rises from 96 genres to 116 and too wet from 7 to 18: the production tables meet styles they had not
 seen for those genres (the overlay's), a calibration for s88-genreeval's tables, not the casting.
 
@@ -4236,7 +4242,7 @@ four ways. All of it is in the toolkit (ui/os/toolkit/kit.js); the views only sw
   (`K.muteSolo`, `K.MS_ROW` wide in a row of tracks), `K.H` for a menu's row.
 - **Tabs and segments**: `K.seg` takes commands (`items: [{cmd, args}]`, each segment the command's button: its
   label, its on, its ghost); `K.tabs` draws the page tabs (`style: 'page'`) and a page's views (ARRANGE, NOTES'
-  303, TABLE, FILES); PERFORM's ONCE / LOOP / PING-PONG and LATCH / HOLD are segments.
+  STEPS, TABLE, FILES); PERFORM's ONCE / LOOP / PING-PONG and LATCH / HOLD are segments.
 - **Gone**: `K.vslider` (nothing used it: the STELLATE 88 has no knobs and no faders).
 
 ## 34. COMPOSE: a new song from a genre, a genre mixed in; JOURNEY removed (2026-12-06, branch s88-compose2)
@@ -4391,7 +4397,7 @@ filter mode) are as they were, so no slot cost changes (section 22):
   LFO, before DEPTH existed: section 31.6. Written as DEPTH, 69 patches render differently from that form, because the
   held LFO no longer throws its dice and every random draw after it moves on; at rest and at full wheel they are the same.)
 - **Keytracking** where an instrument darkens or brightens across its range (pianos and mallets 40 to 50, tuba 50,
-  basses 20 to 35); **accent** on the mono basses (55 to 85, the 303s highest); **stereo** by key on pianos, harp,
+  basses 20 to 35); **accent** on the mono basses (55 to 85, the ACID basses highest); **stereo** by key on pianos, harp,
   mallets and string sections (panMode 3), alternating on plucks and arps (1), at random on bell tree, birds, crystal
   and gamelan (2); **releases** as long as the instrument rings (a marimba, a dulcimer, a kalimba, steel pans and a
   music box have no dampers).
@@ -4719,7 +4725,7 @@ The roadmap's 2b.5. A **ROM card** plugs into the ISD-88 beside its 16 MB ROM an
 analysed from recordings: X the register (eight notes, low to high), Y the velocity (soft to hard), Z time (the
 strike's spectrum through the decay's), each frame one cycle. The machine already reads cubes (a TABLE operator,
 trilinear between the eight frames around its point; KEY and VELOCITY route to TABLE X and Y, the operator's MORPH envelope walks Z), so a
-card is its cubes and the presets that wire them. The first two: **PIANO** (GRAND, BRIGHT, CP-70, TINE, REED EP,
+card is its cubes and the presets that wire them. The first two: **PIANO** (GRAND, BRIGHT, ELEC GRAND, TINE, REED EP,
 HARPSI and CLAV) and **GUITARS** (NYLON, STEEL, CLEAN, MUTED and DRIVE, and the FINGER, PICK, FRETLESS and SLAP
 basses), each a cube of 8 x 4 x 8 frames. Then the held cards: **WINDS** (TENOR, ALTO and BARI SAX, FLUTE, CLARINET,
 OBOE), **BRASS** (TRUMPET, TROMBONE, HORN, TUBA, MUTED TPT, BRASS SEC), **STRINGS** (VIOLIN, CELLO, STRING SEC, and
@@ -4732,15 +4738,15 @@ presets put BREATH on the MOD WHEEL (TABLE Z from a soft breath up), the velocit
 vibrato, and the instrument's own sample for 70 ms over the start (the tongue, the bow's bite); TROMBONE glides.
 
 **The GRAND CUBE's own hammer.** CUBE GRAND's attack layer is **GRAND STRIKE**, cut from the same grand's recordings
-as its cube (`make_cube.py --kawai DIR STRIKES`): the first 110 ms of each of the cube's eight notes at its four
+as its cube (`make_cube.py --vcsl-grand DIR STRIKES`): the first 110 ms of each of the cube's eight notes at its four
 recorded dynamics, faded out, one gain for the group so the layers keep their dynamics, each tuned to its note's
 measured pitch. Four velocity layers, so the operator's own velocity scaling is light (40). It is appended to the
 sample library's end (the library's entries share data, so the file is kept as it is).
 
 **A card's samples.** A sample library entry may carry `card` too (`Sample::card`): its data is the card's memory, not
-the ROM's (`Bank::romSampleBytes` leaves it out). The first is **KAWAI GRAND** on the PIANO card: the recorded grand's eight
+the ROM's (`Bank::romSampleBytes` leaves it out). The first is **WARM GRAND** on the PIANO card: the recorded grand's eight
 notes at its four recorded dynamics as **velocity layers** (2 s each, a short loop in the tail, one gain for the group
-so the layers keep their dynamics; 4 MB), and its preset WARM GRAND (the operator's velocity scaling light, 30: the
+so the layers keep their dynamics; 4 MB), and its preset of the same name (the operator's velocity scaling light, 30: the
 layers carry the dynamics). The ROM's own library is full (16.48 of 16.78 MB), so layered instruments ride on cards.
 
 **Longer frames.** A card's frame is **1024 points** (`pts`; 2048 allowed), 511 harmonics: a low piano note's
@@ -4771,7 +4777,7 @@ filter. Y is that filter where FluidR3 has one, and a hammer's tilt (a softer st
 harmonic h by h^(-1.1 x softness)) where it has none. The **GRAND CUBE** is real dynamics instead: VCSL's grand
 (CC0, Paul's go-ahead 2026-12-07: 32 files, 93 MB, fetched to build, not shipped), eight notes (C1, C3, C4, A#4,
 A#5, C7, A7, C8: the nearest it has at all four dynamics to the cube's eight) each struck four ways, soft to hard,
-each frame at its recording's own measured pitch (a piano's is stretched) from the strike (`make_cube.py --kawai`).
+each frame at its recording's own measured pitch (a piano's is stretched) from the strike (`make_cube.py --vcsl-grand`).
 It is darker than FluidR3's grand (the spectrum's centre at middle C 1.5 harmonics hard, 1.1 soft, against the
 modelled 4.4 and 2.1), and the difference between soft and hard is the instrument's own.
 
@@ -7208,6 +7214,9 @@ roadmap 1.6).
   tests/s88micro.cpp: KNOTE allowed in version 2, refused in version 1, past imm 1 or into an input; version 3 not
   known; 1 and 1 until told. tests/ui/racks.js: EAST and WEST made of the blocks, version 2, and EAST's envelope
   releasing with the key though the operator's is held open.
+- **The RACK view's knobs** are the exception to 14.2's no knobs: a picture of the hardware, so a module's settings
+  are round knob faces (a drag up or down turns one, the wheel too, a double-click its start), on the RACK view only.
+  The BOARD view, the node's settings beside it and every other page keep bar-sliders.
 
 **49.2 ENV's RELEASE, a knob of its own** (2026-12-11, roadmap 1.6's "a knob that drives two settings").
 A rack's knob is one node's setting (`knobs` on the node, `A.rackOf`); one value into several settings is already
@@ -8051,15 +8060,15 @@ drawn scales its envelope, the noise bar, ANALYSE again the same, LO-RES's ANALY
 
 ## 58. THE GM CARD: the 128 General MIDI programs and a drum kit (2026-12-11, roadmap 1b)
 
-A card of samples from 1991, the year General MIDI reached the workstations: FluidR3 GM's 128 melodic programs and
-its Standard kit (ui/CREDITS.txt). It is not in the ROM and not in the period machine's RAM: like a ROM card (41) it
+A card of samples from 1991, the year General MIDI reached the workstations: the 128 melodic programs and the standard
+kit of a free General MIDI set from the 1990s (ui/CREDITS.txt). It is not in the ROM and not in the period machine's RAM: like a ROM card (41) it
 holds its own memory, and it is only fetched when it is put in, so the page and the offline copy (the PWA) do not
 carry it.
 
 - **The pack**: `ui/cards/gm.json` (what is on it: the programs, each a group `GM 001 ACOUSTIC GRAND PIANO` with its
   family, mode and envelope; the kit, `GM DRUMS`, one zone a key from 27 to 87; every zone's root, loop and tuning)
   and `ui/cards/gm.bin` (8.9 MB: 8-bit mu-law at 32 kHz, a byte a frame; 451 zones). `tools/make_gm_card.py SF2`
-  writes both from FluidR3_GM.sf2, the same bytes every time (its SHA-256 is in gm.json and checked by
+  writes both from that set's SoundFont (the file ui/CREDITS.txt names), the same bytes every time (its SHA-256 is in gm.json and checked by
   `tests/gm_card.test.mjs`). Pianos, mallets and plucked programs decay to silence (their own tails); the others are
   looped and hold. Each program and the kit are peak-normalised on their own.
 - **In and out**: `song.machine.gm` asks for it (`machine.gm`, the GM slot on MEMORY, both screens). The screen puts

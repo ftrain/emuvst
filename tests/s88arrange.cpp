@@ -644,7 +644,7 @@ int main() {
 
     // ---------------------------------------------------------------- notes only: the same notes as with the sound
     // (Engine::notesOnly, which the slow checks above play under: no voice rendered, nothing mixed. Every note
-    // triggered, as the sound has it: singers, a mono 303 line with slides, the chord track, the band and its layers)
+    // triggered, as the sound has it: singers, a mono acid line with slides, the chord track, the band and its layers)
     {
         int same = 0, n = 0;
         for (const char* f : { "choir.json", "acid-jam.json", "band-jazz.json", "karaoke-mall.json" }) {

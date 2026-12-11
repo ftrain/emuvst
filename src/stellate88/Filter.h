@@ -7,7 +7,7 @@
 //                              delay; the solved input saturates (tanh), so the resonance sings without blowing up
 //   ACID 24                    the same ladder made nonlinear in every stage (each stage an OTA, its gain the
 //                              saturator's slope at the last sample, the cheap way of solving a nonlinear ZDF):
-//                              the resonance squelches and compresses with level as a 303's does, and it is
+//                              the resonance squelches and compresses with level as an acid bass's does, and it is
 //                              stable at any setting because every stage's gain is at most the linear one
 //
 // The mapping is rev A's, unchanged: the caller turns cut (0..127) into Hz as 20 * 2^(c / 127 * 9.8), and res

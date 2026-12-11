@@ -666,11 +666,17 @@ function build(M) {
   // operator's kind and an effect's or insert's program (`type`, wherever it is), a SAMPLE's sample, a TABLE's set
   // real-names: off (the old names, read once more)
   S.RENAMED = { shade: { GOURAUD: 'SMOOTH' }, type: /** @type {Record<string, string>} */ ({ LA: 'SPLICE', DIMENSION: 'SPACE' }),
-    sample: /** @type {Record<string, string>} */ ({}), table: /** @type {Record<string, string>} */ ({}), patch: /** @type {Record<string, string>} */ ({ 'MOOG BASS': 'LADDER BASS', 'PROPHET POLY': 'POLY SYNTH',
+    sample: /** @type {Record<string, string>} */ ({ CLAVINET: 'CLAV', 'KAWAI GRAND': 'WARM GRAND' }), table: /** @type {Record<string, string>} */ ({ 'CP-70 CUBE': 'ELEC GRAND CUBE' }), patch: /** @type {Record<string, string>} */ ({ 'MOOG BASS': 'LADDER BASS', 'PROPHET POLY': 'POLY SYNTH',
     'JUNO PAD': 'CHORUS PAD', CLAVINET: 'CLAV', 'CUBE CP-70': 'CUBE ELEC GRAND', 'KAWAI GRAND': 'WARM GRAND', 'HUBBARD LEAD': 'S84 VIBRATO LEAD',
     'LORENZ DRONE': 'BUTTERFLY DRONE', 'HENON STORM': 'BOOMERANG STORM', 'CZ RESO': 'PD RESO' }) };
   for (const p of ['KICK', 'SNARE', 'CLAP', 'HAT', 'OPEN', 'TOM', 'RIM', 'COWBELL']) S.RENAMED.patch['LINN ' + p] = '12-BIT ' + p; // (the kits' pads)
   for (const p of ['KICK', 'SNARE', 'CLAP', 'HAT', 'CYMBAL', 'BONGO', 'RIM', 'GUIRO']) S.RENAMED.patch['CR ' + p] = 'BOX ' + p;
+  // the drum machines' and the bass machine's model numbers (2026-12-11): the sounds, the kits' pads, the samples
+  Object.assign(S.RENAMED.patch, { '303 ACID': 'ACID BOX', '303 SQUELCH': 'ACID SQUELCH', '303 RUBBER': 'ACID RUBBER', '303 DEEP': 'ACID DEEP',
+    '303 SCREAM': 'ACID SCREAM', 'ACID 303': 'ACID BASS', '808 SUB': 'BOOM SUB' });
+  for (const p of ['KICK', 'SNARE', 'CLAP', 'HAT', 'OPEN', 'OPEN HAT', 'TOM', 'RIM', 'COWBELL', 'RIDE']) S.RENAMED.patch['808 ' + p] = 'BOOM ' + p;
+  for (const p of ['KICK', 'SNARE', 'CLAP', 'HAT', 'OPEN', 'TOM', 'RIM', 'RIDE']) S.RENAMED.patch['909 ' + p] = 'CLUB ' + p;
+  for (const p of ['KICK', 'SNARE', 'RIM', 'CLAP', 'HAT', 'OPEN HAT', 'TOM MID', 'CRASH', 'RIDE', 'COWBELL', 'TAMB']) S.RENAMED.sample['808 ' + p] = 'BOOM ' + p;
   // real-names: on
   S.renamed = (/** @type {any} */ s) => {
     const R = S.RENAMED, nm = (/** @type {any} */ p) => { if (isObj(p) && typeof p.name === 'string' && R.patch[p.name]) p.name = R.patch[p.name]; };

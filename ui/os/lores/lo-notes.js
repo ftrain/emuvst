@@ -2,7 +2,7 @@
 // rest. NOTES: a drum track as a 1980 drum machine has it (choose a pad, its sixteen steps as big keys, a TOOL for
 // accents and loudness), a pitched track as a piano roll a finger can use (the scale's rows; drag the keys up and down
 // to move through the octaves, a flick carries on and settles on a whole row; tap to draw or take away, drag to draw
-// longer or move; SELECT, then the EDIT view's tools). STEPS: a mono track's 303 steps. EDIT: what to do with the
+// longer or move; SELECT, then the EDIT view's tools). STEPS: a mono track's steps. EDIT: what to do with the
 // notes selected. LANES: velocity and the lanes, drawn with a finger. MANGLES: the pattern's chain. PATTERN and TRACK:
 // their settings.
 (function () {
@@ -230,7 +230,7 @@ function roll(r, wordT = false) { // (wordT: the WORDS view, spec 21.x: the note
     } });
 }
 
-// ======================================================================= STEPS: a mono track's 303 steps, eight at a time
+// ======================================================================= STEPS: a mono track's steps, eight at a time
 /** @param {Rect} r */
 function steps(r) {
   const t = U.track, pat = V.pattern(), x = r.x + 2, w = r.w - 4, col = G.TRACK[t % 8], tool = clamp(/** @type {number} */ (U.lo.dtool) | 0, 0, FLAGS.length - 1);

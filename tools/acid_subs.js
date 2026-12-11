@@ -1,4 +1,4 @@
-// ACID JAM's SUBs (docs/STELLATE88.md section 19): the second bar of the 303's ANSWER and the hats of the drums' FULL
+// ACID JAM's SUBs (docs/STELLATE88.md section 19): the second bar of the ACID track's ANSWER and the hats of the drums' FULL
 // (its second half bar) change as the pattern loops. Neither plays in the song's first 8 bars, so its golden render
 // (tests/golden/songs.txt) stays as it was. tools/make_songs.js applies this to the song it writes; run alone, it puts them into
 // ui/songs/acid-jam.json as it is (nothing else in the file changes):
@@ -10,10 +10,10 @@ const N = (s, n, l, v, o = {}) => Object.assign({ s, n, l, v, p: 100, c: 0, r: 1
 const acc = { a: 1 }, gl = { g: 1 }, both = { a: 1, g: 1 };
 
 function acidSubs(song) {
-  const drums = song.tracks.find(t => t.name === 'DRUMS'), bass = song.tracks.find(t => t.name === '303');
+  const drums = song.tracks.find(t => t.name === 'DRUMS'), bass = song.tracks.find(t => t.name === 'ACID');
   const full = drums && drums.patterns.find(p => p.name === 'FULL'), answer = bass && bass.patterns.find(p => p.name === 'ANSWER');
-  if (!full || !answer) throw new Error('ACID JAM has no FULL drums or ANSWER 303');
-  // the hats (909 HAT and 909 OPEN, the fourth and fifth pads: rows 3 and 4) of the second half bar: A as written, twice; then a
+  if (!full || !answer) throw new Error('ACID JAM has no FULL drums or ANSWER ACID');
+  // the hats (CLUB HAT and CLUB OPEN, the fourth and fifth pads: rows 3 and 4) of the second half bar: A as written, twice; then a
   // run of sixteenths, the open hat on the offbeats, and a gap before the next bar
   full.subs = [{ s: 8, len: 8, lo: 3, hi: 4, sel: 0, vars: [
     { rep: 2, notes: [] },
@@ -21,7 +21,7 @@ function acidSubs(song) {
     { rep: 1, notes: [N(0, 0, 1, 78), N(2, 1, 1, 110), N(4, 0, 1, 78), N(6, 1, 1, 110, acc)] },
     { rep: 1, notes: [N(0, 0, 1, 90), N(1, 0, 1, 122, acc), N(7, 1, 1, 104)] },
   ] }];
-  // the 303's ANSWER, its second bar (steps 17..32, C2 to G3): A as written, then a climb, the bottom, and a scream;
+  // the ACID track's ANSWER, its second bar (steps 17..32, C2 to G3): A as written, then a climb, the bottom, and a scream;
   // an 8-bar section hears all four
   answer.subs = [{ s: 16, len: 16, lo: 36, hi: 55, sel: 0, vars: [
     { rep: 1, notes: [] },
@@ -39,5 +39,5 @@ if (require.main === module) {
   const f = path.join(__dirname, '..', 'ui', 'songs', 'acid-jam.json');
   const song = JSON.parse(fs.readFileSync(f, 'utf8'));
   fs.writeFileSync(f, JSON.stringify(acidSubs(song)));
-  console.log('acid-jam.json: SUBs on FULL (the hats) and ANSWER (the 303)');
+  console.log('acid-jam.json: SUBs on FULL (the hats) and ANSWER (the ACID track)');
 }

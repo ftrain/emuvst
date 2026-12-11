@@ -22,7 +22,7 @@ export const icons = {
       'yyy.......']).outline() },
   'mg:PROGRESSION': { is: 'a row of chord cards: a progression',
     12: P => P.rect(2, 2, 2, 8, 'w').rect(5, 2, 2, 8, 'w').rect(8, 2, 2, 8, 'w').outline().rect(2, 2, 2, 2, 'O').rect(5, 2, 2, 2, 'U').rect(8, 2, 2, 2, 'L') },
-  'mg:ACID': { is: 'the acid smiley: a 303 line', 12: P => P.disc(6, 6, 5.5, 'y').outline().rect(4, 3, 1, 3, '#').rect(7, 3, 1, 3, '#').pxs([[2, 7], [3, 8], [4, 9], [5, 9], [6, 9], [7, 9], [8, 8], [9, 7]], '#') },
+  'mg:ACID': { is: 'the acid smiley: an acid line', 12: P => P.disc(6, 6, 5.5, 'y').outline().rect(4, 3, 1, 3, '#').rect(7, 3, 1, 3, '#').pxs([[2, 7], [3, 8], [4, 9], [5, 9], [6, 9], [7, 9], [8, 8], [9, 7]], '#') },
   'mg:THEME': { is: 'a songbird: a theme to sing over the chords',
     12: P => P.bits(1, 1, [
       '.....yyy..',
@@ -42,7 +42,7 @@ export const icons = {
   'mg:STRUM': { is: 'a plectrum: the chord strummed', 12: P => P.poly([[1, 2], [11, 2], [10, 6], [6, 11], [2, 6]], 'r').outline().px(3, 3, 'W') },
   'mg:OCTAVE': { is: 'a ladder: up and down the octaves',
     12: P => P.rect(2, 1, 2, 10, 'n').rect(8, 1, 2, 10, 'n').rect(4, 2, 4, 2, 'n').rect(4, 5, 4, 2, 'n').rect(4, 8, 4, 2, 'n').outline() },
-  'mg:SLIDE': { is: 'the playground slide: slides and accents, 303 style', 12: 'slide', 24: 'slide@24' },
+  'mg:SLIDE': { is: 'the playground slide: slides and accents, acid style', 12: 'slide', 24: 'slide@24' },
   'mg:VELOCITY': { is: 'a hammer: how hard each note is struck',
     12: P => P.rect(2, 1, 8, 3, 'd').rect(5, 4, 2, 7, 'n').outline() },
   'mg:HUMANIZE': { is: 'a person: loosened, like a human plays',

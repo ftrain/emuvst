@@ -281,7 +281,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
     v.stack[0] = note;
     // (the key's pitch, as a fractional note: the track's tuning, the song's, or the DAW's, 2b.4)
     v.pitchTarget = keyPitch(t, note);
-    v.glideMs = glideTime(P, flags); // a slide without a glide time slides as a 303 does
+    v.glideMs = glideTime(P, flags); // a slide without a glide time slides as an acid line does
     v.pitch = glideFrom >= 0 && v.glideMs > 0 ? glideFrom : v.pitchTarget; // (glideFrom: a sounding pitch, tuned already)
     v.drv = DrvState(); // ---- the music driver (section 24): its tables from the top, tick 0 on this sample
     if (P.drv.on) {
@@ -629,7 +629,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     const double esr = sr * envK; // the voice card's envelope times: every time is scaled by envK
     const double dt = n / sr;
     v.lfoT += dt;
-    // the mod envelope; an accent makes its decay shorter (the 303's accent)
+    // the mod envelope; an accent makes its decay shorter (the acid line's accent)
     const float menvD = P.menv.d * (v.accent ? 1 - 0.6f * clampf(v.accAmt, 0, 1) : 1.f);
     if (v.mst == 1) { v.menv += float(n / std::max(1.0, P.menv.a * esr / 1000)); if (v.menv >= 1) { v.menv = 1; v.mst = 2; } }
     else if (v.mst == 2) v.menv += (P.menv.s / 100 - v.menv) * float(1 - v.mMenv.exp(-4.6 * n / std::max(1.0, menvD * esr / 1000)));
@@ -739,7 +739,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     if (lanes[LD_BEND] >= 0) bend += lanes[LD_BEND];
     if (lanes[LD_VOWEL] >= 0) vowel += (lanes[LD_VOWEL] - 64) / 64;
     const float age = clampf((lanes[LD_AGE] >= 0 ? lanes[LD_AGE] : P.age - lagAge) + mAge + ageMod, 0, 127) / 127;
-    // glide: an exponential approach in pitch with a fixed time, whatever the interval (the 303's slide)
+    // glide: an exponential approach in pitch with a fixed time, whatever the interval (the acid line's slide)
     if (v.pitch != v.pitchTarget && !(dOn && P.drv.porta > 0)) { // (a driver's portamento moves it a tick at a time)
         if (v.glideMs > 0) {
             const double g = 1 - s88m::exp(-n / (v.glideMs / 1000.0 / 3 * sr));

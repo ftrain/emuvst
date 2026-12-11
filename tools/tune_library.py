@@ -16,7 +16,7 @@ UNPITCHED = {'TUBULAR BELLS', 'CHURCH BELL', 'CHIMES', 'TIMPANI', 'ORCH HIT', 'G
              'STEEL DRUMS', 'REVERSE CYMBAL', 'BOWED METAL', 'DIDGE BARK', 'FLEXATONE', 'SIREN', 'TOY WHISTLE', 'BRAKE DRUM'}
 # struck and plucked strings whose partials are stretched (by whole words: SWEEP PAD and TELEPHONE are not an EP, and
 # an FM piano's partials are exact)
-STRETCHED = ('PIANO', 'HONKY', 'HARPSICHORD', 'CLAVINET')
+STRETCHED = ('PIANO', 'HONKY', 'HARPSICHORD', 'CLAV')
 stretched_group = lambda g: any(w in STRETCHED for w in g.split()) and not g.startswith('FM ')
 # struck bars and tines: their overtones are not harmonics, so their period is no pitch (it read a xylophone's attack
 # 9.5 cents flat and BALAFON's zones +20 to +55, which sound -4 to +18); the ear takes the bar's fundamental, the

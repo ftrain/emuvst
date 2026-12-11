@@ -1,4 +1,4 @@
-// The ISD-88's sound, measured: every operator type, every drum model, glide, a 303 line with slides
+// The ISD-88's sound, measured: every operator type, every drum model, glide, an acid line with slides
 // and accents, a morphing wavetable and the formant choir, rendered to WAV files (s88_*.wav in the
 // working directory) and checked by the numbers: no NaN or denormals, sane levels, pitch by
 // autocorrelation, formants by LPC, drums that decay, and the CPU it all costs.
@@ -303,7 +303,7 @@ int main(int argc, char** argv) {
 
     // ---------------------------------------------------------------- drums
     {
-        const char* names[] = { "808_kick", "909_kick", "808_snare", "909_snare", "tom", "conga", "rim", "clap", "closed_hat", "open_hat", "cymbal", "cowbell" };
+        const char* names[] = { "boom_kick", "club_kick", "boom_snare", "club_snare", "tom", "conga", "rim", "clap", "closed_hat", "open_hat", "cymbal", "cowbell" };
         std::vector<float> all;
         for (int m = 0; m < DR_COUNT; ++m) {
             rig.song(patch(op("\"type\":\"DRUM\",\"wave\":" + std::to_string(m) + ",\"keytrack\":1,\"env\":{\"a\":0,\"d\":400,\"s\":0,\"r\":100}")));
@@ -358,7 +358,7 @@ int main(int argc, char** argv) {
         check(std::fabs(t12 - t7) < 0.04, "glide takes the same time for any interval");
     }
 
-    // ---------------------------------------------------------------- a 303 line: slides and accents through the sequencer
+    // ---------------------------------------------------------------- an acid line: slides and accents through the sequencer
     {
         const std::string acid = "{\"name\":\"ACID\",\"algo\":11,\"filter\":2,\"cut\":40,\"res\":105,\"fenv\":55,\"keytrack\":20,\"drive\":20,\"accent\":80,"
                                  "\"glideMode\":2,\"glide\":0,\"menv\":{\"a\":0,\"d\":250,\"s\":0,\"r\":80},\"ops\":[{\"type\":\"OSC\",\"wave\":2,\"env\":{\"a\":0,\"d\":600,\"s\":70,\"r\":30}}]}";
@@ -373,12 +373,12 @@ int main(int argc, char** argv) {
         double cpu = 0;
         const auto x = rig.render(8.0, {}, &cpu);
         rig.studio.engine().stop();
-        writeWav("s88_303.wav", x);
-        basic("303 line", x, 0.05, 1.0);
+        writeWav("s88_acid.wav", x);
+        basic("acid line", x, 0.05, 1.0);
         // the accented step 8 (G2) against the plain step 5 (D#2): louder
         const double sps = SR * 60 / 120 / 4;
         const double acc = rms(x, size_t((16 + 8) * sps), size_t((16 + 8.8) * sps)), plain = rms(x, size_t((16 + 5) * sps), size_t((16 + 5.8) * sps));
-        std::printf("     303: accented step %.3f rms, plain step %.3f rms; %.2f%% of a core\n", acc, plain, cpu * 100);
+        std::printf("     acid: accented step %.3f rms, plain step %.3f rms; %.2f%% of a core\n", acc, plain, cpu * 100);
         check(acc > plain * 1.2, "an accent is louder");
         // the slide into step 4 (C3) arrives without a new attack: no dip in level at the step
         const double before = rms(x, size_t((16 + 3.6) * sps), size_t((16 + 3.95) * sps)), at = rms(x, size_t((16 + 4.0) * sps), size_t((16 + 4.3) * sps));

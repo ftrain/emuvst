@@ -18,7 +18,7 @@ drums(drums_bleep_techno())
 themes(themes_techno())
 
 drummer("DRUM:TIGHT KIT", "80", 11, 1)
-bass("ANALOG:ACID", "303", 0, 6, 0)
+bass("ANALOG:ACID", "ACID", 0, 6, 0)
 chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "LINE", -6, 0)
 lead("ANALOG:ACID", "SYNTH", "SYNTH", "VARY", "NONE", 9, 0)
 colour(0, "SOFT", 55, 100, 0, 0, 8, "NONE", 0, "FREE", 0)

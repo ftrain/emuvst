@@ -18,7 +18,7 @@ drums({K: four(), S: backbeat(), H: sixteenths(), O: offbeats()})
 themes(themes_disco())
 
 drummer("DRUM:TIGHT KIT", "TIGHT", 10, 1)
-bass("ANALOG:ACID", "303", 0, 3, 0)
+bass("ANALOG:ACID", "ACID", 0, 3, 0)
 chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", -2, 0)
 lead("VOICE:WHISPER", "VOX", "SINGER", "HOLD", "NONE", 0, 0)
 colour(0, "SOFT", 35, 80, 0, 0, 15, "NONE", 0, "FREE", 0)

@@ -121,20 +121,20 @@ int main() {
         check(all && refused && lowSoft == idx[0] && lowHard == idx[1] && highHard == idx[3] && std::fabs(pk0 - 0.3f) < 0.01f && std::fabs(pk1 - 0.9f) < 0.01f && s0.loop == 16000 && s0.loopEnd == 32000 && s0.group == "MY KEYS",
               "an imported instrument: sampleZone makes the user's samples zones and layers, at the levels given, looped; the ROM's own refused");
     }
-    // ---------------------------------------------------------------- a card's sampled instrument: KAWAI GRAND, its
+    // ---------------------------------------------------------------- a card's sampled instrument: WARM GRAND, its
     // four recorded dynamics as velocity layers, on the PIANO card and not in the 16 MB ROM
     {
         const Bank& b = st.bank();
-        const int first = b.findGroup("KAWAI GRAND");
+        const int first = b.findGroup("WARM GRAND");
         size_t cardBytes = 0, n = 0;
         bool allCard = true;
-        for (const auto& s : b.samples) if (s.group == "KAWAI GRAND") { ++n; cardBytes += s.length() * 2; allCard = allCard && s.card == "PIANO"; }
+        for (const auto& s : b.samples) if (s.group == "WARM GRAND") { ++n; cardBytes += s.length() * 2; allCard = allCard && s.card == "PIANO"; }
         int zones = 0, layered = 0;
         if (first >= 0) { const SampleGroup& g = b.groups[size_t(b.samples[size_t(first)].groupIndex)]; zones = int(g.zones.size()); for (const auto& z : g.zones) layered += z.layers.size() == 4; }
         int rr = 0, soft = b.pick(first, 60, 20, 0, rr, 0), hard = b.pick(first, 60, 120, 0, rr, 0);
-        std::printf("     KAWAI GRAND: %zu samples, %d zones (%d with four layers), %zu bytes on the card; middle C soft %d, hard %d\n", n, zones, layered, cardBytes, soft, hard);
+        std::printf("     WARM GRAND: %zu samples, %d zones (%d with four layers), %zu bytes on the card; middle C soft %d, hard %d\n", n, zones, layered, cardBytes, soft, hard);
         check(first >= 0 && n == 32 && allCard && zones == 8 && layered == 8 && soft != hard && b.samples[size_t(soft)].vel == 1 && b.samples[size_t(hard)].vel == 4,
-              "KAWAI GRAND: eight zones by four recorded dynamics, on the PIANO card; the velocity picks the layer");
+              "WARM GRAND: eight zones by four recorded dynamics, on the PIANO card; the velocity picks the layer");
         check(b.romSampleBytes + cardBytes == (lw.size() - 44), "the card's samples are not in the ROM's tally (" + std::to_string(b.romSampleBytes) + " bytes in it)");
     }
     auto play = [&](const std::string& patch, int note, int vel, double from, double secs) {
@@ -218,7 +218,7 @@ int main() {
             if (finite && rms > 1e-3 && pk < 1.0) ++played; else quiet += " " + pr["name"].str("");
         }
         std::printf("     the cards' presets: %d of %d sound (finite, heard, under full scale)%s\n", played, n, quiet.c_str());
-        check(n == 35 && played == n, "the six cards' 35 presets play (34 cubes and KAWAI GRAND)");
+        check(n == 35 && played == n, "the six cards' 35 presets play (34 cubes and WARM GRAND)");
     }
 
     // ---------------------------------------------------------------- the SIMD lanes and the scalar voice: the same samples

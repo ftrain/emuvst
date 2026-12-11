@@ -430,7 +430,7 @@ int main(int argc, char** argv) {
             { "PLUCK", "{\"type\":\"PLUCK\",\"wave\":0,\"pos\":90,\"damp\":20," + e + "}", "" },
             { "SAMPLE", "{\"type\":\"SAMPLE\",\"sample\":\"GRAND PIANO\"," + e + "}", "" },
             { "VOICE", "{\"type\":\"VOICE\",\"choir\":1," + e + "}", "" },
-            { "DRUM_808", "{\"type\":\"DRUM\",\"wave\":0,\"env\":{\"a\":0,\"d\":4000,\"s\":0,\"r\":100}}", "" },
+            { "DRUM_BOOM", "{\"type\":\"DRUM\",\"wave\":0,\"env\":{\"a\":0,\"d\":4000,\"s\":0,\"r\":100}}", "" },
             { "FM4_STACK", "{\"type\":\"FM\",\"ratio\":4," + e + "},{\"type\":\"FM\",\"ratio\":3," + e + "},{\"type\":\"FM\",\"ratio\":5," + e + "},{\"type\":\"FM\",\"fb\":40," + e + "}", "\"algo\":0" },
             { "SAW_UNI4_LP24", "{\"type\":\"OSC\",\"wave\":2,\"unison\":4," + e + "}", "\"filter\":2" },
             { "SAW_DRIVE_LP24", "{\"type\":\"OSC\",\"wave\":2," + e + "}", "\"filter\":2,\"drive\":80,\"res\":80" },

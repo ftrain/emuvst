@@ -18,7 +18,7 @@ drums(drums_girl_group())
 themes(themes_city_pop())
 
 drummer("DRUM:TIGHT KIT", "TIGHT", 11, 1)
-bass("ANALOG:ACID", "303", 0, 3, 0)
+bass("ANALOG:ACID", "ACID", 0, 3, 0)
 chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 25, 0)
 lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "CRUNCH", -16, 1)
 colour(0, "SOFT", 30, 60, 0, 0, 20, "NONE", 0, "FREE", 0)

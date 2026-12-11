@@ -143,7 +143,7 @@ struct Engine::Voice {
     double lfoPh[4] = {}, lfoT = 0;
     float lfoHold[8] = {}, lfoAdd[4] = {}; // (hold: LFO 1, 2 at 0, 1 and their last at 2, 3; LFO 3, 4 at 4, 5 and 6, 7)
     float rnd = 0, panOff = 0;
-    double pitch = 60, pitchTarget = 60; // in semitones (MIDI note numbers); glides in pitch, 303 style
+    double pitch = 60, pitchTarget = 60; // in semitones (MIDI note numbers); glides in pitch, acid style
     float glideMs = 0;
     bool held = false, fresh = false;
     uint64_t graceAt = 0; // a sung MONO note let go: released at this sample unless a next note joins it legato
@@ -256,7 +256,7 @@ struct Engine::TrackRt : LiveRt {
     bool recHeld[128] = {};
     double recAt[128] = {};
     int recS[128] = {}, recPat[128] = {}, recN[128] = {};
-    // the voices' memory across notes: the last pitch (poly glide) and accents in a row (the 303's sweep)
+    // the voices' memory across notes: the last pitch (poly glide) and accents in a row (the acid line's sweep)
     double lastPitch = -1;
     uint64_t lastStartAt = 0; // the sample the last note started on (poly glide: a chord's notes don't slide into each other)
     int lastVoice = -1;       // the voice that plays lastPitch

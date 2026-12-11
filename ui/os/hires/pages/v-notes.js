@@ -1,4 +1,4 @@
-// STELLATE 88 page: NOTES (it was PATTERN). The piano roll, the drum grid with accents, and the 303 step view, with
+// STELLATE 88 page: NOTES (it was PATTERN). The piano roll, the drum grid with accents, and the STEPS view, with
 // two tools (as ARRANGE has):
 //   DRAW (D): drag empty space to draw a note, click a note to remove it, drag a note to move it, its end to
 //   lengthen it. Option-drag draws a selection box instead.
@@ -18,7 +18,7 @@ const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = win
 const clamp = Host.clamp;
 const { BLACK, audition, rnd, selKey, sel, SHAPES, shapedAt, heldVals, ZX, ROWH, mangleDsts, dstLabel, laneName, onOp, ML, opOk, mlist, mmax, mmode, mselGet, mselSet, at0, ghostNotes, subsOf, subK, LETTER, subName, SUB_TIP, playingVar, topOf, GRIP, subWant, subGesture, grooveItems, boxStart, boxMove, selDrag, rowsOf, scrollRoll } = window.S88App.notesParts; // (os/app/notes.js)
 
-V.add({ key: 'notes', name: 'NOTES', icon: 'pPattern', tip: 'Write a pattern: piano roll, drum grid or 303 steps', draw });
+V.add({ key: 'notes', name: 'NOTES', icon: 'pPattern', tip: 'Write a pattern: piano roll, drum grid or steps', draw });
 
 
  
@@ -73,7 +73,7 @@ C.defs('notes', [
   
   
   
-  // the 303 steps
+  // the STEPS
   
   
   // under the grid: velocity and the lanes (song version 3: a pattern has as many lanes as it needs)
@@ -535,7 +535,7 @@ function drumGrid(tr, p, x0, y0, w, h, xs, vis) {
   return { x: gx0, w: gw };
 }
 
-// ======================================================================= the 303 step view
+// ======================================================================= the STEPS view
 /** @param {Track} tr @param {HiPattern} p @param {number} x0 @param {number} y0 @param {number} w @param {number} h @param {number} xs @param {number} vis @returns {{ x: number, w: number }} */
 function stepView(tr, p, x0, y0, w, h, xs, vis) {
   const s = /** @type {HiSong} */ (M.song), labW = 70, gx0 = x0 + labW, gw = w - labW, n = p.len, sw = gw / vis, gx = gx0 - xs * sw, selected = new Set(sel(C.ctx()));
@@ -679,7 +679,7 @@ function lower(tr, p, x0, y0, w, h, xs, vis, rr = 0) {
   [0, 1].forEach(v => K.button('lane.tool' + v, g.take(40), y1, 40, 18, { cmd: 'lane.tool', args: { v }, font: 'small', icon: null }));
   for (const k of ['ramp', 'smooth', 'invert', 'randomize', 'humanize', 'clear']) { if (j < 0 && (k === 'ramp' || k === 'smooth' || k === 'invert')) continue; const bw = Math.ceil(G.tw(/** @type {string | undefined} */ (/** @type {CommandSpec} */ (C.get('lane.' + k)).short) || '', 'small')) + 12; /* (each a command with a short in words) */ K.button('lane.' + k, g.take(bw), y1, bw, 18, { cmd: 'lane.' + k, args: k === 'randomize' || k === 'humanize' ? Object.assign({ seed: 1 + Math.floor(K.now()) % 997 }, A) : A, font: 'small', icon: null }); }
   if (j >= 0) K.button('lane.del', g.take(22), y1, 22, 18, { cmd: 'lane.remove', args: A, label: '' });
-  // the 303 workflow: glide, when it glides, and the accent, beside the steps (on a MONO track)
+  // the acid workflow: glide, when it glides, and the accent, beside the steps (on a MONO track)
   if (V.mono() && !sideW && g.x + 4 <= x0 + lw - 300) { const gf = K.flow(x0 + lw - 300, y1, 4); /* (where the lane's tools leave room) */ K.field('pat.glide', gf.take(104), y1, 104, 18, Object.assign(C.bind('patch.value', { key: 'glide' }), { label: 'GLIDE', min: 0, max: 1000, step: 5, def: 0, fmt: K.ms }));
     K.pick('pat.gmode', gf.take(86), y1, 86, 18, Object.assign(C.bind('patch.value', { key: 'glideMode' }), { label: undefined, opts: D.GLIDE_MODES.map((s2, i) => ({ label: s2, icon: i === 2 ? 'slide' : 'smooth' })), min: 0, max: 2, def: 0, short: (/** @type {number} */ v) => D.GLIDE_MODES[v].slice(0, 4) }));
     K.field('pat.acc', gf.take(98), y1, 98, 18, Object.assign(C.bind('patch.value', { key: 'accent' }), { label: 'ACCENT', min: 0, max: 100, def: 50, fmt: K.pct })); }

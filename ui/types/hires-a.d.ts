@@ -14,7 +14,7 @@ type HiBox = [number, number, number, number];
 type HiBoxOf = (u: SubRect) => HiBox | null;
 /** a grid's rows, for a SUB's grips: the top, the pitch, how many, the note of a row, and whether notes go down */
 interface HiSubRows { y0: number; rh: number; n: number; note(r: number): number | undefined; down: boolean }
-/** a grid as the SUBs' grips see it: the SUB's box, the grid's clip, the steps' origin and width, its rows (none: the 303 steps) */
+/** a grid as the SUBs' grips see it: the SUB's box, the grid's clip, the steps' origin and width, its rows (none: the STEPS) */
 interface HiSubGeo { box: HiBoxOf; clip: HiBox; gx: number; sw: number; rows: HiSubRows | null }
 /** where a mangle chain is: the pattern's ({}), or an operator's ({ op: k }, SOUND's MANGLE tab) */
 interface HiMangleAt { op?: number }

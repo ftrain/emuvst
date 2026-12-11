@@ -193,7 +193,7 @@ B.library = (key, scale) => {
 // sits in chairs 1..3; the guitarist's amp is the instrument. Every name the 516 genres use has a preset here.
 B.SOUNDS = {
   'PHYS:PLUCK': 'KS PLUCK', 'VOICE:VOX LEAD': 'VOX LEAD', 'ANALOG:SOFT PAD': 'SOFT PAD', 'ANALOG:ENSEMBLE': 'STRING MACHINE',
-  'SAMPLE:PIANO': 'GRAND PIANO', 'TRIO:FAT BASS': 'FAT BASS', 'VOICE:CHOIR AAH': 'CHOIR 4', 'ANALOG:ACID': '303 ACID',
+  'SAMPLE:PIANO': 'GRAND PIANO', 'TRIO:FAT BASS': 'FAT BASS', 'VOICE:CHOIR AAH': 'CHOIR 4', 'ANALOG:ACID': 'ACID BOX',
   'FM6:FLUTE': 'FM FLUTE', 'WHEEL:FULL ORGAN': 'FULL ORGAN', 'ANALOG:VIOLIN': 'SOLO VIOLIN', 'FM6:TINE EP': 'TINE EP',
   'FM6:TRUMPET': 'FM TRUMPET', 'FM6:SAX': 'FM SAX', 'ANALOG:SQR BASS': 'SQUARE BASS', 'ANALOG:SUB BASS': 'SUB BASS',
   'ANALOG:POLY SYNTH': 'POLY SYNTH', 'FM6:BELL': 'FM BELL', 'ANALOG:ACCORDION': 'ACCORDION', 'ANALOG:SAW LEAD': 'SAW LEAD',
@@ -214,7 +214,7 @@ B.WHO = {
   CLARINET: 'CLARINET', HARP: 'HARP', HARPSI: 'HARPSICHORD', HARPSICH: 'HARPSICHORD', RECORDER: 'RECORDER',
   HARMONIUM: 'HARMONIUM', TUBA: 'TUBA', SHAKU: 'SHAKUHACHI', BANJO: 'BANJO', VIBES: 'VIBES', KOTO: 'KOTO',
   SHAMISEN: 'SHAMISEN', OBOE: 'OBOE', COR: 'FRENCH HORN', PANPIPE: 'PAN FLUTE', PANS: 'STEEL PANS', SQUEEZE: 'ACCORDION',
-  BANDO: 'BANDONEON', '303': '303 ACID', '808': '808 SUB', SUB: 'SUB BASS', BARITONE: 'BARI SAX', BASSES: 'CONTRABASS',
+  BANDO: 'BANDONEON', 'ACID': 'ACID BOX', 'BOOM': 'BOOM SUB', SUB: 'SUB BASS', BARITONE: 'BARI SAX', BASSES: 'CONTRABASS',
   OUD: 'OUD', LUTE: 'LUTE', VIHUELA: 'NYLON GUITAR', ERHU: 'ERHU', SHENAI: 'SHENAI', DULCIMER: 'DULCIMER',
   MELODICA: 'MELODICA', WHISTLE: 'TIN WHISTLE', GLASS: 'GLASS HARMONICA', SARON: 'GAMELAN', BONANG: 'GAMELAN',
   'LOG DRUM': 'LOG DRUM', GONG: 'GONG', BELLS: 'TUBULAR BELLS', TANPURA: 'TANPURA', DRONE: 'DRONE STRING',
@@ -226,11 +226,11 @@ B.AMPS = { CLEAN: 'CLEAN GUITAR', CRUNCH: 'CRUNCH GUITAR', DRIVE: 'DIST GUITAR',
 // where the STELLATE 88 has no such instrument, the nearest it can make (the test lists these)
 B.APPROX = { OUD: 'PLUCK model + mandolin sample', LUTE: 'PLUCK model + nylon guitar', ERHU: 'bowed PLUCK model + STRINGS table, glide',
   TANPURA: 'two long-decay PLUCK strings', SARON: 'FM bell + balafon (GAMELAN)', BONANG: 'FM bell + balafon (GAMELAN)', GLASS: 'wine glass sample',
-  PANS: 'FluidR3 steel drums', MC: 'robot formant voice', TRIANGLE: 'bell tree sample', MELODICA: 'harmonica sample + REED table',
+  PANS: 'sampled steel drums', MC: 'robot formant voice', TRIANGLE: 'bell tree sample', MELODICA: 'harmonica sample + REED table',
   HARMONIUM: 'reed organ sample + ACCORDION table', 'PHYS:BELL TREE': 'bell tree + wind chimes samples', 'PHYS:DRONE STRING': 'bowed PLUCK + STRINGS table',
   'VOICE:WOW BASS': 'formant bass voice, vowel LFO', 'TRIO:RING BELL': 'RING algorithm sines', 'WHEEL:*': 'drawbar table + organ samples',
   CHANT: 'formant choir: basses on the final, a fifths drone, a cantor' };
-B.KITS = { STD: 'STANDARD', TIGHT: '909', DEEP: '808', '80': '12-BIT', '10': 'ELECTRO', PERC: 'PERC' };
+B.KITS = { STD: 'STANDARD', TIGHT: 'CLUB', DEEP: 'BOOM', '80': '12-BIT', '10': 'ELECTRO', PERC: 'PERC' };
 // chant: the voices are the band, modal, no drummer, a Latin text
 // chant: the voices are the band; no drummer. Plain (one line), organum (a parallel voice below), or over an ison (a drone)
 const CHANT = /^(GREGORIAN|ORGANUM|ANTIPHON|STICHERON|WINCHESTER|SEQUENCE|ZEMA|CHAZZANUT|BYZANTINE|PLAINSONG)$/;
@@ -239,22 +239,22 @@ const CHANT_KIND = { ORGANUM: 'organum', WINCHESTER: 'organum', STICHERON: 'ison
 B.isChant = name => CHANT.test(name);
 B.chantKind = name => CHANT.test(name) ? CHANT_KIND[name] || 'plain' : null;
 // THE KITS. Stellate's `kit` is the character of its synthesised kit (STD, TIGHT, DEEP, 80, 10, PERC), not a drum machine,
-// so the kit comes from what the genre is: rock and metal a big acoustic kit, jazz a jazz kit or brushes, hip hop the 808,
-// house and techno the 909, the 80s a 12-bit drum machine, lo-fi (and only lo-fi) the dusty one ... and the genre's own kit field only where its name
-// says nothing. Machine kits: 808 909 12-BIT ELECTRO ELECTRONIC RHYTHM BOX; acoustic: STANDARD ROOM POWER JAZZ BRUSH ORCHESTRA PERC.
+// so the kit comes from what the genre is: rock and metal a big acoustic kit, jazz a jazz kit or brushes, hip hop the BOOM kit,
+// house and techno the CLUB kit, the 80s a 12-bit drum machine, lo-fi (and only lo-fi) the dusty one ... and the genre's own kit field only where its name
+// says nothing. Machine kits: BOOM CLUB 12-BIT ELECTRO ELECTRONIC RHYTHM BOX; acoustic: STANDARD ROOM POWER JAZZ BRUSH ORCHESTRA PERC.
 /** @type {[RegExp, string][]} */
 const KIT_RULES = [   // in order; the first that names the genre wins
-  [/^(ACID JAZZ|JAZZ-FUNK|JAZZ FUSION|ETHIO-JAZZ|CAPE JAZZ|INDO JAZZ|POST-PUNK|ART PUNK|WORSHIP|SHOEGAZE|JANGLE POP|DANGDUT|RETROFUNKPOP|J-POP|MANDOPOP|LATIN POP|SMOOTH JAZZ)$/, 'STANDARD'], [/^NU JAZZ$/, '909'], [/^JAZZ RAP$/, 'ROOM'], [/SCORE|TRAILER|EPICHYBRID/, 'ORCHESTRA'],
+  [/^(ACID JAZZ|JAZZ-FUNK|JAZZ FUSION|ETHIO-JAZZ|CAPE JAZZ|INDO JAZZ|POST-PUNK|ART PUNK|WORSHIP|SHOEGAZE|JANGLE POP|DANGDUT|RETROFUNKPOP|J-POP|MANDOPOP|LATIN POP|SMOOTH JAZZ)$/, 'STANDARD'], [/^NU JAZZ$/, 'CLUB'], [/^JAZZ RAP$/, 'ROOM'], [/SCORE|TRAILER|EPICHYBRID/, 'ORCHESTRA'],
   // the dusty LO-FI kit is very scratchy (Paul, 2026-12-09): lo-fi itself only; its neighbours a kit of their own
   [/^LO-FI$|LOFI|CHILLHOP/, 'LO-FI'],
-  [/WHISPER RAP|CHOPPED|WITCH HOUSE/, '808'], [/TRIP HOP|BRISTOL|TORCH BREAKS|NOIR-HOP|INSTR HIP/, 'ROOM'],
+  [/WHISPER RAP|CHOPPED|WITCH HOUSE/, 'BOOM'], [/TRIP HOP|BRISTOL|TORCH BREAKS|NOIR-HOP|INSTR HIP/, 'ROOM'],
   [/CHILL-OUT/, 'STANDARD'], [/DOWNTEMPO|^CHIP$|NEWS THEME/, 'ELECTRONIC'], [/VAPORWAVE/, '12-BIT'], [/DUNGEONSYNTH/, 'ORCHESTRA'],
   [/METAL|THRASH|GRUNGE|PUNK|HARDCORE$|^EMO$|SCREAMO|GREBO|NWOBHM|GARAGE ROCK|SLUDGE|ARENA|STADIUM|POWER BALLAD|HEAVY|GLAM|RAP ROCK|ROCK OPERA|POWER POP|^ROCK$|BLUES ROCK|ACID ROCK|PSYCH ROCK|BOOGIE ROCK|DEATHROCK|INDUS ROCK/, 'POWER'],
   [/BRUSH|BALLAD|CROONER|QUIET STORM|BOSSA|TORCH|SHIDAIQU|SWEET BAND|JAZZ WALTZ|MODAL JAZZ|J JAZZ|CRIME JAZZ|KWELA|TSABA/, 'BRUSH'],
   [/JAZZ|SWING|BEBOP|BIG BAND|TERRITORY|JUMP BLUES|GYPSY|DESCARGA|EXOTICA|BALKAN BRASS|NEWORLEANS|NEW ORLEANS/, 'JAZZ'],
-  [/TRAP|DRILL|CRUNK|HIP|RAP$|BOOM BAP|G-FUNK|GRIME|MIAMI|FUNK CARIOCA|DANCEHALL|REGGAETON|MAHRAGANAT|FOOTWORK|PHONK|BAILE|BLOCKPARTY/, '808'],
+  [/TRAP|DRILL|CRUNK|HIP|RAP$|BOOM BAP|G-FUNK|GRIME|MIAMI|FUNK CARIOCA|DANCEHALL|REGGAETON|MAHRAGANAT|FOOTWORK|PHONK|BAILE|BLOCKPARTY/, 'BOOM'],
   [/^ELECTRO$|ELECTRO BODY|INDUS DANCE|ELECTRO-INDU|^INDUS$|BATCAVE|LEEDS GOTH|COLD WAVE|ROBOT POP|DUSSELDORF|ANALOGUE|GOTHSYNTH/, 'ELECTRO'],
-  [/HOUSE|TECHNO$|TRANCE|GARAGE|RAVE|BIGROOM|^MELODIC$|KWAITO|GQOM|AMAPIANO|EURODANCE|HI-NRG|BLEEP|DUBSTEP|^IDM$|HYPERPOP|BALEARIC|TROMSO|ALT DANCE|K-POP|DANCE-POP|EURODISCO|ITALO|COUPE-DECALE|SYNTHDUO/, '909'],
+  [/HOUSE|TECHNO$|TRANCE|GARAGE|RAVE|BIGROOM|^MELODIC$|KWAITO|GQOM|AMAPIANO|EURODANCE|HI-NRG|BLEEP|DUBSTEP|^IDM$|HYPERPOP|BALEARIC|TROMSO|ALT DANCE|K-POP|DANCE-POP|EURODISCO|ITALO|COUPE-DECALE|SYNTHDUO/, 'CLUB'],
   [/DRUM\+BASS|JUNGLE|BREAKBEAT|AMENBREAK|BIG BEAT|MADCHESTER|BAGGY/, 'ROOM'],
   [/QAWWALI|TAPPA|THUMRI|KRITI|VARNAM|CARNATIC|RAGA|KHYAL|DHRUPAD|TARAB|MUWASHSHAH|NUBA|FIRQA|SHAABI|ARABESQUE|ZAJAL|LAUTARI|SIZHU|QINQIANG|KUNQU|HUI OPERA|PEKING OPERA|YAYUE|GAGAKU|ESTAMPIE|IRISH TRAD|BEIRUT|LUNDU|CHORO|SON CUBANO|CUBAN RUMBA|MAMBO|HABANERA|DANZON|MAXIXE|PALM-WINE|NUEVACANCION|HUAYNO|FILMI|AFGHAN|LUK THUNG|NHAC VANG|CALYPSO|MENTO/, 'PERC'],
   [/ORCHESTRAL|SPACEOPERA|GRAND OPERA|BALLET|^MARCH$|WEST FILM|SPAGHETTI|SPY|GOLDEN AGE|SUSPENSE|PHOTOPLAY|BANDA|SYMPH|HORRORSCORE/, 'ORCHESTRA'],
@@ -263,7 +263,7 @@ const KIT_RULES = [   // in order; the first that names the genre wins
 ];
 /** @type {[RegExp, string][]} */
 const KIT_LATE = [[/BLUES|ROCK & ROLL|ROCKABILLY|DOO-WOP|SKIFFLE|MERSEYBEAT|BEAT GROUP|TAMBOURINE|GIRL GROUP|SOUL|GOSPEL|RAGTIME|TRAD JAZZ|SURF|HONKY|OUTLAW|COUNTRY|CTRY|BLUEGRASS|HAMBONE|ZYDECO|CAJUN|POLKA|MUSIC-HALL|ENKA|TROT|MARABI|CHRISTMAS|CORRIDOS|NORTENO|SCHLAGER|PIZZICA/, 'ROOM']];
-B.MACHINE_KITS = ['808', '909', '12-BIT', 'ELECTRO', 'ELECTRONIC', 'RHYTHM BOX', '808 SAMPLES'];
+B.MACHINE_KITS = ['BOOM', 'CLUB', '12-BIT', 'ELECTRO', 'ELECTRONIC', 'RHYTHM BOX', 'BOOM SAMPLES'];
 // The kit: the casting overlay's name rules (ui/cast.json kits: an entry that names the genre), else Stellate's own
 B.kitFor = g => {
   for (const [re, kit] of castRules().kits) if (re.test(g.name)) return kit;   // (the casting overlay first: ui/cast.json)
@@ -281,19 +281,19 @@ B.ownKit = g => {
     if (B.MACHINE_KITS.includes(kit) && !['80', '10', 'TIGHT'].includes(g.kit)) return 'STANDARD';
     return kit;
   }
-  return /** @type {Record<string, string>} */ ({ '80': '12-BIT', '10': '909' })[g.kit] || 'STANDARD';
+  return /** @type {Record<string, string>} */ ({ '80': '12-BIT', '10': 'CLUB' })[g.kit] || 'STANDARD';
 };
 // A producer's ear over the genre's own sounds: where a family's band came out generic or wrong (an upright bass in punk,
 // a sitar in country, a pad where the genre has an organ or a clav), the instrument that family would pick.
 // [genre or family pattern, member, sounds it replaces (null: any), the sound]
 /** @type {[RegExp, number, string[] | null, string][]} */
 const FAMILY_SOUNDS = [
-  [/PUNK|METAL|GRUNGE|KRAUT|^ROCK$|PROG ROCK|ROCKABILLY|NEW WAVE|GARAGE ROCK|SURF/, 1, ['UPRIGHT BASS', 'FAT BASS', '303 ACID'], 'PICK BASS'],
+  [/PUNK|METAL|GRUNGE|KRAUT|^ROCK$|PROG ROCK|ROCKABILLY|NEW WAVE|GARAGE ROCK|SURF/, 1, ['UPRIGHT BASS', 'FAT BASS', 'ACID BOX'], 'PICK BASS'],
   [/^FUNK$|G-FUNK/, 1, ['UPRIGHT BASS', 'FAT BASS'], 'SLAP BASS'],
-  [/DISCO|TAMBOURINE|SOUL|NEO-SOUL|AFROBEAT|HIGHLIFE|GOSPEL|REGGAETON|CITY POP|SALSA|CUMBIA/, 1, ['UPRIGHT BASS', '303 ACID', 'FAT BASS'], 'FINGER BASS'],
+  [/DISCO|TAMBOURINE|SOUL|NEO-SOUL|AFROBEAT|HIGHLIFE|GOSPEL|REGGAETON|CITY POP|SALSA|CUMBIA/, 1, ['UPRIGHT BASS', 'ACID BOX', 'FAT BASS'], 'FINGER BASS'],
   [/^HOUSE$|GARAGE|EURODANCE|K-POP|HYPERPOP/, 1, ['UPRIGHT BASS', 'FAT BASS'], 'SYNTH BASS'],
   [/DEEP HOUSE|DUB|REGGAE|DRUM\+BASS|DANCEHALL/, 1, ['UPRIGHT BASS', 'FAT BASS'], 'SUB BASS'],
-  [/SYNTHPOP|SYNTHWAVE|NEW JACK/, 1, ['UPRIGHT BASS', '303 ACID', 'FAT BASS'], 'LADDER BASS'],
+  [/SYNTHPOP|SYNTHWAVE|NEW JACK/, 1, ['UPRIGHT BASS', 'ACID BOX', 'FAT BASS'], 'LADDER BASS'],
   [/COUNTRY|BLUEGRASS/, 2, ['SITAR', 'SOFT PAD'], 'STEEL GUITAR'],
   [/BARBERSHOP/, 2, ['BARI SAX', 'RECORDER'], 'CHOIR 4'],
   [/CHORALE/, 2, ['SITAR'], 'FULL ORGAN'],
@@ -1043,7 +1043,7 @@ function composer(K, form, H, seed) {
       for (let k = 0; k < nn.length; ++k) { while (nn[k] > RANGE[m][1]) nn[k] -= 12; while (nn[k] < RANGE[m][0]) nn[k] += 12; }   // (a solo climbs: kept in the member's range)
       if (m === 3 && gx.flags.has('TREM') && e.len >= 2) { for (let k = 0; k < e.len && e.at + k < BN; ++k) notes.push({ s: e.at + k, n: nn[0], l: 1, v: v - (k ? 10 : 0), r: 2 }); return; }
       nn.forEach(x => notes.push({ s: e.at, n: x, l: Math.max(1, e.len), v }));
-      if (m === 1 && gx.flags.has('ACID')) {           // the 303: into the next note a slide (now and then), the beats accented
+      if (m === 1 && gx.flags.has('ACID')) {           // the acid line: into the next note a slide (now and then), the beats accented
         const nx = c.l[i + 1], me = notes[notes.length - 1];
         if (nx && nx.at === e.at + e.len && hash(bar, e.at, 37) % 3) me.slideNext = 1;
         if (e.at % BT === 0 && hash(bar, e.at, 39) % 2 === 0) me.a = 1;
@@ -2239,7 +2239,7 @@ B.smartMixOpts = name => {
 };
 // a sound's own trim in its role (tools/band_trims.js measures them; B.useTrims replaces them, {} for none)
 // BEGIN TRIMS (tools/band_trims.js: dB per sound, KIT <name> a kit; measured over 200 genres)
-B.SOUND_TRIMS = {"303 ACID":-1.3, "8-BIT ARP":-5.6, "808 SUB":1.1, "ACCORDION":-4.7, "BOWED METAL":-8, "BRASS SECTION":-6.2, "CHOIR 4":2.1, "CLARINET":-6.5, "CLAV":-6.3, "CLEAN GUITAR":-2.8, "CONTRABASS":-3.9, "CRUNCH GUITAR":-7.5, "DIST GUITAR":-6.6, "FAT BASS":2.3, "FM BASS":0.9, "FM EP":-4.8, "FULL ORGAN":-1.5, "FUZZ GUITAR":-5.6, "GOSPEL ORGAN":-5.7, "HARMONIUM":-6, "CHORUS PAD":2, "KIT 808":2, "KIT 909":1.3, "KIT BRUSH":2.9, "KIT ELECTRO":1, "KIT JAZZ":2.7, "KIT 12-BIT":1.3, "KIT LO-FI":2.9, "KIT ORCHESTRA":2.9, "KIT PERC":3.2, "KIT POWER":1.1, "KIT ROOM":1.8, "KIT STANDARD":1.2, "LEAD GUITAR":-3, "LADDER BASS":-1.3, "NYLON GUITAR":-4.8, "PICK BASS":2.5, "POLY BRASS":-3.1, "POLY SYNTH":-4.9, "ROCK ORGAN":-1.8, "SAW LEAD":-3.4, "SLAP BASS":-3.3, "SOFT PAD":-1, "SQUARE BASS":1.9, "STEEL GUITAR":-6.9, "STRING MACHINE":-1.7, "STRING SECTION":-5.7, "SYNC LEAD":1.9, "SYNTH BASS":-0.9, "TENOR SAX":-5.1, "TINE EP":-2.6, "TRUMPET":-5.3, "TUBA":2.8, "TUBULAR BELLS":-2.3, "UPRIGHT BASS":1.9, "VIBES":-3.5, "VOX LEAD":-1};
+B.SOUND_TRIMS = {"ACID BOX":-1.3, "8-BIT ARP":-5.6, "BOOM SUB":1.1, "ACCORDION":-4.7, "BOWED METAL":-8, "BRASS SECTION":-6.2, "CHOIR 4":2.1, "CLARINET":-6.5, "CLAV":-6.3, "CLEAN GUITAR":-2.8, "CONTRABASS":-3.9, "CRUNCH GUITAR":-7.5, "DIST GUITAR":-6.6, "FAT BASS":2.3, "FM BASS":0.9, "FM EP":-4.8, "FULL ORGAN":-1.5, "FUZZ GUITAR":-5.6, "GOSPEL ORGAN":-5.7, "HARMONIUM":-6, "CHORUS PAD":2, "KIT BOOM":2, "KIT CLUB":1.3, "KIT BRUSH":2.9, "KIT ELECTRO":1, "KIT JAZZ":2.7, "KIT 12-BIT":1.3, "KIT LO-FI":2.9, "KIT ORCHESTRA":2.9, "KIT PERC":3.2, "KIT POWER":1.1, "KIT ROOM":1.8, "KIT STANDARD":1.2, "LEAD GUITAR":-3, "LADDER BASS":-1.3, "NYLON GUITAR":-4.8, "PICK BASS":2.5, "POLY BRASS":-3.1, "POLY SYNTH":-4.9, "ROCK ORGAN":-1.8, "SAW LEAD":-3.4, "SLAP BASS":-3.3, "SOFT PAD":-1, "SQUARE BASS":1.9, "STEEL GUITAR":-6.9, "STRING MACHINE":-1.7, "STRING SECTION":-5.7, "SYNC LEAD":1.9, "SYNTH BASS":-0.9, "TENOR SAX":-5.1, "TINE EP":-2.6, "TRUMPET":-5.3, "TUBA":2.8, "TUBULAR BELLS":-2.3, "UPRIGHT BASS":1.9, "VIBES":-3.5, "VOX LEAD":-1};
 // END TRIMS
 let trimsNow = /** @type {Record<string, number> | null} */ (null);
 B.useTrims = t => { trimsNow = t; };

@@ -76,7 +76,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `scale` | 12, 24 | a horseshoe magnet: snap to the scale | track.snap |
 | `fold` | 12, 24 | an accordion, its bellows pressed shut: fold the rows away | course.card, v-notes FOLD |
 | `accent` | 12, 24 | the accent mark: play it harder | drum.accent, drum.accentStep, drawn in v-notes, v-notes:738, drawn in lo-notes, step. |
-| `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | audio:23, page glideMode, v-notes:737, v-sound:518, drawn in lo-notes, step. |
+| `slide` | 12, 24 | a playground slide: one note slides into the next (the acid slide) | audio:23, page glideMode, v-notes:737, v-sound:518, drawn in lo-notes, step. |
 | `smooth` | 12, 24 | a clothes iron: smooth it out | audio:23, paint.makeSafe, v-driver:231, v-mix:82, page glideMode, v-sound:518, ... |
 | `jump` | 12, 24 | a lightning bolt: at once | audio.untrim, course.skip, perform.smooth |
 | `stairs` | 12 | a staircase: in steps | audio:22, paint.spread, paint-palette FROM THE COLOURS, perform.smooth, v-driver:161 |
@@ -237,7 +237,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `mg:GROOVE` | 12, 24 | a black record, its grooves catching the light: the groove of a genre | mangle.add, lo-notes:419 |
 | `mg:ARP` | 12, 24 | a harp: the notes of a chord one at a time | v-driver:161, mangle.add, lo-notes:419 |
 | `mg:PROGRESSION` | 12, 24 | a row of chord cards: a progression | mangle.add, lo-notes:419 |
-| `mg:ACID` | 12, 24 | the acid smiley: a 303 line | mangle.add, lo-notes:419 |
+| `mg:ACID` | 12, 24 | the acid smiley: an acid line | mangle.add, lo-notes:419 |
 | `mg:THEME` | 12, 24 | a songbird: a theme to sing over the chords | mangle.add, lo-notes:419 |
 | `mg:FOLLOW` | 12, 24 | notes riding the chord line: transposes the notes to follow the chords | mangle.add, lo-notes:419 |
 | `mg:SCALE` | 12, 24 | a magnet: snaps the notes to the scale | mangle.add, lo-notes:419 |
@@ -245,7 +245,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `mg:HARMONY` | 12, 24 | two bells ringing together: a second voice a third away | mangle.add, lo-notes:419 |
 | `mg:STRUM` | 12, 24 | a plectrum: the chord strummed | mangle.add, lo-notes:419 |
 | `mg:OCTAVE` | 12, 24 | a ladder: up and down the octaves | mangle.add, lo-notes:419 |
-| `mg:SLIDE` | 12, 24 | the playground slide: slides and accents, 303 style | mangle.add, lo-notes:419 |
+| `mg:SLIDE` | 12, 24 | the playground slide: slides and accents, acid style | mangle.add, lo-notes:419 |
 | `mg:VELOCITY` | 12, 24 | a hammer: how hard each note is struck | mangle.add, lo-notes:419 |
 | `mg:HUMANIZE` | 12, 24 | a person: loosened, like a human plays | mangle.add, lo-notes:419 |
 | `mg:THIN` | 12, 24 | scissors: drops notes at random | mangle.add, lo-notes:419 |

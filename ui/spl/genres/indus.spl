@@ -18,7 +18,7 @@ drums({K: "x..x.....x....x.", S: "....x..x..x.x...", H: eighths()})
 themes(themes_techno())
 
 drummer("DRUM:DEEP KIT", "DEEP", 4, 1)
-bass("ANALOG:ACID", "303", 0, 7, 0)
+bass("ANALOG:ACID", "ACID", 0, 7, 0)
 chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "LINE", -8, 0)
 lead("TRIO:SYNC LEAD", "SYNTH", "SYNTH", "VARY", "NONE", -1, 0)
 colour(0, "SOFT", 55, 100, 0, 0, 8, "NONE", 0, "FREE", 0)

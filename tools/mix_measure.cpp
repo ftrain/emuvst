@@ -31,7 +31,7 @@ Role roleOf(const Json& t) {
     bool voice = false;
     for (const auto& o : t["patch"]["ops"].items()) voice = voice || o["type"].str("") == "VOICE";
     if (voice && !t["lyric"].str("").empty()) return R_VOICE;
-    if (has("BASS") || has("SUB") || has("303")) return R_BASS;
+    if (has("BASS") || has("SUB") || has("ACID")) return R_BASS;
     std::vector<int> notes;
     for (const auto& p : t["patterns"].items()) for (const auto& n : p["notes"].items()) notes.push_back(n["n"].integer(60));
     std::sort(notes.begin(), notes.end());

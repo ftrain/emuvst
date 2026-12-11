@@ -183,7 +183,7 @@ C.defs('notes', [
   { id: 'track.groove', args: {}, label: 'LATE', short: 'LATE', noIcon: 'a number', tip: 'The track played late, up to half a step, or early below 0',
     value: { path: c => ['tracks', c.t, 'groove'], min: -100, max: 100, def: 0 }, gen: (c, r) => ({ value: rnd(r, 201) - 100 }) },
   { id: 'track.div', args: {}, label: 'STEP', short: 'STEP', noIcon: 'a choice', tip: 'How long each step is', value: { path: c => ['tracks', c.t, 'div'], choices: () => D.DIVS }, gen: (c, r) => ({ value: rnd(r, 5) }) },
-  { id: 'notes.view', args: { v: 'int' }, whyNot: 'The 303 view is for MONO tracks', label: 'VIEW', noIcon: 'its label', short: (c, a) => ['ROLL', 'STEPS'][a.v], icon: (c, a) => ['piano', 'steps'][a.v], on: (c, a) => U.roll.view === a.v, requires: ['mono'], tip: (c, a) => ['The piano roll', 'The 303 step view: note, slide and accent per step'][a.v], gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.roll.view = a.v; } },
+  { id: 'notes.view', args: { v: 'int' }, whyNot: 'The STEPS view is for MONO tracks', label: 'VIEW', noIcon: 'its label', short: (c, a) => ['ROLL', 'STEPS'][a.v], icon: (c, a) => ['piano', 'steps'][a.v], on: (c, a) => U.roll.view === a.v, requires: ['mono'], tip: (c, a) => ['The piano roll', 'The STEPS view: note, slide and accent per step'][a.v], gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.roll.view = a.v; } },
   { id: 'roll.fold', args: { value: 'int' }, label: 'FOLD', short: 'FOLD', noIcon: 'a choice', tip: 'Fold the rows to the scale, the chords or the rows in use', get: () => U.roll.fold, gen: (c, r) => ({ value: rnd(r, 4) }), run: (c, a) => { U.roll.fold = a.value; } },
   { id: 'roll.chord', args: { value: 'int' }, label: 'DRAW CHORDS', short: 'DRAW', noIcon: 'a choice', tip: 'Draw single notes or chords built from the scale', get: () => U.roll.chord, gen: (c, r) => ({ value: rnd(r, (M.CHORDS || ['NOTE']).length) }), run: (c, a) => { U.roll.chord = a.value; } },
   { id: 'track.snap', args: {}, label: 'SNAP TO SCALE', icon: 'scale', on: c => !!c.tr.snap, tip: 'Keep drawn notes in the scale', gen: () => ({}), run: c => [O.set(['tracks', c.t, 'snap'], c.tr.snap ? 0 : 1)] },
@@ -369,7 +369,7 @@ const rectOf = (/** @type {CommandArgs} */ a) => /** @type {SubRect} */ ( ({ s: 
 const GRIP = /^sub\.(move|tag|l|r|t|b|tl|tr|bl|br)\d+$/;
 const dropText = (/** @type {number} */ n) => n + (n > 1 ? ' notes' : ' note') + ' in other variants dropped. Undo brings them back';
 // geo (a grid's): box(u) -> [x, y, w, h] or null; clip [x, y, w, h]; gx, sw (step 0's x, a step's width); rows: null
-// (the 303 steps: no rows) or { y0, rh, n, note(r) (the note of the row r from the top), down (notes rise downward) }
+// (the STEPS: no rows) or { y0, rh, n, note(r) (the note of the row r from the top), down (notes rise downward) }
 /** @type {NotesParts['subWant']} */
 function subWant(c, k, part, d, mx, my, geo) {
   const u = subsOf(c)[k], R = geo.rows, rowAt = (/** @type {number} */ y) => R ? R.note(clamp(Math.floor((y - R.y0) / R.rh), 0, R.n - 1)) : null;

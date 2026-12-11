@@ -3,7 +3,7 @@
   "key": "acid",
   "title": "ACID HOUSE",
   "page": "files",
-  "about": "Four on the floor from the 909, a 303 line that squelches and slides, SMART MIX, and a song on the disk. About fifteen minutes.",
+  "about": "Four on the floor from the CLUB kit, an acid line that squelches and slides, SMART MIX, and a song on the disk. About fifteen minutes.",
   "steps": [
    {
     "text": "On FILES, open the EMPTY SONG disk: eight tracks, 120 BPM, nothing written yet.",
@@ -26,18 +26,18 @@
     }
    },
    {
-    "text": "On SOUND, open KITS at the top of the page and pick 909.",
+    "text": "On SOUND, open KITS at the top of the page and pick CLUB.",
     "cmd": "preset.load",
     "page": "sound",
     "args": {
      "for": "kit"
     },
     "try": {
-     "name": "909"
+     "name": "CLUB"
     }
    },
    {
-    "text": "On NOTES, click step 1 of the 909 KICK row, then steps 5, 9 and 13: four on the floor.",
+    "text": "On NOTES, click step 1 of the CLUB KICK row, then steps 5, 9 and 13: four on the floor.",
     "cmd": "drum.hit",
     "page": "notes",
     "try": {
@@ -46,7 +46,7 @@
     }
    },
    {
-    "text": "Put a 909 CLAP on steps 5 and 13, and a 909 HAT on the offbeats: steps 3, 7, 11 and 15.",
+    "text": "Put a CLUB CLAP on steps 5 and 13, and a CLUB HAT on the offbeats: steps 3, 7, 11 and 15.",
     "cmd": "drum.hit",
     "page": "notes",
     "try": {
@@ -67,7 +67,7 @@
     }
    },
    {
-    "text": "On SOUND, set the track kind to MONO: one note at a time, as a 303 plays.",
+    "text": "On SOUND, set the track kind to MONO: one note at a time, as an acid bass plays.",
     "cmd": "track.mode",
     "page": "sound",
     "args": {
@@ -75,18 +75,18 @@
     }
    },
    {
-    "text": "Open PRESET at the top of SOUND and pick 303 ACID, under BASS.",
+    "text": "Open PRESET at the top of SOUND and pick ACID BOX, under BASS.",
     "cmd": "preset.load",
     "page": "sound",
     "args": {
      "for": "patch"
     },
     "try": {
-     "name": "303 ACID"
+     "name": "ACID BOX"
     }
    },
    {
-    "text": "On NOTES, set VIEW to STEPS: a row of sixteen steps, as on the 303 itself.",
+    "text": "On NOTES, set VIEW to STEPS: a row of sixteen steps, as on the acid boxes themselves.",
     "cmd": "notes.view",
     "page": "notes",
     "args": {

@@ -98,12 +98,16 @@ And a third round, merged:
 - **1.6 / 1c leftovers** (spec 49.2, 57.6 to 57.8): ENV's own RELEASE knob; RELEASE VEL drawn on NOTES and kept by MIDI
   recording; the band prices a kind's unison as the engine does; RESYNTH's analysis kept and edited as bars. Left:
   ratios editable, loop points, the analysis off the worklet thread.
-- **Names**: the fiction's own names for the real ones (tools/real_names.js, run by check_copy). Left for Paul: EUCLID,
-  PYTHAGOREAN, LA, DIMENSION, LF; the bare 303/808/909; CLAVINET, the grand and the electric grand; JUNO PAD and
-  PROPHET POLY.
+- **Names**: the fiction's own names for the real ones (tools/real_names.js, run by check_copy). Paul's calls, done:
+  EUCLID and PYTHAGOREAN kept (mathematics); the kind SPLICE (was LA), the chorus SPACE (was DIMENSION), the glottis
+  PULSE (was LF); no 303/808/909 in a name the screen shows (ACID BOX and the ACID basses, the BOOM and CLUB kits and
+  pads, BOOM SUB, the samples; checked by real_names' SHOWN), prose keeping them only as a genre's shorthand; the
+  samples and set CLAV, WARM GRAND, ELEC GRAND CUBE; the GM card's source named only in ui/CREDITS.txt. Older songs
+  load under the new names (S.RENAMED).
 - **Demo** (docs/DEMO.md): a ten-minute path, and twelve fixes found walking it (the PRESET menu by category, 32
   tooltips, icons, the console's 24-character cap). Open: CHIP LOAD near 200% on the three video songs; `next` in a
-  lesson moves the console's cursor; COURSES and HELP share an icon; THE RACKS' round knobs against spec 14.2.
+  lesson moves the console's cursor; COURSES and HELP share an icon. THE RACKS' round knobs: spec 14.2's one exception (the RACK view, a picture of
+  the hardware), tested as such.
 
 ## Next, in order
 

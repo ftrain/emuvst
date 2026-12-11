@@ -10,7 +10,7 @@ const St = window.S88State = /** @type {S88StateApi} */ ({});
 /** @type {UiState} */
 const SHAPE = {
   page: 'notes', track: 0, pad: 0, op: 0, oct: 0,
-  // NOTES: the piano roll, the drum grid, the 303 steps. tool 0 DRAW, 1 SELECT, 2 SUB; sel: indexes into the pattern's notes;
+  // NOTES: the piano roll, the drum grid, the STEPS. tool 0 DRAW, 1 SELECT, 2 SUB; sel: indexes into the pattern's notes;
   // sub: the SUB whose strip shows (section 19); sband: a SUB being drawn; sedit: a SUB's box being moved or resized
   roll: { scroll: 48, fscroll: 0, fold: 0, chord: 0, view: 0, tool: 0, sel: [], selKey: '', clip: null, band: null, lane: -1, ltool: 0, lline: null, mangle: -1, zx: 0, zy: 0, xs: 0, lz: 0, sub: 0, sband: null, sedit: null, tap: null },
   words: { pick: -1 }, // the note whose word is shown (NOTES' WORDS lane and LYRIC: spec 21.x)

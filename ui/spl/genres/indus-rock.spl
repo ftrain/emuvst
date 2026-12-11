@@ -18,7 +18,7 @@ drums(drums_electro_body())
 themes(themes_rock())
 
 drummer("DRUM:DEEP KIT", "DEEP", 3, 0)
-bass("ANALOG:ACID", "303", 0, 4, 0)
+bass("ANALOG:ACID", "ACID", 0, 4, 0)
 chair3("ANALOG:LADDER BASS", "SYNTH", "SYNTH", "STAB", -3, 0)
 lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -3, 0)
 colour(0, "HARD", 45, 60, 0, 0, 15, "NONE", 0, "FREE", 0)

@@ -18,7 +18,7 @@ drums(drums_electro_body())
 themes(themes_techno())
 
 drummer("DRUM:DRUM KIT", "10", 5, 0)
-bass("ANALOG:ACID", "303", 0, 7, 0)
+bass("ANALOG:ACID", "ACID", 0, 7, 0)
 chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "LINE", -10, 0)
 lead("VOICE:WHISPER", "VOX", "SINGER", "VARY", "NONE", 1, 0)
 colour(0, "SOFT", 55, 100, 0, 0, 8, "NONE", 0, "FREE", 0)

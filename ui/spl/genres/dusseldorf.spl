@@ -18,7 +18,7 @@ drums({K: "x.......x.x.....", S: backbeat(), H: sixteenths(), R: "......x.......
 themes(themes_city_pop())
 
 drummer("DRUM:TIGHT KIT", "TIGHT", 9, 1)
-bass("ANALOG:ACID", "303", 0, 6, 0)
+bass("ANALOG:ACID", "ACID", 0, 6, 0)
 chair3("ANALOG:LADDER BASS", "SYNTH", "SYNTH", "STAB", 15, 0)
 lead("VOICE:WHISPER", "VOX", "SINGER", "VARY", "NONE", -5, 1)
 colour(0, "SOFT", 30, 60, 0, 0, 20, "NONE", 0, "FREE", 0)

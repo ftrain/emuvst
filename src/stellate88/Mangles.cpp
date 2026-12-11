@@ -55,7 +55,7 @@ const MangleInfo MANGLES[MG_COUNT] = {
         { "range", "RANGE", 1, 3, 1, nullptr, "OCTAVES" },
         { "lock", "LOCK", 0, 1, 1, "OFF|ON", "ON: THE SAME LINE EVERY BAR UNTIL THE SEED CHANGES" },
         { "note", "ROOT", 24, 72, 36, nullptr, "THE LINE'S LOWEST ROOT" } },
-      "A 303 LINE IN THE SONG'S SCALE: SLIDES AND ACCENTS" },
+      "AN ACID LINE IN THE SONG'S SCALE: SLIDES AND ACCENTS" },
     { "THEME", "gen", ALL, "text", "1-..5-..3-.21-..", "Kx...x...x...x...Hx.x.x.x.x.x.x.x.", "A STELLATE THEME: . REST, - HOLD, 1..9 DEGREES, a..i DEGREES BELOW; DRUMS: Kx..X. PER LANE", 4, {
         { "note", "OCTAVE NOTE", 24, 96, 60, nullptr, "WHERE DEGREE 1 SITS" },
         { "follow", "FOLLOW", 0, 2, 0, "DEGREE|SEMITONE|NONE", "HOW IT FOLLOWS THE CHORD TRACK" },
@@ -88,7 +88,7 @@ const MangleInfo MANGLES[MG_COUNT] = {
     { "SLIDE", "rew", MO, nullptr, nullptr, nullptr, nullptr, 2, {
         { "slide", "SLIDE", 0, 100, 30, nullptr, "% OF NOTES THAT SLIDE IN" },
         { "accent", "ACCENT", 0, 100, 25, nullptr, "% OF NOTES ACCENTED" } },
-      "ADDS 303 SLIDES AND ACCENTS" },
+      "ADDS ACID SLIDES AND ACCENTS" },
     { "VELOCITY", "rew", ALL, nullptr, nullptr, nullptr, nullptr, 4, {
         { "curve", "CURVE", -100, 100, 0, nullptr, "SOFTER (-) OR HARDER (+)" },
         { "every", "ACCENT EVERY", 0, 16, 4, nullptr, "ACCENT THE NOTES ON EVERY NTH STEP (0: NONE)" },

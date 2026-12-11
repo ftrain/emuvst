@@ -31,7 +31,7 @@ A.selectTrack = (/** @type {number} */ t) => { U.track = Math.max(0, Math.min(t,
 /** a track's inserts (an older song's one insert read as a list) */
 A.inserts = (/** @type {any} */ tr) => Array.isArray(tr.inserts) ? tr.inserts : tr.insert && tr.insert.type !== 'OFF' ? [Object.assign({ on: 1 }, tr.insert)] : [];
 A.padName = (/** @type {any} */ tr, /** @type {number} */ k) => ((tr && tr.kit) || [])[k] && tr.kit[k].name ? tr.kit[k].name : 'PAD ' + (k + 1);
-/** on a narrow pad: '808 KICK' as KICK */
+/** on a narrow pad: 'BOOM KICK' as KICK */
 A.padShort = (/** @type {any} */ tr, /** @type {number} */ k) => A.padName(tr, k).replace(/^(\d{3}|PAD) (?=\S)/, '') || A.padName(tr, k);
 /** @type {Map<string, CommandSpec>} */
 const reg = new Map();

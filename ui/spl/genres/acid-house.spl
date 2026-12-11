@@ -18,7 +18,7 @@ drums({K: four(), C: backbeat(), O: offbeats(), H: eighths()})
 themes(["1.18.1.13.1.6b1.", "..5...5...5..5..", "....5-------4---"])
 
 drummer("DRUM:DRUM KIT", "10", 6, 0)
-bass("ANALOG:ACID", "303", 0, 6, 0)
+bass("ANALOG:ACID", "ACID", 0, 6, 0)
 chair3("SAMPLE:PIANO", "PIANO", "KEYS", "STAB", -15, 0)
 lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -18, 0)
 colour(0, "SOFT", 50, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
