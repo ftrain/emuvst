@@ -84,6 +84,9 @@ interface HiTableLo {
 interface S88AppApi {
 }
 interface S88ScreenApi {
+  /** (os/hires/course-card.js) a course's card over any page; the roll's overlay while it shows its voices */
+  courseCard(): void;
+  rollOverlay(g: { X: (s: number) => number, Y: (n: number) => number | null, rh: number, sw: number }): void;
   /** DESIGN's GENRE DESIGN, drawn (hires/pages/v-design-genre.js): the genres to open, and the genre being designed */
   designGenre: { list(x: number, y: number, w: number, h: number): void; draw(x: number, y: number, w: number, h: number): void };
   // (v-notes.js)

@@ -377,6 +377,12 @@ interface S88AppApi {
   consoleParts: { WORDS: Record<string, (w: string[], line: string) => any>, COMPLETE: Record<string, (w: string[]) => string[]>, out(s: string): void, err(s: string): void, trackHere(): number, runSpl(src: string, label: string): Promise<{ ok: boolean, out: string[], error?: string, line?: number }>, before: ((line: string) => boolean | Promise<boolean>)[], names(): string[], after: ((line: string) => void)[], reset: (() => void)[], links?: (ls: [string, string][]) => void };
   /** the lesson under way at the console (os/app/console-lesson.js), or null */
   lesson(): { name: string, title: string, at: number, steps: number, step: string } | null;
+  /** (COURSES, os/app/course.js) the courses shipped, the one under way as its card shows it, the roll's overlay, the card in words */
+  courses(): string[];
+  course(): { name: string, title: string, at: number, phases: number, phase: string, card: string[], task: string, check: number | string, example: boolean, passed: boolean, next: boolean, exampleOk: boolean, voices: number[] } | null;
+  courseOverlay(): { other: number, notes: { s: number, n: number, l: number }[], verts: (CPVert & { motion: string })[], marks: { at: number, voice: string, rule: string, text: string, unit: number }[], cf: number, cp: number } | null;
+  courseText(): string[];
+  courseParse(name: string, text: string): any;
   consolePreview(typing?: string): { from: number, to: number, notes: { s: number, n: number, l: number }[], ghost: { s: number, n: number, l: number }[], error: string, cursor: number, sel: number[] | null, span: number[], drum: boolean, unit: string } | null;
   /** the node kinds and listing of the tool open (S88Micro for MUSIC EFFECT, S88Pix for VIDEO EFFECT and WIPE) */
   designKit(): { NODES: Record<string, MicroNodeType>; listing(p: Partial<MicroProg>): string[] };

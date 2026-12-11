@@ -289,6 +289,7 @@ interface UiState {
   /** SPL (53): the script, its last run's output, the line that failed and why, the commands it ran */
   spl: { src: string; out: string[]; err: string; line: number; ran: number; name: string };
   console: { open: number; log: { k: 'in' | 'out' | 'err' | 'say', s: string }[]; hist: string[]; at: { kind: 'section' | 'scene' | 'track' | 'pattern', i: number }[]; more: string[]; draft: string; hi: number; focus: number; scroll: number; n: number; cur: { at: number, unit: string, sel: number[] | null, style: string } | null; links: { label: string, line: string }[] | null; clip: { steps: number, notes: { s: number, n: number, l: number }[] } | null; prefill: string };
+  course: { open: number; shown: string; marks: { at: number, voice: string, rule: string, text: string, unit: number }[]; lines: string[]; ok: number; checked: number };
   ui: UiToolkitState;
   /** notes held: on the screen's keyboard (by key id) and from the computer's keys */
   keys: { held: Record<string, number>; typed: Record<string, number> };
@@ -505,6 +506,26 @@ interface S88PhraseApi {
   fugue(subject: PNote[], o?: { voices?: number, key?: number, scale?: string, upto?: number }): { voices: PNote[][], len: number, plan: string[], stage: number, ends: number[] }; FUGUE_STAGES: string[];
 }
 declare var S88Phrase: S88PhraseApi;
+
+// ======================================================================= counterpoint.js: window.S88Counterpoint, two lines by the old rules
+type CPNote = { s: number, n: number, l: number };
+interface CPMark { at: number; voice: 'cp' | 'cf' | 'both'; rule: string; text: string; unit: number }
+interface CPVert { at: number; iv: number; num: number; name: string; kind: string; held: boolean; motion?: string }
+interface S88CounterpointApi {
+  SPECIES: string[];
+  RULES: Record<string, string>;
+  /** the rule sets a course may name instead of a species */
+  RULESETS: Record<string, { species: number, rules: string[], about: string }>;
+  /** what the old teaching books would mark in a line (cp) against a cantus (cf) */
+  check(o: { cf: CPNote[], cp: CPNote[], species?: number | string, key?: number, scale?: string }): { ok: boolean, marks: CPMark[], verts: CPVert[], above: boolean, species: number };
+  /** the sounds two lines make, at each place either strikes */
+  verticals(cf: CPNote[], cp: CPNote[]): (CPVert & { motion: string })[];
+  name(iv: number): string;
+  num(iv: number): number;
+  kind(iv: number): string;
+  motion(a1: number, b1: number, a2: number, b2: number): string;
+}
+declare var S88Counterpoint: S88CounterpointApi;
 
 // ======================================================================= micro.js: window.S88Micro, the DSP-88's microcode (section 49)
 /** a node of DESIGN's graph */

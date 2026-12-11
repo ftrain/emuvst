@@ -388,6 +388,7 @@ function roll(tr, p, x0, y0, w, h, xs, vis) {
   drawSubs(ctx, subBox, nt => { const r = rowOf(nt.n); return r < 0 || r >= rows ? null : [gx + nt.s * sw + 2, y0 + r * rh + 2, Math.max(3, Math.min(nt.l, p.len - nt.s) * sw - 4), Math.max(2, rh - 4)]; });
   if (U.roll.band && K.drag && K.drag.h.id === 'roll.grid') band(...U.roll.band);
   sband('roll.grid');
+  if (V.rollOverlay) V.rollOverlay({ X: st => gx + st * sw, Y: n => { const r = rowOf(n); return r < 0 || r >= rows ? null : y0 + r * rh; }, rh, sw }); // (a course's other voice and marks: os/hires/course-card.js)
   G.unclip();
   const at = (/** @type {number} */ mx, /** @type {number} */ my) => ({ s: clamp(Math.floor((mx - gx) / sw), 0, p.len - 1), r: clamp(Math.floor((my - y0) / rh), 0, rows - 1) });
   const noteAt = (/** @type {number} */ mx, /** @type {number} */ my) => { const { r } = at(mx, my), n = noteOfRow(r), fs = (mx - gx) / sw; return p.notes.findIndex(nt => nt.n === n && fs >= nt.s && fs < nt.s + nt.l); };

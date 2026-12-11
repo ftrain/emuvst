@@ -80,7 +80,10 @@ up and then I review an example, and then I do something, and go to the next pha
 A course is an SPL script in phases: a CARD (one idea, a modal over the page), an EXAMPLE (built, heard, shown), a TASK
 (the learner writes), a CHECK (rules run on what they wrote, marked on the notes), then NEXT. The checker is a library
 of its own (S88Counterpoint first: the species of the old teaching books), so later courses (harmony, the fugue, an acid
-line) reuse it. First: COUNTERPOINT, nine phases from the intervals heard to a two-voice piece of one's own. In work.
+line) reuse it. Built (spec 54.2 to 54.6): COUNTERPOINT, nine phases from the intervals heard to a two-voice piece of
+one's own, on HI-RES, LO-RES and the console (`course counterpoint`), checked by S88Counterpoint, species 1 to 5.
+Next: more courses (harmony, bass lines, drum grooves); a check that suggests the nearest mend; a choice of cantus;
+progress kept between visits; LO-RES SHOW zoomed to fit; HEAR through the transport.
 
 ### 1. DESIGN, built out [ROADMAP-DONE 14's "Voices you design ...", item 6; spec 49]
 

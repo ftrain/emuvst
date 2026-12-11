@@ -47,5 +47,6 @@ not moved to `app/` yet define them here too (the root README says how they move
 - `channel.js`
 - `pages/v-paint.js`
 - `pages/v-vid.js`
+- `course-card.js`: a course's card over any page, both screens, and its marks on the notes
 
 Uses: engine, composer, host, music, doc, core, app, video, toolkit.

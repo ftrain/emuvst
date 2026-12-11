@@ -173,6 +173,7 @@ function roll(r, wordT = false) { // (wordT: the WORDS view, spec 21.x: the note
   if (now >= s0 && now < s0 + vs) G.fill(gx + (now - s0) * cw, gy, 2, gh, K.PLAYHEAD);
   // the box being dragged out (SELECT, SUB)
   const dg = K.drag; if (dg && dg.h.id === 'lo.n.grid' && dg.box && dg.moved) { const bx0 = Math.min(dg.x0, dg.lx), by0 = Math.min(dg.y0, dg.ly); G.frame(bx0, by0, Math.abs(dg.lx - dg.x0), Math.abs(dg.ly - dg.y0), 'amber'); }
+  if (V.rollOverlay) V.rollOverlay({ X: s => gx + (s - s0) * cw, Y: n => { const i = rows.indexOf(n); return i < 0 ? null : rowY(i); }, rh, sw: cw }); // (a course's other voice and marks: os/hires/course-card.js)
   G.unclip();
   // where the steps shown are in the pattern: a thin bar along the bottom (a picture; the arrows and a drag move it)
   if (pat.len > vs) { const tx = gx + Math.round(s0 / pat.len * gw), tw = Math.max(6, Math.round(Math.min(vs, pat.len - s0) / pat.len * gw));

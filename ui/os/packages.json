@@ -37,17 +37,19 @@
   {
    "name": "music",
    "dir": "music",
-   "about": "Music theory the song needs everywhere: chord names, qualities and spellings, degrees in a key, what comes next, the chord library; a phrase as a line of text, read and written.",
+   "about": "Music theory the song needs everywhere: chord names, qualities and spellings, degrees in a key, what comes next, the chord library; a phrase as a line of text, read and written; two lines checked by the rules of counterpoint.",
    "exports": [
     "S88Chords",
-    "S88Phrase"
+    "S88Phrase",
+    "S88Counterpoint"
    ],
    "uses": [
     "engine"
    ],
    "files": [
     "theory.js",
-    "phrase.js"
+    "phrase.js",
+    "counterpoint.js"
    ]
   },
   {
@@ -190,6 +192,7 @@
     "console.js",
     "console-compose.js",
     "console-teach.js",
+    "course.js",
     "studios.js"
    ]
   },
@@ -282,7 +285,8 @@
     "pages/v-paint-text.js",
     "pages/v-paint-photo.js",
     "pages/v-motion.js",
-    "pages/v-vid.js"
+    "pages/v-vid.js",
+    "course-card.js"
    ]
   },
   {
@@ -326,6 +330,7 @@
     "lo-paint.js",
     "lo-motion.js",
     "lo-vid.js",
+    "lo-course.js",
     "lo-parity.js"
    ]
   },

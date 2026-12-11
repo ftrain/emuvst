@@ -1,0 +1,25 @@
+// STELLATE 88: LO-RES COURSES (docs/STELLATE88.md 54.2), a card of MORE: the courses, each a button that starts it,
+// and the one under way (its phase, CARD to bring the card back over the page, and the way on). The card itself, and
+// the marks on NOTES, are drawn for both screens by os/hires/course-card.js; the runner is os/app/course.js.
+(function () {
+'use strict';
+const G = window.S88G, V = window.S88V, U = V.U, A = window.S88App, LO = /** @type {S88LoRes} */ (V.lo);
+const ABOUT = /** @type {Record<string, string>} */ ({ counterpoint: 'Two tunes at once, each its own: nine phases, from two notes to a short piece over a cantus. A card each, an example to hear and see, a line to write, and a check.' });
+LO.add({ key: 'course', name: 'COURSES', icon: 'mHELP', tab: 'more', hi: null, tip: 'Courses: learn a craft a phase at a time, each with an example, a task and a check',
+  views: [{ key: 'list', name: 'COURSES', covers: ['course.open', 'course.next', 'course.back', 'course.hear', 'course.show', 'course.check', 'course.skip', 'course.stop', 'course.card'] }],
+  draw(r, p) {
+    const b = LO.header(r, p, { title: 'COURSES' }), c = A.course(), w = LO.textW(b), R = /** @type {any[]} */ ([]);
+    const para = (/** @type {string} */ s, /** @type {string | undefined} */ col = undefined) => G.wrap(s, w, 'small').forEach(l => R.push({ text: l, col }));
+    if (c) {
+      R.push({ head: 'UNDER WAY: ' + c.title + ', ' + (c.at + 1) + ' OF ' + c.phases });
+      para(c.phase, 'select'); if (c.task) para('YOUR TURN: ' + c.task);
+      for (const l of U.course.lines) para(l, U.course.ok ? 'plusDk' : 'rec');
+      R.push({ btn: { cmd: 'course.card', args: { open: true }, label: 'THE CARD' } });
+      if (c.check) R.push({ btn: { cmd: 'course.check', args: {}, label: 'CHECK' } });
+      R.push({ btn: { cmd: 'course.next', args: {}, label: c.at >= c.phases - 1 ? 'FINISH' : 'NEXT' } }, { btn: { cmd: 'course.stop', args: {}, label: 'STOP' } });
+    }
+    R.push({ head: 'THE COURSES' });
+    for (const n of A.courses()) { R.push({ btn: { cmd: 'course.open', args: { name: n }, label: n.toUpperCase() } }); if (ABOUT[n]) para(ABOUT[n], 'g5'); }
+    LO.form('lo.course', b, R, { pair: false });
+  } });
+})();

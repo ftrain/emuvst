@@ -7493,6 +7493,72 @@ parts written by hand: its countersubject in thirds and sixths and its middle en
 `S88Phrase.fugue` makes (its countersubject the subject inverted, no modulation). `ui/spl/examples/fugue.spl` is the
 short second example: the same subject given to `phrase.fugue` in four voices with `develop`, 16 bars.
 
+### 54.2 COURSES: learning a craft a phase at a time (2026-12-11)
+
+Paul, 2026-12-11: "How could we teach people? Start simple: Counterpoint. Modals pop up and then I review an example,
+and then I do something, and go to the next phase." A lesson (`lesson acid`, item 5) shows a song being made; a
+course teaches a craft. Each phase of a course has four parts:
+
+- a **CARD**: a few short lines, the phase's one idea, over whatever page is up;
+- an **EXAMPLE**, written on the example's own two tracks: HEAR plays it once through, SHOW opens it on NOTES with the
+  other voice outlined in its colour and each interval figured over the line (white an imperfect consonance, amber a
+  perfect one, red a dissonance). An example that breaks the rules on purpose (a `mistake`) shows its marks;
+- a **TASK**: what the learner writes, on the course's LINE track against its CANTUS (sometimes a line given to mend);
+- a **CHECK**: a named set of rules run on what they wrote, each broken rule a red frame on the note with a number,
+  and the same number on the card with a line in words.
+
+NEXT goes on once the check holds; SKIP always goes on; BACK undoes the phase, and what was changed in it; STOP leaves
+the course, what it made staying. Each phase is one undo step (`COURSE 3: THE MOTIONS`); between phases the machine is
+the learner's.
+
+### 54.3 A course is an SPL script
+
+`ui/spl/courses/NAME.spl`, using the library `course` (`ui/spl/course.spl`). Its marker lines: `course("TITLE")`,
+`voices(cantus, line, excantus, exline)` (the four tracks), then per phase `phase("TITLE")`, `card("...")` (one or
+more), `example(SPECIES)` or `mistake(SPECIES)` and the lines writing it, `task("...")` and the lines setting it up,
+`answer()` and the lines of a model answer, `check(SPECIES)` (1 to 5, or a named rule set: `consonance`). Notes are
+written by `voice(track, "c4 d4 e4/2 ~/2 f4*0.75", unit)`: a word a note, `/2` half a unit, `*0.75` three quarters, `~`
+a rest; `silence(track)` clears one. The runner (`ui/os/app/course.js`) cuts the script at its marker lines and leaves
+the answers out; run whole (`node tools/spl.js ui/spl/courses/counterpoint.spl`) the script makes the finished
+examples and the model answers, so the course's music is checked by the same rules as the learner's.
+
+### 54.4 The runner and its commands
+
+`course.open name=` (runs what comes before the first phase and the first phase), `course.next` (refused until the
+check holds or the phase is skipped; on the last phase, FINISH), `course.skip`, `course.back`, `course.hear which=`
+(`example` or `task`), `course.show which=`, `course.check`, `course.card open=` (the card, or tucked to a strip at
+the foot of the page with CHECK and CARD, so NOTES is free to write on) and `course.stop`. State: `U.course` (open,
+shown, marks, lines, ok, checked); the course itself is the runner's, read by `A.course()`. At THE CONSOLE the word
+`course` lists the courses and runs the rest (`course counterpoint`, `course check`, `course hear mine`), the ways on
+as links. On LO-RES, COURSES on MORE lists them and the one under way; the card fills the screen, its words dragged
+to read, its buttons a finger wide in two rows. HELP: THE MACHINE, COURSES, and a how-to.
+
+### 54.5 The counterpoint checker, S88Counterpoint
+
+`ui/os/music/counterpoint.js`, pure: `check({ cf, cp, species, key, scale })` returns `{ ok, marks, verts, above }`,
+each mark `{ at, voice, rule, text, unit }` (the step, which voice, the rule's name, a sentence, the cantus note it
+falls on). Each line is read legato (a note lasts until the next). The rules, as the species of the old teaching
+books give them: every vertical on a strong beat consonant; on weak beats a dissonance only as a passing or neighbour
+note (in third species also the cambiata), in fourth species only as a suspension resolving down by step; no
+parallel fifths, octaves or unisons (in second species not on beat after beat either); no hidden fifth or octave,
+reached by similar motion (first species); no unison but at the ends; begin on a perfect consonance, end on the
+octave or unison reached by step, one voice rising to it by the leading tone; a line moves (no note struck again, in
+fourth species held over instead); no tritone or augmented second leapt, no leap of a major sixth, a seventh or past an octave, a
+minor sixth only upward, a leap past a fourth stepped back from the other way, not three leaps in a row nor two one
+way past an octave; the line within a tenth, the two within a twelfth, not crossing; the notes of the key. Unit
+tests: `tests/counterpoint.test.mjs` (each rule right and wrong, and every example, given line and answer of the
+course run through it).
+
+### 54.6 COUNTERPOINT, the first course
+
+Nine phases: THE INTERVALS (consonance and dissonance, heard and figured), FIRST SPECIES, THE MOTIONS (a hidden fifth
+to mend), WHY PARALLELS ARE OUT (a mistake shown, parallel fifths to mend), SECOND, THIRD, FOURTH and FIFTH SPECIES,
+and A PIECE OF YOUR OWN over a new cantus. Cello for the cantus, oboe for the line, 80 BPM, a cantus note half a bar,
+eight to the four-bar pattern. Tests: `tests/ui/course.js` (the whole course from its commands, right and wrong
+answers, NEXT held back, SKIP, BACK, STOP; the console's word; the card and strip on HI-RES and LO-RES, the lints).
+Not yet: more courses (harmony, the bass line, the drum groove); a choice of cantus; a check that teaches as it marks
+(the nearest mend suggested); the learner's progress kept between visits.
+
 ## 55. Mangles written in SPL (2026-12-11, roadmap 5)
 
 Paul (2026-12-11): "Genres should also be written in SPL as should Mangles, etc, etc. Pretty much everything that can
