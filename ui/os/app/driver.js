@@ -83,7 +83,7 @@ const DRV_KEYS = { rate: 'Ticks a second: 50, 60, twice or four times 50, or wit
   'vib.depth': 'Vibrato depth, in cents each way', 'vib.speed': 'Vibrato speed: ticks a cycle', 'vib.delay': 'Ticks before the vibrato starts',
   porta: 'Portamento: cents a tick, in a straight line', hr: 'Hard restart: the note before lets go this many ticks early', chord: 'Notes struck together share one voice and cycle, ticks a note' };
 // the note AUDITION holds: the pad's on a drum track, else C on the keyboard's octave
-const auditionNote = (/** @type {CommandCtx} */ c) => c.drum ? (patchOf(c).note != null ? /** @type {number} */ (patchOf(c).note) : 36 + U.pad) : clamp(60 + (U.oct | 0) * 12, 24, 96);
+const auditionNote = (/** @type {CommandCtx} */ c) => c.drum ? U.pad : clamp(60 + (U.oct | 0) * 12, 24, 96);
 C.need('driver.on', hasDrv, 'the music driver on the sound');
 C.defs('driver', [
   { id: 'drv.add', args: {}, label: 'ADD A DRIVER', short: 'ADD A DRIVER', icon: 'plus', when: c => !hasDrv(c), tip: 'Give this sound a driver: four tick tables, all empty', gen: () => ({}),

@@ -8,6 +8,8 @@ const UI = path.join(__dirname, '..', 'ui');
 const J = f => JSON.parse(fs.readFileSync(path.join(UI, f)));
 const errors = [], err = (where, what) => errors.push(where + ': ' + what);
 const SAMPLES = new Set(J('samples.json').map(s => s.group));
+// (a card's samples count too: THE GM CARD's groups, there when a song puts the card in, section 58)
+for (const c of ['gm']) { const k = J('cards/' + c + '.json'); for (const g of k.programs.map(p => p.group).concat([k.drums.group])) SAMPLES.add(g); }
 const TABLES = new Set(J('tables.json').map(t => t.name));
 const OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'PHYS', 'ADD', 'SPECTRA', 'VECTOR', 'LA', 'SHAPER', 'FORMANT', 'CHAOS'];
 const FX = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER', 'REVERSE',
