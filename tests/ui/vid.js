@@ -253,7 +253,6 @@ module.exports = (H, assert) => {
   // (a new song keeps channels 2 to 4 down); played, the channel is out before its bar and in after, on the picture
   T['vid: a cue made on CUES is seen on the picture at its bar, its channel brought up with it, and plays from the bar before'] = async () => {
     const start = V.clone(M.song), vid = V.vid, st0 = M.status;
-    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
     try {
       C.exec('vid.fader', { ch: 0, value: 0 }); // (channel 1 down: only the cue's channel in the picture)
       C.exec('vid.cueAdd', {});
@@ -279,7 +278,6 @@ module.exports = (H, assert) => {
   // Text on a cue (roadmap 4.3): a WORDS cue gives its channel its text from its bar on, so titles change bar by bar
   T['vid: text on a cue: a WORDS cue gives a WORDS channel its text from its bar on; made on CUES, on LO-RES and from a line of SPL; one undo each'] = async () => {
     const start = V.clone(M.song), vid = V.vid, st0 = M.status, S = window.S88Schema;
-    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
     const at = pos => { M.status = { transport: { playing: true, posSteps: pos }, cur: M.song.tracks.map(t => t.cur | 0), playStep: M.song.tracks.map(() => 0), playPass: M.song.tracks.map(() => 0) }; };
     const sum = pos => { at(pos); vid.step(2); return vid.checksum(); };
     try {
@@ -338,7 +336,6 @@ module.exports = (H, assert) => {
   // PULSE (STROBE was a white flash: Paul found it dangerous), each source a page of its own, FULL SCREEN
   T['vid: PULSE is never a flash and never past 3 a second; an old STROBE reads as PULSE; a source\'s page changes its picture; FULL SCREEN'] = async () => {
     const start = V.clone(M.song), vid = V.vid, st0 = M.status;
-    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
     try {
       // ---- PULSE: at most a quarter toward white, a swell (not a step), spread out at fast tempos
       for (const bpm of [60, 120, 200, 300]) for (const pulse of [1, 2, 3]) {
@@ -385,7 +382,7 @@ module.exports = (H, assert) => {
       C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('CLIP') }); for (let q = 0; q < 8; ++q) C.exec('vid.knob', { ch: 0, j: q, value: 0 });
       C.exec('vid.knob', { ch: 0, j: 5, value: 1 }); vid.step(1); assert(vid.checksum(), 'REVERSE plays');
       { const g = new Uint8ClampedArray(1280 * 800 * 4); for (let i = 0; i < g.length; i += 4) { const f = Math.floor((i / 4) % 1280 / 160) + 8 * Math.floor(Math.floor(i / 4 / 1280) / 100); g[i] = f * 4; g[i + 1] = 255 - f * 4; g[i + 3] = 255; }
-        C.exec('vid.libSlot', { value: 7 }); await vid.libPut(vid.ui().clip, vid.library()[0], g); C.exec('vid.clip', { ch: 0, value: 7 }); }
+        C.exec('vid.libSlot', { value: 7 }); vid.library(); await vid.libraryReady(); await vid.libPut(vid.ui().clip, vid.library()[0], g); C.exec('vid.clip', { ch: 0, value: 7 }); }
       C.exec('vid.knob', { ch: 0, j: 5, value: 0 }); C.exec('vid.speed', { ch: 0, value: 64 }); C.exec('vid.knob', { ch: 0, j: 6, value: 255 });
       { vid.noteOn(0, 60, 100); vid.step(4); const a = vid.checksum(); C.exec('vid.knob', { ch: 0, j: 6, value: 0 }); vid.noteOn(0, 60, 100); vid.step(4); assert.notStrictEqual(vid.checksum(), a, 'SCRATCH: a note rocks the film'); }
       C.exec('vid.speed', { ch: 0, value: 0 });
@@ -516,7 +513,6 @@ module.exports = (H, assert) => {
   // Ad clips (roadmap 4.4): a box of BLOCKS as an ad, a moving clip of the chip's own parts
   T['vid: BLOCKS ads: a box set to AD plays a moving clip for a made-up business: two pictures, a wipe between them, its lines on cues, moved; on the air, and on both screens'] = async () => {
     const vid = V.vid, B = V.channel, S = window.S88Schema, boxes0 = JSON.parse(JSON.stringify(B.boxes())), keep = M.songJSON ? M.songJSON() : JSON.stringify(M.song), K = H.K;
-    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
     try {
       // ---- the ads are data the chip can play: valid channels and cues, lines that fit, no two alike
       assert(B.ADS.length >= 6 && new Set(B.adNames()).size === B.ADS.length, 'six ads or more, each its own name');
@@ -586,7 +582,6 @@ module.exports = (H, assert) => {
   // Karaoke's live line and score (roadmap 4.1), with a microphone the test makes: tones on and off the singer's notes
   T['vid: karaoke SING ALONG: the microphone (the host\'s) against the singer\'s notes: a score, the live line over the pitch bars; no microphone, it says so'] = async () => {
     const start = V.clone(M.song), vid = V.vid, st0 = M.status, Host = window.S88Host, KA = window.S88App.kara, G = window.S88G;
-    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
     const tone = m => { const b = new Float32Array(2048), hz = 440 * Math.pow(2, (m - 69) / 12); for (let i = 0; i < b.length; ++i) b[i] = 0.2 * Math.sin(2 * Math.PI * hz * i / 48000) + 0.1 * Math.sin(4 * Math.PI * hz * i / 48000); return b; };
     let micOn = false, hears = null, opened = 0;
     try {
@@ -650,7 +645,6 @@ module.exports = (H, assert) => {
     const bad = walk(path.join(UI, 'os')).filter(f => !/os\/video\/vse\.js$/.test(f) && /_vse_|\bVSE88\b|vse88\.js/.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(UI, f));
     assert.deepStrictEqual(bad, [], 'only os/video/vse.js reaches the chip\'s module');
     // a port's backend: the same calls, in plain values; the driver runs the song's video on it unchanged
-    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
     const real = X.backend(), seen = {}, wipes = ['CUT'];
     const fake = { start: (f, w) => { seen.start = [f, w]; return w ? { w: 384, h: 216 } : { w: 320, h: 200 }; }, tick: () => { seen.tick = (seen.tick | 0) + 1; return true; },
       stats: () => ({ cost: 1, next: 1, budget: 2, drawn: 1, frame: 1, vram: 1 }), rgba: () => new Uint8Array(320 * 200 * 4), checksum: () => 7, opacity: () => 0, note: () => -1,

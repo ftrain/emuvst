@@ -7,7 +7,7 @@ module.exports = (H, assert) => {
   const said = () => U.console.log.filter(e => e.k !== 'in').map(e => e.s);
   const run = async l => { U.console.log.length = 0; const r = await A.consoleLine(l); H.frames(1); return r; };
   T['console: a line is one undo step named by it, the session keeps its names, a block runs at its end'] = async () => {
-    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
+    const start = V.clone(M.song); A.consoleReset();
     try {
       const bpm = M.song.bpm, h = Doc.history.length;
       assert((await run('song.bpm value=' + (bpm === 100 ? 101 : 100))).ok, 'a command ran');
@@ -27,7 +27,7 @@ module.exports = (H, assert) => {
     } finally { A.consoleReset(); A.setSong(start); H.frames(1); }
   };
   T['console: in a track, its commands take the track; out leaves it; ls and lx loop a scene and a section'] = async () => {
-    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
+    const start = V.clone(M.song); A.consoleReset();
     try {
       const t = M.song.tracks.length - 1, nm = M.song.tracks[t].name;
       await run('in track ' + nm); assert(U.track === t && A.consolePrompt().includes(nm), 'in: the track chosen, the prompt shows it: ' + A.consolePrompt());
@@ -41,7 +41,7 @@ module.exports = (H, assert) => {
     } finally { C.exec('transport.stop', {}); A.consoleReset(); A.setSong(start); H.frames(1); }
   };
   T['console: composing: a line of notes written and heard, a selection shown and moved, harmonized, links followed, each one undo step'] = async () => {
-    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
+    const start = V.clone(M.song); A.consoleReset();
     try {
       const t = M.song.tracks.findIndex(x => x.mode !== 3 && x.mode !== 4 && x.patterns && x.patterns.length);
       assert(t >= 0, 'a melodic track');
@@ -72,12 +72,12 @@ module.exports = (H, assert) => {
     } finally { A.consoleReset(); U.console.cur = null; U.console.links = null; U.console.prefill = ''; A.setSong(start); H.frames(1); }
   };
   T['console: fugue: a figure selected becomes a fugue, a voice a melodic track, one undo step; develop adds the mangles'] = async () => {
-    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
+    const start = V.clone(M.song); A.consoleReset();
     try {
       const mel = M.song.tracks.map((x, i) => i).filter(i => M.song.tracks[i].mode !== 3 && M.song.tracks[i].mode !== 4 && (M.song.tracks[i].patterns || []).length);
       assert(mel.length >= 3, 'three melodic tracks');
       const pat = t => { const tr = M.song.tracks[t]; return tr.patterns[tr.cur || 0]; };
-      await run('in track ' + (mel[0] + 1)); await run('pattern.len value=32'); /* (two bars, whatever song the tests before left) */ await run('at bar 1'); await run('sel bar 1'); await run('= c4 [d e] f [e d]');
+      await run('in track ' + (mel[0] + 1)); await run('at bar 1'); await run('sel bar 1'); await run('= c4 [d e] f [e d]');
       const h = Doc.history.length;
       assert((await run('fugue 3 develop')).ok && said().some(s => /^A FUGUE IN 3 VOICES/.test(s)), 'said: ' + said().join('|'));
       assert(Doc.history.length === h + 1, 'one undo step');
@@ -93,7 +93,7 @@ module.exports = (H, assert) => {
     } finally { A.consoleReset(); U.console.cur = null; U.console.links = null; A.setSong(start); H.frames(1); }
   };
   T['console: composing from SPL: phrase.put, phrase.move and phrase.fugue from a script, a run one undo step; a refusal says why'] = async () => {
-    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
+    const start = V.clone(M.song); A.consoleReset();
     try {
       const mel = M.song.tracks.map((x, i) => i).filter(i => M.song.tracks[i].mode !== 3 && M.song.tracks[i].mode !== 4 && (M.song.tracks[i].patterns || []).length);
       const pat = t => { const tr = M.song.tracks[t]; return tr.patterns[tr.cur || 0]; }, t = mel[0], sn = p => p.notes.map(x => [x.s, x.n, Math.round(x.l)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -128,7 +128,7 @@ module.exports = (H, assert) => {
   const settle = async () => { for (let i = 0; i < 50; ++i) await Promise.resolve(); H.frames(1); };
   const type = s => { for (const ch of s) K.key({ key: ch }); H.frames(1); };
   T['console: lesson: a lesson runs a step at a time, each said, looping and one undo step; NEXT, AGAIN, BACK, SHOW, STOP; it goes on from the learner\'s notes'] = async () => {
-    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 60)); // (room under the history's cap)
+    const start = V.clone(M.song); A.consoleReset();
     const pat = t => { const tr = M.song.tracks[t]; return tr.patterns[tr.cur || 0]; }, errs = () => U.console.log.filter(e => e.k === 'err').map(e => e.s);
     try {
       await run('lesson'); assert(said().some(s => /^lesson fugue: A FUGUE.*8 STEPS/.test(s)) && said().some(s => /^lesson acid: .*7 STEPS/.test(s)) && U.console.links.length === 2, 'the lessons listed, a link each: ' + said().join('|'));
@@ -162,13 +162,13 @@ module.exports = (H, assert) => {
     } finally { C.exec('transport.stop', {}); A.consoleReset(); U.console.cur = null; U.console.links = null; U.console.prefill = ''; A.setSong(start); H.frames(1); }
   };
   T['console: a phrase as a value: x = sel keeps one, x | up 2 moves it (said, nothing written), y = x | inv keeps the result, = x writes it; a script reads it'] = async () => {
-    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 60)); // (room under the history's cap)
+    const start = V.clone(M.song); A.consoleReset();
     const errs = () => U.console.log.filter(e => e.k === 'err').map(e => e.s), heard = [], hp = A.hearPattern; A.hearPattern = (t, p) => { heard.push(p.notes.map(x => x.n)); };
     try {
       const key = M.song.key, scale = M.song.scale; await run('song.key value=0'); await run('song.scale value="MAJOR"');
       const t = M.song.tracks.findIndex(x => x.mode !== 3 && x.mode !== 4 && x.patterns && x.patterns.length), pat = () => { const tr = M.song.tracks[t]; return tr.patterns[tr.cur || 0]; };
       const bar1 = () => pat().notes.filter(x => x.s < 16).sort((a, b) => a.s - b.s || a.n - b.n).map(x => x.n);
-      await run('in track ' + (t + 1)); await run('pattern.len value=32'); await run('sel bar 1'); await run('= c4 [d e] f [e d]');
+      await run('in track ' + (t + 1)); await run('sel bar 1'); await run('= c4 [d e] f [e d]');
       const h = Doc.history.length; await run('x = sel');
       assert(said()[0] === 'x = c [d e] f [e d]' && Doc.history.length === h && A.consoleNames().names.includes('x'), 'x = sel: the selection kept as its line, nothing changed: ' + said().join('|'));
       heard.length = 0; await run('x | up 2'); assert(said()[0] === 'd [e f#] g [f# e]' && Doc.history.length === h && heard.length === 1 && heard[0][0] === 62, 'x | up 2: said and heard, not written: ' + said().join('|'));
@@ -184,7 +184,7 @@ module.exports = (H, assert) => {
     } finally { A.hearPattern = hp; A.consoleReset(); U.console.cur = null; U.console.links = null; A.setSong(start); H.frames(1); }
   };
   T['console: sound and osc: what the track could play and what its operator could be, as numbered links; one chosen is put on and heard, another number tries another, undo steps back'] = async () => {
-    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 60)); // (room under the history's cap)
+    const start = V.clone(M.song); A.consoleReset();
     const errs = () => U.console.log.filter(e => e.k === 'err').map(e => e.s), heard = [], hp = A.hearPattern; A.hearPattern = (t, p) => { heard.push({ t, n: p.notes.length, len: p.len }); };
     try {
       const t = M.song.tracks.findIndex(x => x.mode === 1 && x.patterns && x.patterns.length), tr = () => M.song.tracks[t], was = tr().patch.name;
@@ -261,7 +261,7 @@ module.exports = (H, assert) => {
     } finally { A.consoleReset(); A.setSong(start); H.frames(1); }
   };
   T['console: HI-RES, ` opens the strip typing; Return runs, Tab completes, up brings a line back, Escape closes; the lints hold'] = async () => {
-    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
+    const start = V.clone(M.song); A.consoleReset();
     try {
       C.exec('console.open'); H.frames(2);
       assert(K.edit && K.edit.id === 'console.field', 'the strip opens typing');
@@ -277,7 +277,7 @@ module.exports = (H, assert) => {
     } finally { K.edit = null; U.console.open = 0; A.consoleReset(); A.setSong(start); H.frames(1); }
   };
   T['console: LO-RES, the CONSOLE card of MORE by touch: HELP, a line typed and RUN, TAB, CLEAR'] = async () => {
-    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
+    const start = V.clone(M.song); A.consoleReset();
     const touch = { pointerType: 'touch', pointerId: 2, isPrimary: true };
     H.touched = H.touched || new Set();
     const tapId = id => { H.frames(1); const h = H.hit(id); assert(h, 'no control ' + id); const [x, y] = H.center(h); const was = new Map(C.reached);

@@ -10,7 +10,6 @@ const F = () => V.files;
 /** @type {LoBtnCell} */
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
 const VIEWS_OF_TAB = ['disks', 'disks', 'presets', 'init'];
-let lastTab = -1;
 
 /** @param {Rect} r @param {LoPage} p */
 function song(r, p) {
@@ -71,7 +70,9 @@ LO.add({ key: 'files', name: 'FILES', icon: 'pFiles', tab: 'more', hi: 'files', 
     { key: 'init', name: 'INIT', covers: ['init.part'] }],
   draw(r, p) {
     // (NEW SONG and OPEN go to a tab of HI-RES FILES: the view follows)
-    if (U.files.tab !== lastTab) { if (lastTab >= 0) U.lo.view.files = VIEWS_OF_TAB[clamp(U.files.tab | 0, 0, 3)]; lastTab = U.files.tab; }
+    // (the tab last seen is the store's, U.lo.filesTab: a store set back forgets it too)
+    const last = U.lo.filesTab == null ? -1 : U.lo.filesTab;
+    if (U.files.tab !== last) { if (last >= 0) U.lo.view.files = VIEWS_OF_TAB[clamp(U.files.tab | 0, 0, 3)]; U.lo.filesTab = U.files.tab; }
     const v = LO.viewOf('files');
     if (v === 'disks' || v === 'new') disks(r, p); else if (v === 'presets') presets(r, p); else if (v === 'init') inits(r, p); else song(r, p);
   } });

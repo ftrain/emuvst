@@ -42,8 +42,7 @@ module.exports = (H, assert) => {
       H.page('vid'); assert(H.texts.some(x => /^NOT RENDERED/.test(x.s)), 'the page shows it');
       // ---- a song of two bars, the drums on channel 1 with its envelope, karaoke on
       window.S88Doc.dispatch([O.set(['sections'], [Object.assign({}, M.song.sections.find(q => { const sc = M.song.scenes.find(x => x.id === q.scene); return sc && sc.pats[0] >= 0; }) || M.song.sections[0], { bars: 2 })])], { label: 'TEST' });
-      // (whatever a test before left on the channels: none soloed or muted, a plasma and a cycle at their own speed)
-      for (let ch = 0; ch < 4; ++ch) for (const k of ['solo', 'mute']) if (vid.get(M.song, ch, k)) C.exec('vid.' + k, { ch });
+      // (a plasma and a cycle at their own speed)
       C.exec('vid.fader', { ch: 0, value: 255 }); C.exec('vid.fader', { ch: 1, value: 255 }); C.exec('vid.gen', { ch: 0, value: 1 }); C.exec('vid.speed', { ch: 0, value: 64 }); C.exec('vid.gen', { ch: 1, value: 2 }); C.exec('vid.speed', { ch: 1, value: 64 });
       C.exec('vid.from', { ch: 0, value: 1 }); if (!vid.get(M.song, 0, 'env.on')) C.exec('vid.env', { ch: 0 }); if (!vid.kara(M.song).on) C.exec('vid.kara', {});
       const plan = R.plan({ bpm: M.song.bpm, bars: 2, fps: 30 });

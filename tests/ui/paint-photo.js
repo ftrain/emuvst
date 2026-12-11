@@ -5,17 +5,15 @@
 // look when its palette changes; a photo kept plays on a channel of the VSE-88; the lints hold; HELP has every command.
 // The photos are made here (ramps, a disc, a hashed grain).
 'use strict';
-const fs = require('fs'), path = require('path');
 module.exports = (H, assert) => {
   const { M, K, V } = H, C = window.S88C, A = window.S88App, PT = A.paint, PP = PT.photo, PH = PP.maths, vid = A.vid, Doc = window.S88Doc;
-  const UI = path.join(__dirname, '..', '..', 'ui');
   const T = {};
   const lints = what => { K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
     assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
   const free = () => { let f = 7; while (f >= 0 && vid.clips(M.song)[f]) f--; if (f < 0) { C.exec('vid.clipDel', { slot: 7 }, { confirmed: true }); f = 7; } return f; };
   // (whatever a test before left held or set is put away first)
   // (room under the history's cap first: these tests count their undo steps)
-  const open = slot => { Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); PP.hold('', null); for (const [key, value] of Object.entries(PH.DEF)) C.exec('paint.photo.set', { key, value }); H.page('vid'); C.exec('vid.view', { value: 8 }); C.exec('paint.slot', { value: slot }); C.exec('paint.frame', { value: 0 }); C.exec('paint.panel', { key: 'PHOTO' }); H.frames(2); };
+  const open = slot => { PP.hold('', null); for (const [key, value] of Object.entries(PH.DEF)) C.exec('paint.photo.set', { key, value }); H.page('vid'); C.exec('vid.view', { value: 8 }); C.exec('paint.slot', { value: slot }); C.exec('paint.frame', { value: 0 }); C.exec('paint.panel', { key: 'PHOTO' }); H.frames(2); };
   const same = (a, b) => a.length === b.length && Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
   const noise = (x, y) => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1274126177); return (h ^ (h >>> 16)) & 255; };
   const photo = (w, h) => { const data = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; ++y) for (let x = 0; x < w; ++x) { const g = noise(x, y) % 20, sun = (x - w * 0.7) ** 2 + (y - h * 0.3) ** 2 < (h * 0.15) ** 2;
@@ -143,10 +141,9 @@ module.exports = (H, assert) => {
 
   T['paint-photo: a photo kept plays on a channel of the VSE-88 as any picture does, pixel for pixel in its palette\'s colours'] = async () => {
     const slot = free(); const h0 = Doc.history.length;
-    open(slot); if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); } // (the chip loaded once, as VID's tests load it)
+    open(slot);
     PP.hold('hills.png', photo(800, 500)); set({ dither: 3, colours: 64 }); const m = PP.made(M.song);
     assert.strictEqual(C.exec('paint.photo.keep'), true);
-    for (const k of [0, 1, 2, 3]) for (const w of ['solo', 'mute']) if (vid.get(M.song, k, w)) C.exec('vid.' + w, { ch: k }); // (a SOLO or a MUTE a test before left on)
     for (const k of [0, 2, 3]) C.exec('vid.fader', { ch: k, value: 0 });
     C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf('CLIP') }); C.exec('vid.clip', { ch: 1, value: slot }); C.exec('vid.blend', { ch: 1, value: 0 }); C.exec('vid.fader', { ch: 1, value: 255 });
     vid.step(1); vid.step(1); const out = vid.rgba();

@@ -312,7 +312,7 @@ interface UiState {
     sx: number; sy: number; vy: number; vyt?: number; page: number; scene: number; len: number; explain: number;
     tip: { text: string; id: string; h?: Region } | null; sheet: LoSheet | null; pad: number; oct: number; last: string;
     scr: Record<string, FingerScroll>; numpad: { title: string; s: string; h: LoValueHooks } | null; shift: number; sel: number;
-    alone: number; lane: number; fx: number; dtool?: number;
+    alone: number; lane: number; fx: number; dtool?: number; filesTab?: number;
   };
   // set by the pages when first used
   /** NOTES: the mangle selected on each operator's chain */
