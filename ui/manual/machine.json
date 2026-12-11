@@ -179,6 +179,14 @@
     "phrase.fugue",
     "console.clear"
    ]
+  },
+  {
+   "name": "THE CONSOLE'S SCRIPTS",
+   "where": "the ` key: open",
+   "text": "open lists the machine's own scripts by kind: the songs, studies, racks, pictures, lessons and genres. open fugue puts one in SCRIPT and says how it begins; open run runs it, one undo step; open show reads it out a line at a time. Tab completes a word, a command's arguments, and what lesson, sound, osc and open take next.",
+   "cmds": [
+    "spl.open"
+   ]
   }
  ],
  "howto": [

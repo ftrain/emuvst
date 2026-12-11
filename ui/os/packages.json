@@ -322,6 +322,7 @@
     "lo-memory.js",
     "lo-help.js",
     "lo-console.js",
+    "lo-studios.js",
     "lo-paint.js",
     "lo-motion.js",
     "lo-vid.js",

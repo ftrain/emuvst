@@ -23,7 +23,7 @@ const O = /** @type {Record<string, (a: any) => any[]>} */ ({
   'vid.wipeFam': () => Array.from({ length: vid.ready() ? vid.wipeFamilies() : 0 }, (_, f) => vid.familyName(f)),
   'vid.wipePage': () => Array.from({ length: wipePages() }, (_, p) => 'PAGE ' + (p + 1)),
   'vid.knob': a => (vid.knobList(M.song, a.ch | 0)[a.j | 0] || {}).opts || [],
-  'vid.boxBg': () => BL().BACKS, 'vid.boxKind': () => BL().KINDS, 'vid.boxFont': () => vid.FONTS.slice(0, vid.cartIn() ? 12 : 4), 'vid.boxLook': () => vid.LOOKS,
+  'vid.boxBg': () => BL().BACKS, 'vid.boxKind': () => BL().KINDS, 'vid.boxFont': () => vid.facesIn(), 'vid.boxLook': () => vid.LOOKS,
   'vid.boxAd': () => BL().adNames(), 'vid.boxMusic': () => BL().musics(), 'vid.boxLen': () => BL().LENS, 'vid.boxWipe': () => ['CUT'].concat(vid.WIPES),
   'vid.boxPre': a => { const b = BL().boxes()[a.n | 0]; return b ? BL().presetsOf(b).map((/** @type {any[]} */ p) => p[0]) : []; },
 });

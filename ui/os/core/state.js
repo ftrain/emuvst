@@ -25,7 +25,7 @@ const SHAPE = {
   files: { tab: 0, kind: 'patches', cat: 'ALL', q: '', feel: 'ALL', sel: -1, songs: null, loading: false },
   // DESIGN (section 49): the tool on the left, the program (song.micro) being designed, the node selected, a cable being drawn
   design: { tool: 2, prog: 0, sel: '', wire: null, view: 0, g: null, gdirty: 0, gq: '', gsel: '' }, // g: GENRE DESIGN's genre being designed
-  spl: { src: '', out: [], err: '', line: 0, ran: 0 }, // SPL (53): the script being written, its last run's output, the line that failed and why, the commands it ran
+  spl: { src: '', out: [], err: '', line: 0, ran: 0, name: '' }, // SPL (53): the script being written, its last run's output, the line that failed and why, the commands it ran, the shipped script opened (spl.open)
   console: { open: 0, log: /** @type {{ k: 'in' | 'out' | 'err' | 'say', s: string }[]} */ ([]), hist: /** @type {string[]} */ ([]), at: /** @type {any[]} */ ([]), more: /** @type {string[]} */ ([]), draft: '', hi: -1, focus: 0, scroll: 0, n: 0, cur: /** @type {any} */ (null), links: /** @type {{ label: string, line: string }[] | null} */ (null), clip: /** @type {any} */ (null), prefill: '' }, // THE CONSOLE (54): open, what it showed, the lines typed, the part worked in, a block being gathered
   // the toolkit's: the open menu, the dialog, the field being typed in, the drag, what the pointer is over
   ui: { menu: null, dialog: null, edit: null, drag: null, hover: null, tipHide: false },

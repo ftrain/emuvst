@@ -21,6 +21,9 @@ vid.DISK = { name: 'FACES DISK 1', first: 12 };
 vid.isDiskFace = f => vid.FONTS.indexOf(f) >= vid.DISK.first;
 vid.CART = { name: 'TYPE CARTRIDGE 1', first: 4 };
 vid.isCartFace = f => { const k = vid.FONTS.indexOf(f); return k >= vid.CART.first && k < vid.DISK.first; };
+// the faces there are to choose: the type ROM's four, the cartridge's eight while it is in its slot, the disk's eight
+// while it is in the drive (a surface that has no slot or drive: in)
+vid.facesIn = () => vid.FONTS.filter(f => vid.isDiskFace(f) ? (!vid.diskIn || vid.diskIn()) : vid.isCartFace(f) ? (!vid.cartIn || vid.cartIn()) : true);
 vid.LOOKS = ['CHROME', 'AIRBRUSH', 'NEON', 'SOLID'];
 vid.BLENDS = ['ADD', 'MULTIPLY', 'SCREEN', 'DIFFERENCE', 'KEY'];
 vid.FPS = [30, 25];

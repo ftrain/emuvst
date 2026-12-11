@@ -135,6 +135,7 @@ interface VidMeter { fps: number; rate: number; next: number; budget: number; [k
 interface VidApi {
   GENS: string[]; FONTS: string[]; CART: { name: string; first: number };
   isCartFace(f: string): boolean;
+  facesIn(): string[];
   DISK: { name: string; first: number }; isDiskFace(f: string): boolean;
   /** (43.20) the pixel microcode: the kinds by slot, the song's picture designs of a kind, a channel's three as the chip's integers */
   PIX_KINDS: string[]; pixDesigns(s: Song, kind: string): [number, MicroProg][]; pixOf(s: Song, i: number): (number[] | null)[];

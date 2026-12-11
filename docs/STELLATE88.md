@@ -6419,6 +6419,12 @@ faces named under them) and under FACES DISK 1 on LO-RES SETUP. Out, a disk face
 `vse_disk`), the song keeps its face by name, and it says once which faces it wants. The cartridge's state does not
 touch the disk's faces. The chip's module grows from 613 to 790 KB.
 
+The faces offered for choosing are those in (`vid.facesIn`): the type ROM's four, the cartridge's eight while it is in,
+the disk's eight while it is in, whichever of the two is out. BLOCKS' FONT (`vid.boxFont`, which now declares its
+choices as `opts`) and PAINT's TEXT FACE (`paint.text.face`) list them; TEXT keeps a face as its place in that list and
+sets it in the chip's font of that name (`TX.font`), so with the cartridge out and the disk in BLOCK is the fifth face
+and still the chip's font 12. Tests: `tests/ui/disk.js`, `tests/ui/paint-text.js`.
+
 Tests: `tests/vse88.cpp` (each face draws, each differs, in every look; the golden of the eight; in, out, and with
 the cartridge out), `tests/ui/disk.js` (the real chip in node: the faces, the drive, the song's line, both screens).
 BLOCKS and PAINT's TEXT list their faces by the cartridge's rule and are as they were, but PAINT's TEXT, which takes
@@ -7314,11 +7320,37 @@ taken out):
    (sound, who, look, trim, tone), `colour`, `rule` (hold, anchor, walk, glue), `flag`, `origin`, `map`, `kin`.
    `design.genre.script` (SCRIPT, beside FROM THE LIBRARY) opens the genre in DESIGN's SCRIPT tool as its program: the
    factory's own script while the genre is the factory's unchanged, else the genre as it stands
-   (`A.designGenreScript`, the same writer the port used); RUN makes it again. Not yet: the factory's designs; the
-   themes and drum patterns THE LIBRARY lists read from `grooves` instead of from the genres.)*
+   (`A.designGenreScript`, the same writer the port used); RUN makes it again. Not yet: the factory's designs. THE LIBRARY's
+   themes and drum patterns need no second source: `B.library` (ui/stellate.js) builds them from the genres as
+   `ui/genres.json` has them, which the scripts make, a drum pattern once under the first genre that plays it, as
+   `grooves` names it; reading `grooves` alone would lose the patterns only one genre plays. Nothing is duplicated.)*
 7. The tests' set-ups as SPL.
 8. The algorithms: the band's composer and the genre machinery, once SPL is fast enough (a run compiled to closures,
    synchronous between commands).
+
+### 54.1 The machine's own scripts opened by name; Tab after a word (2026-12-11, roadmap 1.5)
+
+Every script the machine ships (`ui/spl/**`) can be opened to read, change and RUN. `A.SPL_SHIPPED` (os/app/spl.js)
+lists them by kind, a folder each: SONGS, EXAMPLES, LESSONS, STUDIES, RACKS, PICTURES, MANGLES and the LIBRARIES
+(`ui/spl/NAME.spl`); the 516 genres by `ui/spl/genres/index.json`. `tests/ui/console.js` holds the lists to the
+folders. A name is KIND/FILE or the file alone (the first kind that has it, a genre last): `spl.open name="fugue"`
+puts `songs/fugue.spl` in SCRIPT (`U.spl.src`, its path in `U.spl.name`, shown beside the buttons). On DESIGN's SCRIPT,
+OPEN (`spl.openMenu`) is the list, a kind a heading (the genres not: GENRE DESIGN's SCRIPT and `open` reach them).
+
+At THE CONSOLE, `open` lists the kinds as links, `open songs` a kind's scripts (`open genres`: all 516, a page at a
+time), `open NAME` opens one and says its first comment lines, with RUN, SHOW and THE LIST as links; `open run` runs
+what is open as one undo step (`A.splRun`), `open show` reads it out a numbered line at a time. LO-RES reaches it on
+its CONSOLE card, so a script can be read and run there though SCRIPT is HI-RES's.
+
+Tab after a word of the console's completes what the word takes (`A.consoleParts.COMPLETE`): `lesson` the lessons and
+NEXT, AGAIN, BACK, SHOW, STOP; `sound` USE and the kinds, `sound use` the track's sounds by name (a name of several
+words a word at a time); `osc` the kinds of operator, A to D and WAVE, `osc wave` the operator's waves; `open` the
+kinds and every script. After these words a name may hold `-` and `/`.
+
+The fugue from a script: `phrase.fugue` was already a command (the lesson's steps call it). FUGUE FOR THREE keeps its
+parts written by hand: its countersubject in thirds and sixths and its middle entry in the relative major are more than
+`S88Phrase.fugue` makes (its countersubject the subject inverted, no modulation). `ui/spl/examples/fugue.spl` is the
+short second example: the same subject given to `phrase.fugue` in four voices with `develop`, 16 bars.
 
 ## 55. Mangles written in SPL (2026-12-11, roadmap 5)
 
@@ -7426,6 +7458,14 @@ build a short study from `song.init`, on the library `ui/spl/studios.spl` (`tool
 
 Tests: `tests/studios.test.mjs` (every tool compiles and does what it says, in the core's interpreter or the engine;
 every piece is heard), `tests/ui/studios.js`, and TAPE and RAMP in `tests/micro.test.mjs`.
+
+### 56.1 THE STUDIOS on LO-RES (2026-12-11, roadmap 1b)
+
+A card of MORE, STUDIOS (`ui/os/lores/lo-studios.js`): each studio a heading and what it is, its tools a button each,
+its pieces a button each. DESIGN is HI-RES's, so a tool is not opened to be drawn: `studio.put` (name, or card and
+tool; t) opens it as a design of the song's, as `design.studio` does, and puts it on the track as a USER insert, as
+`design.use` does, one undo step; its four knobs are then the insert's on MIX. A piece opens at THE CONSOLE
+(`open studios/NAME`, 54.1), where RUN builds it and SHOW reads it. Test: `tests/ui/studios.js`.
 
 ## 57. SYNTHESIS: the kinds past DRUM (2026-12-11, roadmap 1c)
 

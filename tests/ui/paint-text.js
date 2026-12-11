@@ -59,11 +59,15 @@ module.exports = (H, assert) => {
     const flat = R.make(PT.W, PT.H); R.stamp(flat, PT.custom, 160, 100, 'MATTE'); assert(same(PT.frameOf(M.song, slot, 3), flat.px), 'landed');
     V.undo(); PT.setCustom(null); C.exec('paint.mode', { value: 0 }); C.exec('paint.move.preset', { value: 0 });
     // TYPE CARTRIDGE 1 out: four faces, NEWS a ghost saying why, the face shown SANS's last
-    vid.setCart(false); H.frames(1);
+    // (FACES DISK 1 out too: the ROM's four alone)
+    const disk0 = vid.diskIn(); vid.setDisk(false); vid.setCart(false); H.frames(1);
     assert.deepStrictEqual(TX.faces(), vid.FONTS.slice(0, 4)); assert.strictEqual(C.when('paint.text.face', { value: 4 }), false);
     assert(/CARTRIDGE/.test(C.whyNot('paint.text.face', { value: 4 })), C.whyNot('paint.text.face', { value: 4 }));
     assert.strictEqual(TX.get().face, 3, 'kept to the faces there are');
-    vid.setCart(true); H.frames(1); assert.strictEqual(TX.get().face, 4, 'back with the cartridge');
+    // the disk in, the cartridge out: the ROM's four, then the disk's eight, each set in its own chip font
+    vid.setDisk(true); H.frames(1);
+    assert.deepStrictEqual(TX.faces(), vid.FONTS.slice(0, 4).concat(vid.FONTS.slice(vid.DISK.first))); assert.strictEqual(TX.font(4), vid.DISK.first, 'BLOCK is the chip\'s font 12');
+    vid.setDisk(disk0); vid.setCart(true); H.frames(1); assert.strictEqual(TX.get().face, 4, 'back with the cartridge');
     // no words; no chip: AS A BRUSH a ghost, saying why
     set({ words: '   ' }); assert.strictEqual(C.when('paint.text.brush', {}), false); assert.strictEqual(C.whyNot('paint.text.brush', {}), 'Type the words first');
     set({ words: 'STELLATE 88' });

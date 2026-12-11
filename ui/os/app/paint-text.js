@@ -27,8 +27,10 @@ TX.OUTLINE_MAX = 3; TX.SHADOW_MAX = 8;
 /** @type {PaintTextValues} */
 const DEF = { words: 'STELLATE 88', face: 0, size: TX.SIZES.def, outline: 0, shadow: 0 };
 const own = () => { const u = PT.ui(); if (!u.opt) u.opt = {}; return u.opt.TEXT || (u.opt.TEXT = {}); };
-// the faces there are: the ROM's four, and the cartridge's eight while it is in its slot
-TX.faces = () => vid.FONTS.slice(0, !vid.cartIn || vid.cartIn() ? vid.FONTS.length : vid.CART.first);
+// the faces there are: the ROM's four, the cartridge's eight while it is in its slot, FACES DISK 1's eight while it is in
+// the drive (vid.facesIn); a face is its place in this list, the chip's font its place in vid.FONTS (TX.font)
+TX.faces = () => vid.facesIn();
+TX.font = (/** @type {number} */ face) => Math.max(0, vid.FONTS.indexOf(TX.faces()[face]));
 // the words kept to what the type ROM has: printable ASCII, TX.MAX letters
 TX.clean = s => String(s == null ? '' : s).replace(/[^\x20-\x7e]/g, '').slice(0, TX.MAX);
 TX.get = () => {
@@ -41,7 +43,7 @@ TX.put = v => Object.assign(own(), v);
 // the words' face as a mask cut to its letters (coverage at least half: the picture's pixels have one colour each),
 // or null (no words, no chip)
 TX.mask = v => {
-  const t = v.words.trim() ? PT.typeset(v.face, v.size, v.words) : null; if (!t || !t.mask) return null;
+  const t = v.words.trim() ? PT.typeset(TX.font(v.face), v.size, v.words) : null; if (!t || !t.mask) return null;
   let x0 = t.w, x1 = -1, y0 = t.h, y1 = -1;
   for (let y = 0; y < t.h; ++y) for (let x = 0; x < t.w; ++x) if (t.mask[y * t.w + x] >= 128) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) return null;
@@ -85,7 +87,7 @@ TX.brush = (fg, bg, v = TX.get()) => {
 let overWas = ['', null, 0];
 TX.over = (v = TX.get()) => {
   const k = [v.words, v.face, v.size].join('|'); if (overWas[0] === k && overWas[1] === PT.typeset) return overWas[2];
-  const t = v.words.trim() ? PT.typeset(v.face, v.size, v.words) : null, n = t ? Math.max(0, t.width - Math.min(t.w, PT.W)) : 0;
+  const t = v.words.trim() ? PT.typeset(TX.font(v.face), v.size, v.words) : null, n = t ? Math.max(0, t.width - Math.min(t.w, PT.W)) : 0;
   overWas = [k, PT.typeset, n]; return n;
 };
 // why there is nothing to set, in words ('' when there is)
@@ -104,8 +106,8 @@ const num = (id, key, label, min, max, tip) => ({ id, args: { value: 'int' }, la
 C.defs('vid', [
   { id: 'paint.text.words', args: { value: 'str' }, label: 'THE WORDS', noIcon: 'text', tip: 'What TEXT sets: one line, ' + TX.MAX + ' letters at most', writes: [],
     get: () => TX.get().words, gen: (c, r) => ({ value: ['STELLATE 88', 'NEWS AT TEN', 'Hello', ''][rnd(r, 4)] }), run: (c, a) => { TX.put({ words: TX.clean(a.value) }); } },
-  { id: 'paint.text.face', args: { value: 'int' }, label: 'FACE', noIcon: 'a choice', tip: 'The face for the words: the type ROM\'s, and the cartridge\'s while it is in', writes: [],
-    get: () => TX.get().face, opts: () => TX.faces(), when: (c, a) => a.value == null || (a.value | 0) < TX.faces().length, whyNot: 'That face is on TYPE CARTRIDGE 1, which is out of its slot',
+  { id: 'paint.text.face', args: { value: 'int' }, label: 'FACE', noIcon: 'a choice', tip: 'The face for the words: the type ROM\'s, the cartridge\'s and the disk\'s while each is in', writes: [],
+    get: () => TX.get().face, opts: () => TX.faces(), when: (c, a) => a.value == null || (a.value | 0) < TX.faces().length, whyNot: 'That face is on TYPE CARTRIDGE 1 or FACES DISK 1, which is out',
     gen: (c, r) => ({ value: rnd(r, TX.faces().length) }), run: (c, a) => { TX.put({ face: clamp(a.value | 0, 0, TX.faces().length - 1) }); } },
   num('paint.text.size', 'size', 'SIZE', TX.SIZES.min, TX.SIZES.max, 'How tall the capitals are, in pixels'),
   num('paint.text.outline', 'outline', 'OUTLINE', 0, TX.OUTLINE_MAX, 'A line this many pixels wide round the letters, in the background colour'),

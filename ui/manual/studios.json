@@ -27,6 +27,14 @@
       ]
     },
     {
+      "name": "ON A TRACK",
+      "where": "LO-RES: MORE, then STUDIOS",
+      "text": "The same cards for a finger. A tool's button puts it straight on the track in front as a USER insert, and its four knobs are then the insert's, on MIX. A piece's button opens its script at THE CONSOLE, where RUN builds it and SHOW reads it out a line at a time.",
+      "cmds": [
+        "studio.put"
+      ]
+    },
+    {
       "name": "THE RAZOR BLADE",
       "where": "AUDIO, under the recorder",
       "text": "SAMPLE puts the sample picked on the AUDIO track as a take. CUT HERE cuts the clip picked where the selection starts, and nothing moves or sounds different until you move a piece. SPLICE THE NEXT ON pulls the next clip up against this one, overlapped by ANGLE, fading one out as the other fades in.",
