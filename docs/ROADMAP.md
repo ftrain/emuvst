@@ -50,6 +50,10 @@ DESIGN.
    Sandboxed: no JavaScript, only commands and reads. Off the audio thread: the microcode stays the real-time layer.
    Versioned and frozen at a release, as the microcode is. Later (not v1): handlers (`on beat`, `on note`, `on bar
    17`) run at frame rate, and scripts kept with a song and shared.
+   Designs written in it too (Paul, 2026-12-11: "maybe we could embed that language in SPL"): an `effect`,
+   `source`, `effect` on the picture or `wipe` block of formulas (`out = in * (1 + sine(RATE) * DEPTH)`, `out = (x xor
+   y) + t`) compiled to DESIGN's graph, then to the microcode as a patch is; the graph shown on the board as if
+   patched. This is also the EXPR node Pd has and DESIGN lacks.
 
 6. **THE RACKS: modular synths, EAST, WEST and the big 70s system** (Paul, 2026-12-11: "Could we build modular synths
    of the west coast, east coast, and emu styles?" "It'd be nice if they were visual with wires"). Built on the USER
