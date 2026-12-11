@@ -242,10 +242,12 @@ function move(k) {
   c.sel = null; tell(w, unitSpan(w));
 }
 /** a line of notes written into the span (the selection, or from the cursor as long as the line) @param {string} src @param {string} line */
-function write(src, line) {
+async function write(src, line) {
   const w = need(); if (!w) return; if (w.drum) return K.err('A DRUM TRACK: ITS HITS ON NOTES OR LO-RES FOR NOW');
   const c = cur(), sel = c.sel;
-  const p = planPut(Object.assign({ t: w.t, text: src, from: sel ? sel[0] : c.at, fit: !!(c.at % BAR) }, sel ? { steps: sel[1] - sel[0] } : {}));
+  /** @type {string | undefined} */ let style;
+  if (isValue(src)) { const v = await phraseOf(src); if (v.error) return K.err(v.error); src = lineOf(v); style = 'notes'; } // (= x, = x | up 2: a phrase kept, moved)
+  const p = planPut(Object.assign({ t: w.t, text: src, style, from: sel ? sel[0] : c.at, fit: !!(c.at % BAR) }, sel ? { steps: sel[1] - sel[0] } : {}));
   if (p.error) return K.err(p.error);
   doPut(p, line); for (const x of p.warn) K.out(x); c.sel = p.sp;
   K.out(spanName(p.sp) + ': ' + text(/** @type {any} */ (where()), p.sp)); hear(/** @type {any} */ (where()), p.sp); links(NEXT);
@@ -260,6 +262,44 @@ function moveBy(line, how, by) {
   if (how === 'del') K.out(spanName(sp) + ': EMPTY'); else { K.out(spanName(sp) + ': ' + text(/** @type {any} */ (where()), sp)); hear(/** @type {any} */ (where()), sp); }
   links(NEXT);
 }
+
+// ============================================================ a phrase as a value
+// A phrase kept under a name is its line, a string of the session's (so a script reads it: phrase.put text=x):
+//   x = sel            the selection (or the cursor's unit) kept as x        = x           written at the cursor
+//   x | up 2 | rev     x moved, said and heard, nothing written              y = x | inv   kept as y; = x | harm: written
+// The moves are phrase.move's (up, down, oct, step, inv, rev, harm). A | before a move's name is a pipe; any other is a
+// bar line, as in a line of notes.
+const PIPE = /^\s*(up|down|oct|step|inv|rev|harm)(?:\s+(-?\d+))?\s*$/i, NOTE = /^[a-g](#|b)?-?\d?$/i;
+/** an expression's source and the moves piped after it @param {string} src */
+const pipes = src => { const segs = String(src).split('|'); /** @type {{ how: string, by: number | undefined }[]} */ const moves = [];
+  while (segs.length > 1) { const m = PIPE.exec(segs[segs.length - 1]); if (!m) break; moves.unshift({ how: m[1].toLowerCase(), by: m[2] == null ? undefined : +m[2] }); segs.pop(); }
+  return { head: segs.join('|').trim(), moves }; };
+const isName = (/** @type {string} */ s) => /^[a-z_]\w*$/i.test(s) && !NOTE.test(s) && K.names().includes(s);
+/** is this a phrase by name or through a pipe, not a plain line of notes? @param {string} src */
+const isValue = src => { const p = pipes(src); return p.moves.length > 0 || isName(p.head) || /^sel$/i.test(p.head); };
+/** the phrase an expression gives: its notes from step 0 and how long it is @param {string} src @returns {Promise<any>} */
+const phraseOf = async src => {
+  const p = pipes(src), k = keyOf(); /** @type {PNote[]} */ let ns; let steps = BAR;
+  if (/^sel$/i.test(p.head)) { const w = where(); if (!w || w.drum) return { error: 'NO MELODIC PATTERN HERE: in track NAME FIRST' }; const sp = span(w); steps = sp[1] - sp[0]; ns = notesIn(w, sp).map((/** @type {any} */ o) => ({ s: o.x.s - sp[0], n: o.x.n, l: Math.max(1, Math.round(o.x.l)) })); }
+  else { let line = p.head;
+    if (isName(line)) { const r = await K.runSpl('say ' + line, ''); line = r.ok ? String(r.out[0]) : ''; const rd = PH.read(line, { key: k.key, scale: /** @type {any} */ (k.scale) }); if (!line.trim() || !rd.ok) return { error: p.head + ' IS NOT A PHRASE (x = sel KEEPS ONE)' }; ns = rd.notes; steps = rd.steps; }
+    else { const st = cur().style, rd = st === 'tracker' ? PH.readTracker(line) : PH.read(line, { key: k.key, scale: /** @type {any} */ (k.scale), mode: st === 'intervals' ? 'interval' : undefined }); if (!rd.ok) return { error: 'NOT A PHRASE: ' + rd.error }; ns = rd.notes; steps = rd.steps; } }
+  for (const m of p.moves) ns = MOVES[m.how](ns, m.by, k, [0, steps]).filter(x => x.n >= 0 && x.n <= 127 && x.s >= 0 && x.s < steps);
+  return { error: '', notes: ns, steps };
+};
+/** a phrase as its line, in notes (what a name keeps) @param {{ notes: PNote[], steps: number }} v */
+const lineOf = v => { const k = keyOf(); return PH.write(v.notes, { key: k.key, steps: v.steps, scale: /** @type {any} */ (k.scale) }); };
+K.before.push(async line => {
+  const m = /^([a-z_]\w*)\s*=\s*(.+)$/i.exec(line), src = m ? m[2] : line;
+  if (line.includes('\n') || !isValue(src) || (!m && (K.WORDS[line.split(/\s+/)[0]] || !pipes(src).moves.length))) return false; // (a word's own line; SPL's)
+  if (m && (K.WORDS[m[1]] || NOTE.test(m[1]))) { K.err(m[1] + ' IS ' + (NOTE.test(m[1]) ? 'A NOTE' : 'A WORD OF THE CONSOLE') + ': ANOTHER NAME'); return true; }
+  const v = await phraseOf(src); if (v.error) { K.err(v.error); return true; }
+  const t = lineOf(v);
+  if (m) { const set = JSON.stringify(t), r = await K.runSpl((K.names().includes(m[1]) ? '' : 'let ') + m[1] + ' = ' + set, ''); if (!r.ok) { K.err(String(r.error)); return true; } K.out(m[1] + ' = ' + t); links([['WRITE IT HERE', '= ' + m[1]], ['AN OCTAVE UP', m[1] + ' | oct 1'], ['UPSIDE DOWN', m[1] + ' | inv'], ['BACKWARDS', m[1] + ' | rev']]); }
+  else { K.out(t); links([['WRITE IT HERE', '= ' + src]]); }
+  const w = where(); if (w && !w.drum && v.notes.length && A.hearPattern) A.hearPattern(w.t, { len: v.steps, notes: v.notes });
+  return true;
+});
 
 // ============================================================ the little roll's view
 /** what the surfaces draw beside the console: the notes around the cursor (two bars, or the selection's), the cursor,

@@ -368,7 +368,7 @@ interface S88AppApi {
   consoleComplete(text: string, script?: boolean): { text: string, list: string[] };
   consoleHint(text: string): { sig: string, tip: string, error: string };
   consoleReset(): void;
-  consoleParts: { WORDS: Record<string, (w: string[], line: string) => any>, out(s: string): void, err(s: string): void, trackHere(): number, runSpl(src: string, label: string): Promise<{ ok: boolean, out: string[], error?: string, line?: number }>, after: ((line: string) => void)[], reset: (() => void)[], links?: (ls: [string, string][]) => void };
+  consoleParts: { WORDS: Record<string, (w: string[], line: string) => any>, out(s: string): void, err(s: string): void, trackHere(): number, runSpl(src: string, label: string): Promise<{ ok: boolean, out: string[], error?: string, line?: number }>, before: ((line: string) => boolean | Promise<boolean>)[], names(): string[], after: ((line: string) => void)[], reset: (() => void)[], links?: (ls: [string, string][]) => void };
   /** the lesson under way at the console (os/app/console-lesson.js), or null */
   lesson(): { name: string, title: string, at: number, steps: number, step: string } | null;
   consolePreview(typing?: string): { from: number, to: number, notes: { s: number, n: number, l: number }[], ghost: { s: number, n: number, l: number }[], error: string, cursor: number, sel: number[] | null, span: number[], drum: boolean, unit: string } | null;

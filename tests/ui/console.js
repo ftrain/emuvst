@@ -161,6 +161,28 @@ module.exports = (H, assert) => {
       await run('lesson nosuch'); assert(errs().some(s => /NO LESSON CALLED NOSUCH/.test(s)), 'a lesson there is not');
     } finally { C.exec('transport.stop', {}); A.consoleReset(); U.console.cur = null; U.console.links = null; U.console.prefill = ''; A.setSong(start); H.frames(1); }
   };
+  T['console: a phrase as a value: x = sel keeps one, x | up 2 moves it (said, nothing written), y = x | inv keeps the result, = x writes it; a script reads it'] = async () => {
+    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 60)); // (room under the history's cap)
+    const errs = () => U.console.log.filter(e => e.k === 'err').map(e => e.s), heard = [], hp = A.hearPattern; A.hearPattern = (t, p) => { heard.push(p.notes.map(x => x.n)); };
+    try {
+      const key = M.song.key, scale = M.song.scale; await run('song.key value=0'); await run('song.scale value="MAJOR"');
+      const t = M.song.tracks.findIndex(x => x.mode !== 3 && x.mode !== 4 && x.patterns && x.patterns.length), pat = () => { const tr = M.song.tracks[t]; return tr.patterns[tr.cur || 0]; };
+      const bar1 = () => pat().notes.filter(x => x.s < 16).sort((a, b) => a.s - b.s || a.n - b.n).map(x => x.n);
+      await run('in track ' + (t + 1)); await run('sel bar 1'); await run('= c4 [d e] f [e d]');
+      const h = Doc.history.length; await run('x = sel');
+      assert(said()[0] === 'x = c [d e] f [e d]' && Doc.history.length === h && A.consoleNames().names.includes('x'), 'x = sel: the selection kept as its line, nothing changed: ' + said().join('|'));
+      heard.length = 0; await run('x | up 2'); assert(said()[0] === 'd [e f#] g [f# e]' && Doc.history.length === h && heard.length === 1 && heard[0][0] === 62, 'x | up 2: said and heard, not written: ' + said().join('|'));
+      await run('y = x | inv | oct 1'); assert(/^y = c5 \[b4 a\] g \[a b\]$/.test(said()[0]), 'pipes in turn, kept under another name: ' + said()[0]);
+      await run('say y'); assert(said()[0] === 'c5 [b4 a] g [a b]', 'a phrase is a string of the session\'s: SPL reads it');
+      await run('= y'); assert(JSON.stringify(bar1()) === '[72,71,69,67,69,71]' && Doc.history.length === h + 1, '= y writes it, one undo step: ' + JSON.stringify(bar1()));
+      await run('= x | harm'); assert(bar1().length === 12 && bar1()[0] === 60 && bar1()[1] === 64, '= x | harm: moved and written: ' + JSON.stringify(bar1()));
+      await run('phrase.put text=x bar=1 bars=1'); assert(JSON.stringify(bar1()) === '[60,62,64,65,64,62]', 'a command takes the phrase by its name');
+      await run('= c d | e f'); assert(!errs().length, 'a | that is no move is a bar line still');
+      await run('up = sel'); assert(errs().some(s => /up IS A WORD/.test(s)), 'a word of the console is no name');
+      await run('nosuch | up 2'); assert(errs().length > 0, 'a name there is not');
+      await run('song.key value=' + key); await run('song.scale value="' + scale + '"');
+    } finally { A.hearPattern = hp; A.consoleReset(); U.console.cur = null; U.console.links = null; A.setSong(start); H.frames(1); }
+  };
   T['console: sound and osc: what the track could play and what its operator could be, as numbered links; one chosen is put on and heard, another number tries another, undo steps back'] = async () => {
     const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 60)); // (room under the history's cap)
     const errs = () => U.console.log.filter(e => e.k === 'err').map(e => e.s), heard = [], hp = A.hearPattern; A.hearPattern = (t, p) => { heard.push({ t, n: p.notes.length, len: p.len }); };
