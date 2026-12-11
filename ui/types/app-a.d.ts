@@ -92,7 +92,11 @@ interface VidCue { bar: number; ch: number; do: string; wipe: number; beats: num
 interface VidClip {
   name: string; n: number; pal: number[]; data: string;
   note?: string; url?: string; title?: string; year?: string; cat?: string; licence?: string;
+  /** (43.18) PAINT's: a string a frame, in place of data; colour cycling's ranges */
+  fd?: string[]; cycle?: VidCycle[];
 }
+/** a range of a clip's palette turned round as it plays (43.18) */
+interface VidCycle { lo: number; hi: number; rate: number; beat: number; rev: number; on: number }
 /** karaoke's lines */
 interface VidKara { on: number; t: number; bars: number }
 /** the song's video (song.video) */
@@ -168,6 +172,9 @@ interface VidApi {
   ui(): VidUi;
   clipFromRGBA(name: string, frames: ArrayLike<number>[]): VidClip;
   clipFrames(clip: VidClip | null | undefined): Uint8Array[] | null;
+  /** one frame as (count, index) pairs in base64, and back (43.18) */
+  frameTo(px: ArrayLike<number>): string;
+  frameFrom(b64: string): Uint8Array;
   testCard(): VidClip;
   clipBytes(s: Song): number;
   LIB_FRAMES: number[];
@@ -530,6 +537,8 @@ interface S88AppApi {
   subPlaying(c: CommandCtx, k: number): number | null;
   /** the VSE-88 (video.js) */
   vid: VidApi;
+  /** PAINT, the VSE-88's paint program (paint.js, 43.18) */
+  paint: PaintApi;
   videoParts: VideoParts;
   // (mix.js)
   /** a LOW CUT's value as it reads */

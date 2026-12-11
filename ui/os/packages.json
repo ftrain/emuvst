@@ -120,7 +120,7 @@
    "name": "app",
    "dir": "app",
    "about": "Each page's logic and commands, no drawing: what every surface runs by name. Shared helpers on S88App (A).",
-   "exports": [],
+   "exports": ["S88Raster", "S88Dve"],
    "uses": [
     "engine",
     "host",
@@ -152,6 +152,13 @@
     "words.js",
     "video.js",
     "vid.js",
+    "raster.js",
+    "dve.js",
+    "paint.js",
+    "paint-shapes.js",
+    "paint-brush.js",
+    "paint-move.js",
+    "paint-palette.js",
     "blocks.js",
     "budget.js",
     "cube.js",
@@ -242,6 +249,10 @@
     "pages/v-design-genre.js",
     "vid.js",
     "channel.js",
+    "pages/v-paint.js",
+    "pages/v-paint-brush.js",
+    "pages/v-paint-move.js",
+    "pages/v-paint-palette.js",
     "pages/v-vid.js"
    ]
   },

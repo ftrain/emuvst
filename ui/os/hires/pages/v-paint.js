@@ -1,0 +1,158 @@
+// STELLATE 88 page: VID's PAINT view (docs/STELLATE88.md 43.18), the paint program's screen in the manner of 1988: the
+// picture big on the left (where VID shows its picture), the toolbox down the right. The canvas is the frame painted,
+// its palette's colours; a stroke is previewed as the pointer moves (the tool run on a copy) and stored on release as
+// one command, paint.stroke, which replays it (os/app/paint.js). The other button draws in the background colour. The
+// right: the picture (its slot, its frames), the tools (PT.tools, each file's own), the brushes and the draw mode, the
+// colours (FG over BG, the palette 32 a row; the other button sets BG), then the panel chosen among the ones other
+// files add (V.paintPanels: the palette's editor, MOVE, the TV's guides ...). Things drawn over the canvas (the safe
+// areas, a grid) are V.paintOverlays'. Called by v-vid.js for VID's view 8.
+(function () {
+'use strict';
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C;
+const A = window.S88App, PT = A.paint, vid = A.vid;
+/** @type {Record<string, (x: number, y: number, w: number, h: number) => void>} */
+V.paintPanels = V.paintPanels || {}; // (key -> its drawing; the panel itself, its name and tip, is the core's: PT.panel)
+/** @type {PaintOverlay[]} */
+V.paintOverlays = V.paintOverlays || [];
+// ======================================================================= the canvas
+/** @type {RgbaCanvas | null} */ let cvs = null;
+/** @type {{ px: Uint8Array | null, pal: number[] | null, key: number }} */ let shown = { px: null, pal: null, key: -1 };
+const rgba = new Uint8ClampedArray(PT.W * PT.H * 4), rgba32 = new Uint32Array(rgba.buffer);
+// the stroke under way: the frame as it was, the preview, the points, the tool and the colour
+/** @type {{ base: Uint8Array, bm: RasterBitmap, pts: number[][], tool: PaintTool, fg: number, frame: number, slot: number } | null} */ let stroke = null;
+// the palette's 12-bit colours as RGBA words (little-endian: R first)
+const lutOf = (/** @type {number[]} */ pal) => Uint32Array.from({ length: 256 }, (_, k) => { const c = pal[k] | 0; return (0xFF000000 | (((c & 15) * 17) << 16) | ((((c >> 4) & 15) * 17) << 8) | (((c >> 8) & 15) * 17)) >>> 0; });
+/** @param {Uint8Array} px @param {number[]} pal @param {boolean} key */
+function refresh(px, pal, key) {
+  if (shown.px === px && shown.pal === pal && shown.key === (key ? 1 : 0) && cvs) return;
+  const lut = lutOf(pal);
+  if (key) for (let i = 0; i < px.length; ++i) rgba32[i] = px[i] ? lut[px[i]] : ((((i % PT.W) >> 3) + ((i / PT.W | 0) >> 3)) & 1 ? 0xFF555555 : 0xFF333333) >>> 0;
+  else for (let i = 0; i < px.length; ++i) rgba32[i] = lut[px[i]];
+  if (!cvs) cvs = G.rgbaCanvas(PT.W, PT.H);
+  if (cvs) cvs.put(rgba);
+  shown = { px, pal, key: key ? 1 : 0 };
+}
+// the view of the canvas on the screen: where, how big a picture pixel is, the corner shown (magnified)
+/** @param {number} x @param {number} y @param {number} w @param {number} h @returns {PaintView} */
+function viewOf(x, y, w, h) {
+  const u = PT.ui(), z = [1, 2, 4].includes(u.zoom) ? u.zoom : 1, sc = Math.min(w / PT.W, h / PT.H) * z, vw = Math.round(PT.W / z), vh = Math.round(PT.H / z);
+  u.zx = Math.max(0, Math.min(PT.W - vw, u.zx | 0)); u.zy = Math.max(0, Math.min(PT.H - vh, u.zy | 0));
+  const cw = Math.round(vw * sc), ch = Math.round(vh * sc);
+  return { x: x + Math.round((w - cw) / 2), y: y + Math.round((h - ch) / 2), w: cw, h: ch, scale: sc, zx: u.zx, zy: u.zy, zoom: z, vw, vh };
+}
+const pick = (/** @type {PaintView} */ v, /** @type {number} */ mx, /** @type {number} */ my) => [Math.max(-64, Math.min(PT.W + 63, v.zx + Math.floor((mx - v.x) / v.scale))), Math.max(-64, Math.min(PT.H + 63, v.zy + Math.floor((my - v.y) / v.scale)))];
+// the tool run on the preview: freehand a piece at a time, a shape again from the frame as it was
+/** @param {number[]} p */
+function grow(p) {
+  const d = stroke; if (!d) return;
+  const last = d.pts[d.pts.length - 1]; if (last && last[0] === p[0] && last[1] === p[1]) return;
+  if (d.tool.kind === 'click') return;
+  d.pts.push(p);
+  if (!d.tool.apply) return; // (a tool of its own command: the band is drawn over)
+  const o = PT.ctx(M.song, { tool: d.tool.key, fg: d.fg });
+  if (d.tool.kind === 'free') d.tool.apply(d.bm, d.pts.slice(-2), o);
+  else { d.bm.px.set(d.base); d.tool.apply(d.bm, d.pts, o); }
+}
+V.paintCanvas = (x, y, w, h) => {
+  const u = PT.ui(), s = M.song, c = PT.clip(s, u.slot), n = c ? c.n : 0;
+  if (u.frame >= Math.max(1, n)) u.frame = Math.max(0, n - 1);
+  G.fill(x - 2, y - 2, w + 4, h + 4, 'black');
+  const v = viewOf(x, y, w, h), px = stroke ? stroke.bm.px : PT.frameOf(s, u.slot, u.frame), pal = c ? PT.palShown(c) : defPal();
+  if (px) { refresh(px, pal, !!u.key); if (cvs) G.imageCrop(cvs.canvas, v.zx, v.zy, v.vw, v.vh, v.x, v.y, v.w, v.h); }
+  else { G.fill(v.x, v.y, v.w, v.h, 'black'); K.label('paint.empty', v.x + 16, v.y + v.h / 2, v.w - 32, 'SLOT ' + (u.slot + 1) + ' IS EMPTY: DRAW, AND IT IS A PICTURE', 'g8', 'ui', 'center'); }
+  for (const o of V.paintOverlays) if (o.on()) o.draw(v);
+  // a tool of its own command, dragged: its band, from the press to the pointer
+  if (stroke && stroke.tool.band && stroke.pts.length) {
+    const p0 = V.paintAt(v, stroke.pts[0]), p1 = V.paintAt(v, stroke.pts[stroke.pts.length - 1]);
+    G.clip(v.x, v.y, v.w, v.h);
+    if (stroke.tool.band === 'line') { G.line(p0[0], p0[1], p1[0], p1[1], 'white', 1); }
+    else { const bx = Math.min(p0[0], p1[0]), by = Math.min(p0[1], p1[1]), bw = Math.abs(p1[0] - p0[0]) + v.scale, bh = Math.abs(p1[1] - p0[1]) + v.scale; G.frame(bx - 1, by - 1, bw + 2, bh + 2, 'black'); G.frame(bx, by, bw, bh, 'white'); }
+    G.unclip();
+  }
+  const t = PT.toolOf(u.tool) || PT.tools[0]; if (!t) return;
+  K.region(v.x, v.y, v.w, v.h, { id: 'paint.canvas', cursor: t.cursor || 'pencil', cmd: 'paint.stroke', tip: 'The picture: ' + t.tip.replace(/\.$/, '').toLowerCase() + '. The other button: the background colour',
+    down: (mx, my, e) => {
+      const base = PT.frameOf(M.song, u.slot, u.frame) || (PT.clip(M.song, u.slot) ? null : new Uint8Array(PT.W * PT.H)); if (!base) return;
+      const p = pick(v, mx, my), fg = e && /** @type {MouseEvent} */ (e).button === 2 ? u.bg : u.fg;
+      stroke = { base, bm: { w: PT.W, h: PT.H, px: base.slice() }, pts: [p], tool: t, fg, frame: u.frame, slot: u.slot };
+      if (t.apply) t.apply(stroke.bm, [p], PT.ctx(M.song, { tool: t.key, fg }));
+    },
+    move: (mx, my) => grow(pick(v, mx, my)),
+    up: () => { const d = stroke; stroke = null; if (!d || d.slot !== u.slot) return; if (d.tool.cmd) C.exec(d.tool.cmd, { pts: d.pts }); else C.exec('paint.stroke', { pts: d.pts, tool: d.tool.key, fg: d.fg, frame: d.frame }); } });
+};
+// a 12-bit colour (0xRGB) as the screen's #RRGGBB
+V.hex12 = c => /** @type {Colour} */ ('#' + [8, 4, 0].map(k => ((c >> k) & 15).toString(16).repeat(2)).join(''));
+// a picture pixel's place on the screen (its top left), in a view of the canvas
+V.paintAt = (v, p) => [v.x + (p[0] - v.zx) * v.scale, v.y + (p[1] - v.zy) * v.scale];
+/** @type {number[] | null} */ let dp = null;
+const defPal = () => dp || (dp = PT.defPal());
+// ======================================================================= the toolbox, down the right
+const SW = 10; // (a swatch of the palette: 32 a row)
+V.paintPanel = (x, y, w, h) => {
+  const u = PT.ui(), s = M.song, c = PT.clip(s, u.slot), n = c ? c.n : 0;
+  G.fill(x, y, w, h, 'g12'); G.frame(x, y, w, h, 'g8');
+  K.label('paint.title', x + 8, y + 11, 70, 'PAINT', 'ink', 'title');
+  // the picture: which slot (1 to 8, lit when it holds something), its memory
+  const sw = Math.floor((w - 86) / 8);
+  for (let k = 0; k < 8; ++k) K.button('paint.slot.' + k, x + 80 + k * sw, y + 3, sw - 2, 18, { cmd: 'paint.slot', args: { value: k }, label: String(k + 1), on: u.slot === k, col: vid.clips(s)[k] ? 'amber' : undefined, font: 'small' });
+  let yy = y + 26;
+  // its frames: the one shown, back and on, one more, one less, CLEAR
+  K.button('paint.prev', x + 6, yy, 22, 20, { cmd: 'paint.frame', args: { value: Math.max(0, u.frame - 1) }, label: '', icon: 'left' });
+  K.label('paint.fr', x + 32, yy + 10, 92, n ? 'FRAME ' + (u.frame + 1) + ' OF ' + n : 'NO FRAMES', 'ink', 'small');
+  K.button('paint.next', x + 126, yy, 22, 20, { cmd: 'paint.frame', args: { value: Math.min(Math.max(0, n - 1), u.frame + 1) }, label: '', icon: 'right' });
+  const bw = Math.floor((w - 160) / 3);
+  K.button('paint.add', x + 154, yy, bw - 2, 20, { cmd: 'paint.addFrame', font: 'small' });
+  K.button('paint.del', x + 154 + bw, yy, bw - 2, 20, { cmd: 'paint.delFrame', font: 'small' });
+  K.button('paint.clr', x + 154 + 2 * bw, yy, bw - 2, 20, { cmd: 'paint.clear', font: 'small' });
+  yy += 26;
+  // the tools, four a row
+  const tw = Math.floor((w - 12) / 4);
+  PT.tools.forEach((t, i) => K.button('paint.t.' + t.key, x + 6 + (i % 4) * tw, yy + Math.floor(i / 4) * 24, tw - 2, 22, { cmd: 'paint.tool', args: { key: t.key }, label: t.name, icon: t.icon, on: u.tool === t.key, font: 'small' }));
+  yy += Math.ceil(PT.tools.length / 4) * 24 + 4;
+  // the brushes, each drawn as it is (and the one picked up), then the draw mode
+  const nb = PT.BRUSHES.length + (PT.custom ? 1 : 0), bs = Math.min(26, Math.floor((w - 12) / nb));
+  for (let i = 0; i < nb; ++i) {
+    const k = i < PT.BRUSHES.length ? i : -1, br = k < 0 ? /** @type {RasterBrush} */ (PT.custom) : PT.builtin(k), bx = x + 6 + i * bs, on = u.brush === k;
+    G.fill(bx, yy, bs - 2, 22, on ? 'select' : 'g13'); G.frame(bx, yy, bs - 2, 22, 'g8');
+    const d = Math.max(1, Math.min(2, Math.floor(18 / Math.max(br.w, br.h)))), ox = bx + Math.floor((bs - 2 - Math.min(br.w * d, bs - 4)) / 2), oy = yy + Math.floor((22 - Math.min(br.h * d, 18)) / 2);
+    for (let j = 0; j < br.h && j * d < 18; ++j) for (let q = 0; q < br.w && q * d < bs - 4; ++q) if (br.px[j * br.w + q] !== br.key) G.fill(ox + q * d, oy + j * d, d, d, on ? 'white' : 'ink');
+    K.region(bx, yy, bs - 2, 22, { id: 'paint.b.' + i, cursor: 'finger', cmd: 'paint.brush', args: { value: k }, tip: C.tipOf('paint.brush', { value: k }), click: () => C.exec('paint.brush', { value: k }) });
+  }
+  yy += 26;
+  K.seg('paint.mode', x + 6, yy, w - 12, 18, Object.assign(C.bind('paint.mode', {}), { opts: PT.MODES, col: 'amber', ink: 'black', font: 'small' }));
+  yy += 24;
+  // the colours: FG on BG, the colour's number and its 4-bit red, green and blue; the palette below, 32 a row
+  const pal = c ? c.pal : defPal(), hex = (/** @type {number} */ v) => (v | 0).toString(16).toUpperCase().padStart(3, '0');
+  const swatch = (/** @type {number} */ k, /** @type {number} */ sx, /** @type {number} */ sy, /** @type {number} */ ww, /** @type {number} */ hh) => G.fill(sx, sy, ww, hh, V.hex12(pal[k] | 0));
+  G.frame(x + 6, yy, 30, 30, 'black'); swatch(u.bg, x + 7, yy + 1, 28, 28); G.frame(x + 13, yy + 7, 16, 16, 'black'); swatch(u.fg, x + 14, yy + 8, 14, 14);
+  K.region(x + 6, yy, 30, 30, { id: 'paint.fgbg', tip: 'The colour you draw in, on the background colour' });
+  K.label('paint.fgL', x + 42, yy + 8, w - 50, 'COLOUR ' + u.fg + '  #' + hex(pal[u.fg]), 'ink', 'small');
+  K.label('paint.bgL', x + 42, yy + 22, w - 50, 'BACKGROUND ' + u.bg + '  #' + hex(pal[u.bg]), 'g5', 'small');
+  yy += 36;
+  const gx = x + 6 + Math.floor((w - 12 - 32 * SW) / 2), gy = yy;
+  for (let k = 0; k < 256; ++k) swatch(k, gx + (k % 32) * SW, gy + Math.floor(k / 32) * SW, SW, SW);
+  for (const [k, col] of /** @type {[number, Colour][]} */ ([[u.bg, 'g5'], [u.fg, 'white']])) { G.frame(gx + (k % 32) * SW - 1, gy + Math.floor(k / 32) * SW - 1, SW + 2, SW + 2, 'black'); G.frame(gx + (k % 32) * SW, gy + Math.floor(k / 32) * SW, SW, SW, col); }
+  K.region(gx, gy, 32 * SW, 8 * SW, { id: 'paint.pal', cursor: 'finger', cmd: 'paint.fg', tip: 'A colour to draw in. The other button: the background colour',
+    down: (mx, my, e) => { const k = Math.max(0, Math.min(255, Math.floor((my - gy) / SW) * 32 + Math.floor((mx - gx) / SW))); C.exec(e && /** @type {MouseEvent} */ (e).button === 2 ? 'paint.bg' : 'paint.fg', { value: k }); } });
+  yy += 8 * SW + 6;
+  // the panels the other files add: a tab each, the one chosen below
+  const ps = PT.panels.filter(p => V.paintPanels[p.key]); if (!ps.length) return;
+  if (!ps.some(p => p.key === u.panel)) u.panel = ps[0].key;
+  const pw = Math.floor((w - 12) / ps.length);
+  ps.forEach((p, i) => K.button('paint.p.' + p.key, x + 6 + i * pw, yy, pw - 2, 20, { cmd: 'paint.panel', args: { key: p.key }, on: u.panel === p.key, font: 'small' }));
+  yy += 24;
+  V.paintPanels[u.panel](x + 6, yy, w - 12, y + h - 4 - yy);
+};
+// the TOOL panel: the tool's own settings, a choice as a row of its options, a number as a bar
+V.paintPanels.TOOL = (x, y, w, h) => {
+  const u = PT.ui(), t = PT.toolOf(u.tool); if (!t) return;
+  const l = t.opts || [];
+  if (!l.length) { K.label('paint.noopt', x + 4, y + 8, w - 8, t.name + ' HAS NO SETTINGS', 'g5', 'small'); return; }
+  l.forEach((q, i) => {
+    const ry = y + i * 24; if (ry + 20 > y + h) return;
+    const b = Object.assign(C.bind('paint.opt', { key: q.key }), { label: q.label, col: 'amber' });
+    if (q.list) { K.label('paint.ol.' + q.key, x + 2, ry + 9, 86, q.label, 'ink', 'small'); K.seg('paint.o.' + q.key, x + 90, ry, w - 90, 18, Object.assign(b, { opts: q.list, ink: 'black', font: 'small' })); }
+    else K.bar('paint.o.' + q.key, x, ry, w, 18, Object.assign(b, { min: q.min || 0, max: q.max, set: K.onChange(b) }));
+  });
+};
+})();

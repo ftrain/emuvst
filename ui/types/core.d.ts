@@ -317,6 +317,8 @@ interface UiState {
   /** the blocks' channel (ui/os/app/blocks.js) and the video page's (ui/os/app/video.js) */
   channel?: Record<string, any>;
   vid?: { sel: number; view: number; fam: number; page: number; cue: number; full: number; box: number; clip: number; lib: number };
+  /** PAINT (43.18, ui/os/app/paint.js) */
+  paint?: PaintUi;
   /** HELP: the chapter, the command looked up, the page it came from; the tutorial under way and its step */
   help: { ch: string; cmd: string; from: string; tut: string; step: number };
 }

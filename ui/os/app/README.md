@@ -32,6 +32,15 @@ pages share is on `S88App` (A). HI-RES's `V` reads through to it, so the drawing
   `genres.js` (it empties COMPOSE's list when yours change). Shared: `A.designGenreList` (yours, then the factory's,
   those the search finds), `A.designGenreSync`, `A.DESIGN_GENRE` (the lanes, the rows, the choices, `stepsOf`,
   `soundsOf`, `isOwn`).
+- `paint.js`: PAINT, the VSE-88's paint program (43.18), a view of VID: a picture is a slot of the clip memory, its
+  frames the pages of an animation, its palette 256 of 4,096 (`paint.*`). Each tool is a pure function of the pointer's
+  points (`A.paint.tool({key, kind, apply})`, a file of its own each); `paint.stroke` replays one on the frame and
+  stores that frame alone (a clip painted keeps a string a frame, `clip.fd`). The panels under the colours are
+  registered here (`A.paint.panel`) and drawn by the screen. Uses `S88Raster` and `S88Dve`, defined beside it:
+  - `raster.js` (`S88Raster`): integer drawing on indexed pixels: lines, boxes, ellipses, flood fill, brushes and the
+    draw modes; pure, so `tests/paint.test.mjs` runs it in node
+  - `dve.js` (`S88Dve`): a brush (later a channel) turned about X, Y and Z, moved in X, Y and Z, in perspective, with
+    MOVE's poses, easing and trails; integers only, so the chip's C++ can make the same pixels
 - `mix.js`: MIX (sections 3 and 35): the inserts (`insert.*`), the sends, levels, pans, roles, the effects and their
   chain (`fx.*`), the master (`mix.*`, `song.master`), SMART MIX. Shared: `A.mixCols` (the strips in order),
   `A.smartReport`, `A.smartItems`, `A.cutText`; `A.mixLo` for drawing.

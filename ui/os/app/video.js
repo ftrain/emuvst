@@ -243,7 +243,7 @@ vid.inUse = s => !!(s && (s.video || s.tracks.some(t => ((t.vid || 0) | 0) > 0))
 const VID_SHAPE = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0, clip: 0, lib: 0, libN: 0 };
 St.SHAPE.vid = VID_SHAPE;
 // (by number, as the songs and the tests keep them: SETUP was MASTER, BLOCKS was CABLE; SOURCE is the channel's page)
-vid.VIEWS = ['CHANNELS', 'SETUP', 'CLIPS', 'CUES', 'WIPES', 'BLOCKS', 'SOURCE', 'LIBRARY'];
+vid.VIEWS = ['CHANNELS', 'SETUP', 'CLIPS', 'CUES', 'WIPES', 'BLOCKS', 'SOURCE', 'LIBRARY', 'PAINT']; // (PAINT: 43.18, os/app/paint.js)
 vid.ui = () => U.vid || (U.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0, clip: 0, lib: 0 });
 // ======================================================================= clips (43.8): quantised, run-length coded
 // RGBA frames (320 x 200 x 4 bytes each) to a clip: the colours cut to 12 bits, the 255 most used a palette (index 0
@@ -276,8 +276,23 @@ vid.clipFromRGBA = (name, frames) => {
   }
   return { name: String(name || 'CLIP').toUpperCase().slice(0, 24), n: frames.length, pal, data: P64.toB64(Uint8Array.from(out)) };
 };
-// a clip's frames back as indexed pixels (null: not a clip)
+// one frame (320 x 200 indexes) as (count, index) pairs in base64, and back: PAINT's clips keep a string a frame (fd),
+// so a stroke stores one frame (43.18)
+vid.frameTo = px => {
+  const out = new Uint8Array(px.length * 2); let o = 0, run = 0, last = -1;
+  for (let i = 0; i < px.length; ++i) { const k = px[i]; if (k === last && run < 255) { run++; continue; } if (run) { out[o++] = run; out[o++] = last; } last = k; run = 1; }
+  if (run) { out[o++] = run; out[o++] = last; }
+  return P64.toB64(out.subarray(0, o));
+};
+vid.frameFrom = b64 => {
+  const N = vid.CW * vid.CH, px = new Uint8Array(N); if (!b64) return px;
+  const b = P64.fromB64(b64); let i = 0;
+  for (let at = 0; at + 1 < b.length && i < N; at += 2) { px.fill(b[at + 1], i, Math.min(N, i + b[at])); i += b[at]; }
+  return px;
+};
+// a clip's frames back as indexed pixels (null: not a clip). A painted clip's frames are its fd, one string a frame
 vid.clipFrames = clip => {
+  if (clip && clip.fd && clip.fd.length) return clip.fd.slice(0, clip.n).map(vid.frameFrom);
   if (!clip || !clip.data) return null;
   const b = P64.fromB64(clip.data), N = vid.CW * vid.CH, frames = [];
   let at = 0;
@@ -409,7 +424,7 @@ vid.title = (lines, pos) => {
   const gap = first.s - pos, dots = gap > 0 && gap <= 16 && sung === 0 ? Math.ceil(gap / 4) : 0;
   return { l1: line.text, l2: lines.length > 1 ? lines[(li + 1) % lines.length].text : '', sung, frac, dots };
 };
-const clipKey = (/** @type {Song} */ s) => vid.clips(s).map(c => c ? c.name + ':' + c.n + ':' + c.data.length + ':' + c.data.slice(-16) : '').join('|');
+const clipKey = (/** @type {Song} */ s) => vid.clips(s).map(c => c ? c.name + ':' + c.n + ':' + (c.fd ? c.fd.map(f => f.length + f.slice(-8)).join(',') : '') + ':' + c.data.length + ':' + c.data.slice(-16) : '').join('|');
 // ======================================================================= the cues (43.8, the video lane)
 // Where each channel is at step pos (16 a bar) of the song: its last cue's, or, before its first, out if that brings
 // it in. Without cues a channel is in. {wipe: -1 | 0..31, pos: 0..256}

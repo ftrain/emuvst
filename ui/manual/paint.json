@@ -1,0 +1,101 @@
+{
+  "key": "paint",
+  "title": "PAINT: THE VSE-88'S PAINT PROGRAM",
+  "lead": "PAINT draws pictures for the video chip, as the paint programs of 1988 did: a picture of 320 by 200 in 256 colours of 4,096, its frames the pages of an animation. A picture is a slot of the clip memory, so a channel's CLIP source plays it, layered and wiped like any clip.",
+  "about": [
+    "Open it from VID: PAINT among the views at the top. The picture fills the left; the tools, the brushes and the colours are down the right.",
+    "Each slot of the clip memory is a picture. An empty slot becomes one the moment you draw in it. A film from the library or a file can be painted over too.",
+    "Colour 0 is the key: on a channel whose blend is KEY, what you paint in it lets the channels under it show through. Paint a title on black and it lies over the picture.",
+    "Every stroke is one step of UNDO. A press with the other button draws in the background colour."
+  ],
+  "areas": [
+    {
+      "name": "THE PICTURE",
+      "where": "The top of the right side",
+      "text": "The slots 1 to 8 (lit: a picture is there), the frame shown with the arrows either side, + FRAME (a copy of this frame after it), - FRAME, and CLEAR, which fills the frame with the background colour.",
+      "cmds": [
+        "paint.slot",
+        "paint.frame",
+        "paint.addFrame",
+        "paint.delFrame",
+        "paint.clear"
+      ]
+    },
+    {
+      "name": "THE TOOLS",
+      "where": "Under the picture's buttons",
+      "text": "DRAW draws freehand with the brush; FILL fills the area of one colour you press on. The other tools work the same way: choose one, then press, drag and let go on the picture. Each stroke is stored when you let go.",
+      "cmds": [
+        "paint.tool",
+        "paint.stroke"
+      ]
+    },
+    {
+      "name": "BRUSHES AND DRAW MODE",
+      "where": "Under the tools",
+      "text": "The brushes, round and square, each drawn as it is, and the one you picked up. DRAW MODE: COLOUR draws the brush's shape in the colour, MATTE in its own colours, REPLACE all of it, its background too.",
+      "cmds": [
+        "paint.brush",
+        "paint.mode"
+      ]
+    },
+    {
+      "name": "THE COLOURS",
+      "where": "Under the brushes",
+      "text": "The colour you draw in on the background colour, with their numbers and their red, green and blue. Below them the picture's 256 colours: press one to draw in it, press with the other button to make it the background.",
+      "cmds": [
+        "paint.fg",
+        "paint.bg"
+      ]
+    },
+    {
+      "name": "THE PANELS",
+      "where": "At the bottom of the right side",
+      "text": "More of PAINT, a panel at a time: press a panel's name to show it. TOOL shows the tool's own settings, when it has any.",
+      "cmds": [
+        "paint.panel",
+        "paint.opt"
+      ]
+    },
+    {
+      "name": "SHAPES",
+      "where": "PAINT",
+      "text": "Being built: the lines, curves, boxes and ellipses, filled or not, the airbrush and the patterned fills.",
+      "cmds": []
+    },
+    {
+      "name": "THE BRUSH YOU PICK UP",
+      "where": "PAINT",
+      "text": "Being built: a part of the picture picked up as a brush, turned, flipped and sized; the colour picker; MAGNIFY.",
+      "cmds": []
+    },
+    {
+      "name": "MOVE",
+      "where": "PAINT",
+      "text": "Being built: the brush flown and turned in three dimensions over the frames, with trails.",
+      "cmds": []
+    },
+    {
+      "name": "THE PALETTE AND CYCLING",
+      "where": "PAINT",
+      "text": "Being built: the colours changed, spread and cycled.",
+      "cmds": []
+    },
+    {
+      "name": "THE TV",
+      "where": "PAINT",
+      "text": "Being built: the safe areas, the key, twitter and legal colours.",
+      "cmds": []
+    }
+  ],
+  "howto": [
+    {
+      "title": "A title over the picture",
+      "steps": [
+        "On VID, choose PAINT at the top.",
+        "Choose an empty slot, then DRAW, a brush and a colour, and write over the black.",
+        "On CHANNELS, give a channel the CLIP source, that slot, and the blend KEY: the black lets the channels under it show."
+      ]
+    }
+  ]
+}

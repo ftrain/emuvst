@@ -45,6 +45,7 @@ not moved to `app/` yet define them here too (the root README says how they move
 - `pages/v-design-genre.js`
 - `vid.js`
 - `channel.js`
+- `pages/v-paint.js`
 - `pages/v-vid.js`
 
 Uses: engine, composer, host, music, doc, core, app, video, toolkit.

@@ -5493,6 +5493,102 @@ interface, and nothing on the screen's side knows what is behind it.
 - Tests: no file under `ui/os` but `vse.js` names the module or its functions; a backend made of the calls alone
   (no chip) is driven by the driver unchanged (started at 25 fps, a source set, words sent as a string, a checksum
   read back), and the chip is back after.
+### 43.18 PAINT: the paint program, the DVE's moves, and the TV's graphics (2026-12-11)
+
+Paul: *"I see the image tool as a lot like deluxe paint. Also I'd like the semantics to do XYZ rotation of image objects
+with trails a la deluxe paint animation. Put some thought into the TV graphics aspects of the system."* The first of
+the three picture programs (roadmap: VSE-88, three picture programs), in the manner of the paint programs of 1988
+(the manner, not any one program's look or name), and the moves of the broadcast DVE (the digital video effect of the
+day: a picture turned in 3D, in perspective, flying in with a trail).
+
+**A picture is a clip.** PAINT edits a slot of the clip memory (43.8): a clip is already frames of 320 x 200 palette
+indexes with a palette of 256 of 4,096, so a picture is a clip of one frame, an animation or flipbook a clip of many,
+and a channel's CLIP source plays it (its loop, its speed, its SCRATCH), layered, blended, keyed and wiped as any clip.
+No new source; the memory is counted as clips are (64,000 bytes a frame of the 4 MB). **Index 0 is the key**: on a
+KEY channel, what is painted in it shows the channels under it (a title on black lies over the picture).
+
+**The screen.** VID's ninth view, PAINT (`vid.view` 8): the picture where VID shows its picture (640 x 400, twice its
+size), the toolbox down the right: the slot (1 to 8, lit when it holds a clip), the frame shown (arrows, + FRAME a copy
+of it after it, - FRAME, CLEAR in the background colour), the tools, the brushes (each drawn as it is) and DRAW MODE
+(COLOUR: the brush's shape in the colour; MATTE: its own colours, its key out; REPLACE: all of it), the colours (FG on
+BG with their numbers and 12-bit values, then all 256, 32 a row: a press picks the colour, the other button the
+background), then a panel at a time (the panels other files add). A press with the other button on the picture draws in
+the background colour. HELP has a chapter of its own (`ui/manual/paint.json`), opened from the view.
+
+**A tool is a pure function.** `A.paint.tool({ key, name, icon, tip, order, kind, apply(bm, pts, o) })`: `bm` the
+frame's pixels (a copy), `pts` the pointer's points in picture pixels, `o` the colour (bg with the other button), the
+brush, the draw mode, the raster (`S88Raster`), the DVE (`S88Dve`), the palette and the tool's own settings. `kind`:
+`free` (drawn a piece at a time as the pointer moves: DRAW), `shape` (drawn again from the frame as it was at each move:
+a line, a box), `click` (on the press: FILL). The view previews the tool on a copy as the pointer moves; on release the
+stroke is one command, `paint.stroke { pts, tool, fg, frame }`, which replays the tool on the stored frame (the same
+integers, so the same pixels) and stores that frame: **one undo step**. So every tool is testable in node, a stroke
+replays in a test, and each tool is a file of its own.
+
+**What the song keeps.** A clip PAINT has touched keeps a string a frame, `clip.fd[k]` (the frame's (count, index)
+pairs, base64, as `data` holds them all), `data` empty: a stroke's op is that one string, its undo the string before
+(a whole 4 MB clip a step would not do). A clip from a file or the library is turned into frames the first time it is
+painted. The chip's driver reloads a slot only when its clip changes (by identity: the song's copies are shared until
+an op changes one), so a stroke reloads one slot. Schema: `fd` (64 strings at most) and `cycle` (below), both optional.
+
+**The raster** (`ui/os/app/raster.js`, `S88Raster`): integer drawing on indexed bitmaps `{ w, h, px }`: a line
+(Bresenham), a box, an ellipse by rows (`(2dx)^2 b^2 + (2dy)^2 a^2 <= a^2 b^2` with the radii half a pixel wider, so
+it is symmetric and a radius of 0 is a line), a 4-connected scanline flood fill, round and square brushes, a brush
+picked up from a box, the brush stamped in the three draw modes and along a line.
+
+**The DVE's moves** (`ui/os/app/dve.js`, `S88Dve`), the semantics Paul asked for: an image object (the brush; later a
+channel) has a **pose**: its handle at (x, y) on the picture, z behind the picture's plane (negative: toward the eye),
+turned ax, ay, az about the X, Y and Z axes (spun in its own plane first, then tilted about X, then turned about Y:
+R = Ry Rx Rz). The eye is EYE (256) pixels in front of the picture on the **perspective centre** (the picture's
+middle). Drawn by tracing each picture pixel back: the ray from the eye through the pixel's centre meets the brush's
+plane at lambda = K / N; the point's place on the brush is (P N + K S) / (Q N). All integers: angles in 1024ths of a
+turn, sines Q12 from a quarter table written out (257 numbers, so no library's sine can differ), each product below
+2^53 and each quotient of exact integers floored, so a pose makes the same pixels in every browser and the chip's C++
+can make them bit for bit. Facing the eye on the plane the brush lands exactly as a plain stamp; turned past 90 degrees
+it shows its back, mirrored; edge on it is not drawn.
+
+**MOVE** (the animation requester of the 1988 paint programs): the brush goes from (x, y) by dx, dy, dz and turns ax,
+ay, az degrees over n steps (1 to 64), **EVEN, EASE IN, EASE OUT or BOTH** (t^2, 1 - (1 - t)^2, 3t^2 - 2t^3, Q12),
+**CYCLIC** (the last step one short of the end, so a loop does not show a pose twice). Step k is drawn into frame
+from + k; **TRAILS** draws the steps before it as well (how many; 64: all), oldest first; **STILL** draws every step
+into one frame, the classic trail on a still picture. In COLOUR mode a **ramp** draws step k in colour lo + k, so a
+trail runs down a row of the palette (and cycles, below). One command, one undo step for all its frames
+(`A.paint.putManyOps`). The poses, the easing and the pixels of four poses and a move are pinned by hash in
+`tests/paint.test.mjs`: they are what the chip will be held to.
+
+**The TV's graphics** (what a 1988 broadcast graphics station cared about, and what PAINT should):
+
+- **Safe areas.** A TV crops the picture's edges, by set and by country. ACTION SAFE (90%: 288 x 180, 16 and 10
+  pixels in) and TITLE SAFE (80%: 256 x 160, 32 and 20 in) as guides over the canvas; words kept inside title safe.
+- **The key.** Index 0 is transparent on a KEY channel: the canvas can show it as a checker (`U.paint.key`), so what
+  will key is seen.
+- **Lower thirds and the character generator.** Text from the chip's type ROM and TYPE CARTRIDGE 1 (43.10, 43.13),
+  placed on the lower third, with an outline and a drop shadow, then pixels like the rest; a strap (a box behind the
+  words) on the key colour's other side.
+- **The pixel's shape.** 320 x 200 on a 4:3 tube: a pixel is 5/6 as wide as it is tall (16:10 into 4:3), so a circle
+  that is round on the TV is 6/5 as wide in pixels as it is tall. The ellipse tool's TV ROUND.
+- **Legal colours.** A composite signal past white (about 110 IRE) or too saturated buzzes and bleeds: full yellow and
+  cyan and the most saturated reds. The palette's TV SAFE check marks the colours whose luma plus chroma passes the
+  limit (Y = 0.299 R + 0.587 G + 0.114 B; chroma as the distance from it), and MAKE SAFE pulls them in.
+- **Interlace twitter.** A one-pixel horizontal line on an interlaced set flickers at 25 or 30 Hz (it is in one field
+  only). The TWITTER guide marks the rows where a line one pixel high changes the brightness sharply above and below.
+- **Colour cycling.** A range of the palette turned round as it plays (`clip.cycle[]`: lo, hi, rate in steps a second
+  or with `beat` steps a beat, rev, on): water, fire, a rainbow trail, a light chase, at no cost to the memory. The
+  chip turns the clip's palette as it draws (a CLIP source's palette, per frame: within the budget), so it is the same
+  on the screen and in the song's video.
+- **The DVE on a channel.** The same maths in the chip: ROT X, ROT Y, ROT Z and PERSPECTIVE on any channel, beside X, Y
+  and ZOOM, driven by notes and the lanes as they are; its trail is the master's SMEAR (a trail a channel would need
+  a frame of memory a channel, which the 512K does not hold). Its default leaves every picture as it is.
+- **Crawl and roll** are WORDS's (43.14); a still from PAINT can be a crawl's strap.
+
+**Built 2026-12-11:** the clip as a picture (`fd`, `cycle` in the schema, the driver's reload by identity), the
+raster, the DVE's maths with MOVE's poses, easing, trails and STILL, the view (canvas with the preview, slots, frames,
+DRAW and FILL, the brushes, the draw modes, the palette, the panels' registry, the overlays' registry), its commands
+(`paint.slot`, `paint.frame`, `paint.addFrame`, `paint.delFrame`, `paint.clear`, `paint.tool`, `paint.fg`, `paint.bg`,
+`paint.brush`, `paint.mode`, `paint.panel`, `paint.stroke`), HELP's chapter, `tests/paint.test.mjs` (the raster and the
+DVE) and `tests/ui/paint.js`. LO-RES leaves PAINT out for now (it wants a pointer and the big canvas). The other tools,
+MOVE's requester, the palette's editor and cycling, the TV's guides and the chip's side are built in parallel, each in
+files of its own, and recorded below as they land.
+
 ### 44.1 Takes and clips
 
 A **take** is the machine's audio: stereo, 16-bit, at **44,100 Hz** (`audioRate`) whatever the engine's rate, kept by

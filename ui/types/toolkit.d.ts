@@ -192,6 +192,7 @@ interface S88GfxApi {
   /** a small smoothed copy (into: a canvas to reuse) */
   shrink(src: CanvasImageSource | null | undefined, w: number, h: number, into?: HTMLCanvasElement | null): HTMLCanvasElement | null;
   imagePart(img: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, x: number, y: number, w: number, h: number): void;
+  imageCrop(img: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, x: number, y: number, w: number, h: number): void;
   image(img: CanvasImageSource, x: number, y: number, w: number, h: number): void;
   // icons.js
   ICONS: Record<string, IconEntry>;

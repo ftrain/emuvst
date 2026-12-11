@@ -16,6 +16,7 @@ LO.FRAME = ['transport.play', 'transport.loop', 'transport.stop', 'transport.rec
 const LATER_PAGES = { design: "DESIGN, the patch editor: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)" };
 LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own: LO.EXCLUDE[id] = 'why')
   'design.*': "DESIGN, the patch editor: HI-RES's for now (with LO-RES, at the roadmap's end)",
+  'paint.*': "PAINT, VID's paint program, wants a pointer and the big canvas: HI-RES's for now (with LO-RES's turn)",
   'go.design': "DESIGN: HI-RES's for now (with LO-RES, at the roadmap's end)",
   'insert.prog': "a USER insert's design: HI-RES's for now (with DESIGN on LO-RES, at the roadmap's end)",
   'tutorial.start': "the tutorials run in HI-RES: their steps are its controls (LO-RES's HELP says so)",

@@ -10,7 +10,7 @@
 'use strict';
 const Host = window.S88Host;
 const M = window.S88, V = window.S88V, O = window.S88Ops, L = window.S88L, U = V.U, St = window.S88State, P64 = window.S88PNG;
-const { vid, clipKey, playing, posNow, patNow, rendered, pending, follows, follow, wipeNames, famNames, wipeFams, ramps, icons, Bt, monitor, corners } = window.S88App.videoParts; // (os/app/video.js)
+const { vid, playing, posNow, patNow, rendered, pending, follows, follow, wipeNames, famNames, wipeFams, ramps, icons, Bt, monitor, corners } = window.S88App.videoParts; // (os/app/video.js)
 
 // the cartridge in the card's slot: the machine's, not the song's (kept on this machine; in, at first)
 let cartIn = (() => { try { return typeof localStorage === 'undefined' || localStorage.getItem('s88.vse.cart') !== '0'; } catch (e) { return true; } })();
@@ -105,11 +105,14 @@ const chip = () => /** @type {VseChip} */ (mod);
 
 let textNow = ['', '', '', ''], titleNow = '', /** @type {string | null} */ crawlNow = null, cartNow = -1, /** @type {Song | null} */ cartWarned = null;
 // the clips into the chip's clip memory, when they change (and after the chip starts again)
-/** @type {string | null} */ let clipsKey = null;
+// (a slot is loaded when its clip is not the one loaded: the song's copies are shared until they change, so a stroke
+// in PAINT reloads its slot alone, and only then)
+/** @type {(VidClip | null)[] | null} */ let clipsIn = null;
 const loadClips = (/** @type {Song} */ s) => {
-  const k = clipKey(s); if (k === clipsKey) return; clipsKey = k;
+  if (!clipsIn) clipsIn = [];
   for (let slot = 0; slot < vid.CLIP_SLOTS; ++slot) {
-    const c = vid.clips(s)[slot], fr = vid.clipFrames(c);
+    const c = vid.clips(s)[slot] || null; if (slot < clipsIn.length && clipsIn[slot] === c) continue; while (clipsIn.length <= slot) clipsIn.push(null); clipsIn[slot] = c;
+    const fr = vid.clipFrames(c);
     chip().clip(slot, fr ? { pal: /** @type {VidClip} */ (c).pal, frames: fr } : null); // (frames: a clip there)
   }
 };
@@ -245,7 +248,7 @@ vid.step = (n = 1) => {
   const s = M.song;
   let fps = vid.of(s).fps === 25 ? 25 : 30;
   const wide = vid.of(M.song).wide ? 1 : 0;
-  if (fps !== fpsNow || wide !== wideNow) { { const d = chip().start(fps, wide); vid.W = d.w; vid.H = d.h; } wideNow = wide; cvs = null; fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; crawlNow = null; cartNow = -1; clipsKey = null; }
+  if (fps !== fpsNow || wide !== wideNow) { { const d = chip().start(fps, wide); vid.W = d.w; vid.H = d.h; } wideNow = wide; cvs = null; fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; crawlNow = null; cartNow = -1; clipsIn = null; }
   let drew = 0;
   for (let i = 0; i < n; ++i) { push(s); followNotes(s); drew += chip().tick() ? 1 : 0; }
   if (drew) dirty = true;
