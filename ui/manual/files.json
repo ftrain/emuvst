@@ -29,8 +29,8 @@
     {
       "name": "LIBRARY",
       "where": "the page, with the PRESETS tab and the LIBRARY kind",
-      "text": "The factory's drum patterns, each once, and every genre's three themes: BASS, KEYS and LEAD. A theme comes in the song's key and scale, in its member's register. On a drum track LOAD puts a drum pattern in the pattern you see; elsewhere, a theme. The tempo stays. The picked one shows its genre, family and cells. HEAR IT plays it once on the track's sound first (a GROOVE too).",
-      "cmds": ["preset.hear"]
+      "text": "The factory's drum patterns, each once, and every genre's BASS, KEYS and LEAD themes, in the song's key and scale. LOAD puts one in the pattern you see: drums on a drum track, a theme elsewhere; the tempo stays. FEEL narrows it: straight, swung, in 3, slow, mid or fast. The picked one shows its genre, feel and colour. HEAR IT plays it once on the track's sound first (a GROOVE too).",
+      "cmds": ["presets.feel", "preset.hear"]
     },
     {
       "name": "INIT",

@@ -6838,8 +6838,14 @@ track's is among the drum patterns and any other's among the themes; a factory p
 listed as USER after the factory's, and deleted as any preset of yours. `library.open` goes to FILES with THE LIBRARY
 shown.
 
-Not yet (roadmap 3): browsing by feel, GENRE DESIGN
-drawing on it, a theme past one bar, a genre's colour, trim and tone shown. Tests: tests/ui/tests.js (each drum
+Each record carries what to browse it by: its `feel` (IN 3 a genre in 3/4 or 12/8, SWUNG one that swings, STRAIGHT the
+rest) and its `tempo` (SLOW below 95 BPM, FAST above 125, MID between); FILES's FEEL (`presets.feel`, `U.files.feel`,
+`band.LIB_FEELS`) shows those alone. And its member's look as the genre sets it, shown with the pick: the colour's
+effect (`colour[m][0]`: SOFT, CHOR, PHASR ...), the level `trim` and the `tone` (the band applies them, section 28).
+
+Not yet (roadmap 3): GENRE DESIGN
+drawing on it, a theme past one bar. Tests: tests/ui/tests.js (each drum
 pattern once, a theme a genre per role, the kick of HOUSE DRUMS on pad 1 four to the floor, the tempo kept, drums
 refused off a drum track, HOUSE BASS on C2 then D2 with the key, FILES's LIBRARY with the lints, the search by
-genre, HEAR IT's four notes on the track and the song untouched, yours kept and loaded back and deleted).
+genre, HEAR IT's four notes on the track and the song untouched, yours kept and loaded back and deleted, by feel
+SWUNG, IN 3 and FAST, the look shown).

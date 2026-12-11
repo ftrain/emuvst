@@ -1250,6 +1250,7 @@ module.exports = (H, assert) => {
   };
   T['THE LIBRARY (50): the factory drum patterns each once, three themes a genre in the song key and scale, loaded into the pattern, on FILES'] = async () => {
     closeAll(); const A = window.S88App, Doc = window.S88Doc, O = window.S88Ops, band = L.band(), saved = json();
+    const lints = what => { K.lint.clear(); K.overlaps.clear(); K.bounds.clear(); H.frames(1); assert.deepStrictEqual([[...K.lint.keys()], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], []], 'the lints hold on ' + what); };
     const lib = A.patternLibrary(), n = band.genres().length, by = k => lib.filter(r => r.cat === k);
     assert(by('DRUMS').length >= 300 && new Set(by('DRUMS').map(r => r.text)).size === by('DRUMS').length, 'each drum pattern once: ' + by('DRUMS').length);
     for (const k of ['BASS', 'KEYS', 'LEAD']) assert.strictEqual(by(k).length, n, 'a ' + k + ' theme a genre');
@@ -1273,8 +1274,14 @@ module.exports = (H, assert) => {
     H.page('files'); U.files.tab = 2; const kv = V.files.KINDS.findIndex(k => k[0] === 'library'); assert(kv >= 0, 'a kind of preset');
     C.exec('presets.kind', { v: kv }); C.exec('presets.cat', { cat: 'LEAD' }); C.exec('presets.pick', { i: 0 }); H.frames(2);
     assert(V.files.shownPresets().length === n && H.hit('fl.load'), 'the leads, one picked: ' + V.files.shownPresets().length);
-    K.lint.clear(); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
-    assert.deepStrictEqual([[...K.lint.keys()], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], []], 'the lints hold');
+    lints('THE LIBRARY');
+    // by feel: swung or in 3 or a tempo, each a part of it; the picked one's feel and its member's colour, trim and tone
+    C.exec('presets.cat', { cat: 'ALL' }); const FE = ['ALL'].concat(band.LIB_FEELS);
+    for (const f of ['SWUNG', 'IN 3', 'FAST']) { C.exec('presets.feel', { value: FE.indexOf(f) }); const sh = V.files.shownPresets();
+      assert(sh.length > 0 && sh.length < lib.length && sh.every(r => r.feel === f || r.tempo === f), f + ': ' + sh.length); }
+    C.exec('presets.pick', { i: 0 }); H.frames(2); assert(H.hit('fl.feel') && H.texts.some(x => /FAST · \d+ BPM · COLOUR/.test(x.s)), 'the feel and the look shown');
+    lints('THE LIBRARY by feel');
+    C.exec('presets.feel', { value: 0 });
     // the search finds a pattern by any genre that plays it; HEAR IT plays it on the track's sound and edits nothing
     C.exec('presets.cat', { cat: 'ALL' }); C.exec('presets.search', { value: 'dub' }); const fs = V.files.shownPresets();
     assert(fs.length && fs.length < lib.length && fs.every(r => /DUB/.test([r.name, r.genre, r.family].concat(r.genres).join(' '))), 'found by genre: ' + fs.length);

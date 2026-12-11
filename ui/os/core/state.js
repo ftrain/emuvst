@@ -22,7 +22,7 @@ const SHAPE = {
   mix: { insertTrack: -1, slot: 0, scroll: 0, busy: 0, smart: null, pads: {}, sel: null, ab: null }, // smart: SMART MIX's report, open; busy: it is rendering; pads, sel, ab: the desk's (v-desk.js)
   perform: { held: {}, targets: {}, remix: { mode: null, len: 2, hold: 0, target: -1, mix: 100, seed: 1, t0: 0, bars: 1, slice: 0, amount: 50, edit: 0 }, record: 0, play: 0, hold: 0, motion: null, set: 0, slide: 0, open: -1 }, // set: which bars a PERFORM row shows; open: the row opened to all
   band: { genre: null, seed: 1, amount: 50, said: '', sort: 'FAMILY', desc: 0, q: '', reveal: null, members: [1, 1, 1, 1], length: 'FULL', lyric: '' }, // amount: MIX IN's; said: what the last change did; members, length, lyric: NEW SONG's (28)
-  files: { tab: 0, kind: 'patches', cat: 'ALL', q: '', sel: -1, songs: null, loading: false },
+  files: { tab: 0, kind: 'patches', cat: 'ALL', q: '', feel: 'ALL', sel: -1, songs: null, loading: false },
   // DESIGN (section 49): the tool on the left, the program (song.micro) being designed, the node selected, a cable being drawn
   design: { tool: 2, prog: 0, sel: '', wire: null, view: 0, g: null, gdirty: 0, gq: '', gsel: '' }, // g: GENRE DESIGN's genre being designed
   // the toolkit's: the open menu, the dialog, the field being typed in, the drag, what the pointer is over

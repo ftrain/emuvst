@@ -94,7 +94,8 @@ function presets(c) {
     draw: (i, x, yy, w, hh, hv, sel) => { G.icon('folder', x + 4, yy + 4, sel ? 'white' : 'g4'); K.label('fl.cat' + i, x + 20, yy + hh / 2, w - 24, cats[i], sel ? 'white' : 'ink'); }, click: i => C.exec('presets.cat', { cat: cats[i] }), tip: i => 'Show ' + cats[i] });
   const shown = shownPresets();
   const lx = c.x + 164, lw = 300;
-  K.textField('fl.q', lx, y, lw, 18, { cmd: 'presets.search', get: () => U.files.q || '', set: v => C.exec('presets.search', { value: v }), allowEmpty: true, placeholder: 'find… (a name, a genre)', max: 24, tip: C.tipOf('presets.search') });
+  const fw = kind === 'library' ? 96 : 0; if (fw) K.pick('fl.feel', lx + lw - fw, y, fw, 18, /** @type {PickOpts} */ (C.bind('presets.feel', {})));
+  K.textField('fl.q', lx, y, lw - (fw ? fw + 4 : 0), 18, { cmd: 'presets.search', get: () => U.files.q || '', set: v => C.exec('presets.search', { value: v }), allowEmpty: true, placeholder: 'find… (a name, a genre)', max: 24, tip: C.tipOf('presets.search') });
   K.list('fl.pre', lx, y + 24, lw, h - 24, { n: shown.length, rowH: 20, sel: U.files.sel, cmds: ['presets.pick', 'preset.load'],
     draw: (i, x, yy, w, hh, hv, sel) => { const p = shown[i]; K.label('fl.pn' + i, x + 6, yy + hh / 2, w - 70, p.name, sel ? 'white' : 'ink'); K.label('fl.pc' + i, x + w - 64, yy + hh / 2, 60, p.src === 'USER' ? 'USER' : catOf(p), sel ? 'white' : 'g5', 'small', 'right'); },
     click: i => C.exec('presets.pick', { i }), dbl: i => { C.exec('presets.pick', { i }); load(kind, shown[i]); }, tip: i => shown[i].name });
@@ -110,7 +111,9 @@ function presets(c) {
     const q = /** @type {PickRec} */ (p), gs = /** @type {string[]} */ (q.genres || []), fit = (q.mode === 3) === V.drum();
     K.label('fl.lg', r.x, r.y + 80, r.w, 'GENRE ' + (q.genre || '') + ' · ' + (q.family || '') + (gs.length > 1 ? ' · AND ' + (gs.length - 1) + ' MORE' : ''), 'g5', 'small');
     if (q.text) K.label('fl.lt', r.x, r.y + 96, r.w, /** @type {string} */ (q.text), 'g5', 'small');
-    if (!fit) K.label('fl.lf', r.x, r.y + 112, r.w, q.mode === 3 ? 'A drum pattern: choose a drum track.' : 'A theme: choose a track that is not drums.', 'g4', 'small');
+    const sg = (/** @type {unknown} */ v) => (+(v || 0) > 0 ? '+' : '') + (+(v || 0));
+    if (q.feel) K.label('fl.lfe', r.x, r.y + 112, r.w, q.feel + ' · ' + q.tempo + ' · ' + q.bpm + ' BPM · COLOUR ' + (q.colour || 'NONE') + ' · TRIM ' + sg(q.trim) + ' · TONE ' + sg(q.tone), 'g5', 'small');
+    if (!fit) K.label('fl.lf', r.x, r.y + 128, r.w, q.mode === 3 ? 'A drum pattern: choose a drum track.' : 'A theme: choose a track that is not drums.', 'g4', 'small');
   }
   if (kind === 'fx') ['A', 'B', 'C'].forEach((s, k) => K.button('fl.fx' + k, r.x + k * 70, r.y + 40, 64, 24, { cmd: 'preset.load', args: { for: 'fx', slot: k, name: p.name }, label: 'SLOT ' + s, icon: null, tip: 'Load into effect slot ' + s }));
   else K.button('fl.load', r.x, r.y + 40, 160, 28, { cmd: 'preset.load', args: loadArgs(kind, p), label: 'LOAD', icon: 'import', primary: true, tip: 'Load it into ' + where });

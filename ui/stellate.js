@@ -157,6 +157,13 @@ B.themePattern = (text, role, key, scale, name) => {
   const notes = (th.notes || []).map(x => { const o = Math.floor(x.d / len); return libNote(x.s, clamp(tonic + 12 * o + sc[x.d - len * o], 0, 127), x.l, role === 1 ? 104 : 96); });
   return { name: name || '', len: th.len, notes };
 };
+// (its feel, to browse by: IN 3 a genre in 3/4 or 12/8, SWUNG one that swings, STRAIGHT the rest; and its tempo: SLOW
+// below 95 BPM, FAST above 125, MID between; its member's colour, trim and tone as the genre sets them)
+/** @param {BandGenre} g */
+const libFeel = g => ({ feel: g.meter === '34' || g.meter === '128' ? 'IN 3' : g.swing > 0 ? 'SWUNG' : 'STRAIGHT', tempo: g.bpm < 95 ? 'SLOW' : g.bpm > 125 ? 'FAST' : 'MID' });
+/** @param {BandGenre} g @param {number} m */
+const libLook = (g, m) => { const c = (g.colour || [])[m]; return { colour: Array.isArray(c) && typeof c[0] === 'string' ? c[0] : '', trim: (g.trim || [])[m] || 0, tone: (g.tone || [])[m] || 0 }; };
+B.LIB_FEELS = ['STRAIGHT', 'SWUNG', 'IN 3', 'SLOW', 'MID', 'FAST'];
 let LIB = /** @type {{ at: string, list: BandLibRec[] } | null} */ (null);
 B.library = (key, scale) => {
   const at = (key | 0) + ':' + (scale || []).join(',') + ':' + GENRES.length;
@@ -167,10 +174,10 @@ B.library = (key, scale) => {
     if (txt) {
       const had = drums.get(txt);
       if (had) /** @type {string[]} */ (had.genres).push(g.name);
-      else { const r = /** @type {BandLibRec} */ ({ name: g.name + ' DRUMS', cat: 'DRUMS', kind: 'DRUMS', family: g.family, genre: g.name, genres: [g.name], text: txt, mode: 3, bpm: g.bpm, meter: g.meter, own: g.own ? 1 : 0, pattern: B.drumPattern(g.drums, g.name + ' DRUMS') }); drums.set(txt, r); list.push(r); }
+      else { const r = /** @type {BandLibRec} */ (Object.assign({ name: g.name + ' DRUMS', cat: 'DRUMS', kind: 'DRUMS', family: g.family, genre: g.name, genres: [g.name], text: txt, mode: 3, bpm: g.bpm, meter: g.meter, own: g.own ? 1 : 0 }, libFeel(g), libLook(g, 0), { pattern: B.drumPattern(g.drums, g.name + ' DRUMS') })); drums.set(txt, r); list.push(r); }
     }
     (g.themes || []).forEach((t, i) => { if (!t || i > 2 || !/[1-9a-i]/.test(t)) return; const name = g.name + ' ' + LIB_ROLE[i];
-      list.push({ name, cat: LIB_ROLE[i], kind: LIB_ROLE[i], family: g.family, genre: g.name, genres: [g.name], text: t, mode: i ? 0 : 1, bpm: g.bpm, meter: g.meter, own: g.own ? 1 : 0, pattern: B.themePattern(t, i + 1, key, scale, name) }); });
+      list.push(Object.assign({ name, cat: LIB_ROLE[i], kind: LIB_ROLE[i], family: g.family, genre: g.name, genres: [g.name], text: t, mode: i ? 0 : 1, bpm: g.bpm, meter: g.meter, own: g.own ? 1 : 0 }, libFeel(g), libLook(g, i + 1), { pattern: B.themePattern(t, i + 1, key, scale, name) })); });
   });
   LIB = { at, list };
   return list;
