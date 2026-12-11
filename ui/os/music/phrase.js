@@ -47,7 +47,7 @@ const stepBy = (n, by, key, scale) => {
 // its hits when spread (k of n, turned by r)
 /** @typedef {{ k: 'note', n: number } | { k: 'rest' } | { k: 'seq', items: Item[] } | { k: 'stack', seqs: Item[][] } | { k: 'alt', items: Item[] }} Node */
 /** @typedef {{ node: Node, w: number, times: number, eu: number[] | null }} Item */
-/** @param {string} src @param {{ oct?: number, key?: number, scale?: string, mode?: string, ref?: number }} o @returns {Item[]} */
+/** @param {string} src @param {{ oct?: number, key?: number, scale?: string, mode?: string, ref?: number, end?: { oct?: number, ref?: number } }} o @returns {Item[]} */
 const parseBar = (src, o) => {
   let i = 0, oct = o.oct != null ? o.oct : 4; const key = o.key || 0, iv = o.mode === 'interval';
   let ref = o.ref != null ? o.ref : (oct + 1) * 12 + key; // (intervals: the note before)
@@ -95,6 +95,7 @@ const parseBar = (src, o) => {
     }
   };
   const items = seq(''); ws(); if (i < src.length) err('NOT EXPECTED: ' + src[i]);
+  if (o.end) { o.end.oct = oct; o.end.ref = ref; } // (where the bar leaves off: the next goes on from it)
   return items;
 };
 /** the hits of k spread over n, turned by r @param {number} k @param {number} n @param {number} r */
@@ -129,8 +130,10 @@ const bars = text => { const out = []; let depth = 0, cur = ''; for (const ch of
 const read = (text, o = {}) => {
   const bs = bars(text), want = Math.max(1, Math.min(256, o.bars || bs.length)); const notes = /** @type {PNote[]} */ ([]), warn = /** @type {string[]} */ ([]);
   /** @type {Item[][]} */ const parsed = [];
-  let ref = /** @type {number | undefined} */ (undefined);
-  for (let b = 0; b < bs.length; ++b) { try { const it = parseBar(bs[b], Object.assign({}, o, ref != null ? { ref } : {})); parsed.push(it); if (o.mode === 'interval') { const ev = /** @type {Ev[]} */ ([]); render(it, 0, 1, 0, ev); if (ev.length) ref = ev.sort((x, y) => x.t - y.t)[ev.length - 1].n; } } catch (e) { const x = /** @type {any} */ (e); return { ok: false, notes, steps: 0, error: x.message, at: x.at, bar: b + 1, warn }; } }
+  // (a bar goes on from the one before: its octave, and in intervals the note it ended on)
+  /** @type {{ oct?: number, ref?: number }} */ const end = {};
+  for (let b = 0; b < bs.length; ++b) { try { parsed.push(parseBar(bs[b], Object.assign({}, o, { end }, end.oct != null ? { oct: end.oct } : {}, end.ref != null && o.mode === 'interval' ? { ref: end.ref } : {}))); }
+    catch (e) { const x = /** @type {any} */ (e); return { ok: false, notes, steps: 0, error: x.message, at: x.at, bar: b + 1, warn }; } }
   let off = false;
   for (let b = 0; b < want; ++b) {
     /** @type {Ev[]} */ const ev = []; render(parsed[b % parsed.length], 0, 1, Math.floor(b / parsed.length), ev);
@@ -164,16 +167,35 @@ const write = (notes, o = {}) => {
     const starts = [...new Set(inBar.map(x => x.s))].sort((a, c) => a - c);
     // each start's length: to its longest note, cut at the next start
     const lens = starts.map((s, j) => Math.min(Math.max(...inBar.filter(x => x.s === s).map(x => x.l)), (j + 1 < starts.length ? starts[j + 1] : BAR) - s));
-    // the fewest places: every start and every end on one
-    const div = [1, 2, 4, 8, 16].find(dv => starts.every((s, j) => s % (BAR / dv) === 0 && (s + lens[j]) % (BAR / dv) === 0)) || 16, q = BAR / div;
-    /** @type {string[]} */ const toks = []; let p = 0;
-    const rest = (/** @type {number} */ r) => { if (r > 0) toks.push('~' + (r > 1 ? '@' + r : '')); };
-    starts.forEach((s, j) => {
-      rest(s / q - p);
-      const grp = inBar.filter(x => x.s === s).sort((a, c) => a.n - c.n), k = Math.max(1, Math.round(lens[j] / q));
-      toks.push((grp.length > 1 ? chord(grp.map(x => x.n)) : nm(grp[0].n)) + (k > 1 ? '@' + k : '')); p = s / q + k;
-    });
-    rest(div - p);
+    // The bar as places, written the way that reads best: the bar shared by 1, 2, 4, 8 or 16 places, a place that
+    // holds something finer a group in [ ] (shared again, the same way). Each way that works is weighed (its length,
+    // and an @ counts for more: "c [d e] f [e d]" rather than "c@2 d e f@2 e d"); sixteen notes stay sixteen words.
+    /** @typedef {{ k: 'n', j: number, m: number } | { k: 'r', m: number } | { k: 'g', items: Tok[] }} Tok */
+    /** [a, a + len) shared by k places, or null where that cannot say it @param {number} a @param {number} len @param {number} k @returns {Tok[] | null} */
+    const places = (a, len, k) => {
+      if (len % k) return null; const u = len / k; /** @type {Tok[]} */ const ts = [];
+      for (let p = 0; p < k;) {
+        const s0 = a + p * u, j = starts.indexOf(s0), inside = starts.some(x => x > s0 && x < s0 + u);
+        if (j >= 0 && !inside && lens[j] % u === 0 && s0 + lens[j] <= a + len) { const m = lens[j] / u; ts.push({ k: 'n', j, m }); p += m; continue; }
+        if (j < 0 && !inside) { const last = ts[ts.length - 1]; if (last && last.k === 'r') last.m++; else ts.push({ k: 'r', m: 1 }); ++p; continue; }
+        const g = u > 1 ? group(s0, u) : null; if (!g) return null; ts.push({ k: 'g', items: g }); ++p;
+      }
+      return ts;
+    };
+    /** the best way to share [a, a + len) among 2 to 16 places @param {number} a @param {number} len @returns {Tok[] | null} */
+    function group(a, len) { /** @type {Tok[] | null} */ let b = null; for (const k of [2, 4, 8, 16]) { if (k > len) break; const r = places(a, len, k); if (r && (!b || cost(r) < cost(b))) b = r; } return b; }
+    /** how hard a way is to read: a word, a chord, an @ (a rest's less), a group (one inside another more) @param {Tok[]} ts @param {number} [depth] @returns {number} */
+    function cost(ts, depth = 0) { return ts.reduce((c, t) => c + 1 + (t.k === 'g' ? 3 + 2 * depth + cost(t.items, depth + 1) : 2 + (t.k === 'n' && inBar.filter(x => x.s === starts[t.j]).length > 1 ? 4 : 0) + (t.m > 1 ? (t.k === 'r' ? 2 : 5) : 0)), 0); }
+    /** @type {Tok[]} */ let best = []; let bestCost = Infinity;
+    for (const k of [1, 2, 4, 8, 16]) { const r = places(0, BAR, k); if (r && cost(r) < bestCost) { best = r; bestCost = cost(r); } } // (16 always works: a start a step)
+    /** @param {Tok[]} ts @returns {string} */
+    const say = ts => ts.map(t => {
+      if (t.k === 'g') return '[' + say(t.items) + ']';
+      if (t.k === 'r') return '~' + (t.m > 1 ? '@' + t.m : '');
+      const grp = inBar.filter(x => x.s === starts[t.j]).sort((a, c) => a.n - c.n);
+      return (grp.length > 1 ? chord(grp.map(x => x.n)) : nm(grp[0].n)) + (t.m > 1 ? '@' + t.m : '');
+    }).join(' ');
+    const toks = [say(best)];
     out.push(toks.join(' '));
   }
   return out.join(' | ');
