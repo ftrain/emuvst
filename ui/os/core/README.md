@@ -33,6 +33,8 @@ headless (`tests/core.test.mjs`).
   machine's own as patches (`OWN`).
 - **`S88Spl`**: SPL, the Stellate Programming Language (spec 53): `parse(src)` and `run(src, host)`, a script of the
   core's commands by id with LET, REPEAT, IF, SAY and reads of the song; the host gives the commands and the song.
+- **`S88Mangle`**: a mangle written in SPL (spec 55): `read`, a `mangle NAME ... end` block of formulas into MANGLER
+  DESIGN's graph (the FORMULA node's parser, the note's words); `text`, a design's graph back as its block.
 - **`S88PNG`**: the song as a floppy PNG: `exportSong`, `importSong`, the picture, `deflate` and `inflate`.
 - **`S88Inst`**: an instrument from files: SFZ, SoundFont, or WAVs named by note (`load`, `fromSFZ`, `fromNamed`).
 - **`S88L`**: files and presets. `api(cmd, ...)` goes to the engine and falls back to a local stand-in. Also the songs,

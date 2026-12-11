@@ -7068,3 +7068,82 @@ taken out):
 7. The tests' set-ups as SPL.
 8. The algorithms: the band's composer and the genre machinery, once SPL is fast enough (a run compiled to closures,
    synchronous between commands).
+
+## 55. Mangles written in SPL (2026-12-11, roadmap 5)
+
+Paul (2026-12-11): "Genres should also be written in SPL as should Mangles, etc, etc. Pretty much everything that can
+be should." A mangle is not run by SPL (SPL never runs on the audio thread): it is **compiled**, as a patch is, to a
+MANGLER design's graph (49) and that to the note microcode the engine already runs. Nothing in the engine changed.
+
+**Two ways to write one**, both ending in the same thing, a design in `song.micro` that `design.use` plays on the
+pattern as a USER mangle:
+
+- **Patched**, with the `mangles` library (`ui/spl/mangles.spl`): `mangle_new(name, makes, about)` (a bare design:
+  only its end, `out`), `mangle_knob(k, name, start)`, `mangle_node(id, kind, x, y)`, `mangle_set(id, name, value)`,
+  `mangle_wire(from, to, input)`. Each is one or two design commands, so the board shows what a hand would have
+  patched. For them `design.add` takes a node's own name (`id`), `design.rename` what the design is (`about`), and
+  `design.knob` where a mangle's knob starts (`start`): all optional.
+- **Written**: a block of formulas, `mangle NAME ... end` (`mangle NAME makes` for one that makes notes, a step at a
+  time). Its lines:
+  - `about "WHAT IT IS"`: its line of help;
+  - `knob NAME = 30`: a knob, four at most, in order, and where it starts (0..127); `knob "TWO WORDS" = 80` is read
+    in a formula as K3 (K1..K4 always work);
+  - `name = formula`: a value to use below (the node the line ends in takes the name on the board);
+  - `note = formula`, `vel`, `shift`, `len`: what the note becomes (49: a note outside 0..127 or a velocity below 1
+    is no note; SHIFT and LEN in twelfths of a step). One not set is as the note came.
+  - `# a comment`.
+
+  A formula reads the note (`note`, `vel`, `start`, `len`, `index`, `count`, `accent`), the song (`bar`, `steps`,
+  `root`), the knobs and the names above it, with numbers (whole), `+ - * / %`, `< <= > >= == !=`, a minus before,
+  brackets, and `min max abs pick(if, a, b) not and or xor shift(a, n) dice(a[, b]) snap(n) degrees(n, d) tone(n, k)`.
+  A knob's name shadows the note's word of the same name (EUCLID's NOTE). Every operator and function is the node it
+  spells (ADD, MOD, LESS, PICK, DICE ...); a number into an input with a setting of that name is the setting, so no
+  node; numbers alone are worked out as the microcode would (whole, a division by 0 is 0). Something read twice is
+  one node.
+
+**How it is read.** `S88Spl.block(word, reader)`: SPL keeps a block's lines as written until `end` and hands them to
+the block's reader, which answers with calls of a library's functions. The mangle's reader is `S88Mangle.read`
+(`ui/os/core/spl-mangle.js`): each formula through the FORMULA node's parser (`S88Micro.formula`, given the note's
+words in place of A, B and K1..K4, with `%` and the comparisons), opened into plain nodes as `S88Micro.flatten`
+opens a FORMULA, laid out in columns, compiled once by `S88Note.compile` to be sure it fits (32 steps, 12 values at
+once), and handed to `mangle_build(name, graph)` in the `mangles` library. So a mistake anywhere in a block (a name
+not known, a knob after a formula, a program too long) stops the script before any of it runs, at the block's line
+of the mistake, as SPL's own do. `S88Mangle.text(graph, name)` is the other way: any MANGLER design, patched by hand
+or written, as the block that makes it; MANGLER DESIGN shows it beside the board, AS WRITTEN IN SPL (read-only).
+
+    mangle THIN
+      about "NOTES DROPPED WHERE THE DICE FALL UNDER CHANCE: NEVER ONE ON THE BEAT"
+      knob CHANCE = 30
+      go = dice(index) < CHANCE
+      drop = min(start % 48, go)
+      note = pick(drop, -1, note)
+    end
+
+**The scripts** (`ui/spl/mangles/`, each run from an empty machine by `node tools/spl.js`):
+- The seven the machine opens as designs, EUCLID, ACID, OCTAVE, VELOCITY, THIN, HUMANIZE and SCALE, twice:
+  `patched/NAME.spl` builds the very graph OPEN THE MACHINE'S opens (node for node, cable for cable, the same places
+  on the board); `NAME.spl`, the formulas, builds a design whose program is the machine's own step for step.
+- From the factory's table, what one note in and one note out can say: DROP (SCALE with HOW at DROP, note for note)
+  and HARMONY VOICE (HARMONY's added voice alone, for a copy of the pattern on another track: the two tracks together
+  are HARMONY, note for note at CHANCE 100).
+- Only in SPL: CANON (a following voice: DELAY steps later, UP or DOWN scale steps), ANSWER (a fugue's answer: the
+  subject a fifth up, the chord's fifth answered a fourth up, after WAIT bars) and CALL (call and response: BARS as
+  written, then BARS thinned, softer and lifted).
+
+**What the note microcode cannot say yet** (each a mangle of the table left in C++):
+- more than one note from one (CHORD, HARMONY whole, ROLL, ECHO, SPLIT): no instruction to send the note so far and
+  carry on (an EMIT), so a program ends in one note or none;
+- another note's fields (JOIN; STRUM's place in its chord): no input for the note before or after, or for a note's
+  place among those that start with it and how many they are;
+- a note's slide and accent as things it becomes (SLIDE; VELOCITY's accent flag): OUT has NOTE, VELOCITY, SHIFT and
+  LENGTH only;
+- the song's key and a note's degree in the scale (FOLLOW): ROOT is the chord's, and DEGREES moves by degrees but
+  does not tell one;
+- held notes and a clock of its own (ARP), the whole bar at once (DEVELOP), text (PROGRESSION, THEME, GROOVE).
+
+**Tests.** `tests/mangle.test.mjs` (ctest s88manglespl): the block alone (what each word becomes, 19 mistakes each at
+its line), the seven against the machine's own program, a design written back and read again, and through the
+browser's engine a bar of ACID JAM: EUCLID, SCALE, DROP, THIN and OCTAVE (at 0 and 100) note for note the factory's,
+VELOCITY's accents where the factory's fall, HARMONY VOICE beside the part as HARMONY, CANON, ANSWER and CALL doing
+what they say. `tests/ui/mangles.js` (`mangle-spl:`): the scripts from an empty machine through the real commands,
+the patched graphs against OPEN THE MACHINE'S, a run as one undo step, USE, the page's lints with the block shown.

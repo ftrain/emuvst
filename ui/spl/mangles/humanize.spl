@@ -1,0 +1,10 @@
+spl 2
+# HUMANIZE: the machine's own, written out. Each note up to TIME twelfths of a step early or late (both ways: half
+# of it each), and up to VELOCITY softer or louder, by two throws of the dice.
+mangle HUMANIZE
+  about "EACH NOTE A LITTLE EARLY OR LATE, A LITTLE LOUDER OR SOFTER: TIME IN TWELFTHS OF A STEP, BOTH WAYS"
+  knob TIME = 12
+  knob VELOCITY = 20
+  shift = (dice(index, 1) - 50) * TIME / 100
+  vel = max(vel + (dice(index, 2) - 50) * K2 / 100, 1)
+end

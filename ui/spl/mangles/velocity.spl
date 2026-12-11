@@ -1,0 +1,10 @@
+spl 2
+# VELOCITY: the machine's own, written out. A note that starts on every EVERYth step plays at ACCENT, the others at
+# THE REST. A step is 12: START is in twelfths of a step.
+mangle VELOCITY
+  about "AN ACCENT EVERY SO MANY STEPS, THE REST SOFTER"
+  knob EVERY = 4
+  knob ACCENT = 120
+  knob "THE REST" = 80
+  vel = pick(start % (EVERY * 12) == 0, ACCENT, K3)
+end

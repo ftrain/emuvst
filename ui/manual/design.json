@@ -100,6 +100,16 @@
         "Click an output on the right of a box.",
         "Click an input on the left of another box."
       ]
+    },
+    {
+      "title": "Write a mangle",
+      "steps": [
+        "On SCRIPT, write a first line: mangle OCTAVES. Write a last line: end.",
+        "Between them, name a knob and where it starts: knob CHANCE = 50.",
+        "Then say what the note becomes: note = pick(dice(index) < CHANCE, note + 12, note).",
+        "A formula reads note, vel, start, len, index, bar and root, and your knobs. A note of -1 is no note.",
+        "RUN makes the design. On MANGLER DESIGN it is a patch, shown AS WRITTEN IN SPL, and USE plays it."
+      ]
     }
   ]
 }

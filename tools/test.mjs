@@ -8,7 +8,7 @@
 //
 // Prints what failed and the time taken; exits 1 on a failure.
 import { spawn } from 'node:child_process';
-import { existsSync, unlinkSync } from 'node:fs';
+import { existsSync, readdirSync, unlinkSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = process.argv[2] || '', GATE = arg === 'gate', t0 = Date.now();
 const N = Math.max(2, Math.min(4, cpus().length));
-const UNIT = ['core', 'micro', 'note', 'paint', 'paint-palette', 'paint-shapes', 'spl', 'phrase', 'genres'].map(n => `tests/${n}.test.mjs`);
+// every tests/NAME.test.mjs but those ctest runs with the engine (so a new unit file needs no line here)
+const UNIT = readdirSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'tests')).filter(f => /\.test\.mjs$/.test(f) && !/^(bridge|voice|vse88|wasm)\./.test(f)).sort().map(f => `tests/${f}`);
 const TIMED = '^(s88sound|s88smarteq|s88smartmix|s88budget)$';
 
 /** run a command, its output kept; resolves { name, code, out } */

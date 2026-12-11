@@ -102,7 +102,8 @@
     "S88Micro",
     "S88Pix",
     "S88Note",
-    "S88Spl"
+    "S88Spl",
+    "S88Mangle"
    ],
    "uses": [
     "engine",
@@ -120,6 +121,7 @@
     "micro-pix.js",
     "micro-note.js",
     "spl.js",
+    "spl-mangle.js",
     "png.js",
     "instrument.js",
     "lib.js"

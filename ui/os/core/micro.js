@@ -152,16 +152,18 @@
   const FORMULA_MAX = 200, FORMULA_NODES = 48;
   /**
    * A formula's text read: { e } its tree, or { error }. Numbers, A, B (IN for A), K1..K4, PI; + - * /, a minus before;
-   * brackets; the functions of FORMULA_FNS. The same words and order as SPL's expressions
-   * @param {string} src
+   * brackets; the functions of FORMULA_FNS. The same words and order as SPL's expressions. lang: another design tool's
+   * words read by the same parser (a mangle's formulas, os/core/spl-mangle.js): its names, its functions (each [fewest,
+   * most] arguments), and % and the comparisons beside + - * /
+   * @param {string} src @param {{ name: (n: string) => boolean, fns: Record<string, number[]>, hint?: string }} [lang]
    */
-  function formula(src) {
+  function formula(src, lang) {
     const s = String(src || '').trim(); if (!s) return { error: 'AN EMPTY FORMULA' };
     if (s.length > FORMULA_MAX) return { error: 'A FORMULA OF ' + FORMULA_MAX + ' CHARACTERS AT MOST' };
     /** @type {{ t: string, v: any }[]} */ const tk = []; let i = 0;
     while (i < s.length) {
       if (/\s/.test(s[i])) { ++i; continue; }
-      const m = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(s.slice(i)) || /^[A-Za-z_][A-Za-z0-9_]*/.exec(s.slice(i)) || /^[-+*/(),]/.exec(s.slice(i));
+      const m = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(s.slice(i)) || /^[A-Za-z_][A-Za-z0-9_]*/.exec(s.slice(i)) || (lang ? /^(==|!=|<=|>=|[-+*/%<>(),])/ : /^[-+*/(),]/).exec(s.slice(i));
       if (!m) return { error: 'WHAT IS ' + s[i] + '?' };
       tk.push({ t: /^[\d.]/.test(m[0]) ? 'num' : /^\w/.test(m[0]) ? 'id' : 'op', v: /^[\d.]/.test(m[0]) ? +m[0] : m[0] }); i += m[0].length;
     }
@@ -177,19 +179,21 @@
       if (t.t === 'id') {
         const nm = t.v.toLowerCase();
         if (isOp('(')) {
-          ++p; if (!FORMULA_FNS[nm]) throw new Error('NO FUNCTION CALLED ' + nm.toUpperCase());
+          ++p; if (!(lang ? lang.fns : FORMULA_FNS)[nm]) throw new Error('NO FUNCTION CALLED ' + nm.toUpperCase());
           const args = []; if (!isOp(')')) { args.push(bin(0)); while (isOp(',')) { ++p; args.push(bin(0)); } } want(')');
+          if (lang) { const [lo, hi] = lang.fns[nm]; if (args.length < lo || args.length > hi) throw new Error(nm.toUpperCase() + ' TAKES ' + hi + (hi === 1 ? ' THING' : ' THINGS')); return { k: 'fn', f: nm, args }; }
           const f = FORMULA_FNS[nm]; if (args.length > f[1].length) throw new Error(nm.toUpperCase() + ' TAKES ' + f[1].length + (f[1].length === 1 ? ' THING' : ' THINGS'));
           const need = Math.max(f[1].filter(q => q === 'a').length, f[1].length ? 1 : 0); // (the signals; the rest take the node's settings)
           if (args.length < need) throw new Error(nm.toUpperCase() + ' WANTS ' + need + (need === 1 ? ' THING' : ' THINGS'));
           return { k: 'fn', f: nm, args };
         }
+        if (lang) { if (lang.name(nm)) return { k: 'var', n: nm }; throw new Error('NO NAME ' + nm.toUpperCase() + (lang.hint ? ': ' + lang.hint : '')); }
         if (nm === 'a' || nm === 'in' || nm === 'b' || /^k[1-4]$/.test(nm) || nm === 'pi') return { k: 'var', n: nm === 'in' ? 'a' : nm };
         throw new Error('NO NAME ' + nm.toUpperCase() + ': A, B, K1 TO K4 OR PI');
       }
       throw new Error('WHAT IS ' + t.v + ' DOING THERE?');
     };
-    const PR = /** @type {Record<string, number>} */ ({ '+': 1, '-': 1, '*': 2, '/': 2 });
+    const PR = /** @type {Record<string, number>} */ (lang ? { '==': 1, '!=': 1, '<': 2, '<=': 2, '>': 2, '>=': 2, '+': 3, '-': 3, '*': 4, '/': 4, '%': 4 } : { '+': 1, '-': 1, '*': 2, '/': 2 });
     /** @param {number} min @returns {any} */
     const bin = min => { let l = atom(); for (;;) { const t = peek(); if (!t || t.t !== 'op' || !(t.v in PR) || PR[t.v] <= min) return l; ++p; l = { k: 'bin', op: t.v, a: l, b: bin(PR[t.v]) }; } };
     try { const e = bin(0); if (p < tk.length) throw new Error('MORE THAN WANTED: ' + String(tk[p].v).toUpperCase()); return { e }; }

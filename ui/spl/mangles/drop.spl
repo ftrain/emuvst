@@ -1,0 +1,7 @@
+spl 2
+# DROP: the factory's SCALE with HOW at DROP, written out. A note out of the song's scale is dropped, not moved:
+# a note is in the scale where SNAP leaves it where it is. Note for note the machine's SCALE (DROP).
+mangle DROP
+  about "NOTES OUT OF THE SONG'S SCALE DROPPED: THE MACHINE'S SCALE WITH HOW AT DROP"
+  note = pick(snap(note) == note, note, -1)
+end

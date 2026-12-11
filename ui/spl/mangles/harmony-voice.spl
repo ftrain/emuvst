@@ -1,0 +1,14 @@
+spl 2
+# HARMONY VOICE: the second voice of the factory's HARMONY, alone. HARMONY adds a note to each note; a design gives
+# one note for one, so this is the added voice by itself, for a copy of the pattern on another track: the two
+# tracks together play what HARMONY plays (at CHANCE 100, note for note). UP or DOWN in scale steps (2: a third,
+# 4: a fifth, 7: an octave), CHANCE the % of notes that get one, a little softer as HARMONY's are.
+mangle "HARMONY VOICE"
+  about "HARMONY'S SECOND VOICE ALONE, IN SCALE STEPS UP OR DOWN: FOR A COPY OF THE PATTERN ON ANOTHER TRACK"
+  knob UP = 2
+  knob DOWN = 0
+  knob CHANCE = 100
+  sung = dice(index) < CHANCE
+  note = pick(sung, degrees(note, UP - DOWN), -1)
+  vel = (vel * 85 + 50) / 100
+end

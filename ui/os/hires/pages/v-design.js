@@ -355,6 +355,15 @@ function bar(p, x, y, w, h) {
   const put = (/** @type {{ s: number, n: number, l?: number }} */ n, /** @type {string} */ col) => G.fill(x + n.s * sx, y + 2 + (hi - n.n) * ry, Math.max(2, (n.l || 1) * sx - 1), Math.max(2, ry - 1), col);
   ins.forEach(n => put(n, 'g5')); outs.forEach(n => put(n, 'amber'));
 }
+// a mangle's block of formulas, its lines wrapped to the panel (kept until the patch changes)
+/** @type {WeakMap<object, { w: number, name: string, lines: string[] }>} */
+const written = new WeakMap();
+/** @param {MicroProg} p @param {number} w */
+function asWritten(p, w) {
+  const g = /** @type {MicroGraph} */ (p.graph), had = written.get(g); if (had && had.w === w && had.name === p.name) return had.lines;
+  const lines = window.S88Mangle.text(g, p.name, '', p.defaults).flatMap(l => G.wrap(l.trim(), w - 16, 'small').map((t, i) => (l.startsWith(' ') ? (i ? '    ' : '  ') : '') + t));
+  written.set(g, { w, name: p.name, lines }); return lines;
+}
 /** @param {MicroProg | null} p @param {number} x @param {number} y @param {number} w @param {number} h */
 function side3(p, x, y, w, h) {
   const ph = 110, pp = K.panel(x, y, w, ph, p && p.kind === 'GEN' ? 'A BAR IT MAKES' : 'A BAR THROUGH IT', { icon: 'pMangle' });
@@ -364,6 +373,14 @@ function side3(p, x, y, w, h) {
   const knobs = (p && p.knobs) || ['K1', 'K2', 'K3', 'K4'];
   for (let k = 0; k < 4; ++k) K.button('dz.k' + k, kp.x + (k % 2) * (kp.w / 2), kp.y + Math.floor(k / 2) * 20, kp.w / 2 - 2, 18, { cmd: 'design.knob', args: { k }, label: (k + 1) + ' ' + (knobs[k] || 'K' + (k + 1)), icon: null });
   yy += 2 * 20 + 34;
+  // the patch as it is written in SPL (spec 55: a `mangle` block of formulas, S88Mangle.text), to read beside the board
+  const script = p && p.graph ? asWritten(p, w - 16) : [];
+  if (script.length) {
+    const sh = Math.min(Math.floor((y + h - yy) / 2), 22 + script.length * 10), sp = K.panel(x, yy, w, sh, 'AS WRITTEN IN SPL', { icon: 'shText' }), room = Math.max(0, Math.floor((sp.h - 6) / 10)), cut = script.length > room;
+    script.slice(0, cut ? room - 1 : room).forEach((t, i) => G.text(sp.x, sp.y + 6 + i * 10, G.fit(t, sp.w, 'small'), 'ink', 'small'));
+    if (cut) G.text(sp.x, sp.y + 6 + (room - 1) * 10, '… ' + (script.length - room + 1) + ' MORE', 'g5', 'small');
+    yy += sh + 10;
+  }
   const lp = K.panel(x, yy, w, y + h - yy, 'MICROCODE', { icon: 'mMEMORY' });
   if (!p) return;
   const n = (p.nm || []).length;

@@ -543,7 +543,7 @@ interface S88MicroApi {
   /** a graph with its BLOCKs opened into the nodes inside them, or what is wrong */
   flatten(graph: MicroGraph): MicroGraph | string;
   /** a FORMULA node's text read (roadmap 5): its tree, or what is wrong */
-  formula(src: string): { e?: unknown, error?: string };
+  formula(src: string, lang?: { name: (n: string) => boolean, fns: Record<string, number[]>, hint?: string }): { e?: unknown, error?: string };
   FORMULA_FNS: Record<string, [string, string[], string[]]>;
   demo(type: string): MicroGraph | null;
   demoSound(type: string, sr: number): { L: Float32Array; R: Float32Array } | null;
@@ -583,7 +583,12 @@ interface S88SplApi {
   run(src: string, host: SplHost, sess?: SplSession): Promise<SplResult>;
   /** THE CONSOLE's: lines run one at a time, each keeping what the ones before it made */
   session(host: SplHost): { run(src: string): Promise<SplResult>; names(): string[]; funcs(): string[] };
+  /** a block in a notation of its own (MANGLE NAME ... END): its reader, the lines into calls of a library's functions */
+  block(word: string, reader: { read(head: any[], lines: { line: number, text: string }[], line: number): { lib: string, calls: any[][] } }): void;
 }
 /** what a console keeps from line to line: names, functions, libraries loaded, the random source */
 interface SplSession { vars: Map<string, any>; defs: Record<string, any>; loaded: Set<string>; rng: number }
 declare var S88Spl: S88SplApi;
+/** a mangle written in SPL (ui/os/core/spl-mangle.js, docs 55): a block of formulas read into MANGLER DESIGN's graph, and a graph written back as its block */
+interface S88MangleApi { READS: Record<string, string>; ENDS: string[]; FNS: Record<string, [string, number, number]>; read(name: string, makes: boolean, lines: { line: number, text: string }[], at: number): { name: string, about: string, makes: boolean, graph: MicroGraph }; calls(r: { name: string, about: string, makes: boolean, graph: MicroGraph }): any[][]; text(graph: MicroGraph, name: string, about?: string, defaults?: number[]): string[] }
+declare var S88Mangle: S88MangleApi;

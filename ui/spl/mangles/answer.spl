@@ -1,0 +1,13 @@
+spl 2
+# ANSWER: a fugue's answer. Put it on a copy of the subject in another voice: the subject UP scale steps higher
+# (4: a fifth), but a tonal answer: a note a fifth above the root of the chord there is answered one step less (a
+# fourth up, the root again), as the old books ask. The voice waits WAIT bars before it comes in.
+# Only in SPL: the machine has no such mangle.
+mangle ANSWER
+  about "A FUGUE'S ANSWER: THE SUBJECT A FIFTH UP, ITS FIFTHS ANSWERED A FOURTH UP, COMING IN AFTER SOME BARS"
+  knob WAIT = 1
+  knob UP = 4
+  fifth = (note - root) % 12 == 7              # the fifth of the chord there
+  answer = degrees(note, pick(fifth, UP - 1, UP))
+  note = pick(bar < WAIT, -1, answer)          # -1: no note yet
+end

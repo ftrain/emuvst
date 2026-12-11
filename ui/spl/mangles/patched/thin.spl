@@ -1,0 +1,34 @@
+spl 2
+# THIN, patched: the machine's own THIN (OPEN THE MACHINE'S on MANGLER DESIGN) built node by node and cable
+# by cable, as a hand would on the board. The same mangle written as formulas: ui/spl/mangles/thin.spl
+use "mangles"
+
+mangle_new("THIN", false, "NOTES DROPPED WHERE THE DICE FALL UNDER CHANCE: NEVER ONE ON THE BEAT")
+mangle_knob(1, "CHANCE", 30)
+mangle_knob(2, "K2", 0)
+mangle_knob(3, "K3", 0)
+mangle_knob(4, "K4", 0)
+
+mangle_node("n", "NOTE", 30, 20)
+mangle_node("i", "INDEX", 30, 80)
+mangle_node("d", "DICE", 150, 80)
+mangle_node("ch", "SETTING", 30, 150)
+mangle_set("ch", "k", 0)
+mangle_node("go", "LESS", 270, 110)
+mangle_node("s", "START", 30, 220)
+mangle_node("m", "MOD", 150, 220)
+mangle_set("m", "b", 48)
+mangle_node("drop", "MIN", 270, 200)
+mangle_node("p", "PICK", 510, 80)
+mangle_set("p", "a", -1)
+mangle_node("out", "OUT", 630, 80)
+
+mangle_wire("i", "d", "a")
+mangle_wire("d", "go", "a")
+mangle_wire("ch", "go", "b")
+mangle_wire("s", "m", "a")
+mangle_wire("m", "drop", "a")
+mangle_wire("go", "drop", "b")
+mangle_wire("drop", "p", "if")
+mangle_wire("n", "p", "b")
+mangle_wire("p", "out", "note")

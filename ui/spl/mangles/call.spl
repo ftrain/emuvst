@@ -1,0 +1,15 @@
+spl 2
+# CALL: call and response from one pattern. BARS bars play as written (the call), then BARS bars answer: thinned
+# by the dice (THIN, % of notes dropped: never the bar's first), softer (SOFT, % of the call's velocity) and LIFT
+# scale steps higher; then the call again. Only in SPL: the machine has no such mangle.
+mangle CALL
+  about "CALL AND RESPONSE: SOME BARS AS WRITTEN, THEN AS MANY THINNED, SOFTER AND LIFTED, TURN AND TURN ABOUT"
+  knob BARS = 1
+  knob THIN = 50
+  knob SOFT = 70
+  knob LIFT = 0
+  reply = bar / BARS % 2                       # 0 in the call, 1 in the response
+  gone = min(index, dice(index) < THIN)        # the first note (index 0) always stays
+  note = pick(reply * gone, -1, degrees(note, reply * LIFT))
+  vel = pick(reply, max(vel * SOFT / 100, 1), vel)
+end
