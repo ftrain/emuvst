@@ -11,17 +11,17 @@ const A = window.S88App, PT = A.paint, vid = A.vid;
 const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, v));
 const hex = (/** @type {number} */ v) => (v | 0).toString(16).toUpperCase().padStart(3, '0');
 // ======================================================================= the preview: the palette turned as it plays
-// While CYCLE's PREVIEW is lit the canvas shows the picture's palette turned by its cycles: the seconds since the
-// preview began, and the beats (the song's, while it plays; else those seconds at its tempo). The same palette is
-// handed back while nothing has turned, so the canvas is not drawn again for nothing
+// While CYCLE's PREVIEW is lit the canvas shows the picture's palette turned by its cycles as the VSE-88 turns it
+// (PT.cycleAt): the frames at the video's rate since the preview began, the beats at the song's tempo. The same
+// palette is handed back while nothing has turned, so the canvas is not drawn again for nothing
 let t0 = -1;
 /** @type {number[] | null} */ let turned = null;
 PT.palShown = c => {
   if (!PT.cycleUi().preview) { t0 = -1; turned = null; return c.pal; }
   const now = K.now(); if (t0 < 0) t0 = now;
   if (!c.cycle || !c.cycle.length) return c.pal;
-  const sec = (now - t0) / 1000, beats = vid.playing() ? A.videoParts.posNow() / 4 : sec * (M.song.bpm || 120) / 60;
-  const p = PT.cyclePal(c.pal, c.cycle, sec, beats), q = turned;
+  const fps = vid.of(M.song).fps || 30, t = Math.floor((now - t0) * fps / 1000);
+  const p = PT.cycleAt(c.pal, c.cycle, t, fps, Math.round((M.song.bpm || 120) * 100)), q = turned;
   if (q && q.length === p.length && p.every((v, k) => v === q[k])) return q;
   return (turned = p);
 };

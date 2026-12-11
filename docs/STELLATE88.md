@@ -5575,19 +5575,371 @@ trail runs down a row of the palette (and cycles, below). One command, one undo 
   or with `beat` steps a beat, rev, on): water, fire, a rainbow trail, a light chase, at no cost to the memory. The
   chip turns the clip's palette as it draws (a CLIP source's palette, per frame: within the budget), so it is the same
   on the screen and in the song's video.
-- **The DVE on a channel.** The same maths in the chip: ROT X, ROT Y, ROT Z and PERSPECTIVE on any channel, beside X, Y
+- **The DVE on a channel.** The same maths in the chip: ROT X, ROT Y, ROT Z and EYE on any channel (built: 43.19), beside X, Y
   and ZOOM, driven by notes and the lanes as they are; its trail is the master's SMEAR (a trail a channel would need
   a frame of memory a channel, which the 512K does not hold). Its default leaves every picture as it is.
 - **Crawl and roll** are WORDS's (43.14); a still from PAINT can be a crawl's strap.
 
-**Built 2026-12-11:** the clip as a picture (`fd`, `cycle` in the schema, the driver's reload by identity), the
-raster, the DVE's maths with MOVE's poses, easing, trails and STILL, the view (canvas with the preview, slots, frames,
-DRAW and FILL, the brushes, the draw modes, the palette, the panels' registry, the overlays' registry), its commands
-(`paint.slot`, `paint.frame`, `paint.addFrame`, `paint.delFrame`, `paint.clear`, `paint.tool`, `paint.fg`, `paint.bg`,
-`paint.brush`, `paint.mode`, `paint.panel`, `paint.stroke`), HELP's chapter, `tests/paint.test.mjs` (the raster and the
-DVE) and `tests/ui/paint.js`. LO-RES leaves PAINT out for now (it wants a pointer and the big canvas). The other tools,
-MOVE's requester, the palette's editor and cycling, the TV's guides and the chip's side are built in parallel, each in
-files of its own, and recorded below as they land.
+**Built 2026-12-11.** The core: the clip as a picture (`fd`, `cycle` in the schema, the driver's reload by identity),
+the raster, the DVE's maths with MOVE's poses, easing, trails and STILL, the view (canvas with the preview, slots,
+frames, DRAW and FILL, the brushes, the draw modes, the palette, the panels' registry, the overlays' registry), its
+commands (`paint.slot`, `paint.frame`, `paint.addFrame`, `paint.delFrame`, `paint.clear`, `paint.tool`, `paint.fg`,
+`paint.bg`, `paint.brush`, `paint.mode`, `paint.panel`, `paint.opt`, `paint.stroke`), HELP's chapter,
+`tests/paint.test.mjs` (the raster and the DVE) and `tests/ui/paint.js`. Then four parts built side by side, each in
+files of its own (below), and the chip's side (43.19). **The toolbox is an icon grid**, eight a row, as the 1988
+programs drew theirs: sixteen tools in two rows, the chosen tool's name heading the TOOL panel and its tip under the
+pointer, which leaves the six panels (TOOL, BRUSH, MOVE, PALETTE, CYCLE, TV) the room they need. LO-RES leaves PAINT
+out for now (it wants a pointer and the big canvas).
+
+**The shape tools** (`ui/os/app/paint-shapes.js`; its geometry `A.paint.shapes`, and `module.exports` in node). Ten
+tools on the toolbox beside DRAW and FILL, in the order a 1988 toolbox had them: the strokes (DRAW, AIRBRUSH, LINE,
+CURVE), the shapes (BOX, SOLID BOX, OVAL, SOLID OVAL), the fills (SHAPE, DITHER, GRADIENT, FILL). Each is a pure tool
+(`apply(bm, pts, o)`), integers only. **Outlines are the brush** stamped along the shape's pixels in the draw mode
+(COLOUR, MATTE, REPLACE, so a picked-up brush draws a box of itself); **fills are the colour**. Settings are on the
+TOOL panel (`paint.opt`, each tool its own).
+
+| key | button | kind | what a stroke makes | settings |
+|---|---|---|---|---|
+| `AIRBRUSH` | AIRBRUSH | free | dots of the brush sprayed round the pointer as it moves | SIZE 2..40 (12): how far, in pixels; FLOW 1..32 (6): dots a spray |
+| `LINE` | LINE | shape | the brush along raster.js's line, press to release | |
+| `CURVE` | CURVE | shape | a quadratic curve, press to release, bent through the drag's farthest point | |
+| `BOX` | BOX | shape | the brush round a rectangle, corner to corner | |
+| `SOLIDBOX` | SOLID BOX | shape | the rectangle filled (raster.js's box) | |
+| `OVAL` | OVAL | shape | the brush round an ellipse, its middle at the press, its radii the drag | TV ROUND off/on |
+| `SOLIDOVAL` | SOLID OVAL | shape | the ellipse filled (raster.js's ellipse by rows) | TV ROUND off/on |
+| `SHAPE` | SHAPE | shape | the drag's points closed and filled, even-odd, with its edges | |
+| `DITHER` | DITHER | click | the area pressed on in an ordered dither of the colour on the background | LEVEL 0..16 (8): sixteenths the colour |
+| `GRADIENT` | GRADIENT | click | the area pressed on, shaded through the palette from the colour | RANGE 2..32 (8); DIRECTION DOWN, UP, RIGHT, LEFT, OUT, IN; DITHER off/on (on) |
+
+The geometry, exactly (so the chip, or a test, can make the same pixels):
+
+- **A path** is the outline's pixels in order, not cut to the picture (a brush just off the edge still draws on it);
+  the brush is stamped at each, a pixel the same as the one before left out. LINE's is raster.js's `R.walk`; BOX's
+  goes along the top, down the right, back along the bottom and up the left, each pixel once (with a one-pixel brush
+  it is `R.box`'s outline).
+- **OVAL's outline** is the ellipse of `R.spans` (so the same one SOLID OVAL fills): row by row from the top, each
+  row's left run and right run, a row's run reaching in to one past the next row out (no gaps on a steep side, no
+  doubled pixels on a flat one), the top and bottom rows whole. With its inside it is exactly the filled ellipse;
+  a radius of 0 one way is a line the other.
+- **TV ROUND**: a 320 x 200 pixel on a 4:3 tube is 5/6 as wide as it is tall, so a circle round on the TV is 6/5 as
+  wide in pixels as it is tall. Dragged by (dx, dy), s = isqrt((5 dx)^2 + (6 dy)^2) (its radius in sixths of a
+  pixel's height), rx = round(s / 5), ry = round(s / 6): the circle through the pointer as the TV shows it (a drag of
+  60 across gives 60 by 50).
+- **CURVE**: one drag (no second step): P0 the press, P2 the release, M the drag's point farthest from the line P0 P2
+  (the largest |cross product|, the first on a tie). The quadratic through M halfway, its control point C = 2M - (P0 +
+  P2) / 2, is sampled at N + 1 points, N the control polygon's length made even (each step a pixel at most, M a
+  sample). Each half is made from its own end to M: a sample is that end A plus ((N - j)^2 A + j (N - j) 2C + j^2 B -
+  N^2 A) / N^2 rounded half away from zero, the samples joined by `R.walk`, the half thinned from its end (a pixel
+  whose neighbours before and after touch corner to corner goes). So a drag mirrored is a curve mirrored, pixel for
+  pixel, and a one-pixel curve has no doubled pixels at its steps. A drag along the line is the straight line; one
+  that comes back to its start, a line out to M.
+- **SHAPE**: the points are pixel centres, as the raster's lines have them; each row's crossings with the edges are
+  exact fractions (an edge holds the rows from its upper end to one short of its lower, so a corner between two
+  edges going on is crossed once and a peak not at all), sorted exactly, taken in pairs, the pixels from the first
+  rounded up to the second rounded down; then every edge (the last back to the first) as a line. A square is SOLID
+  BOX; a star drawn in one go has its middle as a hole.
+- **AIRBRUSH**: a spray at (x, y) is FLOW dots, dot j at the first of eight tries t whose offset (from the 32-bit
+  hash h of x, y, j, t: (h & 0xFFFF) mod (2r + 1) - r across, (h >> 16) mod (2r + 1) - r down) lies within r^2 + r of
+  the middle (none of the eight: no dot); each dot is the brush stamped. A stroke sprays at its first point, then
+  along each move at steps of half the SIZE (the move's end the last, 64 a move at most). A spray depends on its
+  place alone and reads nothing of the picture, so the same spray twice running is the spray once: the view's pieces
+  (the press, then each move with the point before) and the stroke replayed whole are the same pixels. (So the spray
+  thickens as the pointer moves, not while it is held still: a still pointer gives the view no new points.)
+- **The area** DITHER and GRADIENT fill is raster.js's 4-connected flood of the colour pressed on (as FILL's).
+  **DITHER**: a pixel is the colour where the ordered dither's 4 x 4 threshold at (x & 3, y & 3) (Bayer: 0 8 2 10 /
+  12 4 14 6 / 3 11 1 9 / 15 7 13 5) is below LEVEL, else the background: LEVEL 8 a checkerboard, and areas dithered
+  apart line up. **GRADIENT**: n = RANGE colours fg, fg + 1, ... (cut at 255), over the box round the area: a pixel's
+  place t of tmax is its row or column from the box's side (DOWN, UP, RIGHT, LEFT), or its distance from the box's
+  middle with the box taken as a circle, isqrt(((2x - x0 - x1) h)^2 + ((2y - y0 - y1) w)^2), tmax the area's farthest
+  (OUT; IN the other way). Banded: colour fg + floor(t n / (tmax + 1)). Dithered: p = floor(16 t (n - 1) / tmax),
+  colour fg + (p >> 4), one more where p & 15 is above the dither's threshold, so the bands blend. In the default
+  palette a run of a hue row is dark to full to white: a TV title's sky in one press.
+
+All of it is pinned in `tests/paint-shapes.test.mjs` (the geometry of each tool, and every tool's preview against its
+stroke replayed, in the three draw modes with a picked-up brush; a scene with every tool pinned by hash) and
+`tests/ui/paint-shapes.js` (each tool dragged on the canvas: its shape, the view's preview the frame stored, one undo
+step a stroke; the settings by `paint.opt` and on the TOOL panel; the lints with each tool and its settings shown).
+Icons: `tools/icons/src/n-paint-shapes.mjs` (a rod, an arch, a frame, a block, a ring, an egg, a cut-out, a spray can,
+a checkered card, a shaded card).
+
+Found on the way and fixed: `R.ellipse`'s outline (raster.js) drew a full row through the ellipse's middle and left
+gaps where the outline runs flat near the top and bottom (it joined a row to the row nearer the middle, which is wider).
+Now, as `A.paint.shapes.ovalPath` does, the row dy from the middle runs on each side from min(w(dy + 1) + 1, w(dy)) to
+w(dy), with w(ry + 1) = -1, so the top and bottom rows are whole.
+
+**The brush you pick up, the colour picker and MAGNIFY** (`ui/os/app/paint-brush.js`, its drawing
+`ui/os/hires/pages/v-paint-brush.js`, `tests/ui/paint-brush.js`). Three tools and the BRUSH panel, all the screen's:
+the brush, its changes and the magnification are never in the song and never an undo step (CUT OUT's fill is).
+
+- **BRUSH** (a box of dashes round a red ball; `kind: 'shape'`, `band: 'box'`, `cmd: 'paint.grab'`): drag a box over
+  the picture and it is picked up as the brush, `paint.grab { pts }`: the box from the press to the release, cut to the
+  picture (a box wholly off it picks nothing up), its pixels as they are (`R.grab` of the frame shown), its **key the
+  background colour**, its handle in the middle. It is drawn with at once: the brush becomes YOUR BRUSH, DRAW MODE
+  MATTE (its own colours, its key left out) and the tool DRAW (when it was picked up with BRUSH), as the paint
+  programs of 1988 went back to drawing. In COLOUR it is a stencil, its shape in the colour; in REPLACE a block, its
+  key too. Its setting **CUT OUT** (off, on) leaves the box filled with the background colour: then the pick-up is a
+  stroke, the frame stored, one undo step; undone, the picture is back and the brush stays picked up.
+- **The brush changes** (the BRUSH panel's buttons; each makes a new brush from the one picked up, which is drawn with
+  from then on; each wants a brush picked up):
+
+  | command | button | what it does |
+  |---|---|---|
+  | `paint.brushFlipX` | FLIP X | left to right |
+  | `paint.brushFlipY` | FLIP Y | upside down |
+  | `paint.brushTurn` | TURN | a quarter turn clockwise: the pixel (x, y) to (h - 1 - y, x), w and h swapped |
+  | `paint.brushDouble` | DOUBLE | each pixel two by two (no side past 320, the picture's width) |
+  | `paint.brushHalve` | HALVE | each two by two one pixel: its first that is not the key, across then down, so a line one pixel wide is kept (an odd side's last column or row a block of its own); not below one pixel |
+  | `paint.brushColour` | COLOUR | every pixel but the key in the colour drawn in (not when that colour is the key: the brush would vanish) |
+  | `paint.brushOutline` | OUTLINE | grown a pixel each side, every key pixel beside the shape (left, right, above or below) in the colour drawn in |
+  | `paint.brushHandle` | HANDLE | where the pointer holds it: the middle (w/2, h/2, rounded down), then the corners clockwise from the top left, then the middle again |
+
+  The handle is a **place** of the brush's box, kept through a change: a brush held by its top left corner is held by
+  its top left corner flipped, turned or doubled; one picked up is held by its middle. The changes are pure functions
+  of a brush (`A.paint.brushOps`), integer and exact, so DOUBLE then HALVE is the brush again and four TURNs are none.
+- **PICK** (an eyedropper; `kind: 'click'`, `cmd: 'paint.pick'`): the colour under the pointer becomes the one drawn in
+  (`paint.fg`); off the picture, nothing.
+- **MAGNIFY** (a magnifying glass; `kind: 'click'`, `cmd: 'paint.magnify'`): each press shows the picture twice as
+  big, its middle on the pixel pressed, 1X, 2X, 4X, and a press at 4X the whole picture again. `paint.zoom { value }`
+  (1, 2 or 4: the panel's 1X 2X 4X) magnifies about the middle of the view; `paint.pan { dx, dy }` moves the magnified
+  view by picture pixels (the panel's arrows: a quarter of the view a press; not at 1X). The view's corner (`U.paint.zx`,
+  `zy`) is kept on the picture: 0 to 320 - 320/zoom across, 0 to 200 - 200/zoom down. The canvas draws that part,
+  160 x 100 at 2X and 80 x 50 at 4X, at the canvas's size, and a press lands on the picture pixel under it: at 4X each
+  is 8 screen pixels square.
+- **The BRUSH panel**: the brush picked up shown bigger (a whole number of screen pixels a brush pixel, up to 8, on a
+  checker where its key is), its handle marked; FLIP X, FLIP Y, TURN, HANDLE and DOUBLE, HALVE, COLOUR, OUTLINE; its
+  size and where it is held (24 X 16, HELD BY THE MIDDLE); then MAGNIFY 1X 2X 4X, the four arrows and where the view's
+  corner is (AT 80,50).
+- **The brush under the pointer**: while the brush picked up is the brush and a tool that draws with it is chosen (one
+  with its own drawing, not a press alone: DRAW, not FILL), its box follows the pointer over the canvas, in MATTE with
+  its own colours in it.
+
+**Built 2026-12-11:** the three tools (`pickup`, `dropper` and `magnifier` icons, `tools/icons/src/o-paint-brush.mjs`),
+`paint.grab`, `paint.pick`, `paint.zoom`, `paint.magnify`, `paint.pan`, the eight brush changes, the BRUSH panel, the
+brush under the pointer, HELP's area THE BRUSH YOU PICK UP, and `tests/ui/paint-brush.js` (a box picked up pixel for
+pixel and stamped back in MATTE and COLOUR, each change's size and pixels, the handle's places, CUT OUT's one undo step,
+PICK, MAGNIFY by presses and by the panel, a stroke at 4X on the pixel under the pointer, the lints).
+
+**MOVE, as built** (2026-12-11; `ui/os/app/paint-move.js`, the model and commands; `ui/os/hires/pages/v-paint-move.js`,
+the panel and the preview; `tests/ui/paint-move.js`). The animation requester of the 1988 paint programs, on the DVE's
+maths: the brush (a built-in one, or a title picked up) flown from **HERE** and turned in three dimensions over the
+frames, a frame a step. A panel of PAINT's (MOVE), a tool (MOVE: a press puts HERE) and twenty commands
+(`paint.move.*`), every one in HELP's MOVE.
+
+**The settings** are the screen's (`U.paint.opt.MOVE`), each a command with its own get and range (or choices), so a
+surface reads and sets them as it does any value. The draw mode and the brush are the core's (DRAW MODE, the brushes).
+
+| setting | command | | range | default |
+|---|---|---|---|---|
+| X, Y | `x`, `y` | HERE: where the move starts (or, TO HERE, lands), picture pixels | a picture either side | the middle |
+| DX, DY, DZ | `dx`, `dy`, `dz` | how far it goes across, down, into the picture (below 0: toward the eye) | ±1024; -1024..4096 | 0, 0, 2048 |
+| TURN X, Y, Z | `turnX`, `turnY`, `turnZ` | degrees: its top tipping toward you; its right side toward you; clockwise in its plane | ±3600 | 0, 0, 720 |
+| STEPS | `steps` | a frame each (the bar shows their time at the video's 30 or 25 frames a second) | 1..64 | 24 |
+| EASE | `ease` | EVEN, EASE IN (slow away), EASE OUT (slow to a stop), BOTH | | EASE OUT |
+| CYCLIC | `cyclic` | the last step one short of the end: a loop with no seam | | off |
+| TRAILS | `trails` | the steps before each drawn with it (64: ALL); a ghost with STILL | 0..64 | 0 |
+| STILL | `still` | every step into the frame shown | | off |
+| RAMP | `ramp` | step k in colour fg + k, a run of this many from the colour (0: off; cut at 255); COLOUR only | 2..32 | off |
+| EYE | `eye` | the eye's distance: nearer, deeper perspective | 64..1024 | 256 |
+| DIRECTION | `way` | FROM HERE, or TO HERE | | TO HERE |
+
+The defaults are SPIN IN at the picture's middle. A ready-made move lights while its settings are as it set them;
+changing HERE or the ramp (where, and in what colours, not the move) leaves it lit.
+
+**TO HERE** is the move run backwards: step k is drawn at the pose of step n - 1 - k (`DV.poseAt`), so the first frame
+is the far end (x + dx, y + dy, dz, turned) and the last is HERE, facing the eye on the picture's plane, which the DVE
+draws exactly as a plain stamp: a title that flies in lands as it was picked up. The easing turns round with it (EASE IN
+and EASE OUT swapped), so EASE OUT slows to a stop at the end as the frames play, whichever way the move goes. FROM HERE
+is `DV.move` itself; TO HERE is DV.move's own loop (trails oldest first, STILL, the ramp a step a colour in the order the
+frames play) over the reversed poses (`PT.move.draw`). It is the screen's: the chip receives frames, not moves.
+
+**DRAW THE MOVE** (`paint.move.draw`) draws it into the slot from the frame shown on (an empty slot: a new picture from
+frame 1), step k into frame from + k (STILL: all into the one). Frames past the picture's end are added as copies of its
+last frame as it was (so a move over a background keeps the background; blank in an empty slot), then the move drawn
+over each. One command, one undo step (`PT.putManyOps`). It cannot run, and says why, when the move would end past
+frame 64 ("A picture has 64 frames at most, and this move would end on frame 70") or the frames it adds pass the clip
+memory's room ("The clip memory has room for 5 more frames, and this move needs 6"): 4 MB is 65 frames in all slots
+together, so a move of 64 frames is nearly the whole of it. The worst case (a full-picture brush near the eye, 64 steps,
+every trail: 2,080 stamps of 64,000 pixels) takes about 2 seconds; a title, tens of milliseconds.
+
+**The ready-made moves** (`paint.move.preset`, each from nothing: no distance, no turn, evenly, at EYE 256; HERE kept):
+
+| | | |
+|---|---|---|
+| SPIN IN | TO HERE from DZ 2048, two turns about Z, 24 steps, EASE OUT | the station ident: far away, spinning, lands and stops |
+| FLY ACROSS | from just off the left edge (by the brush's width) to just off the right, 24 steps, BOTH, TRAILS 6 | a wipe-on of a strap |
+| TUMBLE | DZ 1024, two turns about X and a quarter about Z, 32 steps, EASE IN | head over heels away |
+| CARD FLIP | half a turn about Y, 12 steps, BOTH | its back shows, mirrored |
+| ZOOM AWAY | DZ 3072, 24 steps, EASE IN, every trail | a tunnel toward the perspective centre |
+| REVOLVE | a whole turn about Y, 32 steps, CYCLIC | a revolving logo that loops without a seam |
+| SPIRAL | DZ 1024, a turn about Z, 16 steps, STILL | the classic trail on a still picture |
+| SWOOP IN | TO HERE from 320 right, 60 up, DZ 768, turned 60 about Y, 24 steps, EASE OUT, TRAILS 4 | a title flown in |
+
+**The preview** (an overlay over the canvas while the MOVE panel is open): every step's outline, the brush's four
+corners put through `DV.project` with the move's EYE (so an outline is where that step's pixels will go, and a turn past
+90 degrees shows), the steps between in the well's light blue, the first white and the last amber, each with a dot at its
+first corner (the brush's top left, so a flip or a spin is seen) and the first and last with a black shadow; the path of
+the handle; a cross at the perspective centre (the picture's middle), where a move into the distance goes. Lines are cut
+to the canvas before they are drawn, so a corner far off the picture costs nothing.
+
+**The TV's graphics in MOVE.** The last outline turns orange when the move comes to rest across the edge of TITLE SAFE
+(80%: a corner on the picture and one outside 32 and 20 pixels in), where a set may cut a landing title; one that ends
+wholly off the picture (FLY ACROSS) is not warned. The RAMP runs the trail down a run of the default palette's shades
+(sixteen a hue from 32), which the palette's colour cycling then turns, so the trail moves on the screen at no cost in
+memory. STEPS shows its time at the video's rate (24 steps: 0.80 seconds at 30, 0.96 at 25). The perspective centre is
+the picture's middle, as on a broadcast DVE. PLAY (`paint.move.play`) flips through the picture's frames on the canvas at
+the video's frame rate, and stops when the panel is closed.
+
+**The MOVE tool** (`kind: 'click'`, `cmd: 'paint.move.place'`): a press puts HERE (no stroke, no undo step); while it
+is held the brush is shown there as it rests. Choosing it shows the MOVE panel. The panel's PLACE chooses it.
+
+**The panel** (it fits 167 pixels tall at its full pitch, and closes up to 117): the eight ready-made moves four a row;
+X and Y, DX and DY, DZ and EYE, TURN X and TURN Y, TURN Z and STEPS, TRAILS and RAMP as bars two a row; EASE, CYCLIC and
+STILL; FROM HERE or TO HERE, PLACE, PLAY and DRAW THE MOVE. RAMP is a ghost outside DRAW MODE COLOUR (it colours the
+brush's shape), TRAILS with STILL, PLAY with one frame, DRAW THE MOVE when it cannot run (its tip says why).
+
+**Tests** (`tests/ui/paint-move.js`): the settings set by their commands and read by a surface; DRAW THE MOVE of 8 steps
+with trails and a ramp into an empty slot is 8 frames, each exactly what `DV.move` makes on blank frames, one undo step
+taking it all; SPIN IN (TO HERE) lands exactly as a plain stamp and its frames are the poses backwards with the easing
+turned round; frames added past the end are copies of the last, the frame before kept; STILL puts every step in one
+frame; past 64 frames and past the memory's room it says why (the ghost's tip too); the MOVE tool puts HERE with a
+press and stores nothing; PLAY shows the frames round and stops with the panel; every ready-made move lights and the
+preview draws an outline a step; the lints hold with the panel shown (empty, painted, MATTE, STILL, playing).
+
+**The palette, colour cycling and the TV, built 2026-12-11** (`ui/os/app/paint-palette.js`: the maths, pure, and the
+commands; `ui/os/hires/pages/v-paint-palette.js`: the panels, the guides over the canvas and the preview's clock;
+`tests/paint-palette.test.mjs`, `tests/ui/paint-palette.js`). Three panels under the colours: PALETTE, CYCLE and TV.
+Every change to a picture's palette or its cycles is one command and **one undo step** (a drag along a bar is one too,
+its moves merged); the palette's ops are `['clips', slot, 'pal', k]` when one entry changes, the palette whole when more
+do, the cycles' `['clips', slot, 'cycle']`. **An empty slot is made a picture first** (one frame of colour 0 in the
+palette a new picture has, as a first stroke makes it), so a palette can be set up before anything is drawn; SWAP alone
+needs a picture (it has no pixels to keep).
+
+**PALETTE.** The drawing colour's red, green and blue as bars, 0 to 15 each (`paint.gun`), and the colour with its
+number and 12-bit value; a colour set whole (`paint.colour { k, value }`). From the drawing colour (FG) to the
+background (BG), the two colours chosen: **SPREAD** (`paint.spread`) makes the entries between them a ramp from FG's
+colour to BG's (either way round, the ends kept): entry lo + i, of n = hi - lo, has each gun p + floor((2 (q - p) i + n)
+/ (2 n)), the nearest level, a half rounded up, in integers; neighbours have nothing between them and cannot be spread.
+**COPY** (`paint.copyColour`) puts FG's colour in BG's place. **SWAP** (`paint.swap`) exchanges the two entries **and
+the pixels of every frame** painted in them, so the picture looks the same (one op: the clip, its frames a string each
+from then on, as a stroke leaves them; with colour 0 it moves what keys). **READY-MADE** (`paint.palette`): DEFAULT (a
+new picture's), GREYS (entry k the grey k >> 4: sixteen of each level, black to white), TV SAFE (the default with MAKE
+SAFE done); the one the picture has is lit. The pixels are not touched.
+
+**CYCLE: colour cycling.** A picture has up to four cycles (`clip.cycle`: lo, hi, rate, beat, rev, on), each a run of
+the palette turned round as it plays. The panel shows one (1 to 4; `paint.cycleRange`, the screen's), + CYCLE
+(`paint.cycleAdd`: over BG to FG, or sixteen from FG when the two are one colour, the last sixteen past 240; 8 steps a
+second, forward, on), - CYCLE (`paint.cycleDel`), and the one shown: its run of colours as they show now, FROM and TO,
+RATE, COUNTED (A SECOND or A BEAT), DIRECTION (UP or DOWN), OFF or ON (`paint.cycleSet { k, key, value }`), and BG TO FG
+(`paint.cycleFrom`: its run set from the two colours chosen). **PREVIEW** (`paint.cyclePreview`, the screen's state,
+`U.paint.opt.CYCLE`): while lit the canvas shows the palette turned (`PT.palShown`, set by the screen's file, the only
+one that reads the clock): the palette as the chip turns it (`PT.cycleAt`, below), at the video's frame rate and the
+song's tempo, from the moment the preview began.
+
+**The rule** (`PT.cyclePal(pal, cycles, seconds, beats)`, pure, and `PT.cycleAt(pal, cycles, t, fps, tempo)`, the same
+in the chip's integers: steps = floor(t rate / fps), or by the beat floor(t tempo rate / (6000 fps)), tempo in
+hundredths of a beat a minute; seconds and beats in floating point can land a hair under a whole step that this lands
+on, in about one case in four hundred. The chip turns a CLIP source's palette by `cycleAt`, and `tests/vse88.test.mjs`
+holds the chip to PAINT's own function, so the screen and the song's video agree): the cycles apply in order, each on the palette the one before left. A cycle with on
+0, rate 0, or fewer than two entries does nothing. lo and hi either way round: a = the lower, b = the higher (cut to the
+palette), n = b - a + 1. steps = floor(beat ? beats x rate : seconds x rate) (rate: steps a second, or with beat steps a
+beat); s = steps mod n, never negative (a step back is a step the other way). Forward (rev 0) entry a + i shows the
+colour entry a + ((i - s) mod n) had: the colours move up the run. rev 1: entry a + i shows a + ((i + s) mod n). The
+palette given is left as it was. Worked: entries 2..5 of 0..9, one step: forward 0 1 5 2 3 4 6 .., reversed 0 1 3 4 5 2
+6 ..; two cycles 0..3 then 2..4, a step each: 3 0 4 1 2 5 ...
+
+**TV.** **SAFE AREAS** (`paint.guides`: OFF, ACTION, TITLE, BOTH; `U.paint.guides` 1, 2, 3): over the canvas ACTION SAFE
+(amber, 288 x 180 from 16, 10) and TITLE SAFE (cyan, 256 x 160 from 32, 20), each named in its corner. **SHOW THE KEY**
+(`paint.key`, `U.paint.key`): colour 0 drawn as a checker. **TWITTER** (`paint.twitter`, `U.paint.opt.TV`): over the
+canvas each run that would flicker on an interlaced set framed in red, its row marked at the left edge, and the rows
+counted on the panel. A pixel twitters when its luma (299 R + 587 G + 114 B, white 15,000) is above both the pixel over
+it and the one under it by 3,750 (a quarter of white) or more, or below both by as much: a line one pixel high, not an
+edge (lighter above, darker below) and not a line two high; a run of four such pixels or more in a row is marked
+(`PT.twitter(px, w, h, pal)`: [y, x0, x1] runs; the top and bottom rows have no neighbour and are not). The frame shown,
+in the palette shown (turned, while previewing). **Legal colours**: R, G, B 0..1; Y = 0.299 R + 0.587 G + 0.114 B, U =
+0.492 (B - Y), V = 0.877 (R - Y), C = sqrt(U^2 + V^2); a colour is illegal when Y + C > 1.10 or Y - C < -0.20 (floats:
+the screen's check). Full yellow, cyan and green, full red and blue are out; full magenta and every grey are in; 44 of
+the default palette's 256 are out. The panel shows the 256, 32 a row, the illegal ones marked (a press picks the colour,
+the other button the background), and how many. **MAKE SAFE** (`paint.makeSafe`, one undo step): each illegal colour
+pulled toward its own grey (g = its Y x 15, rounded) in 12-bit steps, each step a fifteenth of the way for every gun
+(gun = g + round((gun - g) m / 15), m from 14 down, a half away from the grey), so each gun moves a level a step at most
+and the hue holds, until it is legal (a grey always is); the legal colours are left as they are. Full red becomes #D11.
+
+The chip's side (the CLIP source's palette turned by the same rule) is 43.19. The key's checker, the guides and
+twitter are the screen's only (nothing of them is in the song); TV ROUND is the ellipse tool's. SWAP does not move the
+cycles' ranges: a cycle over one of the two entries swapped turns differently after.
+
+### 43.19 The chip's side of PAINT: colour cycling, a channel turned in depth, STEP (2026-12-11, as built)
+
+PAINT (43.18) made the picture and the moves; this is the chip's half. Three things, each integer, each priced, each
+leaving every song made before it as it was (the five goldens, `0x462e3080`, `0x9bdf61d4`, `0x54f79080`, `0x93004b00`
+and `0x40d34088`, are unchanged).
+
+**Colour cycling in the chip.** A clip's `cycle` (43.18: up to four ranges `{ lo, hi, rate, beat, rev, on }`) turns
+its palette as a CLIP channel draws it, a frame at a time, at no cost to the memory. The rule, which PAINT's own twin
+(the palette panel's preview) keeps too:
+
+- The ranges in order, each on the palette the ranges before it left. A range does nothing when it is off, its rate is
+  0, or it has fewer than two entries. Its entries are a = min(lo, hi) to b = max(lo, hi) (either way round), n of
+  them.
+- **Time** is the chip's: t, the frame period since the chip started (0 the first), so a second is t / fps, and the
+  picture is the same whatever the frame rate the budget leaves (a frame dropped is a frame not drawn, not a step
+  lost). **steps** = floor(t x rate / fps); with `beat`, rate is steps a beat: floor(t x TEMPO x rate / (6000 x fps)),
+  TEMPO the master's, the song's tempo in hundredths of a beat a minute (the driver sends round(bpm x 100); 12,000 as
+  the chip starts). s = steps mod n.
+- Forward, entry a + i shows the colour that was at a + ((i - s) mod n): the colours run up the range. `rev`: a + ((i +
+  s) mod n), down it.
+- Then the clip's look (TINT, NEGATIVE and the rest of its page) on the turned palette, as before.
+- **Cost:** 2 cycles an entry of each live range, a frame, on a CLIP channel that has a clip (a range of 256 is 512
+  cycles; nothing beside a picture's 64,000 pixels).
+
+The API: `vse_clip_cycle_clear(slot)`, `vse_clip_cycle_add(slot, lo, hi, rate, beat, rev, on)` (clamped to 0..255; at
+most four, the rest left out), `vse_clip_cycles(slot)` (how many); `vse_clip_alloc` clears them. The interface:
+`S88Vse.clip(slot, { pal, frames, cycle })`, and `S88Vse.cycle(slot, ranges)` alone (optional for a port's backend).
+The driver sends a clip's cycling alone when its frames and palette are the ones loaded (by identity) and only its
+ranges changed, so turning a range on in PAINT does not reload 4 MB.
+
+**The DVE on a channel.** ROT X, ROT Y, ROT Z and EYE on every channel, beside X, Y and ZOOM: the channel's frame
+turned in 3D and seen in perspective, by PAINT's maths (`ui/os/app/dve.js`, `DV.axes` and `DV.stamp`), integer for
+integer, in the chip's C++ (64-bit products; JavaScript's floored division where it divides).
+
+- The frame is the brush: its handle at its centre (W/2, H/2), posed at the picture's centre moved by (X, Y), z 0,
+  turned ax, ay, az (R = Ry Rx Rz: spun in its own plane, then tipped about X, then turned about Y), the eye EYE pixels
+  in front of the picture's middle. Each pixel of the box the frame's four corners project to (a pixel wider; all of
+  the picture when a corner is at or behind the eye) is traced back to the frame; edge on (K = 0) nothing is drawn.
+- **ZOOM with a turn** scales the frame about its centre in its own plane, before it is turned: a frame pixel is
+  ZOOM / 256 plane pixels. The traced point is floor((256 (P1 N + K S1) + ox x ZOOM x Q x N) / (ZOOM x Q x N)), so at
+  256 it is DV.stamp's exactly; the corners are scaled the same for the box.
+- **All three rotations 0 (mod a turn) is the flat path**, unchanged to the pixel (whatever EYE): the goldens hold.
+  The key, the blend, the wipe and the fader are the channel's, per pixel, as flat.
+- **Units.** The chip: 1024ths of a turn (`P_ROT_X` 36, `P_ROT_Y` 37, `P_ROT_Z` 38, kept 0..1023, so a turn and back is
+  where it was), `P_EYE` 39 (64..1024 pixels; 256 as a channel starts). The song: **degrees**, `rotX`, `rotY`, `rotZ`
+  -360..360 (0) and `eye` 64..1024 (256) in `S.vidChannel`; the driver turns degrees to 1024ths by DV.deg's rule,
+  floor((2048 d + 360) / 720), the nearest a half up (`vid.turn`).
+- **Cost:** a turned channel costs every pixel of its box, whether the frame lands there or not, at its flat cost a
+  pixel (source, blend, wipe, look) plus 2 (`DVE_COST`), with no ZOOM surcharge (ZOOM is in the trace). A frame
+  edge on costs nothing. Its trail is the master's SMEAR, as 43.18 said: no frame of memory a channel.
+- **Screen.** The channel's card: ZOOM, EYE (grey while the channel is not tipped or turned) and ENVELOPE a row; ROT
+  X, ROT Y, ROT Z a row (degrees); the envelope's A, D, S and R four to a row (as SOURCE has them), so the
+  card is no taller. Commands `vid.rotX`, `vid.rotY`, `vid.rotZ` (-360..360), `vid.eye` (64..1024); HELP's VID chapter
+  has them as TURNED IN DEPTH; LO-RES's channel card has their bars under IN THE PICTURE.
+
+**A clip stepped by notes.** CLIP's eighth setting, **STEP** (`k[7]`): TIME (0, as before: the frame periods since its
+note, at SPEED), NOTES (a page a note, a flipbook: the channel's note count, through to LOOP TO and then the loop, as
+time goes, PING-PONG and REVERSE as they are), PITCH (the note picks the frame: C3, note 48, the first, round the
+clip's frames). RANDOM leaves it as it is (`keep` on the setting: what moves the film is not a look). Free.
+
+**Tests.** `tests/vse88.cpp`: cycling (a range forward at 30 fps, one reversed at 25, two overlapping with one by the
+beat, the ones that do nothing and cost nothing, through the chip frame by frame with its cost), the DVE (the sine's
+quadrants, flat whatever the eye, a whole turn none, a quarter turn about Z standing the frame on end, ZOOM with the
+turn, the mirror, edge on nothing at no cost, a tip's perspective, a corner behind the eye), STEP (NOTES, NOTES through
+a ping-pong loop, PITCH), and a golden of all of it, **PAINT 0xf5944af9** (a cycling clip turned over a tipped PLASMA,
+45 frames). `tests/vse88.test.mjs`: the golden through the API bit for bit; the cycling rule in JavaScript against the
+chip, 840 frames of 256 entries (random ranges, tempos, both frame rates); and the DVE against `DV.stamp` itself, 21
+poses (a quarter turn, tips, turns, the mirror, edge on, behind the eye, twelve at random) pixel for pixel, KEY over
+black as its MATTE and ADD over black (colour 0 not black) as its REPLACE. `tests/ui/vid.js`: the card's fields, the
+song's degrees into the chip, the picture turned and back, the cost up, a whole turn none, the cycling sent alone and
+turning a still frame, STEP's NOTES and PITCH, RANDOM keeping it; nothing on the card overflows at its widest.
+`tests/fuzz/fuzz_vse.cpp` calls the cycling and every parameter to 47.
 
 ### 44.1 Takes and clips
 

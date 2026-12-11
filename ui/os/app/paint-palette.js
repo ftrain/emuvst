@@ -56,13 +56,20 @@ PM.safePal = pal => pal.map(PM.safe);
 // s = steps mod n (never negative). Forward (rev 0) entry a + i shows the colour entry a + ((i - s) mod n) had: the
 // colours move up the range. rev 1: entry a + i shows a + ((i + s) mod n), down it. A new palette; the one given is
 // left as it is
-PM.cyclePal = (pal, cycles, seconds, beats) => {
+PM.cyclePal = (pal, cycles, seconds, beats) => PM.cycleBy(pal, cycles, (rate, beat) => Math.floor(beat ? beats * rate : seconds * rate));
+// The chip's own form, exact in integers: t the frame period (0 the first), fps its frame rate, tempo in hundredths
+// of a beat a minute; steps = floor(t rate / fps), or with beat floor(t tempo rate / (6000 fps)). The seconds and
+// beats in floating point above can land a hair under a whole step that this lands on; the VSE-88 is held to this one
+// (tests/vse88.test.mjs) and PREVIEW shows it
+PM.cycleAt = (pal, cycles, t, fps, tempo) => PM.cycleBy(pal, cycles, (rate, beat) => Math.floor(beat ? t * tempo * rate / (6000 * fps) : t * rate / fps));
+// the turning itself, the steps of each range given by stepsOf(rate, beat)
+PM.cycleBy = (pal, cycles, stepsOf) => {
   const out = pal.slice(), top = out.length - 1;
   for (const c of cycles || []) {
     if (!c || (c.on != null && !c.on)) continue;
     const rate = (c.rate || 0) | 0, lo = (c.lo || 0) | 0, hi = (c.hi || 0) | 0; if (rate <= 0) continue;
     const a = Math.max(0, Math.min(top, Math.min(lo, hi))), b = Math.max(0, Math.min(top, Math.max(lo, hi))), n = b - a + 1; if (n < 2) continue;
-    const steps = Math.floor(c.beat ? beats * rate : seconds * rate), s = ((steps % n) + n) % n; if (!s) continue; // (NaN: not turned)
+    const steps = stepsOf(rate, !!c.beat), s = ((steps % n) + n) % n; if (!s) continue; // (NaN: not turned)
     const was = out.slice(a, b + 1);
     for (let i = 0; i < n; ++i) out[a + i] = was[c.rev ? (i + s) % n : (i - s + n) % n];
   }
@@ -94,7 +101,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PM;
 // ======================================================================= the paint program's part (not node's)
 const A = root.S88App; if (!A || !A.paint) return;
 const C = root.S88C, PT = A.paint, vid = A.vid, clamp = root.S88Host.clamp;
-Object.assign(PT, { palMaths: PM, cyclePal: PM.cyclePal, spread: PM.spread, legal: PM.legal, illegal: PM.illegal, safe: PM.safe, safePal: PM.safePal, twitter: PM.twitter });
+Object.assign(PT, { palMaths: PM, cyclePal: PM.cyclePal, cycleAt: PM.cycleAt, spread: PM.spread, legal: PM.legal, illegal: PM.illegal, safe: PM.safe, safePal: PM.safePal, twitter: PM.twitter });
 // the screen's state of the panels (U.paint.opt, beside the tools' own): CYCLE's preview (on while the canvas turns the
 // colours) and the cycle shown; TV's twitter guide
 PT.cycleUi = () => { const o = PT.ui().opt; return /** @type {PaintCycleUi} */ (o.CYCLE || (o.CYCLE = { preview: 0, sel: 0 })); };

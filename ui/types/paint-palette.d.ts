@@ -27,6 +27,8 @@ interface PaintPalMaths {
   safePal(pal: number[]): number[];
   /** colour cycling, the chip's rule: a new palette, the ranges turned by the seconds or the beats */
   cyclePal(pal: number[], cycles: Partial<VidCycle>[] | null | undefined, seconds: number, beats: number): number[];
+  cycleAt(pal: number[], cycles: Partial<VidCycle>[] | null | undefined, t: number, fps: number, tempo: number): number[];
+  cycleBy(pal: number[], cycles: Partial<VidCycle>[] | null | undefined, stepsOf: (rate: number, beat: boolean) => number): number[];
   /** twitter: the step in luma (white 15,000) and the run that make a row flicker */
   TW_STEP: number; TW_RUN: number;
   /** each entry's luma, 299 R + 587 G + 114 B */
@@ -40,7 +42,7 @@ interface PaintCycleUi { preview: number; sel: number }
 interface PaintTvUi { twitter: number }
 interface PaintApi {
   palMaths: PaintPalMaths;
-  cyclePal: PaintPalMaths['cyclePal']; spread: PaintPalMaths['spread']; legal: PaintPalMaths['legal']; illegal: PaintPalMaths['illegal'];
+  cyclePal: PaintPalMaths['cyclePal']; cycleAt: PaintPalMaths['cycleAt']; spread: PaintPalMaths['spread']; legal: PaintPalMaths['legal']; illegal: PaintPalMaths['illegal'];
   safe: PaintPalMaths['safe']; safePal: PaintPalMaths['safePal']; twitter: PaintPalMaths['twitter'];
   cycleUi(): PaintCycleUi;
   tvUi(): PaintTvUi;

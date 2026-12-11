@@ -124,22 +124,12 @@ for (let t = 0; t < 45; ++t) {
 }
 check(h === 0xf5944af9, 'the cycling and the DVE through the API, bit for bit: ' + h.toString(16));
 
-// ---- colour cycling is the rule (docs 43.18), as PAINT's own twin keeps it: the ranges in order, each live one (on,
+// ---- colour cycling is the rule (docs 43.18), PAINT's own twin (os/app/paint-palette.js, PT.cycleAt): the ranges in order, each live one (on,
 // rate > 0, two entries or more) turned by s = steps mod n, steps = floor(t rate / fps) or by the beat
 // floor(t tempo rate / (6000 fps)), t the frame period from the chip's start; entry a + i shows a + ((i - s) mod n)
 // forward, a + ((i + s) mod n) reversed. A frame of every index, ADD over black, read back each frame
 {
-  const cyclePal = (pal, ranges, t, fps, tempo) => {
-    const out = pal.slice();
-    for (const c of ranges.slice(0, 4)) {
-      if (!c.on || !(c.rate > 0)) continue;
-      const a = Math.max(0, Math.min(255, Math.min(c.lo, c.hi))), b = Math.max(0, Math.min(255, Math.max(c.lo, c.hi))), n = b - a + 1;
-      if (n < 2) continue;
-      const steps = c.beat ? Math.floor(t * tempo * c.rate / (6000 * fps)) : Math.floor(t * c.rate / fps), s = ((steps % n) + n) % n, was = out.slice(a, b + 1);
-      for (let i = 0; i < n; ++i) out[a + i] = was[c.rev ? (i + s) % n : (i - s + n) % n];
-    }
-    return out;
-  };
+  const cyclePal = require(join(root, 'ui', 'os', 'app', 'paint-palette.js')).cycleAt; // (PAINT's twin, PT.cycleAt)
   const g8 = c4 => { const c5 = (c4 << 1) | (c4 >> 3); return (c5 << 3) | (c5 >> 2); };
   let r = 777; const rnd = n => { r = (Math.imul(r, 1103515245) + 12345) >>> 0; return (r >>> 8) % n; };
   let bad = 0, first = '', frames = 0;

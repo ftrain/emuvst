@@ -4,14 +4,14 @@
   "lead": "VID is the page of the VSE-88, the video chip: four channels of picture, played by the tracks' notes as the sound chips are.",
   "about": [
     "The VSE-88 draws a picture of 320 by 200 from four channels. Each channel has a SOURCE (a pattern, WORDS, or a CLIP of film) and a BLEND that sets how it goes over the channels before it. A track's notes can play a channel: a note can set its colour and scale, and its envelope can make it show only while the note sounds.",
-    "The picture stands at the left, twice its size. Down the right is one of eight views, picked with the buttons in the header: CHANNELS, SETUP, CLIPS, CUES, WIPES, BLOCKS, SOURCE and LIBRARY.",
+    "The picture stands at the left, twice its size. Down the right is one of nine views, picked with the buttons in the header: CHANNELS, SETUP, CLIPS, CUES, WIPES, BLOCKS, SOURCE, LIBRARY and PAINT, where the picture becomes a canvas (PAINT has a chapter of its own).",
     "There are no knobs on this page: values are bars and numbers."
   ],
   "areas": [
     {
       "name": "THE VIEWS",
       "where": "the buttons at the top right",
-      "text": "Pick what the right side of the page shows: CHANNELS, SETUP, CLIPS, CUES, WIPES, BLOCKS, SOURCE or LIBRARY.",
+      "text": "Pick what the right side of the page shows: CHANNELS, SETUP, CLIPS, CUES, WIPES, BLOCKS, SOURCE, LIBRARY or PAINT.",
       "cmds": ["vid.view"]
     },
     {

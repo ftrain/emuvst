@@ -1233,6 +1233,23 @@ What a program makes is stored in the song and counted against the VSE-88's memo
    the type ROM's faces and TYPE CARTRIDGE 1 (43.10, 43.13), placed, coloured, outlined and shadowed, then pixels like
    the rest. A picture is a **still** source; a few of them a **flipbook** stepped by notes (each note the next page,
    or the page its pitch names).
+
+   *PAINT made (2026-12-11, Paul: "I see the image tool as a lot like deluxe paint. Also I'd like the semantics to do
+   XYZ rotation of image objects with trails a la deluxe paint animation. Put some thought into the TV graphics
+   aspects of the system"; spec 43.18, the chip's side 43.19): a picture is a slot of the clip memory, so a channel's
+   CLIP source plays, keys and wipes it as it is; VID's ninth view. Sixteen tools on an icon grid (DRAW, AIRBRUSH,
+   LINE, CURVE, BOX, SOLID BOX, OVAL and SOLID OVAL with TV ROUND, SHAPE, DITHER, GRADIENT, FILL, the BRUSH you pick
+   up with its flips, turns, sizes, outline and handle, PICK, MAGNIFY, MOVE), three draw modes, every stroke a pure
+   function replayed as one undo step. MOVE is the semantics asked for: the brush flown and turned in X, Y and Z in
+   perspective over the frames, with trails, STILL, easing, CYCLIC and a palette ramp, eight ready-made moves (SPIN
+   IN, SWOOP IN, CARD FLIP, REVOLVE...), a wireframe preview of every step, one undo step for the whole move, on
+   integer maths the chip shares bit for bit. The TV: safe areas, the key's checker, interlace twitter marked, the
+   colours a composite signal cannot carry marked and MAKE SAFE, the palette's editor (SPREAD, COPY, SWAP, ready-made
+   palettes) and colour cycling, which the chip now does too (up to four ranges a clip, by the second or the beat).
+   And every channel turns in depth: ROT X, ROT Y, ROT Z and EYE, PAINT's DVE in the chip, pixel for pixel; CLIP
+   steps by notes (a flipbook) or by pitch. Built by five hands at once, each in files of its own. Still to come:
+   TEXT (the type ROM's faces placed as pixels), photos imported and retouched, a hold at the end of a move so a
+   landed title rests clean, and PAINT on LO-RES.*
 2. **MOTION: a vector animation program.** Shapes (lines, polygons, ellipses, text, and a PAINT picture as a sprite)
    on a stage, each with a position, scale, rotation, colour and opacity. **Keyframes** on a timeline in bars and
    beats, with **tweens** between them (linear, ease in, ease out, and the lane shapes the audio's lanes have); a shape
