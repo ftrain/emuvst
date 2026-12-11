@@ -6424,6 +6424,99 @@ the cartridge out), `tests/ui/disk.js` (the real chip in node: the faces, the dr
 BLOCKS and PAINT's TEXT list their faces by the cartridge's rule and are as they were, but PAINT's TEXT, which takes
 every face while the cartridge is in, now lists the disk's too.
 
+### 43.33 MOTION: scenes drawn by the chip (2026-12-11, as built; roadmap 2.2)
+
+A scene is shapes on a stage of 320 x 200 (`ui/os/app/motion-core.js`): LINE, BOX, OVAL, POLY, TEXT and SPRITE, and
+SOLID's eight (43.34). Each shape has keys on a timeline counted in sixteenths (a beat is 4, a bar 16). A key is a
+whole pose: x, y, z, size, turn, tip, spin and how far along the shape's path. A key also names the tween that
+leaves it: LINEAR, EASE IN, EASE OUT, BOTH, STEP, GLIDE, CURVE (a four-point cubic through the keys either side),
+RISE and FALL. A key can wait for a note. A shape can follow a velocity (its size) and a pitch (OFF, X, Y or along
+its PATH) from the notes the scene is given. A scene holds 4 per song, 16 shapes, 32 keys a shape, 64 corners a
+POLY and 128 points a path.
+
+**The split.** The screen builds each shape once, as it is edited: a flat shape's outlines (the letters of TEXT
+included, from the machine's stroke font) in sixteenths of a pixel, a solid's mesh in Q12. It loads the scene into
+the chip as a list of integers. The chip does the rest every frame, at the song's place: it finds the keys either
+side, eases between them, applies waits, velocity and pitch, walks the path, places each shape and fills,
+strokes and shades it into the slot's frame. All of this is integer arithmetic. Time is in 256ths of a sixteenth,
+poses in Q8, the stage in Q4, sines from the DVE's Q12 table (43.19), angles in 1024ths of a turn (degrees in Q8,
+rounded half up), atan by a binary search on the same sines, a whole square root, quotients rounded down. FALL
+reads a 65-entry table. Values are clamped (a pose to 2^18, a corner to 16384 sixteenths, depth to 2^19) so that
+nothing overflows in C++ and no product in JavaScript passes 2^53.
+
+**The scene list** (`MO.encode`, `MO.decode`; `sceneFrom` in `src/vse88/Motion.cpp`), in this order:
+
+| Part | Integers |
+|---|---|
+| the scene | `0x4D4F3031` ('MO01'), length in sixteenths, loop, background, base (the slot's own clip's first frame under it), slot |
+| camera keys | a count; each t, tween, then yaw, pitch, eye, amb, az0, el0, level0, az1, el1, level1 (43.34) |
+| notes | a count; each step, pitch, velocity |
+| shapes | a count; each kind (its place in the fourteen), colour, filled, follow, velocity, pitch mode, shading, dither, picture slot, width |
+| a shape's keys | a count; each t, tween, wait, x, y, z, size, turn, tip, spin, along |
+| a shape's path | a count; each x, y |
+| a flat shape | outlines: a count, each a count of corners, each x, y in sixteenths |
+| a solid | its mesh (43.34) |
+
+Limits: 1024 notes, 512 outlines, 128 corners an outline, 2048 corners and 4096 faces a mesh, 8 corners a face,
+8192 edges. A list that breaks a limit, ends early or has the wrong id is refused whole: the slot is left with no scene, and draws nothing.
+
+**The chip.** `vse_scene_buf(n)` gives room for n integers, `vse_scene(slot, n)` loads them into a slot (0 when
+refused), `vse_scene_time(slot, t)` sets the place (256ths of a sixteenth), and `vse_scene_draw(slot, t)` draws one
+frame on demand and returns its cost, with `vse_scene_stat` (pixels, triangles) and `vse_scene_px` (the frame).
+Every tick the chip draws each scene a channel has on the air, before it counts the frame. Each scene's cost is
+added once to CHIP LOAD, however many channels show it. A frame over the budget is held, as any other frame is
+(43.1). A channel playing the slot shows the scene's frame with the clip's palette, colour cycling and look. A
+SPRITE reads its picture from the clip memory of the slot it names, not its own. Costs: 1 a pixel filled, 2 a pixel
+stroked, 32 a corner, 2 a sprite pixel (3 moved), 64 a shape. The screen sends the list again only when the scene
+changes and sends the time every frame (`vid.liveScene`, `X.scene`, `X.sceneTime`; `os/video/vse.js`).
+
+**The reference.** `MO.drawList` is the chip written out in JavaScript, integer for integer. The stage on the screen
+draws with it, and `MO.render(scene, t)` gives a frame through it for the tests. `MO.poseAt` and `MO.place` give
+poses in plain numbers for the screen's handles.
+
+**Saved songs** load as they were. What changed in their pictures: about 0.3% of a flat shape's pixels (1.5% for
+TEXT) differ from the old drawing, at the edges. Sprites are unchanged. Solids differ by 1 to 4%, at the edges and
+the steps between shades. Costs differ by at most 1.2%. Key values are rounded to whole numbers, a missing size
+is 100, and an unknown kind is dropped. A camera lifted with PITCH now looks down, as SOLID's card always said;
+before, it looked up at the bottoms of things.
+
+Tests: `tests/vse88.test.mjs` (120 random scenes of every kind at three times each, the chip's wasm against
+`MO.drawList`: the same pixels, cost, pixel count and triangles; refusal; the cost in the frame; a frame held over
+budget; `MO.encode` against the native test's list; the golden), `tests/vse88.cpp` (refusal, determinism, the
+golden `0x4235c3a9` of a box and a Gouraud cube, the cost folded once, nothing when off the air),
+`tests/motion.test.mjs`, and `tests/ui/motion.js` (what the chip draws equals the screen's frame).
+
+### 43.34 SOLID: shaded polygons on MOTION's stage (2026-12-11, as built; roadmap 2.3)
+
+SOLID's shapes (`ui/os/app/solid-core.js`) are CUBE, BALL, TUBE, CONE, RING, LATHE (a profile turned), LETTER (a
+TEXT outline given depth) and TEAPOT (the graphics labs' old test object, from its bezier profile). They live on
+MOTION's stage and timeline, with the same keys, and are shaded FLAT, GOURAUD or WIRE, with or without an ordered
+dither.
+
+**The mesh**, as the screen loads it (`SO.encode`), in Q12: a count of corners, each x, y, z and its normal; a count
+of faces, each a count of corners (at most 8) and their numbers. The chip turns it (the shape's turn, tip and
+spin), sizes and places it, then sees it through the camera: yaw, pitch and eye distance (64 to 4000). A face that
+turns away is not drawn. A face is cut into triangles and filled into a 32-bit depth buffer shared by the scene's
+solids. A face is lit by an ambient level and two lights, each with an azimuth, an elevation and a level: once a
+face for FLAT, at each corner for GOURAUD, then stepped through the shape's colour ramp. The dither is in Q12.
+WIRE draws the edges with a line walk. Costs: 48 a corner, 160 a triangle, 2 a pixel FLAT, 4 GOURAUD, 1 more
+dithered, 3 a WIRE pixel, 16 an edge, 64 a shape.
+
+**The camera keys.** The camera, the room's ambient and the two lights can be keyed on the scene's timeline like a
+shape (`sc.camKeys`, up to 32; each t, tween and the ten numbers). With no keys the scene's one camera holds. With
+keys, CAMERA, LIGHT and AMBIENT set a key at the cursor. `solid.camKey` adds one there, `solid.camKeyDel` takes the one
+at the cursor away, and `solid.camEase` sets its tween. On HI-RES the camera's row sits at the top of the timeline,
+with + CAM, - CAM and CAM TWEEN in the SCENE tab. On LO-RES a row above the cursor shows the camera's keys on its top
+half and the shape's below, and a tap there moves the cursor.
+
+**What changed.** The camera's pitch had its sign reversed. It now looks down when lifted, in the reference and in
+the chip alike (`ui/spl/pictures/solid.spl`'s "a little above" now is). The teapot's lid now reaches the rim, leaving no
+gap to see into the pot through.
+
+Tests: `tests/motion.test.mjs` (meshes, depth, shading, the camera keyed, the camera lifted looks down at a cube's
+lit top), the random scenes of 43.33 (solids of every kind and shading among them), and `tests/ui/motion.js`
+(SOLID by commands, camera keys, LO-RES at every width).
+
 ## 45. The EXPANDED card, all of it: the disk, the slots, the MEMORY page (2026-12-08, roadmap 14.6)
 
 EXPANDED (`song.machine.expanded`, section 22) is the machine's memory card: 512 operator slots for 256, 8 MB of RAM
