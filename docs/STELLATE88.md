@@ -7716,8 +7716,8 @@ build a short study from `song.init`, on the library `ui/spl/studios.spl` (`tool
   trim's edge (`renderClip`, Audio.cpp) where it took zeros; a stretched or looped clip reads as before.
 - **On the screen**: THE STUDIOS menu above MUSIC EFFECT's list on DESIGN (`design.studioMenu`, `design.studio`,
   `design.studioPiece`); the blade's row under AUDIO's recorder, and on LO-RES AUDIO's CLIPS and EDIT views.
-- **Not here yet**: THE GM CARD (its instrument set is not in the repository), a grain cloud as a voice's oscillator
-  (this one is an insert on what the track plays), and grains thrown by dice (needs a sample-and-hold block).
+- **Not here yet**: THE GM CARD (its instrument set is not in the repository). The grain cloud as a voice's oscillator,
+  with grains thrown by dice, is 56.2.
 
 Tests: `tests/studios.test.mjs` (every tool compiles and does what it says, in the core's interpreter or the engine;
 every piece is heard), `tests/ui/studios.js`, and TAPE and RAMP in `tests/micro.test.mjs`.
@@ -7729,6 +7729,68 @@ its pieces a button each. DESIGN is HI-RES's, so a tool is not opened to be draw
 tool; t) opens it as a design of the song's, as `design.studio` does, and puts it on the track as a USER insert, as
 `design.use` does, one undo step; its four knobs are then the insert's on MIX. A piece opens at THE CONSOLE
 (`open studios/NAME`, 54.1), where RUN builds it and SHOW reads it. Test: `tests/ui/studios.js`.
+
+### 56.2 THE GRANULAR OSCILLATOR: SPECTRA's GRAINS (2026-12-11, roadmap 1b.3)
+
+GRAIN CLOUD is an insert on what a track plays; the granular oscillator is a keyboard voice. It is a fourth model of
+SPECTRA (57), GRAINS (`wave` 3; `src/stellate88/Granular.cpp`), so a song's JSON has no new field and the kinds'
+table, `M.KINDS` and the card come from the one row. Grains of the operator's sample, each under a window, are begun
+DENSITY times a second and read at the key's pitch (the sample's own rate and root, as a SAMPLE plays it). Each grain
+starts as far into one of the sample's periods (at its root) as the key has turned since the note, so the grains of
+a pitched sound join in phase and the key's pitch is heard, not the rate the grains come at.
+
+| field | the operator's | what |
+|---|---|---|
+| SAMPLE | `sample` | the recording |
+| PLACE | `pos` | where in it the grains come from (TABLE X moves it, a lane or a route) |
+| SIZE | `posY` | each grain 5 ms to 400 ms (exponential) |
+| DENSITY | `dens` | 2 to 200 grains begun a second (exponential) |
+| SPRAY | `posZ` | each grain's place thrown up to half the recording either way (by the square of SPRAY), and its start up to 0.9 of the gap between grains |
+| SPRD | `detune` | each grain's pitch thrown up to that many cents |
+| WINDOW | `pw` | the window: 5 square-shouldered, 50 a raised cosine, 95 struck (all attack, a long fall) |
+
+The dice are the note's own (a seeded xorshift, `kind::Rng`, from the voice's seed): the same song plays the same
+grains. Up to 32 grains sound at once (a 2 KB state, no allocation); one that finds no room is not begun. The sum is
+scaled by how many overlap, each counted by its window's mean: as amplitudes when in phase (no SPRAY), as powers
+when thrown (SPRAY at the top), so DENSITY and SIZE change the texture and not the level. GRAINS takes no unison.
+The engine computes it alone (a kind is not in the JS core). Presets: GRAIN CHOIR, GRAIN DUST, GRAIN PIANO (levelled
+as the rest; golden lines added). The piece GRAIN KEYS (`ui/spl/studios/grain-keys.spl`) plays the choir as grains
+with its PLACE moved by a lane, a bell slowed on the varispeed keyboard, and a bell thrown into struck grains.
+
+Tests: `tests/s88grains.cpp` (ctest s88grains: the grains begun counted against DENSITY and seen as bursts on a
+steady sample; the pitch at four keys within 3 cents by the spectrum's peak; SPRD about the key; the same seed the
+same grains, another seed others, no SPRAY no dice; the window's top in the middle, or at the start; the level kept
+across DENSITY and SIZE; every corner of the knobs bounded); `tests/studios.test.mjs` (from the menu, the choir at
+the key's fundamental and nothing left there an octave up, twice the same).
+
+### 56.3 The cards' keyboards: VARISPEED and GRAINS (2026-12-11, roadmap 1b)
+
+A card can hold keyboards beside its tools (`keys` in `A.STUDIOS`): one pick makes the shown track play the recording
+chosen on SAMPLE from the keys, as its own sound, one undo step. `studio.keys` (name, or card and k; t; group, else
+the SAMPLE page's choice): an AUDIO or drum track is made POLY first; operator A becomes the keyboard (its envelope
+held, its release long), B to D are switched off, the filter opened. THE TAPE STUDIO's VARISPEED is a SAMPLE operator
+following the keys (an octave down is half the speed and twice as long: what the library's `recording()` did, now a
+pick); THE GRANULAR OSCILLATOR's GRAINS is 56.2's model. They are on THE STUDIOS menu on DESIGN (hint KEYS), as a
+button each on LO-RES's STUDIOS card, and in a script as `keyboard(t, name, group)` (ui/spl/studios.spl, beside
+`glide(dst, a, b)`, a lane from A to B). Tests: tests/ui/studios.js, tests/studios.test.mjs.
+
+### 56.4 The OSCILLATOR BANK's squares, band-limited (2026-12-11, roadmap 1b.2)
+
+The bank's three squares were sines driven flat (DRIVE), whose harmonics past the half rate fold back. Each is now the
+VCO block's pulse (49: BVCO, a BLEP at each edge), at half width, tuned by its TUNE node as before; the sines are as
+they were. The core and the engine compute the block alike, to the bit (tests/voice.test.mjs, s88micro). Test
+(tests/studios.test.mjs): one square alone at 3100 Hz has its third harmonic at 0.3 of the first and about 39 dB
+folded back below 18 kHz, where a square switched sample by sample folds about 15.
+
+### 56.5 The splice by hand (2026-12-11, roadmap 1b.1)
+
+On AUDIO's lane the blade is also a drag. Each clip played once (not looped) and wide enough to hold has two edges
+as handles: one dragged in shows the blade where it is, and let go, the clip is cut there (`audio.split` with `k` and
+`at`, a frame of the take; the buttons' cut takes the selection's start). A clip dropped on another splices them by
+the ANGLE (`audio.join` with `k`, the earlier, and `j`, the later): dropped on a later clip it moves back against it
+(`back` 1); dropped on an earlier one, it is butted on after it. A drop on nothing moves the clip, as before. A clip
+left between the steps by a splice shows the step it starts in. Test: tests/ui/studios.js (an edge dragged in, a
+clip dropped each way, undo).
 
 ## 57. SYNTHESIS: the kinds past DRUM (2026-12-11, roadmap 1c)
 
@@ -7754,6 +7816,7 @@ TABLE X, TABLE Y and TABLE Z. A kind runs on the scalar path; the ones that take
 | ADD | DRAWN | sixteen drawn partials, each with its own envelope (TILT: which way they differ) and STRETCH | 6 |
 | | RESYNTH | the sixteen harmonics of a sample, measured as it plays through, driving the same bank; MORPH from the drawn | |
 | SPECTRA | STRETCH, FREEZE, SMEAR | a phase vocoder (1024 points, a hop of 256) reading a sample: time and pitch apart, one frame held, each band slowed | 12 |
+| | GRAINS | grains of a sample at the key's pitch: size, density, place, spray, pitch thrown, window (56.2) | |
 | VECTOR | JOYSTICK | four frames of a wavetable set at the corners, X and Y the stick | 4 |
 | | SEQUENCE, SHUFFLE | the set's frames in a row by the tempo (STEP), cut or cross-faded (XFADE); SHUFFLE picks by chance | |
 | LA | SAW, SQUARE, PULSE, TRIANGLE, SINE | a sampled attack (JOIN how long, MIX how loud), then the plain wave | 3 |

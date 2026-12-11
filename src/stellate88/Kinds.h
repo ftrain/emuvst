@@ -92,6 +92,8 @@ void vowelAt(float x, float size, float* f, float* a, float* b);
 extern const Model REED, JET, BOWED, BELL, BAR, MALLET, DISC, TUBE, SCANNED; // Wind.cpp, Bowed.cpp, Modal.cpp, Scanned.cpp
 extern const Model DRAWN, RESYNTH;                                           // Additive.cpp
 extern const Model STRETCH, FREEZE, SMEAR;                                   // Spectral.cpp
+extern const Model GRAINS;                                                   // Granular.cpp
+long grainsBegun(const void* st); // a GRAINS model's grains begun since its note (its state; the tests count them)
 extern const Model JOYSTICK, SEQUENCE, SHUFFLE;                              // Vector.cpp
 extern const Model LA_SAW, LA_SQUARE, LA_PULSE, LA_TRIANGLE, LA_SINE;        // LinearArith.cpp
 extern const Model HARMONIC, CURVE;                                         // Shaper.cpp

@@ -4,7 +4,7 @@
   "lead": "THE STUDIOS are cards of tools for making music the way it was made before the keyboard synthesizer: from tape, from test oscillators, and from grains of sound. Each tool is a design you can open, hear, change and put on a track.",
   "about": [
     "Tape music began in the late 1940s, when recorded sound first became a material you could hold. A sound on tape can be played at another speed, backwards, in a loop, or cut out with a razor blade and joined to another. Composers after the Paris school of musique concrete built whole pieces from recordings of bells, trains and voices treated this way.",
-    "VARISPEED: a tape played at half speed sounds an octave lower and lasts twice as long, and the two cannot be parted. A recording played from a keyboard at many speeds becomes an instrument. Here that is a SAMPLE operator that follows the keys, and the script library's recording() sets a track up so.",
+    "VARISPEED: a tape played at half speed sounds an octave lower and lasts twice as long, and the two cannot be parted. A recording played from a keyboard at many speeds becomes an instrument. VARISPEED on the cards makes the track a SAMPLE operator that follows the keys, playing the recording chosen on SAMPLE, in one pick.",
     "THE LOOP: a length of tape joined end to end goes round for ever. With the machine recording on the loop as it plays, each round lies under the next and fades by what AGAIN says, and more playback heads along the tape's path give echoes at their distances. TAPE LOOP has four heads on one tape.",
     "BACKWARDS: a tape turned over plays its sounds from the tail to the attack, so a bell swells and stops dead. REVERSE on a clip of the AUDIO track, or on a SAMPLE operator, does it.",
     "THE SPLICE: tape is cut on a block with a blade and joined with sticky tape. A cut straight across clicks, so the blade is held at an angle, and the longer the angle the longer one sound fades into the next. CUT HERE on AUDIO is the blade, SPLICE THE NEXT ON the join, and ANGLE the fade, in milliseconds.",
@@ -13,23 +13,25 @@
     "The oscillator studio came in the 1950s, in radio stations, from test gear nobody had meant for music: sine and square wave generators, noise sources, filters, a ring modulator. A tone was tuned by a dial, recorded, and cut to length. OSCILLATOR BANK is nine such sources, tuned as you like and not to any keyboard, and KEYED lets a track's notes open and close it.",
     "A RING MODULATOR multiplies two signals: out come the sums and differences of their frequencies and neither original, which makes bells from sines. A WOBBULATOR is an oscillator swept by a slower one. OCTAVE FILTERS cut the sound into bands, each with its own level. Space came from a loudspeaker and a microphone in a tiled room (ECHO CHAMBER) or a steel sheet on springs (PLATE).",
     "Granular synthesis came from a physicist's idea of 1947 that any sound can be built from very short grains, and from composers who tried it with hundreds of tape splices before computers did it in the 1970s. GRAIN CLOUD reads four grains at a time from the last seconds of what it hears: SIZE is a grain's length, PITCH its speed, POSITION how far back it reads, and SPRAY spreads the four apart.",
+    "GRAINS on the card makes grains a keyboard: the recording chosen on SAMPLE as grains at the pitch of the key. On the operator's card, SIZE is each grain's length, DENSITY how many a second, PLACE where in the recording, SPRAY how far each is thrown by chance, SPRD its pitch thrown, WINDOW its shape.",
     "Every tool is an ordinary MUSIC EFFECT design, written in the blocks THE BLOCKS lists (TAPE and RAMP are the two these tools added). Change one and it is yours. Each card also has pieces: scripts that build a short study from an empty song, which you can read, change and run again."
   ],
   "areas": [
     {
       "name": "THE STUDIOS",
       "where": "DESIGN, MUSIC EFFECT, above the list of designs",
-      "text": "The menu lists the cards, each with its tools and its pieces. A TOOL opens as a new design of yours, drawn as boxes and cables. USE puts it on the track as a USER insert with four knobs. A SCRIPT opens the piece in SCRIPT. RUN there starts a new song and builds the piece.",
+      "text": "The menu lists the cards, each with its tools, its keyboards and its pieces. A TOOL opens as a new design of yours, drawn as boxes and cables. USE puts it on the track as a USER insert with four knobs. A KEYS item makes the track play the recording chosen on SAMPLE from the keys. A SCRIPT opens the piece in SCRIPT. RUN there starts a new song and builds the piece.",
       "cmds": [
         "design.studioMenu",
         "design.studio",
-        "design.studioPiece"
+        "design.studioPiece",
+        "studio.keys"
       ]
     },
     {
       "name": "ON A TRACK",
       "where": "LO-RES: MORE, then STUDIOS",
-      "text": "The same cards for a finger. A tool's button puts it straight on the track in front as a USER insert, and its four knobs are then the insert's, on MIX. A piece's button opens its script at THE CONSOLE, where RUN builds it and SHOW reads it out a line at a time.",
+      "text": "The same cards for a finger. A tool's button puts it straight on the track in front as a USER insert, and its four knobs are then the insert's, on MIX. A keyboard's button makes the track play the recording chosen on SAMPLE from the keys. A piece's button opens its script at THE CONSOLE, where RUN builds it and SHOW reads it out a line at a time.",
       "cmds": [
         "studio.put"
       ]
@@ -37,7 +39,7 @@
     {
       "name": "THE RAZOR BLADE",
       "where": "AUDIO, under the recorder",
-      "text": "SAMPLE puts the sample picked on the AUDIO track as a take. CUT HERE cuts the clip picked where the selection starts, and nothing moves or sounds different until you move a piece. SPLICE THE NEXT ON pulls the next clip up against this one, overlapped by ANGLE, fading one out as the other fades in.",
+      "text": "SAMPLE puts the sample picked on the AUDIO track as a take. CUT HERE cuts the clip picked where the selection starts, and nothing moves or sounds different until you move a piece; or drag in from a clip's edge and let go where the cut goes. SPLICE THE NEXT ON pulls the next clip up against this one, overlapped by ANGLE, fading one out as the other fades in; or drag one clip onto another.",
       "cmds": [
         "audio.sample",
         "audio.split",
@@ -57,12 +59,20 @@
       ]
     },
     {
+      "title": "Play a recording from the keys as grains",
+      "steps": [
+        "On SAMPLE, pick a sound, such as CHOIR AAH.",
+        "On DESIGN, MUSIC EFFECT, click THE STUDIOS and pick GRAINS.",
+        "Play the keys. On SOUND, move SIZE, DENSITY and SPRAY."
+      ]
+    },
+    {
       "title": "Cut a sound up and put it back in another order",
       "steps": [
         "On SAMPLE, pick a sound. On AUDIO, click SAMPLE.",
-        "Drag in the clip to mark where to cut, and click CUT HERE.",
+        "Drag in from the clip's edge to where you want the cut, and let go.",
         "Drag the pieces into a new order, and click REVERSE on one.",
-        "Set ANGLE, pick the first piece and click SPLICE THE NEXT ON."
+        "Set ANGLE, then drag each piece onto the one it should follow."
       ]
     },
     {

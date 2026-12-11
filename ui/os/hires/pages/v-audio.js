@@ -1,5 +1,5 @@
 // STELLATE 88 page: AUDIO (docs/STELLATE88.md section 44). An AUDIO track's clips on the song's bars (a click chooses
-// one, a drag moves it by the beat), the chosen clip's take as a waveform (a drag selects frames), the destructive
+// one, a drag moves it by the beat, a drop on another splices the two; an edge dragged in cuts it), the chosen clip's take as a waveform (a drag selects frames), the destructive
 // editor's tools on the selection (each makes a new take: UNDO is the song's), an effect of the track rendered in, the
 // clip's own settings, the recorder (counted in, punched in and out on the bars) and the takes the machine holds.
 // A track of another kind shows how to make it an AUDIO track. Defines the audio.* commands.
@@ -9,6 +9,11 @@ const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits;
 const clamp = Host.clamp;
 const { RATE, TOOLS, FX_SRC, st, takeOf, fmtStep, fmtSecs, CLIPF, peaksOf } = window.S88App.audioParts; // (os/app/audio.js)
+/** @type {{ k: number, x: number } | null} the blade dragged in from a clip's edge, where it is */
+let blade = null;
+/** the clip (not k) that clip k dropped at step AT would land on, or -1 */
+const landsOn = (/** @type {AudioClip[]} */ cls, /** @type {number} */ k, /** @type {number} */ at, /** @type {number} */ bpm) => {
+  const len = V.clipSteps(cls[k], bpm); return cls.findIndex((r, j) => j !== k && at < (r.at || 0) + V.clipSteps(r, bpm) && (r.at || 0) < at + len); };
 V.add({ key: 'audio', name: 'AUDIO', icon: 'mAUDIO', parent: 'sample', tip: 'Clips of recorded audio on the bars: record, import, edit', draw });
 
 /** @param {number} x @param {number} y @param {number} w @param {number} h @param {number} id @param {number} from @param {number} to @param {Colour} col */
@@ -42,10 +47,23 @@ function draw(r) {
     if (t && t.loaded !== false) wave(qx + 1, cy + 10, Math.min(qw, x0 + w0 - qx) - 2, ch - 12, q.media, q.from || 0, q.len > 0 ? (q.from || 0) + q.len : t.frames, on ? 'ink' : 'g4');
     K.elide('au.cn' + k, qx + 3, cy + 6, Math.min(qw, x0 + w0 - qx) - 6, t ? t.name + (t.loaded === false ? ' · NOT LOADED' : '') : 'NO TAKE', on ? 'ink' : 'g3', 'small');
     let dx = 0;
-    K.region(qx, cy, Math.max(4, Math.min(qw, x0 + w0 - qx)), ch, { id: 'au.c' + k, cursor: 'grab', cmds: ['audio.clip', 'audio.move'], float: true, tip: C.tipOf('audio.clip', { k }),
+    const vw = Math.max(4, Math.min(qw, x0 + w0 - qx)), onto = q.dragAt != null ? landsOn(cls, k, q.dragAt, s.bpm || 120) : -1;
+    K.region(qx, cy, vw, ch, { id: 'au.c' + k, cursor: 'grab', cmds: ['audio.clip', 'audio.move', 'audio.join'], float: true, tip: C.tipOf('audio.clip', { k }) + '. Drag it onto another to splice the two',
       down: mx => { dx = mx - qx; C.exec('audio.clip', { k }); }, move: mx => { q.dragAt = Math.max(0, Math.round((mx - dx - x0) / bw * 4) * 4); },
-      up: () => { if (q.dragAt != null) { const at = q.dragAt; delete q.dragAt; if (at !== q.at) C.exec('audio.move', { k, at }); } } });
-    if (q.dragAt != null) { G.alpha(0.5); G.fill(sx(q.dragAt), cy, Math.min(qw, 200), ch, 'amber'); G.alpha(1); }
+      up: () => { if (q.dragAt == null) return; const at = q.dragAt, j = landsOn(cls, k, at, s.bpm || 120); delete q.dragAt; if (at === q.at) return;
+        // (THE TAPE STUDIO's splice by hand: dropped on a later clip, this one goes back against it; on an earlier, it is butted on after it)
+        if (j >= 0) { const later = (cls[j].at || 0) >= (q.at || 0), args = later ? { k, j, back: 1 } : { k: j, j: k }; if (C.when('audio.join', args)) { C.exec('audio.join', args); return; } }
+        C.exec('audio.move', { k, at }); } });
+    if (q.dragAt != null) { G.alpha(0.5); G.fill(sx(q.dragAt), cy, Math.min(qw, 200), ch, 'amber'); G.alpha(1); if (onto >= 0) G.frame(sx(q.dragAt), cy, Math.min(qw, 200), ch, 'white'); }
+    // the razor blade by hand: an edge of the clip dragged in marks where it is cut; let go, it is cut there
+    const sp = t ? [q.from || 0, q.len > 0 ? (q.from || 0) + q.len : t.frames] : null;
+    if (sp && (q.loops || 1) === 1 && vw > 24) for (const side of [0, 1]) {
+      const ex = side ? qx + vw - 5 : qx, at = (/** @type {number} */ x) => Math.round(sp[0] + (x - qx) / qw * (sp[1] - sp[0]));
+      K.region(ex, cy, 5, ch, { id: 'au.e' + side + '.' + k, cursor: 'ew', cmd: 'audio.split', args: { k }, float: true, tip: 'Drag in from the edge to cut the clip there',
+        down: () => { C.exec('audio.clip', { k }); blade = { k, x: side ? qx + vw : qx }; }, move: mx => { if (blade) blade.x = clamp(mx, qx, qx + vw); },
+        up: () => { const b = blade; blade = null; if (b && C.when('audio.split', { k, at: at(b.x) })) C.exec('audio.split', { k, at: at(b.x) }); } });
+    }
+    if (blade && blade.k === k) G.fill(Math.round(blade.x), cy - 3, 1, ch + 6, 'amber');
   });
   const T = M.transport || {}; if (V.playing() && T.mode === 'SONG') G.fill(sx(T.posSteps || 0), ty, 1, th, 'white');
   // ---- the chosen clip's take

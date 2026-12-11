@@ -57,7 +57,7 @@ const SHIPPED = [
   { kind: 'examples', name: 'EXAMPLES', about: 'Short scripts that show one thing', files: ['fugue'] },
   { kind: 'lessons', name: 'LESSONS', about: 'The console\'s lessons, run whole', files: ['acid', 'fugue'] },
   { kind: 'courses', name: 'COURSES', about: 'The courses, run whole: their examples and model answers', files: ['counterpoint'] },
-  { kind: 'studios', name: 'STUDIES', about: 'THE STUDIOS\' pieces, each from an empty machine', files: ['grain-study', 'oscillator-study', 'splice-study', 'tape-study'] },
+  { kind: 'studios', name: 'STUDIES', about: 'THE STUDIOS\' pieces, each from an empty machine', files: ['grain-keys', 'grain-study', 'oscillator-study', 'splice-study', 'tape-study'] },
   { kind: 'racks', name: 'RACKS', about: 'Patches on DESIGN, a module at a time', files: ['east', 'west'] },
   { kind: 'pictures', name: 'PICTURES', about: 'MOTION and SOLID scenes on the VSE-88', files: ['solid', 'title'] },
   { kind: 'mangles', name: 'MANGLES', about: 'The machine\'s mangles, written in SPL', files: ['acid', 'answer', 'call', 'canon', 'drop', 'euclid', 'harmony-voice', 'humanize', 'octave', 'scale', 'thin', 'velocity'] },

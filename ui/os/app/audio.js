@@ -37,7 +37,7 @@ A.clipSteps = (/** @type {AudioClip} */ cl, /** @type {number} */ bpm) => {
   const fr = Math.max(0, (cl.len && cl.len > 0 ? cl.len : Math.max(0, takeFrames(cl) - (cl.from || 0)))) * Math.max(1, cl.loops || 1), secs = fr / RATE;
   return secs / (60 / (cl.lock === 0 ? bpm : (cl.bpm || 120)) / 4);
 };
-const fmtStep = (/** @type {number} */ v) => { const b = Math.floor(v / 16), q = Math.floor((v % 16) / 4); return (b + 1) + '.' + (q + 1) + (v % 4 ? '.' + (v % 4 + 1) : ''); };
+const fmtStep = (/** @type {number} */ v) => { const b = Math.floor(v / 16), q = Math.floor((v % 16) / 4), r = Math.floor(v % 4); return (b + 1) + '.' + (q + 1) + (r ? '.' + (r + 1) : ''); }; // (a splice leaves a clip between the steps: the step it starts in)
 const fmtSecs = (/** @type {number} */ f) => (f / RATE).toFixed(f < RATE * 10 ? 2 : 1) + ' S';
 A.fmtTakeLen = fmtSecs;
 // where a new clip goes: after the track's last clip, on the next bar

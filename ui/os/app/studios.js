@@ -77,7 +77,7 @@ function generationLoss() {
 }
 
 // ======================================================================= THE OSCILLATOR STUDIO
-// the bank as it starts, tuned by hand: five sines, three squares (a sine driven flat), and noise in a band
+// the bank as it starts, tuned by hand: five sines, three squares (the VCO block's pulse, band-limited), and noise in a band
 const BANK = /** @type {[string, number, number][]} */ ([['sine', 110, 0.16], ['sine', 164.8, 0.12], ['sine', 277.2, 0.1], ['sine', 466.2, 0.08], ['sine', 739.9, 0.06], ['square', 55, 0.07], ['square', 82.4, 0.05], ['square', 329.6, 0.03]]);
 /** nine sources added: each oscillator's pitch on its TUNE node (A), its level on its GAIN; the track's own loudness may key them */
 function oscBank() {
@@ -87,11 +87,11 @@ function oscBank() {
   let last = '';
   BANK.forEach(([kind, hz, lvl], i) => {
     const k = i + 1, row = 2 + i * 2;
-    n('tune' + k, 'Cx', 1, row, { a: hz }); n('ramp' + k, 'RAMP', 2, row, { phase: (i * 0.37) % 1 }); n('osc' + k, 'SINE', 3, row);
-    w('tune', 0, 'tune' + k, 'b'); w('tune' + k, 0, 'ramp' + k, 'hz'); w('ramp' + k, 0, 'osc' + k, 'in');
+    n('tune' + k, 'Cx', 1, row, { a: hz }); w('tune', 0, 'tune' + k, 'b');
+    // a sine: a phase into SINE; a square: the VCO block's pulse, band-limited (BLEP), at half width
     let o = 'osc' + k;
-    if (kind === 'square') { n('sq' + k, 'DRIVE', 4, row, { drive: 30 }); w(o, 0, 'sq' + k, 'in'); o = 'sq' + k; }
-    n('lvl' + k, 'GAIN', 5, row, { amt: lvl }); w(o, 0, 'lvl' + k, 'in');
+    if (kind === 'square') { n(o, 'VCO', 3, row, { width: 0.5 }); w('tune' + k, 0, o, 'hz'); n('lvl' + k, 'GAIN', 5, row, { amt: lvl }); w(o, 'pulse', 'lvl' + k, 'in'); }
+    else { n('ramp' + k, 'RAMP', 2, row, { phase: (i * 0.37) % 1 }); n(o, 'SINE', 3, row); w('tune' + k, 0, 'ramp' + k, 'hz'); w('ramp' + k, 0, o, 'in'); n('lvl' + k, 'GAIN', 5, row, { amt: lvl }); w(o, 0, 'lvl' + k, 'in'); }
     if (last) { n('add' + k, 'ADD', 6, row); w(last, 0, 'add' + k, 'a'); w('lvl' + k, 0, 'add' + k, 'b'); last = 'add' + k; } else last = 'lvl' + k;
   });
   n('noise', 'NOISE', 1, 18); n('band', 'LOWPASS', 2, 18, { hz: 2400, q: 3 }); n('lvl9', 'GAIN', 5, 18); n('add9', 'ADD', 6, 18);
@@ -183,21 +183,41 @@ function grainCloud() {
   return { name: 'GRAIN CLOUD', tip: 'Four grains at once from the last seconds of the track', about: 'FOUR GRAINS AT ONCE FROM THE TRACK\'S LAST SECONDS: THEIR SIZE, THEIR PITCH, HOW FAR BACK, AND HOW SCATTERED', knobs: ['SIZE', 'PITCH', 'POSITION', 'SPRAY'], defaults: [55, 50, 10, 20], nodes: g.nodes, wires: g.wires };
 }
 
+// ======================================================================= the keyboard tools
+// A card's tools that are not inserts but the track's own sound: one pick makes the shown track play the recording
+// chosen on SAMPLE from the keys. VARISPEED: a SAMPLE operator following the keys (an octave down is half the speed,
+// twice as long, as tape is); GRAINS: SPECTRA's GRAINS model (THE GRANULAR OSCILLATOR, spec 56.2) on it.
+/** @typedef {{ name: string, tip: string, about: string, ops: (group: string) => [string, CommandArgs][] }} StudioKeys */
+const soundOf = (/** @type {string} */ type, /** @type {Record<string, number>} */ v, /** @type {number} */ ring) => (/** @type {string} */ group) => {
+  /** @type {[string, CommandArgs][]} */ const l = [['op.kind', { k: 0, type }], ['op.sample', { k: 0, group }]];
+  for (const [key, value] of Object.entries(v)) l.push(['op.value', { k: 0, key, value }]);
+  l.push(['env.value', { k: 0, key: 'a', where: 'op', value: 2 }], ['env.value', { k: 0, key: 's', where: 'op', value: 100 }], ['env.value', { k: 0, key: 'r', where: 'op', value: ring }],
+    ['patch.value', { key: 'cut', value: 127 }], ['patch.value', { key: 'res', value: 0 }], ['op.kind', { k: 1, type: 'OFF' }], ['op.kind', { k: 2, type: 'OFF' }], ['op.kind', { k: 3, type: 'OFF' }]);
+  return l;
+};
+/** @type {StudioKeys} */
+const VARISPEED = { name: 'VARISPEED', tip: 'The recording chosen on SAMPLE played from the keys, a key a speed', about: 'A RECORDING PLAYED FROM THE KEYS AT ANY SPEED: AN OCTAVE DOWN IS HALF THE SPEED, TWICE AS LONG',
+  ops: soundOf('SAMPLE', { keytrack: 1, rrMode: 0, rev: 0 }, 600) };
+/** @type {StudioKeys} */
+const GRAINS = { name: 'GRAINS', tip: 'The recording chosen on SAMPLE as a cloud of grains, from the keys', about: 'THE RECORDING AS GRAINS AT THE KEY\'S PITCH: SIZE, DENSITY, PLACE, SPRAY ON SOUND',
+  ops: soundOf('SPECTRA', { wave: 3, keytrack: 1, pos: 40, posY: 80, posZ: 30, dens: 70, detune: 15, pw: 50 }, 1500) };
+
 // ======================================================================= the cards
-/** @type {{ name: string, short: string, about: string, tools: StudioTool[], pieces: { name: string, file: string, about: string }[] }[]} */
+/** @type {{ name: string, short: string, about: string, tools: StudioTool[], keys: StudioKeys[], pieces: { name: string, file: string, about: string }[] }[]} */
 const STUDIOS = [
   { name: 'THE TAPE STUDIO', short: 'TAPE', about: 'A RECORDING AS THE INSTRUMENT: ITS SPEED, ITS DIRECTION, THE LOOP, THE SPLICE, THE COPY OF A COPY',
-    tools: [tapeLoop(), wowFlutter(), generationLoss()],
+    tools: [tapeLoop(), wowFlutter(), generationLoss()], keys: [VARISPEED],
     pieces: [{ name: 'TAPE STUDY', file: 'tape-study', about: 'A bell at five speeds and backwards, looped, then copied three times' },
       { name: 'SPLICE STUDY', file: 'splice-study', about: 'A gong on the AUDIO track, cut in four and joined out of order' }] },
   { name: 'THE OSCILLATOR STUDIO', short: 'OSCILLATORS', about: 'TEST GEAR AS THE INSTRUMENT: OSCILLATORS TUNED BY HAND, FILTERS, A RING MODULATOR, A ROOM',
     tools: [oscBank(), wobbulator(), ringModulator(), octaveFilters(),
       chamber('ECHO CHAMBER', 'ROOM', 'A loudspeaker and a microphone in a bare room', 'A LOUDSPEAKER AND A MICROPHONE IN A BARE ROOM: THE MACHINE\'S ROOM BETWEEN TWO FILTERS', ['SIZE', 'DAMPING', 'TONE', 'DISTANCE'], [60, 40, 60, 35]),
-      chamber('PLATE', 'PLATE', 'A steel plate on springs, driven and heard', 'A STEEL PLATE ON SPRINGS, DRIVEN AND HEARD: THE MACHINE\'S PLATE BETWEEN TWO FILTERS', ['DECAY', 'DAMPING', 'TONE', 'DISTANCE'], [55, 35, 75, 30])],
+      chamber('PLATE', 'PLATE', 'A steel plate on springs, driven and heard', 'A STEEL PLATE ON SPRINGS, DRIVEN AND HEARD: THE MACHINE\'S PLATE BETWEEN TWO FILTERS', ['DECAY', 'DAMPING', 'TONE', 'DISTANCE'], [55, 35, 75, 30])], keys: [],
     pieces: [{ name: 'OSCILLATOR STUDY', file: 'oscillator-study', about: 'The bank keyed by a drum, a wobbulator in the chamber, noise ring modulated' }] },
   { name: 'THE GRANULAR OSCILLATOR', short: 'GRAINS', about: 'A SOUND AS A CLOUD OF SHORT GRAINS: THEIR SIZE, PITCH, PLACE AND SCATTER',
-    tools: [grainCloud()],
-    pieces: [{ name: 'GRAIN STUDY', file: 'grain-study', about: 'One held choir chord read as grains, longer and lower as it goes' }] },
+    tools: [grainCloud()], keys: [GRAINS],
+    pieces: [{ name: 'GRAIN STUDY', file: 'grain-study', about: 'One held choir chord read as grains, longer and lower as it goes' },
+      { name: 'GRAIN KEYS', file: 'grain-keys', about: 'The choir from the keys as grains, a bell slowed, a bell scattered' }] },
 ];
 A.STUDIOS = STUDIOS;
 /** a tool as a design's patch */
@@ -244,6 +264,22 @@ C.defs('global', [
       Host.say(f.name + ' ON ' + c.s.tracks[t].name + ': ITS FOUR KNOBS ARE THE INSERT\'S'); } },
 ]);
 
+// a keyboard tool on the track (both modes' menus; a script's `keys`): the recording chosen on SAMPLE (or GROUP) as the
+// track's sound, an AUDIO or drum track made POLY first; one undo step
+const keysAt = (/** @type {CommandArgs} */ a) => { if (a.name != null) { for (const c of STUDIOS) for (const f of c.keys) if (f.name === String(a.name).toUpperCase()) return f; return null; }
+  const c = a.card != null && a.card >= 0 ? STUDIOS[a.card | 0] : null; return c && a.k != null ? c.keys[a.k | 0] || null : null; };
+const keysGroup = (/** @type {CommandArgs} */ a) => { const gs = D.sampleGroups(), want = a.group || U.sample.sel; return (gs.find(g => g.group === want) || gs[0] || { group: '' }).group; };
+C.defs('global', [
+  { id: 'studio.keys', args: { name: 'str?', card: 'int?', k: 'int?', t: 'int?', group: 'str?' }, label: (c, a) => { const f = keysAt(a); return f ? f.name : 'A STUDIO\'S KEYBOARD'; }, icon: 'oSAMPLE',
+    when: (c, a) => !!keysAt(a) && !!tToolOn(c, a) && !!keysGroup(a), whyNot: (c, a) => !keysAt(a) ? 'No such keyboard on the cards' : !tToolOn(c, a) ? 'No such track' : 'No recordings on this machine',
+    tip: (c, a) => { const f = keysAt(a); return f ? f.tip : 'A recording played from the keys, as the track\'s sound'; },
+    gen: (c, r) => { const ks = STUDIOS.flatMap((cd, card) => cd.keys.map((f, k) => ({ card, k }))); return ks[rnd(r, ks.length)]; },
+    run: (c, a) => { const f = /** @type {StudioKeys} */ (keysAt(a)), t = a.t != null ? a.t | 0 : U.track, g = keysGroup(a), Doc = window.S88Doc, h0 = Doc.history.length; Doc.seal(); Doc.begin();
+      try { if (U.track !== t) C.exec('track.select', { t }); const m = c.s.tracks[t].mode; if (m === 3 || m === 4) C.exec('track.mode', { v: 0 }); for (const [id, args] of f.ops(g)) C.exec(id, args); }
+      finally { Doc.end(); Doc.collapse(h0, f.name.slice(0, 32)); }
+      Host.say(f.name + ': ' + g + ' FROM THE KEYS ON ' + c.s.tracks[t].name); } },
+]);
+
 // ======================================================================= THE TAPE STUDIO on the AUDIO track: the razor blade
 // A sample of the library's as a take (so a script can put a recording on tape from an empty machine); the cut (the
 // chosen clip made two where the selection starts: nothing moves, nothing is heard); the splice (the clip after the
@@ -264,7 +300,12 @@ const sampleGroup = (/** @type {unknown} */ name) => D.sampleGroups().find(g => 
 /** @type {(c: CommandCtx) => [string, CommandArgs] | null} the walk's way in: an AUDIO track, then a clip with its take */
 const tapeNeeds = c => { if (!isAudio(c)) return ['track.mode', { v: 3 }]; const cl = chosen(c); if (cl && framesOf(cl)) return null;
   const k = clips(c).findIndex(q => framesOf(q) > 0); if (k >= 0) return ['audio.clip', { k }]; const g = D.sampleGroups()[0]; return g ? ['audio.sample', { group: g.group }] : null; };
-const cutAt = (/** @type {CommandCtx} */ c) => { const cl = chosen(c), s = ast().sel; if (!cl || !s) return -1; const [f, t] = span(cl); return s[0] > f + 8 && s[0] < t - 8 ? s[0] : -1; };
+/** the clip a command names (K), else the chosen one */
+const clipK = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => a && a.k != null ? a.k | 0 : ast().clip;
+/** where the cut goes, a frame of the take (AT, a drag's; else where the selection starts), or -1 if not inside the clip */
+const cutAt = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a = {}) => { const cl = clips(c)[clipK(c, a)], s = ast().sel, x = a.at != null ? Math.round(+a.at) : s ? s[0] : -1; if (!cl || x < 0) return -1; const [f, t] = span(cl); return x > f + 8 && x < t - 8 ? x : -1; };
+/** a splice's two clips, the earlier then the later: K and J named (a drag's), else the chosen and the one after it */
+const pairOf = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => { const k = clipK(c, a), j = a.j != null ? a.j | 0 : nextOf(c, k); return clips(c)[k] && clips(c)[j] && j !== k ? [k, j] : null; };
 
 C.defs('audio', [
   { id: 'audio.sample', needs: c => isAudio(c) ? null : ['track.mode', { v: 3 }], args: { group: 'str?' }, label: 'A SAMPLE TO TAPE', short: 'SAMPLE', icon: 'oSAMPLE', requires: ['audio.track'],
@@ -282,21 +323,25 @@ C.defs('audio', [
       ast().clip = clips(c).length; ast().sel = null; Host.say(g.group + ' on tape, bar ' + (cl.at / 16 + 1));
       return [O.set(['tracks', c.t, 'clips'], clips(c).concat([cl]))];
     } },
-  { id: 'audio.split', needs: c => tapeNeeds(c) || (cutAt(c) >= 0 ? null : ['audio.select', { from: Math.floor((span(chosen(c))[0] + span(chosen(c))[1]) / 2), to: span(chosen(c))[1] }]), args: {}, label: 'CUT THE TAPE HERE', short: 'CUT HERE', icon: 'del',
-    when: c => isAudio(c) && cutAt(c) >= 0 && clips(c).length < 256 && (chosen(c).loops || 1) === 1, whyNot: () => 'Select from where the cut goes, inside the clip', tip: 'Cut the clip in two where the selection starts. Nothing moves', gen: () => ({}),
-    run: c => {
-      const k = ast().clip, cl = chosen(c), x = cutAt(c), [f, t] = span(cl), bpm = c.s.bpm || 120;
+  { id: 'audio.split', needs: c => tapeNeeds(c) || (cutAt(c) >= 0 ? null : ['audio.select', { from: Math.floor((span(chosen(c))[0] + span(chosen(c))[1]) / 2), to: span(chosen(c))[1] }]), args: { k: 'int?', at: 'int?' }, label: 'CUT THE TAPE HERE', short: 'CUT HERE', icon: 'del',
+    when: (c, a) => isAudio(c) && cutAt(c, a) >= 0 && clips(c).length < 256 && (clips(c)[clipK(c, a)].loops || 1) === 1, whyNot: () => 'Select from where the cut goes, inside the clip, or drag in from its edge', tip: 'Cut the clip in two where the selection starts. Nothing moves', gen: () => ({}),
+    run: (c, a) => {
+      const k = clipK(c, a), cl = clips(c)[k], x = cutAt(c, a), [f, t] = span(cl), bpm = c.s.bpm || 120;
       const head = Object.assign({}, cl, { from: f, len: x - f, fadeOut: 0 }), tail = Object.assign({}, cl, { from: x, len: t - x, fadeIn: 0, at: (cl.at || 0) + A.clipSteps(Object.assign({}, cl, { from: f, len: x - f }), bpm) });
-      const l = clips(c).slice(); l.splice(k, 1, head, tail); ast().sel = null; Host.say('Cut at ' + AU().fmtSecs(x - f) + ': two clips');
+      const l = clips(c).slice(); l.splice(k, 1, head, tail); ast().sel = null; ast().clip = k; Host.say('Cut at ' + AU().fmtSecs(x - f) + ': two clips');
       return [O.set(['tracks', c.t, 'clips'], l)];
     } },
-  { id: 'audio.join', needs: c => tapeNeeds(c) || (nextOf(c, ast().clip) >= 0 ? null : clips(c).length > 1 ? ['audio.clip', { k: clips(c).reduce((b, q, i, l) => (q.at || 0) < (l[b].at || 0) ? i : b, 0) }] : ['audio.split', {}]), args: {}, label: 'SPLICE THE NEXT CLIP ON', short: 'SPLICE', icon: 'link',
-    when: c => isAudio(c) && !!chosen(c) && nextOf(c, ast().clip) >= 0, whyNot: () => 'A clip chosen, and one after it on the bars', tip: () => 'Butt the next clip against this one, overlapped by the ANGLE, ' + ast().angle + ' ms', gen: () => ({}),
-    run: c => {
-      const k = ast().clip, j = nextOf(c, k), l = clips(c).map(q => Object.assign({}, q)), a = l[k], b = l[j], bpm = c.s.bpm || 120;
+  // (a drag of one clip onto another splices them: K the earlier, J the later; BACK 1 when the earlier was the one
+  // dragged, so it is the one that moves, back against the later)
+  { id: 'audio.join', needs: c => tapeNeeds(c) || (nextOf(c, ast().clip) >= 0 ? null : clips(c).length > 1 ? ['audio.clip', { k: clips(c).reduce((b, q, i, l) => (q.at || 0) < (l[b].at || 0) ? i : b, 0) }] : ['audio.split', {}]), args: { k: 'int?', j: 'int?', back: 'int?' }, label: 'SPLICE THE NEXT CLIP ON', short: 'SPLICE', icon: 'link',
+    when: (c, a) => isAudio(c) && !!pairOf(c, a), whyNot: () => 'A clip chosen, and one after it on the bars', tip: () => 'Butt the next clip against this one, overlapped by the ANGLE, ' + ast().angle + ' ms', gen: () => ({}),
+    run: (c, x) => {
+      const [k, j] = /** @type {number[]} */ (pairOf(c, x)), l = clips(c).map(q => Object.assign({}, q)), a = l[k], b = l[j], bpm = c.s.bpm || 120;
       const la = span(a)[1] - span(a)[0], lb = span(b)[1] - span(b)[0], n = Math.max(0, Math.min(Math.round(ast().angle * RATE / 1000), Math.floor(la / 2), Math.floor(lb / 2)));
-      a.fadeOut = n; b.fadeIn = n; b.at = Math.max(0, (a.at || 0) + A.clipSteps(Object.assign({}, a, { len: la - n }), bpm) * (la - n > 0 ? 1 : 0));
-      Host.say('Spliced, ' + Math.round(n * 1000 / RATE) + ' ms across the join');
+      const steps = A.clipSteps(Object.assign({}, a, { len: la - n }), bpm) * (la - n > 0 ? 1 : 0);
+      a.fadeOut = n; b.fadeIn = n;
+      if (x.back) a.at = Math.max(0, (b.at || 0) - steps); else b.at = Math.max(0, (a.at || 0) + steps);
+      ast().clip = k; Host.say('Spliced, ' + Math.round(n * 1000 / RATE) + ' ms across the join');
       return [O.set(['tracks', c.t, 'clips'], l)];
     } },
   { id: 'audio.angle', needs: tapeNeeds, args: { value: 'num' }, label: 'THE SPLICE\'S ANGLE', short: 'ANGLE', noIcon: 'a field', tip: 'How long a splice takes to cross from one clip to the next, in ms', get: () => ast().angle,
