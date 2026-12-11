@@ -329,5 +329,64 @@ module.exports = (H, assert) => {
       tapId('lo.con.link0'); await settle(); H.frames(1); assert(M.song.tracks[t].patch.ops[U.op | 0].type === 'PD', 'a kind chosen by touch');
     } finally { U.console.cur = null; U.console.links = null; K.edit = null; U.lo.card = ''; C.exec('transport.stop', {}); C.exec('view.lores', { on: 0 }); H.frames(2); A.consoleReset(); A.setSong(start); H.frames(1); }
   };
+  T['console: HI-RES, Tab filters what the word could be as it is typed, Tab again steps through them, off the moment the line is left'] = async () => {
+    const start = V.clone(M.song); A.consoleReset();
+    try {
+      C.exec('console.open'); H.frames(2); assert(!U.console.tab, 'off until Tab');
+      type('song.'); assert(!H.hit('console.match.0'), 'no list before Tab');
+      key('Tab'); const all = A.consoleFilter(K.edit.value);
+      assert(all && all.list.length > 3 && all.list.every(x => x.startsWith('song.')) && H.hit('console.match.0'), 'Tab: the list, a row each: ' + JSON.stringify(all));
+      // (song. goes no further: Tab steps, the one it is on lit; again, the next)
+      const v1 = K.edit.value; assert(all.list.includes(v1.trim()) && all.cur === 0, 'stepping: the first in the line: ' + v1);
+      key('Tab'); const f2 = A.consoleFilter(K.edit.value); assert(f2.cur === 1 && K.edit.value === all.list[1] && f2.list.length === all.list.length, 'Tab again: the next, the list kept: ' + K.edit.value);
+      lints('the console filtering');
+      // typing narrows it, live
+      K.edit.value = ''; K.edit.caret = K.edit.anchor = 0; type('song.b');
+      const f3 = A.consoleFilter(K.edit.value); assert(f3 && f3.list.length >= 1 && f3.list.length < all.list.length && f3.list.every(x => x.startsWith('song.b')), 'typing filters: ' + JSON.stringify(f3));
+      // Return runs the line: off
+      key('Enter'); await settle(); assert(!U.console.tab, 'a line run: off');
+      type('track.'); key('Tab'); assert(U.console.tab, 'on again'); key('Escape'); H.frames(1); assert(!U.console.tab, 'Escape: off');
+      C.exec('console.open'); H.frames(2); type('track.'); key('Tab'); assert(U.console.tab, 'on');
+      H.down(500, 200); H.up(500, 200); H.frames(2); assert(!U.console.tab, 'a click off the line: off');
+    } finally { K.edit = null; U.console.open = 0; U.console.tab = null; A.consoleReset(); A.setSong(start); H.frames(1); }
+  };
+  T['console: a command\'s docs under the pointer: the console\'s list, help\'s lines, a button that runs one'] = async () => {
+    const start = V.clone(M.song); A.consoleReset();
+    try {
+      await A.help.load(); A.cmdDoc('transport.play');
+      const d = A.cmdDoc('transport.play');
+      assert(/^transport\.play/m.test(d) && /FRONT PANEL/.test(d) && d.split('\n').length === 3, 'its tip and keys, its arguments, the manual\'s words: ' + d);
+      assert(/value=num|value=/.test(A.cmdDoc('song.bpm')), 'its arguments: ' + A.cmdDoc('song.bpm'));
+      C.exec('console.open'); H.frames(2); type('song.'); key('Tab');
+      const f = A.consoleFilter(K.edit.value), id = f.list[0], row = H.hit('console.match.0');
+      assert(row && row.tipInEdit && row.tip === A.cmdDoc(id), 'a row: its docs, shown while typing: ' + (row && row.tip));
+      H.move(...H.center(row)); H.frames(1); assert(K.hover && K.hover.id === row.id, 'hovered');
+      row.click(); H.frames(1); assert(K.edit.value === id + ' ', 'a click fills it in: ' + K.edit.value);
+      key('Escape');
+      C.exec('console.open'); H.frames(2); K.edit.value = ''; K.edit.caret = K.edit.anchor = 0; type('help transport'); key('Enter'); await settle(); H.frames(1);
+      const cr = K.hits.find(h => /^console\.cmd\./.test(h.id)); assert(cr && cr.tipInEdit && /\ntransport\./.test(cr.tip), 'help\'s lines: a command\'s docs under it');
+      key('Escape');
+      const b = K.hits.find(h => !h.layer && h.cmd === 'transport.play'); assert(b, 'a button that runs transport.play');
+      const dl = K.docLines(b); assert(dl.some(l => /^transport\.play/.test(l)) && dl.some(l => /FRONT PANEL/.test(l)), 'a button\'s tooltip: the docs under its tip: ' + dl.join('|'));
+      assert(!K.docLines({ cmd: 'list.choose', tip: 'x' }).length, 'the toolkit\'s own: none');
+    } finally { K.edit = null; U.console.open = 0; U.console.tab = null; A.consoleReset(); A.setSong(start); H.frames(1); }
+  };
+  T['console: LO-RES, TAB filters what the word could be, a button each, a long press says what it does; off when the card is left'] = async () => {
+    const start = V.clone(M.song); A.consoleReset();
+    const touch = { pointerType: 'touch', pointerId: 2, isPrimary: true };
+    const tapId = id => { H.frames(1); const h = H.hit(id); assert(h, 'no control ' + id); const [x, y] = H.center(h); H.down(x, y, touch); H.up(x, y, touch); H.frames(1); };
+    try {
+      await A.help.load();
+      C.exec('view.lores', { on: 1 }); H.frames(2); C.exec('console.open'); H.frames(2);
+      U.console.draft = 'song.'; tapId('lo.con.tab'); H.frames(1);
+      assert(U.console.tab && H.hit('lo.con.match0') && H.hit('lo.con.match2'), 'TAB: what it could be, a button each');
+      const m0 = H.hit('lo.con.match0'), t = window.S88V.lo.tipOf(m0); assert(/^song\./m.test(t) && t.split('\n').length >= 2, 'a long press: its docs: ' + t);
+      lints('the CONSOLE card filtering');
+      tapId('lo.con.tab'); const f = A.consoleFilter(U.console.draft); assert(f.cur === 1 && U.console.draft === f.list[1], 'TAB again: the next: ' + U.console.draft);
+      U.console.draft = 'song.b'; H.frames(1); assert(A.consoleFilter(U.console.draft).list.every(x => x.startsWith('song.b')), 'the draft filters it');
+      tapId('lo.con.match0'); assert(/^song\.b\w* $/.test(U.console.draft), 'a tap fills it in: ' + U.console.draft);
+      U.lo.card = ''; H.frames(2); assert(!U.console.tab, 'the card left: off');
+    } finally { K.edit = null; U.lo.card = ''; U.console.tab = null; C.exec('view.lores', { on: 0 }); H.frames(2); A.consoleReset(); A.setSong(start); H.frames(1); }
+  };
   return T;
 };

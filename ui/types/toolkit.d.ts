@@ -276,6 +276,8 @@ interface RegionOpts {
   axis?: 'x' | 'y' | (string & {});
   /** a press here does not close the field being typed in */
   keepEdit?: boolean;
+  /** its tooltip shows while a field is typed in (the console's list); noDoc: no command docs under it */
+  tipInEdit?: boolean; noDoc?: boolean;
   /** the overlap lint: a background meant to be covered */
   under?: boolean;
   /** the overlap lint: a handle drawn over what is under it */
@@ -711,6 +713,10 @@ interface S88KitApi {
   prompt(title: string, text: string, value: string, act: (v: string) => void, o?: { max?: number; upper?: boolean; ok?: string }): void;
   drawDialog(): void;
   drawTip(): void;
+  /** a command's docs, for the tooltip of a control that runs it (the app's: S88App.cmdDoc) */
+  docOf: ((cmd: string) => string) | null;
+  /** the docs a region's tooltip carries under its tip */
+  docLines(h: Region): string[];
   drawCursor(): void;
   // the formats (S88C.fmt)
   pct(v: number): string;

@@ -1004,14 +1004,27 @@ K.drawDialog = () => {
 };
 
 // ======================================================================= tooltip (after half a second still)
+// A control that runs a command has its docs under its tip (K.docOf: the command's arguments and the manual's words
+// on it, dimmer), except the toolkit's own (a list's row, a menu's item, the scroll). While a field is typed in no
+// tooltip shows, but for a control that asks (o.tipInEdit: the console's list of what a word could be).
+/** @type {((cmd: string) => string) | null} */
+K.docOf = null;
+const PLAIN = /^(list|view|menu|text|dialog|console|lo|tip)\./;
+/** the docs a region's tooltip carries under its tip @param {Region} h */
+K.docLines = h => {
+  if (!K.docOf || !h.cmd || h.noDoc || PLAIN.test(h.cmd)) return [];
+  const d = K.docOf(h.cmd).split('\n'), tip = String(h.tip || '');
+  return d.filter((l, i) => l && !(i === 0 && tip.startsWith(l.replace(/ \(.*\)$/, ''))) && !tip.includes(l));
+};
 K.drawTip = () => {
-  const h = K.hover; if (!h || !h.tip || K.drag || K.tipHide || K.edit) return;
+  const h = K.hover; if (!h || !h.tip || K.drag || K.tipHide || (K.edit && !h.tipInEdit)) return;
   if (K.now() - K.mouse.still < 500) return;
-  const lines = G.wrap(h.tip, 260), w = Math.min(280, Math.max(...lines.map(l => G.tw(l, 'ui'))) + 14), th = lines.length * 14 + 8;
+  const lines = G.wrap(h.tip, 260), n = lines.length; for (const d of K.docLines(h)) lines.push(...G.wrap(d, 260));
+  const w = Math.min(280, Math.max(...lines.map(l => G.tw(l, 'ui'))) + 14), th = lines.length * 14 + 8;
   let x = K.mouse.x + 18, y = K.mouse.y + 26;
   if (x + w > G.W - 4) x = K.mouse.x - w - 8; if (y + th > G.H - 4) y = K.mouse.y - th - 8;
   G.fill(x + 3, y + 3, w, th, 'black'); G.fill(x, y, w, th, 'tip'); G.frame(x, y, w, th, 'ink');
-  lines.forEach((l, i) => G.text(x + 7, y + 4 + 7 + i * 14, l, 'ink', 'ui'));
+  lines.forEach((l, i) => G.text(x + 7, y + 4 + 7 + i * 14, l, i < n ? 'ink' : 'g5', 'ui'));
 };
 
 // ======================================================================= cursors: pixel art, one logical pixel a dot
