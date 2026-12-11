@@ -803,7 +803,7 @@ static const VoiceTypeInfo VOICE_TYPES[VT_COUNT] = {
     { "CHILD", 12.0f, 60, 84, true, 0.07f, 0.010f, 0.06f, 0.5f, 1.1f, 0.2f, 0.75f }, // a short tract, high and light, little vibrato
     { "OLD MAN", 18.0f, 43, 64, true, 0.10f, 0.025f, 0.14f, 1.7f, 0.8f, 1.0f, 1 },  // breathy and rough, a slow wide wobble
     { "OLD WOMAN", 15.2f, 55, 77, true, 0.09f, 0.022f, 0.12f, 1.9f, 0.85f, 0.9f, 1 }, // a wide, quick-ish quaver, thin
-    { "GALACTUS", 26.0f, 26, 48, true, 0.02f, 0.004f, 0.03f, 0.4f, 0.6f, 0.15f, 1 }, // the giant: a vast tract, two octaves down
+    { "GIANT", 26.0f, 26, 48, true, 0.02f, 0.004f, 0.03f, 0.4f, 0.6f, 0.15f, 1 }, // the giant: a vast tract, two octaves down
     { "CHIPMUNK", 10.5f, 72, 91, true, 0.03f, 0.005f, 0.04f, 0.6f, 1.5f, 0, 1 },    // the tape sped up: a tiny tract, high
     { "DIVA", 14.2f, 62, 93, true, 0.04f, 0.005f, 0.04f, 2.2f, 1.05f, 0.1f, 1 },    // the opera: a wide, even vibrato, up high
     { "MONK", 18.5f, 38, 57, true, 0.03f, 0.005f, 0.04f, 0, 1, 0, 1 },             // the chant: low, steady, no vibrato

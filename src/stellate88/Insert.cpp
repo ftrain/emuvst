@@ -374,7 +374,7 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         break;
     }
     case INS_FUZZ: {
-        // The Big Muff's circuit, by its parts: a coupling high-pass; two gain stages, each clipped by a diode pair
+        // The two-stage fuzz pedal's circuit, by its parts: a coupling high-pass; two gain stages, each clipped by a diode pair
         // (antialiased) and rounded off by its capacitor (a low-pass), with a coupling high-pass between; the tone
         // stack, a first-order low-pass (720 Hz) and high-pass (1.8 kHz), as the circuit's resistors and capacitors make
         // them, blended by TONE (in the middle, the scoop its sound is known for), MIDS filling the scoop back with the

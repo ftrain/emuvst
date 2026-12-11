@@ -419,7 +419,7 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const 
         int col = 15 - (zmid + 2 * size) * 10 / (4 * size);
         col = col < 3 ? 3 : col > 15 ? 15 : col;
         int dx = iabs(x1 - x0), dy = -iabs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy;
-        for (int guard = 0; guard < 2000; ++guard) {  // Bresenham, two pixels thick (its LINE)
+        for (int guard = 0; guard < 2000; ++guard) {  // an integer line walk, two pixels thick (its LINE)
           for (int q = 0; q < thick; ++q)
             for (int r = 0; r < (thick > 2 ? thick - 1 : 1); ++r)
               if (x0 + q >= 0 && x0 + q < W && y0 + r >= 0 && y0 + r < H) f.px[size_t((y0 + r) * W + x0 + q)] = uint8_t(col);

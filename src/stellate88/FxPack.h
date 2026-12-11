@@ -6,7 +6,7 @@
 //   SPRING      a tank of springs: dispersive allpasses in a feedback loop (the drip), kicked (the boing)  both
 //   ROTARY      a rotary speaker: horn and drum rotors with their inertia, a preamp, two microphones        both
 //   WAH         a wah pedal or an envelope filter (up or down)                                             insert
-//   TREMOLO     amplitude, harmonic (the brownface's two bands in antiphase) or pitch vibrato              insert
+//   TREMOLO     amplitude, harmonic (two bands in antiphase) or pitch vibrato              insert
 //   EXCITER     harmonics made from the highs and added back                                               insert
 //   FORMANT     three formants through the singing voice's vowels                                          insert
 //   DE-ESSER    a split-band compressor on the esses                                                       insert

@@ -63,7 +63,7 @@ float tick(Mem m, float pm) {
     s.drive += s.step;
     const float x = clip(s88m::sin(float(2 * PI * (s.ph + double(pm)))) * s.drive + s.bias * s.drive, -1, 1);
     float y = 0;
-    if (s.curve) { // through the drawn points (Catmull-Rom)
+    if (s.curve) { // through the drawn points (a 4-point cubic)
         const float q = (x + 1) * 0.5f * float(NP - 1);
         const int i = q >= float(NP - 1) ? NP - 2 : int(q);
         const float t = q - float(i);

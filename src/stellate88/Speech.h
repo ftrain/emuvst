@@ -1,7 +1,7 @@
 // The ISD-88's singing voice (spec sections 2 and 21): one to four singers per voice, each with its own glottis, its
 // own pitch (a singer's: an F0 that overshoots and settles, a vibrato that comes in late and wanders) and one of three
-// tracts: KLATT (a cascade of formant resonators, the 1980s speech chip), TUBE (a Kelly-Lochbaum waveguide of the vocal
-// tract's area function, with a nose; Tube.h) or FOF (Rodet's formant wave functions, a grain per formant per period);
+// tracts: KLATT (a cascade of formant resonators, the 1980s speech chip), TUBE (a tube-section waveguide of the vocal
+// tract's area function, with a nose; Tube.h) or FOF (formant wave functions, a grain per formant per period);
 // or CUBE (section 47): the vowels sung from recordings, the SUNG VOWEL CUBE (VocalSet's singers, the VOICES card),
 // its register the pitch, its vowel the word's, its effort the singer's, with KLATT's consonants and breath around them.
 //
