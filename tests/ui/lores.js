@@ -467,6 +467,25 @@ module.exports = (H, assert) => {
     assert.strictEqual(window.S88App.patch().ops[0].live, 1, 'LIVE on');
     while (window.S88Doc.canUndo() && json() !== before) V.undo();
   };
+  // (more the touch walk reaches by chance, its path moving with what else is reached: the presets' HEAR and FEEL, a
+  // set's COPY and its name)
+  T['lo-res: by touch, HEAR on a groove before it is loaded, THE LIBRARY by feel, a set copied and renamed'] = async () => {
+    const before = json(), tapCmd = cmd => { H.frames(1); const h = K.hits.find(q => q.cmd === cmd && q.h >= 20 && !q.disabled); assert(h, 'a control for ' + cmd);
+      const r0 = C.reached.get(cmd) || 0; tap(...H.center(h)); assert(C.reached.get(cmd) > r0, cmd + ' by a tap'); assert(H.touched.has(cmd), cmd + ' by a finger'); };
+    await lores(async () => {
+      V.selectTrack(trackOfMode(3)); C.exec('lo.card', { card: 'files' }); view('files', 'presets'); U.files.kind = 'grooves'; U.files.cat = 'ALL'; U.files.q = ''; U.files.sel = 0; H.frames(2);
+      tapCmd('preset.hear');
+      // THE LIBRARY by feel: its list from a tap
+      U.files.kind = 'library'; U.files.sel = 0; H.frames(2); tapId('lo.fl.feel'); const fr = C.reached.get('presets.feel') || 0;
+      row(LO.sheetDef(U.lo.sheet).items[1].label); assert(C.reached.get('presets.feel') > fr && H.touched.has('presets.feel'), 'a feel by a finger');
+      V.selectTrack(trackOfMode(0)); C.exec('lo.card', { card: 'table' }); view('table', 'frames'); C.exec('table.new', {}); await H.tick(4); H.wait(50); H.frames(2);
+      tapCmd('table.copy');
+      // the copy renamed: its name tapped, a letter typed, OK
+      H.frames(1); tapId('lo.tb.name'); assert(K.edit, 'typing the name'); tapId('lo.kb.1.0'); tapId('lo.kb.ok');
+      assert(C.reached.get('table.rename') > 0 && H.touched.has('table.rename'), 'RENAME by a finger');
+    });
+    while (window.S88Doc.canUndo() && json() !== before) V.undo();
+  };
   // (the touch walk opens no chord to work on: a chord opened by a tap, then DUPLICATE, a suggestion and DELETE by a finger)
   T['lo-res: by touch, a chord opened by a tap: DUPLICATE, what often comes next, DELETE'] = async () => {
     const before = json();
