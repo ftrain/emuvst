@@ -218,10 +218,11 @@ C.defs('design', [
   // (the two menus on the page: a press opens the list, a pick runs design.new or design.open)
   { id: 'design.newMenu', args: { open: 'fn?' }, label: 'NEW', icon: 'plus', when: c => progs(c.s).length < 64, whyNot: () => '64 designs at most', tip: () => toolNow() === 'MANGLER' ? 'A new mangle: one that changes the notes going past, or one that makes notes' : 'A new music effect: empty, or from one of the factory\'s patches', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'design.openMenu', args: { open: 'fn?' }, label: 'OPEN THE MACHINE\'S', icon: 'folder', when: c => progs(c.s).length < 64, whyNot: () => '64 designs at most', tip: 'One of the machine\'s own, opened as a design of yours', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'design.open', args: { value: 'int' }, label: 'OPEN THE MACHINE\'S', noIcon: 'a choice', when: c => progs(c.s).length < 64, whyNot: () => '64 designs at most',
+  { id: 'design.open', args: { value: 'int', tool: 'int?' }, label: 'OPEN THE MACHINE\'S', noIcon: 'a choice', when: c => progs(c.s).length < 64, whyNot: () => '64 designs at most',
     tip: (c, a) => { const o = openOpts()[a.value | 0]; return o && a.value != null ? 'Open the machine\'s ' + o.label + ' as a design of yours' : 'One of the machine\'s own, opened as a design of yours'; },
     opts: () => openOpts(), gen: (c, r) => ({ value: rnd(r, openOpts().length) }),
     run: (c, a) => {
+      if (a.tool != null && TOOL_OF[a.tool]) U.design.tool = a.tool | 0; // (a tool named: the walk's way in, from VID)
       const tool = toolNow(), i = Math.max(0, a.value | 0);
       if (tool === 'MANGLER') { const k = MANGLE_OWN[Math.min(i, MANGLE_OWN.length - 1)], o = NOTE.OWN[k], g = JSON.parse(JSON.stringify(o.graph)); g.defaults = o.defaults.slice(); return addDesign(c, A.designEntry(g, 'X', o.about, 'MANGLER'), k); }
       if (tool === 'WIPE') { const f = A.designWipeFamilies()[Math.min(i, A.designWipeFamilies().length - 1)]; return addDesign(c, A.designEntry(wipeGraph(f[1]), 'X', 'THE WIPE ROM\'S ' + f[0] + ': ITS WIPE NUMBER PICKS ONE OF ' + f[2], 'WIPE'), wipeName(f[1])); }
