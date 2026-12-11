@@ -14,7 +14,7 @@ const A = window.S88App;
 /** @type {[string, string, string][]} */
 const VIEWS = [['ARRANGE', 'pSong', 'The song: scenes, sections and the patterns each track plays'], ['PERFORM', 'pPerform', 'Play the song live: launch scenes, move each track\'s bars']];
 const SIDE = 152;
- // the panel on the right (RECORD, SMOOTH, the master, the REMIX)
+ // the panel on the right (RECORD, SMOOTH, the master, the TRANSITION)
 const BW = [8, 16, 32];
 const view = { gw: 600, total: 64 };
  // the timeline's width and length, from the last frame (the scroll commands keep to them)

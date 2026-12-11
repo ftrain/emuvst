@@ -1,4 +1,4 @@
-// STELLATE 88 core: PERFORM, the moves and REMIX (docs/STELLATE88.md 15 and 26) (spec 48): the page's logic and commands, no drawing. Moved from os/hires/pages/v-perform.js, which draws them.
+// STELLATE 88 core: PERFORM, the moves and the TRANSITION (REMIX in the code; docs/STELLATE88.md 15 and 26) (spec 48): the page's logic and commands, no drawing. Moved from os/hires/pages/v-perform.js, which draws them.
 (function () {
 'use strict';
 const Host = window.S88Host;
@@ -47,17 +47,33 @@ const SETS = [['TONE', ['CUTOFF', 'RES', 'DRIVE', 'ENV', 'DECAY'], 'Cutoff, reso
   ['EQ', ['EQLO', 'EQMID', 'EQMIDF', 'EQHI'], 'Low, mid, mid frequency, high'], ['ALL', PERF.map(P => P.k), 'Every control']];
 A.PERF_SETS = SETS;
 const MASTER = [{ k: 'MASTER', name: 'OUT', col: 'g3' }, { k: 'RETURNA', name: 'RET A', col: 't3' }, { k: 'RETURNB', name: 'RET B', col: 't5' }, { k: 'RETURNC', name: 'RET C', col: 't6' }];
-// the REMIX modes: [name, icon, colour, what it does]; lengths in bars
+// the TRANSITION's modes: [name, icon, colour, what it does]; lengths in bars
 /** @type {[string, string, string, string][]} */
 const REMIX = [['STUTTER', 'stutter', 't0', 'Repeats a slice, faster and faster'], ['SLOWDOWN', 'smooth', 't4', 'Tape stop'], ['SPEED UP', 'jump', 't1', 'Tape start'],
   ['HALF TIME', 'down', 't5', 'Half speed, in time'], ['DOUBLE TIME', 'up', 't2', 'Double speed, in time'], ['REVERSE', 'left', 't6', 'Plays backwards'], ['SHUFFLE', 'random', 't3', 'Reorders the slices of the bar'],
   ['SCRATCH', 'slide', 't7', 'Scratches back and forth'], ['GATE', 'steps', 't3', 'A rhythmic gate'], ['BUILD', 'stairs', 't1', 'Rolls that tighten towards the drop'], ['ECHO OUT', 'loop', 't4', 'Echoes out'],
-  ['FILTER DROP', 'fold', 't5', 'Closes the filter, opens it on the one'], ['PICKUP', 'loop', 't6', 'Echoes the last 1/16 of the bar, then plays on'], ['AUTO REMIX', 'dice', 'plus', 'A different remix each bar, from the seed'],
+  ['FILTER DROP', 'fold', 't5', 'Closes the filter, opens it on the one'], ['PICKUP', 'loop', 't6', 'Echoes the last 1/16 of the bar, then plays on'], ['AUTO', 'dice', 'plus', 'A different transition each bar, from the seed'],
   ['CHOPPER', 'steps', 't0', 'Chops the mix on the grid: gaps, repeats, reversed and pitched pieces'], ['SPLICER', 'random', 't2', 'Records a bar, then plays it back spliced: an EDIT, or by the seed']];
 const SLICES = ['SHRINK', '1/4', '1/8', '1/16', '1/32'];
 const LENS = ['1/4', '1/2', '1', '2', '4', '8'], LEN_BARS = [0.25, 0.5, 1, 2, 4, 8];
 const RX = () => U.perform.remix;
 function remixStop() { const x = RX(); x.mode = null; L.api('remixStop'); L.api('stutter', false, 2, x.mix); }
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()); // (the toolkit's K.now)
+// the engine's word on the TRANSITION (M.status.remix): running, or handing back
+const rxRunning = () => { const r = M.status && M.status.remix; return !!r && (r.state === 'RUNNING' || r.state === 'ENDING'); };
+// sixteenths as the panel says them: bars, else beats
+const rxIn = (/** @type {number} */ n) => { if (n >= 16) { const b = Math.ceil(n / 16 - 1e-6); return b + (b === 1 ? ' BAR' : ' BARS'); } const b = Math.max(1, Math.ceil(n / 4 - 1e-6)); return b + (b === 1 ? ' BEAT' : ' BEATS'); };
+// where the pad pressed is: armed (and when it starts), running (how far through), or done. The engine says, when there
+// is one; else the screen's own clock over the length (and a pad that never started lets go after a second)
+function rxState() {
+  const R = RX(), st = M.status && M.status.remix;
+  if (!R.mode) return { f: 0, text: '', armed: false, tip: 'Transition: armed for the scene\'s end, then through its length' };
+  if (!st) { const ms = (R.bars || 1) * 4 * 60000 / (M.song.bpm || 120), f = R.hold ? 1 : Math.min(1, (now() - R.t0) / ms); if (!R.hold && f >= 1) R.mode = null; return { f, text: '', armed: false, tip: R.mode + ' running' }; }
+  if (st.state !== 'IDLE') R.seen = 1;
+  else if (R.seen || now() - R.t0 > 1000) { R.mode = null; return { f: 0, text: '', armed: false, tip: 'Transition' }; }
+  if (st.state === 'ARMED' || st.state === 'IDLE') { const n = st.startIn || 0; return { f: 0, text: n > 0 ? 'IN ' + rxIn(n) : 'ARMED', armed: true, tip: R.mode + ' armed: it starts ' + (n > 0 ? 'in ' + rxIn(n).toLowerCase() : 'soon') + ', and ends with the scene' }; }
+  return { f: R.hold ? 1 : st.progress || 0, text: R.hold ? 'HELD' : (st.left || 0) > 0 ? rxIn(st.left || 0) + ' LEFT' : '', armed: false, tip: R.mode + (R.hold ? ' held' : ' running to the scene\'s end') };
+}
  // a track's column: the width it has with sixteen tracks, always
 const paramIndex = (/** @type {number} */ t, /** @type {string} */ k) => M.paramIndex ? M.paramIndex(t, k) : D.TRACK_PARAMS.includes(k) ? D.param(t, k) : -1;
 const masterIndex = (/** @type {string} */ k) => M.paramIndex ? M.paramIndex(-1, k) : D.MASTER_PARAMS[k];
@@ -157,12 +173,12 @@ C.defs('arrange', [
     gen: (c, r) => { const t = rnd(r, c.s.tracks.length); return { t, value: rnd(r, c.s.tracks[t].patterns.length) }; }, run: (c, a) => { A.transport({ type: 'LAUNCH_PATTERN', t: a.t, p: a.value }); } },
   { id: 'perform.record', args: {}, label: 'RECORD GESTURES', short: 'RECORD', icon: 'rec', on: () => !!U.perform.record, tip: 'Record moves into the playing pattern as lanes', gen: () => ({}), run: () => { U.perform.record = U.perform.record ? 0 : 1; } },
   { id: 'perform.play', args: { v: 'int' }, label: 'GESTURES PLAY', noIcon: 'its label', short: (c, a) => ['ONCE', 'LOOP', 'PING-PONG'][a.v], on: (c, a) => U.perform.play === a.v, tip: (c, a) => ['A move plays once and holds', 'A move repeats in time', 'A move plays forward, then back'][a.v], gen: (c, r) => ({ v: rnd(r, 3) }), run: (c, a) => { U.perform.play = a.v; } },
-  { id: 'remix.len', args: { value: 'int' }, label: 'REMIX LENGTH', short: 'LEN', noIcon: 'a choice', tip: 'How long a pad runs', get: () => RX().len, gen: (c, r) => ({ value: rnd(r, LENS.length) }), run: (c, a) => { RX().len = clamp(a.value | 0, 0, LENS.length - 1); } },
-  { id: 'remix.hold', args: { v: 'int' }, label: 'HOLD OR LATCH', noIcon: 'its label', short: (c, a) => a.v ? 'HOLD' : 'LATCH', on: (c, a) => !!RX().hold === !!a.v, tip: (c, a) => a.v ? 'A pad runs while held' : 'A pad runs its length', gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { RX().hold = a.v ? 1 : 0; } },
-  { id: 'remix.target', args: { value: 'int' }, label: 'REMIX ON', short: 'ON', noIcon: 'a choice', tip: 'Remix the master or one track', get: () => RX().target + 1, gen: (c, r) => ({ value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => { RX().target = clamp((a.value | 0) - 1, -1, M.song.tracks.length - 1); } },
-  { id: 'remix.mix', args: { value: 'int' }, label: 'REMIX MIX', short: 'MIX', noIcon: 'a slider', tip: 'Remix wet level', get: () => RX().mix, gen: (c, r) => ({ value: rnd(r, 101) }), run: (c, a) => { RX().mix = clamp(a.value, 0, 100); } },
-  { id: 'remix.seed', args: { value: 'int' }, label: 'REMIX SEED', short: 'SEED', noIcon: 'a number', tip: 'Seed for SHUFFLE, SCRATCH, AUTO REMIX, CHOPPER and SPLICER', get: () => RX().seed, gen: (c, r) => ({ value: 1 + rnd(r, 999) }), run: (c, a) => { RX().seed = clamp(a.value | 0, 1, 999); } },
-  { id: 'remix.slice', args: { value: 'int' }, label: 'REMIX SLICE', short: 'SLICE', noIcon: 'a choice', tip: 'How big a slice is, for STUTTER, SHUFFLE, CHOPPER and SPLICER', get: () => RX().slice, gen: (c, r) => ({ value: rnd(r, SLICES.length) }), run: (c, a) => { RX().slice = clamp(a.value | 0, 0, SLICES.length - 1); } },
+  { id: 'remix.len', args: { value: 'int' }, label: 'TRANSITION LENGTH', short: 'LEN', noIcon: 'a choice', tip: 'How many of the scene\'s last bars a pad plays over', get: () => RX().len, gen: (c, r) => ({ value: rnd(r, LENS.length) }), run: (c, a) => { RX().len = clamp(a.value | 0, 0, LENS.length - 1); } },
+  { id: 'remix.hold', args: { v: 'int' }, label: 'HOLD OR LATCH', noIcon: 'its label', short: (c, a) => a.v ? 'HOLD' : 'LATCH', on: (c, a) => !!RX().hold === !!a.v, tip: (c, a) => a.v ? 'A pad runs while held, at once' : 'A pad runs its length up to the scene\'s end', gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { RX().hold = a.v ? 1 : 0; } },
+  { id: 'remix.target', args: { value: 'int' }, label: 'TRANSITION ON', short: 'ON', noIcon: 'a choice', tip: 'The transition on the master or one track', get: () => RX().target + 1, gen: (c, r) => ({ value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => { RX().target = clamp((a.value | 0) - 1, -1, M.song.tracks.length - 1); } },
+  { id: 'remix.mix', args: { value: 'int' }, label: 'TRANSITION MIX', short: 'MIX', noIcon: 'a slider', tip: 'Transition wet level', get: () => RX().mix, gen: (c, r) => ({ value: rnd(r, 101) }), run: (c, a) => { RX().mix = clamp(a.value, 0, 100); } },
+  { id: 'remix.seed', args: { value: 'int' }, label: 'TRANSITION SEED', short: 'SEED', noIcon: 'a number', tip: 'Seed for SHUFFLE, SCRATCH, AUTO, CHOPPER and SPLICER', get: () => RX().seed, gen: (c, r) => ({ value: 1 + rnd(r, 999) }), run: (c, a) => { RX().seed = clamp(a.value | 0, 1, 999); } },
+  { id: 'remix.slice', args: { value: 'int' }, label: 'TRANSITION SLICE', short: 'SLICE', noIcon: 'a choice', tip: 'How big a slice is, for STUTTER, SHUFFLE, CHOPPER and SPLICER', get: () => RX().slice, gen: (c, r) => ({ value: rnd(r, SLICES.length) }), run: (c, a) => { RX().slice = clamp(a.value | 0, 0, SLICES.length - 1); } },
   { id: 'remix.amount', args: { value: 'int' }, label: 'CHOP AMOUNT', short: 'CHOP', noIcon: 'a slider', tip: 'How hard CHOPPER cuts, from a few cuts to shredded', get: () => RX().amount, gen: (c, r) => ({ value: rnd(r, 101) }), run: (c, a) => { RX().amount = clamp(a.value | 0, 0, 100); } },
   { id: 'remix.edit', args: { value: 'int' }, label: 'SPLICE EDIT', short: 'EDIT', noIcon: 'a choice', tip: 'How SPLICER rearranges the bar (RANDOM uses the seed)', get: () => RX().edit, gen: (c, r) => ({ value: rnd(r, M.REMIX_EDITS.length) }), run: (c, a) => { RX().edit = clamp(a.value | 0, 0, M.REMIX_EDITS.length - 1); } },
   { id: 'remix.dice', args: {}, label: 'NEW SEED', icon: 'dice', tip: 'New seed', gen: () => ({}), run: () => { RX().seed = 1 + Math.floor(Math.random() * 999); } },
@@ -188,5 +204,5 @@ A.perfSlides = () => setOf()[0] === 'ALL';
 // a track's row in the PERFORM view: header, then its bars; opened, every control under them
 A.perfRowH = (/** @type {number} */ ti, /** @type {number} */ base) => U.perform.open === ti ? base + 3 * 18 + 6 + ((M.song.tracks[ti] || {}).mode === 3 ? 2 * 18 : 0) : base;
 // what the page's drawing reads
-A.performParts = { rnd, PERF, MASTER, REMIX, SLICES, LENS, LEN_BARS, RX, remixStop, smoothNow, ctl, ctlMaster, valueOf, setOps, PLAYS, heard, recordLane, okTrack, curPat };
+A.performParts = { rnd, PERF, MASTER, REMIX, SLICES, LENS, LEN_BARS, RX, remixStop, rxRunning, rxState, smoothNow, ctl, ctlMaster, valueOf, setOps, PLAYS, heard, recordLane, okTrack, curPat };
 })();

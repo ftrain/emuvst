@@ -223,7 +223,7 @@ module.exports = (H, assert) => {
     });
   };
 
-  T['lo-res: PLAY: a track at a time (arrows, a swipe, the list), its patterns, its bars played as PERFORM; REMIX; MOVES'] = async () => {
+  T['lo-res: PLAY: a track at a time (arrows, a swipe, the list), its patterns, its bars played as PERFORM; TRANSITION; MOVES'] = async () => {
     await lores(async () => {
       tapId('lo.tab.play'); assert.strictEqual(U.page, 'arrange'); assert.strictEqual(U.arrange.view, 1, 'ARRANGE\'s PERFORM view');
       view('play', 'bars'); V.selectTrack(0); H.frames(1);

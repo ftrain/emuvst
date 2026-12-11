@@ -81,8 +81,8 @@ song = {
   mix: { gain: 0, monoBass: 1, monoHz: 120, comp: 1, glue: 30, tape: 20,
          limiter: 1, ceiling: -1, bits: 16, dither: 1 },             // MXA-88 (section 12); every field optional (an old `arbiter` is ignored)
   machine: { expanded: 0, dac: 'CLEAN' },    // the EXPANDED card (section 22); the converter, CLEAN (the default) | PERIOD (the ISD-88's own) | 8-BIT (section 20)
-  remix: { mode: 'STUTTER', length: '1 BAR', quant: 'BEAT', mix: 100, target: -1, seed: 1,
-           slice: 'SHRINK', curve: 'EXP', amount: 50, edit: 'RANDOM' } // the REMIX button (section 12)
+  remix: { mode: 'STUTTER', length: '1 BAR', quant: 'END', mix: 100, target: -1, seed: 1,
+           slice: 'SHRINK', curve: 'EXP', amount: 50, edit: 'RANDOM' } // the TRANSITION (section 12; its key from when it was the REMIX)
 }
 ```
 
@@ -451,15 +451,17 @@ Scene, that's not obvious at all. Think about a Plus icon and color."*
 - **Smoothing** (`song.perform.smooth`, and per gesture): JUMP, STEP (lands on the next 16th, stepped),
   1/4 (glides over a beat), 1 BAR, 2 BARS, 4 BARS. Done in the engine as a ramp on the host
   parameter overlay, in host time, so it is the same in the host.
-- Master: level, the three returns, **REMIX** (section 12; the old STUTTER is its STUTTER mode, held) with its
-  mode, length and mix.
+- Master: level, the three returns, **TRANSITION** (section 12; it was the REMIX; the old STUTTER is its STUTTER mode,
+  held) with its mode, length and mix.
 - Scenes: a **+** tile in a bright colour adds the current state as a new scene.
 
 ### Host parameters
 
 Per track slot (16 x 11, named by slot: T1 LEVEL ...): LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE SENDA SENDB SENDC;
-then MASTER, RETURN A, RETURN B, RETURN C, STUTTER (0/1: holds the REMIX), STUTTER LEN, REMIX MODE (0..15),
-REMIX LEN (0..5), REMIX MIX (0..100): 185 in all (182 before the REMIX; 94 when the machine had 8 tracks). The host automates all of them. `M.PARAMS` lists them, then each slot's MUTE (a ramp target, not automated).
+then MASTER, RETURN A, RETURN B, RETURN C, STUTTER (0/1: holds the TRANSITION, at once), STUTTER LEN, TRANSITION MODE
+(0..15), TRANSITION LEN (0..5), TRANSITION MIX (0..100): 185 in all (182 before the REMIX; 94 when the machine had 8
+tracks). The last three were REMIX MODE, LEN and MIX: their ids (`remixMode`, `remixLen`, `remixMix`) and places are
+kept, so a host's automation finds them. The host automates all of them. `M.PARAMS` lists them, then each slot's MUTE (a ramp target, not automated).
 
 ## 6. The screen
 
@@ -1127,7 +1129,7 @@ reduction, the glue's three bands, the tape's saturation. Controls: `song.mix` (
 frequency, GLUE, TAPE, LIMITER and CEILING, the DAC's BITS and DITHER, the song's GAIN) and per track ROLE and
 ARBITER on/off. (Round 12: ARBITER, the gain-reduction readout and the per-track switch are gone; section 20.3.)
 
-**REMIX** (`Remix.h/.cpp`), the master STUTTER grown up. Paul: *"Stutter should have tons more options. It should
+**REMIX** (`Remix.h/.cpp`; on the screen since 2026-12-11 the **TRANSITION**: below), the master STUTTER grown up. Paul: *"Stutter should have tons more options. It should
 run for a certain settable length like 1/4 a measure up to 8 measures, and it should either do a classic stutter,
 a slowdown, or other patterns of autoremix."* It keeps a rolling 20 s of the master, or of one track (`target`),
 starts on the next grid point (`quant`: NOW, 1/16, BEAT, BAR), runs for `length` (1/4 BAR, 1/2 BAR, 1 BAR, 2 BARS,
@@ -1141,8 +1143,44 @@ level), ECHO OUT (a throw), FILTER DROP (a low-pass down and back), PICKUP (the 
 `Stutter` class (Insert.h/.cpp), dead since REMIX, is gone (s88-fixes); `Command::Stutter` and the STUTTER parameters
 are REMIX's.
 
-**CHOPPER and SPLICER** (roadmap 14.7, 2026-12-08), modes 14 and 15, after AUTO REMIX (which does not pick them, so
-its chains are as they were). Both are on the REMIX MODE parameter, the PERFORM panel's pads and LO-RES's REMIX view.
+**TRANSITION** (2026-12-11; the REMIX renamed, and timed by the scene). Paul: *"Remix needs to become "Transition" and
+the way it works is that it takes the length and starts that far back from the end of the current scene, and plays
+until the end of the scene. So if it's 2 bars the last 2 bars become the transition."*
+- A pad pressed (LATCH) sends `quant` END: the engine works out where the scene playing ends (`Engine::sceneEnd16`),
+  and the TRANSITION arms for it, starts `length` before it and runs until it. In SONG the scene's end is where the
+  next section begins: the section as arranged, its repeats included (a 2-bar section played twice ends after the
+  second time). Looping a scene (PATTERN), it is where the longest pattern playing comes round again, its cycle
+  counted from where that pattern started; each loop has its end, so a pad pressed in the third loop plays that
+  loop's last bars. A scene, a pattern or a locate already waiting for its bar ends the scene there, sooner. So
+  2 BARS in a 4-bar section starts at bar 3 and ends as bar 5 begins. SPLICER starts a bar sooner (the bar it
+  records), so the last `length` bars are spliced.
+- With less than the length left when pressed, it starts at once and runs to the end. Pressed while one is armed, it
+  is armed afresh with what is set now (the same end); pressed while one runs, nothing: it is already the way into
+  the next scene (the screen does nothing too; the same pad pressed again lets it go, `remixStop`).
+- It is sample-accurate on the transport as the grid start is: it starts on the sample its start falls on (or the
+  press's block), and fades out over the 3 ms before the scene's end, so the next scene's first sample is its own.
+- Held (a HOLD pad: `quant` 1/16; the STUTTER parameter: `song.remix.quant`, END read as BEAT when held) it is the
+  live tool it was: at once, on the grid, while held. With the transport stopped there is no scene: END starts on
+  the next bar and runs its length.
+- `REMIX_QUANTS` gains END (index 4; missing, the command's and the song's default). Status `remix` adds
+  `transition`, `startIn` (sixteenths until it starts, armed) and `left` (until it ends). The PERFORM panel says
+  beside TRANSITION when it starts (IN 2 BARS, IN 3 BEATS, in red while armed), then how much is left, and its bar
+  fills with the engine's progress; LO-RES's TRANSITION view says the same in a line over its pads.
+- The names: TRANSITION on the screen, the manual, the PERFORM panel, LO-RES (PLAY's TRANSITION view and button),
+  the boot list and the host parameters. The mode AUTO REMIX is now AUTO (its picture keeps the name `rx:AUTO
+  REMIX`); an older song's AUTO REMIX loads as AUTO (`S.RENAMED.mode`; the engine's `remixModeIndex`, for the `remix`
+  command and the host parameter too). Kept as they were, being no one's to see: the song's key `song.remix`, the
+  commands (`remix.pad`, `remix.len` ...: the command table has no aliases, and the manual, the help and the tests
+  name them), the bridge's `remix()` and `remixStop()`, the classes and the host parameter ids.
+- Tests: `s88transition` renders a song with the press and without and finds the first and last sample that differ:
+  2 BARS from half a bar into a 4-bar section differs from bar 3's first sample to the last before bar 5; pressed on
+  bar 4's line with 2 BARS, that bar; with 3/4 of a bar left, from the press; a section played twice, its last bar;
+  pressed again while running, the same output; PATTERN, the 2-bar loop's last bar, the first time round and the
+  third; held, from the next beat. `renamed.test.mjs`: AUTO REMIX loads as AUTO.
+
+**CHOPPER and SPLICER** (roadmap 14.7, 2026-12-08), modes 14 and 15, after AUTO REMIX (now AUTO; it does not pick
+them, so its chains are as they were). Both are on the REMIX MODE parameter (now TRANSITION MODE), the PERFORM panel's
+pads and LO-RES's REMIX view (now TRANSITION).
 - **CHOPPER** cuts the whole mix (or the target track) into pieces on the grid: `slice` 1/4, 1/8, 1/16 or 1/32
   (SHRINK means 1/16 here). Each piece, by `seed` and its number from the start, plays live, is cut out (a gap),
   repeats the piece before, plays the piece before backwards, plays it twice as fast (an octave up), or plays itself
@@ -1571,7 +1609,7 @@ grid, the 26 px target, the tab bar's 28 px and the page between did not change.
   still show, else none); a title too long to show large is at the size of the other words, whole; a menu's row takes
   its command's short label where the long one does not fit.
 - **PLAY**: the track card's name is at the words' size on a screen on its side, where the card is 30 high, and large
-  on the upright screen, where the card is 40. REMIX's pads are two a row under 340 wide.
+  on the upright screen, where the card is 40. The TRANSITION's pads are two a row under 340 wide; its view's button says TRANSITION whole (76 wide; the pattern chips give way).
 - **Drum pads**: NOTES's eight pads have the sound's name on two lines, the first word over the rest (OPEN over HAT),
   cut to the letters that fit with no ellipsis; a muted pad has the mark in place of the second line, and the flash
   of a pad that sounds is a bar along its top. KEYS's eight drum pads are two rows of four, the first four below, each
@@ -1630,7 +1668,7 @@ first row (NOTES, with more, as a VIEW button that lists them).
 
 | page | views | what a finger does there |
 |---|---|---|
-| PLAY (ARRANGE's PERFORM) | BARS, REMIX, MOVES | a track at a time, its patterns queued, three bars of a set played as gestures; the thirteen remix pads, length, target, mix, seed; SMOOTH, LATCH/HOLD, ONCE/LOOP/PING-PONG, the recorded lanes cleared, the master's bars |
+| PLAY (ARRANGE's PERFORM) | BARS, TRANSITION, MOVES | a track at a time, its patterns queued, three bars of a set played as gestures; the transition pads (armed for the scene's end, a line saying when they start), length, target, mix, seed; SMOOTH, LATCH/HOLD, ONCE/LOOP/PING-PONG, the recorded lanes cleared, the master's bars |
 | NOTES | NOTES, STEPS, SUBS, EDIT, LANES, MANGLES, PATTERN, TRACK | drums: pads, sixteen steps, a TOOL (hit, accent, accent all, loudness, SUB); pitched: the roll with DRAW, SELECT or SUB; mono: the STEPS; SUBs drawn as a box, their variants added, shown, moved, repeated, deleted, made plain notes; what to do with notes chosen; velocity and lanes drawn with a finger; the mangle chain and its settings; the pattern's and the track's settings |
 | ARRANGE | SONG, SECTION, SCENES | the sections a row each: a handle drags it, a grip stretches it, a tap chooses then opens; the chosen section: play, rename, colour, ghost, unlink, take out, its chords, what each track plays there (NEW NOTES, REST, ALONE); the scenes as tiles |
 | MIX | STRIP, INSERTS, EFFECTS, MASTER | the strip's bars, EQ, sends, role, arbiter; three insert slots (type, on, move, copy, presets, settings, the gate's steps); effects A, B, C; SMART MIX, the master, the MXA-88 |
@@ -1807,7 +1845,7 @@ DESIGN with the RACK view up and on no other page or view.
   CUTOFF RES DRIVE ENV DECAY; MIX: LEVEL PAN SEND A B C; EQ: LOW MID MIDF HIGH; ALL scrolls). A track row can expand to
   show all its sliders.
 - The playhead and the patterns go by while you play; scenes launch from the scene row as now.
-- The REMIX tools (all 13 modes, LEN, LATCH/HOLD, ON, MIX, SEED) and RECORD / ONCE / LOOP / PING-PONG / SMOOTH live in
+- The TRANSITION tools (it was the REMIX: all its modes, LEN, LATCH/HOLD, ON, MIX, SEED) and RECORD / ONCE / LOOP / PING-PONG / SMOOTH live in
   a panel on the page, in both views.
 - This is the first step of 13.5's layout idea: the track header and its lane are one row, so the separate track list is
   not repeated beside ARRANGE.

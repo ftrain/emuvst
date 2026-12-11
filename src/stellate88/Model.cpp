@@ -1390,16 +1390,16 @@ Song songFromJson(const Json& j0) {
         s.stutterLen = float(std::clamp(pf["stutterLen"].integer(2), 0, numStutterLen - 1));
     }
     s.seed = uint32_t(j["seed"].integer(1));
-    // ---- DSP-88 REMIX hook: song.remix (the old perform.stutterLen is its slice when it names none)
+    // ---- DSP-88 TRANSITION (REMIX) hook: song.remix (the old perform.stutterLen is its slice when it names none)
     {
         static const int LEGACY_SLICE[numStutterLen] = { 1, 2, 3, 4, 0 }; // 1/4 1/8 1/16 1/32 SHRINK
         RemixSettings& r = s.remix;
         r.slice = LEGACY_SLICE[std::clamp(int(std::lround(s.stutterLen)), 0, numStutterLen - 1)];
         const Json& rj = j["remix"];
         if (rj.isObject()) {
-            r.mode = rj["mode"].isNumber() ? std::clamp(rj["mode"].integer(0), 0, RM_COUNT - 1) : remixIndex(REMIX_MODES, RM_COUNT, rj["mode"].str(""), 0);
+            r.mode = rj["mode"].isNumber() ? std::clamp(rj["mode"].integer(0), 0, RM_COUNT - 1) : remixModeIndex(rj["mode"].str(""), 0);
             r.length = rj["length"].isNumber() ? std::clamp(rj["length"].integer(2), 0, numRemixLen - 1) : remixIndex(REMIX_LENGTHS, numRemixLen, rj["length"].str(""), 2);
-            r.quant = remixIndex(REMIX_QUANTS, numRemixQuant, rj["quant"].str(""), 2);
+            r.quant = remixIndex(REMIX_QUANTS, numRemixQuant, rj["quant"].str(""), RQ_END);
             r.slice = rj.has("slice") ? remixIndex(REMIX_SLICES, numRemixSlice, rj["slice"].str(""), r.slice) : r.slice;
             r.curve = remixIndex(REMIX_CURVES, numRemixCurve, rj["curve"].str(""), 1);
             r.mix = clampf(num(rj, "mix", 100), 0, 100);
@@ -1577,9 +1577,9 @@ ParamInfo paramInfo(int i, char* id, char* name) {
         std::snprintf(name, 32, "STUTTER LEN");
         return { id, name, 0, float(numStutterLen - 1), 2 };
     }
-    if (i == P_REMIX_MODE) { std::snprintf(id, 32, "remixMode"); std::snprintf(name, 32, "REMIX MODE"); return { id, name, 0, float(RM_COUNT - 1), 0 }; }
-    if (i == P_REMIX_LEN) { std::snprintf(id, 32, "remixLen"); std::snprintf(name, 32, "REMIX LEN"); return { id, name, 0, float(numRemixLen - 1), 2 }; }
-    if (i == P_REMIX_MIX) { std::snprintf(id, 32, "remixMix"); std::snprintf(name, 32, "REMIX MIX"); return { id, name, 0, 100, 100 }; }
+    if (i == P_REMIX_MODE) { std::snprintf(id, 32, "remixMode"); std::snprintf(name, 32, "TRANSITION MODE"); return { id, name, 0, float(RM_COUNT - 1), 0 }; }
+    if (i == P_REMIX_LEN) { std::snprintf(id, 32, "remixLen"); std::snprintf(name, 32, "TRANSITION LEN"); return { id, name, 0, float(numRemixLen - 1), 2 }; }
+    if (i == P_REMIX_MIX) { std::snprintf(id, 32, "remixMix"); std::snprintf(name, 32, "TRANSITION MIX"); return { id, name, 0, 100, 100 }; }
     if (i >= P_EQ && i < P_GROUP) {
         static const char* const IDS[EP_COUNT] = { "eqLow", "eqMid", "eqMidF", "eqHigh" };
         static const char* const NAMES[EP_COUNT] = { "EQ LOW", "EQ MID", "EQ MID FREQ", "EQ HIGH" };
@@ -1720,7 +1720,7 @@ float paramFromJson(const Json& song, int i) {
     if (i < P_STUTTER) return float(song["fx"][size_t(i - P_RETURN)]["ret"].num(0));
     if (i == P_STUTTER) return float(song["perform"]["stutter"].num(0));
     if (i == P_STUTTER_LEN) return float(song["perform"]["stutterLen"].num(2));
-    if (i == P_REMIX_MODE) { const Json& m = song["remix"]["mode"]; return float(m.isNumber() ? m.integer(0) : remixIndex(REMIX_MODES, RM_COUNT, m.str(""), 0)); }
+    if (i == P_REMIX_MODE) { const Json& m = song["remix"]["mode"]; return float(m.isNumber() ? m.integer(0) : remixModeIndex(m.str(""), 0)); }
     if (i == P_REMIX_LEN) { const Json& m = song["remix"]["length"]; return float(m.isNumber() ? m.integer(2) : remixIndex(REMIX_LENGTHS, numRemixLen, m.str(""), 2)); }
     if (i == P_REMIX_MIX) return float(song["remix"]["mix"].num(100));
     if (i >= P_EQ && i < P_GROUP) {

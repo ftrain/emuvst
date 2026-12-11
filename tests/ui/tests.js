@@ -460,11 +460,11 @@ module.exports = (H, assert) => {
     assert(ramps.length >= 1, 'a ramp');
     const last = ramps[ramps.length - 1];
     assert.strictEqual(last[1], D.param(1, 'CUTOFF'), 'the cutoff of track 2'); assert.strictEqual(last[3], '1 BAR', 'smoothed over a bar'); assert(last[2] > 100, 'towards the top');
-    // REMIX: a pad a mode, LATCH runs its length, HOLD while held
+    // TRANSITION (it was REMIX): a pad a mode, LATCH runs its length up to the scene's end (quant END), HOLD while held, at once
     C.exec('remix.hold', { v: 1 }); C.exec('remix.len', { value: 3 }); H.page('perform');
     const st = H.hit('pf.rx0'); const n1 = H.calls.length; H.down(...H.center(st)); await H.tick(2); H.up(...H.center(st)); await H.tick(2);
     const rx = H.calls.slice(n1).filter(c2 => c2[0] === 'remix' || c2[0] === 'remixStop');
-    assert(rx.length >= 2 && rx[0][1] === 'STUTTER' && rx[0][2].length === '2 BARS', 'the engine asked to remix, two bars (by name: a number is an index), then to stop: ' + JSON.stringify(rx));
+    assert(rx.length >= 2 && rx[0][1] === 'STUTTER' && rx[0][2].length === '2 BARS' && rx[0][2].quant === '1/16', 'held: the engine asked to run it at once, two bars (by name: a number is an index), then to stop: ' + JSON.stringify(rx));
     for (let k = 0; k < 16; ++k) assert(H.hit('pf.rx' + k), 'a pad a mode'); C.exec('remix.hold', { v: 0 });
     // CHOPPER and SPLICER (14.7): their options go to the engine with the pad
     C.exec('remix.slice', { value: 4 }); C.exec('remix.amount', { value: 80 }); C.exec('remix.edit', { value: 1 }); H.page('perform');
@@ -472,6 +472,19 @@ module.exports = (H, assert) => {
     const rx2 = H.calls.slice(n2).filter(c2 => c2[0] === 'remix');
     assert(rx2.length === 2 && rx2[0][1] === 'CHOPPER' && rx2[0][2].slice === '1/32' && rx2[0][2].amount === 80 && rx2[1][1] === 'SPLICER' && rx2[1][2].edit === 'SWAP 2+4',
       'CHOPPER with its slice and amount, SPLICER with its edit: ' + JSON.stringify(rx2));
+    assert(rx2.every(c2 => c2[2].quant === 'END'), 'LATCH: a transition, up to the scene\'s end');
+    // armed: the panel says when it starts (the engine's status), then how much is left
+    const rxSt = (/** @type {object} */ o) => { H.statusPatch = { remix: Object.assign({ state: 'IDLE', mode: null, target: -1, progress: 0, transition: true, startIn: 0, left: 0 }, o) }; };
+    try {
+      rxSt({ state: 'ARMED', startIn: 24, left: 40 }); U.perform.remix.mode = 'REVERSE'; U.perform.remix.t0 = K.now(); U.perform.remix.seen = 0; H.page('perform');
+      assert(H.texts.some(x => x.s === 'IN 2 BARS'), 'armed: IN 2 BARS beside TRANSITION');
+      assert.deepStrictEqual([...K.lint.keys()].filter(k => k.startsWith('pf.rx')), [], 'TRANSITION and when it starts fit their line');
+      { const t = H.texts.find(x => x.s === 'TRANSITION'), i = H.texts.find(x => x.s === 'IN 2 BARS'); assert(t && i && t.x + window.S88G.tw('TRANSITION', 'head') + 4 <= i.x, 'side by side, apart'); }
+      rxSt({ state: 'RUNNING', progress: 0.5, left: 6 }); H.page('perform');
+      assert(H.texts.some(x => x.s === '2 BEATS LEFT'), 'running: what is left');
+      rxSt({ state: 'IDLE' }); H.page('perform');
+      assert.strictEqual(U.perform.remix.mode, null, 'done: the pad lets go');
+    } finally { H.statusPatch = undefined; U.perform.remix.mode = null; }
     assert(H.hit('pf.rxsl') && H.hit('pf.rxed') && H.hit('pf.rxamt'), 'SLICE, EDIT and CHOP on the panel');
     C.exec('remix.slice', { value: 0 }); C.exec('remix.amount', { value: 50 }); C.exec('remix.edit', { value: 0 });
   };

@@ -11,12 +11,13 @@
 const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits;
 const clamp = Host.clamp;
-const { rnd, PERF, MASTER, REMIX, SLICES, LENS, LEN_BARS, RX, remixStop, smoothNow, ctl, ctlMaster, valueOf, setOps, PLAYS, heard, recordLane, okTrack, curPat } = window.S88App.performParts; // (os/app/perform.js)
-// the engine's remix when it has one; else the stutter, for STUTTER (the others need the new engine)
+const { rnd, PERF, MASTER, REMIX, SLICES, LENS, LEN_BARS, RX, remixStop, rxRunning, rxState, smoothNow, ctl, ctlMaster, valueOf, setOps, PLAYS, heard, recordLane, okTrack, curPat } = window.S88App.performParts; // (os/app/perform.js)
+// the engine's TRANSITION (its remix) when it has one; else the stutter, for STUTTER (the others need the new engine).
+// LATCH: armed for the scene's end, its length up to it (quant END); HOLD: at once, while held
 /** @param {string} mode */
 function remixStart(mode) {
-  const x = RX(); x.mode = mode; x.t0 = K.now(); x.bars = LEN_BARS[x.len] + (mode === 'SPLICER' ? 1 : 0); // SPLICER: and the bar it records
-  const o = { length: M.REMIX_LENGTHS[x.len], quant: 1, mix: x.mix, target: x.target, seed: x.seed, hold: !!x.hold, slice: SLICES[x.slice || 0], amount: x.amount, edit: M.REMIX_EDITS[x.edit || 0] };
+  const x = RX(); x.mode = mode; x.t0 = K.now(); x.seen = 0; x.bars = LEN_BARS[x.len] + (mode === 'SPLICER' ? 1 : 0); // SPLICER: and the bar it records
+  const o = { length: M.REMIX_LENGTHS[x.len], quant: x.hold ? '1/16' : 'END', mix: x.mix, target: x.target, seed: x.seed, hold: !!x.hold, slice: SLICES[x.slice || 0], amount: x.amount, edit: M.REMIX_EDITS[x.edit || 0] };
   L.api('remix', mode, o).then(r => { if (r === null && mode === 'STUTTER') L.api('stutter', true, 2, x.mix); });
 }
 /** @param {PerfCtl} c @param {number} value @param {boolean} final @param {string | undefined} smooth @param {CommandArgs} [a] */
@@ -73,10 +74,11 @@ C.defs('arrange', [
   
   { id: 'perform.master', args: { final: 'bool', k: 'str', value: 'int' }, label: 'A MASTER FADER', noIcon: 'a bar', when: (c, a) => MASTER.some(m => m.k === a.k) && !!ctlMaster(a.k), tip: (c, a) => /** @type {Record<string, string>} */ ({ MASTER: 'Master volume', RETURNA: 'Effect A return', RETURNB: 'Effect B return', RETURNC: 'Effect C return' })[a.k] || 'Master',
     gen: (c, r) => ({ k: MASTER[rnd(r, 4)].k, value: rnd(r, 101), final: true }), run: (c, a) => gesture(/** @type {PerfCtl} */ (ctlMaster(a.k)), a.value, a.final, a.smooth, Object.assign({}, a, { record: 0 })) },
-  // REMIX (it was STUTTER): a pad a mode; it runs its length (LATCH) or while held (HOLD), on the master or a track
-  { id: 'remix.pad', args: { mode: 'str', on: 'bool?' }, label: (c, a) => a.mode || 'REMIX', icon: (c, a) => G.remixIcon ? G.remixIcon(a.mode) : (REMIX.find(m => m[0] === a.mode) || [])[1] || 'stutter', when: (c, a) => REMIX.some(m => m[0] === a.mode), on: (c, a) => RX().mode === a.mode,
+  // TRANSITION (it was REMIX, and STUTTER before): a pad a mode; LATCH arms it for the scene's end (its length, up to
+  // there: pressed again, the same pad lets it go, another while it runs does nothing); HOLD runs it while held, at once
+  { id: 'remix.pad', args: { mode: 'str', on: 'bool?' }, label: (c, a) => a.mode || 'TRANSITION', icon: (c, a) => G.remixIcon ? G.remixIcon(a.mode) : (REMIX.find(m => m[0] === a.mode) || [])[1] || 'stutter', when: (c, a) => REMIX.some(m => m[0] === a.mode), on: (c, a) => RX().mode === a.mode,
     tip: (c, a) => (REMIX.find(m => m[0] === a.mode) || [])[3] || '', gen: (c, r) => ({ mode: REMIX[rnd(r, REMIX.length)][0], on: r() < 0.6 }),
-    run: (c, a) => { const x = RX(); if (a.on === false || (!x.hold && x.mode === a.mode)) return remixStop(); remixStart(a.mode); } },
+    run: (c, a) => { const x = RX(); if (a.on === false || (!x.hold && x.mode === a.mode)) return remixStop(); if (!x.hold && x.mode && rxRunning()) return; remixStart(a.mode); } },
   
   
   
@@ -188,19 +190,22 @@ V.perfPanel = (x, y, w, h) => {
   yy += 4;
   remix(ix, yy, iw, y + h - yy - 4);
 };
-// the REMIX panel: the mode pads, how long, HOLD or LATCH, on what, the mix, the seed, and where it is in its length
+// the TRANSITION panel: the mode pads, how long, HOLD or LATCH, on what, the mix, the seed, and where it is: armed (when
+// it starts, beside the title), then through its length
 /** @param {number} x @param {number} y @param {number} w @param {number} h */
 function remix(x, y, w, h) {
   const R = RX(), cols = 3, pw = Math.floor((w - (cols - 1) * 2) / cols), ph = 18;
-  K.label('pf.rxt', x, y + 5, w, 'REMIX', 'ink', 'head');
+  const was = rxState();
+  K.label('pf.rxt', x, y + 5, w, 'TRANSITION', 'ink', 'head');
+  if (was.text) K.label('pf.rxst', x, y + 5, w, was.text, was.armed ? 'rec' : 'g5', 'small', 'right');
   REMIX.forEach(([mode, icon, col], k) => {
     const px = x + (k % cols) * (pw + 2), py = y + 12 + Math.floor(k / cols) * (ph + 2);
     K.button('pf.rx' + k, px, py, pw, ph, { cmd: 'remix.pad', args: { mode }, label: '', icon: G.remixIcon ? G.remixIcon(mode) : icon, iconSize: 16, col, ink: 'ink', acc: col, hold: R.hold ? on => C.exec('remix.pad', { mode, on }) : null, click: R.hold ? null : () => C.exec('remix.pad', { mode }) });
   });
   let yy = y + 12 + Math.ceil(REMIX.length / cols) * (ph + 2) + 2;
   // where it is: the bar fills over its length
-  G.fill(x, yy, w, 5, 'well'); if (R.mode) { const ms = (R.bars || 1) * 4 * 60000 / (M.song.bpm || 120), f = R.hold ? 1 : Math.min(1, (K.now() - R.t0) / ms); G.fill(x + 1, yy + 1, (w - 2) * f, 3, 'rec'); if (!R.hold && f >= 1) R.mode = null; }
-  K.region(x, yy, w, 5, { id: 'pf.rxbar', tip: R.mode ? R.mode + ' running' : 'Remix progress' });
+  G.fill(x, yy, w, 5, 'well'); if (R.mode && was.f > 0) G.fill(x + 1, yy + 1, (w - 2) * was.f, 3, 'rec');
+  K.region(x, yy, w, 5, { id: 'pf.rxbar', tip: was.tip });
   yy += 8;
   K.pick('pf.rxlen', x, yy, w, 16, Object.assign(C.bind('remix.len'), { label: 'LEN', opts: LENS.map(l => l + (l === '1' ? ' BAR' : l.includes('/') ? '' : ' BARS')), def: 2 })); yy += 19;
   K.button('pf.rxl', x, yy, w / 2 - 1, 16, { cmd: 'remix.hold', args: { v: 0 }, font: 'small' }); K.button('pf.rxh', x + w / 2 + 1, yy, w / 2 - 1, 16, { cmd: 'remix.hold', args: { v: 1 }, font: 'small' }); yy += 19;

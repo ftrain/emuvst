@@ -1,7 +1,10 @@
-// DSP-88 REMIX (docs/STELLATE88.md section 12): the master's (or one track's) performance remixer, replacing the
-// old STUTTER. It keeps a rolling 20 s of its source; when triggered it starts on the next grid point (`quant`),
-// runs for `length` (1/4 bar .. 8 bars) or while held, then hands back to the live signal exactly on the grid
-// with a 3 ms crossfade. Every mode is tempo-synced; the random ones are deterministic per `seed`.
+// DSP-88 TRANSITION (docs/STELLATE88.md section 12; the code keeps its old name, REMIX): the master's (or one track's)
+// performance remixer, replacing the old STUTTER. It keeps a rolling 20 s of its source. Pressed (quant END), it is
+// a transition: it arms for the end of the scene playing (`endAt16`, the engine's Engine::sceneEnd16), starts
+// `length` (1/4 bar .. 8 bars) before it and runs until it, fading out over the 3 ms before it so the next scene
+// starts clean; with less than the length left it starts at once. Held (or with a grid `quant`) it starts on the next
+// grid point and runs for its length or while held, handing back on the grid with a 3 ms crossfade. Every mode is
+// tempo-synced; the random ones are deterministic per `seed`.
 //   STUTTER      the last slice repeated: 1/4 -> 1/8 -> 1/16 -> 1/32 over the length (SHRINK), or a fixed size
 //   SLOWDOWN     a tape stop over the length (curve LIN: the speed falls in a line; EXP: the pitch falls away fast)
 //   SPEED UP     a tape start from stopped, arriving back in time with the live signal at the end
@@ -15,7 +18,7 @@
 //   FILTER DROP  a resonant low-pass swept down and back up over the length
 //   PICKUP       the bar's last 1/16 caught and echoed a 1/16 apart, each echo softer and darker, over the length;
 //                then play comes back on the grid (Paul's)
-//   AUTO REMIX   a chain of the above by seed, a bar (or a beat) each, ending on a fill
+//   AUTO         a chain of the above by seed, a bar (or a beat) each, ending on a fill
 //   CHOPPER      the whole mix cut into pieces on the grid (slice 1/4 .. 1/32; SHRINK: 1/16), each piece by seed played
 //                live, cut out, repeated, reversed or an octave up or down, some cut short; a new rhythm every bar;
 //                `amount` from a few cuts (0) to shredded (1)
@@ -33,10 +36,11 @@ namespace s88 {
 enum RemixMode { RM_STUTTER, RM_SLOWDOWN, RM_SPEEDUP, RM_HALF, RM_DOUBLE, RM_REVERSE, RM_SHUFFLE, RM_SCRATCH, RM_GATE, RM_BUILD,
                  RM_ECHOOUT, RM_FILTERDROP, RM_PICKUP, RM_AUTO, RM_CHOPPER, RM_SPLICER, RM_COUNT };
 extern const char* const REMIX_MODES[RM_COUNT];
-constexpr int numRemixLen = 6, numRemixQuant = 4, numRemixSlice = 5, numRemixCurve = 2, numRemixEdit = 6;
+constexpr int numRemixLen = 6, numRemixQuant = 5, numRemixSlice = 5, numRemixCurve = 2, numRemixEdit = 6;
 extern const char* const REMIX_LENGTHS[numRemixLen]; // 1/4 BAR, 1/2 BAR, 1 BAR, 2 BARS, 4 BARS, 8 BARS
 extern const double REMIX_LEN16[numRemixLen];       // the same in sixteenths
-extern const char* const REMIX_QUANTS[numRemixQuant]; // NOW, 1/16, BEAT, BAR
+extern const char* const REMIX_QUANTS[numRemixQuant]; // NOW, 1/16, BEAT, BAR, END (a transition: until the scene's end)
+constexpr int RQ_END = 4;
 extern const char* const REMIX_SLICES[numRemixSlice]; // SHRINK, 1/4, 1/8, 1/16, 1/32
 extern const char* const REMIX_CURVES[numRemixCurve]; // LIN, EXP
 extern const char* const REMIX_EDITS[numRemixEdit];   // SPLICER: RANDOM, SWAP 2+4, KICK PUSH, LAST BEAT, HALF REVERSE, ONE TWICE
@@ -45,24 +49,28 @@ extern const char* const REMIX_EDITS[numRemixEdit];   // SPLICER: RANDOM, SWAP 2
 struct SpliceEdit { int8_t src[16]; uint16_t rev; };
 extern const SpliceEdit SPLICE_EDITS[numRemixEdit]; // [0], RANDOM, unused
 int remixIndex(const char* const* names, int n, const std::string& s, int fallback);
+int remixModeIndex(const std::string& s, int fallback); // (an older song's AUTO REMIX is AUTO)
 
 struct RemixOpts {
     int mode = RM_STUTTER, length = 2, quant = 2, target = -1, slice = 0, curve = 1, hold = 0, edit = 0;
     float mix = 1, amount = 0.5f; // amount: CHOPPER's, 0..1
     uint32_t seed = 1;
+    double endAt16 = -1; // quant END: the scene's end on the transport (-1: none, stopped; then the next bar)
 };
 
 struct RemixStatus {
     int state = 0;        // 0 idle, 1 armed (waiting for the grid), 2 running, 3 handing back
-    int mode = -1;        // the mode sounding (AUTO REMIX: the one it picked now)
+    int mode = -1;        // the mode sounding (AUTO: the one it picked now)
     int target = -1;      // -1 the master, else the track
     float progress = 0;   // 0..1 through the length (held: through the bar)
+    bool transition = false; // it ends with the scene (quant END)
+    double startIn = 0, left = 0; // sixteenths until it starts (armed), until it ends (running, not held)
 };
 
 class Remix {
 public:
     void prepare(double sr);
-    void trigger(const RemixOpts& o); // starts at the next grid point (or now, quant NOW)
+    void trigger(const RemixOpts& o); // quant END: a transition to endAt16; else starts at the next grid point (or now, NOW)
     void release();                   // a held remix ends at the next grid point
     void stop();                      // ends now (with the crossfade)
     void setMix(float m) { opts.mix = clampf(m, 0, 1); }
@@ -86,6 +94,7 @@ private:
     int state = 0;
     double startAt = 0, endAt = 1e300, runLen16 = 16;
     bool pendingStart = false, pendingRelease = false, pendingStop = false, restart = false;
+    bool trans = false; // the one armed or running is a transition (it ends with the scene, fading out before it)
     RemixStatus st;
     Chunk ch;
     int chunkIdx = 0, lastAutoMode = -1;

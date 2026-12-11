@@ -234,9 +234,10 @@ function build(M) {
       eq: eqS }), // (section 35: the master EQ; missing: flat)
     video: nul(S.video), // the VSE-88 (section 43)
     groups: arr(S.group, 0, M.MAX_GROUPS || 2), // ---- the MXA-88 desk (section 35): the GROUP buses (missing: none)
-    // DSP-88 REMIX (src/stellate88/Remix.h): names are stored; an index (host automation) loads too
+    // DSP-88 TRANSITION (src/stellate88/Remix.h; its key from when it was the REMIX): names are stored; an index (host
+    // automation) loads too. quant END: the pads' (up to the scene's end)
     remix: obj({ mode: either(oneOf(M.REMIX_MODES, 'STUTTER'), int(0, M.REMIX_MODES.length - 1, 0)), length: either(oneOf(M.REMIX_LENGTHS, '1 BAR'), int(0, 5, 2)),
-      quant: oneOf(M.REMIX_QUANTS, 'BEAT'), mix: num(0, 100, 100), target: int(-1, 15, -1), seed: int(0, 1e9, 1), slice: oneOf(M.REMIX_SLICES, 'SHRINK'),
+      quant: oneOf(M.REMIX_QUANTS, 'END'), mix: num(0, 100, 100), target: int(-1, 15, -1), seed: int(0, 1e9, 1), slice: oneOf(M.REMIX_SLICES, 'SHRINK'),
       curve: oneOf(M.REMIX_CURVES, 'EXP'), hold: bit(0), amount: num(0, 100, 50), edit: oneOf(M.REMIX_EDITS, 'RANDOM') }),
   }, { req: ['tracks'] });
 
@@ -678,6 +679,8 @@ function build(M) {
   for (const p of ['KICK', 'SNARE', 'CLAP', 'HAT', 'OPEN', 'TOM', 'RIM', 'RIDE']) S.RENAMED.patch['909 ' + p] = 'CLUB ' + p;
   for (const p of ['KICK', 'SNARE', 'RIM', 'CLAP', 'HAT', 'OPEN HAT', 'TOM MID', 'CRASH', 'RIDE', 'COWBELL', 'TAMB']) S.RENAMED.sample['808 ' + p] = 'BOOM ' + p;
   // real-names: on
+  // and a name changed for what the thing now does: the TRANSITION's (it was the REMIX) AUTO REMIX, AUTO (2026-12-11)
+  S.RENAMED.mode = /** @type {Record<string, string>} */ ({ 'AUTO REMIX': 'AUTO' });
   S.renamed = (/** @type {any} */ s) => {
     const R = S.RENAMED, nm = (/** @type {any} */ p) => { if (isObj(p) && typeof p.name === 'string' && R.patch[p.name]) p.name = R.patch[p.name]; };
     const kit = (/** @type {any} */ k) => { if (Array.isArray(k)) k.forEach(nm); };
@@ -696,6 +699,7 @@ function build(M) {
       for (const k in o) if (o[k] && typeof o[k] === 'object') walk(o[k]);
     };
     walk(s.tracks); walk(s.fx); walk(s.groups); walk(s.mix);
+    if (isObj(s.remix) && typeof s.remix.mode === 'string' && Object.prototype.hasOwnProperty.call(R.mode, s.remix.mode)) s.remix.mode = R.mode[s.remix.mode];
     return s;
   };
   S.migrate = input => {

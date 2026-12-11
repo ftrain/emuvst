@@ -1075,7 +1075,7 @@ std::string Studio::statusJson(bool withTape) const {
     o += ",\"loopScene\":"; o += s.mode == 0 ? "true" : "false";
     o += ",\"stutter\":"; o += s.stutter ? "true" : "false";
     o += ",\"reduction\":"; num(s.reduction);
-    // ---- MXA-88 hook: the MIX page's bands and master meters; the REMIX
+    // ---- MXA-88 hook: the MIX page's bands and master meters; the TRANSITION (`remix`)
     {
         const MixStatus& m = s.mix;
         o += ",\"mix\":{\"bands\":[";
@@ -1121,6 +1121,9 @@ std::string Studio::statusJson(bool withTape) const {
         if (s.remix.mode >= 0 && s.remix.mode < RM_COUNT) { o += '"'; o += REMIX_MODES[s.remix.mode]; o += '"'; } else o += "null";
         o += ",\"target\":"; num(s.remix.target);
         o += ",\"progress\":"; num(std::round(s.remix.progress * 1000) / 1000);
+        o += ",\"transition\":"; o += s.remix.transition ? "true" : "false";
+        o += ",\"startIn\":"; num(std::round(s.remix.startIn * 100) / 100); // (sixteenths: armed, until it starts)
+        o += ",\"left\":"; num(std::round(s.remix.left * 100) / 100);       // (running, until it ends)
         o += '}';
     }
     o += ",\"speechNow\":{\"k\":";

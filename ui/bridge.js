@@ -79,13 +79,14 @@
 //   adoptFollow(song) -> song                        the song as version 3 with its pitched tracks following the chords wherever
 //                                                    their notes can be written against the home chord and still play the same
 //   ramp(param, value, smooth) -> bool               param: index or id ('t1_level', 't3_mute'); smooth: M.SMOOTH name or index (omitted: song.perform.smooth)
-//   stutter(on, len, mix)                            the old master stutter, now a held REMIX STUTTER: len an M.STUTTER_LENS index, mix 0..100
+//   stutter(on, len, mix)                            the old master stutter, now a held TRANSITION STUTTER: len an M.STUTTER_LENS index, mix 0..100
 //   remix(mode, {length, quant, mix, target, seed, slice, curve, hold, amount, edit}) -> true
-//                                                    DSP-88 REMIX: mode an M.REMIX_MODES name (or index); every option
+//                                                    DSP-88 TRANSITION: mode an M.REMIX_MODES name (or index); every option
 //                                                    an M.REMIX_* name (or index), mix 0..100, target -1 (master) or a
 //                                                    track, hold 1: runs until remixStop; amount 0..100 (CHOPPER's),
-//                                                    edit an M.REMIX_EDITS name (SPLICER's). Missing: song.remix's.
-//   remixStop(now)                                   a held remix ends at the next grid point (now: at once, crossfaded)
+//                                                    edit an M.REMIX_EDITS name (SPLICER's). quant END (missing: song.remix's,
+//                                                    then END): the length before the scene's end, up to it; held, at once.
+//   remixStop(now)                                   a held one ends at the next grid point (now: at once, crossfaded)
 //   bake(t, p) -> [notes]                            (the old name of render's notes: the screen asks render)
 //   mangles() -> M.MANGLES   params() -> M.PARAMS   dests() -> M.DESTS (everything modulatable)    the engine's tables (model.js has the same)
 //   voices() -> M.VOICES (every factory voice, every value: tests/s88voicedesign.cpp holds model.js to it)
@@ -141,10 +142,10 @@
 //       row's fractional frame; a cube: tablePos)}; null when nothing sounds),
 //     scenePending (-1 or the scene waiting for the bar), section (the song's section playing, -1 looping a scene), scene (the
 //     scene playing: the section's, or the one looping), loopScene (true: looping a scene, false: playing the song),
-//     stutter (the REMIX armed or running), reduction (limiter dB),
+//     stutter (the TRANSITION armed or running), reduction (limiter dB),
 //     speechNow: {k, word, f1, f2, t}, resample: 0 idle | 1 waiting for the bar | 2 recording,
 //     samplesVersion, songVersion, params: [249] (M.PARAMS order: per slot LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE
-//     SEND A B C for 16 slots, then MASTER, RETURN A-C, STUTTER, STUTTER LEN, REMIX MODE, REMIX LEN, REMIX MIX, then EQ LOW MID MIDF HIGH for 16 slots),
+//     SEND A B C for 16 slots, then MASTER, RETURN A-C, STUTTER, STUTTER LEN, TRANSITION MODE, LEN, MIX, then EQ LOW MID MIDF HIGH for 16 slots),
 //     tape: [256] (sometimes), tapeSecs,
 //     mix: { MXA-88, for the MIX page (src/stellate88/Mix.h MixStatus)
 //       bands: [n][5] dB (SUB <120, LOW 120-500, MID 500-2k, PRESENCE 2k-6k, AIR >6k; -100 silent), role: [n] M.ROLES name
@@ -154,7 +155,8 @@
 //       the MXA-88 desk (section 35): corr (the output's phase correlation, -1..+1), mid, side (dB), masterEq (the
 //       master EQ working), dyn: [n] (each strip's dynamics now, dB of reduction), groups: [{peak, dyn}] (the two
 //       GROUPs' meters), pads: [n][8] (each split pad strip's meter, 0 when it is not split) },
-//     remix: { state 'IDLE'|'ARMED'|'RUNNING'|'ENDING', mode (the one sounding; AUTO REMIX's pick) | null, target, progress 0..1 } }
+//     remix: (the TRANSITION) { state 'IDLE'|'ARMED'|'RUNNING'|'ENDING', mode (the one sounding; AUTO's pick) | null, target,
+//       progress 0..1, transition (it ends with the scene), startIn (armed: sixteenths until it starts), left (sixteenths until it ends) } }
 //
 // ============================================================================ M, for the screen
 // Everything model.js defines (tables, constructors, M.MANGLES, M.INSERT_TYPES, M.MAX_INSERTS, M.PARAMS ...), plus:

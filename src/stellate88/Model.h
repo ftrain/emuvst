@@ -650,8 +650,9 @@ enum { DSP_REV_B = 0, DSP_REV_C = 1 };
 struct MachineSettings { int dac = DAC_CLEAN; // (CLEAN unless a song asks: Paul, 2026-12-09, "Default to clean chips")
     int dsp = DSP_REV_B; };
 
-// ---- DSP-88 REMIX: song.remix, what the REMIX button does (Remix.h; names in the JSON, indexes here)
-struct RemixSettings { int mode = 0, length = 2, quant = 2, target = -1, slice = 0, curve = 1, edit = 0; float mix = 100, amount = 50; uint32_t seed = 1; };
+// ---- DSP-88 TRANSITION: song.remix (its key from when it was the REMIX), what the TRANSITION pads do (Remix.h; names
+// in the JSON, indexes here; quant END: up to the scene's end)
+struct RemixSettings { int mode = 0, length = 2, quant = 4, target = -1, slice = 0, curve = 1, edit = 0; float mix = 100, amount = 50; uint32_t seed = 1; };
 
 // ---- the MXA-88 desk (section 35): two GROUP buses (for the voices, the guitars: a drum track is its own kit's bus). A track whose out is n sums into group n (after its
 // fader and pan) instead of the master; the group has a strip's inserts, EQ, level, pan, sends (pre or post), mute
@@ -761,7 +762,8 @@ bool mangleFromJson(const Json& j, int key, const std::string& scale, MangleDef&
 
 
 // Host parameters that map into the song: per track (8 x 11), then MASTER, RETURN A-C, STUTTER, STUTTER LEN, then
-// (appended, so the numbering above holds) REMIX MODE, REMIX LEN, REMIX MIX: 97. STUTTER holds the REMIX.
+// (appended, so the numbering above holds) TRANSITION MODE, LEN, MIX (ids remixMode, remixLen, remixMix): 97. STUTTER
+// holds the TRANSITION, at once.
 enum TrackParam { TP_LEVEL, TP_PAN, TP_CUTOFF, TP_RES, TP_DRIVE, TP_ENV, TP_DECAY, TP_AGE, TP_SENDA, TP_SENDB, TP_SENDC, TP_COUNT };
 constexpr int P_MASTER = numTracks * TP_COUNT, P_RETURN = P_MASTER + 1, P_STUTTER = P_RETURN + numFx, P_STUTTER_LEN = P_STUTTER + 1;
 constexpr int P_REMIX_MODE = P_STUTTER_LEN + 1, P_REMIX_LEN = P_REMIX_MODE + 1, P_REMIX_MIX = P_REMIX_LEN + 1;

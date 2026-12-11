@@ -7,11 +7,11 @@
 namespace s88 {
 
 const char* const REMIX_MODES[RM_COUNT] = { "STUTTER", "SLOWDOWN", "SPEED UP", "HALF TIME", "DOUBLE TIME", "REVERSE", "SHUFFLE",
-                                            "SCRATCH", "GATE", "BUILD", "ECHO OUT", "FILTER DROP", "PICKUP", "AUTO REMIX",
+                                            "SCRATCH", "GATE", "BUILD", "ECHO OUT", "FILTER DROP", "PICKUP", "AUTO",
                                             "CHOPPER", "SPLICER" };
 const char* const REMIX_LENGTHS[numRemixLen] = { "1/4 BAR", "1/2 BAR", "1 BAR", "2 BARS", "4 BARS", "8 BARS" };
 const double REMIX_LEN16[numRemixLen] = { 4, 8, 16, 32, 64, 128 };
-const char* const REMIX_QUANTS[numRemixQuant] = { "NOW", "1/16", "BEAT", "BAR" };
+const char* const REMIX_QUANTS[numRemixQuant] = { "NOW", "1/16", "BEAT", "BAR", "END" };
 const char* const REMIX_SLICES[numRemixSlice] = { "SHRINK", "1/4", "1/8", "1/16", "1/32" };
 const char* const REMIX_CURVES[numRemixCurve] = { "LIN", "EXP" };
 const char* const REMIX_EDITS[numRemixEdit] = { "RANDOM", "SWAP 2+4", "KICK PUSH", "LAST BEAT", "HALF REVERSE", "ONE TWICE" };
@@ -29,9 +29,10 @@ int remixIndex(const char* const* names, int n, const std::string& s, int fallba
     for (int i = 0; i < n; ++i) if (s == names[i]) return i;
     return fallback;
 }
+int remixModeIndex(const std::string& s, int fallback) { return s == "AUTO REMIX" ? RM_AUTO : remixIndex(REMIX_MODES, RM_COUNT, s, fallback); }
 
 namespace {
-constexpr double QUANT16[numRemixQuant] = { 0, 1, 4, 16 };
+constexpr double QUANT16[numRemixQuant] = { 0, 1, 4, 16, 16 }; // (END with no scene to end: the next bar)
 constexpr double SLICE16[numRemixSlice] = { 0, 4, 2, 1, 0.5 };
 const double E5 = s88m::exp(-5.0);
 inline double slowCurve(double x, int curve) { return curve == 0 ? 1 - x : (s88m::exp(-5 * x) - E5) / (1 - E5); } // the speed, 1 -> 0
@@ -56,6 +57,9 @@ void Remix::trigger(const RemixOpts& o) {
     pendingOpts.mode = std::clamp(o.mode, 0, RM_COUNT - 1);
     pendingOpts.length = std::clamp(o.length, 0, numRemixLen - 1);
     pendingOpts.quant = std::clamp(o.quant, 0, numRemixQuant - 1);
+    // a transition wants a scene to end: held (the STUTTER parameter, a HOLD pad) it starts on the beat, as it always
+    // did; with the transport stopped, on the next bar for its length
+    if (pendingOpts.quant == RQ_END && (o.hold || o.endAt16 < 0)) { pendingOpts.quant = o.hold ? 2 : 3; pendingOpts.endAt16 = -1; }
     pendingOpts.slice = std::clamp(o.slice, 0, numRemixSlice - 1);
     pendingOpts.curve = std::clamp(o.curve, 0, numRemixCurve - 1);
     pendingOpts.mix = clampf(o.mix, 0, 1);
@@ -319,14 +323,32 @@ void Remix::process(float* L, float* R, int n, const Clock& clk) {
         // commands, resolved on the grid
         if (pendingStart) {
             pendingStart = false;
-            opts = pendingOpts;
-            const double q = QUANT16[opts.quant];
-            startAt = q > 0 ? std::ceil(pos / q - 1e-9) * q : pos;
-            runLen16 = REMIX_LEN16[opts.length] + (opts.mode == RM_SPLICER ? 16 : 0); // SPLICER: the bar it records, then the length
-            endAt = opts.hold ? 1e300 : startAt + runLen16;
-            if (state == 0) state = 1;
-            else restart = true; // a new remix over a running one: the old one plays on until the new one starts
-            lastAutoMode = -1;
+            const double lead = pendingOpts.mode == RM_SPLICER ? 16 : 0; // SPLICER: the bar it records, then the length
+            if (pendingOpts.quant == RQ_END) {
+                // a transition: the length before the scene's end, up to it (less left: from now). Pressed while one
+                // runs, nothing (it is already the way into the next scene); while one is armed, armed afresh.
+                const double end = pendingOpts.endAt16;
+                if (state != 2 && state != 3 && end - pos > 1e-9) {
+                    opts = pendingOpts;
+                    trans = true;
+                    restart = false;
+                    startAt = std::max(pos, end - REMIX_LEN16[opts.length] - lead);
+                    endAt = end;
+                    runLen16 = endAt - startAt;
+                    state = 1;
+                    lastAutoMode = -1;
+                }
+            } else {
+                opts = pendingOpts;
+                trans = false;
+                const double q = QUANT16[opts.quant];
+                startAt = q > 0 ? std::ceil(pos / q - 1e-9) * q : pos;
+                runLen16 = REMIX_LEN16[opts.length] + lead;
+                endAt = opts.hold ? 1e300 : startAt + runLen16;
+                if (state == 0) state = 1;
+                else restart = true; // a new remix over a running one: the old one plays on until the new one starts
+                lastAutoMode = -1;
+            }
         }
         if (pendingRelease) {
             pendingRelease = false;
@@ -340,7 +362,8 @@ void Remix::process(float* L, float* R, int n, const Clock& clk) {
         buf[1][size_t(wi)] = R[i];
         ++wTotal;
         if ((state == 1 || restart) && pos >= startAt - 1e-9) { state = 2; restart = false; chunkIdx = 0; startChunk(startAt, 0, s16); }
-        if (state == 2 && pos >= endAt - 1e-9) state = 3;
+        // (a transition fades out over the 3 ms before the scene's end, so the next scene's first sample is its own)
+        if (state == 2 && pos >= endAt - (trans ? inc / fadeStep : 0) - 1e-9) state = 3;
         if (state == 2 && pos - ch.start16 >= ch.len16 - 1e-9) startChunk(ch.start16 + ch.len16, ++chunkIdx, s16);
         const bool on = state == 2 || state == 3;
         const double e16 = on ? pos - ch.start16 : 0;
@@ -442,6 +465,10 @@ void Remix::process(float* L, float* R, int n, const Clock& clk) {
     st.state = pendingStart ? std::max(st.state, 1) : state;
     st.target = opts.target;
     if (state == 0) st.mode = -1;
+    const double now = clk.pos16 + n * std::max(1e-9, clk.inc16);
+    st.transition = trans && state != 0;
+    st.startIn = state == 1 ? std::max(0.0, startAt - now) : 0;
+    st.left = state != 0 && !opts.hold ? std::max(0.0, endAt - now) : 0;
 }
 
 } // namespace s88

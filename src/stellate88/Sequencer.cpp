@@ -62,6 +62,42 @@ int Engine::sceneFor(long bar, long& sceneBar) const {
     return loopSceneIdx >= 0 && loopSceneIdx < int(S.scenes.size()) ? loopSceneIdx : S.scenes.empty() ? -1 : 0;
 }
 
+// The scene playing ends: in SONG, where the next section begins (the section as arranged, its repeats included); in
+// PATTERN, where the longest pattern playing comes round again (its cycle from where it started). A pattern, a scene
+// or a locate already waiting for its bar ends it there, sooner. Stopped, there is none (-1).
+double Engine::sceneEnd16() const {
+    if (cur == nullptr || !playing) return -1;
+    const Song& S = cur->song;
+    const double p = pos16;
+    double end = -1;
+    const double loopLen = double(S.loop[1] - S.loop[0]) * 16;
+    if (mode == 1 && !S.sections.empty() && loopLen > 0 && S.sectionStart.size() == S.sections.size() + 1) {
+        double q = std::fmod(p, loopLen);
+        if (q < 0) q += loopLen;
+        long into = 0;
+        const int sec = S.sectionAt(S.loop[0] + long(std::floor(q / 16 + 1e-9)), into);
+        if (sec >= 0) end = p - q + double(S.sectionStart[size_t(sec) + 1] - S.loop[0]) * 16;
+    } else {
+        double cyc = 0, origin = 0;
+        for (int t = 0; t < S.nTracks; ++t) {
+            const TrackRt& rt = trk[size_t(t)];
+            const Track& tr = S.tracks[size_t(t)];
+            if (rt.silent || tr.patterns.empty()) continue;
+            const int pat = std::clamp(rt.cur, 0, int(tr.patterns.size()) - 1);
+            const double c = double(std::max(1, tr.patterns[size_t(pat)].len)) * DIV_STEPS[tr.div];
+            if (c > cyc + 1e-9) { cyc = c; origin = rt.origin; }
+        }
+        if (cyc <= 0) { cyc = 16; origin = double(sceneOrigin) * 16; } // (nothing playing: the bar)
+        end = origin + (std::floor((p - origin) / cyc + 1e-9) + 1) * cyc;
+    }
+    auto sooner = [&](double at) { if (at > p + 1e-9 && (end < 0 || at < end)) end = at; };
+    if (songAt >= 0) sooner(songAt);
+    if (sceneModeAt >= 0) sooner(sceneModeAt);
+    if (scenePending >= 0) sooner(sceneAt);
+    for (int t = 0; t < S.nTracks; ++t) if (trk[size_t(t)].queued != -1) sooner(trk[size_t(t)].queuedAt);
+    return end;
+}
+
 void Engine::launchScene(int i) {
     if (cur == nullptr || i < 0 || i >= int(cur->song.scenes.size())) return;
     const Scene& sc = cur->song.scenes[size_t(i)];

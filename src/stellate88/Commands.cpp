@@ -487,7 +487,8 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         command(c);
         return true;
     }
-    // ---- DSP-88 REMIX: remix(mode, {length, quant, mix, target, seed, slice, curve, hold, amount, edit}) and remixStop(now)
+    // ---- DSP-88 TRANSITION (REMIX in the code): remix(mode, {length, quant, mix, target, seed, slice, curve, hold, amount,
+    // edit}) and remixStop(now). quant END (the default): it runs the length up to the scene's end
     if (cmd == "remix") {
         const Json& r = doc["remix"];
         const Json& o = a[1];
@@ -496,9 +497,11 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
             return v.isNumber() ? std::clamp(v.integer(def), 0, n - 1) : remixIndex(names, n, v.str(""), def);
         };
         C c { C::Remix };
-        c.a = a[0].isNumber() ? std::clamp(I(0, 0), 0, RM_COUNT - 1) : a[0].isString() ? remixIndex(REMIX_MODES, RM_COUNT, a[0].str(), 0) : pick("mode", REMIX_MODES, RM_COUNT, 0);
+        const Json& mj = o.has("mode") ? o["mode"] : r["mode"];
+        c.a = a[0].isNumber() ? std::clamp(I(0, 0), 0, RM_COUNT - 1) : a[0].isString() ? remixModeIndex(a[0].str(), 0)
+            : mj.isNumber() ? std::clamp(mj.integer(0), 0, RM_COUNT - 1) : remixModeIndex(mj.str(""), 0);
         c.b = pick("length", REMIX_LENGTHS, numRemixLen, 2);
-        c.c = pick("quant", REMIX_QUANTS, numRemixQuant, 2);
+        c.c = pick("quant", REMIX_QUANTS, numRemixQuant, RQ_END); // (missing: a TRANSITION, up to the scene's end)
         const double mx = o.has("mix") ? o["mix"].num(100) : r["mix"].num(100);
         c.x = float(std::clamp(mx > 1 || !o.has("mix") ? mx / 100 : mx, 0.0, 1.0));
         const int target = std::clamp((o.has("target") ? o["target"] : r["target"]).integer(-1), -1, numTracks - 1);

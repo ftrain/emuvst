@@ -535,17 +535,19 @@ M.mangle = (type, o, drums) => { const t = M.MANGLES.find(m => m.name === type);
 // Perform: smoothing for ramps, and the stutter's lengths
 M.SMOOTH = ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS', '1/2', '8 BARS']; // (the engine's order; 1/2 and 8 BARS last)
 M.STUTTER_LENS = ['1/4', '1/8', '1/16', '1/32', 'SHRINK'];
-// DSP-88 REMIX (src/stellate88/Remix.h): the old STUTTER grown up. song.remix is what the REMIX button (and the STUTTER
-// parameter, held) does; the bridge's remix(mode, opts) can override any of it. The JSON stores names (an index loads too).
+// DSP-88 TRANSITION (src/stellate88/Remix.h; REMIX in the code, the song's key song.remix): the old STUTTER grown up. A
+// pad pressed arms it for the end of the scene playing: it runs its length up to there (quant END), then the next scene
+// plays clean. song.remix is what it (and the STUTTER parameter, held, at once) does; the bridge's remix(mode, opts) can
+// override any of it. The JSON stores names (an index loads too; an older song's AUTO REMIX loads as AUTO).
 M.REMIX_MODES = ['STUTTER', 'SLOWDOWN', 'SPEED UP', 'HALF TIME', 'DOUBLE TIME', 'REVERSE', 'SHUFFLE', 'SCRATCH', 'GATE', 'BUILD',
-  'ECHO OUT', 'FILTER DROP', 'PICKUP', 'AUTO REMIX', 'CHOPPER', 'SPLICER'];
+  'ECHO OUT', 'FILTER DROP', 'PICKUP', 'AUTO', 'CHOPPER', 'SPLICER'];
 M.REMIX_LENGTHS = ['1/4 BAR', '1/2 BAR', '1 BAR', '2 BARS', '4 BARS', '8 BARS'];
-M.REMIX_QUANTS = ['NOW', '1/16', 'BEAT', 'BAR'];          // when it starts (and, held, when it ends)
+M.REMIX_QUANTS = ['NOW', '1/16', 'BEAT', 'BAR', 'END'];   // when it starts (and, held, when it ends); END: up to the scene's end
 M.REMIX_SLICES = ['SHRINK', '1/4', '1/8', '1/16', '1/32']; // STUTTER's slice (SHRINK: 1/4 -> 1/32 over the length); SHUFFLE: 1/8 or 1/16
 M.REMIX_CURVES = ['LIN', 'EXP'];                           // SLOWDOWN and SPEED UP
 M.REMIX_EDITS = ['RANDOM', 'SWAP 2+4', 'KICK PUSH', 'LAST BEAT', 'HALF REVERSE', 'ONE TWICE']; // SPLICER's (RANDOM: by seed, each bar)
 // CHOPPER's slice is its piece (SHRINK: 1/16) and song.remix.amount (0..100) how chopped; SPLICER cuts in eighths (1/8) or sixteenths
-M.REMIX_DEFAULTS = () => ({ mode: 'STUTTER', length: '1 BAR', quant: 'BEAT', mix: 100, target: -1, seed: 1, slice: 'SHRINK', curve: 'EXP' });
+M.REMIX_DEFAULTS = () => ({ mode: 'STUTTER', length: '1 BAR', quant: 'END', mix: 100, target: -1, seed: 1, slice: 'SHRINK', curve: 'EXP' });
 // MXA-88, the track trim and the master section (src/stellate88/Mix.h, Master.h): song.mix, all on at gentle settings
 M.ROLES = ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER']; // track.role (AUTO: from the mode, name and notes)
 M.MIX_DEFAULTS = () => ({ gain: 0, monoBass: 1, monoHz: 120, comp: 1, glue: 30, tape: 20, limiter: 1, ceiling: -1, bits: 16, dither: 1 });
@@ -563,10 +565,11 @@ for (let t = 0; t < M.MAX_TRACKS; ++t) M.TRACK_PARAMS.forEach(q => M.PARAMS.push
 M.PARAMS.push({ id: 'master', name: 'MASTER', min: 0, max: 100, def: 85, at: ['master'] });
 for (let k = 0; k < 3; ++k) M.PARAMS.push({ id: 'return' + 'ABC'[k], name: 'RETURN ' + 'ABC'[k], min: 0, max: 100, def: 0, at: ['fx', k, 'ret'] });
 M.PARAMS.push({ id: 'stutter', name: 'STUTTER', min: 0, max: 1, def: 0, at: ['perform', 'stutter'] }, { id: 'stutterLen', name: 'STUTTER LEN', min: 0, max: 4, def: 2, at: ['perform', 'stutterLen'] });
-// appended (the numbering above holds): the REMIX's mode and length (indexes into the lists; song.remix keeps the names), its mix
-M.PARAMS.push({ id: 'remixMode', name: 'REMIX MODE', min: 0, max: M.REMIX_MODES.length - 1, def: 0, at: ['remix', 'mode'], list: M.REMIX_MODES },
-  { id: 'remixLen', name: 'REMIX LEN', min: 0, max: 5, def: 2, at: ['remix', 'length'], list: M.REMIX_LENGTHS },
-  { id: 'remixMix', name: 'REMIX MIX', min: 0, max: 100, def: 100, at: ['remix', 'mix'] });
+// appended (the numbering above holds): the TRANSITION's mode and length (indexes into the lists; song.remix keeps the names), its mix
+// (the ids from when it was the REMIX: a host's automation finds them)
+M.PARAMS.push({ id: 'remixMode', name: 'TRANSITION MODE', min: 0, max: M.REMIX_MODES.length - 1, def: 0, at: ['remix', 'mode'], list: M.REMIX_MODES },
+  { id: 'remixLen', name: 'TRANSITION LEN', min: 0, max: 5, def: 2, at: ['remix', 'length'], list: M.REMIX_LENGTHS },
+  { id: 'remixMix', name: 'TRANSITION MIX', min: 0, max: 100, def: 100, at: ['remix', 'mix'] });
 // appended: each track's strip EQ (docs/STELLATE88.md 14.1), 0..127: EQ LOW, EQ MID, EQ MID FREQ, EQ HIGH (64 is 0 dB / 1 kHz)
 M.EQ_DEFAULTS = () => ({ on: 1, low: 64, lowF: 64, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 }); // 100 Hz, 1 kHz, Q 1, 8 kHz exactly
 M.EQ_PARAMS = [{ id: 'eqLow', name: 'EQ LOW', key: 'low', def: 64 }, { id: 'eqMid', name: 'EQ MID', key: 'mid', def: 64 },

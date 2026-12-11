@@ -136,7 +136,7 @@ export const icons = {
     32: P => { P.rect(3, 3, 4, 23, 'n').rect(22, 3, 4, 23, 'n').rect(3, 24, 23, 4, 'n').rect(8, 5, 13, 7, 'w').rect(8, 13, 13, 7, 'w').rect(26, 9, 2, 2, 'm').rect(27, 3, 2, 6, 'm').outline();
       return P.rect(9, 8, 11, 1, 'S').rect(9, 16, 11, 1, 'S'); } },
   'ex:chords': { is: 'CHORDS: three note heads on one stem, on the staff (the CHORDS page\'s own icon)', 16: 'chord@16', 32: 'chord@32' },
-  'ex:remix': { is: 'REMIX: a record on a turntable, the arm across it',
+  'ex:remix': { is: 'TRANSITION: a record on a turntable, the arm across it',
     16: P => P.rect(2, 2, 12, 12, 'n').outline().disc(8, 8, 4, 'K').ring(8, 8, 3, 1, 'G').rect(7, 7, 2, 2, 'r').rect(12, 2, 2, 2, 'm').line(12, 4, 12, 5, '#').line(11, 6, 10, 7, '#'),
     32: P => { P.rect(3, 4, 26, 24, 'n').outline().disc(13, 16, 9, 'K').ring(13, 16, 7, 1, 'G').ring(13, 16, 5, 1, 'G').disc(13, 16, 3, 'r').rect(12, 15, 2, 2, 'K');
       return P.disc(24, 9, 2, 'm').outline().rect(24, 11, 1, 9, '#').line(24, 20, 20, 24, '#').rect(5, 24, 3, 2, 'G'); } },
