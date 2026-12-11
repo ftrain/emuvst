@@ -50,6 +50,7 @@
       "cmds": [
         "design.param",
         "design.knob",
+        "design.setting",
         "design.edit"
       ]
     }
