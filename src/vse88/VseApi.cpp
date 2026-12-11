@@ -55,6 +55,15 @@ VSE_API int vse_prog(int ch, int slot, int count) {
   return p ? 1 : 0;
 }
 
+// (the tests: the program in vse_ibuf run at one pixel, as a channel with seed 1, no note, speed 64 and its settings 0
+// runs it; -999999 if it is refused) so the core's interpreter (ui/os/core/micro-pix.js) is held to the chip's
+VSE_API int vse_pix_eval(int count, int x, int y, int t) {
+  auto p = vse88::pixFrom(ibuf, count < int(sizeof ibuf / 4) ? count : int(sizeof ibuf / 4));
+  if (!p) return -999999;
+  vse88::PixCtx c; c.t = t;
+  return vse88::pixRun(*p, c, x, y);
+}
+
 VSE_API void vse_init(int fps) { chip = std::make_unique<vse88::Chip>(fps); }
 // the picture's size (43.16): 0 320 x 200, 1 WIDE 384 x 216; a new chip after (as vse_init), the clips kept by the screen
 VSE_API void vse_size(int wide) { vse88::setWide(wide != 0); }

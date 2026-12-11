@@ -51,6 +51,21 @@ DESIGN.
    Versioned and frozen at a release, as the microcode is. Later (not v1): handlers (`on beat`, `on note`, `on bar
    17`) run at frame rate, and scripts kept with a song and shared.
 
+6. **THE RACKS: modular synths, EAST, WEST and the big 70s system** (Paul, 2026-12-11: "Could we build modular synths
+   of the west coast, east coast, and emu styles?" "It'd be nice if they were visual with wires"). Built on the USER
+   oscillator (a design run once a voice, its inputs the voice's pitch, gate and velocity). New block instructions
+   where a chunk of 64 cannot do it from the ones there (each a loop over the samples inside, priced): band-limited
+   saw, pulse and triangle (PolyBLEP) with hard sync and through-zero FM from an audio-rate input; the ladder filter
+   (four one-poles, tanh in the feedback, per sample); the wavefolder (Fold.cpp's, oversampled); the low-pass gate
+   (a vactrol's fast attack and slow, level-dependent fall on a filter and a VCA together); function generators that
+   cycle or fire; sample and hold, slew, a quantiser to a scale, logic; drift (a slow random detune a voice). EAST: VCOs,
+   the ladder, ADSRs, a step sequencer. WEST: the complex oscillator, the folder, the low-pass gate, function
+   generators, the random source. The 70s system: the big rack's sample and hold, quantiser, sequencers and noise.
+   Seen as a rack: each module a faceplate with its jacks and knobs, the cables drooping between jacks in colours,
+   the jacks' lights showing the signal; the same graph as DESIGN's board, two views of one patch. Before them, from
+   what Pd has and DESIGN lacks: notes and gates into a design, tables (wavetables, samples), per-sample logic and an
+   EXPR node, buses between designs.
+
 ### 1b. THE STUDIOS: the research cards [Paul, 2026-12-11]
 
 Paul (2026-12-11): the STELLATE 88, in its fiction, taken up in 1990 by music research studios to simulate the
@@ -68,6 +83,12 @@ are the inspiration and the manual's history, never named as having adopted the 
    chamber and the plate.
 3. **THE GRANULAR OSCILLATOR**: grains from a recording or a cube (size, density, position, spray, pitch), the first
    USER oscillator or a native one (granular synthesis ran in real time by 1986).
+
+4. **THE GM CARD** (Paul, 2026-12-11: "include all the fluid synth instruments"): the FluidR3 General MIDI set (MIT
+   licence, its notice kept with the card) as a ROM card of cubes, the 128 programs and the drum kit, each made a
+   wave cube across key and velocity by the SoundFont import and RESAMPLE TO CUBE (not single cycles: the attacks are
+   kept). In the fiction a 1991 card, the year General MIDI came. About 140 MB whole: resampled to the machine's rates,
+   compressed, and fetched an instrument at a time when a song uses it. Each sample's source checked first.
 
 ### 2. VSE-88: the picture programs [ROADMAP-DONE "three picture programs"; spec 43.18, 43.19]
 

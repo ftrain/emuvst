@@ -211,5 +211,69 @@ check(h === 0xf5944af9, 'the cycling and the DVE through the API, bit for bit: '
   const cart = type(8, 40, 'HELLO'); check(box(cart.mask)[2] > 8 && Buffer.compare(Buffer.from(cart.mask), Buffer.from(a.mask)) !== 0, 'TEXT: a cartridge face, its own letters');
 }
 
+// ---- the pixel microcode (43.20): the core's table, interpreter and compiler (ui/os/core/micro-pix.js) held to the chip's
+{
+  globalThis.window = globalThis.window || {};
+  new Function(readFileSync(join(root, 'ui', 'os', 'core', 'micro-pix.js'), 'utf8'))();
+  const X = globalThis.window.S88Pix;
+  const ops = /enum PixOp : uint8_t \{([^}]*)\}/.exec(readFileSync(join(root, 'src', 'vse88', 'Pix.h'), 'utf8'))[1].split(',').map(t => t.trim().replace(/^PX_/, '')).filter(t => t && t !== 'PIX_OPS');
+  check(JSON.stringify(ops) === JSON.stringify(X.OPS.map(o => o[0])), 'the instructions are the chip\'s, in its order: ' + ops.join(' '));
+  const ib = () => m._vse_ibuf() >> 2;
+  const put = p => { const w = X.encode(p); m.HEAP32.set(w, ib()); return w.length; };
+  // random programs: every pixel the core gets, the chip gets (arithmetic, shifts, wrapping, the shapes)
+  let seed = 7; const rnd = n => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
+  let same = 0, all = 0;
+  const pure = X.OPS.map((o, i) => i).filter(i => !['READ', 'WIPE', 'IN'].includes(X.OPS[i][0]));
+  for (let k = 0; k < 300; ++k) {
+    const px = [[1, 1, 0, 0, 0], [1, 2, 0, 0, 1], [1, 3, 0, 0, 2], [0, 4, 0, 0, rnd(2) ? rnd(70000) - 35000 : (rnd(65536) << 16) | rnd(65536)]];
+    for (let j = 0; j < 12; ++j) { const op = pure[rnd(pure.length)], o = X.OPS[op][1]; px.push([op, rnd(8), rnd(8), rnd(8), o === 's' ? rnd(32) : o === 'r' ? rnd(8) : o === 'n' ? rnd(1 << 30) - (1 << 29) : 0]); }
+    const p = { kind: 'GEN', pal: 0, px };
+    if (!X.verify(p).ok) continue;
+    const n = put(p);
+    for (const [x, y, t] of [[0, 0, 0], [319, 199, 5], [17, 91, 1000], [160, 100, 77]]) { ++all; if (m._vse_pix_eval(n, x, y, t) === X.run(p, { t }, x, y)) ++same; }
+  }
+  check(all > 1000 && same === all, 'random programs: every pixel the same in the core and the chip (' + same + ' of ' + all + ')');
+  check(m._vse_pix_eval(put({ kind: 'GEN', px: [[X.OPS.findIndex(o => o[0] === 'READ'), 0, 0, 0, 0]] }), 0, 0, 0) === -999999 && !X.verify({ kind: 'GEN', px: [[23, 0, 0, 0, 0]] }).ok, 'both refuse a source that reads the picture');
+  // a channel given a program: its slot by kind; the wrong kind refused
+  const own = (name, kind) => { const r = X.compile((kind === 'GEN' ? X.GEN_OWN : X.FX_OWN)[name].graph, name); return r; };
+  for (const nm of Object.keys(X.FX_OWN)) { const r = own(nm, 'FX'); check(r.ok && r.prog.kind === 'FX', nm + ' compiles to an effect: ' + (r.error || r.cost + ' cycles a pixel, ' + r.prog.px.length + ' steps')); }
+  for (const nm of Object.keys(X.GEN_OWN)) { const r = own(nm, 'GEN'); check(r.ok && r.prog.kind === 'GEN', nm + ' compiles to a source: ' + (r.error || r.cost + ' cycles a pixel')); }
+  // the machine's own, through the chip, to the same picture as its C++: the clip's MIRROR, FLIP, KALEIDOSCOPE
+  const frame = new Uint8Array(64000); for (let i = 0; i < 64000; ++i) frame[i] = (Math.imul(i, 2654435761) >>> 24) & 63;
+  const runClip = (look, prog) => {
+    m._vse_init(30); m._vse_clip_alloc(0, 1);
+    const pal = m._vse_clip_pal(0) >> 1; for (let k = 0; k < 256; ++k) m.HEAPU16[pal + k] = (k * 73) & 0xFFF;
+    m.HEAPU8.set(frame, m._vse_clip_frame(0, 0));
+    set(0, P.GEN, GEN.CLIP); set(0, P.FADER, 255); set(0, P.K0, look);
+    if (prog) check(m._vse_prog(0, 1, put(prog)) === 1, 'the effect taken');
+    m._vse_tick(); return m._vse_checksum();
+  };
+  [['MIRROR', 1], ['FLIP', 2], ['KALEIDOSCOPE', 3]].forEach(([nm, look]) => check(runClip(look, null) === runClip(0, own(nm, 'FX').prog), nm + ' in microcode is the clip\'s MIRROR ' + look + ', pixel for pixel'));
+  // CYCLE's rings, through the chip: the same pictures as CYCLE with its RINGS set, frame after frame
+  const runGen = (user) => {
+    m._vse_init(30);
+    set(0, P.FADER, 255); set(0, P.SEED, 5); set(0, P.K0, 4); set(0, P.SPEED, 80);
+    if (user) { set(0, P.GEN, 14); check(m._vse_prog(0, 0, put(own('CYCLE', 'GEN').prog)) === 1, 'the source taken'); } else set(0, P.GEN, GEN.CYCLE);
+    let hh = 0; for (let t = 0; t < 12; ++t) { m._vse_tick(); hh = (Math.imul(hh, 31) + m._vse_checksum()) >>> 0; }
+    return hh;
+  };
+  check(runGen(false) === runGen(true), 'CYCLE in microcode is CYCLE\'s rings, twelve frames');
+  check(m._vse_prog(0, 0, put(own('MIRROR', 'FX').prog)) === 0 && m._vse_prog(0, 2, put({ kind: 'WIPE', px: [[1, 0, 0, 0, 2]] })) === 0, 'a slot takes its own kind alone, and a wipe reads no time');
+  // a USER wipe of the ROM's, as the ROM's
+  const runWipe = (w, prog) => { m._vse_init(30); set(0, P.GEN, GEN.PLASMA); set(0, P.FADER, 255); set(0, P.WIPE_POS, 128); if (prog) m._vse_prog(0, 2, put(prog)); set(0, P.WIPE, w); m._vse_tick(); return m._vse_checksum(); };
+  const r9 = X.compile({ nodes: [{ id: 'w', type: 'WIPE', x: 0, y: 0, p: { wipe: 9 } }, { id: 'o', type: 'OUT', x: 0, y: 0 }], wires: [{ from: 'w', out: 'v', to: 'o', in: 'v' }] }, 'IRIS', 'WIPE');
+  check(r9.ok && runWipe(-2, r9.prog) === runWipe(9, null), 'a USER wipe of the ROM\'s IRIS OUT is the ROM\'s');
+  // the compiler's refusals, in words
+  const bad = (g, kind) => X.compile(g, 'X', kind).error;
+  check(/NO OUT/.test(bad({ nodes: [], wires: [] })), 'no OUT');
+  check(/LOOP/.test(bad({ nodes: [{ id: 'a', type: 'ADD' }, { id: 'o', type: 'OUT' }], wires: [{ from: 'a', out: 'v', to: 'a', in: 'a' }, { from: 'a', out: 'v', to: 'o', in: 'v' }] })), 'a loop');
+  check(/READS NO TIME/.test(bad({ nodes: [{ id: 't', type: 'TIME' }, { id: 'o', type: 'OUT' }], wires: [{ from: 't', out: 'v', to: 'o', in: 'v' }] }, 'WIPE')), 'a wipe that reads the time');
+  const long = { nodes: [{ id: 'o', type: 'OUT' }, { id: 'x', type: 'X' }], wires: [] };
+  let prev = 'x'; for (let k = 0; k < 70; ++k) { long.nodes.push({ id: 'n' + k, type: 'ABS' }); long.wires.push({ from: prev, out: 'v', to: 'n' + k, in: 'a' }); prev = 'n' + k; }
+  long.wires.push({ from: prev, out: 'v', to: 'o', in: 'v' });
+  check(/64/.test(bad(long)), 'more than 64 steps');
+  check(X.listing(own('CYCLE', 'GEN').prog).some(l => /DIST R\d+, R\d+/.test(l)), 'the listing reads');
+}
+
 if (failures) { console.log(failures + ' failure(s)'); process.exit(1); }
 console.log('vse88 wasm: ok');
