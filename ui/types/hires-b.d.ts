@@ -63,6 +63,7 @@ interface VseChip {
   title(l1: string, l2: string, sung: number, frac: number, dots: number): void;
   crawl(s: string | null, speed: number, bg: number, fg: number): void;
   cart(on: number | boolean): void;
+  disk(on: number | boolean): void;
   /** a clip memory slot ({pal: 256 12-bit colours, frames, its colour cycling}, or null to empty it): the frames that fitted */
   clip(slot: number, c: { pal: ArrayLike<number>; frames: ArrayLike<number>[]; cycle?: VidCycle[] } | null): number;
   /** a slot's colour cycling alone (43.18): its ranges, in order (a backend without it: the whole clip again) */

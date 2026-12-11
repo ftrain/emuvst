@@ -17,8 +17,13 @@
 //   download: name, bytes, mime -> bool        a file handed to the person (a browser's download, a share sheet)
 //   mic: on -> Promise<bool>                   the microphone opened (true once it is listening) or closed; headless: none
 //   micRead: -> {buf, rate}|null               the newest window of what it hears (a Float32Array at rate), or null
+//   encoder: {w, h, fps, rate, scale} -> Promise<{why} | encoder>   a film's encoder (43.30; os/host/encoder.js is a
+//                                              browser's, WebCodecs), or why there is none here. An encoder:
+//     kind ('WEBM VP9 + OPUS')   frame(rgba, k)   audio(left, right)   ready() -> Promise (room for more: wait on it)
+//     end(ms) -> Promise<{bytes, mime, ext, frames, packets}>   close()
 // Putting one in
-//   use: impl                                  a surface's: any of the calls above, over what is in (the rest stay)
+//   use: impl -> impl                          a surface's: any of the calls above, over what is in (the rest stay);
+//                                              returns the ones it took the place of (a test puts them back)
 //   said                                       (the headless host's) every message said, last at the end
 (function () {
 'use strict';
@@ -39,10 +44,11 @@ const headless = {
   download: () => false,
   mic: () => Promise.resolve(false),
   micRead: () => null,
+  encoder: () => Promise.resolve({ why: 'No film encoder on this machine' }),
 };
 /** @type {Record<string, (...a: any[]) => any>} */
 let impl = Object.assign({}, headless);
-Host.use = (/** @type {any} */ o) => { impl = Object.assign({}, impl, o || {}); };
+Host.use = (/** @type {any} */ o) => { const was = /** @type {Record<string, any>} */ ({}); for (const k of Object.keys(o || {})) was[k] = impl[k]; impl = Object.assign({}, impl, o || {}); return was; };
 Host.headless = () => { impl = Object.assign({}, headless); };
 Host.nextFrame = () => { frameNo++; }; // (a headless run's frame: what was kept for one is asked again)
 for (const k of Object.keys(headless)) Host[k] = (/** @type {any[]} */ ...a) => impl[k](...a);

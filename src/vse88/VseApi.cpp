@@ -166,6 +166,8 @@ VSE_API void vse_crawl(int n, int speed, int bg, int fg) {
 
 // TYPE CARTRIDGE 1 in (1) or out (0) of the card's slot (43.13)
 VSE_API void vse_cart(int on) { the().cart = on != 0; }
+// FACES DISK 1 in (1) or out (0) of the drive (43.32)
+VSE_API void vse_disk(int on) { the().disk = on != 0; }
 
 // Clip memory: slot's frames made (each CLIP_PIXELS bytes, 320 x 200) and its palette (256 12-bit words), for the screen to fill.
 VSE_API int vse_clip_alloc(int slot, int frames) {

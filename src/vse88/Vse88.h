@@ -93,8 +93,9 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note = -1, c
 // line. font: SANS, WIDE, SERIF or PIXEL (the chip's 5x7). look: CHROME (extruded, a chrome face), AIRBRUSH (a soft
 // glow and shadow, an airbrushed face), NEON (a glowing tube) or SOLID (flat, a hard shadow). Fonts 4..11 are TYPE
 // CARTRIDGE 1's (43.13): NEWS, ROUND, SCRIPT, TECHNO, SLAB, TERMINAL, SPORT, STENCIL; the chip draws them only with the
-// cartridge in (Chip::cart), else SANS.
-constexpr int CART_FIRST = 4, CART_FACES = 8, FONTS = CART_FIRST + CART_FACES, LOOKS = 4;
+// cartridge in (Chip::cart), else SANS. Fonts 12..19 are FACES DISK 1's (43.32), pixel faces of the machine's own:
+// BLOCK, DOTS, OUTLINE, STRIPES, SLANT, SHADOW, BUBBLE, TALL; drawn only with the disk in (Chip::disk), else SANS.
+constexpr int CART_FIRST = 4, CART_FACES = 8, DISK_FIRST = CART_FIRST + CART_FACES, DISK_FACES = 8, FONTS = DISK_FIRST + DISK_FACES, LOOKS = 4;
 void words(const std::string &text, uint32_t seed, int speed, int t, Frame &f, int note = -1, int font = 0, int look = 0, const Knobs *k = nullptr);
 // one line of type as a coverage mask (W x H) for PAINT's TEXT (43.18): left 8 px in, baseline size * 5 / 4 + 4; its width
 int typeLine(std::vector<uint8_t> &m, int font, const std::string &s, int size);
@@ -276,6 +277,7 @@ class Chip {
   Title title;
   Crawl crawl;
   bool cart = true;  // TYPE CARTRIDGE 1 in its slot (43.13): without it a cartridge face is drawn as SANS
+  bool disk = true;  // FACES DISK 1 in the drive (43.32): without it a disk face is drawn as SANS
   std::array<Clip, CLIP_SLOTS> clips;
 
   uint32_t budget() const { return CLOCK_HZ / uint32_t(fps_); }

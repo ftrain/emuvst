@@ -58,7 +58,10 @@ and the walks have not been run over the new commands.
   43.22, and 43.21 is taken), the drawing moved into the chip with its cost in CHIP LOAD, camera keys, Newell's patches.
 - **3 The singer**: THE CUBE tab, THE THROAT fitted. Left: a second recorded cube (needs a recording).
 - **4 VSE-88 leftovers**: SING ALONG (tested with made tones only, never a voice), text on a cue, ad clips, BLOCKS'
-  pager. RENDER KARAOKE, the faces disk and the new RIVER: in work.
+  pager. RENDER KARAOKE (spec 43.30): a WebM film of the song from VID's SETUP, tried in Chromium only; the off-line
+  engine has the ROMs only, so user samples and takes are not in it. FACES DISK 1 (43.32): eight original pixel faces,
+  `vid.disk`; not yet in BLOCKS. NEW RIVER (43.31): the tour of the machine as an SPL song beside the old RIVER, mixed by
+  meter, not heard; whether the old one retires is Paul's.
 - **6 Native input**: written, tested with a fake device (ctest s88capture). Left: built with SDL3, a real device.
 - **7 Code quality**: 14 of 23 LO-RES files strict, the loose baseline 169 to 108; fx, tables, mix and Morph.from
   typed; AUDIO's commands declare writes. Left: lo-voice, lo-arrange, lo-sound, lo-mix, lo-table, lo-notes, lo-vid,

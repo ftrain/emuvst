@@ -14,7 +14,8 @@ module.exports = (H, assert) => {
     assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
   const free = () => { let f = 7; while (f >= 0 && vid.clips(M.song)[f]) f--; if (f < 0) { C.exec('vid.clipDel', { slot: 7 }, { confirmed: true }); f = 7; } return f; };
   // (whatever a test before left held or set is put away first)
-  const open = slot => { PP.hold('', null); for (const [key, value] of Object.entries(PH.DEF)) C.exec('paint.photo.set', { key, value }); H.page('vid'); C.exec('vid.view', { value: 8 }); C.exec('paint.slot', { value: slot }); C.exec('paint.frame', { value: 0 }); C.exec('paint.panel', { key: 'PHOTO' }); H.frames(2); };
+  // (room under the history's cap first: these tests count their undo steps)
+  const open = slot => { Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); PP.hold('', null); for (const [key, value] of Object.entries(PH.DEF)) C.exec('paint.photo.set', { key, value }); H.page('vid'); C.exec('vid.view', { value: 8 }); C.exec('paint.slot', { value: slot }); C.exec('paint.frame', { value: 0 }); C.exec('paint.panel', { key: 'PHOTO' }); H.frames(2); };
   const same = (a, b) => a.length === b.length && Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
   const noise = (x, y) => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1274126177); return (h ^ (h >>> 16)) & 255; };
   const photo = (w, h) => { const data = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; ++y) for (let x = 0; x < w; ++x) { const g = noise(x, y) % 20, sun = (x - w * 0.7) ** 2 + (y - h * 0.3) ** 2 < (h * 0.15) ** 2;

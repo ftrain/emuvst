@@ -1,0 +1,94 @@
+// RENDER KARAOKE (docs/STELLATE88.md 43.30): the command and its place on both screens; the refusal, with its reason,
+// where there is no encoder; and a render of two bars with an encoder standing in for the browser's (the host's
+// `encoder`) and the real engine off line (the WebAssembly one, in node): every frame the chip's own picture, every
+// frame's samples, the song where the plan says it is, the same twice, the file handed to the host; and STOP.
+'use strict';
+const fs = require('fs'), path = require('path');
+module.exports = (H, assert) => {
+  const { M, V } = H, C = window.S88C, A = window.S88App, Host = window.S88Host, O = window.S88Ops, R = A.render;
+  const T = {};
+  const UI = path.join(__dirname, '..', '..', 'ui');
+  // the engine off line, as ui/web-backend.js makes it in a browser
+  const offline = async rate => {
+    const m = await require(path.join(UI, 's88engine.js'))({ wasmBinary: fs.readFileSync(path.join(UI, 's88engine.wasm')), print() {}, printErr() {} });
+    const str = s => { const n = m.lengthBytesUTF8(s) + 1, p = m._malloc(n); m.stringToUTF8(s, p, n); return p; };
+    m._s88_init(rate, 128);
+    for (const [fn, name] of [[m._s88_load_library, 'samples'], [m._s88_load_tables, 'tables']]) { const u = fs.readFileSync(path.join(UI, name + '.wav')), j = str(fs.readFileSync(path.join(UI, name + '.json'), 'utf8')), p = m._malloc(u.length); m.HEAPU8.set(u, p); fn(j, p, u.length); m._free(j); m._free(p); }
+    return { rate, call: (cmd, ...args) => { const a = str(cmd), b = str(JSON.stringify(args)), r = JSON.parse(m.UTF8ToString(m._s88_call(a, b))); m._free(a); m._free(b); return r; },
+      process: n => { m._s88_process(n); const l = m._s88_out_left() >> 2, r = m._s88_out_right() >> 2; return [m.HEAPF32.subarray(l, l + n), m.HEAPF32.subarray(r, r + n)]; },
+      status: () => JSON.parse(m.UTF8ToString(m._s88_status(0))), free() {} };
+  };
+  // an encoder standing in: what it was given, kept (a picture as its sum)
+  const standIn = (seen, gate) => async o => { seen.cfg = o; seen.frames = []; seen.samples = 0; seen.peak = []; seen.closed = 0;
+    return { kind: 'TEST', frame(px, k) { let h = 0; for (let i = 0; i < px.length; i += 4) h = (h * 31 + px[i] + px[i + 1] * 3 + px[i + 2] * 7) | 0; seen.frames.push({ k, n: px.length, h }); },
+      audio(l, r) { let p = 0; for (let i = 0; i < l.length; ++i) p = Math.max(p, Math.abs(l[i]), Math.abs(r[i])); seen.peak.push(p); seen.samples += l.length; },
+      ready: () => gate ? gate() : Promise.resolve(), end: async ms => ({ bytes: Uint8Array.of(1, 2, 3, seen.frames.length & 255), mime: 'video/webm', ext: 'webm', frames: seen.frames.length, packets: seen.peak.length }), close() { seen.closed++; } }; };
+
+  T['render: RENDER KARAOKE on SETUP of both screens; with no encoder it is refused and says why; two bars rendered: the chip\'s frames in time with the engine\'s sound, the same twice, the file handed over; STOP'] = async () => {
+    const vid = V.vid, start = V.clone(M.song), said = [], was = Host.use({ say: s => { said.push(String(s)); } }); let st0 = M.status;
+    const settle = async () => { for (let i = 0; i < 20; ++i) await Promise.resolve(); };
+    let restore = null;
+    try {
+      // ---- its place: SETUP, on HI-RES and LO-RES; a command with a label, a tip and an icon
+      C.exec('vid.view', { value: 1 }); H.page('vid');
+      assert(H.hit('vid.render') && H.texts.some(x => x.s === 'RENDER KARAOKE') && H.texts.some(x => /A FILM FILE/.test(x.s)), 'HI-RES: the button and its line on SETUP');
+      assert(C.tipOf('vid.render', {}).length <= 80 && C.iconOf('vid.render', {}) === 'export' && C.labelOf('vid.render', {}) === 'RENDER KARAOKE', 'the command');
+      assert(window.S88V.lo.parity().missing.indexOf('vid.render') < 0, 'LO-RES has a way in to it');
+      // ---- no WebCodecs here (node): refused, and it says why; nothing was started
+      const dl = []; let enc0 = null;
+      st0 = M.status; await C.exec('vid.render', {}); await settle(); await H.tick(2);
+      assert(said.some(s => /^RENDER KARAOKE: .*WebCodecs/.test(s)), 'refused, with the reason: ' + said.join(' | '));
+      assert(!R.job && /^NOT RENDERED/.test(R.last) && M.status === st0, 'no job left, the line says so');
+      H.page('vid'); assert(H.texts.some(x => /^NOT RENDERED/.test(x.s)), 'the page shows it');
+      // ---- a song of two bars, the drums on channel 1 with its envelope, karaoke on
+      window.S88Doc.dispatch([O.set(['sections'], [Object.assign({}, M.song.sections.find(q => { const sc = M.song.scenes.find(x => x.id === q.scene); return sc && sc.pats[0] >= 0; }) || M.song.sections[0], { bars: 2 })])], { label: 'TEST' });
+      // (whatever a test before left on the channels: none soloed or muted, a plasma and a cycle at their own speed)
+      for (let ch = 0; ch < 4; ++ch) for (const k of ['solo', 'mute']) if (vid.get(M.song, ch, k)) C.exec('vid.' + k, { ch });
+      C.exec('vid.fader', { ch: 0, value: 255 }); C.exec('vid.fader', { ch: 1, value: 255 }); C.exec('vid.gen', { ch: 0, value: 1 }); C.exec('vid.speed', { ch: 0, value: 64 }); C.exec('vid.gen', { ch: 1, value: 2 }); C.exec('vid.speed', { ch: 1, value: 64 });
+      C.exec('vid.from', { ch: 0, value: 1 }); if (!vid.get(M.song, 0, 'env.on')) C.exec('vid.env', { ch: 0 }); if (!vid.kara(M.song).on) C.exec('vid.kara', {});
+      const plan = R.plan({ bpm: M.song.bpm, bars: 2, fps: 30 });
+      const run = async () => { const seen = {}, pos = [];
+        Object.assign(was, Object.assign(Host.use({ encoder: standIn(seen), download: (name, bytes, mime) => { dl.push({ name, bytes, mime }); return true; } }), was));
+        M.offline = async rate => { const e = await offline(rate), st = e.status; e.status = () => { const s = st(); pos.push(s.transport.playing ? s.transport.posSteps : -1); return s; }; return e; };
+        const pump = vid.pump, sent = vid.notesSent; st0 = M.status;
+        const p = R.start(); assert(R.job && C.labelOf('vid.render', {}) === 'STOP THE RENDER', 'running: the button stops it');
+        const out = await p;
+        assert(out && !R.job && vid.pump === pump && M.status === st0, 'done: the job gone, the screen\'s clock and status as they were');
+        return { seen, pos, out, notes: vid.notesSent - sent }; };
+      const a = await run();
+      assert.strictEqual(a.seen.cfg.w + 'x' + a.seen.cfg.h + '@' + a.seen.cfg.fps + ',' + a.seen.cfg.rate + ',x' + a.seen.cfg.scale, '320x200@30,48000,x3', 'the encoder asked for the chip\'s picture, three times its size, 48 kHz');
+      assert.strictEqual(a.seen.frames.length, plan.frames, 'every frame of the plan'); assert(a.seen.frames.every((f, k) => f.k === k && f.n === 320 * 200 * 4), 'each the chip\'s whole picture, in order');
+      assert.strictEqual(a.seen.samples, plan.samples, 'every sample of the plan');
+      assert(new Set(a.seen.frames.map(f => f.h)).size > plan.songFrames / 2, 'the picture moves');
+      assert(a.notes > 4, 'the drums\' notes reached the chip: ' + a.notes);
+      // in time: at frame k the engine is where the plan says the song is (its status is a block or so behind)
+      const off = a.pos.slice(1, plan.songFrames).map((p, k) => Math.abs(p - plan.stepAt(k + 1)));
+      assert(Math.max(...off) < 0.25, 'the song at each frame within a quarter of a step of the plan: ' + Math.max(...off).toFixed(2));
+      assert(a.pos.slice(plan.songFrames + 1).every(p => p < 0), 'stopped at the last bar: the tail is the ring-out');
+      const loud = Math.max(...a.seen.peak.slice(0, plan.songFrames)), tail = a.seen.peak[a.seen.peak.length - 1];
+      assert(loud > 0.05 && tail < loud / 4, 'it sounds, and has died away by the end: ' + loud.toFixed(3) + ', ' + tail.toFixed(4));
+      const name = M.song.name; // (RIVER, unless a test before left another song in)
+      assert(/^[A-Z0-9 ]+$/.test(name), 'a plain name: ' + name);
+      assert(dl.length === 1 && dl[0].name === name + '.webm' && dl[0].mime === 'video/webm' && dl[0].bytes.length === 4, 'the file handed to the host: ' + JSON.stringify(dl.map(d => d.name)));
+      assert(new RegExp('^' + name + '\\.WEBM: 0:0\\d, \\d+ FRAMES').test(R.last) && said.some(s => s.indexOf('Rendered ' + name + '.webm') === 0), 'said, and on the line: ' + R.last);
+      // the same again: the chip starts anew, so a render is the same film whatever the screen showed before
+      vid.step(3);
+      const b = await run();
+      assert.deepStrictEqual(b.seen.frames.map(f => f.h), a.seen.frames.map(f => f.h), 'the same pictures twice');
+      assert.deepStrictEqual(b.seen.peak, a.seen.peak, 'the same sound twice');
+      // ---- STOP: the same button; no file
+      { const seen = {}; let n = 0, open = null; const gate = () => ++n === 5 ? new Promise(res => { open = res; }) : Promise.resolve();
+        Host.use({ encoder: standIn(seen, gate) }); dl.length = 0;
+        const p = R.start(); for (let i = 0; i < 400 && !open; ++i) await H.tick(1);
+        assert(open && R.job && R.job.state === 'RENDERING' && R.job.k === 5, 'five frames in');
+        H.page('vid'); assert(H.texts.some(x => /^BAR 1 OF 2, \d+%$/.test(x.s)) && H.texts.some(x => x.s === 'STOP THE RENDER'), 'the page shows how far it is');
+        await C.exec('vid.render', {}); open();
+        assert.strictEqual(await p, null, 'stopped'); assert(!R.job && !dl.length && seen.closed === 1 && /STOPPED/.test(R.last), 'no file, the encoder closed'); }
+    } finally {
+      delete M.offline; Host.use(was);
+      for (let i = 0; i < 40 && JSON.stringify(M.song) !== JSON.stringify(start); ++i) V.undo();
+      assert.deepStrictEqual(JSON.stringify(M.song), JSON.stringify(start), 'the song as it was'); H.frames(1); H.page('notes');
+    }
+  };
+  return T;
+};

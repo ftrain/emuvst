@@ -16,5 +16,6 @@ hymn.json	6518d7e391528e76
 init.json	25b412286cb3b383
 karaoke-mall.json	27d86d3754e0a16c
 necklaces.json	cd62dc8c64c02346
+new-river.json	51ebe0ed82108541
 river.json	9b669f7796233d09
 trance-gate.json	30b46511f0edfb77

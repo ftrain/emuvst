@@ -6330,6 +6330,100 @@ The commands (`audio.*`, each with its `args`): `import`, `place {id, at?}`, `cl
 one, its hash the same), CUT then PASTE (the bytes as before), DRIVE rendered in, the song file's round trip (new ids,
 the same bytes), `audioGc`, and the lints on the page.
 
+### 43.30 RENDER KARAOKE: the song as a film file (2026-12-11, as built; roadmap 4.2)
+
+VID's SETUP has RENDER KARAOKE (`vid.render`; LO-RES's SETUP view has it too). It plays the song from its first bar
+to its last off line and writes a film: the VSE-88's own pictures, a frame of sound to each. While it runs the button
+is STOP THE RENDER, the line beside it says the bar and the percent, and the picture on VID is the film's.
+
+**How.** `os/app/render.js` (the core's: no drawing, no browser). An engine of its own plays the song
+(`S88Web.offline`, the same WebAssembly engine on the page's thread with the ROMs; a port or a test gives its own as
+`M.offline`): a second of silence thrown away (a new engine glides to the song's tempo, and the first bar would be
+short), then SONG from bar 1. For each frame: the engine's status is put where the chip's driver reads it and the
+driver steps once (`vid.step`: notes, cues, words, karaoke lines, pitch bars and levels exactly as when the song is
+heard; the chip is started anew first, so a render is the same film every time); the picture and the frame's samples
+go to the encoder; then the engine plays that frame's samples. The screen's own clock leaves the chip alone meanwhile,
+and the transport is stopped. At the last bar's sample the engine is stopped, and three seconds more are rendered for
+the echoes (`R.TAIL`), the picture where the song left it.
+
+**The plan** (`R.plan`, pure): frame k holds samples `floor(k * rate / fps)` up to the next frame's (1600 at 30 a
+second, 1920 at 25: nothing drifts), the song ends on sample `bars * 240 / bpm * rate`. The engine keeps to it: the
+test holds the engine's position at every frame within a quarter of a step of the plan's.
+
+**The encoder is the host's** (`S88Host.encoder`, 48): the core hands it pictures (RGBA) and samples, and gets a
+file's bytes. A browser's is `os/host/encoder.js`: WebCodecs, the picture three times its size (960 x 600; WIDE 1152 x
+648) as VP9 (else VP8, AV1, H.264) at 3 Mbit/s, the sound as Opus at 48 kHz (else AAC), written by `os/host/mkv.js`
+(`S88Mkv`, pure): a WebM, or a Matroska file when the browser codes only H.264 or AAC; SimpleBlocks in clusters a
+second or two long, cues to the key frames. The headless host has none. Refused, RENDER says why: "This browser has no
+WebCodecs", no codec, no engine off line, a song with no sections. The file goes out by the host's `download`, named
+for the song.
+
+**Not in it**: a song's own recorded samples and audio clips (the engine off line has the ROMs, as SMART MIX's second
+engine); BLOCKS and the cable channel (the film is the song's video); H.264 and AAC are written but were not tried
+(Safari).
+
+Tested: `tests/render.test.mjs` (the container read back, by ffprobe too where there is one; the plan);
+`tests/ui/render.js` (the control on both screens, the refusal, two bars rendered with the real engine and an encoder
+standing in: every frame, every sample, in time, the same twice, the file handed over, STOP). In Chromium a film of
+RIVER was rendered and read by ffprobe and ffmpeg: VP9 960 x 600, Opus, every frame and packet.
+
+### 43.31 NEW RIVER: the demo as an SPL program (2026-12-11, as built; roadmap 4.7)
+
+`ui/spl/songs/new-river.spl` is the source of `ui/songs/new-river.json`: `tools/make_songs.js` runs it from an empty
+machine through `tools/spl.js` (every command's checks) and writes what the run leaves; `tools/check_songs.js` and
+`tests/ui/spl.js` hold the two together, and `tests/golden/songs.txt` its first eight bars. The old RIVER stays as it
+was, since the harness boots with it and the goldens, the fixtures and some fifty tests read its shape: NEW RIVER sits
+beside it in the song list.
+
+D dorian at 104, 56 bars, the machine's eight tracks. What it shows, and where:
+
+| Where | What |
+|---|---|
+| DRUMS | a ROOM kit with the STELLATE 84's kick, snare and hat loaded on three pads; SUBs vary the beat's last half bar; a LEVEL fade in the outro; the GLUE insert |
+| BASS | a MONO track, slides, BASS CONTROL; it follows the chords by degree |
+| PIANO | a grand from its card through the HUMAN HANDS mangle; an EQ lane in the outro |
+| ARP | a wavetable held a bar through the ARP mangle (two presets), a CUTOFF lane |
+| STRINGS | a cube section; LEVEL fades in and out; a compressor keyed from the drums (PUMP) |
+| LEAD | the STELLATE 84 sync lead on the music driver: answers the singer, takes the tune in the DROP, a CUTOFF and a VIB DEPTH lane |
+| SINGER | two verses and a chorus with words, a syllable a note; VOCAL LEVEL |
+| S84 CHORD | a chord folded onto one voice at 50 Hz (the driver's CHORD), in the DROP and the last choruses |
+| CHORDS | two sequences: the verses' (I, IV, I, VII) and the choruses' (I, III, VII, IV), a scene choosing its own |
+| SONG | fifteen sections from thirteen scenes (the second chorus is the first's scenes again), a 3-bar section and a 1-bar CLIMB |
+| MIX | three sends (hall, dotted echo, ensemble), pans, width; GLUE and TAPE on the master, -16 LUFS without the limiter working |
+| VID | a plasma; stars the ARP's notes play through an envelope; a flare the drums fire; the title in WORDS, wiped in and out by five cues; KARAOKE from the SINGER with pitch bars; PULSE and SMEAR |
+
+An AUDIO track is the one kind it has none of: a take is recorded, not written.
+
+### 43.32 FACES DISK 1: eight pixel faces beside the cartridge (2026-12-11, as built; roadmap 4.5)
+
+A second set of faces for WORDS, on a disk in the card's drive: the chip's fonts 12 to 19, after the type ROM's four
+and TYPE CARTRIDGE 1's eight (43.13), in the cartridge's format (`TypeGlyph`, `TypeFont`, 4 bits a pixel) and drawn
+by the same code with the same four looks. They are the machine's own: one alphabet of 95 characters drawn by hand on
+a grid 7 wide and 9 high, with 3 rows below the line (`tools/make_vse_disk.js`, which writes
+`src/vse88/VseDiskData.inc`, checked in), and eight ways of setting its squares, three pixels a square:
+
+| Face | How its squares are set |
+|---|---|
+| BLOCK | struck twice, a square apart: the heavy weight, solid |
+| DOTS | a lamp a square, as a sign of lamps |
+| OUTLINE | the heavy weight's edge alone |
+| STRIPES | the heavy weight with every third line dark |
+| SLANT | the heavy weight leaning, a pixel over every four lines |
+| SHADOW | the plain weight, its shadow two pixels down and across at less than half |
+| BUBBLE | the heavy weight with its corners worn round |
+| TALL | the plain weight on squares two wide and three high |
+
+The disk is the machine's, as the cartridge is (kept on this machine, `s88.vse.disk`; in, at first): `vid.disk`
+takes it out or puts it in, on SETUP's CARTRIDGE AND DISK panel on HI-RES (EJECT DISK beside EJECT CART, the
+faces named under them) and under FACES DISK 1 on LO-RES SETUP. Out, a disk face is drawn as SANS (`Chip::disk`,
+`vse_disk`), the song keeps its face by name, and it says once which faces it wants. The cartridge's state does not
+touch the disk's faces. The chip's module grows from 613 to 790 KB.
+
+Tests: `tests/vse88.cpp` (each face draws, each differs, in every look; the golden of the eight; in, out, and with
+the cartridge out), `tests/ui/disk.js` (the real chip in node: the faces, the drive, the song's line, both screens).
+BLOCKS and PAINT's TEXT list their faces by the cartridge's rule and are as they were, but PAINT's TEXT, which takes
+every face while the cartridge is in, now lists the disk's too.
+
 ## 45. The EXPANDED card, all of it: the disk, the slots, the MEMORY page (2026-12-08, roadmap 14.6)
 
 EXPANDED (`song.machine.expanded`, section 22) is the machine's memory card: 512 operator slots for 256, 8 MB of RAM

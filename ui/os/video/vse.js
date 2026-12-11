@@ -20,6 +20,7 @@
 //   title(line1, line2, sung, frac, dots)  the karaoke title (each line at most 120)
 //   crawl(str|null, speed, bg, fg)    the news crawl, or none
 //   cart(on)                          TYPE CARTRIDGE 1 in its slot
+//   disk(on)                          FACES DISK 1 in the drive
 //   clip(slot, clip|null) -> frames   a clip memory slot: {pal: 256 x 12-bit colours, frames: [64000 bytes, ...],
 //                                     cycle: [{lo, hi, rate, beat, rev, on}, at most 4]}; the frames that fitted (0: emptied)
 //   cycle(slot, ranges)               a slot's colour cycling alone (43.18), its frames and palette kept
@@ -69,6 +70,7 @@ const wasm = (/** @type {VseModule} */ m) => {
     title(l1, l2, sung, frac, dots) { const a = String(l1).slice(0, 120), n = put(a + String(l2).slice(0, 120)); m._vse_title(a.length, n - a.length, sung | 0, frac | 0, dots | 0); },
     crawl: (s, speed, bg, fg) => m._vse_crawl(s == null ? 0 : put(s), speed | 0, bg | 0, fg | 0),
     cart: on => { if (m._vse_cart) m._vse_cart(on ? 1 : 0); },
+    disk: on => { if (m._vse_disk) m._vse_disk(on ? 1 : 0); },
     clip(slot, c) {
       if (!c || !c.frames || !c.frames.length) { m._vse_clip_alloc(slot, 0); return 0; }
       const n = m._vse_clip_alloc(slot, c.frames.length), pal = m._vse_clip_pal(slot) >> 1;
@@ -137,6 +139,8 @@ X.load = () => {
 for (const k of /** @type {(keyof VseChip)[]} */ (['start', 'set', 'master', 'text', 'title', 'crawl', 'cart', 'clip', 'cycle', 'pitch', 'noteOn', 'noteOff', 'allOff', 'tick', 'stats',
   'opacity', 'note', 'checksum', 'rgba', 'wipeCount', 'wipeFamilies', 'wipeFamily', 'wipeName', 'familyName', 'wipeIcon']))
   /** @type {VseCalls} */ (/** @type {unknown} */ (X))[k] = (...a) => /** @type {VseCalls} */ (/** @type {unknown} */ (be))[k](...a);
+// (disk: a backend of before FACES DISK 1 has no drive)
+X.disk = on => { const b = /** @type {Partial<VseChip>} */ (be); if (b.disk) b.disk(on); };
 // (type: a backend may not have it)
 X.type = (font, size, str) => be && be.type ? be.type(font, size, str) : null;
 // (prog: a backend without the pixel microcode takes none)

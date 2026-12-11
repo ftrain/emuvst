@@ -10,6 +10,16 @@
   "tracks": 8
  },
  {
+  "file": "new-river.json",
+  "name": "NEW RIVER",
+  "kind": "demo",
+  "about": "The tour of the machine, written in SPL. A sung verse and chorus, a drop into the STELLATE 84, and karaoke on VID.",
+  "bpm": 104,
+  "bars": 56,
+  "length": "2:09",
+  "tracks": 8
+ },
+ {
   "file": "acid-jam.json",
   "name": "ACID JAM",
   "kind": "showcase",

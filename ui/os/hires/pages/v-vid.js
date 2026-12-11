@@ -247,22 +247,28 @@ function setup(x, y, w, h, s) {
   K.bar('vid.scan', x + 8, y + 144, w - 16, 18, Object.assign(bind('vid.scan', {}), { label: 'SCANLINES', set: K.onChange(bind('vid.scan', {})), col: 'amber' }));
   // the cartridge slot: the slot drawn, the cart in it or out beside it; its faces, when in
   const cy = y + 186, ch = 104, inn = vid.cartIn(), miss = vid.cartMissing(s);
-  panel(x, cy, w, ch, 'CARTRIDGE');
+  panel(x, cy, w, ch, 'CARTRIDGE AND DISK');
   const slx = x + 12, sly = cy + 26, slw = 120, slh = 70;
   G.fill(slx, sly + 30, slw, 34, 'g4'); G.frame(slx, sly + 30, slw, 34, 'g2'); G.fill(slx + 10, sly + 38, slw - 20, 8, 'black'); // the slot
   const cx0 = slx + 14, cyc = inn ? sly + 4 : sly - 6, cw = slw - 28; // the cart: down in the slot, or up out of it
   G.fill(cx0, cyc, cw, inn ? 40 : 30, miss.length ? 'rec' : 't2'); G.frame(cx0, cyc, cw, inn ? 40 : 30, 'g2');
   G.fill(cx0 + 6, cyc + 4, cw - 12, 14, 'g13'); K.label('vid.cartName', cx0 + 8, cyc + 11, cw - 16, 'TYPE 1', 'ink', 'small', 'center');
   K.region(slx, sly, slw, slh, { id: 'vid.cartSlot', cmd: 'vid.cart', tip: inn ? 'TYPE CARTRIDGE 1 is in. Click to take it out' : 'TYPE CARTRIDGE 1 is out. Click to put it in' });
-  const tx = slx + slw + 12, tw = x + w - 8 - tx;
-  K.button('vid.cart', tx, sly, tw, 18, { cmd: 'vid.cart', label: inn ? 'TAKE OUT' : 'PUT IN', icon: 'save', col: miss.length ? 'rec' : undefined });
-  const faces = vid.FONTS.slice(vid.CART.first);
-  if (inn) { K.elide('vid.cartFaces', tx, sly + 30, tw, 'ITS EIGHT FACES FOR WORDS:', 'g5', 'small'); K.elide('vid.cartF1', tx, sly + 44, tw, faces.slice(0, 4).join(' '), 'ink', 'small'); K.elide('vid.cartF2', tx, sly + 58, tw, faces.slice(4).join(' '), 'ink', 'small'); }
-  else K.elide('vid.cartFaces', tx, sly + 30, tw, miss.length ? 'THIS SONG WANTS IT: ' + miss.join(', ') : 'OUT: WORDS HAS THE FOUR FACES OF ITS ROM', miss.length ? 'rec' : 'g5', 'small');
+  const tx = slx + slw + 12, tw = x + w - 8 - tx, bw = (tw - 6) >> 1;
+  K.button('vid.cart', tx, sly, bw, 18, { cmd: 'vid.cart', label: inn ? 'EJECT CART' : 'LOAD CART', icon: null, col: miss.length ? 'rec' : undefined });
+  // FACES DISK 1 (43.32) beside it: the same slot's drive, its own eight faces
+  const din = vid.diskIn(), dmiss = vid.diskMissing(s);
+  K.button('vid.disk', tx + bw + 6, sly, tw - bw - 6, 18, { cmd: 'vid.disk', label: din ? 'EJECT DISK' : 'LOAD DISK', icon: null, col: dmiss.length ? 'rec' : undefined });
+  const faces = vid.FONTS.slice(vid.CART.first, vid.DISK.first), dfaces = vid.FONTS.slice(vid.DISK.first);
+  if (inn) { K.elide('vid.cartF1', tx, sly + 30, tw, 'CART: ' + faces.slice(0, 4).join(' '), 'ink', 'small'); K.elide('vid.cartF2', tx, sly + 42, tw, faces.slice(4).join(' '), 'ink', 'small'); }
+  else K.elide('vid.cartFaces', tx, sly + 30, tw, miss.length ? 'CART OUT. THIS SONG WANTS IT: ' + miss.join(', ') : 'CART OUT: ITS EIGHT FACES ARE SANS', miss.length ? 'rec' : 'g5', 'small');
+  if (din) { K.elide('vid.diskF1', tx, sly + 54, tw, 'DISK: ' + dfaces.slice(0, 4).join(' '), 'ink', 'small'); K.elide('vid.diskF2', tx, sly + 66, tw, dfaces.slice(4).join(' '), 'ink', 'small'); }
+  else K.elide('vid.diskFaces', tx, sly + 54, tw, dmiss.length ? 'DISK OUT. THIS SONG WANTS IT: ' + dmiss.join(', ') : 'DISK OUT: ITS EIGHT FACES ARE SANS', dmiss.length ? 'rec' : 'g5', 'small');
   // the karaoke lines
   const ky = cy + ch + 8;
   if (y + h - ky < 80) return;
-  panel(x, ky, w, Math.min(96, y + h - ky), 'KARAOKE');
+  const film = y + h - ky >= 122 ? window.S88App.render : null; // (RENDER KARAOKE's row, where there is room for it)
+  panel(x, ky, w, film ? 122 : Math.min(96, y + h - ky), 'KARAOKE');
   const k = vid.kara(s);
   K.button('vid.kara', x + 8, ky + 26, 110, 18, { cmd: 'vid.kara', label: 'KARAOKE', icon: 'rename' });
   K.button('vid.karaBars', x + 8, ky + 48, 110, 18, { cmd: 'vid.karaBars', label: 'PITCH BARS' });
@@ -272,6 +278,10 @@ function setup(x, y, w, h, s) {
   const tt = vid.titleNow, sc = V.kara.st;
   if (vid.singing() && sc) K.elide('vid.kscore', x + 240, ky + 57, w - 248, 'SCORE ' + V.kara.pct() + ' · ' + (sc.last ? (sc.last.hit ? 'ON IT' : sc.last.target == null ? 'A REST' : V.kara.off(sc.last.m, sc.last.target) > 0 ? 'SHARP' : 'FLAT') : 'SING'), sc.last && sc.last.hit ? 'playDk' : 'ink', 'small');
   else K.elide('vid.kline', x + 240, ky + 57, w - 248, k.on ? (tt && tt.l1 ? tt.l1 : 'THE LINES SHOW IN PLAY') : 'OFF', 'g5', 'small');
+  // RENDER KARAOKE (43.30): the song and its picture as a film file; while it runs how far it is, and the button stops it
+  if (film) { K.button('vid.render', x + 8, ky + 74, 150, 18, { cmd: 'vid.render', label: film.job ? 'STOP THE RENDER' : 'RENDER KARAOKE', icon: film.job ? 'stop' : 'export', col: film.job ? 'rec' : undefined });
+    const rx = x + 164, rw = x + w - 8 - rx; G.well(rx, ky + 74, rw, 18); if (film.job) G.fill(rx + 2, ky + 76, Math.round((rw - 4) * film.progress()), 14, 'amber');
+    K.elide('vid.rline', rx + 6, ky + 83, rw - 12, film.line() || 'A FILM FILE OF THE WHOLE SONG', film.job ? 'ink' : 'wellText', 'small'); }
 }
 
 /** @param {number} x @param {number} y @param {number} w @param {number} h @param {Song} s */
