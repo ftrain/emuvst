@@ -775,7 +775,7 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
   if (c.gen == Gen::WORDS) {
     if (c.text != c.textWas) c.textWas = c.text, c.textAt = t;  // (ENTRANCE: the frames since the words changed, in the eighth setting)
     Knobs k = c.knob; k[7] = std::min(255, std::max(0, t - c.textAt));
-    words(c.text, c.seed, c.speed, t, c.frame, c.note, c.font >= CART_FIRST && !cart ? 0 : c.font, c.look, &k);
+    words(c.text, c.seed, c.speed, t, c.frame, c.note, c.font >= DISK_FIRST ? (disk ? c.font : 0) : c.font >= CART_FIRST && !cart ? 0 : c.font, c.look, &k);
   }
   else if (c.gen == Gen::CLIP) {
     const Clip &k = clips[size_t(c.clip & (CLIP_SLOTS - 1))];

@@ -18,6 +18,11 @@ vid.cartIn = () => cartIn;
 vid.setCart = (/** @type {boolean | number} */ on) => { cartIn = !!on; try { if (typeof localStorage !== 'undefined') localStorage.setItem('s88.vse.cart', cartIn ? '1' : '0'); } catch (e) { /* (kept for this run) */ } };
 // the cartridge faces a song's WORDS use while the cartridge is out (drawn as SANS)
 vid.cartMissing = (/** @type {Song} */ s) => { if (cartIn) return []; /** @type {string[]} */ const out = []; for (let i = 0; i < 4; ++i) { const c = vid.chan(s, i); if (c.gen === 'WORDS' && vid.isCartFace(c.font) && out.indexOf(c.font) < 0) out.push(c.font); } return out; };
+// FACES DISK 1 (43.32) in the card's drive: the machine's too, kept the same way; the faces a song wants while it is out
+let diskIn = (() => { try { return typeof localStorage === 'undefined' || localStorage.getItem('s88.vse.disk') !== '0'; } catch (e) { return true; } })();
+vid.diskIn = () => diskIn;
+vid.setDisk = (/** @type {boolean | number} */ on) => { diskIn = !!on; try { if (typeof localStorage !== 'undefined') localStorage.setItem('s88.vse.disk', diskIn ? '1' : '0'); } catch (e) { /* (kept for this run) */ } };
+vid.diskMissing = (/** @type {Song} */ s) => { if (diskIn) return []; /** @type {string[]} */ const out = []; for (let i = 0; i < 4; ++i) { const c = vid.chan(s, i); if (c.gen === 'WORDS' && vid.isDiskFace(c.font) && out.indexOf(c.font) < 0) out.push(c.font); } return out; };
  
   // the picture: 320 x 200, or WIDE 384 x 216 (43.16; set from the chip as it starts)
   // a clip's frames: 320 x 200 whatever the picture's size (the chip fills WIDE with them)
@@ -106,6 +111,7 @@ const chip = () => /** @type {VseChip} */ (mod);
 { const PT = window.S88App.paint; if (PT && PT.text) { PT.typeset = (f, size, str) => on() ? X.type(f, size, str) : null; PT.canType = () => !!on() && !!X.backend() && !!(/** @type {VseChip} */ (X.backend())).type; } }
 
 let textNow = ['', '', '', ''], titleNow = '', /** @type {string | null} */ crawlNow = null, cartNow = -1, /** @type {Song | null} */ cartWarned = null;
+let diskNow = -1, /** @type {Song | null} */ diskWarned = null;
 // the clips into the chip's clip memory, when they change (and after the chip starts again)
 // (a slot is loaded when its clip is not the one loaded: the song's copies are shared until they change, so a stroke
 // in PAINT reloads its slot alone, and only then. A clip whose frames and palette are the ones loaded, its colour
@@ -176,6 +182,11 @@ const push = (/** @type {Song} */ s0) => {
   const miss = vid.cartMissing(s), mk = miss.length ? miss.join(',') : '';
   if (mk && cartWarned !== s) { cartWarned = s; window.S88Host.say('This song\'s WORDS want ' + vid.CART.name + ' (' + miss.join(', ') + '). It is out: SANS instead'); }
   if (!mk && cartWarned === s) cartWarned = null;
+  // FACES DISK 1 (43.32): the same, for the drive 
+  if ((diskIn ? 1 : 0) !== diskNow) { diskNow = diskIn ? 1 : 0; chip().disk(diskNow); }
+  const dmiss = vid.diskMissing(s);
+  if (dmiss.length && diskWarned !== s) { diskWarned = s; window.S88Host.say('This song\'s WORDS want ' + vid.DISK.name + ' (' + dmiss.join(', ') + '). It is out: SANS instead'); }
+  if (!dmiss.length && diskWarned === s) diskWarned = null;
   loadClips(s);
   return v.fps === 25 ? 25 : 30;
 };
@@ -262,7 +273,7 @@ vid.step = (n = 1) => {
   const s = M.song;
   let fps = vid.of(s).fps === 25 ? 25 : 30;
   const wide = vid.of(M.song).wide ? 1 : 0;
-  if (fps !== fpsNow || wide !== wideNow) { { const d = chip().start(fps, wide); vid.W = d.w; vid.H = d.h; } wideNow = wide; cvs = null; fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; crawlNow = null; cartNow = -1; clipsIn = null; pixIn = pixIn.map(() => ''); }
+  if (fps !== fpsNow || wide !== wideNow) { { const d = chip().start(fps, wide); vid.W = d.w; vid.H = d.h; } wideNow = wide; cvs = null; fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; crawlNow = null; cartNow = -1; diskNow = -1; clipsIn = null; pixIn = pixIn.map(() => ''); }
   let drew = 0;
   for (let i = 0; i < n; ++i) { push(s); followNotes(s); drew += chip().tick() ? 1 : 0; }
   if (drew) dirty = true;

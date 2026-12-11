@@ -471,7 +471,7 @@ module.exports = (H, assert) => {
     K.say = m => { said.push(m); return say0(m); };
     const pic = font => { C.exec('vid.font', { ch: 0, value: vid.FONTS.indexOf(font) }); H.frames(1); vid.step(5); const px = vid.rgba(); let h = 2166136261; for (let i = 0; i < px.length; i += 7) h = Math.imul(h ^ px[i], 16777619) >>> 0; return h; };
     try {
-      assert.strictEqual(vid.FONTS.length, 12, 'the ROM\'s four and the cartridge\'s eight');
+      assert.strictEqual(vid.DISK.first, 12, 'the ROM\'s four and the cartridge\'s eight, before the disk\'s');
       C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('WORDS') }); C.exec('vid.text', { ch: 0, value: 'NEWS AT 11' });
       // (held still, alone: SOLID does not bob, speed 0 does not turn, the soloed channel the only one)
       C.exec('vid.look', { ch: 0, value: vid.LOOKS.indexOf('SOLID') }); C.exec('vid.speed', { ch: 0, value: 0 }); if (!vid.get(M.song, 0, 'solo')) C.exec('vid.solo', { ch: 0 });

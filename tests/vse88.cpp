@@ -529,6 +529,35 @@ static void cart() {
   CHECK(out.checksum() == sans.checksum(), "the cartridge out: SANS");
 }
 
+static void disk() {
+  // FACES DISK 1 (43.32): eight pixel faces, each its own letters; out of the drive, a disk face is drawn as SANS
+  uint32_t all = 2166136261u;
+  std::vector<uint32_t> seen;
+  for (int k = 0; k < DISK_FACES; ++k) {
+    Frame f, sans;
+    words("Stellate/88", 3, 64, 10, f, -1, DISK_FIRST + k, 3);
+    words("Stellate/88", 3, 64, 10, sans, -1, 0, 3);
+    int lit = 0;
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < PIXELS; ++i) { uint8_t v = f.px[size_t(i)]; lit += v >= 64, all = (all ^ v) * 16777619u, h = (h ^ v) * 16777619u; }
+    CHECK(lit > 1500 && f.px != sans.px, "disk face %d draws, not as SANS: %d", k, lit);
+    for (uint32_t o : seen) CHECK(o != h, "disk face %d differs from the others", k);
+    seen.push_back(h);
+  }
+  const uint32_t DISK_GOLDEN = 0x1000ab31u;
+  CHECK(all == DISK_GOLDEN, "the disk's golden: %08x", all);
+  Chip c;
+  c.ch[1].gen = Gen::WORDS, c.ch[1].text = "SIDE B", c.ch[1].fader = 255, c.ch[1].blend = Blend::KEY;
+  Picture sans, in, out, cartOut;
+  c.ch[1].font = 0; c.render(0, sans);
+  c.ch[1].font = DISK_FIRST; c.render(0, in);
+  c.cart = false; c.render(0, cartOut);
+  c.cart = true, c.disk = false; c.render(0, out);
+  CHECK(in.checksum() != sans.checksum(), "the disk in: its face");
+  CHECK(cartOut.checksum() == in.checksum(), "the cartridge out: the disk's face still");
+  CHECK(out.checksum() == sans.checksum(), "the disk out: SANS");
+}
+
 static void clips() {
   Chip c;
   Clip &k = c.clips[2];
@@ -880,6 +909,7 @@ int main() {
   title();
   crawl();
   cart();
+  disk();
   clips();
   cycling();
   dve();

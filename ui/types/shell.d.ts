@@ -148,6 +148,7 @@ interface VseModule {
   _vse_set(ch: number, p: number, v: number): void; _vse_master(p: number, v: number): void; _vse_text(ch: number, n: number): void;
   _vse_title(n1: number, n2: number, sung: number, frac: number, dots: number): void; _vse_crawl(n: number, speed: number, bg: number, fg: number): void;
   _vse_cart?: (on: number) => void;
+  _vse_disk?: (on: number) => void;
   _vse_clip_alloc(slot: number, frames: number): number; _vse_clip_pal(slot: number): number; _vse_clip_frame(slot: number, f: number): number;
   _vse_pitch_clear(): void; _vse_pitch_add(start: number, len: number, note: number): void;
   _vse_note_on(ch: number, n: number, v: number): void; _vse_note_off(ch: number, n: number): void; _vse_all_off(): void;

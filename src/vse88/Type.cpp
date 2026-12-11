@@ -16,11 +16,12 @@ struct TypeGlyph { int adv16, left, top, w, h; unsigned off; };
 struct TypeFont { const char *name; int px, ascent, cap; const TypeGlyph *g; const unsigned char *bytes; };
 #include "VseFontData.inc"
 #include "VseCartData.inc"  // TYPE CARTRIDGE 1 (43.13): fonts 4..11, drawn the same way
+#include "VseDiskData.inc"  // FACES DISK 1 (43.32): fonts 12..19, pixel faces in the same format (tools/make_vse_disk.js)
 
 namespace {
 int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
-// a font's outlines: the ROM's three (0..2), the chip's 5x7 (3: none), the cartridge's eight (4..11)
-const TypeFont *faceOf(int font) { return font < 3 ? &TYPE_FONTS[font] : font >= CART_FIRST ? &CART_FONTS[font - CART_FIRST] : nullptr; }
+// a font's outlines: the ROM's three (0..2), the chip's 5x7 (3: none), the cartridge's eight (4..11), the disk's (12..19)
+const TypeFont *faceOf(int font) { return font < 3 ? &TYPE_FONTS[font] : font >= DISK_FIRST ? &DISK_FONTS[font - DISK_FIRST] : font >= CART_FIRST ? &CART_FONTS[font - CART_FIRST] : nullptr; }
 int iabs(int v) { return v < 0 ? -v : v; }
 int c15(int v) { return clampi(v, 0, 15); }
 Rgb12 rgb12(int r, int g, int b) { return Rgb12((c15(r) << 8) | (c15(g) << 4) | c15(b)); }

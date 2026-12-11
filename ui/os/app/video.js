@@ -14,9 +14,13 @@ const vid = A.vid = /** @type {VidApi} */ ({}); // (filled in below, and by os/h
 vid.GENS = ['BARS', 'PLASMA', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'WORDS', 'CLIP', 'GRID', 'SWOOP', 'GLOBE', 'FLARE', 'LASER', 'USER'];
 // WORDS's type (43.10): the font from the chip's type ROM (the first four) or TYPE CARTRIDGE 1 (43.13: the next
 // eight), and its look. A song keeps the face by name, so it says which cartridge it needs.
-vid.FONTS = ['SANS', 'WIDE', 'SERIF', 'PIXEL', 'NEWS', 'ROUND', 'SCRIPT', 'TECHNO', 'SLAB', 'TERMINAL', 'SPORT', 'STENCIL'];
+vid.FONTS = ['SANS', 'WIDE', 'SERIF', 'PIXEL', 'NEWS', 'ROUND', 'SCRIPT', 'TECHNO', 'SLAB', 'TERMINAL', 'SPORT', 'STENCIL',
+  'BLOCK', 'DOTS', 'OUTLINE', 'STRIPES', 'SLANT', 'SHADOW', 'BUBBLE', 'TALL'];
+// FACES DISK 1 (43.32): eight pixel faces of the machine's own, after the cartridge's (the chip's fonts 12..19)
+vid.DISK = { name: 'FACES DISK 1', first: 12 };
+vid.isDiskFace = f => vid.FONTS.indexOf(f) >= vid.DISK.first;
 vid.CART = { name: 'TYPE CARTRIDGE 1', first: 4 };
-vid.isCartFace = f => vid.FONTS.indexOf(f) >= vid.CART.first;
+vid.isCartFace = f => { const k = vid.FONTS.indexOf(f); return k >= vid.CART.first && k < vid.DISK.first; };
 vid.LOOKS = ['CHROME', 'AIRBRUSH', 'NEON', 'SOLID'];
 vid.BLENDS = ['ADD', 'MULTIPLY', 'SCREEN', 'DIFFERENCE', 'KEY'];
 vid.FPS = [30, 25];

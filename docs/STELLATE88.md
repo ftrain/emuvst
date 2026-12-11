@@ -6286,6 +6286,36 @@ D dorian at 104, 56 bars, the machine's eight tracks. What it shows, and where:
 
 An AUDIO track is the one kind it has none of: a take is recorded, not written.
 
+### 43.32 FACES DISK 1: eight pixel faces beside the cartridge (2026-12-11, as built; roadmap 4.5)
+
+A second set of faces for WORDS, on a disk in the card's drive: the chip's fonts 12 to 19, after the type ROM's four
+and TYPE CARTRIDGE 1's eight (43.13), in the cartridge's format (`TypeGlyph`, `TypeFont`, 4 bits a pixel) and drawn
+by the same code with the same four looks. They are the machine's own: one alphabet of 95 characters drawn by hand on
+a grid 7 wide and 9 high, with 3 rows below the line (`tools/make_vse_disk.js`, which writes
+`src/vse88/VseDiskData.inc`, checked in), and eight ways of setting its squares, three pixels a square:
+
+| Face | How its squares are set |
+|---|---|
+| BLOCK | struck twice, a square apart: the heavy weight, solid |
+| DOTS | a lamp a square, as a sign of lamps |
+| OUTLINE | the heavy weight's edge alone |
+| STRIPES | the heavy weight with every third line dark |
+| SLANT | the heavy weight leaning, a pixel over every four lines |
+| SHADOW | the plain weight, its shadow two pixels down and across at less than half |
+| BUBBLE | the heavy weight with its corners worn round |
+| TALL | the plain weight on squares two wide and three high |
+
+The disk is the machine's, as the cartridge is (kept on this machine, `s88.vse.disk`; in, at first): `vid.disk`
+takes it out or puts it in, on SETUP's CARTRIDGE AND DISK panel on HI-RES (EJECT DISK beside EJECT CART, the
+faces named under them) and under FACES DISK 1 on LO-RES SETUP. Out, a disk face is drawn as SANS (`Chip::disk`,
+`vse_disk`), the song keeps its face by name, and it says once which faces it wants. The cartridge's state does not
+touch the disk's faces. The chip's module grows from 613 to 790 KB.
+
+Tests: `tests/vse88.cpp` (each face draws, each differs, in every look; the golden of the eight; in, out, and with
+the cartridge out), `tests/ui/disk.js` (the real chip in node: the faces, the drive, the song's line, both screens).
+BLOCKS and PAINT's TEXT list their faces by the cartridge's rule and are as they were, but PAINT's TEXT, which takes
+every face while the cartridge is in, now lists the disk's too.
+
 ## 45. The EXPANDED card, all of it: the disk, the slots, the MEMORY page (2026-12-08, roadmap 14.6)
 
 EXPANDED (`song.machine.expanded`, section 22) is the machine's memory card: 512 operator slots for 256, 8 MB of RAM
