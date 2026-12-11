@@ -1,6 +1,7 @@
 // MOTION and SOLID, VID's animation programs (docs/STELLATE88.md 43.21, 43.22): a scene made by commands alone (as a
 // script makes it); its frames change over time; on the air a channel's CLIP source plays the slot the scene draws
-// into, in time with the song; the views draw with their lints holding; a drag on the stage is a key.
+// into, in time with the song; the views draw with their lints holding; a drag on the stage is a key;
+// the pictures written in SPL run from an empty machine and move.
 'use strict';
 module.exports = (H, assert) => {
   const { M, K, V, U } = H, C = window.S88C, A = window.S88App, MA = A.motion, MO = window.S88Motion, vid = A.vid;
@@ -115,5 +116,24 @@ module.exports = (H, assert) => {
       assert.deepStrictEqual([...new Set(over)], [], 'controls that overlap');
     } finally { LO.grid = null; while (Doc.history.length > h0) V.undo(); closeAll(); C.exec('view.lores', { on: 0 }); C.exec('motion.scene', { value: 0 }); H.frames(2); }
   };
+  // the pictures written in SPL (ui/spl/pictures): each run from an empty machine through the app's host, as RUN runs it
+  for (const [file, what, solid] of [['title', 'a moving title', false], ['solid', 'a spinning solid', true]])
+    T['motion: ' + what + ' in SPL (ui/spl/pictures/' + file + '.spl), from an empty machine: it runs, a channel plays it, its frames change over time within the frame budget'] = async () => {
+      const fs = require('fs'), path = require('path'), start = V.clone(M.song);
+      try {
+        await C.exec('song.init', {}, { confirmed: true }); H.frames(1);
+        const r = await window.S88Spl.run(fs.readFileSync(path.join(__dirname, '..', '..', 'ui', 'spl', 'pictures', file + '.spl'), 'utf8'), A.splHost);
+        assert(r.ok, file + '.spl, line ' + r.line + ': ' + r.error);
+        const sc = MA.scenes(M.song).find(Boolean); assert(sc && sc.shapes.length >= 3, 'a scene with its shapes');
+        assert.strictEqual(sc.shapes.some(sh => MO.isSolid(sh.kind)), solid); assert.deepStrictEqual(MA.onAir(M.song, sc), [0], 'on channel 1');
+        const k = MA.scenes(M.song).indexOf(sc), fr = [0, 4, 8, 12, 16, 20, 24, 28].map(t => MA.render(M.song, k, t));
+        assert.strictEqual(new Set(fr.map(f => hash(f.px))).size, fr.length, 'eight frames over the two bars, each its own');
+        for (const f of fr) assert(f.pixels > 0 && f.cost < MA.budget(M.song), 'a frame costs ' + f.cost + ' cycles of ' + MA.budget(M.song));
+        if (solid) assert(fr[0].tris > 100, 'polygons drawn: ' + fr[0].tris);
+        // and the source: the slot's frame at the cursor, another when the cursor moves
+        const l0 = vid.liveClip(M.song, sc.slot); C.exec('motion.at', { value: 12 }); const l1 = vid.liveClip(M.song, sc.slot);
+        assert(l0 && l1 && hash(l0.frames[0]) !== hash(l1.frames[0]), 'the channel\'s clip moves with the time');
+      } finally { A.setSong(start); H.frames(1); }
+    };
   return T;
 };
