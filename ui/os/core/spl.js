@@ -34,6 +34,10 @@
   const KW1 = ['let', 'repeat', 'as', 'end', 'if', 'else', 'say', 'fail', 'and', 'or', 'not', 'true', 'false', 'spl', 'song'];
   const KW2 = ['for', 'in', 'while', 'break', 'continue', 'def', 'return', 'use', 'none', 'here'];
   const KEYWORDS = new Set(KW1.concat(KW2));
+  // a word SPL keeps for itself, said as such where a name was wanted (break, list, type: not a name of the script's)
+  /** @param {any} t @returns {string} */
+  const reserved = t => !t || t.t !== 'id' ? '' : KEYWORDS.has(t.v) ? t.v.toUpperCase() + ' IS A RESERVED WORD: PICK ANOTHER NAME'
+    : FUNCS.has(t.v) ? t.v.toUpperCase() + ' IS RESERVED (ONE OF SPL\'S OWN FUNCTIONS): PICK ANOTHER NAME' : '';
   // blocks written in a notation of their own (a MANGLE's formulas, os/core/spl-mangle.js): WORD NAME ... END, the lines
   // between kept as written and read by the block's reader into calls of a library's functions: { lib, calls: [[f, ...values]] }
   /** @type {Record<string, { read: (head: any[], lines: { line: number, text: string }[], line: number) => { lib: string, calls: any[][] } }>} */
@@ -167,7 +171,7 @@
         const parts = t.v.split('.');
         if (parts[0] === 'song') return postfix({ k: 'read', path: parts.slice(1) });
         if (parts[0] === 'here') { two('HERE'); return postfix({ k: 'read', path: parts.slice(1), here: true }); }
-        if (KEYWORDS.has(parts[0])) throw spErr(line, 'WHAT IS ' + t.v.toUpperCase() + ' DOING THERE?');
+        if (KEYWORDS.has(parts[0])) throw spErr(line, parts[0].toUpperCase() + ' IS A RESERVED WORD, NOT A NAME');
         if (parts.length > 1) { if (ver < 2) throw spErr(line, 'NO NAME ' + t.v.toUpperCase() + ' (A READ BEGINS WITH SONG)'); return postfix({ k: 'get', a: { k: 'var', n: parts[0] }, path: parts.slice(1) }); }
         return postfix({ k: 'var', n: t.v });
       }
@@ -213,20 +217,23 @@
         const two = (/** @type {string} */ what) => { if (version < 2) throw spErr(line, what + ' IS SPL 2'); };
         const rest = (/** @type {any[]} */ r) => { if (r.length) throw spErr(line, 'MORE THAN WANTED: ' + r.map(x => x.v).join(' ')); };
         const ex = (/** @type {any[]} */ t) => expr(t, line, version);
-        const name = (/** @type {any} */ t, /** @type {string} */ why) => { if (!t || t.t !== 'id' || KEYWORDS.has(t.v) || t.v.includes('.') || FUNCS.has(t.v)) throw spErr(line, why); return t.v; };
+        const name = (/** @type {any} */ t, /** @type {string} */ why) => { if (reserved(t)) throw spErr(line, reserved(t)); if (!t || t.t !== 'id' || t.v.includes('.')) throw spErr(line, why); return t.v; };
         const inLoop = () => stack.some(s => s.kind === 'loop'), inDef = () => stack.some(s => s.kind === 'def');
         if (kw('spl')) { if (n > 0 && root.length) throw spErr(line, 'SPL GOES ON THE FIRST LINE'); version = tk[1] && tk[1].t === 'num' ? tk[1].v : -1; if (version !== 1 && version !== 2) throw spErr(line, 'THIS MACHINE RUNS SPL 1 AND 2'); continue; }
         if (w.t === 'id' && BLOCKS[w.v] && tk[1] && (tk[1].t === 'id' || tk[1].t === 'str')) { two('A ' + w.v.toUpperCase() + ' BLOCK'); raw = { word: w.v, head: tk.slice(1), lines: [], line, body: top.body }; continue; }
         if (kw('end')) { if (stack.length === 1) throw spErr(line, 'END WITH NOTHING TO END'); rest(tk.slice(1)); stack.pop(); continue; }
         if (kw('else')) { if (top.kind !== 'if' || top.inElse) throw spErr(line, 'ELSE WITHOUT IF'); rest(tk.slice(1)); top.inElse = true; top.body = top.node.no; continue; }
+        // a reserved word set as if it were a name: break = 1
+        if (w.t === 'id' && KEYWORDS.has(w.v) && tk[1] && tk[1].t === 'op' && tk[1].v === '=') throw spErr(line, reserved(w));
         if (kw('let')) {
+          if (tk[1] && tk[1].t === 'id' && KEYWORDS.has(tk[1].v)) throw spErr(line, reserved(tk[1]));
           if (!tk[1] || tk[1].t !== 'id' || KEYWORDS.has(tk[1].v) || tk[1].v.includes('.')) throw spErr(line, 'LET WANTS A NAME');
           if (!tk[2] || tk[2].v !== '=') throw spErr(line, 'LET WANTS =');
           const { e, rest: r } = ex(tk.slice(3)); rest(r); add({ k: 'let', n: tk[1].v, e }); continue;
         }
         if (kw('repeat')) {
           const { e, rest: r } = ex(tk.slice(1)); let as = null;
-          if (r.length) { if (r[0].v !== 'as' || !r[1] || r[1].t !== 'id' || KEYWORDS.has(r[1].v)) throw spErr(line, 'REPEAT N, OR REPEAT N AS A NAME'); as = r[1].v; rest(r.slice(2)); }
+          if (r.length) { if (r[0].v === 'as' && r[1] && r[1].t === 'id' && KEYWORDS.has(r[1].v)) throw spErr(line, reserved(r[1])); if (r[0].v !== 'as' || !r[1] || r[1].t !== 'id' || KEYWORDS.has(r[1].v)) throw spErr(line, 'REPEAT N, OR REPEAT N AS A NAME'); as = r[1].v; rest(r.slice(2)); }
           const s = add({ k: 'repeat', e, as, body: [] }); stack.push({ body: s.body, kind: 'loop', what: 'REPEAT', line }); continue;
         }
         if (kw('for')) {

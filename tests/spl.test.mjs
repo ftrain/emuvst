@@ -32,7 +32,11 @@ const fails = [
   ['repeat 99999\nend', 1, 'AT MOST'], ['say 1/0', 1, 'DIVIDED BY 0'], ['nope.cmd', 1, 'NO COMMAND'], ['else', 1, 'ELSE WITHOUT IF'],
   ['spl 3', 1, 'RUNS SPL 1 AND 2'], ['\n\ntrack.refuse', 3, 'REFUSED: NOT NOW'], ['song.ask', 1, 'ASKS FOR A VALUE'], ['track.select t="x"', 1, 'NOT INT'],
   ['fail "STOP " + 3', 1, 'STOP 3'], ['say "open', 1, 'NOT CLOSED'], ['say 1 $ 2', 1, 'WHAT IS $'], ['song.bpm 4', 1, 'NAME=VALUE'],
-  ['let i = 0\nrepeat 4096\n  repeat 4096\n    i = i + 1\n  end\nend', 4, 'STEPS'], ['repeat 4096 as i\n  song.bpm value=1\n  song.bpm value=2\nend', 2, 'COMMANDS'],
+  ['let i = 0\nrepeat 4096\n  repeat 4096\n    i = i + 1\n  end\nend', 4, 'STEPS'],
+  // a reserved word as a name says so (break, continue: SPL's words; list, type: its functions)
+  ['let break = 1', 1, 'BREAK IS A RESERVED WORD'], ['break = 1', 1, 'BREAK IS A RESERVED WORD'], ['say 1 + break', 1, 'BREAK IS A RESERVED WORD'],
+  ['def f(list)\nend', 1, 'LIST IS RESERVED'], ['def type(a)\nend', 1, 'TYPE IS RESERVED'], ['for type in [1]\nend', 1, 'TYPE IS RESERVED'],
+  ['for x in [1] as list\nend', 1, 'LIST IS RESERVED'], ['repeat 2 as continue\nend', 1, 'CONTINUE IS A RESERVED WORD'], ['repeat 4096 as i\n  song.bpm value=1\n  song.bpm value=2\nend', 2, 'COMMANDS'],
 ];
 for (const [src, line, want] of fails) {
   const r = await run(src);
