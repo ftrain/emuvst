@@ -92,9 +92,8 @@ const factoryGraph = f => ({ knobs: f.knobs.slice(), nodes: f.nodes.map(([id, ty
 // on the insert's four knobs, each knob over the setting's range and set where the insert starts
 /** @type {{ name: string, about: string, ported: boolean }[]} */
 const MACHINE = MC.NATIVES.map(([name]) => {
-  const t = M.INSERT_TYPES.find(x => x.name === name), ported = !!(MC.PORTED && MC.PORTED[name]);
-  const what = t && t.help ? t.help : 'THE MACHINE\'S ' + name;
-  return { name, ported, about: ported ? what + '. IN MICROCODE, BIT FOR BIT ITS C++' : what + '. THE MACHINE\'S OWN, IN ITS C++: A NATIVE BLOCK UNTIL IT IS PORTED' };
+  const ported = !!(MC.PORTED && MC.PORTED[name]);
+  return { name, ported, about: ported ? 'IN MICROCODE, BIT FOR BIT AS ITS C++' : 'A NATIVE BLOCK, THE EFFECT IN ITS C++' };
 });
 A.DESIGN_MACHINE = MACHINE;
 /** @type {(i: number) => MicroProg} */
@@ -142,7 +141,7 @@ C.defs('design', [
   { id: 'design.newMenu', args: { open: 'fn?' }, label: 'NEW', icon: 'plus', when: c => progs(c.s).length < 64, whyNot: () => '64 designs at most', tip: 'A new music effect: empty, or from one of the factory\'s patches', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'design.openMenu', args: { open: 'fn?' }, label: 'OPEN THE MACHINE\'S', icon: 'folder', when: c => progs(c.s).length < 64, whyNot: () => '64 designs at most', tip: 'One of the machine\'s own effects, opened as a design of yours', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'design.open', args: { value: 'int' }, label: 'OPEN THE MACHINE\'S', noIcon: 'a choice', when: c => progs(c.s).length < 64, whyNot: () => '64 designs at most',
-    tip: (c, a) => a.value != null && MACHINE[a.value] ? 'Open the machine\'s own ' + MACHINE[a.value].name + ' as a design of yours: ' + D_(MACHINE[a.value]) : 'One of the machine\'s own effects, opened as a design of yours',
+    tip: (c, a) => a.value != null && MACHINE[a.value] ? 'Open the machine\'s ' + MACHINE[a.value].name + ' as a design of yours' : 'One of the machine\'s own effects, opened as a design of yours',
     opts: () => MACHINE.map(m => ({ label: m.name, tip: D_(m) })), gen: (c, r) => ({ value: rnd(r, MACHINE.length) }),
     run: (c, a) => {
       const i = clamp(a.value | 0, 0, MACHINE.length - 1), list = progs(c.s), e = machineEntry(i);

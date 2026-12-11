@@ -11,11 +11,14 @@
     {
       "name": "TOOLS AND DESIGNS",
       "where": "the left",
-      "text": "The six tools, then the song's designs. NEW makes one: empty, or from a factory patch (TAPE DELAY, AUTO-WAH, TREMOLO, RING MOD, DIRT BOX). Rename, delete, and USE puts the design on the track as a USER insert.",
+      "text": "The six tools, then the song's designs. NEW makes one: empty, or from a factory patch (TAPE DELAY, AUTO-WAH, TREMOLO, RING MOD, DIRT BOX). OPEN THE MACHINE'S opens one of the machine's own effects as a design of yours: the ECHO in its microcode, the others as a native block, the effect itself, its settings on the four knobs. Rename, delete, and USE puts the design on the track as a USER insert.",
       "cmds": [
         "design.tool",
         "design.prog",
+        "design.newMenu",
         "design.new",
+        "design.openMenu",
+        "design.open",
         "design.rename",
         "design.remove",
         "design.use",

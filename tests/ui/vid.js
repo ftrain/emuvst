@@ -13,7 +13,7 @@ module.exports = (H, assert) => {
     const start = V.clone(M.song), vid = V.vid;
     assert(V.page('vid') && V.pages.find(p => p.key === 'vid' && !p.parent), 'a VID tab');
     vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm'));
-    H.page('vid'); await vid.load(); await H.tick(3); H.page('vid');
+    C.exec('vid.view', { value: 0 }); H.page('vid'); await vid.load(); await H.tick(3); H.page('vid'); // (the picture's view: a test before may have left PAINT up)
     assert(vid.ready(), 'the chip loaded: ' + vid.state + ' ' + vid.why);
     for (const id of ['vid.pic', 'vid.meter', 'vid.full', 'vid.gen0', 'vid.blend3', 'vid.mute2', 'vid.solo1', 'vid.fader0', 'vid.from3', 'vid.seed0', 'vid.zoom0', 'vid.env0'])
       assert(H.hit(id), 'on the page: ' + id);

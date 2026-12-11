@@ -14,7 +14,11 @@ const short = (/** @type {string} */ id) => { const c = /** @type {any} */ (C.ge
 let toBg = false; // (what a tap on the palette sets: the drawing colour, or the background)
 // ---- rows
 const blank = { label: '' };
-const btn = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label, /** @type {string | null} */ icon, /** @type {any} */ o = null) => ({ btn: Object.assign({ cmd, args, label, icon }, o || {}) });
+// (LO-RES draws an icon only from its own two-dot drawing, 24 px: one without it is left off, its button in words)
+const two = (/** @type {string | null | undefined} */ ic) => !!ic && G.iconSizes(ic).includes(24);
+const btn = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label, /** @type {string | null} */ icon, /** @type {any} */ o = null) => {
+  return { btn: Object.assign({ cmd, args, label, icon: two(icon) ? icon : null }, o || {}) };
+};
 // a value as a bar: a drag that changes the song is one undo step (HI-RES's merge)
 const bar = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label, /** @type {any} */ o = null) => ({ h: LO.ROW, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => {
   const b = C.bind(cmd, args), set = (/** @type {number} */ v) => { if (v !== b.get()) C.exec(cmd, Object.assign({}, args, { value: v }), { merge: K.drag ? 'drag:' + K.drag.t0 : null }); };
@@ -35,7 +39,9 @@ function topRows(/** @type {number} */ w) {
     { label: n ? 'FRAME ' + (u.frame + 1) + '/' + n : 'NO FRAMES', col: 'ink', w: '1fr' }, Object.assign(btn('paint.frame', { value: Math.min(Math.max(0, n - 1), u.frame + 1) }, '', 'right'), { w: 28 })] });
   rows.push(...fit(['paint.addFrame', 'paint.delFrame', 'paint.clear'].map(id => btn(id, {}, short(id), null)), w));
   // the tools, an icon each (its name in its tip, and on TOOL)
-  rows.push({ head: 'TOOLS' }, ...rowsOf(PT.tools.map(t => btn('paint.tool', { key: t.key }, '', t.icon, { on: u.tool === t.key })), perRow(w, 32)));
+  const pics = PT.tools.filter(t => two(t.icon)), words = PT.tools.filter(t => !two(t.icon)); // (those without a two-dot drawing: by name)
+  rows.push({ head: 'TOOLS' }, ...rowsOf(pics.map(t => btn('paint.tool', { key: t.key }, '', t.icon, { on: u.tool === t.key })), perRow(w, 32)),
+    ...rowsOf(words.map(t => btn('paint.tool', { key: t.key }, t.name, null, { on: u.tool === t.key })), perRow(w, 68)));
   // the brushes, each drawn as it is, and the one picked up; then the draw mode
   const ks = PT.BRUSHES.map((_, i) => i).concat(PT.custom ? [-1] : []);
   rows.push({ head: 'BRUSHES' }, ...rowsOf(ks.map(k => ({ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ bw, /** @type {number} */ bh) => brushCell(k, x, y, bw, bh) })), perRow(w, 32)));
