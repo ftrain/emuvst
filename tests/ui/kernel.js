@@ -937,7 +937,8 @@ module.exports = (H, assert) => {
   T['no knobs: the toolkit has no knob widget, no page draws a rotary control; values are bars (14.2)'] = async () => {
     assert.strictEqual(K.knob, undefined, 'no K.knob'); assert.strictEqual(K.miniKnob, undefined, 'no K.miniKnob');
     const files = H.osFiles();
-    for (const f of files) assert(!/K\.(mini)?[kK]nob\b|[kK]nob\s*=\s*\(/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '')), path.basename(f) + ' draws no knob');
+    // (a word before K is another name: THE RACKS' faceplates, RK.knob, are a module's rows, not the toolkit's widget)
+    for (const f of files) assert(!/\bK\.(mini)?[kK]nob\b|[kK]nob\s*=\s*\(/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '')), path.basename(f) + ' draws no knob');
     for (const p of VIEWS()) { H.page(p.key); assert(!K.hits.some(h => /knob/i.test(h.kind || '')), p.key + ': no knob region'); }
   };
   T['icons: made from their vector sources; every icon the pages named exists, at a size it is drawn at; colour icons outlined in black'] = async () => {

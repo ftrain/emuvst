@@ -206,7 +206,7 @@ PP.SETTINGS = [
   { key: 'colours', label: 'COLOURS', tip: 'How many colours a palette of its own has: 16 or 32 is 1988', min: 2, max: 255 },
   { key: 'bright', label: 'BRIGHT', tip: 'Brightness: the photo lighter or darker before its colours are chosen', min: -100, max: 100 },
   { key: 'contrast', label: 'CONTRAST', tip: 'Contrast: the lights and darks pushed apart, or pulled together', min: -100, max: 100 },
-  { key: 'poster', label: 'POSTER', tip: 'Posterise: how many levels each of red, green and blue keeps. 16: all', min: 2, max: 16 },
+  { key: 'poster', label: 'POSTER', tip: 'Posterise: how many levels each of red, green and blue keeps (16 is all)', min: 2, max: 16 },
   { key: 'fit', label: 'FIT', tip: 'FILL cuts what does not fit, FIT shows all of it, STRETCH pulls it', min: 0, max: PH.FITS.length - 1, list: PH.FITS },
   { key: 'zoom', label: 'ZOOM', tip: 'How close: 100 is all the photo that fits, 800 an eighth of it', min: 100, max: 800 },
   { key: 'x', label: 'ACROSS', tip: 'The part of the photo shown, left to right. Or drag the photo', min: -100, max: 100 },

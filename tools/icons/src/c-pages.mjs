@@ -113,6 +113,9 @@ export const icons = {
     24: P => { P.rect(3, 4, 18, 15, 'S').outline(); P.rect(5, 6, 14, 11, 'K'); for (let i = 0; i < 3; ++i) P.rect(7 + i, 8 + i, 1, 1, 'D').rect(7 + i, 14 - i, 1, 1, 'D'); P.rect(12, 14, 4, 1, 'D'); return P; },
     32: P => { P.rect(4, 6, 24, 20, 'S').outline(); P.rect(6, 8, 20, 16, 'K'); for (let i = 0; i < 4; ++i) P.rect(9 + i, 11 + i, 2, 1, 'D').rect(9 + i, 18 - i, 2, 1, 'D'); P.rect(16, 18, 6, 2, 'D'); return P; } },
   singer: { is: 'a singer, head and shoulders, mouth open on a note: one voice of the choir (the shirt takes the accent, the track colour)',
+    lint: { thin: 'at 12 a face is its eyes and mouth: the skin between them is a pixel', speck: 'at 12 a face is its eyes and mouth: the skin between them is a pixel' },
+    12: P => P.bits(2, 1, [' nnnn ', 'nnnnnn', 'ssssss', 'ssssss', 'ssssss', ' ssss ', '  ss  ']).bits(1, 8, [' ++++++ ', '++++++++']).outline()
+      .px(3, 4, 'K').px(6, 4, 'K').rect(4, 6, 2, 1, 'K').rect(10, 1, 1, 4, 'K').rect(9, 4, 2, 2, 'K'),
     16: P => P.bits(3, 2, [' nnnnnn ', 'nnnnnnnn', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', ' ssssss ', '  ssss  ', '   ss   ']).bits(2, 11, [' ++++++++ ', '++++++++++', '++++++++++']).outline()
       .px(5, 5, 'K').px(8, 5, 'K').rect(6, 7, 2, 2, 'K').rect(13, 2, 1, 5, 'K').px(14, 3, 'K').rect(12, 6, 2, 2, 'K'),
     24: P => P.bits(6, 2, ['   nnnnnn   ', ' nnnnnnnnnn ', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn', 'ssssssssssss', 'ssssssssssss', 'ssssssssssss', 'ssssssssssss', 'ssssssssssss', ' ssssssssss ', '  ssssssss  ', '   ssssss   ', '    ssss    ', '    ssss    '])

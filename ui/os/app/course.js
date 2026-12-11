@@ -176,7 +176,8 @@ const checkNow = () => {
   const co = CO, p = ph(); if (!co || !p) return null; const [ct, lt] = pair('task'), o = { cf: notesOf(ct), cp: notesOf(lt), species: p.check, key: M.song.key, scale: M.song.scale };
   const X = own(p.check), r = X ? judge(ct, lt, p.check) : CP.check(o), ms = r.ok || X ? [] : CP.mends(o);
   co.passed[co.at] = r.ok; const sp = typeof p.check === 'string' ? 'THIS PHASE' : CP.SPECIES[p.check] || '';
-  Object.assign(U.course, { marks: r.marks, mends: ms, ok: r.ok ? 1 : 0, checked: 1, open: 1, shown: U.course.shown || 'task',
+  Object.assign(U.course, { marks: r.marks, mends: ms, ok: r.ok ? 1 : 0, checked: 1, open: 1, shown: 'task', // (the marks are on the line: after SHOW the example's voices hid them)
+   
     lines: r.ok ? ['IT HOLDS: EVERY RULE OF ' + sp + ' KEPT. NEXT GOES ON.'] : [r.marks.length + (r.marks.length > 1 ? ' THINGS' : ' THING') + ' TO MEND (MARKED ON THE NOTES):'].concat(r.marks.map((/** @type {CPMark} */ m, /** @type {number} */ i) => (i + 1) + '. ' + (m.unit ? 'NOTE ' + m.unit + ': ' : '') + m.text + (ms[i] ? '. TRY: ' + /** @type {CPMend} */ (ms[i]).text : ''))) });
   if (r.ok) note(q => { q.done[co.at] = 'passed'; });
   return r;
@@ -202,7 +203,7 @@ C.defs('global', [
     run: async (c, a) => { const name = String(a.name), at = leftAt(name); if (at < 0) return null;
       const co = CO; if (co && co.name === name && co.at === 0 && co.marks[0] != null) { hush(); let n = 0; while (Doc.history.length > co.marks[0] && Doc.canUndo() && n++ < 400) A.undo(); } // (just opened: its first phase taken back)
       await begin(name, at); return null; } },
-  { id: 'course.forget', args: { name: 'str' }, label: 'FORGET PROGRESS', icon: 'trash', tip: (c, a) => 'Forget what is done of ' + UP(a) + ': it starts again at its first phase, every cantus its first',
+  { id: 'course.forget', args: { name: 'str' }, label: 'FORGET PROGRESS', icon: 'trash', tip: (c, a) => 'Forget what is done of ' + UP(a) + ': back to its first phase and first cantus',
     when: (c, a) => !!kept[String(a.name)], whyNot: (c, a) => 'Nothing kept of ' + UP(a), gen: () => ({ name: 'counterpoint' }),
     confirm: { title: 'FORGET PROGRESS', text: (c, a) => 'Forget what is done of ' + UP(a) + '? What it wrote in your songs stays.', ok: 'FORGET' },
     run: (c, a) => { delete kept[String(a.name)]; keep(); Host.say('FORGOT ' + UP(a) + ': IT STARTS AGAIN AT ITS FIRST PHASE'); } },
@@ -230,7 +231,7 @@ C.defs('global', [
   { id: 'course.show', args: { which: 'str?' }, label: (c, a) => WHICH(a) === 'task' ? 'WRITE' : 'SHOW', icon: 'pPattern', tip: (c, a) => WHICH(a) === 'task' ? 'Write your line on NOTES, the cantus shown under it' : 'See the example on NOTES: both voices, the intervals figured',
     when: (c, a) => { const p = ph(); return !!p && (WHICH(a) === 'task' ? !!p.task : !!p.example); }, whyNot: () => CO ? 'Nothing to show in this phase' : noCourse, gen: () => ({}),
     run: (c, a) => show(WHICH(a)) },
-  { id: 'course.check', args: {}, label: 'CHECK', icon: 'check', tip: 'Check your line by the rules of this phase: the marks on the notes, a line each on the card, and a mend where one is near', when: () => !!(ph() || { check: 0 }).check,
+  { id: 'course.check', args: {}, label: 'CHECK', icon: 'check', tip: 'Check your line by this phase\'s rules: marks on the notes, mends where near', when: () => !!(ph() || { check: 0 }).check,
     whyNot: () => CO ? 'Nothing to check in this phase: NEXT goes on' : noCourse, gen: () => ({}),
     run: () => { const r = checkNow(); if (r) Host.say(r.ok ? 'IT HOLDS' : r.marks.length + ' TO MEND: ' + r.marks[0].text); } },
   { id: 'course.mend', args: { k: 'int?' }, label: 'TRY THE MEND', icon: 'pencil', tip: () => { const m = mendOf(); return m ? 'Move ' + m.text.toLowerCase().replace(/^(\w+)/, s => s.toUpperCase()) + ': it clears mark ' + (m.mark + 1) + ' (UNDO takes it back)' : 'The nearest mend the check found'; },

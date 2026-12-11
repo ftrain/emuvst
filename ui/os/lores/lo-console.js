@@ -5,7 +5,7 @@
 'use strict';
 const G = window.S88G, K = window.S88K, V = window.S88V, LO = /** @type {S88LoRes} */ (V.lo), A = window.S88App, C = window.S88C, U = V.U;
 const INK = { in: 'g5', out: 'ink', err: 'rec', say: 'select' };
-const opts = { get: () => U.console.draft || '', set: (/** @type {string} */ v) => { U.console.draft = v; }, upper: false, allowEmpty: true, font: 'small', cmd: 'console.line',
+const opts = { get: () => U.console.draft || '', set: (/** @type {string} */ v) => { U.console.draft = v; }, upper: false, allowEmpty: true, max: 500, font: 'small', cmd: 'console.line',
   tip: 'The line: a command, SPL or a word such as help', placeholder: 'help · ls 0 · in section 1' };
 const run = (/** @type {string} */ v) => { U.console.draft = ''; C.exec('console.line', { value: v }); };
 const draft = () => K.edit && K.edit.id === 'lo.con.field' ? K.edit.value : U.console.draft || '';

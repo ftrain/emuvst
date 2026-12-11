@@ -164,7 +164,7 @@ C.defs('sound', [
   { id: 'op.copy', args: { k: 'int' }, label: 'COPY TO THE NEXT', icon: 'dup', when: (c, a) => !!opOf(c, a.k), tip: 'Copy this operator to the next one', gen: kArgs, run: (c, a) => { Host.say('Copied ' + OPN[a.k] + ' to ' + OPN[(a.k + 1) % 4]); return [O.set(PP(c).concat('ops', (a.k + 1) % 4), O.clone(opOf(c, a.k)))]; } },
   // CHORUS (spec 57.1): the unison tuned by a frequency ratio, not DETUNE's cents; on, it doubles a single voice
   { id: 'op.chorus', args: { k: 'int' }, label: 'CHORUS', short: 'CHORUS', noIcon: 'a field', when: (c, a) => unisonOk(opOf(c, a.k)), whyNot: 'Only an operator with a unison has a chorus',
-    tip: 'The unison tuned by a ratio: 1.005 thickens, 2.010 rings like a bell',
+    tip: 'Unison by a ratio: 1.005 thickens, 2.010 rings like a bell. OFF, SPRD tunes it',
     value: { path: (c, a) => PP(c).concat('ops', a.k, 'chorus'), min: () => 0, max: () => 8, def: () => 0, step: 0.001, fmt: (/** @type {number} */ v) => v > 0 ? 'x' + (+v).toFixed(3) : 'OFF' },
     gen: (c, r) => ({ k: rnd(r, 4), value: [0, 1.005, 2.01, 3.17][rnd(r, 4)] }) },
   { id: 'op.value', args: { k: 'int', key: 'str' }, label: 'AN OPERATOR SETTING', noIcon: 'a field', when: (c, a) => !!opOf(c, a.k) && !!OPF[a.key], tip: (c, a) => f(OPF, a.key)[5],
@@ -230,7 +230,7 @@ C.defs('sound', [
   // ADD RESYNTH kept (spec 57.8): the sample analysed once by the engine and kept in the operator (`rs`), played from there
   { id: 'op.resynth', args: { k: 'int' }, label: 'ANALYSE', icon: 'T_ADD', when: (c, a) => A.isResynth(opOf(c, a.k)) && D.sampleLabel(opOf(c, a.k)) !== 'NONE',
     whyNot: (c, a) => A.isResynth(opOf(c, a.k)) ? 'Choose its sample first' : 'An ADD operator on RESYNTH',
-    tip: (c, a) => ((opOf(c, a.k) || {}).rs ? 'Analyse the sample again: the partials as it has them, edits gone' : 'Keep the sample\'s partials with the song, to edit; as it is, they are found as it plays'),
+    tip: (c, a) => ((opOf(c, a.k) || {}).rs ? 'Analyse the sample again: the partials as it has them, edits gone' : 'Keep the sample\'s partials with the song, to edit. Until then, found as it plays'),
     gen: (c, r) => ({ k: rnd(r, 4) }), needs: c => { const k = U.op | 0, o = opOf(c, k), gs = D.sampleGroups();
       return !o || o.type !== 'ADD' ? ['op.kind', { k, type: 'ADD' }] : (o.wave | 0) !== 1 ? ['op.value', { k, key: 'wave', value: 1 }] : D.sampleLabel(o) === 'NONE' && gs.length ? ['op.sample', { k, group: gs[0].group }] : null; },
     run: (c, a) => rsOps(c, a.k, D.sampleLabel(opOf(c, a.k))) },

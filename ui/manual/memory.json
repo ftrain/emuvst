@@ -12,7 +12,10 @@
       "name": "VIEW AND CARD",
       "where": "the top right",
       "text": "MEMORY, CPU and SYSTEM change the view. CARD IN or CARD OUT shows whether the EXPANDED card is in; click it to put it in or take it out. EXPANDED in the SONGS menu on the top bar does the same.",
-      "cmds": ["memory.view", "machine.expanded"]
+      "cmds": [
+        "memory.view",
+        "machine.expanded"
+      ]
     },
     {
       "name": "ROM, RAM AND DISK",
@@ -49,6 +52,14 @@
       "where": "the whole page, with SYSTEM chosen",
       "text": "THE MACHINE AS IT RUNS: the sample rate, the latency, the load, late blocks, the slots in use, the memory, the screen. Under it, WHAT IT COMES TO: whether there is room to spare, the heaviest part and track, and what to change when it is tight.",
       "cmds": []
+    },
+    {
+      "name": "THE GM CARD",
+      "where": "MEMORY's GM slot (LO-RES: THE GM CARD: IN/OUT)",
+      "text": "A card of 128 instruments and a drum kit, kept off the machine until it is put in. Put it in here, or from the PRESET menu's ROM CARDS. It holds its own memory, so it takes nothing from RAM.",
+      "cmds": [
+        "machine.gm"
+      ]
     }
   ],
   "howto": [

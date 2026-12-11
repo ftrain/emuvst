@@ -69,12 +69,12 @@
     {
       "name": "THE CARD'S CONTROLS",
       "where": "the body of each card",
-      "text": "First the control that matters most for the kind: the wave of an OSC (with its picture), the RATIO of an FM, the shape of a PD, what plucks a PLUCK, the model of a DRUM. Then LEVEL: the operator's volume, or for a modulator how much it shapes the others. Then the rest: pitch, unison, pan, velocity and so on. The ADDITIVE wave shows sixteen bars, its partials: drag across them to draw.",
+      "text": "First the control that matters most: an OSC's wave (with its picture), an FM's RATIO, a PD's shape, what plucks a PLUCK, a DRUM's model. Then LEVEL: the operator's volume, or for a modulator how much it shapes the others. Then the rest: pitch, unison, pan, velocity. CHORUS tunes the unison by a ratio, not cents. The ADDITIVE wave shows sixteen bars, its partials: drag across them to draw.",
       "cmds": [
         "op.value",
+        "op.chorus",
         "menu.opWave",
-        "op.partial",
-        "op.chorus"
+        "op.partial"
       ]
     },
     {
@@ -253,6 +253,14 @@
       "cmds": [
         "track.dac",
         "machine.dac"
+      ]
+    },
+    {
+      "name": "A GM PROGRAM",
+      "where": "SOUND, PRESET, ROM CARDS, THE GM CARD",
+      "text": "With THE GM CARD in, its 128 programs and its kit open by family: pick one and the track plays it. A MIDI program change on a track's channel does the same, and channel 10 gives the kit.",
+      "cmds": [
+        "sound.gm"
       ]
     }
   ],

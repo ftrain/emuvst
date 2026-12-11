@@ -216,7 +216,7 @@ C.defs('global', [
     tip: 'Move a span of notes: how=up, down, oct, step, inv, rev, harm or del', gen: (c, r) => c.drum || !c.pat.notes.length ? null : { how: ['up', 'down', 'step', 'inv', 'rev', 'harm'][Math.floor(r() * 6)], by: 1 + Math.floor(r() * 3) },
     run: (c, a) => doPut(planMove(a), 'MOVE A PHRASE') },
   { id: 'phrase.fugue', args: Object.assign({ voices: 'int?', develop: 'bool?', stage: 'int?', tracks: 'list?' }, SPAN), label: 'A FUGUE', noIcon: 'typed', when: (c, a) => !planFugue(a).error, whyNot: (c, a) => planFugue(a).error,
-    tip: 'A fugue from the figure at a bar, a voice a melodic track; stage=1 to 6: so far', gen: (c, r) => c.drum ? null : { voices: 2 + Math.floor(r() * 3), stage: 1 + Math.floor(r() * 6) },
+    tip: 'A fugue from a bar\'s figure, a voice a melodic track. stage=N stops at N of 6', gen: (c, r) => c.drum ? null : { voices: 2 + Math.floor(r() * 3), stage: 1 + Math.floor(r() * 6) },
     run: (c, a) => doFugue(planFugue(a), 'A FUGUE') },
 ]);
 /** @param {string[]} ws @param {string} line */

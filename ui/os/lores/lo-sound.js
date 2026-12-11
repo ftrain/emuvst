@@ -69,7 +69,7 @@ function main(r, p) {
     { row: [B('lo.sheet', { kind: 'soundPresets' }, drum ? 'KITS' : 'PRESETS', 'star'), B('sound.init', {}, 'INIT', 'init'), B('sound.keep', {}, 'SAVE', 'save')] },
     { row: [B('lo.sheet', { kind: 'programs' }, 'TRACK SOUNDS ' + ((tr.programs || []).length + 1), 'pSound')] },
     { head: tr.name + ' · TRACK KIND' },
-    { row: [0, 1, 2, 3].map(v => B('track.mode', { v }, null, null, { col: 'amber', ink: 'ink' })) },
+    { row: [0, 1, 2, 3].map(v => ({ btn: { cmd: 'track.mode', args: { v }, col: 'amber', ink: 'ink' } })) }, // (no label of its own: the command's POLY, MONO, DRUMS, AUDIO)
   ]);
   if (drum) {
     rows.push({ head: 'PADS' });
@@ -172,7 +172,7 @@ LO.SHEETS.programs = () => { const tr = V.tr();
 LO.SHEETS.opWave = sh => { const op = V.patch().ops[sh.k] || {}, /** @type {LoItem[]} */ items = [];
   (M.WAVE_FAMILIES || []).forEach(f => { items.push({ head: f.name }); f.waves.forEach(w => items.push({ label: M.WAVES[w], cmd: 'op.value', args: { k: sh.k, key: 'wave', value: w }, on: (op.wave | 0) === w })); });
   return { title: 'OPERATOR ' + OPN[sh.k] + ': A WAVE', items }; };
-LO.SHEETS.opKind = sh => ({ title: 'OPERATOR ' + OPN[sh.k] + ' IS', items: D.OPTYPES.map(ty => ({ label: ty, icon: 'T_' + ty, hint: (M.OP_COST || {})[ty] ? M.OP_COST[ty] + ' SLOTS' : '', cmd: 'op.kind', args: { k: sh.k, type: ty }, on: ((V.patch().ops[sh.k] || {}).type || 'OFF') === ty })) });
+LO.SHEETS.opKind = sh => ({ title: 'OPERATOR ' + OPN[sh.k] + ' IS', items: D.OPTYPES.map(ty => ({ label: ty, icon: 'T_' + ty, hint: (M.OP_COST || {})[ty] ? M.OP_COST[ty] + (M.OP_COST[ty] === 1 ? ' SLOT' : ' SLOTS') : '', cmd: 'op.kind', args: { k: sh.k, type: ty }, on: ((V.patch().ops[sh.k] || {}).type || 'OFF') === ty })) });
 LO.SHEETS.opSample = sh => { const gs = D.sampleGroups(), /** @type {LoItem[]} */ items = [], op = V.patch().ops[sh.k] || {};
   D.sampleCats().forEach(cat => { const l = gs.filter(g => g.cat === cat); if (!l.length) return; items.push({ head: cat }); l.forEach(g => items.push({ label: g.group, hint: g.zones > 1 ? g.zones + ' ZONES' : '', cmd: 'op.sample', args: { k: sh.k, group: g.group }, on: D.sampleLabel(op) === g.group })); });
   return { title: 'OPERATOR ' + OPN[sh.k] + ': A SAMPLE', items }; };

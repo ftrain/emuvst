@@ -201,7 +201,7 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
   cueChoice('vid.cueBcol', 'bcol', 'BORDER COLOUR', vid.BCOLS, 'The colour of the band along the edge', true),
   { id: 'vid.cueRev', needs: cueNeeds, args: { k: 'int' }, label: 'REVERSE', icon: 'flip', tip: 'The wipe run the other way. An iris closes instead', on: (c, a) => !!((vid.cues((c || C.ctx()).s)[a.k | 0] || {}).rev),
     gen: cueGen(() => ({})), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, 'rev', (vid.cues(c.s)[a.k | 0] || {}).rev ? 0 : 1) },
-  cueChoice('vid.cueDo', 'do', 'DOES', vid.CUE_DO, 'In or out, cut or wiped over its beats; or WORDS, new text'),
+  cueChoice('vid.cueDo', 'do', 'DOES', vid.CUE_DO, 'In or out, cut or wiped over its beats, or WORDS: new text'),
   // text on a cue: a WORDS cue gives its channel its words from its bar on. ADD WORDS with nothing given puts one after
   // the last (the first on bar 1), on the channel the last was on (the first: a WORDS channel, or the one picked);
   // given a bar, a channel and the words (a line of SPL: vid.cueWords bar=4 ch=1 value="CHORUS"), exactly that cue

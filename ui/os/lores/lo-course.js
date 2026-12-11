@@ -9,7 +9,7 @@ const ABOUT = /** @type {Record<string, string>} */ ({ counterpoint: 'Two tunes 
   harmony: 'Four voices in the chorale style: the triad, spacing and doubling, parallels, common tones, inversions, cadences, the seventh, a tune harmonised.',
   bass: 'Bass lines under chords: the root, the beat, root and fifth, the chord\'s tones, octaves, leading in, walking, off the beat, an acid line.',
   drums: 'A groove a family, each on one of the kits: four on the floor, the backbeat, the hats\' shape, ghost notes, swing, half time, the clave, a broken beat, a fill.' });
-LO.add({ key: 'course', name: 'COURSES', icon: 'mHELP', tab: 'more', hi: null, tip: 'Courses: learn a craft a phase at a time, each with an example, a task and a check',
+LO.add({ key: 'course', name: 'COURSES', icon: 'mHELP', tab: 'more', hi: null, tip: 'Courses: a craft a phase at a time, with an example, a task and a check',
   views: [{ key: 'list', name: 'COURSES', covers: ['course.open', 'course.resume', 'course.forget', 'course.next', 'course.back', 'course.hear', 'course.show', 'course.check', 'course.skip', 'course.stop', 'course.card', 'course.cantus', 'course.mend'] }],
   draw(r, p) {
     const b = LO.header(r, p, { title: 'COURSES' }), c = A.course(), w = LO.textW(b), R = /** @type {any[]} */ ([]);
