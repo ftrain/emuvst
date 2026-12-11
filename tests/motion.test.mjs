@@ -1,4 +1,4 @@
-// MOTION's and SOLID's pure parts (docs/STELLATE88.md 43.21, 43.22), in node: the timeline (tweens, a key that waits
+// MOTION's and SOLID's pure parts (docs/STELLATE88.md 43.33, 43.34), in node: the timeline (tweens, a key that waits
 // for a note, a velocity that scales a move, a pitch that picks a position, a path followed), the shapes rasterised
 // into a frame of palette indexes, and the solids (meshes, the depth buffer, shading down a row of the palette),
 // with what each costs the chip.
@@ -118,9 +118,22 @@ T('GOURAUD runs the shade across a face; a dither mixes two steps; WIRE is the e
 T('the depth buffer: the nearer solid covers the farther whatever the order; farther is smaller; the camera goes round', () => {
   const two = (za, zb) => { const sc = MO.defScene(); sc.shapes.push(MO.defShape('CUBE', { w: 100, col: 40, dither: 0, keys: [key(0, { z: za })] }), MO.defShape('CUBE', { w: 100, col: 200, dither: 0, keys: [key(0, { x: 180, z: zb })] })); return MO.render(sc, 0).px; };
   const mid = 100 * 320 + 175; assert(two(0, 100)[mid] < 48 && two(0, 100)[mid] >= 32, 'the first is nearer'); assert(two(100, 0)[mid] >= 192, 'the second is nearer');
-  const far = MO.render(solid('CUBE', {}, { z: 400 }), 0), nearer = MO.render(solid('CUBE', {}, {}), 0); assert(Math.abs(far.pixels * 4 - nearer.pixels) < nearer.pixels * 0.1, 'twice as far, a quarter the pixels');
+  const far = MO.render(solid('CUBE', {}, { z: 400 }), 0), nearer = MO.render(solid('CUBE', {}, {}), 0); assert(Math.abs(far.pixels * 4 - nearer.pixels) < nearer.pixels * 0.15, 'twice as far, about a quarter the pixels (its front face is nearer than its middle): ' + far.pixels + ', ' + nearer.pixels);
   const sc = solid('CUBE', { dither: 0 }, {}); sc.cam.yaw = 45; const r = MO.render(sc, 0); assert.strictEqual(r.tris, 4, 'two faces from a corner');
   const pot = solid('TEAPOT', { n: 12 }, { ry: 0 }), a = hash(MO.render(pot, 0).px); pot.shapes[0].keys.push(key(16, { ry: 360 })); pot.bars = 1;
   assert.notStrictEqual(hash(MO.render(pot, 4).px), a, 'a spin is other pixels'); assert.strictEqual(hash(MO.render(pot, 0).px), a);
+});
+T('the camera keyed: the camera goes round between its keys, the lights move; a scene without keys has its own camera throughout', () => {
+  const sc = solid('CUBE', { dither: 0 }, {}); sc.bars = 1;
+  const a = MO.render(sc, 8); sc.camKeys = [MO.camKey(sc, 0), Object.assign(MO.camKey(sc, 16), { yaw: 90, level0: 0 })];
+  assert.strictEqual(hash(MO.render(sc, 0).px), hash(a.px), 'its first key is the scene\'s own camera');
+  assert.strictEqual(MO.render(sc, 8).tris, 4, 'half way round: two faces, from a corner'); assert.notStrictEqual(hash(MO.render(sc, 8).px), hash(a.px));
+  assert.strictEqual(MO.decode(MO.encode(sc)).cams.length, 2);
+});
+T('the camera lifted looks down: a cube lit from above shows its bright top above its front; lowered, its dark bottom below', () => {
+  const sc = solid('CUBE', { dither: 0 }, {}); sc.lights[0] = { az: 0, el: 80, level: 80 };
+  const faces = pitch => { sc.cam.pitch = pitch; const r = MO.render(sc, 0), f = {}; r.px.forEach((v, i) => { if (v) { const y = (i / 320) | 0; f[v] = f[v] || [999, 0]; f[v][0] = Math.min(f[v][0], y); f[v][1] = Math.max(f[v][1], y); } }); return Object.entries(f).sort((a, b) => a[1][0] - b[1][0]).map(e => +e[0]); };
+  const up = faces(40), down = faces(-40); assert.deepStrictEqual([up.length, down.length], [2, 2]);
+  assert(up[0] > up[1] && up[0] > down[0] && down[1] < up[1], 'looking down, the lit top above the front: ' + up + '; looking up, the front above the dark bottom: ' + down);
 });
 console.log('\n' + n + ' passed');

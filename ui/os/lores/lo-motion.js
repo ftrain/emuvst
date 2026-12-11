@@ -1,4 +1,4 @@
-// STELLATE 88: LO-RES MOTION and SOLID (docs/STELLATE88.md 43.21, 43.22; HI-RES's, os/hires/pages/v-motion.js). Two
+// STELLATE 88: LO-RES MOTION and SOLID (docs/STELLATE88.md 43.33, 43.34; HI-RES's, os/hires/pages/v-motion.js). Two
 // views of VID for a finger: the stage (HI-RES's own: a drag does what the tool says) across the top held upright, on
 // the left on its side; beside or under it the rows: the scene, the shapes to add (MOTION's flat ones, SOLID's
 // solids), the shape picked, the tools, the timeline's cursor and keys, the shape's settings and its pose at the
@@ -18,6 +18,18 @@ const bar = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {stri
   const b = C.bind(cmd, args), set = (/** @type {number} */ v) => { if (v !== b.get()) C.exec(cmd, Object.assign({}, args, { value: v }), { merge: K.drag ? 'drag:' + K.drag.t0 : null }); };
   return LO.bar('lo.mo.' + cmd.replace('.', '-') + Object.values(args).map(v => '.' + v).join(''), x, y, w, h, /** @type {any} */ (Object.assign(b, { min, max, set })), label, 'amber'); } });
 const pick = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label) => ({ pick: cmd, args, label });
+// the timeline's keys: the camera's along the top half (43.34), the picked shape's along the bottom (a key that waits,
+// red), the bars and beats ruled, the cursor; a tap or a drag along it moves the cursor
+const keysRow = (/** @type {MotionScene} */ sc, /** @type {MotionShape | null} */ sh) => ({ h: LO.ROW, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => {
+  const G = window.S88G, n = MO.len(sc), px = (/** @type {number} */ t) => x + 2 + Math.round((w - 5) * Math.min(n, t) / n), half = Math.floor((h - 4) / 2);
+  G.fill(x, y, w, h, 'well'); G.frame(x, y, w, h, 'wellLine2');
+  for (let t = 4; t < n; t += 4) G.fill(px(t), y + 1, 1, h - 2, t % 16 ? 'g3' : 'g6');
+  for (const k of sc.camKeys || []) G.fill(px(k.t) - 1, y + 2, 3, half, 'play');
+  if (sh) for (const k of sh.keys) G.fill(px(k.t) - 1, y + 2 + half, 3, half, k.wait ? 'rec' : 'amber');
+  G.fill(px(MA.at(M.song)), y + 1, 1, h - 2, 'white');
+  const go = (/** @type {number} */ mx) => C.exec('motion.at', { value: Math.max(0, Math.min(n, Math.round((mx - x - 2) * n / (w - 5)))) }, { merge: K.drag ? 'drag:' + K.drag.t0 : null });
+  return K.region(x, y, w, h, { id: 'lo.mo.keys', cursor: 'ew', cmd: 'motion.at', axis: 'x', tip: 'The keys: the camera\'s along the top, the shape\'s below. Tap or drag to move the cursor', down: go, move: go });
+} });
 const rowsOf = (/** @type {any[]} */ cells, /** @type {number} */ per) => { const out = []; for (let k = 0; k < cells.length; k += per) out.push({ row: cells.slice(k, k + per).concat(Array(per - Math.min(per, cells.length - k)).fill(blank)) }); return out; };
 const perRow = (/** @type {number} */ w, /** @type {number} */ min) => Math.max(2, Math.floor((w - K.SB() - LO.GAP + 2) / (min + 2)));
 /** a setting or a number of the pose: a choice as a list, a number as a bar */
@@ -29,7 +41,7 @@ function rows(/** @type {boolean} */ solid, /** @type {number} */ w) {
   out.push({ head: solid ? 'ADD A SOLID' : 'ADD A SHAPE' }, ...rowsOf(kinds.map((/** @type {string} */ kind) => btn(add, { kind }, kind)), Math.min(4, perRow(w, 60))));
   if (sc.shapes.length) out.push({ head: 'THE SHAPE' }, pick('motion.pick', {}, 'SHAPE'), { row: [btn('motion.del', {}, 'REMOVE'), btn('motion.raise', { d: -1 }, 'BEHIND'), btn('motion.raise', { d: 1 }, 'IN FRONT')] });
   out.push({ head: 'A DRAG ON THE STAGE' }, { row: MA.TOOLS.map((/** @type {string[]} */ t) => btn('motion.tool', { key: t[0] }, t[1])) });
-  out.push({ head: 'THE TIMELINE: ' + MA.timeText(MA.at(s)) }, bar('motion.at', {}, 'CURSOR', 0, MO.len(sc)));
+  out.push({ head: 'THE TIMELINE: ' + MA.timeText(MA.at(s)) }, keysRow(sc, sh), bar('motion.at', {}, 'CURSOR', 0, MO.len(sc)));
   if (sh) {
     out.push({ row: [btn('motion.keyGo', { d: -1 }, 'KEY', { icon: two('left') }), btn('motion.keyGo', { d: 1 }, 'KEY', { icon: two('right') })] }, { row: [btn('motion.key', {}, '+ KEY'), btn('motion.keyDel', {}, '- KEY')] });
     out.push(pick('motion.ease', {}, 'TWEEN'), btn('motion.wait', {}, 'WAIT FOR A NOTE'));
@@ -41,7 +53,7 @@ function rows(/** @type {boolean} */ solid, /** @type {number} */ w) {
   out.push({ head: 'THE SCENE' }, bar('motion.bars', {}, 'BARS', 1, MO.MAX_BARS), btn('motion.loop', {}, 'LOOP'), pick('motion.slot', {}, 'PLAYS INTO'),
     { text: 'ON CHANNEL', col: 'g5' }, ...rowsOf([0, 1, 2, 3].map(ch => btn('motion.air', { ch }, String(ch + 1))), w < 150 ? 2 : 4), pick('motion.track', {}, 'NOTES FROM'), bar('motion.bg', {}, 'BACKGROUND', 0, 255));
   if (solid) {
-    out.push({ head: 'CAMERA AND LIGHTS' }, ...Object.keys(MA.CAM).map(key => bar('solid.cam', { key }, MA.CAM[key][0], MA.CAM[key][2], MA.CAM[key][3])), bar('solid.amb', {}, 'ROOM LIGHT', 0, 100));
+    out.push({ head: 'CAMERA AND LIGHTS' + (MA.camKeyed(s) ? ', KEYED' : '') }, { row: [btn('solid.camKey', {}, '+ CAM KEY'), btn('solid.camKeyDel', {}, '- CAM KEY')] }, pick('solid.camEase', {}, 'CAMERA TWEEN'), ...Object.keys(MA.CAM).map(key => bar('solid.cam', { key }, MA.CAM[key][0], MA.CAM[key][2], MA.CAM[key][3])), bar('solid.amb', {}, 'ROOM LIGHT', 0, 100));
     for (let n = 0; n < 2; ++n) for (const key of Object.keys(MA.LIGHT)) out.push(bar('solid.light', { n, key }, 'LIGHT ' + (n + 1) + ' ' + MA.LIGHT[key][0], MA.LIGHT[key][2], MA.LIGHT[key][3]));
   }
   const cost = MA.cost(s);
@@ -70,4 +82,6 @@ LO.PATHS['motion.path'] = SHAPED.concat([['motion.tool', { key: 'PATH' }]]);
 LO.PATHS['motion.points'] = SCENE.concat([['motion.add', { kind: 'POLY' }], ['motion.tool', { key: 'DRAW' }]]);
 LO.PATHS['motion.text'] = SCENE.concat([['motion.add', { kind: 'TEXT' }]]);
 LO.PATHS['solid.spin'] = SOLID;
+LO.PATHS['solid.camKey'] = SCENE;
+LO.PATHS['solid.camKeyDel'] = LO.PATHS['solid.camEase'] = SCENE.concat([['solid.camKey', {}]]);
 })();

@@ -7,7 +7,9 @@ interface MotionKey { t: number; x: number; y: number; z: number; s: number; r: 
 /** a shape (flat) or a solid on the stage */
 interface MotionShape { kind: string; col: number; fill: number; w: number; h: number; n: number; pts: number[][]; text: string; clip: number; path: number[][]; follow: number; vel: number; pitch: string; shade: string; dither: number; keys: MotionKey[]; [k: string]: any }
 /** a scene: the stage, its length in bars, the camera and the lights */
-interface MotionScene { name: string; slot: number; bars: number; loop: number; bg: number; track: number; shapes: MotionShape[]; cam: { yaw: number; pitch: number; eye: number }; lights: { az: number; el: number; level: number }[]; amb: number; [k: string]: any }
+interface MotionScene { name: string; slot: number; bars: number; loop: number; bg: number; track: number; shapes: MotionShape[]; cam: { yaw: number; pitch: number; eye: number }; lights: { az: number; el: number; level: number }[]; amb: number; camKeys?: MotionCamKey[]; [k: string]: any }
+/** a camera key (43.34): the camera, the room and the two lights at a time */
+interface MotionCamKey { t: number; ease: string; yaw: number; pitch: number; eye: number; amb: number; az0: number; el0: number; level0: number; az1: number; el1: number; level1: number; [k: string]: any }
 /** a frame drawn: 320 by 200 palette indexes, what it cost in the chip's cycles */
 interface MotionFrame { px: Uint8Array; pixels: number; cost: number; tris: number; [k: string]: any }
 /** window.S88Motion (pure) */
@@ -25,6 +27,7 @@ interface S88ScreenApi {
 interface UiState { motion?: { scene: number; sel: number; at: number; tool: string; tab: string } }
 interface VidVideo { motion?: (MotionScene | null)[] }
 interface VidApi {
-  /** the clip a scene draws into this slot now, a frame at a time (null: the song's own clip plays) */
-  liveClip?(s: Song, slot: number): { n: number; pal: any; frames: Uint8Array[]; cycle: any } | null;
+  /** the scene that plays into this slot (43.33): the clip under it (the slot's own, or a blank one), its scene list
+   * for the chip, its time now in 256ths of a sixteenth (null: the song's own clip plays) */
+  liveScene?(s: Song, slot: number): { clip: any; list: Int32Array; t: number } | null;
 }

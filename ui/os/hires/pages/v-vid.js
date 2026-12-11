@@ -31,7 +31,7 @@ function draw(r) {
   // ---- the picture, twice its size
   const px = c.x + 8, py = c.y + 2, pw = 640, ph = Math.round(640 * vid.H / vid.W); // (twice 320 x 200; WIDE in the same width)
   // (PAINT: the picture being painted in its place, 43.18: os/hires/pages/v-paint.js)
-  const own = V.vidViews ? V.vidViews[vid.VIEWS[ui.view]] : null; // (MOTION, SOLID, 43.21: a view with a stage of its own in the picture's place, os/hires/pages/v-motion.js)
+  const own = V.vidViews ? V.vidViews[vid.VIEWS[ui.view]] : null; // (MOTION, SOLID, 43.33: a view with a stage of its own in the picture's place, os/hires/pages/v-motion.js)
   if (ui.view === 8 && V.paintCanvas) V.paintCanvas(px, py, pw, Math.max(ph, 400));
   else if (own) own.canvas(px, py, pw, Math.max(ph, 400));
   else {

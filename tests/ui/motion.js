@@ -1,4 +1,4 @@
-// MOTION and SOLID, VID's animation programs (docs/STELLATE88.md 43.21, 43.22): a scene made by commands alone (as a
+// MOTION and SOLID, VID's animation programs (docs/STELLATE88.md 43.33, 43.34): a scene made by commands alone (as a
 // script makes it); its frames change over time; on the air a channel's CLIP source plays the slot the scene draws
 // into, in time with the song; the views draw with their lints holding; a drag on the stage is a key;
 // the pictures written in SPL run from an empty machine and move.
@@ -47,24 +47,33 @@ module.exports = (H, assert) => {
     C.exec('motion.set', { key: 'w', value: 640 }); C.exec('motion.pose', { key: 'z', value: -200 }); C.exec('motion.set', { key: 'n', value: 24 });
     C.exec('solid.add', { kind: 'LETTER', text: 's88' }); C.exec('motion.pose', { key: 'ry', value: 30 }); assert.strictEqual(MA.scene(M.song).shapes[1].text, 'S88');
     assert.strictEqual(C.exec('motion.add', { kind: 'CUBE' }), false, 'MOTION adds flat shapes, SOLID solids'); assert.strictEqual(MA.scene(M.song).shapes.length, 2);
+    // the camera keyed (43.34): a key at the start, one at a bar with the camera round and a light moved; between them it tweens; the last key taken away leaves the camera where it was
+    assert.strictEqual(C.exec('solid.camEase', { value: 1 }), false, 'no camera keys yet');
+    C.exec('motion.at', { value: 0 }); C.exec('solid.camKey'); C.exec('motion.at', { value: 16 }); C.exec('solid.cam', { key: 'yaw', value: 90 }); C.exec('solid.light', { n: 0, key: 'az', value: 60 });
+    sc = MA.scene(M.song); assert.deepStrictEqual(sc.camKeys.map(k => [k.t, k.yaw, k.az0]), [[0, 0, -40], [16, 90, 60]]); assert.strictEqual(sc.cam.yaw, 0, 'the scene\'s own camera is as it was');
+    C.exec('motion.at', { value: 8 }); assert.strictEqual(C.bind('solid.cam', { key: 'yaw' }).get(), 45, 'half way round at the cursor'); C.exec('solid.camEase', { value: MO.EASES.indexOf('STEP') }); assert.strictEqual(MA.camAt(M.song).yaw, 0, 'a STEP holds');
+    assert.notStrictEqual(hash(MA.render(M.song, 1, 4).px), hash(MA.render(M.song, 1, 20).px), 'the camera moved');
+    C.exec('motion.at', { value: 16 }); C.exec('solid.camKeyDel'); C.exec('motion.at', { value: 0 }); C.exec('solid.camKeyDel'); sc = MA.scene(M.song); assert(!sc.camKeys && sc.cam.yaw === 0, 'the camera\'s keys gone, the camera as it was at the cursor');
     assert.deepStrictEqual(window.S88Schema.validate(M.song), []); assert.deepStrictEqual(C.argErrors.filter(e => /motion|solid/.test(e)), []);
     C.exec('motion.remove');
   };
 
-  T['motion: on the air: a channel plays the slot the scene draws into; the chip gets a new frame as the song moves, and the picture changes'] = async () => {
+  T['motion: on the air: a channel plays the slot the scene draws into; the chip is sent the scene and its time, draws it as the screen does, and the picture changes'] = async () => {
     const st0 = M.status, tp0 = M.transport; M.status = { transport: { playing: false } }; M.transport = Object.assign({}, tp0, { playing: false }); // (stopped, whatever a test before left: the cursor's time is the scene's)
     fresh(0); C.exec('motion.add', { kind: 'BOX', w: 60, h: 60, x: 60, col: 2 }); C.exec('motion.at', { value: 32 }); C.exec('motion.key', { x: 260 }); C.exec('motion.at', { value: 0 });
     C.exec('motion.air', { ch: 0 }); const sc = MA.scene(M.song), c = vid.chan(M.song, 0);
     assert.deepStrictEqual([c.gen, c.clip, c.fader], ['CLIP', sc.slot, 255]); assert.deepStrictEqual(MA.onAir(M.song, sc), [0]);
-    const l0 = vid.liveClip(M.song, sc.slot); assert(l0 && l0.frames.length === 1 && l0.pal.length === 256, 'a frame for the slot'); assert.strictEqual(vid.liveClip(M.song, sc.slot), l0, 'the same while nothing moves');
-    assert.strictEqual(vid.liveClip(M.song, (sc.slot + 1) % 8), null);
-    assert.strictEqual(l0.frames[0][100 * 320 + 60], 2); C.exec('motion.at', { value: 32 }); const l1 = vid.liveClip(M.song, sc.slot); assert.notStrictEqual(l1, l0); assert.strictEqual(l1.frames[0][100 * 320 + 260], 2, 'stopped: the cursor\'s time');
+    const l0 = vid.liveScene(M.song, sc.slot); assert(l0 && l0.list.length > 20 && l0.clip.pal.length === 256 && l0.t === 0, 'a scene list for the slot, and a clip under it for its palette');
+    assert.strictEqual(vid.liveScene(M.song, sc.slot).list, l0.list, 'the same list while nothing changes'); assert.strictEqual(vid.liveScene(M.song, (sc.slot + 1) % 8), null);
+    assert.strictEqual(MA.render(M.song, 0, 0).px[100 * 320 + 60], 2); C.exec('motion.at', { value: 32 }); const l1 = vid.liveScene(M.song, sc.slot); assert.strictEqual(l1.list, l0.list); assert.strictEqual(l1.t, 32 * 256, 'stopped: the cursor\'s time');
     if (vid.ready()) {
-      H.page('vid'); C.exec('vid.view', { value: 0 }); for (let i = 1; i < 4; ++i) C.exec('vid.mute', { ch: i }); H.frames(3); vid.step(2); const p0 = vid.checksum();
+      const X = window.S88Vse; H.page('vid'); C.exec('vid.view', { value: 0 }); for (let i = 1; i < 4; ++i) C.exec('vid.mute', { ch: i }); H.frames(3); vid.step(2); const p0 = vid.checksum();
+      const d = X.sceneDraw(sc.slot, l1.t), js = MA.render(M.song, 0, 32); assert(d && d.cost === js.cost && hash(d.px) === hash(js.px), 'the chip draws the scene as the screen does, pixel for pixel: ' + (d && d.cost) + ' / ' + js.cost);
+      assert(X.stats().cost >= js.cost, 'the scene\'s cost is in the frame\'s');
       C.exec('motion.at', { value: 0 }); H.frames(2); vid.step(2); assert.notStrictEqual(vid.checksum(), p0, 'the chip\'s picture moved with the scene');
       for (let i = 1; i < 4; ++i) if (vid.chan(M.song, i).mute) C.exec('vid.mute', { ch: i });
     }
-    C.exec('motion.remove'); assert.strictEqual(vid.liveClip(M.song, sc.slot), null); M.status = st0; M.transport = tp0;
+    C.exec('motion.remove'); assert.strictEqual(vid.liveScene(M.song, sc.slot), null); M.status = st0; M.transport = tp0;
   };
   T['motion: the MOTION and SOLID views draw with their lints holding: no scene, a scene, shapes of every kind, both tabs; a drag on the stage is one key, one undo step; a press on the timeline moves the cursor'] = async () => {
     H.page('vid'); C.exec('motion.scene', { value: 2 }); if (MA.scene(M.song)) C.exec('motion.remove');
@@ -132,8 +141,8 @@ module.exports = (H, assert) => {
         for (const f of fr) assert(f.pixels > 0 && f.cost < MA.budget(M.song), 'a frame costs ' + f.cost + ' cycles of ' + MA.budget(M.song));
         if (solid) assert(fr[0].tris > 100, 'polygons drawn: ' + fr[0].tris);
         // and the source: the slot's frame at the cursor, another when the cursor moves
-        const l0 = vid.liveClip(M.song, sc.slot); C.exec('motion.at', { value: 12 }); const l1 = vid.liveClip(M.song, sc.slot);
-        assert(l0 && l1 && hash(l0.frames[0]) !== hash(l1.frames[0]), 'the channel\'s clip moves with the time');
+        C.exec('motion.scene', { value: k }); C.exec('motion.at', { value: 0 }); const l0 = vid.liveScene(M.song, sc.slot); C.exec('motion.at', { value: 12 }); const l1 = vid.liveScene(M.song, sc.slot);
+        assert(l0 && l1 && l0.t === 0 && l1.t === 12 * 256, 'the chip is given the time the cursor is at');
       } finally { A.setSong(start); H.frames(1); }
     };
   return T;

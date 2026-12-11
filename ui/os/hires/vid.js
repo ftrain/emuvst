@@ -119,15 +119,20 @@ let diskNow = -1, /** @type {Song | null} */ diskWarned = null;
 /** @type {(VidClip | null)[] | null} */ let clipsIn = null;
 // the channels' pixel microcode (43.20) as last sent: a slot is sent again when its program changes
 let pixIn = ['', '', '', '', '', '', '', '', '', '', '', ''];
+// the scenes (MOTION, SOLID, 43.33): a slot's scene list as last sent; sent again when it changes, its time every frame
+/** @type {(Int32Array | null)[]} */ let scenesIn = [];
 const loadClips = (/** @type {Song} */ s) => {
-  if (!clipsIn) clipsIn = [];
+  if (!clipsIn) { clipsIn = []; scenesIn = []; }
   for (let slot = 0; slot < vid.CLIP_SLOTS; ++slot) {
-    const lv = vid.liveClip ? vid.liveClip(s, slot) : null; // (MOTION, SOLID, 43.21: a slot a scene draws a frame at a time; the same object while its frame is)
-    const c = /** @type {VidClip | null} */ (lv) || vid.clips(s)[slot] || null; if (slot < clipsIn.length && clipsIn[slot] === c) continue; while (clipsIn.length <= slot) clipsIn.push(null);
+    const lv = vid.liveScene ? vid.liveScene(s, slot) : null; // (a slot a scene plays into: its own clip, or a blank one for the palette; the chip draws the scene over it)
+    const list = lv ? lv.list : null;
+    if ((scenesIn[slot] || null) !== list) { scenesIn[slot] = list; X.scene(slot, list); }
+    if (lv) X.sceneTime(slot, lv.t);
+    const c = /** @type {VidClip | null} */ (lv ? lv.clip : vid.clips(s)[slot] || null); if (slot < clipsIn.length && clipsIn[slot] === c) continue; while (clipsIn.length <= slot) clipsIn.push(null);
     const was = clipsIn[slot]; clipsIn[slot] = c;
     const be = X.backend();
-    if (!lv && c && was && be && be.cycle && was.data === c.data && was.fd === c.fd && was.n === c.n && was.pal === c.pal) { be.cycle(slot, c.cycle); continue; }
-    const fr = lv ? lv.frames : vid.clipFrames(c);
+    if (c && was && be && be.cycle && !(/** @type {any} */ (c)).blank && was.data === c.data && was.fd === c.fd && was.n === c.n && was.pal === c.pal) { be.cycle(slot, c.cycle); continue; }
+    const fr = c && (/** @type {any} */ (c)).blank ? (/** @type {any} */ (c)).frames : vid.clipFrames(c);
     chip().clip(slot, fr ? { pal: /** @type {VidClip} */ (c).pal, frames: fr, cycle: /** @type {VidClip} */ (c).cycle } : null); // (frames: a clip there)
   }
 };

@@ -70,6 +70,12 @@ interface VseChip {
   cycle?(slot: number, ranges: VidCycle[] | undefined): void;
   /** a channel's pixel microcode (43.20): slot 0 USER source, 1 USER effect, 2 USER wipe; null none. false: refused */
   prog?(ch: number, slot: number, ints: number[] | null): boolean;
+  /** MOTION and SOLID (43.33): a scene list into a clip slot (null: none). false: refused */
+  scene?(slot: number, ints: ArrayLike<number> | null): boolean;
+  /** the slot's scene's time, in 256ths of a sixteenth */
+  sceneTime?(slot: number, t: number): void;
+  /** the slot's scene drawn now at t (the tests): its frame (320 x 200) and what it cost */
+  sceneDraw?(slot: number, t: number): { px: Uint8Array; cost: number; pixels: number; tris: number } | null;
   pitch(bars: { start: number; len: number; note: number }[]): void;
   noteOn(ch: number, n: number, v: number): void;
   noteOff(ch: number, n: number): void;
@@ -114,12 +120,19 @@ interface S88VseApi extends VseChip {
   load(): Promise<void> | null;
   /** the backend's type, or null where it has none */
   type(font: number, size: number, s: string): { w: number; h: number; mask: Uint8Array; width: number } | null;
+  /** the backend's scenes (43.33), or nothing where it has none */
+  scene(slot: number, ints: ArrayLike<number> | null): boolean;
+  sceneTime(slot: number, t: number): void;
+  sceneDraw(slot: number, t: number): { px: Uint8Array; cost: number; pixels: number; tris: number } | null;
 }
 declare var S88Vse: S88VseApi;
 /** the module's colour cycling (43.18), beside its calls in ui/types/shell.d.ts (a module built before has none) */
 interface VseModule {
   _vse_clip_cycle_clear?: (slot: number) => void; _vse_clip_cycle_add(slot: number, lo: number, hi: number, rate: number, beat: number, rev: number, on: number): void;
   _vse_clip_cycles(slot: number): number;
+  /** MOTION and SOLID (43.33): a module built before has none */
+  _vse_scene_buf?: (n: number) => number; _vse_scene?: (slot: number, n: number) => number; _vse_scene_time?: (slot: number, t: number) => void;
+  _vse_scene_draw?: (slot: number, t: number) => number; _vse_scene_stat(k: number): number; _vse_scene_px(slot: number): number;
 }
 
 // ======================================================================= the words (hires/words.js)

@@ -188,7 +188,7 @@ const VIEWS = /** @type {[string, string, () => any[], string[]][]} */ ([
   ['blocks', 'BLOCKS', blocksRows, ['vid.blocksAir', 'vid.boxPick', 'vid.boxAdd', 'vid.boxMove', 'vid.boxDup', 'vid.boxSkip', 'vid.boxDel', 'vid.boxBg', 'vid.boxRandom', 'vid.boxPre', 'vid.boxKind', 'vid.boxAd',
     'vid.boxFont', 'vid.boxLook', 'vid.boxText', 'vid.boxCrawl', 'vid.boxMusic', 'vid.boxLen', 'vid.boxBars', 'vid.boxSecs', 'vid.boxEvery', 'vid.boxWipe']],
   ['paint', 'PAINT', () => [], LO.PAINT_COVERS || []], // (its own layout: lo-paint.js)
-  ['motion', 'MOTION', () => [], LO.MOTION_COVERS || []], ['solid', 'SOLID', () => [], LO.SOLID_COVERS || []], // (their own layout: lo-motion.js, 43.21)
+  ['motion', 'MOTION', () => [], LO.MOTION_COVERS || []], ['solid', 'SOLID', () => [], LO.SOLID_COVERS || []], // (their own layout: lo-motion.js, 43.33)
 ]);
 // (a cue's values want a cue; a box's, BLOCKS' own; the WIPES a cue's edge wants)
 LO.PATHS = LO.PATHS || {};
