@@ -71,8 +71,8 @@
     {
       "name": "KARAOKE",
       "where": "the SETUP view, at the foot",
-      "text": "KARAOKE puts the singer's lines over the picture, sung a syllable at a time. PITCH BARS adds the singer's notes as bars by pitch. SINGER picks the track whose words are shown.",
-      "cmds": ["vid.kara", "vid.karaBars", "vid.karaFrom"]
+      "text": "KARAOKE puts the singer's lines over the picture, sung a syllable at a time. PITCH BARS adds the singer's notes as bars by pitch. SINGER picks the track whose words are shown. SING ALONG opens the microphone: while the song plays, your pitch is a line of dots over the bars, green on the note and red off it (any octave counts), with a score beside the button.",
+      "cmds": ["vid.kara", "vid.karaBars", "vid.karaFrom", "vid.karaSing"]
     },
     {
       "name": "CLIPS",

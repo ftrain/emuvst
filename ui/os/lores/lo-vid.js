@@ -44,7 +44,7 @@ function picture(/** @type {number} */ x, /** @type {number} */ y, /** @type {nu
   if (V.channel && !V.channel.on()) vid.override = (vid.ui().view | 0) === 5 ? V.channel.preview(vid.ui().box | 0) : null;
   vid.pump(K.now());
   const pw = Math.min(w, h * vid.W / vid.H), ph = pw * vid.H / vid.W, px = x + (w - pw) / 2;
-  G.fill(px, y, pw, ph, 'black'); const cv = vid.canvas(); if (cv) G.image(cv, px, y, pw, ph);
+  G.fill(px, y, pw, ph, 'black'); const cv = vid.canvas(); if (cv) { G.image(cv, px, y, pw, ph); vid.drawSing(px, y, pw, ph); }
 }
 const picRow = (/** @type {number} */ h) => ({ h, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ hh) => picture(x, y, w, hh) });
 // the channel buttons: which one CHANNEL shows
@@ -82,6 +82,7 @@ function setupRows() {
     { head: 'TYPE CARTRIDGE 1' }, btn('vid.cart', {}, vid.cartIn() ? 'IN: TAKE IT OUT' : 'OUT: PUT IT IN', 'save', { col: miss.length ? 'rec' : undefined }),
     { text: vid.cartIn() ? 'ITS FACES: ' + vid.FONTS.slice(vid.CART.first).join(' ') : miss.length ? 'THIS SONG WANTS IT: ' + miss.join(', ') : 'OUT: WORDS HAS FOUR FACES', col: miss.length ? 'rec' : 'g5' },
     { head: 'KARAOKE' }, { row: [btn('vid.kara', {}, 'KARAOKE', 'rename'), btn('vid.karaBars', {}, 'PITCH BARS', null)] }, pick('vid.karaFrom', {}, 'SINGER'),
+    btn('vid.karaSing', {}, vid.singing() && V.kara.st ? 'SING ALONG · SCORE ' + V.kara.pct() : 'SING ALONG', 'singer', null),
     { text: k.on ? (vid.titleNow && vid.titleNow.l1 ? vid.titleNow.l1 : 'THE LINES SHOW WHILE IT PLAYS') : 'OFF', col: 'g5' }];
 }
 const clipFields = (/** @type {any} */ a, /** @type {string[]} */ ids) => ids.map(id => ({ row: [{ label: C.labelOf(id, a), col: 'g5', w: 64 }, Object.assign(field(id, a, 200), { w: '1fr' })] }));
@@ -173,7 +174,7 @@ const VIEWS = /** @type {[string, string, () => any[], string[]][]} */ ([
   ['pic', 'PICTURE', () => [], ['vid.full', 'vid.fader', 'vid.mute', 'vid.solo', 'vid.sel']],
   ['chan', 'CHANNEL', channelRows, ['vid.sel', 'vid.gen', 'vid.random', 'vid.preset', 'vid.text', 'vid.font', 'vid.look', 'vid.clip', 'vid.loopA', 'vid.loopB', 'vid.ping', 'vid.knob', 'vid.blend', 'vid.seed', 'vid.speed',
     'vid.x', 'vid.y', 'vid.zoom', 'vid.rotX', 'vid.rotY', 'vid.rotZ', 'vid.eye', 'vid.from', 'vid.env', 'vid.level', 'vid.trig', 'vid.a', 'vid.d', 'vid.s', 'vid.r']],
-  ['setup', 'SETUP', setupRows, ['vid.fps', 'vid.wide', 'vid.screen', 'vid.pulse', 'vid.depth', 'vid.trails', 'vid.echo', 'vid.echoMix', 'vid.scan', 'vid.cart', 'vid.kara', 'vid.karaBars', 'vid.karaFrom']],
+  ['setup', 'SETUP', setupRows, ['vid.fps', 'vid.wide', 'vid.screen', 'vid.pulse', 'vid.depth', 'vid.trails', 'vid.echo', 'vid.echoMix', 'vid.scan', 'vid.cart', 'vid.kara', 'vid.karaBars', 'vid.karaFrom', 'vid.karaSing']],
   ['clips', 'CLIPS', clipsRows, ['vid.clipPick', 'vid.clipImport', 'vid.clipTest', 'vid.clipDel', 'vid.clipName', 'vid.clipNote', 'vid.clipTitle', 'vid.clipYear', 'vid.clipCat', 'vid.clipLicence']],
   ['library', 'LIBRARY', libraryRows, ['vid.libPick', 'vid.libName', 'vid.libNote', 'vid.libTitle', 'vid.libYear', 'vid.libCat', 'vid.libLicence', 'vid.libSlot', 'vid.libLen', 'vid.libPut']],
   ['cues', 'CUES', cuesRows, ['vid.cueAdd', 'vid.cueWords', 'vid.cueText', 'vid.cueBar', 'vid.cueCh', 'vid.cueDo', 'vid.wipeSheet', 'vid.cueBeats', 'vid.cuePlay', 'vid.cueDel']],

@@ -583,6 +583,66 @@ module.exports = (H, assert) => {
       C.exec('vid.view', { value: 0 });
     } finally { if (B.on()) B.stop(); B.set(boxes0); H.frames(2); H.page('notes'); }
   };
+  // Karaoke's live line and score (roadmap 4.1), with a microphone the test makes: tones on and off the singer's notes
+  T['vid: karaoke SING ALONG: the microphone (the host\'s) against the singer\'s notes: a score, the live line over the pitch bars; no microphone, it says so'] = async () => {
+    const start = V.clone(M.song), vid = V.vid, st0 = M.status, Host = window.S88Host, KA = window.S88App.kara, G = window.S88G;
+    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
+    const tone = m => { const b = new Float32Array(2048), hz = 440 * Math.pow(2, (m - 69) / 12); for (let i = 0; i < b.length; ++i) b[i] = 0.2 * Math.sin(2 * Math.PI * hz * i / 48000) + 0.1 * Math.sin(4 * Math.PI * hz * i / 48000); return b; };
+    let micOn = false, hears = null, opened = 0;
+    try {
+      // a singer: four notes and a rest in a bar, with words
+      const song = V.clone(M.song), cur = song.tracks[0].cur | 0;
+      song.tracks[0].patterns[cur] = Object.assign({}, song.tracks[0].patterns[cur], { len: 16, notes: [{ s: 0, n: 60, l: 3, v: 100, w: 'LA' }, { s: 3, n: 64, l: 3, v: 100, w: 'LA' }, { s: 6, n: 67, l: 3, v: 100, w: 'LA' }, { s: 9, n: 72, l: 3, v: 100, w: 'LA' }] });
+      song.bpm = 120; V.setSong(JSON.stringify(song), 'A SINGER'); H.frames(2);
+      const at = step => { M.status = { transport: { playing: true, posSteps: step }, cur: M.song.tracks.map(t => t.cur | 0), playStep: M.song.tracks.map(() => step), playPass: M.song.tracks.map(() => 0) }; };
+      // off until KARAOKE is on; with no microphone it says so and stays off
+      if (vid.kara(M.song).on) C.exec('vid.kara', {});
+      assert(!C.can('vid.karaSing'), 'SING ALONG wants KARAOKE on');
+      C.exec('vid.kara', {}); C.exec('vid.karaFrom', { value: 1 }); if (!vid.kara(M.song).bars) C.exec('vid.karaBars', {});
+      { const K = window.S88K, say0 = K.say, said = []; K.say = m => { said.push(m); };
+        try { await C.exec('vid.karaSing', {}); await H.tick(2); } finally { K.say = say0; }
+        assert(!vid.singing() && said.some(x => /No microphone/.test(x)), 'no microphone: said, and off: ' + said); }
+      // a microphone (the host's): opened by SING ALONG
+      Host.use({ mic: async on => { micOn = !!on; if (on) opened++; return micOn; }, micRead: () => micOn && hears != null ? { buf: tone(hears), rate: 48000 } : null });
+      await C.exec('vid.karaSing', {}); await H.tick(2);
+      assert(vid.singing() && micOn && opened === 1 && KA.st.total === 0, 'singing: the microphone open, the score begun');
+      // sung an octave down, on every note: 100; nothing scored in the rest
+      const note = step => (M.song.tracks[0].patterns[M.song.tracks[0].cur | 0].notes.find(n => n.s <= step && n.s + n.l > step) || {}).n;
+      const sing = step => { at(step); hears = note(step) != null ? note(step) - 12 : 50; H.wait(125); vid.step(1); };
+      for (let step = 0; step < 12; ++step) sing(step);
+      // the live line: its dots in the pitch bars' band, behind the now line (the last second of it), rising with the tune
+      const pts = vid.singLine(Host.now(), 120).filter(p => !p.gap);
+      assert(pts.length >= 8 && pts.every(p => p.hit && p.y > 98 && p.y < 134 && p.x >= 8 && p.x <= 84), 'the line in the band, behind now: ' + JSON.stringify(pts.map(p => [Math.round(p.x), Math.round(p.y)])));
+      { const ys = pts.map(p => Math.round(p.y)), n = ys.length; assert(ys[n - 8] > ys[n - 5] && ys[n - 5] > ys[n - 1] && pts[n - 1].x > pts[0].x, 'rising with the tune, newest at the right: ' + ys); }
+      { const G0 = G.fill, cols = []; G.fill = (x, y, w, h, c) => { cols.push(c); }; try { vid.drawSing(0, 0, 640, 400); } finally { G.fill = G0; }
+        assert(cols.length >= 9 && cols.slice(0, -1).every(c => c === 'ok') && cols[cols.length - 1] === 'white', 'drawn: green dots, the newest marked: ' + cols); }
+      for (let step = 12; step < 16; ++step) sing(step);
+      assert.strictEqual(KA.st.total, 12, 'a moment for each step of a note, none for the rest: ' + KA.st.total);
+      assert.strictEqual(KA.pct(), 100, 'on every note (an octave down): 100');
+      // a second pass a semitone and a half flat: the score halves, the line red there
+      for (let step = 0; step < 12; ++step) { at(step); hears = note(step) - 1.5; H.wait(125); vid.step(1); }
+      assert.strictEqual(KA.pct(), 50, 'half on, half off: 50'); assert(KA.st.last && !KA.st.last.hit && KA.off(KA.st.last.m, KA.st.last.target) < 0, 'flat now');
+      // on the page: the button lit, the score beside it, and the line drawn over the picture (green on, red off)
+      const fills = []; const fill0 = G.fill; G.fill = (x, y, w, h, c) => { if (c === 'ok' || c === 'rec') fills.push([x, y, c]); return fill0(x, y, w, h, c); };
+      H.statusPatch = { transport: { playing: true, posSteps: 11 }, cur: M.song.tracks.map(t => t.cur | 0), playStep: M.song.tracks.map(() => 11), playPass: M.song.tracks.map(() => 0) }; // (the screen's frames ask the engine: playing)
+      C.exec('vid.view', { value: 1 }); H.page('vid');
+      const pic = H.hit('vid.pic');
+      // (the harness has no canvas for the picture, so the page's picture() stops before the line: the line's own drawing, where the picture is)
+      try { vid.drawSing(pic.x, pic.y, pic.w, pic.h); } finally { G.fill = fill0; H.statusPatch = null; }
+      assert(H.hit('vid.karaSing') && H.texts.some(x => /^SCORE \d+ · FLAT$/.test(x.s)), 'SING ALONG and its score: ' + H.texts.filter(x => /SCORE/.test(x.s)).map(x => x.s));
+      { const on = fills.filter(f => f[0] >= pic.x && f[0] <= pic.x + pic.w && f[1] >= pic.y + pic.h * 98 / 200 - 4 && f[1] <= pic.y + pic.h * 134 / 200 + 4);
+        assert(on.length >= 8 && on.every(f => f[2] === 'rec'), 'the live line where the picture is, in the bars\' band, red while flat: ' + on.length + ' dots'); }
+      // LO-RES: SING ALONG with its score
+      C.exec('view.lores', { on: 1 }); H.frames(2);
+      try { C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'vid' }); C.exec('lo.view', { page: 'vid', v: 'setup' }); H.frames(2);
+        assert(window.S88V.lo.pages.find(p => p.key === 'vid').views.find(v => v.key === 'setup').covers.includes('vid.karaSing'), 'LO-RES SETUP has SING ALONG');
+      } finally { C.exec('lo.card', { card: '' }); C.exec('view.lores', { on: 0 }); H.frames(2); }
+      // stopped: nothing scored; off: the microphone closed
+      { const n = KA.st.total; M.status = { transport: { playing: false } }; vid.step(3); assert.strictEqual(KA.st.total, n, 'stopped: no score kept'); }
+      await C.exec('vid.karaSing', {}); await H.tick(2); assert(!vid.singing() && !micOn, 'off: the microphone closed');
+      assert.strictEqual(vid.singLine(Host.now(), 120).length, 0, 'and no line');
+    } finally { H.statusPatch = null; if (vid.singing()) await vid.sing(false); Host.use({ mic: () => Promise.resolve(false), micRead: () => null }); M.status = st0 || { transport: { playing: false } }; vid.step(1); V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes'); }
+  };
   T['vid: the chip is reached only through its interface (os/video/vse.js): no other file touches its module, and a backend of the calls drives it'] = async () => {
     const { V } = H, vid = V.vid, X = window.S88Vse;
     // nothing on the screen's side but os/video/vse.js knows the module's functions or its memory

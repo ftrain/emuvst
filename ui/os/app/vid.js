@@ -151,6 +151,9 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
     run: c => { const k = vid.kara(c.s), ops = vid.karaOps(c.s, 'on', k.on ? 0 : 1); if (!k.on && k.t < 0) { const t = c.s.tracks.findIndex(tr => (tr.patterns || []).some(p => (p.notes || []).some(n => n.w))); if (t >= 0) ops.push(window.S88Ops.set(['video', 'kara', 't'], t)); } return ops; } },
   { id: 'vid.karaBars', args: {}, label: 'PITCH BARS', noIcon: 'its name', tip: 'The singer\'s notes as bars by pitch, over the lines', on: c => !!vid.kara((c || C.ctx()).s).bars, gen: () => ({}),
     run: c => vid.karaOps(c.s, 'bars', vid.kara(c.s).bars ? 0 : 1) },
+  // SING ALONG (43.21): the microphone (the host's) against the singer's notes: a live line on the pitch bars, a score
+  { id: 'vid.karaSing', needs: c => vid.kara(c.s).on ? null : ['vid.kara', {}], args: {}, label: 'SING ALONG', icon: 'singer', tip: 'Sing into the microphone: your pitch as a line on the bars, and a score',
+    when: c => !!vid.kara(c.s).on, on: () => !!vid.singing(), gen: () => ({}), run: () => vid.sing(!vid.singing()) },
   { id: 'vid.karaFrom', args: { value: 'int' }, label: 'SINGER', noIcon: 'a choice', tip: 'The track whose words the lines show', get: c => vid.kara(c.s).t + 1,
     gen: (c, r) => ({ value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => vid.karaOps(c.s, 't', Host.clamp((a.value | 0) - 1, -1, c.s.tracks.length - 1)) },
   // clips

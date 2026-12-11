@@ -501,6 +501,25 @@ vid.TRY_MS = 1200;
 vid.override = null;
 // the karaoke title: the singer's pattern, where it is in it
 vid.titleNow = null;
+// SING ALONG (43.21): the microphone on (the host's: Host.mic), the score begun; off, the microphone closed. The
+// machine's, not the song's. Each tick of the chip while the song plays takes a moment of it (vid.singTake).
+let singOn = false;
+vid.singing = () => singOn;
+vid.sing = on => {
+  const KA = A.kara;
+  if (!on) { singOn = false; return Promise.resolve(window.S88Host.mic(false)).then(() => false); }
+  return Promise.resolve(window.S88Host.mic(true)).then((/** @type {boolean} */ ok) => { singOn = !!ok; if (ok) KA.begin(); else window.S88Host.say('No microphone to sing into'); return singOn; });
+};
+// a moment of singing: what the microphone hears now against the note under now of the bars (vid.pitchBars)
+vid.singBars = [];
+vid.singTake = (bars, ms) => {
+  const KA = A.kara; vid.singBars = bars || [];
+  if (!singOn) return;
+  const w = window.S88Host.micRead(), d = w ? KA.detect(w.buf, w.rate) : null;
+  KA.take(ms, KA.target(bars), d ? KA.midi(d.hz) : null);
+};
+// the live line's points on a picture W by H at clock ms (none unless singing with bars to sing to)
+vid.singLine = (ms, bpm) => singOn && A.kara.st ? A.kara.line(vid.singBars, A.kara.st.trail, ms, bpm, vid.W, vid.H) : [];
 // The singer's notes near now as pitch bars (43.11): from half a bar back to a bar and a half on, the pattern's loop
 // wrapped round, each {start, len} in 1/16 steps from now, and its pitch
 vid.pitchBars = (notes, pos, cyc) => {

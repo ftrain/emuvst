@@ -15,6 +15,8 @@
 //   go: page                                   the surface shows a page (MODULATE opens MOD); headless, it is kept (shown)
 //   pickFile: exts -> Promise<{name, bytes}|null>   a file the person picks (a browser's file picker, a phone's)
 //   download: name, bytes, mime -> bool        a file handed to the person (a browser's download, a share sheet)
+//   mic: on -> Promise<bool>                   the microphone opened (true once it is listening) or closed; headless: none
+//   micRead: -> {buf, rate}|null               the newest window of what it hears (a Float32Array at rate), or null
 // Putting one in
 //   use: impl                                  a surface's: any of the calls above, over what is in (the rest stay)
 //   said                                       (the headless host's) every message said, last at the end
@@ -35,6 +37,8 @@ const headless = {
   go: (/** @type {string} */ page) => { Host.shown = page; },
   pickFile: () => Promise.resolve(null),
   download: () => false,
+  mic: () => Promise.resolve(false),
+  micRead: () => null,
 };
 /** @type {Record<string, (...a: any[]) => any>} */
 let impl = Object.assign({}, headless);

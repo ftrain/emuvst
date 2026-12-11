@@ -64,8 +64,8 @@ function picture(x, y, w, h) {
     return;
   }
   const look = vid.master(M.song).screen;
-  if (look === 'SHARP') { G.image(cv, x, y, w, h); return; }
-  G.imageSoft(cv, x, y, w, h);
+  if (look === 'SHARP') { G.image(cv, x, y, w, h); vid.drawSing(x, y, w, h); return; }
+  G.imageSoft(cv, x, y, w, h); vid.drawSing(x, y, w, h); // (SING ALONG's live line, 43.21)
   if (look === 'TV') { const step = h / vid.H, lh = Math.max(1, Math.floor(step / 2)); G.alpha(0.28); for (let k = 0; k < vid.H; ++k) G.fill(x, Math.round(y + k * step + step - lh), w, lh, 'black'); G.alpha(1); }
 }
 // FULL SCREEN: the picture alone, as big as it goes in whole pixels (SOFT and TV: as big as it goes), on black; a click
@@ -264,8 +264,11 @@ function setup(x, y, w, h, s) {
   K.button('vid.kara', x + 8, ky + 26, 110, 18, { cmd: 'vid.kara', label: 'KARAOKE', icon: 'rename' });
   K.button('vid.karaBars', x + 8, ky + 48, 110, 18, { cmd: 'vid.karaBars', label: 'PITCH BARS' });
   K.pick('vid.karaFrom', x + 124, ky + 26, w - 132, 18, bind('vid.karaFrom', {}, { label: 'SINGER', opts: ['NONE'].concat(s.tracks.map(t => t.name)) }));
-  const tt = vid.titleNow;
-  K.elide('vid.kline', x + 124, ky + 57, w - 132, k.on ? (tt && tt.l1 ? tt.l1 : 'THE LINES SHOW WHILE THE SONG PLAYS') : 'OFF', 'g5', 'small');
+  // SING ALONG (43.21): the microphone against the singer's notes; its score beside it while it is on
+  K.button('vid.karaSing', x + 124, ky + 48, 110, 18, { cmd: 'vid.karaSing', label: 'SING ALONG', icon: 'singer' });
+  const tt = vid.titleNow, sc = V.kara.st;
+  if (vid.singing() && sc) K.elide('vid.kscore', x + 240, ky + 57, w - 248, 'SCORE ' + V.kara.pct() + ' · ' + (sc.last ? (sc.last.hit ? 'ON IT' : sc.last.target == null ? 'A REST' : V.kara.off(sc.last.m, sc.last.target) > 0 ? 'SHARP' : 'FLAT') : 'SING'), sc.last && sc.last.hit ? 'playDk' : 'ink', 'small');
+  else K.elide('vid.kline', x + 240, ky + 57, w - 248, k.on ? (tt && tt.l1 ? tt.l1 : 'THE LINES SHOW IN PLAY') : 'OFF', 'g5', 'small');
 }
 
 /** @param {number} x @param {number} y @param {number} w @param {number} h @param {Song} s */

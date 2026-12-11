@@ -163,6 +163,7 @@ interface VidApi {
   cueDelOps(s: Song, k: number): Op[];
   cueSetOps(s: Song, k: number, key: string, value: unknown): Op[];
   cueNow(s: Song, pos: number): number[];
+  singing(): boolean; sing(on: boolean): Promise<boolean>; singBars: { start: number; len: number; note: number }[]; singTake(bars: { start: number; len: number; note: number }[], ms: number): void; singLine(ms: number, bpm: number): { x: number; y: number; hit: boolean; gap: boolean }[]; drawSing(x: number, y: number, w: number, h: number): void;
   cueWordsNow(s: Song, pos: number): number[]; cueText(s: Song, ch: number, pos: number): string; cueWordsOps(s: Song, bar: number, ch: number, text: string): Op[];
   clipOps(s: Song, slot: number, clip: VidClip | null): Op[];
   fromOf(s: Song, i: number): number;
@@ -553,6 +554,8 @@ interface S88AppApi {
   subPlaying(c: CommandCtx, k: number): number | null;
   /** the VSE-88 (video.js) */
   vid: VidApi;
+  /** karaoke's pitch tracker, score and live line (karaoke.js, 43.21) */
+  kara: any;
   /** PAINT, the VSE-88's paint program (paint.js, 43.18) */
   paint: PaintApi;
   videoParts: VideoParts;
