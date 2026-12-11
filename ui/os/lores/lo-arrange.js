@@ -73,8 +73,8 @@ function song(r, p) {
 LO.SHEETS.append = () => ({ title: 'ADD A SCENE TO THE SONG', items: M.song.scenes.map((sc, i) => ({ label: sc.name, hint: M.song.sections.some(x => x.scene === sc.id) ? '' : 'NOT IN SONG', col: /** @type {Colour} */ (sc.color && G.C[sc.color] ? sc.color : null), cmd: 'section.append', args: { i } })) });
 
 // ======================================================================= SECTION: the chosen one
-LO.opts['scene.prog'] = () => /** @type {Prog[]} */ (M.song.progs).map(p => /** @type {string} */ (p.name));
-LO.gets['scene.prog'] = a => { const sc = M.song.scenes[a.k]; const p = V.progOfScene ? V.progOfScene(M.song, sc) : -1; return typeof p === 'number' ? p : /** @type {Prog[]} */ (M.song.progs).indexOf(p); };
+LO.opts['scene.prog'] = () => M.song.progs.map(p => /** @type {string} */ (p.name));
+LO.gets['scene.prog'] = a => { const sc = M.song.scenes[a.k]; const p = V.progOfScene ? V.progOfScene(M.song, sc) : -1; return typeof p === 'number' ? p : M.song.progs.indexOf(p); };
 /** @param {Rect} r @param {LoPage} p */
 function section(r, p) {
   const s = M.song, b = LO.header(r, p), x = b.x + 2, w = b.w - 4;
@@ -87,7 +87,7 @@ function section(r, p) {
     { row: [B('section.launch', A, 'PLAY FROM HERE', 'play'), B('scene.rename', { i }, 'RENAME', 'rename'), B('scene.color', { i }, 'COLOUR', 'fill')] },
     { row: [B('section.ghost', A, 'GHOST', 'dup'), B('section.unlink', A, 'UNLINK', 'link'), B('section.remove', A, 'TAKE OUT', 'del'), B('scene.delete', { i }, '', 'trash', { w: 30 })] },
     { row: [{ draw: (xx, y, ww, h) => LO.num('lo.ar.bars', xx, y, ww, h, { cmd: 'section.bars', get: () => (s.sections[k] || {}).bars || 1, set: v => C.exec('section.bars', { k, bars: v }), min: 1, max: 256, step: 1, def: 4, fmt: v => v + (v === 1 ? ' BAR' : ' BARS'), tip: 'How long it plays, in bars', label: 'LENGTH' }) },
-      /** @type {Prog[]} */ (s.progs).length ? B('lo.sheet', { kind: 'sceneProg', k: i }, 'CHORDS: ' + ((/** @type {Prog[]} */ (s.progs)[LO.gets['scene.prog']({ k: i })] || {}).name || 'NONE'), 'chord') : { label: 'NO CHORDS' }], h: 30 },
+      s.progs.length ? B('lo.sheet', { kind: 'sceneProg', k: i }, 'CHORDS: ' + ((s.progs[LO.gets['scene.prog']({ k: i })] || {}).name || 'NONE'), 'chord') : { label: 'NO CHORDS' }], h: 30 },
     { row: [{ label: 'WHAT EACH TRACK PLAYS', col: 'g4', w: '2fr' }, B('lo.alone', {}, 'ALONE', null, { on: alone, col: 'amber', ink: 'ink' })] },
     ...s.tracks.flatMap((t, ti) => { const pi = sc.pats[ti], pat = pi >= 0 ? t.patterns[pi] : null;
       const row = { row: [{ draw: (/** @type {number} */ xx, /** @type {number} */ y, /** @type {number} */ ww, /** @type {number} */ h) => { G.fill(xx, y, ww, h, 'g12'); G.fill(xx, y, K.STRIPE, h, G.TRACK[ti % 8]); K.elide('lo.ar.tn' + ti, xx + 9, y + h / 2, ww - 12, t.name, 'ink', 'small'); } },
@@ -102,7 +102,7 @@ function section(r, p) {
   ]);
   LO.form('lo.ar.sec', b, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
 }
-LO.SHEETS.sceneProg = sh => ({ title: 'THE CHORDS OF ' + ((M.song.scenes[sh.k] || {}).name || ''), items: /** @type {Prog[]} */ (M.song.progs).map((q, pi) => ({ label: q.name, hint: (q.chords || []).length + ' CHORDS', cmd: 'scene.prog', args: { k: sh.k, p: pi }, on: LO.gets['scene.prog']({ k: sh.k }) === pi })) });
+LO.SHEETS.sceneProg = sh => ({ title: 'THE CHORDS OF ' + ((M.song.scenes[sh.k] || {}).name || ''), items: M.song.progs.map((q, pi) => ({ label: q.name, hint: (q.chords || []).length + ' CHORDS', cmd: 'scene.prog', args: { k: sh.k, p: pi }, on: LO.gets['scene.prog']({ k: sh.k }) === pi })) });
 LO.SHEETS.cell = sh => { const s = M.song, t = s.tracks[sh.t]; if (!t || !s.sections[sh.k]) return { title: 'NOTHING HERE', items: [] }; const alone = !!U.lo.alone, sc = E.sceneOf(s, sh.k) || { pats: [] };
   return { title: t.name + ' IN ' + sceneName(sh.k) + (alone ? ', ALONE' : ''), items: /** @type {LoItem[]} */ ([{ label: '+ NEW NOTES', cmd: 'cell.newNotes', args: { k: sh.k, t: sh.t, alone } }, { label: 'REST', icon: 'del', cmd: 'cell.set', args: { k: sh.k, t: sh.t, p: -1, alone }, on: !(sc.pats[sh.t] >= 0) }])
     .concat(t.patterns.map((q, pi) => ({ label: q.name, hint: q.len + ' STEPS', col: G.TRACK[sh.t % 8], cmd: 'cell.set', args: { k: sh.k, t: sh.t, p: pi, alone }, on: sc.pats[sh.t] === pi })))

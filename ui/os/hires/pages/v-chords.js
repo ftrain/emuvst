@@ -17,7 +17,7 @@ V.add({ key: 'chords', name: 'CHORDS', icon: 'chord', tip: 'Edit the song\'s cho
 // ======================================================================= the editor of one chord: a strip
 /** @param {number} x @param {number} y @param {number} w @returns {number} */
 V.chordEditor = (x, y, w) => {
-  const s = M.song, p = U.chords.p, pr = /** @type {Prog[]} */ (s.progs)[p], i = U.chords.sel, ch = pr && pr.chords[i];
+  const s = M.song, p = U.chords.p, pr = s.progs[p], i = U.chords.sel, ch = pr && pr.chords[i];
   if (!ch) return 0;
   const A = { p, i }, f = K.flow(x, y, 4);
   G.fill(x - 2, y - 2, w + 4, 46, 'g12'); G.frame(x - 2, y - 2, w + 4, 46, 'g6');
@@ -48,7 +48,7 @@ V.chordLane = (x, y, h, gx, gw, labW, bx, bw, b0, visBars, hwheel, vwheel) => {
   /** @type {{ k?: number, p: number, i: number, x0: number, ww: number, first: boolean }[]} */ const blocks = [];
   G.clip(gx, y, gw, h);
   s.sections.forEach((sec, k) => {
-    const sc = E.sceneOf(s, k), pr = V.progOfScene(s, sc), p = /** @type {Prog[]} */ (s.progs).indexOf(pr), len = sec.bars * (sec.repeat || 1) * 4;
+    const sc = E.sceneOf(s, k), pr = V.progOfScene(s, sc), p = s.progs.indexOf(pr), len = sec.bars * (sec.repeat || 1) * 4;
     if (!pr || !pr.chords.length) return;
     for (let beat = 0, i = 0; beat < len; i = (i + 1) % pr.chords.length) {
       const ch = pr.chords[i], b = Math.min(ch.beats, len - beat), x0 = bx(starts[k] + beat / 4), ww = b * bw / 4;
@@ -69,9 +69,9 @@ V.chordLane = (x, y, h, gx, gw, labW, bx, bw, b0, visBars, hwheel, vwheel) => {
     tip: 'Each section\'s chords. Click one to edit it',
     down: (mx, my) => {
       const b = at(mx), d = /** @type {KitDrag} */ (K.drag); if (!b) return;
-      if (K.mouse.alt) { const sc = E.sceneOf(s, /** @type {number} */ (b.k)), k = s.scenes.indexOf(/** @type {Scene} */ (sc)); const items = /** @type {MenuItem[]} */ (/** @type {Prog[]} */ (s.progs).map((q, p) => ({ cmd: 'scene.prog', args: { k, p } , label: q.name }))).concat([{ sep: true }, { cmd: 'prog.new', args: { scene: k }, label: 'A NEW SEQUENCE' }]);
+      if (K.mouse.alt) { const sc = E.sceneOf(s, /** @type {number} */ (b.k)), k = s.scenes.indexOf(/** @type {Scene} */ (sc)); const items = /** @type {MenuItem[]} */ (s.progs.map((q, p) => ({ cmd: 'scene.prog', args: { k, p } , label: q.name }))).concat([{ sep: true }, { cmd: 'prog.new', args: { scene: k }, label: 'A NEW SEQUENCE' }]);
         C.exec('menu.sceneProg', { open: () => K.openMenu('song.progmenu', mx, my + 6, 180, items.map(it => it.sep ? it : Object.assign(C.itemOpts(/** @type {string} */ (it.cmd), it.args), it)), -1, i => { const it = items[i]; if (it && it.cmd) C.exec(it.cmd, it.args); }, 1, 'scene.prog') }); return; }
-      C.exec('chord.select', { p: b.p, i: b.i }); d.b = b; d.mode = mx > b.x0 + b.ww - 6 && b.first ? 'len' : 'move'; d.beats0 = /** @type {Prog[]} */ (s.progs)[b.p].chords[b.i].beats; d.h.cursorDrag = d.mode === 'len' ? 'ew' : 'hand';
+      C.exec('chord.select', { p: b.p, i: b.i }); d.b = b; d.mode = mx > b.x0 + b.ww - 6 && b.first ? 'len' : 'move'; d.beats0 = s.progs[b.p].chords[b.i].beats; d.h.cursorDrag = d.mode === 'len' ? 'ew' : 'hand';
     },
     move: mx => { const d = /** @type {KitDrag} */ (K.drag); if (!d.b || !d.moved) return; const merge = { merge: 'drag:' + d.t0 };
       if (d.mode === 'len') C.exec('chord.beats', { p: d.b.p, i: d.b.i, beats: d.beats0 + Math.round((mx - d.x0) / (bw / 4)) }, merge);
@@ -82,7 +82,7 @@ V.chordLane = (x, y, h, gx, gw, labW, bx, bw, b0, visBars, hwheel, vwheel) => {
 // ======================================================================= the CHORDS page
 /** @param {Rect} r */
 function draw(r) {
-  const s = M.song, progs = /** @type {Prog[]} */ (s.progs); U.chords.p = clamp(U.chords.p, 0, progs.length - 1);
+  const s = M.song, progs = s.progs; U.chords.p = clamp(U.chords.p, 0, progs.length - 1);
   const p = U.chords.p, pr = progs[p], c = V.header(r, 'CHORDS', 'chord');
   K.pick('ch.pick', r.x + 140, r.y + 4, 220, 18, Object.assign(C.bind('chords.pick'), { opts: progs.map(q => /** @type {string} */ (q.name)), label: undefined, short: (/** @type {number} */ v) => String(progs[v].name).slice(0, 10) }));
   const hb = K.flow(r.x + 366, r.y + 4, 4);
