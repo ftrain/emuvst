@@ -30,8 +30,8 @@ the kernel, commands in bulk), not as routine.
 
 The walks (`the command graph, walked`, `the LO-RES walk, by touch`) take minutes each and run only in the gate, with
 `WALK=1`, or when named. Run one by name only when you add or remove a command, or move controls on a screen. They
-rewrite `tests/ui/commands-covered*.json` and `tests/ui/commands.dot`; don't commit those
-(`git checkout tests/ui/commands-covered-lores.json tests/ui/commands-covered.json tests/ui/commands.dot`).
+write reports, `tests/ui/commands-covered*.json` and `tests/ui/commands.dot` (what was reached, what a missed command
+tried last), which git ignores.
 
 `zsh tools/check.sh quick|full` is for the engine and the builds (C++, wasm, fuzzers). The CPU-time tests (s88sound,
 s88smarteq, s88smartmix, s88budget) want a quiet machine, so the gate leaves them out. A failure of theirs on a shared
