@@ -51,3 +51,35 @@ interface PaintPhotoMaths {
   /** all of it */
   make(src: PhotoImage, W: number, H: number, pal: number[], o?: Partial<PhotoValues>): PhotoMade;
 }
+/** a setting of PHOTO's (U.paint.opt.PHOTO[key], its command paint.photo.set { key, value }): a number from min to max,
+ * or a choice by its place in list */
+interface PhotoSetting { key: keyof PhotoValues; label: string; tip: string; min: number; max: number; list?: string[] }
+/** window.S88App.paint.photo */
+interface PaintPhotoApi {
+  maths: PaintPhotoMaths;
+  /** the photo held (the session's; null: none), its name, and whether it is shown over the canvas */
+  src: PhotoImage | null; name: string; live: number;
+  /** the hook the screen fills: a picked file's bytes decoded (the browser's decoder); null where there is none */
+  decode: ((f: { name: string; base64: string }) => Promise<PhotoImage | null>) | null;
+  OWN: string[]; SETTINGS: PhotoSetting[];
+  get(): PhotoValues;
+  put(v: Partial<PhotoValues>): void;
+  /** a photo taken up (null: let go) */
+  hold(name: string, img: PhotoImage | null): void;
+  /** the photo as the settings make it, for the picture in the slot painted; null with none held */
+  made(s: Song): PhotoMade | null;
+  /** how far the photo can be dragged each way, in picture pixels: across, down */
+  travel(): number[];
+  keepOps(s: Song): Op[];
+  importFile(): Promise<PhotoImage | null>;
+}
+interface PaintApi { photo: PaintPhotoApi }
+/** the screen's part (v-paint-photo.js) */
+interface S88ScreenApi {
+  /** asked by the canvas before it draws the frame: true when the photo is shown in its place (the canvas is then its own) */
+  paintCover?(v: PaintView): boolean;
+  /** what is held, in a line */
+  paintPhotoStatus?(): string;
+  /** how a setting's number reads (by its key) */
+  paintPhotoFmt?: Record<string, (v: number) => string>;
+}

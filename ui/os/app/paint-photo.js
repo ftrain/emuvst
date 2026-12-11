@@ -28,11 +28,11 @@ PH.dist = (a, b) => { const r = ((a >> 8) & 15) - ((b >> 8) & 15), g = ((a >> 4)
 // photo's edge (or, where the window is wider than the photo, the photo to the window's)
 PH.FITS = ['FILL', 'FIT', 'STRETCH'];
 PH.window = (sw, sh, W, H, o = {}) => {
-  const fit = lim(o.fit | 0, 0, 2), zoom = lim(o.zoom == null ? 100 : o.zoom | 0, 100, 800);
+  const fit = lim(o.fit || 0, 0, 2), zoom = lim(o.zoom == null ? 100 : o.zoom | 0, 100, 800);
   let bw = sw, bh = sh;
   if (fit !== 2) { const wide = sw * H >= sh * W; if ((fit === 0) === wide) bw = sh * W / H; else bh = sw * H / W; }
   const w = Math.max(1, Math.round(bw * 100 / zoom)), h = Math.max(1, Math.round(bh * 100 / zoom));
-  const x = Math.round((sw - w) / 2 + Math.abs(sw - w) / 2 * lim(o.x | 0, -100, 100) / 100), y = Math.round((sh - h) / 2 + Math.abs(sh - h) / 2 * lim(o.y | 0, -100, 100) / 100);
+  const x = Math.round((sw - w) / 2 + Math.abs(sw - w) / 2 * lim(o.x || 0, -100, 100) / 100), y = Math.round((sh - h) / 2 + Math.abs(sh - h) / 2 * lim(o.y || 0, -100, 100) / 100);
   return { x, y, w, h };
 };
 // a box of an image as an image of its own (cut to the image; null when nothing of it is inside)
@@ -141,7 +141,7 @@ PH.spread = (pal, first = 1, last = 255) => {
 // then right to left by turns: a pixel's guns plus what it was handed in sixteenths (floored), kept to 0..255; what it
 // is short of its entry's colour goes 7 to the next pixel, 3, 5 and 1 to the three under it (behind, under, ahead)
 PH.quantise = (rgba, W, H, pal, o = {}) => {
-  const first = lim(o.first == null ? 1 : o.first | 0, 0, 255), last = lim(o.last == null ? 255 : o.last | 0, first, 255), dither = lim(o.dither | 0, 0, 3);
+  const first = lim(o.first == null ? 1 : o.first | 0, 0, 255), last = lim(o.last == null ? 255 : o.last | 0, first, 255), dither = lim(o.dither || 0, 0, 3);
   const near = new Int16Array(4096).fill(-1), out = new Uint8Array(W * H);
   const nearest = (/** @type {number} */ c) => {
     if (near[c] >= 0) return near[c];
@@ -183,7 +183,7 @@ PH.remap = (px, W, H, from, to, o = {}) => {
 // photo, `colours` of them (2 to 255) in entries 1 up, the rest of the palette given kept). { px, pal, n }: the
 // pixels, the picture's palette, how many colours were the photo's to use
 PH.DEF = { fit: 0, zoom: 100, x: 0, y: 0, bright: 0, contrast: 0, poster: 16, dither: 1, own: 1, colours: 32 };
-PH.retouched = (scaled, o = {}) => { let px = scaled; if ((o.bright | 0) || (o.contrast | 0)) px = PH.adjust(px, o.bright | 0, o.contrast | 0); const t = PH.steps(o.poster == null ? 16 : o.poster | 0); return t ? mapped(px, t) : px; };
+PH.retouched = (scaled, o = {}) => { let px = scaled; if (o.bright || o.contrast) px = PH.adjust(px, o.bright || 0, o.contrast || 0); const t = PH.steps(o.poster == null ? 16 : o.poster | 0); return t ? mapped(px, t) : px; };
 PH.coloured = (rgba, W, H, pal, o = {}) => {
   const base = pal.slice(0, 256); while (base.length < 256) base.push(0);
   if (!o.own) return { px: PH.quantise(rgba, W, H, base, { dither: o.dither }), pal: base, n: 255 };
@@ -194,4 +194,94 @@ PH.make = (src, W, H, pal, o = {}) => PH.coloured(PH.retouched(PH.scale(src, W, 
 if (typeof module !== 'undefined' && module.exports) module.exports = PH;
 // ======================================================================= the paint program's part (not node's)
 const A = root.S88App; if (!A || !A.paint) return;
+const C = root.S88C, PT = A.paint, vid = A.vid, Host = root.S88Host, clamp = Host.clamp;
+const PP = PT.photo = /** @type {PaintPhotoApi} */ ({ maths: PH, src: null, name: '', live: 0, decode: null });
+const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
+// ======================================================================= the settings (the screen's: U.paint.opt.PHOTO)
+PP.OWN = ['THE PICTURE\'S', 'ITS OWN'];
+/** @type {PhotoSetting[]} */
+PP.SETTINGS = [
+  { key: 'dither', label: 'DITHER', tip: 'Colours the palette lacks: left out, a pattern of two, or scattered', min: 0, max: PH.DITHERS.length - 1, list: PH.DITHERS },
+  { key: 'own', label: 'PALETTE', tip: 'The picture\'s colours as they are, or a palette made from the photo', min: 0, max: 1, list: PP.OWN },
+  { key: 'colours', label: 'COLOURS', tip: 'How many colours a palette of its own has: 16 or 32 is 1988', min: 2, max: 255 },
+  { key: 'bright', label: 'BRIGHT', tip: 'Brightness: the photo lighter or darker before its colours are chosen', min: -100, max: 100 },
+  { key: 'contrast', label: 'CONTRAST', tip: 'Contrast: the lights and darks pushed apart, or pulled together', min: -100, max: 100 },
+  { key: 'poster', label: 'POSTER', tip: 'Posterise: how many levels each of red, green and blue keeps. 16: all', min: 2, max: 16 },
+  { key: 'fit', label: 'FIT', tip: 'FILL cuts what does not fit, FIT shows all of it, STRETCH pulls it', min: 0, max: PH.FITS.length - 1, list: PH.FITS },
+  { key: 'zoom', label: 'ZOOM', tip: 'How close: 100 is all the photo that fits, 800 an eighth of it', min: 100, max: 800 },
+  { key: 'x', label: 'ACROSS', tip: 'The part of the photo shown, left to right. Or drag the photo', min: -100, max: 100 },
+  { key: 'y', label: 'DOWN', tip: 'The part of the photo shown, top to bottom. Or drag the photo', min: -100, max: 100 },
+];
+const SET = /** @type {Record<string, PhotoSetting>} */ ({}); for (const q of PP.SETTINGS) SET[q.key] = q;
+const own = () => { const u = PT.ui(); if (!u.opt) u.opt = {}; return u.opt.PHOTO || (u.opt.PHOTO = {}); };
+PP.get = () => { const o = own(), out = /** @type {any} */ ({}); for (const q of PP.SETTINGS) out[q.key] = clamp(Math.round(+(o[q.key] == null ? /** @type {any} */ (PH.DEF)[q.key] : o[q.key]) || 0), q.min, q.max); return out; };
+PP.put = v => { Object.assign(own(), v); if (PP.src) PP.live = 1; };
+// ======================================================================= the photo held, and what it makes
+// a photo taken up (a file's, or a frame of the picture): the session's, as the brush picked up is. It is shown over
+// the canvas (live) as the settings make it, until it is kept or put away
+PP.hold = (name, img) => { PP.src = img; PP.name = String(name || 'PHOTO').replace(/\.[^.]*$/, '').toUpperCase().slice(0, 24) || 'PHOTO'; PP.live = img ? 1 : 0; if (img) PT.ui().panel = 'PHOTO'; };
+// made in three steps, each kept while what it is made from is the same: the window scaled, the retouches, the colours
+/** @type {{ k: string, src: PhotoImage | null, v: Uint8ClampedArray | null }} */ let scaledWas = { k: '', src: null, v: null };
+/** @type {{ k: string, from: Uint8ClampedArray | null, v: Uint8ClampedArray | null }} */ let touchedWas = { k: '', from: null, v: null };
+/** @type {{ k: string, from: Uint8ClampedArray | null, pal: number[] | null, v: PhotoMade | null }} */ let madeWas = { k: '', from: null, pal: null, v: null };
+PP.made = s => {
+  const src = PP.src; if (!src) return null;
+  const o = PP.get(), pal = PT.palOf(s);
+  const k1 = [o.fit, o.zoom, o.x, o.y].join(','); if (scaledWas.src !== src || scaledWas.k !== k1) scaledWas = { k: k1, src, v: PH.scale(src, PT.W, PT.H, PH.window(src.w, src.h, PT.W, PT.H, o)) };
+  const sc = /** @type {Uint8ClampedArray} */ (scaledWas.v), k2 = [o.bright, o.contrast, o.poster].join(','); if (touchedWas.from !== sc || touchedWas.k !== k2) touchedWas = { k: k2, from: sc, v: PH.retouched(sc, o) };
+  const tc = /** @type {Uint8ClampedArray} */ (touchedWas.v), k3 = [o.dither, o.own, o.colours].join(','); if (madeWas.from !== tc || madeWas.k !== k3 || madeWas.pal !== pal) madeWas = { k: k3, from: tc, pal, v: PH.coloured(tc, PT.W, PT.H, pal, o) };
+  return madeWas.v;
+};
+// how far the photo can be dragged each way, in picture pixels, across and down (X or Y from 0 to 100)
+PP.travel = () => { const src = PP.src; if (!src) return [0, 0]; const w = PH.window(src.w, src.h, PT.W, PT.H, PP.get()); return [Math.abs(src.w - w.w) / 2 * PT.W / w.w, Math.abs(src.h - w.h) / 2 * PT.H / w.h]; };
+const same = (/** @type {number[]} */ a, /** @type {number[]} */ b) => a.length === b.length && a.every((v, k) => (v | 0) === (b[k] | 0));
+// KEEP's ops: the photo as the frame shown (an empty slot: a new picture, the photo's name its name), and its palette
+// the picture's. A picture of more frames whose palette changes has the other frames remapped to it, so they look as
+// they did as nearly as the new colours allow (their key kept). The clip as one op: one undo step
+PP.keepOps = s => {
+  const u = PT.ui(), slot = u.slot, c = PT.clip(s, slot), m = PP.made(s); if (!m) return [];
+  const enc = vid.frameTo(m.px);
+  if (!c) return PT.room(s) ? vid.clipOps(s, slot, { name: PP.name || 'PICTURE ' + (slot + 1), n: 1, pal: m.pal.slice(), data: '', fd: [enc] }) : [];
+  const k = clamp(u.frame | 0, 0, c.n - 1), newPal = !same(c.pal, m.pal);
+  const fd = c.fd && c.fd.length === c.n ? c.fd.slice() : (vid.clipFrames(c) || []).map(vid.frameTo);
+  if (newPal) for (let j = 0; j < c.n; ++j) { const px = j === k ? null : PT.frameOf(s, slot, j); if (px) fd[j] = vid.frameTo(PH.remap(px, PT.W, PT.H, c.pal, m.pal, { keep: 1 })); }
+  if (!newPal && fd[k] === enc && c.fd && c.fd.length === c.n) return [];
+  fd[k] = enc;
+  return vid.clipOps(s, slot, Object.assign({}, c, { data: '', fd, n: fd.length, pal: m.pal.slice() }));
+};
+// IMPORT A PHOTO: a file picked through the machine's own layer (the browser's picker, a phone's), decoded by the
+// screen (PP.decode: the browser's own decoder; none where there is no page)
+PP.importFile = async () => {
+  const L = root.S88L;
+  if (!PP.decode || !L || !L.api) { Host.say('Photos come in from a file, in the browser'); return null; }
+  const f = await L.api('importFile', ['png', 'jpg', 'jpeg']); if (!f || !f.base64) return null;
+  const img = await PP.decode(f).catch(() => null);
+  if (!img || !img.w || !img.h) { Host.say('Couldn\'t read ' + f.name); return null; }
+  PP.hold(f.name, img); Host.say(PP.name + ': ' + img.w + ' X ' + img.h + '. KEEP makes it the picture');
+  return img;
+};
+PT.panel({ key: 'PHOTO', name: 'PHOTO', tip: 'A photo brought in, its colours chosen with a dither, retouched', order: 70 });
+// ======================================================================= the commands
+const has = (/** @type {CommandCtx} */ c) => !!PT.clip(c.s, PT.ui().slot);
+const can = (/** @type {CommandCtx} */ c) => has(c) || PT.room(c.s);
+/** @type {(c: CommandCtx) => [string, object] | null} */
+const held = c => PP.src ? null : has(c) ? ['paint.photo.take', {}] : ['paint.clear', {}];
+const NONE = 'No photo yet. IMPORT A PHOTO brings one in';
+C.defs('vid', [
+  { id: 'paint.photo.import', args: {}, label: 'IMPORT A PHOTO', short: 'IMPORT', icon: 'import', tip: 'A PNG or JPEG from a file, shown as the picture will have it', writes: [], gen: () => ({}),
+    run: () => { PP.importFile(); } },
+  { id: 'paint.photo.take', needs: c => has(c) ? null : ['paint.clear', {}], args: {}, label: 'RETOUCH THIS FRAME', short: 'THIS FRAME', icon: 'pickup', tip: 'The frame shown taken up as the photo, to retouch and keep again', writes: [],
+    when: has, whyNot: 'The slot is empty: nothing to retouch', gen: c => has(c) ? {} : null,
+    run: c => { const u = PT.ui(), cl = /** @type {VidClip} */ (PT.clip(c.s, u.slot)), px = PT.frameOf(c.s, u.slot, clamp(u.frame | 0, 0, cl.n - 1)); if (px) PP.hold(cl.name, { w: PT.W, h: PT.H, data: PH.rgbaOf(px, cl.pal) }); } },
+  { id: 'paint.photo.set', args: { key: 'str', value: 'int' }, label: (c, a) => (SET[String(a.key)] || { label: 'A SETTING' }).label, noIcon: 'a number or a choice', writes: [],
+    tip: (c, a) => (SET[String(a.key)] || { tip: 'A setting of the photo' }).tip, when: (c, a) => String(a.key) in SET,
+    get: (c, a) => /** @type {any} */ (PP.get())[String(a.key)] | 0, opts: (c, a) => { const q = SET[String(a.key)]; return q && q.list ? q.list.slice() : []; },
+    gen: (c, r) => { const q = PP.SETTINGS[rnd(r, PP.SETTINGS.length)]; return { key: q.key, value: q.min + rnd(r, q.max - q.min + 1) }; },
+    run: (c, a) => { const q = SET[String(a.key)]; if (q) PP.put({ [q.key]: clamp(Math.round(+a.value || 0), q.min, q.max) }); } },
+  { id: 'paint.photo.keep', needs: held, args: {}, label: 'KEEP THE PHOTO', short: 'KEEP', icon: 'ok', tip: 'The photo as shown becomes this frame of the picture: one undo step',
+    when: c => !!PP.src && can(c), whyNot: c => !PP.src ? NONE : 'The clip memory is full', gen: c => PP.src && can(c) ? {} : null,
+    run: c => { const ops = PP.keepOps(c.s); PP.live = 0; return ops; } },
+  { id: 'paint.photo.drop', needs: held, args: {}, label: 'PUT THE PHOTO AWAY', short: 'CANCEL', icon: 'del', tip: 'The photo let go, the picture left as it is', writes: [],
+    when: () => !!PP.src, whyNot: NONE, gen: () => PP.src ? {} : null, run: () => { PP.hold('', null); } },
+]);
 })(typeof window !== 'undefined' ? window : globalThis);

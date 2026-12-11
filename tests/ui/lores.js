@@ -938,14 +938,14 @@ module.exports = (H, assert) => {
       K.lint.clear(); V.errors.length = 0; const over = [], h0 = Doc.history.length;
       C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'vid' }); view('vid', 'paint');
       C.exec('paint.slot', { value: 0 }); C.exec('paint.stroke', { pts: [[20, 20], [60, 40]], tool: 'DRAW', fg: 5 }); C.exec('paint.addFrame');
-      C.exec('paint.text.words', { value: 'HI' }); C.exec('paint.text.brush'); C.exec('paint.fg', { value: 9 }); C.exec('paint.bg', { value: 2 }); C.exec('paint.cycleAdd'); C.exec('paint.twitter');
+      C.exec('paint.text.words', { value: 'HI' }); C.exec('paint.text.brush'); C.exec('paint.fg', { value: 9 }); C.exec('paint.bg', { value: 2 }); C.exec('paint.cycleAdd'); C.exec('paint.twitter'); C.exec('paint.photo.take');
       try {
         const grids = LO.WIDTHS.map(w => ({ w, h: 200 })).concat(LO.HEIGHTS.filter(h => h > 200).map(h => ({ w: 320, h })));
         for (const { w, h } of grids.concat([{ w: 0, h: 0 }])) { LO.grid = w ? { w, h, d: 2 } : null; // (and the size the screen picks itself, the walk's)
           for (const p of PT.panels) { C.exec('paint.panel', { key: p.key }); H.frames(1);
             for (let k = 0; k < 40; ++k) { K.overlaps.clear(); H.frames(1); K.overlapCheck().forEach(o => over.push(w + 'x' + h + ' ' + p.key + ': ' + o)); const st = U.lo.scr['lo.pt']; if (!st || st.y >= (st.max || 0)) break; LO.scrollBy('lo.pt', 60); }
             U.lo.scr['lo.pt'] = { y: 0, v: 0, t: 0 }; } }
-      } finally { LO.grid = null; if (PT.tvUi().twitter) C.exec('paint.twitter'); while (Doc.history.length > h0) V.undo(); H.frames(1); }
+      } finally { LO.grid = null; if (PT.tvUi().twitter) C.exec('paint.twitter'); C.exec('paint.photo.drop'); while (Doc.history.length > h0) V.undo(); H.frames(1); }
       assert.deepStrictEqual(V.errors, [], 'a page threw');
       assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '" ' + l.need + '/' + l.have), [], 'the lints (overflow, bounds, the 26 px target)');
       assert.deepStrictEqual(over, [], 'controls that overlap');
@@ -982,7 +982,8 @@ module.exports = (H, assert) => {
         reachBy('PALETTE', 'paint.swap');
         reachBy('CYCLE', 'paint.cycleFrom');
         reachBy('TV', 'paint.makeSafe');
-      } finally { while (Doc.history.length > h0) V.undo(); H.frames(1); }
+        reachBy('PHOTO', 'paint.photo.take'); reachBy('PHOTO', 'paint.photo.keep'); reachBy('PHOTO', 'paint.photo.drop', () => C.exec('paint.photo.take'));
+      } finally { PT.photo.hold('', null); while (Doc.history.length > h0) V.undo(); H.frames(1); }
     });
   };
   return T;
