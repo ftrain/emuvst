@@ -137,6 +137,10 @@
     // a formula (roadmap 5, SPL's expressions): n.f, its text, written over A and B (what is cabled in) and the knobs K1..K4
     // (0 to 1). Compiled as the nodes it stands for (flatten: ADD, GAIN, LOWPASS ...): no op of its own
     EXPR: { group: 'FORMULA', ins: [['a', 'a'], ['b', 'a']], outs: [['out', 'a']], params: [], about: 'A FORMULA OVER A, B AND THE KNOBS K1 TO K4: A * (1 + LFO(5) * K1)' },
+    // THE STUDIOS (roadmap 1b): a ramp (BPHASE alone), and a tape with four heads (one line, four DTAPs, each head's
+    // time a signal: read a sample at a time, so a head may move, which is wow, flutter, a grain, a change of speed)
+    RAMP: { group: 'SOURCE', ins: [['hz', 'c']], outs: [['out', 'a']], params: [['hz', 1, 0, 20000], ['phase', 0, 0, 1]], about: 'A RAMP FROM 0 TO 1, HZ TIMES A SECOND, STARTING AT PHASE: INTO SINE AN OSCILLATOR, INTO A HEAD\'S TIME A GRAIN' },
+    TAPE: { group: 'TIME', ins: [['in', 'a'], ['t1', 'a'], ['t2', 'a'], ['t3', 'a'], ['t4', 'a']], outs: [['h1', 'a'], ['h2', 'a'], ['h3', 'a'], ['h4', 'a']], params: [['t1', 0.25, 0.0015, 6.4], ['t2', 0.5, 0.0015, 6.4], ['t3', 0.75, 0.0015, 6.4], ['t4', 1, 0.0015, 6.4], ['max', 1, 0.01, 6.4]], about: 'A TAPE WITH FOUR HEADS: EACH PLAYS WHAT WENT IN ITS T SECONDS AGO, AND T MAY MOVE (MAX: ITS MEMORY). A LOOP MAY GO THROUGH IT' },
   });
 
   // ---------------------------------------------------------------- EXPR: a formula as the nodes it stands for
@@ -373,7 +377,7 @@
       if (s === 2) return null;
       if (s === 1) return 'A LOOP WITHOUT A DELAY: ' + path.concat(n.type).join(' > ');
       state.set(n.id, 1);
-      if (n.type !== 'DELAY') for (let i = 0; i < NODES[n.type].ins.length; ++i) {
+      if (n.type !== 'DELAY') for (let i = n.type === 'TAPE' ? 1 : 0; i < NODES[n.type].ins.length; ++i) { // (a TAPE: its heads' times, not what it records)
         const f = feeds.get(n.id + ':' + i);
         if (f) { const e = visit(f.node, path.concat(n.type)); if (e) return e; }
       }
@@ -383,7 +387,7 @@
     };
     for (const n of nodes.values()) { const e = visit(n, []); if (e) return err(e); }
     // a DELAY's input after everything it reads (its write is last)
-    for (const n of nodes.values()) if (n.type === 'DELAY') { const f = feeds.get(n.id + ':0'); if (f) { const e = visit(f.node, ['DELAY']); if (e) return err(e); } }
+    for (const n of nodes.values()) if (n.type === 'DELAY' || n.type === 'TAPE') { const f = feeds.get(n.id + ':0'); if (f) { const e = visit(f.node, ['DELAY']); if (e) return err(e); } }
 
     // ---- the machine's resources
     const code = [], init = new Array(NK).fill(0), lines = [], natives = [];
@@ -476,6 +480,20 @@
           emit('NATIVE', d, a, k0, natives.length - 1);
           if (pair >= 0) bFree.push(pair, pair + 1);
           out(0, { a: d }); out(1, { a: d + 1 }); continue;
+        }
+        if (T === 'RAMP') { const hz = input(n, 0, 'c'), inc = kNew(), ph = kNew(P(n, 'phase')), b = bTake(); emit('KMUL', inc, hz.c, 6); emit('BPHASE', b, ph, inc); out(0, { a: b }); continue; }
+        if (T === 'TAPE') { // one line; a head that is cabled to something: its time (seconds, a signal) in samples, then its tap
+          const line = lines.length;
+          if (line >= NLINE) throw new Error('FOUR DELAYS AT MOST');
+          lines.push(P(n, 'max'));
+          for (let h = 0; h < 4; ++h) {
+            if (!readers.get(n.id + ':' + h)) continue;
+            const t = input(n, 1 + h, 'a'), b = bTake();
+            emit('BMULK', b, t.a, 4); emit('DTAP', b, b, line); done(t);
+            out(h, { a: b });
+          }
+          delays.push({ n, line });
+          continue;
         }
         // the rest take a signal in and give one out (into a register of its own; its inputs given back after)
         const x = input(n, 0, 'a'), b = bTake(), more = [];
@@ -688,6 +706,8 @@
       case 'BEATS': return DG([['b', 'BEATS', { beats: 0.5 }], ['d', 'DELAY', { max: 1 }], ['g', 'GAIN', { amt: 0.6 }], ['a', 'ADD']],
         [['b', 0, 'd', 'secs'], ['in', 'L', 'd', 'in'], ['d', 0, 'g', 'in'], ['in', 'L', 'a', 'a'], ['g', 0, 'a', 'b'], ['a', 0, 'out', 'L'], ['a', 0, 'out', 'R']]);
       case 'CONTROL': return steer([['e', 'FOLLOW', { ms: 40 }], ['b', 'CONTROL'], ['x', 'Cx', { b: 6000 }]], [['in', 'L', 'e', 'in'], ['e', 0, 'b', 'in'], ['b', 0, 'x', 'a'], ['x', 0, 'f', 'hz']]);
+      case 'RAMP': return DG([['b', 'RAMP', { hz: 220 }], ['s', 'SINE'], ['g', 'GAIN', { amt: 0.4 }]], [['b', 0, 's', 'in'], ['s', 0, 'g', 'in'], ['g', 0, 'out', 'L'], ['g', 0, 'out', 'R']]);
+      case 'TAPE': return DG([['b', 'TAPE', { t1: 0.12, t2: 0.31, max: 1 }], ['m', 'ADD'], ['g', 'GAIN', { amt: 0.5 }], ['a', 'ADD']], [['in', 'L', 'b', 'in'], ['b', 'h1', 'm', 'a'], ['b', 'h2', 'm', 'b'], ['m', 0, 'g', 'in'], ['in', 'L', 'a', 'a'], ['g', 0, 'a', 'b'], ['a', 0, 'out', 'L'], ['a', 0, 'out', 'R']]);
       default: return d.ins.length && d.ins[0][1] === 'a' && d.outs.length ? thru({}) : null;
     }
   }
