@@ -6,7 +6,10 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <memory>
 #include <vector>
+
+#include "Pix.h"
 
 namespace vse88 {
 
@@ -74,9 +77,11 @@ Rgb15 blendPixel(Blend b, Rgb15 dst, Rgb15 src, int opacity);
 
 // ---- generators: the chip's oscillators ----------------------------------------------------------------------------
 // (the order is the song's and the API's: new ones go at the end)
-enum class Gen : uint8_t { BARS, PLASMA, CYCLE, TUNNEL, STARS, NOISE, CUBE, WORDS, CLIP, GRID, SWOOP, GLOBE, FLARE, LASER };
-constexpr int GENS = 14;
+enum class Gen : uint8_t { BARS, PLASMA, CYCLE, TUNNEL, STARS, NOISE, CUBE, WORDS, CLIP, GRID, SWOOP, GLOBE, FLARE, LASER, USER };
+constexpr int GENS = 15;  // (USER, 43.20: the channel's own program in the pixel microcode)
 int sin8(int phase);  // an integer sine: phase 0..255 a turn, -127..127
+// USER's palette (43.20): 0 the seed's own (as PLASMA's), 1..8 the named; turned by the note's pitch class
+void userPalette(int which, uint32_t seed, int note, Frame &f);
 // Draws `f` at frame number `t` (the song's time in frame periods) from the seed; speed 0..255 (64 is 1x). `note` is
 // the channel's last pitch (0..127; -1: none): its pitch class turns the colours, its octave sets the scale.
 // A source's page (43.15): eight settings a channel, each 0..255, 0 the generator's own (so a song without them draws
@@ -104,6 +109,7 @@ uint8_t glyphRow(char c, int row);
 
 // ---- the wipe ROM (43.8): 32 greyscale ramps, 0..255 a pixel; a channel with a wipe shows where ramp < position ----
 constexpr int WIPES = 32;
+constexpr int WIPE_USER = -2;  // a channel's wipe: its own, in the pixel microcode (43.20)
 int wipeAt(int wipe, int x, int y);
 // ---- the wipe pattern generator (43.9): the classic 32, then families made by rule (shapes from the middle or a
 // corner, clocks, blinds, checkers, spirals, waves, matrices ...), hundreds in all; each a ramp 0..255 over the screen
@@ -196,6 +202,8 @@ struct Channel {
   bool pingpong = false;  // CLIP: back and forth (the stutter)
   int clipStart = 0;      // CLIP: the frame period its last note started it
   int notes = 0;          // the notes started on it (CLIP's STEP, NOTES: a flipbook, a page a note)
+  // the pixel microcode (43.20): its USER generator, a USER effect on whatever it draws, its USER wipe (wipe WIPE_USER)
+  std::shared_ptr<const PixProg> pixGen, pixFx, pixWipe;
   int opacity() const { return (env.on ? fader * envelope.level() / 255 : fader) * level / 255; }
 };
 
@@ -298,6 +306,7 @@ class Chip {
   Picture pic_;
   Picture prev_;  // TRAILS: the picture before
   Picture held_;  // FRAME ECHO: the picture held
+  Frame fxSrc_;   // a USER effect's source (43.20): the frame as the channel's source drew it
   // each channel's wipe drawn once (the pattern generator computes it live; this is the emulator's copy)
   std::array<std::vector<uint8_t>, CHANNELS> ramp_;
   std::array<int, CHANNELS> rampId_{{-1, -1, -1, -1}};

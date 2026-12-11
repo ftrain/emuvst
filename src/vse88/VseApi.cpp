@@ -39,6 +39,22 @@ namespace {
 char text[256];  // the screen writes a string here (vse_buf), then names what it is for
 }
 
+// the pixel microcode (43.20): the screen writes a program's integers here (vse_ibuf: [kind, pal, n, n x (op, d, a, b,
+// imm)]), then gives it to a channel's slot: 0 its USER generator, 1 its USER effect, 2 its USER wipe. count 0 clears
+// the slot. 1 if taken, 0 if refused (the slot cleared).
+namespace {
+int32_t ibuf[3 + vse88::PIX_MAX * 5];
+}
+VSE_API int32_t *vse_ibuf() { return ibuf; }
+VSE_API int vse_prog(int ch, int slot, int count) {
+  if (ch < 0 || ch >= vse88::CHANNELS || slot < 0 || slot > 2) return 0;
+  vse88::Channel &c = the().ch[size_t(ch)];
+  auto p = count > 0 ? vse88::pixFrom(ibuf, count < int(sizeof ibuf / 4) ? count : int(sizeof ibuf / 4)) : nullptr;
+  if (p && int(p->kind) != slot) p = nullptr;
+  (slot == 0 ? c.pixGen : slot == 1 ? c.pixFx : c.pixWipe) = p;
+  return p ? 1 : 0;
+}
+
 VSE_API void vse_init(int fps) { chip = std::make_unique<vse88::Chip>(fps); }
 // the picture's size (43.16): 0 320 x 200, 1 WIDE 384 x 216; a new chip after (as vse_init), the clips kept by the screen
 VSE_API void vse_size(int wide) { vse88::setWide(wide != 0); }
@@ -66,7 +82,7 @@ VSE_API void vse_set(int ch, int param, int v) {
     case P_Y: c.y = clamp(v, -400, 400); break;
     case P_ZOOM: c.zoom = clamp(v, 32, 2048); break;
     case P_LEVEL: c.level = clamp(v, 0, 255); break;
-    case P_WIPE: c.wipe = clamp(v, -1, vse88::wipeCount() - 1); break;
+    case P_WIPE: c.wipe = clamp(v, vse88::WIPE_USER, vse88::wipeCount() - 1); break;  // (WIPE_USER, -2: its own, 43.20)
     case P_WIPE_POS: c.wipePos = clamp(v, 0, 256); break;
     case P_CLIP: c.clip = clamp(v, 0, vse88::CLIP_SLOTS - 1); break;
     case P_LOOP_A: c.loopA = clamp(v, 0, vse88::CLIP_FRAMES - 1); break;

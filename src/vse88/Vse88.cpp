@@ -123,6 +123,13 @@ void testCard(Frame &f) {
 }
 }  // namespace
 
+void userPalette(int which, uint32_t seed, int note, Frame &f) {
+  Pal base;
+  if (which >= 1 && which <= 8) namedPalette(which, base); else smoothPalette(seed, base);
+  const int hue = note >= 0 ? (note % 12) * 256 / 12 : 0;
+  for (int i = 0; i < 256; ++i) f.pal[size_t(i)] = base[size_t((i + hue) & 255)];
+}
+
 void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const Knobs *k) {
   uint32_t s = seed ? seed : 1;
   int tt = t * speed / 16;  // phase units: 64 is 4 a frame
@@ -429,6 +436,7 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const 
       break;
     case Gen::WORDS:  // (the channel's text: words(); with none, nothing)
     case Gen::CLIP:   // (the chip's clip memory: Chip::drawChannel)
+    case Gen::USER:   // (the channel's program, 43.20: Chip::drawChannel; with none, nothing)
       f.px.fill(0);
       f.pal.fill(0);
       break;
@@ -567,6 +575,7 @@ int genCost(Gen g) {
     case Gen::GLOBE: return 2;
     case Gen::FLARE: return 3;
     case Gen::LASER: return 2;
+    case Gen::USER: return 0;  // (its program's own price: Chip::frameCost)
   }
   return 1;
 }
@@ -715,7 +724,9 @@ uint32_t Chip::frameCost() const {
   for (int i = 0; i < CHANNELS; ++i) {
     if (!audible(i)) continue;
     const Channel &c = ch[size_t(i)];
-    int perPixel = genCost(c.gen) + blendCost(c.blend) + (c.wipe >= 0 ? 1 + (c.wipeSoft > 0 || c.wipeBorder > 0 ? 1 : 0) : 0) +
+    const bool ownWipe = c.wipe == WIPE_USER && c.pixWipe;  // (its ramp drawn once a program, as the ROM's once a wipe)
+    int perPixel = genCost(c.gen) + blendCost(c.blend) + (c.gen == Gen::USER && c.pixGen ? pixCost(*c.pixGen) : 0) + (c.pixFx ? pixCost(*c.pixFx) : 0) +
+                   (c.wipe >= 0 || ownWipe ? 1 + (c.wipeSoft > 0 || c.wipeBorder > 0 ? 1 : 0) : 0) +
                   (c.gen == Gen::WORDS && (c.look == 1 || c.look == 2) ? 2 : 0);  // AIRBRUSH and NEON blur
     // turned (43.19): every pixel of the DVE's box is traced, whether the frame lands there or not (its zoom is the
     // DVE's own, in the trace); flat: the pixels covered, a zoom a cycle more
@@ -804,7 +815,21 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
   } else if (c.gen == Gen::STARS && c.knob[5]) {  // (JUMP: the frames since its last note, in the eighth setting)
     Knobs k = c.knob; k[7] = std::min(255, std::max(0, t - c.clipStart));
     generate(c.gen, c.seed, c.speed, t, c.frame, c.note, &k);
+  } else if (c.gen == Gen::USER) {  // (43.20: its program, a pixel at a time, from the palette it names)
+    if (!c.pixGen) { c.frame.px.fill(0); c.frame.pal.fill(0); }
+    else {
+      userPalette(c.pixGen->pal, c.seed, c.note, c.frame);
+      PixCtx x; x.t = t; x.note = c.note; x.speed = c.speed; x.seed = c.seed; x.knob = c.knob.data();
+      for (int y = 0; y < H; ++y)
+        for (int xx = 0; xx < W; ++xx) c.frame.px[size_t(y * W + xx)] = uint8_t(pixRun(*c.pixGen, x, xx, y) & 255);
+    }
   } else generate(c.gen, c.seed, c.speed, t, c.frame, c.note, &c.knob);
+  if (c.pixFx) {  // its USER effect (43.20): the frame remapped, READ reading the frame as the source drew it
+    fxSrc_ = c.frame;
+    PixCtx x; x.t = t; x.note = c.note; x.speed = c.speed; x.seed = c.seed; x.knob = c.knob.data(); x.src = &fxSrc_;
+    for (int y = 0; y < H; ++y)
+      for (int xx = 0; xx < W; ++xx) c.frame.px[size_t(y * W + xx)] = uint8_t(pixRun(*c.pixFx, x, xx, y) & 255);
+  }
   std::array<Rgb15, 256> lut;
   for (int k = 0; k < 256; ++k) lut[size_t(k)] = widen(c.frame.pal[size_t(k)]);
   int op = c.opacity();
@@ -818,7 +843,18 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
   int soft = c.wipeSoft < 0 ? 0 : c.wipeSoft > 64 ? 64 : c.wipeSoft, border = c.wipeBorder < 0 ? 0 : c.wipeBorder > 32 ? 32 : c.wipeBorder;
   int edge = c.wipePos * (256 + soft) / 256;
   Rgb15 bcol = widen(c.wipeBorderCol);
-  if (c.wipe >= 0 && c.wipe < wipeCount()) {
+  if (c.wipe == WIPE_USER && c.pixWipe) {  // its own (43.20): drawn once a program
+    auto &rp = ramp_[size_t(i)];
+    const int key = int(c.pixWipe->id & 0x3FFFFFFF) | 0x40000000;
+    if (rampId_[size_t(i)] != key || rp.size() != size_t(PIXELS)) {
+      rp.resize(size_t(PIXELS));
+      PixCtx x; x.seed = c.seed; x.knob = c.knob.data();
+      for (int y = 0; y < H; ++y)
+        for (int xx = 0; xx < W; ++xx) { int r = pixRun(*c.pixWipe, x, xx, y); rp[size_t(y * W + xx)] = uint8_t(r < 0 ? 0 : r > 255 ? 255 : r); }
+      rampId_[size_t(i)] = key;
+    }
+    ramp = rp.data();
+  } else if (c.wipe >= 0 && c.wipe < wipeCount()) {
     auto &rp = ramp_[size_t(i)];
     if (rampId_[size_t(i)] != c.wipe || rp.size() != size_t(PIXELS)) {
       rp.resize(size_t(PIXELS));

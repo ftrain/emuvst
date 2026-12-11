@@ -788,7 +788,7 @@ static void wide() {
     c.tick();
     int lit = 0, right = 0;
     for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) if (c.picture().px[size_t(y * W + x)]) { ++lit; if (x >= 320) ++right; }
-    if (g != int(Gen::WORDS)) CHECK(lit > 0, "WIDE: source %d draws", g);
+    if (g != int(Gen::WORDS) && g != int(Gen::USER)) CHECK(lit > 0, "WIDE: source %d draws", g);
     if (g == int(Gen::BARS) || g == int(Gen::PLASMA) || g == int(Gen::NOISE) || g == int(Gen::CLIP)) CHECK(right > 0, "WIDE: source %d reaches past x 320", g);
   }
   c.crawl.text = "WIDE"; c.title.line1 = "SING"; c.master.echo = 4; c.tick();
@@ -796,6 +796,75 @@ static void wide() {
   setWide(false);
   CHECK(W == 320 && H == 200, "back to 320 x 200");
   CHECK(broadcastRun() == before, "and every frame as it was");
+}
+
+// The pixel microcode (43.20): its arithmetic, its refusals, a USER generator, a USER effect held pixel for pixel to
+// the clip's MIRROR, a USER wipe of the ROM's held to the ROM's, and its price in the budget
+static std::shared_ptr<const PixProg> pix(int kind, int pal, std::vector<std::vector<int>> code) {
+  std::vector<int32_t> w{kind, pal, int(code.size())};
+  for (auto &q : code) for (int k = 0; k < 5; ++k) w.push_back(k < int(q.size()) ? q[size_t(k)] : 0);
+  return pixFrom(w.data(), int(w.size()));
+}
+static int32_t pixOne(std::vector<std::vector<int>> code, int x = 0, int y = 0) {
+  auto p = pix(0, 0, code);
+  if (!p) return -999999;
+  PixCtx c;
+  return pixRun(*p, c, x, y);
+}
+static void pixel() {
+  // arithmetic: wrapping, no trap, floored MOD
+  CHECK(pixOne({{PX_CONST, 1, 0, 0, 7}, {PX_CONST, 2, 0, 0, 0}, {PX_DIV, 0, 1, 2}}) == 0, "a division by zero is 0");
+  CHECK(pixOne({{PX_CONST, 1, 0, 0, -7}, {PX_CONST, 2, 0, 0, 3}, {PX_MOD, 0, 1, 2}}) == 2, "MOD -7 3 is 2");
+  CHECK(pixOne({{PX_CONST, 1, 0, 0, 7}, {PX_CONST, 2, 0, 0, -3}, {PX_MOD, 0, 1, 2}}) == -2, "MOD 7 -3 is -2");
+  CHECK(pixOne({{PX_CONST, 1, 0, 0, 65536}, {PX_MUL, 0, 1, 1}}) == 0, "MUL wraps");
+  CHECK(pixOne({{PX_CONST, 1, 0, 0, -2147483647 - 1}, {PX_CONST, 2, 0, 0, -1}, {PX_DIV, 0, 1, 2}}) == -2147483647 - 1, "the one overflowing division wraps");
+  CHECK(pixOne({{PX_CONST, 1, 0, 0, -1}, {PX_SHRU, 0, 1, 0, 28}}) == 15 && pixOne({{PX_CONST, 1, 0, 0, -16}, {PX_SHR, 0, 1, 0, 2}}) == -4, "SHRU, SHR");
+  CHECK(pixOne({{PX_CONST, 1, 0, 0, 3}, {PX_CONST, 2, 0, 0, 4}, {PX_DIST, 0, 1, 2}}) == 5, "DIST 3 4");
+  CHECK(pixOne({{PX_CONST, 1, 0, 0, 1}, {PX_ANGLE, 0, 1, 2}}) == 64 && pixOne({{PX_CONST, 1, 0, 0, 64}, {PX_SIN, 0, 1, 0}}) == 127, "ANGLE, SIN");
+  CHECK(pixOne({{PX_IN, 1, 0, 0, I_X}, {PX_IN, 2, 0, 0, I_Y}, {PX_CONST, 3, 0, 0, 1}, {PX_SEL, 0, 1, 2, 3}}, 5, 9) == 5, "SEL");
+  // refusals
+  CHECK(!pix(0, 0, {{PX_READ, 0, 1, 2}}), "a generator reads no frame");
+  CHECK(!pix(2, 0, {{PX_IN, 0, 0, 0, I_T}}) && !pix(2, 0, {{PX_IN, 0, 0, 0, I_K0}}) && pix(2, 0, {{PX_IN, 0, 0, 0, I_X}}), "a wipe reads the pixel alone");
+  CHECK(!pix(0, 0, {{PX_SHL, 0, 1, 0, 32}}) && !pix(0, 0, {{PX_ADD, 16, 1, 2}}) && !pix(0, 9, {{PX_CONST, 0}}) && !pix(0, 0, {{PIX_OPS, 0}}), "shifts, registers, palettes, instructions");
+  CHECK(!pix(2, 0, {{PX_WIPE, 0, 0, 0, wipeCount()}}) && !pix(0, 0, {{PX_IN, 0, 0, 0, PIX_INS}}) && !pix(0, 0, {}), "wipes, inputs, empty");
+  CHECK(!pix(0, 0, std::vector<std::vector<int>>(65, std::vector<int>{PX_CONST, 0})) && pix(0, 0, std::vector<std::vector<int>>(64, std::vector<int>{PX_CONST, 0})), "64 instructions at most");
+  // a USER generator: X XOR Y, the seed's palette
+  auto cp = std::make_unique<Chip>(30);
+  Chip &c = *cp;
+  c.ch[0].gen = Gen::USER; c.ch[0].fader = 255; c.ch[0].pixGen = pix(0, 0, {{PX_IN, 1, 0, 0, I_X}, {PX_IN, 2, 0, 0, I_Y}, {PX_XOR, 0, 1, 2}});
+  CHECK(!!c.ch[0].pixGen, "the generator taken");
+  uint32_t plain = c.frameCost();
+  c.tick();
+  bool same = true;
+  for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) same &= c.ch[0].frame.px[size_t(y * W + x)] == uint8_t((x ^ y) & 255);
+  CHECK(same, "USER draws its program");
+  c.ch[0].pixGen = pix(0, 0, std::vector<std::vector<int>>(9, std::vector<int>{PX_CONST, 0}));
+  CHECK(c.frameCost() == plain + uint32_t(PIXELS) * 2, "priced: four instructions a cycle (%u, %u)", c.frameCost(), plain);
+  // a USER effect: the clip's MIRROR (left to right) written in it, pixel for pixel
+  auto mirror = pix(1, 0, {{PX_IN, 1, 0, 0, I_X}, {PX_IN, 2, 0, 0, I_W}, {PX_CONST, 3, 0, 0, 1}, {PX_SHR, 4, 2, 0, 1}, {PX_LT, 5, 1, 4}, {PX_SUB, 6, 2, 1},
+                        {PX_SUB, 6, 6, 3}, {PX_SEL, 7, 1, 6, 5}, {PX_IN, 8, 0, 0, I_Y}, {PX_READ, 0, 7, 8}});
+  CHECK(!!mirror, "MIRROR taken");
+  for (int t : {0, 7, 40}) {
+    Frame a; generate(Gen::PLASMA, 3, 64, t, a);
+    Frame b = a;
+    Knobs k{}; k[0] = 1; clipLook(a, t, &k);
+    PixCtx x; x.src = &b; x.t = t;
+    Frame m = b;
+    for (int y = 0; y < H; ++y) for (int xx = 0; xx < W; ++xx) m.px[size_t(y * W + xx)] = uint8_t(pixRun(*mirror, x, xx, y) & 255);
+    CHECK(m.px == a.px, "MIRROR in microcode is the clip's, frame %d", t);
+  }
+  c.ch[0].gen = Gen::PLASMA; c.ch[0].pixGen = nullptr; c.ch[0].pixFx = mirror; c.tick();
+  bool sym = true;
+  for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) sym &= c.picture().px[size_t(y * W + x)] == c.picture().px[size_t(y * W + W - 1 - x)];
+  CHECK(sym, "a channel with the effect is mirrored");
+  // a USER wipe: the ROM's wipe 9 called from it is the ROM's
+  auto two = [](int wipe, std::shared_ptr<const PixProg> own) {
+    auto k = std::make_unique<Chip>(30);
+    k->ch[0].gen = Gen::PLASMA; k->ch[0].fader = 255; k->ch[0].wipe = wipe; k->ch[0].pixWipe = own; k->ch[0].wipePos = 128; k->tick();
+    return k->picture().checksum();
+  };
+  CHECK(two(WIPE_USER, pix(2, 0, {{PX_WIPE, 0, 0, 0, 9}})) == two(9, nullptr), "a USER wipe of the ROM's is the ROM's");
+  CHECK(two(WIPE_USER, pix(2, 0, {{PX_IN, 0, 0, 0, I_X}})) != two(WIPE_USER, nullptr), "a USER wipe wipes");
 }
 
 int main() {
@@ -819,6 +888,7 @@ int main() {
   determinism();
   vram();
   wide();
+  pixel();
   if (fails) {
     std::printf("vse88: %d failures\n", fails);
     return EXIT_FAILURE;

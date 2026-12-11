@@ -51,6 +51,24 @@ DESIGN.
    Versioned and frozen at a release, as the microcode is. Later (not v1): handlers (`on beat`, `on note`, `on bar
    17`) run at frame rate, and scripts kept with a song and shared.
 
+### 1b. THE STUDIOS: the research cards [Paul, 2026-12-11]
+
+Paul (2026-12-11): the STELLATE 88, in its fiction, taken up in 1990 by music research studios to simulate the
+classic tape and electronic studios ("granular oscillators and tape simulators and so forth"; "you could make whole
+studios that way! Plan on that"). Each studio is a card of tools, most of them built in DESIGN's microcode (so each is
+also a design anyone can open), with a manual chapter on the techniques and their history. The real studios and people
+are the inspiration and the manual's history, never named as having adopted the machine, and no piece is recreated.
+
+1. **THE TAPE STUDIO** (after the Paris school of musique concrete): a varispeed keyboard that plays a recording
+   transposed by speed (as the phonogene); a tape loop with several playback heads (as the morphophone); reverse; the
+   splice on the AUDIO track (cuts and joins, the splice's angle a crossfade); generation loss, wow and flutter
+   (from VINYL's and TAPE DELAY's code).
+2. **THE OSCILLATOR STUDIO** (after the radio workshops of London and Milan): a bank of nine sine, square and noise
+   oscillators tuned by hand; the wobbulator (a swept oscillator); ring modulators; an octave filter bank; the echo
+   chamber and the plate.
+3. **THE GRANULAR OSCILLATOR**: grains from a recording or a cube (size, density, position, spray, pitch), the first
+   USER oscillator or a native one (granular synthesis ran in real time by 1986).
+
 ### 2. VSE-88: the picture programs [ROADMAP-DONE "three picture programs"; spec 43.18, 43.19]
 
 Each program makes a source for a channel, layered and blended in the mixer like any other, and read by the channel's
