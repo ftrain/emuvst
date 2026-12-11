@@ -18,7 +18,7 @@ K.SCROLL_EXEMPT['^lo\\.n\\.(keys|grid)$'] = "LO-RES's piano roll: panned directl
 const DTOOLS = ['HIT', 'ACCENT', 'ACCENT ALL', 'LOUDNESS', 'SUB', 'MUTE', 'SOLO'], FLAGS = ['TIE', 'SLIDE', 'ACCENT'];
 const perPage = () => LO.viewOf('notes') === 'steps' ? 8 : 16;
 C.defs('lores', [
-  { id: 'lo.zoom', args: { d: 'int' }, label: (c, a) => a.d < 0 ? 'ZOOM OUT' : 'ZOOM IN', noIcon: 'its label, - or +', when: (c, a) => U.lo.zoom + a.d >= 0 && U.lo.zoom + a.d < ZOOM.length, tip: (c, a) => a.d < 0 ? 'Zoom out' : 'Zoom in', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.lo.zoom = clamp(U.lo.zoom + a.d, 0, ZOOM.length - 1); } },
+  { id: 'lo.zoom', args: { d: 'int' }, label: (c, a) => a.d < 0 ? 'ZOOM OUT' : 'ZOOM IN', noIcon: 'its label, - or +', when: (c, a) => !!U.lo.fit || (U.lo.zoom + a.d >= 0 && U.lo.zoom + a.d < ZOOM.length), tip: (c, a) => U.lo.fit ? (a.d < 0 ? 'Back from the whole pattern to the zoom steps' : 'Zoom in from the whole pattern') : a.d < 0 ? 'Zoom out' : 'Zoom in', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { if (U.lo.fit) { U.lo.fit = 0; U.lo.sy = -1; if (a.d < 0) return; } U.lo.zoom = clamp(U.lo.zoom + a.d, 0, ZOOM.length - 1); } },
   { id: 'lo.scroll', args: { axis: 'str', d: 'int?', to: 'num?' }, label: (c, a) => a.axis === 'y' ? (a.d < 0 ? 'LOWER NOTES' : 'HIGHER NOTES') : (a.d < 0 ? 'EARLIER STEPS' : 'LATER STEPS'), icon: (c, a) => a.axis === 'y' ? (a.d < 0 ? 'down' : 'up') : (a.d < 0 ? 'left' : 'right'),
     tip: (c, a) => a.axis === 'y' ? '' : (a.d < 0 ? 'The steps before' : 'The steps after'), gen: (c, r) => ({ axis: r() < 0.5 ? 'x' : 'y', d: r() < 0.5 ? -1 : 1 }),
     run: (c, a) => { if (a.axis === 'y') { U.lo.vy = 0; U.lo.sy = a.to != null ? Math.max(0, a.to) : Math.max(0, (U.lo.sy < 0 ? 0 : U.lo.sy) + a.d * 3); } else U.lo.sx = Math.max(0, U.lo.sx + a.d * 8); } },
@@ -141,9 +141,16 @@ function roll(r, wordT = false) { // (wordT: the WORDS view, spec 21.x: the note
   LO.btn('lo.n.sel', f.x, y1, x + w - f.x, 26, { cmd: 'lo.sheet', args: { kind: 'rollTool' }, label: wordT ? 'WORDS' : ['DRAW', 'SELECT', 'SUB'][U.roll.tool | 0] || 'DRAW', icon: 'caret', leads: ['sel.toggle', 'sel.set', 'sel.move', 'sub.add', 'sub.pick'], col: 'select', tip: 'Tool: DRAW, SELECT or SUB' });
   }
   // the grid: the keys down the left (drag them up and down), then the cells
-  const [cw, rh] = ZOOM[clamp(U.lo.zoom | 0, 0, ZOOM.length - 1)], gy = y1 + 28, gh = r.y + r.h - gy - 1, kx = x, kw = 28, gx = x + kw + 1, gw = w - kw - 1;
-  const rows = rowsOf(pat), vr = Math.max(1, Math.floor(gh / rh)), vs = Math.max(1, Math.floor(gw / cw)), maxR = Math.max(0, rows.length - vr);
-  // where it opens: the notes in the middle, else around middle C
+  const gy = y1 + 28, gh = r.y + r.h - gy - 1, kx = x, kw = 28, gx = x + kw + 1, gw = w - kw - 1, rows = rowsOf(pat);
+  // zoomed to fit (a course's SHOW, while its voices are shown): the whole pattern across, the rows its notes and the
+  // other voice's span as tall as will go; - or + goes back to the zoom steps
+  const other = U.lo.fit && !wordT && window.S88App.courseOverlay ? window.S88App.courseOverlay() : null, fit = !!other;
+  const span = (fit ? pat.notes.concat(other ? other.notes : []) : []).map(n => rows.indexOf(n.n)).filter(i => i >= 0);
+  let [cw, rh] = ZOOM[clamp(U.lo.zoom | 0, 0, ZOOM.length - 1)];
+  if (fit) { cw = gw / Math.max(1, pat.len); if (span.length) rh = clamp(Math.floor(gh / (Math.max(...span) - Math.min(...span) + 3)), 10, 22); }
+  const vr = Math.max(1, Math.floor(gh / rh)), vs = Math.max(1, Math.floor(gw / cw + 1e-6)), maxR = Math.max(0, rows.length - vr);
+  // where it opens: the notes in the middle (zoomed to fit: both voices'), else around middle C
+  if (U.lo.sy < 0 && fit && span.length) U.lo.sy = Math.max(0, Math.round((Math.min(...span) + Math.max(...span)) / 2) - Math.floor(vr / 2));
   if (U.lo.sy < 0) { const ns = pat.notes.map(n => rows.indexOf(n.n)).filter(i => i >= 0), mid = ns.length ? Math.round((Math.min(...ns) + Math.max(...ns)) / 2) : Math.max(0, rows.indexOf(/** @type {number} */ (rows.find(n => n >= 60)))); U.lo.sy = mid - Math.floor(vr / 2); }
   glide(maxR); U.lo.sx = clamp(U.lo.sx, 0, Math.max(0, pat.len - vs));
   const sy = U.lo.sy, r0 = Math.floor(sy), off = Math.round((sy - r0) * rh), s0 = U.lo.sx, rowY = (/** @type {number} */ i) => gy + gh - (i - r0 + 1) * rh + off, ps = V.playStep(t), now = ps != null ? ps % pat.len : -1;

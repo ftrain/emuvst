@@ -191,7 +191,7 @@
   {
    "name": "COURSES",
    "where": "the course word in the console, or COURSES in LO-RES's MORE",
-   "text": "A course teaches one craft a phase at a time. Each phase opens a card with one idea, an EXAMPLE to HEAR and SHOW on NOTES, and a TASK: write your line on the LINE track, then CHECK marks what breaks a rule, on the notes and in words. NEXT opens once the check passes; SKIP always works, BACK undoes a phase. TUCK folds the card to a strip so NOTES is free.",
+   "text": "A course teaches a craft a phase at a time: a card with one idea, an EXAMPLE to HEAR and SHOW on NOTES, and a TASK. Write your line on LINE and CHECK: each mark is on the notes, with a mend to TRY where one is near. NEW CANTUS gives another tune. NEXT opens once the check passes; SKIP always works, BACK undoes a phase, TUCK frees NOTES. What you have done is kept: RESUME goes back to it.",
    "cmds": [
     "course.open",
     "course.next",
@@ -201,7 +201,11 @@
     "course.check",
     "course.skip",
     "course.stop",
-    "course.card"
+    "course.card",
+    "course.resume",
+    "course.forget",
+    "course.cantus",
+    "course.mend"
    ]
   }
  ],
@@ -251,7 +255,8 @@
    "steps": [
     "Open the console with the ` key and type course counterpoint (in LO-RES: MORE, then COURSES).",
     "Read the card. HEAR plays the example, SHOW puts it on NOTES.",
-    "Write your line on the LINE track and press CHECK. Mend what is marked, CHECK again, then NEXT."
+    "Write your line on the LINE track and press CHECK. Mend what is marked, CHECK again, then NEXT.",
+    "Stuck? Read the TRY line under a mark and press TRY THE MEND, or NEW CANTUS for another tune. Next visit, RESUME takes you back."
    ]
   }
  ]

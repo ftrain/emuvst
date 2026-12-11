@@ -36,6 +36,9 @@ Two lines by the rules of the old teaching books (COURSES, docs/STELLATE88.md 54
 - `check({cf, cp, species, key, scale})`: what they would mark in a line against a cantus, `{ok, marks, verts}`; a
   mark is `{at, voice, rule, text, unit}`, the text in the house voice.
 - `verticals(cf, cp)`: the interval at each place either line strikes, its figure, kind and the motion into it.
+- `mends({cf, cp, species, key, scale})`: for each mark, the nearest mend where one is cheap (one note of the line
+  moved, a half step to a fifth, clearing that mark and making no other), `{mark, i, s, from, to, text}`, or null.
+- `cantus(cf, key, scale)`: a cantus held to the books' rules for one, `{ok, faults}`. `noteName(n)`: C5, F#4.
 - `name`, `num`, `kind`, `motion`, `SPECIES`, `RULES`: the words for intervals, their kinds and the rules.
 
 ## Files

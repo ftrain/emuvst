@@ -1,6 +1,7 @@
 // COURSES (docs/STELLATE88.md 54.2): a course run from its commands alone, a phase at a time, each one undo step; its
 // examples holding their own checks; a wrong line marked and NEXT held back, a right one passing; SKIP, BACK, STOP;
-// the console's word; the card and its strip on both screens, and LO-RES's COURSES card by touch.
+// the console's word; the card and its strip on both screens, and LO-RES's COURSES card by touch. What is done kept
+// between visits and RESUME; NEW CANTUS; the nearest mend and TRY THE MEND; HEAR on the transport; LO-RES SHOW fitted.
 'use strict';
 module.exports = (H, assert) => {
   const T = {}, M = H.M, V = H.V, K = window.S88K, A = window.S88App, C = window.S88C, Doc = window.S88Doc, U = window.S88State.U, P = window.S88Spl;
@@ -8,7 +9,10 @@ module.exports = (H, assert) => {
   const lints = what => { K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
     assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
   /** the state a test relies on: room under the history's cap, the transport still, no course */
-  const setUp = () => { Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); C.exec('transport.stop', {}); if (A.course()) C.exec('course.stop', {}); };
+  const setUp = () => { Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); C.exec('transport.stop', {}); if (A.course()) C.exec('course.stop', {}); if (A.courseProgress('counterpoint').kept) C.exec('course.forget', { name: 'counterpoint' }, { confirmed: true }); };
+  const notesOn = t => { const tr = M.song.tracks[t]; return tr.patterns[tr.cur || 0].notes.slice().sort((a, b) => a.s - b.s); };
+  const pitch = w => { w = w.toLowerCase(); let n = 'c d ef g a b'.indexOf(w[0]), i = 1; if (w[1] === '#') { n++; i = 2; } else if (w[1] === 'b' && w.length > 2) { n--; i = 2; } return n + 12 * (+w.slice(i) + 1); };
+  const to = async i => { while (A.course().at < i) await C.exec('course.skip', {}); H.frames(1); };
   /** the course's text as the runner reads it: each phase's model answer */
   const course = async () => A.courseParse('counterpoint', await window.S88L.fetchText('spl/courses/counterpoint.spl'));
   /** a line written on LINE by the course's own words, as a learner's notes would be */
@@ -118,6 +122,115 @@ module.exports = (H, assert) => {
       lints('LO-RES NOTES with the strip');
       tapId('course.sCard'); tapId('course.skip'); await H.until(() => A.course().at === 1); H.frames(1); assert(A.course().at === 1, 'SKIP by touch');
     } finally { if (A.course()) C.exec('course.stop', {}); U.lo.card = ''; C.exec('transport.stop', {}); C.exec('view.lores', { on: 0 }); H.frames(2); A.setSong(start); H.frames(1); }
+  };
+  T['course: progress kept between visits: passed and skipped, where it was left; the list says it; RESUME goes back there, one undo step; BACK from there; FORGET'] = async () => {
+    const start = V.clone(M.song); setUp(); A.consoleReset();
+    const said = () => U.console.log.filter(e => e.k !== 'in').map(e => e.s);
+    try {
+      const co = await course(); assert(!A.courseProgress('counterpoint').kept && !C.when('course.resume', { name: 'counterpoint' }), 'nothing kept to begin with');
+      await C.exec('course.open', { name: 'counterpoint' }); await write(co.phases[0].answer); await C.exec('course.check', {}); assert(A.course().passed, 'phase 1 passes');
+      await C.exec('course.next', {}); await C.exec('course.skip', {}); H.frames(1);
+      assert(A.course().at === 2, 'at phase 3: ' + A.course().at);
+      let g = A.courseProgress('counterpoint'); assert(g.kept && g.passed === 1 && g.skipped === 1 && g.at === 2 && g.done[0] === 'passed' && g.done[1] === 'skipped', 'kept: ' + JSON.stringify(g));
+      C.exec('course.stop', {}); assert(!A.course() && A.courseProgress('counterpoint').at === 2, 'STOP keeps where it was');
+      U.console.log.length = 0; await A.consoleLine('course'); H.frames(1);
+      assert(said().some(s => /^course counterpoint: .*LEFT AT 3: THE MOTIONS, 1 PASSED, 1 SKIPPED/.test(s)) && U.console.links.some(l => /RESUME/.test(l.label)), 'the list says it: ' + said().join('|'));
+      // opened again: at its first phase, RESUME offered on the card
+      await C.exec('course.open', { name: 'counterpoint' }); H.page('arrange'); H.frames(2);
+      assert(A.course().at === 0 && A.course().resume === 2 && A.course().done === 'passed', 'the first phase, RESUME AT 3 offered, phase 1 passed before: ' + JSON.stringify(A.course()));
+      assert(H.hit('course.resume'), 'RESUME on the card'); lints('the card with RESUME');
+      const h0 = Doc.history.length; H.clickId('course.resume'); await H.until(() => A.course() && A.course().at === 2); H.frames(1);
+      assert(A.course().at === 2 && Doc.history.length === h0 && /^COURSE 3:/.test(Doc.history[Doc.history.length - 1].label), 'RESUME: phase 3, the first phase taken back, one step: ' + (Doc.history.length - h0) + ' ' + Doc.history[Doc.history.length - 1].label);
+      assert(M.song.tracks[A.course().voices[0]].name === 'CANTUS' && notesOn(A.course().voices[1]).length === 8, 'the course\'s tracks, the line to mend given');
+      assert(!C.when('course.resume', { name: 'counterpoint' }), 'there now: no RESUME');
+      await C.exec('course.back', {}); H.frames(1); assert(A.course().at === 1 && /^COURSE 2:/.test(Doc.history[Doc.history.length - 1].label), 'BACK from a phase resumed: the one before, run afresh');
+      C.exec('course.stop', {});
+      await C.exec('course.forget', { name: 'counterpoint' }, { confirmed: true }); g = A.courseProgress('counterpoint');
+      assert(!g.kept && g.at < 0 && !C.when('course.resume', { name: 'counterpoint' }), 'FORGET: nothing kept');
+    } finally { if (A.course()) C.exec('course.stop', {}); U.console.cur = null; U.console.links = null; A.consoleReset(); A.setSong(start); H.page('arrange'); H.frames(1); }
+  };
+
+  T['course: NEW CANTUS: the next cantus of the task, one undo step, the line cleared (or given to mend); its model answer holds; the choice kept'] = async () => {
+    const start = V.clone(M.song); setUp();
+    try {
+      const co = await course(); assert(co.phases.every(p => p.choices.length >= 3), 'three more cantus a task: ' + co.phases.map(p => p.choices.length).join());
+      await C.exec('course.open', { name: 'counterpoint' }); await to(1); const [ct, lt] = A.course().voices;
+      assert(A.course().cantus === 0 && A.course().cantusOf === 4 && C.when('course.cantus', {}), 'cantus 1 of 4');
+      const h0 = Doc.history.length; await C.exec('course.cantus', {}); H.frames(1);
+      assert(Doc.history.length === h0 + 1 && Doc.history[h0].label === 'NEW CANTUS', 'one undo step: ' + (Doc.history[h0] || {}).label);
+      const ch = co.phases[1].choices[0]; assert(notesOn(ct).map(x => x.n).join() === ch.cf.split(' ').map(pitch).join() && !notesOn(lt).length && A.course().cantus === 1, 'the next cantus up, the line cleared');
+      await C.exec('course.check', {}); assert(!A.course().passed, 'nothing written: marked');
+      await write(ch.answer.replace(/^/, 'voice(' + lt + ', "').replace(/$/, '", 8)')); await C.exec('course.check', {});
+      assert(A.course().passed, 'its model answer holds: ' + U.course.lines.join('|'));
+      while (Doc.history.length > h0) A.undo(); H.frames(1); assert(notesOn(ct).map(x => x.n).join() === 'c4 e4 d4 g4 f4 e4 d4 c4'.split(' ').map(pitch).join(), 'UNDO: the phase\'s own cantus again');
+      await C.exec('course.cantus', {}); await C.exec('course.cantus', {}); assert(A.course().cantus === 2 && A.courseProgress('counterpoint').at === 1, 'the third');
+      // the choice kept: the course left and resumed comes back to the same cantus
+      C.exec('course.stop', {}); await C.exec('course.resume', { name: 'counterpoint' }); H.frames(1);
+      assert(A.course().at === 1 && A.course().cantus === 2 && notesOn(ct).map(x => x.n).join() === co.phases[1].choices[1].cf.split(' ').map(pitch).join(), 'resumed with the cantus chosen');
+      await C.exec('course.cantus', {}); await C.exec('course.cantus', {}); assert(A.course().cantus === 0, 'round again to the first');
+      // a task to mend: another cantus brings its own line to mend
+      await to(2); await C.exec('course.cantus', {}); H.frames(1);
+      assert(notesOn(lt).map(x => x.n).join() === co.phases[2].choices[0].mend.split(' ').map(pitch).join(), 'THE MOTIONS: a line to mend over it');
+      await C.exec('course.check', {}); assert(!A.course().passed && U.course.marks.length && U.course.marks.every(m => m.rule === 'hidden'), 'its hidden fifth marked: ' + JSON.stringify(U.course.marks.map(m => m.rule)));
+    } finally { if (A.course()) C.exec('course.stop', {}); A.setSong(start); H.frames(1); }
+  };
+
+  T['course: the check suggests the nearest mend, TRY THE MEND moves the one note, one undo step, and it holds; on the card and at the console'] = async () => {
+    const start = V.clone(M.song); setUp(); A.consoleReset();
+    const said = () => U.console.log.filter(e => e.k !== 'in').map(e => e.s);
+    try {
+      await C.exec('course.open', { name: 'counterpoint' }); await to(2); const lt = A.course().voices[1];
+      assert(!C.when('course.mend', {}) && /CHECK/.test(C.whyNot('course.mend', {})), 'no mend before a check');
+      await C.exec('course.check', {}); H.page('arrange'); H.frames(2);
+      assert(U.course.mends.length === U.course.marks.length && U.course.mends[0] && /TRY: A4 UP .* TO D5/.test(U.course.lines[1]), 'a mend for the hidden fifth, said: ' + U.course.lines.join('|'));
+      assert(A.course().mend && H.hit('course.mend'), 'TRY THE MEND on the card'); lints('the card with a mend');
+      const before = notesOn(lt).map(x => x.n), h0 = Doc.history.length; H.clickId('course.mend'); H.frames(1);
+      assert(Doc.history.length === h0 + 1 && Doc.history[h0].label === 'COURSE: THE MEND', 'one undo step: ' + (Doc.history[h0] || {}).label);
+      assert(A.course().passed && U.course.ok && !A.course().mend, 'mended, checked again: it holds: ' + U.course.lines.join('|'));
+      assert(notesOn(lt).filter((x, i) => x.n !== before[i]).length === 1, 'one note moved');
+      A.undo(); await C.exec('course.check', {}); assert(!A.course().passed && A.course().mend, 'UNDO: the mark again');
+      // a line changed since the check: TRY THE MEND checks again rather than move the wrong note
+      const m = U.course.mends[0]; C.exec('track.select', { t: lt }); C.exec('note.edit', { i: m.i, n: m.from - 1 }); await C.exec('course.mend', {});
+      assert(notesOn(lt).some(x => x.s === m.s && x.n === m.from - 1), 'the learner\'s note left as they put it');
+      U.console.log.length = 0; await A.consoleLine('course check'); await A.consoleLine('course mend');
+      assert(said().some(s => /TRY:/.test(s) || /IT HOLDS/.test(s)), 'at the console: ' + said().join('|'));
+    } finally { if (A.course()) C.exec('course.stop', {}); U.console.cur = null; U.console.links = null; A.consoleReset(); A.setSong(start); H.page('arrange'); H.frames(1); }
+  };
+
+  T['course: HEAR plays through the transport: its scene (the pair on, the rest resting), the cursor running, once round and stopped; no undo step'] = async () => {
+    const start = V.clone(M.song); setUp();
+    try {
+      await C.exec('course.open', { name: 'counterpoint' }); H.frames(1); const v = A.course().voices;
+      const sc = M.song.scenes.find(x => x.name === 'EXAMPLE'), mine = M.song.scenes.find(x => x.name === 'YOURS');
+      assert(sc && mine, 'the course\'s scenes: ' + M.song.scenes.map(x => x.name).join());
+      assert(sc.pats.every((p, t) => (t === v[2] || t === v[3]) === (p >= 0)) && mine.pats.every((p, t) => (t === v[0] || t === v[1]) === (p >= 0)), 'each its pair, the rest resting: ' + JSON.stringify([sc.pats, mine.pats]));
+      const h0 = Doc.history.length, c0 = H.calls.length;
+      await C.exec('course.hear', { which: 'example' }); H.frames(2);
+      assert(H.calls.slice(c0).some(c => c[0] === 'launchScene' && c[1] === sc.id) && M.transport.playing && U.course.hearing === 'example', 'the scene launched, the transport playing');
+      assert(Doc.history.length === h0, 'no undo step for hearing');
+      assert(M.playSteps[v[3]] >= 0, 'the cursor runs');
+      for (let i = 0; i < 400 && M.transport.playing; ++i) H.frames(1);
+      assert(!M.transport.playing && !U.course.hearing, 'stopped, once round');
+      await C.exec('course.hear', { which: 'task' }); H.frames(2); assert(H.calls.slice(c0).some(c => c[0] === 'launchScene' && c[1] === mine.id) && M.transport.playing, 'HEAR MINE: YOURS');
+      C.exec('transport.stop', {}); H.frames(2); assert(!U.course.hearing, 'STOP stops it sooner');
+    } finally { if (A.course()) C.exec('course.stop', {}); C.exec('transport.stop', {}); A.setSong(start); H.frames(1); }
+  };
+
+  T['course: LO-RES SHOW zoomed to fit: the whole cantus across a phone, both voices in view; - goes back to the zoom steps; the card\'s third row'] = async () => {
+    const start = V.clone(M.song); setUp();
+    try {
+      C.exec('view.lores', { on: 1 }); H.frames(2);
+      await C.exec('course.open', { name: 'counterpoint' }); await to(1); H.frames(2);
+      assert(H.hit('course.cantus'), 'NEW CANTUS on the phone\'s card'); lints('the LO-RES card with NEW CANTUS');
+      C.exec('course.show', { which: 'example' }); H.frames(3);
+      assert(U.lo.fit === 1, 'fitted');
+      const grid = H.hit('lo.n.grid'); assert(grid, 'the roll');
+      const sp = grid.spots(); const xs = sp.map(p => p[0]);
+      assert(xs.length === 8 && Math.min(...xs) >= grid.x && Math.max(...xs) <= grid.x + grid.w, 'every note of the line across the roll: ' + JSON.stringify(xs) + ' in ' + grid.x + '+' + grid.w);
+      assert(sp.every(p => p[1] >= grid.y && p[1] <= grid.y + grid.h), 'and in view up and down: ' + JSON.stringify(sp.map(p => p[1])));
+      lints('LO-RES NOTES fitted');
+      C.exec('lo.zoom', { d: -1 }); H.frames(2); assert(!U.lo.fit, '- leaves the fit');
+    } finally { if (A.course()) C.exec('course.stop', {}); U.lo.card = ''; U.lo.fit = 0; C.exec('transport.stop', {}); C.exec('view.lores', { on: 0 }); H.frames(2); A.setSong(start); H.frames(1); }
   };
   return T;
 };

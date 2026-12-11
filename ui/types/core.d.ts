@@ -289,7 +289,7 @@ interface UiState {
   /** SPL (53): the script, its last run's output, the line that failed and why, the commands it ran */
   spl: { src: string; out: string[]; err: string; line: number; ran: number; name: string };
   console: { open: number; log: { k: 'in' | 'out' | 'err' | 'say', s: string }[]; hist: string[]; at: { kind: 'section' | 'scene' | 'track' | 'pattern', i: number }[]; more: string[]; draft: string; hi: number; focus: number; scroll: number; n: number; cur: { at: number, unit: string, sel: number[] | null, style: string } | null; links: { label: string, line: string }[] | null; clip: { steps: number, notes: { s: number, n: number, l: number }[] } | null; prefill: string };
-  course: { open: number; shown: string; marks: { at: number, voice: string, rule: string, text: string, unit: number }[]; lines: string[]; ok: number; checked: number };
+  course: { open: number; shown: string; marks: { at: number, voice: string, rule: string, text: string, unit: number }[]; mends: (CPMend | null)[]; lines: string[]; ok: number; checked: number; hearing: string };
   ui: UiToolkitState;
   /** notes held: on the screen's keyboard (by key id) and from the computer's keys */
   keys: { held: Record<string, number>; typed: Record<string, number> };
@@ -309,7 +309,7 @@ interface UiState {
   transport: TransportState | null;
   /** LO-RES (ui/os/lores): see state.js */
   lo: {
-    on: number; tab: string; card: string; view: Record<string, string>; set: number; master: number; zoom: number;
+    on: number; tab: string; card: string; view: Record<string, string>; set: number; master: number; zoom: number; fit: number;
     sx: number; sy: number; vy: number; vyt?: number; page: number; scene: number; len: number; explain: number;
     tip: { text: string; id: string; h?: Region } | null; sheet: LoSheet | null; pad: number; oct: number; last: string;
     scr: Record<string, FingerScroll>; numpad: { title: string; s: string; h: LoValueHooks } | null; shift: number; sel: number;
@@ -524,7 +524,14 @@ interface S88CounterpointApi {
   num(iv: number): number;
   kind(iv: number): string;
   motion(a1: number, b1: number, a2: number, b2: number): string;
+  /** for each mark, the smallest change of one note of the line that clears it without making another, or null */
+  mends(o: { cf: CPNote[], cp: CPNote[], species?: number | string, key?: number, scale?: string }): (CPMend | null)[];
+  /** a cantus held to the old books' rules for one: { ok, faults } */
+  cantus(cf: CPNote[], key?: number, scale?: string): { ok: boolean, faults: string[] };
+  /** a note's name with its octave: C5, F#4 */
+  noteName(n: number): string;
 }
+interface CPMend { mark: number; i: number; s: number; from: number; to: number; text: string }
 declare var S88Counterpoint: S88CounterpointApi;
 
 // ======================================================================= micro.js: window.S88Micro, the DSP-88's microcode (section 49)

@@ -1,8 +1,9 @@
 // STELLATE 88: COURSES on the screen (docs/STELLATE88.md 54.1; the runner is os/app/course.js). The phase's CARD,
 // drawn over whatever page is up, on both screens: open, a card in the middle over the page dimmed (its one idea, the
 // example's HEAR and SHOW, the task with WRITE, HEAR MINE and CHECK, what the check found, and BACK, SKIP, NEXT, STOP);
-// tucked, a strip at the foot of the page while the learner writes, with CHECK and CARD, and the check's count. A
-// click off the open card tucks it. And on NOTES, over the roll (HI-RES's and LO-RES's call V.rollOverlay): the other
+// with NEW CANTUS where the task offers more than one, TRY THE MEND once a check has found one, RESUME AT where the
+// learner left off when a course is opened again; tucked, a strip at the foot of the page while the learner writes,
+// with CHECK and CARD, and the check's count. A click off the open card tucks it. And on NOTES, over the roll (HI-RES's and LO-RES's call V.rollOverlay): the other
 // voice in its own colour, outlined, the interval each place makes figured over the line's note (white an imperfect
 // consonance, amber a perfect one, red a dissonance), and the check's marks, numbered as the card numbers them.
 (function () {
@@ -25,11 +26,15 @@ V.courseCard = () => {
     const card = c.card.flatMap(wrap), task = c.task ? wrap(c.task) : [], res = U.course.lines.flatMap(wrap);
     const maxRes = lo ? 4 : 8, shownRes = res.length > maxRes ? res.slice(0, maxRes - 1).concat(['AND ' + (res.length - maxRes + 1) + ' MORE LINES: THE MARKS ARE ON THE NOTES']) : res;
     const exH = c.example ? bh + gap : 0, taskH = c.task ? lh + task.length * lh + gap + bh + gap : 0, resH = shownRes.length ? shownRes.length * lh + gap : 0;
-    const h = (lo ? 22 : 30) + lh + gap + card.length * lh + gap + exH + taskH + resH + bh + (lo ? 8 : 14);
+    const mendH = c.mend ? bh + gap : 0, backH = c.resume >= 0 ? bh + gap : 0;
+    const h = (lo ? 22 : 30) + lh + gap + backH + card.length * lh + gap + exH + taskH + resH + mendH + bh + (lo ? 8 : 14);
     const y = Math.max(lo ? 2 : 40, Math.round((G.H - h) / 2) - (lo ? 0 : 30));
     const r = K.panel(x, y, w, h, c.title + '   ' + (c.at + 1) + ' OF ' + c.phases, { col: 'select', icon: lo ? undefined : 'mHELP' });
     const ix = r.x + (lo ? 0 : 4); let cy = r.y + (lo ? 0 : 2);
-    K.label('course.ph', ix, cy + lh / 2, iw, c.phase, 'ink', lo ? 'small' : 'head'); cy += lh + gap;
+    K.label('course.ph', ix, cy + lh / 2, iw, c.phase + (c.done ? '   (' + c.done.toUpperCase() + ')' : ''), 'ink', lo ? 'small' : 'head'); cy += lh + gap;
+    if (c.resume >= 0) { // (opened again: where it was left, a press away)
+      K.button('course.resume', ix, cy, 150, bh, { cmd: 'course.resume', args: { name: c.name }, label: 'RESUME AT ' + (c.resume + 1), icon: C.iconOf('course.resume', { name: c.name }), primary: true, font: f });
+      K.label('course.resl', ix + 158, cy + bh / 2, iw - 158, 'LAST TIME YOU GOT TO PHASE ' + (c.resume + 1) + ' OF ' + c.phases, 'g5', f); cy += bh + gap; }
     card.forEach((l, i) => K.label('course.c' + i, ix, cy + lh / 2 + i * lh, iw, l, 'ink', f)); cy += card.length * lh + gap;
     const row = (/** @type {[string, Record<string, any>, string, boolean?][]} */ bs, /** @type {number} */ by, /** @type {number} */ bw) => { let bx = ix;
       for (const [cmd, args, id, primary] of bs) { K.button(id, bx, by, bw, bh, { cmd, args, label: id === 'course.next' && c.at >= c.phases - 1 ? 'FINISH' : C.labelOf(cmd, args), icon: lo ? null : C.iconOf(cmd, args), primary: !!primary, font: f }); bx += bw + gap; } };
@@ -39,9 +44,14 @@ V.courseCard = () => {
     if (c.task) {
       K.label('course.yt', ix, cy + lh / 2, iw, 'YOUR TURN', 'select', f); cy += lh;
       task.forEach((l, i) => K.label('course.t' + i, ix, cy + lh / 2 + i * lh, iw, l, 'ink', f)); cy += task.length * lh + gap;
-      row([['course.show', { which: 'task' }, 'course.write', true], ['course.hear', { which: 'task' }, 'course.hearMine'], ['course.check', {}, 'course.check']], cy, bw); cy += bh + gap;
+      row([['course.show', { which: 'task' }, 'course.write', true], ['course.hear', { which: 'task' }, 'course.hearMine'], ['course.check', {}, 'course.check']], cy, bw);
+      if (c.cantusOf > 1) { const nx = ix + 3 * (bw + gap); K.button('course.cantus', nx, cy, 124, bh, { cmd: 'course.cantus', args: {}, label: C.labelOf('course.cantus', {}), icon: C.iconOf('course.cantus', {}), font: f });
+        K.label('course.cantusN', nx + 130, cy + bh / 2, ix + iw - nx - 130, (c.cantus + 1) + ' OF ' + c.cantusOf, 'g5', f); }
+      cy += bh + gap;
     }
     shownRes.forEach((l, i) => K.label('course.r' + i, ix, cy + lh / 2 + i * lh, iw, l, U.course.ok ? 'plusDk' : 'rec', f)); cy += resH;
+    if (c.mend) { K.button('course.mend', ix, cy, 150, bh, { cmd: 'course.mend', args: {}, label: C.labelOf('course.mend', {}), icon: C.iconOf('course.mend', {}), primary: true, font: f });
+      K.label('course.mendl', ix + 158, cy + bh / 2, iw - 158, 'ONE NOTE MOVED; UNDO TAKES IT BACK', 'g5', f); cy += bh + gap; }
     // the way on, at the foot: BACK and STOP on the left, TUCK, SKIP and NEXT on the right
     const fy = r.y + r.h - bh, fw = lo ? Math.floor((iw - 4 * gap) / 5) : 84;
     const foot = /** @type {[string, Record<string, any>, string, boolean?][]} */ ([['course.back', {}, 'course.back'], ['course.stop', {}, 'course.stop'], ['course.card', { open: false }, 'course.tuck'], ['course.skip', {}, 'course.skip'], ['course.next', {}, 'course.next', true]]);
@@ -63,10 +73,14 @@ function loCard(c) {
   const foot = /** @type {[string, Record<string, any>, string, string, boolean?][]} */ ([['course.back', {}, 'course.back', 'BACK'], ['course.stop', {}, 'course.stop', 'STOP'], ['course.card', { open: false }, 'course.tuck', 'TUCK'], ['course.skip', {}, 'course.skip', 'SKIP'], ['course.next', {}, 'course.next', c.at >= c.phases - 1 ? 'FINISH' : 'NEXT', true]]);
   const row = (/** @type {[string, Record<string, any>, string, string, boolean?][]} */ bs, /** @type {number} */ by) => { const bw = Math.floor((iw - (bs.length - 1) * gap) / bs.length); let bx = ix;
     for (const [cmd, args, id, label, primary] of bs) { LO.btn(id, bx, by, bw, bh, { cmd, args, label, primary: !!primary }); bx += bw + gap; } };
-  const fy = r.y + r.h - bh, ay = acts.length ? fy - bh - gap : fy;
-  row(foot, fy); if (acts.length) row(acts, ay);
+  const more = /** @type {[string, Record<string, any>, string, string, boolean?][]} */ ([]);
+  if (c.resume >= 0) more.push(['course.resume', { name: c.name }, 'course.resume', 'RESUME AT ' + (c.resume + 1), true]);
+  if (c.cantusOf > 1) more.push(['course.cantus', {}, 'course.cantus', 'NEW CANTUS ' + (c.cantus + 1) + '/' + c.cantusOf]);
+  if (c.mend) more.push(['course.mend', {}, 'course.mend', 'TRY THE MEND', true]);
+  const fy = r.y + r.h - bh, ay = acts.length ? fy - bh - gap : fy, my = more.length ? ay - bh - gap : ay;
+  row(foot, fy); if (acts.length) row(acts, ay); if (more.length) row(more, my);
   // the words: the phase, its card, the task, what the check found
-  const th = ay - gap - r.y, tw = LO.innerW({ x: ix, y: r.y, w: iw, h: th }, 1e9) - 4, wrap = (/** @type {string} */ s) => G.wrap(s, tw, 'small');
+  const th = my - gap - r.y, tw = LO.innerW({ x: ix, y: r.y, w: iw, h: th }, 1e9) - 4, wrap = (/** @type {string} */ s) => G.wrap(s, tw, 'small');
   const lines = /** @type {[string, string][]} */ ([[c.phase, 'select'], ['', '']]);
   for (const s of c.card) for (const l of wrap(s)) lines.push([l, 'ink']);
   if (c.task) { lines.push(['', ''], ['YOUR TURN', 'select']); for (const l of wrap(c.task)) lines.push([l, 'ink']); }

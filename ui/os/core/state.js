@@ -27,7 +27,7 @@ const SHAPE = {
   design: { tool: 2, prog: 0, sel: '', wire: null, view: 0, g: null, gdirty: 0, gq: '', gsel: '' }, // g: GENRE DESIGN's genre being designed
   spl: { src: '', out: [], err: '', line: 0, ran: 0, name: '' }, // SPL (53): the script being written, its last run's output, the line that failed and why, the commands it ran, the shipped script opened (spl.open)
   console: { open: 0, log: /** @type {{ k: 'in' | 'out' | 'err' | 'say', s: string }[]} */ ([]), hist: /** @type {string[]} */ ([]), at: /** @type {any[]} */ ([]), more: /** @type {string[]} */ ([]), draft: '', hi: -1, focus: 0, scroll: 0, n: 0, cur: /** @type {any} */ (null), links: /** @type {{ label: string, line: string }[] | null} */ (null), clip: /** @type {any} */ (null), prefill: '' }, // THE CONSOLE (54): open, what it showed, the lines typed, the part worked in, a block being gathered
-  course: { open: 1, shown: '', marks: /** @type {any[]} */ ([]), lines: /** @type {string[]} */ ([]), ok: 0, checked: 0 }, // COURSES (54.1): the card open or tucked, the voices shown on NOTES, the last check's marks and its lines
+  course: { open: 1, shown: '', marks: /** @type {any[]} */ ([]), mends: /** @type {any[]} */ ([]), lines: /** @type {string[]} */ ([]), ok: 0, checked: 0, hearing: '' }, // COURSES (54.1): the card open or tucked, the voices shown on NOTES, the last check's marks and its lines
   // the toolkit's: the open menu, the dialog, the field being typed in, the drag, what the pointer is over
   ui: { menu: null, dialog: null, edit: null, drag: null, hover: null, tipHide: false },
   keys: { held: {}, typed: {} }, // notes held: on the screen's keyboard (by key id) and from the computer's keys
@@ -45,7 +45,7 @@ const SHAPE = {
   // fractions while it glides; vy its speed) and steps page, the info mode, the tip shown (a long press), the sheet
   // open (a full-screen list), the lists' scroll (scr: id -> {y, v}), the number pad open, the keyboard's capitals,
   // NOTES' select mode, ARRANGE's 'this section alone'
-  lo: { on: 0, tab: 'notes', card: '', view: {}, set: 0, master: 0, zoom: 1, sx: 0, sy: -1, vy: 0, page: 0, scene: 0, len: 0, explain: 0, tip: null, sheet: null, pad: 0, oct: 0, last: '',
+  lo: { on: 0, tab: 'notes', card: '', view: {}, set: 0, master: 0, zoom: 1, fit: 0, sx: 0, sy: -1, vy: 0, page: 0, scene: 0, len: 0, explain: 0, tip: null, sheet: null, pad: 0, oct: 0, last: '',
     scr: {}, numpad: null, shift: 0, sel: 0, alone: 0, lane: 0, fx: 0 },
   // HELP (the manual): the chapter shown, the command looked up (its row lit), the page it was opened from; the tutorial
   // under way (its key, '' none) and the step it is on

@@ -2,8 +2,8 @@ spl 2
 # A course's own words (ui/spl/courses/*.spl): a course is a script in phases, run a phase at a time by COURSES
 # (course.open name=NAME: each phase a card, an example to hear and see, a task and a check) or whole, as any script,
 # when it makes the finished examples and the model answers. The lines that mark a phase's parts (phase, card,
-# example, mistake, task, answer, check) are read by the course's runner (ui/os/app/course.js); here they only say
-# what they are, so a run of the whole script reads as the course does. use "course"
+# example, mistake, task, cantus, answer, check) are read by the course's runner (ui/os/app/course.js); here they
+# only say what they are, so a run of the whole script reads as the course does. use "course"
 
 # the course's name
 def course(title)
@@ -39,6 +39,13 @@ end
 # what the learner does: the lines after it set the task up (the cantus given, the line cleared or begun)
 def task(text)
   say "TASK: " + text
+end
+
+# another cantus the task offers (NEW CANTUS on the card): the cantus, a model answer over it, and the line given to
+# mend over it ("" when the line starts empty). Run whole, the phase's own cantus is the one written; the course's
+# tests hold each model answer to the phase's check
+def cantus(given, model, mend)
+  return given
 end
 
 # a model answer: the lines after it write one. The course's runner leaves them out; run whole, they are the song

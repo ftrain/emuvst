@@ -195,5 +195,62 @@ const verticals = (cf, cp) => {
   }
   return out;
 };
-root.S88Counterpoint = /** @type {any} */ ({ SPECIES, RULES, RULESETS, check, verticals, name, num, kind, motion });
+// ============================================================ the nearest mend
+/** a note's name with its octave, as the course's lines write it: C5, F#4 @param {number} n */
+const noteName = n => LETTERS[pc(n)] + (Math.floor(n / 12) - 1);
+/** how far a note moves, in words: A HALF STEP, A STEP, A THIRD, A FOURTH, A FIFTH @param {number} d (semitones) */
+const howFar = d => { const a = Math.abs(d); return a === 1 ? 'A HALF STEP' : a === 2 ? 'A STEP' : a <= 4 ? 'A THIRD' : a === 5 ? 'A FOURTH' : a === 7 ? 'A FIFTH' : name(a); };
+/** the rules a single note moved cannot mend (how many notes, where they fall: those are the rhythm's, not a pitch's) */
+const UNMENDABLE = new Set(['empty', 'outside', 'one', 'count', 'rhythm']);
+const mkey = (/** @type {CMark} */ m) => m.at + ':' + m.rule;
+/** for each mark of a check, where it is cheap to find, the smallest change that clears it without making another:
+ * one note of the line moved by a half step to a fifth, to a note of the key, the nearest notes to the mark tried
+ * first. Returns a list as long as the marks: { i (the note's place in o.cp, as given), s, from, to, text } or null.
+ * Pure: the same check run on each change tried (a few hundred at most).
+ * @param {{ cf: CNote[], cp: CNote[], species?: number | string, key?: number, scale?: string }} o
+ * @returns {({ mark: number, i: number, s: number, from: number, to: number, text: string } | null)[]} */
+const mends = o => {
+  const base = check(o), have = new Set(base.marks.map(mkey)), cp = o.cp || [];
+  const pcs = scaleOf(pc(o.key || 0), o.scale || 'MAJOR'), lead = pc((o.key || 0) + 11), inKey = (/** @type {number} */ n) => pcs.includes(pc(n)) || pc(n) === lead;
+  const cf = line(o.cf, 0).notes, unitOf = (/** @type {number} */ t) => { const k = cf.findIndex(c => t >= c.s && t < c.s + c.l); return k < 0 ? cf.length - 1 : k; };
+  const unitLen = cf.length ? cf[0].l : 8;
+  /** @type {Map<string, { r: ReturnType<typeof check> }>} */ const tried = new Map();
+  const run = (/** @type {number} */ i, /** @type {number} */ to) => { const k = i + ':' + to; let t = tried.get(k);
+    if (!t) { const v = cp.map((x, j) => j === i ? Object.assign({}, x, { n: to }) : x); t = { r: check(Object.assign({}, o, { cp: v })) }; tried.set(k, t); } return t.r; };
+  const DS = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 7, -7];
+  return base.marks.map((m, mi) => {
+    if (UNMENDABLE.has(m.rule) || m.voice === 'cf') return null;
+    // the notes near the mark: the one it falls on, then those around it, a cantus note either side at most
+    const near = cp.map((x, i) => ({ x, i })).filter(({ x }) => Math.abs(x.s - m.at) <= unitLen && unitOf(x.s) >= 0).sort((a, b) => Math.abs(a.x.s - m.at) - Math.abs(b.x.s - m.at) || b.x.s - a.x.s);
+    /** @type {{ mark: number, i: number, s: number, from: number, to: number, text: string, cost: number } | null} */ let best = null;
+    for (const { x, i } of near.slice(0, 4)) for (const d of DS) {
+      const to = x.n + d; if (!inKey(to) || to < 0 || to > 127) continue;
+      const cost = Math.abs(d) * 10 + Math.abs(x.s - m.at) / unitLen; if (best && cost >= best.cost) continue;
+      const r = run(i, to); if (r.marks.some(q => mkey(q) === mkey(m) || !have.has(mkey(q)))) continue;
+      best = { mark: mi, i, s: x.s, from: x.n, to, cost, text: noteName(x.n) + (d > 0 ? ' UP ' : ' DOWN ') + howFar(d) + ' TO ' + noteName(to) };
+    }
+    if (!best) return null;
+    const { cost, ...out } = best; return out;
+  });
+};
+
+/** a cantus as the old books would give one: in the key, beginning and ending on its keynote, the last reached by
+ * step, mostly by step, no leap past a fifth but the octave, a leap stepped back from, no note twice in a row, within a
+ * tenth, its highest note once. Returns { ok, faults: [sentence] } (the course's tests hold every cantus to it)
+ * @param {CNote[]} cf @param {number} [key] @param {string} [scale] */
+const cantus = (cf, key = 0, scale = 'MAJOR') => {
+  const v = line(cf, 0).notes, pcs = scaleOf(pc(key), scale), out = /** @type {string[]} */ ([]);
+  if (v.length < 5) return { ok: false, faults: ['TOO SHORT: A CANTUS HAS FIVE NOTES OR MORE'] };
+  const first = v[0].n, last = v[v.length - 1].n, pen = v[v.length - 2].n;
+  if (pc(first) !== pc(key) || pc(last) !== pc(key)) out.push('IT BEGINS AND ENDS ON THE KEYNOTE');
+  if (Math.abs(last - pen) < 1 || Math.abs(last - pen) > 2) out.push('IT COMES HOME BY STEP');
+  v.forEach((x, i) => { if (!pcs.includes(pc(x.n))) out.push(noteName(x.n) + ' IS NOT IN THE KEY');
+    if (!i) return; const d = x.n - v[i - 1].n, a = Math.abs(d);
+    if (!a) out.push('A NOTE TWICE AT ' + (i + 1)); if (a > 7 && a !== 12) out.push('A LEAP PAST A FIFTH AT ' + (i + 1)); if (a === 6) out.push('A TRITONE AT ' + (i + 1));
+    const nx = v[i + 1]; if (a > 4 && nx && (sgn(nx.n - x.n) === sgn(d) || Math.abs(nx.n - x.n) > 2)) out.push('A LEAP NOT STEPPED BACK FROM AT ' + (i + 1)); });
+  const hi = Math.max(...v.map(x => x.n)), lo = Math.min(...v.map(x => x.n));
+  if (hi - lo > 16) out.push('WIDER THAN A TENTH'); if (v.filter(x => x.n === hi).length > 1) out.push('ITS HIGHEST NOTE TWICE');
+  return { ok: !out.length, faults: out };
+};
+root.S88Counterpoint = /** @type {any} */ ({ SPECIES, RULES, RULESETS, check, verticals, mends, cantus, noteName, name, num, kind, motion });
 })(typeof window !== 'undefined' ? window : globalThis);

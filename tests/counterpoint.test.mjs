@@ -64,6 +64,27 @@ r = run(CF, '~/2 c5/2 b4/4 a4/4 g4/4 f4/4 a4/2 c5 b4/8 a4/8 g4/8 a4/8 b4/4 c5/4 
 r = run(CF, '~/2 c5/2 b4/4 a4/4 g4/4 f4/4 a4/2 c5 b4/8 a4/8 g4/8 b4/8 b4/4 c5/4 d5 c5 b4/2 c5', 5); check(/repeat/.test(rules(r)), 'florid, a note struck twice: ' + rules(r));
 r = run(CF, '~/2 c5/2 b4/4 a4/4 g4/4 f4/4 a4/2 c5 b4/8 a4/8 g4/8 a4/8 b4/4 c5/4 d5 e5 b4/2 c5', 5); check(/suspension|dissonance/.test(rules(r)), 'florid, a held clash that does not fall: ' + rules(r));
 
+// the nearest mend: for each mark, one note moved that clears it and makes no other
+const mended = (cf, cp, sp) => { const o = { cf: voice(cf), cp: voice(cp), species: sp, key: 0, scale: 'MAJOR' }, r = CP.check(o), ms = CP.mends(o); return { o, r, ms }; };
+const keyOf = m => m.at + ':' + m.rule;
+const holds = ({ o, r, ms }) => ms.every((m, k) => { if (!m) return true; const v = o.cp.map((x, j) => j === m.i ? Object.assign({}, x, { n: m.to }) : x), r2 = CP.check(Object.assign({}, o, { cp: v })), had = new Set(r.marks.map(keyOf));
+  return o.cp[m.i].n === m.from && !r2.marks.some(q => keyOf(q) === keyOf(r.marks[k]) || !had.has(keyOf(q))); });
+let md = mended(CF2, 'g4 c5 a4 b4 d5 c5 b4 c5', 1);
+check(md.ms.length === 1 && md.ms[0] && /^A4 UP .* TO D5$/.test(md.ms[0].text) && holds(md), 'a hidden fifth: one note moved mends it, and nothing new is marked: ' + md.ms.map(m => m && m.text).join(' | '));
+md = mended(CF2, 'c5 b4 a4 b4 d5 c5 b4 c5', 1);
+check(md.ms[0] && holds(md) && CP.check(Object.assign({}, md.o, { cp: md.o.cp.map((x, j) => j === md.ms[0].i ? Object.assign({}, x, { n: md.ms[0].to }) : x) })).ok, 'parallel fifths: the mend makes the line hold: ' + (md.ms[0] && md.ms[0].text));
+md = mended(CF, 'c5 d5 c5 b4 d5 c5 d5 g4', 1);
+check(md.ms.length === md.r.marks.length && md.ms.filter(Boolean).length >= 3 && md.ms.some(m => !m) && holds(md), 'many marks: a mend for each that has a near one, none for the rest, each clearing its own: ' + md.ms.map(m => m ? m.text : '-').join(' | '));
+md = mended(CF, 'g4/2 f4/2 b4/2 a4/2 d5/2 c5/2 g4/2 c5/2 d5/2 e5/2 f5/2 d5/2 a4/2 b4/2 c5', 2);
+check(md.ms.every(Boolean) && holds(md), 'second species, a clash and a tritone: a mend for each: ' + md.ms.map(m => m && m.text).join(' | '));
+md = mended(CF, 'c5 b4 a4', 1); check(md.ms.every(m => !m), 'a line that stops short: no note to move mends it');
+md = { o: { cf: voice(CF), cp: [], species: 1 } }; check(CP.mends(md.o).every(m => !m), 'nothing written: nothing to mend');
+check(CP.noteName(72) === 'C5' && CP.noteName(66) === 'F#4', 'notes named with their octave');
+// a cantus as the books give one
+check(CP.cantus(voice(CF)).ok && CP.cantus(voice(CF2)).ok, 'the course\'s cantus are cantus: ' + CP.cantus(voice(CF)).faults.concat(CP.cantus(voice(CF2)).faults).join(', '));
+check(CP.cantus(voice('d4 e4 f4 g4 a4 g4 e4 d4')).faults.some(f => /KEYNOTE/.test(f)), 'a cantus in C that begins on D: not one');
+check(CP.cantus(voice('c4 g4 c5 b4 a4 g4 d4 c4')).faults.some(f => /STEPPED BACK|PAST/.test(f)), 'a cantus leaping on and on: not one: ' + CP.cantus(voice('c4 g4 c5 b4 a4 g4 d4 c4')).faults.join(', '));
+
 // the course: every example held to its own check, every model answer to the task's
 const src = readFileSync(new URL('../ui/spl/courses/counterpoint.spl', import.meta.url), 'utf8').split('\n');
 const vars = {}; let ph = null; const phases = []; let part = '';
@@ -71,6 +92,7 @@ for (const line of src) {
   let m = /^let (\w+) = "(.*)"$/.exec(line); if (m) { vars[m[1]] = m[2]; continue; }
   m = /^phase\("(.*)"\)/.exec(line); if (m) { ph = { title: m[1], ex: {}, task: {}, answer: {}, exSp: null, wrong: false, check: null }; phases.push(ph); part = 'lead'; continue; }
   if (!ph) continue;
+  m = /^cantus\((.*)\)$/.exec(line); if (m) { ph.choices = ph.choices || []; ph.choices.push(JSON.parse('[' + m[1] + ']')); continue; }
   m = /^(example|mistake)\((\d)\)/.exec(line); if (m) { ph.exSp = +m[2]; ph.wrong = m[1] === 'mistake'; part = 'ex'; continue; }
   if (/^task\(/.test(line)) { part = 'task'; continue; } if (/^answer\(\)/.test(line)) { part = 'answer'; continue; }
   m = /^check\((.*)\)/.exec(line); if (m) { ph.check = JSON.parse(m[1]); continue; }
@@ -80,7 +102,17 @@ check(phases.length === 9, 'the course has nine phases: ' + phases.map(p => p.ti
 for (const p of phases) {
   if (p.exSp) { const e = CP.check({ cf: voice(p.ex[3]), cp: voice(p.ex[5]), species: p.exSp }); check(p.wrong ? !e.ok : e.ok, p.title + ': the example ' + (p.wrong ? 'breaks its rules, as it means to: ' : 'keeps its rules: ') + rules(e)); }
   if (p.check != null) { const cf = p.task[1], a = CP.check({ cf: voice(cf), cp: voice(p.answer[2]), species: p.check }); check(!!cf && a.ok, p.title + ': the model answer passes the check: ' + rules(a));
-    if (p.task[2]) { const g = CP.check({ cf: voice(cf), cp: voice(p.task[2]), species: p.check }); check(!g.ok, p.title + ': the line given to mend is marked: ' + rules(g)); } }
+    if (p.task[2]) { const g = CP.check({ cf: voice(cf), cp: voice(p.task[2]), species: p.check }); check(!g.ok, p.title + ': the line given to mend is marked: ' + rules(g)); }
+    check(CP.cantus(voice(cf)).ok, p.title + ': its own cantus is one: ' + CP.cantus(voice(cf)).faults.join(', ')); }
+  // the other cantus a task offers: each a cantus (in the key, within a tenth), its model answer passing, its line to mend marked
+  const cs = p.choices || []; if (p.check != null) check(cs.length >= 3, p.title + ': three cantus more to choose from: ' + cs.length);
+  for (const [cf, ans, mend] of cs) {
+    const c = CP.cantus(voice(cf)), a = CP.check({ cf: voice(cf), cp: voice(ans), species: p.check, key: 0, scale: 'MAJOR' });
+    check(c.ok && a.ok && voice(cf).length === 8, p.title + ', cantus ' + cf + ': a cantus, its model answer holds ' + c.faults.join(', ') + rules(a));
+    if (p.task[2]) { const g = CP.check({ cf: voice(cf), cp: voice(mend), species: p.check }), ms = CP.mends({ cf: voice(cf), cp: voice(mend), species: p.check });
+      check(!g.ok && g.marks.every(x => x.rule === g.marks[0].rule) && ms.some(Boolean), p.title + ', cantus ' + cf + ': the line to mend is marked, as the phase means, and a mend is found: ' + rules(g) + ' ' + ms.map(x => x && x.text).join()); }
+    else check(!mend, p.title + ': no line to mend where the phase gives none');
+  }
 }
 console.log(failures ? failures + ' FAILED' : 'all passed');
 process.exit(failures ? 1 : 0);

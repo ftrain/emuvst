@@ -7556,8 +7556,64 @@ to mend), WHY PARALLELS ARE OUT (a mistake shown, parallel fifths to mend), SECO
 and A PIECE OF YOUR OWN over a new cantus. Cello for the cantus, oboe for the line, 80 BPM, a cantus note half a bar,
 eight to the four-bar pattern. Tests: `tests/ui/course.js` (the whole course from its commands, right and wrong
 answers, NEXT held back, SKIP, BACK, STOP; the console's word; the card and strip on HI-RES and LO-RES, the lints).
-Not yet: more courses (harmony, the bass line, the drum groove); a choice of cantus; a check that teaches as it marks
-(the nearest mend suggested); the learner's progress kept between visits.
+Not yet: more courses (harmony, the bass line, the drum groove). Since built: a choice of cantus (54.8), the nearest
+mend (54.9), progress kept between visits (54.7), HEAR on the transport (54.10), LO-RES SHOW fitted (54.11).
+
+### 54.7 What is done, kept between visits (2026-12-11)
+
+The runner writes down, for each course, which phases were passed and which skipped, the cantus chosen in each, and the
+furthest phase reached, under `s88.courses`, where the machine keeps its other settings across sessions (the
+console's aliases, the boot): the browser's storage, or the run's own where there is none. Written as the learner
+goes (a phase run, a check that holds, SKIP, NEW CANTUS, STOP, FINISH). `course.open` still begins at the first phase;
+when there is further to go back to, the card offers **RESUME AT N** (`course.resume name=`): the first phase taken
+back and phase N run with what comes before the first phase, one undo step; BACK from there runs the phase before
+afresh. A course finished and begun again is a new go. `course.forget name=` (FORGET PROGRESS, asked first) starts it
+over. The console's `course` lists each course with where it was left and how many passed and skipped, RESUME as a
+link (`course resume`, `course forget`); LO-RES's COURSES card the same, with RESUME AT and FORGET PROGRESS. NEXT is
+still held back until this visit's check holds: what was passed before is shown on the card (`(PASSED)`), not taken
+on trust. `A.courseProgress(name)` for the screens.
+
+### 54.8 A choice of cantus
+
+A task may offer more tunes to write against: after its lines, `cantus(CANTUS, ANSWER, MEND)` (the `course` library's
+word, one line each), the cantus, a model answer over it, and the line given to mend over it (`""` where the line
+starts empty). Run whole, the phase's own cantus is the one written. On the card **NEW CANTUS** (`course.cantus`, with
+`N OF M` beside it) puts up the next, round to the phase's own again: the cantus on CANTUS (at the unit of the phase's
+own `voice` line), the LINE cleared or the line to mend written, one undo step (`NEW CANTUS`). Which is up is read
+from the cantus track, so UNDO keeps the card true; the check runs on whichever is up. COUNTERPOINT gives each of its
+nine tasks three more, in C major, a tenth at most, home by step (the last phase's from B, as its card says). Every
+one is held by `tests/counterpoint.test.mjs`: a cantus by `S88Counterpoint.cantus`, its model answer passing the
+phase's check, its line to mend marked by the phase's rule alone (THE MOTIONS: a hidden fifth; WHY PARALLELS ARE OUT:
+parallels) with a mend found.
+
+### 54.9 The nearest mend
+
+`S88Counterpoint.mends(o)` (pure, `ui/os/music/counterpoint.js`): for each mark of `check(o)`, the smallest change of
+one note of the line, moved a half step to a fifth to a note of the key (or the leading tone), the notes within a
+cantus note of the mark tried nearest first, that clears that mark and makes no other (the marks after are a subset of
+those before). The cost is the size of the move, then the distance from the mark; a few hundred checks at most. Marks
+of the rhythm (how many notes, where they fall), of nothing written and of the cantus get none. The check's lines end
+`TRY: A4 UP A FOURTH TO D5`; the card shows **TRY THE MEND** (`course.mend k=`: the first found, or mark k's), which
+moves that note on LINE (`note.edit`, one undo step named `COURSE: THE MEND`) and checks again. If the line has
+changed since the check, it checks again instead of moving a note the learner has moved. At the console `course mend
+[N]`.
+
+### 54.10 HEAR on the transport
+
+Each phase run makes, where missing, two scenes in the course's song (in the phase's undo step): **EXAMPLE** (the
+example's two tracks on their patterns, every other track resting) and **YOURS** (the cantus and the line). HEAR and
+HEAR MINE stop the transport, launch the pair's scene in the engine (not as an edit: `curScene` is not moved, so no
+undo step) and play it; on the engine's status, once the pattern has gone round it stops (STOP sooner). So the cursor
+runs on NOTES, the mixer's levels and inserts apply, and the strip says what is playing. No timers.
+
+### 54.11 LO-RES SHOW zoomed to fit
+
+On LO-RES, SHOW and WRITE set `U.lo.fit`: while the course's voices are shown, NOTES draws the whole pattern across
+the phone (a step `width / length` wide) and the rows from the lowest to the highest note of both voices as tall as
+fit (10 to 22 pixels), centred. `-` or `+` leaves the fit for the zoom steps. Tests: `tests/ui/course.js` (each of
+54.7 to 54.11: the progress, RESUME, BACK from it and FORGET; NEW CANTUS round and back, UNDO, the choice kept, a line
+to mend; a mend tried and holding, the console's; HEAR's scene, its playing, its stop, no undo step; the fit on a
+phone, every note of the line in view), `tests/counterpoint.test.mjs` (the mends and the cantus).
 
 ## 55. Mangles written in SPL (2026-12-11, roadmap 5)
 

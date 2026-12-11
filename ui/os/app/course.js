@@ -5,7 +5,13 @@
 // against its cantus) and a CHECK (the rules of a species, S88Counterpoint, run on what they wrote: the marks on the
 // notes, a line each on the card). NEXT goes on once the check holds; SKIP always does. Each phase is one undo step,
 // as a lesson's step is (BACK takes it back, and what was changed after it); between phases the machine is the
-// learner's. Run whole (tools/spl.js), the script makes the finished examples and the model answers. No drawing here:
+// learner's. A task may offer several cantus (NEW CANTUS: the next one, its line cleared or its line to mend given). The
+// check suggests, for each mark where it can, the nearest mend (S88Counterpoint.mends: one note moved), and TRY THE
+// MEND makes it, one undo step. HEAR plays through the transport: the course's two scenes, EXAMPLE and YOURS (each its
+// pair of tracks, the rest resting), looped once through and stopped, so the cursor runs and the mix applies. What is
+// done of each course (passed, skipped), the cantus chosen and where the learner left off are kept between visits, as
+// the machine keeps its other settings (s88.courses); RESUME goes back there. Run whole (tools/spl.js), the script
+// makes the finished examples and the model answers. No drawing here:
 // the card is drawn over any page by os/hires/course-card.js (both screens), the marks on the notes by the same file.
 (function () {
 'use strict';
@@ -14,21 +20,24 @@ const CP = window.S88Counterpoint;
 /** the courses shipped with the screen: ui/spl/courses/NAME.spl */
 const COURSES = ['counterpoint'];
 /** @typedef {{ src: string, species: number, wrong: boolean }} CExample */
-/** @typedef {{ title: string, card: string[], lead: string, example: CExample | null, task: string, given: string, answer: string, check: number | string }} CPhase */
+/** @typedef {{ cf: string, answer: string, mend: string }} CChoice another cantus a task offers: its model answer, and the line given to mend over it (none: the line cleared) */
+/** @typedef {{ title: string, card: string[], lead: string, example: CExample | null, task: string, given: string, answer: string, check: number | string, choices: CChoice[], unit: number }} CPhase */
 /** @typedef {{ name: string, title: string, pre: string, voices: number[], phases: CPhase[] }} CCourse */
-/** the course under way: its phases, the one shown (-1: none yet), the history's length before each ran, which passed
- * @type {(CCourse & { at: number, marks: number[], passed: boolean[], skipped: boolean[], exOk: boolean[] }) | null} */
+/** the course under way: its phases, the one shown (-1: none yet), the history's length before each ran, which passed,
+ * the cantus up in each (0: the phase's own)
+ * @type {(CCourse & { at: number, marks: number[], passed: boolean[], skipped: boolean[], exOk: boolean[], pick: number[] }) | null} */
 let CO = null;
 let sess = P.session(A.splHost); // (the course's names, from phase to phase)
 
 // ============================================================ the script, cut into phases
-const MARK = /^\s*(course|voices|phase|card|example|mistake|task|answer|check)\((.*)\)\s*(#.*)?$/;
+const MARK = /^\s*(course|voices|phase|card|example|mistake|task|answer|check|cantus)\((.*)\)\s*(#.*)?$/;
 /** a course's text read: what runs before the first phase, and its phases @param {string} name @param {string} text @returns {CCourse} */
 const parse = (name, text) => {
   /** @type {CCourse} */ const co = { name, title: name.toUpperCase(), pre: '', voices: [1, 2, 3, 5], phases: [] };
   /** @type {string[]} */ const pre = []; /** @type {Record<string, string[]>} */ let parts = {}; let into = 'pre';
   /** @type {CPhase | null} */ let ph = null;
-  const close = () => { if (!ph) return; ph.lead = (parts.lead || []).join('\n'); if (ph.example) ph.example.src = (parts.example || []).join('\n'); ph.given = (parts.given || []).join('\n'); ph.answer = (parts.answer || []).join('\n'); };
+  const close = () => { if (!ph) return; ph.lead = (parts.lead || []).join('\n'); if (ph.example) ph.example.src = (parts.example || []).join('\n'); ph.given = (parts.given || []).join('\n'); ph.answer = (parts.answer || []).join('\n');
+    const u = new RegExp('^\\s*voice\\(\\s*' + co.voices[0] + '\\s*,.*,\\s*(\\d+)\\s*\\)').exec((parts.given || []).find(l => new RegExp('^\\s*voice\\(\\s*' + co.voices[0] + '\\s*,').test(l)) || ''); if (u) ph.unit = Number(u[1]) || 8; };
   for (const raw of String(text).replace(/\r/g, '').split('\n')) {
     const m = MARK.exec(raw);
     if (!m) { if (/^spl\s+\d+\s*(#.*)?$/.test(raw)) continue; if (into === 'pre') pre.push(raw); else (parts[into] = parts[into] || []).push(raw); continue; }
@@ -36,17 +45,35 @@ const parse = (name, text) => {
     const w = m[1];
     if (w === 'course') { co.title = String(a[0] || co.title); continue; }
     if (w === 'voices') { if (a.length === 4) co.voices = a.map(Number); pre.push(raw); continue; }
-    if (w === 'phase') { close(); ph = { title: String(a[0] || ''), card: [], lead: '', example: null, task: '', given: '', answer: '', check: 0 }; co.phases.push(ph); parts = {}; into = 'lead'; continue; }
+    if (w === 'phase') { close(); ph = { title: String(a[0] || ''), card: [], lead: '', example: null, task: '', given: '', answer: '', check: 0, choices: [], unit: 8 }; co.phases.push(ph); parts = {}; into = 'lead'; continue; }
     if (!ph) continue;
     if (w === 'card') ph.card.push(String(a[0] || ''));
     else if (w === 'example' || w === 'mistake') { ph.example = { src: '', species: Number(a[0]) || 0, wrong: w === 'mistake' }; into = 'example'; }
     else if (w === 'task') { ph.task = String(a[0] || ''); into = 'given'; }
     else if (w === 'answer') into = 'answer';
     else if (w === 'check') ph.check = typeof a[0] === 'string' ? a[0] : Number(a[0]) || 0;
+    else if (w === 'cantus' && typeof a[0] === 'string') ph.choices.push({ cf: a[0], answer: String(a[1] || ''), mend: String(a[2] || '') });
   }
   close(); co.pre = pre.join('\n'); return co;
 };
 const fetchCourse = async (/** @type {string} */ name) => { const t = await window.S88L.fetchText('spl/courses/' + name + '.spl'); return typeof t === 'string' ? parse(name, t) : null; };
+
+// ============================================================ what is done, kept between visits
+// { NAME: { at (the phase left at), done: { PHASE: 'passed' | 'skipped' }, pick: { PHASE: the cantus up }, end: 1 once
+// finished } }, under s88.courses as the machine keeps its other settings (the console's aliases, the boot): this
+// browser's, or for this run where there is no storage
+const KEY = 's88.courses';
+/** @typedef {{ at: number, done: Record<string, string>, pick: Record<string, number>, end?: number }} CProgress */
+const store = (() => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } })();
+/** @type {Record<string, CProgress>} */ let kept = {};
+try { kept = JSON.parse((store && store.getItem(KEY)) || '{}') || {}; } catch (e) { kept = {}; }
+const keep = () => { try { if (store) store.setItem(KEY, JSON.stringify(kept)); } catch (e) { /* kept for this run */ } };
+/** @param {string} name @returns {CProgress} */
+const progOf = name => { const k = kept[name]; return k && typeof k === 'object' ? { at: Math.max(0, Number(k.at) || 0), done: Object.assign({}, k.done), pick: Object.assign({}, k.pick), end: k.end ? 1 : 0 } : { at: 0, done: {}, pick: {}, end: 0 }; };
+/** what is done of the course under way, written down (where it was left: the furthest phase reached) @param {(p: CProgress) => void} [f] */
+const note = f => { const co = CO; if (!co) return; const p = progOf(co.name); p.at = Math.max(p.at, co.at, 0);
+  co.pick.forEach((k, i) => { if (k) p.pick[i] = k; else delete p.pick[i]; });
+  if (f) f(p); kept[co.name] = p; keep(); };
 
 // ============================================================ the voices, as the pattern holds them
 const notesOf = (/** @type {number} */ t) => { const tr = M.song.tracks[t]; const p = tr && tr.patterns ? tr.patterns[tr.cur || 0] : null; return p ? p.notes.map(x => ({ s: x.s, n: x.n, l: x.l })) : []; };
@@ -55,89 +82,175 @@ const judge = (ct, lt, species) => CP.check({ cf: notesOf(ct), cp: notesOf(lt), 
 const ph = () => CO && CO.at >= 0 ? CO.phases[CO.at] : null;
 /** the pair of tracks a part of the phase is on: [cantus, line] @param {string} which */
 const pair = which => CO ? (which === 'example' ? [CO.voices[2], CO.voices[3]] : [CO.voices[0], CO.voices[1]]) : [0, 0];
-const fresh = () => { Object.assign(U.course, { open: 1, shown: '', marks: [], lines: [], ok: 0, checked: 0 }); };
+const fresh = () => { Object.assign(U.course, { open: 1, shown: '', marks: [], mends: [], lines: [], ok: 0, checked: 0 }); };
+/** the lines that put cantus K of a phase up: its own (the phase's given lines), or another, the line cleared or given
+ * to mend @param {CPhase} p @param {number} k */
+const choiceSrc = (p, k) => { const c = p.choices[k - 1]; if (!c || !CO) return p.given; const [ct, lt] = pair('task');
+  return 'voice(' + ct + ', ' + JSON.stringify(c.cf) + ', ' + p.unit + ')\n' + (c.mend ? 'voice(' + lt + ', ' + JSON.stringify(c.mend) + ', ' + p.unit + ')' : 'silence(' + lt + ')'); };
+/** the pitches of a line as the course's words write it (c4 d4/2 ~ ...: the rests left out) @param {string} text */
+const pitches = text => String(text).trim().split(/\s+/).map(w => /^([a-g])(#|b(?=-?\d))?(-?\d+)/i.exec(w)).filter(m => !!m).map(m => { const x = /** @type {RegExpExecArray} */ (m);
+  return 'c d ef g a b'.indexOf(x[1].toLowerCase()) + (x[2] === '#' ? 1 : x[2] ? -1 : 0) + 12 * (Number(x[3]) + 1); }).join();
+/** which cantus of the phase is up, read from the cantus track (so UNDO keeps it true): another's, or the phase's own */
+const pickNow = () => { const co = CO, p = ph(); if (!co || !p || !p.choices.length) return 0; const now = notesOf(pair('task')[0]).sort((a, b) => a.s - b.s).map(x => x.n).join();
+  const k = p.choices.findIndex(c => pitches(c.cf) === now); co.pick[co.at] = k + 1; return k + 1; };
+/** the scenes HEAR plays: EXAMPLE and YOURS, each its pair of tracks, the rest resting; made where missing @returns {Op[]} */
+const SCENES = /** @type {[string, string][]} */ ([['example', 'EXAMPLE'], ['task', 'YOURS']]);
+const sceneOps = () => {
+  const s = M.song, ops = /** @type {Op[]} */ ([]); let n = s.scenes.length; const ids = new Set(s.scenes.map(x => x.id));
+  for (const [which, nm] of SCENES) { if (s.scenes.some(x => x.name === nm) || n >= 64) continue; const [a, b] = pair(which);
+    let k = n + 1; while (ids.has('s' + k)) ++k; ids.add('s' + k);
+    ops.push(window.S88Ops.insert(['scenes'], n++, { id: 's' + k, name: nm, color: 't' + (b % 8), pats: s.tracks.map((t, i) => i === a || i === b ? t.cur || 0 : -1) })); }
+  return ops;
+};
 
 // ============================================================ a phase run: one undo step
-/** @param {number} i */
-const runPhase = async i => {
+/** @param {number} i @param {boolean} [whole] (with what runs before the first phase: the first phase, or a phase resumed) */
+const runPhase = async (i, whole = i === 0) => {
   const co = CO; if (!co) return false; const p = co.phases[i], h0 = Doc.history.length;
+  if (co.at >= 0) { pickNow(); note(); } // (the phase left: its cantus as it stands)
   C.exec('transport.stop', {}); hush();
-  const src = (i === 0 ? co.pre + '\n' : '') + [p.lead, p.example ? p.example.src : '', p.given].join('\n');
-  Doc.seal(); Doc.begin(); let r; try { r = await sess.run(src); } finally { Doc.end(); }
+  const k = Math.min(co.pick[i] || 0, p.choices.length);
+  const src = (whole ? co.pre + '\n' : '') + [p.lead, p.example ? p.example.src : '', p.given, k ? choiceSrc(p, k) : ''].join('\n');
+  Doc.seal(); Doc.begin(); let r; try { r = await sess.run(src); if (r.ok) { const ops = sceneOps(); if (ops.length) Doc.dispatch(ops, { label: 'SCENES' }); } } finally { Doc.end(); }
   Doc.collapse(h0, ('COURSE ' + (i + 1) + ': ' + p.title).slice(0, 32));
   if (!r.ok) { while (Doc.history.length > h0 && Doc.canUndo()) A.undo(); Host.say('THE PHASE COULD NOT RUN' + (r.line ? ' (LINE ' + r.line + ')' : '') + ': ' + r.error); return false; }
-  co.marks[i] = h0; co.at = i; co.passed[i] = false; fresh();
+  co.marks[i] = h0; co.at = i; co.passed[i] = false; co.pick[i] = k; fresh();
   if (p.example && p.example.species) { const [ct, lt] = pair('example'), j = judge(ct, lt, p.example.species); co.exOk[i] = p.example.wrong ? !j.ok : j.ok; }
   else co.exOk[i] = true;
+  note();
   Host.say(co.title + ', ' + (i + 1) + ' OF ' + co.phases.length + ': ' + p.title);
   return true;
 };
-const finish = () => { const co = CO; if (!co) return; CO = null; fresh(); U.course.open = 0; hush(); Host.say(co.title + ': DONE. WHAT YOU WROTE STAYS; UNDO STEPS BACK.'); };
-
-// ============================================================ hearing two voices, once through
-/** @type {any[]} */ let hearing = [];
-const hush = () => { for (const h of hearing) clearTimeout(h); hearing = []; };
-/** @param {number[]} ts */
-const hear = ts => {
-  hush(); C.exec('transport.stop', {}); if (M.start) M.start();
-  const step = 15000 / (M.song.bpm || 120);
-  for (const t of ts) for (const x of notesOf(t)) {
-    hearing.push(setTimeout(() => { try { M.noteOn(t, x.n, 96); } catch (e) { /* no engine */ } }, x.s * step));
-    hearing.push(setTimeout(() => { try { M.noteOff(t, x.n); } catch (e) { /* no engine */ } }, (x.s + Math.max(0.5, x.l - 0.15)) * step));
-  }
+const finish = () => { const co = CO; if (!co) return; note(p => { p.end = 1; }); CO = null; fresh(); U.course.open = 0; hush(); Host.say(co.title + ': DONE. WHAT YOU WROTE STAYS; UNDO STEPS BACK.'); };
+/** a course opened, at its first phase or (resumed) where it was left @param {string} name @param {number} at */
+const begin = async (name, at) => {
+  const co = await fetchCourse(name); if (!co || !co.phases.length) { Host.say('NO COURSE CALLED ' + name.toUpperCase()); return false; }
+  if (!at && kept[name] && kept[name].end) { delete kept[name]; keep(); } // (finished, begun again: a new go)
+  const kp = progOf(name), pick = co.phases.map((p, i) => Math.min(Number(kp.pick[i]) || 0, p.choices.length));
+  CO = Object.assign(co, { at: -1, marks: /** @type {number[]} */ ([]), passed: /** @type {boolean[]} */ ([]), skipped: /** @type {boolean[]} */ ([]), exOk: /** @type {boolean[]} */ ([]), pick });
+  sess = P.session(A.splHost);
+  return runPhase(Math.max(0, Math.min(at, co.phases.length - 1)), true);
 };
-/** the page the notes are on, the line's track in front, the roll at its notes @param {string} which */
+
+// ============================================================ hearing two voices once through, on the transport
+// The pair's scene launched (its tracks on their patterns, the rest resting) and played; stopped when the pattern has
+// gone once round. The transport's own playback: the cursor runs on NOTES, the mixer's levels and inserts apply.
+/** @type {{ which: string, p0: number, len: number, began: boolean }} */ let hearing = { which: '', p0: -1, len: 0, began: false };
+const hush = () => { if (hearing.which && M.transport && M.transport.playing) C.exec('transport.stop', {}); hearing = { which: '', p0: -1, len: 0, began: false }; U.course.hearing = ''; };
+/** @param {string} which */
+const hear = which => {
+  hush(); C.exec('transport.stop', {});
+  const s = M.song, nm = (SCENES.find(x => x[0] === which) || ['', ''])[1]; let k = s.scenes.findIndex(x => x.name === nm);
+  if (k < 0) { const ops = sceneOps(); if (ops.length) Doc.dispatch(ops, { label: 'COURSE: ITS SCENES' }); k = M.song.scenes.findIndex(x => x.name === nm); }
+  if (k < 0) { Host.say('NO ROOM FOR THE SCENE TO HEAR IT BY'); return false; }
+  const [ct, lt] = pair(which), len = Math.max(...[ct, lt].map(t => { const tr = M.song.tracks[t], p = tr && tr.patterns[tr.cur || 0]; return p ? p.len : 16; }));
+  if (M.start) M.start(); if (M.flush) M.flush();
+  if (M.call) M.call('launchScene', M.song.scenes[k].id); // (not M.launchScene: that moves curScene in place, an undo step)
+  if (M.transport) M.transport.mode = 'PATTERN';
+  M.play(); A.followEngine();
+  hearing = { which, p0: -1, len, began: false }; U.course.hearing = which;
+  return true;
+};
+// the engine's status, each frame: where the transport is; once round, it stops (the learner's STOP stops it sooner)
+const prevStatus = M.onStatus;
+M.onStatus = st => { if (prevStatus) prevStatus(st); if (!hearing.which) return; const T = M.transport;
+  if (!T.playing) { if (hearing.began) { hearing = { which: '', p0: -1, len: 0, began: false }; U.course.hearing = ''; } return; }
+  hearing.began = true; if (hearing.p0 < 0) { hearing.p0 = T.posSteps; return; }
+  if (T.posSteps - hearing.p0 >= hearing.len) { C.exec('transport.stop', {}); hearing = { which: '', p0: -1, len: 0, began: false }; U.course.hearing = ''; } };
+/** the page the notes are on, the line's track in front, the roll at its notes (on LO-RES, zoomed so the whole cantus fits) @param {string} which */
 const show = which => {
   const [ct, lt] = pair(which); C.exec('track.select', { t: lt });
   U.course.shown = which; U.course.open = 0;
-  if (U.lo && U.lo.on) { if (C.get('lo.tab')) C.exec('lo.tab', { tab: 'notes' }); U.lo.sy = -1; U.lo.sx = 0; }
+  if (U.lo && U.lo.on) { if (C.get('lo.tab')) C.exec('lo.tab', { tab: 'notes' }); U.lo.sy = -1; U.lo.sx = 0; U.lo.fit = 1; }
   else if (C.get('go.notes')) C.exec('go.notes', {});
   const ns = notesOf(ct).concat(notesOf(lt)); if (ns.length) { const lo = Math.min(...ns.map(x => x.n)); U.roll.scroll = Math.max(0, lo - 3); } U.roll.xs = 0;
 };
+
+// ============================================================ the check, and the nearest mends
+/** the check run on the learner's line: the marks, a line for each with its mend where there is one */
+const checkNow = () => {
+  const co = CO, p = ph(); if (!co || !p) return null; const [ct, lt] = pair('task'), o = { cf: notesOf(ct), cp: notesOf(lt), species: p.check, key: M.song.key, scale: M.song.scale };
+  const r = CP.check(o), ms = r.ok ? [] : CP.mends(o);
+  co.passed[co.at] = r.ok; const sp = typeof p.check === 'string' ? 'THIS PHASE' : CP.SPECIES[p.check] || '';
+  Object.assign(U.course, { marks: r.marks, mends: ms, ok: r.ok ? 1 : 0, checked: 1, open: 1, shown: U.course.shown || 'task',
+    lines: r.ok ? ['IT HOLDS: EVERY RULE OF ' + sp + ' KEPT. NEXT GOES ON.'] : [r.marks.length + (r.marks.length > 1 ? ' THINGS' : ' THING') + ' TO MEND (MARKED ON THE NOTES):'].concat(r.marks.map((/** @type {CPMark} */ m, /** @type {number} */ i) => (i + 1) + '. ' + (m.unit ? 'NOTE ' + m.unit + ': ' : '') + m.text + (ms[i] ? '. TRY: ' + /** @type {CPMend} */ (ms[i]).text : ''))) });
+  if (r.ok) note(q => { q.done[co.at] = 'passed'; });
+  return r;
+};
+/** the first mend found (or mark K's) @param {number} [k] */
+const mendOf = k => { const ms = U.course.mends || []; return k != null && k >= 0 ? ms[k] || null : ms.find(m => !!m) || null; };
 
 // ============================================================ the commands
 const has = () => !!CO, noCourse = 'NO COURSE UNDER WAY: OPEN ONE (COURSES, OR course AT THE CONSOLE)';
 const canNext = () => { const p = ph(); return !!CO && (!p || !p.check || !!CO.passed[CO.at] || !!CO.skipped[CO.at]); };
 const WHICH = (/** @type {any} */ a) => a.which === 'example' || a.which === 'task' ? a.which : (ph() || { task: '' }).task ? 'task' : 'example';
+/** where a course was left, to go back to: the phase (from 0), or -1 (never begun, finished, or at its first phase) @param {string} name */
+const leftAt = name => { const p = kept[name] ? progOf(name) : null; return p && !p.end && p.at > 0 ? p.at : -1; };
+const UP = (/** @type {any} */ a) => String(a.name || '').toUpperCase();
 C.defs('global', [
-  { id: 'course.open', args: { name: 'str' }, label: (c, a) => a.name ? String(a.name).toUpperCase() : 'A COURSE', icon: 'mHELP', tip: (c, a) => 'Start the course ' + String(a.name || '').toUpperCase() + ': a card a phase, an example, a task, a check',
-    when: (c, a) => COURSES.includes(String(a.name)), whyNot: (c, a) => 'No course called ' + String(a.name || '').toUpperCase(), gen: () => ({ name: 'counterpoint' }),
-    run: async (c, a) => { const co = await fetchCourse(String(a.name)); if (!co || !co.phases.length) { Host.say('NO COURSE CALLED ' + String(a.name).toUpperCase()); return null; }
-      CO = Object.assign(co, { at: -1, marks: /** @type {number[]} */ ([]), passed: /** @type {boolean[]} */ ([]), skipped: /** @type {boolean[]} */ ([]), exOk: /** @type {boolean[]} */ ([]) }); sess = P.session(A.splHost);
-      await runPhase(0); return null; } },
+  { id: 'course.open', args: { name: 'str' }, label: (c, a) => a.name ? String(a.name).toUpperCase() : 'A COURSE', icon: 'mHELP', tip: (c, a) => 'Start the course ' + UP(a) + ': a card a phase, an example, a task, a check',
+    when: (c, a) => COURSES.includes(String(a.name)), whyNot: (c, a) => 'No course called ' + UP(a), gen: () => ({ name: 'counterpoint' }),
+    run: async (c, a) => { await begin(String(a.name), 0); return null; } },
+  { id: 'course.resume', args: { name: 'str' }, label: 'RESUME', icon: 'play', tip: (c, a) => { const k = leftAt(String(a.name)); return 'Go back to where you left ' + UP(a) + (k >= 0 ? ': phase ' + (k + 1) : ''); },
+    when: (c, a) => COURSES.includes(String(a.name)) && leftAt(String(a.name)) >= 0 && !(CO && CO.name === a.name && CO.at === leftAt(String(a.name))),
+    whyNot: (c, a) => !COURSES.includes(String(a.name)) ? 'No course called ' + UP(a) : leftAt(String(a.name)) < 0 ? 'Nothing to go back to in ' + UP(a) + ': it starts at its first phase' : 'You are there now',
+    gen: () => ({ name: 'counterpoint' }),
+    run: async (c, a) => { const name = String(a.name), at = leftAt(name); if (at < 0) return null;
+      const co = CO; if (co && co.name === name && co.at === 0 && co.marks[0] != null) { hush(); let n = 0; while (Doc.history.length > co.marks[0] && Doc.canUndo() && n++ < 400) A.undo(); } // (just opened: its first phase taken back)
+      await begin(name, at); return null; } },
+  { id: 'course.forget', args: { name: 'str' }, label: 'FORGET PROGRESS', icon: 'trash', tip: (c, a) => 'Forget what is done of ' + UP(a) + ': it starts again at its first phase, every cantus its first',
+    when: (c, a) => !!kept[String(a.name)], whyNot: (c, a) => 'Nothing kept of ' + UP(a), gen: () => ({ name: 'counterpoint' }),
+    confirm: { title: 'FORGET PROGRESS', text: (c, a) => 'Forget what is done of ' + UP(a) + '? What it wrote in your songs stays.', ok: 'FORGET' },
+    run: (c, a) => { delete kept[String(a.name)]; keep(); Host.say('FORGOT ' + UP(a) + ': IT STARTS AGAIN AT ITS FIRST PHASE'); } },
   { id: 'course.next', args: {}, label: 'NEXT', icon: 'right', tip: 'The next phase of the course (once your line holds: CHECK it, or SKIP)', when: canNext,
     whyNot: () => CO ? 'Check your line first: CHECK, or SKIP to go on' : noCourse, gen: () => ({}),
     run: async () => { const co = CO; if (!co) return null; if (co.at >= co.phases.length - 1) { finish(); return null; } await runPhase(co.at + 1); return null; } },
   { id: 'course.skip', args: {}, label: 'SKIP', icon: 'jump', tip: 'Go on to the next phase without the check', when: has, whyNot: noCourse, gen: () => ({}),
-    run: async () => { const co = CO; if (!co) return null; co.skipped[co.at] = true; if (co.at >= co.phases.length - 1) { finish(); return null; } await runPhase(co.at + 1); return null; } },
+    run: async () => { const co = CO; if (!co) return null; co.skipped[co.at] = true; note(p => { if (p.done[co.at] !== 'passed') p.done[co.at] = 'skipped'; });
+      if (co.at >= co.phases.length - 1) { finish(); return null; } await runPhase(co.at + 1); return null; } },
   { id: 'course.back', args: {}, label: 'BACK', icon: 'left', tip: 'Back a phase: this one undone, and what you changed in it', when: () => !!CO && CO.at > 0, whyNot: () => CO ? 'At the first phase' : noCourse, gen: () => ({}),
-    run: () => { const co = CO; if (!co) return; hush(); const mark = co.marks[co.at]; let n = 0; while (Doc.history.length > mark && Doc.canUndo() && n++ < 400) A.undo();
-      co.at--; co.passed[co.at] = false; fresh(); Host.say('BACK TO ' + (co.at + 1) + ' OF ' + co.phases.length + ': ' + co.phases[co.at].title); } },
-  { id: 'course.hear', args: { which: 'str?' }, label: (c, a) => WHICH(a) === 'task' ? 'HEAR MINE' : 'HEAR', icon: 'speaker', tip: (c, a) => WHICH(a) === 'task' ? 'Hear the cantus and your line together, once' : 'Hear the example: its two voices together, once',
+    run: async () => { const co = CO; if (!co) return null; hush(); const mark = co.marks[co.at]; let n = 0; while (Doc.history.length > mark && Doc.canUndo() && n++ < 400) A.undo();
+      if (co.marks[co.at - 1] == null) { await runPhase(co.at - 1, true); return null; } // (resumed past it: it runs afresh)
+      co.at--; co.passed[co.at] = false; fresh(); note(); Host.say('BACK TO ' + (co.at + 1) + ' OF ' + co.phases.length + ': ' + co.phases[co.at].title); return null; } },
+  { id: 'course.cantus', args: {}, label: 'NEW CANTUS', icon: 'dice', tip: () => { const p = ph(); return 'Another cantus to write against' + (p && p.choices.length ? ' (' + ((pickNow() + 1) % (p.choices.length + 1) + 1) + ' of ' + (p.choices.length + 1) + ')' : '') + ': your line starts again'; },
+    when: () => { const p = ph(); return !!p && !!p.task && p.choices.length > 0; }, whyNot: () => CO ? 'This phase has one cantus' : noCourse, gen: () => ({}),
+    run: async () => { const co = CO, p = ph(); if (!co || !p) return null; hush(); const k = (pickNow() + 1) % (p.choices.length + 1), h0 = Doc.history.length;
+      Doc.seal(); Doc.begin(); let r; try { r = await sess.run(choiceSrc(p, k)); } finally { Doc.end(); }
+      Doc.collapse(h0, 'NEW CANTUS');
+      if (!r.ok) { Host.say('THAT CANTUS COULD NOT BE WRITTEN: ' + r.error); return null; }
+      co.pick[co.at] = k; co.passed[co.at] = false; const open = U.course.open, shown = U.course.shown; fresh(); U.course.open = open; U.course.shown = shown; note();
+      Host.say('CANTUS ' + (k + 1) + ' OF ' + (p.choices.length + 1) + (p.choices[k - 1] && p.choices[k - 1].mend ? ': A LINE OVER IT TO MEND' : ': YOUR LINE STARTS AGAIN')); return null; } },
+  { id: 'course.hear', args: { which: 'str?' }, label: (c, a) => WHICH(a) === 'task' ? 'HEAR MINE' : 'HEAR', icon: 'speaker', tip: (c, a) => WHICH(a) === 'task' ? 'Hear the cantus and your line together, once through, on the mixer' : 'Hear the example: its two voices together, once through, on the mixer',
     when: (c, a) => { const p = ph(); return !!p && (WHICH(a) === 'task' ? !!p.task : !!p.example); }, whyNot: () => CO ? 'Nothing to hear in this phase' : noCourse, gen: () => ({}),
-    run: (c, a) => { const w = WHICH(a); hear(pair(w)); Host.say(w === 'task' ? 'HEARING YOUR LINE OVER THE CANTUS' : 'HEARING THE EXAMPLE'); } },
+    run: (c, a) => { const w = WHICH(a); if (hear(w)) Host.say(w === 'task' ? 'HEARING YOUR LINE OVER THE CANTUS' : 'HEARING THE EXAMPLE'); } },
   { id: 'course.show', args: { which: 'str?' }, label: (c, a) => WHICH(a) === 'task' ? 'WRITE' : 'SHOW', icon: 'pPattern', tip: (c, a) => WHICH(a) === 'task' ? 'Write your line on NOTES, the cantus shown under it' : 'See the example on NOTES: both voices, the intervals figured',
     when: (c, a) => { const p = ph(); return !!p && (WHICH(a) === 'task' ? !!p.task : !!p.example); }, whyNot: () => CO ? 'Nothing to show in this phase' : noCourse, gen: () => ({}),
     run: (c, a) => show(WHICH(a)) },
-  { id: 'course.check', args: {}, label: 'CHECK', icon: 'check', tip: 'Check your line by the rules of this phase: the marks on the notes, a line each on the card', when: () => !!(ph() || { check: 0 }).check,
+  { id: 'course.check', args: {}, label: 'CHECK', icon: 'check', tip: 'Check your line by the rules of this phase: the marks on the notes, a line each on the card, and a mend where one is near', when: () => !!(ph() || { check: 0 }).check,
     whyNot: () => CO ? 'Nothing to check in this phase: NEXT goes on' : noCourse, gen: () => ({}),
-    run: () => { const co = CO, p = ph(); if (!co || !p) return; const [ct, lt] = pair('task'), r = judge(ct, lt, p.check);
-      co.passed[co.at] = r.ok; const sp = typeof p.check === 'string' ? 'THIS PHASE' : CP.SPECIES[p.check] || '';
-      Object.assign(U.course, { marks: r.marks, ok: r.ok ? 1 : 0, checked: 1, open: 1, shown: U.course.shown || 'task',
-        lines: r.ok ? ['IT HOLDS: EVERY RULE OF ' + sp + ' KEPT. NEXT GOES ON.'] : [r.marks.length + (r.marks.length > 1 ? ' THINGS' : ' THING') + ' TO MEND (MARKED ON THE NOTES):'].concat(r.marks.map((/** @type {any} */ m, /** @type {number} */ i) => (i + 1) + '. ' + (m.unit ? 'NOTE ' + m.unit + ': ' : '') + m.text)) });
-      Host.say(r.ok ? 'IT HOLDS' : r.marks.length + ' TO MEND: ' + r.marks[0].text); } },
+    run: () => { const r = checkNow(); if (r) Host.say(r.ok ? 'IT HOLDS' : r.marks.length + ' TO MEND: ' + r.marks[0].text); } },
+  { id: 'course.mend', args: { k: 'int?' }, label: 'TRY THE MEND', icon: 'pencil', tip: () => { const m = mendOf(); return m ? 'Move ' + m.text.toLowerCase().replace(/^(\w+)/, s => s.toUpperCase()) + ': it clears mark ' + (m.mark + 1) + ' (UNDO takes it back)' : 'The nearest mend the check found'; },
+    when: (c, a) => !!CO && !!mendOf(a.k), whyNot: () => CO ? (U.course.checked ? 'No mend near: move a note yourself' : 'CHECK first: it finds the mends') : noCourse, gen: () => ({}),
+    run: (c, a) => { const m = mendOf(a.k); if (!m) return; const [, lt] = pair('task'), cur = notesOf(lt)[m.i];
+      if (!cur || cur.n !== m.from || cur.s !== m.s) { checkNow(); Host.say('YOUR LINE HAS CHANGED: CHECKED AGAIN'); return; }
+      if (U.track !== lt) C.exec('track.select', { t: lt });
+      const h0 = Doc.history.length; C.exec('note.edit', { i: m.i, n: m.to }); if (Doc.history.length > h0) Doc.history[Doc.history.length - 1].label = 'COURSE: THE MEND';
+      const r = checkNow(); Host.say('MENDED: ' + m.text + (r && r.ok ? '. IT HOLDS' : r ? '. ' + r.marks.length + ' TO MEND' : '')); } },
   { id: 'course.card', args: { open: 'bool?' }, label: () => U.course.open ? 'TUCK' : 'CARD', icon: 'fold', tip: () => U.course.open ? 'Tuck the card into a strip while you work' : 'Bring the card back', when: has, whyNot: noCourse, gen: () => ({}),
     run: (c, a) => { U.course.open = a.open === undefined ? (U.course.open ? 0 : 1) : a.open ? 1 : 0; } },
-  { id: 'course.stop', args: {}, label: 'STOP', icon: 'stop', tip: 'Leave the course: what it made and what you wrote stay', when: has, whyNot: noCourse, gen: () => ({}),
-    run: () => { const co = CO; if (!co) return; CO = null; hush(); fresh(); U.course.open = 0; Host.say('LEFT ' + co.title + ' AT PHASE ' + (co.at + 1) + '. WHAT IT MADE STAYS: UNDO STEPS BACK.'); } },
+  { id: 'course.stop', args: {}, label: 'STOP', icon: 'stop', tip: 'Leave the course: what it made and what you wrote stay, and where you were (RESUME)', when: has, whyNot: noCourse, gen: () => ({}),
+    run: () => { const co = CO; if (!co) return; hush(); pickNow(); note(); CO = null; fresh(); U.course.open = 0; Host.say('LEFT ' + co.title + ' AT PHASE ' + (co.at + 1) + '. WHAT IT MADE STAYS: UNDO STEPS BACK.'); } },
 ]);
 
 // ============================================================ what the screens and the console read
 A.courses = () => COURSES.slice();
+/** what is done of a course, kept between visits: phases passed and skipped, where it was left (-1: nowhere to resume) */
+A.courseProgress = name => { const p = progOf(name), d = Object.values(p.done); return { passed: d.filter(x => x === 'passed').length, skipped: d.filter(x => x === 'skipped').length, at: leftAt(name), finished: !!p.end, kept: !!kept[name], done: Object.assign({}, p.done) }; };
 /** the course under way, as the card shows it */
-A.course = () => { const co = CO; if (!co) return null; const p = co.phases[co.at];
+A.course = () => { const co = CO; if (!co) return null; const p = co.phases[co.at], kp = progOf(co.name), left = leftAt(co.name);
   return { name: co.name, title: co.title, at: co.at, phases: co.phases.length, phase: p ? p.title : '', card: p ? p.card.slice() : [], task: p ? p.task : '', check: p ? p.check : 0,
-    example: !!(p && p.example), passed: !!co.passed[co.at], next: canNext(), exampleOk: !!co.exOk[co.at], voices: co.voices.slice() }; };
+    example: !!(p && p.example), passed: !!co.passed[co.at], next: canNext(), exampleOk: !!co.exOk[co.at], voices: co.voices.slice(),
+    cantus: p ? pickNow() : 0, cantusOf: p ? p.choices.length + 1 : 1, mend: !!mendOf(), resume: left > co.at && co.at === 0 ? left : -1, done: kp.done[co.at] || '' }; };
 /** what the notes page draws over its roll while the course shows a voice: the other voice, the intervals, the marks */
 A.courseOverlay = () => {
   const co = CO, p = ph(); if (!co || !p || !U.course.shown) return null;
@@ -154,19 +267,30 @@ A.courseParse = parse; // (the tests' and the tools': a course's text read as th
 // ============================================================ the console's word: course
 const K = A.consoleParts;
 if (K) {
-  const WAYS = /** @type {Record<string, string>} */ ({ next: 'course.next', back: 'course.back', hear: 'course.hear', show: 'course.show', check: 'course.check', skip: 'course.skip', stop: 'course.stop', card: 'course.card' });
+  const WAYS = /** @type {Record<string, string>} */ ({ next: 'course.next', back: 'course.back', hear: 'course.hear', show: 'course.show', check: 'course.check', skip: 'course.skip', stop: 'course.stop', card: 'course.card', cantus: 'course.cantus', mend: 'course.mend' });
   const offer = () => { const c = A.course(); if (!c) return; /** @type {[string, string][]} */ const ls = [];
+    if (c.resume >= 0) ls.push(['RESUME AT ' + (c.resume + 1), 'course resume ' + c.name]);
+    if (c.mend) ls.push(['TRY THE MEND', 'course mend']);
     if (c.example) ls.push(['HEAR', 'course hear example']); if (c.task) ls.push(['WRITE', 'course show']); if (c.check) ls.push(['CHECK', 'course check']);
     ls.push([c.at >= c.phases - 1 ? 'FINISH' : 'NEXT', 'course next'], ['SKIP', 'course skip'], ['BACK', 'course back'], ['STOP', 'course stop']); if (K.links) K.links(ls.slice(0, 5)); };
+  /** a course's progress in words @param {string} n @param {CCourse} co */
+  const said = (n, co) => { const g = A.courseProgress(n); if (!g.kept) return 'NOT BEGUN';
+    return (g.finished ? 'FINISHED' : g.at >= 0 ? 'LEFT AT ' + (g.at + 1) + ': ' + (co.phases[g.at] || { title: '' }).title : 'BEGUN') + ', ' + g.passed + ' PASSED' + (g.skipped ? ', ' + g.skipped + ' SKIPPED' : ''); };
   K.WORDS.course = async (/** @type {string[]} */ ws) => {
     const w = (ws[0] || '').toLowerCase();
     if (!w) { /** @type {[string, string][]} */ const ls = [];
-      for (const n of COURSES) { const co = await fetchCourse(n); if (co) { K.out('course ' + n + ': ' + co.title + ' (' + co.phases.length + ' PHASES)'); ls.push([n.toUpperCase(), 'course ' + n]); } }
+      for (const n of COURSES) { const co = await fetchCourse(n); if (!co) continue; K.out('course ' + n + ': ' + co.title + ' (' + co.phases.length + ' PHASES), ' + said(n, co));
+        ls.push([n.toUpperCase(), 'course ' + n]); if (A.courseProgress(n).at >= 0) ls.push(['RESUME ' + n.toUpperCase(), 'course resume ' + n]); }
       const c = A.course(); if (c) K.out('UNDER WAY: ' + c.title + ', PHASE ' + (c.at + 1) + ' OF ' + c.phases + '. course next GOES ON');
       if (K.links) K.links(ls); return; }
+    if (w === 'resume' || w === 'forget') { const c = A.course(), n = (ws[1] || (c ? c.name : COURSES[0])).toLowerCase(), id = 'course.' + w;
+      if (!C.when(id, { name: n })) return K.err((C.whyNot(id, { name: n }) || 'NOT NOW').toUpperCase());
+      await C.exec(id, { name: n }, { confirmed: true }); if (w === 'forget') { K.out('FORGOT ' + n.toUpperCase() + '. course ' + n + ' BEGINS IT AGAIN'); return; }
+      for (const l of A.courseText().slice(1)) K.out(l); offer(); return; }
     if (WAYS[w]) { const a = /** @type {Record<string, any>} */ ({}); if ((w === 'hear' || w === 'show') && ws[1]) a.which = ws[1].toLowerCase() === 'mine' ? 'task' : ws[1].toLowerCase();
+      if (w === 'mend' && ws[1]) a.k = Number(ws[1]) - 1;
       if (!C.when(WAYS[w], a)) return K.err((C.whyNot(WAYS[w], a) || 'NOT NOW').toUpperCase());
-      await C.exec(WAYS[w], a); if (A.course()) { for (const l of w === 'check' ? U.course.lines : A.courseText().slice(1)) K.out(l); offer(); } else K.out('THE COURSE IS OVER. course LISTS THEM.'); return; }
+      await C.exec(WAYS[w], a); if (A.course()) { for (const l of w === 'check' || w === 'mend' ? U.course.lines : A.courseText().slice(1)) K.out(l); offer(); } else K.out('THE COURSE IS OVER. course LISTS THEM.'); return; }
     if (!COURSES.includes(w)) return K.err('NO COURSE CALLED ' + w.toUpperCase() + '. course LISTS THEM');
     await C.exec('course.open', { name: w }); for (const l of A.courseText().slice(1)) K.out(l); offer();
   };
