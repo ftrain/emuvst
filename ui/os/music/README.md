@@ -38,10 +38,41 @@ Two lines by the rules of the old teaching books (COURSES, docs/STELLATE88.md 54
 - `verticals(cf, cp)`: the interval at each place either line strikes, its figure, kind and the motion into it.
 - `name`, `num`, `kind`, `motion`, `SPECIES`, `RULES`: the words for intervals, their kinds and the rules.
 
+## Public API: `S88Harmony`
+
+Four voices in the old chorale style (COURSES' HARMONY, docs/STELLATE88.md 54.21).
+
+- `check({voices, key, scale, rules, track})`: four voices (bass to soprano) read as chords and marked: ranges,
+  spacing, crossing and overlap, doubling, parallels between any two voices, hidden fifths and octaves, the leading
+  tone, sevenths, second inversions, the cadence; `{ok, marks, chords, verts, cadence}`.
+- `identify(notes, key, scale)`: a chord's root, quality, inversion, degree and name (`V65`); `chords(voices, ...)`.
+- `fromTracks(lists)`, `split(notes, k)`: voices from tracks (two staves, or a voice a track).
+- `cadenceOf(a, b, key)`, `RULES`, `RULESETS`, `RANGE`, `VOICES`; `course(ctx)`: the course runner's reader.
+
+## Public API: `S88Bass`
+
+A bass line against the chords (COURSES' BASS LINES, 54.22).
+
+- `check({chords, bass, key, scale, rules, mono, len})`: roots at the changes, chord tones on the strong beats,
+  approach notes, range, the grid and notes a bar, the key, and for the acid line MONO, slides and accents.
+- `fromNotes(notes)`, `fromSequence(chords, song, len)`: the chords from a chord track, or from a chord sequence.
+- `RULES`, `RULESETS`, `RANGE`; `course(ctx)`.
+
+## Public API: `S88Drums`
+
+A drum groove (COURSES' DRUM GROOVES, 54.23).
+
+- `check({hits, len, swing, swingDiv, rules})`: kick, backbeat and hats per family of groove, the hats' loudness,
+  ghost notes, swing, a roll, the clave, a broken kick, a fill with the groove held before it.
+- `PADS`, `RULES`, `RULESETS`, `CLAVES`; `course(ctx)`.
+
 ## Files
 
 - `theory.js`
 - `phrase.js`
 - `counterpoint.js`
+- `harmony.js`
+- `bassline.js`
+- `drums.js`
 
 Uses: engine.

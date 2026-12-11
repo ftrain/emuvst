@@ -527,6 +527,43 @@ interface S88CounterpointApi {
 }
 declare var S88Counterpoint: S88CounterpointApi;
 
+// ======================================================================= harmony.js, bassline.js, drums.js: the other courses' checkers
+/** a mark as the course runner shows it (n: the note or pad it is about) */
+interface CourseMark { at: number; voice: 'cp' | 'cf' | 'both'; rule: string; text: string; unit: number; n?: number }
+interface CourseVerdict { ok: boolean; marks: CourseMark[]; verts: { at: number, num: string, kind: string }[] }
+/** COURSES' reader: the song's two tracks of a phase (cantus, line) checked by a set of rules */
+type CourseReader = (ctx: { rules: string, cantus: number, line: number, song: any }) => CourseVerdict;
+interface HChordRead { at?: number; notes?: (number | null)[]; root: number; q: string; inv: number; deg: number; name: string; figure: string; third: boolean; fifth: boolean; seventh: number }
+interface S88HarmonyApi {
+  VOICES: string[]; RANGE: number[][]; RULES: Record<string, string>; RULESETS: Record<string, { rules: string[], about: string }>;
+  /** four voices (bass to soprano) read as chords and marked by the old harmony books' rules */
+  check(o: { voices: CPNote[][], key?: number, scale?: string, rules?: string, track?: number[] }): CourseVerdict & { chords: HChordRead[], cadence: string };
+  identify(notes: number[], key?: number, scale?: string): HChordRead | null;
+  split(notes: CPNote[], k: number): CPNote[][];
+  fromTracks(tracks: CPNote[][]): { voices: CPNote[][], track: number[] };
+  chords(voices: CPNote[][], key?: number, scale?: string): HChordRead[];
+  cadenceOf(a: HChordRead, b: HChordRead, key?: number): string;
+  course: CourseReader;
+}
+declare var S88Harmony: S88HarmonyApi;
+type BChordSpan = { s: number, l: number, root: number, tones: number[], name: string };
+interface S88BassApi {
+  RANGE: number[]; RULES: Record<string, string>; RULESETS: Record<string, { rules: string[], grid: number, min: number, max: number, about: string }>;
+  /** a bass line against the chords, by the rules of a phase */
+  check(o: { chords: BChordSpan[], bass: (CPNote & { v?: number, a?: number, g?: number })[], key?: number, scale?: string, rules?: string, mono?: boolean, len?: number }): CourseVerdict;
+  fromNotes(notes: CPNote[], end?: number, key?: number): BChordSpan[];
+  fromSequence(chords: any[], song: { key?: number, scale?: string }, end: number): BChordSpan[];
+  course: CourseReader;
+}
+declare var S88Bass: S88BassApi;
+interface S88DrumsApi {
+  PADS: string[]; RULES: Record<string, string>; RULESETS: Record<string, { rules: string[], swing?: number[], about: string }>; CLAVES: number[][];
+  /** a drum pattern (n: the pad) by the rules of a family of groove */
+  check(o: { hits: { s: number, n: number, v?: number, a?: number, o?: number, r?: number }[], len?: number, swing?: number, swingDiv?: number, rules?: string }): CourseVerdict & { swing: number };
+  course: CourseReader;
+}
+declare var S88Drums: S88DrumsApi;
+
 // ======================================================================= micro.js: window.S88Micro, the DSP-88's microcode (section 49)
 /** a node of DESIGN's graph */
 interface MicroNode { id: string; type: string; x?: number; y?: number; p?: Record<string, number>; /** a FORMULA's (EXPR) formula */ f?: string; /** a BLOCK's: the design inside it */ block?: { name: string; graph: MicroGraph } }
