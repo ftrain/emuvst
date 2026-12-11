@@ -9,8 +9,8 @@ const opts = { get: () => U.console.draft || '', set: v => { U.console.draft = v
   tip: 'The line: a command, SPL or a word such as help', placeholder: 'help · ls 0 · in section 1' };
 const run = v => { U.console.draft = ''; C.exec('console.line', { value: v }); };
 const draft = () => K.edit && K.edit.id === 'lo.con.field' ? K.edit.value : U.console.draft || '';
-LO.add({ key: 'console', name: 'CONSOLE', icon: 'shText', tab: 'more', hi: null, tip: 'Type to the machine: commands, SPL and words like help, where, ls 0',
-  views: [{ key: 'type', name: 'CONSOLE', covers: ['console.open', 'console.line', 'console.clear'] }],
+LO.add({ key: 'console', name: 'CONSOLE', icon: 'pConsole', tab: 'more', hi: null, tip: 'Type to the machine: commands, SPL and words like help, where, ls 0',
+  views: [{ key: 'type', name: 'CONSOLE', covers: ['console.line', 'console.clear'] }],
   draw(r, p) {
     const b = LO.header(r, p, { title: 'CONSOLE' }), co = U.console, rowY = b.y + b.h - LO.ROW, f = K.flow(b.x, rowY, 2);
     // the words, the latest at the foot

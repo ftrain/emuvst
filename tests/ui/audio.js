@@ -21,6 +21,7 @@ module.exports = (H, assert) => {
     const start = V.clone(M.song), t = M.song.tracks.findIndex(x => x.mode === 0);
     V.selectTrack(t); H.page('sound');
     C.exec('track.mode', { v: 3 }); assert.strictEqual(M.song.tracks[t].mode, 4, 'AUDIO is mode 4'); assert.deepStrictEqual(M.song.tracks[t].clips, [], 'with no clips');
+    M.song.tracks[t].inserts = (M.song.tracks[t].inserts || []).map(x => Object.assign({}, x, { type: 'OFF' })); // (no insert, whatever a test before left on the track)
     assert.deepStrictEqual(S.validate(M.song), [], 'a valid song');
     H.frames(1); assert(H.hit('snd.goaudio'), 'SOUND says where its clips are');
     H.page('audio'); assert.strictEqual(U.page, 'audio');

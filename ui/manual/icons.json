@@ -67,6 +67,7 @@
 {"name":"mDRUMS","is":"a snare drum: a drum track"},
 {"name":"mAUDIO","is":"two reels of tape on the deck, the tape between them: an AUDIO track (the hard-disk recorder, section 44)"},
 {"name":"mMEMORY","is":"a memory card: its chips in a row on the green board, its gold fingers (the MEMORY page, section 45)"},
+{"name":"pConsole","is":"a little screen, a green prompt and its cursor on black: THE CONSOLE, the machine at a prompt (section 54)"},
 {"name":"mHELP","is":"the manual: a blue book, spiral bound, a white question mark on its cover (the HELP page)"}]},{"family":"operators","title":"Operators","icons":[{"name":"oMANGLE","is":"a laundry mangle: the notes fed through its rollers come out changed (small)"},
 {"name":"T_MANGLE","is":"a laundry mangle: the notes fed through its rollers come out changed"},
 {"name":"oOSC","is":"a scope showing a sine: the oscillator (small)"},

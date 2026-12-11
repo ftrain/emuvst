@@ -108,7 +108,7 @@ module.exports = (H, assert) => {
     const rep = LO.parity(); assert.deepStrictEqual(rep.missing.filter(id => /^(mangle|op)\./.test(id)), [], 'parity: every mangle and operator command has a route');
     C.exec('view.lores', { on: 1 }); H.frames(2);
     try {
-      U.op = 2; C.exec('lo.card', { card: 'sound' }); C.exec('lo.view', { page: 'sound', v: 'op' }); H.frames(2);
+      U.op = 2; U.lo.scr = {}; C.exec('lo.card', { card: 'sound' }); C.exec('lo.view', { page: 'sound', v: 'op' }); H.frames(2); // (from the top, whatever a test before scrolled)
       const tab = K.hits.find(h => h.cmd === 'op.tab' && h.args && h.args.tab === 'MANGLE');
       assert(tab, 'the MANGLE tab on the OPERATOR view: ' + K.hits.filter(h => h.cmd).map(h => h.cmd).slice(0, 40).join(' '));
       const touch = { pointerType: 'touch', pointerId: 2, isPrimary: true };

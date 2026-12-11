@@ -35,13 +35,13 @@ const atOf = (/** @type {Part['kind']} */ kind) => { const p = path().filter(x =
 const trackHere = () => { const t = atOf('track'); return t >= 0 ? t : U.track; };
 const nameOf = (/** @type {Part} */ p) => {
   const s = M.song;
-  if (p.kind === 'section') { const x = s.sections[p.i] || {}, sc = s.scenes.find(c => c.id === x.scene); return x.name || (sc ? (p.i + 1) + ' ' + sc.name : 'SECTION ' + (p.i + 1)); } // (a section: its scene's name)
+  if (p.kind === 'section') { const x = /** @type {any} */ (s.sections[p.i] || {}), sc = s.scenes.find(c => c.id === x.scene); return x.name || (sc ? (p.i + 1) + ' ' + sc.name : 'SECTION ' + (p.i + 1)); } // (a section: its scene's name)
   if (p.kind === 'scene') return (s.scenes[p.i] || {}).name || 'SCENE ' + p.i;
   if (p.kind === 'track') return (s.tracks[p.i] || {}).name || 'TRACK ' + (p.i + 1);
   const tr = s.tracks[trackHere()] || { patterns: [] }; return (tr.patterns[p.i] || {}).name || 'PATTERN ' + p.i;
 };
 /** the prompt: the song, then each part entered */
-const prompt = () => [String(M.song.name || 'SONG')].concat(path().map(nameOf)).join(' / ') + (U.console.more.length ? ' ...' : ' >');
+const promptOf = () => [String(M.song.name || 'SONG')].concat(path().map(nameOf)).join(' / ') + (U.console.more.length ? ' ...' : ' >');
 // a command's arguments, filled from where the console is: what the line left out
 /** @param {string} id @param {Record<string, any>} a */
 const fill = (id, a) => {
@@ -62,7 +62,7 @@ const host = Object.assign({}, base, {
 let sess = P.session(host);
 
 // a part by number or name: a number as shown (sections from 1, tracks from 1, scenes and patterns from 0), or a name
-/** @param {{ name?: string }[]} list @param {string} w @param {number} from */
+/** @param {any[]} list @param {string} w @param {number} from */
 const pick = (list, w, from) => {
   if (/^\d+$/.test(w)) { const i = +w - from; return i >= 0 && i < list.length ? i : -1; }
   const want = w.toUpperCase(), nm = (/** @type {any} */ x) => String((x && (x.name || (x.scene && ((M.song.scenes.find(c => c.id === x.scene) || {}).name)))) || '').toUpperCase();
@@ -137,7 +137,7 @@ const WORDS = {
   },
   where: () => {
     const tr = M.song.tracks[U.track], pat = tr ? tr.patterns[tr.cur || 0] : null, st = (A.chart ? A.chart().state : '') || 'STOPPED';
-    out(prompt().replace(/ [>.]+$/, '')); out('PAGE ' + String(U.page).toUpperCase() + ' · TRACK ' + (U.track + 1) + ' ' + (tr ? tr.name : '') + (pat ? ' · PATTERN ' + pat.name : '') + ' · ' + st);
+    out(promptOf().replace(/ [>.]+$/, '')); out('PAGE ' + String(U.page).toUpperCase() + ' · TRACK ' + (U.track + 1) + ' ' + (tr ? tr.name : '') + (pat ? ' · PATTERN ' + pat.name : '') + ' · ' + st);
   },
   play: () => { if (!C.describe('transport.play').on) C.exec('transport.play', {}); out('PLAYING'); },
   stop: () => { C.exec('transport.stop', {}); out('STOPPED'); },
@@ -145,7 +145,7 @@ const WORDS = {
   ls: w => { const L = LISTS.scene(), i = w.length ? pick(L.list, w.join(' '), 0) : Math.max(0, atOf('scene')); if (i < 0) return err('NO SCENE ' + w.join(' ').toUpperCase()); loopScene(i); out('LOOPING SCENE ' + M.song.scenes[i].name); },
   lx: w => { const L = LISTS.section(), k = w.length ? pick(L.list, w.join(' '), 1) : atOf('section'); if (k < 0) return err(w.length ? 'NO SECTION ' + w.join(' ').toUpperCase() : 'lx SECTION: WHICH (FROM 1)'); loopSection(k); out('LOOPING SECTION ' + nameOf({ kind: 'section', i: k })); },
   in: w => enter(w),
-  out: w => { const at = path(); if (!at.length) return out('AT THE TOP'); if (w[0] === 'all') at.length = 0; else at.pop(); out(prompt()); },
+  out: w => { const at = path(); if (!at.length) return out('AT THE TOP'); if (w[0] === 'all') at.length = 0; else at.pop(); out(promptOf()); },
   '..': () => WORDS.out([], ''),
   undo: () => { if (!Doc.canUndo()) return err('NOTHING TO UNDO'); const l = Doc.history[Doc.history.length - 1].label; A.undo(); out('UNDID ' + l); },
   redo: () => { if (!Doc.canRedo()) return err('NOTHING TO REDO'); const l = Doc.future[Doc.future.length - 1].label; A.redo(); out('REDID ' + l); },
@@ -172,7 +172,7 @@ A.consoleLine = async text => {
   if (co.more.length) { co.more.push(line); log('in', '... ' + line); if (depth(co.more.join('\n')) > 0) return { ok: true }; line = co.more.join('\n'); co.more = []; co.hist.push(line); if (co.hist.length > HIST) co.hist.shift(); }
   else {
     if (!line) return { ok: true };
-    log('in', prompt() + ' ' + line);
+    log('in', promptOf() + ' ' + line);
     // !n and !!: a line from the history, again
     const bang = /^!(!|\d+)$/.exec(line);
     if (bang) { const h = co.hist[bang[1] === '!' ? co.hist.length - 1 : +bang[1] - 1]; if (!h) { err('NO LINE ' + bang[1]); return { ok: false, error: 'NO LINE' }; } line = h; out('= ' + h); }
@@ -199,7 +199,7 @@ A.consoleLine = async text => {
 };
 /** what the console knows: its words, its short forms, the commands, the names and functions of the session */
 A.consoleNames = () => ({ words: Object.keys(WORDS), aliases: aliases(), commands: commands(), names: sess.names(), funcs: sess.funcs().concat(P.FUNCS) });
-A.consolePrompt = prompt;
+A.consolePrompt = promptOf;
 /** Tab: the last word completed as far as what it could be agrees; what it could be, when more than one
  * @param {string} text @param {boolean} [script] (a script's: SPL alone, not the console's words) @returns {{ text: string, list: string[] }} */
 A.consoleComplete = (text, script) => {
@@ -229,7 +229,7 @@ A.consoleSig = sig;
 A.consoleReset = () => { sess = P.session(host); U.console.at.length = 0; U.console.more = []; };
 
 C.defs('global', [
-  { id: 'console.open', args: {}, label: 'THE CONSOLE', icon: 'shText', on: () => !!U.console.open, keys: ['`'], tip: 'Type to the machine: commands, SPL, and words like help, where, ls 2, in section 2',
+  { id: 'console.open', args: {}, label: 'THE CONSOLE', icon: 'pConsole', on: () => !!U.console.open, keys: ['`'], tip: 'Type to the machine: commands, SPL, help, where, ls 2',
     gen: () => ({}), run: () => { if (U.lo && U.lo.on && C.get('lo.card')) { C.exec('lo.card', { card: 'console' }); return; } U.console.open = U.console.open ? 0 : 1; U.console.focus = U.console.open; } }, // (LO-RES: its card of MORE)
   { id: 'console.line', args: { value: 'str' }, label: 'A LINE', noIcon: 'typed', tip: 'Run a line at the console: one undo step',
     gen: () => ({ value: 'where' }), run: (c, a) => A.consoleLine(String(a.value)).then(() => undefined) },

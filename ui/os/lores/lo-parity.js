@@ -15,6 +15,7 @@ LO.FRAME = ['transport.play', 'transport.loop', 'transport.stop', 'transport.rec
 /** @type {Record<string, string>} */
 const LATER_PAGES = { design: "DESIGN, the patch editor: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)" };
 LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own: LO.EXCLUDE[id] = 'why')
+  'console.open': "HI-RES's ` key; LO-RES opens THE CONSOLE as a card of MORE (lo.card)",
   'spl.*': "SCRIPT on DESIGN, SPL's editor: HI-RES's for now, as DESIGN is",
   'track.eq': "a script's (SPL): an EQ band to a tenth, the corners and the mid's width that no knob has; the strip's knobs are PERFORM's EQ LOW ... on both",
   'design.*': "DESIGN, the patch editor: HI-RES's for now (with LO-RES, at the roadmap's end)",

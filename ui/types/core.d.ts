@@ -222,7 +222,7 @@ declare var S88L: S88LibApi;
 /** a scroll's state (the toolkit's lists, K.scrolls): a list's row (v), a text's (x, y) */
 interface ScrollPos { x?: number; y?: number; v?: number }
 /** a list that scrolls under a finger (LO-RES's, a menu's): y, its speed v, t the last frame, max */
-interface FingerScroll { y: number; v: number; t?: number; max?: number }
+interface FingerScroll { y: number; v: number; t?: number; max?: number; n?: number }
 /** a rectangle dragged out: x0, y0, x1, y1 */
 type DragBox = [number, number, number, number];
 /** the toolkit's open menu, dialog, edited field, drag and hover (ui/os/toolkit/kit.js shapes them) */
@@ -288,6 +288,7 @@ interface UiState {
     g: BandGenre | null; gdirty: number; gq: string; gsel: string };
   /** SPL (53): the script, its last run's output, the line that failed and why, the commands it ran */
   spl: { src: string; out: string[]; err: string; line: number; ran: number };
+  console: { open: number; log: { k: 'in' | 'out' | 'err' | 'say', s: string }[]; hist: string[]; at: { kind: 'section' | 'scene' | 'track' | 'pattern', i: number }[]; more: string[]; draft: string; hi: number; focus: number; scroll: number; n: number };
   ui: UiToolkitState;
   /** notes held: on the screen's keyboard (by key id) and from the computer's keys */
   keys: { held: Record<string, number>; typed: Record<string, number> };
