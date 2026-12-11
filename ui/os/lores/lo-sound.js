@@ -69,7 +69,7 @@ function main(r, p) {
     { row: [B('lo.sheet', { kind: 'soundPresets' }, drum ? 'KITS' : 'PRESETS', 'star'), B('sound.init', {}, 'INIT', 'init'), B('sound.keep', {}, 'SAVE', 'save')] },
     { row: [B('lo.sheet', { kind: 'programs' }, 'TRACK SOUNDS ' + ((tr.programs || []).length + 1), 'pSound')] },
     { head: tr.name + ' · TRACK KIND' },
-    { row: [0, 1, 2, 3].map(v => B('track.mode', { v }, null, null, { col: 'amber', ink: 'ink' })) },
+    { row: [0, 1, 2, 3].map(v => ({ btn: { cmd: 'track.mode', args: { v }, col: 'amber', ink: 'ink' } })) }, // (no label of its own: the command's POLY, MONO, DRUMS, AUDIO)
   ]);
   if (drum) {
     rows.push({ head: 'PADS' });

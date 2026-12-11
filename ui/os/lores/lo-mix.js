@@ -185,7 +185,7 @@ function master(r, p) {
     ...[0, 1, 2].map(k => ({ bar: 'fx.ret', args: { k }, label: 'RETURN ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), col: SEND_COL[k] })),
     { head: 'THE MXA-88' },
     ...['glue', 'tape', 'gain', 'monoHz', 'ceiling', 'bits'].map(k => ({ bar: 'mix.' + k, col: 'g3' })),
-    { row: ['monoBass', 'comp', 'limiter', 'dither'].map(k => B('mix.' + k, {}, null, null, { col: 'select' })) },
+    { row: ['monoBass', 'comp', 'limiter', 'dither'].map(k => ({ btn: { cmd: 'mix.' + k, args: {}, col: 'select' } })) }, // (the command's own short: a null label drew none)
     // the desk (section 35): the master EQ, MONO, A/B, the phase meter
     { head: 'THE MASTER EQ' },
     { row: [B('mix.eqOn', {}, 'EQ', null, { col: 'select' })] },
