@@ -173,7 +173,8 @@
     "shell.js",
     "genres.js",
     "design-genre.js",
-    "spl.js"
+    "spl.js",
+    "console.js"
    ]
   },
   {

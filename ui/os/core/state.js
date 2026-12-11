@@ -26,6 +26,7 @@ const SHAPE = {
   // DESIGN (section 49): the tool on the left, the program (song.micro) being designed, the node selected, a cable being drawn
   design: { tool: 2, prog: 0, sel: '', wire: null, view: 0, g: null, gdirty: 0, gq: '', gsel: '' }, // g: GENRE DESIGN's genre being designed
   spl: { src: '', out: [], err: '', line: 0, ran: 0 }, // SPL (53): the script being written, its last run's output, the line that failed and why, the commands it ran
+  console: { open: 0, log: /** @type {{ k: 'in' | 'out' | 'err' | 'say', s: string }[]} */ ([]), hist: /** @type {string[]} */ ([]), at: /** @type {any[]} */ ([]), more: /** @type {string[]} */ ([]) }, // THE CONSOLE (54): open, what it showed, the lines typed, the part worked in, a block being gathered
   // the toolkit's: the open menu, the dialog, the field being typed in, the drag, what the pointer is over
   ui: { menu: null, dialog: null, edit: null, drag: null, hover: null, tipHide: false },
   keys: { held: {}, typed: {} }, // notes held: on the screen's keyboard (by key id) and from the computer's keys

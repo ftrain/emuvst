@@ -28,7 +28,7 @@ const named = (id, a) => {
 /** @type {Parameters<S88SplApi['run']>[1]} */
 const host = {
   song: () => M.song,
-  has: id => !!C.get(id) && !/^(spl\.|menu\.|help\.)/.test(id), // (not SPL's own, a menu's or the manual's)
+  has: id => !!C.get(id) && !/^(spl\.|menu\.|help\.|console\.)/.test(id), // (not SPL's own, a menu's or the manual's)
   check: (id, args) => C.checkArgs(id, named(id, args)),
   exec: (id, args) => C.exec(id, named(id, args), { confirmed: true }),
   whyNot: (id, args) => C.whyNot(id, args),

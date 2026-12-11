@@ -4,20 +4,32 @@
 //                                                 write the song (the demo songs: ui/spl/songs/NAME.spl -> ui/songs)
 //   node tools/spl.js --keep SCRIPT.spl           run it on the factory's first song instead of an empty one
 //   node tools/spl.js --commands [PART]           every command a script may run, with its arguments (PART: a filter)
+//   node tools/spl.js --commands --json [PART]    the same as data: id, args, label, tip (for a program driving it)
+//   node tools/spl.js --repl [--keep]             THE CONSOLE on stdin: a line in, what it said out (errors after !)
 'use strict';
 const fs = require('fs'), path = require('path');
 const { boot } = require('../tests/ui/harness');
 
 (async () => {
-  const argv = process.argv.slice(2), keep = argv.includes('--keep'), list = argv.includes('--commands');
+  const argv = process.argv.slice(2), keep = argv.includes('--keep'), list = argv.includes('--commands'), repl = argv.includes('--repl'), json = argv.includes('--json');
   const rest = argv.filter(a => !a.startsWith('--'));
-  if (!list && !rest.length) { process.stderr.write('node tools/spl.js SCRIPT.spl [OUT.json] | --commands [PART]\n'); process.exit(2); }
+  if (!list && !repl && !rest.length) { process.stderr.write('node tools/spl.js SCRIPT.spl [OUT.json] | --commands [PART]\n'); process.exit(2); }
   const H = boot(); await H.ready;
   const A = global.window.S88App, C = global.window.S88C;
   if (list) {
     const want = rest[0] || '';
-    for (const c of C.all().filter(c => A.splHost.has(c.id) && c.id.includes(want)).sort((a, b) => a.id < b.id ? -1 : 1))
-      process.stdout.write(c.id + Object.entries(c.args || {}).map(([k, t]) => ' ' + k + '=' + t).join('') + '\n');
+    const cs = C.all().filter(c => A.splHost.has(c.id) && c.id.includes(want)).sort((a, b) => a.id < b.id ? -1 : 1);
+    if (json) process.stdout.write(JSON.stringify(cs.map(c => ({ id: c.id, args: c.args || {}, label: C.labelOf(c.id, {}), tip: C.tipOf(c.id, {}) })), null, 1) + '\n');
+    else for (const c of cs) process.stdout.write(c.id + Object.entries(c.args || {}).map(([k, t]) => ' ' + k + '=' + t).join('') + '\n');
+    process.exit(0);
+  }
+  if (repl) {
+    if (!keep) { await C.exec('song.init', {}, { confirmed: true }); H.frames(1); }
+    const U = global.window.S88State.U, rl = require('readline').createInterface({ input: process.stdin, terminal: false });
+    const show = () => { const l = U.console.log; for (const e of l.filter(e => e.k !== 'in')) process.stdout.write((e.k === 'err' ? '! ' : '') + e.s + '\n'); l.length = 0; };
+    const ask = () => { if (process.stdin.isTTY) process.stdout.write(A.consolePrompt() + ' '); };
+    ask();
+    for await (const line of rl) { await A.consoleLine(line); H.frames(1); show(); ask(); }
     process.exit(0);
   }
   const src = fs.readFileSync(rest[0], 'utf8');

@@ -361,6 +361,11 @@ interface S88AppApi {
   /** (SPL, 53) the script run: one undo step, its output and its failing line kept in U.spl */
   splRun(src: string): Promise<SplResult>;
   splHost: SplHost;
+  consoleLine(text: string): Promise<{ ok: boolean, error?: string }>;
+  consoleNames(): { words: string[], aliases: Record<string, string>, commands: string[], names: string[], funcs: string[] };
+  consolePrompt(): string;
+  consoleSig(id: string): string;
+  consoleReset(): void;
   /** the node kinds and listing of the tool open (S88Micro for MUSIC EFFECT, S88Pix for VIDEO EFFECT and WIPE) */
   designKit(): { NODES: Record<string, MicroNodeType>; listing(p: Partial<MicroProg>): string[] };
   /** what the tool open makes: MUSIC EFFECT, VIDEO EFFECT or WIPE */
