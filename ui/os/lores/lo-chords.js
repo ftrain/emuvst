@@ -5,15 +5,17 @@
 (function () {
 'use strict';
 const Host = window.S88Host;
-const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, E = window.S88Edits, H = window.S88Chords, LO = V.lo;
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, E = window.S88Edits, H = window.S88Chords, LO = /** @type {S88LoRes} */ (V.lo);
 const clamp = Host.clamp;
+/** @type {LoBtnCell} */
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
-const fill = (row, n) => row.concat(Array(Math.max(0, n - row.length)).fill(null).map(() => ({ draw() {} })));
-LO.opts['chords.pick'] = () => M.song.progs.map(p => p.name);
+const fill = (/** @type {LoCell[]} */ row, /** @type {number} */ n) => row.concat(Array(Math.max(0, n - row.length)).fill(null).map(() => ({ draw() {} })));
+LO.opts['chords.pick'] = () => /** @type {Prog[]} */ (M.song.progs).map(p => p.name || '');
 
+/** @param {Rect} r @param {LoPage} p */
 function sequence(r, p) {
-  const b = LO.header(r, p), s = M.song; U.chords.p = clamp(U.chords.p | 0, 0, Math.max(0, s.progs.length - 1));
-  const pi = U.chords.p, pr = s.progs[pi], rows = [];
+  const b = LO.header(r, p), s = M.song; U.chords.p = clamp(U.chords.p | 0, 0, Math.max(0, /** @type {Prog[]} */ (s.progs).length - 1));
+  const pi = U.chords.p, pr = /** @type {Prog[]} */ (s.progs)[pi], rows = /** @type {LoRow[]} */ ([]);
   rows.push({ row: [{ pick: 'chords.pick', label: 'SEQUENCE', w: '3fr' }, B('prog.rename', { p: pi }, '', 'rename', { w: 30 })] });
   if (pr) {
     const tiles = pr.chords.map((ch, i) => B('chord.select', { p: pi, i }, H.name(ch, s) + ' · ' + ch.beats, null, { on: U.chords.sel === i, col: 'amber', ink: 'ink', tip: H.name(ch, s) + ', ' + ch.beats + ' beats: tap to open it', click: () => { C.exec('chord.select', { p: pi, i }); C.exec('lo.view', { page: 'chords', v: 'chord' }); } }));
@@ -28,26 +30,27 @@ function sequence(r, p) {
   LO.form('lo.ch.s', b, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
 }
 // (the library as HI-RES's: the song's genres first, a caption each, then the general one)
-LO.SHEETS.progLibrary = () => ({ title: 'A NEW SEQUENCE FROM', items: V.chordLib(M.song).map((l, lib) => l.head ? { head: l.head } : { label: l.name, hint: l.text, icon: 'star', cmd: 'prog.library', args: { lib } }) });
+LO.SHEETS.progLibrary = () => ({ title: 'A NEW SEQUENCE FROM', items: V.chordLib(M.song).map((l, lib) => 'head' in l ? { head: l.head } : { label: l.name, hint: l.text, icon: 'star', cmd: 'prog.library', args: { lib } }) });
 LO.FEATURES.chords = Object.assign(LO.FEATURES.chords || {}, { "the library, the song's genres first": 'chords' }); // (LIBRARY's sheet: V.chordLib, as HI-RES's)
-LO.SHEETS.progScenes = sh => { const s = M.song, pr = s.progs[sh.p]; return { title: 'SCENES THAT PLAY ' + ((pr || {}).name || ''), items: s.scenes.map((sc, k) => ({ label: sc.name, hint: (V.progOfScene(s, sc) || {}).name || '', on: V.progOfScene(s, sc) === pr, cmd: 'scene.prog', args: { k, p: sh.p } })) }; };
+LO.SHEETS.progScenes = sh => { const s = M.song, pr = /** @type {Prog[]} */ (s.progs)[sh.p]; return { title: 'SCENES THAT PLAY ' + ((pr || {}).name || ''), items: s.scenes.map((sc, k) => ({ label: sc.name, hint: (V.progOfScene(s, sc) || {}).name || '', on: V.progOfScene(s, sc) === pr, cmd: 'scene.prog', args: { k, p: sh.p } })) }; };
 
 // the picks of the chord opened: each command takes {p, i, value}
-const cur = () => { const s = M.song, pr = s.progs[U.chords.p]; return pr && pr.chords[U.chords.sel]; };
+const cur = () => { const s = M.song, pr = /** @type {Prog[]} */ (s.progs)[U.chords.p]; return pr && pr.chords[U.chords.sel]; };
 LO.opts['chord.inv'] = () => ['ROOT POSITION', 'FIRST', 'SECOND', 'THIRD'];
-LO.gets['chord.inv'] = () => { const ch = cur(); return ch ? ch.inv | 0 : 0; };
+LO.gets['chord.inv'] = () => { const ch = cur(); return ch ? /** @type {number} */ (ch.inv) | 0 : 0; };
 LO.opts['chord.bass'] = () => H.ROOTS.slice();
 LO.gets['chord.bass'] = () => { const ch = cur(); return ch && ch.bass ? H.ROOTS.indexOf(String(ch.bass).toUpperCase()) : -1; };
 
+/** @param {Rect} r @param {LoPage} p */
 function chord(r, p) {
-  const b = LO.header(r, p), s = M.song, pi = U.chords.p, pr = s.progs[pi], i = U.chords.sel, ch = pr && pr.chords[i];
+  const b = LO.header(r, p), s = M.song, pi = U.chords.p, pr = /** @type {Prog[]} */ (s.progs)[pi], i = U.chords.sel, ch = pr && pr.chords[i];
   if (!ch) {
-    const tiles = pr ? pr.chords.map((c2, k) => B('chord.select', { p: pi, i: k }, H.name(c2, s), null, { col: 'amber', ink: 'ink' })) : [], rows = [{ text: 'TAP A CHORD TO OPEN IT', col: 'g5' }];
+    const tiles = pr ? pr.chords.map((c2, k) => B('chord.select', { p: pi, i: k }, H.name(c2, s), null, { col: 'amber', ink: 'ink' })) : [], rows = /** @type {LoRow[]} */ ([{ text: 'TAP A CHORD TO OPEN IT', col: 'g5' }]);
     for (let k = 0; k < tiles.length; k += 4) rows.push({ row: fill(tiles.slice(k, k + 4), 4) });
     LO.form('lo.ch.c', b, rows); return;
   }
   const A = { p: pi, i }, n = pr.chords.length;
-  const rows = [
+  const rows = /** @type {LoRow[]} */ ([
     { row: [B('chord.select', { p: pi, i: i - 1 }, '', 'left', { w: 30 }), { draw: (x, y, w, h) => { G.fill(x, y, w, h, 'amber'); G.frame(x, y, w, h, 'black'); K.elide('lo.ch.nm', x + 6, y + h / 2, w - 12, (i + 1) + '/' + n + ' ' + H.name(ch, s), 'ink', 'small'); } },
       B('chord.select', { p: pi, i: i + 1 }, '', 'right', { w: 30 }), B('chord.close', {}, '', 'del', { w: 30 })] },
     { row: [{ pick: 'chord.deg', args: A, label: 'DEGREE' }, { pick: 'chord.root', args: A, label: 'ROOT' }] },
@@ -58,7 +61,7 @@ function chord(r, p) {
     { row: [B('chord.add', A, 'ADD AFTER', 'plus'), B('chord.dup', A, 'DUPLICATE', 'dup'), B('chord.remove', A, 'DELETE', 'trash')] },
     { head: 'WHAT OFTEN COMES NEXT' },
     { row: fill(H.suggest(ch, s).slice(0, 4).map(sg => B('chord.suggest', Object.assign({ chord: sg }, A), H.name(sg, s), null, { tip: 'Add ' + H.name(sg, s) + ' after this one' })), 4) },
-  ];
+  ]);
   LO.form('lo.ch.c', b, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
 }
 
