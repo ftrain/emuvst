@@ -144,6 +144,38 @@ const made = (kind, a) => {
   if (a.x != null) k.x = clamp(a.x | 0, -999, 999); if (a.y != null) k.y = clamp(a.y | 0, -999, 999);
   return sh;
 };
+// ======================================================================= the camera keyed (43.34)
+// a camera key's numbers and their ranges: the camera (CAM), the room, the two lights (LIGHT)
+/** @returns {Record<string, number[]>} */
+const camRange = () => ({ yaw: [CAM.yaw[2], CAM.yaw[3]], pitch: [CAM.pitch[2], CAM.pitch[3]], eye: [CAM.eye[2], CAM.eye[3]], amb: [0, 100],
+  az0: [LIGHT.az[2], LIGHT.az[3]], el0: [LIGHT.el[2], LIGHT.el[3]], level0: [0, 100], az1: [LIGHT.az[2], LIGHT.az[3]], el1: [LIGHT.el[2], LIGHT.el[3]], level1: [0, 100] });
+// the camera, the room and the lights at t (the cursor's, if none given): whole numbers, as the chip has them there
+MA.camAt = (s, t) => {
+  const sc = MA.scene(s); if (!sc) return null;
+  const ks = MO.camKeys(sc).map(k => ({ t: Math.round(k.t), ease: Math.max(0, MO.EASES.indexOf(k.ease)), wait: 0, v: MO.CAM_NUMS.map((/** @type {string} */ q) => Math.round(k[q] || 0) * 256) }));
+  const v = MO.keyedQ(ks, [], Math.floor((t == null ? MA.at(s) : t) * 256), 0, 0), out = /** @type {Record<string, number>} */ ({});
+  MO.CAM_NUMS.forEach((/** @type {string} */ q, /** @type {number} */ i) => { out[q] = Math.round(v[i] / 256); });
+  return out;
+};
+MA.camKeyed = s => { const sc = MA.scene(s); return !!sc && !!sc.camKeys && sc.camKeys.length > 0; };
+// the camera key at the cursor (-1: none), the one at or before it
+MA.camKeyAt = s => { const sc = MA.scene(s), t = MA.at(s); return sc && sc.camKeys ? sc.camKeys.findIndex(k => k.t === t) : -1; };
+MA.camKeyBefore = s => { const sc = MA.scene(s), t = MA.at(s); let at = 0; if (sc && sc.camKeys) sc.camKeys.forEach((k, i) => { if (k.t <= t) at = i; }); return at; };
+// the scene with a camera key at t holding these numbers over the camera there (keyed first, from the scene's own, if
+// it was not); false: no room
+/** @param {Song} s @param {MotionScene} sc @param {number} t @param {Record<string, number>} vals */
+const putCam = (s, sc, t, vals) => {
+  const now = /** @type {Record<string, number>} */ (MA.camAt(s, t)), rg = camRange();
+  if (!sc.camKeys || !sc.camKeys.length) sc.camKeys = [MO.camKey(sc, 0)];
+  let k = sc.camKeys.find(q => q.t === t);
+  if (!k) { if (sc.camKeys.length >= MO.MAX_KEYS) return false; const before = sc.camKeys.filter(q => q.t <= t).pop(); k = Object.assign(MO.camKey(sc, t), now, { t, ease: before ? before.ease : 'LINEAR' }); sc.camKeys.push(k); sc.camKeys.sort((a, b) => a.t - b.t); }
+  const key = /** @type {MotionCamKey} */ (k);
+  for (const q of MO.CAM_NUMS) if (vals[q] != null) key[q] = clamp(Math.round(+vals[q] || 0), rg[q][0], rg[q][1]);
+  return true;
+};
+// the scene's own camera, room and lights from numbers (the camera keys taken away: what was at the cursor stays)
+/** @param {MotionScene} sc @param {Record<string, number>} v */
+const camOwn = (sc, v) => { sc.cam = { yaw: v.yaw, pitch: v.pitch, eye: v.eye }; sc.amb = v.amb; sc.lights = [{ az: v.az0, el: v.el0, level: v.level0 }, { az: v.az1, el: v.el1, level: v.level1 }]; };
 // ======================================================================= the commands
 const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
 const has = (/** @type {CommandCtx} */ c) => !!MA.scene(c.s), picked = (/** @type {CommandCtx} */ c) => !!MA.shape(c.s);
@@ -246,15 +278,29 @@ C.defs('vid', [
     on: (c, a) => (MA.ui().tab === 'SHAPE' && picked(c || C.ctx()) ? 'SHAPE' : 'SCENE') === a.key, when: (c, a) => a.key === 'SCENE' || (a.key === 'SHAPE' && picked(c)), whyNot: NO_SHAPE, gen: (c, r) => ({ key: picked(c) && r() < 0.5 ? 'SHAPE' : 'SCENE' }),
     run: (c, a) => { MA.ui().tab = a.key === 'SHAPE' ? 'SHAPE' : 'SCENE'; } },
   // ---- SOLID's own: the camera, the lights, a spin
-  { id: 'solid.cam', needs: needScene, args: { key: 'str', value: 'int' }, label: (c, a) => (CAM[String(a.key)] || ['CAMERA'])[0], noIcon: 'a number', tip: (c, a) => (CAM[String(a.key)] || [0, 'The camera that sees the solids'])[1], when: (c, a) => has(c) && !!CAM[String(a.key)], whyNot: NO_SCENE,
-    get: (c, a) => { const sc = MA.scene(c.s); return sc && sc.cam ? /** @type {any} */ (sc.cam)[String(a.key)] | 0 : 0; },
+  { id: 'solid.cam', needs: needScene, args: { key: 'str', value: 'int' }, label: (c, a) => (CAM[String(a.key)] || ['CAMERA'])[0], noIcon: 'a number', tip: (c, a) => (CAM[String(a.key)] || [0, 'The camera that sees the solids'])[1] + (MA.camKeyed((c || C.ctx()).s) ? ': a camera key at the cursor' : ''), when: (c, a) => has(c) && !!CAM[String(a.key)], whyNot: NO_SCENE,
+    get: (c, a) => { const sc = MA.scene(c.s); if (MA.camKeyed(c.s)) return /** @type {Record<string, number>} */ (MA.camAt(c.s))[String(a.key)] | 0; return sc && sc.cam ? /** @type {any} */ (sc.cam)[String(a.key)] | 0 : 0; },
     gen: (c, r) => { if (!has(c)) return null; const k = Object.keys(CAM)[rnd(r, 3)], q = CAM[k]; return { key: k, value: q[2] + rnd(r, q[3] - q[2] + 1) }; },
-    run: (c, a) => { const q = CAM[String(a.key)]; return q ? edit(c.s, sc => { sc.cam = Object.assign({ yaw: 0, pitch: 0, eye: 400 }, sc.cam, { [String(a.key)]: clamp(a.value | 0, q[2], q[3]) }); }) : []; } },
+    run: (c, a) => { const q = CAM[String(a.key)]; return q ? edit(c.s, sc => { if (sc.camKeys && sc.camKeys.length) return putCam(c.s, sc, MA.at(c.s), { [String(a.key)]: a.value | 0 }); sc.cam = Object.assign({ yaw: 0, pitch: 0, eye: 400 }, sc.cam, { [String(a.key)]: clamp(a.value | 0, q[2], q[3]) }); }) : []; } },
   { id: 'solid.light', needs: needScene, args: { n: 'int', key: 'str', value: 'int' }, label: (c, a) => (LIGHT[String(a.key)] || ['LIGHT'])[0], noIcon: 'a number', tip: (c, a) => (LIGHT[String(a.key)] || [0, 'A light on the solids'])[1] + ' (light ' + ((a.n | 0) + 1) + ')',
-    when: (c, a) => has(c) && !!LIGHT[String(a.key)] && (a.n | 0) >= 0 && (a.n | 0) < 2, whyNot: NO_SCENE, get: (c, a) => { const sc = MA.scene(c.s), l = sc && sc.lights && sc.lights[a.n | 0]; return l ? /** @type {any} */ (l)[String(a.key)] | 0 : 0; },
+    when: (c, a) => has(c) && !!LIGHT[String(a.key)] && (a.n | 0) >= 0 && (a.n | 0) < 2, whyNot: NO_SCENE,
+    get: (c, a) => { const sc = MA.scene(c.s), l = sc && sc.lights && sc.lights[a.n | 0]; if (MA.camKeyed(c.s)) return /** @type {Record<string, number>} */ (MA.camAt(c.s))[String(a.key) + (a.n | 0)] | 0; return l ? /** @type {any} */ (l)[String(a.key)] | 0 : 0; },
     gen: (c, r) => { if (!has(c)) return null; const k = Object.keys(LIGHT)[rnd(r, 3)], q = LIGHT[k]; return { n: rnd(r, 2), key: k, value: q[2] + rnd(r, q[3] - q[2] + 1) }; },
-    run: (c, a) => { const q = LIGHT[String(a.key)]; return q ? edit(c.s, sc => { const d = MO.defScene().lights; sc.lights = [0, 1].map(i => Object.assign({}, d[i], (sc.lights || [])[i])); /** @type {any} */ (sc.lights[a.n | 0])[String(a.key)] = clamp(a.value | 0, q[2], q[3]); }) : []; } },
-  sceneNum('solid.amb', 'amb', 'ROOM LIGHT', 0, 100, 'The light that reaches every face, whichever way it looks'),
+    run: (c, a) => { const q = LIGHT[String(a.key)]; return q ? edit(c.s, sc => { if (sc.camKeys && sc.camKeys.length) return putCam(c.s, sc, MA.at(c.s), { [String(a.key) + (a.n | 0)]: a.value | 0 }); const d = MO.defScene().lights; sc.lights = [0, 1].map(i => Object.assign({}, d[i], (sc.lights || [])[i])); /** @type {any} */ (sc.lights[a.n | 0])[String(a.key)] = clamp(a.value | 0, q[2], q[3]); }) : []; } },
+  { id: 'solid.amb', needs: needScene, args: { value: 'int' }, label: 'ROOM LIGHT', noIcon: 'a number', tip: 'The light that reaches every face, whichever way it looks', when: has, whyNot: NO_SCENE, range: { min: 0, max: 100 },
+    get: c => { const sc = MA.scene(c.s); if (MA.camKeyed(c.s)) return /** @type {Record<string, number>} */ (MA.camAt(c.s)).amb | 0; return sc ? (sc.amb == null ? 20 : sc.amb | 0) : 0; },
+    gen: (c, r) => has(c) ? { value: rnd(r, 101) } : null, run: (c, a) => edit(c.s, sc => { if (sc.camKeys && sc.camKeys.length) return putCam(c.s, sc, MA.at(c.s), { amb: a.value | 0 }); sc.amb = clamp(a.value | 0, 0, 100); }) },
+  // the camera keyed (43.34): the camera, the room and the lights move between keys on the timeline as a shape does
+  { id: 'solid.camKey', needs: needScene, args: {}, label: 'CAMERA KEY', short: '+ CAM', icon: 'plus', tip: 'A key at the cursor for the camera, the lights and the room: they move from key to key as a shape does',
+    when: c => has(c) && MA.camKeyAt(c.s) < 0 && (/** @type {MotionScene} */ (MA.scene(c.s)).camKeys || []).length < MO.MAX_KEYS, whyNot: c => !has(c) ? NO_SCENE : MA.camKeyAt(c.s) >= 0 ? 'There is a camera key at the cursor' : 'The camera holds ' + MO.MAX_KEYS + ' keys at most',
+    gen: c => has(c) && MA.camKeyAt(c.s) < 0 ? {} : null, run: c => edit(c.s, sc => putCam(c.s, sc, MA.at(c.s), {})) },
+  { id: 'solid.camKeyDel', needs: needScene, args: {}, label: 'REMOVE THE CAMERA KEY', short: '- CAM', icon: 'del', tip: 'Take away the camera key at the cursor. The last one taken away, the camera stays as it is there',
+    when: c => MA.camKeyAt(c.s) >= 0, whyNot: c => !has(c) ? NO_SCENE : 'No camera key at the cursor', gen: c => MA.camKeyAt(c.s) >= 0 ? {} : null,
+    run: c => { const k = MA.camKeyAt(c.s), now = /** @type {Record<string, number>} */ (MA.camAt(c.s)); return edit(c.s, sc => { const l = sc.camKeys || []; l.splice(k, 1); if (!l.length) { delete sc.camKeys; camOwn(sc, now); } }); } },
+  { id: 'solid.camEase', needs: needScene, args: { value: 'int' }, label: 'CAMERA TWEEN', noIcon: 'a choice', tip: 'How the camera goes from its key at or before the cursor to the next', when: c => MA.camKeyed(c.s), whyNot: c => !has(c) ? NO_SCENE : 'No camera keys yet. CAMERA KEY makes one',
+    get: c => { const sc = MA.scene(c.s); return sc && sc.camKeys && sc.camKeys.length ? Math.max(0, MO.EASES.indexOf(sc.camKeys[MA.camKeyBefore(c.s)].ease || 'LINEAR')) : 0; }, opts: () => MO.EASES.slice(),
+    gen: (c, r) => MA.camKeyed(c.s) ? { value: rnd(r, MO.EASES.length) } : null,
+    run: (c, a) => { const k = MA.camKeyBefore(c.s); return edit(c.s, sc => { if (!sc.camKeys || !sc.camKeys[k]) return false; sc.camKeys[k].ease = MO.EASES[clamp(a.value | 0, 0, MO.EASES.length - 1)]; }); } },
   { id: 'solid.spin', needs: needSolid, args: { turns: 'int?', tip: 'int?' }, label: 'SPIN', icon: 'loop', tip: 'The solid spun about its upright over the whole timeline: two keys', when: c => { const sh = MA.shape(c.s); return !!sh && MO.isSolid(sh.kind); }, whyNot: 'Pick a solid first',
     gen: (c, r) => { const sh = MA.shape(c.s); return sh && MO.isSolid(sh.kind) ? { turns: 1 + rnd(r, 2) } : null; },
     run: (c, a) => editShape(c.s, (sh, sc) => { const k0 = sh.keys[0], tip = a.tip == null ? (k0.rx || 20) : clamp(a.tip | 0, -360, 360), n = clamp(a.turns == null ? 1 : a.turns | 0, -4, 4) || 1;

@@ -123,4 +123,11 @@ T('the depth buffer: the nearer solid covers the farther whatever the order; far
   const pot = solid('TEAPOT', { n: 12 }, { ry: 0 }), a = hash(MO.render(pot, 0).px); pot.shapes[0].keys.push(key(16, { ry: 360 })); pot.bars = 1;
   assert.notStrictEqual(hash(MO.render(pot, 4).px), a, 'a spin is other pixels'); assert.strictEqual(hash(MO.render(pot, 0).px), a);
 });
+T('the camera keyed: the camera goes round between its keys, the lights move; a scene without keys has its own camera throughout', () => {
+  const sc = solid('CUBE', { dither: 0 }, {}); sc.bars = 1;
+  const a = MO.render(sc, 8); sc.camKeys = [MO.camKey(sc, 0), Object.assign(MO.camKey(sc, 16), { yaw: 90, level0: 0 })];
+  assert.strictEqual(hash(MO.render(sc, 0).px), hash(a.px), 'its first key is the scene\'s own camera');
+  assert.strictEqual(MO.render(sc, 8).tris, 4, 'half way round: two faces, from a corner'); assert.notStrictEqual(hash(MO.render(sc, 8).px), hash(a.px));
+  assert.strictEqual(MO.decode(MO.encode(sc)).cams.length, 2);
+});
 console.log('\n' + n + ' passed');

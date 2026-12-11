@@ -41,7 +41,7 @@ function rows(/** @type {boolean} */ solid, /** @type {number} */ w) {
   out.push({ head: 'THE SCENE' }, bar('motion.bars', {}, 'BARS', 1, MO.MAX_BARS), btn('motion.loop', {}, 'LOOP'), pick('motion.slot', {}, 'PLAYS INTO'),
     { text: 'ON CHANNEL', col: 'g5' }, ...rowsOf([0, 1, 2, 3].map(ch => btn('motion.air', { ch }, String(ch + 1))), w < 150 ? 2 : 4), pick('motion.track', {}, 'NOTES FROM'), bar('motion.bg', {}, 'BACKGROUND', 0, 255));
   if (solid) {
-    out.push({ head: 'CAMERA AND LIGHTS' }, ...Object.keys(MA.CAM).map(key => bar('solid.cam', { key }, MA.CAM[key][0], MA.CAM[key][2], MA.CAM[key][3])), bar('solid.amb', {}, 'ROOM LIGHT', 0, 100));
+    out.push({ head: 'CAMERA AND LIGHTS' + (MA.camKeyed(s) ? ', KEYED' : '') }, { row: [btn('solid.camKey', {}, '+ CAM KEY'), btn('solid.camKeyDel', {}, '- CAM KEY')] }, pick('solid.camEase', {}, 'CAMERA TWEEN'), ...Object.keys(MA.CAM).map(key => bar('solid.cam', { key }, MA.CAM[key][0], MA.CAM[key][2], MA.CAM[key][3])), bar('solid.amb', {}, 'ROOM LIGHT', 0, 100));
     for (let n = 0; n < 2; ++n) for (const key of Object.keys(MA.LIGHT)) out.push(bar('solid.light', { n, key }, 'LIGHT ' + (n + 1) + ' ' + MA.LIGHT[key][0], MA.LIGHT[key][2], MA.LIGHT[key][3]));
   }
   const cost = MA.cost(s);
@@ -70,4 +70,6 @@ LO.PATHS['motion.path'] = SHAPED.concat([['motion.tool', { key: 'PATH' }]]);
 LO.PATHS['motion.points'] = SCENE.concat([['motion.add', { kind: 'POLY' }], ['motion.tool', { key: 'DRAW' }]]);
 LO.PATHS['motion.text'] = SCENE.concat([['motion.add', { kind: 'TEXT' }]]);
 LO.PATHS['solid.spin'] = SOLID;
+LO.PATHS['solid.camKey'] = SCENE;
+LO.PATHS['solid.camKeyDel'] = LO.PATHS['solid.camEase'] = SCENE.concat([['solid.camKey', {}]]);
 })();

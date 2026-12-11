@@ -112,13 +112,15 @@ function panel(solid, x, y, w, h) {
     K.button('motion.keyDel', cs[4][0], yy, cs[4][1], 20, { cmd: 'motion.keyDel', label: '- KEY', icon: undefined, font: 'small' }); }
   yy += 24;
   { // a row a shape: its keys; the bars and beats ruled; the cursor. A press or a drag moves the cursor
-    const n = MO.len(sc), rows = Math.max(4, sc.shapes.length), rh = rows > 12 ? 4 : rows > 8 ? 6 : 7, tx = x + 6, tw = w - 12, th = rows * rh + 4, px = (/** @type {number} */ t) => tx + 1 + Math.round((tw - 3) * t / n);
+    // (the camera's keys, 43.34, on a row of their own at the top: SOLID's, or a scene whose camera is keyed)
+    const cam = solid || MA.camKeyed(s) ? 1 : 0, n = MO.len(sc), rows = Math.max(4, sc.shapes.length + cam), rh = rows > 12 ? 4 : rows > 8 ? 6 : 7, tx = x + 6, tw = w - 12, th = rows * rh + 4, px = (/** @type {number} */ t) => tx + 1 + Math.round((tw - 3) * t / n);
     G.fill(tx, yy, tw, th, 'well'); G.frame(tx, yy, tw, th, 'wellLine2');
     for (let t = 4; t < n; t += 4) G.fill(px(t), yy + 1, 1, th - 2, t % 16 ? 'g3' : 'g6');
-    sc.shapes.forEach((q, i) => { if (MA.sel(s) === i) G.fill(tx + 1, yy + 2 + i * rh, tw - 2, rh, 'g4'); for (const key of q.keys) G.fill(px(Math.min(n, key.t)) - 1, yy + 3 + i * rh, 3, rh - 2, key.wait ? 'rec' : MA.sel(s) === i ? 'amber' : 'g9'); });
+    if (cam) { G.fill(tx + 1, yy + 2, tw - 2, rh, 'g2'); for (const key of sc.camKeys || []) G.fill(px(Math.min(n, key.t)) - 1, yy + 3, 3, rh - 2, 'play'); }
+    sc.shapes.forEach((q, j) => { const i = j + cam; if (MA.sel(s) === j) G.fill(tx + 1, yy + 2 + i * rh, tw - 2, rh, 'g4'); for (const key of q.keys) G.fill(px(Math.min(n, key.t)) - 1, yy + 3 + i * rh, 3, rh - 2, key.wait ? 'rec' : MA.sel(s) === j ? 'amber' : 'g9'); });
     const cur = vid.playing() ? MO.timeIn(sc, MA.songTime(s)) : MA.at(s); G.fill(px(cur), yy + 1, 1, th - 2, vid.playing() ? K.PLAYHEAD : 'white');
     const go = (/** @type {number} */ mx) => C.exec('motion.at', { value: K.clamp(Math.round((mx - tx - 1) * n / (tw - 3)), 0, n) });
-    K.region(tx, yy, tw, th, { id: 'motion.timeline', cursor: 'finger', cmd: 'motion.at', tip: 'The timeline: a row a shape, its keys. A press moves the cursor', down: go, move: go });
+    K.region(tx, yy, tw, th, { id: 'motion.timeline', cursor: 'finger', cmd: 'motion.at', tip: solid || MA.camKeyed(s) ? 'The timeline: the camera\'s keys on the top row, then a row a shape. A press moves the cursor' : 'The timeline: a row a shape, its keys. A press moves the cursor', down: go, move: go });
     yy += th + 4; }
   // SCENE or SHAPE
   const tab = u.tab === 'SHAPE' && sh ? 'SHAPE' : 'SCENE', hw = Math.floor((w - 12) / 2);
@@ -158,6 +160,13 @@ function panel(solid, x, y, w, h) {
   yy += 22;
   bar('motion.bg', c2[0], 'motion.bg', {}, 'BACKGROUND', 0, 255); bar('motion.amb', c2[1], 'solid.amb', {}, 'ROOM LIGHT', 0, 100);
   yy += 22;
+  if (solid || MA.camKeyed(s)) { // the camera keyed (43.34): a key at the cursor, taken away, its tween
+    const cs = K.cols(x + 6, w - 12, [64, 64, '1fr'], 4);
+    K.button('motion.camKey', cs[0][0], yy - 1, cs[0][1], 20, { cmd: 'solid.camKey', label: '+ CAM', icon: undefined, font: 'small' });
+    K.button('motion.camKeyDel', cs[1][0], yy - 1, cs[1][1], 20, { cmd: 'solid.camKeyDel', label: '- CAM', icon: undefined, font: 'small' });
+    K.pick('motion.camEase', cs[2][0], yy, cs[2][1], 18, Object.assign(C.bind('solid.camEase', {}), { label: 'CAM TWEEN', lw: 70, opts: MO.EASES }));
+    yy += 22;
+  }
   Object.keys(MA.CAM).forEach((key, i) => bar('motion.cam.' + key, c3[i], 'solid.cam', { key }, MA.CAM[key][0].replace('CAMERA ', 'CAM '), MA.CAM[key][2], MA.CAM[key][3]));
   yy += 22;
   for (let n = 0; n < 2; ++n) { Object.keys(MA.LIGHT).forEach((key, i) => bar('motion.light.' + n + key, c3[i], 'solid.light', { n, key }, 'L' + (n + 1) + ' ' + MA.LIGHT[key][0], MA.LIGHT[key][2], MA.LIGHT[key][3])); yy += 22; }
