@@ -72,6 +72,21 @@ and the walks have not been run over the new commands.
 - **Tests**: several UI tests lean on what a test before left (a SOLO, a running transport, a 12-step pattern, a full
   history). Each found was fixed in the test; a reset between tests in the harness would end the class.
 
+Then, the same day, a second round, merged:
+- **1.6 THE RACKS** finished (spec 49.1): the modules made of the rack blocks; GATE and VELOCITY in a LIVE voice, so a
+  rack releases on key-up; the blocks as FORMULA functions; microcode version 2. Left: a knob that drives two settings.
+- **1c item 11** (spec 57.1 to 57.5): CHORUS as a frequency ratio; RELEASE VEL and PRESSURE as mod sources; FRAMES is
+  MORPH ENV plus RESAMPLE TO CUBE; unison for SHAPER, LA, FOF, VOSIM and two VECTOR models; the kinds' own icons; JET in
+  tune from C2. Left: a note editor for release velocity, keeping it in MIDI recording, slot prices measured.
+- **2.2 / 2.3** (spec 43.33, 43.34): MOTION and SOLID drawn by the VSE-88 in fixed point, the JS a bit-exact reference,
+  the cost in CHIP LOAD; camera, ambient and lights keyed. Left: GOURAUD's value renamed in the fiction, with a migration.
+- **The songs' engine bugs**: a MONO slide onto a released note no longer hangs; a drum track follows nothing;
+  `note.add words=`; `track.wordsFrom` counts from 1; SPL names its reserved words; tools/doomed_songs.js gone.
+- **1.5 gaps**: `open` and OPEN for the shipped scripts, Tab completion, THE STUDIOS on LO-RES, FACES DISK 1 in BLOCKS
+  and TEXT, a four-voice fugue example.
+- **7** done: every LO-RES file strict, the loose baseline empty, a Song as it comes in (SongData) and loaded (Song).
+- **Tests**: the harness resets every UI test to one known state (tests/ui/harness.js `H.reset`); `MODS=`, `ORDER=`.
+
 ## Next, in order
 
 ### 0. COURSES: learning by phases [Paul, 2026-12-11: "How could we teach people? Start simple: Counterpoint. Modals pop
