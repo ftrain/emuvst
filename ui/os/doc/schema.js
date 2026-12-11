@@ -172,7 +172,9 @@ function build(M) {
     // (43.8) WORDS: what it says (two lines at a '/'), its font and look (43.10); CLIP: the slot, its loop, back and forth; the followers: what starts the envelope
     // (the track's notes, or also each syllable it sings), and the track's level on the opacity
     text: str(49, ''), font: oneOf(['SANS', 'WIDE', 'SERIF', 'PIXEL', 'NEWS', 'ROUND', 'SCRIPT', 'TECHNO', 'SLAB', 'TERMINAL', 'SPORT', 'STENCIL'], 'SANS'), look: oneOf(['CHROME', 'AIRBRUSH', 'NEON', 'SOLID'], 'CHROME'), clip: int(0, 7, 0), loopA: int(0, 63, 0), loopB: int(0, 64, 0), ping: bit(0), trig: oneOf(['NOTES', 'SYLLABLES'], 'NOTES'), level: bit(0),
-    k: arr(int(0, 255, 0), 0, 8) }); // (43.15) its source page's settings, 0 each the generator's own
+    k: arr(int(0, 255, 0), 0, 8), // (43.15) its source page's settings, 0 each the generator's own
+    // (43.19) the DVE: the channel turned about X, Y and Z, in degrees (all 0: flat), seen from EYE pixels in front
+    rotX: int(-360, 360, 0), rotY: int(-360, 360, 0), rotZ: int(-360, 360, 0), eye: int(64, 1024, 256) });
   // the master's effects (43.8, 43.15): TRAILS (SMEAR), FRAME ECHO (STUTTER: every n frames, mixed back), PULSE (a soft swell on the
   // beat: 0 off, then 1 BAR, 2 BEATS, 1 BEAT; DEPTH at most a quarter to white), SCANLINES, the SCREEN's look. STROBE: an old song's, read as PULSE
   S.vidMaster = obj({ trails: int(0, 255, 0), echo: int(0, 60, 0), echoMix: int(0, 255, 128), strobe: int(0, 4, 0), pulse: int(0, 3, 0), depth: int(0, 64, 32), scan: int(0, 255, 0),

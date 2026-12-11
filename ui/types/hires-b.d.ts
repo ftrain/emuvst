@@ -62,8 +62,10 @@ interface VseChip {
   title(l1: string, l2: string, sung: number, frac: number, dots: number): void;
   crawl(s: string | null, speed: number, bg: number, fg: number): void;
   cart(on: number | boolean): void;
-  /** a clip memory slot ({pal: 256 12-bit colours, frames}, or null to empty it): the frames that fitted */
-  clip(slot: number, c: { pal: ArrayLike<number>; frames: ArrayLike<number>[] } | null): number;
+  /** a clip memory slot ({pal: 256 12-bit colours, frames, its colour cycling}, or null to empty it): the frames that fitted */
+  clip(slot: number, c: { pal: ArrayLike<number>; frames: ArrayLike<number>[]; cycle?: VidCycle[] } | null): number;
+  /** a slot's colour cycling alone (43.18): its ranges, in order (a backend without it: the whole clip again) */
+  cycle?(slot: number, ranges: VidCycle[] | undefined): void;
   pitch(bars: { start: number; len: number; note: number }[]): void;
   noteOn(ch: number, n: number, v: number): void;
   noteOff(ch: number, n: number): void;
@@ -90,9 +92,9 @@ type VseFactory = (o: { wasmBinary?: ArrayBuffer | Uint8Array; print(): void; pr
 /** window.S88Vse: the calls, to whichever backend is in, and the loading */
 interface S88VseApi extends VseChip {
   /** a channel's parameters by number (src/vse88/VseApi.cpp's VseParam) */
-  P: Record<'GEN' | 'SEED' | 'SPEED' | 'FADER' | 'BLEND' | 'MUTE' | 'SOLO' | 'ENV_ON' | 'A' | 'D' | 'S' | 'R' | 'X' | 'Y' | 'ZOOM' | 'LEVEL' | 'WIPE' | 'WIPE_POS' | 'CLIP' | 'LOOP_A' | 'LOOP_B' | 'PINGPONG' | 'WIPE_SOFT' | 'WIPE_BORDER' | 'WIPE_BCOL' | 'WIPE_REV' | 'FONT' | 'LOOK' | 'K0', number>;
+  P: Record<'GEN' | 'SEED' | 'SPEED' | 'FADER' | 'BLEND' | 'MUTE' | 'SOLO' | 'ENV_ON' | 'A' | 'D' | 'S' | 'R' | 'X' | 'Y' | 'ZOOM' | 'LEVEL' | 'WIPE' | 'WIPE_POS' | 'CLIP' | 'LOOP_A' | 'LOOP_B' | 'PINGPONG' | 'WIPE_SOFT' | 'WIPE_BORDER' | 'WIPE_BCOL' | 'WIPE_REV' | 'FONT' | 'LOOK' | 'K0' | 'ROT_X' | 'ROT_Y' | 'ROT_Z' | 'EYE', number>;
   /** the master's (VseMaster) */
-  MS: Record<'TRAILS' | 'ECHO' | 'ECHO_MIX' | 'STROBE' | 'SCAN' | 'PULSE', number>;
+  MS: Record<'TRAILS' | 'ECHO' | 'ECHO_MIX' | 'STROBE' | 'SCAN' | 'PULSE' | 'TEMPO', number>;
   state: 'OFF' | 'LOADING' | 'ON' | 'NONE';
   /** the reason when NONE */
   why: string;
@@ -106,6 +108,11 @@ interface S88VseApi extends VseChip {
   load(): Promise<void> | null;
 }
 declare var S88Vse: S88VseApi;
+/** the module's colour cycling (43.18), beside its calls in ui/types/shell.d.ts (a module built before has none) */
+interface VseModule {
+  _vse_clip_cycle_clear?: (slot: number) => void; _vse_clip_cycle_add(slot: number, lo: number, hi: number, rate: number, beat: number, rev: number, on: number): void;
+  _vse_clip_cycles(slot: number): number;
+}
 
 // ======================================================================= the words (hires/words.js)
 /** the roll's grid, as W.rollWords draws the words on it: the step's x and width, the rows, the grid's edges */

@@ -573,6 +573,115 @@ int genCost(Gen g) {
 int blendCost(Blend b) { return b == Blend::MULTIPLY ? 2 : 1; }
 
 namespace {
+// a quotient floored, as JavaScript's Math.floor(a / b) (C++ truncates toward 0: one less when the signs differ and
+// there is a remainder); b never 0
+int64_t fdiv(int64_t a, int64_t b) { int64_t q = a / b; return (a % b != 0 && ((a < 0) != (b < 0))) ? q - 1 : q; }
+}  // namespace
+
+// ---- colour cycling (43.18) -----------------------------------------------------------------------------------------
+void cyclePalette(std::array<Rgb12, 256> &pal, const std::vector<Cycle> &cycles, int t, int fps, int tempo) {
+  const size_t m = std::min(cycles.size(), size_t(CYCLES));
+  for (size_t k = 0; k < m; ++k) {
+    const Cycle &c = cycles[k];
+    if (!c.live()) continue;
+    const int a = std::max(0, std::min(255, std::min(c.lo, c.hi))), b = std::max(0, std::min(255, std::max(c.lo, c.hi))), n = b - a + 1;
+    if (n < 2) continue;
+    // the steps since the chip began: seconds x rate (t / fps), or beats x rate (t x tempo / (6000 fps): tempo in
+    // hundredths of a beat a minute)
+    const int64_t steps = c.beat ? fdiv(int64_t(t) * tempo * c.rate, int64_t(6000) * (fps > 0 ? fps : 30)) : fdiv(int64_t(t) * c.rate, fps > 0 ? fps : 30);
+    const int s = int(((steps % n) + n) % n);
+    if (!s) continue;
+    Rgb12 was[256];
+    std::copy(pal.begin() + a, pal.begin() + b + 1, was);
+    for (int i = 0; i < n; ++i) pal[size_t(a + i)] = was[c.rev ? (i + s) % n : (i - s + n) % n];
+  }
+}
+uint32_t cycleCost(const std::vector<Cycle> &cycles) {
+  uint32_t cost = 0;
+  for (size_t k = 0; k < cycles.size() && k < size_t(CYCLES); ++k) {
+    const Cycle &c = cycles[k];
+    const int a = std::max(0, std::min(255, std::min(c.lo, c.hi))), b = std::max(0, std::min(255, std::max(c.lo, c.hi)));
+    if (c.live() && b > a) cost += 2 * uint32_t(b - a + 1);
+  }
+  return cost;
+}
+
+// ---- the DVE (43.19): ui/os/app/dve.js, integer for integer ---------------------------------------------------------
+namespace {
+// a quarter of a sine wave, Q12: round(4096 sin(k/1024 of a turn)), k 0..256 (dve.js's SIN, written out the same)
+const int DVE_SIN[257] = {
+    0, 25, 50, 75, 101, 126, 151, 176, 201, 226, 251, 276, 301, 326, 351, 376, 401, 426, 451, 476, 501, 526, 551,
+    576, 601, 626, 651, 675, 700, 725, 750, 774, 799, 824, 848, 873, 897, 922, 946, 971, 995, 1020, 1044, 1068, 1092,
+    1117, 1141, 1165, 1189, 1213, 1237, 1261, 1285, 1309, 1332, 1356, 1380, 1404, 1427, 1451, 1474, 1498, 1521, 1544,
+    1567, 1591, 1614, 1637, 1660, 1683, 1706, 1729, 1751, 1774, 1797, 1819, 1842, 1864, 1886, 1909, 1931, 1953, 1975,
+    1997, 2019, 2041, 2062, 2084, 2106, 2127, 2149, 2170, 2191, 2213, 2234, 2255, 2276, 2296, 2317, 2338, 2359, 2379,
+    2399, 2420, 2440, 2460, 2480, 2500, 2520, 2540, 2559, 2579, 2598, 2618, 2637, 2656, 2675, 2694, 2713, 2732, 2751,
+    2769, 2788, 2806, 2824, 2843, 2861, 2878, 2896, 2914, 2932, 2949, 2967, 2984, 3001, 3018, 3035, 3052, 3068, 3085,
+    3102, 3118, 3134, 3150, 3166, 3182, 3198, 3214, 3229, 3244, 3260, 3275, 3290, 3305, 3320, 3334, 3349, 3363, 3378,
+    3392, 3406, 3420, 3433, 3447, 3461, 3474, 3487, 3500, 3513, 3526, 3539, 3551, 3564, 3576, 3588, 3600, 3612, 3624,
+    3636, 3647, 3659, 3670, 3681, 3692, 3703, 3713, 3724, 3734, 3745, 3755, 3765, 3775, 3784, 3794, 3803, 3812, 3822,
+    3831, 3839, 3848, 3857, 3865, 3873, 3881, 3889, 3897, 3905, 3912, 3920, 3927, 3934, 3941, 3948, 3954, 3961, 3967,
+    3973, 3979, 3985, 3991, 3996, 4002, 4007, 4012, 4017, 4022, 4027, 4031, 4036, 4040, 4044, 4048, 4052, 4055, 4059,
+    4062, 4065, 4068, 4071, 4074, 4076, 4079, 4081, 4083, 4085, 4087, 4088, 4090, 4091, 4092, 4093, 4094, 4095, 4095,
+    4096, 4096, 4096};
+constexpr int64_t DQ = 4096;
+// a Q12 product, rounded: dve.js's (a * b + 2048) >> 12, the shift a floor
+int64_t qmul(int64_t a, int64_t b) { return fdiv(a * b + 2048, DQ); }
+int clampI2(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+}  // namespace
+
+int dveSin(int a) {
+  a = ((a % 1024) + 1024) % 1024;
+  const int q = a >> 8, i = a & 255;
+  return q == 0 ? DVE_SIN[i] : q == 1 ? DVE_SIN[256 - i] : q == 2 ? -DVE_SIN[i] : -DVE_SIN[256 - i];
+}
+
+bool Dve::at(int u, int v, int &i, int &j) const {
+  const int64_t du = 2 * (u - cx) + 1, dv = 2 * (v - cy) + 1, e2 = 2 * int64_t(e);
+  const int64_t N = n[0] * du + n[1] * dv + n[2] * e2;
+  if (!N || (N > 0) != (K > 0)) return false;  // (the plane behind the eye along this ray)
+  // (P N + K S) / (Q N) across and down the plane, then 256 / zoom of that across and down the frame, from its handle
+  const int64_t den = DQ * N * zoom, S1 = c1[0] * du + c1[1] * dv + c1[2] * e2, S2 = c2[0] * du + c2[1] * dv + c2[2] * e2;
+  const int64_t fi = fdiv(256 * (P1 * N + K * S1) + ox * den, den), fj = fdiv(256 * (P2 * N + K * S2) + oy * den, den);
+  if (fi < 0 || fj < 0 || fi >= W || fj >= H) return false;
+  i = int(fi), j = int(fj);
+  return true;
+}
+
+Dve dveOf(const Channel &c) {
+  Dve d;
+  if (!((c.rotX | c.rotY | c.rotZ) & 1023)) return d;  // (facing the eye on the picture's plane: the flat path)
+  d.on = true;
+  // the frame's axes, Q12: spun about Z (in its own plane) first, then tilted about X, then turned about Y: R = Ry Rx Rz
+  const int ax = c.rotX & 1023, ay = c.rotY & 1023, az = c.rotZ & 1023;  // (a turn is 1024: the sines' own period)
+  const int64_t sx = dveSin(ax), cx = dveSin(ax + 256), sy = dveSin(ay), cy = dveSin(ay + 256), sz = dveSin(az), cz = dveSin(az + 256);
+  const int64_t sxsz = qmul(sx, sz), sxcz = qmul(sx, cz);
+  d.c1[0] = qmul(cy, cz) + qmul(sy, sxsz), d.c1[1] = qmul(cx, sz), d.c1[2] = -qmul(sy, cz) + qmul(cy, sxsz);
+  d.c2[0] = -qmul(cy, sz) + qmul(sy, sxcz), d.c2[1] = qmul(cx, cz), d.c2[2] = qmul(sy, sz) + qmul(cy, sxcz);
+  d.n[0] = qmul(sy, cx), d.n[1] = -sx, d.n[2] = qmul(cy, cx);
+  // the view: the eye EYE pixels in front of the picture's middle; the frame's handle at its centre, posed there moved
+  // by (x, y), z 0
+  d.e = clampI2(c.eye, 32, 1024), d.cx = W >> 1, d.cy = H >> 1, d.ox = W >> 1, d.oy = H >> 1, d.zoom = c.zoom < 1 ? 1 : c.zoom;
+  const int64_t tx = clampI2(c.x, -2048, 2048), ty = clampI2(c.y, -2048, 2048), tz = 0, ez = tz + d.e;
+  d.P1 = -(d.c1[0] * tx + d.c1[1] * ty + d.c1[2] * ez), d.P2 = -(d.c2[0] * tx + d.c2[1] * ty + d.c2[2] * ez);
+  d.K = d.n[0] * tx + d.n[1] * ty + d.n[2] * ez;
+  if (!d.K) return d;  // (edge on, through the eye: nothing; the box empty)
+  // the box: the frame's corners projected, a pixel wider; all of the picture when a corner is at or behind the eye
+  int x0 = W, x1 = -1, y0 = H, y1 = -1;
+  const int64_t corners[4][2] = {{-d.ox, -d.oy}, {W - d.ox, -d.oy}, {-d.ox, H - d.oy}, {W - d.ox, H - d.oy}};
+  for (const auto &k : corners) {
+    const int64_t s = k[0], t = k[1];
+    const int64_t xq = (d.c1[0] * s + d.c2[0] * t) * d.zoom + tx * DQ * 256, yq = (d.c1[1] * s + d.c2[1] * t) * d.zoom + ty * DQ * 256;
+    const int64_t zq = (d.c1[2] * s + d.c2[2] * t) * d.zoom + ez * DQ * 256;
+    if (zq < DQ * 256) { x0 = 0, y0 = 0, x1 = W - 1, y1 = H - 1; break; }
+    const int px = d.cx + int(fdiv(d.e * xq, zq)), py = d.cy + int(fdiv(d.e * yq, zq));
+    x0 = std::min(x0, px - 1), x1 = std::max(x1, px + 1), y0 = std::min(y0, py - 1), y1 = std::max(y1, py + 1);
+  }
+  d.x0 = std::max(0, x0), d.y0 = std::max(0, y0), d.x1 = std::min(W - 1, x1), d.y1 = std::min(H - 1, y1);
+  return d;
+}
+
+namespace {
 // The screen pixels a channel covers: its frame placed at (x, y), W x H scaled by zoom/256, clipped to the screen.
 // Where a screen column (or row) reads the channel's frame: zoom about the frame's centre, the centre moved by (x, y).
 // -1 where the frame does not reach. One function for the drawing and the counting, so they cannot disagree.
@@ -606,9 +715,17 @@ uint32_t Chip::frameCost() const {
   for (int i = 0; i < CHANNELS; ++i) {
     if (!audible(i)) continue;
     const Channel &c = ch[size_t(i)];
-    int perPixel = genCost(c.gen) + blendCost(c.blend) + (c.zoom != 256 ? 1 : 0) + (c.wipe >= 0 ? 1 + (c.wipeSoft > 0 || c.wipeBorder > 0 ? 1 : 0) : 0) +
+    int perPixel = genCost(c.gen) + blendCost(c.blend) + (c.wipe >= 0 ? 1 + (c.wipeSoft > 0 || c.wipeBorder > 0 ? 1 : 0) : 0) +
                   (c.gen == Gen::WORDS && (c.look == 1 || c.look == 2) ? 2 : 0);  // AIRBRUSH and NEON blur
-    cost += covered(c) * uint32_t(perPixel);  // palettes load in the vertical blank: free
+    // turned (43.19): every pixel of the DVE's box is traced, whether the frame lands there or not (its zoom is the
+    // DVE's own, in the trace); flat: the pixels covered, a zoom a cycle more
+    const Dve dv = dveOf(c);
+    if (dv.on) cost += dv.box() * uint32_t(perPixel + DVE_COST);
+    else cost += covered(c) * uint32_t(perPixel + (c.zoom != 256 ? 1 : 0));  // palettes load in the vertical blank: free
+    if (c.gen == Gen::CLIP) {  // a clip's colour cycling (43.18): its ranges turned each frame
+      const Clip &k = clips[size_t(c.clip & (CLIP_SLOTS - 1))];
+      if (!k.frames.empty()) cost += cycleCost(k.cycle);
+    }
   }
   // the master: a cycle a pixel for each of TRAILS and FRAME ECHO, half for the scanlines, the title's band of lines
   if (master.trails > 0) cost += PIXELS;
@@ -657,10 +774,15 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
       // From its note's start (a clip is played as a sample): through to B, then A..B again, or back and forth
       int a = c.loopA < 0 ? 0 : c.loopA >= n ? n - 1 : c.loopA, b = c.loopB > 0 && c.loopB <= n ? c.loopB : n;
       if (b <= a) b = a + 1;
-      int len = b - a, p = (t - c.clipStart) * c.speed / 64;
+      // STEP (its eighth setting, 43.19): TIME (0) plays it by the frame periods since its note; NOTES turns a page a
+      // note, a flipbook (through to B, then the loop, as time does); PITCH picks the frame by the note (C3 the first,
+      // round the clip's frames)
+      const int step = c.knob[7];
+      int len = b - a, p = step == 1 ? c.notes : (t - c.clipStart) * c.speed / 64;
       if (p < 0) p = 0;
       int idx;
-      if (p < b) idx = p;
+      if (step == 2) idx = c.note < 0 ? 0 : ((c.note - 48) % n + n) % n;
+      else if (p < b) idx = p;
       else {
         int q = (p - b) % (c.pingpong ? 2 * len : len);
         idx = c.pingpong ? (q < len ? b - 1 - q : a + (q - len)) : a + q;
@@ -676,6 +798,7 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
       if (!isWide()) std::copy(src.begin(), src.end(), c.frame.px.begin());
       else for (int y = 0; y < H; ++y) { const uint8_t *row = &src[size_t((y * CLIP_H / H) * CLIP_W)]; for (int x = 0; x < W; ++x) c.frame.px[size_t(y * W + x)] = row[x * CLIP_W / W]; }  // (WIDE: the clip filled to it)
       c.frame.pal = k.pal;
+      if (!k.cycle.empty()) cyclePalette(c.frame.pal, k.cycle, t, fps_, master.tempo);  // (its colour cycling, 43.18)
       clipLook(c.frame, t, &c.knob);
     }
   } else if (c.gen == Gen::STARS && c.knob[5]) {  // (JUMP: the frames since its last note, in the eighth setting)
@@ -705,27 +828,40 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
     }
     ramp = rp.data();
   }
+  // a picture pixel (sx, sy) from the frame's (fx, fy): the wipe, the key, the blend
+  auto put = [&](int sx, int sy, int fx, int fy) {
+    int pop = op;
+    bool bordered = false;
+    if (ramp) {
+      int r = ramp[size_t(sy * W + sx)];
+      if (c.wipeRev) r = 255 - r;
+      int ahead = edge - r;  // > 0: the wipe has passed it
+      if (border && c.wipePos > 0 && c.wipePos < 256 && ahead <= 0 && ahead > -border) bordered = true;
+      else if (ahead <= 0) return;
+      else if (soft && ahead < soft) pop = op * ahead / soft;
+    }
+    Rgb15 &d = pic.px[size_t(sy * W + sx)];
+    if (bordered) { d = bcol; return; }
+    uint8_t idx = c.frame.at(fx, fy);
+    if (keyed && idx == 0) return;
+    d = blendPixel(c.blend, d, lut[idx], pop);
+  };
+  // turned (43.19): the DVE's box, each pixel traced back to the frame; flat: the rows and columns zoom gives
+  const Dve dv = dveOf(c);
+  if (dv.on) {
+    for (int sy = dv.y0; sy <= dv.y1; ++sy)
+      for (int sx = dv.x0; sx <= dv.x1; ++sx) {
+        int fx, fy;
+        if (dv.at(sx, sy, fx, fy)) put(sx, sy, fx, fy);
+      }
+    return;
+  }
   for (int sy = 0; sy < H; ++sy) {
     int fy = frameCoord(sy, H, c.y, zoomOf(c));
     if (fy < 0) continue;
     for (int sx = 0; sx < W; ++sx) {
       int fx = col[size_t(sx)];
-      if (fx < 0) continue;
-      int pop = op;
-      bool bordered = false;
-      if (ramp) {
-        int r = ramp[size_t(sy * W + sx)];
-        if (c.wipeRev) r = 255 - r;
-        int ahead = edge - r;  // > 0: the wipe has passed it
-        if (border && c.wipePos > 0 && c.wipePos < 256 && ahead <= 0 && ahead > -border) bordered = true;
-        else if (ahead <= 0) continue;
-        else if (soft && ahead < soft) pop = op * ahead / soft;
-      }
-      Rgb15 &d = pic.px[size_t(sy * W + sx)];
-      if (bordered) { d = bcol; continue; }
-      uint8_t idx = c.frame.at(fx, fy);
-      if (keyed && idx == 0) continue;
-      d = blendPixel(c.blend, d, lut[idx], pop);
+      if (fx >= 0) put(sx, sy, fx, fy);
     }
   }
 }
@@ -782,6 +918,7 @@ void Chip::noteOn(int i, int pitch, int velocity) {
   h.push_back(pitch);
   c.note = pitch;
   c.clipStart = t_;
+  ++c.notes;
   c.envelope.noteOn(velocity);
 }
 void Chip::noteOff(int i, int pitch) {

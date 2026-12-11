@@ -106,16 +106,22 @@ const chip = () => /** @type {VseChip} */ (mod);
 let textNow = ['', '', '', ''], titleNow = '', /** @type {string | null} */ crawlNow = null, cartNow = -1, /** @type {Song | null} */ cartWarned = null;
 // the clips into the chip's clip memory, when they change (and after the chip starts again)
 // (a slot is loaded when its clip is not the one loaded: the song's copies are shared until they change, so a stroke
-// in PAINT reloads its slot alone, and only then)
+// in PAINT reloads its slot alone, and only then. A clip whose frames and palette are the ones loaded, its colour
+// cycling or its card changed, sends its cycling alone, 43.18)
 /** @type {(VidClip | null)[] | null} */ let clipsIn = null;
 const loadClips = (/** @type {Song} */ s) => {
   if (!clipsIn) clipsIn = [];
   for (let slot = 0; slot < vid.CLIP_SLOTS; ++slot) {
-    const c = vid.clips(s)[slot] || null; if (slot < clipsIn.length && clipsIn[slot] === c) continue; while (clipsIn.length <= slot) clipsIn.push(null); clipsIn[slot] = c;
+    const c = vid.clips(s)[slot] || null; if (slot < clipsIn.length && clipsIn[slot] === c) continue; while (clipsIn.length <= slot) clipsIn.push(null);
+    const was = clipsIn[slot]; clipsIn[slot] = c;
+    const be = X.backend();
+    if (c && was && be && be.cycle && was.data === c.data && was.fd === c.fd && was.n === c.n && was.pal === c.pal) { be.cycle(slot, c.cycle); continue; }
     const fr = vid.clipFrames(c);
-    chip().clip(slot, fr ? { pal: /** @type {VidClip} */ (c).pal, frames: fr } : null); // (frames: a clip there)
+    chip().clip(slot, fr ? { pal: /** @type {VidClip} */ (c).pal, frames: fr, cycle: /** @type {VidClip} */ (c).cycle } : null); // (frames: a clip there)
   }
 };
+// the song's degrees as the chip's 1024ths of a turn: the nearest, a half up (ui/os/app/dve.js's DV.deg)
+vid.turn = (/** @type {number | undefined} */ d) => Math.floor((2048 * ((d || 0) | 0) + 360) / 720);
 
 
 
@@ -137,6 +143,8 @@ const push = (/** @type {Song} */ s0) => {
     set(P.CLIP, c.clip); set(P.LOOP_A, c.loopA); set(P.LOOP_B, c.loopB); set(P.PINGPONG, c.ping);
     set(P.FONT, Math.max(0, vid.FONTS.indexOf(c.font))); set(P.LOOK, Math.max(0, vid.LOOKS.indexOf(c.look)));
     const kn = c.k || []; for (let j = 0; j < 8; ++j) set(P.K0 + j, kn[j] | 0);
+    // the DVE (43.19): the song's degrees as the chip's 1024ths of a turn (the nearest, a half up: S88Dve.deg's rule)
+    set(P.ROT_X, vid.turn(c.rotX)); set(P.ROT_Y, vid.turn(c.rotY)); set(P.ROT_Z, vid.turn(c.rotZ)); set(P.EYE, c.eye == null ? 256 : c.eye);
     // the LEVEL follower: the track's meter (a peak, 0..1) on the opacity, lifted so a quiet track still shows
     const t = vid.fromOf(s, i), m = M.meters && t >= 0 ? M.meters[t] || 0 : 0;
     set(P.LEVEL, c.level && t >= 0 ? Math.round(Math.sqrt(Math.min(1, m * 1.4)) * 255) : 255);
@@ -150,6 +158,7 @@ const push = (/** @type {Song} */ s0) => {
   }
   const mm = vid.master(s);
   chip().master(MS.TRAILS, mm.trails); chip().master(MS.ECHO, mm.echo); chip().master(MS.ECHO_MIX, mm.echoMix); chip().master(MS.SCAN, mm.scan);
+  chip().master(MS.TEMPO, Math.round((s.bpm || 120) * 100)); // (a beat, to colour cycling: hundredths of a beat a minute)
   // PULSE on the beat (never STROBE's flash: the chip is never asked for it)
   chip().master(MS.STROBE, 0);
   chip().master(MS.PULSE, playing() ? vid.pulseAt(mm, pos, s.bpm) : 0);

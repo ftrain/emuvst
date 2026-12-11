@@ -112,10 +112,29 @@ const char *wipeFamilyName(int family);
 std::string wipeName(int id);
 int wipeRamp(int id, int x, int y);
 
+// ---- colour cycling (43.18): a range of a clip's palette turned round as it plays, at no cost to its memory --------
+// Its entries lo..hi (either way round: a = the lower, b = the higher, n = b - a + 1); `rate` steps a second, or with
+// `beat` steps a beat at the master's tempo. After `steps` (floor(seconds x rate), or floor(beats x rate)), s = steps
+// mod n: forward, entry a + i shows the colour entry a + ((i - s) mod n) had; with `rev`, a + ((i + s) mod n). Off, at
+// rate 0 or with fewer than two entries it does nothing. PAINT's preview keeps the same rule (PT.cyclePal), and
+// tests/vse88.test.mjs holds the chip to it written out in JavaScript.
+struct Cycle {
+  int lo = 1, hi = 1, rate = 0;
+  bool beat = false, rev = false, on = true;
+  bool live() const { return on && rate > 0 && lo != hi; }
+};
+constexpr int CYCLES = 4;  // the most a clip has
+// The ranges (the first CYCLES) turned in order, each on what the one before left, at frame period t of a chip at fps,
+// its tempo in hundredths of a beat a minute. Integers throughout.
+void cyclePalette(std::array<Rgb12, 256> &pal, const std::vector<Cycle> &cycles, int t, int fps, int tempo);
+// What turning them costs a frame: 2 cycles an entry (a read and a write), every live range
+uint32_t cycleCost(const std::vector<Cycle> &cycles);
+
 // ---- clips (43.8): frames of indexed pixels with one palette, loaded into the chip's clip memory -------------------
 struct Clip {
   std::array<Rgb12, 256> pal{};
   std::vector<std::vector<uint8_t>> frames;  // each CLIP_PIXELS long
+  std::vector<Cycle> cycle;                  // its colour cycling (43.18): none, or up to CYCLES ranges
 };
 constexpr int CLIP_SLOTS = 8;
 constexpr int CLIP_FRAMES = 64;  // the most a clip holds (4 MB of clip memory: a card's, not video RAM)
@@ -150,6 +169,10 @@ struct Channel {
   Adsr env;
   int x = 0, y = 0;       // the frame's centre moved from the screen's
   int zoom = 256;         // 8.8 about the frame's centre: 256 is 1:1
+  // The DVE (43.19): the frame turned about X, Y and Z (1024ths of a turn, R = Ry Rx Rz) and seen in perspective from
+  // EYE pixels in front of the picture, as ui/os/app/dve.js's S88Dve.stamp puts a brush down. All three 0: drawn flat
+  int rotX = 0, rotY = 0, rotZ = 0;
+  int eye = 256;
   Envelope envelope;
   Knobs knob{};          // its source page's settings (43.15): 0 each, the generator's own
   int note = -1;          // the newest held note's pitch, kept after the release (-1: none yet)
@@ -170,8 +193,30 @@ struct Channel {
   int loopA = 0, loopB = 0;  // CLIP: the loop's frames (B 0: to the clip's end)
   bool pingpong = false;  // CLIP: back and forth (the stutter)
   int clipStart = 0;      // CLIP: the frame period its last note started it
+  int notes = 0;          // the notes started on it (CLIP's STEP, NOTES: a flipbook, a page a note)
   int opacity() const { return (env.on ? fader * envelope.level() / 255 : fader) * level / 255; }
 };
+
+// ---- the DVE (43.19): a channel turned in 3D, in perspective -------------------------------------------------------
+// ui/os/app/dve.js's maths, integer for integer: the angles 1024ths of a turn, the sines Q12 from the same quarter table
+// written out, the frame's axes R = Ry Rx Rz, and each picture pixel traced back from the eye through its centre to the
+// frame's plane, (P N + K S) / (Q N), floored. The frame is the brush, its handle at its centre, posed at the picture's
+// centre moved by the channel's X and Y, z 0. ZOOM scales the frame about its centre in its own plane before it is
+// turned (a frame pixel is zoom/256 pixels of the plane), so at 256 a turned channel is the pixels S88Dve.stamp makes of
+// its frame. The drawing and the budget read one setup (its box: the frame's corners projected, a pixel wider).
+int dveSin(int a);  // Q12, a in 1024ths of a turn
+struct Dve {
+  bool on = false;                    // turned: drawn by the DVE (else flat, as before)
+  int64_t c1[3]{}, c2[3]{}, n[3]{};   // the frame's axes across and down, and its normal (Q12)
+  int64_t P1 = 0, P2 = 0, K = 0;      // the plane seen from the eye (K 0: edge on, through the eye: nothing drawn)
+  int e = 256, cx = 0, cy = 0, ox = 0, oy = 0, zoom = 256;
+  int x0 = 0, y0 = 0, x1 = -1, y1 = -1;  // the box of the picture it walks (none: x1 < x0)
+  uint32_t box() const { return x1 < x0 || y1 < y0 ? 0 : uint32_t(x1 - x0 + 1) * uint32_t(y1 - y0 + 1); }
+  // where picture pixel (u, v) reads the frame: (i, j), or false where the frame is not
+  bool at(int u, int v, int &i, int &j) const;
+};
+Dve dveOf(const Channel &c);
+constexpr int DVE_COST = 2;  // cycles a pixel of its box: the address traced (two sums and a divide), pipelined
 
 // ---- the master (43.8): its effects over the mixed picture, and the title layer --------------------------------------
 struct Master {
@@ -181,6 +226,7 @@ struct Master {
   int strobe = 0;     // STROBE: a white flash every `strobe` frame periods (0 off). The screen no longer sends it (43.15)
   int pulse = 0;      // PULSE: the picture lifted toward white by pulse/256, at most 64 (a quarter): never a flash (43.15)
   int scan = 0;       // SCANLINES (its tape): the odd lines darkened by this, 0..255
+  int tempo = 12000;  // the song's tempo, hundredths of a beat a minute: a beat to colour cycling (43.18)
 };
 struct Title {        // the karaoke lines (43.8): the one sung, the next; how far the singing has come; the dots
   std::string line1, line2;

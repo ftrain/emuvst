@@ -45,7 +45,8 @@ vid.CLIP_RAM = 4096 * 1024;
 vid.MAX_CUES = 18;
 // a channel as a new song has it: channel 1 a PLASMA at full, the others ready and faded down
 vid.defChannel = i => ({ gen: ['PLASMA', 'BARS', 'CYCLE', 'BARS'][i], seed: i + 1, speed: 64, fader: i ? 0 : 255, blend: ['ADD', 'KEY', 'SCREEN', 'ADD'][i],
-  mute: 0, solo: 0, env: { on: 0, a: 2, d: 6, s: 200, r: 12 }, x: 0, y: 0, zoom: 256, text: '', font: 'SANS', look: 'CHROME', clip: 0, loopA: 0, loopB: 0, ping: 0, trig: 'NOTES', level: 0, k: [0, 0, 0, 0, 0, 0, 0, 0] });
+  mute: 0, solo: 0, env: { on: 0, a: 2, d: 6, s: 200, r: 12 }, x: 0, y: 0, zoom: 256, text: '', font: 'SANS', look: 'CHROME', clip: 0, loopA: 0, loopB: 0, ping: 0, trig: 'NOTES', level: 0, k: [0, 0, 0, 0, 0, 0, 0, 0],
+  rotX: 0, rotY: 0, rotZ: 0, eye: 256 }); // (43.19: the DVE, in degrees; the eye in pixels)
 vid.defMaster = () => ({ trails: 0, echo: 0, echoMix: 128, pulse: 0, depth: 32, scan: 0, screen: 'SHARP' });
 vid.defVideo = () => ({ fps: 30, channels: [0, 1, 2, 3].map(vid.defChannel), master: vid.defMaster(), cues: [], clips: [], kara: { on: 0, t: -1, bars: 1 } });
 vid.of = s => (s && s.video) || DEF;
@@ -176,7 +177,8 @@ vid.KNOBS = {
     { label: 'DUST', max: 255, lo: 0, hi: 200, tip: 'Old film\'s dust and scratches', fmt: OFF },
     { label: 'WEAVE', max: 255, lo: 0, hi: 160, tip: 'The frame jumping in the projector\'s gate', fmt: OFF },
     { label: 'DIRECTION', opts: ['FORWARD', 'REVERSE'], tip: 'The film run forwards or backwards' },
-    { label: 'SCRATCH', max: 255, lo: 0, hi: 255, tip: 'Each note rocks the film back and forth, as a turntable', fmt: OFF }],
+    { label: 'SCRATCH', max: 255, lo: 0, hi: 255, tip: 'Each note rocks the film back and forth, as a turntable', fmt: OFF },
+    { label: 'STEP', opts: ['TIME', 'NOTES', 'PITCH'], keep: 1, tip: 'What moves the film: time, a frame a note, or the note\'s pitch' }],
   GRID: [
     { label: 'ROWS', max: 16, lo: 4, hi: 16, tip: 'The floor\'s lines across. OWN follows the note', fmt: OWN },
     { label: 'COLUMNS', max: 24, lo: 5, hi: 24, tip: 'The floor\'s lines to the horizon. OWN follows the note', fmt: OWN },
@@ -229,10 +231,11 @@ vid.knobs = (s, i) => { const k = (vid.chan(s, i).k || []).slice(0, 8); while (k
 vid.knobOps = (s, i, j, v) => { const k = vid.knobs(s, i); k[j] = Math.max(0, Math.min(255, v | 0)); return vid.ops(s, i, 'k', k); };
 // a preset: its settings and its speed, in one step
 vid.presetOps = (s, i, n) => { const p = (vid.PRESETS[vid.chan(s, i).gen] || [])[n]; if (!p) return []; const k = p[1].concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8); return vid.then(s, vid.ops(s, i, 'k', k), t => vid.ops(t, i, 'speed', p[2])); };
-// RANDOM, in taste: each setting its own about a third of the time, else within its lo..hi; a new seed
+// RANDOM, in taste: each setting its own about a third of the time, else within its lo..hi; a new seed. A setting
+// marked keep (CLIP's STEP: what moves the film, not how it looks) stays as it is
 vid.randomOps = (s, i, r) => {
-  const g = vid.chan(s, i).gen, list = vid.KNOBS[g] || [];
-  const k = list.map(d => r() < 0.3 ? 0 : d.opts ? Math.floor(r() * d.opts.length) : (d.lo || 0) + Math.floor(r() * ((d.hi || 0) - (d.lo || 0) + 1))).concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8);
+  const g = vid.chan(s, i).gen, list = vid.KNOBS[g] || [], was = vid.knobs(s, i);
+  const k = list.map((d, j) => d.keep ? was[j] : r() < 0.3 ? 0 : d.opts ? Math.floor(r() * d.opts.length) : (d.lo || 0) + Math.floor(r() * ((d.hi || 0) - (d.lo || 0) + 1))).concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8);
   return vid.then(s, vid.ops(s, i, 'k', k), t => vid.ops(t, i, 'seed', 1 + Math.floor(r() * 9999)));
 };
 // the song uses the chip: it has video, or a track plays a channel

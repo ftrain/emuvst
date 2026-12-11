@@ -490,5 +490,61 @@ module.exports = (H, assert) => {
       C.exec('vid.cart'); H.frames(1); assert(vid.cartIn() && pic('NEWS') === news, 'back in: NEWS again');
     } finally { K.say = say0; if (!vid.cartIn()) vid.setCart(true); H.frames(1); H.page('notes'); }
   };
+  T['vid: a channel turned in depth (43.19): ROT X, ROT Y, ROT Z and EYE on its card, the chip\'s DVE; a clip\'s colour cycling sent alone; CLIP\'s STEP'] = async () => {
+    const vid = V.vid, X = window.S88Vse, start = V.clone(M.song);
+    vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm'));
+    H.page('vid'); await vid.load(); await H.tick(3); assert(vid.ready(), 'the chip');
+    const pic = () => { vid.step(1); const px = vid.rgba(); let h = 2166136261; for (let i = 0; i < px.length; i += 5) h = Math.imul(h ^ px[i], 16777619) >>> 0; return h; };
+    try {
+      // the TEST CARD held still on channel 1, alone
+      C.exec('vid.clipTest', { slot: 0 }); C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('CLIP') }); C.exec('vid.clip', { ch: 0, value: 0 });
+      C.exec('vid.fader', { ch: 0, value: 255 }); C.exec('vid.speed', { ch: 0, value: 0 }); if (!vid.get(M.song, 0, 'solo')) C.exec('vid.solo', { ch: 0 });
+      C.exec('vid.view', { value: 0 }); C.exec('vid.sel', { ch: 0 }); H.page('vid');
+      for (const id of ['vid.rotX0', 'vid.rotY0', 'vid.rotZ0', 'vid.eye0']) assert(H.hit(id), 'on the card: ' + id);
+      assert.deepStrictEqual([0, 1, 2].map(k => vid.get(M.song, 0, ['rotX', 'rotY', 'rotZ'][k])).concat([vid.get(M.song, 0, 'eye')]), [0, 0, 0, 256], 'flat, the eye at 256, as a channel starts');
+      const flat = pic(), cost0 = vid.meter().cost;
+      // degrees in the song, 1024ths in the chip (DV.deg's rule); a whole turn is none
+      assert.deepStrictEqual([0, 1, 45, 90, -90, 360].map(vid.turn), [0, 3, 128, 256, -256, 1024], 'degrees to 1024ths of a turn');
+      C.exec('vid.rotY', { ch: 0, value: 40 }); const turned = pic();
+      assert(turned !== flat, 'ROT Y turns the picture');
+      assert(vid.meter().cost > cost0, 'a turned channel costs more: ' + cost0 + ' to ' + vid.meter().cost);
+      C.exec('vid.eye', { ch: 0, value: 100 }); assert(pic() !== turned, 'EYE nearer: deeper');
+      C.exec('vid.rotY', { ch: 0, value: 0 }); assert.strictEqual(pic(), flat, 'back flat, EYE changes nothing');
+      C.exec('vid.rotZ', { ch: 0, value: 360 }); assert.strictEqual(pic(), flat, 'a whole turn about Z is none');
+      C.exec('vid.rotZ', { ch: 0, value: 90 }); C.exec('vid.rotX', { ch: 0, value: -30 }); assert(pic() !== flat, 'spun and tipped');
+      C.exec('vid.rotX', { ch: 0, value: 999 }); assert.strictEqual(vid.get(M.song, 0, 'rotX'), 360, 'held to a turn');
+      // the card's numbers at their widest still fit their fields
+      { const K = window.S88K; C.exec('vid.env', { ch: 0 }); for (const [id, v] of [['vid.rotX', -360], ['vid.rotY', -360], ['vid.rotZ', -360], ['vid.eye', 1024], ['vid.a', 120], ['vid.d', 120], ['vid.s', 255], ['vid.r', 120]]) C.exec(id, { ch: 0, value: v });
+        K.lint.clear(); H.page('vid'); assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' ' + l.text + ' ' + l.need + '>' + l.have), [], 'nothing overflows');
+        for (const id of ['vid.rotY', 'vid.a', 'vid.d', 'vid.s', 'vid.r']) C.exec(id, { ch: 0, value: id === 'vid.s' ? 200 : 0 }); C.exec('vid.env', { ch: 0 }); }
+      assert.deepStrictEqual(S.validate(M.song), [], 'valid with its turns');
+      for (const k of ['rotX', 'rotZ']) C.exec('vid.' + k, { ch: 0, value: 0 }); C.exec('vid.eye', { ch: 0, value: 256 });
+      assert.strictEqual(pic(), flat, 'all back: as it was');
+      // colour cycling: the clip's ranges changed, its frames not, sends the cycling alone; the still frame then moves
+      const real = X.backend(), calls = [];
+      const spy = new Proxy(real, { get: (t, k) => { const f = t[k]; if (k === 'clip' || k === 'cycle') return (...a) => { calls.push(k); return f.apply(t, a); }; return typeof f === 'function' ? f.bind(t) : f; } });
+      X.use(spy);
+      try {
+        assert.strictEqual(pic(), pic(), 'still, no cycling');
+        M.song.video.clips[0] = Object.assign({}, M.song.video.clips[0], { cycle: [{ lo: 1, hi: 8, rate: 30, beat: 0, rev: 0, on: 1 }] });
+        const a = pic(), b = pic();
+        assert.deepStrictEqual(calls, ['cycle'], 'its cycling alone into the chip: ' + calls.join());
+        assert(a !== b, 'the colours turn round, frame by frame');
+        M.song.video.clips[0] = Object.assign({}, M.song.video.clips[0], { cycle: [] }); pic();
+        assert.strictEqual(pic(), flat, 'no ranges: the frame as it was');
+      } finally { X.use(real); }
+      // CLIP's STEP: NOTES turns a page a note; PITCH picks the frame by the note; RANDOM leaves it as it is
+      const step = vid.KNOBS.CLIP.findIndex(d => d.label === 'STEP');
+      assert.strictEqual(step, 7, 'STEP is CLIP\'s eighth setting');
+      C.exec('vid.speed', { ch: 0, value: 64 }); C.exec('vid.knob', { ch: 0, j: 7, value: 1 }); pic();
+      const n0 = pic(); assert.strictEqual(pic(), n0, 'NOTES: no note, no page turned');
+      vid.noteOn(0, 60, 100); assert(pic() !== n0, 'a note turns a page');
+      C.exec('vid.knob', { ch: 0, j: 7, value: 2 }); vid.noteOn(0, 48, 100); const c3 = pic(); vid.noteOn(0, 49, 100); const cs3 = pic(); vid.noteOn(0, 48, 100);
+      assert(c3 !== cs3 && pic() === c3, 'PITCH: C3 the first frame, C#3 the second');
+      C.exec('vid.random', { ch: 0 }); assert.strictEqual(vid.knobs(M.song, 0)[7], 2, 'RANDOM keeps STEP');
+      { const K = window.S88K; C.exec('vid.view', { value: 6 }); K.lint.clear(); H.page('vid');
+        assert(H.hit('vid.knobP7') && ![...K.lint.values()].length, 'STEP on CLIP\'s page, and it all fits'); C.exec('vid.view', { value: 0 }); }
+    } finally { V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes'); }
+  };
   return T;
 };

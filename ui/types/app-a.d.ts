@@ -81,6 +81,8 @@ interface VidChannel {
   gen: string; seed: number; speed: number; fader: number; blend: string; mute: number; solo: number; env: VidEnv;
   x: number; y: number; zoom: number; text: string; font: string; look: string; clip: number; loopA: number; loopB: number;
   ping: number; trig: string; level: number; k: number[]; cut?: VidCut;
+  /** (43.19) the DVE: turned about X, Y and Z in degrees, the eye's distance in pixels */
+  rotX: number; rotY: number; rotZ: number; eye: number;
   [k: string]: unknown;
 }
 /** the video's master (song.video.master); strobe: an old song's, read as pulse */
@@ -101,8 +103,8 @@ interface VidCycle { lo: number; hi: number; rate: number; beat: number; rev: nu
 interface VidKara { on: number; t: number; bars: number }
 /** the song's video (song.video) */
 interface VidVideo { fps: number; channels: VidChannel[]; master: VidMaster; cues: VidCue[]; clips: (VidClip | null)[]; kara: VidKara; wide?: number }
-/** a source's setting: a number up to max (fmt: how it reads) or a choice of opts; lo..hi where RANDOM picks */
-interface VidKnob { label: string; max?: number; lo?: number; hi?: number; opts?: string[]; tip: string; fmt?: (v: number) => string }
+/** a source's setting: a number up to max (fmt: how it reads) or a choice of opts; lo..hi where RANDOM picks (keep: RANDOM leaves it) */
+interface VidKnob { label: string; max?: number; lo?: number; hi?: number; opts?: string[]; keep?: number; tip: string; fmt?: (v: number) => string }
 /** a source's preset: its name, its settings, its speed */
 type VidPreset = [string, number[], number];
 /** a film of the clip library (ui/clips/index.json), with the notes kept on this machine */
@@ -237,6 +239,8 @@ interface VidApi {
   note(i: number): number;
   noteOn(ch: number, n: number, v: number): void;
   checksum(): number;
+  /** the song's degrees as the chip's 1024ths of a turn (43.19) */
+  turn(d: number | undefined): number;
   canvas(): HTMLCanvasElement | null;
   rgba(): Uint8Array | null;
   wipeName(i: number): string;

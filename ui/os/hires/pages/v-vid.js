@@ -117,11 +117,16 @@ function card(i, x, y, w, h, s) {
   const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 10), row = (/** @type {number} */ k) => y + 24 + k * 22, f = (/** @type {string} */ id, /** @type {number} */ col, /** @type {number} */ k, /** @type {FieldOpts} */ o) => K.field(id + i, cs[col][0], row(k), cs[col][1], 18, bind(id, { ch: i }, o));
   f('vid.seed', 0, 0, { label: 'SEED', lw: 58 }); f('vid.speed', 1, 0, { label: 'SPEED', lw: 58 });
   f('vid.x', 0, 1, { label: 'X', lw: 58 }); f('vid.y', 1, 1, { label: 'Y', lw: 58 });
-  f('vid.zoom', 0, 2, { label: 'ZOOM', lw: 58, step: 8 });
-  K.button('vid.env' + i, cs[1][0], row(2), cs[1][1], 18, { cmd: 'vid.env', args: { ch: i }, label: 'ENVELOPE', icon: 'smooth' });
+  // three to a row: ZOOM, EYE (how far the eye is from a turned channel: greyed while it is not tipped or turned) and
+  // ENVELOPE; the channel turned in depth, as a DVE turns it (43.19); then four, the envelope's
+  const c3 = K.cols(x + 8, w - 16, ['1fr', '1fr', '1fr'], 6), c4 = K.cols(x + 8, w - 16, ['1fr', '1fr', '1fr', '1fr'], 4);
+  const fc = (/** @type {[number, number][]} */ cc, /** @type {string} */ id, /** @type {number} */ col, /** @type {number} */ k, /** @type {FieldOpts} */ o) => K.field(id + i, cc[col][0], row(k), cc[col][1], 18, bind(id, { ch: i }, o));
+  fc(c3, 'vid.zoom', 0, 2, { label: 'ZOOM', lw: 40, step: 8 });
+  fc(c3, 'vid.eye', 1, 2, Object.assign({ label: 'EYE', lw: 30 }, vid.get(s, i, 'rotX') % 360 || vid.get(s, i, 'rotY') % 360 ? {} : { dim: true }));
+  K.button('vid.env' + i, c3[2][0], row(2), c3[2][1], 18, { cmd: 'vid.env', args: { ch: i }, label: 'ENVELOPE', icon: 'smooth' });
+  fc(c3, 'vid.rotX', 0, 3, { label: 'ROT X', lw: 40 }); fc(c3, 'vid.rotY', 1, 3, { label: 'ROT Y', lw: 40 }); fc(c3, 'vid.rotZ', 2, 3, { label: 'ROT Z', lw: 40 });
   const env = !!vid.get(s, i, 'env.on'), g = env ? {} : { disabled: true };
-  f('vid.a', 0, 3, Object.assign({ label: 'ATTACK', lw: 58 }, g)); f('vid.d', 1, 3, Object.assign({ label: 'DECAY', lw: 58 }, g));
-  f('vid.s', 0, 4, Object.assign({ label: 'SUSTAIN', lw: 58 }, g)); f('vid.r', 1, 4, Object.assign({ label: 'RELEASE', lw: 58 }, g));
+  [['vid.a', 'A'], ['vid.d', 'D'], ['vid.s', 'S'], ['vid.r', 'R']].forEach(([id, l], k) => fc(c4, id, k, 4, Object.assign({ label: l, lw: 14 }, g)));
   K.seg('vid.trig' + i, cs[0][0], row(5), cs[0][1], 18, Object.assign(bind('vid.trig', { ch: i }), { opts: ['NOTES', 'SYLLABLES'] }));
   K.button('vid.level' + i, cs[1][0], row(5), cs[1][1], 18, { cmd: 'vid.level', args: { ch: i }, label: 'LEVEL', icon: 'speaker' });
   extras(i, x + 8, row(6), w - 16, s, gen);

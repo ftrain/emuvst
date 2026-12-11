@@ -17,8 +17,8 @@ const m = await VSE88({ wasmBinary: readFileSync(join(root, 'ui', 'vse88.wasm'))
 // the parameters by number (src/vse88/VseApi.cpp, ui/os/hires/vid.js)
 const P = { GEN: 0, SEED: 1, SPEED: 2, FADER: 3, BLEND: 4, MUTE: 5, SOLO: 6, ENV_ON: 7, A: 8, D: 9, S: 10, R: 11, X: 12, Y: 13, ZOOM: 14,
   LEVEL: 15, WIPE: 16, WIPE_POS: 17, CLIP: 18, LOOP_A: 19, LOOP_B: 20, PINGPONG: 21,
-  WIPE_SOFT: 22, WIPE_BORDER: 23, WIPE_BCOL: 24, WIPE_REV: 25, FONT: 26, LOOK: 27 };
-const MS = { TRAILS: 0, ECHO: 1, ECHO_MIX: 2, STROBE: 3, SCAN: 4 };
+  WIPE_SOFT: 22, WIPE_BORDER: 23, WIPE_BCOL: 24, WIPE_REV: 25, FONT: 26, LOOK: 27, K0: 28, ROT_X: 36, ROT_Y: 37, ROT_Z: 38, EYE: 39 };
+const MS = { TRAILS: 0, ECHO: 1, ECHO_MIX: 2, STROBE: 3, SCAN: 4, PULSE: 5, TEMPO: 6 };
 const GEN = { BARS: 0, PLASMA: 1, CYCLE: 2, TUNNEL: 3, STARS: 4, NOISE: 5, CUBE: 6, WORDS: 7, CLIP: 8, GRID: 9, SWOOP: 10, GLOBE: 11, FLARE: 12, LASER: 13 }, BLEND = { ADD: 0, MULTIPLY: 1, SCREEN: 2, DIFFERENCE: 3, KEY: 4 };
 
 // ---- the API scenario: tests/vse88.cpp apiRun, 0x9bdf61d4
@@ -103,6 +103,105 @@ set(0, P.GEN, GEN.CLIP); set(0, P.CLIP, 1); set(0, P.FADER, 255);
 const seen = [];
 for (let t = 0; t < 5; ++t) { m._vse_tick(); const q = m._vse_rgba(); seen.push(m.HEAPU8[q] > 200 && m.HEAPU8[q + 1] > 200 ? 'W' : m.HEAPU8[q] > 200 ? 'R' : m.HEAPU8[q + 1] > 200 && m.HEAPU8[q] < 50 ? 'G' : m.HEAPU8[q + 2] > 200 && m.HEAPU8[q] < 50 ? 'B' : 'W'); }
 check(seen.join('') === 'RGBWR', 'the clip plays and loops: ' + seen.join(''));
+
+// ---- colour cycling and the DVE (tests/vse88.cpp paintRun, 0xf5944af9): a clip whose palette cycles, two ranges (one
+// by the beat at the master's TEMPO), turned in depth over a PLASMA tipped back, through the API
+m._vse_init(30);
+check(m._vse_clip_alloc(3, 3) === 3, 'clip memory made for PAINT\'s picture');
+{ const pp = m._vse_clip_pal(3) >> 1; for (let i = 0; i < 256; ++i) m.HEAPU16[pp + i] = i ? (i * 97 + 31) & 0xFFF : 0; }
+for (let f = 0; f < 3; ++f) { const q = m._vse_clip_frame(3, f); for (let y = 0; y < 200; ++y) for (let x = 0; x < 320; ++x) m.HEAPU8[q + y * 320 + x] = ((Math.floor(x / 10) + Math.floor(y / 10) + f) % 3) ? 0 : 1 + (x + y) % 64; }
+m._vse_clip_cycle_clear(3); m._vse_clip_cycle_add(3, 1, 32, 12, 0, 0, 1); m._vse_clip_cycle_add(3, 20, 64, 3, 1, 1, 1);
+check(m._vse_clip_cycles(3) === 2, 'two ranges cycling');
+m._vse_master(MS.TEMPO, 13000);
+set(0, P.GEN, GEN.PLASMA); set(0, P.SEED, 5); set(0, P.FADER, 255); set(0, P.ROT_X, 960); set(0, P.EYE, 300);
+set(1, P.GEN, GEN.CLIP); set(1, P.CLIP, 3); set(1, P.FADER, 255); set(1, P.BLEND, BLEND.KEY); set(1, P.SPEED, 32); set(1, P.X, 20); set(1, P.Y, -10); set(1, P.ZOOM, 200);
+h = 0;
+for (let t = 0; t < 45; ++t) {
+  set(1, P.ROT_Y, t * 9); set(1, P.ROT_Z, t * 5);
+  if (t % 15 === 0) m._vse_note_on(1, 60, 100);
+  m._vse_tick();
+  h = (Math.imul(h, 31) + m._vse_checksum()) >>> 0;
+}
+check(h === 0xf5944af9, 'the cycling and the DVE through the API, bit for bit: ' + h.toString(16));
+
+// ---- colour cycling is the rule (docs 43.18), as PAINT's own twin keeps it: the ranges in order, each live one (on,
+// rate > 0, two entries or more) turned by s = steps mod n, steps = floor(t rate / fps) or by the beat
+// floor(t tempo rate / (6000 fps)), t the frame period from the chip's start; entry a + i shows a + ((i - s) mod n)
+// forward, a + ((i + s) mod n) reversed. A frame of every index, ADD over black, read back each frame
+{
+  const cyclePal = (pal, ranges, t, fps, tempo) => {
+    const out = pal.slice();
+    for (const c of ranges.slice(0, 4)) {
+      if (!c.on || !(c.rate > 0)) continue;
+      const a = Math.max(0, Math.min(255, Math.min(c.lo, c.hi))), b = Math.max(0, Math.min(255, Math.max(c.lo, c.hi))), n = b - a + 1;
+      if (n < 2) continue;
+      const steps = c.beat ? Math.floor(t * tempo * c.rate / (6000 * fps)) : Math.floor(t * c.rate / fps), s = ((steps % n) + n) % n, was = out.slice(a, b + 1);
+      for (let i = 0; i < n; ++i) out[a + i] = was[c.rev ? (i + s) % n : (i - s + n) % n];
+    }
+    return out;
+  };
+  const g8 = c4 => { const c5 = (c4 << 1) | (c4 >> 3); return (c5 << 3) | (c5 >> 2); };
+  let r = 777; const rnd = n => { r = (Math.imul(r, 1103515245) + 12345) >>> 0; return (r >>> 8) % n; };
+  let bad = 0, first = '', frames = 0;
+  for (let trial = 0; trial < 12; ++trial) {
+    const fps = trial & 1 ? 25 : 30, tempo = 6000 + rnd(14001), pal = Array.from({ length: 256 }, () => 1 + rnd(4095));
+    const ranges = Array.from({ length: 1 + rnd(4) }, () => ({ lo: rnd(256), hi: rnd(256), rate: rnd(5) ? 1 + rnd(60) : 0, beat: rnd(2), rev: rnd(2), on: rnd(6) ? 1 : 0 }));
+    if (trial === 0) ranges.splice(0, ranges.length, { lo: 10, hi: 13, rate: 6, beat: 0, rev: 0, on: 1 }, { lo: 12, hi: 40, rate: 2, beat: 1, rev: 1, on: 1 });
+    m._vse_init(fps); m._vse_clip_alloc(4, 1); m._vse_master(MS.TEMPO, tempo);
+    const pp = m._vse_clip_pal(4) >> 1, q = m._vse_clip_frame(4, 0);
+    for (let i = 0; i < 256; ++i) m.HEAPU16[pp + i] = pal[i];
+    for (let i = 0; i < 64000; ++i) m.HEAPU8[q + i] = i & 255;
+    m._vse_clip_cycle_clear(4); for (const c of ranges) m._vse_clip_cycle_add(4, c.lo, c.hi, c.rate, c.beat, c.rev, c.on);
+    set(0, P.GEN, GEN.CLIP); set(0, P.CLIP, 4); set(0, P.FADER, 255); set(0, P.BLEND, BLEND.ADD);
+    for (let t = 0; t < 70; ++t) {
+      const drew = m._vse_tick(), o = m._vse_rgba(), want = cyclePal(pal, ranges, t, fps, tempo); ++frames;
+      for (let k = 0; k < 256; ++k) {
+        const c = want[k];
+        if (!drew || m.HEAPU8[o + k * 4] !== g8((c >> 8) & 15) || m.HEAPU8[o + k * 4 + 1] !== g8((c >> 4) & 15) || m.HEAPU8[o + k * 4 + 2] !== g8(c & 15)) { ++bad; if (!first) first = 'trial ' + trial + ' frame ' + t + ' entry ' + k + (drew ? '' : ' not drawn'); break; }
+      }
+    }
+  }
+  check(!bad, 'colour cycling is the rule, ' + frames + ' frames of 256 entries' + (first ? ': ' + first : ''));
+}
+
+// ---- the DVE on a channel is PAINT's DVE (os/app/dve.js DV.stamp), pixel for pixel: a clip's one frame turned, the
+// frame the brush with its handle at its centre, posed at the picture's centre moved by X and Y. KEY over black is
+// DV.stamp's MATTE (index 0 left out); ADD over black, colour 0 not black, is its REPLACE (every pixel it reaches)
+{
+  const DV = require(join(root, 'ui', 'os', 'app', 'dve.js')), RA = require(join(root, 'ui', 'os', 'app', 'raster.js'));
+  const br = { w: 320, h: 200, px: new Uint8Array(64000), ox: 160, oy: 100, key: 0 };
+  for (let y = 0; y < 200; ++y) for (let x = 0; x < 320; ++x) br.px[y * 320 + x] = ((x >> 3) + (y >> 3)) % 5 ? 1 + (x * 7 + y * 3) % 200 : 0;
+  const pal = Array.from({ length: 256 }, (_, i) => (i * 37 + 0x111) & 0xFFF);
+  const g8 = c4 => { const c5 = (c4 << 1) | (c4 >> 3); return (c5 << 3) | (c5 >> 2); };
+  // poses: [ROT X, ROT Y, ROT Z (1024ths), X, Y, EYE]; a quarter turn about Z, tips, turns, the mirror, edge on, a
+  // corner behind the eye, and some at random
+  const poses = [[0, 0, 256, 0, 0, 256], [100, 0, 0, 0, 0, 256], [0, 150, 0, 30, -20, 256], [60, 1024 - 90, 33, -40, 25, 180], [400, 0, 0, 0, 0, 64],
+    [0, 512, 0, 0, 0, 256], [700, 300, 900, 10, 10, 1024], [0, 256, 0, 0, 0, 256], [0, 0, 512, -300, 150, 256]];
+  let r = 12345; const rnd = n => { r = (Math.imul(r, 1103515245) + 12345) >>> 0; return (r >>> 8) % n; };
+  for (let k = 0; k < 12; ++k) poses.push([rnd(1024), rnd(1024), rnd(1024), rnd(161) - 80, rnd(101) - 50, 64 + rnd(961)]);
+  for (const [blend, mode] of [['KEY', 'MATTE'], ['ADD', 'REPLACE']]) {
+    m._vse_init(30); m._vse_clip_alloc(2, 1);
+    const pp = m._vse_clip_pal(2) >> 1, q = m._vse_clip_frame(2, 0);
+    pal[0] = blend === 'ADD' ? 0x123 : 0;
+    for (let i = 0; i < 256; ++i) m.HEAPU16[pp + i] = pal[i];
+    m.HEAPU8.set(br.px, q);
+    set(0, P.GEN, GEN.CLIP); set(0, P.CLIP, 2); set(0, P.FADER, 255); set(0, P.BLEND, BLEND[blend]);
+    let bad = 0, lit = 0, first = '';
+    for (const [ax, ay, az, x, y, eye] of poses) {
+      set(0, P.ROT_X, ax); set(0, P.ROT_Y, ay); set(0, P.ROT_Z, az); set(0, P.X, x); set(0, P.Y, y); set(0, P.EYE, eye);
+      const drew = m._vse_tick(), o = m._vse_rgba(), chip = m.HEAPU8.subarray(o, o + 256000);
+      const b = RA.make(320, 200, 255); DV.stamp(b, br, { x: 160 + x, y: 100 + y, ax, ay, az }, { eye, mode });
+      let off = 0;
+      for (let i = 0; i < 64000; ++i) {
+        const k = b.px[i], c = k === 255 ? -1 : pal[k], want = c < 0 ? [0, 0, 0] : [g8((c >> 8) & 15), g8((c >> 4) & 15), g8(c & 15)];
+        if (c > 0) ++lit;
+        if (chip[i * 4] !== want[0] || chip[i * 4 + 1] !== want[1] || chip[i * 4 + 2] !== want[2]) ++off;
+      }
+      if (off || !drew) { ++bad; if (!first) first = [ax, ay, az, x, y, eye].join(',') + ': ' + off + ' pixels' + (drew ? '' : ', not drawn'); }
+    }
+    check(!bad && lit > 100000, blend + ' over black is DV.stamp\'s ' + mode + ', ' + poses.length + ' poses pixel for pixel (' + lit + ' lit)' + (first ? ': ' + first : ''));
+  }
+}
 
 if (failures) { console.log(failures + ' failure(s)'); process.exit(1); }
 console.log('vse88 wasm: ok');

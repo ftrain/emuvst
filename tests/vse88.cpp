@@ -266,6 +266,7 @@ static uint32_t apiRun() {
 
 static uint32_t secondRun();
 static uint32_t broadcastRun();
+static uint32_t paintRun();
 static void determinism() {
   uint32_t a = run(7, 60), b = run(7, 60), c = run(8, 60);
   CHECK(a == b, "the same seed, the same frames: %08x %08x", a, b);
@@ -284,6 +285,10 @@ static void determinism() {
   CHECK(three == broadcastRun(), "the broadcast look, the same each time");
   const uint32_t BROADCAST_GOLDEN = 0x93004b00u;  // also in tests/vse88.test.mjs
   CHECK(three == BROADCAST_GOLDEN, "the broadcast look's golden: %08x", three);
+  uint32_t paint = paintRun();
+  CHECK(paint == paintRun(), "the cycling and the DVE, the same each time");
+  const uint32_t PAINT_GOLDEN = 0xf5944af9u;  // also in tests/vse88.test.mjs
+  CHECK(paint == PAINT_GOLDEN, "the cycling and the DVE's golden: %08x", paint);
 }
 
 // The generators after the first three (43.8): each draws, from its seed, the same each time; a note changes it.
@@ -549,6 +554,174 @@ static void clips() {
   CHECK(c.picture().px[0] == 0, "an empty slot: black");
 }
 
+// Colour cycling (43.18): a clip's ranges turned as it plays. Each expectation is worked out here from the rule, not
+// from cyclePalette: after t frame periods, steps = floor(t x rate / fps) (with beat: floor(t x tempo x rate / (6000
+// fps))), s = steps mod n; forward, entry a + i shows what a + ((i - s) mod n) had; reversed, a + ((i + s) mod n).
+static Rgb12 turned(const std::array<Rgb12, 256> &p0, int a, int b, int64_t steps, bool rev, int e) {
+  int n = b - a + 1, s = int(steps % n), i = e - a;
+  return e < a || e > b ? p0[size_t(e)] : p0[size_t(a + (rev ? (i + s) % n : (i - s + n) % n))];
+}
+static void cycling() {
+  std::array<Rgb12, 256> p0{};
+  for (int k = 0; k < 256; ++k) p0[size_t(k)] = Rgb12((k * 37 + 5) & 0xFFF);
+  {  // forward, 6 steps a second at 30 fps over entries 10..13 (given high to low: either way round)
+    std::vector<Cycle> cy{{13, 10, 6, false, false, true}};
+    for (int t : {0, 4, 5, 9, 10, 17, 61, 300}) {
+      std::array<Rgb12, 256> p = p0;
+      cyclePalette(p, cy, t, 30, 12000);
+      bool ok = true;
+      for (int e = 0; e < 256; ++e) ok &= p[size_t(e)] == turned(p0, 10, 13, t * 6 / 30, false, e);
+      CHECK(ok, "cycling forward at frame %d", t);
+    }
+    std::array<Rgb12, 256> p = p0;
+    cyclePalette(p, cy, 5, 30, 12000);
+    CHECK(p[11] == p0[10] && p[10] == p0[13] && p[9] == p0[9] && p[14] == p0[14], "a step on: each colour one entry up, the last round to the first");
+  }
+  {  // reversed, at 25 fps, 3 steps a second over 200..207
+    std::vector<Cycle> cy{{200, 207, 3, false, true, true}};
+    for (int t : {1, 9, 25, 26, 77, 1000}) {
+      std::array<Rgb12, 256> p = p0;
+      cyclePalette(p, cy, t, 25, 12000);
+      bool ok = true;
+      for (int e = 0; e < 256; ++e) ok &= p[size_t(e)] == turned(p0, 200, 207, t * 3 / 25, true, e);
+      CHECK(ok, "cycling reversed at frame %d", t);
+    }
+  }
+  {  // two ranges overlapping: the second turns what the first left; a beat's steps at the tempo
+    std::vector<Cycle> cy{{1, 6, 30, false, false, true}, {4, 9, 2, true, true, true}};
+    for (int t : {1, 7, 15, 31, 45, 92}) {
+      std::array<Rgb12, 256> p = p0, mid{}, want{};
+      cyclePalette(p, cy, t, 30, 9000);  // 90 beats a minute: a beat every 20 frames
+      for (int e = 0; e < 256; ++e) mid[size_t(e)] = turned(p0, 1, 6, t, false, e);
+      for (int e = 0; e < 256; ++e) want[size_t(e)] = turned(mid, 4, 9, int64_t(t) * 9000 * 2 / (6000 * 30), true, e);
+      CHECK(p == want, "two ranges in order at frame %d", t);
+    }
+  }
+  {  // a range off, at rate 0, or of one entry does nothing
+    std::vector<Cycle> cy{{1, 9, 5, false, false, false}, {1, 9, 0, false, false, true}, {7, 7, 9, false, false, true}};
+    std::array<Rgb12, 256> p = p0;
+    cyclePalette(p, cy, 77, 30, 12000);
+    CHECK(p == p0, "off, still, or one entry: nothing turns");
+    CHECK(cycleCost(cy) == 0, "and costs nothing");
+  }
+  // through the chip: a CLIP whose frame is columns of entries 20..27 shows them turned, frame by frame, as it plays;
+  // the cost is 2 cycles an entry turned; a clip without ranges is drawn as it was
+  auto cp = std::make_unique<Chip>(30);
+  Chip &c = *cp;
+  Clip &k = c.clips[5];
+  k.pal = p0;
+  k.frames.assign(1, std::vector<uint8_t>(size_t(CLIP_PIXELS), 0));
+  for (int y = 0; y < CLIP_H; ++y) for (int x = 0; x < CLIP_W; ++x) k.frames[0][size_t(y * CLIP_W + x)] = uint8_t(20 + x % 8);
+  c.ch[0].gen = Gen::CLIP, c.ch[0].clip = 5, c.ch[0].fader = 255;
+  const uint32_t still = c.frameCost();
+  Picture flat; c.render(40, flat);
+  k.cycle = {{20, 27, 10, false, false, true}};
+  CHECK(c.frameCost() == still + 2 * 8, "cycling costs 2 cycles an entry: %u over %u", c.frameCost(), still);
+  bool ok = true;
+  for (int t = 0; t < 40; ++t) {
+    c.tick();
+    for (int x = 0; x < 8; ++x) ok &= c.picture().px[size_t(50 * W + x)] == widen(turned(p0, 20, 27, t * 10 / 30, false, 20 + x));
+  }
+  CHECK(ok, "the chip's picture turns as the rule says, a frame at a time");
+  k.cycle.clear();
+  Picture again; c.render(40, again);
+  CHECK(again.px == flat.px, "no ranges: drawn as before");
+}
+
+// The DVE on a channel (43.19): flat with no turn (whatever the eye), a quarter turn about Z stands the frame on end,
+// a half turn about Y mirrors it, edge on draws nothing; ZOOM scales the frame before the turn; the budget counts its box
+static void dve() {
+  CHECK(dveSin(0) == 0 && dveSin(256) == 4096 && dveSin(512) == 0 && dveSin(768) == -4096 && dveSin(-256) == -4096 && dveSin(128) == 2896, "the sine table's quadrants");
+  auto cp = std::make_unique<Chip>(30);
+  Chip &c = *cp;
+  Clip &k = c.clips[0];
+  for (int i = 0; i < 256; ++i) k.pal[size_t(i)] = Rgb12(i == 0 ? 0 : ((i * 53 + 7) & 0xFFF) | 0x111);
+  k.frames.assign(1, std::vector<uint8_t>(size_t(CLIP_PIXELS), 0));
+  for (int y = 0; y < CLIP_H; ++y) for (int x = 0; x < CLIP_W; ++x) k.frames[0][size_t(y * CLIP_W + x)] = uint8_t(1 + x % 200);  // (the column, so a mirror shows)
+  Channel &ch = c.ch[0];
+  ch.gen = Gen::CLIP, ch.clip = 0, ch.fader = 255, ch.blend = Blend::ADD;
+  auto lit = [](const Picture &p) { int n = 0; for (int i = 0; i < PIXELS; ++i) n += p.px[size_t(i)] != 0; return n; };
+  Picture flat, p;
+  c.render(0, flat);
+  const uint32_t flatCost = c.frameCost();
+  ch.eye = 90; c.render(0, p);
+  CHECK(p.px == flat.px && c.frameCost() == flatCost && !dveOf(ch).on, "no turn: flat as before, whatever the eye");
+  ch.eye = 256, ch.rotZ = 1024; c.render(0, p);
+  CHECK(p.px == flat.px, "a whole turn is no turn");
+  ch.rotZ = 256; c.render(0, p);  // (320 x 200 stood on end: 200 across, all 200 rows of it on the picture)
+  CHECK(lit(p) == 200 * 200, "a quarter turn about Z: 200 wide, clipped top and bottom: %d", lit(p));
+  CHECK(p.px[size_t(100 * W + 59)] == 0 && p.px[size_t(100 * W + 60)] != 0 && p.px[size_t(100 * W + 259)] != 0 && p.px[size_t(100 * W + 260)] == 0, "centred");
+  const Dve dz = dveOf(ch);
+  CHECK(c.frameCost() == dz.box() * uint32_t(genCost(Gen::CLIP) + blendCost(Blend::ADD) + DVE_COST) && dz.box() >= 200u * 200u, "its cost: the box it walks, %u pixels", dz.box());
+  ch.zoom = 128; c.render(0, p);
+  CHECK(lit(p) == 100 * 160, "ZOOM before the turn: half size, on end: %d", lit(p));
+  ch.zoom = 256, ch.rotZ = 0, ch.rotY = 512; c.render(0, p);
+  bool mirror = true;
+  for (int y = 0; y < H; y += 7) for (int x = 0; x < W; ++x) mirror &= p.px[size_t(y * W + x)] == flat.px[size_t(y * W + (W - 1 - x))];
+  CHECK(mirror, "half a turn about Y: its back, mirrored");
+  ch.rotY = 256; c.render(0, p);
+  CHECK(lit(p) == 0 && dveOf(ch).box() == 0 && c.frameCost() == 0, "edge on: nothing, at no cost");
+  ch.rotY = 128, ch.x = 40; c.render(0, p);  // (45 degrees about Y, moved right: narrower, its near side taller)
+  int x0 = W, x1 = -1, top = H, bottom = -1;
+  for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) if (p.px[size_t(y * W + x)]) x0 = std::min(x0, x), x1 = std::max(x1, x);
+  for (int y = 0; y < H; ++y) { if (p.px[size_t(y * W + x0)]) top = std::min(top, y), bottom = std::max(bottom, y); }
+  CHECK(x1 - x0 + 1 < 300 && x1 - x0 + 1 > 150 && x0 > 0, "turned 45 degrees: narrower: %d..%d", x0, x1);
+  int topR = H, bottomR = -1;
+  for (int y = 0; y < H; ++y) if (p.px[size_t(y * W + x1)]) topR = std::min(topR, y), bottomR = std::max(bottomR, y);
+  CHECK(bottom - top != bottomR - topR, "in perspective: one side taller than the other: %d %d", bottom - top, bottomR - topR);
+  ch.x = 0, ch.rotY = 0, ch.rotX = 400, ch.eye = 64; c.render(0, p);  // (tipped past the eye: drawn where it is in front)
+  CHECK(lit(p) > 0 && lit(p) < PIXELS && dveOf(ch).box() == uint32_t(PIXELS), "tipped toward the eye: the whole picture walked, part drawn: %d", lit(p));
+}
+
+// CLIP's STEP (its eighth setting): NOTES turns a page a note (a flipbook, through to its loop as time does); PITCH
+// picks the frame by the note, C3 the first
+static void clipStep() {
+  Chip c;
+  Clip &k = c.clips[1];
+  for (int f = 0; f < 5; ++f) { k.frames.push_back(std::vector<uint8_t>(size_t(CLIP_PIXELS), uint8_t(f + 1))); k.pal[size_t(f + 1)] = Rgb12(0x100 * (f + 1) + 0x0F0); }
+  c.ch[0].gen = Gen::CLIP, c.ch[0].clip = 1, c.ch[0].fader = 255, c.ch[0].knob[7] = 1;
+  auto shown = [&]() { c.tick(); for (int f = 0; f < 5; ++f) if (c.picture().px[0] == widen(k.pal[size_t(f + 1)])) return f; return -1; };
+  int a = shown(), b = shown(), d = shown();
+  CHECK(a == 0 && b == 0 && d == 0, "NOTES: still until a note: %d %d %d", a, b, d);
+  std::string seen;
+  for (int n = 0; n < 7; ++n) { c.noteOn(0, 60, 100); seen += char('0' + shown()); seen += char('0' + shown()); }
+  CHECK(seen == "11223344001122", "a page a note, round again: %s", seen.c_str());
+  c.ch[0].loopA = 2, c.ch[0].loopB = 4, c.ch[0].pingpong = true;
+  seen.clear();
+  for (int n = 0; n < 6; ++n) { c.noteOn(0, 60, 100); seen += char('0' + shown()); }
+  CHECK(seen == "322332", "its loop, back and forth (each end twice, as time plays it): %s", seen.c_str());
+  c.ch[0].knob[7] = 2, c.ch[0].loopA = 0, c.ch[0].loopB = 0, c.ch[0].pingpong = false;
+  seen.clear();
+  for (int note : {48, 49, 52, 53, 47, 60}) { c.noteOn(0, note, 100); seen += char('0' + shown()); }
+  CHECK(seen == "014042", "PITCH: C3 the first frame, round the clip: %s", seen.c_str());
+}
+
+// The colour cycling and the DVE through the API (tests/vse88.test.mjs plays the same to the same checksum): a clip
+// turned and cycled, a PLASMA tipped back, a CLIP cycling on the beat spun about Z and zoomed
+static uint32_t paintRun() {
+  auto cp = std::make_unique<Chip>(30);
+  Chip &c = *cp;
+  Clip &k = c.clips[3];
+  for (int i = 0; i < 256; ++i) k.pal[size_t(i)] = Rgb12(i ? ((i * 97 + 31) & 0xFFF) : 0);
+  for (int f = 0; f < 3; ++f) {
+    k.frames.push_back(std::vector<uint8_t>(size_t(CLIP_PIXELS), 0));
+    for (int y = 0; y < CLIP_H; ++y) for (int x = 0; x < CLIP_W; ++x) k.frames[size_t(f)][size_t(y * CLIP_W + x)] = uint8_t(((x / 10 + y / 10 + f) % 3) ? 0 : 1 + (x + y) % 64);
+  }
+  k.cycle = {{1, 32, 12, false, false, true}, {20, 64, 3, true, true, true}};
+  c.master.tempo = 13000;
+  c.ch[0].gen = Gen::PLASMA, c.ch[0].seed = 5, c.ch[0].fader = 255, c.ch[0].rotX = 960, c.ch[0].eye = 300;
+  c.ch[1].gen = Gen::CLIP, c.ch[1].clip = 3, c.ch[1].fader = 255, c.ch[1].blend = Blend::KEY, c.ch[1].speed = 32;
+  c.ch[1].x = 20, c.ch[1].y = -10, c.ch[1].zoom = 200;
+  uint32_t h = 0;
+  for (int t = 0; t < 45; ++t) {
+    c.ch[1].rotY = t * 9, c.ch[1].rotZ = t * 5;
+    if (t % 15 == 0) c.noteOn(1, 60, 100);
+    c.tick();
+    h = h * 31u + c.picture().checksum();
+  }
+  return h;
+}
+
 static void level() {
   Chip c;
   c.ch[0] = plasma(1, Blend::ADD);
@@ -639,6 +812,9 @@ int main() {
   crawl();
   cart();
   clips();
+  cycling();
+  dve();
+  clipStep();
   level();
   determinism();
   vram();

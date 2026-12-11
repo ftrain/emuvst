@@ -28,10 +28,11 @@ enum VseParam {
   P_GEN, P_SEED, P_SPEED, P_FADER, P_BLEND, P_MUTE, P_SOLO, P_ENV_ON, P_A, P_D, P_S, P_R, P_X, P_Y, P_ZOOM,
   P_LEVEL, P_WIPE, P_WIPE_POS, P_CLIP, P_LOOP_A, P_LOOP_B, P_PINGPONG, P_WIPE_SOFT, P_WIPE_BORDER, P_WIPE_BCOL, P_WIPE_REV, P_FONT, P_LOOK,
   P_K0, P_K1, P_K2, P_K3, P_K4, P_K5, P_K6, P_K7,  // the source page's settings (43.15)
+  P_ROT_X, P_ROT_Y, P_ROT_Z, P_EYE,                // the DVE (43.19): 1024ths of a turn each; the eye, 64..1024 pixels
   P_COUNT
 };
-// The master's, by number.
-enum VseMaster { M_TRAILS, M_ECHO, M_ECHO_MIX, M_STROBE, M_SCAN, M_PULSE, M_COUNT };
+// The master's, by number. TEMPO: the song's, hundredths of a beat a minute (what a beat is to colour cycling, 43.18).
+enum VseMaster { M_TRAILS, M_ECHO, M_ECHO_MIX, M_STROBE, M_SCAN, M_PULSE, M_TEMPO, M_COUNT };
 
 namespace {
 char text[256];  // the screen writes a string here (vse_buf), then names what it is for
@@ -77,6 +78,10 @@ VSE_API void vse_set(int ch, int param, int v) {
     case P_FONT: c.font = clamp(v, 0, vse88::FONTS - 1); break;
     case P_LOOK: c.look = clamp(v, 0, vse88::LOOKS - 1); break;
     case P_K0: case P_K1: case P_K2: case P_K3: case P_K4: case P_K5: case P_K6: case P_K7: c.knob[size_t(param - P_K0)] = clamp(v, 0, 255); break;
+    case P_ROT_X: c.rotX = ((v % 1024) + 1024) % 1024; break;  // (a turn and back is where it was: kept 0..1023)
+    case P_ROT_Y: c.rotY = ((v % 1024) + 1024) % 1024; break;
+    case P_ROT_Z: c.rotZ = ((v % 1024) + 1024) % 1024; break;
+    case P_EYE: c.eye = clamp(v, 64, 1024); break;
     default: break;
   }
 }
@@ -91,6 +96,7 @@ VSE_API void vse_master(int param, int v) {
     case M_STROBE: m.strobe = clamp(v, 0, 120); break;
     case M_SCAN: m.scan = clamp(v, 0, 255); break;
     case M_PULSE: m.pulse = clamp(v, 0, 64); break;
+    case M_TEMPO: m.tempo = clamp(v, 1000, 60000); break;
     default: break;
   }
 }
@@ -133,8 +139,19 @@ VSE_API int vse_clip_alloc(int slot, int frames) {
   vse88::Clip &k = the().clips[size_t(slot)];
   k.frames.assign(size_t(frames), std::vector<uint8_t>(size_t(vse88::CLIP_PIXELS), 0));
   k.pal.fill(0);
+  k.cycle.clear();
   return frames;
 }
+// A clip's colour cycling (43.18): its ranges cleared, then each added in order, at most four: its entries lo..hi
+// (either way round), rate (steps a second; with beat, steps a beat), rev (the other way), on.
+VSE_API void vse_clip_cycle_clear(int slot) { if (slot >= 0 && slot < vse88::CLIP_SLOTS) the().clips[size_t(slot)].cycle.clear(); }
+VSE_API void vse_clip_cycle_add(int slot, int lo, int hi, int rate, int beat, int rev, int on) {
+  if (slot < 0 || slot >= vse88::CLIP_SLOTS) return;
+  auto &cy = the().clips[size_t(slot)].cycle;
+  auto clamp = [](int x, int lo_, int hi_) { return x < lo_ ? lo_ : x > hi_ ? hi_ : x; };
+  if (cy.size() < size_t(vse88::CYCLES)) cy.push_back({clamp(lo, 0, 255), clamp(hi, 0, 255), clamp(rate, 0, 255), beat != 0, rev != 0, on != 0});
+}
+VSE_API int vse_clip_cycles(int slot) { return slot >= 0 && slot < vse88::CLIP_SLOTS ? int(the().clips[size_t(slot)].cycle.size()) : 0; }
 VSE_API uint8_t *vse_clip_frame(int slot, int i) {
   if (slot < 0 || slot >= vse88::CLIP_SLOTS) return nullptr;
   vse88::Clip &k = the().clips[size_t(slot)];

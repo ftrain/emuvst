@@ -15,6 +15,9 @@ void vse_title(int n1, int n2, int sung, int frac, int dots);
 int vse_clip_alloc(int slot, int frames);
 uint8_t *vse_clip_frame(int slot, int i);
 uint16_t *vse_clip_pal(int slot);
+void vse_clip_cycle_clear(int slot);
+void vse_clip_cycle_add(int slot, int lo, int hi, int rate, int beat, int rev, int on);
+int vse_clip_cycles(int slot);
 void vse_pitch_clear();
 void vse_pitch_add(int start, int len, int note);
 int vse_wipe_count();
@@ -44,8 +47,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   vse_init(r.byte() & 1 ? 25 : 30);
   int ticks = 0;
   for (int calls = 0; r.more() && calls < 400; ++calls) {
-    switch (r.byte() % 16) {
-      case 0: { const int ch = r.small(), p = r.byte() % 32, v = r.word(); vse_set(ch, p, v); break; }
+    switch (r.byte() % 18) {
+      case 0: { const int ch = r.small(), p = r.byte() % 48, v = r.word(); vse_set(ch, p, v); break; }
       case 1: { const int p = r.byte() % 8, v = r.word(); vse_master(p, v); break; }
       case 2: { const int ch = r.small(), n = r.word(); char *b = vse_buf(); for (int i = 0; i < 255; ++i) b[i] = char(r.byte()); vse_text(ch, n); break; }
       case 3: { const int n1 = r.word(), n2 = r.word(), sung = r.word(), frac = r.word(), dots = r.word(); vse_title(n1, n2, sung, frac, dots); break; }
@@ -59,6 +62,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       case 11: { const int ch = r.small(), p = r.word(), v = r.word(); vse_note_on(ch, p, v); break; }
       case 12: { const int ch = r.small(), p = r.word(); vse_note_off(ch, p); break; }
       case 13: vse_all_off(); break;
+      case 14: { const int slot = r.small(); vse_clip_cycle_clear(slot); vse_clip_cycles(slot); break; }
+      case 15: { const int slot = r.small(), lo = r.word(), hi = r.word(), rate = r.word(), f = r.byte(); vse_clip_cycle_add(slot, lo, hi, rate, f & 1, f & 2, f & 4); break; }
       default: if (ticks < 6) { ++ticks; vse_tick(); } break;
     }
   }

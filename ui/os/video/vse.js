@@ -20,8 +20,9 @@
 //   title(line1, line2, sung, frac, dots)  the karaoke title (each line at most 120)
 //   crawl(str|null, speed, bg, fg)    the news crawl, or none
 //   cart(on)                          TYPE CARTRIDGE 1 in its slot
-//   clip(slot, clip|null) -> frames   a clip memory slot: {pal: 256 x 12-bit colours, frames: [64000 bytes, ...]}; the
-//                                     frames that fitted (0: emptied)
+//   clip(slot, clip|null) -> frames   a clip memory slot: {pal: 256 x 12-bit colours, frames: [64000 bytes, ...],
+//                                     cycle: [{lo, hi, rate, beat, rev, on}, at most 4]}; the frames that fitted (0: emptied)
+//   cycle(slot, ranges)               a slot's colour cycling alone (43.18), its frames and palette kept
 //   pitch([{start, len, note}])       the karaoke pitch bars now
 //   noteOn(ch, note, vel)   noteOff(ch, note)   allOff()
 //   tick() -> bool                    a frame period; true if it drew a new picture
@@ -39,8 +40,9 @@ const X = window.S88Vse = /** @type {S88VseApi} */ ({});
 // the parameters by number (src/vse88/VseApi.cpp's VseParam, VseMaster)
 X.P = { GEN: 0, SEED: 1, SPEED: 2, FADER: 3, BLEND: 4, MUTE: 5, SOLO: 6, ENV_ON: 7, A: 8, D: 9, S: 10, R: 11, X: 12, Y: 13, ZOOM: 14,
   LEVEL: 15, WIPE: 16, WIPE_POS: 17, CLIP: 18, LOOP_A: 19, LOOP_B: 20, PINGPONG: 21,
-  WIPE_SOFT: 22, WIPE_BORDER: 23, WIPE_BCOL: 24, WIPE_REV: 25, FONT: 26, LOOK: 27, K0: 28 };
-X.MS = { TRAILS: 0, ECHO: 1, ECHO_MIX: 2, STROBE: 3, SCAN: 4, PULSE: 5 };
+  WIPE_SOFT: 22, WIPE_BORDER: 23, WIPE_BCOL: 24, WIPE_REV: 25, FONT: 26, LOOK: 27, K0: 28,
+  ROT_X: 36, ROT_Y: 37, ROT_Z: 38, EYE: 39 }; // (the DVE, 43.19: 1024ths of a turn; the eye 64..1024 pixels)
+X.MS = { TRAILS: 0, ECHO: 1, ECHO_MIX: 2, STROBE: 3, SCAN: 4, PULSE: 5, TEMPO: 6 }; // (TEMPO: hundredths of a beat a minute)
 
 // ======================================================================= the WebAssembly backend (the module's own calls)
 /** @returns {VseChip} */
@@ -48,6 +50,12 @@ const wasm = (/** @type {VseModule} */ m) => {
   let w = 320, h = 200;
   const put = (/** @type {unknown} */ str) => { const p = m._vse_buf(), b = String(str == null ? '' : str).slice(0, 255); for (let i = 0; i < b.length; ++i) m.HEAPU8[p + i] = b.charCodeAt(i) & 127; return b.length; };
   const read = (/** @type {number} */ n) => { const p = m._vse_buf(); let r = ''; for (let i = 0; i < n; ++i) r += String.fromCharCode(m.HEAPU8[p + i]); return r; };
+  // a slot's colour cycling: cleared, then each range in order (at most four; on unless it says 0)
+  const cycle = (/** @type {number} */ slot, /** @type {VidCycle[] | undefined} */ l) => {
+    if (!m._vse_clip_cycle_clear) return;
+    m._vse_clip_cycle_clear(slot);
+    for (const r of (l || []).slice(0, 4)) m._vse_clip_cycle_add(slot, r.lo | 0, r.hi | 0, r.rate | 0, r.beat ? 1 : 0, r.rev ? 1 : 0, r.on == null || r.on ? 1 : 0);
+  };
   return {
     start(fps, wide) { if (m._vse_size) { m._vse_size(wide ? 1 : 0); w = m._vse_w(); h = m._vse_h(); } m._vse_init(fps); return { w, h }; },
     set: (ch, p, v) => m._vse_set(ch, p, v | 0),
@@ -61,8 +69,10 @@ const wasm = (/** @type {VseModule} */ m) => {
       const n = m._vse_clip_alloc(slot, c.frames.length), pal = m._vse_clip_pal(slot) >> 1;
       for (let k = 0; k < 256; ++k) m.HEAPU16[pal + k] = c.pal[k] | 0;
       for (let f = 0; f < n; ++f) m.HEAPU8.set(c.frames[f], m._vse_clip_frame(slot, f));
+      cycle(slot, c.cycle);
       return n;
     },
+    cycle,
     pitch(bars) { m._vse_pitch_clear(); for (const b of bars || []) m._vse_pitch_add(b.start | 0, b.len | 0, b.note | 0); },
     noteOn: (ch, n, v) => m._vse_note_on(ch, n, v),
     noteOff: (ch, n) => m._vse_note_off(ch, n),
@@ -117,7 +127,7 @@ X.load = () => {
 // ======================================================================= the calls, to whichever backend is in
 // (each by name: the checker sees them as calls of unknown arguments)
 /** @typedef {Record<keyof VseChip, (...a: unknown[]) => unknown>} VseCalls */
-for (const k of /** @type {(keyof VseChip)[]} */ (['start', 'set', 'master', 'text', 'title', 'crawl', 'cart', 'clip', 'pitch', 'noteOn', 'noteOff', 'allOff', 'tick', 'stats',
+for (const k of /** @type {(keyof VseChip)[]} */ (['start', 'set', 'master', 'text', 'title', 'crawl', 'cart', 'clip', 'cycle', 'pitch', 'noteOn', 'noteOff', 'allOff', 'tick', 'stats',
   'opacity', 'note', 'checksum', 'rgba', 'wipeCount', 'wipeFamilies', 'wipeFamily', 'wipeName', 'familyName', 'wipeIcon']))
   /** @type {VseCalls} */ (/** @type {unknown} */ (X))[k] = (...a) => /** @type {VseCalls} */ (/** @type {unknown} */ (be))[k](...a);
 })();
