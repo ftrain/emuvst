@@ -30,7 +30,9 @@ interface Operator {
   [k: string]: any;
 }
 /** a TABLE operator's morph: from a frame, through stages (M.morph) */
-interface Morph { on: number; from: number; stages: { to?: number; time: number; sync: number; x?: number; y?: number; z?: number }[]; loop: number; [k: string]: any }
+/** a point on a cube (0..127 each way) */
+interface MorphPoint { x: number; y: number; z: number }
+interface Morph { on: number; from: number | MorphPoint; stages: { to?: number; time: number; sync: number; x?: number; y?: number; z?: number }[]; loop: number; [k: string]: any }
 /** an LFO (M.lfo); steps: DRAWN's table */
 interface Lfo {
   shape: number; rate: number; div: number; delay: number; retrig: number; uni: number; depth: number; glide: number; steps: number[];

@@ -430,8 +430,8 @@ function automorph(set, d, op, plays, x, y, w, h) {
     const p = fromXYZ(m, d), pt = m.from && typeof m.from === 'object';
     K.label('tb.mfrom', r.x, ly + 9, 34, 'FROM', 'ink', 'small');
     ['x', 'y', 'z'].forEach((key, axis) => K.field('tb.mf' + key, r.x + 36 + axis * 38, ly, 37, 18, { cmd: 'morph.from', get: () => p[axis], set: v => C.exec('morph.from', { axis, value: v }), min: 0, max: 127, step: 1, def: 0, bare: true, col: ['mR', 'mG', 'mB'][axis], tip: C.tipOf('morph.from', { axis }) }));
-    K.elide('tb.mfromk', r.x + 154, ly + 9, r.w - 154, pt ? 'A POINT' : 'FRAME ' + ((m.from | 0) + 1), 'g3', 'small');
-  } else K.elide('tb.mfrom', r.x, ly + 9, r.w, 'FROM FRAME ' + ((m.from | 0) + 1), 'ink', 'small');
+    K.elide('tb.mfromk', r.x + 154, ly + 9, r.w - 154, pt ? 'A POINT' : 'FRAME ' + ((/** @type {number} */ (m.from) | 0) + 1), 'g3', 'small');
+  } else K.elide('tb.mfrom', r.x, ly + 9, r.w, 'FROM FRAME ' + ((/** @type {number} */ (m.from) | 0) + 1), 'ink', 'small');
   m.stages.slice(0, rows - 1).forEach((st, k) => {
     const yy = ly + (k + 1) * rowH, p = stagePoint(st, d), name = st.x != null ? 'X' + p[0].toFixed(1) + ' Y' + p[1].toFixed(1) + ' Z' + p[2].toFixed(1) : 'FRAME ' + (((st.to || 0) | 0) + 1);
     if (st.x != null && isCube(d)) { // a point in the cube: X, Y and Z to set by hand
