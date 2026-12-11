@@ -1284,6 +1284,18 @@ module.exports = (H, assert) => {
     finally { M.noteOn = was; }
     assert.deepStrictEqual(on.map(x => x[1]), [38, 38, 38, 38], 'four notes on the track: ' + json(on)); assert(on.every(x => x[0] === m), 'on its track');
     assert.strictEqual(json(), before, 'the song untouched');
+    // yours kept into it: a theme on this track, found among the themes, loaded back; never a factory pattern's name
+    H.page('notes'); const mine = V.clone(V.pattern().notes);
+    await C.exec('library.keep', { value: 'HOUSE BASS' }, { confirmed: true }); await H.tick(2);
+    assert(!(L.user.library || []).some(u => u.name === 'HOUSE BASS'), 'not under a factory name');
+    await C.exec('library.keep', { value: 'MY BASS 88' }, { confirmed: true }); await H.tick(2);
+    const it = A.presetPicker({ for: 'library' }).items.find(i => i.name === 'MY BASS 88'); assert(it && it.src === 'USER', 'kept, among the themes');
+    C.exec('pattern.clear'); assert.strictEqual(V.pattern().notes.length, 0);
+    C.exec('preset.load', { for: 'library', name: 'MY BASS 88' }); assert.deepStrictEqual(V.pattern().notes.map(x => [x.s, x.n]), mine.map(x => [x.s, x.n]), 'loaded back');
+    keys(d); assert(!A.presetPicker({ for: 'library' }).items.some(i => i.name === 'MY BASS 88'), 'not among the drum patterns');
+    C.exec('library.open'); assert(U.page === 'files' && U.files.kind === 'library' && U.files.tab === 2, 'THE LIBRARY opened on FILES');
+    await C.exec('preset.delete', { kind: 'library', name: 'MY BASS 88' }, { confirmed: true }); await H.tick(2);
+    assert(!(L.user.library || []).length, 'deleted');
     U.files.kind = 'patches'; U.files.cat = 'ALL'; U.files.q = ''; U.files.sel = -1; U.files.tab = 0;
     Doc.load(JSON.parse(saved));
   };

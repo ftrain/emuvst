@@ -205,7 +205,7 @@ A.presetOps = (cx, rec) => {
 
 // THE LIBRARY: the factory's drum patterns and its genres' themes (the band's, ui/stellate.js), the themes in the song's
 // key and scale (docs/STELLATE88.md 50)
-A.patternLibrary = () => { const b = L.band(); return b && typeof b.library === 'function' ? /** @type {PickRec[]} */ (/** @type {unknown} */ (b.library(M.song.key, M.SCALES[M.song.scale || 'MINOR'] || M.SCALES.MINOR))) : []; };
+A.patternLibrary = () => { L.loadPresets('library'); const b = L.band(); return b && typeof b.library === 'function' ? /** @type {PickRec[]} */ (/** @type {unknown} */ (b.library(M.song.key, M.SCALES[M.song.scale || 'MINOR'] || M.SCALES.MINOR))) : []; };
 A.presetPicker = (cx = {}) => {
   const t = cx.t != null ? cx.t : U.track, tr = M.song.tracks[t], drum = tr.mode === 3;
   const want = cx.for || (drum ? (cx.pad != null ? 'pad' : 'kit') : 'patch');

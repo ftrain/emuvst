@@ -6832,8 +6832,14 @@ on the track's own sound at the song's tempo (`A.hearPattern`: notes on and off 
 pads by the kit's notes), the song untouched; hearing another stops the one playing. HI-RES and LO-RES FILES both
 have the search box and HEAR IT.
 
-Not yet (roadmap 3): browsing by feel, saving your own into it, GENRE DESIGN
+Yours go into it too: `library.keep` (NOTES, the GROOVES menu and LO-RES's PATTERN view) keeps the pattern you see
+under a name of yours (`L.saveUser('library', ...)`: `{name, mode, kind, pattern}`), with the track's kind, so a drum
+track's is among the drum patterns and any other's among the themes; a factory pattern's name is refused. They are
+listed as USER after the factory's, and deleted as any preset of yours. `library.open` goes to FILES with THE LIBRARY
+shown.
+
+Not yet (roadmap 3): browsing by feel, GENRE DESIGN
 drawing on it, a theme past one bar, a genre's colour, trim and tone shown. Tests: tests/ui/tests.js (each drum
 pattern once, a theme a genre per role, the kick of HOUSE DRUMS on pad 1 four to the floor, the tempo kept, drums
 refused off a drum track, HOUSE BASS on C2 then D2 with the key, FILES's LIBRARY with the lints, the search by
-genre, HEAR IT's four notes on the track and the song untouched).
+genre, HEAR IT's four notes on the track and the song untouched, yours kept and loaded back and deleted).

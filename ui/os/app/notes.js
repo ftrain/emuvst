@@ -147,6 +147,14 @@ C.defs('notes', [
   { id: 'menu.groove', args: { open: 'fn?' }, label: 'GROOVES', short: 'PRESET', icon: 'star', tip: 'Load a groove preset', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'groove.save', args: {}, label: 'SAVE AS GROOVE…', icon: 'save', tip: 'Keep this pattern as a groove preset', prompt: { title: 'SAVE GROOVE', text: 'A name for this groove:', value: c => c.pat.name }, gen: (c, r) => ({ value: 'G' + rnd(r, 99) }),
     run: (c, a) => L.saveUser('grooves', a.value, { name: a.value, mode: c.tr.mode, pattern: A.clone(c.pat) }).then(() => { Host.say('Saved groove ' + a.value); }) },
+  // into THE LIBRARY (spec 50): this pattern, kept with the track's kind (a drum track's among the drum patterns, the
+  // others among the themes), never under a factory pattern's name
+  { id: 'library.keep', args: {}, label: 'KEEP IN THE LIBRARY…', icon: 'save', tip: 'Keep this pattern in THE LIBRARY, with the factory\'s drum patterns and themes', prompt: { title: 'KEEP IN THE LIBRARY', text: 'A name for this pattern:', value: c => c.pat.name }, gen: (c, r) => ({ value: 'MINE ' + rnd(r, 99) }),
+    when: c => c.tr.mode !== 4 && c.pat.notes.length > 0, whyNot: 'A pattern with notes, on a track that is not AUDIO',
+    run: (c, a) => { const name = String(a.value || '').toUpperCase().trim().slice(0, 32);
+      if (!name || A.patternLibrary().some(r => r.src !== 'USER' && r.name === name)) { Host.say(name ? name + ' is a factory pattern\'s name' : 'It needs a name'); return; }
+      const mode = c.tr.mode === 3 ? 3 : c.tr.mode === 2 ? 1 : c.tr.mode;
+      return L.saveUser('library', name, { name, mode, kind: mode === 3 ? 'DRUMS' : 'THEME', pattern: A.clone(c.pat) }).then(() => { Host.say('Kept ' + name + ' in the library'); }); } },
   { id: 'pattern.name', args: {}, label: 'PATTERN NAME', noIcon: 'text', tip: 'Rename the pattern', value: { path: c => ['tracks', c.t, 'patterns', c.p, 'name'] }, gen: (c, r) => ({ value: 'P' + rnd(r, 99) }) },
   { id: 'pattern.len', args: {}, label: 'STEPS', short: 'STEPS', noIcon: 'a number', tip: 'Pattern length in steps', value: { path: c => ['tracks', c.t, 'patterns', c.p, 'len'], also: (c, a, v) => E.setPatternLength(c.s, c.t, c.p, v).slice(1) }, gen: (c, r) => ({ value: 1 + rnd(r, 64) }) },
   { id: 'track.div', args: {}, label: 'STEP', short: 'STEP', noIcon: 'a choice', tip: 'How long each step is', value: { path: c => ['tracks', c.t, 'div'], choices: () => D.DIVS }, gen: (c, r) => ({ value: rnd(r, 5) }) },
@@ -359,7 +367,7 @@ function grooveItems() {
   const pk = A.presetPicker({ for: 'grooves' });
   const items = pk.items.map((it) => /** @type {MenuItem} */ ( ({ cmd: 'preset.load', args: { for: 'grooves', name: it.name }, hint: it.src === 'USER' ? 'USER' : '' })));
   if (!items.length) items.push({ label: 'NO GROOVES YET', disabled: true });
-  items.push({ sep: true }, { cmd: 'groove.save' });
+  items.push({ sep: true }, { cmd: 'groove.save' }, { sep: true }, { cmd: 'library.open' }, { cmd: 'library.keep' });
   return items;
 }
 // a box gesture on a grid: noteIn(rect) -> the indexes inside

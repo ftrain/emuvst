@@ -412,6 +412,7 @@ function pattern(r) {
     { head: tr.name + ': ITS PATTERNS' }, ...pats,
     { row: [B('pattern.new', {}, 'NEW', 'plus'), B('pattern.dup', {}, 'DUPLICATE', 'dup'), B('pattern.clear', {}, 'INIT', 'init'), B('pattern.delete', {}, '', 'trash')] },
     { row: [B('lo.sheet', { kind: 'grooves' }, 'GROOVES', 'star'), B('groove.save', {}, 'SAVE AS GROOVE', 'save')] },
+    { row: [B('library.open', {}, 'THE LIBRARY', 'pPattern'), B('library.keep', {}, 'KEEP IN LIBRARY', 'save')] },
     drum ? null : { row: [B('notes.transpose', { d: -1 }, 'DOWN', 'down'), B('notes.transpose', { d: 1 }, 'UP', 'up'), B('track.snap', {}, 'SNAP TO SCALE', 'scale', { col: 'select' })] },
     drum ? null : { row: [{ pick: 'roll.fold', label: 'FOLD' }, { pick: 'roll.chord', label: 'DRAW' }] },
   ]);
@@ -442,7 +443,7 @@ LO.add({ key: 'notes', name: 'NOTES', icon: 'pPattern', tab: 'notes', hi: 'notes
     { key: 'subs', name: 'SUBS', covers: ['sub.*', 'roll.sub', 'lo.tool'] },
     { key: 'lanes', name: 'LANES', covers: ['lane.*'] },
     { key: 'mangles', name: 'MANGLES', covers: ['mangle.*'] },
-    { key: 'pattern', name: 'PATTERN', covers: ['pattern.*', 'track.div', 'groove.save', 'notes.transpose', 'track.snap', 'roll.fold', 'roll.chord'] },
+    { key: 'pattern', name: 'PATTERN', covers: ['pattern.*', 'track.div', 'groove.save', 'library.open', 'library.keep', 'notes.transpose', 'track.snap', 'roll.fold', 'roll.chord'] },
     { key: 'track', name: 'TRACK', covers: ['track.rename', 'track.dup', 'track.remove', 'track.move', 'track.select', 'track.add', 'track.addPreset', 'track.follow', 'follow.adopt', 'drum.sound', 'lo.track'] }],
   draw(r) { const v = LO.viewOf('notes'); if (v === 'steps') steps(r); else if (v === 'subs') subs(r); else if (v === 'edit') edit(r); else if (v === 'words') roll(r, true); else if (v === 'lanes') lanes(r); else if (v === 'mangles') mangles(r); else if (v === 'pattern') pattern(r); else if (v === 'track') track(r); else if (V.drum()) drums(r); else roll(r); } });
 })();

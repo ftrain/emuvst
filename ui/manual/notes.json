@@ -12,8 +12,8 @@
     {
       "name": "THE PATTERNS",
       "where": "along the top, beside the page's name",
-      "text": "A button for each pattern of the track, in the track's colour; the one lit is the one you see. Click one to edit it; while the machine plays, it starts from the next bar. The small buttons at the right make a new pattern, duplicate this one, delete it, or clear it. GROOVES loads a groove preset, or keeps this pattern as one of your own.",
-      "cmds": ["pattern.launch", "pattern.new", "pattern.dup", "pattern.delete", "pattern.clear", "menu.groove", "groove.save"]
+      "text": "A button for each pattern of the track, in the track's colour; the one lit is the one you see. Click one to edit it; while the machine plays, it starts from the next bar. The small buttons at the right make a new pattern, duplicate this one, delete it, or clear it. GROOVES loads a groove preset or keeps this pattern as one; its menu also opens THE LIBRARY and keeps the pattern there.",
+      "cmds": ["pattern.launch", "pattern.new", "pattern.dup", "pattern.delete", "pattern.clear", "menu.groove", "groove.save", "library.open", "library.keep"]
     },
     {
       "name": "THE TOOLS",

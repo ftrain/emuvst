@@ -43,8 +43,9 @@ DESIGN.
    browsed by genre, kind and feel, auditioned, and picked into a genre or a track's pattern. Your own patterns are
    saved into it too. GENRE DESIGN draws on it. A theme grows past one bar. A genre's colour, trim and tone are shown.
    *(2026-12-11, spec 50: the first part. The 307 different drum patterns (not 404: that many genres share them) and
-   the 1548 themes, a kind of preset; LOAD puts one in the track's pattern, a theme in the song's key and scale. The
-   rest of the item is still to do.)*
+   the 1548 themes, a kind of preset; LOAD puts one in the track's pattern, a theme in the song's key and scale; a
+   search by genre, HEAR IT, and yours kept into it. Still to do: by feel, GENRE DESIGN drawing on it, a theme past one
+   bar, a genre's colour, trim and tone.)*
 4. **THE BLOCKS**: every node kind with its page in the manual and a sound to hear it by. Blocks you make (a group of
    nodes saved as one, with its own inputs, outputs and knobs) can be used in any design. Then VOICE DESIGN and the
    **USER oscillator** (per voice, the harder one) are built from them.

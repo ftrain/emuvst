@@ -79,6 +79,8 @@ C.defs('files', [
       Host.say('Opened ' + M.song.name);
     } },
   { id: 'presets.kind', args: { v: 'int' }, label: 'PRESET KIND', short: (c, a) => KINDS[a.v][1], on: (c, a) => U.files.kind === KINDS[a.v][0], icon: (c, a) => KINDS[a.v][2], tip: (c, a) => 'Presets: ' + KINDS[a.v][1].toLowerCase(), gen: (c, r) => ({ v: rnd(r, KINDS.length) }), run: (c, a) => { U.files.kind = KINDS[a.v][0]; U.files.cat = 'ALL'; U.files.q = ''; U.files.sel = -1; } },
+  { id: 'library.open', args: {}, label: 'THE LIBRARY…', icon: 'pPattern', tip: 'Drum patterns and themes from every genre, and yours: pick one for this pattern', gen: () => ({}),
+    run: () => { Object.assign(U.files, { tab: 2, kind: 'library', cat: 'ALL', q: '', sel: -1 }); Host.go('files'); } },
   { id: 'presets.search', args: { value: 'str' }, label: 'FIND A PRESET', noIcon: 'text', tip: 'Type part of a name, or of a genre: the list shows only those',
     gen: (c, r) => ({ value: ['HOUSE', 'DUB', 'BASS', ''][rnd(r, 4)] }), run: (c, a) => { U.files.q = String(a.value || '').toUpperCase().slice(0, 24); U.files.sel = -1; } },
   { id: 'presets.cat', args: { cat: 'str' }, label: 'PRESET CATEGORY', icon: 'folder', tip: (c, a) => 'Show ' + a.cat, gen: (c, r) => { const cats = /** @type {string[]} */ (['ALL']).concat([...new Set(allOf(U.files.kind).map(catOf))]); return { cat: cats[rnd(r, cats.length)] }; }, run: (c, a) => { U.files.cat = a.cat; U.files.sel = -1; } },
