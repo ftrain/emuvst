@@ -87,7 +87,7 @@ function waveStrip(drv, pt, x, y, w, h, o) {
   for (let j = 0; j < vis && s0 + j < n; ++j) {
     const i = s0 + j, rw = rows[i], cx = x + 2 + j * cw, play = i === o.play || (o.play === -2 && last && last.row === i), sel = i === o.sel; // (past the END: the last row holds)
     G.fill(cx, y + 2, cw - 2, h - 4, play ? 'well2' : sel ? 'wellLine' : 'well'); G.frame(cx, y + 2, cw - 2, h - 4, play ? 'amber' : sel ? 'wellHi' : 'wellLine2');
-    if (rw.c === 1) { const ax = cx + 3, aw = cw - 8, my = y + h / 2; G.line(ax, my, ax + aw, my, 'wellText'); G.fill(ax + 1, my - 1, 1, 3, 'wellText'); G.fill(ax + 2, my - 2, 1, 5, 'wellText'); if (cw >= 26) K.label(id + '.l' + i, cx + 2, y + h - 9, cw - 5, 'TO ' + hex(rw.v | 0), 'wellText', 'small'); }
+    if (rw.c === 1) { const ax = cx + 3, aw = cw - 8, my = y + h / 2; G.line(ax, my, ax + aw, my, 'wellText'); G.fill(ax + 1, my - 1, 1, 3, 'wellText'); G.fill(ax + 2, my - 2, 1, 5, 'wellText'); if (cw >= 26) K.label(id + '.l' + i, cx + 2, y + h - 9, cw - 5, (G.tw('TO ' + hex(rw.v | 0), 'small') <= cw - 5 ? 'TO ' : '') + hex(rw.v | 0), 'wellText', 'small'); } // (a narrow cell: the row alone)
     else if (rw.c === 2) { G.fill(cx + Math.round(cw / 2) - 2, y + 6, 2, h - 12, 'white'); }
     else {
       const v = (rw.v | 0) < 0 ? ((op.wave || 0) | 0) : rw.v | 0, f = waveFn(kind, v, pw), dim = (rw.f | 0) & 12;
