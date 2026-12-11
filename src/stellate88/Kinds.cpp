@@ -1,0 +1,194 @@
+// The kinds' table and what they share (Kinds.h). A new kind: its models in a file of its own, a row here, its type
+// at the end of Model.h's OpType, and the same row in ui/model.js (build/s88kinds --js prints it).
+#include "Kinds.h"
+#include "Model.h"
+#include "Samples.h"
+#include <cstring>
+#include <string>
+
+namespace s88 {
+namespace kind {
+namespace {
+
+// ---- PHYS: physical models past the pluck. A waveguide pipe (a reed, a jet), a bowed string, a modal bank (a bell,
+// a bar, a mallet's tuned bar, a disc, a tube), a string scanned as a wave
+const Model PHYS_MODELS[] = { REED, JET, BOWED, BELL, BAR, MALLET, DISC, TUBE, SCANNED };
+constexpr unsigned WIND = 0x3, BOW = 0x4, MODAL = 0xF8, SCAN = 0x100;
+const Field PHYS_FIELDS[] = {
+    { "pos", "BREATH", "How hard it is blown", WIND },
+    { "pos", "BOW", "How hard the bow presses", BOW },
+    { "pos", "HARD", "The mallet, soft felt to hard wood", MODAL | SCAN },
+    { "posY", "REED", "The reed, soft to stiff. JET: the lip, far to near", WIND },
+    { "posY", "PLACE", "Where the bow sits, from the bridge up the string", BOW },
+    { "posY", "PLACE", "Where it is struck, the edge to the middle", MODAL | SCAN },
+    { "posZ", "SPEED", "How fast the string moves under the scan", SCAN },
+    { "damp", "DAMP", "How quickly it dies away", 0 },
+    { "snap", "NOISE", "Breath in the tone", WIND },
+};
+// ---- ADD: additive in full. Sixteen drawn partials each with its own envelope; a sample analysed into partials as
+// it plays and resynthesised
+const Model ADD_MODELS[] = { DRAWN, RESYNTH };
+const Field ADD_FIELDS[] = {
+    { "partials", "PARTIALS", "The sixteen partials, drawn", 0 },
+    { "pos", "TILT", "Partial envelopes: left the highs swell late, right they die first", 0 },
+    { "posY", "STRETCH", "The partials pulled apart, as a stiff string or a bell has them", 0 },
+    { "posZ", "MORPH", "From the drawn partials to the ones found in the sample", 0x2 },
+    { "sample", "SAMPLE", "The sample analysed into partials", 0x2 },
+    { "dens", "SPEED", "How fast it moves through the sample. 0 holds one moment", 0x2 },
+};
+// ---- SPECTRA: a phase vocoder on the operator's sample: time and pitch apart, a moment held, the bands blurred
+const Model SPECTRA_MODELS[] = { STRETCH, FREEZE, SMEAR };
+const Field SPECTRA_FIELDS[] = {
+    { "sample", "SAMPLE", "The sample the vocoder reads", 0 },
+    { "pos", "PLACE", "Where in the sample. Move it to scrub", 0 },
+    { "posY", "SPEED", "Time through the sample, pitch apart: 0 still, the middle as recorded", 0x5 },
+    { "posZ", "BLUR", "Each band slow to change: the sound smeared in time", 0 },
+};
+// ---- VECTOR: four sources mixed by a joystick, and wave sequencing: a chain of waves in time
+const Model VECTOR_MODELS[] = { JOYSTICK, SEQUENCE, SHUFFLE };
+const Field VECTOR_FIELDS[] = {
+    { "table", "SET", "The wavetable set: its frames are the sources", 0 },
+    { "pos", "X", "The joystick, left to right", 0x1 },
+    { "posY", "Y", "The joystick, down to up", 0x1 },
+    { "detune", "SPRD", "The four sources tuned apart", 0x1 },
+    { "dens", "STEP", "How long each wave lasts, by the tempo: short to long", 0x6 },
+    { "damp", "XFADE", "Steps cut hard, or each wave fading into the next", 0x6 },
+};
+// ---- LA: linear arithmetic. A sampled attack joined to a synthesised sustain
+const Model LA_MODELS[] = { LA_SAW, LA_SQUARE, LA_PULSE, LA_TRIANGLE, LA_SINE };
+const Field LA_FIELDS[] = {
+    { "sample", "ATTACK", "The sampled attack", 0 },
+    { "pos", "JOIN", "How long the attack plays before the sustain takes over", 0 },
+    { "posY", "TONE", "How bright the sustain is", 0 },
+    { "snap", "MIX", "How loud the attack is against the sustain", 0 },
+    { "pw", "PW", "Pulse width", 0x4 },
+    { "start", "START", "Where in the sample the attack starts", 0 },
+};
+// ---- SHAPER: waveshaping. A sine through Chebyshev polynomials (a bar a harmonic) or a drawn transfer curve
+const Model SHAPER_MODELS[] = { CHEBYSHEV, CURVE };
+const Field SHAPER_FIELDS[] = {
+    { "partials", "CURVE", "CHEBYSHEV: a bar a harmonic. CURVE: the transfer curve, drawn", 0 },
+    { "pos", "DRIVE", "How far the sine is pushed into the curve", 0 },
+    { "posY", "ENV", "The envelope pushes it further: brighter when louder", 0 },
+    { "posZ", "BIAS", "Pushed off centre: the even harmonics", 0 },
+};
+// ---- FORMANT: the research studios' formant methods. FOF (a grain a formant a period), VOSIM (a burst of squared
+// sines a period) and LPC (a buzz through a ten-pole lattice: built-in vowels, or a sample analysed as it plays)
+const Model FORMANT_MODELS[] = { FOF, VOSIM, LPC, LPC_SAMPLE };
+const Field FORMANT_FIELDS[] = {
+    { "pos", "VOWEL", "The vowel, A E I O U", 0x5 },
+    { "pos", "FORMANT", "The formant, low to high", 0x2 },
+    { "pos", "PLACE", "Where in the sample. Move it to scrub", 0x8 },
+    { "posY", "SIZE", "The throat, big to small", 0x5 },
+    { "posY", "PULSES", "Pulses a period, 1 to 8", 0x2 },
+    { "posY", "SPEED", "How fast it moves through the sample. 0 holds one moment", 0x8 },
+    { "posZ", "EDGE", "Soft to buzzy", 0x3 },
+    { "posZ", "BREATH", "From a buzz to a whisper", 0xC },
+    { "sample", "SAMPLE", "The speech the predictor follows", 0x8 },
+};
+// ---- CHAOS: chaotic oscillators (two attractors read as audio) and maps (iterated at the pitch)
+const Model CHAOS_MODELS[] = { LORENZ, ROSSLER, LOGISTIC, HENON };
+const Field CHAOS_FIELDS[] = {
+    { "pos", "CHAOS", "From a steady orbit to chaos", 0 },
+    { "posY", "SMOOTH", "The steps of the map glided", 0xC },
+};
+
+template <class T, size_t N> constexpr int count(const T (&)[N]) { return int(N); }
+#define S88_KIND(name, tip, cost, M, F) { name, tip, cost, count(M), M, count(F), F }
+// (in the order of Model.h's OpType, from OP_PHYS)
+const Def DEFS[] = {
+    S88_KIND("PHYS", "Blown, bowed and struck: physical models", 4, PHYS_MODELS, PHYS_FIELDS),
+    S88_KIND("ADD", "Additive: partials with their own envelopes", 6, ADD_MODELS, ADD_FIELDS),
+    S88_KIND("SPECTRA", "Phase vocoder: freeze, stretch, blur", 12, SPECTRA_MODELS, SPECTRA_FIELDS),
+    S88_KIND("VECTOR", "Four waves by joystick, or in sequence", 4, VECTOR_MODELS, VECTOR_FIELDS),
+    S88_KIND("LA", "A sampled attack, a synthesised sustain", 3, LA_MODELS, LA_FIELDS),
+    S88_KIND("SHAPER", "Waveshaping: Chebyshev and drawn curves", 2, SHAPER_MODELS, SHAPER_FIELDS),
+    S88_KIND("FORMANT", "Formant waves: FOF, VOSIM, LPC", 6, FORMANT_MODELS, FORMANT_FIELDS),
+    S88_KIND("CHAOS", "Chaotic oscillators and maps", 2, CHAOS_MODELS, CHAOS_FIELDS),
+};
+#undef S88_KIND
+
+struct Twiddle {
+    float c[512], s[512];
+    Twiddle() { for (int i = 0; i < 512; ++i) { c[i] = float(s88m::cos(2 * PI * i / 1024)); s[i] = float(s88m::sin(2 * PI * i / 1024)); } }
+};
+const Twiddle TW;
+
+} // namespace
+
+const Def* defOf(int opType) { return opType >= OP_PHYS && opType < OP_PHYS + count(DEFS) ? &DEFS[opType - OP_PHYS] : nullptr; }
+
+void noteOn(State& s, float* buf, const Ctl& c) {
+    const Def* d = defOf(c.op->type);
+    s.tick = nullptr;
+    s.model = -1;
+    if (d == nullptr) return;
+    s.model = c.wave < 0 ? 0 : c.wave >= d->nModels ? d->nModels - 1 : c.wave;
+    std::memset(buf, 0, sizeof(float) * memLen);
+    std::memset(s.st, 0, sizeof s.st);
+    const Model& m = d->models[s.model];
+    m.start({ buf, s.st }, c);
+    s.tick = m.tick;
+}
+
+void control(State& s, float* buf, const Ctl& c) {
+    const Def* d = defOf(c.op->type);
+    if (d == nullptr) { s.tick = nullptr; return; }
+    const int want = c.wave < 0 ? 0 : c.wave >= d->nModels ? d->nModels - 1 : c.wave;
+    if (want != s.model || s.tick == nullptr) noteOn(s, buf, c); // (the model changed under the note: it starts again)
+    d->models[s.model].block({ buf, s.st }, c);
+}
+
+const char* jsTable() {
+    static std::string js;
+    if (!js.empty()) return js.c_str();
+    for (const Def& d : DEFS) {
+        js += std::string("  ") + d.name + ": { tip: '" + d.tip + "', cost: " + std::to_string(d.cost) + ", models: [";
+        for (int m = 0; m < d.nModels; ++m) js += std::string(m ? ", '" : "'") + d.models[m].name + "'";
+        js += "], fields: [";
+        for (int f = 0; f < d.nFields; ++f)
+            js += std::string(f ? ", ['" : "['") + d.fields[f].key + "', '" + d.fields[f].label + "', '" + d.fields[f].tip + "', " + std::to_string(d.fields[f].models) + "]";
+        js += "] },\n";
+    }
+    return js.c_str();
+}
+
+void fft(float* re, float* im, int n, bool inv) {
+    for (int i = 1, j = 0; i < n; ++i) { // bit reversal
+        int bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) { const float a = re[i]; re[i] = re[j]; re[j] = a; const float b = im[i]; im[i] = im[j]; im[j] = b; }
+    }
+    for (int len = 2; len <= n; len <<= 1) {
+        const int half = len >> 1, step = 1024 / len;
+        for (int i = 0; i < n; i += len)
+            for (int k = 0; k < half; ++k) {
+                const float c = TW.c[k * step], s = inv ? TW.s[k * step] : -TW.s[k * step];
+                const float xr = re[i + k + half] * c - im[i + k + half] * s, xi = re[i + k + half] * s + im[i + k + half] * c;
+                re[i + k + half] = re[i + k] - xr; im[i + k + half] = im[i + k] - xi;
+                re[i + k] += xr; im[i + k] += xi;
+            }
+    }
+}
+
+double sampleHz(const Sample& s) { return 440.0 * s88m::pow(2.0, (double(s.root) + double(s.tune) / 100 - 69) / 12); }
+
+void vowelAt(float x, float size, float* f, float* a, float* b) {
+    // A E I O U, a tenor's: five formants each (hertz), their levels (dB) and bandwidths (hertz)
+    static const float F[5][5] = { { 650, 1080, 2650, 2900, 3250 }, { 400, 1700, 2600, 3200, 3580 }, { 290, 1870, 2800, 3250, 3540 }, { 400, 800, 2600, 2800, 3000 }, { 350, 600, 2700, 2900, 3300 } };
+    static const float A[5][5] = { { 0, -6, -7, -8, -22 }, { 0, -14, -12, -14, -20 }, { 0, -15, -18, -20, -30 }, { 0, -10, -12, -12, -26 }, { 0, -20, -17, -14, -26 } };
+    static const float B[5][5] = { { 80, 90, 120, 130, 140 }, { 70, 80, 100, 120, 120 }, { 40, 90, 100, 120, 120 }, { 40, 80, 100, 120, 120 }, { 40, 60, 100, 120, 120 } };
+    const float p = clip(x, 0, 1) * 4;
+    const int i = p >= 4 ? 3 : int(p);
+    const float t = p - float(i);
+    const float k = float(s88m::pow(2.0, double(clip(size, 0, 1)) - 0.5)); // SIZE: the formants half an octave down to half up
+    for (int q = 0; q < 5; ++q) {
+        f[q] = (F[i][q] + (F[i + 1][q] - F[i][q]) * t) * k;
+        a[q] = float(s88m::pow(10.0, double(A[i][q] + (A[i + 1][q] - A[i][q]) * t) / 20));
+        b[q] = B[i][q] + (B[i + 1][q] - B[i][q]) * t;
+    }
+}
+
+} // namespace kind
+} // namespace s88

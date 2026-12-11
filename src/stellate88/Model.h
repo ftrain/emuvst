@@ -24,7 +24,9 @@ constexpr int numFx = 3;
 // the ISD-88's operator types (spec section 1), by their names in the song
 // OP_MANGLE: a version 3 song's MANGLE operator (its chain moved onto the operator to its left by the migration to
 // version 4, Song3.cpp migrateSong); never made now, and if met, played as OFF. Its place kept: tables count by kind
-enum OpType { OP_OFF, OP_OSC, OP_FM, OP_TABLE, OP_PD, OP_PLUCK, OP_SAMPLE, OP_VOICE, OP_DRUM, OP_MANGLE, OP_TYPE_COUNT };
+enum OpType { OP_OFF, OP_OSC, OP_FM, OP_TABLE, OP_PD, OP_PLUCK, OP_SAMPLE, OP_VOICE, OP_DRUM, OP_MANGLE,
+              OP_PHYS, OP_ADD, OP_SPECTRA, OP_VECTOR, OP_LA, OP_SHAPER, OP_FORMANT, OP_CHAOS, // (roadmap 1c, section 54: Kinds.h; a kind's WAVE is its model)
+              OP_TYPE_COUNT };
 // PULSE&TRI and PULSE&TRI&SAW (section 24): the STELLATE 84's other AND-ed waves, at 11 and 12 (8..10 were version 1's tables:
 // an OSC with one of those loads as a TABLE)
 // Section 31: the library (13..28: band-limited tables made at load, OscLib.h, a SUPERSAW and ADDITIVE drawn partials)

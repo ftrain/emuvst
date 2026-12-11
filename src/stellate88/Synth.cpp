@@ -414,7 +414,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         }
         case OP_DRUM: s.dr.start(rnd(t)); break;
         case OP_VOICE: if (voiceOp < 0) voiceOp = i; s.mt = 0; break; // (mt: the vowel square's path, from the note)
-        default: break;
+        default: if (o.type >= OP_PHYS) kindStart(s, o, note, v.vel, rnd(t)); break; // (section 54: Kinds.h)
         }
     }
     { // (52, LIVE) the first LIVE operator takes this voice's machine, its design bound afresh; the others play their print
@@ -1058,7 +1058,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             d.accent = v.accent ? clampf(v.accAmt, 0, 1) : 0.f;
             break;
         }
-        default: break;
+        default: if (o.type >= OP_PHYS) { nus[k] = 1; kindBlock(s, o, v, opHz[k], n, clampf((o.pos + tpos) / 127, 0, 1), clampf((o.posY + tLane[1] + tposY) / 127, 0, 1), clampf((o.posZ + tLane[2] + tposZ) / 127, 0, 1)); } break; // (section 54)
         }
     }
     b.fm = fm;
@@ -1166,6 +1166,8 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                 mono = s.liveY;
             } else if (o.type == OP_DRUM) {
                 mono = drumSample(s.dr, dp[k], pm);
+            } else if (o.type >= OP_PHYS) { // (section 54: a kind's model, a sample at a time)
+                mono = s.kind.tick != nullptr ? s.kind.tick({ s.pl.buf, s.kind.st }, ring ? 0.f : pm + fbk) * (ring ? ringIn : 1.f) * rsign : 0.f;
             } else for (int u = 0; u < nu; ++u) {
                 float w = 0;
                 if (o.type == OP_SAMPLE) {

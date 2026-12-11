@@ -1,0 +1,312 @@
+// Section 54 (docs/STELLATE88.md): the synthesis kinds past DRUM (roadmap 1c; src/stellate88/Kinds.h).
+//   the table: the engine's names and prices are Kinds.cpp's, and ui/model.js M.KINDS is the same table, line for line
+//   every model of every kind sounds, stays in range and plays the same twice
+//   each kind renders what it should: a bowed string and a blown pipe sustain at the key's pitch, a bell's partials are
+//   not harmonics, the freeze holds a spectrum, a partial has its own envelope, a formant stays put across the keys ...
+//   build/s88kinds --js prints the screen's table; --time each kind's cost a sample
+#include "../src/stellate88/Kinds.h"
+#include "../src/stellate88/Studio.h"
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace s88;
+
+namespace {
+int failures = 0;
+void check(bool ok, const std::string& what) {
+    std::printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str());
+    if (!ok) ++failures;
+}
+constexpr double SR = 48000;
+std::string lj, lw, tj, tw;
+std::string readFile(const std::string& p) { std::ifstream f(p, std::ios::binary); std::stringstream s; s << f.rdbuf(); return s.str(); }
+
+// a song of one POLY track, its sound one operator (JSON, without its braces); notes [s, n, l] in sixteenths (0.125 s)
+std::string song(const std::string& op, const std::string& notes) {
+    return "{\"v\":3,\"name\":\"K\",\"bpm\":120,\"key\":0,\"scale\":\"MINOR\",\"master\":80,\"machine\":{\"dac\":\"CLEAN\"},\"tracks\":[{\"name\":\"A\",\"mode\":0,\"level\":80,\"pan\":0,"
+           "\"sends\":[0,0,0],\"follow\":\"OFF\",\"patch\":{\"name\":\"P\",\"algo\":11,\"filter\":0,\"level\":90,\"slop\":0,\"ops\":[{" + op + "},{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}],"
+           "\"lfo\":[{\"shape\":0,\"rate\":70},{\"shape\":7,\"rate\":30}],\"mod\":[]},\"patterns\":[{\"name\":\"A\",\"len\":64,\"notes\":[" + notes + "]}]}],\"scenes\":[{\"id\":\"s1\",\"pats\":[0]}],"
+           "\"sections\":[{\"scene\":\"s1\",\"bars\":4}],\"fx\":[{\"type\":\"HALL\",\"ret\":0},{\"type\":\"ECHO\",\"ret\":0},{\"type\":\"ENSEMBLE\",\"ret\":0}]}";
+}
+std::string op(const std::string& type, int wave, const std::string& more = "", const std::string& env = "\"a\":5,\"d\":400,\"s\":100,\"r\":200") {
+    return "\"type\":\"" + type + "\",\"wave\":" + std::to_string(wave) + ",\"level\":80,\"env\":{" + env + "}" + more;
+}
+std::string note(int n, int len = 24, int at = 0) { return "{\"s\":" + std::to_string(at) + ",\"n\":" + std::to_string(n) + ",\"l\":" + std::to_string(len) + ",\"v\":100}"; }
+
+std::vector<float> render(const std::string& s, double secs = 2.5, double* nsPerSample = nullptr) {
+    Studio st;
+    st.prepare(SR, 256);
+    st.loadLibrary(lj, reinterpret_cast<const uint8_t*>(lw.data()), lw.size());
+    st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+    st.setSong(s);
+    st.command({ Command::Play });
+    std::vector<float> L(256), R(256), out;
+    const auto t0 = std::chrono::steady_clock::now();
+    for (int b = 0; b < int(secs * SR / 256); ++b) { st.engine().process(L.data(), R.data(), nullptr, 256); st.idle(); out.insert(out.end(), L.begin(), L.end()); }
+    if (nsPerSample != nullptr) *nsPerSample = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - t0).count() / double(out.size());
+    return out;
+}
+double rms(const std::vector<float>& a, double t0, double t1) {
+    double e = 0;
+    const size_t i0 = size_t(t0 * SR), i1 = std::min(a.size(), size_t(t1 * SR));
+    for (size_t i = i0; i < i1; ++i) e += double(a[i]) * a[i];
+    return i1 > i0 ? std::sqrt(e / double(i1 - i0)) : 0;
+}
+double peak(const std::vector<float>& a) { double m = 0; for (float v : a) m = std::max(m, double(std::fabs(v))); return m; }
+bool finite(const std::vector<float>& a) { for (float v : a) if (!std::isfinite(v)) return false; return true; }
+// how much of the signal is at hz, over t0..t1 (a Hann window's amplitude)
+double at(const std::vector<float>& a, double hz, double t0, double t1) {
+    const size_t i0 = size_t(t0 * SR), i1 = std::min(a.size(), size_t(t1 * SR));
+    double re = 0, im = 0;
+    for (size_t i = i0; i < i1; ++i) {
+        const double w = 0.5 - 0.5 * std::cos(2 * M_PI * double(i - i0) / double(i1 - i0)), p = 2 * M_PI * hz * double(i) / SR;
+        re += a[i] * w * std::cos(p); im += a[i] * w * std::sin(p);
+    }
+    return i1 > i0 ? 4 * std::sqrt(re * re + im * im) / double(i1 - i0) : 0;
+}
+// the loudest of at() within a few percent of hz (a partial a little off where it is looked for)
+double near(const std::vector<float>& a, double hz, double t0, double t1, double within = 0.02) {
+    double m = 0;
+    for (int k = -8; k <= 8; ++k) m = std::max(m, at(a, hz * (1 + within * k / 8), t0, t1));
+    return m;
+}
+// the pitch over t0..t1: the lag the signal best repeats at (lo..hi hertz)
+double pitch(const std::vector<float>& a, double t0, double t1, double lo = 50, double hi = 1500) {
+    const size_t i0 = size_t(t0 * SR), i1 = std::min(a.size(), size_t(t1 * SR));
+    const int l0 = int(SR / hi), l1 = int(SR / lo);
+    std::vector<double> r(size_t(l1 + 2));
+    double r0 = 0;
+    for (size_t i = i0; i < i1; ++i) r0 += double(a[i]) * a[i];
+    for (int lag = l0 - 1; lag <= l1 + 1; ++lag) { double s = 0; for (size_t i = i0; i + size_t(lag) < i1; ++i) s += double(a[i]) * a[i + size_t(lag)]; r[size_t(lag)] = s * double(i1 - i0) / double(i1 - i0 - size_t(lag)); }
+    int best = -1;
+    for (int lag = l0; lag <= l1; ++lag) // the first peak nearly as high as the highest (not a multiple of the period)
+        if (r[size_t(lag)] > r[size_t(lag - 1)] && r[size_t(lag)] >= r[size_t(lag + 1)] && r[size_t(lag)] > 0.8 * r0) { best = lag; break; }
+    if (best < 0) { double m = -1e30; for (int lag = l0; lag <= l1; ++lag) if (r[size_t(lag)] > m) { m = r[size_t(lag)]; best = lag; } }
+    const double y0 = r[size_t(best - 1)], y1 = r[size_t(best)], y2 = r[size_t(best + 1)], d = y0 - 2 * y1 + y2;
+    return SR / (best + (std::fabs(d) > 1e-12 ? 0.5 * (y0 - y2) / d : 0));
+}
+double cents(double hz, double want) { return 1200 * std::log2(hz / want); }
+double hzOf(int n) { return 440 * std::pow(2.0, (n - 69) / 12.0); }
+std::string num(double v) { char b[32]; std::snprintf(b, sizeof b, "%.3g", v); return b; }
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc > 1 && std::strcmp(argv[1], "--js") == 0) { std::printf("%s", kind::jsTable()); return 0; }
+    std::string ui = "ui";
+    for (const char* d : { "ui", "../ui", "../../ui" }) if (std::ifstream(std::string(d) + "/tables.json")) { ui = d; break; }
+    lj = readFile(ui + "/samples.json"); lw = readFile(ui + "/samples.wav"); tj = readFile(ui + "/tables.json"); tw = readFile(ui + "/tables.wav");
+    const bool timing = argc > 1 && std::strcmp(argv[1], "--time") == 0;
+    const std::string SMP = ",\"sample\":\"CHOIR AAH\"";
+
+    // ---------------------------------------------------------------- the table
+    {
+        bool names = true, costs = true;
+        int kinds = 0;
+        for (int t = OP_PHYS; t < OP_TYPE_COUNT; ++t) {
+            const kind::Def* d = kind::defOf(t);
+            if (d == nullptr) { names = false; continue; }
+            ++kinds;
+            names = names && std::string(d->name) == OP_TYPE_NAMES[t];
+            costs = costs && d->cost == OP_COST[t];
+        }
+        check(kinds == OP_TYPE_COUNT - OP_PHYS && names, "every operator type past MANGLE is a kind, under the name the song gives it");
+        check(costs, "a kind's price in the pool is the one OP_COST charges");
+        check(kind::defOf(OP_DRUM) == nullptr && kind::defOf(OP_OFF) == nullptr && kind::defOf(OP_TYPE_COUNT) == nullptr, "the first nine are not kinds");
+        const std::string js = readFile(ui + "/model.js"), want = kind::jsTable();
+        check(js.find(want) != std::string::npos, "ui/model.js M.KINDS is the engine's table, line for line (build/s88kinds --js prints it)");
+    }
+
+    // ---------------------------------------------------------------- every model: sounds, in range, twice the same
+    {
+        std::string silent, loud, twice, timed;
+        for (int t = OP_PHYS; t < OP_TYPE_COUNT; ++t) {
+            const kind::Def* d = kind::defOf(t);
+            for (int m = 0; d != nullptr && m < d->nModels; ++m) {
+                const std::string s = song(op(d->name, m, SMP + ",\"partials\":[100,60,40,30,20,15,10,8,6,5,4,3,2,2,1,1]"), note(57, 16) + "," + note(64, 8, 20));
+                double ns = 0;
+                const auto a = render(s, 4.0, &ns), b = render(s, 4.0);
+                const std::string name = std::string(" ") + d->name + ":" + d->models[m].name;
+                const double r = rms(a, 0.2, 1.5), p = peak(a);
+                if (!(r > 2e-3) || !finite(a)) silent += name + " " + num(r);
+                if (!(p < 1.2) || !(r < 0.35)) loud += name + " " + num(p) + "/" + num(r);
+                if (a != b) twice += name;
+                if (timing) std::printf("     %-22s rms %.3f peak %.3f  %5.0f ns a sample\n", name.c_str(), r, p, ns);
+            }
+        }
+        check(silent.empty(), "every model of every kind sounds" + silent);
+        check(loud.empty(), "and none is far louder than the rest" + loud);
+        check(twice.empty(), "and plays the same twice" + twice);
+    }
+
+    // ---------------------------------------------------------------- PHYS
+    {
+        const int n = 57; // A3, 220 Hz
+        const auto bow = render(song(op("PHYS", 2, ",\"pos\":70,\"posY\":40,\"damp\":20"), note(n, 28)), 4.0);
+        check(rms(bow, 2.5, 3.2) > 0.6 * rms(bow, 0.8, 1.5) && rms(bow, 2.5, 3.2) > 0.01, "a bowed string sustains for as long as the bow moves (" + num(rms(bow, 0.8, 1.5)) + " then " + num(rms(bow, 2.5, 3.2)) + ")");
+        check(std::fabs(cents(pitch(bow, 1.0, 1.5), hzOf(n))) < 25, "at the key's pitch (" + num(cents(pitch(bow, 1.0, 1.5), hzOf(n))) + " cents)");
+        check(rms(bow, 3.9, 4.0) < 0.2 * rms(bow, 2.5, 3.2), "and stops when the bow does");
+        const auto reed = render(song(op("PHYS", 0, ",\"pos\":70,\"posY\":50,\"damp\":30,\"snap\":20"), note(n, 28)), 4.0);
+        check(rms(reed, 2.5, 3.2) > 0.6 * rms(reed, 0.8, 1.5) && rms(reed, 2.5, 3.2) > 0.01, "a blown reed pipe sustains");
+        check(std::fabs(cents(pitch(reed, 1.0, 1.5), hzOf(n))) < 25, "at the key's pitch (" + num(cents(pitch(reed, 1.0, 1.5), hzOf(n))) + " cents)");
+        check(near(reed, hzOf(n) * 3, 1.0, 2.0) > 3 * near(reed, hzOf(n) * 2, 1.0, 2.0), "a pipe closed at the reed: the odd harmonics over the even");
+        const auto jet = render(song(op("PHYS", 1, ",\"pos\":60,\"posY\":50,\"damp\":30,\"snap\":20"), note(n + 12, 28)), 4.0);
+        check(rms(jet, 2.5, 3.2) > 0.6 * rms(jet, 0.8, 1.5) && rms(jet, 2.5, 3.2) > 0.01, "a jet-blown pipe sustains");
+        check(std::fabs(cents(pitch(jet, 1.0, 1.5), hzOf(n + 12))) < 40, "at the key's pitch (" + num(cents(pitch(jet, 1.0, 1.5), hzOf(n + 12))) + " cents)");
+        // the bell: its partials where a bell's are (the tierce a minor third over the prime, the hum an octave under), not at harmonics
+        const auto bell = render(song(op("PHYS", 3, ",\"pos\":90,\"posY\":60,\"damp\":15", "\"a\":0,\"d\":400,\"s\":100,\"r\":2000"), note(n + 12, 28)), 3.0);
+        const double f = hzOf(n + 12), prime = near(bell, f, 0.1, 1.1, 0.004);
+        check(near(bell, f * 1.183, 0.1, 1.1, 0.004) > 0.2 * prime && near(bell, f * 2.514, 0.1, 1.1, 0.004) > 0.05 * prime && near(bell, f * 0.5, 0.1, 1.1, 0.004) > 0.2 * prime,
+              "the bell's partials are inharmonic: the hum, the tierce (1.183) and 2.514 times the prime are there");
+        check(near(bell, f * 3.5, 0.1, 1.1, 0.004) < 0.02 * prime && near(bell, f * 1.75, 0.1, 1.1, 0.004) < 0.03 * prime, "and nothing between them");
+        check(rms(bell, 2.0, 2.5) < 0.7 * rms(bell, 0.1, 0.6) && rms(bell, 2.0, 2.5) > 0.02 * rms(bell, 0.1, 0.6), "struck once, it rings and dies away");
+        const auto bar = render(song(op("PHYS", 4, ",\"pos\":90,\"posY\":30,\"damp\":30", "\"a\":0,\"d\":400,\"s\":100,\"r\":2000"), note(n, 28)), 2.0);
+        check(near(bar, hzOf(n) * 2.756, 0.05, 0.6, 0.004) > 10 * near(bar, hzOf(n) * 2, 0.05, 0.6, 0.004), "a bar's second mode is 2.756 times its first, not twice");
+        const auto scan = render(song(op("PHYS", 8, ",\"pos\":80,\"posY\":30,\"posZ\":70,\"damp\":10"), note(n, 28)), 3.0);
+        const double early = near(scan, hzOf(n) * 3, 0.05, 0.4) / near(scan, hzOf(n), 0.05, 0.4), late = near(scan, hzOf(n) * 3, 2.0, 2.5) / near(scan, hzOf(n), 2.0, 2.5);
+        check(std::fabs(cents(pitch(scan, 0.3, 0.8), hzOf(n))) < 10 && std::fabs(std::log(early / late)) > 0.3, "a scanned string plays at the key's pitch, its timbre moving as the string does (" + num(early) + " to " + num(late) + ")");
+    }
+
+    // ---------------------------------------------------------------- ADD
+    {
+        const int n = 57;
+        const double f = hzOf(n);
+        const std::string parts = ",\"partials\":[100,0,0,0,0,0,0,100,0,0,0,0,0,0,0,0]";
+        const auto flat = render(song(op("ADD", 0, parts + ",\"pos\":64", "\"a\":2,\"d\":300,\"s\":100,\"r\":200"), note(n, 28)), 3.0);
+        const auto right = render(song(op("ADD", 0, parts + ",\"pos\":127", "\"a\":2,\"d\":300,\"s\":100,\"r\":200"), note(n, 28)), 3.0);
+        const auto left = render(song(op("ADD", 0, parts + ",\"pos\":0", "\"a\":2,\"d\":300,\"s\":100,\"r\":200"), note(n, 28)), 3.0);
+        const auto ratio = [&](const std::vector<float>& a, double t) { const double w = t < 0.01 ? 0.04 : 0.15; return at(a, f * 8, t, t + w) / at(a, f, t, t + w); };
+        check(std::fabs(ratio(flat, 0.05) - 1) < 0.1 && std::fabs(ratio(flat, 2.0) - 1) < 0.1, "ADD, no tilt: the partials as drawn, all note long");
+        check(ratio(right, 0.0) > 0.6 && ratio(right, 2.0) < 0.4 && ratio(right, 2.0) < 0.6 * ratio(right, 0.0), "TILT right: the eighth partial dies away under the first (" + num(ratio(right, 0.02)) + " then " + num(ratio(right, 2.0)) + ")");
+        check(ratio(left, 0.02) < 0.5 && ratio(left, 2.0) > 0.9, "TILT left: it swells in after it (" + num(ratio(left, 0.02)) + " then " + num(ratio(left, 2.0)) + ")");
+        const auto str = render(song(op("ADD", 0, parts + ",\"pos\":64,\"posY\":127"), note(n, 28)), 1.5);
+        check(near(str, f * 8 * std::sqrt(1 + 0.004 * 64), 0.5, 1.2, 0.003) > 20 * near(str, f * 8, 0.5, 1.2, 0.003), "STRETCH: the eighth partial sharp of eight times the first");
+        // RESYNTH: the sample's harmonics, at the key's pitch whatever the sample's own; SPEED 0 holds a moment
+        const std::string org = ",\"sample\":\"DRAWBAR ORGAN\"", rs = ",\"partials\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"posZ\":127,\"pos\":64" + org;
+        const auto re = render(song(op("ADD", 1, rs + ",\"dens\":50"), note(n, 28)), 3.0), up = render(song(op("ADD", 1, rs + ",\"dens\":50"), note(n + 7, 28)), 3.0);
+        check(rms(re, 0.5, 1.5) > 0.005 && std::fabs(cents(pitch(re, 0.5, 1.0), f)) < 10 && std::fabs(cents(pitch(up, 0.5, 1.0), hzOf(n + 7))) < 10,
+              "RESYNTH: the sample's partials found and played at the key's pitch (" + num(cents(pitch(re, 0.5, 1.0), f)) + " and " + num(cents(pitch(up, 0.5, 1.0), hzOf(n + 7))) + " cents)");
+        const auto src = render(song(op("SAMPLE", 0, org), note(n, 28)), 3.0);
+        double dot = 0, ea = 0, eb = 0;
+        for (int h = 1; h <= 10; ++h) { const double x = at(re, f * h, 0.5, 1.5), y = near(src, f * h, 0.5, 1.5, 0.01); dot += x * y; ea += x * x; eb += y * y; }
+        check(dot / std::sqrt(ea * eb + 1e-30) > 0.9, "and they are the sample's: its first ten harmonics, alike (" + num(dot / std::sqrt(ea * eb + 1e-30)) + ")");
+        const auto held = render(song(op("ADD", 1, ",\"partials\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"posZ\":127,\"pos\":64,\"sample\":\"XYLOPHONE\",\"start\":10,\"dens\":0"), note(n, 28)), 3.0);
+        check(rms(held, 2.5, 3.0) > 0.8 * rms(held, 0.5, 1.0) && rms(held, 2.5, 3.0) > 0.003, "SPEED 0 holds one moment of a sample that dies away");
+    }
+
+    // ---------------------------------------------------------------- SPECTRA
+    {
+        const int n = 60;
+        // a sample that dies away (a piano string), frozen a quarter of the way in: the spectrum there, held
+        const std::string pn = ",\"sample\":\"XYLOPHONE\"";
+        const auto fz = render(song(op("SPECTRA", 1, pn + ",\"pos\":25,\"posY\":64"), note(n, 40)), 5.5);
+        const auto plain = render(song(op("SAMPLE", 0, pn), note(n, 40)), 5.5);
+        const double f0 = pitch(plain, 0.05, 0.3, 100, 2000);
+        double dot = 0, ea = 0, eb = 0;
+        for (int h = 1; h <= 12; ++h) { const double x = near(fz, f0 * h, 1.0, 1.5), y = near(fz, f0 * h, 4.0, 4.5); dot += x * y; ea += x * x; eb += y * y; }
+        const double alike = dot / std::sqrt(ea * eb + 1e-30), loud = rms(fz, 4.0, 4.5) / rms(fz, 1.0, 1.5);
+        check(alike > 0.99 && loud > 0.7 && loud < 1.4 && rms(fz, 4.0, 4.5) > 0.005, "the freeze holds a spectrum: twelve harmonics three seconds apart, alike (" + num(alike) + "), as loud (" + num(loud) + ")");
+        check(rms(plain, 4.0, 4.5) < 0.02 * rms(fz, 4.0, 4.5), "long after the sample itself has died away");
+        const std::string og = ",\"sample\":\"DRAWBAR ORGAN\"";
+        const auto fo = render(song(op("SPECTRA", 1, og + ",\"pos\":40,\"posY\":64"), note(n, 40)), 3.0), po = render(song(op("SAMPLE", 0, og), note(n, 40)), 3.0);
+        check(std::fabs(cents(pitch(fo, 1.0, 1.5), pitch(po, 1.0, 1.5))) < 5, "at the pitch the sample plays the key at (" + num(cents(pitch(fo, 1.0, 1.5), pitch(po, 1.0, 1.5))) + " cents; the bar struck " + num(cents(pitch(fz, 2.0, 2.5, 100, 2000), f0)) + ")");
+        // STRETCH: half speed takes twice as long to reach the same moment; the pitch is the key's either way
+        const std::string xy = ",\"sample\":\"XYLOPHONE\"";
+        const auto one = render(song(op("SPECTRA", 0, xy + ",\"pos\":0,\"posY\":64"), note(n, 40)), 3.0), half = render(song(op("SPECTRA", 0, xy + ",\"pos\":0,\"posY\":32"), note(n, 40)), 3.0);
+        const double d1 = rms(one, 0.20, 0.30) / rms(one, 0.05, 0.15), d2 = rms(half, 0.40, 0.60) / rms(half, 0.10, 0.30);
+        check(std::fabs(std::log(d1 / d2)) < 0.5 && rms(half, 0.2, 0.3) > 1.3 * rms(one, 0.2, 0.3), "STRETCH at half speed: the sample's decay takes twice as long (" + num(d1) + " and " + num(d2) + ")");
+        check(std::fabs(cents(pitch(half, 0.1, 0.3, 100, 2000), pitch(one, 0.05, 0.15, 100, 2000))) < 20, "and its pitch does not move");
+        const auto blur = render(song(op("SPECTRA", 0, xy + ",\"pos\":0,\"posY\":64,\"posZ\":127"), note(n, 40)), 3.0);
+        check(rms(blur, 0.5, 0.7) > 3 * rms(one, 0.5, 0.7), "BLUR: each band slow to fall, the strike smeared on");
+    }
+
+    // ---------------------------------------------------------------- VECTOR
+    {
+        const int n = 57;
+        const std::string set = ",\"table\":\"SAW\"";
+        const auto a = render(song(op("VECTOR", 0, set + ",\"pos\":0,\"posY\":0,\"detune\":0"), note(n, 28)), 1.5), d = render(song(op("VECTOR", 0, set + ",\"pos\":127,\"posY\":127,\"detune\":0"), note(n, 28)), 1.5);
+        const auto tab0 = render(song(op("TABLE", 0, set + ",\"pos\":0"), note(n, 28)), 1.5), tab1 = render(song(op("TABLE", 0, set + ",\"pos\":127"), note(n, 28)), 1.5);
+        const auto like = [&](const std::vector<float>& x, const std::vector<float>& y) { double dot = 0, ea = 0, eb = 0; for (int h = 1; h <= 12; ++h) { const double p = at(x, hzOf(n) * h, 0.5, 1.0), q = at(y, hzOf(n) * h, 0.5, 1.0); dot += p * q; ea += p * p; eb += q * q; } return dot / std::sqrt(ea * eb + 1e-30); };
+        check(like(a, tab0) > 0.999 && like(d, tab1) > 0.999, "the joystick in a corner: that source alone, the set's first frame or its last");
+        const auto mid = render(song(op("VECTOR", 0, set + ",\"pos\":64,\"posY\":64,\"detune\":20"), note(n, 28)), 3.0);
+        double lo = 1e9, hi = 0;
+        for (double t = 0.5; t < 2.4; t += 0.05) { const double r = rms(mid, t, t + 0.05); lo = std::min(lo, r); hi = std::max(hi, r); }
+        check(hi > 1.15 * lo, "in the middle, four sources tuned apart: they beat (" + num(lo) + " to " + num(hi) + ")");
+        // SEQUENCE: a wave a step (a quarter note, 0.5 s), round the set
+        const auto seq = render(song(op("VECTOR", 1, set + ",\"dens\":45,\"damp\":0"), note(n, 60)), 6.0);
+        const auto bright = [&](double t) { return at(seq, hzOf(n) * 6, t, t + 0.3) / (at(seq, hzOf(n), t, t + 0.3) + 1e-9); };
+        check(std::fabs(std::log((bright(0.1) + 1e-6) / (bright(0.6) + 1e-6))) > 0.05 || std::fabs(std::log((bright(0.6) + 1e-6) / (bright(1.1) + 1e-6))) > 0.05, "SEQUENCE: the wave changes a step at a time (" + num(bright(0.1)) + ", " + num(bright(0.6)) + ", " + num(bright(1.1)) + ")");
+    }
+
+    // ---------------------------------------------------------------- LA
+    {
+        const int n = 57;
+        const std::string att = ",\"sample\":\"XYLOPHONE\",\"pos\":40,\"posY\":127";
+        const auto la = render(song(op("LA", 0, att + ",\"snap\":100"), note(n, 28)), 3.0), dry = render(song(op("LA", 0, att + ",\"snap\":0"), note(n, 28)), 3.0);
+        double diffEarly = 0, diffLate = 0;
+        for (size_t i = 0; i < size_t(0.1 * SR); ++i) diffEarly = std::max(diffEarly, double(std::fabs(la[i] - dry[i])));
+        for (size_t i = size_t(1.5 * SR); i < size_t(2.5 * SR); ++i) diffLate = std::max(diffLate, double(std::fabs(la[i] - dry[i])));
+        check(diffEarly > 0.01 && diffLate < 1e-6, "LA: the sampled attack is the note's first moments only");
+        check(rms(la, 2.0, 2.5) > 0.02 && std::fabs(cents(pitch(la, 2.0, 2.5), hzOf(n))) < 5 && at(la, hzOf(n) * 2, 2.0, 2.5) > 0.3 * at(la, hzOf(n), 2.0, 2.5), "and a synthesised saw sustains after it, at the key's pitch");
+    }
+
+    // ---------------------------------------------------------------- SHAPER
+    {
+        const int n = 57;
+        const double f = hzOf(n);
+        const auto h3 = render(song(op("SHAPER", 0, ",\"partials\":[0,0,100,0,0,0,0,0,0,0,0,0,0,0,0,0],\"pos\":127,\"posY\":0,\"posZ\":0"), note(n, 28)), 1.5);
+        check(at(h3, f * 3, 0.5, 1.0) > 50 * at(h3, f, 0.5, 1.0) && at(h3, f * 3, 0.5, 1.0) > 50 * at(h3, f * 2, 0.5, 1.0) && at(h3, f * 3, 0.5, 1.0) > 50 * at(h3, f * 5, 0.5, 1.0), "CHEBYSHEV: the third bar alone at full drive is the third harmonic alone");
+        const std::string mix = ",\"partials\":[100,0,60,0,40,0,0,0,0,0,0,0,0,0,0,0]";
+        const auto lo = render(song(op("SHAPER", 0, mix + ",\"pos\":30"), note(n, 28)), 1.5), hi = render(song(op("SHAPER", 0, mix + ",\"pos\":127"), note(n, 28)), 1.5);
+        check(at(hi, f * 5, 0.5, 1.0) / at(hi, f, 0.5, 1.0) > 4 * at(lo, f * 5, 0.5, 1.0) / at(lo, f, 0.5, 1.0), "DRIVE is the timbre: the fifth harmonic comes in as the sine is pushed");
+        const auto bias = render(song(op("SHAPER", 0, mix + ",\"pos\":100,\"posZ\":100"), note(n, 28)), 1.5);
+        check(at(bias, f * 2, 0.5, 1.0) > 10 * at(hi, f * 2, 0.5, 1.0), "BIAS brings the even harmonics");
+        const auto cv = render(song(op("SHAPER", 1, ",\"partials\":[0,0,0,0,10,25,40,50,50,60,75,90,100,100,100,100],\"pos\":127"), note(n, 28)), 1.5);
+        check(rms(cv, 0.5, 1.0) > 0.01 && at(cv, f * 3, 0.5, 1.0) > 0.02 * at(cv, f, 0.5, 1.0), "CURVE: a drawn curve that flattens at its ends clips the sine (the third harmonic)");
+    }
+
+    // ---------------------------------------------------------------- FORMANT
+    {
+        // the loudest harmonic near 650 Hz (the vowel A's first formant), on two keys an octave apart
+        const auto peakNear = [&](const std::vector<float>& a, double f0, double lo, double hi) { double best = 0, m = 0; for (int h = 1; h * f0 < hi; ++h) if (h * f0 > lo) { const double v = at(a, h * f0, 0.5, 1.2); if (v > m) { m = v; best = h * f0; } } return best; };
+        for (const char* nm : { "FOF", "LPC" }) {
+            const int model = std::strcmp(nm, "FOF") == 0 ? 0 : 2;
+            const auto a = render(song(op("FORMANT", model, ",\"pos\":0,\"posY\":64,\"posZ\":" + std::string(model ? "0" : "80")), note(45, 12)), 1.5), b = render(song(op("FORMANT", model, ",\"pos\":0,\"posY\":64,\"posZ\":" + std::string(model ? "0" : "80")), note(57, 12)), 1.5);
+            const double pa = peakNear(a, hzOf(45), 300, 1000), pb = peakNear(b, hzOf(57), 300, 1000);
+            check(std::fabs(pa - 650) < 130 && std::fabs(pb - 650) <= 220 && std::fabs(cents(pitch(a, 0.5, 1.0), hzOf(45))) < 10, std::string(nm) + ": the vowel A's first formant stays near 650 Hz on any key (" + num(pa) + ", " + num(pb) + "), the pitch the key's");
+            const auto e = render(song(op("FORMANT", model, ",\"pos\":64,\"posY\":64,\"posZ\":" + std::string(model ? "0" : "80")), note(45, 12)), 1.5);
+            check(at(e, hzOf(45) * 3, 0.5, 1.2) > 2 * at(e, hzOf(45) * 6, 0.5, 1.2) && at(a, hzOf(45) * 6, 0.5, 1.2) > at(a, hzOf(45) * 3, 0.5, 1.2), std::string(nm) + ": VOWEL moves it (I's is under 330 Hz)");
+        }
+        const auto v1 = render(song(op("FORMANT", 1, ",\"pos\":60,\"posY\":50,\"posZ\":30"), note(45, 12)), 1.5), v2 = render(song(op("FORMANT", 1, ",\"pos\":60,\"posY\":50,\"posZ\":30"), note(52, 12)), 1.5);
+        const double fv = 200 * std::pow(2.0, 60.0 / 127 * 4.5);
+        check(std::fabs(peakNear(v1, hzOf(45), 400, 3000) - fv) < 150 && std::fabs(peakNear(v2, hzOf(52), 400, 3000) - fv) < 200, "VOSIM: the pulses' rate is the formant, on any key (" + num(peakNear(v1, hzOf(45), 400, 3000)) + ", " + num(peakNear(v2, hzOf(52), 400, 3000)) + " for " + num(fv) + ")");
+        const auto ls = render(song(op("FORMANT", 3, SMP + ",\"pos\":10,\"posY\":64,\"posZ\":0"), note(45, 20)), 2.5);
+        check(rms(ls, 0.5, 1.5) > 0.005 && std::fabs(cents(pitch(ls, 0.5, 1.0), hzOf(45))) < 10, "LPC SAMPLE: the sample's formants on a buzz at the key's pitch");
+        const auto src = render(song(op("SAMPLE", 0, SMP), note(57, 20)), 2.5);
+        const auto band = [&](const std::vector<float>& a, double f0, double lo, double hi) { double e = 0; for (int h = 1; h * f0 < hi; ++h) if (h * f0 >= lo) { const double v = at(a, h * f0, 0.5, 1.5); e += v * v; } return e; };
+        const double tiltL = band(ls, hzOf(45), 300, 1200) / (band(ls, hzOf(45), 2000, 5000) + 1e-12), tiltS = band(src, hzOf(57), 300, 1200) / (band(src, hzOf(57), 2000, 5000) + 1e-12);
+        check(tiltL > 3 && tiltS > 3, "its spectrum leaning as the sample's does (the vowel's low formants over its highs: " + num(tiltL) + ", the sample " + num(tiltS) + ")");
+    }
+
+    // ---------------------------------------------------------------- CHAOS
+    {
+        const int n = 57;
+        const auto ro = render(song(op("CHAOS", 1, ",\"pos\":0"), note(n, 28)), 2.5);
+        check(std::fabs(cents(pitch(ro, 1.0, 2.0), hzOf(n))) < 100, "ROSSLER at rest: an orbit near the key's pitch (" + num(cents(pitch(ro, 1.0, 2.0), hzOf(n))) + " cents)");
+        const auto lg = render(song(op("CHAOS", 2, ",\"pos\":0,\"posY\":0"), note(n, 28)), 2.5), wild = render(song(op("CHAOS", 2, ",\"pos\":127,\"posY\":0"), note(n, 28)), 2.5);
+        check(std::fabs(cents(pitch(lg, 1.0, 1.5), hzOf(n))) < 5, "LOGISTIC at rest: two values in turn, a square at the key's pitch");
+        const auto tonal = [&](const std::vector<float>& a) { return at(a, hzOf(n), 1.0, 2.0) / (rms(a, 1.0, 2.0) + 1e-12); };
+        check(tonal(wild) < 0.3 * tonal(lg), "and at full CHAOS no pattern: the tone gone into noise (" + num(tonal(lg)) + " to " + num(tonal(wild)) + ")");
+        const auto lz = render(song(op("CHAOS", 0, ",\"pos\":127"), note(n, 28)), 2.5), lz2 = render(song(op("CHAOS", 0, ",\"pos\":127"), note(n + 12, 28)), 2.5);
+        const auto centroid = [&](const std::vector<float>& a) { double s = 0, w = 0; for (double f = 40; f < 6000; f *= 1.06) { const double v = at(a, f, 1.0, 1.5); s += v * f; w += v; } return s / (w + 1e-12); };
+        check(centroid(lz2) > 1.3 * centroid(lz), "LORENZ: stepped at the key's rate, an octave up is an octave brighter (" + num(centroid(lz)) + " to " + num(centroid(lz2)) + " Hz)");
+    }
+
+    std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
+    return failures ? 1 : 0;
+}

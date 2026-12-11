@@ -1,4 +1,5 @@
 #include "Model.h"
+#include "Kinds.h"
 #include "Words.h"
 #include "Dests.h"
 #include "Mangles.h"
@@ -179,11 +180,13 @@ const double RATE_SYNC_BEATS[numRateSync] = { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125 }
 const char* const SMOOTH_NAMES[numSmooth] = { "JUMP", "STEP", "1/4", "1 BAR", "2 BARS", "4 BARS", "1/2", "8 BARS" };
 const double SMOOTH_STEPS[numSmooth] = { 0, -1, 4, 16, 32, 64, 8, 128 };
 const double STUTTER_STEPS[numStutterLen] = { 4, 2, 1, 0.5, 4 };
-const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", "PD", "PLUCK", "SAMPLE", "VOICE", "DRUM", "MANGLE" };
+const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", "PD", "PLUCK", "SAMPLE", "VOICE", "DRUM", "MANGLE",
+                                                   "PHYS", "ADD", "SPECTRA", "VECTOR", "LA", "SHAPER", "FORMANT", "CHAOS" };
 // slots per sounding operator (per unison voice, per singer): section 22 has the reasoning
 // (MANGLE: version 3's MANGLE operator, read only by the migration to version 4: it costs nothing and plays as OFF)
 // (2026-12-09, made honest by measuring: a DRUM, 2 before, takes about 90 ns a sample, as a VOICE does: 6)
-const int OP_COST[OP_TYPE_COUNT] = { 0, 1, 1, 3, 1, 2, 2, 6, 6, 0 };
+const int OP_COST[OP_TYPE_COUNT] = { 0, 1, 1, 3, 1, 2, 2, 6, 6, 0,
+                                     4, 6, 12, 4, 3, 2, 6, 2 }; // (the kinds of section 54, as Kinds.cpp prices them: s88kinds holds the two equal)
 // section 31: an OSC's SUPERSAW is seven saws (3 slots), its ADDITIVE sixteen sines (2); a noise kind one voice whatever
 // the unison (its own generator, one slot); the rest of the library a table read, as an OSC
 int opCost(const Op& o) {
@@ -195,7 +198,7 @@ int patchCost(const Patch& p) {
     int c = 0;
     for (const auto& o : p.ops) {
         if (o.type <= OP_OFF || o.type >= OP_TYPE_COUNT) continue;
-        const int n = o.type == OP_VOICE ? std::clamp(o.choir, 1, 4) : o.type == OP_PLUCK || o.type == OP_DRUM || (o.type == OP_OSC && isNoiseWave(o.wave)) ? 1 : std::clamp(o.unison, 1, 8);
+        const int n = o.type == OP_VOICE ? std::clamp(o.choir, 1, 4) : o.type == OP_PLUCK || o.type == OP_DRUM || o.type >= OP_PHYS || (o.type == OP_OSC && isNoiseWave(o.wave)) ? 1 : std::clamp(o.unison, 1, 8);
         c += opCost(o) * n;
         if (o.sync || o.ring) c += 1; // (section 24: a synced or ringed operator reads another's phase sample by sample, off the SIMD lanes)
     }
@@ -364,11 +367,11 @@ Op opFrom(const Json& j) {
     const int type = opType(j["type"]);
     const int wave = inum(j, "wave", 0);
     applyTypeDefaults(o, type);
-    const int waves = type == OP_OSC ? W_COUNT : type == OP_PD ? PD_COUNT : type == OP_PLUCK ? PL_COUNT : type == OP_DRUM ? DR_COUNT : 1;
+    const int waves = type == OP_OSC ? W_COUNT : type == OP_PD ? PD_COUNT : type == OP_PLUCK ? PL_COUNT : type == OP_DRUM ? DR_COUNT : kind::defOf(type) != nullptr ? kind::defOf(type)->nModels : 1;
     o.wave = type == OP_OSC ? oscWave(wave) : std::clamp(wave, 0, waves - 1);
     o.pos = num(j, "pos", o.pos);
-    o.posY = clampf(num(j, "posY", 0), 0, 127);
-    o.posZ = clampf(num(j, "posZ", 0), 0, 127);
+    o.posY = clampf(num(j, "posY", o.posY), 0, 127);
+    o.posZ = clampf(num(j, "posZ", o.posZ), 0, 127);
     o.ratio = std::clamp(inum(j, "ratio", 3), 0, 19);
     o.fine = num(j, "fine", 0);
     o.fixed = inum(j, "fixed", 0);
@@ -916,6 +919,15 @@ void applyTypeDefaults(Op& o, int type) {
     case OP_PD: o.pos = 64; break;    // the DCW halfway
     case OP_PLUCK: o.pos = 90; break; // brightness
     case OP_DRUM: o.pos = 64; break;  // the circuit's own tone
+    // the kinds of section 54 (ui/model.js M.OP_TYPE_DEFAULTS has the same)
+    case OP_PHYS: o.pos = 64; o.posY = 40; break;
+    case OP_ADD: o.pos = 64; break;
+    case OP_SPECTRA: o.posY = 64; break;
+    case OP_VECTOR: o.pos = 64; o.posY = 64; break;
+    case OP_LA: o.pos = 40; o.posY = 90; break;
+    case OP_SHAPER: o.pos = 100; break;
+    case OP_FORMANT: o.posY = 64; o.posZ = 64; break;
+    case OP_CHAOS: o.pos = 30; break;
     default: break;
     }
 }
@@ -994,6 +1006,8 @@ void resolveTables(Song& s, const TableRom* rom) {
         for (int g = 0; g <= int(tr.progs.size()); ++g) {
             for (auto& o : tr.sound(g).ops) if (o.type == OP_TABLE || (o.type == OP_VOICE && o.glottis == 1)) { o.tab = find(o.table); live(o); }
             for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) if (o.type == OP_TABLE || (o.type == OP_VOICE && o.glottis == 1)) { o.tab = find(o.table); live(o); }
+            for (auto& o : tr.sound(g).ops) if (o.type == OP_VECTOR) o.tab = find(o.table); // (section 54: VECTOR's sources are a set's frames)
+            for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) if (o.type == OP_VECTOR) o.tab = find(o.table);
             for (const auto& L : tr.layersOf(g)) if (L.type == OP_TABLE || (L.type == OP_VOICE && tr.sound(g).ops[size_t(L.op)].glottis == 1)) { Op& o = tr.sound(g).ops[size_t(L.op)]; o.tab = find(o.table); live(o); } // (OFF in the track's patch)
         }
     // CUBE (section 47): a VOICE whose singers sing it reads the SUNG VOWEL CUBE (on the VOICES card), by its name only
