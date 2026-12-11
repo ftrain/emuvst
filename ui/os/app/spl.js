@@ -36,7 +36,7 @@ C.defs('global', [
     gen: () => ({ value: EXAMPLE }), run: (c, a) => { U.spl.src = String(a.value).slice(0, 20000); U.spl.err = ''; U.spl.line = 0; } },
   { id: 'spl.run', args: {}, label: 'RUN', icon: 'play', when: () => !!U.spl.src.trim(), whyNot: () => 'Write a script first', tip: 'Run the script: what it does is one undo step',
     gen: () => ({}), run: () => A.splRun(U.spl.src).then(r => { Host.say(r.ok ? 'RAN ' + r.cmds + ' COMMANDS' : 'LINE ' + r.line + ': ' + r.error); }) },
-  { id: 'spl.example', args: {}, label: 'AN EXAMPLE', icon: 'help', tip: 'Start from an example script', gen: () => ({}),
+  { id: 'spl.example', args: {}, label: 'AN EXAMPLE', icon: 'shText', tip: 'Start from an example script', gen: () => ({}),
     run: () => { U.spl.src = EXAMPLE; U.spl.err = ''; U.spl.line = 0; } },
   { id: 'spl.insert', args: { id: 'str' }, label: (c, a) => a.id ? String(a.id) : 'INSERT A COMMAND', icon: 'plus', when: (c, a) => host.has(String(a.id)),
     tip: (c, a) => 'Add a line running ' + a.id + ', its arguments to fill in', gen: () => ({ id: 'song.bpm' }),

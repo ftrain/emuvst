@@ -96,7 +96,7 @@ function scriptList(x, y, w, h) {
   const q = K.panel(x, y, w, h, 'COMMANDS', { icon: 'plus' }), ids = C.all().map(c => c.id).filter(id => C.when('spl.insert', { id })).sort();
   const rows = Math.max(1, Math.floor(q.h / 18));
   K.list('sp.cmds', q.x, q.y, q.w, rows * 18, { n: ids.length, rowH: 18, sel: -1, cmd: 'spl.insert',
-    tip: i => 'Insert ' + ids[i] + ': ' + C.tipOf(ids[i], {}),
+    tip: i => 'Insert a line that runs ' + ids[i],
     click: i => C.exec('spl.insert', { id: ids[i] }),
     draw: (i, rx, ry, rw, rh, hv) => { G.text(rx + 4, ry + rh / 2, G.fit(ids[i], rw - 8, 'small'), hv ? 'white' : 'ink', 'small'); } });
 }
