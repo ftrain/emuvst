@@ -182,7 +182,8 @@
     "spl.js",
     "console.js",
     "console-compose.js",
-    "console-teach.js"
+    "console-teach.js",
+    "studios.js"
    ]
   },
   {

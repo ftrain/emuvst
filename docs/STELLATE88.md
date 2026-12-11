@@ -7304,3 +7304,31 @@ browser's engine a bar of ACID JAM: EUCLID, SCALE, DROP, THIN and OCTAVE (at 0 a
 VELOCITY's accents where the factory's fall, HARMONY VOICE beside the part as HARMONY, CANON, ANSWER and CALL doing
 what they say. `tests/ui/mangles.js` (`mangle-spl:`): the scripts from an empty machine through the real commands,
 the patched graphs against OPEN THE MACHINE'S, a run as one undo step, USE, the page's lints with the block shown.
+
+## 56. THE STUDIOS: cards of tools from before the keyboard synthesizer (2026-12-11, roadmap 1b)
+
+A studio is a card of tools; a tool is an ordinary MUSIC EFFECT design (49), so anyone can open it, read it and
+change it. The cards are a table, `A.STUDIOS` in `ui/os/app/studios.js`: THE TAPE STUDIO (TAPE LOOP, WOW AND FLUTTER,
+GENERATION LOSS), THE OSCILLATOR STUDIO (OSCILLATOR BANK, WOBBULATOR, RING MODULATOR, OCTAVE FILTERS, ECHO CHAMBER,
+PLATE) and THE GRANULAR OSCILLATOR (GRAIN CLOUD). Each card also lists pieces: SPL scripts in `ui/spl/studios/` that
+build a short study from `song.init`, on the library `ui/spl/studios.spl` (`tool`, `recording`, `backwards`, `score`,
+`sweep`, `stage`).
+
+- **Two node kinds** carry the tape tools, both compiled to instructions the DSP-88 already had, so the engine's
+  interpreter did not change: `TAPE`, one delay line read by up to four heads, each head's time a signal (BMULK by
+  the rate, DTAP), written last so a head may feed the tape; and `RAMP`, a 0..1 phase at a control's rate (BPHASE).
+  GRAIN CLOUD is four RAMP-driven heads on one TAPE, each under a sine window, a quarter turn apart.
+- **Varispeed** is the SAMPLE operator following the keys (`recording()` in the library sets a track up so);
+  **reverse** is the operator's or the clip's REVERSE.
+- **The razor blade** is on AUDIO (44): `audio.sample` (the sample picked, on tape as a take), `audio.split` (CUT HERE:
+  the clip becomes two at the selection's start, and nothing sounds different), `audio.join` (SPLICE THE NEXT ON: the
+  next clip butted up, overlapped by the angle, one fading out as the other fades in) and `audio.angle` (0..500 ms).
+  For the cut to be silent at any rate, a trimmed clip's cubic read now takes the take's own frames up to two past a
+  trim's edge (`renderClip`, Audio.cpp) where it took zeros; a stretched or looped clip reads as before.
+- **On the screen**: THE STUDIOS menu above MUSIC EFFECT's list on DESIGN (`design.studioMenu`, `design.studio`,
+  `design.studioPiece`); the blade's row under AUDIO's recorder, and on LO-RES AUDIO's CLIPS and EDIT views.
+- **Not here yet**: THE GM CARD (its instrument set is not in the repository), a grain cloud as a voice's oscillator
+  (this one is an insert on what the track plays), and grains thrown by dice (needs a sample-and-hold block).
+
+Tests: `tests/studios.test.mjs` (every tool compiles and does what it says, in the core's interpreter or the engine;
+every piece is heard), `tests/ui/studios.js`, and TAPE and RAMP in `tests/micro.test.mjs`.

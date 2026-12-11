@@ -114,6 +114,29 @@ refused(G({ i: ['IN'], o: ['OUT'], g: ['GAIN'] }, [['i', 'L', 'g', 'gain'], ['g'
   check(!!inBlock && !!half && inBlock.every((x, i) => Math.abs(x - half[i]) < 1e-6), 'a formula inside a block, its K1 turned by the block: as written out');
 }
 
+// ---- THE STUDIOS' two nodes (roadmap 1b): RAMP, and TAPE, a line with four heads whose times are signals
+{
+  const run = (g, x) => { const c = MC.compile(g); if (!c.ok) throw new Error(c.error); return { c, y: MC.machine(c.prog, 48000).run(x, x, [50, 50, 50, 50], 120, 0, 0).L }; };
+  const click = new Float32Array(48000); click[0] = 1;
+  // an impulse into a TAPE with heads at 0.1 s and 0.25 s: one at 4800, one at 12000, nothing else; the heads not cabled cost nothing
+  const two = run(G({ i: ['IN'], o: ['OUT'], t: ['TAPE', { t1: 0.1, t2: 0.25, max: 1 }], a: ['ADD'] }, [['i', 'L', 't', 'in'], ['t', 'h1', 'a', 'a'], ['t', 'h2', 'a', 'b'], ['a', 0, 'o', 'L']]), click);
+  const at = [...two.y].map((v, i) => Math.abs(v) > 0.5 ? i : -1).filter(i => i >= 0);
+  check(JSON.stringify(at) === '[4800,12000]' && two.c.prog.lines.length === 1 && two.c.prog.code.filter(c => c[0] === 'DTAP').length === 2, 'a TAPE: one line, a click heard at each cabled head (0.1 s and 0.25 s), two taps for two heads');
+  // a loop through it: the head fed back at half, an echo every 0.1 s, each half the last
+  const loop = run(G({ i: ['IN'], o: ['OUT'], t: ['TAPE', { t1: 0.1, max: 1 }], g: ['GAIN', { amt: 0.5 }], a: ['ADD'] }, [['i', 'L', 'a', 'a'], ['g', 0, 'a', 'b'], ['a', 0, 't', 'in'], ['t', 'h1', 'g', 'in'], ['t', 'h1', 'o', 'L']]), click);
+  check(Math.abs(loop.y[4800] - 1) < 1e-6 && Math.abs(loop.y[9600] - 0.5) < 1e-6 && Math.abs(loop.y[14400] - 0.25) < 1e-6, 'a loop through a TAPE: read, summed, then written (1, 1/2, 1/4 at 0.1 s apart)');
+  // a head moving away at half speed (its time a RAMP's): a 440 Hz sine comes back near 220 Hz
+  const sine = Float32Array.from({ length: 48000 }, (_, i) => Math.sin(2 * Math.PI * 440 * i / 48000));
+  const slow = run(G({ i: ['IN'], o: ['OUT'], r: ['RAMP', { hz: 1 }], k: ['GAIN', { amt: 0.5 }], b: ['ADD'], n: ['NUMBER', { v: 0.01 }], t: ['TAPE', { max: 1 }] },
+    [['r', 0, 'k', 'in'], ['k', 0, 'b', 'a'], ['n', 0, 'b', 'b'], ['b', 0, 't', 't1'], ['i', 'L', 't', 'in'], ['t', 'h1', 'o', 'L']]), sine);
+  let zc = 0; for (let i = 12001; i < 36000; ++i) if (slow.y[i - 1] < 0 && slow.y[i] >= 0) ++zc;
+  check(Math.abs(zc / 0.5 - 220) < 4, 'a head moving away at half the tape\'s speed: 440 Hz comes back as ' + (zc / 0.5) + ' Hz');
+  refused(G({ i: ['IN'], o: ['OUT'], t: ['TAPE'], g: ['GAIN'] }, [['t', 'h1', 'g', 'in'], ['g', 0, 't', 't2'], ['t', 'h2', 'o', 'L']]), /LOOP WITHOUT A DELAY/, 'refused: a head\'s time from the tape\'s own head (its time is read before it plays)');
+  const ramp = run(G({ i: ['IN'], o: ['OUT'], r: ['RAMP', { hz: 100, phase: 0.5 }] }, [['r', 0, 'o', 'L']]), click);
+  check(Math.abs(ramp.y[0] - (0.5 + 100 / 48000)) < 1e-6 && ramp.y[239] > 0.99 && ramp.y[240] < 0.01, 'a RAMP: from its phase, up by hz / rate a sample, wrapped at 1');
+  check(MC.demoSound('TAPE', 32000) && MC.demoSound('RAMP', 32000), 'TAPE and RAMP each have a sound to hear them by');
+}
+
 // ---- through the engine: a song with compiled USER inserts
 const require = createRequire(import.meta.url);
 const S88Engine = require(ui('s88engine.js'));

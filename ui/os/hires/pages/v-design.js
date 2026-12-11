@@ -63,7 +63,11 @@ function tools(x, y, w, h) {
   // yet); its sources and the clip's effects (VIDEO EFFECT); the wipe ROM's families (WIPE)
   K.menuButton('dz.open', q.x, q.y + 22, q.w, 18, { cmd: 'design.openMenu', label: 'OPEN THE MACHINE\'S', icon: 'folder', menuW: 220,
     items: () => A.designOpenOpts().map((o, i) => ({ cmd: 'design.open', args: { value: i }, label: o.label, hint: o.hint, tip: o.tip })) });
-  const ly = q.y + 44, rows = Math.max(1, Math.floor((q.h - 48) / 18));
+  // THE STUDIOS (roadmap 1b), with the music effects: each card's tools (designs) and its pieces (scripts, opened in SCRIPT)
+  const st = U.design.tool === 2 ? 22 : 0;
+  if (st) K.menuButton('dz.studio', q.x, q.y + 44, q.w, 18, { cmd: 'design.studioMenu', label: 'THE STUDIOS', icon: 'folder', menuW: 230,
+    items: () => A.STUDIOS.flatMap((cd, card) => /** @type {any[]} */ ([{ sep: true, label: cd.name }]).concat(cd.tools.map((f, tool) => ({ cmd: 'design.studio', args: { card, tool }, label: f.name, hint: 'TOOL' })), cd.pieces.map((pc, k) => ({ cmd: 'design.studioPiece', args: { card, k }, label: pc.name, hint: 'SCRIPT' })))) });
+  const ly = q.y + 44 + st, rows = Math.max(1, Math.floor((q.h - 48 - st) / 18));
   if (!list.length) { G.wrap(mang() ? 'NO MANGLES YET. NEW MAKES ONE THAT CHANGES NOTES, OR ONE THAT MAKES THEM. OPEN THE MACHINE\'S OPENS ONE OF ITS OWN MANGLES.' : pic() ? 'NO DESIGNS YET. NEW MAKES ONE TO START FROM. OPEN THE MACHINE\'S OPENS ONE OF ITS OWN.' : 'NO DESIGNS YET. NEW MAKES ONE: EMPTY, OR FROM ONE OF THE FACTORY\'S PATCHES. OPEN THE MACHINE\'S OPENS ONE OF ITS OWN EFFECTS.', q.w, 'small').forEach((s, i) => G.text(q.x, ly + 8 + i * 11, s, 'g5', 'small')); return; }
   const unit = pic() ? ' cycles a pixel' : mang() ? ' steps' : ' cycles a sample';
   K.list('dz.list', q.x, ly, q.w, rows * 18, { n: list.length, rowH: 18, sel: at, cmd: 'design.prog',
