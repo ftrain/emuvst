@@ -172,7 +172,7 @@
     {
       "name": "THE VOWEL SQUARE",
       "where": "the right panel of a wide VOICE card",
-      "text": "The vowels laid out on a square. Click or drag to the vowel to sing toward; PULL is how far every vowel goes to it. AIM, then click points, to make a path the vowel follows on each note. ON plays the path, the box beside it says what happens at its end, CLEAR removes it. Drag a leg's time to change it. THROAT shows the throat as it sings.",
+      "text": "The vowels laid out on a square. Click or drag to the vowel to sing toward; PULL is how far every vowel goes to it. AIM, then click points, to make a path the vowel follows on each note. ON plays the path, the box beside it says what happens at its end, CLEAR removes it. Drag a leg's time to change it. The tabs: THROAT is the throat as it sings, CUBE the sung vowel cube and the singer in it.",
       "cmds": [
         "voice.square",
         "voice.pull",
@@ -182,7 +182,7 @@
         "voice.pathLoop",
         "voice.leg",
         "voice.pathClear",
-        "voice.throat"
+        "voice.show"
       ]
     },
     {
