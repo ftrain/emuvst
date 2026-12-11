@@ -53,6 +53,17 @@ def pattern(name, steps, notes)
   pattern.len value=steps
   note.add notes=notes
 end
+# the same, sung: each note's syllable written on it (WORDS: one a note, a hyphen going on into the next)
+def sung(name, steps, notes)
+  pattern(name, steps, notes)
+  let idxs = []
+  let syl = []
+  for x in notes as i
+    push(idxs, i)
+    push(syl, {w: x.w})
+  end
+  words.set idxs=idxs syl=syl
+end
 # a LEVEL lane's values: a fraction of the track's level (0..100), as 0..127
 def levels(vals, level)
   let out = []
@@ -179,19 +190,19 @@ setup(6, 1, "SINGER", 84, [20, 12, 0])
 preset.load for="patch" name="VOX LEAD" t=6
 preset.load for="insert" name="VOCAL LEVEL" t=6
 track.role t=6 value="VOICE"
-pattern("VERSE 1A", 64, line([[0, 69, 4, "Down"], [4, 69, 2, "where"], [6, 67, 2, "the"], [8, 65, 4, "wa-"], [12, 67, 4, "ter"], [16, 62, 10, "bends"], [34, 62, 2, "the"], [36, 65, 4, "morn-"], [40, 67, 2, "ing"], [42, 69, 4, "comes"], [46, 67, 2, "in"], [48, 64, 12, "slow"]], 96))
+sung("VERSE 1A", 64, line([[0, 69, 4, "Down"], [4, 69, 2, "where"], [6, 67, 2, "the"], [8, 65, 4, "wa-"], [12, 67, 4, "ter"], [16, 62, 10, "bends"], [34, 62, 2, "the"], [36, 65, 4, "morn-"], [40, 67, 2, "ing"], [42, 69, 4, "comes"], [46, 67, 2, "in"], [48, 64, 12, "slow"]], 96))
 pattern.new
-pattern("VERSE 1B", 64, line([[2, 69, 2, "I"], [4, 72, 4, "count"], [8, 69, 2, "the"], [10, 72, 4, "lights"], [14, 69, 2, "a-"], [16, 71, 4, "long"], [20, 69, 2, "the"], [22, 67, 8, "shore"], [34, 65, 2, "and"], [36, 69, 4, "let"], [40, 67, 2, "the"], [42, 65, 4, "cur-"], [46, 62, 2, "rent"], [48, 60, 12, "go"]], 96))
+sung("VERSE 1B", 64, line([[2, 69, 2, "I"], [4, 72, 4, "count"], [8, 69, 2, "the"], [10, 72, 4, "lights"], [14, 69, 2, "a-"], [16, 71, 4, "long"], [20, 69, 2, "the"], [22, 67, 8, "shore"], [34, 65, 2, "and"], [36, 69, 4, "let"], [40, 67, 2, "the"], [42, 65, 4, "cur-"], [46, 62, 2, "rent"], [48, 60, 12, "go"]], 96))
 pattern.new
-pattern("CHORUS A", 64, line([[0, 74, 4, "Riv-"], [4, 72, 4, "er"], [8, 69, 4, "car-"], [12, 67, 4, "ry"], [16, 69, 10, "me"], [34, 67, 2, "all"], [36, 69, 2, "the"], [38, 72, 4, "way"], [42, 69, 4, "down"], [46, 67, 2, "to"], [48, 69, 2, "the"], [50, 71, 12, "sea"]], 102))
+sung("CHORUS A", 64, line([[0, 74, 4, "Riv-"], [4, 72, 4, "er"], [8, 69, 4, "car-"], [12, 67, 4, "ry"], [16, 69, 10, "me"], [34, 67, 2, "all"], [36, 69, 2, "the"], [38, 72, 4, "way"], [42, 69, 4, "down"], [46, 67, 2, "to"], [48, 69, 2, "the"], [50, 71, 12, "sea"]], 102))
 pattern.new
-pattern("CHORUS B", 64, line([[0, 74, 4, "Riv-"], [4, 72, 4, "er"], [8, 69, 4, "car-"], [12, 67, 4, "ry"], [16, 69, 10, "me"], [34, 67, 2, "ev-"], [36, 69, 2, "ery-"], [38, 72, 4, "thing"], [42, 74, 2, "I"], [44, 72, 4, "was"], [48, 69, 4, "runs"], [52, 67, 12, "free"]], 102))
+sung("CHORUS B", 64, line([[0, 74, 4, "Riv-"], [4, 72, 4, "er"], [8, 69, 4, "car-"], [12, 67, 4, "ry"], [16, 69, 10, "me"], [34, 67, 2, "ev-"], [36, 69, 2, "ery-"], [38, 72, 4, "thing"], [42, 74, 2, "I"], [44, 72, 4, "was"], [48, 69, 4, "runs"], [52, 67, 12, "free"]], 102))
 pattern.new
-pattern("VERSE 2A", 64, line([[2, 69, 2, "The"], [4, 69, 2, "ci-"], [6, 67, 2, "ty"], [8, 65, 4, "hums"], [12, 67, 4, "be-"], [16, 62, 10, "hind"], [34, 62, 2, "a"], [36, 65, 4, "ra-"], [40, 67, 2, "di-"], [42, 69, 4, "o"], [46, 67, 2, "left"], [48, 64, 12, "on"]], 96))
+sung("VERSE 2A", 64, line([[2, 69, 2, "The"], [4, 69, 2, "ci-"], [6, 67, 2, "ty"], [8, 65, 4, "hums"], [12, 67, 4, "be-"], [16, 62, 10, "hind"], [34, 62, 2, "a"], [36, 65, 4, "ra-"], [40, 67, 2, "di-"], [42, 69, 4, "o"], [46, 67, 2, "left"], [48, 64, 12, "on"]], 96))
 pattern.new
-pattern("VERSE 2B", 64, line([[2, 69, 2, "I"], [4, 72, 4, "hear"], [8, 69, 2, "the"], [10, 72, 4, "en-"], [14, 69, 2, "gines"], [16, 71, 4, "un-"], [20, 69, 2, "der-"], [22, 67, 8, "neath"], [34, 65, 2, "the"], [36, 69, 4, "same"], [40, 67, 2, "old"], [42, 65, 4, "wa-"], [46, 62, 2, "ter"], [48, 60, 12, "song"]], 96))
+sung("VERSE 2B", 64, line([[2, 69, 2, "I"], [4, 72, 4, "hear"], [8, 69, 2, "the"], [10, 72, 4, "en-"], [14, 69, 2, "gines"], [16, 71, 4, "un-"], [20, 69, 2, "der-"], [22, 67, 8, "neath"], [34, 65, 2, "the"], [36, 69, 4, "same"], [40, 67, 2, "old"], [42, 65, 4, "wa-"], [46, 62, 2, "ter"], [48, 60, 12, "song"]], 96))
 pattern.new
-pattern("LAST LINE", 64, line([[0, 74, 4, "Riv-"], [4, 72, 4, "er"], [8, 69, 4, "car-"], [12, 67, 4, "ry"], [16, 69, 12, "me"], [36, 67, 4, "all"], [40, 65, 4, "the"], [44, 64, 4, "way"], [48, 62, 16, "down"]], 92))
+sung("LAST LINE", 64, line([[0, 74, 4, "Riv-"], [4, 72, 4, "er"], [8, 69, 4, "car-"], [12, 67, 4, "ry"], [16, 69, 12, "me"], [36, 67, 4, "all"], [40, 65, 4, "the"], [44, 64, 4, "way"], [48, 62, 16, "down"]], 92))
 track.follow t=6 value=0
 
 # ---- 8 the fold: a chord folded onto one voice at 50 Hz, a tone a tick (the driver's CHORD), in the drop and under

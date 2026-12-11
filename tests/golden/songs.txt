@@ -13,6 +13,6 @@ fifty-hertz.json	2db3c0d58c62f079
 hymn.json	6518d7e391528e76
 init.json	25b412286cb3b383
 karaoke-mall.json	a16a1a2a8760ff8d
-new-river.json	b5b78d160378e2e5
+new-river.json	51ebe0ed82108541
 river.json	9b669f7796233d09
 trance-gate.json	30b46511f0edfb77
