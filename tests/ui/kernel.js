@@ -519,12 +519,19 @@ module.exports = (H, assert) => {
       const mean = (f, a, b, k) => f.slice(a, b).reduce((s, p) => s + p[k], 0) / (b - a);
       assert(mean(fe, 30, 40, 1) < mean(fa, 30, 40, 1), 'EE: the tongue up to the palate');
       assert(mean(fe, 2, 14, 0) > mean(fa, 2, 14, 0), 'EE: the throat open, the tongue forward');
-      assert(H.texts.some(x => /^IY\s+SEE$/.test(x.s)), 'the phoneme and the word');
+      assert(H.texts.some(x => x.s === 'IY') && H.texts.some(x => x.s === 'SEE'), 'the phoneme and the word');
+      // fitted to its box: the walls, the tongue and the nose all inside it (it ran off the top), and filling it (most of its height or its width)
+      const inBox = (id, what) => { const r = H.hit(id), all = []; const p0 = G.poly; G.poly = (pts, c, wd, close, fillc) => { all.push(...pts); return p0(pts, c, wd, close, fillc); };
+        try { H.frames(1); } finally { G.poly = p0; }
+        const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+        assert(all.length > 80 && Math.min(...xs) >= r.x && Math.max(...xs) <= r.x + r.w && Math.min(...ys) >= r.y && Math.max(...ys) <= r.y + r.h, what + ': the tract inside its box: ' + JSON.stringify([r.x, r.y, r.w, r.h, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]));
+        assert(Math.max(...ys) - Math.min(...ys) >= 0.75 * r.h || Math.max(...xs) - Math.min(...xs) >= 0.75 * r.w, what + ': and filling it'); };
+      inBox('vc.tract', 'HI-RES');
       C.exec('voice.throat'); H.frames(1); assert(H.hit('vc.square') && !U.voiceThroat, 'back to the square');
       // LO-RES: SOUND's THROAT view
       C.exec('view.lores', { on: 1 }); H.frames(2);
       try { C.exec('lo.tab', { tab: 'sound' }); C.exec('lo.view', { page: 'sound', v: 'throat' }); H.frames(2);
-        assert(H.hit('lo.vc.tract'), 'LO-RES: the THROAT view: ' + JSON.stringify(V.U.lo.view)); }
+        assert(H.hit('lo.vc.tract'), 'LO-RES: the THROAT view: ' + JSON.stringify(V.U.lo.view)); inBox('lo.vc.tract', 'LO-RES'); }
       finally { C.exec('view.lores', { on: 0 }); H.frames(2); }
     } finally { G.poly = poly; H.statusPatch = null; U.voiceThroat = 0; V.setSong(start); U.voiceWide = -1; H.frames(2); }
   };

@@ -10,15 +10,38 @@ const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = win
 const clamp = Host.clamp;
 const { sp, ENG_SHORT, GLOTTIS, isPath, SQ, VELUM_AT } = window.S88App.voiceParts; // (os/app/voice.js)
 
- // the nose leaves the tract at the velum, at the back of the mouth
+// what the singer sings now, written beside its picture (the throat's, the cube's): the phoneme large, the word
+// under it, then the lines given (dim). In the box (x, y, w, h), centred in it; what does not fit is left out
+/** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {string[]} [more] */
+const readout = (id, x, y, w, h, more = []) => {
+  const sp = M.speechNow || {}, k = sp.k ? String(sp.k) : '', word = k && sp.word ? String(sp.word).toUpperCase() : '';
+  const big = G.FONTS.title.size + 4, sm = G.FONTS.small.size + 3;
+  /** @type {[string, string, string, number][]} */
+  let rows = [[k || 'AT REST', k ? 'amber' : 'wellText', k && G.tw(k, 'title') <= w ? 'title' : 'small', 0]];
+  rows[0][3] = rows[0][2] === 'title' ? big : sm;
+  if (word) rows.push([word, 'wellHi', 'small', sm]);
+  more.forEach(m => rows.push([m, 'wellDim', 'small', sm]));
+  while (rows.length > 1 && rows.reduce((a, r) => a + r[3], 0) > h) rows.pop();
+  if (rows[0][3] > h || w < 12) return;
+  let cy = y + (h - rows.reduce((a, r) => a + r[3], 0)) / 2;
+  rows.forEach((r, i) => { K.elide(id + '.r' + i, x, Math.round(cy + r[3] / 2), w, r[0], r[1], r[2], 'center'); cy += r[3]; });
+};
+// THE THROAT (spec 21.8): the tract from the side, fitted to its box and centred in it at any size. The line runs 11
+// units across (glottis to lips) and 13 up; the fixed walls stand R from it, the nose 1.2 over the roof, the glottis's
+// light under the bottom. What is sung is written in the room under the chin (the tongue never reaches it), or, in a
+// box much wider than the tract, beside it
 /** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {{ label?: boolean }} [o] */
 V.tractView = (id, x, y, w, h, o = {}) => {
   G.well(x, y, w, h, 'well');
   const area = V.tractNow(), line = V.tractLine(), sp = M.speechNow || {};
-  // the roof and back wall stand R units from the centre line; the line runs 11 units across (glottis to lips) and 13
-  // down; the whole fitted and centred, room left under it for the phoneme
-  const R = 2.4, bw = 11 + R + 0.8, bh = 13 + R + 0.6;
-  const u = Math.min((w - 12) / bw, (h - 22) / bh), ox = x + (w - bw * u) / 2 + R * u, oy = y + 6 + (3 + R) * u;
+  const R = 2.4, L = -R - 0.4, RT = 11.8, T = -3 - R - 1.7, B = 11.3, bw = RT - L, bh = B - T;
+  const sm = G.FONTS.small.size + 2, names = o.label !== false && Math.min((w - 10) / bw, (h - 8 - sm) / bh) >= 6; // (the parts named where there is room)
+  const top = names ? sm : 0; // (NOSE, over the nose)
+  let u = Math.min((w - 10) / bw, (h - 8 - top) / bh);
+  const side = o.label !== false && w - 10 - bw * u >= 84; // (a wide box: what is sung beside the tract, not under its chin)
+  const sw = side ? Math.min(132, w - 10 - bw * u - 8) : 0;
+  u = Math.max(1, u);
+  const gx = x + (w - bw * u - (side ? sw + 8 : 0)) / 2, gy = y + top + (h - top - bh * u) / 2, ox = gx - L * u, oy = gy - T * u;
   /** @param {{ x: number, y: number, nx: number, ny: number }} q @param {number} off @returns {[number, number]} */
   const P = (q, off) => [ox + (q.x + q.nx * off) * u, oy + (q.y + q.ny * off) * u];
   const d = (/** @type {number} */ a) => Math.min(2 * R - 0.2, Math.max(0, 1.1 * Math.sqrt(Math.max(0, a)))); // the opening (units) from the area (cm2)
@@ -38,7 +61,20 @@ V.tractView = (id, x, y, w, h, o = {}) => {
   // the glottis: lit while it voices
   const g = P(line[0], R / 2), on = (+sp.voice || 0) > 0.05 && V.playing();
   G.disc(g[0], g[1] + u / 2, Math.max(2, u / 2), on ? 'amber' : 'g8');
-  if (o.label !== false) K.label(id + '.k', x + 6, y + h - 8, w - 12, sp.k ? sp.k + (sp.word ? '  ' + String(sp.word).toUpperCase() : '') : 'AT REST', 'wellText', 'small');
+  if (o.label !== false) {
+    // the room under the chin: right of the throat's front wall at its widest, under the mouth's floor at its lowest
+    const cx0 = ox + (R + 0.7) * u, cx1 = ox + RT * u, cy0 = oy + (-3 + R + 0.5) * u, cy1 = oy + B * u;
+    let ry0 = cy0, ry1 = cy1;
+    if (names) {
+      const nm = (/** @type {string} */ key, /** @type {string} */ s, /** @type {number} */ lx, /** @type {number} */ cy) => K.label(id + '.' + key, lx, Math.round(cy), G.tw(s, 'small') + 1, s, 'wellDim', 'small');
+      nm('nose', vel > 0.05 ? 'NOSE OPEN' : 'NOSE', v0[0] + 1.2 * u, v0[1] - 1.2 * u - sm / 2 - 2);
+      nm('lips', 'LIPS', cx1 - G.tw('LIPS', 'small') - 1, cy0 + sm / 2);
+      nm('glot', on ? 'VOICED' : 'GLOTTIS', cx0, cy1 - sm / 2);
+      ry0 += sm + 2; ry1 -= sm + 2;
+    }
+    if (side) readout(id, gx + bw * u + 8, y + 4, sw, h - 8);
+    else readout(id, cx0, ry0, cx1 - cx0, ry1 - ry0);
+  }
   K.region(x, y, w, h, { id, cursor: 'arrow', tip: 'The throat as it sings: the tongue and the lips, the nose open or shut' });
 };
 

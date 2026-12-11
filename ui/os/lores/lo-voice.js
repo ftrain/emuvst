@@ -58,8 +58,8 @@ LO.voiceView = (r, p, v) => {
     rows.push({ row: [{ btn: { cmd: 'lo.sheet', args: { kind: 'voices' }, label: 'VOICES', icon: 'star' } }, { btn: { cmd: 'voice.keep', label: 'SAVE', icon: 'save' } }] });
     window.S88App.VOICE_FIELDS.forEach(k => rows.push({ bar: 'voice.own.' + k, col: 'select' }));
   } else if (v === 'throat') {
-    rows.push({ h: 128, draw: (x, y, w) => V.tractView('lo.vc.tract', x, y, w, 128) });
-    rows.push({ text: 'THE TONGUE AND LIPS MOVE AS IT SINGS', col: 'g5' });
+    const h = Math.max(84, b.h - LO.GAP); // (the picture the height of the page: nothing to scroll)
+    rows.push({ h, draw: (x, y, w) => V.tractView('lo.vc.tract', x, y, w, h) });
   } else if (v === 'singer') {
     rows.push({ row: [{ pick: 'voice.type', label: 'VOICE' }, { pick: 'voice.glottis', label: 'GLOTTIS' }] });
     if ((o.glottis | 0) === 1) rows.push({ row: [{ pick: 'voice.wave', label: 'WAVE' }, { bar: 'voice.wavePos', col: 'select' }] });
