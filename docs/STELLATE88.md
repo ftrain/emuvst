@@ -5909,6 +5909,57 @@ low to high), not of colours, and their exchange of two colours never moved one.
 changes what turns: a colour swapped into the run cycles after, one swapped out stops (Paul, 2026-12-11: "Just do what
 legacy systems did for cycling").
 
+**Photos, built 2026-12-11** (`ui/os/app/paint-photo.js`: the maths, pure, then the panel's state and commands;
+`ui/os/hires/pages/v-paint-photo.js`: the panel, the photo over the canvas, the file decoded;
+`tests/paint-photo.test.mjs`, `tests/ui/paint-photo.js`). The PHOTO panel, the last of PAINT's: a photo brought in and
+made a picture as 1988 would have shown it. **IMPORT A PHOTO** (`paint.photo.import`) picks a PNG or a JPEG through the
+machine's own layer (`L.api('importFile')`: the browser's picker, a phone's) and the screen decodes it (the browser's
+decoder; its longest side 1,280 pixels at most). The photo held is the session's, as the brush picked up is: never in
+the song. While the panel is open it is **shown over the canvas as the picture will have it**, made again from the
+photo at each change, and the canvas is its own (a drag moves the part of the photo shown; no tool draws under it; the
+safe areas lie over it). **KEEP** (`paint.photo.keep`) stores it as the frame shown and its palette as the picture's:
+the clip as one op, **one undo step**; an empty slot becomes a picture named after the file. It is a PAINT picture
+like any other: 64,000 bytes of the clip memory a frame, played by a channel's CLIP source. The photo stays held: a
+setting changed shows it again, to keep again. **CANCEL** (`paint.photo.drop`) lets it go. **THIS FRAME**
+(`paint.photo.take`) takes up the frame shown as the photo (its pixels in its palette's colours), so everything here
+retouches what is already painted. The settings (`paint.photo.set { key, value }`, the screen's: `U.paint.opt.PHOTO`):
+
+| key | on the panel | what it does |
+|---|---|---|
+| `fit` | FILL, FIT, STRETCH | the window: the largest box of the picture's shape inside the photo; the smallest round all of it (bars); all of it, its shape given up |
+| `zoom` | ZOOM 100..800 | the window smaller about its middle |
+| `x`, `y` | a drag on the photo (LO-RES: ACROSS, DOWN) -100..100 | the window moved, 100 to the photo's edge |
+| `bright`, `contrast` | BRIGHT, CONTRAST -100..100 | a gun v is 128 + f (v - 128) + 1.28 b, f = 259 (c + 255) / (255 (259 - c)), c the contrast as -255..255 |
+| `poster` | POSTER 2..16 | each gun kept to that many even levels (16: all) |
+| `own` | PICTURE'S, ITS OWN | the palette: the picture's as it is, or one made from the photo |
+| `colours` | COLOURS 2..255 (32) | how many colours a palette of its own has |
+| `dither` | NONE, 4 X 4, 8 X 8, DIFFUSE | how the colours the palette lacks are made |
+
+The maths, exactly (integers wherever a pixel is decided, so the same pixels in any browser; pinned by hash):
+
+- **Scale**: picture pixel (x, y) is the mean of the window's pixels from floor(x w / 320) to one short of
+  floor((x + 1) w / 320) (at least one: a small photo is scaled up in blocks), each weighed by its alpha over black,
+  rounded to the nearest; outside the photo, black. The picture's shape is the screen's, 320 : 200.
+- **A colour** is a pixel's guns each as the nearest of sixteen (floor((v + 8) / 17)); two colours are
+  3 dR^2 + 4 dG^2 + 2 dB^2 apart, the guns 0..15.
+- **Median cut** (ITS OWN): the photo's colours as 12-bit, counted; one box of them all; the box with the greatest
+  (longest side, the guns weighed 3, 4, 2, times the whole part of the square root of its count) is cut in two along
+  that side where the count first reaches half, until there are COLOURS boxes; a box's colour is its mean by count.
+  The colours, dark to bright, go in **entries 1 up; the key (0) and the entries past them stay as they were**, so the
+  rest of the palette is still there to draw a title in. **A photo never uses colour 0** (it has no key): with the
+  picture's palette too, every pixel is the nearest of entries 1 to 255, the lowest on a tie.
+- **4 X 4, 8 X 8**: each gun first moved by floor(((2 (N - 1 - t) + 1) s - N s) / (2 N)), t Bayer's threshold at
+  (x mod n, y mod n) (the DITHER tool's 4 x 4; the 8 x 8 made from it), N = n n, s the palette's spread: the mean over
+  the entries used of the distance to the nearest other colour (guns as 0..255), kept from 17 to 96.
+- **DIFFUSE**: Floyd and Steinberg's error diffusion in sixteenths, the rows left to right then right to left by
+  turns: 7 to the next pixel, 3, 5 and 1 to the three under it.
+- **A picture of more frames whose palette changes** (ITS OWN, kept): the other frames are remapped to the new
+  palette (`remap`: each pixel the entry that looks nearest, the key left the key), so they look as they did as
+  nearly as the new colours allow; all of it the one undo step.
+
+On LO-RES the panel is rows (the two buttons, what is held, a chooser or a bar a setting, KEEP and CANCEL), the photo
+on HI-RES's own canvas above them. The PAINT panels' tabs are each as wide as its name asks (eight of them now).
+
 ### 43.19 The chip's side of PAINT: colour cycling, a channel turned in depth, STEP (2026-12-11, as built)
 
 PAINT (43.18) made the picture and the moves; this is the chip's half. Three things, each integer, each priced, each

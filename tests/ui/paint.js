@@ -11,7 +11,7 @@ module.exports = (H, assert) => {
   // a picture pixel's place on the screen (the canvas's region and its scale)
   const at = (x, y) => { const h = H.hit('paint.canvas'); assert(h, 'the canvas'); const sc = h.w / (PT.W / (PT.ui().zoom || 1)); return [h.x + (x + 0.5) * sc, h.y + (y + 0.5) * sc]; };
   const px = (x, y) => { const f = PT.frameOf(M.song, PT.ui().slot, PT.ui().frame); return f ? f[y * PT.W + x] : -1; };
-  const open = slot => { H.page('vid'); C.exec('vid.view', { value: 8 }); C.exec('paint.slot', { value: slot }); H.frames(2); };
+  const open = slot => { H.page('vid'); C.exec('vid.view', { value: 8 }); C.exec('paint.slot', { value: slot }); C.exec('paint.panel', { key: 'TOOL' }); H.frames(2); }; // (TOOL: no panel's own picture over the canvas)
 
   T['paint: PAINT draws, empty and painted; a drag is one stroke and one undo step, a frame of a new picture; the other button draws in the background; FILL fills'] = async () => {
     const s0 = M.song; let free = 7; while (free >= 0 && vid.clips(s0)[free]) free--;

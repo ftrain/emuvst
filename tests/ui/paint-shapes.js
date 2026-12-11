@@ -18,7 +18,7 @@ module.exports = (H, assert) => {
   const open = () => {
     let free = 7; while (free >= 0 && vid.clips(M.song)[free]) free--;
     if (free < 0) { C.exec('vid.clipDel', { slot: 7 }, { confirmed: true }); free = 7; }
-    H.page('vid'); C.exec('vid.view', { value: 8 }); C.exec('paint.slot', { value: free }); C.exec('paint.bg', { value: 0 }); C.exec('paint.clear'); H.frames(2);
+    H.page('vid'); C.exec('vid.view', { value: 8 }); C.exec('paint.slot', { value: free }); C.exec('paint.panel', { key: 'TOOL' }); C.exec('paint.bg', { value: 0 }); C.exec('paint.clear'); H.frames(2);
     C.exec('paint.brush', { value: 0 }); C.exec('paint.mode', { value: 0 });
     return free;
   };

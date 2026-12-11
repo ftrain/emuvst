@@ -17,7 +17,7 @@ module.exports = (H, assert) => {
   // a slot of its own: an empty one (the last one emptied when none is), PAINT on it, magnified 1X
   const open = () => {
     let s = 7; while (s >= 0 && vid.clips(M.song)[s]) s--; if (s < 0) { C.exec('vid.clipDel', { slot: 7 }, { confirmed: true }); s = 7; }
-    H.page('vid'); C.exec('vid.view', { value: 8 }); C.exec('paint.slot', { value: s }); C.exec('paint.zoom', { value: 1 });
+    H.page('vid'); C.exec('vid.view', { value: 8 }); C.exec('paint.slot', { value: s }); C.exec('paint.panel', { key: 'TOOL' }); C.exec('paint.zoom', { value: 1 });
     C.exec('paint.fg', { value: 1 }); C.exec('paint.bg', { value: 0 }); C.exec('paint.mode', { value: 0 }); H.frames(2); return s;
   };
   // a picture to pick up from: in the box (20, 30) to (27, 35) colours 1 to 7 in a pattern with the key (0) among
