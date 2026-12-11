@@ -225,7 +225,7 @@ interface BandRecord extends Partial<BandKept> {
   moreLike?: BandMoreLikeInfo;
 }
 /** a song the band builds or changes */
-interface BandSong extends Song {
+interface BandSong extends SongData {
   key: number; scale: string; bpm: number; swing: number;
   tracks: BandTrack[]; band?: BandRecord | null; fx?: BandFx[]; mix?: Record<string, number>; machine?: { dsp?: string; [k: string]: unknown };
   /** what a version 2 song had (finishV3 takes them away) */

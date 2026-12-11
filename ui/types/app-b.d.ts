@@ -169,7 +169,7 @@ interface S88AppApi {
   useSample(g: SampleGroup | null | undefined): boolean; // (sample.js)
   band: BandList; // (genres.js)
   bandBuild(name: string): Promise<void>; // (genres.js)
-  bandMake(name: string, seed: number): Promise<Song>; // (genres.js)
+  bandMake(name: string, seed: number): Promise<SongData>; // (genres.js)
   genreParts: { GS: GenreList; genres(): GenreRow[]; genreRec(name: string): GenreRow | null; famCol(f: string): string }; // (genres.js)
   /** a cube being made (RESAMPLE TO CUBE) */
   cubeBusy: boolean; // (cube.js)
@@ -228,7 +228,7 @@ interface BandParts {
   names(a: string[]): string;
   line(head: string, parts: string[]): string;
   tell(s: string): void;
-  smartMixBuilt<S extends Song>(song: S, genre: string): Promise<S>;
+  smartMixBuilt<S extends SongData>(song: S, genre: string): Promise<S>;
   serial<T>(f: () => T | PromiseLike<T>): Promise<T>;
   mixIn(name: string): Promise<void>;
   undo(): void;

@@ -90,7 +90,7 @@ const tell = (/** @type {string} */ s) => { U.band.said = s; Host.say(s); };
 // SMART MIX on a song the band just made, before the screen takes it (so a song made is one undo step): the engine's
 // smartMix (src/stellate88/SmartMix.h) with the genre's lean (B.smartMixOpts: its profile, EQ, dynamics, loudness and
 // space), its ops applied here. Without an engine (node, a stub): the song as it is.
-/** @template {Song} S @param {S} song @param {string} genre @returns {Promise<S>} */
+/** @template {SongData} S @param {S} song @param {string} genre @returns {Promise<S>} */
 async function smartMixBuilt(song, genre) {
   if (!M.smartMix || !M.call) return song;
   try {
