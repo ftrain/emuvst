@@ -121,4 +121,18 @@ for (const [src, line, want] of fails2) {
   const r = await P.run('use "euclid"\n' + cases.map(([a, b, c]) => 'say picture(' + a + ', ' + b + ', ' + c + ')').join('\n'), hostL);
   check(r.ok && cases.every(([a, b, c], i) => r.out[i] === bj(a, b, c).map(x => x ? 'X' : '.').join('')), 'EUCLID in SPL: the demo song\'s rhythms, step for step: ' + JSON.stringify(r.out));
 }
+// ---- THE CONSOLE's session (spec 54): a line at a time, each keeping what the ones before it made
+{
+  const S = P.session(host), outs = [];
+  for (const line of ['let x = 2', 'def twice(n)\n  return n * 2\nend', 'say twice(x)', 'let x = 5', 'say twice(x)', 'say rand() == rand()'])
+    { const r = await S.run(line); outs.push(r.ok ? r.out.join('|') : 'ERR ' + r.error); }
+  check(JSON.stringify(outs) === JSON.stringify(['', '', '4', '', '10', 'false']), 'a session keeps names and functions from line to line, and a LET may name a name again: ' + JSON.stringify(outs));
+  check(S.names().includes('x') && S.funcs().includes('twice'), 'a session says its names and functions (for completion)');
+  const a = await S.run('say rand()'), b = await S.run('say rand()');
+  check(a.out[0] !== b.out[0], 'its random source goes on from line to line, not seeded again each time');
+  const bad = await S.run('say nope'), after = await S.run('say x');
+  check(!bad.ok && after.ok && after.out[0] === '5', 'a line that fails leaves the session as it was');
+  const plain = await P.run('let y = 1\nlet y = 2', host);
+  check(!plain.ok && plain.error.includes('ALREADY'), 'outside a session a LET names a name once');
+}
 process.exit(failures ? 1 : 0);

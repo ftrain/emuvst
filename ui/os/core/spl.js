@@ -279,12 +279,15 @@
    * @param {SplHost} host
    * @returns {Promise<SplResult>}
    */
-  async function run(src, host) {
+  // sess (THE CONSOLE, spec 54): what lives from one line to the next, its names, functions, libraries and random
+  // source; at the top a LET may name a name again
+  /** @param {string} src @param {SplHost} host @param {SplSession} [sess] */
+  async function run(src, host, sess) {
     const pr = parse(src), out = /** @type {string[]} */ ([]);
     if (!pr.ok) return { ok: false, error: pr.error, line: pr.line, out, cmds: 0, steps: 0 };
-    /** @type {Record<string, any>} */ const defs = Object.create(null);
+    /** @type {Record<string, any>} */ const defs = sess ? sess.defs : Object.create(null);
     // the libraries: each one's functions, and the ones it uses (a name the script makes again is the script's)
-    /** @type {Set<string>} */ const loaded = new Set();
+    /** @type {Set<string>} */ const loaded = sess ? sess.loaded : new Set();
     /** @param {string} lib @param {number} line */
     const load = async (lib, line) => {
       if (loaded.has(lib)) return; if (loaded.size >= MAX_LIBS) throw spErr(line, MAX_LIBS + ' LIBRARIES AT MOST'); loaded.add(lib);
@@ -297,7 +300,8 @@
     try { for (const u of pr.uses || []) await load(u, 0); }
     catch (e) { const x = /** @type {any} */ (e); return { ok: false, error: x.message, line: x.line || 1, out, cmds: 0, steps: 0 }; }
     Object.assign(defs, pr.defs);
-    RNG.s = 88;
+    RNG.s = sess ? sess.rng : 88;
+    const top = sess ? sess.vars : new Map();
     let steps = 0, cmds = 0, depth = 0;
     const step = (/** @type {number} */ line) => { if (++steps > MAX_STEPS) throw spErr(line, 'MORE THAN ' + MAX_STEPS + ' STEPS'); };
     const truth = (/** @type {any} */ v) => !!v && v !== 0;
@@ -373,7 +377,7 @@
       for (const s of body) {
         step(s.line);
         switch (s.k) {
-          case 'let': if (vars.has(s.n)) throw spErr(s.line, s.n.toUpperCase() + ' IS ALREADY A NAME: SET IT WITHOUT LET'); vars.set(s.n, await ev(vars, s.e, s.line)); break;
+          case 'let': if (vars.has(s.n) && !(sess && vars === top)) throw spErr(s.line, s.n.toUpperCase() + ' IS ALREADY A NAME: SET IT WITHOUT LET'); vars.set(s.n, await ev(vars, s.e, s.line)); break;
           case 'set': if (!vars.has(s.n)) throw spErr(s.line, 'NO NAME ' + s.n.toUpperCase() + ': LET MAKES ONE'); vars.set(s.n, await ev(vars, s.e, s.line)); break;
           case 'put': {
             let v = await ev(vars, s.a, s.line);
@@ -436,10 +440,15 @@
       }
       return null;
     }
-    try { await block(new Map(), pr.prog || []); }
-    catch (e) { const x = /** @type {any} */ (e); return { ok: false, error: x.message, line: x.line || 0, out, cmds, steps }; }
+    try { await block(top, pr.prog || []); }
+    catch (e) { const x = /** @type {any} */ (e); if (sess) sess.rng = RNG.s; return { ok: false, error: x.message, line: x.line || 0, out, cmds, steps }; }
+    if (sess) sess.rng = RNG.s;
     return { ok: true, out, cmds, steps };
   }
 
-  window.S88Spl = { VERSION, MAX_STEPS, MAX_CMDS, MAX_LOOP, MAX_LEN, MAX_DEPTH, FUNCS: [...FUNCS].sort(), KEYWORDS: [...KEYWORDS], parse, run, show };
+  /** a console's session: run(line) keeps what each line made @param {SplHost} host */
+  const session = host => { /** @type {SplSession} */ const sess = { vars: new Map(), defs: Object.create(null), loaded: new Set(), rng: 88 };
+    return { run: (/** @type {string} */ src) => run(src, host, sess), names: () => [...sess.vars.keys()], funcs: () => Object.keys(sess.defs) }; };
+
+  window.S88Spl = { VERSION, MAX_STEPS, MAX_CMDS, MAX_LOOP, MAX_LEN, MAX_DEPTH, FUNCS: [...FUNCS].sort(), KEYWORDS: [...KEYWORDS], parse, run, show, session };
 })();

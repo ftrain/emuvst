@@ -556,6 +556,10 @@ interface S88SplApi {
   VERSION: number; MAX_STEPS: number; MAX_CMDS: number; MAX_LOOP: number; MAX_LEN: number; MAX_DEPTH: number; FUNCS: string[]; KEYWORDS: string[];
   parse(src: string): { ok: boolean; prog?: any[]; defs?: Record<string, any>; uses?: string[]; error?: string; line?: number; version: number };
   show(x: any): string;
-  run(src: string, host: SplHost): Promise<SplResult>;
+  run(src: string, host: SplHost, sess?: SplSession): Promise<SplResult>;
+  /** THE CONSOLE's: lines run one at a time, each keeping what the ones before it made */
+  session(host: SplHost): { run(src: string): Promise<SplResult>; names(): string[]; funcs(): string[] };
 }
+/** what a console keeps from line to line: names, functions, libraries loaded, the random source */
+interface SplSession { vars: Map<string, any>; defs: Record<string, any>; loaded: Set<string>; rng: number }
 declare var S88Spl: S88SplApi;
