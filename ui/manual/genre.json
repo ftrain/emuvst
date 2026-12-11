@@ -1,0 +1,107 @@
+{
+  "key": "genre",
+  "title": "GENRE DESIGN",
+  "lead": "GENRE DESIGN, the first of DESIGN's tools, is where you make a genre of your own: what COMPOSE writes a song from. Open any of the factory's genres as yours, or start a plain one, change it, hear it, and save it.",
+  "about": [
+    "A genre is drum lanes, three themes (the bass, the third chair, the lead), the chords of a verse, a chorus and a bridge, a tempo, a meter, a scale, a form and four sounds. The band writes a new song from it each time you ask, so a genre is a kind of song, not one song.",
+    "A factory genre is never changed: it opens as a copy under a name of your own. Your genres are kept on this machine beside the factory's, for every song, and COMPOSE lists them with the rest. A song already written keeps its notes when its genre is changed or deleted.",
+    "A theme is written in degrees of the scale, not in notes, so it moves with the key, and with the chords as FOLLOW says. 1 is the root, 2 the next degree of the scale up, and so on to 9, past the octave; A, B and C are one, two and three degrees below 1."
+  ],
+  "areas": [
+    {
+      "name": "THE GENRES",
+      "where": "the left, under the tools",
+      "text": "Your genres first, each with a star, then the factory's. Type in the box to find one by name. Click a genre to open it: a factory genre opens as a copy of your own, named after it. NEW starts a plain genre. The bin deletes the genre picked, if it is yours, and asks first.",
+      "cmds": [
+        "design.genre.open",
+        "design.genre.blank",
+        "design.genre.search",
+        "design.genre.remove"
+      ]
+    },
+    {
+      "name": "HEAR IT AND SAVE",
+      "where": "the top of the middle",
+      "text": "The genre's name, CHANGED if it has changes not yet saved, and the genre it came from. HEAR IT writes a new song from the genre as it stands and plays it; COMPOSE's UNDO brings the song before back. SAVE keeps the genre under a name, never a factory genre's.",
+      "cmds": [
+        "design.genre.hear",
+        "design.genre.save"
+      ]
+    },
+    {
+      "name": "DRUMS",
+      "where": "the middle",
+      "text": "A row a drum, a column a step: 16 steps a bar, or 12 in 3/4 and 12/8. Click a step for a hit, again for an accent (white), again for nothing. A drum with no hits is greyed. Changing the meter cuts or pads every lane and theme to the new number of steps.",
+      "cmds": [
+        "design.genre.drum"
+      ]
+    },
+    {
+      "name": "THEMES",
+      "where": "the middle, under the drums",
+      "text": "Three grids: the bass, the third chair and the lead. A row is a degree of the scale, 9 at the top, 1 the chord's root, A to C below it. Click a row for a note, the same again for a rest. The bottom row holds the note before. TYPE takes a theme as text, a step a character: 1 to 9, A to C, a dot for a rest, a dash to hold.",
+      "cmds": [
+        "design.genre.note",
+        "design.genre.type"
+      ]
+    },
+    {
+      "name": "CHORDS",
+      "where": "the bottom of the middle",
+      "text": "A row for the verse, the chorus and the bridge. First how many bars the chords take before they come round: 2, 4 or 8. Then the chord of each bar, as a degree of the mode: I is the key's own chord, IV and V the usual others. The CHORDS setting says how rich each chord is.",
+      "cmds": [
+        "design.genre.bars",
+        "design.genre.cycle"
+      ]
+    },
+    {
+      "name": "SETTINGS AND THE BAND'S SOUNDS",
+      "where": "the right",
+      "text": "TEMPO and SWING, then the choices: METER, KEY, MODE (the chords' scale), SCALE (the themes'), FOLLOW (how themes move with the chords), CHORDS, FORM, SECTION (bars in a section), CHAIR 3 (chords or a line), LEAD, KIT and AMP. THE BAND'S SOUNDS: the engine and preset each of the four members plays.",
+      "cmds": [
+        "design.genre.num",
+        "design.genre.pick",
+        "design.genre.sound"
+      ]
+    }
+  ],
+  "howto": [
+    {
+      "title": "Make a genre from one you like",
+      "steps": [
+        "On DESIGN, click GENRE in the tools.",
+        "Type part of a genre's name in the box under GENRES, then click the genre.",
+        "Change its drums, its themes or its tempo.",
+        "Click HEAR IT: a new song in your genre plays.",
+        "Click SAVE and give it a name. COMPOSE lists it with the rest."
+      ]
+    },
+    {
+      "title": "Write a drum pattern",
+      "steps": [
+        "Open a genre, or click NEW.",
+        "In DRUMS, click the steps of the KICK row where the kick falls.",
+        "Click a hit again to make it an accent, and once more to take it out.",
+        "Click HEAR IT."
+      ]
+    },
+    {
+      "title": "Write a bass line",
+      "steps": [
+        "In THEMES, find the BASS grid.",
+        "Click the row of 1 on the steps where the bass plays the chord's root.",
+        "Click the bottom row on the step after a note to hold it.",
+        "Click the row of 5, or of A below the root, for the notes between.",
+        "Click HEAR IT: the line follows the chords."
+      ]
+    },
+    {
+      "title": "Change the chords of the chorus",
+      "steps": [
+        "In CHORDS, on the CHORUS row, pick 4 BARS.",
+        "Click a bar's chord and pick its degree: try IV, V, I, I.",
+        "Click HEAR IT and listen for the chorus."
+      ]
+    }
+  ]
+}

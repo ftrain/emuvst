@@ -394,6 +394,10 @@ module.exports = (H, assert) => {
       for (const id of ['vid.blocksAir', 'vid.box0', 'vid.box3', 'vid.boxAdd', 'vid.boxText', 'vid.boxMusic', 'vid.boxSecs', 'vid.boxEvery', 'vid.boxWipe', 'vid.boxCrawl']) assert(H.hit(id), 'BLOCKS: ' + id);
       assert(vid.override && vid.override.channels[1].text === 'HELLO/THERE', 'the box picked on the picture');
       C.exec('vid.boxAdd'); assert.strictEqual(B.boxes().length, 5, 'one added'); C.exec('vid.boxDup', { n: 4 }); assert.strictEqual(B.boxes().length, 6, 'one copied');
+      // six boxes and the tile that adds one: a second page, and its pager a button of vid.boxPick a page (a click with a
+      // command, as every control: it was a value's segments, and the walk's lint named it)
+      { const K = H.K; K.cmdless.clear(); H.frames(2); const pgr = H.hit('vid.boxPage1'); assert(pgr && pgr.cmd === 'vid.boxPick' && H.hit('vid.boxPage0'), 'the pager, each page a command\'s');
+        assert.deepStrictEqual([...K.cmdless].filter(id => /^vid\.box/.test(id)), [], 'nothing of the boxes clickable without a command'); }
       C.exec('vid.boxMove', { n: 5, d: -1 }); C.exec('vid.boxDel', { n: 5 }); C.exec('vid.boxDel', { n: 4 }); assert.strictEqual(B.boxes().length, 4, 'two deleted');
       C.exec('vid.boxSecs', { n: 0, value: 4 }); assert.strictEqual(B.boxes()[0].secs, 4, 'a box set longer');
       // its length in bars, or its song's own (43.16): at the tempo of what plays; silence, its seconds

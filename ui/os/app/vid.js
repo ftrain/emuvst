@@ -65,7 +65,8 @@ const SLOTS = [0, 1, 2, 3, 4, 5, 6, 7];
 // a slot's clip's words (in the song), a library film's (on this machine)
 /** @type {(id: string, key: keyof VidClip, label: string, tip: string) => CommandSpec} */
 const clipText = (id, key, label, tip) => ({ id, args: { slot: 'int', value: 'str' }, label, noIcon: 'text', tip, get: (c, a) => { const cl = vid.clips(c.s)[a.slot | 0]; return (cl && cl[key]) || ''; },
-  when: (c, a) => !!vid.clips(c.s)[a.slot | 0], gen: (c, r) => { const f = SLOTS.filter(k => vid.clips(c.s)[k]); return f.length ? { slot: f[rnd(r, f.length)], value: ['A CAT', 'SAN FRANCISCO, 1955', ''][rnd(r, 3)] } : null; },
+  when: (c, a) => !!vid.clips(c.s)[a.slot | 0], needs: c => vid.clips(c.s).some(Boolean) ? null : ['vid.clipTest', { slot: 0 }], // (the walk's way in, as DELETE CLIP's: a clip in a slot first)
+  gen: (c, r) => { const f = SLOTS.filter(k => vid.clips(c.s)[k]); return f.length ? { slot: f[rnd(r, f.length)], value: ['A CAT', 'SAN FRANCISCO, 1955', ''][rnd(r, 3)] } : null; },
   run: (c, a) => vid.clipMetaOps(c.s, a.slot | 0, key, a.value) });
 /** @type {(id: string, key: keyof LibClip, label: string, tip: string) => CommandSpec} */
 const libText = (id, key, label, tip) => ({ id, args: { k: 'int', value: 'str' }, label, noIcon: 'text', tip, get: (c, a) => { const f = vid.library()[a.k | 0]; return String((f && f[key]) || ''); },

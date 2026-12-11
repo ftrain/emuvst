@@ -11,7 +11,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `play` | 12, 24 | a green triangle: go | section.launch, arrange.locate, band.play, band.newSong, help:73, sample.play, ... |
+| `play` | 12, 24 | a green triangle: go | section.launch, arrange.locate, design.genre.hear, band.play, band.newSong, help:77, ... |
 | `stop` | 12, 24 | a square block: stop | audio.recStop, drv.row.add, perform.stop, transport.stop |
 | `rec` | 12, 24 | a red lamp: record | audio.record, perform.record, sample.resample, tape.grab, transport.rec |
 | `loop` | 12, 24 | an arrow going round: go round again | drv.row.add, transport.loop, v-driver:161, mix.smart, vid.ping |
@@ -23,12 +23,12 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 |---|---|---|---|
 | `plus` | 12, 24 | a green cross: add one | section.add, menu.toSong, section.append, int, vid.boxAdd, chord.add, ... |
 | `del` | 12, 24 | a red X: remove this one | audio:20, audio.selectNone, vid.boxDel, chord.close, design.unwire, mix.abForget, ... |
-| `trash` | 12, 24 | a metal dustbin with its lid: delete | section.remove, audio.remove, chord.remove, prog.remove, design.remove, str, ... |
+| `trash` | 12, 24 | a metal dustbin with its lid: delete | section.remove, audio.remove, chord.remove, prog.remove, design.genre.remove, design.remove, ... |
 | `dup` | 12, 24 | two sheets of paper, one copied from the other | section.ghost, audio:20, vid.boxDup, chord.dup, prog.dup, insert.copy, ... |
 | `undo` | 12, 24 | an arrow turning back to the left | band.undo, mix.smartUndo, edit.undo |
 | `redo` | 12, 24 | an arrow turning back to the right | edit.redo |
 | `init` | 12, 24 | a broom, standing on its bristles: sweep it back to plain | pad.reset, drv.clear, files INIT, init.part, mix.flat, fx.init, ... |
-| `rename` | 12, 24 | a name field and the text cursor: type a new name | prog.rename, design.rename, design.knob, group.rename, scene.rename, file.rename, ... |
+| `rename` | 12, 24 | a name field and the text cursor: type a new name | prog.rename, design.genre.type, design.rename, design.knob, group.rename, scene.rename, ... |
 | `check` | 12 | a green tick: done | audio.selectAll, track.lang, track.wordsFrom |
 | `power` | 12, 24 | the power switch sign: on and off | group.eqOn, pad.eqOn, mix.eqOn, insert.bypass, lane.on, mangle.bypass, ... |
 | `gear` | 12, 24 | a steel cog: settings | kit:988, dialog title (kit) |
@@ -54,7 +54,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `save` | 12, 24 | a 3.5" floppy disk: keep it | groove.save, mangle.saveSet, sound.keep, vid.cart, voice.keep, lo-files:33, ... |
+| `save` | 12, 24 | a 3.5" floppy disk: keep it | design.genre.save, groove.save, mangle.saveSet, sound.keep, vid.cart, voice.keep, ... |
 | `open` | 12, 24 | a yellow folder, open | files DISK BOX, disk.open, file.open, vid.view, files.tab |
 | `export` | 12, 24 | a green arrow out of a tray: send it out | file.export |
 | `import` | 12, 24 | a blue arrow into a tray: bring it in | audio:21, audio.import, tuning.import, sel.paste, vid.clipImport, vid.libPut, ... |
@@ -70,14 +70,14 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `pencil` | 12, 24 | a yellow pencil: draw | audio.edit, design.edit, roll.draw, note.add, drum.hit, lane.tool, ... |
 | `eraser` | 12 | a pink and blue eraser: rub it out | note.remove |
 | `hand` | 12, 24 | an open hand: pick it up, move it | section.move, audio.move, chord.move, str, group.select, pad.select, ... |
-| `piano` | 12, 16, 24, 32 | piano keys: play it on the keys | notes.view, sample.toKeys, page str?, keys.play, v-notes:264, page keys |
+| `piano` | 12, 16, 24, 32 | piano keys: play it on the keys | notes.view, sample.toKeys, page str?, keys.play, v-design-genre:97, v-notes:264, ... |
 | `steps` | 12 | two rows of step keys, some lit: the step grid | notes.view, sel.quantize, sel.split |
 | `chord` | 12, 16, 24, 32 | three note heads on one stem, on the staff: a chord | chord.select, scene.prog, menu.sceneProg, page chords, drawn in v-chords, follow.adopt, ... |
 | `scale` | 12, 24 | a horseshoe magnet: snap to the scale | track.snap |
 | `fold` | 12 | an accordion, its bellows pressed shut: fold the rows away | v-notes FOLD |
 | `accent` | 12, 24 | the accent mark: play it harder | drum.accent, drum.accentStep, drawn in v-notes, v-notes:732, drawn in lo-notes, step. |
 | `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | audio:23, page glideMode, v-notes:731, v-sound:457, drawn in lo-notes, step. |
-| `smooth` | 12 | a clothes iron: smooth it out | audio:23, v-driver:231, v-mix:82, page glideMode, v-sound:457, vid.env |
+| `smooth` | 12, 24 | a clothes iron: smooth it out | audio:23, v-driver:231, v-mix:82, page glideMode, v-sound:457, vid.env |
 | `jump` | 12 | a lightning bolt: at once | audio.untrim, perform.smooth |
 | `stairs` | 12 | a staircase: in steps | audio:22, perform.smooth, v-driver:161 |
 | `scene` | 12, 16, 24 | a clapperboard: a scene | section.select, menu.scenes, scene.launch, v-arrange:110 |
@@ -85,7 +85,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `speaker` | 12, 24 | a loudspeaker and its sound: hear it | audio:24, sound.audition, sample.audition, voice.say, drawn in v-sample, vid.level, ... |
 | `solo` | 12, 24 | headphones: hear this one alone | group.solo, track.solo, pad.solo, vid.solo |
 | `ruler` | 12, 24 | a wooden ruler: a straight line | audio:24, audio.select, audio.trim, lane.tool, lane.line, sub.resize |
-| `flip` | 12 | a shape and its reflection: flip it over | audio:22, sel.flip, vid.cueRev |
+| `flip` | 12, 24 | a shape and its reflection: flip it over | audio:22, sel.flip, vid.cueRev |
 | `follow` | 12, 16, 24 | two notes riding a chord line as it steps up: the notes follow the chords | track.follow, menu.follow, follow.adopt |
 | `stutter` | 12 | a rubber stamp: the same slice again and again (small) | remix.pad |
 
@@ -93,7 +93,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `pSong` | 12, 16, 24, 32 | clips laid out on their lanes: the arrangement | band.toArrange, page arrange, page setup |
+| `pSong` | 12, 16, 24, 32 | clips laid out on their lanes: the arrangement | band.toArrange, page arrange, v-design-genre:140, page setup |
 | `pPattern` | 12, 16, 24, 32 | two quavers, beamed: the notes | cell.set, menu.cell, lane.automate, page notes, drawn in v-sound, lo.sheet |
 | `pSound` | 12, 16, 24, 32 | the ISD-88 sound chip on its legs, its label striped in the eight track colours | section.pc, design:20, drum.sound, menu.programs, program.edit, sound.algo, ... |
 | `pTable` | 12, 16, 24, 32 | a stack of wave cards: the wavetables | page table |
@@ -101,15 +101,15 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `pSample` | 12, 16, 24, 32 | a cassette: the samples | page sample, go.sample |
 | `pVoice` | 12, 16, 24, 32 | a microphone on its stand: the singer | words.open, menu.words, drawn in v-voice, v-voice:129, v-voice:150, words:26 |
 | `pMangle` | 12, 16, 24 | a laundry mangle from the front: two rollers, the crank on the top one, a sheet of notes squeezed out under them | design:18, mangle.select, v-notes MANGLES, drawn in main |
-| `pMix` | 12, 16, 24, 32 | three faders: the mixer | design:16, design:19, fx.reverbLast, v-design:157, page mix, drawn in v-mix, ... |
+| `pMix` | 12, 16, 24, 32 | three faders: the mixer | design:16, design:19, fx.reverbLast, v-design:159, page mix, drawn in v-mix, ... |
 | `pPerform` | 12, 16, 24, 32 | four drum pads, one lit: play it live | page play, view.lores |
-| `pBand` | 12, 16, 24, 32 | a chart of the stars: the band, Stellate | design:15, page band, main:486 |
+| `pBand` | 12, 16, 24, 32 | a chart of the stars: the band, Stellate | design.genre.open, design:15, design.tool, page band, v-design-genre:31, v-design-genre:52, ... |
 | `pFiles` | 12, 16, 24, 32 | a box of floppy disks: your songs | menu.song, page files, main:469 |
 | `mPOLY` | 12, 16, 24 | a keyboard lit blue: a poly track, chords (the piano keys of NOTES, in blue) | track.add, track.addPreset, track.mode, defs table, drawn in v-arrange, track header (v-arrange), ... |
 | `mMONO` | 12, 16, 24 | one note with its flag: a mono line | track.add, track.mode, defs table, track header (v-arrange), track header (v-mix), track header (lo-play), ... |
 | `mDRUMS` | 12, 16, 24 | a snare drum: a drum track | drum.pad, sample.toKit, menu.pads, track.add, track.addPreset, track.mode, ... |
 | `mAUDIO` | 12, 16, 24 | two reels of tape on the deck, the tape between them: an AUDIO track (the hard-disk recorder, section 44) | audio.clip, track.mode, defs table, page audio, go.audio |
-| `mMEMORY` | 12, 16, 24, 32 | a memory card: its chips in a row on the green board, its gold fingers (the MEMORY page, section 45) | v-design:161, page memory |
+| `mMEMORY` | 12, 16, 24, 32 | a memory card: its chips in a row on the green board, its gold fingers (the MEMORY page, section 45) | v-design:163, page memory |
 | `mHELP` | 12, 16, 24, 32 | the manual: a blue book, spiral bound, a white question mark on its cover (the HELP page) | str?, page help, v-help:22, drawn in v-help |
 
 ## Operators

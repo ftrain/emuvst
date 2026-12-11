@@ -19,7 +19,7 @@ const ROW = 16, PAD = 10, LEFT = 196;
 /** @param {string} key @returns {string} the chapter's title */
 const titleOf = key => key === 'icons' ? 'THE ICONS' : key === 'tutorials' ? 'TUTORIALS' : (H.ch[key] || { title: key.toUpperCase() }).title;
 /** @param {string} key @returns {string} its icon */
-const iconOf = key => key === 'machine' ? 'mHELP' : key === 'icons' ? 'pencil' : key === 'tutorials' ? 'play' : ((V.page(key) || { icon: 'mHELP' }).icon || 'mHELP');
+const iconOf = key => key === 'machine' ? 'mHELP' : key === 'icons' ? 'pencil' : key === 'tutorials' ? 'play' : H.partIcon(key) || ((V.page(key) || { icon: 'mHELP' }).icon || 'mHELP');
 /** the icon size drawn in a row: 12, else 16; none past that
  * @param {string} name */
 const rowSize = name => { const s = G.iconSizes(name); return s.includes(12) ? 12 : s.includes(16) ? 16 : 0; };

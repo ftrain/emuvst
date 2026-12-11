@@ -84,6 +84,8 @@ interface HiTableLo {
 interface S88AppApi {
 }
 interface S88ScreenApi {
+  /** DESIGN's GENRE DESIGN, drawn (hires/pages/v-design-genre.js): the genres to open, and the genre being designed */
+  designGenre: { list(x: number, y: number, w: number, h: number): void; draw(x: number, y: number, w: number, h: number): void };
   // (v-notes.js)
   /** a mangle chain and the selected mangle's settings; returns the height it took past its first row */
   mangleStrip(tr: Track, list: Mangle[], x0: number, y0: number, w: number, at?: HiMangleAt, opts?: HiMangleStripOpts): number;

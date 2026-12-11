@@ -391,7 +391,9 @@ function blocks(x, y, w, h) {
     K.region(tx, ty, tw - 2, th - 2, { id: 'vid.box' + j, cmd: 'vid.boxPick', args: { n }, tip: 'Open box ' + (n + 1) + ', ' + b.bg + (b.kind === 'CARD' && b.text ? ' with its words' : b.kind === 'NONE' ? '' : ' with the ' + (b.kind === 'CLOCK' ? 'time' : 'weather')) });
   }
   const pages = Math.ceil(items / per);
-  if (pages > 1) K.seg('vid.boxPage', x + w - 8 - pages * 26, y + 26 + rows * th, pages * 26, 14, { opts: Array.from({ length: pages }, (_, p) => String(p + 1)), get: () => pg, set: p => { ui.box = Math.min(list.length - 1, p * per); }, tip: 'A page of boxes', font: 'small', idOf: p => 'vid.boxPage' + p });
+  // (each page a button of vid.boxPick, its first box: a click with a command, as every control is. It was a value's
+  // segments, setting the box itself, and the walk's lint named it once seven boxes made a second page)
+  if (pages > 1) K.seg('vid.boxPage', x + w - 8 - pages * 26, y + 26 + rows * th, pages * 26, 14, { items: Array.from({ length: pages }, (_, p) => ({ cmd: 'vid.boxPick', args: { n: Math.min(list.length - 1, p * per) }, label: String(p + 1), icon: null, on: p === pg, tip: 'Page ' + (p + 1) + ' of the boxes' })), font: 'small', idOf: p => 'vid.boxPage' + p });
   // the box picked
   const b = list[sel]; if (!b) return;
   let ry = y + 26 + rows * th + 18;

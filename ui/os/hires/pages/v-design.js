@@ -1,5 +1,5 @@
 // STELLATE 88 page: DESIGN (docs/STELLATE88.md section 49), the design tools. Down the left, the six tools and the
-// song's designs; in the middle the patch, in the machine's manner: boxes for the nodes, cables between their
+// song's designs (GENRE DESIGN: the genres, and its own page, v-design-genre.js); in the middle the patch, in the machine's manner: boxes for the nodes, cables between their
 // sockets (a signal's amber, a control's blue), the track in at the left and out at the right; on the right, the node
 // picked (what it is, its settings), the insert's four knobs as the design names them, its price in the DSP-88's
 // cycles and the program it compiles to, listed. The logic and the commands: the core's, os/app/design.js.
@@ -27,6 +27,7 @@ function draw(r) {
   const tool = A.DESIGN_TOOLS[U.design.tool] || A.DESIGN_TOOLS[2];
   const mx = c.x + LEFT, mw = c.w - LEFT - RIGHT - 6;
   if (!tool.ready) { soon(tool, mx, c.y, mw + RIGHT, c.h - 6); return; }
+  if (U.design.tool === 0) { V.designGenre.draw(mx, c.y, mw + RIGHT, c.h - 6); return; } // GENRE DESIGN: v-design-genre.js
   const p = A.designProg(M.song);
   patch(p, mx, c.y, mw, c.h - 6);
   side(p, mx + mw + 6, c.y, RIGHT - 6, c.h - 6);
@@ -43,6 +44,7 @@ function tools(x, y, w, h) {
   });
   const tool = A.DESIGN_TOOLS[U.design.tool];
   if (!tool || !tool.ready) return;
+  if (U.design.tool === 0) { V.designGenre.list(x, y + 6 * 20 + 34, w, h - (6 * 20 + 34)); return; } // (its genres, where an effect's designs are)
   const y2 = y + 6 * 20 + 34, list = /** @type {MicroProg[]} */ (/** @type {any} */ (M.song).micro || []);
   const q = K.panel(x, y2, w, h - (y2 - y), 'DESIGNS', { icon: 'link' });
   K.menuButton('dz.new', q.x, q.y, 70, 18, { cmd: 'design.new', label: 'NEW', primary: true, menuW: 220, items: () => [{ cmd: 'design.new', args: {}, label: 'EMPTY: IN TO OUT' }].concat(A.DESIGN_FACTORY.map((f, i) => ({ cmd: 'design.new', args: { factory: i }, label: f.name }))) });
@@ -52,7 +54,7 @@ function tools(x, y, w, h) {
   const ly = q.y + 22, rows = Math.max(1, Math.floor((q.h - 26) / 18));
   if (!list.length) { G.wrap('NO DESIGNS YET. NEW MAKES ONE: EMPTY, OR FROM ONE OF THE FACTORY\'S.', q.w, 'small').forEach((s, i) => G.text(q.x, ly + 8 + i * 11, s, 'g5', 'small')); return; }
   K.list('dz.list', q.x, ly, q.w, rows * 18, { n: list.length, rowH: 18, sel: U.design.prog, cmd: 'design.prog',
-    tip: i => list[i].error ? 'It does not compile: ' + list[i].error : list[i].name + ': ' + (list[i].cost || 0) + ' cycles a sample',
+    tip: i => list[i].error ? 'It does not compile. Open it to read why' : 'Open ' + list[i].name + ', ' + (list[i].cost || 0) + ' cycles a sample',
     click: i => C.exec('design.prog', { value: i }),
     draw: (i, rx, ry, rw, rh, hv, sel) => { const pr = list[i]; G.text(rx + 4, ry + rh / 2, G.fit(pr.name, rw - 50, 'ui'), sel ? 'white' : 'ink', 'ui'); G.rtext(rx + rw - 4, ry + rh / 2, pr.error ? '!' : String(pr.cost || 0), pr.error ? 'rec' : sel ? 'white' : 'g5', 'small'); } });
 }
@@ -85,7 +87,7 @@ function patch(p, x, y, w, h) {
   if (wantY) K.scrollbar('dz.sby', px + pw, py, SB, ph, { axis: 'y', pos: pan.y, view: ph, total: ext[1], notch: 16, set: v => { pan.y = v; }, area: { x: px, y: py, w: pw, h: ph }, tip: 'Pan the patch' });
   G.fill(px, py, pw, ph, 'g2');
   for (let gx = px + 8; gx < px + pw; gx += 16) for (let gy = py + 8; gy < py + ph; gy += 16) G.fill(gx, gy, 1, 1, 'g4'); // (the board's holes)
-  K.region(px, py, pw, ph, { id: 'dz.board', under: true, cmd: 'design.select', tip: 'The patch: drag a node by its title; an output, then an input, plugs a cable', click: () => { U.design.wire = null; C.exec('design.select', { id: '' }); } });
+  K.region(px, py, pw, ph, { id: 'dz.board', under: true, cmd: 'design.select', tip: 'The patch: drag a node by its title, click an output then an input for a cable', click: () => { U.design.wire = null; C.exec('design.select', { id: '' }); } });
   G.clip(px, py, pw, ph);
   const ox = px + 4 - pan.x, oy = py + 4 - pan.y, byId = new Map(g.nodes.map(n => [n.id, n]));
   // the cables, under the boxes
@@ -119,7 +121,7 @@ function node(n, ox, oy, px, py, pw, ph) {
   G.fill(x, y, NW, TH, io ? 'g3' : T.group === 'CONTROL' ? CTRL : 'g5');
   G.text(x + 4, y + TH / 2, G.fit(n.type + (n.type === 'KNOB' ? ' ' + (((n.p || {}).knob || 0) + 1) : ''), NW - 8, 'small'), 'white', 'small');
   // its title: select, and drag to move
-  if (shown(x, y, NW, TH)) K.region(x, y, NW, TH, { id: 'dz.n.' + n.id, float: true, cursor: 'hand', cursorDrag: 'grabbing', cmd: 'design.move', tip: n.type + ': ' + T.about.toLowerCase() + '. Drag to move',
+  if (shown(x, y, NW, TH)) K.region(x, y, NW, TH, { id: 'dz.n.' + n.id, float: true, cursor: 'hand', cursorDrag: 'grabbing', cmd: 'design.move', tip: 'Click to choose this ' + n.type + ', drag to move it',
     down: (mx, my) => { C.exec('design.select', { id: n.id }); if (K.drag) /** @type {any} */ (K.drag).at = [mx - x, my - y]; },
     up: (mx, my, d) => { if (!d || !d.moved) return; const at = /** @type {any} */ (d).at || [0, 0]; C.exec('design.move', { id: n.id, x: clamp(Math.round((mx - at[0] - ox) / 8) * 8, 0, 1600), y: clamp(Math.round((my - at[1] - oy) / 8) * 8, 0, 1200) }); } });
   // the sockets: inputs down the left, outputs down the right
@@ -134,7 +136,7 @@ function node(n, ox, oy, px, py, pw, ph) {
     const s = sock(n, i, true, ox, oy), lit = U.design.wire && U.design.wire.from === n.id && U.design.wire.out === i;
     G.fill(s.x - 3, s.y - 3, 6, 6, lit ? 'white' : 'black'); G.fill(s.x - 2, s.y - 2, 4, 4, q[1] === 'a' ? AUDIO : CTRL);
     G.rtext(s.x - 6, s.y, q[0].toUpperCase(), 'ink', 'small');
-    if (shown(s.x - 26, s.y - 5, 30, 10)) K.region(s.x - 26, s.y - 5, 30, 10, { id: 'dz.o.' + n.id + '.' + i, float: true, cursor: 'finger', cmd: 'design.wire', tip: q[0].toUpperCase() + ': click, then an input, to plug a cable', click: () => { U.design.wire = lit ? null : { from: n.id, out: i }; } });
+    if (shown(s.x - 26, s.y - 5, 30, 10)) K.region(s.x - 26, s.y - 5, 30, 10, { id: 'dz.o.' + n.id + '.' + i, float: true, cursor: 'finger', cmd: 'design.wire', tip: 'Click ' + q[0].toUpperCase() + ', then an input, to plug a cable', click: () => { U.design.wire = lit ? null : { from: n.id, out: i }; } });
   });
 }
 

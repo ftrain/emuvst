@@ -1,11 +1,11 @@
 {
   "key": "design",
   "title": "DESIGN",
-  "lead": "DESIGN is where you make effects of your own. You patch boxes together with cables, and the machine turns the patch into microcode for its DSP-88.",
+  "lead": "DESIGN is where you make things of your own: effects you patch from boxes and cables, which the machine turns into microcode for its DSP-88, and genres for COMPOSE (GENRE DESIGN has its own chapter).",
   "about": [
     "A design is a patch: the track comes in at IN, goes through the boxes you connect, and leaves at OUT. Each box is a node: a filter, a delay, a shaper, an LFO, a knob. Every change is compiled at once, and the price shows in cycles a sample of the DSP-88's 1536.",
     "A design plays on a track as a USER insert. The insert's four knobs are the design's KNOB nodes, named as you name them. A patch that does not compile shows why in red, and its insert passes the track dry until it does.",
-    "Six tools are planned. MUSIC EFFECT DESIGN is ready; GENRE, VIDEO EFFECT, MANGLER, WIPE and VOICE DESIGN come next, on the same microcode."
+    "Six tools are planned. GENRE DESIGN and MUSIC EFFECT DESIGN are ready; VIDEO EFFECT, MANGLER, WIPE and VOICE DESIGN come next, on the same microcode."
   ],
   "areas": [
     {

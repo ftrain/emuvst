@@ -12,7 +12,10 @@ const C = window.S88C, L = window.S88L;
 const A = window.S88App;
 const U = window.S88State.U;
 /** the chapters in order: THE MACHINE, then the pages as their tabs run */
-const CHAPTERS = ['machine', 'arrange', 'chords', 'notes', 'sound', 'table', 'driver', 'mod', 'sample', 'audio', 'memory', 'mix', 'vid', 'band', 'files', 'design'];
+const CHAPTERS = ['machine', 'arrange', 'chords', 'notes', 'sound', 'table', 'driver', 'mod', 'sample', 'audio', 'memory', 'mix', 'vid', 'band', 'files', 'design', 'genre'];
+// a chapter about a part of a page (the others are a page's each): its page, the command that shows the part, its icon
+/** @type {Record<string, { page: string, cmd: string, args: CommandArgs, icon: string, at: () => boolean }>} */
+const PARTS = { genre: { page: 'design', cmd: 'design.tool', args: { value: 0 }, icon: 'pBand', at: () => U.design.tool === 0 } };
 // the icons drawn here rather than in tools/icons/src (the VID page's, os/app/video.js): the glossary's last family
 /** @type {HelpIconFamily[]} */
 const DRAWN = [{ family: 'video', title: 'Video', icons: [
@@ -20,6 +23,7 @@ const DRAWN = [{ family: 'video', title: 'Video', icons: [
   { name: 'full', is: 'four corners pointing out: the picture full screen' }] }];
 /** @type {HelpApi} */
 const H = A.help = { CHAPTERS, ch: {}, icons: [], tuts: [], ready: null, load: () => Promise.resolve(), find: () => null, tut: () => null, step: () => null,
+  partIcon: key => PARTS[key] ? PARTS[key].icon : '',
   hovered: () => '' }; // (hovered: the command of the control under the pointer, the surface's to say: F1 looks it up)
 H.load = () => H.ready || (H.ready = Promise.all([
   ...CHAPTERS.map(k => L.fetchJSON('manual/' + k + '.json').then(v => { if (v && typeof v === 'object') H.ch[k] = /** @type {HelpChapter} */ (v); })),
@@ -32,7 +36,7 @@ H.find = id => {
   return null;
 };
 /** @param {string} key */
-const chapterOfPage = key => CHAPTERS.includes(key) ? key : 'machine';
+const chapterOfPage = key => Object.keys(PARTS).find(k => PARTS[k].page === key && PARTS[k].at()) || (CHAPTERS.includes(key) ? key : 'machine');
 // ---- the tutorials: a step is done when its command runs (with the arguments it names, if it names any)
 H.tut = () => H.tuts.find(t => t.key === U.help.tut) || null;
 H.step = () => { const t = H.tut(); return t && U.help.step < t.steps.length ? t.steps[U.help.step] : null; };
@@ -68,7 +72,7 @@ C.defs('help', [
     gen: () => ({}), run: () => Host.go(U.help.from && U.help.from !== 'help' ? U.help.from : 'notes') },
   { id: 'help.show', args: { ch: 'str' }, label: 'SHOW ME', icon: 'right', tip: 'Go to the page this chapter is about',
     when: (c, a) => CHAPTERS.includes(String(a.ch)) && a.ch !== 'machine',
-    gen: (c, r) => ({ ch: CHAPTERS[1 + Math.floor(r() * (CHAPTERS.length - 1))] }), run: (c, a) => Host.go(String(a.ch)) },
+    gen: (c, r) => ({ ch: CHAPTERS[1 + Math.floor(r() * (CHAPTERS.length - 1))] }), run: (c, a) => { const p = PARTS[String(a.ch)]; Host.go(p ? p.page : String(a.ch)); if (p) C.exec(p.cmd, Object.assign({}, p.args)); } },
   { id: 'tutorial.start', args: { key: 'str' }, label: (c, a) => ((H.tuts.find(t => t.key === a.key) || { title: '' }).title || 'A TUTORIAL'),
     icon: 'play', tip: 'Start this tutorial: it shows each step along the bottom',
     when: (c, a) => H.tuts.some(t => t.key === a.key),

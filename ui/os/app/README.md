@@ -26,6 +26,12 @@ pages share is on `S88App` (A). HI-RES's `V` reads through to it, so the drawing
 - `design.js`: DESIGN (section 49): the design tools; MUSIC EFFECT DESIGN's patches of nodes compiled to the DSP-88's
   microcode (`S88Micro`) and kept in `song.micro` (`design.*`; `insert.prog` on MIX picks the one a USER insert plays).
   Shared: `A.DESIGN_TOOLS`, `A.DESIGN_FACTORY`, `A.DESIGN_NODE_TYPES`, `A.designProg`, `A.designEntry`, `A.designListing`.
+- `design-genre.js`: DESIGN's GENRE DESIGN (section 49): a genre of your own, opened from any of the band's or from
+  a plain start (`design.genre.*`: open, blank, search, drum, note, type, cycle, bars, pick, num, sound, hear, save,
+  remove), kept as a `genres` preset and given to the band (`setOwnGenres`), so COMPOSE lists it. Loads after
+  `genres.js` (it empties COMPOSE's list when yours change). Shared: `A.designGenreList` (yours, then the factory's,
+  those the search finds), `A.designGenreSync`, `A.DESIGN_GENRE` (the lanes, the rows, the choices, `stepsOf`,
+  `soundsOf`, `isOwn`).
 - `mix.js`: MIX (sections 3 and 35): the inserts (`insert.*`), the sends, levels, pans, roles, the effects and their
   chain (`fx.*`), the master (`mix.*`, `song.master`), SMART MIX. Shared: `A.mixCols` (the strips in order),
   `A.smartReport`, `A.smartItems`, `A.cutText`; `A.mixLo` for drawing.

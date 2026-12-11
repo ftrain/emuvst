@@ -1,8 +1,8 @@
 // STELLATE 88 core: DESIGN (docs/STELLATE88.md section 49), the design tools, and every command that edits them: no
 // drawing. A design is a patch of nodes (S88Micro.NODES) compiled to a program in the DSP-88's microcode (S88Micro);
 // the song keeps both in song.micro (the program as the engine reads it, its graph, its price, what is wrong). MUSIC
-// EFFECT DESIGN's programs play on a track as a USER insert. HI-RES draws it in hires/pages/v-design.js; any other
-// surface works the same commands by name.
+// EFFECT DESIGN's programs play on a track as a USER insert. GENRE DESIGN, which makes no microcode, is design-genre.js.
+// HI-RES draws it in hires/pages/v-design.js; any other surface works the same commands by name.
 (function () {
 'use strict';
 const Host = window.S88Host;
@@ -10,9 +10,9 @@ const M = window.S88, A = window.S88App, U = window.S88State.U, C = window.S88C,
 const clamp = Host.clamp;
 const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
 
-// the tools (the roadmap's six), and what each will make; MUSIC EFFECT is the one made so far
+// the tools (the roadmap's six), and what each will make; MUSIC EFFECT and GENRE (design-genre.js) are made so far
 const TOOLS = [
-  { name: 'GENRE DESIGN', icon: 'pBand', ready: false, about: 'A GENRE OF YOUR OWN FOR COMPOSE: TEMPO, CHANGES, DRUMS' },
+  { name: 'GENRE DESIGN', icon: 'pBand', ready: true, about: 'A GENRE OF YOUR OWN FOR COMPOSE: DRUMS, THEMES, CHANGES, TEMPO, SOUNDS' },
   { name: 'VIDEO EFFECT DESIGN', icon: 'pMix', ready: false, about: 'A VSE-88 EFFECT OF YOUR OWN, FROM PIXEL PRIMITIVES' },
   { name: 'MUSIC EFFECT DESIGN', icon: 'link', ready: true, about: 'AN INSERT OF YOUR OWN: FILTERS, DELAYS AND SHAPERS, PATCHED' },
   { name: 'MANGLER DESIGN', icon: 'pMangle', ready: false, about: 'A MANGLE OF YOUR OWN FOR A PATTERN' },

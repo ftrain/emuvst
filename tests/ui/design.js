@@ -1,0 +1,93 @@
+// DESIGN's GENRE DESIGN (docs/STELLATE88.md section 49), against the real band: a factory genre opened as one of your
+// own (the factory's untouched), its drum grid and its theme grids taking clicks, its chords and its meter, SAVE
+// keeping it where the band and COMPOSE find it (never under a factory genre's name), HEAR IT making a song of it,
+// DELETE asking first; the lints holding on the page at every stage.
+'use strict';
+module.exports = (H, assert) => {
+  const { M, K, V, U, L } = H, C = window.S88C, A = window.S88App, Doc = window.S88Doc;
+  const T = {};
+  const lints = what => { K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
+    assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
+  const json = o => JSON.stringify(o);
+  // a click on a grid's cell: the grid one region, cols by rows
+  const cell = (id, c, r, cols, rows) => { H.frames(1); const h = H.hit(id); assert(h, 'the grid ' + id); H.click(h.x + (c + 0.5) * h.w / cols, h.y + (r + 0.5) * h.h / rows); };
+
+  T['design: GENRE DESIGN opens a factory genre as yours, its grids take clicks, SAVE keeps it for the band and COMPOSE, HEAR IT makes a song of it, DELETE asks first'] = async () => {
+    const start = V.clone(M.song), D = A.DESIGN_GENRE, band = L.band(), NAME = 'TEST GENRE 88';
+    // (what the walk left: its saved genres away, and the band told of yours alone, not of a draft it heard)
+    for (const p of (L.user.genres || []).slice()) await C.exec('design.genre.remove', { name: p.name }, { confirmed: true });
+    U.design.g = null; U.design.gdirty = 0; U.design.gsel = ''; U.design.gq = ''; await A.designGenreSync();
+    const factory = json(band.stellateGenre('HOUSE')), n0 = band.genres().length;
+    assert(n0 >= 500 && band.genres().every(x => band.isFactoryGenre(x.name)), 'the band starts with the factory\'s genres alone: ' + n0);
+    H.page('design'); C.exec('design.tool', { value: 0 }); H.frames(2);
+    assert.strictEqual(U.page, 'design'); assert(H.hit('dg.new') && H.hit('dg.list.0'), 'GENRE DESIGN is ready: NEW and the genres');
+    assert(!H.hit('dg.drums'), 'no genre open yet, no grid'); lints('GENRE DESIGN with nothing open');
+    // the genres to open: the factory's, those the search finds
+    const all = A.designGenreList(); assert(all.length >= 500 && all.every(r => !r.own), 'the factory\'s genres, none yours yet: ' + all.length);
+    C.exec('design.genre.search', { value: 'house' });
+    const found = A.designGenreList(); assert(found.length > 1 && found.length < all.length && found.every(r => r.name.includes('HOUSE')), 'the search narrows the list: ' + found.length);
+    // one opened: a copy under a name of your own, the factory's as it was
+    assert.strictEqual(C.exec('design.genre.remove', { name: 'HOUSE' }), false, 'a factory genre cannot be deleted');
+    C.exec('design.genre.open', { name: 'HOUSE' }); H.frames(2);
+    const g = () => U.design.g;
+    assert(g() && g().name === 'HOUSE MINE' && g().parent === 'HOUSE' && !U.design.gdirty, 'HOUSE opened as HOUSE MINE: ' + json(g() && [g().name, g().parent]));
+    assert(H.hit('dg.drums') && [0, 1, 2].every(t => H.hit('dg.theme' + t) && H.hit('dg.type' + t)) && H.hit('dg.hear') && H.hit('dg.save'), 'the drums, three themes, HEAR IT and SAVE');
+    lints('GENRE DESIGN with HOUSE open');
+    // the drum grid: a hit, an accent, nothing
+    const lane = 'T', li = D.LANES.indexOf(lane), was = String(g().drums[lane] || '.'.repeat(16));
+    assert.strictEqual(was[5], '.', 'HOUSE has no tom on step 6');
+    cell('dg.drums', 5, li, 16, D.LANES.length); assert.strictEqual(g().drums[lane][5], 'x', 'a click: a hit'); assert.strictEqual(U.design.gdirty, 1, 'and the genre is changed');
+    cell('dg.drums', 5, li, 16, D.LANES.length); assert.strictEqual(g().drums[lane][5], 'X', 'again: an accent');
+    cell('dg.drums', 5, li, 16, D.LANES.length); assert.strictEqual(String(g().drums[lane] || '.'.repeat(16))[5], '.', 'again: nothing');
+    cell('dg.drums', 15, 0, 16, D.LANES.length); assert.notStrictEqual(g().drums.K[15], '.', 'the last step of the first lane is under the mouse too');
+    // a theme's grid: a row a degree, the same again a rest, the last row HOLD
+    const rows = D.ROWS.length + 1, r5 = D.ROWS.indexOf('5');
+    cell('dg.theme2', 3, r5, 16, rows); assert.strictEqual(g().themes[2][3], '5', 'a click on the row of 5');
+    cell('dg.theme2', 3, r5, 16, rows); assert.strictEqual(g().themes[2][3], '.', 'the same again: a rest');
+    cell('dg.theme2', 3, r5, 16, rows); cell('dg.theme2', 4, rows - 1, 16, rows); assert.strictEqual(g().themes[2].slice(3, 5), '5-', 'HOLD carries it on');
+    C.exec('design.genre.type', { t: 0, value: '1-..5-..3-zz..1---' }); assert.strictEqual(g().themes[0], '1-..5-..3-..1---', 'a typed theme keeps only what a theme can hold');
+    // the chords: eight a section at the most, each its own choice
+    C.exec('design.genre.bars', { c: 0, value: 2 }); H.frames(2);
+    assert.strictEqual(g().cycles[0].length, 8); assert(H.hit('dg.ch0.7') && !H.hit('dg.ch1.4'), 'eight chords for the verse, four for the chorus');
+    C.exec('design.genre.cycle', { c: 0, bar: 7, value: 4 }); assert.strictEqual(g().cycles[0][7], 4);
+    lints('GENRE DESIGN with eight chords');
+    // 3/4: twelve steps a bar, the lanes and the themes cut to fit
+    C.exec('design.genre.pick', { f: 'meter', value: 1 }); H.frames(2);
+    assert.strictEqual(D.stepsOf(g()), 12); assert(g().themes.every(t => t.length === 12) && Object.values(g().drums).every(s => s.length === 12), 'twelve steps everywhere');
+    cell('dg.drums', 11, 0, 12, D.LANES.length); assert.notStrictEqual(g().drums.K[11], undefined, 'the grid has twelve columns');
+    lints('GENRE DESIGN in 3/4');
+    C.exec('design.genre.pick', { f: 'meter', value: 0 }); C.exec('design.genre.num', { f: 'bpm', value: 131 }); C.exec('design.genre.num', { f: 'swing', value: 500 });
+    assert.deepStrictEqual([g().bpm, g().swing], [131, 90], 'the tempo, and the swing kept in its range');
+    assert.strictEqual(json(band.stellateGenre('HOUSE')), factory, 'the factory\'s HOUSE is as it was');
+    // SAVE: never under a factory genre's name; yours first in the list, the band's to compose from
+    await C.exec('design.genre.save', { value: 'HOUSE' }); assert(!D.isOwn('HOUSE') && g().name === 'HOUSE MINE', 'not saved over the factory\'s name');
+    await C.exec('design.genre.save', { value: NAME.toLowerCase() }); C.exec('design.genre.search', { value: '' }); H.frames(2);
+    assert(D.isOwn(NAME) && g().name === NAME && !U.design.gdirty, 'saved as ' + NAME);
+    assert.deepStrictEqual(A.designGenreList()[0], { name: NAME, own: true }, 'yours first in the list');
+    assert(band.genres().some(x => x.name === NAME) && band.genres().length === n0 + 1 && !band.isFactoryGenre(NAME), 'the band has it, beside the factory\'s');
+    lints('GENRE DESIGN with a genre saved');
+    // opened again it is itself, not a copy
+    C.exec('design.genre.blank'); assert.strictEqual(g().name, 'MY GENRE'); C.exec('design.genre.open', { name: NAME });
+    assert(g().name === NAME && g().bpm === 131 && g().cycles[0].length === 8, 'yours opens as itself');
+    // HEAR IT: a new song of it
+    const r = await C.exec('design.genre.hear'); for (let i = 0; i < 4; ++i) { H.frames(1); await H.tick(2); }
+    assert.notStrictEqual(r, false, 'HEAR IT ran'); assert.notStrictEqual(json(M.song), json(start), 'a new song');
+    assert.strictEqual(M.song.bpm, 131, 'at the genre\'s tempo: ' + M.song.bpm);
+    if (V.playing()) C.exec('transport.stop');
+    // HELP: from GENRE DESIGN the manual opens at its own chapter, and SHOW ME comes back to the tool
+    H.page('design'); C.exec('design.tool', { value: 0 }); H.frames(1);
+    C.exec('help.open', { cmd: '' }); await A.help.load(); H.frames(2); assert.strictEqual(U.help.ch, 'genre', 'HELP from GENRE DESIGN: its chapter');
+    C.exec('help.open', { cmd: 'design.genre.drum' }); assert.deepStrictEqual([U.help.ch, U.help.cmd], ['genre', 'design.genre.drum'], 'F1 over the drum grid: the chapter, at DRUMS');
+    U.design.tool = 2; C.exec('help.show', { ch: 'genre' }); H.frames(2); assert.deepStrictEqual([U.page, U.design.tool], ['design', 0], 'SHOW ME: DESIGN, at GENRE DESIGN');
+    U.design.tool = 2; C.exec('help.open', { cmd: '' }); assert.strictEqual(U.help.ch, 'design', 'from MUSIC EFFECT DESIGN: DESIGN\'s chapter'); C.exec('design.tool', { value: 0 });
+    // DELETE asks, then it is gone from the list and from the band
+    H.page('design'); H.frames(2);
+    assert.strictEqual(C.exec('design.genre.remove', { name: NAME }), 'asked', 'DELETE asks first'); K.dialog = null; assert(D.isOwn(NAME), 'and nothing goes until the answer');
+    await C.exec('design.genre.remove', { name: NAME }, { confirmed: true }); H.frames(2);
+    assert(!D.isOwn(NAME) && !band.genres().some(x => x.name === NAME) && band.genres().length === n0, 'gone from the list and from the band');
+    assert.strictEqual(V.errors.length, 0);
+    U.design.g = null; U.design.gdirty = 0; U.design.gsel = ''; U.design.gq = '';
+    Doc.load(start); H.frames(1);
+  };
+  return T;
+};

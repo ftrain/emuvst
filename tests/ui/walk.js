@@ -46,8 +46,11 @@ module.exports = (H, assert) => {
   const inForce = c => LORES ? (c.scope === 'lores' || c.scope === loHi() || ((c.scope === 'global' || c.scope === 'ui') && !c.lores)) : !isLo(c) && (c.scope === 'global' || c.scope === 'ui' || c.scope === U.page);
   const settle = async () => { for (let k = 0; k < 4; ++k) await H.tick(1); H.frames(1); };
   // (on the virtual clock: a promise that waits on the screen's timers gets them; the wall clock only guards a hang)
-  // (a song with a cube saves 512 KB through a compression stream, a turn a chunk: more turns than 3 virtual seconds, still a fraction of a real one)
-  const withTimeout = async (p, ms) => { let done = false, v; p.then(x => { done = true; v = x; }); return (await H.until(() => done, 10 * ms, 4 * ms)) ? v : 'timeout'; };
+  // (a song with a cube saves 512 KB through a compression stream, which works on another thread while this one
+  // turns: a fraction of a real second, but how many turns is the machine's to say (under 6,000 on the Mac this was
+  // written on, 24,000 on a Linux one, where ten times the virtual wait ran out first). So no bound on the virtual
+  // clock here, only the wall clock's)
+  const withTimeout = async (p, ms) => { let done = false, v; p.then(x => { done = true; v = x; }); return (await H.until(() => done, Infinity, 4 * ms)) ? v : 'timeout'; };
 
   // the invariants after a step: a list of what broke
   async function check(step, edited = true) { // (edited false: the gesture made no undo step, so undo then redo has nothing new to try)
@@ -85,8 +88,9 @@ module.exports = (H, assert) => {
   // build made to look at) may: Paul's "out of nowhere the river song just starts playing". A click on a section or on
   // the ruler is the PLAY he asked for there: "Clicking a bar above the patterns should move to the beginning of that
   // section and start playing". COMPOSE's NEW SONG, ANOTHER, MIX IN and a double-click on a genre play what they make
-  // (Paul: to hear it at once, docs/STELLATE88.md 34); VID's SIGN ON puts the cable channel on the air (43.12)
-  const STARTS = new Set(['vid.cable', 'vid.blocksAir', 'vid.cuePlay', 'transport.toggle', 'transport.play', 'transport.loop', 'transport.rec', 'sample.resample', 'section.launch', 'arrange.locate', 'band.newSong', 'band.another', 'band.mixIn', 'band.play']);
+  // (Paul: to hear it at once, docs/STELLATE88.md 34); VID's SIGN ON puts the cable channel on the air (43.12); GENRE DESIGN's
+  // HEAR IT is COMPOSE's NEW SONG in the genre being designed (49)
+  const STARTS = new Set(['vid.cable', 'vid.blocksAir', 'vid.cuePlay', 'transport.toggle', 'transport.play', 'transport.loop', 'transport.rec', 'sample.resample', 'section.launch', 'arrange.locate', 'band.newSong', 'band.another', 'band.mixIn', 'band.play', 'design.genre.hear']);
   async function run(step) {
     const c = C.get(step.id); if (!c || !inForce(c) || !C.when(step.id, step.args)) return 'skip';
     const stopped = V.chart().state === 'STOPPED' && !V.playing(), n0 = H.calls.length;
@@ -157,6 +161,16 @@ module.exports = (H, assert) => {
       const to = node(), e = from + '\u0000' + to; if (!edges.has(e)) edges.set(e, new Set()); edges.get(e).add(id);
       const bad = res === 'ok' ? await check(i) : [res];
       if (bad.length) failure = { at: i, why: bad };
+    }
+    // FULL SCREEN and back, the HI-RES walk's last steps. It does not take them on its way (vid.full's gen draws nothing:
+    // the screen it leaves is the picture alone, with no other command of the page in force), so it takes them here, the
+    // invariants checked after each as after any step
+    if (!lores) for (const step of [{ id: 'go.vid', args: {} }, { id: 'vid.full', args: {} }, { id: 'vid.fullOff', args: {} }]) {
+      if (failure || !C.get(step.id)) break;
+      taken.push(step);
+      const res = await run(step);
+      const bad = res === 'ok' ? await check(taken.length - 1) : [res === 'skip' ? step.id + ' could not run at the end of the walk' : res];
+      if (bad.length) failure = { at: taken.length - 1, why: bad };
     }
     // the coverage and the graph: HI-RES every command but LO-RES's; LO-RES its own (and the everywhere ones it reached)
     const mine = C.all().filter(c => lores ? c.scope === 'lores' : !isLo(c));

@@ -23,6 +23,8 @@ interface HelpApi {
   load(): Promise<void>;
   /** where a command is explained */
   find(id: string): { ch: string; area: string } | null;
+  /** the icon of a chapter about a part of a page (GENRE DESIGN on DESIGN); '' for a page's own chapter */
+  partIcon(key: string): string;
   /** the tutorial under way, and the step it is on */
   tut(): HelpTutorial | null;
   step(): HelpStep | null;

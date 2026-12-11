@@ -185,5 +185,11 @@ const N24 = {
       P.rect(cx - (t >> 1), cy - (t >> 1), t, t, m); } return P.outline(); },
   follow: P => P.rect(2, 17, 10, 3, 'e').rect(10, 9, 3, 11, 'e').rect(10, 9, 12, 3, 'e').outline()
     .bits(3, 12, [' KKK', 'KKKK', 'KKK ']).rect(7, 5, 1, 9, '#').bits(13, 4, [' KKK', 'KKKK', 'KKK ']).rect(17, 1, 1, 6, '#').rect(18, 2, 1, 1, '#').shift(0, 1),
+  // the iron: its sole plate coming to a point, a handle on two posts with the hand's gap between, a glint on the plate
+  smooth: P => P.poly([[2, 21], [2, 17], [8, 11], [22, 11], [22, 21]], 'm').rect(9, 4, 13, 2, 'd').rect(9, 6, 3, 5, 'd').rect(19, 6, 3, 5, 'd')
+    .outline().rect(6, 15, 5, 1, 'W'),
+  // the shape and its reflection, a mirror line's two ends between them
+  flip: P => { for (let i = 0; i < 7; ++i) P.rect(11 - i, 3 + i, 2 + 2 * i, 1, 'b').rect(5 + i, 13 + i, 14 - 2 * i, 1, 'w');
+    return P.outline().rect(1, 11, 3, 1, '#').rect(20, 11, 3, 1, '#'); },
 };
 for (const [k, f] of Object.entries(N24)) icons[k][24] = f;

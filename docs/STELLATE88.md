@@ -6019,8 +6019,9 @@ inserts on every track: IN to OUT bit for bit as without them, GAIN 0 silent, a 
 in the browser's engine and the plugin's.
 
 **DESIGN, the page** (`ui/os/app/design.js`, its commands; `ui/os/hires/pages/v-design.js`). A utilities page of six
-tools: GENRE, VIDEO EFFECT, MUSIC EFFECT, MANGLER, WIPE and VOICE DESIGN. MUSIC EFFECT DESIGN is the first made; the
-others say what they will make, and come next on the same microcode. Down the left, the song's designs (NEW: empty,
+tools: GENRE, VIDEO EFFECT, MUSIC EFFECT, MANGLER, WIPE and VOICE DESIGN. MUSIC EFFECT DESIGN was the first made and
+GENRE DESIGN the second (below; it makes no microcode); the others say what they will make, and come next on the same
+microcode. MUSIC EFFECT DESIGN: down the left, the song's designs (NEW: empty,
 the track in to out, or from one of five factory patches: TAPE DELAY, AUTO-WAH, TREMOLO, RING MOD, DIRT BOX), RENAME,
 DELETE and USE (a USER insert playing it on the track). In the middle the patch: nodes as bevelled boxes on a board,
 dragged by their titles; inputs down a box's left, outputs down its right; a click on an output then an input plugs a
@@ -6037,3 +6038,42 @@ The node kinds (`S88Micro.NODES`): IN, OUT; KNOB (an insert knob, 0..1), NUMBER,
 C+ and Cx (control arithmetic), CONTROL (a signal's last value as a control: FOLLOW into a filter's frequency);
 GAIN, ADD, MULT, MIX; LOWPASS, HIGHPASS, ALLPASS; DELAY (a line; its output read before its input is written, so a
 feedback loop needs one); LFO, NOISE; DRIVE, SATURATE, CLIP, RECTIFY; FOLLOW, SMOOTH.
+
+**GENRE DESIGN** (2026-12-10, roadmap DESIGN step 5; `ui/os/app/design-genre.js`, its commands;
+`ui/os/hires/pages/v-design-genre.js`). A genre of your own, for COMPOSE to write songs from. A genre is what
+`ui/genres.json` holds for each of the factory's 516: drum lanes (K S C H O T R B: kick, snare, clap, hat, open hat,
+tom, rim, bell; a step `.`, `x` a hit, `X` an accent), three themes of one bar (the bass, the third chair, the lead; a
+step a degree of the scale `1`..`9`, `a`..`c` one to three degrees below 1, `.` a rest, `-` the note before held),
+the chord cycles of the verse, the chorus and the bridge (2, 4 or 8 bars, each a degree of the mode), a tempo and a
+swing, twelve choices (METER, KEY, MODE, SCALE, FOLLOW, CHORDS, FORM, SECTION, CHAIR 3, LEAD, KIT, AMP: the values
+genres.json's `fields` name) and the four members' sounds (ENGINE:PRESET; the choices are every sound a factory genre
+gives that member). A bar is 16 steps, or 12 in 3/4 and 12/8; changing the meter cuts or pads every lane and theme.
+
+- **The genres** (under the tools): yours first, each with a star, then the factory's in the band's order; a box
+  finds them by a part of the name. A click opens one. A factory genre is never changed: it opens as a copy named
+  after it (HOUSE as HOUSE MINE, `parent` HOUSE), and nothing of yours may be saved under a factory genre's name.
+  NEW is a plain start (120 BPM, a four-on-the-floor kick, I VI IV V). The bin deletes the genre picked, if it is
+  yours, and asks first.
+- **The genre** (the middle): its name, CHANGED while it has changes not saved, where it came from; HEAR IT and SAVE;
+  DRUMS, a grid of eight lanes by the bar's steps (a click: a hit, an accent, nothing); THEMES, three grids of
+  thirteen rows (9 at the top down to C, then HOLD), a click a note, the same again a rest, and TYPE for a theme as
+  text; CHORDS, a row a section: how many bars, then a narrow choice a bar showing its numeral.
+- **The settings** (the right): TEMPO (40..240) and SWING (0..90) as sliders, the twelve choices, THE BAND'S SOUNDS.
+- **HEAR IT** gives the band the genre as it stands, saved or not, and runs COMPOSE's NEW SONG in it (`band.newSong`):
+  a new song, played, which COMPOSE's UNDO takes back. **SAVE** keeps it as a preset of kind `genres` (the host's
+  preset store: files beside the plugin, the browser's database on the web), and the band is told of yours
+  (`setOwnGenres`, ui/stellate.js: the factory's, then yours, a factory name never taken), at start and after every
+  save and delete, so COMPOSE's NEW SONG and MIX IN list a genre of yours like any other. A song keeps no link to its
+  genre: one already written is as it was when its genre changes or goes.
+
+The genre being designed is the screen's, not the song's (`U.design.g`, with `gdirty`, `gq` the search and `gsel` the
+one picked): its edits are not undo steps, it stays as you go from page to page, and it is lost when the machine is
+switched off unless saved. The commands are `design.genre.open`, `blank`,
+`search`, `drum`, `note`, `type`, `cycle`, `bars`, `pick`, `num`, `sound`, `hear`, `save` and `remove`. The manual
+has a chapter of its own for it (ui/manual/genre.json): the first chapter about a part of a page (`PARTS` in
+ui/os/app/help.js: HELP opened from GENRE DESIGN reads it, and its SHOW ME goes to DESIGN with the tool picked).
+LO-RES leaves all of DESIGN out (`design.*` in LO.EXCLUDE). Not yet: THE LIBRARY of themes and drum patterns to pick
+from (roadmap step 6), the genre's `colour`, `trim` and `tone` (kept as opened, not shown), a second bar for a theme.
+Tests: tests/ui/design.js (a factory genre opened as yours and the factory's untouched, the grids by clicks, eight
+chords, 3/4, SAVE refused under a factory name, the band listing yours, HEAR IT's song at the genre's tempo, HELP's
+chapter, DELETE asking first; the lints at every stage), and the walk.

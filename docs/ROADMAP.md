@@ -1136,6 +1136,34 @@ fields sit on top of them and don't move when the voice changes, apart from LENG
      exclusions, GENRE DESIGN ready; then MUSIC EFFECT DESIGN opening the machine's own effects (step 4's ports, or a
      native block for those not yet ported), then MANGLER, WIPE, VOICE and VIDEO EFFECT DESIGN, each opening the
      machine's own first.
+   - *Step 5, GENRE DESIGN, made (2026-12-11, Paul: "then work on the roadmap"): docs/STELLATE88.md section 49, at
+     its end. The commands out of docs/wip and into the core (ui/os/app/design-genre.js, after genres.js), and drawn
+     (ui/os/hires/pages/v-design-genre.js): under the tools the genres to open (yours with a star, then the 516, a
+     box to find one, NEW, the bin); in the middle the genre (HEAR IT, SAVE, the drum grid, three theme grids of
+     degrees with HOLD and TYPE, the chords a section, eight a row at the most); on the right the settings (tempo,
+     swing, the twelve choices) and the band's four sounds. DELETE asks first now. Its own manual chapter
+     (ui/manual/genre.json), the first about a part of a page: HELP opens at it from the tool, and its SHOW ME comes
+     back to the tool. LO-RES leaves DESIGN out whole, as before, so nothing new to exclude. tests/ui/design.js, the
+     walk, and the page looked at in a browser (five states, the toolkit's lints clean).
+     Found on the way: the walk bounded its wait for a command on the virtual clock, 6,000 turns of the event loop,
+     and a song with a cube takes 24,000 to save on Linux (a fraction of a second: the compression stream works on
+     another thread while this one turns), so the walk failed there whenever its path saved after RESAMPLE TO CUBE;
+     the wall clock alone bounds it now. And the harness's preset store never deleted and kept two of a name; it
+     keeps them as the hosts do.
+     With the walk running to its end, the full UI run showed what it had not been able to say since the VSE-88 and
+     DESIGN went in (its coverage maps were last written at 610 commands, 2026-12-08; there are 730): FULL SCREEN
+     and LEAVE FULL SCREEN could never be walked (FULL SCREEN's gen draws nothing, since the screen it leaves is the
+     picture alone), so they are the walk's last steps now, checked as any step; a clip's six text fields, a USER
+     insert's design and PERFORM's MORE CONTROLS were reached by luck or not at all, and each now says what it needs
+     first (`needs`, as DELETE CLIP and the AUDIO page's commands do); seven of MUSIC EFFECT DESIGN's tooltips broke
+     the copy rules (a node's and an output's opened by restating a label, a design that does not compile stacked
+     colons), reworded; LO-RES VID asked for two icons at 24 that had no two-dot drawing (SMOOTH, FLIP), drawn; and
+     BLOCKS' pager (a second page of boxes, from six on) was a click with no command, now a button of `vid.boxPick` a
+     page. Not changed: with exactly 6, 12 or 18 boxes the last page holds only the tile that adds one, and the pager
+     cannot show it (it opens the page of the last box); COPY makes the next box meanwhile.
+     Not made: THE LIBRARY to pick themes and patterns from (step 6); a theme is still one bar; a genre's colour,
+     trim and tone are kept as opened but not shown. Next, as above: MUSIC EFFECT DESIGN opening the machine's own
+     effects, then MANGLER, WIPE, VOICE and VIDEO EFFECT DESIGN.*
 
 ## Found on the way (2026-12-09)
 
