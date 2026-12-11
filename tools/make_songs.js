@@ -512,6 +512,14 @@ const write = (file, song0, kind, about, post) => {
 engine = await S88Engine({ wasmBinary: fs.readFileSync(path.join(UI, 's88engine.wasm')), print() {}, printErr() {} });
 engine._s88_init(48000, 128);
 write('river.json', river(), 'demo', 'The demo on eight tracks. D dorian: intro, two verses, a choir chorus, a gated breakdown, a peak and an outro.', riverPost);
+// NEW RIVER is written the other way round: its SPL program is the source (ui/spl/songs/new-river.spl, run from an empty
+// machine by tools/spl.js, with every command's checks), and the song is what that run leaves
+{ const out = path.join(OUT, 'new-river.json');
+  require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'spl.js'), path.join(UI, 'spl', 'songs', 'new-river.spl'), out], { stdio: 'pipe' });
+  const song = JSON.parse(fs.readFileSync(out, 'utf8')); song.tracks.forEach(t => { if (t.mode === 3) t.follow = 'OFF'; }); // (a drum track follows nothing: tools/check_content.js)
+  fs.writeFileSync(out, JSON.stringify(song));
+  const bars = song.sections.reduce((a, x) => a + (x.bars || 1) * (x.repeat || 1), 0), secs = Math.round(bars * 4 * 60 / song.bpm);
+  idx.push({ file: 'new-river.json', name: song.name, kind: 'demo', about: 'The tour of the machine, written in SPL. A sung verse and chorus, a drop into the STELLATE 84, and karaoke on VID.', bpm: song.bpm, bars, length: Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'), tracks: song.tracks.length }); }
 write('acid-jam.json', acidJam(), 'showcase', 'An 808 kit with 909 hats, a sliding 303 bass, a second 303 from the ACID mangle, a sub and rave stabs. SUBs vary the hats and the 303 each time round.', require('./acid_subs.js'));
 write('trance-gate.json', tranceGate(), 'showcase', 'A supersaw pad through the TRANCE GATE insert, four on the floor, an offbeat bass and a riser.');
 write('choir.json', choir(), 'showcase', 'A hymn for four singers: soprano, alto, tenor and bass.');

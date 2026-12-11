@@ -1,0 +1,294 @@
+spl 2
+# NEW RIVER: the demo song, written to tour the whole machine (docs/ROADMAP.md 4.7). D dorian at 104: an intro, two
+# verses and choruses sung with words, a drop into the STELLATE 84's 50 Hz world and the climb back out, a last chorus
+# and an outro, on the machine's eight tracks. Every kind of track but AUDIO (a take is recorded, not written): a drum
+# kit with the STELLATE 84's drums on three of its pads and SUBs for its fills, a mono bass, a grand piano from its card
+# through HUMAN HANDS, a wavetable arpeggio through the ARP mangle, cube strings pumped by the kick, a singer with
+# words, and two tracks on the music driver: a sync lead that answers the singer, a chord folded onto one voice.
+# Two chord sequences the pitched tracks follow; lanes for fades, the filter and the EQ; inserts, three sends, pans.
+# On the VSE-88: the karaoke lines and pitch bars over a plasma, stars the arpeggio plays, a flare on the drums, the
+# title wiped out and back by cues. Run from an empty machine: node tools/spl.js ui/spl/songs/new-river.spl
+use "songs"
+
+# a note: step, pitch, length, level
+def n(s, p, l, v)
+  return {s: s, n: p, l: l, v: v}
+end
+# the same, sliding into it
+def slide(s, p, l, v)
+  return {s: s, n: p, l: l, v: v, g: 1}
+end
+# a line of a tune: [step, pitch, length, the syllable sung], each at LEVEL, louder on the beat
+def line(notes, level)
+  let out = []
+  for x in notes
+    let o = {s: x[0], n: x[1], l: x[2], v: level}
+    if x[0] % 8 == 0
+      o.v = level + 10
+    end
+    if len(x) > 3
+      o.w = x[3]
+    end
+    push(out, o)
+  end
+  return out
+end
+# the same notes, PITCHES at each of STEPS, LEN long (a chord struck)
+def struck(steps, pitches, l, v)
+  let out = []
+  for s in steps as k
+    for p in pitches
+      let o = n(s, p, l, v)
+      if k > 0
+        o.v = v - 14
+      end
+      push(out, o)
+    end
+  end
+  return out
+end
+# the pattern shown, named and sized, its notes
+def pattern(name, steps, notes)
+  pattern.name value=name
+  pattern.len value=steps
+  note.add notes=notes
+end
+# a LEVEL lane's values: a fraction of the track's level (0..100), as 0..127
+def levels(vals, level)
+  let out = []
+  for v in vals
+    push(out, round(min(127, level * v / 100 * 127 / 100)))
+  end
+  return out
+end
+# a track added after the last, shown and set up
+def add(t, mode, name, level, sends)
+  if len(song.tracks) <= t
+    track.add mode=0
+  end
+  setup(t, mode, name, level, sends)
+end
+
+# ---- the song
+song.name value="NEW RIVER"
+song.bpm value=104
+song.swing value=54
+song.key value=2
+song.scale value="DORIAN"
+machine.expanded
+# the verse's chords, then the chorus's: both from the home chord, so a pattern written on D minor follows either
+sequence(0, [["I", "MIN"], ["IV", "MAJ"], ["I", "MIN"], ["VII", "MAJ"]])
+prog.new
+sequence(1, [["I", "MIN"], ["III", "MAJ"], ["VII", "MAJ"], ["IV", "MAJ"]])
+preset.load for="fx" slot=0 name="SMALL HALL"
+preset.load for="fx" slot=1 name="ECHO 1/8 DOT"
+preset.load for="fx" slot=2 name="LUSH ENSEMBLE"
+
+# ---- 1 the drums: a room kit, the STELLATE 84's kick, snare and hat on its last three pads (TOM, RIM, BELL in the
+# lines below); the last half bar of the beat varies (a SUB); a snare roll climbs out of the drop
+setup(0, 2, "DRUMS", 80, [12, 0, 0])
+preset.load for="kit" name="ROOM" t=0
+preset.load for="pad" name="S84 DRUMS · S84 KICK" pad=5 t=0
+preset.load for="pad" name="S84 DRUMS · S84 SNARE" pad=6 t=0
+preset.load for="pad" name="S84 DRUMS · S84 HAT" pad=7 t=0
+preset.load for="insert" name="GLUE" t=0
+beat("COUNT", {H: "x.x.x.x.x.x.x.x.", C: "....x.......x..x"}, 84, 70, 118, 0)
+pattern.new
+beat("VERSE", {K: "x.......x.x.....", S: "....x.......x...", H: "x.x.x.x.x.x.x.x."}, 104, 72, 120, 0)
+sub(8, 8, 0, 4, 3, [[n(0, 0, 1, 104), n(2, 0, 1, 96), n(4, 1, 1, 108), n(6, 3, 1, 72), n(7, 1, 1, 84)], [n(0, 0, 1, 104), n(3, 0, 1, 92), n(4, 1, 1, 108), n(6, 4, 1, 90)]])
+pattern.new
+beat("CHORUS", {K: "x..x....x.x.....", S: "....x.......x...", C: "....x.......x...", H: "x.xxx.xxx.xxx.xx", O: "..............x."}, 106, 70, 122, 0)
+sub(8, 8, 0, 4, 3, [[n(0, 0, 1, 106), n(2, 0, 1, 98), n(4, 1, 1, 110), n(4, 2, 1, 100), n(5, 1, 1, 84), n(6, 1, 1, 96), n(7, 1, 1, 112)]])
+pattern.new
+beat("S84 BEAT", {T: "x.....x.x.......", R: "....x.......x...", B: "x.x.x.x.x.x.x.xx"}, 108, 108, 120, 0)
+pattern.new
+beat("CLIMB", {T: "x...x...x...x.x.", S: "....x.x.x.xxXXXX", B: "x.x.x.x.x.x.x.x.", O: "..............x."}, 100, 72, 124, 1)
+pattern.new
+beat("LAST", {K: "x.......x.......", H: "x...x...x...x...", C: "............x..."}, 92, 64, 110, 0)
+fade("LEVEL", levels(ramp(16, 100, 55), 80))
+
+# ---- 2 the bass: mono, a slide into the last note; it follows the chords
+setup(1, 1, "BASS", 78, [0, 0, 0])
+preset.load for="patch" name="FINGER BASS" t=1
+preset.load for="insert" name="BASS CONTROL" t=1
+pattern("WALK", 16, [n(0, 38, 3, 112), n(6, 38, 2, 92), n(8, 45, 3, 102), n(12, 38, 2, 96), slide(14, 41, 2, 90)])
+pattern.new
+pattern("EIGHTHS", 16, [n(0, 38, 2, 114), n(2, 38, 2, 92), n(4, 50, 2, 100), n(6, 38, 2, 92), n(8, 38, 2, 110), n(10, 45, 2, 94), n(12, 50, 2, 100), slide(14, 45, 2, 92)])
+pattern.new
+pattern("ROOT", 16, [n(0, 38, 14, 104)])
+
+# ---- 3 the piano: the grand from its card, comping; HUMAN HANDS loosens it. It follows the chords
+setup(2, 0, "PIANO", 40, [18, 0, 8])
+preset.load for="patch" name="KAWAI GRAND" t=2
+track.pan t=2 value=-18
+pattern("COMP", 16, struck([0, 6, 10], [50, 57, 62, 65, 69], 4, 96))
+preset.load for="mangles" name="HUMAN HANDS" t=2
+pattern.new
+pattern("PUSH", 16, struck([0, 3, 6, 10, 12], [50, 57, 62, 65, 69, 74], 3, 102))
+preset.load for="mangles" name="HUMAN HANDS" t=2
+pattern.new
+pattern("LAST CHORDS", 16, struck([0], [38, 50, 57, 62, 65, 69], 16, 92))
+lane("EQ HIGH", ramp(16, 64, 40))
+
+# ---- 4 the arpeggio: a wavetable held a bar, through the ARP mangle; its filter opens over the bar
+setup(3, 0, "ARP", 46, [20, 30, 10])
+preset.load for="patch" name="TABLE BELLS" t=3
+track.pan t=3 value=24
+pattern("HELD", 16, [n(0, 62, 16, 88), n(0, 65, 16, 84), n(0, 69, 16, 84), n(0, 74, 16, 80)])
+preset.load for="mangles" name="ARP 16THS" t=3
+lane("CUTOFF", ramp(16, 52, 96))
+pattern.new
+pattern("HELD HIGH", 16, [n(0, 69, 16, 88), n(0, 74, 16, 84), n(0, 77, 16, 84), n(0, 81, 16, 80)])
+preset.load for="mangles" name="ARP UP-DOWN 8THS" t=3
+
+# ---- 5 the strings: a cube section, held; the kick pumps them (the key bus), and they swell in and out on lanes
+setup(4, 0, "STRINGS", 52, [30, 0, 22])
+preset.load for="patch" name="CUBE STRING SECTION" t=4
+track.width t=4 value=80
+pattern("SWELL", 16, [n(0, 50, 16, 80), n(0, 57, 16, 76), n(0, 62, 16, 76), n(0, 65, 16, 72)])
+fade("LEVEL", levels(ramp(16, 20, 100), 52))
+pattern.new
+pattern("HOLD", 16, [n(0, 50, 16, 84), n(0, 57, 16, 80), n(0, 65, 16, 80), n(0, 69, 16, 76), n(0, 74, 16, 70)])
+pattern.new
+pattern("RISE", 16, [n(0, 62, 16, 84), n(0, 69, 16, 80), n(0, 74, 16, 80), n(0, 77, 16, 76)])
+lane("EQ HIGH", ramp(16, 50, 110))
+pattern.new
+pattern("FALL", 16, [n(0, 50, 16, 80), n(0, 57, 16, 76), n(0, 62, 16, 76), n(0, 65, 16, 72)])
+fade("LEVEL", levels(ramp(16, 100, 10), 52))
+
+# ---- 6 the lead: the STELLATE 84's sync lead on the music driver, answering the singer in the gaps of the lines; in
+# the drop it has the chorus's tune, the second time climbing with its filter opening on a lane
+setup(5, 1, "LEAD", 56, [18, 32, 0])
+preset.load for="patch" name="S84 SYNC LEAD" t=5
+track.pan t=5 value=-12
+pattern("ANSWER", 64, [n(26, 81, 2, 92), n(28, 84, 2, 98), slide(30, 86, 3, 104), n(58, 86, 2, 100), n(60, 84, 2, 94), slide(62, 81, 2, 90)])
+pattern.new
+pattern("FILLS", 64, [n(27, 77, 1, 90), n(28, 79, 2, 94), slide(30, 81, 3, 100), n(60, 79, 1, 92), n(61, 76, 1, 92), n(62, 74, 2, 96)])
+pattern.new
+pattern("TUNE", 64, line([[0, 86, 4], [4, 84, 4], [8, 81, 4], [12, 79, 4], [16, 81, 10], [34, 79, 2], [36, 81, 2], [38, 84, 4], [42, 81, 4], [46, 79, 2], [48, 81, 2], [50, 83, 12]], 96))
+pattern.new
+pattern("TUNE UP", 48, line([[0, 86, 4], [4, 84, 4], [8, 81, 4], [12, 79, 4], [16, 81, 10], [34, 84, 2], [36, 86, 4], [40, 88, 4], [44, 91, 4]], 98))
+lane("CUTOFF", ramp(48, 50, 110))
+pattern.new
+pattern("HIGH D", 16, [slide(0, 86, 15, 104)])
+lane("VIB DEPTH", ramp(16, 0, 10))
+track.follow t=5 value=0
+
+# ---- 7 the singer: the words on the notes, a line every two bars
+setup(6, 1, "SINGER", 84, [20, 12, 0])
+preset.load for="patch" name="VOX LEAD" t=6
+preset.load for="insert" name="VOCAL LEVEL" t=6
+track.role t=6 value="VOICE"
+pattern("VERSE 1A", 64, line([[0, 69, 4, "Down"], [4, 69, 2, "where"], [6, 67, 2, "the"], [8, 65, 4, "wa-"], [12, 67, 4, "ter"], [16, 62, 10, "bends"], [34, 62, 2, "the"], [36, 65, 4, "morn-"], [40, 67, 2, "ing"], [42, 69, 4, "comes"], [46, 67, 2, "in"], [48, 64, 12, "slow"]], 96))
+pattern.new
+pattern("VERSE 1B", 64, line([[2, 69, 2, "I"], [4, 72, 4, "count"], [8, 69, 2, "the"], [10, 72, 4, "lights"], [14, 69, 2, "a-"], [16, 71, 4, "long"], [20, 69, 2, "the"], [22, 67, 8, "shore"], [34, 65, 2, "and"], [36, 69, 4, "let"], [40, 67, 2, "the"], [42, 65, 4, "cur-"], [46, 62, 2, "rent"], [48, 60, 12, "go"]], 96))
+pattern.new
+pattern("CHORUS A", 64, line([[0, 74, 4, "Riv-"], [4, 72, 4, "er"], [8, 69, 4, "car-"], [12, 67, 4, "ry"], [16, 69, 10, "me"], [34, 67, 2, "all"], [36, 69, 2, "the"], [38, 72, 4, "way"], [42, 69, 4, "down"], [46, 67, 2, "to"], [48, 69, 2, "the"], [50, 71, 12, "sea"]], 102))
+pattern.new
+pattern("CHORUS B", 64, line([[0, 74, 4, "Riv-"], [4, 72, 4, "er"], [8, 69, 4, "car-"], [12, 67, 4, "ry"], [16, 69, 10, "me"], [34, 67, 2, "ev-"], [36, 69, 2, "ery-"], [38, 72, 4, "thing"], [42, 74, 2, "I"], [44, 72, 4, "was"], [48, 69, 4, "runs"], [52, 67, 12, "free"]], 102))
+pattern.new
+pattern("VERSE 2A", 64, line([[2, 69, 2, "The"], [4, 69, 2, "ci-"], [6, 67, 2, "ty"], [8, 65, 4, "hums"], [12, 67, 4, "be-"], [16, 62, 10, "hind"], [34, 62, 2, "a"], [36, 65, 4, "ra-"], [40, 67, 2, "di-"], [42, 69, 4, "o"], [46, 67, 2, "left"], [48, 64, 12, "on"]], 96))
+pattern.new
+pattern("VERSE 2B", 64, line([[2, 69, 2, "I"], [4, 72, 4, "hear"], [8, 69, 2, "the"], [10, 72, 4, "en-"], [14, 69, 2, "gines"], [16, 71, 4, "un-"], [20, 69, 2, "der-"], [22, 67, 8, "neath"], [34, 65, 2, "the"], [36, 69, 4, "same"], [40, 67, 2, "old"], [42, 65, 4, "wa-"], [46, 62, 2, "ter"], [48, 60, 12, "song"]], 96))
+pattern.new
+pattern("LAST LINE", 64, line([[0, 74, 4, "Riv-"], [4, 72, 4, "er"], [8, 69, 4, "car-"], [12, 67, 4, "ry"], [16, 69, 12, "me"], [36, 67, 4, "all"], [40, 65, 4, "the"], [44, 64, 4, "way"], [48, 62, 16, "down"]], 92))
+track.follow t=6 value=0
+
+# ---- 8 the fold: a chord folded onto one voice at 50 Hz, a tone a tick (the driver's CHORD), in the drop and under
+# the last chorus; it follows the chords
+setup(7, 0, "S84 CHORD", 54, [16, 14, 20])
+preset.load for="patch" name="S84 CHORD MINOR" t=7
+drv.clear tab=0
+drv.value key="chord" value=1
+sound.name value="S84 FOLD"
+track.pan t=7 value=16
+pattern("FOLD", 16, struck([0, 8], [62, 65, 69], 6, 100))
+pattern.new
+pattern("FOLD BUSY", 16, struck([0, 3, 6, 8, 11, 14], [62, 65, 69], 2, 100))
+
+# ---- the strings duck under the kick: a compressor keyed from the drums
+preset.load for="insert" name="PUMP" t=4
+insert.key slot=0 t=4 value=1
+
+# ---- the arrangement: 56 bars. Verses on the first chord sequence, choruses on the second
+def chords(k, p)
+  let id = song.sections[k].scene
+  for sc in song.scenes as i
+    if sc.id == id
+      scene.prog k=i p=p
+    end
+  end
+end
+#                      DRUMS BASS PIANO ARP STRINGS LEAD SINGER FOLD
+part(0, "INTRO", 4,        [0, -1, 0, 0, 0, -1, -1, -1])
+part(1, "VERSE 1", 4,      [1, 0, 0, -1, -1, -1, 0, -1])
+part(2, "VERSE 1 ON", 4,   [1, 0, 0, 0, 1, -1, 1, -1])
+part(3, "CHORUS", 4,       [2, 1, 1, 1, 1, 0, 2, -1])
+part(4, "CHORUS ON", 4,    [2, 1, 1, 1, 1, 1, 3, -1])
+part(5, "VERSE 2", 4,      [1, 0, 0, 0, -1, -1, 4, -1])
+part(6, "VERSE 2 ON", 4,   [1, 0, 0, 0, 1, 1, 5, -1])
+again(7, 3, 4)
+again(8, 4, 4)
+part(9, "DROP", 4,         [3, 2, -1, -1, -1, 2, -1, 0])
+part(10, "DROP ON", 3,     [3, 2, -1, 1, -1, 3, -1, 1])
+part(11, "CLIMB", 1,       [4, 2, -1, 1, 2, 4, -1, 1])
+part(12, "FINALE", 4,      [2, 1, 1, 1, 1, 0, 2, 0])
+part(13, "FINALE ON", 4,   [2, 1, 1, 1, 1, 1, 3, 1])
+part(14, "OUTRO", 4,       [5, 2, 2, 0, 3, -1, 6, -1])
+for k in [3, 4, 12, 13]
+  chords(k, 1)
+end
+
+# ---- the master: glue, a little tape, the limiter's ceiling
+mix.glue value=30
+mix.tape value=20
+mix.gain value=0
+
+# ---- the picture (VID): a plasma under everything; stars the arpeggio plays; a flare the drums fire; the title in
+# chrome, wiped in for the intro, out for the first verse, back for the drop and the outro; the singer's lines and
+# pitch bars over it all, a syllable at a time
+vid.gen ch=0 value=1
+vid.fader ch=0 value=150
+vid.speed ch=0 value=48
+vid.gen ch=1 value=4
+vid.blend ch=1 value=0
+vid.from ch=1 value=4
+vid.env ch=1
+vid.a ch=1 value=2
+vid.d ch=1 value=10
+vid.s ch=1 value=150
+vid.r ch=1 value=24
+vid.gen ch=2 value=12
+vid.blend ch=2 value=2
+vid.from ch=2 value=1
+vid.env ch=2
+vid.a ch=2 value=0
+vid.d ch=2 value=8
+vid.s ch=2 value=0
+vid.r ch=2 value=6
+vid.fader ch=2 value=170
+vid.gen ch=3 value=7
+vid.text ch=3 value="NEW/RIVER"
+vid.font ch=3 value=1
+vid.look ch=3 value=0
+def cue(k, bar, what, beats, wipe)
+  vid.cueAdd
+  vid.cueCh k=k value=3
+  vid.cueBar k=k value=bar
+  vid.cueDo k=k value=what
+  vid.cueBeats k=k value=beats
+  vid.cueWipe k=k value=wipe
+end
+cue(0, 0, 2, 8, 0)
+cue(1, 4, 3, 4, 3)
+cue(2, 36, 2, 4, 5)
+cue(3, 44, 3, 4, 7)
+cue(4, 52, 2, 8, 0)
+vid.kara
+vid.karaFrom value=7
+vid.pulse value=1
+vid.trails value=60
+
+section.select k=0
+track.select t=0
+say "NEW RIVER: " + len(song.sections) + " SECTIONS, " + len(song.tracks) + " TRACKS"

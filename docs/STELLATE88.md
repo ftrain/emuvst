@@ -6259,6 +6259,33 @@ Tested: `tests/render.test.mjs` (the container read back, by ffprobe too where t
 standing in: every frame, every sample, in time, the same twice, the file handed over, STOP). In Chromium a film of
 RIVER was rendered and read by ffprobe and ffmpeg: VP9 960 x 600, Opus, every frame and packet.
 
+### 43.31 NEW RIVER: the demo as an SPL program (2026-12-11, as built; roadmap 4.7)
+
+`ui/spl/songs/new-river.spl` is the source of `ui/songs/new-river.json`: `tools/make_songs.js` runs it from an empty
+machine through `tools/spl.js` (every command's checks) and writes what the run leaves; `tools/check_songs.js` and
+`tests/ui/spl.js` hold the two together, and `tests/golden/songs.txt` its first eight bars. The old RIVER stays as it
+was, since the harness boots with it and the goldens, the fixtures and some fifty tests read its shape: NEW RIVER sits
+beside it in the song list.
+
+D dorian at 104, 56 bars, the machine's eight tracks. What it shows, and where:
+
+| Where | What |
+|---|---|
+| DRUMS | a ROOM kit with the STELLATE 84's kick, snare and hat loaded on three pads; SUBs vary the beat's last half bar; a LEVEL fade in the outro; the GLUE insert |
+| BASS | a MONO track, slides, BASS CONTROL; it follows the chords by degree |
+| PIANO | a grand from its card through the HUMAN HANDS mangle; an EQ lane in the outro |
+| ARP | a wavetable held a bar through the ARP mangle (two presets), a CUTOFF lane |
+| STRINGS | a cube section; LEVEL fades in and out; a compressor keyed from the drums (PUMP) |
+| LEAD | the STELLATE 84 sync lead on the music driver: answers the singer, takes the tune in the DROP, a CUTOFF and a VIB DEPTH lane |
+| SINGER | two verses and a chorus with words, a syllable a note; VOCAL LEVEL |
+| S84 CHORD | a chord folded onto one voice at 50 Hz (the driver's CHORD), in the DROP and the last choruses |
+| CHORDS | two sequences: the verses' (I, IV, I, VII) and the choruses' (I, III, VII, IV), a scene choosing its own |
+| SONG | fifteen sections from thirteen scenes (the second chorus is the first's scenes again), a 3-bar section and a 1-bar CLIMB |
+| MIX | three sends (hall, dotted echo, ensemble), pans, width; GLUE and TAPE on the master, -16 LUFS without the limiter working |
+| VID | a plasma; stars the ARP's notes play through an envelope; a flare the drums fire; the title in WORDS, wiped in and out by five cues; KARAOKE from the SINGER with pitch bars; PULSE and SMEAR |
+
+An AUDIO track is the one kind it has none of: a take is recorded, not written.
+
 ## 45. The EXPANDED card, all of it: the disk, the slots, the MEMORY page (2026-12-08, roadmap 14.6)
 
 EXPANDED (`song.machine.expanded`, section 22) is the machine's memory card: 512 operator slots for 256, 8 MB of RAM
