@@ -8,7 +8,7 @@
 //     tail    a sine held 2 s, let go: the tail's spectral peak (0.15-1.8 s after, Hann, a parabola) in cents from the
 //             note, for C2 to C5 every three semitones; the worst and the mean of their sizes
 //     warble  the wet signal's pitch while the sine is held (YIN, 0.8-1.9 s): half its 5-95% range, cents; at C3, C4
-//     RT60    from an impulse: per octave band (125 Hz .. 4 kHz), Schroeder's backward integral, -5 to -25 dB, x3
+//     RT60    from an impulse: per octave band (125 Hz .. 4 kHz), the backward integral of the decay, -5 to -25 dB, x3
 //     CPU     ns a stereo sample, and the share of one core at 48 kHz
 #include "../src/stellate88/Reverb.h"
 #include "../tests/Loudness.h"
@@ -84,7 +84,7 @@ int main(int argc, char** argv) {
             meas::Bq h1 = meas::Bq::hp(fc / 1.414, 0.707, SR), h2 = h1, l1 = meas::Bq::lp(fc * 1.414, 0.707, SR), l2 = l1;
             std::vector<double> e(ir.size());
             for (size_t i = 0; i < ir.size(); ++i) { const double y = l2.run(l1.run(h2.run(h1.run(ir[i])))); e[i] = y * y; }
-            for (size_t i = e.size() - 1; i-- > 0;) e[i] += e[i + 1]; // Schroeder
+            for (size_t i = e.size() - 1; i-- > 0;) e[i] += e[i + 1]; // the backward integral
             const double top = e[0];
             double t5 = -1, t25 = -1;
             for (size_t i = 0; i < e.size(); ++i) {

@@ -19,7 +19,7 @@ themes(["..1-..1-..1-.5..", "3---..5-....3---", "....5-4-3-------"])
 
 drummer("DRUM:DRUM KIT", "STD", 6, 0)
 bass("ANALOG:SUB BASS", "BASS", 0, -8, 0)
-chair3("FM6:TINE EP", "RHODES", "KEYS", "STAB", -9, 0)
+chair3("FM6:TINE EP", "TINES", "KEYS", "STAB", -9, 0)
 lead("VOICE:WHISPER", "SINGER", "SINGER", "LONG", "NONE", 2, 0)
 colour(0, "SOFT", 35, 70, 0, 0, 15, "NONE", 0, "FREE", 0)
 colour(1, "SOFT", 40, 70, 0, 0, 0, "NONE", 0, "FREE", 0)

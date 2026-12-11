@@ -243,7 +243,7 @@ for k in LAB:
             BYNAME.setdefault(cand, k)
 # the templates Stellate has no anchor for: years not in dispute
 COMMON = {'SOUL': 1959, 'SURF': 1961, 'METAL': 1968, 'JAZZ WALTZ': 1957, 'JIG': 1600, 'MINUET': 1650, 'BREAKBEAT': 1990,
-          'MOTOWN': 1959, 'SPY': 1962, 'ORCHESTRAL': 1750, 'NEO-SOUL': 1995, 'DEEP HOUSE': 1985, 'PSYCH': 1966, 'RAGA': 1200}
+          'TAMBOURINE': 1959, 'SPY': 1962, 'ORCHESTRAL': 1750, 'NEO-SOUL': 1995, 'DEEP HOUSE': 1985, 'PSYCH': 1966, 'RAGA': 1200}
 LABEL_RE = re.compile(r'^(.+?)\s+(?:(\d{1,5})\s+BC|(\d{3,4}))$')   # atlas.js's own reading of a label
 for r in recs:
     k = BYNAME.get(r['name']) or (nm(r['name']) if nm(r['name']) in LAB else None) or BYNAME.get(re.sub(r'\s+\d+$', '', r['name']))

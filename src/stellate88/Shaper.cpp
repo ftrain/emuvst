@@ -1,5 +1,5 @@
 // SHAPER: waveshaping (Kinds.h). A sine pushed through a transfer curve; how far it is pushed (DRIVE, and the
-// envelope by ENV) is the timbre, so a note brightens as it swells. CHEBYSHEV: the curve is a sum of Chebyshev
+// envelope by ENV) is the timbre, so a note brightens as it swells. HARMONIC: the curve is a sum of the harmonic
 // polynomials, bar k the weight of the k-th, and at full drive the sine comes out as exactly those harmonics.
 // CURVE: the sixteen bars are the curve itself, from the input's bottom to its top (bar 50 is zero), drawn through
 // smoothly. BIAS pushes the sine off centre (the even harmonics).
@@ -53,7 +53,7 @@ void begin(Mem m, const Ctl& c, bool curve) {
     s.drive = s.step * float(c.n > 0 ? c.n : 1);
     s.step = 0;
 }
-void startCheb(Mem m, const Ctl& c) { begin(m, c, false); }
+void startHarmonic(Mem m, const Ctl& c) { begin(m, c, false); }
 void startCurve(Mem m, const Ctl& c) { begin(m, c, true); }
 
 float tick(Mem m, float pm) {
@@ -63,7 +63,7 @@ float tick(Mem m, float pm) {
     s.drive += s.step;
     const float x = clip(s88m::sin(float(2 * PI * (s.ph + double(pm)))) * s.drive + s.bias * s.drive, -1, 1);
     float y = 0;
-    if (s.curve) { // through the drawn points (Catmull-Rom)
+    if (s.curve) { // through the drawn points (a 4-point cubic)
         const float q = (x + 1) * 0.5f * float(NP - 1);
         const int i = q >= float(NP - 1) ? NP - 2 : int(q);
         const float t = q - float(i);
@@ -85,7 +85,7 @@ float tick(Mem m, float pm) {
 }
 
 } // namespace
-const Model CHEBYSHEV = { "CHEBYSHEV", startCheb, set, tick, true };
+const Model HARMONIC = { "HARMONIC", startHarmonic, set, tick, true };
 const Model CURVE = { "CURVE", startCurve, set, tick, true };
 } // namespace kind
 } // namespace s88

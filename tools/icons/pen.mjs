@@ -1,7 +1,7 @@
 // The pen the icon sources draw with: vector shapes in continuous coordinates on an N x N grid of logical pixels,
 // rasterised with no antialiasing. A pixel belongs to a shape when its centre (x + 0.5, y + 0.5) is inside it, so a
 // rect(2, 3, 4, 5) covers columns 2..5 and rows 3..7, and a disc of radius 4.5 at (6, 6) is the classic 9-pixel round.
-// Lines one pixel wide are Bresenham between pixel positions; wider ones are thick polygons, centre-sampled.
+// Lines one pixel wide are an integer line walk between pixel positions; wider ones are thick polygons, centre-sampled.
 //
 // What a pixel holds (the strings icons.js reads): '.' clear, '#' the outline (black in a colour icon, the ink in a
 // one-colour glyph), a lower-case letter a material (shaded at run time: its top-left edge in the highlight, its
@@ -25,7 +25,7 @@
 //      pixel clear all round. 32: two.
 //   2. On the grid: rect and row/column edges on whole pixels; strokes whole pixels wide (1, 2 or 3); round things
 //      centred on a pixel centre or corner; diagonals at 1:1 or 1:2, as polys with whole-pixel corners or as line()
-//      (Bresenham), never a bar a fraction wide. A shape the pen cannot hint (a face, a flame, a note head) is
+//      (an integer walk), never a bar a fraction wide. A shape the pen cannot hint (a face, a flame, a note head) is
 //      placed by hand with bits(), pixel by pixel, for that size.
 //   3. One outline, one pixel: outline() (four neighbours, so every corner comes out notched by a pixel: that is the
 //      set's corner language; not outline('#', true)). Never two outline pixels side by side round the silhouette.
@@ -75,7 +75,7 @@ export function Pen(w, h = w) {
       if (!isHalf(cx) || !isHalf(cy) || !isInt(t)) note('frac', 'ring(' + fmt([cx, cy, r, t]) + '): its centre off a pixel centre or corner, or its stroke not a whole pixel');
       return P.region((u, v) => { const d = Math.hypot(u - cx, v - cy); let a = Math.atan2(v - cy, u - cx); if (a < 0) a += Math.PI * 2; return d <= r && d > r - t && a >= a0 && a <= a1; }, ch, 'ring(' + fmt([cx, cy, r, t]) + ')');
     },
-    // a line between pixel positions, t pixels square brush (Bresenham)
+    // a line between pixel positions, t pixels square brush (an integer walk)
     line(x0, y0, x1, y1, ch, t = 1) {
       x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
       const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;

@@ -328,10 +328,10 @@ int main() {
         check(thd > 0.3, "FUZZ: dense harmonics on a 220 Hz sine (THD " + f2(thd * 100) + "%)");
         check(pk < 1.2 && pk > 0.1, "FUZZ: the output bounded (peak " + f2(pk) + ")");
         { // it sustains: 20 dB less in, little less out (what SMART MIX must know: a fader before it moves little after it)
-            const float pm[4] = { 85, 45, 35, 60 }; // (MUFF WALL)
+            const float pm[4] = { 85, 45, 35, 60 }; // (FUZZ WALL)
             const Stereo hot = throughInsert(INS_FUZZ, pm, 100, tone(1, 220, 0.25)), soft = throughInsert(INS_FUZZ, pm, 100, tone(1, 220, 0.025));
             const double dh = db(energy(hot.L, size_t(0.3 * SR), hot.L.size()) / (0.7 * SR)), ds = db(energy(soft.L, size_t(0.3 * SR), soft.L.size()) / (0.7 * SR));
-            std::printf("     FUZZ (MUFF WALL) on a 220 Hz sine: -12 dBFS in, %.1f dBFS RMS out; -32 dBFS in, %.1f dBFS out\n", dh, ds);
+            std::printf("     FUZZ (FUZZ WALL) on a 220 Hz sine: -12 dBFS in, %.1f dBFS RMS out; -32 dBFS in, %.1f dBFS out\n", dh, ds);
             check(dh - ds < 6, "FUZZ sustains: 20 dB less in is " + f2(dh - ds) + " dB less out");
         }
         const float pd[4] = { 70, 0, 30, 60 }, pb[4] = { 70, 100, 30, 60 };

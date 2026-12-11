@@ -94,9 +94,9 @@ extern const Model DRAWN, RESYNTH;                                           // 
 extern const Model STRETCH, FREEZE, SMEAR;                                   // Spectral.cpp
 extern const Model JOYSTICK, SEQUENCE, SHUFFLE;                              // Vector.cpp
 extern const Model LA_SAW, LA_SQUARE, LA_PULSE, LA_TRIANGLE, LA_SINE;        // LinearArith.cpp
-extern const Model CHEBYSHEV, CURVE;                                         // Shaper.cpp
+extern const Model HARMONIC, CURVE;                                         // Shaper.cpp
 extern const Model FOF, VOSIM, LPC, LPC_SAMPLE;                              // Fof.cpp, Vosim.cpp, Lpc.cpp
-extern const Model LORENZ, ROSSLER, LOGISTIC, HENON;                         // Chaos.cpp
+extern const Model BUTTERFLY, SPIRAL, LOGISTIC, BOOMERANG;                         // Chaos.cpp
 
 } // namespace kind
 } // namespace s88

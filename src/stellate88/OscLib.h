@@ -47,7 +47,7 @@ struct OscLib {
 };
 const OscLib& oscLib();
 
-// SUPERSAW: the seven saws' offsets from the note at full detune (the JP-8000's spread, measured by Adam Szabo)
+// SUPERSAW: the seven saws' offsets from the note at full detune (the late-90s virtual-analog spread, from published measurements)
 extern const double SUPERSAW_OFF[7];
 
 } // namespace s88

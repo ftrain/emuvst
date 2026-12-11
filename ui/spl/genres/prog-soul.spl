@@ -19,7 +19,7 @@ themes(themes_funk())
 
 drummer("DRUM:DRUM KIT", "STD", 1, 0)
 bass("PHYS:PLUCK", "UPRIGHT", 0, 13, 0)
-chair3("FM6:TINE EP", "RHODES", "KEYS", "STAB", 6, 1)
+chair3("FM6:TINE EP", "TINES", "KEYS", "STAB", 6, 1)
 lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -8, 0)
 colour(0, "SOFT", 50, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
 colour(1, "SOFT", 65, 100, 0, 0, 0, "NONE", 0, "FREE", 0)

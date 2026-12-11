@@ -41,7 +41,7 @@ module.exports = (H, assert) => {
     C.exec('solid.add', { kind: 'TEAPOT', w: 150, col: 60 }); C.exec('solid.spin', { turns: 1, tip: 20 });
     let sc = MA.scene(M.song); assert.deepStrictEqual(sc.shapes[0].keys.map(k => [k.t, k.rx, k.ry]), [[0, 20, 0], [32, 20, 360]]);
     C.exec('motion.set', { key: 'shade', value: 1 }); C.exec('motion.set', { key: 'n', value: 10 }); C.exec('solid.cam', { key: 'pitch', value: 15 }); C.exec('solid.light', { n: 1, key: 'level', value: 40 }); C.exec('solid.amb', { value: 10 });
-    sc = MA.scene(M.song); assert.deepStrictEqual([sc.shapes[0].shade, sc.shapes[0].n, sc.cam.pitch, sc.lights[1].level, sc.amb], ['GOURAUD', 10, 15, 40, 10]);
+    sc = MA.scene(M.song); assert.deepStrictEqual([sc.shapes[0].shade, sc.shapes[0].n, sc.cam.pitch, sc.lights[1].level, sc.amb], ['SMOOTH', 10, 15, 40, 10]);
     const a = MA.render(M.song, 1, 0), b = MA.render(M.song, 1, 8); assert(a.tris > 50 && a.pixels > 2000, 'a teapot: ' + a.tris + ' triangles'); assert.notStrictEqual(hash(a.px), hash(b.px), 'it spins');
     C.exec('motion.at', { value: 4 }); const cost = MA.cost(M.song); assert(cost && cost.cost > a.tris * 160 && cost.rate === 30 && cost.bytes > 64000, 'priced: ' + JSON.stringify(cost));
     C.exec('motion.set', { key: 'w', value: 640 }); C.exec('motion.pose', { key: 'z', value: -200 }); C.exec('motion.set', { key: 'n', value: 24 });

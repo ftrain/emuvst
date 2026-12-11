@@ -24,7 +24,7 @@ MO.isSolid = k => MO.SOLIDS.indexOf(k) >= 0;
 // the tweens: the four eases of PAINT's MOVE, then the lanes' five shapes (spec 11) as a move between two keys
 MO.EASES = ['LINEAR', 'EASE IN', 'EASE OUT', 'BOTH', 'STEP', 'GLIDE', 'CURVE', 'RISE', 'FALL'];
 MO.PITCHES = ['OFF', 'X', 'Y', 'PATH'];
-MO.SHADES = ['FLAT', 'GOURAUD', 'WIRE'];
+MO.SHADES = ['FLAT', 'SMOOTH', 'WIRE'];
 const clamp = (/** @type {number} */ v, /** @type {number} */ lo, /** @type {number} */ hi) => v < lo ? lo : v > hi ? hi : v;
 // ======================================================================= the chip's arithmetic
 // a quotient rounded down (toward minus infinity), exact for integers up to 2^53: the C++'s fdiv

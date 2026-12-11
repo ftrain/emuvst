@@ -50,7 +50,7 @@ private:
     float shimFbR = 0;
 };
 
-// REVERSE: the 1980s gated reverse (the AMS RMX16's and the Lexicon 224's program): the sound through a diffuser, then a
+// REVERSE: the 1980s gated reverse (the digital reverbs' program of the day): the sound through a diffuser, then a
 // burst of echoes that swells towards the gate time and stops, so the reverb rises into the next beat. TIME (the
 // gate, 150 ms .. 1 s), DENSITY (the diffusion), DAMPING, WIDTH.
 class Reverse {

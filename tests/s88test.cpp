@@ -769,7 +769,7 @@ int main(int argc, char** argv) {
     }
 
 
-    // Ableton loops a 2-bar region at 128 bpm: the engine follows the jumps, keeps playing, and an ARP on live MIDI
+    // A host loops a 2-bar region at 128 bpm: the engine follows the jumps, keeps playing, and an ARP on live MIDI
     // runs at the host's tempo; when the host stops, the notes end
     {
         studio.setSong(song);

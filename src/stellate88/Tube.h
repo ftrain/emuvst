@@ -1,4 +1,4 @@
-// TUBE (spec section 21.3): the vocal tract as a Kelly-Lochbaum waveguide, four singers at once (a SIMD lane each).
+// TUBE (spec section 21.3): the vocal tract as a tube-section waveguide, four singers at once (a SIMD lane each).
 //
 // The oral tract is a chain of cylindrical sections, each as long as sound travels in one tick (dx = c / fs, fs twice
 // the output rate below 64 kHz: 0.365 cm at 2 x 48 kHz, 48 sections for a 17.5 cm tract), lips at the last section.

@@ -248,7 +248,7 @@ const int BAYER[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
 int rampOf(int col) { return col >= 32 ? 32 + (((col - 32) >> 4) << 4) : 16; }
 // the costs (MO.COST, SO.COST)
 constexpr uint32_t C_FILL = 1, C_EDGE = 2, C_CORNER = 32, C_SPRITE = 2, C_SPRITE_MOVED = 3, C_SHAPE = 64;
-constexpr uint32_t S_CORNER = 48, S_TRI = 160, S_FLAT = 2, S_GOURAUD = 4, S_DITHER = 1, S_WIRE = 3, S_EDGE = 16, S_SHAPE = 64;
+constexpr uint32_t S_CORNER = 48, S_TRI = 160, S_FLAT = 2, S_SMOOTH = 4, S_DITHER = 1, S_WIRE = 3, S_EDGE = 16, S_SHAPE = 64;
 
 SceneDraw solidQ(uint8_t *px, std::vector<int32_t> &zb, const SceneShape &sh, const Place &at, const std::array<int64_t, 10> &cam) {
   const SceneMesh &m = sh.mesh;
@@ -302,7 +302,7 @@ SceneDraw solidQ(uint8_t *px, std::vector<int32_t> &zb, const SceneShape &sh, co
   }
   const int ramp = rampOf(sh.col);
   const bool gour = sh.shade == 1, dith = sh.dither != 0;
-  const uint32_t per = (gour ? S_GOURAUD : S_FLAT) + (dith ? S_DITHER : 0);
+  const uint32_t per = (gour ? S_SMOOTH : S_FLAT) + (dith ? S_DITHER : 0);
   std::vector<int64_t> vi;
   if (gour) for (const auto &n : m.vn) vi.push_back(lit(mulQ(T, n)));
   for (size_t fk = 0; fk < m.f.size(); ++fk) {

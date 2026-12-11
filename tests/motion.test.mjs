@@ -107,10 +107,10 @@ T('a cube face on is one square of one shade; turned, three faces of three shade
   assert.strictEqual(set.size, 3); assert.strictEqual(r.tris, 6); for (const v of set) assert(v >= SO.ramp(120) && v < SO.ramp(120) + 16, 'in the row: ' + v);
   assert.strictEqual(SO.ramp(120), 112); assert.strictEqual(SO.ramp(33), 32); assert.strictEqual(SO.ramp(5), 16);
 });
-T('GOURAUD runs the shade across a face; a dither mixes two steps; WIRE is the edges in the colour; a light off is the room alone', () => {
+T('SMOOTH runs the shade across a face; a dither mixes two steps; WIRE is the edges in the colour; a light off is the room alone', () => {
   const sh = o => MO.render(solid('BALL', Object.assign({ n: 8, dither: 0 }, o), { rx: 10 }), 0), n = r => new Set(r.px.filter(v => v)).size;
-  const f = sh({ shade: 'FLAT' }), g = sh({ shade: 'GOURAUD' }), w = sh({ shade: 'WIRE', col: 77 });
-  assert(n(g) > n(f) - 3 && n(g) >= 8, 'gouraud shades: ' + n(g) + ' flat: ' + n(f)); assert(g.cost > f.cost, 'and costs more');
+  const f = sh({ shade: 'FLAT' }), g = sh({ shade: 'SMOOTH' }), w = sh({ shade: 'WIRE', col: 77 });
+  assert(n(g) > n(f) - 3 && n(g) >= 8, 'smooth shades: ' + n(g) + ' flat: ' + n(f)); assert(g.cost > f.cost, 'and costs more');
   assert.deepStrictEqual([...new Set(w.px.filter(v => v))], [77]); assert(w.pixels < f.pixels / 2 && w.tris === 0);
   const sc = solid('CUBE', { dither: 1 }, { rx: 30, ry: 40 }); const d = MO.render(sc, 0); assert(new Set(d.px.filter(v => v)).size > 3, 'dithered');
   sc.lights[0].level = 0; sc.amb = 20; sc.shapes[0].dither = 0; assert.deepStrictEqual([...new Set(MO.render(sc, 0).px.filter(v => v))], [SO.ramp(120) + 3]);

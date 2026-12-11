@@ -1,7 +1,8 @@
 // The copy lint for the STELLATE 88 screen: node tools/check_copy.js (also run by node tests/ui/run.js, with the
 // tooltips and status messages the running screen shows).
 // Every string literal in the screen's code (comments skipped) is checked for words that sell instead of say, emoji,
-// "//" or "01 -" eyebrows, and "it's not X, it's Y". Tooltips and status lines get the stricter tipFaults().
+// "//" or "01 -" eyebrows, and "it's not X, it's Y". Tooltips and status lines get the stricter tipFaults(). The real
+// names taken out of the machine (tools/real_names.js) are checked with it.
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -96,6 +97,8 @@ function scan() {
     const walk = (v, where) => { if (typeof v === 'string') { if (/[a-z]{2}/i.test(v)) for (const why of faults(v)) bad.push('ui/presets/' + f + ' ' + where + ' ' + why + ': "' + v.slice(0, 90) + '"'); } else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, where + '.' + k); };
     walk(JSON.parse(fs.readFileSync(path.join(pdir, f), 'utf8')), '');
   }
+  // the real names taken out, anywhere in the machine (tools/real_names.js keeps the list)
+  for (const b of require('./real_names.js').scan()) bad.push(b + ': a real name');
   return bad;
 }
 

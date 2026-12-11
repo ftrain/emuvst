@@ -141,7 +141,7 @@ double FxSlotProc::lfoInc(double freeHz, int k) {
     return clkInc / (beats * 4);
 }
 
-// ENSEMBLE, rev C: the string machines' ensemble (the Solina's, the ARP's: bucket-brigade lines whose delays move with
+// ENSEMBLE, rev C: the string machines' ensemble (bucket-brigade lines whose delays move with
 // the sum of a slow chorus and a fast vibrato, their phases spread round the cycle), four lines a side, the right side's
 // oscillators an eighth of a cycle on from the left's (as a stereo chorus runs its lines in antiphase). RATE moves both
 // oscillators (the slow 0.25..3 Hz, the fast 5..8.5 Hz), DEPTH both depths, WIDTH how far apart the sides are, TONE the

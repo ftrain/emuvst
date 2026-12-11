@@ -115,7 +115,7 @@ inline double blackman(double x) { // x in [-1, 1]
     return 0.42 + 0.5 * s88m::cos(PI_A * x) + 0.08 * s88m::cos(2 * PI_A * x);
 }
 
-// the 4-point cubic (Catmull-Rom) through y0..y3 at f in [0, 1) between y1 and y2
+// the 4-point cubic through y0..y3 at f in [0, 1) between y1 and y2
 inline float cubic(float y0, float y1, float y2, float y3, float f) {
     return y1 + 0.5f * f * (y2 - y0 + f * (2.f * y0 - 5.f * y1 + 4.f * y2 - y3 + f * (3.f * (y1 - y2) + y3 - y0)));
 }
@@ -488,7 +488,7 @@ std::vector<float> cubeFrame(const float* x, size_t n, double rate, double f0, d
     }
     fftc(s, false);
     const int top = int(std::min({ double(HM), 20000 / f0, rate / 2 * 0.95 / f0 }));
-    // the harmonics' magnitudes (every NP-th bin), one set of phases (Schroeder's) for every frame
+    // the harmonics' magnitudes (every NP-th bin), one set of low-peak phases (a quadratic law) for every frame
     std::vector<std::complex<double>> fr(size_t(pts), 0);
     for (int h = 1; h <= HM && h <= top; ++h) {
         // (the size and the turn by the machine's own maths, not the platform's hypot, sine and cosine)

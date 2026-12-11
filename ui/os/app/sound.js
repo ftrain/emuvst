@@ -49,7 +49,7 @@ const OPF = {
   pw: ['PW', 5, 95, 50, C.fmt.pct, 'Pulse width'], bend: ['BEND', -100, 100, 0, null, 'Pitch bend from the mod envelope'], damp: ['DAMP', 0, 100, 50, null, 'How quickly the string dies away'],
   rrMode: ['PLAY', 0, 3, 1, null, 'Which take each hit plays'], start: ['START', 0, 100, 0, C.fmt.pct, 'Start point'], rev: ['REVERSE', 0, 1, 0, null, 'Play backwards'],
   keytrack: ['KEYS', 0, 1, 1, null, 'Pitch follows the keys'], fixed: ['FIXED', 0, 1, 0, null, 'A fixed pitch instead of a ratio'],
-  voiceType: ['SINGER', 0, 12, 1, null, 'Singer: BASS to SOPRANO, ROBOT, WHISPER, or a character (CHILD, OLD MAN, OLD WOMAN, GALACTUS, CHIPMUNK, DIVA, MONK)'], choir: ['CHOIR', 1, 4, 1, null, 'Number of singers, 1 to 4'],
+  voiceType: ['SINGER', 0, 12, 1, null, 'Singer: BASS to SOPRANO, ROBOT, WHISPER, or a character (CHILD, OLD MAN, OLD WOMAN, GIANT, CHIPMUNK, DIVA, MONK)'], choir: ['CHOIR', 1, 4, 1, null, 'Number of singers, 1 to 4'],
   harmony: ['SING', 0, 4, 0, null, 'What the choir sings: unison, octaves, fifths, a triad or spread'], vowel: ['VOWEL', -100, 100, 0, C.fmt.signed, 'Shift the vowels'],
   cons: ['CONS', 0, 100, 100, null, 'Consonant strength'], breath: ['BREATH', 0, 100, 10, null, 'Breath noise'], snap: ['SNAP', 0, 100, 50, null, 'Attack and noise'],
   // section 31

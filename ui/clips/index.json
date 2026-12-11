@@ -144,7 +144,7 @@
   "url": "https://archive.org/details/Designfo1956",
   "source": "Prelinger Archives, archive.org",
   "at": 229,
-  "note": "GM's Motorama musical: a dancer in the kitchen of tomorrow"
+  "note": "A carmaker's touring musical: a dancer in the kitchen of tomorrow"
  },
  {
   "id": "citynight",
@@ -159,7 +159,7 @@
   "url": "https://archive.org/details/Designfo1956",
   "source": "Prelinger Archives, archive.org",
   "at": 65,
-  "note": "Windows lit in a city at night, from GM's Motorama musical"
+  "note": "Windows lit in a city at night, from a carmaker's touring musical"
  },
  {
   "id": "balance",
@@ -204,11 +204,11 @@
   "url": "https://archive.org/details/Century21964",
   "source": "Prelinger Archives, archive.org",
   "at": 491.8,
-  "note": "Bell's phone of the future, at the 1962 Seattle World's Fair"
+  "note": "The phone company's phone of the future, at the 1962 Seattle World's Fair"
  },
  {
   "id": "bert",
-  "name": "BERT THE TURTLE",
+  "name": "THE TURTLE",
   "frames": 64,
   "fps": 12,
   "file": "bert.png",
@@ -238,7 +238,7 @@
  },
  {
   "id": "chevrolet",
-  "name": "CHEVROLET 1955",
+  "name": "SEDAN 1955",
   "frames": 64,
   "fps": 12,
   "file": "chevrolet.png",
@@ -249,7 +249,7 @@
   "url": "https://archive.org/details/1955Chev1955",
   "source": "Prelinger Archives, archive.org",
   "at": 124,
-  "note": "A '55 Chevrolet against a sunset, from the cinema ads"
+  "note": "A '55 sedan against a sunset, from the cinema ads"
  },
  {
   "id": "openroad",
@@ -264,7 +264,7 @@
   "url": "https://archive.org/details/Corvairi1960",
   "source": "Prelinger Archives, archive.org",
   "at": 365,
-  "note": "A Corvair coming down a country road"
+  "note": "A compact car coming down a country road"
  },
  {
   "id": "splash",
@@ -279,7 +279,7 @@
   "url": "https://archive.org/details/Corvairi1960",
   "source": "Prelinger Archives, archive.org",
   "at": 251,
-  "note": "A Corvair driven through water"
+  "note": "A compact car driven through water"
  },
  {
   "id": "cat",
@@ -328,7 +328,7 @@
  },
  {
   "id": "futurama",
-  "name": "FUTURAMA",
+  "name": "TOMORROW CITY",
   "frames": 64,
   "fps": 12,
   "file": "futurama.png",
@@ -339,7 +339,7 @@
   "url": "https://archive.org/details/ToNewHor1940",
   "source": "Prelinger Archives, archive.org",
   "at": 974,
-  "note": "GM's Futurama at the 1939 World's Fair: the model city of 1960 from above"
+  "note": "A carmaker's pavilion at the 1939 World's Fair: the model city of 1960 from above"
  },
  {
   "id": "goldengate",

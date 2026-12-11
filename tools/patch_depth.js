@@ -9,7 +9,7 @@
 //   a CUTOFF route moves the cutoff 127 at amount 100 times its source; VELOCITY is 0..1, and the leveller and the band
 //   play at 100 (0.79): `vc(n)` takes n off the cutoff and routes VELOCITY to it at n, so a note at 100 sounds where it
 //   did, a hard one opens past it and a soft one closes (n 15 is about an octave between velocity 30 and 127).
-//   an operator's `vel` is how far its level follows velocity (0 none, 100 all of it); on a modulator it is the DX7's
+//   an operator's `vel` is how far its level follows velocity (0 none, 100 all of it); on a modulator it is the six-operator FM synths'
 //   key velocity sensitivity: harder is brighter. `mv` sets it and lifts the level so a note at 100 is as bright as before.
 //   the mod wheel reads 0 at rest, so a wheel route changes nothing a song plays.
 // The wheel's vibrato. A route's amount is fixed; an LFO's depth is a destination (LFO n AMOUNT, 100 unless moved).
@@ -123,7 +123,7 @@ D('808 SUB', ov(40), route('VEL', 'DRIVE', 15), p => { p.drive = 16; }, acc(70),
 D('SUB BASS', ov(40), vc(10), fe(14, 0, 250, 0, 150, 4), kt(20), acc(60), wh('CUTOFF', 30));
 D('FAT BASS', ov(40), vc(15), acc(70), kt(25), wh('CUTOFF', 30));
 D('SQUARE BASS', ov(40), vc(12), acc(65), kt(25), wh('CUTOFF', 30));
-D('MOOG BASS', ov(40), vc(15), acc(75), kt(25), wh('CUTOFF', 30));
+D('LADDER BASS', ov(40), vc(15), acc(75), kt(25), wh('CUTOFF', 30));
 D('FM BASS', mv(75, [0, 2]), ov(40), acc(65), wh('FM AMOUNT', 30));
 D('WAVE BASS', ov(40), vc(10), fe(35, 0, 300, 10, 150, 4), acc(65), kt(25), wh('TABLE X', 35));
 D('WOW BASS', ov(40), vc(12), acc(65), kt(20), wh('CUTOFF', 25));
@@ -168,12 +168,12 @@ D('DIGI LEAD', ov(40), route('MENV', 'TABLE X', 25), p => { p.menv = { a: 0, d: 
 
 // ---- PAD: a soft touch to the filter; slow movement; the wheel opens the filter (or the table, the FM, the detune)
 D('SOFT PAD', ov(30), vc(8), fe(14, 1500, 2000, 60, 1500), kt(35), wh('CUTOFF', 25));
-D('JUNO PAD', ov(30), vc(8), kt(35), wh('CUTOFF', 25));
+D('CHORUS PAD', ov(30), vc(8), kt(35), wh('CUTOFF', 25));
 D('FM PAD', ov(30), mv(65, [0, 2]), kt(35), wh('FM AMOUNT', 40));
 D('GLASS PAD', ov(30), vc(8), kt(35), wh('TABLE X', 30));
 D('STRING MACHINE', ov(30), vc(8), fe(10, 400, 2000, 70, 1200), kt(40), vib(25));
 D('PWM STRINGS', ov(30), vc(8), kt(40), wh('CUTOFF', 25));
-D('PROPHET POLY', ov(35), kt(40), wh('CUTOFF', 25));
+D('POLY SYNTH', ov(35), kt(40), wh('CUTOFF', 25));
 D('VOWEL PAD', ov(30), lfo(0, 1, 0.12), route('LFO1', 'TABLE X', 18), vc(10, 124), wh('TABLE X', 40));
 D('ANALOG DRIFT', ov(30), vc(8), kt(35), wh('CUTOFF', 25));
 D('DIGITAL PAD', ov(30), lfo(0, 1, 0.15), route('LFO1', 'TABLE X', 18), vc(8, 124), wh('TABLE X', 35));
@@ -195,7 +195,7 @@ D('TINE EP', ov(60, [1, 3]), kt(40), wlfo(0, 'VOICE PAN', 70, 43));
 D('FM EP', ov(60), vc(20, 124), fe(8, 0, 800, 0, 400, 2), kt(40), wlfo(0, 'VOICE VOLUME', 35, 34));
 D('SAMPLED EP', ov(60), vc(24), fe(10, 0, 600, 0, 400, 2), kt(40), wlfo(0, 'VOICE PAN', 80, 44));
 D('HARPSICHORD', ov(10), open(127), kt(30), pan(3, 30), wh('CUTOFF', -40), flat('vel', "a harpsichord's jack plucks the string the same however the key is struck"));
-D('CLAVINET', ov(60), fe(20, 0, 200, 0, 100, 6), kt(40), wh('CUTOFF', -12));
+D('CLAV', ov(60), fe(20, 0, 200, 0, 100, 6), kt(40), wh('CUTOFF', -12));
 D('PD PIANO', ov(65), kt(40), pan(3, 30), wh('TABLE X', 20));
 D('HARMONIUM', ov(40), vc(8), fe(8, 40, 300, 60, 200, 3), kt(35), lfo(1, 0, 5.5), wlfo(1, 'VOICE VOLUME', 20, 0));
 D('ACCORDION', ov(40), vc(10), fe(8, 30, 300, 60, 200, 3), kt(35), wlfo(0, 'VOICE VOLUME', 25, 32));
@@ -337,7 +337,7 @@ D('THREE AND ONE', ov(35), vfm(18), wh('OP D TABLE X', 30));
 
 // ---- S84: the music driver's patches (section 24) left as the driver made them: their timbre is the tables'
 const sid = "a STELLATE 84 voice's timbre comes from the driver's tables, not from the key's velocity (only its level follows it)";
-['S84 CHORD MAJOR', 'S84 CHORD MINOR', 'S84 CHORD 7TH', 'HUBBARD LEAD', 'S84 SYNC LEAD', 'RING BELLS', 'SWEEP BASS', 'PULSE TRI ORGAN'].forEach(n => D(n, flat('vel', sid)));
+['S84 CHORD MAJOR', 'S84 CHORD MINOR', 'S84 CHORD 7TH', 'S84 VIBRATO LEAD', 'S84 SYNC LEAD', 'RING BELLS', 'SWEEP BASS', 'PULSE TRI ORGAN'].forEach(n => D(n, flat('vel', sid)));
 
 module.exports = function depth(list) {
   const seen = new Set();

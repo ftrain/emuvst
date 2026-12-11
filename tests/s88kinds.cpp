@@ -288,7 +288,7 @@ int main(int argc, char** argv) {
         const int n = 57;
         const double f = hzOf(n);
         const auto h3 = render(song(op("SHAPER", 0, ",\"partials\":[0,0,100,0,0,0,0,0,0,0,0,0,0,0,0,0],\"pos\":127,\"posY\":0,\"posZ\":0"), note(n, 28)), 1.5);
-        check(at(h3, f * 3, 0.5, 1.0) > 50 * at(h3, f, 0.5, 1.0) && at(h3, f * 3, 0.5, 1.0) > 50 * at(h3, f * 2, 0.5, 1.0) && at(h3, f * 3, 0.5, 1.0) > 50 * at(h3, f * 5, 0.5, 1.0), "CHEBYSHEV: the third bar alone at full drive is the third harmonic alone");
+        check(at(h3, f * 3, 0.5, 1.0) > 50 * at(h3, f, 0.5, 1.0) && at(h3, f * 3, 0.5, 1.0) > 50 * at(h3, f * 2, 0.5, 1.0) && at(h3, f * 3, 0.5, 1.0) > 50 * at(h3, f * 5, 0.5, 1.0), "HARMONIC: the third bar alone at full drive is the third harmonic alone");
         const std::string mix = ",\"partials\":[100,0,60,0,40,0,0,0,0,0,0,0,0,0,0,0]";
         const auto lo = render(song(op("SHAPER", 0, mix + ",\"pos\":30"), note(n, 28)), 1.5), hi = render(song(op("SHAPER", 0, mix + ",\"pos\":127"), note(n, 28)), 1.5);
         check(at(hi, f * 5, 0.5, 1.0) / at(hi, f, 0.5, 1.0) > 4 * at(lo, f * 5, 0.5, 1.0) / at(lo, f, 0.5, 1.0), "DRIVE is the timbre: the fifth harmonic comes in as the sine is pushed");
@@ -325,14 +325,14 @@ int main(int argc, char** argv) {
     {
         const int n = 57;
         const auto ro = render(song(op("CHAOS", 1, ",\"pos\":0"), note(n, 28)), 2.5);
-        check(std::fabs(cents(pitch(ro, 1.0, 2.0), hzOf(n))) < 100, "ROSSLER at rest: an orbit near the key's pitch (" + num(cents(pitch(ro, 1.0, 2.0), hzOf(n))) + " cents)");
+        check(std::fabs(cents(pitch(ro, 1.0, 2.0), hzOf(n))) < 100, "SPIRAL at rest: an orbit near the key's pitch (" + num(cents(pitch(ro, 1.0, 2.0), hzOf(n))) + " cents)");
         const auto lg = render(song(op("CHAOS", 2, ",\"pos\":0,\"posY\":0"), note(n, 28)), 2.5), wild = render(song(op("CHAOS", 2, ",\"pos\":127,\"posY\":0"), note(n, 28)), 2.5);
         check(std::fabs(cents(pitch(lg, 1.0, 1.5), hzOf(n))) < 5, "LOGISTIC at rest: two values in turn, a square at the key's pitch");
         const auto tonal = [&](const std::vector<float>& a) { return at(a, hzOf(n), 1.0, 2.0) / (rms(a, 1.0, 2.0) + 1e-12); };
         check(tonal(wild) < 0.3 * tonal(lg), "and at full CHAOS no pattern: the tone gone into noise (" + num(tonal(lg)) + " to " + num(tonal(wild)) + ")");
         const auto lz = render(song(op("CHAOS", 0, ",\"pos\":127"), note(n, 28)), 2.5), lz2 = render(song(op("CHAOS", 0, ",\"pos\":127"), note(n + 12, 28)), 2.5);
         const auto centroid = [&](const std::vector<float>& a) { double s = 0, w = 0; for (double f = 40; f < 6000; f *= 1.06) { const double v = at(a, f, 1.0, 1.5); s += v * f; w += v; } return s / (w + 1e-12); };
-        check(centroid(lz2) > 1.3 * centroid(lz), "LORENZ: stepped at the key's rate, an octave up is an octave brighter (" + num(centroid(lz)) + " to " + num(centroid(lz2)) + " Hz)");
+        check(centroid(lz2) > 1.3 * centroid(lz), "BUTTERFLY: stepped at the key's rate, an octave up is an octave brighter (" + num(centroid(lz)) + " to " + num(centroid(lz2)) + " Hz)");
     }
 
     // ---------------------------------------------------------------- 57.1 CHORUS: the unison by a ratio
@@ -362,8 +362,8 @@ int main(int argc, char** argv) {
     // ---------------------------------------------------------------- 57.2 the kinds' unison
     {
         const int n = 57;
-        const std::string cheb = ",\"partials\":[100,60,40,30,20,15,10,8,6,5,4,3,2,2,1,1],\"pos\":90,\"posY\":0";
-        const auto s1 = render(song(op("SHAPER", 0, cheb), note(n, 24)), 2.0), s3 = render(song(op("SHAPER", 0, cheb + ",\"unison\":3,\"detune\":30"), note(n, 24)), 2.0);
+        const std::string harm = ",\"partials\":[100,60,40,30,20,15,10,8,6,5,4,3,2,2,1,1],\"pos\":90,\"posY\":0";
+        const auto s1 = render(song(op("SHAPER", 0, harm), note(n, 24)), 2.0), s3 = render(song(op("SHAPER", 0, harm + ",\"unison\":3,\"detune\":30"), note(n, 24)), 2.0);
         const auto wobble = [&](const std::vector<float>& a) { double lo = 1e9, hi = 0; for (double t = 0.6; t < 1.6; t += 0.04) { const double r = rms(a, t, t + 0.04); lo = std::min(lo, r); hi = std::max(hi, r); } return hi / (lo + 1e-12); };
         check(wobble(s3) > 1.5 * wobble(s1) && std::fabs(cents(pitch(s3, 0.6, 1.0), hzOf(n))) < 15, "SHAPER in unison: three copies a few cents apart beat (" + num(wobble(s1)) + " to " + num(wobble(s3)) + "), at the key's pitch");
         const auto f3 = render(song(op("FORMANT", 0, ",\"pos\":0,\"posY\":64,\"posZ\":40,\"unison\":3,\"detune\":20"), note(45, 24)), 2.0);
@@ -379,7 +379,7 @@ int main(int argc, char** argv) {
         }
         const auto p1 = render(song(op("PHYS", 0, ",\"pos\":70,\"posY\":50"), note(n, 16)), 1.5), p4 = render(song(op("PHYS", 0, ",\"pos\":70,\"posY\":50,\"unison\":4,\"detune\":20"), note(n, 16)), 1.5);
         check(p1 == p4, "a model that takes no unison (a reed) plays one voice whatever its UNISON");
-        const auto chor = render(song(op("SHAPER", 0, cheb + ",\"chorus\":2.01"), note(n, 24)), 2.0);
+        const auto chor = render(song(op("SHAPER", 0, harm + ",\"chorus\":2.01"), note(n, 24)), 2.0);
         check(near(chor, hzOf(n) * 2.01, 0.6, 1.6, 0.004) > 0.3 * near(chor, hzOf(n), 0.6, 1.6, 0.004), "and a kind's CHORUS doubles it at the ratio");
     }
 

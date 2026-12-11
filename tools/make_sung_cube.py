@@ -18,7 +18,7 @@
 # voice to a register: averaging singers would smear their formants), keeping the last register's unless another is
 # clearly nearer (SWITCH); a cell that voice never sang is taken from the nearest singer who did. A frame is that
 # envelope sampled at the register's own pitch (its formants where the singer had them, the harmonics moved under
-# them: a note sung a tone off is not heard a tone off in its vowel), Schroeder's phases (as make_cube.py: one set
+# them: a note sung a tone off is not heard a tone off in its vowel), low-peak phases (as make_cube.py: one set
 # for every frame, so crossfading two never cancels), peak 0.95.
 #
 # Re-running replaces this set and keeps the rest of the ROM.

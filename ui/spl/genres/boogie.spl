@@ -19,7 +19,7 @@ themes(themes_disco())
 
 drummer("DRUM:TIGHT KIT", "TIGHT", 21, 1)
 bass("ANALOG:SQR BASS", "BASS", 0, 3, 0)
-chair3("FM6:TINE EP", "RHODES", "KEYS", "STAB", 1, 0)
+chair3("FM6:TINE EP", "TINES", "KEYS", "STAB", 1, 0)
 lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -3, 0)
 colour(0, "SOFT", 35, 80, 0, 0, 15, "NONE", 0, "FREE", 0)
 colour(1, "SOFT", 45, 90, 0, 0, 0, "NONE", 0, "FREE", 0)

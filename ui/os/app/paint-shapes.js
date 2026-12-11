@@ -34,7 +34,7 @@ SH.bayer = (x, y) => SH.BAYER[((y & 3) << 2) | (x & 3)];
 SH.trace = (bm, p, o) => {
   for (let i = 0; i < p.length; i += 2) if (i === 0 || p[i] !== p[i - 2] || p[i + 1] !== p[i - 1]) R.stamp(bm, o.brush, p[i], p[i + 1], o.mode, o.fg);
 };
-// the pixels of a straight line, end to end (raster.js's Bresenham)
+// the pixels of a straight line, end to end (raster.js's integer walk)
 SH.linePath = (x0, y0, x1, y1) => { const p = /** @type {number[]} */ ([]); R.walk(x0, y0, x1, y1, (x, y) => { p.push(x, y); }); return p; };
 // a path with its corners taken out: where a pixel's neighbours before and after touch corner to corner, it is a
 // step of a staircase and goes (so a curve one pixel wide has no doubled pixels at its turns)

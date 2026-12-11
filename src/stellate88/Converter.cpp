@@ -147,7 +147,7 @@ void Converter::process(float* L, float* R, int i0, int i1, bool live) {
                 add = (float(lfsr & 0xFFFF) / 32767.5f - 1) * noise + ((ticks >> 1) & 1 ? tone : -tone);
             }
             for (int c = 0; c < 2; ++c) {
-                // the mix at the tick (a sample later, so four points around it: Catmull-Rom)
+                // the mix at the tick (a sample later, so four points around it: a 4-point cubic)
                 const float t = 1 - a, p0 = x3[c], p1 = x2[c], p2 = x1[c], p3 = x[c];
                 const float xi = p1 + 0.5f * t * ((p2 - p0) + t * ((2 * p0 - 5 * p1 + 4 * p2 - p3) + t * (3 * (p1 - p2) + p3 - p0)));
                 const uint32_t cd = eight ? uint32_t(std::clamp(std::lrint(xi * 64.f), -128L, 127L) + 128) << 8 // (the ISD-86: the word in the high byte)

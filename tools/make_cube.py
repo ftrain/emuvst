@@ -3,7 +3,7 @@
 #
 #   python3 -I tools/make_cube.py UI_DIR FluidR3_GM.sf2 [--kawai DIR] [CARD ... | SAMPLES]   (SAMPLES: only the Kawai's sample groups)
 #
-# --kawai DIR: the GRAND CUBE from VCSL's Kawai grand (CC0) instead, its four recorded dynamics as Y: DIR holds
+# --kawai DIR: the GRAND CUBE from VCSL's grand (CC0) instead, its four recorded dynamics as Y: DIR holds
 # NOTE_vL.wav (NOTE the MIDI note, L 1..4 soft to hard; VCSL's GPiano_sus_<name>_vL_rr1_Player.wav, whose names put
 # middle C at C3), for the notes in KAWAI_NOTES.
 #

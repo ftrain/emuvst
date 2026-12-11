@@ -64,10 +64,10 @@ const Field LA_FIELDS[] = {
     { "pw", "PW", "Pulse width", 0x4 },
     { "start", "START", "Where in the sample the attack starts", 0 },
 };
-// ---- SHAPER: waveshaping. A sine through Chebyshev polynomials (a bar a harmonic) or a drawn transfer curve
-const Model SHAPER_MODELS[] = { CHEBYSHEV, CURVE };
+// ---- SHAPER: waveshaping. A sine through the harmonic polynomials (a bar a harmonic) or a drawn transfer curve
+const Model SHAPER_MODELS[] = { HARMONIC, CURVE };
 const Field SHAPER_FIELDS[] = {
-    { "partials", "CURVE", "CHEBYSHEV: a bar a harmonic. CURVE: the transfer curve, drawn", 0 },
+    { "partials", "CURVE", "HARMONIC: a bar a harmonic. CURVE: the transfer curve, drawn", 0 },
     { "pos", "DRIVE", "How far the sine is pushed into the curve", 0 },
     { "posY", "ENV", "The envelope pushes it further: brighter when louder", 0 },
     { "posZ", "BIAS", "Pushed off centre: the even harmonics", 0 },
@@ -87,7 +87,7 @@ const Field FORMANT_FIELDS[] = {
     { "sample", "SAMPLE", "The speech the predictor follows", 0x8 },
 };
 // ---- CHAOS: chaotic oscillators (two attractors read as audio) and maps (iterated at the pitch)
-const Model CHAOS_MODELS[] = { LORENZ, ROSSLER, LOGISTIC, HENON };
+const Model CHAOS_MODELS[] = { BUTTERFLY, SPIRAL, LOGISTIC, BOOMERANG };
 const Field CHAOS_FIELDS[] = {
     { "pos", "CHAOS", "From a steady orbit to chaos", 0 },
     { "posY", "SMOOTH", "The steps of the map glided", 0xC },
@@ -102,7 +102,7 @@ const Def DEFS[] = {
     S88_KIND("SPECTRA", "Phase vocoder: freeze, stretch, blur", 12, SPECTRA_MODELS, SPECTRA_FIELDS),
     S88_KIND("VECTOR", "Four waves by joystick, or in sequence", 4, VECTOR_MODELS, VECTOR_FIELDS),
     S88_KIND("LA", "A sampled attack, a synthesised sustain", 3, LA_MODELS, LA_FIELDS),
-    S88_KIND("SHAPER", "Waveshaping: Chebyshev and drawn curves", 2, SHAPER_MODELS, SHAPER_FIELDS),
+    S88_KIND("SHAPER", "Waveshaping: harmonic bars and drawn curves", 2, SHAPER_MODELS, SHAPER_FIELDS),
     S88_KIND("FORMANT", "Formant waves: FOF, VOSIM, LPC", 6, FORMANT_MODELS, FORMANT_FIELDS),
     S88_KIND("CHAOS", "Chaotic oscillators and maps", 2, CHAOS_MODELS, CHAOS_FIELDS),
 };

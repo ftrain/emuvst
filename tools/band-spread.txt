@@ -1254,7 +1254,7 @@ bar 8: 0.3.7.10.2
 form: INTRO 4, VERSE 8, VERSE 8 (BREAK), CHORUS 8, VERSE 8, CHORUS 8 (HUSH), BRIDGE 8, CHORUS 8, OUTRO 4  = 64 bars
 themes: Kx.....x...x.....S....x.......x...Hx.x.x.x.x.x.x.x.  |  1-----1---1-..5.  |  3---------5-----  |  ..1-.3--..2-1---
 prog: i7 i7 IV7 IV7 i7 i7 IV7 IV7 i7 i7 IV7 IV7 i7 i7 IV7 IV7
-sounds: DRUMS=808, BASS=SUB BASS, RHODES=TINE EP, FLUTE=FLUTE
+sounds: DRUMS=808, BASS=SUB BASS, TINES=TINE EP, FLUTE=FLUTE
 bar 1: 0.3.7.10
   drums HATS    Hx.x.x.x.x.x.x.x.
   bass  PEDAL   0:D2/7 8:D2/7
@@ -1300,7 +1300,7 @@ bar 8: 5.9.0.3
 form: INTRO 4, VERSE 8, VERSE 6 (BREAK), CHORUS 10, VERSE 6, CHORUS 8 (HUSH), BRIDGE 8, CHORUS 8, OUTRO 4  = 62 bars
 themes: Kx...x...x...x...S....x.......x...Hx.x.x.x.x.x.x.x.  |  1.1.8.1.1.1.8.1.  |  3-------5-------  |  5-4-3-----2-1---
 prog: i i VI VI i i VI VI III III VII VII i i VI VI
-sounds: DRUMS=LINN, BASS=SQUARE BASS, SYNTH=PROPHET POLY, SYNTH=SAW LEAD
+sounds: DRUMS=12-BIT, BASS=SQUARE BASS, SYNTH=POLY SYNTH, SYNTH=SAW LEAD
 bar 1: 0.3.7
   drums HATS    Hx.x.x.x.x.x.x.x.
   bass  PEDAL   0:D2/7 8:D2/7

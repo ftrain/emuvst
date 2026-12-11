@@ -211,7 +211,7 @@ inline float hermite(const float* d, double p, size_t end, int loop) {
     return ((c3 * f + c2) * f + c1) * f + x0;
 }
 
-// CZ phase distortion: the shape's waveform at phase p with the DCW amount a (0..1)
+// phase distortion: the shape's waveform at phase p with the DCW amount a (0..1)
 inline float pdWave(int shape, double p, float a) {
     switch (shape) {
     case PD_SAW: {

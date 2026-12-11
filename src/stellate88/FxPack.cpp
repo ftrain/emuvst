@@ -335,7 +335,7 @@ void Spring::process(const float* p, const float* inL, const float* inR, float* 
 }
 
 // ============================================================================ ROTARY
-// The Leslie 122: the preamp (DRIVE), a crossover at 800 Hz, the horn and the drum each turning at its own speed and
+// The two-rotor speaker cabinet: the preamp (DRIVE), a crossover at 800 Hz, the horn and the drum each turning at its own speed and
 // getting there with its own inertia (the horn is light: about a second to FAST, a second and a half back to SLOW; the
 // drum heavy: five), BRAKE stops both. Each is heard by two microphones SPREAD apart round the cabinet: the horn's
 // distance to each moves (Doppler: a line read 1.2 +- 0.35 ms late), it is louder and brighter facing the microphone;
@@ -547,7 +547,7 @@ void PackInsert::process(int type, const float* p, float* L, float* R, int n, co
     gl.end();
 }
 
-// WAH: PEDAL, the Cry Baby's sweep (250 Hz .. 3 kHz) at POSITION; ENV UP and ENV DOWN, the Mu-Tron III's: the track's
+// WAH: PEDAL, the wah pedal's sweep (250 Hz .. 3 kHz) at POSITION; ENV UP and ENV DOWN, the envelope filter pedal's: the track's
 // level (a 4 ms attack, a 90 ms release, over 40 dB) moves the filter from POSITION up or down by RANGE. Q its peak.
 void PackInsert::wah(const float* p, float* L, float* R, int n, float wt, float& wet) {
     const int mode = pick(p[0], 3);
@@ -577,7 +577,7 @@ void PackInsert::wah(const float* p, float* L, float* R, int n, float wt, float&
     }
 }
 
-// TREMOLO: TREMOLO, the amp's (an optical cell's slightly squared sine, down to 1 - DEPTH); HARMONIC, the brownface's:
+// TREMOLO: TREMOLO, the amp's (an optical cell's slightly squared sine, down to 1 - DEPTH); HARMONIC, the early-60s amps':
 // the lows and highs (split at 700 Hz, so they sum back to the track) moved in antiphase; VIBRATO, the pitch (a line
 // swept up to 40 cents either way). RATE 0.5 .. 12 Hz free, or SYNC to the song.
 void PackInsert::tremolo(const float* p, float* L, float* R, int n, const FxCtx& c, float wt, float& wet) {

@@ -42,7 +42,7 @@ function patternButton(x, y, w, h) {
 }
 
 // ======================================================================= a drum track: pads, then the steps of the pad
-const BEAT = ['t0', 't1', 'accent', 'paper']; // the four beats, as a TR-808 colours its keys
+const BEAT = ['t0', 't1', 'accent', 'paper']; // the four beats, as the classic drum machines colour their keys
 /** @param {Rect} r */
 function drums(r) {
   const t = U.track, tr = V.tr(), pat = V.pattern(), x = r.x + 2, w = r.w - 4, col = G.TRACK[t % 8];

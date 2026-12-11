@@ -202,7 +202,7 @@ function build(M) {
     ease: oneOf(['LINEAR', 'EASE IN', 'EASE OUT', 'BOTH', 'STEP', 'GLIDE', 'CURVE', 'RISE', 'FALL'], 'LINEAR'), wait: bit(0) }, { req: ['t'] });
   S.motShape = obj({ kind: oneOf(['LINE', 'BOX', 'OVAL', 'POLY', 'TEXT', 'SPRITE', 'CUBE', 'BALL', 'TUBE', 'CONE', 'RING', 'LATHE', 'LETTER', 'TEAPOT'], 'BOX'), col: int(0, 255, 1), fill: bit(1), w: int(1, 640, 80), h: int(1, 400, 60), n: int(3, 24, 5),
     pts: arr(motPt, 0, 64), text: str(24, ''), clip: int(0, 7, 0), path: arr(motPt, 0, 128), follow: bit(0), vel: int(0, 100, 0), pitch: oneOf(['OFF', 'X', 'Y', 'PATH'], 'OFF'),
-    shade: oneOf(['FLAT', 'GOURAUD', 'WIRE'], 'FLAT'), dither: bit(1), keys: arr(S.motKey, 1, 32) }, { req: ['kind', 'keys'] });
+    shade: oneOf(['FLAT', 'SMOOTH', 'WIRE'], 'FLAT'), dither: bit(1), keys: arr(S.motKey, 1, 32) }, { req: ['kind', 'keys'] });
   S.motScene = obj({ name: str(16, 'SCENE'), slot: int(0, 7, 7), bars: int(1, 16, 2), loop: bit(1), bg: int(0, 255, 0), track: int(-1, 15, -1), shapes: arr(S.motShape, 0, 16),
     cam: obj({ yaw: int(-360, 360, 0), pitch: int(-90, 90, 0), eye: int(64, 4000, 400) }), lights: arr(obj({ az: int(-360, 360, 0), el: int(-90, 90, 0), level: int(0, 100, 0) }), 2, 2), amb: int(0, 100, 20),
     // (43.34) the camera, the room and the lights keyed on the timeline: none, the scene's own above throughout
@@ -658,8 +658,29 @@ function build(M) {
     (s.tracks || []).forEach((/** @type {any} */ t) => isObj(t) && (t.patterns || []).forEach((/** @type {any} */ q) => { if (!isObj(q)) return; fix(q.notes); (q.subs || []).forEach((/** @type {any} */ u) => (u.vars || []).forEach((/** @type {any} */ v) => fix(v.notes))); }));
     return s;
   };
+  // values renamed in the fiction, read from an older song under their new names (tools/real_names.js keeps the old
+  // ones from coming back): a SOLID's shading, a factory sound's name on a track, its programs and its kit's pads
+  // real-names: off (the old names, read once more)
+  S.RENAMED = { shade: { GOURAUD: 'SMOOTH' }, patch: /** @type {Record<string, string>} */ ({ 'MOOG BASS': 'LADDER BASS', 'PROPHET POLY': 'POLY SYNTH',
+    'JUNO PAD': 'CHORUS PAD', CLAVINET: 'CLAV', 'CUBE CP-70': 'CUBE ELEC GRAND', 'KAWAI GRAND': 'WARM GRAND', 'HUBBARD LEAD': 'S84 VIBRATO LEAD',
+    'LORENZ DRONE': 'BUTTERFLY DRONE', 'HENON STORM': 'BOOMERANG STORM', 'CZ RESO': 'PD RESO' }) };
+  for (const p of ['KICK', 'SNARE', 'CLAP', 'HAT', 'OPEN', 'TOM', 'RIM', 'COWBELL']) S.RENAMED.patch['LINN ' + p] = '12-BIT ' + p; // (the kits' pads)
+  for (const p of ['KICK', 'SNARE', 'CLAP', 'HAT', 'CYMBAL', 'BONGO', 'RIM', 'GUIRO']) S.RENAMED.patch['CR ' + p] = 'BOX ' + p;
+  // real-names: on
+  S.renamed = (/** @type {any} */ s) => {
+    const R = S.RENAMED, nm = (/** @type {any} */ p) => { if (isObj(p) && typeof p.name === 'string' && R.patch[p.name]) p.name = R.patch[p.name]; };
+    const kit = (/** @type {any} */ k) => { if (Array.isArray(k)) k.forEach(nm); };
+    for (const t of Array.isArray(s.tracks) ? s.tracks : []) {
+      if (!isObj(t)) continue;
+      nm(t.patch); kit(t.kit);
+      for (const g of Array.isArray(t.programs) ? t.programs : []) if (isObj(g)) { nm(g.patch); kit(g.kit); }
+    }
+    for (const sc of isObj(s.video) && Array.isArray(s.video.motion) ? s.video.motion : [])
+      for (const sh of isObj(sc) && Array.isArray(sc.shapes) ? sc.shapes : []) if (isObj(sh) && R.shade[sh.shade]) sh.shade = R.shade[sh.shade];
+    return s;
+  };
   S.migrate = input => {
-    const s = S.chordWords(S.flowLyrics(S.fold(S.migrateRaw(input))));
+    const s = S.renamed(S.chordWords(S.flowLyrics(S.fold(S.migrateRaw(input)))));
     s.tracks = (s.tracks || []).map((/** @type {any} */ t) => Object.assign({}, t, t.patch ? { patch: M.patch(t.patch) } : {}, Array.isArray(t.kit) ? { kit: t.kit.map(M.patch) } : {}));
     return fill(s);
   };

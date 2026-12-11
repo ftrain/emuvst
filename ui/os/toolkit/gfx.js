@@ -25,7 +25,7 @@ const NAMED = {
   black: '000', ink: '111', g1: '222', g2: '333', g3: '444', g4: '555', g5: '666', g6: '777', g7: '888', g8: '999',
   g9: 'aaa', g10: 'bbb', g11: 'ccc', g12: 'ddd', g13: 'eee', white: 'fff',
   desk: '223', desk2: '334', face: 'aab', faceHi: 'dde', faceLo: '667', faceDk: '445', paper: 'eed', paper2: 'ddc',
-  // the display wells: deep blue-green glass, a Fairlight's page R
+  // the display wells: deep blue-green glass, a sampling workstation's sequencer page
   well: '012', well2: '023', wellLine: '134', wellLine2: '245', wellBar: '356', wellText: '8de', wellDim: '479', wellHi: 'bff',
   lcd: '120', lcdText: '9f6', lcdDim: '363',
   // signals
@@ -134,7 +134,7 @@ G.well = (x, y, w, h, face = 'well') => { // a recessed display
 };
 // ======================================================================= the pixel rule
 // One dot is the smallest thing drawn (a logical pixel in HI-RES, half of one in LO-RES). Lines, curves, rings and
-// filled shapes are rasterised here onto the dot grid (Bresenham, midpoint), at least one dot wide, and filled as
+// filled shapes are rasterised here onto the dot grid (integer line and midpoint walks), at least one dot wide, and filled as
 // runs of whole dots: a waveform is the same kind of thing as a glyph. Coordinates and widths are logical pixels; a
 // line's width left out is one dot. Every other file draws through these; a test fails on raw canvas strokes anywhere
 // else.

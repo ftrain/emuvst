@@ -27,7 +27,7 @@ float laneShaped(int shape, float intensity, float prev, float cur, float next, 
         if (k <= 0 || u < 1 - k) return cur;
         return cur + (next - cur) * (u - (1 - k)) / k;
     }
-    case LS_CURVE: { // a straight line to the next step (k 0) rounded into a Catmull-Rom curve through the steps (k 1)
+    case LS_CURVE: { // a straight line to the next step (k 0) rounded into a 4-point cubic curve through the steps (k 1)
         const float lin = cur + (next - cur) * u;
         const float u2 = u * u, u3 = u2 * u;
         const float cr = 0.5f * (2 * cur + (next - prev) * u + (2 * prev - 5 * cur + 4 * next - next2) * u2 + (3 * cur - prev - 3 * next + next2) * u3);

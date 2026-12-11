@@ -1,7 +1,7 @@
 // FIFTY HERTZ: the music driver's demo song (docs/STELLATE88.md section 24), a STELLATE 84 tune in A minor at 125 BPM (where
 // six ticks a sixteenth is the PAL 50 Hz). Six tracks: the S84 DRUMS kit (each pad a driver program: noise into a
 // falling tone, a digi clap), the SWEEP BASS (a FILTER table program, hard restart), chords struck as triads and folded
-// onto one voice that arpeggiates them at the tick rate, the HUBBARD LEAD (PWM, delayed vibrato, slides), RING BELLS
+// onto one voice that arpeggiates them at the tick rate, the S84 VIBRATO LEAD (PWM, delayed vibrato, slides), RING BELLS
 // through the ARP mangle (the tempo arpeggiator on held chords, each note running its own tick tables), and the STELLATE 84 SYNC
 // LEAD in the break. The rest of the machine as a song uses it: SUBs vary the hats and the lead's last bar, inserts
 // (GLUE on the drums, BASS CONTROL, an AUTOPAN on the chords), the three sends, LEVEL and EQ lanes (the intro's and
@@ -61,7 +61,7 @@ module.exports = () => {
   CH.patterns.push(pat('FOLD OUT', 64, chords(), { lanes: [lane('LEVEL', ramp(64, 100, 10), 'ONCE')] }));
 
   // ---- the lead: four bars in A minor, slides marked; its last bar varies (a SUB); the vibrato deepens in A2
-  const LE = track(3, 'LEAD', 'GREEN', 1, { patch: patchOf('HUBBARD LEAD'), sends: [16, 34, 0] });
+  const LE = track(3, 'LEAD', 'GREEN', 1, { patch: patchOf('S84 VIBRATO LEAD'), sends: [16, 34, 0] });
   const melody = () => [N(0, 76, 4, 110), N(4, 74, 2, 96), N(6, 72, 2, 96), N(8, 71, 2, 100), N(10, 72, 2, 96), N(12, 69, 4, 104),
     N(16, 72, 6, 106), N(22, 74, 2, 96, { g: 1 }), N(24, 76, 8, 110),
     N(32, 79, 4, 112), N(36, 76, 2, 96), N(38, 77, 2, 96), N(40, 76, 4, 104), N(44, 72, 4, 96),

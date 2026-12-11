@@ -87,7 +87,7 @@ double clipSteps(const Clip& c, double secPerStep);
 void resolveAudio(Song& s, const MediaStore& m, const std::set<int>* unloaded = nullptr);
 
 // ---- 14.9: a cube from audio. Frames of pts points from a held tone, read pitch-synchronously as tools/make_cube.py
-// does: four periods at f0 under a Hann window, harmonics 1..pts/2-1 to 20 kHz, one set of phases (Schroeder's) for every
+// does: four periods at f0 under a Hann window, harmonics 1..pts/2-1 to 20 kHz, one set of low-peak phases (a quadratic law) for every
 // frame, each frame normalised to 0.95. mono at rate; t: seconds into it
 // soft (0..1): the upper partials rolled off as a softer strike does (make_cube.py's tilt: harmonic h times h^(-1.1 soft))
 std::vector<float> cubeFrame(const float* mono, size_t n, double rate, double f0, double t, int pts = 1024, double soft = 0);

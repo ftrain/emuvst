@@ -130,7 +130,7 @@ VerbResult measureVerb(int type, const float p[4]) {
     double tot = 0;
     for (size_t i = 0; i < n; ++i) { m[i] = 0.5 * (double(oL[i]) + oR[i]); tot += double(oL[i]) * oL[i] + double(oR[i]) * oR[i]; }
     r.energyDb = 10 * std::log10(tot + 1e-30);
-    // RT60 from the Schroeder integral, -5 to -25 dB (T20) times 3
+    // RT60 from the backward-integrated decay, -5 to -25 dB (T20) times 3
     std::vector<double> sch(n);
     double acc = 0;
     for (size_t i = n; i-- > 0;) { acc += m[i] * m[i]; sch[i] = acc; }

@@ -126,7 +126,7 @@ int main() {
     struct Spec { int type; const char* name; float len; int lo, hi; };
     const Spec specs[] = {
         { VT_CHILD, "CHILD", 12.0f, 60, 84 }, { VT_OLDMAN, "OLD MAN", 18.0f, 43, 64 }, { VT_OLDWOMAN, "OLD WOMAN", 15.2f, 55, 77 },
-        { VT_GALACTUS, "GALACTUS", 26.0f, 26, 48 }, { VT_CHIPMUNK, "CHIPMUNK", 10.5f, 72, 91 }, { VT_DIVA, "DIVA", 14.2f, 62, 93 },
+        { VT_GIANT, "GIANT", 26.0f, 26, 48 }, { VT_CHIPMUNK, "CHIPMUNK", 10.5f, 72, 91 }, { VT_DIVA, "DIVA", 14.2f, 62, 93 },
         { VT_MONK, "MONK", 18.5f, 38, 57 },
         // the doomed workstation's (roadmap, "The doomed workstation")
         { VT_GHOST, "GHOST CHOIR", 15.0f, 52, 79 }, { VT_BREATHER, "BREATHER", 21.0f, 33, 53 }, { VT_GOBLINS, "GOBLINS", 10.0f, 67, 88 },

@@ -65,7 +65,7 @@ inline void envStep(OpState& s, const Env& e, int n, float leak, double sr) {
 }
 
 const double DAC_RATES[4] = { 0, 32000, 22050, 11025 };
-// LAW COMPAND: the word holds mu-law (mu 255, as the telephone's and the Emulator II's 8-bit words): fine steps
+// LAW COMPAND: the word holds mu-law (mu 255, as the telephone's and the 8-bit samplers' words): fine steps
 // near zero, coarse ones near full scale, so a quiet tail keeps its detail at 8 bits and a loud one wears the grit
 static float compand(float x, float steps) {
     constexpr float MU = 255, LN = 5.5451774f; // ln(1 + mu)
@@ -974,7 +974,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
                 }
             }
             break;
-        case OP_PD: { // the DCW, eased off high up as the CZ's key follow did, so it does not fold over
+        case OP_PD: { // the DCW, eased off high up as the phase-distortion synths' key follow did, so it does not fold over
             float a = clampf((o.pos + tpos) / 127, 0, 1);
             if (opHz[k] > 1200) a *= float(1200 / opHz[k]);
             pdAmt[k] = isd::pdLimit(wv, a, opHz[k] / sr); // rev B: no edge steeper than two samples
@@ -1233,7 +1233,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
         // the voice's word clock (RATE): a hold at its own rate, the voice's samples taken at its ticks (no
         // anti-alias filter, as a sampler's pitched-down sample) and its steps band-limited (polyBLEP, a sample
         // late): the images are a real hold's, not the engine's sample grid's. The chip's filter does not follow
-        // the rate (Converter.h): the images above the word's Nyquist stay, as on the SP-1200
+        // the rate (Converter.h): the images above the word's Nyquist stay, as on the 12-bit drum samplers
         if (dacInc > 0) {
             float oL = v.dacY[0], oR = v.dacY[1], nL = v.dacL, nR = v.dacR;
             v.dacPh += dacInc;

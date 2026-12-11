@@ -1,7 +1,7 @@
 spl 2
 # FIFTY HERTZ: the music driver's demo song (docs/STELLATE88.md 24), a STELLATE 84 tune in A minor at 125 BPM, where six
 # ticks a sixteenth is the PAL 50 Hz. The S84 DRUMS kit, each pad a driver program; the SWEEP BASS through its FILTER
-# table; triads folded onto one voice that arpeggiates them at the tick rate; the HUBBARD LEAD with slides and late
+# table; triads folded onto one voice that arpeggiates them at the tick rate; the S84 VIBRATO LEAD with slides and late
 # vibrato; RING BELLS through the ARP mangle; the S84 SYNC LEAD under it in the break. The rest of the machine as a song
 # uses it: SUBs vary the hats and the lead's last bar, inserts, the sends, fades, EQ and parameter lanes.
 # Run from an empty machine: node tools/spl.js ui/spl/songs/fifty-hertz.spl
@@ -160,7 +160,7 @@ fade("LEVEL", levels(ramp(64, 100, 10), 45.9))
 
 # ---- the lead: four bars, slides marked; its last bar varies (a SUB); the vibrato deepens in A AGAIN
 setup(3, 1, "LEAD", 49.9, [16, 34, 0])
-preset.load for="patch" name="HUBBARD LEAD" t=3
+preset.load for="patch" name="S84 VIBRATO LEAD" t=3
 let melody = [n(0, 76, 4, 110), n(4, 74, 2, 96), n(6, 72, 2, 96), n(8, 71, 2, 100), n(10, 72, 2, 96), n(12, 69, 4, 104), n(16, 72, 6, 106), slide(22, 74, 2, 96), n(24, 76, 8, 110), n(32, 79, 4, 112), n(36, 76, 2, 96), n(38, 77, 2, 96), n(40, 76, 4, 104), n(44, 72, 4, 96), n(48, 74, 6, 106), n(54, 71, 2, 96), n(56, 74, 4, 100), slide(60, 76, 4, 110)]
 def leadsub()
   sub(48, 16, 64, 88, 1, [[n(0, 71, 2, 106), n(2, 74, 2, 96), n(4, 76, 2, 100), slide(6, 78, 2, 96), n(8, 79, 8, 112)], [n(0, 74, 4, 104), n(4, 71, 4, 96), n(8, 69, 2, 96), slide(10, 71, 6, 110)]])

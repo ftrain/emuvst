@@ -19,7 +19,7 @@ themes(themes_rock())
 
 drummer("DRUM:DEEP KIT", "DEEP", 4, 0)
 bass("TRIO:FAT BASS", "BASS", 0, 9, 0)
-chair3("ANALOG:PROPHET", "SYNTH", "SYNTH", "STAB", -8, 0)
+chair3("ANALOG:POLY SYNTH", "SYNTH", "SYNTH", "STAB", -8, 0)
 lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -4, 0)
 colour(0, "HARD", 45, 60, 0, 0, 15, "NONE", 0, "FREE", 0)
 colour(1, "FUZZ", 55, 60, 0, 0, 0, "NONE", 0, "FREE", 0)

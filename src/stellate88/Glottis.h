@@ -1,5 +1,5 @@
-// The singing voice's glottis (spec section 21.2): the Liljencrants-Fant model of the glottal flow derivative,
-// parameterised by Fant's Rd (0.3 pressed .. 2.7 breathy), precomputed into band-limited tables, a half octave apart in
+// The singing voice's glottis (spec section 21.2): the four-parameter model of the glottal flow derivative,
+// parameterised by one shape number, Rd (0.3 pressed .. 2.7 breathy), precomputed into band-limited tables, a half octave apart in
 // how many harmonics they keep, and read pitch-synchronously: a singer chooses its row of tables (Rd), its mip (the
 // harmonics that fit under Nyquist at this period's f0) and its amplitude once a period, at the instant of closure,
 // where the flow derivative is zero, so nothing it changes can click.

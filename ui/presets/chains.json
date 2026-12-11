@@ -1,5 +1,5 @@
 [
-{"name":"SHOEGAZE WALL","role":"GUITAR","about":"A clean guitar through a Big Muff and ADT, an echo feeding a sky of shimmer","sound":{"patch":"GAZE GUITAR"},"inserts":["MUFF WALL","ADT DOUBLE"],"width":140,"sends":[45,25,0],"fx":["ECHO INTO SPACE","SHIMMER SKY",null],"fxOrder":[0,1,2],"feeds":[45,0,0],"bpm":100,"len":64,
+{"name":"SHOEGAZE WALL","role":"GUITAR","about":"A clean guitar through a two-stage fuzz and ADT, an echo feeding a sky of shimmer","sound":{"patch":"GAZE GUITAR"},"inserts":["FUZZ WALL","ADT DOUBLE"],"width":140,"sends":[45,25,0],"fx":["ECHO INTO SPACE","SHIMMER SKY",null],"fxOrder":[0,1,2],"feeds":[45,0,0],"bpm":100,"len":64,
  "notes":[[0,52,14,100],[0,59,14,95],[0,64,14,90],[16,48,14,100],[16,55,14,95],[16,60,14,90],[32,55,14,100],[32,62,14,95],[32,67,14,90],[48,50,14,100],[48,57,14,95],[48,62,14,90]]},
 {"name":"SOARING LEAD","role":"LEAD","about":"A sync lead through DRIVE and ADT, an echo into a long hall","sound":{"patch":"SOARING LEAD"},"inserts":["LEAD DRIVE","WIDE LEAD"],"width":120,"sends":[35,20,0],"fx":["ECHO 1/8 DOT","LONG HALL",null],"fxOrder":[0,1,2],"feeds":[40,0,0],"bpm":100,"len":64,
  "notes":[[0,76,6,100],[6,79,4,100],[10,81,6,105],[16,83,12,110],[28,81,4,100],[32,79,6,100],[38,76,4,95],[42,74,6,100],[48,76,14,110]]},

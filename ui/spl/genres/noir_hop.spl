@@ -19,7 +19,7 @@ themes(themes_trip_hop())
 
 drummer("DRUM:TIGHT KIT", "TIGHT", 12, 1)
 bass("PHYS:PLUCK", "UPRIGHT", 0, 27, 0)
-chair3("FM6:TINE EP", "RHODES", "KEYS", "STAB", -8, 0)
+chair3("FM6:TINE EP", "TINES", "KEYS", "STAB", -8, 0)
 lead("VOICE:VOX LEAD", "SINGER", "SINGER", "LONG", "NONE", -21, 0)
 colour(0, "CRUSH", 70, 50, 0, 0, 20, "NONE", 0, "FREE", 0)
 colour(1, "SOFT", 40, 70, 0, 0, 0, "NONE", 0, "FREE", 0)

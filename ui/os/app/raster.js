@@ -18,7 +18,7 @@ R.hline = (b, x0, x1, y, c) => {
   x0 = Math.max(0, x0); x1 = Math.min(b.w - 1, x1);
   if (x0 <= x1) b.px.fill(c, y * b.w + x0, y * b.w + x1 + 1);
 };
-// the points of a line, end to end (Bresenham: each step one pixel along the long axis), each given to f
+// the points of a line, end to end (an integer walk: each step one pixel along the long axis), each given to f
 R.walk = (x0, y0, x1, y1, f) => {
   const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   let e = dx + dy, x = x0, y = y0;

@@ -18,7 +18,7 @@ drums({K: "x.......x.......", S: backbeat(), C: backbeat(), H: eighths(), O: "..
 themes(themes_synthpop())
 
 drummer("DRUM:TIGHT KIT", "TIGHT", 11, 1)
-bass("ANALOG:MOOG BASS", "BASS", 0, 3, 0)
+bass("ANALOG:LADDER BASS", "BASS", 0, 3, 0)
 chair3("VOICE:CHOIR AAH", "CHOIR", "SINGER", "STAB", -25, 0)
 lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -10, 0)
 colour(0, "SOFT", 40, 80, 0, 0, 25, "NONE", 0, "FREE", 0)

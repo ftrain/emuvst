@@ -233,7 +233,7 @@ Wet wetOf(const Render& r, double masterGain) {
     return w;
 }
 // a send effect's tail, measured: an impulse through the slot as the song sets it (its DSP, FxSlotProc), the decay of
-// its energy (Schroeder's backward integral) from -5 to -25 dB, times three: T60, s. 0: no tail
+// its energy (the backward integral of the decay) from -5 to -25 dB, times three: T60, s. 0: no tail
 thread_local double slotGain = 0;
 double slotT60(const FxSlot& slot, double bpm) {
     slotGain = -200;
