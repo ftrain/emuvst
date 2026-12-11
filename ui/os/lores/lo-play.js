@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 const Host = window.S88Host;
-const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const clamp = Host.clamp;
 
 // the track header: [<] the track (a tap lists the tracks; a swipe goes to the next) [M] [S] [>]. o.title: in place of
@@ -23,7 +23,7 @@ LO.trackHeader = (x, y, w, h, o = {}) => {
     K.muteSolo(['lo.mute', 'lo.solo'], t, bx, y, bw, h, { btn: LO.btn });
   }
   // the card: the colour, the kind, the name (large), and a line of what it plays
-  const id = 'lo.trk', pr = K.isDrag(id) && !K.drag.moved;
+  const id = 'lo.trk', pr = K.isDrag(id) && !/** @type {KitDrag} */ (K.drag).moved;
   K.bevel3(cx, y, cw, h, pr, o.title ? 'g12' : 'g13');
   G.fill(cx + 2, y + 2, K.STRIPE, h - 4, col);
   const silent = !o.title && (tr.mute || (s.tracks.some(q => q.solo) && !tr.solo));
@@ -31,7 +31,7 @@ LO.trackHeader = (x, y, w, h, o = {}) => {
   // (the name large where the card is tall enough to hold it over the line: the upright screen's)
   const tall = h >= 38;
   K.elide('lo.trk.n', cx + (o.title ? 11 : 25), y + (tall ? 11 : 8), cw - (o.title ? 15 : 29), o.title || tr.name, silent ? 'g6' : 'ink', tall ? 'title' : 'small');
-  const pat = tr.patterns[tr.cur], ps = V.playStep(t), sc = s.scenes[s.curScene];
+  const pat = tr.patterns[/** @type {number} */ (tr.cur)], ps = V.playStep(t), sc = s.scenes[/** @type {number} */ (s.curScene)];
   const line = o.line || ((t + 1) + '/' + s.tracks.length + ' · ' + (pat ? pat.name : '—') + (ps != null && pat ? ' ' + (ps % pat.len + 1) + '/' + pat.len : '') + (sc ? ' · ' + sc.name : ''));
   K.elide('lo.trk.l', cx + 10, y + h - (tall ? 10 : h >= 30 ? 9 : 8), cw - 14, line, 'g5', 'small');
   K.meter(cx + 10, y + h - 3, cw - 14, 1, M.meters && M.meters[o.title ? M.meters.length - 1 : t], { bg: o.title ? 'g12' : 'g13', pad: 0 });
@@ -46,13 +46,13 @@ LO.trackHeader = (x, y, w, h, o = {}) => {
 LO.perfBar = (id, t, k, x, y, w, h, o = {}) => {
   const master = !!o.master, cl = master ? V.perfCtlMaster(k) : V.perfCtl(t, k); if (!cl) return null;
   const cmd = master ? 'perform.master' : 'perform.gesture', a0 = master ? { k } : { t, k };
-  const lane = !master && ((V.pattern && (M.song.tracks[t].patterns[M.song.tracks[t].cur] || {}).lanes) || []).some(l => l.dst === cl.P.lane);
+  const lane = !master && ((/** @type {Partial<Pattern>} */ (M.song.tracks[t].patterns[/** @type {number} */ (M.song.tracks[t].cur)] || {}).lanes) || []).some((/** @type {Lane} */ l) => l.dst === cl.P.lane);
   const label = o.label || (V.PERF.find(P => P.k === k) || {}).name || k, dest = !master && V.destFor ? V.destFor('perform.gesture', { t, k }) : null;
   return K.bar(id, x, y, w, h, Object.assign(V.perfBarOpts(cl, { col: o.col || (master ? 'g3' : G.TRACK[t % 8]), label, lane, cmd, args: a0, dest, tip: C.tipOf(cmd, a0) }), {
     touch: true, cmds: undefined, menu: null, extra: lane ? [{ id: 'clear', label: 'CLEAR', cmd: 'perform.clearLane', args: { t, k } }] : null }));
 };
 const MASTERS = [['MASTER', 'OUT', 'g3'], ['RETURNA', 'RETURN A', 't3'], ['RETURNB', 'RETURN B', 't5'], ['RETURNC', 'RETURN C', 't6']];
-const masterRange = k => { const i = M.paramIndex ? M.paramIndex(-1, k) : -1, q = M.PARAMS && M.PARAMS[i]; return q ? { min: q.min, max: q.max, def: q.def, i } : null; };
+const masterRange = (/** @type {string} */ k) => { const i = M.paramIndex ? M.paramIndex(-1, k) : -1, q = M.PARAMS && M.PARAMS[i]; return q ? { min: q.min, max: q.max, def: q.def, i } : null; };
 
 // the patterns as chips: a tap queues one (from the next bar; stopped, it is the one you are on); more than fit: a list
 LO.patternChips = (x, y, w, h) => {
@@ -71,6 +71,7 @@ LO.patternChips = (x, y, w, h) => {
 LO.smoothNow = () => (M.song.perform && M.song.perform.smooth) || 'STEP';
 
 // ======================================================================= BARS
+/** @param {Rect} r */
 function bars(r) {
   const t = U.track, tr = M.song.tracks[t], x = r.x + 2, w = r.w - 4;
   const hh = r.h >= 200 ? 40 : 30; // (the upright screen has the room for the name large)
@@ -92,7 +93,7 @@ function bars(r) {
 }
 
 // a drum track's pads (the SET PADS): two rows of four, a tap on one mutes it (dimmed while it is silent), S solos it
-function pads(x, y, w, h) {
+function pads(/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) {
   const t = U.track, tr = M.song.tracks[t], col = G.TRACK[t % 8], cs = K.cols(x, w, ['1fr', '1fr', '1fr', '1fr'], 2), rh = Math.floor((h - 2) / 2), sw = 28;
   for (let k = 0; k < 8; ++k) {
     const c = cs[k & 3], y0 = y + (k >> 2) * (rh + 2), off = V.padOff(tr, k), muted = V.padBit(tr, 'padMute', k), solo = V.padBit(tr, 'padSolo', k), bw = c[1] - sw - 2;
@@ -110,12 +111,13 @@ LO.opts['remix.len'] = () => ['1/4 BAR', '1/2 BAR', '1 BAR', '2 BARS', '4 BARS',
 LO.opts['remix.target'] = () => ['MASTER'].concat(M.song.tracks.map(t => t.name));
 LO.opts['remix.slice'] = () => ['SHRINK', '1/4', '1/8', '1/16', '1/32'];
 LO.opts['remix.edit'] = () => M.REMIX_EDITS;
+/** @param {Rect} r @param {LoPage} p */
 function remix(r, p) {
   const b = LO.header(r, p), R = U.perform.remix, modes = remixModes();
   // (three pads a row where each holds its picture and DOUBLE TIME beside it; two on a narrow screen)
   const per = r.w >= LO.PAIR_W ? 3 : 2;
-  const pads = /** @type {any[]} */ ([]); for (let i = 0; i < modes.length; i += per) pads.push({ row: modes.slice(i, i + per).map(m => ({ btn: { cmd: 'remix.pad', args: { mode: m }, label: m, icon: G.remixIcon ? G.remixIcon(m) : 'stutter', iconSize: 16, on: R.mode === m, col: 'amber', ink: 'ink',
-    hold: R.hold ? on => C.exec('remix.pad', { mode: m, on }) : null, click: R.hold ? null : () => C.exec('remix.pad', { mode: m }) } })).concat(Array(per - Math.min(per, modes.length - i)).fill(null).map(() => ({ draw() {} }))) });
+  const pads = /** @type {LoRow[]} */ ([]); for (let i = 0; i < modes.length; i += per) pads.push({ row: /** @type {LoCell[]} */ (modes.slice(i, i + per).map(m => ({ btn: { cmd: 'remix.pad', args: { mode: m }, label: m, icon: G.remixIcon ? G.remixIcon(m) : 'stutter', iconSize: 16, on: R.mode === m, col: 'amber', ink: 'ink',
+    hold: R.hold ? (/** @type {boolean} */ on) => C.exec('remix.pad', { mode: m, on }) : null, click: R.hold ? null : () => C.exec('remix.pad', { mode: m }) } }))).concat(Array(per - Math.min(per, modes.length - i)).fill(null).map(() => ({ draw() {} }))) });
   LO.form('lo.rx', b, pads.concat([
     { row: [{ pick: 'remix.len', label: 'LENGTH' }, { pick: 'remix.target', label: 'ON' }] },
     { row: [{ btn: { cmd: 'remix.hold', args: { v: 0 }, col: 'select' } }, { btn: { cmd: 'remix.hold', args: { v: 1 }, col: 'select' } }] },
@@ -126,13 +128,14 @@ function remix(r, p) {
   ]));
 }
 // the REMIX modes, as the command knows them
-const remixModes = () => { const out = []; const c = C.get('remix.pad'), ctx = C.ctx(); M.REMIX_MODES.forEach(m => { if (!c.when || c.when(ctx, { mode: m })) out.push(m); }); return out.slice(0, REMIX_N); };
+const remixModes = () => { const out = /** @type {string[]} */ ([]); const c = /** @type {CommandSpec} */ (C.get('remix.pad')), ctx = C.ctx(); M.REMIX_MODES.forEach(m => { if (!c.when || c.when(ctx, { mode: m })) out.push(m); }); return out.slice(0, REMIX_N); };
 
 // ======================================================================= MOVES
+/** @param {Rect} r @param {LoPage} p */
 function moves(r, p) {
-  const b = LO.header(r, p), t = U.track, tr = M.song.tracks[t], pat = tr.patterns[tr.cur] || { lanes: [] };
+  const b = LO.header(r, p), t = U.track, tr = M.song.tracks[t], pat = tr.patterns[/** @type {number} */ (tr.cur)] || { lanes: [] };
   const sm = D.SMOOTH.map((n, v) => ({ btn: { cmd: 'perform.smooth', args: { v }, label: (D.SMOOTH_SHORT || D.SMOOTH)[v], col: 'amber', ink: 'ink' } }));
-  const lanes = V.PERF.filter(P => pat.lanes.some(l => l.dst === P.lane));
+  const lanes = V.PERF.filter(P => pat.lanes.some((/** @type {Lane} */ l) => l.dst === P.lane));
   LO.form('lo.mv', b, [
     { row: [{ btn: { cmd: 'perform.record', col: 'rec', acc: 'rec', ink: 'white', icon: 'rec' } }, { btn: { cmd: 'perform.stop', icon: 'stop' } }] },
     { row: [0, 1, 2].map(v => ({ btn: { cmd: 'perform.play', args: { v }, col: 'select' } })) },
@@ -144,7 +147,7 @@ function moves(r, p) {
     ...lanes.map(P => ({ row: [{ label: P.name }, { w: 90, btn: { cmd: 'perform.clearLane', args: { t, k: P.k }, label: 'CLEAR', icon: 'del' } }] })),
     lanes.length ? { btn: { cmd: 'perform.clearTrack', args: { t }, icon: 'trash' } } : null,
     { head: 'THE MASTER' },
-    ...MASTERS.filter(([k]) => masterRange(k)).map(([k, n, col]) => ({ draw: (x, y, w, h) => LO.perfBar('lo.mv.m.' + k, -1, k, x, y, w, h, { master: true, label: n, col }) })),
+    ...MASTERS.filter(([k]) => masterRange(k)).map(([k, n, col]) => ({ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => LO.perfBar('lo.mv.m.' + k, -1, k, x, y, w, h, { master: true, label: n, col }) })),
   ]);
 }
 
@@ -152,5 +155,5 @@ LO.add({ key: 'play', name: 'PLAY', icon: 'pPerform', tab: 'play', hi: 'arrange'
   covers: ['lo.track', 'track.mute', 'track.solo', 'track.select', 'track.add', 'track.addPreset', 'pattern.queue', 'pattern.new', 'pattern.dup', 'pattern.clear', 'pattern.delete', 'cell.newNotes'],
   views: [{ key: 'bars', name: 'BARS', covers: ['lo.set', 'perform.gesture', 'perform.record', 'pad.mute', 'pad.solo'] }, { key: 'remix', name: 'REMIX', covers: ['remix.*'] },
     { key: 'moves', name: 'MOVES', covers: ['perform.play', 'perform.stop', 'perform.smooth', 'perform.hold', 'perform.clearLane', 'perform.clearTrack', 'perform.master'] }],
-  draw(r, p) { const v = LO.viewOf('play'); if (v === 'remix') remix(r, p); else if (v === 'moves') moves(r, p); else bars(r, p); } });
+  draw(r, p) { const v = LO.viewOf('play'); if (v === 'remix') remix(r, p); else if (v === 'moves') moves(r, p); else bars(r); } });
 })();
