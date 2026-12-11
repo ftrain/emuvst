@@ -253,6 +253,7 @@ module.exports = (H, assert) => {
       assert.strictEqual(tab('sound use 303 ac').text, 'sound use 303 acid ', 'a sound by its name');
       assert(tab('osc p').list.includes('pd') && tab('osc p').list.includes('pluck'), 'osc: the kinds of operator: ' + tab('osc p').list.join(' '));
       assert(tab('osc ').list.includes('wave') && tab('osc ').list.includes('b'), 'osc: wave and the operators');
+      await A.consoleLine('osc a'); await A.consoleLine('osc osc'); // (an OSC, with its waves, whatever a test before left on the track)
       assert(tab('osc wave sa').text === 'osc wave saw ' || tab('osc wave sa').list.includes('saw'), 'osc wave: the waves: ' + JSON.stringify(tab('osc wave sa')));
       assert.strictEqual(tab('open songs/fif').text, 'open songs/fifty-hertz ', 'open: a kind\'s script');
       assert.strictEqual(tab('open tape-s').text, 'open tape-study ', 'open: a script by its name');
