@@ -63,6 +63,7 @@ module.exports = (H, assert) => {
     open(free);
     for (const t of PT.tools) {
       assert(t.tip && t.tip.length <= 80 && t.name && t.icon, t.key + ': a name, an icon and a tip of 80 at most');
+      if (!t.apply) continue; // (a tool of its own command, such as one that picks something up, draws nothing itself)
       const px0 = PT.strokeOn(M.song, { tool: t.key, fg: 7, pts: [[100, 60], [180, 120], [220, 140]] });
       assert(px0 && px0.some(v => v === 7), t.key + ' drew in the colour');
     }

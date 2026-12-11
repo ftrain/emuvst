@@ -70,7 +70,7 @@ V.paintCanvas = (x, y, w, h) => {
     G.unclip();
   }
   const t = PT.toolOf(u.tool) || PT.tools[0]; if (!t) return;
-  K.region(v.x, v.y, v.w, v.h, { id: 'paint.canvas', cursor: t.cursor || 'pencil', cmd: 'paint.stroke', tip: 'The picture: ' + t.tip.replace(/\.$/, '').toLowerCase() + '. The other button: the background colour',
+  K.region(v.x, v.y, v.w, v.h, { id: 'paint.canvas', cursor: t.cursor || 'pencil', cmd: 'paint.stroke', tip: t.tip,
     down: (mx, my, e) => {
       const base = PT.frameOf(M.song, u.slot, u.frame) || (PT.clip(M.song, u.slot) ? null : new Uint8Array(PT.W * PT.H)); if (!base) return;
       const p = pick(v, mx, my), fg = e && /** @type {MouseEvent} */ (e).button === 2 ? u.bg : u.fg;
@@ -139,7 +139,7 @@ V.paintPanel = (x, y, w, h) => {
   const ps = PT.panels.filter(p => V.paintPanels[p.key]); if (!ps.length) return;
   if (!ps.some(p => p.key === u.panel)) u.panel = ps[0].key;
   const pw = Math.floor((w - 12) / ps.length);
-  ps.forEach((p, i) => K.button('paint.p.' + p.key, x + 6 + i * pw, yy, pw - 2, 20, { cmd: 'paint.panel', args: { key: p.key }, on: u.panel === p.key, font: 'small' }));
+  ps.forEach((p, i) => K.button('paint.p.' + p.key, x + 6 + i * pw, yy, pw - 2, 20, { cmd: 'paint.panel', args: { key: p.key }, on: u.panel === p.key, label: p.name, font: 'small' }));
   yy += 24;
   V.paintPanels[u.panel](x + 6, yy, w - 12, y + h - 4 - yy);
 };
@@ -152,7 +152,7 @@ V.paintPanels.TOOL = (x, y, w, h) => {
     const ry = y + i * 24; if (ry + 20 > y + h) return;
     const b = Object.assign(C.bind('paint.opt', { key: q.key }), { label: q.label, col: 'amber' });
     if (q.list) { K.label('paint.ol.' + q.key, x + 2, ry + 9, 86, q.label, 'ink', 'small'); K.seg('paint.o.' + q.key, x + 90, ry, w - 90, 18, Object.assign(b, { opts: q.list, ink: 'black', font: 'small' })); }
-    else K.bar('paint.o.' + q.key, x, ry, w, 18, Object.assign(b, { min: q.min || 0, max: q.max, set: K.onChange(b) }));
+    else K.bar('paint.o.' + q.key, x, ry, w, 18, Object.assign(b, { min: q.min || 0, max: q.max, set: K.onChange(C.bind('paint.opt', { key: q.key })) }));
   });
 };
 })();
