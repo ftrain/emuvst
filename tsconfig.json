@@ -150,6 +150,7 @@
     "ui/os/lores/lo-paint.js",
     "ui/os/lores/lo-arrange.js",
     "ui/os/lores/lo-sound.js",
-    "ui/os/lores/lo-mix.js"
+    "ui/os/lores/lo-mix.js",
+    "ui/os/lores/lo-table.js"
   ]
 }

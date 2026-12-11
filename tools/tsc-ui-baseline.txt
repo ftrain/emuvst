@@ -16,10 +16,6 @@ ui/os/lores/lo-notes.js: TS2739: Type '{ row: ({ label: string; w: number; } | {
 ui/os/lores/lo-notes.js: TS2739: Type '{ row: { btn: any; }[]; }' is missing the following properties from type '{ text: string; col: string; }': text, col
 ui/os/lores/lo-notes.js: TS2739: Type '{ s: number; lo: number; }' is missing the following properties from type 'SubRect': len, hi
 ui/os/lores/lo-notes.js: TS2769: No overload matches this call.
-ui/os/lores/lo-table.js: TS2339: Property 'loop' does not exist on type '{} | MorphEdit'.
-ui/os/lores/lo-table.js: TS2345: Argument of type 'string | number' is not assignable to parameter of type 'number'.
-ui/os/lores/lo-table.js: TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
-ui/os/lores/lo-table.js: TS2769: No overload matches this call.
 ui/os/lores/lo-vid.js: TS2554: Expected 4 arguments, but got 3.
 ui/os/lores/lo-vid.js: TS2554: Expected 4 arguments, but got 3.
 ui/os/lores/lo-vid.js: TS2554: Expected 4 arguments, but got 3.

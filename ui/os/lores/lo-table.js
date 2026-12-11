@@ -7,18 +7,19 @@
 (function () {
 'use strict';
 const Host = window.S88Host;
-const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const clamp = Host.clamp;
 const TL = () => V.tableLo, T = U.table;
+/** @type {LoBtnCell} */
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
-const wide = rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw;
+const wide = (/** @type {LoRow} */ rw) => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw;
 LO.EXCLUDE['table.page'] = "the HI-RES strip of frames turns its pages: LO-RES lists every frame and scrolls";
 // a HI-RES picture at phone size: its small targets and its lints left out (LO-RES puts its own on it)
-const look = f => { const keys = new Set(K.lint.keys()); LO.look(f); for (const k of [...K.lint.keys()]) if (!keys.has(k)) K.lint.delete(k); };
+const look = (/** @type {() => void} */ f) => { const keys = new Set(K.lint.keys()); LO.look(f); for (const k of [...K.lint.keys()]) if (!keys.has(k)) K.lint.delete(k); };
 LO.opts['table.set'] = () => TL().sets().map(s => s.name);
 LO.gets['table.set'] = () => T.set;
 LO.opts['morph.loop'] = () => TL().LOOPS.slice();
-LO.gets['morph.loop'] = () => Math.min(2, (TL().morphOf() || {}).loop || 0);
+LO.gets['morph.loop'] = () => Math.min(2, /** @type {Partial<MorphEdit>} */ (TL().morphOf() || {}).loop || 0);
 
 // the head of every view: the set, and whether the operator plays it; null when there is no TABLE operator to play it
 function state() {
@@ -27,24 +28,26 @@ function state() {
   const op = TL().curOp(), ok = !!op && op.type === 'TABLE';
   return { set, d: TL().dimsOf(set), op, ok, plays: ok && op.table === set.name };
 }
+/** @param {Rect} b @param {unknown} [S] */
 const noTable = (b, S) => { const k = U.op | 0;
-  LO.form('lo.tb.no', b, [
+  LO.form('lo.tb.no', b, /** @type {LoRow[]} */ ([
     { text: 'OPERATOR ' + 'ABCD'[k] + ' OF ' + V.tr().name + ' IS NOT A TABLE OPERATOR', col: 'ink' },
     { row: [0, 1, 2, 3].map(j => B('op.select', { k: j }, 'ABCD'[j] + ' ' + ((V.patch().ops[j] || {}).type || 'OFF'), null, { on: k === j, col: 'select' })) },
     B('op.kind', { k, type: 'TABLE' }, 'MAKE ' + 'ABCD'[k] + ' A TABLE OPERATOR', 'oTABLE'),
     { row: (M.song.tracks.map((t, i) => i).filter(i => V.tableOpOf(i) >= 0).slice(0, 3)).map(i => B('table.open', { t: i }, M.song.tracks[i].name, 'cube16')) },
-  ].filter(rw => !rw.row || rw.row.length)); void S; };
+  ]).filter(rw => !rw.row || rw.row.length)); void S; };
 
 // ======================================================================= FRAMES
+/** @param {Rect} r @param {LoPage} p */
 function frames(r, p) {
   const b = LO.header(r, p), S = state(); if (!S) return;
-  const { set, d, plays } = S, n = set.frames.length, rows = [], cube = TL().isCube(d);
+  const { set, d, plays } = S, n = set.frames.length, rows = /** @type {LoRow[]} */ ([]), cube = TL().isCube(d);
   rows.push({ row: [{ pick: 'table.set', label: 'SET', w: '2fr' }, B('table.new', {}, '', 'plus', { w: 30 }), B('table.copy', {}, '', 'dup', { w: 30 }), B('table.newCube', { size: 2 }, 'CUBE', 'cube16')] });
-  if (!set.rom) rows.push({ row: [{ draw: (x, y, w, h) => K.textField('lo.tb.name', x, y, w, h, { cmd: 'table.rename', get: () => set.user.name, set: v => C.exec('table.rename', { value: v }), max: 10, font: 'small', elide: true, tip: C.tipOf('table.rename'), title: 'THE SET\'S NAME' }), w: '2fr' }, B('table.delete', {}, 'DELETE', 'trash')] });
+  if (!set.rom) rows.push({ row: [{ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => K.textField('lo.tb.name', x, y, w, h, { cmd: 'table.rename', get: () => /** @type {NonNullable<TableSetView['user']>} */ (set.user).name, set: v => C.exec('table.rename', { value: v }), max: 10, font: 'small', elide: true, tip: C.tipOf('table.rename'), title: 'THE SET\'S NAME' }), w: '2fr' }, B('table.delete', {}, 'DELETE', 'trash')] });
   rows.push(S.ok ? B('table.use', {}, plays ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS THIS' : 'PLAY ON OPERATOR ' + 'ABCD'[U.op], 'link', { on: plays, col: 'opTABLE', ink: 'ink' }) : { text: 'NO TABLE OPERATOR: SOUND MAKES ONE', col: 'g5' });
   rows.push({ head: n + ' FRAMES' + (cube ? ', A ' + d.join(' X ') + ' CUBE' : '') + (T.aim ? '. AIMING: TAP THE FRAMES' : '. TAP ONE') });
   for (let i = 0; i < n; i += 4) rows.push({ h: 34, row: [0, 1, 2, 3].map(j => { const f = i + j; if (f >= n) return { draw() {} };
-    return { draw: (x, y, w, h) => { const sel = T.frame === f, id = 'lo.tb.f' + f, aim = T.aim && S.ok;
+    return { draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => { const sel = T.frame === f, id = 'lo.tb.f' + f, aim = T.aim && S.ok;
       G.fill(x, y, w, h, 'well'); G.frame(x, y, w, h, sel ? 'amber' : 'g5', sel ? 2 : 1);
       TL().wave(set.frames[f], x + 3, y + 3, w - 6, h - 12, sel ? 'opTABLE' : 'wellText', 1);
       K.label(id + '.n', x + 3, y + h - 5, w - 6, String(f + 1), sel ? 'amber' : 'wellDim', 'small');
@@ -59,27 +62,28 @@ function frames(r, p) {
 }
 
 // ======================================================================= WAVE: a frame drawn with a finger, and its harmonics
+/** @param {Rect} r @param {LoPage} p */
 function wave(r, p) {
   const b = LO.header(r, p), S = state(); if (!S) return;
   const { set } = S, frame = set.frames[T.frame];
-  const draw = (gx, gy, dw, dh) => {
+  const draw = (/** @type {number} */ gx, /** @type {number} */ gy, /** @type {number} */ dw, /** @type {number} */ dh) => {
     G.well(gx, gy, dw, dh, 'well');
     for (let k = 1; k < 8; ++k) G.fill(gx + Math.round(k * dw / 8), gy, 1, dh, 'wellLine');
     G.fill(gx, gy + Math.round(dh / 2), dw, 1, 'wellLine2');
     TL().wave(set.frames[T.frame], gx, gy + 4, dw, dh - 8, 'opTABLE', 2);
     K.elide('lo.tb.fl', gx + 5, gy + 8, dw - 10, 'FRAME ' + (T.frame + 1) + ' OF ' + set.frames.length + (set.rom ? ' · ROM' : ''), 'wellText', 'small');
-    const toV = my => clamp(1 - (my - gy - 4) / (dh - 8) * 2, -1, 1), toI = mx => clamp(Math.round((mx - gx) / dw * 255), 0, 255);
+    const toV = (/** @type {number} */ my) => clamp(1 - (my - gy - 4) / (dh - 8) * 2, -1, 1), toI = (/** @type {number} */ mx) => clamp(Math.round((mx - gx) / dw * 255), 0, 255);
     K.region(gx, gy, dw, dh, { id: 'lo.tb.draw', cursor: 'pencil', cmd: 'table.draw', args: { f: T.frame }, tip: 'Draw the frame',
-      down: (mx, my) => { const dd = K.drag, mg = 'drag:' + dd.t0, st = TL().editable(TL().curSet(), mg); dd.buf = Float32Array.from(st.frames[T.frame]); dd.last = [toI(mx), toV(my)]; TL().paint(dd.buf, dd.last[0], dd.last[1], dd.last[0], dd.last[1]); C.exec('table.draw', { f: T.frame, data: D.frameToB64(dd.buf) }, { merge: mg }); },
-      move: (mx, my) => { const dd = K.drag; if (!dd.buf) return; const i = toI(mx), v = toV(my); TL().paint(dd.buf, dd.last[0], dd.last[1], i, v); dd.last = [i, v]; C.exec('table.draw', { f: T.frame, data: D.frameToB64(dd.buf) }, { merge: 'drag:' + dd.t0 }); } });
+      down: (mx, my) => { const dd = /** @type {KitDrag} */ (K.drag), mg = 'drag:' + dd.t0, st = TL().editable(TL().curSet(), mg); dd.buf = Float32Array.from(st.frames[T.frame]); dd.last = [toI(mx), toV(my)]; TL().paint(dd.buf, dd.last[0], dd.last[1], dd.last[0], dd.last[1]); C.exec('table.draw', { f: T.frame, data: D.frameToB64(dd.buf) }, { merge: mg }); },
+      move: (mx, my) => { const dd = /** @type {KitDrag} */ (K.drag); if (!dd.buf) return; const i = toI(mx), v = toV(my); TL().paint(dd.buf, dd.last[0], dd.last[1], i, v); dd.last = [i, v]; C.exec('table.draw', { f: T.frame, data: D.frameToB64(dd.buf) }, { merge: 'drag:' + dd.t0 }); } });
   };
-  const harm = (gx, gy, dw, dh) => {
+  const harm = (/** @type {number} */ gx, /** @type {number} */ gy, /** @type {number} */ dw, /** @type {number} */ dh) => {
     const hs = T.harm || Array(16).fill(0), bw = dw / 16;
     G.well(gx, gy, dw, dh, 'well');
     hs.forEach((a, k) => { const hh = Math.round(clamp(a, 0, 1) * (dh - 4)); G.fill(Math.round(gx + k * bw) + 1, gy + dh - 2 - hh, Math.max(1, Math.round(bw) - 2), hh, 'opTABLE'); });
     K.label('lo.tb.hl', gx + 4, gy + 6, dw - 8, 'HARMONICS 1 TO 16', 'wellText', 'small');
-    const at = (mx, my) => [clamp(Math.floor((mx - gx) / bw), 0, 15), clamp((gy + dh - 2 - my) / (dh - 4), 0, 1)];
-    const set1 = (mx, my) => { const [k, a] = at(mx, my), h = (T.harm || Array(16).fill(0)).slice(); h[k] = Math.round(a * 100) / 100; C.exec('table.harmonics', { f: T.frame, hs: h }, { merge: K.drag ? 'drag:' + K.drag.t0 : null }); };
+    const at = (/** @type {number} */ mx, /** @type {number} */ my) => [clamp(Math.floor((mx - gx) / bw), 0, 15), clamp((gy + dh - 2 - my) / (dh - 4), 0, 1)];
+    const set1 = (/** @type {number} */ mx, /** @type {number} */ my) => { const [k, a] = at(mx, my), h = (T.harm || Array(16).fill(0)).slice(); h[k] = Math.round(a * 100) / 100; C.exec('table.harmonics', { f: T.frame, hs: h }, { merge: K.drag ? 'drag:' + K.drag.t0 : null }); };
     K.region(gx, gy, dw, dh, { id: 'lo.tb.harm', cursor: 'ns', cmd: 'table.harmonics', args: { f: T.frame }, tip: 'Draw the harmonics', down: set1, move: set1 });
   };
   LO.form('lo.tb.wv', b, [
@@ -95,26 +99,28 @@ LO.SHEETS.tableShapes = () => ({ title: 'A PLAIN WAVE FOR THE FRAME', items: Obj
 // ======================================================================= GRID: the frames flat, a finger's way (spec 38)
 // The set as HI-RES's GRID draws it (X by Y, a layer of Z; a row wraps): a tap puts the operator there, or with AIM adds
 // a point to the path; Z a bar of its own (or the layer looked at); the axes by what grows along them.
+/** @param {Rect} r @param {LoPage} p */
 function gridView(r, p) {
   const b = LO.header(r, p), S = state(); if (!S) return;
-  const { set, d, op, plays } = S, cube = TL().isCube(d), live = plays ? TL().livePos(op, d) : [T.frame % d[0], 0, 0], nm = a => TL().axisName(set, a), rows = [];
+  const { set, d, op, plays } = S, cube = TL().isCube(d), live = plays ? TL().livePos(op, d) : [T.frame % d[0], 0, 0], nm = (/** @type {number} */ a) => TL().axisName(set, a), rows = /** @type {LoRow[]} */ ([]);
   rows.push({ text: plays ? (T.aim ? 'AIMING: TAP TO ADD A POINT' : 'TAP TO MOVE ' + 'ABCD'[U.op] + ' THERE') : S.ok ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS ' + op.table + '. TAP A FRAME' : 'NO TABLE OPERATOR ON THIS TRACK', col: plays ? 'ink' : 'g5' });
-  rows.push({ h: 104, draw: (x, y, w, h) => TL().grid(set, d, op, plays, live, x, y, w, h, { id: 'lo.tb.g', left: 14, zH: 0, noTimes: true }) });
+  rows.push({ h: 104, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => TL().grid(set, d, op, plays, live, x, y, w, h, { id: 'lo.tb.g', left: 14, zH: 0, noTimes: true }) });
   if (cube && d[2] > 1) {
     if (plays) rows.push({ bar: 'op.value', args: { k: U.op, key: 'posZ' }, label: nm(2) + ' (Z): THE LAYER', col: 'opTABLE', o: { min: 0, max: 127, def: 0 } });
-    else rows.push({ row: [{ label: nm(2), w: '2fr' }].concat(Array.from({ length: d[2] }, (_, k) => B('table.layer', { value: k }, String(k + 1), null, { on: (T.layer | 0) === k, col: 'select' }))) });
+    else rows.push({ row: /** @type {LoCell[]} */ ([{ label: nm(2), w: '2fr' }]).concat(Array.from({ length: d[2] }, (_, k) => B('table.layer', { value: k }, String(k + 1), null, { on: (T.layer | 0) === k, col: 'select' }))) });
   }
   rows.push({ row: [S.ok && plays ? B('table.aim', {}, T.aim ? 'AIMING' : 'AIM', 'bullseye', { col: 'amber', ink: 'ink', w: '2fr' }) : S.ok ? B('table.use', {}, 'PLAY ON ' + 'ABCD'[U.op], 'link', { col: 'opTABLE', ink: 'ink', w: '2fr' }) : B('op.kind', { k: U.op | 0, type: 'TABLE' }, 'MAKE ' + 'ABCD'[U.op | 0] + ' A TABLE', 'oTABLE', { w: '2fr' }),
-    B('sound.audition', {}, 'AUDITION', 'speaker', { hold: on => C.exec('sound.audition', { on }), on: !!U.drv.held, col: 'amber', ink: 'ink', w: '2fr' })] });
+    B('sound.audition', {}, 'AUDITION', 'speaker', { hold: (/** @type {boolean} */ on) => C.exec('sound.audition', { on }), on: !!U.drv.held, col: 'amber', ink: 'ink', w: '2fr' })] });
   rows.push({ text: set.frames.length + ' FRAMES, ' + d.join(' X ') + (cube ? ': ' + [0, 1, 2].filter(a => d[a] > 1).map(nm).join(', ') : ''), col: 'g5' });
   LO.form('lo.tb.gr', b, rows.map(wide));
 }
 
 // ======================================================================= CUBE: the set in 3D, the operator's place in it
+/** @param {Rect} r @param {LoPage} p */
 function cubeView(r, p) {
   const b = LO.header(r, p), S = state(); if (!S) return;
   const { set, d, op, plays } = S, live = S.ok && plays ? TL().livePos(op, d) : [T.frame % d[0], 0, 0];
-  const pic = (x, y, w, h) => {
+  const pic = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => {
     look(() => { if (T.view === 1) TL().waterfall(set, d, op, plays, live, x, y, w, h); else TL().cube(set, d, op, plays, live, x, y, w, h); });
     K.region(x, y, w, h, { id: 'lo.tb.turn', cursor: 'rotate', cmd: 'table.turn', tip: T.view === 1 ? 'All frames as a waterfall' : 'Drag to turn the cube',
       move: (mx, my, dx, dy) => { if (T.view !== 1) C.exec('table.turn', { yaw: dx * 0.02, pitch: dy * 0.02 }); } });
@@ -123,35 +129,36 @@ function cubeView(r, p) {
     { h: 70, draw: pic },
     { row: [B('table.view', { v: 1 }, '3D', null, { col: 'select' }), B('table.view', { v: 2 }, 'CUBE', null, { col: 'select' }), B('table.squareOn', {}, 'SQUARE ON', null)] },
   ]);
-  if (S.ok && plays) [['pos', 0], ['posY', 1], ['posZ', 2]].forEach(([key, a]) => rows.push({ bar: 'op.value', args: { k: U.op, key }, label: TL().axisName(set, a) + ' (' + 'XYZ'[a] + ')', col: 'opTABLE', o: { min: 0, max: 127, def: 0 } }));
+  if (S.ok && plays) /** @type {[string, number][]} */ ([['pos', 0], ['posY', 1], ['posZ', 2]]).forEach(([key, a]) => rows.push({ bar: 'op.value', args: { k: U.op, key }, label: TL().axisName(set, a) + ' (' + 'XYZ'[a] + ')', col: 'opTABLE', o: { min: 0, max: 127, def: 0 } }));
   else rows.push({ text: S.ok ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS ' + op.table + ': FRAMES CAN SWITCH IT' : 'NO TABLE OPERATOR ON THIS TRACK', col: 'g5' });
   rows.push({ text: set.frames.length + ' FRAMES, ' + d.join(' X '), col: 'g5' });
   LO.form('lo.tb.cb', b, rows.map(wide));
 }
 
 // ======================================================================= MORPH: the automorph
+/** @param {Rect} r @param {LoPage} p */
 function morph(r, p) {
   const b = LO.header(r, p), S = state(); if (!S) return;
   const { d, plays } = S, cube = TL().isCube(d);
   if (!S.ok || !plays) { LO.form('lo.tb.mo', b, [{ text: S.ok ? 'PLAY THIS SET ON THE OPERATOR FIRST' : 'NO TABLE OPERATOR ON THIS TRACK', col: 'ink' }, S.ok ? B('table.use', {}, 'PLAY ON OPERATOR ' + 'ABCD'[U.op], 'link', { col: 'opTABLE', ink: 'ink' }) : B('op.kind', { k: U.op | 0, type: 'TABLE' }, 'MAKE ' + 'ABCD'[U.op | 0] + ' A TABLE OPERATOR', 'oTABLE')]); return; }
-  const m = TL().morphOf() || D.newMorph(), rows = [];
+  const m = TL().morphOf() || D.newMorph(), rows = /** @type {LoRow[]} */ ([]);
   rows.push({ row: [B('table.aim', {}, T.aim ? 'AIMING: TAP FRAMES' : 'AIM', 'bullseye', { col: 'amber', ink: 'ink', w: '2fr', click: () => { C.exec('table.aim'); if (T.aim) C.exec('lo.view', { page: 'table', v: 'frames' }); } }), B('morph.on', {}, m.on ? 'ON' : 'OFF', 'power', { col: 'play', ink: 'ink' })] });
   rows.push({ row: [{ pick: 'morph.loop', label: 'AT THE END', w: '2fr' }, B('morph.clear', {}, 'CLEAR', 'init')] });
   if (cube) {
     const from = TL().fromXYZ(m, d);
     rows.push({ head: 'WHERE IT STARTS' });
-    rows.push({ h: 34, row: [0, 1, 2].map(axis => ({ draw: (x, y, w, h) => LO.num('lo.tb.mf' + axis, x, y, w, h, { cmd: 'morph.from', get: () => from[axis], set: v => C.exec('morph.from', { axis, value: v }), min: 0, max: 127, step: 1, def: 0, label: 'XYZ'[axis], tip: C.tipOf('morph.from', { axis }) }) })) });
+    rows.push({ h: 34, row: [0, 1, 2].map(axis => ({ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => LO.num('lo.tb.mf' + axis, x, y, w, h, { cmd: 'morph.from', get: () => from[axis], set: v => C.exec('morph.from', { axis, value: v }), min: 0, max: 127, step: 1, def: 0, label: 'XYZ'[axis], tip: C.tipOf('morph.from', { axis }) }) })) });
     rows.push({ head: 'A LEG TO A POINT INSIDE' });
     rows.push({ row: [B('morph.aimPoint', { x: 64, y: 64, z: 64 }, 'TO THE MIDDLE', 'bullseye'), B('morph.aimPoint', { x: 127, y: 127, z: 127 }, 'TO THE FAR CORNER', 'bullseye')] });
-  } else rows.push({ text: 'FROM FRAME ' + ((m.from | 0) + 1), col: 'ink' });
+  } else rows.push({ text: 'FROM FRAME ' + ((/** @type {number} */ (m.from) | 0) + 1), col: 'ink' });
   rows.push({ head: m.stages.length ? 'THE LEGS' : 'NO LEGS' });
-  m.stages.forEach((st, k) => {
-    const pt = TL().stagePoint(st, d), name = st.x != null ? 'X' + Math.round(st.x) + ' Y' + Math.round(st.y || 0) + ' Z' + Math.round(st.z || 0) : 'FRAME ' + ((st.to | 0) + 1);
+  m.stages.forEach((/** @type {Morph['stages'][number]} */ st, /** @type {number} */ k) => {
+    const pt = TL().stagePoint(st, d), name = st.x != null ? 'X' + Math.round(st.x) + ' Y' + Math.round(st.y || 0) + ' Z' + Math.round(st.z || 0) : 'FRAME ' + ((/** @type {number} */ (st.to) | 0) + 1);
     rows.push({ row: [{ label: (k + 1) + ' TO ' + name, w: '2fr' }, B('morph.sync', { k }, st.sync ? 'SYNC' : 'MS', 'metro', { col: 'amber', ink: 'ink' }), B('morph.delLeg', { k }, '', 'del', { w: 30 })] });
-    rows.push({ row: [st.sync ? { draw: (x, y, w, h) => LO.num('lo.tb.ls' + k, x, y, w, h, { cmd: 'morph.time', get: () => st.sync, set: v => C.exec('morph.time', { k, sync: v }), min: 1, max: D.SYNCS.length - 1, step: 1, def: 5, fmt: v => D.SYNCS[v], label: 'HOW LONG', tip: 'How long this leg takes, in beats' }) }
-      : { draw: (x, y, w, h) => LO.num('lo.tb.lt' + k, x, y, w, h, { cmd: 'morph.time', get: () => st.time || 400, set: v => C.exec('morph.time', { k, time: v }), min: 10, max: 20000, step: 10, def: 400, fmt: K.ms, label: 'HOW LONG', tip: 'How long this leg takes' }) },
+    rows.push({ row: [st.sync ? { draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => LO.num('lo.tb.ls' + k, x, y, w, h, { cmd: 'morph.time', get: () => st.sync, set: v => C.exec('morph.time', { k, sync: v }), min: 1, max: D.SYNCS.length - 1, step: 1, def: 5, fmt: v => D.SYNCS[v], label: 'HOW LONG', tip: 'How long this leg takes, in beats' }) }
+      : { draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => LO.num('lo.tb.lt' + k, x, y, w, h, { cmd: 'morph.time', get: () => st.time || 400, set: v => C.exec('morph.time', { k, time: v }), min: 10, max: 20000, step: 10, def: 400, fmt: K.ms, label: 'HOW LONG', tip: 'How long this leg takes' }) },
       B('morph.leg', { k, steps: -1 }, 'SHORTER'), B('morph.leg', { k, steps: 1 }, 'LONGER')], h: 30 });
-    if (st.x != null && cube) rows.push({ h: 30, row: [0, 1, 2].map(axis => ({ draw: (x, y, w, h) => LO.num('lo.tb.lp' + k + axis, x, y, w, h, { cmd: 'morph.point', get: () => st['xyz'[axis]] || 0, set: v => C.exec('morph.point', { k, axis, value: v }), min: 0, max: 127, step: 1, def: 0, label: 'XYZ'[axis], tip: C.tipOf('morph.point', { k, axis }) }) })) });
+    if (st.x != null && cube) rows.push({ h: 30, row: [0, 1, 2].map(axis => ({ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => LO.num('lo.tb.lp' + k + axis, x, y, w, h, { cmd: 'morph.point', get: () => /** @type {Record<string, number>} */ (st)['xyz'[axis]] || 0, set: v => C.exec('morph.point', { k, axis, value: v }), min: 0, max: 127, step: 1, def: 0, label: 'XYZ'[axis], tip: C.tipOf('morph.point', { k, axis }) }) })) });
     void pt;
   });
   LO.form('lo.tb.mo', b, rows.map(wide));
@@ -165,6 +172,6 @@ LO.add({ key: 'table', name: 'TABLE', icon: 'pTable', tab: 'more', hi: 'table', 
     { key: 'cube', name: 'CUBE', covers: ['table.turn', 'table.view', 'table.squareOn', 'op.value'] },
     { key: 'morph', name: 'MORPH', covers: ['table.aim', 'morph.*'] }],
   draw(r, p) { const b0 = { x: r.x, y: r.y, w: r.w, h: r.h };
-    if (!state() || !state().ok && LO.viewOf('table') !== 'frames') { const b = LO.header(b0, p); return noTable(b); }
+    if (!state() || !/** @type {NonNullable<ReturnType<typeof state>>} */ (state()).ok && LO.viewOf('table') !== 'frames') { const b = LO.header(b0, p); return noTable(b); }
     const v = LO.viewOf('table'); if (v === 'wave') wave(r, p); else if (v === 'cube') cubeView(r, p); else if (v === 'morph') morph(r, p); else if (v === 'grid') gridView(r, p); else frames(r, p); } });
 })();
