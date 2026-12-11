@@ -255,7 +255,7 @@ SceneDraw solidQ(uint8_t *px, std::vector<int32_t> &zb, const SceneShape &sh, co
   SceneDraw r;
   if (zb.empty()) zb.assign(size_t(SW * SH), INT32_MAX);
   const int64_t eye = std::min<int64_t>(4000, std::max<int64_t>(64, fdiv(cam[2], 256))), ws = sh.w * at.s, D = 4096 * 3200;
-  const Mat T = matQ(-at.turn, -turnQ(at.rx), turnQ(at.ry)), V = matQ(0, turnQ(cam[1]), -turnQ(cam[0]));
+  const Mat T = matQ(-at.turn, -turnQ(at.rx), turnQ(at.ry)), V = matQ(0, -turnQ(cam[1]), -turnQ(cam[0]));  // (the camera's pitch lifts it to look down: the tops of things toward it)
   const int64_t ox = fdiv(at.x, 16) - SW * 8, oy = SH * 8 - fdiv(at.y, 16), oz = fdiv(at.z, 16);
   std::vector<Pt3> sv(m.v.size());
   std::vector<char> seen(m.v.size(), 0);

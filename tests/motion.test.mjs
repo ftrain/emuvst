@@ -130,4 +130,10 @@ T('the camera keyed: the camera goes round between its keys, the lights move; a 
   assert.strictEqual(MO.render(sc, 8).tris, 4, 'half way round: two faces, from a corner'); assert.notStrictEqual(hash(MO.render(sc, 8).px), hash(a.px));
   assert.strictEqual(MO.decode(MO.encode(sc)).cams.length, 2);
 });
+T('the camera lifted looks down: a cube lit from above shows its bright top above its front; lowered, its dark bottom below', () => {
+  const sc = solid('CUBE', { dither: 0 }, {}); sc.lights[0] = { az: 0, el: 80, level: 80 };
+  const faces = pitch => { sc.cam.pitch = pitch; const r = MO.render(sc, 0), f = {}; r.px.forEach((v, i) => { if (v) { const y = (i / 320) | 0; f[v] = f[v] || [999, 0]; f[v][0] = Math.min(f[v][0], y); f[v][1] = Math.max(f[v][1], y); } }); return Object.entries(f).sort((a, b) => a[1][0] - b[1][0]).map(e => +e[0]); };
+  const up = faces(40), down = faces(-40); assert.deepStrictEqual([up.length, down.length], [2, 2]);
+  assert(up[0] > up[1] && up[0] > down[0] && down[1] < up[1], 'looking down, the lit top above the front: ' + up + '; looking up, the front above the dark bottom: ' + down);
+});
 console.log('\n' + n + ' passed');

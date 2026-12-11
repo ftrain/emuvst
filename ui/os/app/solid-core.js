@@ -68,7 +68,7 @@ const fitted = m => {
 SO.teapot = n => {
   const seg = Math.max(2, Math.round(n / 4));
   const body = bezier([[1.4, 2.4], [1.3375, 2.53], [1.4375, 2.53], [1.5, 2.4]], 2).concat(bezier([[1.5, 2.4], [1.75, 1.875], [2, 1.35], [2, 0.9]], seg).slice(1), bezier([[2, 0.9], [2, 0.45], [1.5, 0.225], [1.5, 0.15]], seg).slice(1), [[0, 0.15]]);
-  const lid = [[0, 3.15]].concat(bezier([[0, 3.15], [0.8, 3.15], [0, 2.7], [0.2, 2.55]], seg).slice(1), bezier([[0.2, 2.55], [0.4, 2.4], [1.3, 2.4], [1.3, 2.4]], seg).slice(1));
+  const lid = [[0, 3.15]].concat(bezier([[0, 3.15], [0.8, 3.15], [0, 2.7], [0.2, 2.55]], seg).slice(1), bezier([[0.2, 2.55], [0.4, 2.4], [1.3, 2.4], [1.4, 2.4]], seg).slice(1)); // (out to the rim's inside, 1.4: no gap to see into the pot through)
   const m = Math.max(4, n >> 1), hl = bezier([[-1.55, 2.0], [-3.0, 2.0], [-3.0, 0.85], [-1.9, 0.6]], seg * 2), sl = bezier([[1.7, 0.75], [2.7, 0.85], [2.3, 2.05], [3.2, 2.4]], seg * 2);
   return fitted(joined([SO.turned(lid, n), SO.turned(body, n), swept(hl, hl.map(() => 0.13), m), swept(sl, sl.map((_, i) => 0.36 - 0.2 * i / (sl.length - 1)), m)]));
 };
@@ -144,7 +144,7 @@ SO.drawQ = (bm, sh, at, ctx) => {
   const P = SO.COST, m = sh.mesh, W = bm.w, H = bm.h, cam = ctx.cam || [0, 0, 400 * 256, 20 * 256, 0, 0, 0, 0, 0, 0];
   if (!ctx.z) ctx.z = new Int32Array(W * H).fill(0x7FFFFFFF);
   const zb = ctx.z, eye = Math.min(4000, Math.max(64, fdiv(cam[2], 256))), ws = sh.w * at.s, D = 4096 * 3200;
-  const T = SO.matQ(-at.turn, -turnQ(at.rx), turnQ(at.ry)), V = SO.matQ(0, turnQ(cam[1]), -turnQ(cam[0])); // (the turn is clockwise on the screen, as MOTION's shapes turn; a tip brings its top toward the eye; the camera's pitch lifts it to look down)
+  const T = SO.matQ(-at.turn, -turnQ(at.rx), turnQ(at.ry)), V = SO.matQ(0, -turnQ(cam[1]), -turnQ(cam[0])); // (the turn is clockwise on the screen, as MOTION's shapes turn; a tip brings its top toward the eye; the camera's pitch lifts it to look down, the tops of things toward it)
   const ox = fdiv(at.x, 16) - W * 8, oy = H * 8 - fdiv(at.y, 16), oz = fdiv(at.z, 16);
   // each corner: turned, sized, placed, seen: [screen x, screen y, depth] (null: at or behind the eye)
   const sv = m.v.map((/** @type {number[]} */ p) => {

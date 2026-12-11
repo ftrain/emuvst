@@ -18,6 +18,18 @@ const bar = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {stri
   const b = C.bind(cmd, args), set = (/** @type {number} */ v) => { if (v !== b.get()) C.exec(cmd, Object.assign({}, args, { value: v }), { merge: K.drag ? 'drag:' + K.drag.t0 : null }); };
   return LO.bar('lo.mo.' + cmd.replace('.', '-') + Object.values(args).map(v => '.' + v).join(''), x, y, w, h, /** @type {any} */ (Object.assign(b, { min, max, set })), label, 'amber'); } });
 const pick = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {string} */ label) => ({ pick: cmd, args, label });
+// the timeline's keys: the camera's along the top half (43.34), the picked shape's along the bottom (a key that waits,
+// red), the bars and beats ruled, the cursor; a tap or a drag along it moves the cursor
+const keysRow = (/** @type {MotionScene} */ sc, /** @type {MotionShape | null} */ sh) => ({ h: LO.ROW, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => {
+  const G = window.S88G, n = MO.len(sc), px = (/** @type {number} */ t) => x + 2 + Math.round((w - 5) * Math.min(n, t) / n), half = Math.floor((h - 4) / 2);
+  G.fill(x, y, w, h, 'well'); G.frame(x, y, w, h, 'wellLine2');
+  for (let t = 4; t < n; t += 4) G.fill(px(t), y + 1, 1, h - 2, t % 16 ? 'g3' : 'g6');
+  for (const k of sc.camKeys || []) G.fill(px(k.t) - 1, y + 2, 3, half, 'play');
+  if (sh) for (const k of sh.keys) G.fill(px(k.t) - 1, y + 2 + half, 3, half, k.wait ? 'rec' : 'amber');
+  G.fill(px(MA.at(M.song)), y + 1, 1, h - 2, 'white');
+  const go = (/** @type {number} */ mx) => C.exec('motion.at', { value: Math.max(0, Math.min(n, Math.round((mx - x - 2) * n / (w - 5)))) }, { merge: K.drag ? 'drag:' + K.drag.t0 : null });
+  return K.region(x, y, w, h, { id: 'lo.mo.keys', cursor: 'ew', cmd: 'motion.at', axis: 'x', tip: 'The keys: the camera\'s along the top, the shape\'s below. Tap or drag to move the cursor', down: go, move: go });
+} });
 const rowsOf = (/** @type {any[]} */ cells, /** @type {number} */ per) => { const out = []; for (let k = 0; k < cells.length; k += per) out.push({ row: cells.slice(k, k + per).concat(Array(per - Math.min(per, cells.length - k)).fill(blank)) }); return out; };
 const perRow = (/** @type {number} */ w, /** @type {number} */ min) => Math.max(2, Math.floor((w - K.SB() - LO.GAP + 2) / (min + 2)));
 /** a setting or a number of the pose: a choice as a list, a number as a bar */
@@ -29,7 +41,7 @@ function rows(/** @type {boolean} */ solid, /** @type {number} */ w) {
   out.push({ head: solid ? 'ADD A SOLID' : 'ADD A SHAPE' }, ...rowsOf(kinds.map((/** @type {string} */ kind) => btn(add, { kind }, kind)), Math.min(4, perRow(w, 60))));
   if (sc.shapes.length) out.push({ head: 'THE SHAPE' }, pick('motion.pick', {}, 'SHAPE'), { row: [btn('motion.del', {}, 'REMOVE'), btn('motion.raise', { d: -1 }, 'BEHIND'), btn('motion.raise', { d: 1 }, 'IN FRONT')] });
   out.push({ head: 'A DRAG ON THE STAGE' }, { row: MA.TOOLS.map((/** @type {string[]} */ t) => btn('motion.tool', { key: t[0] }, t[1])) });
-  out.push({ head: 'THE TIMELINE: ' + MA.timeText(MA.at(s)) }, bar('motion.at', {}, 'CURSOR', 0, MO.len(sc)));
+  out.push({ head: 'THE TIMELINE: ' + MA.timeText(MA.at(s)) }, keysRow(sc, sh), bar('motion.at', {}, 'CURSOR', 0, MO.len(sc)));
   if (sh) {
     out.push({ row: [btn('motion.keyGo', { d: -1 }, 'KEY', { icon: two('left') }), btn('motion.keyGo', { d: 1 }, 'KEY', { icon: two('right') })] }, { row: [btn('motion.key', {}, '+ KEY'), btn('motion.keyDel', {}, '- KEY')] });
     out.push(pick('motion.ease', {}, 'TWEEN'), btn('motion.wait', {}, 'WAIT FOR A NOTE'));
