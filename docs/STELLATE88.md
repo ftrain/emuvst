@@ -7006,17 +7006,37 @@ taken out):
 3. The factory's voices as formulas (SAW, TRIANGLE, ABS SINE: bit for bit). *(done)*
 4. The demo songs as scripts, `ui/spl/songs/*.spl`, run from an empty machine: EUCLID first (its rhythms are
    `euclid`), then FIFTY HERTZ, the doomed ones, RIVER. A command missing for something a song sets is made first.
-   *(EUCLID, ACID JAM and TRANCE GATE done: `tests/ui/spl.js` opens each beside its JSON and compares what plays;
+   *(EUCLID, ACID JAM, TRANCE GATE and FIFTY HERTZ done: `tests/ui/spl.js` opens each beside its JSON and compares what plays;
    `tools/spl.js` runs one headless. Made on the way: a track's HUMAN and LATE, `track.eq` (a band to a tenth, the
    corners and the mid's width too), `note.add` keeping a note's slide, accent and the rest, a kit's pad loaded alone
    keeping its own note. Their shared words are the `songs` library: `setup`, `tracks`, `sequence`, `beat`, `lane`,
-   `sub`, `part`, `again`.)*
+   `sub`, `part`, `again`, `fade`, `ramp`. The doomed ones and RIVER follow THE CONSOLE.)*
 5. THE CONSOLE: one typed line on every surface that runs SPL, its output read out (a live region on the accessible
    surface, docs/ACCESSIBLE.md): the whole machine by typing, the way a screen reader user wants it. Next after the
    demo songs (Paul, 2026-12-11: a blind user asks for help or types commands "and we wouldn't be working around the UX
    at all. It would essentially be a musical command line/REPL. And you know who else would love that? LLMS"): the
    commands are already a typed, refusing, undoable vocabulary (`tools/spl.js --commands` lists it), so a person, a
    screen reader and a model all drive the machine the same way.
+   - **A session**: each line runs as it is typed, one undo step named by the line; names, functions and libraries
+     kept from line to line (no `spl 2` needed); a block (`def`, `for`, `if`) gathers until its `end`.
+   - **Its words**, before SPL: `help [part]` (the commands that match, their arguments and tips), `? command args`
+     (its value in words, whether it can run, and why not), `where`, `undo`, `redo`.
+   - **Playing** (Paul, 2026-12-11: "they should also allow for playing things"): `play`, `stop`, `hear` (the shown
+     pattern alone), `ls 0` (loop scene 0), `lx 2` (loop section 2).
+   - **Short forms**: `alias` lists them (ls, lx, p for play, s for stop ...), `alias name = line` makes one, kept per
+     machine. They are the console's, not SPL's: a line run by one is kept in the history as the SPL it stands for.
+   - **Entering a part** (Paul: "easy ways to enter and exit a part of a song to work on it"): `in section 2`,
+     `in track BASS`, `in pattern B`, `in scene CHORUS` (by number or name), `in 2 loop` to hear it while working,
+     `out` or `..` to leave. The prompt says where (`FIFTY HERTZ / B / BASS / ROOTS OPEN >`), and a command takes its
+     track, section and pattern from there.
+   - **Tools for finding things** (Paul: "probably anachronistic IDE tools to ease discovery"), in the console and in
+     SCRIPT on DESIGN: Tab completes a command, an argument, a choice's values, a name, a library's function; the
+     command under the cursor shows its arguments and tip as you type; a line that will not parse is marked as you
+     type; F1 opens the command's place in the manual; a command browser by page, searched by typing; colour for
+     commands, words, strings and numbers; the history on up and down, `!n` to run a line again.
+   - **Where**: on HI-RES a strip at the foot, on the backtick; on LO-RES a MORE card; headless, `tools/spl.js --repl`
+     (a terminal, a script, a model) and `--commands --json` (every command, its arguments, label, tip and range); on
+     the accessible surface an input and its live region (the palette on `/` that docs/ACCESSIBLE.md planned is this).
 6. The factory's designs and the genres' recipes as scripts.
 7. The tests' set-ups as SPL.
 8. The algorithms: the band's composer and the genre machinery, once SPL is fast enough (a run compiled to closures,

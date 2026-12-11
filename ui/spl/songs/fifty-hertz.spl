@@ -1,0 +1,219 @@
+spl 2
+# FIFTY HERTZ: the music driver's demo song (docs/STELLATE88.md 24), a STELLATE 84 tune in A minor at 125 BPM, where six
+# ticks a sixteenth is the PAL 50 Hz. The S84 DRUMS kit, each pad a driver program; the SWEEP BASS through its FILTER
+# table; triads folded onto one voice that arpeggiates them at the tick rate; the HUBBARD LEAD with slides and late
+# vibrato; RING BELLS through the ARP mangle; the S84 SYNC LEAD under it in the break. The rest of the machine as a song
+# uses it: SUBs vary the hats and the lead's last bar, inserts, the sends, fades, EQ and parameter lanes.
+# Run from an empty machine: node tools/spl.js ui/spl/songs/fifty-hertz.spl
+use "songs"
+
+# a note: step, pitch, length, level
+def n(s, p, l, v)
+  return {s: s, n: p, l: l, v: v}
+end
+# the same, sliding into it
+def slide(s, p, l, v)
+  return {s: s, n: p, l: l, v: v, g: 1}
+end
+# a LEVEL lane's values: a fraction of the track's level (0..100), as 0..127
+def levels(vals, level)
+  let out = []
+  for v in vals
+    push(out, round(min(127, level * v / 100 * 127 / 100)))
+  end
+  return out
+end
+# the hats from step A to B every STEP, louder on the beat
+def hats(a, b, step, v)
+  let out = []
+  let s = a
+  while s < b
+    let o = n(s, 3, 1, v)
+    if s % 4 == 0
+      o.v = v + 16
+    end
+    push(out, o)
+    s = s + step
+  end
+  return out
+end
+# the beat: kick, snare, hats, an open hat
+def beat()
+  return [n(0, 0, 1, 118), n(8, 0, 1, 108), n(10, 0, 1, 92), n(4, 1, 1, 110), n(12, 1, 1, 112), n(14, 4, 1, 80)] + hats(0, 16, 2, 72)
+end
+# the hats of the second half bar vary: as written three times, then sixteenths, then the open hat on the offbeats
+def hatsub()
+  let run = []
+  for s in range(8)
+    let v = 92
+    if s % 2
+      v = 64
+    end
+    push(run, n(s, 3, 1, v))
+  end
+  sub(8, 8, 3, 4, 3, [run, [n(0, 3, 1, 84), n(2, 4, 1, 96), n(4, 3, 1, 84), n(6, 4, 1, 104)]])
+end
+# the pattern shown, named and sized, its notes
+def pattern(name, steps, notes)
+  pattern.name value=name
+  pattern.len value=steps
+  note.add notes=notes
+end
+
+# ---- the song
+song.name value="FIFTY HERTZ"
+song.bpm value=125
+song.swing value=50
+song.key value=9
+song.scale value="MINOR"
+mix.gain value=5.92
+sequence(0, [["I", "MIN"], ["VI", "MAJ"], ["III", "MAJ"], ["VII", "MAJ"]])
+preset.load for="fx" slot=0 name="DRUM ROOM"
+preset.load for="fx" slot=1 name="ECHO 1/8 DOT"
+preset.load for="fx" slot=2 name="ENSEMBLE"
+tracks(6)
+let roots = [45, 41, 48, 43]
+let triads = [[57, 60, 64], [57, 60, 65], [55, 60, 64], [55, 59, 62]]
+
+# ---- the drums (pads: KICK SNARE DIGI-CLAP HAT OPEN-HAT TOM BLIP BELL)
+setup(0, 2, "DRUMS", 87.9, [14, 0, 0])
+preset.load for="kit" name="S84 DRUMS" t=0
+preset.load for="insert" name="GLUE" t=0
+pattern("INTRO", 16, [n(0, 0, 1, 110), n(8, 0, 1, 100)] + hats(0, 16, 2, 70))
+fade("LEVEL", levels(ramp(16, 60, 100), 87.9))
+pattern.new
+pattern("BEAT", 16, beat())
+hatsub()
+pattern.new
+pattern("BEAT CLAP", 16, beat() + [n(4, 2, 1, 100), n(12, 2, 1, 104)])
+hatsub()
+pattern.new
+pattern("FILL", 16, [n(0, 0, 1, 118), n(4, 1, 1, 100), n(6, 1, 1, 80), n(8, 5, 1, 110), n(10, 5, 1, 100), n(12, 5, 1, 96), n(13, 1, 1, 90), n(14, 1, 1, 100), n(15, 1, 1, 116), n(15, 6, 1, 90)])
+pattern.new
+let outro = []
+for b in range(4)
+  for x in beat()
+    x.s = x.s + b * 16
+    push(outro, x)
+  end
+end
+pattern("OUTRO", 64, outro + [n(60, 7, 4, 100)])
+fade("LEVEL", levels(ramp(64, 100, 20), 87.9))
+
+# ---- the bass: octaves in eighths, each note through the FILTER table; the B section opens the cutoff
+setup(1, 1, "BASS", 100, [6, 0, 0])
+preset.load for="patch" name="SWEEP BASS" t=1
+preset.load for="insert" name="BASS CONTROL" t=1
+let eighths = []
+for r in roots as b
+  for i in range(8)
+    let p = r
+    if i % 2
+      p = r + 12
+    end
+    let v = 92
+    if i % 4 == 0
+      v = 112
+    end
+    push(eighths, n(b * 16 + i * 2, p, 1.5, v))
+  end
+end
+pattern("ROOTS", 64, eighths)
+pattern.new
+pattern("ROOTS OPEN", 64, eighths)
+lane("CUTOFF", ramp(64, 34, 72))
+pattern.new
+pattern("ROOTS THIN", 64, eighths)
+lane("EQ LOW", ramp(64, 64, 30))
+lane("CUTOFF", ramp(64, 40, 60))
+
+# ---- the chords: triads struck twice a bar, folded onto one voice (the driver's CHORD: a tone a tick)
+setup(2, 0, "CHORDS", 45.9, [20, 18, 30])
+preset.load for="patch" name="S84 CHORD MAJOR" t=2
+drv.clear tab=0
+drv.value key="chord" value=1
+sound.name value="S84 CHORD FOLD"
+preset.load for="insert" name="AUTOPAN 1/8" t=2
+let struck = []
+for t in triads as b
+  for k in [0, 8]
+    for p in t
+      let v = 100
+      if k
+        v = 84
+      end
+      push(struck, n(b * 16 + k, p, 6, v))
+    end
+  end
+end
+pattern("FOLD", 64, struck)
+pattern.new
+pattern("FOLD BRIGHT", 64, struck)
+lane("EQ HIGH", ramp(64, 64, 100))
+pattern.new
+pattern("FOLD FAST", 64, struck)
+lane("DRIVER SPEED", ramp(64, 64, 98))
+lane("EQ HIGH", ramp(64, 90, 64))
+pattern.new
+pattern("FOLD OUT", 64, struck)
+fade("LEVEL", levels(ramp(64, 100, 10), 45.9))
+
+# ---- the lead: four bars, slides marked; its last bar varies (a SUB); the vibrato deepens in A AGAIN
+setup(3, 1, "LEAD", 49.9, [16, 34, 0])
+preset.load for="patch" name="HUBBARD LEAD" t=3
+let melody = [n(0, 76, 4, 110), n(4, 74, 2, 96), n(6, 72, 2, 96), n(8, 71, 2, 100), n(10, 72, 2, 96), n(12, 69, 4, 104), n(16, 72, 6, 106), slide(22, 74, 2, 96), n(24, 76, 8, 110), n(32, 79, 4, 112), n(36, 76, 2, 96), n(38, 77, 2, 96), n(40, 76, 4, 104), n(44, 72, 4, 96), n(48, 74, 6, 106), n(54, 71, 2, 96), n(56, 74, 4, 100), slide(60, 76, 4, 110)]
+def leadsub()
+  sub(48, 16, 64, 88, 1, [[n(0, 71, 2, 106), n(2, 74, 2, 96), n(4, 76, 2, 100), slide(6, 78, 2, 96), n(8, 79, 8, 112)], [n(0, 74, 4, 104), n(4, 71, 4, 96), n(8, 69, 2, 96), slide(10, 71, 6, 110)]])
+end
+pattern("MELODY", 64, melody)
+leadsub()
+pattern.new
+pattern("MELODY DEEP", 64, melody)
+leadsub()
+lane("VIB DEPTH", ramp(64, 4, 9))
+pattern.new
+pattern("MELODY OUT", 64, melody)
+fade("LEVEL", levels(ramp(64, 100, 10), 49.9))
+
+# ---- the bells: chords held a bar, an octave up, through the ARP mangle (up, sixteenths, two octaves)
+setup(4, 0, "BELLS", 20.5, [24, 30, 0])
+preset.load for="patch" name="RING BELLS" t=4
+track.pan t=4 value=25
+let held = []
+for t in triads as b
+  for p in t
+    push(held, n(b * 16, p + 12, 16, 84))
+  end
+end
+pattern("ARP", 64, held)
+mangle.add type="ARP"
+mangle.param i=0 k="mode" value=0
+mangle.param i=0 k="rate" value=1
+mangle.param i=0 k="oct" value=2
+mangle.param i=0 k="gate" value=55
+mangle.param i=0 k="latch" value=0
+
+# ---- the sync lead: long notes swept by its sync, in the break and the last A; a counter-line, not a second lead
+setup(5, 1, "SYNC", 44.2, [20, 26, 12])
+preset.load for="patch" name="S84 SYNC LEAD" t=5
+track.pan t=5 value=-20
+track.role t=5 value="KEYS"
+pattern("LINE", 64, [n(0, 69, 14, 100), n(16, 65, 14, 96), n(32, 67, 8, 100), slide(40, 72, 6, 96), n(48, 71, 16, 104)])
+
+# no track follows the chords: the tune is written in its key
+for t in range(6)
+  if t > 0
+    track.follow t=t value=0
+  end
+end
+
+# ---- the arrangement
+part(0, "INTRO", 4, [0, 0, -1, -1, -1, -1])
+part(1, "A", 8, [1, 0, 0, 0, -1, -1])
+part(2, "B", 8, [2, 1, 1, 0, 0, -1])
+part(3, "BREAK", 3, [-1, 2, 2, -1, 0, 0])
+part(4, "FILL", 1, [3, 2, 2, -1, 0, 0])
+part(5, "A AGAIN", 8, [2, 1, 1, 1, 0, 0])
+part(6, "OUTRO", 4, [4, 0, 3, 2, -1, -1])
+section.select k=0
+say "FIFTY HERTZ: " + len(song.sections) + " SECTIONS"

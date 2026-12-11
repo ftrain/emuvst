@@ -122,3 +122,18 @@ def sub(s, steps, lo, hi, rep, vars)
   sub.show k=k v=0
   sub.rep k=k v=0 value=rep
 end
+
+# a lane that plays once through, then holds its last value (a fade in or out)
+def fade(dst, vals)
+  lane(dst, vals)
+  lane.play j=len(song.tracks[here.track].patterns[here.pattern].lanes) - 1 v=1
+end
+
+# N values from A to B, evenly
+def ramp(n, a, b)
+  let out = []
+  for i in range(n)
+    push(out, round(a + (b - a) * i / (n - 1)))
+  end
+  return out
+end
