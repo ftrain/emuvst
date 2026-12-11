@@ -87,6 +87,24 @@ Then, the same day, a second round, merged:
 - **7** done: every LO-RES file strict, the loose baseline empty, a Song as it comes in (SongData) and loaded (Song).
 - **Tests**: the harness resets every UI test to one known state (tests/ui/harness.js `H.reset`); `MODS=`, `ORDER=`.
 
+And a third round, merged:
+- **COURSES** (spec 54.7 to 54.23): the runner (progress kept, RESUME, a choice of cantus, the nearest mend, HEAR, LO-RES
+  fit); HARMONY, BASS LINES and DRUM GROOVES, nine phases each, checked by S88Harmony, S88Bass and S88Drums. Left: HEAR
+  on a drum track through the pads; courses in other keys; a fugue course; a lesson and a course at once.
+- **1b THE STUDIOS** finished: GRAINS (a granular SPECTRA model), band-limited squares, varispeed keys, splice by drag.
+  **THE GM CARD** (spec 58): 128 programs and a kit as an optional 8.9 MB card, `sound.gm`, MIDI program changes, the
+  song GENERAL MIDI. Left: loudness-matched programs, hi-hat choke, the kit on a DRUMS track, the card in the plugin and
+  iOS builds (not compiled here).
+- **1.6 / 1c leftovers** (spec 49.2, 57.6 to 57.8): ENV's own RELEASE knob; RELEASE VEL drawn on NOTES and kept by MIDI
+  recording; the band prices a kind's unison as the engine does; RESYNTH's analysis kept and edited as bars. Left:
+  ratios editable, loop points, the analysis off the worklet thread.
+- **Names**: the fiction's own names for the real ones (tools/real_names.js, run by check_copy). Left for Paul: EUCLID,
+  PYTHAGOREAN, LA, DIMENSION, LF; the bare 303/808/909; CLAVINET, the grand and the electric grand; JUNO PAD and
+  PROPHET POLY.
+- **Demo** (docs/DEMO.md): a ten-minute path, and twelve fixes found walking it (the PRESET menu by category, 32
+  tooltips, icons, the console's 24-character cap). Open: CHIP LOAD near 200% on the three video songs; `next` in a
+  lesson moves the console's cursor; COURSES and HELP share an icon; THE RACKS' round knobs against spec 14.2.
+
 ## Next, in order
 
 ### 0. COURSES: learning by phases [Paul, 2026-12-11: "How could we teach people? Start simple: Counterpoint. Modals pop
