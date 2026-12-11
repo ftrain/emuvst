@@ -193,5 +193,23 @@ check(h === 0xf5944af9, 'the cycling and the DVE through the API, bit for bit: '
   }
 }
 
+// ---- PAINT's TEXT (43.18): one line of the type ROM as a coverage mask, the picture's size, its left 8 px in, its
+// baseline at size * 5 / 4 + 4, its width; the same mask for the same words; the PIXEL face (3) in whole cells
+{
+  m._vse_size(0); m._vse_init(30);
+  const put = s => { const p = m._vse_buf(); for (let i = 0; i < s.length; ++i) m.HEAPU8[p + i] = s.charCodeAt(i); return s.length; };
+  const type = (font, size, s) => { const p = m._vse_type(font, size, put(s)); return { mask: m.HEAPU8.slice(p, p + 64000), width: m._vse_type_w() }; };
+  const box = mk => { let x0 = 320, x1 = -1, y0 = 200, y1 = -1; for (let i = 0; i < 64000; ++i) if (mk[i] >= 128) { const x = i % 320, y = (i / 320) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; };
+  const a = type(0, 40, 'HELLO'), [x0, y0, x1, y1] = box(a.mask), base = 40 * 5 / 4 + 4;
+  check(x0 >= 8 && x0 <= 12 && y1 <= base + 2 && y1 >= base - 2 && base - y0 >= 38 && base - y0 <= 42 && a.width >= x1 && a.width <= x1 + 12,
+    'TEXT: HELLO in SANS at 40: from ' + x0 + ',' + y0 + ' to ' + x1 + ',' + y1 + ', its caps on the baseline at ' + base + ', ' + a.width + ' px wide');
+  check(Buffer.compare(Buffer.from(type(0, 40, 'HELLO').mask), Buffer.from(a.mask)) === 0, 'TEXT: the same mask again');
+  const p = type(3, 21, 'A'); let cells = true; for (let i = 0; i < 64000; ++i) if (p.mask[i] !== 0 && p.mask[i] !== 255) cells = false;
+  const [px0, py0, px1, py1] = box(p.mask);
+  check(cells && px1 - px0 + 1 === 15 && py1 - py0 + 1 === 21, 'TEXT: PIXEL at 21 is the 5x7 letters three to a dot: ' + (px1 - px0 + 1) + ' x ' + (py1 - py0 + 1));
+  const hi = box(type(0, 40, 'HI').mask), big = box(type(0, 80, 'HI').mask); check(big[2] - big[0] > 1.8 * (hi[2] - hi[0]) && big[3] - big[1] > 1.8 * (hi[3] - hi[1]), 'TEXT: twice the size, twice as big');
+  const cart = type(8, 40, 'HELLO'); check(box(cart.mask)[2] > 8 && Buffer.compare(Buffer.from(cart.mask), Buffer.from(a.mask)) !== 0, 'TEXT: a cartridge face, its own letters');
+}
+
 if (failures) { console.log(failures + ' failure(s)'); process.exit(1); }
 console.log('vse88 wasm: ok');

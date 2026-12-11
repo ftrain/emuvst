@@ -196,6 +196,16 @@ int typeMask(std::vector<uint8_t> &m, int font, const std::string &str, int maxS
   return size;
 }
 
+// One line of type for PAINT's TEXT (43.18): the coverage mask of s in the face at cap height `size` (4..120 px), as
+// WORDS draws its letters, into m (W x H): its left 8 px in, its baseline at size * 5 / 4 + 4 (room for an ascender
+// above the caps and a descender below). Returns the width it takes, in px, the 8 in front counted.
+int typeLine(std::vector<uint8_t> &m, int font, const std::string &s, int size) {
+  m.assign(size_t(PIXELS), 0);
+  font = clampi(font, 0, FONTS - 1), size = clampi(size, 4, 120);
+  text(m, font, s, 8 * 16, size * 5 / 4 + 4, size, 0, 0);
+  return 8 + (widthOf(font, s, size) + 15) / 16;
+}
+
 // WORDS: the text in a font, with a look (43.10). Index 0 is left black (keyed out); 1..63 what lies under the face
 // (depth and outline, glow, shadow); 64..255 the face, 32 rows of its gradient by 6 steps of coverage.
 // Its page (43.16): MOTION (0 its bob; STILL, ROLL UP, CRAWL LEFT, ZOOM, SHAKE), SIZE (0: as big as fits), TYPE (the

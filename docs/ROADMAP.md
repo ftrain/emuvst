@@ -1247,9 +1247,11 @@ What a program makes is stored in the song and counted against the VSE-88's memo
    colours a composite signal cannot carry marked and MAKE SAFE, the palette's editor (SPREAD, COPY, SWAP, ready-made
    palettes) and colour cycling, which the chip now does too (up to four ranges a clip, by the second or the beat).
    And every channel turns in depth: ROT X, ROT Y, ROT Z and EYE, PAINT's DVE in the chip, pixel for pixel; CLIP
-   steps by notes (a flipbook) or by pitch. Built by five hands at once, each in files of its own. Still to come:
-   TEXT (the type ROM's faces placed as pixels), photos imported and retouched, a hold at the end of a move so a
-   landed title rests clean, and PAINT on LO-RES.*
+   steps by notes (a flipbook) or by pitch. Built by five hands at once, each in files of its own. Then (2026-12-11):
+   TEXT, the chip's own faces set as a brush, outlined and shadowed, placed or flown in with MOVE; MOVE's HOLD, so a
+   landed title rests clean; the AIRBRUSH spraying while held still; SOURCE showing a channel's turns. Still to come:
+   photos imported and retouched, PAINT on LO-RES, and SWAP carrying the cycles (which needs a rule: a swap across a
+   cycle's edge cannot keep the picture as it plays).*
 2. **MOTION: a vector animation program.** Shapes (lines, polygons, ellipses, text, and a PAINT picture as a sprite)
    on a stage, each with a position, scale, rotation, colour and opacity. **Keyframes** on a timeline in bars and
    beats, with **tweens** between them (linear, ease in, ease out, and the lane shapes the audio's lanes have); a shape

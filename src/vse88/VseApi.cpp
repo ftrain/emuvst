@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <vector>
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -108,6 +109,15 @@ VSE_API void vse_text(int ch, int n) {
   if (ch < 0 || ch >= vse88::CHANNELS) return;
   the().ch[size_t(ch)].text.assign(text, size_t(n < 0 ? 0 : n > 255 ? 255 : n));
 }
+// PAINT's TEXT (43.18): the n bytes written, one line in font at cap height size, as a coverage mask (0..255) of
+// vse_w() x vse_h() a byte a pixel: its left 8 px in, its baseline at size * 5 / 4 + 4. Returns the mask; vse_type_w()
+// is the width the line takes, in px
+namespace { std::vector<uint8_t> typeBuf; int typeW = 0; }
+VSE_API uint8_t *vse_type(int font, int size, int n) {
+  typeW = vse88::typeLine(typeBuf, font, std::string(text, size_t(n < 0 ? 0 : n > 255 ? 255 : n)), size);
+  return typeBuf.data();
+}
+VSE_API int vse_type_w() { return typeW; }
 // The karaoke title: line 1 is the first n1 bytes written, line 2 the n2 after; sung letters, the fraction, the dots.
 VSE_API void vse_title(int n1, int n2, int sung, int frac, int dots) {
   vse88::Title &t = the().title;

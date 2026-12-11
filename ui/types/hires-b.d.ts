@@ -84,6 +84,8 @@ interface VseChip {
   wipeName(i: number): string;
   familyName(f: number): string;
   wipeIcon(i: number, w: number, h: number): Uint8Array;
+  /** one line of the type ROM's letters (PAINT's TEXT, 43.18): a coverage mask, w x h, left 8 px in, its baseline at size * 5 / 4 + 4; width: what the line takes. A backend without it: none */
+  type?(font: number, size: number, s: string): { w: number; h: number; mask: Uint8Array; width: number } | null;
 }
 /** the last frame's cost, the next's, the budget a frame, the frames drawn, the frame number, the video RAM in use */
 type VseStats = { cost: number; next: number; budget: number; drawn: number; frame: number; vram: number };
@@ -106,6 +108,8 @@ interface S88VseApi extends VseChip {
   ready(): boolean;
   backend(): VseChip | null;
   load(): Promise<void> | null;
+  /** the backend's type, or null where it has none */
+  type(font: number, size: number, s: string): { w: number; h: number; mask: Uint8Array; width: number } | null;
 }
 declare var S88Vse: S88VseApi;
 /** the module's colour cycling (43.18), beside its calls in ui/types/shell.d.ts (a module built before has none) */

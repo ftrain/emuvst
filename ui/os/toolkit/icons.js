@@ -477,6 +477,8 @@ const I = G.ICONS = {
   shSpray: { 12: ['........#..#', '......#..#..', '..####..#..#', '.#SSSS#..#..', '.######.....', '#rrrrrr#....', '#rWrrrr#....', '#rWrrrr#....', '#rrrrrr#....', '#rrrrrr#....', '#rrrrrr#....', '.######.....'] },
   // a card of white and blue in a checker: a dithered fill
   shDither: { 12: ['.##########.', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '.##########.'] },
+  // a heavy blue capital A with its serifs: the words set in the type ROM
+  shText: { 12: ['....####....', '....#bb#....', '...#bbbb#...', '...#bb#b#...', '..#bb##bb#..', '..#bb##bb#..', '.#bbbbbbbb#.', '.#bb####bb#.', '#bb#....#bb#', '#bb#....#bb#', '#####..#####', '............'] },
   // a card shaded in bands, purple through red and yellow to white: a gradient fill
   shGradient: { 12: ['.##########.', '#PPPPPPPPPP#', '#PPPPPPPPPP#', '#EEEEEEEEEE#', '#EEEEEEEEEE#', '#OOOOOOOOOO#', '#OOOOOOOOOO#', '#JJJJJJJJJJ#', '#JJJJJJJJJJ#', '#WWWWWWWWWW#', '#WWWWWWWWWW#', '.##########.'] },
   // a box of dashes round a red ball: pick that part of the picture up as your brush

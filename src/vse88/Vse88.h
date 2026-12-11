@@ -91,6 +91,8 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note = -1, c
 // cartridge in (Chip::cart), else SANS.
 constexpr int CART_FIRST = 4, CART_FACES = 8, FONTS = CART_FIRST + CART_FACES, LOOKS = 4;
 void words(const std::string &text, uint32_t seed, int speed, int t, Frame &f, int note = -1, int font = 0, int look = 0, const Knobs *k = nullptr);
+// one line of type as a coverage mask (W x H) for PAINT's TEXT (43.18): left 8 px in, baseline size * 5 / 4 + 4; its width
+int typeLine(std::vector<uint8_t> &m, int font, const std::string &s, int size);
 // The line art (43.10): GRID, SWOOP, GLOBE, FLARE and LASER.
 void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note, const Knobs *k = nullptr);
 // A CLIP's own settings (43.16) on its frame as the chip copies it: MIRROR, TINT, NEGATIVE, DUST, WEAVE

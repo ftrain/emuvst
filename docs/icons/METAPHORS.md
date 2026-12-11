@@ -14,7 +14,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `play` | 12, 24 | a green triangle: go | section.launch, arrange.locate, design.genre.hear, band.play, band.newSong, help:78, ... |
 | `stop` | 12, 24 | a square block: stop | audio.recStop, drv.row.add, paint.move.play, perform.stop, transport.stop |
 | `rec` | 12, 24 | a red lamp: record | audio.record, perform.record, sample.resample, tape.grab, transport.rec |
-| `loop` | 12, 24 | an arrow going round: go round again | drv.row.add, transport.loop, v-driver:161, mix.smart, vid.ping |
+| `loop` | 12, 24 | an arrow going round: go round again | drv.row.add, paint.cyclePreview, transport.loop, v-driver:161, mix.smart, vid.ping |
 | `metro` | 12, 24 | a wooden metronome, its arm swinging | fx.sync, transport.metro, morph.sync |
 
 ## Edit
@@ -33,7 +33,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `power` | 12, 24 | the power switch sign: on and off | group.eqOn, pad.eqOn, mix.eqOn, insert.bypass, lane.on, mangle.bypass, ... |
 | `gear` | 12, 24 | a steel cog: settings | kit:995, dialog title (kit) |
 | `link` | 12, 16, 24 | two links of a chain: joined | section.unlink, design:17, design.wire, design.use, mix.slot, sel.join, ... |
-| `random` | 12, 24 | two arrows crossing: shuffled | lane.randomize |
+| `random` | 12, 24 | two arrows crossing: shuffled | lane.randomize, paint.swap |
 | `dice` | 12, 24 | a die showing five: at random | vid.boxRandom, band.any, band.another, remix.dice, vid.random |
 | `bake` | 12 | a loaf of bread: bake into notes | audio.effect |
 | `fill` | 12, 24 | two drumsticks over a drum: a fill | page FILL, transport.fill, scene.color, lo-arrange ANOTHER COLOUR |
@@ -77,9 +77,9 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `fold` | 12 | an accordion, its bellows pressed shut: fold the rows away | v-notes FOLD |
 | `accent` | 12, 24 | the accent mark: play it harder | drum.accent, drum.accentStep, drawn in v-notes, v-notes:732, drawn in lo-notes, step. |
 | `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | audio:23, page glideMode, v-notes:731, v-sound:457, drawn in lo-notes, step. |
-| `smooth` | 12, 24 | a clothes iron: smooth it out | audio:23, v-driver:231, v-mix:82, page glideMode, v-sound:457, vid.env |
+| `smooth` | 12, 24 | a clothes iron: smooth it out | audio:23, paint.makeSafe, v-driver:231, v-mix:82, page glideMode, v-sound:457, ... |
 | `jump` | 12 | a lightning bolt: at once | audio.untrim, perform.smooth |
-| `stairs` | 12 | a staircase: in steps | audio:22, perform.smooth, v-driver:161 |
+| `stairs` | 12 | a staircase: in steps | audio:22, paint.spread, paint.cycleFrom, perform.smooth, v-driver:161 |
 | `scene` | 12, 16, 24 | a clapperboard: a scene | section.select, menu.scenes, paint.move.draw, scene.launch, v-arrange:110 |
 | `mute` | 12, 24 | a loudspeaker with a red cross: silent | cell.pad, audio:21, vid.boxSkip, group.mute, track.mute, drawn in v-arrange, ... |
 | `speaker` | 12, 24 | a loudspeaker and its sound: hear it | audio:24, sound.audition, sample.audition, voice.say, drawn in v-sample, vid.level, ... |
@@ -254,7 +254,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `bt:isd` | 12, 16, 24 | the ISD-88 sound chip: its label striped in the track colours |  |
 | `bt:dsp` | 12, 16, 24 | the DSP-88 effects chip: a wave on its label |  |
 | `bt:mxa` | 12, 16, 24 | the MXA-88 mixing chip: three faders on its label |  |
-| `bt:vse` | 12, 16, 24 | the VSE-88 video chip: colour bars on its label | vid:335 |
+| `bt:vse` | 12, 16, 24 | the VSE-88 video chip: colour bars on its label | vid:344 |
 | `bt:cpu` | 12, 16 | the 68000: a long chip with many legs (CPU A and CPU B) |  |
 | `bt:vdp` | 12, 16 | the VDP-88: a monitor with a picture on it |  |
 | `bt:io` | 12, 16 | the IO-88: a MIDI socket, five pins round a hole |  |
@@ -294,6 +294,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `shShape` | 12 | a lumpy blue cut-out: a shape drawn round and filled | page SHAPE |
 | `shSpray` | 12 | a red spray can and its mist of dots: the airbrush | page AIRBRUSH |
 | `shDither` | 12 | a card of white and blue in a checker: a dithered fill | page DITHER |
+| `shText` | 12 | a heavy blue capital A with its serifs: the words set in the type ROM |  |
 | `shGradient` | 12 | a card shaded in bands, purple through red and yellow to white: a gradient fill | page GRADIENT |
 | `pickup` | 12 | a box of dashes round a red ball: pick that part of the picture up as your brush | page BRUSH |
 | `dropper` | 12 | an eyedropper, its red rubber bulb up to the right: take the colour under it | page PICK |

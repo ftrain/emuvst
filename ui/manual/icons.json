@@ -215,6 +215,7 @@
 {"name":"shShape","is":"a lumpy blue cut-out: a shape drawn round and filled"},
 {"name":"shSpray","is":"a red spray can and its mist of dots: the airbrush"},
 {"name":"shDither","is":"a card of white and blue in a checker: a dithered fill"},
+{"name":"shText","is":"a heavy blue capital A with its serifs: the words set in the type ROM"},
 {"name":"shGradient","is":"a card shaded in bands, purple through red and yellow to white: a gradient fill"},
 {"name":"pickup","is":"a box of dashes round a red ball: pick that part of the picture up as your brush"},
 {"name":"dropper","is":"an eyedropper, its red rubber bulb up to the right: take the colour under it"},

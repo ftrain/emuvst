@@ -5561,7 +5561,7 @@ trail runs down a row of the palette (and cycles, below). One command, one undo 
   pixels in) and TITLE SAFE (80%: 256 x 160, 32 and 20 in) as guides over the canvas; words kept inside title safe.
 - **The key.** Index 0 is transparent on a KEY channel: the canvas can show it as a checker (`U.paint.key`), so what
   will key is seen.
-- **Lower thirds and the character generator.** Text from the chip's type ROM and TYPE CARTRIDGE 1 (43.10, 43.13),
+- **Lower thirds and the character generator** (built: TEXT, below). Text from the chip's type ROM and TYPE CARTRIDGE 1 (43.10, 43.13),
   placed on the lower third, with an outline and a drop shadow, then pixels like the rest; a strap (a box behind the
   words) on the key colour's other side.
 - **The pixel's shape.** 320 x 200 on a 4:3 tube: a pixel is 5/6 as wide as it is tall (16:10 into 4:3), so a circle
@@ -5643,8 +5643,12 @@ The geometry, exactly (so the chip, or a test, can make the same pixels):
   the middle (none of the eight: no dot); each dot is the brush stamped. A stroke sprays at its first point, then
   along each move at steps of half the SIZE (the move's end the last, 64 a move at most). A spray depends on its
   place alone and reads nothing of the picture, so the same spray twice running is the spray once: the view's pieces
-  (the press, then each move with the point before) and the stroke replayed whole are the same pixels. (So the spray
-  thickens as the pointer moves, not while it is held still: a still pointer gives the view no new points.)
+  (the press, then each move with the point before) and the stroke replayed whole are the same pixels. **Held
+  still** (built 2026-12-11): while the pointer rests, the view counts a puff on the last point every `SH.PUFF_MS`
+  (60 ms), at most 255 at a place, as the point's third number ([x, y, puffs], kept by `paint.stroke`'s points); puff p
+  is FLOW more dots, dot j of it the hash's dot 64 p + j, so a held spray thickens with dots of its own. A point's
+  puffs are sprayed after it (the press's after the press's spray, a move's after the move): still a function of the
+  points alone, the pieces and the whole the same pixels, and puff 0 the spray as it always was.
 - **The area** DITHER and GRADIENT fill is raster.js's 4-connected flood of the colour pressed on (as FILL's).
   **DITHER**: a pixel is the colour where the ordered dither's 4 x 4 threshold at (x & 3, y & 3) (Bayer: 0 8 2 10 /
   12 4 14 6 / 3 11 1 9 / 15 7 13 5) is below LEVEL, else the background: LEVEL 8 a checkerboard, and areas dithered
@@ -5738,6 +5742,7 @@ surface reads and sets them as it does any value. The draw mode and the brush ar
 | CYCLIC | `cyclic` | the last step one short of the end: a loop with no seam | | off |
 | TRAILS | `trails` | the steps before each drawn with it (64: ALL); a ghost with STILL | 0..64 | 0 |
 | STILL | `still` | every step into the frame shown | | off |
+| HOLD | `hold` | frames after the last step with the brush at rest at its last pose, in its last colour, no trail; a ghost with STILL | 0..63 | 0 |
 | RAMP | `ramp` | step k in colour fg + k, a run of this many from the colour (0: off; cut at 255); COLOUR only | 2..32 | off |
 | EYE | `eye` | the eye's distance: nearer, deeper perspective | 64..1024 | 256 |
 | DIRECTION | `way` | FROM HERE, or TO HERE | | TO HERE |
@@ -5755,7 +5760,8 @@ frames play) over the reversed poses (`PT.move.draw`). It is the screen's: the c
 **DRAW THE MOVE** (`paint.move.draw`) draws it into the slot from the frame shown on (an empty slot: a new picture from
 frame 1), step k into frame from + k (STILL: all into the one). Frames past the picture's end are added as copies of its
 last frame as it was (so a move over a background keeps the background; blank in an empty slot), then the move drawn
-over each. One command, one undo step (`PT.putManyOps`). It cannot run, and says why, when the move would end past
+over each, and HOLD's frames after the last step (a title that lands stays, clean of its trail; they count toward the
+64). One command, one undo step (`PT.putManyOps`). It cannot run, and says why, when the move would end past
 frame 64 ("A picture has 64 frames at most, and this move would end on frame 70") or the frames it adds pass the clip
 memory's room ("The clip memory has room for 5 more frames, and this move needs 6"): 4 MB is 65 frames in all slots
 together, so a move of 64 frames is nearly the whole of it. The worst case (a full-picture brush near the eye, 64 steps,
@@ -5792,8 +5798,8 @@ the video's frame rate, and stops when the panel is closed.
 **The MOVE tool** (`kind: 'click'`, `cmd: 'paint.move.place'`): a press puts HERE (no stroke, no undo step); while it
 is held the brush is shown there as it rests. Choosing it shows the MOVE panel. The panel's PLACE chooses it.
 
-**The panel** (it fits 167 pixels tall at its full pitch, and closes up to 117): the eight ready-made moves four a row;
-X and Y, DX and DY, DZ and EYE, TURN X and TURN Y, TURN Z and STEPS, TRAILS and RAMP as bars two a row; EASE, CYCLIC and
+**The panel** (it fits 184 pixels tall at its full pitch, and closes up to 129): the eight ready-made moves four a row;
+X and Y, DX and DY, DZ and EYE, TURN X and TURN Y, TURN Z and STEPS, TRAILS and HOLD as bars two a row, then RAMP; EASE, CYCLIC and
 STILL; FROM HERE or TO HERE, PLACE, PLAY and DRAW THE MOVE. RAMP is a ghost outside DRAW MODE COLOUR (it colours the
 brush's shape), TRAILS with STILL, PLAY with one frame, DRAW THE MOVE when it cannot run (its tip says why).
 
@@ -5804,6 +5810,34 @@ turned round; frames added past the end are copies of the last, the frame before
 frame; past 64 frames and past the memory's room it says why (the ghost's tip too); the MOVE tool puts HERE with a
 press and stores nothing; PLAY shows the frames round and stops with the panel; every ready-made move lights and the
 preview draws an outline a step; the lints hold with the panel shown (empty, painted, MATTE, STILL, playing).
+
+**TEXT, as built** (2026-12-11; `ui/os/app/paint-text.js`, the model and commands; `ui/os/hires/pages/v-paint-text.js`,
+the panel; the chip's `vse_type`). Words set in the video chip's own faces, then pixels like the rest:
+- **The letters are the chip's.** The core may not reach the chip (rule 3 of ui/os/README.md), so it offers a hook,
+  `PT.typeset(font, size, words)`, and the screen's chip driver (`os/hires/vid.js`) fills it with `S88Vse.type`: one
+  line of the type ROM (or TYPE CARTRIDGE 1's faces, while it is in) as WORDS draws its letters (`Type.cpp`'s `text`,
+  bilinear up, averaged down), a coverage mask 0..255 the picture's size, its left 8 px in, its baseline at
+  size x 5 / 4 + 4 (`vse_type`, `vse_type_w`: `typeLine` in Type.cpp). Where there is no chip, TEXT says why.
+- **The brush.** The mask cut to its letters at half coverage (a picture pixel has one colour); the face in the colour,
+  OUTLINE pixels round it (a disc's: within r^2 + r) and SHADOW pixels down and right of the face and its outline, both
+  in the background colour, the face on top; the brush's key the first colour that is neither; its handle the middle.
+  Made once for its settings and colours, and kept.
+- **The settings** (the screen's, `U.paint.opt.TEXT`; each a command): THE WORDS (`paint.text.words`: one line of
+  printable ASCII, 40 letters, what the ROM has), FACE (`paint.text.face`: the ROM's SANS, WIDE, SERIF and PIXEL, and the
+  cartridge's eight while it is in; a cartridge face is a ghost when it is out, and the face shown is the last there
+  is), SIZE (`paint.text.size`: the capitals' height, 7..100 px, 24), OUTLINE (0..3 px) and SHADOW (0..8 px).
+- **The TEXT tool** (a heavy capital A, `shText`; `kind: 'click'`, order 75): a press puts the words down, their middle
+  at the pointer, in their own colours (MATTE, whatever the draw mode): one stroke, one undo step. While it is chosen,
+  the box the words will take follows the pointer. Choosing it shows the TEXT panel.
+- **AS A BRUSH** (`paint.text.brush`): the words picked up as the brush, DRAW MODE MATTE and the DRAW tool chosen, so
+  they draw, turn and double as any brush does, and MOVE flies them in (SPIN IN and HOLD: a title that lands and stays).
+- **The panel**: the words, FACE, SIZE, OUTLINE and SHADOW, the words as they will be set (in the picture's colours,
+  shrunk to fit), PLACE (the tool) and AS A BRUSH.
+
+**Tests**: `tests/ui/paint-text.js` (the chip's mask cut and coloured; a press puts the brush's pixels down, one undo
+step; OUTLINE and SHADOW; AS A BRUSH and MOVE; the cartridge's faces; no words, no chip; the words kept to ASCII; the
+lints; HELP's TEXT); `tests/vse88.test.mjs` (the mask's place, its baseline and width, the same again, PIXEL's whole
+cells, the size, a cartridge face).
 
 **The palette, colour cycling and the TV, built 2026-12-11** (`ui/os/app/paint-palette.js`: the maths, pure, and the
 commands; `ui/os/hires/pages/v-paint-palette.js`: the panels, the guides over the canvas and the preview's clock;

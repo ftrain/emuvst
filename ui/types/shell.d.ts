@@ -154,6 +154,7 @@ interface VseModule {
   _vse_opacity(ch: number): number; _vse_note(ch: number): number; _vse_checksum(): number; _vse_rgba(): number;
   _vse_wipe_count(): number; _vse_wipe_families(): number; _vse_wipe_family(i: number): number; _vse_wipe_name(i: number): number;
   _vse_wipe_family_name(f: number): number; _vse_wipe_icon(i: number, w: number, h: number): number;
+  _vse_type?(font: number, size: number, n: number): number; _vse_type_w(): number;
 }
 // ======================================================================= the compute worker's scope (ui/compute.js): what it uses of it
 declare function importScripts(...urls: string[]): void;

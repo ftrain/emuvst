@@ -33,6 +33,9 @@
 //   rgba(copy) -> Uint8Array          the picture, w x h x 4 (copy false: a view, good until the next call)
 //   wipeCount()  wipeFamilies()  wipeFamily(i)  wipeName(i)  familyName(f)   the pattern generator's wipes
 //   wipeIcon(i, w, h) -> Uint8Array   a wipe's ramp, w x h, 0..255
+//   type(font, size, str) -> {w, h, mask, width} | null   one line of the type ROM's letters (PAINT's TEXT, 43.18): a
+//                                     coverage mask, w x h, 0..255, left 8 px in, its baseline at size * 5 / 4 + 4;
+//                                     width: what the line takes (a backend without it: null)
 (function () {
 'use strict';
 const X = window.S88Vse = /** @type {S88VseApi} */ ({});
@@ -89,6 +92,7 @@ const wasm = (/** @type {VseModule} */ m) => {
     wipeName: i => read(m._vse_wipe_name(i)),
     familyName: f => read(m._vse_wipe_family_name(f)),
     wipeIcon(i, iw, ih) { const p = m._vse_wipe_icon(i, iw, ih); return m.HEAPU8.slice(p, p + iw * ih); },
+    type(font, size, str) { if (!m._vse_type) return null; const p = m._vse_type(font | 0, size | 0, put(str)); return { w, h, mask: m.HEAPU8.slice(p, p + w * h), width: m._vse_type_w() }; },
   };
 };
 
@@ -130,4 +134,6 @@ X.load = () => {
 for (const k of /** @type {(keyof VseChip)[]} */ (['start', 'set', 'master', 'text', 'title', 'crawl', 'cart', 'clip', 'cycle', 'pitch', 'noteOn', 'noteOff', 'allOff', 'tick', 'stats',
   'opacity', 'note', 'checksum', 'rgba', 'wipeCount', 'wipeFamilies', 'wipeFamily', 'wipeName', 'familyName', 'wipeIcon']))
   /** @type {VseCalls} */ (/** @type {unknown} */ (X))[k] = (...a) => /** @type {VseCalls} */ (/** @type {unknown} */ (be))[k](...a);
+// (type: a backend may not have it)
+X.type = (font, size, str) => be && be.type ? be.type(font, size, str) : null;
 })();

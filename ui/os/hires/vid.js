@@ -102,6 +102,8 @@ vid.ready = () => { took(); return !!mod; };
 const on = () => { took(); return mod; };
 // the chip, where on() said it is in
 const chip = () => /** @type {VseChip} */ (mod);
+// PAINT's TEXT (43.18): the letters are the chip's own type, set where the chip is running
+{ const PT = window.S88App.paint; if (PT && PT.text) { PT.typeset = (f, size, str) => on() ? X.type(f, size, str) : null; PT.canType = () => !!on() && !!X.backend() && !!(/** @type {VseChip} */ (X.backend())).type; } }
 
 let textNow = ['', '', '', ''], titleNow = '', /** @type {string | null} */ crawlNow = null, cartNow = -1, /** @type {Song | null} */ cartWarned = null;
 // the clips into the chip's clip memory, when they change (and after the chip starts again)

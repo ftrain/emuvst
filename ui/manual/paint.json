@@ -84,9 +84,22 @@
       ]
     },
     {
+      "name": "TEXT",
+      "where": "PAINT",
+      "text": "TEXT sets words in the video chip's own faces: the type ROM's four, and TYPE CARTRIDGE 1's eight while it is in. Type the words, choose the FACE and the SIZE, and an OUTLINE and a SHADOW in the background colour. The TEXT tool puts them down where you press. AS A BRUSH picks them up, to draw with, turn, or fly in with MOVE.",
+      "cmds": [
+        "paint.text.words",
+        "paint.text.face",
+        "paint.text.size",
+        "paint.text.outline",
+        "paint.text.shadow",
+        "paint.text.brush"
+      ]
+    },
+    {
       "name": "MOVE",
       "where": "PAINT",
-      "text": "MOVE flies the brush and turns it in three dimensions, a frame a step. Press a ready-made move or set your own: how far across, down and into the picture, the turns in degrees, the steps, the easing, TRAILS, STILL and a RAMP of colours. HERE is where it starts, or lands with TO HERE; the MOVE tool puts it. Its outlines show each step first. DRAW THE MOVE draws it from this frame on, one UNDO.",
+      "text": "MOVE flies the brush and turns it in three dimensions, a frame a step. Press a ready-made move or set your own: how far across, down and into the picture, the turns in degrees, the steps, the easing, TRAILS, STILL, a HOLD at the end and a RAMP of colours. HERE is where it starts, or lands with TO HERE; the MOVE tool puts it. Its outlines show each step first. DRAW THE MOVE draws it from this frame on, one UNDO.",
       "cmds": [
         "paint.move.x",
         "paint.move.y",

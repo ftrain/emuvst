@@ -41,8 +41,6 @@ function viewOf(x, y, w, h) {
   return { x: x + Math.round((w - cw) / 2), y: y + Math.round((h - ch) / 2), w: cw, h: ch, scale: sc, zx: u.zx, zy: u.zy, zoom: z, vw, vh };
 }
 const pick = (/** @type {PaintView} */ v, /** @type {number} */ mx, /** @type {number} */ my) => [Math.max(-64, Math.min(PT.W + 63, v.zx + Math.floor((mx - v.x) / v.scale))), Math.max(-64, Math.min(PT.H + 63, v.zy + Math.floor((my - v.y) / v.scale)))];
-// the tool run on the preview: freehand a piece at a time, a shape again from the frame as it was
-/** @param {number[]} p */
 // a tool that works while the pointer rests (AIRBRUSH): a puff counted on the last point every PUFF_MS, and drawn (the
 // point's spray again with one more puff: the same dots as before, and the new ones)
 function rest() {
@@ -50,6 +48,8 @@ function rest() {
   const now = K.now(), p = d.pts[d.pts.length - 1], o = PT.ctx(M.song, { tool: d.tool.key, fg: d.fg });
   while (now - d.rest >= SH.PUFF_MS && (p[2] | 0) < SH.PUFFS) { p[2] = (p[2] | 0) + 1; d.rest += SH.PUFF_MS; d.tool.apply(d.bm, [p], o); }
 }
+// the tool run on the preview: freehand a piece at a time, a shape again from the frame as it was
+/** @param {number[]} p */
 function grow(p) {
   const d = stroke; if (!d) return;
   const last = d.pts[d.pts.length - 1]; if (last && last[0] === p[0] && last[1] === p[1]) return;
