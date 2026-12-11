@@ -27,13 +27,15 @@ const choice = (id, key, label, list, tip) => ({ id, args: { ch: 'int', value: '
 const mnum = (id, key, label, min, max, tip, fmt) => ({ id, args: { value: 'num' }, label, noIcon: 'a number', tip, fmt, get: c => vid.master(c.s)[key],
   gen: (c, r) => ({ value: min + rnd(r, max - min + 1) }), run: (c, a) => vid.masterOps(c.s, key, Host.clamp(Math.round(+a.value || 0), min, max)), range: { min, max } });
 // a cue's values (a.k: which cue)
+// (the walk's way in to a command on a cue: a cue first)
+const cueNeeds = (/** @type {CommandCtx} */ c) => vid.cues(c.s).length ? null : /** @type {[string, object]} */ (['vid.cueAdd', {}]);
 /** @type {(f: (c: CommandCtx, r: () => number) => CommandArgs) => (c: CommandCtx, r: () => number) => CommandArgs | null} */
 const cueGen = f => (c, r) => { const n = vid.cues(c.s).length; return n ? Object.assign({ k: rnd(r, n) }, f(c, r)) : null; };
 /** @type {(id: string, key: keyof VidCue, label: string, min: number, max: number, tip: string) => VidNumSpec} */
-const cueNum = (id, key, label, min, max, tip) => ({ id, args: { k: 'int', value: 'num' }, label, noIcon: 'a number', tip, get: (c, a) => { const q = vid.cues(c.s)[a.k | 0], v = q ? q[key] : undefined; return v == null ? min : v; },
+const cueNum = (id, key, label, min, max, tip) => ({ id, needs: cueNeeds, args: { k: 'int', value: 'num' }, label, noIcon: 'a number', tip, get: (c, a) => { const q = vid.cues(c.s)[a.k | 0], v = q ? q[key] : undefined; return v == null ? min : v; },
   gen: cueGen((c, r) => ({ value: min + rnd(r, max - min + 1) })), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, key, Host.clamp(Math.round(+a.value || 0), min, max)), range: { min, max } });
 /** @type {(id: string, key: keyof VidCue, label: string, list: string[], tip: string, map?: boolean) => CommandSpec} */
-const cueChoice = (id, key, label, list, tip, map) => ({ id, args: { k: 'int', value: 'int' }, label, noIcon: 'a choice', tip, get: (c, a) => { const q = vid.cues(c.s)[a.k | 0], v = q ? q[key] : undefined; return map ? Number(v) | 0 : Math.max(0, list.indexOf(/** @type {string} */ (v))); },
+const cueChoice = (id, key, label, list, tip, map) => ({ id, needs: cueNeeds, args: { k: 'int', value: 'int' }, label, noIcon: 'a choice', tip, get: (c, a) => { const q = vid.cues(c.s)[a.k | 0], v = q ? q[key] : undefined; return map ? Number(v) | 0 : Math.max(0, list.indexOf(/** @type {string} */ (v))); },
   gen: cueGen((c, r) => ({ value: rnd(r, list.length) })), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, key, map ? Host.clamp(a.value | 0, 0, list.length - 1) : list[Host.clamp(a.value | 0, 0, list.length - 1)]) });
 const NUMS = [
   num('vid.fader', 'fader', 'FADER', 0, 255, 'How much of the channel is in the picture', v => Math.round(v * 100 / 255) + '%'),
@@ -185,15 +187,15 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
     // (playing: on the next bar, so it shows at once; else four bars after the last, or bar 2, so the channel is seen to come in)
     run: c => { const l = vid.cues(c.s), last = l[l.length - 1], next = vid.playing() ? Math.floor(vid.pos() / 16) + 1 : -1;
       return vid.cueAddOps(c.s, last ? { bar: Math.min(999, next >= 0 ? next : last.bar + 4), ch: (last.ch + 1) % 4, do: 'WIPE IN', wipe: (last.wipe + 1) % vid.WIPE_COUNT } : { bar: Math.min(999, next >= 0 ? next : 1), ch: 1, do: 'WIPE IN', wipe: 0 }); } },
-  { id: 'vid.cuePlay', args: { k: 'int' }, label: 'PLAY THE CUE', icon: 'play', tip: (c, a) => 'Play from the bar before cue ' + ((a.k | 0) + 1) + ', to see it', gen: cueGen(() => ({})),
+  { id: 'vid.cuePlay', needs: cueNeeds, args: { k: 'int' }, label: 'PLAY THE CUE', icon: 'play', tip: (c, a) => 'Play from the bar before cue ' + ((a.k | 0) + 1) + ', to see it', gen: cueGen(() => ({})),
     run: (c, a) => { const q = vid.cues(c.s)[a.k | 0]; if (q) A.transport({ type: 'LOCATE', bar: Math.max(0, q.bar - 1) }); } },
-  { id: 'vid.cueDel', args: { k: 'int' }, label: 'DELETE CUE', icon: 'del', tip: 'Take the cue out', gen: cueGen(() => ({})), run: (c, a) => vid.cueDelOps(c.s, a.k | 0) },
+  { id: 'vid.cueDel', needs: cueNeeds, args: { k: 'int' }, label: 'DELETE CUE', icon: 'del', tip: 'Take the cue out', gen: cueGen(() => ({})), run: (c, a) => vid.cueDelOps(c.s, a.k | 0) },
   cueChoice('vid.cueCh', 'ch', 'CHANNEL', ['1', '2', '3', '4'], 'The channel the cue moves', true),
   cueChoice('vid.cueBcol', 'bcol', 'BORDER COLOUR', vid.BCOLS, 'The colour of the band along the edge', true),
-  { id: 'vid.cueRev', args: { k: 'int' }, label: 'REVERSE', icon: 'flip', tip: 'The wipe run the other way. An iris closes instead', on: (c, a) => !!((vid.cues((c || C.ctx()).s)[a.k | 0] || {}).rev),
+  { id: 'vid.cueRev', needs: cueNeeds, args: { k: 'int' }, label: 'REVERSE', icon: 'flip', tip: 'The wipe run the other way. An iris closes instead', on: (c, a) => !!((vid.cues((c || C.ctx()).s)[a.k | 0] || {}).rev),
     gen: cueGen(() => ({})), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, 'rev', (vid.cues(c.s)[a.k | 0] || {}).rev ? 0 : 1) },
   cueChoice('vid.cueDo', 'do', 'DOES', vid.CUE_DO, 'In or out, cut at once or wiped over its beats'),
-  { id: 'vid.cueWipe', args: { k: 'int', value: 'int' }, label: 'WIPE', noIcon: 'its icon', tip: (c, a) => a.value === -2 ? 'Wipe with the channel\'s own wipe, its design' : a.value != null ? 'Wipe with ' + vid.wipeName(a.value | 0) : 'The cue\'s wipe, one of ' + vid.WIPE_COUNT,
+  { id: 'vid.cueWipe', needs: cueNeeds, args: { k: 'int', value: 'int' }, label: 'WIPE', noIcon: 'its icon', tip: (c, a) => a.value === -2 ? 'Wipe with the channel\'s own wipe, its design' : a.value != null ? 'Wipe with ' + vid.wipeName(a.value | 0) : 'The cue\'s wipe, one of ' + vid.WIPE_COUNT,
     get: (c, a) => (vid.cues(c.s)[a.k | 0] || {}).wipe | 0, gen: cueGen((c, r) => ({ value: rnd(r, vid.WIPE_COUNT) })),
     run: (c, a) => vid.cueSetOps(c.s, a.k | 0, 'wipe', a.value === -2 ? -2 : Host.clamp(a.value | 0, 0, vid.WIPE_COUNT - 1)) }, // (-2: the channel's own, 43.20)
   // (43.20) the designs a channel plays: its USER source's, an effect over what it draws, its own wipe (DESIGN makes them)

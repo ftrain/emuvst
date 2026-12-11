@@ -489,7 +489,9 @@ interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]
   /** (43.20) a picture design's program: its kind (GEN, FX, WIPE), palette and steps */
   pix?: number; kind?: string; pal?: number; px?: number[][];
   /** (49) a mangle design's program: its steps (its kind REW or GEN) */
-  nm?: number[][] }
+  nm?: number[][];
+  /** (49, VOICE DESIGN) a voice design's DSP-88 program, run over a cycle to print its wave (code stays empty) */
+  wave?: { mc: number; name: string; lines: number[]; init: number[]; code: (string | number)[][] } }
 /** a node type: its sockets, its params [name, default, min, max], its group, a line about it */
 interface MicroNodeType { group: string; ins: [string, 'a' | 'c'][]; outs: [string, 'a' | 'c'][]; params: [string, number, number, number][]; about: string }
 interface S88MicroApi {
@@ -499,6 +501,14 @@ interface S88MicroApi {
   verify(p: Partial<MicroProg>, capacity?: number): { ok: boolean; cost: number; error: string };
   listing(p: Partial<MicroProg>): string[];
   compile(g: MicroGraph, name?: string): { ok: boolean; error: string; prog: MicroProg | null; cost: number };
+  /** a program loaded at a rate, run as the engine's mc::Machine runs it (p: its four knobs, 0..100) */
+  machine(p: Partial<MicroProg>, sr: number): { ok: boolean; run(inL: ArrayLike<number>, inR: ArrayLike<number>, p: number[], bpm?: number, pos16?: number, inc16?: number): { L: Float32Array; R: Float32Array } };
+  /** (VOICE DESIGN) the machine's own waves as voice designs */
+  VOICES: Record<string, { about: string; graph: MicroGraph }>;
+  VOICE_PTS: number; VOICE_FRAMES: number;
+  /** a voice design's frames: 256 points each, -1..1 (16 along SHAPE when it reads KNOB 1, else one) */
+  voiceFrames(p: Partial<MicroProg>, shape: boolean, knobs?: number[]): Float32Array[];
+  readsShape(g: MicroGraph | null | undefined): boolean;
 }
 declare var S88Micro: S88MicroApi;
 /** the VSE-88's pixel microcode in the core (ui/os/core/micro-pix.js, docs 43.20) */

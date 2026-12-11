@@ -209,5 +209,54 @@ module.exports = (H, assert) => {
       assert.deepStrictEqual(S.validate(M.song), [], 'the song valid with a USER mangle');
     } finally { K.menu = null; Doc.load(start); H.frames(1); }
   };
+  // VOICE DESIGN (section 49): a patch run over a cycle and printed into a wavetable set a TABLE operator plays. The
+  // machine's own waves open as designs; USE prints one into a set marked with its design and plays it on the operator;
+  // an edit (a setting, a node) prints it again; DELETE leaves the set, a drawn one now.
+  T['design: VOICE DESIGN prints a patch into a wavetable set and plays it on the operator'] = async () => {
+    const start = V.clone(M.song), MC = window.S88Micro;
+    try {
+      M.song.micro = []; U.design.prog = 0; U.design.sel = '';
+      H.page('design'); C.exec('design.tool', { value: 5 }); H.frames(2); lints('VOICE DESIGN with no designs');
+      assert(!C.when('design.add', { type: 'NATIVE' }), 'a voice calls no machine block');
+      C.exec('design.new', {});
+      assert.deepStrictEqual(M.song.micro.map(p => [p.tool, !p.error, !!p.wave, p.code.length]), [['VOICE', true, true, 0]], 'NEW: a voice, its program kept to print, no insert\'s program');
+      H.frames(1); lints('a new voice open');
+      Object.keys(MC.VOICES).forEach((k, i) => {
+        C.exec('design.open', { value: i }); const p = M.song.micro[U.design.prog];
+        assert(p && p.name === k && !p.error && p.wave && MC.verify(p.wave).ok, k + ' compiles: ' + (p && p.error));
+        H.frames(1); lints(k + ' open');
+      });
+      // PULSE: sixteen frames along SHAPE, on operator A of the track's sound
+      const pu = M.song.micro.findIndex(p => p.name === 'PULSE'); C.exec('design.prog', { value: pu });
+      const t = M.song.tracks.findIndex(tr => tr.mode === 0 || tr.mode === 1); C.exec('track.select', { t }); U.op = 0;
+      const n0 = (M.song.tables || []).length;
+      assert(C.when('design.use', {}), 'USE: ' + C.whyNot('design.use', {})); C.exec('design.use');
+      const tabs = M.song.tables, k = tabs.findIndex(x => x.design === pu), set = tabs[k];
+      assert(tabs.length === n0 + 1 && set && set.name === 'PULSE' && set.frames.length === 16, 'USE: a set of 16 frames, PULSE, marked with its design: ' + JSON.stringify(tabs.map(x => [x.name, x.design, x.frames.length])) + ' ' + pu);
+      const op = A.patch().ops[0];
+      assert(op.type === 'TABLE' && op.table === 'PULSE', 'operator A a TABLE playing it');
+      const f0 = D.b64ToFrame(set.frames[0]), f15 = D.b64ToFrame(set.frames[15]), up = (/** @type {Float32Array} */ f) => f.filter(v => v > 0).length;
+      assert(Math.abs(up(f0) - 128) < 6 && up(f15) > 230, 'its first frame a square, its last narrow: ' + up(f0) + ', ' + up(f15) + ' of 256 high');
+      // USE again: the same set printed again, none added
+      C.exec('design.use'); assert(M.song.tables.length === n0 + 1, 'USE again prints the same set');
+      // an edit prints it again: the SHAPE knob's range turned round, the first frame now the narrow one
+      const w = M.song.micro[pu].graph.nodes.find(n => n.id === 'w');
+      C.exec('design.param', { id: w.id, name: 'lo', value: 0.06 }); C.exec('design.param', { id: w.id, name: 'hi', value: 0.5 });
+      assert(up(D.b64ToFrame(M.song.tables[k].frames[0])) > 230, 'an edit prints the set again');
+      // ORGAN's settings: its 16' down to nothing, printed again without its fundamental
+      const or = M.song.micro.findIndex(p => p.name === 'ORGAN'); C.exec('design.prog', { value: or }); C.exec('design.use');
+      const ko = M.song.tables.findIndex(x => x.design === or), h1 = (/** @type {Float32Array} */ f) => Math.hypot(f.reduce((a, v, i) => a + v * Math.cos(2 * Math.PI * i / 256), 0), f.reduce((a, v, i) => a + v * Math.sin(2 * Math.PI * i / 256), 0)) / 128;
+      const before = h1(D.b64ToFrame(M.song.tables[ko].frames[0]));
+      C.exec('design.setting', { k: 1, value: 0 });
+      assert(before > 0.2 && h1(D.b64ToFrame(M.song.tables[ko].frames[0])) < 0.03, 'ORGAN\'s 16\' at 0: its fundamental gone from the set (' + before.toFixed(2) + ' before)');
+      H.frames(1); lints('ORGAN printed');
+      // DELETE the first design: the sets kept, their designs renumbered
+      C.exec('design.prog', { value: 0 }); await C.exec('design.remove', {}, { confirmed: true });
+      assert.deepStrictEqual([M.song.tables[k].design, M.song.tables[ko].design], [pu - 1, or - 1], 'DELETE renumbers the sets\' designs');
+      C.exec('design.prog', { value: pu - 1 }); await C.exec('design.remove', {}, { confirmed: true });
+      assert(M.song.tables[k].design === -1 && M.song.tables[k].frames.length === 16, 'its own design deleted: the set kept, drawn now');
+      assert.deepStrictEqual(S.validate(M.song), [], 'the song valid with printed sets');
+    } finally { K.menu = null; Doc.load(start); H.frames(1); }
+  };
   return T;
 };

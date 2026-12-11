@@ -10,7 +10,8 @@ const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = win
 const U = V.U;
 const clamp = Host.clamp;
 const KIT = () => A.designKit(); // (the tool's node kinds: the DSP-88's, or the VSE-88's pixel ones, 43.20)
-const pic = () => A.designTool() !== 'MUSIC EFFECT' && A.designTool() !== 'MANGLER';
+const pic = () => A.designTool() !== 'MUSIC EFFECT' && A.designTool() !== 'MANGLER' && A.designTool() !== 'VOICE';
+const voc = () => A.designTool() === 'VOICE'; // (VOICE DESIGN: a wave, section 49)
 const mang = () => A.designTool() === 'MANGLER'; // (MANGLER DESIGN: notes, section 49)
 V.add({ key: 'design', name: 'DESIGN', icon: 'pencil', tip: 'Design your own effects: patches of nodes, run in the DSP-88\'s microcode', draw });
 
@@ -50,7 +51,7 @@ function tools(x, y, w, h) {
   if (U.design.tool === 0) { V.designGenre.list(x, y + 6 * 20 + 34, w, h - (6 * 20 + 34)); return; } // (its genres, where an effect's designs are)
   const y2 = y + 6 * 20 + 34, here = A.designsHere(M.song), list = here.map(([, p]) => p), at = here.findIndex(([i]) => i === U.design.prog);
   const q = K.panel(x, y2, w, h - (y2 - y), 'DESIGNS', { icon: 'link' });
-  if (pic()) K.button('dz.new', q.x, q.y, 70, 18, { cmd: 'design.new', args: {}, label: 'NEW', primary: true });
+  if (pic() || voc()) K.button('dz.new', q.x, q.y, 70, 18, { cmd: 'design.new', args: {}, label: 'NEW', primary: true });
   else if (mang()) K.menuButton('dz.new', q.x, q.y, 70, 18, { cmd: 'design.newMenu', label: 'NEW', primary: true, menuW: 220, items: () => [{ cmd: 'design.new', args: { factory: 0 }, label: 'ONE THAT CHANGES NOTES' }, { cmd: 'design.new', args: { factory: 1 }, label: 'ONE THAT MAKES NOTES' }] });
   else K.menuButton('dz.new', q.x, q.y, 70, 18, { cmd: 'design.newMenu', label: 'NEW', primary: true, menuW: 220, items: () => [{ cmd: 'design.new', args: {}, label: 'EMPTY: IN TO OUT' }].concat(A.DESIGN_FACTORY.map((f, i) => ({ cmd: 'design.new', args: { factory: i }, label: f.name }))) });
   K.button('dz.ren', q.x + 74, q.y, 22, 18, { cmd: 'design.rename', label: '' });
@@ -181,7 +182,7 @@ function side(p, x, y, w, h) {
   const top = K.panel(x, y, w, TOPH, n ? n.type : 'THE NODE', { icon: 'hand' });
   if (!n) G.wrap('CLICK A NODE\'S TITLE: ITS SETTINGS SHOW HERE.', top.w, 'small').forEach((s, i) => G.text(top.x, top.y + 8 + i * 11, s, 'g5', 'small'));
   else {
-    const T = KIT().NODES[n.type], lines = G.wrap(n.type === 'NATIVE' ? 'THE MACHINE\'S ' + nativeName(n) + ', IN ITS C++: P1..P4 ITS SETTINGS' : T.about, top.w, 'small').slice(0, T.params.length > 5 ? 1 : 3);
+    const T = KIT().NODES[n.type], lines = G.wrap(voc() && n.type === 'IN' ? 'THE CYCLE\'S PHASE, 0 TO 1 ACROSS ITS 256 POINTS, ON L AND R' : voc() && n.type === 'OUT' ? 'L IS THE WAVE (R IS NOT HEARD)' : n.type === 'NATIVE' ? 'THE MACHINE\'S ' + nativeName(n) + ', IN ITS C++: P1..P4 ITS SETTINGS' : T.about, top.w, 'small').slice(0, T.params.length > 5 ? 1 : 3);
     lines.forEach((s, i) => G.text(top.x, top.y + 6 + i * 10, s, 'g5', 'small'));
     T.params.slice(0, 6).forEach((q, i) => {
       const yy = top.y + 10 + lines.length * 10 + i * 19, log = q[2] > 0 && q[3] / q[2] >= 100;
@@ -194,6 +195,7 @@ function side(p, x, y, w, h) {
   const ky = y + TOPH + 10;
   if (pic()) { side2(p, x, ky, w, y + h - ky); return; }
   if (mang()) { side3(p, x, ky, w, y + h - ky); return; }
+  if (voc()) { side4(p, x, ky, w, y + h - ky); return; }
   const kp = K.panel(x, ky, w, 2 * 20 + 24, 'THE INSERT\'S KNOBS', { icon: 'pMix' });
   const knobs = (p && p.knobs) || ['P1', 'P2', 'P3', 'P4'];
   for (let k = 0; k < 4; ++k) K.button('dz.k' + k, kp.x + (k % 2) * (kp.w / 2), kp.y + Math.floor(k / 2) * 20, kp.w / 2 - 2, 18, { cmd: 'design.knob', args: { k }, label: (k + 1) + ' ' + (knobs[k] || 'P' + (k + 1)), icon: null });
@@ -311,5 +313,45 @@ function side3(p, x, y, w, h) {
   const room = Math.max(0, Math.floor((lp.h - 40) / 10));
   body.slice(0, room).forEach((s, i) => G.text(lp.x, lp.y + 40 + i * 10, G.fit(s, lp.w, 'small'), p.error ? 'rec' : 'ink', 'small'));
   if (body.length > room) G.text(lp.x, lp.y + 40 + room * 10, '… ' + (body.length - room) + ' MORE', 'g5', 'small');
+}
+// ======================================================================= a voice (section 49, VOICE DESIGN): its wave
+const wv = { key: '', fr: /** @type {Float32Array[]} */ ([]) }; // (the frames, printed again when the design changes)
+/** its frames as they print, drawn over each other (the first in grey, those between darker, the last in amber)
+ * @param {MicroProg} p @param {number} x @param {number} y @param {number} w @param {number} h */
+function wave(p, x, y, w, h) {
+  G.fill(x, y, w, h, 'black');
+  const key = JSON.stringify(p.wave || null) + JSON.stringify(p.defaults || []) + (p.error || '');
+  if (key !== wv.key) { wv.key = key; wv.fr = A.designVoiceFrames(p); }
+  const fr = wv.fr, mid = y + h / 2, amp = h / 2 - 3;
+  G.fill(x, mid, w, 1, 'g3');
+  if (!fr.length) { G.text(x + 6, mid - 8, p.error ? 'DOES NOT COMPILE' : 'NO WAVE', 'g5', 'small'); return; }
+  fr.forEach((f, k) => {
+    const col = fr.length === 1 || k === fr.length - 1 ? 'amber' : k === 0 ? 'g6' : 'g4';
+    if (fr.length > 1 && k > 0 && k < fr.length - 1 && k % 3) return; // (every third between: enough to see it move)
+    for (let i = 0; i < w - 1; ++i) {
+      const a = f[Math.floor(i / w * 256)], b = f[Math.floor((i + 1) / w * 256)], ya = mid - a * amp, yb = mid - b * amp;
+      G.fill(x + i, Math.min(ya, yb), 1, Math.max(1, Math.abs(yb - ya)), col);
+    }
+  });
+}
+/** @param {MicroProg | null} p @param {number} x @param {number} y @param {number} w @param {number} h */
+function side4(p, x, y, w, h) {
+  const ph = 100, pp = K.panel(x, y, w, ph, p && p.graph && MC.readsShape(p.graph) ? 'ITS WAVE, ALONG SHAPE' : 'ITS WAVE', { icon: 'pSound' });
+  if (p) wave(p, pp.x, pp.y, pp.w, pp.h - 4); else G.fill(pp.x, pp.y, pp.w, pp.h - 4, 'black');
+  let yy = y + ph + 10;
+  const kp = K.panel(x, yy, w, 5 * 20 + 24, 'ITS KNOBS, AS IT PRINTS', { icon: 'pSound' });
+  const knobs = (p && p.knobs) || ['SHAPE', 'K2', 'K3', 'K4'];
+  for (let k = 0; k < 4; ++k) K.button('dz.k' + k, kp.x + (k % 2) * (kp.w / 2), kp.y + Math.floor(k / 2) * 20, kp.w / 2 - 2, 18, { cmd: 'design.knob', args: { k }, label: (k + 1) + ' ' + (knobs[k] || 'K' + (k + 1)), icon: null });
+  for (let k = 1; k < 4; ++k) K.slider('dz.s' + k, kp.x, kp.y + 40 + (k - 1) * 20, kp.w, 16, C.bind('design.setting', { k }, { label: knobs[k] || 'K' + (k + 1), lw: 54, vw: 30, min: 0, max: 100, step: 1 }));
+  yy += 5 * 20 + 34;
+  const lp = K.panel(x, yy, w, y + h - yy, 'MICROCODE', { icon: 'mMEMORY' });
+  if (!p) return;
+  const n = p.wave ? p.wave.code.length : 0;
+  K.label('dz.cost', lp.x, lp.y + 6, lp.w, p.error ? 'DOES NOT COMPILE' : n + ' STEPS  ·  ' + (p.graph && MC.readsShape(p.graph) ? '16 FRAMES' : 'ONE FRAME'), p.error ? 'rec' : 'ink', 'small');
+  K.label('dz.load', lp.x, lp.y + 20, lp.w, 'RUN AS IT PRINTS: THE DSP-88 IS NOT TAXED', 'g5', 'small');
+  const body = p.error ? G.wrap(p.error, lp.w, 'small') : A.designListing(M.song);
+  const room = Math.max(0, Math.floor((lp.h - 34) / 10));
+  body.slice(0, room).forEach((s, i) => G.text(lp.x, lp.y + 34 + i * 10, G.fit(s, lp.w, 'small'), p.error ? 'rec' : 'ink', 'small'));
+  if (body.length > room) G.text(lp.x, lp.y + 34 + room * 10, '… ' + (body.length - room) + ' MORE', 'g5', 'small');
 }
 })();

@@ -43,6 +43,7 @@ function dimsOf(set) {
   return [Math.max(1, n), 1, 1];
 }
 A.tableDims = dimsOf;
+A.tableOpPath = opPath; // (DESIGN's VOICE: the operator a printed voice plays on)
 const isCube = (/** @type {TableDims} */ d) => d[1] > 1 || d[2] > 1;
 // ======================================================================= the axes, named (spec 38)
 // What grows along each axis, a word: a factory cube says (tables.json's axes); any other set is named from its frames'

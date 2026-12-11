@@ -119,6 +119,7 @@
     DRIVE: { group: 'SHAPE', ins: [['in', 'a'], ['drive', 'c']], outs: [['out', 'a']], params: [['drive', 2, 0, 100]], about: 'DRIVEN INTO A SOFT CLIP (TANH)' },
     SATURATE: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [], about: 'THE ECHO\'S GENTLE CUBIC' },
     CLIP: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['level', 1, 0, 16]], about: 'CLIPPED HARD AT LEVEL' },
+    SINE: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [], about: 'SIN(2 PI x IN): A CYCLE EACH TIME THE SIGNAL CLIMBS 1 (BHASKARA\'S, WITHIN 0.2%)' },
     RECTIFY: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [], about: 'THE SIGNAL\'S SIZE (ABS)' },
     FOLLOW: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['ms', 10, 0.1, 2000]], about: 'AN ENVELOPE: THE SIZE, SMOOTHED OVER MS' },
     CONTROL: { group: 'CONTROL', ins: [['in', 'a']], outs: [['v', 'c']], params: [], about: 'A SIGNAL READ AS A CONTROL (ITS LAST VALUE, EVERY 64 SAMPLES): AN ENVELOPE STEERING A FILTER' },
@@ -289,6 +290,7 @@
         else if (T === 'SATURATE') emit('BSAT', b, x.a);
         else if (T === 'CLIP') emit('BCLIP', b, x.a, 0, P(n, 'level'));
         else if (T === 'RECTIFY') emit('BABS', b, x.a);
+        else if (T === 'SINE') emit('BSIN', b, x.a);
         else if (T === 'FOLLOW' || T === 'SMOOTH') {
           const k = kNew(), coef = 1 - Math.exp(-1 / (P(n, 'ms') * 0.001 * 48000)); // (at 48 kHz)
           if (T === 'FOLLOW') { emit('BABS', b, x.a); emit('BLAG', b, b, k, coef); } else emit('BLAG', b, x.a, k, coef);
@@ -314,5 +316,164 @@
     return { ok: true, error: '', prog, cost: v.cost };
   }
 
-  window.S88Micro = { VERSION, CHUNK, NBUF, NK, KIN, NBQ, NLINE, LINE_SECS, MAXCODE, CAPACITY, NNAT, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile };
+
+  // ---------------------------------------------------------------- the machine, run (as the engine's mc::Machine,
+  // Micro.cpp): the same instructions on the same doubles, floats where it rounds to floats. Its biquads are designed with
+  // the browser's sine and cosine (the engine's own are its s88m's), and a NATIVE block passes its pair through (the
+  // machine's inserts are C++): VOICE DESIGN (which calls none) prints its waves with it; tests/voice.test.mjs holds it
+  // to the engine's.
+  const f32 = Math.fround, F497 = f32(4.97), F427 = f32(4 / 27);
+  const padeTanh = x => {
+    x = f32(x);
+    if (x > F497) return 1;
+    if (x < -F497) return -1;
+    const x2 = f32(x * x);
+    return f32(f32(x * f32(135135 + f32(x2 * f32(17325 + f32(x2 * f32(378 + x2))))))
+      / f32(135135 + f32(x2 * f32(62370 + f32(x2 * f32(3150 + f32(x2 * 28)))))));
+  };
+  const sin2pi = x => { x -= Math.floor(x); let y = x < 0.5 ? x : x - 0.5; const sg = x < 0.5 ? 1 : -1; y = y * 2; const t = y * (1 - y); return sg * 16 * t / (5 - 4 * t); };
+  const sat3 = y => { y = f32(y); const v = y < -1.5 ? -1.5 : y > 1.5 ? 1.5 : y; return f32(v - f32(f32(f32(v * v) * v) * F427)); };
+  // (std::min, std::max and std::clamp as C++ has them: a NaN goes where their comparisons send it, not everywhere)
+  const mn = (a, b) => b < a ? b : a, mx = (a, b) => a < b ? b : a, cl = (v, lo, hi) => v < lo ? lo : hi < v ? hi : v;
+  const biquad = () => ({ b0: 1, b1: 0, b2: 0, a1: 0, a2: 0, z1: [0, 0], z2: [0, 0] });
+  const design = (q, kind, hz, Q, sr) => {
+    hz = Math.min(sr * 0.45, Math.max(10, hz));
+    const w = 2 * Math.PI * hz / sr, al = Math.sin(w) / (2 * Q), c = Math.cos(w), a0 = 1 + al;
+    if (kind === 0) { q.b0 = (1 - c) / 2 / a0; q.b1 = (1 - c) / a0; q.b2 = q.b0; }
+    else if (kind === 1) { q.b0 = (1 + c) / 2 / a0; q.b1 = -(1 + c) / a0; q.b2 = q.b0; }
+    else { q.b0 = (1 - al) / a0; q.b1 = -2 * c / a0; q.b2 = (1 + al) / a0; }
+    q.a1 = -2 * c / a0; q.a2 = (1 - al) / a0;
+  };
+  /**
+   * A program loaded at a rate: { ok, run(inL, inR, p, bpm?, pos16?, inc16?) -> { L, R } }, p its four knobs 0..100. A
+   * refused program gives silence, as the engine's.
+   */
+  function machine(prog, sr) {
+    const ok = verify(prog).ok, code = ok ? (prog.code || []).map(c => [typeof c[0] === 'string' ? IDX[c[0]] : c[0], c[1] || 0, c[2] || 0, c[3] || 0, c[4] || 0, c[5] ? 1 : 0]) : [];
+    const B = Array.from({ length: NBUF }, () => new Float64Array(CHUNK)), K = new Float64Array(NK), Q = Array.from({ length: NBQ }, biquad);
+    (prog.init || []).forEach((v, i) => { if (i < NK) K[i] = +v || 0; });
+    const L = (ok ? prog.lines || [] : []).map(s => ({ buf: new Float32Array(Math.max(Math.floor(s * sr), CHUNK) + 4), w: 0 })); // (a chunk long at least, as the engine's)
+    const tap = (l, d, off) => {
+      const n = l.buf.length; d = !(d >= 1) ? 1 : d > n - 2 ? n - 2 : d;
+      const i = Math.floor(d), fr = f32(d - i); let wo = l.w + off; if (wo >= n) wo -= n;
+      let ia = wo + n - i; if (ia >= n) ia -= n;
+      const ib = ia === 0 ? n - 1 : ia - 1, a = l.buf[ia], b = l.buf[ib];
+      return f32(a + f32(f32(b - a) * fr));
+    };
+    const run = (inL, inR, p, bpm = 120, pos16 = 0, inc16 = 0) => {
+      const n = inL.length, outL = new Float32Array(n), outR = new Float32Array(n);
+      if (!ok) return { L: outL, R: outR };
+      for (let i0 = 0; i0 < n; i0 += CHUNK) {
+        const m = Math.min(CHUNK, n - i0);
+        for (let q = 0; q < 4; ++q) K[q] = f32(f32(Math.min(100, Math.max(0, +p[q] || 0))) / 100);
+        K[4] = sr; K[5] = bpm; K[6] = 1 / sr; K[7] = pos16 + inc16 * i0;
+        for (let i = 0; i < m; ++i) { B[0][i] = f32(inL[i0 + i]); B[1][i] = f32(inR[i0 + i]); }
+        for (const [op, di, ai, bi, im, fl] of code) {
+          const o = OPS[op], name = o[0], d = op >= IDX.BSET && name !== 'DWRITE' ? B[di] : null;
+          const a = o[2] === 'B' ? B[ai] : null, b = o[3] === 'B' ? B[bi] : null;
+          const ka = o[2] === 'K' || o[2] === 'W' ? K[ai] : 0, kb = o[3] === 'K' || o[3] === 'W' ? K[bi] : 0, kd = di < NK ? di : 0;
+          switch (name) {
+            case 'KSET': K[kd] = im; break; case 'KMOV': K[kd] = ka; break; case 'KADD': K[kd] = ka + kb; break; case 'KSUB': K[kd] = ka - kb; break;
+            case 'KMUL': K[kd] = ka * kb; break; case 'KDIV': K[kd] = kb === 0 ? 0 : ka / kb; break; case 'KMIN': K[kd] = mn(ka, kb); break;
+            case 'KMAX': K[kd] = mx(ka, kb); break; case 'KADDI': K[kd] = ka + im; break; case 'KMULI': K[kd] = ka * im; break;
+            case 'KPOW': K[kd] = ka < 0 ? 0 : Math.pow(ka, kb); break; case 'KSIN': K[kd] = sin2pi(ka); break; case 'KFLOOR': K[kd] = Math.floor(ka); break;
+            case 'KIFNEG': if (K[kd] < 0) K[kd] = ka; break; case 'KLEN': K[kd] = L[ai] ? L[ai].buf.length : 0; break; case 'KLAST': K[kd] = B[ai][m - 1]; break;
+            case 'QLP': design(Q[di], 0, ka, im, sr); break; case 'QHP': design(Q[di], 1, ka, im, sr); break; case 'QAP': design(Q[di], 2, ka, im, sr); break;
+            case 'BSET': for (let i = 0; i < m; ++i) d[i] = im; break;
+            case 'BK': for (let i = 0; i < m; ++i) d[i] = ka; break;
+            case 'BMOV': for (let i = 0; i < m; ++i) d[i] = a[i]; break;
+            case 'BADD': for (let i = 0; i < m; ++i) d[i] = a[i] + b[i]; break;
+            case 'BSUB': for (let i = 0; i < m; ++i) d[i] = a[i] - b[i]; break;
+            case 'BMUL': for (let i = 0; i < m; ++i) d[i] = a[i] * b[i]; break;
+            case 'BADDK': for (let i = 0; i < m; ++i) d[i] = a[i] + kb; break;
+            case 'BMULK': for (let i = 0; i < m; ++i) d[i] = a[i] * kb; break;
+            case 'BADDI': for (let i = 0; i < m; ++i) d[i] = a[i] + im; break;
+            case 'BMULI': for (let i = 0; i < m; ++i) d[i] = a[i] * im; break;
+            case 'BMIN': for (let i = 0; i < m; ++i) d[i] = mn(a[i], b[i]); break;
+            case 'BMAX': for (let i = 0; i < m; ++i) d[i] = mx(a[i], b[i]); break;
+            case 'BCLIP': { const c = Math.abs(im); for (let i = 0; i < m; ++i) d[i] = cl(a[i], -c, c); break; }
+            case 'BABS': for (let i = 0; i < m; ++i) d[i] = Math.abs(a[i]); break;
+            case 'BTANH': for (let i = 0; i < m; ++i) d[i] = padeTanh(a[i]); break;
+            case 'BSAT': for (let i = 0; i < m; ++i) d[i] = sat3(a[i]); break;
+            case 'BSIN': for (let i = 0; i < m; ++i) d[i] = sin2pi(a[i]); break;
+            case 'BPHASE': { let ph = K[ai]; for (let i = 0; i < m; ++i) { ph += kb; if (ph >= 1) ph -= 1; d[i] = ph; } if (!(ph >= 0 && ph < 1)) ph = 0; K[ai] = ph; break; }
+            case 'BGLIDE': { let g = K[ai]; for (let i = 0; i < m; ++i) { g += (kb - g) * im; d[i] = g; } K[ai] = g; break; }
+            case 'BNOISE': { const v = K[ai]; let sd = v >= 0 && v < 4294967296 ? v >>> 0 : 0; for (let i = 0; i < m; ++i) { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; d[i] = (sd >>> 8) / (1 << 23) - 1; } K[ai] = sd; break; }
+            case 'BLAG': { let g = K[bi]; for (let i = 0; i < m; ++i) { g += (a[i] - g) * im; d[i] = g; } K[bi] = g; break; }
+            case 'BQ': { const q = Q[bi], c = im !== 0 ? 1 : 0; for (let i = 0; i < m; ++i) { const x = f32(a[i]), y = q.b0 * x + q.z1[c]; q.z1[c] = q.b1 * x - q.a1 * y + q.z2[c]; q.z2[c] = q.b2 * x - q.a2 * y; d[i] = f32(y); } break; }
+            case 'DTAP': { const l = L[bi]; for (let i = 0; i < m; ++i) d[i] = tap(l, a[i], i); break; }
+            case 'DWRITE': { const l = L[di], N = l.buf.length; for (let i = 0; i < m; ++i) { let x = f32(a[i]); if (!(Math.abs(x) <= 1e30)) x = 0; l.buf[l.w] = x; if (++l.w === N) l.w = 0; } break; }
+            case 'NATIVE': { const a1 = B[ai + 1], d1 = B[di + 1]; for (let i = 0; i < m; ++i) { const x = f32(a[i]), y = f32(a1[i]); d[i] = x; d1[i] = y; } break; }
+            default: break;
+          }
+          if (fl) { if (o[5]) { if (o[1] === 'W') K[kd] = f32(K[kd]); } else if (d) for (let i = 0; i < m; ++i) d[i] = f32(d[i]); }
+        }
+        for (let i = 0; i < m; ++i) { outL[i0 + i] = B[0][i]; outR[i0 + i] = B[1][i]; }
+      }
+      for (let i = KIN; i < NK; ++i) if (!Number.isFinite(K[i])) K[i] = 0;
+      for (const q of Q) if (!Number.isFinite(q.z1[0] + q.z1[1] + q.z2[0] + q.z2[1])) { q.z1 = [0, 0]; q.z2 = [0, 0]; }
+      return { L: outL, R: outR };
+    };
+    return { ok, run };
+  }
+
+  // ---------------------------------------------------------------- VOICE DESIGN (section 49): a wave of your own
+  // A voice design is a DSP-88 patch run over one cycle: IN's L and R are the cycle's phase, 0 to 1 across 256 points
+  // (the rate is 256, so an LFO at 3 Hz is the third harmonic, and a filter's Hz is a harmonic), KNOB 1 is SHAPE (0 to 1
+  // along the frames), KNOBs 2 to 4 the design's three settings, and OUT's L the wave. It is printed into a wavetable
+  // set of the song's (16 frames along SHAPE when the patch reads KNOB 1, else one) that a TABLE operator plays: run
+  // twice a frame from silence and the second cycle kept (a filter or a delay settled), its average taken out, and the
+  // set scaled so its loudest point is full. The engine plays the set; the program is kept to print it again.
+  const VOICE_PTS = 256, VOICE_FRAMES = 16;
+  /** does a graph read KNOB 1 (SHAPE)? */
+  const readsShape = g => !!(g && (g.nodes || []).some(n => n.type === 'KNOB' && Math.round(+((n.p || {}).knob || 0)) === 0));
+  /** a voice design's frames: an array of Float32Array(256), each -1..1 */
+  function voiceFrames(prog, shape, knobs) {
+    const nf = shape ? VOICE_FRAMES : 1, N = VOICE_PTS, ph = new Float32Array(2 * N), out = [];
+    for (let i = 0; i < 2 * N; ++i) ph[i] = (i % N) / N;
+    const k = knobs || [50, 50, 50];
+    for (let f = 0; f < nf; ++f) {
+      const m = machine(prog, N), r = m.run(ph, ph, [nf > 1 ? f / (nf - 1) * 100 : 0, k[0], k[1], k[2]]), w = r.L.slice(N);
+      let mean = 0; for (let i = 0; i < N; ++i) mean += Number.isFinite(w[i]) ? w[i] : 0; mean /= N;
+      for (let i = 0; i < N; ++i) w[i] = Number.isFinite(w[i]) ? w[i] - mean : 0;
+      out.push(w);
+    }
+    let peak = 0; for (const w of out) for (let i = 0; i < N; ++i) peak = Math.max(peak, Math.abs(w[i]));
+    if (peak > 1e-9) for (const w of out) for (let i = 0; i < N; ++i) w[i] /= peak;
+    return out;
+  }
+  // the machine's own waves, opened as voice designs (the OSC's, as patches: a SINE here is Bhaskara's, within 0.2%)
+  // [id, type, x, y, params] and [from, out, to, in]
+  const V = (about, knobs, defaults, nodes, wires) => ({ about, graph: { knobs, defaults,
+    nodes: [['in', 'IN', 30, 150], ['out', 'OUT', 560, 150]].concat(nodes).map(([id, type, x, y, p]) => ({ id, type, x, y, p: Object.assign({}, p || {}) })),
+    wires: wires.map(([from, out, to, inp]) => ({ from, out, to, in: inp })) } });
+  const K4 = ['SHAPE', 'K2', 'K3', 'K4'];
+  const VOICES = {
+    SINE: V('THE PURE TONE', K4, [0, 50, 50, 50], [['s', 'SINE', 300, 150]], [['in', 'L', 's', 'in'], ['s', 0, 'out', 'L']]),
+    SAW: V('EVERY HARMONIC, EACH 1/N: THE BRASS AND THE STRINGS', K4, [0, 50, 50, 50], [['g', 'GAIN', 170, 150, { amt: -2 }], ['one', 'NUMBER', 170, 260, { v: 1 }], ['a', 'ADD', 330, 150]],
+      [['in', 'L', 'g', 'in'], ['g', 0, 'a', 'a'], ['one', 0, 'a', 'b'], ['a', 0, 'out', 'L']]),
+    TRIANGLE: V('THE ODD HARMONICS, FALLING FAST: A SOFT FLUTE', K4, [0, 50, 50, 50],
+      [['g', 'GAIN', 140, 150, { amt: 4 }], ['two', 'NUMBER', 140, 260, { v: -2 }], ['a', 'ADD', 250, 150], ['r', 'RECTIFY', 340, 150], ['n', 'GAIN', 430, 150, { amt: -1 }], ['one', 'NUMBER', 340, 260, { v: 1 }], ['b', 'ADD', 500, 220]],
+      [['in', 'L', 'g', 'in'], ['g', 0, 'a', 'a'], ['two', 0, 'a', 'b'], ['a', 0, 'r', 'in'], ['r', 0, 'n', 'in'], ['n', 0, 'b', 'a'], ['one', 0, 'b', 'b'], ['b', 0, 'out', 'L']]),
+    PULSE: V('A SQUARE, NARROWED ALONG SHAPE: HOLLOW TO NASAL', K4, [0, 50, 50, 50],
+      [['w', 'KNOB', 30, 40, { knob: 0, lo: 0.5, hi: 0.06 }], ['neg', 'Cx', 160, 40, { b: -1 }], ['a', 'ADD', 280, 150], ['d', 'DRIVE', 410, 150, { drive: 100 }]],
+      [['w', 0, 'neg', 'a'], ['in', 'L', 'a', 'a'], ['neg', 0, 'a', 'b'], ['a', 0, 'd', 'in'], ['d', 0, 'out', 'L']]),
+    'HALF SINE': V('A SINE WITH ITS LOWER HALF CUT AWAY', K4, [0, 50, 50, 50],
+      [['s', 'SINE', 140, 150], ['r', 'RECTIFY', 260, 220], ['a', 'ADD', 380, 150]],
+      [['in', 'L', 's', 'in'], ['s', 0, 'r', 'in'], ['s', 0, 'a', 'a'], ['r', 0, 'a', 'b'], ['a', 0, 'out', 'L']]),
+    'ABS SINE': V('HALF A SINE, TWICE: AN OCTAVE UP, BRIGHT', K4, [0, 50, 50, 50],
+      [['g', 'GAIN', 140, 150, { amt: 0.5 }], ['s', 'SINE', 260, 150], ['r', 'RECTIFY', 380, 150]],
+      [['in', 'L', 'g', 'in'], ['g', 0, 's', 'in'], ['s', 0, 'r', 'in'], ['r', 0, 'out', 'L']]),
+    PARABOLIC: V('A CURVE, NEAR A SINE AN OCTAVE UP', K4, [0, 50, 50, 50],
+      [['g', 'GAIN', 140, 150, { amt: 2 }], ['one', 'NUMBER', 140, 260, { v: -1 }], ['a', 'ADD', 260, 150], ['m', 'MULT', 400, 150]],
+      [['in', 'L', 'g', 'in'], ['g', 0, 'a', 'a'], ['one', 0, 'a', 'b'], ['a', 0, 'm', 'a'], ['a', 0, 'm', 'b'], ['m', 0, 'out', 'L']]),
+    ORGAN: V('DRAWBARS: 16\', 5 1/3\' AND 8\' ON THE KNOBS, THE UPPER ONES DRAWN ALONG SHAPE', ['SHAPE', "16'", "5 1/3'", "8'"], [0, 100, 100, 100],
+      [['k1', 'KNOB', 30, 30, { knob: 1, lo: 0, hi: 1 }], ['k2', 'KNOB', 30, 90, { knob: 2, lo: 0, hi: 1 }], ['k3', 'KNOB', 30, 150, { knob: 3, lo: 0, hi: 1 }], ['up', 'KNOB', 30, 220, { knob: 0, lo: 0, hi: 0.7 }],
+        ['h1', 'LFO', 150, 20, { hz: 1 }], ['h3', 'LFO', 150, 80, { hz: 3 }], ['h2', 'LFO', 150, 140, { hz: 2 }], ['h4', 'LFO', 150, 200, { hz: 4 }], ['h6', 'LFO', 150, 260, { hz: 6 }], ['h8', 'LFO', 150, 320, { hz: 8 }],
+        ['a1', 'ADD', 280, 50], ['a2', 'ADD', 280, 170], ['a3', 'ADD', 280, 290], ['a4', 'ADD', 400, 110], ['a5', 'ADD', 480, 200]],
+      [['k1', 0, 'h1', 'depth'], ['k2', 0, 'h3', 'depth'], ['k3', 0, 'h2', 'depth'], ['up', 0, 'h4', 'depth'], ['up', 0, 'h6', 'depth'], ['up', 0, 'h8', 'depth'],
+        ['h1', 0, 'a1', 'a'], ['h3', 0, 'a1', 'b'], ['h2', 0, 'a2', 'a'], ['h4', 0, 'a2', 'b'], ['h6', 0, 'a3', 'a'], ['h8', 0, 'a3', 'b'], ['a1', 0, 'a4', 'a'], ['a2', 0, 'a4', 'b'], ['a4', 0, 'a5', 'a'], ['a3', 0, 'a5', 'b'], ['a5', 0, 'out', 'L']]),
+  };
+
+  window.S88Micro = { VERSION, CHUNK, NBUF, NK, KIN, NBQ, NLINE, LINE_SECS, MAXCODE, CAPACITY, NNAT, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, VOICES, VOICE_PTS, VOICE_FRAMES, voiceFrames, readsShape };
 })();

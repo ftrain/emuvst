@@ -6640,8 +6640,8 @@ in the browser's engine and the plugin's.
 
 **DESIGN, the page** (`ui/os/app/design.js`, its commands; `ui/os/hires/pages/v-design.js`). A utilities page of six
 tools: GENRE, VIDEO EFFECT, MUSIC EFFECT, MANGLER, WIPE and VOICE DESIGN. MUSIC EFFECT DESIGN was the first made and
-GENRE DESIGN the second (below; it makes no microcode); the others say what they will make, and come next on the same
-microcode. MUSIC EFFECT DESIGN: down the left, the song's designs (NEW: empty,
+GENRE DESIGN the second (below; it makes no microcode); VIDEO EFFECT, WIPE, MANGLER and VOICE DESIGN followed (43.20 and
+below). MUSIC EFFECT DESIGN: down the left, the song's designs (NEW: empty,
 the track in to out, or from one of five factory patches: TAPE DELAY, AUTO-WAH, TREMOLO, RING MOD, DIRT BOX), RENAME,
 DELETE and USE (a USER insert playing it on the track). **OPEN THE MACHINE'S** (`design.open`) opens any of the
 machine's own inserts, all 46, as a design of yours: one ported to the microcode as its program (the ECHO: hand-written,
@@ -6722,6 +6722,53 @@ tresillo twice a bar, SCALE putting every note in the scale, OCTAVE at 100% rais
 the beat, VELOCITY's accents, HUMANIZE the same bar twice, a refused design passing the notes. `tests/ui/design.js`:
 NEW's two kinds, every one of the machine's own opened and compiling with its settings, USE on the pattern, USER out
 of ADD A MANGLE, DELETE renumbering, the song valid; the lints at each step.
+
+**VOICE DESIGN** (2026-12-11, roadmap 1.2; `ui/os/app/design.js`, the printer in `ui/os/core/micro.js`). A wave of
+your own: a DSP-88 patch, as MUSIC EFFECT DESIGN's, run over one cycle and **printed** into a wavetable set of the
+song's that a TABLE operator plays. The microcode runs when it prints, not as the voice sounds: the DSP-88 is not taxed,
+and the operator plays the set as it plays a drawn one (section 20), its mip levels, SHAPE along the frames and all. An
+oscillator that runs microcode per voice, as the note sounds, is the roadmap's USER oscillator, later, with THE BLOCKS.
+
+- **The cycle.** The rate is 256: IN's L and R are the phase, 0 to 1 across 256 points; an LFO at 3 Hz is the third
+  harmonic, and a filter's Hz is a harmonic. KNOB 1 is **SHAPE**: a design that reads it is printed as 16 frames, SHAPE
+  0 to 1 along them; one that does not, as one frame. KNOBs 2 to 4 are its three settings (`defaults[1..3]`, 0..100, set
+  on the page). OUT's L is the wave; R is not heard.
+- **The print** (`S88Micro.voiceFrames`). Each frame is run twice from silence and the second cycle kept (a filter or a
+  delay settled), its average taken out; then the whole set is scaled so its loudest point is full, and each frame
+  stored as a drawn set's (256 points, eight bits). The set is named for the design (a name another set has gets a
+  number) and marked with it (`song.tables[k].design`, its place in `song.micro`; -1 a drawn set).
+- **The design** (`song.micro[i]`, `tool: 'VOICE'`): its program in `wave` ({ lines, init, code }); `code` stays empty,
+  so a USER insert pointed at it plays dry. A voice calls no machine block (NATIVE is no node here, and a program that
+  would is refused): the core prints it, and the machine's inserts are C++.
+- **USE** prints it into its set (made the first time, printed again after) and makes the operator picked on SOUND a
+  TABLE playing it. **Every edit** of the design (a node, a cable, a setting) prints its set again in the same step, so
+  what plays is what the page shows. **DELETE** keeps the set, a drawn one now; the sets of later designs renumbered.
+- **The core's DSP-88** (`S88Micro.machine`): the engine's interpreter (`mc::Machine`) in the core, instruction for
+  instruction, in doubles where it works in doubles and floats where it rounds (the Pade tanh, the echo's cubic, a
+  biquad's output, a line's samples), std::min, max and clamp as C++ has them (a NaN goes where their comparisons send
+  it). A biquad is designed with the browser's sine and cosine (the engine's are its own `s88m`), so a filter is within a
+  hair, not to the bit; a NATIVE block passes its pair through.
+- **Two fixes to the engine's machine,** found by holding the two together: a delay line shorter than a chunk (a line's
+  length times a low rate) let a tap read past its end, and a NaN delay time was cast to a place. A line is now a chunk
+  long at least, and a NaN time reads one sample back.
+- **The SINE node** (both tools): sin(2 pi x IN), one cycle each time the signal climbs 1, by Bhaskara's (BSIN, within
+  0.2%): the phase into a SINE is a sine.
+
+**The machine's own,** from OPEN THE MACHINE'S (`S88Micro.VOICES`): the OSC's waves as patches. SINE (Bhaskara's), SAW
+(1 - 2x), TRIANGLE (1 - |4x - 2|), PULSE (a square narrowed along SHAPE from half to 6%, by a DRIVE of 100 on the phase
+less the width), HALF SINE, ABS SINE, PARABOLIC ((2x - 1) squared), and ORGAN: drawbars on a cycle of the 16', its 16',
+5 1/3' and 8' on KNOBs 2 to 4, the 4', 2 2/3' and 2' drawn out along SHAPE. A wave that needs a step or a fold (STEPS,
+FOLDED SINE, BITWISE) is past what the nodes say yet.
+
+**The page.** NEW is the phase into a SINE. On the right, ITS WAVE (ALONG SHAPE): the frames as they print, the first
+in grey, a few between, the last in amber; its four knobs, named, and its three settings as sliders; its steps and its
+listing. **Tests.** `tests/voice.test.mjs` (ctest s88voiceprint): 300 random programs, every instruction but NATIVE, run
+on random blocks by the core and the engine (`microRun`, a command for the tests), the same to a float's last bit (a
+biquad or a power within a hair); the machine's own printed as they should be (a sine to 0.3%, SAW falling, PULSE
+narrowing, ORGAN's upper drawbars along SHAPE); every set's frames without their average and full at the loudest.
+`tests/ui/design.js`: NEW, every one of the machine's own opened, PULSE printed into 16 frames and on operator A, USE
+again printing the same set, an edit and a setting printing it again, DELETE renumbering and keeping the set, the song
+valid; the lints at each step.
 
 **GENRE DESIGN** (2026-12-10, roadmap DESIGN step 5; `ui/os/app/design-genre.js`, its commands;
 `ui/os/hires/pages/v-design-genre.js`). A genre of your own, for COMPOSE to write songs from. A genre is what

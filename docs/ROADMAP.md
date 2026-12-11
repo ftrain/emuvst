@@ -37,7 +37,8 @@ DESIGN.
    *Built (43.20): the pixel microcode in the chip and the core, VIDEO EFFECT DESIGN (CYCLE, MUNCHING SQUARES, MIRROR,
    FLIP, KALEIDOSCOPE) and WIPE DESIGN (every ROM family), USER sources, effects and wipes on VID. MANGLER DESIGN
    (spec 49): a note microcode in the engine and the core, USER mangles, EUCLID, ACID, OCTAVE, VELOCITY, THIN, HUMANIZE
-   and SCALE opened as designs. Still to do: VOICE DESIGN.*
+   and SCALE opened as designs. VOICE DESIGN (spec 49): a DSP-88 patch run over a cycle and printed into a wavetable
+   set a TABLE operator plays; the OSC's waves opened as designs. Done; the per-voice USER oscillator is item 4's.*
 3. **THE LIBRARY of themes and drum patterns**: the factory's themes (three a genre) and its 404 drum patterns,
    browsed by genre, kind and feel, auditioned, and picked into a genre or a track's pattern. Your own patterns are
    saved into it too. GENRE DESIGN draws on it. A theme grows past one bar. A genre's colour, trim and tone are shown.

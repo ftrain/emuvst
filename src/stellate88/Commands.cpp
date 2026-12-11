@@ -1,6 +1,7 @@
 // Every engine command the screen sends, by name, as JSON (ui/bridge.js documents them). Plugin.cpp and
 // WasmApi.cpp both come here; they add only what is theirs (files, dialogs, decoding audio files).
 #include "Mangles.h"
+#include "Micro.h"
 #include "Studio.h"
 #include <set>
 #include "Words.h"
@@ -489,6 +490,21 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         noteRun(p, in, uint32_t(a[2].num(0)), I(3) % 12, sc, ch, out);
         Json r = Json::array();
         for (int k = 0; k < 4; ++k) r.push(Json(double(out[k])));
+        return r;
+    }
+    if (cmd == "microRun") { // (49, VOICE DESIGN: the tests) a DSP-88 program run on a block: [program, left, right, four knobs 0..100, rate] -> [left, right]
+        const mc::Prog p = mc::fromJson(a[0]);
+        mc::Machine m;
+        m.load(p, a[4].isNumber() ? D(4) : 48000.0);
+        const size_t n = a[1].items().size();
+        std::vector<float> inL(n), inR(n), outL(n), outR(n);
+        for (size_t i = 0; i < n; ++i) { inL[i] = float(a[1][i].num(0)); inR[i] = float(a[2][i].num(0)); }
+        float k[4];
+        for (int q = 0; q < 4; ++q) k[q] = float(a[3][size_t(q)].num(0));
+        m.run(inL.data(), inR.data(), outL.data(), outR.data(), int(n), k, 120, 0, 0);
+        Json r = Json::array(), l = Json::array(), rr = Json::array();
+        for (size_t i = 0; i < n; ++i) { l.push(Json(double(outL[i]))); rr.push(Json(double(outR[i]))); }
+        r.push(l); r.push(rr);
         return r;
     }
     if (cmd == "mangles") { bool ok = false; return Json::parse(manglesTableJson(), &ok); }

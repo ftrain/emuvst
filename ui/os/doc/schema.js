@@ -164,7 +164,8 @@ function build(M) {
   // pc: a program change per track at the section's start (-1 none; 0 the track's own sound; k its program k)
   S.section = obj({ scene: str(16, 's1'), bars: int(1, 256, 4), repeat: int(1, 64, 1), pc: arr(int(-1, 15, -1), 0, M.MAX_TRACKS || 8) }, { req: ['scene', 'bars'] });
   const fx = obj({ type: oneOf(M.FX_TYPES, 'OFF'), p: arr(num(0, 100, 50), 4, 4), ret: num(0, 100, 70), sync: bit(0), div: int(0, 12, 0), feed: num(0, 100, 0) }); // feed: into the next slot of the chain (3.1)
-  const table = obj({ name: str(24, 'USER 1'), frames: arr(str(400, ''), 1, 64), dims: arr(int(1, 4, 1), 3, 3) });
+  const table = obj({ name: str(24, 'USER 1'), frames: arr(str(400, ''), 1, 64), dims: arr(int(1, 4, 1), 3, 3),
+    design: int(-1, 63, -1) }); // (section 49, VOICE DESIGN: the voice design it was printed from, song.micro's; -1 none, drawn)
   // the VSE-88's video (docs/STELLATE88.md 43.5; missing: no picture): four channels, each a voice of the video chip
   S.vidChannel = obj({ gen: oneOf(['BARS', 'PLASMA', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'WORDS', 'CLIP', 'GRID', 'SWOOP', 'GLOBE', 'FLARE', 'LASER', 'USER'], 'BARS'), seed: int(1, 9999, 1), speed: int(0, 255, 64), fader: int(0, 255, 0),
     blend: oneOf(['ADD', 'MULTIPLY', 'SCREEN', 'DIFFERENCE', 'KEY'], 'ADD'), mute: bit(0), solo: bit(0),

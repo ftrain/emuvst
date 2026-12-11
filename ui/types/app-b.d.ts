@@ -365,6 +365,8 @@ interface S88AppApi {
   /** the VSE-88's own sources and the clip's effects, as patches */
   DESIGN_PIC_OWN: { name: string; kind: string; own: { graph: MicroGraph; about: string } }[];
   DESIGN_MANGLE_OWN: string[];
+  /** (VOICE DESIGN) a voice design's frames as it prints them (none when it does not compile) */
+  designVoiceFrames(p: MicroProg): Float32Array[];
   /** the wipe ROM's families: [name, first wipe, how many]; a ROM wipe's name */
   designWipeFamilies(): [string, number, number][];
   designWipeName(i: number): string;

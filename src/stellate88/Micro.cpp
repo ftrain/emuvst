@@ -188,7 +188,8 @@ bool Machine::load(const Prog& p, double rate) {
 
 void Machine::prepare(double rate) {
     sr = rate;
-    for (int i = 0; i < NLINE; ++i) L[i].buf.assign(i < int(pr.lines.size()) ? size_t(pr.lines[size_t(i)] * sr) + 4 : 0, 0.f);
+    // (a line at least a chunk long: a tap reads up to a chunk past where the line was written, and wraps once)
+    for (int i = 0; i < NLINE; ++i) L[i].buf.assign(i < int(pr.lines.size()) ? std::max(size_t(pr.lines[size_t(i)] * sr), size_t(CHUNK)) + 4 : 0, 0.f);
     for (int i = 0; i < NNAT; ++i) N[i] = i < int(pr.natives.size()) ? makeNative(pr.natives[size_t(i)], sr) : nullptr;
     reset();
 }

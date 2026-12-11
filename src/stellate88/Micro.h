@@ -13,7 +13,7 @@ struct Line {
     size_t w = 0;
     float tap(double d, size_t off) const {
         const size_t n = buf.size();
-        d = d < 1 ? 1 : d > double(n - 2) ? double(n - 2) : d;
+        d = !(d >= 1) ? 1 : d > double(n - 2) ? double(n - 2) : d; // (a NaN read 1 back, never cast to a place)
         const size_t i = size_t(d);
         const float fr = float(d - double(i));
         size_t wo = w + off;

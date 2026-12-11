@@ -145,7 +145,7 @@ C.defs('mix', [
     whyNot: () => 'A USER insert, and a design on DESIGN to play', tip: 'The design this USER insert plays (DESIGN makes them)',
     get: (c, a) => { const x = ins(c, a); return x && x.prog != null && x.prog >= 0 ? x.prog : 0; }, opts: c => (/** @type {MicroProg[]} */ (/** @type {any} */ (c.s).micro || [])).map(p => ({ label: p.name, tip: p.error ? 'It does not compile: ' + p.error : (p.about || p.name) + ' (' + (p.cost || 0) + ' cycles)' })),
     // (the walk's way in: a design first, then a USER insert playing it; and its gen draws a slot that is a USER insert)
-    needs: c => !(/** @type {any} */ (c.s).micro || []).length ? ['design.new', {}] : c.s.tracks.some(tr => A.inserts(tr).some(x => x.type === 'USER')) ? null : ['design.use', {}],
+    needs: c => { if (c.s.tracks.some(tr => A.inserts(tr).some(x => x.type === 'USER'))) return null; const p = A.designProg(c.s); return p && (p.tool || 'MUSIC EFFECT') === 'MUSIC EFFECT' ? ['design.use', {}] : ['design.new', { factory: 0 }]; }, // (a MUSIC EFFECT design first: factory 0 is one, whichever tool is up)
     gen: (c, r) => { const n = (/** @type {any} */ (c.s).micro || []).length, at = /** @type {{ t: number, slot: number }[]} */ ([]); c.s.tracks.forEach((tr, t) => A.inserts(tr).forEach((x, slot) => { if (x.type === 'USER') at.push({ t, slot }); })); return n && at.length ? Object.assign(at[rnd(r, at.length)], { value: rnd(r, n) }) : null; },
     run: (c, a) => editSlot(a, x => Object.assign(x, { prog: clamp(a.value | 0, 0, 63) })) },
   { id: 'insert.gate', args: { k: 'int', slot: 'int?', t: 'int?', pad: 'int?', g: 'int?' }, label: 'GATE STEP', noIcon: 'a step', when: (c, a) => !!ins(c, a) && a.k >= 0 && a.k < 16, tip: (c, a) => 'Gate step ' + (a.k + 1) + ', open or closed', gen: (c, r) => { const x = withSlot(c, r); return x ? Object.assign(x, { k: rnd(r, 16) }) : null; },
@@ -254,7 +254,7 @@ C.defs('mix', [
         Host.say('SMART MIX: ' + U.mix.smart.n + ' change' + (U.mix.smart.n === 1 ? '' : 's') + (res.stub ? ', levels only' : ''));
         return goodOps(res.ops);
       }); } },
-  { id: 'mix.smartUndo', args: {}, whyNot: 'Nothing of SMART MIX to undo', label: 'UNDO SMART MIX', short: 'UNDO', icon: 'undo', when: () => !!U.mix.smart && Doc.canUndo(), tip: 'Undo every SMART MIX change', gen: () => ({}),
+  { id: 'mix.smartUndo', needs: () => U.mix.smart || U.mix.busy ? null : ['mix.smart', {}], args: {}, whyNot: 'Nothing of SMART MIX to undo', label: 'UNDO SMART MIX', short: 'UNDO', icon: 'undo', when: () => !!U.mix.smart && Doc.canUndo(), tip: 'Undo every SMART MIX change', gen: () => ({}),
     run: () => { const h = Doc.history[Doc.history.length - 1]; if (h && /SMART MIX/.test(h.label || '')) A.undo(); U.mix.smart = null; } },
   { id: 'mix.smartClose', args: {}, label: 'CLOSE THE REPORT', icon: 'del', when: () => !!U.mix.smart, tip: 'Close the report', gen: () => ({}), run: () => { U.mix.smart = null; } },
 ]);

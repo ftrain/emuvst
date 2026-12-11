@@ -203,7 +203,11 @@ function source(x, y, w, h, s) {
     K.region(x + 8, ry, w - 16, eh, { id: 'vid.envCurve', cmd: 'vid.env', args: { ch: i }, tip: env.on ? 'Its envelope. Drag its three handles, or set the fields below' : 'The envelope is off: the channel shows all the time' });
     // (43.16) its handles, dragged: the peak (ATTACK), the knee (DECAY across, SUSTAIN up), the end (RELEASE). The
     // frames a pixel is set when the drag starts, so the curve does not run away under the pointer as it rescales
-    if (env.on) /** @type {[string, number[], string][]} */ ([['vid.envA', pts[1], 'Drag sideways: the frames from a note to its peak'], ['vid.envK', pts[2], 'DECAY sideways, SUSTAIN up and down'], ['vid.envR', pts[4], 'Drag sideways: the frames from the note\'s end to nothing']]).forEach(([id, p, tip]) => {
+    // (a knee on the peak, a short DECAY to a high SUSTAIN: its handle on the held line instead, so each can be taken;
+    // where that is crowded too, none: the fields below set them)
+    const near = (/** @type {number[]} */ p, /** @type {number[]} */ q) => Math.abs(p[0] - q[0]) < 13 && Math.abs(p[1] - q[1]) < 13;
+    const held = [(pts[2][0] + pts[3][0]) / 2, pts[2][1]], knee = !near(pts[2], pts[1]) ? pts[2] : !near(held, pts[1]) && !near(held, pts[4]) ? held : null;
+    if (env.on) /** @type {[string, number[], string][]} */ ([['vid.envA', pts[1], 'Drag sideways: the frames from a note to its peak']].concat(knee ? [['vid.envK', knee, 'DECAY sideways, SUSTAIN up and down']] : [], [['vid.envR', pts[4], 'Drag sideways: the frames from the note\'s end to nothing']])).forEach(([id, p, tip]) => {
       const hot = K.isDrag(id) || K.isHover(id);
       G.fill(p[0] - 3, p[1] - 3, 7, 7, hot ? 'amber' : CHCOL[i]); G.frame(p[0] - 3, p[1] - 3, 7, 7, 'black');
       K.region(p[0] - 6, p[1] - 6, 13, 13, { id, cmd: id === 'vid.envK' ? 'vid.d' : id === 'vid.envA' ? 'vid.a' : 'vid.r', args: { ch: i }, tip, cursor: 'hand', cursorDrag: 'grabbing',

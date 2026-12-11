@@ -151,7 +151,7 @@ const slotFrames = (/** @type {CommandCtx} */ c) => PT.frames(c.s, PT.ui().slot)
 // (HERE and the ramp are where and in what colours, not the move: a ready-made move stays lit when they change)
 const KEEP = ['x', 'y', 'ramp'];
 /** @param {PaintMoveSetting} q @returns {CommandSpec} */
-const setting = q => ({ id: 'paint.move.' + q.id, args: { value: 'int' }, label: q.label, noIcon: q.list ? 'a choice' : 'a number', tip: q.tip, writes: [],
+const setting = q => ({ id: 'paint.move.' + q.id, needs: () => q.when && !q.when() && q.key === 'ramp' ? ['paint.mode', { value: 0 }] : null, args: { value: 'int' }, label: q.label, noIcon: q.list ? 'a choice' : 'a number', tip: q.tip, writes: [],
   get: () => MV.get()[q.key], opts: q.list ? () => /** @type {string[]} */ (q.list).slice() : undefined, range: q.list ? undefined : { min: q.min, max: q.max, def: q.def },
   when: q.when ? () => !!(/** @type {() => boolean} */ (q.when))() : undefined, whyNot: q.whyNot,
   gen: (c, r) => q.when && !q.when() ? null : { value: q.min + rnd(r, q.max - q.min + 1) },
@@ -168,7 +168,7 @@ C.defs('vid', MV.SETTINGS.map(setting).concat([
   { id: 'paint.move.draw', args: {}, label: 'DRAW THE MOVE', icon: 'scene', tip: 'The brush drawn at every step of the move, a frame a step from this one', writes: ['video'],
     when: c => !MV.plan(c.s).why, whyNot: c => MV.plan(c.s).why, gen: c => MV.plan(c.s).why ? null : {},
     run: c => { const px = MV.render(c.s); return px ? PT.putManyOps(c.s, PT.ui().slot, px) : []; } },
-  { id: 'paint.move.play', args: {}, label: 'PLAY THE FRAMES', short: 'PLAY', icon: () => MV.playing ? 'stop' : 'play', tip: 'The picture\'s frames flipped through at the video\'s frame rate', writes: [],
+  { id: 'paint.move.play', needs: c => MV.playing || slotFrames(c) > 1 ? null : ['paint.addFrame', {}], args: {}, label: 'PLAY THE FRAMES', short: 'PLAY', icon: () => MV.playing ? 'stop' : 'play', tip: 'The picture\'s frames flipped through at the video\'s frame rate', writes: [],
     on: () => MV.playing, when: c => MV.playing || slotFrames(c) > 1, whyNot: 'The picture has one frame. DRAW THE MOVE makes more',
     gen: c => MV.playing || slotFrames(c) > 1 ? {} : null, run: () => { MV.playing = !MV.playing; } },
 ]));

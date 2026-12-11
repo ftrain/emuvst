@@ -8,7 +8,9 @@
     "VIDEO EFFECT and WIPE DESIGN make pictures the same way, for the VSE-88: a source, an effect over a channel, or a wipe, worked out a pixel at a time. The box on the right draws it, and the price is in cycles a pixel. USE puts it on VID's channel picked.",
     "MANGLER DESIGN makes mangles: one that changes each note going past (it ends at OUT: the note, its velocity, a shift, a length), or one that makes a note on each step (it ends at MAKE). There are boxes for the dice, the song's scale and the chord. USE puts it at the end of the pattern's mangles as a USER mangle.",
     "OPEN THE MACHINE'S opens EUCLID, ACID, OCTAVE, VELOCITY, THIN, HUMANIZE or SCALE written this way. A mangle's four settings are named as you name them, and the box on the right shows a bar going through it.",
-    "Six tools in all. Five are ready; VOICE DESIGN comes next."
+    "VOICE DESIGN makes a wave. IN is the cycle's phase, 0 to 1, and OUT's L is the wave. KNOB 1 is SHAPE: a design that reads it is printed as 16 frames along it. An LFO at 3 Hz is the third harmonic. USE prints it into a wavetable set and plays it on the operator picked, as a TABLE.",
+    "Each change prints the set again. Its three settings are KNOBs 2 to 4, set where it prints. OPEN THE MACHINE'S opens SINE, SAW, TRIANGLE, PULSE, HALF SINE, ABS SINE, PARABOLIC or ORGAN. Deleting the design keeps the set, as a drawn one.",
+    "Six tools in all, and all six are ready."
   ],
   "areas": [
     {

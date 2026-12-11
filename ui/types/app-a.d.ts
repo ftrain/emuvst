@@ -567,6 +567,8 @@ interface S88AppApi {
   /** what grows along each axis of a set, a word (null: a flat axis) */
   tableAxes(set: TableSetView): (string | null)[];
   tableDims(set: TableSetView): TableDims;
+  /** the path of the operator TABLE works on (the track's patch, or a drum kit's pad's) */
+  tableOpPath(): Path;
   /** a track's first TABLE operator, or -1 */
   tableOpOf(t: number): number;
   tableParts: TableParts;

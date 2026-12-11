@@ -161,6 +161,8 @@ const CYK = { lo: ['FROM', 'The first colour of the run that turns', null], hi: 
 PT.CYCLE_KEYS = Object.keys(CYK);
 PT.cycleKey = k => CYK[k] || null;
 const nCyc = (/** @type {CommandCtx} */ c) => PT.cyclesOf(c.s).length;
+// (the walk's way in to a command on a cycle: a cycle first)
+const cycNeeds = (/** @type {CommandCtx} */ c) => nCyc(c) ? null : /** @type {[string, object]} */ (['paint.cycleAdd', {}]);
 const selOf = (/** @type {CommandCtx} */ c) => clamp(PT.cycleUi().sel | 0, 0, Math.max(0, nCyc(c) - 1));
 const kOf = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => a.k == null ? selOf(c) : a.k | 0;
 C.defs('vid', [
@@ -186,23 +188,23 @@ C.defs('vid', [
     on: (c, a) => same(PT.palOf(c.s), PT.readyPal(a.value | 0)), when: can, whyNot: FULL, gen: (c, r) => ({ value: rnd(r, PT.READY.length) }),
     run: (c, a) => PT.palOps(c.s, PT.readyPal(a.value | 0)) },
   // ---- colour cycling
-  { id: 'paint.cycleRange', args: { value: 'int' }, label: (c, a) => 'CYCLE ' + (clamp(a.value | 0, 0, 3) + 1), noIcon: 'its number', tip: 'Which of the picture\'s cycles the panel shows',
+  { id: 'paint.cycleRange', needs: cycNeeds, args: { value: 'int' }, label: (c, a) => 'CYCLE ' + (clamp(a.value | 0, 0, 3) + 1), noIcon: 'its number', tip: 'Which of the picture\'s cycles the panel shows',
     on: (c, a) => selOf(c) === (a.value | 0) && nCyc(c) > 0, when: (c, a) => (a.value | 0) >= 0 && (a.value | 0) < nCyc(c), whyNot: 'The picture has no cycle there yet. + CYCLE adds one',
     gen: (c, r) => nCyc(c) ? { value: rnd(r, nCyc(c)) } : null, run: (c, a) => { PT.cycleUi().sel = clamp(a.value | 0, 0, PT.CYCLES - 1); } },
   { id: 'paint.cycleAdd', args: {}, label: 'ADD A CYCLE', short: '+ CYCLE', icon: 'plus', tip: 'A new cycle over the colours from the background to the drawing colour',
     when: c => can(c) && nCyc(c) < PT.CYCLES, whyNot: c => !can(c) ? FULL : 'A picture has four cycles at most', gen: c => can(c) && nCyc(c) < PT.CYCLES ? {} : null,
     run: c => { const u = PT.ui(), l = PT.cyclesOf(c.s); let lo = Math.min(u.fg, u.bg), hi = Math.max(u.fg, u.bg); if (hi === lo) { hi = Math.min(255, lo + 15); lo = hi - 15; }
       PT.cycleUi().sel = l.length; return PT.cycleOps(c.s, l.concat([{ lo, hi, rate: 8, beat: 0, rev: 0, on: 1 }])); } },
-  { id: 'paint.cycleDel', args: { k: 'int?' }, label: 'REMOVE THE CYCLE', short: '- CYCLE', icon: 'del', tip: 'Take the cycle shown out of the picture',
+  { id: 'paint.cycleDel', needs: cycNeeds, args: { k: 'int?' }, label: 'REMOVE THE CYCLE', short: '- CYCLE', icon: 'del', tip: 'Take the cycle shown out of the picture',
     when: (c, a) => kOf(c, a) >= 0 && kOf(c, a) < nCyc(c), whyNot: 'The picture has no cycles', gen: (c, r) => nCyc(c) ? { k: rnd(r, nCyc(c)) } : null,
     run: (c, a) => { const k = kOf(c, a), l = PT.cyclesOf(c.s).filter((q, j) => j !== k); PT.cycleUi().sel = Math.max(0, Math.min(k, l.length - 1)); return PT.cycleOps(c.s, l); } },
-  { id: 'paint.cycleSet', args: { k: 'int?', key: 'str', value: 'int' }, label: (c, a) => (CYK[a.key] || ['A SETTING'])[0], noIcon: 'a number or a choice',
+  { id: 'paint.cycleSet', needs: cycNeeds, args: { k: 'int?', key: 'str', value: 'int' }, label: (c, a) => (CYK[a.key] || ['A SETTING'])[0], noIcon: 'a number or a choice',
     tip: (c, a) => (CYK[a.key] || ['', 'A setting of the cycle'])[1], get: (c, a) => { const q = PT.cyclesOf(c.s)[kOf(c, a)]; return q && a.key in CYK ? /** @type {any} */ (q)[a.key] | 0 : 0; },
     opts: (c, a) => ((CYK[a.key] || [])[2] || []).slice(), range: { min: 0, max: 255 },
     when: (c, a) => a.key in CYK && kOf(c, a) >= 0 && kOf(c, a) < nCyc(c), whyNot: 'The picture has no cycles. + CYCLE adds one',
     gen: (c, r) => { if (!nCyc(c)) return null; const key = PT.CYCLE_KEYS[rnd(r, PT.CYCLE_KEYS.length)]; return { k: rnd(r, nCyc(c)), key, value: CYK[key][2] ? rnd(r, 2) : rnd(r, 256) }; },
     run: (c, a) => { const k = kOf(c, a); if (!(a.key in CYK)) return []; return PT.cycleOps(c.s, PT.cyclesOf(c.s).map((q, j) => j === k ? Object.assign({}, q, { [a.key]: clamp(a.value | 0, 0, CYK[a.key][2] ? 1 : 255) }) : q)); } },
-  { id: 'paint.cycleFrom', args: { k: 'int?' }, label: 'FROM THE COLOURS', short: 'BG TO FG', icon: 'stairs', tip: 'The cycle shown set to run from the background to the drawing colour',
+  { id: 'paint.cycleFrom', needs: cycNeeds, args: { k: 'int?' }, label: 'FROM THE COLOURS', short: 'BG TO FG', icon: 'stairs', tip: 'The cycle shown set to run from the background to the drawing colour',
     when: (c, a) => kOf(c, a) >= 0 && kOf(c, a) < nCyc(c) && PT.ui().fg !== PT.ui().bg, whyNot: c => !nCyc(c) ? 'The picture has no cycles. + CYCLE adds one' : 'The drawing colour and the background are the same one',
     gen: (c, r) => nCyc(c) ? { k: rnd(r, nCyc(c)) } : null,
     run: (c, a) => { const k = kOf(c, a), u = PT.ui(); return PT.cycleOps(c.s, PT.cyclesOf(c.s).map((q, j) => j === k ? Object.assign({}, q, { lo: Math.min(u.fg, u.bg), hi: Math.max(u.fg, u.bg) }) : q)); } },
