@@ -319,19 +319,20 @@ pattern.name value="GOOD NIGHT"
 pattern.len value=64
 sing(line([[0, 41, 6], [8, 45, 8], [16, 43, 4], [20, 43, 4], [24, 43, 8], [32, 43, 4], [36, 40, 4], [40, 36, 20]], 100), "good night from chan- nel eigh- ty eight")
 
-# ---- the weather: COCAINE, fast and pushed sharp, each repeat clickier than the last. The chorus, four lines
+# ---- the weather: COCAINE, fast and pushed sharp, each repeat clickier than the last. The chorus, four lines (the
+# karaoke fills a line of 26 letters word by word: each is written to fill one, so the screen breaks where the tune does)
 singer(7, "WEATHER", 16, 74, 10, [16, 10, 0])
 preset.load for="insert" name="CLICKY PONG" t=7
 insert.mix slot=0 t=7 value=25
 pattern.name value="FORECAST"
 pattern.len value=64
-sing(line([[0, 69, 2], [2, 69, 2], [4, 72, 4], [8, 69, 2], [10, 67, 2], [12, 69, 4], [16, 71, 6], [24, 67, 2]], 100), "clear and cold and get- ting col- der")
+sing(line([[0, 69, 2], [2, 69, 2], [4, 72, 4], [8, 69, 2], [10, 67, 2], [12, 69, 4], [16, 71, 10]], 100), "it is clear and it is cold")
 sing(line([[32, 71, 2], [34, 71, 2], [36, 76, 4], [40, 74, 6], [48, 72, 8]], 100), "bun- dle up to- night")
 pattern.new
 pattern.name value="EIGHTY EIGHT"
 pattern.len value=64
-sing(line([[0, 69, 2], [2, 69, 2], [4, 72, 4], [8, 69, 2], [10, 67, 2], [12, 69, 4], [16, 71, 6], [24, 74, 2]], 100), "clear and cold from here to mor- ning")
-sing(line([[32, 67, 2], [34, 67, 2], [36, 72, 4], [40, 72, 6], [48, 76, 4], [52, 74, 4], [56, 72, 8]], 100), "this is chan- nel eigh- ty eight")
+sing(line([[0, 69, 2], [2, 69, 2], [4, 72, 4], [8, 69, 4], [12, 69, 4], [16, 74, 10]], 100), "clear and cold un- til dawn")
+sing(line([[36, 72, 4], [40, 72, 6], [48, 76, 4], [52, 74, 4], [56, 72, 8]], 100), "chan- nel eigh- ty eight")
 
 # ---- the arrangement: which pattern each track plays in each section (-1: silent)
 #                           DR BA PAD BEL LEAD HIT ANN WEA
