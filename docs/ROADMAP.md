@@ -79,6 +79,11 @@ DESIGN.
    random source. The order of the port: the headless scripts and three voices done; the demo songs next (EUCLID), then
    the designs and genres, the tests' set-ups, THE CONSOLE for every surface, then the composer.)*
    *(THE CONSOLE built, 2026-12-11: HI-RES's strip on the backtick, LO-RES's card, `tools/spl.js --repl`; spec 54 step 5.)*
+   *(THE CONSOLE as composition, 2026-12-11: a phrase as a line (os/music/phrase.js: the pattern languages' way,
+   intervals, a tracker's rows); a cursor heard where it lands, sel, hear, show, `=`, the moves (up, step, inv, rev,
+   harm ...), what next as numbered links, the little roll with the line typed as ghosts; `fugue [2-4] [develop]` from a
+   figure. Next: `osc` and `sound` as links heard as you land on them, phrases as values (`x = sel`), a line re-run
+   live while the part loops, `fugue` callable from SPL; then the demo songs in SPL.)*
 
 6. **THE RACKS: modular synths, EAST, WEST and the big 70s system** (Paul, 2026-12-11: "Could we build modular synths
    of the west coast, east coast, and emu styles?" "It'd be nice if they were visual with wires"). Built on the USER
