@@ -7,7 +7,7 @@ module.exports = (H, assert) => {
   const said = () => U.console.log.filter(e => e.k !== 'in').map(e => e.s);
   const run = async l => { U.console.log.length = 0; const r = await A.consoleLine(l); H.frames(1); return r; };
   T['console: a line is one undo step named by it, the session keeps its names, a block runs at its end'] = async () => {
-    const start = V.clone(M.song); A.consoleReset();
+    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
     try {
       const bpm = M.song.bpm, h = Doc.history.length;
       assert((await run('song.bpm value=' + (bpm === 100 ? 101 : 100))).ok, 'a command ran');
@@ -27,7 +27,7 @@ module.exports = (H, assert) => {
     } finally { A.consoleReset(); A.setSong(start); H.frames(1); }
   };
   T['console: in a track, its commands take the track; out leaves it; ls and lx loop a scene and a section'] = async () => {
-    const start = V.clone(M.song); A.consoleReset();
+    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
     try {
       const t = M.song.tracks.length - 1, nm = M.song.tracks[t].name;
       await run('in track ' + nm); assert(U.track === t && A.consolePrompt().includes(nm), 'in: the track chosen, the prompt shows it: ' + A.consolePrompt());
@@ -41,7 +41,7 @@ module.exports = (H, assert) => {
     } finally { C.exec('transport.stop', {}); A.consoleReset(); A.setSong(start); H.frames(1); }
   };
   T['console: composing: a line of notes written and heard, a selection shown and moved, harmonized, links followed, each one undo step'] = async () => {
-    const start = V.clone(M.song); A.consoleReset();
+    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
     try {
       const t = M.song.tracks.findIndex(x => x.mode !== 3 && x.mode !== 4 && x.patterns && x.patterns.length);
       assert(t >= 0, 'a melodic track');
@@ -72,7 +72,7 @@ module.exports = (H, assert) => {
     } finally { A.consoleReset(); U.console.cur = null; U.console.links = null; U.console.prefill = ''; A.setSong(start); H.frames(1); }
   };
   T['console: fugue: a figure selected becomes a fugue, a voice a melodic track, one undo step; develop adds the mangles'] = async () => {
-    const start = V.clone(M.song); A.consoleReset();
+    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
     try {
       const mel = M.song.tracks.map((x, i) => i).filter(i => M.song.tracks[i].mode !== 3 && M.song.tracks[i].mode !== 4 && (M.song.tracks[i].patterns || []).length);
       assert(mel.length >= 3, 'three melodic tracks');
@@ -97,7 +97,7 @@ module.exports = (H, assert) => {
   const settle = async () => { for (let i = 0; i < 50; ++i) await Promise.resolve(); H.frames(1); };
   const type = s => { for (const ch of s) K.key({ key: ch }); H.frames(1); };
   T['console: HI-RES, ` opens the strip typing; Return runs, Tab completes, up brings a line back, Escape closes; the lints hold'] = async () => {
-    const start = V.clone(M.song); A.consoleReset();
+    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
     try {
       C.exec('console.open'); H.frames(2);
       assert(K.edit && K.edit.id === 'console.field', 'the strip opens typing');
@@ -113,7 +113,7 @@ module.exports = (H, assert) => {
     } finally { K.edit = null; U.console.open = 0; A.consoleReset(); A.setSong(start); H.frames(1); }
   };
   T['console: LO-RES, the CONSOLE card of MORE by touch: HELP, a line typed and RUN, TAB, CLEAR'] = async () => {
-    const start = V.clone(M.song); A.consoleReset();
+    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
     const touch = { pointerType: 'touch', pointerId: 2, isPrimary: true };
     H.touched = H.touched || new Set();
     const tapId = id => { H.frames(1); const h = H.hit(id); assert(h, 'no control ' + id); const [x, y] = H.center(h); const was = new Map(C.reached);

@@ -194,8 +194,8 @@ A.consoleLine = async text => {
     try { word(w.slice(1), line); } catch (e) { err(/** @type {Error} */ (e).message); tell(); return { ok: false, error: /** @type {Error} */ (e).message }; }
     tell(); return { ok: true };
   }
-  const h0 = Doc.history.length; Doc.seal();
-  const r = await sess.run(line);
+  const h0 = Doc.history.length; Doc.seal(); Doc.begin();
+  let r; try { r = await sess.run(line); } finally { Doc.end(); }
   Doc.collapse(h0, line.split('\n')[0].slice(0, 32));
   for (const s of r.out) log('say', s);
   tell();

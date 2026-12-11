@@ -52,7 +52,7 @@ const links = ls => { U.console.links = ls.map(l => ({ label: l[0], line: l[1] }
 const NEXT = /** @type {[string, string][]} */ ([['HEAR', 'hear'], ['SHOW', 'show'], ['UNDO', 'undo'], ['NEXT', '>']]);
 
 /** one undo step named by the line, whatever ran @param {string} label @param {() => void} f */
-const step = (label, f) => { const h0 = Doc.history.length; Doc.seal(); try { f(); } finally { Doc.collapse(h0, label.slice(0, 32)); } };
+const step = (label, f) => { const h0 = Doc.history.length; Doc.seal(); Doc.begin(); try { f(); } finally { Doc.end(); Doc.collapse(h0, label.slice(0, 32)); } };
 /** write notes into [a, b) in place of those there (a note there before, at its place and pitch and as long: kept as it
  * was, its level and the rest) @param {any} w @param {number[]} sp @param {{ s: number, n: number, l: number }[]} ns @param {string} label */
 const put = (w, sp, ns, label) => {

@@ -34,7 +34,7 @@ Doc.ensure = () => { if (!shadow && M.song) { M.song = S.migrate(M.song); shadow
 // consecutive dispatches with the same key are one undo step, a drag)}. Returns true when applied.
 Doc.dispatch = (ops, o = {}) => {
   if (!ops || !ops.length) return false;
-  Doc.ensure(); Doc.sync();
+  Doc.ensure(); if (!quiet) Doc.sync();
   let d = M.song;
   for (const op of ops) {
     /** @type {string[]} */ const errs = S.checkOp(d, op);
@@ -68,6 +68,11 @@ Doc.collapse = (from, label) => {
   const es = history.splice(from), ops = es.flatMap(e => e.ops), inv = es.slice().reverse().flatMap(e => e.inv);
   history.push({ label, ops, inv, merge: null });
 };
+// a run of commands (a script, a console line): the song looked at for changes made in place once before and once
+// after, not before each command (that look walks the whole song: 89% of a script's time). Nested runs count.
+let quiet = 0;
+Doc.begin = () => { if (!quiet++) Doc.sync(); };
+Doc.end = () => { if (quiet > 0 && !--quiet) Doc.sync(); };
 // the end of a gesture: the next dispatch with the same merge key starts a new undo step
 Doc.seal = () => { const top = history[history.length - 1]; if (top) top.merge = null; };
 

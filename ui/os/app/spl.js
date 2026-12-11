@@ -40,8 +40,8 @@ A.splHost = host; // (the headless scripts' spl lines: src/machine/main.cpp)
 // a run: what it ran, as one undo step labelled RUN
 /** @param {string} src */
 A.splRun = async src => {
-  const h0 = Doc.history.length; Doc.seal();
-  const r = await P.run(src, host);
+  const h0 = Doc.history.length; Doc.seal(); Doc.begin();
+  let r; try { r = await P.run(src, host); } finally { Doc.end(); }
   Doc.collapse(h0, 'RUN');
   U.spl.out = r.out.slice(-200); U.spl.err = r.ok ? '' : r.error || ''; U.spl.line = r.ok ? 0 : r.line || 0; U.spl.ran = r.cmds;
   return r;

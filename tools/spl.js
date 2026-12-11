@@ -34,7 +34,7 @@ const { boot } = require('../tests/ui/harness');
   }
   const src = fs.readFileSync(rest[0], 'utf8');
   if (!keep) { await C.exec('song.init', {}, { confirmed: true }); H.frames(1); }
-  const r = await global.window.S88Spl.run(src, A.splHost);
+  const Doc = global.window.S88Doc; Doc.begin(); let r; try { r = await global.window.S88Spl.run(src, A.splHost); } finally { Doc.end(); }
   for (const l of r.out) process.stdout.write(l + '\n');
   if (!r.ok) { process.stderr.write(rest[0] + ':' + r.line + ': ' + r.error + '\n'); process.exit(1); }
   process.stderr.write(r.cmds + ' commands, ' + r.steps + ' steps\n');
