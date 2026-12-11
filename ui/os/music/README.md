@@ -18,8 +18,19 @@ It holds no state and does no drawing.
 
 It prefers the engine's tables (`S88.CHORD_QUALITIES`, `S88.spellChord` ...) and falls back to its own.
 
+## Public API: `S88Phrase`
+
+A phrase as a line of text, in the manner of the live-coding pattern languages: a bar divided evenly among what is
+written in it (THE CONSOLE's writing and reading of notes).
+
+- `read(text, o)` and `write(notes, o)`: the line to notes `{s, n, l}` and back; `o.mode` `'interval'` reads and writes
+  each note from the one before.
+- `readTracker(text, o)`, `writeTracker(notes, o)`, `rows(...)`, `tname(n)`: the tracker's form, a row a step.
+- `transpose`, `diatonic`, `invert`, `retro`, `harmonize`, `stepBy`, `scaleOf`, `name`: moves on a phrase.
+
 ## Files
 
 - `theory.js`
+- `phrase.js`
 
 Uses: engine.

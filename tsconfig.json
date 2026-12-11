@@ -59,6 +59,7 @@
     "ui/os/core/instrument.js",
     "ui/os/core/png.js",
     "ui/os/music/theory.js",
+    "ui/os/music/phrase.js",
     "ui/stellate.js",
     "ui/os/app/notes.js",
     "ui/os/app/video.js",

@@ -34,15 +34,17 @@
   {
    "name": "music",
    "dir": "music",
-   "about": "Music theory the song needs everywhere: chord names, qualities and spellings, degrees in a key, what comes next, the chord library.",
+   "about": "Music theory the song needs everywhere: chord names, qualities and spellings, degrees in a key, what comes next, the chord library; a phrase as a line of text, read and written.",
    "exports": [
-    "S88Chords"
+    "S88Chords",
+    "S88Phrase"
    ],
    "uses": [
     "engine"
    ],
    "files": [
-    "theory.js"
+    "theory.js",
+    "phrase.js"
    ]
   },
   {
