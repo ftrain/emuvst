@@ -21,21 +21,6 @@ ui/os/lores/lo-notes.js: TS2739: Type '{ row: ({ label: string; w: number; } | {
 ui/os/lores/lo-notes.js: TS2739: Type '{ row: { btn: any; }[]; }' is missing the following properties from type '{ text: string; col: string; }': text, col
 ui/os/lores/lo-notes.js: TS2739: Type '{ s: number; lo: number; }' is missing the following properties from type 'SubRect': len, hi
 ui/os/lores/lo-notes.js: TS2769: No overload matches this call.
-ui/os/lores/lo-sound.js: TS2339: Property 'env' does not exist on type '{}'.
-ui/os/lores/lo-sound.js: TS2339: Property 'fixed' does not exist on type '{}'.
-ui/os/lores/lo-sound.js: TS2339: Property 'fixed' does not exist on type '{}'.
-ui/os/lores/lo-sound.js: TS2339: Property 'mangles' does not exist on type '{}'.
-ui/os/lores/lo-sound.js: TS2339: Property 'slices' does not exist on type '{}'.
-ui/os/lores/lo-sound.js: TS2339: Property 'type' does not exist on type '{}'.
-ui/os/lores/lo-sound.js: TS2339: Property 'wave' does not exist on type '{}'.
-ui/os/lores/lo-sound.js: TS2339: Property 'wave' does not exist on type '{}'.
-ui/os/lores/lo-sound.js: TS2339: Property 'wave' does not exist on type '{}'.
-ui/os/lores/lo-sound.js: TS2345: Argument of type 'Operator | {}' is not assignable to parameter of type 'Operator'.
-ui/os/lores/lo-sound.js: TS2740: Type '{}' is missing the following properties from type 'Operator': type, wave, pos, ratio, and 34 more.
-ui/os/lores/lo-sound.js: TS2740: Type '{}' is missing the following properties from type 'Operator': type, wave, pos, ratio, and 34 more.
-ui/os/lores/lo-sound.js: TS2740: Type '{}' is missing the following properties from type 'Operator': type, wave, pos, ratio, and 34 more.
-ui/os/lores/lo-sound.js: TS2740: Type '{}' is missing the following properties from type 'Operator': type, wave, pos, ratio, and 34 more.
-ui/os/lores/lo-sound.js: TS2741: Property 'tip' is missing in type '{ label: string; }' but required in type 'TuningOpt'.
 ui/os/lores/lo-table.js: TS2339: Property 'loop' does not exist on type '{} | MorphEdit'.
 ui/os/lores/lo-table.js: TS2345: Argument of type 'string | number' is not assignable to parameter of type 'number'.
 ui/os/lores/lo-table.js: TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.

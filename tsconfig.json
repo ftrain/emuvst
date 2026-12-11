@@ -148,6 +148,7 @@
     "ui/os/lores/lo-frame.js",
     "ui/os/lores/lo-voice.js",
     "ui/os/lores/lo-paint.js",
-    "ui/os/lores/lo-arrange.js"
+    "ui/os/lores/lo-arrange.js",
+    "ui/os/lores/lo-sound.js"
   ]
 }
