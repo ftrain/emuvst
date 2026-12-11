@@ -23,12 +23,15 @@
    "dir": "host",
    "about": "What the core asks of the surface that shows it: say, now, confirm, prompt, frame, gesture, pickFile, download. Each surface puts in its own (S88Host.use); browser.js puts in a browser's file picker and download wherever there is a page.",
    "exports": [
-    "S88Host"
+    "S88Host",
+    "S88Mkv"
    ],
    "uses": [],
    "files": [
     "host.js",
-    "browser.js"
+    "browser.js",
+    "mkv.js",
+    "encoder.js"
    ]
   },
   {
@@ -161,6 +164,7 @@
     "words.js",
     "video.js",
     "vid.js",
+    "render.js",
     "raster.js",
     "dve.js",
     "paint.js",

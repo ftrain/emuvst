@@ -302,7 +302,34 @@ async function call(cmd, ...args) {
   return post({ type: 'call', cmd, args });
 }
 
+// ------------------------------------------------------------------ a third engine, off line (RENDER KARAOKE, 43.30)
+// The same engine on the page's own thread, with the ROMs (as compute.js's: not a song's recorded samples or audio
+// clips), run a block at a time by whoever asked: it plays no sound, and its samples and status are read as it goes.
+//   offline(rate) -> Promise<{rate, call(cmd, ...args) -> answer, process(n) -> [left, right] (n at most 128; views,
+//                            good until the next call), status() -> the status, free()}>
+/** @type {Promise<ArrayBuffer[]> | null} */
+let offRoms = null;
+async function offline(/** @type {number} */ rate) {
+  const G = /** @type {any} */ (globalThis);
+  if (typeof G.S88Engine !== 'function') await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 's88engine.js'; s.onload = res; s.onerror = () => rej(new Error('s88engine.js did not load')); document.body.appendChild(s); });
+  const get = (/** @type {string} */ f) => fetch(f).then(r => { if (!r.ok) throw new Error(f + ': ' + r.status); return r.arrayBuffer(); });
+  const roms = await (offRoms || (offRoms = Promise.all(['s88engine.wasm', 'samples.json', 'samples.wav', 'tables.json', 'tables.wav'].map(get)))).catch(e => { offRoms = null; throw e; });
+  const m = await G.S88Engine({ wasmBinary: roms[0].slice(0), print() {}, printErr() {} });
+  const str = (/** @type {string} */ s) => { const n = m.lengthBytesUTF8(s) + 1, p = m._malloc(n); m.stringToUTF8(s, p, n); return p; };
+  m._s88_init(rate, 128);
+  const rom = (/** @type {(j: number, p: number, n: number) => unknown} */ fn, /** @type {ArrayBuffer} */ json, /** @type {ArrayBuffer} */ wav) => { const u = new Uint8Array(wav), j = str(new TextDecoder().decode(json)), p = m._malloc(Math.max(1, u.length)); if (!p) throw new Error('no memory for the ROMs'); m.HEAPU8.set(u, p); fn(j, p, u.length); m._free(j); m._free(p); };
+  rom(m._s88_load_library, roms[1], roms[2]); rom(m._s88_load_tables, roms[3], roms[4]);
+  return {
+    rate,
+    call: (/** @type {string} */ cmd, /** @type {unknown[]} */ ...args) => { const a = str(cmd), b = str(JSON.stringify(args)); try { return JSON.parse(m.UTF8ToString(m._s88_call(a, b))); } finally { m._free(a); m._free(b); } },
+    process: (/** @type {number} */ n) => { m._s88_process(n); const l = m._s88_out_left() >> 2, r = m._s88_out_right() >> 2; return [m.HEAPF32.subarray(l, l + n), m.HEAPF32.subarray(r, r + n)]; },
+    status: () => JSON.parse(m.UTF8ToString(m._s88_status(0))),
+    free: () => {},
+  };
+}
+
 window.S88Web = {
+  offline,
   budgetRaw: null, // (the memory budget as the screen last read it: os/hires/budget.js puts it in; the engine calls up to no screen)
   call,
   addEventListener: (name, fn) => { (listeners[name] || (listeners[name] = new Set())).add(fn); },

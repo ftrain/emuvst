@@ -6222,6 +6222,43 @@ The commands (`audio.*`, each with its `args`): `import`, `place {id, at?}`, `cl
 one, its hash the same), CUT then PASTE (the bytes as before), DRIVE rendered in, the song file's round trip (new ids,
 the same bytes), `audioGc`, and the lints on the page.
 
+### 43.30 RENDER KARAOKE: the song as a film file (2026-12-11, as built; roadmap 4.2)
+
+VID's SETUP has RENDER KARAOKE (`vid.render`; LO-RES's SETUP view has it too). It plays the song from its first bar
+to its last off line and writes a film: the VSE-88's own pictures, a frame of sound to each. While it runs the button
+is STOP THE RENDER, the line beside it says the bar and the percent, and the picture on VID is the film's.
+
+**How.** `os/app/render.js` (the core's: no drawing, no browser). An engine of its own plays the song
+(`S88Web.offline`, the same WebAssembly engine on the page's thread with the ROMs; a port or a test gives its own as
+`M.offline`): a second of silence thrown away (a new engine glides to the song's tempo, and the first bar would be
+short), then SONG from bar 1. For each frame: the engine's status is put where the chip's driver reads it and the
+driver steps once (`vid.step`: notes, cues, words, karaoke lines, pitch bars and levels exactly as when the song is
+heard; the chip is started anew first, so a render is the same film every time); the picture and the frame's samples
+go to the encoder; then the engine plays that frame's samples. The screen's own clock leaves the chip alone meanwhile,
+and the transport is stopped. At the last bar's sample the engine is stopped, and three seconds more are rendered for
+the echoes (`R.TAIL`), the picture where the song left it.
+
+**The plan** (`R.plan`, pure): frame k holds samples `floor(k * rate / fps)` up to the next frame's (1600 at 30 a
+second, 1920 at 25: nothing drifts), the song ends on sample `bars * 240 / bpm * rate`. The engine keeps to it: the
+test holds the engine's position at every frame within a quarter of a step of the plan's.
+
+**The encoder is the host's** (`S88Host.encoder`, 48): the core hands it pictures (RGBA) and samples, and gets a
+file's bytes. A browser's is `os/host/encoder.js`: WebCodecs, the picture three times its size (960 x 600; WIDE 1152 x
+648) as VP9 (else VP8, AV1, H.264) at 3 Mbit/s, the sound as Opus at 48 kHz (else AAC), written by `os/host/mkv.js`
+(`S88Mkv`, pure): a WebM, or a Matroska file when the browser codes only H.264 or AAC; SimpleBlocks in clusters a
+second or two long, cues to the key frames. The headless host has none. Refused, RENDER says why: "This browser has no
+WebCodecs", no codec, no engine off line, a song with no sections. The file goes out by the host's `download`, named
+for the song.
+
+**Not in it**: a song's own recorded samples and audio clips (the engine off line has the ROMs, as SMART MIX's second
+engine); BLOCKS and the cable channel (the film is the song's video); H.264 and AAC are written but were not tried
+(Safari).
+
+Tested: `tests/render.test.mjs` (the container read back, by ffprobe too where there is one; the plan);
+`tests/ui/render.js` (the control on both screens, the refusal, two bars rendered with the real engine and an encoder
+standing in: every frame, every sample, in time, the same twice, the file handed over, STOP). In Chromium a film of
+RIVER was rendered and read by ffprobe and ffmpeg: VP9 960 x 600, Opus, every frame and packet.
+
 ## 45. The EXPANDED card, all of it: the disk, the slots, the MEMORY page (2026-12-08, roadmap 14.6)
 
 EXPANDED (`song.machine.expanded`, section 22) is the machine's memory card: 512 operator slots for 256, 8 MB of RAM

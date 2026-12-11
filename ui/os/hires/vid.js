@@ -320,6 +320,8 @@ vid.canvas = () => {
 };
 // the picture's RGBA bytes now (the tests')
 vid.rgba = () => on() ? chip().rgba(true) : null;
+// RENDER KARAOKE's (os/app/render.js, 43.30): the chip anew at the next step, and a track's notes as they are followed
+vid.restart = () => { fpsNow = 0; t0 = 0; }; vid.notesOf = notesOf;
 
  // (tests/ui/vid.js checks it against the chip's)
  

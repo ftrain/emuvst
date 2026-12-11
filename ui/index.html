@@ -105,13 +105,13 @@ canvas,.bezel{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
   const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.body.appendChild(s); });
   const optional = src => load(src).then(() => true, () => false);
   const OPTIONAL = new Set(['stellate.js']); // (ui/os/packages.json's optional files, written by tools/os_packages.mjs: a build may go without them)
-  const OS = ['os/host/host.js', 'os/host/browser.js', 'os/music/theory.js', 'os/music/phrase.js', 'os/doc/ops.js', 'os/doc/names.js', 'os/doc/fold.js',
+  const OS = ['os/host/host.js', 'os/host/browser.js', 'os/host/mkv.js', 'os/host/encoder.js', 'os/music/theory.js', 'os/music/phrase.js', 'os/doc/ops.js', 'os/doc/names.js', 'os/doc/fold.js',
     'os/doc/schema.js', 'os/doc/edits.js', 'os/doc/store.js', 'stellate.js', 'os/core/state.js', 'os/core/defs.js', 'os/core/transport.js',
     'os/core/commands.js', 'os/core/micro.js', 'os/core/micro-ported.js', 'os/core/micro-pix.js', 'os/core/micro-note.js', 'os/core/spl.js',
     'os/core/png.js', 'os/core/instrument.js', 'os/core/lib.js', 'os/app/common.js', 'os/app/song.js', 'os/app/chords.js', 'os/app/mod.js',
     'os/app/desk.js', 'os/app/mix.js', 'os/app/sound.js', 'os/app/voice.js', 'os/app/table.js', 'os/app/driver.js', 'os/app/notes.js',
     'os/app/arrange.js', 'os/app/perform.js', 'os/app/sample.js', 'os/app/audio.js', 'os/app/memory.js', 'os/app/design.js', 'os/app/help.js',
-    'os/app/files.js', 'os/app/band.js', 'os/app/words.js', 'os/app/video.js', 'os/app/vid.js', 'os/app/raster.js', 'os/app/dve.js',
+    'os/app/files.js', 'os/app/band.js', 'os/app/words.js', 'os/app/video.js', 'os/app/vid.js', 'os/app/render.js', 'os/app/raster.js', 'os/app/dve.js',
     'os/app/paint.js', 'os/app/paint-shapes.js', 'os/app/paint-brush.js', 'os/app/paint-move.js', 'os/app/paint-palette.js', 'os/app/paint-text.js',
     'os/app/blocks.js', 'os/app/budget.js', 'os/app/cube.js', 'os/app/shell.js', 'os/app/genres.js', 'os/app/design-genre.js', 'os/app/spl.js', 'os/app/console.js', 'os/app/console-compose.js',
     'os/video/vse.js', 'os/toolkit/gfx.js', 'os/toolkit/icons.js', 'os/toolkit/iconpack.js', 'os/toolkit/text.js', 'os/toolkit/kit.js',

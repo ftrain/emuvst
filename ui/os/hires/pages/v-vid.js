@@ -259,13 +259,18 @@ function setup(x, y, w, h, s) {
   // the karaoke lines
   const ky = cy + ch + 8;
   if (y + h - ky < 80) return;
-  panel(x, ky, w, Math.min(96, y + h - ky), 'KARAOKE');
+  const film = y + h - ky >= 122 ? window.S88App.render : null; // (RENDER KARAOKE's row, where there is room for it)
+  panel(x, ky, w, film ? 122 : Math.min(96, y + h - ky), 'KARAOKE');
   const k = vid.kara(s);
   K.button('vid.kara', x + 8, ky + 26, 110, 18, { cmd: 'vid.kara', label: 'KARAOKE', icon: 'rename' });
   K.button('vid.karaBars', x + 8, ky + 48, 110, 18, { cmd: 'vid.karaBars', label: 'PITCH BARS' });
   K.pick('vid.karaFrom', x + 124, ky + 26, w - 132, 18, bind('vid.karaFrom', {}, { label: 'SINGER', opts: ['NONE'].concat(s.tracks.map(t => t.name)) }));
   const tt = vid.titleNow;
   K.elide('vid.kline', x + 124, ky + 57, w - 132, k.on ? (tt && tt.l1 ? tt.l1 : 'THE LINES SHOW WHILE THE SONG PLAYS') : 'OFF', 'g5', 'small');
+  // RENDER KARAOKE (43.30): the song and its picture as a film file; while it runs how far it is, and the button stops it
+  if (film) { K.button('vid.render', x + 8, ky + 74, 150, 18, { cmd: 'vid.render', label: film.job ? 'STOP THE RENDER' : 'RENDER KARAOKE', icon: film.job ? 'stop' : 'export', col: film.job ? 'rec' : undefined });
+    const rx = x + 164, rw = x + w - 8 - rx; G.well(rx, ky + 74, rw, 18); if (film.job) G.fill(rx + 2, ky + 76, Math.round((rw - 4) * film.progress()), 14, 'amber');
+    K.elide('vid.rline', rx + 6, ky + 83, rw - 12, film.line() || 'A FILM FILE OF THE WHOLE SONG', film.job ? 'ink' : 'wellText', 'small'); }
 }
 
 /** @param {number} x @param {number} y @param {number} w @param {number} h @param {Song} s */
