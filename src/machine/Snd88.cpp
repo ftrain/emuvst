@@ -11,6 +11,9 @@ Snd88::Snd88(s88::Studio& s, MidiRing& m) : Device("ISD-88"), studio(s), midi(m)
     L.assign(kBlock, 0.f);
     R.assign(kBlock, 0.f);
     inter.assign(2 * kBlock, 0.f);
+    inL.assign(kBlock, 0.f);
+    inR.assign(kBlock, 0.f);
+    inInter.assign(2 * kBlock, 0.f);
     events.reserve(256);
 }
 Snd88::~Snd88() { closeLive(); finishWav(); }
@@ -22,6 +25,8 @@ void Snd88::render(float* out, int n) {
     events.clear();
     uint32_t m;
     while (events.size() < 256 && midi.pop(m)) events.push_back({ 0, uint8_t(m), uint8_t(m >> 8), uint8_t(m >> 16) });
+    const bool heard = in.pull(inL.data(), inR.data(), n); // the input device's frames for this block (off: none)
+    studio.engine().setInput(heard ? inL.data() : nullptr, heard ? inR.data() : nullptr);
     studio.engine().process(L.data(), R.data(), nullptr, n, events.data(), int(events.size()));
     for (int i = 0; i < n; ++i) { out[2 * i] = L[size_t(i)]; out[2 * i + 1] = R[size_t(i)]; }
 }
@@ -48,7 +53,36 @@ bool Snd88::openLive() {
 }
 
 void Snd88::closeLive() {
+    input(false);
     if (stream) { SDL_DestroyAudioStream(stream); stream = nullptr; }
+}
+
+// the input device's thread: SDL has new frames in the stream (already at the chips' rate, stereo, float)
+void Snd88::push(void* self, SDL_AudioStream* s, int, int) {
+    auto* me = static_cast<Snd88*>(self);
+    for (;;) {
+        const int got = SDL_GetAudioStreamData(s, me->inInter.data(), int(me->inInter.size() * sizeof(float)));
+        if (got <= 0) break;
+        me->in.push(me->inInter.data(), got / int(2 * sizeof(float)), 2);
+    }
+}
+
+// the default recording device, opened the first time it is wanted (the system asks the person then) and let go
+// when it is not. In machine time (headless) there is no device: false, and DMAOS says there is no input here
+bool Snd88::input(bool on) {
+    if (!on) {
+        in.stop();
+        if (inStream) { SDL_DestroyAudioStream(inStream); inStream = nullptr; }
+        return false;
+    }
+    if (inStream) return true;
+    if (!live()) return false;
+    const SDL_AudioSpec spec { SDL_AUDIO_F32, 2, kRate };
+    inStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_RECORDING, &spec, &Snd88::push, this);
+    if (!inStream) { SDL_Log("STELLATE 88: no audio input: %s", SDL_GetError()); return false; }
+    in.start();
+    SDL_ResumeAudioStreamDevice(inStream);
+    return true;
 }
 
 void Snd88::runUntil(Time t) {

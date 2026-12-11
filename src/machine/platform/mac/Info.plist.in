@@ -15,6 +15,7 @@
   <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>STELLATE 88 records the AUDIO track from the audio input.</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHumanReadableCopyright</key><string>STELLATE 88. Fonts: Departure Mono, Silkscreen, Pixelify Sans (SIL OFL).</string>
   <!-- the 3.5" floppy: a PNG with the song inside (spec 6). Double-click one to open it. -->

@@ -6106,7 +6106,7 @@ The input, by surface:
 | standalone app | the device's first two inputs (JUCE's settings: muted until turned on; the app asks for the microphone) |
 | plugin | an optional stereo side input ("Input" bus, off by default: the host's routing turns it on) |
 | web | the browser's microphone (`getUserMedia`), through the worklet's input |
-| STELLATE88_Native | none yet: its sound is SDL's playback alone, so a take there is silence |
+| STELLATE88_Native | SDL's default recording device, opened when RECORD first asks (`audioInput`, as the web's): its frames wait in a ring (`src/machine/Capture88.h`) that the sound chips pull before each block. Headless: none. Tested with a fake device (`s88capture`), not yet on a real one |
 
 The status's `audioRec` says `{state 0 off, 1 counting, 2 recording; track, in, frames, input: the input's peak,
 armed}`.

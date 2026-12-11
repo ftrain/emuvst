@@ -70,6 +70,7 @@ Stellate88::Stellate88(const Paths& p, bool headless) : paths(p), fdc(studio), s
     // the wiring: vblank and the status page are CPU A's interrupts; input reaches it through the IO-88
     vdp.onVblank = [this](Time t) { cpuA->vblank(t); };
     seq.onStatus = [this](const std::string& s) { cpuA->status(s); };
+    seq.audioInput = [this](bool on) { return snd.input(on); };
     io.toCpu = [this](const InputEvent& e) { cpuA->input(e); };
     // on the scheduler: the inputs first, then the processors, the video, the sound
     sched.add(&io);
