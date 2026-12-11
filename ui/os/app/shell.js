@@ -25,7 +25,7 @@ A.FOLLOW_TIP = FOLLOW_TIP;
 /** @type {(t: number) => MenuItem[]} */
 A.followItems = t => FOLLOWS.map(/** @returns {MenuItem} */ (f, v) => ({ cmd: 'track.follow', args: { t, value: v }, label: f, icon: v ? 'follow' : 'del', tip: FOLLOW_TIP[v] })).concat([{ cmd: 'follow.adopt', args: { t } }]);
 A.FOLLOW_SHORT = ['OFF', 'DEG', 'SEMI', 'TONES'];
-// a DRUMS track's pads, muted and soloed live (track.padMute, track.padSolo: bit n is pad n), as a TR-909 drops one
+// a DRUMS track's pads, muted and soloed live (track.padMute, track.padSolo: bit n is pad n), as a drum machine drops one
 // instrument: pad.mute and pad.solo here; a scene's own mask is ARRANGE's (cell.pad)
 A.padBit = (/** @type {Track | null | undefined} */ tr, /** @type {'padMute' | 'padSolo'} */ key, /** @type {number} */ k) => !!tr && tr.mode === 3 && !!((((tr[key] || 0) | 0) >> k) & 1);
 A.padOff = (/** @type {Track | undefined} */ tr, /** @type {number} */ k) => !!((E.livePads(tr) >> k) & 1);

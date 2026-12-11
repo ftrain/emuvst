@@ -240,7 +240,7 @@ B.isChant = name => CHANT.test(name);
 B.chantKind = name => CHANT.test(name) ? CHANT_KIND[name] || 'plain' : null;
 // THE KITS. Stellate's `kit` is the character of its synthesised kit (STD, TIGHT, DEEP, 80, 10, PERC), not a drum machine,
 // so the kit comes from what the genre is: rock and metal a big acoustic kit, jazz a jazz kit or brushes, hip hop the 808,
-// house and techno the 909, the 80s a LinnDrum, lo-fi (and only lo-fi) the dusty one ... and the genre's own kit field only where its name
+// house and techno the 909, the 80s a 12-bit drum machine, lo-fi (and only lo-fi) the dusty one ... and the genre's own kit field only where its name
 // says nothing. Machine kits: 808 909 12-BIT ELECTRO ELECTRONIC RHYTHM BOX; acoustic: STANDARD ROOM POWER JAZZ BRUSH ORCHESTRA PERC.
 /** @type {[RegExp, string][]} */
 const KIT_RULES = [   // in order; the first that names the genre wins
@@ -284,7 +284,7 @@ B.ownKit = g => {
   return /** @type {Record<string, string>} */ ({ '80': '12-BIT', '10': '909' })[g.kit] || 'STANDARD';
 };
 // A producer's ear over the genre's own sounds: where a family's band came out generic or wrong (an upright bass in punk,
-// a sitar in country, a pad where the genre has an organ or a clavinet), the instrument that family would pick.
+// a sitar in country, a pad where the genre has an organ or a clav), the instrument that family would pick.
 // [genre or family pattern, member, sounds it replaces (null: any), the sound]
 /** @type {[RegExp, number, string[] | null, string][]} */
 const FAMILY_SOUNDS = [
@@ -301,7 +301,7 @@ const FAMILY_SOUNDS = [
   [/^ROCK$|KRAUT/, 2, ['SOFT PAD', 'STRING SECTION'], 'ROCK ORGAN'],
   [/PROG ROCK/, 2, ['SOFT PAD'], 'STRING MACHINE'],
   [/BLUES/, 2, ['SOFT PAD'], 'JAZZ ORGAN'],
-  [/^FUNK$/, 2, ['SOFT PAD', 'CLEAN GUITAR'], 'CLAVINET'],
+  [/^FUNK$/, 2, ['SOFT PAD', 'CLEAN GUITAR'], 'CLAV'],
   [/DISCO/, 2, ['SOFT PAD'], 'STRING MACHINE'],
   [/GOSPEL/, 2, ['SOFT PAD', 'STRING SECTION'], 'GOSPEL ORGAN'],
   [/^HOUSE$/, 2, ['SOFT PAD', 'STRING SECTION'], 'FM ORGAN'],
@@ -319,7 +319,7 @@ B.FAMILY_SOUNDS = FAMILY_SOUNDS;
 // data with no overlay (its who, sounds and amp; FAMILY_SOUNDS on its name and its family); the casting overlay
 // changes a chair only by an entry of ui/cast.json's `sounds` that names the genre (and, where it lists sounds, lists
 // the one Stellate chose). The overlay's style tag never recasts a chair on its own: a FUNK tag once turned
-// MINNEAPOLIS's synth stabs into a clavinet.
+// MINNEAPOLIS's synth stabs into a clav.
 B.ownSound = (g, member) => {
   const base = baseSound(g, member, true);
   if (member === 0 || CHANT.test(g.name)) return base;
@@ -3246,7 +3246,7 @@ const drummerOf = st => DRUMMERS[st] || DR({});
 B.drummerOf = g => drummerOf(styleOfG(typeof g === 'string' ? B.genre(g) || { name: g } : g));
 // the groove offsets that belong to a genre more than its style
 /** @type {[RegExp, Record<string, number>][]} */
-const NAME_OFF = [[/NEO-SOUL|LO-FI|CHILLHOP|INSTR HIP|JAZZ RAP|BOOM BAP|DILLA/, { S: 12, C: 12, H: 6 }], [/DRUM\+BASS|JUNGLE|AMEN/, { H: -6, S: -2 }]];
+const NAME_OFF = [[/NEO-SOUL|LO-FI|CHILLHOP|INSTR HIP|JAZZ RAP|BOOM BAP/, { S: 12, C: 12, H: 6 }], [/DRUM\+BASS|JUNGLE|AMEN/, { H: -6, S: -2 }]];
 
 // ---- forms beyond Stellate's six, for the styles that need them (a plan's sections as FORMS has them)
 Object.assign(FORMS, {

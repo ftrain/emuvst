@@ -1,5 +1,5 @@
 spl 2
-# EUCLID: hits spread as evenly as a bar of steps allows (Bresenham's line, the rhythms of the world's drums: 3 in 8
+# EUCLID: hits spread as evenly as a bar of steps allows (the walk that draws a line, the rhythms of the world's drums: 3 in 8
 # the tresillo, 5 in 8 the cinquillo, 7 in 12 the West African bell), turned ROT steps. The same as the EUCLID mangle
 # and the demo song EUCLID. A library: functions only (use "euclid").
 

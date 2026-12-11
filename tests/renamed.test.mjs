@@ -33,7 +33,9 @@ T('a factory sound saved under its old name loads under the new one: a track\'s,
   assert.deepStrictEqual(S.validate(m), []);
   const names = new Set();
   for (const f of ['patches', 'kits']) for (const x of require('../ui/presets/' + f + '.json')) { names.add(x.name); for (const q of x.kit || []) names.add(q.name); }
-  for (const [was, now] of Object.entries(S.RENAMED.patch)) { assert(names.has(now), now + ' is a preset (was ' + was + ')'); assert(!names.has(was), was + ' is gone'); }
+  const lib = require('node:fs').readFileSync(new URL('../ui/os/core/lib.js', import.meta.url), 'utf8'); // (the core's own sounds)
+  const has = x => names.has(x) || lib.includes("name: '" + x + "'");
+  for (const [was, now] of Object.entries(S.RENAMED.patch)) { assert(has(now), now + ' is a preset (was ' + was + ')'); assert(!has(was), was + ' is gone'); }
 });
 
 console.log(n + ' ok');

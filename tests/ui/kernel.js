@@ -648,12 +648,12 @@ module.exports = (H, assert) => {
     assert(wc && wf && wc.y === say.y && wf.x + wf.w <= say.x, 'COARSE and FINE beside SAY IT');
     assert.strictEqual(wc.get(), 48); assert.strictEqual(wf.get(), 50);
     // the characters: picked by name, their tract shown when TRACT LENGTH is 0
-    assert.deepStrictEqual(D.VOICE_TYPES.slice(6, 20), ['CHILD', 'OLD MAN', 'OLD WOMAN', 'GALACTUS', 'CHIPMUNK', 'DIVA', 'MONK', 'GHOST CHOIR', 'BREATHER', 'GOBLINS', 'COCAINE', 'LUTEFISK', 'PRIMA SOW', 'POND TENOR']);
+    assert.deepStrictEqual(D.VOICE_TYPES.slice(6, 20), ['CHILD', 'OLD MAN', 'OLD WOMAN', 'GIANT', 'CHIPMUNK', 'DIVA', 'MONK', 'GHOST CHOIR', 'BREATHER', 'GOBLINS', 'COCAINE', 'LUTEFISK', 'PRIMA SOW', 'POND TENOR']);
     assert.deepStrictEqual(D.VOICE_TYPES, M.VOICE_TYPES, 'the screen\'s names are the model\'s'); assert.deepStrictEqual(D.VOICE_TYPES, M.VOICES.map(v => v.name), 'and the engine\'s');
     assert.strictEqual(D.VOICE_TYPES.length, M.VOICE_LEN.length, 'a tract for every voice type');
-    C.exec('voice.type', { value: D.VOICE_TYPES.indexOf('GALACTUS') }); H.frames(1);
+    C.exec('voice.type', { value: D.VOICE_TYPES.indexOf('GIANT') }); H.frames(1);
     assert.strictEqual(op().voiceType, 9); assert(!op().len, 'TRACT LENGTH left at 0: the type\'s');
-    assert(H.texts.some(x => /^26\.0/.test(x.s)), 'GALACTUS\'s 26 cm tract shown');
+    assert(H.texts.some(x => /^26\.0/.test(x.s)), 'GIANT\'s 26 cm tract shown');
     // the song carries them and the schema holds them
     const sj = JSON.parse(json(M.song)), so = sj.tracks[t].patch.ops[3];
     assert(so.singCoarse === 48 && so.singFine === 50 && so.voiceType === 9, 'the song carries COARSE, FINE and the type');
