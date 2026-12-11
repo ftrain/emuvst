@@ -6945,3 +6945,17 @@ LO-RES; `op.live { k }`, offered only for a set printed from a design with no DE
 tests/voice.test.mjs (the engine, through the wasm: LIVE at rest as its print, correlation over 0.98 and the level
 within a quarter; NOISE inside new every cycle where the print repeats; a design with a line plays its print),
 tests/ui/design.js (LIVE offered for ORGAN's set, on, valid, drawn on SOUND with the lints, off; none for a ROM set).
+
+## 53. SPL, the Stellate Programming Language, v1 (2026-12-11, roadmap 5)
+
+A line language over the core's commands (`ui/os/core/spl.js`, `S88Spl`): each statement a command by its id with
+name=value arguments, run as the page runs it (its guard, its refusal in plain words, its arguments checked against
+its declaration), so every feature is scriptable the day its command exists. Around the commands: `let` and plain
+assignment, `repeat N [as i] ... end`, `if ... else ... end`, `say`, `fail`; expressions of numbers, strings, true and
+false, + - * / % (+ joins strings), comparisons, and, or, not, min, max, floor, round, abs, len; and reads of the song
+(`song.bpm`, `song.tracks[2].name`, `len(song.tracks)`; a read gives a copy, never the song itself, and no part named
+`__proto__`, `prototype` or `constructor`). Sandboxed: no JavaScript is reached, only the commands and the reads the
+host gives (`run(src, { song, has, check, exec, whyNot })`). Bounded: 10000 steps, 2000 commands, a REPEAT 4096 at
+most. A command that asks (a confirmation) is run confirmed, as the walk runs it: the script is the answer; one that
+prompts takes VALUE= or stops there. A run stops at the first line that fails, with its line and why. Versioned: a
+script's first line may say `spl 1`; another number is refused. SPL 1 is frozen at a release, as the microcode is.

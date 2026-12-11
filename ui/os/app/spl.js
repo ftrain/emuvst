@@ -1,0 +1,47 @@
+// STELLATE 88 core: SPL's commands (docs/STELLATE88.md 53, roadmap 5): the script being written (U.spl.src), RUN (one
+// undo step, whatever it ran), the output and the line that failed, and a command inserted by its id. The language
+// is ui/os/core/spl.js (S88Spl); its editor is DESIGN's SCRIPT tool (os/hires/pages/v-design.js).
+(function () {
+'use strict';
+const Host = window.S88Host;
+const C = window.S88C, Doc = window.S88Doc, M = window.S88Model;
+const A = window.S88App;
+const U = window.S88State.U;
+const P = window.S88Spl;
+
+/** an example to start from: what a script looks like */
+const EXAMPLE = 'spl 1\n# a song written as a program\nsong.bpm value=124\nlet bars = 4\nrepeat 2 as i\n  say "PASS " + (i + 1) + ": " + len(song.tracks) + " TRACKS"\nend\n';
+
+// the host the language is given: the commands as the page runs them (confirmed: the script is the answer), the song
+/** @type {Parameters<S88SplApi['run']>[1]} */
+const host = {
+  song: () => M.song,
+  has: id => !!C.get(id) && !/^(spl\.|menu\.|help\.)/.test(id), // (not SPL's own, a menu's or the manual's)
+  check: (id, args) => C.checkArgs(id, args),
+  exec: (id, args) => C.exec(id, args, { confirmed: true }),
+  whyNot: (id, args) => C.whyNot(id, args),
+};
+// a run: what it ran, as one undo step labelled RUN
+/** @param {string} src */
+A.splRun = async src => {
+  const h0 = Doc.history.length; Doc.seal();
+  const r = await P.run(src, host);
+  Doc.collapse(h0, 'RUN');
+  U.spl.out = r.out.slice(-200); U.spl.err = r.ok ? '' : r.error || ''; U.spl.line = r.ok ? 0 : r.line || 0; U.spl.ran = r.cmds;
+  return r;
+};
+
+C.defs('global', [
+  { id: 'spl.text', args: { value: 'str' }, label: 'THE SCRIPT', noIcon: 'typed', tip: 'The script, in SPL: commands by their ids, with LET, REPEAT, IF and SAY',
+    gen: () => ({ value: EXAMPLE }), run: (c, a) => { U.spl.src = String(a.value).slice(0, 20000); U.spl.err = ''; U.spl.line = 0; } },
+  { id: 'spl.run', args: {}, label: 'RUN', icon: 'play', when: () => !!U.spl.src.trim(), whyNot: () => 'Write a script first', tip: 'Run the script: what it does is one undo step',
+    gen: () => ({}), run: () => A.splRun(U.spl.src).then(r => { Host.say(r.ok ? 'RAN ' + r.cmds + ' COMMANDS' : 'LINE ' + r.line + ': ' + r.error); }) },
+  { id: 'spl.example', args: {}, label: 'AN EXAMPLE', icon: 'help', tip: 'Start from an example script', gen: () => ({}),
+    run: () => { U.spl.src = EXAMPLE; U.spl.err = ''; U.spl.line = 0; } },
+  { id: 'spl.insert', args: { id: 'str' }, label: (c, a) => a.id ? String(a.id) : 'INSERT A COMMAND', icon: 'plus', when: (c, a) => host.has(String(a.id)),
+    tip: (c, a) => 'Add a line running ' + a.id + ', its arguments to fill in', gen: () => ({ id: 'song.bpm' }),
+    run: (c, a) => { const ar = /** @type {Record<string, string>} */ ((C.get(String(a.id)) || {}).args || {}), req = Object.keys(ar).filter(k => !String(ar[k]).endsWith('?') && ar[k] !== 'fn' && ar[k] !== 'fn?');
+      const line = a.id + req.map(k => ' ' + k + '=' + (/int|num/.test(String(ar[k])) ? '0' : '""')).join('');
+      U.spl.src = (U.spl.src && !U.spl.src.endsWith('\n') ? U.spl.src + '\n' : U.spl.src) + line + '\n'; } },
+]);
+})();
