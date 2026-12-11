@@ -22,7 +22,7 @@ const aliases = () => Object.assign({}, ALIASES, own);
 const saveAliases = () => { try { if (store) store.setItem(KEY, JSON.stringify(own)); } catch (e) { /* kept for this run */ } };
 
 /** @param {'in' | 'out' | 'err' | 'say'} k @param {string} s */
-const log = (k, s) => { const l = U.console.log; for (const x of String(s).split('\n')) l.push({ k, s: x }); if (l.length > LOG) l.splice(0, l.length - LOG); };
+const log = (k, s) => { const l = U.console.log; for (const x of String(s).split('\n')) { l.push({ k, s: x }); U.console.n++; } if (l.length > LOG) l.splice(0, l.length - LOG); };
 const out = (/** @type {string} */ s) => log('out', s);
 const err = (/** @type {string} */ s) => log('err', s);
 
@@ -201,15 +201,15 @@ A.consoleLine = async text => {
 A.consoleNames = () => ({ words: Object.keys(WORDS), aliases: aliases(), commands: commands(), names: sess.names(), funcs: sess.funcs().concat(P.FUNCS) });
 A.consolePrompt = prompt;
 /** Tab: the last word completed as far as what it could be agrees; what it could be, when more than one
- * @param {string} text @returns {{ text: string, list: string[] }} */
-A.consoleComplete = text => {
+ * @param {string} text @param {boolean} [script] (a script's: SPL alone, not the console's words) @returns {{ text: string, list: string[] }} */
+A.consoleComplete = (text, script) => {
   const m = /([\w.?!]*)$/.exec(text), w = m ? m[1] : '', head = text.slice(0, text.length - w.length), first = !head.trim();
   if (!w && !/\s$/.test(text)) return { text, list: [] };
   const n = A.consoleNames(), id = head.trim().split(/\s+/)[0], c = /** @type {any} */ (C.get(id));
   /** @type {string[]} */ let pool;
-  if (first) pool = n.words.concat(Object.keys(n.aliases), n.commands, n.names, n.funcs);
+  if (first) pool = (script ? P.KEYWORDS : n.words.concat(Object.keys(n.aliases))).concat(n.commands, n.names, n.funcs);
   else if (c && host.has(id)) pool = Object.keys(Object.assign({}, c.args || {}, c.value ? { value: 1 } : {})).map(k => k + '=').filter(k => !head.includes(' ' + k)).concat(n.names); // (a command's arguments, those not given)
-  else if (/^(in|help|\?)$/.test(id)) pool = id === 'in' ? ['section', 'scene', 'track', 'pattern', 'loop'] : n.commands.concat(id === 'help' ? ['spl'] : []);
+  else if (!script && /^(in|help|\?)$/.test(id)) pool = id === 'in' ? ['section', 'scene', 'track', 'pattern', 'loop'] : n.commands.concat(id === 'help' ? ['spl'] : []);
   else pool = n.names.concat(n.funcs, n.commands);
   const hits = [...new Set(pool.filter(x => x.startsWith(w)))].sort();
   if (!hits.length) return { text, list: [] };

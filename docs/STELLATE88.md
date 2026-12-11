@@ -7037,6 +7037,14 @@ taken out):
    - **Where**: on HI-RES a strip at the foot, on the backtick; on LO-RES a MORE card; headless, `tools/spl.js --repl`
      (a terminal, a script, a model) and `--commands --json` (every command, its arguments, label, tip and range); on
      the accessible surface an input and its live region (the palette on `/` that docs/ACCESSIBLE.md planned is this).
+   *(Built, 2026-12-11: the session (`S88Spl.session`), the words, playing (`play`, `stop`, `loop`, `ls`, `lx`), short
+   forms (p, s, l, u, r, h, w to start; one's own kept in localStorage), `in` and `out` of a section, scene, track or
+   pattern (a section by number or its scene's name; t, k and i filled from the part), history and `!n`, Tab completion,
+   the signature and tip or the parse error as you type (in the console and in SCRIPT). HI-RES's strip, LO-RES's
+   CONSOLE card, `tools/spl.js --repl` and `--commands --json`. For a screen reader now: the line a labelled text box,
+   what it says read out in a polite live region. Code: `ui/os/app/console.js`; tests: `tests/ui/console.js`. Still to
+   come: `hear`, F1 and a command browser in the console, colour, a choice's values in completion, and the accessible
+   surface's own input when that surface is built.)*
 6. The factory's designs and the genres' recipes as scripts.
 7. The tests' set-ups as SPL.
 8. The algorithms: the band's composer and the genre machinery, once SPL is fast enough (a run compiled to closures,

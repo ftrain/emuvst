@@ -409,9 +409,27 @@ function textFocus() {
       if (!TI.active()) { try { TI.t.focus({ preventScroll: true }); } catch (e) { TI.t.focus(); } }
     } else if (TI.active()) { TI.t.value = ''; TI.t.blur(); if (cv.focus) cv.focus(); }
   }
+  conSpeak(on);
   if (on !== typing) { typing = on; if (M.keyFocus) try { const p = M.keyFocus(on); if (p && p.catch) p.catch(() => {}); } catch (e) { /* the host keeps its keys */ } }
 }
 V.textFocus = textFocus;
+// THE CONSOLE, for a screen reader: the line being typed is a labelled text box (the prompt its name), and what the
+// console says is read out as it comes (a polite live region: a log). Only the console's; the accessible surface is
+// its own (docs/ACCESSIBLE.md).
+let conSaid = 0, conLive = /** @type {any} */ (null);
+/** @param {boolean} on */
+function conSpeak(on) {
+  if (!TI || typeof document === 'undefined') return;
+  const co = U.console, mine = on && !!K.edit && /^(console|lo\.con)\.field$/.test(/** @type {KitEdit} */ (K.edit).id);
+  if (mine) { TI.t.removeAttribute('aria-hidden'); TI.t.setAttribute('aria-label', 'CONSOLE ' + window.S88App.consolePrompt()); }
+  else if (TI.t.getAttribute('aria-hidden') !== 'true') { TI.t.setAttribute('aria-hidden', 'true'); TI.t.removeAttribute('aria-label'); }
+  if (co.n === conSaid) return;
+  const fresh = co.log.slice(-Math.min(co.log.length, co.n - conSaid)).filter(e => e.k !== 'in'); conSaid = co.n;
+  if (!fresh.length) return;
+  if (!conLive) { try { conLive = document.createElement('div'); conLive.setAttribute('role', 'log'); conLive.setAttribute('aria-live', 'polite');
+    Object.assign(conLive.style, { position: 'fixed', left: '-10000px', width: '1px', height: '1px', overflow: 'hidden' }); document.body.appendChild(conLive); } catch (e) { conLive = null; return; } }
+  conLive.textContent = fresh.map(e => (e.k === 'err' ? 'ERROR: ' : '') + e.s).join('. ');
+}
 
 // ======================================================================= the mouse and the keys
 const pos = (/** @type {MouseEvent} */ e) => { const r = cv.getBoundingClientRect(), w = G.W, h = G.H; return { x: (e.clientX - r.left) * w / (r.width || w), y: (e.clientY - r.top) * h / (r.height || h) }; }; // (in the mode's logical pixels)

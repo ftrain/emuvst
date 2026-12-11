@@ -78,6 +78,7 @@ DESIGN.
    accessibility gets easier". SPL 2: lists, maps, functions, FOR, WHILE, libraries (ui/spl/, euclid first), a seeded
    random source. The order of the port: the headless scripts and three voices done; the demo songs next (EUCLID), then
    the designs and genres, the tests' set-ups, THE CONSOLE for every surface, then the composer.)*
+   *(THE CONSOLE built, 2026-12-11: HI-RES's strip on the backtick, LO-RES's card, `tools/spl.js --repl`; spec 54 step 5.)*
 
 6. **THE RACKS: modular synths, EAST, WEST and the big 70s system** (Paul, 2026-12-11: "Could we build modular synths
    of the west coast, east coast, and emu styles?" "It'd be nice if they were visual with wires"). Built on the USER

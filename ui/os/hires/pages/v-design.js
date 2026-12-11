@@ -79,9 +79,20 @@ function script(x, y, w, h) {
   const r = K.panel(x, y, w, h, 'SCRIPT  ·  SPL ' + window.S88Spl.VERSION, { icon: 'shText' });
   K.button('sp.run', r.x, r.y, 70, 18, { cmd: 'spl.run', label: 'RUN', primary: true });
   K.button('sp.example', r.x + 74, r.y, 110, 18, { cmd: 'spl.example', label: 'AN EXAMPLE' });
-  const ey = r.y + 24, eh = r.h - 24 - (U.spl.err ? 30 : 0);
-  K.textArea('sp.src', r.x, ey, r.w, eh, { get: () => U.spl.src, set: (/** @type {string} */ v) => C.exec('spl.text', { value: v }), upper: false, max: 20000, font: 'ui', cmd: 'spl.text', tip: C.tipOf('spl.text', {}), allowEmpty: true });
-  if (U.spl.err) G.wrap('LINE ' + U.spl.line + ': ' + U.spl.err, r.w, 'small').slice(0, 2).forEach((s, i) => G.text(r.x, ey + eh + 8 + i * 11, s, 'rec', 'small'));
+  const ey = r.y + 24, eh = r.h - 24 - (U.spl.err ? 30 : 0) - 14;
+  K.textArea('sp.src', r.x, ey, r.w, eh, { get: () => U.spl.src, set: (/** @type {string} */ v) => C.exec('spl.text', { value: v }), upper: false, max: 20000, font: 'ui', cmd: 'spl.text', tip: C.tipOf('spl.text', {}), allowEmpty: true,
+    onKey: (/** @type {KeyboardEvent} */ e, /** @type {KitEdit} */ ed) => { if (e.key !== 'Tab' || e.shiftKey) return false; // Tab: the word before the caret completed
+      const v = ed.value, ls = v.lastIndexOf('\n', ed.caret - 1) + 1, before = v.slice(ls, ed.caret), c = window.S88App.consoleComplete(before, true);
+      if (c.text !== before) { ed.value = v.slice(0, ls) + c.text + v.slice(ed.caret); ed.caret = ed.anchor = ls + c.text.length; }
+      if (c.list.length) Host.say(c.list.slice(0, 12).join('  ') + (c.list.length > 12 ? '  ...' : ''));
+      return true; } });
+  // as it is typed: where the script fails to parse, else the command on the caret's line (its arguments and tip)
+  const ed = K.edit && K.edit.id === 'sp.src' ? K.edit : null, src = ed ? ed.value : U.spl.src, hy = ey + eh + 7;
+  const pr = /** @type {any} */ (window.S88Spl.parse(src));
+  if (!pr.ok) G.text(r.x, hy, G.fit('× LINE ' + pr.line + ': ' + pr.error, r.w, 'small'), 'rec', 'small');
+  else if (ed) { const at = src.lastIndexOf('\n', ed.caret - 1) + 1, nl = src.indexOf('\n', ed.caret), h = window.S88App.consoleHint(src.slice(at, nl < 0 ? src.length : nl));
+    if (h.sig) G.text(r.x, hy, G.fit(h.sig + (h.tip ? '   ' + h.tip : ''), r.w, 'small'), 'g5', 'small'); }
+  if (U.spl.err) G.wrap('LINE ' + U.spl.line + ': ' + U.spl.err, r.w, 'small').slice(0, 2).forEach((s, i) => G.text(r.x, ey + eh + 14 + 8 + i * 11, s, 'rec', 'small'));
 }
 /** what the last run said @param {number} x @param {number} y @param {number} w @param {number} h */
 function scriptSide(x, y, w, h) {
