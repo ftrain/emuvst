@@ -23,7 +23,9 @@ const { B, box, save, edit, hash, thumbs, log, nextOf, ahead, music, rnd, boxGen
 /** @type {VidVideo | null} */
 let shown = null;
 let shownKey = '';
-B.preview = (/** @type {number} */ n) => { const b = B.boxes()[n]; if (!b) return null; const k = n + JSON.stringify(b) + B.saysNow(b); if (k !== shownKey) { shownKey = k; shown = B.videoOf(b); grabFor = n; grabAt = 0; } return shown; };
+let shownAt = 0;
+B.preview = (/** @type {number} */ n) => { const b = B.boxes()[n]; if (!b) return null; const k = n + JSON.stringify(b) + B.saysNow(b); if (k !== shownKey) { shownKey = k; shownAt = K.now(); shown = B.videoOf(b); grabFor = n; grabAt = b.kind === 'AD' ? -20 : 0; }
+  return b.kind === 'AD' ? B.videoOf(b, null, undefined, K.now() - shownAt) : shown; }; // (an ad plays, from its start, while its box is the one picked)
  let grabFor = -1, grabAt = 0;
 B.grab = () => {
   if (grabFor < 0 || !vid.ready()) return;
@@ -58,7 +60,7 @@ const show = async (/** @type {number} */ n, /** @type {number} */ loop, /** @ty
 B.step = (/** @type {number} */ now) => {
   const st = B.st(); if (!st.on) return false;
   const l = B.boxes(), b = l[st.at];
-  if (b) { const prev = l[st.prev], p = (now - st.t0) / B.WIPE_MS; vid.override = B.videoOf(b, prev && st.prev !== st.at && b.wipe >= 0 ? prev : null, p); }
+  if (b) { const prev = l[st.prev], p = (now - st.t0) / B.WIPE_MS; vid.override = B.videoOf(b, prev && st.prev !== st.at && b.wipe >= 0 ? prev : null, p, now - st.t0); }
   if (st.making || now < st.until) return false;
   const nx = nextOf(st.at, st.loop);
   if (!nx) { B.stop(); return false; }

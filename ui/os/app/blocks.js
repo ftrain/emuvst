@@ -10,7 +10,12 @@ const A = window.S88App;
 const B = A.channel = /** @type {BlocksChannel} */ ({}); // (filled in below, and by os/hires/channel.js)
 // ======================================================================= the boxes
 B.MAX = 24;
-B.KINDS = ['CARD', 'CLOCK', 'WEATHER', 'NONE'];
+// the tiles a page (three a row, two rows); the tile that adds a box is one more, so 6, 12 and 18 boxes leave it a page
+// of its own, which no box's tile can show: the page is the screen's (ui.boxPg; -1: the page of the box picked)
+B.PER = 6;
+B.pages = () => { const n = B.boxes().length; return Math.max(1, Math.ceil((n < B.MAX ? n + 1 : n) / B.PER)); };
+B.page = () => { const u = vid.ui(), pg = u.boxPg == null ? -1 : u.boxPg | 0; return Host.clamp(pg >= 0 ? pg : Math.floor(Host.clamp(u.box | 0, 0, Math.max(0, B.boxes().length - 1)) / B.PER), 0, B.pages() - 1); };
+B.KINDS = ['CARD', 'CLOCK', 'WEATHER', 'NONE', 'AD'];
 B.BACKS = ['PLASMA', 'BARS', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'GRID', 'SWOOP', 'GLOBE', 'FLARE', 'LASER'];
 B.SECS = [2, 600];
 // how long a box is on: SECONDS (its secs), BARS (its bars at the tempo of what plays), or SONG (the music's own
@@ -27,12 +32,13 @@ B.LOG = 40;
 B.STATION = 'STELLATE 88';
 const KEY = 's88.vse.blocks';
 /** @type {(o?: Partial<ChannelBox> | null) => ChannelBox} */
-const box = o => Object.assign({ bg: 'PLASMA', seed: 1, speed: 64, k: [0, 0, 0, 0, 0, 0, 0, 0], kind: 'CARD', text: '', font: 'WIDE', look: 'CHROME', crawl: '', music: 'YOUR SONG', secs: 8, len: 'SECONDS', bars: 8, wipe: 0, every: 1, skip: 0 }, o || {});
+const box = o => Object.assign({ ad: '', bg: 'PLASMA', seed: 1, speed: 64, k: [0, 0, 0, 0, 0, 0, 0, 0], kind: 'CARD', text: '', font: 'WIDE', look: 'CHROME', crawl: '', music: 'YOUR SONG', secs: 8, len: 'SECONDS', bars: 8, wipe: 0, every: 1, skip: 0 }, o || {});
 // a first rundown: something on the air at once (your song under all three, so the music never stops between them)
 B.first = () => [
   box({ bg: 'PLASMA', seed: 7, k: [3, 64, 30, 7, 0], text: 'STELLATE 88/ON THE AIR', secs: 8, wipe: -1 }),
   box({ bg: 'STARS', seed: 3, speed: 120, k: [200, 200, 255, 2, 2], kind: 'CLOCK', look: 'NEON', secs: 6, wipe: 8 }),
   box({ bg: 'BARS', seed: 5, k: [0, 0, 0, 0, 1], kind: 'WEATHER', look: 'SOLID', font: 'SANS', crawl: 'THANK YOU FOR WATCHING   *   MORE AFTER THIS', secs: 10, wipe: 0 }),
+  box({ kind: 'AD', ad: 'LUNAR LANES', secs: 10, wipe: -1, crawl: 'PAID FOR BY THE SPONSOR' }),
 ];
 /** @type {ChannelBox[] | null} */
 let list = null;
@@ -46,16 +52,89 @@ B.wall = () => Date.now();
 const hash = (/** @type {number} */ a, /** @type {number} */ b) => { let h = (a * 2654435761 + b * 40503) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return h >>> 0; };
 B.temp = ms => { const d = new Date(ms), h = d.getHours() + d.getMinutes() / 60; return Math.round(52 + 9 * Math.sin((h - 9) / 24 * 2 * Math.PI) + (hash(d.getDate(), 7) % 5) - 2); };
 B.clock = ms => { const d = new Date(ms), h = d.getHours(), m = d.getMinutes(); return ((h + 11) % 12 + 1) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
-B.says = b => b.kind === 'CLOCK' ? 'THE TIME/' + B.clock(B.wall()) : b.kind === 'WEATHER' ? 'TEMP/' + B.temp(B.wall()) + 'F' : b.kind === 'NONE' ? '' : (b.text || '');
-B.saysNow = b => b.kind === 'CLOCK' ? B.clock(B.wall()) : b.kind === 'WEATHER' ? B.temp(B.wall()) + 'F' : b.kind === 'NONE' ? '' : (b.text || '');
+B.says = b => b.kind === 'AD' ? B.adOf(b).lines.join(' · ').replace(/\//g, ' ') : b.kind === 'CLOCK' ? 'THE TIME/' + B.clock(B.wall()) : b.kind === 'WEATHER' ? 'TEMP/' + B.temp(B.wall()) + 'F' : b.kind === 'NONE' ? '' : (b.text || '');
+B.saysNow = b => b.kind === 'CLOCK' ? B.clock(B.wall()) : b.kind === 'WEATHER' ? B.temp(B.wall()) + 'F' : b.kind === 'NONE' || b.kind === 'AD' ? '' : (b.text || '');
 B.presetsOf = b => vid.PRESETS[b.bg] || [];
+// ======================================================================= the ads (roadmap 4.4)
+// An ad is a short moving clip made of what the VSE-88 has, and nothing else: four channels (two pictures, two WORDS),
+// cues against its own clock (a wipe from the first picture to the second, with its edge; text on a cue for each
+// line), and moves (a channel's zoom, place, turn or fader run from one value to another over some steps: the DVE).
+// Each is priced to the chip: away from its wipe and its entrances it fits a frame's cycles (8 a pixel), so it runs at
+// the full frame rate. Data, as a song's video is: {name, bpm, bars, lines, master, channels, cues, moves}. Every business is made up.
+const preset = (/** @type {string} */ g, /** @type {string} */ name) => { const p = (vid.PRESETS[g] || []).find(q => q[0] === name); return p ? { gen: g, k: p[1].concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8), speed: p[2] } : { gen: g }; };
+const W = (/** @type {string} */ n) => Math.max(0, vid.WIPES.indexOf(n));
+// how a line comes on: each a list of moves for a WORDS channel from step `at`
+/** @type {Record<string, (ch: number, at: number) => AdMove[]>} */
+const ENTER = {
+  ZOOM: (ch, at) => [{ ch, key: 'zoom', from: 48, to: 256, at, len: 6 }],
+  POP: (ch, at) => [{ ch, key: 'zoom', from: 352, to: 256, at, len: 4 }],
+  SLIDE: (ch, at) => [{ ch, key: 'x', from: 320, to: 0, at, len: 6 }],
+  DROP: (ch, at) => [{ ch, key: 'y', from: -160, to: 0, at, len: 6 }],
+  SPIN: (ch, at) => [{ ch, key: 'rotY', from: 90, to: 0, at, len: 8 }],
+  TUMBLE: (ch, at) => [{ ch, key: 'rotX', from: -90, to: 0, at, len: 8 }, { ch, key: 'zoom', from: 128, to: 256, at, len: 8 }],
+  ROLL: (ch, at) => [{ ch, key: 'rotZ', from: -180, to: 0, at, len: 8 }, { ch, key: 'zoom', from: 64, to: 256, at, len: 8 }],
+};
+/** @type {(o: { name: string, bpm: number, lines: string[], a: Partial<VidChannel>, b: Partial<VidChannel>, title: Partial<VidChannel>, words: Partial<VidChannel>, wipe: string, edge?: Partial<VidCue>, enter: string[], master?: Partial<VidMaster>, push?: number }) => BlocksAd} */
+const mkAd = o => {
+  const cues = /** @type {Partial<VidCue>[]} */ ([
+    { bar: 0, ch: 0, do: 'CUT IN' }, { bar: 0, ch: 1, do: 'CUT IN' }, { bar: 0, ch: 1, do: 'WORDS', text: o.lines[0] },
+    Object.assign({ bar: 2, ch: 2, do: 'WIPE IN', wipe: W(o.wipe), beats: 2 }, o.edge || {}), Object.assign({ bar: 2, ch: 3, do: 'WIPE IN', wipe: W(o.wipe), beats: 2 }, o.edge || {}),
+    // (the first picture and the title go as the second comes: the same wipe, the other way round, so each pixel is one or the other)
+    Object.assign({ bar: 2, ch: 0, do: 'WIPE OUT', wipe: W(o.wipe), beats: 2 }, o.edge || {}, { rev: 1, border: 0 }), Object.assign({ bar: 2, ch: 1, do: 'WIPE OUT', wipe: W(o.wipe), beats: 2 }, o.edge || {}, { rev: 1, border: 0 }),
+    { bar: 2, ch: 3, do: 'WORDS', text: o.lines[1] }, { bar: 3, ch: 3, do: 'WORDS', text: o.lines[2] }, { bar: 4, ch: 3, do: 'WORDS', text: o.lines[3] },
+  ]).map(c => Object.assign({ wipe: 0, beats: 4, soft: 0, border: 0, bcol: 0, rev: 0, text: '' }, c));
+  const moves = /** @type {AdMove[]} */ ([]).concat(ENTER[o.enter[0]](1, 0), ENTER[o.enter[1]](3, 48), ENTER[o.enter[2]](3, 64),
+    // (the second picture pushed in on, slowly, while its lines change)
+    o.push ? [{ ch: 2, key: 'zoom', from: 256, to: o.push, at: 32, len: 48 }] : []);
+  return { name: o.name, bpm: o.bpm, bars: 5, lines: o.lines, master: o.master || {}, cues: /** @type {VidCue[]} */ (cues), moves,
+    channels: [Object.assign({ fader: 255, blend: 'ADD' }, o.a), Object.assign({ gen: 'WORDS', fader: 255, blend: 'KEY' }, o.title), Object.assign({ fader: 255, blend: 'KEY' }, o.b), Object.assign({ gen: 'WORDS', fader: 255, blend: 'KEY' }, o.words)] };
+};
+B.ADS = [
+  mkAd({ name: 'LUNAR LANES', bpm: 120, lines: ['LUNAR/LANES', 'BOWL TILL/MIDNIGHT', '2 GAMES/ONE DOLLAR', 'ROUTE 9/BY THE MALL'], a: Object.assign(preset('STARS', 'HYPERSPACE'), { seed: 3 }), b: Object.assign(preset('BARS', 'DISCO'), { seed: 5 }),
+    title: { font: 'WIDE', look: 'CHROME' }, words: { font: 'SPORT', look: 'NEON' }, wipe: 'IRIS OUT', edge: { border: 6, bcol: 2 }, enter: ['ZOOM', 'SLIDE', 'POP'], push: 320 }),
+  mkAd({ name: 'CARPET COMET', bpm: 112, lines: ['CARPET/COMET', 'WALL TO WALL/SAVINGS', 'SHAG 4.99/A YARD', 'SALE ENDS/SUNDAY'], a: Object.assign(preset('CYCLE', 'DISCO FLOOR'), { seed: 4 }), b: Object.assign(preset('PLASMA', 'LAVA LAMP'), { seed: 11 }),
+    title: { font: 'SLAB', look: 'AIRBRUSH' }, words: { font: 'SANS', look: 'SOLID' }, wipe: 'BLINDS', edge: { soft: 12 }, enter: ['DROP', 'POP', 'SLIDE'], push: 300 }),
+  mkAd({ name: 'MISTER MANIFOLD', bpm: 132, lines: ['MISTER/MANIFOLD', 'MUFFLERS/WHILE YOU WAIT', 'IN AND OUT/IN 30 MINUTES', 'ELM AT 4TH/FREE COFFEE'], a: Object.assign(preset('TUNNEL', 'BRICK PIPE'), { seed: 2 }), b: Object.assign(preset('GRID', 'SUNSET DRIVE'), { seed: 6 }),
+    title: { font: 'STENCIL', look: 'SOLID' }, words: { font: 'TECHNO', look: 'CHROME' }, wipe: 'DOORS OUT', edge: { border: 4, bcol: 0 }, enter: ['SPIN', 'TUMBLE', 'SLIDE'], master: { trails: 60 } }),
+  mkAd({ name: 'AQUA DREAM WATERBEDS', bpm: 100, lines: ['AQUA DREAM', 'WATERBEDS', 'SLEEP ON/A WAVE', 'NO MONEY DOWN/OPEN SUNDAYS'], a: Object.assign(preset('SWOOP', 'WAVES'), { seed: 8 }), b: Object.assign(preset('PLASMA', 'OWN'), { seed: 21, k: [2, 90, 40, 2, 1, 0, 0, 0], speed: 30 }),
+    title: { font: 'SCRIPT', look: 'AIRBRUSH' }, words: { font: 'ROUND', look: 'SOLID' }, wipe: 'WAVE', edge: { soft: 24 }, enter: ['ROLL', 'ZOOM', 'DROP'], push: 340 }),
+  mkAd({ name: 'TAN-O-TRON AND VIDEO', bpm: 126, lines: ['TAN-O-TRON/AND VIDEO', 'RENT 2 TAPES', 'TAN FREE', 'OPEN LATE/NEXT TO THE ARCADE'], a: Object.assign(preset('FLARE', 'SUNRISE'), { seed: 9 }), b: Object.assign(preset('LASER', 'NIGHTCLUB'), { seed: 3 }),
+    title: { font: 'TECHNO', look: 'CHROME' }, words: { font: 'WIDE', look: 'NEON' }, wipe: 'PINWHEEL', edge: { border: 5, bcol: 5 }, enter: ['TUMBLE', 'POP', 'POP'] }),
+  mkAd({ name: 'THE PIE ORBIT', bpm: 108, lines: ['THE PIE/ORBIT', 'PIE ALL NIGHT', 'COFFEE/25 CENTS', 'EXIT 12/WE NEVER CLOSE'], a: Object.assign(preset('GLOBE', 'THE NEWS'), { seed: 5 }), b: Object.assign(preset('CUBE', 'SPINNER'), { seed: 7 }),
+    title: { font: 'SERIF', look: 'CHROME' }, words: { font: 'NEWS', look: 'SOLID' }, wipe: 'CLOCK', edge: { border: 3, bcol: 2 }, enter: ['ZOOM', 'SPIN', 'SLIDE'], push: 288 }),
+];
+B.adNames = () => B.ADS.map(a => a.name);
+B.adOf = b => B.ADS.find(a => a.name === b.ad) || B.ADS[0];
+B.adMs = ad => Math.round(ad.bars * 4 * 60000 / ad.bpm);
+// where the ad is ms into it: its step (16 a bar at its own tempo), round again when it is over
+B.adPos = (ad, ms) => { const len = ad.bars * 16, p = Math.max(0, ms) / (60000 / ad.bpm / 4); return p - Math.floor(p / len) * len; };
+const ease = (/** @type {number} */ p) => 1 - (1 - p) * (1 - p);
+// the ad as the chip's video, ms into it: each channel where its cues leave it (in, out, part way through a wipe with
+// its edge), a WORDS channel saying what its cue says, and the moves
+B.adVideo = (ad, ms) => {
+  const pos = B.adPos(ad, ms), s = /** @type {Song} */ (/** @type {unknown} */ ({ video: { cues: ad.cues } })), v = vid.defVideo();
+  v.channels = [0, 1, 2, 3].map(i => {
+    const c = /** @type {VidChannel & { cut?: object, edge?: object }} */ (Object.assign(vid.defChannel(i), ad.channels[i]));
+    c.cut = vid.cueState(s, i, pos); c.edge = vid.cueEdge(s, i, pos);
+    if (c.cut.pos >= 256) { c.cut = { wipe: -1, pos: 256 }; c.edge = { soft: 0, border: 0, bcol: 0xFFF, rev: 0 }; } // (a wipe done is a channel in: no cycles for its ramp)
+    if (c.gen === 'WORDS') c.text = vid.cueText(s, i, pos).slice(0, 49);
+    if (c.cut.wipe >= 0 && c.cut.pos === 0) c.mute = 1; // (out: muted, so the chip spends no cycles on a channel no one sees)
+    return c;
+  });
+  // (a move not yet begun leaves the channel as it is: a line's entrance is its own, not the line before's)
+  for (const m of ad.moves) if (pos >= m.at) (/** @type {Record<string, any>} */ (/** @type {unknown} */ (v.channels[m.ch])))[m.key] = Math.round(m.from + (m.to - m.from) * ease(Math.min(1, (pos - m.at) / Math.max(1, m.len))));
+  v.master = Object.assign(vid.master(M.song), { pulse: 0, trails: 0, echo: 0, scan: 0 }, ad.master);
+  return v;
+};
 // ======================================================================= a box as the chip's video
 // Channel 1 its picture, 2 its words over it (KEYed); in its first second the box before stays on 1 and 2 and this
 // one comes in over it on 3 and 4, by its wipe
 const chanOf = (/** @type {ChannelBox} */ b, /** @type {boolean} */ words) => words
   ? Object.assign(vid.defChannel(1), { gen: 'WORDS', text: B.saysNow(b).slice(0, 49), font: b.font, look: b.look, fader: B.saysNow(b) ? 255 : 0, blend: 'KEY', seed: (b.seed | 0) + 1 })
   : Object.assign(vid.defChannel(0), { gen: b.bg, seed: b.seed | 0 || 1, speed: b.speed == null ? 64 : b.speed, k: (b.k || []).slice(0, 8), fader: 255, blend: 'ADD' });
-B.videoOf = (b, prev, p) => {
+B.videoOf = (b, prev, p, ms) => {
+  if (b.kind === 'AD') return B.adVideo(B.adOf(b), ms || 0); // (an ad has all four channels: it cuts in, and the box after it cuts or wipes from black)
+  if (prev && prev.kind === 'AD') prev = null;
   const v = vid.defVideo(), off = (/** @type {number} */ i) => Object.assign(vid.defChannel(i), { fader: 0 });
   if (prev && p !== undefined && p < 1) {
     const cut = { wipe: b.wipe < 0 ? -1 : b.wipe | 0, pos: Math.round(p * 256) };
@@ -130,16 +209,18 @@ B.musics = () => ['YOUR SONG'].concat((B.kept() || M.song).scenes.map((sc, i) =>
 // the boxes' commands (ON THE AIR, which drives the chip, is the screen's: os/hires/channel.js)
 /** @type {CommandSpec[]} */
 const BOX_DEFS = [
-  { id: 'vid.boxPick', args: { n: 'int' }, label: 'A BOX', noIcon: 'its tile', tip: (c, a) => 'Open box ' + ((a.n | 0) + 1), on: (c, a) => (vid.ui().box | 0) === (a.n | 0), gen: boxGen(), run: (c, a) => { vid.ui().box = Host.clamp(a.n | 0, 0, B.boxes().length - 1); } },
+  { id: 'vid.boxPick', args: { n: 'int' }, label: 'A BOX', noIcon: 'its tile', tip: (c, a) => 'Open box ' + ((a.n | 0) + 1), on: (c, a) => (vid.ui().box | 0) === (a.n | 0), gen: boxGen(), run: (c, a) => { vid.ui().box = Host.clamp(a.n | 0, 0, B.boxes().length - 1); vid.ui().boxPg = -1; } },
+  { id: 'vid.boxPage', args: { value: 'int' }, label: 'PAGE OF BOXES', noIcon: 'its number', tip: (c, a) => a.value != null ? 'Page ' + ((a.value | 0) + 1) + ' of the boxes' : 'A page of the boxes',
+    get: () => B.page(), when: () => B.pages() > 1, gen: (c, r) => B.pages() > 1 ? { value: rnd(r, B.pages()) } : null, run: (c, a) => { vid.ui().boxPg = Host.clamp(a.value | 0, 0, B.pages() - 1); } },
   { id: 'vid.boxAdd', args: {}, label: 'ADD A BOX', icon: 'plus', tip: 'A new box at the end: a picture, words and music', when: () => B.boxes().length < B.MAX, gen: () => ({}),
-    run: () => { const l = B.boxes(), last = l[l.length - 1], n = l.length; l.push(box({ bg: B.BACKS[n % B.BACKS.length], seed: 1 + n * 7, text: 'BOX ' + (n + 1), music: last ? last.music : 'YOUR SONG' })); save(); vid.ui().box = n; } },
+    run: () => { const l = B.boxes(), last = l[l.length - 1], n = l.length; l.push(box({ bg: B.BACKS[n % B.BACKS.length], seed: 1 + n * 7, text: 'BOX ' + (n + 1), music: last ? last.music : 'YOUR SONG' })); save(); vid.ui().box = n; vid.ui().boxPg = -1; } },
   { id: 'vid.boxDup', args: { n: 'int' }, label: 'DUPLICATE', icon: 'dup', tip: 'A copy of the box, after it', when: () => B.boxes().length < B.MAX, gen: boxGen(),
-    run: (c, a) => { const l = B.boxes(), n = a.n | 0; if (!l[n]) return; l.splice(n + 1, 0, box(JSON.parse(JSON.stringify(l[n])))); save(); thumbs.splice(n + 1, 0, thumbs[n] || null); vid.ui().box = n + 1; } },
+    run: (c, a) => { const l = B.boxes(), n = a.n | 0; if (!l[n]) return; l.splice(n + 1, 0, box(JSON.parse(JSON.stringify(l[n])))); save(); thumbs.splice(n + 1, 0, thumbs[n] || null); vid.ui().box = n + 1; vid.ui().boxPg = -1; } },
   { id: 'vid.boxDel', args: { n: 'int' }, label: 'DELETE BOX', icon: 'del', tip: 'Take the box out of the row', when: () => B.boxes().length > 1, gen: boxGen(),
-    run: (c, a) => { const l = B.boxes(), n = a.n | 0; if (!l[n] || l.length < 2) return; l.splice(n, 1); thumbs.splice(n, 1); save(); vid.ui().box = Math.min(n, l.length - 1); } },
+    run: (c, a) => { const l = B.boxes(), n = a.n | 0; if (!l[n] || l.length < 2) return; l.splice(n, 1); thumbs.splice(n, 1); save(); vid.ui().box = Math.min(n, l.length - 1); vid.ui().boxPg = -1; } },
   { id: 'vid.boxMove', args: { n: 'int', d: 'int' }, label: 'MOVE BOX', noIcon: 'an arrow', tip: (c, a) => (a.d | 0) < 0 ? 'Move the box earlier' : 'Move the box later', gen: boxGen((c, r) => ({ d: r() < 0.5 ? -1 : 1 })),
     when: (c, a) => { const to = (a.n | 0) + ((a.d | 0) < 0 ? -1 : 1); return to >= 0 && to < B.boxes().length; },
-    run: (c, a) => { const l = B.boxes(), n = a.n | 0, to = n + ((a.d | 0) < 0 ? -1 : 1); if (!l[n] || to < 0 || to >= l.length) return; [l[n], l[to]] = [l[to], l[n]]; [thumbs[n], thumbs[to]] = [thumbs[to], thumbs[n]]; save(); vid.ui().box = to; } },
+    run: (c, a) => { const l = B.boxes(), n = a.n | 0, to = n + ((a.d | 0) < 0 ? -1 : 1); if (!l[n] || to < 0 || to >= l.length) return; [l[n], l[to]] = [l[to], l[n]]; [thumbs[n], thumbs[to]] = [thumbs[to], thumbs[n]]; save(); vid.ui().box = to; vid.ui().boxPg = -1; } },
   { id: 'vid.boxSkip', args: { n: 'int' }, label: 'SKIP', icon: 'mute', tip: 'Leave the box out of the loop, kept in the row', on: (c, a) => !!(B.boxes()[a.n | 0] || {}).skip, gen: boxGen(),
     run: (c, a) => { edit(a.n | 0, b => { b.skip = b.skip ? 0 : 1; }); } },
   pick('vid.boxBg', 'bg', 'PICTURE', () => B.BACKS, 'What the box shows behind its words'),
@@ -147,7 +228,11 @@ const BOX_DEFS = [
     run: (c, a) => { edit(a.n | 0, b => { const p = B.presetsOf(b)[a.value | 0]; if (p) { b.k = p[1].concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8); b.speed = p[2]; } }); } },
   { id: 'vid.boxRandom', args: { n: 'int' }, label: 'RANDOM PICTURE', icon: 'dice', tip: 'A new picture for the box, within taste', gen: boxGen(),
     run: (c, a) => { edit(a.n | 0, b => { const r = Math.random; b.bg = B.BACKS[rnd(r, B.BACKS.length)]; b.seed = 1 + rnd(r, 9999); b.k = (vid.KNOBS[b.bg] || []).map(d => r() < 0.3 ? 0 : d.opts ? rnd(r, d.opts.length) : (d.lo || 0) + rnd(r, (d.hi || 0) - (d.lo || 0) + 1)).concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8); }); } },
-  pick('vid.boxKind', 'kind', 'WORDS', () => B.KINDS, 'Your words, the time, the temperature, or none'),
+  (() => { const d = pick('vid.boxKind', 'kind', 'WORDS', () => B.KINDS, 'Your words, the time, the temperature, none, or an AD'), run = /** @type {(c: CommandCtx, a: CommandArgs) => void} */ (d.run);
+    // (made an AD: an ad of its own, and the box as long as the ad runs)
+    d.run = (c, a) => { run(c, a); edit(a.n | 0, q => { if (q.kind === 'AD' && !B.ADS.some(x => x.name === q.ad)) { q.ad = B.ADS[(a.n | 0) % B.ADS.length].name; q.len = 'SECONDS'; q.secs = Math.round(B.adMs(B.adOf(q)) / 1000); } }); }; return d; })(),
+  { id: 'vid.boxAd', args: { n: 'int', value: 'int' }, label: 'THE AD', noIcon: 'a choice', tip: 'Which ad the box plays: a short clip for a made-up business', get: (c, a) => Math.max(0, B.adNames().indexOf((B.boxes()[a.n | 0] || {}).ad || '')),
+    gen: boxGen((c, r) => ({ value: rnd(r, B.ADS.length) })), run: (c, a) => { edit(a.n | 0, q => { q.ad = B.ADS[Host.clamp(a.value | 0, 0, B.ADS.length - 1)].name; q.len = 'SECONDS'; q.secs = Math.round(B.adMs(B.adOf(q)) / 1000); }); } },
   pick('vid.boxFont', 'font', 'FONT', () => vid.FONTS.slice(0, (vid.cartIn ? vid.cartIn() : true) ? 12 : 4), 'The face the words are set in'),
   pick('vid.boxLook', 'look', 'LOOK', () => vid.LOOKS, 'How the words are finished'),
   text('vid.boxText', 'text', 'ITS WORDS', 49, 'What the box says. / starts line 2'),

@@ -21,7 +21,7 @@ vid.LOOKS = ['CHROME', 'AIRBRUSH', 'NEON', 'SOLID'];
 vid.BLENDS = ['ADD', 'MULTIPLY', 'SCREEN', 'DIFFERENCE', 'KEY'];
 vid.FPS = [30, 25];
 vid.TRIGS = ['NOTES', 'SYLLABLES'];
-vid.CUE_DO = ['CUT IN', 'CUT OUT', 'WIPE IN', 'WIPE OUT'];
+vid.CUE_DO = ['CUT IN', 'CUT OUT', 'WIPE IN', 'WIPE OUT', 'WORDS'];
 // the wipe ROM's 32 ramps (src/vse88/Vse88.cpp wipeAt), by name
 vid.WIPES = ['LEFT', 'RIGHT', 'DOWN', 'UP', 'DIAG L', 'DIAG R', 'BOX OUT', 'BOX IN', 'IRIS OUT', 'IRIS IN', 'DIAMOND', 'CLOCK',
   'ANTICLOCK', 'BLINDS', 'BLINDS V', 'CHECKER', 'DOORS OUT', 'DOORS IN', 'SPLIT OUT', 'SPLIT IN', 'DISSOLVE', 'BLOCKS', 'SLANT',
@@ -93,7 +93,7 @@ vid.then = (s, ops, f) => ops.concat(f(O.applyAll(s, ops)));
 // A cue that brings a channel in must be seen (Paul: "CUES don't seem to do anything": the first cue wiped in channel 2,
 // whose fader a new song keeps down): a channel some cue brings in, faded down or muted, is brought up with it
 vid.showOps = (s, ch) => {
-  if (!vid.cues(s).some(c => c.ch === ch && /IN$/.test(c.do))) return [];
+  if (!vid.cues(s).some(c => c.ch === ch && /IN$|^WORDS$/.test(c.do))) return [];
   const c = vid.chan(s, ch);
   /** @type {Op[]} */
   let ops = [];
@@ -110,7 +110,17 @@ vid.cueSetOps = (s, k, key, value) => {
   return vid.then(s, vid.setOps(s, ['cues'], vid.cues(s).map((c, j) => j === k ? q : c).sort(byTime)), t => vid.showOps(t, q.ch));
 };
 // the cue each channel is on at step pos (its index in the list; -1 none): the CUES view marks them while playing
-vid.cueNow = (s, pos) => { const l = vid.cues(s), out = [-1, -1, -1, -1]; l.forEach((c, k) => { if (c.bar * 16 <= pos) out[c.ch & 3] = k; }); return out; };
+vid.cueNow = (s, pos) => { const l = vid.cues(s), out = [-1, -1, -1, -1]; l.forEach((c, k) => { if (c.do !== 'WORDS' && c.bar * 16 <= pos) out[c.ch & 3] = k; }); return out; };
+// Text on a cue: a WORDS cue gives its channel its text from its bar on, until the channel's next WORDS cue; it moves
+// nothing (the channel stays in or out as its other cues leave it). The WORDS cue each channel is on at step pos (-1 none)
+vid.cueWordsNow = (s, pos) => { const l = vid.cues(s), out = [-1, -1, -1, -1]; l.forEach((c, k) => { if (c.do === 'WORDS' && c.bar * 16 <= pos) out[c.ch & 3] = k; }); return out; };
+// what the channel's cue says at step pos: '' with no WORDS cue yet, or one with no text (the channel's own words then)
+vid.cueText = (s, ch, pos) => { const q = vid.cues(s)[vid.cueWordsNow(s, pos)[ch & 3]]; return q ? String(q.text || '') : ''; };
+// a WORDS cue at a bar on a channel: made, or the one already there given the text (so a line of SPL said twice is one cue)
+vid.cueWordsOps = (s, bar, ch, text) => {
+  const k = vid.cues(s).findIndex(c => c.do === 'WORDS' && c.bar === bar && c.ch === ch);
+  return k >= 0 ? vid.cueSetOps(s, k, 'text', text) : vid.cueAddOps(s, { bar, ch, do: 'WORDS', text });
+};
 vid.clipOps = (s, slot, clip) => { const l = vid.clips(s).slice(); while (l.length <= slot) l.push(null); l[slot] = clip; while (l.length && !l[l.length - 1]) l.pop(); return vid.setOps(s, ['clips'], l); };
 // which track's notes a channel follows (track.vid = channel + 1; the first such track); -1 none
 vid.fromOf = (s, i) => s.tracks.findIndex(t => ((t.vid || 0) | 0) === i + 1);
@@ -263,7 +273,7 @@ vid.inUse = s => !!(s && (s.video || s.tracks.some(t => ((t.vid || 0) | 0) > 0))
 // ======================================================================= the screen's state: the channel whose card shows, the view
 // (and WIPES: the wipe sheet, its family and page, the cue it picks for)
 /** @type {VidUi} */
-const VID_SHAPE = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0, clip: 0, lib: 0, libN: 0 };
+const VID_SHAPE = { sel: 0, view: 0, fam: 0, page: 0, cue: 0, full: 0, box: 0, boxPg: -1, clip: 0, lib: 0, libN: 0 };
 St.SHAPE.vid = VID_SHAPE;
 // (by number, as the songs and the tests keep them: SETUP was MASTER, BLOCKS was CABLE; SOURCE is the channel's page)
 vid.VIEWS = ['CHANNELS', 'SETUP', 'CLIPS', 'CUES', 'WIPES', 'BLOCKS', 'SOURCE', 'LIBRARY', 'PAINT']; // (PAINT: 43.18, os/app/paint.js)
@@ -453,9 +463,9 @@ const clipKey = (/** @type {Song} */ s) => vid.clips(s).map(c => c ? c.name + ':
 // it in. Without cues a channel is in. {wipe: -1 | 0..31, pos: 0..256}
 const cueAt = (/** @type {Song} */ s, /** @type {number} */ ch, /** @type {number} */ pos) => {
   /** @type {VidCue | null} */
-  let cur = null; for (const c of vid.cues(s)) if (c.ch === ch && c.bar * 16 <= pos) cur = c; return cur; };
+  let cur = null; for (const c of vid.cues(s)) if (c.ch === ch && c.do !== 'WORDS' && c.bar * 16 <= pos) cur = c; return cur; };
 vid.cueState = (s, ch, pos) => {
-  const mine = vid.cues(s).filter(c => c.ch === ch);
+  const mine = vid.cues(s).filter(c => c.ch === ch && c.do !== 'WORDS');
   if (!mine.length) return { wipe: -1, pos: 256 };
   const cur = cueAt(s, ch, pos);
   if (!cur) return /IN$/.test(mine[0].do) ? { wipe: 0, pos: 0 } : { wipe: -1, pos: 256 };
@@ -491,6 +501,25 @@ vid.TRY_MS = 1200;
 vid.override = null;
 // the karaoke title: the singer's pattern, where it is in it
 vid.titleNow = null;
+// SING ALONG (43.21): the microphone on (the host's: Host.mic), the score begun; off, the microphone closed. The
+// machine's, not the song's. Each tick of the chip while the song plays takes a moment of it (vid.singTake).
+let singOn = false;
+vid.singing = () => singOn;
+vid.sing = on => {
+  const KA = A.kara;
+  if (!on) { singOn = false; return Promise.resolve(window.S88Host.mic(false)).then(() => false); }
+  return Promise.resolve(window.S88Host.mic(true)).then((/** @type {boolean} */ ok) => { singOn = !!ok; if (ok) KA.begin(); else window.S88Host.say('No microphone to sing into'); return singOn; });
+};
+// a moment of singing: what the microphone hears now against the note under now of the bars (vid.pitchBars)
+vid.singBars = [];
+vid.singTake = (bars, ms) => {
+  const KA = A.kara; vid.singBars = bars || [];
+  if (!singOn) return;
+  const w = window.S88Host.micRead(), d = w ? KA.detect(w.buf, w.rate) : null;
+  KA.take(ms, KA.target(bars), d ? KA.midi(d.hz) : null);
+};
+// the live line's points on a picture W by H at clock ms (none unless singing with bars to sing to)
+vid.singLine = (ms, bpm) => singOn && A.kara.st ? A.kara.line(vid.singBars, A.kara.st.trail, ms, bpm, vid.W, vid.H) : [];
 // The singer's notes near now as pitch bars (43.11): from half a bar back to a bar and a half on, the pattern's loop
 // wrapped round, each {start, len} in 1/16 steps from now, and its pitch
 vid.pitchBars = (notes, pos, cyc) => {
@@ -509,8 +538,10 @@ const patNow = (/** @type {Song} */ s, /** @type {number} */ t) => {
   return { pat, cyc, pos: (((st.playPass || [])[t] | 0) * len + ((st.playStep || [])[t] | 0)) % cyc };
 };
 // what a WORDS channel says: its own text; with none, the word its track sings now (playing; the track's words, 43.4)
-vid.textOf = (s, i, play) => {
-  const c = vid.chan(s, i);
+// while the song plays, its WORDS cue's text comes first (text on a cue: titles that change bar by bar)
+vid.textOf = (s, i, play, pos) => {
+  const c = vid.chan(s, i), cued = play && c.gen === 'WORDS' ? vid.cueText(s, i, pos == null ? posNow() : pos) : '';
+  if (cued) return cued.slice(0, 49);
   if (c.text || c.gen !== 'WORDS' || !play) return c.text || '';
   const t = vid.fromOf(s, i), q = t >= 0 ? patNow(s, t) : null;
   return q ? vid.wordAt(q.pat.notes, q.pos + 0.5).slice(0, 24) : '';

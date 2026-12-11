@@ -4,7 +4,23 @@
 (function () {
 'use strict';
 if (typeof document === 'undefined' || !document.createElement) return;
+// the microphone, for karaoke's live line (os/app/karaoke.js): a stream into an analyser, whose newest window is read
+// each frame. Nothing is recorded or kept, and nothing of it reaches the speakers.
+/** @type {{ ctx: AudioContext, stream: MediaStream, an: AnalyserNode, buf: Float32Array } | null} */
+let mic = null;
+const micOff = () => { if (!mic) return; try { mic.stream.getTracks().forEach(t => t.stop()); mic.ctx.close(); } catch (e) { /* (already gone) */ } mic = null; };
 window.S88Host.use({
+  mic: async (/** @type {boolean} */ on) => {
+    micOff(); if (!on) return false;
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const ctx = new (window.AudioContext || /** @type {any} */ (window).webkitAudioContext)(), an = ctx.createAnalyser(); an.fftSize = 2048;
+      ctx.createMediaStreamSource(stream).connect(an);
+      mic = { ctx, stream, an, buf: new Float32Array(an.fftSize) }; return true;
+    } catch (e) { micOff(); return false; }
+  },
+  micRead: () => { if (!mic) return null; mic.an.getFloatTimeDomainData(/** @type {any} */ (mic.buf)); return { buf: mic.buf, rate: mic.ctx.sampleRate }; },
   // a file the person picks: an <input type=file>, clicked; its bytes when they choose one
   pickFile: (/** @type {string[]} */ exts) => new Promise(resolve => {
     try {

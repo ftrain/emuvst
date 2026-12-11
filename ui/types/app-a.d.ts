@@ -80,7 +80,7 @@ interface VidCut { wipe: number; pos: number }
 interface VidChannel {
   gen: string; seed: number; speed: number; fader: number; blend: string; mute: number; solo: number; env: VidEnv;
   x: number; y: number; zoom: number; text: string; font: string; look: string; clip: number; loopA: number; loopB: number;
-  ping: number; trig: string; level: number; k: number[]; cut?: VidCut;
+  ping: number; trig: string; level: number; k: number[]; cut?: VidCut; edge?: { soft: number; border: number; bcol: number; rev: number };
   /** (43.19) the DVE: turned about X, Y and Z in degrees, the eye's distance in pixels */
   rotX: number; rotY: number; rotZ: number; eye: number;
   /** (43.20) the designs (song.micro's places) its USER source, its effect and its own wipe play; -1 none */
@@ -91,7 +91,7 @@ interface VidChannel {
 interface VidMaster { trails: number; echo: number; echoMix: number; pulse: number; depth: number; scan: number; screen: string; strobe?: number; [k: string]: unknown }
 /** a cue of the video lane: at a bar, a channel cut or wiped in or out (its wipe's edge: SOFT, BORDER, colour, REVERSE) */
 /** (the schema fills in the edge: soft, border, bcol, rev) */
-interface VidCue { bar: number; ch: number; do: string; wipe: number; beats: number; soft: number; border: number; bcol: number; rev: number }
+interface VidCue { bar: number; ch: number; do: string; wipe: number; beats: number; soft: number; border: number; bcol: number; rev: number; text?: string }
 /** a clip: frames of indexes into a palette, run-length coded, base64; its card's fields */
 interface VidClip {
   name: string; n: number; pal: number[]; data: string;
@@ -116,7 +116,7 @@ interface LibClip {
 }
 /** VID's state (U.vid): the channel whose card shows, the view, WIPES' family, page and cue, FULL, BLOCKS' box, the clip slot,
  *  the library's film and its FRAMES */
-type VidUi = NonNullable<UiState['vid']> & { libN?: number };
+type VidUi = NonNullable<UiState['vid']> & { libN?: number; boxPg?: number };
 /** a word sung: its text and its syllables' notes, where each sits in it */
 interface VidWord { text: string; parts: { n: Note; from: number; len: number }[] }
 /** a karaoke line: its text and its syllables (step, length, where in the text) */
@@ -163,6 +163,8 @@ interface VidApi {
   cueDelOps(s: Song, k: number): Op[];
   cueSetOps(s: Song, k: number, key: string, value: unknown): Op[];
   cueNow(s: Song, pos: number): number[];
+  singing(): boolean; sing(on: boolean): Promise<boolean>; singBars: { start: number; len: number; note: number }[]; singTake(bars: { start: number; len: number; note: number }[], ms: number): void; singLine(ms: number, bpm: number): { x: number; y: number; hit: boolean; gap: boolean }[]; drawSing(x: number, y: number, w: number, h: number): void;
+  cueWordsNow(s: Song, pos: number): number[]; cueText(s: Song, ch: number, pos: number): string; cueWordsOps(s: Song, bar: number, ch: number, text: string): Op[];
   clipOps(s: Song, slot: number, clip: VidClip | null): Op[];
   fromOf(s: Song, i: number): number;
   fromOps(s: Song, i: number, t: number): Op[];
@@ -284,8 +286,11 @@ interface VideoParts {
  *  len, bars), how it comes in (wipe: -1 a cut), how often (every), skipped */
 interface ChannelBox {
   bg: string; seed: number; speed: number; k: number[]; kind: string; text: string; font: string; look: string; crawl: string;
-  music: string; secs: number; len: string; bars: number; wipe: number; every: number; skip: number;
+  music: string; secs: number; len: string; bars: number; wipe: number; every: number; skip: number; ad?: string;
 }
+/** an ad of BLOCKS (roadmap 4.4): a clip of the chip's own channels, cues against its own clock, and moves */
+interface AdMove { ch: number; key: string; from: number; to: number; at: number; len: number }
+interface BlocksAd { name: string; bpm: number; bars: number; lines: string[]; master: Partial<VidMaster>; channels: Partial<VidChannel>[]; cues: VidCue[]; moves: AdMove[] }
 /** a box's fields that are words, and that are numbers */
 type BoxTextKey = 'bg' | 'kind' | 'font' | 'look' | 'text' | 'crawl' | 'music' | 'len';
 type BoxNumKey = 'seed' | 'speed' | 'secs' | 'bars' | 'wipe' | 'every' | 'skip';
@@ -298,6 +303,7 @@ interface ChannelState {
 interface ChannelCrawl { text: string; speed: number; bg: number; fg: number }
 /** BLOCKS (A.channel): the boxes and the night on the air (os/app/blocks.js; the chip's part os/hires/channel.js) */
 interface BlocksChannel {
+  PER: number; pages(): number; page(): number;
   MAX: number; KINDS: string[]; BACKS: string[]; SECS: [number, number]; LENS: string[];
   msOf(b: ChannelBox, song: Song | null | undefined): number;
   WIPE_MS: number; LOG: number; STATION: string;
@@ -310,7 +316,8 @@ interface BlocksChannel {
   says(b: ChannelBox): string;
   saysNow(b: ChannelBox): string;
   presetsOf(b: ChannelBox): VidPreset[];
-  videoOf(b: ChannelBox, prev?: ChannelBox | null, p?: number): VidVideo;
+  videoOf(b: ChannelBox, prev?: ChannelBox | null, p?: number, ms?: number): VidVideo;
+  ADS: BlocksAd[]; adNames(): string[]; adOf(b: Partial<ChannelBox>): BlocksAd; adMs(ad: BlocksAd): number; adPos(ad: BlocksAd, ms: number): number; adVideo(ad: BlocksAd, ms: number): VidVideo;
   thumb(n: number): HTMLCanvasElement | null;
   st(): ChannelState;
   on(): boolean;
@@ -547,6 +554,8 @@ interface S88AppApi {
   subPlaying(c: CommandCtx, k: number): number | null;
   /** the VSE-88 (video.js) */
   vid: VidApi;
+  /** karaoke's pitch tracker, score and live line (karaoke.js, 43.21) */
+  kara: any;
   /** PAINT, the VSE-88's paint program (paint.js, 43.18) */
   paint: PaintApi;
   videoParts: VideoParts;

@@ -276,6 +276,65 @@ module.exports = (H, assert) => {
       assert.deepStrictEqual(ev, [{ type: 'LOCATE', bar: 0 }], 'from the bar before');
     } finally { M.status = st0 || { transport: { playing: false } }; vid.step(1); V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes'); }
   };
+  // Text on a cue (roadmap 4.3): a WORDS cue gives its channel its text from its bar on, so titles change bar by bar
+  T['vid: text on a cue: a WORDS cue gives a WORDS channel its text from its bar on; made on CUES, on LO-RES and from a line of SPL; one undo each'] = async () => {
+    const start = V.clone(M.song), vid = V.vid, st0 = M.status, S = window.S88Schema;
+    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
+    const at = pos => { M.status = { transport: { playing: true, posSteps: pos }, cur: M.song.tracks.map(t => t.cur | 0), playStep: M.song.tracks.map(() => 0), playPass: M.song.tracks.map(() => 0) }; };
+    const sum = pos => { at(pos); vid.step(2); return vid.checksum(); };
+    try {
+      // channel 2 WORDS over a dark picture; its own text ONE
+      C.exec('vid.fader', { ch: 0, value: 0 }); C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf('WORDS') }); C.exec('vid.text', { ch: 1, value: 'ONE' });
+      const h0 = window.S88Doc.history.length;
+      // ADD WORDS with nothing given: on bar 1, on the WORDS channel, and its channel brought up so it shows
+      C.exec('vid.cueWords', {});
+      let q = M.song.video.cues[0];
+      assert.deepStrictEqual([q.bar, q.ch, q.do, q.text], [0, 1, 'WORDS', 'TITLE 1'], 'the first: bar 1, the WORDS channel');
+      assert.strictEqual(window.S88Doc.history.length, h0 + 1, 'one undo step');
+      assert.strictEqual(M.song.video.channels[1].fader, 255, 'its channel brought up');
+      assert.deepStrictEqual(S.validate(M.song), [], 'valid');
+      // exactly a cue: bar 3 says CHORUS, bar 5 gives the channel its own back; said twice, still one cue
+      C.exec('vid.cueWords', { bar: 2, ch: 1, value: 'CHORUS' }); C.exec('vid.cueWords', { bar: 2, ch: 1, value: 'CHORUS/AGAIN' }); C.exec('vid.cueWords', { bar: 4, ch: 1, value: '' });
+      assert.deepStrictEqual(M.song.video.cues.map(c => [c.bar, c.text]), [[0, 'TITLE 1'], [2, 'CHORUS/AGAIN'], [4, '']], 'three cues, in time order');
+      C.exec('vid.cueText', { k: 0, value: 'VERSE' });
+      assert.deepStrictEqual([0, 20, 40, 70, 100].map(p => vid.textOf(M.song, 1, true, p)), ['VERSE', 'VERSE', 'CHORUS/AGAIN', 'ONE', 'ONE'], 'what the channel says, bar by bar');
+      assert.strictEqual(vid.textOf(M.song, 1, false, 40), 'ONE', 'stopped: its own');
+      assert.strictEqual(vid.textOf(M.song, 0, true, 40), '', 'another channel: untouched');
+      // on the picture: each title a different frame, and the chip told the words as their bars come
+      const said = []; const be = window.S88Vse.backend(), text0 = be.text; be.text = (i, tx) => { said.push(i + ':' + tx); return text0.call(be, i, tx); };
+      try {
+        const a = sum(4), b = sum(36); sum(8); const own = sum(70);
+        assert(a !== b && b !== own && a !== own, 'three pictures: ' + [a, b, own]);
+        assert.deepStrictEqual(said.filter(x => /^1:/.test(x)), ['1:VERSE', '1:CHORUS/AGAIN', '1:VERSE', '1:ONE'], 'the chip given each title as its bar comes: ' + said);
+      } finally { be.text = text0; }
+      // a WORDS cue moves nothing: the channel is in before it and after (its CUT OUT at bar 4 takes it out, words or not)
+      assert.deepStrictEqual(vid.cueState(M.song, 1, 4), { wipe: -1, pos: 256 }, 'in, with only WORDS cues');
+      C.exec('vid.cueAdd', {}); const k = M.song.video.cues.findIndex(c => c.do !== 'WORDS'); C.exec('vid.cueDo', { k, value: 1 }); C.exec('vid.cueCh', { k: M.song.video.cues.findIndex(c => c.do !== 'WORDS'), value: 1 });
+      { const kk = M.song.video.cues.findIndex(c => c.do !== 'WORDS'), cq = M.song.video.cues[kk];
+        assert.deepStrictEqual(vid.cueState(M.song, 1, cq.bar * 16 + 2), { wipe: 0, pos: 0 }, 'cut out by its cue');
+        assert.strictEqual(vid.cueNow(M.song, 999)[1], kk, 'the cue in force: the cut'); assert.strictEqual(vid.cueWordsNow(M.song, 40)[1], M.song.video.cues.findIndex(c => c.text === 'CHORUS/AGAIN'), 'and the WORDS cue in force');
+        C.exec('vid.cueDel', { k: kk }); }
+      // CUES: WORDS in the header, and a WORDS cue's row has its text where a wipe's name and beats are
+      at(40); C.exec('vid.view', { value: 3 }); H.page('vid');
+      assert(H.hit('vid.cueWords') && H.hit('vid.cueText0') && H.hit('vid.cueText1') && !H.hit('vid.cueWipe0') && !H.hit('vid.cueBeats0') && H.hit('vid.cueDo0') && H.hit('vid.cuePlay0'), 'the row of a WORDS cue');
+      assert.strictEqual(H.hit('vid.cueText1').cmd, 'vid.cueText', 'its text a command\'s');
+      C.exec('vid.cueDo', { k: 1, value: 2 }); H.frames(2); assert(H.hit('vid.cueWipe1') && !H.hit('vid.cueText1'), 'made a wipe: its wipe and beats again');
+      C.exec('vid.cueDo', { k: 1, value: 4 }); H.frames(2); assert(H.hit('vid.cueText1') && M.song.video.cues[1].text === 'CHORUS/AGAIN', 'WORDS again, its text kept');
+      assert(!C.can('vid.cueText', { k: 99 }), 'no such cue: refused');
+      // LO-RES: ADD WORDS and the cue's text on CUES
+      C.exec('view.lores', { on: 1 }); H.frames(2);
+      try { C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'vid' }); C.exec('lo.view', { page: 'vid', v: 'cues' }); H.frames(2);
+        assert(H.K.hits.some(h => h.cmd === 'vid.cueWords') && H.K.hits.some(h => h.cmd === 'vid.cueText'), 'LO-RES: ADD WORDS and a cue\'s text');
+      } finally { C.exec('lo.card', { card: '' }); C.exec('view.lores', { on: 0 }); H.frames(2); }
+      // a line of SPL makes one, and a second run changes nothing more
+      { const n0 = M.song.video.cues.length, src = 'spl 2\nvid.cueWords bar=8 ch=1 value="THE END"\n';
+        const r = await window.S88Spl.run(src, window.S88App.splHost); assert(r.ok, 'the SPL ran: ' + JSON.stringify(r.error || r).slice(0, 200));
+        await window.S88Spl.run(src, window.S88App.splHost);
+        assert(M.song.video.cues.length === n0 + 1 && vid.textOf(M.song, 1, true, 8 * 16) === 'THE END', 'a title from SPL, once'); }
+      // through a save and a load; an old song's cues read as before (no text)
+      const back = JSON.parse(JSON.stringify(M.song)); assert.deepStrictEqual(S.validate(back), [], 'saved, valid'); assert.strictEqual(back.video.cues.filter(c => c.do === 'WORDS').length, 4, 'its WORDS cues kept');
+    } finally { M.status = st0 || { transport: { playing: false } }; vid.step(1); V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes'); }
+  };
   // PULSE (STROBE was a white flash: Paul found it dangerous), each source a page of its own, FULL SCREEN
   T['vid: PULSE is never a flash and never past 3 a second; an old STROBE reads as PULSE; a source\'s page changes its picture; FULL SCREEN'] = async () => {
     const start = V.clone(M.song), vid = V.vid, st0 = M.status;
@@ -394,10 +453,24 @@ module.exports = (H, assert) => {
       for (const id of ['vid.blocksAir', 'vid.box0', 'vid.box3', 'vid.boxAdd', 'vid.boxText', 'vid.boxMusic', 'vid.boxSecs', 'vid.boxEvery', 'vid.boxWipe', 'vid.boxCrawl']) assert(H.hit(id), 'BLOCKS: ' + id);
       assert(vid.override && vid.override.channels[1].text === 'HELLO/THERE', 'the box picked on the picture');
       C.exec('vid.boxAdd'); assert.strictEqual(B.boxes().length, 5, 'one added'); C.exec('vid.boxDup', { n: 4 }); assert.strictEqual(B.boxes().length, 6, 'one copied');
-      // six boxes and the tile that adds one: a second page, and its pager a button of vid.boxPick a page (a click with a
-      // command, as every control: it was a value's segments, and the walk's lint named it)
-      { const K = H.K; K.cmdless.clear(); H.frames(2); const pgr = H.hit('vid.boxPage1'); assert(pgr && pgr.cmd === 'vid.boxPick' && H.hit('vid.boxPage0'), 'the pager, each page a command\'s');
-        assert.deepStrictEqual([...K.cmdless].filter(id => /^vid\.box/.test(id)), [], 'nothing of the boxes clickable without a command'); }
+      // six boxes and the tile that adds one: a second page that holds that tile alone. Its pager is a button of
+      // vid.boxPage a page (a click with a command, as every control), and shows it: the page was the page of the box
+      // picked, so with exactly 6, 12 or 18 boxes page 2's button picked box 6 and page 1 stayed up
+      { const K = H.K; K.cmdless.clear(); H.frames(2); const pgr = H.hit('vid.boxPage1'); assert(pgr && pgr.cmd === 'vid.boxPage' && H.hit('vid.boxPage0') && !H.hit('vid.boxPage2'), 'the pager, each page a command\'s');
+        assert.deepStrictEqual([...K.cmdless].filter(id => /^vid\.box/.test(id)), [], 'nothing of the boxes clickable without a command');
+        assert(H.hit('vid.box5') && !H.hit('vid.boxAdd'), 'page 1: six tiles, no room for the tile that adds');
+        H.clickId('vid.boxPage1'); H.frames(2);
+        assert(H.hit('vid.boxAdd') && !H.hit('vid.box0') && B.page() === 1, 'page 2 shown: the tile that adds a box, alone');
+        assert.strictEqual(vid.ui().box, 5, 'the box picked is still picked'); assert(H.hit('vid.boxText') || H.hit('vid.boxKind'), 'and still open below');
+        H.clickId('vid.boxAdd'); H.frames(2);
+        assert(B.boxes().length === 7 && vid.ui().box === 6 && H.hit('vid.box0') && H.hit('vid.boxAdd') && !H.hit('vid.box1'), 'a box added from there: page 2 holds it and the tile');
+        C.exec('vid.boxPick', { n: 0 }); H.frames(2); assert(H.hit('vid.box5') && !H.hit('vid.boxAdd'), 'a box picked: its page');
+        C.exec('vid.boxPage', { value: 1 }); C.exec('vid.boxDel', { n: 6 }); H.frames(2); assert(B.boxes().length === 6 && H.hit('vid.box5'), 'a box deleted: the page of the one picked');
+        // 12 and 18 the same; 24 is full, so no tile and four pages
+        for (const n of [12, 18]) { while (B.boxes().length < n) C.exec('vid.boxAdd'); C.exec('vid.boxPage', { value: n / 6 }); H.frames(2);
+          assert(B.pages() === n / 6 + 1 && H.hit('vid.boxAdd') && !H.hit('vid.box0') && B.page() === n / 6, n + ' boxes: the last page is the tile\'s'); }
+        while (B.boxes().length < 24) C.exec('vid.boxAdd'); H.frames(2); assert(B.pages() === 4 && !H.hit('vid.boxAdd') && !C.can('vid.boxAdd') && H.hit('vid.box5'), '24: full, four pages');
+        while (B.boxes().length > 6) C.exec('vid.boxDel', { n: B.boxes().length - 1 }); H.frames(2); }
       C.exec('vid.boxMove', { n: 5, d: -1 }); C.exec('vid.boxDel', { n: 5 }); C.exec('vid.boxDel', { n: 4 }); assert.strictEqual(B.boxes().length, 4, 'two deleted');
       C.exec('vid.boxSecs', { n: 0, value: 4 }); assert.strictEqual(B.boxes()[0].secs, 4, 'a box set longer');
       // its length in bars, or its song's own (43.16): at the tempo of what plays; silence, its seconds
@@ -439,6 +512,136 @@ module.exports = (H, assert) => {
       assert.strictEqual(M.songJSON ? M.songJSON() : JSON.stringify(M.song), keep, 'your song back');
       C.exec('vid.view', { value: 0 });
     } finally { V.bandMake = make0; V.transport = tr0; if (B.on()) B.stop(); B.set(boxes0); H.frames(2); H.page('notes'); }
+  };
+  // Ad clips (roadmap 4.4): a box of BLOCKS as an ad, a moving clip of the chip's own parts
+  T['vid: BLOCKS ads: a box set to AD plays a moving clip for a made-up business: two pictures, a wipe between them, its lines on cues, moved; on the air, and on both screens'] = async () => {
+    const vid = V.vid, B = V.channel, S = window.S88Schema, boxes0 = JSON.parse(JSON.stringify(B.boxes())), keep = M.songJSON ? M.songJSON() : JSON.stringify(M.song), K = H.K;
+    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
+    try {
+      // ---- the ads are data the chip can play: valid channels and cues, lines that fit, no two alike
+      assert(B.ADS.length >= 6 && new Set(B.adNames()).size === B.ADS.length, 'six ads or more, each its own name');
+      for (const ad of B.ADS) {
+        const song = Object.assign(JSON.parse(keep), { video: Object.assign(vid.defVideo(), { channels: ad.channels.map((c, i) => Object.assign(vid.defChannel(i), c)), cues: ad.cues }) });
+        assert.deepStrictEqual(S.validate(song), [], ad.name + ': its channels and cues are a song\'s video');
+        assert(ad.lines.length === 4 && ad.lines.every(l => l.split('/').length <= 2 && l.split('/').every(x => x.length >= 1 && x.length <= 24)), ad.name + ': four lines, each fitting');
+        assert(ad.cues.filter(c => c.do === 'WORDS').length === 4 && ad.cues.some(c => c.do === 'WIPE IN') && ad.moves.length >= 3, ad.name + ': text on cues, a wipe, moves');
+        assert(B.adMs(ad) >= 8000 && B.adMs(ad) <= 13000, ad.name + ': about ten seconds');
+        // in time: the title, then the second picture wiped in over the first (each pixel one or the other), then each line
+        const step = 60000 / ad.bpm / 4, at = st => B.adVideo(ad, st * step + 1);
+        const v0 = at(4), vw = at(36), v3 = at(52), v4 = at(70);
+        assert(v0.channels[1].text === ad.lines[0] && v0.channels[2].cut.pos === 0 && v0.channels[0].cut.pos === 256, ad.name + ': its title over its first picture');
+        assert(vw.channels[2].cut.pos > 0 && vw.channels[2].cut.pos < 256 && vw.channels[0].cut.pos === 256 - vw.channels[2].cut.pos && vw.channels[0].edge.rev === 1 && vw.channels[2].edge.rev === 0, ad.name + ': half way through its wipe: ' + JSON.stringify([vw.channels[0].cut, vw.channels[2].cut]));
+        assert(vw.channels[3].text === ad.lines[1] && v3.channels[3].text === ad.lines[2] && v4.channels[3].text === ad.lines[3], ad.name + ': its lines, a bar each');
+        assert(v3.channels[0].cut.pos === 0 && v3.channels[2].cut.pos === 256, ad.name + ': the second picture alone');
+        // it moves: something of a channel's place, size or turn differs a step into the title's entrance from where it rests
+        const a = at(1).channels[1], r = at(20).channels[1];
+        assert(['x', 'y', 'zoom', 'rotX', 'rotY', 'rotZ'].some(k => a[k] !== r[k]), ad.name + ': its title comes in moving');
+        for (const v of [at(1), vw, v4]) for (const c of v.channels) assert(c.x >= -320 && c.x <= 320 && c.y >= -200 && c.y <= 200 && c.zoom >= 32 && c.zoom <= 1024 && Math.abs(c.rotX) <= 360 && Math.abs(c.rotY) <= 360 && Math.abs(c.rotZ) <= 360, ad.name + ': moved within the chip\'s ranges');
+        // priced to the chip: away from its wipe and its lines' entrances, a frame's cycles or fewer (the full frame rate)
+        for (const st of [20, 60, 78]) { vid.override = at(st); vid.step(2); const m = vid.meter(); assert(m.next <= m.budget, ad.name + ' at step ' + st + ': ' + Math.round(m.next / m.budget * 100) + '% of a frame'); }
+        vid.override = null;
+        assert.deepStrictEqual(JSON.stringify(at(ad.bars * 16 + 3).channels), JSON.stringify(at(3).channels), ad.name + ': round again when it is over');
+      }
+      // ---- a box made an ad: WORDS set to AD gives it an ad and the ad's length; THE AD picks another
+      B.set([{ bg: 'PLASMA', text: 'HELLO', secs: 3, wipe: -1 }, { bg: 'STARS', text: 'SECOND', secs: 4, wipe: 8 }]);
+      C.exec('vid.boxPick', { n: 1 }); C.exec('vid.boxKind', { n: 1, value: B.KINDS.indexOf('AD') });
+      let b = B.boxes()[1]; assert(b.kind === 'AD' && B.adNames().includes(b.ad) && b.secs === Math.round(B.adMs(B.adOf(b)) / 1000) && b.len === 'SECONDS', 'an ad and its length: ' + JSON.stringify([b.ad, b.secs]));
+      C.exec('vid.boxAd', { n: 1, value: 0 }); b = B.boxes()[1]; assert.strictEqual(b.ad, B.ADS[0].name, 'the first ad');
+      const ad = B.adOf(b), step = 60000 / ad.bpm / 4;
+      // the page: THE AD in place of the picture and the words' own controls; the ad playing on the picture while its box is picked
+      C.exec('vid.view', { value: 5 }); K.lint.clear(); H.page('vid');
+      assert(H.hit('vid.boxAd') && H.hit('vid.boxKind') && !H.hit('vid.boxText') && !H.hit('vid.boxBg') && !H.hit('vid.boxFont') && H.hit('vid.boxCrawl') && H.hit('vid.boxMusic') && H.hit('vid.boxSecs'), 'the ad\'s box');
+      assert(H.texts.some(x => /^IT SAYS LUNAR LANES/.test(x.s)), 'what it says, read out');
+      assert(vid.override && vid.override.channels[1].text === ad.lines[0], 'the ad on the picture, from its start');
+      const said = []; const be = window.S88Vse.backend(), text0 = be.text; be.text = (i, tx) => { if (tx) said.push(tx); return text0.call(be, i, tx); };
+      try {
+        const sums = new Set(); vid.step(1);
+        for (let k = 0; k < 40; ++k) { H.wait(250); H.frames(1); vid.step(1); sums.add(vid.checksum()); }
+        assert(sums.size >= 30, 'a moving picture: ' + sums.size + ' different frames of 40');
+        assert.deepStrictEqual(said.filter((x, i) => said.indexOf(x) === i && x !== ad.lines[0]).slice(0, 3), ad.lines.slice(1), 'the chip given its lines in order (its title it had): ' + said);
+      } finally { be.text = text0; }
+      assert.deepStrictEqual([...K.lint.keys()].filter(id => /^vid\.box/.test(id)), [], 'its text fits');
+      // LO-RES: the same box
+      C.exec('view.lores', { on: 1 }); H.frames(2);
+      try { C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'vid' }); C.exec('lo.view', { page: 'vid', v: 'blocks' }); H.frames(2);
+        assert(window.S88V.lo.EXCLUDE['vid.boxAd'] === undefined && C.get('vid.boxAd'), 'LO-RES has THE AD');
+      } finally { C.exec('lo.card', { card: '' }); C.exec('view.lores', { on: 0 }); H.frames(2); }
+      // ---- on the air: the first box, then the ad from its start for its ten seconds (it cuts in), then round again
+      C.exec('vid.boxMusic', { n: 0, value: B.musics().indexOf('SILENCE') }); C.exec('vid.boxMusic', { n: 1, value: B.musics().indexOf('SILENCE') });
+      let now = H.K.now(); await B.start(now); assert(B.on() && B.st().at === 0, 'on the air');
+      now = B.st().until; assert(B.step(now), 'the ad\'s turn'); await B.st().pending; assert.strictEqual(B.st().at, 1, 'box 2: the ad');
+      const t0 = B.st().t0; assert.strictEqual(B.st().until - t0, b.secs * 1000, 'for its seconds');
+      B.step(t0 + 4 * step); assert(vid.override.channels[1].text === ad.lines[0] && vid.override.channels[2].cut.pos === 0, 'its title, no wipe from the box before');
+      B.step(t0 + 36 * step); assert(vid.override.channels[2].cut.pos > 0 && vid.override.channels[2].cut.pos < 256, 'its own wipe, half way');
+      B.step(t0 + 70 * step); assert.strictEqual(vid.override.channels[3].text, ad.lines[3], 'its last line');
+      vid.step(2); assert(vid.checksum() !== 0, 'on the picture');
+      now = B.st().until; assert(B.step(now), 'and on'); await B.st().pending; assert.strictEqual(B.st().at, 0, 'the first box again');
+      B.step(now + 500); assert(vid.override.channels[0].gen === 'PLASMA' && vid.override.channels[2].fader === 0, 'after an ad a box cuts in: no wipe from the ad\'s four channels');
+      C.exec('vid.blocksAir'); assert(!B.on() && vid.override === null, 'off the air');
+      // the first rundown has an ad in it
+      assert(B.first().some(q => q.kind === 'AD' && B.adNames().includes(q.ad)), 'a new machine\'s rundown: an ad');
+      C.exec('vid.view', { value: 0 });
+    } finally { if (B.on()) B.stop(); B.set(boxes0); H.frames(2); H.page('notes'); }
+  };
+  // Karaoke's live line and score (roadmap 4.1), with a microphone the test makes: tones on and off the singer's notes
+  T['vid: karaoke SING ALONG: the microphone (the host\'s) against the singer\'s notes: a score, the live line over the pitch bars; no microphone, it says so'] = async () => {
+    const start = V.clone(M.song), vid = V.vid, st0 = M.status, Host = window.S88Host, KA = window.S88App.kara, G = window.S88G;
+    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
+    const tone = m => { const b = new Float32Array(2048), hz = 440 * Math.pow(2, (m - 69) / 12); for (let i = 0; i < b.length; ++i) b[i] = 0.2 * Math.sin(2 * Math.PI * hz * i / 48000) + 0.1 * Math.sin(4 * Math.PI * hz * i / 48000); return b; };
+    let micOn = false, hears = null, opened = 0;
+    try {
+      // a singer: four notes and a rest in a bar, with words
+      const song = V.clone(M.song), cur = song.tracks[0].cur | 0;
+      song.tracks[0].patterns[cur] = Object.assign({}, song.tracks[0].patterns[cur], { len: 16, notes: [{ s: 0, n: 60, l: 3, v: 100, w: 'LA' }, { s: 3, n: 64, l: 3, v: 100, w: 'LA' }, { s: 6, n: 67, l: 3, v: 100, w: 'LA' }, { s: 9, n: 72, l: 3, v: 100, w: 'LA' }] });
+      song.bpm = 120; V.setSong(JSON.stringify(song), 'A SINGER'); H.frames(2);
+      const at = step => { M.status = { transport: { playing: true, posSteps: step }, cur: M.song.tracks.map(t => t.cur | 0), playStep: M.song.tracks.map(() => step), playPass: M.song.tracks.map(() => 0) }; };
+      // off until KARAOKE is on; with no microphone it says so and stays off
+      if (vid.kara(M.song).on) C.exec('vid.kara', {});
+      assert(!C.can('vid.karaSing'), 'SING ALONG wants KARAOKE on');
+      C.exec('vid.kara', {}); C.exec('vid.karaFrom', { value: 1 }); if (!vid.kara(M.song).bars) C.exec('vid.karaBars', {});
+      { const K = window.S88K, say0 = K.say, said = []; K.say = m => { said.push(m); };
+        try { await C.exec('vid.karaSing', {}); await H.tick(2); } finally { K.say = say0; }
+        assert(!vid.singing() && said.some(x => /No microphone/.test(x)), 'no microphone: said, and off: ' + said); }
+      // a microphone (the host's): opened by SING ALONG
+      Host.use({ mic: async on => { micOn = !!on; if (on) opened++; return micOn; }, micRead: () => micOn && hears != null ? { buf: tone(hears), rate: 48000 } : null });
+      await C.exec('vid.karaSing', {}); await H.tick(2);
+      assert(vid.singing() && micOn && opened === 1 && KA.st.total === 0, 'singing: the microphone open, the score begun');
+      // sung an octave down, on every note: 100; nothing scored in the rest
+      const note = step => (M.song.tracks[0].patterns[M.song.tracks[0].cur | 0].notes.find(n => n.s <= step && n.s + n.l > step) || {}).n;
+      const sing = step => { at(step); hears = note(step) != null ? note(step) - 12 : 50; H.wait(125); vid.step(1); };
+      for (let step = 0; step < 12; ++step) sing(step);
+      // the live line: its dots in the pitch bars' band, behind the now line (the last second of it), rising with the tune
+      const pts = vid.singLine(Host.now(), 120).filter(p => !p.gap);
+      assert(pts.length >= 8 && pts.every(p => p.hit && p.y > 98 && p.y < 134 && p.x >= 8 && p.x <= 84), 'the line in the band, behind now: ' + JSON.stringify(pts.map(p => [Math.round(p.x), Math.round(p.y)])));
+      { const ys = pts.map(p => Math.round(p.y)), n = ys.length; assert(ys[n - 8] > ys[n - 5] && ys[n - 5] > ys[n - 1] && pts[n - 1].x > pts[0].x, 'rising with the tune, newest at the right: ' + ys); }
+      { const G0 = G.fill, cols = []; G.fill = (x, y, w, h, c) => { cols.push(c); }; try { vid.drawSing(0, 0, 640, 400); } finally { G.fill = G0; }
+        assert(cols.length >= 9 && cols.slice(0, -1).every(c => c === 'ok') && cols[cols.length - 1] === 'white', 'drawn: green dots, the newest marked: ' + cols); }
+      for (let step = 12; step < 16; ++step) sing(step);
+      assert.strictEqual(KA.st.total, 12, 'a moment for each step of a note, none for the rest: ' + KA.st.total);
+      assert.strictEqual(KA.pct(), 100, 'on every note (an octave down): 100');
+      // a second pass a semitone and a half flat: the score halves, the line red there
+      for (let step = 0; step < 12; ++step) { at(step); hears = note(step) - 1.5; H.wait(125); vid.step(1); }
+      assert.strictEqual(KA.pct(), 50, 'half on, half off: 50'); assert(KA.st.last && !KA.st.last.hit && KA.off(KA.st.last.m, KA.st.last.target) < 0, 'flat now');
+      // on the page: the button lit, the score beside it, and the line drawn over the picture (green on, red off)
+      const fills = []; const fill0 = G.fill; G.fill = (x, y, w, h, c) => { if (c === 'ok' || c === 'rec') fills.push([x, y, c]); return fill0(x, y, w, h, c); };
+      H.statusPatch = { transport: { playing: true, posSteps: 11 }, cur: M.song.tracks.map(t => t.cur | 0), playStep: M.song.tracks.map(() => 11), playPass: M.song.tracks.map(() => 0) }; // (the screen's frames ask the engine: playing)
+      C.exec('vid.view', { value: 1 }); H.page('vid');
+      const pic = H.hit('vid.pic');
+      // (the harness has no canvas for the picture, so the page's picture() stops before the line: the line's own drawing, where the picture is)
+      try { vid.drawSing(pic.x, pic.y, pic.w, pic.h); } finally { G.fill = fill0; H.statusPatch = null; }
+      assert(H.hit('vid.karaSing') && H.texts.some(x => /^SCORE \d+ · FLAT$/.test(x.s)), 'SING ALONG and its score: ' + H.texts.filter(x => /SCORE/.test(x.s)).map(x => x.s));
+      { const on = fills.filter(f => f[0] >= pic.x && f[0] <= pic.x + pic.w && f[1] >= pic.y + pic.h * 98 / 200 - 4 && f[1] <= pic.y + pic.h * 134 / 200 + 4);
+        assert(on.length >= 8 && on.every(f => f[2] === 'rec'), 'the live line where the picture is, in the bars\' band, red while flat: ' + on.length + ' dots'); }
+      // LO-RES: SING ALONG with its score
+      C.exec('view.lores', { on: 1 }); H.frames(2);
+      try { C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'vid' }); C.exec('lo.view', { page: 'vid', v: 'setup' }); H.frames(2);
+        assert(window.S88V.lo.pages.find(p => p.key === 'vid').views.find(v => v.key === 'setup').covers.includes('vid.karaSing'), 'LO-RES SETUP has SING ALONG');
+      } finally { C.exec('lo.card', { card: '' }); C.exec('view.lores', { on: 0 }); H.frames(2); }
+      // stopped: nothing scored; off: the microphone closed
+      { const n = KA.st.total; M.status = { transport: { playing: false } }; vid.step(3); assert.strictEqual(KA.st.total, n, 'stopped: no score kept'); }
+      await C.exec('vid.karaSing', {}); await H.tick(2); assert(!vid.singing() && !micOn, 'off: the microphone closed');
+      assert.strictEqual(vid.singLine(Host.now(), 120).length, 0, 'and no line');
+    } finally { H.statusPatch = null; if (vid.singing()) await vid.sing(false); Host.use({ mic: () => Promise.resolve(false), micRead: () => null }); M.status = st0 || { transport: { playing: false } }; vid.step(1); V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes'); }
   };
   T['vid: the chip is reached only through its interface (os/video/vse.js): no other file touches its module, and a backend of the calls drives it'] = async () => {
     const { V } = H, vid = V.vid, X = window.S88Vse;

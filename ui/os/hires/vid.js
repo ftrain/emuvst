@@ -155,7 +155,7 @@ const push = (/** @type {Song} */ s0) => {
     // the cues, while the song plays; stopped, every channel in
     const q = tryNow(i) || (c.cut ? c.cut : play && !vid.override ? vid.cueState(s, i, pos) : { wipe: -1, pos: 256 }); // (BLOCKS: its own wipe between boxes)
     set(P.WIPE, q.wipe); set(P.WIPE_POS, q.pos);
-    const ed = play && !vid.override ? vid.cueEdge(s, i, pos) : { soft: 0, border: 0, bcol: 0xFFF, rev: 0 };
+    const ed = c.edge || (play && !vid.override ? vid.cueEdge(s, i, pos) : { soft: 0, border: 0, bcol: 0xFFF, rev: 0 }); // (BLOCKS' ads: their own cues' edge)
     set(P.WIPE_SOFT, ed.soft); set(P.WIPE_BORDER, ed.border); set(P.WIPE_BCOL, ed.bcol); set(P.WIPE_REV, ed.rev);
     vid.pixOf(s, i).forEach((ints, slot) => { const key = ints ? ints.join(',') : ''; if (key !== pixIn[i * 3 + slot]) { pixIn[i * 3 + slot] = key; if (X.prog) X.prog(i, slot, ints); } });
     const tx = vid.textOf(s, i, play);
@@ -180,6 +180,16 @@ const push = (/** @type {Song} */ s0) => {
   return v.fps === 25 ? 25 : 30;
 };
 let barsSent = false;
+// SING ALONG's live line over the picture drawn at x, y, w by h: what was sung, a dot a moment, on the pitch bars' own
+// scale; green on the note, red off it, a white dot at now (the chip draws the bars: this is the screen's, as the
+// microphone is)
+vid.drawSing = (x, y, w, h) => {
+  if (!vid.singing() || !playing()) return;
+  const G = window.S88G, pts = vid.singLine(window.S88Host.now(), M.song.bpm || 120), sx = w / vid.W, sy = h / vid.H, r = Math.max(2, Math.round(2 * sx));
+  /** @type {{ x: number, y: number, hit: boolean, gap: boolean } | null} */ let last = null;
+  for (const p of pts) { if (!p.gap) { G.fill(Math.round(x + p.x * sx - r / 2), Math.round(y + p.y * sy - r / 2), r, r, p.hit ? 'ok' : 'rec'); last = p; } }
+  if (last && pts[pts.length - 1] === last) G.fill(Math.round(x + last.x * sx - r), Math.round(y + last.y * sy - r), r * 2, r * 2, 'white');
+};
 const title = (/** @type {Song} */ s, /** @type {boolean} */ play) => {
   const k = vid.kara(s), tr = s.tracks[k.t];
   /** @type {{ start: number, len: number, note: number }[]} */ let bars = [];
@@ -190,6 +200,7 @@ const title = (/** @type {Song} */ s, /** @type {boolean} */ play) => {
       const pos = q.pos;
       tt = vid.title(vid.lines(pat.notes), pos + 0.5);
       if (k.bars) bars = vid.pitchBars(pat.notes, pos, q.cyc);
+      if (vid.singing()) vid.singTake(k.bars ? bars : vid.pitchBars(pat.notes, pos, q.cyc), window.S88Host.now()); // (SING ALONG: scored with or without the bars shown)
     }
   }
   // the pitch bars: sent each tick while there are any (the window moves with the song)

@@ -71,8 +71,8 @@
     {
       "name": "KARAOKE",
       "where": "the SETUP view, at the foot",
-      "text": "KARAOKE puts the singer's lines over the picture, sung a syllable at a time. PITCH BARS adds the singer's notes as bars by pitch. SINGER picks the track whose words are shown.",
-      "cmds": ["vid.kara", "vid.karaBars", "vid.karaFrom"]
+      "text": "KARAOKE puts the singer's lines over the picture, sung a syllable at a time. PITCH BARS adds the singer's notes as bars by pitch. SINGER picks the track whose words are shown. SING ALONG opens the microphone: while the song plays, your pitch is a line of dots over the bars, green on the note and red off it (any octave counts), with a score beside the button.",
+      "cmds": ["vid.kara", "vid.karaBars", "vid.karaFrom", "vid.karaSing"]
     },
     {
       "name": "CLIPS",
@@ -93,6 +93,12 @@
       "cmds": ["vid.cueAdd", "vid.cueBar", "vid.cueCh", "vid.cueDo", "vid.wipeSheet", "vid.cueBeats", "vid.cuePlay", "vid.cueDel"]
     },
     {
+      "name": "WORDS ON A CUE",
+      "where": "the right side, the CUES view: WORDS in its header, and the text on a cue's row",
+      "text": "A cue that DOES WORDS moves nothing: from its bar on, its channel (a WORDS source) says the text on its row, until the channel's next WORDS cue. Empty, the channel says its own again. WORDS in the header adds one, so a song's titles change bar by bar. Stopped, every channel says its own.",
+      "cmds": ["vid.cueWords", "vid.cueText"]
+    },
+    {
       "name": "WIPES",
       "where": "the right side, the WIPES view",
       "text": "The wipe sheet: each wipe drawn as a picture of its shape, by family and page. Click one to give it to the cue; with no cue, it is picked to TRY, which runs it once on the picture. For a cue, SOFT sets how soft the edge is, EDGE adds a band of colour along it, the colour beside it picks that colour, and REVERSE runs the wipe the other way.",
@@ -101,14 +107,20 @@
     {
       "name": "BLOCKS",
       "where": "the right side, the BLOCKS view: the row of boxes",
-      "text": "A row of boxes, each a picture, words and music; ON AIR plays them in order, in a loop, and OFF AIR brings your song back. Click a box to open it below; + adds one. The box picked shows on the picture while BLOCKS is up. The boxes belong to the machine, not the song, and their edits are not undo steps.",
-      "cmds": ["vid.blocksAir", "vid.boxPick", "vid.boxAdd"]
+      "text": "A row of boxes, each a picture, words and music; ON AIR plays them in order, in a loop, and OFF AIR brings your song back. Click a box to open it below; + adds one. Past six tiles the row has pages, and the numbers under it turn them. The box picked shows on the picture while BLOCKS is up. The boxes belong to the machine, not the song, and their edits are not undo steps.",
+      "cmds": ["vid.blocksAir", "vid.boxPick", "vid.boxAdd", "vid.boxPage"]
     },
     {
       "name": "THE BOX",
       "where": "the BLOCKS view, under the boxes",
       "text": "The box picked: move it left or right, DUPLICATE, SKIP (kept but left out of the loop) and DELETE. PICTURE, a preset and RANDOM set what it shows. WORDS picks your words, the time, the temperature or none, with a font and a look. CRAWL runs a line along the bottom. MUSIC, its length in SECONDS, BARS or the song's, EVERY, and IN BY (how it comes in) finish it.",
       "cmds": ["vid.boxMove", "vid.boxDup", "vid.boxSkip", "vid.boxDel", "vid.boxBg", "vid.boxPre", "vid.boxRandom", "vid.boxKind", "vid.boxFont", "vid.boxLook", "vid.boxText", "vid.boxCrawl", "vid.boxMusic", "vid.boxLen", "vid.boxSecs", "vid.boxBars", "vid.boxEvery", "vid.boxWipe"]
+    },
+    {
+      "name": "AN AD",
+      "where": "the BLOCKS view, under the boxes: WORDS set to AD",
+      "text": "With WORDS set to AD the box plays an ad: a ten-second clip for a made-up business, built from the chip's own parts. Two pictures with a wipe between them, its lines as text on cues, each line zoomed, slid or turned in. THE AD picks which. The box's CRAWL, MUSIC and length are still yours; it cuts in.",
+      "cmds": ["vid.boxAd"]
     }
   ],
   "howto": [
@@ -144,6 +156,16 @@
         "Set its BAR, its CHANNEL, and DOES to WIPE IN.",
         "Click the wipe's name and pick a wipe on the sheet.",
         "Press the cue's play button to see it."
+      ]
+    },
+    {
+      "title": "Change a title bar by bar",
+      "steps": [
+        "Give a channel the WORDS source and set its blend to KEY.",
+        "Pick CUES and press WORDS: a cue on bar 1, for that channel.",
+        "Type what it says on the cue's row. A / starts a second line.",
+        "Press WORDS again for the next title, and set its BAR.",
+        "Play: each title comes in on its bar."
       ]
     },
     {

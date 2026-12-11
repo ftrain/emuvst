@@ -28,6 +28,7 @@ const mnum = (id, key, label, min, max, tip, fmt) => ({ id, args: { value: 'num'
   gen: (c, r) => ({ value: min + rnd(r, max - min + 1) }), run: (c, a) => vid.masterOps(c.s, key, Host.clamp(Math.round(+a.value || 0), min, max)), range: { min, max } });
 // a cue's values (a.k: which cue)
 // (the walk's way in to a command on a cue: a cue first)
+const CUE_SAYS = ['VERSE ONE', 'CHORUS', 'THE BRIDGE/HOLD ON', 'Tonight', ''];
 const cueNeeds = (/** @type {CommandCtx} */ c) => vid.cues(c.s).length ? null : /** @type {[string, object]} */ (['vid.cueAdd', {}]);
 /** @type {(f: (c: CommandCtx, r: () => number) => CommandArgs) => (c: CommandCtx, r: () => number) => CommandArgs | null} */
 const cueGen = f => (c, r) => { const n = vid.cues(c.s).length; return n ? Object.assign({ k: rnd(r, n) }, f(c, r)) : null; };
@@ -150,6 +151,9 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
     run: c => { const k = vid.kara(c.s), ops = vid.karaOps(c.s, 'on', k.on ? 0 : 1); if (!k.on && k.t < 0) { const t = c.s.tracks.findIndex(tr => (tr.patterns || []).some(p => (p.notes || []).some(n => n.w))); if (t >= 0) ops.push(window.S88Ops.set(['video', 'kara', 't'], t)); } return ops; } },
   { id: 'vid.karaBars', args: {}, label: 'PITCH BARS', noIcon: 'its name', tip: 'The singer\'s notes as bars by pitch, over the lines', on: c => !!vid.kara((c || C.ctx()).s).bars, gen: () => ({}),
     run: c => vid.karaOps(c.s, 'bars', vid.kara(c.s).bars ? 0 : 1) },
+  // SING ALONG (43.21): the microphone (the host's) against the singer's notes: a live line on the pitch bars, a score
+  { id: 'vid.karaSing', needs: c => vid.kara(c.s).on ? null : ['vid.kara', {}], args: {}, label: 'SING ALONG', icon: 'singer', tip: 'Sing into the microphone: your pitch as a line on the bars, and a score',
+    when: c => !!vid.kara(c.s).on, on: () => !!vid.singing(), gen: () => ({}), run: () => vid.sing(!vid.singing()) },
   { id: 'vid.karaFrom', args: { value: 'int' }, label: 'SINGER', noIcon: 'a choice', tip: 'The track whose words the lines show', get: c => vid.kara(c.s).t + 1,
     gen: (c, r) => ({ value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => vid.karaOps(c.s, 't', Host.clamp((a.value | 0) - 1, -1, c.s.tracks.length - 1)) },
   // clips
@@ -194,7 +198,23 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
   cueChoice('vid.cueBcol', 'bcol', 'BORDER COLOUR', vid.BCOLS, 'The colour of the band along the edge', true),
   { id: 'vid.cueRev', needs: cueNeeds, args: { k: 'int' }, label: 'REVERSE', icon: 'flip', tip: 'The wipe run the other way. An iris closes instead', on: (c, a) => !!((vid.cues((c || C.ctx()).s)[a.k | 0] || {}).rev),
     gen: cueGen(() => ({})), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, 'rev', (vid.cues(c.s)[a.k | 0] || {}).rev ? 0 : 1) },
-  cueChoice('vid.cueDo', 'do', 'DOES', vid.CUE_DO, 'In or out, cut at once or wiped over its beats'),
+  cueChoice('vid.cueDo', 'do', 'DOES', vid.CUE_DO, 'In or out, cut or wiped over its beats; or WORDS, new text'),
+  // text on a cue: a WORDS cue gives its channel its words from its bar on. ADD WORDS with nothing given puts one after
+  // the last (the first on bar 1), on the channel the last was on (the first: a WORDS channel, or the one picked);
+  // given a bar, a channel and the words (a line of SPL: vid.cueWords bar=4 ch=1 value="CHORUS"), exactly that cue
+  { id: 'vid.cueWords', args: { bar: 'int?', ch: 'int?', value: 'str?' }, label: 'ADD WORDS', short: 'WORDS', icon: 'plus', tip: 'A cue that gives a WORDS channel new text from its bar on',
+    when: c => vid.cues(c.s).length < vid.MAX_CUES, gen: (c, r) => r() < 0.3 ? {} : { bar: rnd(r, 32), ch: rnd(r, 4), value: CUE_SAYS[rnd(r, CUE_SAYS.length)] },
+    run: (c, a) => {
+      const l = vid.cues(c.s).filter(q => q.do === 'WORDS'), last = l[l.length - 1], words = CH.find(i => vid.get(c.s, i, 'gen') === 'WORDS');
+      const next = vid.playing() ? Math.floor(vid.pos() / 16) + 1 : last ? last.bar + 4 : 0;
+      const bar = Host.clamp(a.bar == null ? next : a.bar | 0, 0, 999), ch = Host.clamp(a.ch == null ? (last ? last.ch : words != null ? words : vid.ui().sel | 0) : a.ch | 0, 0, 3);
+      if (vid.get(c.s, ch, 'gen') !== 'WORDS') Host.say('Channel ' + (ch + 1) + ' is not WORDS: the cue waits until it is');
+      return vid.cueWordsOps(c.s, bar, ch, String(a.value == null ? 'TITLE ' + (l.length + 1) : a.value).slice(0, 49)); } },
+  { id: 'vid.cueText', needs: c => vid.cues(c.s).some(q => q.do === 'WORDS') ? null : ['vid.cueWords', {}], args: { k: 'int', value: 'str' }, label: 'THE CUE\'S WORDS', short: 'WORDS', noIcon: 'text',
+    tip: 'What the channel says from this bar on. / starts line 2. Empty: its own', get: (c, a) => (vid.cues(c.s)[a.k | 0] || {}).text || '',
+    when: (c, a) => a.k == null ? vid.cues(c.s).some(q => q.do === 'WORDS') : (vid.cues(c.s)[a.k | 0] || {}).do === 'WORDS',
+    gen: (c, r) => { const l = vid.cues(c.s).map((q, k) => q.do === 'WORDS' ? k : -1).filter(k => k >= 0); return l.length ? { k: l[rnd(r, l.length)], value: CUE_SAYS[rnd(r, CUE_SAYS.length)] } : null; },
+    run: (c, a) => (vid.cues(c.s)[a.k | 0] || {}).do === 'WORDS' ? vid.cueSetOps(c.s, a.k | 0, 'text', String(a.value || '').slice(0, 49)) : [] },
   { id: 'vid.cueWipe', needs: cueNeeds, args: { k: 'int', value: 'int' }, label: 'WIPE', noIcon: 'its icon', tip: (c, a) => a.value === -2 ? 'Wipe with the channel\'s own wipe, its design' : a.value != null ? 'Wipe with ' + vid.wipeName(a.value | 0) : 'The cue\'s wipe, one of ' + vid.WIPE_COUNT,
     get: (c, a) => (vid.cues(c.s)[a.k | 0] || {}).wipe | 0, gen: cueGen((c, r) => ({ value: rnd(r, vid.WIPE_COUNT) })),
     run: (c, a) => vid.cueSetOps(c.s, a.k | 0, 'wipe', a.value === -2 ? -2 : Host.clamp(a.value | 0, 0, vid.WIPE_COUNT - 1)) }, // (-2: the channel's own, 43.20)
