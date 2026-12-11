@@ -6051,6 +6051,52 @@ programs pixel for pixel, the core's interpreter against the chip; the machine's
 compiling within its price, USE on a channel, the chip drawing the source and then MIRROR over it (the picture the same
 both sides of the middle), a wipe family as the channel's own, DELETE renumbering.
 
+### 43.21 The leftovers: BLOCKS' pager, text on a cue, ads, SING ALONG (2026-12-11, as built; roadmap 4)
+
+**BLOCKS' pager.** The tiles are six a page, and the tile that adds a box is one more: with exactly 6, 12 or 18 boxes
+the last page holds that tile alone. Each page's button used to pick a box, so that page could not be shown. The page
+is now the screen's own (`vid.boxPage`, `ui.boxPg`; -1 is the page of the box picked, which every command that picks a
+box goes back to). LO-RES lists every box and has no pages.
+
+**Text on a cue.** A cue's DOES has a fifth choice, WORDS, and a cue has `text` (49 letters, two lines at a '/'). A
+WORDS cue moves nothing: from its bar on, while the song plays, its channel (a WORDS source) says the cue's text, until
+the channel's next WORDS cue; an empty one gives the channel its own words back (its typed text, or what its track
+sings). Stopped, every channel says its own. `vid.cueWords` (WORDS in CUES' header, ADD WORDS on LO-RES) adds one after
+the last on the channel the last was on (the first: bar 1, on a WORDS channel if there is one); given `bar`, `ch` and
+`value` it is exactly that cue, and a cue already at that bar on that channel is given the text, so a line of SPL said
+twice is one cue: `vid.cueWords bar=4 ch=1 value="CHORUS"` (bars and channels count from 0, as every command's).
+`vid.cueText` sets a cue's text; on its row the text stands where a wipe's name and beats do. A cue's channel is
+brought up, as for a cue that brings it in. Still 18 cues a song. Code: `vid.cueText`, `vid.cueWordsNow`,
+`vid.cueWordsOps`, `vid.textOf` (os/app/video.js).
+
+**Ads.** A box of BLOCKS whose WORDS is AD plays an ad: a ten-second moving clip for a made-up business, built only of
+what the chip has. An ad is data, as a song's video is (`B.ADS`, os/app/blocks.js): four channels (a picture and a
+title, a second picture and its lines), cues against the ad's own clock at its own tempo, and moves (a channel's zoom,
+place, turn or fader run from one value to another over some steps, eased: the DVE). Each of the six is made by one
+recipe: the title comes in moving over the first picture; at bar 3 the second picture is wiped in with the cue's edge
+while the first picture and the title go by the same wipe reversed, so each pixel is one or the other; then a line a
+bar as text on cues, each zoomed, slid, dropped or turned in. `B.adVideo(ad, ms)` is the chip's video ms into it, round
+again when it is over. THE AD (`vid.boxAd`) picks which, and gives the box the ad's length; the box's crawl, music,
+length and EVERY stay its own. An ad uses all four channels, so it cuts in, and the box after it does not wipe from
+it. It plays on the picture while its box is picked, and on the air from its start. Priced to the chip: a channel that
+is out is muted and a wipe that is done is a channel in, so away from its wipe and its lines' entrances an ad fits a
+frame's cycles and runs at the full frame rate. A new machine's rundown has one. The businesses, as every name on the
+channel, are invented.
+
+**SING ALONG** (karaoke's live line and score). The microphone is the host's (`Host.mic(on)`, `Host.micRead()`: the
+newest window of samples and its rate; the browser's is an analyser on the microphone's stream, nothing recorded and
+nothing sent to the speakers; headless there is none). `vid.karaSing` (SETUP's KARAOKE; it wants KARAOKE on) opens it
+and begins a score. While the song plays, each tick of the chip takes the window through the pitch tracker and holds
+the note against the singer's note under now (`KA.target` of `vid.pitchBars`), in any octave, three quarters of a
+semitone either side counting as on it; a rest scores nothing either way. The score is the share of those moments
+sung on the note. The tracker (`A.kara.detect`, os/app/karaoke.js, pure) is McLeod's normalised square difference over
+70 Hz to 1 kHz: the first peak nearly as high as the highest, placed between samples by a parabola; nothing under a
+level or a clarity. The live line is drawn by the screen over the picture, not by the chip: a dot a moment on the
+pitch bars' own scale and window (`KA.line` repeats the chip's arithmetic), green on the note, red off it, the newest
+white. Tested without a microphone: `tests/karaoke.test.mjs` over made tones, and `tests/ui/vid.js` with a host's
+microphone that plays them. Not yet: a real voice heard through it (it has only met made tones), the line in the
+chip's own picture (so RENDER KARAOKE would carry it), a score kept with the song, latency allowed for.
+
 ### 44.1 Takes and clips
 
 A **take** is the machine's audio: stereo, 16-bit, at **44,100 Hz** (`audioRate`) whatever the engine's rate, kept by
