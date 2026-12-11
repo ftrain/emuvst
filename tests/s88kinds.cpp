@@ -138,6 +138,16 @@ int main(int argc, char** argv) {
         check(kind::defOf(OP_DRUM) == nullptr && kind::defOf(OP_OFF) == nullptr && kind::defOf(OP_TYPE_COUNT) == nullptr, "the first nine are not kinds");
         const std::string js = readFile(ui + "/model.js"), want = kind::jsTable();
         check(js.find(want) != std::string::npos, "ui/model.js M.KINDS is the engine's table, line for line (build/s88kinds --js prints it)");
+        // the band's planner prices a kind's unison too (ui/stellate.js B.KIND_UNI, spec 57.6): its flags, model by model
+        std::string uni = "B.KIND_UNI = { ";
+        for (int t = OP_PHYS; t < OP_TYPE_COUNT; ++t) {
+            const kind::Def* d = kind::defOf(t);
+            uni += std::string(t > OP_PHYS ? ", " : "") + d->name + ": [";
+            for (int m = 0; m < d->nModels; ++m) uni += std::string(m ? ", " : "") + (kind::takesUnison(t, m) ? "1" : "0");
+            uni += "]";
+        }
+        uni += " };";
+        check(readFile(ui + "/stellate.js").find(uni) != std::string::npos, "ui/stellate.js B.KIND_UNI is the engine's unison, model by model: " + uni);
     }
 
     // ---------------------------------------------------------------- every model: sounds, in range, twice the same

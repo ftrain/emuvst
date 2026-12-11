@@ -7788,3 +7788,15 @@ pitch (its coefficient in proportion to the frequency below 220 Hz, by the squar
 corner sits at an eighth of the note, and the phase delay of both at the note is subtracted from the bore's length.
 The jet plays within a few cents from the lowest note its memory holds (about 35 Hz at 48 kHz, a D1; twice that at
 96 kHz) to the top. The JET FLUTE preset's golden line moved (its notes are the same, now in tune).
+
+### 57.6 The band prices a kind's unison
+
+The band's planner (ui/stellate.js `B.patchCost`, what `B.budget` and `B.fitBudget` count a section's notes in) now
+prices a patch as the engine does (Model.cpp `patchCost`) and the screen (`M.patchCost`): an operator's slots a voice
+(an OSC's SUPERSAW 3 and ADDITIVE 2), times the voices it sounds (`B.unisonOf`: a kind's model that takes no unison
+plays one, CHORUS on a single voice two, a noise wave one), a slot more for sync or ring and for a driven voice, then
+the voice's own parts. The band cannot read `M.KINDS` (it also runs alone in node), so it keeps the kinds' unison as
+one flag a model, `B.KIND_UNI`; tests/s88kinds checks that line against the engine's table, tests/ui/kinds.js against
+`M.KINDS`, and prices 400 random patches by the band and by the screen, the same each time. Halving in `fitBudget`
+counts what a halved unison really saves (nothing for a kind without unison). Every factory genre at seeds 1 and 2
+builds the same song as before, byte for byte: no factory sound was priced differently.

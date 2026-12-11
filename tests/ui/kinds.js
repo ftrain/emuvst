@@ -44,5 +44,20 @@ module.exports = (H, assert) => {
     } finally { C.exec('view.lores', { on: 0 }); H.frames(2); }
     M.song = start; V.selectTrack(0); H.page('sound');
   };
+  T['kinds: the band prices a patch as the screen and the engine do, a kind\'s unison and CHORUS included (57.6)'] = () => {
+    const B = window.S88.band;
+    for (const [ty, kd] of Object.entries(M.KINDS)) assert.deepStrictEqual(B.KIND_UNI[ty], kd.models.map((_, m) => (kd.uni >> m) & 1), ty + ': the band knows which models take unison');
+    let seed = 7; const rnd = n => { seed = (seed * 1103515245 + 12345) >>> 0; return (seed >>> 8) % n; };
+    const types = Object.keys(M.OP_COST);
+    for (let i = 0; i < 400; ++i) {
+      const ops = [0, 1, 2, 3].map(() => ({ type: types[rnd(types.length)], wave: rnd(40), unison: 1 + rnd(9), choir: 1 + rnd(5), chorus: rnd(3) ? 0 : 1.005, sync: rnd(6) ? 0 : 1, ring: rnd(8) ? 0 : 1 }));
+      const p = { ops, filter: rnd(8), drive: rnd(2), bits: rnd(2) ? 16 : 8, rate: rnd(2), crush: rnd(3) ? 0 : 1, age: rnd(3) ? 0 : 1 };
+      assert.strictEqual(B.patchCost(p), M.patchCost(p), 'the band and the screen price ' + JSON.stringify(p));
+    }
+    const shaper = { ops: [{ type: 'SHAPER', wave: 0, unison: 4 }] }, reed = { ops: [{ type: 'PHYS', wave: 0, unison: 4 }] };
+    assert.strictEqual(B.patchCost(shaper), 8, 'SHAPER in a unison of four: 2 slots a voice, four voices');
+    assert.strictEqual(B.patchCost(reed), 4, 'a REED takes no unison: one voice');
+    assert.strictEqual(B.patchCost({ ops: [{ type: 'OSC', wave: 0, unison: 1, chorus: 2.01 }] }), 2, 'CHORUS on a single voice doubles it');
+  };
   return T;
 };
