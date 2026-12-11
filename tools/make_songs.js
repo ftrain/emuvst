@@ -478,6 +478,52 @@ function init() {
     fx: [fxOf('SMALL HALL'), fxOf('ECHO 1/8 DOT'), fxOf('ENSEMBLE')], prog: { text: 'i', bars: 1 } });
 }
 
+// ======================================================================= GENERAL MIDI: THE GM CARD's demo (section 58)
+// Five tracks on five of the card's programs: its drum kit on a POLY track (the GM notes: 36 kick, 38 snare, 42 and
+// 46 hats, 49 crash), a fingered bass, a grand piano, strings and a flute. The song asks for the card (machine.gm):
+// the screen puts it in when the song loads; without it the tracks are silent. Each sound as Studio::gmPatch writes it.
+const GM = JSON.parse(fs.readFileSync(path.join(UI, 'cards', 'gm.json'), 'utf8'));
+const gmPatch = p => {
+  const pr = p === 128 ? GM.drums : GM.programs[p], pa = clone(patchOf('INIT'));
+  Object.assign(pa, { name: (p === 128 ? 'GM DRUMS' : 'GM ' + pr.name).slice(0, 24), filter: 0, drive: 0, grit: 0, fenv: 0, bits: 16, rate: 0, crush: 0, age: 0,
+    glide: 0, level: 90, gain: 0, panMode: 0 });
+  pa.ops = [Object.assign(clone(pa.ops[0]), { type: 'SAMPLE', sample: pr.group, rrMode: 0, slice: -1, start: 0, rev: 0, keytrack: 1, level: 100, vel: 70, unison: 1,
+    pan: 0, ratio: 3, fine: 0, env: clone(pr.env) })].concat([1, 2, 3].map(() => M.op({})));
+  pa.mod = Array.from({ length: 6 }, () => ({ src: 0, dst: 'OFF', amt: 0 }));
+  return pa;
+};
+function generalMidi() {
+  const T = [
+    track(0, { name: 'GM DRUMS', mode: 0, patch: gmPatch(128), level: 90, sends: [12, 0, 0] }),
+    track(1, { name: 'BASS', color: 'ORANGE', mode: 1, patch: gmPatch(33), level: 86, sends: [0, 0, 0] }),
+    track(2, { name: 'PIANO', color: 'YELLOW', mode: 0, patch: gmPatch(0), level: 78, sends: [25, 0, 0] }),
+    track(3, { name: 'STRINGS', color: 'TEAL', mode: 0, patch: gmPatch(48), level: 66, sends: [40, 0, 10] }),
+    track(4, { name: 'FLUTE', color: 'GREEN', mode: 1, patch: gmPatch(73), level: 74, sends: [35, 20, 0] }),
+  ];
+  const lanes = (spec, vel) => { const out = []; Object.entries(spec).forEach(([k, st]) => st.split('').forEach((c, i) => { if (c !== '.') out.push(N(i, +k, 1, c === 'X' ? 120 : vel[k] || 100)); })); return out; };
+  const V = { 36: 112, 38: 104, 42: 76, 46: 84, 49: 110 };
+  T[0].patterns = [pat('GROOVE', 16, lanes({ 36: 'x.....x...x.....', 38: '....x.......x...', 42: 'x.x.x.x.x.x.x...', 46: '..............x.' }, V)),
+    pat('CRASH', 16, lanes({ 36: 'x.....x...x.....', 38: '....x.......x...', 42: '..x.x.x.x.x.x...', 46: '..............x.', 49: 'x...............' }, V))];
+  // C major: I vi IV V (C Am F G), a chord a bar
+  const roots = [36, 33, 41, 43], chords = [[60, 64, 67], [57, 60, 64], [57, 60, 65], [55, 59, 62]];
+  T[1].patterns = [pat('LINE', 64, roots.flatMap((r, i) => [N(i * 16, r, 3, 110), N(i * 16 + 6, r, 2, 96), N(i * 16 + 10, r + 7, 2, 100), N(i * 16 + 14, r + 12, 2, 92)]))];
+  T[2].patterns = [pat('COMP', 64, chords.flatMap((c, i) => [0, 6, 10].flatMap(k => c.map(n => N(i * 16 + k, n, k ? 3 : 5, k ? 82 : 96)))))];
+  T[3].patterns = [pat('PAD', 64, chords.flatMap((c, i) => c.map(n => N(i * 16, n - 12, 16, 84))))];
+  T[4].patterns = [pat('TUNE', 64, [N(0, 79, 6), N(6, 76, 2), N(8, 77, 2), N(10, 79, 6), N(16, 81, 6), N(22, 79, 2), N(24, 76, 8), N(32, 77, 4), N(36, 76, 2), N(38, 74, 2),
+    N(40, 72, 8), N(48, 74, 6), N(54, 76, 2), N(56, 74, 8)])];
+  const clips = [], put = clipper(clips);
+  put(2, 0, 4, 0); put(3, 0, 4, 0);
+  put(0, 4, 1, 1); put(0, 5, 7, 0); put(1, 4, 8, 0); put(2, 4, 8, 0); put(3, 4, 8, 0); put(4, 8, 4, 0);
+  put(0, 12, 1, 1); put(0, 13, 7, 0); put(1, 12, 8, 0); put(2, 12, 8, 0); put(3, 12, 8, 0); put(4, 12, 8, 0);
+  put(2, 20, 4, 0); put(3, 20, 4, 0); put(0, 20, 1, 1);
+  const song = { name: 'GENERAL MIDI', bpm: 100, swing: 50, swingDiv: 16, key: 0, scale: 'MAJOR', tracks: T, clips, loop: [0, 24], machine: { gm: 1 },
+    fx: [fxOf('SMALL HALL'), fxOf('ECHO 1/8 DOT'), fxOf('ENSEMBLE')], prog: { text: 'I vi IV V', bars: 1 },
+    scenes: [{ name: 'KEYS', pats: [0, 0, 0, 0, 0], on: [0, 0, 1, 1, 0], color: 'YELLOW' }, { name: 'BAND', pats: [0, 0, 0, 0, 0], on: [1, 1, 1, 1, 1], color: 'GREEN' }] };
+  return finish(song);
+}
+// (the kit is not a pitched part: its notes stay the GM notes, whatever the chords)
+const gmPost = song => { song.tracks[0].follow = 'OFF'; song.machine = Object.assign({}, song.machine || {}, { gm: 1 }); };
+
 // ======================================================================= write: version 4, by the engine's own migration
 const S88Engine = require(path.join(UI, 's88engine.js'));
 let engine = null;
@@ -540,6 +586,7 @@ spl('karaoke-mall.json', 'showcase', 'The VSE-88 karaoke gamble, 1989: five of i
 spl('necklaces.json', 'showcase', 'Grown from the euclid library in SPL: a table of necklaces (beads spread evenly round a ring of steps), each turned for the second half, the tunes walks from the seeded random source. The same piece every run.');
 spl('fugue.json', 'showcase', 'A short fugue in A minor for three voices, written out as plain notes: a subject and a countersubject as lists, and everything else those two moved (the answer, the bass, the major, the stretto).');
 spl('acid-line.json', 'showcase', 'An acid track a part at a time: a line written by hand with slides and accents, its filter on a lane; a second line the ACID mangle writes from a seed; DEVELOP and HUMANIZE on the rest.');
+write('general-midi.json', generalMidi(), 'showcase', 'THE GM CARD: its drum kit, a fingered bass, a grand piano, strings and a flute, five of its 128 programs. The song puts the card in.', gmPost);
 write('init.json', init(), 'template', 'An empty song: four tracks, an INIT kit and INIT sounds.');
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
 require('./words_demo.js').apply(); // (the words on the notes, CHANT BEAT in Latin, HYMN: spec 21.x)

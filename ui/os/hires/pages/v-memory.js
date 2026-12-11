@@ -63,11 +63,17 @@ function draw(r) {
   KINDS.forEach((/** @type {[string, string, string]} */ [k, nm, col], /** @type {number} */ i) => { G.fill(kc[i][0], y + 3, 8, 8, col); K.elide('mem.k' + i, kc[i][0] + 12, y + 7, kc[i][1] - 12, nm + ' ' + B((R.kinds || {})[k]), 'g4', 'small'); });
   y += 20;
   // ---- the slots: the EXPANDED card, then the ROM cards (section 41)
-  const cards = R.cards || [], sw = Math.max(90, Math.min(150, Math.floor((w0 - 6 * cards.length) / (cards.length + 1.6)))), sh = 62;
+  const cards = (R.cards || []).filter(cd => cd.name !== 'GM'), gmc = (R.cards || []).find(cd => cd.name === 'GM'), gm = !!(M.song && M.song.machine && M.song.machine.gm);
+  const sw = Math.max(90, Math.min(150, Math.floor((w0 - 6 * (cards.length + 1)) / (cards.length + 2.6)))), sh = 62;
   slot('mem.slot', x0, y, Math.round(sw * 1.6), sh, ex ? 'EXPANDED · IN' : 'EXPANDED · EMPTY SLOT',
     ex ? [B(R.ram) + ' RAM · ' + B(R.disk) + ' DISK', (R.pool || 512) + ' SLOTS'] : ['THE CARD: 8 MB RAM, 40 MB DISK', 'AND 512 SLOTS'], ex,
     { col: 't4d', cmd: 'machine.expanded', tip: ex ? 'The EXPANDED card is in: take it out' : 'Put the EXPANDED card in: 8 MB of RAM, a 40 MB disk' });
-  cards.forEach((cd, i) => slot('mem.rc' + i, x0 + Math.round(sw * 1.6) + 6 + i * (sw + 6), y, sw, sh, cd.name,
+  // THE GM CARD (section 58): its own slot, put in and taken out here
+  const gx = x0 + Math.round(sw * 1.6) + 6, gin = !!gmc || (gm && !!(window.S88.cardIn && window.S88.cardIn('GM')));
+  slot('mem.gm', gx, y, sw, sh, gm ? 'THE GM CARD · IN' : 'GM · EMPTY SLOT',
+    gm ? (gin ? [B(gmc ? gmc.bytes : 0) + (gmc && gmc.used ? ' · PLAYING' : ''), '128 PROGRAMS · DRUMS'] : [window.S88.cardError ? 'IT WOULD NOT GO IN' : 'GOING IN...']) : ['128 GM PROGRAMS', 'AND A DRUM KIT'], gm,
+    { col: gmc && gmc.used ? 't3d' : 't4d', cmd: 'machine.gm', tip: gm ? 'THE GM CARD is in: take it out' : 'Put THE GM CARD in: the 128 General MIDI programs and a drum kit' });
+  cards.forEach((cd, i) => slot('mem.rc' + i, gx + sw + 6 + i * (sw + 6), y, sw, sh, cd.name,
     [B(cd.bytes) + (cd.used ? ' · PLAYING' : ''), (cd.sets ? cd.sets + ' TABLES' : '') + (cd.sets && cd.samples ? ' · ' : '') + (cd.samples ? cd.samples + ' SAMPLES' : '')], true,
     { col: cd.used ? 't3d' : 'g7', tip: 'The ' + cd.name + ' ROM card: ' + B(cd.bytes) + ', its own memory' + (cd.used ? '; the song plays from it' : '') }));
   y += sh + 8;

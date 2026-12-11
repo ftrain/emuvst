@@ -82,7 +82,15 @@ function main(r, p) {
 const presetSheet = (/** @type {PresetContext} */ cx) => () => { const pk = V.presetPicker(cx), /** @type {LoItem[]} */ items = []; let cat = /** @type {string | null} */ (null);
   if (pk.for === 'patch') items.push({ label: 'INIT', icon: 'init', cmd: 'sound.init' });
   pk.items.forEach(it => { if (it.cat !== cat) { items.push({ head: it.cat || 'PRESETS' }); cat = it.cat; } items.push({ label: pk.for === 'pad' ? ((it.rec.patch && it.rec.patch.name) || it.name) : it.name, hint: it.src === 'USER' ? 'USER' : '', cmd: 'preset.load', args: Object.assign({ name: it.name }, cx) }); });
+  if (pk.for === 'patch') gmSheet(items);
   return { title: pk.title || 'PRESETS', items }; };
+// THE GM CARD (section 58): its programs by family and its kit, after the presets; put in from here when out
+const gmSheet = (/** @type {LoItem[]} */ items) => {
+  const A = window.S88App;
+  if (!A.gmCard()) { items.push({ head: 'THE GM CARD' }, { label: 'PUT THE GM CARD IN', cmd: 'machine.gm' }); return; }
+  for (const f of A.gmFamilies()) { items.push({ head: 'GM ' + f.name }); for (const p of f.programs) items.push({ label: A.gmLabel(p), cmd: 'sound.gm', args: { value: p } }); }
+  items.push({ head: 'GM DRUMS' }, { label: A.gmLabel(128), cmd: 'sound.gm', args: { value: 128 } });
+};
 LO.SHEETS.soundPresets = () => presetSheet(V.drum() ? { for: 'kit' } : { for: 'patch' })();
 LO.SHEETS.padSounds = () => presetSheet({ for: 'pad', pad: U.pad })();
 
@@ -197,7 +205,7 @@ function voice(r, p) {
 }
 
 LO.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tab: 'more', hi: 'sound', tip: 'Operators, algorithm, filter',
-  views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'lo.sheet', 'program.keep', 'program.edit', 'program.remove'] },
+  views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'sound.gm', 'lo.sheet', 'program.keep', 'program.edit', 'program.remove'] },
     { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.value', 'lo.sheet', 'lo.card', 'mangle.*'] }, // (mangle.*: an operator's MANGLE tab)
     { key: 'algo', name: 'ALGO', covers: ['sound.algo'] },
     { key: 'voice', name: 'VOICE', covers: ['patch.value', 'machine.dac', 'track.dac', 'track.tuning'] },

@@ -144,6 +144,10 @@ int main(int argc, char** argv) {
         bool ok = false;
         const Json song = Json::parse(readFile(ui + "/songs/" + f), &ok);
         st.setSong(song);
+        if (song["machine"]["gm"].integer(0)) { // (the song asks for THE GM CARD, section 58: the screen puts it in)
+            const std::string gj = readFile(ui + "/cards/gm.json"), gb = readFile(ui + "/cards/gm.bin");
+            st.loadCard("GM", gj, reinterpret_cast<const uint8_t*>(gb.data()), gb.size());
+        }
         Engine& e = st.engine();
         e.setSimd(simd);
         run(e, o, 1);
@@ -171,7 +175,7 @@ int main(int argc, char** argv) {
         int changed = 0, added = 0, gone = 0;
         for (const auto& kv : now) {
             const auto it = want.find(kv.first);
-            if (it == want.end()) { ++added; std::printf("     new     %s\n", kv.first.c_str()); }
+            if (it == want.end()) { ++added; std::printf("     new     %s\t%s\n", kv.first.c_str(), kv.second.c_str()); }
             else if (it->second != kv.second) { ++changed; std::printf("     changed %s\n", kv.first.c_str()); }
         }
         for (const auto& kv : want) if (!now.count(kv.first)) { ++gone; std::printf("     gone    %s\n", kv.first.c_str()); }

@@ -518,12 +518,12 @@ async function refreshSamples() { // the library comes from samples.json/wav; sa
   const nth = {}; // (each card's samples counted as they come)
   for (const m of list) {
     const have = M.samples[m.index], k = m.card ? (nth[m.card] = (nth[m.card] == null ? -1 : nth[m.card]) + 1) : -1;
-    if (!have || have.name !== m.name || !!have.card !== !!m.card || (m.user && (!have.user || have.data.length !== m.len))) {
+    if (!have || ((m.card || have.cardIn) && (have.name !== m.name || have.cardIn !== m.card)) || (m.user && (!have.user || have.data.length !== m.len))) {
       const cd = m.card ? cardSample(m.card, k, m.len) : null; // (a card's, from the bytes the screen has: no copy through the engine)
-      if (cd) { M.samples[m.index] = { name: m.name, group: m.group, vel: m.vel, rr: m.rr, cat: m.cat, data: cd, rate: m.rate, root: m.root, loop: m.loop, slices: m.slices, user: false, lo: m.lo, hi: m.hi, tune: m.tune, loopEnd: m.loopEnd, card: m.card }; continue; }
+      if (cd) { M.samples[m.index] = { name: m.name, group: m.group, vel: m.vel, rr: m.rr, cat: m.cat, data: cd, rate: m.rate, root: m.root, loop: m.loop, slices: m.slices, user: false, lo: m.lo, hi: m.hi, tune: m.tune, loopEnd: m.loopEnd, card: m.card, cardIn: m.card }; continue; }
       const s = await M.getSample(m.index);
       M.samples[m.index] = { name: s.name, group: s.group, vel: s.vel, rr: s.rr, cat: s.cat, data: s.data, rate: s.rate, root: s.root, loop: s.loop, slices: s.slices, user: s.user,
-        lo: s.lo, hi: s.hi, tune: s.tune, loopEnd: s.loopEnd, card: s.card };
+        lo: s.lo, hi: s.hi, tune: s.tune, loopEnd: s.loopEnd, card: s.card, cardIn: s.card };
     } else have.slices = m.slices;
   }
   M.samples.length = list.length;

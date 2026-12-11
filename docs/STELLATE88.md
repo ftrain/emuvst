@@ -7660,7 +7660,7 @@ build a short study from `song.init`, on the library `ui/spl/studios.spl` (`tool
   trim's edge (`renderClip`, Audio.cpp) where it took zeros; a stretched or looped clip reads as before.
 - **On the screen**: THE STUDIOS menu above MUSIC EFFECT's list on DESIGN (`design.studioMenu`, `design.studio`,
   `design.studioPiece`); the blade's row under AUDIO's recorder, and on LO-RES AUDIO's CLIPS and EDIT views.
-- **Not here yet**: THE GM CARD (its instrument set is not in the repository), a grain cloud as a voice's oscillator
+- **Not here yet**: a grain cloud as a voice's oscillator
   (this one is an insert on what the track plays), and grains thrown by dice (needs a sample-and-hold block).
 
 Tests: `tests/studios.test.mjs` (every tool compiles and does what it says, in the core's interpreter or the engine;
@@ -7788,3 +7788,34 @@ pitch (its coefficient in proportion to the frequency below 220 Hz, by the squar
 corner sits at an eighth of the note, and the phase delay of both at the note is subtracted from the bore's length.
 The jet plays within a few cents from the lowest note its memory holds (about 35 Hz at 48 kHz, a D1; twice that at
 96 kHz) to the top. The JET FLUTE preset's golden line moved (its notes are the same, now in tune).
+
+## 58. THE GM CARD: the 128 General MIDI programs and a drum kit (2026-12-11, roadmap 1b)
+
+A card of samples from 1991, the year General MIDI reached the workstations: FluidR3 GM's 128 melodic programs and
+its Standard kit (ui/CREDITS.txt). It is not in the ROM and not in the period machine's RAM: like a ROM card (41) it
+holds its own memory, and it is only fetched when it is put in, so the page and the offline copy (the PWA) do not
+carry it.
+
+- **The pack**: `ui/cards/gm.json` (what is on it: the programs, each a group `GM 001 ACOUSTIC GRAND PIANO` with its
+  family, mode and envelope; the kit, `GM DRUMS`, one zone a key from 27 to 87; every zone's root, loop and tuning)
+  and `ui/cards/gm.bin` (8.9 MB: 8-bit mu-law at 32 kHz, a byte a frame; 451 zones). `tools/make_gm_card.py SF2`
+  writes both from FluidR3_GM.sf2, the same bytes every time (its SHA-256 is in gm.json and checked by
+  `tests/gm_card.test.mjs`). Pianos, mallets and plucked programs decay to silence (their own tails); the others are
+  looped and hold. Each program and the kit are peak-normalised on their own.
+- **In and out**: `song.machine.gm` asks for it (`machine.gm`, the GM slot on MEMORY, both screens). The screen puts
+  it in when the song asks (the browser fetches the two files and hands them to the engine; the plugin and the native
+  machine read them from their resources: `card(name, on)`, `cards()`). Taken out, its sounds go silent (their sample
+  names stay in the song, `GM ...`, and play again when it is back in); the ROM tally does not change, the MEMORY
+  page lists it with the ROM cards.
+- **A program on a track**: `sound.gm` (SOUND's PRESET menu, THE GM CARD; LO-RES's PRESETS sheet) gives a POLY or
+  MONO track's sound one program by number and name: operator A its samples with the card's envelope, the others off,
+  no filter, nothing routed. A DRUMS track keeps its own kit; the GM kit plays on a POLY track, the GM notes (36 kick,
+  38 snare, 42 and 46 hats, 49 crash ...).
+- **MIDI**: with the card in, a program change on a track's channel puts that program on it (channel 10: the drum
+  kit), as `gmProgram(t, p)` does; a DRUMS or AUDIO track ignores it.
+- **The demo**: GENERAL MIDI (`ui/songs/general-midi.json`, from `tools/make_songs.js`): the kit, a fingered bass, a
+  grand piano, strings and a flute; the song puts the card in.
+
+Tests: `tests/s88gm.cpp` (every program sounds; a few are in tune; the kit maps the GM notes; program changes; the
+card in, out and in again), `tests/gm_card.test.mjs` (the pack's hashes, the pack in the WebAssembly engine; with
+`GM_SF2` set, built again from the SoundFont and compared), `tests/ui/gm.js` (the commands on both screens).

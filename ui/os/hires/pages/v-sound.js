@@ -166,8 +166,25 @@ function presetItems(cx, card, at) {
   for (const it of own) { if (it.cat !== cat) { items.push({ sep: true, label: it.cat }); cat = it.cat; } items.push(Object.assign({ cmd: 'preset.load', args: Object.assign({ name: it.name }, cx), hint: it.src === 'USER' ? 'USER' : '' }, pk.for === 'pad' ? { label: (it.rec.patch && it.rec.patch.name) || it.name, icon: 'oDRUM' } : pk.for === 'patch' ? { icon: null } : {})); } // (a sound's list: no star on each, so seven columns hold the names)
   if (cards.length) items.push({ sep: true, label: 'ROM CARDS' });
   for (const c of cards) items.push({ label: c + ' CARD', hint: String(pk.items.filter(it => cardOf(it) === c).length), act: () => { if (!at) return; const sub = presetItems(cx, c, at).map(x => x && x.cmd ? Object.assign(C.itemOpts(x.cmd, x.args), x) : x); K.openMenu(at.id, at.x, at.y, at.w, sub, -1, i => { const s = sub[i]; if (s && s.cmd) C.exec(s.cmd, s.args); else if (s && s.act) s.act(); }); } });
+  if (pk.for === 'patch' && !card) gmItems(items, at);
   if (!pk.items.length) items.push({ label: 'NONE LOADED', disabled: true });
   return items;
+}
+// THE GM CARD (section 58): one line, which opens its 128 programs and its kit by family; put in from here when out
+/** @param {MenuItem[]} items @param {{ id: string, x: number, y: number, w: number }} [at] */
+function gmItems(items, at) {
+  const A = window.S88App, M = window.S88;
+  // (one line, under ROM CARDS: the list's columns are full)
+  if (!items.some(x => x.sep && x.label === 'ROM CARDS')) items.push({ sep: true, label: 'ROM CARDS' });
+  if (!M.cardIn || !M.cardIn('GM')) { items.push({ cmd: 'machine.gm', label: 'THE GM CARD: PUT IN' }); return; }
+  items.push({ label: 'THE GM CARD', hint: '129', act: () => {
+    if (!at) return;
+    const sub = /** @type {MenuItem[]} */ ([]);
+    for (const f of A.gmFamilies()) { sub.push({ sep: true, label: f.name }); for (const p of f.programs) sub.push({ cmd: 'sound.gm', args: { value: p }, label: A.gmLabel(p), icon: null }); }
+    sub.push({ sep: true, label: 'DRUMS' }, { cmd: 'sound.gm', args: { value: 128 }, label: A.gmLabel(128), icon: null });
+    const full = sub.map(x => x && x.cmd ? Object.assign(C.itemOpts(x.cmd, x.args), x) : x);
+    K.openMenu(at.id, at.x, at.y, at.w, full, -1, i => { const s = full[i]; if (s && s.cmd) C.exec(s.cmd, s.args); });
+  } });
 }
 
 // ======================================================================= an operator, as a card

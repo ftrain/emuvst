@@ -1,5 +1,5 @@
 // app-b's members of the app (S88App) and the screen (S88V), for TypeScript's checker. Not loaded by the page.
-// The members its files define: app/words.js, app/mod.js, app/driver.js, app/sound.js, app/vid.js, app/perform.js, app/shell.js, app/voice.js, app/files.js, app/band.js, app/audio.js, app/sample.js, app/genres.js, app/cube.js, app/budget.js.
+// The members its files define: app/words.js, app/mod.js, app/driver.js, app/sound.js, app/vid.js, app/perform.js, app/shell.js, app/voice.js, app/files.js, app/band.js, app/audio.js, app/sample.js, app/genres.js, app/cube.js, app/budget.js, app/gm.js.
 interface S88AppApi {
   W: WordsApi; // (words.js)
   wordsParts: {
@@ -424,4 +424,14 @@ interface S88AppApi {
     NUMS: Record<string, { label: string; min: number; max: number; tip: string }>;
     stepsOf(g: Partial<BandGenre> | null | undefined): number; soundsOf(m: number): string[]; isOwn(name: string): boolean;
   };
+  /** THE GM CARD (os/app/gm.js, section 58): the card as the engine has it, or null when out */
+  gmCard(): any;
+  /** the GM program a sound plays (0..127, 128 the kit), -1 when none */
+  gmProgramOf(p: Partial<Patch> | null | undefined): number;
+  /** a program's label: '001 ACOUSTIC GRAND PIANO' */
+  gmLabel(p: number): string;
+  /** the card's families, with their programs */
+  gmFamilies(): { name: string; programs: number[] }[];
+  /** the sound a track is given for program p */
+  gmPatch(p: number, from: Partial<Patch>): Patch | null;
 }

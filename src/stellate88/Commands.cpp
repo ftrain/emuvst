@@ -67,7 +67,7 @@ Json Studio::sampleMeta(int i) const {
     o.set("hi", s.hi);
     o.set("tune", double(s.tune));
     o.set("loopEnd", s.loopEnd >= 0 ? Json(s.loopEnd) : Json());
-    if (!s.card.empty()) o.set("card", s.card);
+    if (!s.card.empty() && s.stored == 1) o.set("card", s.card); // (a card put in: THE GM CARD, section 58)
     if (s.slices.empty()) o.set("slices", Json());
     else { Json sl = Json::array(); for (int x : s.slices) sl.push(x); o.set("slices", sl); }
     return o;

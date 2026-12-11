@@ -121,7 +121,6 @@ int main() {
             const auto x = play(st.gmPatch(q.p, Json::object()), q.note, 100, 0.6);
             const double want = 440 * std::pow(2.0, (q.note - 69) / 12.0), got = f0(x, size_t(0.2 * SR), size_t(0.3 * SR), want);
             const double cents = 1200 * std::log2(got / want);
-            if (std::getenv("GM_DUMP")) { FILE* f = std::fopen((std::string(std::getenv("GM_DUMP")) + "/p" + std::to_string(q.p) + ".f32").c_str(), "wb"); std::fwrite(x.data(), 4, x.size(), f); std::fclose(f); }
             std::printf("     %-24s note %d: %.1f Hz (%+.0f cents)\n", st.gmPatch(q.p, Json::object())["name"].str("").c_str(), q.note, got, cents);
             ++n;
             right += std::fabs(cents) < 20;
