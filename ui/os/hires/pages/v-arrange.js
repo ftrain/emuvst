@@ -7,7 +7,7 @@
 // along it is drawn inside it, never over the names or past its edge. Two views (14.3): ARRANGE, and PERFORM, where each
 // track's row is its header and its performance bars (the SET) beside the patterns going by, a row opens to all of its
 // controls, and the scenes are tiles to launch. In both, the panel on the right: RECORD, how gestures play, SMOOTH,
-// the master's bars and the REMIX.
+// the master's bars and the TRANSITION.
 (function () {
 'use strict';
 const Host = window.S88Host;

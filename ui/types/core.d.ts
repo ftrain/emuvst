@@ -235,7 +235,7 @@ interface UiToolkitState {
   tipHide: boolean;
 }
 /** the PERFORM page's REMIX */
-interface RemixUi { mode: string | null; len: number; hold: number; target: number; mix: number; seed: number; t0: number; bars: number; slice: number; amount: number; edit: number }
+interface RemixUi { mode: string | null; len: number; hold: number; target: number; mix: number; seed: number; t0: number; seen?: number; bars: number; slice: number; amount: number; edit: number }
 /** a gesture being recorded on PERFORM */
 interface MotionUi { param: string; t0: number; pts: unknown[]; from: number; step0: number }
 /** the WORDS lane's open word */

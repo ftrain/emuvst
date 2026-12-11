@@ -1,13 +1,13 @@
 // STELLATE 88: LO-RES PLAY (spec 13.6; 14.3's PERFORM, a track at a time). Three views. BARS: the track large (its
 // colour, its name, what it plays), the one before and the next a tap or a swipe away, MUTE and SOLO; its patterns as
 // chips (a tap queues one for the next bar); three bars of a SET played as PERFORM plays them (perform.gesture:
-// smoothed, written into the pattern as a lane with RECORD GESTURES on), or on a drum track its pads (PADS: mute, solo). REMIX: the thirteen pads and how they run.
+// smoothed, written into the pattern as a lane with RECORD GESTURES on), or on a drum track its pads (PADS: mute, solo). TRANSITION (REMIX in the code): the pads, armed for the scene's end, and how they run.
 // MOVES: how a move of a bar is timed (RECORD, ONCE, LOOP, PING-PONG, SMOOTH, LATCH or HOLD), the recorded lanes to
 // clear, the master's bars. Defines V.lo's track header (MIX and NOTES have it too) and its PERFORM bar.
 (function () {
 'use strict';
 const Host = window.S88Host;
-const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo), A = window.S88App;
 const clamp = Host.clamp;
 
 // the track header: [<] the track (a tap lists the tracks; a swipe goes to the next) [M] [S] [>]. o.title: in place of
@@ -77,8 +77,9 @@ function bars(r) {
   const hh = r.h >= 200 ? 40 : 30; // (the upright screen has the room for the name large)
   LO.trackHeader(x, r.y + 1, w, hh);
   const y2 = r.y + hh + 3, sw = 56, vw = 46;
-  LO.patternChips(x, y2, w - sw - 2 - 32 - 2 * (vw + 2), 26);
-  LO.btn('lo.p.remix', x + w - sw - 32 - 2 * (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'remix' }, label: 'REMIX', icon: null, tip: 'REMIX pads' });
+  const tw = 76; // (TRANSITION, whole)
+  LO.patternChips(x, y2, w - sw - 2 - 32 - (vw + 2) - (tw + 2), 26);
+  LO.btn('lo.p.remix', x + w - sw - 32 - (vw + 2) - (tw + 2), y2, tw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'remix' }, label: 'TRANSITION', icon: null, tip: 'Transition pads: a pad plays the scene\'s last bars' });
   LO.btn('lo.p.moves', x + w - sw - 32 - (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'moves' }, label: 'MOVES', icon: null, tip: 'Move timing, recorded lanes, the master' });
   LO.btn('lo.prec', x + w - sw - 32, y2, 30, 26, { cmd: 'perform.record', label: '', col: 'rec', acc: 'rec', ink: 'white' });
   let set = clamp(U.lo.set | 0, 0, LO.SETS.length - 1), next = (set + 1) % LO.SETS.length;
@@ -105,7 +106,7 @@ function pads(/** @type {number} */ x, /** @type {number} */ y, /** @type {numbe
   }
 }
 
-// ======================================================================= REMIX
+// ======================================================================= TRANSITION (REMIX in the code)
 const REMIX_N = 16;
 LO.opts['remix.len'] = () => ['1/4 BAR', '1/2 BAR', '1 BAR', '2 BARS', '4 BARS', '8 BARS'];
 LO.opts['remix.target'] = () => ['MASTER'].concat(M.song.tracks.map(t => t.name));
@@ -118,7 +119,9 @@ function remix(r, p) {
   const per = r.w >= LO.PAIR_W ? 3 : 2;
   const pads = /** @type {LoRow[]} */ ([]); for (let i = 0; i < modes.length; i += per) pads.push({ row: /** @type {LoCell[]} */ (modes.slice(i, i + per).map(m => ({ btn: { cmd: 'remix.pad', args: { mode: m }, label: m, icon: G.remixIcon ? G.remixIcon(m) : 'stutter', iconSize: 16, on: R.mode === m, col: 'amber', ink: 'ink',
     hold: R.hold ? (/** @type {boolean} */ on) => C.exec('remix.pad', { mode: m, on }) : null, click: R.hold ? null : () => C.exec('remix.pad', { mode: m }) } }))).concat(Array(per - Math.min(per, modes.length - i)).fill(null).map(() => ({ draw() {} }))) });
+  const now = A.performParts.rxState(); // (armed: when it starts; running: how much is left)
   LO.form('lo.rx', b, pads.concat([
+    { text: R.mode && now.text ? R.mode + ' · ' + now.text : R.hold ? 'A PAD PLAYS WHILE HELD' : 'A PAD PLAYS THE SCENE\'S LAST BARS', col: now.armed ? 'rec' : 'g4' },
     { row: [{ pick: 'remix.len', label: 'LENGTH' }, { pick: 'remix.target', label: 'ON' }] },
     { row: [{ btn: { cmd: 'remix.hold', args: { v: 0 }, col: 'select' } }, { btn: { cmd: 'remix.hold', args: { v: 1 }, col: 'select' } }] },
     { bar: 'remix.mix', label: 'MIX', col: 'rec', o: { min: 0, max: 100, def: 100 } },
@@ -127,7 +130,7 @@ function remix(r, p) {
     { row: [{ num: 'remix.seed', label: 'SEED', o: { min: 1, max: 999, def: 1 } }, { w: 60, btn: { cmd: 'remix.dice', label: '', icon: 'dice' } }] },
   ]));
 }
-// the REMIX modes, as the command knows them
+// the TRANSITION's modes, as the command knows them
 const remixModes = () => { const out = /** @type {string[]} */ ([]); const c = /** @type {CommandSpec} */ (C.get('remix.pad')), ctx = C.ctx(); M.REMIX_MODES.forEach(m => { if (!c.when || c.when(ctx, { mode: m })) out.push(m); }); return out.slice(0, REMIX_N); };
 
 // ======================================================================= MOVES
@@ -153,7 +156,7 @@ function moves(r, p) {
 
 LO.add({ key: 'play', name: 'PLAY', icon: 'pPerform', tab: 'play', hi: 'arrange',
   covers: ['lo.track', 'track.mute', 'track.solo', 'track.select', 'track.add', 'track.addPreset', 'pattern.queue', 'pattern.new', 'pattern.dup', 'pattern.clear', 'pattern.delete', 'cell.newNotes'],
-  views: [{ key: 'bars', name: 'BARS', covers: ['lo.set', 'perform.gesture', 'perform.record', 'pad.mute', 'pad.solo'] }, { key: 'remix', name: 'REMIX', covers: ['remix.*'] },
+  views: [{ key: 'bars', name: 'BARS', covers: ['lo.set', 'perform.gesture', 'perform.record', 'pad.mute', 'pad.solo'] }, { key: 'remix', name: 'TRANSITION', covers: ['remix.*'] },
     { key: 'moves', name: 'MOVES', covers: ['perform.play', 'perform.stop', 'perform.smooth', 'perform.hold', 'perform.clearLane', 'perform.clearTrack', 'perform.master'] }],
   draw(r, p) { const v = LO.viewOf('play'); if (v === 'remix') remix(r, p); else if (v === 'moves') moves(r, p); else bars(r); } });
 })();

@@ -1,8 +1,8 @@
-// The REMIX pads, sixteen pixels (one clear all round), each a thing you can tell from the others across the room: a
+// The TRANSITION pads (REMIX in the code), sixteen pixels (one clear all round), each a thing you can tell from the others across the room: a
 // rubber stamp (STUTTER), a snail (SLOWDOWN), a rocket on its fins (SPEED UP), a minim (HALF TIME), two semiquavers (DOUBLE
 // TIME), a U-turn sign (REVERSE), two playing cards (SHUFFLE), a record (SCRATCH), a garden gate (GATE), a wall of
 // bricks rising (BUILD), a megaphone calling out (ECHO OUT), a funnel letting a drop through (FILTER DROP), a sixteenth note and its echoes (PICKUP), a robot
-// (AUTO REMIX), a cleaver over its pieces (CHOPPER), a tape cut and put back in another order (SPLICER). Whole-pixel rects and rows of pixels.
+// (AUTO), a cleaver over its pieces (CHOPPER), a tape cut and put back in another order (SPLICER). Whole-pixel rects and rows of pixels.
 export const icons = {
   'rx:STUTTER': { is: 'a rubber stamp and its prints: the same slice again and again',
     32: P => P.disc(16, 6, 3, 'n').rect(14, 9, 4, 4, 'n').rect(6, 13, 20, 4, 'n').rect(6, 17, 20, 3, 'r').outline()
@@ -128,7 +128,7 @@ export const icons = {
       .disc(20, 25, 4, 'G').outline().disc(26, 25, 2, 'S').px(7, 20, 'W').shift(1, 0),
     16: P => P.disc(4, 12, 2, 'y').rect(5, 2, 2, 10, 'y').rect(7, 2, 3, 2, 'y').rect(7, 5, 3, 2, 'y').outline()
       .rect(10, 11, 2, 2, 'G').rect(13, 11, 2, 2, 'S') },
-  'rx:AUTO REMIX': { is: 'a robot: the machine remixes by itself',
+  'rx:AUTO REMIX': { is: 'a robot: the machine picks the transition by itself',
     32: P => P.rect(6, 10, 20, 17, 'm').rect(15, 8, 2, 2, 'd').rect(14, 5, 4, 3, 'r').rect(3, 14, 3, 7, 'd').rect(26, 14, 3, 7, 'd').outline()
       .rect(9, 14, 5, 4, 'K').rect(10, 15, 3, 2, 'A').rect(18, 14, 5, 4, 'K').rect(19, 15, 3, 2, 'A').rect(10, 21, 12, 3, 'K')
       .pxs([[12, 22], [14, 22], [16, 22], [18, 22], [20, 22]], 'S').pxs([[8, 12], [23, 12], [8, 24], [23, 24]], 'S'),

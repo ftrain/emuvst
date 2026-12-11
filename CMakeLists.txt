@@ -244,6 +244,11 @@ target_link_libraries(s88arrange PRIVATE s88_engine)
 target_compile_definitions(s88arrange PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
 add_test(NAME s88arrange COMMAND s88arrange WORKING_DIRECTORY ${CMAKE_BINARY_DIR}) # (its note checks play notes only: 47 s to 5)
 
+# TRANSITION (the REMIX in the code): armed for the scene's end, the length before it, to the sample
+add_executable(s88transition tests/s88transition.cpp)
+target_link_libraries(s88transition PRIVATE s88_engine)
+add_test(NAME s88transition COMMAND s88transition WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # The sung voice: as loud as a saw, legato phrases without holes or clicks, the vowel on the beat
 add_executable(s88voice tests/s88voice.cpp)
 target_link_libraries(s88voice PRIVATE s88_engine)

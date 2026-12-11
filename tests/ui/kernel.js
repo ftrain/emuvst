@@ -1295,7 +1295,7 @@ module.exports = (H, assert) => {
     assert.strictEqual(U.page, 'notes'); assert.strictEqual(U.track, t); assert.strictEqual(tr.cur, n0, 'NOTES on it'); assert.strictEqual(U.roll.tool, 0, 'in DRAW');
     V.undo(); assert.strictEqual(JSON.stringify(M.song), before, 'one undo'); U.arrange.follow = 1;
   };
-  T['moves timed as REMIX: SMOOTH up to 8 BARS on MIX and PERFORM (one state), HOLD goes back when you let go, LATCH stays'] = async () => {
+  T['moves timed as the TRANSITION: SMOOTH up to 8 BARS on MIX and PERFORM (one state), HOLD goes back when you let go, LATCH stays'] = async () => {
     U.perform.record = 0; U.perform.play = 0;
     const t = 1, P = M.paramIndex(t, 'LEVEL'), after = n => H.calls.slice(n).filter(c => c[0] === 'ramp');
     try {

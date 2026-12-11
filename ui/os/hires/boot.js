@@ -75,7 +75,7 @@ BS.EXT = [
   { id: 'subs', after: 'engine', label: 'SUBS', icon: 'ex:subs', test: () => C().get('sub.add') && 'IN NOTES' },
   { id: 'mangles', after: 'grooves', label: 'MANGLES', icon: 'ex:mangles', test: () => M.MANGLES && M.MANGLES.length && M.MANGLES.length + ' KINDS' },
   { id: 'chords', after: 'sounds', label: 'CHORDS', icon: 'ex:chords', test: () => V().page('chords') && M.song && (M.song.progs || []).length + ' SEQUENCES' },
-  { id: 'remix', after: 'effects', label: 'REMIX', icon: 'ex:remix', test: () => M.REMIX_MODES && M.REMIX_MODES.length && M.REMIX_MODES.length + ' MOVES' },
+  { id: 'remix', after: 'effects', label: 'TRANSITION', icon: 'ex:remix', test: () => M.REMIX_MODES && M.REMIX_MODES.length && M.REMIX_MODES.length + ' MOVES' },
   { id: 'smart', after: 'effects', label: 'SMART MIX', icon: 'ex:smart', test: () => typeof M.smartMix === 'function' && C().get('mix.smart') && 'ON THE MXA-88' },
   { id: 'band', after: 'band', label: 'COMPOSE', icon: 'ex:band', test: () => M.band && M.band.genres && M.band.genres().length && M.band.genres().length + ' GENRES' },
   { id: 'lores', after: 'sounds', label: 'LO-RES', icon: 'ex:lores', test: () => { const lo = V().lo; return lo && lo.pages.length && '320 X 200'; } },

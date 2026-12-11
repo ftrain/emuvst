@@ -76,8 +76,8 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `scale` | 12, 24 | a horseshoe magnet: snap to the scale | track.snap |
 | `fold` | 12, 24 | an accordion, its bellows pressed shut: fold the rows away | course.card, v-notes FOLD |
 | `accent` | 12, 24 | the accent mark: play it harder | drum.accent, drum.accentStep, drawn in v-notes, v-notes:738, drawn in lo-notes, step. |
-| `slide` | 12, 24 | a playground slide: one note slides into the next (the acid slide) | audio:23, page glideMode, v-notes:737, v-sound:518, drawn in lo-notes, step. |
-| `smooth` | 12, 24 | a clothes iron: smooth it out | audio:23, paint.makeSafe, v-driver:231, v-mix:82, page glideMode, v-sound:518, ... |
+| `slide` | 12, 24 | a playground slide: one note slides into the next (the acid slide) | audio:23, page glideMode, v-notes:737, v-sound:519, drawn in lo-notes, step. |
+| `smooth` | 12, 24 | a clothes iron: smooth it out | audio:23, paint.makeSafe, v-driver:231, v-mix:82, page glideMode, v-sound:519, ... |
 | `jump` | 12, 24 | a lightning bolt: at once | audio.untrim, course.skip, perform.smooth |
 | `stairs` | 12 | a staircase: in steps | audio:22, paint.spread, paint-palette FROM THE COLOURS, perform.smooth, v-driver:161 |
 | `scene` | 12, 16, 24 | a clapperboard: a scene | section.select, menu.scenes, paint.move.draw, scene.launch, v-arrange:110 |
@@ -104,15 +104,15 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `pMix` | 12, 16, 24, 32 | three faders: the mixer | design:16, design:19, fx.reverbLast, v-design:355, v-design:409, v-design:413, ... |
 | `pPerform` | 12, 16, 24, 32 | four drum pads, one lit: play it live | page play, view.lores |
 | `pBand` | 12, 16, 24, 32 | a chart of the stars: the band, Stellate | design.genre.open, design:15, design.tool, page band, v-design-genre:31, v-design-genre:52, ... |
-| `pFiles` | 12, 16, 24, 32 | a box of floppy disks: your songs | menu.song, page files, main:555 |
+| `pFiles` | 12, 16, 24, 32 | a box of floppy disks: your songs | menu.song, page files, main:558 |
 | `mPOLY` | 12, 16, 24 | a keyboard lit blue: a poly track, chords (the piano keys of NOTES, in blue) | track.add, track.addPreset, track.mode, defs table, drawn in v-arrange, track header (v-arrange), ... |
 | `mMONO` | 12, 16, 24 | one note with its flag: a mono line | track.add, track.mode, defs table, track header (v-arrange), track header (v-mix), track header (lo-play), ... |
 | `mDRUMS` | 12, 16, 24 | a snare drum: a drum track | drum.pad, sample.toKit, menu.pads, track.add, track.addPreset, track.mode, ... |
 | `mAUDIO` | 12, 16, 24 | two reels of tape on the deck, the tape between them: an AUDIO track (the hard-disk recorder, section 44) | audio.clip, track.mode, defs table, page audio, go.audio |
 | `mMEMORY` | 12, 16, 24, 32 | a memory card: its chips in a row on the green board, its gold fingers (the MEMORY page, section 45) | v-design:107, v-design:359, v-design:418, v-design:479, v-design:520, page memory |
 | `pConsole` | 12, 16, 24, 32 | a little screen, a green prompt and its cursor on black: THE CONSOLE, the machine at a prompt (section 54) | console.open, page console |
-| `mHELP` | 12, 16, 24, 32 | the manual: a blue book, spiral bound, a white question mark on its cover (the HELP page) | course.open, str?, course-card:32, page help, v-help:22, drawn in v-help, ... |
-| `mCOURSE` | 12, 16, 24, 32 | a mortarboard: the square board, the cap under it, a yellow tassel hanging over its edge (COURSES) |  |
+| `mHELP` | 12, 16, 24, 32 | the manual: a blue book, spiral bound, a white question mark on its cover (the HELP page) | str?, page help, v-help:22, drawn in v-help |
+| `mCOURSE` | 12, 16, 24, 32 | a mortarboard: the square board, the cap under it, a yellow tassel hanging over its edge (COURSES) | course.open, course-card:33, page course |
 
 ## Operators
 
@@ -209,7 +209,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `fx:VINYL` | 12, 16 | a record seen from above, its label in the middle, a tone arm on it: a record on a turntable | fx.type |
 | `fx:LO-FI` | 12, 16 | a telephone handset: the sound down a phone line | fx.type |
 
-## Remix
+## Transition
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
@@ -226,7 +226,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `rx:ECHO OUT` | 16, 32 | a megaphone calling out, the echoes fading | remix.pad |
 | `rx:FILTER DROP` | 16, 32 | a funnel letting a drop through: the filter closes, then the drop | remix.pad |
 | `rx:PICKUP` | 16, 32 | a sixteenth note and its echoes, each fainter: the bar's last 1/16 echoed | remix.pad |
-| `rx:AUTO REMIX` | 16, 32 | a robot: the machine remixes by itself | remix.pad |
+| `rx:AUTO REMIX` | 16, 32 | a robot: the machine picks the transition by itself | remix.pad |
 | `rx:CHOPPER` | 16, 32 | a cleaver over the pieces it cut: the mix chopped on the grid | remix.pad |
 | `rx:SPLICER` | 16, 32 | a strip of tape cut into slices and put back in another order | remix.pad |
 
@@ -274,7 +274,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `bt:srom` | 12, 16, 24 | the sample ROM: a cartridge with a sound wave on its label |  |
 | `bt:trom` | 12, 16, 24 | the wavetable ROM: a cartridge with three waves stacked on its label |  |
 | `bt:os` | 12, 16 | DMAOS: the system disk, a blue floppy labelled with the badge |  |
-| `bt:song` | 12, 16 | a song: a red floppy with a note on its label | main:563 |
+| `bt:song` | 12, 16 | a song: a red floppy with a note on its label | main:566 |
 | `bt:sounds` | 12, 16 | the sounds and kits: a row of piano keys |  |
 | `bt:effects` | 12, 16 | the effects: a stomp box, its footswitch and its lamp |  |
 | `bt:grooves` | 12, 16 | the grooves: a grid of steps, some lit |  |
@@ -285,7 +285,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `ex:subs` | 16, 32 | SUBS: a box inside a box inside a box, a pattern within a pattern | subs |
 | `ex:mangles` | 16, 32 | MANGLES: a laundry mangle, two rollers in a frame and the crank to turn them | mangles |
 | `ex:chords` | 16, 32 | CHORDS: three note heads on one stem, on the staff (the CHORDS page's own icon) | chords |
-| `ex:remix` | 16, 32 | REMIX: a record on a turntable, the arm across it | remix |
+| `ex:remix` | 16, 32 | TRANSITION: a record on a turntable, the arm across it | remix |
 | `ex:smart` | 16, 32 | SMART MIX: three faders set by themselves, a spark over them | smart |
 | `ex:band` | 16, 32 | BAND: a constellation on the night sky, its stars joined | band |
 | `ex:lores` | 16, 32 | LO-RES: a portable television, its aerial up | lores |

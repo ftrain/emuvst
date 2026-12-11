@@ -59,4 +59,14 @@ T('an operator\'s kind, an effect\'s program, a sample and a set under their old
   for (const [was, now] of Object.entries(R.table)) { assert(sets.has(now), now + ' is a set (was ' + was + ')'); assert(!sets.has(was), was + ' is gone'); }
 });
 
+T('the TRANSITION\'s mode AUTO REMIX (when it was the REMIX) loads as AUTO; its other modes and its key stay', () => {
+  const M = window.S88, m = S.migrate(song({ remix: { mode: 'AUTO REMIX', length: '2 BARS', quant: 'BEAT' } }));
+  assert.strictEqual(m.remix.mode, 'AUTO');
+  assert(M.REMIX_MODES.includes('AUTO') && !M.REMIX_MODES.includes('AUTO REMIX'));
+  assert.deepStrictEqual([m.remix.length, m.remix.quant], ['2 BARS', 'BEAT'], 'the rest as it was');
+  assert.strictEqual(S.migrate(song({ remix: { mode: 'SPLICER' } })).remix.mode, 'SPLICER');
+  assert.strictEqual(S.migrate(song({ remix: { mode: 13 } })).remix.mode, 13, 'an index (host automation) as it was');
+  assert.deepStrictEqual(S.validate(m), []);
+});
+
 console.log(n + ' ok');

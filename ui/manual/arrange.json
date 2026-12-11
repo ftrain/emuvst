@@ -6,7 +6,7 @@
     "A scene is a snapshot of what every track plays: one pattern a track (or a rest), and which drum pads sit out. The song is a row of sections, each a scene played for some bars.",
     "A scene can come back later in the song. Its first section is drawn solid; the later ones are ghosts, drawn as outlines. A ghost is the same scene: change one and every ghost changes with it. UNLINK makes a ghost a scene of its own.",
     "ARRANGE has two views, chosen at the top right. ARRANGE shows the song along the bars. PERFORM shows each track as a row of bars you move by hand while the song plays, and records those moves if you ask it to.",
-    "In both views the panel on the right holds RECORD, how a move plays and how smooth it is, the master's levels and the REMIX pads. It stays there whichever view you choose."
+    "In both views the panel on the right holds RECORD, how a move plays and how smooth it is, the master's levels and the TRANSITION pads. It stays there whichever view you choose."
   ],
   "areas": [
     {
@@ -52,9 +52,9 @@
       "cmds": ["perform.record", "perform.stop", "perform.play", "perform.smooth", "perform.hold", "perform.master"]
     },
     {
-      "name": "REMIX",
+      "name": "TRANSITION",
       "where": "the panel on the right, below the moves",
-      "text": "Sixteen pads that bend the music for a while: STUTTER, SLOWDOWN, REVERSE, GATE, CHOPPER and the rest. Point at a pad for what it does. LEN is how long it runs, LATCH or HOLD whether it runs its length or while held, ON the master or one track, MIX how much. SLICE, EDIT, CHOP and SEED shape the ones their tips name.",
+      "text": "Sixteen pads that bend the end of a scene into the next: STUTTER, SLOWDOWN, REVERSE, GATE, CHOPPER and the rest. Point at a pad for what it does. Press one and it waits for the end of the scene playing: LEN is how many of its last bars it plays over, so with 2 BARS the scene's last two bars become the transition, and the next scene starts clean. With less than LEN left it starts at once. Beside TRANSITION the panel says when it starts, then how much is left. In SONG the scene ends where the next section begins; looping a scene, where its longest pattern comes round. HOLD instead runs a pad at once, while you hold it. ON is the master or one track, MIX how much. SLICE, EDIT, CHOP and SEED shape the ones their tips name.",
       "cmds": ["remix.pad", "remix.len", "remix.hold", "remix.target", "remix.mix", "remix.slice", "remix.edit", "remix.amount", "remix.seed", "remix.dice"]
     }
   ],
@@ -80,8 +80,8 @@
       "steps": ["Choose PERFORM at the top right, and TONE.", "Press PLAY, then RECORD in the panel.", "Drag the track's CUTOFF bar as the song plays.", "Turn RECORD off. The move now plays with the pattern."]
     },
     {
-      "title": "Play a remix",
-      "steps": ["While the song plays, set LEN and ON in the REMIX panel.", "Click a pad, STUTTER for one: it runs for its length.", "Choose HOLD to have pads run only while you hold them."]
+      "title": "Play a transition",
+      "steps": ["While the song plays, set LEN and ON in the TRANSITION panel: 2 BARS for the last two bars of the scene.", "Click a pad, STUTTER for one: it waits, then plays the scene's last two bars, and the next scene starts clean.", "Choose HOLD to have pads run at once, only while you hold them."]
     }
   ]
 }

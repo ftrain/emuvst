@@ -78,6 +78,7 @@ void Engine::runCommand(const Command& c) {
         o.target = (c.d & 0xFF) - 1; o.hold = (c.d >> 8) & 1; o.slice = (c.d >> 12) & 15; o.curve = (c.d >> 16) & 15;
         o.amount = float((c.d >> 20) & 127) / 100; o.edit = (c.d >> 27) & 15;
         o.seed = c.u;
+        if (o.quant == RQ_END && !o.hold) o.endAt16 = sceneEnd16(); // a TRANSITION: up to the scene's end
         remixer.trigger(o);
         break;
     }
@@ -357,7 +358,8 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     int aProg[numTracks];
     for (int t = 0; t < numTracks; ++t) aProg[t] = trk[size_t(t)].prog;
     trim.process(S, aL, aR, aGain, aDrive, aRes, n, st.mix, aProg);
-    // ---- DSP-88 REMIX hook: the STUTTER parameter holds it; a track's remix comes before its strip
+    // ---- DSP-88 TRANSITION (REMIX) hook: the STUTTER parameter holds it, at once (a held one never waits for the scene's
+    // end); a track's comes before its strip
     {
         const bool hs = S.stutterOn >= 0.5f;
         if (hs != hostStutter) {

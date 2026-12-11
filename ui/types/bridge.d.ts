@@ -22,6 +22,8 @@ interface EngineStatus {
   tablePos?: (number[] | null)[]; eq?: (number[] | null)[]; playPos?: any[]; drvRow?: any[]; scenePending: number; stutter?: number;
   resample?: number; tape?: number[]; tapeSecs?: number; params?: number[]; songVersion: number; samplesVersion: number;
   cube?: Partial<CubeJob>; audioRec?: AudioRec; slots?: number; slotsMax?: number; stolen?: number[];
+  /** the TRANSITION (REMIX in the code): startIn, sixteenths until it starts (armed); left, until it ends */
+  remix?: { state: 'IDLE' | 'ARMED' | 'RUNNING' | 'ENDING'; mode: string | null; target: number; progress: number; transition?: boolean; startIn?: number; left?: number };
   [k: string]: any;
 }
 

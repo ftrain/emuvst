@@ -108,7 +108,7 @@ export const FAMILIES = [
   ['operators', 'Operators', n => /^o[A-Z]/.test(n) || n.startsWith('T_')],
   ['table', 'Wavetable tools', n => /16$/.test(n) || n === 'bullseye' || n === 'opentable'],
   ['effects', 'Effects: inserts and sends', n => n.startsWith('fx:')],
-  ['remix', 'Remix', n => n.startsWith('rx:')],
+  ['remix', 'Transition', n => n.startsWith('rx:')],
   ['mangles', 'Mangles', n => n.startsWith('mg:')],
 ];
 export const familyOf = n => (FAMILIES.find(f => f[2](n)) || ['other'])[0];

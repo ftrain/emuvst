@@ -88,7 +88,7 @@ interface S88AppApi {
   perfValue(t: number, k: string): number; // (perform.js)
   performParts: {
     rnd(r: () => number, n: number): number; PERF: PerfDef[]; MASTER: { k: string; name: string; col: string }[];
-    REMIX: [string, string, string, string][]; SLICES: string[]; LENS: string[]; LEN_BARS: number[]; RX(): RemixUi; remixStop(): void;
+    REMIX: [string, string, string, string][]; SLICES: string[]; LENS: string[]; LEN_BARS: number[]; RX(): RemixUi; remixStop(): void; rxRunning(): boolean; rxState(): { f: number; text: string; armed: boolean; tip: string };
     smoothNow(): string; ctl(t: number, k: string): PerfCtl | null; ctlMaster(k: string): PerfCtl | null; valueOf(c: PerfCtl): number;
     setOps(c: PerfCtl, v: number): Op[]; PLAYS: string[]; heard(mo: MotionUi, to: number, sm: string, play: string): [number, number][];
     recordLane(t: number, dst: string, mo: { pts: [number, number][]; step0: number }, q: { min: number; max: number }, play: string): Op[];

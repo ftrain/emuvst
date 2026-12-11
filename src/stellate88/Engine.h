@@ -73,7 +73,7 @@ struct Command {
         MotionPoint,  // a: target, b: index, c: t in thousandths of a step, x: the value
         MotionGo,     // a: target: from now
         MotionStop,   // a: target (-1: all)
-        Remix,        // a: mode, b: length, c: quant, x: mix 0..1, d: target + 1 | hold << 8 | slice << 12 | curve << 16 | amount << 20 | edit << 27, u: seed
+        Remix,        // (TRANSITION) a: mode, b: length, c: quant (END: to the scene's end), x: mix 0..1, d: target + 1 | hold << 8 | slice << 12 | curve << 16 | amount << 20 | edit << 27, u: seed
         RemixStop,    // a: 1 now, 0 at the next grid point (a held remix)
         SetMonitor,   // a: bit 0 MONO (section 35: the master folded to mono where it leaves, for listening; not the song's)
         AudioRec,     // section 44: a: the AUDIO track, b: punch in (bar), c: punch out (bar; -1 until stopped), d: count-in bars; pcm, cap (frames, stereo 16-bit)
@@ -123,8 +123,8 @@ struct Status {
     long audioRecFrames = 0;
     float inPeak = 0;
     float reduction = 0;
-    bool stutter = false;  // the REMIX is armed or running
-    RemixStatus remix;     // ---- DSP-88 REMIX
+    bool stutter = false;  // the TRANSITION (the REMIX in the code) is armed or running
+    RemixStatus remix;     // ---- DSP-88 TRANSITION
     int scenePending = -1; // a scene launched, waiting for the bar
     int section = -1, scene = -1; // the section playing (in the song) and its scene, or the scene looping
     // each track's first TABLE operator on its most recent voice: where it reads in the set (0..127 per axis, as pos)
@@ -457,6 +457,8 @@ private:
     long sceneOrigin = 0;
     int startBar = 0;
     int sceneFor(long bar, long& sceneBar) const; // the scene whose chords play at a bar (song or loop), the bar into it
+    // where the scene playing ends, on the transport (sixteenths; -1 stopped): a TRANSITION runs up to it (Remix.h)
+    double sceneEnd16() const;
     int scenePending = -1;
     double sceneAt = -1, sceneModeAt = -1;
     // a locate while playing waits for the bar: at songAt (the clock now) the song goes on from songBar
