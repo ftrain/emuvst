@@ -126,7 +126,7 @@ the track strips 2.3%, `log10f` 1.2%.
     of 2-3x for a MONO supersaw is an estimate. Paul's rule (memory, 2026-12-05) is bit-exact speed-ups unless he says
     otherwise, so this needs his yes.
     *Measured 2026-12-09 (Paul said yes): 58 ns of 390 a sample for an 8-unison SUPERSAW held alone; at most 10% to win
-    there and a few ns on the demo songs. Not built (ROADMAP 7).*
+    there and a few ns on the demo songs. Not built (ROADMAP-DONE 7).*
 
 ---
 

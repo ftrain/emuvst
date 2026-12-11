@@ -1,5 +1,5 @@
 #!/bin/zsh
-# STELLATE 88's checks, in three tiers (docs/ROADMAP.md section 4). Run from anywhere in a checkout:
+# STELLATE 88's checks, in three tiers (docs/ROADMAP-DONE.md section 4). Run from anywhere in a checkout:
 #
 #   zsh tools/check.sh quick     what the change can affect (CHANGED_FROM=<rev>, default HEAD: the uncommitted work)
 #   zsh tools/check.sh full      before a release: both builds, every test, the fuzzers for a while each (FUZZ_SECONDS),
