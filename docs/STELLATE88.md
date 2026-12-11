@@ -4538,7 +4538,8 @@ after each downbeat at CHANCE 100, silent at 0 and when stopped, on a drop and n
 ticks in two seconds, its dropouts, its wobble; AUTO-TALENT's snap, an F# sung as F with the station in C, a G left; the
 SHOEBOX's tail louder than the note; the ring's three dry on a pad's strip; SMART MIX within 1.5 to 2 dB where the
 level is steady. `S88_DOOMED_WAV=<dir> build/s88doomed` writes each on a phrase for listening. Demos: the songs CHANNEL
-88 SIGN-OFF and KARAOKE AT THE MALL (`tools/doomed_songs.js`, written by make_songs.js).
+88 SIGN-OFF and KARAOKE AT THE MALL (written in SPL since section 54: `ui/spl/songs/channel-88.spl` and
+`karaoke-mall.spl`).
 
 ## 38. DRIVER tied to the operators, and the cube made legible (2026-12-06, branch s88-drivecube)
 
@@ -7262,7 +7263,8 @@ taken out):
    `tools/spl.js` runs one headless. Made on the way: a track's HUMAN and LATE, `track.eq` (a band to a tenth, the
    corners and the mid's width too), `note.add` keeping a note's slide, accent and the rest, a kit's pad loaded alone
    keeping its own note. Their shared words are the `songs` library: `setup`, `tracks`, `sequence`, `beat`, `lane`,
-   `sub`, `part`, `again`, `fade`, `ramp`. The doomed ones and RIVER follow THE CONSOLE.)*
+   `sub`, `part`, `again`, `fade`, `ramp`. The doomed ones are SPL now too (`channel-88.spl`, `karaoke-mall.spl`; their
+   JavaScript, tools/doomed_songs.js, is gone); RIVER follows THE CONSOLE.)*
 5. THE CONSOLE: one typed line on every surface that runs SPL, its output read out (a live region on the accessible
    surface, docs/ACCESSIBLE.md): the whole machine by typing, the way a screen reader user wants it. Next after the
    demo songs (Paul, 2026-12-11: a blind user asks for help or types commands "and we wouldn't be working around the UX

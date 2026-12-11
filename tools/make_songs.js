@@ -9,7 +9,8 @@
 //   euclid.json       polyrhythmic euclidean percussion
 //   band-*.json, chant-beat.json   made by the Stellate band composer (ui/stellate.js)
 //   fifty-hertz.json  FIFTY HERTZ: the music driver (section 24), a STELLATE 84 tune (tools/c64_song.js)
-//   channel-88.json, karaoke-mall.json   the doomed workstation's: its last singers and its bad effects (tools/doomed_songs.js)
+//   channel-88.json, karaoke-mall.json   the doomed workstation's: its last singers and its bad effects (written in SPL:
+//                     ui/spl/songs/channel-88.spl, karaoke-mall.spl; listed here, see the SPL songs below)
 //   init.json         the empty song to start from
 //   index.json        what is here
 //   node tools/make_songs.js
