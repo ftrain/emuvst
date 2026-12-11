@@ -105,10 +105,10 @@ V.paintPanel = (x, y, w, h) => {
   K.button('paint.del', x + 154 + bw, yy, bw - 2, 20, { cmd: 'paint.delFrame', font: 'small' });
   K.button('paint.clr', x + 154 + 2 * bw, yy, bw - 2, 20, { cmd: 'paint.clear', font: 'small' });
   yy += 26;
-  // the tools, four a row
-  const tw = Math.floor((w - 12) / 4);
-  PT.tools.forEach((t, i) => K.button('paint.t.' + t.key, x + 6 + (i % 4) * tw, yy + Math.floor(i / 4) * 24, tw - 2, 22, { cmd: 'paint.tool', args: { key: t.key }, label: t.name, icon: t.icon, on: u.tool === t.key, font: 'small' }));
-  yy += Math.ceil(PT.tools.length / 4) * 24 + 4;
+  // the tools, eight a row, each its icon (its name is on the TOOL panel and its tip under the pointer)
+  const TPR = 8, tw = Math.floor((w - 12) / TPR);
+  PT.tools.forEach((t, i) => K.button('paint.t.' + t.key, x + 6 + (i % TPR) * tw, yy + Math.floor(i / TPR) * 24, tw - 2, 22, { cmd: 'paint.tool', args: { key: t.key }, label: '', icon: t.icon, on: u.tool === t.key }));
+  yy += Math.ceil(PT.tools.length / TPR) * 24 + 4;
   // the brushes, each drawn as it is (and the one picked up), then the draw mode
   const nb = PT.BRUSHES.length + (PT.custom ? 1 : 0), bs = Math.min(26, Math.floor((w - 12) / nb));
   for (let i = 0; i < nb; ++i) {
@@ -147,9 +147,10 @@ V.paintPanel = (x, y, w, h) => {
 V.paintPanels.TOOL = (x, y, w, h) => {
   const u = PT.ui(), t = PT.toolOf(u.tool); if (!t) return;
   const l = t.opts || [];
-  if (!l.length) { K.label('paint.noopt', x + 4, y + 8, w - 8, t.name + ' HAS NO SETTINGS', 'g5', 'small'); return; }
+  K.label('paint.tname', x + 4, y + 7, w - 8, t.name, 'ink', 'small');
+  if (!l.length) { K.label('paint.noopt', x + 4, y + 21, w - 8, 'NO SETTINGS', 'g5', 'small'); return; }
   l.forEach((q, i) => {
-    const ry = y + i * 24; if (ry + 20 > y + h) return;
+    const ry = y + 16 + i * 24; if (ry + 20 > y + h) return;
     const b = Object.assign(C.bind('paint.opt', { key: q.key }), { label: q.label, col: 'amber' });
     if (q.list) { K.label('paint.ol.' + q.key, x + 2, ry + 9, 86, q.label, 'ink', 'small'); K.seg('paint.o.' + q.key, x + 90, ry, w - 90, 18, Object.assign(b, { opts: q.list, ink: 'black', font: 'small' })); }
     else K.bar('paint.o.' + q.key, x, ry, w, 18, Object.assign(b, { min: q.min || 0, max: q.max, set: K.onChange(C.bind('paint.opt', { key: q.key })) }));

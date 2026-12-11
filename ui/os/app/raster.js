@@ -50,16 +50,17 @@ R.spans = (cx, cy, rx, ry, f) => {
     f(cy - dy, cx - dx, cx + dx); if (dy) f(cy + dy, cx - dx, cx + dx);
   }
 };
-// an ellipse's outline: each row's ends, joined to the row before so a steep side has no gaps; or filled
+// an ellipse's outline, or filled. The outline of row dy from the middle runs, on each side, from just past the
+// half-width of the row beyond it (dy + 1) out to its own, so a flat top and a steep side are both whole; the rows
+// past the top and bottom count as -1, so those are drawn whole
 R.ellipse = (b, cx, cy, rx, ry, c, fill) => {
   if (fill) { R.spans(cx, cy, rx, ry, (y, xa, xb) => R.hline(b, xa, xb, y, c)); return; }
-  /** @type {Map<number, number[]>} */
-  const rows = new Map(); R.spans(cx, cy, rx, ry, (y, xa, xb) => rows.set(y, [xa, xb]));
-  for (const [y, [xa, xb]] of rows) {
-    const inner = rows.get(y < cy ? y + 1 : y - 1), next = y === cy ? null : inner; // (the row nearer the middle)
-    if (!next) { R.hline(b, xa, xb, y, c); continue; }
-    if (y === cy - Math.abs(ry) || y === cy + Math.abs(ry)) { R.hline(b, xa, xb, y, c); continue; }
-    R.hline(b, xa, Math.max(xa, next[0] - 1), y, c); R.hline(b, Math.min(xb, next[1] + 1), xb, y, c);
+  ry = Math.abs(ry);
+  /** @type {number[]} */
+  const w = []; R.spans(cx, cy, rx, ry, (y, xa, xb) => { if (y <= cy) w[cy - y] = xb - cx; }); w[ry + 1] = -1;
+  for (let dy = 0; dy <= ry; ++dy) {
+    const i = Math.min(w[dy + 1] + 1, w[dy]);
+    for (const y of dy ? [cy - dy, cy + dy] : [cy]) { R.hline(b, cx - w[dy], cx - i, y, c); R.hline(b, cx + i, cx + w[dy], y, c); }
   }
 };
 // a flood fill: the 4-connected area of the colour at (x, y) turned to c (scanline, a stack of seeds). Returns how
