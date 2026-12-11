@@ -332,6 +332,21 @@ To look at, hear or decide. The work around each one goes ahead meanwhile.
 - **An accessible STELLATE 88**: its own surface, browser first, as planned in docs/ACCESSIBLE.md.
 - **Modern skins**: flat, light and dark, chosen in SETUP, on section 8's layers.
 
+## STELLATE, the home of all of it [Paul, 2026-12-11]
+
+"I also added a new repo. That's the future. It runs at stellate.app." The repository is aboard-io/stellate.
+
+- **Its releases**: STELLATE 1.0, the star map (branch `legacy` at 63edebaf, the archive at /old/, reached as an
+  easter egg), and STELLATE 2.0, the music box (`main` at 19bb23a, service worker v342), each a tagged release. Tags
+  and releases cannot be made from a cloud session: they wait on Paul, or a session that may.
+- **This branch is the new STELLATE**: pushed to aboard-io/stellate as `daw` (from the working branch, 2026-12-11), to
+  become its `main` when Paul says.
+- **EmuVST's `main`** (the C64 plugin this repository began as) is aboard-io/stellate's branch `emuvst`: a plugin to be
+  released through stellate in time.
+- **stellate.app, in time**: the DAW in the browser; the desktop and mobile apps to download, signed; a plugin
+  installer that installs several plugins at once, and each plugin on its own; the documentation and guidance (the
+  manual, the courses); a link to the Discord.
+
 ## Deferred [ROADMAP-DONE 12, 13]
 
 - **Open source and stellate.app**: STELLATE 88 as a branch of the Stellate project with tagged releases, the C64
