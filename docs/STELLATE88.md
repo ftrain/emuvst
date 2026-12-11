@@ -6889,7 +6889,7 @@ named at a prompt; stored as the user preset kind `blocks`: name, about, the pat
 ADD A NODE in every sound design (`design.addMenu`, then `design.block.add { name }`), then SAVE AS A BLOCK. It is one
 node, BLOCK: signal in L and R, out L and R, and four knobs K1 to K4 (0 to 1, each also a control input) standing for
 the insert knobs inside it; a design holds its own copy of the patch (`n.block = { name, graph }`), so `design.block.remove`
-(asking first) changes no design. Before compiling, `S88Micro.flatten` opens every block in place, four deep at most:
+(asking first; DELETE THE BLOCK, under a picked block's knobs) changes no design. Before compiling, `S88Micro.flatten` opens every block in place, four deep at most:
 its nodes renamed `block/inner`, its IN and OUT's cables joined to the block's, each KNOB inside on the block's knob
 or cable. For that, KNOB took a control input X: cabled, X (0 to 1) turns it instead of the insert knob. A block sounds
 exactly as the design it was saved from.

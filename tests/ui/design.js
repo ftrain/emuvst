@@ -176,7 +176,7 @@ module.exports = (H, assert) => {
       assert(g.nodes.find(n => n.id === id && n.type === 'BLOCK' && n.block.name === NAME), 'the block added as one node: ' + id);
       for (const [f, o, t, i] of [['in', 0, id, 0], ['in', 1, id, 1], [id, 0, 'out', 0], [id, 1, 'out', 1]]) C.exec('design.wire', { from: f, out: o, to: t, in: i });
       H.frames(1); const p = M.song.micro[k]; assert(!p.error, 'the design with the block compiles: ' + p.error);
-      lints('a design with a block in it');
+      lints('a design with a block in it'); assert(H.hit('dz.blockDel'), 'the block picked: DELETE THE BLOCK on the page');
       // the same sound: the block's knobs where the TREMOLO's insert knobs start
       const knobs = (trem.graph.defaults || [50, 50, 50, 50]).map(v => v == null ? 50 : v);
       const x = new Float32Array(2048).map((_, i) => Math.sin(i * 0.05));

@@ -187,7 +187,7 @@ function nativeName(n) {
 /** @param {MicroProg | null} p @param {number} x @param {number} y @param {number} w @param {number} h */
 function side(p, x, y, w, h) {
   const g = p && p.graph, n = g ? g.nodes.find(q => q.id === U.design.sel) : null;
-  const TOPH = n && KIT().NODES[n.type].params.length > 5 ? 160 : 150; // (a native block's six settings)
+  const TOPH = n && n.type === 'BLOCK' ? 172 : n && KIT().NODES[n.type].params.length > 5 ? 160 : 150; // (a native block's six settings; a block's DELETE)
   const top = K.panel(x, y, w, TOPH, n ? n.type : 'THE NODE', { icon: 'hand' });
   if (!n) G.wrap('CLICK A NODE\'S TITLE: ITS SETTINGS SHOW HERE.', top.w, 'small').forEach((s, i) => G.text(top.x, top.y + 8 + i * 11, s, 'g5', 'small'));
   else {
@@ -199,6 +199,9 @@ function side(p, x, y, w, h) {
         step: Number.isInteger(q[1]) && q[3] - q[2] <= 16 || (n.type === 'NATIVE' && q[0] === 'fx') ? 1 : undefined,
         fmt: (/** @type {number} */ v) => n.type === 'NATIVE' && q[0] === 'fx' ? (MC.NATIVES[Math.round(v)] || ['?'])[0] : Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'K' : String(+(+v).toPrecision(3)), curve: log ? 'log' : undefined }));
     });
+    // a block of yours: delete it from your blocks (this design keeps its copy)
+    if (n.type === 'BLOCK' && n.block && A.designBlocks().some(b => b.name === n.block.name))
+      K.button('dz.blockDel', top.x, top.y + 10 + lines.length * 10 + 4 * 19, 140, 16, { cmd: 'design.block.remove', args: { name: n.block.name }, label: 'DELETE THE BLOCK', icon: 'trash' });
   }
   // the four knobs, as the USER insert shows them; a picture design's eight settings, as VID's source page; a wipe's picture
   const ky = y + TOPH + 10;
