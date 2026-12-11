@@ -73,6 +73,7 @@
         "design.formula"
       ]
     },
+    { "name": "THE RACK", "where": "over the patch, at the right", "text": "A sound design drawn a second way. BOARD is every node and cable. RACK is the same patch as modules: a faceplate each, with its knobs, its jacks (outputs on dark plates) and coloured cables. Drag a knob to turn it; click an output jack, then an input, to plug a cable; click a cabled input to pull it. AS A SCRIPT writes the patch as the SPL that makes it. In the console, rack reads the cables.", "cmds": ["design.view", "design.script"] },
     {
       "name": "SCRIPT",
       "where": "the tool at the foot of TOOLS",

@@ -114,7 +114,7 @@ const WORDS = {
   help: w => {
     if (!w.length) {
       out('TYPE A COMMAND AND ITS ARGUMENTS: song.bpm value=124. OR SPL: let, repeat, if, def, say (help spl).');
-      out('WORDS: help PART, ? COMMAND, where, play, stop, loop, ls SCENE, lx SECTION, in PART, out, undo, redo, alias, history, !N, clear.');
+      out('WORDS: help PART, ? COMMAND, where, play, stop, loop, ls SCENE, lx SECTION, in PART, out, undo, redo, alias, history, !N, clear, rack [east|west].');
       out('LESSONS: lesson LISTS THEM; lesson fugue, lesson acid: A SONG FROM ONE NOTE, A STEP AT A TIME, EACH HEARD.');
       out('SOUNDS: osc, sound: WHAT THE TRACK COULD SOUND LIKE, AS LINKS; ONE CHOSEN IS HEARD.');
       out('COMPOSING: in track NAME, then > < unit sel hear show = (write) style up down oct step inv rev harm del copy paste rows fugue [2-4] [develop]. A NUMBER FOLLOWS A LINK.');
@@ -142,6 +142,16 @@ const WORDS = {
   where: () => {
     const tr = M.song.tracks[U.track], pat = tr ? tr.patterns[tr.cur || 0] : null, st = (A.chart ? A.chart().state : '') || 'STOPPED';
     out(promptOf().replace(/ [>.]+$/, '')); out('PAGE ' + String(U.page).toUpperCase() + ' · TRACK ' + (U.track + 1) + ' ' + (tr ? tr.name : '') + (pat ? ' · PATTERN ' + pat.name : '') + ' · ' + st);
+  },
+  // (roadmap 6) `rack`: the patch open on DESIGN read aloud, its modules then a line a cable. `rack east`: the rack of that
+  // name (ui/spl/racks/NAME.spl) patched by its script, one undo step, and shown as a rack
+  rack: async w => {
+    if (w.length) { const name = w[0].toLowerCase(); if (!/^[a-z0-9-]+$/.test(name)) return err('rack NAME: east, west');
+      const src = await window.S88L.fetchText('spl/racks/' + name + '.spl'); if (!src) return err('NO RACK ' + name.toUpperCase() + ': east, west');
+      const r = await A.splRun(src); if (!r.ok) return err('LINE ' + r.line + ': ' + r.error);
+      r.out.forEach((/** @type {string} */ s) => out(s)); U.design.view = 1; U.design.sel = ''; Host.go('design'); }
+    const p = A.designProg(M.song); if (!p || !p.graph) return err('NO PATCH OPEN ON DESIGN: rack east MAKES ONE');
+    const l = A.rackSay(p.graph); out(p.name + ': ' + A.rackOf(p.graph).modules.map(m => m.name).join(', ')); l.forEach(s => out(s)); if (!l.length) out('NO CABLES YET');
   },
   play: () => { if (!C.describe('transport.play').on) C.exec('transport.play', {}); out('PLAYING'); },
   stop: () => { C.exec('transport.stop', {}); out('STOPPED'); },
