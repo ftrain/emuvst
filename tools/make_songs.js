@@ -529,6 +529,7 @@ const spl = (file, kind, about) => { const song = JSON.parse(fs.readFileSync(pat
   idx.push({ file, name: song.name, kind, about, bpm: song.bpm, bars, length: Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'), tracks: song.tracks.length }); };
 spl('channel-88.json', 'showcase', 'Closing time at a cable station, 1990: the ident, the announcer, the forecast as a chorus, a word from the sponsor, good night. The VSE-88 plays the station\'s picture: the test card, the globe, the forecast as karaoke.');
 spl('karaoke-mall.json', 'showcase', 'The VSE-88 karaoke gamble, 1989: five of its singers in the food court, the tenor\'s words lit a syllable at a time over a neon grid. The bars bought laser discs instead.');
+spl('necklaces.json', 'showcase', 'Grown from the euclid library in SPL: a table of necklaces (beads spread evenly round a ring of steps), each turned for the second half, the tunes walks from the seeded random source. The same piece every run.');
 write('init.json', init(), 'template', 'An empty song: four tracks, an INIT kit and INIT sounds.');
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
 require('./words_demo.js').apply(); // (the words on the notes, CHANT BEAT in Latin, HYMN: spec 21.x)

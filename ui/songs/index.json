@@ -140,6 +140,16 @@
   "tracks": 8
  },
  {
+  "file": "necklaces.json",
+  "name": "NECKLACES",
+  "kind": "showcase",
+  "about": "Grown from the euclid library in SPL: a table of necklaces (beads spread evenly round a ring of steps), each turned for the second half, the tunes walks from the seeded random source. The same piece every run.",
+  "bpm": 108,
+  "bars": 36,
+  "length": "1:20",
+  "tracks": 7
+ },
+ {
   "file": "init.json",
   "name": "INIT",
   "kind": "template",
