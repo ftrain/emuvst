@@ -23,6 +23,7 @@ interface S88EngineModule {
   _s88_init(rate: number, block: number): void;
   _s88_call(cmd: number, args: number): number;
   _s88_load_library(json: number, p: number, n: number): number | boolean;
+  _s88_load_card(name: number, json: number, p: number, n: number): number;
   _s88_load_tables(json: number, p: number, n: number): number | boolean;
   _s88_midi(port: number, status: number, d1: number, d2: number): void;
   _s88_input?: (on: number) => void; _s88_in_left(): number; _s88_in_right(): number;

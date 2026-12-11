@@ -296,6 +296,10 @@ void Engine::handleMidi(const MidiEvent& e) {
                 rt.keyRel[note & 127] = uint8_t(rvel & 127);
                 recordOff(t, note);
             } else liveNoteOff(t, note, rvel);
+        } else if (type == 0xC0) { // a program change: THE GM CARD's program on the track (the message thread writes it, 58)
+            RecordEvent pc;
+            pc.t = t; pc.prog = e.d1 & 127; pc.n = ch;
+            records.push(pc);
         } else if (type == 0xD0) { // channel pressure (section 57.3)
             rt.pressure = float(e.d1 & 127) / 127.f;
         } else if (type == 0xA0) { // a key's own pressure

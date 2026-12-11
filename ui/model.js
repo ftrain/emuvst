@@ -690,7 +690,9 @@ M.lfo = lfo; M.route = route;
 M.DEFAULTS = { patch: M.patch({}), op: M.op({}), lfo: lfo(), track: { level: 80, pan: 0, sends: [0, 0, 0], groove: 0, human: 0, div: 1 } };
 
 // ======================================================================= samples
-M.samples = []; // { name, group, vel, rr, cat, data: Float32Array, rate, root, loop, slices, user }
+M.samples = []; // { name, group, vel, rr, cat, data: Float32Array, rate, root, loop, slices, user, card }
+/** @type {Record<string, { bytes: Uint8Array, samples: { offset: number, len: number }[] }>} */
+M.cardBytes = M.cardBytes || {}; // a card's data as the browser fetched it (ui/web-backend.js: THE GM CARD, section 58)
 // The library's audio, fetched once (the web backend hands the same bytes to the engine): samples.wav
 M.libraryBytes = (base = '') => M._libraryBytes || (M._libraryBytes = (async () => {
   const buf = await fetch(base + 'samples.wav').then(r => { if (!r.ok) throw new Error('samples.wav: ' + r.status); return r.arrayBuffer(); });

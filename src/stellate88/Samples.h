@@ -20,6 +20,7 @@ struct Sample {
     int lo = 0, hi = 127;  // the keys this sample's zone covers (multi-zone instruments)
     std::string zone;      // samples with the same zone (or the same lo..hi) are one zone's layers and round robins
     std::string card;      // a ROM card's (section 41): its own memory, not the 16 MB ROM's
+    int stored = 2;        // bytes a frame where it is kept: 2, or 1 on a card of companded samples (THE GM CARD, 58)
     bool user = false;
     std::shared_ptr<const std::vector<float>> data;
     std::vector<int> slices; // empty until chopped
@@ -48,6 +49,11 @@ struct Bank {
     // Reads samples.json + samples.wav (16-bit mono PCM; offset and len count samples). Returns false
     // (and adds a synthetic BLIP) if they don't parse.
     bool loadLibrary(const std::string& json, const uint8_t* wav, size_t size);
+    // A card of samples put in (THE GM CARD, section 58): its list (JSON: {samples: [...]}) and its data (mu-law, a byte
+    // a frame). Returns how many samples it added (0: nothing read); dropCard takes a card's out again
+    int loadCard(const std::string& name, const std::string& json, const uint8_t* data, size_t size);
+    int dropCard(const std::string& name, bool reindex = true);
+    bool hasCard(const std::string& name) const;
     // Reads tables.json + tables.wav (256-point frames); keeps the built-in sets if they don't parse.
     bool loadTables(const std::string& json, const uint8_t* wav, size_t size);
     void index(); // rebuild groups after adding samples

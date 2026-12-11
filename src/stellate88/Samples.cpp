@@ -9,6 +9,28 @@
 
 namespace s88 {
 
+// an entry of samples.json (or a card's list) as a Sample, its data not yet read
+static Sample sampleOf(const Json& m, size_t len) {
+    Sample s;
+    s.name = m["name"].str("");
+    s.group = m["group"].str(s.name);
+    s.cat = m["cat"].str("USER");
+    s.vel = m["vel"].integer(1);
+    s.rr = m["rr"].integer(1);
+    s.rate = m["rate"].integer(32000);
+    s.root = m["root"].integer(60);
+    s.tune = float(m["tune"].num(0)) + float(m["root"].num(60) - s.root) * 100; // cents: a "tune" field, or a fractional root
+    const Json& lp = m["loop"]; // a start, or [start, end] (relative to the sample)
+    s.loop = lp.isArray() ? lp[0].integer(-1) : lp.isNull() ? -1 : lp.integer(-1);
+    s.loopEnd = lp.isArray() ? std::clamp(lp[1].integer(int(len)), 0, int(len)) : -1;
+    if (s.loop >= (s.loopEnd > 0 ? s.loopEnd : int(len)) - 1) { s.loop = -1; s.loopEnd = -1; }
+    s.lo = std::clamp(m["lo"].integer(0), 0, 127);
+    s.hi = std::clamp(m["hi"].integer(127), s.lo, 127);
+    s.card = m["card"].str("");
+    s.zone = m["zone"].isString() ? m["zone"].str() : m["zone"].isNumber() ? std::to_string(m["zone"].integer(0)) : std::string();
+    return s;
+}
+
 bool Bank::loadLibrary(const std::string& json, const uint8_t* wav, size_t size) {
     samples.clear();
     bool ok = false;
@@ -22,24 +44,8 @@ bool Bank::loadLibrary(const std::string& json, const uint8_t* wav, size_t size)
         for (const auto& m : meta.items()) {
             const size_t off = size_t(std::max(0, m["offset"].integer(0))), len = size_t(std::max(0, m["len"].integer(0)));
             if (off + len > total || len == 0) continue;
-            Sample s;
-            s.name = m["name"].str("");
-            s.group = m["group"].str(s.name);
-            s.cat = m["cat"].str("USER");
-            s.vel = m["vel"].integer(1);
-            s.rr = m["rr"].integer(1);
-            s.rate = m["rate"].integer(32000);
-            s.root = m["root"].integer(60);
-            s.tune = float(m["tune"].num(0)) + float(m["root"].num(60) - s.root) * 100; // cents: a "tune" field, or a fractional root
-            const Json& lp = m["loop"]; // a start, or [start, end] (relative to the sample)
-            s.loop = lp.isArray() ? lp[0].integer(-1) : lp.isNull() ? -1 : lp.integer(-1);
-            s.loopEnd = lp.isArray() ? std::clamp(lp[1].integer(int(len)), 0, int(len)) : -1;
-            if (s.loop >= (s.loopEnd > 0 ? s.loopEnd : int(len)) - 1) { s.loop = -1; s.loopEnd = -1; }
-            s.lo = std::clamp(m["lo"].integer(0), 0, 127);
-            s.hi = std::clamp(m["hi"].integer(127), s.lo, 127);
-            s.card = m["card"].str("");
+            Sample s = sampleOf(m, len);
             if (!s.card.empty()) romSampleBytes -= std::min(romSampleBytes, len * 2); // (a card's own data, kept apart)
-            s.zone = m["zone"].isString() ? m["zone"].str() : m["zone"].isNumber() ? std::to_string(m["zone"].integer(0)) : std::string();
             auto d = std::make_shared<std::vector<float>>(len);
             if (width == 2) {
                 const uint8_t* p = data + off * 2;
@@ -64,6 +70,58 @@ bool Bank::loadLibrary(const std::string& json, const uint8_t* wav, size_t size)
     }
     index();
     return !samples.empty() && !samples[0].user;
+}
+
+// A card that holds samples (THE GM CARD, section 58): its list (an object with "samples", entries as samples.json's,
+// each with its card) and its data, a byte a frame, mu-law (G.711), decoded here to the machine's 16 bits. Its samples
+// go after every other (a card put in again replaces its own); dropCard takes them out. Not the ROM's: romSampleBytes
+// is the library's alone.
+int Bank::loadCard(const std::string& name, const std::string& json, const uint8_t* data, size_t size) {
+    bool ok = false;
+    const Json meta = Json::parse(json, &ok);
+    if (!ok || !meta.isObject() || name.empty()) return 0;
+    static const std::vector<float> table = [] {
+        std::vector<float> t(256);
+        for (int c = 0; c < 256; ++c) {
+            const int u = ~c & 0xFF, e = (u >> 4) & 7, mm = u & 0x0F, v = (((mm << 3) + 0x84) << e) - 0x84;
+            t[size_t(c)] = float(u & 0x80 ? -v : v) / 32768.f;
+        }
+        return t;
+    }();
+    dropCard(name, false);
+    int n = 0;
+    std::map<size_t, std::shared_ptr<const std::vector<float>>> shared; // (zones that share data share it here too)
+    for (const auto& m : meta["samples"].items()) {
+        const size_t off = size_t(std::max(0, m["offset"].integer(0))), len = size_t(std::max(0, m["len"].integer(0)));
+        if (len == 0 || off + len > size) continue;
+        Sample s = sampleOf(m, len);
+        s.card = name;
+        s.stored = 1;
+        auto it = shared.find(off);
+        if (it != shared.end() && it->second->size() == len) s.data = it->second;
+        else {
+            auto d = std::make_shared<std::vector<float>>(len);
+            for (size_t i = 0; i < len; ++i) (*d)[i] = table[data[off + i]];
+            s.data = d;
+            shared[off] = d;
+        }
+        samples.push_back(std::move(s));
+        ++n;
+    }
+    index();
+    return n;
+}
+
+int Bank::dropCard(const std::string& name, bool reindex) {
+    const size_t n0 = samples.size();
+    samples.erase(std::remove_if(samples.begin(), samples.end(), [&](const Sample& s) { return s.card == name && s.stored == 1; }), samples.end());
+    if (reindex && samples.size() != n0) index();
+    return int(n0 - samples.size());
+}
+
+bool Bank::hasCard(const std::string& name) const {
+    for (const auto& s : samples) if (s.card == name && s.stored == 1) return true;
+    return false;
 }
 
 bool Bank::loadTables(const std::string& json, const uint8_t* wav, size_t size) {
@@ -158,7 +216,7 @@ void resolveSamples(Song& s, const Bank& b) {
     auto fix = [&](Op& o) {
         if ((o.type != OP_SAMPLE && o.type < OP_PHYS) || o.sampleName.empty()) return; // (the kinds of section 57 that take a sample name it as a SAMPLE does)
         const int i = b.findGroup(o.sampleName);
-        o.sample = i >= 0 ? i : 0;
+        o.sample = i >= 0 ? i : o.sampleName.compare(0, 3, "GM ") == 0 ? -1 : 0; // (THE GM CARD's, with the card out: silent)
     };
     for (auto& tr : s.tracks)
         for (int g = 0; g <= int(tr.progs.size()); ++g) {

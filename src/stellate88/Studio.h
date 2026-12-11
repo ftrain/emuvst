@@ -109,6 +109,18 @@ public:
     const Bank& bank() const { return bnk; }
     Bank& bankForRestore() { return bnk; }
     void samplesChanged() { ++samplesVer; publish(); }
+    // ---- THE GM CARD (section 58): a card of samples put in from its files (cards/gm.json + cards/gm.bin) and taken out.
+    // readAsset: the platform's reader of a file of ui/ by its path there (the plugin's resources, the native machine's
+    // disk); the browser has none and hands the bytes to loadCard itself (ui/web-backend.js)
+    std::function<bool(const std::string& path, std::vector<uint8_t>& out)> readAsset;
+    int loadCard(const std::string& name, const std::string& json, const uint8_t* data, size_t size); // samples added
+    bool dropCard(const std::string& name);
+    bool cardIn(const std::string& name) const { return bnk.hasCard(name); }
+    Json cardsJson() const; // {GM: {in, name, samples, bytes, programs: [{p, name, group, family, mode}], drums: {group, notes}}}
+    // track t plays GM program p (0..127; 128: the drum kit) from the card: its sound's operator A the program's samples,
+    // the rest off. False: no card, no such track, or a DRUMS or AUDIO track (a MIDI program change asks for it too)
+    bool gmProgram(int t, int p, bool publishNow = true);
+    Json gmPatch(int p, const Json& from) const; // the sound gmProgram writes, from the track's sound as it was
 
     // call ~30 times a second on the message thread: garbage, recorded notes, finished resamples
     void idle();
@@ -122,6 +134,7 @@ private:
     std::unique_ptr<Engine> eng;
     Json doc;
     std::unique_ptr<Song> last; // what the last publish read (setValues starts from it)
+    std::map<std::string, Json> cardMeta; // the cards of samples put in: what each said of itself (its programs)
     std::set<std::string> cardsUsed; // the ROM cards a sound of the song reads, found as it is handed to the engine (budgetJson)
     void noteCardsUsed(const Song& resolved);
     Bank bnk;

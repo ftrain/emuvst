@@ -81,7 +81,7 @@ async function boot() {
   const [wasm] = await Promise.all([fetch('s88engine.wasm').then(r => { if (!r.ok) throw new Error('s88engine.wasm: ' + r.status); return r.arrayBuffer(); }),
     ctx.audioWorklet.addModule('s88engine.js')]);
   B.set('engine', { detail: 'WASM ' + M.bytesText(wasm.byteLength), bytes: wasm.byteLength });
-  await ctx.audioWorklet.addModule('worklet.js?5'); // (?5: its types; ?4 MEMORY's CPU timing; ?3 the clock fix and the microphone, past a cached copy)
+  await ctx.audioWorklet.addModule('worklet.js?6'); // (?6: a card of samples; ?5: its types; ?4 MEMORY's CPU timing; ?3 the clock fix and the microphone, past a cached copy)
   node = new AudioWorkletNode(ctx, 's88', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', processorOptions: { wasm } }); // (the input: the microphone, section 44)
   node.connect(ctx.destination);
   const said = () => B.done('audio', ac.sampleRate + ' HZ' + (ac.state === 'running' ? '' : ', WAITING FOR A TAP'), { rate: ac.sampleRate, waiting: ac.state !== 'running' });
@@ -207,6 +207,18 @@ const platform = { // (each called with the engine call's arguments, as EngineCa
       const n = Math.min(buf.length, Math.floor(buf.sampleRate * 12) + 16), mono = new Float32Array(n);
       for (let c = 0; c < buf.numberOfChannels; ++c) { const d = buf.getChannelData(c); for (let i = 0; i < n; ++i) mono[i] += d[i] / buf.numberOfChannels; }
       return post({ type: 'call', cmd: 'importPcm', args: [toBase64(mono), buf.sampleRate, name || 'SAMPLE'] });
+    },
+    // a card of samples (THE GM CARD, section 58): its files fetched here (the plugin and the native machine read them
+    // themselves) and handed to the engine; the screen keeps the bytes too, for its pictures of the samples (M.cardBytes)
+    async card(/** @type {string} */ name, /** @type {unknown} */ on) {
+      const nm = String(name || 'GM'), file = 'cards/' + nm.toLowerCase();
+      if (on === 0 || on === false) { delete M.cardBytes[nm]; return post({ type: 'card', name: nm, json: '{}', bytes: new ArrayBuffer(0) }); }
+      try {
+        const [json, bytes] = await Promise.all([fetch(file + '.json').then(r => { if (!r.ok) throw new Error(file + '.json: ' + r.status); return r.text(); }),
+          fetch(file + '.bin').then(r => { if (!r.ok) throw new Error(file + '.bin: ' + r.status); return r.arrayBuffer(); })]);
+        M.cardBytes[nm] = { bytes: new Uint8Array(bytes), samples: (JSON.parse(json).samples || []).filter((/** @type {{ len: number }} */ z) => z.len > 0) };
+        return post({ type: 'card', name: nm, json, bytes: bytes.slice(0) });
+      } catch (e) { return { error: String(e && /** @type {any} */ (e).message || e) }; }
     },
     // the AUDIO track (section 44): a file the engine does not read itself (WAV and AIFF it does) decoded here, as the
     // plugin decodes it with JUCE's readers; then the engine's resampler, stereo
