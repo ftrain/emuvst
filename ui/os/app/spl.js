@@ -47,13 +47,59 @@ A.splRun = async src => {
   return r;
 };
 
+// ============================================================ the machine's own scripts (ui/spl/**), opened by name
+// Each kind a folder of ui/spl, its scripts by file name (tests/spl.test.mjs holds the lists to the folders); the
+// genres (516) are listed by ui/spl/genres/index.json and opened by name, not shown in the menu; the libraries are
+// ui/spl/NAME.spl. A name is KIND/FILE, or the file alone (the first kind that has it, the genres last).
+/** @type {{ kind: string, name: string, about: string, files: string[] }[]} */
+const SHIPPED = [
+  { kind: 'songs', name: 'SONGS', about: 'The demo songs, each from an empty machine', files: ['acid-jam', 'acid-line', 'channel-88', 'euclid', 'fifty-hertz', 'fugue', 'karaoke-mall', 'necklaces', 'new-river', 'trance-gate'] },
+  { kind: 'examples', name: 'EXAMPLES', about: 'Short scripts that show one thing', files: ['fugue'] },
+  { kind: 'lessons', name: 'LESSONS', about: 'The console\'s lessons, run whole', files: ['acid', 'fugue'] },
+  { kind: 'studios', name: 'STUDIES', about: 'THE STUDIOS\' pieces, each from an empty machine', files: ['grain-study', 'oscillator-study', 'splice-study', 'tape-study'] },
+  { kind: 'racks', name: 'RACKS', about: 'Patches on DESIGN, a module at a time', files: ['east', 'west'] },
+  { kind: 'pictures', name: 'PICTURES', about: 'MOTION and SOLID scenes on the VSE-88', files: ['solid', 'title'] },
+  { kind: 'mangles', name: 'MANGLES', about: 'The machine\'s mangles, written in SPL', files: ['acid', 'answer', 'call', 'canon', 'drop', 'euclid', 'harmony-voice', 'humanize', 'octave', 'scale', 'thin', 'velocity'] },
+  { kind: '', name: 'LIBRARIES', about: 'The words the scripts use (use "NAME")', files: ['euclid', 'genres', 'grooves', 'lesson', 'mangles', 'racks', 'songs', 'studios'] },
+];
+A.SPL_SHIPPED = SHIPPED;
+const pathOf = (/** @type {string} */ kind, /** @type {string} */ file) => (kind ? kind + '/' : '') + file;
+/** a name as a script's path in ui/spl, or '' (a genre's: genres/NAME, its being there seen when it is fetched)
+ * @param {string} name */
+A.splFind = name => {
+  const n = String(name || '').trim().toLowerCase().replace(/\.spl$/, ''); if (!/^[a-z0-9_-]+(\/[a-z0-9_-]+)?$/.test(n)) return '';
+  const [a, b] = n.includes('/') ? n.split('/') : ['', n];
+  if (a === 'genres') return n;
+  if (a === 'libraries' || a === 'lib') return SHIPPED[SHIPPED.length - 1].files.includes(b) ? b : '';
+  for (const k of SHIPPED) if ((!a || k.kind === a) && k.kind && k.files.includes(b)) return pathOf(k.kind, b);
+  if (!a && SHIPPED[SHIPPED.length - 1].files.includes(b)) return b;
+  return a ? '' : 'genres/' + b;
+};
+/** one of the machine's scripts, into SCRIPT (U.spl.src) to read and RUN @param {string} name
+ * @returns {Promise<{ ok: boolean, path: string, src: string }>} */
+A.splOpen = name => { const p = A.splFind(name); if (!p) return Promise.resolve({ ok: false, path: '', src: '' });
+  return Promise.resolve(window.S88L.fetchText('spl/' + p + '.spl')).then(src => {
+    if (src == null) return { ok: false, path: p, src: '' };
+    U.spl.src = String(src).slice(0, 20000); U.spl.err = ''; U.spl.line = 0; U.spl.name = p; if (U.design) U.design.tool = SCRIPT;
+    return { ok: true, path: p, src: U.spl.src }; }); };
+const SCRIPT = 6; // (DESIGN's SCRIPT tool: A.DESIGN_TOOLS)
+/** the menu's items: a kind a heading, its scripts under it (the genres not: GENRE DESIGN opens one, `open NAME` too) */
+A.splOpenItems = () => SHIPPED.flatMap(k => /** @type {MenuItem[]} */ ([{ sep: true, label: k.name }]).concat(k.files.map(f => ({ cmd: 'spl.open', args: { name: pathOf(k.kind, f) }, label: f.toUpperCase().replace(/-/g, ' '), hint: k.name }))));
+
 C.defs('global', [
   { id: 'spl.text', args: { value: 'str' }, label: 'THE SCRIPT', noIcon: 'typed', tip: 'The script, in SPL: commands by their ids, with LET, REPEAT, IF and SAY',
     gen: () => ({ value: EXAMPLE }), run: (c, a) => { U.spl.src = String(a.value).slice(0, 20000); U.spl.err = ''; U.spl.line = 0; } },
   { id: 'spl.run', args: {}, label: 'RUN', icon: 'play', when: () => !!U.spl.src.trim(), whyNot: () => 'Write a script first', tip: 'Run the script: what it does is one undo step',
     gen: () => ({}), run: () => A.splRun(U.spl.src).then(r => { Host.say(r.ok ? 'RAN ' + r.cmds + ' COMMANDS' : 'LINE ' + r.line + ': ' + r.error); }) },
+  { id: 'spl.open', args: { name: 'str' }, label: (c, a) => a.name ? String(a.name).toUpperCase() : 'OPEN A SCRIPT', icon: 'open', when: (c, a) => !!A.splFind(String(a.name || '')),
+    whyNot: 'Name one of the machine\'s scripts: songs/fugue, studios/tape-study, east, house',
+    tip: (c, a) => a.name ? 'Open ' + A.splFind(String(a.name)) + ' in SCRIPT, to read and RUN' : 'Open one of the machine\'s own scripts (a song, a study, a rack, a picture, a genre) in SCRIPT, to read and RUN',
+    gen: (c, r) => { const k = SHIPPED[Math.floor(r() * SHIPPED.length)]; return { name: pathOf(k.kind, k.files[Math.floor(r() * k.files.length)]) }; },
+    run: (c, a) => A.splOpen(String(a.name)).then(o => { Host.say(o.ok ? o.path.toUpperCase() + ': RUN MAKES IT' + (/^(songs|studios|examples|lessons)\//.test(o.path) ? ', FROM AN EMPTY MACHINE' : '') : 'No script called ' + a.name); return null; }) },
+  { id: 'spl.openMenu', args: { open: 'fn?' }, label: 'OPEN', icon: 'open', tip: 'The machine\'s own scripts: the songs, the studies, the racks, the pictures, the lessons, the mangles, the libraries',
+    gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'spl.example', args: {}, label: 'AN EXAMPLE', icon: 'shText', tip: 'Start from an example script', gen: () => ({}),
-    run: () => { U.spl.src = EXAMPLE; U.spl.err = ''; U.spl.line = 0; } },
+    run: () => { U.spl.src = EXAMPLE; U.spl.err = ''; U.spl.line = 0; U.spl.name = ''; } },
   { id: 'spl.insert', args: { id: 'str' }, label: (c, a) => a.id ? String(a.id) : 'INSERT A COMMAND', icon: 'plus', when: (c, a) => host.has(String(a.id)),
     tip: (c, a) => 'Add a line running ' + a.id + ', its arguments to fill in', gen: () => ({ id: 'song.bpm' }),
     run: (c, a) => { const ar = /** @type {Record<string, string>} */ ((C.get(String(a.id)) || {}).args || {}), req = Object.keys(ar).filter(k => !String(ar[k]).endsWith('?') && ar[k] !== 'fn' && ar[k] !== 'fn?');

@@ -77,12 +77,13 @@
     {
       "name": "SCRIPT",
       "where": "the tool at the foot of TOOLS",
-      "text": "A script in SPL: the machine's commands by their ids, one a line, with LET, REPEAT, IF, SAY and reads of the song such as song.tracks[0].name. COMMANDS, on the left, adds a line for one. RUN runs it as the page would, each command's checks and all, and what it did is one undo step; a line that fails stops it, and says why.",
+      "text": "A script in SPL: the machine's commands by their ids, one a line, with LET, REPEAT, IF, SAY and reads of the song such as song.tracks[0].name. COMMANDS, on the left, adds a line for one. RUN runs it as the page would, each command's checks and all, and what it did is one undo step; a line that fails stops it, and says why. OPEN opens one of the machine's own scripts.",
       "cmds": [
         "spl.text",
         "spl.run",
         "spl.example",
-        "spl.insert"
+        "spl.insert",
+        "spl.openMenu"
       ]
     }
   ],

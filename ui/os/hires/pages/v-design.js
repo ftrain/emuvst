@@ -83,6 +83,9 @@ function script(x, y, w, h) {
   const r = K.panel(x, y, w, h, 'SCRIPT  ·  SPL ' + window.S88Spl.VERSION, { icon: 'shText' });
   K.button('sp.run', r.x, r.y, 70, 18, { cmd: 'spl.run', label: 'RUN', primary: true });
   K.button('sp.example', r.x + 74, r.y, 110, 18, { cmd: 'spl.example', label: 'AN EXAMPLE' });
+  // OPEN: the machine's own scripts by kind (the songs, the studies, the racks ...), and the one open named beside it
+  K.menuButton('sp.open', r.x + 188, r.y, 90, 18, { cmd: 'spl.openMenu', label: 'OPEN', icon: 'open', menuW: 220, items: () => window.S88App.splOpenItems() });
+  if (U.spl.name) G.text(r.x + 284, r.y + 13, G.fit(U.spl.name.toUpperCase(), Math.max(0, r.w - 284), 'small'), 'g5', 'small');
   const ey = r.y + 24, eh = r.h - 24 - (U.spl.err ? 30 : 0) - 14;
   K.textArea('sp.src', r.x, ey, r.w, eh, { get: () => U.spl.src, set: (/** @type {string} */ v) => C.exec('spl.text', { value: v }), upper: false, max: 20000, font: 'ui', cmd: 'spl.text', tip: C.tipOf('spl.text', {}), allowEmpty: true,
     onKey: (/** @type {KeyboardEvent} */ e, /** @type {KitEdit} */ ed) => { if (e.key !== 'Tab' || e.shiftKey) return false; // Tab: the word before the caret completed

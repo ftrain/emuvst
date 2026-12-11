@@ -1,0 +1,24 @@
+spl 2
+# A FUGUE FROM A SUBJECT: what phrase.fugue writes, given only a tune. FUGUE FOR THREE (ui/spl/songs/fugue.spl) writes
+# every part by hand, its countersubject in thirds and sixths, a middle entry in the relative major; here the machine
+# writes them all from the same subject: the answer a fifth up, the countersubject the subject upside down, an episode
+# on its head, a stretto and the close, four voices, each a melodic track, HUMANIZE on each (develop). Change the
+# subject and run it again: a different fugue. From an empty machine: node tools/spl.js ui/spl/examples/fugue.spl
+song.init
+song.name value="A FUGUE FROM A SUBJECT"
+song.bpm value=76
+song.key value=9
+song.scale value="MINOR"
+preset.load for="fx" slot=0 name="SMALL HALL"
+let voices = [[2, "CLARINET"], [5, "OBOE"], [1, "CELLO"], [3, "FRENCH HORN"]]
+let order = []
+for v in voices
+  preset.load for="patch" name=v[1] t=v[0]
+  track.rename t=v[0] value=v[1]
+  push(order, v[0])
+end
+# the subject, the first voice's bar 1: A, up to E, down the scale to the leading note and up again
+phrase.put t=2 bar=1 bars=2 text="a4@4 e5@4 c5@2 b4@2 a4@2 g#4@2 | a4@2 b4@2 c5@2 d5@2 e5@6 ~@2"
+phrase.fugue tracks=order bar=1 bars=2 develop=true
+section.select k=0
+say "A FUGUE IN " + len(order) + " VOICES FROM ONE SUBJECT, " + len(song.sections) + " SECTIONS: PLAY HEARS IT"

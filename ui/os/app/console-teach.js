@@ -168,5 +168,53 @@ K.WORDS.osc = (/** @type {string[]} */ ws) => {
   K.out(whose + ': ' + op.type + (waveNow ? ', ' + waveNow : '') + ' (' + String(D.OPTYPE_TIP[op.type] || '').toUpperCase() + '). IT COULD BE (osc wave: ITS WAVES; osc b: OPERATOR B):');
   offerList(D.OPTYPES.map((/** @type {string} */ ty) => /** @type {[string, string]} */ ([ty, 'osc ' + ty.toLowerCase()])), page, 'osc');
 };
+// ============================================================ the machine's own scripts: open
+// `open`: the kinds (songs, studies, racks ...) as links; `open songs`: that kind's scripts; `open NAME` (songs/fugue,
+// tape-study, house): into SCRIPT (spl.open), its opening lines said, and the way on: RUN (one undo step), SHOW (every
+// line into the log), the list again. `open run`, `open show`: the script open, run or read out.
+const isLow = (/** @type {string} */ x) => x.toLowerCase();
+K.WORDS.open = async (/** @type {string[]} */ ws) => {
+  const S = A.SPL_SHIPPED; let q = ws.join(' ').trim().toLowerCase(), page = 1; const pm = /\s*\/(\d+)$/.exec(q); if (pm) { page = +pm[1]; q = q.slice(0, pm.index).trim(); }
+  const kindOf = (/** @type {string} */ w) => S.find(k => k.kind === w || isLow(k.name) === w);
+  if (!q) { K.out('THE MACHINE\'S OWN SCRIPTS, BY KIND (open NAME OPENS ONE: open fugue, open studios/tape-study, open house):');
+    return offerList(S.map(k => /** @type {[string, string]} */ ([k.name, 'open ' + isLow(k.name)])).concat([['GENRES', 'open genres']]), page, 'open'); }
+  if (q === 'genres') { const ix = await window.S88L.fetchText('spl/genres/index.json'); let gs = /** @type {string[]} */ ([]); try { gs = JSON.parse(String(ix)).genres || []; } catch (e) { gs = []; }
+    if (!gs.length) return K.err('NO GENRES HERE'); K.out(gs.length + ' GENRES, A SCRIPT EACH (open house OPENS ONE):');
+    return offerList(gs.map(g => /** @type {[string, string]} */ ([g.toUpperCase().replace(/-/g, ' '), 'open genres/' + g])), page, 'open genres'); }
+  const k = kindOf(q); if (k) { K.out(k.name + ': ' + k.about.toUpperCase() + '. A NUMBER OPENS ONE:'); return offerList(k.files.map(f => /** @type {[string, string]} */ ([f.toUpperCase().replace(/-/g, ' '), 'open ' + (k.kind ? k.kind + '/' : 'libraries/') + f])), page, 'open ' + isLow(k.name)); }
+  if (q === 'show') { if (!U.spl.src.trim()) return K.err('NOTHING OPEN. open LISTS THE SCRIPTS'); U.spl.src.replace(/\n$/, '').split('\n').forEach((l, i) => K.out(String(i + 1).padStart(3, ' ') + ' ' + l)); return; }
+  if (q === 'run') { if (!U.spl.src.trim()) return K.err('NOTHING OPEN. open LISTS THE SCRIPTS');
+    const r = await A.splRun(U.spl.src); r.out.forEach((/** @type {string} */ x) => K.out(x)); if (!r.ok) return K.err('LINE ' + r.line + ': ' + r.error);
+    K.out('RAN ' + (U.spl.name || 'THE SCRIPT').toUpperCase() + ': ' + r.cmds + ' COMMANDS, ONE UNDO STEP'); return links([['PLAY', 'play'], ['UNDO', 'undo'], ['SHOW', 'open show']]); }
+  const o = await A.splOpen(q); if (!o.ok) return K.err('NO SCRIPT CALLED ' + q.toUpperCase() + '. open LISTS THEM');
+  const lines = o.src.split('\n'), head = lines.filter((l, i) => i < 12).filter(l => /^#/.test(l)).slice(0, 4).map(l => l.replace(/^#\s?/, ''));
+  K.out(o.path.toUpperCase() + ', ' + lines.length + ' LINES, IN SCRIPT ON DESIGN' + (/^(songs|studios|examples|lessons)\//.test(o.path) ? '. IT STARTS FROM AN EMPTY MACHINE (undo BRINGS YOURS BACK)' : '') + ':');
+  head.forEach(l => K.out(l));
+  const kd = o.path.includes('/') ? o.path.split('/')[0] : '', back = kd === 'genres' ? 'open genres' : 'open ' + isLow((S.find(x => x.kind === kd) || { name: 'libraries' }).name);
+  links([['RUN', 'open run'], ['SHOW', 'open show'], ['THE LIST', back]]);
+};
+// ---- Tab, after these words: what each could take next (nothing run, nothing chosen: a list to complete from)
+const lc = (/** @type {any} */ x) => String(x || '').toLowerCase();
+K.COMPLETE.lesson = w => w.length ? [] : LESSONS.concat(WAYS.map(x => x[1].split(' ')[1]));
+K.COMPLETE.open = w => { const S = A.SPL_SHIPPED; if (w.length) return [];
+  return ['run', 'show', 'genres'].concat(S.map(k => isLow(k.name)), S.flatMap(k => k.files.map(f => (k.kind ? k.kind + '/' : '') + f)), S.flatMap(k => k.files)); };
+K.COMPLETE.sound = w => {
+  const tr = M.song.tracks[K.trackHere()]; if (!tr || tr.mode === 4) return [];
+  let items = /** @type {{ name: string, cat?: string }[]} */ ([]); try { items = A.presetPicker({ for: tr.mode === 3 ? 'kit' : 'patch', t: K.trackHere() }).items; } catch (e) { items = []; }
+  if (w[0] === 'use') { const typed = w.slice(1).join(' '), pre = typed ? typed + ' ' : ''; // (a name of words: what follows those typed)
+    return items.map(i => lc(i.name)).filter(x => x.startsWith(pre)).map(x => x.slice(pre.length)); }
+  return w.length ? [] : ['use'].concat([...new Set(items.map(i => lc(i.cat)).filter(Boolean))]);
+};
+K.COMPLETE.osc = w => {
+  const ws = w.filter(x => !OPN.includes(x.toUpperCase())); if (ws.length > 1 || (ws.length === 1 && ws[0] !== 'wave')) return [];
+  if (ws[0] === 'wave') {
+    const tr = M.song.tracks[K.trackHere()]; if (!tr) return [];
+    const k = w.length && OPN.includes(w[0].toUpperCase()) ? OPN.indexOf(w[0].toUpperCase()) : Math.max(0, Math.min(3, U.op | 0));
+    const patch = /** @type {any} */ (tr.mode === 3 ? ((tr.kit || [])[U.pad | 0] || {}).patch || (tr.kit || [])[U.pad | 0] : tr.patch), op = patch && patch.ops ? patch.ops[k] : null;
+    if (!op) return [];
+    return /** @type {string[]} */ (op.type === 'OSC' ? D.WAVES : ((M.WAVE_NAMES || {})[op.type] || [])).filter(Boolean).map(lc);
+  }
+  return D.OPTYPES.map(lc).concat(w.length ? [] : OPN.map(lc), 'wave');
+};
 A.lesson = () => L ? { name: L.name, title: L.title, at: L.at, steps: L.steps.length, step: L.at >= 0 ? L.steps[L.at].title : '' } : null;
 })();

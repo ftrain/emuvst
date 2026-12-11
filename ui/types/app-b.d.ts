@@ -361,6 +361,11 @@ interface S88AppApi {
   designBlocks(): { name: string; about?: string; graph: MicroGraph; defaults?: number[] }[];
   /** (SPL, 53) the script run: one undo step, its output and its failing line kept in U.spl */
   splRun(src: string): Promise<SplResult>;
+  /** the machine's own scripts by kind (ui/spl/**), a name as its path, one opened into SCRIPT, the OPEN menu's items */
+  SPL_SHIPPED: { kind: string, name: string, about: string, files: string[] }[];
+  splFind(name: string): string;
+  splOpen(name: string): Promise<{ ok: boolean, path: string, src: string }>;
+  splOpenItems(): MenuItem[];
   splHost: SplHost;
   consoleLine(text: string): Promise<{ ok: boolean, error?: string }>;
   consoleNames(): { words: string[], aliases: Record<string, string>, commands: string[], names: string[], funcs: string[] };
@@ -369,7 +374,7 @@ interface S88AppApi {
   consoleComplete(text: string, script?: boolean): { text: string, list: string[] };
   consoleHint(text: string): { sig: string, tip: string, error: string };
   consoleReset(): void;
-  consoleParts: { WORDS: Record<string, (w: string[], line: string) => any>, out(s: string): void, err(s: string): void, trackHere(): number, runSpl(src: string, label: string): Promise<{ ok: boolean, out: string[], error?: string, line?: number }>, before: ((line: string) => boolean | Promise<boolean>)[], names(): string[], after: ((line: string) => void)[], reset: (() => void)[], links?: (ls: [string, string][]) => void };
+  consoleParts: { WORDS: Record<string, (w: string[], line: string) => any>, COMPLETE: Record<string, (w: string[]) => string[]>, out(s: string): void, err(s: string): void, trackHere(): number, runSpl(src: string, label: string): Promise<{ ok: boolean, out: string[], error?: string, line?: number }>, before: ((line: string) => boolean | Promise<boolean>)[], names(): string[], after: ((line: string) => void)[], reset: (() => void)[], links?: (ls: [string, string][]) => void };
   /** the lesson under way at the console (os/app/console-lesson.js), or null */
   lesson(): { name: string, title: string, at: number, steps: number, step: string } | null;
   consolePreview(typing?: string): { from: number, to: number, notes: { s: number, n: number, l: number }[], ghost: { s: number, n: number, l: number }[], error: string, cursor: number, sel: number[] | null, span: number[], drum: boolean, unit: string } | null;

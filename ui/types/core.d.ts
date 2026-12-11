@@ -287,7 +287,7 @@ interface UiState {
     /** GENRE DESIGN's: the genre being designed, changed since saved, the search, the genre it was opened from */
     g: BandGenre | null; gdirty: number; gq: string; gsel: string };
   /** SPL (53): the script, its last run's output, the line that failed and why, the commands it ran */
-  spl: { src: string; out: string[]; err: string; line: number; ran: number };
+  spl: { src: string; out: string[]; err: string; line: number; ran: number; name: string };
   console: { open: number; log: { k: 'in' | 'out' | 'err' | 'say', s: string }[]; hist: string[]; at: { kind: 'section' | 'scene' | 'track' | 'pattern', i: number }[]; more: string[]; draft: string; hi: number; focus: number; scroll: number; n: number; cur: { at: number, unit: string, sel: number[] | null, style: string } | null; links: { label: string, line: string }[] | null; clip: { steps: number, notes: { s: number, n: number, l: number }[] } | null; prefill: string };
   ui: UiToolkitState;
   /** notes held: on the screen's keyboard (by key id) and from the computer's keys */

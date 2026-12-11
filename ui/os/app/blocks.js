@@ -194,7 +194,7 @@ B.stop = () => {
 // ======================================================================= the commands (on VID's BLOCKS)
 const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n), boxGen = (/** @type {((c: CommandCtx, r: () => number) => CommandArgs) | undefined} */ f) => (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => { const n = B.boxes().length; return n ? Object.assign({ n: rnd(r, n) }, f ? f(c, r) : {}) : null; };
 /** @type {(id: string, key: BoxTextKey, label: string, list: () => string[], tip: string) => CommandSpec} */
-const pick = (id, key, label, list, tip) => ({ id, args: { n: 'int', value: 'int' }, label, noIcon: 'a choice', tip, get: (c, a) => Math.max(0, list().indexOf((B.boxes()[a.n | 0] || {})[key])),
+const pick = (id, key, label, list, tip) => ({ id, args: { n: 'int', value: 'int' }, label, noIcon: 'a choice', tip, get: (c, a) => Math.max(0, list().indexOf((B.boxes()[a.n | 0] || {})[key])), opts: () => list(),
   gen: boxGen((c, r) => ({ value: rnd(r, list().length) })), run: (c, a) => { const l = list(); edit(a.n | 0, b => { b[key] = l[Host.clamp(a.value | 0, 0, l.length - 1)]; }); } });
 /** @type {(id: string, key: BoxNumKey, label: string, min: number, max: number, tip: string) => CommandSpec} */
 const num = (id, key, label, min, max, tip) => ({ id, args: { n: 'int', value: 'num' }, label, noIcon: 'a number', tip, get: (c, a) => (B.boxes()[a.n | 0] || {})[key] | 0, range: { min, max },
@@ -233,7 +233,7 @@ const BOX_DEFS = [
     d.run = (c, a) => { run(c, a); edit(a.n | 0, q => { if (q.kind === 'AD' && !B.ADS.some(x => x.name === q.ad)) { q.ad = B.ADS[(a.n | 0) % B.ADS.length].name; q.len = 'SECONDS'; q.secs = Math.round(B.adMs(B.adOf(q)) / 1000); } }); }; return d; })(),
   { id: 'vid.boxAd', args: { n: 'int', value: 'int' }, label: 'THE AD', noIcon: 'a choice', tip: 'Which ad the box plays: a short clip for a made-up business', get: (c, a) => Math.max(0, B.adNames().indexOf((B.boxes()[a.n | 0] || {}).ad || '')),
     gen: boxGen((c, r) => ({ value: rnd(r, B.ADS.length) })), run: (c, a) => { edit(a.n | 0, q => { q.ad = B.ADS[Host.clamp(a.value | 0, 0, B.ADS.length - 1)].name; q.len = 'SECONDS'; q.secs = Math.round(B.adMs(B.adOf(q)) / 1000); }); } },
-  pick('vid.boxFont', 'font', 'FONT', () => vid.FONTS.slice(0, (vid.cartIn ? vid.cartIn() : true) ? 12 : 4), 'The face the words are set in'),
+  pick('vid.boxFont', 'font', 'FONT', () => vid.facesIn(), 'The face the words are set in'),
   pick('vid.boxLook', 'look', 'LOOK', () => vid.LOOKS, 'How the words are finished'),
   text('vid.boxText', 'text', 'ITS WORDS', 49, 'What the box says. / starts line 2'),
   text('vid.boxCrawl', 'crawl', 'CRAWL', 120, 'A line crawling along the bottom. Empty: none'),

@@ -46,6 +46,28 @@ module.exports = (H, assert) => {
     } finally { U.design.tool = tool0; U.spl.src = src0; U.design.prog = 0; U.design.sel = ''; K.menu = null; A.setSong(start); H.frames(1); }
   };
 
+  T['studios: LO-RES, the STUDIOS card of MORE: a tool tapped goes on the track as a USER insert, one undo step; a piece opens at THE CONSOLE'] = async () => {
+    const start = V.clone(M.song), src0 = U.spl.src, name0 = U.spl.name; Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
+    const touch = { pointerType: 'touch', pointerId: 2, isPrimary: true };
+    const tap = h => { const [x, y] = H.center(h); H.down(x, y, touch); H.up(x, y, touch); H.frames(1); };
+    // a control of the card, scrolled into sight (the card scrolls under a finger)
+    const find = f => { let h = null; U.lo.scr['lo.studios'] = { y: 0, v: 0 }; for (let k = 0; k < 30 && !h; ++k) { H.frames(1); h = H.K.hits.find(q => f(q) && q.h >= 12); if (!h) U.lo.scr['lo.studios'].y += 20; } return h; };
+    try {
+      const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); M.song.tracks[t].inserts = []; // (a track with room for an insert)
+      C.exec('view.lores', { on: 1 }); H.frames(2); C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'studios' }); H.frames(2);
+      assert(U.lo.card === 'studios' && H.texts.some(x => x.s === 'THE TAPE STUDIO'), 'the card, its studios a heading each');
+      const btn = find(r => r.cmd === 'studio.put' && r.args && r.args.card === 0 && r.args.tool === 0); assert(btn, 'TAPE LOOP a button');
+      const n = (M.song.micro || []).length, h = Doc.history.length; tap(btn);
+      const ins = A.inserts(M.song.tracks[t]);
+      assert(ins.length === 1 && ins[0].type === 'USER' && M.song.micro.length === n + 1 && M.song.micro[ins[0].prog].name === 'TAPE LOOP' && Doc.history.length === h + 1, 'a tap: TAPE LOOP on the track as a USER insert, one undo step');
+      V.undo(); H.frames(1); assert(A.inserts(M.song.tracks[t]).length === 0 && (M.song.micro || []).length === n, 'undo takes it all away');
+      assert(!C.when('studio.put', { name: 'NO SUCH TOOL' }) && C.whyNot('studio.put', { name: 'NO SUCH TOOL' }) === 'No such tool on the cards', 'a tool there is not');
+      const pc = find(r => r.cmd === 'console.line' && r.args && r.args.value === 'open studios/tape-study'); assert(pc, 'TAPE STUDY a button');
+      tap(pc); await settle();
+      assert(U.lo.card === 'console' && U.spl.name === 'studios/tape-study' && (U.console.links || []).some(l => l.line === 'open run'), 'a piece: open at THE CONSOLE, RUN offered');
+      assert(window.S88V.lo.parity().missing.indexOf('studio.put') < 0, 'LO-RES has a way in to it');
+    } finally { C.exec('view.lores', { on: 0 }); H.frames(2); U.lo.card = ''; U.console.links = null; U.spl.src = src0; U.spl.name = name0; A.setSong(start); H.frames(1); }
+  };
   T['studios: the razor blade on AUDIO, HI-RES and LO-RES: a sample to tape, CUT HERE, SPLICE THE NEXT ON, the ANGLE'] = async () => {
     const start = V.clone(M.song), t = M.song.tracks.findIndex(x => x.mode === 0), a0 = V.clone(U.audio), sel0 = U.sample.sel;
     try {

@@ -114,8 +114,9 @@ const WORDS = {
   help: w => {
     if (!w.length) {
       out('TYPE A COMMAND AND ITS ARGUMENTS: song.bpm value=124. OR SPL: let, repeat, if, def, say (help spl).');
-      out('WORDS: help PART, ? COMMAND, where, play, stop, loop, ls SCENE, lx SECTION, in PART, out, undo, redo, alias, history, !N, clear, rack [east|west].');
+      out('WORDS: help PART, ? COMMAND, where, play, stop, loop, ls SCENE, lx SECTION, in PART, out, undo, redo, alias, history, !N, clear, rack [east|west], open [SCRIPT].');
       out('LESSONS: lesson LISTS THEM; lesson fugue, lesson acid: A SONG FROM ONE NOTE, A STEP AT A TIME, EACH HEARD.');
+      out('SCRIPTS: open LISTS THE MACHINE\'S OWN (SONGS, STUDIES, RACKS, PICTURES, GENRES); open fugue OPENS ONE, open run RUNS IT.');
       out('SOUNDS: osc, sound: WHAT THE TRACK COULD SOUND LIKE, AS LINKS; ONE CHOSEN IS HEARD.');
       out('COMPOSING: in track NAME, then > < unit sel hear show = (write) style up down oct step inv rev harm del copy paste rows fugue [2-4] [develop]. A NUMBER FOLLOWS A LINK.');
       out('PHRASES KEPT: x = sel, THEN x | up 2 | rev (HEARD), y = x | inv, = x (WRITTEN). SCRIPTS: phrase.put text=x bar=2, phrase.move, phrase.fugue.');
@@ -221,18 +222,23 @@ A.consoleLine = async text => {
 const runSpl = async (src, label) => { const h0 = Doc.history.length; Doc.seal(); Doc.begin(); let r; try { r = await sess.run(src); } finally { Doc.end(); } Doc.collapse(h0, label); return r; };
 /** after a line has run: what the console's other parts add (a lesson under way: the way on) @param {string} line */
 const after = line => { for (const f of A.consoleParts.after) try { f(line); } catch (e) { err(/** @type {Error} */ (e).message); } };
+/** what a word of the console's takes next, given the words after it so far (os/app/console-teach.js puts in lesson,
+ * sound and osc) @type {Record<string, (w: string[]) => string[]>} */
+const COMPLETE = {};
 /** what the console knows: its words, its short forms, the commands, the names and functions of the session */
 A.consoleNames = () => ({ words: Object.keys(WORDS), aliases: aliases(), commands: commands(), names: sess.names(), funcs: sess.funcs().concat(P.FUNCS) });
 A.consolePrompt = promptOf;
 /** Tab: the last word completed as far as what it could be agrees; what it could be, when more than one
  * @param {string} text @param {boolean} [script] (a script's: SPL alone, not the console's words) @returns {{ text: string, list: string[] }} */
 A.consoleComplete = (text, script) => {
-  const m = /([\w.?!]*)$/.exec(text), w = m ? m[1] : '', head = text.slice(0, text.length - w.length), first = !head.trim();
+  const wide = !script && !!COMPLETE[text.trim().split(/\s+/)[0]] && /\s/.test(text.trim() + text.slice(-1)); // (a word's own: its names may hold - and /)
+  const m = (wide ? /([\w.?!/-]*)$/ : /([\w.?!]*)$/).exec(text), w = m ? m[1] : '', head = text.slice(0, text.length - w.length), first = !head.trim();
   if (!w && !/\s$/.test(text)) return { text, list: [] };
   const n = A.consoleNames(), id = head.trim().split(/\s+/)[0], c = /** @type {any} */ (C.get(id));
   /** @type {string[]} */ let pool;
   if (first) pool = (script ? P.KEYWORDS : n.words.concat(Object.keys(n.aliases))).concat(n.commands, n.names, n.funcs);
   else if (c && host.has(id)) pool = Object.keys(Object.assign({}, c.args || {}, c.value ? { value: 1 } : {})).map(k => k + '=').filter(k => !head.includes(' ' + k)).concat(n.names); // (a command's arguments, those not given)
+  else if (!script && COMPLETE[id]) pool = COMPLETE[id](head.trim().split(/\s+/).slice(1)); // (a word's own: lesson, sound, osc, open)
   else if (!script && /^(in|help|\?)$/.test(id)) pool = id === 'in' ? ['section', 'scene', 'track', 'pattern', 'loop'] : n.commands.concat(id === 'help' ? ['spl'] : []);
   else pool = n.names.concat(n.funcs, n.commands);
   const hits = [...new Set(pool.filter(x => x.startsWith(w)))].sort();
@@ -251,7 +257,7 @@ A.consoleHint = text => {
 };
 A.consoleSig = sig;
 /** for the console's composing words (os/app/console-compose.js): its words, its log, the track it is at */
-A.consoleParts = { WORDS, out, err, trackHere, runSpl, before: [], after: [], reset: [], names: () => sess.names() };
+A.consoleParts = { WORDS, COMPLETE, out, err, trackHere, runSpl, before: [], after: [], reset: [], names: () => sess.names() };
 A.consoleReset = () => { sess = P.session(host); U.console.at.length = 0; U.console.more = []; for (const f of A.consoleParts.reset) f(); };
 
 C.defs('global', [

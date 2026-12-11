@@ -228,7 +228,20 @@ C.defs('design', [
     run: (c, a) => { const p = /** @type {NonNullable<ReturnType<typeof pieceAt>>} */ (pieceAt(a));
       return Promise.resolve(L.fetchText('spl/studios/' + p.file + '.spl')).then(src => {
         if (src == null) { Host.say('That script is not on the card here'); return null; }
-        U.spl.src = String(src).slice(0, 20000); U.spl.err = ''; U.spl.line = 0; U.design.tool = SCRIPT; Host.say(p.name + ': RUN builds it on an empty song'); return null; }); } },
+        U.spl.src = String(src).slice(0, 20000); U.spl.err = ''; U.spl.line = 0; U.spl.name = 'studios/' + p.file; U.design.tool = SCRIPT; Host.say(p.name + ': RUN builds it on an empty song'); return null; }); } },
+]);
+// a tool straight onto the track (LO-RES's STUDIOS card; a script's `tool`): opened as a design of the song's, as
+// design.studio does, and played on the track as a USER insert, design.use's way: one undo step
+const tToolOn = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => { const t = a.t != null ? a.t | 0 : U.track; return c.s.tracks[t] || null; };
+C.defs('global', [
+  { id: 'studio.put', args: { name: 'str?', card: 'int?', tool: 'int?', t: 'int?' }, label: (c, a) => { const f = toolAt(a); return f ? f.name : 'A STUDIO\'S TOOL ON THE TRACK'; }, icon: 'link',
+    when: (c, a) => { const f = toolAt(a), tr = tToolOn(c, a); return !!f && progs(c.s).length < 64 && !!tr && tr.mode !== 4 && A.inserts(tr).length < 3; },
+    whyNot: (c, a) => { const tr = tToolOn(c, a); return !toolAt(a) ? 'No such tool on the cards' : progs(c.s).length >= 64 ? '64 designs at most' : !tr ? 'No such track' : tr.mode === 4 ? 'An audio track plays its clips: no inserts' : 'The track has three inserts'; },
+    tip: (c, a) => { const f = toolAt(a); return f ? f.tip + ': on this track, as a USER insert' : 'One of a studio\'s tools, played on this track as a USER insert'; },
+    gen: (c, r) => { const card = rnd(r, STUDIOS.length); return { card, tool: rnd(r, STUDIOS[card].tools.length) }; },
+    run: (c, a) => { const f = /** @type {StudioTool} */ (toolAt(a)), t = a.t != null ? a.t | 0 : U.track, D = window.S88Doc, h0 = D.history.length; D.seal(); D.begin();
+      try { if (U.track !== t) C.exec('track.select', { t }); C.exec('design.studio', { name: f.name }); C.exec('design.use', {}); } finally { D.end(); D.collapse(h0, f.name.slice(0, 32)); }
+      Host.say(f.name + ' ON ' + c.s.tracks[t].name + ': ITS FOUR KNOBS ARE THE INSERT\'S'); } },
 ]);
 
 // ======================================================================= THE TAPE STUDIO on the AUDIO track: the razor blade

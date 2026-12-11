@@ -12,6 +12,7 @@ interface PaintTextApi {
   OUTLINE_MAX: number; SHADOW_MAX: number;
   /** the faces there are (the cartridge's while it is in) */
   faces(): string[];
+  font(face: number): number;
   /** the words kept to printable ASCII, MAX letters */
   clean(s: unknown): string;
   get(): PaintTextValues;

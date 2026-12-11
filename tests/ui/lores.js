@@ -679,7 +679,7 @@ module.exports = (H, assert) => {
       assert(C.reached.get('band.play') > 0 && M.song.band.genre === r2.args.name, 'a double tap: ' + g1 + ' / ' + (M.song.band && M.song.band.genre));
       assert.strictEqual(U.lo.tab, 'arrange', 'ARRANGE'); assert.strictEqual(U.page, 'arrange', 'and HI-RES on ARRANGE'); assert(V.chart().state === 'PLAYING', 'playing');
       C.exec('transport.stop'); while (window.S88Doc.canUndo()) V.undo();
-      tapId('lo.tab.more'); assert.strictEqual(U.lo.card, 'band', 'MORE: COMPOSE again, to build another'); tapId('lo.tab.more'); tapId('lo.hires'); assert.strictEqual(U.lo.on, 0, 'HI-RES'); H.frames(1); assert.strictEqual(G.W, 1024);
+      tapId('lo.tab.more'); assert.strictEqual(U.lo.card, 'band', 'MORE: COMPOSE again, to build another'); tapId('lo.tab.more'); U.lo.scr['lo.more'] = { y: 1e9, v: 0 }; tapId('lo.hires'); // (the foot of the list: HI-RES under the cards) assert.strictEqual(U.lo.on, 0, 'HI-RES'); H.frames(1); assert.strictEqual(G.W, 1024);
     });
   };
   // the music driver (spec 24) by finger: a driver added, one table at a time, rows, a LOOP, a flag, the row's ticks

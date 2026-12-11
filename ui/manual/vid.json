@@ -69,10 +69,16 @@
       "cmds": ["vid.cart"]
     },
     {
+      "name": "FACES DISK 1",
+      "where": "the SETUP view, beside the cartridge",
+      "text": "The disk drive beside the slot. Put FACES DISK 1 in for eight pixel faces of the machine's own for WORDS, for BLOCKS' boxes and for PAINT's TEXT; take it out and words set in them are drawn in SANS. The drive turns red when the song wants a face on the disk and it is out.",
+      "cmds": ["vid.disk"]
+    },
+    {
       "name": "KARAOKE",
       "where": "the SETUP view, at the foot",
-      "text": "KARAOKE puts the singer's lines over the picture, sung a syllable at a time. PITCH BARS adds the singer's notes as bars by pitch. SINGER picks the track whose words are shown. SING ALONG opens the microphone: while the song plays, your pitch is a line of dots over the bars, green on the note and red off it (any octave counts), with a score beside the button.",
-      "cmds": ["vid.kara", "vid.karaBars", "vid.karaFrom", "vid.karaSing"]
+      "text": "KARAOKE puts the singer's lines over the picture, sung a syllable at a time. PITCH BARS adds the singer's notes as bars by pitch. SINGER picks the track whose words are shown. SING ALONG opens the microphone: while the song plays, your pitch is a line of dots over the bars, green on the note and red off it (any octave counts), with a score beside the button. RENDER KARAOKE: a film of it.",
+      "cmds": ["vid.kara", "vid.karaBars", "vid.karaFrom", "vid.karaSing", "vid.render"]
     },
     {
       "name": "CLIPS",

@@ -200,7 +200,7 @@ module.exports = (H, assert) => {
       await run('sound 303 acid'); assert(U.console.links.some(l => l.line === 'sound use 303 ACID'), 'part of a name finds a sound');
       await run('sound use nosuch thing'); assert(errs().some(s => /NO SOUND CALLED NOSUCH THING/.test(s)), 'a sound there is not');
       // the operator: its kind, then its wave; the selection heard when there is one
-      await run('osc a'); assert(said().some(s => /OPERATOR A: \w+/.test(s)) && U.console.links.map(l => l.label).join(' ') === 'OFF OSC FM TABLE PD PLUCK SAMPLE VOICE DRUM', 'osc: what it is, the kinds it could be: ' + said().join('|'));
+      await run('osc a'); assert(said().some(s => /OPERATOR A: \w+/.test(s)) && U.console.links.map(l => l.label).slice(0, 9).join(' ') === 'OFF OSC FM TABLE PD PLUCK SAMPLE VOICE DRUM', 'osc: what it is, the kinds it could be: ' + said().join('|'));
       const h2 = Doc.history.length; await run(String(1 + U.console.links.findIndex(l => l.label === 'PD')));
       assert(tr().patch.ops[0].type === 'PD' && Doc.history.length === h2 + 1 && said().some(s => /IS NOW PD .*HEAR/.test(s)), 'a kind put on and heard: ' + said().join('|'));
       await run(String(1 + U.console.links.findIndex(l => l.label === 'OSC'))); assert(tr().patch.ops[0].type === 'OSC', 'another number, another kind');
@@ -213,6 +213,51 @@ module.exports = (H, assert) => {
       // a drum track: its kits
       const d = M.song.tracks.findIndex(x => x.mode === 3); await run('in track ' + (d + 1)); await run('sound 808'); assert(U.console.links.some(l => l.line === 'sound use 808') && said().some(s => /KIT/.test(s)), 'a drum track: kits: ' + said().join('|'));
     } finally { A.hearPattern = hp; U.op = 0; A.consoleReset(); U.console.cur = null; U.console.links = null; A.setSong(start); H.frames(1); }
+  };
+  T['console: open: the machine\'s own scripts by kind as links; one opened into SCRIPT and said, run as one undo step; spl.open and the OPEN menu on SCRIPT'] = async () => {
+    const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..', '..', 'ui', 'spl');
+    const start = V.clone(M.song), src0 = U.spl.src, name0 = U.spl.name; A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
+    const errs = () => U.console.log.filter(e => e.k === 'err').map(e => e.s);
+    try {
+      // the lists are the folders
+      for (const k of A.SPL_SHIPPED) assert.deepStrictEqual(k.files, fs.readdirSync(path.join(dir, k.kind)).filter(f => f.endsWith('.spl')).map(f => f.replace(/\.spl$/, '')).sort(), 'the ' + k.name + ' listed are ui/spl/' + k.kind + '\'s');
+      await run('open'); assert(U.console.links.some(l => l.line === 'open songs') && U.console.links.some(l => l.line === 'open studies'), 'open: the kinds as links: ' + U.console.links.map(l => l.line).join('|'));
+      await run('open studies'); assert(U.console.links.some(l => l.line === 'open studios/tape-study'), 'a kind: its scripts as links');
+      await run('open genres'); assert(said().some(s => /^516 GENRES/.test(s)) && U.console.links.some(l => l.line === 'open genres/house'), 'the genres, from their index: ' + said().join('|'));
+      await run('open examples/fugue');
+      assert(U.spl.name === 'examples/fugue' && /^spl 2/.test(U.spl.src) && said().some(s => /A FUGUE FROM A SUBJECT/.test(s)) && U.console.links.map(l => l.label).join(' ') === 'RUN SHOW THE LIST', 'opened into SCRIPT, its first lines said, the way on: ' + said().join('|'));
+      await run('open show'); assert(said().some(s => /^ {2}1 spl 2$/.test(s)) && said().length > 20, 'SHOW: every line, numbered');
+      const h = Doc.history.length; await run('open run');
+      assert(errs().length === 0 && M.song.name === 'A FUGUE FROM A SUBJECT' && M.song.sections.length === 4 && Doc.history.length === h + 1, 'RUN: the fugue phrase.fugue writes, one undo step: ' + errs().join('|'));
+      await run('undo'); assert(M.song.name === start.name, 'undo brings the song back');
+      await run('open house'); assert(U.spl.name === 'genres/house' && /genre\(/.test(U.spl.src), 'a genre by its name alone');
+      await run('open tape-study'); assert(U.spl.name === 'studios/tape-study', 'a study by its name alone');
+      await run('open nosuch'); assert(errs().some(s => /NO SCRIPT CALLED NOSUCH/.test(s)), 'a script there is not');
+      await C.exec('spl.open', { name: 'east' }); assert(U.spl.name === 'racks/east' && /^spl 2/.test(U.spl.src), 'spl.open, by a rack\'s name');
+      assert(!C.when('spl.open', { name: '../x' }), 'a name, not a path');
+      // the menu beside AN EXAMPLE
+      H.page('design'); U.design.tool = 6; H.frames(2); assert(H.hit('sp.open'), 'OPEN on SCRIPT');
+      K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
+      assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on SCRIPT with OPEN');
+      const items = A.splOpenItems(); assert(items.some(i => i.cmd === 'spl.open' && i.args.name === 'songs/fifty-hertz') && items.some(i => i.sep && i.label === 'STUDIES'), 'the menu: a kind a heading, its scripts');
+    } finally { A.consoleReset(); U.console.links = null; U.spl.src = src0; U.spl.name = name0; A.setSong(start); H.page('notes'); H.frames(1); }
+  };
+  T['console: Tab completes what lesson, sound, osc and open take next'] = async () => {
+    const start = V.clone(M.song); A.consoleReset();
+    const tab = l => A.consoleComplete(l);
+    try {
+      assert.strictEqual(tab('lesson fu').text, 'lesson fugue ', 'a lesson');
+      assert(tab('lesson ').list.includes('acid') && tab('lesson ').list.includes('next'), 'the lessons and the ways on: ' + tab('lesson ').list.join(' '));
+      const t = M.song.tracks.findIndex(x => x.mode === 1 && x.patterns && x.patterns.length); await A.consoleLine('in track ' + (t + 1));
+      assert(tab('sound ').list.includes('use') && tab('sound ').list.includes('bass'), 'sound: use and the kinds: ' + tab('sound ').list.slice(0, 12).join(' '));
+      assert.strictEqual(tab('sound use 303 ac').text, 'sound use 303 acid ', 'a sound by its name');
+      assert(tab('osc p').list.includes('pd') && tab('osc p').list.includes('pluck'), 'osc: the kinds of operator: ' + tab('osc p').list.join(' '));
+      assert(tab('osc ').list.includes('wave') && tab('osc ').list.includes('b'), 'osc: wave and the operators');
+      assert(tab('osc wave sa').text === 'osc wave saw ' || tab('osc wave sa').list.includes('saw'), 'osc wave: the waves: ' + JSON.stringify(tab('osc wave sa')));
+      assert.strictEqual(tab('open songs/fif').text, 'open songs/fifty-hertz ', 'open: a kind\'s script');
+      assert.strictEqual(tab('open tape-s').text, 'open tape-study ', 'open: a script by its name');
+      assert.strictEqual(tab('ope').text, 'open ', 'the word itself');
+    } finally { A.consoleReset(); A.setSong(start); H.frames(1); }
   };
   T['console: HI-RES, ` opens the strip typing; Return runs, Tab completes, up brings a line back, Escape closes; the lints hold'] = async () => {
     const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
