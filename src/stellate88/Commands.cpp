@@ -104,7 +104,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     if (cmd == "allOff") { command({ C::AllOff }); return true; }
     if (cmd == "allOffSoft") { command({ C::AllOffSoft }); return true; }
     if (cmd == "noteOn" || cmd == "liveNoteOn") { command({ cmd == "noteOn" ? C::NoteOn : C::LiveNoteOn, I(0), I(1, 60), I(2, 100) }); return true; }
-    if (cmd == "noteOff" || cmd == "liveNoteOff") { command({ cmd == "noteOff" ? C::NoteOff : C::LiveNoteOff, I(0), I(1, 60) }); return true; }
+    if (cmd == "noteOff" || cmd == "liveNoteOff") { command({ cmd == "noteOff" ? C::NoteOff : C::LiveNoteOff, I(0), I(1, 60), I(2, 64) }); return true; } // (2: the release velocity)
     if (cmd == "queuePattern") { command({ C::Queue, I(0), I(1) }); return true; }
     if (cmd == "say") { command({ C::Say, I(0) }); return true; }
     if (cmd == "transport") {

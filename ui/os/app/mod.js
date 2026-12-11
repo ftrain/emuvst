@@ -19,7 +19,7 @@ const GROUPS = () => M.MOD_GROUPS || [];
 const groupOf = (/** @type {Route} */ m) => (M.modGroupOf ? M.modGroupOf(m.dst) : -1);
 const dstId = (/** @type {Partial<Route>} */ m) => M.destId ? M.destId(m.dst) : /** @type {string} */ (m.dst);
 const assigned = (/** @type {Route | null | undefined} */ m) => !!m && (dstId(m) !== 'OFF' || m.src > 0 || m.amt !== 0); // a route in use (an empty one is a free slot)
-const SRC_SHORT = ['OFF', 'MENV', 'LFO1', 'LFO2', 'GLFO', 'VEL', 'KEY', 'WHEEL', 'RAND', 'AENV', 'LANE', 'SING', 'LFO3', 'LFO4'];
+const SRC_SHORT = ['OFF', 'MENV', 'LFO1', 'LFO2', 'GLFO', 'VEL', 'KEY', 'WHEEL', 'RAND', 'AENV', 'LANE', 'SING', 'LFO3', 'LFO4', 'RVEL', 'PRES'];
 const lfoOf = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => (patchOf(c).lfo || [])[a.k] || /** @type {Partial<Lfo>} */ ({});
 const divOf = (/** @type {Partial<Lfo>} */ L) => L.div != null ? L.div : M.lfoDivOfSync ? M.lfoDivOfSync((L.sync || 0) | 0) : 0;
 // DRAWN's steps: as drawn, or (none drawn yet) the old drawn curve at 16 steps

@@ -41,7 +41,7 @@ const lfo = (shape, rate, o) => Object.assign({ shape, rate, sync: 0, delay: 0, 
 // "endless pitch wobble", "everything sounds drunk". Now each says its rate in Hz and its depth in cents (each way).
 const HZ = hz => Math.round(127 / 12 * Math.log2(hz / 0.02));
 const CENTS = c => Math.round(c / 24 * 100) / 100; // a PITCH route's amount for c cents at the source's full swing
-const SRC = { ENV: 1, LFO1: 2, LFO2: 3, GLFO: 4, VEL: 5, KEY: 6, WHEEL: 7, RAND: 8, AMP: 9, LANE: 10, SINGER: 11 };
+const SRC = { ENV: 1, LFO1: 2, LFO2: 3, GLFO: 4, VEL: 5, KEY: 6, WHEEL: 7, RAND: 8, AMP: 9, LANE: 10, SINGER: 11, RELVEL: 14, PRESS: 15 }; // (RELEASE VEL, PRESSURE: spec 57.3)
 // a route's destination by its name (Dests.h; the presets once wrote the old numbers, gone 2026-12-09)
 const DST = { PITCH: 'PITCH', CUT: 'CUTOFF', RES: 'RESONANCE', DRIVE: 'DRIVE', TPOS: 'TABLE X', FM: 'FM AMOUNT', OPA: 'OP A LEVEL', OPB: 'OP B LEVEL',
   OPC: 'OP C LEVEL', OPD: 'OP D LEVEL', PAN: 'VOICE PAN', VOL: 'VOICE VOLUME', BEND: 'BEND', DETUNE: 'DETUNE', START: 'SAMPLE START',
@@ -516,6 +516,15 @@ const KPLAY = { 'REED PIPE': [['WHEEL', 'TPOSY', 30], ['ENV', 'TPOS', 15]], 'JET
 for (const [name, rs] of Object.entries(KPLAY)) { const e = PATCHES.find(x => x.name === name); if (!e) throw new Error('KPLAY ' + name);
   for (const [s, d, a] of rs) { const i = e.patch.mod.findIndex(r => !r.src); e.patch.mod[i] = route(s, d, a); } }
 PATCHES.find(x => x.name === 'ADDITIVE ORGAN').flat = { vel: "an organ's keys are switches" };
+// (spec 57.1-57.3) CHORUS by ratio; the kinds' unison; PRESSURE and RELEASE VEL as sources
+P('BELL', 'RATIO BELL', { filter: 'OFF', width: 60, ops: [fm(1, { chorus: 2.01, env: env(0, 5000, 0, 2200) }), fm(1, { chorus: 3.17, level: 45, env: env(0, 2600, 0, 1400) })], mod: [route('VEL', 'OPB', 40)] },
+  { note: 'two sines, each doubled at a ratio: 2.01 and 3.17 ring like a bell' });
+P('PAD', 'RATIO STRINGS', { filter: 'LP12', cut: 100, width: 80, ops: [osc('SAW', { unison: 3, chorus: 1.006, env: env(450, 2000, 85, 1500) })], mod: [route('PRESS', 'CUT', 25), route('RELVEL', 'CUT', -20)] },
+  { note: 'three saws a ratio apart, not cents: the beating slows down the keys as an ensemble\'s does. Pressure opens it; a quick release darkens the tail' });
+P('VOX', 'FOF ENSEMBLE', { filter: 'OFF', width: 70, ops: [knd('FORMANT', 'FOF', { pos: 20, posY: 72, posZ: 45, unison: 3, detune: 14, env: env(150, 800, 100, 700) })], lfo: [lfo(0, HZ(5.2), { delay: 300 })],
+  mod: [route('LFO1', 'PITCH', CENTS(12)), route('PRESS', 'TPOS', 30)] }, { note: 'three FOF singers a few cents apart, each its own grains' });
+P('BRASS', 'SHAPED SECTION', { filter: 'OFF', width: 70, ops: [knd('SHAPER', 'CHEBYSHEV', { partials: bars(100, 70, 60, 45, 35, 25, 18, 12), pos: 40, posY: 110, unison: 4, detune: 12, env: env(60, 400, 85, 250) })],
+  mod: [route('VEL', 'TPOS', 30), route('PRESS', 'TPOS', 40)] }, { note: 'four shaped sines, a horn section: pressure pushes them brighter' });
 
 // ======================================================================= the programming pass
 // velocity, the filter envelopes, the mod wheel, keytracking, accent, stereo and release, patch by patch (tools/patch_depth.js)

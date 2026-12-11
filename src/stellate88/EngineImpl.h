@@ -52,7 +52,7 @@ struct Memo {
 };
 
 struct PluckState {
-    float buf[eng::pluckLen];
+    alignas(16) float buf[eng::pluckLen]; // (a kind's unison keeps its copies' states here: 57.2)
     int w = 0;
     float x1 = 0, apX = 0, apY = 0, dc = 0, dcY = 0;
 };
@@ -133,6 +133,7 @@ struct Engine::Voice {
     OpState ops[numOps];
     int note = 60;
     float vel = 1;
+    float relVel = 0; // its release velocity, 0..1, once its key is let go (section 57.3: RELEASE VEL)
     uint64_t age = 0;
     int t = 0, pad = -1;
     int prog = 0; // the track's program the note started on (section 22)
@@ -244,6 +245,9 @@ struct Engine::TrackRt : LiveRt {
     double lastFollow[8] = { -1, -1, -1, -1, -1, -1, -1, -1 }; // (a part singing another's words: the note each place in a chord last took a syllable from)
     Seg lastVowel; bool haveVowel = false; // the vowel it last held (a melisma on a new voice sings it)
     float bend = 0, modWheel = 0;
+    float pressure = 0;            // the channel's pressure (MIDI's aftertouch), 0..1 (section 57.3)
+    float polyPressure[128] = {};  // each key's own
+    uint8_t keyRel[128] = {};      // a key let go under the pedal: its release velocity, for when the pedal lets it go
     bool sustain = false;
     bool sustained[128] = {};
     float altPan = 1;

@@ -38,6 +38,7 @@ void set(Mem m, const Ctl& c) {
 void begin(Mem m, const Ctl& c, int wave) {
     La& a = state<La>(m);
     a.wave = wave;
+    a.ph = double(c.phase);
     if (c.smp != nullptr) a.sp = double(clip(c.op->start, 0, 100)) / 100 * double(c.smp->length()) * 0.95;
     set(m, c);
 }
@@ -85,10 +86,10 @@ float tick(Mem m, float pm) {
 }
 
 } // namespace
-const Model LA_SAW = { "SAW", startSaw, set, tick };
-const Model LA_SQUARE = { "SQUARE", startSquare, set, tick };
-const Model LA_PULSE = { "PULSE", startPulse, set, tick };
-const Model LA_TRIANGLE = { "TRIANGLE", startTri, set, tick };
-const Model LA_SINE = { "SINE", startSine, set, tick };
+const Model LA_SAW = { "SAW", startSaw, set, tick, true };
+const Model LA_SQUARE = { "SQUARE", startSquare, set, tick, true };
+const Model LA_PULSE = { "PULSE", startPulse, set, tick, true };
+const Model LA_TRIANGLE = { "TRIANGLE", startTri, set, tick, true };
+const Model LA_SINE = { "SINE", startSine, set, tick, true };
 } // namespace kind
 } // namespace s88

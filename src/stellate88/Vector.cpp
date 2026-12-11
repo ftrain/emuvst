@@ -65,7 +65,7 @@ void begin(Mem m, const Ctl& c, int model) {
     v.cur = 0;
     v.next = c.tab != nullptr && c.tab->frames > 1 ? 1 : 0;
     set(m, c);
-    for (int i = 0; i < 4; ++i) { v.w[i] = v.step[i]; v.step[i] = 0; }
+    for (int i = 0; i < 4; ++i) { v.w[i] = v.step[i]; v.step[i] = 0; v.ph[i] = double(c.phase); }
     v.at = 0;
 }
 void startJoy(Mem m, const Ctl& c) { begin(m, c, 0); }
@@ -89,7 +89,7 @@ float tick(Mem m, float pm) {
 
 } // namespace
 const Model JOYSTICK = { "JOYSTICK", startJoy, set, tick };
-const Model SEQUENCE = { "SEQUENCE", startSeq, set, tick };
-const Model SHUFFLE = { "SHUFFLE", startShuffle, set, tick };
+const Model SEQUENCE = { "SEQUENCE", startSeq, set, tick, true };
+const Model SHUFFLE = { "SHUFFLE", startShuffle, set, tick, true };
 } // namespace kind
 } // namespace s88

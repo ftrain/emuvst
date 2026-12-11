@@ -211,15 +211,15 @@ public:
     // prog: the track's program (-1: the one it is on); u: the syllable it sings (in track ut's words; -1 the vowel before
     // carried on; -2 the pattern's next, a live note); lead: its consonants' ms before the beat (spec 21.x)
     int noteOn(int t, int note, int vel, int flags = 0, int prog = -1, int u = -2, int ut = -1, int lead = -1);
-    void noteOff(int t, int note);
+    void noteOff(int t, int note, int rvel = 64); // rvel: the release velocity (section 57.3)
     float laneOut(int t, int dst) const; // tests: a lane's value on track t now (LaneDst; < 0 none), its shape applied
     double transport16() const { return pos16; } // tests: the transport, in sixteenths
     void setLane(int t, int dst, float v); // a lane's value on track t as the sequencer would set it (LaneDst; < 0 none): SMART MIX's meter
     // a note on a MANGLE operator's layer j of track t (docs/STELLATE88.md 1): its own voices (always polyphonic), its patch
     int noteOnLayer(int t, int j, int note, int vel, int flags = 0, int prog = -1, int u = -2, int ut = -1, int lead = -1);
-    void noteOffLayer(int t, int j, int note);
+    void noteOffLayer(int t, int j, int note, int rvel = 64);
     int liveNoteOn(int t, int note, int vel);
-    void liveNoteOff(int t, int note);
+    void liveNoteOff(int t, int note, int rvel = 64);
     void recordOff(int t, int note);
     uint32_t glides(int t) const; // notes on track t that have started (or moved) with a glide since the engine started
     void play();
@@ -280,9 +280,9 @@ private:
     // Live.cpp
     // (lay: a MANGLE operator's layer, -1 the track's own: its chain is the track's live mangles, then the layer's)
     void liveIn(int t, int note, int vel, uint64_t at);
-    void liveUp(int t, int note, uint64_t at);
+    void liveUp(int t, int note, uint64_t at, int rvel = 64);
     void liveInTo(int t, int lay, int note, int vel, uint64_t at);
-    void liveUpTo(int t, int lay, int note, uint64_t at);
+    void liveUpTo(int t, int lay, int note, uint64_t at, int rvel = 64);
     void emitLive(int t, int lay, NoteList& list, int fromStage, uint64_t at, int key);
     void arpTicks(int n);
     void arpTicksOf(int t, int lay, double c0, double c1);
@@ -327,7 +327,7 @@ private:
     float voiceSamples(Voice& v, const VoiceBlock& b, int i); // its samples, one voice
     void voiceFlush(Voice& v);
     void kindStart(struct OpState& s, const Op& o, int note, float vel, uint32_t seed); // KindVoice.cpp (section 57): a kind's note and control block
-    void kindBlock(struct OpState& s, const Op& o, const Voice& v, double hz, int n, float pos, float posY, float posZ);
+    void kindBlock(struct OpState& s, const Op& o, const Voice& v, double hz, int n, float pos, float posY, float posZ, int nu, float det);
     VoiceBlock& blockScratch() { return *vblocks.back(); }
     float renderGroup(Voice* const* vs, int nv, int i0, int i1); // VoiceSimd.cpp: up to four voices of one patch at once
     bool laneable(const Voice& v) const; // VoiceSimd.cpp: this voice can run in a lane now

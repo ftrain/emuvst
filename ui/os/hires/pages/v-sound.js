@@ -316,7 +316,9 @@ function back(op, k, x, y, w, heard, tc) {
     F('fine', g(row, 1), 'fine'); row++;
   };
   const pmod = (/** @type {((c: Rect) => void) | undefined} */ other) => { F('pmod', g(row, 0), 'pmod', { label: 'P MOD' }); if (other) other(g(row, 1)); row++; };
-  const uni = () => { F('uni', g(row, 0), 'unison'); F('det', g(row, 1), 'detune'); row++; };
+  // UNISON and SPRD; then CHORUS (spec 57.1: the unison by a ratio) beside what the card puts with it, or alone
+  const chorus = (/** @type {Rect} */ c) => K.field('op' + k + '.chorus', c.x, c.y, c.w, c.h, C.bind('op.chorus', { k }, { label: c.w < 90 ? 'CHOR' : 'CHORUS' }));
+  const uni = (/** @type {boolean} */ withChorus) => { F('uni', g(row, 0), 'unison'); F('det', g(row, 1), 'detune'); row++; if (withChorus) { chorus(g(row, 0)); row++; } };
   const panVel = () => { F('pan', g(row, 0), 'pan'); F('vel', g(row, 1), 'vel'); row++; };
   switch (t) {
     case 'OSC': { // section 31: a noise's TONE and DENSITY; a library wave's SHAPE; ADDITIVE's partials; SUB and PITCH MOD
@@ -334,18 +336,18 @@ function back(op, k, x, y, w, heard, tc) {
         F('fb', g(row, 1), 'fb'); row++;
         ratio();
         F('sub', g(row, 0), 'sub'); F('pmod', g(row, 1), 'pmod', { label: 'P MOD' }); row++;
-        uni();
+        uni(true);
       }
       panVel(); break; }
     case 'FM': F('fb', g(row, 0), 'fb', { tip: 'Feedback, from sine towards saw and noise' }); F('pos', g(row, 1), 'pos', { label: 'SHAPE', tip: 'Feedback shape' }); row++;
-      F('fine', g(row, 0), 'fine'); F('bend', g(row, 1), 'bend'); row++; pmod(); uni(); panVel(); break;
+      F('fine', g(row, 0), 'fine'); F('bend', g(row, 1), 'bend'); row++; pmod(chorus); uni(false); panVel(); break;
     case 'TABLE': { // two faces (14.8): TONE (pitch, unison, pan) and MORPH (X, Y and Z named for the cube's axes, what moves
       // each beside it; MORPH's mode, and an envelope's depth and axis); the box under them is the face's envelope
       const face = U.tableFace[k] | 0;
       K.seg('op' + k + '.face', x, g(row).y, w - 24, 16, { items: [0, 1].map(v => ({ cmd: 'op.face', args: { k, v } })), idOf: v => 'op' + k + '.face' + v, col: 'select', font: 'small' });
       K.button('op' + k + '.edit', x + w - 22, g(row).y, 22, 16, { cmd: 'op.toTable', args: { k }, icon: 'opentable', iconSize: 12, label: '' }); row++;
       const mpick = (/** @type {Rect} */ c) => K.pick('op' + k + '.morph', c.x, c.y, c.w, 18, Object.assign(C.bind('op.morphMode', { k }), { label: 'MORPH', lw: 40, opts: MORPH_MODES, def: 0, short: (/** @type {number} */ v) => MORPH_MODES[v] }));
-      if (!face) { ratio(); pmod(mpick); uni(); panVel(); break; }
+      if (!face) { ratio(); pmod(mpick); uni(true); panVel(); break; }
       const d = dimsOfOp(op), cube = d[1] > 1 || d[2] > 1, drv = axisDrivers(V.patch(), k), dw = 40;
       (cube ? [0, 1, 2] : [0]).forEach(a => {
         const key = ['pos', 'posY', 'posZ'][a], name = cube ? axisNameOf(op, a) : 'X', cy = g(row).y;
@@ -362,7 +364,7 @@ function back(op, k, x, y, w, heard, tc) {
         row++;
       }
       break; }
-    case 'PD': K.slider('op' + k + '.pos', x, g(row).y, w, 18, opBind(k, 'pos', { label: 'DCW', lw: 34, vw: 28, def: 64, col: tc, tip: 'Distortion amount' })); row++; ratio(); pmod(); uni(); panVel(); break;
+    case 'PD': K.slider('op' + k + '.pos', x, g(row).y, w, 18, opBind(k, 'pos', { label: 'DCW', lw: 34, vw: 28, def: 64, col: tc, tip: 'Distortion amount' })); row++; ratio(); pmod(chorus); uni(false); panVel(); break;
     case 'PLUCK': F('pos', g(row, 0), 'pos', { label: 'BRIGHT', def: 80, tip: 'Brightness' }); F('damp', g(row, 1), 'damp'); row++; ratio(); pmod(); panVel(); break;
     default: if (M.KINDS[t]) { // (spec 57) a kind's fields, from the engine's table (M.KINDS): two a row, then pitch and pan
       M.kindFields(op).forEach(([key, label, tip], i) => { const c = g(row + (i >> 1), i & 1);
@@ -370,7 +372,7 @@ function back(op, k, x, y, w, heard, tc) {
         else if (key === 'sample') K.menuButton('op' + k + '.smp', c.x, c.y, c.w, 18, { cmd: 'menu.opSample', label: D.sampleLabel(op), menuW: 160, items: () => sampleCats(k, op) });
         else if (key === 'table') { const sets = D.tableSets(M.song); K.pick('op' + k + '.table', c.x, c.y, c.w, 18, { cmd: 'op.table', opts: sets.map(s => s.name), get: () => Math.max(0, sets.findIndex(s => s.name === (op.table || 'SAW'))), set: v => C.exec('op.table', { k, value: v }), def: 0, tip: C.tipOf('op.table', { k }) }); }
         else F(key, c, key, { label, tip }); });
-      row += (M.kindFields(op).length + 1) >> 1; ratio(); panVel(); }
+      row += (M.kindFields(op).length + 1) >> 1; ratio(); if (M.kindUnison(op)) uni(true); panVel(); } // (57.2: its unison, where its model takes one)
       break;
     case 'SAMPLE':
       Pk('rr', g(row), 'rrMode', { opts: M.RRMODES || ['ONE SAMPLE'] }); row++;

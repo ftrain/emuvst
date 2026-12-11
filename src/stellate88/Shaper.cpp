@@ -48,6 +48,7 @@ void set(Mem m, const Ctl& c) {
 void begin(Mem m, const Ctl& c, bool curve) {
     Shape& s = state<Shape>(m);
     s.curve = curve;
+    s.ph = double(c.phase);
     set(m, c);
     s.drive = s.step * float(c.n > 0 ? c.n : 1);
     s.step = 0;
@@ -84,7 +85,7 @@ float tick(Mem m, float pm) {
 }
 
 } // namespace
-const Model CHEBYSHEV = { "CHEBYSHEV", startCheb, set, tick };
-const Model CURVE = { "CURVE", startCurve, set, tick };
+const Model CHEBYSHEV = { "CHEBYSHEV", startCheb, set, tick, true };
+const Model CURVE = { "CURVE", startCurve, set, tick, true };
 } // namespace kind
 } // namespace s88

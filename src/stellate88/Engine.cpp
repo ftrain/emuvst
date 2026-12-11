@@ -464,7 +464,7 @@ void Engine::makeRoom(int t, int need, int keep) {
     }
 }
 
-void Engine::noteOff(int t, int note) {
+void Engine::noteOff(int t, int note, int rvel) {
     if (cur == nullptr || t < 0 || t >= numTracks) return;
     const Track& tr = cur->song.tracks[size_t(t)];
     if (tr.mode == MODE_DRUMS) return;
@@ -494,6 +494,7 @@ void Engine::noteOff(int t, int note) {
         }
         // engine.js releases a MONO voice on any note-off; that cuts a held note when an earlier one ends
         if (v.note != note) continue;
+        v.relVel = float(std::clamp(rvel, 0, 127)) / 127.f; // (RELEASE VEL, section 57.3)
         // a sung word on a MONO track waits up to 60 ms for the next note: one that comes is sung legato
         if (tr.mode != MODE_POLY && v.spOn && !v.spDone && !v.released) {
             v.graceAt = sampleClock + uint64_t(blockPos) + uint64_t(0.06 * sr);
@@ -541,11 +542,11 @@ int Engine::noteOnLayer(int t, int j, int note, int vel, int flags, int prog, in
     return numVoices + vi;
 }
 
-void Engine::noteOffLayer(int t, int j, int note) {
+void Engine::noteOffLayer(int t, int j, int note, int rvel) {
     if (cur == nullptr || t < 0 || t >= numTracks) return;
     for (int i = 0; i < numVoices; ++i) {
         Voice& v = voiceAt(t, numVoices + i);
-        if (v.on && v.held && v.layer == j && v.note == note) release(v, false);
+        if (v.on && v.held && v.layer == j && v.note == note) { v.relVel = float(std::clamp(rvel, 0, 127)) / 127.f; release(v, false); }
     }
 }
 
