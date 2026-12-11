@@ -186,7 +186,7 @@ const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", 
 // (MANGLE: version 3's MANGLE operator, read only by the migration to version 4: it costs nothing and plays as OFF)
 // (2026-12-09, made honest by measuring: a DRUM, 2 before, takes about 90 ns a sample, as a VOICE does: 6)
 const int OP_COST[OP_TYPE_COUNT] = { 0, 1, 1, 3, 1, 2, 2, 6, 6, 0,
-                                     4, 6, 12, 4, 3, 2, 6, 2 }; // (the kinds of section 54, as Kinds.cpp prices them: s88kinds holds the two equal)
+                                     4, 6, 12, 4, 3, 2, 6, 2 }; // (the kinds of section 55, as Kinds.cpp prices them: s88kinds holds the two equal)
 // section 31: an OSC's SUPERSAW is seven saws (3 slots), its ADDITIVE sixteen sines (2); a noise kind one voice whatever
 // the unison (its own generator, one slot); the rest of the library a table read, as an OSC
 int opCost(const Op& o) {
@@ -919,7 +919,7 @@ void applyTypeDefaults(Op& o, int type) {
     case OP_PD: o.pos = 64; break;    // the DCW halfway
     case OP_PLUCK: o.pos = 90; break; // brightness
     case OP_DRUM: o.pos = 64; break;  // the circuit's own tone
-    // the kinds of section 54 (ui/model.js M.OP_TYPE_DEFAULTS has the same)
+    // the kinds of section 55 (ui/model.js M.OP_TYPE_DEFAULTS has the same)
     case OP_PHYS: o.pos = 64; o.posY = 40; break;
     case OP_ADD: o.pos = 64; break;
     case OP_SPECTRA: o.posY = 64; break;
@@ -1006,7 +1006,7 @@ void resolveTables(Song& s, const TableRom* rom) {
         for (int g = 0; g <= int(tr.progs.size()); ++g) {
             for (auto& o : tr.sound(g).ops) if (o.type == OP_TABLE || (o.type == OP_VOICE && o.glottis == 1)) { o.tab = find(o.table); live(o); }
             for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) if (o.type == OP_TABLE || (o.type == OP_VOICE && o.glottis == 1)) { o.tab = find(o.table); live(o); }
-            for (auto& o : tr.sound(g).ops) if (o.type == OP_VECTOR) o.tab = find(o.table); // (section 54: VECTOR's sources are a set's frames)
+            for (auto& o : tr.sound(g).ops) if (o.type == OP_VECTOR) o.tab = find(o.table); // (section 55: VECTOR's sources are a set's frames)
             for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) if (o.type == OP_VECTOR) o.tab = find(o.table);
             for (const auto& L : tr.layersOf(g)) if (L.type == OP_TABLE || (L.type == OP_VOICE && tr.sound(g).ops[size_t(L.op)].glottis == 1)) { Op& o = tr.sound(g).ops[size_t(L.op)]; o.tab = find(o.table); live(o); } // (OFF in the track's patch)
         }

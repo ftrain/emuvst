@@ -1,4 +1,4 @@
-// The synthesis kinds past DRUM (spec 54: PHYS, ADD, SPECTRA, VECTOR, LA, SHAPER, FORMANT, CHAOS). Until the visual
+// The synthesis kinds past DRUM (spec 55: PHYS, ADD, SPECTRA, VECTOR, LA, SHAPER, FORMANT, CHAOS). Until the visual
 // pass draws them their own, each stands under the nearest kind's picture (a size names another icon: make_icons.mjs).
 const like = (is, of) => ({ is, 32: 'T_' + of, 24: 'T_' + of, 16: 'T_' + of, 12: 'T_' + of });
 export const icons = {

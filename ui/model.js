@@ -129,7 +129,7 @@ M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older son
 // the budget (section 22; src/stellate88/Model.h): slots a sounding operator takes from the ISD-88's shared pool, by kind
 // (per unison voice, per singer), the pool, and the sample memory. EXPANDED is the memory card.
 M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 6, MANGLE: 0, PHYS: 4, ADD: 6, SPECTRA: 12, VECTOR: 4, LA: 3, SHAPER: 2, FORMANT: 6, CHAOS: 2 }; // (MANGLE: version 3's, as the engine keeps it; no kind now)
-// the synthesis kinds past DRUM (roadmap 1c, spec 54): the engine's table (src/stellate88/Kinds.cpp), held equal to it line
+// the synthesis kinds past DRUM (roadmap 1c, spec 55): the engine's table (src/stellate88/Kinds.cpp), held equal to it line
 // for line by tests/s88kinds.cpp (build/s88kinds --js prints these lines). A kind's `wave` is its model; a field is
 // [the operator's key, its label, its tip, the models that have it (bit m: model m; 0: all)]. The screens build a kind's
 // editor from this table (M.kindFields: the fields of the model the operator is on)

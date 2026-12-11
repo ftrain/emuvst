@@ -93,7 +93,7 @@ const withKind = (/** @type {Operator} */ op, /** @type {string} */ ty) => {
   if (ty === 'TABLE' && !o.morph) o.morph = D.newMorph();
   if (ty === 'DRUM' && o.env) { o.env.a = 0; o.env.s = 0; }
   if (ty === 'PLUCK' || ty === 'DRUM') o.wave = Math.min(o.wave || 0, ty === 'PLUCK' ? 3 : 11);
-  if (M.KINDS[ty]) { o.wave = Math.min(o.wave || 0, M.KINDS[ty].models.length - 1); o.unison = 1; } // (spec 54: a kind's wave is its model; no unison)
+  if (M.KINDS[ty]) { if (op.type !== ty) Object.assign(o, M.opTypeDefaults(ty)); o.wave = Math.min(o.wave || 0, M.KINDS[ty].models.length - 1); o.unison = 1; } // (spec 55: a kind starts at its own knobs; its wave is its model; no unison)
   if (ty === 'OFF') delete o.mangles; // (a chain on a silent operator plays nothing: it goes with the sound)
   return o;
 };

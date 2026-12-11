@@ -1,4 +1,4 @@
-// The synthesis kinds past the first nine (roadmap 1c; docs/STELLATE88.md section 54): PHYS, ADD, SPECTRA, VECTOR, LA,
+// The synthesis kinds past the first nine (roadmap 1c; docs/STELLATE88.md section 55): PHYS, ADD, SPECTRA, VECTOR, LA,
 // SHAPER, FORMANT and CHAOS. Each is an operator type whose WAVE picks a model (as a DRUM's picks its circuit); each
 // model is three functions over a voice's operator's memory, in a file of its own. The table here is the whole of a
 // kind: its name, its price in the pool (section 22), its models and the fields its editor shows. The screens build

@@ -456,6 +456,67 @@ P('BASS', 'RATCHET BASS', { filter: 'LP24', cut: 70, res: 20, fenv: 30, menv: en
   osc('SAW', { env: env(2, 600, 70, 120) }), lay(fm(8, { level: 45, fb: 40, env: env(0, 40, 0, 30) }), ['ROLL', { chance: 60, count: 3, decay: 35 }]), off()] },
   { note: 'the saw plays the line; its click (B, a layer) ratchets on six notes in ten' });
 
+// ======================================================================= the kinds of section 55 (Kinds.cpp; M.KINDS)
+// an operator of a kind: its model by name, and every knob said (pos, posY, posZ 0..127; damp, snap, dens 0..100)
+const KMODELS = { PHYS: ['REED', 'JET', 'BOWED', 'BELL', 'BAR', 'MALLET', 'DISC', 'TUBE', 'SCANNED'], ADD: ['DRAWN', 'RESYNTH'], SPECTRA: ['STRETCH', 'FREEZE', 'SMEAR'],
+  VECTOR: ['JOYSTICK', 'SEQUENCE', 'SHUFFLE'], LA: ['SAW', 'SQUARE', 'PULSE', 'TRIANGLE', 'SINE'], SHAPER: ['CHEBYSHEV', 'CURVE'], FORMANT: ['FOF', 'VOSIM', 'LPC', 'LPC SAMPLE'],
+  CHAOS: ['LORENZ', 'ROSSLER', 'LOGISTIC', 'HENON'] };
+const knd = (type, model, o) => { const w = KMODELS[type].indexOf(model); if (w < 0) throw new Error(type + ' ' + model);
+  return op(Object.assign({ type, wave: w, pos: 64, posY: 64, posZ: 0, damp: 50, snap: 0, dens: 50 }, o)); };
+const bars = (...a) => { const p = a.slice(); while (p.length < 16) p.push(0); return p; };
+P('LEAD', 'REED PIPE', { filter: 'LP12', cut: 112, ops: [knd('PHYS', 'REED', { pos: 70, posY: 45, snap: 12, env: env(20, 400, 100, 120) })], lfo: [lfo(0, HZ(5), { delay: 350 })], mod: [route('LFO1', 'PITCH', CENTS(8)), route('VEL', 'TPOS', 20)] },
+  { note: 'a reed on a bore: velocity is the breath' });
+P('LEAD', 'JET FLUTE', { filter: 'OFF', ops: [knd('PHYS', 'JET', { pos: 60, posY: 64, snap: 25, env: env(40, 400, 100, 150) })], lfo: [lfo(0, HZ(4.8), { delay: 400 })], mod: [route('LFO1', 'PITCH', CENTS(6))] },
+  { note: 'an air jet across a pipe: at home above the middle of the keyboard' });
+P('STRINGS', 'ROSIN STRING', { filter: 'LP12', cut: 110, ops: [knd('PHYS', 'BOWED', { pos: 64, posY: 30, env: env(60, 500, 100, 250) })], lfo: [lfo(0, HZ(5.5), { delay: 300 })], mod: [route('LFO1', 'PITCH', CENTS(10)), route('VEL', 'TPOS', 25)] },
+  { note: 'a bow sticking and slipping on a string' });
+P('BELL', 'STRUCK BELL', { filter: 'OFF', ops: [knd('PHYS', 'BELL', { pos: 90, posY: 30, damp: 20, env: env(0, 8000, 100, 3000) })], mod: [route('VEL', 'TPOS', 30)] }, { note: 'a bank of ringing modes, struck: harder is brighter' });
+P('BELL', 'WOOD BAR', { filter: 'OFF', ops: [knd('PHYS', 'BAR', { pos: 50, posY: 64, damp: 70, env: env(0, 3000, 100, 600) })], mod: [route('VEL', 'TPOS', 30)] });
+P('BELL', 'STEEL DISC', { filter: 'OFF', width: 60, ops: [knd('PHYS', 'DISC', { pos: 100, posY: 20, damp: 15, env: env(0, 9000, 100, 4000) }), knd('PHYS', 'TUBE', { pos: 70, posY: 40, damp: 30, level: 50, pan: 30, env: env(0, 6000, 100, 3000) })] });
+P('TEXTURE', 'SCANNED STRING', { filter: 'LP12', cut: 108, width: 70, ops: [knd('PHYS', 'SCANNED', { pos: 80, posY: 40, posZ: 50, damp: 20, env: env(10, 4000, 90, 1500) })] },
+  { note: 'a slow string of masses, its shape read as the wave' });
+P('ORGAN', 'ADDITIVE ORGAN', { filter: 'OFF', ops: [knd('ADD', 'DRAWN', { partials: bars(100, 80, 60, 50, 0, 40, 0, 30), pos: 64, posY: 0, env: env(5, 300, 100, 80) })] });
+P('BELL', 'GLASS PARTIALS', { filter: 'OFF', width: 50, ops: [knd('ADD', 'DRAWN', { partials: bars(100, 40, 60, 20, 45, 10, 30, 0, 20, 0, 12), pos: 110, posY: 50, env: env(0, 5000, 0, 2500) })] },
+  { note: 'each partial with its own decay, the highs first, pulled a little sharp' });
+P('PAD', 'SWELLING PARTIALS', { filter: 'OFF', width: 80, ops: [knd('ADD', 'DRAWN', { partials: bars(100, 70, 55, 45, 40, 32, 28, 22, 18, 15, 12, 10, 8, 6, 5, 4), pos: 10, posY: 4, env: env(600, 3000, 90, 2000) })] });
+P('PAD', 'RESYNTH CHOIR', { filter: 'OFF', width: 70, ops: [knd('ADD', 'RESYNTH', { sample: 'CHOIR AAH', pos: 64, posY: 0, posZ: 127, dens: 30, env: env(200, 2000, 90, 1200) })] },
+  { note: 'the choir taken apart into sixteen partials and built again' });
+P('PAD', 'FROZEN CHOIR', { filter: 'OFF', width: 80, ops: [knd('SPECTRA', 'FREEZE', { sample: 'CHOIR AAH', pos: 40, posY: 0, posZ: 40, env: env(400, 2000, 100, 2000) })], lfo: [lfo(1, 20)], mod: [route('LFO1', 'TPOS', 10)] },
+  { note: 'one moment of the choir, held for as long as the key' });
+P('TEXTURE', 'STRETCHED PIANO', { filter: 'OFF', ops: [knd('SPECTRA', 'STRETCH', { sample: 'GRAND PIANO', pos: 0, posY: 12, posZ: 0, env: env(5, 4000, 100, 2000) })] }, { note: 'the piano at a fifth of its speed, at the pitch played' });
+P('PAD', 'SMEARED STRINGS', { filter: 'OFF', width: 80, ops: [knd('SPECTRA', 'SMEAR', { sample: 'STRINGS', pos: 10, posY: 40, posZ: 100, env: env(300, 3000, 100, 2500) })] });
+P('PAD', 'VECTOR PAD', { filter: 'LP12', cut: 108, width: 80, ops: [knd('VECTOR', 'JOYSTICK', { table: 'STRINGS', pos: 64, posY: 64, detune: 14, env: env(300, 3000, 90, 1800) })],
+  lfo: [lfo(1, 28), lfo(0, 22)], mod: [route('LFO1', 'TPOS', 45), route('LFO2', 'TPOSY', 45)] }, { note: 'four waves at the corners, two slow hands on the stick' });
+P('KEYS', 'WAVE SEQUENCE', { filter: 'LP12', cut: 110, width: 50, ops: [knd('VECTOR', 'SEQUENCE', { table: 'DRAWBARS', dens: 25, damp: 30, env: env(5, 3000, 90, 600) })] }, { note: 'a row of waves in step with the tempo' });
+P('TEXTURE', 'SHUFFLED WAVES', { filter: 'LP12', cut: 104, width: 70, ops: [knd('VECTOR', 'SHUFFLE', { table: 'VOWELS', dens: 40, damp: 80, env: env(200, 3000, 90, 1500) })] });
+P('KEYS', 'BREATH AND SAW', { filter: 'LP12', cut: 104, width: 50, ops: [knd('LA', 'SAW', { sample: 'SHAKUHACHI', pos: 45, posY: 70, snap: 70, env: env(5, 2500, 80, 700) })] }, { note: 'a sampled breath, then a plain saw: the ear hears one instrument' });
+P('PLUCK', 'QUILL AND SQUARE', { filter: 'LP12', cut: 110, ops: [knd('LA', 'SQUARE', { sample: 'HARPSICHORD', pos: 30, posY: 80, snap: 80, env: env(0, 1800, 30, 400) })] });
+P('BELL', 'MALLET AND SINE', { filter: 'OFF', ops: [knd('LA', 'SINE', { sample: 'MARIMBA', pos: 35, posY: 60, snap: 75, env: env(0, 2500, 0, 800) })] });
+P('BRASS', 'SHAPED BRASS', { filter: 'OFF', ops: [knd('SHAPER', 'CHEBYSHEV', { partials: bars(100, 70, 60, 45, 35, 25, 18, 12), pos: 40, posY: 110, posZ: 0, env: env(40, 400, 85, 200) })], mod: [route('VEL', 'TPOS', 30)] },
+  { note: 'a sine through a curve: the louder, the brighter, as a horn is' });
+P('BASS', 'CURVED BASS', { filter: 'LP24', cut: 96, res: 10, ops: [knd('SHAPER', 'CURVE', { partials: bars(0, 10, 25, 45, 70, 90, 100, 100, 100, 100, 90, 70, 45, 25, 10, 0), pos: 85, posY: 80, posZ: 20, ratio: R(0.5), env: env(0, 500, 60, 120) })] });
+P('VOX', 'FOF SOPRANO', { filter: 'OFF', ops: [knd('FORMANT', 'FOF', { pos: 0, posY: 80, posZ: 50, env: env(80, 500, 100, 300) })], lfo: [lfo(0, HZ(5.6), { delay: 250 })], mod: [route('LFO1', 'PITCH', CENTS(18))] },
+  { note: 'a grain of each formant a period: a sung vowel' });
+P('VOX', 'VOSIM VOICE', { filter: 'LP12', cut: 110, ops: [knd('FORMANT', 'VOSIM', { pos: 50, posY: 50, env: env(20, 500, 90, 250) })], lfo: [lfo(1, 30)], mod: [route('LFO1', 'TPOS', 30)] });
+P('VOX', 'LPC ROBOT', { filter: 'OFF', ops: [knd('FORMANT', 'LPC', { pos: 0, posY: 64, posZ: 10, env: env(10, 400, 100, 200) })], lfo: [lfo(1, HZ(0.5))], mod: [route('LFO1', 'TPOS', 50)] }, { note: 'a buzz through a ten-pole predictor, the vowels in turn' });
+P('VOX', 'LPC CHOIR', { filter: 'OFF', width: 60, ops: [knd('FORMANT', 'LPC SAMPLE', { sample: 'CHOIR AAH', pos: 10, posY: 64, posZ: 20, env: env(60, 1000, 100, 600) })] }, { note: 'the choir as a filter, a buzz as its throat' });
+P('TEXTURE', 'LORENZ DRONE', { filter: 'LP12', cut: 100, width: 80, ops: [knd('CHAOS', 'LORENZ', { pos: 50, env: env(300, 3000, 100, 2000) }), knd('CHAOS', 'ROSSLER', { pos: 20, level: 60, pan: 40, ratio: R(0.5), env: env(300, 3000, 100, 2000) })] });
+P('LEAD', 'LOGISTIC LEAD', { filter: 'LP24', cut: 104, res: 15, ops: [knd('CHAOS', 'LOGISTIC', { pos: 0, posY: 30, env: env(2, 600, 85, 200) })], mod: [route('WHEEL', 'TPOS', 100)] }, { note: 'a square that the wheel breaks into noise' });
+P('FX', 'HENON STORM', { filter: 'BAND', cut: 90, res: 30, width: 90, ops: [knd('CHAOS', 'HENON', { pos: 110, posY: 0, env: env(500, 4000, 100, 3000) })], lfo: [lfo(1, 25)], mod: [route('LFO1', 'CUT', 30)] });
+
+// how each of them plays: what velocity, the mod wheel and the mod envelope move (the knobs of a kind are TABLE X, Y, Z)
+const KPLAY = { 'REED PIPE': [['WHEEL', 'TPOSY', 30], ['ENV', 'TPOS', 15]], 'JET FLUTE': [['VEL', 'TPOS', 20], ['WHEEL', 'TPOSY', 25], ['ENV', 'TPOS', 12]],
+  'ROSIN STRING': [['WHEEL', 'TPOSY', 30]], 'STEEL DISC': [['VEL', 'TPOS', 25]], 'SCANNED STRING': [['VEL', 'TPOS', 25]], 'GLASS PARTIALS': [['VEL', 'TPOSY', 10]],
+  'SWELLING PARTIALS': [['VEL', 'VOL', 15], ['WHEEL', 'TPOS', 60]], 'RESYNTH CHOIR': [['VEL', 'VOL', 15], ['WHEEL', 'TPOSZ', -60]], 'FROZEN CHOIR': [['VEL', 'VOL', 15], ['WHEEL', 'TPOSZ', 50]],
+  'STRETCHED PIANO': [['VEL', 'VOL', 20]], 'SMEARED STRINGS': [['VEL', 'VOL', 15], ['WHEEL', 'TPOSY', 40]], 'VECTOR PAD': [['VEL', 'CUT', 15], ['WHEEL', 'CUT', 20]],
+  'WAVE SEQUENCE': [['VEL', 'CUT', 15]], 'SHUFFLED WAVES': [['VEL', 'CUT', 15]], 'BREATH AND SAW': [['VEL', 'TPOSY', 25]], 'QUILL AND SQUARE': [['VEL', 'TPOSY', 20], ['ENV', 'TPOSY', 25]],
+  'MALLET AND SINE': [['VEL', 'TPOSY', 20]], 'SHAPED BRASS': [['WHEEL', 'TPOSZ', 60], ['ENV', 'TPOS', 25]], 'CURVED BASS': [['VEL', 'TPOS', 20]],
+  'FOF SOPRANO': [['VEL', 'TPOSZ', 25], ['WHEEL', 'TPOS', 60]], 'VOSIM VOICE': [['VEL', 'TPOSY', 15], ['WHEEL', 'TPOSY', 50]], 'LPC ROBOT': [['VEL', 'VOL', 15], ['WHEEL', 'TPOSZ', 60]],
+  'LPC CHOIR': [['VEL', 'VOL', 15], ['WHEEL', 'TPOSZ', 60]], 'LORENZ DRONE': [['VEL', 'TPOS', 15]], 'LOGISTIC LEAD': [['VEL', 'CUT', 15], ['ENV', 'CUT', 20]], 'HENON STORM': [['VEL', 'VOL', 15]] };
+for (const [name, rs] of Object.entries(KPLAY)) { const e = PATCHES.find(x => x.name === name); if (!e) throw new Error('KPLAY ' + name);
+  for (const [s, d, a] of rs) { const i = e.patch.mod.findIndex(r => !r.src); e.patch.mod[i] = route(s, d, a); } }
+PATCHES.find(x => x.name === 'ADDITIVE ORGAN').flat = { vel: "an organ's keys are switches" };
+
 // ======================================================================= the programming pass
 // velocity, the filter envelopes, the mod wheel, keytracking, accent, stereo and release, patch by patch (tools/patch_depth.js)
 require('./patch_depth.js')(PATCHES);

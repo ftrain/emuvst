@@ -209,7 +209,7 @@ target_link_libraries(s88osc PRIVATE s88_engine)
 add_test(NAME s88osc COMMAND s88osc WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_executable(s88kinds tests/s88kinds.cpp)
 target_link_libraries(s88kinds PRIVATE s88_engine)
-add_test(NAME s88kinds COMMAND s88kinds WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}) # (section 54: the kinds past DRUM)
+add_test(NAME s88kinds COMMAND s88kinds WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}) # (section 55: the kinds past DRUM)
 
 add_executable(s88dests tests/s88dests.cpp)
 target_link_libraries(s88dests PRIVATE s88_engine)

@@ -1,4 +1,4 @@
-// Section 54 (docs/STELLATE88.md): the synthesis kinds past DRUM (roadmap 1c; src/stellate88/Kinds.h).
+// Section 55 (docs/STELLATE88.md): the synthesis kinds past DRUM (roadmap 1c; src/stellate88/Kinds.h).
 //   the table: the engine's names and prices are Kinds.cpp's, and ui/model.js M.KINDS is the same table, line for line
 //   every model of every kind sounds, stays in range and plays the same twice
 //   each kind renders what it should: a bowed string and a blown pipe sustain at the key's pitch, a bell's partials are

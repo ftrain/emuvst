@@ -156,7 +156,7 @@ int Bank::findGroup(const std::string& g) const {
 
 void resolveSamples(Song& s, const Bank& b) {
     auto fix = [&](Op& o) {
-        if ((o.type != OP_SAMPLE && o.type < OP_PHYS) || o.sampleName.empty()) return; // (the kinds of section 54 that take a sample name it as a SAMPLE does)
+        if ((o.type != OP_SAMPLE && o.type < OP_PHYS) || o.sampleName.empty()) return; // (the kinds of section 55 that take a sample name it as a SAMPLE does)
         const int i = b.findGroup(o.sampleName);
         o.sample = i >= 0 ? i : 0;
     };

@@ -118,7 +118,7 @@ function operator(r, p) {
       rows.push({ pick: 'op.morphMode', args: { k }, label: 'MORPH' });
     }
     more.forEach(key => rows.push(opRow(k, key, t === 'PD' && key === 'pos' ? 'DCW' : (t === 'DRUM' || t === 'PLUCK') && key === 'pos' ? (t === 'DRUM' ? 'TONE' : 'BRIGHT') : t === 'FM' && key === 'pos' ? 'SHAPE' : t === 'OSC' && key === 'pos' ? (noise ? 'TONE' : 'SHAPE') : null)));
-    // (spec 54) a kind's fields, from the engine's table (M.KINDS)
+    // (spec 55) a kind's fields, from the engine's table (M.KINDS)
     M.kindFields(op).forEach(q => rows.push(q[0] === 'partials' ? { h: 44, draw: (x, y, w, h) => V.partialsBox(/** @type {any} */ (op), k, x, y, w, h, 'op' + t) } : q[0] === 'sample' ? B('lo.sheet', { kind: 'opSample', k }, q[1] + ' ' + D.sampleLabel(op), 'oSAMPLE') : q[0] === 'table' ? { pick: 'op.table', args: { k }, label: 'SET' } : opRow(k, q[0], q[1])));
     const pitched = /** @type {any[]} */ (['FM', 'TABLE', 'PD', 'PLUCK']).includes(t) || !!M.KINDS[t] || (t === 'OSC' && (!noise || clocked));
     if (pitched) { ratio().forEach(x => rows.push(x)); rows.push(opRow(k, 'fine')); }

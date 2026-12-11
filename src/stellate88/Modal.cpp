@@ -76,7 +76,7 @@ float tick(Mem m, float pm) {
         b.y1[i] = snap0(y);
         out += y;
     }
-    return out * 0.5f;
+    return out * 0.25f;
 }
 
 } // namespace

@@ -1,4 +1,4 @@
-// The kinds of section 54 in a voice (Kinds.h): what the engine tells a kind's model at a note's start and once a
+// The kinds of section 55 in a voice (Kinds.h): what the engine tells a kind's model at a note's start and once a
 // control block. The model's memory is the operator's string (OpState::pl.buf), its state OpState::kind.
 #include "EngineImpl.h"
 #include "Tables.h"

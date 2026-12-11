@@ -102,7 +102,7 @@ struct OpState {
     float vsign = 1;
     double sph[8][6] = {};
     uint8_t sflip[8] = {};
-    kind::State kind; // (section 54) the kinds past DRUM: the model's own state; its memory is pl.buf
+    kind::State kind; // (section 55) the kinds past DRUM: the model's own state; its memory is pl.buf
 };
 
 // ---- the music driver (section 24): where a voice is in its patch's tick tables. Ticks count from the note's start
