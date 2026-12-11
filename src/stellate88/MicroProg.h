@@ -50,10 +50,25 @@ enum Op : uint8_t {
     // a native block: the pair B a, B a+1 through block imm (one of the machine's own inserts, its four settings K b..
     // K b+3 as its slot keeps them), into B d, B d+1. An effect not yet ported to microcode runs this way, in its C++
     NATIVE,
+    // THE RACKS' blocks (roadmap 6): each a loop over the chunk's samples inside one instruction, its memory and its
+    // settings a run of scalar registers from K b (OpInfo::span of them), its other inputs block registers named in
+    // imm, a hex digit each. All in doubles with + - x / alone, so the core computes them to the bit.
+    BVCO,    // a band-limited oscillator (PolyBLEP, PolyBLAMP): hard sync, through-zero FM
+    BLADDER, // the ladder filter: four one-poles, tanh in the feedback, run twice a sample
+    BFOLD,   // the wavefolder: the FOLD wave's triangle fold, averaged over each sample's travel
+    BLPG,    // the low-pass gate: a fast rise and a slow, level-dependent fall on a filter and a VCA together
+    BFUNC,   // a function generator: rise and fall, fired, cycling or held
+    BSH,     // sample and hold
+    BSLEW,   // a slew limiter
+    BQUANT,  // a quantiser to a scale (octaves in, octaves out)
+    BAND, BOR, BGT, // logic: gates are over a half
+    BDRIFT,  // a slow random wander, its own for each voice
     OP_COUNT
 };
 
-struct OpInfo { const char* name; Kind d, a, b; int cost; bool scalar; bool imm; };
+// span: the scalar registers the instruction keeps from K b (all its own to write); immMax: its immediate a whole number
+// 0..immMax (0: any finite number)
+struct OpInfo { const char* name; Kind d, a, b; int cost; bool scalar; bool imm; int span = 0; int immMax = 0; };
 const OpInfo& info(int op);
 int opIndex(const std::string& name); // -1 if none
 

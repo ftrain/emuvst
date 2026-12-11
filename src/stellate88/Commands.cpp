@@ -514,6 +514,8 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         const mc::Prog p = mc::fromJson(a[0]);
         mc::Machine m;
         m.load(p, a[4].isNumber() ? D(4) : 48000.0);
+        if (a[5].isNumber()) m.setScale(a[5].integer(0xFFF), a[6].integer(0)); // (THE RACKS: QUANT's scale and key, DRIFT's voice)
+        if (a[7].isNumber()) m.setVoice(uint32_t(a[7].integer(0)));
         const size_t n = a[1].items().size();
         std::vector<float> inL(n), inR(n), outL(n), outR(n);
         for (size_t i = 0; i < n; ++i) { inL[i] = float(a[1][i].num(0)); inR[i] = float(a[2][i].num(0)); }

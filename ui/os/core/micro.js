@@ -4,7 +4,9 @@
 'use strict';
 (function () {
   // name, the kinds of d, a, b ('-' none, B block, K scalar, W a scalar it writes, Q biquad, L line), cycles a sample,
-  // scalar (once a chunk), takes an immediate. In the engine's order (src/stellate88/Micro.cpp OPS).
+  // scalar (once a chunk), takes an immediate; then, for THE RACKS' blocks, the scalar registers it keeps from K b (its
+  // span) and the most its immediate may be (a whole number: its other inputs' block registers, a hex digit each, or a
+  // mode). In the engine's order (src/stellate88/Micro.cpp OPS).
   const OPS = /*OPS*/[
     ["NOP", "-", "-", "-", 0, 1, 0],
     ["KSET", "W", "-", "-", 1, 1, 1], ["KMOV", "W", "K", "-", 1, 1, 0], ["KADD", "W", "K", "K", 1, 1, 0], ["KSUB", "W", "K", "K", 1, 1, 0],
@@ -18,7 +20,11 @@
     ["BCLIP", "B", "B", "-", 2, 0, 1], ["BABS", "B", "B", "-", 2, 0, 0], ["BTANH", "B", "B", "-", 8, 0, 0], ["BSAT", "B", "B", "-", 6, 0, 0],
     ["BSIN", "B", "B", "-", 12, 0, 0], ["BPHASE", "B", "W", "K", 4, 0, 0], ["BGLIDE", "B", "W", "K", 4, 0, 1], ["BNOISE", "B", "W", "-", 4, 0, 0],
     ["BLAG", "B", "B", "W", 4, 0, 1], ["BQ", "B", "B", "Q", 10, 0, 1], ["DTAP", "B", "B", "L", 10, 0, 0], ["DWRITE", "L", "B", "-", 2, 0, 0],
-    ["NATIVE", "B", "B", "K", 0, 0, 1]
+    ["NATIVE", "B", "B", "K", 0, 0, 1],
+    ["BVCO", "B", "B", "W", 20, 0, 1, 5, 65535], ["BLADDER", "B", "B", "W", 96, 0, 1, 6, 255], ["BFOLD", "B", "B", "W", 12, 0, 1, 2, 15],
+    ["BLPG", "B", "B", "W", 36, 0, 1, 7, 47], ["BFUNC", "B", "B", "W", 8, 0, 1, 6, 2], ["BSH", "B", "B", "W", 6, 0, 1, 2, 15],
+    ["BSLEW", "B", "B", "W", 6, 0, 0, 3, 0], ["BQUANT", "B", "B", "-", 8, 0, 1, 0, 49151], ["BAND", "B", "B", "B", 2, 0, 0, 0, 0],
+    ["BOR", "B", "B", "B", 2, 0, 0, 0, 0], ["BGT", "B", "B", "B", 2, 0, 0, 0, 0], ["BDRIFT", "B", "-", "W", 8, 0, 0, 6, 0]
   ]/*END*/;
   // the native blocks a program may call (NATIVE): the machine's own inserts, each at its price, in the engine's order
   // (Model.cpp INSERT_NAMES and INS_COST, held to them by tests/s88micro.cpp). A name may end in ":m", the slot's mode.
@@ -58,7 +64,7 @@
       const c = code[i], at = 'STEP ' + (i + 1) + ': ';
       const op = typeof c[0] === 'string' ? IDX[c[0]] : c[0];
       if (op == null || !OPS[op]) return fail('NO SUCH INSTRUCTION');
-      const o = /** @type {[string, string, string, string, number, number, number]} */ (OPS[op]);
+      const o = /** @type {[string, string, string, string, number, number, number, number?, number?]} */ (OPS[op]);
       for (let q = 0; q < 3; ++q) {
         const x = c[q + 1] || 0, k = o[q + 1];
         const ok = Number.isInteger(x) && x >= 0 && (k === '-' ? x === 0 : k === 'B' ? x < NBUF : k === 'K' ? x < NK : k === 'W' ? x >= KIN && x < NK : k === 'Q' ? x < NBQ : k === 'L' ? x < lines.length : false);
@@ -69,6 +75,8 @@
       if (/^Q(LP|HP|AP)$/.test(o[0]) && !(imm >= 0.1 && imm <= 40)) return fail(at + 'A Q OUT OF RANGE');
       if (o[0] === 'BQ' && imm !== 0 && imm !== 1) return fail(at + 'A CHANNEL IS 0 OR 1');
       if ((c[5] || 0) > 1) return fail(at + 'A FLAG');
+      if ((o[7] || 0) > 0 && (c[3] || 0) + (o[7] || 0) > NK) return fail(at + 'AN OPERAND OUT OF RANGE');
+      if ((o[8] || 0) > 0 && !(Number.isInteger(imm) && imm >= 0 && imm <= (o[8] || 0))) return fail(at + 'A CONSTANT OUT OF RANGE');
       if (o[0] === 'NATIVE') {
         if ((c[1] || 0) + 1 >= NBUF || (c[2] || 0) + 1 >= NBUF || (c[3] || 0) + 3 >= NK) return fail(at + 'AN OPERAND OUT OF RANGE');
         if (!(Number.isInteger(imm) && imm >= 0 && imm < natives.length)) return fail(at + 'NO SUCH NATIVE BLOCK');
@@ -124,6 +132,28 @@
     FOLLOW: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['ms', 10, 0.1, 2000]], about: 'AN ENVELOPE: THE SIZE, SMOOTHED OVER MS' },
     CONTROL: { group: 'CONTROL', ins: [['in', 'a']], outs: [['v', 'c']], params: [], about: 'A SIGNAL READ AS A CONTROL (ITS LAST VALUE, EVERY 64 SAMPLES): AN ENVELOPE STEERING A FILTER' },
     SMOOTH: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['ms', 10, 0.1, 2000]], about: 'A ONE-POLE LOW-PASS OVER MS' },
+    // THE RACKS' blocks (roadmap 6): each one instruction, a loop over the samples inside. Their signal inputs take a
+    // control too (held across the block); a time is in seconds or ms at 48 kHz, whatever the rate (as FOLLOW's), so an
+    // envelope in a voice design lasts as long at any pitch; a Hz there is a harmonic, as LOWPASS's and LFO's
+    VCO: { group: 'SOURCE', ins: [['hz', 'c'], ['pitch', 'a'], ['fm', 'a'], ['sync', 'a'], ['width', 'a']], outs: [['saw', 'a'], ['pulse', 'a'], ['tri', 'a']],
+      params: [['hz', 110, 0, 20000], ['width', 0.5, 0.02, 0.98], ['fmamt', 1, 0, 16]],
+      about: 'AN OSCILLATOR WITHOUT ALIASING: SAW, PULSE (ITS WIDTH) AND TRIANGLE AT HZ, RAISED PITCH OCTAVES. SYNC STARTS ITS CYCLE OVER EACH TIME THAT SIGNAL RISES THROUGH 0; FM x FMAMT BENDS ITS FREQUENCY, THROUGH ZERO AND BACKWARDS' },
+    LADDER: { group: 'FILTER', ins: [['in', 'a'], ['hz', 'a'], ['res', 'a']], outs: [['out', 'a']], params: [['hz', 1000, 0.1, 20000], ['res', 0.5, 0, 1.2], ['drive', 1, 0.1, 16]],
+      about: 'THE LADDER FILTER: FOUR POLES, 24 dB AN OCTAVE, THE FEEDBACK SOFTLY CLIPPED. AT RES 1 IT SINGS ON ITS OWN AT HZ. HZ AND RES TAKE SIGNALS: AN ENVELOPE SWEEPS IT' },
+    FOLD: { group: 'SHAPE', ins: [['in', 'a'], ['fold', 'a']], outs: [['out', 'a']], params: [['fold', 2, 0, 16], ['bias', 0, -1, 1]],
+      about: 'THE WAVEFOLDER: THE SIGNAL TIMES FOLD, PLUS BIAS, TURNED BACK EACH TIME IT PASSES 1 OR -1. MORE FOLD, MORE HARMONICS' },
+    LPG: { group: 'FILTER', ins: [['in', 'a'], ['ctl', 'a']], outs: [['out', 'a']], params: [['mode', 0, 0, 2], ['attack', 2, 0.1, 200], ['fall', 250, 5, 5000], ['hz', 12000, 1, 20000], ['range', 9, 0, 12]],
+      about: 'THE LOW-PASS GATE: CTL (0 TO 1) OPENS A FILTER AND THE LEVEL TOGETHER, AT ONCE (ATTACK MS), AND LETS GO SLOWLY (FALL MS), QUICK FROM THE TOP AND LONG AT THE BOTTOM: A PLUCK FROM A PULSE. HZ: FULLY OPEN, RANGE OCTAVES DOWN WHEN SHUT. MODE 0 BOTH, 1 THE LEVEL ALONE, 2 THE FILTER ALONE' },
+    FUNC: { group: 'SOURCE', ins: [['trig', 'a'], ['rise', 'c'], ['fall', 'c']], outs: [['out', 'a']], params: [['mode', 0, 0, 2], ['rise', 0.01, 0.0002, 60], ['fall', 0.3, 0.0002, 60], ['shape', 0, -1, 1]],
+      about: 'A FUNCTION GENERATOR, 0 TO 1: IT RISES (SECONDS) AND FALLS. MODE 0: FIRED EACH TIME TRIG RISES OVER A HALF. MODE 1: IT CYCLES, AN LFO. MODE 2: HELD AT THE TOP WHILE TRIG IS HIGH, A GATE\'S ENVELOPE. SHAPE BENDS IT: -1 SLOW AT FIRST, 1 QUICK AT FIRST' },
+    SH: { group: 'SHAPE', ins: [['in', 'a'], ['trig', 'a']], outs: [['out', 'a']], params: [], about: 'SAMPLE AND HOLD: THE SIGNAL AS IT WAS WHEN TRIG LAST ROSE OVER A HALF. NOISE IN: A NEW RANDOM VALUE EACH TIME' },
+    SLEW: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['up', 0.05, 0, 60], ['down', 0.05, 0, 60]], about: 'A SLEW: THE SIGNAL FOLLOWED NO FASTER THAN 1 IN UP SECONDS RISING, DOWN SECONDS FALLING. A GLIDE BETWEEN NOTES; A GATE MADE AN ENVELOPE' },
+    QUANT: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['scale', 0, 0, 4095], ['key', 0, 0, 11]],
+      about: 'A QUANTISER: A PITCH IN OCTAVES MOVED TO THE NEAREST NOTE OF THE SONG\'S KEY AND SCALE (SCALE 0), OR OF YOUR OWN: SCALE A SUM OF 1, 2, 4 ... 2048 FOR EACH SEMITONE ABOVE KEY (MAJOR 2741)' },
+    AND: { group: 'LOGIC', ins: [['a', 'a'], ['b', 'a']], outs: [['out', 'a']], params: [], about: '1 WHILE A AND B ARE BOTH OVER A HALF, ELSE 0' },
+    OR: { group: 'LOGIC', ins: [['a', 'a'], ['b', 'a']], outs: [['out', 'a']], params: [], about: '1 WHILE A OR B IS OVER A HALF, ELSE 0' },
+    GREATER: { group: 'LOGIC', ins: [['a', 'a'], ['b', 'a']], outs: [['out', 'a']], params: [], about: '1 WHILE A IS MORE THAN B, ELSE 0: A COMPARATOR' },
+    DRIFT: { group: 'SOURCE', ins: [], outs: [['out', 'a']], params: [['rate', 0.5, 0.01, 20], ['depth', 0.02, 0, 1]], about: 'A SLOW RANDOM WANDER, -DEPTH TO DEPTH, A NEW AIM RATE TIMES A SECOND, DIFFERENT IN EVERY VOICE: INTO A VCO\'S PITCH, AN OSCILLATOR NEVER QUITE IN TUNE' },
     // one of the machine's own inserts, run in its C++ (fx: which, NATIVES' place; mode: FILTER's; p1..p4 its settings as
     // its slot keeps them, 0..100 or a list's place), at its own price. Four at most in a design
     NATIVE: { group: 'MACHINE', ins: [['L', 'a'], ['R', 'a'], ['p1', 'c'], ['p2', 'c'], ['p3', 'c'], ['p4', 'c']], outs: [['L', 'a'], ['R', 'a']],
@@ -393,6 +423,8 @@
     const code = [], init = new Array(NK).fill(0), lines = [], natives = [];
     let nextK = KIN, nextQ = 0;
     const kNew = (v = 0) => { if (nextK >= NK) throw new Error('TOO MANY VALUES'); init[nextK] = v; return nextK++; };
+    // a run of values side by side (a rack block's memory and settings, from its K b), each at its start
+    const kRun = (/** @type {number[]} */ vals) => { const k0 = nextK; if (k0 + vals.length > NK) throw new Error('TOO MANY VALUES'); vals.forEach(v => kNew(v)); return k0; };
     const emit = (op, d = 0, a = 0, b = 0, imm, f) => { const c = [op, d, a, b]; if (imm != null || f) c.push(imm || 0); if (f) c.push(1); code.push(c); };
     // block registers: B0, B1 the input until their last use; the rest taken and given back
     const bFree = []; for (let r = NBUF - 1; r >= 2; --r) bFree.push(r);
@@ -458,6 +490,24 @@
           if (!(feeds.get(n.id + ':1') == null && P(n, 'depth') === 1)) emit('BMULK', b, b, dep.c);
           out(0, { a: b }); continue;
         }
+        if (T === 'VCO') { // an instruction for each output that is cabled, in step (the same inputs, the same phase)
+          const wired = (/** @type {number} */ i) => !!feeds.get(n.id + ':' + i);
+          const hz = wired(0) ? input(n, 0, 'c') : null, pit = input(n, 1, 'a'), fm = input(n, 2, 'a'), sy = input(n, 3, 'a');
+          const used = [0, 1, 2].filter(o => readers.get(n.id + ':' + o) > 0), pw = used.includes(1) ? input(n, 4, 'a') : null;
+          for (const o of used) {
+            const k0 = kRun([0, 0, 0, hz ? 0 : P(n, 'hz'), P(n, 'fmamt')]), b = bTake();
+            if (hz) emit('KMOV', k0 + 3, hz.c);
+            emit('BVCO', b, pit.a, k0, o + 16 * fm.a + 256 * sy.a + 4096 * (o === 1 && pw ? pw.a : 0));
+            out(o, { a: b });
+          }
+          done(pit, fm, sy, pw); continue;
+        }
+        if (T === 'DRIFT') {
+          const dep = P(n, 'depth'), kd = dep === 1 ? -1 : constK(dep), per = 48000 / P(n, 'rate');
+          const k0 = kRun([(0x9E3779B9 ^ (nextK * 7919)) >>> 0, -1, 0, 0, per, Math.min(1, 3 / per)]), b = bTake();
+          emit('BDRIFT', b, 0, k0); if (kd >= 0) emit('BMULK', b, b, kd);
+          out(0, { a: b }); continue;
+        }
         if (T === 'DELAY') {
           const secs = P(n, 'max'), line = lines.length;
           if (line >= NLINE) throw new Error('FOUR DELAYS AT MOST');
@@ -495,6 +545,20 @@
           emit(T === 'LOWPASS' ? 'QLP' : T === 'HIGHPASS' ? 'QHP' : 'QAP', q, hz.c, 0, P(n, 'q'));
           emit('BQ', b, x.a, q, ch);
         } else if (T === 'DRIVE') { const g = input(n, 1, 'c'); emit('BMULK', b, x.a, g.c); emit('BTANH', b, b); }
+        else if (T === 'LADDER') { const hz = input(n, 1, 'a'), rs = input(n, 2, 'a'); more.push(hz, rs); emit('BLADDER', b, x.a, kRun([0, 0, 0, 0, 0, P(n, 'drive')]), hz.a + 16 * rs.a); }
+        else if (T === 'FOLD') { const g = input(n, 1, 'a'); more.push(g); emit('BFOLD', b, x.a, kRun([0, P(n, 'bias')]), g.a); }
+        else if (T === 'LPG') {
+          const c = input(n, 1, 'a'), co = (/** @type {number} */ ms) => 1 - Math.exp(-1 / (ms * 0.001 * 48000)); more.push(c);
+          emit('BLPG', b, x.a, kRun([0, 0, 0, co(P(n, 'attack')), co(P(n, 'fall')), P(n, 'hz'), P(n, 'range')]), c.a + 16 * Math.round(P(n, 'mode')));
+        } else if (T === 'FUNC') { // (a time cabled: its step a sample worked out each chunk)
+          const rf = [1, 2].map(i => feeds.get(n.id + ':' + i) ? input(n, i, 'c') : null), one = rf[0] || rf[1] ? constK(1) : -1, least = one >= 0 ? constK(0.0002 * 48000) : -1;
+          const sh = P(n, 'shape'), k0 = kRun([0, 0, 0, rf[0] ? 0 : 1 / (P(n, 'rise') * 48000), rf[1] ? 0 : 1 / (P(n, 'fall') * 48000), sh === 0 ? 0 : Math.pow(2, 4 * sh) - 1]);
+          rf.forEach((c, i) => { if (c) { emit('KMULI', k0 + 3 + i, c.c, 0, 48000); emit('KMAX', k0 + 3 + i, k0 + 3 + i, least); emit('KDIV', k0 + 3 + i, one, k0 + 3 + i); } });
+          emit('BFUNC', b, x.a, k0, Math.round(P(n, 'mode')));
+        } else if (T === 'SH') { const t = input(n, 1, 'a'); more.push(t); emit('BSH', b, x.a, kRun([0, 0]), t.a); }
+        else if (T === 'SLEW') { const st = (/** @type {number} */ secs) => secs > 0 ? 1 / (secs * 48000) : 1e9; emit('BSLEW', b, x.a, kRun([0, st(P(n, 'up')), st(P(n, 'down'))])); }
+        else if (T === 'QUANT') emit('BQUANT', b, x.a, 0, Math.round(P(n, 'scale')) + 4096 * Math.round(P(n, 'key')));
+        else if (T === 'AND' || T === 'OR' || T === 'GREATER') { const y = input(n, 1, 'a'); more.push(y); emit(T === 'AND' ? 'BAND' : T === 'OR' ? 'BOR' : 'BGT', b, x.a, y.a); }
         else if (T === 'SATURATE') emit('BSAT', b, x.a);
         else if (T === 'CLIP') emit('BCLIP', b, x.a, 0, P(n, 'level'));
         else if (T === 'RECTIFY') emit('BABS', b, x.a);
@@ -543,6 +607,20 @@
   const sat3 = y => { y = f32(y); const v = y < -1.5 ? -1.5 : y > 1.5 ? 1.5 : y; return f32(v - f32(f32(f32(v * v) * v) * F427)); };
   // (std::min, std::max and std::clamp as C++ has them: a NaN goes where their comparisons send it, not everywhere)
   const mn = (a, b) => b < a ? b : a, mx = (a, b) => a < b ? b : a, cl = (v, lo, hi) => v < lo ? lo : hi < v ? hi : v;
+  // THE RACKS' maths, as the engine's (Micro.cpp): doubles, with + - x / and floor alone, so the same bits
+  const tanhD = x => { if (x > 4.97) return 1; if (x < -4.97) return -1; const x2 = x * x; return x * (135135 + x2 * (17325 + x2 * (378 + x2))) / (135135 + x2 * (62370 + x2 * (3150 + x2 * 28))); };
+  const tanP = x => { const x2 = x * x; return x * (15 - x2) / (15 - 6 * x2); };
+  const P2 = /** @type {number[]} */ ([]); { let v = 1; for (let i = 0; i < 24; ++i) v *= 0.5; for (let i = 0; i <= 48; ++i) { P2.push(v); v *= 2; } }
+  const pow2 = x => {
+    if (!(x >= -24)) x = -24;
+    if (x > 24) x = 24;
+    const n = Math.floor(x), y = (x - n - 0.5) * 0.6931471805599453;
+    const e = 1 + y * (1 + y * (0.5 + y * (1.0 / 6 + y * (1.0 / 24 + y * (1.0 / 120 + y * (1.0 / 720 + y * (1.0 / 5040)))))));
+    return e * 1.4142135623730951 * P2[n + 24];
+  };
+  const foldTri = x => { let t = (x + 1) / 4; t -= Math.floor(t); return t < 0.5 ? 4 * t - 1 : 3 - 4 * t; };
+  const foldInt = x => { let t = (x + 1) / 4; t -= Math.floor(t); return t < 0.5 ? 4 * (2 * t * t - t) : 4 * (3 * t - 2 * t * t - 1); };
+  const RPI = 3.141592653589793;
   const biquad = () => ({ b0: 1, b1: 0, b2: 0, a1: 0, a2: 0, z1: [0, 0], z2: [0, 0] });
   const design = (q, kind, hz, Q, sr) => {
     hz = Math.min(sr * 0.45, Math.max(10, hz));
@@ -554,9 +632,11 @@
   };
   /**
    * A program loaded at a rate: { ok, run(inL, inR, p, bpm?, pos16?, inc16?) -> { L, R } }, p its four knobs 0..100. A
-   * refused program gives silence, as the engine's.
+   * refused program gives silence, as the engine's. opt (THE RACKS): { scale, key } the song's for QUANT (a bit a pitch
+   * class above the key; all twelve if none), { voice } which voice it is, for DRIFT.
    */
-  function machine(prog, sr) {
+  function machine(prog, sr, opt) {
+    const scaleMask = opt && (opt.scale & 0xFFF) ? opt.scale & 0xFFF : 0xFFF, scaleKey = opt && opt.key ? ((opt.key % 12) + 12) % 12 : 0, salt = opt && opt.voice ? opt.voice >>> 0 : 0;
     const ok = verify(prog).ok, code = ok ? (prog.code || []).map(c => [typeof c[0] === 'string' ? IDX[c[0]] : c[0], c[1] || 0, c[2] || 0, c[3] || 0, c[4] || 0, c[5] ? 1 : 0]) : [];
     const B = Array.from({ length: NBUF }, () => new Float64Array(CHUNK)), K = new Float64Array(NK), Q = Array.from({ length: NBQ }, biquad);
     (prog.init || []).forEach((v, i) => { if (i < NK) K[i] = +v || 0; });
@@ -612,6 +692,225 @@
             case 'DTAP': { const l = L[bi]; for (let i = 0; i < m; ++i) d[i] = tap(l, a[i], i); break; }
             case 'DWRITE': { const l = L[di], N = l.buf.length; for (let i = 0; i < m; ++i) { let x = f32(a[i]); if (!(Math.abs(x) <= 1e30)) x = 0; l.buf[l.w] = x; if (++l.w === N) l.w = 0; } break; }
             case 'NATIVE': { const a1 = B[ai + 1], d1 = B[di + 1]; for (let i = 0; i < m; ++i) { const x = f32(a[i]), y = f32(a1[i]); d[i] = x; d1[i] = y; } break; }
+            case 'BVCO': {
+              const q = im | 0, wave = q & 3, fm = B[(q >> 4) & 15], sy = B[(q >> 8) & 15], pw = B[(q >> 12) & 15];
+              let ph = K[bi], z = K[bi + 1], sp = K[bi + 2];
+              const base = K[bi + 3] / sr, amt = K[bi + 4];
+              for (let i = 0; i < m; ++i) {
+                const pit = a[i], s = sy[i];
+                let inc = (pit === 0 ? base : base * pow2(pit)) * (1 + fm[i] * amt), w = pw[i];
+                if (!(inc <= 0.5)) inc = 0.5;
+                if (inc < -0.5) inc = -0.5;
+                w = !(w >= 0.02) ? 0.02 : w > 0.98 ? 0.98 : w;
+                let cp = 0, cc = 0, p1 = ph + inc;
+                const step = (h, t) => { const u = 1 - t; cp += h * (t * t * 0.5); cc -= h * (u * u * 0.5); };
+                const ramp = (dl, t) => { const u = 1 - t; cp += dl * (t * t * t / 6); cc += dl * (u * u * u / 6); };
+                const naive = p => wave === 1 ? (p < w ? 1 : -1) : wave === 2 ? (p < 0.5 ? 4 * p - 1 : 3 - 4 * p) : 2 * p - 1;
+                if (s > 0 && !(sp > 0)) {
+                  const al = s / (s - sp);
+                  let px = ph + inc * (1 - al);
+                  if (px >= 1) px -= 1;
+                  if (px < 0) px += 1;
+                  const v0 = naive(px), v1 = wave === 1 ? (inc >= 0 ? 1 : -1) : wave === 2 ? -1 : (inc >= 0 ? -1 : 1);
+                  step(v1 - v0, al);
+                  if (wave === 2) ramp((inc >= 0 ? 4 * inc : -4 * inc) - (px < 0.5 ? 4 * inc : -4 * inc), al);
+                  p1 = inc * al;
+                  if (p1 < 0) p1 += 1;
+                } else if (inc > 0) {
+                  if (wave === 1 && ph < w && p1 >= w) step(-2, (p1 - w) / inc);
+                  if (wave === 2 && ph < 0.5 && p1 >= 0.5) ramp(-8 * inc, (p1 - 0.5) / inc);
+                  if (p1 >= 1) {
+                    p1 -= 1;
+                    const t = p1 / inc;
+                    if (wave === 1) { step(2, t); if (p1 >= w) step(-2, (p1 - w) / inc); }
+                    else if (wave === 2) ramp(8 * inc, t);
+                    else step(-2, t);
+                  }
+                } else if (inc < 0) {
+                  if (wave === 1 && ph >= w && p1 < w) step(2, (p1 - w) / inc);
+                  if (wave === 2 && ph >= 0.5 && p1 < 0.5) ramp(8 * inc, (p1 - 0.5) / inc);
+                  if (p1 < 0) {
+                    p1 += 1;
+                    const t = (p1 - 1) / inc;
+                    if (wave === 1) { step(-2, t); if (p1 < w) step(2, (p1 - w) / inc); }
+                    else if (wave === 2) ramp(-8 * inc, t);
+                    else step(2, t);
+                  }
+                }
+                sp = s; ph = p1;
+                d[i] = z + cp;
+                z = naive(p1) + cc;
+              }
+              if (!(ph >= 0 && ph <= 1)) ph = 0;
+              K[bi] = ph; K[bi + 1] = z; K[bi + 2] = sp;
+              break;
+            }
+            case 'BLADDER': {
+              const q = im | 0, hz = B[q & 15], rs = B[(q >> 4) & 15];
+              let s1 = K[bi], s2 = K[bi + 1], s3 = K[bi + 2], s4 = K[bi + 3], y = K[bi + 4];
+              const drive = K[bi + 5], w = RPI / (2 * sr), top = 0.45 * sr, low = 0.0001 * sr;
+              let lf = 0, lr = 0, G = 0, kf = 0, have = false;
+              for (let i = 0; i < m; ++i) {
+                let f = hz[i], r = rs[i];
+                if (!have || f !== lf || r !== lr) {
+                  lf = f; lr = r; have = true;
+                  f = !(f >= low) ? low : f > top ? top : f;
+                  r = !(r >= 0) ? 0 : r > 1.2 ? 1.2 : r;
+                  const x = f * w, t = tanP(x * 0.5), rho = (1 - t) / (1 + t), r2 = 1 + rho * rho;
+                  let xc = x / rho;
+                  if (xc > 1.2) xc = 1.2;
+                  const g = tanP(xc);
+                  G = g / (1 + g); kf = 1.15 * r * r2 * r2;
+                }
+                const u = a[i] * drive;
+                for (let o2 = 0; o2 < 2; ++o2) {
+                  const x0 = tanhD(u - kf * y);
+                  let v = (x0 - s1) * G;
+                  const y1 = v + s1; s1 = y1 + v;
+                  v = (y1 - s2) * G;
+                  const y2 = v + s2; s2 = y2 + v;
+                  v = (y2 - s3) * G;
+                  const y3 = v + s3; s3 = y3 + v;
+                  v = (y3 - s4) * G;
+                  y = v + s4; s4 = y + v;
+                }
+                d[i] = y;
+              }
+              if (Math.abs(s1) < 1e-30) s1 = 0;
+              if (Math.abs(s2) < 1e-30) s2 = 0;
+              if (Math.abs(s3) < 1e-30) s3 = 0;
+              if (Math.abs(s4) < 1e-30) s4 = 0;
+              if (Math.abs(y) < 1e-30) y = 0;
+              K[bi] = s1; K[bi + 1] = s2; K[bi + 2] = s3; K[bi + 3] = s4; K[bi + 4] = y;
+              break;
+            }
+            case 'BFOLD': {
+              const g = B[(im | 0) & 15], bias = K[bi + 1];
+              let x0 = K[bi];
+              for (let i = 0; i < m; ++i) {
+                const x1 = a[i] * g[i] + bias, dx = x1 - x0;
+                d[i] = Math.abs(dx) > 1e-6 ? (foldInt(x1) - foldInt(x0)) / dx : foldTri(0.5 * (x1 + x0));
+                x0 = x1;
+              }
+              K[bi] = x0;
+              break;
+            }
+            case 'BLPG': {
+              const q = im | 0, mode = (q >> 4) & 3, c = B[q & 15];
+              let v = K[bi], s1 = K[bi + 1], s2 = K[bi + 2];
+              const up = K[bi + 3], dn = K[bi + 4], hz = K[bi + 5], oct = K[bi + 6], w = RPI / sr, top = 0.45 * sr;
+              let lv = 0, G = 0, have = false;
+              for (let i = 0; i < m; ++i) {
+                let t = c[i];
+                t = !(t >= 0) ? 0 : t > 1 ? 1 : t;
+                if (t > v) v += (t - v) * up;
+                else v += (t - v) * dn * (0.25 + 1.5 * v);
+                let y = a[i];
+                if (mode !== 1) {
+                  if (!have || v !== lv) {
+                    lv = v; have = true;
+                    let f = hz * pow2((v - 1) * oct);
+                    if (f > top) f = top;
+                    const g = tanP(f * w);
+                    G = g / (1 + g);
+                  }
+                  let e = (y - s1) * G;
+                  const y1 = e + s1; s1 = y1 + e;
+                  e = (y1 - s2) * G;
+                  y = e + s2; s2 = y + e;
+                }
+                d[i] = mode === 2 ? y : y * v;
+              }
+              if (v < 1e-12) v = 0;
+              if (Math.abs(s1) < 1e-30) s1 = 0;
+              if (Math.abs(s2) < 1e-30) s2 = 0;
+              K[bi] = v; K[bi + 1] = s1; K[bi + 2] = s2;
+              break;
+            }
+            case 'BFUNC': {
+              const mode = im | 0, ri = K[bi + 3], fi = K[bi + 4], sk = K[bi + 5];
+              let y = K[bi], st = K[bi + 1], tp = K[bi + 2];
+              for (let i = 0; i < m; ++i) {
+                const t = a[i], hi = t > 0.5;
+                if (hi && !(tp > 0.5)) st = 1;
+                else if (mode === 1 && st !== 1 && st !== 2) st = 1;
+                tp = t;
+                if (st === 1) {
+                  if (mode === 2 && !hi) st = 2;
+                  else { y += ri; if (!(y < 1)) { y = 1; if (mode !== 2) st = 2; } }
+                } else if (st === 2) {
+                  y -= fi;
+                  if (!(y > 0)) { y = 0; st = mode === 1 ? 1 : 0; }
+                }
+                d[i] = sk === 0 ? y : y * (1 + sk) / (1 + sk * y);
+              }
+              K[bi] = y; K[bi + 1] = st; K[bi + 2] = tp;
+              break;
+            }
+            case 'BSH': {
+              const tr = B[(im | 0) & 15];
+              let h = K[bi], tp = K[bi + 1];
+              for (let i = 0; i < m; ++i) {
+                const t = tr[i], x = a[i];
+                if (t > 0.5 && !(tp > 0.5)) h = x;
+                tp = t;
+                d[i] = h;
+              }
+              K[bi] = h; K[bi + 1] = tp;
+              break;
+            }
+            case 'BSLEW': {
+              const up = K[bi + 1], dn = K[bi + 2];
+              let y = K[bi];
+              for (let i = 0; i < m; ++i) {
+                let dv = a[i] - y;
+                if (dv > up) dv = up;
+                else if (dv < -dn) dv = -dn;
+                y += dv;
+                d[i] = y;
+              }
+              K[bi] = y;
+              break;
+            }
+            case 'BQUANT': {
+              const q = im | 0, own = q & 0xFFF, mask = own ? own : scaleMask, key = own ? (q >> 12) % 12 : scaleKey;
+              let lx = 0, ly = 0, have = false;
+              for (let i = 0; i < m; ++i) {
+                const x = a[i];
+                if (!have || x !== lx) {
+                  const s = x * 12 - key;
+                  let c = Math.floor(s + 0.5);
+                  if (!(c >= -240)) c = -240;
+                  if (c > 240) c = 240;
+                  const n = c | 0, up = s >= c ? 1 : -1;
+                  let pick = n;
+                  for (let r = 0; r < 12; ++r) {
+                    const n1 = n + up * r, n2 = n - up * r;
+                    if ((mask >> (((n1 % 12) + 12) % 12)) & 1) { pick = n1; break; }
+                    if ((mask >> (((n2 % 12) + 12) % 12)) & 1) { pick = n2; break; }
+                  }
+                  lx = x; ly = (pick + key) / 12; have = true;
+                }
+                d[i] = ly;
+              }
+              break;
+            }
+            case 'BAND': for (let i = 0; i < m; ++i) d[i] = a[i] > 0.5 && b[i] > 0.5 ? 1 : 0; break;
+            case 'BOR': for (let i = 0; i < m; ++i) d[i] = a[i] > 0.5 || b[i] > 0.5 ? 1 : 0; break;
+            case 'BGT': for (let i = 0; i < m; ++i) d[i] = a[i] > b[i] ? 1 : 0; break;
+            case 'BDRIFT': {
+              const v0 = K[bi], per = K[bi + 4], co = K[bi + 5];
+              let sd = v0 >= 0 && v0 < 4294967296 ? v0 >>> 0 : 0, cnt = K[bi + 1], tg = K[bi + 2], y = K[bi + 3];
+              if (cnt < 0) { sd = (sd ^ Math.imul(salt, 2654435761)) >>> 0; cnt = 0; }
+              for (let i = 0; i < m; ++i) {
+                if (!(cnt > 0)) { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; tg = (sd >>> 8) / (1 << 23) - 1; cnt = per; }
+                cnt -= 1;
+                y += (tg - y) * co;
+                d[i] = y;
+              }
+              K[bi] = sd; K[bi + 1] = cnt; K[bi + 2] = tg; K[bi + 3] = y;
+              break;
+            }
             default: break;
           }
           if (fl) { if (o[5]) { if (o[1] === 'W') K[kd] = f32(K[kd]); } else if (d) for (let i = 0; i < m; ++i) d[i] = f32(d[i]); }
@@ -692,6 +991,27 @@
       case 'BEATS': return DG([['b', 'BEATS', { beats: 0.5 }], ['d', 'DELAY', { max: 1 }], ['g', 'GAIN', { amt: 0.6 }], ['a', 'ADD']],
         [['b', 0, 'd', 'secs'], ['in', 'L', 'd', 'in'], ['d', 0, 'g', 'in'], ['in', 'L', 'a', 'a'], ['g', 0, 'a', 'b'], ['a', 0, 'out', 'L'], ['a', 0, 'out', 'R']]);
       case 'CONTROL': return steer([['e', 'FOLLOW', { ms: 40 }], ['b', 'CONTROL'], ['x', 'Cx', { b: 6000 }]], [['in', 'L', 'e', 'in'], ['e', 0, 'b', 'in'], ['b', 0, 'x', 'a'], ['x', 0, 'f', 'hz']]);
+      // THE RACKS' blocks: an oscillator heard as itself; a filter, a folder and a gate on the test sound; a control
+      // block playing an oscillator's pitch or opening a gate
+      case 'VCO': return DG([['b', 'VCO', { hz: 110 }], ['g', 'GAIN', { amt: 0.3 }]], [['b', 'saw', 'g', 'in'], ['g', 0, 'out', 'L'], ['g', 0, 'out', 'R']]);
+      case 'LADDER': return DG([['e', 'FUNC', { mode: 1, rise: 0.25, fall: 0.25 }], ['k', 'NUMBER', { v: 3000 }], ['x', 'MULT'], ['c', 'NUMBER', { v: 150 }], ['a', 'ADD'], ['b', 'LADDER', { res: 0.8 }]],
+        [['e', 0, 'x', 'a'], ['k', 0, 'x', 'b'], ['x', 0, 'a', 'a'], ['c', 0, 'a', 'b'], ['a', 0, 'b', 'hz'], ['in', 'L', 'b', 'in'], ['b', 0, 'out', 'L'], ['b', 0, 'out', 'R']]);
+      case 'FOLD': return DG([['e', 'FUNC', { mode: 1, rise: 0.5, fall: 0.5 }], ['x', 'GAIN', { amt: 8 }], ['c', 'NUMBER', { v: 1 }], ['a', 'ADD'], ['b', 'FOLD'], ['g', 'GAIN', { amt: 0.4 }]],
+        [['e', 0, 'x', 'in'], ['x', 0, 'a', 'a'], ['c', 0, 'a', 'b'], ['a', 0, 'b', 'fold'], ['in', 'L', 'b', 'in'], ['b', 0, 'g', 'in'], ['g', 0, 'out', 'L'], ['g', 0, 'out', 'R']]);
+      case 'LPG': return DG([['v', 'VCO', { hz: 220 }], ['e', 'FUNC', { mode: 1, rise: 0.005, fall: 0.245 }], ['q', 'GREATER'], ['h', 'NUMBER', { v: 0.5 }], ['b', 'LPG', { fall: 150 }], ['g', 'GAIN', { amt: 0.5 }]],
+        [['e', 0, 'q', 'a'], ['h', 0, 'q', 'b'], ['q', 0, 'b', 'ctl'], ['v', 'saw', 'b', 'in'], ['b', 0, 'g', 'in'], ['g', 0, 'out', 'L'], ['g', 0, 'out', 'R']]);
+      case 'FUNC': return DG([['v', 'VCO', { hz: 165 }], ['b', 'FUNC', { mode: 1, rise: 0.01, fall: 0.24, shape: -0.5 }], ['m', 'MULT'], ['g', 'GAIN', { amt: 0.4 }]],
+        [['v', 'saw', 'm', 'a'], ['b', 0, 'm', 'b'], ['m', 0, 'g', 'in'], ['g', 0, 'out', 'L'], ['g', 0, 'out', 'R']]);
+      case 'SH': case 'SLEW': case 'QUANT': { // a random pitch four times a second: held; then glided; then moved onto a scale
+        const tail = /** @type {[string, string | number, string, string | number][]} */ ([['b', 0, 'v', 'pitch'], ['v', 'saw', 'g', 'in'], ['g', 0, 'out', 'L'], ['g', 0, 'out', 'R']]);
+        const src = /** @type {[string, string, Record<string, number>?][]} */ ([['n', 'NOISE'], ['c', 'FUNC', { mode: 1, rise: 0.125, fall: 0.125 }], ['v', 'VCO', { hz: 220 }], ['g', 'GAIN', { amt: 0.3 }]]);
+        if (type === 'SH') return DG(src.concat([['b', 'SH']]), tail.concat([['n', 0, 'b', 'in'], ['c', 0, 'b', 'trig']]));
+        return DG(src.concat([['s', 'SH'], ['b', type, type === 'SLEW' ? { up: 0.15, down: 0.15 } : { scale: 1 | 8 | 32 | 128 | 1024 }]]), tail.concat([['n', 0, 's', 'in'], ['c', 0, 's', 'trig'], ['s', 0, 'b', 'in']]));
+      }
+      // (two slow triangles, one every tenth of a second, one every quarter, as the gates: the test sound let through by them)
+      case 'AND': case 'OR': case 'GREATER': return DG([['p', 'FUNC', { mode: 1, rise: 0.05, fall: 0.05 }], ['q', 'FUNC', { mode: 1, rise: 0.125, fall: 0.125 }], ['b', type], ['m', 'MULT']],
+        [['p', 0, 'b', 'a'], ['q', 0, 'b', 'b'], ['in', 'L', 'm', 'a'], ['b', 0, 'm', 'b'], ['m', 0, 'out', 'L'], ['m', 0, 'out', 'R']]);
+      case 'DRIFT': return DG([['b', 'DRIFT', { rate: 3, depth: 0.25 }], ['v', 'VCO', { hz: 220 }], ['g', 'GAIN', { amt: 0.3 }]], [['b', 0, 'v', 'pitch'], ['v', 'saw', 'g', 'in'], ['g', 0, 'out', 'L'], ['g', 0, 'out', 'R']]);
       default: return d.ins.length && d.ins[0][1] === 'a' && d.outs.length ? thru({}) : null;
     }
   }

@@ -59,12 +59,45 @@ const OpInfo OPS[OP_COUNT] = {
     { "DTAP", K_B, K_B, K_L, 10, false, false },         // d = line b read a samples back (fractional; at least 1)
     { "DWRITE", K_L, K_B, K_NONE, 2, false, false },    // line d takes a
     { "NATIVE", K_B, K_B, K_K, 0, false, true },        // B d, d+1 = B a, a+1 through native block imm, its settings K b.. b+3 (it costs its insert's price)
+    // THE RACKS' blocks: the scalar registers each keeps from K b, and what its immediate names (a hex digit a block
+    // register). Priced as the rest, against BQ's 10: the ladder is dear (two tanh and eight poles a sample, each waiting
+    // on the last)
+    { "BVCO", K_B, K_B, K_KW, 20, false, true, 5, 65535 },   // d = an oscillator, a its pitch in octaves; K b.. phase, held sample, last sync, Hz, FM amount; imm: wave (0 saw, 1 pulse, 2 triangle) + 16 FM + 256 sync + 4096 width
+    { "BLADDER", K_B, K_B, K_KW, 96, false, true, 6, 255 },  // d = a through the ladder; K b.. four stages, the last output, drive; imm: Hz + 16 resonance
+    { "BFOLD", K_B, K_B, K_KW, 12, false, true, 2, 15 },     // d = a x B imm + bias, folded; K b.. the last input, bias
+    { "BLPG", K_B, K_B, K_KW, 36, false, true, 7, 47 },      // d = a through the gate; K b.. its level, two stages, rise, fall, Hz open, octaves; imm: control + 16 mode (0 both, 1 level, 2 filter)
+    { "BFUNC", K_B, K_B, K_KW, 8, false, true, 6, 2 },       // d = a function fired by a; K b.. value, stage, last trigger, rise and fall a sample, bend; imm: 0 fired, 1 cycles, 2 held
+    { "BSH", K_B, K_B, K_KW, 6, false, true, 2, 15 },        // d = a held when B imm rises over a half; K b.. the held, the last trigger
+    { "BSLEW", K_B, K_B, K_KW, 6, false, false, 3, 0 },      // d = a, moving no faster than K b+1 up and K b+2 down a sample; K b its value
+    { "BQUANT", K_B, K_B, K_NONE, 8, false, true, 0, 49151 }, // d = a (octaves) at the nearest note of a scale: imm a bit a pitch class + 4096 key; no bits: the song's
+    { "BAND", K_B, K_B, K_B, 2, false, false },         // d = 1 where a and b are over a half, else 0
+    { "BOR", K_B, K_B, K_B, 2, false, false },          // d = 1 where a or b is over a half
+    { "BGT", K_B, K_B, K_B, 2, false, false },          // d = 1 where a > b
+    { "BDRIFT", K_B, K_NONE, K_KW, 8, false, false, 6, 0 }, // d = a slow random wander -1..1; K b.. generator, countdown (-1 at first), target, value, samples a step, smoothing
 };
 
 float sat3(float y) {
     const float v = y < -1.5f ? -1.5f : y > 1.5f ? 1.5f : y;
     return v - v * v * v * (4.f / 27);
 }
+// ---- THE RACKS' maths: doubles, with + - x / and floor alone (IEEE rounds each exactly, so the core's are the same bits)
+double tanhD(double x) { // (padeTanh, in doubles)
+    if (x > 4.97) return 1;
+    if (x < -4.97) return -1;
+    const double x2 = x * x;
+    return x * (135135 + x2 * (17325 + x2 * (378 + x2))) / (135135 + x2 * (62370 + x2 * (3150 + x2 * 28)));
+}
+double tanP(double x) { const double x2 = x * x; return x * (15 - x2) / (15 - 6 * x2); } // tan, a Pade approximant (to 1.4)
+double pow2(double x) { // 2^x, -24..24: a power of two (exact) times a polynomial over half an octave either side
+    if (!(x >= -24)) x = -24;
+    if (x > 24) x = 24;
+    const double n = std::floor(x), y = (x - n - 0.5) * 0.6931471805599453;
+    const double e = 1 + y * (1 + y * (0.5 + y * (1.0 / 6 + y * (1.0 / 24 + y * (1.0 / 120 + y * (1.0 / 720 + y * (1.0 / 5040)))))));
+    return e * 1.4142135623730951 * std::ldexp(1.0, int(n));
+}
+double foldTri(double x) { double t = (x + 1) / 4; t -= std::floor(t); return t < 0.5 ? 4 * t - 1 : 3 - 4 * t; } // (OscLib's fold)
+double foldInt(double x) { double t = (x + 1) / 4; t -= std::floor(t); return t < 0.5 ? 4 * (2 * t * t - t) : 4 * (3 * t - 2 * t * t - 1); } // its integral
+constexpr double RPI = 3.141592653589793;
 uint64_t fnv(uint64_t h, const void* p, size_t n) {
     const auto* c = static_cast<const unsigned char*>(p);
     for (size_t i = 0; i < n; ++i) { h ^= c[i]; h *= 1099511628211ull; }
@@ -120,6 +153,8 @@ bool verify(Prog& p, int capacity) {
         if ((in.op == QLP || in.op == QHP || in.op == QAP) && !(in.imm >= 0.1 && in.imm <= 40)) return fail(at + "A Q OUT OF RANGE");
         if (in.op == BQ && !(in.imm == 0 || in.imm == 1)) return fail(at + "A CHANNEL IS 0 OR 1");
         if (in.f > 1) return fail(at + "A FLAG");
+        if (o.span > 0 && in.b + o.span > NK) return fail(at + "AN OPERAND OUT OF RANGE");
+        if (o.immMax > 0 && !(in.imm >= 0 && in.imm <= double(o.immMax) && in.imm == std::floor(in.imm))) return fail(at + "A CONSTANT OUT OF RANGE");
         if (in.op == NATIVE) {
             if (in.d + 1 >= NBUF || in.a + 1 >= NBUF || in.b + 3 >= NK) return fail(at + "AN OPERAND OUT OF RANGE");
             if (!(in.imm >= 0 && in.imm < double(p.natives.size()) && in.imm == std::floor(in.imm))) return fail(at + "NO SUCH NATIVE BLOCK");
@@ -304,6 +339,249 @@ void Machine::run(const float* inL, const float* inR, float* outL, float* outR, 
                 }
                 double* d1 = B[in.d + 1];
                 for (int i = 0; i < m; ++i) { d[i] = nl[i]; d1[i] = nr[i]; }
+                break;
+            }
+            case BVCO: {
+                const int q = int(im), wave = q & 3;
+                const double* fm = B[(q >> 4) & 15];
+                const double* sy = B[(q >> 8) & 15];
+                const double* pw = B[(q >> 12) & 15];
+                double* k = &K[in.b];
+                double ph = k[0], z = k[1], sp = k[2];
+                const double base = k[3] / sr, amt = k[4];
+                for (int i = 0; i < m; ++i) {
+                    const double pit = a[i], s = sy[i];
+                    double inc = (pit == 0 ? base : base * pow2(pit)) * (1 + fm[i] * amt), w = pw[i];
+                    if (!(inc <= 0.5)) inc = 0.5;
+                    if (inc < -0.5) inc = -0.5;
+                    w = !(w >= 0.02) ? 0.02 : w > 0.98 ? 0.98 : w;
+                    double cp = 0, cc = 0, p1 = ph + inc; // (what the last sample and this one take for an edge between them)
+                    // a step of h, a corner of dl, t of a sample ago
+                    auto step = [&](double h, double t) { const double u = 1 - t; cp += h * (t * t * 0.5); cc -= h * (u * u * 0.5); };
+                    auto ramp = [&](double dl, double t) { const double u = 1 - t; cp += dl * (t * t * t / 6); cc += dl * (u * u * u / 6); };
+                    auto naive = [&](double p) { return wave == 1 ? (p < w ? 1.0 : -1.0) : wave == 2 ? (p < 0.5 ? 4 * p - 1 : 3 - 4 * p) : 2 * p - 1; };
+                    if (s > 0 && !(sp > 0)) { // hard sync: the phase starts over where the input crossed zero
+                        const double al = s / (s - sp);
+                        double px = ph + inc * (1 - al);
+                        if (px >= 1) px -= 1;
+                        if (px < 0) px += 1;
+                        const double v0 = naive(px), v1 = wave == 1 ? (inc >= 0 ? 1.0 : -1.0) : wave == 2 ? -1.0 : (inc >= 0 ? -1.0 : 1.0);
+                        step(v1 - v0, al);
+                        if (wave == 2) ramp((inc >= 0 ? 4 * inc : -4 * inc) - (px < 0.5 ? 4 * inc : -4 * inc), al);
+                        p1 = inc * al;
+                        if (p1 < 0) p1 += 1;
+                    } else if (inc > 0) {
+                        if (wave == 1 && ph < w && p1 >= w) step(-2, (p1 - w) / inc);
+                        if (wave == 2 && ph < 0.5 && p1 >= 0.5) ramp(-8 * inc, (p1 - 0.5) / inc);
+                        if (p1 >= 1) {
+                            p1 -= 1;
+                            const double t = p1 / inc;
+                            if (wave == 1) { step(2, t); if (p1 >= w) step(-2, (p1 - w) / inc); }
+                            else if (wave == 2) ramp(8 * inc, t);
+                            else step(-2, t);
+                        }
+                    } else if (inc < 0) {
+                        if (wave == 1 && ph >= w && p1 < w) step(2, (p1 - w) / inc);
+                        if (wave == 2 && ph >= 0.5 && p1 < 0.5) ramp(8 * inc, (p1 - 0.5) / inc);
+                        if (p1 < 0) {
+                            p1 += 1;
+                            const double t = (p1 - 1) / inc;
+                            if (wave == 1) { step(-2, t); if (p1 < w) step(2, (p1 - w) / inc); }
+                            else if (wave == 2) ramp(-8 * inc, t);
+                            else step(2, t);
+                        }
+                    }
+                    sp = s; ph = p1;
+                    d[i] = z + cp;
+                    z = naive(p1) + cc;
+                }
+                if (!(ph >= 0 && ph <= 1)) ph = 0;
+                k[0] = ph; k[1] = z; k[2] = sp;
+                break;
+            }
+            case BLADDER: {
+                const int q = int(im);
+                const double* hz = B[q & 15];
+                const double* rs = B[(q >> 4) & 15];
+                double* k = &K[in.b];
+                double s1 = k[0], s2 = k[1], s3 = k[2], s4 = k[3], y = k[4];
+                const double drive = k[5], w = RPI / (2 * sr), top = 0.45 * sr, low = 0.0001 * sr; // (4.8 Hz at 48 kHz; a voice's rate is a cycle, its Hz a harmonic)
+                double lf = 0, lr = 0, G = 0, kf = 0;
+                bool have = false;
+                for (int i = 0; i < m; ++i) {
+                    double f = hz[i], r = rs[i];
+                    if (!have || f != lf || r != lr) { // (worked out again only when the cutoff or the resonance moves)
+                        lf = f; lr = r; have = true;
+                        f = !(f >= low) ? low : f > top ? top : f;
+                        r = !(r >= 0) ? 0 : r > 1.2 ? 1.2 : r;
+                        // (the feedback is a sample late: the cutoff and the resonance moved to where it then rings in tune)
+                        const double x = f * w, t = tanP(x * 0.5), rho = (1 - t) / (1 + t), r2 = 1 + rho * rho;
+                        double xc = x / rho;
+                        if (xc > 1.2) xc = 1.2;
+                        const double g = tanP(xc);
+                        G = g / (1 + g); kf = 1.15 * r * r2 * r2;
+                    }
+                    const double u = a[i] * drive;
+                    for (int o = 0; o < 2; ++o) {
+                        const double x0 = tanhD(u - kf * y);
+                        double v = (x0 - s1) * G;
+                        const double y1 = v + s1; s1 = y1 + v;
+                        v = (y1 - s2) * G;
+                        const double y2 = v + s2; s2 = y2 + v;
+                        v = (y2 - s3) * G;
+                        const double y3 = v + s3; s3 = y3 + v;
+                        v = (y3 - s4) * G;
+                        y = v + s4; s4 = y + v;
+                    }
+                    d[i] = y;
+                }
+                if (std::fabs(s1) < 1e-30) s1 = 0; // (silence in: its memory to nothing, not down among the denormals)
+                if (std::fabs(s2) < 1e-30) s2 = 0;
+                if (std::fabs(s3) < 1e-30) s3 = 0;
+                if (std::fabs(s4) < 1e-30) s4 = 0;
+                if (std::fabs(y) < 1e-30) y = 0;
+                k[0] = s1; k[1] = s2; k[2] = s3; k[3] = s4; k[4] = y;
+                break;
+            }
+            case BFOLD: {
+                const double* g = B[int(im) & 15];
+                double* k = &K[in.b];
+                double x0 = k[0];
+                const double bias = k[1];
+                for (int i = 0; i < m; ++i) {
+                    const double x1 = a[i] * g[i] + bias, dx = x1 - x0;
+                    d[i] = std::fabs(dx) > 1e-6 ? (foldInt(x1) - foldInt(x0)) / dx : foldTri(0.5 * (x1 + x0));
+                    x0 = x1;
+                }
+                k[0] = x0;
+                break;
+            }
+            case BLPG: {
+                const int q = int(im), mode = (q >> 4) & 3;
+                const double* c = B[q & 15];
+                double* k = &K[in.b];
+                double v = k[0], s1 = k[1], s2 = k[2];
+                const double up = k[3], dn = k[4], hz = k[5], oct = k[6], w = RPI / sr, top = 0.45 * sr;
+                double lv = 0, G = 0;
+                bool have = false;
+                for (int i = 0; i < m; ++i) {
+                    double t = c[i];
+                    t = !(t >= 0) ? 0 : t > 1 ? 1 : t;
+                    if (t > v) v += (t - v) * up;
+                    else v += (t - v) * dn * (0.25 + 1.5 * v); // (the fall quick from the top, slow at the bottom)
+                    double y = a[i];
+                    if (mode != 1) {
+                        if (!have || v != lv) {
+                            lv = v; have = true;
+                            double f = hz * pow2((v - 1) * oct);
+                            if (f > top) f = top;
+                            const double g = tanP(f * w);
+                            G = g / (1 + g);
+                        }
+                        double e = (y - s1) * G;
+                        const double y1 = e + s1; s1 = y1 + e;
+                        e = (y1 - s2) * G;
+                        y = e + s2; s2 = y + e;
+                    }
+                    d[i] = mode == 2 ? y : y * v;
+                }
+                if (v < 1e-12) v = 0; // (shut: its level and its memory to nothing)
+                if (std::fabs(s1) < 1e-30) s1 = 0;
+                if (std::fabs(s2) < 1e-30) s2 = 0;
+                k[0] = v; k[1] = s1; k[2] = s2;
+                break;
+            }
+            case BFUNC: {
+                const int mode = int(im);
+                double* k = &K[in.b];
+                double y = k[0], st = k[1], tp = k[2];
+                const double ri = k[3], fi = k[4], sk = k[5];
+                for (int i = 0; i < m; ++i) {
+                    const double t = a[i];
+                    const bool hi = t > 0.5;
+                    if (hi && !(tp > 0.5)) st = 1;
+                    else if (mode == 1 && st != 1 && st != 2) st = 1;
+                    tp = t;
+                    if (st == 1) {
+                        if (mode == 2 && !hi) st = 2;
+                        else { y += ri; if (!(y < 1)) { y = 1; if (mode != 2) st = 2; } }
+                    } else if (st == 2) {
+                        y -= fi;
+                        if (!(y > 0)) { y = 0; st = mode == 1 ? 1 : 0; }
+                    }
+                    d[i] = sk == 0 ? y : y * (1 + sk) / (1 + sk * y);
+                }
+                k[0] = y; k[1] = st; k[2] = tp;
+                break;
+            }
+            case BSH: {
+                const double* tr = B[int(im) & 15];
+                double* k = &K[in.b];
+                double h = k[0], tp = k[1];
+                for (int i = 0; i < m; ++i) {
+                    const double t = tr[i], x = a[i];
+                    if (t > 0.5 && !(tp > 0.5)) h = x;
+                    tp = t;
+                    d[i] = h;
+                }
+                k[0] = h; k[1] = tp;
+                break;
+            }
+            case BSLEW: {
+                double* k = &K[in.b];
+                double y = k[0];
+                const double up = k[1], dn = k[2];
+                for (int i = 0; i < m; ++i) {
+                    double dv = a[i] - y;
+                    if (dv > up) dv = up;
+                    else if (dv < -dn) dv = -dn;
+                    y += dv;
+                    d[i] = y;
+                }
+                k[0] = y;
+                break;
+            }
+            case BQUANT: {
+                const int q = int(im), own = q & 0xFFF, mask = own ? own : scaleMask, key = own ? (q >> 12) % 12 : scaleKey;
+                double lx = 0, ly = 0;
+                bool have = false;
+                for (int i = 0; i < m; ++i) {
+                    const double x = a[i];
+                    if (!have || x != lx) {
+                        const double s = x * 12 - key;
+                        double c = std::floor(s + 0.5);
+                        if (!(c >= -240)) c = -240;
+                        if (c > 240) c = 240;
+                        const int n = int(c), up = s >= c ? 1 : -1;
+                        int pick = n;
+                        for (int r = 0; r < 12; ++r) { // the nearest note of the scale, the side the input leans first
+                            const int n1 = n + up * r, n2 = n - up * r;
+                            if ((mask >> (((n1 % 12) + 12) % 12)) & 1) { pick = n1; break; }
+                            if ((mask >> (((n2 % 12) + 12) % 12)) & 1) { pick = n2; break; }
+                        }
+                        lx = x; ly = double(pick + key) / 12; have = true;
+                    }
+                    d[i] = ly;
+                }
+                break;
+            }
+            case BAND: for (int i = 0; i < m; ++i) d[i] = a[i] > 0.5 && b[i] > 0.5 ? 1 : 0; break;
+            case BOR: for (int i = 0; i < m; ++i) d[i] = a[i] > 0.5 || b[i] > 0.5 ? 1 : 0; break;
+            case BGT: for (int i = 0; i < m; ++i) d[i] = a[i] > b[i] ? 1 : 0; break;
+            case BDRIFT: {
+                double* k = &K[in.b];
+                const double sd = k[0];
+                uint32_t s = sd >= 0 && sd < 4294967296.0 ? uint32_t(sd) : 0u;
+                double cnt = k[1], tg = k[2], y = k[3];
+                const double per = k[4], co = k[5];
+                if (cnt < 0) { s ^= salt * 2654435761u; cnt = 0; } // (its first sample: each voice its own wander)
+                for (int i = 0; i < m; ++i) {
+                    if (!(cnt > 0)) { s = s * 1664525u + 1013904223u; tg = double(s >> 8) / double(1 << 23) - 1; cnt = per; }
+                    cnt -= 1;
+                    y += (tg - y) * co;
+                    d[i] = y;
+                }
+                k[0] = double(s); k[1] = cnt; k[2] = tg; k[3] = y;
                 break;
             }
             default: break;

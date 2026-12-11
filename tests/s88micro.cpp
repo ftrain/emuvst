@@ -227,6 +227,30 @@ int main() {
         } else check(false, "the LIVE test's program verifies: " + p.error);
     }
 
+    // ---- THE RACKS' blocks (roadmap 6): what the verifier refuses of them, and one run a sample at a time as a voice does
+    {
+        auto prog = [](const std::string& code) { return mc::fromJson(Json::parse("{\"mc\":1,\"name\":\"R\",\"lines\":[],\"init\":[],\"code\":[" + code + "]}")); };
+        check(prog("[\"BVCO\",2,0,59,2]").ok && !prog("[\"BVCO\",2,0,60,2]").ok && !prog("[\"BLADDER\",2,0,59,0]").ok && !prog("[\"BDRIFT\",2,0,59]").ok, "refused: a rack block whose memory would run past K63");
+        check(!prog("[\"BVCO\",2,0,4,0]").ok && !prog("[\"BSLEW\",2,0,7]").ok, "refused: a rack block's memory among the inputs");
+        check(!prog("[\"BVCO\",2,0,8,65536]").ok && !prog("[\"BFUNC\",2,0,8,3]").ok && !prog("[\"BSH\",2,0,8,1.5]").ok && !prog("[\"BQUANT\",2,0,0,-1]").ok && !prog("[\"BLPG\",2,0,8,48]").ok,
+            "refused: a rack block's immediate naming a register or a mode that is not there");
+        // a saw into the ladder, the whole block against a sample at a time (the state all in the scalar registers)
+        const mc::Prog p = prog("[\"BSET\",2,0,0,0],[\"KSET\",13,0,0,3],[\"BVCO\",3,2,8,546],[\"BSET\",4,0,0,40],[\"BSET\",5,0,0,0.9],[\"KSET\",21,0,0,1],[\"BLADDER\",6,3,16,84],[\"BFOLD\",7,6,24,4],[\"BMOV\",0,6],[\"BMOV\",1,7]");
+        check(p.ok && mc::liveOk(p), "a program of rack blocks verifies and may run LIVE" + (p.ok ? std::string() : ": " + p.error));
+        if (p.ok) {
+            const int n = 2048;
+            std::vector<float> z(n, 0.f), a(n), aR(n), b(n), bR(n);
+            const float k[4] = { 50, 50, 50, 50 };
+            mc::Machine whole, one;
+            whole.load(p, 256); one.load(p, 256);
+            whole.run(z.data(), z.data(), a.data(), aR.data(), n, k, 120, 0, 0);
+            for (int i = 0; i < n; ++i) one.run(&z[size_t(i)], &z[size_t(i)], &b[size_t(i)], &bR[size_t(i)], 1, k, 120, 0, 0);
+            bool same = true; double peak = 0;
+            for (int i = 0; i < n; ++i) { same = same && a[size_t(i)] == b[size_t(i)] && aR[size_t(i)] == bR[size_t(i)]; peak = std::max(peak, double(std::fabs(a[size_t(i)]))); }
+            check(same && peak > 0.05, "rack blocks run a sample at a time (a voice's machine) play as the whole block, to the bit (peak " + std::to_string(peak) + ")");
+        }
+    }
+
     // ---- the core's table of instructions (ui/os/core/micro.js, S88Micro.OPS) is the engine's
     {
         const std::string src = slurp(std::string(S88_UI_DIR) + "/os/core/micro.js");
@@ -238,7 +262,8 @@ int main() {
             const mc::OpInfo& o = mc::info(i);
             const Json& r = ops[size_t(i)];
             same = r[size_t(0)].str("") == o.name && r[size_t(1)].str("") == std::string(1, kinds[o.d]) && r[size_t(2)].str("") == std::string(1, kinds[o.a])
-                && r[size_t(3)].str("") == std::string(1, kinds[o.b]) && r[size_t(4)].integer(-1) == o.cost && (r[size_t(5)].integer(-1) != 0) == o.scalar && (r[size_t(6)].integer(-1) != 0) == o.imm;
+                && r[size_t(3)].str("") == std::string(1, kinds[o.b]) && r[size_t(4)].integer(-1) == o.cost && (r[size_t(5)].integer(-1) != 0) == o.scalar && (r[size_t(6)].integer(-1) != 0) == o.imm
+                && r[size_t(7)].integer(0) == o.span && r[size_t(8)].integer(0) == o.immMax; // (THE RACKS' blocks: their memory from K b, their immediate's most)
             if (!same) std::printf("     differs at %d (%s)\n", i, o.name);
         }
         check(same, "the core's instructions (S88Micro.OPS) are the engine's, in its order, at its prices");
