@@ -660,7 +660,11 @@ function build(M) {
   };
   // values renamed in the fiction, read from an older song under their new names (tools/real_names.js keeps the old
   // ones from coming back): a SOLID's shading, a factory sound's name on a track, its programs and its kit's pads
-  S.RENAMED = { shade: { GOURAUD: 'SMOOTH' }, patch: /** @type {Record<string, string>} */ ({}) };
+  S.RENAMED = { shade: { GOURAUD: 'SMOOTH' }, patch: /** @type {Record<string, string>} */ ({ 'MOOG BASS': 'LADDER BASS', 'PROPHET POLY': 'POLY SYNTH',
+    'JUNO PAD': 'CHORUS PAD', CLAVINET: 'CLAV', 'CUBE CP-70': 'CUBE ELEC GRAND', 'KAWAI GRAND': 'WARM GRAND', 'HUBBARD LEAD': 'S84 VIBRATO LEAD',
+    'LORENZ DRONE': 'BUTTERFLY DRONE', 'HENON STORM': 'BOOMERANG STORM' }) };
+  for (const p of ['KICK', 'SNARE', 'CLAP', 'HAT', 'OPEN', 'TOM', 'RIM', 'COWBELL']) S.RENAMED.patch['LINN ' + p] = '12-BIT ' + p; // (the kits' pads)
+  for (const p of ['KICK', 'SNARE', 'CLAP', 'HAT', 'CYMBAL', 'BONGO', 'RIM', 'GUIRO']) S.RENAMED.patch['CR ' + p] = 'BOX ' + p;
   S.renamed = (/** @type {any} */ s) => {
     const R = S.RENAMED, nm = (/** @type {any} */ p) => { if (isObj(p) && typeof p.name === 'string' && R.patch[p.name]) p.name = R.patch[p.name]; };
     const kit = (/** @type {any} */ k) => { if (Array.isArray(k)) k.forEach(nm); };

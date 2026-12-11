@@ -19,7 +19,7 @@ themes(themes_dream_pop())
 
 drummer("DRUM:DRUM KIT", "STD", 7, 0)
 bass("PHYS:PLUCK", "UPRIGHT", 0, 24, 0)
-chair3("ANALOG:JUNO PAD", "PAD", "SYNTH", "STAB", -22, 0)
+chair3("ANALOG:CHORUS PAD", "PAD", "SYNTH", "STAB", -22, 0)
 lead("VOICE:VOX LEAD", "SINGER", "SINGER", "LONG", "NONE", -22, 1)
 colour(0, "SOFT", 30, 60, 0, 20, 60, "NONE", 0, "FREE", 0)
 colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)

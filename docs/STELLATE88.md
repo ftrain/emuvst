@@ -306,7 +306,7 @@ A mono part has no side to widen: the DOUBLER makes one.
   scoop back; LEVEL. An expander at the input (1:3 under −70 dBFS) keeps the fuzz from raising the converter's −96 dBFS
   floor into a hiss between notes. Measured: a 220 Hz sine at −12 dBFS comes out with a THD of 38%; TONE moves the
   centroid 272 → 711 Hz; a 3.1 kHz sine folds 0.01% of its power off its harmonics; the floor comes out at −108 dBFS;
-  MUFF WALL puts out −16 dBFS RMS whether the sine goes in at −12 or −32 dBFS (it sustains).
+  FUZZ WALL puts out −16 dBFS RMS whether the sine goes in at −12 or −32 dBFS (it sustains).
 - **DOUBLER** (insert; `[TIME, DEPTH, SPREAD, TONE]`): ADT, the studio's way to make a guitar or a voice wide. The part
   (its two sides as one) a second time, 10..45 ms late, its speed wandering as a second tape machine's would (two slow
   wows and a seeded drift: up to about 15 cents), a little duller; the original towards one side and the double towards
@@ -332,7 +332,7 @@ A mono part has no side to widen: the DOUBLER makes one.
 **The big sounds.** Factory presets: patches GAZE GUITAR (a clean guitar and a picked string, the slow bend of a
 tremolo arm), SWELL GUITAR (a steel-strung guitar under a volume pedal's swell, a late vibrato), SOARING LEAD (a sync sweep
 and detuned saws, gliding, a late vibrato), HUGE PAD (the analog cube, five voices wide, drifting through it, a sub
-an octave down) and the kit BIG ROOM KIT; inserts MUFF WALL, FUZZ SCOOP, FUZZ BLEND (FUZZ), ADT DOUBLE, WIDE LEAD, SLAP
+an octave down) and the kit BIG ROOM KIT; inserts FUZZ WALL, FUZZ SCOOP, FUZZ BLEND (FUZZ), ADT DOUBLE, WIDE LEAD, SLAP
 DOUBLE (DOUBLER), LEAD DRIVE; slots LONG HALL, SHIMMER SKY, REVERSE, REVERSE LONG, BIG DRUM ROOM, LUSH ENSEMBLE, ECHO INTO
 SPACE (an echo with a feed of 45). The new patches and kit are levelled by `build/s88level presets` (the old presets'
 trims kept as they were: their golden renders do not move). How they go together is `ui/presets/chains.json` (a sound,
@@ -340,7 +340,7 @@ its inserts, its sends, its width, the three slots, their order and feeds, a phr
 
 | chain | sound | inserts | the slots (in order, feeds) |
 |---|---|---|---|
-| SHOEGAZE WALL | GAZE GUITAR | MUFF WALL, ADT DOUBLE; width 140 | ECHO INTO SPACE (feed 45) > SHIMMER SKY |
+| SHOEGAZE WALL | GAZE GUITAR | FUZZ WALL, ADT DOUBLE; width 140 | ECHO INTO SPACE (feed 45) > SHIMMER SKY |
 | SOARING LEAD | SOARING LEAD | LEAD DRIVE, WIDE LEAD; width 120 | ECHO 1/8 DOT (40) > LONG HALL |
 | POST-ROCK SWELL | SWELL GUITAR | SUSTAIN, WIDE LEAD; width 120 | WOBBLY TAPE (55) > LONG HALL |
 | HUGE PAD | HUGE PAD | none; width 130 | LUSH ENSEMBLE (60) > SHIMMER SKY |
@@ -389,7 +389,7 @@ unchanged; five are new (the new patches and kit).
 
 **For SMART MIX (s88-smarteq).** It needs, to model what this adds, beyond the reach it now uses: each slot's own gain
 (an echo's feedback multiplies its energy by about 1/(1−fb²) before it feeds on; a reverb's wet level); FUZZ, whose
-output is fixed by LEVEL whatever goes in (MUFF WALL: −16 dBFS RMS from a sine at −12 dBFS and at −32), so nothing
+output is fixed by LEVEL whatever goes in (FUZZ WALL: −16 dBFS RMS from a sine at −12 dBFS and at −32), so nothing
 before it (a patch's level, its velocity) moves what comes out; DOUBLER, +1.9 dB on a mono part at MIX 100 (+0.2 dB in mono); WIDTH, which adds
 the side's power (a wide part at 200 is up to 6 dB louder in its side, nothing in its mid); rev C's ENSEMBLE (−0.8 dB
 against rev B) and SHIMMER (twice rev B's share of its tail over 1 kHz); and the space step's question of whether an echo that feeds the
@@ -616,8 +616,8 @@ In STELLATE 88:
   sets from single cycles of the samples (organ, voice, piano, strings, bells), formant sweeps, PWM,
   sync sweeps, additive and FM-made sets.
 - **Presets** (`ui/presets/*.json`): at least 120 patches across BASS (incl. 303-style), LEAD, PAD, KEYS,
-  PLUCK, BRASS, STRINGS, ORGAN, BELL, VOX (choir), FX, TEXTURE; kits: 808, 909, CR-78 style,
-  LINN style, the FluidR3 kits, PERC, LO-FI; effect, insert and mangle presets; pattern grooves; song templates.
+  PLUCK, BRASS, STRINGS, ORGAN, BELL, VOX (choir), FX, TEXTURE; kits: 808, 909, RHYTHM BOX style,
+  12-BIT style, the FluidR3 kits, PERC, LO-FI; effect, insert and mangle presets; pattern grooves; song templates.
 - **Demo songs** (`ui/songs/*.json`): RIVER finished as a full song (Paul: *"Excellent work on the
   sample song. Go ahead and finish it."*), plus a few short ones that show off a feature each: an
   808/909/303 jam, a trance-gated pad, a choir, a Stellate build.
@@ -2253,7 +2253,7 @@ pitched down: the voice's samples are taken at its ticks with no anti-alias filt
 to the next, the steps band-limited too (polyBLEP, a sample late), so the images are a real hold's rather than the
 engine's sample grid's (the old hold rounded every tick to a 48 kHz sample, a jitter that sounded like noise). The
 chip's reconstruction filter is fixed, as on the SP-1200, so the images above a lowered rate's Nyquist stay: that is
-the grit people reach for RATE for, and LO-FI, LINN and DUSTY kits were built on it. An S950-style tracking filter
+the grit people reach for RATE for, and LO-FI, 12-BIT and DUSTY kits were built on it. An S950-style tracking filter
 would make 11K dull and clean, the opposite of why one picks it. **BITS** stays the voice's word, rounded before its
 filter (each SP-1200 voice was converted at its own 12 bits): **LAW COMPAND** stores that word as mu-law (mu 255, as
 the Emulator II's 8-bit words), fine steps near silence and coarse ones when loud, so an 8-bit tail keeps its detail.
@@ -3267,14 +3267,14 @@ digi and the operators WAVE and PULSE drive.
 ![DRIVER](driver/driver.png) ![LO-RES DRIVER](driver/lores-driver.png)
 
 **Factory sounds** (category S84; kit CHIP): S84 CHORD MAJOR, S84 CHORD MINOR, S84 CHORD 7TH (chord arps over a PWM
-pulse), HUBBARD LEAD (a saw tick then pulse, PWM, vibrato after 18 ticks, slides at 80 cents a tick, hard restart),
+pulse), S84 VIBRATO LEAD (a saw tick then pulse, PWM, vibrato after 18 ticks, slides at 80 cents a tick, hard restart),
 S84 SYNC LEAD (a saw synced to a silent triangle, swept by the mod envelope), RING BELLS (triangles ringed by a silent
 pulse at 3.5x), SWEEP BASS (a FILTER program: set low and resonant, open over 10 ticks, close over 80), PULSE TRI ORGAN
 (the AND-ed waves), and the S84 DRUMS kit (kick, snare, a digi clap, hats, tom, blip, a ringed bell). Levelled.
 
 **The demo.** FIFTY HERTZ (`tools/c64_song.js`, written by make_songs.js), A minor at 125 BPM, six tracks: the STELLATE 84
 DRUMS (GLUE), the SWEEP BASS (BASS CONTROL) in octaves, chords written as triads and folded onto one voice
-(AUTOPAN), the HUBBARD LEAD, the RING BELLS through the ARP mangle, the S84 SYNC LEAD in the break. SUBs vary the hats
+(AUTOPAN), the S84 VIBRATO LEAD, the RING BELLS through the ARP mangle, the S84 SYNC LEAD in the break. SUBs vary the hats
 and the lead's last bar; lanes: LEVEL fades in the intro and out at the end, EQ HIGH opens the chords, EQ LOW thins the
 bass in the break, CUTOFF opens the bass, DRIVER SPEED quickens the chords into the fill, VIB DEPTH deepens the lead in
 the last A. Sends: a drum room, an echo, an ensemble. Levelled with `build/s88level songs` (its trims only).
@@ -3479,8 +3479,8 @@ instrument and is not cast.
   strum), the amp's chain (AMP_FX) and its sends come with the sound; a guitar cast away (DEEP FUNK's clavinet) takes its
   amp with it. 22 genres changed amp: THRASH, DOOM, SLUDGE, NWOBHM, PROG, GOTHIC and SYMPH METAL, SCREAMO, GREBO, SKA
   PUNK, VERSAILLES, POST-GRUNGE now DRIVE; GOTHIC ROCK, POST-ROCK, SPACE ROCK CLEAN; SHOEGAZE WASH.
-- **Kits**: CR-78 (Vienna, new pop, synth duos, cold wave, the Berlin school), ELECTRONIC (IDM, industrial, synth prog,
-  hyperpop), TR-808 SAMPLES (Miami bass, electro, crunk, G-funk, synth soul), ACOUSTIC (folk rock, country, roots, the
+- **Kits**: RHYTHM BOX (Vienna, new pop, synth duos, cold wave, the Berlin school), ELECTRONIC (IDM, industrial, synth prog,
+  hyperpop), 808 SAMPLES (Miami bass, electro, crunk, G-funk, synth soul), ACOUSTIC (folk rock, country, roots, the
   African guitar bands) and WORLD PERC (Arabic, Persian, ancient, early music, Irish: the darbuka, the frame drum, finger
   cymbals) are cast now. Rock's kits (METAL, PUNK, ROCK, PROG, GRUNGE, GOTH ... on POWER, STANDARD, ROOM, ACOUSTIC) have
   a **crash** on the clap pad, where the genre's own drums have no clap, struck on each section's downbeat (`castKit`,
@@ -3513,7 +3513,7 @@ the score after is a regression check, not proof of taste. Given another tree's 
 | GOTHIC METAL, SYMPH METAL 4: a DIST GUITAR without its amp, a soprano's register | amp DRIVE, METAL TENOR |
 | PROG FOLK 4: a FAT BASS; PROG METAL 4: a SQUARE BASS | PICK BASS |
 | GRAND OPERA, BEL CANTO, VERISMO, OPERETTA, OPERA SERIA, MUSIKDRAMA, ORATORIO, LIED, BARCAROLLE 3: untrained | OPERA SOPRANO, OPERA TENOR, ART SONG |
-| BERLINSCHOOL, DUNGEONSYNTH 3: an upright under synthesizers | MOOG BASS |
+| BERLINSCHOOL, DUNGEONSYNTH 3: an upright under synthesizers | LADDER BASS |
 | CRUNK, STHN HIP-HOP, BLOCKPARTY 3: an upright, a rapper singing | 808 SUB, RAP |
 
 ### 27.4 Heard
@@ -3593,14 +3593,14 @@ now, for every genre:
   orchestra, congas under Arabic, ancient and early music (WORLD PERC). `B.castSoundRule(g, m)` names the entry.
 - **The style tag recasts nothing.** It still picks the singer (the vocal styles are the overlay's own), the producer's
   kinds, the lyrics and the mix profile's fallback. `styleSounds`, `styleKitsFirst` and `styleKits` are gone.
-- **MINNEAPOLIS**: LINN, MOOG BASS, JUNO PAD stabs (Stellate's own, as before section 27), and the cast's one addition,
+- **MINNEAPOLIS**: 12-BIT, LADDER BASS, CHORUS PAD stabs (Stellate's own, as before section 27), and the cast's one addition,
   a man's falsetto (`FALSETTO`, exempt from the register check).
 
 Checked: `tools/test_band.js` and `tools/cast_check.js` fail any chair recast away from Stellate's own by an entry
 that does not name the genre by its whole name (a substring does not count), and a FUNK tag recasting a keyboard.
 cast_check scores 0 over 508 genres. Against the casting before this fix, 134 genres have a chair back as Stellate
 made it, among them MINNEAPOLIS, GLAM ROCK's strings, GOSPEL's FM bass, the chill-out and trip hop uprights, the soul
-and R&B keyboards, the choirs' CHOIR 4 (the BARI SAX was a template's baritone), VERSAILLES's synths and LINN, and AL
+and R&B keyboards, the choirs' CHOIR 4 (the BARI SAX was a template's baritone), VERSAILLES's synths and 12-BIT, and AL
 JEEL, RAI and MAHRAGANAT's drum machines; the band demos change with them.
 
 ## 28. The composer's depth: a style's tune, changes, drummer, arrangement, swing and words (2026-12-06, branch s88-composer)
@@ -4483,7 +4483,7 @@ bus (Fx.cpp): the same code either way. Memory in `prepare()`; `process()` does 
   track's, and whether it adds as amplitude or as power); the sends' from `packSendDb`; SPRING's tail as a hall's of
   its LENGTH.
 - **Presets**: 13 send presets (DUB SPRING TANK, ROTARY FAST, DIMENSION D, THIRDS IN KEY, CHORD RESONATOR...), 58
-  insert presets (three to five a program: ROBOT VOICE, FUNK QUACK, BROWNFACE, DE-ESS, TAPE STOP, TELEPHONE...;
+  insert presets (three to five a program: ROBOT VOICE, FUNK QUACK, HARMONIC TREM, DE-ESS, TAPE STOP, TELEPHONE...;
   HALL INSERT, PLATE ON THE VOICE, SLAP ECHO... for the sends' programs).
 - **Icons**: one each, drawn (tools/icons/src/m-fxpack.mjs): a note and its third, a string synth with its
   gooseneck, a spring's coil, a horn over its cabinet, a wah pedal, a swelling wave, a bulb, a mouth, an S struck

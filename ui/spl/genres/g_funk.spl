@@ -18,7 +18,7 @@ drums(drums_jangle_pop())
 themes(themes_g__funk())
 
 drummer("DRUM:DEEP KIT", "80", 6, 0)
-bass("ANALOG:MOOG BASS", "BASS", 0, 4, 0)
+bass("ANALOG:LADDER BASS", "BASS", 0, 4, 0)
 chair3("FM6:TINE EP", "RHODES", "KEYS", "STAB", -10, 0)
 lead("ANALOG:SAW LEAD", "SYNTH", "SYNTH", "HOLD", "NONE", -9, 0)
 colour(0, "SOFT", 40, 70, 0, 0, 15, "NONE", 0, "FREE", 0)

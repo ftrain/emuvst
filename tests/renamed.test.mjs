@@ -20,4 +20,20 @@ T('a SOLID shaded GOURAUD loads as SMOOTH; FLAT and WIRE stay', () => {
   assert.deepStrictEqual(S.migrate(m).video.motion[0].shapes.map(x => x.shade), ['SMOOTH', 'FLAT', 'WIRE']);
 });
 
+T('a factory sound saved under its old name loads under the new one: a track\'s, a program\'s, a kit\'s pads; every new name is a preset', () => {
+  const p = name => window.S88.patch({ name });
+  const old = song({ tracks: [
+    { name: 'BASS', mode: 0, patch: p('MOOG BASS'), programs: [{ name: 'B', patch: p('JUNO PAD') }], patterns: [{ name: 'A', len: 16, notes: [] }] },
+    { name: 'DRUMS', mode: 3, kit: [p('LINN KICK'), p('CR SNARE'), p('808 KICK')], patterns: [{ name: 'A', len: 16, notes: [] }] },
+    { name: 'MINE', mode: 0, patch: p('MY MOOG BASS'), patterns: [{ name: 'A', len: 16, notes: [] }] }] });
+  const m = S.migrate(old);
+  assert.deepStrictEqual([m.tracks[0].patch.name, m.tracks[0].programs[0].patch.name], ['LADDER BASS', 'CHORUS PAD']);
+  assert.deepStrictEqual(m.tracks[1].kit.map(x => x.name), ['12-BIT KICK', 'BOX SNARE', '808 KICK']);
+  assert.strictEqual(m.tracks[2].patch.name, 'MY MOOG BASS', 'a name of the user\'s own is left alone');
+  assert.deepStrictEqual(S.validate(m), []);
+  const names = new Set();
+  for (const f of ['patches', 'kits']) for (const x of require('../ui/presets/' + f + '.json')) { names.add(x.name); for (const q of x.kit || []) names.add(q.name); }
+  for (const [was, now] of Object.entries(S.RENAMED.patch)) { assert(names.has(now), now + ' is a preset (was ' + was + ')'); assert(!names.has(was), was + ' is gone'); }
+});
+
 console.log(n + ' ok');

@@ -18,7 +18,7 @@ drums({K: spread(3, 16, 0), S: "....x.....x.x...", H: eighths()})
 themes(themes_funk())
 
 drummer("DRUM:DRUM KIT", "STD", 3, 0)
-bass("ANALOG:MOOG BASS", "BASS", 0, -4, 0)
+bass("ANALOG:LADDER BASS", "BASS", 0, -4, 0)
 chair3("FM6:TINE EP", "RHODES", "KEYS", "STAB", 4, 1)
 lead("FM6:SAX", "SAX", "HORN", "HOLD", "NONE", 6, 0)
 colour(0, "SOFT", 50, 90, 0, 0, 10, "NONE", 0, "FREE", 0)

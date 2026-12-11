@@ -504,7 +504,7 @@ const castBad = [];
   // MINNEAPOLIS (Paul: "supposed to be Prince-like and Stellate captured it pretty well"): Stellate's own band, a
   // LinnDrum, its synth bass, its synth pad stabs; the cast only adds the singer, a man's falsetto
   { const s = built('MINNEAPOLIS'), t = m => memberTrack(s, m), v = vopOf(t(3)), ns = leadNotes(s), g = band.genre('MINNEAPOLIS');
-    want([0, 1, 2, 3].every(m => t(m).sound === band.soundFor(g, m)) && t(0).sound === 'LINN' && t(1).sound === 'MOOG BASS' && t(2).sound === 'JUNO PAD' && [1, 2].every(m => band.soundFor(g, m) === band.ownSound(g, m)), 'MINNEAPOLIS: the band is ' + [0, 1, 2].map(m => t(m).sound).join(', '));
+    want([0, 1, 2, 3].every(m => t(m).sound === band.soundFor(g, m)) && t(0).sound === '12-BIT' && t(1).sound === 'LADDER BASS' && t(2).sound === 'CHORUS PAD' && [1, 2].every(m => band.soundFor(g, m) === band.ownSound(g, m)), 'MINNEAPOLIS: the band is ' + [0, 1, 2].map(m => t(m).sound).join(', '));
     want(v && v.voiceType === 1 && med(ns) >= 62 && s.band.cast.voice === 'FALSETTO', 'MINNEAPOLIS: the singer is not a falsetto (median ' + med(ns) + ')'); }
   // the clear errors still fixed, by name: an upright bass in metal, Irish trad's gong and its template's gamelan, the
   // COUNTRY family's steel guitar for a sitar
