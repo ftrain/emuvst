@@ -7615,6 +7615,76 @@ fit (10 to 22 pixels), centred. `-` or `+` leaves the fit for the zoom steps. Te
 to mend; a mend tried and holding, the console's; HEAR's scene, its playing, its stop, no undo step; the fit on a
 phone, every note of the line in view), `tests/counterpoint.test.mjs` (the mends and the cantus).
 
+### 54.20 More courses: a checker each, named by the check (2026-12-11)
+
+Three courses after COUNTERPOINT, each with a pure checker library of its own in the `music` package: HARMONY
+(S88Harmony, 54.21), BASS LINES (S88Bass, 54.22) and DRUM GROOVES (S88Drums, 54.23). A course names its checker in its
+checks: `check("harmony:cadences")`, `example("bass:walking")`, `mistake("harmony:moving")`, the word before the colon
+the checker, the word after it one of its rule sets (RULESETS: the rules kept and what the phase asks for). The
+runner (`ui/os/app/course.js`) keeps a table of them (CHECKERS: harmony, bass, drums) and calls the checker's
+`course({ rules, cantus, line, song })`, which reads the phase's two tracks from the song itself (velocities, accents,
+slides, the track's mode, the song's swing: more than the runner's notes carry) and answers `{ ok, marks, verts }` as
+S88Counterpoint does; its marks say where (`CHORD 3:`, `BAR 2:`) in their own words, and may name their note (`n`), so
+that where two notes sound at once on a track the frame goes round the right one. SHOW figures what the checker
+gives: a chord's name over each chord (`I6`, `V65`), a bass note's place in its chord (1, 3, 5, 7; `>` a note leading
+in). The courses write their parts with the library `writing` (`ui/spl/writing.spl`): `chorale(lo, hi, "c3,e4,g4,c5
+...", unit)` (four voices on two tracks), `changes(t, "dm7 g7 cmaj7")` (a chord a bar on a track, and the song's first
+chord sequence), `bassline(t, "c2 c3^ c2!", unit)` (`!` an accent, `^` a slide), `groove(t, {K: "x...", S: "....X..g"})`
+(a line a pad: X loud, x a hit, s soft, g a ghost, l soft and late, r a roll). `course` at THE CONSOLE and COURSES on
+LO-RES list all four. Tests: `tests/harmony.test.mjs`, `tests/bassline.test.mjs`, `tests/drums.test.mjs` (each rule
+right and wrong), `tests/ui/courses.js` (each course from its commands: every example holding, every model answer
+passing, a wrong answer marked first at two phases; the cards and SHOW on HI-RES with the lints; the lists).
+
+### 54.21 HARMONY and S88Harmony
+
+`ui/os/music/harmony.js`: four voices (bass, tenor, alto, soprano) read as a chord wherever any voice strikes, each
+chord named (root, quality, inversion, degree: `ii6`, `V7`, `viio6`), and marked by the rules of the old chorale
+books: each voice in its range (soprano C4 to G5, alto G3 to D5, tenor C3 to G4, bass E2 to C4); the upper three
+within an octave of each other, tenor and bass within a twelfth; no crossing, no overlap (a voice past where its
+neighbour was a moment ago); every chord with its third, the leading tone and a seventh never doubled, the root doubled
+in root position (the third allowed in the deceptive cadence's VI), the bass in a second inversion; no parallel fifths
+or octaves between any two voices (by contrary motion too); no hidden fifth or octave between soprano and bass with
+the soprano leaping; no tritone, augmented second or leap past an octave, inner voices within a fifth; the leading tone
+from V or VII rising to the tonic (an inner voice may fall to the fifth); a seventh falling a step; a second inversion
+only before V on the same bass, on a held bass, or passing; common tones held (and with none, the upper voices against
+the bass); the cadences named (authentic, plagal, half, deceptive) and the ones asked for. The voices come from tracks:
+`fromTracks` splits a track into as many voices as it strikes at once, so the course puts them on two tracks as a
+keyboard score's staves, LOWER (bass and tenor) and UPPER (alto and soprano): HEAR plays all four, SHOW shows all four.
+Nine phases: THE TRIAD (IV three ways), FOUR VOICES (I IV V I spaced), ROOT POSITION, MOVING (I VI IV V I), WHY
+PARALLELS ARE OUT (a mistake shown, octaves and fifths to mend), COMMON TONES (I IV II V I), INVERSIONS (a V6),
+CADENCES (a half cadence, then an authentic one; the cadence's six-four), THE SEVENTH (I II6 V7 I), A TUNE HARMONISED
+(eight notes given in the soprano). Organ for the task, strings for the examples, 72 BPM, C major, a chord half a bar.
+
+### 54.22 BASS LINES and S88Bass
+
+`ui/os/music/bassline.js`: a bass line against chords, each chord a span with its root and tones, read from the notes
+of the phase's chord track (`fromNotes`, the root as S88Harmony names it) or, with none there, from the song's first
+chord sequence laid end to end (`fromSequence`). A bar is 16 steps; beats 1 and 3 are strong. The rules: the root
+where each chord begins (or anticipated: struck up to a beat before and held over the bar line); chord tones on beats
+1 and 3; the note before a change a step or a half step from the new root, or its fifth above; no leap past an octave;
+E1 to C4; one note at a time; the notes of the key, or a half step into the next; the phase's grid and its notes a
+bar; in a walking line no note twice in a row; what the phase asks for (a fifth, a third, octave jumps, notes off the
+beat, an anticipation, two slides and two accents); and for the acid line a MONO track and every slide after a note
+that lasts up to it. Nine phases over A minor, F, C, G (the examples over C, A minor, F, G): THE ROOT (a bar each), ON
+THE BEAT, ROOT AND FIFTH, THE CHORD'S TONES, OCTAVES (eighths), LEADING IN, WALKING (II V I; the task over E minor 7,
+A7, D minor 7, G7), OFF THE BEAT (sixteenths, an anticipation), THE ACID LINE (C minor at 126, the acid patch on the MONO
+track, slides and accents). The chords on KEYS, the line on BASS.
+
+### 54.23 DRUM GROOVES and S88Drums
+
+`ui/os/music/drums.js`: a drum pattern's hits by pad (KICK, SNARE, CLAP, HAT, OPEN, TOM, RIM, BELL) with their
+velocity, accent, timing nudge and repeats, and the song's swing, marked by family: the kick on every beat, or on 1
+(and 3 or half a beat after); the backbeat loud on 2 and 4 and not on 1 or 3, or at half time on 3 alone; a hat on
+every offbeat, every eighth or every sixteenth; the hats 20 louder on the beat than between; ghost notes (velocity 50
+or less, two a bar, off the backbeat); swing between 56% and 72%, the song's (with hits where it moves them) or hits
+nudged late by hand; a roll (a hit repeated in its step); the son clave on the rim, three-two or two-three, the toms
+round it; a broken kick (off the beat, not on all four); a fill of four or more snare and tom hits over the last bar's
+beats 3 and 4, the bars before it the same. Nine phases, each on one of the machine's kits and at its own tempo: FOUR
+ON THE FLOOR, THE BACKBEAT, THE HATS' SHAPE, GHOST NOTES, SWING (the song straight: the learner swings it; the example
+swings by hand), HALF TIME, THE CLAVE, THE BROKEN BEAT, THE FILL. The groove on DRUMS over a bass on BASS, the example
+on EX DRUMS over EX BASS. Not yet: HEAR plays a drum track's hits at one velocity and not through its pads (HEAR
+through the transport will).
+
 ## 55. Mangles written in SPL (2026-12-11, roadmap 5)
 
 Paul (2026-12-11): "Genres should also be written in SPL as should Mangles, etc, etc. Pretty much everything that can

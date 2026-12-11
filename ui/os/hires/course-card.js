@@ -111,13 +111,15 @@ V.rollOverlay = g => {
   const lo = G.mode === 'lores', col = G.TRACK[o.other % 8], f = 'small', th = lo ? 7 : 9;
   for (const x of o.notes) { const y = g.Y(x.n); if (y == null) continue; const nx = Math.round(g.X(x.s)) + 1, nw = Math.max(3, Math.round(x.l * g.sw) - 2);
     G.alpha(0.3); G.fill(nx, y + 1, nw, g.rh - 2, col); G.alpha(1); G.frame(nx, y + 1, nw, g.rh - 2, col); }
-  const tr = window.S88.song.tracks, at = (/** @type {number} */ t, /** @type {number} */ s) => { const p = tr[t] && tr[t].patterns[tr[t].cur || 0]; return p ? p.notes.filter(x => s >= x.s && s < x.s + x.l).sort((a, b) => b.s - a.s)[0] : null; };
+  // (a mark that names its note, n: that one, where two sound at once on a track)
+  const tr = window.S88.song.tracks, at = (/** @type {number} */ t, /** @type {number} */ s, /** @type {number | undefined} */ n = undefined) => { const p = tr[t] && tr[t].patterns[tr[t].cur || 0];
+    return p ? p.notes.filter(x => s >= x.s && s < x.s + x.l).sort((a, b) => (n != null ? (b.n === n ? 1 : 0) - (a.n === n ? 1 : 0) : 0) || b.s - a.s)[0] : null; };
   // the figures: over the line's note where each sound begins
   for (const v of o.verts) { const x = at(o.cp, v.at); if (!x) continue; const y = g.Y(x.n); if (y == null) continue;
     const s = String(v.num), tw = G.tw(s, f) + 3, fx = Math.round(g.X(v.at)) + 1, fy = Math.round(y) - th;
     G.fill(fx, fy, tw, th, 'black'); G.text(fx + 2, fy + th / 2 + 1, s, KIND[v.kind] || 'white', f); }
   // the marks: each note it is about framed, its number beside it
-  o.marks.forEach((m, i) => { for (const t of m.voice === 'cf' ? [o.cf] : m.voice === 'cp' ? [o.cp] : [o.cp, o.cf]) { const x = at(t, m.at); if (!x) continue; const y = g.Y(x.n); if (y == null) continue;
+  o.marks.forEach((m, i) => { for (const t of m.voice === 'cf' ? [o.cf] : m.voice === 'cp' ? [o.cp] : [o.cp, o.cf]) { const x = at(t, m.at, m.n); if (!x) continue; const y = g.Y(x.n); if (y == null) continue;
     const nx = Math.round(g.X(Math.max(x.s, m.at))), nw = Math.max(4, Math.round(Math.min(x.l, x.s + x.l - m.at) * g.sw));
     G.frame(nx - 1, y - 1, nw + 2, g.rh + 2, 'rec'); G.frame(nx, y, nw, g.rh, 'rec');
     if (t === o.cp || m.voice === 'cf') { const s = String(i + 1), tw = G.tw(s, f) + 4; G.fill(nx - 1, Math.round(y) + g.rh + 1, tw, th + 1, 'rec'); G.text(nx + 1, Math.round(y) + g.rh + 2 + th / 2, s, 'white', f); } } });

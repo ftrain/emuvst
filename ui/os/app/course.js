@@ -18,8 +18,8 @@
 const Host = window.S88Host, C = window.S88C, Doc = window.S88Doc, M = window.S88, A = window.S88App, U = window.S88State.U, P = window.S88Spl;
 const CP = window.S88Counterpoint;
 /** the courses shipped with the screen: ui/spl/courses/NAME.spl */
-const COURSES = ['counterpoint'];
-/** @typedef {{ src: string, species: number, wrong: boolean }} CExample */
+const COURSES = ['counterpoint', 'harmony', 'bass', 'drums'];
+/** @typedef {{ src: string, species: number | string, wrong: boolean }} CExample */
 /** @typedef {{ cf: string, answer: string, mend: string }} CChoice another cantus a task offers: its model answer, and the line given to mend over it (none: the line cleared) */
 /** @typedef {{ title: string, card: string[], lead: string, example: CExample | null, task: string, given: string, answer: string, check: number | string, choices: CChoice[], unit: number }} CPhase */
 /** @typedef {{ name: string, title: string, pre: string, voices: number[], phases: CPhase[] }} CCourse */
@@ -48,7 +48,7 @@ const parse = (name, text) => {
     if (w === 'phase') { close(); ph = { title: String(a[0] || ''), card: [], lead: '', example: null, task: '', given: '', answer: '', check: 0, choices: [], unit: 8 }; co.phases.push(ph); parts = {}; into = 'lead'; continue; }
     if (!ph) continue;
     if (w === 'card') ph.card.push(String(a[0] || ''));
-    else if (w === 'example' || w === 'mistake') { ph.example = { src: '', species: Number(a[0]) || 0, wrong: w === 'mistake' }; into = 'example'; }
+    else if (w === 'example' || w === 'mistake') { ph.example = { src: '', species: typeof a[0] === 'string' ? a[0] : Number(a[0]) || 0, wrong: w === 'mistake' }; into = 'example'; }
     else if (w === 'task') { ph.task = String(a[0] || ''); into = 'given'; }
     else if (w === 'answer') into = 'answer';
     else if (w === 'check') ph.check = typeof a[0] === 'string' ? a[0] : Number(a[0]) || 0;
@@ -77,8 +77,12 @@ const note = f => { const co = CO; if (!co) return; const p = progOf(co.name); p
 
 // ============================================================ the voices, as the pattern holds them
 const notesOf = (/** @type {number} */ t) => { const tr = M.song.tracks[t]; const p = tr && tr.patterns ? tr.patterns[tr.cur || 0] : null; return p ? p.notes.map(x => ({ s: x.s, n: x.n, l: x.l })) : []; };
-/** the rules of a species (or a named set of them) run on track LT against track CT @param {number} ct @param {number} lt @param {number | string} species */
-const judge = (ct, lt, species) => CP.check({ cf: notesOf(ct), cp: notesOf(lt), species, key: M.song.key, scale: M.song.scale });
+/** the other courses' checkers, by the name before a check's colon (check("harmony:cadences")): each reads the song's
+ * two tracks itself (docs/STELLATE88.md 54.20) */
+const CHECKERS = /** @type {Record<string, () => any>} */ ({ harmony: () => window.S88Harmony, bass: () => window.S88Bass, drums: () => window.S88Drums });
+const own = (/** @type {number | string} */ species) => { const m = typeof species === 'string' ? /^(\w+):/.exec(species) : null, f = m ? CHECKERS[m[1]] : null; return f ? f() : null; };
+/** the rules of a species (or a named set of them, or another course's checker) run on track LT against track CT @param {number} ct @param {number} lt @param {number | string} species */
+const judge = (ct, lt, species) => { const X = own(species); return X ? X.course({ rules: String(species).split(':')[1], cantus: ct, line: lt, song: M.song }) : CP.check({ cf: notesOf(ct), cp: notesOf(lt), species, key: M.song.key, scale: M.song.scale }); };
 const ph = () => CO && CO.at >= 0 ? CO.phases[CO.at] : null;
 /** the pair of tracks a part of the phase is on: [cantus, line] @param {string} which */
 const pair = which => CO ? (which === 'example' ? [CO.voices[2], CO.voices[3]] : [CO.voices[0], CO.voices[1]]) : [0, 0];
@@ -170,7 +174,7 @@ const show = which => {
 /** the check run on the learner's line: the marks, a line for each with its mend where there is one */
 const checkNow = () => {
   const co = CO, p = ph(); if (!co || !p) return null; const [ct, lt] = pair('task'), o = { cf: notesOf(ct), cp: notesOf(lt), species: p.check, key: M.song.key, scale: M.song.scale };
-  const r = CP.check(o), ms = r.ok ? [] : CP.mends(o);
+  const X = own(p.check), r = X ? judge(ct, lt, p.check) : CP.check(o), ms = r.ok || X ? [] : CP.mends(o);
   co.passed[co.at] = r.ok; const sp = typeof p.check === 'string' ? 'THIS PHASE' : CP.SPECIES[p.check] || '';
   Object.assign(U.course, { marks: r.marks, mends: ms, ok: r.ok ? 1 : 0, checked: 1, open: 1, shown: U.course.shown || 'task',
     lines: r.ok ? ['IT HOLDS: EVERY RULE OF ' + sp + ' KEPT. NEXT GOES ON.'] : [r.marks.length + (r.marks.length > 1 ? ' THINGS' : ' THING') + ' TO MEND (MARKED ON THE NOTES):'].concat(r.marks.map((/** @type {CPMark} */ m, /** @type {number} */ i) => (i + 1) + '. ' + (m.unit ? 'NOTE ' + m.unit + ': ' : '') + m.text + (ms[i] ? '. TRY: ' + /** @type {CPMend} */ (ms[i]).text : ''))) });
@@ -257,7 +261,8 @@ A.courseOverlay = () => {
   const [ct, lt] = pair(U.course.shown); if (U.track !== lt && U.track !== ct) return null;
   const other = U.track === lt ? ct : lt, cf = notesOf(ct), cp = notesOf(lt);
   const ex = U.course.shown === 'example' && p.example, marks = ex ? (p.example && p.example.species ? judge(ct, lt, p.example.species).marks : []) : U.course.marks;
-  return { other, notes: notesOf(other), verts: CP.verticals(cf, cp), marks, cf: ct, cp: lt };
+  const sp = ex ? (p.example ? p.example.species : 0) : p.check;
+  return { other, notes: notesOf(other), verts: own(sp) ? judge(ct, lt, sp).verts : CP.verticals(cf, cp), marks, cf: ct, cp: lt };
 };
 /** the card in words, for the console and a screen reader */
 A.courseText = () => { const c = A.course(); if (!c) return []; const out = [c.title + ', ' + (c.at + 1) + ' OF ' + c.phases + ': ' + c.phase].concat(c.card);
