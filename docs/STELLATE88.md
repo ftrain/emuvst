@@ -2630,6 +2630,11 @@ cm2 from glottis to lips, with `velum` and `voice` (the voicing). It is the same
 - the lips' rounding;
 - the consonants' two constrictions.
 
+**While it sings (2026-12-11).** The status carries one singer, the last to sing: where that is another track's, its
+track is named under the word. On the expanded card the word sung now is lit in the line of words (a word said twice
+is found in turn; `V.wordAt`), and the vowel square shows the singer's vowel as a white cross: the (q1, q2) fitted to
+the tract drawn here (`V.squareNow`, 47.3's fit).
+
 KLATT and FOF singers carry the same frame, so the throat moves whichever engine sings. Before anything is sung it
 shows the neutral tube (Story's OMEGA). Nothing to set: it shows.
 

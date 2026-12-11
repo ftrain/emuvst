@@ -11,7 +11,7 @@ const clamp = Host.clamp;
 const { sp, ENG_SHORT, GLOTTIS, isPath, SQ, VELUM_AT } = window.S88App.voiceParts; // (os/app/voice.js)
 
 // what the singer sings now, written beside its picture (the throat's, the cube's): the phoneme large, the word
-// under it, then the lines given (dim). In the box (x, y, w, h), centred in it; what does not fit is left out
+// under it, then the singer's track where it is not the one shown and the lines given (dim). In the box (x, y, w, h), centred in it; what does not fit is left out
 /** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {string[]} [more] */
 const readout = (id, x, y, w, h, more = []) => {
   const sp = M.speechNow || {}, k = sp.k ? String(sp.k) : '', word = k && sp.word ? String(sp.word).toUpperCase() : '';
@@ -20,7 +20,9 @@ const readout = (id, x, y, w, h, more = []) => {
   let rows = [[k || 'AT REST', k ? 'amber' : 'wellText', k && G.tw(k, 'title') <= w ? 'title' : 'small', 0]];
   rows[0][3] = rows[0][2] === 'title' ? big : sm;
   if (word) rows.push([word, 'wellHi', 'small', sm]);
-  more.forEach(m => rows.push([m, 'wellDim', 'small', sm]));
+  // (the status carries one singer, the last to sing: another track's is named)
+  const other = k && sp.t != null && sp.t >= 0 && sp.t !== U.track ? M.song.tracks[sp.t] : null;
+  (other ? [String(other.name).toUpperCase()] : []).concat(more).forEach(m => rows.push([m, 'wellDim', 'small', sm]));
   while (rows.length > 1 && rows.reduce((a, r) => a + r[3], 0) > h) rows.pop();
   if (rows[0][3] > h || w < 12) return;
   let cy = y + (h - rows.reduce((a, r) => a + r[3], 0)) / 2;
@@ -116,7 +118,7 @@ V.cubeView = (id, x, y, w, h) => {
   SC.vowels.forEach((/** @type {string} */ v, /** @type {number} */ j) => { const q = P(0, j, 0); G.fill(q[0] - 3, Math.round(q[1]), 3, 1, 'wellText');
     K.label(id + '.v' + j, gx, Math.round(q[1]), ml - 5, v, j === near ? 'amber' : 'wellText', 'small', 'right'); });
   // the axes named: VOWEL over the front's left edge, REGISTER under the front between its two ends, EFFORT beside the edge going back
-  K.label(id + '.ay', gx, y + 4 + sm / 2, tws(SC.axes[1]) + 1, SC.axes[1], 'wellDim', 'small');
+  K.label(id + '.ay', gx, Math.round(fy - dz - 1 - sm / 2), tws(SC.axes[1]) + 1, SC.axes[1], 'wellDim', 'small');
   const by = fy + e + 3 + sm / 2;
   if (e >= tws(lo) + tws(hi) + 6) { K.label(id + '.x0', fx, by, tws(lo) + 1, lo, 'wellText', 'small'); K.label(id + '.x1', fx + e - tws(hi), by, tws(hi) + 1, hi, 'wellText', 'small'); }
   if (e - tws(lo) - tws(hi) - 8 >= tws(SC.axes[0])) K.label(id + '.ax', fx + tws(lo) + 4, by, e - tws(lo) - tws(hi) - 8, SC.axes[0], 'wellDim', 'small', 'center');
@@ -169,6 +171,8 @@ V.vowelSquare = (id, x, y, s, o = {}) => {
           move: (mx, my, dx) => { const dd = /** @type {KitDrag} */ (K.drag); dd.acc += dx; const steps = Math.trunc(dd.acc / 4); if (!steps) return; dd.acc -= steps * 4; C.exec('voice.leg', { k, steps }, { merge: 'drag:' + dd.t0 }); } }); }
       ax = bx; ay = by; });
   }
+  // where the singer is now, as it sings: the vowel its tract makes (the throat's own picture, read as a point of this plane)
+  const now = V.squareNow(); if (now) { const nx = Math.round(px(now.x)), ny = Math.round(py(now.y)); G.fill(nx - 4, ny, 9, 1, 'wellHi'); G.fill(nx, ny - 4, 1, 9, 'wellHi'); G.fill(nx - 1, ny - 1, 3, 3, 'white'); }
   const on = (op.vsq || 0) > 0;
   if (on || op.pos || op.posY) G.disc(px(op.pos || 0), py(op.posY || 0), 5, on ? 'amber' : 'g8');
   if (on || op.pos || op.posY) G.ring(px(op.pos || 0), py(op.posY || 0), 8, on ? 'amber' : 'g8', 1);
@@ -184,7 +188,14 @@ V.vowelSquare = (id, x, y, s, o = {}) => {
 V.voicePanel = (op, k, x, y, w, h) => {
   // (the words are NOTES's: what this track sings, and SAY IT)
   const words = V.W ? V.W.summary(V.tr()) : '';
-  K.elide('vc.words', x + 4, y + 10, w - 304, words ? '“' + words + '”' : 'NO WORDS YET. TYPE THEM IN NOTES', words ? 'ink' : 'g5', 'ui');
+  // (the word sung now lit in the line, where the line fits whole)
+  const line = words ? '“' + words + '”' : 'NO WORDS YET. TYPE THEM IN NOTES', wat = words && G.tw(line, 'ui') <= w - 304 ? V.wordAt(line, U.track) : -1;
+  if (wat >= 0) { const wl = String(M.speechNow.word).length, a = line.slice(0, wat), b = line.slice(wat, wat + wl), c = line.slice(wat + wl), ax = x + 4 + G.tw(a, 'ui'), bw = G.tw(b, 'ui');
+    G.fill(ax - 2, y + 3, bw + 4, 14, 'amber');
+    if (a.trim()) K.elide('vc.words', x + 4, y + 10, G.tw(a, 'ui') + 1, a, 'ink', 'ui');
+    K.elide('vc.words.now', ax, y + 10, bw + 1, b, 'ink', 'ui');
+    if (c.trim()) K.elide('vc.words.after', ax + bw, y + 10, G.tw(c, 'ui') + 1, c, 'ink', 'ui'); }
+  else K.elide('vc.words', x + 4, y + 10, w - 304, line, words ? 'ink' : 'g5', 'ui');
   K.button('vc.say', x + w - 90, y + 1, 90, 18, { cmd: 'voice.say' });
   const sy = y + 26, sh = h - 26;
   // the singers' tuning, beside the words they sing (the panels below are full)

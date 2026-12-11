@@ -255,6 +255,23 @@ A.tractQ = area => {
   const det = a11 * a22 - a12 * a12; if (!(det > 1e-6)) return [0, 0];
   return [(b1 * a22 - b2 * a12) / det, (b2 * a11 - b1 * a12) / det];
 };
+// where the singer is in the vowel square now (0..127 each way, as the square's point), or null while it does not voice
+A.squareNow = () => { const sn = M.speechNow || {}; if (!((+sn.voice || 0) > 0.05) || !A.playing() || A.tractNow() === A.TRACT_REST) return null; const q = A.tractQ(A.tractNow());
+  return { x: clamp((q[0] - QL[0]) / (QL[1] - QL[0]) * 127, 0, 127), y: clamp((q[1] - QY[0]) / (QY[1] - QY[0]) * 127, 0, 127) }; };
+// the word sung now, in the line of the track's words: where it starts, or -1. A word said twice is found in turn (the
+// next one after the last found, then round again)
+const WORD_AT = { key: '', word: '', at: -1 };
+/** @param {string} line @param {number} t */
+A.wordAt = (line, t) => {
+  const sn = M.speechNow || {}, word = A.playing() && sn.t === t && sn.word ? String(sn.word).toLowerCase() : '', key = t + ':' + line;
+  if (!word) { WORD_AT.word = ''; return -1; }
+  if (WORD_AT.key === key && WORD_AT.word === word) return WORD_AT.at;
+  const low = line.toLowerCase(), isL = (/** @type {string} */ ch) => /[a-z0-9']/.test(ch || '');
+  const find = (/** @type {number} */ from) => { for (let i = low.indexOf(word, from); i >= 0; i = low.indexOf(word, i + 1)) if (!isL(low[i - 1]) && !isL(low[i + word.length])) return i; return -1; };
+  let at = WORD_AT.key === key && WORD_AT.at >= 0 ? find(WORD_AT.at + 1) : -1; if (at < 0) at = find(0);
+  WORD_AT.key = key; WORD_AT.word = word; WORD_AT.at = at;
+  return at;
+};
 const ARC = ['IY', 'EH', 'AA', 'AO', 'UW'].map(k => /** @type {[string, number, number]} */ (VOWELS.find(v => v[0] === k)));
 A.SUNG_CUBE = { axes: ['REGISTER', 'VOWEL', 'EFFORT'], notes: [40, 46, 53, 59, 65, 71, 78, 84], vowels: ARC.map(v => v[0]), efforts: ['BREATHY', 'SOFT', 'STRAIGHT', 'FORTE', 'BELT'] };
 /** where (q1, q2) lies along the arc, 0..4: the nearest point on its four legs @param {number} q1 @param {number} q2 */

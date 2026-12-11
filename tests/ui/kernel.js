@@ -1058,6 +1058,29 @@ module.exports = (H, assert) => {
     H.frames(1); const f = H.hit('song.bars'); assert(f, 'a bars field for the chosen section'); f.set(12); assert.strictEqual(M.song.sections[0].bars, 12, 'typed'); V.undo();
     U.arrange.follow = 1;
   };
+  // (for a demo: the page reads at a glance while it sings)
+  T['voice: while it sings, the word sung now is lit in the line of words, a word said twice found in turn; the singer\'s vowel a cross on the square'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.patch && x.patch.ops.some(o => o.type === 'VOICE') && V.W.summary(x)); assert(t >= 0, 'a track that sings words');
+    V.selectTrack(t); H.page('sound'); const k = M.song.tracks[t].patch.ops.findIndex(o => o.type === 'VOICE'), wide = U.voiceWide, wt = U.voiceWideT;
+    const line = '“' + V.W.summary(M.song.tracks[t]) + '”', first = line.replace(/[“”]/g, '').split(/\s+/)[0];
+    const sing = (word, area) => { H.statusPatch = { speechNow: { k: 'AA', word, f1: 700, f2: 1100, t, area: area || [], velum: 0, voice: 0.8 } }; H.frames(2); };
+    try {
+      if (V.voiceWideOp(V.patch()) !== k) C.exec('voice.wide', { k }); C.exec('voice.show', { v: 0 }); H.frames(2);
+      sing(first); assert(!H.hit('vc.tract') && H.texts.some(x => x.s === line), 'stopped: the line whole: ' + line);
+      assert.strictEqual(V.wordAt(line, t), -1, 'no word lit while stopped'); assert.strictEqual(V.squareNow(), null, 'nor a cross on the square');
+      await M.play(); H.frames(2);
+      sing(first); assert.strictEqual(V.wordAt(line, t), 1, 'the first word, after the quote');
+      assert(H.texts.some(x => x.s.toLowerCase() === first.toLowerCase()) && !H.texts.some(x => x.s === line), 'drawn apart from the rest of the line, to be lit');
+      // a word said twice: found in turn, then round again
+      const turn = w => { M.speechNow.word = w; return V.wordAt('“la la land la”', t); }; // (no frame between: the page asks for its own line's)
+      assert.deepStrictEqual([turn('la'), turn('land'), turn('la'), turn('x'), turn('la')], [1, 7, 12, -1, 1], 'la, land (not the la in it), the last la, a word not in the line, the first again');
+      // the square: the singer's vowel now, from the tract (the neutral tube sung: the middle of the plane)
+      const rest = V.TRACT_REST.map(a => a * 1.0001); sing(first, rest);
+      const sq = V.squareNow(); assert(sq && Math.abs(sq.x - 60.4) < 1.5 && Math.abs(sq.y - 59.8) < 1.5, 'the neutral tube at (0, 0) of the plane: ' + JSON.stringify(sq));
+      K.lint.clear(); K.overlaps.clear(); K.bounds.clear(); H.frames(2);
+      assert.deepStrictEqual([[...K.lint.keys()], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], []], 'the lints hold while it sings');
+    } finally { await M.stop(); H.statusPatch = null; U.voiceThroat = 0; U.voiceWide = wide; U.voiceWideT = wt; H.frames(2); }
+  };
   T['a VOICE operator in SOUND: EXPAND shows the choir director across the four (singers, throat, the vowel square); NARROW gives them back; one undo'] = async () => {
     const t = M.song.tracks.findIndex(x => x.mode !== 3 && x.patch && !x.patch.ops.some(o => o.type === 'VOICE')); V.selectTrack(t); H.page('sound');
     const before = JSON.stringify(M.song);
