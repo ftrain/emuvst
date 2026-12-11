@@ -16,6 +16,7 @@ LO.FRAME = ['transport.play', 'transport.loop', 'transport.stop', 'transport.rec
 const LATER_PAGES = { design: "DESIGN, the patch editor: HI-RES's for now (LO-RES's own is with LO-RES, at the roadmap's end)" };
 LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own: LO.EXCLUDE[id] = 'why')
   'spl.*': "SCRIPT on DESIGN, SPL's editor: HI-RES's for now, as DESIGN is",
+  'track.eq': "a script's (SPL): an EQ band to a tenth, the corners and the mid's width that no knob has; the strip's knobs are PERFORM's EQ LOW ... on both",
   'design.*': "DESIGN, the patch editor: HI-RES's for now (with LO-RES, at the roadmap's end)",
   'go.design': "DESIGN: HI-RES's for now (with LO-RES, at the roadmap's end)",
   'vid.prog': "a USER source's design: LO-RES picks it on the source page once the song has one, made on HI-RES's DESIGN (with DESIGN on LO-RES, at the roadmap's end)",

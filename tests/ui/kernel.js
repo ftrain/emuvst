@@ -1158,7 +1158,8 @@ module.exports = (H, assert) => {
     assert.strictEqual(C.exec('insert.copy', { t: a, slot: 0, toT: b }), false, 'full: refused');
     assert.strictEqual(C.exec('insert.copy', { t: a, slot: 0, to: 3 }), false, 'past the third slot: refused');
     V.undo(); assert.strictEqual(I(b).length, 2, 'undone');
-    pb.lanes = pb.lanes.filter(l => l.dst !== 'INSERT 3 P1'); M.song.tracks[b].patch.mod = M.song.tracks[b].patch.mod.filter(r => r.dst !== 'INSERT 3 MIX');
+    // (the stale lane taken out of the song as it is now: an undo replaces the pattern pb was)
+    const live = M.song.tracks[b].patterns[M.song.tracks[b].cur]; live.lanes = (live.lanes || []).filter(l => l.dst !== 'INSERT 3 P1'); M.song.tracks[b].patch.mod = M.song.tracks[b].patch.mod.filter(r => r.dst !== 'INSERT 3 MIX');
     while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
   };
   T['bounds: every menu and pop-up with its most items stays on the screen, every control inside its panel (insert TYPE, send TYPE, mangles, lanes, destinations, presets)'] = async () => {
