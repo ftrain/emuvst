@@ -79,6 +79,7 @@ const strip = (pal, lo, hi, x, y, w, h) => {
   G.fill(x, y, w, h, 'black');
   for (let i = 0; i < n; ++i) { const x0 = x + 1 + Math.floor(i * (w - 2) / n), x1 = x + 1 + Math.floor((i + 1) * (w - 2) / n); if (x1 > x0) G.fill(x0, y + 1, x1 - x0, h - 2, V.hex12(pal[a + i] | 0)); }
 };
+V.paintStrip = strip; // (LO-RES's PALETTE and CYCLE rows show it too)
 const picture = () => { const u = PT.ui(); return PT.clip(M.song, u.slot); };
 // ======================================================================= PALETTE
 // The drawing colour's red, green and blue (each change of a drag one undo step), the colour and its 12-bit value;

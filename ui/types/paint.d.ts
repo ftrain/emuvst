@@ -113,3 +113,14 @@ interface S88ScreenApi {
   hex12(c: number): Colour;
   paintAt(v: PaintView, p: number[]): number[];
 }
+/** the screen's pieces LO-RES's PAINT rows draw too (v-paint-*.js) */
+interface S88ScreenApi {
+  /** MOVE's PLAY: the frame shown turned on by the clock while it plays */
+  paintMovePlay?(): void;
+  /** a run of the palette, entries lo to hi, as a strip of its colours */
+  paintStrip?(pal: number[], lo: number, hi: number, x: number, y: number, w: number, h: number): void;
+  /** the brush's pixels as a picture in the picture's colours */
+  paintBrushPic?(br: RasterBrush): RgbaCanvas | null;
+  /** the words as TEXT will set them, shrunk to fit the box */
+  paintTextPreview?(x: number, y: number, w: number, h: number): void;
+}

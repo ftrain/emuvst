@@ -1,7 +1,7 @@
 // STELLATE 88: LO-RES VID (docs/STELLATE88.md 43; HI-RES's VID, os/hires/pages/v-vid.js). The VSE-88 as a card of
 // MORE, its HI-RES page's panels as views a finger can work: PICTURE (the picture, FULL SCREEN, the four channels'
 // faders, MUTE and SOLO), CHANNEL (the picked channel: its source, presets, its own settings, envelope and what plays
-// it), SETUP (the chip, the master, the cartridge, KARAOKE), CLIPS, LIBRARY, CUES, WIPES and BLOCKS. Held upright
+// it), SETUP (the chip, the master, the cartridge, KARAOKE), CLIPS, LIBRARY, CUES, WIPES, BLOCKS and PAINT (lo-paint.js). Held upright
 // every view has the picture at its top.
 (function () {
 'use strict';
@@ -171,6 +171,7 @@ const VIEWS = /** @type {[string, string, () => any[], string[]][]} */ ([
   ['wipes', 'WIPES', wipesRows, ['vid.wipeFam', 'vid.wipePage', 'vid.wipeTry', 'vid.cueWipe', 'vid.cueSoft', 'vid.cueBorder', 'vid.cueBcol', 'vid.cueRev']],
   ['blocks', 'BLOCKS', blocksRows, ['vid.blocksAir', 'vid.boxPick', 'vid.boxAdd', 'vid.boxMove', 'vid.boxDup', 'vid.boxSkip', 'vid.boxDel', 'vid.boxBg', 'vid.boxRandom', 'vid.boxPre', 'vid.boxKind',
     'vid.boxFont', 'vid.boxLook', 'vid.boxText', 'vid.boxCrawl', 'vid.boxMusic', 'vid.boxLen', 'vid.boxBars', 'vid.boxSecs', 'vid.boxEvery', 'vid.boxWipe']],
+  ['paint', 'PAINT', () => [], LO.PAINT_COVERS || []], // (its own layout: lo-paint.js)
 ]);
 // (a cue's values want a cue; a box's, BLOCKS' own; the WIPES a cue's edge wants)
 LO.PATHS = LO.PATHS || {};
@@ -197,6 +198,7 @@ LO.add({ key: 'vid', name: 'VID', icon: 'pVid', tab: 'more', hi: 'vid', tip: 'Th
       picture(b.x + 2, b.y, pw, ph);
       K.region(b.x + 2, b.y, pw, ph, { id: 'lo.vd.full', cmd: 'vid.full', cursor: 'finger', tip: 'The picture alone, filling the screen. A tap leaves', click: () => C.exec('vid.full') });
       LO.form('lo.vd.pic', { x: b.x + pw + 4, y: b.y, w: b.w - pw - 4, h: b.h }, pictureRows(0, 0).slice(2), { pair: false }); return; }
+    if (V0[0] === 'paint') { LO.paintView(b); return; }
     if (V0[0] === 'pic') { LO.form('lo.vd.pic', b, pictureRows(b.w - 14, b.h), { pair: false }); return; }
     // (upright: the picture over every view)
     const tall = b.h >= 260, ph = tall ? Math.round(b.w * vid.H / vid.W) : 0;

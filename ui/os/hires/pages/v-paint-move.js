@@ -69,6 +69,7 @@ function play() {
   if (t0 == null) t0 = now - (u.frame | 0) * 1000 / fps;
   u.frame = Math.floor((now - t0) * fps / 1000) % n;
 }
+V.paintMovePlay = play; // (LO-RES's MOVE rows turn it too)
 // ======================================================================= the panel
 // a number's value as the bar shows it: TRAILS 64 is ALL, a RAMP below 2 is OFF, the STEPS with their time on the TV
 /** @type {Record<string, (v: number) => string>} */

@@ -67,7 +67,7 @@ V.paintCanvas = (x, y, w, h) => {
   G.fill(x - 2, y - 2, w + 4, h + 4, 'black');
   const v = viewOf(x, y, w, h), px = stroke ? stroke.bm.px : PT.frameOf(s, u.slot, u.frame), pal = c ? PT.palShown(c) : defPal();
   if (px) { refresh(px, pal, !!u.key); if (cvs) G.imageCrop(cvs.canvas, v.zx, v.zy, v.vw, v.vh, v.x, v.y, v.w, v.h); }
-  else { G.fill(v.x, v.y, v.w, v.h, 'black'); K.label('paint.empty', v.x + 16, v.y + v.h / 2, v.w - 32, 'SLOT ' + (u.slot + 1) + ' IS EMPTY: DRAW, AND IT IS A PICTURE', 'g8', 'ui', 'center'); }
+  else { G.fill(v.x, v.y, v.w, v.h, 'black'); const say = 'SLOT ' + (u.slot + 1) + ' IS EMPTY: DRAW, AND IT IS A PICTURE'; K.label('paint.empty', v.x + 8, v.y + v.h / 2, v.w - 16, G.tw(say, 'ui') <= v.w - 16 ? say : 'SLOT ' + (u.slot + 1) + ' IS EMPTY', 'g8', 'ui', 'center'); }
   for (const o of V.paintOverlays) if (o.on()) o.draw(v);
   // a tool of its own command, dragged: its band, from the press to the pointer
   if (stroke && stroke.tool.band && stroke.pts.length) {
@@ -78,7 +78,7 @@ V.paintCanvas = (x, y, w, h) => {
     G.unclip();
   }
   const t = PT.toolOf(u.tool) || PT.tools[0]; if (!t) return;
-  K.region(v.x, v.y, v.w, v.h, { id: 'paint.canvas', cursor: t.cursor || 'pencil', cmd: 'paint.stroke', tip: t.tip,
+  K.region(v.x, v.y, v.w, v.h, { id: 'paint.canvas', cursor: t.cursor || 'pencil', cmd: t.cmd || 'paint.stroke', tip: t.tip, // (the command the press will run: the tool's own, else a stroke)
     down: (mx, my, e) => {
       const base = PT.frameOf(M.song, u.slot, u.frame) || (PT.clip(M.song, u.slot) ? null : new Uint8Array(PT.W * PT.H)); if (!base) return;
       const p = pick(v, mx, my), fg = e && /** @type {MouseEvent} */ (e).button === 2 ? u.bg : u.fg;

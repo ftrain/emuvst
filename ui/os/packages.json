@@ -294,6 +294,7 @@
     "lo-audio.js",
     "lo-memory.js",
     "lo-help.js",
+    "lo-paint.js",
     "lo-vid.js",
     "lo-parity.js"
    ]

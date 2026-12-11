@@ -5588,8 +5588,12 @@ commands (`paint.slot`, `paint.frame`, `paint.addFrame`, `paint.delFrame`, `pain
 `tests/paint.test.mjs` (the raster and the DVE) and `tests/ui/paint.js`. Then four parts built side by side, each in
 files of its own (below), and the chip's side (43.19). **The toolbox is an icon grid**, eight a row, as the 1988
 programs drew theirs: sixteen tools in two rows, the chosen tool's name heading the TOOL panel and its tip under the
-pointer, which leaves the six panels (TOOL, BRUSH, MOVE, PALETTE, CYCLE, TV) the room they need. LO-RES leaves PAINT
-out for now (it wants a pointer and the big canvas).
+pointer, which leaves the six panels (TOOL, BRUSH, MOVE, PALETTE, CYCLE, TV) the room they need. **On LO-RES** PAINT is
+VID's ninth view (`ui/os/lores/lo-paint.js`): HI-RES's own canvas (a press runs the tool, a drag draws) across the top
+held upright, on the left on its side, and beside or under it rows a finger works: the picture and its frames, the tools
+as icons, the brushes drawn as they are, the draw mode, the drawing colour and the background (a switch says which one
+a tap on the palette sets, 16 colours a row: a finger has no other button), then the panel chosen, each HI-RES panel's
+controls as rows. MAGNIFY is the way to fine work under a finger.
 
 **The shape tools** (`ui/os/app/paint-shapes.js`; its geometry `A.paint.shapes`, and `module.exports` in node). Ten
 tools on the toolbox beside DRAW and FILL, in the order a 1988 toolbox had them: the strokes (DRAW, AIRBRUSH, LINE,

@@ -31,6 +31,7 @@ function picture(br) {
   shot = { br, pal, cvs };
   return cvs;
 }
+V.paintBrushPic = picture; // (LO-RES's BRUSH rows show it too)
 // ======================================================================= the BRUSH panel
 const ROW1 = ['paint.brushFlipX', 'paint.brushFlipY', 'paint.brushTurn', 'paint.brushHandle'], ROW2 = ['paint.brushDouble', 'paint.brushHalve', 'paint.brushColour', 'paint.brushOutline'];
 V.paintPanels.BRUSH = (x, y, w, h) => {

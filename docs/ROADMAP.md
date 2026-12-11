@@ -1250,8 +1250,9 @@ What a program makes is stored in the song and counted against the VSE-88's memo
    steps by notes (a flipbook) or by pitch. Built by five hands at once, each in files of its own. Then (2026-12-11):
    TEXT, the chip's own faces set as a brush, outlined and shadowed, placed or flown in with MOVE; MOVE's HOLD, so a
    landed title rests clean; the AIRBRUSH spraying while held still; SOURCE showing a channel's turns. SWAP leaves the cycles'
-   ranges where they are, as the paint programs of the day did (a range is palette places, not colours). Still to
-   come: photos imported and retouched, and PAINT on LO-RES.*
+   ranges where they are, as the paint programs of the day did (a range is palette places, not colours). PAINT on
+   LO-RES: VID's PAINT view, the canvas and the panels as rows for a finger. Still to come: photos imported and
+   retouched.*
 2. **MOTION: a vector animation program.** Shapes (lines, polygons, ellipses, text, and a PAINT picture as a sprite)
    on a stage, each with a position, scale, rotation, colour and opacity. **Keyframes** on a timeline in bars and
    beats, with **tweens** between them (linear, ease in, ease out, and the lane shapes the audio's lanes have); a shape
