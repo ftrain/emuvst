@@ -14,7 +14,7 @@
 const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, X = window.S88Transport, E = window.S88Edits;
 const clamp = Host.clamp;
-const LO = V.lo;
+const LO = /** @type {S88LoRes} */ (V.lo);
 const TOP = 29; // the transport 0..28; the page TOP..TABY-1; the tabs the last 28 rows (TABY 172 at 200 high)
 let W = 320, H = 200, TABY = 172; // the grid, LO.W x LO.H: every page lays out against its rect (LO.R), never 320 x 200
 LO.R = { x: 0, y: TOP, w: W, h: TABY - TOP }; // the page's rect
@@ -37,7 +37,7 @@ LO.grid = null;
 LO.gridQuery = search => { const w = /[?&]lw=(\d+)/.exec(search || ''), h = /[?&]lh=(\d+)/.exec(search || ''), d = /[?&]dots=([12])/.exec(search || ''); return w || h || d ? { w: w ? +w[1] : 0, h: h ? +h[1] : 0, d: d ? +d[1] : 0 } : null; };
 const gridNow = () => {
   const q = LO.grid || (typeof location !== 'undefined' ? LO.gridQuery(location.search) : null) || {};
-  let w = q.w | 0, h = q.h | 0;
+  let w = /** @type {number} */ (q.w) | 0, h = /** @type {number} */ (q.h) | 0;
   if (!w && !h) { // (the page's box: the window less its margins, as index.html's CSS has it; a phone's, its safe area; the plugin's and the native app's are the window)
     const iw = typeof innerWidth === 'number' ? innerWidth : 1024, ih = typeof innerHeight === 'number' ? innerHeight : 640, bare = M.plugin || (typeof window !== 'undefined' && window.S88Blitter);
     const a = bare || LO.phoneBox() ? iw / Math.max(1, ih) : (iw - 60) / Math.max(1, ih - 40);
@@ -75,17 +75,17 @@ LO.kindOk = kind => !kind || (kind === 'drum' ? V.drum() : kind === 'mono' ? V.m
 LO.viewsOk = p => (p.views || []).filter(v => LO.kindOk(v.track));
 LO.viewOf = key => { const p = LO.page(key); if (!p || !p.views) return null; const v = lo().view[key], ok = LO.viewsOk(p); return ok.find(x => x.key === v) ? v : (ok[0] || p.views[0]).key; };
 // a button that shows the view and lists the others (a page of more views than a row holds: NOTES)
-LO.viewBtn = (id, x, y, w, key) => { const p = LO.page(key), v = (p.views || []).find(q => q.key === LO.viewOf(key)) || {};
+LO.viewBtn = (id, x, y, w, key) => { const p = /** @type {LoPage} */ (LO.page(key)), v = /** @type {Partial<LoView>} */ ((p.views || []).find(q => q.key === LO.viewOf(key)) || {});
   LO.btn(id, x, y, w, 26, { cmd: 'lo.sheet', args: { kind: 'views', page: key }, label: v.name || 'VIEW', icon: 'caret', col: 'select', tip: 'Other views of this page' }); };
 // the LO-RES page a HI-RES page is shown on: a tab's, else MORE's card (PLAY and ARRANGE are both ARRANGE's)
-const pageFor = hi => { const l = lo(); if (hi === 'arrange') return l.tab === 'play' || (l.tab !== 'arrange' && U.arrange.view === 1) ? 'play' : 'arrange'; /* (from elsewhere: the view it was left in) */ const p = LO.pages.find(q => q.hi === hi && q.tab !== 'more') || LO.pages.find(q => q.hi === hi); return p ? p.key : null; };
+const pageFor = (/** @type {string} */ hi) => { const l = lo(); if (hi === 'arrange') return l.tab === 'play' || (l.tab !== 'arrange' && U.arrange.view === 1) ? 'play' : 'arrange'; /* (from elsewhere: the view it was left in) */ const p = LO.pages.find(q => q.hi === hi && q.tab !== 'more') || LO.pages.find(q => q.hi === hi); return p ? p.key : null; };
 LO.pageFor = pageFor;
 // U.page is the truth (a command that goes to a page, such as NEW SONG, shows it here too): when it moves, LO-RES follows
 function sync() {
   const l = lo();
   if (U.page === l.last) return;
   l.last = U.page;
-  const k = pageFor(U.page), p = LO.page(k); if (!p) return;
+  const k = pageFor(U.page), p = LO.page(k); if (!p || !k) return;
   if (p.tab === 'more') { l.tab = 'more'; l.card = k; } else l.tab = k;
   l.sheet = null;
 }
@@ -99,10 +99,10 @@ LO.go = key => {
   l.last = U.page;
 };
 // (MORE again: back to its list)
-LO.goTab = tab => { if (tab === 'more') { const l = lo(); if (l.tab === 'more' && !l.sheet && !l.card && l.scr && l.scr['lo.more']) l.scr['lo.more'].y = 0; /* (on the list already: to its top) */ if (l.tab === 'more' && !l.sheet) l.card = ''; l.tab = 'more'; l.sheet = null; if (l.card && LO.page(l.card) && LO.page(l.card).hi && !V.pageWhy(LO.page(l.card).hi)) V.go(LO.page(l.card).hi); l.last = U.page; return; } LO.go(tab); };
+LO.goTab = tab => { if (tab === 'more') { const l = lo(); if (l.tab === 'more' && !l.sheet && !l.card && l.scr && l.scr['lo.more']) l.scr['lo.more'].y = 0; /* (on the list already: to its top) */ if (l.tab === 'more' && !l.sheet) l.card = ''; l.tab = 'more'; l.sheet = null; { const hi = l.card && (LO.page(l.card) || {}).hi; if (hi && !V.pageWhy(hi)) V.go(hi); } l.last = U.page; return; } LO.go(tab); };
 
 // ======================================================================= the commands (scope 'lores': in force in LO-RES)
-const rnd = (r, n) => Math.floor(r() * n);
+const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
 const inBrowser = () => typeof location !== 'undefined' && !M.plugin && !(typeof navigator !== 'undefined' && /\(native\)/.test(navigator.userAgent || ''));
 const store = () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } };
 LO.SETS = [['TONE', ['CUTOFF', 'RES', 'DECAY'], 'Cutoff, resonance and decay'], ['DRIVE', ['DRIVE', 'ENV', 'AGE'], 'Drive, filter envelope and age'],
@@ -111,8 +111,8 @@ LO.SETS = [['TONE', ['CUTOFF', 'RES', 'DECAY'], 'Cutoff, resonance and decay'], 
 LO.setOk = v => !!LO.SETS[v] && (LO.SETS[v][0] !== 'PADS' || V.drum());
 C.def({ id: 'view.lores', args: { on: 'int?' }, scope: 'global', lores: true, label: 'LO-RES', noIcon: 'a video mode: its label', on: () => !!U.lo.on,
   tip: () => U.lo.on ? 'Switch to HI-RES' : 'Switch to LO-RES',
-  gen: (c, r) => ({ on: rnd(r, 2) }), run: (c, a) => { U.lo.on = a.on != null ? (a.on ? 1 : 0) : (U.lo.on ? 0 : 1); U.lo.last = ''; if (inBrowser() && store()) try { store().setItem('s88.lores', String(U.lo.on)); } catch (e) { /* private mode */ } } });
-const tabArg = a => TABS.find(t => t.key === a.tab) || TABS[0];
+  gen: (c, r) => ({ on: rnd(r, 2) }), run: (c, a) => { U.lo.on = a.on != null ? (a.on ? 1 : 0) : (U.lo.on ? 0 : 1); U.lo.last = ''; if (inBrowser() && store()) try { /** @type {Storage} */ (store()).setItem('s88.lores', String(U.lo.on)); } catch (e) { /* private mode */ } } });
+const tabArg = (/** @type {CommandArgs} */ a) => TABS.find(t => t.key === a.tab) || TABS[0];
 C.defs('lores', [
   { id: 'lo.tab', args: { tab: 'str' }, label: (c, a) => tabArg(a).name, icon: (c, a) => tabArg(a).icon, on: (c, a) => lo().tab === a.tab && !lo().sheet, when: (c, a) => !!TABS.find(t => t.key === a.tab),
     tip: (c, a) => tabArg(a).tip, gen: (c, r) => ({ tab: TABS[rnd(r, TABS.length)].key }), run: (c, a) => { LO.goTab(a.tab); } },
@@ -124,7 +124,7 @@ C.defs('lores', [
   { id: 'lo.view', args: { page: 'str', v: 'str' }, label: (c, a) => ((((LO.page(a.page) || {}).views || []).find(v => v.key === a.v)) || {}).name || 'A VIEW', noIcon: 'its label',
     on: (c, a) => LO.viewOf(a.page) === a.v, when: (c, a) => !!(((LO.page(a.page) || {}).views || []).find(v => v.key === a.v)),
     tip: (c, a) => ((((LO.page(a.page) || {}).views || []).find(v => v.key === a.v)) || {}).tip || 'Show this',
-    gen: (c, r) => { const ps = LO.pages.filter(p => p.views); const p = ps[rnd(r, ps.length)]; return { page: p.key, v: p.views[rnd(r, p.views.length)].key }; },
+    gen: (c, r) => { const ps = LO.pages.filter(p => p.views); const p = ps[rnd(r, ps.length)], vs = /** @type {LoView[]} */ (p.views); return { page: p.key, v: vs[rnd(r, vs.length)].key }; },
     run: (c, a) => { lo().view[a.page] = a.v; lo().sheet = null; } },
   { id: 'lo.track', args: { d: 'int' }, label: (c, a) => a.d < 0 ? 'THE TRACK BEFORE' : 'THE NEXT TRACK', icon: (c, a) => a.d < 0 ? 'left' : 'right', keys: ['left', 'right'], keyArgs: (c, key) => ({ d: key === 'left' ? -1 : 1 }),
     when: (c, a) => (a.d === -1 || a.d === 1) && !lo().sheet,
@@ -170,9 +170,9 @@ function transport() {
   K.label('lo.t.state', lx + 3, y + 19, 40, sn, st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small');
   K.region(lx, y, 44, h, { id: 'lo.t.posr', tip: 'Bar and beat' });
   if (lw > 100) { const sec = M.song.sections[U.arrange.at | 0], sc = sec && M.song.scenes.find(q => q.id === sec.scene);
-    K.elide('lo.t.song', lx + 44, y + 8, lw - 64, M.song.name || '', 'lcdText', 'small'); K.elide('lo.t.where', lx + 44, y + 19, lw - 64, sc ? sc.name : '', 'lcdDim', 'small'); }
+    K.elide('lo.t.song', lx + 44, y + 8, lw - 64, M.song.name || '', 'lcdText', 'small'); K.elide('lo.t.where', lx + 44, y + 19, lw - 64, (sc && sc.name) || '', 'lcdDim', 'small'); }
   if (V.budgetGauge) V.budgetGauge('lo.t.budget', lx + lw - 17, y + 2, 15, h - 4, { tell: true }); // the slots, ROM and RAM (section 22)
-  LO.num('lo.t.bpm', f.take(58), y, 58, h, Object.assign(C.bind('song.bpm'), { label: 'BPM' }));
+  LO.num('lo.t.bpm', f.take(58), y, 58, h, Object.assign(/** @type {CommandBinding & { min: number, max: number, disabled?: boolean }} */ (C.bind('song.bpm')), { label: 'BPM' }));
   LO.btn('lo.t.undo', f.take(30), y, 30, h, { cmd: 'edit.undo', label: '' });
   LO.btn('lo.info', W - 32, y, 30, h, { cmd: 'lo.explain', label: '?', font: 'title', col: 'amber', ink: 'ink' });
 }
@@ -207,7 +207,7 @@ LO.header = (r, p, o = {}) => {
     // name; where it does not, each is as wide as its name asks: MIX's six at 320)
     const vs = p.views.filter(v => !v.linked), cur = LO.viewOf(p.key), need = vs.map(v => Math.ceil(G.tw(v.name, 'small')) + (v.icon ? 17 : 0) + 6), eq = K.cols(cx, x + w - cx, vs.map(v => v.w || '1fr'), 2);
     const cs = eq.every((c, i) => c[1] >= need[i]) ? eq : LO.fitCols(cx, x + w - cx, need, 2);
-    vs.forEach((v, i) => LO.btn('lo.v.' + p.key + '.' + v.key, cs[i][0], y, cs[i][1], 26, { cmd: 'lo.view', args: { page: p.key, v: v.key }, label: v.name, icon: v.icon || null, on: cur === v.key || ((p.views.find(q => q.key === cur) || {}).parent === v.key), col: 'select' }));
+    vs.forEach((v, i) => LO.btn('lo.v.' + p.key + '.' + v.key, cs[i][0], y, cs[i][1], 26, { cmd: 'lo.view', args: { page: p.key, v: v.key }, label: v.name, icon: v.icon || null, on: cur === v.key || ((/** @type {Partial<LoView>} */ (/** @type {LoView[]} */ (p.views).find(q => q.key === cur) || {})).parent === v.key), col: 'select' }));
   } else if (card) { G.icon(p.icon, cx + 2, y + 5, 'ink', 'amber', 16); LO.title(cx + 22, y + 13, x + w - cx - 24, o.title || p.name); }
   return { x: r.x, y: r.y + 29, w: r.w, h: r.h - 29 };
 };
@@ -215,15 +215,17 @@ LO.header = (r, p, o = {}) => {
 // ======================================================================= the sheets: full-screen lists
 // SHEETS[kind](sheet) -> {title, items: [{label, hint, icon, col, on, cmd, args, act}]}: a row runs its command (or
 // act) and the sheet closes
+/** @type {Record<string, string[]>} */
 const SHEET_NAMES = { voices: ['VOICES', 'star', 'Load a voice: the factory\'s or one you saved'], word: ['THE WORD', 'pVoice', 'The word picked: its sounds, how early, how it is said'], tracks: ['TRACKS', 'hand', 'Choose a track, or add one'], patterns: ['PATTERNS', 'pPattern', "Choose a pattern"], presets: ['PRESETS', 'star', 'Load a preset into the track'],
   songs: ['OPEN A SONG', 'open', 'Open a song'], grooves: ['GROOVES', 'star', 'Load a groove into the pattern'], inserts: ['INSERTS', 'link', "The strip's inserts"],
   slot: ['THIS INSERT', 'link', 'Remove, move or copy this insert'], slotTo: ['MOVE OR COPY TO', 'hand', 'Move or copy the insert to'], smooth: ['SMOOTH', 'stairs', 'How long a move takes'],
   pick: ['CHOOSE', 'caret', 'The choices'], views: ['VIEWS', 'more16', "Choose a view"] };
+/** @type {S88LoApi['SHEETS']} */
 const SHEETS = LO.SHEETS = {
-  tracks: () => ({ title: 'TRACKS', items: M.song.tracks.map((t, i) => ({ label: (i + 1) + ' ' + t.name, hint: D.MODE_NAME(t.mode), cmd: 'track.select', args: { t: i }, on: i === U.track, col: G.TRACK[i % 8] }))
+  tracks: () => ({ title: 'TRACKS', items: /** @type {LoItem[]} */ (M.song.tracks.map((t, i) => ({ label: (i + 1) + ' ' + t.name, hint: D.MODE_NAME(t.mode), cmd: 'track.select', args: { t: i }, on: i === U.track, col: G.TRACK[i % 8] })))
     .concat([{ head: 'ADD A TRACK' }, { label: '+ POLY', cmd: 'track.add', args: { mode: 0 } }, { label: '+ MONO', cmd: 'track.add', args: { mode: 1 } }, { label: '+ DRUMS', cmd: 'track.add', args: { mode: 3 } }]) // (greyed when the song is full: a tap says why)
-    .concat(C.when('track.add', { mode: 0 }) ? V.addTrackItems().filter(it => it.cmd === 'track.addPreset').map(it => ({ label: '+ ' + it.args.name, hint: it.hint, cmd: it.cmd, args: it.args })) : []) }), // (the presets: only when one can be added)
-  patterns: () => { const tr = V.tr(); return { title: tr.name + ': PATTERNS', items: tr.patterns.map((p, i) => ({ label: p.name + ' · ' + p.len + ' STEPS', cmd: 'pattern.queue', args: { t: U.track, value: i }, on: i === tr.cur, col: G.TRACK[U.track % 8] }))
+    .concat(C.when('track.add', { mode: 0 }) ? V.addTrackItems().filter(it => it.cmd === 'track.addPreset').map(it => ({ label: '+ ' + /** @type {CommandArgs} */ (it.args).name, hint: it.hint, cmd: it.cmd, args: it.args })) : []) }), // (the presets: only when one can be added)
+  patterns: () => { const tr = V.tr(); return { title: tr.name + ': PATTERNS', items: /** @type {LoItem[]} */ (tr.patterns.map((p, i) => ({ label: p.name + ' · ' + p.len + ' STEPS', cmd: 'pattern.queue', args: { t: U.track, value: i }, on: i === tr.cur, col: G.TRACK[U.track % 8] })))
     .concat(LO.newNotes(), [{ label: '+ NEW PATTERN', cmd: 'pattern.new' }, { label: 'DUPLICATE ' + V.pattern().name, cmd: 'pattern.dup' }, { label: 'INIT ' + V.pattern().name, cmd: 'pattern.clear' }, { label: 'DELETE ' + V.pattern().name, cmd: 'pattern.delete' }]) }; },
   // the track's inserts (MIX): a slot opens its sheet
   inserts: () => { const tr = V.tr(), l = V.inserts(tr); return { title: tr.name + ': INSERTS', items: l.map((x, i) => ({ label: (i + 1) + ' ' + x.type, hint: x.on === 0 ? 'BYPASSED' : '', cmd: 'lo.sheet', args: { kind: 'slot', slot: i } })) }; },
@@ -233,8 +235,8 @@ const SHEETS = LO.SHEETS = {
     return { title: tr.name + ' · ' + (s.slot + 1) + ' ' + x.type, items: [{ label: 'REMOVE', cmd: 'insert.remove', args: a }, { label: 'MOVE TO…', cmd: 'lo.sheet', args: { kind: 'slotTo', slot: s.slot, mode: 'move' } }, { label: 'COPY TO…', cmd: 'lo.sheet', args: { kind: 'slotTo', slot: s.slot, mode: 'copy' } }] }; },
   // where it goes: another slot of this strip (move), or the end of another strip's (a full one says so)
   slotTo: s => { const t = U.track, tr = V.tr(), x = V.inserts(tr)[s.slot], copy = s.mode === 'copy'; if (!x) return { title: tr.name + ': NO INSERT ' + (s.slot + 1), items: [] };
-    const cmd = copy ? 'insert.copy' : 'insert.move', here = copy ? [] : V.inserts(tr).map((q, j) => j === s.slot ? null : { label: 'SLOT ' + (j + 1) + ' HERE', hint: q.type, cmd, args: { t, slot: s.slot, to: j } }).filter(Boolean);
-    return { title: (copy ? 'COPY ' : 'MOVE ') + x.type + ' TO', items: here.concat(M.song.tracks.map((q, i) => (i === t && !copy) ? null : { label: (i + 1) + ' ' + q.name, hint: V.inserts(q).length >= 3 ? 'FULL' : V.inserts(q).length + '/3', col: G.TRACK[i % 8], cmd, args: { t, slot: s.slot, toT: i } }).filter(Boolean)) }; },
+    const cmd = copy ? 'insert.copy' : 'insert.move', here = /** @type {LoItem[]} */ (copy ? [] : V.inserts(tr).map((q, j) => j === s.slot ? null : { label: 'SLOT ' + (j + 1) + ' HERE', hint: q.type, cmd, args: { t, slot: s.slot, to: j } }).filter(Boolean));
+    return { title: (copy ? 'COPY ' : 'MOVE ') + x.type + ' TO', items: here.concat(/** @type {LoItem[]} */ (M.song.tracks.map((q, i) => (i === t && !copy) ? null : { label: (i + 1) + ' ' + q.name, hint: V.inserts(q).length >= 3 ? 'FULL' : V.inserts(q).length + '/3', col: G.TRACK[i % 8], cmd, args: { t, slot: s.slot, toT: i } }).filter(Boolean))) }; },
   // SMOOTH (PLAY): how long a move takes to arrive
   smooth: () => ({ title: 'SMOOTH', items: D.SMOOTH.map((n, v) => ({ label: n, hint: v === 0 ? 'AT ONCE' : '', cmd: 'perform.smooth', args: { v }, on: LO.smoothNow() === n })) }),
   presets: () => { const pk = V.presetPicker({}); return { title: pk.title, items: pk.items.map(it => ({ label: it.name, hint: it.cat, cmd: 'preset.load', args: { name: it.name } })) }; },
@@ -249,16 +251,16 @@ const SHEETS = LO.SHEETS = {
   pick: s => { const b = C.bind(s.cmd, s.args || {}), opts = LO.optsOf(s.cmd, s.args || {}), cur = LO.getOf(s.cmd, s.args || {});
     return { title: s.title || C.labelOf(s.cmd, s.args || {}), items: opts.map((op, i) => { const it = typeof op === 'string' ? { label: op } : op; return { label: it.label, hint: it.hint, icon: it.icon, col: it.col, leads: it.leads, on: cur === i, cmd: s.cmd, args: Object.assign({}, s.args, { value: i }), act: () => b.set(i) }; }) }; },
 };
-SHEETS.views = s => { const p = LO.page(s.page) || LO.page('notes'); return { title: p.name, items: LO.viewsOk(p).map(v => ({ label: v.name, cmd: 'lo.view', args: { page: p.key, v: v.key }, on: LO.viewOf(p.key) === v.key })) }; };
+SHEETS.views = s => { const p = /** @type {LoPage} */ (LO.page(s.page) || LO.page('notes')); return { title: p.name, items: LO.viewsOk(p).map(v => ({ label: v.name, cmd: 'lo.view', args: { page: p.key, v: v.key }, on: LO.viewOf(p.key) === v.key })) }; };
 LO.sheetDef = s => { const def = SHEETS[s.kind] && SHEETS[s.kind](s); return def; };
 // NEW NOTES (ARRANGE's cell menu, here in a track's PATTERNS): a new empty pattern for the scene you are on (its first
 // section; else the section chosen), as long as it, played there; NOTES opens on it
 LO.newNotes = () => {
-  const s = M.song, sc = s.scenes[s.curScene], k0 = sc ? s.sections.findIndex(q => q.scene === sc.id) : -1, k = k0 >= 0 ? k0 : (U.arrange.at | 0), a = { k, t: U.track };
+  const s = M.song, sc = s.scenes[/** @type {number} */ (s.curScene)], k0 = sc ? s.sections.findIndex(q => q.scene === sc.id) : -1, k = k0 >= 0 ? k0 : (U.arrange.at | 0), a = { k, t: U.track };
   return C.when('cell.newNotes', a) ? [{ label: '+ NEW NOTES · ' + ((E.sceneOf(s, k) || {}).name || 'HERE'), cmd: 'cell.newNotes', args: a }] : [];
 };
 function sheet() {
-  const s = lo().sheet, def = LO.sheetDef(s); if (!def) { lo().sheet = null; return; }
+  const s = /** @type {LoSheet} */ (lo().sheet), def = LO.sheetDef(s); if (!def) { lo().sheet = null; return; }
   const y0 = TOP, h = H - TOP;
   G.fill(0, y0, W, h, 'g2');
   // (it may hold a name: cut, not a lint. One too long to show large is at the size of the other words, whole)
@@ -271,7 +273,7 @@ function sheet() {
 // ======================================================================= what a thing does: a long press, or ? then a tap
 // (in the words of a finger: a tap, a double tap). A value's card can also type it (the number pad), reset it, and
 // modulate or automate it: what a right-click does on HI-RES.
-const touchWords = s => String(s).replace(/[Dd]ouble-click/g, m => m[0] === 'D' ? 'Double-tap' : 'double-tap').replace(/[Rr]ight-click/g, m => m[0] === 'R' ? 'Press and hold' : 'press and hold').replace(/\b([Cc])lick(s?)\b/g, (m, c, p) => (c === 'C' ? 'Tap' : 'tap') + p);
+const touchWords = (/** @type {unknown} */ s) => String(s).replace(/[Dd]ouble-click/g, m => m[0] === 'D' ? 'Double-tap' : 'double-tap').replace(/[Rr]ight-click/g, m => m[0] === 'R' ? 'Press and hold' : 'press and hold').replace(/\b([Cc])lick(s?)\b/g, (m, c, p) => (c === 'C' ? 'Tap' : 'tap') + p);
 LO.tipOf = h => touchWords((h && (h.tip || (h.cmd && C.tipOf(h.cmd)))) || '');
 K.tapHook = (h, x, y, e) => {
   LO.pointer = (e && e.pointerType) || 'mouse';
@@ -282,12 +284,12 @@ K.tapHook = (h, x, y, e) => {
   return false;
 };
 // the actions a long press offers on a value: TYPE, RESET; on a destination, MODULATE and AUTOMATE
-const cardActs = h => {
+const cardActs = (/** @type {Region | null | undefined} */ h) => {
   if (!h) return [];
-  const out = [];
-  if (h.set && h.min != null && h.max != null && h.get) out.push({ id: 'type', label: 'TYPE', cmd: 'dialog.answer', tip: 'Type a value with the number pad', act: () => LO.numpad(String(h.tip || 'A VALUE').split(/[.:]/)[0].slice(0, 30), h) });
-  if (h.set && h.def != null) out.push({ id: 'reset', label: 'RESET', cmd: 'dialog.answer', tip: 'Reset', act: () => h.set(h.def) });
-  else if (h.dbl) out.push({ id: 'reset', label: 'RESET', cmd: 'dialog.answer', tip: 'Reset', act: () => h.dbl() });
+  const out = /** @type {CardAct[]} */ ([]);
+  if (h.set && h.min != null && h.max != null && h.get) out.push({ id: 'type', label: 'TYPE', cmd: 'dialog.answer', tip: 'Type a value with the number pad', act: () => LO.numpad(String(h.tip || 'A VALUE').split(/[.:]/)[0].slice(0, 30), /** @type {LoValueHooks} */ (h)) });
+  if (h.set && h.def != null) out.push({ id: 'reset', label: 'RESET', cmd: 'dialog.answer', tip: 'Reset', act: () => /** @type {LoValueHooks} */ (h).set(/** @type {number} */ (h.def)) });
+  else if (h.dbl) out.push({ id: 'reset', label: 'RESET', cmd: 'dialog.answer', tip: 'Reset', act: () => /** @type {() => void} */ (h.dbl)() });
   (h.extra || []).forEach(x => { if (C.when(x.cmd, x.args || {})) out.push(x); });
   // (the manual at this control's command, if it has one there)
   const H = window.S88App.help; if (h.cmd && H && H.find(h.cmd)) out.push({ id: 'help', label: 'HELP', cmd: 'help.open', args: { cmd: h.cmd }, tip: 'What this is for, in the manual' });
@@ -327,7 +329,7 @@ LO.targetLint = (from = 0) => {
     const s = Math.min(h.w, h.h); if (s < LO.MIN - 0.01) K.lint.set('target:' + h.id, { id: h.id, text: '(a target ' + Math.round(h.w) + 'x' + Math.round(h.h) + ': smaller than ' + LO.MIN + ' px)', need: LO.MIN, have: Math.floor(s) });
   }
 };
-const boundsLint = (from, R) => {
+const boundsLint = (/** @type {number} */ from, /** @type {Rect} */ R) => {
   for (let i = from; i < K.hits.length; ++i) { const h = K.hits[i]; if (h.layer) continue; if (h.x < R.x - 0.5 || h.y < R.y - 0.5 || h.x + h.w > R.x + R.w + 0.5 || h.y + h.h > R.y + R.h + 0.5) K.lint.set('bounds:' + h.id, { id: h.id, text: '(outside the page: ' + Math.round(h.x) + ',' + Math.round(h.y) + ' ' + Math.round(h.w) + 'x' + Math.round(h.h) + ')', need: Math.round(h.x + h.w), have: R.x + R.w }); }
 };
 
@@ -340,7 +342,7 @@ const boundsLint = (from, R) => {
 LO.query = search => { const m = /[?&]lores=([01])(&|$)/.exec(search || ''); return m ? m[1] === '1' : null; };
 LO.phone = (w, h, coarse) => !!coarse && (w < 1024 || h < 640);
 // iOS or iPadOS (an iPad's web view says Macintosh, but has a touch screen)
-LO.ios = nav => !!nav && (/iPhone|iPad|iPod/.test(nav.userAgent || '') || (/Macintosh/.test(nav.userAgent || '') && nav.maxTouchPoints > 1));
+LO.ios = nav => !!nav && (/iPhone|iPad|iPod/.test(nav.userAgent || '') || (/Macintosh/.test(nav.userAgent || '') && /** @type {number} */ (nav.maxTouchPoints) > 1));
 LO.startMode = () => {
   const q = typeof location !== 'undefined' ? LO.query(location.search) : null; if (q != null) return q;
   if (M.plugin && LO.ios(typeof navigator !== 'undefined' ? navigator : null)) return LO.phone(typeof innerWidth === 'number' ? innerWidth : 1024, typeof innerHeight === 'number' ? innerHeight : 640, true);
@@ -370,7 +372,7 @@ LO.frame = () => {
   try {
     if (l.sheet) { const h0 = K.hits.length; sheet(); boundsLint(h0, { x: 0, y: TOP, w: W, h: H - TOP }); }
     else {
-      const page = l.tab === 'more' ? (LO.page(l.card) && l.card ? LO.page(l.card) : LO.page('more')) : LO.page(l.tab) || LO.pages[0];
+      const page = /** @type {LoPage} */ (l.tab === 'more' ? (LO.page(l.card) && l.card ? LO.page(l.card) : LO.page('more')) : LO.page(l.tab) || LO.pages[0]);
       G.fill(R.x, R.y, R.w, R.h, 'face');
       G.clip(R.x, R.y, R.w, R.h);
       const h0 = K.hits.length;
@@ -378,8 +380,8 @@ LO.frame = () => {
       boundsLint(h0, R);
       tabBar();
     }
-  } catch (err) { G.text(8, 60, 'ERROR: ' + err.message, 'rec', 'small'); V.errors.push(String(err && err.stack || err)); if (typeof console !== 'undefined') console.error(err); }
-  try { transport(); } catch (err) { V.errors.push(String(err && err.stack || err)); }
+  } catch (err) { G.text(8, 60, 'ERROR: ' + /** @type {Error} */ (err).message, 'rec', 'small'); V.errors.push(String(err && /** @type {Error} */ (err).stack || err)); if (typeof console !== 'undefined') console.error(err); }
+  try { transport(); } catch (err) { V.errors.push(String(err && /** @type {Error} */ (err).stack || err)); }
   longPress();
   tipCard();
   LO.drawMenu();
