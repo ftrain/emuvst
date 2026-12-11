@@ -59,6 +59,8 @@ module.exports = (H, assert) => {
       assert.strictEqual(C.describe('track.wordsFrom', {}).value, 3, 'and the control shows the same number');
       assert(C.exec('track.wordsFrom', { value: 0 }) !== false && M.song.tracks[3].wordsFrom === -1, 'value=0: its own words');
       assert(C.exec('track.wordsFrom', { value: 4 }) !== false && M.song.tracks[3].wordsFrom === -1, 'itself: no choice, its own');
+      const byName = await window.S88Spl.run('track.wordsFrom value="' + M.song.tracks[2].name + '"', A.splHost);
+      assert(byName.ok && M.song.tracks[3].wordsFrom === 2, 'a track by its name: ' + byName.error);
       assert(!C.can('track.follow', { t: drums[0], value: 1 }) && /drum track follows nothing/.test(C.whyNot('track.follow', { t: drums[0], value: 1 })), 'DEGREE on a drum track: refused, and why');
       const bad = await window.S88Spl.run('track.select t=' + drums[0] + '\nnote.add notes=[{s: 0, n: 0}] words="la"', A.splHost);
       assert(!bad.ok, 'words on a drum track: refused');
