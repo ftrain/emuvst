@@ -30,6 +30,39 @@ and they are given here in brackets.
   each item working and merged; polish after the demo.
 - **Kept (2026-12-08):** the ROM cards' CUBE patches keep the sound the long-frame fix gave them (88211c4).
 
+## Built on 2026-12-11, for the demo: where each item below stands
+
+All of this is merged on the working branch with its own tests passing. None of it has been heard or judged by Paul,
+and the walks have not been run over the new commands.
+
+- **1.2 Mangles in SPL** (spec 55): `mangle NAME ... end` blocks, the machine's mangles as scripts. Left: nothing known.
+- **1.3 / genres in SPL**: 516 genre scripts in ui/spl/genres with genres.spl and grooves.spl; tools/genres.js makes
+  ui/genres.json from them, byte for byte. Left: THE LIBRARY reading from grooves.spl.
+- **1.5 The console**: phrases, the roll, links, lessons, `sound`, `osc`, `fugue`, `rack`. Left: an `spl.open` for the
+  shipped scripts; Tab completion for lesson, sound and osc.
+- **1.6 THE RACKS**: ui/spl/racks.spl with east.spl and west.spl; the RACK, BOARD and AS A SCRIPT views. The block
+  instructions are built (spec 49: VCO, LADDER, FOLD, LPG, FUNC, SH, SLEW, QUANT, AND, OR, GREATER, DRIFT; the core and
+  the engine to the bit). Left: the rack modules' insides switched to these nodes; a gate and velocity into a LIVE
+  design; the blocks as FORMULA functions; the microcode VERSION bumped.
+- **1b THE STUDIOS** (spec 56): the tape, oscillator and granular cards as designs, the razor blade on AUDIO, four SPL
+  studies, a manual chapter. Left: THE GM CARD (needs the instrument set, about 140 MB, downloaded); granular per voice
+  with density and a random spray; band-limited squares; the menu on LO-RES.
+- **2.1 PAINT's photos**: done. **2.2 MOTION and 2.3 SOLID**: scenes in `song.video.motion`, drawn by the screen a frame
+  at a time into a clip slot, two SPL scripts in ui/spl/pictures. Left: the spec's sections (the code cites 43.21 and
+  43.22, and 43.21 is taken), the drawing moved into the chip with its cost in CHIP LOAD, camera keys, Newell's patches.
+- **3 The singer**: THE CUBE tab, THE THROAT fitted. Left: a second recorded cube (needs a recording).
+- **4 VSE-88 leftovers**: SING ALONG (tested with made tones only, never a voice), text on a cue, ad clips, BLOCKS'
+  pager. RENDER KARAOKE, the faces disk and the new RIVER: in work.
+- **6 Native input**: written, tested with a fake device (ctest s88capture). Left: built with SDL3, a real device.
+- **7 Code quality**: 14 of 23 LO-RES files strict, the loose baseline 169 to 108; fx, tables, mix and Morph.from
+  typed; AUDIO's commands declare writes. Left: lo-voice, lo-arrange, lo-sound, lo-mix, lo-table, lo-notes, lo-vid,
+  lo-paint, lo-console, lo-motion; a loaded and an unloaded Song, so fx, mix and progs can be required; the strict
+  check's 57 optional-parameter errors under the installed checker.
+- **8 The manual**: the karaoke effects and the studios chapters, MOTION and SOLID in VID's. Left: a picture of each
+  page (static plates from a shots run, at release).
+- **Tests**: several UI tests lean on what a test before left (a SOLO, a running transport, a 12-step pattern, a full
+  history). Each found was fixed in the test; a reset between tests in the harness would end the class.
+
 ## Next, in order
 
 ### 1. DESIGN, built out [ROADMAP-DONE 14's "Voices you design ...", item 6; spec 49]
