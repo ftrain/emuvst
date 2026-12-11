@@ -10,7 +10,7 @@ const U = window.S88State.U;
 const P = window.S88Spl;
 
 /** an example to start from: what a script looks like */
-const EXAMPLE = 'spl 1\n# a song written as a program\nsong.bpm value=124\nlet bars = 4\nrepeat 2 as i\n  say "PASS " + (i + 1) + ": " + len(song.tracks) + " TRACKS"\nend\n';
+const EXAMPLE = 'spl 1  # a song written as a program\nsong.bpm value=124\nlet bars = 4\nrepeat 2 as i\n  say "PASS " + (i + 1) + ": " + len(song.tracks) + " TRACKS"\nend\n';
 
 // the host the language is given: the commands as the page runs them (confirmed: the script is the answer), the song
 /** @type {Parameters<S88SplApi['run']>[1]} */
