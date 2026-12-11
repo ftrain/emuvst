@@ -23,6 +23,11 @@ and they are given here in brackets.
   under it); what builds (songs, genres, designs, racks, voices, the composer, the demos, the tests' set-ups) is SPL
   over the commands; the screens are views of both and hold no logic of their own; the library is SPL functions and
   microcode blocks. A tutorial is an SPL program run a step at a time, each step said, heard and undoable.
+  "Genres should also be written in SPL as should Mangles, etc, etc. Pretty much everything that can be should." A
+  genre is a script the JSON is generated from; a mangle is SPL compiled to the note microcode, never run on the audio
+  thread.
+- **The aim now (2026-12-11):** "get the roadmap cleared and demo a stable system, then we can tweak." Breadth first:
+  each item working and merged; polish after the demo.
 - **Kept (2026-12-08):** the ROM cards' CUBE patches keep the sound the long-frame fix gave them (88211c4).
 
 ## Next, in order
