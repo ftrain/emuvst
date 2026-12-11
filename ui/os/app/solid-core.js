@@ -1,11 +1,13 @@
-// STELLATE 88 core: SOLID's pure part (roadmap 2.3; docs/STELLATE88.md 43.22): low-poly solids on MOTION's stage and
+// STELLATE 88 core: SOLID's pure part (roadmap 2.3; docs/STELLATE88.md 43.34): low-poly solids on MOTION's stage and
 // timeline (motion-core.js). A solid is a mesh (the primitives, a lathe turned from a drawn profile, letters extruded
 // from the machine's drawing strokes, the teapot), sized, turned by its pose (r about Z, then rx about X, then ry
 // about Y, as the DVE turns a picture: R = Ry Rx Rz), placed on the stage (z behind its plane), seen by a camera that
 // goes round the stage's middle, lit by two lights and the room. Drawn with a depth buffer into the frame's palette
 // indexes: FLAT (a shade a face), GOURAUD (a shade a corner, run across the face) or WIRE (its edges); a shade is a
-// step of the colour's row of the palette (sixteen, dark to light), dithered between two steps if asked. Sines are
-// the DVE's table, so a pose makes the same pixels everywhere. What it draws is counted for the chip's budget:
+// step of the colour's row of the palette (sixteen, dark to light), dithered between two steps if asked. The screen
+// builds the mesh (SO.mesh) and loads it into the chip in the scene list (SO.encode, Q12); the chip turns, sees,
+// lights and fills it in fixed point with the DVE's sines (SO.drawQ here is src/vse88/Motion.cpp written out, integer
+// for integer), so a pose makes the same pixels everywhere. What it draws is counted for the chip's budget: corners,
 // triangles and pixels. Defines window.S88Solid (and module.exports in node), and MO.solid.
 (function (root) {
 'use strict';
@@ -61,8 +63,8 @@ const fitted = m => {
   for (const p of m.v) r = Math.max(r, Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]));
   return mesh(m.v.map(p => p.map((q, k) => (q - c[k]) / r)), m.f);
 };
-// Newell's teapot, low-poly: its body and lid turned from the profile curves of his drawing (the rim, the body, the
-// bottom; the lid and its knob), its handle and spout tubes along curves near his
+// The teapot, low-poly, the graphics labs' old test object: its body and lid turned from the profile curves of the
+// classic drawing (the rim, the body, the bottom; the lid and its knob), its handle and spout tubes along curves near it
 SO.teapot = n => {
   const seg = Math.max(2, Math.round(n / 4));
   const body = bezier([[1.4, 2.4], [1.3375, 2.53], [1.4375, 2.53], [1.5, 2.4]], 2).concat(bezier([[1.5, 2.4], [1.75, 1.875], [2, 1.35], [2, 0.9]], seg).slice(1), bezier([[2, 0.9], [2, 0.45], [1.5, 0.225], [1.5, 0.15]], seg).slice(1), [[0, 0.15]]);
@@ -90,7 +92,7 @@ SO.mesh = shape => {
   let m = cache.get(key); if (m) return m;
   m = shape.kind === 'BALL' ? SO.ball(n) : shape.kind === 'TUBE' ? SO.tube(n) : shape.kind === 'CONE' ? SO.cone(n) : shape.kind === 'RING' ? SO.ring(n) : shape.kind === 'LATHE' ? SO.lathe(shape.pts, n)
     : shape.kind === 'LETTER' ? SO.letters(shape.text) : shape.kind === 'TEAPOT' ? SO.teapot(n) : SO.cube();
-  m.fn = m.f.map((/** @type {number[]} */ f) => { // (Newell's own way to a face's normal: good for any flat face)
+  m.fn = m.f.map((/** @type {number[]} */ f) => { // (a face's normal as the sum over its edges: good for any flat face)
     let x = 0, y = 0, z = 0; for (let i = 0; i < f.length; ++i) { const a = m.v[f[i]], b = m.v[f[(i + 1) % f.length]]; x += (a[1] - b[1]) * (a[2] + b[2]); y += (a[2] - b[2]) * (a[0] + b[0]); z += (a[0] - b[0]) * (a[1] + b[1]); }
     const d = Math.hypot(x, y, z) || 1; return [x / d, y / d, z / d]; });
   m.vn = m.v.map(() => [0, 0, 0]);
@@ -104,63 +106,84 @@ SO.mesh = shape => {
 };
 // a mesh in the chip's memory: a corner 6 bytes, a face 4
 SO.bytes = shape => { const m = SO.mesh(shape); return m.v.length * 6 + m.f.length * 4; };
-// ======================================================================= turning and seeing
-/** rows of R = Ry Rx Rz (degrees): r about Z first, then rx about X, then ry about Y */
-SO.turnOf = (r, rx, ry) => {
-  const a = turn(r), b = turn(rx), c = turn(ry), cz = cos(a), sz = sin(a), cx = cos(b), sx = sin(b), cy = cos(c), sy = sin(c);
-  return [[cy * cz + sy * sx * sz, -cy * sz + sy * sx * cz, sy * cx], [cx * sz, cx * cz, -sx], [-sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx]];
+// ======================================================================= the mesh in the scene list (43.34)
+// (MO.encode's, after a solid's path): its corners, a count, each x, y, z then its normal's x, y, z (Q12: a ball of
+// radius 1 is 4096); its faces, a count, each a count of corners (3..8), their places, then the face's normal (Q12);
+// its edges, a count, each two corners
+/** @param {number[]} out @param {MotionShape} shape */
+SO.encode = (out, shape) => {
+  const m = SO.mesh(shape), Lm = MO.LIMITS, q = (/** @type {number} */ v) => clamp(Math.round(v * 4096), -8192, 8192);
+  const nv = Math.min(m.v.length, Lm.verts); out.push(nv);
+  for (let i = 0; i < nv; ++i) out.push(q(m.v[i][0]), q(m.v[i][1]), q(m.v[i][2]), q(m.vn[i][0]), q(m.vn[i][1]), q(m.vn[i][2]));
+  const fs = m.f.map((/** @type {number[]} */ f, /** @type {number} */ k) => [f, m.fn[k]]).filter((/** @type {any[]} */ x) => x[0].length >= 3 && x[0].length <= Lm.faceN && x[0].every((/** @type {number} */ i) => i < nv)).slice(0, Lm.faces);
+  out.push(fs.length); for (const [f, n] of fs) out.push(f.length, ...f, q(n[0]), q(n[1]), q(n[2]));
+  const es = m.e.filter((/** @type {number[]} */ e) => e[0] < nv && e[1] < nv).slice(0, Lm.edges); out.push(es.length); for (const e of es) out.push(e[0], e[1]);
+};
+// ======================================================================= the chip's half: turning, seeing, shading
+// (src/vse88/Motion.cpp, integer for integer: the angles 1024ths of a turn, the sines the DVE's Q12, the stage in
+// sixteenths of a pixel, the depth too)
+const fdiv = MO.fdiv, turnQ = MO.turnQ, isin = DV.sin, icos = DV.cos;
+const qmul = (/** @type {number} */ a, /** @type {number} */ b) => fdiv(a * b + 2048, 4096);
+/** rows of R = Ry Rx Rz, Q12 (angles in 1024ths): az about Z first, then ax about X, then ay about Y */
+SO.matQ = (az, ax, ay) => {
+  const sx = isin(ax), cx = icos(ax), sy = isin(ay), cy = icos(ay), sz = isin(az), cz = icos(az), sxsz = qmul(sx, sz), sxcz = qmul(sx, cz);
+  return [[qmul(cy, cz) + qmul(sy, sxsz), -qmul(cy, sz) + qmul(sy, sxcz), qmul(sy, cx)], [qmul(cx, sz), qmul(cx, cz), -sx], [-qmul(sy, cz) + qmul(cy, sxsz), qmul(sy, sz) + qmul(cy, sxcz), qmul(cy, cx)]];
 };
 /** @param {number[][]} m @param {number[]} p */
-const mul = (m, p) => [m[0][0] * p[0] + m[0][1] * p[1] + m[0][2] * p[2], m[1][0] * p[0] + m[1][1] * p[1] + m[1][2] * p[2], m[2][0] * p[0] + m[2][1] * p[1] + m[2][2] * p[2]];
+const mulQ = (m, p) => [0, 1, 2].map(r => fdiv(m[r][0] * p[0] + m[r][1] * p[1] + m[r][2] * p[2] + 2048, 4096));
 // the palette's row a colour is in, as sixteen steps dark to light: 32 up, its hue's sixteen; below, the greys' (16..31)
 SO.ramp = col => (col >= 32 ? 32 + (((col - 32) >> 4) << 4) : 16);
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 // what the chip is charged: a corner turned and seen 48, a triangle set up 160, a pixel 2 (FLAT) or 4 (GOURAUD), one
-// more dithered, an edge's pixel 3
-SO.COST = { corner: 48, tri: 160, flat: 2, gouraud: 4, dither: 1, wire: 3, shape: 64 };
-// a light's way (to it), from where it is round the stage (az, degrees from in front toward the right) and above (el)
-/** @param {{ az: number, el: number }} l */
-const lightDir = l => { const a = turn(l.az), e = turn(l.el); return [sin(a) * cos(e), sin(e), -cos(a) * cos(e)]; };
-// a solid drawn at its pose into the frame, behind what the depth buffer (o.z, made here, the scene's) already holds:
-// { px, cost, tris }. o.scene: its camera, lights and room
-SO.draw = (bm, shape, pose, o = {}) => {
-  const P = SO.COST, sc = o.scene || MO.defScene(), cam = Object.assign({ yaw: 0, pitch: 0, eye: 400 }, sc.cam), m = SO.mesh(shape), at = MO.place(shape, pose);
-  if (!o.z || o.z.length !== bm.w * bm.h) o.z = new Float32Array(bm.w * bm.h).fill(Infinity);
-  const zb = o.z, W = bm.w, H = bm.h, eye = clamp(cam.eye || 400, 64, 4000), size = (shape.w / 2) * (at.s == null ? 100 : at.s) / 100;
-  const T = SO.turnOf(-(at.r || 0), -(at.rx || 0), at.ry || 0), V = SO.turnOf(0, cam.pitch || 0, -(cam.yaw || 0)); // (r is clockwise on the screen, as MOTION's shapes turn; rx tips its top toward the eye; the camera's pitch lifts it to look down)
-  const ox = at.x - W / 2, oy = H / 2 - at.y, oz = at.z || 0;
-  // each corner: turned, placed, seen: [screen x, screen y, depth], and its place in the world for the lights
-  const sv = m.v.map((/** @type {number[]} */ p) => { const q = mul(T, p), w = mul(V, [q[0] * size + ox, q[1] * size + oy, q[2] * size + oz]), zc = eye + w[2]; return zc < 8 ? null : [W / 2 + w[0] * eye / zc, H / 2 - w[1] * eye / zc, zc]; });
-  const lights = (sc.lights || []).filter((/** @type {any} */ l) => l && l.level > 0).map((/** @type {any} */ l) => ({ d: lightDir(l), k: l.level / 100 })), amb = clamp((sc.amb == null ? 20 : sc.amb) / 100, 0, 1);
-  /** @param {number[]} nrm the brightness of a face that looks this way, 0..1 */
-  const lit = nrm => { let v = amb; for (const l of lights) v += l.k * Math.max(0, nrm[0] * l.d[0] + nrm[1] * l.d[1] + nrm[2] * l.d[2]); return clamp(v, 0, 1); };
+// more dithered, an edge's pixel 3, an edge set up 16
+SO.COST = { corner: 48, tri: 160, flat: 2, gouraud: 4, dither: 1, wire: 3, edge: 16, shape: 64 };
+const FAR = 1 << 19, EDGE = 16384; // (the depth's and a corner's furthest, in sixteenths: a corner beyond is drawn from there)
+// a solid drawn at its place into the frame, behind what the depth buffer (ctx.z, made here, the scene's) already
+// holds: { px, cost, tris }. ctx.cam: the camera, the room and the lights now (MO.CAM_NUMS, Q8)
+SO.drawQ = (bm, sh, at, ctx) => {
+  const P = SO.COST, m = sh.mesh, W = bm.w, H = bm.h, cam = ctx.cam || [0, 0, 400 * 256, 20 * 256, 0, 0, 0, 0, 0, 0];
+  if (!ctx.z) ctx.z = new Int32Array(W * H).fill(0x7FFFFFFF);
+  const zb = ctx.z, eye = Math.min(4000, Math.max(64, fdiv(cam[2], 256))), ws = sh.w * at.s, D = 4096 * 3200;
+  const T = SO.matQ(-at.turn, -turnQ(at.rx), turnQ(at.ry)), V = SO.matQ(0, turnQ(cam[1]), -turnQ(cam[0])); // (the turn is clockwise on the screen, as MOTION's shapes turn; a tip brings its top toward the eye; the camera's pitch lifts it to look down)
+  const ox = fdiv(at.x, 16) - W * 8, oy = H * 8 - fdiv(at.y, 16), oz = fdiv(at.z, 16);
+  // each corner: turned, sized, placed, seen: [screen x, screen y, depth] (null: at or behind the eye)
+  const sv = m.v.map((/** @type {number[]} */ p) => {
+    const q = mulQ(T, p), w = mulQ(V, [fdiv(q[0] * ws, D) + ox, fdiv(q[1] * ws, D) + oy, fdiv(q[2] * ws, D) + oz]), zc = eye * 16 + w[2];
+    return zc < 128 ? null : [clamp(W * 8 + fdiv(w[0] * eye * 16, zc), -EDGE, EDGE), clamp(H * 8 - fdiv(w[1] * eye * 16, zc), -EDGE, EDGE), Math.min(FAR, zc)];
+  });
+  const lights = /** @type {{ d: number[], k: number }[]} */ ([]);
+  for (const l of [[cam[4], cam[5], cam[6]], [cam[7], cam[8], cam[9]]]) { const lv = fdiv(l[2], 256); if (lv <= 0) continue; const a = turnQ(l[0]), e = turnQ(l[1]); lights.push({ d: [qmul(isin(a), icos(e)), isin(e), -qmul(icos(a), icos(e))], k: fdiv(Math.min(100, lv) * 4096, 100) }); }
+  const amb = fdiv(clamp(fdiv(cam[3], 256), 0, 100) * 4096, 100);
+  /** @param {number[]} n how bright a face that looks this way is (Q12, 0..4096) */
+  const lit = n => { let v = amb; for (const l of lights) v += fdiv(l.k * Math.max(0, fdiv(n[0] * l.d[0] + n[1] * l.d[1] + n[2] * l.d[2], 4096)), 4096); return clamp(v, 0, 4096); };
   let px = 0, cost = P.shape + m.v.length * P.corner, tris = 0;
-  const col = shape.col & 255;
-  if (shape.shade === 'WIRE') {
+  const col = sh.col;
+  if (sh.shade === 2) { // WIRE: the edges, nearer than what is there
     for (const e of m.e) { const a = sv[e[0]], b = sv[e[1]]; if (!a || !b) continue;
-      if (Math.max(a[0], b[0]) < 0 || Math.min(a[0], b[0]) >= W || Math.max(a[1], b[1]) < 0 || Math.min(a[1], b[1]) >= H) continue;
-      const n = Math.max(Math.abs(Math.floor(b[0]) - Math.floor(a[0])), Math.abs(Math.floor(b[1]) - Math.floor(a[1]))) || 1; let k = 0;
-      R.walk(Math.floor(a[0]), Math.floor(a[1]), Math.floor(b[0]), Math.floor(b[1]), (/** @type {number} */ x, /** @type {number} */ y) => { const z = a[2] + (b[2] - a[2]) * (k++ / n) - 1; if (x >= 0 && y >= 0 && x < W && y < H && z <= zb[y * W + x]) { zb[y * W + x] = z; bm.px[y * W + x] = col; px++; } }); }
-    return { px, cost: cost + m.e.length * 16 + px * P.wire, tris: 0 };
+      if (Math.max(a[0], b[0]) < 0 || Math.min(a[0], b[0]) >= W * 16 || Math.max(a[1], b[1]) < 0 || Math.min(a[1], b[1]) >= H * 16) continue;
+      const x0 = fdiv(a[0], 16), y0 = fdiv(a[1], 16), x1 = fdiv(b[0], 16), y1 = fdiv(b[1], 16), n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; let k = 0;
+      R.walk(x0, y0, x1, y1, (/** @type {number} */ x, /** @type {number} */ y) => { const z = a[2] + fdiv((b[2] - a[2]) * k++, n) - 16; if (x >= 0 && y >= 0 && x < W && y < H && z <= zb[y * W + x]) { zb[y * W + x] = z; bm.px[y * W + x] = col; px++; } }); }
+    return { px, cost: cost + m.e.length * P.edge + px * P.wire, tris: 0 };
   }
-  const ramp = SO.ramp(col), gour = shape.shade === 'GOURAUD', dith = !!shape.dither, per = (gour ? P.gouraud : P.flat) + (dith ? P.dither : 0);
-  const vi = gour ? m.vn.map((/** @type {number[]} */ nrm) => lit(mul(T, nrm))) : null;
+  const ramp = SO.ramp(col), gour = sh.shade === 1, dith = !!sh.dither, per = (gour ? P.gouraud : P.flat) + (dith ? P.dither : 0);
+  const vi = gour ? m.vn.map((/** @type {number[]} */ n) => lit(mulQ(T, n))) : null;
   m.f.forEach((/** @type {number[]} */ f, /** @type {number} */ fk) => {
-    const fi = gour ? 0 : lit(mul(T, m.fn[fk]));
+    const fi = gour ? 0 : lit(mulQ(T, m.fn[fk]));
     for (let t = 1; t + 1 < f.length; ++t) {
       const a = sv[f[0]], b = sv[f[t]], c = sv[f[t + 1]]; if (!a || !b || !c) continue;
       const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-      if (area <= 1e-9) continue; // (its back, or edge on: a solid is closed; on the screen y is down, so a front face reads this way round)
+      if (area <= 0) continue; // (its back, or edge on: a solid is closed; on the screen y is down, so a front face reads this way round)
       tris++; cost += P.tri;
-      const xa = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5)), xb = Math.min(W - 1, Math.floor(Math.max(a[0], b[0], c[0]) - 0.5)), ya = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5)), yb = Math.min(H - 1, Math.floor(Math.max(a[1], b[1], c[1]) - 0.5));
+      const xa = Math.max(0, fdiv(Math.min(a[0], b[0], c[0]) + 7, 16)), xb = Math.min(W - 1, fdiv(Math.max(a[0], b[0], c[0]) - 8, 16));
+      const ya = Math.max(0, fdiv(Math.min(a[1], b[1], c[1]) + 7, 16)), yb = Math.min(H - 1, fdiv(Math.max(a[1], b[1], c[1]) - 8, 16));
       const ia = vi ? vi[f[0]] : fi, ib = vi ? vi[f[t]] : fi, ic = vi ? vi[f[t + 1]] : fi;
       for (let y = ya; y <= yb; ++y) for (let x = xa; x <= xb; ++x) {
-        const qx = x + 0.5, qy = y + 0.5;
-        const w0 = ((b[0] - qx) * (c[1] - qy) - (b[1] - qy) * (c[0] - qx)) / area, w1 = ((c[0] - qx) * (a[1] - qy) - (c[1] - qy) * (a[0] - qx)) / area, w2 = 1 - w0 - w1;
-        if (w0 < 0 || w1 < 0 || w2 < 0) continue;
-        const z = w0 * a[2] + w1 * b[2] + w2 * c[2], i = y * W + x; if (z >= zb[i]) continue;
-        zb[i] = z; const v = (w0 * ia + w1 * ib + w2 * ic) * 15;
-        bm.px[i] = ramp + clamp(dith ? Math.floor(v + BAYER[(y & 3) * 4 + (x & 3)] / 16) : Math.round(v), 0, 15); px++;
+        const qx = x * 16 + 8, qy = y * 16 + 8;
+        const e0 = (b[0] - qx) * (c[1] - qy) - (b[1] - qy) * (c[0] - qx), e1 = (c[0] - qx) * (a[1] - qy) - (c[1] - qy) * (a[0] - qx), e2 = area - e0 - e1;
+        if (e0 < 0 || e1 < 0 || e2 < 0) continue;
+        const z = fdiv(e0 * a[2] + e1 * b[2] + e2 * c[2], area), i = y * W + x; if (z >= zb[i]) continue;
+        zb[i] = z; const v = gour ? fdiv((e0 * ia + e1 * ib + e2 * ic) * 15, area) : ia * 15;
+        bm.px[i] = ramp + clamp(dith ? fdiv(v + BAYER[(y & 3) * 4 + (x & 3)] * 256, 4096) : fdiv(v + 2048, 4096), 0, 15); px++;
       }
     }
   });

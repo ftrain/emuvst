@@ -1,4 +1,4 @@
-// STELLATE 88: LO-RES MOTION and SOLID (docs/STELLATE88.md 43.21, 43.22; HI-RES's, os/hires/pages/v-motion.js). Two
+// STELLATE 88: LO-RES MOTION and SOLID (docs/STELLATE88.md 43.33, 43.34; HI-RES's, os/hires/pages/v-motion.js). Two
 // views of VID for a finger: the stage (HI-RES's own: a drag does what the tool says) across the top held upright, on
 // the left on its side; beside or under it the rows: the scene, the shapes to add (MOTION's flat ones, SOLID's
 // solids), the shape picked, the tools, the timeline's cursor and keys, the shape's settings and its pose at the

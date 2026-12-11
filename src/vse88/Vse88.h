@@ -148,6 +148,18 @@ struct Clip {
 constexpr int CLIP_SLOTS = 8;
 constexpr int CLIP_FRAMES = 64;  // the most a clip holds (4 MB of clip memory: a card's, not video RAM)
 
+// ---- MOTION and SOLID (43.33, 43.34): a scene drawn by the chip into a clip slot's frame -------------------------
+// The screen loads a scene list (integers: ui/os/app/motion-core.js's MO.encode) into a slot; sceneFrom reads it (null:
+// refused). Each frame the chip draws the scene at the time the screen gives (256ths of a sixteenth) into the slot's
+// scene frame, which a CLIP channel playing the slot shows in place of the clip's frames (the clip's palette, its
+// colour cycling and its page kept), and what it cost is the frame's (Chip::frameCost).
+constexpr int32_t SCENE_LIST_ID = 0x4D4F3031;  // ('MO01')
+struct Scene;
+struct SceneDraw { uint32_t cost = 0, pixels = 0, tris = 0; };
+std::shared_ptr<const Scene> sceneFrom(const int32_t *p, int n);
+// the scene at T into px (CLIP_PIXELS): the slot's clip's first frame under it if it says so, its sprites from the clip memory
+SceneDraw sceneDraw(const Scene &sc, int64_t T, const std::array<Clip, CLIP_SLOTS> &clips, uint8_t *px);
+
 // ---- the opacity envelope: an ADSR on notes, counted in frame periods ---------------------------------------------
 struct Adsr {
   bool on = false;
@@ -279,6 +291,12 @@ class Chip {
   bool cart = true;  // TYPE CARTRIDGE 1 in its slot (43.13): without it a cartridge face is drawn as SANS
   bool disk = true;  // FACES DISK 1 in the drive (43.32): without it a disk face is drawn as SANS
   std::array<Clip, CLIP_SLOTS> clips;
+  // MOTION and SOLID (43.33): a scene drawn into a slot each frame, at the time the screen gives it (256ths of a sixteenth)
+  std::array<std::shared_ptr<const Scene>, CLIP_SLOTS> scene;
+  std::array<int64_t, CLIP_SLOTS> sceneTime{};
+  // the scene in a slot drawn now at T (the tests, and the frame): what it cost
+  SceneDraw drawScene(int slot, int64_t T);
+  const std::vector<uint8_t> &sceneFrame(int slot) const { return sceneFrame_[size_t(slot & (CLIP_SLOTS - 1))]; }
 
   uint32_t budget() const { return CLOCK_HZ / uint32_t(fps_); }
   // What the next frame would cost, as the chip counts it: the channels that will be drawn, the pixels each covers.
@@ -312,6 +330,9 @@ class Chip {
   // each channel's wipe drawn once (the pattern generator computes it live; this is the emulator's copy)
   std::array<std::vector<uint8_t>, CHANNELS> ramp_;
   std::array<int, CHANNELS> rampId_{{-1, -1, -1, -1}};
+  std::array<std::vector<uint8_t>, CLIP_SLOTS> sceneFrame_;  // each slot's scene drawn (CLIP_PIXELS)
+  std::array<SceneDraw, CLIP_SLOTS> sceneLast_{};             // what drawing it last cost
+  bool sceneOnAir(int slot) const;                             // an audible CLIP channel plays the slot, and a scene is there
   void drawChannel(int i, int t, Picture &pic);
   void drawMaster(int t, Picture &pic);
   void drawTitle(Picture &pic) const;

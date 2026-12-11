@@ -1,4 +1,4 @@
-// STELLATE 88 page: VID's MOTION and SOLID views (docs/STELLATE88.md 43.21, 43.22): the two animation programs' screen,
+// STELLATE 88 page: VID's MOTION and SOLID views (docs/STELLATE88.md 43.33, 43.34): the two animation programs' screen,
 // one for both, as they share a stage and a timeline. The stage big on the left, where VID shows its picture: the
 // scene at the timeline's cursor (playing: at the song's place), the picked shape's path, keys and handle over it; a
 // drag on it does what the tool says (MOVE: a key where the cursor is; PATH: the shape's path; DRAW: a polygon's

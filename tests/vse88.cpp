@@ -896,6 +896,47 @@ static void pixel() {
   CHECK(two(WIPE_USER, pix(2, 0, {{PX_IN, 0, 0, 0, I_X}})) != two(WIPE_USER, nullptr), "a USER wipe wipes");
 }
 
+// MOTION and SOLID (43.33, 43.34): a scene list (ui/os/app/motion-core.js's MO.encode of a box that eases across and
+// turns, and a Gouraud cube that tips and spins on a CURVE) drawn into slot 3 and played by a CLIP channel: refused
+// when cut short; its cost in the frame's; the picture moves with its time; sixteen frames as a golden, which
+// tests/vse88.test.mjs holds the wasm chip to from the same list
+static const int32_t MOTION_LIST[] = {1297035313, 16, 1, 0, 0, 3, 1, 0, 0, 0, 0, 400, 20, -40, 40, 80, 120, 10, 0, 0, 2, 1, 2, 1, 0, 0, 0, 0, 1, 0, 60, 2, 0, 3, 0, 60, 100, 0, 100, 0, 0, 0, 0, 16, 0, 0, 260, 100, 0, 100, 90, 0, 0, 0, 0, 1, 4, -480, -320, 480, -320, 480, 320, -480, 320, 6, 120, 1, 0, 0, 0, 1, 1, 0, 120, 3, 0, 6, 0, 160, 100, 0, 100, 0, 20, 0, 0, 8, 0, 0, 160, 100, 100, 100, 0, 0, 90, 0, 16, 0, 0, 160, 100, 0, 100, 0, 20, 180, 0, 0, 8, -2363, -2363, -2363, -2365, -2365, -2365, 2363, -2363, -2363, 2365, -2365, -2365, 2363, 2363, -2363, 2365, 2365, -2365, -2363, 2363, -2363, -2365, 2365, -2365, -2363, -2363, 2363, -2365, -2365, 2365, 2363, -2363, 2363, 2365, -2365, 2365, 2363, 2363, 2363, 2365, 2365, 2365, -2363, 2363, 2363, -2365, 2365, 2365, 6, 4, 0, 3, 2, 1, 0, 0, -4096, 4, 4, 5, 6, 7, 0, 0, 4096, 4, 0, 1, 5, 4, 0, -4096, 0, 4, 3, 7, 6, 2, 0, 4096, 0, 4, 0, 4, 7, 3, -4096, 0, 0, 4, 1, 2, 6, 5, 4096, 0, 0, 12, 0, 3, 3, 2, 2, 1, 1, 0, 4, 5, 5, 6, 6, 7, 7, 4, 1, 5, 4, 0, 3, 7, 6, 2};
+static uint32_t motionRun(Chip &c) {
+  c.clips[3].frames.assign(1, std::vector<uint8_t>(size_t(CLIP_PIXELS), 0));
+  for (int i = 0; i < 256; ++i) c.clips[3].pal[size_t(i)] = Rgb12(i * 16);
+  c.scene[3] = sceneFrom(MOTION_LIST, int(sizeof MOTION_LIST / 4));
+  c.ch[0].gen = Gen::CLIP, c.ch[0].clip = 3, c.ch[0].fader = 255;
+  uint32_t h = 0;
+  for (int t = 0; t < 16; ++t) {
+    c.sceneTime[3] = t * 64;
+    c.tick();
+    h = h * 31 + c.picture().checksum();
+  }
+  return h;
+}
+static void motion() {
+  const int n = int(sizeof MOTION_LIST / 4);
+  CHECK(sceneFrom(MOTION_LIST, n) != nullptr, "the scene list is taken");
+  CHECK(sceneFrom(MOTION_LIST, n - 1) == nullptr && sceneFrom(MOTION_LIST + 1, n - 1) == nullptr, "cut short, or without its mark, it is refused");
+  Chip a(30), b(30);
+  const uint32_t h = motionRun(a);
+  CHECK(h == motionRun(b), "the same scene, the same pictures");
+  CHECK(h == 0x4235c3a9u, "the scene's golden: %08x", h);
+  const SceneDraw d = a.drawScene(3, 0);
+  CHECK(d.tris == 6 || d.tris == 4 || d.tris == 2, "the cube's faces toward the eye: %u", d.tris);
+  CHECK(d.pixels > 2000 && d.cost > d.pixels, "drawn and priced: %u pixels, %u cycles", d.pixels, d.cost);
+  Chip c(30);
+  c.clips[3].frames.assign(1, std::vector<uint8_t>(size_t(CLIP_PIXELS), 0));
+  c.ch[0].gen = Gen::CLIP, c.ch[0].clip = 3, c.ch[0].fader = 255;
+  c.tick();
+  const uint32_t bare = c.lastCost();
+  c.scene[3] = sceneFrom(MOTION_LIST, n);
+  c.tick();
+  CHECK(c.lastCost() == bare + c.drawScene(3, 0).cost, "the scene's cost is the frame's: %u + %u", bare, c.lastCost() - bare);
+  c.ch[0].mute = true;
+  CHECK(c.frameCost() == 0, "a scene no channel plays costs nothing");
+}
+
 int main() {
   blends();
   envelope();
@@ -919,6 +960,7 @@ int main() {
   vram();
   wide();
   pixel();
+  motion();
   if (fails) {
     std::printf("vse88: %d failures\n", fails);
     return EXIT_FAILURE;

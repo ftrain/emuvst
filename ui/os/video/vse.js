@@ -26,6 +26,10 @@
 //   cycle(slot, ranges)               a slot's colour cycling alone (43.18), its frames and palette kept
 //   prog(ch, slot, ints|null) -> bool a channel's pixel microcode (43.20): slot 0 its USER source, 1 its USER effect,
 //                                     2 its USER wipe; ints as S88Pix.encode makes them (null: none). false: refused
+//   scene(slot, ints|null) -> bool    MOTION and SOLID (43.33): a scene list (S88Motion.encode's) into a clip slot, which
+//                                     the chip draws each frame a CLIP channel plays the slot (null: none). false: refused
+//   sceneTime(slot, t)                the slot's scene's time now, in 256ths of a sixteenth
+//   sceneDraw(slot, t) -> {px, cost, pixels, tris} | null   the slot's scene drawn now at t (the tests)
 //   pitch([{start, len, note}])       the karaoke pitch bars now
 //   noteOn(ch, note, vel)   noteOff(ch, note)   allOff()
 //   tick() -> bool                    a frame period; true if it drew a new picture
@@ -80,6 +84,13 @@ const wasm = (/** @type {VseModule} */ m) => {
       return n;
     },
     cycle,
+    scene(slot, ints) {
+      if (!m._vse_scene || !m._vse_scene_buf || !m.HEAP32) return false;
+      if (!ints || !ints.length) { m._vse_scene(slot, 0); return true; }
+      m.HEAP32.set(ints, m._vse_scene_buf(ints.length) >> 2); return m._vse_scene(slot, ints.length) === 1;
+    },
+    sceneTime: (slot, t) => { if (m._vse_scene_time) m._vse_scene_time(slot, t | 0); },
+    sceneDraw(slot, t) { if (!m._vse_scene_draw) return null; const cost = m._vse_scene_draw(slot, t | 0), p = m._vse_scene_px(slot); return { px: m.HEAPU8.slice(p, p + 64000), cost, pixels: m._vse_scene_stat(0), tris: m._vse_scene_stat(1) }; },
     pitch(bars) { m._vse_pitch_clear(); for (const b of bars || []) m._vse_pitch_add(b.start | 0, b.len | 0, b.note | 0); },
     noteOn: (ch, n, v) => m._vse_note_on(ch, n, v),
     noteOff: (ch, n) => m._vse_note_off(ch, n),
@@ -143,6 +154,10 @@ for (const k of /** @type {(keyof VseChip)[]} */ (['start', 'set', 'master', 'te
 X.disk = on => { const b = /** @type {Partial<VseChip>} */ (be); if (b.disk) b.disk(on); };
 // (type: a backend may not have it)
 X.type = (font, size, str) => be && be.type ? be.type(font, size, str) : null;
+// (scene, sceneTime, sceneDraw: a backend without MOTION's drawing takes no scene, 43.33)
+X.scene = (slot, ints) => be && be.scene ? be.scene(slot, ints) : false;
+X.sceneTime = (slot, t) => { if (be && be.sceneTime) be.sceneTime(slot, t); };
+X.sceneDraw = (slot, t) => be && be.sceneDraw ? be.sceneDraw(slot, t) : null;
 // (prog: a backend without the pixel microcode takes none)
 X.prog = (ch, slot, ints) => be && be.prog ? be.prog(ch, slot, ints) : false;
 })();

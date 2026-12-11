@@ -1,12 +1,14 @@
-// STELLATE 88 core: MOTION and SOLID, the VSE-88's animation programs (roadmap 2.2, 2.3; docs/STELLATE88.md 43.21,
-// 43.22): their model and commands, no drawing (os/hires/pages/v-motion.js draws them, two views of VID; LO-RES:
+// STELLATE 88 core: MOTION and SOLID, the VSE-88's animation programs (roadmap 2.2, 2.3; docs/STELLATE88.md 43.33,
+// 43.34): their model and commands, no drawing (os/hires/pages/v-motion.js draws them, two views of VID; LO-RES:
 // os/lores/lo-motion.js). A scene (song.video.motion, four at most) is shapes on a stage, each with keys on a
 // timeline in bars and beats; MOTION's shapes are flat (lines, boxes, ovals, polygons, text, a PAINT picture as a
-// sprite), SOLID's are low-poly solids on the same stage and timeline, with the scene's camera and lights. The pure
-// part is motion-core.js and solid-core.js (S88Motion, S88Solid). A scene is on the air through a slot of the clip
-// memory: the chip's driver asks vid.liveClip for each slot each frame, and a scene that plays into it gives the
-// frame drawn at the song's place (stopped: at the timeline's cursor), which any channel's CLIP source plays, mixed,
-// keyed and wiped as a clip is. Every action is a command of plain arguments, so a script (SPL) builds a scene.
+// sprite), SOLID's are low-poly solids on the same stage and timeline, with the scene's camera and lights (keyed too,
+// if asked). The pure part is motion-core.js and solid-core.js (S88Motion, S88Solid). A scene is on the air through a
+// slot of the clip memory: the chip's driver asks vid.liveScene for each slot each frame, and a scene that plays into
+// it gives its scene list and the song's place (stopped: the timeline's cursor); the chip draws it (43.33), and any
+// channel's CLIP source plays it, mixed, keyed and wiped as a clip is. The stage on the screen draws with the chip's
+// arithmetic written out in JavaScript (MA.render), the same pixels. Every action is a command of plain arguments, so
+// a script (SPL) builds a scene.
 (function () {
 'use strict';
 const Host = window.S88Host, M = window.S88, C = window.S88C, A = window.S88App, St = window.S88State, U = St.U;
@@ -67,22 +69,20 @@ MA.cost = (s, k) => {
   const budget = MA.budget(s), fps = MA.fps(s);
   return { cost: r.cost, budget, fps, rate: MO.rate(r.cost, budget, fps), pixels: r.pixels, tris: r.tris, bytes: MO.bytes(sc), ram: vid.CLIP_RAM };
 };
-/** @type {Record<number, { key: string, sc: MotionScene, clip: any, notes: unknown, own: unknown, held: number }>} */
-const live = {};
-// the frame a slot plays now, if a scene plays into it (the first that does; null: the song's own clip). Over the
-// budget the scene keeps a frame for as many frame periods as it cost, as the chip does: the rate drops, never a frame
-vid.liveClip = (s, slot) => {
+/** @type {Record<number, any>} */
+const blanks = {};
+// the scene that plays into a slot now (the first that does; null: the song's own clip): the chip draws it (43.33), a
+// frame each frame period it is free, over the slot's own clip's first frame (or a blank clip of the default palette,
+// loaded for its palette), at the song's place (stopped: the timeline's cursor, the scene shown; else its start). Its
+// list is made again only when the scene or its notes change; its cost is the frame's, so over the budget the chip
+// keeps a frame for as many frame periods as it cost: the rate drops, never a frame
+vid.liveScene = (s, slot) => {
   const l = MA.scenes(s), k = l.findIndex(sc => !!sc && (sc.slot | 0) === slot && sc.shapes.length > 0); if (k < 0) return null;
   const sc = /** @type {MotionScene} */ (l[k]), play = vid.playing(), fps = MA.fps(s);
-  const was = live[slot];
   let t = play ? MA.songTime(s) : (MA.ui().scene | 0) === k ? MA.at(s) : 0;
   if (play) { const q = (s.bpm || 120) * 4 / 60 / fps; t = Math.floor(t / q) * q; } // (a frame period's worth of the song)
-  const own = PT.clip(s, slot), key = t + ':' + (sc.track | 0) + ':' + (sc.track >= 0 && s.tracks[sc.track] ? s.tracks[sc.track].cur | 0 : 0);
-  if (was && was.sc === sc && was.own === own && (was.key === key || (play && was.held > 1 && was.held--)) && was.notes === (sc.track >= 0 ? s.tracks[sc.track] : null)) return was.clip;
-  const r = MA.render(s, k, t); if (!r) return null;
-  const clip = { n: 1, pal: MA.palOf(s, sc), frames: [r.px], cycle: own ? own.cycle : undefined };
-  live[slot] = { key, sc, clip, notes: sc.track >= 0 ? s.tracks[sc.track] : null, own, held: Math.ceil(r.cost / MA.budget(s)) };
-  return clip;
+  const own = PT.clip(s, slot), clip = own || blanks[slot] || (blanks[slot] = { blank: 1, n: 1, pal: defPal(), frames: [new Uint8Array(MO.W * MO.H)] });
+  return { clip, list: MO.listOf(sc, { notes: MA.notesOf(s, sc), base: !!own }).ints, t: Math.floor(t * 256) };
 };
 // the channels that play a scene's slot
 MA.onAir = (s, sc) => [0, 1, 2, 3].filter(i => { const c = vid.chan(s, i); return c.gen === 'CLIP' && (c.clip | 0) === (sc.slot | 0); });
@@ -262,7 +262,7 @@ C.defs('vid', [
 ]);
 /** @type {Record<string, string>} */
 const ADD_TIPS = { LINE: 'a line', BOX: 'a box', OVAL: 'an oval', POLY: 'a polygon: so many sides, or corners you draw', TEXT: 'a line of text in the drawing letters', SPRITE: 'a PAINT picture as a sprite: its part that is not key',
-  CUBE: 'a cube', BALL: 'a ball', TUBE: 'a tube', CONE: 'a cone', RING: 'a ring', LATHE: 'a lathe: a profile you draw, turned about its axis', LETTER: 'letters, extruded', TEAPOT: 'Newell\'s teapot' };
+  CUBE: 'a cube', BALL: 'a ball', TUBE: 'a tube', CONE: 'a cone', RING: 'a ring', LATHE: 'a lathe: a profile you draw, turned about its axis', LETTER: 'letters, extruded', TEAPOT: 'the teapot, the graphics labs\' old test object' };
 /** @type {Record<string, [string, string, number, number]>} */
 const CAM = { yaw: ['CAMERA ROUND', 'The camera goes round the stage\'s middle, in degrees', -360, 360], pitch: ['CAMERA UP', 'The camera lifted to look down on the stage, in degrees', -90, 90], eye: ['EYE', 'How far the eye is from the stage. Nearer is deeper', 64, 4000] };
 /** @type {Record<string, [string, string, number, number]>} */

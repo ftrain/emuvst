@@ -738,6 +738,9 @@ uint32_t Chip::frameCost() const {
       if (!k.frames.empty()) cost += cycleCost(k.cycle);
     }
   }
+  // MOTION and SOLID (43.33): each scene on the air, once however many channels play it, as it cost to draw
+  for (int k = 0; k < CLIP_SLOTS; ++k)
+    if (sceneOnAir(k)) cost += sceneLast_[size_t(k)].cost;
   // the master: a cycle a pixel for each of TRAILS and FRAME ECHO, half for the scanlines, the title's band of lines
   if (master.trails > 0) cost += PIXELS;
   if (master.echo > 0 && !isWide()) cost += PIXELS;  // (WIDE: no STUTTER, its buffer the picture's)
@@ -748,10 +751,27 @@ uint32_t Chip::frameCost() const {
   return cost;
 }
 
+bool Chip::sceneOnAir(int slot) const {
+  if (!scene[size_t(slot)]) return false;
+  for (int i = 0; i < CHANNELS; ++i)
+    if (ch[size_t(i)].gen == Gen::CLIP && (ch[size_t(i)].clip & (CLIP_SLOTS - 1)) == slot && audible(i)) return true;
+  return false;
+}
+
+SceneDraw Chip::drawScene(int slot, int64_t T) {
+  const size_t k = size_t(slot & (CLIP_SLOTS - 1));
+  auto &f = sceneFrame_[k];
+  if (f.size() != size_t(CLIP_PIXELS)) f.assign(size_t(CLIP_PIXELS), 0);
+  sceneLast_[k] = scene[k] ? sceneDraw(*scene[k], T, clips, f.data()) : SceneDraw{};
+  return sceneLast_[k];
+}
+
 bool Chip::tick() {
   for (auto &c : ch) c.envelope.tick(c.env);
   bool drew = false;
   if (debt_ == 0) {  // the chip is free: start (and, in the model, finish) the next frame now, at this frame's time
+    for (int k = 0; k < CLIP_SLOTS; ++k)  // (MOTION and SOLID, 43.33: the scenes on the air drawn first, their cost the frame's)
+      if (sceneOnAir(k)) drawScene(k, sceneTime[size_t(k)]);
     lastCost_ = frameCost();
     render(t_, pic_);
     ++drawn_;
@@ -779,8 +799,15 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
   }
   else if (c.gen == Gen::CLIP) {
     const Clip &k = clips[size_t(c.clip & (CLIP_SLOTS - 1))];
+    const auto &sf = sceneFrame_[size_t(c.clip & (CLIP_SLOTS - 1))];
     int n = int(k.frames.size());
-    if (!n) { c.frame.px.fill(0); c.frame.pal.fill(0); }
+    if (scene[size_t(c.clip & (CLIP_SLOTS - 1))] && sf.size() == size_t(CLIP_PIXELS)) {  // (a scene drawn into the slot, 43.33: its frame, the clip's palette)
+      if (!isWide()) std::copy(sf.begin(), sf.end(), c.frame.px.begin());
+      else for (int y = 0; y < H; ++y) { const uint8_t *row = &sf[size_t((y * CLIP_H / H) * CLIP_W)]; for (int x = 0; x < W; ++x) c.frame.px[size_t(y * W + x)] = row[x * CLIP_W / W]; }
+      c.frame.pal = k.pal;
+      if (!k.cycle.empty()) cyclePalette(c.frame.pal, k.cycle, t, fps_, master.tempo);
+      clipLook(c.frame, t, &c.knob);
+    } else if (!n) { c.frame.px.fill(0); c.frame.pal.fill(0); }
     else {
       // From its note's start (a clip is played as a sample): through to B, then A..B again, or back and forth
       int a = c.loopA < 0 ? 0 : c.loopA >= n ? n - 1 : c.loopA, b = c.loopB > 0 && c.loopB <= n ? c.loopB : n;

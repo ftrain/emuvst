@@ -197,6 +197,24 @@ VSE_API uint8_t *vse_clip_frame(int slot, int i) {
 VSE_API uint16_t *vse_clip_pal(int slot) { return slot >= 0 && slot < vse88::CLIP_SLOTS ? the().clips[size_t(slot)].pal.data() : nullptr; }
 VSE_API int vse_clip_frames(int slot) { return slot >= 0 && slot < vse88::CLIP_SLOTS ? int(the().clips[size_t(slot)].frames.size()) : 0; }
 
+// MOTION and SOLID (43.33, 43.34): the screen writes a scene list's n integers at vse_scene_buf(n), then loads them
+// into a slot (n 0: the slot's scene taken away). 1 if taken, 0 if refused (the slot then has none). Each frame period
+// the screen gives the slot's time, in 256ths of a sixteenth; the chip draws the scene at it when a channel plays it.
+namespace { std::vector<int32_t> sceneBuf; vse88::SceneDraw sceneGot; }
+VSE_API int32_t *vse_scene_buf(int n) { sceneBuf.assign(size_t(n < 1 ? 1 : n > (1 << 22) ? (1 << 22) : n), 0); return sceneBuf.data(); }
+VSE_API int vse_scene(int slot, int n) {
+  if (slot < 0 || slot >= vse88::CLIP_SLOTS) return 0;
+  auto sc = n > 0 && size_t(n) <= sceneBuf.size() ? vse88::sceneFrom(sceneBuf.data(), n) : nullptr;
+  the().scene[size_t(slot)] = sc;
+  return sc ? 1 : 0;
+}
+VSE_API void vse_scene_time(int slot, int t) { if (slot >= 0 && slot < vse88::CLIP_SLOTS) the().sceneTime[size_t(slot)] = t; }
+// (the tests, and a frame drawn for the screen: the slot's scene drawn now at t; its cost returned, its pixels and
+// triangles from vse_scene_stat (0, 1), its frame (CLIP_PIXELS) at vse_scene_px)
+VSE_API unsigned vse_scene_draw(int slot, int t) { if (slot < 0 || slot >= vse88::CLIP_SLOTS) return 0; sceneGot = the().drawScene(slot, t); return sceneGot.cost; }
+VSE_API unsigned vse_scene_stat(int k) { return k == 0 ? sceneGot.pixels : k == 1 ? sceneGot.tris : sceneGot.cost; }
+VSE_API const uint8_t *vse_scene_px(int slot) { return slot >= 0 && slot < vse88::CLIP_SLOTS && !the().sceneFrame(slot).empty() ? the().sceneFrame(slot).data() : nullptr; }
+
 // The pitch bars (43.11): cleared, then each of the singer's notes near now added (start and length in 1/16 steps
 // from now, the pitch)
 VSE_API void vse_pitch_clear() { the().title.bars.clear(); }

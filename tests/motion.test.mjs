@@ -1,4 +1,4 @@
-// MOTION's and SOLID's pure parts (docs/STELLATE88.md 43.21, 43.22), in node: the timeline (tweens, a key that waits
+// MOTION's and SOLID's pure parts (docs/STELLATE88.md 43.33, 43.34), in node: the timeline (tweens, a key that waits
 // for a note, a velocity that scales a move, a pitch that picks a position, a path followed), the shapes rasterised
 // into a frame of palette indexes, and the solids (meshes, the depth buffer, shading down a row of the palette),
 // with what each costs the chip.
@@ -118,7 +118,7 @@ T('GOURAUD runs the shade across a face; a dither mixes two steps; WIRE is the e
 T('the depth buffer: the nearer solid covers the farther whatever the order; farther is smaller; the camera goes round', () => {
   const two = (za, zb) => { const sc = MO.defScene(); sc.shapes.push(MO.defShape('CUBE', { w: 100, col: 40, dither: 0, keys: [key(0, { z: za })] }), MO.defShape('CUBE', { w: 100, col: 200, dither: 0, keys: [key(0, { x: 180, z: zb })] })); return MO.render(sc, 0).px; };
   const mid = 100 * 320 + 175; assert(two(0, 100)[mid] < 48 && two(0, 100)[mid] >= 32, 'the first is nearer'); assert(two(100, 0)[mid] >= 192, 'the second is nearer');
-  const far = MO.render(solid('CUBE', {}, { z: 400 }), 0), nearer = MO.render(solid('CUBE', {}, {}), 0); assert(Math.abs(far.pixels * 4 - nearer.pixels) < nearer.pixels * 0.1, 'twice as far, a quarter the pixels');
+  const far = MO.render(solid('CUBE', {}, { z: 400 }), 0), nearer = MO.render(solid('CUBE', {}, {}), 0); assert(Math.abs(far.pixels * 4 - nearer.pixels) < nearer.pixels * 0.15, 'twice as far, about a quarter the pixels (its front face is nearer than its middle): ' + far.pixels + ', ' + nearer.pixels);
   const sc = solid('CUBE', { dither: 0 }, {}); sc.cam.yaw = 45; const r = MO.render(sc, 0); assert.strictEqual(r.tris, 4, 'two faces from a corner');
   const pot = solid('TEAPOT', { n: 12 }, { ry: 0 }), a = hash(MO.render(pot, 0).px); pot.shapes[0].keys.push(key(16, { ry: 360 })); pot.bars = 1;
   assert.notStrictEqual(hash(MO.render(pot, 4).px), a, 'a spin is other pixels'); assert.strictEqual(hash(MO.render(pot, 0).px), a);
