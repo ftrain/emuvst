@@ -7011,9 +7011,13 @@ taken out):
    corners and the mid's width too), `note.add` keeping a note's slide, accent and the rest, a kit's pad loaded alone
    keeping its own note. Their shared words are the `songs` library: `setup`, `tracks`, `sequence`, `beat`, `lane`,
    `sub`, `part`, `again`.)*
-5. The factory's designs and the genres' recipes as scripts.
-6. The tests' set-ups as SPL.
-7. THE CONSOLE: one typed line on every surface that runs SPL, its output read out (a live region on the accessible
-   surface, docs/ACCESSIBLE.md): the whole machine by typing, the way a screen reader user wants it.
+5. THE CONSOLE: one typed line on every surface that runs SPL, its output read out (a live region on the accessible
+   surface, docs/ACCESSIBLE.md): the whole machine by typing, the way a screen reader user wants it. Next after the
+   demo songs (Paul, 2026-12-11: a blind user asks for help or types commands "and we wouldn't be working around the UX
+   at all. It would essentially be a musical command line/REPL. And you know who else would love that? LLMS"): the
+   commands are already a typed, refusing, undoable vocabulary (`tools/spl.js --commands` lists it), so a person, a
+   screen reader and a model all drive the machine the same way.
+6. The factory's designs and the genres' recipes as scripts.
+7. The tests' set-ups as SPL.
 8. The algorithms: the band's composer and the genre machinery, once SPL is fast enough (a run compiled to closures,
    synchronous between commands).

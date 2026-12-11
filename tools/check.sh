@@ -1,6 +1,7 @@
 #!/bin/zsh
 # STELLATE 88's checks, in three tiers (docs/ROADMAP-DONE.md section 4). Run from anywhere in a checkout:
 #
+# (Day to day: node tools/test.mjs, CLAUDE.md. This is for a change to the engine and the builds.)
 #   zsh tools/check.sh quick     what the change can affect (CHANGED_FROM=<rev>, default HEAD: the uncommitted work)
 #   zsh tools/check.sh full      before a release: both builds, every test, the fuzzers for a while each (FUZZ_SECONDS),
 #                                the UI's walks long and on a new seed (SEED, FUZZ); failures and replays in build/full/
@@ -92,7 +93,7 @@ quick)
   fi
   [ $UI = 1 ] && typecheck
   [ $UI = 1 ] && core_test
-  { [ $UI = 1 ] || [ $ENGINE = 1 ]; } && ui_tests QUICK=1
+  { [ $UI = 1 ] || [ $ENGINE = 1 ]; } && { step "the fast suite (tools/test.mjs)"; node tools/test.mjs | grep -vE '^ok|^     (ok|[0-9]+ of)' || true; [ ${pipestatus[1]} = 0 ] || FAILED=1; }
   ;;
 full)
   build_all
@@ -119,7 +120,7 @@ full)
     echo "(no build-fuzz: tests/fuzz/fuzz.cmake says how to make it; the fuzzers are skipped)"
   fi
   core_test
-  ui_tests QUICK=0 SEED="$SEED" FUZZ=${FUZZ:-5000} > >(tee "$OUT/ui.log")
+  ui_tests WALK=1 QUICK=0 SEED="$SEED" FUZZ=${FUZZ:-5000} > >(tee "$OUT/ui.log")
   # LO-RES by touch at three phone sizes each way (with the scripted touch tests, which reach what a walk can't) (on its side 320, 400, 433 wide; upright 480, 560, 640 high)
   for g in "LO_W=320" "LO_W=400" "LO_W=433" "LO_H=480" "LO_H=560" "LO_H=640"; do
     step "the LO-RES touch walk ($g)"
