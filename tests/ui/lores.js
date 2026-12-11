@@ -778,6 +778,8 @@ module.exports = (H, assert) => {
       assert(M.song.pron && M.song.pron[word], 'said this way in this song: ' + JSON.stringify(M.song.pron));
       if (!U.lo.sheet) tapId('lo.n.word');
       row('AS THE DICTIONARY HAS IT'); assert(!(M.song.pron && M.song.pron[word] != null), 'as the dictionary has it');
+      if (!U.lo.sheet) tapId('lo.n.word');
+      row('PUT IT AWAY'); assert.strictEqual(U.words.pick, -1, 'PUT IT AWAY'); assert(H.touched.has('words.pick'), 'by a finger');
     });
     while (json() !== start && V.canUndo()) V.undo();
     assert.strictEqual(json(), start, 'undo');

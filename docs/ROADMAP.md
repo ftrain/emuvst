@@ -40,6 +40,16 @@ DESIGN.
 4. **THE BLOCKS**: every node kind with its page in the manual and a sound to hear it by. Blocks you make (a group of
    nodes saved as one, with its own inputs, outputs and knobs) can be used in any design. Then VOICE DESIGN and the
    **USER oscillator** (per voice, the harder one) are built from them.
+5. **SPL, the Stellate Programming Language, v1** (Paul, 2026-12-11: "a little scripting language that gives total
+   access to the engine, video, etc. ... It should define not just outputs but the entire application state. There'd
+   be an editor in utils"). A line language over the core's commands, not over the song's data: each statement a
+   command by its id with its arguments (so every guard, refusal and tip holds, and each new feature is scriptable the
+   day its command exists), with variables, arithmetic, bounded loops and reads of the song (`song.tracks[2].name`).
+   A script RUN from an empty machine ends in a state: a song or a genre written as a program. A run is one undo
+   step. Its editor on DESIGN (UTILS) with RUN, the line that failed and why, and the commands to insert by name.
+   Sandboxed: no JavaScript, only commands and reads. Off the audio thread: the microcode stays the real-time layer.
+   Versioned and frozen at a release, as the microcode is. Later (not v1): handlers (`on beat`, `on note`, `on bar
+   17`) run at frame rate, and scripts kept with a song and shared.
 
 ### 2. VSE-88: the picture programs [ROADMAP-DONE "three picture programs"; spec 43.18, 43.19]
 
