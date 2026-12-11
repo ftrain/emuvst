@@ -161,6 +161,37 @@ module.exports = (H, assert) => {
       await run('lesson nosuch'); assert(errs().some(s => /NO LESSON CALLED NOSUCH/.test(s)), 'a lesson there is not');
     } finally { C.exec('transport.stop', {}); A.consoleReset(); U.console.cur = null; U.console.links = null; U.console.prefill = ''; A.setSong(start); H.frames(1); }
   };
+  T['console: sound and osc: what the track could play and what its operator could be, as numbered links; one chosen is put on and heard, another number tries another, undo steps back'] = async () => {
+    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 60)); // (room under the history's cap)
+    const errs = () => U.console.log.filter(e => e.k === 'err').map(e => e.s), heard = [], hp = A.hearPattern; A.hearPattern = (t, p) => { heard.push({ t, n: p.notes.length, len: p.len }); };
+    try {
+      const t = M.song.tracks.findIndex(x => x.mode === 1 && x.patterns && x.patterns.length), tr = () => M.song.tracks[t], was = tr().patch.name;
+      await run('in track ' + (t + 1)); await run('sound');
+      assert(said().some(s => /SOUNDS, BY KIND/.test(s)) && U.console.links.some(l => l.line === 'sound bass') && U.console.links[U.console.links.length - 1].label === 'MORE', 'sound: the kinds as links, a page of them: ' + said().join('|'));
+      await run('sound bass'); const list = U.console.links.map(l => l.line);
+      assert(list.length === 10 && /^sound use /.test(list[0]) && /^sound bass \/2$/.test(list[9]) && said().some(s => /PAGE 1 OF/.test(s)), 'a kind\'s sounds, nine to a page and MORE: ' + list.join('|'));
+      const h = Doc.history.length; heard.length = 0; await run('2');
+      const name = list[1].replace(/^sound use /, '');
+      assert(tr().patch.name === name && Doc.history.length === h + 1 && heard.length === 1 && heard[0].t === t && said().some(s => /NOW PLAYS/.test(s)), 'a number puts the sound on, one undo step, and plays it: ' + tr().patch.name + ' ' + said().join('|'));
+      await run('3'); assert(tr().patch.name === list[2].replace(/^sound use /, '') && heard.length === 2, 'another number tries another from the same list');
+      await run('undo'); await run('undo'); assert(tr().patch.name === was, 'undo steps back to the sound it had');
+      await run('sound 303 acid'); assert(U.console.links.some(l => l.line === 'sound use 303 ACID'), 'part of a name finds a sound');
+      await run('sound use nosuch thing'); assert(errs().some(s => /NO SOUND CALLED NOSUCH THING/.test(s)), 'a sound there is not');
+      // the operator: its kind, then its wave; the selection heard when there is one
+      await run('osc a'); assert(said().some(s => /OPERATOR A: \w+/.test(s)) && U.console.links.map(l => l.label).join(' ') === 'OFF OSC FM TABLE PD PLUCK SAMPLE VOICE DRUM', 'osc: what it is, the kinds it could be: ' + said().join('|'));
+      const h2 = Doc.history.length; await run(String(1 + U.console.links.findIndex(l => l.label === 'PD')));
+      assert(tr().patch.ops[0].type === 'PD' && Doc.history.length === h2 + 1 && said().some(s => /IS NOW PD .*HEAR/.test(s)), 'a kind put on and heard: ' + said().join('|'));
+      await run(String(1 + U.console.links.findIndex(l => l.label === 'OSC'))); assert(tr().patch.ops[0].type === 'OSC', 'another number, another kind');
+      await run('osc wave'); const waves = U.console.links.map(l => l.label); assert(waves.includes('SAW') && waves.includes('PULSE'), 'osc wave: the waves: ' + waves.join(' '));
+      await run('= c2 c3 c2 eb'); await run('sel bar 1'); heard.length = 0; await run('osc wave pulse');
+      assert(M.WAVES[tr().patch.ops[0].wave] === 'PULSE' && heard.some(x => x.n === 4) && said().some(s => /HEAR THE SELECTION/.test(s)), 'a wave put on, the selection heard with it');
+      await run('undo'); assert(M.WAVES[tr().patch.ops[0].wave] !== 'PULSE', 'undo: the wave it had');
+      await run('osc b'); assert(U.op === 1 && said().some(s => /OPERATOR B:/.test(s)), 'osc b: the second operator');
+      await run('osc nosuch'); assert(errs().some(s => /NO KIND OF OPERATOR/.test(s)), 'a kind there is not');
+      // a drum track: its kits
+      const d = M.song.tracks.findIndex(x => x.mode === 3); await run('in track ' + (d + 1)); await run('sound 808'); assert(U.console.links.some(l => l.line === 'sound use 808') && said().some(s => /KIT/.test(s)), 'a drum track: kits: ' + said().join('|'));
+    } finally { A.hearPattern = hp; U.op = 0; A.consoleReset(); U.console.cur = null; U.console.links = null; A.setSong(start); H.frames(1); }
+  };
   T['console: HI-RES, ` opens the strip typing; Return runs, Tab completes, up brings a line back, Escape closes; the lints hold'] = async () => {
     const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
     try {
@@ -202,6 +233,12 @@ module.exports = (H, assert) => {
       assert(H.hit('lo.con.link0') && H.hit('lo.con.link4') && A.lesson().at === 0, 'the lesson\'s links, a button each');
       tapId('lo.con.link0'); await settle(); await settle(); H.frames(1); assert(A.lesson() && A.lesson().at === 1, 'NEXT by touch: ' + JSON.stringify(A.lesson()));
       lints('the CONSOLE card in a lesson');
+      // a list to choose from: four to a page and MORE, a button each
+      await A.consoleLine('lesson stop'); await A.consoleLine('in track ' + (t + 1)); await A.consoleLine('osc'); H.frames(2);
+      assert(U.console.links.map(l => l.label).join(' ') === 'OFF OSC FM TABLE MORE' && H.hit('lo.con.link4'), 'osc: the kinds four to a page: ' + U.console.links.map(l => l.label).join(' '));
+      lints('the CONSOLE card with a list');
+      tapId('lo.con.link4'); await settle(); H.frames(1); assert(U.console.links.map(l => l.label).join(' ') === 'PD PLUCK SAMPLE VOICE MORE', 'MORE: the next page');
+      tapId('lo.con.link0'); await settle(); H.frames(1); assert(M.song.tracks[t].patch.ops[U.op | 0].type === 'PD', 'a kind chosen by touch');
     } finally { U.console.cur = null; U.console.links = null; K.edit = null; U.lo.card = ''; C.exec('transport.stop', {}); C.exec('view.lores', { on: 0 }); H.frames(2); A.consoleReset(); A.setSong(start); H.frames(1); }
   };
   return T;

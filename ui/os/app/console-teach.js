@@ -7,6 +7,9 @@
 // AGAIN, BACK (the step undone), SHOW (the notes in the line to edit), STOP. A step is one undo step. Between steps the
 // machine is the learner's: what they change stays, and the next step builds on what is there. No drawing here: the
 // links are the console's (HI-RES's strip types their number, LO-RES's card makes each a button).
+// Here too the words that choose a sound by ear: `sound` (what the track could play: the presets by kind) and `osc`
+// (what its operator could be: its kind, its wave), each a list of numbered links; one chosen is put on and heard at
+// once (the selection, or a note), another number tries another, undo steps back. How a sound is chosen unseen.
 (function () {
 'use strict';
 const C = window.S88C, Doc = window.S88Doc, M = window.S88;
@@ -95,6 +98,75 @@ K.WORDS.lesson = async (/** @type {string[]} */ ws) => {
 K.after.push(line => { if (!L || /^\s*lesson\b/.test(line)) return; const co = U.console;
   if (!co.links) { co.links = WAYS.map(l => ({ label: l[0], line: l[1] })); return; }
   if (!co.links.some(x => x.line === 'lesson next')) { co.links.push({ label: 'LESSON: NEXT', line: 'lesson next' }); K.out('[' + co.links.length + '] LESSON: NEXT'); } });
-K.reset.push(() => { L = null; });
+K.reset.push(() => { L = null; last = null; });
+
+// ============================================================ a sound chosen by ear: sound, osc
+const D = window.S88D;
+/** the list last offered, kept while its sounds are tried: a number after one tries another @type {{ label: string, line: string }[] | null} */
+let last = null;
+const perPage = () => U.lo && U.lo.on ? 4 : 9; // (LO-RES: a button each, five to its row with MORE)
+/** a list offered as links, a page of it @param {[string, string][]} all @param {number} page @param {string} more (the line that lists the next page) */
+const offerList = (all, page, more) => {
+  const PAGE = all.length === perPage() + 1 ? all.length : perPage(), pages = Math.max(1, Math.ceil(all.length / PAGE)), p = Math.max(1, Math.min(pages, page)), ls = all.slice((p - 1) * PAGE, p * PAGE);
+  if (p < pages) ls.push(['MORE', more + ' /' + (p + 1)]);
+  links(ls); last = U.console.links ? U.console.links.slice() : null;
+};
+const again = () => { if (last) U.console.links = last.slice(); };
+/** hear the track as it now sounds: the console's selection if it has notes, else one note (the pattern's first, or
+ * a C; a drum track's chosen pad) @param {number} t @returns {string} what was played */
+const audition = t => {
+  const tr = M.song.tracks[t]; if (!tr || !A.hearPattern) return '';
+  const cu = U.console.cur, pat = tr.patterns ? tr.patterns[tr.cur || 0] : null, sel = cu && K.trackHere() === t ? cu.sel : null;
+  if (sel && pat) { const ns = pat.notes.filter(x => x.s >= sel[0] && x.s < sel[1]).map(x => Object.assign({}, x, { s: x.s - sel[0] })); if (ns.length) { A.hearPattern(t, { len: sel[1] - sel[0], notes: ns }); return 'THE SELECTION'; } }
+  const n = tr.mode === 3 ? U.pad | 0 : pat && pat.notes.length ? pat.notes.reduce((m, x) => x.s < m.s ? x : m).n : tr.mode === 1 ? 36 : 60;
+  A.hearPattern(t, { len: 4, notes: [{ s: 0, n, l: 3 }] }); return tr.mode === 3 ? 'PAD ' + (n + 1) : 'A NOTE';
+};
+const front = () => { const t = K.trackHere(), tr = M.song.tracks[t]; if (!tr) { K.err('NO TRACK HERE'); return null; } if (tr.mode === 4) { K.err('AN AUDIO TRACK PLAYS ITS CLIPS: IT HAS NO SOUND TO CHOOSE'); return null; }
+  if (U.track !== t) C.exec('track.select', { t }); return { t, tr, drum: tr.mode === 3 }; };
+/** sound: the kinds of sound; sound BASS (a kind, or part of a name): its sounds; sound use NAME: put on and heard */
+K.WORDS.sound = (/** @type {string[]} */ ws) => {
+  const f = front(); if (!f) return; const kind = f.drum ? 'kit' : 'patch', what = f.drum ? 'KIT' : 'SOUND';
+  const items = /** @type {{ name: string, cat?: string }[]} */ (A.presetPicker({ for: kind, t: f.t }).items), up = (/** @type {any} */ x) => String(x || '').toUpperCase();
+  let q = ws.join(' ').trim(), page = 1; const pm = /\s*\/(\d+)$/.exec(q); if (pm) { page = +pm[1]; q = q.slice(0, pm.index).trim(); }
+  if (/^use\b/i.test(q)) {
+    const name = up(q.slice(3).trim()), it = items.find(i => up(i.name) === name); if (!it) return K.err('NO ' + what + ' CALLED ' + name + '. sound LISTS THEM');
+    if (!C.exec('preset.load', { for: kind, name: it.name, t: f.t })) return K.err(it.name + ' WILL NOT LOAD HERE');
+    K.out(f.tr.name + ' NOW PLAYS ' + up(it.name) + (it.cat ? ' (' + up(it.cat) + ')' : '') + ': HEAR ' + (audition(f.t) || 'IT') + '. ANOTHER NUMBER TRIES ANOTHER; undo STEPS BACK.'); return again();
+  }
+  const cats = [...new Set(items.map(i => up(i.cat)).filter(Boolean))], Q = up(q);
+  if (!Q && cats.length > 1) { K.out(f.tr.name + (!f.drum && f.tr.patch && f.tr.patch.name ? ' PLAYS ' + up(f.tr.patch.name) : '') + '. ' + items.length + ' ' + what + 'S, BY KIND (sound PART OF A NAME FINDS ONE):'); return offerList(cats.map(c => /** @type {[string, string]} */ ([c, 'sound ' + c.toLowerCase()])), page, 'sound'); }
+  const hits = !Q ? items : items.filter(i => up(i.cat) === Q).concat(items.filter(i => up(i.cat) !== Q && up(i.name).includes(Q))); // (a kind's, then the names it is part of)
+  if (!hits.length) return K.err('NO ' + what + ' LIKE ' + Q + '. sound LISTS THE KINDS');
+  K.out((Q ? Q + ': ' : '') + hits.length + ' ' + what + (hits.length > 1 ? 'S' : '') + ' FOR ' + f.tr.name + (hits.length > perPage() + 1 ? ', PAGE ' + Math.min(page, Math.ceil(hits.length / perPage())) + ' OF ' + Math.ceil(hits.length / perPage()) : '') + '. A NUMBER PUTS ONE ON AND PLAYS IT:');
+  offerList(hits.map(i => /** @type {[string, string]} */ ([up(i.name), 'sound use ' + i.name])), page, 'sound ' + q);
+};
+const OPN = ['A', 'B', 'C', 'D'];
+/** osc: what the operator in front is, and the kinds it could be; osc b: operator B; osc wave: its waves;
+ * osc KIND, osc wave NAME: put on and heard */
+K.WORDS.osc = (/** @type {string[]} */ ws) => {
+  const f = front(); if (!f) return;
+  let w = ws.map(x => x.toUpperCase()); let page = 1; if (/^\/\d+$/.test(w[w.length - 1] || '')) page = +/** @type {string} */ (w.pop()).slice(1);
+  if (w[0] && OPN.includes(w[0])) { C.exec('op.select', { k: OPN.indexOf(w[0]) }); w = w.slice(1); }
+  const k = Math.max(0, Math.min(3, U.op | 0)), patch = /** @type {any} */ (f.drum ? ((f.tr.kit || [])[U.pad | 0] || {}).patch || (f.tr.kit || [])[U.pad | 0] : f.tr.patch), op = patch && patch.ops ? patch.ops[k] : null;
+  if (!op) return K.err('NO OPERATOR HERE');
+  const whose = f.tr.name + (f.drum ? ' PAD ' + ((U.pad | 0) + 1) : '') + ', OPERATOR ' + OPN[k];
+  // an operator's waves: an OSC's as its picker has them (the number each is in the song), another kind's by place
+  const names = /** @type {string[]} */ (op.type === 'OSC' ? D.WAVES : ((M.WAVE_NAMES || {})[op.type] || [])), vals = op.type === 'OSC' ? D.WAVE_VALS : names.map((_, i) => i);
+  const waves = names.map((n, i) => ({ n: String(n || '').toUpperCase(), v: vals[i] })).filter(x => x.n), waveNow = (waves.find(x => x.v === op.wave) || { n: '' }).n;
+  const put = (/** @type {string} */ label, /** @type {() => any} */ run, /** @type {string} */ now) => { const h0 = Doc.history.length; Doc.seal(); if (run() === false) return K.err('IT WILL NOT GO ON HERE'); Doc.seal(); Doc.collapse(h0, label.slice(0, 32));
+    K.out(whose + ' IS NOW ' + now + ': HEAR ' + (audition(f.t) || 'IT') + '. ANOTHER NUMBER TRIES ANOTHER; undo STEPS BACK.'); again(); };
+  if (w[0] === 'WAVE') {
+    if (!waves.length) return K.err(op.type + ' HAS NO WAVES TO CHOOSE FROM. osc LISTS THE KINDS OF OPERATOR');
+    const want = w.slice(1).join(' ');
+    if (want) { const x = waves.find(y => y.n === want) || waves.find(y => y.n.replace(/[^A-Z0-9]/g, '') === want.replace(/[^A-Z0-9]/g, '')); if (!x) return K.err('NO WAVE CALLED ' + want + '. osc wave LISTS THEM');
+      return put('WAVE ' + x.n, () => C.exec('op.value', { k, key: 'wave', value: x.v }), op.type + ', ' + x.n); }
+    K.out(whose + ': ' + op.type + (waveNow ? ', ' + waveNow : '') + '. ITS ' + waves.length + ' WAVES. A NUMBER PUTS ONE ON AND PLAYS IT:');
+    return offerList(waves.map(x => /** @type {[string, string]} */ ([x.n, 'osc wave ' + x.n.toLowerCase()])), page, 'osc wave');
+  }
+  if (w[0]) { const type = w.join(' '); if (!D.OPTYPES.includes(type)) return K.err('NO KIND OF OPERATOR CALLED ' + type + '. osc LISTS THEM');
+    return put('OPERATOR ' + OPN[k] + ' ' + type, () => C.exec('op.kind', { k, type }), type + ' (' + String(D.OPTYPE_TIP[type] || '').toUpperCase() + ')'); }
+  K.out(whose + ': ' + op.type + (waveNow ? ', ' + waveNow : '') + ' (' + String(D.OPTYPE_TIP[op.type] || '').toUpperCase() + '). IT COULD BE (osc wave: ITS WAVES; osc b: OPERATOR B):');
+  offerList(D.OPTYPES.map((/** @type {string} */ ty) => /** @type {[string, string]} */ ([ty, 'osc ' + ty.toLowerCase()])), page, 'osc');
+};
 A.lesson = () => L ? { name: L.name, title: L.title, at: L.at, steps: L.steps.length, step: L.at >= 0 ? L.steps[L.at].title : '' } : null;
 })();
