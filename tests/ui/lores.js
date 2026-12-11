@@ -2,7 +2,7 @@
 // screens. Each test starts and ends in HI-RES. A finger: touch pointer events, never the mouse.
 'use strict';
 module.exports = (H, assert) => {
-  const { M, K, V, U, G } = H, C = window.S88C, LO = V.lo;
+  const { M, K, V, U, G } = H, C = window.S88C, LO = V.lo, Doc = window.S88Doc, PT = window.S88App.paint;
   const T = {};
   const json = () => JSON.stringify(M.song);
   const closeAll = () => { K.menu = null; K.dialog = null; K.edit = null; K.drag = null; U.lo.sheet = null; U.lo.tip = null; U.lo.explain = 0; U.lo.numpad = null; U.lo.card = ''; U.lo.view = {}; U.lo.scr = {}; };
@@ -892,6 +892,25 @@ module.exports = (H, assert) => {
       if (k >= 0) assert.deepStrictEqual(H.calls.slice(n2).filter(c => c[0] === 'locate').map(c => c[1]), [k], 'from its section');
       assert(!H.calls.slice(c0).some(c => c[0] === 'stop'), 'never stopped');
       H.statusPatch = null; tapId('lo.t.stop'); await H.tick(2); assert.strictEqual(V.chart().state, 'STOPPED', 'STOP stops');
+    });
+  };
+  // (PAINT's panels show their own rows only with a picture, a brush or a cycle to show: each one, scrolled through, at every size)
+  T['lo-res: PAINT, every panel with a picture, a brush and a cycle, at every width and held upright: the lints hold'] = async () => {
+    await lores(async () => {
+      K.lint.clear(); V.errors.length = 0; const over = [], h0 = Doc.history.length;
+      C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'vid' }); view('vid', 'paint');
+      C.exec('paint.slot', { value: 0 }); C.exec('paint.stroke', { pts: [[20, 20], [60, 40]], tool: 'DRAW', fg: 5 }); C.exec('paint.addFrame');
+      C.exec('paint.text.words', { value: 'HI' }); C.exec('paint.text.brush'); C.exec('paint.fg', { value: 9 }); C.exec('paint.bg', { value: 2 }); C.exec('paint.cycleAdd'); C.exec('paint.twitter');
+      try {
+        const grids = LO.WIDTHS.map(w => ({ w, h: 200 })).concat(LO.HEIGHTS.filter(h => h > 200).map(h => ({ w: 320, h })));
+        for (const { w, h } of grids.concat([{ w: 0, h: 0 }])) { LO.grid = w ? { w, h, d: 2 } : null; // (and the size the screen picks itself, the walk's)
+          for (const p of PT.panels) { C.exec('paint.panel', { key: p.key }); H.frames(1);
+            for (let k = 0; k < 40; ++k) { K.overlaps.clear(); H.frames(1); K.overlapCheck().forEach(o => over.push(w + 'x' + h + ' ' + p.key + ': ' + o)); const st = U.lo.scr['lo.pt']; if (!st || st.y >= (st.max || 0)) break; LO.scrollBy('lo.pt', 60); }
+            U.lo.scr['lo.pt'] = { y: 0, v: 0, t: 0 }; } }
+      } finally { LO.grid = null; if (PT.tvUi().twitter) C.exec('paint.twitter'); while (Doc.history.length > h0) V.undo(); H.frames(1); }
+      assert.deepStrictEqual(V.errors, [], 'a page threw');
+      assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '" ' + l.need + '/' + l.have), [], 'the lints (overflow, bounds, the 26 px target)');
+      assert.deepStrictEqual(over, [], 'controls that overlap');
     });
   };
   return T;

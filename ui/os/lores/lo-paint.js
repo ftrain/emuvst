@@ -23,6 +23,8 @@ const pick = (/** @type {string} */ cmd, /** @type {any} */ args, /** @type {str
 // cells n a row, the last row filled out
 const rowsOf = (/** @type {any[]} */ cells, /** @type {number} */ per) => { const out = []; for (let k = 0; k < cells.length; k += per) out.push({ row: cells.slice(k, k + per).concat(Array(per - Math.min(per, cells.length - k)).fill(blank)) }); return out; };
 const perRow = (/** @type {number} */ w, /** @type {number} */ min) => Math.max(3, Math.floor((w - K.SB() - LO.GAP + 2) / (min + 2))); // (cells min wide, 2 apart)
+// a row of cells, split when they would be narrower than a finger
+const fit = (/** @type {any[]} */ cells, /** @type {number} */ w) => rowsOf(cells, Math.min(cells.length, perRow(w, 32)));
 const palNow = () => { const c = PT.clip(M.song, PT.ui().slot); return c ? PT.palShown(c) : PT.palOf(M.song); };
 const swatch = (/** @type {number} */ k) => ({ w: 20, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => { G.fill(x, y + 3, w, h - 6, 'black'); G.fill(x + 1, y + 4, w - 2, h - 8, V.hex12(palNow()[k] | 0)); } });
 
@@ -31,12 +33,12 @@ function topRows(/** @type {number} */ w) {
   const u = PT.ui(), s = M.song, c = PT.clip(s, u.slot), n = c ? c.n : 0, rows = /** @type {any[]} */ ([]);
   rows.push(pick('paint.slot', {}, 'PICTURE'), { row: [Object.assign(btn('paint.frame', { value: Math.max(0, u.frame - 1) }, '', 'left'), { w: 28 }),
     { label: n ? 'FRAME ' + (u.frame + 1) + '/' + n : 'NO FRAMES', col: 'ink', w: '1fr' }, Object.assign(btn('paint.frame', { value: Math.min(Math.max(0, n - 1), u.frame + 1) }, '', 'right'), { w: 28 })] });
-  rows.push({ row: ['paint.addFrame', 'paint.delFrame', 'paint.clear'].map(id => btn(id, {}, short(id), null)) });
+  rows.push(...fit(['paint.addFrame', 'paint.delFrame', 'paint.clear'].map(id => btn(id, {}, short(id), null)), w));
   // the tools, an icon each (its name in its tip, and on TOOL)
-  rows.push({ head: 'TOOLS' }, ...rowsOf(PT.tools.map(t => btn('paint.tool', { key: t.key }, '', t.icon, { on: u.tool === t.key })), perRow(w, 30)));
+  rows.push({ head: 'TOOLS' }, ...rowsOf(PT.tools.map(t => btn('paint.tool', { key: t.key }, '', t.icon, { on: u.tool === t.key })), perRow(w, 32)));
   // the brushes, each drawn as it is, and the one picked up; then the draw mode
   const ks = PT.BRUSHES.map((_, i) => i).concat(PT.custom ? [-1] : []);
-  rows.push({ head: 'BRUSHES' }, ...rowsOf(ks.map(k => ({ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ bw, /** @type {number} */ bh) => brushCell(k, x, y, bw, bh) })), perRow(w, 30)));
+  rows.push({ head: 'BRUSHES' }, ...rowsOf(ks.map(k => ({ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ bw, /** @type {number} */ bh) => brushCell(k, x, y, bw, bh) })), perRow(w, 32)));
   rows.push(pick('paint.mode', {}, 'MODE'));
   // the colours: the drawing colour and the background (the one a tap on the palette sets lit), the palette 16 a row
   rows.push({ head: 'COLOURS' }, { row: [swatch(u.fg), btn('paint.fg', { value: u.fg }, 'FG ' + u.fg, null, { on: !toBg, click: () => { toBg = false; C.exec('paint.fg', { value: u.fg }); } }),
@@ -80,10 +82,10 @@ const PANELS = {
       K.elide('lo.pt.brsz', x + P + 6, y + 12, bw - P - 6, br ? br.w + ' X ' + br.h : 'NONE YET', br ? 'ink' : 'g5', 'small');
       K.elide('lo.pt.brh', x + P + 6, y + 26, bw - P - 6, br ? 'HELD BY ' + PT.HOLDS[PT.hold()] : 'BRUSH, A BOX DRAGGED', 'g5', 'small');
       K.region(x, y, bw, bh, { id: 'lo.pt.brpic', tip: 'Your brush: picked up with the BRUSH tool, or the words AS A BRUSH' }); } }]);
-    rows.push(...rowsOf(['paint.brushFlipX', 'paint.brushFlipY', 'paint.brushTurn', 'paint.brushHandle', 'paint.brushDouble', 'paint.brushHalve', 'paint.brushColour', 'paint.brushOutline'].map(id => btn(id, {}, short(id), null)), w >= 300 ? 4 : 2));
-    rows.push({ head: 'MAGNIFY' }, { row: PT.ZOOMS.map((/** @type {number} */ v) => btn('paint.zoom', { value: v }, v + 'X', null, { on: z === v })) });
+    rows.push(...rowsOf(['paint.brushFlipX', 'paint.brushFlipY', 'paint.brushTurn', 'paint.brushHandle', 'paint.brushDouble', 'paint.brushHalve', 'paint.brushColour', 'paint.brushOutline'].map(id => btn(id, {}, short(id), null)), Math.min(4, perRow(w, 56))));
+    rows.push({ head: 'MAGNIFY' }, ...fit(PT.ZOOMS.map((/** @type {number} */ v) => btn('paint.zoom', { value: v }, v + 'X', null, { on: z === v })), w));
     const sx = Math.round(PT.W / z / 4), sy = Math.round(PT.H / z / 4);
-    rows.push({ row: /** @type {[string, number, number][]} */ ([['left', -sx, 0], ['up', 0, -sy], ['down', 0, sy], ['right', sx, 0]]).map(([ic, dx, dy]) => btn('paint.pan', { dx, dy }, '', ic)) },
+    rows.push(...fit(/** @type {[string, number, number][]} */ ([['left', -sx, 0], ['up', 0, -sy], ['down', 0, sy], ['right', sx, 0]]).map(([ic, dx, dy]) => btn('paint.pan', { dx, dy }, '', ic)), w),
       { text: z > 1 ? 'THE VIEW AT ' + u.zx + ',' + u.zy : 'ALL OF THE PICTURE', col: 'g5' });
     return rows;
   },
@@ -101,27 +103,27 @@ const PANELS = {
     const MV = PT.move, st = MV.get(), pre = MV.pre(), fps = vid.of(M.song).fps || 30, SET = /** @type {Record<string, any>} */ ({}); for (const q of MV.SETTINGS) SET[q.key] = q;
     /** @type {Record<string, (v: number) => string>} */
     const FMT = { hold: v => v ? v + ' ' + (v / fps).toFixed(2) + 'S' : 'OFF', trails: v => v >= 64 ? 'ALL' : String(v), ramp: v => v < 2 ? 'OFF' : String(v), n: v => st.still ? String(v) : v + ' ' + (v / fps).toFixed(2) + 'S' };
-    const rows = rowsOf(MV.PRESETS.map((/** @type {any} */ p, /** @type {number} */ i) => btn('paint.move.preset', { value: i }, p.name, null, { on: pre === i })), w >= 300 ? 4 : 2);
+    const rows = rowsOf(MV.PRESETS.map((/** @type {any} */ p, /** @type {number} */ i) => btn('paint.move.preset', { value: i }, p.name, null, { on: pre === i })), Math.min(4, perRow(w, 56)));
     for (const key of ['x', 'y', 'dx', 'dy', 'dz', 'eye', 'ax', 'ay', 'az', 'n', 'trails', 'hold', 'ramp']) { const q = SET[key]; if (q) rows.push(bar('paint.move.' + q.id, {}, q.label, { fmt: FMT[key] })); }
     rows.push(pick('paint.move.ease', {}, 'EASE'), { row: [['cyc', 'CYCLIC'], ['still', 'STILL']].map(([key, label]) => btn('paint.move.' + SET[key].id, { value: st[key] ? 0 : 1 }, label, null, { on: !!st[key] })) },
       pick('paint.move.way', {}, 'WAY'), { row: [btn('paint.tool', { key: 'MOVE' }, 'PLACE', null, { on: PT.ui().tool === 'MOVE' }), btn('paint.move.play', {}, MV.playing ? 'STOP' : 'PLAY', null)] },
       btn('paint.move.draw', {}, 'DRAW THE MOVE', 'scene', { primary: true }));
     return rows;
   },
-  PALETTE: () => {
+  PALETTE: w => {
     const u = PT.ui(), pal = PT.palOf(M.song), fb = { from: u.fg, to: u.bg };
     return [bar('paint.gun', { gun: 0 }, 'RED', { col: 'rec' }), bar('paint.gun', { gun: 1 }, 'GREEN', { col: 'play' }), bar('paint.gun', { gun: 2 }, 'BLUE', { col: 'select' }),
       { h: LO.ROW, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => LO.num('lo.pt.colour', x, y, w, h, Object.assign(C.bind('paint.colour', { k: u.fg }), {
         label: 'COLOUR ' + u.fg, min: 0, max: 4095, get: () => PT.palOf(M.song)[u.fg] | 0, set: (/** @type {number} */ v) => C.exec('paint.colour', { k: u.fg, value: v }), fmt: (/** @type {number} */ v) => '#' + hex(v) })) },
-      { row: [btn('paint.spread', fb, 'SPREAD', null), btn('paint.copyColour', fb, 'COPY', null), btn('paint.swap', { a: u.fg, b: u.bg }, 'SWAP', null)] },
+      ...fit([btn('paint.spread', fb, 'SPREAD', null), btn('paint.copyColour', fb, 'COPY', null), btn('paint.swap', { a: u.fg, b: u.bg }, 'SWAP', null)], w),
       { h: 14, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => { if (V.paintStrip) V.paintStrip(pal, u.fg, u.bg, x, y, w, h); } },
       { text: 'COLOURS ' + Math.min(u.fg, u.bg) + ' TO ' + Math.max(u.fg, u.bg), col: 'g5' },
-      { head: 'READY-MADE' }, { row: PT.READY.map((/** @type {string} */ name, /** @type {number} */ i) => btn('paint.palette', { value: i }, name, null)) }];
+      { head: 'READY-MADE' }, ...fit(PT.READY.map((/** @type {string} */ name, /** @type {number} */ i) => btn('paint.palette', { value: i }, name, null)), w)];
   },
-  CYCLE: () => {
+  CYCLE: w => {
     const l = PT.cyclesOf(M.song), k = Math.max(0, Math.min(Math.max(0, l.length - 1), PT.cycleUi().sel | 0)), q = l[k], a = { k };
-    const rows = /** @type {any[]} */ ([{ row: [0, 1, 2, 3].map(i => btn('paint.cycleRange', { value: i }, String(i + 1), null, { on: (PT.cycleUi().sel | 0) === i })) },
-      { row: [btn('paint.cycleAdd', {}, '+ CYCLE', null), btn('paint.cycleDel', a, '- CYCLE', null), btn('paint.cyclePreview', {}, 'PREVIEW', null)] }]);
+    const rows = /** @type {any[]} */ (fit([0, 1, 2, 3].map(i => btn('paint.cycleRange', { value: i }, String(i + 1), null, { on: (PT.cycleUi().sel | 0) === i })), w)
+      .concat(fit([btn('paint.cycleAdd', {}, '+ CYCLE', null), btn('paint.cycleDel', a, '- CYCLE', null), btn('paint.cyclePreview', {}, 'PREVIEW', null)], w)));
     if (!q) return rows.concat([{ text: 'NO CYCLES YET. + CYCLE ADDS ONE, BG TO FG', col: 'g5' }]);
     const c = PT.clip(M.song, PT.ui().slot);
     rows.push({ h: 14, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => { if (V.paintStrip) V.paintStrip(c ? PT.palShown(c) : PT.palOf(M.song), q.lo, q.hi, x, y, w, h); } },
@@ -140,7 +142,7 @@ const PANELS = {
 function panelRows(/** @type {number} */ w) {
   const u = PT.ui(), ps = PT.panels.filter(p => PANELS[p.key]); if (!ps.length) return [];
   if (!ps.some(p => p.key === u.panel)) u.panel = ps[0].key;
-  return [{ head: 'PANEL' }, ...rowsOf(ps.map(p => btn('paint.panel', { key: p.key }, p.name, null, { on: u.panel === p.key })), w >= 300 ? 4 : 3), { head: (ps.find(p => p.key === u.panel) || ps[0]).name }, ...PANELS[u.panel](w)];
+  return [{ head: 'PANEL' }, ...rowsOf(ps.map(p => btn('paint.panel', { key: p.key }, p.name, null, { on: u.panel === p.key })), Math.min(4, perRow(w, 36))), { head: (ps.find(p => p.key === u.panel) || ps[0]).name }, ...PANELS[u.panel](w)];
 }
 
 // ======================================================================= the view
