@@ -98,7 +98,7 @@ function operator(r, p) {
     LO.mangleRows(mg, { op: k }, 'lo.op.mp.').forEach(x => rows.push(x));
   } else if (t !== 'OFF') {
     // the main control
-    if (t === 'TABLE') rows.push({ row: [{ pick: 'op.table', args: { k }, label: 'SET', w: '2fr' }, B('op.toTable', { k }, 'TABLE', 'opentable', { tip: 'Open TABLE' })] });
+    if (t === 'TABLE') rows.push({ row: /** @type {any[]} */ ([{ pick: 'op.table', args: { k }, label: 'SET', w: '2fr' }]).concat(C.when('op.live', { k }) ? [B('op.live', { k }, 'LIVE', 'play', { tip: 'Play its voice design per voice' })] : [], [B('op.toTable', { k }, 'TABLE', 'opentable', { tip: 'Open TABLE' })]) });
     else if (t === 'SAMPLE') rows.push(B('lo.sheet', { kind: 'opSample', k }, 'SAMPLE ' + D.sampleLabel(op), 'oSAMPLE'));
     else if (t === 'VOICE') rows.push({ row: (LO.VOICE_VIEWS || []).map(vw => B('lo.view', { page: 'sound', v: vw.key }, vw.name, 'pVoice')) });
     else if (t === 'FM') rows.push(op.fixed ? opRow(k, 'hz', 'HZ') : opRow(k, 'ratio', 'RATIO'));

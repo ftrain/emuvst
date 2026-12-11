@@ -2,6 +2,7 @@
 #pragma once
 #include "MicroProg.h"
 #include "Fx.h"
+#include <cstring>
 #include <memory>
 
 namespace s88 {
@@ -35,9 +36,6 @@ struct Native {
 };
 std::unique_ptr<Native> makeNative(const std::string& name, double sr);
 
-// (52, LIVE) can a voice design's program run per voice: verified, no delay lines, no native blocks
-inline bool liveOk(const Prog& p) { return p.ok && p.lines.empty() && p.natives.empty(); }
-
 // a program loaded and running: its registers and memory, made in load() (never in run())
 class Machine {
 public:
@@ -49,6 +47,18 @@ public:
     // (52, LIVE) a voice's machine: its rate set as the note's pitch moves (the samples a cycle), the lines left as
     // they are; only for a program with none (liveOk)
     void setRate(double rate) { sr = rate; }
+    // (52, LIVE) a voice's machine: made once with its code's room (reserveLive, off the audio thread), then bound to a
+    // program at each note on the audio thread with nothing allocated (bindLive: a liveOk program, else refused)
+    void reserveLive() { pr.code.reserve(MAXCODE); }
+    bool bindLive(const Prog& p) {
+        if (!liveOk(p) || p.code.size() > pr.code.capacity()) { pr.ok = false; return false; }
+        pr.code.assign(p.code.begin(), p.code.end());
+        std::memcpy(pr.init, p.init, sizeof pr.init);
+        pr.lines.clear(); pr.natives.clear();
+        pr.ok = true; pr.cost = p.cost; pr.hash = p.hash;
+        reset();
+        return true;
+    }
     const Prog& prog() const { return pr; }
     bool ready() const { return pr.ok; }
     // (for the tests and the step-through: the registers as the last chunk left them)

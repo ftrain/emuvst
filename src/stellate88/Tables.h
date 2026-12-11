@@ -21,6 +21,7 @@ struct WaveSet {
 
     std::string name, cat;
     std::string card; // the ROM card a set is on (section 41), or empty: the machine's own ROM
+    int design = -1;  // a song's set printed from a voice design: its place in song.micro (52, LIVE); -1 drawn
     int frames = 0;
     int dims[3] = { 0, 1, 1 }; // nx, ny, nz
     // a frame as stored: 256 points (128 harmonics: 8 mip levels) or a card's 1024 or 2048 (512 or 1024 harmonics)

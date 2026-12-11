@@ -479,7 +479,7 @@
   /** does a graph read KNOB 1 (SHAPE)? */
   const readsShape = g => !!(g && (g.nodes || []).some(n => n.type === 'KNOB' && Math.round(+((n.p || {}).knob || 0)) === 0));
   /** a voice design's frames: an array of Float32Array(256), each -1..1 */
-  function voiceFrames(prog, shape, knobs) {
+  function voiceFrames(prog, shape, knobs, raw) {
     const nf = shape ? VOICE_FRAMES : 1, N = VOICE_PTS, ph = new Float32Array(2 * N), out = [];
     for (let i = 0; i < 2 * N; ++i) ph[i] = (i % N) / N;
     const k = knobs || [50, 50, 50];
@@ -489,10 +489,15 @@
       for (let i = 0; i < N; ++i) w[i] = Number.isFinite(w[i]) ? w[i] - mean : 0;
       out.push(w);
     }
-    let peak = 0; for (const w of out) for (let i = 0; i < N; ++i) peak = Math.max(peak, Math.abs(w[i]));
+    if (raw) return out;
+    const peak = peakOf(out);
     if (peak > 1e-9) for (const w of out) for (let i = 0; i < N; ++i) w[i] /= peak;
     return out;
   }
+  /** @param {Float32Array[]} fs */
+  const peakOf = fs => { let peak = 0; for (const w of fs) for (let i = 0; i < w.length; ++i) peak = Math.max(peak, Math.abs(w[i])); return peak; };
+  /** (52, LIVE) the gain the print scales a design by (its loudest point full), for the engine to play it LIVE as loud */
+  const voiceGain = (prog, shape, knobs) => { const p = peakOf(voiceFrames(prog, shape, knobs, true)); return p > 1e-9 ? 1 / p : 1; };
   // ---- THE BLOCKS (roadmap 4): a sound to hear each block by. A test sound (four plucked saw notes, a click on each)
   // through a small patch round the block, rendered here by the interpreter (machine): no engine, no track touched.
   // [id, type, params] and [from, out, to, in]; the block is 'b'. NATIVE has none (its C++ is the engine's)
@@ -583,5 +588,5 @@
         ['h1', 0, 'a1', 'a'], ['h3', 0, 'a1', 'b'], ['h2', 0, 'a2', 'a'], ['h4', 0, 'a2', 'b'], ['h6', 0, 'a3', 'a'], ['h8', 0, 'a3', 'b'], ['a1', 0, 'a4', 'a'], ['a2', 0, 'a4', 'b'], ['a4', 0, 'a5', 'a'], ['a3', 0, 'a5', 'b'], ['a5', 0, 'out', 'L']]),
   };
 
-  window.S88Micro = { VERSION, CHUNK, NBUF, NK, KIN, NBQ, NLINE, LINE_SECS, MAXCODE, CAPACITY, NNAT, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, readsShape };
+  window.S88Micro = { VERSION, CHUNK, NBUF, NK, KIN, NBQ, NLINE, LINE_SECS, MAXCODE, CAPACITY, NNAT, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, voiceGain, readsShape };
 })();

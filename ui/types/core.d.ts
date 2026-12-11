@@ -487,7 +487,7 @@ interface MicroWire { from: string; out: string | number; to: string; in: string
 interface MicroGraph { name?: string; knobs?: string[]; defaults?: number[]; /** (a picture design) its palette, 0..8 */ pal?: number; nodes: MicroNode[]; wires: MicroWire[] }
 /** a program as the engine reads it (src/stellate88/MicroProg.h), and what DESIGN keeps with it */
 interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]; lines: number[]; init: number[]; code: (string | number)[][]; graph?: MicroGraph; cost?: number; error?: string; tool?: string;
-  natives?: string[]; defaults?: number[]; ported?: string;
+  natives?: string[]; defaults?: number[]; ported?: string; /** (a voice design, 52) the print's gain, for LIVE */ gain?: number;
   /** (43.20) a picture design's program: its kind (GEN, FX, WIPE), palette and steps */
   pix?: number; kind?: string; pal?: number; px?: number[][];
   /** (49) a mangle design's program: its steps (its kind REW or GEN) */
@@ -509,7 +509,9 @@ interface S88MicroApi {
   VOICES: Record<string, { about: string; graph: MicroGraph }>;
   VOICE_PTS: number; VOICE_FRAMES: number;
   /** a voice design's frames: 256 points each, -1..1 (16 along SHAPE when it reads KNOB 1, else one) */
-  voiceFrames(p: Partial<MicroProg>, shape: boolean, knobs?: number[]): Float32Array[];
+  voiceFrames(p: Partial<MicroProg>, shape: boolean, knobs?: number[], raw?: boolean): Float32Array[];
+  /** (52, LIVE) the gain a print scales the design by */
+  voiceGain(p: Partial<MicroProg>, shape: boolean, knobs?: number[]): number;
   /** THE BLOCKS: a sound block's own small patch round the test sound (none for NATIVE), and its sound */
   /** a graph with its BLOCKs opened into the nodes inside them, or what is wrong */
   flatten(graph: MicroGraph): MicroGraph | string;

@@ -101,4 +101,36 @@ check(MC.voiceFrames({ mc: 1, name: 'X', lines: [], init: [], code: [[999, 0, 0,
   check(r > 0.99, 'LIVE: an octave up (128 samples a cycle) the same wave, every other point (correlation ' + r.toFixed(4) + ')');
   check(call('voiceRun', Object.assign({}, p, { lines: [0.01] }), ph, 256, kn) === null, 'LIVE: a program with a delay line is refused');
 }
+// LIVE (spec 52) in the engine: a TABLE operator switched LIVE plays its design per voice. At rest it plays as the print
+// (the same patch over the same cycle: the print's 8 bits and mip levels aside); a design with NOISE in it is new every
+// cycle LIVE, where the print repeats one cycle; and a program with a delay line plays its print.
+{
+  const b64 = f => { let s = ''; for (let i = 0; i < 256; ++i) s += String.fromCharCode((Math.max(-127, Math.min(127, Math.round(f[i] * 127))) + 256) & 255); return Buffer.from(s, 'latin1').toString('base64'); };
+  const G = (nodes, wires) => ({ nodes: [{ id: 'in', type: 'IN' }, { id: 'out', type: 'OUT' }].concat(nodes), wires });
+  const design = (g, lines) => { const c = MC.compile(g, 'LV'), w = { mc: 1, name: 'LV', lines: lines || c.prog.lines, init: c.prog.init, code: c.prog.code }, sh = MC.readsShape(g);
+    return { entry: { mc: 1, name: 'LV', tool: 'VOICE', lines: [], init: [], code: [], wave: w, defaults: [0, 50, 50, 50], gain: MC.voiceGain(w, sh, [50, 50, 50]) }, frames: MC.voiceFrames(w, sh, [50, 50, 50]).map(b64) }; };
+  const P = 256, hz = 48000 / P;
+  const song = (d, live) => JSON.stringify({ v: 3, name: 'T', bpm: 120, key: 0, scale: 'MINOR', master: 80, micro: [d.entry], tables: [{ name: 'LV', frames: d.frames, design: 0 }],
+    tracks: [{ name: 'A', mode: 0, level: 100, pan: 0, follow: 'OFF', patch: { name: 'P', algo: 11, filter: 0, level: 90, slop: 0, width: 0,
+      ops: [{ type: 'TABLE', table: 'LV', level: 100, fixed: 1, hz, pos: 0, unison: 1, vel: 0, live: live ? 1 : 0, env: { a: 1, d: 100, s: 100, r: 30 } }], mod: [] },
+      patterns: [{ name: 'A', len: 16, notes: [] }] }], scenes: [{ id: 's1', pats: [0] }], sections: [{ scene: 's1', bars: 8 }],
+    fx: [{ type: 'OFF' }, { type: 'OFF' }, { type: 'OFF' }], mix: { gain: 0, monoBass: 0, comp: 0, glue: 0, tape: 0, limiter: 0, bits: 24, dither: 0 }, machine: { dac: 'CLEAN' } });
+  const play = s => { call('setSong', s); for (let b = 0; b < 8; ++b) m._s88_process(128); call('noteOn', 0, 60, 100); const out = [];
+    for (let b = 0; b < 375; ++b) { m._s88_process(128); const L = m.HEAPF32.subarray(m._s88_out_left() >> 2, (m._s88_out_left() >> 2) + 128); out.push(...L); }
+    call('noteOff', 0, 60); for (let b = 0; b < 40; ++b) m._s88_process(128); return out; };
+  const corr = (a, b) => { const ma = a.reduce((x, y) => x + y, 0) / a.length, mb = b.reduce((x, y) => x + y, 0) / b.length; let s = 0, sa = 0, sb = 0;
+    for (let i = 0; i < a.length; ++i) { s += (a[i] - ma) * (b[i] - mb); sa += (a[i] - ma) ** 2; sb += (b[i] - mb) ** 2; } return s / Math.sqrt(sa * sb + 1e-30); };
+  const rms = a => Math.sqrt(a.reduce((x, y) => x + y * y, 0) / a.length);
+  const lp = G([{ id: 'l', type: 'LFO', p: { hz: 3, depth: 1 } }, { id: 'k', type: 'KNOB', p: { knob: 0, lo: 2, hi: 20 } }, { id: 'f', type: 'LOWPASS', p: { q: 3 } }, { id: 'a', type: 'ADD' }],
+    [{ from: 'l', out: 0, to: 'a', in: 'a' }, { from: 'in', out: 'L', to: 'a', in: 'b' }, { from: 'a', out: 0, to: 'f', in: 'in' }, { from: 'k', out: 0, to: 'f', in: 'hz' }, { from: 'f', out: 0, to: 'out', in: 'L' }]);
+  const d1 = design(lp), at = 40000, win = (a, o) => a.slice(at + o, at + o + 4 * P);
+  const pr = play(song(d1, false)), lv = play(song(d1, true)), r1 = corr(win(pr, 0), win(lv, 0)), g1 = rms(win(lv, 0)) / rms(win(pr, 0));
+  check(rms(win(pr, 0)) > 0.01 && r1 > 0.98 && g1 > 0.8 && g1 < 1.25, 'LIVE at rest plays as its print (correlation ' + r1.toFixed(4) + ', level ' + g1.toFixed(3) + ' of the print\'s)');
+  const nz = G([{ id: 'n', type: 'NOISE' }, { id: 'g', type: 'GAIN', p: { amt: 0.5 } }, { id: 'a', type: 'ADD' }],
+    [{ from: 'n', out: 0, to: 'g', in: 'in' }, { from: 'g', out: 0, to: 'a', in: 'a' }, { from: 'in', out: 'L', to: 'a', in: 'b' }, { from: 'a', out: 0, to: 'out', in: 'L' }]);
+  const d2 = design(nz), p2 = play(song(d2, false)), l2 = play(song(d2, true)), rp = corr(win(p2, 0).slice(0, P), win(p2, P).slice(0, P)), rl = corr(win(l2, 0).slice(0, P), win(l2, P).slice(0, P));
+  check(rp > 0.999 && rl < rp - 0.01, 'LIVE: NOISE inside is new every cycle (one cycle against the next: ' + rl.toFixed(3) + '), the print one cycle over (' + rp.toFixed(4) + ')');
+  const d3 = design(lp, [0.01]), l3 = play(song(d3, true)), r3 = corr(win(pr, 0), win(l3, 0));
+  check(r3 > 0.9999, 'LIVE refused for a program with a delay line: its print plays (' + r3.toFixed(5) + ')');
+}
 process.exit(failures ? 1 : 0);

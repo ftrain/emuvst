@@ -87,9 +87,10 @@
     {
       "name": "A TABLE OPERATOR",
       "where": "a TABLE card",
-      "text": "Choose the wavetable set from the list; the small picture beside it, and the button at the right, open the TABLE page. TONE and MORPH turn the card's face. TONE holds pitch, unison and pan. MORPH holds the place along X, Y and Z, with what moves each written beside it, and MORPH: OFF, ENV (an envelope moves the table, by DEPTH along AXIS) or AUTO (the path set on TABLE).",
+      "text": "Choose the wavetable set; the picture beside it, and the button at the right, open TABLE. LIVE, beside a set printed on VOICE DESIGN, plays the design itself, per voice. TONE and MORPH turn the card's face: TONE holds pitch, unison and pan; MORPH the place along X, Y and Z, what moves each, and OFF, ENV (an envelope moves it, by DEPTH along AXIS) or AUTO (TABLE's path).",
       "cmds": [
         "op.table",
+        "op.live",
         "op.toTable",
         "op.face",
         "op.morphMode",

@@ -54,7 +54,8 @@ DESIGN.
    *(2026-12-11, spec 51: the second part. Your blocks: a sound design kept as one node, BLOCK, four knobs standing for
    the insert knobs inside; opened in place before compiling, sounding exactly as the design. Next: VOICE DESIGN and the
    USER oscillator from them.)*
-   *(Spec 52 plans the USER oscillator: LIVE, a TABLE operator playing its design per voice as the note sounds.)*
+   *(2026-12-11, spec 52: the USER oscillator. LIVE, a TABLE operator playing its set's voice design per voice as the
+   note sounds: a filter's state and NOISE carried cycle to cycle, SHAPE moving smoothly. Item 4 done.)*
 5. **SPL, the Stellate Programming Language, v1** (Paul, 2026-12-11: "a little scripting language that gives total
    access to the engine, video, etc. ... It should define not just outputs but the entire application state. There'd
    be an editor in utils"). A line language over the core's commands, not over the song's data: each statement a

@@ -25,6 +25,7 @@ bool groupable(const Patch& P) {
     if (P.drv.on) return false; // (section 24: a driver's voices tick on their own, and run the reference)
     for (const Op& o : P.ops) {
         if (o.sync || o.ring) return false; // (the chip tricks read another operator's phase sample by sample)
+        if (o.liveProg >= 0) return false;  // (52, LIVE: a design run per voice, sample by sample)
         switch (o.type) {
         case OP_OFF: case OP_OSC: case OP_FM: case OP_TABLE: case OP_PD: case OP_SAMPLE: break;
         default: return false;

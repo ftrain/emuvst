@@ -17,6 +17,8 @@ constexpr double TAPE_SECS = 30;
 
 Engine::Engine() : voices(size_t(2 * numTracks * numVoices)), ghosts(size_t(numTracks * numGhosts)), trk(numTracks),
     scratch(std::make_unique<NoteList>()), scratch2(std::make_unique<NoteList>()), liveList(std::make_unique<NoteList>()) {
+    liveM.resize(voices.size());
+    for (auto& m : liveM) { m = std::make_unique<mc::Machine>(); m->reserveLive(); }
     for (int t = 0; t < numTracks; ++t) {
         for (int i = 0; i < numVoices; ++i) {
             Voice& v = voices[size_t(t * numVoices + i)];
@@ -419,6 +421,7 @@ void Engine::steal(Voice& v) {
     gs[g].fade = v.fadeStep > 0 ? v.fade : 1.f;
     gs[g].fadeStep = float(1 / (0.004 * sr));
     gs[g].held = false;
+    for (auto& s : gs[g].ops) s.live = nullptr; // (52, LIVE: the machine stays the voice's; its ghost fades on the print)
     v.flt.reset();
     for (auto& s : v.sat) s.reset();
 }

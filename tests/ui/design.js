@@ -307,6 +307,15 @@ module.exports = (H, assert) => {
       C.exec('design.setting', { k: 1, value: 0 });
       assert(before > 0.2 && h1(D.b64ToFrame(M.song.tables[ko].frames[0])) < 0.03, 'ORGAN\'s 16\' at 0: its fundamental gone from the set (' + before.toFixed(2) + ' before)');
       H.frames(1); lints('ORGAN printed');
+      // LIVE (spec 52): operator A plays the ORGAN's design itself, per voice; on SOUND beside the set, both pages' lints
+      U.op = 0; assert(C.when('op.live', { k: 0 }), 'LIVE offered for a set printed from a design: ' + C.whyNot('op.live', { k: 0 }));
+      assert(M.song.micro[or].gain > 0, 'the design keeps its print\'s gain, for LIVE: ' + M.song.micro[or].gain);
+      C.exec('op.live', { k: 0 }); assert.strictEqual(A.patch().ops[0].live, 1, 'LIVE on');
+      assert.deepStrictEqual(S.validate(M.song), [], 'the song valid with a LIVE operator');
+      H.page('sound'); H.frames(2); assert(H.hit('op0.live'), 'LIVE on SOUND, beside the set'); lints('SOUND with a LIVE operator');
+      C.exec('op.live', { k: 0 }); assert.strictEqual(A.patch().ops[0].live, 0, 'LIVE off: the print');
+      C.exec('op.table', { k: 0, value: 0 }); assert(!C.when('op.live', { k: 0 }), 'no LIVE for a ROM set');
+      H.page('design'); H.frames(1);
       // DELETE the first design: the sets kept, their designs renumbered
       C.exec('design.prog', { value: 0 }); await C.exec('design.remove', {}, { confirmed: true });
       assert.deepStrictEqual([M.song.tables[k].design, M.song.tables[ko].design], [pu - 1, or - 1], 'DELETE renumbers the sets\' designs');

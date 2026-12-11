@@ -192,6 +192,8 @@ struct Op {
     // TABLE
     std::string table = "SAW";
     const WaveSet* tab = nullptr; // resolved by resolveTables() against the ROM and the song's sets
+    bool live = false;  // (52, LIVE) a TABLE playing a set printed from a voice design: the design itself, per voice
+    int liveProg = -1;  //   resolved by resolveTables(): the design's place in song.waves when it may run LIVE, else -1 (the print)
     const WaveSet* cube = nullptr; // a VOICE whose singers sing CUBE: the SUNG VOWEL CUBE (null: not in the ROM; KLATT sings)
     float posY = 0, posZ = 0; // the cube's other axes (pos is X), 0..127
     // a stage goes to a frame (to >= 0: its lattice point) or to a point (x, y, z 0..127 across each axis, as pos/posY/posZ)
@@ -650,6 +652,8 @@ struct Song {
     std::vector<mc::Prog> micro; // the song's microcode programs (section 49): its USER inserts' (song.micro)
     std::vector<NoteProg> notes; // the same designs' note programs (49, MANGLER DESIGN): its USER mangles' (song.micro[i].nm), index for index
     std::vector<mc::Prog> waves; // and their voice programs (52, LIVE: song.micro[i].wave; not ok where a design has none), index for index
+    std::vector<std::array<float, 3>> waveSet; // and a voice design's three settings (defaults[1..3], 0..100): KNOBs 2 to 4
+    std::vector<float> waveGain; // and the gain its print was scaled by (its loudest point full): LIVE played as loud
     double bpm = 120;
     double swing = 50;
     int swingDiv = 16, key = 0;

@@ -367,6 +367,7 @@ private:
     std::vector<Voice> voices; // numTracks * numVoices, then as many for the MANGLE operators' layers (voiceAt)
     static constexpr int numGhosts = 2; // per track: stolen voices fading out
     std::vector<Voice> ghosts;
+    std::vector<std::unique_ptr<mc::Machine>> liveM; // (52, LIVE) a machine for each voice slot (voices, index for index), made here
     std::vector<std::unique_ptr<VoiceBlock>> vblocks; // rev B: control blocks worked out ahead (VoiceSimd.cpp), the last for the reference          // numTracks * numGhosts
     std::vector<TrackRt> trk;
     std::vector<std::unique_ptr<Patch>> voicePatches; // each voice's moved copy of its patch (Dests.h)

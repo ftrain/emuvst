@@ -22,6 +22,8 @@ interface Operator {
   unison: number; detune: number; pan: number; pw: number; bend: number; sample: string | number; rrMode: number; slice: number;
   start: number; rev: number; keytrack: number; vel: number; vowel: number; cons: number; breath: number; env: Env; table: string;
   posY: number; posZ: number; morph: Morph; damp: number; snap: number; choir: number; harmony: number; voiceType: number;
+  /** (52) a TABLE playing its set's voice design per voice, 1; the print, 0 */
+  live?: number;
   /** its voice's own values (missing: its voiceType's from the factory) */
   voice?: VoiceValues | null;
   sub: number; dens: number; pmod: number; partials: number[]; mangles?: any[]; sync?: number; ring?: number;

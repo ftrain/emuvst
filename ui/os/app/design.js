@@ -67,6 +67,7 @@ A.designEntry = (g, name, about, tool) => {
     if (about) e.about = about;
     const err = !r.ok ? r.error : r.prog && r.prog.natives && r.prog.natives.length ? 'A VOICE CALLS NO MACHINE BLOCK' : '';
     if (err) { e.error = err; e.cost = 0; delete e.wave; }
+    else if (e.wave) e.gain = +MC.voiceGain(e.wave, MC.readsShape(g), e.defaults.slice(1)).toPrecision(6); // (52, LIVE: played as loud as the print)
     return e;
   }
   if (tool && tool !== 'MUSIC EFFECT') { // a picture design (43.20): its pixel program beside the graph; no DSP program (code empty: an insert pointed at it plays dry)

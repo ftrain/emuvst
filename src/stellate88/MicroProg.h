@@ -81,6 +81,9 @@ int nativeCost(const std::string& name);
 // the insert a native block's name is (INS_*), and its mode ("FILTER:2": 2), or -1
 int nativeType(const std::string& name, int* mode = nullptr);
 
+// (52, LIVE) can a voice design's program run per voice: verified, no delay lines, no native blocks
+inline bool liveOk(const Prog& p) { return p.ok && p.lines.empty() && p.natives.empty(); }
+
 // read a program from its JSON ({ mc, name, lines, init, natives, code: [[op, d, a, b, imm, f], ...] }) and verify it
 Prog fromJson(const Json& j);
 // check a program and price it: ok, cost, hash and error set; false if refused

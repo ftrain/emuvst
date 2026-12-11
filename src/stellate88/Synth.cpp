@@ -417,6 +417,20 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         default: break;
         }
     }
+    { // (52, LIVE) the first LIVE operator takes this voice's machine, its design bound afresh; the others play their print
+        const size_t vix = size_t(&v - voices.data());
+        bool taken = false;
+        for (int i = 0; i < numOps; ++i) {
+            OpState& s = v.ops[i];
+            const Op& o = P.ops[size_t(i)];
+            s.live = nullptr;
+            if (!taken && o.liveProg >= 0 && size_t(o.liveProg) < cur->song.waves.size() && vix < liveM.size() && liveM[vix]->bindLive(cur->song.waves[size_t(o.liveProg)])) {
+                s.live = liveM[vix].get();
+                s.liveX = s.liveY = 0;
+                taken = true;
+            }
+        }
+    }
     v.spOn = false;
     v.graceAt = 0;
     v.choir = Choir();
@@ -888,7 +902,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         const Op& o = P.ops[size_t(k)];
         OpState& s = v.ops[k];
         if (o.type == OP_OFF) continue;
-        const int nu = o.type == OP_VOICE || o.type == OP_PLUCK || o.type == OP_DRUM || (o.type == OP_OSC && isNoiseWave(o.wave)) ? 1 : o.unison;
+        const int nu = o.type == OP_VOICE || o.type == OP_PLUCK || o.type == OP_DRUM || (o.type == OP_OSC && isNoiseWave(o.wave)) || (s.live && o.liveProg >= 0) ? 1 : o.unison;
         nus[k] = nu;
         wp[k] = clampf(o.bend + bend, 0, 127);
         pwv[k] = clampf(o.pw + pw, 2, 98) / 100;
@@ -988,6 +1002,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
                 s.tpos[a] = span > 0 ? pt[a] / span * 127 : 0.f; // (the status: 0..127, as pos)
             }
             cornersOf(*ws, pt, tc[k]);
+            s.liveShape = clampf(axis[0] / 127, 0, 1); // (52, LIVE: SHAPE, KNOB 1, from the table's X as the print's frames run)
             mip[k] = ws->levelFor(maxInc);
             VoiceBlock::TableMix& tm = b.tmx[k];
             if (s.tws != ws) s.tOn = false; // (the table changed under the voice: its last level and point are another's)
@@ -1132,6 +1147,23 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                 pl.dc = y;
                 pl.dcY = dc;
                 mono = dc;
+            } else if (o.type == OP_TABLE && s.live != nullptr && o.liveProg >= 0 && size_t(o.liveProg) < cur->song.waveSet.size()) {
+                // (52, LIVE) the design run on this sample: IN its phase (phase modulation and feedback added, as an
+                // oscillator's), its rate the samples a cycle (an LFO at 3 Hz the third harmonic at any pitch), KNOB 1
+                // SHAPE (the table's X), 2 to 4 its settings; as loud as its print, its average let go (a 5 Hz high-pass)
+                const double inc = blk.inc[k][0];
+                double ph = s.ph[0] += inc;
+                if (ph >= 1) { ph -= std::floor(ph); s.ph[0] = ph; wrapped[k] = true; }
+                const float x = float(wrap(ph + pm + fbk));
+                const auto& ks = cur->song.waveSet[size_t(o.liveProg)];
+                const float kn[4] = { s.liveShape * 100, ks[0], ks[1], ks[2] };
+                s.live->setRate(inc > 1e-9 ? 1 / inc : 1e9);
+                float l = 0, r = 0;
+                s.live->run(&x, &x, &l, &r, 1, kn, 120, 0, 0);
+                const float y = std::isfinite(l) ? clampf(l * cur->song.waveGain[size_t(o.liveProg)], -4, 4) : 0.f;
+                const float hp = y - s.liveX + s.liveY * float(1 - 2 * PI * 5 / sr);
+                s.liveX = y; s.liveY = std::fabs(hp) < 1e-20f ? 0.f : hp;
+                mono = s.liveY;
             } else if (o.type == OP_DRUM) {
                 mono = drumSample(s.dr, dp[k], pm);
             } else for (int u = 0; u < nu; ++u) {

@@ -6,6 +6,7 @@
 #include "Engine.h"
 #include "Filter.h"
 #include "Mangles.h"
+#include "Micro.h"
 #include "Speech.h"
 #include "VoiceCard.h"
 #include <cmath>
@@ -75,6 +76,9 @@ struct OpState {
     float me = 0; // MORPH as an envelope (14.8): its value 0..1, its stage (1 attack, 2 decay and sustain; the release follows st)
     int mst = 0;
     Memo mMe;
+    mc::Machine* live = nullptr; // (52, LIVE) this voice's machine running the operator's design, or none (the print)
+    float liveShape = 0;         //   SHAPE (KNOB 1): the table's X, 0..1, this block
+    float liveX = 0, liveY = 0;  //   the high-pass that lets its average go
     float tpos[3] = {};
     // TABLE, moving: the operator's own point (its X Y Z and a lane) glided over ~15 ms (two lags) (a slider or a lane steps; the
     // glide takes the step out), and where the last control block left the read (lattice units, its mip level), so a

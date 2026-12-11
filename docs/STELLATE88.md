@@ -6900,7 +6900,7 @@ drawn with the lints in both modes, HEAR's two seconds, NATIVE refused, the DELA
 (the TREMOLO kept as a block, added to an empty design and cabled, the same sound to 1e-4, first in ADD A NODE,
 DELETE asking first, the design keeping its copy).
 
-## 52. LIVE: the USER oscillator, a voice design run as the note sounds (2026-12-11, roadmap 4, planned)
+## 52. LIVE: the USER oscillator, a voice design run as the note sounds (2026-12-11, roadmap 4)
 
 VOICE DESIGN prints a design into a wavetable set (section 49); a TABLE operator plays the set. **LIVE**, a switch on a
 TABLE operator whose set was printed from a design, plays the design itself instead: its program runs per voice, every
@@ -6920,7 +6920,7 @@ cycle, and SHAPE and the three settings move while the note sounds, smoothly, no
   a pool of machines the engine makes when the song loads, never on the audio thread; a note that finds the pool empty
   plays the print. A LIVE operator's voices run the reference renderer, not the lanes.
 - **The price.** The design's cycles a sample, per voice, on the CPU (not the DSP-88's budget, which is the inserts'):
-  shown on SOUND beside LIVE.
+  in LIVE's tip on SOUND.
 
 Steps: (1) the engine reads a design's voice program (`song.micro[i].wave`) and runs it per voice in a test, matching
 the print at rest; (2) the operator's LIVE switch, the pool, the renderer; (3) SOUND's switch, its price, the manual.
@@ -6932,3 +6932,16 @@ so, and the engine's, match a run on the whole block (scalars and a filter's sta
 (liveOk; the sample-at-a-time run against the whole block), tests/voice.test.mjs (`voiceRun`: the engine against the
 core at 256 samples a cycle, within 1e-9; an octave up the same wave, correlation over 0.99, the filter's warp aside;
 a line refused).
+
+Steps 2 and 3 (done). The operator: `live` (1 on; a TABLE only), resolved with the song's sets (`Op::liveProg`: the
+set's `design`, when that design's program is liveOk; else -1, the print). The machines: one for each voice slot, made
+with the engine (its code's room reserved), bound to the design at each note on the audio thread with nothing
+allocated (`Machine::bindLive`); the first LIVE operator of a voice takes it, the others play their print; a stolen
+voice's 4 ms ghost fades on the print. The sample: the operator's phase (PM and feedback added) into IN, the rate
+1 / the phase step, KNOB 1 the table's X (0..1), KNOBs 2 to 4 the design's settings; out at the print's gain (the
+design keeps it: `song.micro[i].gain`, `S88Micro.voiceGain`), its average let go by a 5 Hz high-pass. A patch with a
+LIVE operator runs the reference renderer (groupable: false). The page: LIVE beside the set on SOUND (HI-RES and
+LO-RES; `op.live { k }`, offered only for a set printed from a design with no DELAY), its tip the price. Tests:
+tests/voice.test.mjs (the engine, through the wasm: LIVE at rest as its print, correlation over 0.98 and the level
+within a quarter; NOISE inside new every cycle where the print repeats; a design with a line plays its print),
+tests/ui/design.js (LIVE offered for ORGAN's set, on, valid, drawn on SOUND with the lints, off; none for a ROM set).

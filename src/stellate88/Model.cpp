@@ -396,6 +396,7 @@ Op opFrom(const Json& j) {
     o.breath = num(j, "breath", 0);
     o.env = envFrom(j["env"], Env {});
     if (j["table"].isString() && !j["table"].str().empty()) o.table = j["table"].str();
+    o.live = o.type == OP_TABLE && j["live"].num(0) != 0;
     o.morph = morphFrom(j["morph"]);
     o.damp = clampf(num(j, "damp", o.damp), 0, 100);
     o.snap = clampf(num(j, "snap", o.snap), 0, 100);
@@ -984,11 +985,16 @@ void resolveTables(Song& s, const TableRom* rom) {
         }
         return nullptr;
     };
+    // (52, LIVE) a TABLE switched LIVE whose set was printed from a design that may run so: that design's program
+    auto live = [&](Op& o) {
+        const int d = o.type == OP_TABLE && o.live && o.tab != nullptr ? o.tab->design : -1;
+        o.liveProg = d >= 0 && d < int(s.waves.size()) && mc::liveOk(s.waves[size_t(d)]) ? d : -1;
+    };
     for (auto& tr : s.tracks)
         for (int g = 0; g <= int(tr.progs.size()); ++g) {
-            for (auto& o : tr.sound(g).ops) if (o.type == OP_TABLE || (o.type == OP_VOICE && o.glottis == 1)) o.tab = find(o.table);
-            for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) if (o.type == OP_TABLE || (o.type == OP_VOICE && o.glottis == 1)) o.tab = find(o.table);
-            for (const auto& L : tr.layersOf(g)) if (L.type == OP_TABLE || (L.type == OP_VOICE && tr.sound(g).ops[size_t(L.op)].glottis == 1)) { Op& o = tr.sound(g).ops[size_t(L.op)]; o.tab = find(o.table); } // (OFF in the track's patch)
+            for (auto& o : tr.sound(g).ops) if (o.type == OP_TABLE || (o.type == OP_VOICE && o.glottis == 1)) { o.tab = find(o.table); live(o); }
+            for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) if (o.type == OP_TABLE || (o.type == OP_VOICE && o.glottis == 1)) { o.tab = find(o.table); live(o); }
+            for (const auto& L : tr.layersOf(g)) if (L.type == OP_TABLE || (L.type == OP_VOICE && tr.sound(g).ops[size_t(L.op)].glottis == 1)) { Op& o = tr.sound(g).ops[size_t(L.op)]; o.tab = find(o.table); live(o); } // (OFF in the track's patch)
         }
     // CUBE (section 47): a VOICE whose singers sing it reads the SUNG VOWEL CUBE (on the VOICES card), by its name only
     const WaveSet* sung = nullptr;
@@ -1179,7 +1185,7 @@ Song songFromJson(const Json& j0) {
     if (!current) migrated = foldTracks(migrateSong(j0));
     const Json& j = current ? j0 : migrated;
     s.name = j["name"].str("SONG");
-    if (j["micro"].isArray()) for (const Json& m : j["micro"].items()) { if (s.micro.size() < 256) { s.micro.push_back(mc::fromJson(m)); s.notes.push_back(noteProgFromJson(m)); s.waves.push_back(m["wave"].isObject() ? mc::fromJson(m["wave"]) : mc::Prog()); } }
+    if (j["micro"].isArray()) for (const Json& m : j["micro"].items()) { if (s.micro.size() < 256) { s.micro.push_back(mc::fromJson(m)); s.notes.push_back(noteProgFromJson(m)); s.waves.push_back(m["wave"].isObject() ? mc::fromJson(m["wave"]) : mc::Prog()); s.waveSet.push_back({ float(m["defaults"][size_t(1)].num(50)), float(m["defaults"][size_t(2)].num(50)), float(m["defaults"][size_t(3)].num(50)) }); s.waveGain.push_back(std::clamp(float(m["gain"].num(1)), 0.f, 1e4f)); } }
     s.bpm = std::clamp(j["bpm"].num(120), 20.0, 300.0);
     s.swing = std::clamp(j["swing"].num(50), 0.0, 100.0);
     s.swingDiv = j["swingDiv"].integer(16) == 8 ? 8 : 16;

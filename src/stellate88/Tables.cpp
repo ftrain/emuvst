@@ -359,7 +359,9 @@ WaveSet waveSetFromJson(const Json& j) {
     if (fr.empty()) return {};
     int dims[3];
     dimsFor(j["dims"], int(fr.size()), dims);
-    return makeWaveSet(j["name"].str("USER"), "USER", fr, dims);
+    WaveSet w = makeWaveSet(j["name"].str("USER"), "USER", fr, dims);
+    w.design = j["design"].isNumber() ? int(j["design"].integer(-1)) : -1;
+    return w;
 }
 
 } // namespace s88
