@@ -146,6 +146,7 @@
     "ui/os/lores/lo-play.js",
     "ui/os/lores/lo-parity.js",
     "ui/os/lores/lo-frame.js",
-    "ui/os/lores/lo-voice.js"
+    "ui/os/lores/lo-voice.js",
+    "ui/os/lores/lo-paint.js"
   ]
 }

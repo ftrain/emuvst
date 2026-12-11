@@ -7,7 +7,7 @@
 // lo-vid.js adds the view (LO.paintView) and its commands (LO.PAINT_COVERS).
 (function () {
 'use strict';
-const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C, LO = V.lo;
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const A = window.S88App, PT = A.paint, vid = A.vid;
 const hex = (/** @type {number} */ v) => (v | 0).toString(16).toUpperCase().padStart(3, '0');
 const short = (/** @type {string} */ id) => { const c = /** @type {any} */ (C.get(id)) || {}; return String(c.short || c.label || id); };
@@ -109,6 +109,7 @@ const PANELS = {
     const MV = PT.move, st = MV.get(), pre = MV.pre(), fps = vid.of(M.song).fps || 30, SET = /** @type {Record<string, any>} */ ({}); for (const q of MV.SETTINGS) SET[q.key] = q;
     /** @type {Record<string, (v: number) => string>} */
     const FMT = { hold: v => v ? v + ' ' + (v / fps).toFixed(2) + 'S' : 'OFF', trails: v => v >= 64 ? 'ALL' : String(v), ramp: v => v < 2 ? 'OFF' : String(v), n: v => st.still ? String(v) : v + ' ' + (v / fps).toFixed(2) + 'S' };
+    /** @type {LoRows} */
     const rows = rowsOf(MV.PRESETS.map((/** @type {any} */ p, /** @type {number} */ i) => btn('paint.move.preset', { value: i }, p.name, null, { on: pre === i })), Math.min(4, perRow(w, 56)));
     for (const key of ['x', 'y', 'dx', 'dy', 'dz', 'eye', 'ax', 'ay', 'az', 'n', 'trails', 'hold', 'ramp']) { const q = SET[key]; if (q) rows.push(bar('paint.move.' + q.id, {}, q.label, { fmt: FMT[key] })); }
     rows.push(pick('paint.move.ease', {}, 'EASE'), { row: [['cyc', 'CYCLIC'], ['still', 'STILL']].map(([key, label]) => btn('paint.move.' + SET[key].id, { value: st[key] ? 0 : 1 }, label, null, { on: !!st[key] })) },
