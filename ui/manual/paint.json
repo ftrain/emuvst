@@ -72,8 +72,29 @@
     {
       "name": "MOVE",
       "where": "PAINT",
-      "text": "Being built: the brush flown and turned in three dimensions over the frames, with trails.",
-      "cmds": []
+      "text": "MOVE flies the brush and turns it in three dimensions, a frame a step. Press a ready-made move or set your own: how far across, down and into the picture, the turns in degrees, the steps, the easing, TRAILS, STILL and a RAMP of colours. HERE is where it starts, or lands with TO HERE; the MOVE tool puts it. Its outlines show each step first. DRAW THE MOVE draws it from this frame on, one UNDO.",
+      "cmds": [
+        "paint.move.x",
+        "paint.move.y",
+        "paint.move.dx",
+        "paint.move.dy",
+        "paint.move.dz",
+        "paint.move.turnX",
+        "paint.move.turnY",
+        "paint.move.turnZ",
+        "paint.move.steps",
+        "paint.move.ease",
+        "paint.move.cyclic",
+        "paint.move.trails",
+        "paint.move.still",
+        "paint.move.ramp",
+        "paint.move.eye",
+        "paint.move.way",
+        "paint.move.preset",
+        "paint.move.place",
+        "paint.move.draw",
+        "paint.move.play"
+      ]
     },
     {
       "name": "THE PALETTE AND CYCLING",
@@ -95,6 +116,16 @@
         "On VID, choose PAINT at the top.",
         "Choose an empty slot, then DRAW, a brush and a colour, and write over the black.",
         "On CHANNELS, give a channel the CLIP source, that slot, and the blend KEY: the black lets the channels under it show."
+      ]
+    },
+    {
+      "title": "A title flown in with a trail",
+      "steps": [
+        "Write the title on black in an empty slot, pick it up as a brush, then CLEAR the frame.",
+        "Choose DRAW MODE COLOUR and the first colour of a run of the palette, such as 32.",
+        "Open MOVE and press SWOOP IN; set TRAILS to 6 and RAMP to 16. The outlines show its path; the MOVE tool puts where it lands, inside TITLE SAFE.",
+        "Press DRAW THE MOVE: the title flies in over 24 frames, its trail down the run of colours, then rests.",
+        "Cycle that run of colours so the trail shimmers, and play the slot on a channel whose blend is KEY."
       ]
     }
   ]
