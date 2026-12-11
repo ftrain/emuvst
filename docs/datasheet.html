@@ -184,7 +184,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
       <div>
         <p class="lead">The STELLATE 88 is a groovebox that never existed. Eight tracks, each a part of the ISD-88 drawing on one pool of operator slots: an 808 kit built from analog drum models, a 303 line that slides into an ACID 24 ladder, a sampled grand, a wavetable pad moving through a cube, a four-singer choir singing your lyric in English or church Latin.</p>
         <p>The song is scenes, sections and chord sequences; every pitched part follows the chords. Mangles write and rewrite the notes as they play. The Stellate band composes a song in any of 516 genres and now produces it too: sends and their effects, inserts, EQ, modulation, glide, singers and the master, by Stellate's own rules. The MXA-88 mixes it so it holds together.</p>
-        <p>Everything is the kind of circuit 1988 could have dreamed of, on a budget it could have afforded (256 operator slots, a 16 MB sample ROM, 2 MB of RAM): Casio's phase distortion, a sampler's 16 bits, a Klatt formant synthesizer as in DECtalk, the drum voices of the TR-808 and TR-909, the slide and accent of the TB-303, and the voice-card tolerances of a Prophet-5.</p>
+        <p>Everything is the kind of circuit 1988 could have dreamed of, on a budget it could have afforded (256 operator slots, a 16 MB sample ROM, 2 MB of RAM): phase distortion, a sampler's 16 bits, a cascade formant synthesizer as in the speech boxes, the drum voices of the analog drum machines, the slide and accent of the analog bass-line machine, and the voice-card tolerances of the programmable polysynths.</p>
       </div>
       <div>
         <h3 style="margin-top:0">ISD-88, revision B <span class="new">NEW</span></h3>
@@ -224,12 +224,12 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
       <thead><tr><th>Operator</th><th>What it is</th><th>Its one main control</th></tr></thead>
       <tbody>
         <tr><td>OSC</td><td>Sine, triangle, saw, pulse (band-limited), the STELLATE 84's AND-ed waves, noise, metal</td><td>Wave</td></tr>
-        <tr><td>FM</td><td>A sine with self-feedback, as in the DX7; feedback run at twice the rate</td><td>Ratio</td></tr>
+        <tr><td>FM</td><td>A sine with self-feedback, as in the six-operator FM synths; feedback run at twice the rate</td><td>Ratio</td></tr>
         <tr><td>TABLE</td><td>A wavetable set, a line of frames or a cube (section 4), with automorph</td><td>The set</td></tr>
-        <tr><td>PD</td><td>Phase distortion, as in the CZ series; DCW held to two-sample edges</td><td>Shape</td></tr>
-        <tr><td>PLUCK</td><td>A Karplus-Strong string excited by noise, a soft or a pick pluck, or a bow</td><td>Excitation</td></tr>
+        <tr><td>PD</td><td>Phase distortion; the wave's bend held to two-sample edges</td><td>Shape</td></tr>
+        <tr><td>PLUCK</td><td>A delay-line string excited by noise, a soft or a pick pluck, or a bow</td><td>Excitation</td></tr>
         <tr><td>SAMPLE</td><td>The ROM library (240 instruments, 434 samples) or your own in RAM. Loops are [loop, end)</td><td>The sample</td></tr>
-        <tr><td>VOICE</td><td>A Klatt formant choir of 1 to 4 singers, singing the track's lyric a word a note</td><td>The lyric</td></tr>
+        <tr><td>VOICE</td><td>A formant choir of 1 to 4 singers, singing the track's lyric a word a note</td><td>The lyric</td></tr>
         <tr><td>DRUM</td><td>Twelve analog drum circuits: 808 and 909 kicks and snares, tom, conga, rim, clap, hats, cymbal, cowbell</td><td>The circuit</td></tr>
         <tr><td>MANGLE <span class="new">NEW</span></td><td>No sound. A chain of up to two mangles (ARP, STRUM, ECHO, ROLL, EUCLID ...) that rewrites the notes of the operator to its left. That operator leaves the algorithm and plays the mangled notes as a carrier on its own voices: a layer. Not in A; not on a drum track</td><td>Its chain</td></tr>
       </tbody>
@@ -308,7 +308,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
       <thead><tr><th>Kind</th><th>Slots</th><th>Why</th></tr></thead>
       <tbody>
         <tr><td>OSC</td><td class="m">1</td><td>One phase accumulator, one band-limited table read</td></tr>
-        <tr><td>FM</td><td class="m">1</td><td>A sine read and a feedback multiply-add: the DX7's own operator</td></tr>
+        <tr><td>FM</td><td class="m">1</td><td>A sine read and a feedback multiply-add: the six-operator FM synths' own operator</td></tr>
         <tr><td>PD</td><td class="m">1</td><td>A phase warp before the cosine read: a few more instructions, the same memory</td></tr>
         <tr><td>PLUCK</td><td class="m">2</td><td>A delay line read and written every sample in external RAM, and the loop filter</td></tr>
         <tr><td>SAMPLE</td><td class="m">2</td><td>An address generator and a four-point interpolation over the ROM: four fetches a sample</td></tr>
@@ -413,12 +413,12 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
         <div class="scroll"><table>
           <thead><tr><th>Engine</th><th>How it is made</th><th>Cost, 8 voices x 4 singers</th></tr></thead>
           <tbody>
-            <tr><td>KLATT</td><td>Five formant resonators in cascade, a nasal pole and zero, a parallel noise branch</td><td>7.0% native, 9.3% WASM</td></tr>
-            <tr><td>TUBE</td><td>A Kelly-Lochbaum waveguide at 2x, 48 sections for 17.5 cm, a nose, lips that radiate, turbulence from the air's own pressure; four singers in four SIMD lanes</td><td>10.4% native, 13.0% WASM</td></tr>
+            <tr><td>RESON</td><td>Five formant resonators in cascade, a nasal pole and zero, a parallel noise branch</td><td>7.0% native, 9.3% WASM</td></tr>
+            <tr><td>TUBE</td><td>A tube-section waveguide at 2x, 48 sections for 17.5 cm, a nose, lips that radiate, turbulence from the air's own pressure; four singers in four SIMD lanes</td><td>10.4% native, 13.0% WASM</td></tr>
             <tr><td>FOF</td><td>A grain per formant per period (Rodet), glassy</td><td>10.5% native, 18% WASM</td></tr>
           </tbody>
         </table></div>
-        <p>The glottis is the Liljencrants-Fant model, shaped by one number, Rd: 0.3 pressed to 2.7 breathy, band-limited and read once a period, at closure. EFFORT moves Rd, the tilt, the level and the breath together; velocity moves EFFORT. Aspiration is noise gated by the glottal flow. WAVE GLOTTIS reads any ROM wavetable instead.</p>
+        <p>The glottis is the four-parameter glottal model, shaped by one number, Rd: 0.3 pressed to 2.7 breathy, band-limited and read once a period, at closure. EFFORT moves Rd, the tilt, the level and the breath together; velocity moves EFFORT. Aspiration is noise gated by the glottal flow. WAVE GLOTTIS reads any ROM wavetable instead.</p>
         <p>The pitch is a singer's: a second-order system after the note (OVERSHOOT, LEGATO), a SCOOP from below, a vibrato that comes in late and wanders (RATE, DEPTH, DELAY, EVEN). As a soprano climbs past F1 her jaw opens so F1 stays above the pitch.</p>
       </div>
       <div>
@@ -505,7 +505,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
         <tr><td>AUTOPAN</td><td>A synced pan</td></tr>
         <tr><td>COMPRESSOR <span class="new">NEW</span></td><td>Feed-forward, stereo-linked, half peak and half RMS, a 6 dB soft knee and automatic makeup; threshold, ratio, attack, release; the slot's MIX makes it parallel (New York) compression</td></tr>
         <tr><td>TRANSIENT</td><td>A differential envelope detector: attack and sustain shaped ±100%, speed, output; a drum hit's first 15 ms +18 dB with the body unmoved</td></tr>
-        <tr><td>FUZZ <span class="new">NEW</span></td><td>A Big Muff's circuit: a coupling high-pass, two gain stages (×2–60 each, SUSTAIN) each clipped by a diode pair (antialiased: the first-order antiderivative) and rounded by its capacitor, the tone stack (first-order 720 Hz low-pass and 1.8 kHz high-pass blended by TONE, the scoop between; MIDS fills it), LEVEL. An expander under −70 dBFS keeps the converter's floor from hissing. A 220 Hz sine: THD 38%; a 3.1 kHz sine: 0.01% of the power folded; the same output from −12 or −32 dBFS in (it sustains)</td></tr>
+        <tr><td>FUZZ <span class="new">NEW</span></td><td>A two-stage fuzz pedal's circuit: a coupling high-pass, two gain stages (×2–60 each, SUSTAIN) each clipped by a diode pair (antialiased: the first-order antiderivative) and rounded by its capacitor, the tone stack (first-order 720 Hz low-pass and 1.8 kHz high-pass blended by TONE, the scoop between; MIDS fills it), LEVEL. An expander under −70 dBFS keeps the converter's floor from hissing. A 220 Hz sine: THD 38%; a 3.1 kHz sine: 0.01% of the power folded; the same output from −12 or −32 dBFS in (it sustains)</td></tr>
         <tr><td>DOUBLER <span class="new">NEW</span></td><td>ADT: the part a second time, 10–45 ms late, its speed wandering as a second tape machine's (up to about 15 cents), a little duller; the original to one side and the double to the other (SPREAD). A mono chord: L/R correlation 0.37, its mono sum within 0.3 dB</td></tr>
       </tbody>
     </table></div>
@@ -629,13 +629,13 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
 <section class="band" id="machine">
   <div class="wrap">
     <h2><span>10</span>The machine <span class="new">NEW</span></h2>
-    <p class="lead">The STELLATE 88 is a machine of devices on a bus, kept in time by a scheduler. A real 1988 split, as in the MPC60 or the Fairlight: the screen can never make the timing drift, because the clock lives on its own processor.</p>
+    <p class="lead">The STELLATE 88 is a machine of devices on a bus, kept in time by a scheduler. A real 1988 split, as in the sampling drum machines and workstations of the day: the screen can never make the timing drift, because the clock lives on its own processor.</p>
     <div class="scroll"><table>
       <thead><tr><th>Device</th><th>Job</th><th>As built</th></tr></thead>
       <tbody>
         <tr><td><b>CPU A</b> · the DMAOS processor</td><td>Screen, commands, files, the song document</td><td>DMAOS in QuickJS; a 68000 later</td></tr>
         <tr><td><b>CPU B</b> · SEQ-88</td><td>Clock, scenes and sections, patterns, mangles, lanes; timed events to the chips</td><td>The engine's sequencer behind the command port; a second 68000 later</td></tr>
-        <tr><td><b>VDP-88</b></td><td>1024 × 640, 8 bits a pixel into a palette of 256 from 4,096; a blitter: fills, clips, copies, glyph runs, Bresenham lines, the pixel rule in hardware</td><td>C++; DMAOS loads its palette at boot</td></tr>
+        <tr><td><b>VDP-88</b></td><td>1024 × 640, 8 bits a pixel into a palette of 256 from 4,096; a blitter: fills, clips, copies, glyph runs, integer-walk lines, the pixel rule in hardware</td><td>C++; DMAOS loads its palette at boot</td></tr>
         <tr><td>ISD-88 (8 parts, one pool) · DSP-88 · MXA-88</td><td>Sound</td><td>The engine, as high-level emulation</td></tr>
         <tr><td><b>FDC-88</b></td><td>The 3.5" drive: floppy PNGs</td><td>The host's files, ~/Music/STELLATE 88</td></tr>
         <tr><td><b>IO-88</b></td><td>Keyboard, mouse, touch, pen, MIDI, clock</td><td>SDL3 and CoreMIDI, timestamped</td></tr>
@@ -777,6 +777,6 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
 </section>
 </main>
 
-<footer class="band"><div class="wrap">STELLATE 88 preliminary specification, draft 7. The STELLATE 88, the ISD-88, DSP-88, MXA-88, VDP-88, SEQ-88, FDC-88 and IO-88 are imaginary hardware: no such chips or instrument were made in 1988 or since, and the part numbers, register maps and memory map describe a fiction. The software is real; section 13 says what it measures. Samples from FluidR3 GM by Frank Wen (MIT), FreePats (CC0) and the Versilian Community Sample Library (CC0). Fonts Departure Mono, Silkscreen and Pixelify Sans, SIL Open Font License. Stellate's genres, composition language and production rules are from Stellate. TR-808, TR-909, TB-303, CZ, DX7, Prophet-5, MPC60, Fairlight and DECtalk are named for the history only; no affiliation is implied.</div></footer>
+<footer class="band"><div class="wrap">STELLATE 88 preliminary specification, draft 7. The STELLATE 88, the ISD-88, DSP-88, MXA-88, VDP-88, SEQ-88, FDC-88 and IO-88 are imaginary hardware: no such chips or instrument were made in 1988 or since, and the part numbers, register maps and memory map describe a fiction. The software is real; section 13 says what it measures. Samples from FluidR3 GM by Frank Wen (MIT), FreePats (CC0) and the Versilian Community Sample Library (CC0). Fonts Departure Mono, Silkscreen and Pixelify Sans, SIL Open Font License. Stellate's genres, composition language and production rules are from Stellate. Real instruments are described by their techniques only; no affiliation is implied.</div></footer>
 </body>
 </html>
