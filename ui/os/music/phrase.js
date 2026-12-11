@@ -219,6 +219,68 @@ const writeTracker = (notes, o = {}) => trackerCells(notes, o).map((c, i) => (i 
 /** the rows, numbered, for reading one at a time: "00 C-4" @param {PNote[]} notes @param {{ key?: number, from?: number, steps?: number }} [o] */
 const rows = (notes, o = {}) => trackerCells(notes, o).map((c, i) => String((o.from || 0) + i).padStart(2, '0') + ' ' + c);
 
+// ============================================================ a fugue from a figure
+// The figure is the subject. The voices enter one after another, each a subject or its answer (a fifth up, in the
+// scale), alternately an octave lower; a voice that has entered goes on with the countersubject (the subject upside
+// down, a third lower) and then free (the countersubject backwards). An episode: the subject's head sequenced down a
+// step, imitated a third below, over the dominant held. A stretto: the entries again, half a subject apart. The close:
+// a pedal on the tonic and the tonic chord. Then the strong beats made consonant: a note a second, a tritone or a
+// seventh from the voices under it moves a step of the scale. What it gives is notes, a voice each, for the screen to
+// write and a person to hear, read (show) and change.
+/** @param {PNote[]} subj @param {{ voices?: number, key?: number, scale?: string }} [o]
+ * @returns {{ voices: PNote[][], len: number, plan: string[] }} */
+const fugue = (subj, o = {}) => {
+  const V = Math.max(2, Math.min(4, o.voices || 3)), key = o.key || 0, sc = o.scale || 'MAJOR';
+  const s0 = Math.min(...subj.map(x => x.s)), S = subj.map(x => ({ s: x.s - s0, n: x.n, l: Math.max(1, Math.round(x.l)) })).sort((a, b) => a.s - b.s || b.n - a.n);
+  const L = Math.max(4, Math.ceil(Math.max(...S.map(x => x.s + x.l)) / 4) * 4);
+  const at = (/** @type {PNote[]} */ ns, /** @type {number} */ t) => ns.map(x => ({ s: x.s + t, n: x.n, l: x.l }));
+  const dia = (/** @type {PNote[]} */ ns, /** @type {number} */ by) => ns.map(x => ({ s: x.s, n: stepBy(x.n, by, key, sc), l: x.l }));
+  const oct = (/** @type {PNote[]} */ ns, /** @type {number} */ k) => ns.map(x => ({ s: x.s, n: x.n + 12 * k, l: x.l }));
+  const inv = P.invert(S, key, sc).map((/** @type {PNote} */ x) => ({ s: x.s, n: x.n, l: x.l }));
+  const CS = dia(inv, -2), FREE = P.retro(CS, 0, L).map((/** @type {PNote} */ x) => ({ s: x.s, n: x.n, l: x.l }));
+  /** a voice's entry: the subject or the answer, in its register */ const entry = (/** @type {number} */ v) => oct(v % 2 ? dia(S, 4) : S, -Math.floor(v / 2));
+  /** @type {PNote[][]} */ const vs = Array.from({ length: V }, () => []);
+  const plan = [];
+  // the exposition
+  for (let v = 0; v < V; ++v) {
+    vs[v].push(...at(entry(v), v * L));
+    for (let k = v + 1; k < V; ++k) vs[v].push(...at(oct(k === v + 1 ? CS : FREE, -Math.floor(v / 2)), k * L));
+  }
+  plan.push('EXPOSITION: ' + V + ' ENTRIES, A SUBJECT A BAR' + (L === 16 ? '' : ' (' + L + ' STEPS)') + ', THE ANSWER A FIFTH UP');
+  // the episode
+  const E0 = V * L, head = S.filter(x => x.s < L / 2), H = Math.max(2, L / 2);
+  for (let k = 0; k < 2; ++k) { vs[0].push(...at(dia(head, -k), E0 + k * H)); vs[1].push(...at(dia(head, -2 - k), E0 + L / 4 + k * H).filter(x => x.s < E0 + L)); }
+  const tonic = S[0].n - (((S[0].n - key) % 12) + 12) % 12, low = tonic - 12 * Math.ceil(V / 2);
+  vs[V - 1].push({ s: E0, n: low + 7, l: L });
+  plan.push('EPISODE: THE HEAD SEQUENCED DOWN, IMITATED A THIRD BELOW, OVER THE DOMINANT');
+  // the stretto
+  const T0 = E0 + L;
+  const C0 = Math.ceil((T0 + (V - 1) * (L / 2) + L) / 16) * 16, chord = V === 3 ? [0, 2, 0] : [0, 4, 2, 0]; // (the close on a downbeat, the third in it)
+  for (let v = 0; v < V; ++v) { const t = T0 + v * (L / 2); vs[v].push(...at(entry(v), t)); for (let u = t + L, k = 0; u < C0; u += L, ++k) vs[v].push(...at(oct(k % 2 ? FREE : CS, -Math.floor(v / 2)), u).filter(x => x.s < C0)); }
+  plan.push('STRETTO: THE ENTRIES HALF A SUBJECT APART');
+  // the close
+  for (let v = 0; v < V; ++v) {
+    const last = vs[v].length ? vs[v][vs[v].length - 1].n : tonic; let n = v === V - 1 ? low : stepBy(tonic, chord[v], key, sc);
+    if (v !== V - 1) while (n - last > 6) n -= 12; if (v !== V - 1) while (last - n > 6) n += 12;
+    vs[v].push({ s: C0, n, l: 16 });
+  }
+  plan.push('CLOSE: THE TONIC CHORD, THE BASS ON THE TONIC');
+  const len = Math.min(256, C0 + 16);
+  // the strong beats made consonant, each voice against those below it
+  const sounding = (/** @type {PNote[]} */ ns, /** @type {number} */ t) => ns.find(x => x.s <= t && x.s + x.l > t);
+  for (let v = 0; v < V - 1; ++v) for (const x of vs[v]) {
+    if (x.s % 4) continue;
+    for (let tries = 0; tries < 3; ++tries) {
+      const bad = vs.slice(v + 1).some(w => { const y = sounding(w, x.s); return !!y && [1, 2, 6, 10, 11].includes(((x.n - y.n) % 12 + 12) % 12); });
+      if (!bad) break; x.n = stepBy(x.n, tries === 1 ? -2 : 1, key, sc);
+    }
+  }
+  const out = vs.map(ns => ns.filter(x => x.s < len && x.n >= 0 && x.n <= 127).map(x => ({ s: x.s, n: x.n, l: Math.max(1, Math.min(x.l, len - x.s)) })).sort((a, b) => a.s - b.s));
+  // a voice is one line: a note cut where the next begins
+  for (const ns of out) for (let i = 0; i + 1 < ns.length; ++i) if (ns[i + 1].s > ns[i].s && ns[i].s + ns[i].l > ns[i + 1].s) ns[i].l = ns[i + 1].s - ns[i].s;
+  return { voices: out, len, plan };
+};
+
 const P = {
   BAR, read, write, readTracker, writeTracker, rows, tname, name, scaleOf, stepBy, SCALES,
   /** semitones */ transpose: (/** @type {PNote[]} */ ns, /** @type {number} */ by) => ns.map(x => Object.assign({}, x, { n: x.n + by })),
@@ -230,6 +292,7 @@ const P = {
   /** backwards, in the same span */ retro: (/** @type {PNote[]} */ ns, /** @type {number} */ from, /** @type {number} */ steps) => ns.map(x => Object.assign({}, x, { s: from + steps - (x.s - from) - x.l })).filter(x => x.s >= from),
   /** a voice `by` steps of the scale above each note, added */ harmonize: (/** @type {PNote[]} */ ns, /** @type {number} */ by, /** @type {number} */ key, /** @type {string} */ scale) =>
     ns.concat(ns.map(x => Object.assign({}, x, { n: stepBy(x.n, by, key, scale) }))),
+  fugue: (/** @type {PNote[]} */ ns, /** @type {any} */ o) => fugue(ns, o),
 };
 root.S88Phrase = /** @type {any} */ (P); // (its contract: types/core.d.ts S88PhraseApi)
 })(typeof window !== 'undefined' ? window : globalThis);

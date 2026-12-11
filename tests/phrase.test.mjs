@@ -45,6 +45,18 @@ check(J(P.invert(P.read('c e g ~').notes, 0).map(x => x.n)) === '[60,57,53]', 'u
 check(J(P.retro(P.read('c d e ~').notes, 0, 16).map(x => [x.s, x.n])) === '[[12,60],[8,62],[4,64]]', 'backwards');
 check(J(P.harmonize(cde, 2, 0).slice(3).map(x => x.n)) === '[64,65,67]', 'a third above, in the key');
 check(P.name(61, 0) === 'c#4' && P.name(61, 5) === 'db4', 'names by the key');
+{ // a fugue from a figure
+  const subj = P.read('c4 [d e] f [e d]').notes, f = P.fugue(subj, { voices: 3, key: 0, scale: 'MAJOR' });
+  check(f.voices.length === 3 && f.len % 16 === 0 && f.len <= 256, 'three voices, whole bars: ' + f.len);
+  const shape = (ns, from) => ns.filter(x => x.s >= from && x.s < from + 16).map(x => [x.s - from, x.n]);
+  check(J(shape(f.voices[0], 0)) === J(subj.map(x => [x.s, x.n])), 'the first voice opens with the subject');
+  check(J(shape(f.voices[1], 16).map(x => x[0])) === J(subj.map(x => x.s)) && shape(f.voices[1], 16)[0][1] === 67, 'the second answers a bar later, a fifth up: ' + J(shape(f.voices[1], 16)));
+  check(!f.voices[1].some(x => x.s < 16) && !f.voices[2].some(x => x.s < 32), 'each voice silent until it enters');
+  const last = f.voices.map(v => v[v.length - 1]);
+  check(last.every(x => x.s === f.len - 16) && last.every(x => [0, 4, 7].includes(x.n % 12)), 'it closes together on the tonic chord: ' + J(last.map(x => x.n)));
+  check(f.voices.every(v => v.every((x, i) => i === 0 || v[i - 1].s + v[i - 1].l <= x.s)), 'a voice is one line: no note over the next');
+  check(f.plan.length === 4, 'what it did, in words: ' + f.plan.join(' / '));
+}
 if (failures) { console.log(failures + ' FAILED'); process.exit(1); }
 // intervals
 { let r = P.read('c4 +2 +2 -4', { mode: 'interval' });

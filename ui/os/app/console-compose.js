@@ -104,6 +104,34 @@ Object.assign(W, {
     const m = /bar\s+(\d+)/.exec(line), at = m ? (+m[1] - 1) * BAR : cur().at, sp = [at, Math.min(lenOf(w), at + cl.steps)];
     put(w, sp, cl.notes.map((/** @type {any} */ x) => ({ s: x.s + at, n: x.n, l: Math.max(1, Math.round(x.l)) })).filter((/** @type {any} */ x) => x.s < sp[1]), line); cur().sel = sp; tell(where(), sp); links(NEXT); },
 });
+/** a fugue from the figure (the selection, or the cursor's unit): a voice a melodic track, this one first, each
+ * track's pattern as long as the fugue; `develop`: the mangles vary the passes after the first (os/music/phrase.js
+ * fugue: what it writes) @param {string[]} ws @param {string} line */
+function fugueWord(ws, line) {
+  const w = need(); if (!w) return; if (w.drum) return K.err('A DRUM TRACK: A FUGUE WANTS A MELODIC ONE');
+  const sp = span(w), fig = notesIn(w, sp).map((/** @type {any} */ o) => ({ s: o.x.s, n: o.x.n, l: Math.max(1, Math.round(o.x.l)) }));
+  if (!fig.length) return K.err(spanName(sp) + ' HAS NO NOTES: SELECT THE FIGURE (sel bar 1)');
+  const want = Math.max(2, Math.min(4, parseInt(ws.find(x => /^\d$/.test(x)) || '3', 10))), dev = ws.includes('develop');
+  const ts = [w.t].concat(M.song.tracks.map((x, i) => i).filter(i => i !== w.t && M.song.tracks[i].mode !== 3 && M.song.tracks[i].mode !== 4 && (M.song.tracks[i].patterns || []).length)).slice(0, want);
+  if (ts.length < 2) return K.err('A FUGUE WANTS TWO MELODIC TRACKS');
+  const k = keyOf(), r = PH.fugue(fig, { voices: ts.length, key: k.key, scale: /** @type {any} */ (k.scale) }), bars = Math.ceil(r.len / BAR);
+  step(line, () => ts.forEach((t, v) => {
+    C.exec('track.select', { t }); C.exec('pattern.len', { value: r.len });
+    const tr = M.song.tracks[t], pat = tr.patterns[tr.cur || 0];
+    for (let i = pat.notes.length - 1; i >= 0; --i) C.exec('note.remove', { i });
+    C.exec('note.add', { notes: r.voices[v].map(x => ({ s: x.s, n: x.n, l: x.l, v: 100 - 6 * v })) });
+    if (!dev) return;
+    const add = (/** @type {string} */ type, /** @type {Record<string, number>} */ p) => { if (!C.exec('mangle.add', { type })) return; const q = M.song.tracks[t].patterns[tr.cur || 0], i = (q.mangles || []).length - 1; for (const key of Object.keys(p)) C.exec('mangle.param', { i, k: key, value: p[key] }); };
+    add('HUMANIZE', { time: 6, vel: 8 });
+    if (v < 2 && 2 * bars <= 16) add('DEVELOP', { word: M.DEVELOP_WORDS.indexOf(v ? 'BACKWARDS' : 'FLIPPED'), every: 2 * bars, on: bars + ts.length + 1 });
+  }));
+  if (U.track !== w.t) C.exec('track.select', { t: w.t });
+  K.out('A FUGUE IN ' + ts.length + ' VOICES, ' + bars + ' BARS, FROM ' + spanName(sp) + ': ' + ts.map((t, v) => 'VOICE ' + (v + 1) + ' ' + M.song.tracks[t].name).join(', '));
+  for (const l of r.plan) K.out(l);
+  if (dev) K.out('THE MANGLES: HUMANIZE ON EACH; ON THE SECOND PASS THE EPISODE ' + (2 * bars <= 16 ? 'FLIPPED IN VOICE 1, BACKWARDS IN VOICE 2' : 'AS IT WAS (TOO LONG TO VARY)'));
+  cur().sel = null; links([['PLAY IT', 'play'], ['UNDO', 'undo'], ['SHOW VOICE 1', 'sel all'], ['LOOP', 'loop']]);
+}
+W.fugue = fugueWord;
 /** the cursor moved by its unit, k times; what it lands on said and heard @param {number} k */
 function move(k) {
   const w = need(); if (!w) return; const c = cur(), L = lenOf(w);

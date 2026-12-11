@@ -115,7 +115,7 @@ const WORDS = {
     if (!w.length) {
       out('TYPE A COMMAND AND ITS ARGUMENTS: song.bpm value=124. OR SPL: let, repeat, if, def, say (help spl).');
       out('WORDS: help PART, ? COMMAND, where, play, stop, loop, ls SCENE, lx SECTION, in PART, out, undo, redo, alias, history, !N, clear.');
-      out('COMPOSING: in track NAME, then > < unit sel hear show = (write) style up down oct step inv rev harm del copy paste rows. A NUMBER FOLLOWS A LINK.');
+      out('COMPOSING: in track NAME, then > < unit sel hear show = (write) style up down oct step inv rev harm del copy paste rows fugue [2-4] [develop]. A NUMBER FOLLOWS A LINK.');
       out('PARTS: ' + [...new Set(commands().map(id => id.split('.')[0]))].join(' '));
       return;
     }

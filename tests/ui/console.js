@@ -71,6 +71,26 @@ module.exports = (H, assert) => {
       if (d >= 0) { await run('in track ' + (d + 1)); await run('= c d'); assert(U.console.log.some(e => e.k === 'err' && /DRUM/.test(e.s)), 'a drum track is refused, saying why'); }
     } finally { A.consoleReset(); U.console.cur = null; U.console.links = null; U.console.prefill = ''; A.setSong(start); H.frames(1); }
   };
+  T['console: fugue: a figure selected becomes a fugue, a voice a melodic track, one undo step; develop adds the mangles'] = async () => {
+    const start = V.clone(M.song); A.consoleReset();
+    try {
+      const mel = M.song.tracks.map((x, i) => i).filter(i => M.song.tracks[i].mode !== 3 && M.song.tracks[i].mode !== 4 && (M.song.tracks[i].patterns || []).length);
+      assert(mel.length >= 3, 'three melodic tracks');
+      const pat = t => { const tr = M.song.tracks[t]; return tr.patterns[tr.cur || 0]; };
+      await run('in track ' + (mel[0] + 1)); await run('at bar 1'); await run('sel bar 1'); await run('= c4 [d e] f [e d]');
+      const h = Doc.history.length;
+      assert((await run('fugue 3 develop')).ok && said().some(s => /^A FUGUE IN 3 VOICES/.test(s)), 'said: ' + said().join('|'));
+      assert(Doc.history.length === h + 1, 'one undo step');
+      const len = pat(mel[0]).len;
+      assert(mel.slice(0, 3).every(t => pat(t).len === len && pat(t).notes.length > 8), 'each voice written, as long as the fugue');
+      assert(pat(mel[1]).notes.every(x => x.s >= 16), 'the second voice enters a bar later');
+      const ms = pat(mel[0]).mangles || [];
+      assert(ms.some(m => m.type === 'HUMANIZE') && ms.some(m => m.type === 'DEVELOP'), 'develop: the mangles: ' + ms.map(m => m.type).join(' '));
+      assert(U.track === mel[0], 'back on the first voice');
+      await run('undo'); assert(pat(mel[1]).len !== len || !(pat(mel[1]).mangles || []).some(m => m.type === 'DEVELOP'), 'undone whole');
+      await run('sel bar 1'); await run('del'); await run('fugue'); assert(U.console.log.some(e => e.k === 'err' && /NO NOTES/.test(e.s)), 'no figure: it says to select one');
+    } finally { A.consoleReset(); U.console.cur = null; U.console.links = null; A.setSong(start); H.frames(1); }
+  };
   const lints = what => { K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
     assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
   const key = k => { K.key({ key: k }); H.frames(1); };

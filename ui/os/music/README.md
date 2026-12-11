@@ -27,6 +27,7 @@ written in it (THE CONSOLE's writing and reading of notes).
   each note from the one before.
 - `readTracker(text, o)`, `writeTracker(notes, o)`, `rows(...)`, `tname(n)`: the tracker's form, a row a step.
 - `transpose`, `diatonic`, `invert`, `retro`, `harmonize`, `stepBy`, `scaleOf`, `name`: moves on a phrase.
+- `fugue(subject, o)`: a fugue from a figure, a voice each (exposition, episode, stretto, close).
 
 ## Files
 
