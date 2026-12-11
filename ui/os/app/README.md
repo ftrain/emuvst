@@ -50,7 +50,7 @@ pages share is on `S88App` (A). HI-RES's `V` reads through to it, so the drawing
     integer for integer (`MO.decode`, `MO.drawList`: the timeline in fixed point, the flat shapes filled and stroked),
     counted for the budget; `tests/vse88.test.mjs` holds it to `src/vse88/Motion.cpp` on random scenes
   - `solid-core.js` (`S88Solid`): meshes (the primitives, a lathe, extruded letters, the teapot) made by the screen,
-    and the chip's turning, lighting and filling written out (a depth buffer, FLAT, GOURAUD and WIRE shading down a
+    and the chip's turning, lighting and filling written out (a depth buffer, FLAT, SMOOTH and WIRE shading down a
     row of the palette, with a dither)
 - `mix.js`: MIX (sections 3 and 35): the inserts (`insert.*`), the sends, levels, pans, roles, the effects and their
   chain (`fx.*`), the master (`mix.*`, `song.master`), SMART MIX. Shared: `A.mixCols` (the strips in order),

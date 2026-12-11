@@ -6497,14 +6497,14 @@ before, it looked up at the bottoms of things.
 Tests: `tests/vse88.test.mjs` (120 random scenes of every kind at three times each, the chip's wasm against
 `MO.drawList`: the same pixels, cost, pixel count and triangles; refusal; the cost in the frame; a frame held over
 budget; `MO.encode` against the native test's list; the golden), `tests/vse88.cpp` (refusal, determinism, the
-golden `0x4235c3a9` of a box and a Gouraud cube, the cost folded once, nothing when off the air),
+golden `0x4235c3a9` of a box and a smooth-shaded cube, the cost folded once, nothing when off the air),
 `tests/motion.test.mjs`, and `tests/ui/motion.js` (what the chip draws equals the screen's frame).
 
 ### 43.34 SOLID: shaded polygons on MOTION's stage (2026-12-11, as built; roadmap 2.3)
 
 SOLID's shapes (`ui/os/app/solid-core.js`) are CUBE, BALL, TUBE, CONE, RING, LATHE (a profile turned), LETTER (a
 TEXT outline given depth) and TEAPOT (the graphics labs' old test object, from its bezier profile). They live on
-MOTION's stage and timeline, with the same keys, and are shaded FLAT, GOURAUD or WIRE, with or without an ordered
+MOTION's stage and timeline, with the same keys, and are shaded FLAT, SMOOTH or WIRE, with or without an ordered
 dither.
 
 **The mesh**, as the screen loads it (`SO.encode`), in Q12: a count of corners, each x, y, z and its normal; a count
@@ -6512,8 +6512,8 @@ of faces, each a count of corners (at most 8) and their numbers. The chip turns 
 spin), sizes and places it, then sees it through the camera: yaw, pitch and eye distance (64 to 4000). A face that
 turns away is not drawn. A face is cut into triangles and filled into a 32-bit depth buffer shared by the scene's
 solids. A face is lit by an ambient level and two lights, each with an azimuth, an elevation and a level: once a
-face for FLAT, at each corner for GOURAUD, then stepped through the shape's colour ramp. The dither is in Q12.
-WIRE draws the edges with a line walk. Costs: 48 a corner, 160 a triangle, 2 a pixel FLAT, 4 GOURAUD, 1 more
+face for FLAT, at each corner for SMOOTH, then stepped through the shape's colour ramp. The dither is in Q12.
+WIRE draws the edges with a line walk. Costs: 48 a corner, 160 a triangle, 2 a pixel FLAT, 4 SMOOTH, 1 more
 dithered, 3 a WIRE pixel, 16 an edge, 64 a shape.
 
 **The camera keys.** The camera, the room's ambient and the two lights can be keyed on the scene's timeline like a

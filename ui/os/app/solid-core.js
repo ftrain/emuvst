@@ -3,7 +3,7 @@
 // from the machine's drawing strokes, the teapot), sized, turned by its pose (r about Z, then rx about X, then ry
 // about Y, as the DVE turns a picture: R = Ry Rx Rz), placed on the stage (z behind its plane), seen by a camera that
 // goes round the stage's middle, lit by two lights and the room. Drawn with a depth buffer into the frame's palette
-// indexes: FLAT (a shade a face), GOURAUD (a shade a corner, run across the face) or WIRE (its edges); a shade is a
+// indexes: FLAT (a shade a face), SMOOTH (a shade a corner, run across the face) or WIRE (its edges); a shade is a
 // step of the colour's row of the palette (sixteen, dark to light), dithered between two steps if asked. The screen
 // builds the mesh (SO.mesh) and loads it into the chip in the scene list (SO.encode, Q12); the chip turns, sees,
 // lights and fills it in fixed point with the DVE's sines (SO.drawQ here is src/vse88/Motion.cpp written out, integer
@@ -134,9 +134,9 @@ const mulQ = (m, p) => [0, 1, 2].map(r => fdiv(m[r][0] * p[0] + m[r][1] * p[1] +
 // the palette's row a colour is in, as sixteen steps dark to light: 32 up, its hue's sixteen; below, the greys' (16..31)
 SO.ramp = col => (col >= 32 ? 32 + (((col - 32) >> 4) << 4) : 16);
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-// what the chip is charged: a corner turned and seen 48, a triangle set up 160, a pixel 2 (FLAT) or 4 (GOURAUD), one
+// what the chip is charged: a corner turned and seen 48, a triangle set up 160, a pixel 2 (FLAT) or 4 (SMOOTH), one
 // more dithered, an edge's pixel 3, an edge set up 16
-SO.COST = { corner: 48, tri: 160, flat: 2, gouraud: 4, dither: 1, wire: 3, edge: 16, shape: 64 };
+SO.COST = { corner: 48, tri: 160, flat: 2, smooth: 4, dither: 1, wire: 3, edge: 16, shape: 64 };
 const FAR = 1 << 19, EDGE = 16384; // (the depth's and a corner's furthest, in sixteenths: a corner beyond is drawn from there)
 // a solid drawn at its place into the frame, behind what the depth buffer (ctx.z, made here, the scene's) already
 // holds: { px, cost, tris }. ctx.cam: the camera, the room and the lights now (MO.CAM_NUMS, Q8)
@@ -165,7 +165,7 @@ SO.drawQ = (bm, sh, at, ctx) => {
       R.walk(x0, y0, x1, y1, (/** @type {number} */ x, /** @type {number} */ y) => { const z = a[2] + fdiv((b[2] - a[2]) * k++, n) - 16; if (x >= 0 && y >= 0 && x < W && y < H && z <= zb[y * W + x]) { zb[y * W + x] = z; bm.px[y * W + x] = col; px++; } }); }
     return { px, cost: cost + m.e.length * P.edge + px * P.wire, tris: 0 };
   }
-  const ramp = SO.ramp(col), gour = sh.shade === 1, dith = !!sh.dither, per = (gour ? P.gouraud : P.flat) + (dith ? P.dither : 0);
+  const ramp = SO.ramp(col), gour = sh.shade === 1, dith = !!sh.dither, per = (gour ? P.smooth : P.flat) + (dith ? P.dither : 0);
   const vi = gour ? m.vn.map((/** @type {number[]} */ n) => lit(mulQ(T, n))) : null;
   m.f.forEach((/** @type {number[]} */ f, /** @type {number} */ fk) => {
     const fi = gour ? 0 : lit(mulQ(T, m.fn[fk]));

@@ -897,7 +897,7 @@ static void pixel() {
 }
 
 // MOTION and SOLID (43.33, 43.34): a scene list (ui/os/app/motion-core.js's MO.encode of a box that eases across and
-// turns, and a Gouraud cube that tips and spins on a CURVE) drawn into slot 3 and played by a CLIP channel: refused
+// turns, and a smooth-shaded cube that tips and spins on a CURVE) drawn into slot 3 and played by a CLIP channel: refused
 // when cut short; its cost in the frame's; the picture moves with its time; sixteen frames as a golden, which
 // tests/vse88.test.mjs holds the wasm chip to from the same list
 static const int32_t MOTION_LIST[] = {1297035313, 16, 1, 0, 0, 3, 1, 0, 0, 0, 0, 400, 20, -40, 40, 80, 120, 10, 0, 0, 2, 1, 2, 1, 0, 0, 0, 0, 1, 0, 60, 2, 0, 3, 0, 60, 100, 0, 100, 0, 0, 0, 0, 16, 0, 0, 260, 100, 0, 100, 90, 0, 0, 0, 0, 1, 4, -480, -320, 480, -320, 480, 320, -480, 320, 6, 120, 1, 0, 0, 0, 1, 1, 0, 120, 3, 0, 6, 0, 160, 100, 0, 100, 0, 20, 0, 0, 8, 0, 0, 160, 100, 100, 100, 0, 0, 90, 0, 16, 0, 0, 160, 100, 0, 100, 0, 20, 180, 0, 0, 8, -2363, -2363, -2363, -2365, -2365, -2365, 2363, -2363, -2363, 2365, -2365, -2365, 2363, 2363, -2363, 2365, 2365, -2365, -2363, 2363, -2363, -2365, 2365, -2365, -2363, -2363, 2363, -2365, -2365, 2365, 2363, -2363, 2363, 2365, -2365, 2365, 2363, 2363, 2363, 2365, 2365, 2365, -2363, 2363, 2363, -2365, 2365, 2365, 6, 4, 0, 3, 2, 1, 0, 0, -4096, 4, 4, 5, 6, 7, 0, 0, 4096, 4, 0, 1, 5, 4, 0, -4096, 0, 4, 3, 7, 6, 2, 0, 4096, 0, 4, 0, 4, 7, 3, -4096, 0, 0, 4, 1, 2, 6, 5, 4096, 0, 0, 12, 0, 3, 3, 2, 2, 1, 1, 0, 4, 5, 5, 6, 6, 7, 7, 4, 1, 5, 4, 0, 3, 7, 6, 2};
