@@ -250,7 +250,7 @@ SH.TOOLS = [
   { key: 'OVAL', name: 'OVAL', icon: 'shOval', order: 40, kind: 'shape', cursor: 'cross', tip: 'An ellipse drawn with the brush, from its middle out to the pointer',
     opts: [TV], apply: (bm, pts, o) => { if (pts.length) { const [cx, cy, rx, ry] = oval(pts, o); SH.trace(bm, SH.ovalPath(cx, cy, rx, ry), o); } } },
   { key: 'SOLIDOVAL', name: 'SOLID OVAL', icon: 'shSolidOval', order: 45, kind: 'shape', cursor: 'cross', tip: 'An ellipse filled with the colour, from its middle out to the pointer',
-    opts: [TV], apply: (bm, pts, o) => { if (pts.length) { const [cx, cy, rx, ry] = oval(pts, o); R.ellipse(bm, cx, cy, rx, ry, o.fg, true); } } },
+    opts: [TV], apply: (bm, pts, o) => { if (pts.length) { const [cx, cy, rx, ry] = oval(pts, o); R.spans(cx, cy, rx, ry, (y, xa, xb) => R.hline(bm, xa, xb, y, o.fg)); } } },
   { key: 'SHAPE', name: 'SHAPE', icon: 'shShape', order: 50, kind: 'shape', cursor: 'cross', tip: 'Draw round a shape, and it is closed and filled with the colour',
     apply: (bm, pts, o) => SH.polyFill(bm, pts, o.fg) },
   { key: 'DITHER', name: 'DITHER', icon: 'shDither', order: 80, kind: 'click', tip: 'Fill an area with dots of the colour on the background colour',

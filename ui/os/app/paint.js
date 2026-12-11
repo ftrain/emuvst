@@ -192,7 +192,7 @@ C.defs('vid', [
     tip: (c, a) => a.value != null && a.value < 0 ? 'The brush you picked up' : 'A brush: ' + (PT.BRUSHES[clamp(a.value | 0, 0, PT.BRUSHES.length - 1)] || ['ROUND 1'])[0].toLowerCase(),
     on: (c, a) => PT.ui().brush === (a.value | 0), when: (c, a) => (a.value | 0) >= 0 || !!PT.custom, whyNot: 'Pick a brush up first, with BRUSH',
     gen: (c, r) => ({ value: rnd(r, PT.BRUSHES.length) }), run: (c, a) => { PT.ui().brush = clamp(a.value | 0, -1, PT.BRUSHES.length - 1); } },
-  { id: 'paint.mode', args: { value: 'int' }, label: 'DRAW MODE', noIcon: 'a choice', tip: 'How the brush goes down: in the colour, in its own colours, or all of it',
+  { id: 'paint.mode', args: { value: 'int' }, label: 'DRAW MODE', noIcon: 'a choice', tip: 'The brush in the colour, in its own colours, or all of it',
     get: () => PT.ui().mode | 0, opts: () => PT.MODES.slice(), gen: (c, r) => ({ value: rnd(r, PT.MODES.length) }), run: (c, a) => { PT.ui().mode = clamp(a.value | 0, 0, PT.MODES.length - 1); } },
   { id: 'paint.panel', args: { key: 'str' }, label: (c, a) => { const p = PT.panels.find(q => q.key === a.key); return p ? p.name : 'A PANEL'; }, noIcon: 'its name',
     tip: (c, a) => { const p = PT.panels.find(q => q.key === a.key); return p ? p.tip : 'What the panel under the colours shows'; }, on: (c, a) => PT.ui().panel === a.key,

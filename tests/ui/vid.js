@@ -389,8 +389,8 @@ module.exports = (H, assert) => {
       V.transport = e => { if (e === 'STOP') ++stops; return tr0(e); };
       B.set([{ bg: 'PLASMA', text: 'HELLO/THERE', secs: 3, wipe: -1 }, { bg: 'STARS', kind: 'CLOCK', secs: 5, wipe: 8, crawl: 'more after this' }, { bg: 'BARS', kind: 'WEATHER', secs: 2, every: 2, music: 'BAND: ' + genre },
         { bg: 'NOISE', text: 'NEVER', skip: 1 }]);
-      // the view: its tiles, a box opened, the boxes edited
-      C.exec('vid.view', { value: 5 }); H.page('vid');
+      // the view: its tiles, a box opened, the boxes edited (the first: an earlier test may have left another picked)
+      C.exec('vid.boxPick', { n: 0 }); C.exec('vid.view', { value: 5 }); H.page('vid');
       for (const id of ['vid.blocksAir', 'vid.box0', 'vid.box3', 'vid.boxAdd', 'vid.boxText', 'vid.boxMusic', 'vid.boxSecs', 'vid.boxEvery', 'vid.boxWipe', 'vid.boxCrawl']) assert(H.hit(id), 'BLOCKS: ' + id);
       assert(vid.override && vid.override.channels[1].text === 'HELLO/THERE', 'the box picked on the picture');
       C.exec('vid.boxAdd'); assert.strictEqual(B.boxes().length, 5, 'one added'); C.exec('vid.boxDup', { n: 4 }); assert.strictEqual(B.boxes().length, 6, 'one copied');
