@@ -74,6 +74,7 @@ const OpInfo OPS[OP_COUNT] = {
     { "BOR", K_B, K_B, K_B, 2, false, false },          // d = 1 where a or b is over a half
     { "BGT", K_B, K_B, K_B, 2, false, false },          // d = 1 where a > b
     { "BDRIFT", K_B, K_NONE, K_KW, 8, false, false, 6, 0 }, // d = a slow random wander -1..1; K b.. generator, countdown (-1 at first), target, value, samples a step, smoothing
+    { "KNOTE", K_KW, K_NONE, K_NONE, 1, true, true, 0, 1, 2 }, // (version 2) d = the voice's gate (imm 0) or velocity (imm 1)
 };
 
 float sat3(float y) {
@@ -128,6 +129,7 @@ bool verify(Prog& p, int capacity) {
     if (p.natives.size() > size_t(NNAT)) return fail("TOO MANY NATIVE BLOCKS");
     for (const std::string& nm : p.natives) if (nativeCost(nm) < 0) return fail("NO SUCH NATIVE BLOCK: " + nm);
     int block = 0, scalar = 0;
+    const int nk = nkOf(p.version); // (version 1: K0..K63)
     for (size_t i = 0; i < p.code.size(); ++i) {
         const Ins& in = p.code[i];
         const std::string at = "STEP " + std::to_string(i + 1) + ": ";
@@ -141,8 +143,8 @@ bool verify(Prog& p, int capacity) {
             switch (k[q]) {
             case K_NONE: okq = x == 0; break;
             case K_B: okq = x < NBUF; break;
-            case K_K: okq = x < NK; break;
-            case K_KW: okq = x >= KIN && x < NK; break;
+            case K_K: okq = x < nk; break;
+            case K_KW: okq = x >= KIN && x < nk; break;
             case K_Q: okq = x < NBQ; break;
             case K_L: okq = x < int(p.lines.size()); break;
             case K_CH: okq = x < 2; break;
@@ -153,10 +155,11 @@ bool verify(Prog& p, int capacity) {
         if ((in.op == QLP || in.op == QHP || in.op == QAP) && !(in.imm >= 0.1 && in.imm <= 40)) return fail(at + "A Q OUT OF RANGE");
         if (in.op == BQ && !(in.imm == 0 || in.imm == 1)) return fail(at + "A CHANNEL IS 0 OR 1");
         if (in.f > 1) return fail(at + "A FLAG");
-        if (o.span > 0 && in.b + o.span > NK) return fail(at + "AN OPERAND OUT OF RANGE");
+        if (o.since > p.version) return fail(at + "AN INSTRUCTION OF A LATER MICROCODE");
+        if (o.span > 0 && in.b + o.span > nk) return fail(at + "AN OPERAND OUT OF RANGE");
         if (o.immMax > 0 && !(in.imm >= 0 && in.imm <= double(o.immMax) && in.imm == std::floor(in.imm))) return fail(at + "A CONSTANT OUT OF RANGE");
         if (in.op == NATIVE) {
-            if (in.d + 1 >= NBUF || in.a + 1 >= NBUF || in.b + 3 >= NK) return fail(at + "AN OPERAND OUT OF RANGE");
+            if (in.d + 1 >= NBUF || in.a + 1 >= NBUF || in.b + 3 >= nk) return fail(at + "AN OPERAND OUT OF RANGE");
             if (!(in.imm >= 0 && in.imm < double(p.natives.size()) && in.imm == std::floor(in.imm))) return fail(at + "NO SUCH NATIVE BLOCK");
             if (in.f) return fail(at + "A FLAG");
             block += nativeCost(p.natives[size_t(in.imm)]);
@@ -248,7 +251,7 @@ void Machine::run(const float* inL, const float* inR, float* outL, float* outR, 
         K[4] = sr; K[5] = bpm; K[6] = 1 / sr; K[7] = pos16 + inc16 * i0;
         for (int i = 0; i < m; ++i) { B[0][i] = inL[i0 + i]; B[1][i] = inR[i0 + i]; }
         for (const Ins& in : pr.code) {
-            double* d = in.op >= BSET && in.op != DWRITE ? B[in.d] : nullptr;
+            double* d = in.op >= BSET && in.op != DWRITE && !OPS[in.op].scalar ? B[in.d] : nullptr; // (KNOTE: a scalar after the blocks)
             const double* a = OPS[in.op].a == K_B ? B[in.a] : nullptr;
             const double* b = OPS[in.op].b == K_B ? B[in.b] : nullptr;
             const double ka = OPS[in.op].a == K_K || OPS[in.op].a == K_KW ? K[in.a] : 0;
@@ -584,6 +587,7 @@ void Machine::run(const float* inL, const float* inR, float* outL, float* outR, 
                 k[0] = double(s); k[1] = cnt; k[2] = tg; k[3] = y;
                 break;
             }
+            case KNOTE: kd = im != 0 ? vel : gate; break;
             default: break;
             }
             if (in.f) {

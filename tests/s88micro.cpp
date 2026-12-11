@@ -234,6 +234,21 @@ int main() {
         check(!prog("[\"BVCO\",2,0,4,0]").ok && !prog("[\"BSLEW\",2,0,7]").ok, "refused: a rack block's memory among the inputs");
         check(!prog("[\"BVCO\",2,0,8,65536]").ok && !prog("[\"BFUNC\",2,0,8,3]").ok && !prog("[\"BSH\",2,0,8,1.5]").ok && !prog("[\"BQUANT\",2,0,0,-1]").ok && !prog("[\"BLPG\",2,0,8,48]").ok,
             "refused: a rack block's immediate naming a register or a mode that is not there");
+        // (version 2) KNOTE: the voice's gate and velocity; refused in a program written for version 1
+        {
+            const mc::Prog v2 = mc::fromJson(Json::parse("{\"mc\":2,\"name\":\"N\",\"lines\":[],\"init\":[],\"code\":[[\"KNOTE\",8,0,0,0],[\"KNOTE\",9,0,0,1],[\"BK\",0,8],[\"BK\",1,9]]}"));
+            const mc::Prog v3 = mc::fromJson(Json::parse("{\"mc\":3,\"name\":\"N\",\"lines\":[],\"init\":[],\"code\":[]}"));
+            check(mc::VERSION == 2 && v2.ok && !prog("[\"KNOTE\",8,0,0,0]").ok && prog("[\"KNOTE\",8,0,0,0]").error.find("LATER MICROCODE") != std::string::npos && !v3.ok
+                && !mc::fromJson(Json::parse("{\"mc\":2,\"code\":[[\"KNOTE\",8,0,0,2]]}")).ok && !mc::fromJson(Json::parse("{\"mc\":2,\"code\":[[\"KNOTE\",4,0,0,0]]}")).ok,
+                "KNOTE (version 2): allowed in a version 2 program; refused in a version 1 program, with an immediate past 1, or writing an input; version 3 not known");
+            mc::Machine m; m.load(v2, 48000);
+            const float k[4] = { 0, 0, 0, 0 }, z[2] = { 0, 0 };
+            float l[2], r[2], l2[2], r2[2];
+            m.run(z, z, l, r, 2, k, 120, 0, 0);
+            m.setNote(1, 0.25); m.run(z, z, l2, r2, 1, k, 120, 0, 0);
+            m.setNote(0, 0.25); m.run(z, z, l2 + 1, r2 + 1, 1, k, 120, 0, 0);
+            check(l[0] == 1 && r[0] == 1 && l2[0] == 1 && r2[0] == 0.25f && l2[1] == 0 && r2[1] == 0.25f, "KNOTE reads 1 and 1 until told, then the key: held, let go, its velocity");
+        }
         // a saw into the ladder, the whole block against a sample at a time (the state all in the scalar registers)
         const mc::Prog p = prog("[\"BSET\",2,0,0,0],[\"KSET\",13,0,0,3],[\"BVCO\",3,2,8,546],[\"BSET\",4,0,0,40],[\"BSET\",5,0,0,0.9],[\"KSET\",21,0,0,1],[\"BLADDER\",6,3,16,84],[\"BFOLD\",7,6,24,4],[\"BMOV\",0,6],[\"BMOV\",1,7]");
         check(p.ok && mc::liveOk(p), "a program of rack blocks verifies and may run LIVE" + (p.ok ? std::string() : ": " + p.error));
@@ -263,7 +278,8 @@ int main() {
             const Json& r = ops[size_t(i)];
             same = r[size_t(0)].str("") == o.name && r[size_t(1)].str("") == std::string(1, kinds[o.d]) && r[size_t(2)].str("") == std::string(1, kinds[o.a])
                 && r[size_t(3)].str("") == std::string(1, kinds[o.b]) && r[size_t(4)].integer(-1) == o.cost && (r[size_t(5)].integer(-1) != 0) == o.scalar && (r[size_t(6)].integer(-1) != 0) == o.imm
-                && r[size_t(7)].integer(0) == o.span && r[size_t(8)].integer(0) == o.immMax; // (THE RACKS' blocks: their memory from K b, their immediate's most)
+                && r[size_t(7)].integer(0) == o.span && r[size_t(8)].integer(0) == o.immMax // (THE RACKS' blocks: their memory from K b, their immediate's most)
+                && r[size_t(9)].integer(1) == o.since; // (the version that first has it)
             if (!same) std::printf("     differs at %d (%s)\n", i, o.name);
         }
         check(same, "the core's instructions (S88Micro.OPS) are the engine's, in its order, at its prices");

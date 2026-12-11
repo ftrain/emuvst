@@ -528,14 +528,14 @@ interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]
 /** a node type: its sockets, its params [name, default, min, max], its group, a line about it */
 interface MicroNodeType { group: string; ins: [string, 'a' | 'c'][]; outs: [string, 'a' | 'c'][]; params: [string, number, number, number][]; about: string }
 interface S88MicroApi {
-  VERSION: number; CHUNK: number; NBUF: number; NK: number; KIN: number; NBQ: number; NLINE: number; LINE_SECS: number; MAXCODE: number; CAPACITY: number;
+  VERSION: number; CHUNK: number; NBUF: number; NK: number; NK1: number; nkOf(version: number): number; KIN: number; NBQ: number; NLINE: number; LINE_SECS: number; MAXCODE: number; CAPACITY: number;
   OPS: (string | number)[][]; INPUTS: string[]; NODES: Record<string, MicroNodeType>; NNAT: number;
   NATIVES: [string, number][]; PORTED?: Record<string, MicroProg>; nativeCost(name: string): number;
   verify(p: Partial<MicroProg>, capacity?: number): { ok: boolean; cost: number; error: string };
   listing(p: Partial<MicroProg>): string[];
   compile(g: MicroGraph, name?: string): { ok: boolean; error: string; prog: MicroProg | null; cost: number };
   /** a program loaded at a rate, run as the engine's mc::Machine runs it (p: its four knobs, 0..100) */
-  machine(p: Partial<MicroProg>, sr: number, opt?: { scale?: number; key?: number; voice?: number }): { ok: boolean; run(inL: ArrayLike<number>, inR: ArrayLike<number>, p: number[], bpm?: number, pos16?: number, inc16?: number): { L: Float32Array; R: Float32Array } };
+  machine(p: Partial<MicroProg>, sr: number, opt?: { scale?: number; key?: number; voice?: number; gate?: number; vel?: number }): { ok: boolean; run(inL: ArrayLike<number>, inR: ArrayLike<number>, p: number[], bpm?: number, pos16?: number, inc16?: number): { L: Float32Array; R: Float32Array }; /** (THE RACKS) the voice's key from here on: gate, velocity */ note(g: number, v: number): void };
   /** (VOICE DESIGN) the machine's own waves as voice designs */
   VOICES: Record<string, { about: string; graph: MicroGraph }>;
   VOICE_PTS: number; VOICE_FRAMES: number;

@@ -6822,7 +6822,7 @@ patches and 400 random programs; a rack voice LIVE), tests/s88micro.cpp (the tab
   "code": [ ["KLEN", 21, 0, 0], ["KADDI", 21, 21, 0, -8], ..., ["BADD", 8, 0, 8, 0, 1], ... ] }
 ```
 
-`mc` is **the microcode's version** (`mc::VERSION`, 1 now). Each instruction is `[op, d, a, b, imm, f]` (`op` by name;
+`mc` is **the microcode's version** (`mc::VERSION`, 2 now: 49.1). Each instruction is `[op, d, a, b, imm, f]` (`op` by name;
 `imm` and `f`, the float flag, may be left out). A USER insert names its program: `{ "type": "USER", "prog": 0, "p":
 [...], "mix": ... }`. A song without `micro` and without a USER insert reads, costs and plays exactly as before.
 
@@ -7067,6 +7067,45 @@ step 6, where the commands a genre's script is written in are listed).
 Tests: tests/ui/design.js (a factory genre opened as yours and the factory's untouched, the grids by clicks, eight
 chords, 3/4, SAVE refused under a factory name, the band listing yours, HEAR IT's song at the genre's tempo, HELP's
 chapter, DELETE asking first; the lints at every stage), and the walk.
+
+**49.1 THE RACKS, finished: the modules made of the blocks, the key in a voice, microcode version 2** (2026-12-11,
+roadmap 1.6).
+
+- **The modules** (`ui/spl/racks.spl`) are built from THE RACKS' blocks; each keeps its jacks and its knobs by name, so
+  `east.spl`, `west.spl` and the RACK view read as before. VCO: a VCO at HZ 1 (the note), hard-synced by a SINE of the
+  key's phase, so the operator's phase modulation and feedback still move it (its SINE jack that sine). VCO, FREE: a VCO at
+  TUNE, its pitch on a DRIFT of a few cents, its PULSE the triangle driven square (EDGE). VCF: a LADDER, RES its
+  resonance. ENV: on the key's GATE, a FUNC held while the key is (ATTACK up) times a decay to SUSTAIN (a SMOOTH over
+  DECAY); let go, it falls in the decay it was made with, as some old envelopes had the release follow the decay.
+  RANDOM: NOISE caught by an SH eight times a second (a FUNC cycling), smoothed over SLEW. COMPLEX: its modulator a band-limited
+  triangle (a VCO at RATIO). FOLDER: a FOLD (4 x FOLD its gain, so 0.25 is still the edge). LPG: an LPG on the level
+  alone (the lamp and its cell: up in LAG, down slowly) opening a LADDER and scaling it. FUNCTION: a FUNC fired by the
+  GATE, as high as the VELOCITY. VCA, MIXER, NOISE and LFO as they were. EAST's operator release is 600 ms now, so its
+  envelope's own release is heard.
+- **GATE and VELOCITY** (nodes, CONTROL; VOICE DESIGN only, `nodeTypesOf`): the key that plays the voice, read as a
+  control by one new scalar instruction, `KNOTE d imm` (1 cycle in eight; imm 0 the gate, 1 the velocity). The engine
+  tells a voice's machine at the note (`Machine::setNote(1, vel)`, after `bindLive`) and at its release (`setNote(0,
+  vel)`, Engine::release); a machine not told (an insert, the print, THE BLOCKS' sounds) reads 1 and 1, so a print is
+  the key held at full velocity. The core's `machine` takes `{ gate, vel }` and `note(g, v)`.
+- **Microcode version 2** (`mc::VERSION`, `S88Micro.VERSION`): KNOTE, and 128 scalar registers (`NK`; a version 1
+  program K0..K63, `nkOf(version)`): a rack's blocks each keep their memory in a run of them, and EAST and WEST needed
+  about seventy. Each instruction says the version that first has it (`OpInfo::since`, OPS' tenth column, held by
+  s88micro); a program written for an earlier version that uses a later instruction or register is refused ("AN
+  INSTRUCTION OF A LATER MICROCODE", or an operand out of range), so a song plays the same forever. The compiler
+  writes the earliest version a program needs (`prog.mc`: 1 unless it reads the key or passes K63), and VOICE DESIGN
+  keeps it in the design's `wave`; songs of version 1 load and play unchanged.
+- **The blocks as FORMULA functions** (`FORMULA_FNS`): `ladder(x, hz, res, drive)`, `fold(x, fold, bias)`, `slew(x, up,
+  down)` (down as up if left out), `quant(x, scale, key)`, `sh(x, trig)`, `lpg(x, ctl, fall)`, `func(trig, rise, fall,
+  mode)`, `vco(hz)` (its saw), `drift(rate, depth)`, and `gate()`, `velocity()`. A number into a socket that has a
+  setting of its name is that setting (no NUMBER node).
+- **Tests.** tests/racks.test.mjs: a design reading the key is version 2 and refused as version 1; GATE into a held
+  FUNC times VELOCITY; the key let go a sample at a time, the core against the engine (`voiceRun` takes a gate a
+  sample and a velocity) to the bit; the formula functions each the same as its node to the bit; the random programs
+  with KNOTE, registers past K63, a random gate and velocity (`microRun` takes them); a rack voice LIVE in the engine
+  falling to nothing 0.125 s after note-off where a NUMBER 1 holds on, and velocity 40 a third as loud as 120.
+  tests/s88micro.cpp: KNOTE allowed in version 2, refused in version 1, past imm 1 or into an input; version 3 not
+  known; 1 and 1 until told. tests/ui/racks.js: EAST and WEST made of the blocks, version 2, and EAST's envelope
+  releasing with the key though the operator's is held open.
 
 ## 50. THE LIBRARY of themes and drum patterns (2026-12-11, roadmap 3)
 

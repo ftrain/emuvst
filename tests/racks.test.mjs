@@ -189,6 +189,44 @@ const zeroUp = (x, a, b) => { let n = 0; for (let i = a + 1; i < b; ++i) if (x[i
   check(Math.max(...per) - Math.min(...per) > 20 && per.every(v => v > 300 && v < 640), 'DRIFT into a VCO\'s PITCH: never quite in tune (' + per.join(' ') + ' Hz, quarter second by quarter second)');
 }
 
+// ---------------------------------------------------------------- GATE and VELOCITY (KNOTE, microcode version 2)
+// The key that plays a voice, read as a control: GATE 1 while held and 0 once let go, VELOCITY 0..1; a machine not
+// playing a voice (an insert, the print) reads 1 and 1. And THE RACKS' blocks as FORMULA functions.
+{
+  const g = G({ k: ['GATE'], v: ['VELOCITY'], e: ['FUNC', { mode: 2, rise: 0.002, fall: 0.02 }], x: ['GAIN'] }, [['k', 0, 'e', 'trig'], ['e', 0, 'x', 'in'], ['v', 0, 'x', 'amt'], ['x', 0, 'o', 'L']]);
+  const c = MC.compile(g, 'K'), plain = MC.compile(G({ v: ['VCO'] }, [['v', 'saw', 'o', 'L']]), 'V');
+  check(c.ok && c.prog.mc === 2 && plain.ok && plain.prog.mc === 1 && !MC.verify(Object.assign({}, c.prog, { mc: 1 })).ok && /LATER MICROCODE/.test(MC.verify(Object.assign({}, c.prog, { mc: 1 })).error),
+    'a design that reads the key is microcode version 2 (refused as version 1); one that does not stays version 1, so an older engine plays it');
+  const held = run(g, 0.05, null, null, { gate: 1, vel: 0.5 }).L, off = run(g, 0.05, null, null, { gate: 0, vel: 0.5 }).L, dflt = run(g, 0.05).L, end = held.length - 1;
+  check(Math.abs(held[end] - 0.5) < 1e-6 && held[20] > 0 && held[20] < 0.2 && off.every(v => v === 0) && Math.abs(dflt[end] - 1) < 1e-6,
+    'GATE into a FUNC held, times VELOCITY: up and held at the velocity (' + held[end].toFixed(3) + '); the key up, nothing; a machine not told (an insert), 1 and 1');
+  // let go sample by sample, as a voice is: the core against the engine (voiceRun, a gate a sample)
+  const n = 6000, gates = Array.from({ length: n }, (_, i) => i < 3000 ? 1 : 0), m = MC.machine(c.prog, 256), y = [];
+  for (let i = 0; i < n; ++i) { m.note(gates[i], 0.8); y.push(m.run([0], [0], [0, 0, 0, 0]).L[0]); }
+  const e = call('voiceRun', c.prog, new Array(n).fill(0), 256, [0, 0, 0, 0], gates, 0.8);
+  check(!!e && y.every((v, i) => v === Math.fround(e[i])) && Math.abs(y[2999] - 0.8) < 1e-6 && y[3400] < 0.8 && y[3400] > 0.2 && y[4000] === 0,
+    'the key let go a sample at a time: the envelope falls over FALL (0.8, ' + y[3400].toFixed(3) + ', ' + y[4000] + '), the core and the engine to the bit');
+  // the rack blocks as formulas: the same as their nodes, sample for sample
+  const fx = (f, opt) => { const gg = G({ f: ['EXPR'] }, [['i', 'L', 'f', 'a'], ['i', 'R', 'f', 'b'], ['f', 0, 'o', 'L']]); gg.nodes.find(q => q.id === 'f').f = f; const cc = MC.compile(gg, 'F'); if (!cc.ok) return { error: cc.error }; return run(gg, 0.25, src, src2, opt).L; };
+  const src = new Float32Array(SR / 4), src2 = new Float32Array(SR / 4);
+  for (let i = 0; i < src.length; ++i) { src[i] = Math.fround(0.8 * Math.sin(2 * Math.PI * 110 * i / SR)); src2[i] = (i % 2400) < 1200 ? 1 : 0; }
+  const nodes = (ns, ws, opt) => run(G(ns, ws), 0.25, src, src2, opt).L, eq = (a, b) => Array.isArray(a) || a instanceof Float32Array ? a.length === b.length && a.every((v, i) => v === b[i]) && b.some(v => v !== 0) : false;
+  const pairs = [
+    ['ladder(vco(110), 800, 0.9)', nodes({ v: ['VCO', { hz: 110 }], l: ['LADDER', { hz: 800, res: 0.9 }] }, [['v', 'saw', 'l', 'in'], ['l', 0, 'o', 'L']])],
+    ['fold(A, 3, 0.2)', nodes({ f: ['FOLD', { fold: 3, bias: 0.2 }] }, [['i', 'L', 'f', 'in'], ['f', 0, 'o', 'L']])],
+    ['slew(B, 0.01)', nodes({ s: ['SLEW', { up: 0.01, down: 0.01 }] }, [['i', 'R', 's', 'in'], ['s', 0, 'o', 'L']])],
+    ['quant(A * 2, 2741)', nodes({ g: ['GAIN', { amt: 2 }], q: ['QUANT', { scale: 2741 }] }, [['i', 'L', 'g', 'in'], ['g', 0, 'q', 'in'], ['q', 0, 'o', 'L']])],
+    ['sh(A, B)', nodes({ h: ['SH'] }, [['i', 'L', 'h', 'in'], ['i', 'R', 'h', 'trig'], ['h', 0, 'o', 'L']])],
+    ['lpg(A, B, 100)', nodes({ l: ['LPG', { fall: 100 }] }, [['i', 'L', 'l', 'in'], ['i', 'R', 'l', 'ctl'], ['l', 0, 'o', 'L']])],
+    ['func(B, 0.01, 0.02)', nodes({ f: ['FUNC', { rise: 0.01, fall: 0.02 }] }, [['i', 'R', 'f', 'trig'], ['f', 0, 'o', 'L']])],
+    ['A * drift(3, 0.5)', nodes({ d: ['DRIFT', { rate: 3, depth: 0.5 }], m: ['MULT'] }, [['i', 'L', 'm', 'a'], ['d', 0, 'm', 'b'], ['m', 0, 'o', 'L']])],
+  ];
+  const wrong = pairs.filter(([f, want]) => !eq(fx(f), want)).map(([f]) => f + (fx(f).error ? ' (' + fx(f).error + ')' : ''));
+  check(!wrong.length, 'THE RACKS\' blocks as FORMULA functions (ladder, fold, slew, quant, sh, lpg, func, drift), each the same as its node to the bit' + (wrong.length ? ': not ' + wrong.join(', ') : ''));
+  const key = fx('func(gate(), 0.002, 0.02, 2) * velocity()', { gate: 1, vel: 0.25 });
+  check(Math.abs(key[key.length - 1] - 0.25) < 1e-6 && !!MC.formula('vco(1) * velocity()').e && /NO FUNCTION/.test(MC.formula('ladderz(A)').error || ''), 'and gate() and velocity() in a formula: an envelope held at the velocity (' + key[key.length - 1].toFixed(3) + ')');
+}
+
 // ---------------------------------------------------------------- the tables, the verifier, THE BLOCKS' sounds
 {
   const RACK = ['VCO', 'LADDER', 'FOLD', 'LPG', 'FUNC', 'SH', 'SLEW', 'QUANT', 'AND', 'OR', 'GREATER', 'DRIFT'];
@@ -207,7 +245,7 @@ const zeroUp = (x, a, b) => { let n = 0; for (let i = a + 1; i < b; ++i) if (x[i
   const same = (x, y) => (!Number.isFinite(x) && y == null) || x === Math.fround(y); // (the engine's JSON writes a NaN or an infinity as null)
   let bad = '', n = 0;
   for (const k of kept) {
-    const o = k.opt || {}, e = call('microRun', k.prog, Array.from(k.l), Array.from(k.r), [50, 50, 50, 50], SR, o.scale == null ? 0xFFF : o.scale, o.key || 0, o.voice || 0);
+    const o = k.opt || {}, e = call('microRun', k.prog, Array.from(k.l), Array.from(k.r), [50, 50, 50, 50], SR, o.scale == null ? 0xFFF : o.scale, o.key || 0, o.voice || 0, o.gate == null ? 1 : o.gate, o.vel == null ? 1 : o.vel);
     const at = e ? k.out.L.findIndex((v, i) => !same(v, e[0][i]) || !same(k.out.R[i], e[1][i])) : 0;
     if (at >= 0) { bad = MC.listing(k.prog).join(' / ').slice(0, 400) + ' at sample ' + at + ': ' + k.out.L[at] + ' against ' + (e && e[0][at]); break; }
     ++n;
@@ -222,15 +260,15 @@ const zeroUp = (x, a, b) => { let n = 0; for (let i = a + 1; i < b; ++i) if (x[i
     const len = 4 + rnd(20);
     for (let i = 0; i < len; ++i) {
       const op = rnd(3) ? first + rnd(MC.OPS.length - first) : IDX[feed[rnd(feed.length)]], o = MC.OPS[op];
-      const arg = k => k === 'B' ? rnd(MC.NBUF) : k === 'K' ? rnd(40) : k === 'W' ? MC.KIN + rnd(30) : 0;
+      const arg = k => k === 'B' ? rnd(MC.NBUF) : k === 'K' ? rnd(40) : k === 'W' ? MC.KIN + rnd(30) + (rnd(4) ? 0 : 60) : 0; // (now and then past K63: version 2's registers)
       const imm = o[8] ? (rnd(8) ? rnd(o[8] + 1) : 0) : o[0] === 'BMULI' ? (rnd(4000) - 2000) / 500 : 0;
       code.push([op, arg(o[1]), arg(o[2]), arg(o[3]), imm, rnd(5) ? 0 : 1]);
     }
     const p = { mc: MC.VERSION, name: 'R', lines: [], init, code }, v = MC.verify(p);
     if (!v.ok) { bad = 'a random program refused: ' + v.error; break; }
     const m = 64 + rnd(300), inL = [], inR = []; for (let i = 0; i < m; ++i) { inL.push(Math.fround((rnd(2000) - 1000) / 1000)); inR.push(Math.fround(rnd(3) ? (rnd(2000) - 1000) / 1000 : rnd(2))); }
-    const kn = [rnd(101), rnd(101), rnd(101), rnd(101)], sr = [48000, 44100, 256, 96][rnd(4)], scale = rnd(4096), key = rnd(12), voice = rnd(64);
-    const a = MC.machine(p, sr, { scale, key, voice }).run(inL, inR, kn), b = call('microRun', p, inL, inR, kn, sr, scale, key, voice);
+    const kn = [rnd(101), rnd(101), rnd(101), rnd(101)], sr = [48000, 44100, 256, 96][rnd(4)], scale = rnd(4096), key = rnd(12), voice = rnd(64), gate = rnd(2), vel = rnd(128) / 127;
+    const a = MC.machine(p, sr, { scale, key, voice, gate, vel }).run(inL, inR, kn), b = call('microRun', p, inL, inR, kn, sr, scale, key, voice, gate, vel);
     const at = b ? a.L.findIndex((x, i) => !same(x, b[0][i]) || !same(a.R[i], b[1][i])) : 0;
     if (at >= 0) bad = JSON.stringify({ list: MC.listing(p), sr, kn, at, core: [a.L[at], a.R[at]], engine: b && [b[0][at], b[1][at]] }).slice(0, 1500); else ++exact;
   }
@@ -261,5 +299,32 @@ const zeroUp = (x, a, b) => { let n = 0; for (let i = a + 1; i < b; ++i) if (x[i
   const br0 = top(m0, 60, 2000) / top(m0, 10, 60), br1 = top(m1, 60, 2000) / top(m1, 10, 60);
   check(br0 > 4 * br1 && br1 < 0.2, 'and a FUNC fired at the note\'s start sweeps its LADDER shut: bright at first (' + br0.toFixed(3) + ' of the lows over 700 Hz), dull 0.6 s on (' + br1.toFixed(3) + ')');
   void h;
+}
+// ---------------------------------------------------------------- a rack voice LIVE lets go with its key (GATE), as loud as it was struck (VELOCITY)
+// The operator's own envelope held open (S 100, R a second): what falls at the key's release is the design's FUNC on GATE.
+{
+  const b64 = f => { let t = ''; for (let i = 0; i < 256; ++i) t += String.fromCharCode((Math.max(-127, Math.min(127, Math.round(f[i] * 127))) + 256) & 255); return Buffer.from(t, 'latin1').toString('base64'); };
+  const songOf = g => {
+    const c = MC.compile(g, 'KEY'), w = { mc: c.prog.mc, name: 'KEY', lines: [], init: c.prog.init, code: c.prog.code };
+    const entry = { mc: MC.VERSION, name: 'KEY', tool: 'VOICE', lines: [], init: [], code: [], wave: w, defaults: [0, 50, 50, 50], gain: MC.voiceGain(w, false, [50, 50, 50]) };
+    return JSON.stringify({ v: 3, name: 'T', bpm: 120, key: 0, scale: 'MINOR', master: 80, micro: [entry], tables: [{ name: 'KEY', frames: MC.voiceFrames(w, false, [50, 50, 50]).map(b64), design: 0 }],
+      tracks: [{ name: 'A', mode: 0, level: 100, pan: 0, follow: 'OFF', patch: { name: 'P', algo: 11, filter: 0, level: 90, slop: 0, width: 0,
+        ops: [{ type: 'TABLE', table: 'KEY', level: 100, pos: 0, unison: 1, vel: 0, live: 1, env: { a: 1, d: 100, s: 100, r: 1000 } }], mod: [] },
+        patterns: [{ name: 'A', len: 16, notes: [] }] }], scenes: [{ id: 's1', pats: [0] }], sections: [{ scene: 's1', bars: 8 }],
+      fx: [{ type: 'OFF' }, { type: 'OFF' }, { type: 'OFF' }], mix: { gain: 0, monoBass: 0, comp: 0, glue: 0, tape: 0, limiter: 0, bits: 24, dither: 0 }, machine: { dac: 'CLEAN' } });
+  };
+  // 0.3 s held, then 0.3 s let go (128-sample blocks)
+  const play = (song, vel) => { call('setSong', song); for (let b = 0; b < 8; ++b) eng._s88_process(128); call('noteOn', 0, 57, vel); const out = [];
+    for (let b = 0; b < 225; ++b) { if (b === 113) call('noteOff', 0, 57); eng._s88_process(128); out.push(...eng.HEAPF32.subarray(eng._s88_out_left() >> 2, (eng._s88_out_left() >> 2) + 128)); }
+    return Float32Array.from(out); };
+  const voice = trig => G(Object.assign({ v: ['VCO', { hz: 1 }], e: ['FUNC', { mode: 2, rise: 0.005, fall: 0.08 }], vel: ['VELOCITY'], x: ['MULT'], y: ['GAIN'] }, trig === 'GATE' ? { k: ['GATE'] } : { k: ['NUMBER', { v: 1 }] }),
+    [['k', 0, 'e', 'trig'], ['v', 'saw', 'x', 'a'], ['e', 0, 'x', 'b'], ['x', 0, 'y', 'in'], ['vel', 0, 'y', 'amt'], ['y', 0, 'o', 'L']]);
+  const keyed = songOf(voice('GATE')), stuck = songOf(voice('NUMBER'));
+  const a = play(keyed, 120), b = play(stuck, 120), soft = play(keyed, 40), at = 113 * 128;
+  const heldA = rms(a, 4800, at), goneA = rms(a, at + 6000, at + 12000), heldB = rms(b, 4800, at), goneB = rms(b, at + 6000, at + 12000);
+  check(a.every(Number.isFinite) && heldA > 0.02 && goneA < heldA * 0.02 && goneB > heldB * 0.3,
+    'a rack voice LIVE lets go with its key: GATE into a held FUNC falls at note-off (' + heldA.toFixed(4) + ' held, ' + goneA.toFixed(5) + ' 0.125 s after); a NUMBER 1 in its place holds on, the operator\'s long release alone falling (' + (goneB / heldB).toFixed(2) + ' of its level)');
+  const ratio = rms(soft, 4800, at) / heldA;
+  check(Math.abs(ratio - 40 / 120) < 0.03, 'and VELOCITY is how hard the key was struck: velocity 40 against 120 plays ' + ratio.toFixed(3) + ' as loud (' + (40 / 120).toFixed(3) + ')');
 }
 process.exit(failures ? 1 : 0);
