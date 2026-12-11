@@ -123,7 +123,7 @@ C.defs('global', [
     whyNot: () => CO ? 'Nothing to check in this phase: NEXT goes on' : noCourse, gen: () => ({}),
     run: () => { const co = CO, p = ph(); if (!co || !p) return; const [ct, lt] = pair('task'), r = judge(ct, lt, p.check);
       co.passed[co.at] = r.ok; const sp = typeof p.check === 'string' ? 'THIS PHASE' : CP.SPECIES[p.check] || '';
-      Object.assign(U.course, { marks: r.marks, ok: r.ok ? 1 : 0, checked: 1, open: 1, shown: U.course.shown || 'task',
+      Object.assign(U.course, { marks: r.marks, ok: r.ok ? 1 : 0, checked: 1, open: 1, shown: 'task', // (the marks are on the line: after SHOW the example's voices hid them)
         lines: r.ok ? ['IT HOLDS: EVERY RULE OF ' + sp + ' KEPT. NEXT GOES ON.'] : [r.marks.length + (r.marks.length > 1 ? ' THINGS' : ' THING') + ' TO MEND (MARKED ON THE NOTES):'].concat(r.marks.map((/** @type {any} */ m, /** @type {number} */ i) => (i + 1) + '. ' + (m.unit ? 'NOTE ' + m.unit + ': ' : '') + m.text)) });
       Host.say(r.ok ? 'IT HOLDS' : r.marks.length + ' TO MEND: ' + r.marks[0].text); } },
   { id: 'course.card', args: { open: 'bool?' }, label: () => U.course.open ? 'TUCK' : 'CARD', icon: 'fold', tip: () => U.course.open ? 'Tuck the card into a strip while you work' : 'Bring the card back', when: has, whyNot: noCourse, gen: () => ({}),
