@@ -5,8 +5,8 @@
 //   node tools/genres.js                  run every script in ui/spl/genres/index.json's order, write ui/genres.json
 //   node tools/genres.js --check          the same, written nowhere: fails unless it equals ui/genres.json to the byte
 //   node tools/genres.js NAME             one genre ("HOUSE", or its file's name), printed as data
-//   node tools/genres.js --port [--force] the other way, once: ui/genres.json as scripts (a script there is kept, the
-//                                         hand-tidied ones are not written over, unless --force), grooves.spl, the index
+//   node tools/genres.js --port [--force] the other way, once: ui/genres.json as scripts, grooves.spl and the index (a script
+//                                         tidied by hand, its heading no longer the port's, is kept unless --force)
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), UI = path.join(ROOT, 'ui'), DIR = path.join(UI, 'spl', 'genres'), OUT = path.join(UI, 'genres.json');
@@ -50,6 +50,7 @@ async function build(only) {
 
 // ---------------------------------------------------------------- data to scripts (the port)
 // (the script's text is the screen's own: A.designGenreScript, what SCRIPT shows for a genre on GENRE DESIGN)
+const MADE = /^spl 2\n# [^\n]*: \d+ BPM, (straight|swung \d+), [0-9/]+, in [A-G]#? [A-Z]+\.\n# Run from an empty machine/; // (a script as the port writes it: its heading)
 async function port(force) {
   const { boot } = require('../tests/ui/harness');
   const H = boot(); await H.ready;
@@ -79,7 +80,7 @@ async function port(force) {
   for (const g of G) {
     const s = slug(g.name); if (seen.has(s)) throw new Error('two genres would be ' + s + '.spl'); seen.add(s);
     if (s !== A.designGenreFile(g.name)) throw new Error('the screen would call ' + g.name + '\'s script ' + A.designGenreFile(g.name) + '.spl');
-    const at = path.join(DIR, s + '.spl'); if (fs.existsSync(at) && !force) continue;
+    const at = path.join(DIR, s + '.spl'); if (fs.existsSync(at) && !force && !MADE.test(fs.readFileSync(at, 'utf8'))) continue; // (tidied by hand: kept)
     const d = D.get(JSON.stringify(g.drums)), t = T.get(JSON.stringify(g.themes));
     fs.writeFileSync(at, say(g, { drums: d.n > 1 && Object.keys(g.drums).length ? 'drums_' + fn(d.first.name) : '', themes: t.n > 1 ? 'themes_' + fn(t.first.name) : '', cycles: true, run: 'Run from an empty machine: node tools/genres.js ' + s })); wrote++;
   }

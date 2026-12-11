@@ -6,9 +6,10 @@ spl 2
 use "euclid"
 
 # ---- the start
-# a new genre, NAME, of FAMILY: "" for a family of its own
+# a new genre, NAME, of FAMILY ("" for a family of its own), its drummer's bar empty
 def genre(name, family)
   design.genre.blank
+  design.genre.drums value=""
   if family == ""
     design.genre.name value=name
   else
@@ -84,7 +85,7 @@ def drums(lanes)
   design.genre.drums value=join(text, " ")
 end
 
-# one drum alone
+# one drum alone: said one after another under a ruler, the bar reads as a score
 def lane(letter, line)
   design.genre.lane lane=letter value=line
 end
@@ -121,6 +122,19 @@ def themes(three)
   for t in three as i
     design.genre.type t=i value=t
   end
+end
+
+# one theme alone, by its chair
+def bassline(line)
+  design.genre.type t=0 value=line
+end
+
+def comp(line)
+  design.genre.type t=1 value=line
+end
+
+def tune(line)
+  design.genre.type t=2 value=line
 end
 
 # ---- the band. LEVEL is the member's level in half dB, TONE its low-pass (0 open .. 3 dark)

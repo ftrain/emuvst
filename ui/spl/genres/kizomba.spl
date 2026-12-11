@@ -14,7 +14,7 @@ verse("I VI IV V")
 chorus("I VI IV V")
 bridge(cycle("UP45"))
 
-drums({K: "x......x..x.....", S: backbeat(), H: spread(12, 16, 0), R: offbeats()})
+drums({K: "x......x..x.....", S: backbeat(), H: "x.xxx.xxx.xxx.xx", R: offbeats()})
 themes(themes_samba())
 
 drummer("DRUM:TIGHT KIT", "TIGHT", 4, 1)

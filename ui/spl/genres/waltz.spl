@@ -1,30 +1,44 @@
 spl 2
-# WALTZ, a family of its own: 150 BPM, straight, 3/4, in D ION.
+# WALTZ: three in a bar at 150, twelve steps not sixteen. Oom on one from the kick and the bass, pah pah on two and
+# three from the rim and the piano; a violin sings a falling line over plain chords in D. A family of its own.
 # Run from an empty machine: node tools/genres.js waltz
 use "genres"
 use "grooves"
 
 genre("WALTZ", "")
 tempo(150, 0)
-meter("3/4")
+meter("3/4")                            # say it before the drums and the themes: their bars are 12 steps
 key("D", "ION", "ION")
 harmony("PLAIN", "DEG")
 form("SONG", 8)
-verse(cycle("FIFTIES"))
-chorus(cycle("FOUR"))
-bridge(cycle("UP45"))
 
-drums({K: "x...........", R: "....x...x..."})
-themes(themes_waltz())
+# the changes
+verse(cycle("FIFTIES"))                 # I VI IV V
+chorus(cycle("FOUR"))                   # I V VI IV
+bridge(cycle("UP45"))                   # IV IV V V
 
+# the drummer's bar: oom pah pah
+#          1   2   3
+lane("K", "x...........")
+lane("R", "....x...x...")
+
+# the themes
+#         1   2   3
+bassline("1---........")
+comp(    "....5---5---")
+tune(    "5-----4-3---")
+
+# the band
 drummer("DRUM:DRUM KIT", "STD", -4, 0)
 bass("PHYS:PLUCK", "UPRIGHT", 0, 17, 0)
 chair3("SAMPLE:PIANO", "PIANO", "KEYS", "STAB", -18, 0)
 lead("ANALOG:VIOLIN", "STRINGS", "HORN", "VARY", "NONE", -13, 0)
+
+# each one's colour: insert, amount, mix; chorus, delay, reverb; LFO, depth, division; pan
 colour(0, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
 colour(1, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
 colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -10)
-colour(3, "CHOR", 40, 60, 30, 0, 50, "VIB", 1, "FREE", 10)
+colour(3, "CHOR", 40, 60, 30, 0, 50, "VIB", 1, "FREE", 10)      # the violin doubled, in a hall
 rules(1, 0, 3, ["HUMAN", "LEAN"])
 
 began(1867, "Vienna", "stellate")

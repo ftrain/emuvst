@@ -14,7 +14,7 @@ verse(cycle("ONE"))
 chorus(cycle("ONE"))
 bridge(cycle("ONE"))
 
-drums({K: "x..x..x.x.x..x..", S: "....x..x..x.x..x", H: sixteenths(), R: spread(11, 16, 0)})
+drums({K: "x..x..x.x.x..x..", S: "....x..x..x.x..x", H: sixteenths(), R: "x.xx.xx.xx.xx.xx"})
 themes(themes_funk())
 
 drummer("DRUM:DRUM KIT", "STD", 1, 0)

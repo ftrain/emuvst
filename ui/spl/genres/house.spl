@@ -1,5 +1,6 @@
 spl 2
-# HOUSE, a family of its own: 122 BPM, straight, 4/4, in A ION.
+# HOUSE: four on the floor at 122, the clap on two and four, an open hat on every off-beat. A sub bass answers each
+# kick, an organ stabs the fifth, a plucked lead turns 1 2 1 5 over sevenths in A. A family of its own.
 # Run from an empty machine: node tools/genres.js house
 use "genres"
 use "grooves"
@@ -10,21 +11,36 @@ meter("4/4")
 key("A", "ION", "ION")
 harmony("SEVENS", "DEG")
 form("DANCE", 16)
-verse(cycle("HOUSE"))
-chorus(cycle("FOUR"))
-bridge(cycle("MINVAMP"))
 
-drums({K: four(), C: backbeat(), O: offbeats(), H: ".x.x.x.x.x.x.x.x"})
-themes(themes_house())
+# the changes, a bar a chord
+verse(cycle("HOUSE"))                   # II V I VI
+chorus(cycle("FOUR"))                   # I V VI IV
+bridge(cycle("MINVAMP"))                # I I VI V
 
+# the drummer's bar
+#          1   2   3   4
+lane("K", four())                       # x...x...x...x...
+lane("C", backbeat())                   # ....x.......x...
+lane("O", offbeats())                   # ..x...x...x...x.
+lane("H", ".x.x.x.x.x.x.x.x")
+
+# the themes, in degrees of the scale
+#         1   2   3   4
+bassline("..1-..1-..1-..1-")
+comp(    "..5...5...5..5..")
+tune(    "..1-..2-..1-..5-")
+
+# the band: sound, who, level, tone
 drummer("DRUM:DRUM KIT", "10", 4, 0)
 bass("ANALOG:SUB BASS", "BASS", 0, -8, 0)
 chair3("FM6:ORGAN", "ORGAN", "KEYS", "STAB", 0, 0)
 lead("ANALOG:PLUCK", "SYNTH", "SYNTH", "VARY", "NONE", 18, 0)
+
+# each one's colour: insert, amount, mix; chorus, delay, reverb; LFO, depth, division; pan
 colour(0, "SOFT", 45, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
 colour(1, "SOFT", 55, 100, 0, 0, 0, "NONE", 0, "FREE", 0)
-colour(2, "PHASR", 50, 80, 20, 0, 30, "TREM", 25, "8", -10)
-colour(3, "CHOR", 60, 100, 0, 45, 35, "NONE", 0, "FREE", 12)
+colour(2, "PHASR", 50, 80, 20, 0, 30, "TREM", 25, "8", -10)     # the organ phased, pulsing in eighths
+colour(3, "CHOR", 60, 100, 0, 45, 35, "NONE", 0, "FREE", 12)    # the pluck in a delay
 rules(1, 0, 5, [])
 
 began(1986, "Chicago", "stellate")

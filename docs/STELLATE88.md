@@ -6804,8 +6804,9 @@ switched off unless saved. The commands are `design.genre.open`, `blank`,
 has a chapter of its own for it (ui/manual/genre.json): the first chapter about a part of a page (`PARTS` in
 ui/os/app/help.js: HELP opened from GENRE DESIGN reads it, and its SHOW ME goes to DESIGN with the tool picked).
 LO-RES leaves all of DESIGN out (`design.*` in LO.EXCLUDE). FROM THE LIBRARY (section 50) takes a drum pattern or a
-theme into a chair. A theme may be two bars (section 50). Not yet: the genre's `colour`, `trim` and `tone` edited
-(kept as opened; THE LIBRARY shows them).
+theme into a chair. A theme may be two bars (section 50). Not yet: the genre's `colour`, `trim` and `tone` edited on the grids
+(kept as opened; THE LIBRARY shows them; a script sets them: `design.genre.colour`, `design.genre.member`, section 54
+step 6, where the commands a genre's script is written in are listed).
 Tests: tests/ui/design.js (a factory genre opened as yours and the factory's untouched, the grids by clicks, eight
 chords, 3/4, SAVE refused under a factory name, the band listing yours, HEAR IT's song at the genre's tempo, HELP's
 chapter, DELETE asking first; the lints at every stage), and the walk.
@@ -7046,6 +7047,24 @@ taken out):
    come: `hear`, F1 and a command browser in the console, colour, a choice's values in completion, and the accessible
    surface's own input when that surface is built.)*
 6. The factory's designs and the genres' recipes as scripts.
+   *(The genres done, 2026-12-11: each of the 516 is a script, `ui/spl/genres/NAME.spl` (the name in small letters, a
+   space a hyphen, anything else an underscore), listed in the band's order in `ui/spl/genres/index.json` (which also
+   holds the file's `about` and `fields`). `node tools/genres.js` runs each from an empty machine through GENRE
+   DESIGN's commands and writes `ui/genres.json`; `--check` (tests/genres.test.mjs, a unit test) holds the file to
+   what the scripts make, to the byte; `NAME` prints one; `--port` wrote the scripts from the file and keeps one
+   tidied by hand. ui/genres.json is now generated: change a genre in its script. Two libraries: `genres`, the words
+   (`genre`, `tempo`, `meter`, `key`, `harmony`, `form`, `verse`/`chorus`/`bridge`, `drums` or `lane` a drum,
+   `four`, `backbeat`, `offbeats`, `eighths`, `sixteenths`, `spread` (euclid), `themes` or `bassline`/`comp`/
+   `tune`, `drummer`, `bass`, `chair3`, `lead`, `colour`, `rules`, `began`, `placed`), and `grooves`, what many
+   genres share, each named after the first genre that plays it: the 25 named changes (`cycle("HOUSE")`), 40 drum
+   patterns (`drums_reggae()`) and 49 sets of themes (`themes_house()`). HOUSE, BREAKBEAT, SWING, DUB and WALTZ are
+   tidied by hand to read as scores. Typed commands made for it, the screen's own path (section 49): `design.genre.name`
+   (and the family), `drums` (the whole bar as text), `lane`, `chords` (numerals, 1 to 16 bars, a name), `member`
+   (sound, who, look, trim, tone), `colour`, `rule` (hold, anchor, walk, glue), `flag`, `origin`, `map`, `kin`.
+   `design.genre.script` (SCRIPT, beside FROM THE LIBRARY) opens the genre in DESIGN's SCRIPT tool as its program: the
+   factory's own script while the genre is the factory's unchanged, else the genre as it stands
+   (`A.designGenreScript`, the same writer the port used); RUN makes it again. Not yet: the factory's designs; the
+   themes and drum patterns THE LIBRARY lists read from `grooves` instead of from the genres.)*
 7. The tests' set-ups as SPL.
 8. The algorithms: the band's composer and the genre machinery, once SPL is fast enough (a run compiled to closures,
    synchronous between commands).

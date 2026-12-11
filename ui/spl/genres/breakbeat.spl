@@ -1,5 +1,7 @@
 spl 2
-# BREAKBEAT, a family of its own: 136 BPM, straight, 4/4, in A DOR.
+# BREAKBEAT: a drummer's break at 136, not a machine's four: the kick on one and doubled after three, the snare on
+# two and four with a push into the next bar. An acid bass circles the root, a string pad holds, a sync lead falls
+# 5 3 1. One chord, Dorian, in A. A family of its own.
 # Run from an empty machine: node tools/genres.js breakbeat
 use "genres"
 use "grooves"
@@ -10,22 +12,36 @@ meter("4/4")
 key("A", "DOR", "DOR")
 harmony("SEVENS", "DEG")
 form("DANCE", 16)
-verse(cycle("ONE"))
-chorus(cycle("MINVAMP"))
+
+# the changes: it sits on the one, and lifts in the chorus
+verse(cycle("ONE"))                     # I I I I
+chorus(cycle("MINVAMP"))                # I I VI V
 bridge(cycle("ONE"))
 
-drums(drums_breakbeat())
-themes(["1..1..1.6..4..5.", "1---------------", "5---3---1-2-3---"])
+# the drummer's bar
+#          1   2   3   4
+lane("K", "x.......xx......")
+lane("S", "....x.......x..x")
+lane("H", eighths())                    # x.x.x.x.x.x.x.x.
 
+# the themes
+#         1   2   3   4
+bassline("1..1..1.6..4..5.")
+comp(    "1---------------")
+tune(    "5---3---1-2-3---")
+
+# the band
 drummer("DRUM:DRUM KIT", "STD", 1, 0)
 bass("ANALOG:ACID", "BASS", 0, 9, 0)
 chair3("ANALOG:PWM STR", "STRINGS", "SYNTH", "STAB", -17, 0)
 lead("TRIO:SYNC LEAD", "SYNTH", "SYNTH", "LONG", "NONE", -4, 0)
-colour(0, "HARD", 40, 60, 0, 0, 15, "NONE", 0, "FREE", 0)
-colour(1, "SOFT", 55, 90, 0, 0, 0, "WOB", 25, "2BAR", 0)
+
+# each one's colour: insert, amount, mix; chorus, delay, reverb; LFO, depth, division; pan
+colour(0, "HARD", 40, 60, 0, 0, 15, "NONE", 0, "FREE", 0)       # the kit driven hard
+colour(1, "SOFT", 55, 90, 0, 0, 0, "WOB", 25, "2BAR", 0)        # the bass's filter opening over two bars
 colour(2, "PHASR", 40, 70, 20, 20, 50, "NONE", 0, "FREE", -14)
 colour(3, "FLANG", 30, 70, 0, 40, 40, "VIB", 1, "FREE", 12)
-rules(1, 0, 6, ["LOCK"])
+rules(1, 0, 6, ["LOCK"])                # the bass locked to the kick
 
 began(1990, "", "common")
 placed(0.2766, 0.5041, "near BREAKBEAT", [])

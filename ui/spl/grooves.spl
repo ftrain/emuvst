@@ -67,7 +67,7 @@ end
 
 # PSYCH FUNK, SOPHISTI-POP
 def drums_psych_funk()
-  return {K: "x.....x.x.....x.", S: backbeat(), H: spread(12, 16, 0)}
+  return {K: "x.....x.x.....x.", S: backbeat(), H: "x.xxx.xxx.xxx.xx"}
 end
 
 # BOOM BAP, HEAVY PROG, ART ROCK
@@ -143,7 +143,7 @@ end
 
 # J JAZZ, COUNTRY
 def drums_j_jazz()
-  return {K: "x.......x.......", S: backbeat(), H: spread(12, 16, 0)}
+  return {K: "x.......x.......", S: backbeat(), H: "x.xxx.xxx.xxx.xx"}
 end
 
 # REGGAE, DUB
@@ -203,12 +203,12 @@ end
 
 # WEST SWING, OUTRUN, TERRITORY
 def drums_west_swing()
-  return {K: four(), S: backbeat(), H: spread(12, 16, 0)}
+  return {K: four(), S: backbeat(), H: "x.xxx.xxx.xxx.xx"}
 end
 
 # MANDOPOP, JAZZ FUSION
 def drums_mandopop()
-  return {K: "x.....x...x.....", S: backbeat(), H: spread(12, 16, 0)}
+  return {K: "x.....x...x.....", S: backbeat(), H: "x.xxx.xxx.xxx.xx"}
 end
 
 # FANTASYSCORE, HORRORSCORE
@@ -233,7 +233,7 @@ end
 
 # FIRQA, TARAB
 def drums_firqa()
-  return {K: "x.....x.x.......", H: backbeat(), R: spread(12, 16, 0)}
+  return {K: "x.....x.x.......", H: backbeat(), R: "x.xxx.xxx.xxx.xx"}
 end
 
 # KUNQU, SIZHU

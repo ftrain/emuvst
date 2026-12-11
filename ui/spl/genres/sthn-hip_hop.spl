@@ -14,7 +14,7 @@ verse("I IV I IV")
 chorus("I IV I IV")
 bridge(cycle("FIFTIES"))
 
-drums({K: "x...x.x.x..x..x.", S: backbeat(), H: eighths(), R: spread(11, 16, 0)})
+drums({K: "x...x.x.x..x..x.", S: backbeat(), H: eighths(), R: "x.xx.xx.xx.xx.xx"})
 themes(themes_boom_bap())
 
 drummer("DRUM:TIGHT KIT", "80", -2, 0)

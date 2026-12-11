@@ -14,7 +14,7 @@ verse(cycle("IV"))
 chorus(cycle("IV"))
 bridge(cycle("UP45"))
 
-drums({K: "x.......x.......", R: "x.....x.x.....x.", H: spread(12, 16, 0)})
+drums({K: "x.......x.......", R: "x.....x.x.....x.", H: "x.xxx.xxx.xxx.xx"})
 themes(themes_cumbia())
 
 drummer("DRUM:PERC KIT", "PERC", -4, 0)
