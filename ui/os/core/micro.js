@@ -711,7 +711,7 @@
   // the machine's own waves, opened as voice designs (the OSC's, as patches: a SINE here is Bhaskara's, within 0.2%)
   // [id, type, x, y, params] and [from, out, to, in]
   const V = (about, knobs, defaults, nodes, wires) => ({ about, graph: { knobs, defaults,
-    nodes: [['in', 'IN', 30, 150], ['out', 'OUT', 560, 150]].concat(nodes).map(([id, type, x, y, p, f]) => Object.assign({ id, type, x, y, p: Object.assign({}, p || {}) }, f ? { f } : {})),
+    nodes: [['in', 'IN', 30, 150], ['out', 'OUT', 560, 150]].concat(nodes).map(([id, type, x, y, p, f]) => /** @type {MicroNode} */ (Object.assign({ id: String(id), type: String(type), x: +x, y: +y, p: Object.assign({}, p || {}) }, f ? { f: String(f) } : {}))),
     wires: wires.map(([from, out, to, inp]) => ({ from, out, to, in: inp })) } });
   const K4 = ['SHAPE', 'K2', 'K3', 'K4'];
   const VOICES = {

@@ -341,7 +341,7 @@ function bar(p, x, y, w, h) {
   let lo = Math.min(...all.map(n => n.n)), hi = Math.max(...all.map(n => n.n)); if (hi - lo < 12) { lo -= 6; hi = lo + 12; }
   const sx = w / 16, ry = (h - 4) / (hi - lo + 1);
   for (let b = 0; b <= 16; b += 4) G.fill(x + b * sx, y, 1, h, 'g3');
-  const put = (/** @type {{ s: number, n: number, l: number }} */ n, /** @type {string} */ col) => G.fill(x + n.s * sx, y + 2 + (hi - n.n) * ry, Math.max(2, n.l * sx - 1), Math.max(2, ry - 1), col);
+  const put = (/** @type {{ s: number, n: number, l?: number }} */ n, /** @type {string} */ col) => G.fill(x + n.s * sx, y + 2 + (hi - n.n) * ry, Math.max(2, (n.l || 1) * sx - 1), Math.max(2, ry - 1), col);
   ins.forEach(n => put(n, 'g5')); outs.forEach(n => put(n, 'amber'));
 }
 /** @param {MicroProg | null} p @param {number} x @param {number} y @param {number} w @param {number} h */

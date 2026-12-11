@@ -484,7 +484,7 @@ declare var S88Chords: S88ChordsApi;
 
 // ======================================================================= micro.js: window.S88Micro, the DSP-88's microcode (section 49)
 /** a node of DESIGN's graph */
-interface MicroNode { id: string; type: string; x?: number; y?: number; p?: Record<string, number>; /** a BLOCK's: the design inside it */ block?: { name: string; graph: MicroGraph } }
+interface MicroNode { id: string; type: string; x?: number; y?: number; p?: Record<string, number>; /** a FORMULA's (EXPR) formula */ f?: string; /** a BLOCK's: the design inside it */ block?: { name: string; graph: MicroGraph } }
 /** a cable: from a node's output to another's input (a port's name or its place) */
 interface MicroWire { from: string; out: string | number; to: string; in: string | number }
 interface MicroGraph { name?: string; knobs?: string[]; defaults?: number[]; /** (a picture design) its palette, 0..8 */ pal?: number; nodes: MicroNode[]; wires: MicroWire[] }

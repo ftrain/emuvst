@@ -8,8 +8,8 @@
 //
 // Prints what failed and the time taken; exits 1 on a failure.
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { cpus } from 'node:os';
+import { existsSync, unlinkSync } from 'node:fs';
+import { cpus, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,16 +32,20 @@ if (arg && !GATE) { // one pattern: the UI tests it names, here, as they run
   const p = spawn('node', ['tests/ui/run.js', arg], { cwd: ROOT, stdio: 'inherit' });
   p.on('close', code => process.exit(code || 0));
 } else {
-  const jobs = [];
-  for (let k = 0; k < N; ++k) jobs.push(run(`UI ${k + 1}/${N}`, 'node', ['tests/ui/run.js'], Object.assign({ SHARD: `${k}/${N}` }, GATE ? { WALK: '1' } : {})));
+  // (the gate: each share says what it reached; the walks then run alone, counting what any test reached)
+  const jobs = [], reached = Array.from({ length: N }, (_, k) => join(tmpdir(), `s88-reached-${process.pid}-${k}.json`));
+  for (let k = 0; k < N; ++k) jobs.push(run(`UI ${k + 1}/${N}`, 'node', ['tests/ui/run.js'], Object.assign({ SHARD: `${k}/${N}` }, GATE ? { REACHED_OUT: reached[k] } : {})));
   for (const u of UNIT) if (existsSync(join(ROOT, u))) jobs.push(run(u, 'node', [u]));
   if (GATE) {
     for (const [name, file, ...a] of [['types', 'tools/tsc_ui.mjs'], ['copy', 'tools/check_copy.js'], ['packages', 'tools/os_packages.mjs', '--check'], ['cache tags', 'tools/cache_tags.mjs']])
       jobs.push(run(name, 'node', [file, ...a]));
   }
   const done = await Promise.all(jobs);
-  if (GATE && existsSync(join(ROOT, 'build', 'CTestTestfile.cmake'))) // (after the rest: it wants the cores)
-    done.push(await run('ctest', 'ctest', ['--test-dir', 'build', '-j', String(N), '-E', TIMED, '--output-on-failure']));
+  if (GATE) { // (after the rest: the walks want every share's reach, ctest the cores)
+    const late = [run('UI walks', 'node', ['tests/ui/run.js', '/^the command graph, walked|^the LO-RES walk, by touch/'], { WALK: '1', REACHED_IN: reached.filter(f => existsSync(f)).join(',') })];
+    if (existsSync(join(ROOT, 'build', 'CTestTestfile.cmake'))) late.push(run('ctest', 'ctest', ['--test-dir', 'build', '-j', String(N - 1), '-E', TIMED, '--output-on-failure']));
+    done.push(...await Promise.all(late)); reached.forEach(f => { try { unlinkSync(f); } catch (e) { /* (a share that never wrote) */ } });
+  }
   let bad = 0;
   for (const r of done) {
     const ok = r.code === 0; if (!ok) bad++;

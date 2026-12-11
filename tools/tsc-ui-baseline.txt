@@ -14,7 +14,7 @@ ui/os/lores/lo-audio.js: TS2339: Property 'state' does not exist on type '{}'.
 ui/os/lores/lo-audio.js: TS2339: Property 'state' does not exist on type '{}'.
 ui/os/lores/lo-chords.js: TS2339: Property 'name' does not exist on type 'ChordLibRow'.
 ui/os/lores/lo-chords.js: TS2339: Property 'text' does not exist on type 'ChordLibRow'.
-ui/os/lores/lo-chords.js: TS2345: Argument of type '{ row: any; }' is not assignable to parameter of type '{ text: string; col: string; }'.
+ui/os/lores/lo-chords.js: TS2739: Type '{ row: any; }' is missing the following properties from type '{ text: string; col: string; }': text, col
 ui/os/lores/lo-driver.js: TS2769: No overload matches this call.
 ui/os/lores/lo-files.js: TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
 ui/os/lores/lo-files.js: TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
@@ -27,98 +27,46 @@ ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
 ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
 ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
 ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
-ui/os/lores/lo-kit.js: TS2339: Property 'EXCLUDE' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'FEATURES' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'GAP' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'GAP' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'GAP' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'GAP' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'GAP' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'GAP' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'GAP' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'MIN' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'PAIR_W' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'PAIR_W' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'ROW' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'ROW' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'ROW' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'bar' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'bar' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'btn' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'btn' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'btn' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'btn' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'btn' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'btn' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'btn' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'btn' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'btn' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'btn' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'btn' does not exist on type '{}'.
+ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
+ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
+ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
+ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
+ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
+ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
+ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
+ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
+ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
+ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
+ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
+ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
+ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
+ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
 ui/os/lores/lo-kit.js: TS2339: Property 'def' does not exist on type 'unknown'.
 ui/os/lores/lo-kit.js: TS2339: Property 'def' does not exist on type 'unknown'.
 ui/os/lores/lo-kit.js: TS2339: Property 'def' does not exist on type 'unknown'.
-ui/os/lores/lo-kit.js: TS2339: Property 'drawKeyboard' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'drawMenu' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'drawNumpad' does not exist on type '{}'.
 ui/os/lores/lo-kit.js: TS2339: Property 'fmt' does not exist on type 'unknown'.
 ui/os/lores/lo-kit.js: TS2339: Property 'fmt' does not exist on type 'unknown'.
 ui/os/lores/lo-kit.js: TS2339: Property 'fmt' does not exist on type 'unknown'.
 ui/os/lores/lo-kit.js: TS2339: Property 'fmt' does not exist on type 'unknown'.
 ui/os/lores/lo-kit.js: TS2339: Property 'fmt' does not exist on type 'unknown'.
 ui/os/lores/lo-kit.js: TS2339: Property 'fmt' does not exist on type 'unknown'.
-ui/os/lores/lo-kit.js: TS2339: Property 'form' does not exist on type '{}'.
 ui/os/lores/lo-kit.js: TS2339: Property 'get' does not exist on type 'unknown'.
-ui/os/lores/lo-kit.js: TS2339: Property 'getOf' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'getOf' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'gets' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'gets' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'gets' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'head' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'head' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'head' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'icons' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'icons' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'innerW' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'innerW' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'innerW' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'innerW' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'list' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'list' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'look' does not exist on type '{}'.
 ui/os/lores/lo-kit.js: TS2339: Property 'max' does not exist on type 'unknown'.
 ui/os/lores/lo-kit.js: TS2339: Property 'max' does not exist on type 'unknown'.
 ui/os/lores/lo-kit.js: TS2339: Property 'min' does not exist on type 'unknown'.
 ui/os/lores/lo-kit.js: TS2339: Property 'min' does not exist on type 'unknown'.
-ui/os/lores/lo-kit.js: TS2339: Property 'num' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'num' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'numpad' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'numpad' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'opts' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'opts' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'opts' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'optsOf' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'optsOf' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'pick' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'pick' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'scrollBy' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'scroller' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'scroller' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2339: Property 'scroller' does not exist on type '{}'.
 ui/os/lores/lo-kit.js: TS2339: Property 'set' does not exist on type 'unknown'.
 ui/os/lores/lo-kit.js: TS2339: Property 'set' does not exist on type 'unknown'.
-ui/os/lores/lo-kit.js: TS2339: Property 'title' does not exist on type '{}'.
-ui/os/lores/lo-kit.js: TS2739: Type '{}' is missing the following properties from type 'S88LoRes': pages, frame, startMode, goTab
 ui/os/lores/lo-mix.js: TS2339: Property 'name' does not exist on type '{}'.
 ui/os/lores/lo-mod.js: TS2345: Argument of type 'number | Route' is not assignable to parameter of type 'Partial<Route>'.
 ui/os/lores/lo-mod.js: TS2345: Argument of type 'number | Route' is not assignable to parameter of type 'Route'.
 ui/os/lores/lo-mod.js: TS2345: Argument of type 'number | Route' is not assignable to parameter of type 'Route'.
 ui/os/lores/lo-mod.js: TS2345: Argument of type 'number | Route' is not assignable to parameter of type 'Route'.
-ui/os/lores/lo-mod.js: TS2345: Argument of type '{}' is not assignable to parameter of type 'Route'.
-ui/os/lores/lo-mod.js: TS2345: Argument of type '{}' is not assignable to parameter of type 'Route'.
 ui/os/lores/lo-mod.js: TS2365: Operator '+' cannot be applied to types 'number | Route' and 'number'.
 ui/os/lores/lo-mod.js: TS2365: Operator '+' cannot be applied to types 'number | Route' and 'number'.
 ui/os/lores/lo-mod.js: TS2365: Operator '+' cannot be applied to types 'number | Route' and 'number'.
+ui/os/lores/lo-mod.js: TS2739: Type '{}' is missing the following properties from type 'Route': src, dst, amt, via
+ui/os/lores/lo-mod.js: TS2739: Type '{}' is missing the following properties from type 'Route': src, dst, amt, via
 ui/os/lores/lo-notes.js: TS2339: Property 'onset' does not exist on type '{}'.
 ui/os/lores/lo-notes.js: TS2339: Property 'ph' does not exist on type '{}'.
 ui/os/lores/lo-notes.js: TS2339: Property 'ph' does not exist on type '{}'.
@@ -128,18 +76,18 @@ ui/os/lores/lo-notes.js: TS2339: Property 'w' does not exist on type '{}'.
 ui/os/lores/lo-notes.js: TS2339: Property 'word' does not exist on type '{}'.
 ui/os/lores/lo-notes.js: TS2339: Property 'wph' does not exist on type '{}'.
 ui/os/lores/lo-notes.js: TS2345: Argument of type 'Song' is not assignable to parameter of type '{ key: number; scale: string; }'.
-ui/os/lores/lo-notes.js: TS2345: Argument of type '{ draw: (xx: any, y: any, ww: any, h: any) => any; }' is not assignable to parameter of type '{ text: string; col: string; }'.
 ui/os/lores/lo-notes.js: TS2345: Argument of type '{ for: string; } & ({ op: any; } | { op?: undefined; })' is not assignable to parameter of type 'PresetContext'.
-ui/os/lores/lo-notes.js: TS2345: Argument of type '{ pick: string; args: any; label: string; }' is not assignable to parameter of type '{ text: string; col: string; }'.
-ui/os/lores/lo-notes.js: TS2345: Argument of type '{ row: ({ label: string; w: number; } | { draw: (xx: any, y: any, ww: any, h: any) => Region; })[]; }' is not assignable to parameter of type '{ text: string; col: string; }'.
-ui/os/lores/lo-notes.js: TS2345: Argument of type '{ row: { btn: any; }[]; }' is not assignable to parameter of type '{ text: string; col: string; }'.
-ui/os/lores/lo-notes.js: TS2345: Argument of type '{ s: number; lo: number; }' is not assignable to parameter of type 'SubRect'.
+ui/os/lores/lo-notes.js: TS2739: Type '{ draw: (xx: any, y: any, ww: any, h: any) => any; }' is missing the following properties from type '{ text: string; col: string; }': text, col
+ui/os/lores/lo-notes.js: TS2739: Type '{ pick: string; args: any; label: string; }' is missing the following properties from type '{ text: string; col: string; }': text, col
+ui/os/lores/lo-notes.js: TS2739: Type '{ row: ({ label: string; w: number; } | { draw: (xx: any, y: any, ww: any, h: any) => Region; })[]; }' is missing the following properties from type '{ text: string; col: string; }': text, col
+ui/os/lores/lo-notes.js: TS2739: Type '{ row: { btn: any; }[]; }' is missing the following properties from type '{ text: string; col: string; }': text, col
+ui/os/lores/lo-notes.js: TS2739: Type '{ s: number; lo: number; }' is missing the following properties from type 'SubRect': len, hi
 ui/os/lores/lo-notes.js: TS2769: No overload matches this call.
 ui/os/lores/lo-parity.js: TS2353: Object literal may only specify known properties, and 'page' does not exist in type '({ tab: any; } & { tab: string; }) | ({ tab: any; } & { card: any; })'.
 ui/os/lores/lo-parity.js: TS2353: Object literal may only specify known properties, and 'page' does not exist in type '({ tab: any; } & { tab: string; }) | ({ tab: any; } & { card: any; })'.
 ui/os/lores/lo-play.js: TS2339: Property 'name' does not exist on type 'Pattern | { lanes: any[]; }'.
 ui/os/lores/lo-play.js: TS2554: Expected 0-1 arguments, but got 2.
-ui/os/lores/lo-play.js: TS2741: Property 'btn' is missing in type '{ draw(): void; }' but required in type '{ btn: { cmd: string; args: { mode: any; }; label: any; icon: string; iconSize: number; on: boolean; col: string; ink: string; hold: (on: any) => any; click: () => any; }; }'.
+ui/os/lores/lo-play.js: TS2769: No overload matches this call.
 ui/os/lores/lo-sound.js: TS2339: Property 'env' does not exist on type '{}'.
 ui/os/lores/lo-sound.js: TS2339: Property 'fixed' does not exist on type '{}'.
 ui/os/lores/lo-sound.js: TS2339: Property 'fixed' does not exist on type '{}'.
@@ -150,15 +98,67 @@ ui/os/lores/lo-sound.js: TS2339: Property 'wave' does not exist on type '{}'.
 ui/os/lores/lo-sound.js: TS2339: Property 'wave' does not exist on type '{}'.
 ui/os/lores/lo-sound.js: TS2339: Property 'wave' does not exist on type '{}'.
 ui/os/lores/lo-sound.js: TS2345: Argument of type 'Operator | {}' is not assignable to parameter of type 'Operator'.
-ui/os/lores/lo-sound.js: TS2345: Argument of type '{ label: string; }' is not assignable to parameter of type 'TuningOpt'.
-ui/os/lores/lo-sound.js: TS2345: Argument of type '{}' is not assignable to parameter of type 'Operator'.
-ui/os/lores/lo-sound.js: TS2345: Argument of type '{}' is not assignable to parameter of type 'Operator'.
-ui/os/lores/lo-sound.js: TS2345: Argument of type '{}' is not assignable to parameter of type 'Operator'.
-ui/os/lores/lo-sound.js: TS2345: Argument of type '{}' is not assignable to parameter of type 'Operator'.
-ui/os/lores/lo-table.js: TS2339: Property 'loop' does not exist on type 'MorphEdit | {}'.
+ui/os/lores/lo-sound.js: TS2740: Type '{}' is missing the following properties from type 'Operator': type, wave, pos, ratio, and 34 more.
+ui/os/lores/lo-sound.js: TS2740: Type '{}' is missing the following properties from type 'Operator': type, wave, pos, ratio, and 34 more.
+ui/os/lores/lo-sound.js: TS2740: Type '{}' is missing the following properties from type 'Operator': type, wave, pos, ratio, and 34 more.
+ui/os/lores/lo-sound.js: TS2740: Type '{}' is missing the following properties from type 'Operator': type, wave, pos, ratio, and 34 more.
+ui/os/lores/lo-sound.js: TS2741: Property 'tip' is missing in type '{ label: string; }' but required in type 'TuningOpt'.
+ui/os/lores/lo-table.js: TS2339: Property 'loop' does not exist on type '{} | MorphEdit'.
 ui/os/lores/lo-table.js: TS2345: Argument of type 'string | number' is not assignable to parameter of type 'number'.
 ui/os/lores/lo-table.js: TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
 ui/os/lores/lo-table.js: TS2769: No overload matches this call.
+ui/os/lores/lo-vid.js: TS2554: Expected 4 arguments, but got 3.
+ui/os/lores/lo-vid.js: TS2554: Expected 4 arguments, but got 3.
+ui/os/lores/lo-vid.js: TS2554: Expected 4 arguments, but got 3.
+ui/os/lores/lo-vid.js: TS2554: Expected 4 arguments, but got 3.
+ui/os/lores/lo-vid.js: TS2554: Expected 4 arguments, but got 3.
+ui/os/lores/lo-vid.js: TS2554: Expected 4 arguments, but got 3.
+ui/os/lores/lo-vid.js: TS2554: Expected 4 arguments, but got 3.
+ui/os/lores/lo-vid.js: TS2554: Expected 4 arguments, but got 3.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
+ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
 ui/os/lores/lo-voice.js: TS2339: Property 'choir' does not exist on type '{}'.
 ui/os/lores/lo-voice.js: TS2339: Property 'engine' does not exist on type '{}'.
 ui/os/lores/lo-voice.js: TS2339: Property 'glottis' does not exist on type '{}'.

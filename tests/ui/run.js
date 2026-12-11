@@ -31,6 +31,11 @@ process.on('beforeExit', () => { process.stdout.write('HARNESS the test never fi
     // and every icon LO-RES shows has its drawing for two dots a pixel (twice the size, hand-drawn: never a doubled one)
     assert.deepStrictEqual([...H.iconAsks2].map(([k, w]) => k + ' (' + w + ')'), [], 'LO-RES icons without their two-dot drawing');
   };
+  // what the other shares reached (REACHED_IN, files of REACHED_OUT): the walks count a command reached by any test, as
+  // when the whole suite ran in one process
+  const Cmd = /** @type {any} */ (window).S88C;
+  for (const f of (process.env.REACHED_IN || '').split(',').filter(Boolean)) { const r = JSON.parse(fs.readFileSync(f, 'utf8'));
+    for (const [id, k] of r.reached) Cmd.reached.set(id, (Cmd.reached.get(id) || 0) + k); H.touched = H.touched || new Set(); for (const id of r.touched) H.touched.add(id); }
   for (const [name, fn] of Object.entries(tests)) {
     if (!picked(name)) continue;
     if (WALKS.test(name) && !process.env.WALK && !only) continue; // (the walks, minutes each: WALK=1, or named, or tools/test.mjs gate)
@@ -39,6 +44,7 @@ process.on('beforeExit', () => { process.stdout.write('HARNESS the test never fi
     catch (e) { results.push([name, 'FAIL', e && e.message ? e.message.slice(0, 1500) + (process.env.STACK ? '\n' + e.stack : '') : String(e)]); }
     times.push([Date.now() - t0, name]);
   }
+  if (process.env.REACHED_OUT) fs.writeFileSync(process.env.REACHED_OUT, JSON.stringify({ reached: [...Cmd.reached.entries()], touched: [...(H.touched || [])] }));
   let fails = 0;
   for (const [n, r, m] of results) { if (r !== 'ok') fails++; process.stdout.write(`${r === 'ok' ? 'ok  ' : 'FAIL'} ${n}${m ? '\n     ' + m.replace(/\n/g, '\n     ') : ''}\n`); }
   if (process.env.TIMES) { process.stdout.write('\nthe slowest:\n'); for (const [ms, n] of times.sort((a, b) => b[0] - a[0]).slice(0, 12)) process.stdout.write(`  ${(ms / 1000).toFixed(1).padStart(6)} s  ${n.slice(0, 100)}\n`); }
