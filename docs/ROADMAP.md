@@ -113,14 +113,19 @@ and the USER oscillator; physical models, resynthesis and spectral need a native
 8. **FOF and VOSIM**: the research studios' formant methods, a second singer engine beside the tract.
 9. **LPC**: speech by linear prediction, for WORDS.
 10. **Scanned synthesis and chaotic oscillators**: a slowly moving string read as a wave; Lorenz and logistic maps.
-11. **After the late-1970s and 1980s additive-FM workstations** (described by technique, never by name or look):
-    - *Timbre frames*: a voice's timbre as a run of frames (24 harmonics' levels, an FM ratio and index each),
-      crossfaded in time on its own envelope; resynthesis (3) makes frames from a sample.
-    - *Partial timbres*: up to four layers a voice, each with its own envelopes, tuning and timbre frames.
-    - *Chorus by ratio*: a partial doubled at a ratio (1.005 for a chorus, 2.01 or 3.17 for a bell's inharmonic one).
-    - *The expressive keyboard*: release velocity, pressure and a ribbon as modulation sources.
-    - *Music printing*: a NOTATION view of a pattern, the notes as a score, and a page printed.
-    - (Sampling to disk and recording direct to disk the machine has: SAMPLE, the AUDIO track.)
+11. **After the late-1970s and 1980s additive-FM workstations** (described by technique, never by name or look; Paul,
+    2026-12-11: "even though most of our stuff is weird it's pretty simple"), kept small:
+    - *Chorus by ratio*: one setting on OSC and FM: the voice doubled at a ratio (1.005 thickens; 2.01 or 3.17 rings
+      like a bell).
+    - *Release velocity and pressure*: two more modulation sources.
+    - *FRAMES*: timbre frames as a cube's motion, not an engine: the cube's position driven by an envelope through its
+      frames. Resynthesis into frames is RESAMPLE TO CUBE with a harmonic analysis.
+    - Not made: partial timbres (four layers a voice with their own envelopes are what the operators already are).
+      Sampling to disk and recording direct to disk the machine has (SAMPLE, the AUDIO track).
+    - *Parked: NOTATION*, made only if a score will be read or taught from. If it is, a 1988 printout, not an
+      engraver: read-only, one pattern; a staff a track, drums on a percussion staff; bars of one width, the notes on
+      the pattern's 1/16 grid; quarters, eighths and sixteenths (beamed by the beat), ties for the rest, no tuplets;
+      the key from the genre's chords; noteheads and flags in the ROM font's pixels; PRINT saves a PNG.
 
 ### 2. VSE-88: the picture programs [ROADMAP-DONE "three picture programs"; spec 43.18, 43.19]
 
