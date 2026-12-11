@@ -428,6 +428,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
                 s.live = liveM[vix].get();
                 s.live->setVoice(uint32_t(vix)); // (DRIFT: each voice its own wander; QUANT: the song's scale)
                 s.live->setScale(pack::scaleMask(cur->song.scale), cur->song.key);
+                s.live->setNote(1, v.vel); // (THE RACKS: GATE held, VELOCITY the note's; GATE falls at release)
                 s.liveX = s.liveY = 0;
                 taken = true;
             }
@@ -559,6 +560,7 @@ void Engine::release(Voice& v, bool fast) {
         if (singing && cur != nullptr && patchOf(v).ops[size_t(i)].type == OP_VOICE) continue;
         if (s.st && s.st < 4) s.st = 4;
         if (fast) s.fast = true;
+        if (s.live != nullptr) s.live->setNote(0, v.vel); // (THE RACKS: the key let go, the design's GATE falls)
     }
     v.mst = 3;
 }

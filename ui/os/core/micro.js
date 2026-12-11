@@ -6,7 +6,8 @@
   // name, the kinds of d, a, b ('-' none, B block, K scalar, W a scalar it writes, Q biquad, L line), cycles a sample,
   // scalar (once a chunk), takes an immediate; then, for THE RACKS' blocks, the scalar registers it keeps from K b (its
   // span) and the most its immediate may be (a whole number: its other inputs' block registers, a hex digit each, or a
-  // mode). In the engine's order (src/stellate88/Micro.cpp OPS).
+  // mode); and the microcode's version that first has it (1 if left out: a program written for an earlier version may not
+  // use it). In the engine's order (src/stellate88/Micro.cpp OPS).
   const OPS = /*OPS*/[
     ["NOP", "-", "-", "-", 0, 1, 0],
     ["KSET", "W", "-", "-", 1, 1, 1], ["KMOV", "W", "K", "-", 1, 1, 0], ["KADD", "W", "K", "K", 1, 1, 0], ["KSUB", "W", "K", "K", 1, 1, 0],
@@ -24,7 +25,8 @@
     ["BVCO", "B", "B", "W", 20, 0, 1, 5, 65535], ["BLADDER", "B", "B", "W", 96, 0, 1, 6, 255], ["BFOLD", "B", "B", "W", 12, 0, 1, 2, 15],
     ["BLPG", "B", "B", "W", 36, 0, 1, 7, 47], ["BFUNC", "B", "B", "W", 8, 0, 1, 6, 2], ["BSH", "B", "B", "W", 6, 0, 1, 2, 15],
     ["BSLEW", "B", "B", "W", 6, 0, 0, 3, 0], ["BQUANT", "B", "B", "-", 8, 0, 1, 0, 49151], ["BAND", "B", "B", "B", 2, 0, 0, 0, 0],
-    ["BOR", "B", "B", "B", 2, 0, 0, 0, 0], ["BGT", "B", "B", "B", 2, 0, 0, 0, 0], ["BDRIFT", "B", "-", "W", 8, 0, 0, 6, 0]
+    ["BOR", "B", "B", "B", 2, 0, 0, 0, 0], ["BGT", "B", "B", "B", 2, 0, 0, 0, 0], ["BDRIFT", "B", "-", "W", 8, 0, 0, 6, 0],
+    ["KNOTE", "W", "-", "-", 1, 1, 1, 0, 1, 2]
   ]/*END*/;
   // the native blocks a program may call (NATIVE): the machine's own inserts, each at its price, in the engine's order
   // (Model.cpp INSERT_NAMES and INS_COST, held to them by tests/s88micro.cpp). A name may end in ":m", the slot's mode.
@@ -39,9 +41,11 @@
   const NNAT = 4;
   /** a native block's price in cycles a sample, or -1 for a name that is none (as the engine's mc::nativeCost) */
   const nativeCost = name => { const m = /^(.*?)(?::([0-9]))?$/.exec(String(name)); const r = m && NATIVES.find(x => x[0] === m[1]); return r ? r[1] : -1; };
-  const VERSION = 1, CHUNK = 64, NBUF = 16, NK = 64, KIN = 8, NBQ = 16, NLINE = 4, LINE_SECS = 6.4, MAXCODE = 256, SCALAR_PER_CYCLE = 8, CAPACITY = 1536;
+  const VERSION = 2, CHUNK = 64, NBUF = 16, NK = 128, NK1 = 64, KIN = 8, NBQ = 16, NLINE = 4, LINE_SECS = 6.4, MAXCODE = 256, SCALAR_PER_CYCLE = 8, CAPACITY = 1536;
   const IDX = Object.fromEntries(OPS.map((o, i) => [o[0], i]));
   const INPUTS = ['P1', 'P2', 'P3', 'P4', 'SR', 'BPM', '1/SR', 'POS'];
+  /** the scalar registers a program of a version may use: 64 in version 1, 128 from version 2 (as the engine's mc::nkOf) */
+  const nkOf = (/** @type {number} */ v) => v >= 2 ? NK : NK1;
 
   /** a program checked and priced, as the engine checks it: { ok, cost, error } */
   function verify(p, capacity = CAPACITY) {
@@ -60,14 +64,15 @@
     if (natives.length > NNAT) return fail('TOO MANY NATIVE BLOCKS');
     for (const nm of natives) if (nativeCost(nm) < 0) return fail('NO SUCH NATIVE BLOCK: ' + nm);
     let block = 0, scalar = 0;
+    const nk = nkOf(v); // (version 1: K0..K63)
     for (let i = 0; i < code.length; ++i) {
       const c = code[i], at = 'STEP ' + (i + 1) + ': ';
       const op = typeof c[0] === 'string' ? IDX[c[0]] : c[0];
       if (op == null || !OPS[op]) return fail('NO SUCH INSTRUCTION');
-      const o = /** @type {[string, string, string, string, number, number, number, number?, number?]} */ (OPS[op]);
+      const o = /** @type {[string, string, string, string, number, number, number, number?, number?, number?]} */ (OPS[op]);
       for (let q = 0; q < 3; ++q) {
         const x = c[q + 1] || 0, k = o[q + 1];
-        const ok = Number.isInteger(x) && x >= 0 && (k === '-' ? x === 0 : k === 'B' ? x < NBUF : k === 'K' ? x < NK : k === 'W' ? x >= KIN && x < NK : k === 'Q' ? x < NBQ : k === 'L' ? x < lines.length : false);
+        const ok = Number.isInteger(x) && x >= 0 && (k === '-' ? x === 0 : k === 'B' ? x < NBUF : k === 'K' ? x < nk : k === 'W' ? x >= KIN && x < nk : k === 'Q' ? x < NBQ : k === 'L' ? x < lines.length : false);
         if (!ok) return fail(at + 'AN OPERAND OUT OF RANGE');
       }
       const imm = c[4] == null ? 0 : c[4];
@@ -75,10 +80,11 @@
       if (/^Q(LP|HP|AP)$/.test(o[0]) && !(imm >= 0.1 && imm <= 40)) return fail(at + 'A Q OUT OF RANGE');
       if (o[0] === 'BQ' && imm !== 0 && imm !== 1) return fail(at + 'A CHANNEL IS 0 OR 1');
       if ((c[5] || 0) > 1) return fail(at + 'A FLAG');
-      if ((o[7] || 0) > 0 && (c[3] || 0) + (o[7] || 0) > NK) return fail(at + 'AN OPERAND OUT OF RANGE');
+      if ((o[9] || 1) > v) return fail(at + 'AN INSTRUCTION OF A LATER MICROCODE');
+      if ((o[7] || 0) > 0 && (c[3] || 0) + (o[7] || 0) > nk) return fail(at + 'AN OPERAND OUT OF RANGE');
       if ((o[8] || 0) > 0 && !(Number.isInteger(imm) && imm >= 0 && imm <= (o[8] || 0))) return fail(at + 'A CONSTANT OUT OF RANGE');
       if (o[0] === 'NATIVE') {
-        if ((c[1] || 0) + 1 >= NBUF || (c[2] || 0) + 1 >= NBUF || (c[3] || 0) + 3 >= NK) return fail(at + 'AN OPERAND OUT OF RANGE');
+        if ((c[1] || 0) + 1 >= NBUF || (c[2] || 0) + 1 >= NBUF || (c[3] || 0) + 3 >= nk) return fail(at + 'AN OPERAND OUT OF RANGE');
         if (!(Number.isInteger(imm) && imm >= 0 && imm < natives.length)) return fail(at + 'NO SUCH NATIVE BLOCK');
         if (c[5]) return fail(at + 'A FLAG');
         block += nativeCost(natives[imm]);
@@ -154,6 +160,9 @@
     OR: { group: 'LOGIC', ins: [['a', 'a'], ['b', 'a']], outs: [['out', 'a']], params: [], about: '1 WHILE A OR B IS OVER A HALF, ELSE 0' },
     GREATER: { group: 'LOGIC', ins: [['a', 'a'], ['b', 'a']], outs: [['out', 'a']], params: [], about: '1 WHILE A IS MORE THAN B, ELSE 0: A COMPARATOR' },
     DRIFT: { group: 'SOURCE', ins: [], outs: [['out', 'a']], params: [['rate', 0.5, 0.01, 20], ['depth', 0.02, 0, 1]], about: 'A SLOW RANDOM WANDER, -DEPTH TO DEPTH, A NEW AIM RATE TIMES A SECOND, DIFFERENT IN EVERY VOICE: INTO A VCO\'S PITCH, AN OSCILLATOR NEVER QUITE IN TUNE' },
+    // (VOICE DESIGN, played LIVE) the key that plays the voice, read as a control (KNOTE, microcode version 2): elsewhere 1
+    GATE: { group: 'CONTROL', ins: [], outs: [['v', 'c']], params: [], about: 'THE KEY: 1 WHILE IT IS HELD, 0 ONCE IT IS LET GO. INTO A FUNC\'S TRIG (MODE 2), AN ENVELOPE THAT LETS GO WITH THE KEY' },
+    VELOCITY: { group: 'CONTROL', ins: [], outs: [['v', 'c']], params: [], about: 'HOW HARD THE KEY WAS STRUCK, 0 TO 1: INTO A GAIN, A LOUDER NOTE; INTO A FILTER, A BRIGHTER ONE' },
     // one of the machine's own inserts, run in its C++ (fx: which, NATIVES' place; mode: FILTER's; p1..p4 its settings as
     // its slot keeps them, 0..100 or a list's place), at its own price. Four at most in a design
     NATIVE: { group: 'MACHINE', ins: [['L', 'a'], ['R', 'a'], ['p1', 'c'], ['p2', 'c'], ['p3', 'c'], ['p4', 'c']], outs: [['L', 'a'], ['R', 'a']],
@@ -174,14 +183,21 @@
   });
 
   // ---------------------------------------------------------------- EXPR: a formula as the nodes it stands for
-  // its functions: [node type, its inputs by place (a: a signal, c: a control, p: a setting, a number only), a param's name
-  // for each p]. A missing last argument takes the node's default
+  // its functions: [node type, its inputs by place (a: a signal, c: a control, or a signal that may be left out; p: a
+  // setting, a number only), a param's name for each p]. A missing last argument takes the node's default; a number into
+  // a c with a setting of its name is that setting. THE RACKS' blocks are functions too: ladder(x, hz, res, drive),
+  // fold(x, fold, bias), slew(x, up, down: up if left out), quant(x, scale, key), sh(x, trig), lpg(x, ctl, fall),
+  // func(trig, rise, fall, mode), vco(hz) (its saw), drift(rate, depth); and, in a voice, gate() and velocity()
   const FORMULA_FNS = /** @type {Record<string, [string, string[], string[]]>} */ ({
     sine: ['SINE', ['a'], []], abs: ['RECTIFY', ['a'], []], saturate: ['SATURATE', ['a'], []], noise: ['NOISE', [], []],
     drive: ['DRIVE', ['a', 'c'], []], clip: ['CLIP', ['a', 'p'], ['', 'level']],
     lowpass: ['LOWPASS', ['a', 'c', 'p'], ['', '', 'q']], highpass: ['HIGHPASS', ['a', 'c', 'p'], ['', '', 'q']], allpass: ['ALLPASS', ['a', 'c', 'p'], ['', '', 'q']],
     delay: ['DELAY', ['a', 'c', 'p'], ['', '', 'max']], smooth: ['SMOOTH', ['a', 'p'], ['', 'ms']], follow: ['FOLLOW', ['a', 'p'], ['', 'ms']],
     lfo: ['LFO', ['c', 'c'], []], mix: ['MIX', ['a', 'a', 'c'], []], control: ['CONTROL', ['a'], []],
+    ladder: ['LADDER', ['a', 'c', 'c', 'p'], ['', '', '', 'drive']], fold: ['FOLD', ['a', 'c', 'p'], ['', '', 'bias']],
+    slew: ['SLEW', ['a', 'p', 'p'], ['', 'up', 'down']], quant: ['QUANT', ['a', 'p', 'p'], ['', 'scale', 'key']], sh: ['SH', ['a', 'a'], []],
+    lpg: ['LPG', ['a', 'c', 'p'], ['', '', 'fall']], func: ['FUNC', ['c', 'c', 'c', 'p'], ['', '', '', 'mode']], vco: ['VCO', ['c'], []],
+    drift: ['DRIFT', ['p', 'p'], ['rate', 'depth']], gate: ['GATE', [], []], velocity: ['VELOCITY', [], []],
   });
   const FORMULA_MAX = 200, FORMULA_NODES = 48;
   /**
@@ -282,6 +298,7 @@
         if ('v' in x && kind === 'c' && q) { p[q[0]] = Math.max(q[2], Math.min(q[3], x.v)); return; }
         ins[k] = x;
       });
+      if (f[0] === 'SLEW' && p.up != null && p.down == null) p.down = p.up; // (one time given: both ways)
       if (f[0] === 'DELAY' && p.max == null) { const s = args[1]; p.max = s && 'v' in s ? Math.max(0.01, Math.min(6.4, s.v * 1.25)) : 1; }
       return node(f[0], ins, p);
     };
@@ -481,6 +498,7 @@
           out(0, { c: k }); continue;
         }
         if (T === 'NUMBER') { out(0, { c: constK(P(n, 'v')) }); continue; }
+        if (T === 'GATE' || T === 'VELOCITY') { const k = kNew(); emit('KNOTE', k, 0, 0, T === 'GATE' ? 0 : 1); out(0, { c: k }); continue; }
         if (T === 'BEATS') { const k = kNew(); emit('KDIV', k, constK(60 * P(n, 'beats')), 5); out(0, { c: k }); continue; }
         if (T === 'C+' || T === 'Cx') {
           const a = input(n, 0, 'c'), b = input(n, 1, 'c'), k = kNew();
@@ -598,7 +616,9 @@
     } catch (e) { return err(e.message); }
     let used = init.length;
     while (used > KIN && init[used - 1] === 0) --used;
-    const prog = { mc: VERSION, name: String(name || graph.name || 'USER').toUpperCase().slice(0, 24), knobs: (graph.knobs || ['P1', 'P2', 'P3', 'P4']).slice(0, 4),
+    // (the version: the earliest whose instructions and registers it uses, so an engine of that version plays it)
+    const mcv = Math.max(nextK > NK1 ? 2 : 1, code.reduce((v, c) => Math.max(v, +(OPS[IDX[c[0]]][9] || 1)), 1)); // (past K63: version 2's registers)
+    const prog = { mc: mcv, name: String(name || graph.name || 'USER').toUpperCase().slice(0, 24), knobs: (graph.knobs || ['P1', 'P2', 'P3', 'P4']).slice(0, 4),
       lines, init: init.slice(0, used), code };
     if (natives.length) prog.natives = natives;
     const v = verify(prog);
@@ -651,10 +671,12 @@
   /**
    * A program loaded at a rate: { ok, run(inL, inR, p, bpm?, pos16?, inc16?) -> { L, R } }, p its four knobs 0..100. A
    * refused program gives silence, as the engine's. opt (THE RACKS): { scale, key } the song's for QUANT (a bit a pitch
-   * class above the key; all twelve if none), { voice } which voice it is, for DRIFT.
+   * class above the key; all twelve if none), { voice } which voice it is, for DRIFT, { gate, vel } the voice's key for
+   * GATE and VELOCITY (1 and 1 if not said; note(g, v) changes them between runs, as a key is let go).
    */
   function machine(prog, sr, opt) {
     const scaleMask = opt && (opt.scale & 0xFFF) ? opt.scale & 0xFFF : 0xFFF, scaleKey = opt && opt.key ? ((opt.key % 12) + 12) % 12 : 0, salt = opt && opt.voice ? opt.voice >>> 0 : 0;
+    let gate = opt && opt.gate != null ? +opt.gate : 1, vel = opt && opt.vel != null ? +opt.vel : 1; // (KNOTE: the voice's key; 1 and 1 until told)
     const ok = verify(prog).ok, code = ok ? (prog.code || []).map(c => [typeof c[0] === 'string' ? IDX[c[0]] : c[0], c[1] || 0, c[2] || 0, c[3] || 0, c[4] || 0, c[5] ? 1 : 0]) : [];
     const B = Array.from({ length: NBUF }, () => new Float64Array(CHUNK)), K = new Float64Array(NK), Q = Array.from({ length: NBQ }, biquad);
     (prog.init || []).forEach((v, i) => { if (i < NK) K[i] = +v || 0; });
@@ -675,7 +697,7 @@
         K[4] = sr; K[5] = bpm; K[6] = 1 / sr; K[7] = pos16 + inc16 * i0;
         for (let i = 0; i < m; ++i) { B[0][i] = f32(inL[i0 + i]); B[1][i] = f32(inR[i0 + i]); }
         for (const [op, di, ai, bi, im, fl] of code) {
-          const o = OPS[op], name = o[0], d = op >= IDX.BSET && name !== 'DWRITE' ? B[di] : null;
+          const o = OPS[op], name = o[0], d = op >= IDX.BSET && name !== 'DWRITE' && !o[5] ? B[di] : null;
           const a = o[2] === 'B' ? B[ai] : null, b = o[3] === 'B' ? B[bi] : null;
           const ka = o[2] === 'K' || o[2] === 'W' ? K[ai] : 0, kb = o[3] === 'K' || o[3] === 'W' ? K[bi] : 0, kd = di < NK ? di : 0;
           switch (name) {
@@ -929,6 +951,7 @@
               K[bi] = sd; K[bi + 1] = cnt; K[bi + 2] = tg; K[bi + 3] = y;
               break;
             }
+            case 'KNOTE': K[kd] = im !== 0 ? vel : gate; break;
             default: break;
           }
           if (fl) { if (o[5]) { if (o[1] === 'W') K[kd] = f32(K[kd]); } else if (d) for (let i = 0; i < m; ++i) d[i] = f32(d[i]); }
@@ -939,7 +962,9 @@
       for (const q of Q) if (!Number.isFinite(q.z1[0] + q.z1[1] + q.z2[0] + q.z2[1])) { q.z1 = [0, 0]; q.z2 = [0, 0]; }
       return { L: outL, R: outR };
     };
-    return { ok, run };
+    /** (THE RACKS) the voice's key from here on: its gate (1 held, 0 let go) and velocity, as the engine's Machine::setNote */
+    const note = (/** @type {number} */ g, /** @type {number} */ v) => { gate = +g; vel = +v; };
+    return { ok, run, note };
   }
 
   // ---------------------------------------------------------------- VOICE DESIGN (section 49): a wave of your own
@@ -1081,5 +1106,5 @@
         ['h1', 0, 'a1', 'a'], ['h3', 0, 'a1', 'b'], ['h2', 0, 'a2', 'a'], ['h4', 0, 'a2', 'b'], ['h6', 0, 'a3', 'a'], ['h8', 0, 'a3', 'b'], ['a1', 0, 'a4', 'a'], ['a2', 0, 'a4', 'b'], ['a4', 0, 'a5', 'a'], ['a3', 0, 'a5', 'b'], ['a5', 0, 'out', 'L']]),
   };
 
-  window.S88Micro = { VERSION, CHUNK, NBUF, NK, KIN, NBQ, NLINE, LINE_SECS, MAXCODE, CAPACITY, NNAT, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, formula, FORMULA_FNS, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, voiceGain, readsShape };
+  window.S88Micro = { VERSION, CHUNK, NBUF, NK, NK1, nkOf, KIN, NBQ, NLINE, LINE_SECS, MAXCODE, CAPACITY, NNAT, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, formula, FORMULA_FNS, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, voiceGain, readsShape };
 })();

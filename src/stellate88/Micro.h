@@ -63,6 +63,8 @@ public:
     // bit a pitch class from the key; the key 0..11)
     void setVoice(uint32_t v) { salt = v; }
     void setScale(int mask, int key) { scaleMask = (mask & 0xFFF) ? (mask & 0xFFF) : 0xFFF; scaleKey = ((key % 12) + 12) % 12; }
+    // (THE RACKS) the voice's key, for KNOTE: its gate (1 held, 0 let go) and velocity (0..1); 1 and 1 until told
+    void setNote(double g, double v) { gate = g; vel = v; }
     const Prog& prog() const { return pr; }
     bool ready() const { return pr.ok; }
     // (for the tests and the step-through: the registers as the last chunk left them)
@@ -80,6 +82,7 @@ private:
     float nl[CHUNK] = {}, nr[CHUNK] = {};
     uint32_t salt = 0;
     int scaleMask = 0xFFF, scaleKey = 0;
+    double gate = 1, vel = 1;
 };
 
 } // namespace mc

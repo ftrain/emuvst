@@ -68,7 +68,7 @@
     {
       "name": "FORMULA",
       "where": "ADD A NODE, then the picked box",
-      "text": "A FORMULA box stands for the nodes its formula spells: A and B are what is cabled in, K1 to K4 the insert's knobs from 0 to 1, with + - * / and brackets, and LOWPASS(A, HZ, Q), HIGHPASS, ALLPASS, DELAY(A, SECS), LFO(HZ), SINE, DRIVE(A, AMT), CLIP, ABS, SMOOTH, FOLLOW, MIX(A, B, X) and NOISE(). WRITE THE FORMULA sets it; it compiles to the same program as the nodes patched by hand.",
+      "text": "A FORMULA box stands for the nodes its formula spells: A and B are what is cabled in, K1 to K4 the insert's knobs from 0 to 1, with + - * / and brackets, and LOWPASS(A, HZ, Q), HIGHPASS, ALLPASS, DELAY(A, SECS), LFO(HZ), SINE, DRIVE(A, AMT), CLIP, ABS, SMOOTH, FOLLOW, MIX(A, B, X) and NOISE(); and the rack blocks: LADDER(A, HZ, RES), FOLD(A, FOLD), SLEW(A, UP, DOWN), QUANT(A), SH(A, TRIG), LPG(A, CTL), FUNC(TRIG, RISE, FALL, MODE), VCO(HZ) and DRIFT(RATE, DEPTH), and in a voice GATE() and VELOCITY(), the key. WRITE THE FORMULA sets it; it compiles to the same program as the nodes patched by hand.",
       "cmds": [
         "design.formula"
       ]

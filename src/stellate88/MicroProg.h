@@ -24,10 +24,11 @@ class Json;
 
 namespace mc {
 
-constexpr int VERSION = 1;
+constexpr int VERSION = 2;         // 2: KNOTE (THE RACKS: a voice's gate and velocity)
 constexpr int CHUNK = 64;        // the samples an instruction works on at once (a block is cut into chunks)
 constexpr int NBUF = 16;         // block registers B0..B15: B0, B1 are the input (left, right) and, at the end, the output
-constexpr int NK = 64;           // scalar registers K0..K63; K0..K7 are the inputs, read-only
+constexpr int NK = 128;          // scalar registers K0..K127 (a version 1 program: K0..K63, NK1); K0..K7 are the inputs, read-only
+constexpr int NK1 = 64;          //   (version 2 doubled them: a rack's blocks each keep their memory in a run of them)
 constexpr int KIN = 8;           //   K0..K3 P1..P4 (the slot's four knobs, 0..1), K4 SR, K5 BPM, K6 1/SR, K7 POS (sixteenths)
 constexpr int NBQ = 16;          // biquads Q0..Q15, two channels each
 constexpr int NLINE = 4;         // delay lines L0..L3
@@ -63,12 +64,16 @@ enum Op : uint8_t {
     BQUANT,  // a quantiser to a scale (octaves in, octaves out)
     BAND, BOR, BGT, // logic: gates are over a half
     BDRIFT,  // a slow random wander, its own for each voice
+    // (version 2) a voice's key, read as a control: imm 0 its gate (1 while held, 0 once let go), 1 its velocity (0..1).
+    // A machine not playing a voice reads 1 and 1 (Machine::setNote)
+    KNOTE,
     OP_COUNT
 };
 
 // span: the scalar registers the instruction keeps from K b (all its own to write); immMax: its immediate a whole number
-// 0..immMax (0: any finite number)
-struct OpInfo { const char* name; Kind d, a, b; int cost; bool scalar; bool imm; int span = 0; int immMax = 0; };
+// 0..immMax (0: any finite number); since: the microcode's version that first has it (a program written for an earlier
+// version may not use it: verify refuses it, so a song plays the same forever)
+struct OpInfo { const char* name; Kind d, a, b; int cost; bool scalar; bool imm; int span = 0; int immMax = 0; int since = 1; };
 const OpInfo& info(int op);
 int opIndex(const std::string& name); // -1 if none
 
@@ -95,6 +100,9 @@ struct Prog {
 int nativeCost(const std::string& name);
 // the insert a native block's name is (INS_*), and its mode ("FILTER:2": 2), or -1
 int nativeType(const std::string& name, int* mode = nullptr);
+
+// the scalar registers a program of a version may use (64 in version 1, 128 from version 2)
+inline int nkOf(int version) { return version >= 2 ? NK : NK1; }
 
 // (52, LIVE) can a voice design's program run per voice: verified, no delay lines, no native blocks
 inline bool liveOk(const Prog& p) { return p.ok && p.lines.empty() && p.natives.empty(); }

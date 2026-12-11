@@ -6,8 +6,8 @@ const fs = require('fs'), path = require('path');
 module.exports = (H, assert) => {
   const T = {}, M = H.M, V = H.V, A = window.S88App, C = window.S88C, Doc = window.S88Doc;
   const root = path.join(__dirname, '..', '..', 'ui');
-  /** the engine, as the browser has it: the song set, a note held on a track; the left channel's samples */
-  const hear = async (/** @type {Song} */ song, /** @type {number} */ t, /** @type {number} */ note) => {
+  /** the engine, as the browser has it: the song set, a note held on a track (let go at block OFF, if given); the left channel's samples */
+  const hear = async (/** @type {Song} */ song, /** @type {number} */ t, /** @type {number} */ note, off = -1, blocks = 150) => {
     const S88Engine = require(path.join(root, 's88engine.js'));
     const m = await S88Engine({ wasmBinary: fs.readFileSync(path.join(root, 's88engine.wasm')), print() {}, printErr() {} });
     m._s88_init(48000, 128);
@@ -17,7 +17,7 @@ module.exports = (H, assert) => {
     for (let b = 0; b < 8; ++b) m._s88_process(128);
     call('noteOn', t, note, 100);
     /** @type {number[]} */ const out = [];
-    for (let b = 0; b < 150; ++b) { m._s88_process(128); const p = m._s88_out_left() >> 2; for (let i = 0; i < 128; ++i) out.push(m.HEAPF32[p + i]); }
+    for (let b = 0; b < blocks; ++b) { if (b === off) call('noteOff', t, note); m._s88_process(128); const p = m._s88_out_left() >> 2; for (let i = 0; i < 128; ++i) out.push(m.HEAPF32[p + i]); }
     return out;
   };
   const rms = (/** @type {number[]} */ a, /** @type {number} */ from, /** @type {number} */ to) => Math.sqrt(a.slice(from, to).reduce((x, y) => x + y * y, 0) / (to - from));
@@ -61,6 +61,16 @@ module.exports = (H, assert) => {
         assert(out.every(Number.isFinite), 'finite');
         const a = rms(out, 480, 5280), b = rms(out, 13000, 17800);
         assert(a > 0.02, 'heard: ' + a.toFixed(4)); assert(b < a * 0.9 && b > 0.0005, 'its envelope falls: ' + a.toFixed(4) + ' then ' + b.toFixed(4));
+        // its insides THE RACKS' blocks, and (EAST) its envelopes on the key's GATE: let go, the rack's envelope falls
+        // though the operator's is held open (its release made long here)
+        const types = new Set(g.nodes.map((/** @type {MicroNode} */ n) => n.type));
+        assert((name === 'east' ? ['VCO', 'LADDER', 'FUNC', 'GATE', 'DRIFT'] : ['VCO', 'FOLD', 'LPG', 'LADDER', 'FUNC', 'GATE', 'VELOCITY', 'SH']).every(x => types.has(x)) && d.wave.mc === 2, 'made of the rack blocks, a version 2 program: ' + [...types].join(' ') + ' ' + d.wave.mc);
+        if (name === 'east') {
+          const s2 = V.clone(M.song); s2.tracks[t].patch.ops[0].env.r = 5000;
+          const held = await hear(V.clone(s2), t, note, -1, 240), gone = await hear(V.clone(s2), t, note, 40, 240);
+          const h = rms(held, 40 * 128 + 19200, 40 * 128 + 24000), l = rms(gone, 40 * 128 + 19200, 40 * 128 + 24000);
+          assert(h > 0.005 && l < h * 0.5, 'the key let go, its envelope releases (0.4 s after: ' + l.toFixed(4) + ' against ' + h.toFixed(4) + ' held)');
+        }
       } finally { A.setSong(start); H.frames(1); }
     };
   // the rack view: DESIGN's second drawing of the patch. EAST's faceplates, knobs and jacks on the page with the lints;
@@ -76,8 +86,8 @@ module.exports = (H, assert) => {
       const g = () => M.song.micro[M.song.micro.length - 1].graph, wired = (/** @type {string} */ to, /** @type {string} */ inp) => g().wires.find((/** @type {MicroWire} */ w) => w.to === to && w.in === inp);
       H.page('design'); H.frames(2);
       assert(H.hit('dz.view0') && H.hit('dz.view1') && H.hit('dz.script'), 'BOARD, RACK and AS A SCRIPT over the patch');
-      H.clickId('dz.view1'); H.frames(2); assert.strictEqual(U.design.view, 1, 'RACK'); assert(!H.hit('dz.n.vcf.lp1'), 'the board\'s boxes gone');
-      for (const id of ['rk.m.VCF', 'rk.m.KEYS', 'rk.o.vco1.saw.0', 'rk.i.vcf.lp1.0', 'rk.i.vcf.cv.0', 'rk.o.vcf.lp2.0', 'rk.k.vcf.cut.b', 'rk.k.vcf.lp2.q', 'rk.k.env1.a.ms', 'rk.o.in.0', 'rk.i.out.0'])
+      H.clickId('dz.view1'); H.frames(2); assert.strictEqual(U.design.view, 1, 'RACK'); assert(!H.hit('dz.n.vcf.ladder'), 'the board\'s boxes gone');
+      for (const id of ['rk.m.VCF', 'rk.m.KEYS', 'rk.o.vco1.osc.0', 'rk.i.vcf.ladder.0', 'rk.i.vcf.cv.0', 'rk.o.vcf.ladder.0', 'rk.k.vcf.cut.b', 'rk.k.vcf.ladder.res', 'rk.k.env1.a.v', 'rk.o.in.0', 'rk.i.out.0'])
         assert(H.hit(id), 'on the rack: ' + id + ' (of ' + K.hits.filter((/** @type {{ id: string }} */ h) => /^rk\./.test(h.id)).length + ')');
       lints('the rack, EAST');
       // a cable pulled at its input jack, plugged again from the output jack

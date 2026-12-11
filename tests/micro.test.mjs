@@ -63,7 +63,7 @@ refused(G({ i: ['IN'], o: ['OUT'], g: ['GAIN'] }, [['i', 'L', 'g', 'gain'], ['g'
   const echo = JSON.parse(readFileSync(ui('micro/echo.json'), 'utf8'));
   check(MC.verify(echo).ok && MC.verify(echo).cost === 139, 'the factory ECHO, verified in the core at the engine\'s price (139)');
   check(JSON.stringify(MC.PORTED.ECHO) === JSON.stringify(echo), 'the screens\' ECHO (S88Micro.PORTED, which DESIGN opens) is ui/micro/echo.json, the one held to the C++');
-  check(!MC.verify(Object.assign({}, echo, { mc: 2 })).ok && !MC.verify(Object.assign({}, echo, { code: [['KSET', 2, 0, 0, 1]] })).ok, 'and refused as the engine refuses: a newer version, a write to an input');
+  check(!MC.verify(Object.assign({}, echo, { mc: MC.VERSION + 1 })).ok && !MC.verify(Object.assign({}, echo, { code: [['KSET', 2, 0, 0, 1]] })).ok, 'and refused as the engine refuses: a newer version, a write to an input');
 }
 
 // ---- native blocks: the machine's own inserts in a design (NATIVE)

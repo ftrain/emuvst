@@ -492,7 +492,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         for (int k = 0; k < 4; ++k) r.push(Json(double(out[k])));
         return r;
     }
-    if (cmd == "voiceRun") { // (52, LIVE: the tests) a voice program run a sample at a time: [program, phase, rate a sample, four knobs 0..100] -> L, or null (not liveOk)
+    if (cmd == "voiceRun") { // (52, LIVE: the tests) a voice program run a sample at a time: [program, phase, rate a sample, four knobs 0..100, gate (a sample, or one), velocity] -> L, or null (not liveOk)
         const mc::Prog p = mc::fromJson(a[0]);
         if (!mc::liveOk(p)) return Json();
         mc::Machine m;
@@ -503,6 +503,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         Json r = Json::array();
         for (size_t i = 0; i < n; ++i) {
             m.setRate(a[2].isArray() ? a[2][i].num(256) : a[2].num(256));
+            if (a[4].isArray() || a[4].isNumber()) m.setNote(a[4].isArray() ? a[4][i].num(1) : a[4].num(1), a[5].num(1)); // (THE RACKS: the gate a sample, the velocity)
             const float x = float(a[1][i].num(0));
             float l = 0, rr = 0;
             m.run(&x, &x, &l, &rr, 1, k, 120, 0, 0);
@@ -510,12 +511,13 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         }
         return r;
     }
-    if (cmd == "microRun") { // (49, VOICE DESIGN: the tests) a DSP-88 program run on a block: [program, left, right, four knobs 0..100, rate] -> [left, right]
+    if (cmd == "microRun") { // (49, VOICE DESIGN: the tests) a DSP-88 program run on a block: [program, left, right, four knobs 0..100, rate, scale, key, voice, gate, velocity] -> [left, right]
         const mc::Prog p = mc::fromJson(a[0]);
         mc::Machine m;
         m.load(p, a[4].isNumber() ? D(4) : 48000.0);
         if (a[5].isNumber()) m.setScale(a[5].integer(0xFFF), a[6].integer(0)); // (THE RACKS: QUANT's scale and key, DRIFT's voice)
         if (a[7].isNumber()) m.setVoice(uint32_t(a[7].integer(0)));
+        if (a[8].isNumber()) m.setNote(D(8), a[9].num(1)); // (THE RACKS: KNOTE's gate and velocity)
         const size_t n = a[1].items().size();
         std::vector<float> inL(n), inR(n), outL(n), outR(n);
         for (size_t i = 0; i < n; ++i) { inL[i] = float(a[1][i].num(0)); inR[i] = float(a[2][i].num(0)); }

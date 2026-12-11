@@ -64,7 +64,7 @@ A.designEntry = (g, name, about, tool) => {
     /** @type {MicroProg} */
     const e = { mc: MC.VERSION, name: String(name).toUpperCase().slice(0, 24), knobs, tool, graph: g, cost: r.cost, lines: [], init: [], code: [],
       defaults: (g.defaults || [0, 50, 50, 50]).slice(0, 4) };
-    if (r.prog) e.wave = { mc: MC.VERSION, name: e.name, lines: r.prog.lines, init: r.prog.init, code: r.prog.code };
+    if (r.prog) e.wave = { mc: r.prog.mc, name: e.name, lines: r.prog.lines, init: r.prog.init, code: r.prog.code };
     if (about) e.about = about;
     const err = !r.ok ? r.error : r.prog && r.prog.natives && r.prog.natives.length ? 'A VOICE CALLS NO MACHINE BLOCK' : '';
     if (err) { e.error = err; e.cost = 0; delete e.wave; }
@@ -233,7 +233,7 @@ const okPatch = (/** @type {CommandCtx} */ c) => !!graphOf(c.s, U.design.prog);
 const NO_PATCH = 'Hand-written microcode: its listing, no patch to edit';
 const okNode = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => !!nodeOf(graphOf(c.s, U.design.prog), String(a.id));
 const someNode = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r, /** @type {(n: MicroNode) => boolean} */ f = () => true) => { const g = graphOf(c.s, U.design.prog); const ns = g ? g.nodes.filter(f) : []; return ns.length ? ns[rnd(r, ns.length)] : null; };
-const nodeTypesOf = (tool = toolNow()) => Object.keys(kitOf(tool).NODES).filter(t => t !== 'IN' && t !== 'OUT' && t !== 'MAKE' && t !== 'BLOCK' && !(tool === 'VOICE' && t === 'NATIVE'));
+const nodeTypesOf = (tool = toolNow()) => Object.keys(kitOf(tool).NODES).filter(t => t !== 'IN' && t !== 'OUT' && t !== 'MAKE' && t !== 'BLOCK' && !(tool === 'VOICE' && t === 'NATIVE') && !(tool !== 'VOICE' && (t === 'GATE' || t === 'VELOCITY'))); // (a key only a voice has)
 A.designNodeTypes = () => nodeTypesOf();
 // ---- your BLOCKS (roadmap 4, spec 51): a sound design (MUSIC EFFECT or VOICE) saved as one ('blocks' presets: { name,
 // about, graph }), added to any sound design as a BLOCK node carrying the design whole (S88Micro.flatten opens it)
