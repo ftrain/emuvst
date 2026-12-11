@@ -188,11 +188,11 @@ module.exports = (H, assert) => {
       H.click(...H.center(H.hit('dz.add'))); H.frames(1);
       assert(K.menu && K.menu.opts[0].label === NAME, 'ADD A NODE lists the block first: ' + json(K.menu && K.menu.opts.slice(0, 3))); K.menu = null; H.frames(1);
       // DELETE asks; the design keeps its copy
-      const r = C.exec('design.block.remove', { name: NAME }); if (r && r.then) await r; H.frames(1);
-      assert(A.designBlocks().length === 1, 'DELETE asks first');
+      assert.strictEqual(C.exec('design.block.remove', { name: NAME }), 'asked', 'DELETE asks first'); K.dialog = null;
+      assert(A.designBlocks().length === 1, 'and nothing goes until the answer');
       await C.exec('design.block.remove', { name: NAME }, { confirmed: true }); H.frames(1);
       assert(A.designBlocks().length === 0 && !M.song.micro[k].error, 'deleted; the design keeps its copy');
-    } finally { K.menu = null; Doc.load(start); H.frames(1); }
+    } finally { K.menu = null; K.dialog = null; Doc.load(start); H.frames(1); }
   };
   // VIDEO EFFECT and WIPE DESIGN (43.20): the machine's own opened as designs of yours, each compiling to the VSE-88's
   // pixel microcode within its price; USE puts each on VID's channel, the chip draws it, a cue takes ITS OWN wipe.
