@@ -194,6 +194,31 @@ module.exports = (H, assert) => {
       assert(A.designBlocks().length === 0 && !M.song.micro[k].error, 'deleted; the design keeps its copy');
     } finally { K.menu = null; K.dialog = null; Doc.load(start); H.frames(1); }
   };
+  // FORMULA (roadmap 5): an EXPR node, its formula written with WRITE THE FORMULA, compiles to the nodes it spells and
+  // sounds as them; a formula that does not read leaves the design not compiling, saying why
+  T['design: a FORMULA node compiles its formula to the nodes it spells, and sounds as them patched'] = async () => {
+    const start = V.clone(M.song), MC = window.S88Micro;
+    try {
+      M.song.micro = []; U.design.prog = 0; U.design.sel = '';
+      H.page('design'); C.exec('design.tool', { value: 2 }); H.frames(2);
+      C.exec('design.new', {}); H.frames(1);
+      const k = U.design.prog; C.exec('design.add', { type: 'EXPR' }); H.frames(1);
+      const id = U.design.sel; assert(M.song.micro[k].graph.nodes.find(n => n.id === id && n.type === 'EXPR' && n.f === 'A'), 'a FORMULA node, A to start');
+      for (const [f, o, t, i] of [['in', 0, id, 0], [id, 0, 'out', 0], [id, 0, 'out', 1]]) C.exec('design.wire', { from: f, out: o, to: t, in: i });
+      H.frames(1); assert(H.hit('dz.formula'), 'WRITE THE FORMULA on the page');
+      await C.exec('design.formula', { id, value: 'lowpass(a * 0.5, 300 + k1 * 2000)' }); H.frames(1);
+      const p = M.song.micro[k]; assert(!p.error, 'it compiles: ' + p.error);
+      lints('a design with a formula');
+      const hand = { nodes: [{ id: 'i', type: 'IN', p: {} }, { id: 'o', type: 'OUT', p: {} }, { id: 'g', type: 'GAIN', p: { amt: 0.5 } }, { id: 'k', type: 'KNOB', p: { knob: 0, lo: 300, hi: 2300 } }, { id: 'l', type: 'LOWPASS', p: {} }],
+        wires: [{ from: 'i', out: 0, to: 'g', in: 0 }, { from: 'g', out: 0, to: 'l', in: 0 }, { from: 'k', out: 0, to: 'l', in: 1 }, { from: 'l', out: 0, to: 'o', in: 0 }, { from: 'l', out: 0, to: 'o', in: 1 }] };
+      const x = new Float32Array(2048).map((_, i) => Math.sin(i * 0.3) + Math.sin(i * 0.01));
+      const play = gr => { const c = MC.compile(gr, 't'); assert(c.ok, c.error); return MC.machine(c.prog, 32000).run(x, x, [40, 50, 50, 50], 120, 0, 0).L; };
+      const a = play(M.song.micro[k].graph), b = play(hand), d = Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+      assert(d < 1e-4 && Math.max(...a.map(Math.abs)) > 0.05, 'the formula sounds as the nodes patched by hand: ' + d);
+      await C.exec('design.formula', { id, value: 'a * wobble' }); H.frames(1);
+      assert(/NO NAME WOBBLE/.test(M.song.micro[k].error || ''), 'a name it does not know: the design does not compile, and says why: ' + M.song.micro[k].error);
+    } finally { Doc.load(start); H.frames(1); }
+  };
   // SCRIPT (53): SPL on DESIGN. A script runs the commands as the page does, its reads of the song, its loops; what it
   // did is one undo step; a refused command stops it at its line, saying why; the page drawn with the lints.
   T['design: SCRIPT runs an SPL script as one undo step, and stops at the line that fails'] = async () => {

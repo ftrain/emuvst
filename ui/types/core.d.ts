@@ -517,6 +517,9 @@ interface S88MicroApi {
   /** THE BLOCKS: a sound block's own small patch round the test sound (none for NATIVE), and its sound */
   /** a graph with its BLOCKs opened into the nodes inside them, or what is wrong */
   flatten(graph: MicroGraph): MicroGraph | string;
+  /** a FORMULA node's text read (roadmap 5): its tree, or what is wrong */
+  formula(src: string): { e?: unknown, error?: string };
+  FORMULA_FNS: Record<string, [string, string[], string[]]>;
   demo(type: string): MicroGraph | null;
   demoSound(type: string, sr: number): { L: Float32Array; R: Float32Array } | null;
   DEMO_SECS: number;

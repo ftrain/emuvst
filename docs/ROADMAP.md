@@ -70,6 +70,10 @@ DESIGN.
    `source`, `effect` on the picture or `wipe` block of formulas (`out = in * (1 + sine(RATE) * DEPTH)`, `out = (x xor
    y) + t`) compiled to DESIGN's graph, then to the microcode as a patch is; the graph shown on the board as if
    patched. This is also the EXPR node Pd has and DESIGN lacks.
+   *(2026-12-11, spec 53: SPL v1, SCRIPT on DESIGN: commands, LET, REPEAT, IF, SAY, reads of the song, one undo step. Then
+   the FORMULA node (EXPR): A, B and K1..K4 with + - * / and the nodes as functions, LOWPASS(A, HZ) and the rest, compiled
+   to the nodes it spells (S88Micro.flatten), bit for bit as patched by hand. Next: a whole design as a block of
+   formulas, and the picture's.)*
 
 6. **THE RACKS: modular synths, EAST, WEST and the big 70s system** (Paul, 2026-12-11: "Could we build modular synths
    of the west coast, east coast, and emu styles?" "It'd be nice if they were visual with wires"). Built on the USER

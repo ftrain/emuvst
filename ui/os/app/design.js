@@ -302,7 +302,7 @@ C.defs('design', [
     } },
   { id: 'design.add', args: { type: 'str', x: 'int?', y: 'int?' }, label: 'ADD A NODE', icon: 'plus', when: (c, a) => okPatch(c) && !!NT()[a.type] && a.type !== 'IN' && a.type !== 'OUT' && a.type !== 'MAKE', whyNot: c => okProg(c) ? NO_PATCH : 'No design yet: NEW makes one', tip: (c, a) => NT()[a.type] ? 'Add ' + (/^[AEIOU]/.test(a.type) ? 'an ' : 'a ') + a.type + ': ' + NT()[a.type].about.toLowerCase().split(/: | \(|\. /)[0] : 'Add a node', // (its about to the first aside: one plain phrase)
     gen: (c, r) => ({ type: nodeTypesOf()[rnd(r, nodeTypesOf().length)], x: 20 + rnd(r, 500), y: 20 + rnd(r, 300) }),
-    run: (c, a) => editGraph(c, g => { const id = newId(g, a.type); g.nodes.push({ id, type: a.type, x: a.x != null ? a.x : 200 + (g.nodes.length % 5) * 20, y: a.y != null ? a.y : 60 + (g.nodes.length % 7) * 30, p: {} }); U.design.sel = id; }) },
+    run: (c, a) => editGraph(c, g => { const id = newId(g, a.type); g.nodes.push(Object.assign({ id, type: a.type, x: a.x != null ? a.x : 200 + (g.nodes.length % 5) * 20, y: a.y != null ? a.y : 60 + (g.nodes.length % 7) * 30, p: {} }, a.type === 'EXPR' ? { f: 'A' } : {})); U.design.sel = id; }) },
   { id: 'design.addMenu', args: { open: 'fn?' }, label: 'ADD A NODE', icon: 'plus', when: okPatch, whyNot: c => okProg(c) ? NO_PATCH : 'No design yet: NEW makes one', tip: 'Add a node, or a block of your own, to the patch', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'design.select', args: { id: 'str' }, label: 'A NODE', icon: 'hand', when: (c, a) => !a.id || okNode(c, a), tip: 'Select the node: its settings show', gen: (c, r) => { const n = someNode(c, r); return n ? { id: n.id } : null; },
     run: (c, a) => { U.design.sel = String(a.id || ''); } },
@@ -327,6 +327,14 @@ C.defs('design', [
   { id: 'design.removeNode', args: { id: 'str' }, label: 'REMOVE THE NODE', icon: 'trash', when: (c, a) => okNode(c, a) && !/^(IN|OUT|MAKE)$/.test((nodeOf(graphOf(c.s, U.design.prog), a.id) || { type: '' }).type), whyNot: () => 'IN and OUT stay', tip: 'Remove the node and its cables',
     gen: (c, r) => { const n = someNode(c, r, m => m.type !== 'IN' && m.type !== 'OUT' && m.type !== 'MAKE'); return n ? { id: n.id } : null; },
     run: (c, a) => editGraph(c, g => { g.nodes = g.nodes.filter(n => n.id !== a.id); g.wires = g.wires.filter(w => w.from !== a.id && w.to !== a.id); if (U.design.sel === a.id) U.design.sel = ''; }) },
+  // EXPR (roadmap 5): the formula a node stands for, written in SPL's expressions (S88Micro.formula)
+  { id: 'design.formula', args: { id: 'str' }, label: 'WRITE THE FORMULA', icon: 'shText', when: (c, a) => okNode(c, a) && (nodeOf(graphOf(c.s, U.design.prog), a.id) || { type: '' }).type === 'EXPR', whyNot: () => 'Pick a FORMULA node first',
+    tip: 'Write the formula: A and B are what is cabled in, K1 to K4 the knobs',
+    prompt: { title: 'THE FORMULA', text: 'Over A, B, K1 to K4 (0 to 1), with + - * / and LOWPASS(A, HZ), LFO(HZ), SINE, DRIVE ...:', value: (c, a) => String((/** @type {any} */ (nodeOf(graphOf(c.s, U.design.prog), a.id)) || {}).f || 'A'), max: 200 },
+    gen: (c, r) => { const n = someNode(c, r, m => m.type === 'EXPR'); return n ? { id: n.id, value: ['A * 0.5', 'LOWPASS(A, 200 + K1 * 4000)', 'A * (1 + LFO(5) * K2)', 'DRIVE(A, 1 + K1 * 20) * 0.5'][rnd(r, 4)] } : null; },
+    run: (c, a) => { const f = String(a.value || '').trim().slice(0, 200); if (!f) return; const ok = window.S88Micro.formula(f);
+      if (ok.error) Host.say(ok.error.charAt(0) + ok.error.slice(1).toLowerCase());
+      return editGraph(c, g => { const n = nodeOf(g, a.id); if (n) /** @type {any} */ (n).f = f; }); } },
   { id: 'design.param', args: { id: 'str', name: 'str', value: 'num' }, label: 'A NODE\'S SETTING', noIcon: 'a number', when: (c, a) => okNode(c, a) && !!(NT()[(nodeOf(graphOf(c.s, U.design.prog), a.id) || { type: '' }).type] || { params: [] }).params.find(q => q[0] === a.name),
     tip: (c, a) => 'The ' + a.name + ' of ' + a.id,
     get: (c, a) => { const n = nodeOf(graphOf(c.s, U.design.prog), a.id), q = n && NT()[n.type].params.find(x => x[0] === a.name); return n && n.p && n.p[a.name] != null ? n.p[a.name] : q ? q[1] : 0; },

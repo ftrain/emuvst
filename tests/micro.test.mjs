@@ -87,6 +87,33 @@ refused(G({ i: ['IN'], o: ['OUT'], g: ['GAIN'] }, [['i', 'L', 'g', 'gain'], ['g'
   check(!MC.verify({ mc: 1, natives: ['PHASER'], code: [['NATIVE', 15, 0, 8, 0]] }).ok && !MC.verify({ mc: 1, natives: ['PHASER'], code: [['NATIVE', 2, 0, 8, 1]] }).ok, 'and a pair past B15, a block not declared');
 }
 
+// ---- EXPR (roadmap 5): a formula, compiled as the nodes it stands for, sounds as they do patched by hand
+{
+  const E = (f, more = {}, w = []) => ({ nodes: [{ id: 'i', type: 'IN', p: {} }, { id: 'o', type: 'OUT', p: {} }, { id: 'e', type: 'EXPR', f, p: {} }, ...Object.entries(more).map(([id, [type, p]]) => ({ id, type, p: p || {} }))],
+    wires: [{ from: 'i', out: 'L', to: 'e', in: 'a' }, { from: 'e', out: 0, to: 'o', in: 'L' }, { from: 'e', out: 0, to: 'o', in: 'R' }, ...w.map(([from, out, to, inp]) => ({ from, out, to, in: inp }))] });
+  const n = 4096, inL = new Float32Array(n), inR = new Float32Array(n);
+  let seed = 7; for (let i = 0; i < n; ++i) { seed = (seed * 1103515245 + 12345) >>> 0; inL[i] = inR[i] = (seed / 4294967296 - 0.5) * 0.8 + 0.3 * Math.sin(i * 0.05); }
+  const play = (g, p = [30, 70, 50, 50]) => { const r = MC.compile(g); return r.ok ? MC.machine(r.prog, 48000).run(inL, inR, p).L : null; };
+  const same = (f, g, what) => { const a = play(E(f)), b = play(g); let d = a && b ? 0 : 1; if (a && b) for (let i = 0; i < n; ++i) d = Math.max(d, Math.abs(a[i] - b[i])); check(d < 1e-6, 'EXPR ' + f + ': as ' + what + ' patched (' + d.toExponential(1) + ')'); };
+  same('a * 0.5', G({ i: ['IN'], o: ['OUT'], g: ['GAIN', { amt: 0.5 }] }, [['i', 'L', 'g', 'in'], ['g', 0, 'o', 'L']]), 'a GAIN');
+  same('lowpass(in, 800, 2)', G({ i: ['IN'], o: ['OUT'], l: ['LOWPASS', { hz: 800, q: 2 }] }, [['i', 'L', 'l', 'in'], ['l', 0, 'o', 'L']]), 'a LOWPASS');
+  same('a * (1 + lfo(5) * k2)', G({ i: ['IN'], o: ['OUT'], l: ['LFO', { hz: 5 }], k: ['KNOB', { knob: 1, lo: 0, hi: 1 }], m: ['GAIN'], one: ['NUMBER', { v: 1 }], s: ['ADD'], x: ['MULT'] },
+    [['l', 0, 'm', 'in'], ['k', 0, 'm', 'amt'], ['one', 0, 's', 'a'], ['m', 0, 's', 'b'], ['i', 'L', 'x', 'a'], ['s', 0, 'x', 'b'], ['x', 0, 'o', 'L']]), 'a tremolo');
+  same('drive(a - a / 2, 4) * -1', G({ i: ['IN'], o: ['OUT'], h: ['GAIN', { amt: 0.5 }], d: ['DRIVE', { drive: 4 }], g: ['GAIN', { amt: -1 }] },
+    [['i', 'L', 'h', 'in'], ['h', 0, 'd', 'in'], ['d', 0, 'g', 'in'], ['g', 0, 'o', 'L']]), 'a drive (A - A / 2 is A x 0.5 in the end)');
+  const lp = MC.compile(E('lowpass(a, 200 + k1 * 4000)')), deep = lp.ok && lp.prog;
+  check(lp.ok && !!deep, 'a knob steering a filter in a formula compiles (' + (lp.ok ? lp.cost : lp.error) + ')');
+  const two = E('a * b', { n: ['NOISE'] }, [['n', 0, 'e', 'b']]);
+  const ring = play(two), none = play(E('a * b'));
+  check(!!ring && ring.some(x => Math.abs(x) > 0.01) && !!none && none.every(x => x === 0), 'A times B: a ring modulator with NOISE in B; nothing in B is 0, silence');
+  for (const [f, why] of [['foo(a)', /NO FUNCTION CALLED FOO/], ['a +', /STOPS SHORT/], ['a * x', /NO NAME X/], ['a / k1', /DIVIDE ONLY BY A NUMBER/], ['lowpass()', /WANTS 1/], ['clip(a, k1)', /LEVEL IS A NUMBER/], ['(a', /\) WANTED/], ['a $ 2', /WHAT IS \$/], ['', /EMPTY/]])
+    refused(E(f), why, 'refused: the formula "' + f + '"');
+  const blk = G({ i: ['IN'], o: ['OUT'], b: ['BLOCK', { K1: 1 }] }, [['i', 'L', 'b', 'L'], ['b', 'L', 'o', 'L']]);
+  blk.nodes[2].block = { name: 'HALF', graph: E('a * k1 * 0.5') };
+  const inBlock = play(blk), half = play(E('a * 0.5'));
+  check(!!inBlock && !!half && inBlock.every((x, i) => Math.abs(x - half[i]) < 1e-6), 'a formula inside a block, its K1 turned by the block: as written out');
+}
+
 // ---- through the engine: a song with compiled USER inserts
 const require = createRequire(import.meta.url);
 const S88Engine = require(ui('s88engine.js'));

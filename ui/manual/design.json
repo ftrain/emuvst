@@ -66,6 +66,14 @@
       ]
     },
     {
+      "name": "FORMULA",
+      "where": "ADD A NODE, then the picked box",
+      "text": "A FORMULA box stands for the nodes its formula spells: A and B are what is cabled in, K1 to K4 the insert's knobs from 0 to 1, with + - * / and brackets, and LOWPASS(A, HZ, Q), HIGHPASS, ALLPASS, DELAY(A, SECS), LFO(HZ), SINE, DRIVE(A, AMT), CLIP, ABS, SMOOTH, FOLLOW, MIX(A, B, X) and NOISE(). WRITE THE FORMULA sets it; it compiles to the same program as the nodes patched by hand.",
+      "cmds": [
+        "design.formula"
+      ]
+    },
+    {
       "name": "SCRIPT",
       "where": "the tool at the foot of TOOLS",
       "text": "A script in SPL: the machine's commands by their ids, one a line, with LET, REPEAT, IF, SAY and reads of the song such as song.tracks[0].name. COMMANDS, on the left, adds a line for one. RUN runs it as the page would, each command's checks and all, and what it did is one undo step; a line that fails stops it, and says why.",

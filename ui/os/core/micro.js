@@ -134,7 +134,159 @@
     // the setting). Compiled as the nodes inside it (flatten): no op of its own
     BLOCK: { group: 'BLOCK', ins: [['L', 'a'], ['R', 'a'], ['K1', 'c'], ['K2', 'c'], ['K3', 'c'], ['K4', 'c']], outs: [['L', 'a'], ['R', 'a']],
       params: [['K1', 0.5, 0, 1], ['K2', 0.5, 0, 1], ['K3', 0.5, 0, 1], ['K4', 0.5, 0, 1]], about: 'A BLOCK OF YOUR OWN: A DESIGN SAVED AS ONE. L AND R ITS IN AND OUT, K1 TO K4 ITS KNOBS' },
+    // a formula (roadmap 5, SPL's expressions): n.f, its text, written over A and B (what is cabled in) and the knobs K1..K4
+    // (0 to 1). Compiled as the nodes it stands for (flatten: ADD, GAIN, LOWPASS ...): no op of its own
+    EXPR: { group: 'FORMULA', ins: [['a', 'a'], ['b', 'a']], outs: [['out', 'a']], params: [], about: 'A FORMULA OVER A, B AND THE KNOBS K1 TO K4: A * (1 + LFO(5) * K1)' },
   });
+
+  // ---------------------------------------------------------------- EXPR: a formula as the nodes it stands for
+  // its functions: [node type, its inputs by place (a: a signal, c: a control, p: a setting, a number only), a param's name
+  // for each p]. A missing last argument takes the node's default
+  const FORMULA_FNS = /** @type {Record<string, [string, string[], string[]]>} */ ({
+    sine: ['SINE', ['a'], []], abs: ['RECTIFY', ['a'], []], saturate: ['SATURATE', ['a'], []], noise: ['NOISE', [], []],
+    drive: ['DRIVE', ['a', 'c'], []], clip: ['CLIP', ['a', 'p'], ['', 'level']],
+    lowpass: ['LOWPASS', ['a', 'c', 'p'], ['', '', 'q']], highpass: ['HIGHPASS', ['a', 'c', 'p'], ['', '', 'q']], allpass: ['ALLPASS', ['a', 'c', 'p'], ['', '', 'q']],
+    delay: ['DELAY', ['a', 'c', 'p'], ['', '', 'max']], smooth: ['SMOOTH', ['a', 'p'], ['', 'ms']], follow: ['FOLLOW', ['a', 'p'], ['', 'ms']],
+    lfo: ['LFO', ['c', 'c'], []], mix: ['MIX', ['a', 'a', 'c'], []], control: ['CONTROL', ['a'], []],
+  });
+  const FORMULA_MAX = 200, FORMULA_NODES = 48;
+  /**
+   * A formula's text read: { e } its tree, or { error }. Numbers, A, B (IN for A), K1..K4, PI; + - * /, a minus before;
+   * brackets; the functions of FORMULA_FNS. The same words and order as SPL's expressions
+   * @param {string} src
+   */
+  function formula(src) {
+    const s = String(src || '').trim(); if (!s) return { error: 'AN EMPTY FORMULA' };
+    if (s.length > FORMULA_MAX) return { error: 'A FORMULA OF ' + FORMULA_MAX + ' CHARACTERS AT MOST' };
+    /** @type {{ t: string, v: any }[]} */ const tk = []; let i = 0;
+    while (i < s.length) {
+      if (/\s/.test(s[i])) { ++i; continue; }
+      const m = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(s.slice(i)) || /^[A-Za-z_][A-Za-z0-9_]*/.exec(s.slice(i)) || /^[-+*/(),]/.exec(s.slice(i));
+      if (!m) return { error: 'WHAT IS ' + s[i] + '?' };
+      tk.push({ t: /^[\d.]/.test(m[0]) ? 'num' : /^\w/.test(m[0]) ? 'id' : 'op', v: /^[\d.]/.test(m[0]) ? +m[0] : m[0] }); i += m[0].length;
+    }
+    let p = 0;
+    const peek = () => tk[p], isOp = (/** @type {string} */ v) => !!tk[p] && tk[p].t === 'op' && tk[p].v === v;
+    const want = (/** @type {string} */ v) => { if (!isOp(v)) throw new Error(tk[p] ? 'A ' + v + ' WANTED BEFORE ' + String(tk[p].v).toUpperCase() : 'A ' + v + ' WANTED AT THE END'); ++p; };
+    /** @returns {any} */
+    const atom = () => {
+      const t = tk[p++]; if (!t) throw new Error('THE FORMULA STOPS SHORT');
+      if (t.t === 'num') return { k: 'num', v: t.v };
+      if (t.t === 'op' && t.v === '-') return { k: 'neg', a: atom() };
+      if (t.t === 'op' && t.v === '(') { const e = bin(0); want(')'); return e; }
+      if (t.t === 'id') {
+        const nm = t.v.toLowerCase();
+        if (isOp('(')) {
+          ++p; if (!FORMULA_FNS[nm]) throw new Error('NO FUNCTION CALLED ' + nm.toUpperCase());
+          const args = []; if (!isOp(')')) { args.push(bin(0)); while (isOp(',')) { ++p; args.push(bin(0)); } } want(')');
+          const f = FORMULA_FNS[nm]; if (args.length > f[1].length) throw new Error(nm.toUpperCase() + ' TAKES ' + f[1].length + (f[1].length === 1 ? ' THING' : ' THINGS'));
+          const need = Math.max(f[1].filter(q => q === 'a').length, f[1].length ? 1 : 0); // (the signals; the rest take the node's settings)
+          if (args.length < need) throw new Error(nm.toUpperCase() + ' WANTS ' + need + (need === 1 ? ' THING' : ' THINGS'));
+          return { k: 'fn', f: nm, args };
+        }
+        if (nm === 'a' || nm === 'in' || nm === 'b' || /^k[1-4]$/.test(nm) || nm === 'pi') return { k: 'var', n: nm === 'in' ? 'a' : nm };
+        throw new Error('NO NAME ' + nm.toUpperCase() + ': A, B, K1 TO K4 OR PI');
+      }
+      throw new Error('WHAT IS ' + t.v + ' DOING THERE?');
+    };
+    const PR = /** @type {Record<string, number>} */ ({ '+': 1, '-': 1, '*': 2, '/': 2 });
+    /** @param {number} min @returns {any} */
+    const bin = min => { let l = atom(); for (;;) { const t = peek(); if (!t || t.t !== 'op' || !(t.v in PR) || PR[t.v] <= min) return l; ++p; l = { k: 'bin', op: t.v, a: l, b: bin(PR[t.v]) }; } };
+    try { const e = bin(0); if (p < tk.length) throw new Error('MORE THAN WANTED: ' + String(tk[p].v).toUpperCase()); return { e }; }
+    catch (x) { return { error: /** @type {Error} */ (x).message }; }
+  }
+  /**
+   * An EXPR node as the nodes it stands for: { nodes, wires, out: { from, out } } (out null for a formula that is 0), or a
+   * string, what is wrong. feed: what is cabled into its A and B ({ from, out }, or none: 0)
+   * @param {MicroNode} n @param {Record<number, { from: string, out: string | number }>} feed
+   */
+  function formulaNodes(n, feed) {
+    const r = formula(/** @type {any} */ (n).f); if (r.error) return 'FORMULA ' + n.id + ': ' + r.error;
+    /** @type {MicroNode[]} */ const nodes = []; /** @type {MicroWire[]} */ const wires = [];
+    const add = (/** @type {string} */ type, /** @type {Record<string, number>} */ p) => { const id = n.id + '/' + type.toLowerCase().replace(/\W/g, '') + nodes.length; nodes.push({ id, type, x: 0, y: 0, p: p || {} }); if (nodes.length > FORMULA_NODES) throw new Error('A FORMULA OF ' + FORMULA_NODES + ' NODES AT MOST'); return id; };
+    // a value: { v } a number; { from, out, c } a node's output, c true for a control
+    /** @typedef {{ v: number } | { from: string, out: string | number, c: boolean }} Val */
+    const num = (/** @type {Val} */ x) => 'v' in x;
+    const wire = (/** @type {Val} */ x, /** @type {string} */ to, /** @type {string | number} */ inp, /** @type {boolean} */ ctl) => {
+      if ('v' in x) { const k = add('NUMBER', { v: x.v }); wires.push({ from: k, out: 0, to, in: inp }); return; }
+      if (ctl && !x.c) { const k = add('CONTROL', {}); wires.push({ from: x.from, out: x.out, to: k, in: 0 }); wires.push({ from: k, out: 0, to, in: inp }); return; }
+      wires.push({ from: x.from, out: x.out, to, in: inp });
+    };
+    const node = (/** @type {string} */ type, /** @type {Val[]} */ ins, /** @type {Record<string, number>} */ p = {}) => {
+      const id = add(type, p || {}), T = NODES[type];
+      ins.forEach((x, k) => { if (x) wire(x, id, k, T.ins[k][1] === 'c'); });
+      return /** @type {Val} */ ({ from: id, out: 0, c: T.outs[0][1] === 'c' });
+    };
+    /** @param {any} e @returns {Val} */
+    const ev = e => {
+      if (e.k === 'num') return { v: e.v };
+      if (e.k === 'var') {
+        if (e.n === 'pi') return { v: Math.PI };
+        if (e.n === 'a' || e.n === 'b') { const f = feed[e.n === 'a' ? 0 : 1]; return f ? { from: f.from, out: f.out, c: false } : { v: 0 }; }
+        return node('KNOB', [], { knob: +e.n[1] - 1, lo: 0, hi: 1 });
+      }
+      if (e.k === 'neg') { const a = ev(e.a); return 'v' in a ? { v: -a.v } : mul(a, { v: -1 }); }
+      if (e.k === 'bin') {
+        const a = ev(e.a), b = ev(e.b);
+        if (e.op === '+') return plus(a, b);
+        if (e.op === '-') return plus(a, 'v' in b ? { v: -b.v } : mul(b, { v: -1 }));
+        if (e.op === '*') return mul(a, b);
+        if (!('v' in b)) throw new Error('DIVIDE ONLY BY A NUMBER');
+        if (b.v === 0) throw new Error('A DIVISION BY 0');
+        return mul(a, { v: 1 / b.v });
+      }
+      const f = FORMULA_FNS[e.f], T = NODES[f[0]], args = e.args.map(ev), p = /** @type {Record<string, number>} */ ({}), ins = /** @type {Val[]} */ ([]);
+      f[1].forEach((kind, k) => {
+        const x = args[k]; if (!x) return;
+        if (kind === 'p') { if (!('v' in x)) throw new Error(e.f.toUpperCase() + '\'S ' + f[2][k].toUpperCase() + ' IS A NUMBER'); const q = /** @type {[string, number, number, number]} */ (T.params.find(z => z[0] === f[2][k])); p[q[0]] = Math.max(q[2], Math.min(q[3], x.v)); return; }
+        // a number into a control input with a setting of its name: the setting (no node)
+        const q = T.params.find(z => z[0] === T.ins[k][0]);
+        if ('v' in x && kind === 'c' && q) { p[q[0]] = Math.max(q[2], Math.min(q[3], x.v)); return; }
+        ins[k] = x;
+      });
+      if (f[0] === 'DELAY' && p.max == null) { const s = args[1]; p.max = s && 'v' in s ? Math.max(0.01, Math.min(6.4, s.v * 1.25)) : 1; }
+      return node(f[0], ins, p);
+    };
+    /** @param {Val} a @param {Val} b @returns {Val} */
+    const plus = (a, b) => {
+      if ('v' in a && 'v' in b) return { v: a.v + b.v };
+      if ('v' in b && b.v === 0) return a; if ('v' in a && a.v === 0) return b;
+      if (!('v' in a) && !('v' in b) && a.c && b.c) return node('C+', [a, b]);
+      if ((num(a) || ('c' in a && a.c)) && (num(b) || ('c' in b && b.c))) return node('C+', [a, b]);
+      return node('ADD', [a, b]);
+    };
+    /** @param {Val} a @param {Val} b @returns {Val} */
+    const mul = (a, b) => {
+      if ('v' in a && 'v' in b) return { v: a.v * b.v };
+      if ('v' in a) [a, b] = [b, a];
+      if ('v' in b) { if (b.v === 1) return a; if (b.v === 0) return { v: 0 };
+        if (/** @type {any} */ (a).c) return node('Cx', [a, b]);
+        if (Math.abs(b.v) <= 16) return node('GAIN', [a], { amt: b.v });
+        return node('MULT', [a, b]); }
+      const ac = /** @type {any} */ (a).c, bc = /** @type {any} */ (b).c;
+      if (ac && bc) return node('Cx', [a, b]);
+      if (ac !== bc) { const [s, k] = ac ? [b, a] : [a, b]; return node('GAIN', [s, k]); }
+      return node('MULT', [a, b]);
+    };
+    try { const v = ev(r.e); return { nodes, wires, out: 'v' in v ? (v.v === 0 ? null : { from: add('NUMBER', { v: v.v }), out: 0 }) : { from: v.from, out: v.out } }; }
+    catch (x) { return 'FORMULA ' + n.id + ': ' + /** @type {Error} */ (x).message; }
+  }
+  /** a graph with its formulas opened (EXPR nodes replaced by the nodes they stand for) @param {MicroGraph} graph @returns {MicroGraph | string} */
+  function openFormulas(graph) {
+    if (!graph.nodes.some(n => n && n.type === 'EXPR')) return graph;
+    const port = (/** @type {[string, string][]} */ list, /** @type {string | number} */ x) => typeof x === 'number' ? (x >= 0 && x < list.length ? x : -1) : list.findIndex(p => p[0] === x);
+    /** @type {MicroNode[]} */ const nodes = []; /** @type {MicroWire[]} */ let wires = (graph.wires || []).map(w => Object.assign({}, w));
+    for (const n of graph.nodes) {
+      if (!n || n.type !== 'EXPR') { nodes.push(n); continue; }
+      /** @type {Record<number, MicroWire>} */ const feed = {};
+      for (const w of wires) if (w.to === n.id) { const i = port(NODES.EXPR.ins, w.in); if (i < 0) return 'A CABLE TO A SOCKET THAT IS NOT THERE'; feed[i] = w; }
+      const r = formulaNodes(n, feed); if (typeof r === 'string') return r;
+      wires = wires.filter(w => w.to !== n.id);
+      nodes.push(...r.nodes); wires.push(...r.wires);
+      wires = wires.flatMap(w => w.from !== n.id ? [w] : r.out ? [Object.assign({}, w, r.out)] : []);
+    }
+    return Object.assign({}, graph, { nodes, wires });
+  }
   const BLOCK_DEPTH = 4;
   /**
    * A graph with its blocks opened (BLOCK nodes replaced by the nodes inside them, ids 'block/inner', its IN's cables
@@ -143,6 +295,7 @@
    * @param {MicroGraph} graph @returns {MicroGraph | string} the graph, or what is wrong
    */
   function flatten(graph, depth = 0) {
+    if (graph && Array.isArray(graph.nodes)) { const g = openFormulas(graph); if (typeof g === 'string') return g; graph = g; }
     if (!graph || !Array.isArray(graph.nodes) || !graph.nodes.some(n => n && n.type === 'BLOCK')) return graph;
     if (depth >= BLOCK_DEPTH) return 'BLOCKS ' + BLOCK_DEPTH + ' DEEP AT MOST';
     const port = (/** @type {[string, string][]} */ list, /** @type {string | number} */ x) => typeof x === 'number' ? (x >= 0 && x < list.length ? x : -1) : list.findIndex(p => p[0] === x);
@@ -588,5 +741,5 @@
         ['h1', 0, 'a1', 'a'], ['h3', 0, 'a1', 'b'], ['h2', 0, 'a2', 'a'], ['h4', 0, 'a2', 'b'], ['h6', 0, 'a3', 'a'], ['h8', 0, 'a3', 'b'], ['a1', 0, 'a4', 'a'], ['a2', 0, 'a4', 'b'], ['a4', 0, 'a5', 'a'], ['a3', 0, 'a5', 'b'], ['a5', 0, 'out', 'L']]),
   };
 
-  window.S88Micro = { VERSION, CHUNK, NBUF, NK, KIN, NBQ, NLINE, LINE_SECS, MAXCODE, CAPACITY, NNAT, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, voiceGain, readsShape };
+  window.S88Micro = { VERSION, CHUNK, NBUF, NK, KIN, NBQ, NLINE, LINE_SECS, MAXCODE, CAPACITY, NNAT, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, formula, FORMULA_FNS, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, voiceGain, readsShape };
 })();

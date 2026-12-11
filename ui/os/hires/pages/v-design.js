@@ -204,6 +204,7 @@ function title(n) {
   const p = n.p || {};
   if (n.type === 'NATIVE') return nativeName(n);
   if (n.type === 'BLOCK') return n.block && n.block.name ? n.block.name : 'BLOCK';
+  if (n.type === 'EXPR') return String(/** @type {any} */ (n).f || 'EXPR').toUpperCase();
   if (n.type === 'WIPE') return 'WIPE ' + A.designWipeName(Math.round(+(p.wipe || 0)));
   if (n.type === 'SETTING') { const d = A.designProg(M.song), k = Math.round(+(p.k || 0)); return (d && d.knobs && d.knobs[k]) || 'SETTING ' + (k + 1); }
   return n.type + (n.type === 'KNOB' ? ' ' + ((p.knob || 0) + 1) : '');
@@ -230,6 +231,12 @@ function side(p, x, y, w, h) {
         step: Number.isInteger(q[1]) && q[3] - q[2] <= 16 || (n.type === 'NATIVE' && q[0] === 'fx') ? 1 : undefined,
         fmt: (/** @type {number} */ v) => n.type === 'NATIVE' && q[0] === 'fx' ? (MC.NATIVES[Math.round(v)] || ['?'])[0] : Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'K' : String(+(+v).toPrecision(3)), curve: log ? 'log' : undefined }));
     });
+    // a formula: its text, and WRITE THE FORMULA (roadmap 5)
+    if (n.type === 'EXPR') {
+      const fy = top.y + 10 + lines.length * 10, f = String(/** @type {any} */ (n).f || '');
+      G.wrap(f.toUpperCase(), top.w, 'small').slice(0, 3).forEach((s, i) => G.text(top.x, fy + i * 10, s, 'ink', 'small'));
+      K.button('dz.formula', top.x, fy + 34, 160, 16, { cmd: 'design.formula', args: { id: n.id }, label: 'WRITE THE FORMULA', icon: 'shText' });
+    }
     // a block of yours: delete it from your blocks (this design keeps its copy)
     if (n.type === 'BLOCK' && n.block && A.designBlocks().some(b => b.name === n.block.name))
       K.button('dz.blockDel', top.x, top.y + 10 + lines.length * 10 + 4 * 19, 140, 16, { cmd: 'design.block.remove', args: { name: n.block.name }, label: 'DELETE THE BLOCK', icon: 'trash' });
