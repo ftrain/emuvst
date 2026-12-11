@@ -1,6 +1,6 @@
-// CHAOS: chaotic oscillators (Kinds.h). LORENZ and ROSSLER: three numbers that chase each other round an attractor,
+// CHAOS: chaotic oscillators (Kinds.h). BUTTERFLY and SPIRAL: three numbers that chase each other round an attractor,
 // stepped at a rate the key sets, one of them read as the wave; CHAOS takes them from a nearly steady orbit (a tone)
-// to chaos (a tone that never repeats). LOGISTIC and HENON: maps, stepped twice a period of the note; at low CHAOS
+// to chaos (a tone that never repeats). LOGISTIC and BOOMERANG: maps, stepped twice a period of the note; at low CHAOS
 // they alternate between two values (a square at the note), then four, eight, and then no pattern at all.
 #include "Kinds.h"
 #include "Model.h"
@@ -38,10 +38,10 @@ void begin(Mem m, const Ctl& c, int model) {
     else { s.x = 0.1; s.y = 0.1; }
     set(m, c);
 }
-void startLorenz(Mem m, const Ctl& c) { begin(m, c, 0); }
-void startRossler(Mem m, const Ctl& c) { begin(m, c, 1); }
+void startButterfly(Mem m, const Ctl& c) { begin(m, c, 0); }
+void startSpiral(Mem m, const Ctl& c) { begin(m, c, 1); }
 void startLogistic(Mem m, const Ctl& c) { begin(m, c, 2); }
-void startHenon(Mem m, const Ctl& c) { begin(m, c, 3); }
+void startBoomerang(Mem m, const Ctl& c) { begin(m, c, 3); }
 
 inline void flow(const Ch& s, double x, double y, double z, double& dx, double& dy, double& dz) {
     if (s.model == 0) { dx = 10 * (y - x); dy = x * (s.par - z) - y; dz = x * y - (8.0 / 3) * z; }
@@ -94,9 +94,9 @@ float tickMap(Mem m, float pm) {
 }
 
 } // namespace
-const Model LORENZ = { "LORENZ", startLorenz, set, tickFlow };
-const Model ROSSLER = { "ROSSLER", startRossler, set, tickFlow };
+const Model BUTTERFLY = { "BUTTERFLY", startButterfly, set, tickFlow };
+const Model SPIRAL = { "SPIRAL", startSpiral, set, tickFlow };
 const Model LOGISTIC = { "LOGISTIC", startLogistic, set, tickMap };
-const Model HENON = { "HENON", startHenon, set, tickMap };
+const Model BOOMERANG = { "BOOMERANG", startBoomerang, set, tickMap };
 } // namespace kind
 } // namespace s88

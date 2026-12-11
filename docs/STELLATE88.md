@@ -4067,7 +4067,7 @@ supersaw, the noises. Proposed, not built:
   tuned percussion the library only has as samples. A kind of its own, 3 to 4 slots.
 - **Granular**: grains of a sample (position, size, density, spray, pitch) for clouds and freezes. Needs RAM reads
   per grain; a SAMPLE mode, 4 slots.
-- **Chaos and feedback**: a logistic map, a Lorenz attractor read as audio, or two OSCs cross-feeding each other's
+- **Chaos and feedback**: a logistic map, a three-body attractor read as audio, or two OSCs cross-feeding each other's
   phase. Cheap; unruly; the FM operator's feedback is the tame version.
 - **A wavefolder on any operator** (not one wave): fold the operator's output (an operator-level stage, as SUB is).
 - **Additive with more partials and per-partial envelopes** (the K5's way): 64 partials, each enveloped; 6 slots.
@@ -7701,14 +7701,14 @@ TABLE X, TABLE Y and TABLE Z. A kind runs on the scalar path; the ones that take
 | VECTOR | JOYSTICK | four frames of a wavetable set at the corners, X and Y the stick | 4 |
 | | SEQUENCE, SHUFFLE | the set's frames in a row by the tempo (STEP), cut or cross-faded (XFADE); SHUFFLE picks by chance | |
 | LA | SAW, SQUARE, PULSE, TRIANGLE, SINE | a sampled attack (JOIN how long, MIX how loud), then the plain wave | 3 |
-| SHAPER | CHEBYSHEV | a sine through the sum of the polynomials the bars ask for: bar n is harmonic n at full drive | 2 |
+| SHAPER | HARMONIC | a sine through the sum of the polynomials the bars ask for: bar n is harmonic n at full drive | 2 |
 | | CURVE | a sine through the drawn curve; ENV pushes it further with the envelope, BIAS off centre | |
 | FORMANT | FOF | a decaying burst of each of five formants, begun every period | 6 |
 | | VOSIM | squared-sine pulses, falling, then silence to fill the period | |
 | | LPC | a buzz and a hiss through a ten-pole lattice, the vowels' frames built in | |
 | | LPC SAMPLE | the same, its frames found in a sample as it goes (autocorrelation, ten coefficients, a window of 512 samples) | |
-| CHAOS | LORENZ, ROSSLER | the equations stepped at a rate that follows the key; CHAOS their one constant | 2 |
-| | LOGISTIC, HENON | a map stepped at the key's pitch: at rest a square, at full noise; SMOOTH glides the steps | |
+| CHAOS | BUTTERFLY, SPIRAL | the equations stepped at a rate that follows the key; CHAOS their one constant | 2 |
+| | LOGISTIC, BOOMERANG | a map stepped at the key's pitch: at rest a square, at full noise; SMOOTH glides the steps | |
 
 What is not here yet. RESYNTH follows harmonics only, and its analysis is made as the note plays, not stored and
 edited. LPC is an operator's model; WORDS and the singers do not use it, and it does not tell voiced from unvoiced
@@ -7718,9 +7718,9 @@ JOYSTICK take no unison (57.2).
 Presets (tools/make_presets.js, levelled as the rest): REED PIPE, JET FLUTE, ROSIN STRING, STRUCK BELL, WOOD BAR,
 STEEL DISC, SCANNED STRING; ADDITIVE ORGAN, GLASS PARTIALS, SWELLING PARTIALS, RESYNTH CHOIR; FROZEN CHOIR, STRETCHED
 PIANO, SMEARED STRINGS; VECTOR PAD, WAVE SEQUENCE, SHUFFLED WAVES; BREATH AND SAW, QUILL AND SQUARE, MALLET AND SINE;
-SHAPED BRASS, CURVED BASS; FOF SOPRANO, VOSIM VOICE, LPC ROBOT, LPC CHOIR; LORENZ DRONE, LOGISTIC LEAD, HENON STORM.
+SHAPED BRASS, CURVED BASS; FOF SOPRANO, VOSIM VOICE, LPC ROBOT, LPC CHOIR; BUTTERFLY DRONE, LOGISTIC LEAD, BOOMERANG STORM.
 With 57.1 and 57.2: RATIO BELL (two FM operators each doubled, at x2.01 and x3.17), RATIO STRINGS (three saws up to x1.006, PRESSURE
-opening the filter, RELEASE VEL closing it), FOF ENSEMBLE (FOF in a unison of three), SHAPED SECTION (CHEBYSHEV in
+opening the filter, RELEASE VEL closing it), FOF ENSEMBLE (FOF in a unison of three), SHAPED SECTION (HARMONIC in
 a unison of four).
 
 Tests: tests/s88kinds.cpp (the table equal on both sides; every model sounds, stays in range and plays the same
@@ -7756,7 +7756,7 @@ A model marked `uni` in the table (`M.KINDS[k].uni`, a mask per model, from the 
 copies of itself: copy u keeps its state in the operator's memory at u x 2 KB (the copies and the memory cannot
 both be had, so only models that keep nothing in the memory take it), starts at a golden-ratio share of the period
 so the copies do not sum to one loud click, and is spread by DETUNE or CHORUS as an oscillator is. Each copy uses the
-same seed, so SHUFFLE's copies pick the same frames. The ones that have it: SHAPER (CHEBYSHEV, CURVE), LA (all five),
+same seed, so SHUFFLE's copies pick the same frames. The ones that have it: SHAPER (HARMONIC, CURVE), LA (all five),
 FORMANT FOF and VOSIM (each copy a pulse train at its own pitch, the formants held), VECTOR SEQUENCE and SHUFFLE.
 The ones that do not, and why: PHYS (one body in the memory, its delay line or its bank of modes; an ensemble of
 bodies is more notes), ADD (sixteen oscillators already, the dearest to multiply), SPECTRA (the phase vocoder's
