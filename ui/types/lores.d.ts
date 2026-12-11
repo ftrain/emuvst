@@ -1,7 +1,7 @@
 // LO-RES (ui/os/lores): V.lo, the phone surface's namespace. lo-kit.js builds its widgets, lo-frame.js its frame, its
 // pages' registry and its sheets, each lo-<page>.js adds a page (LO.add) and what it shares, lo-parity.js the routes.
-// A file of ui/os/lores is in tsconfig.json's strict list once it is clean there; until every one is, S88LoApi keeps an
-// index signature (the members not yet named here).
+// Every file of ui/os/lores is in tsconfig.json's strict list (2026-12-11), and S88LoRes names every member: a page's
+// file that shares something new names it here.
 
 /** a view of a LO-RES page: its key, its name on the header, the commands it reaches */
 interface LoView {
@@ -184,10 +184,11 @@ interface S88LoApi {
   /** lo-paint.js */
   paintView(b: Rect): void;
   PAINT_COVERS: string[];
+  /** lo-motion.js: VID's MOTION and SOLID views (lo-vid.js adds them), the commands each covers */
+  motionView(b: Rect, solid: boolean): void;
+  MOTION_COVERS: string[]; SOLID_COVERS: string[];
 }
 /** LO-RES on the screen (V.lo, ui/os/lores/): its pages, its frame, the mode it starts in */
-interface S88LoRes extends S88LoApi {
-  [k: string]: any; // (the members a page's file adds that are not yet named above)
-}
+interface S88LoRes extends S88LoApi {}
 /** a page's own helper: a button as a cell of a form (its command, its args, its label, its icon, more for the button) */
 type LoBtnCell = (cmd: string, args: CommandArgs, label?: string | null, icon?: string | null, o?: ButtonOpts) => LoCell & { btn: ButtonOpts };

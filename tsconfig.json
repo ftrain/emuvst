@@ -1,7 +1,7 @@
 {
   // TypeScript's checker over the screen's JS, strict, no build step: nothing is emitted, the files run as written.
-  // A file is checked when it is listed here: since 2026-12-09 the whole screen but LO-RES (parked; tsconfig.ui.json and
-  // its baseline hold it), each module's global typed by its interface in ui/types (no module is `any`).
+  // A file is checked when it is listed here: the whole screen (LO-RES's files too, since 2026-12-11), each module's
+  // global typed by its interface in ui/types (no module is `any`).
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
