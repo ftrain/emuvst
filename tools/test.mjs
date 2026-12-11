@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = process.argv[2] || '', GATE = arg === 'gate', t0 = Date.now();
 const N = Math.max(2, Math.min(4, cpus().length));
-const UNIT = ['core', 'micro', 'note', 'paint', 'paint-palette', 'paint-shapes', 'spl', 'phrase'].map(n => `tests/${n}.test.mjs`);
+const UNIT = ['core', 'micro', 'note', 'paint', 'paint-palette', 'paint-shapes', 'motion', 'spl', 'phrase'].map(n => `tests/${n}.test.mjs`);
 const TIMED = '^(s88sound|s88smarteq|s88smartmix|s88budget)$';
 
 /** run a command, its output kept; resolves { name, code, out } */
