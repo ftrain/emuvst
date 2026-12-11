@@ -152,6 +152,7 @@
     "ui/os/lores/lo-sound.js",
     "ui/os/lores/lo-mix.js",
     "ui/os/lores/lo-table.js",
-    "ui/os/lores/lo-notes.js"
+    "ui/os/lores/lo-notes.js",
+    "ui/os/lores/lo-motion.js"
   ]
 }
