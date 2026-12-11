@@ -4,6 +4,7 @@ spl 2
 # Each pattern is a rhythm from the euclid library, played as notes; the same rhythm sits on it as an EUCLID mangle,
 # off: switch one on to hear the wheel live. Run from an empty machine: node tools/spl.js ui/spl/songs/euclid.spl
 use "euclid"
+use "songs"
 
 # a drum track: its name, kit, level, pan, sends and feel
 def drums(t, name, kit, level, pan, a, b, human)
@@ -60,17 +61,11 @@ song.key value=9
 song.scale value="PENTA MINOR"
 mix.gain value=4.48
 # one chord the whole song: A minor, held (the wheels are the harmony)
-while len(song.progs[0].chords) > 1
-  chord.remove i=len(song.progs[0].chords) - 1 p=0
-end
-chord.deg i=0 p=0 value="I"
-chord.q i=0 p=0 value="MIN"
-chord.beats i=0 p=0 value=4
+sequence(0, [["I", "MIN"]])
 preset.load for="fx" slot=0 name="DRUM ROOM"
 preset.load for="fx" slot=1 name="PING-PONG 1/4 T"
 preset.load for="fx" slot=2 name="ENSEMBLE"
-track.select t=7
-track.remove
+tracks(7)
 
 # ---- the wheels
 drums(0, "KICK 5/16", "808", 58.9, 0, 0, 0, 0)
@@ -151,23 +146,7 @@ end
 note.add notes=bass
 spare(6, 8, 3, 0, 33, 105, 0)
 
-# ---- the arrangement: each section a scene of which pattern each wheel plays (-1: silent)
-def part(k, name, bars, pats)
-  if k > 0
-    section.select k=k - 1
-    section.add
-  end
-  for p in pats as t
-    cell.set k=k t=t p=p
-  end
-  let id = song.sections[k].scene
-  for sc in song.scenes as i
-    if sc.id == id
-      scene.rename i=i value=name
-    end
-  end
-  section.bars k=k bars=bars
-end
+# ---- the arrangement: each section which pattern each wheel plays (-1: silent)
 part(0, "INTRO", 4, [-1, 0, -1, -1, -1, -1, -1])
 part(1, "CONGAS", 4, [-1, 0, -1, 0, -1, -1, -1])
 part(2, "BUILD", 4, [0, 0, 0, 0, -1, -1, 0])

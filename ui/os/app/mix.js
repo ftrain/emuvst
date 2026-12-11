@@ -46,6 +46,7 @@ const MIXB = [
   ['limiter', 'LIMITER', 'LIMIT', 'True-peak limiter on the output'],
   ['dither', 'DITHER', 'DITH', 'Dither the output'],
 ];
+const STRIP_EQ = [['low', 'EQ LOW'], ['lowF', 'EQ LOW FREQUENCY'], ['mid', 'EQ MID'], ['midF', 'EQ MID FREQUENCY'], ['midQ', 'EQ MID WIDTH'], ['high', 'EQ HIGH'], ['highF', 'EQ HIGH FREQUENCY']];
 const cutOf = (/** @type {Track | null | undefined} */ tr) => ((tr && tr.eq) || {}).cut || 0;
 A.cutText = v => v > 0 ? (M.eqCutHz(v) >= 99.5 ? Math.round(M.eqCutHz(v)) : Math.round(M.eqCutHz(v) * 10) / 10) + ' HZ' : 'OFF';
 // a VOCODER's KEY choices: NONE, then every track (its own refused: it cannot hear itself)
@@ -153,6 +154,13 @@ C.defs('mix', [
   { id: 'menu.insertPreset', args: { open: 'fn?' }, label: 'INSERT PRESETS', short: 'PRESET', icon: 'star', tip: 'Load an insert preset into this slot', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'track.send', args: { k: 'int', t: 'int' }, label: 'SEND', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' send to effect ' + 'ABC'[a.k] + ' (' + (FX(c.s)[a.k] || {}).type + ')', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'sends', a.k] }, gen: (c, r) => ({ t: tg(c, r), k: rnd(r, 3), value: rnd(r, 101) }) },
   { id: 'track.pan', args: { t: 'int' }, label: 'PAN', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' pan', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'pan'], fmt: C.fmt.pan }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 201) - 100 }) },
+  // the strip EQ by band (14.1): the shelves' gains and corners, the mid's gain, frequency and width, each 0..127 (64 flat
+  // for a gain), to a tenth, as the mixer's own suggestions leave them; the knobs on screen are PERFORM's (EQ LOW ...)
+  { id: 'track.eq', args: { band: 'str', t: 'int', value: 'num' }, label: 'STRIP EQ', noIcon: 'a bar', when: (c, a) => !!T(c, a) && STRIP_EQ.some(b => b[0] === a.band),
+    tip: (c, a) => (T(c, a) || c.tr).name + ' ' + ((STRIP_EQ.find(b => b[0] === a.band) || [])[1] || 'EQ'),
+    get: (c, a) => Object.assign({}, A.EQ_DEF || M.EQ_DEFAULTS(), (T(c, a) || c.tr).eq || {})[a.band], gen: (c, r) => ({ t: tg(c, r), band: STRIP_EQ[rnd(r, STRIP_EQ.length)][0], value: rnd(r, 128) }),
+    run: (c, a) => { const tr = T(c, a), v = clamp(Math.round((+a.value || 0) * 10) / 10, 0, 127); if (tr.eq && tr.eq[a.band] === v) return [];
+      return tr.eq ? [O.set(['tracks', a.t, 'eq', a.band], v)] : [O.set(['tracks', a.t, 'eq'], Object.assign({}, A.EQ_DEF || M.EQ_DEFAULTS(), { [a.band]: v }))]; } },
   // the strip EQ's LOW CUT (14.1): a 12 dB high-pass before the shelves, 0 off (a strip with no EQ yet gets a flat one)
   { id: 'track.eqCut', args: { t: 'int', value: 'int' }, label: 'LOW CUT', short: 'CUT', noIcon: 'a bar', when: (c, a) => !!T(c, a), tip: (c, a) => { const v = cutOf(T(c, a) || c.tr); return (T(c, a) || c.tr).name + ' low cut: ' + (v > 0 ? Math.round(M.eqCutHz(v)) + ' Hz' : 'off'); },
     get: (c, a) => cutOf(T(c, a) || c.tr), gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 128) }),

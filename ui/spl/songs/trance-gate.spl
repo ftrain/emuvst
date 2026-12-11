@@ -1,0 +1,99 @@
+spl 2
+# TRANCE GATE: a supersaw pad through the TRANCE GATE insert, four on the floor, an offbeat bass, a lead, a riser and a
+# choir, A minor at 138: i VI III VII. Run from an empty machine: node tools/spl.js ui/spl/songs/trance-gate.spl
+use "songs"
+
+song.name value="TRANCE GATE"
+song.bpm value=138
+song.swing value=50
+song.key value=9
+song.scale value="MINOR"
+mix.gain value=2.71
+sequence(0, [["I", "MIN"], ["VI", "MAJ"], ["III", "MAJ"], ["VII", "MAJ"]])
+preset.load for="fx" slot=0 name="BIG HALL"
+preset.load for="fx" slot=1 name="PING-PONG 1/8"
+preset.load for="fx" slot=2 name="ENSEMBLE"
+tracks(6)
+
+# ---- the drums: a 909
+setup(0, 2, "DRUMS", 72.3, [10, 0, 0])
+preset.load for="kit" name="909" t=0
+beat("FLOOR", {K: "x...x...x...x...", C: "....x.......x...", O: "..x...x...x...x.", H: "xxxxxxxxxxxxxxxx"}, 104, 76, 120, 0)
+pattern.new
+beat("INTRO", {K: "x...x...x...x...", H: "..x...x...x...x."}, 104, 76, 120, 0)
+pattern.new
+beat("ROLL", {K: "x...x...x...x...", S: "x.x.x.x.xxxxXXXX"}, 104, 76, 120, 0)
+
+# ---- the bass on the offbeats, its sub under 70 Hz left to the kick, 3 dB down
+setup(1, 1, "BASS", 100, [0, 0, 0])
+preset.load for="patch" name="FAT BASS" t=1
+track.eq t=1 band="low" value=51.2
+track.eq t=1 band="lowF" value=49.8
+pattern.name value="OFFBEAT"
+pattern.len value=64
+let bass = []
+for s in range(64)
+  if s % 4 == 2
+    push(bass, {s: s, n: 45, l: 2, v: 100})
+  end
+end
+note.add notes=bass
+
+# ---- the pad, a chord a bar, gated
+setup(2, 0, "GATE PAD", 28.2, [35, 30, 20])
+preset.load for="patch" name="SUPERSAW" t=2
+preset.load for="insert" name="GATE CLASSIC" t=2
+pattern.name value="CHORDS"
+pattern.len value=64
+let pad = []
+for c in [[57, 60, 64, 69], [60, 64, 69, 72], [52, 57, 60, 64], [57, 60, 64, 69]] as i
+  for n in c
+    push(pad, {s: i * 16, n: n, l: 16, v: 90})
+  end
+end
+note.add notes=pad
+
+# ---- the lead's theme
+setup(3, 1, "LEAD", 51.7, [35, 40, 0])
+preset.load for="patch" name="SAW LEAD" t=3
+pattern.name value="THEME"
+pattern.len value=64
+let theme = []
+for x in [[0, 76, 4], [4, 72, 2], [6, 74, 2], [8, 76, 6], [16, 81, 4], [20, 79, 2], [22, 76, 2], [24, 72, 6], [32, 69, 4], [36, 72, 4], [40, 76, 6], [48, 76, 6], [56, 72, 6]]
+  push(theme, {s: x[0], n: x[1], l: x[2], v: 100})
+end
+note.add notes=theme
+
+# ---- the riser: one note, four bars
+setup(4, 0, "RISER", 34.1, [40, 20, 0])
+preset.load for="patch" name="RISER" t=4
+pattern.name value="RISE"
+pattern.len value=64
+note.add notes=[{s: 0, n: 57, l: 64, v: 90}]
+
+# ---- the choir: ooh, ah, a note a bar
+setup(5, 0, "CHOIR", 100, [60, 20, 20])
+preset.load for="patch" name="SPREAD CHOIR" t=5
+pattern.name value="AAH"
+pattern.len value=64
+note.add notes=[{s: 0, n: 81, l: 15, v: 80}, {s: 16, n: 84, l: 15, v: 80}, {s: 32, n: 76, l: 15, v: 80}, {s: 48, n: 81, l: 15, v: 80}]
+for w in ["ooh", "ah", "ooh", "ah"] as i
+  note.word i=i value=w
+end
+
+# ---- the arrangement; the fill's bar starts the sequence on its fourth chord
+part(0, "GATE", 4, [-1, -1, 0, -1, -1, -1])
+part(1, "BUILD", 4, [1, -1, 0, -1, -1, -1])
+part(2, "BUILD 2", 8, [0, 0, 0, -1, -1, -1])
+part(3, "FLOOR", 7, [0, 0, 0, -1, -1, 0])
+part(4, "FILL", 1, [2, 0, 0, -1, -1, 0])
+part(5, "BREAKDOWN", 4, [-1, -1, 0, -1, -1, 0])
+part(6, "BUILD 3", 4, [2, -1, 0, -1, 0, 0])
+part(7, "PEAK", 16, [0, 0, 0, 0, -1, 0])
+again(8, 0, 4)
+prog.dup p=0
+prog.rename p=1 value="CHORDS @4"
+sequence(1, [["VII", "MAJ"], ["I", "MIN"], ["VI", "MAJ"], ["III", "MAJ"]])
+scene.prog k=4 p=1
+section.select k=0
+say "TRANCE GATE: " + len(song.sections) + " SECTIONS"

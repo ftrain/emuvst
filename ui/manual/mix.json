@@ -34,6 +34,12 @@
       "cmds": ["track.eqCut", "track.pan", "track.width", "track.level", "track.send", "track.sendPre"]
     },
     {
+      "name": "THE EQ BY BAND",
+      "where": "a script's line (THE CONSOLE, SPL), not a knob",
+      "text": "STRIP EQ sets one band of a track's EQ to a tenth: the low shelf's gain and corner, the mid's gain, frequency and width, the high shelf's gain and corner, each 0 to 127 (64 flat for a gain). The corners and the width have no knob on the strip; the mixer's suggestions set them, and a song written in SPL.",
+      "cmds": ["track.eq"]
+    },
+    {
       "name": "PAD STRIPS",
       "where": "after a DRUMS track's strip, when opened",
       "text": "A DRUMS track has a small button at the end of its name (THE PAD STRIPS). It opens a strip for each pad of the kit, after the track's own. A pad strip has one insert, an EQ, pan, level, sends and MUTE and SOLO. It plays into the drum track's strip, so the drum track is the kit's bus. RESET THE PAD STRIP puts a pad back as it came.",

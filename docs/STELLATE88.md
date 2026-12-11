@@ -7006,6 +7006,11 @@ taken out):
 3. The factory's voices as formulas (SAW, TRIANGLE, ABS SINE: bit for bit). *(done)*
 4. The demo songs as scripts, `ui/spl/songs/*.spl`, run from an empty machine: EUCLID first (its rhythms are
    `euclid`), then FIFTY HERTZ, the doomed ones, RIVER. A command missing for something a song sets is made first.
+   *(EUCLID, ACID JAM and TRANCE GATE done: `tests/ui/spl.js` opens each beside its JSON and compares what plays;
+   `tools/spl.js` runs one headless. Made on the way: a track's HUMAN and LATE, `track.eq` (a band to a tenth, the
+   corners and the mid's width too), `note.add` keeping a note's slide, accent and the rest, a kit's pad loaded alone
+   keeping its own note. Their shared words are the `songs` library: `setup`, `tracks`, `sequence`, `beat`, `lane`,
+   `sub`, `part`, `again`.)*
 5. The factory's designs and the genres' recipes as scripts.
 6. The tests' set-ups as SPL.
 7. THE CONSOLE: one typed line on every surface that runs SPL, its output read out (a live region on the accessible
