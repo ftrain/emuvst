@@ -1267,6 +1267,20 @@ module.exports = (H, assert) => {
     K.edit = null; U.words.edit = null;
     C.exec('note.word', { i: chord()[1], value: 'men' });
     assert.strictEqual(W.labels(C.ctx()).filter(L => L.g.includes(chord()[0])).length, 2, 'the alto\'s own word shown too');
+    // a SUB whose corner is where a word sits: the word moves along past the SUB's tag (the walk, seed 6, found the two
+    // drawn across each other: "controls overlap: wd.w2 x sub.tag0"), with the SUB tool too
+    {
+      const i0 = W.onsets(pat())[0][0], n0 = pat().notes[i0];
+      assert(C.exec('sub.add', { s: n0.s, len: 4, lo: n0.n - 1, hi: n0.n + 1 }) !== false && (pat().subs || []).length === 1, 'a SUB with the first word\'s note inside, its top a row above');
+      for (const tool of [0, 2]) {
+        U.roll.tool = tool; H.frames(2);
+        const word = H.hit('wd.w' + i0), tag = H.hit('sub.tag0');
+        assert(word, 'the word is still on the roll (tool ' + tool + ')');
+        if (!tool) assert(tag && (word.x >= tag.x + tag.w || word.y >= tag.y + tag.h || word.y + word.h <= tag.y), 'the word is clear of the SUB\'s tag: ' + JSON.stringify([word.x, word.y, word.w, word.h]) + ' ' + JSON.stringify(tag && [tag.x, tag.y, tag.w, tag.h]));
+        K.overlaps.clear(); assert.deepStrictEqual([...K.overlapCheck()], [], 'no control across another (tool ' + tool + ')');
+      }
+      U.roll.tool = 0;
+    }
     // back to the start
     while (json(M.song) !== start && V.canUndo()) V.undo();
     assert.strictEqual(json(M.song), start, 'undo all the way');

@@ -10,7 +10,8 @@
 // A failure is shrunk (chunks of the steps taken away while it still fails) to a replay: a list of commands with their
 // arguments. Every registered command must be reached (tests/ui/commands-covered.json); the graph of states and the
 // commands that move between them is tests/ui/commands.dot. A fixed seed by default; FUZZ=2000 for a long walk,
-// SEED=n for another.
+// SEED=n for another. FIRST=file writes the step each command was first reached at (HI-RES): one reached late on some
+// seed, or not at all, is reached by luck, and wants a way in (its `needs`).
 'use strict';
 const fs = require('fs'), path = require('path');
 module.exports = (H, assert) => {
@@ -128,7 +129,7 @@ module.exports = (H, assert) => {
   async function walk(lores, steps, file) {
     LORES = lores;
     start = start || O.clone(M.song);
-    C.reached.clear(); const r = prng(SEED), taken = [], edges = new Map(), seenEdge = new Set();
+    C.reached.clear(); const r = prng(SEED), taken = [], edges = new Map(), seenEdge = new Set(), first = {};
     await reset();
     let failure = null, then = null;
     for (let i = 0; i < steps && !failure; ++i) {
@@ -157,6 +158,7 @@ module.exports = (H, assert) => {
       if (V.vid && V.vid.cartIn && !V.vid.cartIn()) V.vid.setCart(true); // (the cartridge back in: it is the machine's, kept between tests)
       if (V.channel && V.channel.on()) V.channel.stop(); // (VID's SIGN ON: the cable channel signed off at once, or its songs would come in on their own)
       if (res === 'skip') continue;
+      for (const k of C.reached.keys()) if (!(k in first)) first[k] = i;
       seenEdge.add(from + '|' + id);
       const to = node(), e = from + '\u0000' + to; if (!edges.has(e)) edges.set(e, new Set()); edges.get(e).add(id);
       const bad = res === 'ok' ? await check(i) : [res];
@@ -176,6 +178,7 @@ module.exports = (H, assert) => {
     const mine = C.all().filter(c => lores ? c.scope === 'lores' : !isLo(c));
     const never = mine.filter(c => !C.reached.has(c.id)).map(c => c.id).sort();
     const covered = { seed: SEED, steps, commands: mine.length, reached: mine.length - never.length, never, counts: Object.fromEntries([...C.reached.entries()].sort()) };
+    if (process.env.FIRST && !lores) fs.writeFileSync(process.env.FIRST, JSON.stringify({ seed: SEED, steps, never, first }, null, 1) + '\n');
     write(path.join(__dirname, file + '.json'), JSON.stringify(covered, null, 1) + '\n');
     const nodes = new Set(); for (const e of edges.keys()) e.split('\u0000').forEach(n => nodes.add(n));
     const q = s => '"' + s.replace(/"/g, '\\"') + '"';

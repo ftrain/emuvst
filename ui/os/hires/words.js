@@ -72,7 +72,13 @@ W.rollWords = (c, g) => {
   const per = [2, 1, 0.5, 4 / 3, 2 / 3][c.tr.div == null ? 1 : c.tr.div] || 1, ms2px = (/** @type {number} */ ms) => ms / 1000 * bpm / 15 / per * g.sw;
   const xOf = (/** @type {Note} */ n) => g.gx + (n.s + (n.o || 0) / 100) * g.sw, endOf = (/** @type {Note} */ n) => g.gx + Math.min(n.s + /** @type {number} */ (n.l), q.len) * g.sw;
   const info = /** @type {number} */ (c.tr.wordsFrom) >= 0 ? W.notes(c.t, c.p) : null;
-  const labels = W.labels(c), /** @type {{ x: number, y: number, w: number }[]} */ drawn = [];
+  const labels = W.labels(c), /** @type {{ x: number, y: number, w: number, h?: number }[]} */ drawn = [];
+  // a SUB's tag (its handle, at the SUB's corner) is a box on the grid already: a word that would sit across it moves
+  // along past it, as past the word before (it was drawn over the tag, each hiding part of the other)
+  for (const t of K.hits) if (/^sub\.tag\d+$/.test(t.id || '')) drawn.push({ x: t.x, y: t.y, w: t.w, h: t.h });
+  // (with the SUB tool a SUB's whole box is its grip: a word sits across its edge as a label on a picture, and takes
+  // the pointer where it is)
+  const float = U.roll.tool === 2;
   /** @type {{ x: number, y: number } | null} */ let prev = null; // the last top-line word drawn: where a melisma's line starts
   labels.forEach((/** @type {WordLabel} */ L, /** @type {number} */ k) => {
     const n = q.notes[L.i], r = g.rowOf(n.n); if (r < 0 || r >= g.rows) { if (L.top) prev = null; return; }
@@ -80,7 +86,7 @@ W.rollWords = (c, g) => {
     let lx = Math.max(x, g.x0 + 1), ly = y - LH + 2;
     if (ly < g.y0) ly = y + 1; // (the top row: inside the note)
     if (lx > g.x1 - 8 || xe < g.x0) { if (L.top) prev = null; return; } // (out of view)
-    for (const d of drawn) if (lx - 5 < d.x + d.w && lx + 20 > d.x && ly < d.y + LH && ly + LH > d.y) lx = d.x + d.w + 6; // (stacked: moved along, past the box before and with room for its consonants' grip)
+    for (const d of drawn) if (lx - 5 < d.x + d.w && lx + 20 > d.x && ly < d.y + (d.h || LH) && ly + LH > d.y) lx = d.x + d.w + 6; // (stacked: moved along, past the box before and with room for its consonants' grip)
     if (lx > g.x1 - 16) { if (L.top) prev = null; return; } // (moved along past the grid's edge: out of view)
     const editing = ed && ed.i === L.e;
     if (editing) { const fw = Math.min(Math.max(70, room), g.x1 - lx); K.textField(W.EDIT, lx, ly - 1, fw, LH + 3, Object.assign({}, /** @type {KitEdit} */ (K.edit).o, { font: 'small' })); drawn.push({ x: lx, y: ly, w: fw }); if (L.top) prev = { x: lx + fw, y: ly }; return; }
@@ -92,8 +98,8 @@ W.rollWords = (c, g) => {
       // its target: inside the grid, short of the next word's consonant edge, and kept clear of the words drawn (no two
       // targets overlap)
       const rx = Math.max(x, g.x0), re = Math.min(xe, g.x1, nxt ? xOf(q.notes[nxt.i]) - 6 : xe); let rw = re - rx;
-      for (const d of drawn) if (rx < d.x + d.w && rx + rw > d.x && ly < d.y + LH && ly + LH > d.y) rw = Math.min(rw, d.x - rx);
-      if (rw >= 4) { K.region(rx, ly, rw, LH, { id: 'wd.w' + L.i, cursor: 'beam', cmd: 'words.edit', tip: 'Carries the vowel on. Click to type a word here', down: () => C.exec('words.edit', { i: L.e }) }); drawn.push({ x: rx, y: ly, w: rw }); }
+      for (const d of drawn) if (rx < d.x + d.w && rx + rw > d.x && ly < d.y + (d.h || LH) && ly + LH > d.y) rw = Math.min(rw, d.x - rx);
+      if (rw >= 4) { K.region(rx, ly, rw, LH, { id: 'wd.w' + L.i, cursor: 'beam', float, cmd: 'words.edit', tip: 'Carries the vowel on. Click to type a word here', down: () => C.exec('words.edit', { i: L.e }) }); drawn.push({ x: rx, y: ly, w: rw }); }
       return;
     }
     const s = G.fit(L.txt, Math.min(L.top ? room : Math.max(12, Math.min(room, 60)), g.x1 - lx - 5), 'small'), tw = Math.ceil(G.tw(s, 'small')) + 4, picked = U.words.pick === L.e;
@@ -103,12 +109,12 @@ W.rollWords = (c, g) => {
     G.text(lx + 1, ly + LH / 2, s, 'ink', 'small');
     drawn.push({ x: lx - 1, y: ly, w: tw });
     if (L.top) prev = { x: lx - 1 + tw, y: ly };
-    K.region(lx - 1, ly, tw, LH, { id: 'wd.w' + L.i, cursor: 'beam', cmd: 'words.edit', tip: 'Click to type the word. Space or a hyphen goes on to the next note', down: () => C.exec('words.edit', { i: L.e }) });
+    K.region(lx - 1, ly, tw, LH, { id: 'wd.w' + L.i, cursor: 'beam', float, cmd: 'words.edit', tip: 'Click to type the word. Space or a hyphen goes on to the next note', down: () => C.exec('words.edit', { i: L.e }) });
     // its consonants' edge: drag it to start them earlier or later (a double click: as they come)
     if (W.sings(c.tr) && lx - 5 >= g.x0) { // (not at the grid's left edge: the keys are there)
       const n2 = q.notes[L.e], hv = K.isHover('wd.lead' + L.e) || K.isDrag('wd.lead' + L.e);
       if (hv || (n2 && n2.cl != null)) G.fill(lx - 4, ly + 1, 2, LH - 2, n2 && n2.cl != null ? 'white' : 'g9');
-      K.region(lx - 5, ly, 4, LH, { id: 'wd.lead' + L.e, cursor: 'ew', cmd: 'note.lead', tip: 'Drag to start its consonants earlier or later. Double click for as they come',
+      K.region(lx - 5, ly, 4, LH, { id: 'wd.lead' + L.e, cursor: 'ew', float, cmd: 'note.lead', tip: 'Drag to start its consonants earlier or later. Double click for as they come',
         down: () => { const x2 = (W.notes(c.t, c.p)[L.e] || {}); /** @type {KitDrag} */ (K.drag).lead0 = n2 && n2.cl != null ? n2.cl : Math.min(x2.stress === 1 ? 200 : 150, x2.onset || 0); },
         move: mx => { const d = /** @type {KitDrag} */ (K.drag); C.exec('note.lead', { i: L.e, value: clamp(Math.round(d.lead0 + (d.x0 - mx) / Math.max(1e-6, ms2px(1))), 0, 400) }, { merge: 'drag:' + d.t0 }); },
         dbl: () => C.exec('note.lead', { i: L.e, value: -1 }) });
