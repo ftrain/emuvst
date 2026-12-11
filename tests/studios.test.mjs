@@ -66,6 +66,24 @@ for (const c of A.STUDIOS) for (const f of c.tools) { const r = MC.compile(A.stu
   check(rms(keyed, 0, sr - 100) < 1e-4 && rms(keyed, sr + 2400, sr * 1.5) > 0.05 && rms(keyed, sr * 1.8) < 0.01, 'OSCILLATOR BANK: KEYED, silent until the track sounds, open while it does, shut after');
   const hiss = play('OSCILLATOR BANK', [50, 50, 0, 100], quiet).L;
   check(bright(hiss, sr) > bright(bank, sr) * 1.5, 'OSCILLATOR BANK: NOISE up, the ninth source is heard');
+  // its squares are the VCO block's, band-limited: one alone, tuned high (3100 Hz), has its odd harmonics at 1/n and
+  // next to nothing between them, where a square switched sample by sample folds its harmonics back
+  const g = A.studioGraph(toolNamed('OSCILLATOR BANK'));
+  for (const nd of g.nodes) { if (/^lvl\d$/.test(nd.id) && nd.id !== 'lvl6') nd.p.amt = 0; if (nd.id === 'tune6') nd.p.a = 3100; }
+  const c = MC.compile(g, 'SQUARE'), sq = MC.machine(c.prog, sr).run(quiet, quiet, [50, 50, 0, 0], 120, 0, 0).L.subarray(sr / 2, sr / 2 + 32768);
+  /** the share of x's power (dB) below 18 kHz away from the odd harmonics of hz: what a square folds back */
+  const folded = (x, hz) => {
+    const N = 32768, re = new Float64Array(N), im = new Float64Array(N);
+    for (let i = 0; i < N; ++i) re[i] = x[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
+    for (let i = 1, j = 0; i < N; ++i) { let b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { const t = re[i]; re[i] = re[j]; re[j] = t; } }
+    for (let len = 2; len <= N; len <<= 1) { const w = -2 * Math.PI / len; for (let i = 0; i < N; i += len) for (let k = 0; k < len / 2; ++k) { const cr = Math.cos(w * k), ci = Math.sin(w * k), a = i + k, b = a + len / 2, xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr; re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi; } }
+    let tot = 0, off = 0; const near = f => { for (let h = hz; h < sr / 2; h += 2 * hz) if (Math.abs(f - h) < 60) return true; return false; };
+    for (let k = 4; k < N / 2; ++k) { const e = re[k] * re[k] + im[k] * im[k], f = k * sr / N; tot += e; if (!near(f) && f < 18000) off += e; }
+    return 10 * Math.log10(off / tot);
+  };
+  const naive = Float32Array.from({ length: 32768 }, (_, i) => ((i * 3100 / sr) % 1) < 0.5 ? 0.07 : -0.07);
+  const h1 = at(sq, 3100), h3 = at(sq, 9300), alias = folded(sq, 3100), raw = folded(naive, 3100);
+  check(c.ok && h3 / h1 > 0.28 && h3 / h1 < 0.35 && alias < raw - 15, 'OSCILLATOR BANK: a square band-limited, its third harmonic at ' + (h3 / h1).toFixed(3) + ' of the first; ' + alias.toFixed(1) + ' dB folded back below 18 kHz, where a square switched sample by sample folds ' + raw.toFixed(1));
 }
 { // WOBBULATOR: the pitch swept either side of CENTRE by WIDTH
   const quiet = new Float32Array(sr * 3), w = pitches(play('WOBBULATOR', [50, 50, 60, 50], quiet).L, sr / 2, 3 * sr), still = pitches(play('WOBBULATOR', [50, 0, 60, 50], quiet).L, sr / 2, 3 * sr);
@@ -133,6 +151,24 @@ const run = async src => { await C.exec('song.init', {}, { confirmed: true }); H
   await run(one(60) + 'backwards(0, 1)\n'); const back = await render(await held(), 3);
   const centre = x => { let e = 0, t = 0; for (let i = 0; i < 2 * sr; ++i) { e += x[i] * x[i]; t += i * x[i] * x[i]; } return t / Math.max(1e-12, e) / sr; };
   check(rms(back) > 0.003 && centre(back) > centre(asIs) + 0.3, 'reverse: the bell backwards swells to its strike (its weight ' + centre(asIs).toFixed(2) + ' s in forwards, ' + centre(back).toFixed(2) + ' s backwards)');
+}
+// ---- the cards' keyboards (studio.keys, spec 56.3): VARISPEED as the script's recording() was; GRAINS at the keys' pitch
+{
+  const one = (name, group, key) => 'spl 2\nuse "studios"\nsong.bpm value=120\nstage(1, 2)\nkeyboard(0, "' + name + '", "' + group + '")\nscore("ONE", 32, [[0, ' + key + ', 30, 110]])\n';
+  await run(one('VARISPEED', 'HAND BELL', 60)); const v1 = await render(await held(), 3);
+  await run(one('VARISPEED', 'HAND BELL', 48)); const v2 = await render(await held(), 3);
+  const f1 = loudest(v1, 2400, 8192), f2 = loudest(v2, 4800, 16384);
+  check(rms(v1) > 0.01 && Math.abs(f1 / f2 - 2) < 0.02, 'VARISPEED, one pick: the bell an octave down is the tape at half speed (' + f1.toFixed(1) + ' Hz, then ' + f2.toFixed(1) + ')');
+  await run(one('GRAINS', 'CHOIR AAH', 60)); const g1 = await render(await held(), 3);
+  await run(one('GRAINS', 'CHOIR AAH', 72)); const g2 = await render(await held(), 3);
+  // (a choir's loudest partial is a formant's, so not the key's: what is at the key's fundamental is looked at instead.
+  // C4's grains have it; C5's, an octave up, have nothing there and have it at 523 Hz)
+  const band = (x, hz) => Math.max(...[-8, -4, 0, 4, 8].map(c => at(x, hz * Math.pow(2, c / 1200), sr / 2, 2 * sr)));
+  const c4 = band(g1, 261.63), c4up = band(g2, 261.63), c5 = band(g2, 523.25);
+  check(rms(g1, sr / 2, 2 * sr) > 0.01 && c4 > 0.0008 && c4up < c4 * 0.15 && c5 > c4up * 4, 'GRAINS, one pick: the choir as grains at the key\'s pitch: at C4, ' + c4.toFixed(4) + ' at 261.6 Hz; at C5, ' + c4up.toFixed(4) + ' there and ' + c5.toFixed(4) + ' at 523.3');
+  // SPRAY by the note's dice: the same song plays the same grains twice
+  const g3 = await render(await held(), 3); let same = true; for (let i = 0; i < g2.length; ++i) if (g2[i] !== g3[i]) { same = false; break; }
+  check(same, 'GRAINS: the same song, the same grains, sample for sample');
 }
 // ---- the machine's own blocks inside the tools: a copy of a copy of a copy is duller; the chamber rings after the sound
 {

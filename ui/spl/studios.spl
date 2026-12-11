@@ -32,6 +32,12 @@ def recording(t, name, group, level, ring)
   patch.value key="res" value=0
 end
 
+# a card's keyboard NAME ("VARISPEED", "GRAINS") as track T's sound, playing the library's recording GROUP from the keys
+# (THE STUDIOS menu's KEYS: one pick, one undo step)
+def keyboard(t, name, group)
+  studio.keys name=name t=t group=group
+end
+
 # the recording on track T played backwards (ON 1) or forwards (0)
 def backwards(t, on)
   track.select t=t
@@ -52,6 +58,17 @@ end
 # knob K (0 to 3) of the tool at SLOT on the shown track, moved along the shown pattern from A to B (0 to 100)
 def sweep(slot, k, a, b)
   lane.add dst="INSERT " + (slot + 1) + " P" + (k + 1)
+  let j = len(song.tracks[here.track].patterns[here.pattern].lanes) - 1
+  let n = song.tracks[here.track].patterns[here.pattern].len
+  for s in range(n)
+    lane.set j=j s=s v=round((a + (b - a) * s / max(1, n - 1)) * 1.27)
+  end
+end
+
+# a lane moving DST (a lane's destination: "TABLE X" is an operator's X, a GRAINS' PLACE) along the shown pattern from
+# A to B (0 to 100)
+def glide(dst, a, b)
+  lane.add dst=dst
   let j = len(song.tracks[here.track].patterns[here.pattern].lanes) - 1
   let n = song.tracks[here.track].patterns[here.pattern].len
   for s in range(n)

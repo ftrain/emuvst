@@ -17,8 +17,8 @@ module.exports = (H, assert) => {
       H.page('design'); C.exec('design.tool', { value: 2 }); H.frames(2);
       assert(H.hit('dz.studio'), 'THE STUDIOS on the page, with the music effects'); lints('MUSIC EFFECT DESIGN with THE STUDIOS');
       H.click(...H.center(H.hit('dz.studio'))); H.frames(1);
-      const tools = A.STUDIOS.reduce((n, c) => n + c.tools.length, 0), pieces = A.STUDIOS.reduce((n, c) => n + c.pieces.length, 0);
-      assert(K.menu && K.menu.id === 'dz.studio' && K.menu.opts.length === A.STUDIOS.length + tools + pieces, 'the menu: each card\'s name, its tools and its pieces');
+      const tools = A.STUDIOS.reduce((n, c) => n + c.tools.length, 0), keys = A.STUDIOS.reduce((n, c) => n + c.keys.length, 0), pieces = A.STUDIOS.reduce((n, c) => n + c.pieces.length, 0);
+      assert(K.menu && K.menu.id === 'dz.studio' && K.menu.opts.length === A.STUDIOS.length + tools + keys + pieces && keys >= 2, 'the menu: each card\'s name, its tools, its keyboards and its pieces');
       assert(K.menu.opts.filter(o => o.cmd).every(o => o.tip && o.tip.length <= 80), 'each with its tip');
       lints('the menu open');
       const menu = K.menu; menu.set(menu.opts.findIndex(o => o.label === 'TAPE LOOP')); K.menu = null; H.frames(2);
@@ -46,6 +46,27 @@ module.exports = (H, assert) => {
     } finally { U.design.tool = tool0; U.spl.src = src0; U.design.prog = 0; U.design.sel = ''; K.menu = null; A.setSong(start); H.frames(1); }
   };
 
+  T['studios: a card\'s keyboard from the menu: VARISPEED and GRAINS make the track play the recording chosen on SAMPLE from the keys, one undo step each'] = () => {
+    const start = V.clone(M.song), tool0 = U.design.tool, sel0 = U.sample.sel;
+    try {
+      const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); U.sample.sel = 'HAND BELL';
+      H.page('design'); C.exec('design.tool', { value: 2 }); H.frames(2);
+      const pick = name => { H.click(...H.center(H.hit('dz.studio'))); H.frames(1); const m = K.menu, i = m.opts.findIndex(o => o.label === name && o.cmd === 'studio.keys'); assert(i >= 0, name + ' on the menu, a keyboard'); m.set(i); K.menu = null; H.frames(2); };
+      const h = Doc.history.length; pick('VARISPEED');
+      const p = () => M.song.tracks[t].patch, o = () => p().ops[0];
+      assert(o().type === 'SAMPLE' && o().sample === 'HAND BELL' && o().keytrack === 1 && o().env.s === 100 && p().ops.slice(1).every(q => q.type === 'OFF') && Doc.history.length === h + 1, 'VARISPEED: a SAMPLE operator on the bell, following the keys, the rest off, one undo step');
+      pick('GRAINS');
+      assert(o().type === 'SPECTRA' && o().wave === 3 && M.KINDS.SPECTRA.models[o().wave] === 'GRAINS' && o().sample === 'HAND BELL' && Doc.history.length === h + 2, 'GRAINS: SPECTRA\'s GRAINS model on the bell, one undo step');
+      lints('DESIGN after a keyboard');
+      V.undo(); H.frames(1); assert(o().type === 'SAMPLE', 'undo: the varispeed keyboard again');
+      // an AUDIO track is made POLY first; a group named wins over SAMPLE's
+      C.exec('track.mode', { v: 3 }); C.exec('studio.keys', { name: 'VARISPEED', group: 'CHOIR AAH' }); H.frames(1);
+      assert(M.song.tracks[t].mode === 0 && o().sample === 'CHOIR AAH', 'from an AUDIO track: POLY, the choir named');
+      assert(!C.when('studio.keys', { name: 'NO SUCH KEYS' }) && C.whyNot('studio.keys', { name: 'NO SUCH KEYS' }) === 'No such keyboard on the cards', 'a keyboard there is not');
+      assert.deepStrictEqual(S.validate(M.song), [], 'a valid song');
+    } finally { U.design.tool = tool0; U.sample.sel = sel0; K.menu = null; A.setSong(start); H.frames(1); }
+  };
+
   T['studios: LO-RES, the STUDIOS card of MORE: a tool tapped goes on the track as a USER insert, one undo step; a piece opens at THE CONSOLE'] = async () => {
     const start = V.clone(M.song), src0 = U.spl.src, name0 = U.spl.name; Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
     const touch = { pointerType: 'touch', pointerId: 2, isPrimary: true };
@@ -68,7 +89,7 @@ module.exports = (H, assert) => {
       assert(window.S88V.lo.parity().missing.indexOf('studio.put') < 0, 'LO-RES has a way in to it');
     } finally { C.exec('view.lores', { on: 0 }); H.frames(2); U.lo.card = ''; U.console.links = null; U.spl.src = src0; U.spl.name = name0; A.setSong(start); H.frames(1); }
   };
-  T['studios: the razor blade on AUDIO, HI-RES and LO-RES: a sample to tape, CUT HERE, SPLICE THE NEXT ON, the ANGLE'] = async () => {
+  T['studios: the razor blade on AUDIO, HI-RES and LO-RES: a sample to tape, CUT HERE, SPLICE THE NEXT ON, the ANGLE; by hand, an edge dragged in, a clip dropped on another'] = async () => {
     const start = V.clone(M.song), t = M.song.tracks.findIndex(x => x.mode === 0), a0 = V.clone(U.audio), sel0 = U.sample.sel;
     try {
       V.selectTrack(t); H.page('sound'); C.exec('track.mode', { v: 3 }); H.page('audio');
@@ -88,6 +109,21 @@ module.exports = (H, assert) => {
       assert(cl()[0].fadeOut === n && cl()[1].fadeIn === n && Math.abs(cl()[1].at - (cl()[0].at + steps(22050 - n))) < 1e-9, 'SPLICE THE NEXT ON: butted on, 40 ms across the join');
       assert.deepStrictEqual(S.validate(M.song), [], 'a valid song');
       C.exec('edit.undo'); H.frames(1); assert(cl()[0].fadeOut === 0 && cl().length === 2, 'UNDO takes the splice back');
+      // the blade by hand: the second clip's right edge dragged in halfway cuts it there
+      M.song.sections = [Object.assign({}, M.song.sections[0], { bars: 4 })]; H.frames(2); // (a short song: the lane is eight bars, a clip wide enough to hold by an edge)
+      const e = H.hit('au.e1.1'); assert(e && H.hit('au.e0.1'), 'each clip\'s two edges are handles: ' + K.hits.filter(q => /^au\.[ce]/.test(q.id)).map(q => q.id + ' ' + Math.round(q.w)).join(', ')); lints('AUDIO with its edges');
+      const c1 = H.hit('au.c1'), [ex, ey] = H.center(e), want = 22050 + Math.round((ex - 2 - c1.w / 2 - c1.x) / c1.w * 66150);
+      H.drag(ex, ey, ex - 2 - c1.w / 2, ey); await settle();
+      assert(cl().length === 3 && cl()[1].from === 22050 && Math.abs(cl()[1].len - (want - 22050)) < 700 && cl()[2].from === cl()[1].from + cl()[1].len && cl()[2].from + cl()[2].len === 88200, 'an edge dragged in: the clip cut where it was let go (' + (cl()[1].from + cl()[1].len) + ', about ' + want + ')');
+      // a splice by hand: the last piece moved away, then dropped on the one before it, is butted on after it
+      C.exec('audio.move', { k: 2, at: 96 }); H.frames(2); const before = cl()[1].at, n2 = Math.round(0.04 * 44100);
+      const a1 = H.center(H.hit('au.c1')), a2 = H.center(H.hit('au.c2')); H.drag(a2[0], a2[1], a1[0], a1[1]); await settle();
+      assert(cl().length === 3 && cl()[1].fadeOut === n2 && cl()[2].fadeIn === n2 && cl()[1].at === before && Math.abs(cl()[2].at - (cl()[1].at + steps(cl()[1].len - n2))) < 1e-9, 'a clip dropped on the one before it: spliced on after it, the ANGLE across the join');
+      C.exec('edit.undo'); H.frames(1); assert(cl()[2].at === 96 && cl()[2].fadeIn === 0, 'UNDO takes the dragged splice back');
+      // dropped on a later one, it is the one that moves, back against it
+      const b0 = H.center(H.hit('au.c0')), b2 = H.center(H.hit('au.c2')); const at2 = cl()[2].at; H.drag(b0[0], b0[1], b2[0], b2[1]); await settle();
+      assert(cl()[2].at === at2 && cl()[0].fadeOut === n2 && Math.abs(cl()[0].at - (at2 - steps(cl()[0].len - n2))) < 1e-9, 'a clip dropped on a later one: it goes back against it, overlapped by the ANGLE');
+      lints('AUDIO after the drags');
       // LO-RES: the same three on EDIT, SAMPLE on CLIPS
       U.lo.on = 1; H.frames(1); C.exec('lo.card', { card: 'audio' }); C.exec('lo.view', { page: 'audio', v: 'edit' }); H.frames(2);
       assert(K.hits.some(h => h.cmd === 'audio.split') && K.hits.some(h => h.cmd === 'audio.join') && K.hits.some(h => h.cmd === 'audio.angle'), 'LO-RES EDIT has CUT HERE, SPLICE and ANGLE'); lints('LO-RES AUDIO EDIT');
