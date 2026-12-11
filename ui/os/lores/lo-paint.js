@@ -168,7 +168,7 @@ LO.PATHS['paint.grab'] = DRAWN.concat([['paint.tool', { key: 'BRUSH' }]]);
 LO.PATHS['paint.pick'] = [['paint.tool', { key: 'PICK' }]];
 LO.PATHS['paint.magnify'] = [['paint.tool', { key: 'MAGNIFY' }]];
 LO.PATHS['paint.move.place'] = [['paint.tool', { key: 'MOVE' }]];
-LO.PATHS['paint.opt'] = [['paint.tool', { key: 'DRAW' }]].concat(panel('TOOL'));
+LO.PATHS['paint.opt'] = [['paint.tool', { key: 'AIRBRUSH' }]].concat(panel('TOOL'));
 const BRUSHED = panel('TEXT').concat([['paint.text.brush', {}]]);
 LO.PATHS['paint.brush'] = BRUSHED;
 ['paint.brushFlipX', 'paint.brushFlipY', 'paint.brushTurn', 'paint.brushHandle', 'paint.brushDouble', 'paint.brushHalve', 'paint.brushColour', 'paint.brushOutline'].forEach(id => { LO.PATHS[id] = BRUSHED.concat(panel('BRUSH')); });
@@ -176,6 +176,7 @@ LO.PATHS['paint.brush'] = BRUSHED;
 LO.PATHS['paint.pan'] = panel('BRUSH').concat([['paint.zoom', { value: 2 }]]);
 ['paint.text.words', 'paint.text.face', 'paint.text.size', 'paint.text.outline', 'paint.text.shadow', 'paint.text.brush'].forEach(id => { LO.PATHS[id] = panel('TEXT'); });
 PT.move.SETTINGS.forEach((/** @type {any} */ q) => { LO.PATHS['paint.move.' + q.id] = panel('MOVE'); });
+LO.PATHS['paint.move.ramp'] = [['paint.mode', { value: PT.MODES.indexOf('COLOUR') }]].concat(panel('MOVE')); // (a ramp colours the brush: DRAW MODE COLOUR)
 ['paint.move.preset', 'paint.move.draw'].forEach(id => { LO.PATHS[id] = panel('MOVE'); });
 ['paint.gun', 'paint.colour', 'paint.spread', 'paint.copyColour', 'paint.swap', 'paint.palette'].forEach(id => { LO.PATHS[id] = panel('PALETTE'); });
 ['paint.cycleRange', 'paint.cycleAdd', 'paint.cyclePreview'].forEach(id => { LO.PATHS[id] = panel('CYCLE'); });

@@ -913,5 +913,39 @@ module.exports = (H, assert) => {
       assert.deepStrictEqual(over, [], 'controls that overlap');
     });
   };
+  // the buttons a random walk seldom finds ready (two colours apart, a brush of your own, a colour too bright for TV, a
+  // cycle, a tool with settings): each set up, then reached with a finger, scrolled to on its panel
+  T['lo-res: PAINT\'s buttons that need a picture set up first, each reached with a finger'] = async () => {
+    await lores(async () => {
+      const h0 = Doc.history.length;
+      C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'vid' }); view('vid', 'paint');
+      C.exec('paint.slot', { value: 0 }); C.exec('paint.stroke', { pts: [[20, 20], [60, 40]], tool: 'DRAW', fg: 5 });
+      C.exec('paint.text.words', { value: 'HI' }); C.exec('paint.text.brush'); C.exec('paint.fg', { value: 9 }); C.exec('paint.bg', { value: 2 }); C.exec('paint.cycleAdd');
+      C.exec('paint.colour', { k: 200, value: 0xF0F });
+      const inView = h => h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h && h.h >= 24; // (whole: not cut by the list's edge)
+      const reachBy = (panel, id, prep) => {
+        if (prep) prep();
+        C.exec('paint.panel', { key: panel }); U.lo.scr['lo.pt'] = { y: 0, v: 0, t: 0 };
+        for (let k = 0; k < 60 && !H.touched.has(id); ++k) {
+          H.frames(1);
+          const h = K.hits.find(q => q.cmd === id && inView(q));
+          if (!h) { const st = U.lo.scr['lo.pt']; if (st) { st.y = Math.min(st.max || 0, st.y + 40); st.v = 0; } continue; }
+          const [x, y] = H.center(h);
+          if (h.w > 3 * h.h) drag(h, h.x + h.w * 0.3, y, h.x + h.w * 0.7, y); else tap(x, y); // (a bar slid, a button tapped)
+        }
+        assert(H.touched.has(id), id + ' reached with a finger on ' + panel);
+      };
+      try {
+        reachBy('TOOL', 'paint.opt', () => C.exec('paint.tool', { key: 'AIRBRUSH' }));
+        reachBy('BRUSH', 'paint.brushDouble');
+        reachBy('MOVE', 'paint.move.ramp', () => C.exec('paint.mode', { value: PT.MODES.indexOf('COLOUR') }));
+        reachBy('PALETTE', 'paint.spread');
+        reachBy('PALETTE', 'paint.copyColour');
+        reachBy('PALETTE', 'paint.swap');
+        reachBy('CYCLE', 'paint.cycleFrom');
+        reachBy('TV', 'paint.makeSafe');
+      } finally { while (Doc.history.length > h0) V.undo(); H.frames(1); }
+    });
+  };
   return T;
 };
