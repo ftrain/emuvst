@@ -330,7 +330,7 @@ function back(op, k, x, y, w, heard, tc) {
   };
   const pmod = (/** @type {((c: Rect) => void) | undefined} */ other) => { F('pmod', g(row, 0), 'pmod', { label: 'P MOD' }); if (other) other(g(row, 1)); row++; };
   // UNISON and SPRD; then CHORUS (spec 57.1: the unison by a ratio) beside what the card puts with it, or alone
-  const chorus = (/** @type {Rect} */ c) => K.field('op' + k + '.chorus', c.x, c.y, c.w, c.h, C.bind('op.chorus', { k }, { label: c.w < 90 ? 'CHOR' : 'CHORUS' }));
+  const chorus = (/** @type {Rect} */ c) => K.field('op' + k + '.chorus', c.x, c.y, c.w, c.h, C.bind('op.chorus', { k }, { label: c.w < 130 ? 'CHOR' : 'CHORUS' })); // (x1.005 wants the room: CHORUS only on a wide card)
   const uni = (/** @type {boolean} */ withChorus) => { F('uni', g(row, 0), 'unison'); F('det', g(row, 1), 'detune'); row++; if (withChorus) { chorus(g(row, 0)); row++; } };
   const panVel = () => { F('pan', g(row, 0), 'pan'); F('vel', g(row, 1), 'vel'); row++; };
   switch (t) {
