@@ -98,11 +98,3 @@ ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
 ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
 ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
 ui/os/lores/lo-vid.js: TS2554: Expected 5 arguments, but got 4.
-ui/os/lores/lo-voice.js: TS2339: Property 'choir' does not exist on type '{}'.
-ui/os/lores/lo-voice.js: TS2339: Property 'engine' does not exist on type '{}'.
-ui/os/lores/lo-voice.js: TS2339: Property 'glottis' does not exist on type '{}'.
-ui/os/lores/lo-voice.js: TS2339: Property 'morph' does not exist on type '{}'.
-ui/os/lores/lo-voice.js: TS2339: Property 'morph' does not exist on type '{}'.
-ui/os/lores/lo-voice.js: TS2339: Property 'morph' does not exist on type '{}'.
-ui/os/lores/lo-voice.js: TS2339: Property 'morph' does not exist on type '{}'.
-ui/os/lores/lo-voice.js: TS2339: Property 'seng' does not exist on type '{}'.
