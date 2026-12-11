@@ -36,11 +36,11 @@ B.grab = () => {
 
  // what the chip's crawl shows: {text, speed, bg, fg}, or null
  // music name + loop -> a promise of a band song
-const makeBand = (/** @type {string} */ name, /** @type {number} */ seed) => V.bandMake(name, seed).then((/** @type {Song} */ s) => { s.name = (name + ' ' + seed).slice(0, 24); return s; });
+const makeBand = (/** @type {string} */ name, /** @type {number} */ seed) => V.bandMake(name, seed).then((/** @type {SongData} */ s) => { s.name = (name + ' ' + seed).slice(0, 24); return s; });
 B.bandFor = (/** @type {{ music: string }} */ b, /** @type {number} */ n, /** @type {number} */ loop) => {
   const genre = b.music.replace(/^BAND: /, ''), key = n + ':' + loop;
   if (!ahead.has(key)) { const p = makeBand(genre, 1 + hash(n + 1, loop + 1) % 9999); p.catch(() => {}); ahead.set(key, p); if (ahead.size > 4) ahead.delete(/** @type {string} */ (ahead.keys().next().value)); }
-  return /** @type {Promise<Song>} */ (ahead.get(key)); // (made above)
+  return /** @type {Promise<SongData>} */ (ahead.get(key)); // (made above)
 };
 // box n on the air from `now` (the screen's clock in ms)
 const show = async (/** @type {number} */ n, /** @type {number} */ loop, /** @type {number} */ now) => {

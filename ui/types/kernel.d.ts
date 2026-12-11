@@ -42,12 +42,15 @@ interface SongMix {
   gain?: number; monoBass?: number; monoHz?: number; comp?: number; glue?: number; tape?: number; limiter?: number; ceiling?: number; bits?: number;
   dither?: number; eq?: any; [k: string]: unknown;
 }
-interface Song {
+/** a song as it comes (a file, a factory record, a song being built): what migrate fills in may be missing */
+interface SongData {
   v?: number; name?: string; id?: string; bpm?: number; swing?: number; swingDiv?: number; key?: number; scale?: string; tuning?: any;
   master?: number; tracks: Track[]; tempo?: { bar: number; bpm: number }[]; scenes: Scene[]; sections: Section[]; curScene?: number;
   fx?: SongFx[]; fxOrder?: number[]; fxPin?: number; prog?: { text?: string; bars?: number }; progs?: Prog[]; perform?: any; seed?: number; micro?: MicroProg[];
   tables?: SongTable[]; band?: any; pron?: Record<string, string>; fold?: any; machine?: any; mix?: SongMix; video?: any; groups?: Group[]; remix?: any; cubes?: any[];
 }
+/** a song loaded (S88Schema.migrate's): its effects, its master section and its chord progressions always there */
+interface Song extends SongData { fx: SongFx[]; mix: SongMix; progs: Prog[] }
 
 /** ui/os/doc/ops.js: window.S88Ops */
 interface S88OpsApi {

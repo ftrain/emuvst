@@ -11,7 +11,7 @@ const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.flo
 
 // ======================================================================= helpers
 // the song's chord sequences (the schema fills them in)
-const PS = (/** @type {Song} */ s) => /** @type {Prog[]} */ (s.progs);
+const PS = (/** @type {Song} */ s) => s.progs;
 const progIdx = (/** @type {Song} */ s, /** @type {string | null | undefined} */ id) => Math.max(0, PS(s).findIndex(x => x.id === id));
 A.progOfScene = (s, sc) => PS(s)[progIdx(s, sc && sc.prog)] || PS(s)[0];
 const CP = (/** @type {number} */ p, /** @type {number | null} */ i) => ['progs', p, 'chords'].concat(i == null ? [] : [i]);

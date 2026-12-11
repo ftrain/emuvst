@@ -6,7 +6,7 @@
 // lo-vid.js adds the views (LO.motionView) and their commands (LO.MOTION_COVERS, LO.SOLID_COVERS).
 (function () {
 'use strict';
-const M = window.S88, K = window.S88K, V = window.S88V, C = window.S88C, LO = V.lo;
+const M = window.S88, K = window.S88K, V = window.S88V, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const A = window.S88App, MA = A.motion, MO = window.S88Motion;
 LO.EXCLUDE['motion.tab'] = "HI-RES's panel shows THE SCENE or THE SHAPE: LO-RES lists both, one under the other";
 // ---- rows

@@ -6,16 +6,17 @@
 (function () {
 'use strict';
 const Host = window.S88Host;
-const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const clamp = Host.clamp;
 const OPN = ['A', 'B', 'C', 'D'];
 const SL = () => V.soundLo;
+/** @type {LoBtnCell} */
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
-const wide = rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw;
+const wide = (/** @type {LoRow} */ rw) => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw;
 
 // the choices of the fields that take a name from a list
-const opList = (op, key) => {
-  const t = (op || {}).type;
+const opList = (/** @type {Partial<Operator> | null | undefined} */ op, /** @type {string} */ key) => {
+  const t = /** @type {string} */ ((op || {}).type);
   if (key === 'wave') return M.KINDS[t] ? M.KINDS[t].models : t === 'PD' ? D.PD_SHAPES : t === 'PLUCK' ? D.PLUCK_EXC : t === 'DRUM' ? D.DRUMS : D.WAVES;
   if (key === 'ratio') return D.RATIOS.map(v => 'x ' + v);
   if (key === 'rrMode') return M.RRMODES || ['ONE SAMPLE'];
@@ -28,28 +29,31 @@ LO.opts['op.slice'] = a => V.sliceOpts(V.patch().ops[a.k]);
 LO.opts['op.morphMode'] = () => V.morph.MODES.slice();
 LO.opts['op.morphAxis'] = a => V.morph.AXES.map((n, i) => n + ' ' + V.morph.axisName(V.patch().ops[a.k] || {}, i));
 LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { 'op.morph': 'MORPH (op.morphMode) is the toggle here: AUTO is automorph on, OFF off', 'op.face': 'HI-RES\'s TABLE card shows TONE or MORPH; LO-RES lists both, one under the other' });
-const PLIST = { glideMode: () => D.GLIDE_MODES, filter: () => D.FILTERS, panMode: () => M.PANMODES || ['CENTRE'], rate: () => D.DAC_RATES, law: () => D.DAC_LAWS };
+const PLIST = /** @type {Record<string, () => string[]>} */ ({ glideMode: () => D.GLIDE_MODES, filter: () => D.FILTERS, panMode: () => M.PANMODES || ['CENTRE'], rate: () => D.DAC_RATES, law: () => D.DAC_LAWS });
 LO.opts['machine.dac'] = () => D.DAC_MODES.slice();
 LO.gets['machine.dac'] = () => Math.max(0, D.DAC_MODES.indexOf((M.song.machine || {}).dac || 'CLEAN'));
 LO.opts['track.dac'] = () => ['SONG: ' + ((M.song.machine || {}).dac || 'CLEAN')].concat(D.DAC_MODES);
 LO.gets['track.dac'] = () => Math.max(0, ['SONG'].concat(D.DAC_MODES).indexOf((M.song.tracks[U.track] || {}).dac || 'SONG'));
 LO.opts['song.tuning'] = () => V.tuningOpts(M.song.tuning).map(o => o.label);
 LO.gets['song.tuning'] = () => V.tuningAt(M.song.tuning);
-LO.opts['track.tuning'] = () => V.tuningOpts((M.song.tracks[U.track] || {}).tuning, { label: 'SONG: ' + ((M.song.tuning || {}).name || 'EQUAL') }).map(o => o.label);
+LO.opts['track.tuning'] = () => V.tuningOpts((M.song.tracks[U.track] || {}).tuning, /** @type {TuningOpt} */ ({ label: 'SONG: ' + ((M.song.tuning || {}).name || 'EQUAL') })).map(o => o.label);
 LO.gets['track.tuning'] = () => { const t = (M.song.tracks[U.track] || {}).tuning; return t ? V.tuningAt(t) : 0; };
 LO.opts['patch.value'] = a => (PLIST[a.key] ? PLIST[a.key]() : []).slice();
 LO.opts['op.table'] = () => D.tableSets(M.song).map(s => s.name);
 LO.gets['op.table'] = a => Math.max(0, D.tableSets(M.song).findIndex(s => s.name === (V.patch().ops[a.k] || {}).table));
 
 // a field of the operator, a bar (or a choice when it names one)
-const fmtOf = (T, key) => (T[key] || [])[4] || undefined;
+const fmtOf = (/** @type {Record<string, SoundField>} */ T, /** @type {string} */ key) => (T[key] || [])[4] || undefined;
+/** @param {number} k @param {string} key @param {string | null} [label] */
 const opRow = (k, key, label) => { const op = V.patch().ops[k], F = SL().OPF[key] || [key.toUpperCase()];
   if (opList(op, key)) return { pick: 'op.value', args: { k, key }, label: label || F[0] };
   return { bar: 'op.value', args: { k, key }, label: label || F[0], col: 'op' + (op.type || 'OFF'), o: fmtOf(SL().OPF, key) ? { fmt: fmtOf(SL().OPF, key) } : {} }; };
-const toggle = (k, key, label) => { const op = V.patch().ops[k]; return B('op.value', { k, key, value: op[key] ? 0 : 1 }, label, null, { on: !!op[key], col: 'select' }); };
+const toggle = (/** @type {number} */ k, /** @type {string} */ key, /** @type {string} */ label) => { const op = V.patch().ops[k]; return B('op.value', { k, key, value: op[key] ? 0 : 1 }, label, null, { on: !!op[key], col: 'select' }); };
+/** @param {string} key @param {string} [label] */
 const pRow = (key, label) => PLIST[key] ? { pick: 'patch.value', args: { key }, label: label || SL().PF[key][0] } : { bar: 'patch.value', args: { key }, label: label || SL().PF[key][0], col: 'amber', o: fmtOf(SL().PF, key) ? { fmt: fmtOf(SL().PF, key) } : {} };
+/** @type {S88LoApi['soundEnvRows']} */
 const envRows = (where, k, e) => [
-  { h: 34, draw: (x, y, w, h) => { G.well(x, y, w, h, 'well'); const tot = (e.a || 0) + (e.d || 0) + (e.r || 0) + 300, sx = v => Math.round(x + 2 + v / tot * (w - 5)), top = y + 3, bot = y + h - 3, sy = Math.round(bot - (bot - top) * (e.s || 0) / 100);
+  { h: 34, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => { G.well(x, y, w, h, 'well'); const tot = (e.a || 0) + (e.d || 0) + (e.r || 0) + 300, sx = (/** @type {number} */ v) => Math.round(x + 2 + v / tot * (w - 5)), top = y + 3, bot = y + h - 3, sy = Math.round(bot - (bot - top) * (e.s || 0) / 100);
     const pts = [[x + 2, bot], [sx(e.a || 0), top], [sx((e.a || 0) + (e.d || 0)), sy], [sx((e.a || 0) + (e.d || 0) + 300), sy], [sx(tot), bot]]; G.alpha(0.45); G.fillPoly(pts, 't3'); G.alpha(1); G.poly(pts, 'wellHi', 1); } },
   { row: ['a', 'd'].map(key => ({ bar: 'env.value', args: { where, k, key }, label: { a: 'ATTACK', d: 'DECAY' }[key], col: 't3', o: { fmt: SL().ENVF[key][4] } })) },
   { row: ['s', 'r'].map(key => ({ bar: 'env.value', args: { where, k, key }, label: { s: 'SUSTAIN', r: 'RELEASE' }[key], col: 't3', o: { fmt: SL().ENVF[key][4] } })) },
@@ -57,6 +61,7 @@ const envRows = (where, k, e) => [
 LO.soundEnvRows = envRows; // (MOD's envelope is the same rows)
 
 // ======================================================================= SOUND
+/** @param {Rect} r @param {LoPage} p */
 function main(r, p) {
   const b = LO.header(r, p), drum = V.drum(), pt = V.patch(), tr = V.tr();
   const rows = /** @type {any[]} */ ([
@@ -68,13 +73,13 @@ function main(r, p) {
   ]);
   if (drum) {
     rows.push({ head: 'PADS' });
-    for (let h = 0; h < 2; ++h) rows.push({ row: [0, 1, 2, 3].map(j => { const i = h * 4 + j; return B('sound.pad', { pad: i }, (i + 1) + ' ' + ((tr.kit[i] || {}).name || ''), null, { on: U.pad === i, col: G.TRACK[U.track % 8], ink: 'ink' }); }) });
+    for (let h = 0; h < 2; ++h) rows.push({ row: [0, 1, 2, 3].map(j => { const i = h * 4 + j; return B('sound.pad', { pad: i }, (i + 1) + ' ' + ((/** @type {any[]} */ (tr.kit)[i] || {}).name || ''), null, { on: U.pad === i, col: G.TRACK[U.track % 8], ink: 'ink' }); }) });
     rows.push({ row: [B('lo.sheet', { kind: 'padSounds' }, 'A DRUM SOUND FOR PAD ' + (U.pad + 1), 'oDRUM')] });
   }
   rows.push({ text: 'SOUND ' + (pt.name || '') + (drum ? ', PAD ' + (U.pad + 1) : '') + '. ' + (pt.ops || []).filter(o => o && o.type !== 'OFF').length + ' OPERATORS', col: 'g5' });
   LO.form('lo.snd', b, rows.map(wide));
 }
-const presetSheet = cx => () => { const pk = V.presetPicker(cx), items = []; let cat = null;
+const presetSheet = (/** @type {PresetContext} */ cx) => () => { const pk = V.presetPicker(cx), /** @type {LoItem[]} */ items = []; let cat = /** @type {string | null} */ (null);
   if (pk.for === 'patch') items.push({ label: 'INIT', icon: 'init', cmd: 'sound.init' });
   pk.items.forEach(it => { if (it.cat !== cat) { items.push({ head: it.cat || 'PRESETS' }); cat = it.cat; } items.push({ label: pk.for === 'pad' ? ((it.rec.patch && it.rec.patch.name) || it.name) : it.name, hint: it.src === 'USER' ? 'USER' : '', cmd: 'preset.load', args: Object.assign({ name: it.name }, cx) }); });
   return { title: pk.title || 'PRESETS', items }; };
@@ -82,6 +87,7 @@ LO.SHEETS.soundPresets = () => presetSheet(V.drum() ? { for: 'kit' } : { for: 'p
 LO.SHEETS.padSounds = () => presetSheet({ for: 'pad', pad: U.pad })();
 
 // ======================================================================= OPERATOR: one at a time
+/** @param {Rect} r @param {LoPage} p */
 function operator(r, p) {
   const b = LO.header(r, p), pt = V.patch(), k = clamp(U.op | 0, 0, 3), op = pt.ops[k] || {}, t = op.type || 'OFF', A = D.ALGOS[pt.algo] || D.ALGOS[0], heard = A.out.includes(k);
   const rows = /** @type {any[]} */ ([
@@ -111,7 +117,7 @@ function operator(r, p) {
     const wv = op.wave | 0, noise = t === 'OSC' && M.isNoiseWave(wv), clocked = [6, 7, 36, 37, 38].includes(wv);
     const oscMore = noise ? ['pos'].concat(wv === M.W.VELVET || wv === M.W.CRACKLE ? ['dens'] : []) : ([3, 5, 11, 12].includes(wv) ? ['pw'] : M.WAVE_SHAPES[wv] ? ['pos'] : []).concat(['fb', 'sub']);
     const more = { OSC: oscMore, FM: ['fb', 'pos', 'bend'], TABLE: [], PD: ['pos'], PLUCK: ['pos', 'damp'], SAMPLE: ['rrMode', 'start'], VOICE: [], DRUM: ['pos', 'snap'] }[t] || [];
-    if (t === 'OSC' && wv === M.W.ADDITIVE) rows.push({ h: 44, draw: (x, y, w, h) => V.partialsBox(op, k, x, y, w, h, 'opOSC') });
+    if (t === 'OSC' && wv === M.W.ADDITIVE) rows.push({ h: 44, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => V.partialsBox(op, k, x, y, w, h, 'opOSC') });
     if (t === 'TABLE') { // X, Y and Z named for the cube's axes, what moves each in the label (14.8); MORPH: OFF, ENV or AUTO
       const d = V.morph.dims(op), cube = d[1] > 1 || d[2] > 1, drv = V.morph.drivers(pt, k);
       (cube ? [0, 1, 2] : [0]).forEach(a => rows.push(opRow(k, ['pos', 'posY', 'posZ'][a], (cube ? V.morph.axisName(op, a) : 'X') + (drv[a] ? ' · ' + drv[a] : ''))));
@@ -119,7 +125,7 @@ function operator(r, p) {
     }
     more.forEach(key => rows.push(opRow(k, key, t === 'PD' && key === 'pos' ? 'DCW' : (t === 'DRUM' || t === 'PLUCK') && key === 'pos' ? (t === 'DRUM' ? 'TONE' : 'BRIGHT') : t === 'FM' && key === 'pos' ? 'SHAPE' : t === 'OSC' && key === 'pos' ? (noise ? 'TONE' : 'SHAPE') : null)));
     // (spec 57) a kind's fields, from the engine's table (M.KINDS)
-    M.kindFields(op).forEach(q => rows.push(q[0] === 'partials' ? { h: 44, draw: (x, y, w, h) => V.partialsBox(/** @type {any} */ (op), k, x, y, w, h, 'op' + t) } : q[0] === 'sample' ? B('lo.sheet', { kind: 'opSample', k }, q[1] + ' ' + D.sampleLabel(op), 'oSAMPLE') : q[0] === 'table' ? { pick: 'op.table', args: { k }, label: 'SET' } : opRow(k, q[0], q[1])));
+    M.kindFields(op).forEach(q => rows.push(q[0] === 'partials' ? { h: 44, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => V.partialsBox(/** @type {any} */ (op), k, x, y, w, h, 'op' + t) } : q[0] === 'sample' ? B('lo.sheet', { kind: 'opSample', k }, q[1] + ' ' + D.sampleLabel(op), 'oSAMPLE') : q[0] === 'table' ? { pick: 'op.table', args: { k }, label: 'SET' } : opRow(k, q[0], q[1])));
     const pitched = /** @type {any[]} */ (['FM', 'TABLE', 'PD', 'PLUCK']).includes(t) || !!M.KINDS[t] || (t === 'OSC' && (!noise || clocked));
     if (pitched) { ratio().forEach(x => rows.push(x)); rows.push(opRow(k, 'fine')); }
     if (t === 'SAMPLE') { // (section 31) COARSE beside FINE; ROOT; a chop's slice
@@ -150,15 +156,16 @@ LO.SHEETS.programs = () => { const tr = V.tr();
   return { title: tr.name + ' · TRACK SOUNDS', items: [{ label: 'ADD A TRACK SOUND', icon: 'plus', cmd: 'program.keep', args: {} }].concat(...(tr.programs || []).map((g, i) => [
     { label: 'EDIT SOUND ' + (i + 2) + ' · ' + g.name, icon: 'pSound', cmd: 'program.edit', args: { p: i + 1 } }, { label: 'REMOVE SOUND ' + (i + 2) + ' · ' + g.name, icon: 'trash', cmd: 'program.remove', args: { p: i + 1 } }])) }; };
 // an OSC's waves, by family (section 31)
-LO.SHEETS.opWave = sh => { const op = V.patch().ops[sh.k] || {}, items = [];
+LO.SHEETS.opWave = sh => { const op = V.patch().ops[sh.k] || {}, /** @type {LoItem[]} */ items = [];
   (M.WAVE_FAMILIES || []).forEach(f => { items.push({ head: f.name }); f.waves.forEach(w => items.push({ label: M.WAVES[w], cmd: 'op.value', args: { k: sh.k, key: 'wave', value: w }, on: (op.wave | 0) === w })); });
   return { title: 'OPERATOR ' + OPN[sh.k] + ': A WAVE', items }; };
 LO.SHEETS.opKind = sh => ({ title: 'OPERATOR ' + OPN[sh.k] + ' IS', items: D.OPTYPES.map(ty => ({ label: ty, icon: 'T_' + ty, hint: (M.OP_COST || {})[ty] ? M.OP_COST[ty] + ' SLOTS' : '', cmd: 'op.kind', args: { k: sh.k, type: ty }, on: ((V.patch().ops[sh.k] || {}).type || 'OFF') === ty })) });
-LO.SHEETS.opSample = sh => { const gs = D.sampleGroups(), items = [], op = V.patch().ops[sh.k] || {};
+LO.SHEETS.opSample = sh => { const gs = D.sampleGroups(), /** @type {LoItem[]} */ items = [], op = V.patch().ops[sh.k] || {};
   D.sampleCats().forEach(cat => { const l = gs.filter(g => g.cat === cat); if (!l.length) return; items.push({ head: cat }); l.forEach(g => items.push({ label: g.group, hint: g.zones > 1 ? g.zones + ' ZONES' : '', cmd: 'op.sample', args: { k: sh.k, group: g.group }, on: D.sampleLabel(op) === g.group })); });
   return { title: 'OPERATOR ' + OPN[sh.k] + ': A SAMPLE', items }; };
 
 // ======================================================================= ALGORITHM: the twelve as tiles
+/** @param {Rect} r @param {LoPage} p */
 function algorithm(r, p) {
   const b = LO.header(r, p), pt = V.patch(), kinds = (pt.ops || []).map(o => (o && o.type) || 'OFF'), x = b.x + 2, w = b.w - 4;
   const played = D.algoPlayed(D.ALGOS[pt.algo] || D.ALGOS[0], M.opLayers ? M.opLayers(pt, V.tr().mode) : [], pt); // (a layer lifted out)
@@ -174,6 +181,7 @@ function algorithm(r, p) {
 }
 
 // ======================================================================= VOICE: glide, filter, DAC
+/** @param {Rect} r @param {LoPage} p */
 function voice(r, p) {
   const b = LO.header(r, p), drum = V.drum();
   LO.form('lo.vc', b, [

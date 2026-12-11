@@ -40,7 +40,7 @@ interface RampLocal { set(v: number): unknown }
 interface FxSlot { type: string; p: number[]; ret: number; sync: number; div?: number; feed?: number; [k: string]: unknown }
 /** every part's INIT (A.INIT) */
 interface InitParts {
-  song(): Song;
+  song(): SongData;
   track(i: number): Track;
   pattern(name?: string, len?: number): Pattern;
   patch(): Patch;
@@ -333,7 +333,7 @@ interface BlocksChannel {
   // the chip's part (os/hires/channel.js)
   preview(n: number): VidVideo | null;
   grab(): void;
-  bandFor(b: { music: string }, n: number, loop: number): Promise<Song>;
+  bandFor(b: { music: string }, n: number, loop: number): Promise<SongData>;
   step(now: number): boolean;
   start(now: number): Promise<unknown> | undefined;
 }
@@ -347,7 +347,7 @@ interface BlocksParts {
   thumbs: (HTMLCanvasElement | null)[];
   log(line: string): void;
   nextOf(n: number, loop: number): { i: number; loop: number } | null;
-  ahead: Map<string, Promise<Song>>;
+  ahead: Map<string, Promise<SongData>>;
   music(b: ChannelBox, n: number, loop: number): Promise<void>;
   rnd(r: () => number, n: number): number;
   boxGen(f?: ((c: CommandCtx, r: () => number) => CommandArgs) | undefined): (c: CommandCtx, r: () => number) => CommandArgs | null;

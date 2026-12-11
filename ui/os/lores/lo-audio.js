@@ -58,7 +58,7 @@ function editView(r, p) {
       if (a.drag) { G.alpha(0.35); G.fill(Math.min(...a.drag), y, Math.abs(a.drag[1] - a.drag[0]), h, 'amber'); G.alpha(1); }
     } },
     { row: [B('audio.selectAll', {}, 'ALL', 'check'), B('audio.selectNone', {}, 'NONE', 'del'), B('audio.trim', {}, 'TRIM', 'ruler'), B('audio.untrim', {}, 'WHOLE', 'jump')] },
-    { row: [B('audio.split', {}, 'CUT HERE', 'del'), B('audio.join', {}, 'SPLICE', 'link'), { num: 'audio.angle', label: 'ANGLE', o: { min: 0, max: 500, step: 5, fmt: v => v + ' MS' } }] }, // (THE TAPE STUDIO's razor blade)
+    { row: [B('audio.split', {}, 'CUT HERE', 'del'), B('audio.join', {}, 'SPLICE', 'link'), { num: 'audio.angle', label: 'ANGLE', o: { min: 0, max: 500, step: 5, fmt: (/** @type {number} */ v) => v + ' MS' } }] }, // (THE TAPE STUDIO's razor blade)
     ...pairs,
     { row: [{ num: 'audio.gain', label: 'GAIN BY', o: { min: -48, max: 24, step: 0.5, fmt: (/** @type {number} */ v) => (v > 0 ? '+' : '') + v + ' DB' } }, { pick: 'audio.fx', label: 'EFFECT' }] },
     { row: [B('audio.effect', {}, 'APPLY THE EFFECT', 'bake'), B('audio.cube', {}, 'CUBE', 'cube16')] },

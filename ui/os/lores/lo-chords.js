@@ -10,12 +10,12 @@ const clamp = Host.clamp;
 /** @type {LoBtnCell} */
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
 const fill = (/** @type {LoCell[]} */ row, /** @type {number} */ n) => row.concat(Array(Math.max(0, n - row.length)).fill(null).map(() => ({ draw() {} })));
-LO.opts['chords.pick'] = () => /** @type {Prog[]} */ (M.song.progs).map(p => p.name || '');
+LO.opts['chords.pick'] = () => M.song.progs.map(p => p.name || '');
 
 /** @param {Rect} r @param {LoPage} p */
 function sequence(r, p) {
-  const b = LO.header(r, p), s = M.song; U.chords.p = clamp(U.chords.p | 0, 0, Math.max(0, /** @type {Prog[]} */ (s.progs).length - 1));
-  const pi = U.chords.p, pr = /** @type {Prog[]} */ (s.progs)[pi], rows = /** @type {LoRow[]} */ ([]);
+  const b = LO.header(r, p), s = M.song; U.chords.p = clamp(U.chords.p | 0, 0, Math.max(0, s.progs.length - 1));
+  const pi = U.chords.p, pr = s.progs[pi], rows = /** @type {LoRow[]} */ ([]);
   rows.push({ row: [{ pick: 'chords.pick', label: 'SEQUENCE', w: '3fr' }, B('prog.rename', { p: pi }, '', 'rename', { w: 30 })] });
   if (pr) {
     const tiles = pr.chords.map((ch, i) => B('chord.select', { p: pi, i }, H.name(ch, s) + ' · ' + ch.beats, null, { on: U.chords.sel === i, col: 'amber', ink: 'ink', tip: H.name(ch, s) + ', ' + ch.beats + ' beats: tap to open it', click: () => { C.exec('chord.select', { p: pi, i }); C.exec('lo.view', { page: 'chords', v: 'chord' }); } }));
@@ -32,10 +32,10 @@ function sequence(r, p) {
 // (the library as HI-RES's: the song's genres first, a caption each, then the general one)
 LO.SHEETS.progLibrary = () => ({ title: 'A NEW SEQUENCE FROM', items: V.chordLib(M.song).map((l, lib) => 'head' in l ? { head: l.head } : { label: l.name, hint: l.text, icon: 'star', cmd: 'prog.library', args: { lib } }) });
 LO.FEATURES.chords = Object.assign(LO.FEATURES.chords || {}, { "the library, the song's genres first": 'chords' }); // (LIBRARY's sheet: V.chordLib, as HI-RES's)
-LO.SHEETS.progScenes = sh => { const s = M.song, pr = /** @type {Prog[]} */ (s.progs)[sh.p]; return { title: 'SCENES THAT PLAY ' + ((pr || {}).name || ''), items: s.scenes.map((sc, k) => ({ label: sc.name, hint: (V.progOfScene(s, sc) || {}).name || '', on: V.progOfScene(s, sc) === pr, cmd: 'scene.prog', args: { k, p: sh.p } })) }; };
+LO.SHEETS.progScenes = sh => { const s = M.song, pr = s.progs[sh.p]; return { title: 'SCENES THAT PLAY ' + ((pr || {}).name || ''), items: s.scenes.map((sc, k) => ({ label: sc.name, hint: (V.progOfScene(s, sc) || {}).name || '', on: V.progOfScene(s, sc) === pr, cmd: 'scene.prog', args: { k, p: sh.p } })) }; };
 
 // the picks of the chord opened: each command takes {p, i, value}
-const cur = () => { const s = M.song, pr = /** @type {Prog[]} */ (s.progs)[U.chords.p]; return pr && pr.chords[U.chords.sel]; };
+const cur = () => { const s = M.song, pr = s.progs[U.chords.p]; return pr && pr.chords[U.chords.sel]; };
 LO.opts['chord.inv'] = () => ['ROOT POSITION', 'FIRST', 'SECOND', 'THIRD'];
 LO.gets['chord.inv'] = () => { const ch = cur(); return ch ? /** @type {number} */ (ch.inv) | 0 : 0; };
 LO.opts['chord.bass'] = () => H.ROOTS.slice();
@@ -43,7 +43,7 @@ LO.gets['chord.bass'] = () => { const ch = cur(); return ch && ch.bass ? H.ROOTS
 
 /** @param {Rect} r @param {LoPage} p */
 function chord(r, p) {
-  const b = LO.header(r, p), s = M.song, pi = U.chords.p, pr = /** @type {Prog[]} */ (s.progs)[pi], i = U.chords.sel, ch = pr && pr.chords[i];
+  const b = LO.header(r, p), s = M.song, pi = U.chords.p, pr = s.progs[pi], i = U.chords.sel, ch = pr && pr.chords[i];
   if (!ch) {
     const tiles = pr ? pr.chords.map((c2, k) => B('chord.select', { p: pi, i: k }, H.name(c2, s), null, { col: 'amber', ink: 'ink' })) : [], rows = /** @type {LoRow[]} */ ([{ text: 'TAP A CHORD TO OPEN IT', col: 'g5' }]);
     for (let k = 0; k < tiles.length; k += 4) rows.push({ row: fill(tiles.slice(k, k + 4), 4) });

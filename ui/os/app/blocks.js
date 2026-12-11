@@ -164,7 +164,7 @@ const nextOf = (/** @type {number} */ n, /** @type {number} */ loop) => {
 };
 // the music: kept going when the next box wants the same (your song plays on through boxes); a song the band makes is
 // made while the box before plays (made ahead), so it starts on time
-const playSong = (/** @type {Song} */ song) => {
+const playSong = (/** @type {SongData} */ song) => {
   if (A.playing && A.playing() && M.stop) M.stop();
   window.S88Doc.load(song); // (not undoable, and the history cleared: a night's songs are not undo steps)
   U.arrange.at = 0;

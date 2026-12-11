@@ -45,17 +45,17 @@ const genreRec = name => {
 };
 const famCol = (/** @type {string} */ f) => FAM_COL[(GS.famIdx[f] || 0) % FAM_COL.length];
 // a whole new song for the genre at a seed (its own tracks and sounds, effects, tempo, scenes and chords)
-/** @param {string} name @param {number} seed @returns {Promise<Song>} */
+/** @param {string} name @param {number} seed @returns {Promise<SongData>} */
 async function makeSong(name, seed) {
   const band = bandApi();
   // a blank song of just the band (drums, bass, keys, lead) for the composer to fill: nothing of the old one stays
   const blank = A.INIT.song(); blank.tracks = [blank.tracks[0], blank.tracks[1], blank.tracks[2], blank.tracks[5]].map((t, i) => Object.assign(t, { name: ROLES[i], midiCh: i + 1 }));
   blank.scenes[0].pats = [0, 0, 0, 0];
   const fresh = window.S88Schema.toV2(window.S88Schema.migrate(blank));
-  /** @type {Song | null} */
+  /** @type {SongData | null} */
   let out = band.stub ? null : await band.build(fresh, Object.assign({ genre: name, seed }, buildOpts()));
   if (!out) out = stubBuild(name, seed);
-  /** @type {Song} */
+  /** @type {SongData} */
   let song = typeof out === 'string' ? JSON.parse(out) : out;
   song.band = Object.assign({}, song.band || {}, { genre: name, seed });
   return smartMixBuilt(song, name);
@@ -103,7 +103,7 @@ C.defs('band', [
   { id: 'band.toArrange', args: {}, label: 'OPEN IN ARRANGE', icon: 'pSong', tip: 'See this song on ARRANGE', gen: () => ({}), run: () => { A.toArrange(); } },
 ]);
 // without the composer: the genre's tempo, key and chords on an empty song
-/** @param {string} name @param {number} seed @returns {Song} */
+/** @param {string} name @param {number} seed @returns {SongData} */
 function stubBuild(name, seed) {
   const rec = genreRec(name) || /** @type {Partial<GenreRow>} */ ({}), s = A.INIT.song();
   s.name = name.slice(0, 20); s.bpm = rec.bpm || 120; s.swing = rec.swing ? clamp(50 + rec.swing, 50, 75) : 50; s.key = rec.key || 0;

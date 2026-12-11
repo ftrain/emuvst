@@ -1,7 +1,7 @@
 {
   // TypeScript's checker over the screen's JS, strict, no build step: nothing is emitted, the files run as written.
-  // A file is checked when it is listed here: since 2026-12-09 the whole screen but LO-RES (parked; tsconfig.ui.json and
-  // its baseline hold it), each module's global typed by its interface in ui/types (no module is `any`).
+  // A file is checked when it is listed here: the whole screen (LO-RES's files too, since 2026-12-11), each module's
+  // global typed by its interface in ui/types (no module is `any`).
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
@@ -145,6 +145,16 @@
     "ui/os/lores/lo-driver.js",
     "ui/os/lores/lo-play.js",
     "ui/os/lores/lo-parity.js",
-    "ui/os/lores/lo-frame.js"
+    "ui/os/lores/lo-frame.js",
+    "ui/os/lores/lo-voice.js",
+    "ui/os/lores/lo-paint.js",
+    "ui/os/lores/lo-arrange.js",
+    "ui/os/lores/lo-sound.js",
+    "ui/os/lores/lo-mix.js",
+    "ui/os/lores/lo-table.js",
+    "ui/os/lores/lo-notes.js",
+    "ui/os/lores/lo-motion.js",
+    "ui/os/lores/lo-console.js",
+    "ui/os/lores/lo-vid.js"
   ]
 }

@@ -4,15 +4,16 @@
 // vowel square by touch, its pull and its path), THROAT (the tract as it sings, or the cube and the singer in it).
 (function () {
 'use strict';
-const M = window.S88, K = window.S88K, D = window.S88D, V = window.S88V, C = window.S88C, LO = V.lo;
+const M = window.S88, K = window.S88K, D = window.S88D, V = window.S88V, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const ENG_SHORT = ['K', 'T', 'F', 'C'];
-const voiceOp = () => (V.patch().ops || []).find(o => o && o.type === 'VOICE');
+/** @returns {Partial<Operator>} */
+const voiceOp = () => (V.patch().ops || []).find(o => o && o.type === 'VOICE') || {};
 LO.opts['voice.singerEngine'] = () => ['KLATT', 'TUBE', 'FOF', 'CUBE'];
-LO.gets['voice.singerEngine'] = a => { const o = voiceOp() || {}, e = (o.seng || [])[a.s | 0]; return e != null && e >= 0 ? e : o.engine | 0; };
+LO.gets['voice.singerEngine'] = a => { const o = voiceOp(), e = (o.seng || [])[a.s | 0]; return e != null && e >= 0 ? e : o.engine | 0; };
 LO.opts['voice.wave'] = () => D.tableSets(M.song).map(s => s.name);
-LO.gets['voice.wave'] = () => Math.max(0, D.tableSets(M.song).findIndex(s => s.name === (voiceOp() || {}).table));
+LO.gets['voice.wave'] = () => Math.max(0, D.tableSets(M.song).findIndex(s => s.name === voiceOp().table));
 LO.opts['voice.pathLoop'] = () => ['ONCE', 'LOOP', 'BACK AND FORTH'];
-LO.gets['voice.pathLoop'] = () => ((voiceOp() || {}).morph || {}).loop | 0;
+LO.gets['voice.pathLoop'] = () => /** @type {number} */ ((voiceOp().morph || {}).loop) | 0;
 // (the vowel square's path: a VOICE operator, a point aimed, then its legs and its switches)
 const MAKE = /** @type {any[]} */ ([['op.kind', { type: 'VOICE' }]]), AIM = MAKE.concat([['voice.aim', {}]]), PATH = AIM.concat([['voice.aimPoint', {}]]);
 LO.PATHS = LO.PATHS || {};
@@ -34,13 +35,13 @@ LO.VOICE_VIEWS = [
   { key: 'own', name: 'THE VOICE', linked: true, parent: 'op', covers: ['voice.keep'].concat(window.S88App.VOICE_FIELDS.map(k => 'voice.own.' + k)) },
 ];
 // the VOICES list: the factory's and yours (the HI-RES menu's items, a row each)
-LO.SHEETS.voices = () => ({ title: 'VOICES', items: window.S88App.voiceItems().map(it => it.sep ? (it.label ? { head: it.label } : null) : it.cmd === 'voice.keep' ? { label: 'SAVE THIS VOICE…', icon: 'save', cmd: 'voice.keep' } : { label: it.args.name, cmd: it.cmd, args: it.args }).filter(Boolean) });
+LO.SHEETS.voices = () => ({ title: 'VOICES', items: /** @type {LoItem[]} */ (window.S88App.voiceItems().map(it => it.sep ? (it.label ? { head: it.label } : null) : it.cmd === 'voice.keep' ? { label: 'SAVE THIS VOICE…', icon: 'save', cmd: 'voice.keep' } : { label: /** @type {CommandArgs} */ (it.args).name, cmd: it.cmd, args: it.args }).filter(Boolean)) });
 // (the rest: a VOICE operator chosen first, so OPERATOR links to the three views)
 ['voice.wave', 'voice.wavePos'].forEach(id => { LO.PATHS[id] = MAKE.concat([['voice.glottis', { value: 1 }]]); }); // (a wavetable glottis)
 LO.VOICE_VIEWS.forEach(vw => vw.covers.forEach(id => { if (id.startsWith('voice.') && !LO.PATHS[id]) LO.PATHS[id] = MAKE; }));
 LO.voiceView = (r, p, v) => {
   if (!LO.VOICE_VIEWS.some(x => x.key === v)) return false;
-  const b = LO.header(r, p), pt = V.patch(), k = (pt.ops || []).findIndex(q => q && q.type === 'VOICE'), o = pt.ops[k] || {}, tr = V.tr(), rows = [];
+  const b = LO.header(r, p), pt = V.patch(), k = (pt.ops || []).findIndex(q => q && q.type === 'VOICE'), o = pt.ops[k] || {}, tr = V.tr(), /** @type {LoRows} */ rows = [];
   if (k < 0) { // no singer yet: an operator made one (the first empty, else the one chosen)
     const free = Math.max(0, (pt.ops || []).findIndex(q => !q || (q.type || 'OFF') === 'OFF')), kk = (pt.ops || []).some(q => !q || (q.type || 'OFF') === 'OFF') ? free : (V.U || {}).op | 0;
     rows.push({ text: 'NO SINGER IN THIS SOUND', col: 'g4' });
@@ -50,7 +51,7 @@ LO.voiceView = (r, p, v) => {
     rows.push({ row: [{ label: words ? '“' + words + '”' : 'NO WORDS YET', col: words ? 'ink' : 'g5', w: '3fr' }, { btn: { cmd: 'voice.say', label: 'SAY IT', icon: 'speaker' } }] });
     rows.push({ row: [{ num: 'voice.singers', label: 'SINGERS' }, { pick: 'voice.harmony', label: 'SING' }], h: 34 });
     rows.push({ pick: 'voice.engine', label: 'ENGINE' });
-    rows.push({ row: [0, 1, 2, 3].map(s => s < (o.choir || 1) ? { pick: 'voice.singerEngine', args: { s }, label: String(s + 1), fmt: q => ENG_SHORT[q] } : { label: '' }) });
+    rows.push({ row: [0, 1, 2, 3].map(s => s < (o.choir || 1) ? { pick: 'voice.singerEngine', args: { s }, label: String(s + 1), fmt: (/** @type {number} */ q) => ENG_SHORT[q] } : { label: '' }) });
     rows.push({ head: 'TOGETHER' });
     ['voice.just', 'voice.scatter', 'voice.spread', 'voice.blend', 'voice.stage', 'voice.inhale', 'voice.shape', 'voice.diction', 'voice.cons', 'voice.legato'].forEach(cmd => rows.push({ bar: cmd, col: 'select' }));
   } else if (v === 'own') {
@@ -58,8 +59,8 @@ LO.voiceView = (r, p, v) => {
     window.S88App.VOICE_FIELDS.forEach(k => rows.push({ bar: 'voice.own.' + k, col: 'select' }));
   } else if (v === 'throat') {
     // the picture the height of the page (nothing to scroll), HI-RES's three tabs a column beside it
-    const h = Math.max(84, b.h - LO.GAP), bw = 72, show = (V.U.voiceThroat | 0);
-    rows.push({ h, draw: (x, y, w) => { const pw = w - bw - LO.GAP, bh = Math.min(LO.ROW + 8, Math.floor((h - 2 * LO.GAP) / 3));
+    const h = Math.max(84, b.h - LO.GAP), bw = 72, show = (/** @type {number} */ (V.U.voiceThroat) | 0);
+    rows.push({ h, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w) => { const pw = w - bw - LO.GAP, bh = Math.min(LO.ROW + 8, Math.floor((h - 2 * LO.GAP) / 3));
       [1, 2, 0].forEach((sv, i) => LO.btn('lo.vc.show' + sv, x + pw + LO.GAP, y + i * (bh + LO.GAP), bw, bh, { cmd: 'voice.show', args: { v: sv }, label: ['SQUARE', 'THROAT', 'CUBE'][sv], icon: null, col: 'select' }));
       if (show === 1) V.tractView('lo.vc.tract', x, y, pw, h);
       else if (show === 2) V.cubeView('lo.vc.cube', x, y, pw, h);
@@ -72,7 +73,7 @@ LO.voiceView = (r, p, v) => {
     ['voice.coarse', 'voice.fine', 'voice.vib', 'voice.rate', 'voice.vibRate', 'voice.vibDelay', 'voice.vibReg', 'voice.scoop', 'voice.overshoot', 'voice.whistle', 'voice.wharm'].forEach(cmd => rows.push({ bar: cmd, col: 'select' }));
   } else {
     const side = 112;
-    rows.push({ h: side, draw: (x, y, w) => V.vowelSquare('lo.vc.sq', x + (w - side) / 2, y, side, { legs: false }) });
+    rows.push({ h: side, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w) => V.vowelSquare('lo.vc.sq', x + (w - side) / 2, y, side, { legs: false }) });
     rows.push({ row: [{ btn: { cmd: 'voice.aim', label: 'AIM' } }, { btn: { cmd: 'voice.pathOn', label: 'ON' } }, { btn: { cmd: 'voice.pathClear', label: 'CLEAR' } }] });
     rows.push({ bar: 'voice.pull', col: 'select' });
     rows.push({ bar: 'voice.vowel', col: 'select' });
