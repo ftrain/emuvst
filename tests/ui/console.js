@@ -40,6 +40,37 @@ module.exports = (H, assert) => {
       await run('where'); assert(said().some(s => /^PAGE /.test(s)), 'where');
     } finally { C.exec('transport.stop', {}); A.consoleReset(); A.setSong(start); H.frames(1); }
   };
+  T['console: composing: a line of notes written and heard, a selection shown and moved, harmonized, links followed, each one undo step'] = async () => {
+    const start = V.clone(M.song); A.consoleReset();
+    try {
+      const t = M.song.tracks.findIndex(x => x.mode !== 3 && x.mode !== 4 && x.patterns && x.patterns.length);
+      assert(t >= 0, 'a melodic track');
+      const pat = () => { const tr = M.song.tracks[t]; return tr.patterns[tr.cur || 0]; };
+      const ns = sp => pat().notes.filter(x => x.s >= sp[0] && x.s < sp[1]).map(x => [x.s, x.n, Math.round(x.l)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      await run('in track ' + (t + 1)); await run('at bar 1');
+      const h = Doc.history.length;
+      assert((await run('= c4 d e g')).ok && JSON.stringify(ns([0, 16])) === JSON.stringify([[0, 60, 4], [4, 62, 4], [8, 64, 4], [12, 67, 4]]), 'a bar written as four notes: ' + JSON.stringify(ns([0, 16])));
+      assert(Doc.history.length === h + 1, 'one undo step');
+      assert(said().some(s => /^BAR 1: c4? d e g$/.test(s)) && said().some(s => /^\[1\] HEAR/.test(s)), 'said back, and what next as links: ' + said().join('|'));
+      await run('sel bar 1'); await run('show'); assert(/^= c4? d e g$/.test(U.console.prefill), 'show puts the line in the field to edit: ' + U.console.prefill);
+      await run('up 2'); assert(JSON.stringify(ns([0, 16]).map(x => x[1])) === '[62,64,66,69]', 'up 2: ' + JSON.stringify(ns([0, 16])));
+      await run('undo'); assert(JSON.stringify(ns([0, 16]).map(x => x[1])) === '[60,62,64,67]', 'undone whole');
+      await run('harm'); assert(ns([0, 16]).length === 8, 'harm: a voice a third above: ' + JSON.stringify(ns([0, 16])));
+      await run('1'); assert(said().some(s => /^= hear/.test(s)) && said().some(s => /^HEARING BAR 1/.test(s)), 'a number follows its link: ' + said().join('|'));
+      await run('undo'); await run('2'); assert(U.console.log.some(e => e.k === 'err'), 'a link is the last line\'s alone');
+      await run('style intervals'); await run('show'); assert(/^= c4? (\+2 \+2 \+3|\^1 \^1 \^2)$/.test(U.console.prefill), 'the same as intervals: ' + U.console.prefill);
+      await run('style tracker'); await run('show'); assert(/^= C-4 \.\.\. /.test(U.console.prefill), 'the same as a tracker\'s rows: ' + U.console.prefill);
+      await run('style notes');
+      const pv = A.consolePreview('= c5 c c c');
+      assert(pv && pv.notes.filter(x => x.s < 16).length === 4 && pv.to - pv.from >= 16 && pv.ghost.length === 4 && pv.ghost[0].n === 72 && !pv.error, 'the roll: the notes, and the line typed as ghosts over them: ' + JSON.stringify(pv));
+      assert(A.consolePreview('= c [d')?.error, 'the roll: a line that does not read says why');
+      await run('copy'); await run('paste at bar 2');
+      if (pat().len >= 32) assert(JSON.stringify(ns([16, 32]).map(x => [x[0] - 16, x[1]])) === JSON.stringify(ns([0, 16]).map(x => [x[0], x[1]])), 'pasted a bar on');
+      await run('sel bar 1'); await run('del'); assert(!ns([0, 16]).length, 'del empties the selection');
+      const d = M.song.tracks.findIndex(x => x.mode === 3);
+      if (d >= 0) { await run('in track ' + (d + 1)); await run('= c d'); assert(U.console.log.some(e => e.k === 'err' && /DRUM/.test(e.s)), 'a drum track is refused, saying why'); }
+    } finally { A.consoleReset(); U.console.cur = null; U.console.links = null; U.console.prefill = ''; A.setSong(start); H.frames(1); }
+  };
   const lints = what => { K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
     assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
   const key = k => { K.key({ key: k }); H.frames(1); };
@@ -75,7 +106,13 @@ module.exports = (H, assert) => {
       U.console.draft = 'whe'; tapId('lo.con.tab'); assert(U.console.draft === 'where ', 'TAB: ' + U.console.draft);
       tapId('lo.con.run'); await settle(); H.frames(1); assert(said().some(s => /^PAGE /.test(s)), 'RUN');
       tapId('lo.con.clear'); assert(!U.console.log.length, 'CLEAR');
-    } finally { K.edit = null; U.lo.card = ''; C.exec('view.lores', { on: 0 }); H.frames(2); A.consoleReset(); A.setSong(start); H.frames(1); }
+      // composing by touch: the roll at the top, what to do next a button each, show filling the line
+      const t = M.song.tracks.findIndex(x => x.mode !== 3 && x.mode !== 4 && x.patterns && x.patterns.length);
+      await A.consoleLine('in track ' + (t + 1)); await A.consoleLine('= c4 e g b'); H.frames(1);
+      assert(H.hit('lo.con.link0') && H.hit('lo.con.link3'), 'the links, a button each');
+      tapId('lo.con.link1'); await settle(); H.frames(1); assert(/^= c4? e g b$/.test(U.console.draft), 'SHOW: the line to edit: ' + U.console.draft);
+      lints('the CONSOLE card composing');
+    } finally { U.console.cur = null; U.console.links = null; K.edit = null; U.lo.card = ''; C.exec('view.lores', { on: 0 }); H.frames(2); A.consoleReset(); A.setSong(start); H.frames(1); }
   };
   return T;
 };

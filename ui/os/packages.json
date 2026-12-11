@@ -176,7 +176,8 @@
     "genres.js",
     "design-genre.js",
     "spl.js",
-    "console.js"
+    "console.js",
+    "console-compose.js"
    ]
   },
   {

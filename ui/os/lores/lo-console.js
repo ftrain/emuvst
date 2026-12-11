@@ -13,10 +13,18 @@ LO.add({ key: 'console', name: 'CONSOLE', icon: 'pConsole', tab: 'more', hi: nul
   views: [{ key: 'type', name: 'CONSOLE', covers: ['console.line', 'console.clear'] }],
   draw(r, p) {
     const b = LO.header(r, p, { title: 'CONSOLE' }), co = U.console, rowY = b.y + b.h - LO.ROW, f = K.flow(b.x, rowY, 2);
+    if (co.prefill) { const v = co.prefill; co.prefill = ''; co.draft = v; if (K.edit && K.edit.id === 'lo.con.field') { K.edit.value = v; K.edit.caret = K.edit.anchor = v.length; } } // (show: the notes to edit)
+    // the little roll at the top (os/shell/main.js V.consoleRoll), and what to do next as buttons (a link a tap)
+    const room = b.h - 2 * (LO.ROW + LO.GAP) - 2 * LO.ROW; // (the words keep two rows: the links take the foot's, then the roll gives way)
+    const links = (co.links || []).slice(0, 4), own = links.length > 0 && room >= LO.ROW + LO.GAP, LH = own ? LO.ROW + LO.GAP : 0;
+    const pv = A.consolePreview(draft()), RH = pv && V.consoleRoll && room - LH >= 56 ? 56 : 0;
+    if (RH) V.consoleRoll(b.x + 1, b.y + 1, b.w - 2, RH - 4, pv);
+    if (links.length) { const ly = own ? rowY - 2 * (LO.ROW + LO.GAP) : rowY, lf = K.flow(b.x, ly, 2), lw = (b.w - 2 * (links.length - 1)) / links.length;
+      links.forEach((l, i) => LO.btn('lo.con.link' + i, lf.take(lw), ly, lw, LO.ROW, { cmd: 'console.line', args: { value: l.line }, label: l.label, icon: null, tip: 'Run: ' + l.line })); }
     // the words, the latest at the foot
     const hint = A.consoleHint(draft()), lines = co.log.slice(-60).map(e => ({ text: e.s, col: INK[e.k] || 'ink' }));
     if (hint.error) lines.push({ text: '× ' + hint.error, col: 'rec' }); else if (hint.sig) lines.push({ text: hint.sig, col: 'amberDk' });
-    const box = { x: b.x, y: b.y, w: b.w, h: b.h - 2 * (LO.ROW + LO.GAP) }, id = 'lo.con';
+    const box = { x: b.x, y: b.y + RH, w: b.w, h: b.h - 2 * (LO.ROW + LO.GAP) - RH - LH }, id = 'lo.con';
     const s = U.lo.scr[id]; if (s && s.n !== co.log.length) { s.n = co.log.length; s.y = 1e9; } // (a new line: to the foot)
     LO.form(id, box, lines.length ? lines : [{ text: 'TYPE A LINE BELOW. TRY help, where OR ls 0', col: 'g5' }]);
     // the line and RUN
@@ -24,11 +32,13 @@ LO.add({ key: 'console', name: 'CONSOLE', icon: 'pConsole', tab: 'more', hi: nul
     K.textField('lo.con.field', b.x, fy, b.w - 62, LO.ROW, opts);
     LO.btn('lo.con.run', b.x + b.w - 60, fy, 60, LO.ROW, { cmd: 'console.line', args: { value: '' }, label: 'RUN', icon: null, col: 'select', primary: true, tip: 'Run the line: one undo step',
       click: () => { const v = draft(); if (K.edit) K.commitEdit(); run(v); } });
-    const w4 = (b.w - 6) / 4;
-    LO.btn('lo.con.tab', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.line', args: { value: '' }, label: 'TAB', icon: null, tip: 'Complete the word being typed',
-      click: () => { const c = A.consoleComplete(draft()); if (K.edit) { K.edit.value = c.text; K.edit.caret = K.edit.anchor = c.text.length; } else co.draft = c.text; if (c.list.length) co.log.push({ k: 'out', s: c.list.slice(0, 30).join('  ') }); } });
-    LO.btn('lo.con.help', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.line', args: { value: 'help' }, label: 'HELP', icon: null });
-    LO.btn('lo.con.where', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.line', args: { value: 'where' }, label: 'WHERE', icon: null });
-    LO.btn('lo.con.clear', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.clear', label: 'CLEAR', icon: null });
+    if (!links.length || own) {
+      const w4 = (b.w - 6) / 4;
+      LO.btn('lo.con.tab', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.line', args: { value: '' }, label: 'TAB', icon: null, tip: 'Complete the word being typed',
+        click: () => { const c = A.consoleComplete(draft()); if (K.edit) { K.edit.value = c.text; K.edit.caret = K.edit.anchor = c.text.length; } else co.draft = c.text; if (c.list.length) co.log.push({ k: 'out', s: c.list.slice(0, 30).join('  ') }); } });
+      LO.btn('lo.con.help', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.line', args: { value: 'help' }, label: 'HELP', icon: null });
+      LO.btn('lo.con.where', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.line', args: { value: 'where' }, label: 'WHERE', icon: null });
+      LO.btn('lo.con.clear', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.clear', label: 'CLEAR', icon: null });
+    }
   } });
 })();

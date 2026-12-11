@@ -288,7 +288,7 @@ interface UiState {
     g: BandGenre | null; gdirty: number; gq: string; gsel: string };
   /** SPL (53): the script, its last run's output, the line that failed and why, the commands it ran */
   spl: { src: string; out: string[]; err: string; line: number; ran: number };
-  console: { open: number; log: { k: 'in' | 'out' | 'err' | 'say', s: string }[]; hist: string[]; at: { kind: 'section' | 'scene' | 'track' | 'pattern', i: number }[]; more: string[]; draft: string; hi: number; focus: number; scroll: number; n: number };
+  console: { open: number; log: { k: 'in' | 'out' | 'err' | 'say', s: string }[]; hist: string[]; at: { kind: 'section' | 'scene' | 'track' | 'pattern', i: number }[]; more: string[]; draft: string; hi: number; focus: number; scroll: number; n: number; cur: { at: number, unit: string, sel: number[] | null, style: string } | null; links: { label: string, line: string }[] | null; clip: { steps: number, notes: { s: number, n: number, l: number }[] } | null; prefill: string };
   ui: UiToolkitState;
   /** notes held: on the screen's keyboard (by key id) and from the computer's keys */
   keys: { held: Record<string, number>; typed: Record<string, number> };
@@ -482,6 +482,27 @@ interface S88ChordsApi {
   LIBRARY: ChordLibEntry[];
 }
 declare var S88Chords: S88ChordsApi;
+
+// ======================================================================= phrase.js: window.S88Phrase, a phrase as a line
+type PNote = { s: number, n: number, l: number };
+interface S88PhraseRead { ok: boolean; notes: PNote[]; steps: number; error?: string; at?: number; bar?: number; warn: string[] }
+interface S88PhraseApi {
+  read(text: string, o?: { oct?: number, key?: number, scale?: string | number[], bars?: number, mode?: 'interval' }): S88PhraseRead;
+  write(notes: PNote[], o?: { key?: number, from?: number, steps?: number, mode?: 'interval', scale?: string | number[] }): string;
+  readTracker(text: string): S88PhraseRead;
+  writeTracker(notes: PNote[], o?: { key?: number, from?: number, steps?: number }): string;
+  rows(notes: PNote[], o?: { key?: number, from?: number, steps?: number }): string[];
+  tname(n: number): string;
+  transpose(ns: PNote[], by: number): PNote[];
+  diatonic(ns: PNote[], by: number, key: number, scale: string): PNote[];
+  invert(ns: PNote[], key: number, scale: string): PNote[];
+  retro(ns: PNote[], from: number, steps: number): PNote[];
+  harmonize(ns: PNote[], by: number, key: number, scale: string): PNote[];
+  stepBy(n: number, by: number, key: number, scale: string): number;
+  scaleOf(scale: string | number[]): number[];
+  name(n: number): string;
+}
+declare var S88Phrase: S88PhraseApi;
 
 // ======================================================================= micro.js: window.S88Micro, the DSP-88's microcode (section 49)
 /** a node of DESIGN's graph */

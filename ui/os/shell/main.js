@@ -290,12 +290,17 @@ function conDraw(co, A, y0, lh, fy) {
   G.fill(0, y0 - 1, W, 1, 'black'); G.fill(0, y0, W, CON_H, 'g1');
   K.region(0, y0, W, CON_H, { id: 'console.strip', cmd: 'console.line', tip: 'THE CONSOLE: type to the machine. Escape or ` closes', down: () => { K.startEdit('console.field', conOpts); } });
   // the hint: what the line being typed will run, or why it will not parse
-  const hint = A.consoleHint(K.edit && K.edit.id === 'console.field' ? K.edit.value : co.draft || '');
+  if (co.prefill) { const v = co.prefill; co.prefill = ''; co.draft = v; if (K.edit && K.edit.id === 'console.field') { K.edit.value = v; K.edit.caret = K.edit.anchor = v.length; } } // (show: the notes to edit)
+  const typing = K.edit && K.edit.id === 'console.field' ? K.edit.value : co.draft || '';
+  const hint = A.consoleHint(typing);
   const hy = fy - 9, rows = Math.floor((hy - 6 - y0 - 4) / lh);
-  G.clip(0, y0, W, CON_H);
+  // the little roll, at the right: the notes about the cursor, and the line being typed over them
+  const pv = A.consolePreview(typing), RW = pv ? 220 : 0;
+  if (pv) V.consoleRoll(W - RW - 8, y0 + 6, RW, hy - y0 - 18, pv);
+  G.clip(0, y0, W - RW - (RW ? 14 : 0), CON_H);
   const log = co.log, end = Math.max(0, log.length - (co.scroll | 0));
   for (let i = Math.max(0, end - rows), r = 0; i < end; ++i, ++r) G.text(8, y0 + 4 + r * lh + lh / 2, log[i].s, conInk[log[i].k] || 'g13', 'small');
-  if (hint.error) G.text(8, hy, '× ' + hint.error, 'rec', 'small');
+  if (hint.error || (pv && pv.error && /^\s*(=|write)\s/.test(typing))) G.text(8, hy, '× ' + (hint.error || pv.error), 'rec', 'small');
   else if (hint.sig) G.text(8, hy, hint.sig + (hint.tip ? '   ' + hint.tip : ''), 'amber', 'small');
   G.unclip();
   const pr = A.consolePrompt(), pw = Math.min(W / 3, G.tw(pr, 'small') + 6);
@@ -304,6 +309,25 @@ function conDraw(co, A, y0, lh, fy) {
   if (co.focus) { co.focus = 0; if (!K.edit) K.startEdit('console.field', conOpts); }
   K.region(0, y0, W, fy - y0 - 2, { id: 'console.log', cmd: 'console.line', tip: 'What was typed and what it said: the wheel scrolls it', wheel: (/** @type {number} */ d) => { co.scroll = Math.max(0, Math.min(Math.max(0, log.length - rows), (co.scroll | 0) - Math.sign(d) * 3)); } });
 }
+
+// THE CONSOLE's little roll (54): the notes around the cursor, the selection shaded, the cursor a line, the line being
+// typed as ghost notes over them (green), or why it will not read; HI-RES's strip and LO-RES's card draw it. No
+// controls: the console is typed (V.consoleRoll draws, it takes no clicks)
+/** @param {number} x @param {number} y @param {number} w @param {number} h @param {any} pv (A.consolePreview) */
+V.consoleRoll = (x, y, w, h, pv) => {
+  G.fill(x, y, w, h, 'black'); G.frame(x - 1, y - 1, w + 2, h + 2, 'g4');
+  if (!pv) { G.text(x + 4, y + h / 2, 'NO PATTERN', 'g5', 'small'); return; }
+  const steps = Math.max(1, pv.to - pv.from), cw = w / steps, all = pv.notes.concat(pv.ghost);
+  let lo = Math.min(...all.map((/** @type {any} */ n) => n.n), 60), hi = Math.max(...all.map((/** @type {any} */ n) => n.n), 60);
+  if (hi - lo < 11) { const m = Math.floor((hi + lo) / 2); lo = m - 6; hi = m + 5; }
+  const rows = hi - lo + 1, rh = Math.max(1, Math.min(4, Math.floor((h - 2) / rows))), y0 = y + Math.floor((h - rows * rh) / 2);
+  const X = (/** @type {number} */ s) => x + Math.round((s - pv.from) * cw), Y = (/** @type {number} */ n) => y0 + (hi - n) * rh;
+  if (pv.sel) G.fill(X(Math.max(pv.from, pv.sel[0])), y, Math.max(1, X(Math.min(pv.to, pv.sel[1])) - X(Math.max(pv.from, pv.sel[0]))), h, 'g2');
+  for (let s = pv.from; s < pv.to; s += 4) G.fill(X(s), y, 1, h, (s % 16) ? 'g1' : 'g4');
+  for (const n of pv.notes) if (n.n >= lo && n.n <= hi) G.fill(X(n.s), Y(n.n), Math.max(1, Math.round(n.l * cw) - 1), rh, pv.ghost.length ? 'g6' : 'amber');
+  for (const n of pv.ghost) if (n.n >= lo && n.n <= hi) G.fill(X(n.s), Y(n.n), Math.max(1, Math.round(n.l * cw) - 1), rh, 'play');
+  if (pv.cursor >= pv.from && pv.cursor < pv.to) G.fill(X(pv.cursor), y, 1, h, 'white');
+};
 
 // ======================================================================= files the transport reaches
 V.saveSong = async (name) => {

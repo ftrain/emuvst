@@ -115,6 +115,7 @@ const WORDS = {
     if (!w.length) {
       out('TYPE A COMMAND AND ITS ARGUMENTS: song.bpm value=124. OR SPL: let, repeat, if, def, say (help spl).');
       out('WORDS: help PART, ? COMMAND, where, play, stop, loop, ls SCENE, lx SECTION, in PART, out, undo, redo, alias, history, !N, clear.');
+      out('COMPOSING: in track NAME, then > < unit sel hear show = (write) style up down oct step inv rev harm del copy paste rows. A NUMBER FOLLOWS A LINK.');
       out('PARTS: ' + [...new Set(commands().map(id => id.split('.')[0]))].join(' '));
       return;
     }
@@ -176,6 +177,10 @@ A.consoleLine = async text => {
     // !n and !!: a line from the history, again
     const bang = /^!(!|\d+)$/.exec(line);
     if (bang) { const h = co.hist[bang[1] === '!' ? co.hist.length - 1 : +bang[1] - 1]; if (!h) { err('NO LINE ' + bang[1]); return { ok: false, error: 'NO LINE' }; } line = h; out('= ' + h); }
+    // a number alone: the link of that number the last line offered (os/app/console-compose.js)
+    const was = co.links; co.links = null; // (a link is the last line's: any line clears them)
+    const ln = /^\d+$/.test(line) && was ? was[+line - 1] : undefined;
+    if (ln) { line = ln.line; out('= ' + line); }
     // a short form: its line, then what was typed after it
     const first = line.split(/\s+/)[0], al = aliases();
     if (al[first.toLowerCase()] && first.toLowerCase() !== 'alias') { line = al[first.toLowerCase()] + line.slice(first.length); out('= ' + line); }
@@ -226,6 +231,8 @@ A.consoleHint = text => {
   const pr = /** @type {any} */ (P.parse(t)); return { sig: '', tip: '', error: pr.ok ? '' : String(pr.error || '') };
 };
 A.consoleSig = sig;
+/** for the console's composing words (os/app/console-compose.js): its words, its log, the track it is at */
+A.consoleParts = { WORDS, out, err, trackHere };
 A.consoleReset = () => { sess = P.session(host); U.console.at.length = 0; U.console.more = []; };
 
 C.defs('global', [

@@ -125,7 +125,7 @@ const bars = text => { const out = []; let depth = 0, cur = ''; for (const ch of
  * @param {string} text @param {{ oct?: number, key?: number, scale?: string, bars?: number, mode?: string }} [o]
  * @returns {{ ok: boolean, notes: PNote[], steps: number, error?: string, at?: number, bar?: number, warn: string[] }} */
 const read = (text, o = {}) => {
-  const bs = bars(text), want = Math.max(1, Math.min(256, o.bars || bs.length)); /** @type {PNote[]} */ const notes = []; /** @type {string[]} */ const warn = [];
+  const bs = bars(text), want = Math.max(1, Math.min(256, o.bars || bs.length)); const notes = /** @type {PNote[]} */ ([]), warn = /** @type {string[]} */ ([]);
   /** @type {Item[][]} */ const parsed = [];
   let ref = /** @type {number | undefined} */ (undefined);
   for (let b = 0; b < bs.length; ++b) { try { const it = parseBar(bs[b], Object.assign({}, o, ref != null ? { ref } : {})); parsed.push(it); if (o.mode === 'interval') { const ev = /** @type {Ev[]} */ ([]); render(it, 0, 1, 0, ev); if (ev.length) ref = ev.sort((x, y) => x.t - y.t)[ev.length - 1].n; } } catch (e) { const x = /** @type {any} */ (e); return { ok: false, notes, steps: 0, error: x.message, at: x.at, bar: b + 1, warn }; } }
@@ -231,5 +231,5 @@ const P = {
   /** a voice `by` steps of the scale above each note, added */ harmonize: (/** @type {PNote[]} */ ns, /** @type {number} */ by, /** @type {number} */ key, /** @type {string} */ scale) =>
     ns.concat(ns.map(x => Object.assign({}, x, { n: stepBy(x.n, by, key, scale) }))),
 };
-root.S88Phrase = P;
+root.S88Phrase = /** @type {any} */ (P); // (its contract: types/core.d.ts S88PhraseApi)
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -3,6 +3,8 @@
 interface S88AppApi {
 }
 interface S88ScreenApi {
+  /** THE CONSOLE's little roll (main.js): A.consolePreview drawn in a box */
+  consoleRoll?(x: number, y: number, w: number, h: number, pv: ReturnType<S88AppApi["consolePreview"]>): void;
   /** open a page by its key (an old name is redirected: V.ALIAS) */
   go(key: string): void;
   /** a header strip at the top of a page; the rect under it */

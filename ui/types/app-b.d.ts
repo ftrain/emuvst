@@ -368,6 +368,8 @@ interface S88AppApi {
   consoleComplete(text: string, script?: boolean): { text: string, list: string[] };
   consoleHint(text: string): { sig: string, tip: string, error: string };
   consoleReset(): void;
+  consoleParts: { WORDS: Record<string, (w: string[], line: string) => any>, out(s: string): void, err(s: string): void, trackHere(): number };
+  consolePreview(typing?: string): { from: number, to: number, notes: { s: number, n: number, l: number }[], ghost: { s: number, n: number, l: number }[], error: string, cursor: number, sel: number[] | null, span: number[], drum: boolean, unit: string } | null;
   /** the node kinds and listing of the tool open (S88Micro for MUSIC EFFECT, S88Pix for VIDEO EFFECT and WIPE) */
   designKit(): { NODES: Record<string, MicroNodeType>; listing(p: Partial<MicroProg>): string[] };
   /** what the tool open makes: MUSIC EFFECT, VIDEO EFFECT or WIPE */
