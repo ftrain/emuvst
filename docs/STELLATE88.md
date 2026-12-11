@@ -6969,3 +6969,46 @@ Tests: tests/spl.test.mjs (the language alone: statements, expressions, reads, t
 at its line), tests/ui/design.js (SCRIPT drawn with the lints; a script sets the tempo from a loop and the swing, SAY
 reads the song, one undo step that UNDO takes back; a refused command stops at its line with what ran before kept; a
 REPEAT without END runs nothing; COMMANDS adds a line; the example runs).
+
+## 54. SPL 2: the machine written in its own language (2026-12-11, roadmap 5)
+
+Paul (2026-12-11): "let's definitely adjust spl as needed and port as much of the system to it as possible. The goal
+is that once we have components and algorithms and everything else working then porting gets easier and accessibility
+gets easier". The machine's parts that are not the real-time layer (the engine, the microcode) and not the drawing
+are written in SPL wherever SPL can say them: what makes the demo songs, the factory's designs and genres, the
+recipes, the headless scripts, the tests' set-ups, and in time the algorithms (EUCLID, the scales and chords, the
+band's composer). Each is then a script anyone can open, read and change; it runs through the commands, so it is held
+to every check the page is; a new surface (a port, the accessible one) gets all of it by running SPL, not by porting
+JavaScript.
+
+**The language, SPL 2** (`ui/os/core/spl.js`; a superset of 1: a script in 1 runs the same, and `spl 1` refuses
+what 2 adds). Values: numbers, strings, true, false, `none`, lists `[1, 2]` and maps `{name: "A", "two words": 2}`.
+Parts: `x[i]` (from the end with -1), `x.name`, `x["name"]`, on any value; set with `xs[2] = 5`, `m.name = "A"` (the
+song is never set this way: by its commands only). `+` joins strings and lists. Statements added: `for x in xs [as i]
+... end` (a list's items, a string's letters, a map's names), `while COND ... end`, `break`, `continue`, `def f(a, b)
+... return x ... end` (at the top; its own names only: no globals; recursion 64 deep), a call alone on a line, and
+`use "name"`: a library's functions, `ui/spl/NAME.spl`, which holds `def` and `use` only. Each time round a loop is a
+scope: a `let` inside is made anew each time. Functions: min max floor ceil round abs sign sqrt pow exp log log2 sin
+cos tan atan2 clamp; len str num type upper lower trim slice join split keys has index push pop range list sort
+reverse sum copy; seed rand randint pick (a random source the same on every run, seeded 88 at the start and by
+`seed(n)`: a script makes the same song every time). A read of the song is a copy all the way down. Bounds: 200000
+steps, 5000 commands, a list or string of 65536, REPEAT 4096, 32 libraries.
+
+**The libraries** (`ui/spl/*.spl`, shipped with the screen; fetched by the host's `lib`): `euclid` (the even rhythms:
+`euclid`, `onsets`, `picture`; step for step the demo song's generator). Next: `theory` (scales, chords, voicings, as
+ui/model.js has them), `drums` (the grooves), `designs` (graphs as formulas).
+
+**What is ported, in order** (each step: the SPL, a test that it makes what the JavaScript made, then the JavaScript
+taken out):
+1. The language and the libraries' loader. *(done: this section)*
+2. The headless scripts: `spl` and `expect` lines (`src/machine/main.cpp`). *(done for every line that is commands;
+   the rest poke the view's state, which has no command yet)*
+3. The factory's voices as formulas (SAW, TRIANGLE, ABS SINE: bit for bit). *(done)*
+4. The demo songs as scripts, `ui/spl/songs/*.spl`, run from an empty machine: EUCLID first (its rhythms are
+   `euclid`), then FIFTY HERTZ, the doomed ones, RIVER. A command missing for something a song sets is made first.
+5. The factory's designs and the genres' recipes as scripts.
+6. The tests' set-ups as SPL.
+7. THE CONSOLE: one typed line on every surface that runs SPL, its output read out (a live region on the accessible
+   surface, docs/ACCESSIBLE.md): the whole machine by typing, the way a screen reader user wants it.
+8. The algorithms: the band's composer and the genre machinery, once SPL is fast enough (a run compiled to closures,
+   synchronous between commands).

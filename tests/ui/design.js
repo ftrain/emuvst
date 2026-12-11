@@ -265,6 +265,9 @@ module.exports = (H, assert) => {
       // COMMANDS: a line added for one, its arguments to fill in
       C.exec('spl.text', { value: '' }); C.exec('spl.insert', { id: 'track.select' }); assert.strictEqual(U.spl.src, 'track.select t=0\n', 'COMMANDS adds a line: ' + JSON.stringify(U.spl.src));
       C.exec('spl.example', {}); const ex = await C.exec('spl.run', {}); assert(!U.spl.err, 'the example runs: ' + U.spl.err);
+      // SPL 2 in the app: a library from ui/spl through the app's host, its rhythm drawn as hits on a drum track
+      const lib = await A.splRun('use "euclid"\nsay picture(8, 3, 0)\nlet t = 0\nfor tr in song.tracks as i\n  if tr.mode == 3\n    t = i\n    break\n  end\nend\ntrack.select t=t\nfor s in onsets(8, 3, 0)\n  drum.hit pad=0 s=s\nend');
+      assert(lib.ok && lib.out[0] === 'X..X..X.' && lib.cmds === 4, 'a library in the app: ' + json(lib));
     } finally { Doc.load(start); C.exec('design.tool', { value: 2 }); H.frames(1); }
   };
   // VIDEO EFFECT and WIPE DESIGN (43.20): the machine's own opened as designs of yours, each compiling to the VSE-88's

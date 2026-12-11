@@ -20,6 +20,7 @@ const host = {
   check: (id, args) => C.checkArgs(id, args),
   exec: (id, args) => C.exec(id, args, { confirmed: true }),
   whyNot: (id, args) => C.whyNot(id, args),
+  lib: name => /** @type {Promise<string | null>} */ (window.S88L.fetchText('spl/' + name + '.spl')), // (SPL's libraries: ui/spl/NAME.spl)
 };
 A.splHost = host; // (the headless scripts' spl lines: src/machine/main.cpp)
 // a run: what it ran, as one undo step labelled RUN

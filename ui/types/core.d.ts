@@ -176,6 +176,7 @@ interface S88LibApi {
   exportFile(name: string, bytes: Uint8Array, mime: string, cap?: Promise<DownloadsCap | null> | null): Promise<ExportResult>;
   /** a JSON file, fetched once (null when it is missing) */
   fetchJSON(url: string): Promise<unknown>;
+  fetchText(url: string): Promise<string | null>;
   /** each preset kind's file */
   KINDS: Record<string, string>;
   /** kind -> its presets, once loaded */
@@ -549,11 +550,12 @@ interface S88NoteApi {
 }
 declare var S88Note: S88NoteApi;
 /** SPL, the Stellate Programming Language (53): a host gives it the commands and the song */
-interface SplHost { song(): any; has(id: string): boolean; check(id: string, args: any): string[]; exec(id: string, args: any): any; whyNot(id: string, args: any): string }
+interface SplHost { song(): any; has(id: string): boolean; check(id: string, args: any): string[]; exec(id: string, args: any): any; whyNot(id: string, args: any): string; lib?(name: string): string | null | Promise<string | null> }
 interface SplResult { ok: boolean; error?: string; line?: number; out: string[]; cmds: number; steps: number }
 interface S88SplApi {
-  VERSION: number; MAX_STEPS: number; MAX_CMDS: number; MAX_LOOP: number;
-  parse(src: string): { ok: boolean; prog?: any[]; error?: string; line?: number; version: number };
+  VERSION: number; MAX_STEPS: number; MAX_CMDS: number; MAX_LOOP: number; MAX_LEN: number; MAX_DEPTH: number; FUNCS: string[]; KEYWORDS: string[];
+  parse(src: string): { ok: boolean; prog?: any[]; defs?: Record<string, any>; uses?: string[]; error?: string; line?: number; version: number };
+  show(x: any): string;
   run(src: string, host: SplHost): Promise<SplResult>;
 }
 declare var S88Spl: S88SplApi;

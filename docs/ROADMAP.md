@@ -74,6 +74,10 @@ DESIGN.
    the FORMULA node (EXPR): A, B and K1..K4 with + - * / and the nodes as functions, LOWPASS(A, HZ) and the rest, compiled
    to the nodes it spells (S88Micro.flatten), bit for bit as patched by hand. Next: a whole design as a block of
    formulas, and the picture's.)*
+   *(2026-12-11, spec 54, Paul: "port as much of the system to it as possible ... porting gets easier and
+   accessibility gets easier". SPL 2: lists, maps, functions, FOR, WHILE, libraries (ui/spl/, euclid first), a seeded
+   random source. The order of the port: the headless scripts and three voices done; the demo songs next (EUCLID), then
+   the designs and genres, the tests' set-ups, THE CONSOLE for every surface, then the composer.)*
 
 6. **THE RACKS: modular synths, EAST, WEST and the big 70s system** (Paul, 2026-12-11: "Could we build modular synths
    of the west coast, east coast, and emu styles?" "It'd be nice if they were visual with wires"). Built on the USER

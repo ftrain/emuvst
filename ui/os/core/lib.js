@@ -76,6 +76,10 @@ const cache = {};
 L.fetchJSON = url => cache[url] || (cache[url] = (async () => {
   try { if (typeof fetch === 'undefined') return null; const r = await fetch(url); if (!r.ok) return null; return await r.json(); } catch (e) { return null; }
 })());
+/** a text file, fetched once (SPL's libraries, ui/spl/*.spl): its text, or null */
+L.fetchText = url => cache['text:' + url] || (cache['text:' + url] = (async () => {
+  try { if (typeof fetch === 'undefined') return null; const r = await fetch(url); if (!r.ok) return null; return await r.text(); } catch (e) { return null; }
+})());
 L.KINDS = { patches: 'presets/patches.json', kits: 'presets/kits.json', fx: 'presets/fx.json', inserts: 'presets/inserts.json', mangles: 'presets/mangles.json', grooves: 'presets/grooves.json', voices: '' }; // (voices: the engine's, built in by app/voice.js)
 L.presets = {}; // kind -> [{name, cat, ...}] once loaded
 L.user = {}; // kind -> [{name, json}]
