@@ -198,7 +198,7 @@ C.defs('vid', [
   { id: 'motion.scene', args: { value: 'int' }, label: 'SCENE', noIcon: 'a choice', tip: 'Which of the four scenes MOTION and SOLID show', on: (c, a) => (MA.ui().scene | 0) === (a.value | 0),
     get: () => MA.ui().scene | 0, opts: () => [0, 1, 2, 3].map(k => 'SCENE ' + (k + 1)), gen: (c, r) => ({ value: rnd(r, MO.MAX_SCENES) }),
     run: (c, a) => { const u = MA.ui(); u.scene = clamp(a.value | 0, 0, MO.MAX_SCENES - 1); u.sel = 0; u.at = 0; } },
-  { id: 'motion.new', args: { slot: 'int?', bars: 'int?' }, label: 'NEW SCENE', icon: 'plus', tip: 'An empty scene here: a stage, and a timeline of two bars', when: c => !has(c), whyNot: 'There is a scene here. REMOVE SCENE empties the place',
+  { id: 'motion.new', args: { slot: 'int?', bars: 'int?' }, label: 'NEW SCENE', short: 'NEW SCENE', icon: 'plus', tip: 'An empty scene here: a stage, and a timeline of two bars', when: c => !has(c), whyNot: 'There is a scene here. REMOVE SCENE empties the place',
     gen: c => has(c) ? null : {},
     run: (c, a) => { const sc = MO.defScene(), k = MA.ui().scene | 0, taken = MA.scenes(c.s).filter(Boolean).map(q => /** @type {MotionScene} */ (q).slot | 0);
       sc.name = 'SCENE ' + (k + 1); sc.slot = a.slot != null ? clamp(a.slot | 0, 0, 7) : [7, 6, 5, 4, 3, 2, 1, 0].find(q => !taken.includes(q) && !vid.clips(c.s)[q]) || 0; if (a.bars != null) sc.bars = clamp(a.bars | 0, 1, MO.MAX_BARS);
