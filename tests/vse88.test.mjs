@@ -61,7 +61,7 @@ for (let t = 0; t < 30; ++t) drawn += m._vse_tick();
 check(drawn === 10 && m._vse_cost() === 64000 * 19 && m._vse_budget() === 512000, 'over budget: 10 fps (' + drawn + ')');
 check(m._vse_vram() <= 524288, 'video RAM ' + m._vse_vram());
 
-// ---- the second pass (tests/vse88.cpp secondRun, 0x54f79080): WORDS, a wipe, the master, the title, through the API
+// ---- the second pass (tests/vse88.cpp secondRun, 0x47b39220): WORDS, a wipe, the master, the title, through the API
 const write = str => { const p = m._vse_buf(); for (let i = 0; i < str.length; ++i) m.HEAPU8[p + i] = str.charCodeAt(i); return str.length; };
 m._vse_init(30);
 set(0, P.GEN, GEN.TUNNEL); set(0, P.SEED, 3); set(0, P.FADER, 255);
@@ -77,9 +77,9 @@ for (let t = 0; t < 60; ++t) {
   m._vse_tick();
   h = (Math.imul(h, 31) + m._vse_checksum()) >>> 0;
 }
-check(h === 0x54f79080, 'the second pass through the API, bit for bit: ' + h.toString(16));
+check(h === 0x47b39220, 'the second pass through the API, bit for bit: ' + h.toString(16));
 
-// ---- the broadcast look (tests/vse88.cpp broadcastRun, 0x93004b00): fonts, looks and line art through the API
+// ---- the broadcast look (tests/vse88.cpp broadcastRun, 0x4c79d0bd): fonts, looks and line art through the API
 m._vse_init(30);
 set(0, P.GEN, GEN.GRID); set(0, P.SEED, 1); set(0, P.FADER, 255);
 set(1, P.GEN, GEN.WORDS); m._vse_text(1, write('Stellate/88')); set(1, P.FONT, 1); set(1, P.LOOK, 1); set(1, P.FADER, 255); set(1, P.BLEND, BLEND.KEY);
@@ -92,7 +92,7 @@ for (let t = 0; t < 30; ++t) {
   m._vse_tick();
   h = (Math.imul(h, 31) + m._vse_checksum()) >>> 0;
 }
-check(h === 0x93004b00, 'the broadcast look through the API, bit for bit: ' + h.toString(16));
+check(h === 0x4c79d0bd, 'the broadcast look through the API, bit for bit: ' + h.toString(16));
 
 // ---- a clip through the API: four frames of one colour each, looped
 m._vse_init(30);
@@ -332,8 +332,9 @@ check(h === 0xf5944af9, 'the cycling and the DVE through the API, bit for bit: '
   set(0, P.GEN, GEN.CLIP); set(0, P.CLIP, 3); set(0, P.FADER, 255);
   m._vse_tick(); const c0 = m._vse_cost(), k0 = m._vse_checksum();
   const box = MO.drawList(MO.decode(MO.encode(sc)), 0).cost;
-  m._vse_scene(3, 0); m._vse_init(30); clips(); m._vse_clip_alloc(3, 1); set(0, P.GEN, GEN.CLIP); set(0, P.CLIP, 3); set(0, P.FADER, 255); m._vse_tick();
-  check(c0 - m._vse_cost() === box, 'the scene\'s cost is in the frame\'s: ' + (c0 - m._vse_cost()) + ' cycles, as its JavaScript counts them (' + box + ')');
+  // (the same frame counted without the scene: its mix, the cells the scene set, 43.35, is the channel's)
+  m._vse_scene(3, 0); const bare = m._vse_next_cost();
+  check(c0 - bare === box, 'the scene\'s cost is in the frame\'s: ' + (c0 - bare) + ' cycles, as its JavaScript counts them (' + box + ')');
   m._vse_init(30); clips(); m._vse_clip_alloc(3, 1); loadScene(3, MO.encode(sc)); set(0, P.GEN, GEN.CLIP); set(0, P.CLIP, 3); set(0, P.FADER, 255);
   m._vse_scene_time(3, 16 * 256); m._vse_tick(); check(m._vse_checksum() !== k0, 'the picture moves with the scene\'s time');
   const heavy = MO.defScene(); heavy.slot = 3; heavy.shapes = Array.from({ length: 8 }, () => MO.defShape('BOX', { w: 320, h: 200, col: 5 }));

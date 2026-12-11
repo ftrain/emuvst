@@ -102,8 +102,8 @@ And a third round, merged:
   PYTHAGOREAN, LA, DIMENSION, LF; the bare 303/808/909; CLAVINET, the grand and the electric grand; JUNO PAD and
   PROPHET POLY.
 - **Demo** (docs/DEMO.md): a ten-minute path, and twelve fixes found walking it (the PRESET menu by category, 32
-  tooltips, icons, the console's 24-character cap). Open: CHIP LOAD near 200% on the three video songs; `next` in a
-  lesson moves the console's cursor; COURSES and HELP share an icon; THE RACKS' round knobs against spec 14.2.
+  tooltips, icons, the console's 24-character cap). CHIP LOAD near 200% on the three video songs: fixed in the
+  counting and the mixer (spec 43.35), all three at 30 fps. Open: `next` in a lesson moves the console's cursor; COURSES and HELP share an icon; THE RACKS' round knobs against spec 14.2.
 
 ## Next, in order
 

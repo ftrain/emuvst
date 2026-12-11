@@ -279,11 +279,11 @@ static void determinism() {
   CHECK(api == API_GOLDEN, "the API scenario's checksum: %08x", api);
   uint32_t two = secondRun();
   CHECK(two == secondRun(), "the second pass, the same each time");
-  const uint32_t SECOND_GOLDEN = 0x54f79080u;  // also in tests/vse88.test.mjs
+  const uint32_t SECOND_GOLDEN = 0x47b39220u;  // also in tests/vse88.test.mjs
   CHECK(two == SECOND_GOLDEN, "the second pass's golden: %08x", two);
   uint32_t three = broadcastRun();
   CHECK(three == broadcastRun(), "the broadcast look, the same each time");
-  const uint32_t BROADCAST_GOLDEN = 0x93004b00u;  // also in tests/vse88.test.mjs
+  const uint32_t BROADCAST_GOLDEN = 0x4c79d0bdu;  // also in tests/vse88.test.mjs
   CHECK(three == BROADCAST_GOLDEN, "the broadcast look's golden: %08x", three);
   uint32_t paint = paintRun();
   CHECK(paint == paintRun(), "the cycling and the DVE, the same each time");
@@ -364,6 +364,17 @@ static void wipes() {
   c.render(5, a);
   CHECK(a.px[size_t(100 * W + 10)] == b.px[size_t(100 * W + 10)] && a.px[size_t(100 * W + 300)] == 0, "halfway: the left shown, the right not");
   CHECK(c.frameCost() == whole.frameCost() + uint32_t(PIXELS), "a wipe costs a cycle a pixel");
+  // (43.35) wiped all the way out costs nothing; done, at 256, as no wipe
+  c.ch[0].wipePos = 0;
+  CHECK(c.frameCost() == 0, "a wipe at 0 costs nothing: %u", c.frameCost());
+  c.ch[0].wipePos = 256;
+  CHECK(c.frameCost() == whole.frameCost(), "a wipe done costs nothing more: %u", c.frameCost());
+  // the cell map: a starfield keyed over black costs the cells its stars are in, not the screen
+  Chip st;
+  st.ch[0].gen = Gen::STARS, st.ch[0].fader = 255;
+  const uint32_t unseen = st.frameCost();
+  st.tick();
+  CHECK(unseen == 64000u * 2u && st.lastCost() > 0 && st.lastCost() < unseen / 4, "STARS cost their cells: %u of %u", st.lastCost(), unseen);
 }
 
 // The pattern generator (43.9): hundreds of wipes, each named once, each a ramp over the screen; soft, bordered, turned.

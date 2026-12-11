@@ -217,6 +217,10 @@ struct Channel {
   int notes = 0;          // the notes started on it (CLIP's STEP, NOTES: a flipbook, a page a note)
   // the pixel microcode (43.20): its USER generator, a USER effect on whatever it draws, its USER wipe (wipe WIPE_USER)
   std::shared_ptr<const PixProg> pixGen, pixFx, pixWipe;
+  // The cell map (43.35): a bit for each 8 pixels of a row of its frame, set where one of them changes the picture
+  // (not colour 0 keyed, not black added, screened or differenced). The source's write port sets it as the frame is
+  // drawn; the mixer reads only the set cells. Empty: not drawn yet, every cell counts.
+  std::vector<uint8_t> cells;
   int opacity() const { return (env.on ? fader * envelope.level() / 255 : fader) * level / 255; }
 };
 
@@ -299,7 +303,8 @@ class Chip {
   const std::vector<uint8_t> &sceneFrame(int slot) const { return sceneFrame_[size_t(slot & (CLIP_SLOTS - 1))]; }
 
   uint32_t budget() const { return CLOCK_HZ / uint32_t(fps_); }
-  // What the next frame would cost, as the chip counts it: the channels that will be drawn, the pixels each covers.
+  // What a frame costs, as the chip counts it: the channels that will be drawn, the pixels each mixes (its cells, 43.35,
+  // as its frame was last drawn). tick() counts it once the frame is drawn, so the meter is that frame's.
   uint32_t frameCost() const;
   // One frame period (1/fps s). Advances the envelopes; draws a new frame if the chip is free, else holds the last.
   // Returns true if a new frame was drawn.

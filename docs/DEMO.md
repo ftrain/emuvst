@@ -71,9 +71,6 @@ start-up screen, or let it run and click once to start.
 
 ## What to avoid
 
-- **CHIP LOAD on the new video songs.** NEW RIVER, KARAOKE AT THE MALL and CHANNEL 88 SIGN-OFF run their video channels
-  over the budget: the CHIP LOAD reads 190 to 210% and goes red, and VID drops to 15 frames a second (10 on LO-RES).
-  The sound holds. Do not open the chip's load page on these songs.
 - **`next` in a lesson.** It moves the console's cursor. Use the step's number or `lesson next`.
 - **A lesson and a course at once.** `course counterpoint` during a lesson runs both, and `open run` then swaps the
   course's song out under the card. One at a time.

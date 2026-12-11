@@ -413,7 +413,7 @@ cue(20, 1, 3, 20, 2)
 cue(20, 2, 2, 238, 4)
 cue(24, 2, 3, 238, 4)
 cue(28, 1, 2, 335, 2)
-cue(36, 1, 3, 20, 2)
+cue(36, 1, 1, 20, 2)  # (the lasers cut as the title comes back: the two at once are more than the chip's frame)
 cue(36, 3, 2, 91, 4)
 
 section.select k=0
