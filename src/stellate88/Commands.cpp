@@ -9,6 +9,7 @@
 #include "Dests.h"
 #include "SmartMix.h"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -67,6 +68,7 @@ Json Studio::sampleMeta(int i) const {
     o.set("hi", s.hi);
     o.set("tune", double(s.tune));
     o.set("loopEnd", s.loopEnd >= 0 ? Json(s.loopEnd) : Json());
+    if (!s.card.empty() && s.stored == 1) o.set("card", s.card); // (a card put in: THE GM CARD, section 58)
     if (s.slices.empty()) o.set("slices", Json());
     else { Json sl = Json::array(); for (int x : s.slices) sl.push(x); o.set("slices", sl); }
     return o;
@@ -345,6 +347,23 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         samplesChanged();
         return true;
     }
+    // ---- THE GM CARD (section 58): put in from its files (the platform's reader; the browser loads it itself, ui/web-backend.js)
+    if (cmd == "card") { // (name, on) -> {in, samples, bytes, ...} | {error}
+        std::string nm = a[0].str("GM"), file;
+        for (char c : nm) file += char(std::tolower((unsigned char)c));
+        if (nm != "GM") { Json r = Json::object(); r.set("error", "no such card: " + nm); return r; }
+        if (a[1].isNumber() && a[1].num() == 0) dropCard(nm); // (true or 1: in; false or 0: out)
+        else if (!cardIn(nm)) {
+            std::vector<uint8_t> j, d;
+            if (!readAsset || !readAsset("cards/" + file + ".json", j) || !readAsset("cards/" + file + ".bin", d)) { Json r = Json::object(); r.set("error", "the card's files are not here (cards/" + file + ".json, .bin)"); return r; }
+            if (loadCard(nm, std::string(j.begin(), j.end()), d.data(), d.size()) <= 0) { Json r = Json::object(); r.set("error", "the card could not be read"); return r; }
+        }
+        const Json all = cardsJson();
+        if (all.has(nm)) return all[nm];
+        Json r = Json::object(); r.set("in", false); return r;
+    }
+    if (cmd == "cards") return cardsJson();
+    if (cmd == "gmProgram") return gmProgram(I(0, -1), I(1, -1)); // (t, p 0..127, 128 the drum kit) -> bool: the song changed (fetch it)
     if (cmd == "getSamples") {
         Json out = Json::array();
         for (int i = 0; i < int(bnk.samples.size()); ++i) out.push(sampleMeta(i));

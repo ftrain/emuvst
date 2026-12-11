@@ -161,6 +161,7 @@ interface S88EngineModule {
   _s88_init(rate: number, block: number): void;
   _s88_call(cmd: number, args: number): number;
   _s88_load_library(json: number, p: number, n: number): number | boolean;
+  _s88_load_card(name: number, json: number, p: number, n: number): number;
   _s88_load_tables(json: number, p: number, n: number): number | boolean;
 }
 /** s88engine.js's factory: in the worker after importScripts, never on the page */

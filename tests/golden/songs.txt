@@ -12,6 +12,7 @@ choir.json	bbf4bab91ecb4088
 euclid.json	b196de213af3aa0a
 fifty-hertz.json	2db3c0d58c62f079
 fugue.json	913762ac3ce0066e
+general-midi.json	c632eb00af65ff60
 hymn.json	6518d7e391528e76
 init.json	25b412286cb3b383
 karaoke-mall.json	27d86d3754e0a16c

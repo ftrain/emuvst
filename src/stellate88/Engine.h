@@ -89,7 +89,7 @@ struct Command {
 };
 
 // Notes recorded on the audio thread, for the message thread to write into the song.
-struct RecordEvent { bool on = true; int t = 0, pat = 0, s = 0, n = 0, v = 100, o = 0, l = 1, rv = 64; }; // (rv: the note-off's velocity, section 57.7)
+struct RecordEvent { bool on = true; int t = 0, pat = 0, s = 0, n = 0, v = 100, o = 0, l = 1, rv = 64; int prog = -1; }; // (rv: the note-off's velocity, section 57.7; prog >= 0: a MIDI program change for the track, section 58)
 
 // A MIDI message for the engine, at a sample offset in the block.
 struct MidiEvent { int offset = 0; uint8_t status = 0, d1 = 0, d2 = 0; };

@@ -48,6 +48,15 @@ S88_API int s88_load_tables(const char* json, const uint8_t* bytes, int size) {
     return studio->loadTables(json != nullptr ? json : "{}", bytes, size_t(size > 0 ? size : 0)) ? 1 : 0;
 }
 
+// A card of samples (THE GM CARD, section 58): its name, its list's text and its data's bytes (size 0: taken out).
+// Returns how many samples it added (0 out, or nothing read)
+S88_API int s88_load_card(const char* name, const char* json, const uint8_t* bytes, int size) {
+    if (!studio) studio = std::make_unique<s88::Studio>();
+    const std::string nm = name != nullptr ? name : "";
+    if (size <= 0 || bytes == nullptr) { studio->dropCard(nm); return 0; }
+    return studio->loadCard(nm, json != nullptr ? json : "{}", bytes, size_t(size));
+}
+
 // A command: its name and its arguments as a JSON array. The result is JSON text (valid until the next call).
 S88_API const char* s88_call(const char* cmd, const char* argsJson) {
     if (!studio) { result = "null"; return result.c_str(); }

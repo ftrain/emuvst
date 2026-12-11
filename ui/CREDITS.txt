@@ -38,6 +38,16 @@ FluidR3's README credits, besides Frank Wen: Suren M. Seron, Scott Hanan, Steve 
 Gillman, Alex Taubr, Chris Prola, Andrew Klenk, Winfried Hubbe, Dylan, Tim, Gort, Uros Katic, Ethan
 Winer (http://www.ethanwiner.com).
 
+THE GM CARD (ui/cards/gm.json, ui/cards/gm.bin; section 58) is FluidR3 GM too, the whole of its
+General MIDI set: its 128 melodic programs (bank 0) and its Standard drum kit (bank 128, program 0,
+keys 27 to 87), under the same MIT licence. Obtained from Ubuntu's fluid-soundfont-gm 3.1-5.3 package
+(https://archive.ubuntu.com/ubuntu/pool/universe/f/fluid-soundfont/fluid-soundfont-gm_3.1-5.3_all.deb),
+file usr/share/sounds/sf2/FluidR3_GM.sf2 (148,398,306 bytes, SHA-256 74594e8f4250680adf590507a306655a
+299935343583256f3b722c48a1bc1cb0). Rendered by tools/make_gm_card.py: up to four zones a program,
+mono, 32 kHz, retuned, looped or faded as the library's are, each program and the kit peak-normalised,
+and stored as 8-bit mu-law (G.711). Those edits are ours, under the same terms. The program names
+are the General MIDI names.
+
 The licence (FluidR3's COPYING, in full):
 
     Copyright (c) 2000-2002, 2008 Frank Wen <getfrank@gmail.com>

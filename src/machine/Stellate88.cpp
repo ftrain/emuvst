@@ -94,6 +94,7 @@ bool Stellate88::powerOn() {
     Fdc88::readFile(paths.ui + "/tables.wav", tables);
     Fdc88::readFile(paths.ui + "/tables.json", tjson);
     studio.loadTables(tjson.empty() ? "{}" : std::string(tjson.begin(), tjson.end()), tables.data(), tables.size());
+    studio.readAsset = [ui = paths.ui](const std::string& path, std::vector<uint8_t>& out) { return Fdc88::readFile(ui + "/" + path, out); }; // (a card's files, when it is put in: section 58)
     logBoot("dev:trom", "WAVETABLE ROM", mb(tables.size()) + ", " + std::to_string(count(tjson)) + " SETS", "bt:trom", t, steadyMs() - t);
     t = steadyMs();
     studio.prepare(Snd88::kRate, Snd88::kBlock);

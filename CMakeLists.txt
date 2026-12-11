@@ -311,7 +311,8 @@ juce_add_plugin(STELLATE88
 # is copied into each bundle's Resources folder instead, and the browser-only engine (WebAssembly, the worklet).
 file(GLOB_RECURSE STELLATE88_UI CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/ui/*)
 set(STELLATE88_BIG ${CMAKE_SOURCE_DIR}/ui/samples.wav ${CMAKE_SOURCE_DIR}/ui/tables.wav)
-list(FILTER STELLATE88_UI EXCLUDE REGEX "/ui/(samples|tables)\\.wav$|/ui/s88engine\\.(js|wasm)$|/ui/(worklet|web-backend)\\.js$|/\\.[^/]*$")
+set(STELLATE88_CARDS ${CMAKE_SOURCE_DIR}/ui/cards/gm.bin) # (THE GM CARD's data, section 58: into Resources/cards, read when it is put in)
+list(FILTER STELLATE88_UI EXCLUDE REGEX "/ui/(samples|tables)\\.wav$|/ui/cards/[^/]*\\.bin$|/ui/s88engine\\.(js|wasm)$|/ui/(worklet|web-backend)\\.js$|/\\.[^/]*$")
 # BinaryData keeps only file names: each file goes in under its path with the folders as "__" (os/hires/pages/a.js is
 # os__views__a.js), so the page's folders survive (Plugin.cpp's resource provider turns them back)
 set(STELLATE88_FLAT)
@@ -341,6 +342,8 @@ foreach(fmt VST3 AU Standalone)
     add_custom_command(TARGET STELLATE88_${fmt} POST_BUILD
       COMMAND ${CMAKE_COMMAND} -DDEST=$<TARGET_BUNDLE_CONTENT_DIR:STELLATE88_${fmt}>/Resources "-DFILES=${STELLATE88_BIG}"
               -P ${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake
+      COMMAND ${CMAKE_COMMAND} -DDEST=$<TARGET_BUNDLE_CONTENT_DIR:STELLATE88_${fmt}>/Resources/cards "-DFILES=${STELLATE88_CARDS}"
+              -P ${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake
       VERBATIM)
   endif()
 endforeach()
@@ -364,6 +367,10 @@ add_test(NAME s88sync COMMAND s88sync WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 add_executable(s88cards tests/s88cards.cpp)
 target_link_libraries(s88cards PRIVATE s88_engine)
 add_test(NAME s88cards COMMAND s88cards WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# THE GM CARD (section 58): put in and taken out, every program sounding, the drum kit by GM's notes, program changes
+add_executable(s88gm tests/s88gm.cpp)
+target_link_libraries(s88gm PRIVATE s88_engine)
+add_test(NAME s88gm COMMAND s88gm WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # alternate tunings (roadmap 2b.4): just, 19 equal, a map's reference, a track's own, drums untouched
 add_executable(s88tunings tests/s88tunings.cpp third_party/mts-esp/libMTSClient.cpp)

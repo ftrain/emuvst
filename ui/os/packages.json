@@ -199,7 +199,8 @@
     "console-compose.js",
     "console-teach.js",
     "course.js",
-    "studios.js"
+    "studios.js",
+    "gm.js"
    ]
   },
   {

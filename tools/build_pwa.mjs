@@ -33,7 +33,7 @@ for (const rel of files) {
 const sw = fs.readFileSync(path.join(UI, 'sw.js'), 'utf8');
 hash.update(sw);
 const version = hash.digest('hex').slice(0, 16);
-const assets = ['./', ...files];
+const assets = ['./', ...files.filter(f => !f.startsWith('cards/'))]; // (a card, THE GM CARD's 9 MB, is fetched when it is put in, then kept: not installed with the rest)
 const out = sw.replace(/const VERSION = 'dev'; \/\* @VERSION \*\//, `const VERSION = '${version}'; /* @VERSION */`)
   .replace(/const ASSETS = \[\]; \/\* @ASSETS \*\//, `const ASSETS = ${JSON.stringify(assets)}; /* @ASSETS */`);
 if (out === sw || !out.includes(version) || !out.includes('"index.html"')) { console.error('build_pwa: the markers in ui/sw.js were not found'); process.exit(1); }

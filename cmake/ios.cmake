@@ -60,7 +60,8 @@ juce_add_plugin(STELLATE88
 # its path with the folders as "__", but for the big audio and the browser-only engine
 file(GLOB_RECURSE STELLATE88_UI CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/ui/*)
 set(STELLATE88_BIG ${CMAKE_SOURCE_DIR}/ui/samples.wav ${CMAKE_SOURCE_DIR}/ui/tables.wav)
-list(FILTER STELLATE88_UI EXCLUDE REGEX "/ui/(samples|tables)\\.wav$|/ui/s88engine\\.(js|wasm)$|/ui/(worklet|web-backend|sw)\\.js$|/ui/sheet\\.html$|/\\.[^/]*$")
+set(STELLATE88_CARDS ${CMAKE_SOURCE_DIR}/ui/cards/gm.bin) # (THE GM CARD's data, section 58: into Resources/cards, read when it is put in)
+list(FILTER STELLATE88_UI EXCLUDE REGEX "/ui/(samples|tables)\\.wav$|/ui/cards/[^/]*\\.bin$|/ui/s88engine\\.(js|wasm)$|/ui/(worklet|web-backend|sw)\\.js$|/ui/sheet\\.html$|/\\.[^/]*$")
 set(STELLATE88_FLAT)
 foreach(f ${STELLATE88_UI})
   file(RELATIVE_PATH rel ${CMAKE_SOURCE_DIR}/ui ${f})
@@ -81,5 +82,7 @@ target_include_directories(STELLATE88 PRIVATE src/stellate88)
 # ...appex) reads it from the app around it (Plugin.cpp resourceDirs)
 add_custom_command(TARGET STELLATE88_Standalone POST_BUILD
   COMMAND ${CMAKE_COMMAND} -DDEST=$<TARGET_BUNDLE_DIR:STELLATE88_Standalone> "-DFILES=${STELLATE88_BIG}"
+          -P ${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake
+  COMMAND ${CMAKE_COMMAND} -DDEST=$<TARGET_BUNDLE_DIR:STELLATE88_Standalone>/cards "-DFILES=${STELLATE88_CARDS}"
           -P ${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake
   VERBATIM)

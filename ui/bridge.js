@@ -109,6 +109,11 @@
 //   audioCube(t, name) -> bool (started)   audioCubeStatus() -> {state 0 idle, 1 rendering; done, of; id (0 none, -1 failed)}
 //   audioCubeCancel()   audioCubeTake(id, from, to, name) -> the cube's id (-1)   audioCubePicture(id) -> [base64 int8 x 256]
 // ADD RESYNTH kept (spec 57.8): resynthOf(group) -> { hop, g, n, r, a } (the sample's partials, a frame at a time), null
+// THE GM CARD (docs/STELLATE88.md section 58): a card of samples, put in from ui/cards/NAME.json + .bin (the browser
+// fetches them, ui/web-backend.js; the plugin and the native machine read them: Studio::readAsset)
+//   card(name, on) -> {in, name, samples, bytes, programs: [{p, name, group, family, mode, env}], drums: {group, name,
+//                     notes, env}} | {error}       cards() -> {NAME: that}     gmProgram(t, p) -> bool (p 128: the drum kit)
+//   (a MIDI program change on a track's channel puts that program on it, the card in: the song comes back changed)
 // The library (plugin: ~/Music/STELLATE 88/; browser: IndexedDB)
 //   listSongs() -> [{name, modified, png}]   saveSong(name, pngBase64) -> bool   loadSong(name) -> pngBase64   deleteSong(name)
 //   listPresets(kind) -> [{name, modified, json}]   savePreset(kind, name, json) -> bool   deletePreset(kind, name)
@@ -427,6 +432,7 @@ function onStatus(raw) {
   if (st.cube) Object.assign(M.cubeJob, st.cube);
   if (st.audioRec) { Object.assign(M.audioRec, st.audioRec); if (st.audioRec.media !== mediaVersion) { mediaVersion = st.audioRec.media; refreshTakes(); } }
   if (samplesVersion >= 0 && st.samplesVersion !== samplesVersion) refreshSamples();
+  syncCards();
   samplesVersion = st.samplesVersion;
   M.onStatus && M.onStatus(st);
 }
@@ -499,20 +505,64 @@ M.getSample = async i => {
   return { ...r, data: Float32Array.from(pcm, v => v / 32767) };
 };
 let lastSampleCount = 0;
+// a card's sample from the bytes the browser fetched (mu-law, a byte a frame: tools/make_gm_card.py): the k-th of the
+// card's samples in the engine's list is the k-th of its file's (Bank::loadCard keeps their order); else null
+const MULAW = Float32Array.from({ length: 256 }, (_, c) => { const u = ~c & 255, e = (u >> 4) & 7, v = ((((u & 15) << 3) + 0x84) << e) - 0x84; return (u & 128 ? -v : v) / 32768; });
+/** @param {string} card @param {number} k @param {number} len @returns {Float32Array | null} */
+const cardSample = (card, k, len) => {
+  const c = M.cardBytes[card], z = c && c.samples[k];
+  if (!z || z.len !== len || z.offset + len > c.bytes.length) return null;
+  const d = new Float32Array(len); for (let i = 0; i < len; ++i) d[i] = MULAW[c.bytes[z.offset + i]];
+  return d;
+};
 async function refreshSamples() { // the library comes from samples.json/wav; samples made on the machine from getSample
   const list = await call('getSamples');
+  /** @type {Record<string, number>} */
+  const nth = {}; // (each card's samples counted as they come)
   for (const m of list) {
-    const have = M.samples[m.index];
-    if (!have || (m.user && (!have.user || have.data.length !== m.len))) {
+    const have = M.samples[m.index], k = m.card ? (nth[m.card] = (nth[m.card] == null ? -1 : nth[m.card]) + 1) : -1;
+    if (!have || ((m.card || have.cardIn) && (have.name !== m.name || have.cardIn !== m.card)) || (m.user && (!have.user || have.data.length !== m.len))) {
+      const cd = m.card ? cardSample(m.card, k, m.len) : null; // (a card's, from the bytes the screen has: no copy through the engine)
+      if (cd) { M.samples[m.index] = { name: m.name, group: m.group, vel: m.vel, rr: m.rr, cat: m.cat, data: cd, rate: m.rate, root: m.root, loop: m.loop, slices: m.slices, user: false, lo: m.lo, hi: m.hi, tune: m.tune, loopEnd: m.loopEnd, card: m.card, cardIn: m.card }; continue; }
       const s = await M.getSample(m.index);
       M.samples[m.index] = { name: s.name, group: s.group, vel: s.vel, rr: s.rr, cat: s.cat, data: s.data, rate: s.rate, root: s.root, loop: s.loop, slices: s.slices, user: s.user,
-        lo: s.lo, hi: s.hi, tune: s.tune, loopEnd: s.loopEnd };
+        lo: s.lo, hi: s.hi, tune: s.tune, loopEnd: s.loopEnd, card: s.card, cardIn: s.card };
     } else have.slices = m.slices;
   }
   M.samples.length = list.length;
   if (lastSampleCount && list.length > lastSampleCount && list[list.length - 1].user) M.lastBounce = list.length - 1;
   lastSampleCount = list.length;
   M.onSamplesChanged && M.onSamplesChanged();
+}
+
+// ------------------------------------------------------------------ THE GM CARD (section 58)
+// M.cards: the cards of samples in the machine, as the engine says ({GM: {in, programs, drums, samples, bytes}});
+// M.card(name, on) puts one in or takes it out. The song asks for THE GM CARD with song.machine.gm: syncCards (each
+// status) puts it in or takes it out to match, once a change (a failure is said, M.cardError, and not tried again until
+// the song asks again)
+/** @type {Record<string, any>} */
+M.cards = {};
+M.cardError = '';
+let cardBusy = false, cardTried = -1;
+M.card = async (name, on) => {
+  cardBusy = true;
+  try {
+    const r = await call('card', name, on ? 1 : 0);
+    M.cardError = r && r.error ? String(r.error) : '';
+    const all = await call('cards');
+    M.cards = all && typeof all === 'object' ? all : {};
+    await refreshSamples();
+    M.onCardsChanged && M.onCardsChanged(name, r);
+    return r;
+  } finally { cardBusy = false; }
+};
+M.cardIn = (name = 'GM') => !!(M.cards[name] && M.cards[name].in);
+function syncCards() {
+  const want = M.song && M.song.machine && M.song.machine.gm ? 1 : 0;
+  if (cardBusy || want === (M.cardIn('GM') ? 1 : 0)) { if (!cardBusy && want === (M.cardIn('GM') ? 1 : 0)) cardTried = -1; return; }
+  if (cardTried === want) return; // (tried, and it failed: M.cardError says why)
+  cardTried = want;
+  M.card('GM', want).catch(e => { M.cardError = String(e && e.message || e); });
 }
 
 // ------------------------------------------------------------------ transport and notes

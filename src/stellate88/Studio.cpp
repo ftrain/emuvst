@@ -322,6 +322,10 @@ Json Studio::recordLane(int t, int p, const Json& dst, const Json& vals, const J
 
 // ---------------------------------------------------------------- recording
 void Studio::applyRecord(const RecordEvent& e) {
+    if (e.prog >= 0) { // a MIDI program change (section 58): the GM program, with the card in; channel 10 is the drum kit
+        if (cardIn("GM")) gmProgram(e.t, e.n == 10 ? 128 : e.prog, false);
+        return;
+    }
     Json* tracks = doc.find("tracks");
     if (tracks == nullptr || size_t(e.t) >= tracks->size()) return;
     Json* pats = tracks->at(size_t(e.t)).find("patterns");
@@ -353,9 +357,10 @@ void Studio::idle() {
         if (i < numParams && onParamFromSong) onParamFromSong(i, v);
     }
     RecordEvent e;
-    bool changed = false;
-    while (eng->popRecord(e)) { applyRecord(e); changed = true; }
-    if (changed) { ++songVer; publish(); }
+    bool changed = false, progs = false;
+    while (eng->popRecord(e)) { applyRecord(e); (e.prog >= 0 ? progs : changed) = true; } // (a program change counts its own version)
+    if (changed) ++songVer;
+    if (changed || progs) publish();
     size_t len = 0;
     int track = -1;
     takeRecorded();
@@ -373,6 +378,83 @@ void Studio::idle() {
         }
         rsBuf.reset();
     }
+}
+
+// ---------------------------------------------------------------- THE GM CARD (section 58)
+int Studio::loadCard(const std::string& name, const std::string& json, const uint8_t* data, size_t size) {
+    const int n = bnk.loadCard(name, json, data, size);
+    if (n > 0) {
+        bool ok = false;
+        Json meta = Json::parse(json, &ok);
+        Json keep = Json::object(); // (what the card says of itself, less its list of samples)
+        if (ok && meta.isObject()) for (const auto& kv : meta.members()) if (kv.first != "samples") keep.set(kv.first, kv.second);
+        cardMeta[name] = std::move(keep);
+    }
+    samplesChanged();
+    return n;
+}
+
+bool Studio::dropCard(const std::string& name) {
+    cardMeta.erase(name);
+    const bool any = bnk.dropCard(name) > 0;
+    samplesChanged();
+    return any;
+}
+
+Json Studio::cardsJson() const {
+    Json r = Json::object();
+    for (const auto& kv : cardMeta) {
+        Json c = kv.second;
+        int n = 0;
+        double bytes = 0;
+        std::set<const void*> seen;
+        for (const auto& sm : bnk.samples) if (sm.card == kv.first && sm.stored == 1) { ++n; if (sm.data && seen.insert(sm.data.get()).second) bytes += double(sm.length()); }
+        c.set("in", n > 0);
+        c.set("samples", n);
+        c.set("bytes", bytes);
+        r.set(kv.first, std::move(c));
+    }
+    return r;
+}
+
+Json Studio::gmPatch(int p, const Json& from) const {
+    auto it = cardMeta.find("GM");
+    if (it == cardMeta.end()) return Json();
+    const Json& meta = it->second;
+    const Json& pr = p == 128 ? meta["drums"] : meta["programs"][size_t(std::clamp(p, 0, 127))];
+    if (!pr.isObject()) return Json();
+    Json pa = from.isObject() ? from : Json::object();
+    const std::string nm = p == 128 ? "GM DRUMS" : "GM " + pr["name"].str("");
+    pa.set("name", nm.substr(0, 24));
+    // the program as it is on the card: no filter, nothing added, nothing routed
+    pa.set("filter", 0); pa.set("drive", 0); pa.set("grit", 0); pa.set("fenv", 0); pa.set("bits", 16); pa.set("rate", 0); pa.set("crush", 0);
+    pa.set("age", 0); pa.set("glide", 0); pa.set("level", 90); pa.set("gain", 0); pa.set("panMode", 0);
+    Json op = Json::object();
+    op.set("type", "SAMPLE"); op.set("sample", pr["group"].str("")); op.set("rrMode", 0); op.set("slice", -1); op.set("start", 0); op.set("rev", 0);
+    op.set("keytrack", 1); op.set("level", 100); op.set("vel", 70); op.set("unison", 1); op.set("pan", 0); op.set("ratio", 3); op.set("fine", 0);
+    op.set("env", pr["env"]);
+    Json ops = Json::array();
+    ops.push(std::move(op));
+    for (int k = 1; k < 4; ++k) { Json off = Json::object(); off.set("type", "OFF"); ops.push(std::move(off)); }
+    pa.set("ops", ops);
+    Json mod = Json::array();
+    for (int k = 0; k < 6; ++k) { Json m = Json::object(); m.set("src", 0); m.set("dst", "OFF"); m.set("amt", 0); mod.push(std::move(m)); }
+    pa.set("mod", mod);
+    return pa;
+}
+
+bool Studio::gmProgram(int t, int p, bool publishNow) {
+    Json* tracks = doc.find("tracks");
+    if (!cardIn("GM") || tracks == nullptr || t < 0 || size_t(t) >= tracks->size() || p < 0 || p > 128) return false;
+    Json& tr = tracks->at(size_t(t));
+    const int mode = tr["mode"].integer(0);
+    if (mode == 3 || mode == 4) return false; // (a DRUMS track's pads and an AUDIO track's clips are not a program's)
+    Json pa = gmPatch(p, tr["patch"]);
+    if (!pa.isObject()) return false;
+    tr.set("patch", std::move(pa));
+    ++songVer;
+    if (publishNow) publish();
+    return true;
 }
 
 // ---------------------------------------------------------------- capture
@@ -845,7 +927,7 @@ Json Studio::budgetJson() const {
     for (const auto& sm : bnk.samples) if (!sm.card.empty()) {
         Json& c0 = card(sm.card);
         c0.set("samples", c0["samples"].integer(0) + 1);
-        if (sm.data && seen.insert(sm.data.get()).second) c0.set("bytes", c0["bytes"].num(0) + double(sm.length()) * 2);
+        if (sm.data && seen.insert(sm.data.get()).second) c0.set("bytes", c0["bytes"].num(0) + double(sm.length()) * sm.stored);
     }
     if (bnk.tables) for (const auto& w : bnk.tables->sets) if (!w.card.empty()) {
         Json& c0 = card(w.card);

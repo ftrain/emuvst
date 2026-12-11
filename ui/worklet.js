@@ -3,6 +3,7 @@
 // .wasm's bytes in processorOptions, and talks over the port (postMessage only: no SharedArrayBuffer, so it works
 // from a plain static server and inside a claude.ai artifact).
 //   main -> worklet: {type: 'call', id, cmd, args}  {type: 'library' | 'tables', id, json, bytes}  {type: 'midi', status, d1, d2}
+//                    {type: 'card', id, name, json, bytes}: a card of samples put in (no bytes: taken out; THE GM CARD, section 58)
 //   worklet -> main: {type: 'ready'}  {type: 'result', id, json}  {type: 'status', json} (about 30 a second)
 /* global S88Engine, sampleRate, registerProcessor, AudioWorkletProcessor */
 /* global currentTime */
@@ -71,6 +72,19 @@ class S88Processor extends AudioWorkletProcessor {
         m._free(j); m._free(p);
         json = ok ? 'true' : 'false';
       } catch (e) { json = JSON.stringify({ error: d.type + ': ' + String(e && /** @type {any} */ (e).message || e) }); }
+      this.port.postMessage({ type: 'result', id: d.id, json });
+    } else if (d.type === 'card') { // (answers the card's own line of the cards' list, as the engine's `card` call does)
+      let json;
+      try {
+        const bytes = new Uint8Array(d.bytes || new ArrayBuffer(0)), nm = this.str(d.name || 'GM'), j = this.str(d.json || '{}'), p = bytes.length ? m._malloc(bytes.length) : 0;
+        if (bytes.length && !p) throw new Error('no memory for ' + (bytes.length >> 20) + ' MB');
+        if (p) m.HEAPU8.set(bytes, p);
+        m._s88_load_card(nm, j, p, bytes.length);
+        m._free(nm); m._free(j); if (p) m._free(p);
+        const a = this.str('cards'), b = this.str('[]'), all = JSON.parse(m.UTF8ToString(m._s88_call(a, b)));
+        m._free(a); m._free(b);
+        json = JSON.stringify(all[d.name] || { in: false });
+      } catch (e) { json = JSON.stringify({ error: 'card: ' + String(e && /** @type {any} */ (e).message || e) }); }
       this.port.postMessage({ type: 'result', id: d.id, json });
     } else if (d.type === 'midi') {
       m._s88_midi(0, d.status | 0, d.d1 | 0, d.d2 | 0);
