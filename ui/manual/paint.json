@@ -99,7 +99,7 @@
     {
       "name": "MOVE",
       "where": "PAINT",
-      "text": "MOVE flies the brush and turns it in three dimensions, a frame a step. Press a ready-made move or set your own: how far across, down and into the picture, the turns in degrees, the steps, the easing, TRAILS, STILL, a HOLD at the end and a RAMP of colours. HERE is where it starts, or lands with TO HERE; the MOVE tool puts it. Its outlines show each step first. DRAW THE MOVE draws it from this frame on, one UNDO.",
+      "text": "MOVE flies the brush and turns it in three dimensions, a frame a step. Press a ready-made move or set your own: how far across, down and into the picture, the turns in degrees, the steps, the easing, TRAILS, STILL, a HOLD and a RAMP. HERE is where it starts, or lands with TO HERE; the MOVE tool puts it. Outlines show each step. DRAW THE MOVE draws it from this frame on, one UNDO.",
       "cmds": [
         "paint.move.x",
         "paint.move.y",
