@@ -36,13 +36,19 @@ const Field ADD_FIELDS[] = {
     { "sample", "SAMPLE", "The sample analysed into partials", 0x2 },
     { "dens", "SPEED", "How fast it moves through the sample. 0 holds one moment", 0x2 },
 };
-// ---- SPECTRA: a phase vocoder on the operator's sample: time and pitch apart, a moment held, the bands blurred
-const Model SPECTRA_MODELS[] = { STRETCH, FREEZE, SMEAR };
+// ---- SPECTRA: a phase vocoder on the operator's sample: time and pitch apart, a moment held, the bands blurred; and
+// the sample as a cloud of grains (THE GRANULAR OSCILLATOR, Granular.cpp)
+const Model SPECTRA_MODELS[] = { STRETCH, FREEZE, SMEAR, GRAINS };
 const Field SPECTRA_FIELDS[] = {
     { "sample", "SAMPLE", "The sample the vocoder reads", 0 },
     { "pos", "PLACE", "Where in the sample. Move it to scrub", 0 },
     { "posY", "SPEED", "Time through the sample, pitch apart: 0 still, the middle as recorded", 0x5 },
-    { "posZ", "BLUR", "Each band slow to change: the sound smeared in time", 0 },
+    { "posZ", "BLUR", "Each band slow to change: the sound smeared in time", 0x7 },
+    { "posY", "SIZE", "How long each grain is, 5 ms to 400 ms", 0x8 },
+    { "dens", "DENSITY", "Grains begun a second, 2 to 200", 0x8 },
+    { "posZ", "SPRAY", "The place and start of each grain, thrown by chance", 0x8 },
+    { "detune", "SPRD", "The pitch of each grain, thrown up to this many cents", 0x8 },
+    { "pw", "WINDOW", "The shape of each grain: square, smooth, or struck", 0x8 },
 };
 // ---- VECTOR: four sources mixed by a joystick, and wave sequencing: a chain of waves in time
 const Model VECTOR_MODELS[] = { JOYSTICK, SEQUENCE, SHUFFLE };
@@ -99,7 +105,7 @@ template <class T, size_t N> constexpr int count(const T (&)[N]) { return int(N)
 const Def DEFS[] = {
     S88_KIND("PHYS", "Blown, bowed and struck: physical models", 4, PHYS_MODELS, PHYS_FIELDS),
     S88_KIND("ADD", "Additive: partials with their own envelopes", 6, ADD_MODELS, ADD_FIELDS),
-    S88_KIND("SPECTRA", "Phase vocoder: freeze, stretch, blur", 12, SPECTRA_MODELS, SPECTRA_FIELDS),
+    S88_KIND("SPECTRA", "Phase vocoder and grains: stretch, freeze, scatter", 12, SPECTRA_MODELS, SPECTRA_FIELDS),
     S88_KIND("VECTOR", "Four waves by joystick, or in sequence", 4, VECTOR_MODELS, VECTOR_FIELDS),
     S88_KIND("LA", "A sampled attack, a synthesised sustain", 3, LA_MODELS, LA_FIELDS),
     S88_KIND("SHAPER", "Waveshaping: Chebyshev and drawn curves", 2, SHAPER_MODELS, SHAPER_FIELDS),

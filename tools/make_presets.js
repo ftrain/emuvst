@@ -458,7 +458,7 @@ P('BASS', 'RATCHET BASS', { filter: 'LP24', cut: 70, res: 20, fenv: 30, menv: en
 
 // ======================================================================= the kinds of section 57 (Kinds.cpp; M.KINDS)
 // an operator of a kind: its model by name, and every knob said (pos, posY, posZ 0..127; damp, snap, dens 0..100)
-const KMODELS = { PHYS: ['REED', 'JET', 'BOWED', 'BELL', 'BAR', 'MALLET', 'DISC', 'TUBE', 'SCANNED'], ADD: ['DRAWN', 'RESYNTH'], SPECTRA: ['STRETCH', 'FREEZE', 'SMEAR'],
+const KMODELS = { PHYS: ['REED', 'JET', 'BOWED', 'BELL', 'BAR', 'MALLET', 'DISC', 'TUBE', 'SCANNED'], ADD: ['DRAWN', 'RESYNTH'], SPECTRA: ['STRETCH', 'FREEZE', 'SMEAR', 'GRAINS'],
   VECTOR: ['JOYSTICK', 'SEQUENCE', 'SHUFFLE'], LA: ['SAW', 'SQUARE', 'PULSE', 'TRIANGLE', 'SINE'], SHAPER: ['CHEBYSHEV', 'CURVE'], FORMANT: ['FOF', 'VOSIM', 'LPC', 'LPC SAMPLE'],
   CHAOS: ['LORENZ', 'ROSSLER', 'LOGISTIC', 'HENON'] };
 const knd = (type, model, o) => { const w = KMODELS[type].indexOf(model); if (w < 0) throw new Error(type + ' ' + model);
@@ -485,6 +485,13 @@ P('PAD', 'FROZEN CHOIR', { filter: 'OFF', width: 80, ops: [knd('SPECTRA', 'FREEZ
   { note: 'one moment of the choir, held for as long as the key' });
 P('TEXTURE', 'STRETCHED PIANO', { filter: 'OFF', ops: [knd('SPECTRA', 'STRETCH', { sample: 'GRAND PIANO', pos: 0, posY: 12, posZ: 0, env: env(5, 4000, 100, 2000) })] }, { note: 'the piano at a fifth of its speed, at the pitch played' });
 P('PAD', 'SMEARED STRINGS', { filter: 'OFF', width: 80, ops: [knd('SPECTRA', 'SMEAR', { sample: 'STRINGS', pos: 10, posY: 40, posZ: 100, env: env(300, 3000, 100, 2500) })] });
+// (spec 56.2) THE GRANULAR OSCILLATOR: SPECTRA's GRAINS. posY the grain's SIZE, posZ SPRAY, dens DENSITY, detune SPRD, pw WINDOW
+P('PAD', 'GRAIN CHOIR', { filter: 'OFF', width: 80, ops: [knd('SPECTRA', 'GRAINS', { sample: 'CHOIR AAH', pos: 40, posY: 80, posZ: 30, dens: 70, detune: 15, pw: 50, env: env(300, 3000, 100, 2000) })], lfo: [lfo(1, 18)], mod: [route('LFO1', 'TPOS', 15)] },
+  { note: 'the choir as fifty grains a second, at the pitch played, wandering a little through the recording' });
+P('TEXTURE', 'GRAIN DUST', { filter: 'OFF', width: 90, ops: [knd('SPECTRA', 'GRAINS', { sample: 'HAND BELL', pos: 20, posY: 40, posZ: 90, dens: 65, detune: 60, pw: 85, env: env(5, 3000, 100, 2500) })] },
+  { note: 'short struck grains of a bell, thrown far and out of tune' });
+P('KEYS', 'GRAIN PIANO', { filter: 'OFF', width: 50, ops: [knd('SPECTRA', 'GRAINS', { sample: 'GRAND PIANO', pos: 8, posY: 100, posZ: 10, dens: 60, detune: 6, pw: 30, env: env(5, 4000, 90, 1500) })] },
+  { note: 'the piano just after its hammer, held as long grains' });
 P('PAD', 'VECTOR PAD', { filter: 'LP12', cut: 108, width: 80, ops: [knd('VECTOR', 'JOYSTICK', { table: 'STRINGS', pos: 64, posY: 64, detune: 14, env: env(300, 3000, 90, 1800) })],
   lfo: [lfo(1, 28), lfo(0, 22)], mod: [route('LFO1', 'TPOS', 45), route('LFO2', 'TPOSY', 45)] }, { note: 'four waves at the corners, two slow hands on the stick' });
 P('KEYS', 'WAVE SEQUENCE', { filter: 'LP12', cut: 110, width: 50, ops: [knd('VECTOR', 'SEQUENCE', { table: 'DRAWBARS', dens: 25, damp: 30, env: env(5, 3000, 90, 600) })] }, { note: 'a row of waves in step with the tempo' });
@@ -508,7 +515,7 @@ P('FX', 'HENON STORM', { filter: 'BAND', cut: 90, res: 30, width: 90, ops: [knd(
 const KPLAY = { 'REED PIPE': [['WHEEL', 'TPOSY', 30], ['ENV', 'TPOS', 15]], 'JET FLUTE': [['VEL', 'TPOS', 20], ['WHEEL', 'TPOSY', 25], ['ENV', 'TPOS', 12]],
   'ROSIN STRING': [['WHEEL', 'TPOSY', 30]], 'STEEL DISC': [['VEL', 'TPOS', 25]], 'SCANNED STRING': [['VEL', 'TPOS', 25]], 'GLASS PARTIALS': [['VEL', 'TPOSY', 10]],
   'SWELLING PARTIALS': [['VEL', 'VOL', 15], ['WHEEL', 'TPOS', 60]], 'RESYNTH CHOIR': [['VEL', 'VOL', 15], ['WHEEL', 'TPOSZ', -60]], 'FROZEN CHOIR': [['VEL', 'VOL', 15], ['WHEEL', 'TPOSZ', 50]],
-  'STRETCHED PIANO': [['VEL', 'VOL', 20]], 'SMEARED STRINGS': [['VEL', 'VOL', 15], ['WHEEL', 'TPOSY', 40]], 'VECTOR PAD': [['VEL', 'CUT', 15], ['WHEEL', 'CUT', 20]],
+  'STRETCHED PIANO': [['VEL', 'VOL', 20]], 'GRAIN CHOIR': [['VEL', 'VOL', 15], ['WHEEL', 'TPOSZ', 60]], 'GRAIN DUST': [['WHEEL', 'TPOS', 60]], 'GRAIN PIANO': [['VEL', 'VOL', 20]], 'SMEARED STRINGS': [['VEL', 'VOL', 15], ['WHEEL', 'TPOSY', 40]], 'VECTOR PAD': [['VEL', 'CUT', 15], ['WHEEL', 'CUT', 20]],
   'WAVE SEQUENCE': [['VEL', 'CUT', 15]], 'SHUFFLED WAVES': [['VEL', 'CUT', 15]], 'BREATH AND SAW': [['VEL', 'TPOSY', 25]], 'QUILL AND SQUARE': [['VEL', 'TPOSY', 20], ['ENV', 'TPOSY', 25]],
   'MALLET AND SINE': [['VEL', 'TPOSY', 20]], 'SHAPED BRASS': [['WHEEL', 'TPOSZ', 60], ['ENV', 'TPOS', 25]], 'CURVED BASS': [['VEL', 'TPOS', 20]],
   'FOF SOPRANO': [['VEL', 'TPOSZ', 25], ['WHEEL', 'TPOS', 60]], 'VOSIM VOICE': [['VEL', 'TPOSY', 15], ['WHEEL', 'TPOSY', 50]], 'LPC ROBOT': [['VEL', 'VOL', 15], ['WHEEL', 'TPOSZ', 60]],
