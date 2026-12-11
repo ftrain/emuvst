@@ -1,0 +1,88 @@
+// The synthesis kinds past the first nine (roadmap 1c; docs/STELLATE88.md section 57): PHYS, ADD, SPECTRA, VECTOR, LA,
+// SHAPER, FORMANT and CHAOS. Each is an operator type whose WAVE picks a model (as a DRUM's picks its circuit); each
+// model is three functions over a voice's operator's memory, in a file of its own. The table here is the whole of a
+// kind: its name, its price in the pool (section 22), its models and the fields its editor shows. The screens build
+// the editor from the same table (ui/model.js M.KINDS, held equal to this one by tests/s88kinds.cpp).
+// Real-time rules: a model allocates nothing, locks nothing, loops a bounded number of times a sample, and uses
+// Maths.h's functions (s88m::) so the plugin and the browser compute alike.
+#pragma once
+#include <cstddef>
+#include <cstdint>
+
+namespace s88 {
+struct Op;
+struct Sample;
+struct WaveSet;
+namespace kind {
+
+constexpr int memLen = 4096;     // floats of memory an operator has (the PLUCK's string, EngineImpl.h pluckLen), zeroed at a note's start
+constexpr int stateBytes = 2048; // and its model's own state
+struct Mem { float* buf; void* st; };
+template <class T> inline T& state(Mem m) { return *static_cast<T*>(m.st); }
+
+// what a model is told: at the note's start (n 0) and once a control block (n its samples)
+struct Ctl {
+    const Op* op = nullptr;
+    const Sample* smp = nullptr; // the operator's sample (a kind that takes one), or null
+    const WaveSet* tab = nullptr; // its wavetable set (VECTOR)
+    double hz = 440, sr = 48000, bpm = 120;
+    int n = 0, note = 60, wave = 0;
+    float pos = 0, posY = 0, posZ = 0; // the operator's X, Y and Z with what moves them, 0..1
+    float vel = 1, env = 0;            // the note's velocity 0..1; the operator's envelope now
+    bool held = true;                  // the key is down
+    uint32_t seed = 1;
+};
+using Start = void (*)(Mem, const Ctl&);
+using Block = void (*)(Mem, const Ctl&);
+using Tick = float (*)(Mem, float pm); // one sample; pm: the modulators' sum (as an oscillator's phase modulation)
+struct Model { const char* name; Start start; Block block; Tick tick; };
+// a field of the editor: the operator's value it sets (its JSON key), the label and tip, and the models that have it
+// (bit m: model m; 0: all)
+struct Field { const char* key; const char* label; const char* tip; unsigned models; };
+struct Def {
+    const char* name; const char* tip;
+    int cost;       // slots (section 22)
+    int nModels; const Model* models;
+    int nFields; const Field* fields;
+};
+// an operator type's kind, or null for the first nine (OSC .. DRUM)
+const Def* defOf(int opType);
+// the operator's state for its kind: the model the note started as, and its sample function this block
+struct State {
+    alignas(16) unsigned char st[stateBytes];
+    int model = -1;
+    Tick tick = nullptr;
+};
+void noteOn(State& s, float* buf, const Ctl& c);  // the note's start: the memory zeroed, the model's start
+void control(State& s, float* buf, const Ctl& c); // a control block (a model changed under a held note starts again)
+// the table as the screen's (the lines of ui/model.js M.KINDS, one a kind)
+const char* jsTable();
+
+// ---- shared by the models
+struct Rng { // xorshift32: a model's own dice, seeded from the note
+    uint32_t s = 1;
+    uint32_t next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
+    float uni() { return float(next() >> 8) / float(1 << 24); }  // 0..1
+    float bi() { return uni() * 2 - 1; }                           // -1..1
+};
+inline float clip(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
+inline float snap0(float v) { return v < 1e-20f && v > -1e-20f ? 0.f : v; } // (no denormals in a loop)
+// a radix-2 FFT in place (n a power of two, at most 1024; inv: the inverse, unscaled)
+void fft(float* re, float* im, int n, bool inv);
+// a sample's own pitch in hertz (its root key and tuning), and one point of it (linear, 0 past its ends)
+double sampleHz(const Sample& s);
+// the vowels A E I O U as five formants each: f hertz, a linear level, b bandwidth hertz; at x 0..1 across them
+void vowelAt(float x, float size, float* f, float* a, float* b);
+
+// the models, each in its own file
+extern const Model REED, JET, BOWED, BELL, BAR, MALLET, DISC, TUBE, SCANNED; // Wind.cpp, Bowed.cpp, Modal.cpp, Scanned.cpp
+extern const Model DRAWN, RESYNTH;                                           // Additive.cpp
+extern const Model STRETCH, FREEZE, SMEAR;                                   // Spectral.cpp
+extern const Model JOYSTICK, SEQUENCE, SHUFFLE;                              // Vector.cpp
+extern const Model LA_SAW, LA_SQUARE, LA_PULSE, LA_TRIANGLE, LA_SINE;        // LinearArith.cpp
+extern const Model CHEBYSHEV, CURVE;                                         // Shaper.cpp
+extern const Model FOF, VOSIM, LPC, LPC_SAMPLE;                              // Fof.cpp, Vosim.cpp, Lpc.cpp
+extern const Model LORENZ, ROSSLER, LOGISTIC, HENON;                         // Chaos.cpp
+
+} // namespace kind
+} // namespace s88

@@ -2252,7 +2252,7 @@ const soundTrim = (snd, m) => { const T = trimsNow || B.SOUND_TRIMS || {}; retur
 // can ask for at once (each track's notes sounding together, their release tails included, times what a note of its
 // sound costs) and, where the busiest section asks for more than the pool, thins the dearest sounds first (a unison
 // halved, a choir of four down to two) until it fits.
-B.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 6 };
+B.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 6, PHYS: 4, ADD: 6, SPECTRA: 12, VECTOR: 4, LA: 3, SHAPER: 2, FORMANT: 6, CHAOS: 2 };
 B.POOL = 256;
 B.patchCost = p => (p && Array.isArray(p.ops) ? p.ops : []).reduce((a, o) => {
   if (!o || !B.OP_COST[o.type]) return a;

@@ -47,6 +47,12 @@ and the walks have not been run over the new commands.
 - **1b THE STUDIOS** (spec 56): the tape, oscillator and granular cards as designs, the razor blade on AUDIO, four SPL
   studies, a manual chapter. Left: THE GM CARD (needs the instrument set, about 140 MB, downloaded); granular per voice
   with density and a random spray; band-limited squares; the menu on LO-RES.
+- **1c Synthesis** (spec 57): items 2 to 10 as eight operator kinds, PHYS, ADD, SPECTRA, VECTOR, LA, SHAPER, FORMANT and
+  CHAOS, with 29 presets. Left: item 11 (chorus by ratio, release velocity and pressure, FRAMES); resynthesis stored and
+  editable; LPC for WORDS; JET's low register; measured slot prices; the kinds' own icons; unison for a kind.
+- **Demo songs in SPL** (ui/spl/songs): CHANNEL 88 SIGN-OFF, KARAOKE AT THE MALL, NECKLACES, FUGUE FOR THREE, ACID LINE.
+  Left: tools/doomed_songs.js is dead and still there; a MONO track's slid note at a section's end can sound on through
+  the next (seen with the ACID mangle, seed 404); `track.follow` refuses a drum track the empty machine sets to DEGREE.
 - **2.1 PAINT's photos**: done. **2.2 MOTION and 2.3 SOLID**: scenes in `song.video.motion`, drawn by the screen a frame
   at a time into a clip slot, two SPL scripts in ui/spl/pictures. Left: the spec's sections (the code cites 43.21 and
   43.22, and 43.21 is taken), the drawing moved into the chip with its cost in CHIP LOAD, camera keys, Newell's patches.

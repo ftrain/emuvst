@@ -76,10 +76,10 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `scale` | 12, 24 | a horseshoe magnet: snap to the scale | track.snap |
 | `fold` | 12 | an accordion, its bellows pressed shut: fold the rows away | v-notes FOLD |
 | `accent` | 12, 24 | the accent mark: play it harder | drum.accent, drum.accentStep, drawn in v-notes, v-notes:735, drawn in lo-notes, step. |
-| `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | audio:23, page glideMode, v-notes:734, v-sound:459, drawn in lo-notes, step. |
-| `smooth` | 12, 24 | a clothes iron: smooth it out | audio:23, paint.makeSafe, v-driver:231, v-mix:82, page glideMode, v-sound:459, ... |
+| `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | audio:23, page glideMode, v-notes:734, v-sound:468, drawn in lo-notes, step. |
+| `smooth` | 12, 24 | a clothes iron: smooth it out | audio:23, paint.makeSafe, v-driver:231, v-mix:82, page glideMode, v-sound:468, ... |
 | `jump` | 12 | a lightning bolt: at once | audio.untrim, perform.smooth |
-| `stairs` | 12 | a staircase: in steps | audio:22, paint.spread, paint.cycleFrom, perform.smooth, v-driver:161 |
+| `stairs` | 12 | a staircase: in steps | audio:22, paint.spread, paint-palette FROM THE COLOURS, perform.smooth, v-driver:161 |
 | `scene` | 12, 16, 24 | a clapperboard: a scene | section.select, menu.scenes, paint.move.draw, scene.launch, v-arrange:110 |
 | `mute` | 12, 24 | a loudspeaker with a red cross: silent | cell.pad, audio:21, vid.boxSkip, group.mute, track.mute, drawn in v-arrange, ... |
 | `speaker` | 12, 24 | a loudspeaker and its sound: hear it | audio:24, sound.audition, help.hear, sample.audition, preset.hear, voice.say, ... |
@@ -104,13 +104,13 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `pMix` | 12, 16, 24, 32 | three faders: the mixer | design:16, design:19, fx.reverbLast, v-design:260, v-design:314, v-design:318, ... |
 | `pPerform` | 12, 16, 24, 32 | four drum pads, one lit: play it live | page play, view.lores |
 | `pBand` | 12, 16, 24, 32 | a chart of the stars: the band, Stellate | design.genre.open, design:15, design.tool, page band, v-design-genre:31, v-design-genre:52, ... |
-| `pFiles` | 12, 16, 24, 32 | a box of floppy disks: your songs | menu.song, page files, main:529 |
+| `pFiles` | 12, 16, 24, 32 | a box of floppy disks: your songs | menu.song, page files, main:553 |
 | `mPOLY` | 12, 16, 24 | a keyboard lit blue: a poly track, chords (the piano keys of NOTES, in blue) | track.add, track.addPreset, track.mode, defs table, drawn in v-arrange, track header (v-arrange), ... |
 | `mMONO` | 12, 16, 24 | one note with its flag: a mono line | track.add, track.mode, defs table, track header (v-arrange), track header (v-mix), track header (lo-play), ... |
 | `mDRUMS` | 12, 16, 24 | a snare drum: a drum track | drum.pad, sample.toKit, menu.pads, track.add, track.addPreset, track.mode, ... |
 | `mAUDIO` | 12, 16, 24 | two reels of tape on the deck, the tape between them: an AUDIO track (the hard-disk recorder, section 44) | audio.clip, track.mode, defs table, page audio, go.audio |
 | `mMEMORY` | 12, 16, 24, 32 | a memory card: its chips in a row on the green board, its gold fingers (the MEMORY page, section 45) | v-design:99, v-design:264, v-design:323, v-design:367, v-design:408, page memory |
-| `pConsole` | 12, 16, 24, 32 | a little screen, a green prompt and its cursor on black: THE CONSOLE, the machine at a prompt (section 54) |  |
+| `pConsole` | 12, 16, 24, 32 | a little screen, a green prompt and its cursor on black: THE CONSOLE, the machine at a prompt (section 54) | console.open, page console |
 | `mHELP` | 12, 16, 24, 32 | the manual: a blue book, spiral bound, a white question mark on its cover (the HELP page) | str?, page help, v-help:22, drawn in v-help |
 
 ## Operators
@@ -118,25 +118,33 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | icon | sizes | the thing | used by |
 |---|---|---|---|
 | `oMANGLE` | 12, 24 | a laundry mangle: the notes fed through its rollers come out changed (small) |  |
-| `T_MANGLE` | 12, 16, 24, 32 | a laundry mangle: the notes fed through its rollers come out changed | op.kind, operator card (v-sound), drawn in v-sound, lo-sound:154 |
+| `T_MANGLE` | 12, 16, 24, 32 | a laundry mangle: the notes fed through its rollers come out changed | op.kind, operator card (v-sound), drawn in v-sound, lo-sound:156 |
 | `oOSC` | 12, 16, 24 | a scope showing a sine: the oscillator (small) |  |
-| `T_OSC` | 12, 16, 24, 32 | a scope showing a sine: the oscillator | op.kind, menu.opWave, operator card (v-sound), lo-sound:154 |
+| `T_OSC` | 12, 16, 24, 32 | a scope showing a sine: the oscillator | op.kind, menu.opWave, operator card (v-sound), lo-sound:156 |
 | `oPD` | 12, 24 | a scope with its sine bent: phase distortion (small) |  |
-| `T_PD` | 12, 16, 24, 32 | a scope with its sine bent: phase distortion | op.kind, operator card (v-sound), lo-sound:154 |
+| `T_PD` | 12, 16, 24, 32 | a scope with its sine bent: phase distortion | op.kind, operator card (v-sound), lo-sound:156 |
 | `oTABLE` | 12, 24 | a stack of screens, each with its wave, front to back: the wavetable (small) | table.frame, op.table, table.set, v-voice:146 |
-| `T_TABLE` | 12, 16, 24, 32 | a stack of screens, each with its wave, front to back: the wavetable | op.kind, operator card (v-sound), v-table:398, lo-sound:154 |
+| `T_TABLE` | 12, 16, 24, 32 | a stack of screens, each with its wave, front to back: the wavetable | op.kind, operator card (v-sound), v-table:398, lo-sound:156 |
 | `oFM` | 12, 24 | a transistor radio: FM, one wave bending another (small) |  |
-| `T_FM` | 12, 16, 24, 32 | a transistor radio: FM, one wave bending another | op.kind, operator card (v-sound), lo-sound:154 |
+| `T_FM` | 12, 16, 24, 32 | a transistor radio: FM, one wave bending another | op.kind, operator card (v-sound), lo-sound:156 |
 | `oPLUCK` | 12, 24 | an acoustic guitar: a plucked string (small) |  |
-| `T_PLUCK` | 12, 16, 24, 32 | an acoustic guitar: a plucked string | op.kind, operator card (v-sound), lo-sound:154 |
+| `T_PLUCK` | 12, 16, 24, 32 | an acoustic guitar: a plucked string | op.kind, operator card (v-sound), lo-sound:156 |
 | `oSAMPLE` | 12, 24 | a cassette: a recording (small) | menu.opSample, op.sample, drawn in v-sample, lo-sample:28 |
-| `T_SAMPLE` | 12, 16, 24, 32 | a cassette: a recording | op.kind, operator card (v-sound), lo-sound:154 |
+| `T_SAMPLE` | 12, 16, 24, 32 | a cassette: a recording | op.kind, operator card (v-sound), lo-sound:156 |
 | `oVOICE` | 12, 24 | a singer in profile, hair swept back, mouth open on a note (small) | voice.wide, v-voice:105, op.kind |
-| `T_VOICE` | 12, 16, 24, 32 | a singer in profile, hair swept back, mouth open on a note | op.kind, operator card (v-sound), lo-sound:154 |
+| `T_VOICE` | 12, 16, 24, 32 | a singer in profile, hair swept back, mouth open on a note | op.kind, operator card (v-sound), lo-sound:156 |
 | `oDRUM` | 12, 24 | a snare drum and its sticks (small) | menu.padSound, preset.load |
-| `T_DRUM` | 12, 16, 24, 32 | a snare drum and its sticks | op.kind, operator card (v-sound), lo-sound:154 |
+| `T_DRUM` | 12, 16, 24, 32 | a snare drum and its sticks | op.kind, operator card (v-sound), lo-sound:156 |
 | `oOFF` | 12, 24 | an empty socket: nothing plugged in (small) |  |
-| `T_OFF` | 12, 16, 24, 32 | an empty socket: nothing plugged in | op.kind, operator card (v-sound), lo-sound:154 |
+| `T_OFF` | 12, 16, 24, 32 | an empty socket: nothing plugged in | op.kind, operator card (v-sound), lo-sound:156 |
+| `T_PHYS` | 12, 16, 24, 32 | a guitar, as PLUCK has: a string or a pipe, bowed, blown or struck | op.kind, operator card (v-sound), lo-sound:156 |
+| `T_ADD` | 12, 16, 24, 32 | a wave on a screen, as OSC has: partials added up | op.kind, operator card (v-sound), lo-sound:156 |
+| `T_SPECTRA` | 12, 16, 24, 32 | a cassette, as SAMPLE has: a recording, its spectrum held | op.kind, operator card (v-sound), lo-sound:156 |
+| `T_VECTOR` | 12, 16, 24, 32 | a stack of screens, as TABLE has: waves mixed by a joystick | op.kind, operator card (v-sound), lo-sound:156 |
+| `T_LA` | 12, 16, 24, 32 | a cassette, as SAMPLE has: a sampled attack on a synthesised sustain | op.kind, operator card (v-sound), lo-sound:156 |
+| `T_SHAPER` | 12, 16, 24, 32 | a bent wave, as PD has: a sine through a curve | op.kind, operator card (v-sound), lo-sound:156 |
+| `T_FORMANT` | 12, 16, 24, 32 | a singer, as VOICE has: formants made as waves | op.kind, operator card (v-sound), lo-sound:156 |
+| `T_CHAOS` | 12, 16, 24, 32 | a radio, as FM has: an oscillator that never repeats | op.kind, operator card (v-sound), lo-sound:156 |
 
 ## Wavetable tools
 
@@ -265,7 +273,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `bt:srom` | 12, 16, 24 | the sample ROM: a cartridge with a sound wave on its label |  |
 | `bt:trom` | 12, 16, 24 | the wavetable ROM: a cartridge with three waves stacked on its label |  |
 | `bt:os` | 12, 16 | DMAOS: the system disk, a blue floppy labelled with the badge |  |
-| `bt:song` | 12, 16 | a song: a red floppy with a note on its label | main:537 |
+| `bt:song` | 12, 16 | a song: a red floppy with a note on its label | main:561 |
 | `bt:sounds` | 12, 16 | the sounds and kits: a row of piano keys |  |
 | `bt:effects` | 12, 16 | the effects: a stomp box, its footswitch and its lamp |  |
 | `bt:grooves` | 12, 16 | the grooves: a grid of steps, some lit |  |
@@ -295,7 +303,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `shShape` | 12 | a lumpy blue cut-out: a shape drawn round and filled | page SHAPE |
 | `shSpray` | 12 | a red spray can and its mist of dots: the airbrush | page AIRBRUSH |
 | `shDither` | 12 | a card of white and blue in a checker: a dithered fill | page DITHER |
-| `shText` | 12 | a heavy blue capital A with its serifs: the words set in the type ROM | console.open, design:21, str, page TEXT, spl.example, v-design:79, ... |
+| `shText` | 12 | a heavy blue capital A with its serifs: the words set in the type ROM | design:21, str, page TEXT, spl.example, v-design:79, design.formula |
 | `shGradient` | 12 | a card shaded in bands, purple through red and yellow to white: a gradient fill | page GRADIENT |
 | `pickup` | 12 | a box of dashes round a red ball: pick that part of the picture up as your brush | page BRUSH, paint.text.brush |
 | `dropper` | 12 | an eyedropper, its red rubber bulb up to the right: take the colour under it | page PICK |

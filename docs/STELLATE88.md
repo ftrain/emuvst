@@ -7332,3 +7332,54 @@ build a short study from `song.init`, on the library `ui/spl/studios.spl` (`tool
 
 Tests: `tests/studios.test.mjs` (every tool compiles and does what it says, in the core's interpreter or the engine;
 every piece is heard), `tests/ui/studios.js`, and TAPE and RAMP in `tests/micro.test.mjs`.
+
+## 57. SYNTHESIS: the kinds past DRUM (2026-12-11, roadmap 1c)
+
+Eight more kinds of operator, appended after MANGLE (saved songs hold the numbers; none moved): PHYS, ADD, SPECTRA,
+VECTOR, LA, SHAPER, FORMANT, CHAOS. Each is the smallest true version of its technique, and each has models, picked
+by the operator's `wave` as a DRUM's is.
+
+One table says them all (`src/stellate88/Kinds.cpp`, `kind::Def`): a kind's models `{name, start, block, tick}`, its
+fields `{key, label, tip, models}` and its price in slots. A field is one of the operator's existing numbers under
+the name the kind gives it (`pos`, `posY`, `posZ` 0..127; `damp`, `snap`, `dens`, `start`, `pw`, `detune`; `partials`,
+`sample`, `table`), so a song's JSON has no new fields. The screens build the card (HI-RES) and the rows (LO-RES) from
+the same table: `M.KINDS` in `ui/model.js`, held equal to the engine's line for line (`build/s88kinds --js` prints
+it; tests/s88kinds compares). A model's memory is the operator's string buffer (4096 samples, cleared at the note)
+and 2 KB of state (`OpState::kind`): no allocation at a note. `start` runs at the note, `block` once a control
+block (the knobs, the modulation, pitch), `tick` once a sample. `pos`, `posY` and `posZ` are moved by the routes
+TABLE X, TABLE Y and TABLE Z. A kind plays one voice (no unison) and runs on the scalar path.
+
+| kind | models | what it is | slots |
+|---|---|---|---|
+| PHYS | REED, JET, BOWED | a delay line as the bore or the string, a reed, an air jet or a bow's stick and slip closing the loop | 4 |
+| | BELL, BAR, MALLET, DISC, TUBE | a bank of twelve ringing modes at each body's own ratios, struck: HARD the mallet, PLACE where | |
+| | SCANNED | a ring of 64 masses on springs, plucked, moving slowly; its shape read round at the key's pitch | |
+| ADD | DRAWN | sixteen drawn partials, each with its own envelope (TILT: which way they differ) and STRETCH | 6 |
+| | RESYNTH | the sixteen harmonics of a sample, measured as it plays through, driving the same bank; MORPH from the drawn | |
+| SPECTRA | STRETCH, FREEZE, SMEAR | a phase vocoder (1024 points, a hop of 256) reading a sample: time and pitch apart, one frame held, each band slowed | 12 |
+| VECTOR | JOYSTICK | four frames of a wavetable set at the corners, X and Y the stick | 4 |
+| | SEQUENCE, SHUFFLE | the set's frames in a row by the tempo (STEP), cut or cross-faded (XFADE); SHUFFLE picks by chance | |
+| LA | SAW, SQUARE, PULSE, TRIANGLE, SINE | a sampled attack (JOIN how long, MIX how loud), then the plain wave | 3 |
+| SHAPER | CHEBYSHEV | a sine through the sum of the polynomials the bars ask for: bar n is harmonic n at full drive | 2 |
+| | CURVE | a sine through the drawn curve; ENV pushes it further with the envelope, BIAS off centre | |
+| FORMANT | FOF | a decaying burst of each of five formants, begun every period | 6 |
+| | VOSIM | squared-sine pulses, falling, then silence to fill the period | |
+| | LPC | a buzz and a hiss through a ten-pole lattice, the vowels' frames built in | |
+| | LPC SAMPLE | the same, its frames found in a sample as it goes (autocorrelation, ten coefficients, a window of 512 samples) | |
+| CHAOS | LORENZ, ROSSLER | the equations stepped at a rate that follows the key; CHAOS their one constant | 2 |
+| | LOGISTIC, HENON | a map stepped at the key's pitch: at rest a square, at full noise; SMOOTH glides the steps | |
+
+What is not here yet. RESYNTH follows harmonics only, and its analysis is made as the note plays, not stored and
+edited. LPC is an operator's model; WORDS and the singers do not use it, and it does not tell voiced from unvoiced
+(BREATH is a knob). JET overblows below about A2. The slot prices are estimates, to be measured (s88budget). A kind
+ignores unison. The kinds' icons are those of the nearest older kind.
+
+Presets (tools/make_presets.js, levelled as the rest): REED PIPE, JET FLUTE, ROSIN STRING, STRUCK BELL, WOOD BAR,
+STEEL DISC, SCANNED STRING; ADDITIVE ORGAN, GLASS PARTIALS, SWELLING PARTIALS, RESYNTH CHOIR; FROZEN CHOIR, STRETCHED
+PIANO, SMEARED STRINGS; VECTOR PAD, WAVE SEQUENCE, SHUFFLED WAVES; BREATH AND SAW, QUILL AND SQUARE, MALLET AND SINE;
+SHAPED BRASS, CURVED BASS; FOF SOPRANO, VOSIM VOICE, LPC ROBOT, LPC CHOIR; LORENZ DRONE, LOGISTIC LEAD, HENON STORM.
+
+Tests: tests/s88kinds.cpp (the table equal on both sides; every model sounds, stays in range and plays the same
+twice; a reed, a jet and a bow sustain at the key's pitch; a bell's partials are not harmonics; a partial has its own
+envelope; RESYNTH leans as its sample does; the freeze holds a spectrum, the stretch keeps the pitch; a formant stays
+put across the keys; the maps go from a square to noise).

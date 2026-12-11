@@ -16,7 +16,7 @@ const wide = rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn 
 // the choices of the fields that take a name from a list
 const opList = (op, key) => {
   const t = (op || {}).type;
-  if (key === 'wave') return t === 'PD' ? D.PD_SHAPES : t === 'PLUCK' ? D.PLUCK_EXC : t === 'DRUM' ? D.DRUMS : D.WAVES;
+  if (key === 'wave') return M.KINDS[t] ? M.KINDS[t].models : t === 'PD' ? D.PD_SHAPES : t === 'PLUCK' ? D.PLUCK_EXC : t === 'DRUM' ? D.DRUMS : D.WAVES;
   if (key === 'ratio') return D.RATIOS.map(v => 'x ' + v);
   if (key === 'rrMode') return M.RRMODES || ['ONE SAMPLE'];
   if (key === 'voiceType') return D.VOICE_TYPES;
@@ -103,7 +103,7 @@ function operator(r, p) {
     else if (t === 'VOICE') rows.push({ row: (LO.VOICE_VIEWS || []).map(vw => B('lo.view', { page: 'sound', v: vw.key }, vw.name, 'pVoice')) });
     else if (t === 'FM') rows.push(op.fixed ? opRow(k, 'hz', 'HZ') : opRow(k, 'ratio', 'RATIO'));
     else if (t === 'OSC') rows.push(B('lo.sheet', { kind: 'opWave', k }, 'WAVE ' + D.waveName(op.wave | 0), 'T_OSC'));
-    else rows.push(opRow(k, 'wave', t === 'PLUCK' ? 'PLUCK' : t === 'DRUM' ? 'DRUM' : t === 'PD' ? 'SHAPE' : 'WAVE'));
+    else rows.push(opRow(k, 'wave', M.KINDS[t] ? 'MODEL' : t === 'PLUCK' ? 'PLUCK' : t === 'DRUM' ? 'DRUM' : t === 'PD' ? 'SHAPE' : 'WAVE'));
     rows.push(opRow(k, 'level'));
     // everything else, by kind
     // RATIO, or HZ when FIXED (FM's is the main control); FIXED PITCH switches between them, both ways (section 31)
@@ -118,7 +118,9 @@ function operator(r, p) {
       rows.push({ pick: 'op.morphMode', args: { k }, label: 'MORPH' });
     }
     more.forEach(key => rows.push(opRow(k, key, t === 'PD' && key === 'pos' ? 'DCW' : (t === 'DRUM' || t === 'PLUCK') && key === 'pos' ? (t === 'DRUM' ? 'TONE' : 'BRIGHT') : t === 'FM' && key === 'pos' ? 'SHAPE' : t === 'OSC' && key === 'pos' ? (noise ? 'TONE' : 'SHAPE') : null)));
-    const pitched = /** @type {any[]} */ (['FM', 'TABLE', 'PD', 'PLUCK']).includes(t) || (t === 'OSC' && (!noise || clocked));
+    // (spec 57) a kind's fields, from the engine's table (M.KINDS)
+    M.kindFields(op).forEach(q => rows.push(q[0] === 'partials' ? { h: 44, draw: (x, y, w, h) => V.partialsBox(/** @type {any} */ (op), k, x, y, w, h, 'op' + t) } : q[0] === 'sample' ? B('lo.sheet', { kind: 'opSample', k }, q[1] + ' ' + D.sampleLabel(op), 'oSAMPLE') : q[0] === 'table' ? { pick: 'op.table', args: { k }, label: 'SET' } : opRow(k, q[0], q[1])));
+    const pitched = /** @type {any[]} */ (['FM', 'TABLE', 'PD', 'PLUCK']).includes(t) || !!M.KINDS[t] || (t === 'OSC' && (!noise || clocked));
     if (pitched) { ratio().forEach(x => rows.push(x)); rows.push(opRow(k, 'fine')); }
     if (t === 'SAMPLE') { // (section 31) COARSE beside FINE; ROOT; a chop's slice
       rows.push(opRow(k, 'coarse'));

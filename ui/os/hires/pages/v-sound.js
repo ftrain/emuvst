@@ -268,6 +268,7 @@ function mainControl(tr, op, k, x, y, w) {
       K.button(id + 'wide', x, y, w, 18, { cmd: 'voice.wide', args: { k }, icon: 'oVOICE', label: 'EXPAND THE CHOIR', font: 'small', tip: C.tipOf('voice.wide', { k }) });
       break; }
     case 'DRUM': K.pick(id + 'model', x, y, w, 18, opBind(k, 'wave', { label: 'DRUM', opts: D.DRUMS, get: () => Math.min(op.wave || 0, D.DRUMS.length - 1), tip: 'Drum model', cols: 2 })); break;
+    default: if (M.KINDS[t]) K.pick(id + 'model', x, y, w, 18, opBind(k, 'wave', { label: t, opts: M.KINDS[t].models, get: () => Math.min(op.wave || 0, M.KINDS[t].models.length - 1), tip: 'Its model', cols: M.KINDS[t].models.length > 5 ? 2 : 1 })); break; // (spec 57)
   }
 }
 /** @param {Track} tr @param {Operator} op @param {number} k @param {number} x @param {number} y @param {number} w @param {number} h @param {boolean} heard @param {Colour} tc */
@@ -363,6 +364,14 @@ function back(op, k, x, y, w, heard, tc) {
       break; }
     case 'PD': K.slider('op' + k + '.pos', x, g(row).y, w, 18, opBind(k, 'pos', { label: 'DCW', lw: 34, vw: 28, def: 64, col: tc, tip: 'Distortion amount' })); row++; ratio(); pmod(); uni(); panVel(); break;
     case 'PLUCK': F('pos', g(row, 0), 'pos', { label: 'BRIGHT', def: 80, tip: 'Brightness' }); F('damp', g(row, 1), 'damp'); row++; ratio(); pmod(); panVel(); break;
+    default: if (M.KINDS[t]) { // (spec 57) a kind's fields, from the engine's table (M.KINDS): two a row, then pitch and pan
+      M.kindFields(op).forEach(([key, label, tip], i) => { const c = g(row + (i >> 1), i & 1);
+        if (key === 'partials') partialsBox(op, k, c.x, c.y, c.w, 18, tc);
+        else if (key === 'sample') K.menuButton('op' + k + '.smp', c.x, c.y, c.w, 18, { cmd: 'menu.opSample', label: D.sampleLabel(op), menuW: 160, items: () => sampleCats(k, op) });
+        else if (key === 'table') { const sets = D.tableSets(M.song); K.pick('op' + k + '.table', c.x, c.y, c.w, 18, { cmd: 'op.table', opts: sets.map(s => s.name), get: () => Math.max(0, sets.findIndex(s => s.name === (op.table || 'SAW'))), set: v => C.exec('op.table', { k, value: v }), def: 0, tip: C.tipOf('op.table', { k }) }); }
+        else F(key, c, key, { label, tip }); });
+      row += (M.kindFields(op).length + 1) >> 1; ratio(); panVel(); }
+      break;
     case 'SAMPLE':
       Pk('rr', g(row), 'rrMode', { opts: M.RRMODES || ['ONE SAMPLE'] }); row++;
       if ((op.slices || []).length) K.pick('op' + k + '.slice', g(row, 0).x, g(row, 0).y, g(row, 0).w, 18, Object.assign(C.bind('op.slice', { k }), { label: undefined, opts: V.sliceOpts(op), set: (/** @type {number} */ i) => C.exec('op.slice', { k, value: i }), cols: 2 }));
