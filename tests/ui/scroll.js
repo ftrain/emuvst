@@ -106,7 +106,7 @@ module.exports = (H, assert) => {
     const sm0 = Object.assign({}, U.sample); Object.assign(U.sample, { cat: null, q: '' }); // (the library whole, as it starts: a test before may leave a short category up)
     try { H.page('sample'); lintHere(bad); } finally { K.scrollbar = sb0; Object.assign(U.sample, sm0); H.frames(1); }
     const all = [...bad].join('\n');
-    assert(/sm\.(list|cats).* scrolls with no scroll bar/.test(all), 'a list with no bar is found: ' + all);
+    assert(/sm\.(list|cats).* scrolls with no scroll bar/.test(all), 'a list with no bar is found: ' + all + ' (page ' + U.page + ', mode ' + G.mode + ', lores ' + (U.lo && U.lo.on) + ', reachable ' + reachable().map(r => r.id).join(' ') + ', sample ' + JSON.stringify(U.sample) + ')');
     // and a bar of the kit's with a thumb of a view's own beside it
     const list0 = K.list; let fakeBar = null;
     K.list = (id, x, y, w, h, o) => { const sc = list0(id, x, y, w, h, o); fakeBar = [x - 8, y + 2 + sc.v * 2]; G.fill(fakeBar[0], fakeBar[1], 4, 10, 'g4'); return sc; };
