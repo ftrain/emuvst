@@ -1,0 +1,431 @@
+spl 2
+# KARAOKE AT THE MALL: the VSE-88's karaoke gamble, 1989. A number for the food court at closing time, D major at 96:
+# the band plays the tune through, a verse, the chorus, the goblins' break, a short verse, the chorus again, good night.
+# A small band (a rhythm box, a picked bass, a combo organ) under five of the card's singers, each a VOX LEAD with its
+# own voice: the POND TENOR has the tune, and his words are on his notes a syllable a note; the PRIMA SOW and LUTEFISK
+# sing his words in thirds and sixths in the chorus (SAME WORDS AS); the GOBLINS laugh in the gaps; a GHOST CHOIR holds
+# the chords. The picture is the karaoke: the tenor's lines over a neon grid, each syllable lit as it is sung, the
+# pitch bars over them, lasers on the drums in the chorus, the title wiped in and out by a heart.
+# Run from an empty machine: node tools/spl.js ui/spl/songs/karaoke-mall.spl ui/songs/karaoke-mall.json
+use "songs"
+
+# ---- the score's words
+# a note: step, pitch, length, level
+def n(s, p, l, v)
+  return {s: s, n: p, l: l, v: v}
+end
+# a line of [step, pitch, length] at one level
+def line(notes, v)
+  let out = []
+  for x in notes
+    push(out, n(x[0], x[1], x[2], v))
+  end
+  return out
+end
+# a bar of drums from lines of x, X and . (a line a pad: KICK SNARE CLAP HAT OPEN TOM RIM BELL), at bar BAR
+def kit(bar, lines)
+  let out = []
+  for k in keys(lines)
+    let pad = index("KSCHOTRB", k)
+    let row = lines[k]
+    for s in range(len(row))
+      if row[s] == "X"
+        push(out, n(bar * 16 + s, pad, 1, 120))
+      end
+      if row[s] == "x"
+        let v = 104
+        if k == "H"
+          v = 74
+        end
+        push(out, n(bar * 16 + s, pad, 1, v))
+      end
+    end
+  end
+  return out
+end
+# the bars of a drum part, one after another
+def drumbars(bars)
+  let out = []
+  for b in bars as i
+    out = out + kit(i, b)
+  end
+  return out
+end
+# the bass: a bar a root, each bar the FIGURE's [step, length, level, semitones above the root]
+def bassline(roots, figure)
+  let out = []
+  for r in roots as b
+    for f in figure
+      push(out, n(b * 16 + f[0], r + f[3], f[1], f[2]))
+    end
+  end
+  return out
+end
+# the chords: a bar a chord, struck at each of HITS' [step, length, level], UP semitones higher
+def comp(chords, hits, up)
+  let out = []
+  for c in chords as b
+    for h in hits
+      for p in c
+        push(out, n(b * 16 + h[0], p + up, h[1], h[2]))
+      end
+    end
+  end
+  return out
+end
+# the four bars of NOTES from bar FROM on, as a pattern's own (a pattern holds four bars: an eight-bar part is two)
+def four(notes, from)
+  let out = []
+  for x in notes
+    if x.s >= from * 16 and x.s < from * 16 + 64
+      let o = copy(x)
+      o.s = x.s - from * 16
+      push(out, o)
+    end
+  end
+  return out
+end
+# the pattern shown, named and sized, its notes
+def pattern(name, steps, notes)
+  pattern.name value=name
+  pattern.len value=steps
+  note.add notes=notes
+end
+# a sung line on the pattern shown: its notes, and WORDS a syllable a note ("wea- ther": a hyphen goes on into the next)
+def sing(notes, words)
+  let first = len(song.tracks[here.track].patterns[here.pattern].notes)
+  note.add notes=notes
+  let idxs = []
+  let syl = []
+  for w in split(words, " ") as i
+    push(idxs, first + i)
+    push(syl, {w: w})
+  end
+  words.set idxs=idxs syl=syl
+end
+# the ARP mangle on the pattern shown: up and down, in eighths, one octave
+def arp()
+  mangle.add type="ARP"
+  mangle.param i=0 k="mode" value=2
+  mangle.param i=0 k="rate" value=0
+  mangle.param i=0 k="oct" value=1
+  mangle.param i=0 k="gate" value=60
+end
+# a singer: the track a VOX LEAD, one voice of the type WHO
+def singer(t, name, who, level, pan, sends)
+  setup(t, 1, name, level, sends)
+  preset.load for="patch" name="VOX LEAD" t=t
+  op.select k=0
+  voice.type value=who
+  track.pan t=t value=pan
+  track.follow t=t value=0
+end
+# section K plays chord sequence P
+def changes(k, p)
+  let id = song.sections[k].scene
+  for sc in song.scenes as i
+    if sc.id == id
+      scene.prog k=i p=p
+    end
+  end
+end
+# a drum track: its kit, level and sends. (A drum track does not follow the chords, and FOLLOW can only be set on a
+# pitched one: so it is made pitched for a moment)
+def drums(t, name, kit, level, sends)
+  track.select t=t
+  track.mode v=0
+  track.follow t=t value=0
+  setup(t, 2, name, level, sends)
+  preset.load for="kit" name=kit t=t
+end
+# a cue on the picture: at BAR channel CH does WHAT (0 CUT IN, 1 CUT OUT, 2 WIPE IN, 3 WIPE OUT) with WIPE over BEATS
+def cue(bar, ch, what, wipe, beats)
+  vid.cueAdd
+  let k = len(song.video.cues) - 1
+  vid.cueCh k=k value=ch
+  vid.cueDo k=k value=what
+  vid.cueWipe k=k value=wipe
+  vid.cueBeats k=k value=beats
+  vid.cueBar k=k value=bar
+end
+
+# the pattern shown sings track T's words: each note the syllable sounding there as it starts
+def samewords(t)
+  track.wordsFrom value=t
+end
+
+# ---- the song
+song.name value="KARAOKE AT THE MALL"
+song.bpm value=96
+song.swing value=52
+song.key value=2
+song.scale value="MAJOR"
+mix.gain value=2
+preset.load for="fx" slot=0 name="BIG HALL"
+preset.load for="fx" slot=1 name="ECHO 1/4"
+preset.load for="fx" slot=2 name="ENSEMBLE"
+tracks(8)
+
+# ---- the changes: sequences of four bars, a bar a chord
+# the verse: D, A, B minor, G
+sequence(0, [["I", "MAJ"], ["V", "MAJ"], ["VI", "MIN"], ["IV", "MAJ"]])
+# the chorus: G, A, D, B minor
+prog.new
+sequence(1, [["IV", "MAJ"], ["V", "MAJ"], ["I", "MAJ"], ["VI", "MIN"]])
+# its second half (and the band's tune at the top): G, A and home for two bars
+prog.new
+sequence(2, [["IV", "MAJ"], ["V", "MAJ"], ["I", "MAJ"], ["I", "MAJ"]])
+# the goblins' break: B minor, G, E minor, A
+prog.new
+sequence(3, [["VI", "MIN"], ["IV", "MAJ"], ["II", "MIN"], ["V", "MAJ"]])
+# good night: G, then home
+prog.new
+sequence(4, [["IV", "MAJ"], ["I", "MAJ"]])
+# the same as notes: the organ's voicings and the bass's roots, a bar each
+let D = [62, 66, 69]
+let A = [61, 64, 69]
+let Bm = [62, 66, 71]
+let G = [62, 67, 71]
+let Em = [64, 67, 71]
+let verse = [D, A, Bm, G]
+let verseRoots = [38, 33, 35, 31]
+let chorus = [G, A, D, Bm]
+let chorusRoots = [31, 33, 38, 35]
+let home = [G, A, D, D]
+let homeRoots = [31, 33, 38, 38]
+let goblins = [Bm, G, Em, A]
+let goblinRoots = [35, 31, 40, 33]
+
+# ---- the tune, as [step, pitch, length]: two lines of two bars to a pattern
+# the verse: six syllables a line, the last one held
+let verse1 = [[2, 62, 2], [4, 66, 5], [10, 64, 2], [12, 66, 4], [16, 64, 4], [20, 61, 10], [34, 62, 2], [36, 66, 5], [42, 64, 2], [44, 66, 4], [48, 67, 4], [52, 62, 10]]
+let verse2 = [[2, 66, 2], [4, 69, 5], [10, 67, 2], [12, 69, 4], [16, 67, 4], [20, 64, 10], [34, 66, 2], [36, 71, 5], [42, 69, 2], [44, 66, 4], [48, 64, 4], [52, 62, 10]]
+# the chorus: the hook, then its answer
+let hook1 = [[0, 71, 4], [4, 71, 2], [6, 74, 6], [12, 71, 4], [16, 69, 12], [32, 69, 4], [36, 69, 2], [38, 74, 6], [44, 69, 4], [48, 66, 12]]
+let hook2 = [[0, 71, 4], [4, 71, 2], [6, 71, 2], [8, 74, 4], [12, 71, 4], [16, 73, 12], [32, 69, 4], [36, 66, 2], [38, 69, 6], [44, 64, 4], [48, 62, 14]]
+# the thirds over the hook (the sixths under it are these an octave down)
+let third1 = [[0, 74, 4], [4, 74, 2], [6, 78, 6], [12, 74, 4], [16, 73, 12], [32, 73, 4], [36, 73, 2], [38, 78, 6], [44, 73, 4], [48, 69, 12]]
+let third2 = [[0, 74, 4], [4, 74, 2], [6, 74, 2], [8, 78, 4], [12, 74, 4], [16, 76, 12], [32, 73, 4], [36, 69, 2], [38, 73, 6], [44, 67, 4], [48, 66, 14]]
+
+# ---- the rhythm box, the ball now and then into the net
+drums(0, "DRUMS", "CR-78", 96, [10, 0, 0])
+preset.load for="insert" name="TABLE TENNIS" t=0
+insert.mix slot=0 t=0 value=20
+let count = {H: "x...x...x...x...", R: "....x.......x..."}
+let plain = {K: "x.....x.x.......", S: "....x.......x...", H: "x.x.x.x.x.x.x.x."}
+let lift = {K: "x.....x.x..x....", S: "....x.......x...", C: "....x.......x...", H: "x.x.x.x.x.x.x.x.", O: "..x.......x.....", B: "x..............."}
+let turn = {K: "x.....x.x.......", S: "....x.......x.xx", T: "..........x.x...", H: "x.x.x.x.x......."}
+let half = {K: "x.........x.....", R: "....x.......x...", H: "x...x...x...x...", B: "..x...x...x...x."}
+pattern("COUNT IN", 64, drumbars([count, count, plain, turn]))
+pattern.new
+pattern("VERSE", 64, drumbars([plain, plain, plain, turn]))
+pattern.new
+pattern("CHORUS", 64, drumbars([lift, lift, lift, turn]))
+pattern.new
+pattern("BREAK", 64, drumbars([half, half, half, turn]))
+pattern.new
+pattern("GOOD NIGHT", 32, drumbars([{K: "x.......x.......", H: "x...x...x...x..."}, {K: "x...............", O: "x...............", B: "x..............."}]))
+
+# ---- the bass, picked: the root, then a push into the next bar
+setup(1, 1, "BASS", 62, [0, 0, 0])
+preset.load for="patch" name="PICK BASS" t=1
+track.follow t=1 value=0
+let step = [[0, 6, 108, 0], [8, 2, 90, 0], [10, 4, 92, 7], [14, 2, 88, 0]]
+let eighths = [[0, 2, 110, 0], [2, 2, 88, 0], [4, 2, 96, 0], [6, 2, 88, 0], [8, 2, 104, 0], [10, 2, 88, 0], [12, 2, 96, 7], [14, 2, 90, 12]]
+pattern("TUNE", 64, bassline(homeRoots, step))
+pattern.new
+pattern("VERSE", 64, bassline(verseRoots, step))
+pattern.new
+pattern("CHORUS", 64, bassline(chorusRoots, eighths))
+pattern.new
+pattern("CHORUS HOME", 64, bassline(homeRoots, eighths))
+pattern.new
+pattern("BREAK", 64, bassline(goblinRoots, [[0, 3, 108, 0], [6, 2, 92, 12], [8, 3, 100, 0], [14, 2, 92, 7]]))
+pattern.new
+pattern("GOOD NIGHT", 32, bassline([31, 38], [[0, 14, 104, 0]]))
+
+# ---- the organ: stabs on the chords; at the top it plays the chorus's tune an octave up, so the room knows it
+setup(2, 0, "ORGAN", 20, [18, 0, 24])
+preset.load for="patch" name="COMBO ORGAN" t=2
+preset.load for="insert" name="LESLIE SLOW" t=2
+track.pan t=2 value=-18
+track.follow t=2 value=0
+let stabs = [[0, 2, 78], [6, 2, 70], [8, 2, 76], [14, 2, 70]]
+let long = [[0, 8, 78], [8, 6, 72]]
+let tune = []
+for x in hook2
+  push(tune, n(x[0], x[1] + 12, x[2], 96))
+end
+pattern("TUNE", 64, comp(home, [[0, 14, 66]], 0) + tune)
+pattern.new
+pattern("VERSE", 64, comp(verse, stabs, 0))
+pattern.new
+pattern("CHORUS", 64, comp(chorus, long, 0))
+pattern.new
+pattern("CHORUS HOME", 64, comp(home, long, 0))
+pattern.new
+pattern("BREAK", 64, comp(goblins, [[2, 2, 76], [6, 2, 70], [10, 2, 76], [14, 2, 70]], 0))
+pattern.new
+pattern("GOOD NIGHT", 32, comp([G, D], [[0, 16, 74]], 0))
+
+# ---- the tenor: the tune, his words on his notes (the karaoke's lines are these). Pitch correction, set for once to
+# the song's key and not the station's
+singer(3, "POND TENOR", 19, 58, 0, [20, 8, 0])
+preset.load for="insert" name="AUTO-TALENT" t=3
+insert.param k=0 slot=0 t=3 value=2
+pattern.name value="VERSE 1"
+pattern.len value=64
+sing(line(verse1, 100), "the lights are go- ing down the pret- zel man has gone")
+pattern.new
+pattern.name value="THE SLOT"
+pattern.len value=64
+sing(line(verse2, 100), "one quar- ter in the slot the plas- tic moon is on")
+pattern.new
+pattern.name value="CHORUS"
+pattern.len value=64
+sing(line(hook1, 104), "sing it at the mall eve- ry word in white")
+pattern.new
+pattern.name value="CHORUS HOME"
+pattern.len value=64
+sing(line(hook2, 104), "fol- low the boun- cing light sing it at the mall")
+pattern.new
+pattern.name value="VERSE 2"
+pattern.len value=64
+sing(line(verse1, 100), "the es- ca- la- tor croons the guard knows eve- ry tune")
+pattern.new
+pattern.name value="GOOD NIGHT"
+pattern.len value=32
+sing(line([[0, 67, 12], [16, 66, 14]], 100), "good night")
+
+# ---- the diva: the thirds over the chorus, the tenor's words (she types none of her own)
+singer(4, "PRIMA SOW", 18, 38, 24, [26, 0, 0])
+samewords(3)
+pattern("THIRDS", 64, line(third1, 92))
+pattern.new
+pattern("THIRDS HOME", 64, line(third2, 92))
+pattern.new
+pattern("GOOD NIGHT", 32, line([[0, 71, 12], [16, 74, 14]], 92))
+
+# ---- the cook: the sixths under it, the same words
+singer(5, "LUTEFISK", 17, 46, -24, [20, 0, 0])
+samewords(3)
+let under1 = []
+for x in third1
+  push(under1, n(x[0], x[1] - 12, x[2], 92))
+end
+let under2 = []
+for x in third2
+  push(under2, n(x[0], x[1] - 12, x[2], 92))
+end
+pattern("SIXTHS", 64, under1)
+pattern.new
+pattern("SIXTHS HOME", 64, under2)
+pattern.new
+pattern("GOOD NIGHT", 32, line([[0, 62, 12], [16, 62, 14]], 92))
+
+# ---- the goblins: they laugh in the gaps of the chorus, and the break is theirs. The crowd laughs with them
+singer(6, "GOBLINS", 15, 48, 12, [14, 18, 0])
+preset.load for="insert" name="LAUGH AT THE DROP" t=6
+insert.mix slot=0 t=6 value=40
+pattern.name value="HA HA"
+pattern.len value=64
+sing(line([[26, 76, 1], [28, 81, 1], [30, 76, 2], [58, 78, 1], [60, 83, 1], [62, 78, 2]], 100), "ha ha ha ha ha ha")
+pattern.new
+pattern.name value="KARAOKE"
+pattern.len value=64
+sing(line([[0, 78, 2], [2, 78, 2], [4, 83, 2], [6, 78, 6]], 100), "ka- ra- o- ke")
+sing(line([[16, 79, 2], [18, 79, 2], [20, 83, 2], [22, 79, 4]], 100), "ha ha ha ha")
+sing(line([[32, 79, 2], [34, 79, 2], [36, 83, 2], [38, 79, 6]], 100), "ka- ra- o- ke")
+sing(line([[48, 81, 2], [50, 81, 2], [52, 85, 2], [54, 81, 2], [56, 85, 6]], 100), "ha ha ha ha ha")
+pattern.new
+pattern.name value="LAST LAUGH"
+pattern.len value=32
+sing(line([[26, 78, 1], [28, 81, 1], [30, 86, 2]], 100), "ha ha ha")
+
+# ---- the ghost choir: the chords held, in the short verse and the break, their echoes by second class mail
+singer(7, "GHOSTS", 13, 32, 0, [40, 0, 0])
+preset.load for="insert" name="SECOND CLASS" t=7
+pattern.name value="OOH"
+pattern.len value=64
+sing(line([[0, 69, 15], [16, 69, 15], [32, 71, 15], [48, 67, 15]], 80), "ooh ooh ooh ooh")
+pattern.new
+pattern.name value="OOH BREAK"
+pattern.len value=64
+sing(line([[0, 66, 15], [16, 67, 15], [32, 71, 15], [48, 73, 15]], 80), "ooh ooh ooh aah")
+pattern.new
+pattern.name value="GOOD NIGHT"
+pattern.len value=32
+sing(line([[0, 67, 15], [16, 69, 15]], 80), "ooh ooh")
+
+# ---- the arrangement: which pattern each track plays in each section (-1: silent)
+#                           DR BA ORG TEN SOW LUT GOB GHO
+part(0, "THE TUNE", 4,     [0, 0, 0, -1, -1, -1, -1, -1])
+part(1, "VERSE", 4,        [1, 1, 1, 0, -1, -1, -1, -1])
+part(2, "THE SLOT", 4,     [1, 1, 1, 1, -1, -1, -1, -1])
+part(3, "CHORUS", 4,       [2, 2, 2, 2, 0, 0, 0, -1])
+part(4, "AT THE MALL", 4,  [2, 3, 3, 3, 1, 1, 0, -1])
+part(5, "GOBLINS", 4,      [3, 4, 4, -1, -1, -1, 1, 1])
+part(6, "VERSE 2", 4,      [1, 1, 1, 4, -1, -1, -1, 0])
+again(7, 3, 4)
+again(8, 4, 4)
+part(9, "GOOD NIGHT", 2,   [4, 5, 5, 5, 2, 2, 2, 2])
+changes(0, 2)
+changes(3, 1)
+changes(4, 2)
+changes(5, 3)
+changes(9, 4)
+
+# ---- the picture (VSE-88): the karaoke over four channels
+# channel 1: a neon grid running to the horizon, its colours turned by the bass's notes
+vid.gen ch=0 value=9
+vid.preset ch=0 k=1
+vid.fader ch=0 value=255
+vid.from ch=0 value=2
+# channel 2: lasers, added over the grid; they show only while the drums play them (the envelope on the drums' hits)
+vid.gen ch=1 value=13
+vid.preset ch=1 k=3
+vid.blend ch=1 value=0
+vid.fader ch=1 value=200
+vid.from ch=1 value=1
+vid.env ch=1
+vid.a ch=1 value=1
+vid.d ch=1 value=8
+vid.s ch=1 value=90
+vid.r ch=1 value=10
+# channel 3: a mirror ball's stars, for the goblins' break
+vid.gen ch=2 value=4
+vid.preset ch=2 k=3
+vid.blend ch=2 value=0
+vid.fader ch=2 value=255
+vid.from ch=2 value=7
+# channel 4: the title in neon script, keyed over the grid
+vid.gen ch=3 value=7
+vid.text ch=3 value="KARAOKE/AT THE MALL"
+vid.font ch=3 value=6
+vid.look ch=3 value=2
+vid.blend ch=3 value=4
+vid.fader ch=3 value=255
+vid.knob ch=3 j=0 value=0
+vid.knob ch=3 j=1 value=80
+# the karaoke: the tenor's lines, lit a syllable at a time, his notes as bars by pitch over them
+vid.kara
+vid.karaFrom value=4
+# the master: a soft screen, the lasers smeared a little, a swell every two beats
+vid.screen value=1
+vid.trails value=70
+vid.pulse value=2
+vid.depth value=16
+# the cues: the title out by a heart as the verse starts; lasers in for each chorus; the mirror ball for the break;
+# the title back for good night
+cue(0, 3, 0, 0, 1)
+cue(4, 3, 3, 91, 4)
+cue(12, 1, 2, 101, 2)
+cue(20, 1, 3, 20, 2)
+cue(20, 2, 2, 238, 4)
+cue(24, 2, 3, 238, 4)
+cue(28, 1, 2, 335, 2)
+cue(36, 1, 3, 20, 2)
+cue(36, 3, 2, 91, 4)
+
+section.select k=0
+say "KARAOKE AT THE MALL: " + len(song.sections) + " SECTIONS, " + len(song.video.cues) + " CUES"
