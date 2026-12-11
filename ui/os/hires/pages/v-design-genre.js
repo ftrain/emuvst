@@ -60,7 +60,8 @@ function draw(x, y, w, h) {
   const top = K.panel(x, y, lw, 48, title, { icon: 'pBand', col: U.design.gdirty ? 'g5' : 'g3' });
   K.button('dg.hear', top.x, top.y, 100, 18, { cmd: 'design.genre.hear', label: 'HEAR IT', primary: true });
   K.button('dg.save', top.x + 104, top.y, 100, 18, { cmd: 'design.genre.save', label: 'SAVE' });
-  K.label('dg.meter', top.x + 212, top.y + 9, top.w - 212, n + ' STEPS A BAR', 'g5', 'small');
+  K.menuButton('dg.lib', top.x + 208, top.y, 80, 18, { cmd: 'menu.genreLibrary', menuW: 300, items: () => A.designGenreLibItems() });
+  K.label('dg.meter', top.x + 294, top.y + 9, top.w - 294, n + ' STEPS A BAR', 'g5', 'small');
   // (the themes' rows a pixel taller where the page has the room)
   const dh = 30 + D.LANES.length * 13, rows = D.ROWS.length + 1, ch = h >= 54 + dh + 6 + 46 + rows * 10 + 6 + 90 ? 10 : 9, th = 30 + 16 + rows * ch, y1 = y + 54, y2 = y1 + dh + 6, y3 = y2 + th + 6;
   drums(g, n, x, y1, lw, dh);

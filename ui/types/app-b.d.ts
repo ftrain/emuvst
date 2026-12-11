@@ -383,6 +383,8 @@ interface S88AppApi {
   // (design-genre.js: GENRE DESIGN)
   /** the genres GENRE DESIGN can open, yours first, those the search finds */
   designGenreList(): { name: string; own: boolean }[];
+  /** GENRE DESIGN's FROM THE LIBRARY menu: for each chair, THE LIBRARY's patterns near the genre */
+  designGenreLibItems(): MenuItem[];
   /** your genres read again and handed to the band */
   designGenreSync(): Promise<unknown>;
   DESIGN_GENRE: {

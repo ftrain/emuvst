@@ -29,6 +29,15 @@
       ]
     },
     {
+      "name": "FROM THE LIBRARY",
+      "where": "beside SAVE",
+      "text": "A menu of THE LIBRARY's drum patterns and themes near this genre: its own family's first, then those of its feel and tempo, up to eight for each chair. Pick one and it replaces that chair's grid, fitted to the genre's steps. Any theme can go into any chair.",
+      "cmds": [
+        "menu.genreLibrary",
+        "design.genre.take"
+      ]
+    },
+    {
       "name": "DRUMS",
       "where": "the middle",
       "text": "A row a drum, a column a step: 16 steps a bar, or 12 in 3/4 and 12/8. Click a step for a hit, again for an accent (white), again for nothing. A drum with no hits is greyed. Changing the meter cuts or pads every lane and theme to the new number of steps.",

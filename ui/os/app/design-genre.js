@@ -95,6 +95,27 @@ A.designGenreList = () => {
   const all = mineL.concat(b.genres().map(g => g.name).filter(n => !mset.has(n)));
   return all.filter(n => !q || n.includes(q)).map(n => ({ name: n, own: mset.has(n) }));
 };
+// THE LIBRARY (spec 50) for a chair: 0 the drums, 1..3 a theme (any of the library's themes, whatever chair it was
+// written for); the suggestions: the genre's own family first, then those of its feel and tempo, at most 8 a chair
+const LIB_KIND = ['DRUMS', 'THEME', 'THEME', 'THEME'];
+/** @param {number} t */
+const libFor = t => A.patternLibrary().filter(r => typeof r.text === 'string' && (t === 0 ? r.kind === 'DRUMS' : r.kind !== 'DRUMS'));
+/** @param {number} t @param {string} name */
+const libRec = (t, name) => libFor(t).find(r => r.name === name) || null;
+/** @param {BandGenre} g @param {number} t */
+const libSuggest = (g, t) => {
+  const all = libFor(t), b = /** @type {any} */ (band()), lf = b.LIB_FEELS ? { feel: g.meter === '34' || g.meter === '128' ? 'IN 3' : g.swing > 0 ? 'SWUNG' : 'STRAIGHT', tempo: g.bpm < 95 ? 'SLOW' : g.bpm > 125 ? 'FAST' : 'MID' } : null;
+  const fam = all.filter(r => r.family === g.family && r.genre !== g.name && (t === 0 || r.kind === ['', 'BASS', 'KEYS', 'LEAD'][t]));
+  const near = lf ? all.filter(r => r.feel === lf.feel && r.tempo === lf.tempo && r.family !== g.family && (t === 0 || r.kind === ['', 'BASS', 'KEYS', 'LEAD'][t])) : [];
+  return fam.concat(near).slice(0, 8);
+};
+/** a drum pattern's text (lane letters, then its steps) as lanes @param {string} text */
+const lanesOf = text => { /** @type {Record<string, string>} */ const o = {}; for (const m of String(text).matchAll(/([KSCHOTRB])([.xX]+)/g)) o[m[1]] = m[2]; return o; };
+A.designGenreLibItems = () => { const g = draft(); if (!g) return []; /** @type {MenuItem[]} */ const items = [];
+  ['DRUMS', 'BASS', 'CHAIR 3', 'LEAD'].forEach((nm, t) => { const l = libSuggest(g, t); items.push(/** @type {MenuItem} */ ({ label: 'INTO ' + nm, disabled: true }));
+    l.forEach(r => items.push({ cmd: 'design.genre.take', args: { t, name: r.name }, hint: r.feel + ' · ' + r.tempo }));
+    if (!l.length) items.push({ label: 'NONE NEAR IT', disabled: true }); if (t < 3) items.push({ sep: true }); });
+  return items; };
 A.DESIGN_GENRE = { LANES, LANE_NAMES, THEMES, ROWS, KEYS, DEGREES, SECTIONS, CHOICES, NUMS, stepsOf, soundsOf, isOwn };
 
 C.defs('design', [
@@ -115,6 +136,14 @@ C.defs('design', [
       : (String(a.value) === '-' ? 'Hold the note before on' : String(a.value) === '.' ? 'A rest' : 'Degree ' + String(a.value).toUpperCase() + ', and again for a rest') + ' (' + (THEMES[a.t | 0] || 'a theme').toLowerCase() + ', step ' + ((a.step | 0) + 1) + ')',
     gen: (c, r) => has() ? { t: rnd(r, 3), step: rnd(r, stepsOf(draft())), value: ROWS.concat(['.', '-'])[rnd(r, 14)] } : null,
     run: (c, a) => edit(g => { const n = stepsOf(g), s = fit(g.themes[a.t | 0], n), i = a.step | 0, v = String(a.value); g.themes[a.t | 0] = s.slice(0, i) + (s[i] === v ? '.' : v) + s.slice(i + 1); }) },
+  { id: 'menu.genreLibrary', args: { open: 'fn?' }, label: 'FROM THE LIBRARY', short: 'LIBRARY', icon: 'pPattern', tip: 'Take a drum pattern or a theme from THE LIBRARY, those near this genre first', when: () => has(), gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'design.genre.take', args: { t: 'int', name: 'str' }, label: (c, a) => a.name ? String(a.name) : 'FROM THE LIBRARY', icon: 'pPattern', when: (c, a) => has() && a.t >= 0 && a.t < 4 && !!libRec(a.t | 0, String(a.name)),
+    tip: (c, a) => { const r = libRec(a.t | 0, String(a.name)); return r ? 'Take ' + r.name + ' as the ' + ['drums', 'bass theme', 'third chair\'s theme', 'lead theme'][a.t | 0] + ': ' + r.text : 'A pattern of THE LIBRARY'; },
+    gen: (c, r) => { if (!has()) return null; const t = rnd(r, 4), l = libFor(t); return l.length ? { t, name: l[rnd(r, l.length)].name } : null; },
+    run: (c, a) => { const r = libRec(a.t | 0, String(a.name)); if (!r) return; const t = a.t | 0;
+      edit(g => { const n = stepsOf(g); if (t === 0) { const o = lanesOf(String(r.text)); g.drums = {}; for (const k of Object.keys(o)) { const s = fit(o[k], n); if (/[xX]/.test(s)) g.drums[k] = s; } }
+        else g.themes[t - 1] = fit(String(r.text), n); });
+      Host.say('Took ' + r.name); } },
   { id: 'design.genre.type', args: { t: 'int', value: 'str' }, label: (c, a) => a.t === undefined ? 'TYPE A THEME' : 'TYPE THE ' + (THEMES[a.t | 0] || 'THEME'), icon: 'rename', when: (c, a) => has() && a.t >= 0 && a.t < 3,
     tip: (c, a) => 'Type ' + (a.t === undefined ? 'a theme' : 'the ' + (THEMES[a.t | 0] || 'theme').toLowerCase()) + ': 1-9 degrees, a-c below, . rest, - hold',
     prompt: { title: 'TYPE A THEME', text: 'A step a character: 1-9, a-c, . or -', value: (c, a) => (draft() || { themes: [] }).themes[a.t | 0] || '', max: 16 },

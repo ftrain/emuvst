@@ -6803,8 +6803,9 @@ switched off unless saved. The commands are `design.genre.open`, `blank`,
 `search`, `drum`, `note`, `type`, `cycle`, `bars`, `pick`, `num`, `sound`, `hear`, `save` and `remove`. The manual
 has a chapter of its own for it (ui/manual/genre.json): the first chapter about a part of a page (`PARTS` in
 ui/os/app/help.js: HELP opened from GENRE DESIGN reads it, and its SHOW ME goes to DESIGN with the tool picked).
-LO-RES leaves all of DESIGN out (`design.*` in LO.EXCLUDE). Not yet: THE LIBRARY of themes and drum patterns to pick
-from (roadmap step 6), the genre's `colour`, `trim` and `tone` (kept as opened, not shown), a second bar for a theme.
+LO-RES leaves all of DESIGN out (`design.*` in LO.EXCLUDE). FROM THE LIBRARY (section 50) takes a drum pattern or a
+theme into a chair. Not yet: the genre's `colour`, `trim` and `tone` edited (kept as opened; THE LIBRARY shows them),
+a second bar for a theme.
 Tests: tests/ui/design.js (a factory genre opened as yours and the factory's untouched, the grids by clicks, eight
 chords, 3/4, SAVE refused under a factory name, the band listing yours, HEAR IT's song at the genre's tempo, HELP's
 chapter, DELETE asking first; the lints at every stage), and the walk.
@@ -6843,9 +6844,14 @@ rest) and its `tempo` (SLOW below 95 BPM, FAST above 125, MID between); FILES's 
 `band.LIB_FEELS`) shows those alone. And its member's look as the genre sets it, shown with the pick: the colour's
 effect (`colour[m][0]`: SOFT, CHOR, PHASR ...), the level `trim` and the `tone` (the band applies them, section 28).
 
-Not yet (roadmap 3): GENRE DESIGN
-drawing on it, a theme past one bar. Tests: tests/ui/tests.js (each drum
+GENRE DESIGN draws on it: FROM THE LIBRARY, beside SAVE (`menu.genreLibrary`, `A.designGenreLibItems`), offers for
+each chair (DRUMS, BASS, CHAIR 3, LEAD) up to eight patterns near the genre being designed, its own family's first, then
+those of its feel and tempo; `design.genre.take { t, name }` puts one into that chair's grid, fitted to the genre's 12
+or 16 steps (a drum pattern's lanes replacing the drums; any theme into any chair, as its cells).
+
+Not yet (roadmap 3): a theme past one bar. Tests: tests/ui/tests.js (each drum
 pattern once, a theme a genre per role, the kick of HOUSE DRUMS on pad 1 four to the floor, the tempo kept, drums
 refused off a drum track, HOUSE BASS on C2 then D2 with the key, FILES's LIBRARY with the lints, the search by
 genre, HEAR IT's four notes on the track and the song untouched, yours kept and loaded back and deleted, by feel
-SWUNG, IN 3 and FAST, the look shown).
+SWUNG, IN 3 and FAST, the look shown), tests/ui/design.js (FROM THE LIBRARY: something for each chair, the
+family first, a theme and the drums taken, a theme refused as drums).

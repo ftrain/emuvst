@@ -7,7 +7,7 @@ module.exports = (H, assert) => {
   const { M, K, V, U, L } = H, C = window.S88C, A = window.S88App, Doc = window.S88Doc, D = window.S88D, S = window.S88Schema;
   const T = {};
   const lints = what => { K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
-    assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
+    assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what + ' ' + JSON.stringify([...K.lint.values()])); };
   const json = o => JSON.stringify(o);
   // a click on a grid's cell: the grid one region, cols by rows
   const cell = (id, c, r, cols, rows) => { H.frames(1); const h = H.hit(id); assert(h, 'the grid ' + id); H.click(h.x + (c + 0.5) * h.w / cols, h.y + (r + 0.5) * h.h / rows); };
@@ -86,6 +86,17 @@ module.exports = (H, assert) => {
     await C.exec('design.genre.remove', { name: NAME }, { confirmed: true }); H.frames(2);
     assert(!D.isOwn(NAME) && !band.genres().some(x => x.name === NAME) && band.genres().length === n0, 'gone from the list and from the band');
     assert.strictEqual(V.errors.length, 0);
+    // FROM THE LIBRARY (spec 50): for each chair the patterns near the genre, its family's first; one taken fits its grid
+    C.exec('design.genre.open', { name: 'DEEP HOUSE' }); H.frames(2); assert(H.hit('dg.lib'), 'the menu beside SAVE');
+    const items = A.designGenreLibItems(), takes = items.filter(i => i.cmd === 'design.genre.take');
+    for (let t = 0; t < 4; ++t) assert(takes.some(i => i.args.t === t), 'something for chair ' + t);
+    const lib = A.patternLibrary(), fam = g().family, first = takes.find(i => i.args.t === 1), rec = lib.find(r => r.name === first.args.name);
+    assert.strictEqual(rec.family, fam, 'the family first: ' + rec.name);
+    C.exec('design.genre.take', first.args); assert.strictEqual(g().themes[0], rec.text.slice(0, 16), 'the bass theme taken');
+    const lead = lib.find(r => r.name === 'WALTZ LEAD'); if (lead) { C.exec('design.genre.take', { t: 3, name: 'WALTZ LEAD' }); assert.strictEqual(g().themes[2].length, 16, 'fitted to 16 steps'); }
+    C.exec('design.genre.take', { t: 0, name: 'HOUSE DRUMS' }); assert.strictEqual(g().drums.K, 'x...x...x...x...', 'the drums taken'); assert(U.design.gdirty, 'a change');
+    assert.strictEqual(C.exec('design.genre.take', { t: 0, name: 'HOUSE BASS' }), false, 'a theme is not a drum pattern');
+    lints('GENRE DESIGN after FROM THE LIBRARY');
     U.design.g = null; U.design.gdirty = 0; U.design.gsel = ''; U.design.gq = '';
     Doc.load(start); H.frames(1);
   };
