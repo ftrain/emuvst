@@ -91,7 +91,7 @@ interface VidChannel {
 interface VidMaster { trails: number; echo: number; echoMix: number; pulse: number; depth: number; scan: number; screen: string; strobe?: number; [k: string]: unknown }
 /** a cue of the video lane: at a bar, a channel cut or wiped in or out (its wipe's edge: SOFT, BORDER, colour, REVERSE) */
 /** (the schema fills in the edge: soft, border, bcol, rev) */
-interface VidCue { bar: number; ch: number; do: string; wipe: number; beats: number; soft: number; border: number; bcol: number; rev: number }
+interface VidCue { bar: number; ch: number; do: string; wipe: number; beats: number; soft: number; border: number; bcol: number; rev: number; text?: string }
 /** a clip: frames of indexes into a palette, run-length coded, base64; its card's fields */
 interface VidClip {
   name: string; n: number; pal: number[]; data: string;
@@ -163,6 +163,7 @@ interface VidApi {
   cueDelOps(s: Song, k: number): Op[];
   cueSetOps(s: Song, k: number, key: string, value: unknown): Op[];
   cueNow(s: Song, pos: number): number[];
+  cueWordsNow(s: Song, pos: number): number[]; cueText(s: Song, ch: number, pos: number): string; cueWordsOps(s: Song, bar: number, ch: number, text: string): Op[];
   clipOps(s: Song, slot: number, clip: VidClip | null): Op[];
   fromOf(s: Song, i: number): number;
   fromOps(s: Song, i: number, t: number): Op[];

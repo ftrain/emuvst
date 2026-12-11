@@ -276,6 +276,65 @@ module.exports = (H, assert) => {
       assert.deepStrictEqual(ev, [{ type: 'LOCATE', bar: 0 }], 'from the bar before');
     } finally { M.status = st0 || { transport: { playing: false } }; vid.step(1); V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes'); }
   };
+  // Text on a cue (roadmap 4.3): a WORDS cue gives its channel its text from its bar on, so titles change bar by bar
+  T['vid: text on a cue: a WORDS cue gives a WORDS channel its text from its bar on; made on CUES, on LO-RES and from a line of SPL; one undo each'] = async () => {
+    const start = V.clone(M.song), vid = V.vid, st0 = M.status, S = window.S88Schema;
+    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
+    const at = pos => { M.status = { transport: { playing: true, posSteps: pos }, cur: M.song.tracks.map(t => t.cur | 0), playStep: M.song.tracks.map(() => 0), playPass: M.song.tracks.map(() => 0) }; };
+    const sum = pos => { at(pos); vid.step(2); return vid.checksum(); };
+    try {
+      // channel 2 WORDS over a dark picture; its own text ONE
+      C.exec('vid.fader', { ch: 0, value: 0 }); C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf('WORDS') }); C.exec('vid.text', { ch: 1, value: 'ONE' });
+      const h0 = window.S88Doc.history.length;
+      // ADD WORDS with nothing given: on bar 1, on the WORDS channel, and its channel brought up so it shows
+      C.exec('vid.cueWords', {});
+      let q = M.song.video.cues[0];
+      assert.deepStrictEqual([q.bar, q.ch, q.do, q.text], [0, 1, 'WORDS', 'TITLE 1'], 'the first: bar 1, the WORDS channel');
+      assert.strictEqual(window.S88Doc.history.length, h0 + 1, 'one undo step');
+      assert.strictEqual(M.song.video.channels[1].fader, 255, 'its channel brought up');
+      assert.deepStrictEqual(S.validate(M.song), [], 'valid');
+      // exactly a cue: bar 3 says CHORUS, bar 5 gives the channel its own back; said twice, still one cue
+      C.exec('vid.cueWords', { bar: 2, ch: 1, value: 'CHORUS' }); C.exec('vid.cueWords', { bar: 2, ch: 1, value: 'CHORUS/AGAIN' }); C.exec('vid.cueWords', { bar: 4, ch: 1, value: '' });
+      assert.deepStrictEqual(M.song.video.cues.map(c => [c.bar, c.text]), [[0, 'TITLE 1'], [2, 'CHORUS/AGAIN'], [4, '']], 'three cues, in time order');
+      C.exec('vid.cueText', { k: 0, value: 'VERSE' });
+      assert.deepStrictEqual([0, 20, 40, 70, 100].map(p => vid.textOf(M.song, 1, true, p)), ['VERSE', 'VERSE', 'CHORUS/AGAIN', 'ONE', 'ONE'], 'what the channel says, bar by bar');
+      assert.strictEqual(vid.textOf(M.song, 1, false, 40), 'ONE', 'stopped: its own');
+      assert.strictEqual(vid.textOf(M.song, 0, true, 40), '', 'another channel: untouched');
+      // on the picture: each title a different frame, and the chip told the words as their bars come
+      const said = []; const be = window.S88Vse.backend(), text0 = be.text; be.text = (i, tx) => { said.push(i + ':' + tx); return text0.call(be, i, tx); };
+      try {
+        const a = sum(4), b = sum(36); sum(8); const own = sum(70);
+        assert(a !== b && b !== own && a !== own, 'three pictures: ' + [a, b, own]);
+        assert.deepStrictEqual(said.filter(x => /^1:/.test(x)), ['1:VERSE', '1:CHORUS/AGAIN', '1:VERSE', '1:ONE'], 'the chip given each title as its bar comes: ' + said);
+      } finally { be.text = text0; }
+      // a WORDS cue moves nothing: the channel is in before it and after (its CUT OUT at bar 4 takes it out, words or not)
+      assert.deepStrictEqual(vid.cueState(M.song, 1, 4), { wipe: -1, pos: 256 }, 'in, with only WORDS cues');
+      C.exec('vid.cueAdd', {}); const k = M.song.video.cues.findIndex(c => c.do !== 'WORDS'); C.exec('vid.cueDo', { k, value: 1 }); C.exec('vid.cueCh', { k: M.song.video.cues.findIndex(c => c.do !== 'WORDS'), value: 1 });
+      { const kk = M.song.video.cues.findIndex(c => c.do !== 'WORDS'), cq = M.song.video.cues[kk];
+        assert.deepStrictEqual(vid.cueState(M.song, 1, cq.bar * 16 + 2), { wipe: 0, pos: 0 }, 'cut out by its cue');
+        assert.strictEqual(vid.cueNow(M.song, 999)[1], kk, 'the cue in force: the cut'); assert.strictEqual(vid.cueWordsNow(M.song, 40)[1], M.song.video.cues.findIndex(c => c.text === 'CHORUS/AGAIN'), 'and the WORDS cue in force');
+        C.exec('vid.cueDel', { k: kk }); }
+      // CUES: WORDS in the header, and a WORDS cue's row has its text where a wipe's name and beats are
+      at(40); C.exec('vid.view', { value: 3 }); H.page('vid');
+      assert(H.hit('vid.cueWords') && H.hit('vid.cueText0') && H.hit('vid.cueText1') && !H.hit('vid.cueWipe0') && !H.hit('vid.cueBeats0') && H.hit('vid.cueDo0') && H.hit('vid.cuePlay0'), 'the row of a WORDS cue');
+      assert.strictEqual(H.hit('vid.cueText1').cmd, 'vid.cueText', 'its text a command\'s');
+      C.exec('vid.cueDo', { k: 1, value: 2 }); H.frames(2); assert(H.hit('vid.cueWipe1') && !H.hit('vid.cueText1'), 'made a wipe: its wipe and beats again');
+      C.exec('vid.cueDo', { k: 1, value: 4 }); H.frames(2); assert(H.hit('vid.cueText1') && M.song.video.cues[1].text === 'CHORUS/AGAIN', 'WORDS again, its text kept');
+      assert(!C.can('vid.cueText', { k: 99 }), 'no such cue: refused');
+      // LO-RES: ADD WORDS and the cue's text on CUES
+      C.exec('view.lores', { on: 1 }); H.frames(2);
+      try { C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'vid' }); C.exec('lo.view', { page: 'vid', v: 'cues' }); H.frames(2);
+        assert(H.K.hits.some(h => h.cmd === 'vid.cueWords') && H.K.hits.some(h => h.cmd === 'vid.cueText'), 'LO-RES: ADD WORDS and a cue\'s text');
+      } finally { C.exec('lo.card', { card: '' }); C.exec('view.lores', { on: 0 }); H.frames(2); }
+      // a line of SPL makes one, and a second run changes nothing more
+      { const n0 = M.song.video.cues.length, src = 'spl 2\nvid.cueWords bar=8 ch=1 value="THE END"\n';
+        const r = await window.S88Spl.run(src, window.S88App.splHost); assert(r.ok, 'the SPL ran: ' + JSON.stringify(r.error || r).slice(0, 200));
+        await window.S88Spl.run(src, window.S88App.splHost);
+        assert(M.song.video.cues.length === n0 + 1 && vid.textOf(M.song, 1, true, 8 * 16) === 'THE END', 'a title from SPL, once'); }
+      // through a save and a load; an old song's cues read as before (no text)
+      const back = JSON.parse(JSON.stringify(M.song)); assert.deepStrictEqual(S.validate(back), [], 'saved, valid'); assert.strictEqual(back.video.cues.filter(c => c.do === 'WORDS').length, 4, 'its WORDS cues kept');
+    } finally { M.status = st0 || { transport: { playing: false } }; vid.step(1); V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes'); }
+  };
   // PULSE (STROBE was a white flash: Paul found it dangerous), each source a page of its own, FULL SCREEN
   T['vid: PULSE is never a flash and never past 3 a second; an old STROBE reads as PULSE; a source\'s page changes its picture; FULL SCREEN'] = async () => {
     const start = V.clone(M.song), vid = V.vid, st0 = M.status;

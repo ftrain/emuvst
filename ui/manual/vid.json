@@ -93,6 +93,12 @@
       "cmds": ["vid.cueAdd", "vid.cueBar", "vid.cueCh", "vid.cueDo", "vid.wipeSheet", "vid.cueBeats", "vid.cuePlay", "vid.cueDel"]
     },
     {
+      "name": "WORDS ON A CUE",
+      "where": "the right side, the CUES view: WORDS in its header, and the text on a cue's row",
+      "text": "A cue that DOES WORDS moves nothing: from its bar on, its channel (a WORDS source) says the text on its row, until the channel's next WORDS cue. Empty, the channel says its own again. WORDS in the header adds one, so a song's titles change bar by bar. Stopped, every channel says its own.",
+      "cmds": ["vid.cueWords", "vid.cueText"]
+    },
+    {
       "name": "WIPES",
       "where": "the right side, the WIPES view",
       "text": "The wipe sheet: each wipe drawn as a picture of its shape, by family and page. Click one to give it to the cue; with no cue, it is picked to TRY, which runs it once on the picture. For a cue, SOFT sets how soft the edge is, EDGE adds a band of colour along it, the colour beside it picks that colour, and REVERSE runs the wipe the other way.",
@@ -101,8 +107,8 @@
     {
       "name": "BLOCKS",
       "where": "the right side, the BLOCKS view: the row of boxes",
-      "text": "A row of boxes, each a picture, words and music; ON AIR plays them in order, in a loop, and OFF AIR brings your song back. Click a box to open it below; + adds one. The box picked shows on the picture while BLOCKS is up. The boxes belong to the machine, not the song, and their edits are not undo steps.",
-      "cmds": ["vid.blocksAir", "vid.boxPick", "vid.boxAdd"]
+      "text": "A row of boxes, each a picture, words and music; ON AIR plays them in order, in a loop, and OFF AIR brings your song back. Click a box to open it below; + adds one. Past six tiles the row has pages, and the numbers under it turn them. The box picked shows on the picture while BLOCKS is up. The boxes belong to the machine, not the song, and their edits are not undo steps.",
+      "cmds": ["vid.blocksAir", "vid.boxPick", "vid.boxAdd", "vid.boxPage"]
     },
     {
       "name": "THE BOX",
@@ -144,6 +150,16 @@
         "Set its BAR, its CHANNEL, and DOES to WIPE IN.",
         "Click the wipe's name and pick a wipe on the sheet.",
         "Press the cue's play button to see it."
+      ]
+    },
+    {
+      "title": "Change a title bar by bar",
+      "steps": [
+        "Give a channel the WORDS source and set its blend to KEY.",
+        "Pick CUES and press WORDS: a cue on bar 1, for that channel.",
+        "Type what it says on the cue's row. A / starts a second line.",
+        "Press WORDS again for the next title, and set its BAR.",
+        "Play: each title comes in on its bar."
       ]
     },
     {
