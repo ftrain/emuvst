@@ -16,8 +16,16 @@ const newNote = (/** @type {number} */ s, /** @type {number} */ n, /** @type {Pa
 // (a drawn note's own fields, where a script or a paste gives them, kept to the schema's ranges: its length and level,
 // chance, condition, ratchet, offset, slide and accent; the rest at newNote's)
 const NOTE_RANGE = /** @type {Record<string, [number, number, boolean]>} */ ({ l: [0.01, 256, false], v: [1, 127, true], p: [0, 100, true], c: [0, 5, true], r: [1, 8, true], o: [-100, 100, false], g: [0, 1, true], a: [0, 1, true] });
-const noteFields = (/** @type {Partial<Note>} */ n) => { /** @type {Record<string, number>} */ const o = {}; for (const [k, [lo, hi, whole]] of Object.entries(NOTE_RANGE)) { const x = /** @type {any} */ (n)[k];
-  if (typeof x === 'number' && isFinite(x)) o[k] = Math.max(lo, Math.min(hi, whole ? Math.round(x) : x)); } return /** @type {Partial<Note>} */ (o); };
+const noteFields = (/** @type {Partial<Note>} */ n) => { /** @type {Record<string, any>} */ const o = {}; for (const [k, [lo, hi, whole]] of Object.entries(NOTE_RANGE)) { const x = /** @type {any} */ (n)[k];
+  if (typeof x === 'number' && isFinite(x)) o[k] = Math.max(lo, Math.min(hi, whole ? Math.round(x) : x)); }
+  // (and its words, where it has them: the syllable, its own sounds, how early its consonants start; the schema's lengths)
+  if (typeof n.w === 'string' && n.w) o.w = n.w.slice(0, 24);
+  if (typeof n.ph === 'string' && n.ph) o.ph = n.ph.slice(0, 64);
+  if (typeof n.cl === 'number' && isFinite(n.cl)) o.cl = Math.max(-1, Math.min(400, Math.round(n.cl)));
+  return /** @type {Partial<Note>} */ (o); };
+// (note.add's WORDS: "wea- ther is" a syllable a word, or a list of them, each a string or { w, ph })
+/** @param {any} w @returns {{ w?: string, ph?: string }[]} */
+const sylsOf = w => (typeof w === 'string' ? w.split(/\s+/).filter(Boolean) : Array.isArray(w) ? w : []).map(x => x && typeof x === 'object' ? x : { w: String(x) });
 /** @type {NotesParts['audition']} */
 const audition = (n, v = 100) => { try { M.noteOn(U.track, n, v); setTimeout(() => M.noteOff(U.track, n), 160); } catch (e) { /* no engine */ } };
 // the song's key and scale, as the scale's tests read them (the schema fills them in)
@@ -175,10 +183,19 @@ C.defs('notes', [
   { id: 'track.snap', args: {}, label: 'SNAP TO SCALE', icon: 'scale', on: c => !!c.tr.snap, tip: 'Keep drawn notes in the scale', gen: () => ({}), run: c => [O.set(['tracks', c.t, 'snap'], c.tr.snap ? 0 : 1)] },
   { id: 'notes.transpose', args: { d: 'int' }, writes: ['tracks.*.patterns'], whyNot: 'Drum hits do not transpose', label: 'TRANSPOSE', icon: (c, a) => a.d < 0 ? 'down' : 'up', tip: (c, a) => 'Transpose ' + (hasSel(c) ? 'the selected notes' : 'every note') + (a.d < 0 ? ' down' : ' up') + ' a semitone', requires: ['!drum'], gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }),
     run: (c, a) => { const idx = hasSel(c) ? sel(c) : c.pat.notes.map((_, i) => i); return E.setNotes(c.s, c.t, c.p, idx, nt => ({ n: clamp(nt.n + a.d, 0, 127) })); } },
-  { id: 'note.add', args: { mono: 'bool?', notes: 'list' }, label: 'DRAW A NOTE', icon: 'pencil', tip: 'Draw a note (or a chord)', when: (c, a) => Array.isArray(a.notes) && a.notes.length > 0 && a.notes.every(n => n.s >= 0 && n.s < 256 && n.n >= 0 && n.n <= 127),
+  // (a note keeps what it is given: slide, accent, its words; WORDS writes the syllables onto the notes added as
+  // words.set does, one an onset, so a sung line is one command)
+  { id: 'note.add', args: { mono: 'bool?', notes: 'list', words: 'str|list?' }, label: 'DRAW A NOTE', icon: 'pencil', tip: 'Draw a note (or a chord)',
+    when: (c, a) => Array.isArray(a.notes) && a.notes.length > 0 && a.notes.every(n => n.s >= 0 && n.s < 256 && n.n >= 0 && n.n <= 127) && !(a.words != null && c.drum),
+    whyNot: (c, a) => a.words != null && c.drum ? 'Drum hits sing no words' : '',
     gen: (c, r) => { const s = rnd(r, c.pat.len), n = c.drum ? rnd(r, 8) : 36 + rnd(r, 48); return { notes: [{ s, n, l: 1 + rnd(r, 4) }], mono: c.mono }; },
     run: (c, a) => { const ops = a.mono ? E.removeNotes(c.s, c.t, c.p, c.pat.notes.map((q, i) => q.s === a.notes[0].s ? i : -1).filter(i => i >= 0)) : []; const d0 = ops.length ? O.applyAll(c.s, ops) : c.s;
-      return ops.concat(E.addNotes(d0, c.t, c.p, a.notes.map((/** @type {Note} */ n) => newNote(n.s, n.n, noteFields(n))))); } },
+      const add = E.addNotes(d0, c.t, c.p, a.notes.map((/** @type {Note} */ n) => newNote(n.s, n.n, noteFields(n)))), syl = sylsOf(a.words);
+      if (!syl.length) return ops.concat(add);
+      // (the onsets the syllables reach: a note past the last keeps its own word)
+      const n0 = d0.tracks[c.t].patterns[c.p].notes.length, d1 = O.applyAll(d0, add), tr = d1.tracks[c.t], pat = tr.patterns[c.p];
+      const idxs = A.W.onsets(pat, a.notes.map((/** @type {Note} */ _, k) => n0 + k)).slice(0, syl.length).flat();
+      return ops.concat(add, A.W.write(Object.assign({}, c, { s: d1, tr, pat }), idxs, syl)); } },
   { id: 'note.remove', args: { i: 'int' }, label: 'REMOVE A NOTE', icon: 'eraser', tip: 'Remove the note', when: (c, a) => !!c.pat.notes[a.i], gen: (c, r) => c.pat.notes.length ? { i: rnd(r, c.pat.notes.length) } : null, run: (c, a) => { U.roll.sel = []; return E.removeNotes(c.s, c.t, c.p, [a.i]); } },
   { id: 'note.edit', args: { i: 'int', l: 'int?', n: 'int?', s: 'int?' }, label: 'MOVE A NOTE', icon: 'hand', tip: 'Move the note, or lengthen it', when: (c, a) => !!c.pat.notes[a.i], gen: (c, r) => c.pat.notes.length ? { i: rnd(r, c.pat.notes.length), s: rnd(r, c.pat.len), l: 1 + rnd(r, 4) } : null,
     run: (c, a) => { const f = {}; if (a.s != null) f.s = clamp(a.s, 0, c.pat.len - 1); if (a.n != null) f.n = clamp(a.n, 0, hiNote(c)); if (a.l != null) f.l = Math.max(1, a.l); return E.setNote(c.s, c.t, c.p, a.i, f); } },

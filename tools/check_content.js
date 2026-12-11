@@ -172,7 +172,7 @@ songs.forEach(f => {
     (t.inserts || []).forEach(ins => checkInsert(tw, ins));
     if (t.mangles) err(tw, 'track mangles (version 3: on the patterns)');
     if (!['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'].includes(t.follow)) err(tw, 'follow ' + t.follow);
-    if (t.mode === 3 && t.follow !== 'OFF') err(tw, 'a drum track follows');
+    if (t.mode === 3 && t.follow !== 'OFF') err(tw, 'a drum track follows ' + t.follow + ' (a drum track\'s FOLLOW is OFF)');
     rng(tw, 'level', t.level, 0, 100); (t.sends || []).forEach(v => rng(tw, 'send', v, 0, 100));
     t.patterns.forEach((p, k) => {
       rng(tw + ' pattern ' + k, 'len', p.len, 1, 64);

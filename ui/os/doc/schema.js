@@ -546,7 +546,7 @@ function build(M) {
     while (s.fx.length < 3) s.fx.push({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0, div: 0 });
     for (const t of s.tracks || []) {
       if (!Array.isArray(t.sends)) t.sends = [0, 0, 0];
-      if (t.follow == null) t.follow = t.mode === 3 ? 'OFF' : 'DEGREE'; // pitched tracks follow the chords
+      if (t.follow == null || t.mode === 3) t.follow = t.mode === 3 ? 'OFF' : 'DEGREE'; // pitched tracks follow the chords; a drum track nothing (the engine: Model.cpp)
       if (!Array.isArray(t.inserts) && !t.insert) t.inserts = [];
       if (t.mode === 2) { t.mode = 1; if (t.patch) t.patch.glideMode = 1; }
       if (t.mode === 4 && !Array.isArray(t.clips)) t.clips = []; // (an AUDIO track: section 44)

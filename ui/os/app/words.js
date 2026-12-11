@@ -149,12 +149,12 @@ C.defs('notes', [
   { id: 'track.lang', args: {}, label: 'LANGUAGE', short: 'LANGUAGE', noIcon: 'a choice', requires: ['!drum'], tip: 'The language its words are in: English, church Latin or Japanese',
     value: { path: c => ['tracks', c.t, 'lang'], show: v => Math.max(0, W.LANGS.indexOf(v || 'EN')), unshow: i => W.LANGS[i] || 'EN', choices: () => W.LANG_NAMES }, gen: (c, r) => ({ value: W.LANGS[rnd(r, 3)] }) },
   { id: 'track.wordsFrom', args: {}, label: 'SAME WORDS AS', short: 'WORDS', noIcon: 'a choice', requires: ['!drum'], tip: "Sing another track's words, each note the syllable sounding as it starts",
-    value: { path: c => ['tracks', c.t, 'wordsFrom'], show: v => v == null || v < 0 ? 0 : v + 1, unshow: i => i - 1, choices: c => ['ITS OWN'].concat(M.song.tracks.map((x, k) => k === (c || C.ctx()).t ? '(' + x.name + ')' : x.name)) },
-    gen: (c, r) => ({ value: rnd(r, M.song.tracks.length + 1) - 1 }) },
+    // (its value is the choice's place, as vid.from's and vid.karaFrom's: 0 its own, then track + 1; a choice of itself
+    // is no choice: back to its own. The song keeps the track, -1 its own)
+    value: { path: c => ['tracks', c.t, 'wordsFrom'], show: v => v == null || v < 0 ? 0 : v + 1, map: (v, c) => { const t = (v | 0) - 1; return t === c.t ? -1 : t; },
+      choices: c => ['ITS OWN'].concat(M.song.tracks.map((x, k) => k === (c || C.ctx()).t ? '(' + x.name + ')' : x.name)) },
+    gen: (c, r) => ({ value: rnd(r, M.song.tracks.length + 1) }) },
 ]);
-// a choice of itself is no choice: back to its own
-const wf = /** @type {CommandSpec & { value: NonNullable<CommandSpec['value']> }} */ (C.get('track.wordsFrom'));
-wf.value.map = (v, c) => v === c.t ? -1 : v;
 // ======================================================================= the words above the notes (NOTES's roll, LO-RES's)
 // Each onset's word sits on its top note's top edge (a chord shares it); a note with a word of its own shows it above
 // itself, moved along when another word is in the way. A melisma is a line from the syllable before to the note's end,
@@ -203,8 +203,8 @@ W.menuItems = c => {
   const lang = W.lang(c.tr), from = c.tr.wordsFrom;
   return /** @type {MenuItem[]} */ ([{ cmd: 'words.open', label: 'LYRIC…' }, { cmd: 'voice.say', label: 'SAY IT' }, { sep: true, label: 'LANGUAGE' }])
     .concat(W.LANGS.map((l, k) => ({ cmd: 'track.lang', args: { value: l }, label: W.LANG_NAMES[k], on: lang === l, icon: lang === l ? 'check' : null })))
-    .concat([{ sep: true, label: 'SAME WORDS AS' }, { cmd: 'track.wordsFrom', args: { value: -1 }, label: 'ITS OWN', icon: !(/** @type {number} */ (from) >= 0) ? 'check' : null }])
-    .concat(/** @type {MenuItem[]} */ (M.song.tracks.map((x, k) => k === c.t || x.mode === 3 ? null : { cmd: 'track.wordsFrom', args: { value: k }, label: x.name, icon: from === k ? 'check' : null }).filter(Boolean)));
+    .concat([{ sep: true, label: 'SAME WORDS AS' }, { cmd: 'track.wordsFrom', args: { value: 0 }, label: 'ITS OWN', icon: !(/** @type {number} */ (from) >= 0) ? 'check' : null }])
+    .concat(/** @type {MenuItem[]} */ (M.song.tracks.map((x, k) => k === c.t || x.mode === 3 ? null : { cmd: 'track.wordsFrom', args: { value: k + 1 }, label: x.name, icon: from === k ? 'check' : null }).filter(Boolean)));
 };
 W.pronItems = (c, word, x) => {
   const pr = W.pron(word, W.lang(c.tr));

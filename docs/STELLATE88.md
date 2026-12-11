@@ -987,7 +987,10 @@ with a FOLLOW, PROGRESSION or THEME mangle read the chord track; written notes p
 
 - `track.follow`: OFF | DEGREE (move notes by scale degree, keeping them in the mode, the default for pitched
   tracks) | SEMITONE (move by the chord root's interval, for riffs that keep their shape) | CHORD TONES (snap each
-  note to the nearest tone of the current chord: pads and comping). Drum tracks never follow.
+  note to the nearest tone of the current chord: pads and comping). Drum tracks never follow: a drum track's FOLLOW
+  is OFF wherever it is made (the empty machine's DRUMS and PERC, `track.add`, `track.mode`, a song loaded without
+  it or with another), `track.follow` takes OFF on one and refuses the rest, and tools/check_content.js holds the
+  demo songs to it.
 - Notes in a pattern are written against the scene's **home chord** (the first chord of its sequence, shown at the
   left of the piano roll); as the chord changes, the engine moves them. The piano roll shows the written notes and,
   as ghosts, what actually sounds under the current chords (the engine's render, as with mangles).
@@ -2765,8 +2768,9 @@ Maybe you could put the words right above the notes and get rid of the whole 'la
   word picked, which opens THE WORD (TYPE IT, EARLIER, LATER, AS THEY COME, SAY IT AS, AS THE DICTIONARY HAS IT, the
   dictionary's others, the language, SAME WORDS AS, SAY IT). The separate LYRIC list view is gone: the roll replaces it.
 - Commands: `words.edit {i}`, `words.open`, `words.set {idxs, syl}`, `note.word {i, value}`, `note.lead {i, value}`,
-  `words.pick {i}`, `words.pron {word, value}`, `words.unpron {word}`, `track.lang`, `track.wordsFrom`, `voice.say`,
-  `menu.words`, `menu.pron`. The engine answers `words(t, p)`, `lyricSplit(text, lang)` and `pron(word, lang)`
+  `words.pick {i}`, `words.pron {word, value}`, `words.unpron {word}`, `track.lang`, `track.wordsFrom {value}` (0 its
+  own words, else the track's number from 1, as `vid.from` and `vid.karaFrom` count), `voice.say`, `menu.words`,
+  `menu.pron`; `note.add {notes, words?}` writes a sung line at once (each note's own `w` kept too). The engine answers `words(t, p)`, `lyricSplit(text, lang)` and `pron(word, lang)`
   (ui/bridge.js). The old `track.lyric` and the WORDS lane are gone.
 
 ![NOTES: HYMN's soprano, her words above her notes](words/words-notes.png)
@@ -7261,7 +7265,7 @@ taken out):
    `euclid`), then FIFTY HERTZ, the doomed ones, RIVER. A command missing for something a song sets is made first.
    *(EUCLID, ACID JAM, TRANCE GATE and FIFTY HERTZ done: `tests/ui/spl.js` opens each beside its JSON and compares what plays;
    `tools/spl.js` runs one headless. Made on the way: a track's HUMAN and LATE, `track.eq` (a band to a tenth, the
-   corners and the mid's width too), `note.add` keeping a note's slide, accent and the rest, a kit's pad loaded alone
+   corners and the mid's width too), `note.add` keeping a note's slide, accent, words and the rest (and `words=`: a sung line's syllables, one an onset, as `words.set` writes them), a kit's pad loaded alone
    keeping its own note. Their shared words are the `songs` library: `setup`, `tracks`, `sequence`, `beat`, `lane`,
    `sub`, `part`, `again`, `fade`, `ramp`. The doomed ones are SPL now too (`channel-88.spl`, `karaoke-mall.spl`; their
    JavaScript, tools/doomed_songs.js, is gone); RIVER follows THE CONSOLE.)*

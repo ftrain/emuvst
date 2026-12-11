@@ -299,8 +299,8 @@ LO.SHEETS.word = () => {
     }
   }
   W.LANGS.forEach((l, k) => items.push({ label: W.LANG_NAMES[k], hint: 'LANGUAGE', cmd: 'track.lang', args: { value: l }, on: W.lang(c.tr) === l }));
-  items.push({ label: 'ITS OWN WORDS', hint: 'SAME WORDS AS', cmd: 'track.wordsFrom', args: { value: -1 }, on: !(c.tr.wordsFrom >= 0) });
-  M.song.tracks.forEach((t, k) => { if (k !== c.t && t.mode !== 3) items.push({ label: t.name, hint: 'SAME WORDS AS', cmd: 'track.wordsFrom', args: { value: k }, on: c.tr.wordsFrom === k }); });
+  items.push({ label: 'ITS OWN WORDS', hint: 'SAME WORDS AS', cmd: 'track.wordsFrom', args: { value: 0 }, on: !(c.tr.wordsFrom >= 0) });
+  M.song.tracks.forEach((t, k) => { if (k !== c.t && t.mode !== 3) items.push({ label: t.name, hint: 'SAME WORDS AS', cmd: 'track.wordsFrom', args: { value: k + 1 }, on: c.tr.wordsFrom === k }); });
   items.push({ label: 'SAY IT', icon: 'speaker', cmd: 'voice.say' });
   if (n) items.push({ label: 'PUT IT AWAY', icon: 'del', cmd: 'words.pick', args: { i: -1 } });
   return { title: n ? (word || x.w || 'A WORD').toUpperCase() + (x.ph ? '  ' + x.ph : '') : 'TAP A NOTE FOR ITS WORD', items };

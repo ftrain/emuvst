@@ -10,12 +10,8 @@ use "euclid"
 use "songs"
 
 # ---- the score's words
-# a drum track (a drum track does not follow the chords, and FOLLOW can only be set on a pitched one: so it is made
-# pitched for a moment), its kit, level, pan and sends
+# a drum track, its kit, level, pan and sends (its FOLLOW is OFF: a drum track follows nothing)
 def drums(t, name, kit, level, pan, sends)
-  track.select t=t
-  track.mode v=0
-  track.follow t=t value=0
   setup(t, 2, name, level, sends)
   preset.load for="kit" name=kit t=t
   track.pan t=t value=pan

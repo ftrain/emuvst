@@ -927,9 +927,10 @@ M.pattern = (name, len, notes, lanes) => ({ name, len, notes: notes.map(note), m
   lanes: Array.isArray(lanes) ? lanes : lanes && lanes.dst ? [{ dst: M.LANE_FROM_V2[lanes.dst] || 'CUTOFF', vals: lanes.vals, play: 'LOOP', on: 1 }] : [] });
 M.newPattern = (name, len = 16) => M.pattern(name, len, []);
 M.COLORS = ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY', 'PURPLE', 'PINK'];
+// (a pitched track follows the chords, a drum track nothing: FOLLOW is OFF on it, as the engine plays it, Model.cpp)
 M.newTrack = (i, o) => Object.assign({ name: 'TRACK ' + (i + 1), color: M.COLORS[i % 8], mode: 0, patch: M.patch({}), kit: null, lyric: '', word: 0, level: 80, pan: 0,
   sends: [0, 0, 0], mute: 0, solo: 0, patterns: [M.newPattern('A')], cur: 0, div: 1, groove: 0, human: 0, snap: 1, midiCh: Math.min(16, i + 1),
-  inserts: [], follow: 'DEGREE', decay: 50, role: 'AUTO' }, o);
+  inserts: [], follow: o && o.mode === 3 ? 'OFF' : 'DEGREE', decay: 50, role: 'AUTO' }, o);
 M.newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 // Song defaults (sections 1 and 11 of docs/STELLATE88.md); the screen's NEW SONG starts from M.initSong(): version 3, a scene
 // of every track's first pattern placed once for four bars, a chord sequence of the key's tonic under it
