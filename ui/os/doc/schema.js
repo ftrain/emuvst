@@ -42,7 +42,7 @@ function build(M) {
   const morph = obj({ on: bit(0), from: either(int(0, 63, 0), obj({ x: num(0, 127, 0), y: num(0, 127, 0), z: num(0, 127, 0) })), stages: arr(stage, 0, 16), loop: int(0, 3, 0),
     mode: oneOf(['AUTO', 'ENV'], 'AUTO'), env: obj({ a: num(0, 10000, 0), d: num(1, 10000, 2000), s: num(0, 100, 40), r: num(1, 10000, 300) }), depth: num(-100, 100, 100), axis: oneOf(['X', 'Y', 'Z'], 'Z') });
   // a mangle (section 4): in a pattern's chain, or an operator's MANGLE chain (section 30, at most two)
-  S.mangle = obj({ type: str(24, 'EUCLID'), on: bit(1), p: obj({}, { open: true }) }, { req: ['type'] });
+  S.mangle = obj({ type: str(24, 'EUCLID'), on: bit(1), p: obj({}, { open: true }), prog: int(-1, 63, -1) }, { req: ['type'] }); // prog: a USER mangle's design (49, MANGLER DESIGN)
   S.op = obj({
     type: oneOf(M.OPTYPES, 'OFF'), wave: int(0, 38, 0), pos: num(0, 127, 0), ratio: num(0, 32, 3), fine: num(-100, 100, 0), fixed: bit(0), hz: num(0, 30000, 440),
     level: num(0, 127, 100), fb: num(0, 127, 0), unison: int(1, 8, 1), detune: num(0, 100, 12), pan: num(-100, 100, 0), pw: num(0, 100, 50), bend: num(-100, 100, 0),

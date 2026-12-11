@@ -382,7 +382,7 @@ LO.mangleRows = (mg, at, idp) => {
     rows.push({ row: [B('mangle.select', { i }, (i + 1) + ' ' + m.type, G.mangleIcon ? G.mangleIcon(m.type) : null, { on: sel === i, col: 'select', w: '3fr' }), B('mangle.bypass', { i }, '', 'power', { col: 'amber', ink: 'ink' }), B('mangle.left', { i }, '', 'left'), B('mangle.right', { i }, '', 'right'), B('mangle.remove', { i }, '', 'trash')] });
     if (sel !== i) return;
     const d = D.mangleDef(m.type), pp = m.p || {};
-    (d ? d.p : []).forEach(([k, label, kind, a, b, def]) => {
+    (d ? D.mangleParams(M.song, m) : []).forEach(([k, label, kind, a, b, def]) => {
       const args = Object.assign({}, at, { i, k }), get = () => pp[k] === undefined ? def : pp[k], set = v => C.exec('mangle.param', Object.assign({ value: v }, args)), tip = label + (kind === 'n' ? ', ' + a + ' to ' + b : '');
       if (kind === 'n') rows.push({ draw: (xx, y, ww, h) => LO.bar(idp + k, xx, y, ww, h, { cmd: 'mangle.param', get, set, min: a, max: b, step: 1, def, tip }, label, 'select') });
       else if (kind === 'o') rows.push({ pick: 'mangle.param', args, label });

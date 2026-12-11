@@ -364,6 +364,7 @@ interface S88AppApi {
   designsHere(s: Song): [number, MicroProg][];
   /** the VSE-88's own sources and the clip's effects, as patches */
   DESIGN_PIC_OWN: { name: string; kind: string; own: { graph: MicroGraph; about: string } }[];
+  DESIGN_MANGLE_OWN: string[];
   /** the wipe ROM's families: [name, first wipe, how many]; a ROM wipe's name */
   designWipeFamilies(): [string, number, number][];
   designWipeName(i: number): string;

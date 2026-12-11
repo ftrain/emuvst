@@ -10,7 +10,8 @@ const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = win
 const U = V.U;
 const clamp = Host.clamp;
 const KIT = () => A.designKit(); // (the tool's node kinds: the DSP-88's, or the VSE-88's pixel ones, 43.20)
-const pic = () => A.designTool() !== 'MUSIC EFFECT';
+const pic = () => A.designTool() !== 'MUSIC EFFECT' && A.designTool() !== 'MANGLER';
+const mang = () => A.designTool() === 'MANGLER'; // (MANGLER DESIGN: notes, section 49)
 V.add({ key: 'design', name: 'DESIGN', icon: 'pencil', tip: 'Design your own effects: patches of nodes, run in the DSP-88\'s microcode', draw });
 
 const LEFT = 196, RIGHT = 236, NW = 96, TH = 14, ROW = 12; // the columns; a node's width, its title, a socket's row
@@ -50,6 +51,7 @@ function tools(x, y, w, h) {
   const y2 = y + 6 * 20 + 34, here = A.designsHere(M.song), list = here.map(([, p]) => p), at = here.findIndex(([i]) => i === U.design.prog);
   const q = K.panel(x, y2, w, h - (y2 - y), 'DESIGNS', { icon: 'link' });
   if (pic()) K.button('dz.new', q.x, q.y, 70, 18, { cmd: 'design.new', args: {}, label: 'NEW', primary: true });
+  else if (mang()) K.menuButton('dz.new', q.x, q.y, 70, 18, { cmd: 'design.newMenu', label: 'NEW', primary: true, menuW: 220, items: () => [{ cmd: 'design.new', args: { factory: 0 }, label: 'ONE THAT CHANGES NOTES' }, { cmd: 'design.new', args: { factory: 1 }, label: 'ONE THAT MAKES NOTES' }] });
   else K.menuButton('dz.new', q.x, q.y, 70, 18, { cmd: 'design.newMenu', label: 'NEW', primary: true, menuW: 220, items: () => [{ cmd: 'design.new', args: {}, label: 'EMPTY: IN TO OUT' }].concat(A.DESIGN_FACTORY.map((f, i) => ({ cmd: 'design.new', args: { factory: i }, label: f.name }))) });
   K.button('dz.ren', q.x + 74, q.y, 22, 18, { cmd: 'design.rename', label: '' });
   K.button('dz.del', q.x + 100, q.y, 22, 18, { cmd: 'design.remove', label: '' });
@@ -59,12 +61,12 @@ function tools(x, y, w, h) {
   K.menuButton('dz.open', q.x, q.y + 22, q.w, 18, { cmd: 'design.openMenu', label: 'OPEN THE MACHINE\'S', icon: 'folder', menuW: 220,
     items: () => A.designOpenOpts().map((o, i) => ({ cmd: 'design.open', args: { value: i }, label: o.label, hint: o.hint, tip: o.tip })) });
   const ly = q.y + 44, rows = Math.max(1, Math.floor((q.h - 48) / 18));
-  if (!list.length) { G.wrap(pic() ? 'NO DESIGNS YET. NEW MAKES ONE TO START FROM. OPEN THE MACHINE\'S OPENS ONE OF ITS OWN.' : 'NO DESIGNS YET. NEW MAKES ONE: EMPTY, OR FROM ONE OF THE FACTORY\'S PATCHES. OPEN THE MACHINE\'S OPENS ONE OF ITS OWN EFFECTS.', q.w, 'small').forEach((s, i) => G.text(q.x, ly + 8 + i * 11, s, 'g5', 'small')); return; }
-  const unit = pic() ? ' cycles a pixel' : ' cycles a sample';
+  if (!list.length) { G.wrap(mang() ? 'NO MANGLES YET. NEW MAKES ONE THAT CHANGES NOTES, OR ONE THAT MAKES THEM. OPEN THE MACHINE\'S OPENS ONE OF ITS OWN MANGLES.' : pic() ? 'NO DESIGNS YET. NEW MAKES ONE TO START FROM. OPEN THE MACHINE\'S OPENS ONE OF ITS OWN.' : 'NO DESIGNS YET. NEW MAKES ONE: EMPTY, OR FROM ONE OF THE FACTORY\'S PATCHES. OPEN THE MACHINE\'S OPENS ONE OF ITS OWN EFFECTS.', q.w, 'small').forEach((s, i) => G.text(q.x, ly + 8 + i * 11, s, 'g5', 'small')); return; }
+  const unit = pic() ? ' cycles a pixel' : mang() ? ' steps' : ' cycles a sample';
   K.list('dz.list', q.x, ly, q.w, rows * 18, { n: list.length, rowH: 18, sel: at, cmd: 'design.prog',
-    tip: i => list[i].error ? 'It does not compile. Open it to read why' : 'Open ' + list[i].name + ', ' + (list[i].cost || 0) + unit,
+    tip: i => list[i].error ? 'It does not compile. Open it to read why' : 'Open ' + list[i].name + ', ' + (mang() ? (list[i].nm || []).length : list[i].cost || 0) + unit,
     click: i => C.exec('design.prog', { value: here[i][0] }),
-    draw: (i, rx, ry, rw, rh, hv, sel) => { const pr = list[i]; G.text(rx + 4, ry + rh / 2, G.fit(pr.name, rw - 50, 'ui'), sel ? 'white' : 'ink', 'ui'); G.rtext(rx + rw - 4, ry + rh / 2, pr.error ? '!' : String(pr.cost || 0), pr.error ? 'rec' : sel ? 'white' : 'g5', 'small'); } });
+    draw: (i, rx, ry, rw, rh, hv, sel) => { const pr = list[i]; G.text(rx + 4, ry + rh / 2, G.fit(pr.name, rw - 50, 'ui'), sel ? 'white' : 'ink', 'ui'); G.rtext(rx + rw - 4, ry + rh / 2, pr.error ? '!' : String(mang() ? (pr.nm || []).length : pr.cost || 0), pr.error ? 'rec' : sel ? 'white' : 'g5', 'small'); } });
 }
 
 /** a tool still to come: what it will make
@@ -191,6 +193,7 @@ function side(p, x, y, w, h) {
   // the four knobs, as the USER insert shows them; a picture design's eight settings, as VID's source page; a wipe's picture
   const ky = y + TOPH + 10;
   if (pic()) { side2(p, x, ky, w, y + h - ky); return; }
+  if (mang()) { side3(p, x, ky, w, y + h - ky); return; }
   const kp = K.panel(x, ky, w, 2 * 20 + 24, 'THE INSERT\'S KNOBS', { icon: 'pMix' });
   const knobs = (p && p.knobs) || ['P1', 'P2', 'P3', 'P4'];
   for (let k = 0; k < 4; ++k) K.button('dz.k' + k, kp.x + (k % 2) * (kp.w / 2), kp.y + Math.floor(k / 2) * 20, kp.w / 2 - 2, 18, { cmd: 'design.knob', args: { k }, label: (k + 1) + ' ' + (knobs[k] || 'P' + (k + 1)), icon: null });
@@ -260,6 +263,50 @@ function side2(p, x, y, w, h) {
   K.label('dz.cost', lp.x, lp.y + 6, lp.w, p.error ? 'DOES NOT COMPILE' : cost + ' CYCLES A PIXEL  ·  ' + (p.px || []).length + ' STEPS', p.error ? 'rec' : 'ink', 'small');
   K.meter(lp.x, lp.y + 14, lp.w, 4, Math.min(1, cost / 8), { bg: 'g8', pad: 0 });
   K.label('dz.load', lp.x, lp.y + 26, lp.w, wipe ? 'DRAWN ONCE, THEN A CYCLE A PIXEL' : 'THE VSE-88 HAS 8 CYCLES A PIXEL A FRAME', 'g5', 'small');
+  const body = p.error ? G.wrap(p.error, lp.w, 'small') : A.designListing(M.song);
+  const room = Math.max(0, Math.floor((lp.h - 40) / 10));
+  body.slice(0, room).forEach((s, i) => G.text(lp.x, lp.y + 40 + i * 10, G.fit(s, lp.w, 'small'), p.error ? 'rec' : 'ink', 'small'));
+  if (body.length > room) G.text(lp.x, lp.y + 40 + room * 10, '… ' + (body.length - room) + ' MORE', 'g5', 'small');
+}
+
+// ======================================================================= a mangle (section 49, MANGLER DESIGN): a bar through it
+/** the bar it is shown on: the first sixteen steps of the pattern in front (a changer), or none (a maker); the song's key
+ * and scale, the key's own chord (major or minor as the scale's third). In grey what goes in, in amber what comes out.
+ * @param {MicroProg} p @param {number} x @param {number} y @param {number} w @param {number} h */
+function bar(p, x, y, w, h) {
+  G.fill(x, y, w, h, 'black');
+  const NT = window.S88Note, s = M.song, tr = s.tracks[U.track] || s.tracks[0], pat = tr && tr.patterns ? tr.patterns[0] : null;
+  const sc = (M.SCALES && M.SCALES[s.scale]) || [0, 2, 4, 5, 7, 9, 11], key = (s.key | 0) % 12, chord = { root: key, tones: sc.includes(3) ? [0, 3, 7] : [0, 4, 7] };
+  const k = [0, 1, 2, 3].map(j => (p.defaults || [64, 64, 64, 64])[j] | 0), gen = p.kind === 'GEN';
+  const ins = gen || !pat ? [] : pat.notes.filter(n => n.s < 16).slice().sort((a, b) => a.s - b.s || a.n - b.n);
+  /** @type {{ s: number, n: number, l: number, v: number }[]} */ const outs = [];
+  if (!p.error && p.nm && p.nm.length) {
+    if (gen) for (let st = 0; st < 16; ++st) { const o = NT.run(p, [-1, 0, st * 12, 12, st, 16, 0, 16, key, 0].concat(k), NT.hash32(st, 0x47454E), key, sc, chord); if (o[0] >= 0 && o[0] <= 127 && o[1] >= 1) outs.push({ s: st + o[2] / 12, n: o[0], l: Math.max(1, o[3]) / 12, v: Math.min(127, o[1]) }); }
+    else ins.forEach((n, i) => { const o = NT.run(p, [n.n, n.v || 100, Math.round(n.s * 12), Math.round((n.l || 1) * 12), i, ins.length, 0, 16, key, n.a ? 1 : 0].concat(k), NT.hash32(Math.round(n.s * 12) * 131 + n.n, i), key, sc, chord);
+      if (o[0] >= 0 && o[0] <= 127 && o[1] >= 1) outs.push({ s: Math.max(0, n.s + o[2] / 12), n: o[0], l: Math.max(1, o[3]) / 12, v: Math.min(127, o[1]) }); });
+  }
+  const all = ins.concat(outs); if (!all.length) { G.text(x + 6, y + h / 2, gen ? 'NO NOTES MADE' : 'NO NOTES IN THE PATTERN\'S FIRST BAR', 'g5', 'small'); return; }
+  let lo = Math.min(...all.map(n => n.n)), hi = Math.max(...all.map(n => n.n)); if (hi - lo < 12) { lo -= 6; hi = lo + 12; }
+  const sx = w / 16, ry = (h - 4) / (hi - lo + 1);
+  for (let b = 0; b <= 16; b += 4) G.fill(x + b * sx, y, 1, h, 'g3');
+  const put = (/** @type {{ s: number, n: number, l: number }} */ n, /** @type {string} */ col) => G.fill(x + n.s * sx, y + 2 + (hi - n.n) * ry, Math.max(2, n.l * sx - 1), Math.max(2, ry - 1), col);
+  ins.forEach(n => put(n, 'g5')); outs.forEach(n => put(n, 'amber'));
+}
+/** @param {MicroProg | null} p @param {number} x @param {number} y @param {number} w @param {number} h */
+function side3(p, x, y, w, h) {
+  const ph = 110, pp = K.panel(x, y, w, ph, p && p.kind === 'GEN' ? 'A BAR IT MAKES' : 'A BAR THROUGH IT', { icon: 'pMangle' });
+  if (p) bar(p, pp.x, pp.y, pp.w, pp.h - 4); else G.fill(pp.x, pp.y, pp.w, pp.h - 4, 'black');
+  let yy = y + ph + 10;
+  const kp = K.panel(x, yy, w, 2 * 20 + 24, 'ITS SETTINGS ON THE PATTERN', { icon: 'pMangle' });
+  const knobs = (p && p.knobs) || ['K1', 'K2', 'K3', 'K4'];
+  for (let k = 0; k < 4; ++k) K.button('dz.k' + k, kp.x + (k % 2) * (kp.w / 2), kp.y + Math.floor(k / 2) * 20, kp.w / 2 - 2, 18, { cmd: 'design.knob', args: { k }, label: (k + 1) + ' ' + (knobs[k] || 'K' + (k + 1)), icon: null });
+  yy += 2 * 20 + 34;
+  const lp = K.panel(x, yy, w, y + h - yy, 'MICROCODE', { icon: 'mMEMORY' });
+  if (!p) return;
+  const n = (p.nm || []).length;
+  K.label('dz.cost', lp.x, lp.y + 6, lp.w, p.error ? 'DOES NOT COMPILE' : n + ' STEPS OF 32  ·  ' + (p.kind === 'GEN' ? 'ONCE A STEP' : 'ONCE A NOTE'), p.error ? 'rec' : 'ink', 'small');
+  K.meter(lp.x, lp.y + 14, lp.w, 4, Math.min(1, n / 32), { bg: 'g8', pad: 0 });
+  K.label('dz.load', lp.x, lp.y + 26, lp.w, p.kind === 'GEN' ? 'A NOTE MADE A STEP, OR NONE' : 'A NOTE IN, A NOTE OUT, OR NONE', 'g5', 'small');
   const body = p.error ? G.wrap(p.error, lp.w, 'small') : A.designListing(M.song);
   const room = Math.max(0, Math.floor((lp.h - 40) / 10));
   body.slice(0, room).forEach((s, i) => G.text(lp.x, lp.y + 40 + i * 10, G.fit(s, lp.w, 'small'), p.error ? 'rec' : 'ink', 'small'));

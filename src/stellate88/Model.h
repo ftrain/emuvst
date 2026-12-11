@@ -412,8 +412,15 @@ extern const char* const FOLLOW_NAMES[4];
 
 // A mangle (section 4): its type and parameters by index (see MANGLES in Mangles.h and ui/model.js), and its text.
 constexpr int maxMangles = 8, mangleParams = 8;
+// MANGLER DESIGN's note microcode (docs/STELLATE88.md 49, MANGLER DESIGN): a USER mangle's program, the song's own (song.micro[i].nm).
+// Straight-line integer code, NOTE_MAX instructions [op, d, a, b, imm] at most, NOTE_REGS registers. A rewriter (REW)
+// runs once a note going past; a generator (GEN) once a step of the bar. The ops and inputs are Mangles.h's NoteOp, NoteIn.
+constexpr int NOTE_REGS = 16, NOTE_MAX = 32;
+struct NoteInstr { uint8_t op = 0, d = 0, a = 0, b = 0; int32_t imm = 0; };
+struct NoteProg { bool gen = false, ok = false; std::vector<NoteInstr> code; };
 struct MangleDef {
     int type = 0, on = 1;
+    int prog = -1; // USER: its program, an index into song.micro (Song::notes)
     float p[mangleParams] = {};
     std::string text, text2; // the progression, theme or genre; GROOVE's lanes, THEME's lanes
     std::vector<Chord> chords; // a PROGRESSION's own text, parsed
@@ -641,6 +648,7 @@ struct GroupBus {
 struct Song {
     std::string name;
     std::vector<mc::Prog> micro; // the song's microcode programs (section 49): its USER inserts' (song.micro)
+    std::vector<NoteProg> notes; // the same designs' note programs (49, MANGLER DESIGN): its USER mangles' (song.micro[i].nm), index for index
     double bpm = 120;
     double swing = 50;
     int swingDiv = 16, key = 0;

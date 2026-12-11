@@ -4,7 +4,7 @@
 // DELETE asking first; the lints holding on the page at every stage.
 'use strict';
 module.exports = (H, assert) => {
-  const { M, K, V, U, L } = H, C = window.S88C, A = window.S88App, Doc = window.S88Doc;
+  const { M, K, V, U, L } = H, C = window.S88C, A = window.S88App, Doc = window.S88Doc, D = window.S88D, S = window.S88Schema;
   const T = {};
   const lints = what => { K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
     assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
@@ -174,6 +174,39 @@ module.exports = (H, assert) => {
       // DELETE renumbers the channel's designs
       C.exec('design.prog', { value: 0 }); await C.exec('design.remove', {}, { confirmed: true });
       assert.deepStrictEqual([vid.get(M.song, 0, 'prog'), vid.get(M.song, 0, 'fx')], [cyc - 1, mir - 1], 'the designs after it renumbered on the channel');
+    } finally { K.menu = null; Doc.load(start); H.frames(1); }
+  };
+  // MANGLER DESIGN (section 49): the machine's own mangles opened as designs of yours, each compiling to the note
+  // microcode; NEW makes one that changes notes or one that makes them; USE puts it on the pattern as a USER mangle,
+  // and the engine plays what it says (EUCLID's hits on the pattern's render); DELETE renumbers the mangles.
+  T['design: MANGLER DESIGN opens the machine\'s own mangles, compiles to note microcode, and plays as a USER mangle'] = async () => {
+    const start = V.clone(M.song), NT = window.S88Note;
+    try {
+      M.song.micro = []; U.design.prog = 0; U.design.sel = '';
+      H.page('design'); C.exec('design.tool', { value: 3 }); H.frames(2); lints('MANGLER DESIGN with no designs');
+      assert(!C.when('design.add', { type: 'MAKE' }), 'MAKE is no node to add: it is the end of a mangle that makes notes');
+      C.exec('design.new', { factory: 0 }); C.exec('design.new', { factory: 1 });
+      assert.deepStrictEqual(M.song.micro.map(p => [p.tool, p.kind, !p.error]), [['MANGLER', 'REW', true], ['MANGLER', 'GEN', true]], 'NEW: one that changes notes, one that makes them');
+      H.frames(1); lints('a new mangle open');
+      A.DESIGN_MANGLE_OWN.forEach((k, i) => {
+        C.exec('design.open', { value: i }); const p = M.song.micro[U.design.prog];
+        assert(p && p.name === k && !p.error && p.nm.length > 0 && p.nm.length <= 32 && NT.verify(p).ok, k + ' compiles: ' + (p && p.error));
+        assert.deepStrictEqual(p.defaults, NT.OWN[k].defaults, k + ': its settings where the machine\'s start');
+        H.frames(1); lints(k + ' open');
+      });
+      // EUCLID on the pattern in front, 3 in 8 on pad 36
+      const eu = M.song.micro.findIndex(p => p.name === 'EUCLID'); C.exec('design.prog', { value: eu });
+      const t = U.track, pat = M.song.tracks[t].patterns[U.pattern != null ? U.pattern : 0] || M.song.tracks[t].patterns[0], n0 = (pat.mangles || []).length;
+      assert(C.when('design.use', {}), 'USE: ' + C.whyNot('design.use', {})); C.exec('design.use');
+      const pats = M.song.tracks[t].patterns, m = pats.map(q => (q.mangles || [])).find(l => l.some(x => x.type === 'USER' && x.prog === eu));
+      assert(m && m.length === n0 + 1, 'USE: a USER mangle on the pattern, playing EUCLID');
+      const x = m.find(q => q.type === 'USER'); assert.deepStrictEqual([x.p.k1, x.p.k2, x.p.k3, x.p.k4], [3, 8, 0, 36], 'its settings EUCLID\'s own');
+      assert(!D.manglesFor(0).some(d => d.type === 'USER') && !D.manglesFor(3).some(d => d.type === 'USER'), 'USER is not in ADD A MANGLE: it comes from DESIGN');
+      // DELETE the first design: the mangle's design renumbered
+      C.exec('design.prog', { value: 0 }); await C.exec('design.remove', {}, { confirmed: true });
+      const m2 = M.song.tracks[t].patterns.map(q => (q.mangles || [])).find(l => l.some(q => q.type === 'USER'));
+      assert(m2 && m2.find(q => q.type === 'USER').prog === eu - 1, 'DELETE renumbers the USER mangle\'s design');
+      assert.deepStrictEqual(S.validate(M.song), [], 'the song valid with a USER mangle');
     } finally { K.menu = null; Doc.load(start); H.frames(1); }
   };
   return T;

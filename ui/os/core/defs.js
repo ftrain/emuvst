@@ -290,7 +290,14 @@ D.MANGLE_DEFS = [
   }
 })();
 D.mangleDef = type => D.MANGLE_DEFS.find(d => d.type === type);
-D.manglesFor = mode => D.MANGLE_DEFS.filter(d => d.modes.includes(mode === 2 ? 1 : mode));
+/** a mangle's settings as its card shows them: a USER mangle's named as its design names them (section 49, MANGLER DESIGN) */
+D.mangleParams = (s, m) => {
+  const d = D.mangleDef(m.type); if (!d) return [];
+  if (m.type !== 'USER') return d.p;
+  const p = (/** @type {MicroProg[]} */ ((/** @type {any} */ (s)).micro || []))[m.prog == null ? -1 : m.prog], kn = (p && p.knobs) || [];
+  return d.p.map((q, j) => { const r = /** @type {MangleParam} */ (q.slice()); r[1] = String(kn[j] || q[1]).slice(0, 10); return r; });
+};
+D.manglesFor = mode => D.MANGLE_DEFS.filter(d => d.type !== 'USER' && d.modes.includes(mode === 2 ? 1 : mode)); // (USER: one of your designs, put on from DESIGN)
 D.optsOf = a => a === 'DIVS' ? D.DIVS : a === 'CHORDS' ? (M.CHORDS || ['NOTE', 'TRIAD', 'SEVENTH']) : a;
 D.newMangle = (type, drums) => { if (M.mangle) { const m = M.mangle(type, null, drums); if (m) return m; } const d = /** @type {MangleUiDef} */ (D.mangleDef(type)), /** @type {Record<string, number | string>} */ p = {}; for (const [k, , , , , def] of d.p) p[k] = def; if (drums && d.textDrums) p[d.p[0][0]] = d.textDrums; return { type, on: 1, p }; };
 

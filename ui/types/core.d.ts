@@ -94,6 +94,7 @@ interface S88DefsApi {
   MANGLE_DEFS: MangleUiDef[];
   mangleDef(type: string): MangleUiDef | undefined;
   manglesFor(mode: number): MangleUiDef[];
+  mangleParams(s: Song, m: Mangle): MangleParam[];
   /** an 'o' parameter's list */
   optsOf(a: 'DIVS' | 'CHORDS' | string[]): string[];
   newMangle(type: string, drums?: boolean): { type: string; on: number; p: Record<string, any> };
@@ -486,7 +487,9 @@ interface MicroGraph { name?: string; knobs?: string[]; defaults?: number[]; /**
 interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]; lines: number[]; init: number[]; code: (string | number)[][]; graph?: MicroGraph; cost?: number; error?: string; tool?: string;
   natives?: string[]; defaults?: number[]; ported?: string;
   /** (43.20) a picture design's program: its kind (GEN, FX, WIPE), palette and steps */
-  pix?: number; kind?: string; pal?: number; px?: number[][] }
+  pix?: number; kind?: string; pal?: number; px?: number[][];
+  /** (49) a mangle design's program: its steps (its kind REW or GEN) */
+  nm?: number[][] }
 /** a node type: its sockets, its params [name, default, min, max], its group, a line about it */
 interface MicroNodeType { group: string; ins: [string, 'a' | 'c'][]; outs: [string, 'a' | 'c'][]; params: [string, number, number, number][]; about: string }
 interface S88MicroApi {
@@ -509,3 +512,14 @@ interface S88PixApi {
   FX_OWN: Record<string, { graph: MicroGraph; about: string }>; GEN_OWN: Record<string, { graph: MicroGraph; about: string }>;
 }
 declare var S88Pix: S88PixApi;
+/** MANGLER DESIGN's note microcode in the core (ui/os/core/micro-note.js, docs 49) */
+interface S88NoteApi {
+  OPS: [string, string][]; INS: string[]; KINDS: string[]; REGS: number; MAX: number; NODES: Record<string, MicroNodeType>;
+  verify(p: Partial<MicroProg>): { ok: boolean; error: string };
+  run(p: Partial<MicroProg>, inp: number[], salt: number, key: number, scale: number[], chord: { root: number; tones: number[] }): number[];
+  listing(p: Partial<MicroProg>): string[];
+  hash32(a: number, b?: number, c?: number, d?: number): number;
+  compile(g: MicroGraph, name?: string): { ok: boolean; error: string; prog: (MicroProg & { kind: string; nm: number[][] }) | null };
+  OWN: Record<string, { graph: MicroGraph; about: string; defaults: number[] }>;
+}
+declare var S88Note: S88NoteApi;

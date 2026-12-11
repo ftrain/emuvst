@@ -17,8 +17,21 @@ namespace s88 {
 enum MangleType {
     MG_EUCLID, MG_GROOVE, MG_ARP, MG_PROGRESSION, MG_ACID, MG_THEME,
     MG_FOLLOW, MG_SCALE, MG_CHORD, MG_HARMONY, MG_STRUM, MG_OCTAVE, MG_SLIDE, MG_VELOCITY, MG_HUMANIZE, MG_THIN,
-    MG_ROLL, MG_ECHO, MG_DEVELOP, MG_JOIN, MG_SPLIT, MG_COUNT
+    MG_ROLL, MG_ECHO, MG_DEVELOP, MG_JOIN, MG_SPLIT, MG_USER, MG_COUNT
 };
+// The note microcode (49, MANGLER DESIGN). Ops: as the VSE-88's pixel microcode's arithmetic (32-bit, wrapping; a division by 0 is 0,
+// MOD floored), and the music's: HASH a die 0..99, SNAP into the scale, DEG scale degrees up or down, TONE a chord tone.
+enum NoteOp : uint8_t { NO_CONST, NO_IN, NO_ADD, NO_SUB, NO_MUL, NO_DIV, NO_MOD, NO_AND, NO_OR, NO_XOR, NO_SHL, NO_SHR, NO_MIN, NO_MAX, NO_ABS,
+    NO_LT, NO_EQ, NO_SEL, NO_HASH, NO_SNAP, NO_DEG, NO_TONE, NOTE_OPS };
+// IN's inputs: the note (a drum track's pad; a generator's -1), its velocity, where it starts and how long it is (in
+// twelfths of a step), its place among the bar's notes and how many there are (a generator: the step, the steps), the
+// bar, the steps a bar, the chord's root (0..11, at the note), its accent (0 or 1), the mangle's four settings (0..127)
+enum NoteIn : uint8_t { NI_NOTE, NI_VEL, NI_START, NI_LEN, NI_INDEX, NI_COUNT, NI_BAR, NI_STEPS, NI_ROOT, NI_ACCENT, NI_K0, NOTE_INS = NI_K0 + 4 };
+// An empty string if a program is good, else why not; a song's design read (bad: ok false, so the mangle passes its notes)
+const char* noteVerify(const NoteProg& p);
+NoteProg noteProgFromJson(const Json& m);
+// One run: the inputs, the dice's salt, the scale and the chord at the note. out: note, velocity, shift, length (R0..R3)
+void noteRun(const NoteProg& p, const int32_t* in, uint32_t salt, int key, const std::vector<int>& scale, const Chord& ch, int32_t* out);
 enum DevelopWord { DW_AGAIN, DW_UP, DW_SLOW, DW_HEAD, DW_FLIPPED, DW_BACKWARDS, DW_OCTAVES, DW_BUSIER, DW_SPARSER, DW_HALF, DW_PEDAL, DW_WALKS, DW_EIGHTHS,
     DW_GROWS, DW_LANDS, DW_CARRIES, DW_ANSWER, DW_SHORTER, DW_LATER, DW_LONGER, DW_DOUBLED, DW_PICKUP, DW_NOPICK, // (section 28: the band's other words)
     DW_PADS, DW_RINGS, DW_CHUGS, DW_PICKS, DW_HATS, DW_RIDE, DW_FILL, DW_STOPS, DW_OUT, DW_COUNT };

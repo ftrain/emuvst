@@ -35,8 +35,9 @@ DESIGN.
    wipe ROM's families, the voices, and the VSE-88's effects. WIPE and VIDEO EFFECT DESIGN run on the microcode's pixel
    primitives, which gives a VSE-88 USER generator, a USER effect and a USER wipe.
    *Built (43.20): the pixel microcode in the chip and the core, VIDEO EFFECT DESIGN (CYCLE, MUNCHING SQUARES, MIRROR,
-   FLIP, KALEIDOSCOPE) and WIPE DESIGN (every ROM family), USER sources, effects and wipes on VID. Still to do: MANGLER
-   DESIGN and VOICE DESIGN.*
+   FLIP, KALEIDOSCOPE) and WIPE DESIGN (every ROM family), USER sources, effects and wipes on VID. MANGLER DESIGN
+   (spec 49): a note microcode in the engine and the core, USER mangles, EUCLID, ACID, OCTAVE, VELOCITY, THIN, HUMANIZE
+   and SCALE opened as designs. Still to do: VOICE DESIGN.*
 3. **THE LIBRARY of themes and drum patterns**: the factory's themes (three a genre) and its 404 drum patterns,
    browsed by genre, kind and feel, auditioned, and picked into a genre or a track's pattern. Your own patterns are
    saved into it too. GENRE DESIGN draws on it. A theme grows past one bar. A genre's colour, trim and tone are shown.

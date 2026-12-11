@@ -5,7 +5,10 @@
   "about": [
     "A design is a patch: the track comes in at IN, goes through the boxes you connect, and leaves at OUT. Each box is a node: a filter, a delay, a shaper, an LFO, a knob. Every change is compiled at once, and the price shows in cycles a sample of the DSP-88's 1536.",
     "A design plays on a track as a USER insert. The insert's four knobs are the design's KNOB nodes, named as you name them. A patch that does not compile shows why in red, and its insert passes the track dry until it does.",
-    "Six tools are planned. GENRE DESIGN and MUSIC EFFECT DESIGN are ready; VIDEO EFFECT, MANGLER, WIPE and VOICE DESIGN come next, on the same microcode."
+    "VIDEO EFFECT and WIPE DESIGN make pictures the same way, for the VSE-88: a source, an effect over a channel, or a wipe, worked out a pixel at a time. The box on the right draws it, and the price is in cycles a pixel. USE puts it on VID's channel picked.",
+    "MANGLER DESIGN makes mangles: one that changes each note going past (it ends at OUT: the note, its velocity, a shift, a length), or one that makes a note on each step (it ends at MAKE). There are boxes for the dice, the song's scale and the chord. USE puts it at the end of the pattern's mangles as a USER mangle.",
+    "OPEN THE MACHINE'S opens EUCLID, ACID, OCTAVE, VELOCITY, THIN, HUMANIZE or SCALE written this way. A mangle's four settings are named as you name them, and the box on the right shows a bar going through it.",
+    "Six tools in all. Five are ready; VOICE DESIGN comes next."
   ],
   "areas": [
     {

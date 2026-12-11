@@ -130,6 +130,13 @@ const MangleInfo MANGLES[MG_COUNT] = {
         { "shape", "VELOCITY", 0, 3, 0, "FLAT|FALLING|RISING|ACCENT FIRST", "THE PIECES' VELOCITIES" },
         { "gate", "GATE", 10, 100, 80, nullptr, "EACH PIECE'S LENGTH, %" } },
       "DIVIDES EACH NOTE INTO REPEATS" },
+    // (49, MANGLER DESIGN) a design of your own from MANGLER DESIGN: its program, song.micro[prog]; its four settings, as it names them
+    { "USER", "rew", ALL, nullptr, nullptr, nullptr, nullptr, 4, {
+        { "k1", "K1", 0, 127, 64, nullptr, "THE DESIGN'S FIRST SETTING" },
+        { "k2", "K2", 0, 127, 64, nullptr, "THE DESIGN'S SECOND SETTING" },
+        { "k3", "K3", 0, 127, 64, nullptr, "THE DESIGN'S THIRD SETTING" },
+        { "k4", "K4", 0, 127, 64, nullptr, "THE DESIGN'S FOURTH SETTING" } },
+      "A MANGLE OF YOUR OWN, MADE ON DESIGN" },
 };
 
 int mangleTypeIndex(const std::string& name) {
@@ -191,7 +198,40 @@ bool mangleFromJson(const Json& j, int key, const std::string& scale, MangleDef&
     out.text = info.text ? p["text"].str(p["genre"].str(j["text"].str(info.textDef))) : std::string(); // GROOVE: its genre
     out.text2 = p["lanes"].str("");
     if (type == MG_PROGRESSION && out.text != "SONG") out.chords = parseProgression(out.text, key, scale);
+    out.prog = type == MG_USER ? std::clamp(j["prog"].integer(-1), -1, 255) : -1;
     return true;
+}
+
+// ---- the note microcode (49, MANGLER DESIGN)
+const char* noteVerify(const NoteProg& p) {
+    if (p.code.empty()) return "NO INSTRUCTIONS";
+    if (int(p.code.size()) > NOTE_MAX) return "MORE THAN 32 INSTRUCTIONS";
+    for (const NoteInstr& q : p.code) {
+        if (q.op >= NOTE_OPS) return "NO SUCH INSTRUCTION";
+        if (q.d >= NOTE_REGS || q.a >= NOTE_REGS || q.b >= NOTE_REGS) return "NO SUCH REGISTER";
+        if (q.op == NO_IN && (q.imm < 0 || q.imm >= NOTE_INS)) return "NO SUCH INPUT";
+        if ((q.op == NO_SHL || q.op == NO_SHR) && (q.imm < 0 || q.imm > 31)) return "A SHIFT OF 0 TO 31";
+        if (q.op == NO_SEL && (q.imm < 0 || q.imm >= NOTE_REGS)) return "NO SUCH REGISTER";
+    }
+    return "";
+}
+NoteProg noteProgFromJson(const Json& m) {
+    NoteProg p;
+    const Json& nm = m["nm"];
+    if (!nm.isArray() || nm.items().size() > size_t(NOTE_MAX)) return p;
+    p.gen = m["kind"].str("") == "GEN";
+    for (const Json& q : nm.items()) {
+        if (!q.isArray() || q.items().size() < 4) return NoteProg{};
+        NoteInstr x;
+        const double v[5] = { q[0].num(-1), q[1].num(-1), q[2].num(-1), q[3].num(-1), q[4].num(0) };
+        for (int k = 0; k < 4; ++k) if (!(v[k] >= 0 && v[k] <= 255 && v[k] == std::floor(v[k]))) return NoteProg{};
+        if (!(v[4] >= -2147483648.0 && v[4] <= 2147483647.0 && v[4] == std::floor(v[4]))) return NoteProg{};
+        x.op = uint8_t(v[0]); x.d = uint8_t(v[1]); x.a = uint8_t(v[2]); x.b = uint8_t(v[3]); x.imm = int32_t(v[4]);
+        p.code.push_back(x);
+    }
+    p.ok = noteVerify(p)[0] == 0;
+    if (!p.ok) p.code.clear();
+    return p;
 }
 
 // ====================================================================== helpers
@@ -273,6 +313,51 @@ int rootDegree(const Song& s, const Chord& ch, bool& in) {
     return d > L / 2 ? d - L : d;
 }
 } // namespace
+
+void noteRun(const NoteProg& p, const int32_t* in, uint32_t salt, int key, const std::vector<int>& scale, const Chord& ch, int32_t* out) {
+    int32_t R[NOTE_REGS] = {};
+    if (p.gen) { R[0] = -1; R[1] = 100; R[2] = 0; R[3] = 12; }
+    else { R[0] = in[NI_NOTE]; R[1] = in[NI_VEL]; R[2] = 0; R[3] = in[NI_LEN]; }
+    const Scale sc { key, &scale };
+    auto lim = [](int32_t v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : int(v); };
+    for (const NoteInstr& q : p.code) {
+        const int32_t a = R[q.a], b = R[q.b];
+        const uint32_t ua = uint32_t(a), ub = uint32_t(b);
+        int32_t v = 0;
+        switch (q.op) {
+        case NO_CONST: v = q.imm; break;
+        case NO_IN: v = in[q.imm]; break;
+        case NO_ADD: v = int32_t(ua + ub); break;
+        case NO_SUB: v = int32_t(ua - ub); break;
+        case NO_MUL: v = int32_t(ua * ub); break;
+        case NO_DIV: v = b == 0 ? 0 : b == -1 ? int32_t(0u - ua) : a / b; break;
+        case NO_MOD: if (b == 0 || b == -1) v = 0; else { v = a % b; if (v != 0 && ((v < 0) != (b < 0))) v += b; } break;
+        case NO_AND: v = a & b; break;
+        case NO_OR: v = a | b; break;
+        case NO_XOR: v = a ^ b; break;
+        case NO_SHL: v = int32_t(ua << q.imm); break;
+        case NO_SHR: v = a >> q.imm; break;
+        case NO_MIN: v = a < b ? a : b; break;
+        case NO_MAX: v = a > b ? a : b; break;
+        case NO_ABS: v = a < 0 ? int32_t(0u - ua) : a; break;
+        case NO_LT: v = a < b ? 1 : 0; break;
+        case NO_EQ: v = a == b ? 1 : 0; break;
+        case NO_SEL: v = R[q.imm] ? a : b; break;
+        case NO_HASH: v = int32_t(hash32(salt, ua, ub) % 100u); break;
+        case NO_SNAP: v = sc.snap(lim(a, -128, 255)); break;
+        case NO_DEG: v = sc.shift(lim(a, -128, 255), lim(b, -64, 64)); break;
+        case NO_TONE: { // the chord's tone b (0 its root, up in order, on into the octaves above; below 0 down) at or above a
+            const int n = std::max(1, ch.n), k = lim(b, -64, 64), o = floorDiv(k, n), i = k - o * n, a0 = lim(a, -128, 255);
+            const int pc = pmod(ch.root + (ch.n > 0 ? ch.tones[i] : 0), 12);
+            v = a0 + pmod(pc - a0, 12) + 12 * o;
+            break;
+        }
+        default: break;
+        }
+        R[q.d] = v;
+    }
+    for (int k = 0; k < 4; ++k) out[k] = R[k];
+}
 
 const char* const FOLLOW_NAMES[4] = { "OFF", "DEGREE", "SEMITONE", "CHORD TONES" };
 
@@ -544,7 +629,51 @@ void chordOn(const MangleCtx& c, int root, int kind, int* out, int& n) {
     for (int k = 0; k < ND[kind]; ++k) add(s.shift(root, DEGS[kind][k]));
 }
 
+// A USER mangle (49, MANGLER DESIGN): its program once a note (a rewriter: the note it makes, or none) or once a step (a generator:
+// a note added where it makes one). Its dice are the stage's: a bar comes out the same each time it plays.
+void userMangle(const MangleDef& m, const MangleCtx& c, NoteList& io, NoteList& tmp, uint32_t salt) {
+    if (m.prog < 0 || size_t(m.prog) >= c.song->notes.size()) return;
+    const NoteProg& p = c.song->notes[size_t(m.prog)];
+    if (!p.ok || (p.gen && c.live)) return;
+    const Scale sc = scaleOf(c);
+    int32_t in[NOTE_INS] = {}, out[4];
+    in[NI_BAR] = int32_t(c.bar); in[NI_STEPS] = c.steps;
+    for (int k = 0; k < 4; ++k) in[NI_K0 + k] = int32_t(std::lround(m.p[k]));
+    auto emit = [&](const MNote& x0) {
+        if (out[0] < 0 || out[0] > 127 || out[1] < 1) return;
+        MNote x = x0;
+        x.n = int16_t(out[0]); x.v = uint8_t(std::min(out[1], 127));
+        if (!c.live) { x.t = std::max(0.0f, x0.t + float(out[2]) / 12); x.len = float(std::clamp(out[3], 1, 12 * 64)) / 12; }
+        tmp.add(x);
+    };
+    tmp.clear();
+    if (p.gen) {
+        for (int i = 0; i < io.n; ++i) tmp.add(io.e[i]);
+        in[NI_NOTE] = -1; in[NI_VEL] = 0; in[NI_LEN] = 12; in[NI_COUNT] = c.steps;
+        for (int s = 0; s < c.steps; ++s) {
+            in[NI_START] = s * 12; in[NI_INDEX] = s; in[NI_ROOT] = pmod(chordAtStep(c, float(s)).root, 12); in[NI_ACCENT] = 0;
+            noteRun(p, in, hash32(salt, uint32_t(s), 0x47454Eu), sc.key, *sc.sc, chordAtStep(c, float(s)), out);
+            MNote x; x.t = float(s); x.len = 1; x.v = 100;
+            emit(x);
+        }
+    } else {
+        io.sort();
+        in[NI_COUNT] = io.n;
+        for (int i = 0; i < io.n; ++i) {
+            const MNote& x = io.e[i];
+            in[NI_NOTE] = x.n; in[NI_VEL] = x.v; in[NI_START] = c.live ? 0 : int32_t(std::lround(x.t * 12)); in[NI_LEN] = x.len < 0 ? 12 : int32_t(std::lround(x.len * 12));
+            in[NI_INDEX] = i; in[NI_ROOT] = pmod(chordAtStep(c, x.t).root, 12); in[NI_ACCENT] = (x.flags & MNote::A) ? 1 : 0;
+            const Chord& ch = chordAtStep(c, c.live ? 0.0f : x.t);
+            noteRun(p, in, hash32(salt, c.live ? 0u : uint32_t(in[NI_START]) * 131u + uint32_t(x.n), uint32_t(i)), sc.key, *sc.sc, ch, out);
+            emit(x);
+        }
+    }
+    io.n = 0;
+    for (int i = 0; i < tmp.n; ++i) io.add(tmp.e[i]);
+}
+
 void rewrite(const MangleDef& m, int si, const MangleCtx& c, NoteList& io, NoteList& tmp, uint32_t salt) {
+    if (m.type == MG_USER) { userMangle(m, c, io, tmp, salt); return; }
     const Scale sc = scaleOf(c);
     const bool dr = drums(c);
     auto dice = [&](int i, int k) { return hash01(hash32(salt, uint32_t(i), uint32_t(k), uint32_t(si))); };
@@ -1192,6 +1321,7 @@ bool mangleLive(const MangleDef& m, int index, const MangleCtx& c, NoteList& io,
     if (!m.on || !(MANGLES[m.type].modes & (1 << c.mode))) return true;
     if (m.type == MG_JOIN || m.type == MG_SPLIT) return true; // (they need the notes' lengths: a live note has none yet)
     if (m.type == MG_ARP) return false;
+    if (m.type == MG_USER && (m.prog < 0 || size_t(m.prog) >= c.song->notes.size() || c.song->notes[size_t(m.prog)].gen)) return true;
     if (std::strcmp(MANGLES[m.type].kind, "gen") == 0 || m.type == MG_DEVELOP) return true;
     rewrite(m, index, c, io, scratch, dice);
     return true;

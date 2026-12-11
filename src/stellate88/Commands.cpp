@@ -476,6 +476,21 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     if (cmd == "remixStop") { C c { C::RemixStop, a[0].isNumber() || a[0].type() == Json::Type::Bool ? int(a[0].num(0) != 0) : 0 }; command(c); return true; }
     if (cmd == "stutter") { C c { C::Stutter, int(B(0)), I(1, 2) }; c.x = float(a[2].isNumber() ? D(2) : 1.0); if (c.x > 1) c.x /= 100; command(c); return true; }
     if (cmd == "bake") return render(I(0), I(1), 0)["notes"]; // (the old name: render's notes)
+    if (cmd == "noteEval") { // (49, MANGLER DESIGN: the tests) one run of a note program: [design {kind, nm}, inputs, salt, key, scale steps, chord {root, tones}]
+        const NoteProg p = noteProgFromJson(a[0]);
+        if (!p.ok) return Json(nullptr);
+        int32_t in[NOTE_INS] = {}, out[4] = {};
+        for (int k = 0; k < NOTE_INS; ++k) in[k] = int32_t(a[1][size_t(k)].integer(0));
+        std::vector<int> sc;
+        for (const Json& x : a[4].items()) sc.push_back(x.integer(0));
+        if (sc.empty()) sc.push_back(0);
+        Chord ch; ch.root = a[5]["root"].integer(0); ch.n = 0;
+        for (const Json& x : a[5]["tones"].items()) if (ch.n < 6) ch.tones[ch.n++] = x.integer(0);
+        noteRun(p, in, uint32_t(a[2].num(0)), I(3) % 12, sc, ch, out);
+        Json r = Json::array();
+        for (int k = 0; k < 4; ++k) r.push(Json(double(out[k])));
+        return r;
+    }
     if (cmd == "mangles") { bool ok = false; return Json::parse(manglesTableJson(), &ok); }
     if (cmd == "voices") { bool ok = false; return Json::parse(voiceTypesJson(), &ok); } // the factory voices, their values
     if (cmd == "params") return paramsJson();

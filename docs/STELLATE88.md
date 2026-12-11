@@ -6665,6 +6665,64 @@ GAIN, ADD, MULT, MIX; LOWPASS, HIGHPASS, ALLPASS; DELAY (a line; its output read
 feedback loop needs one); LFO, NOISE; DRIVE, SATURATE, CLIP, RECTIFY; FOLLOW, SMOOTH; NATIVE (one of the machine's
 inserts in its C++: FX which, MODE, P1..P4 its settings; four at most).
 
+**MANGLER DESIGN** (2026-12-11, roadmap 1.2; `ui/os/core/micro-note.js`, `S88Note`; the engine's side in
+`src/stellate88/Mangles.cpp`). A mangle of your own, in a third microcode: the notes', beside the DSP-88's and the
+VSE-88's. A design ends at **OUT** (a rewriter, REW: run once a note going past, in time order) or **MAKE** (a generator,
+GEN: run once a step of the bar, its notes added to the bar's). It plays as a **USER** mangle (`{ type: 'USER', on, prog,
+p: { k1..k4 } }`, `prog` the design's place in `song.micro`) anywhere a mangle goes: a pattern's chain or an operator's.
+
+- **The machine.** Straight-line integer code, at most 32 instructions `[op, d, a, b, imm]` (`song.micro[i].nm`, with
+  `kind` REW or GEN), sixteen registers. R0..R3 are the note: NOTE, VELOCITY, SHIFT and LENGTH. A rewriter starts them
+  as the note came (SHIFT 0); a generator starts them at -1 (no note), 100, 0 and 12. When the program ends, a note
+  whose R0 is outside 0..127 or whose R1 is below 1 is dropped (or not made); a velocity above 127 is 127; SHIFT moves
+  it in twelfths of a step (not before the bar's start); LENGTH is in twelfths of a step, 1 to 768. The other registers
+  start at 0.
+- **The instructions,** in the engine's order (`NoteOp` in Mangles.h, held to the core's by the tests): CONST, IN, ADD,
+  SUB, MUL, DIV, MOD, AND, OR, XOR, SHL, SHR, MIN, MAX, ABS, LT, EQ and SEL, as the VSE-88's (43.20: 32-bit and wrapping,
+  a division by 0 is 0, MOD floored); and the music's:
+  - HASH: a die, 0..99, from a and b and the stage's salt (the song's seed, the track, the bar, the mangle's place):
+    the same a and b in the same bar throw the same, so a bar plays the same each time and a BAKE is what plays;
+  - SNAP: a moved into the song's scale (as SCALE's SNAP: the nearest, down first), the key lifted with the chord track;
+  - DEG: a moved b degrees of the scale, up or down, keeping its distance from the degree below it;
+  - TONE: the chord's tone b at or above note a: 0 its root, then up its tones in order, on into the octaves above
+    (below 0, down); the chord the chord track's at the note's beat.
+  Arguments to the music's are kept in range (a note to -128..255, a count to -64..64), so each is bounded.
+- **The inputs:** NOTE (on drums, the pad; a generator's -1), VEL, START and LEN (in twelfths of a step), INDEX and
+  COUNT (its place among the bar's notes and how many; a generator: the step and the steps), BAR, STEPS (in a bar),
+  ROOT (the chord's root at the note, 0..11), ACCENT (0 or 1), and K1..K4, the mangle's four settings (0..127).
+- **Live notes** go through a rewriter one at a time (INDEX 0, COUNT 1, START 0; SHIFT and LENGTH unused: a held note
+  is held); a generator lets them pass, as the machine's do.
+- **Refused** (`noteVerify`, and `S88Note.verify` in the same words): no instructions or more than 32, a register past
+  15, an input past K4, a shift past 31. A refused design is no program: its USER mangle passes the notes as they came.
+
+**The nodes:** NOTE, VELOCITY, START, LENGTH, INDEX, COUNT, ACCENT (the note's: a generator may read none of NOTE,
+VELOCITY, LENGTH or ACCENT); BAR, STEPS, ROOT, SETTING (1..4), NUMBER; ADD, SUB, MULT, DIV, MOD, MIN, MAX, ABS; LESS,
+SAME, PICK, AND, OR, XOR, SHIFT; DICE, SNAP, DEGREES, TONE. OUT's and MAKE's four inputs are the note's four values;
+one not wired is as the note came (or, making, the start). The compiler orders the nodes, keeps R0..R3 for the end and
+gives the rest twelve registers, refusing a loop, a second end, or more than 32 steps.
+
+**The machine's own,** opened from OPEN THE MACHINE'S (`S88Note.OWN`): EUCLID and ACID (they make notes), OCTAVE,
+VELOCITY, THIN, HUMANIZE and SCALE (they change them), each with its settings where the machine's start (the design's
+`defaults`, set on the USER mangle by USE). They do what the machine's mangles do with their dice, not note for note
+with them: EUCLID's hits are where (step + TURN) mod LENGTH x HITS mod LENGTH is below HITS (3 in 8: the tresillo). The
+mangles that make several notes of one (CHORD, HARMONY, ROLL, ECHO, SPLIT), hold notes (ARP) or read the whole bar at
+once (JOIN, STRUM, DEVELOP, PROGRESSION, THEME, GROOVE, FOLLOW) are past what one note in and one note out can say.
+
+**The page.** NEW offers ONE THAT CHANGES NOTES (NOTE into OUT) or ONE THAT MAKES NOTES (a note every fourth step).
+On the right, A BAR THROUGH IT (or A BAR IT MAKES): the first sixteen steps of the pattern in front, in grey, and what
+comes out, in amber, by the core's interpreter at the design's starting settings, on the key's own chord; then its four
+settings, named (the USER mangle's card on NOTES, HI-RES and LO-RES, names them so: `D.mangleParams`); then the steps it
+takes of 32 and its listing. USE puts it at the end of the pattern's chain. ADD A MANGLE leaves USER out: it comes from
+DESIGN. DELETE renumbers every USER mangle's design, in the patterns' chains and the operators'.
+
+**Tests.** `tests/note.test.mjs` (ctest s88notemicro): the instructions against Mangles.h; 2,400 runs of random
+programs, the core's interpreter and the engine's (`noteEval`, a command for the tests) answer for answer; refusals by
+both; the machine's own compiled and, on ACID JAM through the browser's engine's render, EUCLID 3 IN 8 adding the
+tresillo twice a bar, SCALE putting every note in the scale, OCTAVE at 100% raising each, THIN keeping only notes on
+the beat, VELOCITY's accents, HUMANIZE the same bar twice, a refused design passing the notes. `tests/ui/design.js`:
+NEW's two kinds, every one of the machine's own opened and compiling with its settings, USE on the pattern, USER out
+of ADD A MANGLE, DELETE renumbering, the song valid; the lints at each step.
+
 **GENRE DESIGN** (2026-12-10, roadmap DESIGN step 5; `ui/os/app/design-genre.js`, its commands;
 `ui/os/hires/pages/v-design-genre.js`). A genre of your own, for COMPOSE to write songs from. A genre is what
 `ui/genres.json` holds for each of the factory's 516: drum lanes (K S C H O T R B: kick, snare, clap, hat, open hat,

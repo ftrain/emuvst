@@ -621,7 +621,7 @@ function mangleStrip(tr, list, x0, y0, w, at = {}, opts = {}) {
   K.button(pre + '.r', g.take(20), y, 20, 18, { cmd: 'mangle.right', args: A({ i }), label: '' });
   K.button(pre + '.del', g.take(22), y, 22, 18, { cmd: 'mangle.remove', args: A({ i }), label: '' });
   let ry = y;
-  for (const [k, label, kind, a, b, def] of d.p) {
+  for (const [k, label, kind, a, b, def] of D.mangleParams(M.song, m)) {
     const lw = Math.ceil(G.tw(label, 'ui')) + 6;
     /** @type {number} */
     let x;
