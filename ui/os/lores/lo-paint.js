@@ -2,7 +2,7 @@
 // PAINT view for a finger: the canvas (HI-RES's own, V.paintCanvas: a press runs the tool, a drag draws) at the top
 // held upright, on the left on its side; beside or under it the rows: the picture (its slot, its frames), the tools,
 // the brushes and the draw mode, the colours (the drawing colour and the background, then the palette, 16 a row: a tap
-// sets the one the switch above it names), then the panel chosen (TOOL, BRUSH, TEXT, MOVE, PALETTE, CYCLE, TV), each
+// sets the one the switch above it names), then the panel chosen (TOOL, BRUSH, TEXT, MOVE, PALETTE, CYCLE, TV, PHOTO), each
 // HI-RES's panel as rows. A finger has no other button: the background colour is drawn with by making it the colour.
 // lo-vid.js adds the view (LO.paintView) and its commands (LO.PAINT_COVERS).
 (function () {
@@ -138,6 +138,13 @@ const PANELS = {
       btn('paint.cycleFrom', a, 'BG TO FG', 'stairs'), { text: (Math.abs(q.hi - q.lo) + 1) + ' COLOURS, ' + q.rate + (q.beat ? ' A BEAT' : ' A SECOND'), col: 'g5' });
     return rows;
   },
+  PHOTO: w => {
+    const PP = PT.photo, FMT = V.paintPhotoFmt || {}, o = PP.get();
+    const rows = /** @type {any[]} */ ([{ row: [btn('paint.photo.import', {}, 'IMPORT A PHOTO', null), btn('paint.photo.take', {}, 'THIS FRAME', null)] }, { text: V.paintPhotoStatus ? V.paintPhotoStatus() : '', col: 'g5' }]);
+    for (const q of PP.SETTINGS) { if (q.key === 'colours' && !o.own) continue; rows.push(q.list ? pick('paint.photo.set', { key: q.key }, q.label) : bar('paint.photo.set', { key: q.key }, q.label, { min: q.min, max: q.max, fmt: FMT[q.key] })); }
+    rows.push(...fit([btn('paint.photo.keep', {}, 'KEEP', null, { primary: !!(PP.src && PP.live) }), btn('paint.photo.drop', {}, 'CANCEL', null)], w));
+    return rows;
+  },
   TV: () => {
     const bad = PT.illegal(PT.palOf(M.song)), tw = PT.tvUi().twitter, runs = tw && V.paintTwitter ? V.paintTwitter() : [], nr = new Set(runs.map(r => r[0])).size;
     return [pick('paint.guides', {}, 'SAFE AREAS'), { row: [btn('paint.key', {}, 'SHOW THE KEY', null), btn('paint.twitter', {}, 'TWITTER', null)] },
@@ -188,4 +195,7 @@ LO.PATHS['paint.move.ramp'] = [['paint.mode', { value: PT.MODES.indexOf('COLOUR'
 ['paint.cycleRange', 'paint.cycleAdd', 'paint.cyclePreview'].forEach(id => { LO.PATHS[id] = panel('CYCLE'); });
 ['paint.cycleDel', 'paint.cycleSet', 'paint.cycleFrom'].forEach(id => { LO.PATHS[id] = panel('CYCLE').concat([['paint.cycleAdd', {}]]); });
 ['paint.guides', 'paint.key', 'paint.twitter', 'paint.makeSafe'].forEach(id => { LO.PATHS[id] = panel('TV'); });
+['paint.photo.import', 'paint.photo.set'].forEach(id => { LO.PATHS[id] = panel('PHOTO'); });
+LO.PATHS['paint.photo.take'] = DRAWN.concat(panel('PHOTO'));
+['paint.photo.keep', 'paint.photo.drop'].forEach(id => { LO.PATHS[id] = DRAWN.concat(panel('PHOTO'), [['paint.photo.take', {}]]); });
 })();

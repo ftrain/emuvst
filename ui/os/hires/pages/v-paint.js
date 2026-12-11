@@ -66,9 +66,13 @@ V.paintCanvas = (x, y, w, h) => {
   rest();
   G.fill(x - 2, y - 2, w + 4, h + 4, 'black');
   const v = viewOf(x, y, w, h), px = stroke ? stroke.bm.px : PT.frameOf(s, u.slot, u.frame), pal = c ? PT.palShown(c) : defPal();
-  if (px) { refresh(px, pal, !!u.key); if (cvs) G.imageCrop(cvs.canvas, v.zx, v.zy, v.vw, v.vh, v.x, v.y, v.w, v.h); }
+  // (a panel's own picture in the frame's place: PHOTO's, the photo as it will be kept. The canvas is then its own)
+  const covered = !stroke && !!V.paintCover && V.paintCover(v);
+  if (covered) { /* drawn */ }
+  else if (px) { refresh(px, pal, !!u.key); if (cvs) G.imageCrop(cvs.canvas, v.zx, v.zy, v.vw, v.vh, v.x, v.y, v.w, v.h); }
   else { G.fill(v.x, v.y, v.w, v.h, 'black'); const say = 'SLOT ' + (u.slot + 1) + ' IS EMPTY: DRAW, AND IT IS A PICTURE'; K.label('paint.empty', v.x + 8, v.y + v.h / 2, v.w - 16, G.tw(say, 'ui') <= v.w - 16 ? say : 'SLOT ' + (u.slot + 1) + ' IS EMPTY', 'g8', 'ui', 'center'); }
   for (const o of V.paintOverlays) if (o.on()) o.draw(v);
+  if (covered) return;
   // a tool of its own command, dragged: its band, from the press to the pointer
   if (stroke && stroke.tool.band && stroke.pts.length) {
     const p0 = V.paintAt(v, stroke.pts[0]), p1 = V.paintAt(v, stroke.pts[stroke.pts.length - 1]);
@@ -146,8 +150,10 @@ V.paintPanel = (x, y, w, h) => {
   // the panels the other files add: a tab each, the one chosen below
   const ps = PT.panels.filter(p => V.paintPanels[p.key]); if (!ps.length) return;
   if (!ps.some(p => p.key === u.panel)) u.panel = ps[0].key;
-  const pw = Math.floor((w - 12) / ps.length);
-  ps.forEach((p, i) => K.button('paint.p.' + p.key, x + 6 + i * pw, yy, pw - 2, 20, { cmd: 'paint.panel', args: { key: p.key }, on: u.panel === p.key, label: p.name, font: 'small' }));
+  // (each tab as wide as its name asks, what is left over shared out)
+  const tws = ps.map(p => G.tw(p.name, 'small')), pad = (w - 12 - tws.reduce((a, b) => a + b, 0)) / ps.length;
+  let px0 = 0;
+  ps.forEach((p, i) => { const a = Math.round(px0), b = Math.round(px0 += tws[i] + pad); K.button('paint.p.' + p.key, x + 6 + a, yy, b - a - 2, 20, { cmd: 'paint.panel', args: { key: p.key }, on: u.panel === p.key, label: p.name, font: 'small' }); });
   yy += 24;
   V.paintPanels[u.panel](x + 6, yy, w - 12, y + h - 4 - yy);
 };

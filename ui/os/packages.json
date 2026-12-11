@@ -171,6 +171,7 @@
     "paint-move.js",
     "paint-palette.js",
     "paint-text.js",
+    "paint-photo.js",
     "blocks.js",
     "budget.js",
     "cube.js",
@@ -270,6 +271,7 @@
     "pages/v-paint-move.js",
     "pages/v-paint-palette.js",
     "pages/v-paint-text.js",
+    "pages/v-paint-photo.js",
     "pages/v-vid.js"
    ]
   },

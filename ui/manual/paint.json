@@ -153,6 +153,18 @@
         "paint.twitter",
         "paint.makeSafe"
       ]
+    },
+    {
+      "name": "PHOTO",
+      "where": "PAINT",
+      "text": "IMPORT A PHOTO brings in a PNG or JPEG, shown as the picture will have it. DITHER: none, a pattern, or scattered. PALETTE: the picture's, or ITS OWN, made from the photo, COLOURS of them. BRIGHT, CONTRAST and POSTER retouch it; FIT, ZOOM and a drag choose the part shown. KEEP makes it this frame, one UNDO; CANCEL lets it go. THIS FRAME takes up what is painted, to retouch.",
+      "cmds": [
+        "paint.photo.import",
+        "paint.photo.take",
+        "paint.photo.set",
+        "paint.photo.keep",
+        "paint.photo.drop"
+      ]
     }
   ],
   "howto": [
@@ -172,6 +184,16 @@
         "Open MOVE and press SWOOP IN; set TRAILS to 6 and RAMP to 16. The outlines show its path; the MOVE tool puts where it lands, inside TITLE SAFE.",
         "Press DRAW THE MOVE: the title flies in over 24 frames, its trail down the run of colours, then rests.",
         "Cycle that run of colours so the trail shimmers, and play the slot on a channel whose blend is KEY."
+      ]
+    },
+    {
+      "title": "A photo as 1988 would show it",
+      "steps": [
+        "On VID, choose PAINT, an empty slot, and the PHOTO panel.",
+        "Press IMPORT A PHOTO and choose a PNG or a JPEG. It is shown in 32 colours of its own, dithered 4 X 4.",
+        "Try COLOURS at 16, DIFFUSE for a softer grain, and CONTRAST up a little. Drag the photo, or turn ZOOM up, to frame it.",
+        "Press KEEP: it is the picture, 64,000 bytes of the clip memory. The colours it left are still there for a title.",
+        "On CHANNELS, give a channel the CLIP source and that slot, and it plays under the music."
       ]
     }
   ]
