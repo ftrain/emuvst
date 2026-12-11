@@ -97,6 +97,15 @@ module.exports = (H, assert) => {
     C.exec('design.genre.take', { t: 0, name: 'HOUSE DRUMS' }); assert.strictEqual(g().drums.K, 'x...x...x...x...', 'the drums taken'); assert(U.design.gdirty, 'a change');
     assert.strictEqual(C.exec('design.genre.take', { t: 0, name: 'HOUSE BASS' }), false, 'a theme is not a drum pattern');
     lints('GENRE DESIGN after FROM THE LIBRARY');
+    // a theme past one bar: two bars, the second a copy to change, its grid twice as long; the band plays it in turn
+    const t1 = g().themes[0]; C.exec('design.genre.length', { t: 0 }); assert.strictEqual(g().themes[0], t1 + t1, 'two bars, the second a copy');
+    C.exec('design.genre.note', { t: 0, step: 20, value: '5' }); assert.strictEqual(g().themes[0][20], '5', 'a note in the second bar');
+    assert.strictEqual(C.exec('design.genre.note', { t: 0, step: 32, value: '5' }), false, 'not past two bars');
+    H.frames(2); const hr = H.hit('dg.theme0'); assert(hr && hr.w % 32 === 0, 'its grid 32 columns: ' + (hr && hr.w));
+    H.click(hr.x + hr.w * (24.5 / 32), hr.y + 4); assert.strictEqual(g().themes[0][24], '9', 'a click in the second bar, at the top row');
+    lints('GENRE DESIGN with a theme of two bars');
+    const bth = band.parseTheme(g().themes[0], 16); assert.deepStrictEqual([bth.len, bth.bars], [16, 2], 'the band reads two bars');
+    C.exec('design.genre.length', { t: 0 }); assert.strictEqual(g().themes[0], t1, 'one bar again, the first kept');
     U.design.g = null; U.design.gdirty = 0; U.design.gsel = ''; U.design.gq = '';
     Doc.load(start); H.frames(1);
   };

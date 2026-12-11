@@ -99,7 +99,11 @@ B.presets = () => PRESETS;
 const LANES = 'KSCHOTRB';           // kick, snare, clap, hat, open hat, tom, rim, bell: pads 0..7 of a band kit
 const LK = 1, LS = 2, LC = 4, LH = 8, LO = 16, LT = 32, LR = 64;
 B.LANES = LANES;
-B.parseTheme = text => {
+// (a theme may run past one bar, to two (THEME_BARS): bar is its steps a bar, 12 or 16, where the meter says; without
+// it, 12 or 24 cells are bars of 12, anything else bars of 16)
+const THEME_BARS = 2;
+B.THEME_BARS = THEME_BARS;
+B.parseTheme = (text, bar) => {
   const t = String(text || '').replace(/\s+/g, '');
   if (t && LANES.includes(t[0])) {                       // drums: a lane letter, then its steps
     const lanes = /** @type {Record<string, BandThemeHit[]>} */ ({}), n = /** @type {Record<string, number>} */ ({}); let cur = /** @type {string | null} */ (null), len = 0;
@@ -112,21 +116,22 @@ B.parseTheme = text => {
     }
     return { len: len > 0 && len <= 12 ? 12 : 16, drums: true, lanes };
   }
-  const cells = t.slice(0, 16), notes = /** @type {BandLineTheme['notes']} */ ([]);
+  const all = t, n = bar === 12 || bar === 16 ? bar : all.length === 12 || all.length === 24 ? 12 : 16;
+  const cells = all.slice(0, n * THEME_BARS), notes = /** @type {BandLineTheme['notes']} */ ([]);
   for (let i = 0; i < cells.length; ++i) {
     const c = cells[i];
     if (c >= '1' && c <= '9') notes.push({ s: i, d: c.charCodeAt(0) - 49, l: 1 });
     else if (c >= 'a' && c <= 'i') notes.push({ s: i, d: -(c.charCodeAt(0) - 96), l: 1 });
     else if (c === '-' && notes.length) { const x = notes[notes.length - 1]; if (x.s + x.l === i) x.l++; }
   }
-  return { len: cells.length === 12 ? 12 : 16, notes };
+  return { len: n, bars: Math.max(1, Math.min(THEME_BARS, Math.ceil(cells.length / n))), notes };
 };
 B.themeText = th => {
   if (!th) return '';
   if (th.drums) return LANES.split('').filter(k => th.lanes[k] && th.lanes[k].length).map(k => {
     const a = Array(th.len).fill('.'); th.lanes[k].forEach(h => { if (h.s < th.len) a[h.s] = h.acc ? 'X' : 'x'; }); return k + a.join('');
   }).join('');
-  const a = Array(th.len || 16).fill('.');
+  const a = Array((th.len || 16) * (th.bars || 1)).fill('.');
   (th.notes || []).forEach(x => {
     if (x.s >= a.length) return;
     a[x.s] = x.d >= 0 ? String.fromCharCode(49 + Math.min(8, x.d)) : String.fromCharCode(96 + Math.min(9, -x.d));
@@ -153,9 +158,9 @@ B.drumPattern = (lanes, name) => {
 };
 B.themePattern = (text, role, key, scale, name) => {
   const th = /** @type {BandLineTheme} */ (B.parseTheme(text)), sc = scale && scale.length ? scale : MODES.AEO, low = ST_LOW[clamp(role, 1, 3)];
-  const tonic = low + mod((key | 0) - low, 12), len = sc.length;
+  const tonic = low + mod((key | 0) - low, 12), len = sc.length, bars = /** @type {{ bars?: number }} */ (th).bars || 1;
   const notes = (th.notes || []).map(x => { const o = Math.floor(x.d / len); return libNote(x.s, clamp(tonic + 12 * o + sc[x.d - len * o], 0, 127), x.l, role === 1 ? 104 : 96); });
-  return { name: name || '', len: th.len, notes };
+  return { name: name || '', len: th.len * bars, notes };
 };
 // (its feel, to browse by: IN 3 a genre in 3/4 or 12/8, SWUNG one that swings, STRAIGHT the rest; and its tempo: SLOW
 // below 95 BPM, FAST above 125, MID between; its member's colour, trim and tone as the genre sets them)
@@ -523,13 +528,15 @@ function genreCtx(g, given, N) {
   given = given || [];
   const texts = [lanesText(g.drums), g.themes[0], g.themes[1], g.themes[2]].map((t, i) => given[i] != null && String(given[i]).trim() ? String(given[i]).trim() : t || '');
   const TH = /** @type {BandThemes} */ (texts.map((t, i) => {
-    const th = B.parseTheme(i === 0 ? t || 'K' : t);
+    const th = B.parseTheme(i === 0 ? t || 'K' : t, N);
     if (i === 0) {                                     // drums: a hit mask and an accent mask a step
       const hit = new Array(N).fill(0), acc = new Array(N).fill(0);
       if (th.drums) for (const k in th.lanes) th.lanes[k].forEach(h => { if (h.s < N) { hit[h.s] |= 1 << LANES.indexOf(k); if (h.acc) acc[h.s] |= 1 << LANES.indexOf(k); } });
       return { hit, acc };
     }
-    return { n: th.drums ? [] : th.notes.filter(x => x.s < N).map(x => ({ at: x.s, len: Math.min(x.l, N - x.s), deg: x.d })) };
+    // (a theme of two bars: each bar its own notes, a note held over the bar line cut there; n is the first bar's)
+    const bars = th.drums ? [[]] : Array.from({ length: th.bars || 1 }, (_, k) => th.notes.filter(x => x.s >= k * N && x.s < (k + 1) * N).map(x => ({ at: x.s - k * N, len: Math.min(x.l, (k + 1) * N - x.s), deg: x.d })));
+    return { n: bars[0], bars };
   }));
   return { g, name: g.name, flags, chant, modeName, mode, subj, follow: chant ? 'NONE' : g.follow || 'DEG', chord: g.chord || 'PLAIN',
     plan: g.plan || 'SONG', walk: !!g.walk, sent: ['VARY', 'LONG', 'HOLD', 'AABB'].indexOf(g.sent), amp: B.castAmp(g),
@@ -894,7 +901,7 @@ function composer(K, form, H, seed) {
     const riff = ir === 'RIFF' && gx.TH[2].n.length;
     if (riff && (m === 3 || (m === 1 && inn + 1 < s0.bars))) return { notes: [], w: 'OUT' };
     const s = s0.fade || (riff && m === 2) ? Object.assign({}, s0, { role: s0.fade ? 'CHORUS' : 'VERSE' }) : s0;
-    const th = gx.TH[m].n;
+    const tb = gx.TH[m].bars, th = tb && tb.length > 1 ? tb[inn % tb.length] : gx.TH[m].n;   // (a theme of two bars: the bar of it this is)
     /** @type {{ m: number, w: string, stab: boolean, pad: boolean, picked: boolean, soloing: boolean, r: number, l: BandLineNote[], answering: boolean, rap?: boolean, pedal?: boolean }} */
     const c = { m, w: 'THEME', stab: false, pad: false, picked: false, soloing: false, r: hm.r, l: th.map(e => ({ ...e })), answering: false };
     if (!th.length) return { notes: [], w: 'OUT' };

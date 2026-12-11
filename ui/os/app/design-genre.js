@@ -46,6 +46,12 @@ const NUMS = { bpm: { label: 'TEMPO', min: 40, max: 240, tip: 'Beats a minute' }
 const stepsOf = g => g && (g.meter === '34' || g.meter === '128') ? 12 : 16;
 /** a lane or theme fitted to n steps @param {string} s @param {number} n */
 const fit = (s, n) => (String(s || '') + '.'.repeat(n)).slice(0, n);
+// a theme's bars: two once it runs past 16 cells (24 at 12 steps a bar, 32 at 16; THE LIBRARY's and the factory's are one)
+const barsOf = (/** @type {string | undefined} */ s) => String(s || '').length > 16 ? 2 : 1;
+/** a theme fitted to its bars at the genre's steps @param {BandGenre} g @param {string | undefined} s */
+const fitT = (g, s) => fit(s || '', stepsOf(g) * barsOf(s));
+/** the steps of chair t's theme @param {number} t */
+const themeSteps = t => { const g = draft(); return g ? stepsOf(g) * barsOf(g.themes[t]) : 16; };
 // the sounds each member has had in the factory's genres: the choices for each
 /** @type {string[][] | null} */
 let SOUNDS = null;
@@ -83,7 +89,7 @@ const BLANK = () => /** @type {BandGenre} */ ({ name: 'MY GENRE', family: 'YOURS
   drums: { K: 'x...x...x...x...', S: '....x.......x...', H: 'x.x.x.x.x.x.x.x.' }, themes: ['1-..1-..5-..1-..', '..3-..3-..3-..3-', '5-3-1---5-6-5---'],
   glue: 4, trim: [0, 0, 0, 0], tone: [0, 0, 0, 0], colour: [], x: 0.5, y: 0.5, placed: 'map', order: 0, parent: null, kin: [], year: new Date().getFullYear(), place: '', yearSource: 'common' });
 /** @param {BandGenre} g */
-const open = g => { const d = /** @type {BandGenre} */ (clone(g)); const n = stepsOf(d); d.themes = [0, 1, 2].map(i => fit((d.themes || [])[i], n)); d.drums = Object.assign({}, d.drums || {}); d.cycles = (d.cycles || [[0, 0, 0, 0]]).slice(0, 3).map(c => c.slice()); while (d.cycles.length < 3) d.cycles.push(d.cycles[0].slice());
+const open = g => { const d = /** @type {BandGenre} */ (clone(g)); const n = stepsOf(d); d.themes = [0, 1, 2].map(i => fit((d.themes || [])[i], n * barsOf((d.themes || [])[i]))); d.drums = Object.assign({}, d.drums || {}); d.cycles = (d.cycles || [[0, 0, 0, 0]]).slice(0, 3).map(c => c.slice()); while (d.cycles.length < 3) d.cycles.push(d.cycles[0].slice());
   D().g = d; D().gdirty = 0; };
 /** change the genre being designed @param {(g: BandGenre) => void} f */
 const edit = f => { const g = draft(); if (!g) return; f(g); D().gdirty = 1; };
@@ -131,24 +137,28 @@ C.defs('design', [
     gen: (c, r) => has() ? { lane: LANES[rnd(r, 8)], step: rnd(r, stepsOf(draft())) } : null,
     run: (c, a) => edit(g => { const n = stepsOf(g), l = String(a.lane), s = fit(g.drums[l], n), i = a.step | 0, ch = s[i], nx = ch === 'x' ? 'X' : ch === 'X' ? '.' : 'x';
       const t = s.slice(0, i) + nx + s.slice(i + 1); if (/^\.+$/.test(t)) delete g.drums[l]; else g.drums[l] = t; }) },
-  { id: 'design.genre.note', args: { t: 'int', step: 'int', value: 'str' }, label: 'A THEME STEP', noIcon: 'a grid cell', when: (c, a) => has() && a.t >= 0 && a.t < 3 && a.step >= 0 && a.step < stepsOf(draft()) && NOTE_CHARS.has(String(a.value)),
+  { id: 'design.genre.note', args: { t: 'int', step: 'int', value: 'str' }, label: 'A THEME STEP', noIcon: 'a grid cell', when: (c, a) => has() && a.t >= 0 && a.t < 3 && a.step >= 0 && a.step < themeSteps(a.t | 0) && NOTE_CHARS.has(String(a.value)),
     tip: (c, a) => a.value === undefined ? 'Click a row: that degree of the scale on that step, and again for a rest'
       : (String(a.value) === '-' ? 'Hold the note before on' : String(a.value) === '.' ? 'A rest' : 'Degree ' + String(a.value).toUpperCase() + ', and again for a rest') + ' (' + (THEMES[a.t | 0] || 'a theme').toLowerCase() + ', step ' + ((a.step | 0) + 1) + ')',
-    gen: (c, r) => has() ? { t: rnd(r, 3), step: rnd(r, stepsOf(draft())), value: ROWS.concat(['.', '-'])[rnd(r, 14)] } : null,
-    run: (c, a) => edit(g => { const n = stepsOf(g), s = fit(g.themes[a.t | 0], n), i = a.step | 0, v = String(a.value); g.themes[a.t | 0] = s.slice(0, i) + (s[i] === v ? '.' : v) + s.slice(i + 1); }) },
+    gen: (c, r) => { if (!has()) return null; const t = rnd(r, 3); return { t, step: rnd(r, themeSteps(t)), value: ROWS.concat(['.', '-'])[rnd(r, 14)] }; },
+    run: (c, a) => edit(g => { const s = fitT(g, g.themes[a.t | 0]), i = a.step | 0, v = String(a.value); g.themes[a.t | 0] = s.slice(0, i) + (s[i] === v ? '.' : v) + s.slice(i + 1); }) },
   { id: 'menu.genreLibrary', args: { open: 'fn?' }, label: 'FROM THE LIBRARY', short: 'LIBRARY', icon: 'pPattern', tip: 'Take a drum pattern or a theme from THE LIBRARY, those near this genre first', when: () => has(), gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'design.genre.take', args: { t: 'int', name: 'str' }, label: (c, a) => a.name ? String(a.name) : 'FROM THE LIBRARY', icon: 'pPattern', when: (c, a) => has() && a.t >= 0 && a.t < 4 && !!libRec(a.t | 0, String(a.name)),
     tip: (c, a) => { const r = libRec(a.t | 0, String(a.name)); return r ? 'Take ' + r.name + ' as the ' + ['drums', 'bass theme', 'third chair\'s theme', 'lead theme'][a.t | 0] + ': ' + r.text : 'A pattern of THE LIBRARY'; },
     gen: (c, r) => { if (!has()) return null; const t = rnd(r, 4), l = libFor(t); return l.length ? { t, name: l[rnd(r, l.length)].name } : null; },
     run: (c, a) => { const r = libRec(a.t | 0, String(a.name)); if (!r) return; const t = a.t | 0;
       edit(g => { const n = stepsOf(g); if (t === 0) { const o = lanesOf(String(r.text)); g.drums = {}; for (const k of Object.keys(o)) { const s = fit(o[k], n); if (/[xX]/.test(s)) g.drums[k] = s; } }
-        else g.themes[t - 1] = fit(String(r.text), n); });
+        else g.themes[t - 1] = fitT(g, String(r.text)); });
       Host.say('Took ' + r.name); } },
   { id: 'design.genre.type', args: { t: 'int', value: 'str' }, label: (c, a) => a.t === undefined ? 'TYPE A THEME' : 'TYPE THE ' + (THEMES[a.t | 0] || 'THEME'), icon: 'rename', when: (c, a) => has() && a.t >= 0 && a.t < 3,
     tip: (c, a) => 'Type ' + (a.t === undefined ? 'a theme' : 'the ' + (THEMES[a.t | 0] || 'theme').toLowerCase()) + ': 1-9 degrees, a-c below, . rest, - hold',
-    prompt: { title: 'TYPE A THEME', text: 'A step a character: 1-9, a-c, . or -', value: (c, a) => (draft() || { themes: [] }).themes[a.t | 0] || '', max: 16 },
+    prompt: { title: 'TYPE A THEME', text: 'A step a character: 1-9, a-c, . or -', value: (c, a) => (draft() || { themes: [] }).themes[a.t | 0] || '', max: 32 },
     gen: (c, r) => ({ t: rnd(r, 3), value: '1-..5-..3-..1---' }),
-    run: (c, a) => edit(g => { const v = [...String(a.value || '')].filter(ch => NOTE_CHARS.has(ch)).join(''); g.themes[a.t | 0] = fit(v, stepsOf(g)); }) },
+    run: (c, a) => edit(g => { const v = [...String(a.value || '')].filter(ch => NOTE_CHARS.has(ch)).join(''), n = stepsOf(g); g.themes[a.t | 0] = fit(v, n * clamp(Math.ceil(v.length / n), 1, 2)); }) },
+  // a theme of one bar or two: two repeats the first, one keeps the first
+  { id: 'design.genre.length', args: { t: 'int' }, label: (c, a) => a.t === undefined ? 'A THEME\'S BARS' : (barsOf((draft() || { themes: [] }).themes[a.t | 0]) > 1 ? 'ONE BAR' : 'TWO BARS'), icon: 'steps', when: (c, a) => has() && a.t >= 0 && a.t < 3,
+    tip: (c, a) => barsOf((draft() || { themes: [] }).themes[a.t | 0]) > 1 ? 'Back to one bar: the first kept' : 'Two bars: the second a copy of the first, to change', gen: (c, r) => has() ? { t: rnd(r, 3) } : null,
+    run: (c, a) => edit(g => { const n = stepsOf(g), s = fitT(g, g.themes[a.t | 0]); g.themes[a.t | 0] = barsOf(s) > 1 ? s.slice(0, n) : s + s; }) },
   { id: 'design.genre.cycle', args: { c: 'int', bar: 'int', value: 'int' }, label: (c, a) => (a.c === undefined ? 'A SECTION\'S' : SECTIONS[a.c | 0] || 'A') + ' CHORD', noIcon: 'a choice', when: (c, a) => { const g = draft(); return !!g && a.c >= 0 && a.c < 3 && a.bar >= 0 && a.bar < g.cycles[a.c | 0].length; },
     tip: (c, a) => a.c === undefined ? 'The chord of a bar of the verse, the chorus or the bridge, a degree of the mode' : 'The ' + (SECTIONS[a.c | 0] || '').toLowerCase() + '\'s chord in bar ' + ((a.bar | 0) + 1) + ', a degree of the mode',
     get: (c, a) => { const g = draft(); return g ? (g.cycles[a.c | 0] || [])[a.bar | 0] | 0 : 0; }, opts: () => DEGREES.map((d, i) => ({ label: d, tip: 'The chord on degree ' + (i + 1) })),
@@ -166,7 +176,7 @@ C.defs('design', [
     gen: (c, r) => { const q = CHOICES[rnd(r, CHOICES.length)]; return has() ? { f: q.f, value: rnd(r, q.list.length) } : null; },
     run: (c, a) => edit(g => { const q = /** @type {NonNullable<ReturnType<typeof choiceOf>>} */ (choiceOf(String(a.f))), v = q.list[clamp(a.value | 0, 0, q.list.length - 1)], G = /** @type {Record<string, any>} */ (g);
       if (q.f === 'key') g.key = KEYS.indexOf(v); else if (q.f === 'secbars') g.secbars = +v; else G[q.f] = v;
-      if (q.f === 'meter') { const n = stepsOf(g); g.themes = g.themes.map(t => fit(t, n)); for (const l of Object.keys(g.drums)) g.drums[l] = fit(g.drums[l], n); } }) },
+      if (q.f === 'meter') { const n = stepsOf(g); g.themes = g.themes.map(t => fit(t, n * barsOf(t))); for (const l of Object.keys(g.drums)) g.drums[l] = fit(g.drums[l], n); } }) },
   { id: 'design.genre.num', args: { f: 'str', value: 'num' }, label: (c, a) => (/** @type {Record<string, { label: string }>} */ (NUMS)[String(a.f)] || { label: 'TEMPO AND SWING' }).label, noIcon: 'a number',
     when: (c, a) => has() && String(a.f) in NUMS, tip: (c, a) => (/** @type {Record<string, { tip: string }>} */ (NUMS)[String(a.f)] || { tip: 'The genre\'s tempo in beats a minute, and how far its off-beats swing' }).tip,
     get: (c, a) => { const g = /** @type {Record<string, any> | null} */ (draft()); return g ? +g[String(a.f)] || 0 : 0; },

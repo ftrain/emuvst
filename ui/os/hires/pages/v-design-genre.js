@@ -96,26 +96,30 @@ function drums(g, n, x, y, w, h) {
  * @param {BandGenre} g @param {number} n @param {number} x @param {number} y @param {number} w @param {number} h @param {number} ch */
 function themes(g, n, x, y, w, h, ch) {
   const D = A.DESIGN_GENRE, r = K.panel(x, y, w, h, 'THEMES  ·  DEGREES OF THE SCALE', { icon: 'piano' });
-  const each = Math.floor((r.w - 12) / 3), LW = 14, rows = D.ROWS.length + 1, cw = Math.max(5, Math.min(12, Math.floor((each - LW - 4) / n))), beat = n === 12 ? 3 : 4;
+  const each = Math.floor((r.w - 12) / 3), LW = 14, rows = D.ROWS.length + 1, beat = n === 12 ? 3 : 4;
   const names = ['BASS', 'CHAIR 3', 'LEAD']; // (as the settings and the sounds say them)
   for (let t = 0; t < 3; ++t) {
     const tx = r.x + t * (each + 6), gx = tx + LW, gy = r.y + 20, s = String((g.themes || [])[t] || '');
-    K.label('dg.tn' + t, tx, r.y + 9, each - 52, names[t], 'ink', 'ui');
-    K.button('dg.type' + t, tx + each - 48, r.y, 48, 18, { cmd: 'design.genre.type', args: { t }, label: 'TYPE', icon: null });
-    ground(gx, gy, cw, ch, n, rows, beat);
+    // (a theme of two bars: twice the columns, narrower, the bar line between them brighter)
+    const cols = s.length > n ? 2 * n : n, cw = Math.max(3, Math.min(12, Math.floor((each - LW - 4) / cols)));
+    K.label('dg.tn' + t, tx, r.y + 9, each - 70, names[t], 'ink', 'ui');
+    K.button('dg.len' + t, tx + each - 66, r.y, 20, 18, { cmd: 'design.genre.length', args: { t }, label: '', icon: 'steps', on: cols > n });
+    K.button('dg.type' + t, tx + each - 44, r.y, 44, 18, { cmd: 'design.genre.type', args: { t }, label: 'TYPE', icon: null });
+    ground(gx, gy, cw, ch, cols, rows, beat);
+    if (cols > n) G.fill(gx + n * cw - 1, gy, 1, rows * ch, 'white');
     for (let k = 0; k < rows; ++k) G.text(tx, gy + k * ch + ch / 2, k < D.ROWS.length ? D.ROWS[k].toUpperCase() : '-', k === 8 ? 'ink' : 'g6', 'small'); // (row 8 is degree 1)
-    for (let c = 0; c < n; ++c) {
+    for (let c = 0; c < cols; ++c) {
       const v = s[c], k = v === '-' ? rows - 1 : D.ROWS.indexOf(v);
       if (k < 0) continue;
       if (v === '-') G.fill(gx + c * cw, gy + k * ch + 3, cw - 1, ch - 7, 'g9');
       else G.fill(gx + c * cw, gy + k * ch + 1, cw - 1, ch - 3, 'amber');
     }
-    const at = K.over(gx, gy, n * cw, rows * ch) ? cellAt(gx, gy, cw, ch, n, rows) : null;
+    const at = K.over(gx, gy, cols * cw, rows * ch) ? cellAt(gx, gy, cw, ch, cols, rows) : null;
     if (at) G.frame(gx + at.c * cw - 1, gy + at.r * ch - 1, cw + 1, ch + 1, 'white');
     const val = (/** @type {number} */ k) => k < D.ROWS.length ? D.ROWS[k] : '-';
-    K.region(gx, gy, n * cw, rows * ch, { id: 'dg.theme' + t, cursor: 'finger', cmd: 'design.genre.note',
+    K.region(gx, gy, cols * cw, rows * ch, { id: 'dg.theme' + t, cursor: 'finger', cmd: 'design.genre.note',
       tip: at ? C.tipOf('design.genre.note', { t, step: at.c, value: val(at.r) }) : 'The ' + D.THEMES[t].toLowerCase() + '\'s theme: click a row for a degree, the same again for a rest',
-      click: (mx, my) => { const q = cellAt(gx, gy, cw, ch, n, rows, mx, my); if (q) C.exec('design.genre.note', { t, step: q.c, value: val(q.r) }); } });
+      click: (mx, my) => { const q = cellAt(gx, gy, cw, ch, cols, rows, mx, my); if (q) C.exec('design.genre.note', { t, step: q.c, value: val(q.r) }); } });
   }
 }
 

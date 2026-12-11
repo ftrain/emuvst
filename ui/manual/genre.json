@@ -48,10 +48,11 @@
     {
       "name": "THEMES",
       "where": "the middle, under the drums",
-      "text": "Three grids: the bass, the third chair and the lead. A row is a degree of the scale, 9 at the top, 1 the chord's root, A to C below it. Click a row for a note, the same again for a rest. The bottom row holds the note before. TYPE takes a theme as text, a step a character: 1 to 9, A to C, a dot for a rest, a dash to hold.",
+      "text": "Three grids: the bass, the third chair and the lead. A row is a degree of the scale, 9 at the top, 1 the chord's root, A to C below it. Click a row for a note, the same again for a rest. The bottom row holds the note before. TYPE takes a theme as text, a step a character: 1 to 9, A to C, a dot for a rest, a dash to hold. 1 BAR or 2 BARS: a theme of two bars plays its second bar every other bar.",
       "cmds": [
         "design.genre.note",
-        "design.genre.type"
+        "design.genre.type",
+        "design.genre.length"
       ]
     },
     {

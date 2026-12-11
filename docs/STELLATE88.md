@@ -6804,8 +6804,8 @@ switched off unless saved. The commands are `design.genre.open`, `blank`,
 has a chapter of its own for it (ui/manual/genre.json): the first chapter about a part of a page (`PARTS` in
 ui/os/app/help.js: HELP opened from GENRE DESIGN reads it, and its SHOW ME goes to DESIGN with the tool picked).
 LO-RES leaves all of DESIGN out (`design.*` in LO.EXCLUDE). FROM THE LIBRARY (section 50) takes a drum pattern or a
-theme into a chair. Not yet: the genre's `colour`, `trim` and `tone` edited (kept as opened; THE LIBRARY shows them),
-a second bar for a theme.
+theme into a chair. A theme may be two bars (section 50). Not yet: the genre's `colour`, `trim` and `tone` edited
+(kept as opened; THE LIBRARY shows them).
 Tests: tests/ui/design.js (a factory genre opened as yours and the factory's untouched, the grids by clicks, eight
 chords, 3/4, SAVE refused under a factory name, the band listing yours, HEAR IT's song at the genre's tempo, HELP's
 chapter, DELETE asking first; the lints at every stage), and the walk.
@@ -6849,9 +6849,19 @@ each chair (DRUMS, BASS, CHAIR 3, LEAD) up to eight patterns near the genre bein
 those of its feel and tempo; `design.genre.take { t, name }` puts one into that chair's grid, fitted to the genre's 12
 or 16 steps (a drum pattern's lanes replacing the drums; any theme into any chair, as its cells).
 
-Not yet (roadmap 3): a theme past one bar. Tests: tests/ui/tests.js (each drum
+A theme grows past one bar, to two (`band.THEME_BARS`): its text runs on into a second bar (24 cells at 12 steps a bar,
+32 at 16), `band.parseTheme(text, bar)` reads `{len, bars, notes}` (`len` a bar's steps), and the composer gives each
+member's theme a bar of notes apiece (`TH[m].bars`, a note held over the bar line cut there): a member playing its theme
+plays the bar of it its bar in the section asks, the first, then the second, in turn (the words that work on the theme,
+AGAIN, GROWS, ANSWER and the rest, work on that bar). A theme of one bar is as it was: every factory genre composes
+note for note as before. GENRE DESIGN's themes each have a bar button (`design.genre.length`: two bars, the second a
+copy of the first to change; one, the first kept), the grid twice as many columns, the bar line brighter; TYPE takes up
+to 32 cells. THE LIBRARY's patterns of a two-bar theme are two bars long. Drums stay one bar.
+
+Tests: tests/ui/tests.js (each drum
 pattern once, a theme a genre per role, the kick of HOUSE DRUMS on pad 1 four to the floor, the tempo kept, drums
 refused off a drum track, HOUSE BASS on C2 then D2 with the key, FILES's LIBRARY with the lints, the search by
 genre, HEAR IT's four notes on the track and the song untouched, yours kept and loaded back and deleted, by feel
 SWUNG, IN 3 and FAST, the look shown), tests/ui/design.js (FROM THE LIBRARY: something for each chair, the
-family first, a theme and the drums taken, a theme refused as drums).
+family first, a theme and the drums taken, a theme refused as drums; a theme of two bars: the second a copy, a
+note in it by command and by click, 32 columns, the band reading two bars, one bar again).

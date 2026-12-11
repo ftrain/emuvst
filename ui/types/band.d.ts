@@ -118,7 +118,7 @@ interface BandThemeHit { s: number; acc: number }
 /** a drum theme: the lane letters' hits */
 interface BandDrumTheme { len: number; drums: true; lanes: Record<string, BandThemeHit[]> }
 /** a pitched theme: degrees (d, 0 the tonic, negative below) */
-interface BandLineTheme { len: number; drums?: undefined; notes: { s: number; d: number; l: number }[] }
+interface BandLineTheme { len: number; bars?: number; drums?: undefined; notes: { s: number; d: number; l: number }[] }
 type BandTheme = BandDrumTheme | BandLineTheme;
 interface BandLibNote { s: number; n: number; l: number; v: number; p: number; c: number; r: number; o: number }
 interface BandLibPattern { name: string; len: number; notes: BandLibNote[] }
@@ -129,7 +129,7 @@ interface BandLibRec { name: string; cat: string; kind: string; family: string; 
 /** a member's line in a bar, in degrees (the phrase's: stellate_phrase.c) */
 interface BandLineNote { at: number; len: number; deg: number }
 /** each member's theme as the composer reads it: the drummer's hit and accent masks, the others' lines */
-type BandThemes = [{ hit: number[]; acc: number[] }, { n: BandLineNote[] }, { n: BandLineNote[] }, { n: BandLineNote[] }];
+type BandThemes = [{ hit: number[]; acc: number[] }, { n: BandLineNote[]; bars?: BandLineNote[][] }, { n: BandLineNote[]; bars?: BandLineNote[][] }, { n: BandLineNote[]; bars?: BandLineNote[][] }];
 /** a fill (B.FILLS): lanes over the bar's last half, 8 steps; clear: the bar's other hits out */
 type BandFill = Partial<Record<BandLane, string>> & { clear?: number };
 /** a ghost note: [lane, steps, velocity, chance (percent), condition] */
@@ -334,7 +334,9 @@ interface BandApi {
   presets(): BandPresets;
   // themes
   LANES: string;
-  parseTheme(text: string | null | undefined): BandTheme;
+  /** a theme's text: one bar, or up to THEME_BARS (bar: its steps a bar, 12 or 16) */
+  parseTheme(text: string | null | undefined, bar?: number): BandTheme;
+  THEME_BARS: number;
   themeText(th: BandTheme | null | undefined): string;
   drumText(lanes: Record<string, string> | null | undefined): string;
   drumPattern(lanes: Record<string, string> | null | undefined, name?: string): BandLibPattern;

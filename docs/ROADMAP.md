@@ -45,7 +45,7 @@ DESIGN.
    *(2026-12-11, spec 50: the first part. The 307 different drum patterns (not 404: that many genres share them) and
    the 1548 themes, a kind of preset; LOAD puts one in the track's pattern, a theme in the song's key and scale; a
    search by genre, by feel and tempo, HEAR IT, yours kept into it, a pick's colour, trim and tone shown, and GENRE
-   DESIGN's FROM THE LIBRARY. Still to do: a theme past one bar.)*
+   DESIGN's FROM THE LIBRARY; a theme of two bars, played in turn by the band. Done.)*
 4. **THE BLOCKS**: every node kind with its page in the manual and a sound to hear it by. Blocks you make (a group of
    nodes saved as one, with its own inputs, outputs and knobs) can be used in any design. Then VOICE DESIGN and the
    **USER oscillator** (per voice, the harder one) are built from them.
