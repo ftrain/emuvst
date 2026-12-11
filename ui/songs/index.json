@@ -123,21 +123,51 @@
   "file": "channel-88.json",
   "name": "CHANNEL 88 SIGN-OFF",
   "kind": "showcase",
-  "about": "Closing time at a cable station, 1990: the bed under the weather and the school closings. Every bad effect on the VSE-88 disk but one, an announcer and the weather. Do not play it in mono.",
+  "about": "Closing time at a cable station, 1990: the ident, the announcer, the forecast as a chorus, a word from the sponsor, good night. The VSE-88 plays the station's picture: the test card, the globe, the forecast as karaoke.",
   "bpm": 100,
-  "bars": 28,
-  "length": "1:07",
+  "bars": 34,
+  "length": "1:22",
   "tracks": 8
  },
  {
   "file": "karaoke-mall.json",
   "name": "KARAOKE AT THE MALL",
   "kind": "showcase",
-  "about": "The VSE-88 karaoke gamble, 1989: five of its singers in the food court, the station's AUTO-TALENT pulling them into C. The bars bought laser discs instead.",
+  "about": "The VSE-88 karaoke gamble, 1989: five of its singers in the food court, the tenor's words lit a syllable at a time over a neon grid. The bars bought laser discs instead.",
   "bpm": 96,
-  "bars": 36,
-  "length": "1:30",
+  "bars": 38,
+  "length": "1:35",
   "tracks": 8
+ },
+ {
+  "file": "necklaces.json",
+  "name": "NECKLACES",
+  "kind": "showcase",
+  "about": "Grown from the euclid library in SPL: a table of necklaces (beads spread evenly round a ring of steps), each turned for the second half, the tunes walks from the seeded random source. The same piece every run.",
+  "bpm": 108,
+  "bars": 36,
+  "length": "1:20",
+  "tracks": 7
+ },
+ {
+  "file": "fugue.json",
+  "name": "FUGUE FOR THREE",
+  "kind": "showcase",
+  "about": "A short fugue in A minor for three voices, written out as plain notes: a subject and a countersubject as lists, and everything else those two moved (the answer, the bass, the major, the stretto).",
+  "bpm": 72,
+  "bars": 18,
+  "length": "1:00",
+  "tracks": 3
+ },
+ {
+  "file": "acid-line.json",
+  "name": "ACID LINE",
+  "kind": "showcase",
+  "about": "An acid track a part at a time: a line written by hand with slides and accents, its filter on a lane; a second line the ACID mangle writes from a seed; DEVELOP and HUMANIZE on the rest.",
+  "bpm": 124,
+  "bars": 48,
+  "length": "1:33",
+  "tracks": 5
  },
  {
   "file": "init.json",

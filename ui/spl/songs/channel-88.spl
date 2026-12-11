@@ -1,0 +1,411 @@
+spl 2
+# CHANNEL 88 SIGN-OFF: closing time at a cable station, 1990. The station's song, in the station's key (C major, 100):
+# the ident, the announcer's verse, the forecast as a chorus, a word from the sponsor, the forecast again, good night.
+# Eight tracks: drums, bass, a pad, bells, a flute lead, orchestra hits and two singers (the BREATHER announces, COCAINE
+# has the weather), each through one of the disk's effects that were obviously bad in retrospect. The VSE-88 plays the
+# station's picture: the test card, the globe turning to the pad's chords, the station's name in chrome, the
+# announcer's words as a lower third, the forecast as karaoke, each change a wipe on its bar.
+# Run from an empty machine: node tools/spl.js ui/spl/songs/channel-88.spl ui/songs/channel-88.json
+use "songs"
+
+# ---- the score's words
+# a note: step, pitch, length, level
+def n(s, p, l, v)
+  return {s: s, n: p, l: l, v: v}
+end
+# a line of [step, pitch, length] at one level
+def line(notes, v)
+  let out = []
+  for x in notes
+    push(out, n(x[0], x[1], x[2], v))
+  end
+  return out
+end
+# a bar of drums from lines of x, X and . (a line a pad: KICK SNARE CLAP HAT OPEN TOM RIM BELL), at bar BAR
+def kit(bar, lines)
+  let out = []
+  for k in keys(lines)
+    let pad = index("KSCHOTRB", k)
+    let row = lines[k]
+    for s in range(len(row))
+      if row[s] == "X"
+        push(out, n(bar * 16 + s, pad, 1, 120))
+      end
+      if row[s] == "x"
+        let v = 104
+        if k == "H"
+          v = 74
+        end
+        push(out, n(bar * 16 + s, pad, 1, v))
+      end
+    end
+  end
+  return out
+end
+# the bars of a drum part, one after another
+def drumbars(bars)
+  let out = []
+  for b in bars as i
+    out = out + kit(i, b)
+  end
+  return out
+end
+# the bass: a bar a root, each bar the FIGURE's [step, length, level, semitones above the root]
+def bassline(roots, figure)
+  let out = []
+  for r in roots as b
+    for f in figure
+      push(out, n(b * 16 + f[0], r + f[3], f[1], f[2]))
+    end
+  end
+  return out
+end
+# the chords: a bar a chord, struck at each of HITS' [step, length, level], UP semitones higher
+def comp(chords, hits, up)
+  let out = []
+  for c in chords as b
+    for h in hits
+      for p in c
+        push(out, n(b * 16 + h[0], p + up, h[1], h[2]))
+      end
+    end
+  end
+  return out
+end
+# the four bars of NOTES from bar FROM on, as a pattern's own (a pattern holds four bars: an eight-bar part is two)
+def four(notes, from)
+  let out = []
+  for x in notes
+    if x.s >= from * 16 and x.s < from * 16 + 64
+      let o = copy(x)
+      o.s = x.s - from * 16
+      push(out, o)
+    end
+  end
+  return out
+end
+# the pattern shown, named and sized, its notes
+def pattern(name, steps, notes)
+  pattern.name value=name
+  pattern.len value=steps
+  note.add notes=notes
+end
+# a sung line on the pattern shown: its notes, and WORDS a syllable a note ("wea- ther": a hyphen goes on into the next)
+def sing(notes, words)
+  let first = len(song.tracks[here.track].patterns[here.pattern].notes)
+  note.add notes=notes
+  let idxs = []
+  let syl = []
+  for w in split(words, " ") as i
+    push(idxs, first + i)
+    push(syl, {w: w})
+  end
+  words.set idxs=idxs syl=syl
+end
+# the ARP mangle on the pattern shown: up and down, in eighths, one octave
+def arp()
+  mangle.add type="ARP"
+  mangle.param i=0 k="mode" value=2
+  mangle.param i=0 k="rate" value=0
+  mangle.param i=0 k="oct" value=1
+  mangle.param i=0 k="gate" value=60
+end
+# a singer: the track a VOX LEAD, one voice of the type WHO
+def singer(t, name, who, level, pan, sends)
+  setup(t, 1, name, level, sends)
+  preset.load for="patch" name="VOX LEAD" t=t
+  op.select k=0
+  voice.type value=who
+  track.pan t=t value=pan
+  track.follow t=t value=0
+end
+# section K plays chord sequence P
+def changes(k, p)
+  let id = song.sections[k].scene
+  for sc in song.scenes as i
+    if sc.id == id
+      scene.prog k=i p=p
+    end
+  end
+end
+# a drum track: its kit, level and sends. (A drum track does not follow the chords, and FOLLOW can only be set on a
+# pitched one: so it is made pitched for a moment)
+def drums(t, name, kit, level, sends)
+  track.select t=t
+  track.mode v=0
+  track.follow t=t value=0
+  setup(t, 2, name, level, sends)
+  preset.load for="kit" name=kit t=t
+end
+# a cue on the picture: at BAR channel CH does WHAT (0 CUT IN, 1 CUT OUT, 2 WIPE IN, 3 WIPE OUT) with WIPE over BEATS
+def cue(bar, ch, what, wipe, beats)
+  vid.cueAdd
+  let k = len(song.video.cues) - 1
+  vid.cueCh k=k value=ch
+  vid.cueDo k=k value=what
+  vid.cueWipe k=k value=wipe
+  vid.cueBeats k=k value=beats
+  vid.cueBar k=k value=bar
+end
+
+# ---- the song
+song.name value="CHANNEL 88 SIGN-OFF"
+song.bpm value=100
+song.swing value=50
+song.key value=0
+song.scale value="MAJOR"
+mix.gain value=-2
+preset.load for="fx" slot=0 name="SMALL HALL"
+preset.load for="fx" slot=1 name="ECHO 1/8 DOT"
+preset.load for="fx" slot=2 name="ENSEMBLE"
+tracks(8)
+
+# ---- the changes: four sequences of four bars, a bar a chord
+# the verse: C, A minor, F, G
+sequence(0, [["I", "MAJ"], ["VI", "MIN"], ["IV", "MAJ"], ["V", "MAJ"]])
+# the chorus: F, G, E minor, A minor
+prog.new
+sequence(1, [["IV", "MAJ"], ["V", "MAJ"], ["III", "MIN"], ["VI", "MIN"]])
+# its second half, and good night: F, G and home for two bars
+prog.new
+sequence(2, [["IV", "MAJ"], ["V", "MAJ"], ["I", "MAJ"], ["I", "MAJ"]])
+# the sponsor's break: A minor, F, A minor, G
+prog.new
+sequence(3, [["VI", "MIN"], ["IV", "MAJ"], ["VI", "MIN"], ["V", "MAJ"]])
+# the same as notes: the bass's roots and the pad's voicings, a bar each
+let C = [60, 64, 67]
+let Am = [57, 60, 64]
+let F = [57, 60, 65]
+let G = [59, 62, 67]
+let Em = [59, 64, 67]
+let verse = [C, Am, F, G]
+let verseRoots = [36, 33, 29, 31]
+let chorus = [F, G, Em, Am, F, G, C, C]
+let chorusRoots = [29, 31, 28, 33, 29, 31, 36, 36]
+let sponsor = [Am, F, Am, G]
+let sponsorRoots = [33, 29, 33, 31]
+let goodnight = [F, G, C, C]
+let goodnightRoots = [29, 31, 36, 36]
+
+# ---- the drums, with a studio audience on the downbeats
+drums(0, "DRUMS", "LINN", 84, [10, 0, 0])
+preset.load for="insert" name="STUDIO AUDIENCE" t=0
+let plain = {K: "x.......x.x.....", S: "....x.......x...", H: "x.x.x.x.x.x.x.x."}
+let push2 = {K: "x..x....x.x.....", S: "....x.......x...", C: "....x.......x...", H: "x.x.x.x.x.x.x.x.", O: "..............x."}
+let turn = {K: "x.......x.x.....", S: "....x.....x.xxXX", H: "x.x.x.x.x.......", T: "..........x.x..."}
+let spare = {K: "x.......x.......", R: "....x.......x...", H: "..x...x...x...x."}
+pattern("IDENT", 32, drumbars([{B: "x...............", H: "........x.x.x.x."}, {K: "x.......x.......", S: "............xxXX", H: "x.x.x.x.x.x....."}]))
+pattern.new
+pattern("VERSE", 64, drumbars([plain, plain, plain, turn]))
+pattern.new
+pattern("CHORUS", 64, drumbars([push2, push2, push2, turn]))
+pattern.new
+pattern("SPONSOR", 64, drumbars([spare, spare, spare, turn]))
+pattern.new
+pattern("GOOD NIGHT", 64, drumbars([spare, spare, {K: "x...............", B: "x...............", O: "x..............."}, {}]))
+
+# ---- the bass, ducked every few bars for an announcement that never comes
+setup(1, 1, "BASS", 86, [0, 0, 0])
+preset.load for="patch" name="FM BASS" t=1
+preset.load for="insert" name="A WORD FROM OUR SPONSOR" t=1
+track.follow t=1 value=0
+let walk = [[0, 3, 110, 0], [6, 1, 90, 0], [8, 3, 98, 0], [12, 2, 90, 7], [14, 2, 88, 12]]
+let drive = [[0, 2, 112, 0], [3, 1, 86, 0], [4, 2, 96, 0], [6, 2, 90, 12], [8, 2, 106, 0], [11, 1, 86, 0], [12, 2, 96, 0], [14, 2, 92, 7]]
+let held = [[0, 14, 104, 0]]
+pattern("IDENT", 32, bassline([36, 31], held))
+pattern.new
+pattern("VERSE", 64, bassline(verseRoots, walk))
+pattern.new
+let bass = bassline(chorusRoots, drive)
+pattern("CHORUS", 64, four(bass, 0))
+pattern.new
+pattern("CHORUS HOME", 64, four(bass, 4))
+pattern.new
+pattern("SPONSOR", 64, bassline(sponsorRoots, [[0, 6, 104, 0], [8, 2, 90, 0], [10, 4, 96, 0]]))
+pattern.new
+pattern("GOOD NIGHT", 64, bassline(goodnightRoots, held))
+
+# ---- the pad: a chord a bar, wider than the room and a third-generation copy
+setup(2, 0, "PAD", 30, [30, 0, 25])
+preset.load for="patch" name="JUNO PAD" t=2
+preset.load for="insert" name="WIDER THAN THE ROOM" t=2
+preset.load for="insert" name="THIRD GENERATION" t=2
+track.follow t=2 value=0
+let whole = [[0, 15, 80]]
+pattern("IDENT", 32, comp([C, G], whole, 0))
+pattern.new
+pattern("VERSE", 64, comp(verse, whole, 0))
+pattern.new
+# the chorus strikes twice a bar, and brightens as it goes
+let struck = comp(chorus, [[0, 9, 88], [10, 6, 76]], 0)
+pattern("CHORUS", 64, four(struck, 0))
+lane("EQ HIGH", ramp(64, 64, 80))
+pattern.new
+pattern("CHORUS HOME", 64, four(struck, 4))
+lane("EQ HIGH", ramp(64, 80, 96))
+pattern.new
+pattern("SPONSOR", 64, comp(sponsor, whole, 0))
+pattern.new
+pattern("GOOD NIGHT", 64, comp(goodnight, [[0, 16, 78]], 0))
+fade("LEVEL", ramp(64, 38, 10))
+
+# ---- the bells: the station's chime, drops in the verse (each a dropped ball), the chords run up in the chorus
+setup(3, 0, "BELLS", 44, [22, 14, 0])
+preset.load for="patch" name="FM BELL" t=3
+preset.load for="insert" name="DROPPED BALL" t=3
+track.pan t=3 value=28
+track.follow t=3 value=0
+let chime = [[0, 79, 4], [4, 76, 4], [8, 72, 8], [16, 74, 4], [20, 79, 12]]
+pattern("CHIME", 32, line(chime, 100))
+pattern.new
+pattern("DROPS", 64, line([[0, 79, 2], [8, 76, 2], [16, 76, 2], [24, 72, 2], [32, 77, 2], [40, 72, 2], [48, 74, 2], [56, 71, 2]], 96))
+pattern.new
+# (held chords an octave up; the ARP mangle runs them in eighths, so the notes written are the harmony alone)
+let run = comp(chorus, [[0, 16, 84]], 12)
+pattern("RUN", 64, four(run, 0))
+arp()
+pattern.new
+pattern("RUN HOME", 64, four(run, 4))
+arp()
+pattern.new
+pattern("LAST CHIME", 64, line([[32, 79, 4], [36, 76, 4], [40, 72, 8], [48, 84, 16]], 96))
+
+# ---- the lead: a flute that answers the forecast's lines, and has the sponsor's last two bars; its echoes come back
+# in the wrong order
+setup(4, 1, "LEAD", 70, [24, 0, 0])
+preset.load for="patch" name="FM FLUTE" t=4
+preset.load for="insert" name="LOST IN THE MAIL" t=4
+insert.mix slot=0 t=4 value=30
+track.pan t=4 value=-22
+track.follow t=4 value=0
+let answers = [[26, 74, 2], [28, 76, 2], [30, 79, 2], [56, 76, 2], [58, 72, 2], [60, 69, 2], [62, 67, 2], [90, 74, 2], [92, 79, 2], [94, 81, 2], [112, 79, 4], [116, 76, 4], [120, 72, 8]]
+pattern("ANSWERS", 64, four(line(answers, 98), 0))
+pattern.new
+pattern("ANSWERS HOME", 64, four(line(answers, 98), 4))
+pattern.new
+pattern("JINGLE", 64, line([[32, 76, 4], [36, 79, 4], [40, 81, 8], [48, 79, 6], [54, 74, 2], [56, 71, 6], [62, 74, 2]], 100))
+
+# ---- the hits: an orchestra in a shoebox, on the chorus's odd bars and the last chord
+setup(5, 0, "HITS", 15, [0, 0, 0])
+preset.load for="patch" name="ORCH HIT" t=5
+preset.load for="insert" name="CATHEDRAL IN A SHOEBOX" t=5
+track.follow t=5 value=0
+pattern("IDENT", 32, [n(0, 60, 3, 112), n(0, 48, 3, 112)])
+pattern.new
+pattern("STABS", 64, [n(0, 53, 2, 110), n(32, 52, 2, 104)])
+pattern.new
+pattern("STABS HOME", 64, [n(0, 53, 2, 110), n(32, 60, 2, 114), n(46, 55, 1, 96), n(48, 60, 2, 110)])
+pattern.new
+pattern("LAST", 64, [n(32, 60, 4, 112), n(32, 48, 4, 112)])
+
+# ---- the announcer: the BREATHER, a rental copy. Four lines of two bars, a syllable a note
+singer(6, "ANNOUNCER", 14, 96, -8, [14, 0, 0])
+preset.load for="insert" name="RENTAL COPY" t=6
+pattern.name value="STAY TUNED"
+pattern.len value=64
+sing(line([[0, 43, 3], [4, 43, 3], [8, 45, 3], [12, 43, 3], [16, 45, 6], [24, 40, 6]], 100), "stay tuned for the wea- ther")
+sing(line([[32, 41, 3], [36, 41, 3], [40, 45, 3], [44, 41, 3], [48, 43, 6], [56, 43, 6]], 100), "right af- ter this mes- sage")
+pattern.new
+pattern.name value="ALL CLEAR"
+pattern.len value=64
+sing(line([[0, 43, 3], [4, 43, 3], [8, 48, 3], [12, 43, 3], [16, 45, 6], [24, 45, 6]], 100), "the schools are all o- pen")
+sing(line([[32, 41, 3], [36, 41, 3], [40, 45, 3], [44, 43, 3], [48, 43, 12]], 100), "the roads are all clear")
+pattern.new
+pattern.name value="SPONSOR"
+pattern.len value=64
+sing(line([[0, 45, 3], [4, 45, 3], [8, 45, 2], [10, 48, 2], [12, 45, 2], [14, 45, 2], [16, 41, 6], [24, 41, 6]], 100), "and now a word from our spon- sor")
+pattern.new
+pattern.name value="GOOD NIGHT"
+pattern.len value=64
+sing(line([[0, 41, 6], [8, 45, 8], [16, 43, 4], [20, 43, 4], [24, 43, 8], [32, 43, 4], [36, 40, 4], [40, 36, 20]], 100), "good night from chan- nel eigh- ty eight")
+
+# ---- the weather: COCAINE, fast and pushed sharp, each repeat clickier than the last. The chorus, four lines (the
+# karaoke fills a line of 26 letters word by word: each is written to fill one, so the screen breaks where the tune does)
+singer(7, "WEATHER", 16, 74, 10, [16, 10, 0])
+preset.load for="insert" name="CLICKY PONG" t=7
+insert.mix slot=0 t=7 value=25
+pattern.name value="FORECAST"
+pattern.len value=64
+sing(line([[0, 69, 2], [2, 69, 2], [4, 72, 4], [8, 69, 2], [10, 67, 2], [12, 69, 4], [16, 71, 10]], 100), "it is clear and it is cold")
+sing(line([[32, 71, 2], [34, 71, 2], [36, 76, 4], [40, 74, 6], [48, 72, 8]], 100), "bun- dle up to- night")
+pattern.new
+pattern.name value="EIGHTY EIGHT"
+pattern.len value=64
+sing(line([[0, 69, 2], [2, 69, 2], [4, 72, 4], [8, 69, 4], [12, 69, 4], [16, 74, 10]], 100), "clear and cold un- til dawn")
+sing(line([[36, 72, 4], [40, 72, 6], [48, 76, 4], [52, 74, 4], [56, 72, 8]], 100), "chan- nel eigh- ty eight")
+
+# ---- the arrangement: which pattern each track plays in each section (-1: silent)
+#                           DR BA PAD BEL LEAD HIT ANN WEA
+part(0, "IDENT", 2,        [0, 0, 0, 0, -1, 0, -1, -1])
+part(1, "STAY TUNED", 4,   [1, 1, 1, 1, -1, -1, 0, -1])
+part(2, "ALL CLEAR", 4,    [1, 1, 1, 1, -1, -1, 1, -1])
+part(3, "FORECAST", 4,     [2, 2, 2, 2, 0, 1, -1, 0])
+part(4, "EIGHTY EIGHT", 4, [2, 3, 3, 3, 1, 2, -1, 1])
+part(5, "SPONSOR", 4,      [3, 4, 4, -1, 2, -1, 2, -1])
+again(6, 3, 4)
+again(7, 4, 4)
+part(8, "GOOD NIGHT", 4,   [4, 5, 5, 4, -1, 3, 3, -1])
+changes(3, 1)
+changes(4, 2)
+changes(5, 3)
+changes(8, 2)
+
+# ---- the picture (VSE-88): four channels, the cues on the sections' bars
+# channel 1: the test card, as the station opens and through the sponsor's break
+vid.gen ch=0 value=0
+vid.preset ch=0 k=1
+vid.fader ch=0 value=255
+# channel 2: the globe of the news, its colours turned by the pad's chords
+vid.gen ch=1 value=11
+vid.preset ch=1 k=1
+vid.fader ch=1 value=255
+vid.blend ch=1 value=0
+vid.from ch=1 value=3
+# channel 3: the station's name in chrome, keyed over, in at the ident and at good night
+vid.gen ch=2 value=7
+vid.text ch=2 value="CHANNEL 88/SIGN-OFF"
+vid.font ch=2 value=1
+vid.look ch=2 value=0
+vid.blend ch=2 value=4
+vid.fader ch=2 value=255
+vid.knob ch=2 j=0 value=0
+vid.knob ch=2 j=1 value=90
+# channel 4: the announcer's words as he sings them, a lower third (no text of its own: what its track sings)
+vid.gen ch=3 value=7
+vid.preset ch=3 k=3
+vid.font ch=3 value=4
+vid.look ch=3 value=3
+vid.blend ch=3 value=4
+vid.fader ch=3 value=255
+vid.from ch=3 value=7
+vid.trig ch=3 value=1
+# the forecast is karaoke: the weather's lines over the globe, sung a syllable at a time, with the pitch bars
+vid.kara
+vid.karaFrom value=8
+# the master: a television's lines, a little smear, a soft swell on each bar
+vid.screen value=2
+vid.scan value=70
+vid.trails value=40
+vid.pulse value=1
+vid.depth value=20
+# the cues: ident (the card and the name), the news (the globe irises out), the sponsor (blinds back to the card),
+# the forecast again (a star), good night (the name wiped in, the globe closed)
+cue(0, 0, 0, 0, 1)
+cue(0, 2, 0, 0, 1)
+cue(2, 0, 3, 13, 2)
+cue(2, 1, 2, 8, 4)
+cue(2, 2, 3, 0, 2)
+cue(2, 3, 2, 3, 2)
+cue(10, 3, 3, 2, 2)
+cue(18, 1, 3, 15, 2)
+cue(18, 0, 2, 13, 2)
+cue(18, 3, 2, 3, 2)
+cue(22, 0, 3, 14, 2)
+cue(22, 1, 2, 101, 4)
+cue(22, 3, 3, 2, 2)
+cue(30, 2, 2, 16, 4)
+cue(30, 3, 2, 3, 2)
+cue(32, 1, 3, 9, 8)
+
+section.select k=0
+say "CHANNEL 88 SIGN-OFF: " + len(song.sections) + " SECTIONS, " + len(song.video.cues) + " CUES"
