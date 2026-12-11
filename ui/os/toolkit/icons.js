@@ -479,6 +479,12 @@ const I = G.ICONS = {
   shDither: { 12: ['.##########.', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '#WUWUWUWUWU#', '#UWUWUWUWUW#', '.##########.'] },
   // a card shaded in bands, purple through red and yellow to white: a gradient fill
   shGradient: { 12: ['.##########.', '#PPPPPPPPPP#', '#PPPPPPPPPP#', '#EEEEEEEEEE#', '#EEEEEEEEEE#', '#OOOOOOOOOO#', '#OOOOOOOOOO#', '#JJJJJJJJJJ#', '#JJJJJJJJJJ#', '#WWWWWWWWWW#', '#WWWWWWWWWW#', '.##########.'] },
+  // a box of dashes round a red ball: pick that part of the picture up as your brush
+  pickup: { 12: ['###..##..###', '#..........#', '#...####...#', '...#rrrr#...', '..#rWrrrr#..', '#.#rrrrrr#.#', '#.#rrrrrr#.#', '..#rrrrrr#..', '...#rrrr#...', '#...####...#', '#..........#', '###..##..###'] },
+  // an eyedropper, its red rubber bulb up to the right: take the colour under it
+  dropper: { 12: ['........###.', '.......#rrr#', '......#rrrr#', '......#rrrr#', '.....#S#rr#.', '....#WSS##..', '...#WWS#....', '..#WWW#.....', '.#WWW#......', '.#WW#.......', '.#K#........', '..#.........'] },
+  // a magnifying glass: see the picture bigger
+  magnifier: { 12: ['..####......', '.#cccc#.....', '#cWWccc#....', '#cWcccc#....', '#cccccc#....', '#cccccc#....', '.#cccc#.....', '..####.##...', '.......#B#..', '........#B#.', '.........#B#', '..........##'] },
 };
 const PT = G.POINTERS = {
   // the arrow: point

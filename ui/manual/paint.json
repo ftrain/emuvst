@@ -66,8 +66,22 @@
     {
       "name": "THE BRUSH YOU PICK UP",
       "where": "PAINT",
-      "text": "Being built: a part of the picture picked up as a brush, turned, flipped and sized; the colour picker; MAGNIFY.",
-      "cmds": []
+      "text": "BRUSH: drag a box over the picture and it is your brush, drawn with DRAW in its own colours (MATTE) or as a shape in the colour (COLOUR). CUT OUT leaves the box in the background colour. The BRUSH panel flips, turns, doubles, halves, colours and outlines it and moves its handle. PICK takes the colour you press on. MAGNIFY: each press twice as big there, at 4X the whole picture.",
+      "cmds": [
+        "paint.grab",
+        "paint.brushFlipX",
+        "paint.brushFlipY",
+        "paint.brushTurn",
+        "paint.brushDouble",
+        "paint.brushHalve",
+        "paint.brushColour",
+        "paint.brushOutline",
+        "paint.brushHandle",
+        "paint.pick",
+        "paint.zoom",
+        "paint.magnify",
+        "paint.pan"
+      ]
     },
     {
       "name": "MOVE",

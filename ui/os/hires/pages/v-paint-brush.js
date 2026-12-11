@@ -1,5 +1,72 @@
-// STELLATE 88 page: VID's PAINT view, the brush picked up and changed, the colour picker, MAGNIFY: the panels and the drawing over the canvas (docs/STELLATE88.md
-// 43.18; os/hires/pages/v-paint.js says how they are added). Being built.
+// STELLATE 88 page: VID's PAINT view, the brush you pick up and MAGNIFY (docs/STELLATE88.md 43.18; os/app/paint-brush.js
+// is the model, os/hires/pages/v-paint.js says how a panel and an overlay are added). The BRUSH panel: the brush picked
+// up shown bigger on a checker (its background, the key, is the checker), its handle marked, its size and where it is
+// held; the brush changes as buttons, two rows of four; then MAGNIFY (1X, 2X, 4X), the arrows that move the magnified
+// view and where its corner is. Over the canvas, while a tool that draws with the brush is chosen, the brush picked up
+// follows the pointer: its box, and in MATTE its own colours.
 (function () {
 'use strict';
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V;
+const A = window.S88App, PT = A.paint;
+// ======================================================================= the brush as a picture
+// the brush's pixels in the picture's colours, its key clear (a canvas of its own, made again when the brush or the
+// palette is another)
+/** @type {{ br: RasterBrush | null, pal: number[] | null, cvs: RgbaCanvas | null }} */
+let shot = { br: null, pal: null, cvs: null };
+/** @type {number[] | null} */ let dp = null;
+const palNow = () => { const c = PT.clip(M.song, PT.ui().slot); return c ? PT.palShown(c) : dp || (dp = PT.defPal()); };
+/** @param {RasterBrush} br @returns {RgbaCanvas | null} */
+function picture(br) {
+  const pal = palNow();
+  if (shot.br === br && shot.pal === pal) return shot.cvs;
+  const cvs = G.rgbaCanvas(br.w, br.h);
+  if (cvs) {
+    const rgba = new Uint8ClampedArray(br.w * br.h * 4);
+    for (let i = 0; i < br.px.length; ++i) {
+      const k = br.px[i]; if (k === br.key) continue;
+      const c = pal[k] | 0; rgba[i * 4] = ((c >> 8) & 15) * 17; rgba[i * 4 + 1] = ((c >> 4) & 15) * 17; rgba[i * 4 + 2] = (c & 15) * 17; rgba[i * 4 + 3] = 255;
+    }
+    cvs.put(rgba);
+  }
+  shot = { br, pal, cvs };
+  return cvs;
+}
+// ======================================================================= the BRUSH panel
+const ROW1 = ['paint.brushFlipX', 'paint.brushFlipY', 'paint.brushTurn', 'paint.brushHandle'], ROW2 = ['paint.brushDouble', 'paint.brushHalve', 'paint.brushColour', 'paint.brushOutline'];
+V.paintPanels.BRUSH = (x, y, w, h) => {
+  const u = PT.ui(), br = PT.custom, P = Math.max(56, Math.min(84, h - 30)); // (the brush's box: as big as the panel lets it be)
+  // the brush, as big as fits (a whole number of screen pixels a brush pixel, up to 8), on the checker of its key
+  G.frame(x, y, P, P, 'black');
+  for (let j = 0; j < P - 2; j += 6) for (let i = 0; i < P - 2; i += 6) G.fill(x + 1 + i, y + 1 + j, Math.min(6, P - 2 - i), Math.min(6, P - 2 - j), ((i + j) / 6) & 1 ? 'g3' : 'g2');
+  if (br) {
+    const room = P - 6, m = Math.max(br.w, br.h), s = m <= room ? Math.min(8, Math.floor(room / m)) : room / m, bw = br.w * s, bh = br.h * s;
+    const bx = x + Math.round((P - bw) / 2), by = y + Math.round((P - bh) / 2), cvs = picture(br);
+    if (cvs) G.image(cvs.canvas, bx, by, bw, bh);
+    const hx = Math.round(bx + (br.ox + 0.5) * s), hy = Math.round(by + (br.oy + 0.5) * s);
+    G.fill(hx - 3, hy, 7, 1, 'amber'); G.fill(hx, hy - 3, 1, 7, 'amber');
+  } else K.label('paint.br.none', x + 2, y + P / 2, P - 4, 'NONE', 'g8', 'small', 'center');
+  // the changes, two rows of four, then its size and where it is held
+  const rx = x + P + 6, rw = w - P - 6, bw = Math.floor((rw + 2) / 4);
+  [ROW1, ROW2].forEach((row, r) => row.forEach((id, i) => K.button('paint.br.' + id.slice(11), rx + i * bw, y + r * 24, bw - 2, 20, { cmd: id, args: {}, font: 'small' })));
+  K.label('paint.br.size', rx, y + 58, rw, br ? br.w + ' X ' + br.h + ', HELD BY ' + PT.HOLDS[PT.hold()] : 'PICK ONE UP WITH BRUSH', br ? 'ink' : 'g5', 'small');
+  // MAGNIFY: how much, the arrows (a quarter of the view a press), where the view's corner is
+  const my = y + Math.max(P, 64) + 6, z = PT.zoomOf();
+  K.label('paint.br.mag', x, my + 10, 50, 'MAGNIFY', 'ink', 'small');
+  K.seg('paint.br.zoom', x + 52, my, 84, 20, { items: PT.ZOOMS.map(v => ({ cmd: 'paint.zoom', args: { value: v }, label: v + 'X' })), col: 'amber', ink: 'black', font: 'small' });
+  const sx = Math.round(PT.W / z / 4), sy = Math.round(PT.H / z / 4), ax = x + 144;
+  /** @type {[string, number, number][]} */ ([['l', -sx, 0], ['u', 0, -sy], ['d', 0, sy], ['r', sx, 0]]).forEach(([k, dx, dy], i) => K.button('paint.br.pan.' + k, ax + i * 22, my, 20, 20, { cmd: 'paint.pan', args: { dx, dy } }));
+  K.label('paint.br.at', ax + 92, my + 10, x + w - ax - 92, z > 1 ? 'AT ' + u.zx + ',' + u.zy : 'ALL OF IT', 'g5', 'small');
+};
+// ======================================================================= the brush under the pointer
+// (a tool that draws with the brush: one that draws, and not on a press alone as FILL does)
+const drawsWithBrush = () => { const t = PT.toolOf(PT.ui().tool); return !!t && !!t.apply && t.kind !== 'click'; };
+V.paintOverlays.push({ key: 'BRUSH', on: () => PT.ui().brush < 0 && !!PT.custom && drawsWithBrush() && K.mouse.inside,
+  draw: v => {
+    const br = PT.custom, mx = K.mouse.x, my = K.mouse.y; if (!br || mx < v.x || my < v.y || mx >= v.x + v.w || my >= v.y + v.h) return;
+    const p = [v.zx + Math.floor((mx - v.x) / v.scale) - br.ox, v.zy + Math.floor((my - v.y) / v.scale) - br.oy], at = V.paintAt(v, p), bw = br.w * v.scale, bh = br.h * v.scale;
+    G.clip(v.x, v.y, v.w, v.h);
+    if (PT.modeName() === 'MATTE') { const cvs = picture(br); if (cvs) G.image(cvs.canvas, at[0], at[1], bw, bh); }
+    G.frame(at[0] - 1, at[1] - 1, bw + 2, bh + 2, 'black'); G.frame(at[0], at[1], bw, bh, 'white');
+    G.unclip();
+  } });
 })();
