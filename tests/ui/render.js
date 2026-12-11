@@ -42,7 +42,10 @@ module.exports = (H, assert) => {
       H.page('vid'); assert(H.texts.some(x => /^NOT RENDERED/.test(x.s)), 'the page shows it');
       // ---- a song of two bars, the drums on channel 1 with its envelope, karaoke on
       window.S88Doc.dispatch([O.set(['sections'], [Object.assign({}, M.song.sections.find(q => { const sc = M.song.scenes.find(x => x.id === q.scene); return sc && sc.pats[0] >= 0; }) || M.song.sections[0], { bars: 2 })])], { label: 'TEST' });
-      C.exec('vid.from', { ch: 0, value: 1 }); C.exec('vid.env', { ch: 0 }); C.exec('vid.gen', { ch: 1, value: 2 }); C.exec('vid.kara', {});
+      // (whatever a test before left on the channels: none soloed or muted, a plasma and a cycle at their own speed)
+      for (let ch = 0; ch < 4; ++ch) for (const k of ['solo', 'mute']) if (vid.get(M.song, ch, k)) C.exec('vid.' + k, { ch });
+      C.exec('vid.gen', { ch: 0, value: 1 }); C.exec('vid.speed', { ch: 0, value: 64 }); C.exec('vid.gen', { ch: 1, value: 2 }); C.exec('vid.speed', { ch: 1, value: 64 });
+      C.exec('vid.from', { ch: 0, value: 1 }); if (!vid.get(M.song, 0, 'env.on')) C.exec('vid.env', { ch: 0 }); if (!vid.kara(M.song).on) C.exec('vid.kara', {});
       const plan = R.plan({ bpm: M.song.bpm, bars: 2, fps: 30 });
       const run = async () => { const seen = {}, pos = [];
         Object.assign(was, Object.assign(Host.use({ encoder: standIn(seen), download: (name, bytes, mime) => { dl.push({ name, bytes, mime }); return true; } }), was));
@@ -64,8 +67,10 @@ module.exports = (H, assert) => {
       assert(a.pos.slice(plan.songFrames + 1).every(p => p < 0), 'stopped at the last bar: the tail is the ring-out');
       const loud = Math.max(...a.seen.peak.slice(0, plan.songFrames)), tail = a.seen.peak[a.seen.peak.length - 1];
       assert(loud > 0.05 && tail < loud / 4, 'it sounds, and has died away by the end: ' + loud.toFixed(3) + ', ' + tail.toFixed(4));
-      assert(dl.length === 1 && dl[0].name === 'RIVER.webm' && dl[0].mime === 'video/webm' && dl[0].bytes.length === 4, 'the file handed to the host: ' + JSON.stringify(dl.map(d => d.name)));
-      assert(/^RIVER\.WEBM: 0:07, \d+ FRAMES/.test(R.last) && said.some(s => /^Rendered RIVER\.webm/.test(s)), 'said, and on the line: ' + R.last);
+      const name = M.song.name; // (RIVER, unless a test before left another song in)
+      assert(/^[A-Z0-9 ]+$/.test(name), 'a plain name: ' + name);
+      assert(dl.length === 1 && dl[0].name === name + '.webm' && dl[0].mime === 'video/webm' && dl[0].bytes.length === 4, 'the file handed to the host: ' + JSON.stringify(dl.map(d => d.name)));
+      assert(new RegExp('^' + name + '\\.WEBM: 0:0\\d, \\d+ FRAMES').test(R.last) && said.some(s => s.indexOf('Rendered ' + name + '.webm') === 0), 'said, and on the line: ' + R.last);
       // the same again: the chip starts anew, so a render is the same film whatever the screen showed before
       vid.step(3);
       const b = await run();
