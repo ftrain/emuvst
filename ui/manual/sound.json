@@ -73,7 +73,8 @@
       "cmds": [
         "op.value",
         "menu.opWave",
-        "op.partial"
+        "op.partial",
+        "op.chorus"
       ]
     },
     {
