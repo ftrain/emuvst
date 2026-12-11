@@ -94,6 +94,34 @@ are the inspiration and the manual's history, never named as having adopted the 
    kept). In the fiction a 1991 card, the year General MIDI came. About 140 MB whole: resampled to the machine's rates,
    compressed, and fetched an instrument at a time when a song uses it. Each sample's source checked first.
 
+### 1c. SYNTHESIS: the kinds still missing [Paul, 2026-12-11: "Yes all of those. Anything from the synclavier"]
+
+The machine has subtractive (the band-limited library, SUPERSAW), FM (operators with feedback, the FM cube),
+wavetable (TABLE, the cubes), phase distortion (PD), Karplus-Strong (PLUCK), samples, drums, the singer's tract and
+a fixed ADDITIVE wave. Still to come, most as microcode designs once DESIGN 1.4 brings tables, notes into a design
+and the USER oscillator; physical models, resynthesis and spectral need a native block first:
+
+1. **Granular** (with the studios, 1b.3).
+2. **Physical models past the pluck**: waveguide wind and bowed strings; a modal bank of resonators for bells, bars
+   and mallets.
+3. **Additive in full, and resynthesis**: partials each with its own envelope; a sample analysed into partials,
+   resynthesised and morphed.
+4. **Spectral**: a phase vocoder (freeze, stretch, blur), on an FFT stage of its own block size.
+5. **Vector synthesis and wave sequencing**: four sources mixed by a joystick; a chain of waves in time.
+6. **Linear arithmetic**: a sampled attack joined to a synthesised sustain (1987, in the fiction's years).
+7. **Waveshaping**: Chebyshev polynomials and drawn transfer curves, past FOLD.
+8. **FOF and VOSIM**: the research studios' formant methods, a second singer engine beside the tract.
+9. **LPC**: speech by linear prediction, for WORDS.
+10. **Scanned synthesis and chaotic oscillators**: a slowly moving string read as a wave; Lorenz and logistic maps.
+11. **After the late-1970s and 1980s additive-FM workstations** (described by technique, never by name or look):
+    - *Timbre frames*: a voice's timbre as a run of frames (24 harmonics' levels, an FM ratio and index each),
+      crossfaded in time on its own envelope; resynthesis (3) makes frames from a sample.
+    - *Partial timbres*: up to four layers a voice, each with its own envelopes, tuning and timbre frames.
+    - *Chorus by ratio*: a partial doubled at a ratio (1.005 for a chorus, 2.01 or 3.17 for a bell's inharmonic one).
+    - *The expressive keyboard*: release velocity, pressure and a ribbon as modulation sources.
+    - *Music printing*: a NOTATION view of a pattern, the notes as a score, and a page printed.
+    - (Sampling to disk and recording direct to disk the machine has: SAMPLE, the AUDIO track.)
+
 ### 2. VSE-88: the picture programs [ROADMAP-DONE "three picture programs"; spec 43.18, 43.19]
 
 Each program makes a source for a channel, layered and blended in the mixer like any other, and read by the channel's
