@@ -492,6 +492,10 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
     else if (v.pitch != v.pitchTarget) ++rt.glides;
     v.vel = float(vel) / 127.f;
     rt.lastPitch = note;
+    // a voice already let go holds no keys: a slide into it (the gate held again, below) starts the stack afresh. Kept,
+    // the note let go would be "still held" under this one, its note-off already past: this note's off would fall
+    // back to it and the voice would sound on through rests and into the next section (a MONO slide over a bar line)
+    if (!v.held) v.nstack = 0;
     if (v.nstack < 16) v.stack[v.nstack++] = note;
     else { std::memmove(v.stack, v.stack + 1, sizeof(int) * 15); v.stack[15] = note; }
     v.accent = (flags & NOTE_ACCENT) != 0;

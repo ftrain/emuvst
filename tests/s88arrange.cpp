@@ -616,6 +616,32 @@ int main() {
         check(sp.rfind("57,60,64,69 ", 0) == 0 && moved <= 4 && sp.find("59,") != std::string::npos, "spellChord: the bass, close position, then each voice to its nearest");
     }
 
+    // ---------------------------------------------------------------- a MONO slide into a note let go, then a rest
+    // (ACID LINE with the ACID mangle's seed 404: its machine line sounded on through OUT, where the track is silent.
+    // A slide onto a voice already released kept the released note on the mono key stack, its off long past; this
+    // note's off fell back to it and the voice never ended.) The slide still carries the note on.
+    {
+        const std::string slidePatch = "{\"name\":\"S\",\"algo\":11,\"filter\":0,\"level\":90,\"glideMode\":2,\"ops\":[{\"type\":\"OSC\",\"wave\":2,\"level\":100,\"env\":{\"a\":1,\"d\":200,\"s\":80,\"r\":600}}]}";
+        const std::string pats = "[{\"name\":\"A\",\"len\":16,\"notes\":[{\"s\":0,\"n\":48,\"l\":1},{\"s\":2,\"n\":55,\"l\":1,\"g\":1}]}]";
+        const std::string tr = "{\"name\":\"M\",\"mode\":1,\"level\":100,\"pan\":0,\"human\":0,\"patch\":" + slidePatch + ",\"patterns\":" + pats + "}";
+        const std::string s = song3(tr, "[{\"id\":\"A\",\"name\":\"LINE\",\"pats\":[0]},{\"id\":\"R\",\"name\":\"REST\",\"pats\":[-1]}]",
+                                    "[{\"scene\":\"A\",\"bars\":1},{\"scene\":\"R\",\"bars\":3}]");
+        rig.studio.setSong(s);
+        rig.studio.setTransport(1, 0, 0, 100);
+        rig.studio.command({ Command::Stop });
+        rig.studio.command({ Command::AllOff });
+        rig.run(2);
+        rig.studio.command({ Command::Play });
+        auto rms = [&](double secs) { double a = 0; long n = 0; for (int b = 0; b < int(secs * SR / BLOCK); ++b) { rig.run(1); for (int i = 0; i < BLOCK; ++i) { a += double(rig.L[size_t(i)]) * rig.L[size_t(i)]; ++n; } } return 10 * std::log10(a / std::max(1L, n) + 1e-20); };
+        rms(0.25);
+        const double slid = rms(0.25), rest = (rms(5.25), rms(0.5)); // (the slid note; then the REST's last quarter of a bar)
+        std::printf("     a slide into a released note: %.1f dB while it slides, %.1f dB at the end of the rest\n", slid, rest);
+        check(slid > -40 && rest < -90, "a MONO slide onto a voice let go ends with its note: silent in the next section, where the track rests");
+        rig.studio.command({ Command::Stop });
+        rig.studio.command({ Command::AllOff });
+        rig.run(2);
+    }
+
     // ---------------------------------------------------------------- notes only: the same notes as with the sound
     // (Engine::notesOnly, which the slow checks above play under: no voice rendered, nothing mixed. Every note
     // triggered, as the sound has it: singers, a mono 303 line with slides, the chord track, the band and its layers)

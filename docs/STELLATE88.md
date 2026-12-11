@@ -122,6 +122,9 @@ New or changed fields over version 1, defaults in brackets:
 - `algo` (0..11) [11 LAYER]. The 8 old algorithms keep their numbers 0..6. New: 7 `RING` (B rings A, D rings C, both heard), 8 `FEEDBACK LOOP` (D feeds A, A>B>C>D, D heard),
   9 `THREE TO ONE` (A, B, C into D), 10 `CHAIN AND CARRIER` (A>B>C heard, D heard).
 - `glide` ms [0], `glideMode` 0 ALWAYS | 1 LEGATO (only overlapping notes) | 2 SLIDE (only notes with `g`) [0].
+  A slide onto a MONO voice already let go (its release still sounding) holds the gate again with that note alone on
+  the voice's key stack, so its off ends the voice (before 2026-12-11 the note let go stayed on the stack and the voice
+  sounded on through rests and into the next section: `s88arrange`).
 - `accent` 0..100 [50]: what an accented note does: louder, the filter envelope deeper and its decay shorter (303).
 - `bits` 8..16 [16], `rate` 0 FULL | 1 32K | 2 22K | 3 11K [0], `law` 0 LINEAR | 1 COMPAND [0]: the voice's word, its
   width, its own clock (a hold at that rate, a choice of grit) and its companding (mu-law, 255); section 20.
