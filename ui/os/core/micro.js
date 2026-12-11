@@ -33,14 +33,14 @@
   const NATIVES = /** @type {[string, number][]} */ (/*NATIVE*/[
     ["TRANCE GATE", 20], ["CHOPPER", 40], ["FILTER", 24], ["DRIVE", 24], ["CRUSHER", 32], ["AUTOPAN", 40], ["COMPRESSOR", 44], ["TRANSIENT", 40],
     ["FUZZ", 104], ["DOUBLER", 72], ["NOISE GATE", 32], ["HARMONIZER", 100], ["VOCODER", 300], ["SPRING", 200], ["ROTARY", 100], ["WAH", 40],
-    ["TREMOLO", 40], ["EXCITER", 40], ["FORMANT", 60], ["DE-ESSER", 40], ["RING MOD", 40], ["DIMENSION", 40], ["TAPE", 60], ["RESONATOR", 100],
+    ["TREMOLO", 40], ["EXCITER", 40], ["FORMANT", 60], ["DE-ESSER", 40], ["RING MOD", 40], ["SPACE", 40], ["TAPE", 60], ["RESONATOR", 100],
     ["LO-FI", 60], ["VINYL", 60], ["HALL", 196], ["PLATE", 196], ["ROOM", 248], ["GATED", 208], ["SHIMMER", 348], ["REVERSE", 312], ["ECHO", 56],
     ["PING-PONG", 68], ["TAPE ECHO", 128], ["ENSEMBLE", 192], ["FLANGER", 36], ["PHASER", 164], ["PING-PONG II", 120], ["MAIL ECHO", 80],
     ["WIDER", 32], ["SPONSOR DUCK", 12], ["LAUGH TRACK", 160], ["VHS", 60], ["AUTO-TALENT", 100], ["SHOEBOX", 204]
   ]/*NEND*/);
   const NNAT = 4;
   /** a native block's price in cycles a sample, or -1 for a name that is none (as the engine's mc::nativeCost) */
-  const nativeCost = name => { const m = /^(.*?)(?::([0-9]))?$/.exec(String(name)); const r = m && NATIVES.find(x => x[0] === m[1]); return r ? r[1] : -1; };
+  const nativeCost = name => { const m = /^(.*?)(?::([0-9]))?$/.exec(String(name)); const r = m && NATIVES.find(x => x[0] === (m[1] === 'DIMENSION' ? 'SPACE' : m[1])); return r ? r[1] : -1; }; // (DIMENSION: SPACE's name in an older program)
   const VERSION = 2, CHUNK = 64, NBUF = 16, NK = 128, NK1 = 64, KIN = 8, NBQ = 16, NLINE = 4, LINE_SECS = 6.4, MAXCODE = 256, SCALAR_PER_CYCLE = 8, CAPACITY = 1536;
   const IDX = Object.fromEntries(OPS.map((o, i) => [o[0], i]));
   const INPUTS = ['P1', 'P2', 'P3', 'P4', 'SR', 'BPM', '1/SR', 'POS'];

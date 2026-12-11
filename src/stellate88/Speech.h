@@ -136,7 +136,7 @@ struct ChoirCtl {
     int engines[4] = { 0, 0, 0, 0 };
     int root = -1;                  // the chord's root (pitch class) and its tones (bit i: i semitones above it); -1 none
     int tones = 0;
-    const WaveSet* wave = nullptr;  // WAVE GLOTTIS: the glottis reads this table (TABLE ROM) instead of the LF tables
+    const WaveSet* wave = nullptr;  // WAVE GLOTTIS: the glottis reads this table (TABLE ROM) instead of the PULSE tables
     float wavePos = 0;              // 0..127 through its frames
     const WaveSet* cube = nullptr;  // CUBE: the SUNG VOWEL CUBE (null: not in the ROM, or its card out; KLATT sings instead)
 };

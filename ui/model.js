@@ -52,7 +52,7 @@ M.MEMORY = {
 // ======================================================================= tables
 // the ISD-88's operator types (spec section 1); `wave` means something per type (M.WAVE_NAMES)
 // (a version 3 song's MANGLE operator is no kind now: its chain is on the operator it acted on, M.opChainsV4)
-M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'PHYS', 'ADD', 'SPECTRA', 'VECTOR', 'LA', 'SHAPER', 'FORMANT', 'CHAOS']; // (the last eight: M.KINDS)
+M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'PHYS', 'ADD', 'SPECTRA', 'VECTOR', 'SPLICE', 'SHAPER', 'FORMANT', 'CHAOS']; // (the last eight: M.KINDS)
 // OSC by number (8..10 not used; 11, 12 the STELLATE 84's other AND-ed waves; 13..28 the library, 29..38 the noises:
 // section 31, src/stellate88/Model.h's Wave)
 M.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'WHITE NOISE', 'METAL', '', '', '', 'PULSE&TRI', 'PULSE&TRI&SAW',
@@ -128,7 +128,7 @@ M.TMODES = ['POLY', 'MONO', '', 'DRUMS', 'AUDIO']; // by track.mode (2 is not us
 M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older song of more is folded: ui/os/doc/fold.js)
 // the budget (section 22; src/stellate88/Model.h): slots a sounding operator takes from the ISD-88's shared pool, by kind
 // (per unison voice, per singer), the pool, and the sample memory. EXPANDED is the memory card.
-M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 6, MANGLE: 0, PHYS: 4, ADD: 6, SPECTRA: 12, VECTOR: 4, LA: 3, SHAPER: 2, FORMANT: 6, CHAOS: 2 }; // (MANGLE: version 3's, as the engine keeps it; no kind now)
+M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 6, MANGLE: 0, PHYS: 4, ADD: 6, SPECTRA: 12, VECTOR: 4, SPLICE: 3, SHAPER: 2, FORMANT: 6, CHAOS: 2 }; // (MANGLE: version 3's, as the engine keeps it; no kind now)
 // the synthesis kinds past DRUM (roadmap 1c, spec 57): the engine's table (src/stellate88/Kinds.cpp), held equal to it line
 // for line by tests/s88kinds.cpp (build/s88kinds --js prints these lines). A kind's `wave` is its model; a field is
 // [the operator's key, its label, its tip, the models that have it (bit m: model m; 0: all)]; uni: the models that take
@@ -139,7 +139,7 @@ M.KINDS = {
   ADD: { tip: 'Additive: partials with their own envelopes', cost: 6, models: ['DRAWN', 'RESYNTH'], uni: 0, fields: [['partials', 'PARTIALS', 'The sixteen partials, drawn', 0], ['pos', 'TILT', 'Partial envelopes: left the highs swell late, right they die first', 0], ['posY', 'STRETCH', 'The partials pulled apart, as a stiff string or a bell has them', 0], ['posZ', 'MORPH', 'From the drawn partials to the ones found in the sample', 2], ['sample', 'SAMPLE', 'The sample analysed into partials', 2], ['dens', 'SPEED', 'How fast it moves through the sample. 0 holds one moment', 2]] },
   SPECTRA: { tip: 'Phase vocoder and grains: stretch, freeze, scatter', cost: 12, models: ['STRETCH', 'FREEZE', 'SMEAR', 'GRAINS'], uni: 0, fields: [['sample', 'SAMPLE', 'The sample the vocoder reads', 0], ['pos', 'PLACE', 'Where in the sample. Move it to scrub', 0], ['posY', 'SPEED', 'Time through the sample, pitch apart: 0 still, the middle as recorded', 5], ['posZ', 'BLUR', 'Each band slow to change: the sound smeared in time', 7], ['posY', 'SIZE', 'How long each grain is, 5 ms to 400 ms', 8], ['dens', 'DENSITY', 'Grains begun a second, 2 to 200', 8], ['posZ', 'SPRAY', 'The place and start of each grain, thrown by chance', 8], ['detune', 'SPRD', 'The pitch of each grain, thrown up to this many cents', 8], ['pw', 'WINDOW', 'The shape of each grain: square, smooth, or struck', 8]] },
   VECTOR: { tip: 'Four waves by joystick, or in sequence', cost: 4, models: ['JOYSTICK', 'SEQUENCE', 'SHUFFLE'], uni: 6, fields: [['table', 'SET', 'The wavetable set: its frames are the sources', 0], ['pos', 'X', 'The joystick, left to right', 1], ['posY', 'Y', 'The joystick, down to up', 1], ['detune', 'SPRD', 'The four sources tuned apart', 1], ['dens', 'STEP', 'How long each wave lasts, by the tempo: short to long', 6], ['damp', 'XFADE', 'Steps cut hard, or each wave fading into the next', 6]] },
-  LA: { tip: 'A sampled attack, a synthesised sustain', cost: 3, models: ['SAW', 'SQUARE', 'PULSE', 'TRIANGLE', 'SINE'], uni: 31, fields: [['sample', 'ATTACK', 'The sampled attack', 0], ['pos', 'JOIN', 'How long the attack plays before the sustain takes over', 0], ['posY', 'TONE', 'How bright the sustain is', 0], ['snap', 'MIX', 'How loud the attack is against the sustain', 0], ['pw', 'PW', 'Pulse width', 4], ['start', 'START', 'Where in the sample the attack starts', 0]] },
+  SPLICE: { tip: 'A sampled attack, a synthesised sustain', cost: 3, models: ['SAW', 'SQUARE', 'PULSE', 'TRIANGLE', 'SINE'], uni: 31, fields: [['sample', 'ATTACK', 'The sampled attack', 0], ['pos', 'JOIN', 'How long the attack plays before the sustain takes over', 0], ['posY', 'TONE', 'How bright the sustain is', 0], ['snap', 'MIX', 'How loud the attack is against the sustain', 0], ['pw', 'PW', 'Pulse width', 4], ['start', 'START', 'Where in the sample the attack starts', 0]] },
   SHAPER: { tip: 'Waveshaping: harmonic bars and drawn curves', cost: 2, models: ['HARMONIC', 'CURVE'], uni: 3, fields: [['partials', 'CURVE', 'HARMONIC: a bar a harmonic. CURVE: the transfer curve, drawn', 0], ['pos', 'DRIVE', 'How far the sine is pushed into the curve', 0], ['posY', 'ENV', 'The envelope pushes it further: brighter when louder', 0], ['posZ', 'BIAS', 'Pushed off centre: the even harmonics', 0]] },
   FORMANT: { tip: 'Formant waves: FOF, VOSIM, LPC', cost: 6, models: ['FOF', 'VOSIM', 'LPC', 'LPC SAMPLE'], uni: 3, fields: [['pos', 'VOWEL', 'The vowel, A E I O U', 5], ['pos', 'FORMANT', 'The formant, low to high', 2], ['pos', 'PLACE', 'Where in the sample. Move it to scrub', 8], ['posY', 'SIZE', 'The throat, big to small', 5], ['posY', 'PULSES', 'Pulses a period, 1 to 8', 2], ['posY', 'SPEED', 'How fast it moves through the sample. 0 holds one moment', 8], ['posZ', 'EDGE', 'Soft to buzzy', 3], ['posZ', 'BREATH', 'From a buzz to a whisper', 12], ['sample', 'SAMPLE', 'The speech the predictor follows', 8]] },
   CHAOS: { tip: 'Chaotic oscillators and maps', cost: 2, models: ['BUTTERFLY', 'SPIRAL', 'LOGISTIC', 'BOOMERANG'], uni: 0, fields: [['pos', 'CHAOS', 'From a steady orbit to chaos', 0], ['posY', 'SMOOTH', 'The steps of the map glided', 12]] },
@@ -310,7 +310,7 @@ M.laneValue = (lane, local, pass, len) => {
   const v = lane.vals[local]; return v == null ? -1 : v;
 };
 M.FX_TYPES = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER', 'REVERSE',
-  'SPRING', 'HARMONIZER', 'ROTARY', 'DIMENSION', 'RESONATOR']; // (the effects pack's, section 37: appended)
+  'SPRING', 'HARMONIZER', 'ROTARY', 'SPACE', 'RESONATOR']; // (the effects pack's, section 37: appended)
 M.FX_PARAMS = {
   OFF: ['', '', '', ''], HALL: ['SIZE', 'PRE-DELAY', 'DAMPING', 'WIDTH'], PLATE: ['DECAY', 'DAMPING', 'PRE-DELAY', 'WIDTH'], ROOM: ['SIZE', 'DAMPING', 'EARLY', 'WIDTH'],
   GATED: ['GATE TIME', 'DENSITY', 'DAMPING', 'WIDTH'], ECHO: ['TIME', 'FEEDBACK', 'TONE', 'WOW'], 'PING-PONG': ['TIME', 'FEEDBACK', 'TONE', 'SPREAD'],
@@ -345,7 +345,7 @@ M.PACK = {
     q_('listen', 'LISTEN', 0, { list: ['OFF', 'ON'] })] },
   'RING MOD': { help: 'THE TRACK TIMES A TONE: FIXED, ON THE NOTE, OR ON THE KEY', params: [q_('mode', 'MODE', 0, { list: ['FIXED', 'NOTE', 'KEY'] }), q_('freq', 'FREQ', 40),
     q_('drift', 'DRIFT', 0), q_('shape', 'SHAPE', 0)] },
-  DIMENSION: { help: 'A CHORUS THAT WIDENS AND STAYS IN MONO: FOUR BUTTONS', params: [q_('mode', 'MODE', 1, { list: ['1', '2', '3', '4'] }), q_('width', 'WIDTH', 100), q_('tone', 'TONE', 60)] },
+  SPACE: { help: 'A CHORUS THAT WIDENS AND STAYS IN MONO: FOUR BUTTONS', params: [q_('mode', 'MODE', 1, { list: ['1', '2', '3', '4'] }), q_('width', 'WIDTH', 100), q_('tone', 'TONE', 60)] },
   TAPE: { help: 'A TAPE MACHINE: SATURATION, WOW, HISS, AND A TAPE STOP', params: [q_('drive', 'DRIVE', 40), q_('wow', 'WOW', 20), q_('hiss', 'HISS', 0),
     q_('stop', 'STOP', 0, { list: ['PLAY', 'STOP'] })] },
   RESONATOR: { mix: 40, help: 'TUNED COMBS: THE SONG\'S KEY, A NOTE OR THE CHORD PLAYING', params: [q_('mode', 'MODE', 0, { list: ['KEY', 'NOTE', 'CHORD'] }),
@@ -356,7 +356,7 @@ M.PACK = {
     q_('warp', 'WARP', 20), q_('stop', 'STOP', 0, { list: ['PLAY', 'STOP'] })] },
 };
 // the pack's send programs: their parameters as the inserts' (a send slot's sliders, a list's pick)
-M.PACK_FX = ['SPRING', 'HARMONIZER', 'ROTARY', 'DIMENSION', 'RESONATOR'];
+M.PACK_FX = ['SPRING', 'HARMONIZER', 'ROTARY', 'SPACE', 'RESONATOR'];
 for (const t of M.PACK_FX) M.FX_PARAMS[t] = M.PACK[t].params.map(q => q.label);
 M.FX_PARAM_DEFS = {}; for (const t of M.PACK_FX) M.FX_PARAM_DEFS[t] = M.PACK[t].params;
 // The DSP-88's chain (docs/STELLATE88.md 3.1): song.fxOrder, the three slots in order (a permutation of 0, 1, 2; missing:
@@ -372,9 +372,9 @@ M.fxNext = (song, k) => { const o = M.fxOrderOf(song), i = o.indexOf(k); for (le
 // The DSP-88's budget (22.8): cycles a sample of its capacity, as the engine prices them (Model.cpp FX_COST, INS_COST)
 M.DSP_CAPACITY = 1536;
 M.FX_COST = { OFF: 0, HALL: 196, PLATE: 196, ROOM: 248, GATED: 208, ECHO: 56, 'PING-PONG': 68, ENSEMBLE: 192, FLANGER: 36, PHASER: 164, CRUSHER: 20, DRIVE: 24, 'TAPE ECHO': 128, SHIMMER: 348, REVERSE: 312,
-  SPRING: 200, HARMONIZER: 100, ROTARY: 100, DIMENSION: 40, RESONATOR: 100 };
+  SPRING: 200, HARMONIZER: 100, ROTARY: 100, SPACE: 40, RESONATOR: 100 };
 M.INS_COST = { OFF: 0, 'TRANCE GATE': 20, CHOPPER: 40, FILTER: 24, DRIVE: 24, CRUSHER: 32, AUTOPAN: 40, COMPRESSOR: 44, TRANSIENT: 40, FUZZ: 104, DOUBLER: 72, 'NOISE GATE': 32,
-  HARMONIZER: 100, VOCODER: 300, SPRING: 200, ROTARY: 100, WAH: 40, TREMOLO: 40, EXCITER: 40, FORMANT: 60, 'DE-ESSER': 40, 'RING MOD': 40, DIMENSION: 40, TAPE: 60, RESONATOR: 100, 'LO-FI': 60, VINYL: 60 };
+  HARMONIZER: 100, VOCODER: 300, SPRING: 200, ROTARY: 100, WAH: 40, TREMOLO: 40, EXCITER: 40, FORMANT: 60, 'DE-ESSER': 40, 'RING MOD': 40, SPACE: 40, TAPE: 60, RESONATOR: 100, 'LO-FI': 60, VINYL: 60 };
 // (a send's program as an insert costs what the send does)
 M.SEND_INSERTS = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE', 'ECHO', 'PING-PONG', 'TAPE ECHO', 'ENSEMBLE', 'FLANGER', 'PHASER'];
 for (const t of M.SEND_INSERTS) M.INS_COST[t] = M.FX_COST[t];
@@ -636,7 +636,7 @@ M.morph = o => { const m = Object.assign({ on: 0, from: 0, stages: [{ to: 2, tim
   if (m.loop === 3) m.loop = 1; return m; };
 // what a new operator of a type starts with, over the defaults (the screen applies them when the type changes)
 M.OP_TYPE_DEFAULTS = { PD: { pos: 64 }, PLUCK: { pos: 90 }, DRUM: { pos: 64 },
-  PHYS: { pos: 64, posY: 40 }, ADD: { pos: 64 }, SPECTRA: { posY: 64 }, VECTOR: { pos: 64, posY: 64 }, LA: { pos: 40, posY: 90 }, SHAPER: { pos: 100 }, FORMANT: { posY: 64, posZ: 64 }, CHAOS: { pos: 30 } }; // (spec 54: Model.cpp applyTypeDefaults has the same)
+  PHYS: { pos: 64, posY: 40 }, ADD: { pos: 64 }, SPECTRA: { posY: 64 }, VECTOR: { pos: 64, posY: 64 }, SPLICE: { pos: 40, posY: 90 }, SHAPER: { pos: 100 }, FORMANT: { posY: 64, posZ: 64 }, CHAOS: { pos: 30 } }; // (spec 54: Model.cpp applyTypeDefaults has the same)
 M.opTypeDefaults = type => Object.assign({}, M.OP_TYPE_DEFAULTS[type] || {});
 // the singing voice's (section 21), as src/stellate88/Model.h has them (an older song's singer reads these)
 M.SING_DEFAULTS = { engine: 3, glottis: 0, len: 0, rd: 0.8, effort: 50, singRing: 15, open: 0, tongue: 0, nasal: 0, growl: 0, fry: 0, vibRate: 5.5, vibDelay: 250,

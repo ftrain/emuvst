@@ -174,7 +174,7 @@ never drew it.
 | 137 | `fx:FORMANT` | Effects: inserts and sends | 12, 16 | HI-RES 12 | an open mouth, its lips round a vowel: the formants | **The formants.** Drawn by lo-mix:134, fx.type. |
 | 138 | `fx:DE-ESSER` | Effects: inserts and sends | 12, 16 | HI-RES 12 | an S, a hiss, struck through in red: the esses taken down | **The esses taken down.** Drawn by lo-mix:134, fx.type. |
 | 139 | `fx:RING MOD` | Effects: inserts and sends | 12, 16 | HI-RES 12 | a ring with a cross in it: the ring modulator's sign, two signals multiplied | **The ring modulator's sign, two signals multiplied.** Drawn by lo-mix:134, fx.type. |
-| 140 | `fx:DIMENSION` | Effects: inserts and sends | 12, 16 | HI-RES 12 | a rack unit with four push buttons in a row: the Dimension's four modes | **The Dimension's four modes.** Drawn by lo-mix:134, fx.type. |
+| 140 | `fx:SPACE` | Effects: inserts and sends | 12, 16 | HI-RES 12 | a rack unit with four push buttons in a row: the chorus's four modes | **The chorus's four modes.** Drawn by lo-mix:134, fx.type. |
 | 141 | `fx:TAPE` | Effects: inserts and sends | 12, 16 | HI-RES 12 | a cassette, its tape wound on the left hub: tape (its warmth, its hiss) | **Tape (its warmth, its hiss).** Drawn by lo-mix:134, fx.type. |
 | 142 | `fx:RESONATOR` | Effects: inserts and sends | 12, 16 | HI-RES 12 | a tuning fork, ringing: the resonator | **The resonator.** Drawn by lo-mix:134, fx.type. |
 | 143 | `fx:VINYL` | Effects: inserts and sends | 12, 16 | HI-RES 12 | a record seen from above, its label in the middle, a tone arm on it: a record on a turntable | **A record on a turntable.** Drawn by lo-mix:134, fx.type. |

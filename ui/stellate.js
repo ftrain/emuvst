@@ -2093,7 +2093,7 @@ B.relayer = relayer;
 // this file): a spring and a tape machine for dub and surf, a wah and a tremolo for funk and surf, a harmonizer on trance
 // and pop leads, a rotary speaker on the organ in gospel and jazz, a vocoder on synth-pop and electro (its key the
 // singer, or the drums), an exciter where the genre evaluation found the style too dark, a de-esser on every singer,
-// a Dimension on the 80s' pop. Only where the engine has the insert, a track has room (three at most) and the DSP-88's
+// a SPACE chorus on the 80s' pop. Only where the engine has the insert, a track has room (three at most) and the DSP-88's
 // budget holds: what would push an insert off is taken back, the last added first.
 // The genres the evaluation (25) found too dark after its fixes: the master's centroid one scale unit or more under the
 // style's range (docs/genre-eval.html, D.after[name].misses.centroid <= -1)
@@ -2126,7 +2126,7 @@ const packM = () => (typeof window !== 'undefined' && window.S88) || (typeof glo
 const packPreset = (type, p, mix) => ({ type, p: p.slice(), steps: 0xFFFF, mix, on: 1 });
 // add an insert to a member's track (at the end of its chain, or first), and to its double (layerSong's: the same chain);
 // remembered so the budget can take it back. light: a touch, not the style's sound (an exciter, a de-esser, a
-// Dimension, a tape): only on a track with no insert yet, so few members carry two or more
+// SPACE, a tape): only on a track with no insert yet, so few members carry two or more
 /** @param {BandBuiltSong} out @param {number} t @param {BandInsert} ins @param {boolean} [first] @param {boolean} [light] */
 function packAdd(out, t, ins, first, light) {
   const tr = out.tracks[t];
@@ -2209,17 +2209,17 @@ function packExciter(out, g) {
 function packDeEsser(out) {
   out.tracks.forEach((tr, t) => { if (tr && voiceOp(tr.patch)) packAdd(out, t, packPreset('DE-ESSER', [40, 45, 50, 0], 100), true); });
 }
-// the 80s' pop: the Dimension on the chords and the pads
+// the 80s' pop: the SPACE chorus on the chords and the pads
 /** @param {BandBuiltSong} out @param {BandGenre} g */
-function packDimension(out, g) {
+function packSpace(out, g) {
   if (!/NEW WAVE|NEWWAVE|SYNTHPOP|SYNTH-POP|ITALO|CITY POP|SOPHISTI|NEW POP|FM POP|TECHNO-POP|EURODISCO|HI-NRG|SYNTHWAVE|OUTRUN/.test(kindsOf(g).n)) return;
-  packAdd(out, packMember(out, 2), packPreset('DIMENSION', [1, 100, 60, 50], 100), false, true);
+  packAdd(out, packMember(out, 2), packPreset('SPACE', [1, 100, 60, 50], 100), false, true);
 }
 /** @param {BandBuiltSong} out @param {BandGenre} g */
 function fxPackSong(out, g) {
   if (!out || !out.tracks || B.isChant(g.name)) return;
   out.band = out.band || /** @type {BandBuiltSong['band']} */ ({});
-  packDeEsser(out); packDubSurf(out, g); packWahTrem(out, g); packHarmonizer(out, g); packRotary(out, g); packVocoder(out, g); packExciter(out, g); packDimension(out, g);
+  packDeEsser(out); packDubSurf(out, g); packWahTrem(out, g); packHarmonizer(out, g); packRotary(out, g); packVocoder(out, g); packExciter(out, g); packSpace(out, g);
   // the DSP-88's budget: what would push an insert off goes, the last added first
   const M = packM(), added = out.band.pack || [];
   while (added.length && M && M.dspLoad && M.dspLoad(out).bypassed > 0) {
@@ -2252,11 +2252,11 @@ const soundTrim = (snd, m) => { const T = trimsNow || B.SOUND_TRIMS || {}; retur
 // can ask for at once (each track's notes sounding together, their release tails included, times what a note of its
 // sound costs) and, where the busiest section asks for more than the pool, thins the dearest sounds first (a unison
 // halved, a choir of four down to two) until it fits.
-B.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 6, PHYS: 4, ADD: 6, SPECTRA: 12, VECTOR: 4, LA: 3, SHAPER: 2, FORMANT: 6, CHAOS: 2 };
+B.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 6, PHYS: 4, ADD: 6, SPECTRA: 12, VECTOR: 4, SPLICE: 3, SHAPER: 2, FORMANT: 6, CHAOS: 2 };
 B.POOL = 256;
 // a kind's models that take unison (spec 57.2), one flag a model: the engine's table (Kinds.cpp; tests/s88kinds holds the
 // line to it, tests/ui/kinds.js to M.KINDS)
-B.KIND_UNI = { PHYS: [0, 0, 0, 0, 0, 0, 0, 0, 0], ADD: [0, 0], SPECTRA: [0, 0, 0, 0], VECTOR: [0, 1, 1], LA: [1, 1, 1, 1, 1], SHAPER: [1, 1], FORMANT: [1, 1, 0, 0], CHAOS: [0, 0, 0, 0] };
+B.KIND_UNI = { PHYS: [0, 0, 0, 0, 0, 0, 0, 0, 0], ADD: [0, 0], SPECTRA: [0, 0, 0, 0], VECTOR: [0, 1, 1], SPLICE: [1, 1, 1, 1, 1], SHAPER: [1, 1], FORMANT: [1, 1, 0, 0], CHAOS: [0, 0, 0, 0] };
 // the voices an operator sounds (Model.cpp unisonOf, M.unisonOf): its unison, doubled by CHORUS; 1 for those without
 /** @param {Operator} o */
 B.unisonOf = o => {

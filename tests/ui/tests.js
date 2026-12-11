@@ -1092,7 +1092,7 @@ module.exports = (H, assert) => {
     const saved = json();
     try {
       closeAll(); keys(0); H.page('mix');
-      const PACK = ['HARMONIZER', 'VOCODER', 'SPRING', 'ROTARY', 'WAH', 'TREMOLO', 'EXCITER', 'FORMANT', 'DE-ESSER', 'RING MOD', 'DIMENSION', 'TAPE', 'RESONATOR', 'LO-FI'];
+      const PACK = ['HARMONIZER', 'VOCODER', 'SPRING', 'ROTARY', 'WAH', 'TREMOLO', 'EXCITER', 'FORMANT', 'DE-ESSER', 'RING MOD', 'SPACE', 'TAPE', 'RESONATOR', 'LO-FI'];
       const SENDS = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE', 'ECHO', 'PING-PONG', 'TAPE ECHO', 'ENSEMBLE', 'FLANGER', 'PHASER'];
       // the lists: the insert picker has the pack and the sends' programs, the send slot's the pack's five
       while (V.inserts(V.tr()).length) C.exec('insert.remove', { t: 0, slot: 0 });
@@ -1101,7 +1101,7 @@ module.exports = (H, assert) => {
       const labels = K.menu.opts.map(o => o.label || o);
       for (const n of PACK.concat(SENDS)) assert(labels.includes(n), 'the insert list has ' + n);
       closeAll();
-      for (const n of ['SPRING', 'HARMONIZER', 'ROTARY', 'DIMENSION', 'RESONATOR']) assert(D.FX_TYPES.includes(n), 'the send list has ' + n);
+      for (const n of ['SPRING', 'HARMONIZER', 'ROTARY', 'SPACE', 'RESONATOR']) assert(D.FX_TYPES.includes(n), 'the send list has ' + n);
       // VOCODER: a KEY pick (the desk's, section 35); another track is its key, its own track and the pads not offered, NONE
       // clears it, no KEY HP (the engine high-passes only a COMPRESSOR's or NOISE GATE's key)
       C.exec('insert.type', { t: 0, slot: 0, value: D.INSERTS.indexOf('VOCODER') }); H.frames(1);

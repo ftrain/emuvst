@@ -182,7 +182,7 @@ P('KEYS', 'CLAV', { filter: 'BAND', cut: 58, res: 30, ops: [smp('CLAVINET', { en
 // out to the last frame; let go, it releases to the end. The level holds too, at `s` (a real sustain: Paul, 2026-12-07,
 // "It's hard to get a good sustain out of the piano"). Two cube voices a hair apart beat as strings do; a SAMPLE
 // operator under them plays only the first 60 ms of the library's recording: the hammer, the tine's tick, the quill,
-// the pick, as LA synthesis did.
+// the pick, as SPLICE does (a sampled attack on a synthesised sustain).
 const morphEnv = (a, d, s, r, depth, axis) => ({ on: 1, mode: 'ENV', from: 0, stages: [], loop: 0, env: env(a, d, s, r), depth, axis });
 const cubeVoice = (cat, card, name, table, attack, lo, hi, o) => P(cat, name, Object.assign({ algo: 'LAYER', filter: 'OFF',
   ops: [tab(table, { pos: Math.round(127 * (60 - lo) / (hi - lo)), posY: 0, posZ: 127, unison: o.beat ? 2 : 1, detune: o.beat || 12, env: env(0, o.d, o.s, o.r), vel: 75,
@@ -459,7 +459,7 @@ P('BASS', 'RATCHET BASS', { filter: 'LP24', cut: 70, res: 20, fenv: 30, menv: en
 // ======================================================================= the kinds of section 57 (Kinds.cpp; M.KINDS)
 // an operator of a kind: its model by name, and every knob said (pos, posY, posZ 0..127; damp, snap, dens 0..100)
 const KMODELS = { PHYS: ['REED', 'JET', 'BOWED', 'BELL', 'BAR', 'MALLET', 'DISC', 'TUBE', 'SCANNED'], ADD: ['DRAWN', 'RESYNTH'], SPECTRA: ['STRETCH', 'FREEZE', 'SMEAR', 'GRAINS'],
-  VECTOR: ['JOYSTICK', 'SEQUENCE', 'SHUFFLE'], LA: ['SAW', 'SQUARE', 'PULSE', 'TRIANGLE', 'SINE'], SHAPER: ['HARMONIC', 'CURVE'], FORMANT: ['FOF', 'VOSIM', 'LPC', 'LPC SAMPLE'],
+  VECTOR: ['JOYSTICK', 'SEQUENCE', 'SHUFFLE'], SPLICE: ['SAW', 'SQUARE', 'PULSE', 'TRIANGLE', 'SINE'], SHAPER: ['HARMONIC', 'CURVE'], FORMANT: ['FOF', 'VOSIM', 'LPC', 'LPC SAMPLE'],
   CHAOS: ['BUTTERFLY', 'SPIRAL', 'LOGISTIC', 'BOOMERANG'] };
 const knd = (type, model, o) => { const w = KMODELS[type].indexOf(model); if (w < 0) throw new Error(type + ' ' + model);
   return op(Object.assign({ type, wave: w, pos: 64, posY: 64, posZ: 0, damp: 50, snap: 0, dens: 50 }, o)); };
@@ -496,9 +496,9 @@ P('PAD', 'VECTOR PAD', { filter: 'LP12', cut: 108, width: 80, ops: [knd('VECTOR'
   lfo: [lfo(1, 28), lfo(0, 22)], mod: [route('LFO1', 'TPOS', 45), route('LFO2', 'TPOSY', 45)] }, { note: 'four waves at the corners, two slow hands on the stick' });
 P('KEYS', 'WAVE SEQUENCE', { filter: 'LP12', cut: 110, width: 50, ops: [knd('VECTOR', 'SEQUENCE', { table: 'DRAWBARS', dens: 25, damp: 30, env: env(5, 3000, 90, 600) })] }, { note: 'a row of waves in step with the tempo' });
 P('TEXTURE', 'SHUFFLED WAVES', { filter: 'LP12', cut: 104, width: 70, ops: [knd('VECTOR', 'SHUFFLE', { table: 'VOWELS', dens: 40, damp: 80, env: env(200, 3000, 90, 1500) })] });
-P('KEYS', 'BREATH AND SAW', { filter: 'LP12', cut: 104, width: 50, ops: [knd('LA', 'SAW', { sample: 'SHAKUHACHI', pos: 45, posY: 70, snap: 70, env: env(5, 2500, 80, 700) })] }, { note: 'a sampled breath, then a plain saw: the ear hears one instrument' });
-P('PLUCK', 'QUILL AND SQUARE', { filter: 'LP12', cut: 110, ops: [knd('LA', 'SQUARE', { sample: 'HARPSICHORD', pos: 30, posY: 80, snap: 80, env: env(0, 1800, 30, 400) })] });
-P('BELL', 'MALLET AND SINE', { filter: 'OFF', ops: [knd('LA', 'SINE', { sample: 'MARIMBA', pos: 35, posY: 60, snap: 75, env: env(0, 2500, 0, 800) })] });
+P('KEYS', 'BREATH AND SAW', { filter: 'LP12', cut: 104, width: 50, ops: [knd('SPLICE', 'SAW', { sample: 'SHAKUHACHI', pos: 45, posY: 70, snap: 70, env: env(5, 2500, 80, 700) })] }, { note: 'a sampled breath, then a plain saw: the ear hears one instrument' });
+P('PLUCK', 'QUILL AND SQUARE', { filter: 'LP12', cut: 110, ops: [knd('SPLICE', 'SQUARE', { sample: 'HARPSICHORD', pos: 30, posY: 80, snap: 80, env: env(0, 1800, 30, 400) })] });
+P('BELL', 'MALLET AND SINE', { filter: 'OFF', ops: [knd('SPLICE', 'SINE', { sample: 'MARIMBA', pos: 35, posY: 60, snap: 75, env: env(0, 2500, 0, 800) })] });
 P('BRASS', 'SHAPED BRASS', { filter: 'OFF', ops: [knd('SHAPER', 'HARMONIC', { partials: bars(100, 70, 60, 45, 35, 25, 18, 12), pos: 40, posY: 110, posZ: 0, env: env(40, 400, 85, 200) })], mod: [route('VEL', 'TPOS', 30)] },
   { note: 'a sine through a curve: the louder, the brighter, as a horn is' });
 P('BASS', 'CURVED BASS', { filter: 'LP24', cut: 96, res: 10, ops: [knd('SHAPER', 'CURVE', { partials: bars(0, 10, 25, 45, 70, 90, 100, 100, 100, 100, 90, 70, 45, 25, 10, 0), pos: 85, posY: 80, posZ: 20, ratio: R(0.5), env: env(0, 500, 60, 120) })] });
@@ -613,14 +613,14 @@ const FX = [
   ['BIT CRUSHER', { type: 'CRUSHER', p: [30, 40, 30, 50], ret: 60, sync: 0 }], ['WARM DRIVE', { type: 'DRIVE', p: [40, 50, 30, 70], ret: 60, sync: 0 }],
   // the effects pack's sends (section 37): p as ui/model.js M.PACK (a list's index): SPRING [tanks (0 one .. 2 three), length,
   // drip, boing]; HARMONIZER [interval (0 -12 .. 24 +12), mode (0 shift, 1 harmony, 2 detune), detune, spread]; ROTARY [speed
-  // (0 brake, 1 slow, 2 fast), drive, spread, balance]; DIMENSION [mode (0..3: the four buttons), width, tone]; RESONATOR
+  // (0 brake, 1 slow, 2 fast), drive, spread, balance]; SPACE [mode (0..3: the four buttons), width, tone]; RESONATOR
   // [mode (0 key, 1 note, 2 chord), note (0 C .. 11 B), feedback, damping]
   ['DUB SPRING TANK', { type: 'SPRING', p: [2, 70, 70, 60], ret: 70, sync: 0 }], ['SURF SPRING TANK', { type: 'SPRING', p: [1, 55, 85, 45], ret: 65, sync: 0 }],
   ['TIGHT SPRING', { type: 'SPRING', p: [0, 30, 50, 20], ret: 60, sync: 0 }],
   ['OCTAVE ABOVE', { type: 'HARMONIZER', p: [24, 0, 0, 0], ret: 50, sync: 0 }], ['FIFTH ABOVE', { type: 'HARMONIZER', p: [19, 0, 0, 30], ret: 50, sync: 0 }],
   ['WIDE DETUNE', { type: 'HARMONIZER', p: [12, 2, 40, 100], ret: 60, sync: 0 }], ['THIRDS IN KEY', { type: 'HARMONIZER', p: [16, 1, 0, 40], ret: 50, sync: 0 }],
   ['ROTARY SLOW', { type: 'ROTARY', p: [1, 20, 60, 50], ret: 70, sync: 0 }], ['ROTARY FAST', { type: 'ROTARY', p: [2, 25, 70, 50], ret: 70, sync: 0 }],
-  ['DIMENSION D', { type: 'DIMENSION', p: [1, 100, 60, 50], ret: 60, sync: 0 }], ['DIMENSION DEEP', { type: 'DIMENSION', p: [3, 100, 50, 50], ret: 60, sync: 0 }],
+  ['SPACE CHORUS', { type: 'SPACE', p: [1, 100, 60, 50], ret: 60, sync: 0 }], ['SPACE DEEP', { type: 'SPACE', p: [3, 100, 50, 50], ret: 60, sync: 0 }],
   ['KEY RESONATOR', { type: 'RESONATOR', p: [0, 0, 75, 35], ret: 50, sync: 0 }], ['CHORD RESONATOR', { type: 'RESONATOR', p: [2, 0, 85, 30], ret: 50, sync: 0 }],
 ].map(([name, fx]) => ({ name, fx }));
 // insert p, as ui/model.js M.INSERT_TYPES: TRANCE GATE [rate (0 1/16, 1 1/8, 2 1/32), depth, smooth, swing]; CHOPPER [slice (0 1/32, 1 1/16,
@@ -693,8 +693,8 @@ const INSERTS = [
     ['DE-ESS', 'DE-ESSER', [40, 45, 50, 0], 100], ['DE-ESS HARD', 'DE-ESSER', [35, 35, 75, 0], 100], ['DE-ESS BRIGHT', 'DE-ESSER', [70, 45, 40, 0], 100],
     // RING MOD [mode (0 fixed, 1 note, 2 key), freq (fixed: 30 Hz .. 3 kHz; note and key: -24 .. +24 semitones), drift, shape]
     ['RING BELL', 'RING MOD', [0, 55, 0, 0], 100], ['RING ON NOTE', 'RING MOD', [1, 64, 0, 0], 60], ['RING ROBOT', 'RING MOD', [0, 25, 0, 30], 100],
-    // DIMENSION [mode (the four buttons), width, tone]
-    ['DIMENSION 2', 'DIMENSION', [1, 100, 60, 50], 100], ['DIMENSION 4', 'DIMENSION', [3, 100, 60, 50], 100], ['DIMENSION SUBTLE', 'DIMENSION', [0, 70, 60, 50], 100],
+    // SPACE [mode (the four buttons), width, tone]
+    ['SPACE 2', 'SPACE', [1, 100, 60, 50], 100], ['SPACE 4', 'SPACE', [3, 100, 60, 50], 100], ['SPACE SUBTLE', 'SPACE', [0, 70, 60, 50], 100],
     // TAPE [drive, wow, hiss, stop (0 play, 1 stop: automate it)]
     ['TAPE WARMTH', 'TAPE', [45, 15, 0, 0], 100], ['WORN CASSETTE', 'TAPE', [60, 70, 40, 0], 100], ['TAPE STOP', 'TAPE', [30, 10, 0, 0], 100],
     // RESONATOR [mode (0 key, 1 note, 2 chord), note (C .. B), feedback, damping]

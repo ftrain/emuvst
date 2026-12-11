@@ -197,7 +197,7 @@ as a kind of choir."*
 
 The target is a mid-80s text-to-speech box singing through a 1988 chip: a cascade formant synthesiser.
 
-- **Source:** a glottal pulse at the note's pitch (a Rosenberg or LF pulse, not a buzz or noise),
+- **Source:** a glottal pulse at the note's pitch (a smooth or a four-parameter pulse, not a buzz or noise),
   with a little jitter and shimmer, aspiration noise mixed by `breath`, and vibrato from `patch.speech.vib`.
 - **Tract:** five formant resonators in cascade (F1 to F5, with bandwidths), a nasal pole and zero
   for M, N and NG, and a parallel branch of resonators for fricatives and bursts (S, SH, F, TH,
@@ -234,7 +234,7 @@ The target is a mid-80s text-to-speech box singing through a 1988 chip: a cascad
 - **Proof:** a rendered word has a clear fundamental at the note's pitch and formant peaks where the
   phoneme table puts them, and the test renders "hello world" and the demo lyric to WAV. If a speech
   recogniser (whisper) can be installed, the test transcribes the render.
-- **Since section 21** (the singing voice): the source is an LF glottis read pitch-synchronously, each singer has a
+- **Since section 21** (the singing voice): the source is a PULSE glottis read pitch-synchronously, each singer has a
   singer's pitch (overshoot, scoop, a vibrato that comes in late), and a singer chooses RESON (this section's cascade),
   TUBE (a waveguide of the vocal tract) or FOF; the director's controls are PURE, SCATTER, SPREAD, BLEND, STAGE, BREATH
   SYNC, WHISTLE and SHAPE.
@@ -2336,7 +2336,7 @@ three tracts to choose from, and a director's controls over the choir. Old songs
 better (section 21.6). The words (dictionary, letter to sound, stress, syllables, melisma) are WORDS' (section 21.x,
 branch s88-words); the two meet in the phoneme stream (21.5).
 
-Files: `Glottis.h/.cpp` (the LF tables), `Speech.h/.cpp` (the choir, the singer's pitch, RESON and FOF), `Tube.h` (the
+Files: `Glottis.h/.cpp` (the PULSE tables), `Speech.h/.cpp` (the choir, the singer's pitch, RESON and FOF), `Tube.h` (the
 waveguide, its SIMD lanes), `Tract.h` and `TractData.h` (Story's modes, from `tools/tract_fit.cpp`), `PhonemeStream.h`
 (the interface with WORDS), `Phonemes.cpp` (the tube's consonant gestures); the screen's `ui/os/hires/pages/v-voice.js` and
 `ui/os/lores/lo-voice.js`; the proof `tests/s88voice.cpp`; renders `tools/sing_render.cpp` (`build/s88sing`).
@@ -2361,9 +2361,9 @@ the lanes reach all of them.
 | control | key | range | what it does |
 |---|---|---|---|
 | ENGINE | `engine`, `seng[4]` | RESON TUBE FOF | the tract, for every singer, or each its own |
-| GLOTTIS | `glottis` | LF WAVE | the LF model, or a ROM wavetable (`table`, its frame `posZ`) |
+| GLOTTIS | `glottis` | PULSE WAVE | the four-parameter pulse (named LF until 2026-12-11; the song keeps 0), or a ROM wavetable (`table`, its frame `posZ`) |
 | TRACT LENGTH | `len` | 13..19 cm (0: the voice type's) | the formants scale as 17.5 / L |
-| RD | `rd` | 0.3..2.7 (0.8) | Fant's shape parameter: pressed .. breathy |
+| RD | `rd` | 0.3..2.7 (0.8) | the pulse's shape parameter: pressed .. breathy |
 | EFFORT | `effort` | 0..100 (50) | Rd, the spectral tilt, the level and the breath together; velocity moves it |
 | RING | `singRing` | 0..100 (15) | the singer's formant: the epilarynx narrowed, F3..F5 drawn together near 3 kHz |
 | OPEN, TONGUE | `open`, `tongue` | -100..100 | the jaw (F1) and the tongue (F2), in the tube along the plane's gradients |
@@ -2394,9 +2394,9 @@ the note's own); a choral soprano `voiceType 3 (or len 14.6), rd 1.1, effort 45,
 
 ### 21.2 The source and the singing physics
 
-**The LF glottis.** The four-parameter glottal flow derivative (1985), E(t) = E0 e^(a t) sin(pi t / tp) to
+**The PULSE glottis.** The four-parameter glottal flow derivative (1985), E(t) = E0 e^(a t) sin(pi t / tp) to
 the main excitation te, then the exponential return -(Ee / (eps ta)) (e^(-eps (t - te)) - e^(-eps (tc - te))) to closure.
-Its shape comes from one number, Fant's Rd (1995): Ra = (-1 + 4.8 Rd) / 100, Rk = (22.4 + 11.8 Rd) / 100,
+Its shape comes from one number, Rd (the model's 1995 revision): Ra = (-1 + 4.8 Rd) / 100, Rk = (22.4 + 11.8 Rd) / 100,
 Rg = Rk / (4 (0.11 Rd / (0.5 + 1.2 Rk) - Ra)); then tp = 1 / (2 Rg), te = tp (1 + Rk), ta = Ra (in periods). Epsilon is
 solved from eps ta = 1 - e^(-eps (1 - te)) (Newton), alpha from zero net flow over the period (bisection: the open phase's
 area balances the return's), E0 from continuity at te. Thirteen rows, Rd 0.3 to 2.7, each sampled at 16384 points and
@@ -2446,7 +2446,7 @@ each period 1.2 to 3 times at random, pressed (Rd toward 0.35), uneven: creak.
 **RESON** is section 2's cascade (F5..F1, the nasal pole and zero, the parallel noise branch), its resonators recomputed
 when the frame moves. **FOF** (Rodet 1984) starts, at each closure, a grain per formant: sin(2 pi F t) e^(-pi B t)
 under a raised-cosine attack (2.2 to 3.8 ms, softer singing slower; F1's twice as long so its skirt does not bury F2),
-its amplitude the LF row's harmonic at F times the cascade's gain there. Up to six grains a formant overlap. Glassy and
+its amplitude the PULSE row's harmonic at F times the cascade's gain there. Up to six grains a formant overlap. Glassy and
 cheap. **TUBE** is a tube-section waveguide (scattering junctions) (`Tube.h`), the description at the top of that file:
 
 - Sections one tick long at twice the output rate (0.365 cm at 96 kHz: 48 for 17.5 cm, "about 44"); the junction
@@ -4450,8 +4450,9 @@ bus (Fx.cpp): the same code either way. Memory in `prepare()`; `process()` does 
     most RANGE (24 dB). LISTEN: the band alone.
   - **RING MOD**: the track times a carrier: FIXED (FREQ 30 Hz..3 kHz), NOTE (the track's newest note), KEY (the
     song's); there FREQ is +-24 semitones. DRIFT, SHAPE (sine to nearly square).
-  - **DIMENSION** (insert, send): the SDD-320: two BBD reads in antiphase, their difference added left and taken
-    right; the mono sum untouched. MODE (the four buttons), WIDTH, TONE.
+  - **SPACE** (insert, send): an early-1980s studio chorus that widens and stays in mono: two BBD reads in antiphase,
+    their difference added left and taken right; the mono sum untouched. MODE (the four buttons), WIDTH, TONE. (It
+    was DIMENSION until 2026-12-11: an older song's is read as SPACE, by `S.RENAMED` and by the engine.)
   - **TAPE**: 15 ips: DRIVE (saturation, the head bump at 65 Hz, the lost top), WOW (and flutter), HISS, **STOP**
     (PLAY or STOP: the transport slows to nothing over a beat, pitch and level falling, and starts again; meant to be
     automated). It uses the insert's CHOPPER ring.
@@ -4470,19 +4471,19 @@ bus (Fx.cpp): the same code either way. Memory in `prepare()`; `process()` does 
   the send's four parameters and a MIX (30 for the reverbs and echoes, 50 for the rest). An echo's TIME is its synced
   division (1/16..1 BAR). Its wet as the send's at RETURN 100. The delay memory is made off the audio thread the first
   time a song asks for it (`InsertProc::provision`, from `Engine::setSnapshot`); until then the insert passes dry.
-- **The send slot's list**: SPRING, HARMONIZER, ROTARY, DIMENSION, RESONATOR appended to `FX_TYPES` (the old
+- **The send slot's list**: SPRING, HARMONIZER, ROTARY, SPACE, RESONATOR appended to `FX_TYPES` (the old
   indexes hold). SPRING counts as a reverb (the chain puts it last, 3.1). A pack type picked on a slot starts at its
   own settings; a list setting (TANKS, INTERVAL, MODE, SPEED, NOTE) is a pick, on MIX and LO-RES.
 - **Destinations FX A P1..FX C P4** (`F_T_FXP`, group EFFECTS, appended): a send slot's four parameters, song-wide as
   FEED (every track's routes and lanes add). Named by the slot's effect: `EFFECT B · ROTARY · SPREAD`
   (`FX B · ROTARY · SPREAD` short). MOD's cluster is FX.
-- **The budget** (22.8): FX_COST SPRING 200, HARMONIZER 100, ROTARY 100, DIMENSION 40, RESONATOR 100. INS_COST
-  HARMONIZER 100, VOCODER 300, SPRING 200, ROTARY 100, WAH, TREMOLO, EXCITER, DE-ESSER, RING MOD, DIMENSION 40,
+- **The budget** (22.8): FX_COST SPRING 200, HARMONIZER 100, ROTARY 100, SPACE 40, RESONATOR 100. INS_COST
+  HARMONIZER 100, VOCODER 300, SPRING 200, ROTARY 100, WAH, TREMOLO, EXCITER, DE-ESSER, RING MOD, SPACE 40,
   FORMANT, TAPE, LO-FI 60, RESONATOR 100; a send's program as an insert what the send costs.
 - **SMART MIX** (SmartMix.cpp): each pack insert's level at its MIX from `packLevel` (its wet's power against the
   track's, and whether it adds as amplitude or as power); the sends' from `packSendDb`; SPRING's tail as a hall's of
   its LENGTH.
-- **Presets**: 13 send presets (DUB SPRING TANK, ROTARY FAST, DIMENSION D, THIRDS IN KEY, CHORD RESONATOR...), 58
+- **Presets**: 13 send presets (DUB SPRING TANK, ROTARY FAST, SPACE CHORUS, THIRDS IN KEY, CHORD RESONATOR...), 58
   insert presets (three to five a program: ROBOT VOICE, FUNK QUACK, HARMONIC TREM, DE-ESS, TAPE STOP, TELEPHONE...;
   HALL INSERT, PLATE ON THE VOICE, SLAP ECHO... for the sends' programs).
 - **Icons**: one each, drawn (tools/icons/src/m-fxpack.mjs): a note and its third, a string synth with its
@@ -4493,14 +4494,14 @@ bus (Fx.cpp): the same code either way. Memory in `prepare()`; `process()` does 
   and a TREMOLO on the guitar; funk an auto-WAH on the chords and a slapped bass; a HARMONIZER on trance's lead (a
   fifth) and pop's (a third in the key), never a singer's; a ROTARY on a gospel (FAST) or jazz (SLOW) organ; a
   VOCODER on synth-pop and electro chords, its key the singer, else the drums; an EXCITER on the lead and the chords
-  of a genre the evaluation found too dark (25: `B.TOO_DARK`); a DIMENSION on the 80s' pop chords. A light touch
-  (exciter, de-esser, Dimension, tape) only on a track with no insert yet; three at most; an insert a layer doubles
+  of a genre the evaluation found too dark (25: `B.TOO_DARK`); a SPACE on the 80s' pop chords. A light touch
+  (exciter, de-esser, SPACE, tape) only on a track with no insert yet; three at most; an insert a layer doubles
   goes on its double. What would push an insert past the DSP-88's budget is taken off, the last added first.
   Chants get none.
 - **Tests.** `s88fxpack` (ctest): HARMONIZER's shift and harmony in key, DETUNE, as a send; VOCODER's bands follow
   the key and are silent without it; SPRING rings, is dispersive, three tanks wide; ROTARY's speeds and inertia,
   BRAKE; WAH, TREMOLO (depth, SYNC 1/8, HARMONIC sums back), VIBRATO; EXCITER, FORMANT, DE-ESSER (and LISTEN), RING
-  MOD, DIMENSION (mono untouched), TAPE STOP and WOW, RESONATOR in key and on a chord, LO-FI's band; a HALL insert
+  MOD, SPACE (mono untouched), TAPE STOP and WOW, RESONATOR in key and on a chord, LO-FI's band; a HALL insert
   dry before provisioning, its tail after, MIX 0 exact; an ECHO insert synced; every program finite; a song with the
   pack renders the same twice and through the scalar voices; a keyed VOCODER heard; SMART MIX's estimate within
   1.5 dB of each insert's level. tests/ui: MIX (37) (the lists, VOCODER KEY and its refusal, one undo, HALL as an
@@ -4778,7 +4779,7 @@ modelled 4.4 and 2.1), and the difference between soft and hard is the instrumen
 ELEC GRAND, CUBE TINE, CUBE REED EP, CUBE HARPSI, CUBE CLAV. GUITARS, in PLUCK and BASS: CUBE NYLON, CUBE STEEL, CUBE
 CLEAN GTR, CUBE MUTED GTR, CUBE DRIVE GTR, CUBE FINGER BASS, CUBE PICK BASS, CUBE FRETLESS, CUBE SLAP BASS. Each is the
 cube on operator A (two voices a few cents apart, a piano's or a guitar's strings beating; one for a bass) and an
-**attack layer**, as 1987's LA synthesis did: operator B plays the library's own recording for its first 60 ms only
+**attack layer**, as a SPLICE operator does (57): operator B plays the library's own recording for its first 60 ms only
 (the hammer, the tine's tick, the quill, the pick). KEY moves X to the note's register: a cube's eight notes span lo
 to hi, so KEY (its +-24 semitones) routes at 2400 / (hi - lo) percent from X at middle C's place; VELOCITY moves Y
 100%; the operator's MORPH envelope walks Z (TIME) from 127 down, so the timbre starts at the strike and decays, and
@@ -6689,12 +6690,12 @@ ship; the recordings were deleted once the ROM was made. The rest of the ROM is 
 ### 47.2 How the singer sings it
 
 - **The voiced sound** is the cube read at the glottis's own phase (`Choir::cubeRun`), so the period's jitter, shimmer,
-  GROWL and FRY move it as they move the LF source; the pitch, the vibrato, SCOOP and OVERSHOOT are the singer's.
+  GROWL and FRY move it as they move the PULSE source; the pitch, the vibrato, SCOOP and OVERSHOOT are the singer's.
 - **X** follows the sung pitch (between the eight registers, linearly in semitones; held at the ends).
 - **Y** is where the frame's vowel lies along the arc: the nearest point to (q1, q2), Story's vowel plane, on the arc's
   four legs. So the word's vowel, the vowel arc (VOWEL ARC, its route and lane) and the coarticulation into a consonant
   all move it. OPEN, TONGUE and the vowel square do not (they shape a tract the cube does not have).
-- **Z** is the singer's EFFORT (velocity, SHAPE and EFFORT: section 21.2): 0 BREATHY, 50 STRAIGHT, 100 BELT. The LF
+- **Z** is the singer's EFFORT (velocity, SHAPE and EFFORT: section 21.2): 0 BREATHY, 50 STRAIGHT, 100 BELT. The PULSE
   source's tilt does not apply; the ±4 dB level does.
 - **The consonants**: where the tract closes (a consonant's constriction weight, M, L, V, Z ...) the cube gives way to
   RESON's voicing over the constriction's own transition; frication, bursts, aspiration and the breath are RESON's
@@ -7875,8 +7876,9 @@ clip dropped each way, undo).
 ## 57. SYNTHESIS: the kinds past DRUM (2026-12-11, roadmap 1c)
 
 Eight more kinds of operator, appended after MANGLE (saved songs hold the numbers; none moved): PHYS, ADD, SPECTRA,
-VECTOR, LA, SHAPER, FORMANT, CHAOS. Each is the smallest true version of its technique, and each has models, picked
-by the operator's `wave` as a DRUM's is.
+VECTOR, SPLICE, SHAPER, FORMANT, CHAOS. Each is the smallest true version of its technique, and each has models, picked
+by the operator's `wave` as a DRUM's is. (SPLICE was named LA until the fiction's names were settled, 2026-12-11: an older song's `LA` is read as
+SPLICE, by the screen's `S.RENAMED` and by the engine's `opType`.)
 
 One table says them all (`src/stellate88/Kinds.cpp`, `kind::Def`): a kind's models `{name, start, block, tick}`, its
 fields `{key, label, tip, models}` and its price in slots. A field is one of the operator's existing numbers under
@@ -7899,7 +7901,7 @@ TABLE X, TABLE Y and TABLE Z. A kind runs on the scalar path; the ones that take
 | | GRAINS | grains of a sample at the key's pitch: size, density, place, spray, pitch thrown, window (56.2) | |
 | VECTOR | JOYSTICK | four frames of a wavetable set at the corners, X and Y the stick | 4 |
 | | SEQUENCE, SHUFFLE | the set's frames in a row by the tempo (STEP), cut or cross-faded (XFADE); SHUFFLE picks by chance | |
-| LA | SAW, SQUARE, PULSE, TRIANGLE, SINE | a sampled attack (JOIN how long, MIX how loud), then the plain wave | 3 |
+| SPLICE | SAW, SQUARE, PULSE, TRIANGLE, SINE | a sampled attack (JOIN how long, MIX how loud), then the plain wave | 3 |
 | SHAPER | HARMONIC | a sine through the sum of the polynomials the bars ask for: bar n is harmonic n at full drive | 2 |
 | | CURVE | a sine through the drawn curve; ENV pushes it further with the envelope, BIAS off centre | |
 | FORMANT | FOF | a decaying burst of each of five formants, begun every period | 6 |
@@ -7927,12 +7929,12 @@ twice; a reed, a jet and a bow sustain at the key's pitch; a bell's partials are
 envelope; RESYNTH leans as its sample does; the freeze holds a spectrum, the stretch keeps the pitch; a formant stays
 put across the keys; the maps go from a square to noise). With 57.1 to 57.5: CHORUS off is the old sound bit for bit; a doubled voice at
 x2.01 and x3.17 lands there; three voices spread to x1.01 on two keys; the kinds' unison beats (SHAPER), keeps its
-formants (FOF), stays bounded (LA, VECTOR) and leaves a kind without it as it was (a reed at unison 4 is unison 1);
+formants (FOF), stays bounded (SPLICE, VECTOR) and leaves a kind without it as it was (a reed at unison 4 is unison 1);
 RELEASE VEL from the sequencer and MIDI, channel and poly PRESSURE; JET in tune within 10 cents from C2 to C6.
 
 The kinds' icons (tools/icons/src/p-kinds.mjs, each drawn at 32, 24, 16 and 12): PHYS a row of organ pipes on
 their wind chest, ADD the partials as bars on a scope, SPECTRA a prism parting a beam into its colours, VECTOR a
-joystick, LA a scope whose wave starts ragged and settles into a sine, SHAPER a scope with an S-shaped transfer
+joystick, SPLICE a scope whose wave starts ragged and settles into a sine, SHAPER a scope with an S-shaped transfer
 curve on its axes, FORMANT a pair of open lips, CHAOS a double pendulum.
 
 ### 57.1 CHORUS: unison by ratio
@@ -7955,7 +7957,7 @@ A model marked `uni` in the table (`M.KINDS[k].uni`, a mask per model, from the 
 copies of itself: copy u keeps its state in the operator's memory at u x 2 KB (the copies and the memory cannot
 both be had, so only models that keep nothing in the memory take it), starts at a golden-ratio share of the period
 so the copies do not sum to one loud click, and is spread by DETUNE or CHORUS as an oscillator is. Each copy uses the
-same seed, so SHUFFLE's copies pick the same frames. The ones that have it: SHAPER (HARMONIC, CURVE), LA (all five),
+same seed, so SHUFFLE's copies pick the same frames. The ones that have it: SHAPER (HARMONIC, CURVE), SPLICE (all five),
 FORMANT FOF and VOSIM (each copy a pulse train at its own pitch, the formants held), VECTOR SEQUENCE and SHUFFLE.
 The ones that do not, and why: PHYS (one body in the memory, its delay line or its bank of modes; an ensemble of
 bodies is more notes), ADD (sixteen oscillators already, the dearest to multiply), SPECTRA (the phase vocoder's

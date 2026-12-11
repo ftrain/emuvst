@@ -1,4 +1,4 @@
-// LA: linear arithmetic synthesis (Kinds.h), 1987's way round a small sample memory. The ear places a sound by its
+// SPLICE: a sampled attack spliced onto a synthesised sustain (Kinds.h), 1987's way round a small sample memory. The ear places a sound by its
 // first moments, so those are sampled (the operator's sample: a bow's bite, a breath, a hammer), and the rest, which
 // would cost the memory, is a plain synthesised wave (the model: SAW, SQUARE, PULSE, TRIANGLE, SINE) through a
 // low-pass. JOIN is how long the attack plays before the sustain has taken over; the two cross as it ends.
@@ -10,7 +10,7 @@ namespace s88 {
 namespace kind {
 namespace {
 
-struct La {
+struct Splice {
     const Sample* smp;
     double sp, srate, ph, inc;
     float age, join, mix, lpK, lp, pw;
@@ -23,7 +23,7 @@ inline float blep(double t, double dt) { // a step's corner rounded over two sam
     return 0;
 }
 void set(Mem m, const Ctl& c) {
-    La& a = state<La>(m);
+    Splice& a = state<Splice>(m);
     const Op& o = *c.op;
     a.smp = c.smp != nullptr && c.smp->length() > 2 ? c.smp : nullptr;
     a.inc = c.hz / c.sr;
@@ -36,7 +36,7 @@ void set(Mem m, const Ctl& c) {
     a.pw = clip(o.pw, 5, 95) / 100;
 }
 void begin(Mem m, const Ctl& c, int wave) {
-    La& a = state<La>(m);
+    Splice& a = state<Splice>(m);
     a.wave = wave;
     a.ph = double(c.phase);
     if (c.smp != nullptr) a.sp = double(clip(c.op->start, 0, 100)) / 100 * double(c.smp->length()) * 0.95;
@@ -49,7 +49,7 @@ void startTri(Mem m, const Ctl& c) { begin(m, c, 3); }
 void startSine(Mem m, const Ctl& c) { begin(m, c, 4); }
 
 float tick(Mem m, float pm) {
-    La& a = state<La>(m);
+    Splice& a = state<Splice>(m);
     // the attack: the sample, until JOIN and half as long again fading
     float att = 0;
     const float fade = a.age < a.join ? 1.f : 1 - (a.age - a.join) / (a.join * 0.5f + 64);
@@ -86,10 +86,10 @@ float tick(Mem m, float pm) {
 }
 
 } // namespace
-const Model LA_SAW = { "SAW", startSaw, set, tick, true };
-const Model LA_SQUARE = { "SQUARE", startSquare, set, tick, true };
-const Model LA_PULSE = { "PULSE", startPulse, set, tick, true };
-const Model LA_TRIANGLE = { "TRIANGLE", startTri, set, tick, true };
-const Model LA_SINE = { "SINE", startSine, set, tick, true };
+const Model SPLICE_SAW = { "SAW", startSaw, set, tick, true };
+const Model SPLICE_SQUARE = { "SQUARE", startSquare, set, tick, true };
+const Model SPLICE_PULSE = { "PULSE", startPulse, set, tick, true };
+const Model SPLICE_TRIANGLE = { "TRIANGLE", startTri, set, tick, true };
+const Model SPLICE_SINE = { "SINE", startSine, set, tick, true };
 } // namespace kind
 } // namespace s88

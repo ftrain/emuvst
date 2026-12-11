@@ -10,7 +10,7 @@ namespace {
 void lend(kind::Ctl& c, const Op& o, const Bank& bank, int note) {
     c.op = &o;
     c.wave = o.wave;
-    if (o.type == OP_ADD || o.type == OP_SPECTRA || o.type == OP_LA || o.type == OP_FORMANT) { // (the zone under the key, as a SAMPLE's)
+    if (o.type == OP_ADD || o.type == OP_SPECTRA || o.type == OP_SPLICE || o.type == OP_FORMANT) { // (the zone under the key, as a SAMPLE's)
         int rr = 0;
         const int at = bank.pick(o.sample, note, 100, 0, rr, 0);
         const Sample* sm = at >= 0 && size_t(at) < bank.samples.size() ? &bank.samples[size_t(at)] : nullptr;

@@ -32,7 +32,7 @@
 {"name":"THIRDS IN KEY","fx":{"type":"HARMONIZER","p":[16,1,0,40],"ret":50,"sync":0}},
 {"name":"ROTARY SLOW","fx":{"type":"ROTARY","p":[1,20,60,50],"ret":70,"sync":0}},
 {"name":"ROTARY FAST","fx":{"type":"ROTARY","p":[2,25,70,50],"ret":70,"sync":0}},
-{"name":"DIMENSION D","fx":{"type":"DIMENSION","p":[1,100,60,50],"ret":60,"sync":0}},
-{"name":"DIMENSION DEEP","fx":{"type":"DIMENSION","p":[3,100,50,50],"ret":60,"sync":0}},
+{"name":"SPACE CHORUS","fx":{"type":"SPACE","p":[1,100,60,50],"ret":60,"sync":0}},
+{"name":"SPACE DEEP","fx":{"type":"SPACE","p":[3,100,50,50],"ret":60,"sync":0}},
 {"name":"KEY RESONATOR","fx":{"type":"RESONATOR","p":[0,0,75,35],"ret":50,"sync":0}},
 {"name":"CHORD RESONATOR","fx":{"type":"RESONATOR","p":[2,0,85,30],"ret":50,"sync":0}}]

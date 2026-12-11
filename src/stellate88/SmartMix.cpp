@@ -46,7 +46,7 @@ PackLevel packLevel(int type, const float* p) {
     case INS_FORMANT: r.wet = db(-7.5); break;
     case INS_DEESSER: r.wet = pk(3, 2) ? db(-30) : 1; r.correlated = !pk(3, 2); break;
     case INS_RINGMOD: r.wet = 0.5 + 0.45 * u(3); r.correlated = false; break;
-    case INS_DIMENSION: r.wet = db(0.7 * u(1)); break;
+    case INS_SPACE: r.wet = db(0.7 * u(1)); break;
     case INS_TAPE: r.wet = 1; break;
     case INS_RESONATOR: r.wet = db(8); r.correlated = false; break; // (a part in tune with it rings: more than noise would)
     case INS_VINYL: r.wet = 1; break;
@@ -124,7 +124,7 @@ double packSendDb(const FxSlot& x) {
     case FX_SPRING: return 10 * s88m::log10(packLevel(INS_SPRING, p).wet);
     case FX_HARMONIZER: return 10 * s88m::log10(packLevel(INS_HARMONIZER, p).wet);
     case FX_ROTARY: return 10 * s88m::log10(packLevel(INS_ROTARY, p).wet);
-    case FX_DIMENSION: return 3; // (it carries the dry)
+    case FX_SPACE: return 3; // (it carries the dry)
     case FX_RESONATOR: return 0;
     default: return 0;
     }

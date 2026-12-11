@@ -60,9 +60,9 @@ const Field VECTOR_FIELDS[] = {
     { "dens", "STEP", "How long each wave lasts, by the tempo: short to long", 0x6 },
     { "damp", "XFADE", "Steps cut hard, or each wave fading into the next", 0x6 },
 };
-// ---- LA: linear arithmetic. A sampled attack joined to a synthesised sustain
-const Model LA_MODELS[] = { LA_SAW, LA_SQUARE, LA_PULSE, LA_TRIANGLE, LA_SINE };
-const Field LA_FIELDS[] = {
+// ---- SPLICE: a sampled attack spliced onto a synthesised sustain
+const Model SPLICE_MODELS[] = { SPLICE_SAW, SPLICE_SQUARE, SPLICE_PULSE, SPLICE_TRIANGLE, SPLICE_SINE };
+const Field SPLICE_FIELDS[] = {
     { "sample", "ATTACK", "The sampled attack", 0 },
     { "pos", "JOIN", "How long the attack plays before the sustain takes over", 0 },
     { "posY", "TONE", "How bright the sustain is", 0 },
@@ -107,7 +107,7 @@ const Def DEFS[] = {
     S88_KIND("ADD", "Additive: partials with their own envelopes", 6, ADD_MODELS, ADD_FIELDS),
     S88_KIND("SPECTRA", "Phase vocoder and grains: stretch, freeze, scatter", 12, SPECTRA_MODELS, SPECTRA_FIELDS),
     S88_KIND("VECTOR", "Four waves by joystick, or in sequence", 4, VECTOR_MODELS, VECTOR_FIELDS),
-    S88_KIND("LA", "A sampled attack, a synthesised sustain", 3, LA_MODELS, LA_FIELDS),
+    S88_KIND("SPLICE", "A sampled attack, a synthesised sustain", 3, SPLICE_MODELS, SPLICE_FIELDS),
     S88_KIND("SHAPER", "Waveshaping: harmonic bars and drawn curves", 2, SHAPER_MODELS, SHAPER_FIELDS),
     S88_KIND("FORMANT", "Formant waves: FOF, VOSIM, LPC", 6, FORMANT_MODELS, FORMANT_FIELDS),
     S88_KIND("CHAOS", "Chaotic oscillators and maps", 2, CHAOS_MODELS, CHAOS_FIELDS),

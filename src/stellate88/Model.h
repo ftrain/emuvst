@@ -26,7 +26,7 @@ constexpr int numFx = 3;
 // OP_MANGLE: a version 3 song's MANGLE operator (its chain moved onto the operator to its left by the migration to
 // version 4, Song3.cpp migrateSong); never made now, and if met, played as OFF. Its place kept: tables count by kind
 enum OpType { OP_OFF, OP_OSC, OP_FM, OP_TABLE, OP_PD, OP_PLUCK, OP_SAMPLE, OP_VOICE, OP_DRUM, OP_MANGLE,
-              OP_PHYS, OP_ADD, OP_SPECTRA, OP_VECTOR, OP_LA, OP_SHAPER, OP_FORMANT, OP_CHAOS, // (roadmap 1c, section 57: Kinds.h; a kind's WAVE is its model)
+              OP_PHYS, OP_ADD, OP_SPECTRA, OP_VECTOR, OP_SPLICE, OP_SHAPER, OP_FORMANT, OP_CHAOS, // (roadmap 1c, section 57: Kinds.h; a kind's WAVE is its model)
               OP_TYPE_COUNT };
 // PULSE&TRI and PULSE&TRI&SAW (section 24): the STELLATE 84's other AND-ed waves, at 11 and 12 (8..10 were version 1's tables:
 // an OSC with one of those loads as a TABLE)
@@ -58,7 +58,7 @@ enum GlideMode { GM_ALWAYS, GM_LEGATO, GM_SLIDE };
 enum TrackMode { MODE_POLY, MODE_MONO, MODE_DRUMS = 3, MODE_AUDIO = 4 }; // (2 is not used). AUDIO: clips on the song's bars (section 44)
 enum FxType { FX_OFF, FX_HALL, FX_PLATE, FX_ROOM, FX_GATED, FX_ECHO, FX_PINGPONG, FX_ENSEMBLE, FX_FLANGER, FX_PHASER, FX_CRUSHER, FX_DRIVE,
               FX_TAPE, FX_SHIMMER, FX_REVERSE,
-              FX_SPRING, FX_HARMONIZER, FX_ROTARY, FX_DIMENSION, FX_RESONATOR, // (the effects pack, section 37: appended)
+              FX_SPRING, FX_HARMONIZER, FX_ROTARY, FX_SPACE, FX_RESONATOR, // (the effects pack, section 37: appended)
               FX_COUNT };
 // the reverbs (a chain puts them last, section 3.1): HALL PLATE ROOM GATED SHIMMER REVERSE SPRING
 inline bool isReverbFx(int t) { return t == FX_HALL || t == FX_PLATE || t == FX_ROOM || t == FX_GATED || t == FX_SHIMMER || t == FX_REVERSE || t == FX_SPRING; }
@@ -69,7 +69,7 @@ enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRU
                   INS_FUZZ, INS_DOUBLER, INS_NGATE, // (NOISE GATE, section 35: before the pack, whose code takes every type from HARMONIZER on)
                   // the effects pack (section 37: FxPack.h), then the send slots' programs as inserts (their code, Fx.cpp)
                   INS_HARMONIZER, INS_VOCODER, INS_SPRING, INS_ROTARY, INS_WAH, INS_TREMOLO, INS_EXCITER, INS_FORMANT, INS_DEESSER,
-                  INS_RINGMOD, INS_DIMENSION, INS_TAPE, INS_RESONATOR, INS_LOFI, INS_VINYL,
+                  INS_RINGMOD, INS_SPACE, INS_TAPE, INS_RESONATOR, INS_LOFI, INS_VINYL,
                   INS_HALL, INS_PLATE, INS_ROOM, INS_GATED, INS_SHIMMER, INS_REVERSE, INS_ECHO, INS_PINGPONG, INS_TAPEECHO,
                   INS_ENSEMBLE, INS_FLANGER, INS_PHASER,
                   // the effects that were obviously bad in retrospect (section 37.1: Doomed.h; AUTO-TALENT the HARMONIZER's
@@ -80,7 +80,7 @@ enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRU
                   INS_COUNT };
 // an insert that runs a send slot's program (HALL .. PHASER: FxSlotProc, its MIX the dry and wet): its FxType, else FX_OFF
 int insertSendFx(int insType);
-// an insert that runs one of the pack's send-capable programs (SPRING, HARMONIZER, ROTARY, DIMENSION, RESONATOR): its FxType
+// an insert that runs one of the pack's send-capable programs (SPRING, HARMONIZER, ROTARY, SPACE, RESONATOR): its FxType
 int insertPackFx(int insType);
 // the dynamics that hear a key (section 35): COMPRESSOR and NOISE GATE
 inline bool insertKeyed(int type) { return type == INS_COMPRESSOR || type == INS_NGATE; }
@@ -229,8 +229,8 @@ struct Op {
     VoiceTypeInfo voice {};
     bool ownVoice = false;
     // the singing voice (spec section 21). engine: every singer's (0 KLATT, 1 TUBE, 2 FOF, 3 CUBE: section 47) unless its own (seng, -1: as
-    // engine) says; glottis: 0 the LF model, 1 WAVE (this operator's table, its frames by posZ). len: the tract in cm
-    // (13..19; 0: as the voice type has it). rd: Fant's Rd (0.3 pressed .. 2.7 breathy). The vowel square is pos, posY
+    // engine) says; glottis: 0 PULSE (the four-parameter glottal pulse), 1 WAVE (this operator's table, its frames by posZ). len: the tract in cm
+    // (13..19; 0: as the voice type has it). rd: the pulse's Rd (0.3 pressed .. 2.7 breathy). The vowel square is pos, posY
     // (0..127 each; its path the morph) and vsq how far the vowels go to it. The vibrato's depth is speech.vib. singRing
     // is the RING control (JSON "singRing"; "ring" is the STELLATE 84's ring modulation below)
     int engine = 3, glottis = 0; // (CUBE by default, roadmap Voices you design 3: "The cube voice is excellent"; KLATT where the song says 0)

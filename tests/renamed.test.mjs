@@ -38,4 +38,25 @@ T('a factory sound saved under its old name loads under the new one: a track\'s,
   for (const [was, now] of Object.entries(S.RENAMED.patch)) { assert(has(now), now + ' is a preset (was ' + was + ')'); assert(!has(was), was + ' is gone'); }
 });
 
+T('an operator\'s kind, an effect\'s program, a sample and a set under their old names load under the new ones; every new one is the machine\'s', () => {
+  const R = S.RENAMED, M = window.S88;
+  const kinds = Object.keys(R.type).filter(k => !M.FX_TYPES.includes(R.type[k]) && !M.INSERT_TYPES.some(x => x.name === R.type[k]));
+  const fxs = Object.keys(R.type).filter(k => !kinds.includes(k));
+  const op = type => ({ type, wave: 0, sample: Object.keys(R.sample)[0] || 'GRAND PIANO', table: Object.keys(R.table)[0] || 'SAW' });
+  const old = song({ fx: fxs.map(type => ({ type, p: [50, 50, 50, 50], ret: 70 })), tracks: [
+    { name: 'T', mode: 0, patch: window.S88.patch({ name: 'MINE', ops: kinds.map(op) }), inserts: fxs.filter(t => M.INSERT_TYPES.some(x => x.name === t)).map(type => ({ type })),
+      patterns: [{ name: 'A', len: 16, notes: [] }] }] });
+  const m = S.migrate(old);
+  assert.deepStrictEqual(m.tracks[0].patch.ops.slice(0, kinds.length).map(o => o.type), kinds.map(k => R.type[k]));
+  for (const o of m.tracks[0].patch.ops.slice(0, kinds.length)) { if (Object.keys(R.sample).length) assert.strictEqual(o.sample, Object.values(R.sample)[0]); if (Object.keys(R.table).length) assert.strictEqual(o.table, Object.values(R.table)[0]); }
+  assert.deepStrictEqual(m.fx.slice(0, fxs.length).map(x => x.type), fxs.map(k => R.type[k]));
+  assert.deepStrictEqual(m.tracks[0].inserts.map(x => x.type), fxs.filter(t => M.INSERT_TYPES.some(x => x.name === t)).map(k => R.type[k]));
+  assert.deepStrictEqual(S.validate(m), []);
+  assert.deepStrictEqual(S.migrate(m).tracks[0].patch.ops.map(o => o.type), m.tracks[0].patch.ops.map(o => o.type), 'the same twice');
+  for (const [was, now] of Object.entries(R.type)) { assert(M.OPTYPES.includes(now) || M.FX_TYPES.includes(now) || M.INSERT_TYPES.some(x => x.name === now), now + ' is the machine\'s (was ' + was + ')'); assert(!M.OPTYPES.includes(was) && !M.FX_TYPES.includes(was) && !M.INSERT_TYPES.some(x => x.name === was), was + ' is gone'); }
+  const fs = require('node:fs'), groups = new Set(JSON.parse(fs.readFileSync(new URL('../ui/samples.json', import.meta.url), 'utf8')).map(x => x.group)), sets = new Set(JSON.parse(fs.readFileSync(new URL('../ui/tables.json', import.meta.url), 'utf8')).map(x => x.name));
+  for (const [was, now] of Object.entries(R.sample)) { assert(groups.has(now), now + ' is a sample (was ' + was + ')'); assert(!groups.has(was), was + ' is gone'); }
+  for (const [was, now] of Object.entries(R.table)) { assert(sets.has(now), now + ' is a set (was ' + was + ')'); assert(!sets.has(was), was + ' is gone'); }
+});
+
 console.log(n + ' ok');

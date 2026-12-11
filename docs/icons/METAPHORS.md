@@ -141,7 +141,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `T_ADD` | 12, 16, 24, 32 | the drawbars of an organ, pulled out: partials added up | op.kind, op.resynth, operator card (v-sound), lo-sound:175 |
 | `T_SPECTRA` | 12, 16, 24, 32 | a prism parting a beam into its colours: a sound held as its spectrum | op.kind, operator card (v-sound), lo-sound:175 |
 | `T_VECTOR` | 12, 16, 24, 32 | a joystick: four sources mixed by where it leans | op.kind, operator card (v-sound), lo-sound:175 |
-| `T_LA` | 12, 16, 24, 32 | a scope whose wave starts ragged and settles into a sine: a sampled attack on a synthesised sustain | op.kind, operator card (v-sound), lo-sound:175 |
+| `T_SPLICE` | 12, 16, 24, 32 | a scope whose wave starts ragged and settles into a sine: a sampled attack on a synthesised sustain | op.kind, operator card (v-sound), lo-sound:175 |
 | `T_SHAPER` | 12, 16, 24, 32 | a scope showing an S-shaped transfer curve: a sine bent through it | op.kind, operator card (v-sound), lo-sound:175 |
 | `T_FORMANT` | 12, 16, 24, 32 | a pair of open lips: formants, the mouth shaping a vowel | op.kind, operator card (v-sound), lo-sound:175 |
 | `T_CHAOS` | 12, 16, 24, 32 | a double pendulum: two arms that never swing the same way twice | op.kind, operator card (v-sound), lo-sound:175 |
@@ -202,7 +202,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `fx:FORMANT` | 12, 16 | an open mouth, its lips round a vowel: the formants | fx.type |
 | `fx:DE-ESSER` | 12, 16 | an S, a hiss, struck through in red: the esses taken down | fx.type |
 | `fx:RING MOD` | 12, 16 | a ring with a cross in it: the ring modulator's sign, two signals multiplied | fx.type |
-| `fx:DIMENSION` | 12, 16 | a rack unit with four push buttons in a row: the Dimension's four modes | fx.type |
+| `fx:SPACE` | 12, 16 | a rack unit with four push buttons in a row: the chorus's four modes | fx.type |
 | `fx:TAPE` | 12, 16 | a cassette, its tape wound on the left hub: tape (its warmth, its hiss) | fx.type |
 | `fx:RESONATOR` | 12, 16 | a tuning fork, ringing: the resonator | fx.type |
 | `fx:VINYL` | 12, 16 | a record seen from above, its label in the middle, a tone arm on it: a record on a turntable | fx.type |

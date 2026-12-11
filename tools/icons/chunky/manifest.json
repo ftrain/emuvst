@@ -3986,28 +3986,28 @@
     },
     {
       "num": 140,
-      "id": "fx:DIMENSION",
+      "id": "fx:SPACE",
       "group": "Effects: inserts and sends",
       "sizes": [
         12,
         16
       ],
       "requested": "HI-RES 12",
-      "metaphor": "a rack unit with four push buttons in a row: the Dimension's four modes",
+      "metaphor": "a rack unit with four push buttons in a row: the chorus's four modes",
       "batch": 3,
       "files": [
         {
           "width": 12,
           "height": 12,
-          "path": "icons/140-fx-dimension/12.png"
+          "path": "icons/140-fx-space/12.png"
         },
         {
           "width": 16,
           "height": 16,
-          "path": "icons/140-fx-dimension/16.png"
+          "path": "icons/140-fx-space/16.png"
         }
       ],
-      "master": "masters/icons/140-fx-dimension.png"
+      "master": "masters/icons/140-fx-space.png"
     },
     {
       "num": 141,

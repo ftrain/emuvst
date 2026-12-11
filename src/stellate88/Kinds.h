@@ -1,4 +1,4 @@
-// The synthesis kinds past the first nine (roadmap 1c; docs/STELLATE88.md section 57): PHYS, ADD, SPECTRA, VECTOR, LA,
+// The synthesis kinds past the first nine (roadmap 1c; docs/STELLATE88.md section 57): PHYS, ADD, SPECTRA, VECTOR, SPLICE,
 // SHAPER, FORMANT and CHAOS. Each is an operator type whose WAVE picks a model (as a DRUM's picks its circuit); each
 // model is three functions over a voice's operator's memory, in a file of its own. The table here is the whole of a
 // kind: its name, its price in the pool (section 22), its models and the fields its editor shows. The screens build
@@ -99,7 +99,7 @@ extern const Model STRETCH, FREEZE, SMEAR;                                   // 
 extern const Model GRAINS;                                                   // Granular.cpp
 long grainsBegun(const void* st); // a GRAINS model's grains begun since its note (its state; the tests count them)
 extern const Model JOYSTICK, SEQUENCE, SHUFFLE;                              // Vector.cpp
-extern const Model LA_SAW, LA_SQUARE, LA_PULSE, LA_TRIANGLE, LA_SINE;        // LinearArith.cpp
+extern const Model SPLICE_SAW, SPLICE_SQUARE, SPLICE_PULSE, SPLICE_TRIANGLE, SPLICE_SINE;        // Splice.cpp
 extern const Model HARMONIC, CURVE;                                         // Shaper.cpp
 extern const Model FOF, VOSIM, LPC, LPC_SAMPLE;                              // Fof.cpp, Vosim.cpp, Lpc.cpp
 extern const Model BUTTERFLY, SPIRAL, LOGISTIC, BOOMERANG;                         // Chaos.cpp

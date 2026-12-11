@@ -346,16 +346,17 @@ int main(int argc, char** argv) {
         check(std::fabs(std::log((bright(0.1) + 1e-6) / (bright(0.6) + 1e-6))) > 0.05 || std::fabs(std::log((bright(0.6) + 1e-6) / (bright(1.1) + 1e-6))) > 0.05, "SEQUENCE: the wave changes a step at a time (" + num(bright(0.1)) + ", " + num(bright(0.6)) + ", " + num(bright(1.1)) + ")");
     }
 
-    // ---------------------------------------------------------------- LA
+    // ---------------------------------------------------------------- SPLICE
     {
         const int n = 57;
         const std::string att = ",\"sample\":\"XYLOPHONE\",\"pos\":40,\"posY\":127";
-        const auto la = render(song(op("LA", 0, att + ",\"snap\":100"), note(n, 28)), 3.0), dry = render(song(op("LA", 0, att + ",\"snap\":0"), note(n, 28)), 3.0);
+        const auto la = render(song(op("SPLICE", 0, att + ",\"snap\":100"), note(n, 28)), 3.0), dry = render(song(op("SPLICE", 0, att + ",\"snap\":0"), note(n, 28)), 3.0);
         double diffEarly = 0, diffLate = 0;
         for (size_t i = 0; i < size_t(0.1 * SR); ++i) diffEarly = std::max(diffEarly, double(std::fabs(la[i] - dry[i])));
         for (size_t i = size_t(1.5 * SR); i < size_t(2.5 * SR); ++i) diffLate = std::max(diffLate, double(std::fabs(la[i] - dry[i])));
-        check(diffEarly > 0.01 && diffLate < 1e-6, "LA: the sampled attack is the note's first moments only");
+        check(diffEarly > 0.01 && diffLate < 1e-6, "SPLICE: the sampled attack is the note's first moments only");
         check(rms(la, 2.0, 2.5) > 0.02 && std::fabs(cents(pitch(la, 2.0, 2.5), hzOf(n))) < 5 && at(la, hzOf(n) * 2, 2.0, 2.5) > 0.3 * at(la, hzOf(n), 2.0, 2.5), "and a synthesised saw sustains after it, at the key's pitch");
+        check(render(song(op("LA", 0, att + ",\"snap\":100"), note(n, 28)), 3.0) == la, "an older song's kind LA (SPLICE's name before) plays as SPLICE");
     }
 
     // ---------------------------------------------------------------- SHAPER
@@ -445,10 +446,10 @@ int main(int argc, char** argv) {
         double best = 0, pf = 0;
         for (double hz = 300; hz < 1200; hz += 10) { const double v = at(f3, hz, 0.5, 1.5); if (v > best) { best = v; pf = hz; } }
         check(rms(f3, 0.5, 1.5) > 0.005 && std::fabs(pf - 650) < 220, "FOF in unison: a choir of three, the vowel A's formant where it was (" + num(pf) + " Hz)");
-        for (const char* m : { "0", "1", "2" }) { // LA, VECTOR's sequence: in unison, still in range and the same twice
-            const std::string t = std::string(m) == "0" ? "LA" : "VECTOR";
-            const std::string more = t == "LA" ? SMP : ",\"table\":\"DRAWBARS\"";
-            const std::string sg = song(op(t, t == "LA" ? std::atoi(m) : 1 + std::atoi(m) % 2, more + ",\"unison\":4,\"detune\":15"), note(n, 16));
+        for (const char* m : { "0", "1", "2" }) { // SPLICE, VECTOR's sequence: in unison, still in range and the same twice
+            const std::string t = std::string(m) == "0" ? "SPLICE" : "VECTOR";
+            const std::string more = t == "SPLICE" ? SMP : ",\"table\":\"DRAWBARS\"";
+            const std::string sg = song(op(t, t == "SPLICE" ? std::atoi(m) : 1 + std::atoi(m) % 2, more + ",\"unison\":4,\"detune\":15"), note(n, 16));
             const auto a = render(sg, 1.5), b = render(sg, 1.5);
             check(a == b && finite(a) && peak(a) < 1.2 && rms(a, 0.3, 1.0) > 2e-3, t + " in unison sounds, in range, the same twice");
         }

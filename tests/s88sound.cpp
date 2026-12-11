@@ -482,7 +482,7 @@ int main(int argc, char** argv) {
         writeWav("s88_choir_ah.wav", x);
         basic("choir AH", x, 0.05, 1.0);
         const double f0 = pitchOf(x, size_t(0.4 * SR), 8192, 60, 300);
-        // (the harmonics' envelope's peaks, tests/Formants.h: an LPC of order 14 took the strong fundamental of the LF
+        // (the harmonics' envelope's peaks, tests/Formants.h: an LPC of order 14 took the strong fundamental of the PULSE
         // glottis, spec 21, for a formant and merged F1 and F2)
         const auto fm = fmeas::formants(x, size_t(0.4 * SR), 16384, f0, SR);
         std::printf("     AH at A2: F0 %.2f Hz; formants:", f0);

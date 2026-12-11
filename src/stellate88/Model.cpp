@@ -65,11 +65,11 @@ int lfoDivOfSync(int sync) { // SYNC_BEATS' order (FREE, 4 BARS, 2 BARS, 1 BAR, 
 const double DIV_STEPS[5] = { 2, 1, 0.5, 4.0 / 3, 2.0 / 3 };
 const double ECHO_BEATS[6] = { 0.25, 0.5, 0.75, 1, 1.5, 2 };
 const char* const FX_NAMES[FX_COUNT] = { "OFF", "HALL", "PLATE", "ROOM", "GATED", "ECHO", "PING-PONG", "ENSEMBLE", "FLANGER", "PHASER", "CRUSHER", "DRIVE",
-                                         "TAPE ECHO", "SHIMMER", "REVERSE", "SPRING", "HARMONIZER", "ROTARY", "DIMENSION", "RESONATOR" };
+                                         "TAPE ECHO", "SHIMMER", "REVERSE", "SPRING", "HARMONIZER", "ROTARY", "SPACE", "RESONATOR" };
 const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "FILTER", "DRIVE", "CRUSHER", "AUTOPAN", "COMPRESSOR", "TRANSIENT",
                                               "FUZZ", "DOUBLER", "NOISE GATE",
                                               "HARMONIZER", "VOCODER", "SPRING", "ROTARY", "WAH", "TREMOLO", "EXCITER", "FORMANT", "DE-ESSER",
-                                              "RING MOD", "DIMENSION", "TAPE", "RESONATOR", "LO-FI", "VINYL",
+                                              "RING MOD", "SPACE", "TAPE", "RESONATOR", "LO-FI", "VINYL",
                                               "HALL", "PLATE", "ROOM", "GATED", "SHIMMER", "REVERSE", "ECHO", "PING-PONG", "TAPE ECHO",
                                               "ENSEMBLE", "FLANGER", "PHASER",
                                               "PING-PONG II", "MAIL ECHO", "WIDER", "SPONSOR DUCK", "LAUGH TRACK", "VHS", "AUTO-TALENT", "SHOEBOX",
@@ -87,6 +87,7 @@ int mc::nativeType(const std::string& name, int* mode) {
     }
     if (mode) *mode = m;
     for (int t = INS_OFF + 1; t < INS_COUNT; ++t) if (t != INS_USER && base == INSERT_NAMES[t]) return t;
+    if (base == "DIMENSION") return INS_SPACE; // (SPACE's name in an older program)
     return -1;
 }
 int mc::nativeCost(const std::string& name) { const int t = nativeType(name); return t < 0 ? -1 : INS_COST[t]; }
@@ -102,7 +103,7 @@ int insertSendFx(int t) {
 int insertPackFx(int t) {
     switch (t) {
     case INS_SPRING: return FX_SPRING; case INS_HARMONIZER: return FX_HARMONIZER; case INS_ROTARY: return FX_ROTARY;
-    case INS_DIMENSION: return FX_DIMENSION; case INS_RESONATOR: return FX_RESONATOR;
+    case INS_SPACE: return FX_SPACE; case INS_RESONATOR: return FX_RESONATOR;
     default: return FX_OFF;
     }
 }
@@ -130,7 +131,7 @@ const int FX_COST[FX_COUNT] = {
     200, // SPRING
     100, // HARMONIZER
     100, // ROTARY
-    40,  // DIMENSION
+    40,  // SPACE
     100, // RESONATOR
 };
 const int INS_COST[INS_COUNT] = {
@@ -157,7 +158,7 @@ const int INS_COST[INS_COUNT] = {
     60,  // FORMANT
     40,  // DE-ESSER
     40,  // RING MOD
-    40,  // DIMENSION
+    40,  // SPACE
     60,  // TAPE
     100, // RESONATOR
     60,  // LO-FI
@@ -181,7 +182,7 @@ const char* const SMOOTH_NAMES[numSmooth] = { "JUMP", "STEP", "1/4", "1 BAR", "2
 const double SMOOTH_STEPS[numSmooth] = { 0, -1, 4, 16, 32, 64, 8, 128 };
 const double STUTTER_STEPS[numStutterLen] = { 4, 2, 1, 0.5, 4 };
 const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", "PD", "PLUCK", "SAMPLE", "VOICE", "DRUM", "MANGLE",
-                                                   "PHYS", "ADD", "SPECTRA", "VECTOR", "LA", "SHAPER", "FORMANT", "CHAOS" };
+                                                   "PHYS", "ADD", "SPECTRA", "VECTOR", "SPLICE", "SHAPER", "FORMANT", "CHAOS" };
 // slots per sounding operator (per unison voice, per singer): section 22 has the reasoning
 // (MANGLE: version 3's MANGLE operator, read only by the migration to version 4: it costs nothing and plays as OFF)
 // (2026-12-09, made honest by measuring: a DRUM, 2 before, takes about 90 ns a sample, as a VOICE does: 6)
@@ -331,6 +332,7 @@ Env envFrom(const Json& j, Env d) {
 int opType(const Json& j) {
     const std::string t = j.str("OFF");
     for (int i = 0; i < OP_TYPE_COUNT; ++i) if (t == OP_TYPE_NAMES[i]) return i == OP_MANGLE ? OP_OFF : i; // (version 3's MANGLE: migrated away; met anyway, silent)
+    if (t == "LA") return OP_SPLICE; // (SPLICE's name in an older song: ui/os/doc/schema.js S.RENAMED)
     return OP_OFF;
 }
 
@@ -946,7 +948,7 @@ void applyTypeDefaults(Op& o, int type) {
     case OP_ADD: o.pos = 64; break;
     case OP_SPECTRA: o.posY = 64; break;
     case OP_VECTOR: o.pos = 64; o.posY = 64; break;
-    case OP_LA: o.pos = 40; o.posY = 90; break;
+    case OP_SPLICE: o.pos = 40; o.posY = 90; break;
     case OP_SHAPER: o.pos = 100; break;
     case OP_FORMANT: o.posY = 64; o.posZ = 64; break;
     case OP_CHAOS: o.pos = 30; break;
@@ -1006,6 +1008,7 @@ Patch patchFromJson(const Json& j) {
 
 int insertTypeIndex(const std::string& name) {
     for (int i = 0; i < INS_COUNT; ++i) if (name == INSERT_NAMES[i]) return i;
+    if (name == "DIMENSION") return INS_SPACE; // (SPACE's name in an older song)
     return INS_OFF;
 }
 
@@ -1128,6 +1131,7 @@ int dspLoad(const Song& s, bool (*fits)[maxInserts], int* bypassed) {
 
 int fxTypeIndex(const std::string& name) {
     for (int i = 0; i < FX_COUNT; ++i) if (name == FX_NAMES[i]) return i;
+    if (name == "DIMENSION") return FX_SPACE; // (SPACE's name in an older song: ui/os/doc/schema.js S.RENAMED)
     return FX_OFF;
 }
 
