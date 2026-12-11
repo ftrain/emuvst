@@ -27,7 +27,7 @@ const liveDesign = (/** @type {CommandCtx} */ c, /** @type {number} */ k) => { c
   return d && d.tool === 'VOICE' && !d.error && d.wave && !(d.wave.lines || []).length ? d : null; };
 // (the walk's step toward a TABLE operator's commands: the operator shown made a TABLE)
 /** @type {(c: CommandCtx) => [string, CommandArgs] | null} */
-const needTable = c => { const k = U.op | 0; return opOf(c, k) && opOf(c, k).type !== 'TABLE' ? ['op.kind', { k, type: 'TABLE' }] : null; };
+const needTable = c => { const k = U.op | 0; return opOf(c, k) && opOf(c, k).type !== 'TABLE' && opOf(c, k).type !== 'VECTOR' ? ['op.kind', { k, type: 'TABLE' }] : null; };
 A.soundPath = PP;
 A.soundOp = opOf;
  // (an operator's MANGLE chain: the mangle commands, v-notes.js)
@@ -93,6 +93,7 @@ const withKind = (/** @type {Operator} */ op, /** @type {string} */ ty) => {
   if (ty === 'TABLE' && !o.morph) o.morph = D.newMorph();
   if (ty === 'DRUM' && o.env) { o.env.a = 0; o.env.s = 0; }
   if (ty === 'PLUCK' || ty === 'DRUM') o.wave = Math.min(o.wave || 0, ty === 'PLUCK' ? 3 : 11);
+  if (M.KINDS[ty]) { o.wave = Math.min(o.wave || 0, M.KINDS[ty].models.length - 1); o.unison = 1; } // (spec 54: a kind's wave is its model; no unison)
   if (ty === 'OFF') delete o.mangles; // (a chain on a silent operator plays nothing: it goes with the sound)
   return o;
 };
@@ -192,7 +193,7 @@ C.defs('sound', [
     run: (c, a) => { const op = opOf(c, a.k), m = Object.assign(D.newMorph(), op.morph || {}), was = morphMode(op) === 2; m.on = was ? 0 : 1; if (!was) m.mode = 'AUTO'; return [O.set(PP(c).concat('ops', a.k, 'morph'), m)]; } },
   { id: 'op.toTable', args: { k: 'int' }, label: 'OPEN TABLE', icon: 'opentable', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', needs: needTable, tip: 'Open the wavetable on the TABLE page', gen: kArgs,
     run: (c, a) => { U.op = a.k; const sets = D.tableSets(M.song); U.table.set = Math.max(0, sets.findIndex(s => s.name === opOf(c, a.k).table)); Host.go('table'); } },
-  { id: 'op.table', args: { k: 'int', value: 'int' }, label: 'THE WAVETABLE SET', noIcon: 'a choice', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', needs: needTable, tip: 'Wavetable set', gen: (c, r) => { const s = D.tableSets(M.song); return { k: rnd(r, 4), value: rnd(r, s.length) }; },
+  { id: 'op.table', args: { k: 'int', value: 'int' }, label: 'THE WAVETABLE SET', noIcon: 'a choice', when: (c, a) => !!opOf(c, a.k) && (opOf(c, a.k).type === 'TABLE' || opOf(c, a.k).type === 'VECTOR'), needs: needTable, tip: 'Wavetable set', gen: (c, r) => { const s = D.tableSets(M.song); return { k: rnd(r, 4), value: rnd(r, s.length) }; },
     run: (c, a) => { const s = D.tableSets(M.song)[a.value]; return s && opOf(c, a.k).table !== s.name ? [O.set(PP(c).concat('ops', a.k, 'table'), s.name)] : []; } },
   { id: 'op.live', args: { k: 'int' }, label: 'LIVE', icon: 'play', when: (c, a) => !!liveDesign(c, a.k), on: (c, a) => !!(opOf(c, a.k) || {}).live,
     whyNot: (c, a) => { const o = opOf(c, a.k); return !o || o.type !== 'TABLE' ? 'A TABLE operator' : 'Its set printed from a voice design with no DELAY: USE on VOICE DESIGN prints one'; },
@@ -203,7 +204,7 @@ C.defs('sound', [
       return A.designTool() !== 'VOICE' ? ['design.tool', { value: 5 }] : p && !p.error ? ['design.use', {}] : ['design.new', {}]; },
     run: (c, a) => [O.set(PP(c).concat('ops', a.k, 'live'), (opOf(c, a.k) || {}).live ? 0 : 1)] },
   { id: 'menu.opWave', args: { open: 'fn?' }, label: 'THE WAVE', icon: 'T_OSC', tip: 'Choose the wave, by family', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'op.partial', args: { h: 'int', k: 'int', value: 'int' }, label: 'A PARTIAL', noIcon: 'drawn', when: (c, a) => { const o = opOf(c, a.k); return !!o && o.type === 'OSC' && o.wave === M.W.ADDITIVE && a.h >= 0 && a.h < 16; },
+  { id: 'op.partial', args: { h: 'int', k: 'int', value: 'int' }, label: 'A PARTIAL', noIcon: 'drawn', when: (c, a) => { const o = opOf(c, a.k); return !!o && ((o.type === 'OSC' && o.wave === M.W.ADDITIVE) || M.kindFields(o).some(q => q[0] === 'partials')) && a.h >= 0 && a.h < 16; },
     tip: 'Draw the partials: the first is the note, the next an octave up, and so on',
     gen: (c, r) => ({ k: U.op, h: rnd(r, 16), value: rnd(r, 101) }), needs: c => { const k = U.op | 0, o = opOf(c, k); return o && o.type !== 'OSC' ? ['op.kind', { k, type: 'OSC' }] : ['op.value', { k, key: 'wave', value: M.W.ADDITIVE }]; },
     run: (c, a) => { const o = opOf(c, a.k), ps = (Array.isArray(o.partials) ? o.partials.slice(0, 16) : [100]); while (ps.length < 16) ps.push(0);

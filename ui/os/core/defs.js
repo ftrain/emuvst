@@ -11,10 +11,11 @@ const M = window.S88, D = window.S88D = /** @type {S88DefsApi} */ ({});
  * @returns {NonNullable<S88Model[K]> | T} */
 const pref = (name, fallback, ok) => { const v = M && M[name]; return v && (!ok || ok(v)) ? v : fallback; };
 
-D.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
+D.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'PHYS', 'ADD', 'SPECTRA', 'VECTOR', 'LA', 'SHAPER', 'FORMANT', 'CHAOS'];
 if (M.OPTYPES && M.OPTYPES.length >= 9) D.OPTYPES = M.OPTYPES.slice();
 D.OPTYPE_TIP = { OFF: 'Silent', OSC: 'Oscillator', FM: 'Sine with feedback, for FM', TABLE: 'Wavetable',
   PD: 'Phase distortion', PLUCK: 'Plucked string', SAMPLE: 'Sample from the library', VOICE: 'Formant singer, 1 to 4 voices', DRUM: 'Analog drum' };
+for (const [k, v] of Object.entries(M.KINDS || {})) D.OPTYPE_TIP[k] = v.tip; // (spec 54: the kinds past DRUM, from the engine's table)
 // an OSC's waves as a picker shows them, and the number each is in the song (8..10 were version 1's tables)
 // (section 31: by family, M.WAVE_FAMILIES)
 D.WAVE_VALS = pref('OSC_WAVES', [0, 1, 2, 3, 4, 5, 6, 7, 11, 12]).slice();

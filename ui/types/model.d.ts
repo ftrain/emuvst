@@ -155,6 +155,7 @@ interface S88Model {
 
   // the budget (section 22)
   OP_COST: Record<string, number>; MAX_OP_MANGLES: number;
+  KINDS: Record<string, { tip: string; cost: number; models: string[]; fields: [string, string, string, number][] }>; kindFields(op: Partial<Operator> | null | undefined): [string, string, string, number][]; // (spec 54)
   opLayers(p: Patch | null | undefined, mode: number): { op: number }[];
   opChainsV4<P extends { ops?: any } | null | undefined>(p: P, drums: boolean): P;
   BUDGET: { pool: number; poolExpanded: number; rom: number; ram: number; ramExpanded: number };
