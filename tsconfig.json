@@ -127,6 +127,19 @@
     "ui/web-backend.js",
     "ui/os/video/vse.js",
     "ui/compute.js",
-    "ui/os/lores/lo-kit.js"
+    "ui/os/lores/lo-kit.js",
+    "ui/os/lores/lo-memory.js",
+    "ui/os/lores/lo-help.js",
+    "ui/os/lores/lo-more.js",
+    "ui/os/lores/lo-mod.js",
+    "ui/os/lores/lo-chords.js",
+    "ui/os/lores/lo-files.js",
+    "ui/os/lores/lo-band.js",
+    "ui/os/lores/lo-audio.js",
+    "ui/os/lores/lo-sample.js",
+    "ui/os/lores/lo-driver.js",
+    "ui/os/lores/lo-play.js",
+    "ui/os/lores/lo-parity.js",
+    "ui/os/lores/lo-frame.js"
   ]
 }

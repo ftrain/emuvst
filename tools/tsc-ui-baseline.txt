@@ -8,48 +8,11 @@ ui/os/lores/lo-arrange.js: TS2345: Argument of type 'Scene | { pats: any[]; }' i
 ui/os/lores/lo-arrange.js: TS2769: No overload matches this call.
 ui/os/lores/lo-arrange.js: TS2769: No overload matches this call.
 ui/os/lores/lo-arrange.js: TS2769: No overload matches this call.
-ui/os/lores/lo-audio.js: TS2339: Property 'input' does not exist on type '{}'.
-ui/os/lores/lo-audio.js: TS2339: Property 'state' does not exist on type '{}'.
-ui/os/lores/lo-audio.js: TS2339: Property 'state' does not exist on type '{}'.
-ui/os/lores/lo-audio.js: TS2339: Property 'state' does not exist on type '{}'.
-ui/os/lores/lo-chords.js: TS2339: Property 'name' does not exist on type 'ChordLibRow'.
-ui/os/lores/lo-chords.js: TS2339: Property 'text' does not exist on type 'ChordLibRow'.
-ui/os/lores/lo-chords.js: TS2739: Type '{ row: any; }' is missing the following properties from type '{ text: string; col: string; }': text, col
-ui/os/lores/lo-driver.js: TS2769: No overload matches this call.
-ui/os/lores/lo-files.js: TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
-ui/os/lores/lo-files.js: TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
-ui/os/lores/lo-frame.js: TS2339: Property 'name' does not exist on type '{}'.
-ui/os/lores/lo-frame.js: TS2339: Property 'playing' does not exist on type '{}'.
-ui/os/lores/lo-frame.js: TS2339: Property 'playing' does not exist on type '{}'.
-ui/os/lores/lo-frame.js: TS2339: Property 'playing' does not exist on type '{}'.
-ui/os/lores/lo-frame.js: TS2339: Property 'posSteps' does not exist on type '{}'.
-ui/os/lores/lo-frame.js: TS2339: Property 'views' does not exist on type '{ tracks: () => { title: string; items: { label: string; hint: string; cmd: string; args: { t: number; }; on: boolean; col: string; }[]; }; patterns: () => { title: string; items: { label: string; cmd: string; args: { t: number; value: number; }; on: boolean; col: string; }[]; }; ... 7 more ...; pick: (s: LoSheet) =...'.
-ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
-ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
-ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
-ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
-ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
-ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
-ui/os/lores/lo-frame.js: TS2769: No overload matches this call.
-ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
-ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
-ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
-ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
-ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
-ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
-ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
-ui/os/lores/lo-help.js: TS2554: Expected 2 arguments, but got 1.
 ui/os/lores/lo-mix.js: TS2339: Property 'name' does not exist on type '{}'.
-ui/os/lores/lo-mod.js: TS2345: Argument of type 'number | Route' is not assignable to parameter of type 'Partial<Route>'.
-ui/os/lores/lo-mod.js: TS2345: Argument of type 'number | Route' is not assignable to parameter of type 'Route'.
-ui/os/lores/lo-mod.js: TS2345: Argument of type 'number | Route' is not assignable to parameter of type 'Route'.
-ui/os/lores/lo-mod.js: TS2345: Argument of type 'number | Route' is not assignable to parameter of type 'Route'.
-ui/os/lores/lo-mod.js: TS2365: Operator '+' cannot be applied to types 'number | Route' and 'number'.
-ui/os/lores/lo-mod.js: TS2365: Operator '+' cannot be applied to types 'number | Route' and 'number'.
-ui/os/lores/lo-mod.js: TS2365: Operator '+' cannot be applied to types 'number | Route' and 'number'.
-ui/os/lores/lo-mod.js: TS2739: Type '{}' is missing the following properties from type 'Route': src, dst, amt, via
-ui/os/lores/lo-mod.js: TS2739: Type '{}' is missing the following properties from type 'Route': src, dst, amt, via
-ui/os/lores/lo-mod.js: TS2769: No overload matches this call.
+ui/os/lores/lo-mix.js: TS2339: Property 'sync' does not exist on type '{}'.
+ui/os/lores/lo-mix.js: TS2339: Property 'type' does not exist on type '{}'.
+ui/os/lores/lo-mix.js: TS2339: Property 'type' does not exist on type '{}'.
+ui/os/lores/lo-mix.js: TS2339: Property 'type' does not exist on type '{}'.
 ui/os/lores/lo-notes.js: TS2322: Type 'string | { t: number; pad: number; } | { pad: number; tap: boolean; }' is not assignable to type 'CommandArgs'.
 ui/os/lores/lo-notes.js: TS2322: Type 'string | { t: number; pad: number; } | { pad: number; tap: boolean; }' is not assignable to type 'string'.
 ui/os/lores/lo-notes.js: TS2339: Property 'onset' does not exist on type '{}'.
@@ -68,12 +31,6 @@ ui/os/lores/lo-notes.js: TS2739: Type '{ row: ({ label: string; w: number; } | {
 ui/os/lores/lo-notes.js: TS2739: Type '{ row: { btn: any; }[]; }' is missing the following properties from type '{ text: string; col: string; }': text, col
 ui/os/lores/lo-notes.js: TS2739: Type '{ s: number; lo: number; }' is missing the following properties from type 'SubRect': len, hi
 ui/os/lores/lo-notes.js: TS2769: No overload matches this call.
-ui/os/lores/lo-parity.js: TS2353: Object literal may only specify known properties, and 'page' does not exist in type '{ tab: string; } | { card: string; }'.
-ui/os/lores/lo-parity.js: TS2353: Object literal may only specify known properties, and 'page' does not exist in type '{ tab: string; } | { card: string; }'.
-ui/os/lores/lo-parity.js: TS2769: No overload matches this call.
-ui/os/lores/lo-play.js: TS2339: Property 'name' does not exist on type 'Pattern | { lanes: any[]; }'.
-ui/os/lores/lo-play.js: TS2554: Expected 0-1 arguments, but got 2.
-ui/os/lores/lo-play.js: TS2769: No overload matches this call.
 ui/os/lores/lo-sound.js: TS2339: Property 'env' does not exist on type '{}'.
 ui/os/lores/lo-sound.js: TS2339: Property 'fixed' does not exist on type '{}'.
 ui/os/lores/lo-sound.js: TS2339: Property 'fixed' does not exist on type '{}'.
