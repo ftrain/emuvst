@@ -73,7 +73,17 @@
       "cmds": [
         "op.value",
         "menu.opWave",
-        "op.partial"
+        "op.partial",
+        "op.chorus"
+      ]
+    },
+    {
+      "name": "ADD'S RESYNTH, KEPT",
+      "where": "the partials' box of an ADD operator on RESYNTH",
+      "text": "ADD on RESYNTH keeps what it finds in its sample: each partial's pitch and its level moment by moment, and the noise between them. ANALYSE does it, and choosing a sample does it again. The box then shows a bar for each partial at its loudest and the noise in grey: draw them to change them. Until then it says LIVE and finds them as it plays.",
+      "cmds": [
+        "op.resynth",
+        "op.rsPartial"
       ]
     },
     {

@@ -108,6 +108,7 @@ interface S88ScreenApi {
   morph: HiMorph;
   /** ADDITIVE's sixteen partials as bars, drawn by dragging */
   partialsBox(op: Operator, k: number, x: number, y: number, w: number, h: number, tc: Colour): void;
+  rsBox(op: Operator, k: number, x: number, y: number, w: number, h: number, tc: Colour): void; // (57.8: ADD RESYNTH kept)
   // (v-mix.js)
   MIX_STRIP: HiMixStrip;
   /** an insert type's colour */

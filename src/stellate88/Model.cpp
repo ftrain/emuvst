@@ -367,6 +367,20 @@ Op::Morph morphFrom(const Json& j) {
     return m;
 }
 
+// ADD RESYNTH's kept analysis (57.8): { hop, g, n, r: [16], a: [[16] a frame] }; null when there is none or no frame
+std::shared_ptr<const Resynth> resynthFrom(const Json& j) {
+    if (!j.isObject() || !j["a"].isArray() || j["a"].size() == 0) return nullptr;
+    auto r = std::make_shared<Resynth>();
+    r->hop = clampf(float(j["hop"].num(32)), 1, 10000);
+    r->gain = clampf(float(j["g"].num(1)), 0, 10);
+    r->noise = clampf(float(j["n"].num(0)), 0, 100);
+    for (size_t h = 0; h < size_t(numPartials); ++h) r->ratio[h] = clampf(float(j["r"][h].num(double(h + 1))), 0, 32);
+    r->frames = int(std::min(j["a"].size(), size_t(rsMaxFrames)));
+    for (size_t f = 0; f < size_t(r->frames); ++f)
+        for (size_t h = 0; h < size_t(numPartials); ++h) r->amp[f][h] = clampf(float(j["a"][f][h].num(0)), 0, 100);
+    return r;
+}
+
 Op opFrom(const Json& j) {
     Op o;
     if (!j.isObject()) return o;
@@ -454,6 +468,7 @@ Op opFrom(const Json& j) {
     o.dens = clampf(num(j, "dens", 50), 0, 100);
     o.pmod = clampf(num(j, "pmod", 100), 0, 200);
     if (j["partials"].isArray()) for (size_t h = 0; h < size_t(numPartials); ++h) o.partials[h] = clampf(float(j["partials"][h].num(0)), 0, 100);
+    if (o.type == OP_ADD) o.rs = resynthFrom(j["rs"]); // (57.8: RESYNTH's analysis, kept)
     return o;
 }
 

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <map>
+#include <memory>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -170,6 +171,16 @@ struct VoiceTypeInfo {
     // higher singer's vowels, a smaller voice; down: a bigger one). Its EFFORT axis (breathy to pressed) is PRESS's
     float cubeReg = 0;
 };
+// ADD's RESYNTH analysis kept in the song (spec 57.8, JSON "rs"): each partial's frequency over the sample's own pitch
+// (r), its level frame by frame (a, 0..100 of the loudest, times g; a frame every hop ms of the sample), and the
+// noise the partials leave unexplained (n, 0..100). Missing: RESYNTH analyses its sample as the note plays, as before
+constexpr int rsMaxFrames = 32;
+struct Resynth {
+    int frames = 0;
+    float hop = 32, gain = 1, noise = 0;
+    std::array<float, numPartials> ratio {};
+    std::array<std::array<float, numPartials>, rsMaxFrames> amp {};
+};
 struct Op {
     int type = OP_OFF, wave = 0;
     float pos = 0;
@@ -238,6 +249,7 @@ struct Op {
     // PITCH MOD, how far the voice's pitch routes move this operator (0..200 %, 100 as ever); ADDITIVE's partials
     float sub = 0, dens = 50, pmod = 100;
     std::array<float, numPartials> partials { { 100 } };
+    std::shared_ptr<const Resynth> rs; // ADD RESYNTH's stored analysis (57.8), null: none (the live analysis)
 };
 // what a new operator of a type starts with, over Op's defaults (pos, wave and so on)
 void applyTypeDefaults(Op& o, int type);

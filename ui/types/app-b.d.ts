@@ -176,6 +176,8 @@ interface S88AppApi {
   cubeBusy: boolean; // (cube.js)
   cubeName(song: CubeSong, base: string | null | undefined): string; // (cube.js)
   cubeOps(s: Song, id: number, name: string, src: number | null): Op[]; // (cube.js)
+  isResynth(o: Operator | null | undefined): boolean; // (sound.js, 57.8: ADD on RESYNTH)
+  rsPeak(rs: Resynth, h: number): number;
   cubePatch(name: string): Patch; // (cube.js)
   budget(): BudgetNow; // (budget.js)
   budgetAsk(): void; // (budget.js)

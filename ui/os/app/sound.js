@@ -224,8 +224,36 @@ C.defs('sound', [
   { id: 'menu.opSample', args: {}, label: 'THE SAMPLE', icon: 'oSAMPLE', tip: 'Choose a sample', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'op.sample', args: { group: 'str', k: 'int' }, label: (c, a) => a.group || 'A SAMPLE', icon: 'oSAMPLE', when: (c, a) => !!opOf(c, a.k) && !!D.sampleGroups().find(g => g.group === a.group), tip: (c, a) => { const g = D.sampleGroups().find(x => x.group === a.group); return g ? 'Use ' + g.group + ', ' + D.keyRange(g).toLowerCase() : ''; },
     gen: (c, r) => { const gs = D.sampleGroups(); return gs.length ? { k: rnd(r, 4), group: gs[rnd(r, gs.length)].group } : null; },
-    run: (c, a) => { const g = /** @type {SampleGroup} */ (D.sampleGroups().find(x => x.group === a.group)), v = D.sampleValue(g); return opOf(c, a.k).sample === v ? [] : [O.set(PP(c).concat('ops', a.k, 'sample'), v)]; } },
+    run: (c, a) => { const g = /** @type {SampleGroup} */ (D.sampleGroups().find(x => x.group === a.group)), v = D.sampleValue(g); if (opOf(c, a.k).sample === v) return [];
+      const ops = [O.set(PP(c).concat('ops', a.k, 'sample'), v)];
+      return A.isResynth(opOf(c, a.k)) ? rsOps(c, a.k, a.group).then(more => ops.concat(more)) : ops; } }, // (57.8: ADD on RESYNTH analyses the sample it is given, and keeps it)
+  // ADD RESYNTH kept (spec 57.8): the sample analysed once by the engine and kept in the operator (`rs`), played from there
+  { id: 'op.resynth', args: { k: 'int' }, label: 'ANALYSE', icon: 'T_ADD', when: (c, a) => A.isResynth(opOf(c, a.k)) && D.sampleLabel(opOf(c, a.k)) !== 'NONE',
+    whyNot: (c, a) => A.isResynth(opOf(c, a.k)) ? 'Choose its sample first' : 'An ADD operator on RESYNTH',
+    tip: (c, a) => ((opOf(c, a.k) || {}).rs ? 'Analyse the sample again: the partials as it has them, edits gone' : 'Keep the sample\'s partials with the song, to edit; as it is, they are found as it plays'),
+    gen: (c, r) => ({ k: rnd(r, 4) }), needs: c => { const k = U.op | 0, o = opOf(c, k), gs = D.sampleGroups();
+      return !o || o.type !== 'ADD' ? ['op.kind', { k, type: 'ADD' }] : (o.wave | 0) !== 1 ? ['op.value', { k, key: 'wave', value: 1 }] : D.sampleLabel(o) === 'NONE' && gs.length ? ['op.sample', { k, group: gs[0].group }] : null; },
+    run: (c, a) => rsOps(c, a.k, D.sampleLabel(opOf(c, a.k))) },
+  { id: 'op.rsPartial', args: { h: 'int', k: 'int', value: 'int' }, label: 'A PARTIAL FOUND', noIcon: 'drawn', when: (c, a) => A.isResynth(opOf(c, a.k)) && !!opOf(c, a.k).rs && a.h >= 0 && a.h <= 16,
+    whyNot: 'ANALYSE its sample first',
+    tip: (c, a) => a.h === 16 ? 'The noise found between the partials, how loud' : 'A partial found in the sample: how loud at its loudest, its own envelope kept',
+    gen: (c, r) => ({ k: U.op, h: rnd(r, 17), value: rnd(r, 101) }), needs: c => C.when('op.resynth', { k: U.op | 0 }) ? ['op.resynth', { k: U.op | 0 }] : null,
+    run: (c, a) => { const rs = /** @type {Resynth} */ (opOf(c, a.k).rs), v = clamp(Math.round(a.value), 0, 100), at = PP(c).concat('ops', a.k, 'rs');
+      if (a.h === 16) return rs.n === v ? [] : [O.set(at.concat('n'), v)];
+      const was = A.rsPeak(rs, a.h); if (Math.abs(was - v) < 0.05) return [];
+      const fr = rs.a.map(f => { const x = f.slice(); while (x.length < 16) x.push(0); x[a.h] = was > 0 ? Math.min(100, Math.round(x[a.h] * v / was * 10) / 10) : v; return x; });
+      return [O.set(at.concat('a'), fr)]; } },
 ]);
+// (57.8) an ADD operator on RESYNTH; a kept partial's level at its loudest
+A.isResynth = (/** @type {Operator | null | undefined} */ o) => !!o && o.type === 'ADD' && (o.wave | 0) === 1;
+A.rsPeak = (/** @type {Resynth} */ rs, /** @type {number} */ h) => rs.a.reduce((m, f) => Math.max(m, f[h] || 0), 0);
+// the sample analysed by the engine (M.resynthOf), set into the operator; nothing when the engine has no such sample
+const rsOps = async (/** @type {CommandCtx} */ c, /** @type {number} */ k, /** @type {string} */ group) => {
+  const rs = M.resynthOf ? await M.resynthOf(group) : null;
+  if (!rs || !Array.isArray(rs.a) || !rs.a.length) { Host.say('No partials found in ' + group); return []; }
+  Host.say(group + ': ' + rs.a.length + ' moments of sixteen partials, kept');
+  return [O.set(PP(c).concat('ops', k, 'rs'), rs)];
+};
 // an OSC's waves for a menu, by family (section 31): each the song's number, its tip
 A.waveItems = (/** @type {number} */ k, /** @type {Operator} */ op) => (M.WAVE_FAMILIES || []).reduce((a, f) => a.concat([{ sep: true, label: f.name }], f.waves.map(w => ({ cmd: 'op.value', args: { k, key: 'wave', value: w },
   label: M.WAVES[w], tip: D.WAVE_TIP[w] || M.WAVES[w], icon: null, on: (op.wave | 0) === w }))), /** @type {MenuItem[]} */ ([]));

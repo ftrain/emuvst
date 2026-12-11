@@ -11,6 +11,7 @@
 
 namespace s88 {
 struct Op;
+struct Resynth;
 struct Sample;
 struct WaveSet;
 namespace kind {
@@ -85,6 +86,9 @@ inline float snap0(float v) { return v < 1e-20f && v > -1e-20f ? 0.f : v; } // (
 void fft(float* re, float* im, int n, bool inv);
 // a sample's own pitch in hertz (its root key and tuning), and one point of it (linear, 0 past its ends)
 double sampleHz(const Sample& s);
+// ADD RESYNTH's analysis kept (57.8): the sample's sixteen partials found near its harmonics (their ratios), each one's
+// level a frame at a time (at most rsMaxFrames, evenly over the sample), and its noise; not for the audio thread
+void analyseResynth(const Sample& s, Resynth& out);
 // the vowels A E I O U as five formants each: f hertz, a linear level, b bandwidth hertz; at x 0..1 across them
 void vowelAt(float x, float size, float* f, float* a, float* b);
 

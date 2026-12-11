@@ -7721,8 +7721,8 @@ TABLE X, TABLE Y and TABLE Z. A kind runs on the scalar path; the ones that take
 | CHAOS | LORENZ, ROSSLER | the equations stepped at a rate that follows the key; CHAOS their one constant | 2 |
 | | LOGISTIC, HENON | a map stepped at the key's pitch: at rest a square, at full noise; SMOOTH glides the steps | |
 
-What is not here yet. RESYNTH follows harmonics only, and its analysis is made as the note plays, not stored and
-edited. LPC is an operator's model; WORDS and the singers do not use it, and it does not tell voiced from unvoiced
+What is not here yet. RESYNTH's partials are found near the harmonics only (within 0.3 of one; 57.8 keeps them).
+LPC is an operator's model; WORDS and the singers do not use it, and it does not tell voiced from unvoiced
 (BREATH is a knob). The slot prices are estimates, to be measured (s88budget). PHYS, ADD, SPECTRA, CHAOS, LPC and the
 JOYSTICK take no unison (57.2).
 
@@ -7824,3 +7824,37 @@ recorded note gets `rv` unless it is 64. The screen's computer keys and pads hav
 Tests: tests/ui/kernel.js (the tab drawn by the mouse, a line, CLEAR, RANDOM, REL VEL on a selection and kept in
 range, LO-RES's bar and lane, undo); tests/s88kinds.cpp (a MIDI recording: 20 kept, a note-on at 0 left at 64, 110
 let go under the pedal).
+
+### 57.8 RESYNTH kept and edited
+
+ADD's RESYNTH measured its sample as the note played (a frame every 1024 samples, at the exact harmonics). Now the
+analysis can be kept in the operator, `rs` in the song: `{ hop, g, n, r: [16], a: [[16], ...] }`. `r` is each partial's
+frequency over the sample's own pitch, found where it lies: the strongest of 25 places within 0.3 of its harmonic,
+over the four loudest frames, refined by a parabola (a peak at the edge of the search is another partial's, and the
+harmonic is kept). `a` is each partial's level frame by frame, 0..100 of `g` (the loudest partial's amplitude): at
+most 32 frames evenly over the sample, `hop` ms apart (a quarter of a window at least), a Hann window of four periods
+of the sample's pitch (512 to 4096 frames). `n` is the noise left between the partials, 0..100: the median level
+halfway between each two partials, as a noise's would read there, against the partials' energy, over the frames
+inside the sample. The engine measures it (`kind::analyseResynth`, the call `resynthOf(group)`, at the zone under C4;
+off the audio thread in the plugin, between blocks in the browser's worklet).
+
+Played from `rs`, the sample is not read: the place moves through the frames in ms of the sample (SPEED as before, 0
+holds one moment; START where it begins; the last frame held), each partial at the key's pitch times its ratio (and
+STRETCH), its level between the two frames either side, MORPH from the drawn partials to these as before, and the
+noise as white noise as loud, against the partials, as it was found (MORPH scales it too). An operator with no `rs`
+plays exactly as before: the live analysis, bit for bit (every preset and song golden the same, RESYNTH CHOIR among
+them).
+
+When it is made: choosing a sample for ADD on RESYNTH (`op.sample`, one undo step with its analysis), or ANALYSE
+(`op.resynth`, again whenever wanted, edits gone). An old song's RESYNTH keeps analysing live until one of these. The
+editor: on RESYNTH the PARTIALS box shows, with nothing kept, the drawn partials and LIVE; kept, a bar a partial at
+its loudest and the noise in grey (17 bars), each drawn (`op.rsPartial` h 0..15: the partial's whole envelope scaled
+so its loudest is the value; h 16 the noise). ANALYSE sits beside the box on HI-RES, above the rows on LO-RES, whose
+box is the same. The ratios are kept but not drawn. The manual has a part for it in SOUND (ADD'S RESYNTH, KEPT).
+
+Tests: tests/s88kinds.cpp (a made tone at 1, 2.2 and 3.2 times its pitch: the ratios found to 0.01, the levels 60
+and 100 of a gain of 0.5, the third's fall, its noise 0 clean and over 30 with noise; `resynthOf` on DRAWBAR ORGAN and
+on no sample; played from what was kept at the key's pitch, its first ten partials as the live analysis has them;
+the same with the sample gone; an edited partial louder and the rest unmoved; NOISE between the partials);
+tests/ui/kinds.js (the browser's engine answering: a sample chosen and kept in one undo step, the song valid, a bar
+drawn scales its envelope, the noise bar, ANALYSE again the same, LO-RES's ANALYSE and bars).

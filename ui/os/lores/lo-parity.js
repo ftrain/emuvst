@@ -134,6 +134,8 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   // section 31: a drawn LFO's steps and its glide; ADDITIVE's partials (an OSC playing it first)
   'lfo.step': [['lfo.shape', { value: 11 }]], 'lfo.steps': [['lfo.shape', { value: 11 }]], 'lfo.glide': [['lfo.shape', { value: 12 }]],
   'op.partial': [['op.kind', { type: 'OSC' }], ['op.value', { key: 'wave', value: 28 }]],
+  // (57.8) ADD on RESYNTH with a sample (which it analyses as it is given), then its partials kept
+  'op.resynth': [['op.kind', { type: 'ADD' }], ['op.value', { key: 'wave', value: 1 }]], 'op.rsPartial': [['op.kind', { type: 'ADD' }], ['op.value', { key: 'wave', value: 1 }], ['op.resynth', {}]],
   'lane.dst': [['lane.add', {}]], 'lane.on': [['lane.add', {}]], 'lane.play': [['lane.add', {}]], 'lane.remove': [['lane.add', {}]],
   'words.pron': [['words.edit', {}]], 'words.unpron': [['words.edit', {}], ['words.pron', {}]], 'note.lead': [['words.edit', {}]], 'note.word': [['words.edit', {}]], 'words.pick': [['words.edit', {}]], // (VOICE WORDS: a note picked, then its word)
 });

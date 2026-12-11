@@ -108,6 +108,7 @@
 // RESAMPLE TO CUBE (section 46): a track's sound, or a take's region, as a cube (8 x 4 x 8 frames of 1024 points)
 //   audioCube(t, name) -> bool (started)   audioCubeStatus() -> {state 0 idle, 1 rendering; done, of; id (0 none, -1 failed)}
 //   audioCubeCancel()   audioCubeTake(id, from, to, name) -> the cube's id (-1)   audioCubePicture(id) -> [base64 int8 x 256]
+// ADD RESYNTH kept (spec 57.8): resynthOf(group) -> { hop, g, n, r, a } (the sample's partials, a frame at a time), null
 // The library (plugin: ~/Music/STELLATE 88/; browser: IndexedDB)
 //   listSongs() -> [{name, modified, png}]   saveSong(name, pngBase64) -> bool   loadSong(name) -> pngBase64   deleteSong(name)
 //   listPresets(kind) -> [{name, modified, json}]   savePreset(kind, name, json) -> bool   deletePreset(kind, name)
@@ -468,6 +469,8 @@ M.audioCube = async (t, name) => {
 M.audioCubeCancel = () => call('audioCubeCancel');
 M.audioCubeTake = async (id, from, to, name) => { const c = await call('audioCubeTake', id, from, to, name || ''); await refreshTakes(); return c; };
 M.audioCubePicture = id => call('audioCubePicture', id);
+// ADD RESYNTH's analysis kept (spec 57.8): the sample group's, measured once by the engine, for the operator's `rs`
+M.resynthOf = group => call('resynthOf', group);
 M.audioOut = async ids => {
   const out = [];
   for (const id of ids) {

@@ -67,6 +67,9 @@ function build(M) {
     sub: num(0, 100, 0), dens: num(0, 100, 50), pmod: num(0, 200, 100), partials: arr(num(0, 100, 0), 0, 16),
     // SAMPLE (section 31): COARSE semitones; ROOT the key it plays at its own pitch (-1 the sample's own); a chop it carries (frames; slice -2: BY KEY)
     coarse: int(-48, 48, 0), root: int(-1, 127, -1), slices: nul(arr(int(0, 1e8, 0), 0, 33)),
+    // ADD RESYNTH's analysis kept (spec 57.8; Model.cpp resynthFrom): a frame every hop ms of the sample, each partial's
+    // level 0..100 of g, its frequency over the sample's pitch (r), the noise left between them (n); none: analysed live
+    rs: nul(obj({ hop: num(1, 10000, 32), g: num(0, 10, 1), n: num(0, 100, 0), r: arr(num(0, 32, 1), 0, 16), a: arr(arr(num(0, 100, 0), 0, 16), 0, 32) })),
   });
   // the music driver (section 24): a row lasts t ticks; c 0 a value, 1 LOOP to row v, 2 END; m, v, f, r by the table
   // (ARP: m 0 semitones, 1 a note; WAVE: v the wave or -1, f SYNC 1 RING 2 TEST 4 MUTE 8; PULSE and FILTER: m 0 SET, 1 ADD a tick; r resonance)
