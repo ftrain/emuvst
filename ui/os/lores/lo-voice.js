@@ -1,7 +1,7 @@
 // STELLATE 88: LO-RES's VOICE operator (spec 13.6, 13.7, 21), no page of its own: SOUND has three more views for a
 // VOICE operator's choir director (its OPERATOR view links to them): CHOIR (what it sings, the words being NOTES's;
 // the singers and their engines, how they sing together), SINGER (the throat and the pitch as bars) and VOWEL (the
-// vowel square by touch, its pull and its path).
+// vowel square by touch, its pull and its path), THROAT (the tract as it sings, or the cube and the singer in it).
 (function () {
 'use strict';
 const M = window.S88, K = window.S88K, D = window.S88D, V = window.S88V, C = window.S88C, LO = V.lo;
@@ -21,7 +21,6 @@ LO.PATHS['voice.aimPoint'] = AIM;
 LO.EXCLUDE = LO.EXCLUDE || {};
 LO.EXCLUDE['voice.wide'] = 'LO-RES shows an operator a page at a time: a VOICE operator is always whole there';
 LO.EXCLUDE['voice.values'] = "HI-RES's THE SINGER turned to THE VOICE: LO-RES has THE VOICE as a view of its own";
-LO.EXCLUDE['voice.throat'] = "HI-RES's third panel turned between the vowel square and the throat: LO-RES has THROAT as a view of its own";
 
 // SOUND's views of a VOICE operator (lo-sound.js reads them: LO.VOICE_VIEWS before it adds the page)
 const LYRIC = /** @type {any[]} */ (['voice.say']);
@@ -30,7 +29,7 @@ LO.VOICE_VIEWS = [
   { key: 'singer', name: 'SINGER', linked: true, parent: 'op', covers: ['voice.type', 'voice.glottis', 'voice.wave', 'voice.wavePos', 'voice.len', 'voice.rd', 'voice.effort', 'voice.ring', 'voice.open', 'voice.tongue', 'voice.nasal', 'voice.breath', 'voice.growl', 'voice.fry',
     'voice.vib', 'voice.rate', 'voice.coarse', 'voice.fine', 'voice.vibRate', 'voice.vibDelay', 'voice.vibReg', 'voice.scoop', 'voice.overshoot', 'voice.whistle', 'voice.wharm'] },
   { key: 'vowel', name: 'VOWEL', linked: true, parent: 'op', covers: ['voice.square', 'voice.aimPoint', 'voice.pull', 'voice.vowel', 'voice.aim', 'voice.pathOn', 'voice.pathClear', 'voice.pathLoop', 'voice.leg'] },
-  { key: 'throat', name: 'THROAT', linked: true, parent: 'op', covers: [] }, // (14.4: the tract as it sings; nothing to set)
+  { key: 'throat', name: 'THROAT', linked: true, parent: 'op', covers: ['voice.show'] }, // (14.4, 47.3: the tract as it sings, the cube and the singer in it, the square: HI-RES's three tabs)
   // THE VOICE: the voice's own values (HI-RES's THE SINGER turned over), the VOICES list and SAVE
   { key: 'own', name: 'THE VOICE', linked: true, parent: 'op', covers: ['voice.keep'].concat(window.S88App.VOICE_FIELDS.map(k => 'voice.own.' + k)) },
 ];
@@ -58,8 +57,13 @@ LO.voiceView = (r, p, v) => {
     rows.push({ row: [{ btn: { cmd: 'lo.sheet', args: { kind: 'voices' }, label: 'VOICES', icon: 'star' } }, { btn: { cmd: 'voice.keep', label: 'SAVE', icon: 'save' } }] });
     window.S88App.VOICE_FIELDS.forEach(k => rows.push({ bar: 'voice.own.' + k, col: 'select' }));
   } else if (v === 'throat') {
-    rows.push({ h: 128, draw: (x, y, w) => V.tractView('lo.vc.tract', x, y, w, 128) });
-    rows.push({ text: 'THE TONGUE AND LIPS MOVE AS IT SINGS', col: 'g5' });
+    // the picture the height of the page (nothing to scroll), HI-RES's three tabs a column beside it
+    const h = Math.max(84, b.h - LO.GAP), bw = 72, show = (V.U.voiceThroat | 0);
+    rows.push({ h, draw: (x, y, w) => { const pw = w - bw - LO.GAP, bh = Math.min(LO.ROW + 8, Math.floor((h - 2 * LO.GAP) / 3));
+      [1, 2, 0].forEach((sv, i) => LO.btn('lo.vc.show' + sv, x + pw + LO.GAP, y + i * (bh + LO.GAP), bw, bh, { cmd: 'voice.show', args: { v: sv }, label: ['SQUARE', 'THROAT', 'CUBE'][sv], icon: null, col: 'select' }));
+      if (show === 1) V.tractView('lo.vc.tract', x, y, pw, h);
+      else if (show === 2) V.cubeView('lo.vc.cube', x, y, pw, h);
+      else { const side = Math.min(pw, h); V.vowelSquare('lo.vc.sq', x + (pw - side) / 2, y, side, { legs: false }); } } });
   } else if (v === 'singer') {
     rows.push({ row: [{ pick: 'voice.type', label: 'VOICE' }, { pick: 'voice.glottis', label: 'GLOTTIS' }] });
     if ((o.glottis | 0) === 1) rows.push({ row: [{ pick: 'voice.wave', label: 'WAVE' }, { bar: 'voice.wavePos', col: 'select' }] });

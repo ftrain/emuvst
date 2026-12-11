@@ -2613,8 +2613,14 @@ The singer's tract is drawn from the side, in the spirit of Pink Trombone:
 
 It is drawn shorter and wider than a throat is (a 17.5 cm tube 2 cm across would be a line).
 
-**Where it is.** On the expanded VOICE operator, THROAT turns the third panel from the vowel square to the throat
-(`voice.throat`, the screen's own state). On LO-RES, SOUND has a fourth VOICE view, THROAT.
+**Where it is.** On the expanded VOICE operator the third panel has three tabs for its title, THROAT, CUBE and SQUARE
+(`voice.show` v 1, 2, 0: the screen's own state, the square first). On LO-RES, SOUND has a fourth VOICE view, THROAT:
+the picture the height of the page, the same three tabs a column beside it.
+
+**It fits its box.** The tract with its nose and the glottis's light is scaled and centred in whatever box it has. Where
+there is room its parts are named (NOSE, LIPS, GLOTTIS: NOSE OPEN and VOICED while they are). What is sung is written
+under the chin, where the tongue never reaches: the phoneme large, the word under it. In a box much wider than the
+tract (LO-RES) it is written beside it.
 
 **What it reads.** The engine's status carries the first singer's tract as it sings: `speechNow.area`, 44 areas in
 cm2 from glottis to lips, with `velum` and `voice` (the voicing). It is the same shape the TUBE engine sings
@@ -2623,6 +2629,11 @@ cm2 from glottis to lips, with `velum` and `voice` (the voicing). It is the same
 - RING's narrowed epilarynx;
 - the lips' rounding;
 - the consonants' two constrictions.
+
+**While it sings (2026-12-11).** The status carries one singer, the last to sing: where that is another track's, its
+track is named under the word. On the expanded card the word sung now is lit in the line of words (a word said twice
+is found in turn; `V.wordAt`), and the vowel square shows the singer's vowel as a white cross: the (q1, q2) fitted to
+the tract drawn here (`V.squareNow`, 47.3's fit).
 
 KLATT and FOF singers carry the same frame, so the throat moves whichever engine sings. Before anything is sung it
 shows the neutral tube (Story's OMEGA). Nothing to set: it shows.
@@ -6397,6 +6408,24 @@ ship; the recordings were deleted once the ROM was made. The rest of the ROM is 
 
 Keys: `engine` 3, or a singer's own `seng[i]` 3. Screens: ENGINE (and each singer's) in SOUND's VOICE card offers
 CUBE (`C`); LO-RES's CHOIR view the same.
+
+### 47.3 THE CUBE: the singer in it (2026-12-11, roadmap 3.1)
+
+A tab beside THE THROAT (`voice.show` v 2; LO-RES: the THROAT view's CUBE). The SUNG VOWEL CUBE as a wire cube:
+REGISTER across the front (E2 to C6, a tick a register), VOWEL up it (IY EH AA AO UW named up the front's left edge),
+EFFORT going back; the floor ruled a line a register and a line an effort. The singer is a point in it, white in an
+amber ring while it voices: the plane of its vowel is outlined, a dotted line drops to the floor, a cross on the floor
+gives its register and effort, and its last twenty places trail behind it. Under it (beside it in a wide box): the
+phoneme, the note and the effort's name. It is drawn whichever engine sings; only CUBE reads the cube.
+
+What it reads, the engine's status and the song, as `Choir::cubeAim` places the singer:
+- **the vowel** from the tract THE THROAT draws (`speechNow.area`): its (q1, q2) by least squares on the diameters of
+  points 12 to 39 less the neutral tube's (above RING's epilarynx, behind the lips; a point a consonant has closed is
+  left out), then the nearest point of the arc's four legs (`V.tractQ`, `V.cubeVowel`);
+- **the register** from the note under the track's play head, with the singers' COARSE (`V.cubeRegister`);
+- **the effort** from EFFORT, that note's velocity and SHAPE.
+The status does not carry the pitch or the effort, so a note played by hand, a lane on EFFORT and CUBE REG do not move
+the point; the register and the effort hold between notes. The point glides (a third of the way a frame).
 
 Measured (`tests/s88voice.cpp`): as loud as a saw within 2 dB (one and four singers), and within 2.2 dB across E2..E5
 and the vowels; EE against OO 13 dB more 1.8-3.2 kHz; EFFORT 100 against 0 12 dB brighter, velocity 127 against 30

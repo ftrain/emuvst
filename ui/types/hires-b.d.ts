@@ -17,6 +17,7 @@ interface S88ScreenApi {
   // the VOICE operator (v-voice.js)
   /** the throat as it sings (o.label false: no phoneme under it) */
   tractView(id: string, x: number, y: number, w: number, h: number, o?: { label?: boolean }): void;
+  cubeView: { (id: string, x: number, y: number, w: number, h: number): void; at: { p: number[], x: number, y: number, z: number } | null }; // (v-voice.js: THE CUBE, 47.3)
   /** a tutorial's step in the status bar's place (v-help.js): true when it drew */
   tutorialStrip?(y: number, w: number): boolean;
   /** a VOICE operator's card, expanded: the choir, the singer, the vowel square */

@@ -10,15 +10,40 @@ const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = win
 const clamp = Host.clamp;
 const { sp, ENG_SHORT, GLOTTIS, isPath, SQ, VELUM_AT } = window.S88App.voiceParts; // (os/app/voice.js)
 
- // the nose leaves the tract at the velum, at the back of the mouth
+// what the singer sings now, written beside its picture (the throat's, the cube's): the phoneme large, the word
+// under it, then the singer's track where it is not the one shown and the lines given (dim). In the box (x, y, w, h), centred in it; what does not fit is left out
+/** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {string[]} [more] */
+const readout = (id, x, y, w, h, more = []) => {
+  const sp = M.speechNow || {}, k = sp.k ? String(sp.k) : '', word = k && sp.word ? String(sp.word).toUpperCase() : '';
+  const big = G.FONTS.title.size + 4, sm = G.FONTS.small.size + 3;
+  /** @type {[string, string, string, number][]} */
+  let rows = [[k || 'AT REST', k ? 'amber' : 'wellText', k && G.tw(k, 'title') <= w ? 'title' : 'small', 0]];
+  rows[0][3] = rows[0][2] === 'title' ? big : sm;
+  if (word) rows.push([word, 'wellHi', 'small', sm]);
+  // (the status carries one singer, the last to sing: another track's is named)
+  const other = k && sp.t != null && sp.t >= 0 && sp.t !== U.track ? M.song.tracks[sp.t] : null;
+  (other ? [String(other.name).toUpperCase()] : []).concat(more).forEach(m => rows.push([m, 'wellDim', 'small', sm]));
+  while (rows.length > 1 && rows.reduce((a, r) => a + r[3], 0) > h) rows.pop();
+  if (rows[0][3] > h || w < 12) return;
+  let cy = y + (h - rows.reduce((a, r) => a + r[3], 0)) / 2;
+  rows.forEach((r, i) => { K.elide(id + '.r' + i, x, Math.round(cy + r[3] / 2), w, r[0], r[1], r[2], 'center'); cy += r[3]; });
+};
+// THE THROAT (spec 21.8): the tract from the side, fitted to its box and centred in it at any size. The line runs 11
+// units across (glottis to lips) and 13 up; the fixed walls stand R from it, the nose 1.2 over the roof, the glottis's
+// light under the bottom. What is sung is written in the room under the chin (the tongue never reaches it), or, in a
+// box much wider than the tract, beside it
 /** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {{ label?: boolean }} [o] */
 V.tractView = (id, x, y, w, h, o = {}) => {
   G.well(x, y, w, h, 'well');
   const area = V.tractNow(), line = V.tractLine(), sp = M.speechNow || {};
-  // the roof and back wall stand R units from the centre line; the line runs 11 units across (glottis to lips) and 13
-  // down; the whole fitted and centred, room left under it for the phoneme
-  const R = 2.4, bw = 11 + R + 0.8, bh = 13 + R + 0.6;
-  const u = Math.min((w - 12) / bw, (h - 22) / bh), ox = x + (w - bw * u) / 2 + R * u, oy = y + 6 + (3 + R) * u;
+  const R = 2.4, L = -R - 0.4, RT = 11.8, T = -3 - R - 1.7, B = 11.3, bw = RT - L, bh = B - T;
+  const sm = G.FONTS.small.size + 2, names = o.label !== false && Math.min((w - 10) / bw, (h - 8 - sm) / bh) >= 6; // (the parts named where there is room)
+  const top = names ? sm : 0; // (NOSE, over the nose)
+  let u = Math.min((w - 10) / bw, (h - 8 - top) / bh);
+  const side = o.label !== false && w - 10 - bw * u >= 84; // (a wide box: what is sung beside the tract, not under its chin)
+  const sw = side ? Math.min(132, w - 10 - bw * u - 8) : 0;
+  u = Math.max(1, u);
+  const gx = x + (w - bw * u - (side ? sw + 8 : 0)) / 2, gy = y + top + (h - top - bh * u) / 2, ox = gx - L * u, oy = gy - T * u;
   /** @param {{ x: number, y: number, nx: number, ny: number }} q @param {number} off @returns {[number, number]} */
   const P = (q, off) => [ox + (q.x + q.nx * off) * u, oy + (q.y + q.ny * off) * u];
   const d = (/** @type {number} */ a) => Math.min(2 * R - 0.2, Math.max(0, 1.1 * Math.sqrt(Math.max(0, a)))); // the opening (units) from the area (cm2)
@@ -38,9 +63,83 @@ V.tractView = (id, x, y, w, h, o = {}) => {
   // the glottis: lit while it voices
   const g = P(line[0], R / 2), on = (+sp.voice || 0) > 0.05 && V.playing();
   G.disc(g[0], g[1] + u / 2, Math.max(2, u / 2), on ? 'amber' : 'g8');
-  if (o.label !== false) K.label(id + '.k', x + 6, y + h - 8, w - 12, sp.k ? sp.k + (sp.word ? '  ' + String(sp.word).toUpperCase() : '') : 'AT REST', 'wellText', 'small');
+  if (o.label !== false) {
+    // the room under the chin: right of the throat's front wall at its widest, under the mouth's floor at its lowest
+    const cx0 = ox + (R + 0.7) * u, cx1 = ox + RT * u, cy0 = oy + (-3 + R + 0.5) * u, cy1 = oy + B * u;
+    let ry0 = cy0, ry1 = cy1;
+    if (names) {
+      const nm = (/** @type {string} */ key, /** @type {string} */ s, /** @type {number} */ lx, /** @type {number} */ cy) => K.label(id + '.' + key, lx, Math.round(cy), G.tw(s, 'small') + 1, s, 'wellDim', 'small');
+      nm('nose', vel > 0.05 ? 'NOSE OPEN' : 'NOSE', v0[0] + 1.2 * u, v0[1] - 1.2 * u - sm / 2 - 2);
+      nm('lips', 'LIPS', cx1 - G.tw('LIPS', 'small') - 1, cy0 + sm / 2);
+      nm('glot', on ? 'VOICED' : 'GLOTTIS', cx0, cy1 - sm / 2);
+      ry0 += sm + 2; ry1 -= sm + 2;
+    }
+    if (side) readout(id, gx + bw * u + 8, y + 4, sw, h - 8);
+    else readout(id, cx0, ry0, cx1 - cx0, ry1 - ry0);
+  }
   K.region(x, y, w, h, { id, cursor: 'arrow', tip: 'The throat as it sings: the tongue and the lips, the nose open or shut' });
 };
+
+// THE CUBE (spec 47.3): the SUNG VOWEL CUBE as a wire cube, the front face REGISTER across by VOWEL up, EFFORT going
+// back; the floor ruled a line a register and a line an effort, the vowels named up the front edge; and the singer in
+// it: a point (lit while it voices) on the plane of its vowel, a dotted line down to the floor and a cross there, the
+// last places it was behind it. Fitted to its box and centred; what is sung under it, or beside it in a wide box
+const CUBE = { x: 3.5, y: 2, z: 2, trail: /** @type {number[][]} */ ([]) };
+/** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h */
+V.cubeView = (id, x, y, w, h) => {
+  G.well(x, y, w, h, 'well');
+  const SC = V.SUNG_CUBE, at = V.cubeNow(), sm = G.FONTS.small.size + 2, tws = (/** @type {string} */ s) => G.tw(s, 'small');
+  // the point glides to where the singer is (a vowel is a few frames away; a note's register a jump made a slide)
+  for (const k of /** @type {('x' | 'y' | 'z')[]} */ (['x', 'y', 'z'])) { CUBE[k] += (at[k] - CUBE[k]) * 0.35; if (Math.abs(at[k] - CUBE[k]) < 0.01) CUBE[k] = at[k]; }
+  const lo = M.noteName(SC.notes[0]), hi = M.noteName(SC.notes[7]);
+  const ml = Math.max(...SC.vowels.map(tws)) + 7, twE = tws(SC.axes[2]), DZ = 0.45;
+  // (a wide box: what is sung beside the cube, not under it. The cube is as tall as the box lets it be; the words have what is left)
+  const eh = (h - 8 - 2 * sm - 2) / (1 + DZ), spare = w - 8 - ml - Math.max(eh * (1 + DZ), eh * (1 + DZ / 2) + 6 + twE), side = spare >= 68, sw = side ? Math.min(132, spare - 8) : 0;
+  const wa = w - 8 - ml - (side ? sw + 8 : 0), ha = h - 8 - sm - (side ? sm : 2 * sm) - 2;
+  const e = Math.floor(Math.max(8, Math.min((wa - 6 - twE) / (1 + DZ / 2), wa / (1 + DZ), ha / (1 + DZ)))), dz = Math.round(e * DZ);
+  const gw = ml + Math.max(e + dz, e + dz / 2 + 6 + twE), gx = Math.round(x + (w - gw - (side ? sw + 8 : 0)) / 2), fx = gx + ml;
+  const fy = Math.round(y + 4 + sm + (ha - e - dz) / 2) + dz;
+  /** @param {number} i @param {number} j @param {number} k @returns {[number, number]} */
+  const P = (i, j, k) => [fx + i / 7 * e + k / 4 * dz, fy + e - j / 4 * e - k / 4 * dz];
+  const ln = (/** @type {number[]} */ a, /** @type {number[]} */ b2, /** @type {string} */ c) => G.line(a[0], a[1], b2[0], b2[1], c, 1);
+  // the floor, ruled; the back; the edges going back; the front
+  for (let i = 1; i < 7; ++i) ln(P(i, 0, 0), P(i, 0, 4), 'wellLine');
+  for (let k = 1; k < 4; ++k) ln(P(0, 0, k), P(7, 0, k), 'wellLine');
+  G.poly([P(0, 0, 4), P(7, 0, 4), P(7, 4, 4), P(0, 4, 4)], 'wellBar', 1, true);
+  ln(P(0, 0, 0), P(0, 0, 4), 'wellBar'); ln(P(0, 4, 0), P(0, 4, 4), 'wellDim'); ln(P(7, 4, 0), P(7, 4, 4), 'wellDim'); ln(P(7, 0, 0), P(7, 0, 4), 'wellDim');
+  // the vowel's plane, where the singer's vowel is now
+  const live = at.live, vy = CUBE.y;
+  G.alpha(live ? 0.9 : 0.5); G.poly([P(0, vy, 0), P(7, vy, 0), P(7, vy, 4), P(0, vy, 4)], 'amberDk', 1, true); G.alpha(1);
+  G.poly([P(0, 0, 0), P(7, 0, 0), P(7, 4, 0), P(0, 4, 0)], 'wellText', 1, true);
+  // the axes' marks: a register a tick under the front, an effort a tick along the right, a vowel named at the left
+  for (let i = 0; i < 8; ++i) { const q = P(i, 0, 0); G.fill(Math.round(q[0]), q[1] + 1, 1, 2, 'wellText'); }
+  for (let k = 0; k < 5; ++k) { const q = P(7, 0, k); G.fill(Math.round(q[0]) + 1, Math.round(q[1]), 2, 1, 'wellDim'); }
+  const near = Math.round(vy);
+  SC.vowels.forEach((/** @type {string} */ v, /** @type {number} */ j) => { const q = P(0, j, 0); G.fill(q[0] - 3, Math.round(q[1]), 3, 1, 'wellText');
+    K.label(id + '.v' + j, gx, Math.round(q[1]), ml - 5, v, j === near ? 'amber' : 'wellText', 'small', 'right'); });
+  // the axes named: VOWEL over the front's left edge, REGISTER under the front between its two ends, EFFORT beside the edge going back
+  K.label(id + '.ay', gx, Math.round(fy - dz - 1 - sm / 2), tws(SC.axes[1]) + 1, SC.axes[1], 'wellDim', 'small');
+  const by = fy + e + 3 + sm / 2;
+  if (e >= tws(lo) + tws(hi) + 6) { K.label(id + '.x0', fx, by, tws(lo) + 1, lo, 'wellText', 'small'); K.label(id + '.x1', fx + e - tws(hi), by, tws(hi) + 1, hi, 'wellText', 'small'); }
+  if (e - tws(lo) - tws(hi) - 8 >= tws(SC.axes[0])) K.label(id + '.ax', fx + tws(lo) + 4, by, e - tws(lo) - tws(hi) - 8, SC.axes[0], 'wellDim', 'small', 'center');
+  K.label(id + '.az', fx + e + dz / 2 + 6, fy + e - dz / 4 + 1, twE + 1, SC.axes[2], 'wellDim', 'small');
+  // the singer: its trail, the line down to the floor and the cross there, the point
+  const p = P(CUBE.x, CUBE.y, CUBE.z), f = P(CUBE.x, 0, CUBE.z), T = CUBE.trail, last = T[T.length - 1];
+  if (!last || Math.abs(last[0] - CUBE.x) + Math.abs(last[1] - CUBE.y) + Math.abs(last[2] - CUBE.z) > 0.02) { T.push([CUBE.x, CUBE.y, CUBE.z]); if (T.length > 20) T.shift(); }
+  ln(P(CUBE.x, 0, 0), P(CUBE.x, 0, 4), 'wellBar'); ln(P(0, 0, CUBE.z), P(7, 0, CUBE.z), 'wellBar');
+  G.dots([p, f], live ? 'amber' : 'wellDim', 1, 2, 1);
+  T.forEach((q, i) => { const s = P(q[0], q[1], q[2]); G.alpha((i + 1) / (T.length + 1) * 0.7); G.fill(Math.round(s[0]), Math.round(s[1]), 1, 1, 'amber'); }); G.alpha(1);
+  G.ring(p[0], p[1], 5, live ? 'amber' : 'g8', 1); G.disc(p[0], p[1], 2, live ? 'white' : 'g8');
+  V.cubeView.at = { p, x: CUBE.x, y: CUBE.y, z: CUBE.z };
+  // what is sung: the phoneme and the word, the note and how hard
+  const eff = SC.efforts[Math.max(0, Math.min(4, Math.round(CUBE.z)))], note = at.note != null ? M.noteName(at.note) : '';
+  if (side) readout(id, gx + gw + 8, y + 4, sw, h - 8, [note, eff].filter(Boolean));
+  else { const sp = M.speechNow || {}, k = sp.k ? String(sp.k) : '';
+    K.elide(id + '.now', x + 4, y + h - 4 - sm / 2, w - 8, k ? [k, note, eff].filter(Boolean).join('  ') : 'AT REST', k ? 'amber' : 'wellText', 'small', 'center'); }
+  K.region(x, y, w, h, { id, cursor: 'arrow', tip: 'The sung vowels as a cube, and where the singer is in it now' });
+};
+/** @type {{ p: number[], x: number, y: number, z: number } | null} */
+V.cubeView.at = null;
 
 // the square drawn in (x, y, s): its grid, the vowels, the point, the path; clicks set the point (or, aiming, add to the path)
 /** @param {string} id @param {number} x @param {number} y @param {number} s @param {{ legs?: boolean }} [o] */
@@ -72,6 +171,8 @@ V.vowelSquare = (id, x, y, s, o = {}) => {
           move: (mx, my, dx) => { const dd = /** @type {KitDrag} */ (K.drag); dd.acc += dx; const steps = Math.trunc(dd.acc / 4); if (!steps) return; dd.acc -= steps * 4; C.exec('voice.leg', { k, steps }, { merge: 'drag:' + dd.t0 }); } }); }
       ax = bx; ay = by; });
   }
+  // where the singer is now, as it sings: the vowel its tract makes (the throat's own picture, read as a point of this plane)
+  const now = V.squareNow(); if (now) { const nx = Math.round(px(now.x)), ny = Math.round(py(now.y)); G.fill(nx - 4, ny, 9, 1, 'wellHi'); G.fill(nx, ny - 4, 1, 9, 'wellHi'); G.fill(nx - 1, ny - 1, 3, 3, 'white'); }
   const on = (op.vsq || 0) > 0;
   if (on || op.pos || op.posY) G.disc(px(op.pos || 0), py(op.posY || 0), 5, on ? 'amber' : 'g8');
   if (on || op.pos || op.posY) G.ring(px(op.pos || 0), py(op.posY || 0), 8, on ? 'amber' : 'g8', 1);
@@ -87,7 +188,14 @@ V.vowelSquare = (id, x, y, s, o = {}) => {
 V.voicePanel = (op, k, x, y, w, h) => {
   // (the words are NOTES's: what this track sings, and SAY IT)
   const words = V.W ? V.W.summary(V.tr()) : '';
-  K.elide('vc.words', x + 4, y + 10, w - 304, words ? '“' + words + '”' : 'NO WORDS YET. TYPE THEM IN NOTES', words ? 'ink' : 'g5', 'ui');
+  // (the word sung now lit in the line, where the line fits whole)
+  const line = words ? '“' + words + '”' : 'NO WORDS YET. TYPE THEM IN NOTES', wat = words && G.tw(line, 'ui') <= w - 304 ? V.wordAt(line, U.track) : -1;
+  if (wat >= 0) { const wl = String(M.speechNow.word).length, a = line.slice(0, wat), b = line.slice(wat, wat + wl), c = line.slice(wat + wl), ax = x + 4 + G.tw(a, 'ui'), bw = G.tw(b, 'ui');
+    G.fill(ax - 2, y + 3, bw + 4, 14, 'amber');
+    if (a.trim()) K.elide('vc.words', x + 4, y + 10, G.tw(a, 'ui') + 1, a, 'ink', 'ui');
+    K.elide('vc.words.now', ax, y + 10, bw + 1, b, 'ink', 'ui');
+    if (c.trim()) K.elide('vc.words.after', ax + bw, y + 10, G.tw(c, 'ui') + 1, c, 'ink', 'ui'); }
+  else K.elide('vc.words', x + 4, y + 10, w - 304, line, words ? 'ink' : 'g5', 'ui');
   K.button('vc.say', x + w - 90, y + 1, 90, 18, { cmd: 'voice.say' });
   const sy = y + 26, sh = h - 26;
   // the singers' tuning, beside the words they sing (the panels below are full)
@@ -147,9 +255,12 @@ V.voicePanel = (op, k, x, y, w, h) => {
       get: () => Math.max(0, sets.findIndex(s => s.name === op.table)), set: v => C.exec(cmd, { value: v }), tip: C.tipOf(cmd) }); }
     else P(id, cmd, cl.x, cl.y, cl.w, 54); });
   // ---- THE VOWEL SQUARE
-  const vr = K.panel(x3, sy, w3, sh, U.voiceThroat ? 'THE THROAT' : 'THE VOWEL SQUARE', { col: 'g3', icon: 'pVoice' });
-  K.button('vc.throat', x3 + w3 - 64, sy + 2, 60, 16, { cmd: 'voice.throat', label: U.voiceThroat ? 'SQUARE' : 'THROAT', font: 'small', icon: null });
-  if (U.voiceThroat) { V.tractView('vc.tract', vr.x, vr.y + 2, vr.w, vr.h - 4); return; }
+  // (three tabs for its title: THROAT, CUBE, SQUARE; the one lit is what the panel shows)
+  const show = U.voiceThroat | 0, vr = K.panel(x3, sy, w3, sh, '', { col: 'g3', icon: 'pVoice' });
+  const tabW = Math.min(w3 - 26, 168), wide = (tabW - 4) / 3 >= G.tw('SQUARE', 'small') + 6;
+  K.tabs('vc.show', x3 + w3 - 4 - tabW, sy + 2, tabW, 16, [1, 2, 0].map(v => ({ id: 'vc.show' + v, cmd: 'voice.show', args: { v }, icon: null, label: wide ? ['SQUARE', 'THROAT', 'CUBE'][v] : ['SQ', 'THR', 'CUBE'][v] })), { font: 'small' });
+  if (show === 1) { V.tractView('vc.tract', vr.x, vr.y + 2, vr.w, vr.h - 4); return; }
+  if (show === 2) { V.cubeView('vc.cube', vr.x, vr.y + 2, vr.w, vr.h - 4); return; }
   const side = Math.max(40, Math.min(vr.w, vr.h - 46));
   V.vowelSquare('vc.square', vr.x + (vr.w - side) / 2, vr.y + 2, side);
   const by = vr.y + side + 6, bw = (vr.w - 12) / 4;

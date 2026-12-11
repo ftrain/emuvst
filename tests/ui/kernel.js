@@ -496,18 +496,18 @@ module.exports = (H, assert) => {
   // ------------------------------------------------------------------ VOICE: the choir tuned, the characters (roadmap 14.2, 14.3)
   // THE THROAT (14.4): the tract as the engine says it sings (speechNow.area), drawn on the VOICE panel's third panel
   // (THROAT turns it from the vowel square) and on LO-RES's THROAT view; the tongue drawn where the area says
-  T['voice: THE THROAT, the tract as it sings, on the expanded VOICE and on LO-RES; the tongue follows the engine'] = async () => {
+  T['voice: THE THROAT, the tract as it sings, on the expanded VOICE and on LO-RES; the tongue follows the engine; THE CUBE beside it, the singer in it'] = async () => {
     const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); H.page('sound'); U.voiceWide = -1;
     const start = json(M.song);
     C.exec('op.kind', { k: 3, type: 'VOICE' }); C.exec('voice.wide', { k: 3 }); H.frames(2);
-    assert(H.hit('vc.square') && H.hit('vc.throat') && !H.hit('vc.tract'), 'the vowel square first, a THROAT button');
+    assert(H.hit('vc.square') && H.hit('vc.show1') && H.hit('vc.show2') && H.hit('vc.show0') && !H.hit('vc.tract'), 'the vowel square first; THROAT, CUBE and SQUARE its tabs');
     // the shapes: EE (the front of the mouth closed, the throat open), AH (the other way)
     const rest = V.TRACT_REST, ee = rest.map((a, j) => j >= 30 && j < 40 ? 0.4 : j < 16 ? 4.5 : a), ah = rest.map((a, j) => j >= 30 && j < 40 ? 8 : j < 16 ? 0.8 : a);
     const G = H.G, poly = G.poly; let floor = null;
     G.poly = (pts, c, wd, close, fillc) => { if (c === 'amber') floor = pts.map(p => p.slice()); return poly(pts, c, wd, close, fillc); };
     try {
       H.statusPatch = { speechNow: { k: '', word: '', f1: 500, f2: 1500, t: -1, area: [], velum: 0, voice: 0 } }; H.frames(1);
-      C.exec('voice.throat'); H.frames(2);
+      H.clickId('vc.show1'); H.frames(2);
       assert(H.hit('vc.tract') && !H.hit('vc.square') && U.voiceThroat === 1, 'THROAT: the tract instead of the square');
       assert.strictEqual(V.tractNow(), rest, 'nothing sung yet: the neutral tube');
       assert(H.texts.some(x => x.s === 'AT REST'), 'and says so');
@@ -519,12 +519,40 @@ module.exports = (H, assert) => {
       const mean = (f, a, b, k) => f.slice(a, b).reduce((s, p) => s + p[k], 0) / (b - a);
       assert(mean(fe, 30, 40, 1) < mean(fa, 30, 40, 1), 'EE: the tongue up to the palate');
       assert(mean(fe, 2, 14, 0) > mean(fa, 2, 14, 0), 'EE: the throat open, the tongue forward');
-      assert(H.texts.some(x => /^IY\s+SEE$/.test(x.s)), 'the phoneme and the word');
-      C.exec('voice.throat'); H.frames(1); assert(H.hit('vc.square') && !U.voiceThroat, 'back to the square');
+      assert(H.texts.some(x => x.s === 'IY') && H.texts.some(x => x.s === 'SEE'), 'the phoneme and the word');
+      // fitted to its box: the walls, the tongue and the nose all inside it (it ran off the top), and filling it (most of its height or its width)
+      const inBox = (id, what) => { const r = H.hit(id), all = []; const p0 = G.poly; G.poly = (pts, c, wd, close, fillc) => { all.push(...pts); return p0(pts, c, wd, close, fillc); };
+        try { H.frames(1); } finally { G.poly = p0; }
+        const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+        assert(all.length > 80 && Math.min(...xs) >= r.x && Math.max(...xs) <= r.x + r.w && Math.min(...ys) >= r.y && Math.max(...ys) <= r.y + r.h, what + ': the tract inside its box: ' + JSON.stringify([r.x, r.y, r.w, r.h, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]));
+        assert(Math.max(...ys) - Math.min(...ys) >= 0.75 * r.h || Math.max(...xs) - Math.min(...xs) >= 0.75 * r.w, what + ': and filling it'); };
+      inBox('vc.tract', 'HI-RES');
+      // THE CUBE (47.3): the wire cube, its three axes and five vowels named, the singer a point in it
+      C.exec('voice.show', { v: 2 }); H.frames(2);
+      assert(H.hit('vc.cube') && !H.hit('vc.tract') && !H.hit('vc.square') && U.voiceThroat === 2, 'CUBE: the cube instead');
+      for (const w of ['REGISTER', 'VOWEL', 'EFFORT', 'IY', 'EH', 'AA', 'AO', 'UW', 'E2', 'C6']) assert(H.texts.some(x => x.s === w), 'the cube names ' + w + ': ' + H.texts.map(x => x.s).filter(x => x.length < 9).join(' '));
+      // the engine's own places: the arc's ends, the eight registers, the neutral tube at the plane's middle
+      assert.strictEqual(V.cubeVowel(-4.2253, -0.0362), 0, 'IY at the arc\'s start'); assert.strictEqual(V.cubeVowel(-1.1378, 4.613), 4, 'UW at its end');
+      assert(Math.abs(V.cubeVowel(4.8936, -0.47) - 2) < 1e-6, 'AA in the middle');
+      assert.strictEqual(V.cubeRegister(40), 0); assert.strictEqual(V.cubeRegister(84), 7); assert.strictEqual(V.cubeRegister(100), 7); assert.strictEqual(V.cubeRegister(56), 2.5);
+      const q0 = V.tractQ(rest); assert(Math.abs(q0[0]) < 0.01 && Math.abs(q0[1]) < 0.01, 'the neutral tube is (0, 0): ' + q0);
+      // a tract made from a (q1, q2) is read back as it: the singer's vowel moves the point up the cube (IY low, UW high)
+      const cubeAt = sh => { H.statusPatch = { speechNow: { k: 'IY', word: 'see', f1: 300, f2: 2300, t: 1, area: sh, velum: 0, voice: 0.8 } }; H.frames(30); return V.cubeView.at; };
+      const ce = cubeAt(ee), ca = cubeAt(ah);
+      assert(ce.y < 1 && ca.y > 1.5 && ca.y < 2.6, 'EE near IY, AH near AA: ' + ce.y + ' ' + ca.y);
+      assert(ca.p[1] < ce.p[1], 'and the point drawn higher for AH');
+      { const r = H.hit('vc.cube'); assert(ca.p[0] > r.x && ca.p[0] < r.x + r.w && ca.p[1] > r.y && ca.p[1] < r.y + r.h, 'the point inside the box'); }
+      K.lint.clear(); K.overlaps.clear(); K.bounds.clear(); H.frames(2);
+      assert.deepStrictEqual([[...K.lint.keys()], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], []], 'the lints hold on THE CUBE');
+      H.clickId('vc.show0'); H.frames(1); assert(H.hit('vc.square') && !U.voiceThroat, 'back to the square');
       // LO-RES: SOUND's THROAT view
       C.exec('view.lores', { on: 1 }); H.frames(2);
       try { C.exec('lo.tab', { tab: 'sound' }); C.exec('lo.view', { page: 'sound', v: 'throat' }); H.frames(2);
-        assert(H.hit('lo.vc.tract'), 'LO-RES: the THROAT view: ' + JSON.stringify(V.U.lo.view)); }
+        assert(H.hit('lo.vc.sq') && H.hit('lo.vc.show0') && H.hit('lo.vc.show1') && H.hit('lo.vc.show2'), 'LO-RES: the THROAT view, the three tabs beside the picture: ' + JSON.stringify(V.U.lo.view));
+        H.clickId('lo.vc.show1'); H.frames(2); assert(H.hit('lo.vc.tract') && U.voiceThroat === 1, 'LO-RES: THROAT by touch'); inBox('lo.vc.tract', 'LO-RES');
+        H.clickId('lo.vc.show2'); H.frames(2); assert(H.hit('lo.vc.cube') && !H.hit('lo.vc.tract'), 'LO-RES: CUBE by touch');
+        K.lint.clear(); K.overlaps.clear(); K.bounds.clear(); H.frames(2);
+        assert.deepStrictEqual([[...K.lint.keys()], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], []], 'the lints hold on LO-RES\'s CUBE'); }
       finally { C.exec('view.lores', { on: 0 }); H.frames(2); }
     } finally { G.poly = poly; H.statusPatch = null; U.voiceThroat = 0; V.setSong(start); U.voiceWide = -1; H.frames(2); }
   };
@@ -1029,6 +1057,29 @@ module.exports = (H, assert) => {
     assert.strictEqual(M.song.sections[0].bars, b0 + 2, 'stretched'); V.undo(); assert.strictEqual(M.song.sections[0].bars, b0, 'one undo');
     H.frames(1); const f = H.hit('song.bars'); assert(f, 'a bars field for the chosen section'); f.set(12); assert.strictEqual(M.song.sections[0].bars, 12, 'typed'); V.undo();
     U.arrange.follow = 1;
+  };
+  // (for a demo: the page reads at a glance while it sings)
+  T['voice: while it sings, the word sung now is lit in the line of words, a word said twice found in turn; the singer\'s vowel a cross on the square'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.patch && x.patch.ops.some(o => o.type === 'VOICE') && V.W.summary(x)); assert(t >= 0, 'a track that sings words');
+    V.selectTrack(t); H.page('sound'); const k = M.song.tracks[t].patch.ops.findIndex(o => o.type === 'VOICE'), wide = U.voiceWide, wt = U.voiceWideT;
+    const line = '“' + V.W.summary(M.song.tracks[t]) + '”', first = line.replace(/[“”]/g, '').split(/\s+/)[0];
+    const sing = (word, area) => { H.statusPatch = { speechNow: { k: 'AA', word, f1: 700, f2: 1100, t, area: area || [], velum: 0, voice: 0.8 } }; H.frames(2); };
+    try {
+      if (V.voiceWideOp(V.patch()) !== k) C.exec('voice.wide', { k }); C.exec('voice.show', { v: 0 }); H.frames(2);
+      sing(first); assert(!H.hit('vc.tract') && H.texts.some(x => x.s === line), 'stopped: the line whole: ' + line);
+      assert.strictEqual(V.wordAt(line, t), -1, 'no word lit while stopped'); assert.strictEqual(V.squareNow(), null, 'nor a cross on the square');
+      await M.play(); H.frames(2);
+      sing(first); assert.strictEqual(V.wordAt(line, t), 1, 'the first word, after the quote');
+      assert(H.texts.some(x => x.s.toLowerCase() === first.toLowerCase()) && !H.texts.some(x => x.s === line), 'drawn apart from the rest of the line, to be lit');
+      // a word said twice: found in turn, then round again
+      const turn = w => { M.speechNow.word = w; return V.wordAt('“la la land la”', t); }; // (no frame between: the page asks for its own line's)
+      assert.deepStrictEqual([turn('la'), turn('land'), turn('la'), turn('x'), turn('la')], [1, 7, 12, -1, 1], 'la, land (not the la in it), the last la, a word not in the line, the first again');
+      // the square: the singer's vowel now, from the tract (the neutral tube sung: the middle of the plane)
+      const rest = V.TRACT_REST.map(a => a * 1.0001); sing(first, rest);
+      const sq = V.squareNow(); assert(sq && Math.abs(sq.x - 60.4) < 1.5 && Math.abs(sq.y - 59.8) < 1.5, 'the neutral tube at (0, 0) of the plane: ' + JSON.stringify(sq));
+      K.lint.clear(); K.overlaps.clear(); K.bounds.clear(); H.frames(2);
+      assert.deepStrictEqual([[...K.lint.keys()], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], []], 'the lints hold while it sings');
+    } finally { await M.stop(); H.statusPatch = null; U.voiceThroat = 0; U.voiceWide = wide; U.voiceWideT = wt; H.frames(2); }
   };
   T['a VOICE operator in SOUND: EXPAND shows the choir director across the four (singers, throat, the vowel square); NARROW gives them back; one undo'] = async () => {
     const t = M.song.tracks.findIndex(x => x.mode !== 3 && x.patch && !x.patch.ops.some(o => o.type === 'VOICE')); V.selectTrack(t); H.page('sound');
