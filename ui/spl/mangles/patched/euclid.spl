@@ -1,0 +1,42 @@
+spl 2
+# EUCLID, patched: the machine's own EUCLID (OPEN THE MACHINE'S on MANGLER DESIGN) built node by node and cable
+# by cable, as a hand would on the board. The same mangle written as formulas: ui/spl/mangles/euclid.spl
+use "mangles"
+
+mangle_new("EUCLID", true, "HITS SPREAD AS EVENLY AS THEY GO OVER A LENGTH OF STEPS, TURNED: THE RHYTHMS OF THE WORLD")
+mangle_knob(1, "HITS", 3)
+mangle_knob(2, "LENGTH", 8)
+mangle_knob(3, "TURN", 0)
+mangle_knob(4, "NOTE", 36)
+
+mangle_node("i", "INDEX", 30, 20)
+mangle_node("rot", "SETTING", 30, 80)
+mangle_set("rot", "k", 2)
+mangle_node("s", "ADD", 150, 40)
+mangle_node("len", "SETTING", 30, 150)
+mangle_set("len", "k", 1)
+mangle_node("m", "MOD", 270, 70)
+mangle_node("hits", "SETTING", 30, 220)
+mangle_set("hits", "k", 0)
+mangle_node("mh", "MULT", 390, 110)
+mangle_node("m2", "MOD", 510, 110)
+mangle_node("hit", "LESS", 630, 150)
+mangle_node("nt", "SETTING", 510, 230)
+mangle_set("nt", "k", 3)
+mangle_node("p", "PICK", 750, 170)
+mangle_set("p", "b", -1)
+mangle_node("out", "MAKE", 870, 170)
+
+mangle_wire("i", "s", "a")
+mangle_wire("rot", "s", "b")
+mangle_wire("s", "m", "a")
+mangle_wire("len", "m", "b")
+mangle_wire("m", "mh", "a")
+mangle_wire("hits", "mh", "b")
+mangle_wire("mh", "m2", "a")
+mangle_wire("len", "m2", "b")
+mangle_wire("m2", "hit", "a")
+mangle_wire("hits", "hit", "b")
+mangle_wire("hit", "p", "if")
+mangle_wire("nt", "p", "a")
+mangle_wire("p", "out", "note")

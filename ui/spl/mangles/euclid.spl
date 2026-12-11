@@ -1,0 +1,14 @@
+spl 2
+# EUCLID: the machine's own, written out. HITS spread as evenly as they go over LENGTH steps (3 in 8 the tresillo,
+# 5 in 8 the cinquillo), turned TURN steps, on the pad or note NOTE. It makes notes: run once a step of the bar.
+# `design.use` after it puts it on the pattern in front.
+mangle EUCLID makes
+  about "HITS SPREAD AS EVENLY AS THEY GO OVER A LENGTH OF STEPS, TURNED: THE RHYTHMS OF THE WORLD"
+  knob HITS = 3
+  knob LENGTH = 8
+  knob TURN = 0
+  knob NOTE = 36
+  place = (index + TURN) % LENGTH            # where the step is in the rhythm
+  hit = place * HITS % LENGTH < HITS         # a hit where the line of HITS in LENGTH steps up
+  note = pick(hit, NOTE, -1)                 # -1: no note
+end

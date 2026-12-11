@@ -34,6 +34,10 @@
   const KW1 = ['let', 'repeat', 'as', 'end', 'if', 'else', 'say', 'fail', 'and', 'or', 'not', 'true', 'false', 'spl', 'song'];
   const KW2 = ['for', 'in', 'while', 'break', 'continue', 'def', 'return', 'use', 'none', 'here'];
   const KEYWORDS = new Set(KW1.concat(KW2));
+  // blocks written in a notation of their own (a MANGLE's formulas, os/core/spl-mangle.js): WORD NAME ... END, the lines
+  // between kept as written and read by the block's reader into calls of a library's functions: { lib, calls: [[f, ...values]] }
+  /** @type {Record<string, { read: (head: any[], lines: { line: number, text: string }[], line: number) => { lib: string, calls: any[][] } }>} */
+  const BLOCKS = Object.create(null);
 
   // ---------------------------------------------------------------- the words of a line
   /** @param {string} s @param {number} line */
@@ -191,8 +195,17 @@
     /** @type {any[]} */ const stack = [{ body: root, kind: 'root', line: 0 }];
     /** @type {Record<string, any>} */ const defs = Object.create(null);
     /** @type {string[]} */ const uses = [];
+    /** @type {any} */ let raw = null; // (inside a block of another notation: its lines as written, to its END)
     try {
       for (let n = 0; n < lines.length; ++n) {
+        if (raw) {
+          if (!/^\s*end\s*(#.*)?$/.test(lines[n])) { raw.lines.push({ line: n + 1, text: lines[n] }); continue; }
+          const r = raw; raw = null; let made;
+          try { made = BLOCKS[r.word].read(r.head, r.lines, r.line); } catch (e) { const x = /** @type {any} */ (e); if (!x.line) x.line = r.line; throw x; }
+          if (!uses.includes(made.lib)) uses.push(made.lib);
+          for (const [f, ...args] of made.calls) r.body.push({ k: 'expr', line: r.line, e: { k: 'call', f, args: args.map(v => ({ k: 'fn', f: 'copy', args: [{ k: 'lit', v }] })) } });
+          continue;
+        }
         const line = n + 1, tk = tokens(lines[n], line);
         if (!tk.length) continue;
         const top = stack[stack.length - 1], add = (/** @type {any} */ s) => { s.line = line; top.body.push(s); return s; };
@@ -203,6 +216,7 @@
         const name = (/** @type {any} */ t, /** @type {string} */ why) => { if (!t || t.t !== 'id' || KEYWORDS.has(t.v) || t.v.includes('.') || FUNCS.has(t.v)) throw spErr(line, why); return t.v; };
         const inLoop = () => stack.some(s => s.kind === 'loop'), inDef = () => stack.some(s => s.kind === 'def');
         if (kw('spl')) { if (n > 0 && root.length) throw spErr(line, 'SPL GOES ON THE FIRST LINE'); version = tk[1] && tk[1].t === 'num' ? tk[1].v : -1; if (version !== 1 && version !== 2) throw spErr(line, 'THIS MACHINE RUNS SPL 1 AND 2'); continue; }
+        if (w.t === 'id' && BLOCKS[w.v] && tk[1] && (tk[1].t === 'id' || tk[1].t === 'str')) { two('A ' + w.v.toUpperCase() + ' BLOCK'); raw = { word: w.v, head: tk.slice(1), lines: [], line, body: top.body }; continue; }
         if (kw('end')) { if (stack.length === 1) throw spErr(line, 'END WITH NOTHING TO END'); rest(tk.slice(1)); stack.pop(); continue; }
         if (kw('else')) { if (top.kind !== 'if' || top.inElse) throw spErr(line, 'ELSE WITHOUT IF'); rest(tk.slice(1)); top.inElse = true; top.body = top.node.no; continue; }
         if (kw('let')) {
@@ -267,6 +281,7 @@
         }
         throw spErr(line, 'WHAT IS ' + String(w.v).toUpperCase() + '?');
       }
+      if (raw) throw spErr(raw.line, raw.word.toUpperCase() + ' WITHOUT END');
       if (stack.length > 1) { const s = stack[stack.length - 1]; throw spErr(s.line, s.what + ' WITHOUT END'); }
     } catch (e) { const x = /** @type {any} */ (e); return { ok: false, error: x.message, line: x.line || 0, version }; }
     return { ok: true, prog: root, defs, uses, version };
@@ -450,5 +465,5 @@
   const session = host => { /** @type {SplSession} */ const sess = { vars: new Map(), defs: Object.create(null), loaded: new Set(), rng: 88 };
     return { run: (/** @type {string} */ src) => run(src, host, sess), names: () => [...sess.vars.keys()], funcs: () => Object.keys(sess.defs) }; };
 
-  window.S88Spl = { VERSION, MAX_STEPS, MAX_CMDS, MAX_LOOP, MAX_LEN, MAX_DEPTH, FUNCS: [...FUNCS].sort(), KEYWORDS: [...KEYWORDS], parse, run, show, session };
+  window.S88Spl = { VERSION, MAX_STEPS, MAX_CMDS, MAX_LOOP, MAX_LEN, MAX_DEPTH, FUNCS: [...FUNCS].sort(), KEYWORDS: [...KEYWORDS], parse, run, show, session, block: (/** @type {string} */ word, /** @type {any} */ reader) => { BLOCKS[word] = reader; } };
 })();

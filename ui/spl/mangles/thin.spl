@@ -1,0 +1,10 @@
+spl 2
+# THIN: the machine's own, written out. A note is dropped where the dice fall under CHANCE, but never one on the
+# beat (a beat is four steps, 48 twelfths: START % 48 is 0 there, and MIN keeps it 0).
+mangle THIN
+  about "NOTES DROPPED WHERE THE DICE FALL UNDER CHANCE: NEVER ONE ON THE BEAT"
+  knob CHANCE = 30
+  go = dice(index) < CHANCE
+  drop = min(start % 48, go)
+  note = pick(drop, -1, note)
+end

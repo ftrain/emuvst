@@ -1,0 +1,35 @@
+spl 2
+# OCTAVE, patched: the machine's own OCTAVE (OPEN THE MACHINE'S on MANGLER DESIGN) built node by node and cable
+# by cable, as a hand would on the board. The same mangle written as formulas: ui/spl/mangles/octave.spl
+use "mangles"
+
+mangle_new("OCTAVE", false, "SOME NOTES AN OCTAVE OR TWO AWAY: WHERE THE DICE FALL UNDER CHANCE")
+mangle_knob(1, "CHANCE", 50)
+mangle_knob(2, "OCTAVES", 1)
+mangle_knob(3, "K3", 0)
+mangle_knob(4, "K4", 0)
+
+mangle_node("n", "NOTE", 30, 20)
+mangle_node("i", "INDEX", 30, 80)
+mangle_node("d", "DICE", 150, 80)
+mangle_node("ch", "SETTING", 30, 150)
+mangle_set("ch", "k", 0)
+mangle_node("go", "LESS", 270, 110)
+mangle_node("oc", "SETTING", 30, 220)
+mangle_set("oc", "k", 1)
+mangle_node("o12", "MULT", 150, 220)
+mangle_set("o12", "b", 12)
+mangle_node("up", "ADD", 270, 30)
+mangle_node("p", "PICK", 390, 70)
+mangle_node("out", "OUT", 510, 70)
+
+mangle_wire("i", "d", "a")
+mangle_wire("d", "go", "a")
+mangle_wire("ch", "go", "b")
+mangle_wire("oc", "o12", "a")
+mangle_wire("n", "up", "a")
+mangle_wire("o12", "up", "b")
+mangle_wire("go", "p", "if")
+mangle_wire("up", "p", "a")
+mangle_wire("n", "p", "b")
+mangle_wire("p", "out", "note")

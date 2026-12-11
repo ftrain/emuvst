@@ -1,0 +1,34 @@
+spl 2
+# VELOCITY, patched: the machine's own VELOCITY (OPEN THE MACHINE'S on MANGLER DESIGN) built node by node and cable
+# by cable, as a hand would on the board. The same mangle written as formulas: ui/spl/mangles/velocity.spl
+use "mangles"
+
+mangle_new("VELOCITY", false, "AN ACCENT EVERY SO MANY STEPS, THE REST SOFTER")
+mangle_knob(1, "EVERY", 4)
+mangle_knob(2, "ACCENT", 120)
+mangle_knob(3, "THE REST", 80)
+mangle_knob(4, "K4", 0)
+
+mangle_node("s", "START", 30, 20)
+mangle_node("ev", "SETTING", 30, 80)
+mangle_set("ev", "k", 0)
+mangle_node("e12", "MULT", 150, 80)
+mangle_set("e12", "b", 12)
+mangle_node("m", "MOD", 270, 40)
+mangle_node("z", "SAME", 390, 40)
+mangle_set("z", "b", 0)
+mangle_node("ac", "SETTING", 270, 140)
+mangle_set("ac", "k", 1)
+mangle_node("rest", "SETTING", 270, 200)
+mangle_set("rest", "k", 2)
+mangle_node("p", "PICK", 510, 100)
+mangle_node("out", "OUT", 630, 100)
+
+mangle_wire("ev", "e12", "a")
+mangle_wire("s", "m", "a")
+mangle_wire("e12", "m", "b")
+mangle_wire("m", "z", "a")
+mangle_wire("z", "p", "if")
+mangle_wire("ac", "p", "a")
+mangle_wire("rest", "p", "b")
+mangle_wire("p", "out", "vel")

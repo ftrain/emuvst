@@ -1,0 +1,6 @@
+spl 2
+# SCALE: the machine's own, written out. Every note moved into the song's scale: the nearest, down first.
+mangle SCALE
+  about "EVERY NOTE MOVED INTO THE SONG'S SCALE, THE NEAREST"
+  note = snap(note)
+end
