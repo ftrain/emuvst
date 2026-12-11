@@ -36,6 +36,36 @@ module.exports = (H, assert) => {
     C.exec('paint.tool', { key: 'DRAW' });
   };
 
+  T['paint: a stroke shows as it is drawn, every move before the release, and is one undo step; a LINE dragged by a finger is shown again from the frame at each move'] = async () => {
+    let free = 7; while (free >= 0 && vid.clips(M.song)[free]) free--; if (free < 0) { C.exec('vid.clipDel', { slot: 7 }, { confirmed: true }); free = 7; }
+    open(free); C.exec('paint.tool', { key: 'DRAW' }); C.exec('paint.brush', { value: 0 }); C.exec('paint.mode', { value: 0 }); C.exec('paint.fg', { value: 2 }); C.exec('paint.bg', { value: 0 });
+    // what the canvas shows at a picture pixel: the colour k of the palette, or not
+    const pal = () => { const c = PT.clip(M.song, free); return c ? PT.palShown(c) : PT.defPal(); };
+    const shows = (x, y, k) => { const b = V.paintShown(), i = (y * PT.W + x) * 4, c = pal()[k] | 0; return b[i] === ((c >> 8) & 15) * 17 && b[i + 1] === ((c >> 4) & 15) * 17 && b[i + 2] === (c & 15) * 17; };
+    const undo0 = window.S88Doc.history.length;
+    H.frames(1); H.down(...at(20, 40)); H.frames(1);
+    assert(shows(20, 40, 2), 'the press shows');
+    for (let i = 1; i <= 4; ++i) { H.move(...at(20 + i * 20, 40)); H.frames(1); }
+    assert(shows(50, 40, 2) && shows(70, 40, 2) && shows(100, 40, 2), 'the stroke so far shows before the release, its middle and its end');
+    assert(!shows(140, 40, 2), 'not where the pointer has not been yet');
+    assert.strictEqual(window.S88Doc.history.length, undo0, 'nothing stored until the release');
+    for (let i = 5; i <= 6; ++i) { H.move(...at(20 + i * 20, 40)); H.frames(1); }
+    assert(shows(130, 40, 2), 'each move shows');
+    H.up(...at(140, 40)); H.frames(1);
+    assert.strictEqual(window.S88Doc.history.length, undo0 + 1, 'the whole stroke one undo step');
+    assert.strictEqual(px(80, 40), 2); assert.strictEqual(px(140, 40), 2);
+    // LINE, by a finger: at each move the line from the press to the finger, the one before gone
+    const touch = { pointerType: 'touch', pointerId: 2, isPrimary: true };
+    C.exec('paint.tool', { key: 'LINE' }); C.exec('paint.fg', { value: 4 });
+    H.frames(1); H.down(...at(20, 100), touch); H.move(...at(200, 100), touch); H.frames(1);
+    assert(shows(110, 100, 4), 'the line so far');
+    H.move(...at(200, 160), touch); H.frames(1);
+    assert(!shows(150, 100, 4) && shows(110, 130, 4), 'the line moved with the finger, the one before gone');
+    H.up(...at(200, 160), touch); H.frames(1);
+    assert.strictEqual(window.S88Doc.history.length, undo0 + 2, 'the line one undo step');
+    V.undo(); V.undo(); C.exec('paint.tool', { key: 'DRAW' });
+  };
+
   T['paint: frames: + FRAME copies this one after it, a stroke on frame 2 stores frame 2 alone, - FRAME; a clip from a file keeps its frames painted over; the chip gets it'] = async () => {
     let free = 7; while (free >= 0 && vid.clips(M.song)[free]) free--; if (free < 0) { C.exec('vid.clipDel', { slot: 7 }, { confirmed: true }); free = 7; }
     open(free); C.exec('paint.fg', { value: 3 }); C.exec('paint.stroke', { pts: [[10, 10], [50, 10]] });

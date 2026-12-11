@@ -112,6 +112,8 @@ interface S88ScreenApi {
   paintOverlays: PaintOverlay[];
   hex12(c: number): Colour;
   paintAt(v: PaintView, p: number[]): number[];
+  /** the canvas's colours as last made, RGBA (the tests': what a stroke under way shows) */
+  paintShown?(): Uint8ClampedArray;
 }
 /** the screen's pieces LO-RES's PAINT rows draw too (v-paint-*.js) */
 interface S88ScreenApi {

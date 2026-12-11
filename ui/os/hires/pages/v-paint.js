@@ -16,22 +16,29 @@ V.paintPanels = V.paintPanels || {}; // (key -> its drawing; the panel itself, i
 V.paintOverlays = V.paintOverlays || [];
 // ======================================================================= the canvas
 /** @type {RgbaCanvas | null} */ let cvs = null;
-/** @type {{ px: Uint8Array | null, pal: number[] | null, key: number }} */ let shown = { px: null, pal: null, key: -1 };
+// (what the canvas shows: the pixels, the palette, the key, and the stroke's count of changes, since a stroke draws
+// into the same pixels every move, so the same pixels are not the same picture)
+/** @type {{ px: Uint8Array | null, pal: number[] | null, key: number, n: number }} */ let shown = { px: null, pal: null, key: -1, n: -1 };
 const rgba = new Uint8ClampedArray(PT.W * PT.H * 4), rgba32 = new Uint32Array(rgba.buffer);
+let owed = false; // (colours made that the canvas has not been given yet)
 // the stroke under way: the frame as it was, the preview, the points, the tool and the colour
-/** @type {{ base: Uint8Array, bm: RasterBitmap, pts: number[][], tool: PaintTool, fg: number, frame: number, slot: number, rest: number } | null} */ let stroke = null;
+// (n counts the changes made to the preview, each one shown at the next frame)
+/** @type {{ base: Uint8Array, bm: RasterBitmap, pts: number[][], tool: PaintTool, fg: number, frame: number, slot: number, rest: number, n: number } | null} */ let stroke = null;
 // the palette's 12-bit colours as RGBA words (little-endian: R first)
 const lutOf = (/** @type {number[]} */ pal) => Uint32Array.from({ length: 256 }, (_, k) => { const c = pal[k] | 0; return (0xFF000000 | (((c & 15) * 17) << 16) | ((((c >> 4) & 15) * 17) << 8) | (((c >> 8) & 15) * 17)) >>> 0; });
-/** @param {Uint8Array} px @param {number[]} pal @param {boolean} key */
-function refresh(px, pal, key) {
-  if (shown.px === px && shown.pal === pal && shown.key === (key ? 1 : 0) && cvs) return;
-  const lut = lutOf(pal);
-  if (key) for (let i = 0; i < px.length; ++i) rgba32[i] = px[i] ? lut[px[i]] : ((((i % PT.W) >> 3) + ((i / PT.W | 0) >> 3)) & 1 ? 0xFF555555 : 0xFF333333) >>> 0;
-  else for (let i = 0; i < px.length; ++i) rgba32[i] = lut[px[i]];
+/** @param {Uint8Array} px @param {number[]} pal @param {boolean} key @param {number} n */
+function refresh(px, pal, key, n) {
+  if (shown.px !== px || shown.pal !== pal || shown.key !== (key ? 1 : 0) || shown.n !== n) {
+    const lut = lutOf(pal);
+    if (key) for (let i = 0; i < px.length; ++i) rgba32[i] = px[i] ? lut[px[i]] : ((((i % PT.W) >> 3) + ((i / PT.W | 0) >> 3)) & 1 ? 0xFF555555 : 0xFF333333) >>> 0;
+    else for (let i = 0; i < px.length; ++i) rgba32[i] = lut[px[i]];
+    shown = { px, pal, key: key ? 1 : 0, n }; owed = true;
+  }
   if (!cvs) cvs = G.rgbaCanvas(PT.W, PT.H);
-  if (cvs) cvs.put(rgba);
-  shown = { px, pal, key: key ? 1 : 0 };
+  if (cvs && owed) { cvs.put(rgba); owed = false; }
 }
+// the canvas's colours as last made (the tests': what a stroke under way shows)
+V.paintShown = () => rgba;
 // the view of the canvas on the screen: where, how big a picture pixel is, the corner shown (magnified)
 /** @param {number} x @param {number} y @param {number} w @param {number} h @returns {PaintView} */
 function viewOf(x, y, w, h) {
@@ -46,7 +53,7 @@ const pick = (/** @type {PaintView} */ v, /** @type {number} */ mx, /** @type {n
 function rest() {
   const d = stroke, SH = PT.shapes; if (!d || !d.tool.hold || !d.tool.apply || !SH) return;
   const now = K.now(), p = d.pts[d.pts.length - 1], o = PT.ctx(M.song, { tool: d.tool.key, fg: d.fg });
-  while (now - d.rest >= SH.PUFF_MS && (p[2] | 0) < SH.PUFFS) { p[2] = (p[2] | 0) + 1; d.rest += SH.PUFF_MS; d.tool.apply(d.bm, [p], o); }
+  while (now - d.rest >= SH.PUFF_MS && (p[2] | 0) < SH.PUFFS) { p[2] = (p[2] | 0) + 1; d.rest += SH.PUFF_MS; d.tool.apply(d.bm, [p], o); d.n++; }
 }
 // the tool run on the preview: freehand a piece at a time, a shape again from the frame as it was
 /** @param {number[]} p */
@@ -59,6 +66,7 @@ function grow(p) {
   const o = PT.ctx(M.song, { tool: d.tool.key, fg: d.fg });
   if (d.tool.kind === 'free') d.tool.apply(d.bm, d.pts.slice(-2), o);
   else { d.bm.px.set(d.base); d.tool.apply(d.bm, d.pts, o); }
+  d.n++;
 }
 V.paintCanvas = (x, y, w, h) => {
   const u = PT.ui(), s = M.song, c = PT.clip(s, u.slot), n = c ? c.n : 0;
@@ -69,7 +77,7 @@ V.paintCanvas = (x, y, w, h) => {
   // (a panel's own picture in the frame's place: PHOTO's, the photo as it will be kept. The canvas is then its own)
   const covered = !stroke && !!V.paintCover && V.paintCover(v);
   if (covered) { /* drawn */ }
-  else if (px) { refresh(px, pal, !!u.key); if (cvs) G.imageCrop(cvs.canvas, v.zx, v.zy, v.vw, v.vh, v.x, v.y, v.w, v.h); }
+  else if (px) { refresh(px, pal, !!u.key, stroke ? stroke.n : 0); if (cvs) G.imageCrop(cvs.canvas, v.zx, v.zy, v.vw, v.vh, v.x, v.y, v.w, v.h); }
   else { G.fill(v.x, v.y, v.w, v.h, 'black'); const say = 'SLOT ' + (u.slot + 1) + ' IS EMPTY: DRAW, AND IT IS A PICTURE'; K.label('paint.empty', v.x + 8, v.y + v.h / 2, v.w - 16, G.tw(say, 'ui') <= v.w - 16 ? say : 'SLOT ' + (u.slot + 1) + ' IS EMPTY', 'g8', 'ui', 'center'); }
   for (const o of V.paintOverlays) if (o.on()) o.draw(v);
   if (covered) return;
@@ -86,7 +94,7 @@ V.paintCanvas = (x, y, w, h) => {
     down: (mx, my, e) => {
       const base = PT.frameOf(M.song, u.slot, u.frame) || (PT.clip(M.song, u.slot) ? null : new Uint8Array(PT.W * PT.H)); if (!base) return;
       const p = pick(v, mx, my), fg = e && /** @type {MouseEvent} */ (e).button === 2 ? u.bg : u.fg;
-      stroke = { base, bm: { w: PT.W, h: PT.H, px: base.slice() }, pts: [p], tool: t, fg, frame: u.frame, slot: u.slot, rest: K.now() };
+      stroke = { base, bm: { w: PT.W, h: PT.H, px: base.slice() }, pts: [p], tool: t, fg, frame: u.frame, slot: u.slot, rest: K.now(), n: 0 };
       if (t.apply) t.apply(stroke.bm, [p], PT.ctx(M.song, { tool: t.key, fg }));
     },
     move: (mx, my) => grow(pick(v, mx, my)),
