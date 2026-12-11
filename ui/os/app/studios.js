@@ -237,7 +237,7 @@ C.defs('global', [
   { id: 'studio.put', args: { name: 'str?', card: 'int?', tool: 'int?', t: 'int?' }, label: (c, a) => { const f = toolAt(a); return f ? f.name : 'A STUDIO\'S TOOL ON THE TRACK'; }, icon: 'link',
     when: (c, a) => { const f = toolAt(a), tr = tToolOn(c, a); return !!f && progs(c.s).length < 64 && !!tr && tr.mode !== 4 && A.inserts(tr).length < 3; },
     whyNot: (c, a) => { const tr = tToolOn(c, a); return !toolAt(a) ? 'No such tool on the cards' : progs(c.s).length >= 64 ? '64 designs at most' : !tr ? 'No such track' : tr.mode === 4 ? 'An audio track plays its clips: no inserts' : 'The track has three inserts'; },
-    tip: (c, a) => { const f = toolAt(a); return f ? f.tip + ': on this track, as a USER insert' : 'One of a studio\'s tools, played on this track as a USER insert'; },
+    tip: (c, a) => { const f = toolAt(a); if (!f) return 'One of a studio\'s tools, played on this track as a USER insert'; const s = f.tip + ': on this track, as a USER insert'; return s.length <= 80 ? s : f.tip; }, // (a long tip alone: the copy rule's 80)
     gen: (c, r) => { const card = rnd(r, STUDIOS.length); return { card, tool: rnd(r, STUDIOS[card].tools.length) }; },
     run: (c, a) => { const f = /** @type {StudioTool} */ (toolAt(a)), t = a.t != null ? a.t | 0 : U.track, D = window.S88Doc, h0 = D.history.length; D.seal(); D.begin();
       try { if (U.track !== t) C.exec('track.select', { t }); C.exec('design.studio', { name: f.name }); C.exec('design.use', {}); } finally { D.end(); D.collapse(h0, f.name.slice(0, 32)); }

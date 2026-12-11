@@ -119,7 +119,7 @@ C.defs('global', [
   { id: 'course.show', args: { which: 'str?' }, label: (c, a) => WHICH(a) === 'task' ? 'WRITE' : 'SHOW', icon: 'pPattern', tip: (c, a) => WHICH(a) === 'task' ? 'Write your line on NOTES, the cantus shown under it' : 'See the example on NOTES: both voices, the intervals figured',
     when: (c, a) => { const p = ph(); return !!p && (WHICH(a) === 'task' ? !!p.task : !!p.example); }, whyNot: () => CO ? 'Nothing to show in this phase' : noCourse, gen: () => ({}),
     run: (c, a) => show(WHICH(a)) },
-  { id: 'course.check', args: {}, label: 'CHECK', icon: 'check', tip: 'Check your line by the rules of this phase: the marks on the notes, a line each on the card', when: () => !!(ph() || { check: 0 }).check,
+  { id: 'course.check', args: {}, label: 'CHECK', icon: 'check', tip: 'Check your line by this phase\'s rules: marks on the notes, a line on the card', when: () => !!(ph() || { check: 0 }).check,
     whyNot: () => CO ? 'Nothing to check in this phase: NEXT goes on' : noCourse, gen: () => ({}),
     run: () => { const co = CO, p = ph(); if (!co || !p) return; const [ct, lt] = pair('task'), r = judge(ct, lt, p.check);
       co.passed[co.at] = r.ok; const sp = typeof p.check === 'string' ? 'THIS PHASE' : CP.SPECIES[p.check] || '';

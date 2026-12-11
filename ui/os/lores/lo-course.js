@@ -5,7 +5,7 @@
 'use strict';
 const G = window.S88G, V = window.S88V, U = V.U, A = window.S88App, LO = /** @type {S88LoRes} */ (V.lo);
 const ABOUT = /** @type {Record<string, string>} */ ({ counterpoint: 'Two tunes at once, each its own: nine phases, from two notes to a short piece over a cantus. A card each, an example to hear and see, a line to write, and a check.' });
-LO.add({ key: 'course', name: 'COURSES', icon: 'mHELP', tab: 'more', hi: null, tip: 'Courses: learn a craft a phase at a time, each with an example, a task and a check',
+LO.add({ key: 'course', name: 'COURSES', icon: 'mHELP', tab: 'more', hi: null, tip: 'Courses: a craft a phase at a time, with an example, a task and a check',
   views: [{ key: 'list', name: 'COURSES', covers: ['course.open', 'course.next', 'course.back', 'course.hear', 'course.show', 'course.check', 'course.skip', 'course.stop', 'course.card'] }],
   draw(r, p) {
     const b = LO.header(r, p, { title: 'COURSES' }), c = A.course(), w = LO.textW(b), R = /** @type {any[]} */ ([]);

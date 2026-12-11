@@ -97,7 +97,7 @@ C.defs('global', [
     tip: (c, a) => a.name ? 'Open ' + A.splFind(String(a.name)) + ' in SCRIPT, to read and RUN' : 'Open one of the machine\'s own scripts (a song, a study, a rack, a picture, a genre) in SCRIPT, to read and RUN',
     gen: (c, r) => { const k = SHIPPED[Math.floor(r() * SHIPPED.length)]; return { name: pathOf(k.kind, k.files[Math.floor(r() * k.files.length)]) }; },
     run: (c, a) => A.splOpen(String(a.name)).then(o => { Host.say(o.ok ? o.path.toUpperCase() + ': RUN MAKES IT' + (/^(songs|studios|examples|lessons)\//.test(o.path) ? ', FROM AN EMPTY MACHINE' : '') : 'No script called ' + a.name); return null; }) },
-  { id: 'spl.openMenu', args: { open: 'fn?' }, label: 'OPEN', icon: 'open', tip: 'The machine\'s own scripts: the songs, the studies, the racks, the pictures, the lessons, the mangles, the libraries',
+  { id: 'spl.openMenu', args: { open: 'fn?' }, label: 'OPEN', icon: 'open', tip: 'The machine\'s scripts: songs, studies, racks, pictures, lessons, mangles, more',
     gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'spl.example', args: {}, label: 'AN EXAMPLE', icon: 'shText', tip: 'Start from an example script', gen: () => ({}),
     run: () => { U.spl.src = EXAMPLE; U.spl.err = ''; U.spl.line = 0; U.spl.name = ''; } },
