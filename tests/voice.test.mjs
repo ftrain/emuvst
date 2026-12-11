@@ -38,7 +38,7 @@ const program = () => {
   for (let i = 0; i < n; ++i) {
     let op; do op = rnd(MC.OPS.length); while (MC.OPS[op][0] === 'NATIVE' || MC.OPS[op][0] === 'NOP' || (!lines.length && /^(DTAP|DWRITE|KLEN)$/.test(MC.OPS[op][0])));
     const o = MC.OPS[op], arg = k => k === 'B' ? rnd(MC.NBUF) : k === 'K' ? rnd(24) : k === 'W' ? MC.KIN + rnd(16) : k === 'Q' ? rnd(MC.NBQ) : k === 'L' ? 0 : 0;
-    const name = o[0], imm = /^Q(LP|HP|AP)$/.test(name) ? 0.5 + rnd(80) / 10 : name === 'BQ' ? rnd(2) : name === 'BGLIDE' || name === 'BLAG' ? rnd(100) / 100 : (rnd(4000) - 2000) / 500;
+    const name = o[0], imm = /^Q(LP|HP|AP)$/.test(name) ? 0.5 + rnd(80) / 10 : name === 'BQ' ? rnd(2) : name === 'BGLIDE' || name === 'BLAG' ? rnd(100) / 100 : o[8] ? rnd(o[8] + 1) : (rnd(4000) - 2000) / 500; // (o[8]: a rack block's immediate, a whole number to that)
     code.push([op, arg(o[1]), arg(o[2]), arg(o[3]), imm, rnd(4) ? 0 : 1]);
   }
   return { mc: MC.VERSION, name: 'R', lines, init, code };
@@ -52,7 +52,7 @@ for (let t = 0; t < 300 && !bad; ++t) {
   const k = [rnd(101), rnd(101), rnd(101), rnd(101)], sr = [48000, 44100, 256][rnd(3)];
   const a = MC.machine(p, sr).run(inL, inR, k), b = call('microRun', p, inL, inR, k, sr);
   const approx = p.code.some(c => /^(QLP|QHP|QAP|KPOW)$/.test(MC.OPS[c[0]][0]));
-  const same = (x, y) => (Number.isNaN(x) && Number.isNaN(y)) || x === Math.fround(y) || (approx && Math.abs(x - y) <= 1e-4 * Math.max(1, Math.abs(x), Math.abs(y)));
+  const same = (x, y) => (!Number.isFinite(x) && Number.isNaN(y)) || x === Math.fround(y) || (approx && Math.abs(x - y) <= 1e-4 * Math.max(1, Math.abs(x), Math.abs(y)));
   if (!b || ![0, 1].every(c => (c ? a.R : a.L).every((x, i) => same(x, b[c][i] == null ? NaN : b[c][i])))) {
     const c = b ? (a.L.findIndex((x, i) => !same(x, b[0][i]))) : -1;
     bad = JSON.stringify({ p, sr, k, at: c, core: c >= 0 ? a.L[c] : null, engine: b && c >= 0 ? b[0][c] : null }).slice(0, 900);

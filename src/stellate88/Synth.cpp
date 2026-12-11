@@ -426,6 +426,8 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
             s.live = nullptr;
             if (!taken && o.liveProg >= 0 && size_t(o.liveProg) < cur->song.waves.size() && vix < liveM.size() && liveM[vix]->bindLive(cur->song.waves[size_t(o.liveProg)])) {
                 s.live = liveM[vix].get();
+                s.live->setVoice(uint32_t(vix)); // (DRIFT: each voice its own wander; QUANT: the song's scale)
+                s.live->setScale(pack::scaleMask(cur->song.scale), cur->song.key);
                 s.liveX = s.liveY = 0;
                 taken = true;
             }

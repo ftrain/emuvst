@@ -59,6 +59,10 @@ public:
         reset();
         return true;
     }
+    // (THE RACKS) which voice this machine is (DRIFT wanders differently in each), and the song's scale for QUANT (a
+    // bit a pitch class from the key; the key 0..11)
+    void setVoice(uint32_t v) { salt = v; }
+    void setScale(int mask, int key) { scaleMask = (mask & 0xFFF) ? (mask & 0xFFF) : 0xFFF; scaleKey = ((key % 12) + 12) % 12; }
     const Prog& prog() const { return pr; }
     bool ready() const { return pr.ok; }
     // (for the tests and the step-through: the registers as the last chunk left them)
@@ -74,6 +78,8 @@ private:
     Line L[NLINE];
     std::unique_ptr<Native> N[NNAT];
     float nl[CHUNK] = {}, nr[CHUNK] = {};
+    uint32_t salt = 0;
+    int scaleMask = 0xFFF, scaleKey = 0;
 };
 
 } // namespace mc
