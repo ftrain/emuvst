@@ -711,25 +711,21 @@
   // the machine's own waves, opened as voice designs (the OSC's, as patches: a SINE here is Bhaskara's, within 0.2%)
   // [id, type, x, y, params] and [from, out, to, in]
   const V = (about, knobs, defaults, nodes, wires) => ({ about, graph: { knobs, defaults,
-    nodes: [['in', 'IN', 30, 150], ['out', 'OUT', 560, 150]].concat(nodes).map(([id, type, x, y, p]) => ({ id, type, x, y, p: Object.assign({}, p || {}) })),
+    nodes: [['in', 'IN', 30, 150], ['out', 'OUT', 560, 150]].concat(nodes).map(([id, type, x, y, p, f]) => Object.assign({ id, type, x, y, p: Object.assign({}, p || {}) }, f ? { f } : {})),
     wires: wires.map(([from, out, to, inp]) => ({ from, out, to, in: inp })) } });
   const K4 = ['SHAPE', 'K2', 'K3', 'K4'];
   const VOICES = {
     SINE: V('THE PURE TONE', K4, [0, 50, 50, 50], [['s', 'SINE', 300, 150]], [['in', 'L', 's', 'in'], ['s', 0, 'out', 'L']]),
-    SAW: V('EVERY HARMONIC, EACH 1/N: THE BRASS AND THE STRINGS', K4, [0, 50, 50, 50], [['g', 'GAIN', 170, 150, { amt: -2 }], ['one', 'NUMBER', 170, 260, { v: 1 }], ['a', 'ADD', 330, 150]],
-      [['in', 'L', 'g', 'in'], ['g', 0, 'a', 'a'], ['one', 0, 'a', 'b'], ['a', 0, 'out', 'L']]),
-    TRIANGLE: V('THE ODD HARMONICS, FALLING FAST: A SOFT FLUTE', K4, [0, 50, 50, 50],
-      [['g', 'GAIN', 140, 150, { amt: 4 }], ['two', 'NUMBER', 140, 260, { v: -2 }], ['a', 'ADD', 250, 150], ['r', 'RECTIFY', 340, 150], ['n', 'GAIN', 430, 150, { amt: -1 }], ['one', 'NUMBER', 340, 260, { v: 1 }], ['b', 'ADD', 500, 220]],
-      [['in', 'L', 'g', 'in'], ['g', 0, 'a', 'a'], ['two', 0, 'a', 'b'], ['a', 0, 'r', 'in'], ['r', 0, 'n', 'in'], ['n', 0, 'b', 'a'], ['one', 0, 'b', 'b'], ['b', 0, 'out', 'L']]),
+    // (the voices that are arithmetic: a FORMULA box each, compiling to the nodes once patched, bit for bit)
+    SAW: V('EVERY HARMONIC, EACH 1/N: THE BRASS AND THE STRINGS', K4, [0, 50, 50, 50], [['f', 'EXPR', 280, 150, {}, 'A * -2 + 1']], [['in', 'L', 'f', 'a'], ['f', 0, 'out', 'L']]),
+    TRIANGLE: V('THE ODD HARMONICS, FALLING FAST: A SOFT FLUTE', K4, [0, 50, 50, 50], [['f', 'EXPR', 280, 150, {}, '-ABS(A * 4 - 2) + 1']], [['in', 'L', 'f', 'a'], ['f', 0, 'out', 'L']]),
     PULSE: V('A SQUARE, NARROWED ALONG SHAPE: HOLLOW TO NASAL', K4, [0, 50, 50, 50],
       [['w', 'KNOB', 30, 40, { knob: 0, lo: 0.5, hi: 0.06 }], ['neg', 'Cx', 160, 40, { b: -1 }], ['a', 'ADD', 280, 150], ['d', 'DRIVE', 410, 150, { drive: 100 }]],
       [['w', 0, 'neg', 'a'], ['in', 'L', 'a', 'a'], ['neg', 0, 'a', 'b'], ['a', 0, 'd', 'in'], ['d', 0, 'out', 'L']]),
     'HALF SINE': V('A SINE WITH ITS LOWER HALF CUT AWAY', K4, [0, 50, 50, 50],
       [['s', 'SINE', 140, 150], ['r', 'RECTIFY', 260, 220], ['a', 'ADD', 380, 150]],
       [['in', 'L', 's', 'in'], ['s', 0, 'r', 'in'], ['s', 0, 'a', 'a'], ['r', 0, 'a', 'b'], ['a', 0, 'out', 'L']]),
-    'ABS SINE': V('HALF A SINE, TWICE: AN OCTAVE UP, BRIGHT', K4, [0, 50, 50, 50],
-      [['g', 'GAIN', 140, 150, { amt: 0.5 }], ['s', 'SINE', 260, 150], ['r', 'RECTIFY', 380, 150]],
-      [['in', 'L', 'g', 'in'], ['g', 0, 's', 'in'], ['s', 0, 'r', 'in'], ['r', 0, 'out', 'L']]),
+    'ABS SINE': V('HALF A SINE, TWICE: AN OCTAVE UP, BRIGHT', K4, [0, 50, 50, 50], [['f', 'EXPR', 280, 150, {}, 'ABS(SINE(A * 0.5))']], [['in', 'L', 'f', 'a'], ['f', 0, 'out', 'L']]),
     PARABOLIC: V('A CURVE, NEAR A SINE AN OCTAVE UP', K4, [0, 50, 50, 50],
       [['g', 'GAIN', 140, 150, { amt: 2 }], ['one', 'NUMBER', 140, 260, { v: -1 }], ['a', 'ADD', 260, 150], ['m', 'MULT', 400, 150]],
       [['in', 'L', 'g', 'in'], ['g', 0, 'a', 'a'], ['one', 0, 'a', 'b'], ['a', 0, 'm', 'a'], ['a', 0, 'm', 'b'], ['m', 0, 'out', 'L']]),

@@ -9,12 +9,22 @@ wait 300
 # the bass ducked by the kick: its COMPRESSOR keyed by the DRUMS track's first pad, the key high-passed
 js S88C.exec('mix.slot', { t: 1, slot: 0 }); S88C.exec('insert.key', { t: 1, slot: 0, value: S88V.keyChoices(S88.song, { t: 1 }).findIndex(q => q.key === 0 && q.keyPad === 0) }); S88C.exec('insert.keyHp', { t: 1, slot: 0, value: 40 })
 # two GROUPs: the voices (SINGER, CHOIR) on VOX with a bus compressor, the keys and pad on MUSIC; SEND A on the SINGER before its fader
-js S88C.exec('group.add', {}); S88C.exec('group.rename', { g: 0, value: 'VOX' }); S88C.exec('group.add', {}); S88C.exec('group.rename', { g: 1, value: 'MUSIC' }); S88C.exec('track.out', { t: 6, value: 1 }); S88C.exec('track.out', { t: 7, value: 1 }); S88C.exec('track.out', { t: 2, value: 2 }); S88C.exec('track.out', { t: 3, value: 2 }); S88C.exec('insert.add', { g: 0, type: 'COMPRESSOR' }); S88C.exec('track.sendPre', { t: 6, k: 0 })
-js S88C.exec('mix.slot', { t: 1, slot: 0 })
+spl group.add
+spl group.rename g=0 value="VOX"
+spl group.add
+spl group.rename g=1 value="MUSIC"
+spl track.out t=6 value=1
+spl track.out t=7 value=1
+spl track.out t=2 value=2
+spl track.out t=3 value=2
+spl insert.add g=0 type="COMPRESSOR"
+spl track.sendPre t=6 k=0
+spl mix.slot t=1 slot=0
 wait 400
 shot ../docs/mixdesk/mix-keyed-bass.png
 # the groups at the right, before the master
-js S88C.exec('mix.scroll', { by: 4 }); S88C.exec('group.select', { g: 0 })
+spl mix.scroll by=4
+spl group.select g=0
 wait 400
 shot ../docs/mixdesk/mix-groups.png
 # the drum track opened: a strip for each pad, a TRANSIENT on the kick, a NOISE GATE on the snare keyed by the kick, the snare sent to the hall
@@ -24,6 +34,6 @@ shot ../docs/mixdesk/mix-pads.png
 expect-no-errors
 menu view.lores
 wait 3200
-js S88C.exec('lo.card', { card: 'mix' })
+spl lo.card card="mix"
 wait 400
 shot ../docs/mixdesk/lores-mix.png 3

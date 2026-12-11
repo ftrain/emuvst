@@ -21,6 +21,7 @@ const host = {
   exec: (id, args) => C.exec(id, args, { confirmed: true }),
   whyNot: (id, args) => C.whyNot(id, args),
 };
+A.splHost = host; // (the headless scripts' spl lines: src/machine/main.cpp)
 // a run: what it ran, as one undo step labelled RUN
 /** @param {string} src */
 A.splRun = async src => {

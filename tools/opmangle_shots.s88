@@ -5,11 +5,16 @@ wait 300
 load river.json
 wait 800
 # the PAD track (3) as GLASS ARP PAD: A's MANGLE tab open, its ARP; the algorithm with A lifted out
-js S88V.selectTrack(3); S88C.exec('go.sound', {}); S88C.exec('preset.load', { for: 'patch', name: 'GLASS ARP PAD' }); S88C.exec('op.tab', { k: 0, tab: 'MANGLE' })
+spl track.select t=3
+spl go.sound
+spl preset.load for="patch" name="GLASS ARP PAD"
+spl op.tab k=0 tab="MANGLE"
 wait 400
 shot ../docs/opmangle/sound-glass-arp-pad.png
 # STRUM CHOIR: the soprano's (B) MANGLE tab, STRUM and ROLL
-js S88C.exec('op.tab', { k: 0, tab: 'SOUND' }); S88C.exec('preset.load', { for: 'patch', name: 'STRUM CHOIR' }); S88C.exec('op.tab', { k: 1, tab: 'MANGLE' })
+spl op.tab k=0 tab="SOUND"
+spl preset.load for="patch" name="STRUM CHOIR"
+spl op.tab k=1 tab="MANGLE"
 wait 400
 shot ../docs/opmangle/sound-strum-choir.png
 expect-no-errors

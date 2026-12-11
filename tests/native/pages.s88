@@ -45,7 +45,7 @@ expect-js S88V.U.page === 'vid' && S88V.vid.state === 'NONE'
 shot s88native_vid.png
 # PERFORM: ARRANGE's other view (its switch in ARRANGE's header), playing
 click 214 45
-js S88C.exec('arrange.view', { v: 1 })
+spl arrange.view v=1
 wait 1500
 expect-js S88V.U.page === 'arrange' && S88V.U.arrange.view === 1
 shot s88native_perform.png
@@ -61,19 +61,19 @@ shot s88native_files.png
 # DESIGN: a patch from the factory, drawn (section 49)
 click 950 45
 expect-js S88V.U.page === 'design'
-js S88C.exec('design.new', { factory: 0 })
+spl design.new factory=0
 wait 200
 shot s88native_design.png
-js S88C.exec('edit.undo')
+spl edit.undo
 # a rename, undone by the keys and redone from the menu bar
 page notes
-js S88C.exec('file.rename', { value: 'TYPED' })
+spl file.rename value="TYPED"
 wait 100
-expect-js S88.song.name === 'TYPED'
+expect song.name == "TYPED"
 key cmd+z
-expect-js S88.song.name !== 'TYPED'
+expect song.name != "TYPED"
 menu edit.redo
-expect-js S88.song.name === 'TYPED'
+expect song.name == "TYPED"
 # the qwerty piano plays the selected track
 reset-sound
 type asdfg
@@ -82,12 +82,12 @@ expect-sound 0.001
 # a floppy out (to S88_EXPORT_DIR) and back in
 menu file.export
 wait 1000
-js S88C.exec('file.rename', { value: 'OTHER' })
+spl file.rename value="OTHER"
 wait 100
-expect-js S88.song.name === 'OTHER'
+expect song.name == "OTHER"
 open-last-export
 wait 500
-expect-js S88.song.name === 'TYPED'
+expect song.name == "TYPED"
 # into the disk box (S88_HOME/Songs)
 menu file.save
 wait 500

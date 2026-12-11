@@ -128,6 +128,8 @@ void scriptKey(const std::string& spec, std::string& key, int& m) {
 //   key NAME                a key down and up (space, enter, esc, left, a, cmd+z ...)    type TEXT   types each character
 //   text TEXT               text from the input method (UTF-8: é, kana), as the window's SDL text input sends it
 //   js CODE                 JavaScript in DMAOS (the result is printed)
+//   spl LINE                a line of SPL (53): a command by its id with its arguments (track.select t=2), a SAY ...
+//   expect COND             an SPL condition holds (song.name == "RIVER", len(song.tracks) > 4)
 //   load SONG               a song of ui/songs (river.json), as the FILES page opens one
 //   page KEY                go to a page (arrange, notes, sound, table, mod, sample, voice, mix, perform, band, chords, files)
 //   menu ID                 a menu bar item (file.save, edit.undo, file.export ...)
@@ -168,6 +170,23 @@ struct Runner {
         run(20);
     }
     void fail(const std::string& why) { ++fails; std::fprintf(stderr, "FAIL %s\n", why.c_str()); }
+    // a string as a quoted literal (JS's and SPL's: backslashes and quotes escaped, a newline as \n); q: with the quotes
+    static std::string quoted(const std::string& s, bool q = true) {
+        std::string o = q ? "\"" : "";
+        for (char c : s) { if (c == '\\' || c == '"') { o += '\\'; o += c; } else if (c == '\n') o += "\\n"; else o += c; }
+        return q ? o + "\"" : o;
+    }
+    // SPL (docs/STELLATE88.md 53): the machine's commands as the page runs them, each one's checks and all (S88Spl.run with
+    // the app's host); what it SAYs printed, a line that fails a FAIL. Waits for it, 10 seconds at most
+    void spl(const std::string& src, const std::string& what) {
+        m.cpuA->eval("window.__splR = null; S88Spl.run(" + quoted(src) + ", S88App.splHost).then(r => { window.__splR = r; }, e => { window.__splR = { ok: false, error: String(e), line: 0, out: [] }; })");
+        for (int i = 0; i < 600 && m.cpuA->eval("String(!!window.__splR)") != "true"; ++i) run(17);
+        const std::string out = m.cpuA->eval("window.__splR ? window.__splR.out.join('\\n') : ''");
+        if (!out.empty()) std::printf("spl> %s\n", out.c_str());
+        const std::string err = m.cpuA->eval("!window.__splR ? 'it did not finish' : window.__splR.ok ? '' : 'line ' + window.__splR.line + ': ' + window.__splR.error");
+        if (!err.empty()) fail(what + ": " + err);
+        run(17);
+    }
     bool line(const std::string& raw) {
         std::string l = raw.substr(0, raw.find('#') == 0 ? 0 : raw.size());
         while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
@@ -209,6 +228,7 @@ struct Runner {
         else if (op == "key") key(rest);
         else if (op == "type") { for (char ch : rest) key(ch == ' ' ? "space" : std::string(1, ch)); }
         else if (op == "text") { InputEvent e; e.kind = InputEvent::Text; e.key = rest; e.t = t; m.io.post(e); run(20); } // an input method's text (UTF-8)
+        else if (op == "spl" || op == "expect") spl(op == "spl" ? rest : "if not (" + rest + ")\nfail \"expect " + quoted(rest, false) + "\"\nend", op + " " + rest);
         else if (op == "js") { bool ok; const std::string r = m.cpuA->eval(rest, &ok); std::printf("js> %s\n", r.c_str()); if (!ok) fail("js: " + rest); run(17); }
         else if (op == "load") { m.cpuA->eval("S88L.fetchJSON('songs/" + rest + "').then(j => { if (j) S88V.setSong(j); else console.error('no song " + rest + "'); })"); run(100); }
         else if (op == "page") { m.cpuA->eval("S88V.go('" + rest + "')"); run(50); }

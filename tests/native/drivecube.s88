@@ -5,44 +5,53 @@
 expect-js window.STELLATE88_UI && S88.song && S88.libraryLoaded
 load fifty-hertz.json
 wait 300
-expect-js S88.song.name === 'FIFTY HERTZ'
-js S88V.selectTrack(3); S88V.go('sound')
-js S88C.exec('sound.audition', { on: true })
+expect song.name == "FIFTY HERTZ"
+spl track.select t=3
+spl go.sound
+spl sound.audition on=true
 wait 700
 shot sound.png
-js S88V.go('driver')
+spl go.driver
 wait 500
 shot driver.png
-js S88C.exec('sound.audition', { on: false })
+spl sound.audition on=false
 js S88V.selectTrack(0); S88V.U.pad = 1; S88V.go('driver')
 wait 200
 shot driver-snare.png
-js S88V.selectTrack(1); S88C.exec('sound.audition', { on: true })
+spl track.select t=1
+spl sound.audition on=true
 wait 900
 shot driver-bass.png
-js S88C.exec('sound.audition', { on: false })
-js S88V.selectTrack(2); S88C.exec('drv.preset', { name: 'CHORD ARP' }); S88C.exec('sound.audition', { on: true })
+spl sound.audition on=false
+spl track.select t=2
+spl drv.preset name="CHORD ARP"
+spl sound.audition on=true
 wait 300
 shot driver-arp.png
 js S88C.exec('sound.audition', { on: false }); S88V.undo()
 menu view.lores
 wait 100
 js S88V.selectTrack(3); S88V.U.drv.lo = 2; S88V.go('driver'); S88K.toast.t = -1e9
-js S88C.exec('sound.audition', { on: true })
+spl sound.audition on=true
 wait 1200
 shot lores-driver.png
 shot lores-driver_x4.png 4
 js S88V.U.drv.lo = 1; S88K.toast.t = -1e9
 wait 200
 shot lores-driver-wave_x4.png 4
-js S88C.exec('sound.audition', { on: false })
+spl sound.audition on=false
 menu view.lores
 wait 100
 expect-js S88G.W === 1024
 js S88V.selectTrack(3); S88V.U.op = 0; S88C.exec('op.kind', { k: 0, type: 'TABLE' })
 js S88V.go('table'); S88V.U.table.set = S88D.tableSets(S88.song).findIndex(s => s.name === 'DIGITAL CUBE'); S88C.exec('table.use')
-js S88C.exec('table.place', { x: 40, y: 80 }); S88C.exec('op.value', { k: 0, key: 'posZ', value: 50 })
-js S88C.exec('table.aim'); S88C.exec('morph.aimPoint', { x: 127, y: 127, z: 50 }); S88C.exec('morph.aimPoint', { x: 127, y: 0, z: 50 }); S88C.exec('morph.aimPoint', { x: 0, y: 40, z: 50 }); S88C.exec('table.aim')
+spl table.place x=40 y=80
+spl op.value k=0 key="posZ" value=50
+spl table.aim
+spl morph.aimPoint x=127 y=127 z=50
+spl morph.aimPoint x=127 y=0 z=50
+spl morph.aimPoint x=0 y=40 z=50
+spl table.aim
 js S88V.U.table.view = 3; S88K.toast.t = -1e9
 wait 400
 expect-js S88V.U.page === 'table'

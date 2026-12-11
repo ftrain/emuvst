@@ -4,11 +4,12 @@
 expect-js window.STELLATE88_UI && S88.song && S88.libraryLoaded
 load fifty-hertz.json
 wait 300
-expect-js S88.song.name === 'FIFTY HERTZ'
-js S88V.selectTrack(3); S88V.go('sound')
+expect song.name == "FIFTY HERTZ"
+spl track.select t=3
+spl go.sound
 wait 200
 shot sound.png
-js S88V.go('driver')
+spl go.driver
 expect-js S88V.U.page === 'driver'
 key space
 wait 2600
@@ -16,13 +17,13 @@ shot driver.png
 js S88V.selectTrack(0); S88V.U.pad = 1
 wait 700
 shot driver-snare.png
-js S88V.selectTrack(1)
+spl track.select t=1
 wait 900
 shot driver-bass.png
 js S88V.selectTrack(3); S88V.U.drv.lo = 2
 menu view.lores
 wait 100
-js S88V.go('driver')
+spl go.driver
 wait 3200
 expect-js S88G.W === 320 && S88V.U.lo.card === 'driver'
 shot lores-driver.png

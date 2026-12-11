@@ -196,7 +196,11 @@ C.defs('sound', [
     run: (c, a) => { const s = D.tableSets(M.song)[a.value]; return s && opOf(c, a.k).table !== s.name ? [O.set(PP(c).concat('ops', a.k, 'table'), s.name)] : []; } },
   { id: 'op.live', args: { k: 'int' }, label: 'LIVE', icon: 'play', when: (c, a) => !!liveDesign(c, a.k), on: (c, a) => !!(opOf(c, a.k) || {}).live,
     whyNot: (c, a) => { const o = opOf(c, a.k); return !o || o.type !== 'TABLE' ? 'A TABLE operator' : 'Its set printed from a voice design with no DELAY: USE on VOICE DESIGN prints one'; },
-    tip: (c, a) => { const d = liveDesign(c, a.k); return (opOf(c, a.k) || {}).live ? 'Play the print again: the set, as drawn' : 'Play its voice design itself as the note sounds' + (d ? ': ' + (d.cost || 0) + ' cycles a sample, a voice' : ''); }, gen: kArgs,
+    tip: (c, a) => { const d = liveDesign(c, a.k); return (opOf(c, a.k) || {}).live ? 'Play the print again: the set, as drawn' : 'Play its voice design itself as the note sounds' + (d ? ': ' + (d.cost || 0) + ' cycles a sample, a voice' : ''); },
+    gen: (c, r) => { const k = [0, 1, 2, 3].find(q => !!liveDesign(c, q)); return { k: k != null ? k : rnd(r, 4) }; },
+    // (the walk's way in: VOICE DESIGN, a new voice, USE: printed onto the operator shown)
+    needs: c => { if ([0, 1, 2, 3].some(q => !!liveDesign(c, q))) return null; const p = A.designProg(c.s);
+      return A.designTool() !== 'VOICE' ? ['design.tool', { value: 5 }] : p && !p.error ? ['design.use', {}] : ['design.new', {}]; },
     run: (c, a) => [O.set(PP(c).concat('ops', a.k, 'live'), (opOf(c, a.k) || {}).live ? 0 : 1)] },
   { id: 'menu.opWave', args: { open: 'fn?' }, label: 'THE WAVE', icon: 'T_OSC', tip: 'Choose the wave, by family', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'op.partial', args: { h: 'int', k: 'int', value: 'int' }, label: 'A PARTIAL', noIcon: 'drawn', when: (c, a) => { const o = opOf(c, a.k); return !!o && o.type === 'OSC' && o.wave === M.W.ADDITIVE && a.h >= 0 && a.h < 16; },

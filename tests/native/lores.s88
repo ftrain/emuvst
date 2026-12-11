@@ -6,7 +6,7 @@
 expect-js window.STELLATE88_UI && S88.song && S88.libraryLoaded
 load river.json
 wait 300
-expect-js S88.song.name === 'RIVER'
+expect song.name == "RIVER"
 expect-size 1024 640
 menu view.lores
 wait 100
@@ -63,7 +63,7 @@ shot s88native_lores_keys.png
 # MORE, SETUP (the ninth card: row 3, column 3; CHOIR opens from SOUND, not a card), its name typed on LO-RES's keyboard by a finger
 tap 288 186
 wait 100
-js S88C.exec('lo.card', { card: '' })
+spl lo.card card=""
 wait 50
 tap 265 100
 wait 100
@@ -82,7 +82,7 @@ tap 49 87
 shot s88native_lores_keyboard.png
 tap 280 183
 wait 100
-expect-js S88.song.name === 'QW'
+expect song.name == "QW"
 # back to HI-RES
 menu view.lores
 wait 100

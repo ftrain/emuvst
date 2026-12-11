@@ -331,6 +331,7 @@ C.defs('design', [
   { id: 'design.formula', args: { id: 'str' }, label: 'WRITE THE FORMULA', icon: 'shText', when: (c, a) => okNode(c, a) && (nodeOf(graphOf(c.s, U.design.prog), a.id) || { type: '' }).type === 'EXPR', whyNot: () => 'Pick a FORMULA node first',
     tip: 'Write the formula: A and B are what is cabled in, K1 to K4 the knobs',
     prompt: { title: 'THE FORMULA', text: 'Over A, B, K1 to K4 (0 to 1), with + - * / and LOWPASS(A, HZ), LFO(HZ), SINE, DRIVE ...:', value: (c, a) => String((/** @type {any} */ (nodeOf(graphOf(c.s, U.design.prog), a.id)) || {}).f || 'A'), max: 200 },
+    needs: c => okPatch(c) && soundTool() ? ['design.add', { type: 'EXPR' }] : null,
     gen: (c, r) => { const n = someNode(c, r, m => m.type === 'EXPR'); return n ? { id: n.id, value: ['A * 0.5', 'LOWPASS(A, 200 + K1 * 4000)', 'A * (1 + LFO(5) * K2)', 'DRIVE(A, 1 + K1 * 20) * 0.5'][rnd(r, 4)] } : null; },
     run: (c, a) => { const f = String(a.value || '').trim().slice(0, 200); if (!f) return; const ok = window.S88Micro.formula(f);
       if (ok.error) Host.say(ok.error.charAt(0) + ok.error.slice(1).toLowerCase());

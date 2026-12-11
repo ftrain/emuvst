@@ -3,7 +3,7 @@
 expect-js window.STELLATE88_UI && S88.song && S88.libraryLoaded
 load river.json
 wait 300
-expect-js S88.song.name === 'RIVER'
+expect song.name == "RIVER"
 reset-sound
 key space
 wait 2000

@@ -5,7 +5,7 @@
 page notes
 js S88V.selectTrack(S88.song.tracks.findIndex(x => x.mode !== 3 && x.patterns[x.cur] && x.patterns[x.cur].notes.length > 2))
 js window.notes0 = JSON.stringify(S88V.pattern().notes)
-js S88C.exec('words.open')
+spl words.open
 wait 100
 expect-js (() => { const h = S88K.hits.find(h => h.id === 'dlg.input'); return h && h.multi && h.x === 214 && h.y === 205 && S88K.edit && S88K.edit.multi; })()
 key cmd+a

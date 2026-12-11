@@ -23,6 +23,7 @@ wait 400
 shot ../docs/chordlib/chords-jazz.png
 menu view.lores
 wait 3200
-js S88C.exec('lo.card', { card: 'chords' }); S88C.exec('lo.sheet', { kind: 'progLibrary' })
+spl lo.card card="chords"
+spl lo.sheet kind="progLibrary"
 wait 400
 shot ../docs/chordlib/lores-chords-jazz.png 3

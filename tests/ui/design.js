@@ -221,6 +221,24 @@ module.exports = (H, assert) => {
   };
   // SCRIPT (53): SPL on DESIGN. A script runs the commands as the page does, its reads of the song, its loops; what it
   // did is one undo step; a refused command stops it at its line, saying why; the page drawn with the lints.
+  // the headless scripts' spl and expect lines (src/machine/main.cpp; tests/native, tools): each reads as SPL, each
+  // command it names is one SPL may run, with arguments of names the command takes (the native machine is not built here)
+  T['design: the headless scripts\' spl and expect lines read as SPL and name commands SPL runs'] = async () => {
+    const fs = require('fs'), path = require('path'), SPL = window.S88Spl, host = A.splHost, root = path.join(__dirname, '..', '..');
+    const files = ['tests/native', 'tools'].flatMap(d => fs.readdirSync(path.join(root, d)).filter(f => f.endsWith('.s88')).map(f => path.join(d, f)));
+    const bad = []; let n = 0;
+    for (const f of files) fs.readFileSync(path.join(root, f), 'utf8').split('\n').forEach((l, i) => {
+      const m = /^(spl|expect) (.*)$/.exec(l); if (!m) return; ++n;
+      const pr = SPL.parse(m[1] === 'spl' ? m[2] : 'if not (' + m[2] + ')\nfail "expect"\nend');
+      if (!pr.ok) { bad.push(f + ':' + (i + 1) + ' ' + pr.error); return; }
+      for (const st of pr.prog) if (st.k === 'cmd') {
+        if (!host.has(st.id)) bad.push(f + ':' + (i + 1) + ' no command SPL runs: ' + st.id);
+        else { const want = C.get(st.id).args || {}; for (const k of Object.keys(st.args)) if (!(k in want) && k !== 'value') bad.push(f + ':' + (i + 1) + ' ' + st.id + ' takes no ' + k); }
+      }
+    });
+    assert(n > 60, 'the scripts have their spl lines: ' + n);
+    assert.deepStrictEqual(bad, []);
+  };
   T['design: SCRIPT runs an SPL script as one undo step, and stops at the line that fails'] = async () => {
     const start = V.clone(M.song), SPL = window.S88Spl;
     try {

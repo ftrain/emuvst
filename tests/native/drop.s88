@@ -8,18 +8,19 @@ expect-js S88V.dropShowing()
 wait 800
 expect-js !S88V.dropShowing()
 # a floppy made by the export, dropped: the song back, one undo step, the status line names it
-js S88C.exec('file.rename', { value: 'DROPPED' })
+spl file.rename value="DROPPED"
 menu file.export
 wait 500
-js S88C.exec('file.rename', { value: 'OTHER' }); S88C.exec('song.bpm', { value: 77 })
-expect-js S88.song.name === 'OTHER'
+spl file.rename value="OTHER"
+spl song.bpm value=77
+expect song.name == "OTHER"
 drag-files 1
 drop @last-export
-expect-js S88.song.name === 'DROPPED' && S88.song.bpm !== 77
+expect song.name == "DROPPED" and song.bpm != 77
 expect-js S88K.toast.text === 'Opened DROPPED'
 expect-js !S88V.dropShowing()
 key cmd+z
-expect-js S88.song.name === 'OTHER' && S88.song.bpm === 77
+expect song.name == "OTHER" and song.bpm == 77
 # a picture with no song: said, nothing changed
 drop docs/boot/failure.png
 expect-js S88K.toast.text === 'This picture holds no song' && S88.song.name === 'OTHER'
@@ -27,7 +28,7 @@ expect-js S88K.toast.text === 'This picture holds no song' && S88.song.name === 
 drop ui/songs/river.json
 expect-js S88.song.name === 'RIVER' && /^Opened RIVER/.test(S88K.toast.text)
 key cmd+z
-expect-js S88.song.name === 'OTHER'
+expect song.name == "OTHER"
 # several at once: the first song opens, the others counted
 drop docs/boot/failure.png @last-export ui/songs/river.json s88_303.wav
 expect-js S88.song.name === 'DROPPED' && S88K.toast.text === 'Opened DROPPED. 3 other files ignored'
@@ -37,5 +38,5 @@ drop s88_303.wav
 expect-js /^Imported s88_303.wav/.test(S88K.toast.text) && S88V.U.page === 'sample'
 # as the Finder opens one
 open ui/songs/river.json
-expect-js S88.song.name === 'RIVER'
+expect song.name == "RIVER"
 expect-no-errors
