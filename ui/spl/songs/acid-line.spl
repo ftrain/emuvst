@@ -1,0 +1,186 @@
+spl 2
+# ACID LINE: an acid track built up a part at a time, A minor at 124, for a lesson to point at. The line is written
+# by hand, as plain notes: sixteenths over two octaves, some slid into, some accented, and its filter opened by a lane.
+# Then the machine writes one: a single seed note through the ACID mangle (a number makes a line; another number,
+# another line). The sub's bar four leaps octaves (DEVELOP), the stabs move every fourth bar (DEVELOP) and are played
+# by a hand (HUMANIZE), as the hats are.
+# Seven sections: the line alone on a kick, hats, the machine's line, a break as the filter opens, both lines, a new
+# seed, out.
+# Run from an empty machine: node tools/spl.js ui/spl/songs/acid-line.spl ui/songs/acid-line.json
+use "songs"
+
+# ---- the score's words
+# a note of the line: step, semitones over A1, length; SLIDE: slid into from the note before; ACCENT: hit harder
+def acid(s, up, l, slide, accent)
+  let o = {s: s, n: 33 + up, l: l, v: 94}
+  if slide
+    o.g = 1
+  end
+  if accent
+    o.a = 1
+    o.v = 120
+  end
+  return o
+end
+# a line moved LATER by so many steps
+def later(notes, steps)
+  let out = []
+  for x in notes
+    let o = copy(x)
+    o.s = x.s + steps
+    push(out, o)
+  end
+  return out
+end
+# a bar of drums from lines of x, X and . (a line a pad: KICK SNARE CLAP HAT OPEN TOM RIM BELL), at bar BAR
+def kit(bar, lines)
+  let out = []
+  for k in keys(lines)
+    let pad = index("KSCHOTRB", k)
+    let row = lines[k]
+    for s in range(len(row))
+      if row[s] == "X"
+        push(out, {s: bar * 16 + s, n: pad, l: 1, v: 122, a: 1})
+      end
+      if row[s] == "x"
+        let v = 104
+        if k == "H"
+          v = 76
+        end
+        push(out, {s: bar * 16 + s, n: pad, l: 1, v: v})
+      end
+    end
+  end
+  return out
+end
+# the pattern shown, named and sized, its notes
+def pattern(name, steps, notes)
+  pattern.name value=name
+  pattern.len value=steps
+  note.add notes=notes
+end
+# a drum track (a drum track does not follow the chords, and FOLLOW can only be set on a pitched one: so it is made
+# pitched for a moment)
+def drums(t, name, kit, level, sends)
+  track.select t=t
+  track.mode v=0
+  track.follow t=t value=0
+  setup(t, 2, name, level, sends)
+  preset.load for="kit" name=kit t=t
+end
+# a pitched track: its mode (0 POLY, 1 MONO), sound, level and sends; its notes written as they sound
+def voice(t, mode, name, sound, level, sends)
+  setup(t, mode, name, level, sends)
+  preset.load for="patch" name=sound t=t
+  track.follow t=t value=0
+end
+# a mangle on the pattern shown, its settings a map; it goes after the ones there
+def mangle(kind, settings)
+  mangle.add type=kind
+  let i = len(song.tracks[here.track].patterns[here.pattern].mangles) - 1
+  for k in keys(settings)
+    mangle.param i=i k=k value=settings[k]
+  end
+end
+
+# ---- the song
+song.name value="ACID LINE"
+song.bpm value=124
+song.swing value=54
+song.key value=9
+song.scale value="MINOR"
+mix.gain value=2
+# the changes, a bar each: A minor twice, F, G
+sequence(0, [["I", "MIN"], ["I", "MIN"], ["VI", "MAJ"], ["VII", "MAJ"]])
+preset.load for="fx" slot=0 name="DRUM ROOM"
+preset.load for="fx" slot=1 name="ECHO 1/8 DOT"
+preset.load for="fx" slot=2 name="SLOW PHASER"
+tracks(5)
+
+# ---- the kit: four on the floor; then hats and a clap; then the open hat and the ride
+drums(0, "KIT", "909", 74, [8, 0, 0])
+preset.load for="insert" name="GLUE" t=0
+pattern("KICK", 16, kit(0, {K: "x...x...x...x..."}))
+pattern.new
+pattern("HATS", 16, kit(0, {K: "x...x...x...x...", C: "....x.......x...", H: "x.x.x.xxx.x.x.xx"}))
+mangle("HUMANIZE", {time: 5, vel: 14})
+pattern.new
+pattern("FULL", 16, kit(0, {K: "x...x...x...x...", C: "....x.......x...", H: "x.x.x.xxx.x.x.xx", O: "..x...x...x...x.", B: "x......."}))
+mangle("HUMANIZE", {time: 5, vel: 14})
+pattern.new
+# (the break: no kick; the snare rolls into the drop)
+let roll = {H: "x.x.x.x.x.x.x.x.", S: "........x.x.xxXX"}
+let ticks = {H: "x.x.x.x.x.x.x.x."}
+pattern("BREAK", 64, kit(0, ticks) + kit(1, ticks) + kit(2, ticks) + kit(3, roll))
+
+# ---- the line, by hand: two bars. The first bar asks, the second answers a third higher and falls back
+voice(1, 1, "ACID", "303 ACID", 14, [8, 28, 0])
+preset.load for="insert" name="TAPE DRIVE" t=1
+let asks = [acid(0, 0, 1, 0, 1), acid(1, 0, 1, 0, 0), acid(3, 10, 1, 0, 0), acid(4, 12, 2, 1, 1), acid(7, 7, 1, 0, 0), acid(8, 0, 1, 0, 1), acid(10, 3, 1, 0, 0), acid(11, 5, 2, 1, 0), acid(13, 7, 1, 0, 1), acid(14, 10, 1, 0, 0), acid(15, 12, 1, 1, 0)]
+let answers = [acid(0, 0, 1, 0, 1), acid(2, 0, 1, 0, 0), acid(3, 15, 2, 1, 1), acid(6, 12, 1, 0, 0), acid(7, 10, 1, 1, 0), acid(8, 8, 2, 0, 1), acid(10, 7, 1, 0, 0), acid(12, 0, 1, 0, 1), acid(13, 12, 1, 1, 0), acid(14, 7, 1, 0, 0), acid(15, 6, 1, 1, 0)]
+let line = asks + later(answers, 16)
+# (the same notes four times; what changes is the filter: shut, opening and closing as a hand would turn it, wide
+# open for the break, closing for the end)
+pattern("LINE SHUT", 32, line)
+lane("CUTOFF", ramp(32, 18, 44))
+pattern.new
+pattern("LINE", 32, line)
+let turn = []
+for k in range(32)
+  push(turn, 46 + round(30 * sin(k / 32 * 3.141592653589793)))
+end
+lane("CUTOFF", turn)
+pattern.new
+pattern("LINE OPEN", 32, line)
+lane("CUTOFF", ramp(32, 60, 104))
+pattern.new
+pattern("LINE CLOSING", 32, line)
+fade("CUTOFF", ramp(32, 76, 16))
+
+# ---- the machine's line: one note, and the ACID mangle writes the rest from its SEED. SCALE keeps it in A minor
+voice(2, 1, "MACHINE", "303 RUBBER", 38, [10, 22, 0])
+track.pan t=2 value=24
+pattern("SEED 88", 16, [acid(0, 12, 1, 0, 1)])
+mangle("ACID", {seed: 88, steps: 16, density: 60, slide: 35, accent: 30, range: 2, lock: 1, note: 45})
+mangle("SCALE", {})
+pattern.new
+pattern("SEED 77", 16, [acid(0, 12, 1, 0, 1)])
+mangle("ACID", {seed: 77, steps: 16, density: 70, slide: 30, accent: 35, range: 2, lock: 1, note: 45})
+mangle("SCALE", {})
+track.pan t=1 value=-14
+
+# ---- the sub: the roots, four bars; DEVELOP's OCTAVES on every fourth bar
+voice(3, 1, "SUB", "808 SUB", 76, [0, 0, 0])
+let sub = []
+for r in [33, 33, 29, 31] as b
+  sub = sub + [{s: b * 16, n: r, l: 3, v: 110}, {s: b * 16 + 6, n: r, l: 1, v: 90}, {s: b * 16 + 8, n: r, l: 3, v: 104}, {s: b * 16 + 11, n: r, l: 2, v: 92}]
+end
+pattern("ROOTS", 64, sub)
+mangle("DEVELOP", {word: 6, every: 4, on: 4})
+
+# ---- the stabs: the chords on the offbeats, a hand on them, moved every fourth bar (the factory's DEVELOP)
+voice(4, 0, "STABS", "RAVE STAB", 24, [22, 30, 18])
+track.pan t=4 value=10
+let stabs = []
+for c in [[57, 60, 64], [57, 60, 64], [57, 60, 65], [55, 59, 62]] as b
+  for s in [2, 6, 10, 14]
+    for p in c
+      push(stabs, {s: b * 16 + s, n: p, l: 2, v: 96})
+    end
+  end
+end
+pattern("OFFBEATS", 64, stabs)
+mangle("HUMANIZE", {time: 6, vel: 12})
+mangle("DEVELOP", {word: 1, every: 4, on: 4})
+
+# ---- the arrangement: which pattern each track plays in each section (-1: silent)
+#                         KIT ACID MACHINE SUB STABS
+part(0, "BY HAND", 8,    [0, 0, -1, -1, -1])
+part(1, "HATS", 8,       [1, 1, -1, 0, -1])
+part(2, "BY MACHINE", 8, [2, 1, 0, 0, -1])
+part(3, "BREAK", 4,      [3, 2, -1, -1, 0])
+part(4, "BOTH", 8,       [2, 1, 0, 0, 0])
+part(5, "A NEW SEED", 8, [2, 1, 1, 0, 0])
+part(6, "OUT", 4,        [0, 3, -1, 0, -1])
+section.select k=0
+say "ACID LINE: " + len(song.sections) + " SECTIONS"

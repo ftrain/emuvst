@@ -150,6 +150,26 @@
   "tracks": 7
  },
  {
+  "file": "fugue.json",
+  "name": "FUGUE FOR THREE",
+  "kind": "showcase",
+  "about": "A short fugue in A minor for three voices, written out as plain notes: a subject and a countersubject as lists, and everything else those two moved (the answer, the bass, the major, the stretto).",
+  "bpm": 72,
+  "bars": 18,
+  "length": "1:00",
+  "tracks": 3
+ },
+ {
+  "file": "acid-line.json",
+  "name": "ACID LINE",
+  "kind": "showcase",
+  "about": "An acid track a part at a time: a line written by hand with slides and accents, its filter on a lane; a second line the ACID mangle writes from a seed; DEVELOP and HUMANIZE on the rest.",
+  "bpm": 124,
+  "bars": 48,
+  "length": "1:33",
+  "tracks": 5
+ },
+ {
   "file": "init.json",
   "name": "INIT",
   "kind": "template",

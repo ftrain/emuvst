@@ -530,6 +530,8 @@ const spl = (file, kind, about) => { const song = JSON.parse(fs.readFileSync(pat
 spl('channel-88.json', 'showcase', 'Closing time at a cable station, 1990: the ident, the announcer, the forecast as a chorus, a word from the sponsor, good night. The VSE-88 plays the station\'s picture: the test card, the globe, the forecast as karaoke.');
 spl('karaoke-mall.json', 'showcase', 'The VSE-88 karaoke gamble, 1989: five of its singers in the food court, the tenor\'s words lit a syllable at a time over a neon grid. The bars bought laser discs instead.');
 spl('necklaces.json', 'showcase', 'Grown from the euclid library in SPL: a table of necklaces (beads spread evenly round a ring of steps), each turned for the second half, the tunes walks from the seeded random source. The same piece every run.');
+spl('fugue.json', 'showcase', 'A short fugue in A minor for three voices, written out as plain notes: a subject and a countersubject as lists, and everything else those two moved (the answer, the bass, the major, the stretto).');
+spl('acid-line.json', 'showcase', 'An acid track a part at a time: a line written by hand with slides and accents, its filter on a lane; a second line the ACID mangle writes from a seed; DEVELOP and HUMANIZE on the rest.');
 write('init.json', init(), 'template', 'An empty song: four tracks, an INIT kit and INIT sounds.');
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
 require('./words_demo.js').apply(); // (the words on the notes, CHANT BEAT in Latin, HYMN: spec 21.x)

@@ -1,0 +1,171 @@
+spl 2
+# FUGUE FOR THREE: a short fugue in A minor at 72, written out as plain notes for a lesson to point at. One subject of
+# two bars and one countersubject, each a list; everything else is those two moved: up a fifth for the answer, down
+# two octaves for the bass, into the relative major for the middle entry, half a subject apart for the stretto.
+# Eighteen bars: the subject alone (alto), the answer over the countersubject (soprano), the third voice (bass); an
+# episode on the subject's head down a circle of fifths; the subject in C major; an episode home; the subject on top,
+# an octave up; a stretto; the close on a major chord. Every pattern has a HUMANIZE mangle, so three machines play as three people.
+# A line is a list of [step, semitones from A4, length]: 16 steps a bar.
+# Run from an empty machine: node tools/spl.js ui/spl/songs/fugue.spl ui/songs/fugue.json
+use "songs"
+
+# ---- the score's words
+# a line as notes: moved UP semitones, starting AT a step, at a level
+def notes(line, up, at, level)
+  let out = []
+  for x in line
+    push(out, {s: x[0] + at, n: 69 + x[1] + up, l: x[2], v: level})
+  end
+  return out
+end
+# a line in the major: its minor third, sixth and seventh raised (the leading note stays where it is)
+def major(line)
+  let out = []
+  for x in line
+    let pc = (x[1] + 120) % 12
+    let p = x[1]
+    if pc == 3 or pc == 8 or pc == 10
+      p = p + 1
+    end
+    push(out, [x[0], p, x[2]])
+  end
+  return out
+end
+# the part of a line from step A up to step B, moved to start at step 0
+def cut(line, a, b)
+  let out = []
+  for x in line
+    if x[0] >= a and x[0] < b
+      push(out, [x[0] - a, x[1], x[2]])
+    end
+  end
+  return out
+end
+# the subject's head in eighths on a chord: the root, up a fifth, the third (3 minor, 4 major), the second. One each
+# half bar, for each [root, third] of CHORDS
+def heads(chords)
+  let out = []
+  for c in chords as k
+    out = out + [[k * 8, c[0], 2], [k * 8 + 2, c[0] + 7, 2], [k * 8 + 4, c[0] + c[1], 2], [k * 8 + 6, c[0] + 2, 2]]
+  end
+  return out
+end
+# a bass that strides: each half bar a root, then the root an octave away (TO: 12 up, -12 down)
+def stride(roots)
+  let out = []
+  for r in roots as k
+    out = out + [[k * 8, r[0], 4], [k * 8 + 4, r[0] + r[1], 4]]
+  end
+  return out
+end
+# a voice: a track, its sound, level and pan; some hall on it; its notes written as they sound
+def voice(t, name, sound, level, pan)
+  setup(t, 0, name, level, [26, 0, 0])
+  preset.load for="patch" name=sound t=t
+  track.pan t=t value=pan
+  track.follow t=t value=0
+end
+# the pattern shown: two bars, named, its notes, played by a person (HUMANIZE: a few ms early or late, a little
+# softer or harder)
+def bars(name, ns)
+  pattern.name value=name
+  pattern.len value=32
+  note.add notes=ns
+  mangle.add type="HUMANIZE"
+  mangle.param i=0 k="time" value=7
+  mangle.param i=0 k="vel" value=9
+end
+
+# ---- the material
+# the subject: A, up to E, down the scale to the leading note, and up the scale to E again
+let subject = [[0, 0, 4], [4, 7, 4], [8, 3, 2], [10, 2, 2], [12, 0, 2], [14, -1, 2], [16, 0, 2], [18, 2, 2], [20, 3, 2], [22, 5, 2], [24, 7, 6]]
+# the countersubject: it waits a beat, then goes in thirds and sixths under the subject, against its motion in the
+# second bar (thirds and sixths, so it also goes over the subject)
+let counter = [[4, -2, 4], [8, 0, 2], [10, -2, 2], [12, -4, 2], [14, -5, 2], [16, -4, 2], [18, -7, 2], [20, -5, 2], [22, -10, 2], [24, -9, 4], [28, -10, 2], [30, -13, 2]]
+# a free part over the two: long notes that fill each chord
+let free = [[0, 7, 12], [12, 5, 4], [16, 3, 2], [18, 2, 2], [20, 0, 2], [22, -1, 2], [24, 0, 4], [28, -1, 2], [30, 2, 2]]
+# the bass under the middle entry, in C: the roots
+let roots = [[0, -21, 4], [4, -26, 4], [8, -21, 2], [10, -26, 2], [12, -28, 2], [14, -26, 2], [16, -28, 2], [18, -26, 2], [20, -21, 2], [22, -26, 2], [24, -21, 4], [28, -26, 4]]
+
+# ---- the song
+song.name value="FUGUE FOR THREE"
+song.bpm value=72
+song.swing value=50
+song.key value=9
+song.scale value="MINOR"
+mix.gain value=5
+sequence(0, [["I", "MIN"]])
+preset.load for="fx" slot=0 name="SMALL HALL"
+tracks(3)
+
+# ---- the alto: the first voice in
+voice(0, "ALTO", "CLARINET", 70, -22)
+bars("SUBJECT", notes(subject, 0, 0, 100))
+pattern.new
+bars("COUNTER", notes(counter, 7, 0, 92))
+pattern.new
+bars("FREE", notes(free, 0, 0, 88))
+pattern.new
+bars("HELD", notes([[0, -5, 8], [8, -4, 8], [16, -7, 8], [24, -5, 8]], 0, 0, 88))
+pattern.new
+bars("COUNTER IN C", notes(major(counter), 3, 0, 92))
+pattern.new
+# (the heads on C, F, D minor and E: the way home)
+bars("HEADS", notes(heads([[-9, 4], [-4, 4], [-7, 3], [-5, 4]]), 0, 0, 98))
+pattern.new
+bars("COUNTER HOME", notes(counter, 0, 0, 92))
+pattern.new
+bars("STRETTO", notes(cut(counter, 0, 16) + [[16, -5, 4], [20, -9, 4], [24, -5, 4], [28, -9, 2], [30, -5, 2]], 0, 0, 92))
+pattern.new
+# (a fourth held over the bass's E and let down to the third, then the last chord's fifth)
+bars("CLOSE", notes([[0, -9, 4], [4, -4, 4], [8, 0, 4], [12, -1, 4], [16, -5, 16]], 0, 0, 92))
+
+# ---- the soprano: the answer, a fifth up
+voice(1, "SOPRANO", "RECORDER", 42, 22)
+bars("ANSWER", notes(subject, 7, 0, 90))
+pattern.new
+bars("COUNTER", notes(counter, 0, 0, 92))
+pattern.new
+# (the heads on A minor, D minor, G and C: down a circle of fifths to the relative major)
+bars("HEADS", notes(heads([[0, 3], [5, 3], [-2, 4], [3, 4]]), 0, 0, 98))
+pattern.new
+bars("SUBJECT IN C", notes(major(subject), 3, 0, 100))
+pattern.new
+bars("HELD", notes([[0, 7, 8], [8, 8, 16], [24, 7, 8]], 0, 0, 88))
+pattern.new
+bars("SUBJECT ON TOP", notes(subject, 12, 0, 74))
+pattern.new
+# (the stretto: the subject again before the bass has finished it, half a subject later; its second bar is in CLOSE)
+bars("STRETTO", notes(cut(subject, 0, 16), 0, 16, 100))
+pattern.new
+# (the last note the major third: the close on A major)
+bars("CLOSE", notes(cut(subject, 16, 32) + [[16, 4, 16]], 0, 0, 100))
+
+# ---- the bass: the subject two octaves down
+voice(2, "BASS", "CELLO", 78, 0)
+bars("SUBJECT", notes(subject, -24, 0, 104))
+pattern.new
+bars("STRIDE", notes(stride([[-24, 12], [-19, 12], [-26, 12], [-21, 12]]), 0, 0, 96))
+pattern.new
+bars("ROOTS IN C", notes(roots, 0, 0, 96))
+pattern.new
+bars("STRIDE HOME", notes(stride([[-21, 12], [-28, 12], [-19, 12], [-17, -12]]), 0, 0, 96))
+pattern.new
+# (the roots again, a third down: under the subject at home)
+bars("ROOTS HOME", notes(roots, -3, 0, 96))
+pattern.new
+bars("CLOSE", notes([[0, -28, 4], [4, -19, 4], [8, -29, 8], [16, -24, 16]], 0, 0, 100))
+
+# ---- the arrangement: two bars a section; which pattern each voice plays (-1: silent)
+#                           ALTO SOP BASS
+part(0, "SUBJECT", 2,      [0, -1, -1])
+part(1, "ANSWER", 2,       [1, 0, -1])
+part(2, "THIRD VOICE", 2,  [2, 1, 0])
+part(3, "EPISODE", 2,      [3, 2, 1])
+part(4, "IN THE MAJOR", 2, [4, 3, 2])
+part(5, "THE WAY HOME", 2, [5, 4, 3])
+part(6, "ON TOP", 2,       [6, 5, 4])
+part(7, "STRETTO", 2,      [7, 6, 0])
+part(8, "CLOSE", 2,        [8, 7, 5])
+section.select k=0
+say "FUGUE FOR THREE: " + len(song.sections) + " SECTIONS"
