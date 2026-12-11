@@ -1,5 +1,5 @@
-// STELLATE 88 system software: the icon set and the pointers, in the manner of Windows 3.1
-// (Susan Kare drew those too): a black outline, flat colours, a white highlight on the top left
+// STELLATE 88 system software: the icon set and the pointers, in the manner of the early-1990s desktops
+// (the 32-pixel icons of that time): a black outline, flat colours, a white highlight on the top left
 // and a shade on the bottom right, things drawn as things. Bitmaps sit on the logical grid at a
 // whole multiple, never scaled by a fraction.
 //

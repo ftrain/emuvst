@@ -257,7 +257,7 @@ K.section = (x, y, w, title, c = 'g4') => { // a ruled caption inside a panel
   G.fill(x + Math.min(w, tw) + 6, y + 5, Math.max(0, w - tw - 6), 1, 'faceHi');
 };
 
-// ======================================================================= the Windows 3.1 bevel
+// ======================================================================= the early-1990s desktop bevel
 // At rest: a black outline, a white highlight on the top and left, a two-pixel dark grey shadow on the bottom and
 // right. Pressed: the shadow swaps to the top and left and the label moves down and right a pixel. On (a toggle that
 // is on): filled with its colour, still raised. A primary button (o.face) is tinted and raised like any other.
