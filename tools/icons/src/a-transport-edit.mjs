@@ -50,8 +50,9 @@ export const icons = {
     12: P => P.rect(5, 1, 2, 5, 'n').bits(0, 6, ['   yyyyyy', '  yyyyyyyy', ' yyyyyyyyyy', ' yyyyyyyyyy', ' yyyyyyyyyy']).outline().rect(3, 9, 1, 2, 'Y').rect(5, 9, 1, 2, 'Y').rect(7, 9, 1, 2, 'Y').rect(9, 9, 1, 2, 'Y') },
   rename: { is: 'a name field and the text cursor: type a new name',
     12: P => P.rect(1, 3, 10, 6, 'w').outline().rect(2, 5, 2, 2, 'K').rect(5, 5, 1, 2, 'K').rect(8, 1, 1, 10, '#').rect(7, 0, 3, 1, '#').rect(7, 11, 3, 1, '#') },
-  check: { is: 'a green tick: done',
-    12: P => art(['............', '............', '.........ggg', '........gggg', '.......gggg.', '..gg..gggg..', '..ggggggg...', '..gggggg....', '...gggg.....', '....gg......', '............', '............'].map(r => r.slice(1) + '.'))(P).outline() },
+  check: { is: 'a green tick: done', lint: { weight: 'a tick is two strokes and the air between them' },
+    12: P => art(['............', '............', '.........ggg', '........gggg', '.......gggg.', '..gg..gggg..', '..ggggggg...', '..gggggg....', '...gggg.....', '....gg......', '............', '............'].map(r => r.slice(1) + '.'))(P).outline(),
+    24: P => { for (let y = 11; y <= 16; ++y) P.rect(y - 9, y, 6, 1, 'g'); for (let y = 6; y <= 16; ++y) P.rect(22 - y, y, 6, 1, 'g'); return P.rect(7, 17, 5, 1, 'g').outline(); } },
   power: { is: 'the power switch sign: on and off',
     12: P => art(['............', '.....gg.....', '..gg.gg.gg..', '.ggg.gg.ggg.', '.ggg.gg.ggg.', '.ggg.gg.ggg.', '.ggg....ggg.', '.gggg..gggg.', '..gggggggg..', '...gggggg...', '............', '............'])(P).outline() },
   gear: { is: 'a steel cog: settings',
@@ -99,7 +100,9 @@ export const icons = {
     24: P => { P.poly([[3, 2], [13, 2], [18, 7], [18, 22], [3, 22]], 'w').outline().rect(13, 2, 1, 5, '#').rect(13, 6, 5, 1, '#').poly([[14, 3], [17, 6], [14, 6]], 'S');
       for (const [y, w] of [[9, 9], [12, 7], [15, 5]]) P.rect(6, y, w, 1, 'S');
       return P.rect(15, 13, 3, 9, 'g').rect(12, 16, 9, 3, 'g').keyline('g').outline(); } },
-  folder: { is: 'a yellow folder: a category', 12: P => P.rect(1, 1, 4, 2, 'y').rect(1, 3, 10, 8, 'y').outline().rect(1, 5, 10, 1, '#') },
+  folder: { is: 'a yellow folder: a category', 12: P => P.rect(1, 1, 4, 2, 'y').rect(1, 3, 10, 8, 'y').outline().rect(1, 5, 10, 1, '#'),
+    16: P => P.rect(2, 2, 5, 2, 'y').rect(2, 4, 12, 10, 'y').outline().rect(2, 6, 12, 1, '#').rect(3, 7, 1, 2, 'W'),
+    32: P => P.rect(4, 5, 9, 4, 'y').rect(4, 8, 24, 19, 'y').outline().rect(4, 12, 24, 1, '#').rect(6, 14, 1, 4, 'W').rect(6, 14, 4, 1, 'W').rect(5, 26, 22, 1, 'Y') },
   star: { is: 'a gold star: a preset, a favourite', 12: P => { const pts = []; for (let k = 0; k < 10; ++k) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 2.4 : 5.8; pts.push([6 + Math.cos(a) * r, 6.6 + Math.sin(a) * r]); } return P.poly(pts, 'y').outline(); } ,
     24: P => { const pts = []; for (let k = 0; k < 10; ++k) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 4.4 : 10.6; pts.push([12 + Math.cos(a) * r, 12.8 + Math.sin(a) * r]); } return P.poly(pts, 'y').outline().px(11, 7, 'W').px(11, 8, 'W'); } },
 };
