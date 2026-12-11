@@ -13,6 +13,11 @@ const clamp = Host.clamp;
 const A = window.S88App;
 const BLACK = [1, 3, 6, 8, 10];
 const newNote = (/** @type {number} */ s, /** @type {number} */ n, /** @type {Partial<Note>} */ o) => Object.assign({ s, n, l: 1, v: 100, p: 100, c: 0, r: 1, o: 0, g: 0, a: 0 }, o);
+// (a drawn note's own fields, where a script or a paste gives them, kept to the schema's ranges: its length and level,
+// chance, condition, ratchet, offset, slide and accent; the rest at newNote's)
+const NOTE_RANGE = /** @type {Record<string, [number, number, boolean]>} */ ({ l: [0.01, 256, false], v: [1, 127, true], p: [0, 100, true], c: [0, 5, true], r: [1, 8, true], o: [-100, 100, false], g: [0, 1, true], a: [0, 1, true] });
+const noteFields = (/** @type {Partial<Note>} */ n) => { /** @type {Record<string, number>} */ const o = {}; for (const [k, [lo, hi, whole]] of Object.entries(NOTE_RANGE)) { const x = /** @type {any} */ (n)[k];
+  if (typeof x === 'number' && isFinite(x)) o[k] = Math.max(lo, Math.min(hi, whole ? Math.round(x) : x)); } return /** @type {Partial<Note>} */ (o); };
 /** @type {NotesParts['audition']} */
 const audition = (n, v = 100) => { try { M.noteOn(U.track, n, v); setTimeout(() => M.noteOff(U.track, n), 160); } catch (e) { /* no engine */ } };
 // the song's key and scale, as the scale's tests read them (the schema fills them in)
@@ -173,7 +178,7 @@ C.defs('notes', [
   { id: 'note.add', args: { mono: 'bool?', notes: 'list' }, label: 'DRAW A NOTE', icon: 'pencil', tip: 'Draw a note (or a chord)', when: (c, a) => Array.isArray(a.notes) && a.notes.length > 0 && a.notes.every(n => n.s >= 0 && n.s < 256 && n.n >= 0 && n.n <= 127),
     gen: (c, r) => { const s = rnd(r, c.pat.len), n = c.drum ? rnd(r, 8) : 36 + rnd(r, 48); return { notes: [{ s, n, l: 1 + rnd(r, 4) }], mono: c.mono }; },
     run: (c, a) => { const ops = a.mono ? E.removeNotes(c.s, c.t, c.p, c.pat.notes.map((q, i) => q.s === a.notes[0].s ? i : -1).filter(i => i >= 0)) : []; const d0 = ops.length ? O.applyAll(c.s, ops) : c.s;
-      return ops.concat(E.addNotes(d0, c.t, c.p, a.notes.map((/** @type {Note} */ n) => newNote(n.s, n.n, { l: n.l || 1, v: n.v || 100 })))); } },
+      return ops.concat(E.addNotes(d0, c.t, c.p, a.notes.map((/** @type {Note} */ n) => newNote(n.s, n.n, noteFields(n))))); } },
   { id: 'note.remove', args: { i: 'int' }, label: 'REMOVE A NOTE', icon: 'eraser', tip: 'Remove the note', when: (c, a) => !!c.pat.notes[a.i], gen: (c, r) => c.pat.notes.length ? { i: rnd(r, c.pat.notes.length) } : null, run: (c, a) => { U.roll.sel = []; return E.removeNotes(c.s, c.t, c.p, [a.i]); } },
   { id: 'note.edit', args: { i: 'int', l: 'int?', n: 'int?', s: 'int?' }, label: 'MOVE A NOTE', icon: 'hand', tip: 'Move the note, or lengthen it', when: (c, a) => !!c.pat.notes[a.i], gen: (c, r) => c.pat.notes.length ? { i: rnd(r, c.pat.notes.length), s: rnd(r, c.pat.len), l: 1 + rnd(r, 4) } : null,
     run: (c, a) => { const f = {}; if (a.s != null) f.s = clamp(a.s, 0, c.pat.len - 1); if (a.n != null) f.n = clamp(a.n, 0, hiNote(c)); if (a.l != null) f.l = Math.max(1, a.l); return E.setNote(c.s, c.t, c.p, a.i, f); } },

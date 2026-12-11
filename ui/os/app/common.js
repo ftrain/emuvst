@@ -173,7 +173,9 @@ A.presetOps = (cx, rec) => {
     while (kit.length < 8) kit.push(Object.assign(D.initPatch(), { name: 'PAD ' + (kit.length + 1), note: 36 + kit.length }));
     if (tr.mode !== 3) ops.push(O.set(P.concat('mode'), 3));
     ops.push(O.set(P.concat('kit'), kit.slice(0, 8)));
-  } else if (want === 'pad') { const pad = cx.pad != null ? cx.pad : A.U.pad; ops.push(O.set(P.concat('kit', pad), Object.assign(L.patchFrom(/** @type {PresetRec} */ (rec)), { note: 36 + pad }))); }
+  } else if (want === 'pad') { // (a kit's pad keeps its own note, the pitch it plays at, as a whole kit loaded does: its sound as made)
+    const pad = cx.pad != null ? cx.pad : A.U.pad, own = rec.name.includes(' · ') && rec.patch && typeof rec.patch.note === 'number' ? rec.patch.note : 36 + pad;
+    ops.push(O.set(P.concat('kit', pad), Object.assign(L.patchFrom(/** @type {PresetRec} */ (rec)), { note: own }))); }
   else if (want === 'patch') ops.push(O.set(P.concat('patch'), L.patchFrom(/** @type {PresetRec} */ (rec))));
   else if (want === 'insert') ops.push(...A.insertOps(t, list => { const l = list.slice(); l[cx.slot || 0] = /** @type {Insert} */ (Object.assign({ on: 1 }, A.clone(rec.insert))); return l; }));
   else if (want === 'fx') { const k = cx.slot || 0; ops.push(...A.fxSlotOps(s, k, Object.assign({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0, div: 0, feed: ((s.fx || [])[k] || {}).feed || 0 }, A.clone(rec.slot)))); }
