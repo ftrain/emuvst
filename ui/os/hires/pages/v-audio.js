@@ -25,8 +25,9 @@ function draw(r) {
   const b = V.header(r, 'AUDIO', 'mAUDIO', G.tc(U.track, 'd'));
   const hx = r.x + 140, hy = r.y + 4;
   K.button('au.import', r.x + r.w - 196, hy, 92, 18, { cmd: 'audio.import' });
+  K.button('au.sample', r.x + r.w - 294, hy, 92, 18, { cmd: 'audio.sample' }); // (THE TAPE STUDIO: the instrument chosen on SAMPLE, as a take)
   K.button('au.mode', r.x + r.w - 98, hy, 92, 18, { cmd: 'track.mode', args: { v: 3 }, col: 'amber', ink: 'ink' });
-  K.elide('au.trk', hx, hy + 9, r.w - 140 - 210, tr.name + ' · ' + D.MODE_NAME(tr.mode), 'white');
+  K.elide('au.trk', hx, hy + 9, r.w - 140 - 308, tr.name + ' · ' + D.MODE_NAME(tr.mode), 'white');
   if (tr.mode !== 4) { K.label('au.not', b.x + 10, b.y + 20, b.w - 20, 'This is a ' + D.MODE_NAME(tr.mode) + ' track. AUDIO (top right) makes it an AUDIO track: it then plays clips of recorded audio on the bars.', 'g4'); return; }
   const cls = tr.clips || []; if (a.clip >= cls.length) a.clip = Math.max(0, cls.length - 1);
   const cl = cls[a.clip], take = cl && takeOf(cl.media), x0 = b.x + 6, w0 = b.w - 12;
@@ -92,7 +93,12 @@ function draw(r) {
   K.meter(kc[5][0], ky + 4, kc[5][1], 6, rec.input || 0, {});
   K.elide('au.rs', kc[5][0], ky + 17, kc[5][1], ['INPUT', 'COUNTING IN', 'RECORDING ' + fmtSecs((rec.frames || 0) * RATE / Math.max(1, M.sampleRate()))][clamp(rec.state | 0, 0, 2)], rec.state === 2 ? 'rec' : 'g4', 'small');
   // ---- the takes the machine holds
-  const ly = ky + 32, lh = b.y + b.h - ly - 4, takes = (M.takes || []).filter(t => t.kind === 'AUDIO');
+  // ---- the razor blade (THE TAPE STUDIO, os/app/studios.js): the cut, the splice, its angle
+  const zy = ky + 30, zc = K.cols(x0, w0, ['1fr', '1.4fr', '1fr', '3fr'], 6);
+  K.button('au.cut', zc[0][0], zy, zc[0][1], 20, { cmd: 'audio.split' });
+  K.button('au.join', zc[1][0], zy, zc[1][1], 20, { cmd: 'audio.join', label: 'SPLICE THE NEXT ON' });
+  K.field('au.angle', zc[2][0], zy, zc[2][1], 20, Object.assign(C.bind('audio.angle'), { label: 'ANGLE', min: 0, max: 500, step: 5, fmt: (/** @type {number} */ v) => v + ' MS', set: (/** @type {number} */ v) => C.exec('audio.angle', { value: v }) }));
+  const ly = zy + 28, lh = b.y + b.h - ly - 4, takes = (M.takes || []).filter(t => t.kind === 'AUDIO');
   if (lh > 24) K.list('au.takes', x0, ly, w0, lh, { n: takes.length, rowH: 18, sel: takes.findIndex(t => cl && t.id === cl.media), cmd: 'audio.place',
     draw: (k, x, y, w, h, hv, sel) => { const t = takes[k]; K.elide('au.tk' + k, x + 6, y + h / 2, w - 12, t.name + ' · ' + fmtSecs(t.frames) + ' · ' + M.bytesText(t.bytes) + (t.used ? '' : ' · NOT IN THE SONG') + (t.loaded === false && t.used ? ' · NOT LOADED: NO ROOM' : ''), sel ? 'white' : 'ink', 'small'); },
     click: k => C.exec('audio.place', { id: takes[k].id }), tip: k => C.tipOf('audio.place', { id: takes[k].id }) });

@@ -266,7 +266,7 @@ interface UiState {
   };
   sample: { cat: string | null; sel: string | number | null; q: string; audition: string | null; last: number; chopBy: number };
   /** AUDIO: the clip, the frames selected, the effect, GAIN, the recorder's in and out bars and count; drag: frames being swept */
-  audio: { clip: number; sel: [number, number] | null; fx: number; gain: number; in: number; out: number; count: number; drag?: [number, number] | null };
+  audio: { clip: number; sel: [number, number] | null; fx: number; gain: number; in: number; out: number; count: number; drag?: [number, number] | null; /** the splice's angle, ms (THE TAPE STUDIO) */ angle?: number };
   mix: {
     insertTrack: number; slot: number; scroll: number; busy: number;
     /** SMART MIX's report, open */

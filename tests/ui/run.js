@@ -18,7 +18,7 @@ process.on('beforeExit', () => { process.stdout.write('HARNESS the test never fi
   await H.ready;
   // each file of tests a module; SHARD=i/n runs one nth of the modules (balanced by size; LO-RES's touch tests with the
   // walk that counts them), so tools/test.mjs runs the suite on every core, each module's tests in their order
-  const MODS = ['tests', 'kernel', 'lores', 'boot', 'walk', 'copy', 'scroll', 'text', 'opmangle', 'widgets', 'vid', 'audio', 'memory', 'cube', 'design', 'paint', 'paint-shapes', 'paint-brush', 'paint-move', 'paint-palette', 'paint-text', 'help', 'spl', 'console'];
+  const MODS = ['tests', 'kernel', 'lores', 'boot', 'walk', 'copy', 'scroll', 'text', 'opmangle', 'widgets', 'vid', 'audio', 'memory', 'cube', 'design', 'paint', 'paint-shapes', 'paint-brush', 'paint-move', 'paint-palette', 'paint-text', 'help', 'spl', 'console', 'studios'];
   const fs = require('fs'), path = require('path'), shard = /^(\d+)\/(\d+)$/.exec(process.env.SHARD || '');
   const mine = (() => { if (!shard) return MODS; const n = +shard[2], load = Array(n).fill(0), at = /** @type {Record<string, number>} */ ({}), size = (/** @type {string[]} */ u) => u.reduce((x, m) => x + fs.statSync(path.join(__dirname, m + '.js')).size, 0);
     const units = MODS.filter(m => m !== 'walk').map(m => m === 'lores' ? ['lores', 'walk'] : [m]).sort((a, b) => size(b) - size(a));

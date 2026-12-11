@@ -1,0 +1,76 @@
+// THE STUDIOS on the screen (docs/ROADMAP.md 1b; ui/os/app/studios.js): the cards' menu on DESIGN, a tool opened as a
+// design of yours and put on the track, a piece opened in SCRIPT and run; and THE TAPE STUDIO's razor blade on the
+// AUDIO page in both modes (a sample to tape, the cut, the splice, its angle), against the real engine's takes. What
+// each tool sounds like is tests/studios.test.mjs.
+'use strict';
+module.exports = (H, assert) => {
+  const { M, K, V, U } = H, C = window.S88C, A = window.S88App, Doc = window.S88Doc, S = window.S88Schema;
+  const T = {};
+  const lints = what => { K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
+    assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
+  const settle = async () => { for (let i = 0; i < 12; ++i) await Promise.resolve(); await H.tick(3); H.frames(1); };
+
+  T['studios: THE STUDIOS on DESIGN: the cards\' menu, a tool opened as a design and put on the track, a piece opened in SCRIPT and run'] = async () => {
+    const start = V.clone(M.song), tool0 = U.design.tool, src0 = U.spl.src;
+    try {
+      M.song.micro = []; U.design.prog = 0; U.design.sel = '';
+      H.page('design'); C.exec('design.tool', { value: 2 }); H.frames(2);
+      assert(H.hit('dz.studio'), 'THE STUDIOS on the page, with the music effects'); lints('MUSIC EFFECT DESIGN with THE STUDIOS');
+      H.click(...H.center(H.hit('dz.studio'))); H.frames(1);
+      const tools = A.STUDIOS.reduce((n, c) => n + c.tools.length, 0), pieces = A.STUDIOS.reduce((n, c) => n + c.pieces.length, 0);
+      assert(K.menu && K.menu.id === 'dz.studio' && K.menu.opts.length === A.STUDIOS.length + tools + pieces, 'the menu: each card\'s name, its tools and its pieces');
+      assert(K.menu.opts.filter(o => o.cmd).every(o => o.tip && o.tip.length <= 80), 'each with its tip');
+      lints('the menu open');
+      const menu = K.menu; menu.set(menu.opts.findIndex(o => o.label === 'TAPE LOOP')); K.menu = null; H.frames(2);
+      const p = M.song.micro[0]; assert(p && p.name === 'TAPE LOOP' && !p.error && p.cost > 0 && p.graph.nodes.some(n => n.type === 'TAPE') && p.lines.length === 1, 'the TAPE LOOP is a design of the song\'s: a patch round a TAPE node, one line');
+      assert.deepStrictEqual(p.knobs, ['LENGTH', 'AGAIN', 'TONE', 'MIX']); lints('the TAPE LOOP on the board');
+      // every tool of every card opens, compiles, and draws within the lints; the same tool twice is named apart
+      for (let card = 0; card < A.STUDIOS.length; ++card) for (let tool = 0; tool < A.STUDIOS[card].tools.length; ++tool) {
+        C.exec('design.studio', { card, tool }); H.frames(2); const q = M.song.micro[M.song.micro.length - 1];
+        assert(q && !q.error && q.cost > 0 && q.cost <= 400, A.STUDIOS[card].tools[tool].name + ' compiles: ' + (q && (q.error || q.cost)));
+        lints(q.name + ' on the board');
+      }
+      assert(M.song.micro.some(q => q.name === 'TAPE LOOP 2'), 'opened again, TAPE LOOP 2');
+      assert.deepStrictEqual(S.validate(M.song), [], 'a valid song');
+      // by its name (a script's way), then USE: a USER insert at the tool's own settings
+      const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); M.song.tracks[t].inserts = [];
+      C.exec('design.studio', { name: 'GRAIN CLOUD' }); C.exec('design.use'); H.frames(1);
+      const ins = M.song.tracks[t].inserts[0]; assert(ins && ins.type === 'USER' && M.song.micro[ins.prog].name.startsWith('GRAIN CLOUD') && JSON.stringify(ins.p) === '[55,50,10,20]', 'USE: a USER insert playing it, its knobs where the tool starts them');
+      assert(!C.when('design.studio', { name: 'NO SUCH TOOL' }), 'a name that is no tool is refused');
+      // a piece: its script in SCRIPT; RUN builds it
+      C.exec('design.studioPiece', { card: 2, k: 0 }); await settle();
+      assert(U.design.tool === 6 && /GRAIN STUDY/.test(U.spl.src), 'the GRAIN STUDY\'s script is in SCRIPT'); lints('SCRIPT with a studio\'s piece');
+      const r = await A.splRun(U.spl.src); await settle();
+      assert(r.ok && M.song.name === 'GRAIN STUDY' && M.song.tracks.length === 2 && M.song.micro.length === 2, 'RUN, whatever the song was: ' + (r.ok ? 'the piece' : 'line ' + r.line + ': ' + r.error));
+      assert.deepStrictEqual(S.validate(M.song), [], 'a valid song');
+    } finally { U.design.tool = tool0; U.spl.src = src0; U.design.prog = 0; U.design.sel = ''; K.menu = null; A.setSong(start); H.frames(1); }
+  };
+
+  T['studios: the razor blade on AUDIO, HI-RES and LO-RES: a sample to tape, CUT HERE, SPLICE THE NEXT ON, the ANGLE'] = async () => {
+    const start = V.clone(M.song), t = M.song.tracks.findIndex(x => x.mode === 0), a0 = V.clone(U.audio), sel0 = U.sample.sel;
+    try {
+      V.selectTrack(t); H.page('sound'); C.exec('track.mode', { v: 3 }); H.page('audio');
+      M.song.tracks[t].clips = []; U.audio.clip = 0; U.audio.sel = null; U.sample.sel = 'GONG';
+      assert(H.hit('au.sample') && H.hit('au.cut') && H.hit('au.join') && H.hit('au.angle'), 'SAMPLE, CUT HERE, SPLICE and ANGLE on the page'); lints('AUDIO with the razor blade');
+      assert(!C.when('audio.split', {}) && !C.when('audio.join', {}), 'nothing to cut or splice yet');
+      H.click(...H.center(H.hit('au.sample'))); await settle();
+      const cl = () => M.song.tracks[t].clips;
+      assert(cl().length === 1 && M.takes.some(x => x.id === cl()[0].media && x.name === 'GONG' && x.frames === 88200), 'the GONG chosen on SAMPLE is a take, two seconds at 44.1 kHz, a clip on the track');
+      C.exec('audio.select', { from: 22050, to: 30000 }); H.frames(1); H.click(...H.center(H.hit('au.cut'))); await settle();
+      assert(cl().length === 2 && cl()[0].len === 22050 && cl()[1].from === 22050 && cl()[1].len === 66150 && cl()[1].media === cl()[0].media, 'CUT HERE: two clips of the one take, where the selection started');
+      const steps = fr => fr / 44100 / (60 / (M.song.bpm || 120) / 4);
+      assert(Math.abs(cl()[1].at - (cl()[0].at + steps(22050))) < 1e-9, 'the second where the first ends: nothing moved');
+      lints('AUDIO with two clips');
+      C.exec('audio.clip', { k: 0 }); C.exec('audio.angle', { value: 40 }); H.frames(1); H.click(...H.center(H.hit('au.join'))); await settle();
+      const n = Math.round(0.04 * 44100);
+      assert(cl()[0].fadeOut === n && cl()[1].fadeIn === n && Math.abs(cl()[1].at - (cl()[0].at + steps(22050 - n))) < 1e-9, 'SPLICE THE NEXT ON: butted on, 40 ms across the join');
+      assert.deepStrictEqual(S.validate(M.song), [], 'a valid song');
+      C.exec('edit.undo'); H.frames(1); assert(cl()[0].fadeOut === 0 && cl().length === 2, 'UNDO takes the splice back');
+      // LO-RES: the same three on EDIT, SAMPLE on CLIPS
+      U.lo.on = 1; H.frames(1); C.exec('lo.card', { card: 'audio' }); C.exec('lo.view', { page: 'audio', v: 'edit' }); H.frames(2);
+      assert(K.hits.some(h => h.cmd === 'audio.split') && K.hits.some(h => h.cmd === 'audio.join') && K.hits.some(h => h.cmd === 'audio.angle'), 'LO-RES EDIT has CUT HERE, SPLICE and ANGLE'); lints('LO-RES AUDIO EDIT');
+      C.exec('lo.view', { page: 'audio', v: 'clips' }); H.frames(2); assert(K.hits.some(h => h.cmd === 'audio.sample'), 'LO-RES CLIPS has SAMPLE'); lints('LO-RES AUDIO CLIPS');
+    } finally { U.lo.on = 0; H.frames(1); V.go('notes'); U.audio = a0; U.sample.sel = sel0; A.setSong(start); H.frames(2); if (A.audioGc) A.audioGc(); }
+  };
+  return T;
+};

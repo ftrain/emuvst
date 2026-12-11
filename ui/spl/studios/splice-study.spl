@@ -1,0 +1,39 @@
+spl 2
+# SPLICE STUDY: the razor blade on the AUDIO track (docs/ROADMAP.md 1b.1). A gong from the library goes onto tape as
+# a take. It is cut in four (CUT HERE: nothing moves, nothing is heard), the four pieces are laid out in another order,
+# one is turned round, and each is spliced to the next with the splice at an angle: 60 ms across each join.
+# RUN starts from an empty machine (song.init); headless: node tools/spl.js ui/spl/studios/splice-study.spl
+use "studios"
+
+song.init
+song.name value="SPLICE STUDY"
+song.bpm value=120
+stage(1, 2)
+track.select t=0
+track.mode v=3
+track.rename t=0 value="TAPE"
+track.level t=0 value=100
+audio.sample group="GONG"
+
+# ---- three cuts: the take is two seconds, a bar; a piece is a beat
+for at in [22050, 44100, 66150] as i
+  audio.clip k=i
+  audio.select from=at to=at + 4410
+  audio.split
+end
+
+# ---- the order changed (3 1 4 2), laid out with air between, and the third piece turned round
+for k in [2, 0, 3, 1] as place
+  audio.move k=k at=place * 8
+end
+audio.clip k=3
+audio.edit op="REVERSE"
+
+# ---- the splices, in the new order, each 60 ms across
+audio.angle value=60
+for k in [2, 0, 3]
+  audio.clip k=k
+  audio.join
+end
+track.send t=0 k=0 value=20
+say "SPLICE STUDY: " + len(song.tracks[0].clips) + " PIECES OF ONE TAKE"
