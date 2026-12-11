@@ -74,6 +74,14 @@ and the walks have not been run over the new commands.
 
 ## Next, in order
 
+### 0. COURSES: learning by phases [Paul, 2026-12-11: "How could we teach people? Start simple: Counterpoint. Modals pop
+up and then I review an example, and then I do something, and go to the next phase."]
+
+A course is an SPL script in phases: a CARD (one idea, a modal over the page), an EXAMPLE (built, heard, shown), a TASK
+(the learner writes), a CHECK (rules run on what they wrote, marked on the notes), then NEXT. The checker is a library
+of its own (S88Counterpoint first: the species of the old teaching books), so later courses (harmony, the fugue, an acid
+line) reuse it. First: COUNTERPOINT, nine phases from the intervals heard to a two-voice piece of one's own. In work.
+
 ### 1. DESIGN, built out [ROADMAP-DONE 14's "Voices you design ...", item 6; spec 49]
 
 Paul (2026-12-10): "Build out the design section! Nothing is done and I can't load existing things!" Each tool first
