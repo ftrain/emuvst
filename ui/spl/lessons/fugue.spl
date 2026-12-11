@@ -1,0 +1,64 @@
+spl 2
+# A FUGUE, FROM ONE NOTE: a lesson (lesson fugue at THE CONSOLE; docs/STELLATE88.md 54). One note becomes a figure, the
+# figure a subject, and the subject a fugue in three voices, each stage heard as it arrives (phrase.fugue stage=1 to 6).
+# The subject is read from bar 1 of the first voice each time: change it between steps and the rest follows.
+# Run whole, it makes the finished fugue: node tools/spl.js ui/spl/lessons/fugue.spl
+use "lesson"
+lesson("A FUGUE, FROM ONE NOTE")
+
+step("ONE NOTE")
+song.init
+song.name value="FUGUE LESSON"
+song.bpm value=92
+song.key value=0
+song.scale value="MINOR"
+preset.load for="patch" name="HARPSICHORD" t=2
+preset.load for="patch" name="PERC ORGAN" t=3
+track.rename t=3 value="ORGAN"
+track.select t=2
+phrase.put t=2 bar=1 text="c4 ~ ~ ~"
+say "AN EMPTY SONG IN C MINOR, AND ONE NOTE IN IT: C, ON THE KEYS. A FUGUE GROWS FROM ONE SMALL IDEA."
+say "MAKE IT YOUR NOTE IF YOU LIKE: = g4 ~ ~ ~ WRITES A G. THEN NEXT."
+
+step("A FIGURE")
+let first = 60
+let low = 999
+for n in notesof(2)
+  if n.s < low
+    low = n.s
+    first = n.n
+  end
+end
+phrase.put t=2 bar=1 bars=1 style="intervals" text=notename(first) + " [^1 ^1] ^1 [v1 v1]"
+say "YOUR NOTE WALKS: UP THREE STEPS OF THE SCALE AND BACK DOWN TWO, QUICK IN THE MIDDLE. A SHAPE THE EAR KEEPS."
+say "SHOW PUTS IT IN THE LINE TO CHANGE. KEEP IT TO ONE BAR."
+
+step("THE SUBJECT")
+phrase.fugue tracks=[2, 3, 1] stage=1
+say "A FUGUE'S TUNE IS ITS SUBJECT: EVERYTHING AFTER THIS IS MADE FROM IT. IT IS WHATEVER IS IN BAR 1 OF KEYS."
+say "CHANGE IT NOW OR LATER: EACH STEP BUILDS THE FUGUE AGAIN FROM THE SUBJECT YOU LEFT THERE."
+
+step("THE ANSWER")
+phrase.fugue tracks=[2, 3, 1] stage=2
+say "A SECOND VOICE, THE ORGAN, ANSWERS: THE SUBJECT AGAIN, A FIFTH HIGHER, A BAR LATER. THE SAME TUNE FROM ANOTHER PLACE."
+
+step("THE COUNTERSUBJECT")
+phrase.fugue tracks=[2, 3, 1] stage=3
+say "THE FIRST VOICE DOES NOT STOP WHEN THE ANSWER COMES: IT GOES ON WITH THE COUNTERSUBJECT, THE SUBJECT UPSIDE DOWN."
+say "THEN THE BASS ENTERS WITH THE SUBJECT, AN OCTAVE DOWN. THREE ENTRIES: THE EXPOSITION."
+
+step("THE EPISODE")
+phrase.fugue tracks=[2, 3, 1] stage=4
+say "A BAR WITH NO ENTRY: THE SUBJECT'S HEAD STEPS DOWN, COPIED A THIRD BELOW, OVER A HELD BASS NOTE. THE EAR RESTS."
+
+step("THE STRETTO")
+phrase.fugue tracks=[2, 3, 1] stage=5
+play("song")
+say "THE ENTRIES AGAIN, CLOSER: EACH VOICE COMES IN BEFORE THE LAST HAS FINISHED, HALF A SUBJECT APART. IT TIGHTENS."
+say "FOUR BARS FILL A PATTERN, SO THE REST IS A SECOND SECTION OF THE SONG, FUGUE 2."
+
+step("THE CLOSE")
+phrase.fugue tracks=[2, 3, 1] stage=6
+play("song")
+say "THE HOME CHORD, THE BASS ON THE HOME NOTE. SEVEN BARS FROM ONE NOTE: A WHOLE SHORT FUGUE, AND IT IS A SONG."
+say "CHANGE THE SUBJECT IN BAR 1 OF KEYS AND RUN phrase.fugue tracks=[2, 3, 1] FOR A NEW FUGUE."

@@ -115,7 +115,10 @@ const WORDS = {
     if (!w.length) {
       out('TYPE A COMMAND AND ITS ARGUMENTS: song.bpm value=124. OR SPL: let, repeat, if, def, say (help spl).');
       out('WORDS: help PART, ? COMMAND, where, play, stop, loop, ls SCENE, lx SECTION, in PART, out, undo, redo, alias, history, !N, clear.');
+      out('LESSONS: lesson LISTS THEM; lesson fugue, lesson acid: A SONG FROM ONE NOTE, A STEP AT A TIME, EACH HEARD.');
+      out('SOUNDS: osc, sound: WHAT THE TRACK COULD SOUND LIKE, AS LINKS; ONE CHOSEN IS HEARD.');
       out('COMPOSING: in track NAME, then > < unit sel hear show = (write) style up down oct step inv rev harm del copy paste rows fugue [2-4] [develop]. A NUMBER FOLLOWS A LINK.');
+      out('PHRASES KEPT: x = sel, THEN x | up 2 | rev (HEARD), y = x | inv, = x (WRITTEN). SCRIPTS: phrase.put text=x bar=2, phrase.move, phrase.fugue.');
       out('PARTS: ' + [...new Set(commands().map(id => id.split('.')[0]))].join(' '));
       return;
     }
@@ -190,18 +193,24 @@ A.consoleLine = async text => {
   const w = line.split(/\s+/), word = WORDS[w[0]];
   const said = Host.said.length;
   const tell = () => { for (const s of Host.said.slice(said)) log('say', s); };
+  // what the console's other parts take before its words and SPL (a phrase as a value: x = sel, x | up 2)
+  for (const f of A.consoleParts.before) { let took = false; try { took = await f(line); } catch (e) { err(/** @type {Error} */ (e).message); took = true; } if (took) { tell(); after(line); return { ok: true }; } }
   if (word && !/^\w+\s*=/.test(line)) {
-    try { word(w.slice(1), line); } catch (e) { err(/** @type {Error} */ (e).message); tell(); return { ok: false, error: /** @type {Error} */ (e).message }; }
-    tell(); return { ok: true };
+    try { await word(w.slice(1), line); } catch (e) { err(/** @type {Error} */ (e).message); tell(); return { ok: false, error: /** @type {Error} */ (e).message }; }
+    tell(); after(line); return { ok: true };
   }
-  const h0 = Doc.history.length; Doc.seal(); Doc.begin();
-  let r; try { r = await sess.run(line); } finally { Doc.end(); }
-  Doc.collapse(h0, line.split('\n')[0].slice(0, 32));
+  const r = await runSpl(line, line.split('\n')[0].slice(0, 32));
   for (const s of r.out) log('say', s);
   tell();
   if (!r.ok) err((line.includes('\n') && r.line ? 'LINE ' + r.line + ': ' : '') + r.error);
+  after(line);
   return r.ok ? { ok: true } : { ok: false, error: r.error };
 };
+/** SPL run in the console's session (its names and functions kept), what it changed one undo step called `label`
+ * @param {string} src @param {string} label */
+const runSpl = async (src, label) => { const h0 = Doc.history.length; Doc.seal(); Doc.begin(); let r; try { r = await sess.run(src); } finally { Doc.end(); } Doc.collapse(h0, label); return r; };
+/** after a line has run: what the console's other parts add (a lesson under way: the way on) @param {string} line */
+const after = line => { for (const f of A.consoleParts.after) try { f(line); } catch (e) { err(/** @type {Error} */ (e).message); } };
 /** what the console knows: its words, its short forms, the commands, the names and functions of the session */
 A.consoleNames = () => ({ words: Object.keys(WORDS), aliases: aliases(), commands: commands(), names: sess.names(), funcs: sess.funcs().concat(P.FUNCS) });
 A.consolePrompt = promptOf;
@@ -232,8 +241,8 @@ A.consoleHint = text => {
 };
 A.consoleSig = sig;
 /** for the console's composing words (os/app/console-compose.js): its words, its log, the track it is at */
-A.consoleParts = { WORDS, out, err, trackHere };
-A.consoleReset = () => { sess = P.session(host); U.console.at.length = 0; U.console.more = []; };
+A.consoleParts = { WORDS, out, err, trackHere, runSpl, before: [], after: [], reset: [], names: () => sess.names() };
+A.consoleReset = () => { sess = P.session(host); U.console.at.length = 0; U.console.more = []; for (const f of A.consoleParts.reset) f(); };
 
 C.defs('global', [
   { id: 'console.open', args: {}, label: 'THE CONSOLE', icon: 'pConsole', on: () => !!U.console.open, keys: ['`'], tip: 'Type to the machine: commands, SPL, help, where, ls 2',

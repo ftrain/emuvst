@@ -82,7 +82,8 @@ module.exports = (H, assert) => {
       assert((await run('fugue 3 develop')).ok && said().some(s => /^A FUGUE IN 3 VOICES/.test(s)), 'said: ' + said().join('|'));
       assert(Doc.history.length === h + 1, 'one undo step');
       const len = pat(mel[0]).len;
-      assert(mel.slice(0, 3).every(t => pat(t).len === len && pat(t).notes.length > 8), 'each voice written, as long as the fugue');
+      assert(len === 64 && mel.slice(0, 3).every(t => pat(t).len === len && pat(t).notes.length >= 6), 'each voice written, its first four bars in the pattern');
+      assert(mel.slice(0, 3).every(t => M.song.tracks[t].patterns.some(q => q.name === 'FUGUE 2' && q.notes.length > 0)), 'the bars after them in each voice\'s FUGUE 2');
       assert(pat(mel[1]).notes.every(x => x.s >= 16), 'the second voice enters a bar later');
       const ms = pat(mel[0]).mangles || [];
       assert(ms.some(m => m.type === 'HUMANIZE') && ms.some(m => m.type === 'DEVELOP'), 'develop: the mangles: ' + ms.map(m => m.type).join(' '));
@@ -91,11 +92,128 @@ module.exports = (H, assert) => {
       await run('sel bar 1'); await run('del'); await run('fugue'); assert(U.console.log.some(e => e.k === 'err' && /NO NOTES/.test(e.s)), 'no figure: it says to select one');
     } finally { A.consoleReset(); U.console.cur = null; U.console.links = null; A.setSong(start); H.frames(1); }
   };
+  T['console: composing from SPL: phrase.put, phrase.move and phrase.fugue from a script, a run one undo step; a refusal says why'] = async () => {
+    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
+    try {
+      const mel = M.song.tracks.map((x, i) => i).filter(i => M.song.tracks[i].mode !== 3 && M.song.tracks[i].mode !== 4 && (M.song.tracks[i].patterns || []).length);
+      const pat = t => { const tr = M.song.tracks[t]; return tr.patterns[tr.cur || 0]; }, t = mel[0], sn = p => p.notes.map(x => [x.s, x.n, Math.round(x.l)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const t0 = U.track, h = Doc.history.length, before = JSON.stringify(pat(t));
+      // a script, as SCRIPT's RUN runs it (no console): a line at a bar, the pattern grown to hold it, a span moved
+      const r = await A.splRun('spl 2\ntrack.select t=' + t + '\nwhile len(song.tracks[' + t + '].patterns[here.pattern].notes) > 0\n  note.remove i=0\nend\ntrack.select t=' + t0 + '\n'
+        + 'phrase.put t=' + t + ' bar=1 text="c4 [d e] f [e d]"\nphrase.put t=' + t + ' bar=3 text="c5 g"\nphrase.move t=' + t + ' how="oct" by=-1 bar=3 bars=1\n');
+      assert(r.ok, 'the script ran: ' + r.line + ' ' + r.error);
+      assert(pat(t).len === 48, 'the pattern grew to the third bar: ' + pat(t).len);
+      assert.deepStrictEqual(sn(pat(t)), [[0, 60, 4], [4, 62, 2], [6, 64, 2], [8, 65, 4], [12, 64, 2], [14, 62, 2], [32, 60, 8], [40, 67, 8]], 'the line at bar 1, the line at bar 3 an octave down');
+      assert(Doc.history.length === h + 1 && U.track === t0, 'the run is one undo step; the track in front stays');
+      A.undo(); H.frames(1); assert(JSON.stringify(pat(t)) === before, 'undone whole');
+      // at the console: the track from where it is; the fugue by stages, the voices on the melodic tracks
+      U.track = t0; await run('in track ' + (t + 1)); await run('phrase.put text="c4 [d e] f [e d]" bar=1 bars=1');
+      const h2 = Doc.history.length; assert((await run('phrase.fugue stage=2')).ok, 'the fugue as far as the answer');
+      assert(Doc.history.length === h2 + 1 && pat(t).len === 32 && pat(mel[1]).notes.length === 6 && pat(mel[1]).notes.every(x => x.s >= 16) && !pat(mel[2]).notes.length, 'stage 2: the subject, the answer a bar later in the second voice');
+      assert((await run('phrase.fugue')).ok && pat(mel[2]).notes.length > 4 && pat(t).len === 64, 'the whole fugue from the subject still at bar 1');
+      const k0 = U.arrange.at | 0, sc = k => M.song.scenes.find(c => c.id === M.song.sections[k].scene), f2 = M.song.tracks[t].patterns.findIndex(q => q.name === 'FUGUE 2');
+      assert(sc(k0 + 1).name === 'FUGUE 2' && f2 > 0 && sc(k0 + 1).pats[t] === f2 && M.song.sections[k0].bars === 4 && M.song.sections[k0 + 1].bars === 3, 'seven bars: four in the pattern, three in FUGUE 2, the next section of the song');
+      assert(M.song.tracks[t].patterns[f2].len === 48 && M.song.tracks[t].patterns[f2].notes.some(x => x.s === 32 && x.l === 16), 'the close: the last bar of FUGUE 2');
+      const nsec = M.song.sections.length; assert((await run('phrase.fugue')).ok && M.song.sections.length === nsec && M.song.tracks[t].patterns.filter(q => q.name === 'FUGUE 2').length === 1, 'again: the same patterns and sections, none added');
+      assert((await run('phrase.fugue stage=3')).ok && M.song.sections.length === nsec - 1 && pat(t).len === 48, 'a shorter one: the section it no longer needs taken away');
+      // what cannot be done says why, at the line
+      assert(!(await run('phrase.put text="c4 zz"')).ok && U.console.log.some(e => e.k === 'err' && /REFUSED.*NOT A NOTE/.test(e.s)), 'a word that is no note: ' + said().join('|'));
+      assert(!(await run('phrase.move how="sideways"')).ok && U.console.log.some(e => e.k === 'err' && /HOW IS UP/.test(e.s)), 'a move it has not got');
+      assert(!(await run('phrase.put text="c4" bar=5')).ok, 'past the pattern\'s four bars');
+    } finally { A.consoleReset(); U.console.cur = null; U.console.links = null; A.setSong(start); H.frames(1); }
+  };
   const lints = what => { K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
     assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
   const key = k => { K.key({ key: k }); H.frames(1); };
   const settle = async () => { for (let i = 0; i < 50; ++i) await Promise.resolve(); H.frames(1); };
   const type = s => { for (const ch of s) K.key({ key: ch }); H.frames(1); };
+  T['console: lesson: a lesson runs a step at a time, each said, looping and one undo step; NEXT, AGAIN, BACK, SHOW, STOP; it goes on from the learner\'s notes'] = async () => {
+    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 60)); // (room under the history's cap)
+    const pat = t => { const tr = M.song.tracks[t]; return tr.patterns[tr.cur || 0]; }, errs = () => U.console.log.filter(e => e.k === 'err').map(e => e.s);
+    try {
+      await run('lesson'); assert(said().some(s => /^lesson fugue: A FUGUE.*8 STEPS/.test(s)) && said().some(s => /^lesson acid: .*7 STEPS/.test(s)) && U.console.links.length === 2, 'the lessons listed, a link each: ' + said().join('|'));
+      const h = Doc.history.length; await run('1');
+      assert(A.lesson() && A.lesson().name === 'fugue' && A.lesson().at === 0 && A.lesson().steps === 8, 'the link starts the lesson at its first step');
+      assert(M.song.name === 'FUGUE LESSON' && pat(2).notes.length === 1 && pat(2).notes[0].n === 60 && Doc.history.length === h + 1 && /^LESSON 1: ONE NOTE/.test(Doc.history[h].label), 'step 1: an empty song, one note, one undo step: ' + Doc.history[h].label);
+      assert(said().some(s => /1 OF 8: ONE NOTE/.test(s)) && said().some(s => /^AN EMPTY SONG IN C MINOR/.test(s)), 'the step said');
+      assert(U.console.links.map(l => l.label).join(' ') === 'NEXT AGAIN BACK SHOW STOP' && !!C.describe('transport.loop').on && U.track === 2, 'the way on as links; the scene looping; the lesson\'s track in front');
+      assert(A.consolePreview('').notes.length === 1, 'the little roll shows the note');
+      // the learner's own note, then on: the figure starts from it
+      await run('= g4 ~ ~ ~'); assert(U.console.links.some(l => l.line === 'lesson next'), 'a line of the learner\'s keeps the way on in reach');
+      await run('where'); assert(U.console.links && U.console.links[0].line === 'lesson next', 'after any other line the lesson\'s links still answer');
+      await run('1'); assert(A.lesson().at === 1 && pat(2).notes.length === 6 && pat(2).notes.slice().sort((a, b) => a.s - b.s)[0].n === 67, 'step 2: a figure from the learner\'s G: ' + JSON.stringify(pat(2).notes.map(x => x.n)));
+      await run('lesson show'); assert(/^= g/.test(U.console.prefill || U.console.draft), 'SHOW: the notes in the line to edit: ' + U.console.prefill); U.console.prefill = '';
+      await run('lesson again'); assert(said().some(s => /^AGAIN: A FIGURE/.test(s)) && A.lesson().at === 1, 'AGAIN hears the step, the lesson where it was');
+      // on through the fugue's stages, each one undo step
+      for (let i = 2; i < 8; ++i) { const h2 = Doc.history.length; await run('lesson next'); assert(!errs().length && A.lesson().at === i && Doc.history.length === h2 + 1, 'step ' + (i + 1) + ' ran, one undo step: ' + errs().join('|')); 
+        if (i === 3) assert(pat(3).notes.length === 6 && pat(3).notes.every(x => x.s >= 16) && !pat(1).notes.length, 'the answer alone in the second voice'); }
+      assert(M.song.sections.length === 2 && M.song.sections[0].bars === 4 && M.song.sections[1].bars === 3 && C.describe('transport.play').on, 'the close: a song of two sections, playing from its start');
+      assert(U.console.links[0].label === 'FINISH', 'the last step: FINISH');
+      // BACK: the step undone, and what was changed after it
+      await run('track.level t=2 value=50'); await run('lesson back');
+      assert(A.lesson().at === 6 && M.song.sections[1].bars === 2 && M.song.tracks[2].level !== 50, 'BACK: the close undone, the change made after it too');
+      await run('lesson next'); await run('lesson next'); assert(!A.lesson() && said().some(s => /DONE/.test(s)) && M.song.sections.length === 2, 'FINISH: the lesson over, the song left');
+      // an acid track, by its links to the end; STOP leaves one part way
+      await run('lesson acid'); for (let i = 1; i < 7; ++i) { await run('1'); assert(!errs().length && A.lesson().at === i, 'acid step ' + (i + 1) + ': ' + errs().join('|')); }
+      const ms = pat(1).mangles.map(m => m.type);
+      assert(M.song.name === 'ACID LESSON' && pat(1).notes.length === 16 && ms.includes('ACID') && ms.includes('SLIDE') && pat(1).lanes.some(l => l.dst === 'CUTOFF') && pat(0).notes.length > 8 && M.song.sections.length === 3, 'acid: the line, the mangles, the filter\'s lane, the drums, three sections');
+      await run('lesson back'); await run('lesson stop'); assert(!A.lesson() && M.song.sections.length === 1 && pat(0).notes.length > 8 && said().some(s => /^LEFT /.test(s)), 'STOP: what the lesson made stays');
+      await run('lesson nosuch'); assert(errs().some(s => /NO LESSON CALLED NOSUCH/.test(s)), 'a lesson there is not');
+    } finally { C.exec('transport.stop', {}); A.consoleReset(); U.console.cur = null; U.console.links = null; U.console.prefill = ''; A.setSong(start); H.frames(1); }
+  };
+  T['console: a phrase as a value: x = sel keeps one, x | up 2 moves it (said, nothing written), y = x | inv keeps the result, = x writes it; a script reads it'] = async () => {
+    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 60)); // (room under the history's cap)
+    const errs = () => U.console.log.filter(e => e.k === 'err').map(e => e.s), heard = [], hp = A.hearPattern; A.hearPattern = (t, p) => { heard.push(p.notes.map(x => x.n)); };
+    try {
+      const key = M.song.key, scale = M.song.scale; await run('song.key value=0'); await run('song.scale value="MAJOR"');
+      const t = M.song.tracks.findIndex(x => x.mode !== 3 && x.mode !== 4 && x.patterns && x.patterns.length), pat = () => { const tr = M.song.tracks[t]; return tr.patterns[tr.cur || 0]; };
+      const bar1 = () => pat().notes.filter(x => x.s < 16).sort((a, b) => a.s - b.s || a.n - b.n).map(x => x.n);
+      await run('in track ' + (t + 1)); await run('sel bar 1'); await run('= c4 [d e] f [e d]');
+      const h = Doc.history.length; await run('x = sel');
+      assert(said()[0] === 'x = c [d e] f [e d]' && Doc.history.length === h && A.consoleNames().names.includes('x'), 'x = sel: the selection kept as its line, nothing changed: ' + said().join('|'));
+      heard.length = 0; await run('x | up 2'); assert(said()[0] === 'd [e f#] g [f# e]' && Doc.history.length === h && heard.length === 1 && heard[0][0] === 62, 'x | up 2: said and heard, not written: ' + said().join('|'));
+      await run('y = x | inv | oct 1'); assert(/^y = c5 \[b4 a\] g \[a b\]$/.test(said()[0]), 'pipes in turn, kept under another name: ' + said()[0]);
+      await run('say y'); assert(said()[0] === 'c5 [b4 a] g [a b]', 'a phrase is a string of the session\'s: SPL reads it');
+      await run('= y'); assert(JSON.stringify(bar1()) === '[72,71,69,67,69,71]' && Doc.history.length === h + 1, '= y writes it, one undo step: ' + JSON.stringify(bar1()));
+      await run('= x | harm'); assert(bar1().length === 12 && bar1()[0] === 60 && bar1()[1] === 64, '= x | harm: moved and written: ' + JSON.stringify(bar1()));
+      await run('phrase.put text=x bar=1 bars=1'); assert(JSON.stringify(bar1()) === '[60,62,64,65,64,62]', 'a command takes the phrase by its name');
+      await run('= c d | e f'); assert(!errs().length, 'a | that is no move is a bar line still');
+      await run('up = sel'); assert(errs().some(s => /up IS A WORD/.test(s)), 'a word of the console is no name');
+      await run('nosuch | up 2'); assert(errs().length > 0, 'a name there is not');
+      await run('song.key value=' + key); await run('song.scale value="' + scale + '"');
+    } finally { A.hearPattern = hp; A.consoleReset(); U.console.cur = null; U.console.links = null; A.setSong(start); H.frames(1); }
+  };
+  T['console: sound and osc: what the track could play and what its operator could be, as numbered links; one chosen is put on and heard, another number tries another, undo steps back'] = async () => {
+    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 60)); // (room under the history's cap)
+    const errs = () => U.console.log.filter(e => e.k === 'err').map(e => e.s), heard = [], hp = A.hearPattern; A.hearPattern = (t, p) => { heard.push({ t, n: p.notes.length, len: p.len }); };
+    try {
+      const t = M.song.tracks.findIndex(x => x.mode === 1 && x.patterns && x.patterns.length), tr = () => M.song.tracks[t], was = tr().patch.name;
+      await run('in track ' + (t + 1)); await run('sound');
+      assert(said().some(s => /SOUNDS, BY KIND/.test(s)) && U.console.links.some(l => l.line === 'sound bass') && U.console.links[U.console.links.length - 1].label === 'MORE', 'sound: the kinds as links, a page of them: ' + said().join('|'));
+      await run('sound bass'); const list = U.console.links.map(l => l.line);
+      assert(list.length === 10 && /^sound use /.test(list[0]) && /^sound bass \/2$/.test(list[9]) && said().some(s => /PAGE 1 OF/.test(s)), 'a kind\'s sounds, nine to a page and MORE: ' + list.join('|'));
+      const h = Doc.history.length; heard.length = 0; await run('2');
+      const name = list[1].replace(/^sound use /, '');
+      assert(tr().patch.name === name && Doc.history.length === h + 1 && heard.length === 1 && heard[0].t === t && said().some(s => /NOW PLAYS/.test(s)), 'a number puts the sound on, one undo step, and plays it: ' + tr().patch.name + ' ' + said().join('|'));
+      await run('3'); assert(tr().patch.name === list[2].replace(/^sound use /, '') && heard.length === 2, 'another number tries another from the same list');
+      await run('undo'); await run('undo'); assert(tr().patch.name === was, 'undo steps back to the sound it had');
+      await run('sound 303 acid'); assert(U.console.links.some(l => l.line === 'sound use 303 ACID'), 'part of a name finds a sound');
+      await run('sound use nosuch thing'); assert(errs().some(s => /NO SOUND CALLED NOSUCH THING/.test(s)), 'a sound there is not');
+      // the operator: its kind, then its wave; the selection heard when there is one
+      await run('osc a'); assert(said().some(s => /OPERATOR A: \w+/.test(s)) && U.console.links.map(l => l.label).join(' ') === 'OFF OSC FM TABLE PD PLUCK SAMPLE VOICE DRUM', 'osc: what it is, the kinds it could be: ' + said().join('|'));
+      const h2 = Doc.history.length; await run(String(1 + U.console.links.findIndex(l => l.label === 'PD')));
+      assert(tr().patch.ops[0].type === 'PD' && Doc.history.length === h2 + 1 && said().some(s => /IS NOW PD .*HEAR/.test(s)), 'a kind put on and heard: ' + said().join('|'));
+      await run(String(1 + U.console.links.findIndex(l => l.label === 'OSC'))); assert(tr().patch.ops[0].type === 'OSC', 'another number, another kind');
+      await run('osc wave'); const waves = U.console.links.map(l => l.label); assert(waves.includes('SAW') && waves.includes('PULSE'), 'osc wave: the waves: ' + waves.join(' '));
+      await run('= c2 c3 c2 eb'); await run('sel bar 1'); heard.length = 0; await run('osc wave pulse');
+      assert(M.WAVES[tr().patch.ops[0].wave] === 'PULSE' && heard.some(x => x.n === 4) && said().some(s => /HEAR THE SELECTION/.test(s)), 'a wave put on, the selection heard with it');
+      await run('undo'); assert(M.WAVES[tr().patch.ops[0].wave] !== 'PULSE', 'undo: the wave it had');
+      await run('osc b'); assert(U.op === 1 && said().some(s => /OPERATOR B:/.test(s)), 'osc b: the second operator');
+      await run('osc nosuch'); assert(errs().some(s => /NO KIND OF OPERATOR/.test(s)), 'a kind there is not');
+      // a drum track: its kits
+      const d = M.song.tracks.findIndex(x => x.mode === 3); await run('in track ' + (d + 1)); await run('sound 808'); assert(U.console.links.some(l => l.line === 'sound use 808') && said().some(s => /KIT/.test(s)), 'a drum track: kits: ' + said().join('|'));
+    } finally { A.hearPattern = hp; U.op = 0; A.consoleReset(); U.console.cur = null; U.console.links = null; A.setSong(start); H.frames(1); }
+  };
   T['console: HI-RES, ` opens the strip typing; Return runs, Tab completes, up brings a line back, Escape closes; the lints hold'] = async () => {
     const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
     try {
@@ -132,7 +250,18 @@ module.exports = (H, assert) => {
       assert(H.hit('lo.con.link0') && H.hit('lo.con.link3'), 'the links, a button each');
       tapId('lo.con.link1'); await settle(); H.frames(1); assert(/^= c4? e g b$/.test(U.console.draft), 'SHOW: the line to edit: ' + U.console.draft);
       lints('the CONSOLE card composing');
-    } finally { U.console.cur = null; U.console.links = null; K.edit = null; U.lo.card = ''; C.exec('view.lores', { on: 0 }); H.frames(2); A.consoleReset(); A.setSong(start); H.frames(1); }
+      // a lesson by touch: its five links a button each, NEXT a tap
+      await A.consoleLine('lesson acid'); H.frames(2);
+      assert(H.hit('lo.con.link0') && H.hit('lo.con.link4') && A.lesson().at === 0, 'the lesson\'s links, a button each');
+      tapId('lo.con.link0'); await settle(); await settle(); H.frames(1); assert(A.lesson() && A.lesson().at === 1, 'NEXT by touch: ' + JSON.stringify(A.lesson()));
+      lints('the CONSOLE card in a lesson');
+      // a list to choose from: four to a page and MORE, a button each
+      await A.consoleLine('lesson stop'); await A.consoleLine('in track ' + (t + 1)); await A.consoleLine('osc'); H.frames(2);
+      assert(U.console.links.map(l => l.label).join(' ') === 'OFF OSC FM TABLE MORE' && H.hit('lo.con.link4'), 'osc: the kinds four to a page: ' + U.console.links.map(l => l.label).join(' '));
+      lints('the CONSOLE card with a list');
+      tapId('lo.con.link4'); await settle(); H.frames(1); assert(U.console.links.map(l => l.label).join(' ') === 'PD PLUCK SAMPLE VOICE MORE', 'MORE: the next page');
+      tapId('lo.con.link0'); await settle(); H.frames(1); assert(M.song.tracks[t].patch.ops[U.op | 0].type === 'PD', 'a kind chosen by touch');
+    } finally { U.console.cur = null; U.console.links = null; K.edit = null; U.lo.card = ''; C.exec('transport.stop', {}); C.exec('view.lores', { on: 0 }); H.frames(2); A.consoleReset(); A.setSong(start); H.frames(1); }
   };
   return T;
 };

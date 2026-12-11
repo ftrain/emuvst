@@ -58,6 +58,34 @@ check(P.name(61, 0) === 'c#4' && P.name(61, 5) === 'db4', 'names by the key');
   check(f.plan.length === 4, 'what it did, in words: ' + f.plan.join(' / '));
 }
 if (failures) { console.log(failures + ' FAILED'); process.exit(1); }
+{ // a fugue as far as a stage: the whole fugue's own notes, so each stage is heard as it arrives
+  const subj = P.read('c4 [d e] f [e d]').notes, o = { voices: 3, key: 0, scale: 'MAJOR' }, full = P.fugue(subj, o);
+  const st = [1, 2, 3, 4, 5, 6].map(k => P.fugue(subj, Object.assign({ upto: k }, o))), count = f => f.voices.reduce((n, v) => n + v.length, 0);
+  check(P.FUGUE_STAGES.length === 6 && st[0].stage === 1 && st[0].len === 16 && J(st[0].voices.map(v => v.length)) === J([subj.length, 0, 0]), 'stage 1: the subject alone, a bar: ' + J(st[0].voices.map(v => v.length)));
+  check(st[1].len === 32 && st[1].voices[1].length === subj.length && st[1].voices[1].every(x => x.s >= 16) && st[1].voices[1][0].n === 67 && !st[1].voices[2].length, 'stage 2: the answer a fifth up, a bar later, alone');
+  check(st[2].len === 48 && st[2].voices[0].some(x => x.s >= 16) && st[2].voices[2].length > 0, 'stage 3: the countersubject under the answer, the third entry');
+  check(st.every((f, i) => !i || (f.len >= st[i - 1].len && count(f) > count(st[i - 1]))), 'each stage adds to the one before: ' + J(st.map(count)));
+  check(J(st[5]) === J(full) && full.stage === 6, 'stage 6 is the whole fugue');
+  const has = (f, g) => g.voices.every((v, i) => v.every(x => f.voices[i].some(y => y.s === x.s && y.n === x.n)));
+  check(st.every(f => has(full, f)), 'a stage\'s notes are the whole fugue\'s own (pitch and place)');
+}
+{ // the writer groups where it reads better; whatever it writes reads back the same
+  const w = l => { const r = P.read(l); return P.write(r.notes, { steps: r.steps }); };
+  check(w('c@2 d e f@2 e d') === 'c [d e] f [e d]', 'two quick notes in a beat: a group, not @2 everywhere: ' + w('c@2 d e f@2 e d'));
+  check(w('c@4 d@4 e@4 f g a b') === 'c d e [f g a b]', 'four in the last beat: ' + w('c@4 d@4 e@4 f g a b'));
+  check(w('c*16') === Array(16).fill('c').join(' '), 'sixteen notes stay sixteen words');
+  check(w('[c ~ ~ ~] d e f') === '[c ~@3] d e f' && w('[c,e,g]@2 d [e f]') === '[c,e,g]@2 d [e f]' && w('c@3 d') === 'c@3 d', 'a short note in its beat; a chord held; three and one: ' + w('[c ~ ~ ~] d e f'));
+  check(P.write(P.read('c4 [d e] f [e d]').notes, { mode: 'interval', scale: 'MAJOR', steps: 16 }) === 'c4 [^1 ^1] ^1 [v1 v1]', 'grouped in intervals too');
+  check(J(sn(P.read('c5 d | e'))) === J([[0, 72, 8], [8, 74, 8], [16, 76, 16]]), 'the octave carries over a bar line: ' + J(sn(P.read('c5 d | e'))));
+  let x = 7, bad = 0, first = ''; const rnd = n => { x = (x * 1103515245 + 12345) % 2147483648; return Math.floor(x / 2147483648 * n); };
+  for (let i = 0; i < 400; ++i) {
+    const ns = []; let s = 0;
+    while (s < 32) { const l = 1 + rnd(4); if (rnd(4)) { const n = 48 + rnd(24); ns.push({ s, n, l: Math.min(l, 32 - s) }); if (!rnd(6)) ns.push({ s, n: n + 4, l: Math.min(l, 32 - s) }); } s += l + (rnd(3) ? 0 : rnd(3)); }
+    for (const mode of [undefined, 'interval']) { const t = P.write(ns, { steps: 32, mode, scale: 'MAJOR' }), b = P.read(t, { mode, scale: 'MAJOR' });
+      if (!b.ok || J(ns.slice().sort((p, q) => p.s - q.s || p.n - q.n).map(q => [q.s, q.n])) !== J(b.notes.map(q => [q.s, q.n]))) { ++bad; first = first || t; } }
+  }
+  check(!bad, '400 random two-bar phrases, as notes and as intervals, written and read back the same' + (bad ? ': ' + bad + ' differ, the first ' + first : ''));
+}
 // intervals
 { let r = P.read('c4 +2 +2 -4', { mode: 'interval' });
   check(r.ok && J(r.notes.map(x => x.n)) === '[60,62,64,60]', 'intervals: semitones from the note before: ' + J(r));

@@ -6,6 +6,7 @@
 // little roll): A.consolePreview. The console itself: os/app/console.js.
 (function () {
 'use strict';
+const Host = window.S88Host;
 const C = window.S88C, Doc = window.S88Doc, M = window.S88;
 const A = window.S88App;
 const U = window.S88State.U;
@@ -17,7 +18,9 @@ const store = (() => { try { return typeof localStorage !== 'undefined' ? localS
 const cur = () => { const co = U.console; if (!co.cur) co.cur = { at: 0, unit: 'beat', sel: null, style: (store && store.getItem(STYLE_KEY)) || 'notes' }; return co.cur; };
 
 // ============================================================ the pattern being worked on
-const where = () => { const t = K.trackHere(), tr = M.song.tracks[t]; if (!tr || !tr.patterns) return null; const p = tr.cur || 0, pat = tr.patterns[p]; return pat ? { t, tr, p, pat, drum: tr.mode === 3 } : null; };
+/** @param {number} t */
+const whereOf = t => { const tr = M.song.tracks[t]; if (!tr || !tr.patterns) return null; const p = tr.cur || 0, pat = tr.patterns[p]; return pat ? { t, tr, p, pat, drum: tr.mode === 3 } : null; };
+const where = () => whereOf(K.trackHere());
 const keyOf = () => ({ key: M.song.key | 0, scale: (M.SCALES && M.SCALES[String(M.song.scale)]) || String(M.song.scale || 'MAJOR') });
 const lenOf = (/** @type {any} */ w) => Math.max(1, w.pat.len | 0 || BAR);
 /** the span the cursor's unit covers: a note (from its start to the next), or the unit it is in */
@@ -49,6 +52,7 @@ const hear = (w, sp, ns) => { const notes = (ns || notesIn(w, sp).map((/** @type
 const tell = (w, sp) => { K.out(spanName(sp) + ': ' + text(w, sp)); hear(w, sp); };
 /** what to do next, as numbered links: a number typed runs its line @param {[string, string][]} ls */
 const links = ls => { U.console.links = ls.map(l => ({ label: l[0], line: l[1] })); K.out(ls.map((l, i) => '[' + (i + 1) + '] ' + l[0]).join('  ')); };
+K.links = links;
 const NEXT = /** @type {[string, string][]} */ ([['HEAR', 'hear'], ['SHOW', 'show'], ['UNDO', 'undo'], ['NEXT', '>']]);
 
 /** one undo step named by the line, whatever ran @param {string} label @param {() => void} f */
@@ -84,52 +88,148 @@ Object.assign(W, {
     tell(w, /** @type {number[]} */ (c.sel)); links([['HEAR', 'hear'], ['SHOW', 'show'], ['UP AN OCTAVE', 'oct 1'], ['A THIRD ABOVE', 'harm']]);
   },
   hear: (/** @type {string[]} */ ws) => { const w = need(); if (!w) return; const sp = ws[0] === 'all' ? [0, lenOf(w)] : span(w); hear(w, sp); K.out('HEARING ' + spanName(sp)); },
-  show: () => { const w = need(); if (!w) return; const sp = span(w), t = text(w, sp); K.out(spanName(sp) + ' (' + cur().style.toUpperCase() + '): ' + t); if (!w.drum) U.console.prefill = '= ' + t; },
+  show: (/** @type {string[]} */ ws) => { const w = need(); if (!w) return; const sp = ws[0] === 'all' ? [0, lenOf(w)] : span(w), t = text(w, sp); if (ws[0] === 'all') { cur().at = 0; cur().sel = null; } K.out(spanName(sp) + ' (' + cur().style.toUpperCase() + '): ' + t); if (!w.drum) U.console.prefill = '= ' + t; },
   rows: () => { const w = need(); if (!w) return; const sp = span(w), k = keyOf(); PH.rows(notesIn(w, sp).map((/** @type {any} */ o) => o.x), { key: k.key, from: sp[0], steps: sp[1] - sp[0] }).forEach((/** @type {string} */ r) => K.out(r)); },
   style: (/** @type {string[]} */ ws) => { const s = (ws[0] || '').toLowerCase().replace(/^interval$/, 'intervals').replace(/^note$/, 'notes');
     if (!/^(notes|intervals|tracker)$/.test(s)) return K.out('WRITTEN AS ' + cur().style.toUpperCase() + '. style notes, intervals OR tracker');
     cur().style = s; try { if (store) store.setItem(STYLE_KEY, s); } catch (e) { /* this run */ } K.out('WRITTEN AS ' + s.toUpperCase()); },
   '=': (/** @type {string[]} */ ws, /** @type {string} */ line) => write(line.replace(/^(=|write)\s*/, ''), line),
   write: (/** @type {string[]} */ ws, /** @type {string} */ line) => write(line.replace(/^(=|write)\s*/, ''), line),
-  up: (/** @type {string[]} */ ws, /** @type {string} */ line) => moveBy(line, ns => PH.transpose(ns, +(ws[0] || 1))),
-  down: (/** @type {string[]} */ ws, /** @type {string} */ line) => moveBy(line, ns => PH.transpose(ns, -(ws[0] || 1))),
-  oct: (/** @type {string[]} */ ws, /** @type {string} */ line) => moveBy(line, ns => PH.transpose(ns, 12 * +(ws[0] || 1))),
-  step: (/** @type {string[]} */ ws, /** @type {string} */ line) => { const k = keyOf(); moveBy(line, ns => PH.diatonic(ns, +(ws[0] || 1), k.key, /** @type {any} */ (k.scale))); },
-  inv: (/** @type {string[]} */ ws, /** @type {string} */ line) => { const k = keyOf(); moveBy(line, ns => PH.invert(ns, k.key, /** @type {any} */ (k.scale))); },
-  rev: (/** @type {string[]} */ ws, /** @type {string} */ line) => { const w = where(); const sp = w ? span(w) : [0, 0]; moveBy(line, ns => PH.retro(ns, sp[0], sp[1] - sp[0])); },
-  harm: (/** @type {string[]} */ ws, /** @type {string} */ line) => { const k = keyOf(), by = ws[0] ? parseInt(ws[0], 10) - 1 : 2; moveBy(line, ns => PH.harmonize(ns, isNaN(by) ? 2 : by, k.key, /** @type {any} */ (k.scale))); },
-  del: (/** @type {string[]} */ ws, /** @type {string} */ line) => { const w = need(); if (!w) return; const sp = span(w); put(w, sp, [], line); K.out(spanName(sp) + ': EMPTY'); links(NEXT); },
+  up: (/** @type {string[]} */ ws, /** @type {string} */ line) => moveBy(line, 'up', ws[0]), down: (/** @type {string[]} */ ws, /** @type {string} */ line) => moveBy(line, 'down', ws[0]),
+  oct: (/** @type {string[]} */ ws, /** @type {string} */ line) => moveBy(line, 'oct', ws[0]), step: (/** @type {string[]} */ ws, /** @type {string} */ line) => moveBy(line, 'step', ws[0]),
+  inv: (/** @type {string[]} */ ws, /** @type {string} */ line) => moveBy(line, 'inv'), rev: (/** @type {string[]} */ ws, /** @type {string} */ line) => moveBy(line, 'rev'),
+  harm: (/** @type {string[]} */ ws, /** @type {string} */ line) => moveBy(line, 'harm', ws[0]), del: (/** @type {string[]} */ ws, /** @type {string} */ line) => moveBy(line, 'del'),
   copy: () => { const w = need(); if (!w) return; const sp = span(w); U.console.clip = { steps: sp[1] - sp[0], notes: notesIn(w, sp).map((/** @type {any} */ o) => ({ s: o.x.s - sp[0], n: o.x.n, l: o.x.l })) }; K.out('COPIED ' + spanName(sp)); },
   paste: (/** @type {string[]} */ ws, /** @type {string} */ line) => { const w = need(); if (!w) return; const cl = U.console.clip; if (!cl) return K.err('copy SOMETHING FIRST');
     const m = /bar\s+(\d+)/.exec(line), at = m ? (+m[1] - 1) * BAR : cur().at, sp = [at, Math.min(lenOf(w), at + cl.steps)];
     put(w, sp, cl.notes.map((/** @type {any} */ x) => ({ s: x.s + at, n: x.n, l: Math.max(1, Math.round(x.l)) })).filter((/** @type {any} */ x) => x.s < sp[1]), line); cur().sel = sp; tell(where(), sp); links(NEXT); },
 });
-/** a fugue from the figure (the selection, or the cursor's unit): a voice a melodic track, this one first, each
- * track's pattern as long as the fugue; `develop`: the mangles vary the passes after the first (os/music/phrase.js
- * fugue: what it writes) @param {string[]} ws @param {string} line */
+// ============================================================ the phrase commands: what SPL composes with, and the words
+// A span by from= and steps= (in steps), or bar= (from 1) and bars=. Each plans first (what it would write, or why it
+// cannot: the command's when and whyNot, the word's error), then writes as one undo step.
+const MAXLEN = 64, STYLES = /** @type {Record<string, string>} */ ({ notes: 'notes', note: 'notes', intervals: 'intervals', interval: 'intervals', tracker: 'tracker' });
+/** @param {any} w @param {Record<string, any>} a @param {number} def (how long when it does not say; 0: to the pattern's end) @returns {number[]} */
+const spanOf = (w, a, def) => { const from = a.from != null ? a.from | 0 : (Math.max(1, a.bar | 0 || 1) - 1) * BAR, n = a.steps != null ? a.steps | 0 : a.bars != null ? (a.bars | 0) * BAR : def; return [from, n > 0 ? from + n : Math.max(from + 1, lenOf(w))]; };
+/** the melodic pattern a command works on, or why not @param {Record<string, any>} a @returns {any} */
+const target = a => { const w = whereOf(a.t != null ? a.t : U.track); return !w ? { error: 'NO PATTERN ON THAT TRACK' } : w.drum ? { error: 'A DRUM TRACK: A PHRASE WANTS A MELODIC ONE' } : w; };
+const badSpan = (/** @type {number[]} */ sp) => sp[0] < 0 || sp[1] > MAXLEN || sp[1] <= sp[0] ? 'A PATTERN HAS ' + MAXLEN + ' STEPS (4 BARS) AT MOST: A NEW PATTERN (pattern.new) FOR MORE' : '';
+/** a line of notes into a span (or from a place, as long as the line); a pattern too short grows to the bar, unless
+ * a.fit (the cursor's, mid bar: cut at the pattern's end) @param {Record<string, any>} a @returns {any} */
+const planPut = a => {
+  const w = target(a); if (w.error) return w;
+  const src = String(a.text == null ? '' : a.text); if (!src.trim()) return { error: 'A LINE OF NOTES WANTED: text="c4 e g [a b]"' };
+  const st = STYLES[String(a.style || cur().style).toLowerCase()]; if (!st) return { error: 'style IS notes, intervals OR tracker' };
+  const k = keyOf(), sp0 = spanOf(w, a, -1), given = a.steps != null || a.bars != null, L = lenOf(w);
+  const r = st === 'tracker' ? PH.readTracker(src) : PH.read(src, { key: k.key, scale: /** @type {any} */ (k.scale), mode: st === 'intervals' ? 'interval' : undefined, bars: given ? Math.max(1, Math.ceil((sp0[1] - sp0[0]) / BAR)) : undefined });
+  if (!r.ok) return { error: (r.bar && r.bar > 1 ? 'BAR ' + r.bar + ', ' : '') + 'WORD ' + (r.at || '?') + ': ' + r.error };
+  const from = sp0[0], to = given ? sp0[1] : a.fit ? Math.min(L, from + r.steps) : from + r.steps, sp = [from, to], bad = badSpan(sp); if (bad) return { error: bad };
+  const ns = r.notes.map(x => ({ s: x.s + from, n: x.n, l: x.l })).filter(x => x.s < to).map(x => Object.assign(x, { l: Math.min(x.l, to - x.s) }));
+  return { error: '', w, sp, ns, warn: r.warn, grow: to > L ? Math.ceil(to / BAR) * BAR : 0 };
+};
+/** the ways a span moves (phrase.move how=): by semitones, octaves, steps of the scale; upside down, backwards, a voice
+ * added above (by: the interval, 3 a third), emptied @type {Record<string, (ns: any[], by: number | undefined, k: { key: number, scale: any }, sp: number[]) => any[]>} */
+const MOVES = {
+  up: (ns, by) => PH.transpose(ns, by == null ? 1 : by), down: (ns, by) => PH.transpose(ns, -(by == null ? 1 : by)), oct: (ns, by) => PH.transpose(ns, 12 * (by == null ? 1 : by)),
+  step: (ns, by, k) => PH.diatonic(ns, by == null ? 1 : by, k.key, k.scale), inv: (ns, by, k) => PH.invert(ns, k.key, k.scale), rev: (ns, by, k, sp) => PH.retro(ns, sp[0], sp[1] - sp[0]),
+  harm: (ns, by, k) => PH.harmonize(ns, by == null || by < 2 ? 2 : by - 1, k.key, k.scale), del: () => [],
+};
+/** @param {Record<string, any>} a @returns {any} */
+const planMove = a => {
+  const w = target(a); if (w.error) return w;
+  const how = String(a.how || '').toLowerCase(), f = MOVES[how]; if (!f) return { error: 'how IS ' + Object.keys(MOVES).join(', ') };
+  const sp = spanOf(w, a, 0), bad = badSpan(sp); if (bad) return { error: bad };
+  const ns = notesIn(w, sp).map((/** @type {any} */ o) => ({ s: o.x.s, n: o.x.n, l: Math.max(1, Math.round(o.x.l)) }));
+  if (!ns.length && how !== 'del') return { error: spanName(sp) + ' HAS NO NOTES' };
+  return { error: '', w, sp, ns: f(ns, a.by == null ? undefined : +a.by, keyOf(), sp).filter(x => x.n >= 0 && x.n <= 127 && x.s >= sp[0] && x.s < sp[1]) };
+};
+/** a planned put or move, written: one undo step; the track shown stays the one it was @param {any} p @param {string} label */
+const doPut = (p, label) => { const t0 = U.track; step(label, () => { if (U.track !== p.w.t) C.exec('track.select', { t: p.w.t }); if (p.grow) C.exec('pattern.len', { value: p.grow }); put(/** @type {any} */ (whereOf(p.w.t)), p.sp, p.ns, label); if (U.track !== t0) C.exec('track.select', { t: t0 }); }); };
+/** a fugue from a figure (a span of the track: a bar from bar= when it does not say): a voice a melodic track, this
+ * one first; stage= (1 to 6): only so far (os/music/phrase.js fugue). A pattern holds four bars: a longer fugue is laid
+ * along the song, four bars a section (each voice's patterns FUGUE 2, FUGUE 3 ..., a scene of the same name each, from
+ * the section chosen), so PLAY plays it through and a section loops alone. develop: HUMANIZE on each voice, and the
+ * episode varied the second time its section comes round @param {Record<string, any>} a @returns {any} */
+const planFugue = a => {
+  const melodic = (/** @type {number} */ i) => { const x = M.song.tracks[i]; return !!x && x.mode !== 3 && x.mode !== 4 && (x.patterns || []).length > 0; };
+  const given = Array.isArray(a.tracks) && a.tracks.length ? /** @type {number[]} */ (a.tracks.map((/** @type {any} */ x) => +x)) : null; // (the voices' tracks, the first the figure's)
+  if (given && (given.length < 2 || given.length > 4 || new Set(given).size !== given.length || !given.every(melodic))) return { error: 'tracks IS TWO TO FOUR MELODIC TRACKS, EACH ONCE (FROM 0)' };
+  const w = target(given ? Object.assign({}, a, { t: given[0] }) : a); if (w.error) return w;
+  const sp = spanOf(w, a, BAR), fig = notesIn(w, sp).map((/** @type {any} */ o) => ({ s: o.x.s, n: o.x.n, l: Math.max(1, Math.round(o.x.l)) }));
+  if (!fig.length) return { error: spanName(sp) + ' HAS NO NOTES: A FUGUE WANTS A FIGURE THERE' };
+  const want = Math.max(2, Math.min(4, a.voices == null ? 3 : a.voices | 0)), stage = a.stage == null ? 6 : a.stage | 0; if (stage < 1 || stage > 6) return { error: 'stage IS 1 TO 6: ' + PH.FUGUE_STAGES.join(', ') };
+  const ts = given || [w.t].concat(M.song.tracks.map((x, i) => i).filter(i => i !== w.t && melodic(i))).slice(0, want);
+  if (ts.length < 2) return { error: 'A FUGUE WANTS TWO MELODIC TRACKS' };
+  const k = keyOf(), r = PH.fugue(fig, { voices: ts.length, key: k.key, scale: /** @type {any} */ (k.scale), upto: stage });
+  return { error: '', w, sp, ts, r, bars: Math.ceil(r.len / BAR), dev: !!a.develop && stage === 6, stage };
+};
+const CHUNK = 64, FNAME = (/** @type {number} */ c) => 'FUGUE ' + (c + 1);
+/** @param {any} p @param {string} label @returns {string} (what there was no room for, if anything) */
+const doFugue = (p, label) => {
+  const { ts, r, dev } = p, t0 = U.track, n = Math.ceil(r.len / CHUNK); let full = '';
+  const lenOfChunk = (/** @type {number} */ c) => Math.min(CHUNK, r.len - c * CHUNK), E0 = r.ends[2], ce = Math.floor(E0 / CHUNK);
+  const sceneAt = (/** @type {number} */ k) => M.song.scenes.findIndex(c => c.id === (M.song.sections[k] || {}).scene), nameAt = (/** @type {number} */ k) => (M.song.scenes[sceneAt(k)] || { name: '' }).name;
+  step(label, () => {
+    if (n > 1 && A.playing && A.playing()) C.exec('transport.stop', {}); // (a pattern is chosen at once only when stopped)
+    /** @type {number[][]} */ const pats = [];
+    ts.forEach((/** @type {number} */ t, /** @type {number} */ v) => {
+      C.exec('track.select', { t });
+      const tr = () => M.song.tracks[t]; pats[v] = [tr().cur || 0];
+      for (let c = 0; c < n && !full; ++c) {
+        if (c) { // (the bars after the fourth: a pattern of its own, found by its name or made)
+          let i = tr().patterns.findIndex(q => q.name === FNAME(c));
+          if (i >= 0) C.exec('pattern.launch', { i }); else if (C.exec('pattern.new', {})) { i = tr().cur || 0; C.exec('pattern.name', { value: FNAME(c) }); } else { full = 'A TRACK HOLDS 16 PATTERNS'; break; }
+          pats[v][c] = i;
+        }
+        const from = c * CHUNK, len = lenOfChunk(c), pat = tr().patterns[tr().cur || 0];
+        C.exec('pattern.len', { value: len });
+        for (let i = pat.notes.length - 1; i >= 0; --i) C.exec('note.remove', { i });
+        const ns = r.voices[v].filter((/** @type {any} */ x) => x.s >= from && x.s < from + len).map((/** @type {any} */ x) => ({ s: x.s - from, n: x.n, l: Math.min(x.l, from + len - x.s), v: 100 - 6 * v }));
+        if (ns.length) C.exec('note.add', { notes: ns });
+        if (!dev) continue;
+        const add = (/** @type {string} */ type, /** @type {Record<string, number>} */ q0) => { if (!C.exec('mangle.add', { type })) return; const q = tr().patterns[tr().cur || 0], i = (q.mangles || []).length - 1; for (const key of Object.keys(q0)) C.exec('mangle.param', { i, k: key, value: q0[key] }); };
+        add('HUMANIZE', { time: 6, vel: 8 });
+        const cb = Math.ceil(len / BAR); if (v < 2 && c === ce) add('DEVELOP', { word: M.DEVELOP_WORDS.indexOf(v ? 'BACKWARDS' : 'FLIPPED'), every: 2 * cb, on: cb + Math.floor((E0 - from) / BAR) + 1 });
+      }
+    });
+    // the song: a section a pattern's worth, from the one chosen; sections a longer fugue left behind taken away
+    const k0 = Math.max(0, Math.min(M.song.sections.length - 1, U.arrange.at | 0)), show = (/** @type {number} */ c) => ts.forEach((/** @type {number} */ t, /** @type {number} */ v) => { C.exec('track.select', { t }); if (pats[v][c] != null) C.exec('pattern.launch', { i: pats[v][c] }); });
+    for (let c = 0; c < n && n > 1 && !full; ++c) {
+      const k = k0 + c;
+      if (c && nameAt(k) !== FNAME(c)) { show(c); C.exec('section.select', { k: k - 1 }); if (!C.exec('section.add', {})) { full = 'THE SONG HOLDS NO MORE SCENES'; break; } C.exec('scene.rename', { i: sceneAt(k), value: FNAME(c) }); }
+      ts.forEach((/** @type {number} */ t, /** @type {number} */ v) => C.exec('cell.set', { k, t, p: pats[v][c] }));
+      C.exec('section.bars', { k, bars: Math.ceil(lenOfChunk(c) / BAR) });
+    }
+    while (/^FUGUE \d+$/.test(nameAt(k0 + n)) && M.song.sections.length > 1) C.exec('section.remove', { k: k0 + n });
+    if (n > 1) { show(0); C.exec('section.select', { k: k0 }); }
+  });
+  if (U.track !== t0) C.exec('track.select', { t: t0 });
+  if (full) Host.say(full + ': THE FUGUE IS CUT SHORT');
+  return full;
+};
+const SPAN = { t: 'int?', bar: 'int?', bars: 'int?', from: 'int?', steps: 'int?' };
+const LINES = ['c4 e g c5', '0 2 4 [7 4]', 'c3 ~ eb g | f@3 d', '[c4,e,g]@2 d [e f]'];
+C.defs('global', [
+  { id: 'phrase.put', args: Object.assign({ text: 'str', style: 'str?' }, SPAN), label: 'A LINE OF NOTES', noIcon: 'typed', when: (c, a) => !planPut(a).error, whyNot: (c, a) => planPut(a).error,
+    tip: 'Notes as a line, into a track at a bar: text="c4 e g [a b]" bar=1', gen: (c, r) => c.drum ? null : { text: LINES[Math.floor(r() * LINES.length)], bar: 1 },
+    run: (c, a) => { const p = planPut(a); doPut(p, 'A LINE OF NOTES'); for (const x of p.warn) Host.say(x); } },
+  { id: 'phrase.move', args: Object.assign({ how: 'str', by: 'int?' }, SPAN), label: 'MOVE A PHRASE', noIcon: 'typed', when: (c, a) => !planMove(a).error, whyNot: (c, a) => planMove(a).error,
+    tip: 'Move a span of notes: how=up, down, oct, step, inv, rev, harm or del', gen: (c, r) => c.drum || !c.pat.notes.length ? null : { how: ['up', 'down', 'step', 'inv', 'rev', 'harm'][Math.floor(r() * 6)], by: 1 + Math.floor(r() * 3) },
+    run: (c, a) => doPut(planMove(a), 'MOVE A PHRASE') },
+  { id: 'phrase.fugue', args: Object.assign({ voices: 'int?', develop: 'bool?', stage: 'int?', tracks: 'list?' }, SPAN), label: 'A FUGUE', noIcon: 'typed', when: (c, a) => !planFugue(a).error, whyNot: (c, a) => planFugue(a).error,
+    tip: 'A fugue from the figure at a bar, a voice a melodic track; stage=1 to 6: so far', gen: (c, r) => c.drum ? null : { voices: 2 + Math.floor(r() * 3), stage: 1 + Math.floor(r() * 6) },
+    run: (c, a) => doFugue(planFugue(a), 'A FUGUE') },
+]);
+/** @param {string[]} ws @param {string} line */
 function fugueWord(ws, line) {
   const w = need(); if (!w) return; if (w.drum) return K.err('A DRUM TRACK: A FUGUE WANTS A MELODIC ONE');
-  const sp = span(w), fig = notesIn(w, sp).map((/** @type {any} */ o) => ({ s: o.x.s, n: o.x.n, l: Math.max(1, Math.round(o.x.l)) }));
-  if (!fig.length) return K.err(spanName(sp) + ' HAS NO NOTES: SELECT THE FIGURE (sel bar 1)');
-  const want = Math.max(2, Math.min(4, parseInt(ws.find(x => /^\d$/.test(x)) || '3', 10))), dev = ws.includes('develop');
-  const ts = [w.t].concat(M.song.tracks.map((x, i) => i).filter(i => i !== w.t && M.song.tracks[i].mode !== 3 && M.song.tracks[i].mode !== 4 && (M.song.tracks[i].patterns || []).length)).slice(0, want);
-  if (ts.length < 2) return K.err('A FUGUE WANTS TWO MELODIC TRACKS');
-  const k = keyOf(), r = PH.fugue(fig, { voices: ts.length, key: k.key, scale: /** @type {any} */ (k.scale) }), bars = Math.ceil(r.len / BAR);
-  step(line, () => ts.forEach((t, v) => {
-    C.exec('track.select', { t }); C.exec('pattern.len', { value: r.len });
-    const tr = M.song.tracks[t], pat = tr.patterns[tr.cur || 0];
-    for (let i = pat.notes.length - 1; i >= 0; --i) C.exec('note.remove', { i });
-    C.exec('note.add', { notes: r.voices[v].map(x => ({ s: x.s, n: x.n, l: x.l, v: 100 - 6 * v })) });
-    if (!dev) return;
-    const add = (/** @type {string} */ type, /** @type {Record<string, number>} */ p) => { if (!C.exec('mangle.add', { type })) return; const q = M.song.tracks[t].patterns[tr.cur || 0], i = (q.mangles || []).length - 1; for (const key of Object.keys(p)) C.exec('mangle.param', { i, k: key, value: p[key] }); };
-    add('HUMANIZE', { time: 6, vel: 8 });
-    if (v < 2 && 2 * bars <= 16) add('DEVELOP', { word: M.DEVELOP_WORDS.indexOf(v ? 'BACKWARDS' : 'FLIPPED'), every: 2 * bars, on: bars + ts.length + 1 });
-  }));
-  if (U.track !== w.t) C.exec('track.select', { t: w.t });
-  K.out('A FUGUE IN ' + ts.length + ' VOICES, ' + bars + ' BARS, FROM ' + spanName(sp) + ': ' + ts.map((t, v) => 'VOICE ' + (v + 1) + ' ' + M.song.tracks[t].name).join(', '));
+  const sp = span(w), dev = ws.includes('develop');
+  const p = planFugue({ t: w.t, from: sp[0], steps: sp[1] - sp[0], voices: parseInt(ws.find(x => /^\d$/.test(x)) || '3', 10), develop: dev });
+  if (p.error) return K.err(p.error + (/NO NOTES/.test(p.error) ? ' (sel bar 1)' : ''));
+  doFugue(p, line); const { ts, r, bars } = p, secs = Math.ceil(r.len / CHUNK);
+  K.out('A FUGUE IN ' + ts.length + ' VOICES, ' + bars + ' BARS' + (secs > 1 ? ' (' + secs + ' SECTIONS OF THE SONG)' : '') + ', FROM ' + spanName(sp) + ': ' + ts.map((/** @type {number} */ t, /** @type {number} */ v) => 'VOICE ' + (v + 1) + ' ' + M.song.tracks[t].name).join(', '));
   for (const l of r.plan) K.out(l);
-  if (dev) K.out('THE MANGLES: HUMANIZE ON EACH; ON THE SECOND PASS THE EPISODE ' + (2 * bars <= 16 ? 'FLIPPED IN VOICE 1, BACKWARDS IN VOICE 2' : 'AS IT WAS (TOO LONG TO VARY)'));
-  cur().sel = null; links([['PLAY IT', 'play'], ['UNDO', 'undo'], ['SHOW VOICE 1', 'sel all'], ['LOOP', 'loop']]);
+  if (dev) K.out('THE MANGLES: HUMANIZE ON EACH; THE EPISODE\'S SECOND TIME ROUND FLIPPED IN VOICE 1, BACKWARDS IN VOICE 2');
+  cur().sel = null; cur().at = 0; links([['PLAY IT', secs > 1 ? 'section.launch k=' + (U.arrange.at | 0) : 'play'], ['UNDO', 'undo'], ['SHOW VOICE 1', 'sel all'], ['LOOP', 'loop']]);
 }
 W.fugue = fugueWord;
 /** the cursor moved by its unit, k times; what it lands on said and heard @param {number} k */
@@ -142,25 +242,64 @@ function move(k) {
   c.sel = null; tell(w, unitSpan(w));
 }
 /** a line of notes written into the span (the selection, or from the cursor as long as the line) @param {string} src @param {string} line */
-function write(src, line) {
+async function write(src, line) {
   const w = need(); if (!w) return; if (w.drum) return K.err('A DRUM TRACK: ITS HITS ON NOTES OR LO-RES FOR NOW');
-  const c = cur(), k = keyOf(), sel = c.sel, L = lenOf(w);
-  const want = sel ? Math.max(1, Math.ceil((sel[1] - sel[0]) / BAR)) : undefined;
-  const r = c.style === 'tracker' ? PH.readTracker(src) : PH.read(src, { key: k.key, scale: /** @type {any} */ (k.scale), mode: c.style === 'intervals' ? 'interval' : undefined, bars: want });
-  if (!r.ok) return K.err((r.bar && r.bar > 1 ? 'BAR ' + r.bar + ', ' : '') + 'WORD ' + (r.at || '?') + ': ' + r.error);
-  const from = sel ? sel[0] : c.at, to = sel ? sel[1] : Math.min(L, from + r.steps), sp = [from, to];
-  const ns = r.notes.map(x => ({ s: x.s + from, n: x.n, l: x.l })).filter(x => x.s < to).map(x => Object.assign(x, { l: Math.min(x.l, to - x.s) }));
-  put(w, sp, ns, line); for (const x of r.warn) K.out(x); c.sel = sp;
-  K.out(spanName(sp) + ': ' + text(/** @type {any} */ (where()), sp)); hear(/** @type {any} */ (where()), sp); links(NEXT);
+  const c = cur(), sel = c.sel;
+  /** @type {string | undefined} */ let style;
+  if (isValue(src)) { const v = await phraseOf(src); if (v.error) return K.err(v.error); src = lineOf(v); style = 'notes'; } // (= x, = x | up 2: a phrase kept, moved)
+  const p = planPut(Object.assign({ t: w.t, text: src, style, from: sel ? sel[0] : c.at, fit: !!(c.at % BAR) }, sel ? { steps: sel[1] - sel[0] } : {}));
+  if (p.error) return K.err(p.error);
+  doPut(p, line); for (const x of p.warn) K.out(x); c.sel = p.sp;
+  K.out(spanName(p.sp) + ': ' + text(/** @type {any} */ (where()), p.sp)); hear(/** @type {any} */ (where()), p.sp); links(NEXT);
 }
-/** the span's notes moved, written back in place @param {string} line @param {(ns: { s: number, n: number, l: number }[]) => { s: number, n: number, l: number }[]} f */
-function moveBy(line, f) {
+/** the span's notes moved (phrase.move's ways), written back in place @param {string} line @param {string} how @param {string} [by] */
+function moveBy(line, how, by) {
   const w = need(); if (!w) return; if (w.drum) return K.err('A DRUM TRACK: ITS PADS DO NOT MOVE BY NOTES');
-  const sp = span(w), ns = notesIn(w, sp).map((/** @type {any} */ o) => ({ s: o.x.s, n: o.x.n, l: Math.max(1, Math.round(o.x.l)) }));
-  if (!ns.length) return K.err(spanName(sp) + ' HAS NO NOTES');
-  const out = f(ns).filter(x => x.n >= 0 && x.n <= 127 && x.s >= sp[0] && x.s < sp[1]);
-  put(w, sp, out, line); cur().sel = sp; K.out(spanName(sp) + ': ' + text(/** @type {any} */ (where()), sp)); hear(/** @type {any} */ (where()), sp); links(NEXT);
+  const sp = span(w), n = by == null || by === '' ? undefined : parseInt(by, 10);
+  const p = planMove({ t: w.t, from: sp[0], steps: sp[1] - sp[0], how, by: n == null || isNaN(n) ? undefined : n });
+  if (p.error) return K.err(p.error);
+  doPut(p, line); cur().sel = sp;
+  if (how === 'del') K.out(spanName(sp) + ': EMPTY'); else { K.out(spanName(sp) + ': ' + text(/** @type {any} */ (where()), sp)); hear(/** @type {any} */ (where()), sp); }
+  links(NEXT);
 }
+
+// ============================================================ a phrase as a value
+// A phrase kept under a name is its line, a string of the session's (so a script reads it: phrase.put text=x):
+//   x = sel            the selection (or the cursor's unit) kept as x        = x           written at the cursor
+//   x | up 2 | rev     x moved, said and heard, nothing written              y = x | inv   kept as y; = x | harm: written
+// The moves are phrase.move's (up, down, oct, step, inv, rev, harm). A | before a move's name is a pipe; any other is a
+// bar line, as in a line of notes.
+const PIPE = /^\s*(up|down|oct|step|inv|rev|harm)(?:\s+(-?\d+))?\s*$/i, NOTE = /^[a-g](#|b)?-?\d?$/i;
+/** an expression's source and the moves piped after it @param {string} src */
+const pipes = src => { const segs = String(src).split('|'); /** @type {{ how: string, by: number | undefined }[]} */ const moves = [];
+  while (segs.length > 1) { const m = PIPE.exec(segs[segs.length - 1]); if (!m) break; moves.unshift({ how: m[1].toLowerCase(), by: m[2] == null ? undefined : +m[2] }); segs.pop(); }
+  return { head: segs.join('|').trim(), moves }; };
+const isName = (/** @type {string} */ s) => /^[a-z_]\w*$/i.test(s) && !NOTE.test(s) && K.names().includes(s);
+/** is this a phrase by name or through a pipe, not a plain line of notes? @param {string} src */
+const isValue = src => { const p = pipes(src); return p.moves.length > 0 || isName(p.head) || /^sel$/i.test(p.head); };
+/** the phrase an expression gives: its notes from step 0 and how long it is @param {string} src @returns {Promise<any>} */
+const phraseOf = async src => {
+  const p = pipes(src), k = keyOf(); /** @type {PNote[]} */ let ns; let steps = BAR;
+  if (/^sel$/i.test(p.head)) { const w = where(); if (!w || w.drum) return { error: 'NO MELODIC PATTERN HERE: in track NAME FIRST' }; const sp = span(w); steps = sp[1] - sp[0]; ns = notesIn(w, sp).map((/** @type {any} */ o) => ({ s: o.x.s - sp[0], n: o.x.n, l: Math.max(1, Math.round(o.x.l)) })); }
+  else { let line = p.head;
+    if (isName(line)) { const r = await K.runSpl('say ' + line, ''); line = r.ok ? String(r.out[0]) : ''; const rd = PH.read(line, { key: k.key, scale: /** @type {any} */ (k.scale) }); if (!line.trim() || !rd.ok) return { error: p.head + ' IS NOT A PHRASE (x = sel KEEPS ONE)' }; ns = rd.notes; steps = rd.steps; }
+    else { const st = cur().style, rd = st === 'tracker' ? PH.readTracker(line) : PH.read(line, { key: k.key, scale: /** @type {any} */ (k.scale), mode: st === 'intervals' ? 'interval' : undefined }); if (!rd.ok) return { error: 'NOT A PHRASE: ' + rd.error }; ns = rd.notes; steps = rd.steps; } }
+  for (const m of p.moves) ns = MOVES[m.how](ns, m.by, k, [0, steps]).filter(x => x.n >= 0 && x.n <= 127 && x.s >= 0 && x.s < steps);
+  return { error: '', notes: ns, steps };
+};
+/** a phrase as its line, in notes (what a name keeps) @param {{ notes: PNote[], steps: number }} v */
+const lineOf = v => { const k = keyOf(); return PH.write(v.notes, { key: k.key, steps: v.steps, scale: /** @type {any} */ (k.scale) }); };
+K.before.push(async line => {
+  const m = /^([a-z_]\w*)\s*=\s*(.+)$/i.exec(line), src = m ? m[2] : line;
+  if (line.includes('\n') || !isValue(src) || (!m && (K.WORDS[line.split(/\s+/)[0]] || !pipes(src).moves.length))) return false; // (a word's own line; SPL's)
+  if (m && (K.WORDS[m[1]] || NOTE.test(m[1]))) { K.err(m[1] + ' IS ' + (NOTE.test(m[1]) ? 'A NOTE' : 'A WORD OF THE CONSOLE') + ': ANOTHER NAME'); return true; }
+  const v = await phraseOf(src); if (v.error) { K.err(v.error); return true; }
+  const t = lineOf(v);
+  if (m) { const set = JSON.stringify(t), r = await K.runSpl((K.names().includes(m[1]) ? '' : 'let ') + m[1] + ' = ' + set, ''); if (!r.ok) { K.err(String(r.error)); return true; } K.out(m[1] + ' = ' + t); links([['WRITE IT HERE', '= ' + m[1]], ['AN OCTAVE UP', m[1] + ' | oct 1'], ['UPSIDE DOWN', m[1] + ' | inv'], ['BACKWARDS', m[1] + ' | rev']]); }
+  else { K.out(t); links([['WRITE IT HERE', '= ' + src]]); }
+  const w = where(); if (w && !w.drum && v.notes.length && A.hearPattern) A.hearPattern(w.t, { len: v.steps, notes: v.notes });
+  return true;
+});
 
 // ============================================================ the little roll's view
 /** what the surfaces draw beside the console: the notes around the cursor (two bars, or the selection's), the cursor,

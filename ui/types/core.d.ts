@@ -502,7 +502,7 @@ interface S88PhraseApi {
   scaleOf(scale: string | number[]): number[];
   name(n: number): string;
   /** a fugue from a figure: a voice each, the length in steps, what it did in words */
-  fugue(subject: PNote[], o?: { voices?: number, key?: number, scale?: string }): { voices: PNote[][], len: number, plan: string[] };
+  fugue(subject: PNote[], o?: { voices?: number, key?: number, scale?: string, upto?: number }): { voices: PNote[][], len: number, plan: string[], stage: number, ends: number[] }; FUGUE_STAGES: string[];
 }
 declare var S88Phrase: S88PhraseApi;
 
