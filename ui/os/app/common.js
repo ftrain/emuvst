@@ -162,7 +162,7 @@ A.removeTrack = i => { const name = M.song.tracks[i] && M.song.tracks[i].name; i
 A.moveTrack = (from, to) => { if (Doc.dispatch(E.moveTrack(M.song, from, to), { label: 'MOVE TRACK' })) A.selectTrack(to); };
 // ======================================================================= presets, by where you are (one rule)
 // presetPicker(context) -> {kind, title, items: [{name, cat, src, rec}]}: only what fits. context: {for: 'kit' | 'pad' |
-// 'patch' | 'insert' | 'fx' | 'mangles' | 'grooves' | 'voice', t, slot, pad}; omitted, it is the selected track's sound (a kit
+// 'patch' | 'insert' | 'fx' | 'mangles' | 'grooves' | 'library' | 'voice', t, slot, pad}; omitted, it is the selected track's sound (a kit
 // on a drum track, the pad's sound with a pad chosen, the patch otherwise). Load with the command preset.load.
 // the ops that load a preset: what (a presetPicker item's rec), into where (the same context)
 A.presetOps = (cx, rec) => {
@@ -188,10 +188,11 @@ A.presetOps = (cx, rec) => {
       if (typeof rec.type === 'number' && rec.type !== o.voiceType) ops.push(O.set(at.concat('voiceType'), rec.type));
       if (o.len) ops.push(O.set(at.concat('len'), 0));
     } }
-  else if (want === 'grooves') {
+  else if (want === 'grooves' || want === 'library') { // (THE LIBRARY's: the pattern alone, its tempo left as the song has it)
     const p = tr.cur || 0; ops.push(...E.replacePattern(s, t, p, A.clone(/** @type {NonNullable<PickRec['pattern']>} */ (rec.pattern))));
     // a groove that has its tempo and feel (the factory's): the song takes them with it, its swing and what it swings
     // (BLUES's 8ths, HIP HOP's 16ths: the composer's feel, docs/STELLATE88.md 28)
+    if (want === 'library') return ops;
     const feel = rec.feel && L.band && L.band().feelOf ? L.band().feelOf(rec.feel) : null;
     const bpm = typeof rec.bpm === 'number' ? rec.bpm : NaN, swing = typeof rec.swing === 'number' ? rec.swing : NaN; // (a number, or none)
     if (bpm >= 20 && bpm <= 300 && bpm !== s.bpm) ops.push(O.set(['bpm'], bpm));
@@ -202,6 +203,9 @@ A.presetOps = (cx, rec) => {
   return ops;
 };
 
+// THE LIBRARY: the factory's drum patterns and its genres' themes (the band's, ui/stellate.js), the themes in the song's
+// key and scale (docs/STELLATE88.md 50)
+A.patternLibrary = () => { const b = L.band(); return b && typeof b.library === 'function' ? /** @type {PickRec[]} */ (/** @type {unknown} */ (b.library(M.song.key, M.SCALES[M.song.scale || 'MINOR'] || M.SCALES.MINOR))) : []; };
 A.presetPicker = (cx = {}) => {
   const t = cx.t != null ? cx.t : U.track, tr = M.song.tracks[t], drum = tr.mode === 3;
   const want = cx.for || (drum ? (cx.pad != null ? 'pad' : 'kit') : 'patch');
@@ -232,9 +236,10 @@ A.presetPicker = (cx = {}) => {
     kind = 'mangles'; const can = new Set(D.manglesFor(cx.op != null ? 0 : tr.mode).map(d => d.type)), fits = (/** @type {PickRec} */ p) => /** @type {Mangle[]} */ (p.mangles).every(m => can.has(m.type));
     list = rom('mangles').concat(users('mangles').map(shape)).filter(p => Array.isArray(p.mangles) && (cx.all || fits(p))).map(p => Object.assign({}, p, { fits: fits(p), kind: typeof p.tracks === 'string' ? p.tracks : Array.isArray(p.modes) && p.modes.length === 1 ? ({ 0: 'POLY', 1: 'MONO', 3: 'DRUMS' })[p.modes[0]] || String(p.modes[0]) : 'ALL' })); }
   else if (want === 'voice') { kind = 'voices'; list = rom('voices').concat(users('voices')).filter(p => p.voice); }
+  else if (want === 'library') { kind = 'library'; list = A.patternLibrary().concat(users('library')).filter(p => p.pattern && Array.isArray(p.pattern.notes) && (p.mode === 3) === drum); }
   else if (want === 'grooves') { kind = 'grooves'; list = rom('grooves').concat(users('grooves').map(shape)).filter(p => p.pattern && Array.isArray(p.pattern.notes) && (p.mode == null || (p.mode === 3) === drum)); }
   else list = [];
-  const TITLE = { kit: 'KITS', pad: 'DRUM SOUNDS', patch: 'SOUNDS', insert: 'INSERTS', fx: 'EFFECTS', mangles: 'MANGLE CHAINS', grooves: 'GROOVES', voice: 'VOICES' };
+  const TITLE = { kit: 'KITS', pad: 'DRUM SOUNDS', patch: 'SOUNDS', insert: 'INSERTS', fx: 'EFFECTS', mangles: 'MANGLE CHAINS', grooves: 'GROOVES', voice: 'VOICES', library: 'THE LIBRARY' };
   return { kind, for: want, title: TITLE[want] || '', t, items: list.map(p => ({ name: p.name, cat: p.cat || (p.mode != null ? D.MODE_NAME(p.mode) : 'OTHER'), src: p.src, rec: p, fits: p.fits !== false, kind: p.kind })) };
 };
 // what the page's drawing reads

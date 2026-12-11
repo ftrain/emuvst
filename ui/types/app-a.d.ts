@@ -9,7 +9,7 @@ type RunnableCommand = CommandSpec & { run(ctx: CommandCtx, args: CommandArgs): 
 /** a page of the screen (A.add): its key, its tab's name, icon and tip, the page whose tab it sits under, its drawing */
 interface ScreenPage { key: string; name: string; icon: string; tip: string; parent?: string; draw(r: Rect): void }
 /** where a preset goes (A.presetPicker, A.presetOps) */
-type PresetFor = 'kit' | 'pad' | 'patch' | 'insert' | 'fx' | 'mangles' | 'grooves' | 'voice';
+type PresetFor = 'kit' | 'pad' | 'patch' | 'insert' | 'fx' | 'mangles' | 'grooves' | 'library' | 'voice';
 /** where you are, for the presets: what for (omitted: the track's sound), the track, a slot, a pad, an operator's MANGLE
  *  tab; all: the mangle sets this track cannot run too, marked */
 interface PresetContext { for?: PresetFor; t?: number; slot?: number; pad?: number; op?: number; all?: boolean }
@@ -654,6 +654,8 @@ interface S88AppApi {
   playing(): boolean;
   playingScene(): number;
   presetOps(cx: PresetContext, rec: PickRec): Op[];
+  /** THE LIBRARY: the factory's drum patterns and its genres' themes, the themes in the song's key and scale */
+  patternLibrary(): PickRec[];
   presetPicker(cx?: PresetContext): PresetPick;
   ramp(param: number | string, value: number, smooth?: string | null, local?: RampLocal | null): void;
   removeTrack(i: number): void;

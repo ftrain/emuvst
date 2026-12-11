@@ -6808,3 +6808,25 @@ from (roadmap step 6), the genre's `colour`, `trim` and `tone` (kept as opened, 
 Tests: tests/ui/design.js (a factory genre opened as yours and the factory's untouched, the grids by clicks, eight
 chords, 3/4, SAVE refused under a factory name, the band listing yours, HEAR IT's song at the genre's tempo, HELP's
 chapter, DELETE asking first; the lints at every stage), and the walk.
+
+## 50. THE LIBRARY of themes and drum patterns (2026-12-11, roadmap 3)
+
+The factory's patterns, to pick from: every drum pattern of the 516 genres (307 different ones: a pattern many genres
+share is listed once, named by the first genre in ui/genres.json that plays it, `genres` the others) and every genre's
+three themes, BASS, KEYS and LEAD (1548). The band builds them (`band.library(key, scale)` in ui/stellate.js, cached by
+the key, the scale and the genres it knows, yours among them): a drum pattern's lanes K S C H O T R B on pads 1..8, an
+`X` at velocity 120 and an `x` at 96; a theme's degrees in the song's key and scale, each member from its register as
+the composer places it (bass from G1, keys from F3, lead from D4: the tonic the first at or above), a held cell (`-`)
+lengthening the note before it, 12 cells a pattern of 12 steps. `band.drumPattern(lanes)` and
+`band.themePattern(text, role, key, scale)` make one.
+
+It is a kind of preset (`A.presetPicker({ for: 'library' })`, `A.patternLibrary()`): on a drum track the drum patterns
+alone, elsewhere the themes alone; `preset.load { for: 'library', name }` replaces the track's current pattern with it
+and leaves the song's tempo, swing and key as they are (a GROOVE takes its tempo with it; a library pattern is a part
+of a song, not its start). FILES's PRESETS has a LIBRARY kind, its categories DRUMS, BASS, KEYS and LEAD, and the
+picked one shows its genre and family, how many more genres share it, and its cells as the genre writes them.
+
+Not yet (roadmap 3): browsing by genre and feel, hearing one before it is picked, saving your own into it, GENRE DESIGN
+drawing on it, a theme past one bar, a genre's colour, trim and tone shown. Tests: tests/ui/tests.js (each drum
+pattern once, a theme a genre per role, the kick of HOUSE DRUMS on pad 1 four to the floor, the tempo kept, drums
+refused off a drum track, HOUSE BASS on C2 then D2 with the key, FILES's LIBRARY with the lints).

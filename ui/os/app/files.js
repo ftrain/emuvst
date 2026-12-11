@@ -20,9 +20,9 @@ const tabAt = (/** @type {number} */ v) => /** @type {FilesTab} */ (TABS[v]);
 const tabOf = () => U.files.tab === 2 || U.files.tab === 3 ? U.files.tab : 1;
 // the kinds of preset: [key, name, icon]
 /** @type {[string, string, string][]} */
-const KINDS = [['patches', 'SOUNDS', 'pSound'], ['kits', 'KITS', 'mDRUMS'], ['fx', 'EFFECTS', 'pMix'], ['inserts', 'INSERTS', 'link'], ['mangles', 'MANGLES', 'pMangle'], ['grooves', 'GROOVES', 'pPattern'], ['voices', 'VOICES', 'oVOICE']];
+const KINDS = [['patches', 'SOUNDS', 'pSound'], ['kits', 'KITS', 'mDRUMS'], ['fx', 'EFFECTS', 'pMix'], ['inserts', 'INSERTS', 'link'], ['mangles', 'MANGLES', 'pMangle'], ['grooves', 'GROOVES', 'pPattern'], ['library', 'LIBRARY', 'pPattern'], ['voices', 'VOICES', 'oVOICE']];
 /** @type {Record<string, string | null>} */
-const FOR = { patches: null, kits: 'kit', fx: 'fx', inserts: 'insert', mangles: 'mangles', grooves: 'grooves', voices: 'voice' };
+const FOR = { patches: null, kits: 'kit', fx: 'fx', inserts: 'insert', mangles: 'mangles', grooves: 'grooves', library: 'library', voices: 'voice' };
 /** @type {Map<string, HTMLImageElement>} */
 const images = new Map();
 const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
@@ -36,7 +36,7 @@ function factsOf(it) {
   return /** @type {DiskFacts} */ (demoFacts.get(it.file));
 }
 // every preset of a kind, the factory's and yours
-const allOf = (/** @type {string} */ kind) => (L.loadPresets(kind) || []).map(p => Object.assign({ src: 'ROM' }, p)).concat((L.user[kind] || []).map(u => { try { return Object.assign({ src: 'USER', cat: 'USER' }, typeof u.json === 'string' ? JSON.parse(u.json) : u.json, { name: u.name }); } catch (e) { return null; } }).filter(Boolean));
+const allOf = (/** @type {string} */ kind) => /** @type {PresetRec[]} */ (kind === 'library' ? A.patternLibrary() : L.loadPresets(kind) || []).map(p => Object.assign({ src: 'ROM' }, p)).concat((L.user[kind] || []).map(u => { try { return Object.assign({ src: 'USER', cat: 'USER' }, typeof u.json === 'string' ? JSON.parse(u.json) : u.json, { name: u.name }); } catch (e) { return null; } }).filter(Boolean));
 const catOf = (/** @type {PresetRec} */ p) => p.cat || (p.mode != null ? D.MODE_NAME(p.mode) : p.modes ? p.modes.map(D.MODE_NAME).join('/') : 'OTHER');
 const shownPresets = () => { const all = allOf(U.files.kind); return all.filter(p => U.files.cat === 'ALL' || catOf(p) === U.files.cat); };
 // the disks, in their order: the empty song, yours (as the disk box lists them), the demos (the INIT template is the

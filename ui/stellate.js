@@ -138,6 +138,44 @@ B.themeText = th => {
 const lanesText = lanes => LANES.split('').filter(k => lanes && lanes[k] && /[xX]/.test(lanes[k])).map(k => k + /** @type {Record<string, string>} */ (lanes)[k]).join('');
 B.drumText = lanesText;
 
+// ---- THE LIBRARY (docs/STELLATE88.md 50): the factory's drum patterns (each once: the first genre that plays it names
+// it, the others that share it listed) and its themes, three a genre (BASS, KEYS, LEAD), each a one-bar pattern ready for
+// a track: a drum pattern's lanes on pads 0..7 (X an accent), a theme's degrees in the song's key and scale, each member
+// in its register (bass from G1, keys from F3, lead from D4: the composer's, section 28). Cached by key and scale.
+const LIB_ROLE = ['BASS', 'KEYS', 'LEAD'];
+/** @param {number} s @param {number} n @param {number} l @param {number} v */
+const libNote = (s, n, l, v) => ({ s, n, l, v, p: 100, c: 0, r: 1, o: 0 });
+B.drumPattern = (lanes, name) => {
+  const th = /** @type {BandDrumTheme} */ (B.parseTheme(lanesText(lanes))), notes = /** @type {ReturnType<typeof libNote>[]} */ ([]);
+  LANES.split('').forEach((k, pad) => (th.lanes[k] || []).forEach(h => notes.push(libNote(h.s, pad, 1, h.acc ? 120 : 96))));
+  notes.sort((a, b) => a.s - b.s || a.n - b.n);
+  return { name: name || '', len: th.len, notes };
+};
+B.themePattern = (text, role, key, scale, name) => {
+  const th = /** @type {BandLineTheme} */ (B.parseTheme(text)), sc = scale && scale.length ? scale : MODES.AEO, low = ST_LOW[clamp(role, 1, 3)];
+  const tonic = low + mod((key | 0) - low, 12), len = sc.length;
+  const notes = (th.notes || []).map(x => { const o = Math.floor(x.d / len); return libNote(x.s, clamp(tonic + 12 * o + sc[x.d - len * o], 0, 127), x.l, role === 1 ? 104 : 96); });
+  return { name: name || '', len: th.len, notes };
+};
+let LIB = /** @type {{ at: string, list: BandLibRec[] } | null} */ (null);
+B.library = (key, scale) => {
+  const at = (key | 0) + ':' + (scale || []).join(',') + ':' + GENRES.length;
+  if (LIB && LIB.at === at) return LIB.list;
+  const list = /** @type {BandLibRec[]} */ ([]), drums = /** @type {Map<string, BandLibRec>} */ (new Map());
+  GENRES.forEach(g => {
+    const txt = lanesText(g.drums);
+    if (txt) {
+      const had = drums.get(txt);
+      if (had) /** @type {string[]} */ (had.genres).push(g.name);
+      else { const r = /** @type {BandLibRec} */ ({ name: g.name + ' DRUMS', cat: 'DRUMS', kind: 'DRUMS', family: g.family, genre: g.name, genres: [g.name], text: txt, mode: 3, bpm: g.bpm, meter: g.meter, own: g.own ? 1 : 0, pattern: B.drumPattern(g.drums, g.name + ' DRUMS') }); drums.set(txt, r); list.push(r); }
+    }
+    (g.themes || []).forEach((t, i) => { if (!t || i > 2 || !/[1-9a-i]/.test(t)) return; const name = g.name + ' ' + LIB_ROLE[i];
+      list.push({ name, cat: LIB_ROLE[i], kind: LIB_ROLE[i], family: g.family, genre: g.name, genres: [g.name], text: t, mode: i ? 0 : 1, bpm: g.bpm, meter: g.meter, own: g.own ? 1 : 0, pattern: B.themePattern(t, i + 1, key, scale, name) }); });
+  });
+  LIB = { at, list };
+  return list;
+};
+
 // ======================================================================= sounds: each genre's instruments as presets
 // The genre names an ENGINE:PRESET per member (Stellate's DRUM ANALOG FM6 PHYS VOICE WHEEL TRIO LOFI SAMPLE) and who
 // sits in chairs 1..3; the guitarist's amp is the instrument. Every name the 516 genres use has a preset here.

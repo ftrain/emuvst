@@ -1248,5 +1248,35 @@ module.exports = (H, assert) => {
     H.statusCur = null; M.stop(); await H.tick(2);
     assert(!sent.length, 'sent while only looking: ' + sent.join(' '));
   };
+  T['THE LIBRARY (50): the factory drum patterns each once, three themes a genre in the song key and scale, loaded into the pattern, on FILES'] = async () => {
+    closeAll(); const A = window.S88App, Doc = window.S88Doc, O = window.S88Ops, band = L.band(), saved = json();
+    const lib = A.patternLibrary(), n = band.genres().length, by = k => lib.filter(r => r.cat === k);
+    assert(by('DRUMS').length >= 300 && new Set(by('DRUMS').map(r => r.text)).size === by('DRUMS').length, 'each drum pattern once: ' + by('DRUMS').length);
+    for (const k of ['BASS', 'KEYS', 'LEAD']) assert.strictEqual(by(k).length, n, 'a ' + k + ' theme a genre');
+    assert.strictEqual(new Set(lib.map(r => r.name)).size, lib.length, 'every name its own');
+    assert(lib.find(r => r.name === 'HOUSE DRUMS'), 'named by the first genre that plays it');
+    const d = trackOfMode(3), m = M.song.tracks.findIndex(t => t.mode !== 3 && t.mode !== 4); assert(d >= 0 && m >= 0, 'a drum track and another');
+    Doc.dispatch([O.set(['key'], 0), O.set(['scale'], 'MINOR')]);
+    // on the drum track the drum patterns alone; a pattern's lanes on pads 0..7, X an accent
+    keys(d); const dp = A.presetPicker({ for: 'library' }); assert(dp.items.length && dp.items.every(i => i.cat === 'DRUMS'), 'drums on a drum track');
+    const bpm = M.song.bpm; assert(C.exec('preset.load', { for: 'library', name: 'HOUSE DRUMS' }) !== false, 'loads');
+    const hits = V.pattern().notes.filter(x => x.n === 0).map(x => x.s); assert.deepStrictEqual(hits, [0, 4, 8, 12], 'the kick on pad 0 four to the floor');
+    assert.strictEqual(M.song.bpm, bpm, 'the tempo left as the song has it');
+    // elsewhere the themes alone, in the song's key: HOUSE's bass on C2, then on D2 once the key is D
+    keys(m); assert(A.presetPicker({ for: 'library' }).items.every(i => i.cat !== 'DRUMS'), 'no drums off a drum track');
+    assert.strictEqual(C.exec('preset.load', { for: 'library', name: 'HOUSE DRUMS' }), false, 'a drum pattern refused off a drum track');
+    C.exec('preset.load', { for: 'library', name: 'HOUSE BASS' });
+    assert.deepStrictEqual(V.pattern().notes.map(x => [x.s, x.n, x.l]), [[2, 36, 2], [6, 36, 2], [10, 36, 2], [14, 36, 2]], 'held cells lengthen the note');
+    Doc.dispatch([O.set(['key'], 2)]); C.exec('preset.load', { for: 'library', name: 'HOUSE BASS' });
+    assert(V.pattern().notes.every(x => x.n === 38), 'in the new key');
+    // FILES: LIBRARY among the kinds, its categories by kind, a pick's genre and cells shown, the lints holding
+    H.page('files'); U.files.tab = 2; const kv = V.files.KINDS.findIndex(k => k[0] === 'library'); assert(kv >= 0, 'a kind of preset');
+    C.exec('presets.kind', { v: kv }); C.exec('presets.cat', { cat: 'LEAD' }); C.exec('presets.pick', { i: 0 }); H.frames(2);
+    assert(V.files.shownPresets().length === n && H.hit('fl.load'), 'the leads, one picked: ' + V.files.shownPresets().length);
+    K.lint.clear(); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
+    assert.deepStrictEqual([[...K.lint.keys()], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], []], 'the lints hold');
+    U.files.kind = 'patches'; U.files.cat = 'ALL'; U.files.sel = -1; U.files.tab = 0;
+    Doc.load(JSON.parse(saved));
+  };
   return T;
 };

@@ -23,8 +23,14 @@
     {
       "name": "PRESETS",
       "where": "the page, with the PRESETS tab",
-      "text": "Along the top, the kinds: SOUNDS, KITS, EFFECTS, INSERTS, MANGLES and GROOVES. Under them, the categories on the left and the presets of the chosen one in the middle; USER marks your own. On the right, where the chosen preset goes, LOAD (or SLOT A, B or C for an effect) and, for your own, DELETE.",
+      "text": "Along the top, the kinds: SOUNDS, KITS, EFFECTS, INSERTS, MANGLES, GROOVES, LIBRARY and VOICES. Under them, the categories on the left and the presets of the chosen one in the middle; USER marks your own. On the right, where the chosen preset goes, LOAD (or SLOT A, B or C for an effect) and, for your own, DELETE.",
       "cmds": ["presets.kind", "presets.cat", "presets.pick", "preset.delete"]
+    },
+    {
+      "name": "LIBRARY",
+      "where": "the page, with the PRESETS tab and the LIBRARY kind",
+      "text": "The factory's drum patterns, each once, and every genre's three themes: BASS, KEYS and LEAD. A theme comes in the song's key and scale, in its member's register. On a drum track LOAD puts a drum pattern in the pattern you see; on any other track, a theme. The song's tempo stays as it is. The picked one shows its genre, its family and its cells.",
+      "cmds": ["preset.load"]
     },
     {
       "name": "INIT",

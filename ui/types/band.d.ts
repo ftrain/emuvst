@@ -120,6 +120,10 @@ interface BandDrumTheme { len: number; drums: true; lanes: Record<string, BandTh
 /** a pitched theme: degrees (d, 0 the tonic, negative below) */
 interface BandLineTheme { len: number; drums?: undefined; notes: { s: number; d: number; l: number }[] }
 type BandTheme = BandDrumTheme | BandLineTheme;
+interface BandLibNote { s: number; n: number; l: number; v: number; p: number; c: number; r: number; o: number }
+interface BandLibPattern { name: string; len: number; notes: BandLibNote[] }
+// a record of THE LIBRARY: a factory drum pattern (kind DRUMS) or one of a genre's three themes (BASS, KEYS, LEAD)
+interface BandLibRec { name: string; cat: string; kind: string; family: string; genre: string; genres: string[]; text: string; mode: number; bpm: number; meter: string; own: number; pattern: BandLibPattern }
 /** a member's line in a bar, in degrees (the phrase's: stellate_phrase.c) */
 interface BandLineNote { at: number; len: number; deg: number }
 /** each member's theme as the composer reads it: the drummer's hit and accent masks, the others' lines */
@@ -331,6 +335,9 @@ interface BandApi {
   parseTheme(text: string | null | undefined): BandTheme;
   themeText(th: BandTheme | null | undefined): string;
   drumText(lanes: Record<string, string> | null | undefined): string;
+  drumPattern(lanes: Record<string, string> | null | undefined, name?: string): BandLibPattern;
+  themePattern(text: string, role: number, key: number, scale: number[] | null | undefined, name?: string): BandLibPattern;
+  library(key: number, scale: number[] | null | undefined): BandLibRec[];
   // sounds
   SOUNDS: Record<string, string>; WHO: Record<string, string | null>; AMPS: Record<string, string>; APPROX: Record<string, string>;
   KITS: Record<string, string>; MACHINE_KITS: string[];
