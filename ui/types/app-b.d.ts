@@ -376,6 +376,13 @@ interface S88AppApi {
   consoleSig(id: string): string;
   consoleComplete(text: string, script?: boolean): { text: string, list: string[] };
   consoleHint(text: string): { sig: string, tip: string, error: string };
+  /** Tab at the console's line: the line it leaves (completed, or the next of what the word could be); it turns the filter on */
+  consoleTab(text: string): string;
+  /** the filter Tab turned on: what the last word could be, the one Tab is on (-1: none); null while it is off */
+  consoleFilter(text: string): { word: string, head: string, list: string[], cur: number } | null;
+  consoleTabOff(): void;
+  /** a command's docs for a tooltip: its tip and keys, its arguments, the manual's words on it */
+  cmdDoc(id: string): string;
   consoleReset(): void;
   consoleParts: { WORDS: Record<string, (w: string[], line: string) => any>, COMPLETE: Record<string, (w: string[]) => string[]>, out(s: string): void, err(s: string): void, trackHere(): number, runSpl(src: string, label: string): Promise<{ ok: boolean, out: string[], error?: string, line?: number }>, before: ((line: string) => boolean | Promise<boolean>)[], names(): string[], after: ((line: string) => void)[], reset: (() => void)[], links?: (ls: [string, string][]) => void };
   /** the lesson under way at the console (os/app/console-lesson.js), or null */

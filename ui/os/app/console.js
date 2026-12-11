@@ -184,7 +184,7 @@ const depth = src => src.split('\n').reduce((d, l) => { const t = l.replace(/#.*
 /** a line, run: one undo step named by the line @param {string} text @returns {Promise<{ ok: boolean, error?: string }>} */
 A.consoleLine = async text => {
   let line = String(text).replace(/\r/g, '').trim();
-  const co = U.console;
+  const co = U.console; co.tab = null;
   if (co.more.length) { co.more.push(line); log('in', '... ' + line); if (depth(co.more.join('\n')) > 0) return { ok: true }; line = co.more.join('\n'); co.more = []; co.hist.push(line); if (co.hist.length > HIST) co.hist.shift(); }
   else {
     if (!line) return { ok: true };
@@ -229,12 +229,12 @@ const COMPLETE = {};
 /** what the console knows: its words, its short forms, the commands, the names and functions of the session */
 A.consoleNames = () => ({ words: Object.keys(WORDS), aliases: aliases(), commands: commands(), names: sess.names(), funcs: sess.funcs().concat(P.FUNCS) });
 A.consolePrompt = promptOf;
-/** Tab: the last word completed as far as what it could be agrees; what it could be, when more than one
- * @param {string} text @param {boolean} [script] (a script's: SPL alone, not the console's words) @returns {{ text: string, list: string[] }} */
-A.consoleComplete = (text, script) => {
+/** what the last word of a line could be: the line before it, the word, and what it could be (sorted)
+ * @param {string} text @param {boolean} [script] @returns {{ head: string, w: string, hits: string[] }} */
+const matchesOf = (text, script) => {
   const wide = !script && !!COMPLETE[text.trim().split(/\s+/)[0]] && /\s/.test(text.trim() + text.slice(-1)); // (a word's own: its names may hold - and /)
   const m = (wide ? /([\w.?!/-]*)$/ : /([\w.?!]*)$/).exec(text), w = m ? m[1] : '', head = text.slice(0, text.length - w.length), first = !head.trim();
-  if (!w && !/\s$/.test(text)) return { text, list: [] };
+  if (!w && !/\s$/.test(text)) return { head, w, hits: [] };
   const n = A.consoleNames(), id = head.trim().split(/\s+/)[0], c = /** @type {any} */ (C.get(id));
   /** @type {string[]} */ let pool;
   if (first) pool = (script ? P.KEYWORDS : n.words.concat(Object.keys(n.aliases))).concat(n.commands, n.names, n.funcs);
@@ -242,11 +242,58 @@ A.consoleComplete = (text, script) => {
   else if (!script && COMPLETE[id]) pool = COMPLETE[id](head.trim().split(/\s+/).slice(1)); // (a word's own: lesson, sound, osc, open)
   else if (!script && /^(in|help|\?)$/.test(id)) pool = id === 'in' ? ['section', 'scene', 'track', 'pattern', 'loop'] : n.commands.concat(id === 'help' ? ['spl'] : []);
   else pool = n.names.concat(n.funcs, n.commands);
-  const hits = [...new Set(pool.filter(x => x.startsWith(w)))].sort();
+  return { head, w, hits: [...new Set(pool.filter(x => x.startsWith(w)))].sort() };
+};
+/** Tab: the last word completed as far as what it could be agrees; what it could be, when more than one
+ * @param {string} text @param {boolean} [script] (a script's: SPL alone, not the console's words) @returns {{ text: string, list: string[] }} */
+A.consoleComplete = (text, script) => {
+  const { head, w, hits } = matchesOf(text, script);
   if (!hits.length) return { text, list: [] };
   let pre = hits[0]; for (const h of hits) while (!h.startsWith(pre)) pre = pre.slice(0, -1);
   const one = hits.length === 1;
   return { text: head + (pre.length > w.length || one ? pre + (one && !pre.endsWith('=') && !pre.endsWith('.') ? ' ' : '') : w), list: one ? [] : hits };
+};
+// Tab at the console's line also filters: from the first Tab until the line is left (run, Escape, the field or the
+// card left), what the word could be is shown as it is typed (A.consoleFilter); Tab again, when the word goes no
+// further, steps through them (U.console.tab: the line Tab stepped from, the one it is on, the line it made)
+/** Tab pressed at the line: the line it leaves @param {string} text */
+A.consoleTab = text => {
+  const co = U.console, t = co.tab;
+  if (t && t.stem != null && text === t.at) { const m = matchesOf(t.stem); if (m.hits.length) { t.i = (t.i + 1) % m.hits.length; t.at = m.head + m.hits[t.i]; } return t.at; } // (again: the next)
+  const r = A.consoleComplete(text);
+  co.tab = { stem: null, i: -1, at: '' };
+  if (r.text !== text || r.list.length < 2) return r.text;
+  const m = matchesOf(text); co.tab = { stem: text, i: 0, at: m.head + m.hits[0] }; return co.tab.at; // (no further: the first of them)
+};
+/** the filter while it is on: what the last word could be, and the one Tab is on @param {string} text
+ * @returns {{ word: string, head: string, list: string[], cur: number } | null} */
+A.consoleFilter = text => {
+  const t = U.console.tab; if (!t) return null;
+  const stepping = t.stem != null && text === t.at, m = matchesOf(stepping ? /** @type {string} */ (t.stem) : text);
+  return { word: m.w, head: m.head, list: m.hits, cur: stepping ? t.i : m.hits.indexOf(m.w) };
+};
+A.consoleTabOff = () => { U.console.tab = null; };
+/** what a command is, from its docs, for a tooltip: its tip (and keys), its arguments, and the manual's words on it
+ * (the sentence of its area that names it, else the area's first) @param {string} id */
+A.cmdDoc = id => {
+  const c = /** @type {any} */ (C.get(id)); if (!c) return '';
+  let tip = ''; try { tip = C.tipOf(id, fill(id, {})); } catch (e) { tip = ''; } if (/undefined|NaN/.test(tip)) tip = '';
+  const out = [tip || C.labelOf(id, {}) || id, sig(id)], man = manualOf(id); if (man) out.push(man);
+  return out.join('\n');
+};
+/** @type {Map<string, string>} */
+const manCache = new Map();
+/** @param {string} id */
+const manualOf = id => {
+  const H = A.help; if (!H) return '';
+  if (manCache.has(id)) return /** @type {string} */ (manCache.get(id));
+  if (!H.ready) { H.load(); return ''; }
+  const f = H.find(id); if (!f) { if (Object.keys(H.ch).length) manCache.set(id, ''); return ''; }
+  const ar = (H.ch[f.ch].areas || []).find(a => a.name === f.area), text = String((ar && ar.text) || '');
+  let lab = ''; try { lab = String(C.labelOf(id, {}) || ''); } catch (e) { lab = ''; }
+  const ss = text.split(/(?<=[.!?])\s+/), s = (lab && lab.length > 2 && ss.find(x => x.includes(lab.toUpperCase()))) || ss[0] || '';
+  const v = H.titleOf(f.ch) + ', ' + f.area + (s ? ': ' + (s.length > 110 ? s.slice(0, 108).replace(/\s+\S*$/, '') + ' …' : s) : '');
+  manCache.set(id, v); return v;
 };
 /** as a line is typed: the command it runs (its signature and tip), or where it fails to parse @param {string} text */
 A.consoleHint = text => {

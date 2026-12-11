@@ -16,11 +16,19 @@ LO.add({ key: 'console', name: 'CONSOLE', icon: 'pConsole', tab: 'more', hi: nul
     if (co.prefill) { const v = co.prefill; co.prefill = ''; co.draft = v; if (K.edit && K.edit.id === 'lo.con.field') { K.edit.value = v; K.edit.caret = K.edit.anchor = v.length; } } // (show: the notes to edit)
     // the little roll at the top (os/shell/main.js V.consoleRoll), and what to do next as buttons (a link a tap)
     const room = b.h - 2 * (LO.ROW + LO.GAP) - 2 * LO.ROW; // (the words keep two rows: the links take the foot's, then the roll gives way)
-    const links = (co.links || []).slice(0, 5), own = links.length > 0 && room >= LO.ROW + LO.GAP, LH = own ? LO.ROW + LO.GAP : 0; // (a lesson's five; a list comes four to a page and MORE)
+    // (or, from TAB until the line is run or the card left, what the word could be: filtered as it is typed, four at a time about the one TAB is on)
+    const flt = co.links ? null : A.consoleFilter(draft()), fl = flt ? flt.list : [];
+    const links = (co.links || []).slice(0, 5), own = (links.length > 0 || fl.length > 0) && room >= LO.ROW + LO.GAP, LH = own ? LO.ROW + LO.GAP : 0; // (a lesson's five; a list comes four to a page and MORE)
     const pv = A.consolePreview(draft()), RH = pv && V.consoleRoll && room - LH >= 56 ? 56 : 0;
     if (RH) /** @type {NonNullable<typeof V.consoleRoll>} */ (V.consoleRoll)(b.x + 1, b.y + 1, b.w - 2, RH - 4, pv);
     if (links.length) { const ly = own ? rowY - 2 * (LO.ROW + LO.GAP) : rowY, lf = K.flow(b.x, ly, 2), lw = (b.w - 2 * (links.length - 1)) / links.length;
       links.forEach((l, i) => LO.btn('lo.con.link' + i, lf.take(lw), ly, lw, LO.ROW, { cmd: 'console.line', args: { value: l.line }, label: l.label, icon: null, tip: ('Run: ' + l.line).slice(0, 80) })); }
+    // (what the word could be: a row of its own, four; else TAB and three in the foot's row. A tap fills it in; a long press says what it does, from its docs)
+    const matches = (/** @type {number} */ x0, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ n) => { if (!flt) return; const f0 = flt.cur >= n ? flt.cur - n + 1 : 0, lf = K.flow(x0, y, 2), lw = (w - 2 * (n - 1)) / n;
+      fl.slice(f0, f0 + n).forEach((it, j) => { const k = f0 + j, v = flt.head + it + (/[=.]$/.test(it) ? '' : ' ');
+        LO.btn('lo.con.match' + j, lf.take(lw), y, lw, LO.ROW, { cmd: 'console.line', args: { value: '' }, label: it, icon: null, on: k === flt.cur, keepEdit: true,
+          tip: C.get(it) ? A.cmdDoc(it) : 'Fill in ' + it, click: () => { co.draft = v; if (K.edit && K.edit.id === 'lo.con.field') { K.edit.value = v; K.edit.caret = K.edit.anchor = v.length; } } }); }); };
+    if (!links.length && fl.length && own) matches(b.x, rowY - 2 * (LO.ROW + LO.GAP), b.w, 4);
     // the words, the latest at the foot
     const hint = A.consoleHint(draft()), lines = co.log.slice(-60).map(e => ({ text: e.s, col: INK[e.k] || 'ink' }));
     if (hint.error) lines.push({ text: '× ' + hint.error, col: 'rec' }); else if (hint.sig) lines.push({ text: hint.sig, col: 'amberDk' });
@@ -33,9 +41,10 @@ LO.add({ key: 'console', name: 'CONSOLE', icon: 'pConsole', tab: 'more', hi: nul
     LO.btn('lo.con.run', b.x + b.w - 60, fy, 60, LO.ROW, { cmd: 'console.line', args: { value: '' }, label: 'RUN', icon: null, col: 'select', primary: true, tip: 'Run the line: one undo step',
       click: () => { const v = draft(); if (K.edit) K.commitEdit(); run(v); } });
     if (!links.length || own) {
-      const w4 = (b.w - 6) / 4;
+      const w4 = (b.w - 6) / 4, few = fl.length > 0 && !own && !links.length; // (no row of their own: TAB, then three of them)
       LO.btn('lo.con.tab', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.line', args: { value: '' }, label: 'TAB', icon: null, tip: 'Complete the word being typed',
-        click: () => { const c = A.consoleComplete(draft()); if (K.edit) { K.edit.value = c.text; K.edit.caret = K.edit.anchor = c.text.length; } else co.draft = c.text; if (c.list.length) co.log.push({ k: 'out', s: c.list.slice(0, 30).join('  ') }); } });
+        click: () => { const v = A.consoleTab(draft()); if (K.edit && K.edit.id === 'lo.con.field') { K.edit.value = v; K.edit.caret = K.edit.anchor = v.length; } co.draft = v; } });
+      if (few) { matches(b.x + w4 + 2, rowY, b.w - w4 - 2, 3); return; }
       LO.btn('lo.con.help', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.line', args: { value: 'help' }, label: 'HELP', icon: null });
       LO.btn('lo.con.where', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.line', args: { value: 'where' }, label: 'WHERE', icon: null });
       LO.btn('lo.con.clear', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.clear', label: 'CLEAR', icon: null });
