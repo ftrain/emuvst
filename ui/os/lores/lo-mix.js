@@ -7,36 +7,40 @@
 (function () {
 'use strict';
 const Host = window.S88Host;
-const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const clamp = Host.clamp;
 const SEND_COL = ['t3', 't5', 't6'];
+/** @type {LoBtnCell} */
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
-const perf = (t, k, label, col) => ({ draw: (x, y, w, h) => LO.perfBar('lo.mx.' + k + '.' + t, t, k, x, y, w, h, { label, col }) });
+const perf = (/** @type {number} */ t, /** @type {string} */ k, /** @type {string} */ label, /** @type {Colour} */ col) => ({ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => LO.perfBar('lo.mx.' + k + '.' + t, t, k, x, y, w, h, { label, col }) });
 C.defs('lores', [
-  { id: 'lo.fx', args: { k: 'int' }, label: (c, a) => 'EFFECT ' + 'ABC'[a.k] , noIcon: 'its letter', on: (c, a) => (U.lo.fx | 0) === a.k, when: (c, a) => a.k >= 0 && a.k < 3, tip: (c, a) => 'Effect ' + 'ABC'[a.k] + ': ' + ((M.song.fx[a.k] || {}).type || 'OFF'), gen: (c, r) => ({ k: Math.floor(r() * 3) }), run: (c, a) => { U.lo.fx = a.k; } },
+  { id: 'lo.fx', args: { k: 'int' }, label: (c, a) => 'EFFECT ' + 'ABC'[a.k] , noIcon: 'its letter', on: (c, a) => (U.lo.fx | 0) === a.k, when: (c, a) => a.k >= 0 && a.k < 3, tip: (c, a) => 'Effect ' + 'ABC'[a.k] + ': ' + ((/** @type {SongFx[]} */ (M.song.fx)[a.k] || {}).type || 'OFF'), gen: (c, r) => ({ k: Math.floor(r() * 3) }), run: (c, a) => { U.lo.fx = a.k; } },
 ]);
+/** @param {Rect} r @param {LoPage} p @param {string} [title] */
 const head = (r, p, title) => { const b = LO.header(r, p); return b; };
 
 // ======================================================================= STRIP
+/** @param {Rect} r @param {LoPage} p */
 function strip(r, p) {
   const b = head(r, p), t = U.track, tr = M.song.tracks[t], col = G.TRACK[t % 8], eqOn = (tr.eq || {}).on !== 0, roles = LO.optsOf('track.role', { t });
   LO.trackHeader(b.x + 2, b.y, b.w - 4, 26);
   LO.form('lo.mx.st', { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 }, [
     { row: [perf(t, 'LEVEL', 'LEVEL', col), perf(t, 'PAN', 'PAN', 'g3')] },
-    { row: [B('track.eqOn', { t }, 'EQ', null, { col: 'select', w: 40 }), perf(t, 'EQLO', 'EQ LOW', eqOn ? col : 'g6')].map(c => c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) },
+    { row: [B('track.eqOn', { t }, 'EQ', null, { col: 'select', w: 40 }), perf(t, 'EQLO', 'EQ LOW', eqOn ? col : 'g6')].map((/** @type {LoCell} */ c) => c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) },
     perf(t, 'EQMID', 'EQ MID', eqOn ? col : 'g6'), perf(t, 'EQMIDF', 'MID FREQ', eqOn ? col : 'g6'), perf(t, 'EQHI', 'EQ HIGH', eqOn ? col : 'g6'),
     { bar: 'track.eqCut', args: { t }, label: 'LOW CUT', col: eqOn ? col : 'g6', o: { min: 0, max: 127, def: 0, step: 1, fmt: V.cutText } },
-    ...[0, 1, 2].map(k => ({ row: [perf(t, 'SEND' + 'ABC'[k], 'SEND ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), SEND_COL[k]), B('track.sendPre', { t, k }, 'PRE', null, { col: 'amber', ink: 'ink', w: 40 })].map(wd) })),
+    ...[0, 1, 2].map(k => ({ row: [perf(t, 'SEND' + 'ABC'[k], 'SEND ' + 'ABC'[k] + ' ' + ((/** @type {SongFx[]} */ (M.song.fx)[k] || {}).type || 'OFF'), SEND_COL[k]), B('track.sendPre', { t, k }, 'PRE', null, { col: 'amber', ink: 'ink', w: 40 })].map(wd) })),
     { bar: 'track.width', args: { t }, label: 'WIDTH', col: 'g3' },
     { pick: 'track.role', args: { t }, label: 'ROLE', opts: roles },
     // the MXA-88 desk (section 35): where it goes, its polarity
     { row: [{ pick: 'track.out', args: { t }, label: 'OUT', w: '2fr' }, B('track.phase', { t }, 'Ø INVERT', null, { col: 'amber', ink: 'ink' })] },
   ]);
 }
-const wd = c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c;
+const wd = (/** @type {LoCell} */ c) => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c;
 
 // ======================================================================= INSERTS
-const insArgs = slot => Object.assign({ slot }, V.deskSel());
+const insArgs = (/** @type {number} */ slot) => Object.assign({ slot }, V.deskSel());
+/** @param {Rect} r @param {LoPage} p */
 function inserts(r, p) {
   const b = head(r, p), t = U.track, sel = V.deskSel(), list = V.insList(M.song, sel), col = sel.g != null ? V.GROUP_COL[sel.g % 2] : G.TRACK[t % 8];
   LO.trackHeader(b.x + 2, b.y, b.w - 4, 26);
@@ -58,38 +62,39 @@ function inserts(r, p) {
       rows.push({ pick: 'insert.key', args: A, label: 'KEY' });
       rows.push({ bar: 'insert.keyHp', args: A, label: 'KEY HIGH-PASS', col: 'g3', o: { min: 0, max: 127, def: 0, step: 1, fmt: V.cutText } });
     }
-    rows.push({ draw: (x, y, w, h) => LO.bar('lo.mx.imix', x, y, w, h, { cmd: 'insert.mix', args: A, get: () => it.mix == null ? 100 : it.mix, set: v => C.exec('insert.mix', Object.assign({ value: v }, A)), min: 0, max: 100, def: 100, step: 1, fmt: K.pct, tip: C.tipOf('insert.mix', A), dest: V.destFor ? V.destFor('insert.mix', A) : null }, 'MIX', col) });
+    rows.push({ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => LO.bar('lo.mx.imix', x, y, w, h, { cmd: 'insert.mix', args: A, get: () => it.mix == null ? 100 : it.mix, set: v => C.exec('insert.mix', Object.assign({ value: v }, A)), min: 0, max: 100, def: 100, step: 1, fmt: K.pct, tip: C.tipOf('insert.mix', A), dest: V.destFor ? V.destFor('insert.mix', A) : null }, 'MIX', col) });
     ps.forEach((q, k) => { const a = Object.assign({ k }, A), get = () => it.p && it.p[k] != null ? it.p[k] : q.def != null ? q.def : 50;
       if (q.list) rows.push({ pick: 'insert.param', args: a, label: q.label, opts: q.list });
-      else rows.push({ draw: (x, y, w, h) => LO.bar('lo.mx.ip' + k, x, y, w, h, { cmd: 'insert.param', args: a, get, set: v => C.exec('insert.param', Object.assign({ value: v }, a)), min: q.min != null ? q.min : 0, max: q.max != null ? q.max : 100, def: q.def != null ? q.def : 50, step: 1, tip: C.tipOf('insert.param', a), dest: V.destFor ? V.destFor('insert.param', a) : null }, q.label, col) }); });
+      else rows.push({ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => LO.bar('lo.mx.ip' + k, x, y, w, h, { cmd: 'insert.param', args: a, get, set: v => C.exec('insert.param', Object.assign({ value: v }, a)), min: q.min != null ? q.min : 0, max: q.max != null ? q.max : 100, def: q.def != null ? q.def : 50, step: 1, tip: C.tipOf('insert.param', a), dest: V.destFor ? V.destFor('insert.param', a) : null }, q.label, col) }); });
     if (def.key) { // (the VOCODER's key: the track it hears)
       rows.push({ pick: 'insert.key', args: A, label: 'KEY' }); }
     if (it.type === 'TRANCE GATE') { rows.push({ head: 'GATE' }); const ps2 = V.playStep(t);
       for (let h = 0; h < 2; ++h) rows.push({ row: Array.from({ length: 8 }, (_, j) => { const k = h * 8 + j; return B('insert.gate', Object.assign({ k }, A), String(k + 1), null, { col: ps2 != null && ps2 % 16 === k ? 'play' : col, ink: 'ink' }); }) }); }
   }
-  LO.form('lo.mx.in', { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 }, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
+  LO.form('lo.mx.in', { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 }, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map((/** @type {LoCell} */ c) => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
 }
 // (the pickers: each effect's icon and its name; an icon only where it has its two-dot drawing, 24)
-const fxIconOf = n => n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) && G.iconSizes(G.fxIcon(n)).includes(24) ? G.fxIcon(n) : null;
+const fxIconOf = (/** @type {string} */ n) => n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) && G.iconSizes(G.fxIcon(n)).includes(24) ? G.fxIcon(n) : null;
 LO.icons['insert.type'] = LO.icons['fx.type'] = fxIconOf; // (the choices are the commands', os/app/mix.js)
 LO.SHEETS.insertAdd = () => { const sel = V.deskSel(); return { title: 'ADD AN INSERT', items: D.INSERTS.filter(n => n !== 'OFF' && !(sel.pad != null && n === 'CHOPPER')).map(type => ({ label: type, hint: '', icon: fxIconOf(type), cmd: 'insert.add', args: Object.assign({ type }, sel), leads: type === 'TRANCE GATE' ? ['insert.gate'] : null,
   act: () => { const n = V.insList(M.song, sel).length; C.exec('insert.add', Object.assign({ type }, sel)); if (V.insList(M.song, sel).length > n) U.mix.slot = n; } })) }; }; // (the one added is the one opened)
 
 // ======================================================================= PADS: a DRUMS track's pad strips (section 35), one at a time
 const EQB = () => V.EQ_BANDS || [];
+/** @param {Rect} r @param {LoPage} p */
 function pads(r, p) {
   const b = head(r, p), t = U.track, tr = M.song.tracks[t], col = G.TRACK[t % 8];
   LO.trackHeader(b.x + 2, b.y, b.w - 4, 26);
   const box = { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 };
   if (!tr || tr.mode !== 3 || !Array.isArray(tr.kit)) { LO.form('lo.mx.pd', box, [{ text: 'A DRUMS TRACK HAS A STRIP FOR EACH PAD', col: 'g4' }]); return; }
   const pd = U.mix.sel && U.mix.sel.t === t && U.mix.sel.pad != null ? U.mix.sel.pad : 0, A = { t, pad: pd }, st = V.padStrip(tr, pd), eqOn = (st.eq || {}).on !== 0, it = st.insert && st.insert.type !== 'OFF' ? st.insert : null;
-  const padBtn = k => B('pad.select', { t, pad: k }, V.padShort(tr, k), null, { on: k === pd, col: 'select', tip: V.padName(tr, k) + (V.padSplit(tr, k) ? ', on its own strip' : '') });
+  const padBtn = (/** @type {number} */ k) => B('pad.select', { t, pad: k }, V.padShort(tr, k), null, { on: k === pd, col: 'select', tip: V.padName(tr, k) + (V.padSplit(tr, k) ? ', on its own strip' : '') });
   const rows = [
     { row: [0, 1, 2, 3].map(padBtn) }, { row: [4, 5, 6, 7].map(padBtn) },
     { head: V.padName(tr, pd) + (V.padSplit(tr, pd) ? ' · ITS OWN STRIP' : ' · AS IT CAME') },
     { bar: 'pad.level', args: A, label: 'LEVEL', col, o: { min: 0, max: 127, def: 100, step: 1 } },
     { bar: 'pad.pan', args: A, label: 'PAN', col: 'g3', o: { min: -100, max: 100, def: 0, step: 1, fmt: K.pan } },
-    ...[0, 1, 2].map(k => ({ row: [{ bar: 'pad.send', args: Object.assign({ k }, A), label: 'SEND ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), col: SEND_COL[k], o: { min: 0, max: 100, def: 0, step: 1 } }, B('pad.sendPre', Object.assign({ k }, A), 'PRE', null, { col: 'amber', ink: 'ink', w: 40 })].map(wd) })),
+    ...[0, 1, 2].map(k => ({ row: [{ bar: 'pad.send', args: Object.assign({ k }, A), label: 'SEND ' + 'ABC'[k] + ' ' + ((/** @type {SongFx[]} */ (M.song.fx)[k] || {}).type || 'OFF'), col: SEND_COL[k], o: { min: 0, max: 100, def: 0, step: 1 } }, B('pad.sendPre', Object.assign({ k }, A), 'PRE', null, { col: 'amber', ink: 'ink', w: 40 })].map(wd) })),
     { row: [B('pad.eqOn', A, 'EQ', null, { col: 'select' }), B('pad.mute', A, 'MUTE', null, { col: 'g4', ink: 'white' }), B('pad.solo', A, 'SOLO', null, { col: 'amber', ink: 'ink' }), B('pad.reset', A, '', 'init', { w: 30 })].map(wd) },
     ...EQB().map(([k, l, nm]) => ({ bar: 'pad.eq', args: Object.assign({ band: k }, A), label: nm, col: eqOn ? col : 'g6', o: { min: 0, max: 127, def: k === 'cut' ? 0 : k === 'midF' ? 55 : 64, step: 1 } })),
     it ? { row: [B('mix.slot', Object.assign({ slot: 0 }, A), 'INSERT: ' + it.type, null, { col: 'select', w: '2fr', tip: 'Open its insert' }), B('lo.view', { page: 'mix', v: 'inserts' }, 'EDIT', null, { w: 50 })].map(wd) }
@@ -99,23 +104,24 @@ function pads(r, p) {
 }
 
 // ======================================================================= GROUPS: the two group buses (section 35)
+/** @param {Rect} r @param {LoPage} p */
 function groupsView(r, p) {
   const b = head(r, p), gs = M.song.groups || [];
   if (!gs.length) { LO.form('lo.mx.gr', b, [{ text: 'A GROUP SUMS TRACKS: THE VOICES, THE GUITARS', col: 'g4' }, { row: [B('group.add', {}, 'ADD A GROUP', 'plus', { primary: true })] }]); return; }
-  const g = U.mix.sel && U.mix.sel.g != null && gs[U.mix.sel.g] ? U.mix.sel.g : 0, gr = gs[g], A = { g }, col = V.GROUP_COL[g % 2], eqOn = (gr.eq || {}).on !== 0, n = M.song.tracks.filter(t => (t.out | 0) === g + 1).length;
+  const g = U.mix.sel && U.mix.sel.g != null && gs[U.mix.sel.g] ? U.mix.sel.g : 0, gr = gs[g], A = { g }, col = V.GROUP_COL[g % 2], eqOn = (gr.eq || {}).on !== 0, n = M.song.tracks.filter(t => (/** @type {number} */ (t.out) | 0) === g + 1).length;
   const tabs = gs.map((x, i) => B('group.select', { g: i }, x.name, null, { on: i === g, col: 'select' }));
   if (gs.length < (M.MAX_GROUPS || 2)) tabs.push(B('group.add', {}, '', 'plus', { w: 34, primary: true }));
   const rows = [
     { row: tabs.map(wd) },
-    { text: n ? n + ' TRACK' + (n > 1 ? 'S' : '') + ' IN: ' + M.song.tracks.filter(t => (t.out | 0) === g + 1).map(t => t.name).join(', ') : 'NO TRACKS YET: SEND ONE WITH OUT ON ITS STRIP', col: 'g4' },
+    { text: n ? n + ' TRACK' + (n > 1 ? 'S' : '') + ' IN: ' + M.song.tracks.filter(t => (/** @type {number} */ (t.out) | 0) === g + 1).map(t => t.name).join(', ') : 'NO TRACKS YET: SEND ONE WITH OUT ON ITS STRIP', col: 'g4' },
     { row: [B('group.rename', A, 'RENAME', 'rename'), B('group.mute', A, 'MUTE', null, { col: 'g4', ink: 'white' }), B('group.solo', A, 'SOLO', null, { col: 'amber', ink: 'ink' }), B('group.remove', A, '', 'trash', { w: 30 })].map(wd) },
     { bar: 'group.level', args: A, label: 'LEVEL', col },
     { bar: 'group.pan', args: A, label: 'PAN', col: 'g3' },
-    ...[0, 1, 2].map(k => ({ row: [{ bar: 'group.send', args: Object.assign({ k }, A), label: 'SEND ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), col: SEND_COL[k] }, B('group.sendPre', Object.assign({ k }, A), 'PRE', null, { col: 'amber', ink: 'ink', w: 40 })].map(wd) })),
+    ...[0, 1, 2].map(k => ({ row: [{ bar: 'group.send', args: Object.assign({ k }, A), label: 'SEND ' + 'ABC'[k] + ' ' + ((/** @type {SongFx[]} */ (M.song.fx)[k] || {}).type || 'OFF'), col: SEND_COL[k] }, B('group.sendPre', Object.assign({ k }, A), 'PRE', null, { col: 'amber', ink: 'ink', w: 40 })].map(wd) })),
     { row: [B('group.eqOn', A, 'EQ', null, { col: 'select' })] },
     ...EQB().map(([k, l, nm]) => ({ bar: 'group.eq', args: Object.assign({ band: k }, A), label: nm, col: eqOn ? col : 'g6', o: { min: 0, max: 127, def: k === 'cut' ? 0 : k === 'midF' ? 55 : 64, step: 1 } })),
     { head: 'ITS INSERTS' },
-    ...(gr.inserts || []).map((x, s) => ({ row: [B('mix.slot', { g, slot: s }, (s + 1) + ' ' + x.type, null, { col: 'select', w: '2fr', tip: 'Open it in INSERTS' }), B('insert.bypass', { g, slot: s }, x.on !== 0 ? 'ON' : 'OFF', 'power', { col: 'play', ink: 'ink' })].map(wd) })),
+    ...(gr.inserts || []).map((/** @type {Insert} */ x, /** @type {number} */ s) => ({ row: [B('mix.slot', { g, slot: s }, (s + 1) + ' ' + x.type, null, { col: 'select', w: '2fr', tip: 'Open it in INSERTS' }), B('insert.bypass', { g, slot: s }, x.on !== 0 ? 'ON' : 'OFF', 'power', { col: 'play', ink: 'ink' })].map(wd) })),
     (gr.inserts || []).length < 3 ? { row: [B('insert.add', { g, type: 'COMPRESSOR' }, 'ADD A COMPRESSOR', 'plus', { primary: true }), B('lo.view', { page: 'mix', v: 'inserts' }, 'EDIT', null, { w: 50 })].map(wd) } : { row: [B('lo.view', { page: 'mix', v: 'inserts' }, 'EDIT THE INSERTS', null)] },
   ];
   LO.form('lo.mx.gr', b, rows);
@@ -124,23 +130,24 @@ LO.SHEETS.insertPresets = sh => { const pk = V.presetPicker({ for: 'insert', slo
 
 // ======================================================================= EFFECTS: A, B and C
 // a send slot's setting that is a list (the effects pack's): its options and its index
-const fxDef = a => ((M.FX_PARAM_DEFS || {})[(M.song.fx[a.k] || {}).type] || [])[a.j];
+const fxDef = (/** @type {{ k: number, j: number }} */ a) => ((M.FX_PARAM_DEFS || {})[(/** @type {SongFx[]} */ (M.song.fx)[a.k] || {}).type] || [])[a.j];
+/** @param {Rect} r @param {LoPage} p */
 function effects(r, p) {
-  const b = head(r, p), k = clamp(U.lo.fx | 0, 0, 2), fx = M.song.fx[k] || {}, A = { k }, s = M.song, order = M.fxOrderOf(s), d = M.dspLoad(s);
+  const b = head(r, p), k = clamp(U.lo.fx | 0, 0, 2), fx = /** @type {SongFx[]} */ (M.song.fx)[k] || {}, A = { k }, s = M.song, order = M.fxOrderOf(s), d = M.dspLoad(s);
   // the chain in one row (each effect in its place, the open one lit; EARLIER and LATER move it), what each feeds under it
-  const at = order.indexOf(k), sm = c => Object.assign({ w: c.btn.w }, c);
+  const at = order.indexOf(k), sm = (/** @type {LoCell & { btn: ButtonOpts }} */ c) => Object.assign({ w: c.btn.w }, c);
   const chain = [
-    { row: order.map(j => B('lo.fx', { k: j }, 'ABC'[j] + ' ' + ((s.fx[j] || {}).type || 'OFF'), null, { col: SEND_COL[j], ink: 'ink' }))
+    { row: order.map(j => B('lo.fx', { k: j }, 'ABC'[j] + ' ' + ((/** @type {SongFx[]} */ (s.fx)[j] || {}).type || 'OFF'), null, { col: SEND_COL[j], ink: 'ink' }))
       .concat([sm(B('fx.order', { from: at, to: at - 1 }, '', 'up', { w: 30, disabled: at === 0 })), sm(B('fx.order', { from: at, to: at + 1 }, '', 'down', { w: 30, disabled: at === 2 }))]) },
-    { text: order.slice(0, 2).map(j => { const q = M.fxNext(s, j); return q < 0 || (s.fx[j] || {}).type === 'OFF' ? null : 'ABC'[j] + ' INTO ' + 'ABC'[q] + ' ' + Math.round((s.fx[j] || {}).feed || 0) + '%'; }).filter(Boolean).join(' · ') || 'NOTHING FEEDS ON', col: 'g4' },
+    { text: order.slice(0, 2).map(j => { const q = M.fxNext(s, j); return q < 0 || (/** @type {SongFx[]} */ (s.fx)[j] || {}).type === 'OFF' ? null : 'ABC'[j] + ' INTO ' + 'ABC'[q] + ' ' + Math.round((/** @type {SongFx[]} */ (s.fx)[j] || {}).feed || 0) + '%'; }).filter(Boolean).join(' · ') || 'NOTHING FEEDS ON', col: 'g4' },
   ];
   const n = M.fxNext(s, k);
   const rows = [
     ...chain,
     { head: 'EFFECT ' + 'ABC'[k] },
-    { row: [{ pick: 'fx.type', args: A, label: 'TYPE', w: '2fr' }, B('lo.sheet', { kind: 'fxPresets', k }, 'PRESETS', 'star'), B('fx.init', A, '', 'init', { w: 30 })].map(c => c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) },
+    { row: [{ pick: 'fx.type', args: A, label: 'TYPE', w: '2fr' }, B('lo.sheet', { kind: 'fxPresets', k }, 'PRESETS', 'star'), B('fx.init', A, '', 'init', { w: 30 })].map((/** @type {LoCell} */ c) => c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) },
     { bar: 'fx.ret', args: A, label: 'RETURN', col: SEND_COL[k] },
-    n >= 0 && fx.type !== 'OFF' ? { bar: 'fx.feed', args: A, label: 'FEED INTO ' + 'ABC'[n] + ' ' + s.fx[n].type, col: 'amber' } : null,
+    n >= 0 && fx.type !== 'OFF' ? { bar: 'fx.feed', args: A, label: 'FEED INTO ' + 'ABC'[n] + ' ' + /** @type {SongFx[]} */ (s.fx)[n].type, col: 'amber' } : null,
     D.FX_SYNC[fx.type] ? { row: [B('fx.sync', A, 'SYNC', 'metro', { col: 'select' }), fx.sync ? { pick: 'fx.div', args: A, label: 'TIME', w: '2fr' } : { label: 'FREE TIME', col: 'g5', w: '2fr' }] } : null,
     ...(D.FX_PARAMS[fx.type] || []).slice(0, 4).map((nm, j) => fxDef({ k, j }) && fxDef({ k, j }).list ? { pick: 'fx.param', args: { k, j }, label: nm } : { bar: 'fx.param', args: { k, j }, label: nm, col: SEND_COL[k] }),
     { head: 'THE CHAIN' },
@@ -153,10 +160,11 @@ LO.SHEETS.fxPresets = sh => { const pk = V.presetPicker({ for: 'fx', slot: sh.k 
 
 // ======================================================================= MASTER
 // SMART MIX's report: a track a line (its level), then each change of its EQ and inserts with its reason
+/** @param {NonNullable<UiState['mix']['smart']> | null} S */
 function smartRows(S) {
   if (!S || !S.report) return [];
   const out = /** @type {any[]} */ ([{ head: 'WHAT SMART MIX DID' }]);
-  S.report.forEach(q => {
+  S.report.forEach((/** @type {SmartRow} */ q) => {
     const t = M.song.tracks[q.t] || {}, items = V.smartItems ? V.smartItems(q) : [];
     if (q.before === q.after && !items.length) return;
     out.push({ text: (t.name || '?') + ' · ' + (q.role || '') + ' · ' + (q.before === q.after ? 'LEVEL ' + q.after : 'LEVEL ' + q.before + ' > ' + q.after), col: 'ink' });
@@ -165,15 +173,16 @@ function smartRows(S) {
   if (out.length === 1) out.push({ text: 'NOTHING TO CHANGE', col: 'g4' });
   return out;
 }
+/** @param {Rect} r @param {LoPage} p */
 function master(r, p) {
-  const b = head(r, p), m = M.status && M.status.mix, f1 = v => v == null ? '—' : v.toFixed(1), S = U.mix.smart;
+  const b = head(r, p), m = M.status && M.status.mix, f1 = (/** @type {number | null | undefined} */ v) => v == null ? '—' : v.toFixed(1), S = U.mix.smart;
   const smart = S ? [B('mix.smartUndo', {}, 'UNDO SMART MIX', 'undo'), B('mix.smartClose', {}, 'KEEP IT', 'del')] : [B('mix.smart', {}, U.mix.busy ? 'MIXING…' : 'SMART MIX', U.mix.busy ? null : 'smartmix', { face: U.mix.busy ? 'amber' : 'plus', inkOff: 'white' }), B('mix.flat', {}, 'FLAT MIX', 'init')];
   LO.form('lo.mx.ms', b, [
     { row: smart },
     { text: S ? S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + (S.stub ? ', LEVELS ONLY' : '') + '' : 'LUFS ' + f1(m && m.lufsS) + ' · TRUE PEAK ' + f1(m && m.truePeak) + ' DB' + (m && m.limiter ? ' · LIMITING ' + f1(m.limiter) : ''), col: 'g4' },
     ...smartRows(S),
     { bar: 'song.master', label: 'MASTER', col: 'g3' },
-    ...[0, 1, 2].map(k => ({ bar: 'fx.ret', args: { k }, label: 'RETURN ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), col: SEND_COL[k] })),
+    ...[0, 1, 2].map(k => ({ bar: 'fx.ret', args: { k }, label: 'RETURN ' + 'ABC'[k] + ' ' + ((/** @type {SongFx[]} */ (M.song.fx)[k] || {}).type || 'OFF'), col: SEND_COL[k] })),
     { head: 'THE MXA-88' },
     ...['glue', 'tape', 'gain', 'monoHz', 'ceiling', 'bits'].map(k => ({ bar: 'mix.' + k, col: 'g3' })),
     { row: ['monoBass', 'comp', 'limiter', 'dither'].map(k => B('mix.' + k, {}, null, null, { col: 'select' })) },
