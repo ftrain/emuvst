@@ -73,6 +73,25 @@
         "design.genre.pick",
         "design.genre.sound"
       ]
+    },
+    {
+      "name": "A GENRE AS A SCRIPT",
+      "where": "SCRIPT, beside FROM THE LIBRARY",
+      "text": "Every factory genre is a program in SPL. SCRIPT opens the genre in DESIGN's SCRIPT tool as its program; RUN makes it again. Its lines are typed commands the grids share: the name and family, the drums or one lane as text, a section's chords as numerals (II V I VI), a member's sound, level and colour, the band's rules and habits, when and where it began, its place on the map and its kin.",
+      "cmds": [
+        "design.genre.script",
+        "design.genre.name",
+        "design.genre.drums",
+        "design.genre.lane",
+        "design.genre.chords",
+        "design.genre.member",
+        "design.genre.colour",
+        "design.genre.rule",
+        "design.genre.flag",
+        "design.genre.origin",
+        "design.genre.map",
+        "design.genre.kin"
+      ]
     }
   ],
   "howto": [

@@ -1,0 +1,31 @@
+spl 2
+# J-POP, of the CITY POP family: 104 BPM, straight, 4/4, in E ION.
+# Run from an empty machine: node tools/genres.js j_pop
+use "genres"
+use "grooves"
+
+genre("J-POP", "CITY POP")
+tempo(104, 0)
+meter("4/4")
+key("E", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("VI IV I V")
+chorus("VI IV I V")
+bridge(cycle("UP45"))
+
+drums({K: "x.....x...x.....", S: backbeat(), H: "x.xxx.x.xxx.x.x."})
+themes(themes_city_pop())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 12, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 22, 0)
+chair3("ANALOG:PWM STR", "STRINGS", "SYNTH", "STAB", -1, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -21, 1)
+colour(0, "SOFT", 30, 60, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 40, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 90, 30, 10, 35, "TREM", 20, "8", -12)
+colour(3, "OFF", 0, 0, 30, 15, 40, "VIB", 1, "FREE", 10)
+rules(0, 0, 4, ["HUMAN", "LEAN", "SPLIT"])
+
+began(1999, "Tokyo", "stellate")
+placed(0.5058, 0.5893, "parents", ["CITY POP", "OUTRUN", "MANDOPOP", "GOTHSYNTH", "TECHNO-POP", "ROBOT POP"])

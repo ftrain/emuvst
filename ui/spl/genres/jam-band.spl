@@ -1,0 +1,31 @@
+spl 2
+# JAM BAND, of the BLUES family: 108 BPM, swung 38, 4/4, in G AEO.
+# Run from an empty machine: node tools/genres.js jam-band
+use "genres"
+use "grooves"
+
+genre("JAM BAND", "BLUES")
+tempo(108, 38)
+meter("4/4")
+key("G", "AEO", "AEO")
+harmony("DOM7", "SEMI")
+form("BLUES", 12)
+verse("I I I I IV IV I I V IV I V")
+chorus("I I I I IV IV I I V IV I V")
+bridge(cycle("TWELVE"))
+
+drums(drums_jangle_pop())
+themes(themes_blues())
+
+drummer("DRUM:DRUM KIT", "STD", 2, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 1, 29, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 28, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "CLEAN", -11, 0)
+colour(0, "SOFT", 35, 70, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 15, 0, 35, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 45, 60, 0, 15, 40, "VIB", 2, "FREE", 10)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1972, "San Francisco", "stellate")
+placed(0.426, 0.2233, "parents", ["BLUES", "ROCK ESPANOL", "OUTLAW CTRY", "ROCK & ROLL", "GLAM ROCK", "ACID ROCK"])

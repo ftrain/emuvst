@@ -1,0 +1,31 @@
+spl 2
+# BOOGIEWOOGIE, of the RAGTIME family: 126 BPM, swung 82, 4/4, in C ION.
+# Run from an empty machine: node tools/genres.js boogiewoogie
+use "genres"
+use "grooves"
+
+genre("BOOGIEWOOGIE", "RAGTIME")
+tempo(126, 82)
+meter("4/4")
+key("C", "ION", "ION")
+harmony("DOM7", "DEG")
+form("SONG", 8)
+verse("I I I I IV IV I V")
+chorus("I I I I IV IV I V")
+bridge(cycle("UP45"))
+
+drums({})
+themes(themes_ragtime())
+
+drummer("DRUM:PERC KIT", "PERC", 0, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 17, 0)
+chair3("SAMPLE:PIANO", "PIANO", "KEYS", "STAB", -5, 0)
+lead("SAMPLE:PIANO", "PIANO", "KEYS", "AABB", "NONE", -8, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", -8)
+colour(3, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 8)
+rules(0, 0, 2, ["LEAN", "SQUARE", "NOKIT"])
+
+began(1928, "Chicago", "stellate")
+placed(0.2351, 0.6904, "parents", ["RAGTIME", "DELPHIC", "TIN PAN", "JIAHU", "PIPA", "CHRISTMAS"])

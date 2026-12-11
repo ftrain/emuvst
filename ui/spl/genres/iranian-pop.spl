@@ -1,0 +1,31 @@
+spl 2
+# IRANIAN POP, of the YACHT ROCK family: 100 BPM, straight, 4/4, in D HAR.
+# Run from an empty machine: node tools/genres.js iranian-pop
+use "genres"
+use "grooves"
+
+genre("IRANIAN POP", "YACHT ROCK")
+tempo(100, 0)
+meter("4/4")
+key("D", "HAR", "AEO")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I IV V I")
+chorus("I IV V I")
+bridge(cycle("UP45"))
+
+drums({K: "x.....x.x.......", S: backbeat(), H: eighths(), R: "..xx.x.x..xx.x.x"})
+themes(themes_yacht_rock())
+
+drummer("DRUM:DRUM KIT", "STD", 2, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 27, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "STAB", -22, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -19, 0)
+colour(0, "SOFT", 30, 60, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 35, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 40, 15, 35, "TREM", 18, "8", -12)
+colour(3, "OFF", 0, 0, 20, 15, 35, "VIB", 1, "FREE", 8)
+rules(0, 0, 4, ["HUMAN", "LEAN", "SPLIT"])
+
+began(1974, "Tehran", "stellate")
+placed(0.5829, 0.6189, "near YACHT ROCK", ["YACHT ROCK", "SITCOM STING", "JAZZ FUSION", "SITCOM THEME", "STADIUM PROG", "SMOOTH JAZZ"])

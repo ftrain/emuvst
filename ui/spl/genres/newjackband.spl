@@ -1,0 +1,31 @@
+spl 2
+# NEWJACKBAND, of the NEW JACK family: 104 BPM, swung 55, 4/4, in C MIX.
+# Run from an empty machine: node tools/genres.js newjackband
+use "genres"
+use "grooves"
+
+genre("NEWJACKBAND", "NEW JACK")
+tempo(104, 55)
+meter("4/4")
+key("C", "MIX", "MIX")
+harmony("SEVENS", "DEG")
+form("SONG", 8)
+verse(cycle("MINVAMP"))
+chorus(cycle("RELMIN"))
+bridge(cycle("UP45"))
+
+drums({K: "x..x....x.x.....", S: backbeat(), H: eighths(), R: ".......x.......x"})
+themes(themes_new_jack())
+
+drummer("DRUM:DRUM KIT", "STD", 2, 0)
+bass("TRIO:FAT BASS", "BASS", 0, 11, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", -4, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -16, 0)
+colour(0, "HARD", 45, 70, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 45, 80, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 20, 20, 25, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 15, 20, 30, "VIB", 1, "FREE", 8)
+rules(0, 0, 6, ["HUMAN", "LOCK"])
+
+began(1991, "Minneapolis", "stellate")
+placed(0.6334, 0.6102, "parents", ["NEW JACK"])

@@ -1,0 +1,31 @@
+spl 2
+# HEAVY PROG, of the BLUES family: 138 BPM, straight, 4/4, in G AEO.
+# Run from an empty machine: node tools/genres.js heavy-prog
+use "genres"
+use "grooves"
+
+genre("HEAVY PROG", "BLUES")
+tempo(138, 0)
+meter("4/4")
+key("G", "AEO", "BLUES")
+harmony("PLAIN", "NONE")
+form("BLUES", 12)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums(drums_boom_bap())
+themes(themes_blues())
+
+drummer("DRUM:DRUM KIT", "STD", 1, 0)
+bass("TRIO:FAT BASS", "BASS", 0, 13, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 18, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "DRIVE", -11, 0)
+colour(0, "SOFT", 35, 70, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 15, 0, 35, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 45, 60, 0, 15, 40, "VIB", 2, "FREE", 10)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1975, "Toronto", "stellate")
+placed(0.481, 0.5086, "parents", ["BLUES", "FOLK ROCK", "BRITPOP", "COUNTRY ROCK", "DEADPAN GLAM", "COLLEGE ROCK"])

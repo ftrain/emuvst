@@ -1,0 +1,31 @@
+spl 2
+# MUSIC HALL, of the RAGTIME family: 112 BPM, swung 30, 4/4, in C ION.
+# Run from an empty machine: node tools/genres.js music-hall
+use "genres"
+use "grooves"
+
+genre("MUSIC HALL", "RAGTIME")
+tempo(112, 30)
+meter("4/4")
+key("C", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I I V V I IV V I")
+chorus("I I V V I IV V I")
+bridge(cycle("UP45"))
+
+drums({})
+themes(themes_ragtime())
+
+drummer("DRUM:PERC KIT", "PERC", 0, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 16, 0)
+chair3("SAMPLE:PIANO", "PIANO", "KEYS", "STAB", -4, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "AABB", "NONE", -15, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", -8)
+colour(3, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 8)
+rules(0, 0, 2, ["LEAN", "SQUARE", "NOKIT"])
+
+began(1892, "London", "stellate")
+placed(0.4459, 0.6011, "parents", ["RAGTIME", "URLYRE", "MARABI", "BERLINSCHOOL", "TRAD JAZZ", "NEWORLEANS"])

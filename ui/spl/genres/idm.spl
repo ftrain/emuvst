@@ -1,0 +1,31 @@
+spl 2
+# IDM, a family of its own: 104 BPM, straight, 4/4, in D LYD.
+# Run from an empty machine: node tools/genres.js idm
+use "genres"
+use "grooves"
+
+genre("IDM", "")
+tempo(104, 0)
+meter("4/4")
+key("D", "LYD", "LYD")
+harmony("SEVENS", "DEG")
+form("ARC", 8)
+verse(cycle("AMBI"))
+chorus(cycle("SYNTH"))
+bridge(cycle("FOUR"))
+
+drums({K: "x..x.....x..x...", S: "x....x..x....x..", H: "x.xx.x..x.xx.x.x"})
+themes(["1..3..5.8..5.3..", "1.5.3.8.5.1.8.3.", "5---3---6---2---"])
+
+drummer("DRUM:TIGHT KIT", "10", -2, 0)
+bass("FM6:FM BASS", "BASS", 0, 3, 0)
+chair3("FM6:BELL", "BELLS", "KEYS", "LINE", -1, 0)
+lead("TRIO:RING BELL", "SYNTH", "SYNTH", "LONG", "NONE", 16, 2)
+colour(0, "CRUSH", 60, 50, 0, 25, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 40, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 20, 40, 40, "NONE", 0, "FREE", -14)
+colour(3, "FLANG", 40, 60, 0, 45, 40, "VIB", 1, "FREE", 14)
+rules(0, 0, 4, ["ROLLS"])
+
+began(1992, "Sheffield", "stellate")
+placed(0.7646, 0.6055, "map", [])

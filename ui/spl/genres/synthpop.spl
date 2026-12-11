@@ -1,0 +1,31 @@
+spl 2
+# SYNTHPOP, a family of its own: 118 BPM, straight, 4/4, in D AEO.
+# Run from an empty machine: node tools/genres.js synthpop
+use "genres"
+use "grooves"
+
+genre("SYNTHPOP", "")
+tempo(118, 0)
+meter("4/4")
+key("D", "AEO", "AEO")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("SYNTH"))
+chorus(cycle("RELMIN"))
+bridge(cycle("UP45"))
+
+drums(drums_punk())
+themes(themes_synthpop())
+
+drummer("DRUM:DRUM KIT", "80", 4, 0)
+bass("ANALOG:SQR BASS", "BASS", 0, 1, 0)
+chair3("ANALOG:PROPHET", "SYNTH", "SYNTH", "STAB", -16, 0)
+lead("ANALOG:SAW LEAD", "SYNTH", "SYNTH", "VARY", "NONE", -5, 0)
+colour(0, "SOFT", 40, 80, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 40, 90, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 100, 30, 30, 40, "NONE", 0, "FREE", -14)
+colour(3, "SOFT", 40, 70, 0, 40, 40, "VIB", 1, "FREE", 12)
+rules(1, 0, 5, [])
+
+began(1981, "Basildon", "stellate")
+placed(0.5003, 0.6124, "parents", ["SYNTH SOUL", "GOSPEL POP", "COUNTRY POP", "FM SOUL", "INDUS DANCE", "SYNTHDUO", "FM POP", "RAI", "MINNEAPOLIS", "ELECTRO-INDU", "ELECTROPOP", "HI-NRG", "COPSHOWSYNTH", "CHASE THEME", "TEEN POP", "CCM", "INDIETRONICA"])

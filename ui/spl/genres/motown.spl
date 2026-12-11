@@ -1,0 +1,31 @@
+spl 2
+# MOTOWN, a family of its own: 126 BPM, straight, 4/4, in A# ION.
+# Run from an empty machine: node tools/genres.js motown
+use "genres"
+use "grooves"
+
+genre("MOTOWN", "")
+tempo(126, 0)
+meter("4/4")
+key("A#", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("FIFTIES"))
+chorus(cycle("FOUR"))
+bridge(cycle("UP45"))
+
+drums({K: "x.......x.x.....", S: four(), C: four(), H: eighths()})
+themes(["1..3.5.8..5.3.1.", "....5---....5---", "3-5-6-5---3-2-1-"])
+
+drummer("DRUM:DRUM KIT", "STD", -4, 0)
+bass("PHYS:PLUCK", "BASS", 0, 18, 0)
+chair3("SAMPLE:PIANO", "PIANO", "KEYS", "STAB", -17, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -22, 1)
+colour(0, "SOFT", 30, 60, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 10, 30, "NONE", 0, "FREE", -10)
+colour(3, "OFF", 0, 0, 15, 15, 40, "VIB", 1, "FREE", 8)
+rules(1, 0, 4, ["HUMAN", "LEAN", "HARM"])
+
+began(1959, "", "common")
+placed(0.4407, 0.4897, "near MOTOWN", [])

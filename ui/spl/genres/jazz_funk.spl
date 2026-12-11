@@ -1,0 +1,31 @@
+spl 2
+# JAZZ-FUNK, of the FUNK family: 110 BPM, straight, 4/4, in E DOR.
+# Run from an empty machine: node tools/genres.js jazz_funk
+use "genres"
+use "grooves"
+
+genre("JAZZ-FUNK", "FUNK")
+tempo(110, 0)
+meter("4/4")
+key("E", "DOR", "DOR")
+harmony("DOM7", "DEG")
+form("SONG", 8)
+verse("I I IV IV I I IV IV")
+chorus("I I IV IV I I IV IV")
+bridge(cycle("UP45"))
+
+drums({K: spread(3, 16, 0), S: "....x.....x.x...", H: eighths()})
+themes(themes_funk())
+
+drummer("DRUM:DRUM KIT", "STD", 3, 0)
+bass("ANALOG:MOOG BASS", "BASS", 0, -4, 0)
+chair3("FM6:TINE EP", "RHODES", "KEYS", "STAB", 4, 1)
+lead("FM6:SAX", "SAX", "HORN", "HOLD", "NONE", 6, 0)
+colour(0, "SOFT", 50, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 65, 100, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 45, 90, 0, 0, 20, "TREM", 35, "8", -12)
+colour(3, "SOFT", 60, 90, 0, 25, 25, "VIB", 1, "FREE", 12)
+rules(0, 0, 4, ["HUMAN", "LOCK", "SQUARE"])
+
+began(1973, "San Francisco", "stellate")
+placed(0.5888, 0.2828, "parents", ["FUNK", "JAZZ RAP", "ACID JAZZ", "ALT HIP-HOP", "PSYCH FUNK", "PSYCH SOUL 2"])

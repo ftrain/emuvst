@@ -1,0 +1,31 @@
+spl 2
+# GARAGE ROCK, of the BLUES family: 126 BPM, straight, 4/4, in G MIX.
+# Run from an empty machine: node tools/genres.js garage-rock
+use "genres"
+use "grooves"
+
+genre("GARAGE ROCK", "BLUES")
+tempo(126, 0)
+meter("4/4")
+key("G", "MIX", "BLUES")
+harmony("PLAIN", "SEMI")
+form("BLUES", 12)
+verse("I IV V IV")
+chorus("I IV V IV")
+bridge(cycle("TWELVE"))
+
+drums(drums_punk())
+themes(themes_blues())
+
+drummer("DRUM:DRUM KIT", "STD", -1, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 32, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 18, 0)
+lead("VOICE:CHOIR AAH", "CHOIR", "SINGER", "VARY", "CRUNCH", -15, 0)
+colour(0, "SOFT", 35, 70, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 15, 0, 35, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 45, 60, 0, 15, 40, "VIB", 2, "FREE", 10)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1963, "Portland", "stellate")
+placed(0.4061, 0.4483, "parents", ["BLUES", "ENGLISHPSYCH", "ROOTS ROCK", "PROTO-PUNK", "DEADPAN GLAM", "PROG FOLK"])

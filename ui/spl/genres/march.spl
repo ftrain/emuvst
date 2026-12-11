@@ -1,0 +1,31 @@
+spl 2
+# MARCH, a family of its own: 120 BPM, straight, 4/4, in A# ION.
+# Run from an empty machine: node tools/genres.js march
+use "genres"
+use "grooves"
+
+genre("MARCH", "")
+tempo(120, 0)
+meter("4/4")
+key("A#", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("IV"))
+chorus(cycle("FIFTIES"))
+bridge(cycle("IV"))
+
+drums({K: "x.......x.......", S: "x.x.xx.x.x.xx.x."})
+themes(["1...5...1...5...", "....5-......5-..", "5-5-5-3-1---3-5-"])
+
+drummer("DRUM:DRUM KIT", "STD", -6, 0)
+bass("FM6:BRASS", "TUBA", 0, 6, 0)
+chair3("FM6:BRASS", "HORNS", "HORN", "STAB", -3, 0)
+lead("FM6:TRUMPET", "TRUMPETS", "HORN", "AABB", "NONE", 2, 0)
+colour(0, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 0, 35, "NONE", 0, "FREE", 12)
+rules(0, 0, 3, ["HARM", "SQUARE"])
+
+began(1889, "Washington", "stellate")
+placed(0.2351, 0.6904, "parents", [])

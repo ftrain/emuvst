@@ -1,0 +1,31 @@
+spl 2
+# SALSA, a family of its own: 100 BPM, straight, 4/4, in D AEO.
+# Run from an empty machine: node tools/genres.js salsa
+use "genres"
+use "grooves"
+
+genre("SALSA", "")
+tempo(100, 0)
+meter("4/4")
+key("D", "AEO", "AEO")
+harmony("SEVENS", "DEG")
+form("SONG", 8)
+verse(cycle("PUNK"))
+chorus(cycle("TWOFIVE"))
+bridge(cycle("UP45"))
+
+drums({R: "x..x..x...x.x...", B: eighths(), T: "......x.......x."})
+themes(themes_salsa())
+
+drummer("DRUM:PERC KIT", "PERC", -6, 0)
+bass("PHYS:PLUCK", "BASS", 0, 32, 0)
+chair3("SAMPLE:PIANO", "PIANO", "KEYS", "LINE", -8, 0)
+lead("FM6:TRUMPET", "HORNS", "HORN", "VARY", "NONE", 6, 0)
+colour(0, "OFF", 0, 0, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 50, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 10, 35, "NONE", 0, "FREE", 12)
+rules(0, 0, 3, ["HUMAN", "HARM", "SQUARE"])
+
+began(1973, "New York", "stellate")
+placed(0.5107, 0.6522, "map", ["LATIN POP"])

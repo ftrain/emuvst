@@ -1,0 +1,31 @@
+spl 2
+# BALLET, of the KLEZMER family: 120 BPM, straight, 4/4, in D ION.
+# Run from an empty machine: node tools/genres.js ballet
+use "genres"
+use "grooves"
+
+genre("BALLET", "KLEZMER")
+tempo(120, 0)
+meter("4/4")
+key("D", "ION", "AEO")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I I V V VI IV V I")
+chorus("I I V V VI IV V I")
+bridge(cycle("IV"))
+
+drums(drums_klezmer())
+themes(themes_klezmer())
+
+drummer("DRUM:DRUM KIT", "STD", -3, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 18, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "STAB", -7, 0)
+lead("FM6:FLUTE", "FLUTE", "HORN", "AABB", "NONE", -25, 0)
+colour(0, "OFF", 0, 0, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 40, 60, 0, 0, 20, "TREM", 16, "8", -10)
+colour(3, "OFF", 0, 0, 0, 10, 30, "VIB", 2, "FREE", 10)
+rules(0, 0, 3, ["HUMAN", "SQUARE"])
+
+began(1877, "Moscow", "stellate")
+placed(0.2067, 0.9002, "parents", ["KLEZMER", "HUAYNO", "CAJUN"])

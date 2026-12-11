@@ -1,0 +1,31 @@
+spl 2
+# MELODIC, of the HOUSE family: 130 BPM, straight, 4/4, in A DOR.
+# Run from an empty machine: node tools/genres.js melodic
+use "genres"
+use "grooves"
+
+genre("MELODIC", "HOUSE")
+tempo(130, 0)
+meter("4/4")
+key("A", "DOR", "DOR")
+harmony("PLAIN", "DEG")
+form("DANCE", 16)
+verse("I VI IV V I VI IV V")
+chorus("I VI IV V I VI IV V")
+bridge(cycle("MINVAMP"))
+
+drums({K: "x.....x.x.....x.", S: "....x......xx...", H: eighths(), O: offbeats()})
+themes(themes_house())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 32, 1)
+bass("ANALOG:ACID", "303", 0, 9, 0)
+chair3("ANALOG:SOFT PAD", "SYNTH", "SYNTH", "STAB", -5, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -9, 0)
+colour(0, "SOFT", 45, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 55, 100, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 50, 80, 20, 0, 30, "TREM", 25, "8", -10)
+colour(3, "CHOR", 60, 100, 0, 45, 35, "NONE", 0, "FREE", 12)
+rules(1, 0, 5, ["ACID"])
+
+began(1991, "Kent", "stellate")
+placed(0.9393, 0.7712, "near HOUSE", ["HOUSE", "ALT DANCE", "BIGROOM", "FOOTWORK", "GQOM", "KWAITO"])

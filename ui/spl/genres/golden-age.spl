@@ -1,0 +1,31 @@
+spl 2
+# GOLDEN AGE, of the CITY POP family: 112 BPM, straight, 4/4, in E LYD.
+# Run from an empty machine: node tools/genres.js golden-age
+use "genres"
+use "grooves"
+
+genre("GOLDEN AGE", "CITY POP")
+tempo(112, 0)
+meter("4/4")
+key("E", "LYD", "ION")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse("I VI IV V I VI V I")
+chorus("I VI IV V I VI V I")
+bridge(cycle("UP45"))
+
+drums({K: "x.......x.......", T: "x.......x.....x."})
+themes(themes_city_pop())
+
+drummer("DRUM:DRUM KIT", "STD", -1, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 24, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "STAB", -3, 0)
+lead("ANALOG:POLY BRASS", "HORNS", "HORN", "VARY", "NONE", -6, 1)
+colour(0, "SOFT", 30, 60, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 40, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 90, 30, 10, 35, "TREM", 20, "8", -12)
+colour(3, "OFF", 0, 0, 30, 15, 40, "VIB", 1, "FREE", 10)
+rules(0, 0, 4, ["HUMAN", "LEAN", "SPLIT"])
+
+began(1938, "Los Angeles", "stellate")
+placed(0.2035, 0.8995, "parents", ["CITY POP", "SUSPENSE", "SPAGHETTI", "SPACEOPERA", "FANTASYSCORE", "HORROR SYNTH"])

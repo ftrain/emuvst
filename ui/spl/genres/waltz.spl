@@ -1,0 +1,31 @@
+spl 2
+# WALTZ, a family of its own: 150 BPM, straight, 3/4, in D ION.
+# Run from an empty machine: node tools/genres.js waltz
+use "genres"
+use "grooves"
+
+genre("WALTZ", "")
+tempo(150, 0)
+meter("3/4")
+key("D", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("FIFTIES"))
+chorus(cycle("FOUR"))
+bridge(cycle("UP45"))
+
+drums({K: "x...........", R: "....x...x..."})
+themes(themes_waltz())
+
+drummer("DRUM:DRUM KIT", "STD", -4, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 17, 0)
+chair3("SAMPLE:PIANO", "PIANO", "KEYS", "STAB", -18, 0)
+lead("ANALOG:VIOLIN", "STRINGS", "HORN", "VARY", "NONE", -13, 0)
+colour(0, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -10)
+colour(3, "CHOR", 40, 60, 30, 0, 50, "VIB", 1, "FREE", 10)
+rules(1, 0, 3, ["HUMAN", "LEAN"])
+
+began(1867, "Vienna", "stellate")
+placed(0.1788, 0.9562, "parents", ["BAL-MUSETTE"])

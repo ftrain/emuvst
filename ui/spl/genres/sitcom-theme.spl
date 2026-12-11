@@ -1,0 +1,31 @@
+spl 2
+# SITCOM THEME, of the YACHT ROCK family: 104 BPM, straight, 4/4, in D ION.
+# Run from an empty machine: node tools/genres.js sitcom-theme
+use "genres"
+use "grooves"
+
+genre("SITCOM THEME", "YACHT ROCK")
+tempo(104, 0)
+meter("4/4")
+key("D", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I IV V I IV II V V")
+chorus("I IV V I IV II V V")
+bridge(cycle("UP45"))
+
+drums(drums_girl_group())
+themes(themes_yacht_rock())
+
+drummer("DRUM:DRUM KIT", "STD", 3, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 25, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "STAB", -21, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -17, 0)
+colour(0, "SOFT", 30, 60, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 35, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 40, 15, 35, "TREM", 18, "8", -12)
+colour(3, "OFF", 0, 0, 20, 15, 35, "VIB", 1, "FREE", 8)
+rules(0, 0, 4, ["HUMAN", "LEAN", "SPLIT"])
+
+began(1983, "Los Angeles", "stellate")
+placed(0.5349, 0.6467, "near YACHT ROCK", ["YACHT ROCK", "JAZZ FUSION", "SITCOM STING", "IRANIAN POP", "STADIUM PROG", "SMOOTH JAZZ"])

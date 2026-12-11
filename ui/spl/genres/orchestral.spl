@@ -1,0 +1,31 @@
+spl 2
+# ORCHESTRAL, a family of its own: 88 BPM, straight, 4/4, in D AEO.
+# Run from an empty machine: node tools/genres.js orchestral
+use "genres"
+use "grooves"
+
+genre("ORCHESTRAL", "")
+tempo(88, 0)
+meter("4/4")
+key("D", "AEO", "AEO")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse(cycle("SYNTH"))
+chorus(cycle("RELMIN"))
+bridge(cycle("UP45"))
+
+drums({T: "x.......x.......", K: "x..............."})
+themes(["1-------5-------", "3-------4-------", "5---3---4---1---"])
+
+drummer("DRUM:PERC KIT", "PERC", 1, 0)
+bass("FM6:BRASS", "TUBA", 0, -2, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "STAB", -21, 0)
+lead("FM6:TRUMPET", "HORNS", "HORN", "LONG", "NONE", 5, 0)
+colour(0, "OFF", 0, 0, 0, 0, 55, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 50, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 20, 0, 60, "NONE", 0, "FREE", -10)
+colour(3, "OFF", 0, 0, 0, 10, 60, "VIB", 1, "FREE", 10)
+rules(1, 0, 2, ["LEAN", "HARM"])
+
+began(1750, "", "common")
+placed(0.0205, 0.5806, "near ORCHESTRAL", [])

@@ -1,0 +1,31 @@
+spl 2
+# CHORO, of the COUNTRY family: 116 BPM, straight, 4/4, in G ION.
+# Run from an empty machine: node tools/genres.js choro
+use "genres"
+use "grooves"
+
+genre("CHORO", "COUNTRY")
+tempo(116, 0)
+meter("4/4")
+key("G", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse("I V I V III VI V I")
+chorus("I V I V III VI V I")
+bridge(cycle("UP45"))
+
+drums({H: sixteenths(), R: spread(6, 16, 0)})
+themes(themes_country())
+
+drummer("DRUM:DRUM KIT", "STD", 5, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 1, 10, 0)
+chair3("FM6:FLUTE", "FLUTE", "HORN", "STAB", -33, 1)
+lead("FM6:FLUTE", "FLUTE", "HORN", "VARY", "NONE", -30, 1)
+colour(0, "OFF", 0, 0, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(3, "OFF", 0, 0, 0, 15, 35, "VIB", 1, "FREE", 8)
+rules(1, 0, 4, ["HUMAN", "LEAN", "HARM"])
+
+began(1900, "Rio de Janeiro", "stellate")
+placed(0.2438, 0.7976, "parents", ["COUNTRY", "NUEVACANCION", "NHAC VANG", "FILMI", "QAWWALI", "KRITI"])

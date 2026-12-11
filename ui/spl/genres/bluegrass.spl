@@ -1,0 +1,31 @@
+spl 2
+# BLUEGRASS, a family of its own: 160 BPM, straight, 4/4, in G ION.
+# Run from an empty machine: node tools/genres.js bluegrass
+use "genres"
+use "grooves"
+
+genre("BLUEGRASS", "")
+tempo(160, 0)
+meter("4/4")
+key("G", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("PUNK"))
+chorus(cycle("FOUR"))
+bridge(cycle("PUNK"))
+
+drums({})
+themes(themes_bluegrass())
+
+drummer("DRUM:PERC KIT", "PERC", -12, 1)
+bass("PHYS:PLUCK", "BASS", 0, 3, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 18, 1)
+lead("PHYS:PLUCK", "BANJO", "GUITAR", "AABB", "CLEAN", 12, 2)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", -14)
+colour(3, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 14)
+rules(0, 0, 2, ["HUMAN", "LEADGTR", "SQUARE", "NOKIT"])
+
+began(1946, "Nashville", "stellate")
+placed(0.58, 0.4418, "map", ["GYPSY JAZZ"])

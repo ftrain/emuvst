@@ -1,0 +1,31 @@
+spl 2
+# ROCKABILLY, a family of its own: 176 BPM, swung 55, 4/4, in E MIX.
+# Run from an empty machine: node tools/genres.js rockabilly
+use "genres"
+use "grooves"
+
+genre("ROCKABILLY", "")
+tempo(176, 55)
+meter("4/4")
+key("E", "MIX", "BLUES")
+harmony("DOM7", "SEMI")
+form("BLUES", 12)
+verse(cycle("TWELVE"))
+chorus(cycle("TWELVE"))
+bridge(cycle("TWELVE"))
+
+drums(drums_girl_group())
+themes(["1.3.5.6.8.6.5.3.", "1.1.1.1.1.1.1.1.", "5-5-6-5-3-1-----"])
+
+drummer("DRUM:DRUM KIT", "STD", -7, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 1, 15, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 1, 0)
+lead("PHYS:PLUCK", "LEAD GTR", "GUITAR", "VARY", "CRUNCH", 11, 2)
+colour(0, "OFF", 0, 0, 0, 30, 25, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 50, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 40, 20, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 45, 25, "NONE", 0, "FREE", 12)
+rules(0, 0, 5, ["HUMAN", "LEADGTR"])
+
+began(1954, "Memphis", "stellate")
+placed(0.4278, 0.5572, "parents", [])

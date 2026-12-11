@@ -1,0 +1,31 @@
+spl 2
+# DREAM POP, a family of its own: 96 BPM, straight, 4/4, in E ION.
+# Run from an empty machine: node tools/genres.js dream-pop
+use "genres"
+use "grooves"
+
+genre("DREAM POP", "")
+tempo(96, 0)
+meter("4/4")
+key("E", "ION", "ION")
+harmony("SEVENS", "DEG")
+form("SONG", 8)
+verse(cycle("FOUR"))
+chorus(cycle("SYNTH"))
+bridge(cycle("UP45"))
+
+drums(drums_chip())
+themes(themes_dream_pop())
+
+drummer("DRUM:DEEP KIT", "DEEP", 4, 0)
+bass("ANALOG:SUB BASS", "BASS", 0, -11, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 6, 0)
+lead("VOICE:WHISPER", "SINGER", "SINGER", "LONG", "WASH", -5, 1)
+colour(0, "SOFT", 30, 60, 0, 20, 60, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(3, "OFF", 0, 0, 40, 30, 90, "WOB", 10, "2BAR", 10)
+rules(1, 0, 4, ["HUMAN"])
+
+began(1984, "London", "stellate")
+placed(0.2917, 0.7424, "parents", ["SHOEGAZE", "AMBIENT POP", "BALEARIC"])

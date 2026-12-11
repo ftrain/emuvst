@@ -1,0 +1,31 @@
+spl 2
+# MUWASHSHAH, of the GAMELAN family: 88 BPM, straight, 4/4, in C PHR.
+# Run from an empty machine: node tools/genres.js muwashshah
+use "genres"
+use "grooves"
+
+genre("MUWASHSHAH", "GAMELAN")
+tempo(88, 0)
+meter("4/4")
+key("C", "PHR", "PHR")
+harmony("PLAIN", "NONE")
+form("ARC", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({H: spread(6, 16, 0)})
+themes(themes_gamelan())
+
+drummer("DRUM:DRUM KIT", "STD", 14, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 22, 0)
+chair3("PHYS:PLUCK", "OUD", "GUITAR", "LINE", 29, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "LONG", "NONE", -9, 2)
+colour(0, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 40, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 20, 10, 45, "TREM", 12, "8", -12)
+colour(3, "OFF", 0, 0, 0, 15, 45, "NONE", 0, "FREE", 12)
+rules(1, 0, 2, [])
+
+began(1200, "Cairo", "stellate")
+placed(0.4252, 0.5396, "parents", ["GAMELAN", "BEIRUT TARAB", "LAUTARI", "SHAABI", "TARAB", "NUBA"])

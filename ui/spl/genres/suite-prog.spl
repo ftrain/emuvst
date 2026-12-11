@@ -1,0 +1,31 @@
+spl 2
+# SUITE PROG, of the PROG ROCK family: 128 BPM, straight, 4/4, in A DOR.
+# Run from an empty machine: node tools/genres.js suite-prog
+use "genres"
+use "grooves"
+
+genre("SUITE PROG", "PROG ROCK")
+tempo(128, 0)
+meter("4/4")
+key("A", "DOR", "DOR")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse("I I VI VI IV IV VII VII I I V V VI VII I I")
+chorus("I I VI VI IV IV VII VII I I V V VI VII I I")
+bridge(cycle("UP45"))
+
+drums({K: "x..x..x.x.....x.", S: backbeat(), H: eighths()})
+themes(themes_prog_rock())
+
+drummer("DRUM:DRUM KIT", "STD", 0, 0)
+bass("TRIO:FAT BASS", "BASS", 0, 7, 0)
+chair3("ANALOG:PROPHET", "SYNTH", "SYNTH", "STAB", -13, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -17, 0)
+colour(0, "SOFT", 35, 70, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 45, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "SOFT", 40, 60, 20, 0, 30, "TREM", 20, "8", -12)
+colour(3, "OFF", 0, 0, 0, 25, 35, "VIB", 1, "FREE", 12)
+rules(0, 0, 4, ["HUMAN", "LEAN"])
+
+began(1976, "Toronto", "stellate")
+placed(0.3892, 0.5561, "parents", ["PROG ROCK", "ROCK OPERA", "NEWWAVE PROG", "SYNTH PROG", "MODERN PROG", "STUDIO PROG"])

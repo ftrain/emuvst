@@ -1,0 +1,31 @@
+spl 2
+# DETROIT SOUL, of the GOSPEL family: 122 BPM, swung 30, 4/4, in F ION.
+# Run from an empty machine: node tools/genres.js detroit-soul
+use "genres"
+use "grooves"
+
+genre("DETROIT SOUL", "GOSPEL")
+tempo(122, 30)
+meter("4/4")
+key("F", "ION", "ION")
+harmony("SEVENS", "DEG")
+form("SONG", 8)
+verse("I VI IV V")
+chorus("I VI IV V")
+bridge(cycle("UP45"))
+
+drums({K: "x.......x.......", S: four(), H: eighths(), R: offbeats()})
+themes(themes_gospel())
+
+drummer("DRUM:DRUM KIT", "STD", 0, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 1, 17, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 20, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "CLEAN", -17, 1)
+colour(0, "SOFT", 30, 60, 0, 0, 30, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 35, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "SOFT", 45, 60, 40, 0, 35, "TREM", 22, "8", -10)
+colour(3, "OFF", 0, 0, 20, 0, 70, "WOB", 12, "1", 8)
+rules(1, 0, 4, ["HUMAN", "LOCK", "LEAN", "HARM", "SPLIT"])
+
+began(1965, "Detroit", "stellate")
+placed(0.3965, 0.5346, "parents", ["GOSPEL", "RETRO-SOUL", "PHILLYSOUL", "BOY BAND", "R&B", "NEW JACK 2"])

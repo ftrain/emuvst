@@ -1,0 +1,31 @@
+spl 2
+# TRANCE, a family of its own: 138 BPM, straight, 4/4, in A AEO.
+# Run from an empty machine: node tools/genres.js trance
+use "genres"
+use "grooves"
+
+genre("TRANCE", "")
+tempo(138, 0)
+meter("4/4")
+key("A", "AEO", "AEO")
+harmony("PLAIN", "DEG")
+form("DANCE", 16)
+verse(cycle("SYNTH"))
+chorus(cycle("SYNTH"))
+bridge(cycle("RELMIN"))
+
+drums({K: four(), O: offbeats(), H: sixteenths()})
+themes([".1.1.1.1.1.1.1.1", "1---------------", "5.5.3.5.6.5.3.1."])
+
+drummer("DRUM:DRUM KIT", "10", 6, 0)
+bass("ANALOG:SQR BASS", "BASS", 0, 7, 0)
+chair3("ANALOG:JUNO PAD", "PAD", "SYNTH", "STAB", -23, 0)
+lead("ANALOG:SAW LEAD", "SYNTH", "SYNTH", "LONG", "NONE", -9, 0)
+colour(0, "SOFT", 45, 80, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 50, 80, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 40, 30, 60, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 30, 50, 50, "NONE", 0, "FREE", 12)
+rules(1, 0, 5, [])
+
+began(1994, "Berlin", "stellate")
+placed(0.7731, 0.9717, "map", [])

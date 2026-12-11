@@ -1,0 +1,31 @@
+spl 2
+# HARDCORE, of the PUNK family: 160 BPM, straight, 4/4, in G PHR.
+# Run from an empty machine: node tools/genres.js hardcore
+use "genres"
+use "grooves"
+
+genre("HARDCORE", "PUNK")
+tempo(160, 0)
+meter("4/4")
+key("G", "PHR", "PMAJ")
+harmony("PLAIN", "NONE")
+form("SONG", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums(drums_death_metal())
+themes(themes_punk())
+
+drummer("DRUM:DEEP KIT", "DEEP", 1, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 6, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 16, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "FUZZ", -16, 1)
+colour(0, "HARD", 55, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "FUZZ", 60, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "HARD", 75, 100, 0, 0, 15, "NONE", 0, "FREE", -15)
+colour(3, "SOFT", 50, 60, 0, 15, 20, "WOB", 15, "1", 12)
+rules(0, 0, 6, ["HUMAN"])
+
+began(1980, "Washington", "stellate")
+placed(0.5426, 0.7328, "parents", ["PUNK", "THRASH METAL", "PROG METAL", "SCREAMO", "SPEED METAL", "SKATE PUNK"])

@@ -1,0 +1,31 @@
+spl 2
+# HYPERPOP, a family of its own: 160 BPM, straight, 4/4, in B ION.
+# Run from an empty machine: node tools/genres.js hyperpop
+use "genres"
+use "grooves"
+
+genre("HYPERPOP", "")
+tempo(160, 0)
+meter("4/4")
+key("B", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("FOUR"))
+chorus(cycle("FIFTIES"))
+bridge(cycle("UP45"))
+
+drums({K: "x..x...x..x.....", S: backbeat(), H: sixteenths()})
+themes(["1.1.1.1.6.6.4.4.", "1.3.5.8.5.3.5.8.", "8-7-5-3---5-8---"])
+
+drummer("DRUM:TIGHT KIT", "10", 2, 0)
+bass("ANALOG:RAVE", "BASS", 0, -6, 0)
+chair3("LOFI:ARP 8BIT", "ARP", "SYNTH", "LINE", -4, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -16, 0)
+colour(0, "HARD", 55, 80, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "FUZZ", 50, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CRUSH", 75, 60, 0, 30, 20, "NONE", 0, "FREE", -12)
+colour(3, "CHOR", 50, 70, 0, 30, 30, "VIB", 2, "FREE", 10)
+rules(1, 0, 6, [])
+
+began(2021, "London", "stellate")
+placed(0.6086, 0.6972, "parents", [])

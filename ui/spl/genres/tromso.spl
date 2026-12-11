@@ -1,0 +1,31 @@
+spl 2
+# TROMSO, of the HOUSE family: 104 BPM, straight, 4/4, in A AEO.
+# Run from an empty machine: node tools/genres.js tromso
+use "genres"
+use "grooves"
+
+genre("TROMSO", "HOUSE")
+tempo(104, 0)
+meter("4/4")
+key("A", "AEO", "AEO")
+harmony("PLAIN", "DEG")
+form("DANCE", 16)
+verse("I VI IV VII")
+chorus("I VI IV VII")
+bridge(cycle("MINVAMP"))
+
+drums({K: four(), S: backbeat(), H: "..x...x...x..xx."})
+themes(themes_house())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 17, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 11, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", -4, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -5, 0)
+colour(0, "SOFT", 45, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 55, 100, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 50, 80, 20, 0, 30, "TREM", 25, "8", -10)
+colour(3, "CHOR", 60, 100, 0, 45, 35, "NONE", 0, "FREE", 12)
+rules(1, 0, 5, [])
+
+began(2001, "Tromsø", "stellate")
+placed(0.5206, 0.764, "parents", ["HOUSE", "COUPE-DECALE", "KWAITO", "GQOM", "BAGGY", "MADCHESTER"])

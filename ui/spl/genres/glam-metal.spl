@@ -1,0 +1,31 @@
+spl 2
+# GLAM METAL, of the BLUES family: 110 BPM, straight, 4/4, in G ION.
+# Run from an empty machine: node tools/genres.js glam-metal
+use "genres"
+use "grooves"
+
+genre("GLAM METAL", "BLUES")
+tempo(110, 0)
+meter("4/4")
+key("G", "ION", "ION")
+harmony("DOM7", "SEMI")
+form("BLUES", 12)
+verse("I V IV V")
+chorus("I V IV V")
+bridge(cycle("TWELVE"))
+
+drums({K: "x.....x.x.....x.", S: backbeat(), H: "xxx.xxx.xxx.xxx."})
+themes(themes_blues())
+
+drummer("DRUM:DEEP KIT", "DEEP", 6, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 32, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 17, 0)
+lead("VOICE:CHOIR AAH", "CHOIR", "SINGER", "VARY", "DRIVE", -16, 0)
+colour(0, "SOFT", 35, 70, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 15, 0, 35, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 45, 60, 0, 15, 40, "VIB", 2, "FREE", 10)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1987, "Los Angeles", "stellate")
+placed(0.5731, 0.6094, "parents", ["BLUES", "GOTHIC METAL", "GOTHIC ROCK", "COUNTRY ROCK", "LEEDS GOTH", "BRITPOP"])

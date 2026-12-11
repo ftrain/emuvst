@@ -1,0 +1,31 @@
+spl 2
+# CALYPSO, of the BACHATA family: 120 BPM, straight, 4/4, in A ION.
+# Run from an empty machine: node tools/genres.js calypso
+use "genres"
+use "grooves"
+
+genre("CALYPSO", "BACHATA")
+tempo(120, 0)
+meter("4/4")
+key("A", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I I IV V")
+chorus("I I IV V")
+bridge(cycle("UP45"))
+
+drums({K: "x.....x.x.......", S: backbeat(), H: "x.xx.xx.x.xx.xx.", R: "x.x..x.xx.x..x.x", T: ".......x......xx"})
+themes(themes_bachata())
+
+drummer("DRUM:DRUM KIT", "STD", -7, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 18, 0)
+chair3("PHYS:MARIMBA", "PANS", "KEYS", "LINE", 21, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -18, 0)
+colour(0, "OFF", 0, 0, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 50, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 20, 30, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 15, 20, 35, "VIB", 1, "FREE", 8)
+rules(0, 0, 4, ["HUMAN", "SQUARE"])
+
+began(1956, "Port of Spain", "stellate")
+placed(0.2707, 0.675, "near BACHATA", ["BACHATA"])

@@ -1,0 +1,31 @@
+spl 2
+# SYMPH METAL, of the BLUES family: 125 BPM, straight, 4/4, in G AEO.
+# Run from an empty machine: node tools/genres.js symph-metal
+use "genres"
+use "grooves"
+
+genre("SYMPH METAL", "BLUES")
+tempo(125, 0)
+meter("4/4")
+key("G", "AEO", "AEO")
+harmony("PLAIN", "SEMI")
+form("BLUES", 12)
+verse("I VI III VII I V VI III")
+chorus("I VI III VII I V VI III")
+bridge(cycle("TWELVE"))
+
+drums(drums_pop__punk())
+themes(themes_blues())
+
+drummer("DRUM:DEEP KIT", "DEEP", 4, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 29, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "STAB", -12, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -14, 0)
+colour(0, "SOFT", 35, 70, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 15, 0, 35, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 45, 60, 0, 15, 40, "VIB", 2, "FREE", 10)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1997, "Kitee", "stellate")
+placed(0.434, 0.1416, "near BLUES", ["BLUES", "BATCAVE GOTH", "DOOM METAL", "ROCK & ROLL", "STHN ROCK", "GLAM ROCK"])

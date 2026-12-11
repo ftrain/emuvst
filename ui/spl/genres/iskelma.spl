@@ -1,0 +1,31 @@
+spl 2
+# ISKELMA, of the TANGO family: 104 BPM, straight, 4/4, in D HAR.
+# Run from an empty machine: node tools/genres.js iskelma
+use "genres"
+use "grooves"
+
+genre("ISKELMA", "TANGO")
+tempo(104, 0)
+meter("4/4")
+key("D", "HAR", "AEO")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("V I IV I I IV VII III")
+chorus("V I IV I I IV VII III")
+bridge(cycle("TANGO"))
+
+drums({K: four(), S: "............x...", R: offbeats()})
+themes(themes_tango())
+
+drummer("DRUM:DRUM KIT", "STD", -4, 0)
+bass("TRIO:FAT BASS", "BASS", 0, 7, 0)
+chair3("ANALOG:ACCORDION", "SQUEEZE", "KEYS", "STAB", -5, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "AABB", "NONE", -15, 0)
+colour(0, "OFF", 0, 0, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 30, 50, 20, 0, 35, "TREM", 14, "8", 10)
+rules(0, 1, 3, ["HUMAN", "LEAN"])
+
+began(1955, "Helsinki", "stellate")
+placed(0.2307, 0.733, "parents", ["TANGO", "PAVANE", "CONTRADANZA", "GRAND OPERA"])

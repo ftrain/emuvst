@@ -1,0 +1,31 @@
+spl 2
+# INDIETRONICA, of the SYNTHPOP family: 114 BPM, straight, 4/4, in D AEO.
+# Run from an empty machine: node tools/genres.js indietronica
+use "genres"
+use "grooves"
+
+genre("INDIETRONICA", "SYNTHPOP")
+tempo(114, 0)
+meter("4/4")
+key("D", "AEO", "AEO")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I III I III")
+chorus("I III I III")
+bridge(cycle("UP45"))
+
+drums({K: "x.....x...x.....", S: backbeat(), H: "xx.xxx.xxx.xxx.x"})
+themes(themes_synthpop())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 12, 1)
+bass("ANALOG:MOOG BASS", "BASS", 0, 2, 0)
+chair3("ANALOG:PROPHET", "SYNTH", "SYNTH", "STAB", -14, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -16, 0)
+colour(0, "SOFT", 40, 80, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 40, 90, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 100, 30, 30, 40, "NONE", 0, "FREE", -14)
+colour(3, "SOFT", 40, 70, 0, 40, 40, "VIB", 1, "FREE", 12)
+rules(1, 0, 5, [])
+
+began(2003, "Seattle", "stellate")
+placed(0.6186, 0.5919, "parents", ["SYNTHPOP", "MINNEAPOLIS", "INDUS DANCE", "TEEN POP", "COUNTRY POP", "HI-NRG"])

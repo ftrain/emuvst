@@ -1,0 +1,31 @@
+spl 2
+# ANALOGUE, of the CITY POP family: 124 BPM, straight, 4/4, in E ION.
+# Run from an empty machine: node tools/genres.js analogue
+use "genres"
+use "grooves"
+
+genre("ANALOGUE", "CITY POP")
+tempo(124, 0)
+meter("4/4")
+key("E", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I VI IV V")
+chorus("I VI IV V")
+bridge(cycle("UP45"))
+
+drums(drums_synth_soul())
+themes(themes_city_pop())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 12, 1)
+bass("ANALOG:ACID", "303", 0, 5, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", 9, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -20, 1)
+colour(0, "SOFT", 30, 60, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 40, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 90, 30, 10, 35, "TREM", 20, "8", -12)
+colour(3, "OFF", 0, 0, 30, 15, 40, "VIB", 1, "FREE", 10)
+rules(0, 0, 4, ["HUMAN", "LEAN", "SPLIT", "ACID"])
+
+began(1980, "Basildon", "stellate")
+placed(0.4812, 0.6489, "near CITY POP", ["CITY POP", "TRAILER", "WEST FILM", "ROBOT POP", "NEW POP", "TECHNO-POP"])

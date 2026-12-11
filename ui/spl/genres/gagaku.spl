@@ -1,0 +1,31 @@
+spl 2
+# GAGAKU, of the AMBIENT family: 72 BPM, straight, 4/4, in D DOR.
+# Run from an empty machine: node tools/genres.js gagaku
+use "genres"
+use "grooves"
+
+genre("GAGAKU", "AMBIENT")
+tempo(72, 0)
+meter("4/4")
+key("D", "DOR", "DOR")
+harmony("SEVENS", "NONE")
+form("ARC", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({})
+themes(themes_ambient())
+
+drummer("DRUM:PERC KIT", "PERC", 9, 0)
+bass("ANALOG:SOFT PAD", "DRONE", 0, -12, 0)
+chair3("ANALOG:ACCORDION", "HARMONIUM", "KEYS", "STAB", -17, 0)
+lead("ANALOG:CLARINET", "SHENAI", "HORN", "LONG", "NONE", -14, 2)
+colour(0, "OFF", 0, 0, 0, 60, 90, "NONE", 0, "FREE", 0)
+colour(1, "CHOR", 60, 100, 0, 0, 60, "NONE", 0, "FREE", 0)
+colour(2, "FLANG", 30, 80, 40, 30, 90, "WOB", 25, "4BAR", -15)
+colour(3, "OFF", 0, 0, 0, 75, 100, "VIB", 1, "FREE", 15)
+rules(1, 0, 2, ["NOKIT"])
+
+began(752, "Nara", "stellate")
+placed(0.056, 0.9199, "near AMBIENT", ["AMBIENT", "DRONE", "YAYUE", "TAPEMUSIC", "NORDIC SCORE", "POST-ROCK"])

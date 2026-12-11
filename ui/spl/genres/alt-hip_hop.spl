@@ -1,0 +1,31 @@
+spl 2
+# ALT HIP-HOP, of the FUNK family: 96 BPM, swung 65, 4/4, in E ION.
+# Run from an empty machine: node tools/genres.js alt-hip_hop
+use "genres"
+use "grooves"
+
+genre("ALT HIP-HOP", "FUNK")
+tempo(96, 65)
+meter("4/4")
+key("E", "ION", "ION")
+harmony("SEVENS", "DEG")
+form("SONG", 8)
+verse("I IV I VI")
+chorus("I IV I VI")
+bridge(cycle("UP45"))
+
+drums({K: "x..x..x...x...x.", S: backbeat(), H: spread(12, 16, 0)})
+themes(themes_funk())
+
+drummer("DRUM:DRUM KIT", "STD", 3, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 14, 0)
+chair3("FM6:TINE EP", "RHODES", "KEYS", "STAB", 4, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -6, 0)
+colour(0, "SOFT", 50, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 65, 100, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 45, 90, 0, 0, 20, "TREM", 35, "8", -12)
+colour(3, "SOFT", 60, 90, 0, 25, 25, "VIB", 1, "FREE", 12)
+rules(0, 0, 4, ["HUMAN", "LOCK", "SQUARE"])
+
+began(1992, "South Central", "stellate")
+placed(0.6273, 0.4465, "parents", ["FUNK", "PSYCH FUNK", "ACID JAZZ", "GO-GO", "JAZZ RAP", "PSYCH SOUL 2"])

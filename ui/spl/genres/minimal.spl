@@ -1,0 +1,31 @@
+spl 2
+# MINIMAL, of the AMBIENT family: 120 BPM, straight, 4/4, in D DOR.
+# Run from an empty machine: node tools/genres.js minimal
+use "genres"
+use "grooves"
+
+genre("MINIMAL", "AMBIENT")
+tempo(120, 0)
+meter("4/4")
+key("D", "DOR", "DOR")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse("I VII I VII IV VII IV VII")
+chorus("I VII I VII IV VII IV VII")
+bridge(cycle("FOUR"))
+
+drums({})
+themes(themes_ambient())
+
+drummer("DRUM:PERC KIT", "PERC", 9, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 30, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "STAB", -22, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "LONG", "NONE", -23, 2)
+colour(0, "OFF", 0, 0, 0, 60, 90, "NONE", 0, "FREE", 0)
+colour(1, "CHOR", 60, 100, 0, 0, 60, "NONE", 0, "FREE", 0)
+colour(2, "FLANG", 30, 80, 40, 30, 90, "WOB", 25, "4BAR", -15)
+colour(3, "OFF", 0, 0, 0, 75, 100, "VIB", 1, "FREE", 15)
+rules(1, 0, 2, ["NOKIT"])
+
+began(1967, "New York", "stellate")
+placed(0.766, 0.7762, "map", ["AMBIENT", "DUNGEONSYNTH", "POST-ROCK", "VAPORWAVE", "ART ROCK", "ZODIAK"])

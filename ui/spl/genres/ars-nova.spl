@@ -1,0 +1,31 @@
+spl 2
+# ARS NOVA, of the BARBERSHOP family: 104 BPM, straight, 4/4, in A# DOR.
+# Run from an empty machine: node tools/genres.js ars-nova
+use "genres"
+use "grooves"
+
+genre("ARS NOVA", "BARBERSHOP")
+tempo(104, 0)
+meter("4/4")
+key("A#", "DOR", "AEO")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse(cycle("FIFTIES"))
+chorus(cycle("TWOFIVE"))
+bridge(cycle("FOUR"))
+
+drums({})
+themes(themes_barbershop())
+
+drummer("DRUM:PERC KIT", "PERC", 0, 0)
+bass("VOICE:WOW BASS", "BASS", 0, -12, 0)
+chair3("FM6:FLUTE", "RECORDER", "HORN", "STAB", -39, 0)
+lead("VOICE:CHOIR AAH", "CHOIR", "SINGER", "HOLD", "NONE", -23, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 35, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 0, 35, "VIB", 1, "FREE", 10)
+rules(0, 1, 3, ["LEAN", "SQUARE", "NOKIT"])
+
+began(1360, "Reims", "stellate")
+placed(0.3695, 0.6729, "near BARBERSHOP", ["BARBERSHOP", "ISORHYTHM", "PYGMY", "FRANCO-FLEMI", "JUBILEE QT", "SKOLION"])

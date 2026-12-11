@@ -1,0 +1,31 @@
+spl 2
+# SWING, a family of its own: 168 BPM, swung 60, 4/4, in F ION.
+# Run from an empty machine: node tools/genres.js swing
+use "genres"
+use "grooves"
+
+genre("SWING", "")
+tempo(168, 60)
+meter("4/4")
+key("F", "ION", "ION")
+harmony("JAZZ", "DEG")
+form("HEAD", 8)
+verse(cycle("JAZZ"))
+chorus(cycle("JAZZ"))
+bridge(cycle("TWOFIVE"))
+
+drums({H: "x...x.xx...x.xx.", K: four(), S: ".....x.......x.."})
+themes(themes_swing())
+
+drummer("DRUM:DRUM KIT", "STD", -8, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 1, 14, 0)
+chair3("SAMPLE:PIANO", "PIANO", "KEYS", "STAB", -10, 0)
+lead("FM6:TRUMPET", "HORNS", "HORN", "VARY", "NONE", 7, 0)
+colour(0, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 25, 50, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -12)
+colour(3, "SOFT", 40, 60, 0, 10, 35, "VIB", 1, "FREE", 12)
+rules(0, 1, 3, ["HUMAN", "LEAN", "HARM", "SPLIT"])
+
+began(1938, "Kansas City", "stellate")
+placed(0.2571, 0.6974, "parents", ["KWELA", "SHIDAIQU", "HOT SWING", "SWEET BAND", "JUMP BLUES", "WEST SWING", "TSABA-TSABA", "CRIME JAZZ"])

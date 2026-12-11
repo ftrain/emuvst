@@ -1,0 +1,31 @@
+spl 2
+# ORCHPSYCH, of the CITY POP family: 122 BPM, straight, 4/4, in E ION.
+# Run from an empty machine: node tools/genres.js orchpsych
+use "genres"
+use "grooves"
+
+genre("ORCHPSYCH", "CITY POP")
+tempo(122, 0)
+meter("4/4")
+key("E", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I IV V VI")
+chorus("I IV V VI")
+bridge(cycle("UP45"))
+
+drums({K: "x.......x.......", S: backbeat(), H: "x...x...x...x.x."})
+themes(themes_city_pop())
+
+drummer("DRUM:DRUM KIT", "STD", 1, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 24, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "STAB", 0, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -15, 1)
+colour(0, "SOFT", 30, 60, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 40, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 90, 30, 10, 35, "TREM", 20, "8", -12)
+colour(3, "OFF", 0, 0, 30, 15, 40, "VIB", 1, "FREE", 10)
+rules(0, 0, 4, ["HUMAN", "LEAN", "SPLIT"])
+
+began(1999, "Oklahoma City", "stellate")
+placed(0.4167, 0.5248, "parents", ["CITY POP", "MERSEYBEAT", "CHAMBER POP", "MANILA SOUND", "PSYCH POP", "BEAT GROUP"])

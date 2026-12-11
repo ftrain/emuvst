@@ -1,0 +1,31 @@
+spl 2
+# PSYCH FUNK, of the FUNK family: 100 BPM, swung 45, 4/4, in E AEO.
+# Run from an empty machine: node tools/genres.js psych-funk
+use "genres"
+use "grooves"
+
+genre("PSYCH FUNK", "FUNK")
+tempo(100, 45)
+meter("4/4")
+key("E", "AEO", "BLUES")
+harmony("NINE", "NONE")
+form("SONG", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums(drums_psych_funk())
+themes(themes_funk())
+
+drummer("DRUM:DRUM KIT", "STD", 3, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 16, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", 2, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -6, 0)
+colour(0, "SOFT", 50, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 65, 100, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 45, 90, 0, 0, 20, "TREM", 35, "8", -12)
+colour(3, "SOFT", 60, 90, 0, 25, 25, "VIB", 1, "FREE", 12)
+rules(0, 0, 4, ["HUMAN", "LOCK", "SQUARE"])
+
+began(1975, "Detroit", "stellate")
+placed(0.5775, 0.4492, "parents", ["FUNK", "ALT HIP-HOP", "PSYCH SOUL 2", "GO-GO", "BLUE-EYED", "ACID JAZZ"])

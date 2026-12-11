@@ -1,0 +1,31 @@
+spl 2
+# POST-GRUNGE, of the GRUNGE family: 108 BPM, straight, 4/4, in E ION.
+# Run from an empty machine: node tools/genres.js post_grunge
+use "genres"
+use "grooves"
+
+genre("POST-GRUNGE", "GRUNGE")
+tempo(108, 0)
+meter("4/4")
+key("E", "ION", "ION")
+harmony("PLAIN", "SEMI")
+form("SONG", 8)
+verse("I V VI IV")
+chorus("I V VI IV")
+bridge(cycle("UP45"))
+
+drums({K: "x.x...x.x..x..x.", S: backbeat(), H: eighths()})
+themes(themes_grunge())
+
+drummer("DRUM:DEEP KIT", "DEEP", 5, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 18, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", -19, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -15, 0)
+colour(0, "HARD", 50, 70, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "FUZZ", 55, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(3, "SOFT", 40, 60, 0, 15, 25, "NONE", 0, "FREE", 10)
+rules(0, 0, 6, ["HUMAN", "LOCK"])
+
+began(1995, "Seattle", "stellate")
+placed(0.4162, 0.5867, "parents", ["GRUNGE", "MUSIC-HALL"])

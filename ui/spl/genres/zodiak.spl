@@ -1,0 +1,31 @@
+spl 2
+# ZODIAK, of the AMBIENT family: 84 BPM, straight, 4/4, in D PHR.
+# Run from an empty machine: node tools/genres.js zodiak
+use "genres"
+use "grooves"
+
+genre("ZODIAK", "AMBIENT")
+tempo(84, 0)
+meter("4/4")
+key("D", "PHR", "PHR")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse(cycle("AMBI"))
+chorus(cycle("AMBI"))
+bridge(cycle("FOUR"))
+
+drums({})
+themes(themes_ambient())
+
+drummer("DRUM:PERC KIT", "PERC", 9, 0)
+bass("ANALOG:SOFT PAD", "DRONE", 0, -13, 0)
+chair3("ANALOG:VIOLIN", "CELLO", "HORN", "STAB", -22, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "LONG", "NONE", -20, 2)
+colour(0, "OFF", 0, 0, 0, 60, 90, "NONE", 0, "FREE", 0)
+colour(1, "CHOR", 60, 100, 0, 0, 60, "NONE", 0, "FREE", 0)
+colour(2, "FLANG", 30, 80, 40, 30, 90, "WOB", 25, "4BAR", -15)
+colour(3, "OFF", 0, 0, 0, 75, 100, "VIB", 1, "FREE", 15)
+rules(1, 0, 2, ["NOKIT"])
+
+began(1968, "Berlin", "stellate")
+placed(0.3191, 0.5799, "parents", ["AMBIENT", "VAPORWAVE", "DRAMASCORE", "ART ROCK", "POST-ROCK", "DUNGEONSYNTH"])

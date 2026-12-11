@@ -1,0 +1,31 @@
+spl 2
+# BLOCKPARTY, of the FUNK family: 112 BPM, swung 25, 4/4, in E AEO.
+# Run from an empty machine: node tools/genres.js blockparty
+use "genres"
+use "grooves"
+
+genre("BLOCKPARTY", "FUNK")
+tempo(112, 25)
+meter("4/4")
+key("E", "AEO", "BLUES")
+harmony("NINE", "NONE")
+form("DANCE", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: "x.x...x...x..x..", S: "....x..x.x..x..x", H: "x.x.x.x.x.x.xxx."})
+themes(themes_funk())
+
+drummer("DRUM:DRUM KIT", "STD", 1, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 14, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", 10, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -7, 0)
+colour(0, "SOFT", 50, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 65, 100, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 45, 90, 0, 0, 20, "TREM", 35, "8", -12)
+colour(3, "SOFT", 60, 90, 0, 25, 25, "VIB", 1, "FREE", 12)
+rules(0, 0, 4, ["HUMAN", "LOCK", "SQUARE"])
+
+began(1973, "Bronx", "stellate")
+placed(0.614, 0.6062, "parents", ["FUNK", "AMENBREAK", "RETROFUNKPOP", "FUNK ROCK", "DEEP FUNK", "EURODISCO"])

@@ -1,0 +1,31 @@
+spl 2
+# HUI OPERA, of the GAMELAN family: 96 BPM, straight, 4/4, in C AEO.
+# Run from an empty machine: node tools/genres.js hui-opera
+use "genres"
+use "grooves"
+
+genre("HUI OPERA", "GAMELAN")
+tempo(96, 0)
+meter("4/4")
+key("C", "AEO", "PENT")
+harmony("PLAIN", "NONE")
+form("ARC", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: four(), H: "......x.......x.", R: "x.x.x.x.x.xxx.x."})
+themes(themes_gamelan())
+
+drummer("DRUM:DRUM KIT", "STD", -5, 0)
+bass("FM6:BELL", "GONG", 0, -3, 0)
+chair3("ANALOG:VIOLIN", "ERHU", "HORN", "LINE", -9, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "LONG", "NONE", -11, 2)
+colour(0, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 40, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 20, 10, 45, "TREM", 12, "8", -12)
+colour(3, "OFF", 0, 0, 0, 15, 45, "NONE", 0, "FREE", 12)
+rules(1, 0, 2, [])
+
+began(1790, "Beijing", "stellate")
+placed(0.1645, 0.9467, "near GAMELAN", ["GAMELAN", "SIZHU", "PEKING OPERA", "ESTAMPIE", "KUNQU", "QINQIANG"])

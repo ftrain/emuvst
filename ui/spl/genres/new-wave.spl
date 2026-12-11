@@ -1,0 +1,31 @@
+spl 2
+# NEW WAVE, a family of its own: 140 BPM, straight, 4/4, in E AEO.
+# Run from an empty machine: node tools/genres.js new-wave
+use "genres"
+use "grooves"
+
+genre("NEW WAVE", "")
+tempo(140, 0)
+meter("4/4")
+key("E", "AEO", "AEO")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("RELMIN"))
+chorus(cycle("SYNTH"))
+bridge(cycle("UP45"))
+
+drums(drums_new_wave())
+themes(["1.8.1.8.1.8.1.8.", "1.1.1.1.1.1.1.1.", "5---3---4---2---"])
+
+drummer("DRUM:DRUM KIT", "80", 2, 0)
+bass("ANALOG:SQR BASS", "BASS", 0, -3, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 12, 1)
+lead("ANALOG:SAW LEAD", "SYNTH", "SYNTH", "VARY", "CLEAN", -7, 0)
+colour(0, "SOFT", 40, 70, 0, 0, 30, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 45, 80, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 70, 100, 40, 20, 35, "NONE", 0, "FREE", -14)
+colour(3, "CHOR", 40, 60, 0, 35, 40, "VIB", 1, "FREE", 12)
+rules(1, 0, 5, ["LOCK"])
+
+began(1979, "London", "stellate")
+placed(0.4904, 0.6137, "parents", [])

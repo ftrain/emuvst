@@ -1,0 +1,31 @@
+spl 2
+# BLUES, a family of its own: 100 BPM, swung 83, 4/4, in G MIX.
+# Run from an empty machine: node tools/genres.js blues
+use "genres"
+use "grooves"
+
+genre("BLUES", "")
+tempo(100, 83)
+meter("4/4")
+key("G", "MIX", "BLUES")
+harmony("DOM7", "SEMI")
+form("BLUES", 12)
+verse(cycle("TWELVE"))
+chorus(cycle("TWELVE"))
+bridge(cycle("TWELVE"))
+
+drums(drums_blues())
+themes(themes_blues())
+
+drummer("DRUM:DRUM KIT", "STD", 3, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 1, 26, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 20, 0)
+lead("FM6:SAX", "SAX", "HORN", "VARY", "CRUNCH", 8, 0)
+colour(0, "SOFT", 35, 70, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 15, 0, 35, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 45, 60, 0, 15, 40, "VIB", 2, "FREE", 10)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1952, "Chicago", "stellate")
+placed(0.4211, 0.1701, "map", ["SLUDGE METAL", "HAMBONE", "ROCK & ROLL", "JAM BAND", "PROG FOLK", "FOLK ROCK", "COUNTRY ROCK", "HEARTLAND", "STHN ROCK", "ROOTS ROCK", "HEAVY PROG", "ROCK ESPANOL", "ZYDECO", "BLUES ROCK", "BOOGIE ROCK", "ACID ROCK", "GLAM ROCK", "GOTHIC ROCK", "GARAGE ROCK", "PSYCH ROCK", "ENGLISHPSYCH", "PROTO-PUNK", "DEADPAN GLAM", "HEAVY METAL", "OUTLAW CTRY", "SLOWCORE", "ART POP", "DOOM METAL", "BATCAVE GOTH", "LEEDS GOTH", "GOTHIC METAL", "SYMPH METAL", "BRITPOP", "POST-BRITPOP", "GLAM METAL", "COLLEGE ROCK", "RAP ROCK", "WORSHIP"])

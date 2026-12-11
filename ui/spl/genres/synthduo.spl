@@ -1,0 +1,31 @@
+spl 2
+# SYNTHDUO, of the SYNTHPOP family: 122 BPM, straight, 4/4, in D ION.
+# Run from an empty machine: node tools/genres.js synthduo
+use "genres"
+use "grooves"
+
+genre("SYNTHDUO", "SYNTHPOP")
+tempo(122, 0)
+meter("4/4")
+key("D", "ION", "ION")
+harmony("SEVENS", "DEG")
+form("SONG", 8)
+verse("I VI IV V")
+chorus("I VI IV V")
+bridge(cycle("UP45"))
+
+drums({K: four(), C: backbeat(), H: sixteenths(), O: offbeats()})
+themes(themes_synthpop())
+
+drummer("DRUM:DRUM KIT", "10", 8, 0)
+bass("ANALOG:ACID", "303", 0, 3, 0)
+chair3("ANALOG:PWM STR", "STRINGS", "SYNTH", "STAB", -17, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -11, 0)
+colour(0, "SOFT", 40, 80, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 40, 90, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 100, 30, 30, 40, "NONE", 0, "FREE", -14)
+colour(3, "SOFT", 40, 70, 0, 40, 40, "VIB", 1, "FREE", 12)
+rules(1, 0, 5, ["ACID"])
+
+began(1985, "London", "stellate")
+placed(0.4912, 0.6235, "parents", ["SYNTHPOP", "RAI", "FM POP", "ELECTROPOP", "GOSPEL POP", "HI-NRG"])

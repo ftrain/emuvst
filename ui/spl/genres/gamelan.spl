@@ -1,0 +1,31 @@
+spl 2
+# GAMELAN, a family of its own: 100 BPM, straight, 4/4, in C PMAJ.
+# Run from an empty machine: node tools/genres.js gamelan
+use "genres"
+use "grooves"
+
+genre("GAMELAN", "")
+tempo(100, 0)
+meter("4/4")
+key("C", "PMAJ", "PMAJ")
+harmony("PLAIN", "NONE")
+form("ARC", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({T: "x...............", B: four()})
+themes(themes_gamelan())
+
+drummer("DRUM:PERC KIT", "PERC", -3, 0)
+bass("FM6:BELL", "GONG", 0, -2, 0)
+chair3("PHYS:BELL TREE", "SARON", "KEYS", "LINE", 0, 1)
+lead("FM6:BELL", "BONANG", "KEYS", "LONG", "NONE", 5, 2)
+colour(0, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 40, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 20, 10, 45, "TREM", 12, "8", -12)
+colour(3, "OFF", 0, 0, 0, 15, 45, "NONE", 0, "FREE", 12)
+rules(1, 0, 2, [])
+
+began(1956, "Surakarta", "stellate")
+placed(0.1709, 0.9681, "near GAMELAN", ["ESTAMPIE", "SHAABI", "ARABESQUE", "IRISH TRAD", "FIRQA", "NUBA", "KUNQU", "HUI OPERA", "QINQIANG", "SIZHU", "BEIRUT TARAB", "NORDIC JAZZ", "LAUTARI 2", "TARAB", "PEKING OPERA", "MUWASHSHAH", "LAUTARI"])

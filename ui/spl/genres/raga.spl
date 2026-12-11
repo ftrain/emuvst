@@ -1,0 +1,31 @@
+spl 2
+# RAGA, a family of its own: 80 BPM, straight, 4/4, in D LYD.
+# Run from an empty machine: node tools/genres.js raga
+use "genres"
+use "grooves"
+
+genre("RAGA", "")
+tempo(80, 0)
+meter("4/4")
+key("D", "LYD", "LYD")
+harmony("PLAIN", "NONE")
+form("ARC", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({T: "x..x...x.x...x..", R: "x.....x.......x."})
+themes(["1---------------", "5---------------", "1-2-3-5-6-5-3-2-"])
+
+drummer("DRUM:PERC KIT", "PERC", -2, 0)
+bass("PHYS:DRONE STRING", "TANPURA", 0, 9, 0)
+chair3("PHYS:DRONE STRING", "DRONE", "GUITAR", "LINE", 11, 0)
+lead("PHYS:PLUCK", "SITAR", "GUITAR", "LONG", "NONE", 18, 2)
+colour(0, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 40, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 20, 0, 45, "NONE", 0, "FREE", -14)
+colour(3, "OFF", 0, 0, 0, 15, 40, "VIB", 2, "FREE", 12)
+rules(1, 0, 3, ["HUMAN", "LEADGTR"])
+
+began(1200, "", "common")
+placed(0.0971, 0.7236, "map", [])

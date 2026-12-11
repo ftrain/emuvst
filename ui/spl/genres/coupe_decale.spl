@@ -1,0 +1,31 @@
+spl 2
+# COUPE-DECALE, of the HOUSE family: 122 BPM, straight, 4/4, in A AEO.
+# Run from an empty machine: node tools/genres.js coupe_decale
+use "genres"
+use "grooves"
+
+genre("COUPE-DECALE", "HOUSE")
+tempo(122, 0)
+meter("4/4")
+key("A", "AEO", "AEO")
+harmony("SEVENS", "NONE")
+form("DANCE", 16)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: four(), S: "........x.......", C: backbeat(), H: offbeats(), R: "x.xx.xx.x.xx.xxx"})
+themes(themes_house())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 8, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 12, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", -1, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", 0, 0)
+colour(0, "SOFT", 45, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 55, 100, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 50, 80, 20, 0, 30, "TREM", 25, "8", -10)
+colour(3, "CHOR", 60, 100, 0, 45, 35, "NONE", 0, "FREE", 12)
+rules(1, 0, 5, [])
+
+began(2003, "Abidjan", "stellate")
+placed(0.5822, 0.7032, "parents", ["HOUSE", "KWAITO", "TROMSO", "BAGGY", "MADCHESTER", "GQOM"])

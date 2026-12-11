@@ -1,0 +1,31 @@
+spl 2
+# DUB, a family of its own: 70 BPM, straight, 4/4, in G AEO.
+# Run from an empty machine: node tools/genres.js dub
+use "genres"
+use "grooves"
+
+genre("DUB", "")
+tempo(70, 0)
+meter("4/4")
+key("G", "AEO", "PENT")
+harmony("PLAIN", "SEMI")
+form("DUB", 8)
+verse(cycle("REGGAE"))
+chorus(cycle("REGGAE"))
+bridge(cycle("UP45"))
+
+drums(drums_reggae())
+themes(themes_dub())
+
+drummer("DRUM:DRUM KIT", "STD", 11, 0)
+bass("ANALOG:SUB BASS", "BASS", 0, -9, 0)
+chair3("WHEEL:FULL ORGAN", "ORGAN", "KEYS", "STAB", 2, 0)
+lead("ANALOG:WIND", "MELODICA", "HORN", "LONG", "NONE", -13, 0)
+colour(0, "SOFT", 40, 70, 0, 70, 40, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 55, 90, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 50, 90, 0, 60, 40, "TREM", 40, "8", -14)
+colour(3, "OFF", 0, 0, 0, 100, 70, "VIB", 1, "FREE", 14)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1973, "Kingston", "stellate")
+placed(0.5037, 0.6842, "map", ["VIENNA", "DOWNTEMPO"])

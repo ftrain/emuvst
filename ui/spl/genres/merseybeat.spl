@@ -1,0 +1,31 @@
+spl 2
+# MERSEYBEAT, of the CITY POP family: 148 BPM, straight, 4/4, in E ION.
+# Run from an empty machine: node tools/genres.js merseybeat
+use "genres"
+use "grooves"
+
+genre("MERSEYBEAT", "CITY POP")
+tempo(148, 0)
+meter("4/4")
+key("E", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I V IV I")
+chorus("I V IV I")
+bridge(cycle("UP45"))
+
+drums({K: "x.....x.x.....x.", S: backbeat(), C: "......x.......x.", H: eighths()})
+themes(themes_city_pop())
+
+drummer("DRUM:DRUM KIT", "STD", -2, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 22, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 34, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "CLEAN", -21, 1)
+colour(0, "SOFT", 30, 60, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 40, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 90, 30, 10, 35, "TREM", 20, "8", -12)
+colour(3, "OFF", 0, 0, 30, 15, 40, "VIB", 1, "FREE", 10)
+rules(0, 0, 4, ["HUMAN", "LEAN", "SPLIT"])
+
+began(1963, "Liverpool", "stellate")
+placed(0.4157, 0.5164, "parents", ["CITY POP", "ORCHPSYCH", "MANILA SOUND", "CHAMBER POP", "BEAT GROUP", "PSYCH POP"])

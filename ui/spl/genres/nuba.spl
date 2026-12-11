@@ -1,0 +1,31 @@
+spl 2
+# NUBA, of the GAMELAN family: 84 BPM, straight, 4/4, in C AEO.
+# Run from an empty machine: node tools/genres.js nuba
+use "genres"
+use "grooves"
+
+genre("NUBA", "GAMELAN")
+tempo(84, 0)
+meter("4/4")
+key("C", "AEO", "AEO")
+harmony("PLAIN", "NONE")
+form("ARC", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: "x.....x.x.......", R: "x.x.x.xxx.x.x.xx"})
+themes(themes_gamelan())
+
+drummer("DRUM:DRUM KIT", "STD", -2, 0)
+bass("FM6:BELL", "GONG", 0, -1, 0)
+chair3("PHYS:HARP", "HARP", "GUITAR", "LINE", 20, 1)
+lead("VOICE:CHOIR AAH", "CHOIR", "SINGER", "LONG", "NONE", -16, 2)
+colour(0, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 40, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 20, 10, 45, "TREM", 12, "8", -12)
+colour(3, "OFF", 0, 0, 0, 15, 45, "NONE", 0, "FREE", 12)
+rules(1, 0, 2, [])
+
+began(1790, "Tetouan", "stellate")
+placed(0.4252, 0.5396, "parents", ["GAMELAN", "BEIRUT TARAB", "MUWASHSHAH", "LAUTARI", "SHAABI", "TARAB"])

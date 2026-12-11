@@ -1,0 +1,31 @@
+spl 2
+# POST-PUNK, of the PUNK family: 138 BPM, straight, 4/4, in G DOR.
+# Run from an empty machine: node tools/genres.js post_punk
+use "genres"
+use "grooves"
+
+genre("POST-PUNK", "PUNK")
+tempo(138, 0)
+meter("4/4")
+key("G", "DOR", "DOR")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I IV I V")
+chorus("I IV I V")
+bridge(cycle("FOUR"))
+
+drums({K: "x...x.....x.x...", S: backbeat(), H: eighths()})
+themes(themes_punk())
+
+drummer("DRUM:DRUM KIT", "STD", 0, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 13, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 23, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "CLEAN", -13, 1)
+colour(0, "HARD", 55, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "FUZZ", 60, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "HARD", 75, 100, 0, 0, 15, "NONE", 0, "FREE", -15)
+colour(3, "SOFT", 50, 60, 0, 15, 20, "WOB", 15, "1", 12)
+rules(0, 0, 6, ["HUMAN"])
+
+began(1979, "Manchester", "stellate")
+placed(0.4655, 0.5817, "parents", ["PUNK", "EMO", "DEATHROCK", "POP-PUNK", "DEATH METAL", "GREBO"])

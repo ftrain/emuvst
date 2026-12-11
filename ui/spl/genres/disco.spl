@@ -1,0 +1,31 @@
+spl 2
+# DISCO, a family of its own: 118 BPM, straight, 4/4, in D DOR.
+# Run from an empty machine: node tools/genres.js disco
+use "genres"
+use "grooves"
+
+genre("DISCO", "")
+tempo(118, 0)
+meter("4/4")
+key("D", "DOR", "DOR")
+harmony("SEVENS", "DEG")
+form("DANCE", 16)
+verse(cycle("DISCO"))
+chorus(cycle("FOUR"))
+bridge(cycle("TWOFIVE"))
+
+drums({K: four(), C: backbeat(), O: offbeats(), H: sixteenths()})
+themes(themes_disco())
+
+drummer("DRUM:DRUM KIT", "STD", 5, 0)
+bass("FM6:FM BASS", "BASS", 0, 1, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "STAB", -8, 0)
+lead("ANALOG:BRASS", "BRASS", "HORN", "HOLD", "NONE", 6, 0)
+colour(0, "SOFT", 35, 80, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 45, 90, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 100, 30, 0, 40, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 50, 80, 0, 20, 30, "VIB", 1, "FREE", 8)
+rules(1, 0, 5, ["HARM"])
+
+began(1977, "New York", "stellate")
+placed(0.5641, 0.6475, "map", ["NTHN SOUL", "DANCE-POP", "DANCE-ROCK", "AL JEEL", "ITALO DISCO", "GIRL GROUP", "BOOGIE"])

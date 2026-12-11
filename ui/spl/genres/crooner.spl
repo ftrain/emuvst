@@ -1,0 +1,31 @@
+spl 2
+# CROONER, of the RAGTIME family: 88 BPM, swung 38, 4/4, in C ION.
+# Run from an empty machine: node tools/genres.js crooner
+use "genres"
+use "grooves"
+
+genre("CROONER", "RAGTIME")
+tempo(88, 38)
+meter("4/4")
+key("C", "ION", "ION")
+harmony("SEVENS", "DEG")
+form("SONG", 8)
+verse("I VI II V I VI II V")
+chorus("I VI II V I VI II V")
+bridge(cycle("UP45"))
+
+drums({K: "x.......x.......", H: four(), R: "........x......."})
+themes(themes_ragtime())
+
+drummer("DRUM:DRUM KIT", "STD", 2, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 18, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "STAB", -11, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "AABB", "NONE", -14, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", -8)
+colour(3, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 8)
+rules(0, 0, 2, ["LEAN", "SQUARE"])
+
+began(1931, "Los Angeles", "stellate")
+placed(0.301, 0.7109, "parents", ["RAGTIME", "ENKA", "HURRIAN CULT", "TERRITORY", "PIPA", "NEWORLEANS"])

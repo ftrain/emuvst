@@ -1,0 +1,31 @@
+spl 2
+# SLOW BLUES, a family of its own: 60 BPM, straight, 12/8, in A MIX.
+# Run from an empty machine: node tools/genres.js slow-blues
+use "genres"
+use "grooves"
+
+genre("SLOW BLUES", "")
+tempo(60, 0)
+meter("12/8")
+key("A", "MIX", "BLUES")
+harmony("DOM7", "SEMI")
+form("BLUES", 12)
+verse(cycle("TWELVE"))
+chorus(cycle("TWELVE"))
+bridge(cycle("TWELVE"))
+
+drums({K: "x.....x.x...", S: "...x.....x..", H: "xxxxxxxxxxxx"})
+themes(["1..5..6..5..", "...5-....5-.", "5-------4321"])
+
+drummer("DRUM:DRUM KIT", "STD", 8, 0)
+bass("PHYS:PLUCK", "BASS", 0, 28, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 11, 0)
+lead("FM6:SAX", "SAX", "HORN", "VARY", "CRUNCH", 10, 0)
+colour(0, "SOFT", 30, 60, 0, 0, 30, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(3, "SOFT", 40, 60, 0, 20, 50, "VIB", 2, "FREE", 10)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1952, "Chicago", "parent")
+placed(0.4062, 0.5879, "near SLOW BLUES", [])

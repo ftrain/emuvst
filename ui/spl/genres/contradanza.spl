@@ -1,0 +1,31 @@
+spl 2
+# CONTRADANZA, of the TANGO family: 96 BPM, swung 25, 4/4, in D ION.
+# Run from an empty machine: node tools/genres.js contradanza
+use "genres"
+use "grooves"
+
+genre("CONTRADANZA", "TANGO")
+tempo(96, 25)
+meter("4/4")
+key("D", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I V I V IV I V I")
+chorus("I V I V IV I V I")
+bridge(cycle("TANGO"))
+
+drums({K: spread(6, 16, 0), R: "..x.x..x..x.x..x"})
+themes(themes_tango())
+
+drummer("DRUM:DRUM KIT", "STD", -3, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 17, 0)
+chair3("SAMPLE:PIANO", "PIANO", "KEYS", "STAB", -16, 0)
+lead("ANALOG:VIOLIN", "VIOLIN", "HORN", "AABB", "NONE", -7, 0)
+colour(0, "OFF", 0, 0, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 30, 50, 20, 0, 35, "TREM", 14, "8", 10)
+rules(0, 1, 3, ["HUMAN", "LEAN"])
+
+began(1803, "Havana", "stellate")
+placed(0.2569, 0.5932, "near TANGO", ["TANGO", "PAVANE", "ISKELMA", "GRAND OPERA"])

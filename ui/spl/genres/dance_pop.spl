@@ -1,0 +1,31 @@
+spl 2
+# DANCE-POP, of the DISCO family: 116 BPM, swung 70, 4/4, in D ION.
+# Run from an empty machine: node tools/genres.js dance_pop
+use "genres"
+use "grooves"
+
+genre("DANCE-POP", "DISCO")
+tempo(116, 70)
+meter("4/4")
+key("D", "ION", "ION")
+harmony("SEVENS", "DEG")
+form("DANCE", 16)
+verse("I VI IV V")
+chorus("I VI IV V")
+bridge(cycle("TWOFIVE"))
+
+drums({K: four(), C: backbeat(), H: sixteenths()})
+themes(themes_disco())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 12, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 17, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", -2, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -4, 0)
+colour(0, "SOFT", 35, 80, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 45, 90, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 100, 30, 0, 40, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 50, 80, 0, 20, 30, "VIB", 1, "FREE", 8)
+rules(1, 0, 5, ["HARM"])
+
+began(1983, "New York", "stellate")
+placed(0.6609, 0.7868, "map", ["DISCO", "NTHN SOUL", "DANCE-ROCK", "BOOGIE", "AL JEEL", "ITALO DISCO"])

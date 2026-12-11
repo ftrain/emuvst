@@ -1,0 +1,31 @@
+spl 2
+# HOUSE, a family of its own: 122 BPM, straight, 4/4, in A ION.
+# Run from an empty machine: node tools/genres.js house
+use "genres"
+use "grooves"
+
+genre("HOUSE", "")
+tempo(122, 0)
+meter("4/4")
+key("A", "ION", "ION")
+harmony("SEVENS", "DEG")
+form("DANCE", 16)
+verse(cycle("HOUSE"))
+chorus(cycle("FOUR"))
+bridge(cycle("MINVAMP"))
+
+drums({K: four(), C: backbeat(), O: offbeats(), H: ".x.x.x.x.x.x.x.x"})
+themes(themes_house())
+
+drummer("DRUM:DRUM KIT", "10", 4, 0)
+bass("ANALOG:SUB BASS", "BASS", 0, -8, 0)
+chair3("FM6:ORGAN", "ORGAN", "KEYS", "STAB", 0, 0)
+lead("ANALOG:PLUCK", "SYNTH", "SYNTH", "VARY", "NONE", 18, 0)
+colour(0, "SOFT", 45, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 55, 100, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 50, 80, 20, 0, 30, "TREM", 25, "8", -10)
+colour(3, "CHOR", 60, 100, 0, 45, 35, "NONE", 0, "FREE", 12)
+rules(1, 0, 5, [])
+
+began(1986, "Chicago", "stellate")
+placed(0.9529, 0.7433, "map", ["BIGROOM", "MELODIC", "MADCHESTER", "ALT DANCE", "KWAITO", "COUPE-DECALE", "FOOTWORK", "GQOM", "BAGGY", "NU JAZZ", "TROMSO"])

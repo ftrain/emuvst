@@ -1,0 +1,31 @@
+spl 2
+# KRAUT, a family of its own: 140 BPM, straight, 4/4, in A DOR.
+# Run from an empty machine: node tools/genres.js kraut
+use "genres"
+use "grooves"
+
+genre("KRAUT", "")
+tempo(140, 0)
+meter("4/4")
+key("A", "DOR", "DOR")
+harmony("PLAIN", "NONE")
+form("DANCE", 16)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums(drums_chip())
+themes(themes_kraut())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 10, 1)
+bass("ANALOG:SQR BASS", "BASS", 0, 6, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 13, 0)
+lead("WHEEL:FULL ORGAN", "ORGAN", "KEYS", "LONG", "CRUNCH", 3, 2)
+colour(0, "SOFT", 45, 80, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 50, 80, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(3, "SOFT", 40, 60, 40, 30, 40, "TREM", 20, "8", 12)
+rules(1, 0, 5, [])
+
+began(1971, "Cologne", "stellate")
+placed(0.7266, 0.7576, "near KRAUT", ["MOTORIK"])

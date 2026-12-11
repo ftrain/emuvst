@@ -1,0 +1,31 @@
+spl 2
+# SON CUBANO, of the COUNTRY family: 96 BPM, straight, 4/4, in G ION.
+# Run from an empty machine: node tools/genres.js son-cubano
+use "genres"
+use "grooves"
+
+genre("SON CUBANO", "COUNTRY")
+tempo(96, 0)
+meter("4/4")
+key("G", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I I IV IV V V I I")
+chorus("I I IV IV V V I I")
+bridge(cycle("UP45"))
+
+drums({K: ".......x......x.", S: "............x...", H: spread(12, 16, 0), R: "x..x..x...x.x..."})
+themes(themes_country())
+
+drummer("DRUM:DRUM KIT", "STD", 1, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 13, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 28, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -16, 1)
+colour(0, "OFF", 0, 0, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(3, "OFF", 0, 0, 0, 15, 35, "VIB", 1, "FREE", 8)
+rules(1, 0, 4, ["HUMAN", "LEAN", "HARM"])
+
+began(1928, "Havana", "stellate")
+placed(0.4031, 0.5058, "near COUNTRY", ["COUNTRY", "DANZON", "LUNDU", "CATALAN", "CUBAN RUMBA", "PALM-WINE"])

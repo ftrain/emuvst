@@ -1,0 +1,31 @@
+spl 2
+# CHASE THEME, of the SYNTHPOP family: 124 BPM, straight, 4/4, in D AEO.
+# Run from an empty machine: node tools/genres.js chase-theme
+use "genres"
+use "grooves"
+
+genre("CHASE THEME", "SYNTHPOP")
+tempo(124, 0)
+meter("4/4")
+key("D", "AEO", "AEO")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse("I I VII VII I I VI VI")
+chorus("I I VII VII I I VI VI")
+bridge(cycle("UP45"))
+
+drums(drums_pop__punk())
+themes(themes_synthpop())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 9, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 19, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", -14, 0)
+lead("ANALOG:POLY BRASS", "SYNTH", "SYNTH", "VARY", "NONE", -2, 0)
+colour(0, "SOFT", 40, 80, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 40, 90, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 100, 30, 30, 40, "NONE", 0, "FREE", -14)
+colour(3, "SOFT", 40, 70, 0, 40, 40, "VIB", 1, "FREE", 12)
+rules(1, 0, 5, [])
+
+began(1982, "Universal City", "stellate")
+placed(0.5331, 0.6626, "parents", ["SYNTHPOP", "TEEN POP", "COUNTRY POP", "HI-NRG", "ELECTROPOP", "RAI"])

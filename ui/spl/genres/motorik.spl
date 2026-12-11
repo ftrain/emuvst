@@ -1,0 +1,31 @@
+spl 2
+# MOTORIK, of the KRAUT family: 144 BPM, straight, 4/4, in A MIX.
+# Run from an empty machine: node tools/genres.js motorik
+use "genres"
+use "grooves"
+
+genre("MOTORIK", "KRAUT")
+tempo(144, 0)
+meter("4/4")
+key("A", "MIX", "MIX")
+harmony("PLAIN", "NONE")
+form("ARC", 16)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: four(), S: four(), H: sixteenths()})
+themes(themes_kraut())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 6, 1)
+bass("TRIO:FAT BASS", "BASS", 0, 9, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", -5, 0)
+lead("PHYS:PLUCK", "LEAD GTR", "GUITAR", "LONG", "NONE", 40, 2)
+colour(0, "SOFT", 45, 80, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 50, 80, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(3, "SOFT", 40, 60, 40, 30, 40, "TREM", 20, "8", 12)
+rules(1, 0, 5, ["LEADGTR"])
+
+began(1974, "Düsseldorf", "stellate")
+placed(0.4996, 0.5673, "parents", ["KRAUT"])

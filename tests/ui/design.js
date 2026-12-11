@@ -223,6 +223,47 @@ module.exports = (H, assert) => {
   // did is one undo step; a refused command stops it at its line, saying why; the page drawn with the lints.
   // the headless scripts' spl and expect lines (src/machine/main.cpp; tests/native, tools): each reads as SPL, each
   // command it names is one SPL may run, with arguments of names the command takes (the native machine is not built here)
+  // a genre is a program (spec 54, step 6): ui/spl/genres/NAME.spl in the words of ui/spl/genres.spl, over the typed commands
+  T['design: a factory GENRE is its SPL script: run, it makes the genre; the typed commands; SCRIPT opens it, and yours as it stands'] = async () => {
+    const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..', '..', 'ui'), band = L.band(), g = () => U.design.g;
+    const same = (a, b) => { const x = Object.assign({}, a), y = Object.assign({}, b); delete x.order; delete y.order; delete x.own; delete y.own; assert.deepStrictEqual(x, y); };
+    for (const name of ['HOUSE', 'WALTZ', 'MUSIC-HALL']) { // (a family, a genre in 3, a name with a hyphen)
+      const file = A.designGenreFile(name); U.design.g = null;
+      const r = await window.S88Spl.run(fs.readFileSync(path.join(root, 'spl', 'genres', file + '.spl'), 'utf8'), A.splHost);
+      assert(r.ok, file + '.spl, line ' + r.line + ': ' + r.error); same(g(), band.stellateGenre(name));
+    }
+    assert.strictEqual(A.designGenreFile('MUSIC HALL'), 'music-hall'); assert.strictEqual(A.designGenreFile('R&B 2'), 'r_b-2');
+    // the typed commands, as the script and the screen both run them
+    C.exec('design.tool', { value: 0 }); H.page('design'); C.exec('design.genre.blank'); H.frames(2);
+    C.exec('design.genre.name', { value: 'night bus', family: 'house' }); assert.deepStrictEqual([g().name, g().family, g().parent], ['NIGHT BUS', 'HOUSE', 'HOUSE']);
+    C.exec('design.genre.name', { value: 'night bus' }); assert.deepStrictEqual([g().family, g().parent], ['NIGHT BUS', null], 'no family: its own');
+    C.exec('design.genre.drums', { value: 'Kx..x..x.x..x..x. O..x...x...x...x.zz S................' }); assert.deepStrictEqual(g().drums, { K: 'x..x..x.x..x..x.', O: '..x...x...x...x.' }, 'the drums typed, an empty lane left out');
+    C.exec('design.genre.lane', { lane: 'S', value: '....X' }); assert.strictEqual(g().drums.S, '....X...........', 'a lane fitted to the bar');
+    C.exec('design.genre.lane', { lane: 'O', value: '' }); assert(!('O' in g().drums), 'a lane typed empty goes'); assert.strictEqual(C.exec('design.genre.lane', { lane: 'Z', value: 'x' }), false);
+    C.exec('design.genre.chords', { c: 0, value: 'i i iv iv i i v iv i i i v', name: 'twelve' }); assert.deepStrictEqual([g().cycles[0], g().cycleNames], [[0, 0, 3, 3, 0, 0, 4, 3, 0, 0, 0, 4], ['TWELVE', null, null]], 'twelve bars, named');
+    assert.strictEqual(C.exec('design.genre.chords', { c: 1, value: 'I IX' }), false, 'not a numeral');
+    C.exec('design.genre.member', { m: 2, sound: 'FM6:ORGAN', who: 'ORGAN', look: 'KEYS', trim: -6, tone: 2 }); assert.deepStrictEqual([g().sounds[2], g().who[1], g().look[0], g().trim, g().tone], ['FM6:ORGAN', 'ORGAN', 'KEYS', [0, 0, -6, 0], [0, 0, 2, 0]]);
+    assert.strictEqual(C.exec('design.genre.member', { m: 0, who: 'NOBODY' }), false, 'the drummer has no chair to name');
+    C.exec('design.genre.colour', { m: 3, insert: 'CHOR', amount: 60, mix: 100, chorus: 0, delay: 45, reverb: 35, lfo: 'NONE', depth: 0, sync: 'FREE', pan: 12 });
+    assert.deepStrictEqual([g().colour.length, g().colour[3], g().colour[0][0]], [4, ['CHOR', 60, 100, 0, 45, 35, 'NONE', 0, 'FREE', 12], 'OFF'], 'a colour, the others plain');
+    C.exec('design.genre.rule', { f: 'glue', value: 6 }); C.exec('design.genre.rule', { f: 'walk', value: 5 }); assert.deepStrictEqual([g().glue, g().walk], [6, 1]);
+    C.exec('design.genre.flag', { name: 'ACID', on: true }); C.exec('design.genre.flag', { name: 'ACID', on: true }); C.exec('design.genre.flag', { name: 'ROLLS' }); assert.deepStrictEqual(g().flags, ['ACID', 'ROLLS']);
+    C.exec('design.genre.flag', { name: 'ACID' }); assert.deepStrictEqual(g().flags, ['ROLLS'], 'a habit off again');
+    C.exec('design.genre.origin', { year: 1988, place: 'A CELLAR', source: 'common' }); C.exec('design.genre.map', { x: 0.25, y: 2 }); C.exec('design.genre.kin', { value: 'house, dub' });
+    assert.deepStrictEqual([g().year, g().place, g().yearSource, g().x, g().y, g().placed, g().kin], [1988, 'A CELLAR', 'common', 0.25, 1, 'map', ['HOUSE', 'DUB']]);
+    assert.deepStrictEqual(C.argErrors, [], 'the commands took their arguments');
+    // SCRIPT: the genre as it stands, as a program that makes it again
+    H.frames(2); assert(H.hit('dg.script'), 'SCRIPT beside FROM THE LIBRARY'); lints('GENRE DESIGN, a genre typed');
+    const mine = V.clone(g()); await C.exec('design.genre.script'); H.frames(2);
+    assert.strictEqual(A.DESIGN_TOOLS[U.design.tool].name, 'SCRIPT'); assert(U.spl.src.includes('genre("NIGHT BUS", "")') && U.spl.src.includes('S: "....X..........."'), 'yours as a script: ' + U.spl.src);
+    U.design.g = null; const r2 = await A.splRun(U.spl.src); assert(r2.ok, 'it runs: line ' + r2.line + ' ' + r2.error); same(g(), mine);
+    // a factory genre, opened and not yet changed, shows the factory's own script
+    C.exec('design.genre.open', { name: 'HOUSE' }); await C.exec('design.genre.script');
+    assert.strictEqual(U.spl.src, fs.readFileSync(path.join(root, 'spl', 'genres', 'house.spl'), 'utf8'), 'the factory\'s script');
+    C.exec('design.genre.num', { f: 'bpm', value: 131 }); await C.exec('design.genre.script'); assert(U.spl.src.includes('genre("HOUSE MINE", "HOUSE")') && U.spl.src.includes('tempo(131, 0)'), 'changed: as it stands');
+    U.design.g = null; U.design.gdirty = 0; U.design.gsel = ''; U.spl.src = ''; C.exec('design.tool', { value: 0 });
+  };
+
   T['design: the headless scripts\' spl and expect lines read as SPL and name commands SPL runs'] = async () => {
     const fs = require('fs'), path = require('path'), SPL = window.S88Spl, host = A.splHost, root = path.join(__dirname, '..', '..');
     const files = ['tests/native', 'tools'].flatMap(d => fs.readdirSync(path.join(root, d)).filter(f => f.endsWith('.s88')).map(f => path.join(d, f)));

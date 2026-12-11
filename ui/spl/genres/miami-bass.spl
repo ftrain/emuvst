@@ -1,0 +1,31 @@
+spl 2
+# MIAMI BASS, of the BIG BEAT family: 126 BPM, straight, 4/4, in E AEO.
+# Run from an empty machine: node tools/genres.js miami-bass
+use "genres"
+use "grooves"
+
+genre("MIAMI BASS", "BIG BEAT")
+tempo(126, 0)
+meter("4/4")
+key("E", "AEO", "PMAJ")
+harmony("PLAIN", "NONE")
+form("DANCE", 16)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: "x..x..x..x..x...", S: backbeat(), C: backbeat(), H: sixteenths()})
+themes(themes_big_beat())
+
+drummer("DRUM:TIGHT KIT", "80", 5, 1)
+bass("ANALOG:ACID", "303", 0, 6, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", -11, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -7, 0)
+colour(0, "HARD", 50, 70, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "FUZZ", 50, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "SOFT", 50, 80, 0, 0, 20, "NONE", 0, "FREE", -12)
+colour(3, "FLANG", 40, 70, 0, 30, 30, "NONE", 0, "FREE", 12)
+rules(1, 0, 6, ["LOCK", "ACID"])
+
+began(1986, "Miami", "stellate")
+placed(0.8374, 0.6937, "map", ["BIG BEAT", "ELECTRO", "FUNK CARIOCA"])

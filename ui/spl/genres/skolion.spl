@@ -1,0 +1,31 @@
+spl 2
+# SKOLION, of the BARBERSHOP family: 96 BPM, swung 50, 4/4, in A# DOR.
+# Run from an empty machine: node tools/genres.js skolion
+use "genres"
+use "grooves"
+
+genre("SKOLION", "BARBERSHOP")
+tempo(96, 50)
+meter("4/4")
+key("A#", "DOR", "DOR")
+harmony("SEVENS", "NONE")
+form("SONG", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({})
+themes(themes_barbershop())
+
+drummer("DRUM:PERC KIT", "PERC", 0, 0)
+bass("VOICE:WOW BASS", "BASS", 0, -14, 0)
+chair3("VOICE:CHOIR AAH", "BARITONE", "SINGER", "STAB", -30, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -15, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 35, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 0, 35, "VIB", 1, "FREE", 10)
+rules(0, 1, 3, ["LEAN", "SQUARE", "NOKIT"])
+
+began(100, "Tralles", "stellate")
+placed(0.4003, 0.7002, "near BARBERSHOP", ["BARBERSHOP", "FRANCO-FLEMI", "PYGMY", "JUBILEE QT", "ARS NOVA", "POLYCHORAL"])

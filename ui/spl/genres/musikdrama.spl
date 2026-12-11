@@ -1,0 +1,31 @@
+spl 2
+# MUSIKDRAMA, of the FADO family: 72 BPM, straight, 4/4, in E AEO.
+# Run from an empty machine: node tools/genres.js musikdrama
+use "genres"
+use "grooves"
+
+genre("MUSIKDRAMA", "FADO")
+tempo(72, 0)
+meter("4/4")
+key("E", "AEO", "AEO")
+harmony("SEVENS", "DEG")
+form("ARC", 8)
+verse("II V VI II V VI II V")
+chorus("II V VI II V VI II V")
+bridge(cycle("TANGO"))
+
+drums({})
+themes(themes_fado())
+
+drummer("DRUM:PERC KIT", "PERC", -4, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 14, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "LINE", -10, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "LONG", "NONE", -21, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 10, 40, "VIB", 2, "FREE", 10)
+rules(0, 1, 3, ["HUMAN", "LEAN", "NOKIT"])
+
+began(1865, "Munich", "stellate")
+placed(0.1628, 0.9341, "near FADO", ["FADO", "SYMPH POEM", "SHOW TUNE", "SCOTSFIDDLE", "VERISMO", "CLASSICAL"])

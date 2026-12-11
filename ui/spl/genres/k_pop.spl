@@ -1,0 +1,31 @@
+spl 2
+# K-POP, a family of its own: 124 BPM, straight, 4/4, in C# AEO.
+# Run from an empty machine: node tools/genres.js k_pop
+use "genres"
+use "grooves"
+
+genre("K-POP", "")
+tempo(124, 0)
+meter("4/4")
+key("C#", "AEO", "AEO")
+harmony("SEVENS", "DEG")
+form("SONG", 8)
+verse(cycle("SYNTH"))
+chorus(cycle("RELMIN"))
+bridge(cycle("UP45"))
+
+drums({K: four(), C: backbeat(), H: eighths()})
+themes(["1.1.8.1.6.6.4.4.", "..3...3...3..3..", "5-5-6-5-3---1-3-"])
+
+drummer("DRUM:DRUM KIT", "10", 7, 0)
+bass("ANALOG:SQR BASS", "BASS", 0, -1, 0)
+chair3("ANALOG:PROPHET", "SYNTH", "SYNTH", "STAB", 2, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -19, 0)
+colour(0, "SOFT", 45, 80, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 45, 80, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 30, 25, 30, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 20, 25, 35, "VIB", 1, "FREE", 8)
+rules(1, 0, 5, ["LOCK"])
+
+began(2012, "Seoul", "stellate")
+placed(0.542, 0.5633, "parents", [])

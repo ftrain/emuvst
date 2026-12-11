@@ -1,0 +1,31 @@
+spl 2
+# CATALAN, of the COUNTRY family: 116 BPM, straight, 4/4, in G PHR.
+# Run from an empty machine: node tools/genres.js catalan
+use "genres"
+use "grooves"
+
+genre("CATALAN", "COUNTRY")
+tempo(116, 0)
+meter("4/4")
+key("G", "PHR", "PHR")
+harmony("PLAIN", "DEG")
+form("DANCE", 8)
+verse("I V I V")
+chorus("I V I V")
+bridge(cycle("UP45"))
+
+drums({C: backbeat(), H: eighths(), R: "x.xx.xx.x.xx.xx."})
+themes(themes_country())
+
+drummer("DRUM:DRUM KIT", "STD", -1, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 9, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 29, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NYLON", -19, 1)
+colour(0, "OFF", 0, 0, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(3, "OFF", 0, 0, 0, 15, 35, "VIB", 1, "FREE", 8)
+rules(1, 0, 4, ["HUMAN", "LEAN", "HARM"])
+
+began(1970, "Barcelona", "stellate")
+placed(0.3956, 0.4893, "near COUNTRY", ["COUNTRY", "PALM-WINE", "SON CUBANO", "DANZON", "LUNDU", "CUBAN RUMBA"])

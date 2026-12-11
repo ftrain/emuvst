@@ -1,0 +1,31 @@
+spl 2
+# ISORHYTHM, of the BARBERSHOP family: 84 BPM, straight, 4/4, in A# DOR.
+# Run from an empty machine: node tools/genres.js isorhythm
+use "genres"
+use "grooves"
+
+genre("ISORHYTHM", "BARBERSHOP")
+tempo(84, 0)
+meter("4/4")
+key("A#", "DOR", "AEO")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse(cycle("FIFTIES"))
+chorus(cycle("TWOFIVE"))
+bridge(cycle("FOUR"))
+
+drums({})
+themes(themes_barbershop())
+
+drummer("DRUM:PERC KIT", "PERC", 0, 0)
+bass("VOICE:WOW BASS", "BASS", 0, -12, 0)
+chair3("VOICE:CHOIR AAH", "BARITONE", "SINGER", "STAB", -29, 0)
+lead("VOICE:CHOIR AAH", "CHOIR", "SINGER", "HOLD", "NONE", -25, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 35, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 0, 35, "VIB", 1, "FREE", 10)
+rules(0, 1, 3, ["LEAN", "SQUARE", "NOKIT"])
+
+began(1436, "Florence", "stellate")
+placed(0.352, 0.6856, "near BARBERSHOP", ["BARBERSHOP", "PYGMY", "ARS NOVA", "FRANCO-FLEMI", "SKOLION", "SECONDA PRAT"])

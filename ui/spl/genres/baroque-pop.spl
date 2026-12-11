@@ -1,0 +1,31 @@
+spl 2
+# BAROQUE POP, of the CITY POP family: 108 BPM, straight, 4/4, in E ION.
+# Run from an empty machine: node tools/genres.js baroque-pop
+use "genres"
+use "grooves"
+
+genre("BAROQUE POP", "CITY POP")
+tempo(108, 0)
+meter("4/4")
+key("E", "ION", "ION")
+harmony("SEVENS", "DEG")
+form("SONG", 8)
+verse("I VI II V I VI IV V")
+chorus("I VI II V I VI IV V")
+bridge(cycle("UP45"))
+
+drums({K: "x.....x.x.......", S: backbeat(), R: offbeats()})
+themes(themes_city_pop())
+
+drummer("DRUM:DRUM KIT", "STD", 1, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 26, 0)
+chair3("VOICE:CHOIR AAH", "CHOIR", "SINGER", "STAB", -7, 0)
+lead("VOICE:CHOIR AAH", "CHOIR", "SINGER", "VARY", "NONE", -22, 1)
+colour(0, "SOFT", 30, 60, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 40, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 90, 30, 10, 35, "TREM", 20, "8", -12)
+colour(3, "OFF", 0, 0, 30, 15, 40, "VIB", 1, "FREE", 10)
+rules(0, 0, 4, ["HUMAN", "LEAN", "SPLIT"])
+
+began(1966, "Los Angeles", "stellate")
+placed(0.3572, 0.6295, "parents", ["CITY POP", "VERSAILLES", "EPICHYBRID", "TROPICALIA", "DUSSELDORF", "CANTOPOP"])
