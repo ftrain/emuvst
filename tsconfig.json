@@ -33,6 +33,7 @@
     "ui/types/hires-a.d.ts",
     "ui/types/hires-b.d.ts",
     "ui/types/shell.d.ts",
+    "ui/types/lores.d.ts",
     "ui/os/host/host.js",
     "ui/os/doc/ops.js",
     "ui/os/doc/names.js",
@@ -125,6 +126,7 @@
     "ui/os/host/browser.js",
     "ui/web-backend.js",
     "ui/os/video/vse.js",
-    "ui/compute.js"
+    "ui/compute.js",
+    "ui/os/lores/lo-kit.js"
   ]
 }

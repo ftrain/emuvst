@@ -310,8 +310,8 @@ interface UiState {
   lo: {
     on: number; tab: string; card: string; view: Record<string, string>; set: number; master: number; zoom: number;
     sx: number; sy: number; vy: number; vyt?: number; page: number; scene: number; len: number; explain: number;
-    tip: { text: string; id: string; h?: unknown } | null; sheet: LoSheet | null; pad: number; oct: number; last: string;
-    scr: Record<string, FingerScroll>; numpad: { title: string; s: string; h: unknown } | null; shift: number; sel: number;
+    tip: { text: string; id: string; h?: Region } | null; sheet: LoSheet | null; pad: number; oct: number; last: string;
+    scr: Record<string, FingerScroll>; numpad: { title: string; s: string; h: LoValueHooks } | null; shift: number; sel: number;
     alone: number; lane: number; fx: number; dtool?: number;
   };
   // set by the pages when first used

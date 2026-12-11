@@ -19,7 +19,7 @@ LO.btn = (id, x, y, w, h, o) => K.button(id, x, y, w, h, Object.assign({ font: '
 // columns as wide as their words ask: needs[i] px each, what is left over shared out equally (when there is not the
 // room for every need, each gives up the same share). [[x, w], ...] as K.cols gives
 LO.fitCols = (x, w, needs, gap = 2) => {
-  const n = needs.length, room = w - gap * (n - 1), spare = (room - needs.reduce((a, q) => a + q, 0)) / n, out = [];
+  const n = needs.length, room = w - gap * (n - 1), spare = (room - needs.reduce((a, q) => a + q, 0)) / n, out = /** @type {[number, number][]} */ ([]);
   let acc = 0, cx = x;
   needs.forEach((q, i) => { acc += q + spare; const x1 = i === n - 1 ? x + w : x + Math.round(acc) + gap * i; out.push([cx, x1 - cx]); cx = x1 + gap; });
   return out;
@@ -28,10 +28,10 @@ LO.fitCols = (x, w, needs, gap = 2) => {
 // fit: LO.cut(s, w). LO.short: the whole name where it fits, else its first word, cut. LO.name2 draws it on two lines,
 // its first word over the rest (CLOSED HAT on a drum pad: CLOSE over HAT); cy is the middle of the first line, and a
 // name of one word leaves the second empty. A drum pad's name is its sound's, and the tip has it whole
-LO.cut = (s, w, f = 'small') => { s = String(s); while (s.length > 1 && G.tw(s, f) > w) s = s.slice(0, -1); return s.trim(); };
-LO.short = (s, w, f = 'small') => { s = String(s); return G.tw(s, f) <= w ? s : LO.cut(s.split(' ')[0], w, f); };
-LO.name2 = (id, x, cy, w, s, c, o = {}) => {
-  s = String(s); const sp = s.indexOf(' '), one = sp < 0 || o.one, a = LO.cut(one ? s : s.slice(0, sp), w), b = one ? '' : LO.cut(s.slice(sp + 1), w);
+LO.cut = (s0, w, f = 'small') => { let s = String(s0); while (s.length > 1 && G.tw(s, f) > w) s = s.slice(0, -1); return s.trim(); };
+LO.short = (s0, w, f = 'small') => { const s = String(s0); return G.tw(s, f) <= w ? s : LO.cut(s.split(' ')[0], w, f); };
+LO.name2 = (id, x, cy, w, s0, c, o = {}) => {
+  const s = String(s0), sp = s.indexOf(' '), one = sp < 0 || o.one, a = LO.cut(one ? s : s.slice(0, sp), w), b = one ? '' : LO.cut(s.slice(sp + 1), w);
   K.label(id, x, cy, w, a, c, 'small', 'center');
   if (b) K.label(id + '.2', x, cy + 11, w, b, c, 'small', 'center');
 };
@@ -41,12 +41,12 @@ LO.title = (x, y, w, s, c = 'ink') => K.elide('lo.h:' + s, x, y, w, s, c, 'title
 LO.head = (id, x, y, w, s) => { K.elide(id, x + 2, y + 6, w - 4, s, 'g4', 'small'); const tw = Math.min(w - 4, Math.ceil(G.tw(s, 'small'))); G.fill(x + tw + 8, y + 6, Math.max(0, w - tw - 10), 1, 'faceLo'); };
 
 // what a value control carries for the long press (TYPE, RESET) and the number pad: o is C.bind's
-const valueHooks = o => ({ get: o.get, set: v => { v = clamp(Math.round(v / (o.step || 1)) * (o.step || 1), o.min, o.max); if (v !== o.get()) o.set(v); }, min: o.min, max: o.max, def: o.def, step: o.step || 1, fmt: o.fmt, dest: o.dest });
+const valueHooks = (/** @type {LoNumOpts} */ o) => ({ get: o.get, set: (/** @type {number} */ v) => { v = clamp(Math.round(v / (o.step || 1)) * (o.step || 1), o.min, o.max); if (v !== o.get()) o.set(v); }, min: o.min, max: o.max, def: o.def, step: o.step || 1, fmt: o.fmt, dest: o.dest });
 
 // a number, its value large: a drag to the right raises it (left lowers it; up and down scroll the list it is in), a
 // tap opens the number pad. o is C.bind's (and label)
 LO.num = (id, x, y, w, h, o) => {
-  const v = o.get(), act = K.isDrag(id) && K.drag.moved, off = K.ghosted(o);
+  const v = o.get(), act = K.isDrag(id) && /** @type {KitDrag} */ (K.drag).moved, off = K.ghosted(o);
   if (off) K.ghostBox(x, y, w, h); else K.sunken(x, y, w, h, act ? 'select' : 'paper');
   // (its label at the top left, its value beside it on the right in a row's height, or large under it in a taller box)
   const vs = o.fmt ? o.fmt(v) : String(v), big = h >= 34 && G.tw(vs, 'title') <= w - 6, lw = o.label ? Math.ceil(G.tw(o.label, 'small')) : 0, side = !big && !!o.label && lw + 6 + Math.ceil(G.tw(vs, 'small')) <= w - 8;
@@ -56,10 +56,10 @@ LO.num = (id, x, y, w, h, o) => {
   if (off) return K.ghostRegion(id, x, y, w, h, o, 'field');
   const hk = valueHooks(o), step = hk.step, range = (o.max - o.min) || 1;
   return K.region(x, y, w, h, Object.assign(hk, { id, cursor: 'ew', kind: 'field', axis: 'x', cmd: o.cmd, args: o.args, tip: o.tip || 'A value',
-    down: () => { K.drag.v0 = o.get(); },
-    move: mx => { const d = K.drag; if (!d.lock) { if (Math.abs(mx - d.x0) < 5) return; d.lock = 1; } const per = Math.max(2, Math.min(12, 160 / (range / step))); hk.set(d.v0 + Math.round((mx - d.x0) / per) * step); },
-    click: (mx, my, d) => { if (d && d.moved) return; LO.numpad(o.label || o.tip || 'A VALUE', hk); },
-    wheel: dd => hk.set(o.get() + dd * step) }));
+    down: () => { /** @type {KitDrag} */ (K.drag).v0 = o.get(); },
+    move: (/** @type {number} */ mx) => { const d = /** @type {KitDrag} */ (K.drag); if (!d.lock) { if (Math.abs(mx - d.x0) < 5) return; d.lock = 1; } const per = Math.max(2, Math.min(12, 160 / (range / step))); hk.set(d.v0 + Math.round((mx - d.x0) / per) * step); },
+    click: (/** @type {number} */ mx, /** @type {number} */ my, /** @type {KitDrag | undefined} */ d) => { if (d && d.moved) return; LO.numpad(o.label || o.tip || 'A VALUE', hk); },
+    wheel: (/** @type {number} */ dd) => hk.set(o.get() + dd * step) }));
 };
 // a value as a bar the width of the row (the machine's bar, K.bar, at a finger's size): drag along it or tap where it
 // should be; up and down scroll the list it is in. o is C.bind's
@@ -69,7 +69,7 @@ LO.bar = (id, x, y, w, h, o, label, col) => K.bar(id, x, y, w, h, Object.assign(
 LO.pick = (id, x, y, w, h, o) => {
   const b = C.bind(o.cmd, o.args || {}), v = LO.getOf(o.cmd, o.args || {}), opts = o.opts || LO.optsOf(o.cmd, o.args || {}), cur = opts[v] != null ? (typeof opts[v] === 'string' ? opts[v] : opts[v].label) : v < 0 ? 'NONE' : String(v); // (no index: none of them, as a box with no preset)
   // (its name has what it asks, up to what the choice shown leaves it, and never less than 45% of the box)
-  const shown = String(o.fmt ? o.fmt(v) : cur), pr = K.isDrag(id) && !K.drag.moved, lw = o.label ? Math.min(Math.ceil(G.tw(o.label, 'small')) + 8, Math.max(Math.floor(w * 0.45), w - 18 - Math.ceil(G.tw(shown, 'small')))) : 0;
+  const shown = String(o.fmt ? o.fmt(v) : cur), pr = K.isDrag(id) && !/** @type {KitDrag} */ (K.drag).moved, lw = o.label ? Math.min(Math.ceil(G.tw(o.label, 'small')) + 8, Math.max(Math.floor(w * 0.45), w - 18 - Math.ceil(G.tw(shown, 'small')))) : 0;
   // can it be chosen now: a value command, with its value (C.bind's); one whose when looks at the choice: not judged by
   // the one shown (C.readsValue); else with its args
   const c = C.get(o.cmd), off = c && (c.value || c.get) ? !!b.disabled : !C.readsValue(o.cmd) && !C.can(o.cmd, o.args || {});
@@ -78,7 +78,7 @@ LO.pick = (id, x, y, w, h, o) => {
   K.elide(id + '.v', x + lw + 2, y + h / 2, w - lw - 16, shown, off ? K.GHOST.ink : 'ink', 'small');
   if (off) { G.icon('caret', x + w - 13, y + (h - 12) / 2, K.GHOST.ink); return K.ghostRegion(id, x, y, w, h, { cmd: o.cmd, args: o.args || {}, tip: b.tip }, 'pick'); }
   G.icon('caret', x + w - 13, y + (h - 12) / 2, 'g3');
-  return K.region(x, y, w, h, { id, cursor: 'finger', kind: 'pick', cmd: o.cmd, args: o.args || {}, cmds: [o.cmd, 'lo.sheet'], leads: o.leads || [].concat(...opts.map(op => (op && op.leads) || [])), tip: b.tip || 'Tap for the choices',
+  return K.region(x, y, w, h, { id, cursor: 'finger', kind: 'pick', cmd: o.cmd, args: o.args || {}, cmds: [o.cmd, 'lo.sheet'], leads: o.leads || /** @type {string[]} */ ([]).concat(...opts.map(op => (typeof op === 'object' && op && op.leads) || [])), tip: b.tip || 'Tap for the choices',
     click: (mx, my, d) => { if (d && d.moved) return; C.exec('lo.sheet', { kind: 'pick', cmd: o.cmd, args: o.args || {}, title: o.label || '' }); } });
 };
 // the choices of a command: its value's choices, or LO.opts[cmd](args) for one that takes a number from a list
@@ -88,7 +88,7 @@ LO.gets = {};
 LO.getOf = (cmd, args) => LO.gets[cmd] ? LO.gets[cmd](args || {}) : C.bind(cmd, args || {}).get();
 // a choice's icon on LO-RES, where a command's choices have pictures (the effects): LO.icons[cmd](label) -> icon name or null
 LO.icons = {};
-LO.optsOf = (cmd, args) => { if (LO.opts[cmd]) return LO.opts[cmd](args || {}); const b = C.bind(cmd, args || {}), ic = LO.icons[cmd]; if (b.opts && ic) return b.opts.map((/** @type {any} */ o) => { const label = typeof o === 'object' ? o.label : String(o); return { label, icon: ic(label) }; }); return b.opts || (b.max != null && b.max - b.min <= 64 ? Array.from({ length: b.max - b.min + 1 }, (_, i) => String(b.min + i)) : []); };
+LO.optsOf = (cmd, args) => { if (LO.opts[cmd]) return LO.opts[cmd](args || {}); const b = C.bind(cmd, args || {}), ic = LO.icons[cmd]; if (b.opts && ic) return b.opts.map((/** @type {any} */ o) => { const label = typeof o === 'object' ? o.label : String(o); return { label, icon: ic(label) }; }); return b.opts || (b.max != null && b.min != null && b.max - b.min <= 64 ? Array.from({ length: b.max - b.min + 1 }, (_, i) => String(/** @type {number} */ (b.min) + i)) : []); };
 
 // ======================================================================= a list that scrolls under a finger
 // The rows are drawn by draw(y0) from y0 (the top of the content); a drag up or down anywhere on it scrolls it, even
@@ -109,7 +109,7 @@ LO.scroller = (id, r, contentH, draw, o = {}) => {
   const iw = LO.innerW(r, contentH);
   const host = K.region(r.x, r.y, iw, r.h, { id, cursor: 'ns', cmd: 'view.scroll', axis: 'y', tip: o.tip || 'Scroll',
     down: () => { s.v = 0; if (K.drag) K.drag.lt = K.now(); },
-    move: (mx, my, dx, dy) => { const d = K.drag, t = K.now(), dt = Math.max(16, t - (d.lt || t)); s.y = clamp(s.y - dy, 0, max); s.v = 0.5 * s.v + 0.5 * (-dy / dt); d.lt = t; },
+    move: (mx, my, dx, dy) => { const d = /** @type {KitDrag} */ (K.drag), t = K.now(), dt = Math.max(16, t - (d.lt || t)); s.y = clamp(s.y - dy, 0, max); s.v = 0.5 * s.v + 0.5 * (-dy / dt); d.lt = t; },
     up: () => { if (Math.abs(s.v) < 0.05) { s.v = 0; if (snap) s.y = clamp(Math.round(s.y / snap) * snap, 0, max); } },
     wheel: d => { s.v = 0; s.y = clamp(s.y - d * (snap || 20), 0, max); } });
   // a control half out of view: only its visible part takes a press (and it is not linted as small: it is cut)
@@ -139,11 +139,14 @@ const TEXT_LH = 12;
 // (the width a form in r wraps its words in: for a page that wraps its own, a manual's paragraphs, so a line is not
 // wrapped twice)
 LO.textW = r => r.w - K.SB() - LO.GAP - 6;
-const textLines = (rw, w) => { if (!rw._l || rw._w !== w || rw._s !== rw.text) { rw._w = w; rw._s = rw.text; rw._l = G.wrap(String(rw.text), w - 6, 'small').slice(0, 3); } return rw._l; };
-const rowH = (rw, w) => rw.head ? 14 : rw.text != null ? TEXT_LH * Math.max(1, textLines(rw, w).length) : rw.h || LO.ROW;
+const textLines = (/** @type {LoRow} */ rw, /** @type {number} */ w) => { if (!rw._l || rw._w !== w || rw._s !== rw.text) { rw._w = w; rw._s = rw.text; rw._l = G.wrap(String(rw.text), w - 6, 'small').slice(0, 3); } return rw._l; };
+const rowH = (/** @type {LoRow} */ rw, /** @type {number} */ w) => rw.head ? 14 : rw.text != null ? TEXT_LH * Math.max(1, textLines(rw, w).length) : rw.h || LO.ROW;
+// a value command bound for a bar or a number: its range is there (its label is the cell's)
+const bound = (/** @type {string} */ cmd, /** @type {CommandArgs | undefined} */ args) => /** @type {Omit<CommandBinding, 'label' | 'min' | 'max' | 'disabled'> & { min: number, max: number, disabled?: boolean }} */ (C.bind(cmd, args || {}));
+/** @param {string} id @param {LoRow} c @param {number} x @param {number} y @param {number} w @param {number} h */
 function cell(id, c, x, y, w, h) {
-  if (c.bar) return LO.bar(id, x, y, w, h, Object.assign(C.bind(c.bar, c.args || {}), c.o || {}), c.label != null ? c.label : C.labelOf(c.bar, c.args || {}), c.col);
-  if (c.num) return LO.num(id, x, y, w, h, Object.assign(C.bind(c.num, c.args || {}), { label: c.label != null ? c.label : C.labelOf(c.num, c.args || {}) }, c.o || {}));
+  if (c.bar) return LO.bar(id, x, y, w, h, Object.assign(bound(c.bar, c.args), c.o || {}), c.label != null ? c.label : C.labelOf(c.bar, c.args || {}), c.col);
+  if (c.num) return LO.num(id, x, y, w, h, Object.assign(bound(c.num, c.args), { label: c.label != null ? c.label : C.labelOf(c.num, c.args || {}) }, c.o || {}));
   if (c.pick) return LO.pick(id, x, y, w, h, { cmd: c.pick, args: c.args, label: c.label != null ? c.label : C.labelOf(c.pick, c.args || {}), opts: c.opts, fmt: c.fmt });
   if (c.field) return K.textField(id, x, y, w, h, Object.assign(C.bind(c.field, c.args || {}), { max: c.max || 20, font: 'small', elide: true, upper: c.upper }));
   if (c.btn) { const b = Object.assign({ icon: null }, c.btn);
@@ -157,12 +160,12 @@ function cell(id, c, x, y, w, h) {
 // A wide screen (LO.W 360 and up, a form LO.PAIR_W wide) puts two single values side by side (a bar, a number, a
 // choice): more of a page at once. o.pair: false keeps one a row. Each keeps its id (id + '.' + its row).
 LO.PAIR_W = 340;
-const one = rw => !rw.head && rw.text == null && !rw.row && !rw.h && !rw.wide && !!(rw.bar || rw.num || rw.pick || rw.draw); // (a drawn cell of a row's height: a bar; o.wide keeps one whole)
-LO.form = (id, r, rows, o = {}) => {
-  rows = rows.filter(Boolean);
-  const pair = o.pair !== false && r.w >= LO.PAIR_W, lines = [];
+const one = (/** @type {LoRow} */ rw) => !rw.head && rw.text == null && !rw.row && !rw.h && !rw.wide && !!(rw.bar || rw.num || rw.pick || rw.draw); // (a drawn cell of a row's height: a bar; o.wide keeps one whole)
+LO.form = (id, r, rows0, o = {}) => {
+  const rows = /** @type {LoRow[]} */ (rows0.filter(Boolean));
+  const pair = o.pair !== false && r.w >= LO.PAIR_W, lines = /** @type {[number, LoRow][][]} */ ([]);
   rows.forEach((rw, i) => { const last = lines[lines.length - 1]; if (pair && one(rw) && last && last.length === 1 && one(last[0][1])) last.push([i, rw]); else lines.push([[i, rw]]); });
-  const tw = r.w - K.SB() - LO.GAP, lineH = ln => rowH(ln[0][1], tw), total = lines.reduce((a, ln) => a + lineH(ln) + LO.GAP, 0);
+  const tw = r.w - K.SB() - LO.GAP, lineH = (/** @type {[number, LoRow][]} */ ln) => rowH(ln[0][1], tw), total = lines.reduce((a, ln) => a + lineH(ln) + LO.GAP, 0);
   return LO.scroller(id, r, total, y0 => {
     let y = y0;
     const x = r.x, w = LO.innerW(r, total);
@@ -173,7 +176,7 @@ LO.form = (id, r, rows, o = {}) => {
         else { const [i, rw] = ln[0], rid = id + '.' + i;
           if (rw.head) LO.head(rid, x, y, w, rw.head);
           else if (rw.text != null) textLines(rw, tw).forEach((ln2, k) => K.elide(k ? rid + '.' + k : rid, x + 3, y + TEXT_LH / 2 + k * TEXT_LH, w - 6, ln2, rw.col || 'ink', 'small'));
-          else if (rw.row) { const cs = K.cols(x, w, rw.row.map(c => c.w || '1fr'), LO.GAP); rw.row.forEach((c, j) => c && cell(rid + '.' + j, c, cs[j][0], y, cs[j][1], h)); }
+          else if (rw.row) { const cs = K.cols(x, w, rw.row.map(c => (c && c.w) || '1fr'), LO.GAP); rw.row.forEach((c, j) => c && cell(rid + '.' + j, c, cs[j][0], y, cs[j][1], h)); }
           else cell(rid, rw, x, y, w, h); }
       }
       y += h + LO.GAP;
@@ -226,9 +229,9 @@ LO.drawKeyboard = () => {
   G.fill(0, 0, W, H, 'g2');
   K.region(0, 0, W, H, { id: 'lo.kb.bg', keepEdit: true, cmd: 'text.type', tip: 'Letters' });
   const title = d ? d.title : (ed.o && ed.o.title) || 'TYPE';
-  K.elide('lo.kb.t', 6, 5, W - 12, title, 'white', 'small');
+  K.elide('lo.kb.t', 6, 5, W - 12, title || '', 'white', 'small');
   K.textBox('lo.kb.field', 4, 11, W - 8, KH, Object.assign({}, ed.o, { font: 'title', editOf: ed.id, placeholder: null, elide: false, tip: 'Tap to put the caret there' }), !!ed.multi);
-  const type = key => K.key({ key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, preventDefault() {} });
+  const type = (/** @type {string} */ key) => K.key({ key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, preventDefault() {} });
   const cs = K.cols(2, W - 4, Array(10).fill('1fr'), 2);
   KEYS.forEach((row, j) => [...row].forEach((ch, i) => {
     const c = lower ? ch.toLowerCase() : ch;
@@ -236,7 +239,7 @@ LO.drawKeyboard = () => {
   }));
   // the editing row
   const ey = Y0 + 4 * P, es = K.cols(2, W - 4, [30, 30, '2fr', '1fr', '1fr', '1fr'], 2), has = ed.anchor !== ed.caret;
-  const edit = (k, i, o) => LO.btn('lo.kb.' + k, es[i][0], ey, es[i][1], KH, Object.assign({ keepEdit: true, cmd: 'text.type' }, o));
+  const edit = (/** @type {string} */ k, /** @type {number} */ i, /** @type {ButtonOpts} */ o) => LO.btn('lo.kb.' + k, es[i][0], ey, es[i][1], KH, Object.assign({ keepEdit: true, cmd: 'text.type' }, o));
   edit('left', 0, { icon: 'left', tip: 'The caret left', click: () => K.editCmd('left') });
   edit('right', 1, { icon: 'right', tip: 'The caret right', click: () => K.editCmd('right') });
   edit('all', 2, { label: 'SELECT ALL', tip: 'Select all the text', click: () => K.editCmd('selectAll') });
@@ -262,12 +265,12 @@ LO.drawMenu = () => {
   const W = G.W, H = G.H, top = 29;
   G.fill(0, 0, W, H, 'g2');
   K.region(0, 0, W, H, { id: 'menu.bg' });
-  const title = (m.title || (C.get(m.cmd) ? C.labelOf(m.cmd, {}) : '') || 'CHOOSE');
+  const title = (m.title || (m.cmd && C.get(m.cmd) ? C.labelOf(m.cmd, {}) : '') || 'CHOOSE');
   K.elide('lo.mn.t', 6, 15, W - 44, title, 'white', G.tw(title, 'title') <= W - 44 ? 'title' : 'small'); // (a long one: whole, at the size of the other words)
   LO.btn('lo.mn.x', W - 32, 1, 30, 26, { label: '', icon: 'del', cmd: 'menu.choose', tip: 'Close the list', click: () => { K.menu = null; } });
   const items = m.opts.map((op, i) => Object.assign({ i }, typeof op === 'string' ? { label: op } : op));
-  LO.list('lo.mn', { x: 0, y: top, w: W, h: H - top }, items.map(it => it.sep ? (it.label ? { head: it.label } : null) : { label: it.label || '', short: it.cmd && C.get(it.cmd) ? () => C.buttonOpts(it.cmd, it.args).label : null, hint: it.hint, icon: it.icon, on: it.i === m.cur, disabled: it.disabled, cmd: it.cmd || m.cmd || 'menu.choose',
-    act: () => { const mm = K.menu; K.menu = null; if (!it.disabled) mm.set(it.i); K.onEdit(); } }).filter(Boolean), { state: m.sc = m.sc || { y: 0, v: 0 } });
+  LO.list('lo.mn', { x: 0, y: top, w: W, h: H - top }, /** @type {LoItem[]} */ (items.map(it => it.sep ? (it.label ? { head: it.label } : null) : { label: it.label || '', short: it.cmd && C.get(it.cmd) ? () => C.buttonOpts(/** @type {string} */ (it.cmd), it.args).label : null, hint: it.hint, icon: it.icon, on: it.i === m.cur, disabled: it.disabled, cmd: it.cmd || m.cmd || 'menu.choose',
+    act: () => { const mm = K.menu; K.menu = null; if (!it.disabled && mm) mm.set(it.i); K.onEdit(); } }).filter(Boolean)), { state: m.sc = m.sc || { y: 0, v: 0 } });
   K.overlayBegin(0);
 };
 
@@ -280,8 +283,8 @@ let lastTap = { id: '', t: 0 };
 LO.list = (id, r, items, o = {}) => {
   const per = o.per || (r.w >= 396 ? 3 : 2), RH = 26; // (two columns; three on a wide screen)
   // the layout: heads take a line of their own (laid out twice: the second time in the width the bar leaves)
-  let at = [], total = 0;
-  const lay = rw => { const cw = Math.floor((rw - 4 - 6) / per); at = []; let col = 0, y = 0;
+  let at = /** @type {(Rect & { it: LoItem })[]} */ ([]), total = 0;
+  const lay = (/** @type {number} */ rw) => { const cw = Math.floor((rw - 4 - 6) / per); at = []; let col = 0, y = 0;
     items.forEach(it => { if (it.head) { if (col) { y += RH + 2; col = 0; } at.push({ x: 0, y, w: rw - 8, h: 14, it }); y += 16; return; } at.push({ x: col * (cw + 2), y, w: cw, h: RH, it }); col++; if (col === per) { col = 0; y += RH + 2; } });
     total = y + (col ? RH + 2 : 0) + 2; };
   lay(r.w); lay(LO.innerW(r, total));
@@ -290,19 +293,19 @@ LO.list = (id, r, items, o = {}) => {
       const x = r.x + 2 + a.x, yy = y0 + 2 + a.y, it = a.it, rid = id + '.' + k;
       if (yy + a.h < r.y - 2 || yy > r.y + r.h + 2) return;
       if (it.head) { LO.head(rid, x, yy, a.w, it.head); return; }
-      const ok = !it.disabled && (!it.cmd || it.act || C.when(it.cmd, it.args || {})), pr = K.isDrag(rid) && !K.drag.moved, on = !!it.on;
+      const ok = !it.disabled && (!it.cmd || it.act || C.when(it.cmd, it.args || {})), pr = K.isDrag(rid) && !/** @type {KitDrag} */ (K.drag).moved, on = !!it.on;
       K.bevel3(x, yy, a.w - 1, RH, pr, on ? 'select' : pr ? 'g11' : 'g12');
       let tx = x + 5;
       if (it.col) { G.fill(x + 3, yy + 3, K.STRIPE, RH - 6, it.col); tx += 6; }
       if (it.icon && G.hasIcon(it.icon)) { G.icon(it.icon, tx, yy + 7, !ok ? 'g7' : on ? 'white' : 'ink', null, 12); tx += 15; }
       // (the name first: the hint has what the name leaves, whole, or cut where four letters of it still show; else none)
-      const room = a.w - (tx - x) - 6, lab = it.short && G.tw(it.label, 'small') > room ? it.short() || it.label : it.label, free = room - Math.ceil(G.tw(lab, 'small')) - 6, hn = it.hint ? Math.ceil(G.tw(it.hint, 'small')) + 4 : 0;
+      const room = a.w - (tx - x) - 6, lab = (it.short && G.tw(it.label || '', 'small') > room ? it.short() || it.label : it.label) || '', free = room - Math.ceil(G.tw(lab, 'small')) - 6, hn = it.hint ? Math.ceil(G.tw(it.hint, 'small')) + 4 : 0;
       const hw = !hn ? 0 : free >= hn ? hn : free >= Math.ceil(G.tw('MMMM…', 'small')) ? free : 0;
       K.elide(rid + '.l', tx, yy + RH / 2, a.w - (tx - x) - hw - 6, lab, !ok ? 'g7' : on ? 'white' : 'ink', 'small');
-      if (hw) K.elide(rid + '.h', x + a.w - hw - 4, yy + RH / 2, hw, it.hint, on ? 'white' : 'g6', 'small', 'right');
+      if (hw) K.elide(rid + '.h', x + a.w - hw - 4, yy + RH / 2, hw, it.hint || '', on ? 'white' : 'g6', 'small', 'right');
       K.region(x, yy, a.w - 1, RH, { id: rid, cursor: 'finger', cmd: it.cmd || 'list.choose', cmds: it.cmds, args: it.args, leads: it.leads, tip: it.tip || (it.cmd ? C.tipOf(it.cmd, it.args || {}) : it.label),
-        click: (mx, my, d) => { if (d && d.moved) return; lastTap = { id: rid, t: K.now() }; if (!ok) { K.say((it.cmd && C.whyNot(it.cmd, it.args || {})) || 'Not here'); return; } if (o.after) o.after(it); if (it.act) it.act(); else C.exec(it.cmd, it.args || {}); },
-        dbl: it.dbl ? () => { if (lastTap.id !== rid || K.now() - lastTap.t > 450) return; lastTap = { id: '', t: 0 }; it.dbl(); } : null });
+        click: (mx, my, d) => { if (d && d.moved) return; lastTap = { id: rid, t: K.now() }; if (!ok) { K.say((it.cmd && C.whyNot(it.cmd, it.args || {})) || 'Not here'); return; } if (o.after) o.after(it); if (it.act) it.act(); else if (it.cmd) C.exec(it.cmd, it.args || {}); },
+        dbl: it.dbl ? () => { if (lastTap.id !== rid || K.now() - lastTap.t > 450) return; lastTap = { id: '', t: 0 }; if (it.dbl) it.dbl(); } : null });
     });
   }, { snap: RH + 2, state: o.state });
 };
