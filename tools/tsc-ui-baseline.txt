@@ -1,13 +1,3 @@
-ui/os/lores/lo-arrange.js: TS2339: Property 'color' does not exist on type '{}'.
-ui/os/lores/lo-arrange.js: TS2339: Property 'color' does not exist on type '{}'.
-ui/os/lores/lo-arrange.js: TS2339: Property 'color' does not exist on type '{}'.
-ui/os/lores/lo-arrange.js: TS2339: Property 'id' does not exist on type '{}'.
-ui/os/lores/lo-arrange.js: TS2339: Property 'mode' does not exist on type '{}'.
-ui/os/lores/lo-arrange.js: TS2339: Property 'posSteps' does not exist on type '{}'.
-ui/os/lores/lo-arrange.js: TS2345: Argument of type 'Scene | { pats: any[]; }' is not assignable to parameter of type 'Scene'.
-ui/os/lores/lo-arrange.js: TS2769: No overload matches this call.
-ui/os/lores/lo-arrange.js: TS2769: No overload matches this call.
-ui/os/lores/lo-arrange.js: TS2769: No overload matches this call.
 ui/os/lores/lo-mix.js: TS2339: Property 'name' does not exist on type '{}'.
 ui/os/lores/lo-mix.js: TS2339: Property 'sync' does not exist on type '{}'.
 ui/os/lores/lo-mix.js: TS2339: Property 'type' does not exist on type '{}'.
