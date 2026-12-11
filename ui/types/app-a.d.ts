@@ -363,7 +363,7 @@ interface DeskMixTrack {
   eq: EqSettings | null; inserts: Insert[]; strips: (PadStrip | null)[];
 }
 /** a mix, as A/B keeps it: every strip, the GROUPs, the effects, the master section and level */
-interface DeskMix { tracks: DeskMixTrack[]; groups: Group[]; fx: FxSlot[] | undefined; mix: Record<string, unknown>; master: number | undefined }
+interface DeskMix { tracks: DeskMixTrack[]; groups: Group[]; fx: SongFx[] | undefined; mix: Record<string, unknown>; master: number | undefined }
 /** a command with a get of its own (C.get of one) */
 type GettableCommand = CommandSpec & { get(ctx: CommandCtx, args: CommandArgs): unknown };
 /** a get/run command bound for a bar (A.bindRun) */
