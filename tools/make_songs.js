@@ -9,7 +9,8 @@
 //   euclid.json       polyrhythmic euclidean percussion
 //   band-*.json, chant-beat.json   made by the Stellate band composer (ui/stellate.js)
 //   fifty-hertz.json  FIFTY HERTZ: the music driver (section 24), a STELLATE 84 tune (tools/c64_song.js)
-//   channel-88.json, karaoke-mall.json   the doomed workstation's: its last singers and its bad effects (tools/doomed_songs.js)
+//   channel-88.json, karaoke-mall.json   the doomed workstation's: its last singers and its bad effects (written in SPL:
+//                     ui/spl/songs/channel-88.spl, karaoke-mall.spl; listed here, see the SPL songs below)
 //   init.json         the empty song to start from
 //   index.json        what is here
 //   node tools/make_songs.js
@@ -516,8 +517,7 @@ write('river.json', river(), 'demo', 'The demo on eight tracks. D dorian: intro,
 // machine by tools/spl.js, with every command's checks), and the song is what that run leaves
 { const out = path.join(OUT, 'new-river.json');
   require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'spl.js'), path.join(UI, 'spl', 'songs', 'new-river.spl'), out], { stdio: 'pipe' });
-  const song = JSON.parse(fs.readFileSync(out, 'utf8')); song.tracks.forEach(t => { if (t.mode === 3) t.follow = 'OFF'; }); // (a drum track follows nothing: tools/check_content.js)
-  fs.writeFileSync(out, JSON.stringify(song));
+  const song = JSON.parse(fs.readFileSync(out, 'utf8'));
   const bars = song.sections.reduce((a, x) => a + (x.bars || 1) * (x.repeat || 1), 0), secs = Math.round(bars * 4 * 60 / song.bpm);
   idx.push({ file: 'new-river.json', name: song.name, kind: 'demo', about: 'The tour of the machine, written in SPL. A sung verse and chorus, a drop into the STELLATE 84, and karaoke on VID.', bpm: song.bpm, bars, length: Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'), tracks: song.tracks.length }); }
 write('acid-jam.json', acidJam(), 'showcase', 'An 808 kit with 909 hats, a sliding 303 bass, a second 303 from the ACID mangle, a sub and rave stabs. SUBs vary the hats and the 303 each time round.', require('./acid_subs.js'));

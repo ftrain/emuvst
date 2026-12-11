@@ -59,12 +59,8 @@ def pattern(name, steps, notes)
   pattern.len value=steps
   note.add notes=notes
 end
-# a drum track (a drum track does not follow the chords, and FOLLOW can only be set on a pitched one: so it is made
-# pitched for a moment)
+# a drum track (its FOLLOW is OFF: a drum track follows nothing)
 def drums(t, name, kit, level, sends)
-  track.select t=t
-  track.mode v=0
-  track.follow t=t value=0
   setup(t, 2, name, level, sends)
   preset.load for="kit" name=kit t=t
 end

@@ -1293,7 +1293,7 @@ module.exports = (H, assert) => {
     H.key('a', { metaKey: true }); H.type('glo-ri-a'); assert.strictEqual(K.edit.value, 'glo-ri-a', 'Cmd+A then typing replaces the text');
     K.cancelEdit(); K.dialog = null; H.frames(1);
     // a part that sings these words follows at once
-    const ch = M.song.tracks.findIndex(x => x.name === 'CHOIR'); V.selectTrack(ch); C.exec('pattern.new'); C.exec('note.add', { notes: [{ s: 6, n: 55, l: 2 }] }); C.exec('track.wordsFrom', { value: t }); V.selectTrack(t); H.frames(1);
+    const ch = M.song.tracks.findIndex(x => x.name === 'CHOIR'); V.selectTrack(ch); C.exec('pattern.new'); C.exec('note.add', { notes: [{ s: 6, n: 55, l: 2 }] }); C.exec('track.wordsFrom', { value: t + 1 }); V.selectTrack(t); H.frames(1);
     H.clickId('wd.w' + ons()[3]); H.type('home'); H.key('Enter');
     assert(await H.until(() => { const x = W.notes(ch, M.song.tracks[ch].cur)[0]; return !!x && x.from === t && x.w === 'home'; }), 'the CHOIR sings home too: ' + JSON.stringify(W.notes(ch, M.song.tracks[ch].cur)[0]));
     // the consonants' edge: dragged earlier, as one step

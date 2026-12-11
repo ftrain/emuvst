@@ -38,5 +38,33 @@ module.exports = (H, assert) => {
         const d = apart(a, b); assert(!d, 'they part at ' + d);
       } finally { A.setSong(start); H.frames(1); }
     };
+  // what the demo songs' scripts lean on: a sung line in one note.add, SAME WORDS AS counted as vid.from counts, and
+  // FOLLOW on a drum track (OFF from the start, OFF taken, the rest refused)
+  T['spl: note.add writes the words, track.wordsFrom counts tracks from 1, a drum track follows nothing'] = async () => {
+    const start = V.clone(M.song);
+    try {
+      await C.exec('song.init', {}, { confirmed: true }); H.frames(1);
+      const drums = M.song.tracks.map((t, i) => t.mode === 3 ? i : -1).filter(i => i >= 0);
+      assert(drums.length && drums.every(i => M.song.tracks[i].follow === 'OFF'), 'the empty machine\'s drum tracks follow nothing: ' + drums.map(i => M.song.tracks[i].follow));
+      const r = await window.S88Spl.run([
+        'track.follow t=' + drums[0] + ' value=0',
+        'track.select t=2', 'pattern.len value=16',
+        'note.add notes=[{s: 0, n: 60, l: 2}, {s: 4, n: 62, l: 2}, {s: 4, n: 55, l: 2}, {s: 8, n: 64, l: 4, w: "home"}] words="wea- ther"',
+        'track.select t=3', 'note.add notes=[{s: 0, n: 48, l: 2}]', 'track.wordsFrom value=3',
+      ].join('\n'), A.splHost);
+      assert(r.ok, 'line ' + r.line + ': ' + r.error);
+      const ns = M.song.tracks[2].patterns[M.song.tracks[2].cur].notes, w = ns.map(n => n.w || '');
+      assert.deepStrictEqual(w, ['wea-', 'ther', '', 'home'], 'a syllable an onset (the chord\'s top note), a note\'s own word kept: ' + JSON.stringify(w));
+      assert.strictEqual(M.song.tracks[3].wordsFrom, 2, 'value=3 is the third track (index 2), as vid.from counts');
+      assert.strictEqual(C.describe('track.wordsFrom', {}).value, 3, 'and the control shows the same number');
+      assert(C.exec('track.wordsFrom', { value: 0 }) !== false && M.song.tracks[3].wordsFrom === -1, 'value=0: its own words');
+      assert(C.exec('track.wordsFrom', { value: 4 }) !== false && M.song.tracks[3].wordsFrom === -1, 'itself: no choice, its own');
+      const byName = await window.S88Spl.run('track.wordsFrom value="' + M.song.tracks[2].name + '"', A.splHost);
+      assert(byName.ok && M.song.tracks[3].wordsFrom === 2, 'a track by its name: ' + byName.error);
+      assert(!C.can('track.follow', { t: drums[0], value: 1 }) && /drum track follows nothing/.test(C.whyNot('track.follow', { t: drums[0], value: 1 })), 'DEGREE on a drum track: refused, and why');
+      const bad = await window.S88Spl.run('track.select t=' + drums[0] + '\nnote.add notes=[{s: 0, n: 0}] words="la"', A.splHost);
+      assert(!bad.ok, 'words on a drum track: refused');
+    } finally { A.setSong(start); H.frames(1); }
+  };
   return T;
 };

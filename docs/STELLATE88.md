@@ -122,6 +122,9 @@ New or changed fields over version 1, defaults in brackets:
 - `algo` (0..11) [11 LAYER]. The 8 old algorithms keep their numbers 0..6. New: 7 `RING` (B rings A, D rings C, both heard), 8 `FEEDBACK LOOP` (D feeds A, A>B>C>D, D heard),
   9 `THREE TO ONE` (A, B, C into D), 10 `CHAIN AND CARRIER` (A>B>C heard, D heard).
 - `glide` ms [0], `glideMode` 0 ALWAYS | 1 LEGATO (only overlapping notes) | 2 SLIDE (only notes with `g`) [0].
+  A slide onto a MONO voice already let go (its release still sounding) holds the gate again with that note alone on
+  the voice's key stack, so its off ends the voice (before 2026-12-11 the note let go stayed on the stack and the voice
+  sounded on through rests and into the next section: `s88arrange`).
 - `accent` 0..100 [50]: what an accented note does: louder, the filter envelope deeper and its decay shorter (303).
 - `bits` 8..16 [16], `rate` 0 FULL | 1 32K | 2 22K | 3 11K [0], `law` 0 LINEAR | 1 COMPAND [0]: the voice's word, its
   width, its own clock (a hold at that rate, a choice of grit) and its companding (mu-law, 255); section 20.
@@ -987,7 +990,10 @@ with a FOLLOW, PROGRESSION or THEME mangle read the chord track; written notes p
 
 - `track.follow`: OFF | DEGREE (move notes by scale degree, keeping them in the mode, the default for pitched
   tracks) | SEMITONE (move by the chord root's interval, for riffs that keep their shape) | CHORD TONES (snap each
-  note to the nearest tone of the current chord: pads and comping). Drum tracks never follow.
+  note to the nearest tone of the current chord: pads and comping). Drum tracks never follow: a drum track's FOLLOW
+  is OFF wherever it is made (the empty machine's DRUMS and PERC, `track.add`, `track.mode`, a song loaded without
+  it or with another), `track.follow` takes OFF on one and refuses the rest, and tools/check_content.js holds the
+  demo songs to it.
 - Notes in a pattern are written against the scene's **home chord** (the first chord of its sequence, shown at the
   left of the piano roll); as the chord changes, the engine moves them. The piano roll shows the written notes and,
   as ghosts, what actually sounds under the current chords (the engine's render, as with mangles).
@@ -2765,8 +2771,9 @@ Maybe you could put the words right above the notes and get rid of the whole 'la
   word picked, which opens THE WORD (TYPE IT, EARLIER, LATER, AS THEY COME, SAY IT AS, AS THE DICTIONARY HAS IT, the
   dictionary's others, the language, SAME WORDS AS, SAY IT). The separate LYRIC list view is gone: the roll replaces it.
 - Commands: `words.edit {i}`, `words.open`, `words.set {idxs, syl}`, `note.word {i, value}`, `note.lead {i, value}`,
-  `words.pick {i}`, `words.pron {word, value}`, `words.unpron {word}`, `track.lang`, `track.wordsFrom`, `voice.say`,
-  `menu.words`, `menu.pron`. The engine answers `words(t, p)`, `lyricSplit(text, lang)` and `pron(word, lang)`
+  `words.pick {i}`, `words.pron {word, value}`, `words.unpron {word}`, `track.lang`, `track.wordsFrom {value}` (0 its
+  own words, else the track's number from 1, as `vid.from` and `vid.karaFrom` count), `voice.say`, `menu.words`,
+  `menu.pron`; `note.add {notes, words?}` writes a sung line at once (each note's own `w` kept too). The engine answers `words(t, p)`, `lyricSplit(text, lang)` and `pron(word, lang)`
   (ui/bridge.js). The old `track.lyric` and the WORDS lane are gone.
 
 ![NOTES: HYMN's soprano, her words above her notes](words/words-notes.png)
@@ -4538,7 +4545,8 @@ after each downbeat at CHANCE 100, silent at 0 and when stopped, on a drop and n
 ticks in two seconds, its dropouts, its wobble; AUTO-TALENT's snap, an F# sung as F with the station in C, a G left; the
 SHOEBOX's tail louder than the note; the ring's three dry on a pad's strip; SMART MIX within 1.5 to 2 dB where the
 level is steady. `S88_DOOMED_WAV=<dir> build/s88doomed` writes each on a phrase for listening. Demos: the songs CHANNEL
-88 SIGN-OFF and KARAOKE AT THE MALL (`tools/doomed_songs.js`, written by make_songs.js).
+88 SIGN-OFF and KARAOKE AT THE MALL (written in SPL since section 54: `ui/spl/songs/channel-88.spl` and
+`karaoke-mall.spl`).
 
 ## 38. DRIVER tied to the operators, and the cube made legible (2026-12-06, branch s88-drivecube)
 
@@ -7305,9 +7313,10 @@ taken out):
    `euclid`), then FIFTY HERTZ, the doomed ones, RIVER. A command missing for something a song sets is made first.
    *(EUCLID, ACID JAM, TRANCE GATE and FIFTY HERTZ done: `tests/ui/spl.js` opens each beside its JSON and compares what plays;
    `tools/spl.js` runs one headless. Made on the way: a track's HUMAN and LATE, `track.eq` (a band to a tenth, the
-   corners and the mid's width too), `note.add` keeping a note's slide, accent and the rest, a kit's pad loaded alone
+   corners and the mid's width too), `note.add` keeping a note's slide, accent, words and the rest (and `words=`: a sung line's syllables, one an onset, as `words.set` writes them), a kit's pad loaded alone
    keeping its own note. Their shared words are the `songs` library: `setup`, `tracks`, `sequence`, `beat`, `lane`,
-   `sub`, `part`, `again`, `fade`, `ramp`. The doomed ones and RIVER follow THE CONSOLE.)*
+   `sub`, `part`, `again`, `fade`, `ramp`. The doomed ones are SPL now too (`channel-88.spl`, `karaoke-mall.spl`; their
+   JavaScript, tools/doomed_songs.js, is gone); RIVER follows THE CONSOLE.)*
 5. THE CONSOLE: one typed line on every surface that runs SPL, its output read out (a live region on the accessible
    surface, docs/ACCESSIBLE.md): the whole machine by typing, the way a screen reader user wants it. Next after the
    demo songs (Paul, 2026-12-11: a blind user asks for help or types commands "and we wouldn't be working around the UX

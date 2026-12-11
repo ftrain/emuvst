@@ -93,15 +93,7 @@ def pattern(name, steps, notes)
 end
 # a sung line on the pattern shown: its notes, and WORDS a syllable a note ("wea- ther": a hyphen goes on into the next)
 def sing(notes, words)
-  let first = len(song.tracks[here.track].patterns[here.pattern].notes)
-  note.add notes=notes
-  let idxs = []
-  let syl = []
-  for w in split(words, " ") as i
-    push(idxs, first + i)
-    push(syl, {w: w})
-  end
-  words.set idxs=idxs syl=syl
+  note.add notes=notes words=words
 end
 # the ARP mangle on the pattern shown: up and down, in eighths, one octave
 def arp()
@@ -129,12 +121,8 @@ def changes(k, p)
     end
   end
 end
-# a drum track: its kit, level and sends. (A drum track does not follow the chords, and FOLLOW can only be set on a
-# pitched one: so it is made pitched for a moment)
+# a drum track: its kit, level and sends (its FOLLOW is OFF: a drum track follows nothing)
 def drums(t, name, kit, level, sends)
-  track.select t=t
-  track.mode v=0
-  track.follow t=t value=0
   setup(t, 2, name, level, sends)
   preset.load for="kit" name=kit t=t
 end
@@ -151,7 +139,7 @@ end
 
 # the pattern shown sings track T's words: each note the syllable sounding there as it starts
 def samewords(t)
-  track.wordsFrom value=t
+  track.wordsFrom value=t + 1  # (0: its own; a track by its number from 1, as vid.from and vid.karaFrom)
 end
 
 # ---- the song
