@@ -207,27 +207,34 @@ SH.gradient = (bm, x, y, fg, n, dir, dither) => {
 // spray's place and the dot's number (a try at a time, until one falls inside the circle), so a spray at a place is
 // always the same dots, and a stroke replayed sprays what the preview sprayed
 /** @param {RasterBitmap} bm @param {number} x @param {number} y @param {PaintInk} o @param {number} size @param {number} flow */
-SH.sprayAt = (bm, x, y, o, size, flow) => {
-  const r = Math.max(1, size | 0), d = 2 * r + 1, lim = r * r + r;
-  for (let j = 0; j < flow; ++j) for (let t = 0; t < 8; ++t) {
+SH.sprayAt = (bm, x, y, o, size, flow, puff = 0) => {
+  const r = Math.max(1, size | 0), d = 2 * r + 1, lim = r * r + r, j0 = 64 * (puff | 0);
+  for (let j = j0; j < j0 + flow; ++j) for (let t = 0; t < 8; ++t) {
     const h = SH.hash(x, y, j, t), dx = (h & 0xffff) % d - r, dy = (h >>> 16) % d - r;
     if (dx * dx + dy * dy <= lim) { R.stamp(bm, o.brush, x + dx, y + dy, o.mode, o.fg); break; }
   }
 };
 // AIRBRUSH along the points: a spray at the first, then at steps of half the size along each move (the move's end
-// the last), at most 64 a move. A spray at a place is the same dots each time and reads nothing of the picture, so the
+// the last), at most 64 a move. A point's third number is the puffs sprayed while the pointer rested there (the view
+// counts them, PUFF_MS apart): puff p is FLOW more dots at the place, their own (dot j of puff p is dot 64 p + j of the
+// hash), so a held spray thickens, and puff 0 is the spray as it was. A spray at a place is the same dots each time and reads nothing of the picture, so the
 // same spray twice running is the spray once: the view's pieces (the press, then each move with the point before it,
 // so each sample sprayed twice running) and the stroke replayed whole are the same pixels
 /** @param {RasterBitmap} bm @param {number[][]} pts @param {PaintInk} o */
 SH.spray = (bm, pts, o) => {
   if (!pts.length) return;
   const size = clamp((o.opt && o.opt.size) | 0 || 12, 1, 64), flow = clamp((o.opt && o.opt.flow) | 0 || 6, 1, 64), step = Math.max(1, size >> 1);
-  SH.sprayAt(bm, pts[0][0], pts[0][1], o, size, flow);
+  const puffs = (/** @type {number[]} */ p) => { for (let q = 1, n = clamp((p[2] | 0), 0, SH.PUFFS); q <= n; ++q) SH.sprayAt(bm, p[0], p[1], o, size, flow, q); };
+  SH.sprayAt(bm, pts[0][0], pts[0][1], o, size, flow); puffs(pts[0]);
   for (let i = 1; i < pts.length; ++i) {
     const [ax, ay] = pts[i - 1], [bx, by] = pts[i], k = clamp(Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / step), 1, 64);
     for (let j = 1; j <= k; ++j) SH.sprayAt(bm, ax + fdiv(2 * (bx - ax) * j + k, 2 * k), ay + fdiv(2 * (by - ay) * j + k, 2 * k), o, size, flow);
+    puffs(pts[i]);
   }
 };
+// a held spray: a puff every PUFF_MS, PUFFS at most at one place
+SH.PUFF_MS = 60;
+SH.PUFFS = 255;
 // ======================================================================= the tools
 const first = (/** @type {number[][]} */ pts) => pts[0], last = (/** @type {number[][]} */ pts) => pts[pts.length - 1];
 const OFF_ON = ['OFF', 'ON'];
@@ -235,7 +242,7 @@ const TV = { key: 'tv', label: 'TV ROUND', tip: 'On: a circle round on the TV, s
 const oval = (/** @type {number[][]} */ pts, /** @type {PaintInk} */ o) => { const [cx, cy] = first(pts), [x, y] = last(pts); return [cx, cy].concat(SH.ovalRadii(x - cx, y - cy, (o.opt && o.opt.tv) | 0)); };
 /** @type {PaintTool[]} */
 SH.TOOLS = [
-  { key: 'AIRBRUSH', name: 'AIRBRUSH', icon: 'shSpray', order: 15, kind: 'free', cursor: 'cross', tip: 'Spray the brush in dots round the pointer as it moves',
+  { key: 'AIRBRUSH', name: 'AIRBRUSH', icon: 'shSpray', order: 15, kind: 'free', cursor: 'cross', hold: true, tip: 'Spray the brush in dots round the pointer, thicker the longer it rests',
     opts: [{ key: 'size', label: 'SIZE', tip: 'How far from the pointer the dots land, in pixels', def: 12, min: 2, max: 40 },
       { key: 'flow', label: 'FLOW', tip: 'How many dots each move of the pointer sprays', def: 6, min: 1, max: 32 }],
     apply: (bm, pts, o) => SH.spray(bm, pts, o) },

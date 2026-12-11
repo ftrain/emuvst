@@ -107,6 +107,20 @@ T('AIRBRUSH: dots within SIZE of the path, FLOW of them a spray, the same dots f
   const sw = run('AIRBRUSH', [[20, 100], [300, 100]], { opt: { size: 12, flow: 12 } }); for (let x = 20; x < 300; x += 12) { let k = 0; for (let y = 88; y <= 112; ++y) for (let d = 0; d < 12; ++d) if (R.get(sw, x + d, y)) k++; assert(k > 0, 'dots at ' + x); }
   for (let y = 0; y < 200; ++y) for (let x = 0; x < 320; ++x) if (R.get(sw, x, y)) assert(Math.abs(y - 100) <= 12 && x >= 8 && x <= 312, 'near the path');
 });
+T('AIRBRUSH held: a point\'s third number is the puffs sprayed while it rested, more dots each and their own; 0 is the spray as it was; pieces and the whole agree', () => {
+  const o = { opt: { size: 10, flow: 6 } };
+  same(run('AIRBRUSH', [[100, 100, 0]], o), run('AIRBRUSH', [[100, 100]], o), 'no puffs: as before');
+  const counts = [0, 1, 4, 16].map(k => count(run('AIRBRUSH', [[100, 100, k]], o)));
+  assert(counts[0] < counts[1] && counts[1] < counts[2] && counts[2] < counts[3], 'thicker the longer: ' + counts.join(' '));
+  const held = run('AIRBRUSH', [[100, 100, 16]], o); held.px.forEach((v, i) => { if (v) { const dx = i % 320 - 100, dy = ((i / 320) | 0) - 100; assert(dx * dx + dy * dy <= 110, 'within SIZE'); } });
+  // the view's pieces: the press, a puff at a time on the last point (the point again, one more), each move with the
+  // point before it; the stroke replayed whole from its points: the same pixels
+  const pts = [[40, 50], [60, 50, 3], [90, 70], [90, 70, 0], [120, 70, 5]], b = R.make(320, 200), t = tool('AIRBRUSH'), c = ctx('AIRBRUSH', o);
+  t.apply(b, [[40, 50]], c);
+  for (let i = 1; i < pts.length; ++i) { const p = pts[i].slice(0, 2); t.apply(b, [pts[i - 1].slice(0, 2).concat(i > 1 ? [pts[i - 1][2] | 0] : []), p], c); for (let k = 1; k <= (pts[i][2] | 0); ++k) t.apply(b, [p.concat([k])], c); }
+  same(b, run('AIRBRUSH', pts, o), 'the pieces and the whole');
+  assert.deepStrictEqual([SH.PUFF_MS, SH.PUFFS], [60, 255]);
+});
 T('DITHER: the area under the press in the ordered dither of the colour on the background, LEVEL 0 to 16', () => {
   const base = R.make(320, 200); R.box(base, 39, 39, 120, 80, 6); R.box(base, 40, 40, 119, 79, 3, true); // (80 x 40 inside an edge)
   const at = lv => run('DITHER', [[0, 0], [60, 60]], { fg: 1, bg: 2, opt: { level: lv } }, R.copy(base));

@@ -72,13 +72,13 @@ function play() {
 // ======================================================================= the panel
 // a number's value as the bar shows it: TRAILS 64 is ALL, a RAMP below 2 is OFF, the STEPS with their time on the TV
 /** @type {Record<string, (v: number) => string>} */
-const FMT = { trails: v => v >= 64 ? 'ALL' : String(v), ramp: v => v < 2 ? 'OFF' : String(v), n: v => MV.get().still ? String(v) : v + '  ' + (v / (vid.of(M.song).fps || 30)).toFixed(2) + 'S' };
+const FMT = { hold: v => v ? v + '  ' + (v / (vid.of(M.song).fps || 30)).toFixed(2) + 'S' : 'OFF', trails: v => v >= 64 ? 'ALL' : String(v), ramp: v => v < 2 ? 'OFF' : String(v), n: v => MV.get().still ? String(v) : v + '  ' + (v / (vid.of(M.song).fps || 30)).toFixed(2) + 'S' };
 const EASE = [{ label: 'EVEN', tip: 'The steps evenly spaced' }, { label: 'IN', tip: 'Slow away, then quicker' }, { label: 'OUT', tip: 'Quick away, slowing to a stop' }, { label: 'BOTH', tip: 'Slow away, and slowing to a stop' }];
 const WAY = [{ label: 'FROM HERE', tip: 'The move starts at HERE' }, { label: 'TO HERE', tip: 'The move backwards, landing at HERE' }];
-const ROWS = [['x', 'y'], ['dx', 'dy'], ['dz', 'eye'], ['ax', 'ay'], ['az', 'n'], ['trails', 'ramp']];
+const ROWS = [['x', 'y'], ['dx', 'dy'], ['dz', 'eye'], ['ax', 'ay'], ['az', 'n'], ['trails', 'hold'], ['ramp']];
 V.paintPanels.MOVE = (x, y, w, h) => {
   play();
-  const st = MV.get(), pre = MV.pre(), pitch = Math.max(12, Math.min(17, Math.floor((h + 3) / 10))), rh = pitch - 3;
+  const st = MV.get(), pre = MV.pre(), pitch = Math.max(12, Math.min(17, Math.floor((h + 3) / 11))), rh = pitch - 3;
   const half = K.cols(x, w, ['1fr', '1fr'], 4), four = K.cols(x, w, ['1fr', '1fr', '1fr', '1fr'], 2);
   let yy = y;
   // the ready-made moves

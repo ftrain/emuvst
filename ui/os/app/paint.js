@@ -140,7 +140,8 @@ PT.strokeOn = (s, a) => {
   return null;
 };
 /** @param {unknown} p @returns {number[][]} */
-const ptsOf = p => (Array.isArray(p) ? p : []).filter(q => Array.isArray(q) && q.length >= 2).slice(0, 4096).map(q => [clamp(Math.round(+q[0] || 0), -1024, 1024), clamp(Math.round(+q[1] || 0), -1024, 1024)]);
+// (a point's third number, the puffs a held AIRBRUSH sprayed there, is kept when there are any)
+const ptsOf = p => (Array.isArray(p) ? p : []).filter(q => Array.isArray(q) && q.length >= 2).slice(0, 4096).map(q => { const xy = [clamp(Math.round(+q[0] || 0), -1024, 1024), clamp(Math.round(+q[1] || 0), -1024, 1024)], k = clamp(Math.round(+q[2] || 0), 0, 255); return k ? xy.concat([k]) : xy; });
 // the two tools every paint program starts with (the rest: their own files, 43.18)
 PT.tool({ key: 'DRAW', name: 'DRAW', icon: 'pencil', order: 10, kind: 'free', tip: 'Freehand: the brush drawn along the pointer',
   apply: (bm, pts, o) => { if (pts.length === 1) R.stamp(bm, o.brush, pts[0][0], pts[0][1], o.mode, o.fg); for (let i = 1; i < pts.length; ++i) R.brushLine(bm, o.brush, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], o.mode, o.fg); } });

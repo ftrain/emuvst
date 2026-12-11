@@ -101,6 +101,7 @@
         "paint.move.cyclic",
         "paint.move.trails",
         "paint.move.still",
+        "paint.move.hold",
         "paint.move.ramp",
         "paint.move.eye",
         "paint.move.way",

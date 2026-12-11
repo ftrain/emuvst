@@ -32,7 +32,9 @@ interface PaintShapesApi {
   /** GRADIENT's directions */
   DIRS: string[];
   gradient(bm: RasterBitmap, x: number, y: number, fg: number, n: number, dir: number, dither: number): void;
-  sprayAt(bm: RasterBitmap, x: number, y: number, o: PaintInk, size: number, flow: number): void;
+  sprayAt(bm: RasterBitmap, x: number, y: number, o: PaintInk, size: number, flow: number, puff?: number): void;
+  /** a held spray: a puff every PUFF_MS, PUFFS at most at one place */
+  PUFF_MS: number; PUFFS: number;
   spray(bm: RasterBitmap, pts: number[][], o: PaintInk): void;
   /** the tools, as PT.tool is given them */
   TOOLS: PaintTool[];

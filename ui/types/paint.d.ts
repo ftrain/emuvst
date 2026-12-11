@@ -62,6 +62,8 @@ interface PaintTool {
   apply?(bm: RasterBitmap, pts: number[][], o: PaintCtx): void;
   /** draws nothing: its own command, run on release with { pts }; and the band shown while it is dragged */
   cmd?: string; band?: 'box' | 'line';
+  /** while the pointer rests, the view counts puffs on the last point (its third number), PUFF_MS apart, and draws them */
+  hold?: boolean;
   /** its own settings (the TOOL panel): a number up to max, or a choice by place in list */
   opts?: PaintOpt[];
 }

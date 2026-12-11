@@ -38,6 +38,26 @@ module.exports = (H, assert) => {
   // (the points of a drag in a straight line, as the pointer gives them)
   const along = (x0, y0, x1, y1, n = 6) => Array.from({ length: n + 1 }, (_, i) => [Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n)]);
 
+  T['paint-shapes: AIRBRUSH held still sprays on, a puff every PUFF_MS, thicker the longer; the stroke stored is the preview, its points with their puffs, one undo step'] = async () => {
+    const slot = open(), SH = PT.shapes; use('AIRBRUSH', 9); C.exec('paint.opt', { key: 'flow', value: 3 });
+    const t = PT.toolOf('AIRBRUSH'), ap = t.apply, h0 = hist(); let seen = null, n = [];
+    const dots = px => px.reduce((k, v) => k + (v === 9 ? 1 : 0), 0);
+    t.apply = (bm, p, o) => { ap(bm, p, o); seen = bm.px.slice(); };
+    try {
+      H.frames(1); H.down(...at(100, 100)); n.push(dots(seen));
+      for (let i = 0; i < 3; ++i) { H.frames(3); n.push(dots(seen)); }
+      H.move(...at(140, 100)); H.frames(10); n.push(dots(seen));
+    } finally { t.apply = ap; }
+    assert(n[0] > 0 && n[1] > n[0] && n[3] > n[2] && n[4] > n[3], 'more dots as it rests: ' + n.join(' '));
+    let pts = null; const ex = C.exec; C.exec = (id, a, o) => { if (id === 'paint.stroke') pts = a.pts; return ex(id, a, o); };
+    try { H.up(...at(140, 100)); H.frames(1); } finally { C.exec = ex; }
+    assert.strictEqual(hist(), h0 + 1, 'one undo step');
+    assert.strictEqual(pts.length, 2); assert(pts[0][2] >= 6 && pts[1][2] >= 6, 'the puffs on the points: ' + JSON.stringify(pts));
+    assert.strictEqual(Buffer.compare(Buffer.from(seen), Buffer.from(frame())), 0, 'the frame stored is the preview');
+    assert(SH.PUFF_MS > 40, 'a frame of the test clock (40 ms) is less than a puff');
+    V.undo(); defaults(); void slot;
+  };
+
   T['paint-shapes: each shape tool dragged on the canvas makes its shape, the preview is what is stored, one undo step a stroke'] = async () => {
     const slot = open(), h0 = hist();
     assert.strictEqual(px(5, 5), 0, 'a clear frame');

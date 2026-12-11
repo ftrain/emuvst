@@ -37,6 +37,8 @@ MV.SETTINGS = [
   { key: 'cyc', id: 'cyclic', label: 'CYCLIC', tip: 'The last step one short of the end, so the frames loop without a seam', list: OFFON, min: 0, max: 1, def: 0 },
   { key: 'trails', id: 'trails', label: 'TRAILS', tip: 'How many steps before each one are drawn with it (64 is every one)', min: 0, max: 64, def: 0,
     when: () => !MV.get().still, whyNot: 'STILL draws every step into one frame already' },
+  { key: 'hold', id: 'hold', label: 'HOLD', tip: 'Frames after the last step with the brush at rest where it ends, its trail gone', min: 0, max: 63, def: 0,
+    when: () => !MV.get().still, whyNot: 'STILL draws every step into one frame' },
   { key: 'still', id: 'still', label: 'STILL', tip: 'Every step drawn into this frame, a trail on a still picture', list: OFFON, min: 0, max: 1, def: 0 },
   { key: 'ramp', id: 'ramp', label: 'RAMP', tip: 'A run of this many colours from the colour, a step each (0 is off)', min: 0, max: 32, def: 0,
     when: () => PT.modeName() === 'COLOUR', whyNot: 'A ramp colours the brush\'s shape. Choose DRAW MODE COLOUR' },
@@ -73,8 +75,17 @@ MV.poses = (m, to) => {
 };
 // the move drawn into frames: DV.move itself FROM HERE; TO HERE, DV.move's own loop (trails oldest first, STILL, the ramp
 // a step a colour in the order they play) over the poses backwards. Returns the frames it drew in
-MV.draw = (frames, br, m, o, to) => {
-  if (!to) return DV.move(frames, br, m, o);
+MV.draw = (frames, br, m, o, to, hold = 0) => {
+  const out = to ? drawBack(frames, br, m, o) : DV.move(frames, br, m, o), h = clamp(hold | 0, 0, 63);
+  if (m.still || !h || !out.length) return out;
+  // HOLD: the frames after the last step, the brush at its last pose in its last colour, alone
+  const P = MV.poses(m, to), n = P.length, ramp = o.ramp, end = out[out.length - 1];
+  const fg = ramp ? ramp[0] + (n - 1) % (Math.abs(ramp[1] - ramp[0]) + 1) * (ramp[1] >= ramp[0] ? 1 : -1) : o.fg;
+  for (let j = 1; j <= h && frames[end + j]; ++j) { DV.stamp(frames[end + j], br, P[n - 1], Object.assign({}, o, { fg })); out.push(end + j); }
+  return out;
+};
+/** @param {RasterBitmap[]} frames @param {RasterBrush} br @param {DveMove} m @param {DveOpts} o @returns {number[]} */
+const drawBack = (frames, br, m, o) => {
   const P = MV.poses(m, 1), n = P.length, T = clamp((m.trails || 0) | 0, 0, 64), from = Math.max(0, (m.from || 0) | 0), ramp = o.ramp;
   const col = (/** @type {number} */ k) => ramp ? ramp[0] + k % (Math.abs(ramp[1] - ramp[0]) + 1) * (ramp[1] >= ramp[0] ? 1 : -1) : o.fg;
   const put = (/** @type {RasterBitmap} */ f, /** @type {number} */ k) => DV.stamp(f, br, P[k], Object.assign({}, o, { fg: col(k) }));
@@ -89,7 +100,7 @@ MV.draw = (frames, br, m, o, to) => {
 // the clip memory has
 MV.plan = s => {
   const u = PT.ui(), v = MV.get(), c = PT.clip(s, u.slot), n0 = c ? c.n : 0, from = c ? clamp(u.frame | 0, 0, n0 - 1) : 0;
-  const need = v.still ? 1 : v.n, end = from + need, add = Math.max(0, end - n0), free = Math.max(0, Math.floor((vid.CLIP_RAM - vid.clipBytes(s)) / PT.FRAME_BYTES));
+  const need = v.still ? 1 : v.n + v.hold, end = from + need, add = Math.max(0, end - n0), free = Math.max(0, Math.floor((vid.CLIP_RAM - vid.clipBytes(s)) / PT.FRAME_BYTES));
   const why = end > vid.CLIP_FRAMES ? 'A picture has ' + vid.CLIP_FRAMES + ' frames at most, and this move would end on frame ' + end
     : add && !PT.room(s, add) ? 'The clip memory has room for ' + free + ' more frame' + (free === 1 ? '' : 's') + ', and this move needs ' + add : '';
   return { slot: u.slot, from, need, add, why };
@@ -102,7 +113,7 @@ MV.render = s => {
   /** @type {RasterBitmap[]} */
   const frames = [];
   for (let k = 0; k < p.need; ++k) { const f = p.from + k < n0 ? PT.frameOf(s, p.slot, p.from + k) : last; frames.push({ w: PT.W, h: PT.H, px: f ? f.slice() : new Uint8Array(PT.FRAME_BYTES) }); }
-  MV.draw(frames, PT.brush(), MV.moveOf(v), MV.optsOf(v), v.to);
+  MV.draw(frames, PT.brush(), MV.moveOf(v), MV.optsOf(v), v.to, v.hold);
   /** @type {Record<number, Uint8Array>} */
   const out = {}; frames.forEach((f, k) => { out[p.from + k] = f.px; });
   return out;
@@ -123,7 +134,7 @@ MV.PRESETS = [
 ];
 MV.preset = i => {
   const k = clamp(i | 0, 0, MV.PRESETS.length - 1);
-  MV.put(Object.assign({ dx: 0, dy: 0, dz: 0, ax: 0, ay: 0, az: 0, ease: 0, cyc: 0, trails: 0, still: 0, to: 0, eye: DV.EYE }, MV.PRESETS[k].set(PT.brush()), { pre: k }));
+  MV.put(Object.assign({ dx: 0, dy: 0, dz: 0, ax: 0, ay: 0, az: 0, ease: 0, cyc: 0, trails: 0, still: 0, hold: 0, to: 0, eye: DV.EYE }, MV.PRESETS[k].set(PT.brush()), { pre: k }));
 };
 // PLAY: the picture's frames flipped through on the canvas (the view turns them, at the video's frame rate)
 MV.playing = false;

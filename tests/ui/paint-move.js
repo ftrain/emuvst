@@ -74,6 +74,32 @@ module.exports = (H, assert) => {
     PT.setCustom(null); C.exec('paint.mode', { value: 0 }); C.exec('paint.move.still', { value: 0 });
   };
 
+  T['paint: MOVE: HOLD adds frames after the last step with the brush at rest at its last pose, alone; one undo takes them; STILL makes it a ghost'] = async () => {
+    const slot = free(); open(slot);
+    C.exec('paint.brush', { value: 5 }); C.exec('paint.mode', { value: 0 }); C.exec('paint.fg', { value: 32 });
+    set({ x: 40, y: 100, dx: 200, dy: 0, dz: 0, turnX: 0, turnY: 0, turnZ: 90, steps: 4, ease: 0, cyclic: 0, trails: 64, still: 0, ramp: 4, eye: 256, way: 0, hold: 3 });
+    assert.strictEqual(MV.get().hold, 3); assert.deepStrictEqual(MV.plan(M.song).need, 7, 'four steps and three held');
+    const n0 = window.S88Doc.history.length; assert.strictEqual(C.exec('paint.move.draw'), true);
+    assert.strictEqual(PT.frames(M.song, slot), 7); assert.strictEqual(window.S88Doc.history.length, n0 + 1, 'one undo step');
+    const want = [0, 1, 2, 3].map(blank); DV.move(want, PT.builtin(5), MV.moveOf(), MV.optsOf());
+    want.forEach((f, k) => assert(same(frame(slot, k), f.px), 'step ' + (k + 1) + ' as DV.move makes it, its trail with it'));
+    const rest = blank(); DV.stamp(rest, PT.builtin(5), DV.poseAt(MV.moveOf(), 3), { mode: 'COLOUR', fg: 35, eye: 256 });
+    for (const k of [4, 5, 6]) assert(same(frame(slot, k), rest.px), 'frame ' + (k + 1) + ': the last step alone, in its colour');
+    assert(!same(frame(slot, 3), rest.px), 'the last step still has its trail');
+    V.undo(); assert(!PT.clip(M.song, slot), 'one undo takes it all');
+    // TO HERE: the held frames are the brush at HERE, a plain stamp
+    set({ way: 1, ramp: 0 }); C.exec('paint.move.draw'); assert.strictEqual(PT.frames(M.song, slot), 7);
+    const flat = blank(); R.stamp(flat, PT.builtin(5), 40, 100, 'COLOUR', 32); for (const k of [4, 5, 6]) assert(same(frame(slot, k), flat.px), 'TO HERE: frame ' + (k + 1) + ' at rest at HERE');
+    V.undo();
+    // past 64 frames with the hold: said why
+    set({ steps: 62 }); assert(/64 frames at most.*frame 65/.test(C.whyNot('paint.move.draw', {})), C.whyNot('paint.move.draw', {}));
+    // STILL: HOLD a ghost, saying why
+    set({ steps: 4, still: 1 }); assert.strictEqual(C.when('paint.move.hold', { value: 2 }), false); assert(/STILL/.test(C.whyNot('paint.move.hold', { value: 2 })));
+    H.frames(1); assert(H.hit('pm.hold') && H.hit('pm.hold').disabled, 'the bar a ghost');
+    lints('MOVE with HOLD');
+    set({ still: 0, hold: 0 }); C.exec('paint.move.preset', { value: 0 });
+  };
+
   T['paint: MOVE: a move past 64 frames or past the clip memory\'s room says why; the MOVE tool puts HERE with a press; PLAY flips through the frames'] = async () => {
     const slot = free(); open(slot);
     C.exec('paint.brush', { value: 3 }); C.exec('paint.move.preset', { value: 1 }); set({ steps: 2 });

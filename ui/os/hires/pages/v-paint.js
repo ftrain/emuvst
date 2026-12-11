@@ -19,7 +19,7 @@ V.paintOverlays = V.paintOverlays || [];
 /** @type {{ px: Uint8Array | null, pal: number[] | null, key: number }} */ let shown = { px: null, pal: null, key: -1 };
 const rgba = new Uint8ClampedArray(PT.W * PT.H * 4), rgba32 = new Uint32Array(rgba.buffer);
 // the stroke under way: the frame as it was, the preview, the points, the tool and the colour
-/** @type {{ base: Uint8Array, bm: RasterBitmap, pts: number[][], tool: PaintTool, fg: number, frame: number, slot: number } | null} */ let stroke = null;
+/** @type {{ base: Uint8Array, bm: RasterBitmap, pts: number[][], tool: PaintTool, fg: number, frame: number, slot: number, rest: number } | null} */ let stroke = null;
 // the palette's 12-bit colours as RGBA words (little-endian: R first)
 const lutOf = (/** @type {number[]} */ pal) => Uint32Array.from({ length: 256 }, (_, k) => { const c = pal[k] | 0; return (0xFF000000 | (((c & 15) * 17) << 16) | ((((c >> 4) & 15) * 17) << 8) | (((c >> 8) & 15) * 17)) >>> 0; });
 /** @param {Uint8Array} px @param {number[]} pal @param {boolean} key */
@@ -43,11 +43,18 @@ function viewOf(x, y, w, h) {
 const pick = (/** @type {PaintView} */ v, /** @type {number} */ mx, /** @type {number} */ my) => [Math.max(-64, Math.min(PT.W + 63, v.zx + Math.floor((mx - v.x) / v.scale))), Math.max(-64, Math.min(PT.H + 63, v.zy + Math.floor((my - v.y) / v.scale)))];
 // the tool run on the preview: freehand a piece at a time, a shape again from the frame as it was
 /** @param {number[]} p */
+// a tool that works while the pointer rests (AIRBRUSH): a puff counted on the last point every PUFF_MS, and drawn (the
+// point's spray again with one more puff: the same dots as before, and the new ones)
+function rest() {
+  const d = stroke, SH = PT.shapes; if (!d || !d.tool.hold || !d.tool.apply || !SH) return;
+  const now = K.now(), p = d.pts[d.pts.length - 1], o = PT.ctx(M.song, { tool: d.tool.key, fg: d.fg });
+  while (now - d.rest >= SH.PUFF_MS && (p[2] | 0) < SH.PUFFS) { p[2] = (p[2] | 0) + 1; d.rest += SH.PUFF_MS; d.tool.apply(d.bm, [p], o); }
+}
 function grow(p) {
   const d = stroke; if (!d) return;
   const last = d.pts[d.pts.length - 1]; if (last && last[0] === p[0] && last[1] === p[1]) return;
   if (d.tool.kind === 'click') return;
-  d.pts.push(p);
+  d.pts.push(p); d.rest = K.now();
   if (!d.tool.apply) return; // (a tool of its own command: the band is drawn over)
   const o = PT.ctx(M.song, { tool: d.tool.key, fg: d.fg });
   if (d.tool.kind === 'free') d.tool.apply(d.bm, d.pts.slice(-2), o);
@@ -56,6 +63,7 @@ function grow(p) {
 V.paintCanvas = (x, y, w, h) => {
   const u = PT.ui(), s = M.song, c = PT.clip(s, u.slot), n = c ? c.n : 0;
   if (u.frame >= Math.max(1, n)) u.frame = Math.max(0, n - 1);
+  rest();
   G.fill(x - 2, y - 2, w + 4, h + 4, 'black');
   const v = viewOf(x, y, w, h), px = stroke ? stroke.bm.px : PT.frameOf(s, u.slot, u.frame), pal = c ? PT.palShown(c) : defPal();
   if (px) { refresh(px, pal, !!u.key); if (cvs) G.imageCrop(cvs.canvas, v.zx, v.zy, v.vw, v.vh, v.x, v.y, v.w, v.h); }
@@ -74,7 +82,7 @@ V.paintCanvas = (x, y, w, h) => {
     down: (mx, my, e) => {
       const base = PT.frameOf(M.song, u.slot, u.frame) || (PT.clip(M.song, u.slot) ? null : new Uint8Array(PT.W * PT.H)); if (!base) return;
       const p = pick(v, mx, my), fg = e && /** @type {MouseEvent} */ (e).button === 2 ? u.bg : u.fg;
-      stroke = { base, bm: { w: PT.W, h: PT.H, px: base.slice() }, pts: [p], tool: t, fg, frame: u.frame, slot: u.slot };
+      stroke = { base, bm: { w: PT.W, h: PT.H, px: base.slice() }, pts: [p], tool: t, fg, frame: u.frame, slot: u.slot, rest: K.now() };
       if (t.apply) t.apply(stroke.bm, [p], PT.ctx(M.song, { tool: t.key, fg }));
     },
     move: (mx, my) => grow(pick(v, mx, my)),
