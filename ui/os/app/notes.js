@@ -157,6 +157,12 @@ C.defs('notes', [
       return L.saveUser('library', name, { name, mode, kind: mode === 3 ? 'DRUMS' : 'THEME', pattern: A.clone(c.pat) }).then(() => { Host.say('Kept ' + name + ' in the library'); }); } },
   { id: 'pattern.name', args: {}, label: 'PATTERN NAME', noIcon: 'text', tip: 'Rename the pattern', value: { path: c => ['tracks', c.t, 'patterns', c.p, 'name'] }, gen: (c, r) => ({ value: 'P' + rnd(r, 99) }) },
   { id: 'pattern.len', args: {}, label: 'STEPS', short: 'STEPS', noIcon: 'a number', tip: 'Pattern length in steps', value: { path: c => ['tracks', c.t, 'patterns', c.p, 'len'], also: (c, a, v) => E.setPatternLength(c.s, c.t, c.p, v).slice(1) }, gen: (c, r) => ({ value: 1 + rnd(r, 64) }) },
+  // a track's feel (the engine's humanize and groove, Mangles.cpp humanizeNote): HUMAN drifts each note's time and
+  // velocity a little, the same on every play; GROOVE plays the whole track late (+) or early (-), half a step at most
+  { id: 'track.human', args: {}, label: 'HUMAN', short: 'HUMAN', noIcon: 'a number', tip: 'How loosely the track plays: each note a little off in time and level',
+    value: { path: c => ['tracks', c.t, 'human'], min: 0, max: 100, def: 0 }, gen: (c, r) => ({ value: rnd(r, 101) }) },
+  { id: 'track.groove', args: {}, label: 'LATE', short: 'LATE', noIcon: 'a number', tip: 'The track played late, up to half a step, or early below 0',
+    value: { path: c => ['tracks', c.t, 'groove'], min: -100, max: 100, def: 0 }, gen: (c, r) => ({ value: rnd(r, 201) - 100 }) },
   { id: 'track.div', args: {}, label: 'STEP', short: 'STEP', noIcon: 'a choice', tip: 'How long each step is', value: { path: c => ['tracks', c.t, 'div'], choices: () => D.DIVS }, gen: (c, r) => ({ value: rnd(r, 5) }) },
   { id: 'notes.view', args: { v: 'int' }, whyNot: 'The 303 view is for MONO tracks', label: 'VIEW', noIcon: 'its label', short: (c, a) => ['ROLL', 'STEPS'][a.v], icon: (c, a) => ['piano', 'steps'][a.v], on: (c, a) => U.roll.view === a.v, requires: ['mono'], tip: (c, a) => ['The piano roll', 'The 303 step view: note, slide and accent per step'][a.v], gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.roll.view = a.v; } },
   { id: 'roll.fold', args: { value: 'int' }, label: 'FOLD', short: 'FOLD', noIcon: 'a choice', tip: 'Fold the rows to the scale, the chords or the rows in use', get: () => U.roll.fold, gen: (c, r) => ({ value: rnd(r, 4) }), run: (c, a) => { U.roll.fold = a.value; } },

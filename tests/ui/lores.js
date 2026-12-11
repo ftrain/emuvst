@@ -450,6 +450,23 @@ module.exports = (H, assert) => {
     });
     while (window.S88Doc.canUndo() && json() !== before) V.undo();
   };
+  // (two the touch walk reaches by chance or not at all: a block's HEAR, far down a long chapter, and LIVE, which wants a
+  // set printed from a voice design, made here by commands: each then by a finger, scrolled into view)
+  T['lo-res: by touch, HEAR on a block in HELP, and LIVE on a TABLE operator printed from a design'] = async () => {
+    await window.S88App.help.load(); const before = json();
+    const tapIn = (list, cmd, args) => { let h = null; const fits = q => q.cmd === cmd && Object.keys(args).every(k => (q.args || {})[k] === args[k]) && q.h >= 18 && q.y >= LO.R.y && q.y + q.h <= LO.R.y + LO.R.h;
+      for (let k = 0; k < 400 && !h; ++k) { U.lo.scr[list] = { y: k * 40, v: 0, t: 0 }; H.frames(1); h = K.hits.find(fits); }
+      assert(h, 'a control for ' + cmd + ' on ' + list); const r0 = C.reached.get(cmd) || 0; tap(...H.center(h)); assert(C.reached.get(cmd) > r0, cmd + ' by a tap'); assert(H.touched.has(cmd), cmd + ' by a finger'); };
+    await lores(async () => {
+      C.exec('help.open', { ch: 'blocks' }); H.frames(2); assert.strictEqual(U.lo.card, 'help');
+      tapIn('lo.hp.blocks', 'help.hear', {});
+    });
+    V.selectTrack(trackOfMode(0)); H.page('design'); C.exec('design.tool', { value: 5 }); C.exec('design.new', {}); C.exec('design.use'); U.op = 0; H.frames(1);
+    assert(C.when('op.live', { k: 0 }), 'LIVE offered: ' + C.whyNot('op.live', { k: 0 }));
+    await lores(async () => { C.exec('lo.card', { card: 'sound' }); view('sound', 'op'); U.op = 0; H.frames(1); tapIn('lo.op', 'op.live', { k: 0 }); });
+    assert.strictEqual(window.S88App.patch().ops[0].live, 1, 'LIVE on');
+    while (window.S88Doc.canUndo() && json() !== before) V.undo();
+  };
   // (the touch walk opens no chord to work on: a chord opened by a tap, then DUPLICATE, a suggestion and DELETE by a finger)
   T['lo-res: by touch, a chord opened by a tap: DUPLICATE, what often comes next, DELETE'] = async () => {
     const before = json();

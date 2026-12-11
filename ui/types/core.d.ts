@@ -550,7 +550,7 @@ interface S88NoteApi {
 }
 declare var S88Note: S88NoteApi;
 /** SPL, the Stellate Programming Language (53): a host gives it the commands and the song */
-interface SplHost { song(): any; has(id: string): boolean; check(id: string, args: any): string[]; exec(id: string, args: any): any; whyNot(id: string, args: any): string; lib?(name: string): string | null | Promise<string | null> }
+interface SplHost { song(): any; has(id: string): boolean; check(id: string, args: any): string[]; exec(id: string, args: any): any; whyNot(id: string, args: any): string; lib?(name: string): string | null | Promise<string | null>; here?(): Record<string, any> }
 interface SplResult { ok: boolean; error?: string; line?: number; out: string[]; cmds: number; steps: number }
 interface S88SplApi {
   VERSION: number; MAX_STEPS: number; MAX_CMDS: number; MAX_LOOP: number; MAX_LEN: number; MAX_DEPTH: number; FUNCS: string[]; KEYWORDS: string[];

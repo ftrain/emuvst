@@ -16,6 +16,12 @@
       "cmds": ["pattern.launch", "pattern.new", "pattern.dup", "pattern.delete", "pattern.clear", "menu.groove", "groove.save", "library.open", "library.keep"]
     },
     {
+      "name": "THE TRACK'S FEEL",
+      "where": "HUMAN and GROOVE, before the pattern's small buttons",
+      "text": "HUMAN plays each note of the track a little off in time and level, the same on every play: 0 is exact. LATE plays the whole track late, up to half a step, or early below 0: a drummer behind the beat or pushing it.",
+      "cmds": ["track.human", "track.groove"]
+    },
+    {
       "name": "THE TOOLS",
       "where": "the first row of the page",
       "text": "DRAW, SELECT and SUB are the three tools (keys D, S and B). Then the pattern's name, its STEPS and how long each STEP is. On a track of notes come FOLD, which hides the rows you do not need, the chord DRAW CHORDS puts down at a click, SNAP TO SCALE and TRANSPOSE, a semitone down or up. A MONO track has ROLL and STEPS to change the view.",

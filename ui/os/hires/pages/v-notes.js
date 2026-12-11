@@ -235,7 +235,7 @@ function draw(r) {
   const c = V.header(r, 'NOTES', 'pPattern', G.tc(U.track, 'd'));
   // ---- the patterns of this track, along the header
   let x = r.x + 160;
-  const maxX = r.x + r.w - 196;
+  const maxX = r.x + r.w - 196 - 172; // (then HUMAN and LATE, then the pattern's small buttons)
   tr.patterns.forEach((q, i) => {
     const w = Math.max(34, Math.ceil(G.tw(q.name)) + 16); if (x + w > maxX) return;
     const queued = M.trackState && M.trackState[U.track] && M.trackState[U.track].queued === i;
@@ -243,6 +243,9 @@ function draw(r) {
     x += w + 3;
   });
   const bx = r.x + r.w - 190;
+  // the track's feel: HUMAN and GROOVE (the engine's humanize and groove)
+  K.field('pat.human', bx - 170, r.y + 4, 82, 18, C.bind('track.human'));
+  K.field('pat.late', bx - 86, r.y + 4, 82, 18, C.bind('track.groove'));
   K.button('pat.new', bx, r.y + 4, 26, 18, { cmd: 'pattern.new', label: '' });
   K.button('pat.dup', bx + 30, r.y + 4, 26, 18, { cmd: 'pattern.dup', label: '' });
   K.button('pat.del', bx + 60, r.y + 4, 26, 18, { cmd: 'pattern.delete', label: '' });

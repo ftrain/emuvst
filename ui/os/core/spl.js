@@ -22,7 +22,8 @@
 //
 // Expressions: numbers, "strings", true, false, none, names; [lists], {maps: 1, "of names": 2}; x[i], x.name;
 // + - * / % (+ joins strings and lists), == != < <= > >=, and or not, parentheses; the functions of FUNCS and the
-// script's own; and reads of the song (song.bpm, song.tracks[2].name: a copy, never the song itself). A run stops at
+// script's own; reads of the song (song.bpm, song.tracks[2].name: a copy, never the song itself) and of where the
+// machine is (here.track, here.page: what is chosen, from the host). A run stops at
 // the first line that fails (a command refused says why, as the page would), or past its bounds (steps, commands, a
 // list's length, how deep the calls go). The host gives the commands (exec, has, check, whyNot), the song and the
 // libraries (lib); nothing else is reached. Defines window.S88Spl.
@@ -31,7 +32,7 @@
   const VERSION = 2, MAX_STEPS = 200000, MAX_CMDS = 5000, MAX_LOOP = 4096, MAX_LEN = 65536, MAX_DEPTH = 64, MAX_LIBS = 32;
   const BAD_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
   const KW1 = ['let', 'repeat', 'as', 'end', 'if', 'else', 'say', 'fail', 'and', 'or', 'not', 'true', 'false', 'spl', 'song'];
-  const KW2 = ['for', 'in', 'while', 'break', 'continue', 'def', 'return', 'use', 'none'];
+  const KW2 = ['for', 'in', 'while', 'break', 'continue', 'def', 'return', 'use', 'none', 'here'];
   const KEYWORDS = new Set(KW1.concat(KW2));
 
   // ---------------------------------------------------------------- the words of a line
@@ -161,6 +162,7 @@
         // a name, or a read of the song (song.a.b, then [i] and .c)
         const parts = t.v.split('.');
         if (parts[0] === 'song') return postfix({ k: 'read', path: parts.slice(1) });
+        if (parts[0] === 'here') { two('HERE'); return postfix({ k: 'read', path: parts.slice(1), here: true }); }
         if (KEYWORDS.has(parts[0])) throw spErr(line, 'WHAT IS ' + t.v.toUpperCase() + ' DOING THERE?');
         if (parts.length > 1) { if (ver < 2) throw spErr(line, 'NO NAME ' + t.v.toUpperCase() + ' (A READ BEGINS WITH SONG)'); return postfix({ k: 'get', a: { k: 'var', n: parts[0] }, path: parts.slice(1) }); }
         return postfix({ k: 'var', n: t.v });
@@ -239,7 +241,7 @@
         if (kw('say') || kw('fail')) { const { e, rest: r } = ex(tk.slice(1)); rest(r); add({ k: w.v, e }); continue; }
         // a function called on a line of its own: f(1, 2)
         if (w.t === 'id' && !w.v.includes('.') && !KEYWORDS.has(w.v) && tk[1] && tk[1].v === '(') { two('A CALL'); const { e, rest: r } = ex(tk); rest(r); add({ k: 'expr', e }); continue; }
-        if (w.t === 'id' && w.v.split('.')[0] === 'song' && tk[1] && (tk[1].v === '=' || tk[1].v === '[' || tk[1].t === 'dot') && tk.some(t => t.t === 'op' && t.v === '=')) throw spErr(line, 'THE SONG CHANGES BY ITS COMMANDS, NOT BY =');
+        if (w.t === 'id' && (w.v.split('.')[0] === 'song' || w.v.split('.')[0] === 'here') && tk[1] && (tk[1].v === '=' || tk[1].v === '[' || tk[1].t === 'dot') && tk.some(t => t.t === 'op' && t.v === '=')) throw spErr(line, 'THE SONG CHANGES BY ITS COMMANDS, NOT BY =');
         // an assignment: x = 1; x[i] = 1; x.a.b = 1; x[i].a = 1 (a name, then its parts, then =)
         if (w.t === 'id' && !KEYWORDS.has(w.v.split('.')[0])) {
           const eq = tk.findIndex(t => t.t === 'op' && t.v === '=');
@@ -317,7 +319,7 @@
         case 'list': { const o = []; for (const x of e.items) o.push(await ev(vars, x, line)); return cap(line, o); }
         case 'map': { /** @type {Record<string, any>} */ const o = {}; for (const [k, x] of e.kv) o[k] = await ev(vars, x, line); return o; }
         case 'read': {
-          let v = host.song();
+          let v = e.here ? (host.here ? host.here() : {}) : host.song();
           for (const seg of e.path) { v = part(v, typeof seg === 'string' ? seg : await ev(vars, seg, line), line); if (v == null) return null; }
           return copy(v);
         }
