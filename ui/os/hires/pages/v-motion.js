@@ -14,7 +14,7 @@ const A = window.S88App, MA = A.motion, MO = window.S88Motion, vid = A.vid;
 /** @type {RgbaCanvas | null} */ let cvs = null;
 /** @type {{ px: Uint8Array | null, pal: number[] | null }} */ let shown = { px: null, pal: null };
 const rgba = new Uint8ClampedArray(MO.W * MO.H * 4), rgba32 = new Uint32Array(rgba.buffer);
-/** @type {{ key: string, sc: MotionScene | null, r: MotionFrame | null }} */ let last = { key: '', sc: null, r: null };
+/** @type {{ key: string, sc: MotionScene | null, r: MotionFrame | null, song?: any }} */ let last = { key: '', sc: null, r: null };
 /** @type {{ tool: string, pts: number[][] } | null} */ let stroke = null; // (a path or corners being drawn)
 // the scene's frame now, kept while the scene, the time and the song are the same
 const frameNow = () => {
