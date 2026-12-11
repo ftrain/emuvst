@@ -204,7 +204,8 @@ C.defs('vid', [
     when: (c, a) => a.key in CYK && kOf(c, a) >= 0 && kOf(c, a) < nCyc(c), whyNot: 'The picture has no cycles. + CYCLE adds one',
     gen: (c, r) => { if (!nCyc(c)) return null; const key = PT.CYCLE_KEYS[rnd(r, PT.CYCLE_KEYS.length)]; return { k: rnd(r, nCyc(c)), key, value: CYK[key][2] ? rnd(r, 2) : rnd(r, 256) }; },
     run: (c, a) => { const k = kOf(c, a); if (!(a.key in CYK)) return []; return PT.cycleOps(c.s, PT.cyclesOf(c.s).map((q, j) => j === k ? Object.assign({}, q, { [a.key]: clamp(a.value | 0, 0, CYK[a.key][2] ? 1 : 255) }) : q)); } },
-  { id: 'paint.cycleFrom', needs: cycNeeds, args: { k: 'int?' }, label: 'FROM THE COLOURS', short: 'BG TO FG', icon: 'stairs', tip: 'The cycle shown set to run from the background to the drawing colour',
+  { id: 'paint.cycleFrom', needs: c => cycNeeds(c) || (PT.ui().fg === PT.ui().bg ? /** @type {[string, object]} */ (['paint.fg', { value: (PT.ui().bg + 1) % 256 }]) : null), // (the two colours the same: another to draw with)
+    args: { k: 'int?' }, label: 'FROM THE COLOURS', short: 'BG TO FG', icon: 'stairs', tip: 'The cycle shown set to run from the background to the drawing colour',
     when: (c, a) => kOf(c, a) >= 0 && kOf(c, a) < nCyc(c) && PT.ui().fg !== PT.ui().bg, whyNot: c => !nCyc(c) ? 'The picture has no cycles. + CYCLE adds one' : 'The drawing colour and the background are the same one',
     gen: (c, r) => nCyc(c) ? { k: rnd(r, nCyc(c)) } : null,
     run: (c, a) => { const k = kOf(c, a), u = PT.ui(); return PT.cycleOps(c.s, PT.cyclesOf(c.s).map((q, j) => j === k ? Object.assign({}, q, { lo: Math.min(u.fg, u.bg), hi: Math.max(u.fg, u.bg) }) : q)); } },
