@@ -189,3 +189,5 @@ interface S88LoApi {
 interface S88LoRes extends S88LoApi {
   [k: string]: any; // (the members a page's file adds that are not yet named above)
 }
+/** a page's own helper: a button as a cell of a form (its command, its args, its label, its icon, more for the button) */
+type LoBtnCell = (cmd: string, args: CommandArgs, label?: string | null, icon?: string | null, o?: ButtonOpts) => LoCell & { btn: ButtonOpts };

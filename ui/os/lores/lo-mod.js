@@ -5,11 +5,12 @@
 (function () {
 'use strict';
 const Host = window.S88Host;
-const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const clamp = Host.clamp;
 const ML = () => V.modLo;
+/** @type {LoBtnCell} */
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
-const wide = rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw;
+const wide = (/** @type {LoRow} */ rw) => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw;
 let lfoK = 0;
 C.defs('lores', [
   { id: 'lo.lfo', args: { k: 'int' }, label: (c, a) => 'LFO ' + ((a.k | 0) + 1), noIcon: 'its number', on: (c, a) => lfoK === a.k, when: (c, a) => a.k >= 0 && a.k < ML().NL(), tip: (c, a) => 'Show LFO ' + ((a.k | 0) + 1),
@@ -17,10 +18,11 @@ C.defs('lores', [
 ]);
 
 // ======================================================================= LFO
+/** @param {Rect} r @param {LoPage} p */
 function lfo(r, p) {
   const b = LO.header(r, p), pt = V.patch(), k = clamp(lfoK, 0, ML().NL() - 1), L = (pt.lfo || [])[k] || M.lfo(), A = { k };
   const drawn = (L.shape | 0) === 11, glides = [11, 12].includes(L.shape | 0), n32 = ML().stepsOf(L).length === 32; // (section 31)
-  const pic = (x, y, w, h) => drawn ? V.lfoStepsBox('lo.md.draw', L, k, x, y, w, h, 't3') : V.lfoPic(L, x, y, w, h, 't3');
+  const pic = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => drawn ? V.lfoStepsBox('lo.md.draw', L, k, x, y, w, h, 't3') : V.lfoPic(L, x, y, w, h, 't3');
   const rows = [
     { row: Array.from({ length: ML().NL() }, (_, j) => B('lo.lfo', { k: j }, 'LFO ' + (j + 1), null, { on: k === j, col: 't3', ink: 'ink' })) },
     { h: drawn ? 44 : 30, draw: pic },
@@ -35,10 +37,11 @@ function lfo(r, p) {
 }
 
 // ======================================================================= ROUTES
-const dLabel = id => (V.destLabel ? V.destLabel(id, U.track) : id) || id;
+const dLabel = (/** @type {string} */ id) => (V.destLabel ? V.destLabel(id, U.track) : id) || id;
+/** @param {Rect} r @param {LoPage} p */
 function routes(r, p) {
-  const b = LO.header(r, p), pt = V.patch(), mod = pt.mod || [], used = mod.map((m, k) => [m, k]).filter(([m]) => ML().assigned(m));
-  const rows = /** @type {any[]} */ ([
+  const b = LO.header(r, p), pt = V.patch(), mod = pt.mod || [], used = mod.map((m, k) => /** @type {[Route, number]} */ ([m, k])).filter(([m]) => ML().assigned(m));
+  const rows = /** @type {LoRow[]} */ ([
     { row: [B('lo.sheet', { kind: 'modAdd' }, 'ADD A ROUTE', 'plus', { primary: true, w: '2fr' }), B('mod.init', {}, 'INIT', 'init')] },
     { row: [B('lo.sheet', { kind: 'modulate' }, 'MODULATE…', 'pMod'), B('lo.sheet', { kind: 'automate' }, 'AUTOMATE…', 'pPattern')] },
     { head: used.length + ' OF ' + ML().NR() + ' ROUTES' },
@@ -56,16 +59,17 @@ LO.SHEETS.modAdd = () => ({ title: 'ADD A ROUTE TO', items: ML().GROUPS().map((g
 LO.SHEETS.modGroup = sh => { const m = (V.patch().mod || [])[sh.k] || {}, gi = ML().groupOf(m); return { title: 'ROUTE ' + (sh.k + 1) + ' MOVES', items: ML().GROUPS().map((g, i) => ({ label: g.name, cmd: 'mod.group', args: { k: sh.k, value: i }, on: gi === i })) }; };
 LO.SHEETS.modDst = sh => { const m = (V.patch().mod || [])[sh.k] || {}, gi = ML().groupOf(m), ds = gi >= 0 ? ML().groupDests(gi) : [];
   return { title: 'ROUTE ' + (sh.k + 1) + ' MOVES', items: ds.map(id => ({ label: dLabel(id), cmd: 'mod.dst', args: { k: sh.k, value: id }, on: ML().dstId(m) === id })) }; };
-const destSheet = (cmd, title) => () => { const items = [];
+const destSheet = (/** @type {string} */ cmd, /** @type {string} */ title) => () => { const items = /** @type {LoItem[]} */ ([]);
   ML().GROUPS().forEach(g => { const ds = g.dsts.filter(id => id !== 'OFF' && C.when(cmd, { dst: id, t: U.track })); if (!ds.length) return; items.push({ head: g.name }); ds.forEach(id => items.push({ label: dLabel(id), cmd, args: { dst: id, t: U.track } })); });
   return { title, items }; };
 LO.SHEETS.modulate = destSheet('mod.modulate', 'MODULATE WHAT');
 LO.SHEETS.automate = destSheet('lane.automate', 'AUTOMATE WHAT');
 
 // ======================================================================= ENVELOPE
+/** @param {Rect} r @param {LoPage} p */
 function envelope(r, p) {
   const b = LO.header(r, p), pt = V.patch();
-  LO.form('lo.md.env', b, [{ text: 'MOD ENVELOPE', col: 'g5' }].concat(LO.soundEnvRows('menv', 0, pt.menv || {})));
+  LO.form('lo.md.env', b, /** @type {LoRow[]} */ ([{ text: 'MOD ENVELOPE', col: 'g5' }]).concat(LO.soundEnvRows('menv', 0, pt.menv || {})));
 }
 
 LO.add({ key: 'mod', name: 'MOD', icon: 'pMod', tab: 'more', hi: 'mod', tip: 'LFOs, the mod envelope and routes',
