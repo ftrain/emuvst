@@ -70,6 +70,18 @@ module.exports = (H, assert) => {
           const held = await hear(V.clone(s2), t, note, -1, 240), gone = await hear(V.clone(s2), t, note, 40, 240);
           const h = rms(held, 40 * 128 + 19200, 40 * 128 + 24000), l = rms(gone, 40 * 128 + 19200, 40 * 128 + 24000);
           assert(h > 0.005 && l < h * 0.5, 'the key let go, its envelope releases (0.4 s after: ' + l.toFixed(4) + ' against ' + h.toFixed(4) + ' held)');
+          // (49.2) ENV's RELEASE, a knob of its own: as long as DECAY to begin with; turned short, the release is short and
+          // the decay as it was
+          const env1 = R.modules.find((/** @type {{ name: string }} */ m) => m.name === 'ENV 1');
+          assert.deepStrictEqual(env1.knobs.map((/** @type {{ name: string }} */ k) => k.name), ['ATTACK', 'DECAY', 'SUSTAIN', 'RELEASE'], 'ENV 1\'s knobs');
+          assert.strictEqual(env1.knobs[3].value, env1.knobs[1].value, 'RELEASE starts as long as DECAY');
+          C.exec('design.param', { id: 'env1.r', name: 'v', value: 15 }); H.frames(1);
+          const g2 = M.song.micro[M.song.micro.length - 1].graph, n = (/** @type {string} */ id) => g2.nodes.find((/** @type {MicroNode} */ x) => x.id === id);
+          assert(n('env1.r').p.v === 15 && n('env1.d').p.v === 500, 'RELEASE 15 ms, DECAY still 500');
+          const s3 = V.clone(M.song); s3.tracks[t].patch.ops[0].env.r = 5000;
+          const quick = await hear(V.clone(s3), t, note, 40, 240), heldQ = await hear(V.clone(s3), t, note, -1, 240);
+          const at = (/** @type {number[]} */ x) => rms(x, 40 * 128 + 4800, 40 * 128 + 9600); // (0.1 to 0.2 s after the key)
+          assert(at(quick) < 0.1 * at(gone) && Math.abs(rms(heldQ, 480, 5280) - rms(held, 480, 5280)) < 1e-6, 'a short RELEASE: gone in 0.1 s where the decay\'s release still sounds (' + at(quick).toFixed(5) + ' against ' + at(gone).toFixed(5) + '), the held note the same');
         }
       } finally { A.setSong(start); H.frames(1); }
     };

@@ -7208,6 +7208,17 @@ roadmap 1.6).
   known; 1 and 1 until told. tests/ui/racks.js: EAST and WEST made of the blocks, version 2, and EAST's envelope
   releasing with the key though the operator's is held open.
 
+**49.2 ENV's RELEASE, a knob of its own** (2026-12-11, roadmap 1.6's "a knob that drives two settings").
+A rack's knob is one node's setting (`knobs` on the node, `A.rackOf`); one value into several settings is already
+said by the design itself, a NUMBER cabled to each (through a Cx where each wants its own scale), which is how DECAY
+used to set both the decay and the release. So the design model is unchanged and old designs load and play as they
+did; what changed is the module. ENV (`ui/spl/racks.spl`) has a fourth knob, RELEASE (node `r`, in ms, through a Cx
+of 0.001 into the held FUNC's fall), set at first to the DECAY it is made with, so EAST plays the same values as
+before until RELEASE is turned; DECAY moves the fall to SUSTAIN alone. The signature `env(r, name, attack, decay,
+sustain)` is the same, so scripts that call it run unchanged. Tests: tests/ui/racks.js (ENV 1's knobs ATTACK, DECAY,
+SUSTAIN, RELEASE; RELEASE starting at DECAY; turned to 15 ms by `design.param`, the note gone 0.1 s after the key
+where the 500 ms release still sounds, and the held note the same).
+
 ## 50. THE LIBRARY of themes and drum patterns (2026-12-11, roadmap 3)
 
 The factory's patterns, to pick from: every drum pattern of the 516 genres (307 different ones: a pattern many genres
