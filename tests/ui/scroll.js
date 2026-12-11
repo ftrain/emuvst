@@ -103,7 +103,8 @@ module.exports = (H, assert) => {
     // a scroll bar of a view's own (as LO-RES's lists had: a thin thumb at the right edge, a picture), and none of the kit's
     K.scrollbar = (id, x, y, w, h, o) => { const up = h >= w, L = up ? h : w, th = Math.max(4, L * o.view / Math.max(1, o.total)), p = (L - th) * (o.pos / Math.max(1, o.total - o.view)); G.fill(up ? x + w - 3 : x + p, up ? y + p : y + h - 3, up ? 3 : th, up ? th : 3, 'g4'); return { wheel() {}, hwheel() {}, by() {}, to() {} }; };
     const bad = new Set();
-    try { H.page('sample'); lintHere(bad); } finally { K.scrollbar = sb0; H.frames(1); }
+    const sm0 = Object.assign({}, U.sample); Object.assign(U.sample, { cat: null, q: '' }); // (the library whole, as it starts: a test before may leave a short category up)
+    try { H.page('sample'); lintHere(bad); } finally { K.scrollbar = sb0; Object.assign(U.sample, sm0); H.frames(1); }
     const all = [...bad].join('\n');
     assert(/sm\.(list|cats).* scrolls with no scroll bar/.test(all), 'a list with no bar is found: ' + all);
     // and a bar of the kit's with a thumb of a view's own beside it
