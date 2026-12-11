@@ -62,6 +62,12 @@ function refuse(o, op, errs) {
   if (typeof console !== 'undefined') console.error(msg);
   return false;
 }
+// (SPL, 53) the undo steps made since history had `from`, made one (a script's RUN: one step, whatever it ran)
+Doc.collapse = (from, label) => {
+  if (history.length - from < 2) { if (history.length > from) history[history.length - 1].label = label; return; }
+  const es = history.splice(from), ops = es.flatMap(e => e.ops), inv = es.slice().reverse().flatMap(e => e.inv);
+  history.push({ label, ops, inv, merge: null });
+};
 // the end of a gesture: the next dispatch with the same merge key starts a new undo step
 Doc.seal = () => { const top = history[history.length - 1]; if (top) top.merge = null; };
 

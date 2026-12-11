@@ -4,7 +4,7 @@
 (function () {
 'use strict';
 const Host = window.S88Host;
-const C = window.S88C, Doc = window.S88Doc, M = window.S88Model;
+const C = window.S88C, Doc = window.S88Doc, M = window.S88;
 const A = window.S88App;
 const U = window.S88State.U;
 const P = window.S88Spl;

@@ -18,6 +18,7 @@ const TOOLS = [
   { name: 'MANGLER DESIGN', icon: 'pMangle', ready: true, about: 'A MANGLE OF YOUR OWN: EACH NOTE GOING PAST CHANGED, OR A NOTE MADE ON EACH STEP' },
   { name: 'WIPE DESIGN', icon: 'pMix', ready: true, about: 'A WIPE OF YOUR OWN FOR THE VSE-88: WHEN EACH PIXEL IS REACHED' },
   { name: 'VOICE DESIGN', icon: 'pSound', ready: true, about: 'A WAVE OF YOUR OWN: A PATCH RUN OVER A CYCLE, PRINTED INTO A WAVETABLE' },
+  { name: 'SCRIPT', icon: 'shText', ready: true, about: 'A SCRIPT IN SPL: THE MACHINE\'S COMMANDS WRITTEN DOWN AND RUN, ONE UNDO STEP' }, // (53: os/app/spl.js)
 ];
 A.DESIGN_TOOLS = TOOLS;
 // the tools that make microcode, by what their designs say they are (song.micro's `tool`): MUSIC EFFECT DESIGN's for

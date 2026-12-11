@@ -194,6 +194,36 @@ module.exports = (H, assert) => {
       assert(A.designBlocks().length === 0 && !M.song.micro[k].error, 'deleted; the design keeps its copy');
     } finally { K.menu = null; K.dialog = null; Doc.load(start); H.frames(1); }
   };
+  // SCRIPT (53): SPL on DESIGN. A script runs the commands as the page does, its reads of the song, its loops; what it
+  // did is one undo step; a refused command stops it at its line, saying why; the page drawn with the lints.
+  T['design: SCRIPT runs an SPL script as one undo step, and stops at the line that fails'] = async () => {
+    const start = V.clone(M.song), SPL = window.S88Spl;
+    try {
+      H.page('design'); C.exec('design.tool', { value: A.DESIGN_TOOLS.findIndex(t => t.name === 'SCRIPT') }); H.frames(2);
+      assert(H.hit('sp.run') && H.hit('sp.src') && H.hit('sp.cmds.0'), 'SCRIPT: RUN, the script and the commands on the page: ' + json(['sp.run', 'sp.src', 'sp.cmds.0'].map(i => !!H.hit(i))) + ' tool ' + U.design.tool); lints('SCRIPT, empty');
+      assert(!C.when('spl.run', {}), 'nothing to run yet');
+      const bpm0 = M.song.bpm, n0 = Doc.history.length;
+      C.exec('spl.text', { value: 'spl 1\nlet b = 100\nrepeat 3 as i\n  b = b + i * 5\nend\nsong.bpm value=b\nsay "TEMPO " + song.bpm + ", " + len(song.tracks) + " TRACKS"\nsong.swing value=60' });
+      const r = await C.exec('spl.run', {}); H.frames(1);
+      assert(M.song.bpm === 115 && M.song.swing === 60, 'the script set the tempo (100 + 0 + 5 + 10) and the swing: ' + M.song.bpm + ' ' + M.song.swing);
+      assert.deepStrictEqual(U.spl.out, ['TEMPO 115, ' + M.song.tracks.length + ' TRACKS'], 'SAY reads the song');
+      assert(Doc.history.length === n0 + 1 && Doc.history[Doc.history.length - 1].label === 'RUN', 'one undo step, RUN: ' + Doc.history.slice(n0).map(e => e.label));
+      Doc.undo(); assert(M.song.bpm === bpm0, 'UNDO takes the whole run back');
+      lints('SCRIPT after a run');
+      // a refused command: the line and why; what ran before it is still one step
+      C.exec('spl.text', { value: 'song.bpm value=130\ndesign.removeNode id="NOPE"\nsong.bpm value=140' });
+      await C.exec('spl.run', {}); H.frames(1);
+      assert(U.spl.line === 2 && /REFUSED/.test(U.spl.err) && M.song.bpm === 130, 'stopped at line 2, refused: ' + U.spl.line + ' ' + U.spl.err);
+      lints('SCRIPT with a line that failed');
+      // a mistake in the language: no run at all
+      C.exec('spl.text', { value: 'repeat 2\nsay 1' }); await C.exec('spl.run', {});
+      assert(U.spl.line === 1 && /WITHOUT END/.test(U.spl.err), 'REPEAT without END: ' + U.spl.err);
+      assert.strictEqual(SPL.parse('nope.cmd').ok, true, '(an unknown command is found when it runs)');
+      // COMMANDS: a line added for one, its arguments to fill in
+      C.exec('spl.text', { value: '' }); C.exec('spl.insert', { id: 'track.select' }); assert.strictEqual(U.spl.src, 'track.select t=0\n', 'COMMANDS adds a line: ' + JSON.stringify(U.spl.src));
+      C.exec('spl.example', {}); const ex = await C.exec('spl.run', {}); assert(!U.spl.err, 'the example runs: ' + U.spl.err);
+    } finally { Doc.load(start); C.exec('design.tool', { value: 2 }); H.frames(1); }
+  };
   // VIDEO EFFECT and WIPE DESIGN (43.20): the machine's own opened as designs of yours, each compiling to the VSE-88's
   // pixel microcode within its price; USE puts each on VID's channel, the chip draws it, a cue takes ITS OWN wipe.
   T['design: VIDEO EFFECT and WIPE DESIGN open the machine\'s own, compile to pixel microcode, and run on a VID channel'] = async () => {

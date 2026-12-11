@@ -6959,3 +6959,13 @@ host gives (`run(src, { song, has, check, exec, whyNot })`). Bounded: 10000 step
 most. A command that asks (a confirmation) is run confirmed, as the walk runs it: the script is the answer; one that
 prompts takes VALUE= or stops there. A run stops at the first line that fails, with its line and why. Versioned: a
 script's first line may say `spl 1`; another number is refused. SPL 1 is frozen at a release, as the microcode is.
+
+The editor: SCRIPT, the seventh tool on DESIGN (HI-RES; LO-RES with DESIGN, later). The script (`U.spl.src`, typed
+as written, not in capitals: `spl.text`), RUN (`spl.run`: `A.splRun`, the run made one undo step labelled RUN by
+`Doc.collapse`), AN EXAMPLE (`spl.example`), the line that failed and why under it, OUTPUT on the right (what SAY
+said, the commands run), and COMMANDS on the left: every command a script may run, by id; a click adds a line for it,
+its arguments to fill in (`spl.insert { id }`). A script may not run SPL's own commands, a menu's or the manual's.
+Tests: tests/spl.test.mjs (the language alone: statements, expressions, reads, the bounds, the sandbox, each mistake
+at its line), tests/ui/design.js (SCRIPT drawn with the lints; a script sets the tempo from a loop and the swing, SAY
+reads the song, one undo step that UNDO takes back; a refused command stops at its line with what ran before kept; a
+REPEAT without END runs nothing; COMMANDS adds a line; the example runs).

@@ -32,6 +32,7 @@ function draw(r) {
   const mx = c.x + LEFT, mw = c.w - LEFT - RIGHT - 6;
   if (!tool.ready) { soon(tool, mx, c.y, mw + RIGHT, c.h - 6); return; }
   if (U.design.tool === 0) { V.designGenre.draw(mx, c.y, mw + RIGHT, c.h - 6); return; } // GENRE DESIGN: v-design-genre.js
+  if (U.design.tool === SCRIPT) { script(mx, c.y, mw, c.h - 6); scriptSide(mx + mw + 6, c.y, RIGHT - 6, c.h - 6); return; } // SCRIPT (53)
   const p = A.designProg(M.song);
   patch(p, mx, c.y, mw, c.h - 6);
   side(p, mx + mw + 6, c.y, RIGHT - 6, c.h - 6);
@@ -40,7 +41,7 @@ function draw(r) {
 // ======================================================================= the tools and the designs
 /** @param {number} x @param {number} y @param {number} w @param {number} h */
 function tools(x, y, w, h) {
-  const r = K.panel(x, y, w, 6 * 20 + 24, 'TOOLS', { icon: 'pencil' });
+  const NTOOLS = A.DESIGN_TOOLS.length, r = K.panel(x, y, w, NTOOLS * 20 + 24, 'TOOLS', { icon: 'pencil' });
   A.DESIGN_TOOLS.forEach((t, i) => {
     const yy = r.y + i * 20, on = U.design.tool === i;
     K.button('dz.tool' + i, r.x, yy, r.w, 18, { cmd: 'design.tool', args: { value: i }, label: t.name.replace(/ DESIGN$/, ''), icon: t.icon, on, col: 'select', tip: C.tipOf('design.tool', { value: i }) + (t.ready ? '' : ' (to come)') });
@@ -48,8 +49,9 @@ function tools(x, y, w, h) {
   });
   const tool = A.DESIGN_TOOLS[U.design.tool];
   if (!tool || !tool.ready) return;
-  if (U.design.tool === 0) { V.designGenre.list(x, y + 6 * 20 + 34, w, h - (6 * 20 + 34)); return; } // (its genres, where an effect's designs are)
-  const y2 = y + 6 * 20 + 34, here = A.designsHere(M.song), list = here.map(([, p]) => p), at = here.findIndex(([i]) => i === U.design.prog);
+  if (U.design.tool === 0) { V.designGenre.list(x, y + NTOOLS * 20 + 34, w, h - (NTOOLS * 20 + 34)); return; } // (its genres, where an effect's designs are)
+  if (U.design.tool === SCRIPT) { scriptList(x, y + NTOOLS * 20 + 34, w, h - (NTOOLS * 20 + 34)); return; } // (the commands to insert)
+  const y2 = y + NTOOLS * 20 + 34, here = A.designsHere(M.song), list = here.map(([, p]) => p), at = here.findIndex(([i]) => i === U.design.prog);
   const q = K.panel(x, y2, w, h - (y2 - y), 'DESIGNS', { icon: 'link' });
   if (pic() || voc()) K.button('dz.new', q.x, q.y, 70, 18, { cmd: 'design.new', args: {}, label: 'NEW', primary: true });
   else if (mang()) K.menuButton('dz.new', q.x, q.y, 70, 18, { cmd: 'design.newMenu', label: 'NEW', primary: true, menuW: 220, items: () => [{ cmd: 'design.new', args: { factory: 0 }, label: 'ONE THAT CHANGES NOTES' }, { cmd: 'design.new', args: { factory: 1 }, label: 'ONE THAT MAKES NOTES' }] });
@@ -68,6 +70,35 @@ function tools(x, y, w, h) {
     tip: i => list[i].error ? 'It does not compile. Open it to read why' : 'Open ' + list[i].name + ', ' + (mang() ? (list[i].nm || []).length : list[i].cost || 0) + unit,
     click: i => C.exec('design.prog', { value: here[i][0] }),
     draw: (i, rx, ry, rw, rh, hv, sel) => { const pr = list[i]; G.text(rx + 4, ry + rh / 2, G.fit(pr.name, rw - 50, 'ui'), sel ? 'white' : 'ink', 'ui'); G.rtext(rx + rw - 4, ry + rh / 2, pr.error ? '!' : String(mang() ? (pr.nm || []).length : pr.cost || 0), pr.error ? 'rec' : sel ? 'white' : 'g5', 'small'); } });
+}
+
+// ======================================================================= SCRIPT (53): SPL's editor
+const SCRIPT = 6;
+/** the script, RUN, and the line that failed @param {number} x @param {number} y @param {number} w @param {number} h */
+function script(x, y, w, h) {
+  const r = K.panel(x, y, w, h, 'SCRIPT  ·  SPL ' + window.S88Spl.VERSION, { icon: 'shText' });
+  K.button('sp.run', r.x, r.y, 70, 18, { cmd: 'spl.run', label: 'RUN', primary: true });
+  K.button('sp.example', r.x + 74, r.y, 110, 18, { cmd: 'spl.example', label: 'AN EXAMPLE' });
+  const ey = r.y + 24, eh = r.h - 24 - (U.spl.err ? 30 : 0);
+  K.textArea('sp.src', r.x, ey, r.w, eh, { get: () => U.spl.src, set: (/** @type {string} */ v) => C.exec('spl.text', { value: v }), upper: false, max: 20000, font: 'ui', cmd: 'spl.text', tip: C.tipOf('spl.text', {}), allowEmpty: true });
+  if (U.spl.err) G.wrap('LINE ' + U.spl.line + ': ' + U.spl.err, r.w, 'small').slice(0, 2).forEach((s, i) => G.text(r.x, ey + eh + 8 + i * 11, s, 'rec', 'small'));
+}
+/** what the last run said @param {number} x @param {number} y @param {number} w @param {number} h */
+function scriptSide(x, y, w, h) {
+  const r = K.panel(x, y, w, h, 'OUTPUT', { icon: 'mMEMORY' });
+  const lines = U.spl.out.length ? U.spl.out : [U.spl.err ? 'IT STOPPED: SEE THE LINE.' : 'RUN SHOWS WHAT SAY SAYS HERE.'];
+  const rows = Math.floor((r.h - 16) / 11), shown = lines.slice(-rows);
+  shown.forEach((s, i) => G.text(r.x, r.y + 6 + i * 11, G.fit(s, r.w, 'small'), U.spl.out.length ? 'ink' : 'g5', 'small'));
+  if (U.spl.ran) G.text(r.x, r.y + r.h - 6, G.fit('RAN ' + U.spl.ran + ' COMMANDS', r.w, 'small'), 'g5', 'small');
+}
+/** the commands to insert, by name @param {number} x @param {number} y @param {number} w @param {number} h */
+function scriptList(x, y, w, h) {
+  const q = K.panel(x, y, w, h, 'COMMANDS', { icon: 'plus' }), ids = C.all().map(c => c.id).filter(id => C.when('spl.insert', { id })).sort();
+  const rows = Math.max(1, Math.floor(q.h / 18));
+  K.list('sp.cmds', q.x, q.y, q.w, rows * 18, { n: ids.length, rowH: 18, sel: -1, cmd: 'spl.insert',
+    tip: i => 'Insert ' + ids[i] + ': ' + C.tipOf(ids[i], {}),
+    click: i => C.exec('spl.insert', { id: ids[i] }),
+    draw: (i, rx, ry, rw, rh, hv) => { G.text(rx + 4, ry + rh / 2, G.fit(ids[i], rw - 8, 'small'), hv ? 'white' : 'ink', 'small'); } });
 }
 
 /** a tool still to come: what it will make

@@ -92,6 +92,8 @@ interface S88DocApi {
   ensure(): void;
   dispatch(ops: Op[], o?: DispatchOpts): boolean;
   seal(): void;
+  /** (SPL, 53) the undo steps since history had `from`, made one */
+  collapse(from: number, label: string): void;
   sync(label?: string): boolean;
   undo(): string | null;
   redo(): string | null;

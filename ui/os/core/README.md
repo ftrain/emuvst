@@ -31,6 +31,8 @@ headless (`tests/core.test.mjs`).
   note.test.mjs), `verify`, `run` (one note, as the engine runs it), `listing`, `hash32` (the engine's dice), and
   `compile(graph, name)`: the patch to a USER mangle that changes each note (OUT) or makes one a step (MAKE); the
   machine's own as patches (`OWN`).
+- **`S88Spl`**: SPL, the Stellate Programming Language (spec 53): `parse(src)` and `run(src, host)`, a script of the
+  core's commands by id with LET, REPEAT, IF, SAY and reads of the song; the host gives the commands and the song.
 - **`S88PNG`**: the song as a floppy PNG: `exportSong`, `importSong`, the picture, `deflate` and `inflate`.
 - **`S88Inst`**: an instrument from files: SFZ, SoundFont, or WAVs named by note (`load`, `fromSFZ`, `fromNamed`).
 - **`S88L`**: files and presets. `api(cmd, ...)` goes to the engine and falls back to a local stand-in. Also the songs,

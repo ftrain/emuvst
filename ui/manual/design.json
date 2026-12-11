@@ -64,6 +64,17 @@
         "design.block.add",
         "design.block.remove"
       ]
+    },
+    {
+      "name": "SCRIPT",
+      "where": "the tool at the foot of TOOLS",
+      "text": "A script in SPL: the machine's commands by their ids, one a line, with LET, REPEAT, IF, SAY and reads of the song such as song.tracks[0].name. COMMANDS, on the left, adds a line for one. RUN runs it as the page would, each command's checks and all, and what it did is one undo step; a line that fails stops it, and says why.",
+      "cmds": [
+        "spl.text",
+        "spl.run",
+        "spl.example",
+        "spl.insert"
+      ]
     }
   ],
   "howto": [

@@ -285,6 +285,8 @@ interface UiState {
   design: { tool: number; prog: number; sel: string; wire: { from: string; out: number } | null; view: number;
     /** GENRE DESIGN's: the genre being designed, changed since saved, the search, the genre it was opened from */
     g: BandGenre | null; gdirty: number; gq: string; gsel: string };
+  /** SPL (53): the script, its last run's output, the line that failed and why, the commands it ran */
+  spl: { src: string; out: string[]; err: string; line: number; ran: number };
   ui: UiToolkitState;
   /** notes held: on the screen's keyboard (by key id) and from the computer's keys */
   keys: { held: Record<string, number>; typed: Record<string, number> };
@@ -543,3 +545,12 @@ interface S88NoteApi {
   OWN: Record<string, { graph: MicroGraph; about: string; defaults: number[] }>;
 }
 declare var S88Note: S88NoteApi;
+/** SPL, the Stellate Programming Language (53): a host gives it the commands and the song */
+interface SplHost { song(): any; has(id: string): boolean; check(id: string, args: any): string[]; exec(id: string, args: any): any; whyNot(id: string, args: any): string }
+interface SplResult { ok: boolean; error?: string; line?: number; out: string[]; cmds: number; steps: number }
+interface S88SplApi {
+  VERSION: number; MAX_STEPS: number; MAX_CMDS: number; MAX_LOOP: number;
+  parse(src: string): { ok: boolean; prog?: any[]; error?: string; line?: number; version: number };
+  run(src: string, host: SplHost): Promise<SplResult>;
+}
+declare var S88Spl: S88SplApi;

@@ -65,7 +65,7 @@
       if (t.t === 'num' || t.t === 'str') return { k: 'lit', v: t.v };
       if (t.t === 'op' && t.v === '(') { const e = bin(0); want(')'); return e; }
       if (t.t === 'op' && t.v === '-') return { k: 'neg', a: atom() };
-      if (t.t === 'id' && t.v === 'not') return { k: 'not', a: atom() };
+      if (t.t === 'id' && t.v === 'not') return { k: 'not', a: bin(PREC.and) }; // (looser than a comparison: not a == b is not (a == b))
       if (t.t === 'id') {
         if (t.v === 'true' || t.v === 'false') return { k: 'lit', v: t.v === 'true' };
         if (is('(')) { // a function
