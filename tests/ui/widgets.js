@@ -57,7 +57,7 @@ module.exports = (H, assert) => {
     V.undo(); H.frames(1);
   };
   T['spinner: a double-click resets it (and does not leave the editor open)'] = async () => {
-    const id = SPIN, h = H.hit(id); at(id, 37); const [x, y] = valueBox(id);
+    const id = SPIN; at(id, 37); const h = H.hit(id), [x, y] = valueBox(id);
     H.wait(500); H.dbl(x, y); assert.strictEqual(val(id), h.def - B, 'the default'); assert.strictEqual(K.edit, null, 'no editor');
   };
   T['spinner: its arrows step it, and held, repeat; the pointer over it is a normal size'] = async () => {

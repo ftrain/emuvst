@@ -476,7 +476,8 @@ module.exports = (H, assert) => {
     C.exec('remix.slice', { value: 0 }); C.exec('remix.amount', { value: 50 }); C.exec('remix.edit', { value: 0 });
   };
   T['perform: RECORD writes the gesture into the pattern as a lane, with its play mode'] = async () => {
-    H.page('perform'); C.exec('perform.record'); C.exec('perform.play', { v: 2 }); assert.strictEqual(U.perform.record, 1);
+    H.page('perform'); H.clickId('pf.smooth.' + D.SMOOTH.indexOf('1 BAR')); // (smoothed over a bar, as the test before set it: with STEP the drag, all in one frame, writes a ramp under 100)
+    C.exec('perform.record'); C.exec('perform.play', { v: 2 }); assert.strictEqual(U.perform.record, 1);
     const t = 1, pat = () => M.song.tracks[t].patterns[M.song.tracks[t].cur];
     const lanes0 = JSON.stringify(pat().lanes);
     const c = H.hit('pf.CUTOFF.' + t); H.drag(c.x + 2, c.y + c.h / 2, c.x + c.w - 4, c.y + c.h / 2); await H.tick(1);

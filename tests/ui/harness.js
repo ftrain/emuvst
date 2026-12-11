@@ -199,7 +199,28 @@ function boot(opts = {}) {
   H.key = (key, o = {}) => { const e = Object.assign({ key, preventDefault() {}, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, repeat: false }, o); winH.keydown && winH.keydown(e); winH.keyup && winH.keyup(e); H.frames(1); };
   H.type = s => { for (const ch of s) H.key(ch); };
   H.page = key => { if (key === 'arrange') H.V.U.arrange.view = 0; H.V.go(key); H.frames(2); }; // ('perform': ARRANGE's PERFORM view)
-  H.ready = (async () => { await engReady; await H.M.ready; await H.V.ready; if (H.V.vid) await H.V.vid.load(); await H.tick(5); H.frames(3); await H.tick(3); H.frames(2); return H; })();
+  // every test starts from the same state (tests/ui/run.js calls this before each): the song the screen booted with and
+  // no undo steps, the transport stopped, the screen's store as declared (U: the page, the selection, the views, the
+  // tools), no menu or dialog, HI-RES, no reply or status a test put in. What took long to load stays loaded: the
+  // engine, the video chip, the fonts. A test that wants another state makes it itself
+  let BOOT = null, T0 = null;
+  H.reset = () => {
+    const { M, K, V, U } = H, Doc = window.S88Doc, St = window.S88State, X = window.S88Transport, C = window.S88C;
+    H.wait(1000); // (the timers the test before left run now, on its state; and no press of it is half a double-click of the next)
+    K.menu = null; K.dialog = null; K.edit = null; K.drag = null;
+    if (H.G.mode === 'lores' || U.lo.on) C.exec('view.lores', { on: 0 });
+    if (T0 && M.transport !== T0) M.transport = T0; // (a test may stand another in: motion.js)
+    if (M.transport.playing || T.playing) M.stop();
+    for (const k of Object.keys(T)) delete T[k]; T.playing = false;
+    if (M.transport.mode !== 'PATTERN') M.transport.mode = 'PATTERN'; if (M.transport.rec) M.transport.rec = false;
+    H.statusCur = undefined; H.statusPatch = undefined; H.replyOverride = undefined; spy = null;
+    St.reset(); U.transport = X.initial();
+    Doc.load(window.S88Ops.clone(BOOT)); Doc.errors.length = 0; Doc.log = null;
+    V.go('notes'); H.frames(1);
+    for (const l of [K.lint, K.cmdless, K.tipless, K.rowLint, K.overlaps, K.bounds]) l.clear(); // (the lints: what this test draws)
+  };
+  H.ready = (async () => { await engReady; await H.M.ready; await H.V.ready; if (H.V.vid) await H.V.vid.load(); await H.tick(5); H.frames(3); await H.tick(3); H.frames(2);
+    BOOT = window.S88Ops.clone(H.M.song); T0 = H.M.transport; return H; })();
   return H;
 }
 module.exports = { boot };
