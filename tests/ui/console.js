@@ -127,6 +127,40 @@ module.exports = (H, assert) => {
   const key = k => { K.key({ key: k }); H.frames(1); };
   const settle = async () => { for (let i = 0; i < 50; ++i) await Promise.resolve(); H.frames(1); };
   const type = s => { for (const ch of s) K.key({ key: ch }); H.frames(1); };
+  T['console: lesson: a lesson runs a step at a time, each said, looping and one undo step; NEXT, AGAIN, BACK, SHOW, STOP; it goes on from the learner\'s notes'] = async () => {
+    const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 60)); // (room under the history's cap)
+    const pat = t => { const tr = M.song.tracks[t]; return tr.patterns[tr.cur || 0]; }, errs = () => U.console.log.filter(e => e.k === 'err').map(e => e.s);
+    try {
+      await run('lesson'); assert(said().some(s => /^lesson fugue: A FUGUE.*8 STEPS/.test(s)) && said().some(s => /^lesson acid: .*7 STEPS/.test(s)) && U.console.links.length === 2, 'the lessons listed, a link each: ' + said().join('|'));
+      const h = Doc.history.length; await run('1');
+      assert(A.lesson() && A.lesson().name === 'fugue' && A.lesson().at === 0 && A.lesson().steps === 8, 'the link starts the lesson at its first step');
+      assert(M.song.name === 'FUGUE LESSON' && pat(2).notes.length === 1 && pat(2).notes[0].n === 60 && Doc.history.length === h + 1 && /^LESSON 1: ONE NOTE/.test(Doc.history[h].label), 'step 1: an empty song, one note, one undo step: ' + Doc.history[h].label);
+      assert(said().some(s => /1 OF 8: ONE NOTE/.test(s)) && said().some(s => /^AN EMPTY SONG IN C MINOR/.test(s)), 'the step said');
+      assert(U.console.links.map(l => l.label).join(' ') === 'NEXT AGAIN BACK SHOW STOP' && !!C.describe('transport.loop').on && U.track === 2, 'the way on as links; the scene looping; the lesson\'s track in front');
+      assert(A.consolePreview('').notes.length === 1, 'the little roll shows the note');
+      // the learner's own note, then on: the figure starts from it
+      await run('= g4 ~ ~ ~'); assert(U.console.links.some(l => l.line === 'lesson next'), 'a line of the learner\'s keeps the way on in reach');
+      await run('where'); assert(U.console.links && U.console.links[0].line === 'lesson next', 'after any other line the lesson\'s links still answer');
+      await run('1'); assert(A.lesson().at === 1 && pat(2).notes.length === 6 && pat(2).notes.slice().sort((a, b) => a.s - b.s)[0].n === 67, 'step 2: a figure from the learner\'s G: ' + JSON.stringify(pat(2).notes.map(x => x.n)));
+      await run('lesson show'); assert(/^= g/.test(U.console.prefill || U.console.draft), 'SHOW: the notes in the line to edit: ' + U.console.prefill); U.console.prefill = '';
+      await run('lesson again'); assert(said().some(s => /^AGAIN: A FIGURE/.test(s)) && A.lesson().at === 1, 'AGAIN hears the step, the lesson where it was');
+      // on through the fugue's stages, each one undo step
+      for (let i = 2; i < 8; ++i) { const h2 = Doc.history.length; await run('lesson next'); assert(!errs().length && A.lesson().at === i && Doc.history.length === h2 + 1, 'step ' + (i + 1) + ' ran, one undo step: ' + errs().join('|')); 
+        if (i === 3) assert(pat(3).notes.length === 6 && pat(3).notes.every(x => x.s >= 16) && !pat(1).notes.length, 'the answer alone in the second voice'); }
+      assert(M.song.sections.length === 2 && M.song.sections[0].bars === 4 && M.song.sections[1].bars === 3 && C.describe('transport.play').on, 'the close: a song of two sections, playing from its start');
+      assert(U.console.links[0].label === 'FINISH', 'the last step: FINISH');
+      // BACK: the step undone, and what was changed after it
+      await run('track.level t=2 value=50'); await run('lesson back');
+      assert(A.lesson().at === 6 && M.song.sections[1].bars === 2 && M.song.tracks[2].level !== 50, 'BACK: the close undone, the change made after it too');
+      await run('lesson next'); await run('lesson next'); assert(!A.lesson() && said().some(s => /DONE/.test(s)) && M.song.sections.length === 2, 'FINISH: the lesson over, the song left');
+      // an acid track, by its links to the end; STOP leaves one part way
+      await run('lesson acid'); for (let i = 1; i < 7; ++i) { await run('1'); assert(!errs().length && A.lesson().at === i, 'acid step ' + (i + 1) + ': ' + errs().join('|')); }
+      const ms = pat(1).mangles.map(m => m.type);
+      assert(M.song.name === 'ACID LESSON' && pat(1).notes.length === 16 && ms.includes('ACID') && ms.includes('SLIDE') && pat(1).lanes.some(l => l.dst === 'CUTOFF') && pat(0).notes.length > 8 && M.song.sections.length === 3, 'acid: the line, the mangles, the filter\'s lane, the drums, three sections');
+      await run('lesson back'); await run('lesson stop'); assert(!A.lesson() && M.song.sections.length === 1 && pat(0).notes.length > 8 && said().some(s => /^LEFT /.test(s)), 'STOP: what the lesson made stays');
+      await run('lesson nosuch'); assert(errs().some(s => /NO LESSON CALLED NOSUCH/.test(s)), 'a lesson there is not');
+    } finally { C.exec('transport.stop', {}); A.consoleReset(); U.console.cur = null; U.console.links = null; U.console.prefill = ''; A.setSong(start); H.frames(1); }
+  };
   T['console: HI-RES, ` opens the strip typing; Return runs, Tab completes, up brings a line back, Escape closes; the lints hold'] = async () => {
     const start = V.clone(M.song); A.consoleReset(); Doc.history.splice(0, Math.max(0, Doc.history.length - 100)); // (room under the history's cap)
     try {
@@ -163,7 +197,12 @@ module.exports = (H, assert) => {
       assert(H.hit('lo.con.link0') && H.hit('lo.con.link3'), 'the links, a button each');
       tapId('lo.con.link1'); await settle(); H.frames(1); assert(/^= c4? e g b$/.test(U.console.draft), 'SHOW: the line to edit: ' + U.console.draft);
       lints('the CONSOLE card composing');
-    } finally { U.console.cur = null; U.console.links = null; K.edit = null; U.lo.card = ''; C.exec('view.lores', { on: 0 }); H.frames(2); A.consoleReset(); A.setSong(start); H.frames(1); }
+      // a lesson by touch: its five links a button each, NEXT a tap
+      await A.consoleLine('lesson acid'); H.frames(2);
+      assert(H.hit('lo.con.link0') && H.hit('lo.con.link4') && A.lesson().at === 0, 'the lesson\'s links, a button each');
+      tapId('lo.con.link0'); await settle(); await settle(); H.frames(1); assert(A.lesson() && A.lesson().at === 1, 'NEXT by touch: ' + JSON.stringify(A.lesson()));
+      lints('the CONSOLE card in a lesson');
+    } finally { U.console.cur = null; U.console.links = null; K.edit = null; U.lo.card = ''; C.exec('transport.stop', {}); C.exec('view.lores', { on: 0 }); H.frames(2); A.consoleReset(); A.setSong(start); H.frames(1); }
   };
   return T;
 };
