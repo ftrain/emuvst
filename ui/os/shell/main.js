@@ -268,7 +268,8 @@ function statusBar() {
 // and tip, or where it fails to parse. Return runs it (console.line), up and down walk the lines typed, Tab completes,
 // Escape (or `) closes. Over the screen, as a menu is (its layer). The console itself: os/app/console.js.
 const CON_H = 166, conInk = /** @type {Record<string, Colour>} */ ({ in: 'g9', out: 'g13', err: 'rec', say: 'amber' });
-const conOpts = /** @type {Bound<TextOpts, 'get' | 'set'>} */ ({ get: () => U.console.draft || '', set: (/** @type {string} */ v) => { U.console.draft = v; }, upper: false, allowEmpty: true, font: 'small', cmd: 'console.line', ink: 'ink',
+const conOpts = /** @type {Bound<TextOpts, 'get' | 'set'>} */ ({ get: () => U.console.draft || '', set: (/** @type {string} */ v) => { U.console.draft = v; }, upper: false, allowEmpty: true, max: 500, font: 'small', cmd: 'console.line', // (max: a line of SPL, not a name's 24)
+  ink: 'ink',
   tip: 'Type a line: a command, SPL, or help. Return runs it, Tab completes, up and down the lines before', placeholder: 'help · ? song.bpm · ls 0 · in section 1 · song.bpm value=124',
   onKey: (/** @type {KeyboardEvent} */ e, /** @type {KitEdit} */ ed) => {
     const co = U.console, A = window.S88App, set = (/** @type {string} */ v) => { ed.value = v; ed.caret = ed.anchor = v.length; };
