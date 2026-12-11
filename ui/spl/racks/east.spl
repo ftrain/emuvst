@@ -1,0 +1,39 @@
+spl 2
+# EAST: the subtractive voice. Two oscillators (one locked to the key, one a hair sharp so they beat) and a little
+# noise into a mixer, a four-pole low-pass swept by its own envelope and wobbled by an LFO, a VCA on a second envelope.
+# The panel's knobs: SHAPE opens the filter further (the operator's: its lanes and modulation move it), PULSE moves
+# the first oscillator's pulse width. Run from an empty machine: node tools/spl.js ui/spl/racks/east.spl
+use "racks"
+
+track.select t=1
+let r = rack("EAST")
+let pan = panel(r, ["SHAPE", "PULSE", "K3", "K4"], [0, 50, 50])
+let vco1 = vco(r, "VCO 1")
+let vco2 = vco_free(r, "VCO 2", 1.006)
+let nz = noise(r, "NOISE")
+let mix = mixer(r, "MIXER")
+let filt = vcf(r, "VCF")
+let env1 = env(r, "ENV 1", 1, 500, 0.5)
+let env2 = env(r, "ENV 2", 1, 220, 0.12)
+let wob = lfo(r, "LFO", 0.03, 0.2)
+let amp = vca(r, "VCA")
+
+patch(r.keys, vco1.key)
+patch(pan.k2, vco1.pwm)
+patch(vco1.saw, mix.in1)
+patch(vco2.saw, mix.in2)
+patch(nz.out, mix.in3)
+set("mixer.g2", "amt", 0.35)
+set("mixer.g3", "amt", 0.04)
+patch(mix.out, filt.input)
+patch(env2.out, filt.cv)
+patch(wob.out, filt.mod)
+patch(filt.out, amp.input)
+patch(env1.out, amp.cv)
+patch(amp.out, r.out)
+
+# on the BASS track, LIVE, and a bar to hear it by
+play(r, 200)
+pattern.len value=16
+note.add notes=[{s: 0, n: 33, l: 3, v: 110}, {s: 4, n: 33, l: 1, v: 90}, {s: 6, n: 45, l: 2, v: 100}, {s: 8, n: 36, l: 3, v: 110}, {s: 12, n: 31, l: 2, v: 100}, {s: 14, n: 43, l: 2, v: 96}]
+say "EAST: " + str(len(song.micro[len(song.micro) - 1].graph.nodes)) + " nodes on " + song.tracks[1].name

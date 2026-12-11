@@ -110,6 +110,11 @@ const reprint = (/** @type {Song} */ s, /** @type {number} */ i, /** @type {Micr
   return ops;
 };
 const nodeOf = (/** @type {MicroGraph | null} */ g, /** @type {string} */ id) => g ? g.nodes.find(n => n.id === id) || null : null;
+const NODE_ID = /^[A-Za-z0-9_.]{1,24}$/;
+// "hz=FM,depth=LEVEL": a node's sockets or settings named on its module's faceplate (those the node has; a name 10 long)
+const faceNames = (/** @type {unknown} */ spec, /** @type {string[]} */ have) => { /** @type {Record<string, string>} */ const o = {};
+  for (const part of String(spec || '').split(',')) { const [k, v] = part.split('=').map(x => x.trim()); if (k && have.includes(k)) o[k] = String(v || k).toUpperCase().slice(0, 10); }
+  return Object.keys(o).length ? o : null; };
 const newId = (/** @type {MicroGraph} */ g, /** @type {string} */ type) => { const base = type.toLowerCase().replace(/[^a-z]/g, '') || 'n'; let k = 1; while (g.nodes.some(n => n.id === base + k)) ++k; return base + k; };
 
 // ---- the factory's designs: each a patch, to start from
@@ -300,9 +305,19 @@ C.defs('design', [
       const h = A.designsHere({ ...c.s, micro: list }); if (h.length && !h.some(([k]) => k === U.design.prog)) U.design.prog = h[h.length - 1][0];
       return ops;
     } },
-  { id: 'design.add', args: { type: 'str', x: 'int?', y: 'int?' }, label: 'ADD A NODE', icon: 'plus', when: (c, a) => okPatch(c) && !!NT()[a.type] && a.type !== 'IN' && a.type !== 'OUT' && a.type !== 'MAKE', whyNot: c => okProg(c) ? NO_PATCH : 'No design yet: NEW makes one', tip: (c, a) => NT()[a.type] ? 'Add ' + (/^[AEIOU]/.test(a.type) ? 'an ' : 'a ') + a.type + ': ' + NT()[a.type].about.toLowerCase().split(/: | \(|\. /)[0] : 'Add a node', // (its about to the first aside: one plain phrase)
+  // (THE RACKS, roadmap 6: a module's node, added by its SPL function, says so. id: the node's own name, where the script
+  // wants to cable it without reading the song; mod: the module it belongs to; ins, outs: its sockets that are jacks on
+  // the faceplate, "hz=FM,depth=LEVEL" (socket=name); knobs: its settings that are knobs there, the same way)
+  { id: 'design.add', args: { type: 'str', x: 'int?', y: 'int?', id: 'str?', mod: 'str?', ins: 'str?', outs: 'str?', knobs: 'str?' }, label: 'ADD A NODE', icon: 'plus',
+    when: (c, a) => okPatch(c) && !!NT()[a.type] && a.type !== 'IN' && a.type !== 'OUT' && a.type !== 'MAKE' && (a.id == null || (NODE_ID.test(String(a.id)) && !nodeOf(graphOf(c.s, U.design.prog), String(a.id)))),
+    whyNot: (c, a) => !okProg(c) ? 'No design yet: NEW makes one' : !okPatch(c) ? NO_PATCH : a.id != null && !NODE_ID.test(String(a.id)) ? 'A node\'s name: letters, digits, a dot, 24 at most' : a.id != null && NT()[a.type] ? 'A node called ' + a.id + ' is there already' : 'No such node', tip: (c, a) => NT()[a.type] ? 'Add ' + (/^[AEIOU]/.test(a.type) ? 'an ' : 'a ') + a.type + ': ' + NT()[a.type].about.toLowerCase().split(/: | \(|\. /)[0] : 'Add a node', // (its about to the first aside: one plain phrase)
     gen: (c, r) => ({ type: nodeTypesOf()[rnd(r, nodeTypesOf().length)], x: 20 + rnd(r, 500), y: 20 + rnd(r, 300) }),
-    run: (c, a) => editGraph(c, g => { const id = newId(g, a.type); g.nodes.push(Object.assign({ id, type: a.type, x: a.x != null ? a.x : 200 + (g.nodes.length % 5) * 20, y: a.y != null ? a.y : 60 + (g.nodes.length % 7) * 30, p: {} }, a.type === 'EXPR' ? { f: 'A' } : {})); U.design.sel = id; }) },
+    run: (c, a) => editGraph(c, g => { const id = a.id != null ? String(a.id) : newId(g, a.type), T = NT()[a.type];
+      /** @type {MicroNode} */ const n = Object.assign({ id, type: a.type, x: a.x != null ? a.x : 200 + (g.nodes.length % 5) * 20, y: a.y != null ? a.y : 60 + (g.nodes.length % 7) * 30, p: {} }, a.type === 'EXPR' ? { f: 'A' } : {});
+      if (a.mod) n.mod = String(a.mod).toUpperCase().slice(0, 16);
+      const ji = faceNames(a.ins, T.ins.map(q => String(q[0]))), jo = faceNames(a.outs, T.outs.map(q => String(q[0]))), kn = faceNames(a.knobs, (T.params || []).map(q => String(q[0])));
+      if (ji) n.jin = ji; if (jo) n.jout = jo; if (kn) n.knobs = kn;
+      g.nodes.push(n); U.design.sel = id; }) },
   { id: 'design.addMenu', args: { open: 'fn?' }, label: 'ADD A NODE', icon: 'plus', when: okPatch, whyNot: c => okProg(c) ? NO_PATCH : 'No design yet: NEW makes one', tip: 'Add a node, or a block of your own, to the patch', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'design.select', args: { id: 'str' }, label: 'A NODE', icon: 'hand', when: (c, a) => !a.id || okNode(c, a), tip: 'Select the node: its settings show', gen: (c, r) => { const n = someNode(c, r); return n ? { id: n.id } : null; },
     run: (c, a) => { U.design.sel = String(a.id || ''); } },
@@ -398,6 +413,97 @@ C.defs('design', [
       Host.say(p.name + ' on ' + c.tr.name + ', insert ' + (A.inserts(c.tr).length + 1)); U.mix.slot = A.inserts(c.tr).length; return A.insertOps(t, l => l.concat([x])); } },
   { id: 'design.edit', args: { value: 'int' }, label: 'DESIGN IT', icon: 'pencil', when: (c, a) => !!progs(c.s)[a.value], whyNot: () => 'No design chosen', tip: 'Open the design on DESIGN', gen: (c, r) => progs(c.s).length ? { value: rnd(r, progs(c.s).length) } : null,
     run: (c, a) => { U.design.prog = a.value | 0; U.design.tool = TOOL_AT[toolOfProg(progs(c.s)[U.design.prog])]; U.design.sel = ''; Host.go('design'); } },
+]);
+// ======================================================================= THE RACKS (roadmap 6): the patch read as a rack
+// A second reading of the same graph: its nodes gathered into modules (a node's `mod`, given by the SPL function that
+// made it, ui/spl/racks.spl; IN and OUT a module each; any other node a module of its own), a module's jacks (the
+// sockets its nodes name, `jin` and `jout`, and any socket a cable from another module reaches) and knobs (the settings
+// they name, `knobs`), and the cables between modules. A view draws it; what it changes goes through design.wire,
+// design.unwire and design.param, by the node and socket each jack and knob stands for.
+/** @typedef {{ name: string, dir: 'in' | 'out', node: string, port: number, kind: string, wired: boolean }} RackJack */
+/** @typedef {{ name: string, node: string, param: string, value: number, min: number, max: number, def: number }} RackKnob */
+/** @typedef {{ name: string, nodes: string[], jacks: RackJack[], knobs: RackKnob[] }} RackModule */
+/** @typedef {{ from: RackJack, to: RackJack, a: string, b: string, kind: string }} RackCable */
+/** @type {(g: MicroGraph | null | undefined, tool?: string) => { modules: RackModule[], cables: RackCable[] }} */
+A.rackOf = (g, tool = toolNow()) => {
+  /** @type {RackModule[]} */ const modules = []; /** @type {RackCable[]} */ const cables = [];
+  if (!g) return { modules, cables };
+  const NTs = kitOf(tool).NODES, voice = tool === 'VOICE', at = /** @type {Map<string, RackModule>} */ (new Map()), by = new Map(g.nodes.map(n => [n.id, n]));
+  const up = (/** @type {unknown} */ x) => String(x).toUpperCase();
+  const nameOf = (/** @type {MicroNode} */ n) => n.mod || (n.type === 'IN' ? (voice ? 'KEYS' : 'IN') : n.type === 'OUT' ? 'OUT' : up(n.id));
+  const modOf = (/** @type {MicroNode} */ n) => { const nm = nameOf(n); let m = modules.find(x => x.name === nm); if (!m) { m = { name: nm, nodes: [], jacks: [], knobs: [] }; modules.push(m); } at.set(n.id, m); return m; };
+  /** a module's jack for a node's socket: the one there, or made (named as the socket, or as the faceplate names it) */
+  const jack = (/** @type {MicroNode} */ n, /** @type {'in' | 'out'} */ dir, /** @type {number} */ port, as = '') => {
+    const m = /** @type {RackModule} */ (at.get(n.id)), have = m.jacks.find(j => j.node === n.id && j.dir === dir && j.port === port); if (have) return have;
+    const T = NTs[n.type], q = (dir === 'in' ? T.ins : T.outs)[port]; let name = as || (voice && n.type === 'IN' && port === 0 ? 'PHASE' : up(q[0])), k = 1;
+    const base = name; while (m.jacks.some(j => j.name === name && j.dir === dir)) name = base + ' ' + (++k);
+    /** @type {RackJack} */ const j = { name, dir, node: n.id, port, kind: String(q[1]), wired: false }; m.jacks.push(j); return j;
+  };
+  for (const n of g.nodes) {
+    const T = NTs[n.type]; if (!T) continue;
+    const m = modOf(n), own = !n.mod; m.nodes.push(n.id);
+    T.ins.forEach((q, i) => { const as = n.jin && n.jin[String(q[0])]; if (as || (own && !(voice && n.type === 'OUT' && i > 0))) jack(n, 'in', i, as || ''); });
+    T.outs.forEach((q, i) => { const as = n.jout && n.jout[String(q[0])]; if (as || (own && !(voice && n.type === 'IN' && i > 0))) jack(n, 'out', i, as || ''); });
+    for (const q of T.params || []) { const as = n.knobs && n.knobs[String(q[0])]; if (as || (own && n.type !== 'IN' && n.type !== 'OUT'))
+      m.knobs.push({ name: as || up(q[0]), node: n.id, param: String(q[0]), value: n.p && n.p[q[0]] != null ? +n.p[q[0]] : +q[1], min: +q[2], max: +q[3], def: +q[1] }); }
+  }
+  for (const w of g.wires) {
+    const a = by.get(w.from), b = by.get(w.to); if (!a || !b || !NTs[a.type] || !NTs[b.type]) continue;
+    const oi = typeof w.out === 'number' ? w.out : NTs[a.type].outs.findIndex(q => q[0] === w.out), ii = typeof w.in === 'number' ? w.in : NTs[b.type].ins.findIndex(q => q[0] === w.in);
+    if (oi < 0 || ii < 0) continue;
+    const ma = /** @type {RackModule} */ (at.get(a.id)), mb = /** @type {RackModule} */ (at.get(b.id));
+    if (ma === mb) { const j = mb.jacks.find(x => x.node === b.id && x.dir === 'in' && x.port === ii); if (j) j.wired = true; continue; } // (a cable inside the module: behind the faceplate)
+    const from = jack(a, 'out', oi), to = jack(b, 'in', ii); from.wired = to.wired = true;
+    cables.push({ from, to, a: ma.name, b: mb.name, kind: from.kind });
+  }
+  return { modules, cables };
+};
+/** the rack read aloud, a line a cable: "VCO 1 SAW INTO MIXER IN 1" @type {(g: MicroGraph | null | undefined, tool?: string) => string[]} */
+A.rackSay = (g, tool) => A.rackOf(g, tool).cables.map(c => c.a + ' ' + c.from.name + ' INTO ' + c.b + ' ' + c.to.name);
+/** the patch written back as an SPL script (a hand re-patch kept: RUN makes it again, from nothing): each node with its
+ * module, jacks and knobs, its settings where they are not the node's own, then the cables, each said in a comment
+ * @type {(p: MicroProg | null | undefined) => string} */
+A.rackScript = p => {
+  const g = p && p.graph; if (!p || !g) return '';
+  const tool = toolOfProg(p), NTs = kitOf(tool).NODES, q = (/** @type {unknown} */ x) => JSON.stringify(String(x)), num = (/** @type {number} */ v) => String(+(+v).toPrecision(8));
+  const face = (/** @type {Record<string, string> | undefined} */ m) => m ? q(Object.keys(m).map(k => k + '=' + m[k]).join(',')) : '';
+  const out = ['spl 2', '# ' + p.name + ': a ' + (tool === 'VOICE' ? 'rack (a voice design)' : tool.toLowerCase() + ' design') + ', written back as the script that makes it.', 'design.tool value=' + TOOL_AT[tool], 'design.new'];
+  if (tool === 'VOICE') out.push('design.removeNode id="s"');
+  if (tool === 'MUSIC EFFECT') out.push('design.unwire to="out" in=0', 'design.unwire to="out" in=1');
+  out.push('design.rename value=' + q(p.name));
+  (g.knobs || []).forEach((k, i) => { if (k !== (tool === 'VOICE' ? VOICE_KNOBS : ['P1', 'P2', 'P3', 'P4'])[i]) out.push('design.knob k=' + i + ' value=' + q(k)); });
+  if (tool === 'VOICE') (g.defaults || []).forEach((v, i) => { if (i > 0 && v !== 50) out.push('design.setting k=' + i + ' value=' + v); });
+  let mod = '';
+  for (const n of g.nodes) {
+    const T = NTs[n.type]; if (!T) continue;
+    if ((n.mod || '') !== mod) { mod = n.mod || ''; if (mod) out.push('', '# ---- ' + mod); }
+    if (n.type === 'IN' || n.type === 'OUT') out.push('design.move id=' + q(n.id) + ' x=' + (n.x || 0) + ' y=' + (n.y || 0));
+    else if (n.type === 'BLOCK') { out.push('# (the block ' + (n.block ? n.block.name : '') + ': one of your own, added from ADD A NODE)'); continue; }
+    else out.push('design.add type=' + q(n.type) + ' id=' + q(n.id) + ' x=' + (n.x || 0) + ' y=' + (n.y || 0) + (n.mod ? ' mod=' + q(n.mod) : '') + (n.jin ? ' ins=' + face(n.jin) : '') + (n.jout ? ' outs=' + face(n.jout) : '') + (n.knobs ? ' knobs=' + face(n.knobs) : ''));
+    if (n.type === 'EXPR' && n.f) out.push('design.formula id=' + q(n.id) + ' value=' + q(n.f));
+    for (const d of T.params || []) if (n.p && n.p[d[0]] != null && +n.p[d[0]] !== +d[1]) out.push('design.param id=' + q(n.id) + ' name=' + q(d[0]) + ' value=' + num(n.p[d[0]]));
+  }
+  out.push('', '# ---- the cables');
+  const R = A.rackOf(g, tool), said = new Map(R.cables.map(c => [c.to.node + ':' + c.to.port, c.a + ' ' + c.from.name + ' INTO ' + c.b + ' ' + c.to.name]));
+  const by = new Map(g.nodes.map(n => [n.id, n])), lines = /** @type {[boolean, string][]} */ ([]);
+  for (const w of g.wires) {
+    const a = by.get(w.from), b = by.get(w.to); if (!a || !b || !NTs[a.type] || !NTs[b.type] || a.type === 'BLOCK' || b.type === 'BLOCK') continue;
+    const oi = typeof w.out === 'number' ? w.out : NTs[a.type].outs.findIndex(x => x[0] === w.out), ii = typeof w.in === 'number' ? w.in : NTs[b.type].ins.findIndex(x => x[0] === w.in);
+    if (oi < 0 || ii < 0) continue;
+    const s = said.get(b.id + ':' + ii);
+    lines.push([!!s, 'design.wire from=' + q(a.id) + ' out=' + oi + ' to=' + q(b.id) + ' in=' + ii + (s ? '   # ' + s : '')]);
+  }
+  // (behind the faceplates first, then the cables you see)
+  return out.concat(lines.filter(l => !l[0]).map(l => l[1]), lines.filter(l => l[0]).map(l => l[1])).join('\n') + '\n';
+};
+C.defs('global', [
+  // the same patch as a rack, or as the board (a view: nothing in the song changes)
+  { id: 'design.view', args: { value: 'int' }, label: (c, a) => a.value === 1 ? 'RACK' : 'BOARD', noIcon: 'a choice', on: (c, a) => (U.design.view | 0) === (a.value | 0), when: (c, a) => a.value === 0 || a.value === 1,
+    tip: (c, a) => a.value === 1 ? 'The patch as a rack: modules, their knobs and jacks, cables between' : 'The patch as the board: every node and cable',
+    gen: (c, r) => ({ value: rnd(r, 2) }), run: (c, a) => { U.design.view = a.value | 0; U.design.wire = null; } },
+  // the patch as the SPL that makes it, put in SCRIPT to read, keep or change
+  { id: 'design.script', args: {}, label: 'AS A SCRIPT', icon: 'shText', when: okPatch, whyNot: c => okProg(c) ? NO_PATCH : 'No design yet: NEW makes one', tip: 'Write this patch as an SPL script, in SCRIPT: RUN makes it again',
+    gen: () => ({}), run: c => { const p = A.designProg(c.s); U.spl.src = A.rackScript(p).slice(0, 20000); U.spl.err = ''; U.spl.line = 0; U.spl.out = []; U.design.tool = TOOLS.findIndex(t => t.name === 'SCRIPT'); Host.say((p ? p.name : 'The patch') + ' as a script: RUN makes it again'); } },
 ]);
 function D_(/** @type {{ about: string }} */ t) { const s = t.about.toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
 
