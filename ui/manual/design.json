@@ -35,6 +35,7 @@
       "where": "the middle",
       "text": "The boxes and their cables. Drag a box by its title. Click an output, then an input, to plug a cable; click a plugged input to pull its cable. Amber cables carry signal, blue ones carry control. ADD A NODE adds a box; the bin removes the one picked.",
       "cmds": [
+        "design.addMenu",
         "design.add",
         "design.select",
         "design.move",
@@ -52,6 +53,16 @@
         "design.knob",
         "design.setting",
         "design.edit"
+      ]
+    },
+    {
+      "name": "YOUR BLOCKS",
+      "where": "ADD A NODE, at the top",
+      "text": "Keep a music effect design as a block of your own: SAVE AS A BLOCK names it. It then heads ADD A NODE in every sound design, one box with four knobs wired to the insert knobs inside. A design using a block keeps its own copy, so deleting the block changes nothing already made.",
+      "cmds": [
+        "design.block.save",
+        "design.block.add",
+        "design.block.remove"
       ]
     }
   ],

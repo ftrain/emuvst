@@ -481,7 +481,7 @@ declare var S88Chords: S88ChordsApi;
 
 // ======================================================================= micro.js: window.S88Micro, the DSP-88's microcode (section 49)
 /** a node of DESIGN's graph */
-interface MicroNode { id: string; type: string; x?: number; y?: number; p?: Record<string, number> }
+interface MicroNode { id: string; type: string; x?: number; y?: number; p?: Record<string, number>; /** a BLOCK's: the design inside it */ block?: { name: string; graph: MicroGraph } }
 /** a cable: from a node's output to another's input (a port's name or its place) */
 interface MicroWire { from: string; out: string | number; to: string; in: string | number }
 interface MicroGraph { name?: string; knobs?: string[]; defaults?: number[]; /** (a picture design) its palette, 0..8 */ pal?: number; nodes: MicroNode[]; wires: MicroWire[] }
@@ -511,6 +511,8 @@ interface S88MicroApi {
   /** a voice design's frames: 256 points each, -1..1 (16 along SHAPE when it reads KNOB 1, else one) */
   voiceFrames(p: Partial<MicroProg>, shape: boolean, knobs?: number[]): Float32Array[];
   /** THE BLOCKS: a sound block's own small patch round the test sound (none for NATIVE), and its sound */
+  /** a graph with its BLOCKs opened into the nodes inside them, or what is wrong */
+  flatten(graph: MicroGraph): MicroGraph | string;
   demo(type: string): MicroGraph | null;
   demoSound(type: string, sr: number): { L: Float32Array; R: Float32Array } | null;
   DEMO_SECS: number;

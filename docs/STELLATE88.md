@@ -6884,7 +6884,18 @@ E3 C3 A3, half a second each, a click on each), by the core's interpreter (`S88M
 peaks held under 0.9), and played as a sample's preview is (`L.playBuffer`). No engine, no track touched. NATIVE has
 none: its C++ is the engine's.
 
-Not yet (roadmap 4): a sound for the note and pixel blocks; blocks you make, a group of nodes saved as one with its own
-inputs, outputs and knobs, used in any design; VOICE DESIGN and the USER oscillator built from them. Tests:
-tests/ui/help.js (every node kind a page, LOWPASS's sockets and settings, the chapter drawn with the lints in both
-modes, HEAR's two seconds, NATIVE refused, the DELAY heard as itself).
+Blocks you make (the second part). A MUSIC EFFECT or VOICE design that compiles is kept as a block of your own (`design.block.save`,
+named at a prompt; stored as the user preset kind `blocks`: name, about, the patch, the insert knobs' starts). It heads
+ADD A NODE in every sound design (`design.addMenu`, then `design.block.add { name }`), then SAVE AS A BLOCK. It is one
+node, BLOCK: signal in L and R, out L and R, and four knobs K1 to K4 (0 to 1, each also a control input) standing for
+the insert knobs inside it; a design holds its own copy of the patch (`n.block = { name, graph }`), so `design.block.remove`
+(asking first) changes no design. Before compiling, `S88Micro.flatten` opens every block in place, four deep at most:
+its nodes renamed `block/inner`, its IN and OUT's cables joined to the block's, each KNOB inside on the block's knob
+or cable. For that, KNOB took a control input X: cabled, X (0 to 1) turns it instead of the insert knob. A block sounds
+exactly as the design it was saved from.
+
+Not yet (roadmap 4): a sound for the note and pixel blocks; blocks of notes and pictures; VOICE DESIGN and the USER
+oscillator built from them. Tests: tests/ui/help.js (every node kind a page, LOWPASS's sockets and settings, the chapter
+drawn with the lints in both modes, HEAR's two seconds, NATIVE refused, the DELAY heard as itself), tests/ui/design.js
+(the TREMOLO kept as a block, added to an empty design and cabled, the same sound to 1e-4, first in ADD A NODE,
+DELETE asking first, the design keeping its copy).

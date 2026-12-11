@@ -157,6 +157,43 @@ module.exports = (H, assert) => {
       assert.deepStrictEqual(M.song.micro[U.design.prog].natives, ['FILTER:2'], 'FILTER\'s mode HIGH: FILTER:2'); H.frames(1); lints('a FILTER, HIGH');
     } finally { K.menu = null; Doc.load(start); H.frames(1); }
   };
+  // YOUR BLOCKS (51): a MUSIC EFFECT design kept as a block; added to another design as one node, its insert knobs on
+  // the block's four, it compiles to the same sound as the design itself; DELETE asks first; the lints hold.
+  T['design: a design kept as a block plays as the design itself inside another; deleting it asks first'] = async () => {
+    const start = V.clone(M.song), MC = window.S88Micro, NAME = 'MY TREM';
+    try {
+      for (const b of (L.user.blocks || []).slice()) await C.exec('design.block.remove', { name: b.name }, { confirmed: true });
+      M.song.micro = []; U.design.prog = 0; U.design.sel = '';
+      H.page('design'); C.exec('design.tool', { value: 2 }); H.frames(2);
+      assert(!C.when('design.block.add', { name: NAME }), 'no block yet');
+      C.exec('design.new', { factory: A.DESIGN_FACTORY.findIndex(f => f.name === 'TREMOLO') }); H.frames(1);
+      const trem = M.song.micro[U.design.prog]; assert(!trem.error, 'the TREMOLO compiles');
+      await C.exec('design.block.save', { value: NAME }); H.frames(1);
+      assert.deepStrictEqual(A.designBlocks().map(b => b.name), [NAME], 'kept as a block');
+      C.exec('design.new', {}); H.frames(1);
+      const k = U.design.prog; await C.exec('design.block.add', { name: NAME }); H.frames(1);
+      const id = U.design.sel, g = M.song.micro[k].graph;
+      assert(g.nodes.find(n => n.id === id && n.type === 'BLOCK' && n.block.name === NAME), 'the block added as one node: ' + id);
+      for (const [f, o, t, i] of [['in', 0, id, 0], ['in', 1, id, 1], [id, 0, 'out', 0], [id, 1, 'out', 1]]) C.exec('design.wire', { from: f, out: o, to: t, in: i });
+      H.frames(1); const p = M.song.micro[k]; assert(!p.error, 'the design with the block compiles: ' + p.error);
+      lints('a design with a block in it');
+      // the same sound: the block's knobs where the TREMOLO's insert knobs start
+      const knobs = (trem.graph.defaults || [50, 50, 50, 50]).map(v => v == null ? 50 : v);
+      const x = new Float32Array(2048).map((_, i) => Math.sin(i * 0.05));
+      const play = gr => { const c = MC.compile(gr, 't'); assert(c.ok, c.error); return MC.machine(c.prog, 32000).run(x, x, knobs, 120, 0, 0); };
+      const a = play(trem.graph), b = play(M.song.micro[k].graph);
+      const d = Math.max(...a.L.map((v, i) => Math.abs(v - b.L[i])), ...a.R.map((v, i) => Math.abs(v - b.R[i])));
+      assert(d < 1e-4 && Math.max(...a.L.map(Math.abs)) > 0.1, 'the block sounds as the TREMOLO: ' + d);
+      // the menu lists it first
+      H.click(...H.center(H.hit('dz.add'))); H.frames(1);
+      assert(K.menu && K.menu.opts[0].label === NAME, 'ADD A NODE lists the block first: ' + json(K.menu && K.menu.opts.slice(0, 3))); K.menu = null; H.frames(1);
+      // DELETE asks; the design keeps its copy
+      const r = C.exec('design.block.remove', { name: NAME }); if (r && r.then) await r; H.frames(1);
+      assert(A.designBlocks().length === 1, 'DELETE asks first');
+      await C.exec('design.block.remove', { name: NAME }, { confirmed: true }); H.frames(1);
+      assert(A.designBlocks().length === 0 && !M.song.micro[k].error, 'deleted; the design keeps its copy');
+    } finally { K.menu = null; Doc.load(start); H.frames(1); }
+  };
   // VIDEO EFFECT and WIPE DESIGN (43.20): the machine's own opened as designs of yours, each compiling to the VSE-88's
   // pixel microcode within its price; USE puts each on VID's channel, the chip draws it, a cue takes ITS OWN wipe.
   T['design: VIDEO EFFECT and WIPE DESIGN open the machine\'s own, compile to pixel microcode, and run on a VID channel'] = async () => {

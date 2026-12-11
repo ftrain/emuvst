@@ -77,6 +77,14 @@ function soon(t, x, y, w, h) {
   G.wrap(t.about + '. IT RUNS IN THE SAME MICROCODE AS MUSIC EFFECT DESIGN, AND COMES NEXT.', r.w - 8, 'ui').forEach((s, i) => G.text(r.x + 4, r.y + 12 + i * 16, s, 'ink', 'ui'));
 }
 
+// your blocks first in ADD A NODE (a sound design's), then SAVE AS A BLOCK (roadmap 4)
+/** @returns {MenuItem[]} */
+function blockItems() {
+  if (KIT() !== window.S88Micro) return [];
+  const bs = A.designBlocks(), at = () => ({ x: pan.x + 120 + Math.floor(Math.random() * 12) * 8, y: pan.y + 40 + Math.floor(Math.random() * 16) * 8 });
+  return /** @type {MenuItem[]} */ (bs.map(b => ({ cmd: 'design.block.add', args: Object.assign({ name: b.name }, at()), label: b.name, hint: 'YOURS' })))
+    .concat([{ cmd: 'design.block.save' }, { sep: true }]);
+}
 // ======================================================================= the patch
 /** @param {MicroProg | null} p @param {number} x @param {number} y @param {number} w @param {number} h */
 function patch(p, x, y, w, h) {
@@ -86,7 +94,7 @@ function patch(p, x, y, w, h) {
     : 'NEW, ON THE LEFT, MAKES A DESIGN: THE TRACK IN AND OUT, THEN NODES BETWEEN.', r.w - 20, 'ui').forEach((s, i, l) => { G.text(r.x + 10, r.y + 20 + i * 16, s, 'g5', 'ui'); if (p && p.ported && i === l.length - 1) listing(r, r.y + 36 + l.length * 16); }); return; }
   // the add-a-node menu, by group
   const types = A.designNodeTypes();
-  K.menuButton('dz.add', r.x, r.y, 110, 18, { cmd: 'design.add', label: 'ADD A NODE', icon: 'plus', menuW: 200, items: () => types.map(t => ({ cmd: 'design.add', args: { type: t, x: pan.x + 120 + Math.floor(Math.random() * 12) * 8, y: pan.y + 40 + Math.floor(Math.random() * 16) * 8 }, label: t, hint: KIT().NODES[t].group, tip: KIT().NODES[t].about })) });
+  K.menuButton('dz.add', r.x, r.y, 110, 18, { cmd: 'design.addMenu', label: 'ADD A NODE', icon: 'plus', menuW: 200, items: () => blockItems().concat(types.map(t => ({ cmd: 'design.add', args: { type: t, x: pan.x + 120 + Math.floor(Math.random() * 12) * 8, y: pan.y + 40 + Math.floor(Math.random() * 16) * 8 }, label: t, hint: KIT().NODES[t].group, tip: KIT().NODES[t].about }))) });
   K.button('dz.rm', r.x + 114, r.y, 22, 18, { cmd: 'design.removeNode', args: { id: U.design.sel }, label: '' });
   if (U.design.wire) K.label('dz.wiring', r.x + 142, r.y + 9, r.w - 146, 'NOW AN INPUT: CLICK ONE (OR THE PATCH TO LET GO)', 'amber', 'small');
   // the board, and when the patch is bigger than it, a bar under it and beside it to pan
@@ -164,6 +172,7 @@ function node(n, ox, oy, px, py, pw, ph) {
 function title(n) {
   const p = n.p || {};
   if (n.type === 'NATIVE') return nativeName(n);
+  if (n.type === 'BLOCK') return n.block && n.block.name ? n.block.name : 'BLOCK';
   if (n.type === 'WIPE') return 'WIPE ' + A.designWipeName(Math.round(+(p.wipe || 0)));
   if (n.type === 'SETTING') { const d = A.designProg(M.song), k = Math.round(+(p.k || 0)); return (d && d.knobs && d.knobs[k]) || 'SETTING ' + (k + 1); }
   return n.type + (n.type === 'KNOB' ? ' ' + ((p.knob || 0) + 1) : '');

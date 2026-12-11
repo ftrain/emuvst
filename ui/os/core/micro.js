@@ -101,7 +101,7 @@
   const NODES = /** @type {Record<string, MicroNodeType>} */ ({
     IN: { group: 'IO', ins: [], outs: [['L', 'a'], ['R', 'a']], params: [], about: 'THE TRACK, LEFT AND RIGHT' },
     OUT: { group: 'IO', ins: [['L', 'a'], ['R', 'a']], outs: [], params: [], about: 'WHAT COMES OUT, LEFT AND RIGHT' },
-    KNOB: { group: 'CONTROL', ins: [], outs: [['v', 'c']], params: [['knob', 0, 0, 3], ['lo', 0, -100000, 100000], ['hi', 1, -100000, 100000], ['curve', 0, 0, 1]], about: 'AN INSERT KNOB, FROM LO TO HI (CURVE 1 IS EXPONENTIAL)' },
+    KNOB: { group: 'CONTROL', ins: [['x', 'c']], outs: [['v', 'c']], params: [['knob', 0, 0, 3], ['lo', 0, -100000, 100000], ['hi', 1, -100000, 100000], ['curve', 0, 0, 1]], about: 'AN INSERT KNOB, FROM LO TO HI (CURVE 1 IS EXPONENTIAL); X CABLED, X (0 TO 1) TURNS IT INSTEAD' },
     NUMBER: { group: 'CONTROL', ins: [], outs: [['v', 'c']], params: [['v', 1, -100000, 100000]], about: 'A NUMBER' },
     BEATS: { group: 'CONTROL', ins: [], outs: [['secs', 'c']], params: [['beats', 1, 0.0625, 16]], about: 'A LENGTH IN BEATS, IN SECONDS AT THE SONG\'S TEMPO' },
     'C+': { group: 'CONTROL', ins: [['a', 'c'], ['b', 'c']], outs: [['v', 'c']], params: [['a', 0, -100000, 100000], ['b', 0, -100000, 100000]], about: 'A + B' },
@@ -129,7 +129,55 @@
     NATIVE: { group: 'MACHINE', ins: [['L', 'a'], ['R', 'a'], ['p1', 'c'], ['p2', 'c'], ['p3', 'c'], ['p4', 'c']], outs: [['L', 'a'], ['R', 'a']],
       params: [['fx', 0, 0, NATIVES.length - 1], ['mode', 0, 0, 9], ['p1', 50, 0, 100], ['p2', 50, 0, 100], ['p3', 50, 0, 100], ['p4', 50, 0, 100]],
       about: 'ONE OF THE MACHINE\'S OWN INSERTS, IN ITS C++: P1..P4 ITS FOUR SETTINGS' },
+    // a block of your own (roadmap 4): a design saved as one, carried whole in the node (n.block: { name, graph }), so a
+    // song needs nothing else. L and R in and out are its IN and OUT; K1..K4 turn its knobs 1..4 (0 to 1; not cabled,
+    // the setting). Compiled as the nodes inside it (flatten): no op of its own
+    BLOCK: { group: 'BLOCK', ins: [['L', 'a'], ['R', 'a'], ['K1', 'c'], ['K2', 'c'], ['K3', 'c'], ['K4', 'c']], outs: [['L', 'a'], ['R', 'a']],
+      params: [['K1', 0.5, 0, 1], ['K2', 0.5, 0, 1], ['K3', 0.5, 0, 1], ['K4', 0.5, 0, 1]], about: 'A BLOCK OF YOUR OWN: A DESIGN SAVED AS ONE. L AND R ITS IN AND OUT, K1 TO K4 ITS KNOBS' },
   });
+  const BLOCK_DEPTH = 4;
+  /**
+   * A graph with its blocks opened (BLOCK nodes replaced by the nodes inside them, ids 'block/inner', its IN's cables
+   * from what feeds the block, its OUT's to what the block feeds, each KNOB inside turned by what feeds K1..K4, or by the
+   * block's setting); blocks within blocks too, BLOCK_DEPTH deep. A graph without blocks comes back as it is.
+   * @param {MicroGraph} graph @returns {MicroGraph | string} the graph, or what is wrong
+   */
+  function flatten(graph, depth = 0) {
+    if (!graph || !Array.isArray(graph.nodes) || !graph.nodes.some(n => n && n.type === 'BLOCK')) return graph;
+    if (depth >= BLOCK_DEPTH) return 'BLOCKS ' + BLOCK_DEPTH + ' DEEP AT MOST';
+    const port = (/** @type {[string, string][]} */ list, /** @type {string | number} */ x) => typeof x === 'number' ? (x >= 0 && x < list.length ? x : -1) : list.findIndex(p => p[0] === x);
+    /** @type {MicroNode[]} */ const nodes = [];
+    /** @type {MicroWire[]} */ let wires = (graph.wires || []).map(w => Object.assign({}, w));
+    for (const n of graph.nodes) {
+      if (!n || n.type !== 'BLOCK') { nodes.push(n); continue; }
+      const blk = /** @type {{ name?: string, graph?: MicroGraph } | undefined} */ (/** @type {any} */ (n).block);
+      const inner0 = blk && blk.graph; if (!inner0 || !Array.isArray(inner0.nodes)) return 'BLOCK ' + n.id + ' HAS NOTHING IN IT';
+      const inner = flatten(inner0, depth + 1); if (typeof inner === 'string') return inner;
+      const id = (/** @type {string} */ x) => n.id + '/' + x;
+      const ins = inner.nodes.filter(m => m.type === 'IN').map(m => m.id), outs = inner.nodes.filter(m => m.type === 'OUT').map(m => m.id);
+      // what feeds the block: its L, R and K1..K4 by place
+      /** @type {Record<number, MicroWire>} */ const feed = {};
+      for (const w of wires) if (w.to === n.id) { const i = port(NODES.BLOCK.ins, w.in); if (i < 0) return 'A CABLE TO A SOCKET THAT IS NOT THERE'; feed[i] = w; }
+      wires = wires.filter(w => w.to !== n.id);
+      for (const m of inner.nodes) if (m.type !== 'IN' && m.type !== 'OUT') nodes.push(Object.assign({}, m, { id: id(m.id), p: Object.assign({}, m.p || {}) }));
+      // the KNOBs inside: turned by K1..K4's cable, else by a NUMBER of the block's setting
+      for (const m of inner.nodes) if (m.type === 'KNOB' && !(inner.wires || []).some(w => w.to === m.id)) {
+        const k = Math.max(0, Math.min(3, Math.round(+((m.p || {}).knob || 0)))), f = feed[2 + k];
+        if (f) wires.push({ from: f.from, out: f.out, to: id(m.id), in: 0 });
+        else { const v = (n.p || {})['K' + (k + 1)], num = id(m.id) + '#'; nodes.push({ id: num, type: 'NUMBER', x: 0, y: 0, p: { v: v != null ? +v : 0.5 } }); wires.push({ from: num, out: 0, to: id(m.id), in: 0 }); }
+      }
+      for (const w of inner.wires || []) {
+        if (outs.includes(w.to)) continue;                                   // (into its OUT: below)
+        if (ins.includes(w.from)) { const f = feed[port(NODES.IN.outs, w.out)]; if (f) wires.push({ from: f.from, out: f.out, to: id(w.to), in: w.in }); continue; }
+        wires.push({ from: id(w.from), out: w.out, to: id(w.to), in: w.in });
+      }
+      // what the block feeds: from what feeds its OUT's L or R (its IN's, straight through: what feeds the block)
+      const src = (/** @type {number} */ o) => { const w = (inner.wires || []).find(x => outs.includes(x.to) && port(NODES.OUT.ins, x.in) === o); if (!w) return null;
+        if (ins.includes(w.from)) { const f = feed[port(NODES.IN.outs, w.out)]; return f ? { from: f.from, out: f.out } : null; } return { from: id(w.from), out: w.out }; };
+      wires = wires.flatMap(w => { if (w.from !== n.id) return [w]; const s = src(port(NODES.BLOCK.outs, w.out)); return s ? [Object.assign({}, w, s)] : []; });
+    }
+    return flatten(Object.assign({}, graph, { nodes, wires }), depth + 1);
+  }
 
     /**
    * A graph compiled: { ok, prog, error, cost }. graph: { name, knobs, nodes: [{ id, type, x, y, p }], wires: [{ from, out,
@@ -138,6 +186,8 @@
   function compile(graph, name) {
     const err = e => ({ ok: false, error: e, prog: null, cost: 0 });
     if (!graph || !Array.isArray(graph.nodes)) return err('NO GRAPH');
+    const flat = flatten(graph); if (typeof flat === 'string') return err(flat);
+    graph = flat;
     const nodes = new Map();
     for (const n of graph.nodes) {
       if (!n || !NODES[n.type]) return err('A NODE OF NO KNOWN TYPE: ' + (n && n.type));
@@ -230,8 +280,9 @@
         const T = n.type, out = (o, v) => val.set(n.id + ':' + o, v);
         if (T === 'IN') { out(0, { a: 0 }); out(1, { a: 1 }); continue; }
         if (T === 'OUT') continue;
-        if (T === 'KNOB') {
-          const k = kNew(), knob = Math.round(P(n, 'knob')), lo = P(n, 'lo'), hi = P(n, 'hi');
+        if (T === 'KNOB') { // (X cabled: X turns it, not the insert's knob)
+          const fx = feeds.get(n.id + ':0'), xin = fx ? input(n, 0, 'c') : null;
+          const k = kNew(), knob = xin ? /** @type {number} */ (xin.c) : Math.round(P(n, 'knob')), lo = P(n, 'lo'), hi = P(n, 'hi');
           if (P(n, 'curve') >= 0.5 && lo > 0 && hi > 0) { emit('KPOW', k, constK(hi / lo), knob); emit('KMULI', k, k, 0, lo); }
           else { emit('KMULI', k, knob, 0, hi - lo); emit('KADDI', k, k, 0, lo); }
           out(0, { c: k }); continue;
@@ -452,7 +503,7 @@
     wires: wires.map(([from, out, to, inp]) => ({ from, out, to, in: inp })) });
   /** the block's own patch: through it, or (a control) steering a filter the test sound goes through @param {string} type */
   function demo(type) {
-    const d = NODES[type]; if (!d || type === 'NATIVE') return null;
+    const d = NODES[type]; if (!d || type === 'NATIVE' || type === 'BLOCK') return null;
     const thru = (/** @type {Record<string, number>} */ p) => DG([['b', type, p]], [['in', 'L', 'b', 0], ['b', 0, 'out', 'L'], ['b', 0, 'out', 'R']]);
     const steer = (/** @type {[string, string, Record<string, number>?][]} */ ctl, /** @type {[string, string | number, string, string | number][]} */ w) => DG(ctl.concat([['f', 'LOWPASS', { q: 4 }]]),
       w.concat([['in', 'L', 'f', 'in'], ['f', 0, 'out', 'L'], ['f', 0, 'out', 'R']]));
@@ -532,5 +583,5 @@
         ['h1', 0, 'a1', 'a'], ['h3', 0, 'a1', 'b'], ['h2', 0, 'a2', 'a'], ['h4', 0, 'a2', 'b'], ['h6', 0, 'a3', 'a'], ['h8', 0, 'a3', 'b'], ['a1', 0, 'a4', 'a'], ['a2', 0, 'a4', 'b'], ['a4', 0, 'a5', 'a'], ['a3', 0, 'a5', 'b'], ['a5', 0, 'out', 'L']]),
   };
 
-  window.S88Micro = { VERSION, CHUNK, NBUF, NK, KIN, NBQ, NLINE, LINE_SECS, MAXCODE, CAPACITY, NNAT, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, VOICES, VOICE_PTS, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, readsShape };
+  window.S88Micro = { VERSION, CHUNK, NBUF, NK, KIN, NBQ, NLINE, LINE_SECS, MAXCODE, CAPACITY, NNAT, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, readsShape };
 })();

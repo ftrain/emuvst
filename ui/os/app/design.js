@@ -6,7 +6,7 @@
 (function () {
 'use strict';
 const Host = window.S88Host;
-const M = window.S88, A = window.S88App, U = window.S88State.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits, MC = window.S88Micro, PX = window.S88Pix, NOTE = window.S88Note, D = window.S88D;
+const M = window.S88, A = window.S88App, U = window.S88State.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits, MC = window.S88Micro, PX = window.S88Pix, NOTE = window.S88Note, D = window.S88D, L = window.S88L;
 const clamp = Host.clamp;
 const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
 
@@ -226,8 +226,15 @@ const okPatch = (/** @type {CommandCtx} */ c) => !!graphOf(c.s, U.design.prog);
 const NO_PATCH = 'Hand-written microcode: its listing, no patch to edit';
 const okNode = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => !!nodeOf(graphOf(c.s, U.design.prog), String(a.id));
 const someNode = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r, /** @type {(n: MicroNode) => boolean} */ f = () => true) => { const g = graphOf(c.s, U.design.prog); const ns = g ? g.nodes.filter(f) : []; return ns.length ? ns[rnd(r, ns.length)] : null; };
-const nodeTypesOf = (tool = toolNow()) => Object.keys(kitOf(tool).NODES).filter(t => t !== 'IN' && t !== 'OUT' && t !== 'MAKE' && !(tool === 'VOICE' && t === 'NATIVE'));
+const nodeTypesOf = (tool = toolNow()) => Object.keys(kitOf(tool).NODES).filter(t => t !== 'IN' && t !== 'OUT' && t !== 'MAKE' && t !== 'BLOCK' && !(tool === 'VOICE' && t === 'NATIVE'));
 A.designNodeTypes = () => nodeTypesOf();
+// ---- your BLOCKS (roadmap 4, spec 51): a sound design (MUSIC EFFECT or VOICE) saved as one ('blocks' presets: { name,
+// about, graph }), added to any sound design as a BLOCK node carrying the design whole (S88Micro.flatten opens it)
+/** @returns {{ name: string, about?: string, graph: MicroGraph, defaults?: number[] }[]} */
+const myBlocks = () => (L.user.blocks || []).map(u => { try { return typeof u.json === 'string' ? JSON.parse(u.json) : u.json; } catch (e) { return null; } }).filter(b => b && b.name && b.graph && Array.isArray(b.graph.nodes));
+const blockNamed = (/** @type {unknown} */ name) => myBlocks().find(b => b.name === name) || null;
+const soundTool = () => kitOf() === MC;
+A.designBlocks = () => { L.loadPresets('blocks'); return myBlocks(); };
 const NT = () => kitOf().NODES; // (the node kinds of the tool open)
 
 C.defs('design', [
@@ -294,10 +301,27 @@ C.defs('design', [
   { id: 'design.add', args: { type: 'str', x: 'int?', y: 'int?' }, label: 'ADD A NODE', icon: 'plus', when: (c, a) => okPatch(c) && !!NT()[a.type] && a.type !== 'IN' && a.type !== 'OUT' && a.type !== 'MAKE', whyNot: c => okProg(c) ? NO_PATCH : 'No design yet: NEW makes one', tip: (c, a) => NT()[a.type] ? 'Add ' + (/^[AEIOU]/.test(a.type) ? 'an ' : 'a ') + a.type + ': ' + NT()[a.type].about.toLowerCase().split(/: | \(|\. /)[0] : 'Add a node', // (its about to the first aside: one plain phrase)
     gen: (c, r) => ({ type: nodeTypesOf()[rnd(r, nodeTypesOf().length)], x: 20 + rnd(r, 500), y: 20 + rnd(r, 300) }),
     run: (c, a) => editGraph(c, g => { const id = newId(g, a.type); g.nodes.push({ id, type: a.type, x: a.x != null ? a.x : 200 + (g.nodes.length % 5) * 20, y: a.y != null ? a.y : 60 + (g.nodes.length % 7) * 30, p: {} }); U.design.sel = id; }) },
+  { id: 'design.addMenu', args: { open: 'fn?' }, label: 'ADD A NODE', icon: 'plus', when: okPatch, whyNot: c => okProg(c) ? NO_PATCH : 'No design yet: NEW makes one', tip: 'Add a node, or a block of your own, to the patch', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'design.select', args: { id: 'str' }, label: 'A NODE', icon: 'hand', when: (c, a) => !a.id || okNode(c, a), tip: 'Select the node: its settings show', gen: (c, r) => { const n = someNode(c, r); return n ? { id: n.id } : null; },
     run: (c, a) => { U.design.sel = String(a.id || ''); } },
   { id: 'design.move', args: { id: 'str', x: 'int', y: 'int' }, label: 'MOVE THE NODE', icon: 'hand', when: okNode, tip: 'Move the node', gen: (c, r) => { const n = someNode(c, r); return n ? { id: n.id, x: rnd(r, 560), y: rnd(r, 360) } : null; },
     run: (c, a) => editGraph(c, g => { const n = nodeOf(g, a.id); if (n) { n.x = clamp(a.x | 0, 0, 2000); n.y = clamp(a.y | 0, 0, 2000); } }) },
+  { id: 'design.block.save', args: {}, label: 'SAVE AS A BLOCK…', icon: 'save', tip: 'Keep this design as a block of your own, to use in any sound design',
+    when: c => soundTool() && okPatch(c) && !!A.designProg(c.s) && !(/** @type {MicroProg} */ (A.designProg(c.s))).error, whyNot: () => soundTool() ? 'A design that compiles' : 'Blocks are for the sound: MUSIC EFFECT and VOICE DESIGN',
+    prompt: { title: 'SAVE AS A BLOCK', text: 'A name for the block:', value: c => { const p = A.designProg(c.s); return p ? p.name : 'BLOCK'; } }, gen: (c, r) => ({ value: 'BLOCK ' + rnd(r, 99) }),
+    run: (c, a) => { const p = /** @type {MicroProg} */ (A.designProg(c.s)), name = String(a.value || '').toUpperCase().trim().slice(0, 24); if (!name) return;
+      return L.saveUser('blocks', name, { name, about: p.about || '', graph: A.clone(graphOf(c.s, U.design.prog)), defaults: (p.graph && p.graph.defaults) || null }).then(() => { Host.say('Kept the block ' + name); }); } },
+  { id: 'design.block.add', args: { name: 'str', x: 'int?', y: 'int?' }, label: (c, a) => a.name ? String(a.name) : 'ADD A BLOCK', icon: 'plus', tip: (c, a) => 'Add your block ' + (a.name || '') + ': the design inside it, as one node',
+    when: (c, a) => soundTool() && okPatch(c) && !!blockNamed(a.name), whyNot: () => soundTool() ? 'Save a design as a block first' : 'Blocks are for the sound: MUSIC EFFECT and VOICE DESIGN',
+    needs: () => myBlocks().length ? null : ['design.block.save', { value: 'MY BLOCK' }],
+    gen: (c, r) => { const l = myBlocks(); return l.length ? { name: l[rnd(r, l.length)].name } : null; },
+    run: (c, a) => { const b = /** @type {NonNullable<ReturnType<typeof blockNamed>>} */ (blockNamed(a.name)), d = b.defaults || [50, 50, 50, 50];
+      return editGraph(c, g => { const id = newId(g, 'BLOCK'); g.nodes.push({ id, type: 'BLOCK', x: a.x != null ? a.x : 200, y: a.y != null ? a.y : 60 + (g.nodes.length % 7) * 30,
+        p: { K1: (d[0] != null ? d[0] : 50) / 100, K2: (d[1] != null ? d[1] : 50) / 100, K3: (d[2] != null ? d[2] : 50) / 100, K4: (d[3] != null ? d[3] : 50) / 100 }, block: { name: b.name, graph: A.clone(b.graph) } }); U.design.sel = id; }); } },
+  { id: 'design.block.remove', args: { name: 'str' }, label: 'DELETE A BLOCK', icon: 'trash', tip: (c, a) => 'Delete your block ' + (a.name || '') + ' (the designs using it keep their copy)', when: (c, a) => !!blockNamed(a.name),
+    confirm: { title: 'DELETE BLOCK', text: (c, a) => 'Delete the block ' + a.name + '? The designs using it keep their copy.', ok: 'DELETE' },
+    gen: (c, r) => { const l = myBlocks(); return l.length ? { name: l[rnd(r, l.length)].name } : null; },
+    run: (c, a) => L.api('deletePreset', 'blocks', String(a.name)).then(() => L.refreshUser('blocks')).then(() => { Host.say('Deleted the block ' + a.name); }) },
   { id: 'design.removeNode', args: { id: 'str' }, label: 'REMOVE THE NODE', icon: 'trash', when: (c, a) => okNode(c, a) && !/^(IN|OUT|MAKE)$/.test((nodeOf(graphOf(c.s, U.design.prog), a.id) || { type: '' }).type), whyNot: () => 'IN and OUT stay', tip: 'Remove the node and its cables',
     gen: (c, r) => { const n = someNode(c, r, m => m.type !== 'IN' && m.type !== 'OUT' && m.type !== 'MAKE'); return n ? { id: n.id } : null; },
     run: (c, a) => editGraph(c, g => { g.nodes = g.nodes.filter(n => n.id !== a.id); g.wires = g.wires.filter(w => w.from !== a.id && w.to !== a.id); if (U.design.sel === a.id) U.design.sel = ''; }) },

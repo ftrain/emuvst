@@ -356,6 +356,8 @@ interface S88AppApi {
   /** the node kinds ADD A NODE offers (S88Micro.NODES but IN and OUT) */
   /** the node kinds ADD A NODE offers the tool open */
   designNodeTypes(): string[];
+  /** your blocks (roadmap 4): sound designs saved as one */
+  designBlocks(): { name: string; about?: string; graph: MicroGraph; defaults?: number[] }[];
   /** the node kinds and listing of the tool open (S88Micro for MUSIC EFFECT, S88Pix for VIDEO EFFECT and WIPE) */
   designKit(): { NODES: Record<string, MicroNodeType>; listing(p: Partial<MicroProg>): string[] };
   /** what the tool open makes: MUSIC EFFECT, VIDEO EFFECT or WIPE */
