@@ -421,10 +421,10 @@ function blocks(x, y, w, h) {
     if (n === list.length) { K.button('vid.boxAdd', tx + 2, ty + 2, iw, ih, { cmd: 'vid.boxAdd', icon: 'plus' }); continue; }
     const b = list[n], on = n === sel, air = st.on && st.at === n;
     G.fill(tx, ty, tw - 2, th - 2, on ? 'g14' : 'g11');
-    const th0 = B.thumb(n); if (th0) G.image(th0, tx + 2, ty + 2, iw, ih); else { G.fill(tx + 2, ty + 2, iw, ih, 'black'); K.elide('vid.boxG' + j, tx + 4, ty + 2 + ih / 2, iw - 4, b.bg, 'g8', 'small', 'center'); }
+    const th0 = B.thumb(n); if (th0) G.image(th0, tx + 2, ty + 2, iw, ih); else { G.fill(tx + 2, ty + 2, iw, ih, 'black'); K.elide('vid.boxG' + j, tx + 4, ty + 2 + ih / 2, iw - 4, b.kind === 'AD' ? 'AD' : b.bg, 'g8', 'small', 'center'); }
     if (on || air) G.frame(tx, ty, tw - 2, th - 2, air ? 'rec' : 'amber', 2);
-    K.elide('vid.boxN' + j, tx + 2, ty + ih + 9, iw, (n + 1) + ' · ' + b.secs + 'S' + (b.skip ? ' · SKIP' : b.every > 1 ? ' · 1/' + b.every : ''), b.skip ? 'g6' : 'ink', 'small');
-    K.region(tx, ty, tw - 2, th - 2, { id: 'vid.box' + j, cmd: 'vid.boxPick', args: { n }, tip: 'Open box ' + (n + 1) + ', ' + b.bg + (b.kind === 'CARD' && b.text ? ' with its words' : b.kind === 'NONE' ? '' : ' with the ' + (b.kind === 'CLOCK' ? 'time' : 'weather')) });
+    K.elide('vid.boxN' + j, tx + 2, ty + ih + 9, iw, (n + 1) + ' · ' + (b.kind === 'AD' ? 'AD · ' : '') + b.secs + 'S' + (b.skip ? ' · SKIP' : b.every > 1 ? ' · 1/' + b.every : ''), b.skip ? 'g6' : 'ink', 'small');
+    K.region(tx, ty, tw - 2, th - 2, { id: 'vid.box' + j, cmd: 'vid.boxPick', args: { n }, tip: 'Open box ' + (n + 1) + ', ' + (b.kind === 'AD' ? 'an ad for ' + B.adOf(b).name : b.bg) + (b.kind === 'AD' ? '' : b.kind === 'CARD' && b.text ? ' with its words' : b.kind === 'NONE' ? '' : ' with the ' + (b.kind === 'CLOCK' ? 'time' : 'weather')) });
   }
   const pages = B.pages();
   // (each page a button of vid.boxPage: a click with a command, as every control is. The page is the screen's own, not
@@ -444,16 +444,24 @@ function blocks(x, y, w, h) {
   const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 8);
   /** @template {object} X @param {string} id @param {X} [o] */
   const bb = (id, o) => Object.assign(C.bind(id, { n: sel }), B.RANGES[id] || {}, /** @type {X} */ (o || {}));
-  K.pick('vid.boxBg', cs[0][0], ry, cs[0][1], 18, bb('vid.boxBg', { label: 'PICTURE', lw: 54, opts: B.BACKS }));
-  K.pick('vid.boxPre', cs[1][0], ry, cs[1][1] - 26, 18, bb('vid.boxPre', { label: null, opts: B.presetsOf(b).map(p => p[0]), none: 'PRESET' }));
-  K.button('vid.boxRandom', cs[1][0] + cs[1][1] - 22, ry, 22, 18, { cmd: 'vid.boxRandom', args: { n: sel }, icon: 'dice' }); ry += 22;
-  K.pick('vid.boxKind', cs[0][0], ry, cs[0][1], 18, bb('vid.boxKind', { label: 'WORDS', lw: 54, opts: B.KINDS }));
   const fc = K.cols(cs[1][0], cs[1][1], ['1fr', '1fr'], 3);
-  K.pick('vid.boxFont', fc[0][0], ry, fc[0][1], 18, bb('vid.boxFont', { label: null, opts: vid.FONTS.slice(0, vid.cartIn() ? 12 : 4) }));
-  K.pick('vid.boxLook', fc[1][0], ry, fc[1][1], 18, bb('vid.boxLook', { label: null, opts: vid.LOOKS })); ry += 22;
-  if (b.kind === 'CARD') K.textField('vid.boxText', x + 8, ry, w - 16, 18, Object.assign(bb('vid.boxText'), { set: (/** @type {string} */ v) => C.exec('vid.boxText', { n: sel, value: v }), allowEmpty: true, max: 49, placeholder: 'its words; / starts line 2' }));
-  else K.elide('vid.boxSays', x + 8, ry + 9, w - 16, 'IT SAYS ' + B.says(b), 'g5', 'small');
-  ry += 22;
+  if (b.kind === 'AD') { // (an ad: its pictures, its words and how they move are its own)
+    const ad = B.adOf(b);
+    K.pick('vid.boxKind', cs[0][0], ry, cs[0][1], 18, bb('vid.boxKind', { label: 'WORDS', lw: 54, opts: B.KINDS }));
+    K.pick('vid.boxAd', cs[1][0], ry, cs[1][1], 18, bb('vid.boxAd', { label: null, opts: B.adNames() })); ry += 22;
+    K.elide('vid.boxAdIs', x + 8, ry + 9, w - 16, 'AN AD, ' + Math.round(B.adMs(ad) / 1000) + 'S: TWO PICTURES, A WIPE, ITS WORDS ON CUES, MOVED', 'g5', 'small'); ry += 22;
+    K.elide('vid.boxSays', x + 8, ry + 9, w - 16, 'IT SAYS ' + B.says(b), 'g5', 'small'); ry += 22;
+  } else {
+    K.pick('vid.boxBg', cs[0][0], ry, cs[0][1], 18, bb('vid.boxBg', { label: 'PICTURE', lw: 54, opts: B.BACKS }));
+    K.pick('vid.boxPre', cs[1][0], ry, cs[1][1] - 26, 18, bb('vid.boxPre', { label: null, opts: B.presetsOf(b).map(p => p[0]), none: 'PRESET' }));
+    K.button('vid.boxRandom', cs[1][0] + cs[1][1] - 22, ry, 22, 18, { cmd: 'vid.boxRandom', args: { n: sel }, icon: 'dice' }); ry += 22;
+    K.pick('vid.boxKind', cs[0][0], ry, cs[0][1], 18, bb('vid.boxKind', { label: 'WORDS', lw: 54, opts: B.KINDS }));
+    K.pick('vid.boxFont', fc[0][0], ry, fc[0][1], 18, bb('vid.boxFont', { label: null, opts: vid.FONTS.slice(0, vid.cartIn() ? 12 : 4) }));
+    K.pick('vid.boxLook', fc[1][0], ry, fc[1][1], 18, bb('vid.boxLook', { label: null, opts: vid.LOOKS })); ry += 22;
+    if (b.kind === 'CARD') K.textField('vid.boxText', x + 8, ry, w - 16, 18, Object.assign(bb('vid.boxText'), { set: (/** @type {string} */ v) => C.exec('vid.boxText', { n: sel, value: v }), allowEmpty: true, max: 49, placeholder: 'its words; / starts line 2' }));
+    else K.elide('vid.boxSays', x + 8, ry + 9, w - 16, 'IT SAYS ' + B.says(b), 'g5', 'small');
+    ry += 22;
+  }
   K.textField('vid.boxCrawl', x + 8, ry, w - 16, 18, Object.assign(bb('vid.boxCrawl'), { label: 'CRAWL', lw: 54, set: (/** @type {string} */ v) => C.exec('vid.boxCrawl', { n: sel, value: v }), allowEmpty: true, max: 120, placeholder: 'a line along the bottom…' })); ry += 22;
   K.pick('vid.boxMusic', x + 8, ry, w - 16, 18, bb('vid.boxMusic', { label: 'MUSIC', lw: 54, opts: B.musics() })); ry += 22;
   const lc = K.cols(x + 8, w - 16, [104, '1fr', '1fr'], 4), lenOf = b.len || 'SECONDS';

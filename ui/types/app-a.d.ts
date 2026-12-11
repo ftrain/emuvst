@@ -80,7 +80,7 @@ interface VidCut { wipe: number; pos: number }
 interface VidChannel {
   gen: string; seed: number; speed: number; fader: number; blend: string; mute: number; solo: number; env: VidEnv;
   x: number; y: number; zoom: number; text: string; font: string; look: string; clip: number; loopA: number; loopB: number;
-  ping: number; trig: string; level: number; k: number[]; cut?: VidCut;
+  ping: number; trig: string; level: number; k: number[]; cut?: VidCut; edge?: { soft: number; border: number; bcol: number; rev: number };
   /** (43.19) the DVE: turned about X, Y and Z in degrees, the eye's distance in pixels */
   rotX: number; rotY: number; rotZ: number; eye: number;
   /** (43.20) the designs (song.micro's places) its USER source, its effect and its own wipe play; -1 none */
@@ -285,8 +285,11 @@ interface VideoParts {
  *  len, bars), how it comes in (wipe: -1 a cut), how often (every), skipped */
 interface ChannelBox {
   bg: string; seed: number; speed: number; k: number[]; kind: string; text: string; font: string; look: string; crawl: string;
-  music: string; secs: number; len: string; bars: number; wipe: number; every: number; skip: number;
+  music: string; secs: number; len: string; bars: number; wipe: number; every: number; skip: number; ad?: string;
 }
+/** an ad of BLOCKS (roadmap 4.4): a clip of the chip's own channels, cues against its own clock, and moves */
+interface AdMove { ch: number; key: string; from: number; to: number; at: number; len: number }
+interface BlocksAd { name: string; bpm: number; bars: number; lines: string[]; master: Partial<VidMaster>; channels: Partial<VidChannel>[]; cues: VidCue[]; moves: AdMove[] }
 /** a box's fields that are words, and that are numbers */
 type BoxTextKey = 'bg' | 'kind' | 'font' | 'look' | 'text' | 'crawl' | 'music' | 'len';
 type BoxNumKey = 'seed' | 'speed' | 'secs' | 'bars' | 'wipe' | 'every' | 'skip';
@@ -312,7 +315,8 @@ interface BlocksChannel {
   says(b: ChannelBox): string;
   saysNow(b: ChannelBox): string;
   presetsOf(b: ChannelBox): VidPreset[];
-  videoOf(b: ChannelBox, prev?: ChannelBox | null, p?: number): VidVideo;
+  videoOf(b: ChannelBox, prev?: ChannelBox | null, p?: number, ms?: number): VidVideo;
+  ADS: BlocksAd[]; adNames(): string[]; adOf(b: Partial<ChannelBox>): BlocksAd; adMs(ad: BlocksAd): number; adPos(ad: BlocksAd, ms: number): number; adVideo(ad: BlocksAd, ms: number): VidVideo;
   thumb(n: number): HTMLCanvasElement | null;
   st(): ChannelState;
   on(): boolean;

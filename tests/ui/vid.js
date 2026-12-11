@@ -513,6 +513,76 @@ module.exports = (H, assert) => {
       C.exec('vid.view', { value: 0 });
     } finally { V.bandMake = make0; V.transport = tr0; if (B.on()) B.stop(); B.set(boxes0); H.frames(2); H.page('notes'); }
   };
+  // Ad clips (roadmap 4.4): a box of BLOCKS as an ad, a moving clip of the chip's own parts
+  T['vid: BLOCKS ads: a box set to AD plays a moving clip for a made-up business: two pictures, a wipe between them, its lines on cues, moved; on the air, and on both screens'] = async () => {
+    const vid = V.vid, B = V.channel, S = window.S88Schema, boxes0 = JSON.parse(JSON.stringify(B.boxes())), keep = M.songJSON ? M.songJSON() : JSON.stringify(M.song), K = H.K;
+    if (!vid.ready()) { vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm')); await vid.load(); }
+    try {
+      // ---- the ads are data the chip can play: valid channels and cues, lines that fit, no two alike
+      assert(B.ADS.length >= 6 && new Set(B.adNames()).size === B.ADS.length, 'six ads or more, each its own name');
+      for (const ad of B.ADS) {
+        const song = Object.assign(JSON.parse(keep), { video: Object.assign(vid.defVideo(), { channels: ad.channels.map((c, i) => Object.assign(vid.defChannel(i), c)), cues: ad.cues }) });
+        assert.deepStrictEqual(S.validate(song), [], ad.name + ': its channels and cues are a song\'s video');
+        assert(ad.lines.length === 4 && ad.lines.every(l => l.split('/').length <= 2 && l.split('/').every(x => x.length >= 1 && x.length <= 24)), ad.name + ': four lines, each fitting');
+        assert(ad.cues.filter(c => c.do === 'WORDS').length === 4 && ad.cues.some(c => c.do === 'WIPE IN') && ad.moves.length >= 3, ad.name + ': text on cues, a wipe, moves');
+        assert(B.adMs(ad) >= 8000 && B.adMs(ad) <= 13000, ad.name + ': about ten seconds');
+        // in time: the title, then the second picture wiped in over the first (each pixel one or the other), then each line
+        const step = 60000 / ad.bpm / 4, at = st => B.adVideo(ad, st * step + 1);
+        const v0 = at(4), vw = at(36), v3 = at(52), v4 = at(70);
+        assert(v0.channels[1].text === ad.lines[0] && v0.channels[2].cut.pos === 0 && v0.channels[0].cut.pos === 256, ad.name + ': its title over its first picture');
+        assert(vw.channels[2].cut.pos > 0 && vw.channels[2].cut.pos < 256 && vw.channels[0].cut.pos === 256 - vw.channels[2].cut.pos && vw.channels[0].edge.rev === 1 && vw.channels[2].edge.rev === 0, ad.name + ': half way through its wipe: ' + JSON.stringify([vw.channels[0].cut, vw.channels[2].cut]));
+        assert(vw.channels[3].text === ad.lines[1] && v3.channels[3].text === ad.lines[2] && v4.channels[3].text === ad.lines[3], ad.name + ': its lines, a bar each');
+        assert(v3.channels[0].cut.pos === 0 && v3.channels[2].cut.pos === 256, ad.name + ': the second picture alone');
+        // it moves: something of a channel's place, size or turn differs a step into the title's entrance from where it rests
+        const a = at(1).channels[1], r = at(20).channels[1];
+        assert(['x', 'y', 'zoom', 'rotX', 'rotY', 'rotZ'].some(k => a[k] !== r[k]), ad.name + ': its title comes in moving');
+        for (const v of [at(1), vw, v4]) for (const c of v.channels) assert(c.x >= -320 && c.x <= 320 && c.y >= -200 && c.y <= 200 && c.zoom >= 32 && c.zoom <= 1024 && Math.abs(c.rotX) <= 360 && Math.abs(c.rotY) <= 360 && Math.abs(c.rotZ) <= 360, ad.name + ': moved within the chip\'s ranges');
+        // priced to the chip: away from its wipe and its lines' entrances, a frame's cycles or fewer (the full frame rate)
+        for (const st of [20, 60, 78]) { vid.override = at(st); vid.step(2); const m = vid.meter(); assert(m.next <= m.budget, ad.name + ' at step ' + st + ': ' + Math.round(m.next / m.budget * 100) + '% of a frame'); }
+        vid.override = null;
+        assert.deepStrictEqual(JSON.stringify(at(ad.bars * 16 + 3).channels), JSON.stringify(at(3).channels), ad.name + ': round again when it is over');
+      }
+      // ---- a box made an ad: WORDS set to AD gives it an ad and the ad's length; THE AD picks another
+      B.set([{ bg: 'PLASMA', text: 'HELLO', secs: 3, wipe: -1 }, { bg: 'STARS', text: 'SECOND', secs: 4, wipe: 8 }]);
+      C.exec('vid.boxPick', { n: 1 }); C.exec('vid.boxKind', { n: 1, value: B.KINDS.indexOf('AD') });
+      let b = B.boxes()[1]; assert(b.kind === 'AD' && B.adNames().includes(b.ad) && b.secs === Math.round(B.adMs(B.adOf(b)) / 1000) && b.len === 'SECONDS', 'an ad and its length: ' + JSON.stringify([b.ad, b.secs]));
+      C.exec('vid.boxAd', { n: 1, value: 0 }); b = B.boxes()[1]; assert.strictEqual(b.ad, B.ADS[0].name, 'the first ad');
+      const ad = B.adOf(b), step = 60000 / ad.bpm / 4;
+      // the page: THE AD in place of the picture and the words' own controls; the ad playing on the picture while its box is picked
+      C.exec('vid.view', { value: 5 }); K.lint.clear(); H.page('vid');
+      assert(H.hit('vid.boxAd') && H.hit('vid.boxKind') && !H.hit('vid.boxText') && !H.hit('vid.boxBg') && !H.hit('vid.boxFont') && H.hit('vid.boxCrawl') && H.hit('vid.boxMusic') && H.hit('vid.boxSecs'), 'the ad\'s box');
+      assert(H.texts.some(x => /^IT SAYS LUNAR LANES/.test(x.s)), 'what it says, read out');
+      assert(vid.override && vid.override.channels[1].text === ad.lines[0], 'the ad on the picture, from its start');
+      const said = []; const be = window.S88Vse.backend(), text0 = be.text; be.text = (i, tx) => { if (tx) said.push(tx); return text0.call(be, i, tx); };
+      try {
+        const sums = new Set(); vid.step(1);
+        for (let k = 0; k < 40; ++k) { H.wait(250); H.frames(1); vid.step(1); sums.add(vid.checksum()); }
+        assert(sums.size >= 30, 'a moving picture: ' + sums.size + ' different frames of 40');
+        assert.deepStrictEqual(said.filter((x, i) => said.indexOf(x) === i && x !== ad.lines[0]).slice(0, 3), ad.lines.slice(1), 'the chip given its lines in order (its title it had): ' + said);
+      } finally { be.text = text0; }
+      assert.deepStrictEqual([...K.lint.keys()].filter(id => /^vid\.box/.test(id)), [], 'its text fits');
+      // LO-RES: the same box
+      C.exec('view.lores', { on: 1 }); H.frames(2);
+      try { C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'vid' }); C.exec('lo.view', { page: 'vid', v: 'blocks' }); H.frames(2);
+        assert(window.S88V.lo.EXCLUDE['vid.boxAd'] === undefined && C.get('vid.boxAd'), 'LO-RES has THE AD');
+      } finally { C.exec('lo.card', { card: '' }); C.exec('view.lores', { on: 0 }); H.frames(2); }
+      // ---- on the air: the first box, then the ad from its start for its ten seconds (it cuts in), then round again
+      C.exec('vid.boxMusic', { n: 0, value: B.musics().indexOf('SILENCE') }); C.exec('vid.boxMusic', { n: 1, value: B.musics().indexOf('SILENCE') });
+      let now = H.K.now(); await B.start(now); assert(B.on() && B.st().at === 0, 'on the air');
+      now = B.st().until; assert(B.step(now), 'the ad\'s turn'); await B.st().pending; assert.strictEqual(B.st().at, 1, 'box 2: the ad');
+      const t0 = B.st().t0; assert.strictEqual(B.st().until - t0, b.secs * 1000, 'for its seconds');
+      B.step(t0 + 4 * step); assert(vid.override.channels[1].text === ad.lines[0] && vid.override.channels[2].cut.pos === 0, 'its title, no wipe from the box before');
+      B.step(t0 + 36 * step); assert(vid.override.channels[2].cut.pos > 0 && vid.override.channels[2].cut.pos < 256, 'its own wipe, half way');
+      B.step(t0 + 70 * step); assert.strictEqual(vid.override.channels[3].text, ad.lines[3], 'its last line');
+      vid.step(2); assert(vid.checksum() !== 0, 'on the picture');
+      now = B.st().until; assert(B.step(now), 'and on'); await B.st().pending; assert.strictEqual(B.st().at, 0, 'the first box again');
+      B.step(now + 500); assert(vid.override.channels[0].gen === 'PLASMA' && vid.override.channels[2].fader === 0, 'after an ad a box cuts in: no wipe from the ad\'s four channels');
+      C.exec('vid.blocksAir'); assert(!B.on() && vid.override === null, 'off the air');
+      // the first rundown has an ad in it
+      assert(B.first().some(q => q.kind === 'AD' && B.adNames().includes(q.ad)), 'a new machine\'s rundown: an ad');
+      C.exec('vid.view', { value: 0 });
+    } finally { if (B.on()) B.stop(); B.set(boxes0); H.frames(2); H.page('notes'); }
+  };
   T['vid: the chip is reached only through its interface (os/video/vse.js): no other file touches its module, and a backend of the calls drives it'] = async () => {
     const { V } = H, vid = V.vid, X = window.S88Vse;
     // nothing on the screen's side but os/video/vse.js knows the module's functions or its memory

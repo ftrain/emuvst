@@ -115,6 +115,12 @@
       "where": "the BLOCKS view, under the boxes",
       "text": "The box picked: move it left or right, DUPLICATE, SKIP (kept but left out of the loop) and DELETE. PICTURE, a preset and RANDOM set what it shows. WORDS picks your words, the time, the temperature or none, with a font and a look. CRAWL runs a line along the bottom. MUSIC, its length in SECONDS, BARS or the song's, EVERY, and IN BY (how it comes in) finish it.",
       "cmds": ["vid.boxMove", "vid.boxDup", "vid.boxSkip", "vid.boxDel", "vid.boxBg", "vid.boxPre", "vid.boxRandom", "vid.boxKind", "vid.boxFont", "vid.boxLook", "vid.boxText", "vid.boxCrawl", "vid.boxMusic", "vid.boxLen", "vid.boxSecs", "vid.boxBars", "vid.boxEvery", "vid.boxWipe"]
+    },
+    {
+      "name": "AN AD",
+      "where": "the BLOCKS view, under the boxes: WORDS set to AD",
+      "text": "With WORDS set to AD the box plays an ad: a ten-second clip for a made-up business, built from the chip's own parts. Two pictures with a wipe between them, its lines as text on cues, each line zoomed, slid or turned in. THE AD picks which. The box's CRAWL, MUSIC and length are still yours; it cuts in.",
+      "cmds": ["vid.boxAd"]
     }
   ],
   "howto": [
