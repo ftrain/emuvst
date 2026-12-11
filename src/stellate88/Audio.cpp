@@ -306,8 +306,14 @@ void renderClip(const Clip& c, double s0, double ds, int n, double sr, double se
     // (where the clip's first frame falls: past the block, nothing; the block wholly past its end, nothing)
     const double fr0 = (s0 - c.at) * fps, fr1 = fr0 + dfr * n;
     if (fr1 < -1 || fr0 >= total) return;
+    const long takeLen = long(c.pcm->size() / 2);
     auto frame = [&](long f, int ch) -> float { // a frame of the clip's pass (looped), 0 outside it
-        if (f < 0 || f >= len) { if (c.loops <= 1 || f < 0) return 0.f; f %= len; }
+        if (f < 0 || f >= len) {
+            if (c.loops > 1 && f >= 0) f %= len;
+            // (the two frames either side of a trim, where the take has them: what the cubic read leans on at the clip's
+            // edge, so a take cut in two (audio.split) plays across the cut as it did uncut, at any rate; never played itself)
+            else if (stretched || c.loops > 1 || f < -2 || f > len + 1 || base + f < 0 || base + f >= takeLen) return 0.f;
+        }
         return float(d[size_t((base + f) * 2 + ch)]);
     };
     auto read = [&](double p, float& l, float& r) { // the take at fractional frame p of the clip (looped), cubic
