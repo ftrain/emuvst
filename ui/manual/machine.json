@@ -179,6 +179,22 @@
     "phrase.fugue",
     "console.clear"
    ]
+  },
+  {
+   "name": "COURSES",
+   "where": "the course word in the console, or COURSES in LO-RES's MORE",
+   "text": "A course teaches one craft a phase at a time. Each phase opens a card with one idea, an EXAMPLE to HEAR and SHOW on NOTES, and a TASK: write your line on the LINE track, then CHECK marks what breaks a rule, on the notes and in words. NEXT opens once the check passes; SKIP always works, BACK undoes a phase. TUCK folds the card to a strip so NOTES is free.",
+   "cmds": [
+    "course.open",
+    "course.next",
+    "course.back",
+    "course.hear",
+    "course.show",
+    "course.check",
+    "course.skip",
+    "course.stop",
+    "course.card"
+   ]
   }
  ],
  "howto": [
@@ -220,6 +236,14 @@
     "Open the SONGS menu (the folder button).",
     "Choose EXPORT PNG: the song is written as a picture of a floppy disk.",
     "To open one, choose IMPORT and pick the PNG."
+   ]
+  },
+  {
+   "title": "Take the counterpoint course",
+   "steps": [
+    "Open the console with the ` key and type course counterpoint (in LO-RES: MORE, then COURSES).",
+    "Read the card. HEAR plays the example, SHOW puts it on NOTES.",
+    "Write your line on the LINE track and press CHECK. Mend what is marked, CHECK again, then NEXT."
    ]
   }
  ]

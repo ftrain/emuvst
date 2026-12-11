@@ -29,9 +29,19 @@ written in it (THE CONSOLE's writing and reading of notes).
 - `transpose`, `diatonic`, `invert`, `retro`, `harmonize`, `stepBy`, `scaleOf`, `name`: moves on a phrase.
 - `fugue(subject, o)`: a fugue from a figure, a voice each (exposition, episode, stretto, close).
 
+## Public API: `S88Counterpoint`
+
+Two lines by the rules of the old teaching books (COURSES, docs/STELLATE88.md 54.1).
+
+- `check({cf, cp, species, key, scale})`: what they would mark in a line against a cantus, `{ok, marks, verts}`; a
+  mark is `{at, voice, rule, text, unit}`, the text in the house voice.
+- `verticals(cf, cp)`: the interval at each place either line strikes, its figure, kind and the motion into it.
+- `name`, `num`, `kind`, `motion`, `SPECIES`, `RULES`: the words for intervals, their kinds and the rules.
+
 ## Files
 
 - `theory.js`
 - `phrase.js`
+- `counterpoint.js`
 
 Uses: engine.

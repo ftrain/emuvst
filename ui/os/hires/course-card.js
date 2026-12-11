@@ -1,0 +1,111 @@
+// STELLATE 88: COURSES on the screen (docs/STELLATE88.md 54.1; the runner is os/app/course.js). The phase's CARD,
+// drawn over whatever page is up, on both screens: open, a card in the middle over the page dimmed (its one idea, the
+// example's HEAR and SHOW, the task with WRITE, HEAR MINE and CHECK, what the check found, and BACK, SKIP, NEXT, STOP);
+// tucked, a strip at the foot of the page while the learner writes, with CHECK and CARD, and the check's count. A
+// click off the open card tucks it. And on NOTES, over the roll (HI-RES's and LO-RES's call V.rollOverlay): the other
+// voice in its own colour, outlined, the interval each place makes figured over the line's note (white an imperfect
+// consonance, amber a perfect one, red a dissonance), and the check's marks, numbered as the card numbers them.
+(function () {
+'use strict';
+const G = window.S88G, K = window.S88K, V = window.S88V, A = window.S88App, C = window.S88C, U = window.S88State.U;
+const KIND = /** @type {Record<string, string>} */ ({ imperfect: 'white', perfect: 'amber', dissonant: 'rec' });
+
+/** the card: open over the page, or tucked into a strip at its foot */
+V.courseCard = () => {
+  const c = A.course(); if (!c) return;
+  const lo = G.mode === 'lores', f = lo ? 'small' : 'ui', lh = lo ? 10 : 15, bh = lo ? 22 : K.ROW, gap = lo ? 2 : 6;
+  K.overlayBegin(1);
+  try {
+    if (!U.course.open) return tucked(c, lo, f, bh);
+    if (lo) return loCard(c);
+    G.dither(0, 0, G.W, G.H, 'black', null);
+    K.region(0, 0, G.W, G.H, { id: 'course.bg', cmd: 'course.card', tip: 'Tuck the card away: it waits in a strip at the foot while you work', click: () => C.exec('course.card', { open: false }) });
+    const w = Math.min(lo ? G.W - 8 : 560, G.W - 8), iw = w - 12 - (lo ? 0 : 8), x = Math.round((G.W - w) / 2);
+    const wrap = (/** @type {string} */ s) => G.wrap(s, iw, f);
+    const card = c.card.flatMap(wrap), task = c.task ? wrap(c.task) : [], res = U.course.lines.flatMap(wrap);
+    const maxRes = lo ? 4 : 8, shownRes = res.length > maxRes ? res.slice(0, maxRes - 1).concat(['AND ' + (res.length - maxRes + 1) + ' MORE LINES: THE MARKS ARE ON THE NOTES']) : res;
+    const exH = c.example ? bh + gap : 0, taskH = c.task ? lh + task.length * lh + gap + bh + gap : 0, resH = shownRes.length ? shownRes.length * lh + gap : 0;
+    const h = (lo ? 22 : 30) + lh + gap + card.length * lh + gap + exH + taskH + resH + bh + (lo ? 8 : 14);
+    const y = Math.max(lo ? 2 : 40, Math.round((G.H - h) / 2) - (lo ? 0 : 30));
+    const r = K.panel(x, y, w, h, c.title + '   ' + (c.at + 1) + ' OF ' + c.phases, { col: 'select', icon: lo ? undefined : 'mHELP' });
+    const ix = r.x + (lo ? 0 : 4); let cy = r.y + (lo ? 0 : 2);
+    K.label('course.ph', ix, cy + lh / 2, iw, c.phase, 'ink', lo ? 'small' : 'head'); cy += lh + gap;
+    card.forEach((l, i) => K.label('course.c' + i, ix, cy + lh / 2 + i * lh, iw, l, 'ink', f)); cy += card.length * lh + gap;
+    const row = (/** @type {[string, Record<string, any>, string, boolean?][]} */ bs, /** @type {number} */ by, /** @type {number} */ bw) => { let bx = ix;
+      for (const [cmd, args, id, primary] of bs) { K.button(id, bx, by, bw, bh, { cmd, args, label: id === 'course.next' && c.at >= c.phases - 1 ? 'FINISH' : C.labelOf(cmd, args), icon: lo ? null : C.iconOf(cmd, args), primary: !!primary, font: f }); bx += bw + gap; } };
+    const bw = lo ? Math.floor((iw - 4 * gap) / 5) : 104;
+    if (c.example) { row([['course.hear', { which: 'example' }, 'course.hearEx'], ['course.show', { which: 'example' }, 'course.showEx']], cy, bw);
+      if (!lo) K.label('course.exl', ix + 2 * (bw + gap) + 4, cy + bh / 2, iw - 2 * (bw + gap) - 4, 'THE EXAMPLE: HEAR IT, SEE IT ON NOTES', 'g5', f); cy += bh + gap; }
+    if (c.task) {
+      K.label('course.yt', ix, cy + lh / 2, iw, 'YOUR TURN', 'select', f); cy += lh;
+      task.forEach((l, i) => K.label('course.t' + i, ix, cy + lh / 2 + i * lh, iw, l, 'ink', f)); cy += task.length * lh + gap;
+      row([['course.show', { which: 'task' }, 'course.write', true], ['course.hear', { which: 'task' }, 'course.hearMine'], ['course.check', {}, 'course.check']], cy, bw); cy += bh + gap;
+    }
+    shownRes.forEach((l, i) => K.label('course.r' + i, ix, cy + lh / 2 + i * lh, iw, l, U.course.ok ? 'plusDk' : 'rec', f)); cy += resH;
+    // the way on, at the foot: BACK and STOP on the left, TUCK, SKIP and NEXT on the right
+    const fy = r.y + r.h - bh, fw = lo ? Math.floor((iw - 4 * gap) / 5) : 84;
+    const foot = /** @type {[string, Record<string, any>, string, boolean?][]} */ ([['course.back', {}, 'course.back'], ['course.stop', {}, 'course.stop'], ['course.card', { open: false }, 'course.tuck'], ['course.skip', {}, 'course.skip'], ['course.next', {}, 'course.next', true]]);
+    if (lo) row(foot, fy, fw);
+    else { row(foot.slice(0, 2), fy, fw); let bx = ix + iw - 3 * fw - 2 * gap; for (const [cmd, args, id, primary] of foot.slice(2)) { K.button(id, bx, fy, fw, bh, { cmd, args, label: id === 'course.next' && c.at >= c.phases - 1 ? 'FINISH' : C.labelOf(cmd, args), icon: C.iconOf(cmd, args), primary: !!primary, font: f }); bx += fw + gap; } }
+  } finally { K.overlayBegin(0); }
+};
+/** the card on LO-RES: the whole screen, its words in a scroller (a finger drags them), and two rows of buttons at the
+ * foot, a finger wide: the example's and the task's, then the way on @param {any} c */
+function loCard(c) {
+  const LO = /** @type {S88LoRes} */ (V.lo), W = LO.W, H = LO.H, gap = 2, bh = 26, lh = 11;
+  G.dither(0, 0, W, H, 'black', null);
+  K.region(0, 0, W, H, { id: 'course.bg', cmd: 'course.card', tip: 'Tuck the card away: it waits in a strip at the foot while you work', click: () => C.exec('course.card', { open: false }) });
+  const r = K.panel(3, 3, W - 6, H - 6, c.title + ' ' + (c.at + 1) + ' OF ' + c.phases, { col: 'select' });
+  const ix = r.x, iw = r.w, acts = /** @type {[string, Record<string, any>, string, string, boolean?][]} */ ([]);
+  if (c.example) acts.push(['course.hear', { which: 'example' }, 'course.hearEx', 'HEAR'], ['course.show', { which: 'example' }, 'course.showEx', 'SHOW']);
+  if (c.task) acts.push(['course.show', { which: 'task' }, 'course.write', 'WRITE', true], ['course.hear', { which: 'task' }, 'course.hearMine', 'MINE']);
+  if (c.check) acts.push(['course.check', {}, 'course.check', 'CHECK']);
+  const foot = /** @type {[string, Record<string, any>, string, string, boolean?][]} */ ([['course.back', {}, 'course.back', 'BACK'], ['course.stop', {}, 'course.stop', 'STOP'], ['course.card', { open: false }, 'course.tuck', 'TUCK'], ['course.skip', {}, 'course.skip', 'SKIP'], ['course.next', {}, 'course.next', c.at >= c.phases - 1 ? 'FINISH' : 'NEXT', true]]);
+  const row = (/** @type {[string, Record<string, any>, string, string, boolean?][]} */ bs, /** @type {number} */ by) => { const bw = Math.floor((iw - (bs.length - 1) * gap) / bs.length); let bx = ix;
+    for (const [cmd, args, id, label, primary] of bs) { LO.btn(id, bx, by, bw, bh, { cmd, args, label, primary: !!primary }); bx += bw + gap; } };
+  const fy = r.y + r.h - bh, ay = acts.length ? fy - bh - gap : fy;
+  row(foot, fy); if (acts.length) row(acts, ay);
+  // the words: the phase, its card, the task, what the check found
+  const th = ay - gap - r.y, tw = LO.innerW({ x: ix, y: r.y, w: iw, h: th }, 1e9) - 4, wrap = (/** @type {string} */ s) => G.wrap(s, tw, 'small');
+  const lines = /** @type {[string, string][]} */ ([[c.phase, 'select'], ['', '']]);
+  for (const s of c.card) for (const l of wrap(s)) lines.push([l, 'ink']);
+  if (c.task) { lines.push(['', ''], ['YOUR TURN', 'select']); for (const l of wrap(c.task)) lines.push([l, 'ink']); }
+  if (U.course.lines.length) lines.push(['', '']);
+  for (const s of U.course.lines) for (const l of wrap(s)) lines.push([l, U.course.ok ? 'plusDk' : 'rec']);
+  const cH = lines.length * lh + 2, sr = { x: ix, y: r.y, w: iw, h: th };
+  G.clip(sr.x, sr.y, sr.w, sr.h);
+  try { LO.scroller('course.words', sr, cH, (/** @type {number} */ y0) => { lines.forEach(([l, col], i) => { const ly = y0 + 1 + i * lh; if (l && ly + lh > sr.y && ly < sr.y + sr.h) G.text(ix + 2, ly + lh / 2, l, col, 'small'); }); }, { tip: 'Drag to read the rest of the card' }); }
+  finally { G.unclip(); }
+}
+/** the strip: where the course is, what the last check found, CHECK (or HEAR) and CARD @param {any} c @param {boolean} lo @param {string} f @param {number} bh */
+function tucked(c, lo, f, bh) {
+  const PR = lo ? /** @type {any} */ (V.lo).R : V.pageRect ? V.pageRect() : { x: 0, y: 0, w: G.W, h: G.H };
+  const h = lo ? 30 : 28, w = lo ? PR.w : Math.min(560, PR.w - 16), x = lo ? PR.x : PR.x + PR.w - w - 8, y = lo ? PR.y + PR.h - h : PR.y + PR.h - h - 6;
+  G.fill(x + 2, y + 2, w, h, 'black'); G.fill(x, y, w, h, 'select'); G.frame(x - 1, y - 1, w + 2, h + 2, 'ink');
+  const sb = lo ? 26 : bh - 4, by = y + (h - sb) / 2, cw = lo ? 52 : 84, gap = 3;
+  const bs = /** @type {[string, Record<string, any>, string][]} */ (c.check ? [['course.check', {}, 'course.sCheck'], ['course.card', { open: true }, 'course.sCard']] : [['course.next', {}, 'course.sNext'], ['course.card', { open: true }, 'course.sCard']]);
+  let bx = x + w - bs.length * (cw + gap) - 2;
+  const said = U.course.checked ? (U.course.ok ? 'IT HOLDS: NEXT GOES ON' : U.course.marks.length + ' TO MEND') : c.task ? c.task : c.phase;
+  K.elide('course.sTxt', x + 6, y + h / 2, bx - x - 10, c.title + ' ' + (c.at + 1) + '/' + c.phases + ': ' + said, 'white', f);
+  for (const [cmd, args, id] of bs) { K.button(id, bx, by, cw, sb, { cmd, args, label: id === 'course.sCard' ? 'CARD' : C.labelOf(cmd, args), icon: null, font: f, primary: id !== 'course.sCard' }); bx += cw + gap; }
+}
+
+/** the roll's overlay while a course shows its voices: the other voice, the intervals, the marks
+ * @param {{ X: (s: number) => number, Y: (n: number) => number | null, rh: number, sw: number }} g */
+V.rollOverlay = g => {
+  const o = A.courseOverlay ? A.courseOverlay() : null; if (!o) return;
+  const lo = G.mode === 'lores', col = G.TRACK[o.other % 8], f = 'small', th = lo ? 7 : 9;
+  for (const x of o.notes) { const y = g.Y(x.n); if (y == null) continue; const nx = Math.round(g.X(x.s)) + 1, nw = Math.max(3, Math.round(x.l * g.sw) - 2);
+    G.alpha(0.3); G.fill(nx, y + 1, nw, g.rh - 2, col); G.alpha(1); G.frame(nx, y + 1, nw, g.rh - 2, col); }
+  const tr = window.S88.song.tracks, at = (/** @type {number} */ t, /** @type {number} */ s) => { const p = tr[t] && tr[t].patterns[tr[t].cur || 0]; return p ? p.notes.filter(x => s >= x.s && s < x.s + x.l).sort((a, b) => b.s - a.s)[0] : null; };
+  // the figures: over the line's note where each sound begins
+  for (const v of o.verts) { const x = at(o.cp, v.at); if (!x) continue; const y = g.Y(x.n); if (y == null) continue;
+    const s = String(v.num), tw = G.tw(s, f) + 3, fx = Math.round(g.X(v.at)) + 1, fy = Math.round(y) - th;
+    G.fill(fx, fy, tw, th, 'black'); G.text(fx + 2, fy + th / 2 + 1, s, KIND[v.kind] || 'white', f); }
+  // the marks: each note it is about framed, its number beside it
+  o.marks.forEach((m, i) => { for (const t of m.voice === 'cf' ? [o.cf] : m.voice === 'cp' ? [o.cp] : [o.cp, o.cf]) { const x = at(t, m.at); if (!x) continue; const y = g.Y(x.n); if (y == null) continue;
+    const nx = Math.round(g.X(Math.max(x.s, m.at))), nw = Math.max(4, Math.round(Math.min(x.l, x.s + x.l - m.at) * g.sw));
+    G.frame(nx - 1, y - 1, nw + 2, g.rh + 2, 'rec'); G.frame(nx, y, nw, g.rh, 'rec');
+    if (t === o.cp || m.voice === 'cf') { const s = String(i + 1), tw = G.tw(s, f) + 4; G.fill(nx - 1, Math.round(y) + g.rh + 1, tw, th + 1, 'rec'); G.text(nx + 1, Math.round(y) + g.rh + 2 + th / 2, s, 'white', f); } } });
+};
+})();

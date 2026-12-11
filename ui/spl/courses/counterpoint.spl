@@ -1,0 +1,158 @@
+spl 2
+# COUNTERPOINT: a course (COURSES on MORE, or course counterpoint at THE CONSOLE; docs/STELLATE88.md 54.1). Two
+# tunes at once, each its own, as the old teaching books taught it: the intervals heard, then note against note, the
+# motions, why parallels are out, two, four and syncopated notes against one, the florid line, and a short piece of
+# your own. Each phase: a card, an example on the example's tracks (a cello for the cantus, an oboe for the line, so
+# the two are easy to hear apart), a task on CANTUS and LINE, and a check by the rules of its species.
+# Run whole, it makes the examples and the model answers: node tools/spl.js ui/spl/courses/counterpoint.spl
+use "course"
+course("COUNTERPOINT")
+voices(1, 2, 3, 5)
+song.init
+song.name value="COUNTERPOINT"
+song.bpm value=80
+song.key value=0
+song.scale value="MAJOR"
+track.select t=1
+track.mode v=1
+preset.load for="patch" name="CELLO" t=1
+track.rename t=1 value="CANTUS"
+track.select t=2
+track.mode v=1
+preset.load for="patch" name="OBOE" t=2
+track.rename t=2 value="LINE"
+track.select t=3
+track.mode v=1
+preset.load for="patch" name="CELLO" t=3
+track.rename t=3 value="EX CANTUS"
+track.select t=5
+track.mode v=1
+preset.load for="patch" name="OBOE" t=5
+track.rename t=5 value="EX LINE"
+# the cantus of the examples, and of the tasks: a note a unit (half a bar), eight units, four bars
+let cantus = "c4 d4 f4 e4 g4 f4 d4 c4"
+let given = "c4 e4 d4 g4 f4 e4 d4 c4"
+
+phase("THE INTERVALS")
+card("TWO NOTES AT ONCE MAKE AN INTERVAL, COUNTED IN STEPS OF THE SCALE: C UP TO E IS A THIRD, C UP TO G A FIFTH.")
+card("SOME REST: THE UNISON, THE THIRD, THE FIFTH, THE SIXTH, THE OCTAVE. THESE ARE THE CONSONANCES.")
+card("SOME LEAN AND WANT TO MOVE ON: THE SECOND, THE FOURTH, THE SEVENTH. THESE ARE THE DISSONANCES.")
+card("IN THE EXAMPLE THE CELLO PLAYS C AND THE OBOE FIVE CONSONANCES OVER IT, THEN THREE DISSONANCES. SHOW FIGURES EACH ONE.")
+example(0)
+voice(3, "c4 c4 c4 c4 c4 c4 c4 c4", 8)
+voice(5, "c4 e4 g4 a4 c5 d4 f4 b4", 8)
+task("ON LINE, PUT A NOTE ABOVE EACH NOTE OF THE CANTUS THAT RESTS WITH IT: A THIRD, A FIFTH, A SIXTH OR AN OCTAVE.")
+voice(1, "c4 d4 e4 c4 f4 e4 d4 c4", 8)
+silence(2)
+answer()
+voice(2, "e4 f4 g4 e4 a4 g4 f4 e4", 8)
+check("consonance")
+
+phase("FIRST SPECIES")
+card("FIRST SPECIES: ONE NOTE AGAINST EACH NOTE OF THE CANTUS, THE GIVEN TUNE. EVERY SOUND A CONSONANCE.")
+card("BEGIN AND END ON A PERFECT ONE: THE OCTAVE, THE FIFTH OR THE UNISON. COME HOME BY STEP, THE LINE RISING FROM B TO C.")
+card("THE LINE MOSTLY STEPS. A LEAP NOW AND THEN; AFTER A BIG ONE, A STEP BACK THE OTHER WAY. NO NOTE TWICE IN A ROW.")
+example(1)
+voice(3, cantus, 8)
+voice(5, "c5 b4 a4 c5 b4 d5 b4 c5", 8)
+task("ON LINE, A NOTE ABOVE EACH NOTE OF THE CANTUS, EACH STRUCK WITH IT. THE CANTUS BEGINS AND ENDS ON C.")
+voice(1, given, 8)
+silence(2)
+answer()
+voice(2, "c5 g4 a4 b4 d5 c5 b4 c5", 8)
+check(1)
+
+phase("THE MOTIONS")
+card("TWO VOICES MOVE FOUR WAYS. CONTRARY: ONE UP, ONE DOWN. OBLIQUE: ONE HOLDS, ONE MOVES.")
+card("SIMILAR: BOTH THE SAME WAY, BY DIFFERENT AMOUNTS. PARALLEL: BOTH THE SAME WAY, THE SAME DISTANCE APART.")
+card("A FIFTH OR AN OCTAVE IS REACHED BY CONTRARY OR OBLIQUE MOTION. INTO ONE BY SIMILAR MOTION IS A HIDDEN FIFTH OR OCTAVE.")
+card("THE EXAMPLE: CONTRARY, OBLIQUE, SIMILAR, THREE PARALLEL SIXTHS (SIXTHS AND THIRDS MAY), THEN CONTRARY HOME.")
+example(0)
+voice(3, "c4 d4 d4 e4 f4 e4 d4 c4", 8)
+voice(5, "c5 b4 a4 c5 d5 c5 b4 c5", 8)
+task("THE LINE ON LINE HAS ONE HIDDEN FIFTH. CHECK MARKS IT; MOVE A NOTE OR TWO TO MEND IT.")
+voice(1, given, 8)
+voice(2, "g4 c5 a4 b4 d5 c5 b4 c5", 8)
+answer()
+voice(2, "c5 g4 a4 b4 d5 c5 b4 c5", 8)
+check(1)
+
+phase("WHY PARALLELS ARE OUT")
+card("TWO VOICES A FIFTH OR AN OCTAVE APART, MOVING TOGETHER, MELT INTO ONE: THE EAR HEARS ONE LINE, THICKENED.")
+card("SO NO PARALLEL FIFTHS, OCTAVES OR UNISONS. THIRDS AND SIXTHS IN A ROW ARE FINE: THEY STAY TWO.")
+card("THE EXAMPLE BREAKS THE RULE ON PURPOSE. SHOW MARKS THE OCTAVES, ONE AFTER ANOTHER.")
+mistake(1)
+voice(3, cantus, 8)
+voice(5, "c5 d5 f5 c5 b4 d5 b4 c5", 8)
+task("THE LINE ON LINE HAS PARALLEL FIFTHS. MEND THEM: MOVE ONE NOTE SO THE TWO VOICES PART.")
+voice(1, given, 8)
+voice(2, "c5 b4 a4 b4 d5 c5 b4 c5", 8)
+answer()
+voice(2, "c5 g4 a4 b4 d5 c5 b4 c5", 8)
+check(1)
+
+phase("SECOND SPECIES")
+card("SECOND SPECIES: TWO NOTES AGAINST EACH. THE FIRST, WITH THE CANTUS NOTE, IS CONSONANT.")
+card("THE SECOND MAY CLASH IF IT PASSES BY STEP BETWEEN TWO CONSONANCES, OR STEPS AWAY AND BACK: A NEIGHBOUR.")
+card("NO FIFTHS OR OCTAVES BEAT AFTER BEAT: ONE NOTE BETWEEN DOES NOT HIDE THEM. THE LAST NOTE IS LONG.")
+example(2)
+voice(3, cantus, 8)
+voice(5, "g4/2 a4/2 b4/2 a4/2 d5/2 c5/2 g4/2 c5/2 d5/2 e5/2 f5/2 d5/2 a4/2 b4/2 c5", 8)
+task("ON LINE, TWO NOTES AGAINST EACH NOTE OF THE CANTUS, THE LAST ONE LONG. YOU MAY BEGIN WITH A HALF REST.")
+voice(1, given, 8)
+silence(2)
+answer()
+voice(2, "c5/2 a4/2 b4/2 c5/2 b4/2 a4/2 e5/2 d5/2 f5/2 d5/2 c5/2 e5/2 a4/2 b4/2 c5", 8)
+check(2)
+
+phase("THIRD SPECIES")
+card("THIRD SPECIES: FOUR NOTES AGAINST EACH. THE FIRST OF THE FOUR IS CONSONANT; THE OTHERS MAY PASS OR TURN THROUGH A CLASH, BY STEP.")
+card("THE LINE RUNS IN SCALES AND TURNS. ONE MORE FIGURE THE BOOKS ALLOW: DOWN A STEP TO A CLASH, DOWN A THIRD, UP A STEP.")
+example(3)
+voice(3, cantus, 8)
+voice(5, "c5/4 b4/4 a4/4 g4/4 f4/4 g4/4 a4/4 b4/4 c5/4 d5/4 c5/4 a4/4 g4/4 a4/4 b4/4 c5/4 d5/4 e5/4 f5/4 e5/4 d5/4 c5/4 b4/4 a4/4 f4/4 g4/4 a4/4 b4/4 c5", 8)
+task("ON LINE, FOUR NOTES AGAINST EACH NOTE OF THE CANTUS, THE LAST ONE LONG.")
+voice(1, given, 8)
+silence(2)
+answer()
+voice(2, "c5/4 b4/4 a4/4 g4/4 c5/4 d5/4 c5/4 b4/4 d5/4 c5/4 b4/4 a4/4 b4/4 c5/4 d5/4 e5/4 d5/4 c5/4 b4/4 a4/4 g4/4 a4/4 b4/4 c5/4 d5/4 b4/4 c5/4 b4/4 c5", 8)
+check(3)
+
+phase("FOURTH SPECIES")
+card("FOURTH SPECIES: THE LINE STRIKES HALFWAY THROUGH EACH NOTE OF THE CANTUS AND HOLDS OVER INTO THE NEXT.")
+card("WHEN THE CANTUS MOVES UNDER A HELD NOTE THE TWO MAY CLASH: A SUSPENSION. CONSONANT WHEN STRUCK, IT FALLS A STEP TO A CONSONANCE.")
+card("ABOVE THE CANTUS THE GOOD ONES ARE 7 TO 6 AND 4 TO 3: SHOW FIGURES THEM.")
+example(4)
+voice(3, cantus, 8)
+voice(5, "~/2 g5 f5 d5 c5 b4 a4 b4/2 c5", 8)
+task("ON LINE: A HALF REST, THEN A NOTE STRUCK HALFWAY THROUGH EACH CANTUS NOTE, HELD OVER (DRAG IT LONG). END ON B, THEN C.")
+voice(1, given, 8)
+silence(2)
+answer()
+voice(2, "~/2 c5 b4 d5 e5 d5 c5 b4/2 c5", 8)
+check(4)
+
+phase("FIFTH SPECIES")
+card("FIFTH SPECIES, THE FLORID LINE: THE OTHER FOUR MIXED. HALVES, QUARTERS, A FEW EIGHTHS, A SUSPENSION.")
+card("WHAT EACH SPECIES ALLOWS IT ALLOWS HERE. MIX THEM SO THE LINE SINGS: LONG NOTES AGAINST QUICK ONES.")
+example(5)
+voice(3, cantus, 8)
+voice(5, "~/2 c5/2 b4/4 a4/4 g4/4 f4/4 a4/2 c5 b4/8 a4/8 g4/8 a4/8 b4/4 c5/4 d5 c5 b4/2 c5", 8)
+task("ON LINE, A FLORID LINE OVER THE CANTUS: NOTES ON THE HALVES, QUARTERS AND EIGHTHS OF A CANTUS NOTE.")
+voice(1, given, 8)
+silence(2)
+answer()
+voice(2, "~/2 c5/2 b4/4 a4/4 g4/4 a4/4 b4/2 d5 c5/8 b4/8 a4/8 b4/8 c5/4 b4/4 a4*0.75 g4/4 c5 b4/2 c5", 8)
+check(5)
+
+phase("A PIECE OF YOUR OWN")
+card("A NEW CANTUS, WITH ITS OWN SHAPE: IT DIPS BELOW C AND COMES HOME FROM B, SO YOUR LINE COMES HOME FROM D.")
+card("WRITE WHAT YOU LIKE ABOVE IT, BY ANY SPECIES OR ALL OF THEM. CHECK IT, HEAR IT: A SHORT PIECE IN TWO VOICES.")
+silence(3)
+silence(5)
+task("ON LINE, A LINE OF YOUR OWN OVER THE NEW CANTUS, BY THE RULES OF THE FLORID LINE.")
+voice(1, "c4 a3 b3 c4 e4 d4 b3 c4", 8)
+silence(2)
+answer()
+voice(2, "~/2 g4/2 f4/4 e4/4 a4/4 c5*0.75 b4/2 a4/2 g4/8 f4/8 e4/8 f4/8 g4/4 a4/4 b4 a4/2 d5 c5", 8)
+check(5)

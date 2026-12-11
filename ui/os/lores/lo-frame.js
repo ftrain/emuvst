@@ -384,6 +384,7 @@ LO.frame = () => {
   try { transport(); } catch (err) { V.errors.push(String(err && /** @type {Error} */ (err).stack || err)); }
   longPress();
   tipCard();
+  if (V.courseCard) V.courseCard(); // a course's card, over any page (os/hires/course-card.js)
   LO.drawMenu();
   if (K.dialog && (!K.dialog.input || !K.edit)) K.drawDialog();
   LO.drawKeyboard();

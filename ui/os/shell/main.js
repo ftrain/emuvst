@@ -368,6 +368,7 @@ function draw() {
     G.unclip();
   } catch (err) { typeof G.unclip === 'function' && G.g && G.g.restore && G.g.restore(); G.text(CR.x + 10, CR.y + 40, 'ERROR: ' + /** @type {Error} */ (err).message, 'rec'); V.errors.push(String(err && /** @type {Error} */ (err).stack || err)); if (typeof console !== 'undefined') console.error(err); }
   try { keyboard(); frontPanel(); tabRow(); statusBar(); consoleStrip(); } catch (err) { V.errors.push(String(err && /** @type {Error} */ (err).stack || err)); if (typeof console !== 'undefined') console.error(err); }
+  if (V.courseCard) V.courseCard(); // a course's card, over any page (os/hires/course-card.js)
   K.drawMenu();
   K.drawDialog();
   K.hover = K.drag ? K.drag.h : K.find(K.mouse.x, K.mouse.y);
