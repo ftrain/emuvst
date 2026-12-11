@@ -16,7 +16,7 @@ LO.add({ key: 'console', name: 'CONSOLE', icon: 'pConsole', tab: 'more', hi: nul
     if (co.prefill) { const v = co.prefill; co.prefill = ''; co.draft = v; if (K.edit && K.edit.id === 'lo.con.field') { K.edit.value = v; K.edit.caret = K.edit.anchor = v.length; } } // (show: the notes to edit)
     // the little roll at the top (os/shell/main.js V.consoleRoll), and what to do next as buttons (a link a tap)
     const room = b.h - 2 * (LO.ROW + LO.GAP) - 2 * LO.ROW; // (the words keep two rows: the links take the foot's, then the roll gives way)
-    const links = (co.links || []).slice(0, 4), own = links.length > 0 && room >= LO.ROW + LO.GAP, LH = own ? LO.ROW + LO.GAP : 0;
+    const links = (co.links || []).slice(0, 5), own = links.length > 0 && room >= LO.ROW + LO.GAP, LH = own ? LO.ROW + LO.GAP : 0;
     const pv = A.consolePreview(draft()), RH = pv && V.consoleRoll && room - LH >= 56 ? 56 : 0;
     if (RH) V.consoleRoll(b.x + 1, b.y + 1, b.w - 2, RH - 4, pv);
     if (links.length) { const ly = own ? rowY - 2 * (LO.ROW + LO.GAP) : rowY, lf = K.flow(b.x, ly, 2), lw = (b.w - 2 * (links.length - 1)) / links.length;

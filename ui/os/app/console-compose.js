@@ -52,6 +52,7 @@ const hear = (w, sp, ns) => { const notes = (ns || notesIn(w, sp).map((/** @type
 const tell = (w, sp) => { K.out(spanName(sp) + ': ' + text(w, sp)); hear(w, sp); };
 /** what to do next, as numbered links: a number typed runs its line @param {[string, string][]} ls */
 const links = ls => { U.console.links = ls.map(l => ({ label: l[0], line: l[1] })); K.out(ls.map((l, i) => '[' + (i + 1) + '] ' + l[0]).join('  ')); };
+K.links = links;
 const NEXT = /** @type {[string, string][]} */ ([['HEAR', 'hear'], ['SHOW', 'show'], ['UNDO', 'undo'], ['NEXT', '>']]);
 
 /** one undo step named by the line, whatever ran @param {string} label @param {() => void} f */
@@ -87,7 +88,7 @@ Object.assign(W, {
     tell(w, /** @type {number[]} */ (c.sel)); links([['HEAR', 'hear'], ['SHOW', 'show'], ['UP AN OCTAVE', 'oct 1'], ['A THIRD ABOVE', 'harm']]);
   },
   hear: (/** @type {string[]} */ ws) => { const w = need(); if (!w) return; const sp = ws[0] === 'all' ? [0, lenOf(w)] : span(w); hear(w, sp); K.out('HEARING ' + spanName(sp)); },
-  show: () => { const w = need(); if (!w) return; const sp = span(w), t = text(w, sp); K.out(spanName(sp) + ' (' + cur().style.toUpperCase() + '): ' + t); if (!w.drum) U.console.prefill = '= ' + t; },
+  show: (/** @type {string[]} */ ws) => { const w = need(); if (!w) return; const sp = ws[0] === 'all' ? [0, lenOf(w)] : span(w), t = text(w, sp); if (ws[0] === 'all') { cur().at = 0; cur().sel = null; } K.out(spanName(sp) + ' (' + cur().style.toUpperCase() + '): ' + t); if (!w.drum) U.console.prefill = '= ' + t; },
   rows: () => { const w = need(); if (!w) return; const sp = span(w), k = keyOf(); PH.rows(notesIn(w, sp).map((/** @type {any} */ o) => o.x), { key: k.key, from: sp[0], steps: sp[1] - sp[0] }).forEach((/** @type {string} */ r) => K.out(r)); },
   style: (/** @type {string[]} */ ws) => { const s = (ws[0] || '').toLowerCase().replace(/^interval$/, 'intervals').replace(/^note$/, 'notes');
     if (!/^(notes|intervals|tracker)$/.test(s)) return K.out('WRITTEN AS ' + cur().style.toUpperCase() + '. style notes, intervals OR tracker');
@@ -149,11 +150,14 @@ const doPut = (p, label) => { const t0 = U.track; step(label, () => { if (U.trac
  * the section chosen), so PLAY plays it through and a section loops alone. develop: HUMANIZE on each voice, and the
  * episode varied the second time its section comes round @param {Record<string, any>} a @returns {any} */
 const planFugue = a => {
-  const w = target(a); if (w.error) return w;
+  const melodic = (/** @type {number} */ i) => { const x = M.song.tracks[i]; return !!x && x.mode !== 3 && x.mode !== 4 && (x.patterns || []).length > 0; };
+  const given = Array.isArray(a.tracks) && a.tracks.length ? /** @type {number[]} */ (a.tracks.map((/** @type {any} */ x) => +x)) : null; // (the voices' tracks, the first the figure's)
+  if (given && (given.length < 2 || given.length > 4 || new Set(given).size !== given.length || !given.every(melodic))) return { error: 'tracks IS TWO TO FOUR MELODIC TRACKS, EACH ONCE (FROM 0)' };
+  const w = target(given ? Object.assign({}, a, { t: given[0] }) : a); if (w.error) return w;
   const sp = spanOf(w, a, BAR), fig = notesIn(w, sp).map((/** @type {any} */ o) => ({ s: o.x.s, n: o.x.n, l: Math.max(1, Math.round(o.x.l)) }));
   if (!fig.length) return { error: spanName(sp) + ' HAS NO NOTES: A FUGUE WANTS A FIGURE THERE' };
   const want = Math.max(2, Math.min(4, a.voices == null ? 3 : a.voices | 0)), stage = a.stage == null ? 6 : a.stage | 0; if (stage < 1 || stage > 6) return { error: 'stage IS 1 TO 6: ' + PH.FUGUE_STAGES.join(', ') };
-  const ts = [w.t].concat(M.song.tracks.map((x, i) => i).filter(i => i !== w.t && M.song.tracks[i].mode !== 3 && M.song.tracks[i].mode !== 4 && (M.song.tracks[i].patterns || []).length)).slice(0, want);
+  const ts = given || [w.t].concat(M.song.tracks.map((x, i) => i).filter(i => i !== w.t && melodic(i))).slice(0, want);
   if (ts.length < 2) return { error: 'A FUGUE WANTS TWO MELODIC TRACKS' };
   const k = keyOf(), r = PH.fugue(fig, { voices: ts.length, key: k.key, scale: /** @type {any} */ (k.scale), upto: stage });
   return { error: '', w, sp, ts, r, bars: Math.ceil(r.len / BAR), dev: !!a.develop && stage === 6, stage };
@@ -211,7 +215,7 @@ C.defs('global', [
   { id: 'phrase.move', args: Object.assign({ how: 'str', by: 'int?' }, SPAN), label: 'MOVE A PHRASE', noIcon: 'typed', when: (c, a) => !planMove(a).error, whyNot: (c, a) => planMove(a).error,
     tip: 'Move a span of notes: how=up, down, oct, step, inv, rev, harm or del', gen: (c, r) => c.drum || !c.pat.notes.length ? null : { how: ['up', 'down', 'step', 'inv', 'rev', 'harm'][Math.floor(r() * 6)], by: 1 + Math.floor(r() * 3) },
     run: (c, a) => doPut(planMove(a), 'MOVE A PHRASE') },
-  { id: 'phrase.fugue', args: Object.assign({ voices: 'int?', develop: 'bool?', stage: 'int?' }, SPAN), label: 'A FUGUE', noIcon: 'typed', when: (c, a) => !planFugue(a).error, whyNot: (c, a) => planFugue(a).error,
+  { id: 'phrase.fugue', args: Object.assign({ voices: 'int?', develop: 'bool?', stage: 'int?', tracks: 'list?' }, SPAN), label: 'A FUGUE', noIcon: 'typed', when: (c, a) => !planFugue(a).error, whyNot: (c, a) => planFugue(a).error,
     tip: 'A fugue from the figure at a bar, a voice a melodic track; stage=1 to 6: so far', gen: (c, r) => c.drum ? null : { voices: 2 + Math.floor(r() * 3), stage: 1 + Math.floor(r() * 6) },
     run: (c, a) => doFugue(planFugue(a), 'A FUGUE') },
 ]);
