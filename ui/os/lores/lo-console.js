@@ -3,11 +3,11 @@
 // UNDO, and TAB to complete. The console itself: os/app/console.js.
 (function () {
 'use strict';
-const G = window.S88G, K = window.S88K, V = window.S88V, LO = V.lo, A = window.S88App, C = window.S88C, U = V.U;
+const G = window.S88G, K = window.S88K, V = window.S88V, LO = /** @type {S88LoRes} */ (V.lo), A = window.S88App, C = window.S88C, U = V.U;
 const INK = { in: 'g5', out: 'ink', err: 'rec', say: 'select' };
-const opts = { get: () => U.console.draft || '', set: v => { U.console.draft = v; }, upper: false, allowEmpty: true, font: 'small', cmd: 'console.line',
+const opts = { get: () => U.console.draft || '', set: (/** @type {string} */ v) => { U.console.draft = v; }, upper: false, allowEmpty: true, font: 'small', cmd: 'console.line',
   tip: 'The line: a command, SPL or a word such as help', placeholder: 'help · ls 0 · in section 1' };
-const run = v => { U.console.draft = ''; C.exec('console.line', { value: v }); };
+const run = (/** @type {string} */ v) => { U.console.draft = ''; C.exec('console.line', { value: v }); };
 const draft = () => K.edit && K.edit.id === 'lo.con.field' ? K.edit.value : U.console.draft || '';
 LO.add({ key: 'console', name: 'CONSOLE', icon: 'pConsole', tab: 'more', hi: null, tip: 'Type to the machine: commands, SPL and words like help, where, ls 0',
   views: [{ key: 'type', name: 'CONSOLE', covers: ['console.line', 'console.clear', 'phrase.put', 'phrase.move', 'phrase.fugue'] }],
@@ -18,7 +18,7 @@ LO.add({ key: 'console', name: 'CONSOLE', icon: 'pConsole', tab: 'more', hi: nul
     const room = b.h - 2 * (LO.ROW + LO.GAP) - 2 * LO.ROW; // (the words keep two rows: the links take the foot's, then the roll gives way)
     const links = (co.links || []).slice(0, 5), own = links.length > 0 && room >= LO.ROW + LO.GAP, LH = own ? LO.ROW + LO.GAP : 0; // (a lesson's five; a list comes four to a page and MORE)
     const pv = A.consolePreview(draft()), RH = pv && V.consoleRoll && room - LH >= 56 ? 56 : 0;
-    if (RH) V.consoleRoll(b.x + 1, b.y + 1, b.w - 2, RH - 4, pv);
+    if (RH) /** @type {NonNullable<typeof V.consoleRoll>} */ (V.consoleRoll)(b.x + 1, b.y + 1, b.w - 2, RH - 4, pv);
     if (links.length) { const ly = own ? rowY - 2 * (LO.ROW + LO.GAP) : rowY, lf = K.flow(b.x, ly, 2), lw = (b.w - 2 * (links.length - 1)) / links.length;
       links.forEach((l, i) => LO.btn('lo.con.link' + i, lf.take(lw), ly, lw, LO.ROW, { cmd: 'console.line', args: { value: l.line }, label: l.label, icon: null, tip: ('Run: ' + l.line).slice(0, 80) })); }
     // the words, the latest at the foot
