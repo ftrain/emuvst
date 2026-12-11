@@ -408,7 +408,7 @@ function blocks(x, y, w, h) {
   panel(x, y, w, h, 'BLOCKS');
   K.button('vid.blocksAir', x + w - 112, y + 3, 104, 18, { cmd: 'vid.blocksAir', label: st.on ? 'OFF AIR' : 'ON AIR', icon: 'power', col: 'rec' });
   const cols = 3, tw = Math.floor((w - 16) / cols), th = Math.round((tw - 6) * 0.625) + 16, rows = 2, per = cols * rows;
-  const sel = Host.clamp(ui.box | 0, 0, Math.max(0, list.length - 1)), pg = Math.floor(sel / per), items = list.length < B.MAX ? list.length + 1 : list.length;
+  const sel = Host.clamp(ui.box | 0, 0, Math.max(0, list.length - 1)), pg = B.page(), items = list.length < B.MAX ? list.length + 1 : list.length;
   for (let j = 0; j < per; ++j) {
     const n = pg * per + j; if (n >= items) break;
     const tx = x + 8 + (j % cols) * tw, ty = y + 26 + Math.floor(j / cols) * th, iw = tw - 6, ih = th - 16;
@@ -420,10 +420,10 @@ function blocks(x, y, w, h) {
     K.elide('vid.boxN' + j, tx + 2, ty + ih + 9, iw, (n + 1) + ' · ' + b.secs + 'S' + (b.skip ? ' · SKIP' : b.every > 1 ? ' · 1/' + b.every : ''), b.skip ? 'g6' : 'ink', 'small');
     K.region(tx, ty, tw - 2, th - 2, { id: 'vid.box' + j, cmd: 'vid.boxPick', args: { n }, tip: 'Open box ' + (n + 1) + ', ' + b.bg + (b.kind === 'CARD' && b.text ? ' with its words' : b.kind === 'NONE' ? '' : ' with the ' + (b.kind === 'CLOCK' ? 'time' : 'weather')) });
   }
-  const pages = Math.ceil(items / per);
-  // (each page a button of vid.boxPick, its first box: a click with a command, as every control is. It was a value's
-  // segments, setting the box itself, and the walk's lint named it once seven boxes made a second page)
-  if (pages > 1) K.seg('vid.boxPage', x + w - 8 - pages * 26, y + 26 + rows * th, pages * 26, 14, { items: Array.from({ length: pages }, (_, p) => ({ cmd: 'vid.boxPick', args: { n: Math.min(list.length - 1, p * per) }, label: String(p + 1), icon: null, on: p === pg, tip: 'Page ' + (p + 1) + ' of the boxes' })), font: 'small', idOf: p => 'vid.boxPage' + p });
+  const pages = B.pages();
+  // (each page a button of vid.boxPage: a click with a command, as every control is. The page is the screen's own, not
+  // the page of the box picked: with 6, 12 or 18 boxes the last page holds only the tile that adds one)
+  if (pages > 1) K.seg('vid.boxPage', x + w - 8 - pages * 26, y + 26 + rows * th, pages * 26, 14, { items: Array.from({ length: pages }, (_, p) => ({ cmd: 'vid.boxPage', args: { value: p }, label: String(p + 1), icon: null, on: p === pg, tip: 'Page ' + (p + 1) + ' of the boxes' })), font: 'small', idOf: p => 'vid.boxPage' + p });
   // the box picked
   const b = list[sel]; if (!b) return;
   let ry = y + 26 + rows * th + 18;

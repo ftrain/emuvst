@@ -11,6 +11,7 @@ const BL = () => V.channel; // (BLOCKS: os/hires/channel.js)
 LO.EXCLUDE = LO.EXCLUDE || {};
 LO.EXCLUDE['vid.view'] = "HI-RES's right-hand panel: LO-RES has its panels as views of its own (lo.view)";
 LO.EXCLUDE['vid.source'] = "HI-RES's SOURCE panel: LO-RES's CHANNEL view is the card and the source's page in one";
+LO.EXCLUDE['vid.boxPage'] = "HI-RES's pages of six tiles: LO-RES lists every box in one scrolling view";
 LO.EXCLUDE['vid.fullOff'] = 'Escape: on LO-RES a tap on the picture leaves FULL SCREEN';
 // ---- the choices, as LO.pick lists them
 const tracks = () => ['NONE'].concat(M.song.tracks.map(t => t.name));

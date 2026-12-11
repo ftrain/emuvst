@@ -394,10 +394,24 @@ module.exports = (H, assert) => {
       for (const id of ['vid.blocksAir', 'vid.box0', 'vid.box3', 'vid.boxAdd', 'vid.boxText', 'vid.boxMusic', 'vid.boxSecs', 'vid.boxEvery', 'vid.boxWipe', 'vid.boxCrawl']) assert(H.hit(id), 'BLOCKS: ' + id);
       assert(vid.override && vid.override.channels[1].text === 'HELLO/THERE', 'the box picked on the picture');
       C.exec('vid.boxAdd'); assert.strictEqual(B.boxes().length, 5, 'one added'); C.exec('vid.boxDup', { n: 4 }); assert.strictEqual(B.boxes().length, 6, 'one copied');
-      // six boxes and the tile that adds one: a second page, and its pager a button of vid.boxPick a page (a click with a
-      // command, as every control: it was a value's segments, and the walk's lint named it)
-      { const K = H.K; K.cmdless.clear(); H.frames(2); const pgr = H.hit('vid.boxPage1'); assert(pgr && pgr.cmd === 'vid.boxPick' && H.hit('vid.boxPage0'), 'the pager, each page a command\'s');
-        assert.deepStrictEqual([...K.cmdless].filter(id => /^vid\.box/.test(id)), [], 'nothing of the boxes clickable without a command'); }
+      // six boxes and the tile that adds one: a second page that holds that tile alone. Its pager is a button of
+      // vid.boxPage a page (a click with a command, as every control), and shows it: the page was the page of the box
+      // picked, so with exactly 6, 12 or 18 boxes page 2's button picked box 6 and page 1 stayed up
+      { const K = H.K; K.cmdless.clear(); H.frames(2); const pgr = H.hit('vid.boxPage1'); assert(pgr && pgr.cmd === 'vid.boxPage' && H.hit('vid.boxPage0') && !H.hit('vid.boxPage2'), 'the pager, each page a command\'s');
+        assert.deepStrictEqual([...K.cmdless].filter(id => /^vid\.box/.test(id)), [], 'nothing of the boxes clickable without a command');
+        assert(H.hit('vid.box5') && !H.hit('vid.boxAdd'), 'page 1: six tiles, no room for the tile that adds');
+        H.clickId('vid.boxPage1'); H.frames(2);
+        assert(H.hit('vid.boxAdd') && !H.hit('vid.box0') && B.page() === 1, 'page 2 shown: the tile that adds a box, alone');
+        assert.strictEqual(vid.ui().box, 5, 'the box picked is still picked'); assert(H.hit('vid.boxText') || H.hit('vid.boxKind'), 'and still open below');
+        H.clickId('vid.boxAdd'); H.frames(2);
+        assert(B.boxes().length === 7 && vid.ui().box === 6 && H.hit('vid.box0') && H.hit('vid.boxAdd') && !H.hit('vid.box1'), 'a box added from there: page 2 holds it and the tile');
+        C.exec('vid.boxPick', { n: 0 }); H.frames(2); assert(H.hit('vid.box5') && !H.hit('vid.boxAdd'), 'a box picked: its page');
+        C.exec('vid.boxPage', { value: 1 }); C.exec('vid.boxDel', { n: 6 }); H.frames(2); assert(B.boxes().length === 6 && H.hit('vid.box5'), 'a box deleted: the page of the one picked');
+        // 12 and 18 the same; 24 is full, so no tile and four pages
+        for (const n of [12, 18]) { while (B.boxes().length < n) C.exec('vid.boxAdd'); C.exec('vid.boxPage', { value: n / 6 }); H.frames(2);
+          assert(B.pages() === n / 6 + 1 && H.hit('vid.boxAdd') && !H.hit('vid.box0') && B.page() === n / 6, n + ' boxes: the last page is the tile\'s'); }
+        while (B.boxes().length < 24) C.exec('vid.boxAdd'); H.frames(2); assert(B.pages() === 4 && !H.hit('vid.boxAdd') && !C.can('vid.boxAdd') && H.hit('vid.box5'), '24: full, four pages');
+        while (B.boxes().length > 6) C.exec('vid.boxDel', { n: B.boxes().length - 1 }); H.frames(2); }
       C.exec('vid.boxMove', { n: 5, d: -1 }); C.exec('vid.boxDel', { n: 5 }); C.exec('vid.boxDel', { n: 4 }); assert.strictEqual(B.boxes().length, 4, 'two deleted');
       C.exec('vid.boxSecs', { n: 0, value: 4 }); assert.strictEqual(B.boxes()[0].secs, 4, 'a box set longer');
       // its length in bars, or its song's own (43.16): at the tempo of what plays; silence, its seconds

@@ -116,7 +116,7 @@ interface LibClip {
 }
 /** VID's state (U.vid): the channel whose card shows, the view, WIPES' family, page and cue, FULL, BLOCKS' box, the clip slot,
  *  the library's film and its FRAMES */
-type VidUi = NonNullable<UiState['vid']> & { libN?: number };
+type VidUi = NonNullable<UiState['vid']> & { libN?: number; boxPg?: number };
 /** a word sung: its text and its syllables' notes, where each sits in it */
 interface VidWord { text: string; parts: { n: Note; from: number; len: number }[] }
 /** a karaoke line: its text and its syllables (step, length, where in the text) */
@@ -298,6 +298,7 @@ interface ChannelState {
 interface ChannelCrawl { text: string; speed: number; bg: number; fg: number }
 /** BLOCKS (A.channel): the boxes and the night on the air (os/app/blocks.js; the chip's part os/hires/channel.js) */
 interface BlocksChannel {
+  PER: number; pages(): number; page(): number;
   MAX: number; KINDS: string[]; BACKS: string[]; SECS: [number, number]; LENS: string[];
   msOf(b: ChannelBox, song: Song | null | undefined): number;
   WIPE_MS: number; LOG: number; STATION: string;
