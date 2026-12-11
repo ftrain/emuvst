@@ -1,21 +1,3 @@
-ui/os/lores/lo-notes.js: TS2322: Type 'string | { t: number; pad: number; } | { pad: number; tap: boolean; }' is not assignable to type 'CommandArgs'.
-ui/os/lores/lo-notes.js: TS2322: Type 'string | { t: number; pad: number; } | { pad: number; tap: boolean; }' is not assignable to type 'string'.
-ui/os/lores/lo-notes.js: TS2339: Property 'onset' does not exist on type '{}'.
-ui/os/lores/lo-notes.js: TS2339: Property 'ph' does not exist on type '{}'.
-ui/os/lores/lo-notes.js: TS2339: Property 'ph' does not exist on type '{}'.
-ui/os/lores/lo-notes.js: TS2339: Property 'ph' does not exist on type '{}'.
-ui/os/lores/lo-notes.js: TS2339: Property 'stress' does not exist on type '{}'.
-ui/os/lores/lo-notes.js: TS2339: Property 'w' does not exist on type '{}'.
-ui/os/lores/lo-notes.js: TS2339: Property 'word' does not exist on type '{}'.
-ui/os/lores/lo-notes.js: TS2339: Property 'wph' does not exist on type '{}'.
-ui/os/lores/lo-notes.js: TS2345: Argument of type 'Song' is not assignable to parameter of type '{ key: number; scale: string; }'.
-ui/os/lores/lo-notes.js: TS2345: Argument of type '{ for: string; } & ({ op: any; } | { op?: undefined; })' is not assignable to parameter of type 'PresetContext'.
-ui/os/lores/lo-notes.js: TS2739: Type '{ draw: (xx: any, y: any, ww: any, h: any) => Region; }' is missing the following properties from type '{ text: string; col: string; }': text, col
-ui/os/lores/lo-notes.js: TS2739: Type '{ pick: string; args: { op?: number; } & { i: number; k: string; }; label: string; }' is missing the following properties from type '{ text: string; col: string; }': text, col
-ui/os/lores/lo-notes.js: TS2739: Type '{ row: ({ label: string; w: number; } | { draw: (xx: any, y: any, ww: any, h: any) => Region; })[]; }' is missing the following properties from type '{ text: string; col: string; }': text, col
-ui/os/lores/lo-notes.js: TS2739: Type '{ row: { btn: any; }[]; }' is missing the following properties from type '{ text: string; col: string; }': text, col
-ui/os/lores/lo-notes.js: TS2739: Type '{ s: number; lo: number; }' is missing the following properties from type 'SubRect': len, hi
-ui/os/lores/lo-notes.js: TS2769: No overload matches this call.
 ui/os/lores/lo-vid.js: TS2554: Expected 4 arguments, but got 3.
 ui/os/lores/lo-vid.js: TS2554: Expected 4 arguments, but got 3.
 ui/os/lores/lo-vid.js: TS2554: Expected 4 arguments, but got 3.
