@@ -2,6 +2,7 @@
 #pragma once
 #include "MicroProg.h"
 #include "Fx.h"
+#include <memory>
 
 namespace s88 {
 namespace mc {
@@ -25,6 +26,15 @@ struct Line {
     }
 };
 
+// a native block (NATIVE): one of the machine's own inserts, run in place on a chunk. Made by makeNative (Insert.cpp)
+// when the program loads, off the audio thread.
+struct Native {
+    virtual ~Native() = default;
+    virtual void reset() = 0;
+    virtual void run(float* L, float* R, int n, const float p[4], double bpm, double pos16, double inc16) = 0;
+};
+std::unique_ptr<Native> makeNative(const std::string& name, double sr);
+
 // a program loaded and running: its registers and memory, made in load() (never in run())
 class Machine {
 public:
@@ -46,6 +56,8 @@ private:
     double K[NK] = {};
     Biquad Q[NBQ];
     Line L[NLINE];
+    std::unique_ptr<Native> N[NNAT];
+    float nl[CHUNK] = {}, nr[CHUNK] = {};
 };
 
 } // namespace mc

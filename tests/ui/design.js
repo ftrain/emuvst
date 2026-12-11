@@ -89,5 +89,53 @@ module.exports = (H, assert) => {
     U.design.g = null; U.design.gdirty = 0; U.design.gsel = ''; U.design.gq = '';
     Doc.load(start); H.frames(1);
   };
+  // MUSIC EFFECT DESIGN opens the machine's own effects (section 49): every insert, from OPEN THE MACHINE'S. The ECHO,
+  // ported, opens as its hand-written program (no patch to edit); the rest as a native block, the insert's four
+  // settings on the four knobs and set where the insert starts. Each compiles at the insert's price and plays as a USER
+  // insert; a FILTER's mode reaches its name; the lints hold on the page throughout.
+  T['design: MUSIC EFFECT DESIGN opens the machine\'s own effects: the ECHO in microcode, the rest as native blocks, each at its price'] = async () => {
+    const start = V.clone(M.song), MC = window.S88Micro, D = A.DESIGN_MACHINE, at = n => D.findIndex(m => m.name === n);
+    try {
+      M.song.micro = []; U.design.prog = 0; U.design.sel = '';
+      H.page('design'); C.exec('design.tool', { value: 2 }); H.frames(2);
+      assert(H.hit('dz.open'), 'OPEN THE MACHINE\'S on the page'); lints('MUSIC EFFECT DESIGN with no designs');
+      assert.strictEqual(D.length, MC.NATIVES.length, 'every insert of the machine is there to open: ' + D.length);
+      assert(D.every(m => m.ported === (m.name === 'ECHO')), 'the ECHO is ported to microcode, the others open as native blocks');
+      // (the screen's prices for the DSP-88's budget are the engine's: S88Micro.NATIVES is held to Model.cpp by s88micro)
+      assert.deepStrictEqual(MC.NATIVES.filter(([n, c]) => M.INS_COST[n] !== c), [], 'M.INS_COST prices every insert as the engine does');
+      // the menu: every one of them, by a click
+      H.click(...H.center(H.hit('dz.open'))); H.frames(1);
+      assert(K.menu && K.menu.id === 'dz.open' && K.menu.opts.length === D.length && M.song.micro.length === 0, 'the menu lists them all, and nothing opened yet: ' + json([K.menu && K.menu.id, K.menu && K.menu.opts.length, M.song.micro.length]));
+      const menu = K.menu; menu.set(menu.opts.findIndex(x => x.label === 'PHASER')); K.menu = null; H.frames(1);
+      assert(M.song.micro.length === 1 && M.song.micro[0].name === 'PHASER', 'PHASER picked from it: opened');
+      // each opened: it compiles at the insert's price, its knobs the insert's settings
+      for (const m of D) {
+        const had = M.song.micro.findIndex(p => p.name === m.name);
+        if (had >= 0) C.exec('design.prog', { value: had }); else C.exec('design.open', { value: at(m.name) });
+        const p = M.song.micro[U.design.prog];
+        assert.strictEqual(p.name, m.name, m.name + ' opened as a design of its name');
+        assert(!p.error && (p.code || []).length > 0, m.name + ' compiles: ' + (p.error || ''));
+        if (m.ported) { assert(!p.graph && p.ported === 'ECHO' && p.cost === 139 && json(p.code) === json(MC.PORTED.ECHO.code), 'the ECHO: its own program, at 139'); continue; }
+        const t = M.INSERT_TYPES.find(x => x.name === m.name), own = M.INS_COST[m.name];
+        assert(p.natives && p.natives[0] === m.name && p.cost >= own && p.cost <= own + 24, m.name + ': a native block at the insert\'s price (' + p.cost + ' for ' + own + ')');
+        assert.deepStrictEqual(p.knobs, [0, 1, 2, 3].map(k => t.params[k] ? t.params[k].label.slice(0, 10) : 'P' + (k + 1)), m.name + '\'s knobs are its settings');
+        if (M.song.micro.length >= 60) break;
+      }
+      // the ECHO: a hand-written program, no patch to edit
+      C.exec('design.prog', { value: M.song.micro.findIndex(p => p.name === 'ECHO') }); H.frames(1);
+      assert(!C.when('design.add', { type: 'GAIN' }) && /no patch/i.test(C.whyNot('design.add', { type: 'GAIN' })), 'no node can be added to the ECHO: ' + C.whyNot('design.add', { type: 'GAIN' }));
+      lints('the ECHO open: its listing');
+      // the PHASER on a track, its knobs where the insert starts
+      const k = M.song.micro.findIndex(p => p.name === 'PHASER'); C.exec('design.prog', { value: k }); H.frames(1); lints('the PHASER open: its patch');
+      const tr = U.track, n0 = A.inserts(M.song.tracks[tr]).length; C.exec('design.use');
+      const x = A.inserts(M.song.tracks[tr])[n0], t = M.INSERT_TYPES.find(q => q.name === 'PHASER');
+      assert(x && x.type === 'USER' && x.prog === k, 'USE: a USER insert playing it');
+      assert.deepStrictEqual(x.p, t.params.slice(0, 4).map(q => Math.round((q.def - q.min) / (q.max - q.min) * 100)), 'its knobs where the PHASER starts');
+      // a FILTER, HIGH: the mode in the block's name
+      C.exec('design.prog', { value: M.song.micro.findIndex(p => p.name === 'FILTER') });
+      C.exec('design.param', { id: 'fx', name: 'mode', value: 2 });
+      assert.deepStrictEqual(M.song.micro[U.design.prog].natives, ['FILTER:2'], 'FILTER\'s mode HIGH: FILTER:2'); H.frames(1); lints('a FILTER, HIGH');
+    } finally { K.menu = null; Doc.load(start); H.frames(1); }
+  };
   return T;
 };

@@ -653,4 +653,28 @@ void TrackStrip::process(const float* L, const float* R, float level, float pan,
     for (int s = 0; s < numFx; ++s) ts0[s] = sends[s];
 }
 
+// a native block (section 49): one of the machine's inserts inside a program (Micro.h NATIVE), at MIX 100, its memory
+// all made here, off the audio thread (its ring, its pack's programs, a send's program), as a pad strip's never are
+namespace {
+struct InsertNative final : mc::Native {
+    InsertProc ip;
+    InsertSlot s;
+    double sr = 48000;
+    InsertNative(int t, int mode, double rate) : sr(rate) { s.type = t; s.mode = mode; ip.prepare(rate, true, false, false); ip.provision(t); }
+    void reset() override { ip.reset(); }
+    void run(float* L, float* R, int n, const float p[4], double bpm, double pos16, double inc16) override {
+        for (int q = 0; q < 4; ++q) s.p[q] = p[q];
+        Clock c;
+        c.pos16 = pos16; c.inc16 = inc16; c.bpm = bpm; c.sr = sr; c.running = true;
+        ip.process(s, L, R, n, c, 0x5338u);
+    }
+};
+} // namespace
+
+std::unique_ptr<mc::Native> mc::makeNative(const std::string& name, double sr) {
+    int mode = 0;
+    const int t = mc::nativeType(name, &mode);
+    return t < 0 ? nullptr : std::unique_ptr<mc::Native>(new InsertNative(t, mode, sr));
+}
+
 } // namespace s88

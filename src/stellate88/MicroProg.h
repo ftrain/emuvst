@@ -33,6 +33,7 @@ constexpr int NBQ = 16;          // biquads Q0..Q15, two channels each
 constexpr int NLINE = 4;         // delay lines L0..L3
 constexpr double LINE_SECS = 6.4; // the lines' memory, in all (at the engine's rate)
 constexpr int MAXCODE = 256;     // instructions
+constexpr int NNAT = 4;          // native blocks N0..N3: the machine's own inserts, called from the microcode (NATIVE)
 constexpr int SCALAR_PER_CYCLE = 8; // scalar instructions run once a chunk: eight of them cost a cycle a sample
 
 // an operand's kind
@@ -46,6 +47,9 @@ enum Op : uint8_t {
     // blocks (each over the chunk)
     BSET, BK, BMOV, BADD, BSUB, BMUL, BADDK, BMULK, BADDI, BMULI, BMIN, BMAX, BCLIP, BABS, BTANH, BSAT, BSIN,
     BPHASE, BGLIDE, BNOISE, BLAG, BQ, DTAP, DWRITE,
+    // a native block: the pair B a, B a+1 through block imm (one of the machine's own inserts, its four settings K b..
+    // K b+3 as its slot keeps them), into B d, B d+1. An effect not yet ported to microcode runs this way, in its C++
+    NATIVE,
     OP_COUNT
 };
 
@@ -63,6 +67,7 @@ struct Prog {
     std::vector<Ins> code;
     std::vector<double> lines; // each line's length in seconds
     double init[NK] = {};       // the scalar registers' starting values (the inputs' are ignored)
+    std::vector<std::string> natives; // its native blocks: each an insert's name ("PHASER", "FILTER:2"), at most NNAT
     // verify's
     bool ok = false;
     int cost = 0;               // DSP-88 cycles a sample
@@ -70,7 +75,13 @@ struct Prog {
     std::string error;
 };
 
-// read a program from its JSON ({ mc, name, lines, init, code: [[op, d, a, b, imm, f], ...] }) and verify it
+// a native block's price in cycles a sample: the insert's own (INS_COST, Model.cpp), or -1 for a name that is none the
+// microcode may call (OFF, USER: a program never calls a program)
+int nativeCost(const std::string& name);
+// the insert a native block's name is (INS_*), and its mode ("FILTER:2": 2), or -1
+int nativeType(const std::string& name, int* mode = nullptr);
+
+// read a program from its JSON ({ mc, name, lines, init, natives, code: [[op, d, a, b, imm, f], ...] }) and verify it
 Prog fromJson(const Json& j);
 // check a program and price it: ok, cost, hash and error set; false if refused
 bool verify(Prog& p, int capacity = 1536);

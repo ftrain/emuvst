@@ -58,6 +58,7 @@ const OpInfo OPS[OP_COUNT] = {
     { "BQ", K_B, K_B, K_Q, 10, false, true },            // d = a through biquad b, its channel imm (0 or 1)
     { "DTAP", K_B, K_B, K_L, 10, false, false },         // d = line b read a samples back (fractional; at least 1)
     { "DWRITE", K_L, K_B, K_NONE, 2, false, false },    // line d takes a
+    { "NATIVE", K_B, K_B, K_K, 0, false, true },        // B d, d+1 = B a, a+1 through native block imm, its settings K b.. b+3 (it costs its insert's price)
 };
 
 float sat3(float y) {
@@ -91,6 +92,8 @@ bool verify(Prog& p, int capacity) {
     }
     if (secs > LINE_SECS) return fail("TOO MUCH LINE MEMORY");
     for (double v : p.init) if (!std::isfinite(v)) return fail("AN INITIAL VALUE");
+    if (p.natives.size() > size_t(NNAT)) return fail("TOO MANY NATIVE BLOCKS");
+    for (const std::string& nm : p.natives) if (nativeCost(nm) < 0) return fail("NO SUCH NATIVE BLOCK: " + nm);
     int block = 0, scalar = 0;
     for (size_t i = 0; i < p.code.size(); ++i) {
         const Ins& in = p.code[i];
@@ -117,6 +120,13 @@ bool verify(Prog& p, int capacity) {
         if ((in.op == QLP || in.op == QHP || in.op == QAP) && !(in.imm >= 0.1 && in.imm <= 40)) return fail(at + "A Q OUT OF RANGE");
         if (in.op == BQ && !(in.imm == 0 || in.imm == 1)) return fail(at + "A CHANNEL IS 0 OR 1");
         if (in.f > 1) return fail(at + "A FLAG");
+        if (in.op == NATIVE) {
+            if (in.d + 1 >= NBUF || in.a + 1 >= NBUF || in.b + 3 >= NK) return fail(at + "AN OPERAND OUT OF RANGE");
+            if (!(in.imm >= 0 && in.imm < double(p.natives.size()) && in.imm == std::floor(in.imm))) return fail(at + "NO SUCH NATIVE BLOCK");
+            if (in.f) return fail(at + "A FLAG");
+            block += nativeCost(p.natives[size_t(in.imm)]);
+            continue;
+        }
         (o.scalar ? scalar : block) += o.cost;
     }
     p.cost = block + (scalar + SCALAR_PER_CYCLE - 1) / SCALAR_PER_CYCLE;
@@ -126,6 +136,7 @@ bool verify(Prog& p, int capacity) {
     for (const Ins& in : p.code) { const uint8_t b5[5] = { in.op, in.d, in.a, in.b, in.f }; h = fnv(h, b5, 5); h = fnv(h, &in.imm, sizeof in.imm); }
     for (double s : p.lines) h = fnv(h, &s, sizeof s);
     h = fnv(h, p.init, sizeof p.init);
+    for (const std::string& nm : p.natives) { h = fnv(h, nm.data(), nm.size()); h = fnv(h, "", 1); }
     p.hash = h;
     p.error.clear();
     p.ok = true;
@@ -141,6 +152,11 @@ Prog fromJson(const Json& j) {
     if (ls.isArray()) {
         if (ls.items().size() > size_t(NLINE)) { p.error = "TOO MANY LINES"; return p; }
         for (const Json& l : ls.items()) p.lines.push_back(l.num(0));
+    }
+    const Json& nat = j["natives"];
+    if (nat.isArray()) {
+        if (nat.items().size() > size_t(NNAT)) { p.error = "TOO MANY NATIVE BLOCKS"; return p; }
+        for (const Json& x : nat.items()) p.natives.push_back(x.str(""));
     }
     const Json& init = j["init"];
     if (init.isArray()) for (size_t i = 0; i < std::min(init.items().size(), size_t(NK)); ++i) p.init[i] = init[i].num(0);
@@ -165,7 +181,7 @@ Prog fromJson(const Json& j) {
 
 bool Machine::load(const Prog& p, double rate) {
     pr = p;
-    if (!pr.ok) { pr.code.clear(); pr.lines.clear(); }
+    if (!pr.ok) { pr.code.clear(); pr.lines.clear(); pr.natives.clear(); }
     prepare(rate);
     return pr.ok;
 }
@@ -173,6 +189,7 @@ bool Machine::load(const Prog& p, double rate) {
 void Machine::prepare(double rate) {
     sr = rate;
     for (int i = 0; i < NLINE; ++i) L[i].buf.assign(i < int(pr.lines.size()) ? size_t(pr.lines[size_t(i)] * sr) + 4 : 0, 0.f);
+    for (int i = 0; i < NNAT; ++i) N[i] = i < int(pr.natives.size()) ? makeNative(pr.natives[size_t(i)], sr) : nullptr;
     reset();
 }
 
@@ -181,6 +198,7 @@ void Machine::reset() {
     std::memcpy(K, pr.init, sizeof K);
     for (auto& q : Q) { q = Biquad(); }
     for (auto& l : L) { std::fill(l.buf.begin(), l.buf.end(), 0.f); l.w = 0; }
+    for (auto& x : N) if (x) x->reset();
 }
 
 void Machine::run(const float* inL, const float* inR, float* outL, float* outR, int n, const float p[4], double bpm, double pos16, double inc16) {
@@ -273,6 +291,18 @@ void Machine::run(const float* inL, const float* inR, float* outL, float* outR, 
                     l.buf[l.w] = x;
                     if (++l.w == N) l.w = 0;
                 }
+                break;
+            }
+            case NATIVE: {
+                const double* a1 = B[in.a + 1];
+                for (int i = 0; i < m; ++i) { nl[i] = float(a[i]); nr[i] = float(a1[i]); }
+                if (Native* x = N[int(im)].get()) {
+                    float q[4];
+                    for (int c = 0; c < 4; ++c) q[c] = float(K[in.b + c]);
+                    x->run(nl, nr, m, q, bpm, pos16 + inc16 * i0, inc16);
+                }
+                double* d1 = B[in.d + 1];
+                for (int i = 0; i < m; ++i) { d[i] = nl[i]; d1[i] = nr[i]; }
                 break;
             }
             default: break;

@@ -1,0 +1,65 @@
+// S88Micro.PORTED: the machine's own effects ported to its microcode (docs/STELLATE88.md section 49), by name. Each is
+// held bit for bit to its C++ by tests/s88micro.cpp, which reads its file (ui/micro/<name>.json); this is the same
+// program for the screens, held to the file by tests/micro.test.mjs. DESIGN opens one of these where the machine's
+// effect has been ported, and a native block (NATIVE) where it has not yet.
+'use strict';
+(function () {
+  const MC = window.S88Micro;
+  MC.PORTED = {
+    ECHO: Object.assign({"mc": 1, "name": "ECHO", "about": "The DSP-88's ECHO, written in its microcode: two lines, a tape's low-pass and a gentle saturation in the loop, the wow. P1 TIME, P2 FEEDBACK, P3 TONE, P4 WOW.", "knobs": ["TIME", "FEEDBACK", "TONE", "WOW"], "lines": [3.1, 3.1], "init": [0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, { code: [
+      ["KLEN", 21, 0, 0],
+      ["KADDI", 21, 21, 0, -8],
+      ["KMULI", 16, 4, 0, 0.02],
+      ["KSUB", 21, 21, 16],
+      ["KMULI", 12, 0, 0, 0.9],
+      ["KADDI", 12, 12, 0, 0.06],
+      ["KMUL", 12, 12, 4],
+      ["KMIN", 12, 12, 21],
+      ["KMULI", 20, 2, 0, 14000, 1],
+      ["KADDI", 20, 20, 0, 1500, 1],
+      ["QLP", 0, 20, 0, 0.75],
+      ["KMULI", 13, 1, 0, 0.8500000238418579, 1],
+      ["KMULI", 14, 3, 0, 0.004],
+      ["KMUL", 14, 14, 4],
+      ["KMULI", 15, 3, 0, 0.00012],
+      ["KADDI", 15, 15, 0, 3e-05],
+      ["KMUL", 15, 15, 4],
+      ["KSET", 16, 0, 0, 0.4],
+      ["KDIV", 17, 16, 4],
+      ["KSET", 16, 0, 0, 6.3],
+      ["KDIV", 18, 16, 4],
+      ["KSET", 16, 0, 0, 9.7],
+      ["KDIV", 19, 16, 4],
+      ["KIFNEG", 8, 12, 0],
+      ["BGLIDE", 2, 8, 12, 0.0005],
+      ["BPHASE", 3, 9, 17],
+      ["BSIN", 3, 3, 0],
+      ["BPHASE", 4, 10, 18],
+      ["BSIN", 4, 4, 0],
+      ["BPHASE", 5, 11, 19],
+      ["BSIN", 5, 5, 0],
+      ["BMULI", 5, 5, 0, 0.4],
+      ["BADD", 4, 4, 5],
+      ["BADDI", 3, 3, 0, 1],
+      ["BMULK", 3, 3, 14],
+      ["BADDI", 4, 4, 0, 1],
+      ["BMULK", 4, 4, 15],
+      ["BADD", 2, 2, 3],
+      ["BADD", 2, 2, 4],
+      ["DTAP", 6, 2, 0],
+      ["BQ", 6, 6, 0, 0],
+      ["BSAT", 6, 6, 0],
+      ["DTAP", 7, 2, 1],
+      ["BQ", 7, 7, 0, 1],
+      ["BSAT", 7, 7, 0],
+      ["BMULK", 8, 6, 13, 0, 1],
+      ["BADD", 8, 0, 8, 0, 1],
+      ["DWRITE", 0, 8, 0],
+      ["BMULK", 9, 7, 13, 0, 1],
+      ["BADD", 9, 1, 9, 0, 1],
+      ["DWRITE", 1, 9, 0],
+      ["BMOV", 0, 6, 0],
+      ["BMOV", 1, 7, 0]
+    ] }),
+  };
+})();

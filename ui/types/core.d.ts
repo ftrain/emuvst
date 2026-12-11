@@ -481,14 +481,16 @@ declare var S88Chords: S88ChordsApi;
 interface MicroNode { id: string; type: string; x?: number; y?: number; p?: Record<string, number> }
 /** a cable: from a node's output to another's input (a port's name or its place) */
 interface MicroWire { from: string; out: string | number; to: string; in: string | number }
-interface MicroGraph { name?: string; knobs?: string[]; nodes: MicroNode[]; wires: MicroWire[] }
+interface MicroGraph { name?: string; knobs?: string[]; defaults?: number[]; nodes: MicroNode[]; wires: MicroWire[] }
 /** a program as the engine reads it (src/stellate88/MicroProg.h), and what DESIGN keeps with it */
-interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]; lines: number[]; init: number[]; code: (string | number)[][]; graph?: MicroGraph; cost?: number; error?: string; tool?: string }
+interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]; lines: number[]; init: number[]; code: (string | number)[][]; graph?: MicroGraph; cost?: number; error?: string; tool?: string;
+  natives?: string[]; defaults?: number[]; ported?: string }
 /** a node type: its sockets, its params [name, default, min, max], its group, a line about it */
 interface MicroNodeType { group: string; ins: [string, 'a' | 'c'][]; outs: [string, 'a' | 'c'][]; params: [string, number, number, number][]; about: string }
 interface S88MicroApi {
   VERSION: number; CHUNK: number; NBUF: number; NK: number; KIN: number; NBQ: number; NLINE: number; LINE_SECS: number; MAXCODE: number; CAPACITY: number;
-  OPS: (string | number)[][]; INPUTS: string[]; NODES: Record<string, MicroNodeType>;
+  OPS: (string | number)[][]; INPUTS: string[]; NODES: Record<string, MicroNodeType>; NNAT: number;
+  NATIVES: [string, number][]; PORTED?: Record<string, MicroProg>; nativeCost(name: string): number;
   verify(p: Partial<MicroProg>, capacity?: number): { ok: boolean; cost: number; error: string };
   listing(p: Partial<MicroProg>): string[];
   compile(g: MicroGraph, name?: string): { ok: boolean; error: string; prog: MicroProg | null; cost: number };

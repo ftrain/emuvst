@@ -17,6 +17,7 @@ const ctx = { console, Math, Number, Object, Array, Map, Set, String, Error, JSO
 ctx.window = ctx;
 vm.createContext(ctx);
 vm.runInContext(readFileSync(ui('os/core/micro.js'), 'utf8'), ctx);
+vm.runInContext(readFileSync(ui('os/core/micro-ported.js'), 'utf8'), ctx);
 const MC = ctx.S88Micro;
 
 // a graph from a short form: nodes { id: [type, params] }, wires [[from, out, to, in]]
@@ -61,7 +62,29 @@ refused(G({ i: ['IN'], o: ['OUT'], g: ['GAIN'] }, [['i', 'L', 'g', 'gain'], ['g'
   check(v.ok && v.cost === fb.cost && v.cost > 0, 'the core prices it as the engine would: ' + v.cost + ' cycles');
   const echo = JSON.parse(readFileSync(ui('micro/echo.json'), 'utf8'));
   check(MC.verify(echo).ok && MC.verify(echo).cost === 139, 'the factory ECHO, verified in the core at the engine\'s price (139)');
+  check(JSON.stringify(MC.PORTED.ECHO) === JSON.stringify(echo), 'the screens\' ECHO (S88Micro.PORTED, which DESIGN opens) is ui/micro/echo.json, the one held to the C++');
   check(!MC.verify(Object.assign({}, echo, { mc: 2 })).ok && !MC.verify(Object.assign({}, echo, { code: [['KSET', 2, 0, 0, 1]] })).ok, 'and refused as the engine refuses: a newer version, a write to an input');
+}
+
+// ---- native blocks: the machine's own inserts in a design (NATIVE)
+{
+  const fx = n => MC.NATIVES.findIndex(x => x[0] === n);
+  const ph = MC.compile(G({ i: ['IN'], o: ['OUT'], n: ['NATIVE', { fx: fx('PHASER'), p1: 30 }] }, [['i', 'L', 'n', 'L'], ['i', 'R', 'n', 'R'], ['n', 'L', 'o', 'L'], ['n', 'R', 'o', 'R']]));
+  check(ph.ok && ph.prog.natives && ph.prog.natives[0] === 'PHASER' && ph.prog.code.some(c => c[0] === 'NATIVE'), 'a PHASER as a native block: declared and called (' + (ph.ok ? MC.listing(ph.prog).join(' / ') : ph.error) + ')');
+  check(ph.ok && ph.cost >= 164 && ph.cost < 164 + 10, 'at the PHASER\'s price, and a few moves (' + ph.cost + ')');
+  check(ph.ok && MC.listing(ph.prog).some(l => /NATIVE\s+B\d+, B0, K\d+, PHASER/.test(l)), 'the listing names the block');
+  const fl = MC.compile(G({ i: ['IN'], o: ['OUT'], n: ['NATIVE', { fx: fx('FILTER'), mode: 2 }] }, [['i', 'L', 'n', 'L'], ['i', 'R', 'n', 'R'], ['n', 'L', 'o', 'L'], ['n', 'R', 'o', 'R']]));
+  check(fl.ok && fl.prog.natives[0] === 'FILTER:2', 'a FILTER with its mode (HIGH): FILTER:2');
+  const crossed = MC.compile(G({ i: ['IN'], o: ['OUT'], n: ['NATIVE', { fx: fx('DRIVE') }] }, [['i', 'R', 'n', 'L'], ['i', 'L', 'n', 'R'], ['n', 'L', 'o', 'L'], ['n', 'R', 'o', 'R']]));
+  check(crossed.ok && crossed.prog.code.filter(c => c[0] === 'BMOV').length >= 2, 'its two inputs not side by side: moved into a pair first');
+  const chain = {}, wires = [];
+  chain.i = ['IN']; chain.o = ['OUT'];
+  let last = 'i', lo = 'L', ro = 'R';
+  for (let k = 0; k < 5; ++k) { chain['n' + k] = ['NATIVE', { fx: fx('DRIVE') }]; wires.push([last, lo, 'n' + k, 'L'], [last, ro, 'n' + k, 'R']); last = 'n' + k; lo = 'L'; ro = 'R'; }
+  wires.push([last, 'L', 'o', 'L'], [last, 'R', 'o', 'R']);
+  refused(G(chain, wires), /FOUR MACHINE BLOCKS/, 'refused: five native blocks');
+  check(!MC.verify({ mc: 1, natives: ['USER'], code: [] }).ok && !MC.verify({ mc: 1, natives: ['WOBBLE'], code: [] }).ok, 'refused as the engine refuses: a program calling USER, a block that is none');
+  check(!MC.verify({ mc: 1, natives: ['PHASER'], code: [['NATIVE', 15, 0, 8, 0]] }).ok && !MC.verify({ mc: 1, natives: ['PHASER'], code: [['NATIVE', 2, 0, 8, 1]] }).ok, 'and a pair past B15, a block not declared');
 }
 
 // ---- through the engine: a song with compiled USER inserts
@@ -106,4 +129,11 @@ const dark = await render(withUser(G({ i: ['IN'], o: ['OUT'], k: ['KNOB', { knob
   [['k', 0, 'l', 'hz'], ['k', 0, 'r', 'hz'], ['i', 'L', 'l', 'in'], ['i', 'R', 'r', 'in'], ['l', 0, 'o', 'L'], ['r', 0, 'o', 'R']]), [0, 50, 50, 50]));
 let d = 0; for (let i = 0; i < plain.length; ++i) d = Math.max(d, Math.abs(plain[i] - dark[i]));
 check(d > 0.05 && rms(dark, sr / 2) < rms(plain, sr / 2), 'a LOWPASS at 100 Hz (KNOB 1 at 0): darker and quieter (' + db(rms(dark, sr / 2)) + ' dB)');
+const nat = G({ i: ['IN'], o: ['OUT'], n: ['NATIVE', { fx: MC.NATIVES.findIndex(x => x[0] === 'FILTER'), mode: 2, p1: 90, p2: 20, p3: 0 }] },
+  [['i', 'L', 'n', 'L'], ['i', 'R', 'n', 'R'], ['n', 'L', 'o', 'L'], ['n', 'R', 'o', 'R']]);
+const high = await render(withUser(nat));
+d = 0; for (let i = 0; i < plain.length; ++i) d = Math.max(d, Math.abs(plain[i] - high[i]));
+check(d > 0.05 && rms(high, sr / 2) < rms(plain, sr / 2), 'the machine\'s FILTER, HIGH at 90, as a native block on every track: thinner and quieter (' + db(rms(high, sr / 2)) + ' dB)');
+const again = await render(withUser(nat));
+check(high.every((x, i) => x === again[i]), 'and the same, bit for bit, played again');
 process.exit(failures ? 1 : 0);

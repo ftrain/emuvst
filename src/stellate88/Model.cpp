@@ -73,6 +73,22 @@ const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "
                                               "ENSEMBLE", "FLANGER", "PHASER",
                                               "PING-PONG II", "MAIL ECHO", "WIDER", "SPONSOR DUCK", "LAUGH TRACK", "VHS", "AUTO-TALENT", "SHOEBOX",
                                               "USER" };
+// a native block (section 49, NATIVE): any insert but OFF and USER, at its own price. Its name may end in ":m", the
+// slot's mode m (0..9: FILTER's LOW, BAND, HIGH)
+int mc::nativeType(const std::string& name, int* mode) {
+    const size_t c = name.find(':');
+    const std::string base = name.substr(0, c);
+    int m = 0;
+    if (c != std::string::npos) {
+        const std::string tail = name.substr(c + 1);
+        if (tail.size() != 1 || tail[0] < '0' || tail[0] > '9') return -1;
+        m = tail[0] - '0';
+    }
+    if (mode) *mode = m;
+    for (int t = INS_OFF + 1; t < INS_COUNT; ++t) if (t != INS_USER && base == INSERT_NAMES[t]) return t;
+    return -1;
+}
+int mc::nativeCost(const std::string& name) { const int t = nativeType(name); return t < 0 ? -1 : INS_COST[t]; }
 int insertSendFx(int t) {
     switch (t) {
     case INS_HALL: return FX_HALL; case INS_PLATE: return FX_PLATE; case INS_ROOM: return FX_ROOM; case INS_GATED: return FX_GATED;

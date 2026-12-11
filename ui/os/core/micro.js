@@ -17,8 +17,22 @@
     ["BADDI", "B", "B", "-", 2, 0, 1], ["BMULI", "B", "B", "-", 2, 0, 1], ["BMIN", "B", "B", "B", 2, 0, 0], ["BMAX", "B", "B", "B", 2, 0, 0],
     ["BCLIP", "B", "B", "-", 2, 0, 1], ["BABS", "B", "B", "-", 2, 0, 0], ["BTANH", "B", "B", "-", 8, 0, 0], ["BSAT", "B", "B", "-", 6, 0, 0],
     ["BSIN", "B", "B", "-", 12, 0, 0], ["BPHASE", "B", "W", "K", 4, 0, 0], ["BGLIDE", "B", "W", "K", 4, 0, 1], ["BNOISE", "B", "W", "-", 4, 0, 0],
-    ["BLAG", "B", "B", "W", 4, 0, 1], ["BQ", "B", "B", "Q", 10, 0, 1], ["DTAP", "B", "B", "L", 10, 0, 0], ["DWRITE", "L", "B", "-", 2, 0, 0]
+    ["BLAG", "B", "B", "W", 4, 0, 1], ["BQ", "B", "B", "Q", 10, 0, 1], ["DTAP", "B", "B", "L", 10, 0, 0], ["DWRITE", "L", "B", "-", 2, 0, 0],
+    ["NATIVE", "B", "B", "K", 0, 0, 1]
   ]/*END*/;
+  // the native blocks a program may call (NATIVE): the machine's own inserts, each at its price, in the engine's order
+  // (Model.cpp INSERT_NAMES and INS_COST, held to them by tests/s88micro.cpp). A name may end in ":m", the slot's mode.
+  const NATIVES = /** @type {[string, number][]} */ (/*NATIVE*/[
+    ["TRANCE GATE", 20], ["CHOPPER", 40], ["FILTER", 24], ["DRIVE", 24], ["CRUSHER", 32], ["AUTOPAN", 40], ["COMPRESSOR", 44], ["TRANSIENT", 40],
+    ["FUZZ", 104], ["DOUBLER", 72], ["NOISE GATE", 32], ["HARMONIZER", 100], ["VOCODER", 300], ["SPRING", 200], ["ROTARY", 100], ["WAH", 40],
+    ["TREMOLO", 40], ["EXCITER", 40], ["FORMANT", 60], ["DE-ESSER", 40], ["RING MOD", 40], ["DIMENSION", 40], ["TAPE", 60], ["RESONATOR", 100],
+    ["LO-FI", 60], ["VINYL", 60], ["HALL", 196], ["PLATE", 196], ["ROOM", 248], ["GATED", 208], ["SHIMMER", 348], ["REVERSE", 312], ["ECHO", 56],
+    ["PING-PONG", 68], ["TAPE ECHO", 128], ["ENSEMBLE", 192], ["FLANGER", 36], ["PHASER", 164], ["PING-PONG II", 120], ["MAIL ECHO", 80],
+    ["WIDER", 32], ["SPONSOR DUCK", 12], ["LAUGH TRACK", 160], ["VHS", 60], ["AUTO-TALENT", 100], ["SHOEBOX", 204]
+  ]/*NEND*/);
+  const NNAT = 4;
+  /** a native block's price in cycles a sample, or -1 for a name that is none (as the engine's mc::nativeCost) */
+  const nativeCost = name => { const m = /^(.*?)(?::([0-9]))?$/.exec(String(name)); const r = m && NATIVES.find(x => x[0] === m[1]); return r ? r[1] : -1; };
   const VERSION = 1, CHUNK = 64, NBUF = 16, NK = 64, KIN = 8, NBQ = 16, NLINE = 4, LINE_SECS = 6.4, MAXCODE = 256, SCALAR_PER_CYCLE = 8, CAPACITY = 1536;
   const IDX = Object.fromEntries(OPS.map((o, i) => [o[0], i]));
   const INPUTS = ['P1', 'P2', 'P3', 'P4', 'SR', 'BPM', '1/SR', 'POS'];
@@ -36,6 +50,9 @@
     for (const s of lines) { if (!(Number.isFinite(s) && s > 0)) return fail("A LINE'S LENGTH"); secs += s; }
     if (secs > LINE_SECS) return fail('TOO MUCH LINE MEMORY');
     for (const x of p.init || []) if (!Number.isFinite(x)) return fail('AN INITIAL VALUE');
+    const natives = p.natives || [];
+    if (natives.length > NNAT) return fail('TOO MANY NATIVE BLOCKS');
+    for (const nm of natives) if (nativeCost(nm) < 0) return fail('NO SUCH NATIVE BLOCK: ' + nm);
     let block = 0, scalar = 0;
     for (let i = 0; i < code.length; ++i) {
       const c = code[i], at = 'STEP ' + (i + 1) + ': ';
@@ -51,6 +68,14 @@
       if (!Number.isFinite(imm)) return fail(at + 'A CONSTANT');
       if (/^Q(LP|HP|AP)$/.test(o[0]) && !(imm >= 0.1 && imm <= 40)) return fail(at + 'A Q OUT OF RANGE');
       if (o[0] === 'BQ' && imm !== 0 && imm !== 1) return fail(at + 'A CHANNEL IS 0 OR 1');
+      if ((c[5] || 0) > 1) return fail(at + 'A FLAG');
+      if (o[0] === 'NATIVE') {
+        if ((c[1] || 0) + 1 >= NBUF || (c[2] || 0) + 1 >= NBUF || (c[3] || 0) + 3 >= NK) return fail(at + 'AN OPERAND OUT OF RANGE');
+        if (!(Number.isInteger(imm) && imm >= 0 && imm < natives.length)) return fail(at + 'NO SUCH NATIVE BLOCK');
+        if (c[5]) return fail(at + 'A FLAG');
+        block += nativeCost(natives[imm]);
+        continue;
+      }
       if (o[5]) scalar += o[4]; else block += o[4];
     }
     const cost = block + Math.ceil(scalar / SCALAR_PER_CYCLE);
@@ -64,7 +89,8 @@
     return (p.code || []).map((c, i) => {
       const o = OPS[typeof c[0] === 'string' ? IDX[c[0]] : c[0]] || OPS[0];
       const args = [1, 2, 3].map(q => reg(o[q], c[q] || 0)).filter(Boolean);
-      if (o[6]) args.push(String(+(c[4] || 0).toPrecision(6)));
+      if (o[0] === 'NATIVE') args.push(String((p.natives || [])[c[4] || 0] || 'N' + (c[4] || 0)));
+      else if (o[6]) args.push(String(+(c[4] || 0).toPrecision(6)));
       return String(i + 1).padStart(3, '0') + '  ' + (o[0] + (c[5] ? '.F' : '')).padEnd(8) + args.join(', ');
     });
   }
@@ -97,6 +123,11 @@
     FOLLOW: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['ms', 10, 0.1, 2000]], about: 'AN ENVELOPE: THE SIZE, SMOOTHED OVER MS' },
     CONTROL: { group: 'CONTROL', ins: [['in', 'a']], outs: [['v', 'c']], params: [], about: 'A SIGNAL READ AS A CONTROL (ITS LAST VALUE, EVERY 64 SAMPLES): AN ENVELOPE STEERING A FILTER' },
     SMOOTH: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['ms', 10, 0.1, 2000]], about: 'A ONE-POLE LOW-PASS OVER MS' },
+    // one of the machine's own inserts, run in its C++ (fx: which, NATIVES' place; mode: FILTER's; p1..p4 its settings as
+    // its slot keeps them, 0..100 or a list's place), at its own price. Four at most in a design
+    NATIVE: { group: 'MACHINE', ins: [['L', 'a'], ['R', 'a'], ['p1', 'c'], ['p2', 'c'], ['p3', 'c'], ['p4', 'c']], outs: [['L', 'a'], ['R', 'a']],
+      params: [['fx', 0, 0, NATIVES.length - 1], ['mode', 0, 0, 9], ['p1', 50, 0, 100], ['p2', 50, 0, 100], ['p3', 50, 0, 100], ['p4', 50, 0, 100]],
+      about: 'ONE OF THE MACHINE\'S OWN INSERTS, IN ITS C++: P1..P4 ITS FOUR SETTINGS' },
   });
 
     /**
@@ -151,7 +182,7 @@
     for (const n of nodes.values()) if (n.type === 'DELAY') { const f = feeds.get(n.id + ':0'); if (f) { const e = visit(f.node, ['DELAY']); if (e) return err(e); } }
 
     // ---- the machine's resources
-    const code = [], init = new Array(NK).fill(0), lines = [];
+    const code = [], init = new Array(NK).fill(0), lines = [], natives = [];
     let nextK = KIN, nextQ = 0;
     const kNew = (v = 0) => { if (nextK >= NK) throw new Error('TOO MANY VALUES'); init[nextK] = v; return nextK++; };
     const emit = (op, d = 0, a = 0, b = 0, imm, f) => { const c = [op, d, a, b]; if (imm != null || f) c.push(imm || 0); if (f) c.push(1); code.push(c); };
@@ -159,6 +190,11 @@
     const bFree = []; for (let r = NBUF - 1; r >= 2; --r) bFree.push(r);
     const uses = new Map(); // a block register's readers left
     const bTake = () => { if (!bFree.length) throw new Error('TOO MANY SIGNALS AT ONCE'); return bFree.pop(); };
+    // two registers side by side (a NATIVE block's pair): the lowest free
+    const bPair = () => {
+      for (let r = 2; r + 1 < NBUF; ++r) if (bFree.includes(r) && bFree.includes(r + 1)) { bFree.splice(bFree.indexOf(r), 1); bFree.splice(bFree.indexOf(r + 1), 1); return r; }
+      throw new Error('TOO MANY SIGNALS AT ONCE');
+    };
     const kConst = new Map();
     const constK = v => { if (!kConst.has(v)) { const k = kNew(); emit('KSET', k, 0, 0, v); kConst.set(v, k); } return kConst.get(v); };
     try {
@@ -222,6 +258,20 @@
           out(0, { a: b }); delays.push({ n, line });
           continue;
         }
+        if (T === 'NATIVE') {
+          if (natives.length >= NNAT) throw new Error('FOUR MACHINE BLOCKS AT MOST');
+          const fx = NATIVES[Math.round(P(n, 'fx'))][0], mode = Math.round(P(n, 'mode'));
+          natives.push(fx + (mode ? ':' + mode : ''));
+          const l = input(n, 0, 'a'), r = input(n, 1, 'a'), ps = [2, 3, 4, 5].map(i => input(n, i, 'c'));
+          const k0 = nextK; ps.forEach(q => { const k = kNew(); emit('KMOV', k, q.c); });
+          let a = l.a, pair = -1;
+          if (r.a !== l.a + 1) { pair = bPair(); emit('BMOV', pair, l.a); emit('BMOV', pair + 1, r.a); a = pair; }
+          done(l, r);
+          const d = bPair();
+          emit('NATIVE', d, a, k0, natives.length - 1);
+          if (pair >= 0) bFree.push(pair, pair + 1);
+          out(0, { a: d }); out(1, { a: d + 1 }); continue;
+        }
         // the rest take a signal in and give one out (into a register of its own; its inputs given back after)
         const x = input(n, 0, 'a'), b = bTake(), more = [];
         if (T === 'GAIN') { const g = input(n, 1, 'c'); emit('BMULK', b, x.a, g.c); }
@@ -258,10 +308,11 @@
     while (used > KIN && init[used - 1] === 0) --used;
     const prog = { mc: VERSION, name: String(name || graph.name || 'USER').toUpperCase().slice(0, 24), knobs: (graph.knobs || ['P1', 'P2', 'P3', 'P4']).slice(0, 4),
       lines, init: init.slice(0, used), code };
+    if (natives.length) prog.natives = natives;
     const v = verify(prog);
     if (!v.ok) return { ok: false, error: v.error, prog, cost: v.cost };
     return { ok: true, error: '', prog, cost: v.cost };
   }
 
-  window.S88Micro = { VERSION, CHUNK, NBUF, NK, KIN, NBQ, NLINE, LINE_SECS, MAXCODE, CAPACITY, OPS, INPUTS, NODES, verify, listing, compile };
+  window.S88Micro = { VERSION, CHUNK, NBUF, NK, KIN, NBQ, NLINE, LINE_SECS, MAXCODE, CAPACITY, NNAT, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile };
 })();

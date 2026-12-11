@@ -352,6 +352,7 @@ interface S88AppApi {
   DESIGN_TOOLS: { name: string; icon: string; ready: boolean; about: string }[];
   /** the factory patches NEW starts from */
   DESIGN_FACTORY: { name: string; about: string; knobs: string[] }[];
+  DESIGN_MACHINE: { name: string; about: string; ported: boolean }[];
   /** the node kinds ADD A NODE offers (S88Micro.NODES but IN and OUT) */
   DESIGN_NODE_TYPES: string[];
   /** the design the page is on, or null */

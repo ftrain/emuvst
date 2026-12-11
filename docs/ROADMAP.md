@@ -25,10 +25,12 @@ Paul (2026-12-10): "Build out the design section! Nothing is done and I can't lo
 opens what the machine already has. Made so far: the microcode, the compiler, MUSIC EFFECT DESIGN's board and GENRE
 DESIGN.
 
-1. **MUSIC EFFECT DESIGN opens the machine's own effects.** The factory effects are ported to microcode one at a time,
-   each held bit for bit to its C++ by a test, as the ECHO is. The C++ stays where the microcode can't match it.
-   Spectral effects and the big reverbs call a native block from the microcode. Until an effect is ported, it opens as
-   a native block.
+1. **MUSIC EFFECT DESIGN opens the machine's own effects.** Done (2026-12-11): OPEN THE MACHINE'S opens all 46
+   inserts; the ECHO as its microcode, the rest as a native block (NATIVE, the insert in its C++, held sample for
+   sample to the insert by s88micro) with the insert's settings on four knobs (spec 49). Still to do, one at a time:
+   each factory effect ported to microcode and held bit for bit to its C++ by a test, as the ECHO is, its native block
+   then retired. The C++ stays where the microcode can't match it (the spectral effects and the big reverbs keep
+   their native blocks).
 2. **MANGLER, WIPE, VOICE and VIDEO EFFECT DESIGN** made real, each opening the machine's own first: the mangles, the
    wipe ROM's families, the voices, and the VSE-88's effects. WIPE and VIDEO EFFECT DESIGN run on the microcode's pixel
    primitives, which gives a VSE-88 USER generator, a USER effect and a USER wipe.

@@ -6515,7 +6515,20 @@ times the C++'s: the interpreter is honest about being slower.
 `Echo`) step for step: the time from TIME, the glide to it, the wow and the two flutters, the tap, the tape's
 low-pass and the cubic in the loop, the feedback. It costs 139 cycles a sample against the C++'s 56: interpreted it
 takes 51 ns a stereo sample against 20 (x2.5). Each effect next is decided as this one was: ported and held to its C++,
-or kept in C++ where the microcode cannot match it.
+or kept in C++ where the microcode cannot match it. The screens' copy of each ported program is `S88Micro.PORTED`
+(`ui/os/core/micro-ported.js`), held to its file by `tests/micro.test.mjs`.
+
+**Native blocks** (2026-12-11, roadmap DESIGN step 1.1). A program may call the machine's own inserts: `natives` names
+up to four (`NNAT`), each by its insert's name (`"PHASER"`; a mode after a colon, `"FILTER:2"` the FILTER's HIGH), and
+`NATIVE d a b imm` runs the pair B a, B a+1 through block imm, its four settings K b..K b+3 as the slot keeps them
+(0..100, or a list's place), into B d, B d+1. A block is an `InsertProc` of its own at MIX 100, its memory all made
+when the program loads (its ring, its pack's programs, a send's program: `mc::makeNative`, Insert.cpp), so an effect
+not ported yet runs in its C++ inside a design, and a design can wrap it in nodes of its own. It costs its insert's
+price (`INS_COST`, `mc::nativeCost`); OFF and USER are none (a program never calls a program). The verifier refuses a
+name it does not know, a fifth, a pair past B15, settings past K63, a block not declared or not whole, a flag. The core's
+table of them (`S88Micro.NATIVES`) is the engine's inserts in its order at its prices, and `tests/s88micro.cpp` holds it
+there; `M.INS_COST`, the screen's budget, is held to it by `tests/ui/design.js` (it had left NOISE GATE out: priced 0
+on the screen against 32 in the engine, until now).
 
 **The compiler, in the core** (`ui/os/core/micro.js`, `S88Micro`). DESIGN's patch is a graph: `{ name, knobs, nodes:
 [{ id, type, x, y, p }], wires: [{ from, out, to, in }] }` (a port by its name or its place). `S88Micro.compile(graph)`
@@ -6543,12 +6556,16 @@ instructions in every later engine.
 blocks of 128, 37 and 256 (all 240,000 samples each); the verifier refusing an unknown instruction, every kind of
 operand out of range, a write to an input, a constant not finite, too much line memory, five lines, a newer version,
 257 instructions, and a program over budget (128 sines are 1536 cycles: allowed; refused at 1535); a deafening program
-and a NaN program through the USER insert, finite and within +-4; a USER insert's price in `dspLoad`.
+and a NaN program through the USER insert, finite and within +-4; a USER insert's price in `dspLoad`; native blocks
+(PHASER, FILTER HIGH, COMPRESSOR, HALL, WAH, CHOPPER, PING-PONG II, FUZZ, ECHO) sample for sample as the insert itself,
+heard, at the insert's price, and the eight refusals above.
 `tests/micro.test.mjs` (ctest s88microcompile): the compiler refusing no OUT, an unknown node, two cables into a
 socket, a loop without a delay, a signal into a control, a socket not there, five delays, 160 filters; IN to OUT no
 instructions; left and right crossed through a spare register; a node going nowhere left out; a feedback loop read,
-summed, then written; the core's price the engine's; and through the browser's engine, ACID JAM with compiled USER
-inserts on every track: IN to OUT bit for bit as without them, GAIN 0 silent, a LOWPASS at 100 Hz darker.
+summed, then written; the core's price the engine's; a native block declared, called and priced, its mode in its name,
+its inputs moved into a pair where they are not one, five refused; and through the browser's engine, ACID JAM with
+compiled USER inserts on every track: IN to OUT bit for bit as without them, GAIN 0 silent, a LOWPASS at 100 Hz darker,
+the machine's FILTER HIGH as a native block thinner, and the same twice.
 `tests/wasm_vs_native.mjs`: ACID JAM with the microcode ECHO as a USER insert on every track, heard, and bit for bit
 in the browser's engine and the plugin's.
 
@@ -6557,7 +6574,12 @@ tools: GENRE, VIDEO EFFECT, MUSIC EFFECT, MANGLER, WIPE and VOICE DESIGN. MUSIC 
 GENRE DESIGN the second (below; it makes no microcode); the others say what they will make, and come next on the same
 microcode. MUSIC EFFECT DESIGN: down the left, the song's designs (NEW: empty,
 the track in to out, or from one of five factory patches: TAPE DELAY, AUTO-WAH, TREMOLO, RING MOD, DIRT BOX), RENAME,
-DELETE and USE (a USER insert playing it on the track). In the middle the patch: nodes as bevelled boxes on a board,
+DELETE and USE (a USER insert playing it on the track). **OPEN THE MACHINE'S** (`design.open`) opens any of the
+machine's own inserts, all 46, as a design of yours: one ported to the microcode as its program (the ECHO: hand-written,
+so no patch to edit, `design.add` and `design.knob` refused; its whole listing on the board), the rest as a native
+block (the node NATIVE, titled with the insert's name and mode) with four KNOBs wired to its settings, each over the
+setting's range, named as the insert names it, and set where the insert starts (`defaults`: USE puts the USER insert's
+knobs there). Its price is the insert's and the KNOBs' few steps. In the middle the patch: nodes as bevelled boxes on a board,
 dragged by their titles; inputs down a box's left, outputs down its right; a click on an output then an input plugs a
 cable (one in each input; a click on a plugged input pulls it), amber for a signal, blue for a control. On the right
 the node picked (what it is, its settings as sliders), the insert's four knob names, the price (cycles a sample, the
@@ -6571,7 +6593,8 @@ inserts that play later ones and leaves the ones that played it dry (`prog` -1).
 The node kinds (`S88Micro.NODES`): IN, OUT; KNOB (an insert knob, 0..1), NUMBER, BEATS (a length in beats, seconds),
 C+ and Cx (control arithmetic), CONTROL (a signal's last value as a control: FOLLOW into a filter's frequency);
 GAIN, ADD, MULT, MIX; LOWPASS, HIGHPASS, ALLPASS; DELAY (a line; its output read before its input is written, so a
-feedback loop needs one); LFO, NOISE; DRIVE, SATURATE, CLIP, RECTIFY; FOLLOW, SMOOTH.
+feedback loop needs one); LFO, NOISE; DRIVE, SATURATE, CLIP, RECTIFY; FOLLOW, SMOOTH; NATIVE (one of the machine's
+inserts in its C++: FX which, MODE, P1..P4 its settings; four at most).
 
 **GENRE DESIGN** (2026-12-10, roadmap DESIGN step 5; `ui/os/app/design-genre.js`, its commands;
 `ui/os/hires/pages/v-design-genre.js`). A genre of your own, for COMPOSE to write songs from. A genre is what

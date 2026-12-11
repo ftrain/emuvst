@@ -38,6 +38,7 @@ A.designEntry = (g, name, about) => {
   /** @type {MicroProg} */
   const e = Object.assign({}, base, { name: String(name).toUpperCase().slice(0, 24), knobs, tool: 'MUSIC EFFECT', graph: g, cost: r.cost });
   if (about) e.about = about;
+  if (g.defaults) e.defaults = g.defaults.slice(0, 4); // (where a USER insert playing it sets its knobs: the machine's effect's own settings)
   if (!r.ok) { e.error = r.error; e.code = []; e.lines = []; e.init = []; e.cost = 0; } // (refused: the insert passes the track dry, and says why)
   return e;
 };
@@ -86,7 +87,37 @@ A.DESIGN_FACTORY = FACTORY;
 /** @type {(f: typeof FACTORY[number]) => MicroGraph} */
 const factoryGraph = f => ({ knobs: f.knobs.slice(), nodes: f.nodes.map(([id, type, x, y, p]) => ({ id, type, x, y, p: Object.assign({}, p || {}) })), wires: f.wires.map(([from, out, to, inp]) => ({ from, out, to, in: inp })) });
 
+// ---- the machine's own effects, to open: each ported to the microcode (S88Micro.PORTED, held bit for bit to its C++)
+// opens as its program; the rest open as a native block (NATIVE: the insert itself, in its C++) with its four settings
+// on the insert's four knobs, each knob over the setting's range and set where the insert starts
+/** @type {{ name: string, about: string, ported: boolean }[]} */
+const MACHINE = MC.NATIVES.map(([name]) => {
+  const t = M.INSERT_TYPES.find(x => x.name === name), ported = !!(MC.PORTED && MC.PORTED[name]);
+  const what = t && t.help ? t.help : 'THE MACHINE\'S ' + name;
+  return { name, ported, about: ported ? what + '. IN MICROCODE, BIT FOR BIT ITS C++' : what + '. THE MACHINE\'S OWN, IN ITS C++: A NATIVE BLOCK UNTIL IT IS PORTED' };
+});
+A.DESIGN_MACHINE = MACHINE;
+/** @type {(i: number) => MicroProg} */
+const machineEntry = i => {
+  const m = MACHINE[i];
+  if (m.ported) { // (hand-written: its program as it is, no patch)
+    const p = /** @type {MicroProg} */ (JSON.parse(JSON.stringify(MC.PORTED[m.name])));
+    return Object.assign(p, { tool: 'MUSIC EFFECT', about: m.about, cost: MC.verify(p).cost, ported: m.name });
+  }
+  const t = M.INSERT_TYPES.find(x => x.name === m.name) || { params: [] }, ps = /** @type {any[]} */ (t.params || []).slice(0, 4);
+  const lbl = (/** @type {any} */ q, /** @type {number} */ k) => q ? String(q.label).slice(0, 10) : 'P' + (k + 1);
+  /** @type {MicroGraph} */
+  const g = { knobs: [0, 1, 2, 3].map(k => lbl(ps[k], k)), defaults: [0, 1, 2, 3].map(k => { const q = ps[k]; return q ? Math.round(((q.def != null ? q.def : q.min) - q.min) / Math.max(1e-9, q.max - q.min) * 100) : 50; }),
+    nodes: [{ id: 'in', type: 'IN', x: 30, y: 240 }, { id: 'out', type: 'OUT', x: 310, y: 150 }, { id: 'fx', type: 'NATIVE', x: 170, y: 110, p: { fx: i } }], wires: [] };
+  ps.forEach((q, k) => { g.nodes.push({ id: 'k' + (k + 1), type: 'KNOB', x: 30, y: 16 + k * 52, p: { knob: k, lo: q.min, hi: q.max } }); g.wires.push({ from: 'k' + (k + 1), out: 'v', to: 'fx', in: 'p' + (k + 1) }); });
+  g.wires.push({ from: 'in', out: 'L', to: 'fx', in: 'L' }, { from: 'in', out: 'R', to: 'fx', in: 'R' }, { from: 'fx', out: 'L', to: 'out', in: 'L' }, { from: 'fx', out: 'R', to: 'out', in: 'R' });
+  return A.designEntry(g, m.name, m.about);
+};
+
 const okProg = (/** @type {CommandCtx} */ c) => !!progs(c.s)[U.design.prog];
+// a design with a patch to edit (a ported program is hand-written microcode: its listing, no patch)
+const okPatch = (/** @type {CommandCtx} */ c) => !!graphOf(c.s, U.design.prog);
+const NO_PATCH = 'Hand-written microcode: its listing, no patch to edit';
 const okNode = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => !!nodeOf(graphOf(c.s, U.design.prog), String(a.id));
 const someNode = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r, /** @type {(n: MicroNode) => boolean} */ f = () => true) => { const g = graphOf(c.s, U.design.prog); const ns = g ? g.nodes.filter(f) : []; return ns.length ? ns[rnd(r, ns.length)] : null; };
 const nodeTypes = Object.keys(MC.NODES).filter(t => t !== 'IN' && t !== 'OUT');
@@ -107,6 +138,19 @@ C.defs('design', [
       U.design.tool = 2; U.design.prog = list.length; U.design.sel = ''; U.design.wire = null;
       return [O.set(['micro'], list.concat([e]))];
     } },
+  // (the two menus on the page: a press opens the list, a pick runs design.new or design.open)
+  { id: 'design.newMenu', args: { open: 'fn?' }, label: 'NEW', icon: 'plus', when: c => progs(c.s).length < 64, whyNot: () => '64 designs at most', tip: 'A new music effect: empty, or from one of the factory\'s patches', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'design.openMenu', args: { open: 'fn?' }, label: 'OPEN THE MACHINE\'S', icon: 'folder', when: c => progs(c.s).length < 64, whyNot: () => '64 designs at most', tip: 'One of the machine\'s own effects, opened as a design of yours', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'design.open', args: { value: 'int' }, label: 'OPEN THE MACHINE\'S', noIcon: 'a choice', when: c => progs(c.s).length < 64, whyNot: () => '64 designs at most',
+    tip: (c, a) => a.value != null && MACHINE[a.value] ? 'Open the machine\'s own ' + MACHINE[a.value].name + ' as a design of yours: ' + D_(MACHINE[a.value]) : 'One of the machine\'s own effects, opened as a design of yours',
+    opts: () => MACHINE.map(m => ({ label: m.name, tip: D_(m) })), gen: (c, r) => ({ value: rnd(r, MACHINE.length) }),
+    run: (c, a) => {
+      const i = clamp(a.value | 0, 0, MACHINE.length - 1), list = progs(c.s), e = machineEntry(i);
+      const used = new Set(list.map(p => p.name)); let name = MACHINE[i].name, k = 1; while (used.has(name)) name = (MACHINE[i].name + ' ' + (++k)).slice(0, 24);
+      e.name = name;
+      U.design.tool = 2; U.design.prog = list.length; U.design.sel = ''; U.design.wire = null;
+      return [O.set(['micro'], list.concat([e]))];
+    } },
   { id: 'design.rename', args: {}, label: 'RENAME THE DESIGN', icon: 'rename', when: okProg, tip: 'Rename the design', prompt: { title: 'RENAME DESIGN', text: "The design's name:", value: c => (A.designProg(c.s) || { name: '' }).name, max: 24 },
     gen: () => ({ value: 'FX ' + Math.floor(Math.random() * 100) }), run: (c, a) => [O.set(['micro', U.design.prog, 'name'], String(a.value).toUpperCase().slice(0, 24))] },
   { id: 'design.remove', args: {}, label: 'DELETE THE DESIGN', icon: 'trash', when: okProg, tip: 'Delete the design (a USER insert playing it passes the track dry)', gen: () => ({}),
@@ -120,7 +164,7 @@ C.defs('design', [
       U.design.prog = Math.max(0, i - 1); U.design.sel = '';
       return ops;
     } },
-  { id: 'design.add', args: { type: 'str', x: 'int?', y: 'int?' }, label: 'ADD A NODE', icon: 'plus', when: (c, a) => okProg(c) && !!MC.NODES[a.type] && a.type !== 'IN' && a.type !== 'OUT', tip: (c, a) => MC.NODES[a.type] ? 'Add ' + (/^[AEIOU]/.test(a.type) ? 'an ' : 'a ') + a.type + ': ' + MC.NODES[a.type].about.toLowerCase().split(/: | \(|\. /)[0] : 'Add a node', // (its about to the first aside: one plain phrase)
+  { id: 'design.add', args: { type: 'str', x: 'int?', y: 'int?' }, label: 'ADD A NODE', icon: 'plus', when: (c, a) => okPatch(c) && !!MC.NODES[a.type] && a.type !== 'IN' && a.type !== 'OUT', whyNot: c => okProg(c) ? NO_PATCH : 'No design yet: NEW makes one', tip: (c, a) => MC.NODES[a.type] ? 'Add ' + (/^[AEIOU]/.test(a.type) ? 'an ' : 'a ') + a.type + ': ' + MC.NODES[a.type].about.toLowerCase().split(/: | \(|\. /)[0] : 'Add a node', // (its about to the first aside: one plain phrase)
     gen: (c, r) => ({ type: nodeTypes[rnd(r, nodeTypes.length)], x: 20 + rnd(r, 500), y: 20 + rnd(r, 300) }),
     run: (c, a) => editGraph(c, g => { const id = newId(g, a.type); g.nodes.push({ id, type: a.type, x: a.x != null ? a.x : 200 + (g.nodes.length % 5) * 20, y: a.y != null ? a.y : 60 + (g.nodes.length % 7) * 30, p: {} }); U.design.sel = id; }) },
   { id: 'design.select', args: { id: 'str' }, label: 'A NODE', icon: 'hand', when: (c, a) => !a.id || okNode(c, a), tip: 'Select the node: its settings show', gen: (c, r) => { const n = someNode(c, r); return n ? { id: n.id } : null; },
@@ -143,13 +187,13 @@ C.defs('design', [
   { id: 'design.unwire', args: { to: 'str', in: 'int' }, label: 'PULL THE CABLE', icon: 'del', when: (c, a) => { const g = graphOf(c.s, U.design.prog), t = nodeOf(g, a.to); return !!t && !!g && g.wires.some(w => w.to === a.to && (w.in === a.in || w.in === (MC.NODES[t.type].ins[a.in] || [])[0])); },
     tip: 'Pull the cable out of this input', gen: (c, r) => { const g = graphOf(c.s, U.design.prog); if (!g || !g.wires.length) return null; const w = g.wires[rnd(r, g.wires.length)], t = nodeOf(g, w.to); return t ? { to: w.to, in: typeof w.in === 'number' ? w.in : MC.NODES[t.type].ins.findIndex(q => q[0] === w.in) } : null; },
     run: (c, a) => editGraph(c, g => { const t = nodeOf(g, a.to), nm = t ? (MC.NODES[t.type].ins[a.in] || [])[0] : ''; g.wires = g.wires.filter(w => !(w.to === a.to && (w.in === a.in || w.in === nm))); }) },
-  { id: 'design.knob', args: { k: 'int' }, label: 'NAME A KNOB', icon: 'rename', when: (c, a) => okProg(c) && a.k >= 0 && a.k < 4, tip: (c, a) => 'Name knob ' + (a.k + 1) + ': what the USER insert calls it',
+  { id: 'design.knob', args: { k: 'int' }, label: 'NAME A KNOB', icon: 'rename', when: (c, a) => okPatch(c) && a.k >= 0 && a.k < 4, whyNot: c => okProg(c) ? NO_PATCH : 'No design yet: NEW makes one', tip: (c, a) => 'Name knob ' + (a.k + 1) + ': what the USER insert calls it',
     prompt: { title: 'NAME THE KNOB', text: "The knob's name:", value: (c, a) => ((A.designProg(c.s) || {}).knobs || [])[a.k] || 'P' + (a.k + 1), max: 10 },
     gen: (c, r) => ({ k: rnd(r, 4), value: 'K' + rnd(r, 100) }),
     run: (c, a) => editGraph(c, g => { const k = (g.knobs || ['P1', 'P2', 'P3', 'P4']).slice(0, 4); while (k.length < 4) k.push('P' + (k.length + 1)); k[a.k] = String(a.value).toUpperCase().slice(0, 10) || 'P' + (a.k + 1); g.knobs = k; }) },
   { id: 'design.use', args: {}, label: 'PUT IT ON THE TRACK', icon: 'link', when: c => okProg(c) && !!c.tr && A.inserts(c.tr).length < 3, whyNot: c => !okProg(c) ? 'No design to put on' : 'The track has three inserts',
     tip: c => 'Play ' + ((A.designProg(c.s) || { name: 'it' }).name) + ' on ' + (c.tr ? c.tr.name : 'the track') + ' as a USER insert', gen: () => ({}),
-    run: c => { const t = U.track, x = Object.assign(M.insert({ type: 'USER' }), { on: 1, prog: U.design.prog });
+    run: c => { const t = U.track, d = (A.designProg(c.s) || {}).defaults, x = Object.assign(M.insert({ type: 'USER' }), { on: 1, prog: U.design.prog }, d && d.length === 4 ? { p: d.slice() } : {});
       Host.say((A.designProg(c.s) || { name: '' }).name + ' on ' + c.tr.name + ', insert ' + (A.inserts(c.tr).length + 1)); U.mix.slot = A.inserts(c.tr).length; return A.insertOps(t, l => l.concat([x])); } },
   { id: 'design.edit', args: { value: 'int' }, label: 'DESIGN IT', icon: 'pencil', when: (c, a) => !!progs(c.s)[a.value], whyNot: () => 'No design chosen', tip: 'Open the design on DESIGN', gen: (c, r) => progs(c.s).length ? { value: rnd(r, progs(c.s).length) } : null,
     run: (c, a) => { U.design.tool = 2; U.design.prog = a.value | 0; U.design.sel = ''; Host.go('design'); } },

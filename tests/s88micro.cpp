@@ -4,7 +4,9 @@
 //   - the verifier refuses the hostile: an unknown instruction, an operand out of range, a write to an input, a line
 //     too long, a version too new, a constant not finite, a program too long or over budget;
 //   - the engine owns the output: a deafening program through the USER insert comes out finite and within +-4;
-//   - a song's USER insert plays its program; a song without one is untouched (its price, its sound).
+//   - a song's USER insert plays its program; a song without one is untouched (its price, its sound);
+//   - a native block (NATIVE: one of the machine's own inserts, called from the microcode) plays sample for sample as
+//     the insert itself, at its price; the verifier refuses one it does not know, a fifth, a pair past B15.
 #include "../src/stellate88/Engine.h"
 #include "../src/stellate88/Insert.h"
 #include "../src/stellate88/Micro.h"
@@ -148,6 +150,60 @@ int main() {
         check(insertTypeIndex("USER") == INS_USER && std::string(INSERT_NAMES[INS_USER]) == "USER", "the insert is called USER");
     }
 
+    // ---- native blocks: the machine's own inserts called from the microcode, each sample for sample as the insert
+    {
+        refused(withCode("[\"NATIVE\",2,0,8,0]", ",\"natives\":[\"WOBBLE\"]"), "a native block it does not know");
+        refused(withCode("[\"NATIVE\",2,0,8,0]", ",\"natives\":[\"USER\"]"), "a program calling a program (USER)");
+        refused(withCode("[\"NATIVE\",2,0,8,1]", ",\"natives\":[\"PHASER\"]"), "a native block not declared");
+        refused(withCode("[\"NATIVE\",15,0,8,0]", ",\"natives\":[\"PHASER\"]"), "a native block's pair past B15");
+        refused(withCode("[\"NATIVE\",2,0,61,0]", ",\"natives\":[\"PHASER\"]"), "a native block's settings past K63");
+        refused(withCode("[\"NATIVE\",2,0,8,0.5]", ",\"natives\":[\"PHASER\"]"), "a native block's number not whole");
+        refused(withCode("[\"NATIVE\",2,0,8,0]", ",\"natives\":[\"FILTER:x\"]"), "a mode that is not a digit");
+        refused(withCode("", ",\"natives\":[\"ECHO\",\"ECHO\",\"ECHO\",\"ECHO\",\"ECHO\"]"), "five native blocks");
+        // (a list's place where the insert keeps one: PING-PONG II's STYLE and TIME, ECHO's TIME, a 1/8 at 120)
+        struct Kind { const char* nm; float set[4]; };
+        const Kind kinds[] = { { "PHASER", { 37, 64, 20, 81 } }, { "FILTER:2", { 37, 64, 20, 81 } }, { "COMPRESSOR", { 37, 64, 20, 81 } },
+                               { "HALL", { 37, 64, 20, 81 } }, { "WAH", { 37, 64, 20, 81 } }, { "CHOPPER", { 1, 64, 20, 81 } },
+                               { "PING-PONG II", { 0, 2, 60, 70 } }, { "FUZZ", { 37, 64, 20, 81 } }, { "ECHO", { 2, 64, 20, 81 } } };
+        for (const Kind& kd : kinds) {
+            const char* nm = kd.nm;
+            const float* set = kd.set;
+            // the program: K8..K11 the settings (as the slot keeps them), B0, B1 through the block into B2, B3, out
+            const std::string js = std::string("{\"mc\":1,\"natives\":[\"") + nm + "\"],\"init\":[0,0,0,0,0,0,0,0,"
+                + std::to_string(set[0]) + "," + std::to_string(set[1]) + "," + std::to_string(set[2]) + "," + std::to_string(set[3])
+                + "],\"code\":[[\"NATIVE\",2,0,8,0],[\"BMOV\",0,2],[\"BMOV\",1,3]]}";
+            const mc::Prog p = mc::fromJson(Json::parse(js));
+            int mode = 0;
+            const int t = mc::nativeType(nm, &mode);
+            check(p.ok && t > 0 && p.cost == INS_COST[t] + 4, std::string("a native ") + nm + " verifies at the insert's price, and two moves' (" + std::to_string(p.cost) + ")" + (p.ok ? "" : ": " + p.error));
+            mc::Machine m;
+            m.load(p, SR);
+            InsertProc ref;
+            ref.prepare(SR, true, false, false);
+            ref.provision(t);
+            InsertSlot sl;
+            sl.type = t; sl.mode = mode;
+            for (int q = 0; q < 4; ++q) sl.p[q] = set[q];
+            const size_t n = size_t(2 * SR);
+            std::vector<float> aL(inL.begin(), inL.begin() + long(n)), aR(inR.begin(), inR.begin() + long(n)), bL = aL, bR = aR;
+            const float zero[4] = { 0, 0, 0, 0 };
+            const double bpm = 120, inc16 = bpm / 60 * 4 / SR;
+            bool same = true;
+            double diff = 0;
+            for (size_t i0 = 0; i0 < n; i0 += 256) {
+                const int b = int(std::min<size_t>(256, n - i0));
+                m.run(&aL[i0], &aR[i0], &aL[i0], &aR[i0], b, zero, bpm, double(i0) * inc16, inc16);
+                for (int j0 = 0; j0 < b; j0 += mc::CHUNK) { // (the machine's chunks)
+                    Clock c;
+                    c.pos16 = double(i0 + size_t(j0)) * inc16; c.inc16 = inc16; c.bpm = bpm; c.sr = SR; c.running = true;
+                    ref.process(sl, &bL[i0 + size_t(j0)], &bR[i0 + size_t(j0)], std::min(mc::CHUNK, b - j0), c, 0x5338u);
+                }
+            }
+            for (size_t i = 0; i < n; ++i) { if (aL[i] != bL[i] || aR[i] != bR[i]) same = false; diff += std::fabs(bL[i] - inL[i]); }
+            check(same && diff > 1, std::string("a native ") + nm + " plays sample for sample as the insert (and is heard: " + std::to_string(diff) + ")");
+        }
+    }
+
     // ---- the core's table of instructions (ui/os/core/micro.js, S88Micro.OPS) is the engine's
     {
         const std::string src = slurp(std::string(S88_UI_DIR) + "/os/core/micro.js");
@@ -163,6 +219,11 @@ int main() {
             if (!same) std::printf("     differs at %d (%s)\n", i, o.name);
         }
         check(same, "the core's instructions (S88Micro.OPS) are the engine's, in its order, at its prices");
+        const size_t c = src.find("/*NATIVE*/"), e = src.find("/*NEND*/");
+        const Json nat = c != std::string::npos && e != std::string::npos ? Json::parse(src.substr(c + 10, e - c - 10)) : Json();
+        bool natSame = nat.isArray() && nat.items().size() == size_t(INS_COUNT - 2);
+        for (int t = 1; natSame && t < INS_COUNT - 1; ++t) natSame = nat[size_t(t - 1)][size_t(0)].str("") == INSERT_NAMES[t] && nat[size_t(t - 1)][size_t(1)].integer(-1) == INS_COST[t] && mc::nativeCost(INSERT_NAMES[t]) == INS_COST[t];
+        check(natSame && INS_USER == INS_COUNT - 1, "the core's native blocks (S88Micro.NATIVES) are the engine's inserts, in its order, at its prices");
     }
 
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
