@@ -77,7 +77,7 @@ module.exports = (H, assert) => {
       const mel = M.song.tracks.map((x, i) => i).filter(i => M.song.tracks[i].mode !== 3 && M.song.tracks[i].mode !== 4 && (M.song.tracks[i].patterns || []).length);
       assert(mel.length >= 3, 'three melodic tracks');
       const pat = t => { const tr = M.song.tracks[t]; return tr.patterns[tr.cur || 0]; };
-      await run('in track ' + (mel[0] + 1)); await run('at bar 1'); await run('sel bar 1'); await run('= c4 [d e] f [e d]');
+      await run('in track ' + (mel[0] + 1)); await run('pattern.len value=32'); /* (two bars, whatever song the tests before left) */ await run('at bar 1'); await run('sel bar 1'); await run('= c4 [d e] f [e d]');
       const h = Doc.history.length;
       assert((await run('fugue 3 develop')).ok && said().some(s => /^A FUGUE IN 3 VOICES/.test(s)), 'said: ' + said().join('|'));
       assert(Doc.history.length === h + 1, 'one undo step');
@@ -168,7 +168,7 @@ module.exports = (H, assert) => {
       const key = M.song.key, scale = M.song.scale; await run('song.key value=0'); await run('song.scale value="MAJOR"');
       const t = M.song.tracks.findIndex(x => x.mode !== 3 && x.mode !== 4 && x.patterns && x.patterns.length), pat = () => { const tr = M.song.tracks[t]; return tr.patterns[tr.cur || 0]; };
       const bar1 = () => pat().notes.filter(x => x.s < 16).sort((a, b) => a.s - b.s || a.n - b.n).map(x => x.n);
-      await run('in track ' + (t + 1)); await run('sel bar 1'); await run('= c4 [d e] f [e d]');
+      await run('in track ' + (t + 1)); await run('pattern.len value=32'); await run('sel bar 1'); await run('= c4 [d e] f [e d]');
       const h = Doc.history.length; await run('x = sel');
       assert(said()[0] === 'x = c [d e] f [e d]' && Doc.history.length === h && A.consoleNames().names.includes('x'), 'x = sel: the selection kept as its line, nothing changed: ' + said().join('|'));
       heard.length = 0; await run('x | up 2'); assert(said()[0] === 'd [e f#] g [f# e]' && Doc.history.length === h && heard.length === 1 && heard[0][0] === 62, 'x | up 2: said and heard, not written: ' + said().join('|'));
