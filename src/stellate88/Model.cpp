@@ -1179,7 +1179,7 @@ Song songFromJson(const Json& j0) {
     if (!current) migrated = foldTracks(migrateSong(j0));
     const Json& j = current ? j0 : migrated;
     s.name = j["name"].str("SONG");
-    if (j["micro"].isArray()) for (const Json& m : j["micro"].items()) { if (s.micro.size() < 256) { s.micro.push_back(mc::fromJson(m)); s.notes.push_back(noteProgFromJson(m)); } }
+    if (j["micro"].isArray()) for (const Json& m : j["micro"].items()) { if (s.micro.size() < 256) { s.micro.push_back(mc::fromJson(m)); s.notes.push_back(noteProgFromJson(m)); s.waves.push_back(m["wave"].isObject() ? mc::fromJson(m["wave"]) : mc::Prog()); } }
     s.bpm = std::clamp(j["bpm"].num(120), 20.0, 300.0);
     s.swing = std::clamp(j["swing"].num(50), 0.0, 100.0);
     s.swingDiv = j["swingDiv"].integer(16) == 8 ? 8 : 16;

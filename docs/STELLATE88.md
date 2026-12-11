@@ -6924,3 +6924,11 @@ cycle, and SHAPE and the three settings move while the note sounds, smoothly, no
 
 Steps: (1) the engine reads a design's voice program (`song.micro[i].wave`) and runs it per voice in a test, matching
 the print at rest; (2) the operator's LIVE switch, the pool, the renderer; (3) SOUND's switch, its price, the manual.
+
+Step 1 (done): the engine reads each design's voice program (`Song::waves`, index for index with `micro`; not ok where
+a design has none) and can run it as a voice will, a sample at a time at a rate it is told (`Machine::setRate`;
+`mc::liveOk`: verified, no lines, no native blocks). Running a sample at a time is exact: the core's interpreter run
+so, and the engine's, match a run on the whole block (scalars and a filter's state alike). Tests: tests/s88micro.cpp
+(liveOk; the sample-at-a-time run against the whole block), tests/voice.test.mjs (`voiceRun`: the engine against the
+core at 256 samples a cycle, within 1e-9; an octave up the same wave, correlation over 0.99, the filter's warp aside;
+a line refused).

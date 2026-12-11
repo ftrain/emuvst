@@ -204,6 +204,29 @@ int main() {
         }
     }
 
+    // ---- (52, LIVE) a voice's machine: run a sample at a time, its rate moved, it plays as one run on the whole block
+    {
+        // (ui/os/core/micro.js compiles: an LFO at 3 Hz added to IN's L, through a LOWPASS whose Hz is KNOB 1, 2 to 20)
+        const mc::Prog p = mc::fromJson(Json::parse(R"({"mc":1,"name":"LIVE","lines":[],"init":[0,0,0,0,0,0,0,0],"code":[["KSET",8,0,0,3],["KSET",9,0,0,1],["KMUL",10,8,6],["BPHASE",2,11,10],["BSIN",2,2,0],["BADD",3,2,0],["KMULI",12,0,0,18],["KADDI",12,12,0,2],["QLP",0,12,0,3],["BQ",2,3,0,0],["BSET",3,0,0,0],["BMOV",0,2,0],["BMOV",1,3,0]]})"));
+        check(mc::liveOk(p), "a program with no lines and no native blocks may run LIVE");
+        mc::Prog withLine = p; withLine.lines.push_back(0.01);
+        check(!mc::liveOk(withLine), "a program with a delay line may not run LIVE");
+        if (p.ok) {
+            const int n = 1024;
+            std::vector<float> ph(n), a(n), aR(n), b(n);
+            for (int i = 0; i < n; ++i) ph[size_t(i)] = float(i % 256) / 256;
+            const float k[4] = { 30, 50, 50, 50 };
+            mc::Machine whole, one;
+            whole.load(p, 256); one.load(p, 48000);
+            whole.run(ph.data(), ph.data(), a.data(), aR.data(), n, k, 120, 0, 0);
+            float r = 0;
+            for (int i = 0; i < n; ++i) { one.setRate(256); one.run(&ph[size_t(i)], &ph[size_t(i)], &b[size_t(i)], &r, 1, k, 120, 0, 0); }
+            double d = 0;
+            for (int i = 0; i < n; ++i) d = std::max(d, double(std::fabs(a[size_t(i)] - b[size_t(i)])));
+            check(d < 1e-6, "a voice's machine run a sample at a time at its rate plays as the whole block (" + std::to_string(d) + ")");
+        } else check(false, "the LIVE test's program verifies: " + p.error);
+    }
+
     // ---- the core's table of instructions (ui/os/core/micro.js, S88Micro.OPS) is the engine's
     {
         const std::string src = slurp(std::string(S88_UI_DIR) + "/os/core/micro.js");

@@ -119,6 +119,7 @@
 //   keyFocus(on) -> bool          a text field is open (on) or closed: the editor takes the keyboard's focus from the host
 // The microcode's tests (section 49): one run of a program, as the core's interpreter runs it
 //   microRun(prog, inL, inR, knobs4, rate) -> [L, R]   noteEval(design, inputs, salt, key, steps, chord) -> the notes it makes
+//   voiceRun(prog, phase, rate | rates, knobs4) -> L, a sample at a time at a voice's rate (LIVE, spec 52), or null
 // ====END
 //
 // Event "s88status", about 30 times a second, JSON text:

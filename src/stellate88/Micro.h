@@ -35,6 +35,9 @@ struct Native {
 };
 std::unique_ptr<Native> makeNative(const std::string& name, double sr);
 
+// (52, LIVE) can a voice design's program run per voice: verified, no delay lines, no native blocks
+inline bool liveOk(const Prog& p) { return p.ok && p.lines.empty() && p.natives.empty(); }
+
 // a program loaded and running: its registers and memory, made in load() (never in run())
 class Machine {
 public:
@@ -43,6 +46,9 @@ public:
     void reset();
     // one block: in and out may be the same buffers. p: the slot's knobs (0..100). pos16, inc16: the song's clock.
     void run(const float* inL, const float* inR, float* outL, float* outR, int n, const float p[4], double bpm, double pos16, double inc16);
+    // (52, LIVE) a voice's machine: its rate set as the note's pitch moves (the samples a cycle), the lines left as
+    // they are; only for a program with none (liveOk)
+    void setRate(double rate) { sr = rate; }
     const Prog& prog() const { return pr; }
     bool ready() const { return pr.ok; }
     // (for the tests and the step-through: the registers as the last chunk left them)

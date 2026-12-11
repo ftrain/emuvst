@@ -83,4 +83,22 @@ check(O.length === 16 && harm(O[0], 4) < 0.01 && harm(O[15], 4) > 0.1 && harm(O[
 check(Object.values(printed).every(f => Math.abs(Math.max(...f.map(w => Math.max(...w.map(Math.abs)))) - 1) < 1e-6 && f.every(w => Math.abs(w.reduce((a, v) => a + v, 0) / 256) < 1e-6)), 'every set printed: each frame\'s average out, the loudest point full');
 // a voice the engine refuses to run is printed silent, and a refused one in the core too
 check(MC.voiceFrames({ mc: 1, name: 'X', lines: [], init: [], code: [[999, 0, 0, 0]] }, false).every(w => w.every(v => v === 0)), 'a refused program prints silence');
+// LIVE (spec 52): a voice's machine in the engine, run a sample at a time at the note's rate (the samples a cycle).
+// At 256 samples a cycle it plays the cycle as the print runs it (the core, a sample at a time; a biquad within a hair);
+// an octave up (128) the same patch plays the same harmonics, its LFO and filter with it; a program with a line is refused.
+{
+  const G = (nodes, wires) => ({ nodes: [{ id: 'in', type: 'IN' }, { id: 'out', type: 'OUT' }].concat(nodes), wires });
+  const g = G([{ id: 'l', type: 'LFO', p: { hz: 3, depth: 1 } }, { id: 'k', type: 'KNOB', p: { knob: 0, lo: 2, hi: 20 } }, { id: 'f', type: 'LOWPASS', p: { q: 3 } }, { id: 'a', type: 'ADD' }],
+    [{ from: 'l', out: 0, to: 'a', in: 'a' }, { from: 'in', out: 'L', to: 'a', in: 'b' }, { from: 'a', out: 0, to: 'f', in: 'in' }, { from: 'k', out: 0, to: 'f', in: 'hz' }, { from: 'f', out: 0, to: 'out', in: 'L' }]);
+  const c = MC.compile(g, 'LIVE'), p = c.prog, kn = [30, 50, 50, 50];
+  const cyc = (N, n) => Array.from({ length: n }, (_, i) => (i % N) / N);
+  const ph = cyc(256, 1024), live = call('voiceRun', p, ph, 256, kn), m = MC.machine(p, 256), core = ph.map(x => m.run([x], [x], kn, 120, 0, 0).L[0]);
+  const d = Array.isArray(live) ? Math.max(...core.map((v, i) => Math.abs(v - live[i]))) : Infinity;
+  check(c.ok && d < 1e-4, 'LIVE: a voice\'s machine at 256 samples a cycle plays as the core runs it, a sample at a time (' + d + ')');
+  // (the filter's bilinear warp grows as its Hz nears the rate: the same wave, not the same bits)
+  const ph2 = cyc(128, 1024), oct = call('voiceRun', p, ph2, 128, kn), a = Array.from({ length: 128 }, (_, i) => oct ? oct[896 + i] : 0), b = Array.from({ length: 128 }, (_, i) => live[768 + 2 * i]);
+  const dot = (x, y) => x.reduce((s, v, i) => s + v * y[i], 0), r = dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b));
+  check(r > 0.99, 'LIVE: an octave up (128 samples a cycle) the same wave, every other point (correlation ' + r.toFixed(4) + ')');
+  check(call('voiceRun', Object.assign({}, p, { lines: [0.01] }), ph, 256, kn) === null, 'LIVE: a program with a delay line is refused');
+}
 process.exit(failures ? 1 : 0);

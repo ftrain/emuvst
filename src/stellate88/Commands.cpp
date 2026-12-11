@@ -492,6 +492,24 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         for (int k = 0; k < 4; ++k) r.push(Json(double(out[k])));
         return r;
     }
+    if (cmd == "voiceRun") { // (52, LIVE: the tests) a voice program run a sample at a time: [program, phase, rate a sample, four knobs 0..100] -> L, or null (not liveOk)
+        const mc::Prog p = mc::fromJson(a[0]);
+        if (!mc::liveOk(p)) return Json();
+        mc::Machine m;
+        m.load(p, 256);
+        const size_t n = a[1].items().size();
+        float k[4];
+        for (int q = 0; q < 4; ++q) k[q] = float(a[3][size_t(q)].num(0));
+        Json r = Json::array();
+        for (size_t i = 0; i < n; ++i) {
+            m.setRate(a[2].isArray() ? a[2][i].num(256) : a[2].num(256));
+            const float x = float(a[1][i].num(0));
+            float l = 0, rr = 0;
+            m.run(&x, &x, &l, &rr, 1, k, 120, 0, 0);
+            r.push(Json(double(l)));
+        }
+        return r;
+    }
     if (cmd == "microRun") { // (49, VOICE DESIGN: the tests) a DSP-88 program run on a block: [program, left, right, four knobs 0..100, rate] -> [left, right]
         const mc::Prog p = mc::fromJson(a[0]);
         mc::Machine m;
