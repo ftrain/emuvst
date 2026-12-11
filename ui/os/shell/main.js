@@ -263,6 +263,48 @@ function statusBar() {
   K.meterLR(W - 137, 625, 134, 12, M.masterLR, { segs: 24, bg: 'g13', unlit: 'g11' });
 }
 
+// ======================================================================= THE CONSOLE (54): a strip over the keyboard
+// What was typed and what it said, the line being typed at its prompt, and as it is typed the command's signature
+// and tip, or where it fails to parse. Return runs it (console.line), up and down walk the lines typed, Tab completes,
+// Escape (or `) closes. Over the screen, as a menu is (its layer). The console itself: os/app/console.js.
+const CON_H = 166, conInk = /** @type {Record<string, Colour>} */ ({ in: 'g9', out: 'g13', err: 'rec', say: 'amber' });
+const conOpts = /** @type {Bound<TextOpts, 'get' | 'set'>} */ ({ get: () => U.console.draft || '', set: (/** @type {string} */ v) => { U.console.draft = v; }, upper: false, allowEmpty: true, font: 'small', cmd: 'console.line', ink: 'ink',
+  tip: 'Type a line: a command, SPL, or help. Return runs it, Tab completes, up and down the lines before', placeholder: 'help · ? song.bpm · ls 0 · in section 1 · song.bpm value=124',
+  onKey: (/** @type {KeyboardEvent} */ e, /** @type {KitEdit} */ ed) => {
+    const co = U.console, A = window.S88App, set = (/** @type {string} */ v) => { ed.value = v; ed.caret = ed.anchor = v.length; };
+    if (e.key === 'Enter' && !(e.metaKey || e.ctrlKey)) { const v = ed.value; set(''); co.draft = ''; co.hi = -1; C.exec('console.line', { value: v }); return true; }
+    if (e.key === 'Escape') { K.cancelEdit(); co.open = 0; return true; }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const h = co.hist; if (!h.length) return true;
+      co.hi = e.key === 'ArrowUp' ? (co.hi < 0 ? h.length - 1 : Math.max(0, co.hi - 1)) : co.hi < 0 ? -1 : co.hi + 1;
+      if (co.hi >= h.length) co.hi = -1; set(co.hi < 0 ? '' : h[co.hi].split('\n')[0]); return true; }
+    if (e.key === 'Tab') { const r = A.consoleComplete(ed.value); set(r.text); if (r.list.length) { co.log.push({ k: 'out', s: r.list.slice(0, 40).join('  ') + (r.list.length > 40 ? '  ...' : '') }); co.scroll = 0; } return true; }
+    return false;
+  } });
+function consoleStrip() {
+  const co = U.console; if (!co.open) return;
+  const A = window.S88App, y0 = 622 - CON_H, lh = 13, fy = 622 - 26;
+  K.overlayBegin(1); try { conDraw(co, A, y0, lh, fy); } finally { K.overlayBegin(0); }
+}
+/** @param {any} co @param {any} A @param {number} y0 @param {number} lh @param {number} fy */
+function conDraw(co, A, y0, lh, fy) {
+  G.fill(0, y0 - 1, W, 1, 'black'); G.fill(0, y0, W, CON_H, 'g1');
+  K.region(0, y0, W, CON_H, { id: 'console.strip', cmd: 'console.line', tip: 'THE CONSOLE: type to the machine. Escape or ` closes', down: () => { K.startEdit('console.field', conOpts); } });
+  // the hint: what the line being typed will run, or why it will not parse
+  const hint = A.consoleHint(K.edit && K.edit.id === 'console.field' ? K.edit.value : co.draft || '');
+  const hy = fy - 9, rows = Math.floor((hy - 6 - y0 - 4) / lh);
+  G.clip(0, y0, W, CON_H);
+  const log = co.log, end = Math.max(0, log.length - (co.scroll | 0));
+  for (let i = Math.max(0, end - rows), r = 0; i < end; ++i, ++r) G.text(8, y0 + 4 + r * lh + lh / 2, log[i].s, conInk[log[i].k] || 'g13', 'small');
+  if (hint.error) G.text(8, hy, '× ' + hint.error, 'rec', 'small');
+  else if (hint.sig) G.text(8, hy, hint.sig + (hint.tip ? '   ' + hint.tip : ''), 'amber', 'small');
+  G.unclip();
+  const pr = A.consolePrompt(), pw = Math.min(W / 3, G.tw(pr, 'small') + 6);
+  G.clip(0, fy, pw + 6, 20); G.text(8, fy + 10, pr, 'g13', 'small'); G.unclip();
+  K.textField('console.field', 8 + pw, fy, W - 16 - pw, 20, conOpts);
+  if (co.focus) { co.focus = 0; if (!K.edit) K.startEdit('console.field', conOpts); }
+  K.region(0, y0, W, fy - y0 - 2, { id: 'console.log', cmd: 'console.line', tip: 'What was typed and what it said: the wheel scrolls it', wheel: (/** @type {number} */ d) => { co.scroll = Math.max(0, Math.min(Math.max(0, log.length - rows), (co.scroll | 0) - Math.sign(d) * 3)); } });
+}
+
 // ======================================================================= files the transport reaches
 V.saveSong = async (name) => {
   name = name || M.song.name || 'UNTITLED';
@@ -301,7 +343,7 @@ function draw() {
     for (let i = h0; i < K.hits.length; ++i) { const h = K.hits[i]; if (h.layer || h.id === 'menu.bg') continue; if (h.x < PR.x - 1 || h.y < PR.y - 1 || h.x + h.w > PR.x + PR.w + 1 || h.y + h.h > PR.y + PR.h + 1) K.lint.set('bounds:' + h.id, { id: h.id, text: '(outside the page: ' + Math.round(h.x) + ',' + Math.round(h.y) + ' ' + Math.round(h.w) + 'x' + Math.round(h.h) + ')', need: Math.round(h.x + h.w), have: PR.x + PR.w }); }
     G.unclip();
   } catch (err) { typeof G.unclip === 'function' && G.g && G.g.restore && G.g.restore(); G.text(CR.x + 10, CR.y + 40, 'ERROR: ' + /** @type {Error} */ (err).message, 'rec'); V.errors.push(String(err && /** @type {Error} */ (err).stack || err)); if (typeof console !== 'undefined') console.error(err); }
-  try { keyboard(); frontPanel(); tabRow(); statusBar(); } catch (err) { V.errors.push(String(err && /** @type {Error} */ (err).stack || err)); if (typeof console !== 'undefined') console.error(err); }
+  try { keyboard(); frontPanel(); tabRow(); statusBar(); consoleStrip(); } catch (err) { V.errors.push(String(err && /** @type {Error} */ (err).stack || err)); if (typeof console !== 'undefined') console.error(err); }
   K.drawMenu();
   K.drawDialog();
   K.hover = K.drag ? K.drag.h : K.find(K.mouse.x, K.mouse.y);

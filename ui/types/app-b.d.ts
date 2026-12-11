@@ -365,6 +365,8 @@ interface S88AppApi {
   consoleNames(): { words: string[], aliases: Record<string, string>, commands: string[], names: string[], funcs: string[] };
   consolePrompt(): string;
   consoleSig(id: string): string;
+  consoleComplete(text: string): { text: string, list: string[] };
+  consoleHint(text: string): { sig: string, tip: string, error: string };
   consoleReset(): void;
   /** the node kinds and listing of the tool open (S88Micro for MUSIC EFFECT, S88Pix for VIDEO EFFECT and WIPE) */
   designKit(): { NODES: Record<string, MicroNodeType>; listing(p: Partial<MicroProg>): string[] };

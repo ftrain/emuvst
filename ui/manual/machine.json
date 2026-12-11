@@ -170,7 +170,7 @@
   {
    "name": "THE CONSOLE",
    "where": "the ` key, on any page",
-   "text": "Type to the machine. A line is a command by its id with name=value arguments (song.bpm value=124), a line of SPL (let, repeat, if, def, say), or one of the console's own words: help PART lists a part's commands with their arguments, ? COMMAND says what it is, what it is now and whether it can run, where says where you are. play, stop and loop play; ls 2 loops scene 2, lx 3 loops section 3. in section 2 (or in track BASS, in pattern B, in scene X) works inside a part: the prompt shows it, its commands take their track and section from it, and out (or ..) leaves it; in 2 loop loops it as you work. alias p = play makes a short form; history lists the lines, !4 runs the fourth again. Each line is one undo step named by the line; undo and redo are words too. A block (repeat, if, def) gathers until its end.",
+   "text": "Type to the machine: a command and its arguments (song.bpm value=124), SPL, or a word. help PART lists commands, ? COMMAND says what one is now, where says where you are. ls 2 loops scene 2, lx 3 section 3. in section 2 (track BASS, pattern B) works inside a part, its commands taking their track from it; out leaves. alias p = play makes a short form; !4 reruns a line. Each line is one undo step.",
    "cmds": [
     "console.open",
     "console.line",

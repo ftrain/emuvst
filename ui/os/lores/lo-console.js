@@ -1,0 +1,34 @@
+// STELLATE 88: LO-RES THE CONSOLE (docs/STELLATE88.md 54; HI-RES's strip on `): a card of MORE. What was typed and
+// what it said, the line being typed (a tap opens the keyboard), RUN, and the words a finger wants most: HELP, WHERE,
+// UNDO, and TAB to complete. The console itself: os/app/console.js.
+(function () {
+'use strict';
+const G = window.S88G, K = window.S88K, V = window.S88V, LO = V.lo, A = window.S88App, C = window.S88C, U = V.U;
+const INK = { in: 'g5', out: 'ink', err: 'rec', say: 'select' };
+const opts = { get: () => U.console.draft || '', set: v => { U.console.draft = v; }, upper: false, allowEmpty: true, font: 'small', cmd: 'console.line',
+  tip: 'The line: a command, SPL or a word such as help', placeholder: 'help · ls 0 · in section 1' };
+const run = v => { U.console.draft = ''; C.exec('console.line', { value: v }); };
+const draft = () => K.edit && K.edit.id === 'lo.con.field' ? K.edit.value : U.console.draft || '';
+LO.add({ key: 'console', name: 'CONSOLE', icon: 'shText', tab: 'more', hi: null, tip: 'Type to the machine: commands, SPL and words like help, where, ls 0',
+  views: [{ key: 'type', name: 'CONSOLE', covers: ['console.open', 'console.line', 'console.clear'] }],
+  draw(r, p) {
+    const b = LO.header(r, p, { title: 'CONSOLE' }), co = U.console, rowY = b.y + b.h - LO.ROW, f = K.flow(b.x, rowY, 2);
+    // the words, the latest at the foot
+    const hint = A.consoleHint(draft()), lines = co.log.slice(-60).map(e => ({ text: e.s, col: INK[e.k] || 'ink' }));
+    if (hint.error) lines.push({ text: '× ' + hint.error, col: 'rec' }); else if (hint.sig) lines.push({ text: hint.sig, col: 'amberDk' });
+    const box = { x: b.x, y: b.y, w: b.w, h: b.h - 2 * (LO.ROW + LO.GAP) }, id = 'lo.con';
+    const s = U.lo.scr[id]; if (s && s.n !== co.log.length) { s.n = co.log.length; s.y = 1e9; } // (a new line: to the foot)
+    LO.form(id, box, lines.length ? lines : [{ text: 'TYPE A LINE BELOW. TRY help, where OR ls 0', col: 'g5' }]);
+    // the line and RUN
+    const fy = rowY - LO.ROW - LO.GAP;
+    K.textField('lo.con.field', b.x, fy, b.w - 62, LO.ROW, opts);
+    LO.btn('lo.con.run', b.x + b.w - 60, fy, 60, LO.ROW, { cmd: 'console.line', args: { value: '' }, label: 'RUN', icon: null, col: 'select', primary: true, tip: 'Run the line: one undo step',
+      click: () => { const v = draft(); if (K.edit) K.commitEdit(); run(v); } });
+    const w4 = (b.w - 6) / 4;
+    LO.btn('lo.con.tab', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.line', args: { value: '' }, label: 'TAB', icon: null, tip: 'Complete the word being typed',
+      click: () => { const c = A.consoleComplete(draft()); if (K.edit) { K.edit.value = c.text; K.edit.caret = K.edit.anchor = c.text.length; } else co.draft = c.text; if (c.list.length) co.log.push({ k: 'out', s: c.list.slice(0, 30).join('  ') }); } });
+    LO.btn('lo.con.help', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.line', args: { value: 'help' }, label: 'HELP', icon: null });
+    LO.btn('lo.con.where', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.line', args: { value: 'where' }, label: 'WHERE', icon: null });
+    LO.btn('lo.con.clear', f.take(w4), rowY, w4, LO.ROW, { cmd: 'console.clear', label: 'CLEAR', icon: null });
+  } });
+})();

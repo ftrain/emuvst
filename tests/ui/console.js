@@ -3,7 +3,7 @@
 // taking their track from it; the playing words.
 'use strict';
 module.exports = (H, assert) => {
-  const T = {}, M = H.M, V = H.V, A = window.S88App, C = window.S88C, Doc = window.S88Doc, U = window.S88State.U;
+  const T = {}, M = H.M, V = H.V, K = window.S88K, A = window.S88App, C = window.S88C, Doc = window.S88Doc, U = window.S88State.U;
   const said = () => U.console.log.filter(e => e.k !== 'in').map(e => e.s);
   const run = async l => { U.console.log.length = 0; const r = await A.consoleLine(l); H.frames(1); return r; };
   T['console: a line is one undo step named by it, the session keeps its names, a block runs at its end'] = async () => {
@@ -39,6 +39,43 @@ module.exports = (H, assert) => {
       await run('s'); assert(A.chart().state === 'STOPPED', 's: stop, a short form');
       await run('where'); assert(said().some(s => /^PAGE /.test(s)), 'where');
     } finally { C.exec('transport.stop', {}); A.consoleReset(); A.setSong(start); H.frames(1); }
+  };
+  const lints = what => { K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
+    assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
+  const key = k => { K.key({ key: k }); H.frames(1); };
+  const settle = async () => { for (let i = 0; i < 50; ++i) await Promise.resolve(); H.frames(1); };
+  const type = s => { for (const ch of s) K.key({ key: ch }); H.frames(1); };
+  T['console: HI-RES, ` opens the strip typing; Return runs, Tab completes, up brings a line back, Escape closes; the lints hold'] = async () => {
+    const start = V.clone(M.song); A.consoleReset();
+    try {
+      C.exec('console.open'); H.frames(2);
+      assert(K.edit && K.edit.id === 'console.field', 'the strip opens typing');
+      lints('THE CONSOLE');
+      type('where'); key('Enter'); await settle(); H.frames(1);
+      assert(said().some(s => /^PAGE /.test(s)), 'Return ran the line: ' + said().slice(-3).join('|'));
+      assert(K.edit && K.edit.id === 'console.field' && K.edit.value === '', 'still typing, the line empty');
+      type('song.b'); key('Tab'); assert(K.edit.value === 'song.bpm ', 'Tab completed: ' + K.edit.value);
+      type('value=1'); lints('a line being typed, its signature shown');
+      key('Escape'); key('ArrowUp');
+      C.exec('console.open'); H.frames(2); C.exec('console.open'); H.frames(2); key('ArrowUp'); assert(K.edit.value === 'where', 'up: the line before: ' + K.edit.value);
+      key('Escape'); assert(!U.console.open && !K.edit, 'Escape closes');
+    } finally { K.edit = null; U.console.open = 0; A.consoleReset(); A.setSong(start); H.frames(1); }
+  };
+  T['console: LO-RES, the CONSOLE card of MORE by touch: HELP, a line typed and RUN, TAB, CLEAR'] = async () => {
+    const start = V.clone(M.song); A.consoleReset();
+    const touch = { pointerType: 'touch', pointerId: 2, isPrimary: true };
+    H.touched = H.touched || new Set();
+    const tapId = id => { H.frames(1); const h = H.hit(id); assert(h, 'no control ' + id); const [x, y] = H.center(h); const was = new Map(C.reached);
+      H.down(x, y, touch); H.up(x, y, touch); H.frames(1); for (const [c, k] of C.reached) if (k !== (was.get(c) || 0)) H.touched.add(c); };
+    try {
+      C.exec('view.lores', { on: 1 }); H.frames(2); C.exec('console.open'); H.frames(2);
+      assert(U.lo.card === 'console', 'console.open on LO-RES: the card');
+      U.console.log.length = 0; tapId('lo.con.help'); await settle();
+      assert(said().some(s => /^WORDS:/.test(s)), 'HELP');
+      U.console.draft = 'whe'; tapId('lo.con.tab'); assert(U.console.draft === 'where ', 'TAB: ' + U.console.draft);
+      tapId('lo.con.run'); await settle(); H.frames(1); assert(said().some(s => /^PAGE /.test(s)), 'RUN');
+      tapId('lo.con.clear'); assert(!U.console.log.length, 'CLEAR');
+    } finally { K.edit = null; U.lo.card = ''; C.exec('view.lores', { on: 0 }); H.frames(2); A.consoleReset(); A.setSong(start); H.frames(1); }
   };
   return T;
 };

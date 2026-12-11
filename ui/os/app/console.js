@@ -35,7 +35,7 @@ const atOf = (/** @type {Part['kind']} */ kind) => { const p = path().filter(x =
 const trackHere = () => { const t = atOf('track'); return t >= 0 ? t : U.track; };
 const nameOf = (/** @type {Part} */ p) => {
   const s = M.song;
-  if (p.kind === 'section') return (s.sections[p.i] || {}).name || 'SECTION ' + (p.i + 1);
+  if (p.kind === 'section') { const x = s.sections[p.i] || {}, sc = s.scenes.find(c => c.id === x.scene); return x.name || (sc ? (p.i + 1) + ' ' + sc.name : 'SECTION ' + (p.i + 1)); } // (a section: its scene's name)
   if (p.kind === 'scene') return (s.scenes[p.i] || {}).name || 'SCENE ' + p.i;
   if (p.kind === 'track') return (s.tracks[p.i] || {}).name || 'TRACK ' + (p.i + 1);
   const tr = s.tracks[trackHere()] || { patterns: [] }; return (tr.patterns[p.i] || {}).name || 'PATTERN ' + p.i;
@@ -65,7 +65,8 @@ let sess = P.session(host);
 /** @param {{ name?: string }[]} list @param {string} w @param {number} from */
 const pick = (list, w, from) => {
   if (/^\d+$/.test(w)) { const i = +w - from; return i >= 0 && i < list.length ? i : -1; }
-  const want = w.toUpperCase(); return list.findIndex(x => String((x && x.name) || '').toUpperCase() === want);
+  const want = w.toUpperCase(), nm = (/** @type {any} */ x) => String((x && (x.name || (x.scene && ((M.song.scenes.find(c => c.id === x.scene) || {}).name)))) || '').toUpperCase();
+  return list.findIndex(x => nm(x) === want);
 };
 const LISTS = {
   section: () => ({ list: M.song.sections, from: 1 }), scene: () => ({ list: M.song.scenes, from: 0 }),
@@ -142,7 +143,7 @@ const WORDS = {
   stop: () => { C.exec('transport.stop', {}); out('STOPPED'); },
   loop: () => { if (!looping()) C.exec('transport.loop', {}); out('LOOPING'); },
   ls: w => { const L = LISTS.scene(), i = w.length ? pick(L.list, w.join(' '), 0) : Math.max(0, atOf('scene')); if (i < 0) return err('NO SCENE ' + w.join(' ').toUpperCase()); loopScene(i); out('LOOPING SCENE ' + M.song.scenes[i].name); },
-  lx: w => { const L = LISTS.section(), k = w.length ? pick(L.list, w.join(' '), 1) : atOf('section'); if (k < 0) return err(w.length ? 'NO SECTION ' + w.join(' ').toUpperCase() : 'lx SECTION: WHICH (FROM 1)'); loopSection(k); out('LOOPING SECTION ' + (k + 1) + ' ' + (M.song.sections[k].name || '')); },
+  lx: w => { const L = LISTS.section(), k = w.length ? pick(L.list, w.join(' '), 1) : atOf('section'); if (k < 0) return err(w.length ? 'NO SECTION ' + w.join(' ').toUpperCase() : 'lx SECTION: WHICH (FROM 1)'); loopSection(k); out('LOOPING SECTION ' + nameOf({ kind: 'section', i: k })); },
   in: w => enter(w),
   out: w => { const at = path(); if (!at.length) return out('AT THE TOP'); if (w[0] === 'all') at.length = 0; else at.pop(); out(prompt()); },
   '..': () => WORDS.out([], ''),
@@ -199,12 +200,37 @@ A.consoleLine = async text => {
 /** what the console knows: its words, its short forms, the commands, the names and functions of the session */
 A.consoleNames = () => ({ words: Object.keys(WORDS), aliases: aliases(), commands: commands(), names: sess.names(), funcs: sess.funcs().concat(P.FUNCS) });
 A.consolePrompt = prompt;
+/** Tab: the last word completed as far as what it could be agrees; what it could be, when more than one
+ * @param {string} text @returns {{ text: string, list: string[] }} */
+A.consoleComplete = text => {
+  const m = /([\w.?!]*)$/.exec(text), w = m ? m[1] : '', head = text.slice(0, text.length - w.length), first = !head.trim();
+  if (!w && !/\s$/.test(text)) return { text, list: [] };
+  const n = A.consoleNames(), id = head.trim().split(/\s+/)[0], c = /** @type {any} */ (C.get(id));
+  /** @type {string[]} */ let pool;
+  if (first) pool = n.words.concat(Object.keys(n.aliases), n.commands, n.names, n.funcs);
+  else if (c && host.has(id)) pool = Object.keys(Object.assign({}, c.args || {}, c.value ? { value: 1 } : {})).map(k => k + '=').filter(k => !head.includes(' ' + k)).concat(n.names); // (a command's arguments, those not given)
+  else if (/^(in|help|\?)$/.test(id)) pool = id === 'in' ? ['section', 'scene', 'track', 'pattern', 'loop'] : n.commands.concat(id === 'help' ? ['spl'] : []);
+  else pool = n.names.concat(n.funcs, n.commands);
+  const hits = [...new Set(pool.filter(x => x.startsWith(w)))].sort();
+  if (!hits.length) return { text, list: [] };
+  let pre = hits[0]; for (const h of hits) while (!h.startsWith(pre)) pre = pre.slice(0, -1);
+  const one = hits.length === 1;
+  return { text: head + (pre.length > w.length || one ? pre + (one && !pre.endsWith('=') && !pre.endsWith('.') ? ' ' : '') : w), list: one ? [] : hits };
+};
+/** as a line is typed: the command it runs (its signature and tip), or where it fails to parse @param {string} text */
+A.consoleHint = text => {
+  const t = text.trim(), id = t.split(/\s+/)[0] || ''; if (!t) return { sig: '', tip: '', error: '' };
+  if (host.has(id)) { let tip = ''; try { tip = C.tipOf(id, fill(id, pairs(t.split(/\s+/).slice(1)))); } catch (e) { tip = ''; } return { sig: sig(id), tip: /undefined|NaN/.test(tip) ? '' : tip, error: '' }; }
+  if (WORDS[id] || aliases()[id.toLowerCase()] || /^!/.test(id) || U.console.more.length || depth(t) > 0) return { sig: '', tip: '', error: '' };
+  const c = A.consoleComplete(t); if (c.list.length || c.text !== t) return { sig: '', tip: '', error: '' }; // (a word still being typed)
+  const pr = /** @type {any} */ (P.parse(t)); return { sig: '', tip: '', error: pr.ok ? '' : String(pr.error || '') };
+};
 A.consoleSig = sig;
 A.consoleReset = () => { sess = P.session(host); U.console.at.length = 0; U.console.more = []; };
 
 C.defs('global', [
   { id: 'console.open', args: {}, label: 'THE CONSOLE', icon: 'shText', on: () => !!U.console.open, keys: ['`'], tip: 'Type to the machine: commands, SPL, and words like help, where, ls 2, in section 2',
-    gen: () => ({}), run: () => { U.console.open = U.console.open ? 0 : 1; } },
+    gen: () => ({}), run: () => { if (U.lo && U.lo.on && C.get('lo.card')) { C.exec('lo.card', { card: 'console' }); return; } U.console.open = U.console.open ? 0 : 1; U.console.focus = U.console.open; } }, // (LO-RES: its card of MORE)
   { id: 'console.line', args: { value: 'str' }, label: 'A LINE', noIcon: 'typed', tip: 'Run a line at the console: one undo step',
     gen: () => ({ value: 'where' }), run: (c, a) => A.consoleLine(String(a.value)).then(() => undefined) },
   { id: 'console.clear', args: {}, label: 'CLEAR', icon: 'trash', when: () => U.console.log.length > 0, whyNot: 'Nothing to clear', tip: 'Clear the console', gen: () => ({}), run: () => { U.console.log.length = 0; } },
