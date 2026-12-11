@@ -215,6 +215,7 @@ function boot(opts = {}) {
     if (M.transport.mode !== 'PATTERN') M.transport.mode = 'PATTERN'; if (M.transport.rec) M.transport.rec = false;
     H.statusCur = undefined; H.statusPatch = undefined; H.replyOverride = undefined; spy = null;
     St.reset(); U.transport = X.initial();
+    if (M.cards) for (const k of Object.keys(M.cards)) delete M.cards[k]; // (a card a test put in: THE GM CARD, section 58)
     Doc.load(window.S88Ops.clone(BOOT)); Doc.errors.length = 0; Doc.log = null;
     V.go('notes'); H.frames(1);
     for (const l of [K.lint, K.cmdless, K.tipless, K.rowLint, K.overlaps, K.bounds]) l.clear(); // (the lints: what this test draws)

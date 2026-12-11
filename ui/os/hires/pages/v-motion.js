@@ -72,7 +72,7 @@ const SHORT = /** @type {Record<string, string>} */ ({ SPRITE: 'SPRT', LETTER: '
 function control(cmd, q, x, y, w) {
   const b = C.bind(cmd, { key: q.key });
   if (q.list) K.pick('motion.' + cmd.slice(7) + '.' + q.key, x, y, w, 18, Object.assign(b, { label: q.short || q.label, lw: 64, opts: q.list }));
-  else K.bar('motion.' + cmd.slice(7) + '.' + q.key, x, y, w, 18, Object.assign(b, { label: q.label, min: q.min, max: q.max, set: K.onChange(b), col: 'amber' }));
+  else K.bar('motion.' + cmd.slice(7) + '.' + q.key, x, y, w, 18, Object.assign(b, { label: q.label, min: q.min, max: q.max, set: K.onChange({ get: b.get, set: b.set }), col: 'amber' }));
 }
 /** @param {boolean} solid @param {number} x @param {number} y @param {number} w @param {number} h */
 function panel(solid, x, y, w, h) {
@@ -129,7 +129,7 @@ function panel(solid, x, y, w, h) {
   yy += 26;
   const c2 = K.cols(x + 6, w - 12, ['1fr', '1fr'], 4), c3 = K.cols(x + 6, w - 12, ['1fr', '1fr', '1fr'], 4);
   /** @param {string} id @param {number[]} c @param {string} cmd @param {object} args @param {string} label @param {number} min @param {number} max */
-  const bar = (id, c, cmd, args, label, min, max) => { const b = C.bind(cmd, args); K.bar(id, c[0], yy, c[1], 18, Object.assign(b, { label, min, max, set: K.onChange(b), col: 'amber' })); };
+  const bar = (id, c, cmd, args, label, min, max) => { const b = C.bind(cmd, args); K.bar(id, c[0], yy, c[1], 18, Object.assign(b, { label, min, max, set: K.onChange({ get: b.get, set: b.set }), col: 'amber' })); };
   if (tab === 'SHAPE' && sh) {
     const props = MA.propsOf(sh);
     props.forEach((/** @type {any} */ q, /** @type {number} */ i) => control('motion.set', q, c2[i % 2][0], yy + Math.floor(i / 2) * 22, c2[i % 2][1]));

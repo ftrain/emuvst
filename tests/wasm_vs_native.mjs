@@ -20,7 +20,8 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (
 const native = process.argv[2];
 const secs = 8, sr = 48000, block = 128;
 
-const songs = readdirSync(join(root, 'ui', 'songs')).filter(f => f.endsWith('.json') && f !== 'index.json').sort().map(f => [f, ui('songs/' + f)]);
+const songs = readdirSync(join(root, 'ui', 'songs')).filter(f => f.endsWith('.json') && f !== 'index.json').sort().map(f => [f, ui('songs/' + f)])
+  .filter(([, p]) => !((JSON.parse(readFileSync(p, 'utf8')).machine || {}).gm)); // (THE GM CARD's song: s88golden and s88gm play it with the card in)
 // the microcode (section 49): ACID JAM with the ECHO written in it (ui/micro/echo.json) as a USER insert on every track
 {
   const s = JSON.parse(readFileSync(ui('songs/acid-jam.json'), 'utf8'));

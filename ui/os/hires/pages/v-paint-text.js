@@ -29,7 +29,7 @@ V.paintPanels.TEXT = (x, y, w, h) => {
   const half = K.cols(x, w, ['1fr', '1fr'], 4);
   for (const [id, bx, bw] of /** @type {[string, number, number][]} */ ([['size', x, w], ['outline', half[0][0], half[0][1]], ['shadow', half[1][0], half[1][1]]])) {
     const b = C.bind('paint.text.' + id, {});
-    K.bar('paint.text.' + id, bx, yy, bw, 18, Object.assign(b, { label: C.describe('paint.text.' + id).label, col: 'amber', fmt: id === 'size' ? undefined : (/** @type {number} */ n) => n ? n + ' PX' : 'OFF', set: K.onChange(b) }));
+    K.bar('paint.text.' + id, bx, yy, bw, 18, Object.assign(b, { label: C.describe('paint.text.' + id).label, col: 'amber', fmt: id === 'size' ? undefined : (/** @type {number} */ n) => n ? n + ' PX' : 'OFF', set: K.onChange({ get: b.get, set: b.set }) }));
     if (id !== 'outline') yy += 22;
   }
   // the words as they will be set, in the picture's colours, shrunk to fit

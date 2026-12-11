@@ -740,6 +740,8 @@ int main(int argc, char** argv) {
         std::sort(files.begin(), files.end());
         for (const auto& f : files) {
             const std::string text = readFile(f);
+            // (a song that asks for THE GM CARD plays with the card in: s88golden and s88gm play it so; here it is silent)
+            if (text.find("\"gm\":1") != std::string::npos || text.find("\"gm\": 1") != std::string::npos) continue;
             Studio s2;
             s2.loadLibrary(meta, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
             s2.prepare(SR, BLOCK);

@@ -429,6 +429,7 @@ int main(int argc, char** argv) {
         for (size_t fi = 0; fi < files.size(); ++fi) {
             const auto& f = files[fi];
             const Json song = parsed(readFile(f.string()));
+            if (song["machine"]["gm"].integer(0)) continue; // (THE GM CARD's song: s88golden and s88gm play it with the card in)
             const int nt = std::min(int(song["tracks"].size()), numTracks);
             for (int t = 0; t < nt; ++t) {
                 if (int((fi * size_t(numTracks) + size_t(t)) % size_t(partN)) != partK) continue; // (a song's tracks cost alike: the others render, muted)
