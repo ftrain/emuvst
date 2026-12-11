@@ -481,10 +481,12 @@ declare var S88Chords: S88ChordsApi;
 interface MicroNode { id: string; type: string; x?: number; y?: number; p?: Record<string, number> }
 /** a cable: from a node's output to another's input (a port's name or its place) */
 interface MicroWire { from: string; out: string | number; to: string; in: string | number }
-interface MicroGraph { name?: string; knobs?: string[]; defaults?: number[]; nodes: MicroNode[]; wires: MicroWire[] }
+interface MicroGraph { name?: string; knobs?: string[]; defaults?: number[]; /** (a picture design) its palette, 0..8 */ pal?: number; nodes: MicroNode[]; wires: MicroWire[] }
 /** a program as the engine reads it (src/stellate88/MicroProg.h), and what DESIGN keeps with it */
 interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]; lines: number[]; init: number[]; code: (string | number)[][]; graph?: MicroGraph; cost?: number; error?: string; tool?: string;
-  natives?: string[]; defaults?: number[]; ported?: string }
+  natives?: string[]; defaults?: number[]; ported?: string;
+  /** (43.20) a picture design's program: its kind (GEN, FX, WIPE), palette and steps */
+  pix?: number; kind?: string; pal?: number; px?: number[][] }
 /** a node type: its sockets, its params [name, default, min, max], its group, a line about it */
 interface MicroNodeType { group: string; ins: [string, 'a' | 'c'][]; outs: [string, 'a' | 'c'][]; params: [string, number, number, number][]; about: string }
 interface S88MicroApi {
@@ -496,3 +498,14 @@ interface S88MicroApi {
   compile(g: MicroGraph, name?: string): { ok: boolean; error: string; prog: MicroProg | null; cost: number };
 }
 declare var S88Micro: S88MicroApi;
+/** the VSE-88's pixel microcode in the core (ui/os/core/micro-pix.js, docs 43.20) */
+interface S88PixApi {
+  OPS: [string, string][]; INS: string[]; KINDS: string[]; REGS: number; MAX: number; PALETTES: string[]; NODES: Record<string, MicroNodeType>;
+  verify(p: Partial<MicroProg>, wipes?: number): { ok: boolean; cost: number; error: string };
+  cost(p: Partial<MicroProg>): number; encode(p: Partial<MicroProg>): number[];
+  run(p: Partial<MicroProg>, ctx: { t?: number; note?: number; speed?: number; seed?: number; k?: number[]; w?: number; h?: number; src?: (x: number, y: number) => number; wipe?: (id: number, x: number, y: number) => number }, x: number, y: number): number;
+  listing(p: Partial<MicroProg>): string[];
+  compile(g: MicroGraph, name?: string, kind?: string): { ok: boolean; error: string; prog: (MicroProg & { kind: string; px: number[][] }) | null; cost: number };
+  FX_OWN: Record<string, { graph: MicroGraph; about: string }>; GEN_OWN: Record<string, { graph: MicroGraph; about: string }>;
+}
+declare var S88Pix: S88PixApi;

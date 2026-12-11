@@ -142,7 +142,7 @@ interface S88UiGlobal {
 /** emscripten's module for the chip (src/vse88/VseApi.cpp's exports) */
 interface VseModule {
   HEAPU8: Uint8Array; HEAPU16: Uint16Array;
-  _vse_buf(): number; _vse_size?: (wide: number) => void; _vse_w(): number; _vse_h(): number; _vse_init(fps: number): void;
+  _vse_buf(): number; _vse_ibuf?: () => number; _vse_prog?: (ch: number, slot: number, n: number) => number; HEAP32?: Int32Array; _vse_size?: (wide: number) => void; _vse_w(): number; _vse_h(): number; _vse_init(fps: number): void;
   _vse_set(ch: number, p: number, v: number): void; _vse_master(p: number, v: number): void; _vse_text(ch: number, n: number): void;
   _vse_title(n1: number, n2: number, sung: number, frac: number, dots: number): void; _vse_crawl(n: number, speed: number, bg: number, fg: number): void;
   _vse_cart?: (on: number) => void;

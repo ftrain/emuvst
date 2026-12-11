@@ -23,6 +23,10 @@ headless (`tests/core.test.mjs`).
 - **`S88Micro`**: the DSP-88's microcode (spec 49): its instructions (`OPS`, held to the engine's by s88micro),
   `verify(prog)` (the engine's checks and price), `listing(prog)`, and `compile(graph)`: DESIGN's patch of nodes
   (`NODES`: IN, OUT, KNOB, filters, DELAY, LFO, ...) to a program, the song's `micro`.
+- **`S88Pix`**: the VSE-88's pixel microcode (spec 43.20): its instructions (`OPS`, held to the chip's by
+  vse88.test.mjs), `verify`, `cost`, `encode` (the chip's integers), `run` (one pixel, as the chip gets it),
+  `listing`, and `compile(graph, name, kind)`: VIDEO EFFECT and WIPE DESIGN's patch to a USER source, effect or wipe;
+  the machine's own as patches (`GEN_OWN`, `FX_OWN`).
 - **`S88PNG`**: the song as a floppy PNG: `exportSong`, `importSong`, the picture, `deflate` and `inflate`.
 - **`S88Inst`**: an instrument from files: SFZ, SoundFont, or WAVs named by note (`load`, `fromSFZ`, `fromNamed`).
 - **`S88L`**: files and presets. `api(cmd, ...)` goes to the engine and falls back to a local stand-in. Also the songs,

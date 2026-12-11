@@ -97,7 +97,8 @@
     "S88PNG",
     "S88Inst",
     "S88L",
-    "S88Micro"
+    "S88Micro",
+    "S88Pix"
    ],
    "uses": [
     "engine",
@@ -112,6 +113,7 @@
     "commands.js",
     "micro.js",
     "micro-ported.js",
+    "micro-pix.js",
     "png.js",
     "instrument.js",
     "lib.js"

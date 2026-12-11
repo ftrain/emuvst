@@ -66,6 +66,8 @@ interface VseChip {
   clip(slot: number, c: { pal: ArrayLike<number>; frames: ArrayLike<number>[]; cycle?: VidCycle[] } | null): number;
   /** a slot's colour cycling alone (43.18): its ranges, in order (a backend without it: the whole clip again) */
   cycle?(slot: number, ranges: VidCycle[] | undefined): void;
+  /** a channel's pixel microcode (43.20): slot 0 USER source, 1 USER effect, 2 USER wipe; null none. false: refused */
+  prog?(ch: number, slot: number, ints: number[] | null): boolean;
   pitch(bars: { start: number; len: number; note: number }[]): void;
   noteOn(ch: number, n: number, v: number): void;
   noteOff(ch: number, n: number): void;

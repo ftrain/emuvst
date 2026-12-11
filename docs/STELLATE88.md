@@ -5982,6 +5982,75 @@ song's degrees into the chip, the picture turned and back, the cost up, a whole 
 turning a still frame, STEP's NOTES and PITCH, RANDOM keeping it; nothing on the card overflows at its widest.
 `tests/fuzz/fuzz_vse.cpp` calls the cycling and every parameter to 47.
 
+### 43.20 The chip's pixel microcode: a USER source, a USER effect, a USER wipe (2026-12-11, as built; roadmap 1.2)
+
+The DSP-88 opened its microcode to DESIGN (49); this opens the VSE-88's. A channel can run a short program of its own
+once a pixel, in three places: as its **source** (`gen` USER), as an **effect** over whatever its source drew, and as
+its **own wipe**. VIDEO EFFECT DESIGN and WIPE DESIGN make the programs from patches; the chip runs them. The five
+goldens and PAINT's are unchanged: a channel with no programs draws as before, to the pixel.
+
+**The machine.** Straight-line integer code, at most 64 instructions `[op, d, a, b, imm]`, sixteen registers, all 0 as a
+pixel starts; R[d] is set from R[a], R[b] or imm. The result is R0 when the program ends. Arithmetic is 32-bit and wraps;
+a division by 0 is 0 (and by -1 the negation, wrapping); DIV truncates, MOD is floored (the remainder takes the divisor's
+sign). The instructions, in the chip's order (`src/vse88/Pix.h`, held to `ui/os/core/micro-pix.js` by the tests):
+
+- CONST (imm), IN (an input, below), ADD, SUB, MUL, MULS (a x b >> 8, in 64 bits), DIV, MOD, AND, OR, XOR, SHL, SHR,
+  SHRU (by imm, 0..31), MIN, MAX, ABS.
+- SIN: the chip's sine of a & 255, -127..127 (a parabola a half turn, as PLASMA's). DIST: the integer square root of a²
+  + b² (each kept to ±23,170). ANGLE: the direction of (a, b), 0..255 a turn, 0 up and clockwise (each kept to ±65,535).
+  HASH: a's and b's mixed, 0..255. LT: 1 if a < b. SEL: a if R[imm], else b.
+- READ: the colour index at (a, b) of the frame the channel's source drew (0 off the picture). An effect's alone.
+- WIPE: the ramp of ROM wipe imm at this pixel, 0..255.
+
+**The inputs** (IN's imm): X, Y, T (frame periods since the chip started), NOTE (the channel's last, -1 none), SPEED (64
+is 1x), W, H, SEED, and K1..K8, the channel's eight settings (0..255). A **wipe** reads X, Y, W and H alone: its ramp is
+drawn once and cached under the program's hash (`id | 0x40000000`), never again until the program changes.
+
+**The three kinds.**
+
+- **GEN** draws the channel's frame: the result & 255 is a colour index, its palette named (`pal` 0 the seed's own, as
+  PLASMA's; 1..8 FIRE, ICE, ACID, MONO, SUNSET, RAINBOW, MIAMI, EARTH), turned by the note's hue as the other sources'.
+- **FX** runs after any source, over a copy of its frame (so READ sees the source's, not its own half-written pixels):
+  the result & 255 is the new index. MIRROR, FLIP and KALEIDOSCOPE, written as effects, are the CLIP source's MIRROR 1, 2
+  and 3 pixel for pixel.
+- **WIPE** gives each pixel its place in the wipe, kept to 0..255; a cue's wipe -2, **ITS OWN**, runs it as the ROM's
+  wipes run theirs (edge, softness, border, reverse as the cue says). The ROM's wipes are themselves a WIPE instruction:
+  a wipe design opened from a ROM family is the ROM's wipe, pixel for pixel.
+
+**The price:** ceil(n / 4) cycles a pixel, n the instructions (four a cycle; at least one), on top of the channel's own:
+a USER source itself costs nothing more. A 64-instruction source is 16 cycles a pixel, about a million a frame, which
+the frame's budget counts as it counts the others.
+
+**What the chip refuses** (`pixVerify`, and the core's `S88Pix.verify` in the same words): no instructions or more than
+64; a register past 15; a shift past 31; an input past K8; a wipe reading anything but X, Y, W and H; READ outside an
+effect; a ROM wipe that is not there; a palette past 8. A refused program is not taken: the channel draws as if it had
+none.
+
+**The API.** `vse_ibuf()` (where to put the integers), `vse_prog(ch, slot, count)`: slot 0 the source, 1 the effect, 2
+the wipe; the integers `[kind, pal, n, then n x (op, d, a, b, imm)]`, count 0 to clear; 1 if taken. `vse_pix_eval` runs
+one pixel (the tests). The interface: `S88Vse.prog(ch, slot, ints)`, optional for a port's backend. The driver sends a
+channel's three programs only when one changes.
+
+**The song.** `S.vidChannel` gains `prog`, `fx` and `wprog` (-1..63, -1 none: the index of a design in `song.micro`) and
+`gen` USER; a cue's `wipe` takes -2. A design of a picture tool keeps its patch, its kind, its palette and `px`, the
+compiled instructions; its `code` (the DSP-88's) is empty, so a USER insert pointed at it plays dry. DELETE on DESIGN
+renumbers the channels' designs as it renumbers the inserts'.
+
+**The screens.** DESIGN's VIDEO EFFECT and WIPE pages (49) show the design drawn by the core's interpreter at 80 x 50 (a
+source in hues, an effect over a test card, a wipe in greys), its eight settings, its price in CYCLES A PIXEL and its
+listing; OPEN THE MACHINE'S opens CYCLE and MUNCHING SQUARES (sources), MIRROR, FLIP and KALEIDOSCOPE (effects), and each
+of the wipe ROM's families (a wipe design whose wipe number picks one of the family's). USE puts the design on VID's
+picked channel. VID's SOURCE view picks THE DESIGN IT DRAWS, ITS EFFECT and ITS OWN WIPE, and a USER source's settings
+come up named as its design names them, the unused left out; the WIPES sheet has ITS OWN for a cue whose channel has a
+wipe design. LO-RES picks the three on its source page; the designs are made on HI-RES's DESIGN for now.
+
+**The tests.** `tests/vse88.cpp`: the arithmetic, the refusals, a USER source drawing X ^ Y, the price, MIRROR held to
+the CLIP source's, a ROM wipe through a USER wipe. `tests/vse88.test.mjs`: the op table against Pix.h; 300 random
+programs pixel for pixel, the core's interpreter against the chip; the machine's own effects against the clip's MIRROR
+1..3, CYCLE against CYCLE, a ROM wipe against the ROM. `tests/ui/design.js`: every one of the machine's own opened and
+compiling within its price, USE on a channel, the chip drawing the source and then MIRROR over it (the picture the same
+both sides of the middle), a wipe family as the channel's own, DELETE renumbering.
+
 ### 44.1 Takes and clips
 
 A **take** is the machine's audio: stereo, 16-bit, at **44,100 Hz** (`audioRate`) whatever the engine's rate, kept by

@@ -166,7 +166,7 @@ function build(M) {
   const fx = obj({ type: oneOf(M.FX_TYPES, 'OFF'), p: arr(num(0, 100, 50), 4, 4), ret: num(0, 100, 70), sync: bit(0), div: int(0, 12, 0), feed: num(0, 100, 0) }); // feed: into the next slot of the chain (3.1)
   const table = obj({ name: str(24, 'USER 1'), frames: arr(str(400, ''), 1, 64), dims: arr(int(1, 4, 1), 3, 3) });
   // the VSE-88's video (docs/STELLATE88.md 43.5; missing: no picture): four channels, each a voice of the video chip
-  S.vidChannel = obj({ gen: oneOf(['BARS', 'PLASMA', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'WORDS', 'CLIP', 'GRID', 'SWOOP', 'GLOBE', 'FLARE', 'LASER'], 'BARS'), seed: int(1, 9999, 1), speed: int(0, 255, 64), fader: int(0, 255, 0),
+  S.vidChannel = obj({ gen: oneOf(['BARS', 'PLASMA', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'WORDS', 'CLIP', 'GRID', 'SWOOP', 'GLOBE', 'FLARE', 'LASER', 'USER'], 'BARS'), seed: int(1, 9999, 1), speed: int(0, 255, 64), fader: int(0, 255, 0),
     blend: oneOf(['ADD', 'MULTIPLY', 'SCREEN', 'DIFFERENCE', 'KEY'], 'ADD'), mute: bit(0), solo: bit(0),
     env: obj({ on: bit(0), a: int(0, 120, 2), d: int(0, 120, 6), s: int(0, 255, 200), r: int(0, 120, 12) }), x: int(-320, 320, 0), y: int(-200, 200, 0), zoom: int(32, 1024, 256),
     // (43.8) WORDS: what it says (two lines at a '/'), its font and look (43.10); CLIP: the slot, its loop, back and forth; the followers: what starts the envelope
@@ -174,13 +174,15 @@ function build(M) {
     text: str(49, ''), font: oneOf(['SANS', 'WIDE', 'SERIF', 'PIXEL', 'NEWS', 'ROUND', 'SCRIPT', 'TECHNO', 'SLAB', 'TERMINAL', 'SPORT', 'STENCIL'], 'SANS'), look: oneOf(['CHROME', 'AIRBRUSH', 'NEON', 'SOLID'], 'CHROME'), clip: int(0, 7, 0), loopA: int(0, 63, 0), loopB: int(0, 64, 0), ping: bit(0), trig: oneOf(['NOTES', 'SYLLABLES'], 'NOTES'), level: bit(0),
     k: arr(int(0, 255, 0), 0, 8), // (43.15) its source page's settings, 0 each the generator's own
     // (43.19) the DVE: the channel turned about X, Y and Z, in degrees (all 0: flat), seen from EYE pixels in front
-    rotX: int(-360, 360, 0), rotY: int(-360, 360, 0), rotZ: int(-360, 360, 0), eye: int(64, 1024, 256) });
+    rotX: int(-360, 360, 0), rotY: int(-360, 360, 0), rotZ: int(-360, 360, 0), eye: int(64, 1024, 256),
+    // (43.20) its pixel designs (song.micro's): a USER source's, the effect over it, its own wipe; -1 none
+    prog: int(-1, 63, -1), fx: int(-1, 63, -1), wprog: int(-1, 63, -1) });
   // the master's effects (43.8, 43.15): TRAILS (SMEAR), FRAME ECHO (STUTTER: every n frames, mixed back), PULSE (a soft swell on the
   // beat: 0 off, then 1 BAR, 2 BEATS, 1 BEAT; DEPTH at most a quarter to white), SCANLINES, the SCREEN's look. STROBE: an old song's, read as PULSE
   S.vidMaster = obj({ trails: int(0, 255, 0), echo: int(0, 60, 0), echoMix: int(0, 255, 128), strobe: int(0, 4, 0), pulse: int(0, 3, 0), depth: int(0, 64, 32), scan: int(0, 255, 0),
     screen: oneOf(['SHARP', 'SOFT', 'TV'], 'SHARP') });
   // a cue (43.8, the video lane): at a bar, a channel cut or wiped in or out over beats, a wipe from the pattern generator's 372
-  S.vidCue = obj({ bar: int(0, 999, 0), ch: int(0, 3, 0), do: oneOf(['CUT IN', 'CUT OUT', 'WIPE IN', 'WIPE OUT'], 'CUT IN'), wipe: int(0, 371, 0), beats: int(1, 64, 4),
+  S.vidCue = obj({ bar: int(0, 999, 0), ch: int(0, 3, 0), do: oneOf(['CUT IN', 'CUT OUT', 'WIPE IN', 'WIPE OUT'], 'CUT IN'), wipe: int(-2, 371, 0), beats: int(1, 64, 4),
     // (43.10) the wipe's edge: SOFT, BORDER in one of eight colours, REVERSE
     soft: int(0, 64, 0), border: int(0, 32, 0), bcol: int(0, 7, 0), rev: bit(0) });
   // a clip (43.8): up to 64 frames at 320 x 200, a palette of 256 (12-bit), the frames run-length coded in base64

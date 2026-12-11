@@ -23,6 +23,8 @@
 //   clip(slot, clip|null) -> frames   a clip memory slot: {pal: 256 x 12-bit colours, frames: [64000 bytes, ...],
 //                                     cycle: [{lo, hi, rate, beat, rev, on}, at most 4]}; the frames that fitted (0: emptied)
 //   cycle(slot, ranges)               a slot's colour cycling alone (43.18), its frames and palette kept
+//   prog(ch, slot, ints|null) -> bool a channel's pixel microcode (43.20): slot 0 its USER source, 1 its USER effect,
+//                                     2 its USER wipe; ints as S88Pix.encode makes them (null: none). false: refused
 //   pitch([{start, len, note}])       the karaoke pitch bars now
 //   noteOn(ch, note, vel)   noteOff(ch, note)   allOff()
 //   tick() -> bool                    a frame period; true if it drew a new picture
@@ -92,6 +94,7 @@ const wasm = (/** @type {VseModule} */ m) => {
     wipeName: i => read(m._vse_wipe_name(i)),
     familyName: f => read(m._vse_wipe_family_name(f)),
     wipeIcon(i, iw, ih) { const p = m._vse_wipe_icon(i, iw, ih); return m.HEAPU8.slice(p, p + iw * ih); },
+    prog(ch, slot, ints) { if (!m._vse_prog || !m._vse_ibuf || !m.HEAP32) return false; if (!ints || !ints.length) { m._vse_prog(ch, slot, 0); return true; } m.HEAP32.set(ints.slice(0, 3 + 64 * 5), m._vse_ibuf() >> 2); return m._vse_prog(ch, slot, Math.min(ints.length, 3 + 64 * 5)) === 1; },
     type(font, size, str) { if (!m._vse_type) return null; const p = m._vse_type(font | 0, size | 0, put(str)); return { w, h, mask: m.HEAPU8.slice(p, p + w * h), width: m._vse_type_w() }; },
   };
 };
@@ -136,4 +139,6 @@ for (const k of /** @type {(keyof VseChip)[]} */ (['start', 'set', 'master', 'te
   /** @type {VseCalls} */ (/** @type {unknown} */ (X))[k] = (...a) => /** @type {VseCalls} */ (/** @type {unknown} */ (be))[k](...a);
 // (type: a backend may not have it)
 X.type = (font, size, str) => be && be.type ? be.type(font, size, str) : null;
+// (prog: a backend without the pixel microcode takes none)
+X.prog = (ch, slot, ints) => be && be.prog ? be.prog(ch, slot, ints) : false;
 })();

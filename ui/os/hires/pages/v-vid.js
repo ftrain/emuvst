@@ -145,7 +145,7 @@ function extras(i, x, y, w, s, gen) {
     K.field('vid.loopA' + i, q[1][0], y, q[1][1], 18, bind('vid.loopA', { ch: i }, { label: null }));
     K.field('vid.loopB' + i, q[2][0], y, q[2][1], 18, bind('vid.loopB', { ch: i }, { label: null }));
     K.button('vid.ping' + i, q[3][0], y, q[3][1], 18, { cmd: 'vid.ping', args: { ch: i }, icon: 'loop' });
-  } else K.elide('vid.hint' + i, x, y + 9, w, vid.KNOBS[gen] ? 'MORE ON ITS PAGE: ' + vid.KNOBS[gen].map(d => d.label).join(', ') : 'ITS SEED SETS ITS LOOK, A NOTE ITS COLOUR AND SCALE', 'g5', 'small');
+  } else K.elide('vid.hint' + i, x, y + 9, w, vid.knobList(M.song, i).length ? 'MORE ON ITS PAGE: ' + vid.knobList(M.song, i).filter(d => !d.unused).map(d => d.label).join(', ') : 'ITS SEED SETS ITS LOOK, A NOTE ITS COLOUR AND SCALE', 'g5', 'small');
 }
 
 /** @param {number} x @param {number} y @param {number} w @param {number} h @param {string} title */
@@ -155,7 +155,7 @@ function panel(x, y, w, h, title) { G.fill(x, y, w, h, 'g12'); G.frame(x, y, w, 
 // settings; the generator's common ones; its envelope drawn; what it follows, in words
 /** @param {number} x @param {number} y @param {number} w @param {number} h @param {Song} s */
 function source(x, y, w, h, s) {
-  const i = vid.ui().sel | 0, gen = vid.get(s, i, 'gen'), list = vid.KNOBS[gen] || [], pre = vid.PRESETS[gen] || [];
+  const i = vid.ui().sel | 0, gen = vid.get(s, i, 'gen'), list = vid.knobList(s, i), pre = vid.PRESETS[gen] || [];
   panel(x, y, w, h, gen);
   K.seg('vid.srcCh', x + w - 106, y + 3, 100, 18, { items: CH.map(k => ({ cmd: 'vid.sel', args: { ch: k }, label: String(k + 1) })), col: 'amber', ink: 'black', idOf: k => 'vid.srcCh' + k });
   K.pick('vid.srcGen', x + 8, y + 26, w - 16, 18, bind('vid.gen', { ch: i }, { label: 'SOURCE', lw: 58, opts: vid.GENS }));
@@ -167,7 +167,18 @@ function source(x, y, w, h, s) {
     ry += 24;
   } else { K.button('vid.random', x + 8, ry, 110, 18, { cmd: 'vid.random', args: { ch: i }, label: 'NEW SEED', icon: 'dice' }); ry += 24; }
   if (gen === 'WORDS' || gen === 'CLIP') { extras(i, x + 8, ry, w - 16, s, gen); ry += 22; }
+  // (43.20) the picture designs it plays: a USER source's, an effect over any source, its own wipe; a pencil to each
+  const des = (/** @type {string} */ id, /** @type {string} */ key, /** @type {string} */ label) => {
+    const k = /** @type {number} */ (vid.get(s, i, key)), on = k != null && k >= 0;
+    K.pick('vid.' + key + 'P', x + 8, ry, w - 40, 18, bind(id, { ch: i }, { label, lw: 96 }));
+    K.button('vid.' + key + 'E', x + w - 30, ry, 22, 18, { cmd: 'design.edit', args: { value: on ? k : -1 }, label: '', icon: 'pencil' }); ry += 22;
+  };
+  if (gen === 'USER') des('vid.prog', 'prog', 'DESIGN');
+  if (vid.pixDesigns(s, 'FX').length) des('vid.fx', 'fx', 'EFFECT');
+  if (vid.pixDesigns(s, 'WIPE').length) des('vid.wprog', 'wprog', 'OWN WIPE');
+  if (gen === 'USER' && !vid.pixDesigns(s, 'GEN').length) { K.elide('vid.userNone', x + 8, ry + 9, w - 16, 'NO PICTURE DESIGNS YET: DESIGN\'S VIDEO EFFECT DESIGN MAKES THEM', 'g5', 'small'); ry += 22; }
   list.forEach((d, j) => {
+    if (d.unused) return;
     const o = { min: 0, max: d.opts ? d.opts.length - 1 : d.max, label: d.label };
     if (d.opts) K.pick('vid.knobP' + j, x + 8, ry, w - 16, 18, bind('vid.knob', { ch: i, j }, { label: d.label, lw: 96, opts: d.opts }));
     else K.bar('vid.knob' + j, x + 8, ry, w - 16, 18, Object.assign(bind('vid.knob', { ch: i, j }, o), { fmt: d.fmt || (v => String(v)), set: K.onChange(bind('vid.knob', { ch: i, j }, o)), col: CHCOL[i] }));
@@ -356,6 +367,8 @@ function wipes(x, y, w, h, s) {
   K.pick('vid.wipeFam', x + 8, y + 24, Math.min(150, w - 16), 18, bind('vid.wipeFam', {}, { label: null, opts: fams }));
   K.elide('vid.wfor', x + 166, y + 33, w - 240, cue ? 'CUE ' + (k + 1) + ' · ' + vid.wipeName(cue.wipe | 0) : vid.wipeName(picked), 'ink', 'small');
   K.button('vid.wipeTry', x + w - 70, y + 24, 62, 18, { cmd: 'vid.wipeTry', args: { value: picked }, label: 'TRY', icon: 'play' });
+  // (43.20) the cue's channel's own wipe, its design, when it has one
+  if (cue && ((/** @type {number} */ (vid.get(M.song, cue.ch | 0, 'wprog'))) | 0) >= 0 && vid.get(M.song, cue.ch | 0, 'wprog') != null) K.button('vid.cueOwn', x + w - 146, y + 24, 72, 18, { cmd: 'vid.cueWipe', args: { k, value: -2 }, label: 'ITS OWN', on: (cue.wipe | 0) === -2 });
   // the cue's edge: SOFT, BORDER and its colour, REVERSE
   const ey = y + 48, ec = K.cols(x + 8, w - 16, ['1fr', '1fr', '1fr', 22], 4);
   if (cue) {

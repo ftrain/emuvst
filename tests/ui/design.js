@@ -137,5 +137,44 @@ module.exports = (H, assert) => {
       assert.deepStrictEqual(M.song.micro[U.design.prog].natives, ['FILTER:2'], 'FILTER\'s mode HIGH: FILTER:2'); H.frames(1); lints('a FILTER, HIGH');
     } finally { K.menu = null; Doc.load(start); H.frames(1); }
   };
+  // VIDEO EFFECT and WIPE DESIGN (43.20): the machine's own opened as designs of yours, each compiling to the VSE-88's
+  // pixel microcode within its price; USE puts each on VID's channel, the chip draws it, a cue takes ITS OWN wipe.
+  T['design: VIDEO EFFECT and WIPE DESIGN open the machine\'s own, compile to pixel microcode, and run on a VID channel'] = async () => {
+    const start = V.clone(M.song), vid = A.vid, PX = window.S88Pix;
+    try {
+      M.song.micro = []; U.design.prog = 0; U.design.sel = '';
+      H.page('design'); C.exec('design.tool', { value: 1 }); H.frames(2); lints('VIDEO EFFECT DESIGN with no designs');
+      const own = A.DESIGN_PIC_OWN;
+      assert(own.length >= 5, 'the machine\'s sources and effects to open: ' + own.length);
+      own.forEach((o, i) => {
+        C.exec('design.open', { value: i }); const p = M.song.micro[U.design.prog];
+        assert(p && p.name === o.name && !p.error && p.px && p.px.length > 0 && p.px.length <= 64, o.name + ' compiles: ' + (p && p.error));
+        { const v = PX.verify(p); assert(v.ok && v.cost === p.cost, o.name + ': the chip would take it at its price: ' + JSON.stringify(v)); }
+        H.frames(1); lints(o.name + ' open');
+      });
+      // a source on channel 1: USER, drawing it; an effect over it (MIRROR: the picture the same both sides of the middle)
+      vid.ui().sel = 0; const cyc = M.song.micro.findIndex(p => p.name === 'MUNCHING SQUARES');
+      C.exec('design.prog', { value: cyc }); assert(C.when('design.use', {}), 'USE: ' + C.whyNot('design.use', {})); C.exec('design.use');
+      assert.deepStrictEqual([vid.get(M.song, 0, 'gen'), vid.get(M.song, 0, 'prog')], ['USER', cyc], 'USE: channel 1 a USER source drawing MUNCHING SQUARES');
+      const sym = () => { const px = vid.rgba(); if (!px) return -1; const h = 200, w = px.length / 4 / h; let same = 0, n = 0;
+        for (let y = 0; y < h; y += 7) for (let x = 0; x < w / 2; x += 3) { const a = (y * w + x) * 4, b = (y * w + w - 1 - x) * 4; ++n; if (px[a] === px[b] && px[a + 1] === px[b + 1] && px[a + 2] === px[b + 2]) ++same; }
+        return same / n; };
+      vid.step(2); const before = sym();
+      const mir = M.song.micro.findIndex(p => p.name === 'MIRROR'); C.exec('design.prog', { value: mir }); C.exec('design.use');
+      assert.strictEqual(vid.get(M.song, 0, 'fx'), mir, 'USE: MIRROR over channel 1');
+      vid.step(2); const after = sym();
+      assert(before < 0 || (before < 0.9 && after > 0.97), 'the chip draws the source, then the effect over it: ' + [before, after]);
+      // WIPE DESIGN: a ROM family opened as a design, made the channel's own, and a cue takes it
+      C.exec('design.tool', { value: 4 }); H.frames(2); lints('WIPE DESIGN');
+      const fams = A.designWipeFamilies(); C.exec('design.open', { value: fams.length - 1 });
+      const w = M.song.micro[U.design.prog]; assert(w.kind === 'WIPE' && !w.error && w.px.length > 0, 'a wipe family compiles: ' + w.error);
+      C.exec('design.use'); assert.strictEqual(vid.get(M.song, 0, 'wprog'), U.design.prog, 'USE: channel 1\'s own wipe');
+      assert.strictEqual(vid.wipeName(-2), 'ITS OWN', 'a cue\'s wipe reads ITS OWN');
+      H.frames(1); lints('a wipe design open');
+      // DELETE renumbers the channel's designs
+      C.exec('design.prog', { value: 0 }); await C.exec('design.remove', {}, { confirmed: true });
+      assert.deepStrictEqual([vid.get(M.song, 0, 'prog'), vid.get(M.song, 0, 'fx')], [cyc - 1, mir - 1], 'the designs after it renumbered on the channel');
+    } finally { K.menu = null; Doc.load(start); H.frames(1); }
+  };
   return T;
 };

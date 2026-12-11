@@ -51,6 +51,12 @@
       "cmds": ["vid.preset", "vid.random", "vid.knob"]
     },
     {
+      "name": "DESIGNS",
+      "where": "the SOURCE view, under the settings, once the song has picture designs",
+      "text": "Designs made on DESIGN's VIDEO EFFECT and WIPE pages run on the VSE-88 itself. THE DESIGN IT DRAWS picks a USER source's design; its settings then come up named as the design names them. ITS EFFECT runs an effect design over whatever the channel draws. ITS OWN WIPE gives the channel a wipe of its own, which a cue picks as ITS OWN on the WIPES sheet. The pencil opens the design.",
+      "cmds": ["vid.prog", "vid.fx", "vid.wprog"]
+    },
+    {
       "name": "SETUP",
       "where": "the right side, the SETUP view: the top panel",
       "text": "FRAME RATE: 30 or 25 frames a second. PICTURE SIZE: 320x200 or WIDE. SCREEN: SHARP, SOFT or TV lines. PULSE is a soft swell of light on the beat, never a flash, with DEPTH. SMEAR leaves a fading trail of movement. STUTTER holds a picture every so many frames and mixes it back by MIX (not with WIDE). SCANLINES darkens every other line.",

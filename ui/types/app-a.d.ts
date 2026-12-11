@@ -83,6 +83,8 @@ interface VidChannel {
   ping: number; trig: string; level: number; k: number[]; cut?: VidCut;
   /** (43.19) the DVE: turned about X, Y and Z in degrees, the eye's distance in pixels */
   rotX: number; rotY: number; rotZ: number; eye: number;
+  /** (43.20) the designs (song.micro's places) its USER source, its effect and its own wipe play; -1 none */
+  prog?: number; fx?: number; wprog?: number;
   [k: string]: unknown;
 }
 /** the video's master (song.video.master); strobe: an old song's, read as pulse */
@@ -133,6 +135,8 @@ interface VidMeter { fps: number; rate: number; next: number; budget: number; [k
 interface VidApi {
   GENS: string[]; FONTS: string[]; CART: { name: string; first: number };
   isCartFace(f: string): boolean;
+  /** (43.20) the pixel microcode: the kinds by slot, the song's picture designs of a kind, a channel's three as the chip's integers */
+  PIX_KINDS: string[]; pixDesigns(s: Song, kind: string): [number, MicroProg][]; pixOf(s: Song, i: number): (number[] | null)[];
   LOOKS: string[]; BLENDS: string[]; FPS: number[]; TRIGS: string[]; CUE_DO: string[]; WIPES: string[]; PULSES: string[];
   PULSE_HZ: number; PULSE_MAX: number; SCREENS: string[];
   W: number; H: number; CW: number; CH: number; CLIP_SLOTS: number; CLIP_FRAMES: number; CLIP_RAM: number; MAX_CUES: number;
@@ -166,6 +170,8 @@ interface VidApi {
   KNOBS: Record<string, VidKnob[]>;
   PRESETS: Record<string, VidPreset[]>;
   knobs(s: Song, i: number): number[];
+  /** (43.20) the source page's settings of a channel: its generator's, or a USER source's as its design names them (unused: one it does not read) */
+  knobList(s: Song, i: number): (VidKnob & { unused?: number })[];
   knobOps(s: Song, i: number, j: number, v: number): Op[];
   presetOps(s: Song, i: number, n: number): Op[];
   randomOps(s: Song, i: number, r: () => number): Op[];

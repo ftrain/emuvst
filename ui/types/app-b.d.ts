@@ -354,11 +354,25 @@ interface S88AppApi {
   DESIGN_FACTORY: { name: string; about: string; knobs: string[] }[];
   DESIGN_MACHINE: { name: string; about: string; ported: boolean }[];
   /** the node kinds ADD A NODE offers (S88Micro.NODES but IN and OUT) */
-  DESIGN_NODE_TYPES: string[];
+  /** the node kinds ADD A NODE offers the tool open */
+  designNodeTypes(): string[];
+  /** the node kinds and listing of the tool open (S88Micro for MUSIC EFFECT, S88Pix for VIDEO EFFECT and WIPE) */
+  designKit(): { NODES: Record<string, MicroNodeType>; listing(p: Partial<MicroProg>): string[] };
+  /** what the tool open makes: MUSIC EFFECT, VIDEO EFFECT or WIPE */
+  designTool(): string;
+  /** the tool's designs, each with its place in song.micro */
+  designsHere(s: Song): [number, MicroProg][];
+  /** the VSE-88's own sources and the clip's effects, as patches */
+  DESIGN_PIC_OWN: { name: string; kind: string; own: { graph: MicroGraph; about: string } }[];
+  /** the wipe ROM's families: [name, first wipe, how many]; a ROM wipe's name */
+  designWipeFamilies(): [string, number, number][];
+  designWipeName(i: number): string;
+  /** OPEN THE MACHINE'S for the tool open */
+  designOpenOpts(): { label: string; hint: string; tip: string }[];
   /** the design the page is on, or null */
   designProg(s: Song): MicroProg | null;
   /** a graph compiled into what the song keeps: the program with its graph, knobs, price and error */
-  designEntry(g: MicroGraph, name: string, about?: string): MicroProg;
+  designEntry(g: MicroGraph, name: string, about?: string, tool?: string): MicroProg;
   /** the design's program, listed a step a line */
   designListing(s: Song): string[];
 }

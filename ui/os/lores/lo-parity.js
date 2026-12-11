@@ -17,6 +17,9 @@ const LATER_PAGES = { design: "DESIGN, the patch editor: HI-RES's for now (LO-RE
 LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own: LO.EXCLUDE[id] = 'why')
   'design.*': "DESIGN, the patch editor: HI-RES's for now (with LO-RES, at the roadmap's end)",
   'go.design': "DESIGN: HI-RES's for now (with LO-RES, at the roadmap's end)",
+  'vid.prog': "a USER source's design: LO-RES picks it on the source page once the song has one, made on HI-RES's DESIGN (with DESIGN on LO-RES, at the roadmap's end)",
+  'vid.fx': "a channel's effect design: LO-RES picks it on the source page once the song has one, made on HI-RES's DESIGN",
+  'vid.wprog': "a channel's own wipe design: LO-RES picks it on the source page once the song has one, made on HI-RES's DESIGN",
   'insert.prog': "a USER insert's design: HI-RES's for now (with DESIGN on LO-RES, at the roadmap's end)",
   'tutorial.start': "the tutorials run in HI-RES: their steps are its controls (LO-RES's HELP says so)",
   'tutorial.stop': "the tutorials run in HI-RES: their steps are its controls (LO-RES's HELP says so)",

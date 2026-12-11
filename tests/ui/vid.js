@@ -309,7 +309,7 @@ module.exports = (H, assert) => {
       C.exec('vid.knob', { ch: 0, j: 3, value: 1 }); vid.step(1); assert.notStrictEqual(vid.checksum(), own, 'FIRE: other colours');
       C.exec('vid.knob', { ch: 0, j: 3, value: 0 }); vid.step(1); assert.strictEqual(vid.checksum(), own, 'OWN: as it was');
       // (43.16) every source has a page of its own now; WORDS needs words, CLIP a clip
-      assert.deepStrictEqual(vid.GENS.filter(g => !vid.KNOBS[g] || !vid.PRESETS[g]), [], 'every source its settings and presets');
+      assert.deepStrictEqual(vid.GENS.filter(g => g !== 'USER' && (!vid.KNOBS[g] || !vid.PRESETS[g])), [], 'every source its settings and presets (USER\'s are its design\'s, 43.20)');
       C.exec('vid.text', { ch: 0, value: 'ON THE AIR' }); C.exec('vid.clipTest', { slot: 0 }); C.exec('vid.clip', { ch: 0, value: 0 });
       for (const g of Object.keys(vid.KNOBS)) {
         C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf(g) }); C.exec('vid.knob', { ch: 0, j: 0, value: 0 }); vid.step(1); const a = vid.checksum();

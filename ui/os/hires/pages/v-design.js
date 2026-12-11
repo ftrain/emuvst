@@ -9,6 +9,8 @@ const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C, MC = window.S88Micro, A = window.S88App;
 const U = V.U;
 const clamp = Host.clamp;
+const KIT = () => A.designKit(); // (the tool's node kinds: the DSP-88's, or the VSE-88's pixel ones, 43.20)
+const pic = () => A.designTool() !== 'MUSIC EFFECT';
 V.add({ key: 'design', name: 'DESIGN', icon: 'pencil', tip: 'Design your own effects: patches of nodes, run in the DSP-88\'s microcode', draw });
 
 const LEFT = 196, RIGHT = 236, NW = 96, TH = 14, ROW = 12; // the columns; a node's width, its title, a socket's row
@@ -16,7 +18,7 @@ const AUDIO = 'amber', CTRL = 't4';
 const pan = { prog: -1, x: 0, y: 0 }; // (the board's view: where it is panned to, for the design shown)
 /** a node's box at the patch's origin: its height from its sockets
  * @param {MicroNode} n */
-const nodeH = n => { const T = MC.NODES[n.type]; return TH + 4 + Math.max(1, T.ins.length, T.outs.length) * ROW; };
+const nodeH = n => { const T = KIT().NODES[n.type]; return TH + 4 + Math.max(1, T.ins.length, T.outs.length) * ROW; };
 /** @param {MicroNode} n @param {number} i @param {boolean} out @param {number} ox @param {number} oy */
 const sock = (n, i, out, ox, oy) => ({ x: ox + (n.x || 0) + (out ? NW : 0), y: oy + (n.y || 0) + TH + 4 + i * ROW + ROW / 2 });
 
@@ -45,20 +47,23 @@ function tools(x, y, w, h) {
   const tool = A.DESIGN_TOOLS[U.design.tool];
   if (!tool || !tool.ready) return;
   if (U.design.tool === 0) { V.designGenre.list(x, y + 6 * 20 + 34, w, h - (6 * 20 + 34)); return; } // (its genres, where an effect's designs are)
-  const y2 = y + 6 * 20 + 34, list = /** @type {MicroProg[]} */ (/** @type {any} */ (M.song).micro || []);
+  const y2 = y + 6 * 20 + 34, here = A.designsHere(M.song), list = here.map(([, p]) => p), at = here.findIndex(([i]) => i === U.design.prog);
   const q = K.panel(x, y2, w, h - (y2 - y), 'DESIGNS', { icon: 'link' });
-  K.menuButton('dz.new', q.x, q.y, 70, 18, { cmd: 'design.newMenu', label: 'NEW', primary: true, menuW: 220, items: () => [{ cmd: 'design.new', args: {}, label: 'EMPTY: IN TO OUT' }].concat(A.DESIGN_FACTORY.map((f, i) => ({ cmd: 'design.new', args: { factory: i }, label: f.name }))) });
+  if (pic()) K.button('dz.new', q.x, q.y, 70, 18, { cmd: 'design.new', args: {}, label: 'NEW', primary: true });
+  else K.menuButton('dz.new', q.x, q.y, 70, 18, { cmd: 'design.newMenu', label: 'NEW', primary: true, menuW: 220, items: () => [{ cmd: 'design.new', args: {}, label: 'EMPTY: IN TO OUT' }].concat(A.DESIGN_FACTORY.map((f, i) => ({ cmd: 'design.new', args: { factory: i }, label: f.name }))) });
   K.button('dz.ren', q.x + 74, q.y, 22, 18, { cmd: 'design.rename', label: '' });
   K.button('dz.del', q.x + 100, q.y, 22, 18, { cmd: 'design.remove', label: '' });
   K.button('dz.use', q.x + 126, q.y, q.w - 126, 18, { cmd: 'design.use', label: 'USE', icon: null });
-  // the machine's own effects, opened as designs of yours: in microcode where ported, a native block where not yet
+  // the machine's own, opened as designs of yours: its effects (in microcode where ported, a native block where not
+  // yet); its sources and the clip's effects (VIDEO EFFECT); the wipe ROM's families (WIPE)
   K.menuButton('dz.open', q.x, q.y + 22, q.w, 18, { cmd: 'design.openMenu', label: 'OPEN THE MACHINE\'S', icon: 'folder', menuW: 220,
-    items: () => A.DESIGN_MACHINE.map((m, i) => ({ cmd: 'design.open', args: { value: i }, label: m.name, hint: m.ported ? 'MICROCODE' : 'NATIVE' })) });
+    items: () => A.designOpenOpts().map((o, i) => ({ cmd: 'design.open', args: { value: i }, label: o.label, hint: o.hint, tip: o.tip })) });
   const ly = q.y + 44, rows = Math.max(1, Math.floor((q.h - 48) / 18));
-  if (!list.length) { G.wrap('NO DESIGNS YET. NEW MAKES ONE: EMPTY, OR FROM ONE OF THE FACTORY\'S PATCHES. OPEN THE MACHINE\'S OPENS ONE OF ITS OWN EFFECTS.', q.w, 'small').forEach((s, i) => G.text(q.x, ly + 8 + i * 11, s, 'g5', 'small')); return; }
-  K.list('dz.list', q.x, ly, q.w, rows * 18, { n: list.length, rowH: 18, sel: U.design.prog, cmd: 'design.prog',
-    tip: i => list[i].error ? 'It does not compile. Open it to read why' : 'Open ' + list[i].name + ', ' + (list[i].cost || 0) + ' cycles a sample',
-    click: i => C.exec('design.prog', { value: i }),
+  if (!list.length) { G.wrap(pic() ? 'NO DESIGNS YET. NEW MAKES ONE TO START FROM. OPEN THE MACHINE\'S OPENS ONE OF ITS OWN.' : 'NO DESIGNS YET. NEW MAKES ONE: EMPTY, OR FROM ONE OF THE FACTORY\'S PATCHES. OPEN THE MACHINE\'S OPENS ONE OF ITS OWN EFFECTS.', q.w, 'small').forEach((s, i) => G.text(q.x, ly + 8 + i * 11, s, 'g5', 'small')); return; }
+  const unit = pic() ? ' cycles a pixel' : ' cycles a sample';
+  K.list('dz.list', q.x, ly, q.w, rows * 18, { n: list.length, rowH: 18, sel: at, cmd: 'design.prog',
+    tip: i => list[i].error ? 'It does not compile. Open it to read why' : 'Open ' + list[i].name + ', ' + (list[i].cost || 0) + unit,
+    click: i => C.exec('design.prog', { value: here[i][0] }),
     draw: (i, rx, ry, rw, rh, hv, sel) => { const pr = list[i]; G.text(rx + 4, ry + rh / 2, G.fit(pr.name, rw - 50, 'ui'), sel ? 'white' : 'ink', 'ui'); G.rtext(rx + rw - 4, ry + rh / 2, pr.error ? '!' : String(pr.cost || 0), pr.error ? 'rec' : sel ? 'white' : 'g5', 'small'); } });
 }
 
@@ -77,8 +82,8 @@ function patch(p, x, y, w, h) {
   if (!g) { G.wrap(p && p.ported ? 'THE MACHINE\'S OWN ' + p.ported + ', WRITTEN BY HAND IN ITS MICROCODE AND HELD BIT FOR BIT TO ITS C++. IT HAS NO PATCH TO EDIT: ITS PROGRAM IS BELOW. USE PUTS IT ON THE TRACK.'
     : 'NEW, ON THE LEFT, MAKES A DESIGN: THE TRACK IN AND OUT, THEN NODES BETWEEN.', r.w - 20, 'ui').forEach((s, i, l) => { G.text(r.x + 10, r.y + 20 + i * 16, s, 'g5', 'ui'); if (p && p.ported && i === l.length - 1) listing(r, r.y + 36 + l.length * 16); }); return; }
   // the add-a-node menu, by group
-  const types = A.DESIGN_NODE_TYPES;
-  K.menuButton('dz.add', r.x, r.y, 110, 18, { cmd: 'design.add', label: 'ADD A NODE', icon: 'plus', menuW: 200, items: () => types.map(t => ({ cmd: 'design.add', args: { type: t, x: pan.x + 120 + Math.floor(Math.random() * 12) * 8, y: pan.y + 40 + Math.floor(Math.random() * 16) * 8 }, label: t, hint: MC.NODES[t].group, tip: MC.NODES[t].about })) });
+  const types = A.designNodeTypes();
+  K.menuButton('dz.add', r.x, r.y, 110, 18, { cmd: 'design.add', label: 'ADD A NODE', icon: 'plus', menuW: 200, items: () => types.map(t => ({ cmd: 'design.add', args: { type: t, x: pan.x + 120 + Math.floor(Math.random() * 12) * 8, y: pan.y + 40 + Math.floor(Math.random() * 16) * 8 }, label: t, hint: KIT().NODES[t].group, tip: KIT().NODES[t].about })) });
   K.button('dz.rm', r.x + 114, r.y, 22, 18, { cmd: 'design.removeNode', args: { id: U.design.sel }, label: '' });
   if (U.design.wire) K.label('dz.wiring', r.x + 142, r.y + 9, r.w - 146, 'NOW AN INPUT: CLICK ONE (OR THE PATCH TO LET GO)', 'amber', 'small');
   // the board, and when the patch is bigger than it, a bar under it and beside it to pan
@@ -97,9 +102,9 @@ function patch(p, x, y, w, h) {
   // the cables, under the boxes
   for (const wr of g.wires) {
     const a = byId.get(wr.from), b = byId.get(wr.to); if (!a || !b) continue;
-    const oi = typeof wr.out === 'number' ? wr.out : MC.NODES[a.type].outs.findIndex(q => q[0] === wr.out), ii = typeof wr.in === 'number' ? wr.in : MC.NODES[b.type].ins.findIndex(q => q[0] === wr.in);
+    const oi = typeof wr.out === 'number' ? wr.out : KIT().NODES[a.type].outs.findIndex(q => q[0] === wr.out), ii = typeof wr.in === 'number' ? wr.in : KIT().NODES[b.type].ins.findIndex(q => q[0] === wr.in);
     if (oi < 0 || ii < 0) continue;
-    const s = sock(a, oi, true, ox, oy), e = sock(b, ii, false, ox, oy), kind = MC.NODES[a.type].outs[oi][1];
+    const s = sock(a, oi, true, ox, oy), e = sock(b, ii, false, ox, oy), kind = KIT().NODES[a.type].outs[oi][1];
     cable(s.x, s.y, e.x, e.y, kind === 'a' ? AUDIO : CTRL);
   }
   // the boxes
@@ -122,7 +127,7 @@ function cable(x0, y0, x1, y1, c) {
 }
 /** @param {MicroNode} n @param {number} ox @param {number} oy @param {number} px @param {number} py @param {number} pw @param {number} ph */
 function node(n, ox, oy, px, py, pw, ph) {
-  const T = MC.NODES[n.type], x = ox + (n.x || 0), y = oy + (n.y || 0), h = nodeH(n), on = U.design.sel === n.id;
+  const T = KIT().NODES[n.type], x = ox + (n.x || 0), y = oy + (n.y || 0), h = nodeH(n), on = U.design.sel === n.id;
   if (x > px + pw || y > py + ph || x + NW < px || y + h < py) return;
   /** a control only where the board shows it whole @param {number} rx @param {number} ry @param {number} rw @param {number} rh */
   const shown = (rx, ry, rw, rh) => rx >= px && ry >= py && rx + rw <= px + pw && ry + rh <= py + ph;
@@ -130,7 +135,7 @@ function node(n, ox, oy, px, py, pw, ph) {
   G.fill(x + 2, y + 2, NW, h, 'black');
   G.bevel(x, y, NW, h, true, on ? 'g13' : 'face'); G.frame(x - 1, y - 1, NW + 2, h + 2, on ? 'amber' : 'ink');
   G.fill(x, y, NW, TH, io ? 'g3' : T.group === 'CONTROL' ? CTRL : 'g5');
-  G.text(x + 4, y + TH / 2, G.fit(n.type === 'NATIVE' ? nativeName(n) : n.type + (n.type === 'KNOB' ? ' ' + (((n.p || {}).knob || 0) + 1) : ''), NW - 8, 'small'), 'white', 'small');
+  G.text(x + 4, y + TH / 2, G.fit(title(n), NW - 8, 'small'), 'white', 'small');
   // its title: select, and drag to move
   if (shown(x, y, NW, TH)) K.region(x, y, NW, TH, { id: 'dz.n.' + n.id, float: true, cursor: 'hand', cursorDrag: 'grabbing', cmd: 'design.move', tip: 'Click to choose this ' + n.type + ', drag to move it',
     down: (mx, my) => { C.exec('design.select', { id: n.id }); if (K.drag) /** @type {any} */ (K.drag).at = [mx - x, my - y]; },
@@ -151,6 +156,15 @@ function node(n, ox, oy, px, py, pw, ph) {
   });
 }
 
+/** a node's title: a native block's insert, a ROM wipe's name, a setting's or a knob's number
+ * @param {MicroNode} n */
+function title(n) {
+  const p = n.p || {};
+  if (n.type === 'NATIVE') return nativeName(n);
+  if (n.type === 'WIPE') return 'WIPE ' + A.designWipeName(Math.round(+(p.wipe || 0)));
+  if (n.type === 'SETTING') { const d = A.designProg(M.song), k = Math.round(+(p.k || 0)); return (d && d.knobs && d.knobs[k]) || 'SETTING ' + (k + 1); }
+  return n.type + (n.type === 'KNOB' ? ' ' + ((p.knob || 0) + 1) : '');
+}
 /** a native block's insert, by name ("FILTER HIGH" with its mode) @param {MicroNode} n */
 function nativeName(n) {
   const p = n.p || {}, nm = (MC.NATIVES[Math.round(+(p.fx || 0))] || ['NATIVE'])[0], m = Math.round(+(p.mode || 0)), t = M.INSERT_TYPES.find(x => x.name === nm);
@@ -161,11 +175,11 @@ function nativeName(n) {
 /** @param {MicroProg | null} p @param {number} x @param {number} y @param {number} w @param {number} h */
 function side(p, x, y, w, h) {
   const g = p && p.graph, n = g ? g.nodes.find(q => q.id === U.design.sel) : null;
-  const TOPH = n && MC.NODES[n.type].params.length > 5 ? 160 : 150; // (a native block's six settings)
+  const TOPH = n && KIT().NODES[n.type].params.length > 5 ? 160 : 150; // (a native block's six settings)
   const top = K.panel(x, y, w, TOPH, n ? n.type : 'THE NODE', { icon: 'hand' });
   if (!n) G.wrap('CLICK A NODE\'S TITLE: ITS SETTINGS SHOW HERE.', top.w, 'small').forEach((s, i) => G.text(top.x, top.y + 8 + i * 11, s, 'g5', 'small'));
   else {
-    const T = MC.NODES[n.type], lines = G.wrap(n.type === 'NATIVE' ? 'THE MACHINE\'S ' + nativeName(n) + ', IN ITS C++: P1..P4 ITS SETTINGS' : T.about, top.w, 'small').slice(0, T.params.length > 5 ? 1 : 3);
+    const T = KIT().NODES[n.type], lines = G.wrap(n.type === 'NATIVE' ? 'THE MACHINE\'S ' + nativeName(n) + ', IN ITS C++: P1..P4 ITS SETTINGS' : T.about, top.w, 'small').slice(0, T.params.length > 5 ? 1 : 3);
     lines.forEach((s, i) => G.text(top.x, top.y + 6 + i * 10, s, 'g5', 'small'));
     T.params.slice(0, 6).forEach((q, i) => {
       const yy = top.y + 10 + lines.length * 10 + i * 19, log = q[2] > 0 && q[3] / q[2] >= 100;
@@ -174,8 +188,10 @@ function side(p, x, y, w, h) {
         fmt: (/** @type {number} */ v) => n.type === 'NATIVE' && q[0] === 'fx' ? (MC.NATIVES[Math.round(v)] || ['?'])[0] : Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'K' : String(+(+v).toPrecision(3)), curve: log ? 'log' : undefined }));
     });
   }
-  // the four knobs, as the USER insert shows them
-  const ky = y + TOPH + 10, kp = K.panel(x, ky, w, 2 * 20 + 24, 'THE INSERT\'S KNOBS', { icon: 'pMix' });
+  // the four knobs, as the USER insert shows them; a picture design's eight settings, as VID's source page; a wipe's picture
+  const ky = y + TOPH + 10;
+  if (pic()) { side2(p, x, ky, w, y + h - ky); return; }
+  const kp = K.panel(x, ky, w, 2 * 20 + 24, 'THE INSERT\'S KNOBS', { icon: 'pMix' });
   const knobs = (p && p.knobs) || ['P1', 'P2', 'P3', 'P4'];
   for (let k = 0; k < 4; ++k) K.button('dz.k' + k, kp.x + (k % 2) * (kp.w / 2), kp.y + Math.floor(k / 2) * 20, kp.w / 2 - 2, 18, { cmd: 'design.knob', args: { k }, label: (k + 1) + ' ' + (knobs[k] || 'P' + (k + 1)), icon: null });
   // the price and the program
@@ -185,6 +201,65 @@ function side(p, x, y, w, h) {
   K.label('dz.cost', lp.x, lp.y + 6, lp.w, p.error ? 'DOES NOT COMPILE' : cost + ' CYCLES A SAMPLE  ·  ' + (p.code || []).length + ' STEPS', p.error ? 'rec' : 'ink', 'small');
   K.meter(lp.x, lp.y + 14, lp.w, 4, Math.min(1, cost / MC.CAPACITY), { bg: 'g8', pad: 0 });
   K.label('dz.load', lp.x, lp.y + 26, lp.w, 'THE SONG\'S DSP-88: ' + Math.round(100 * load / (M.DSP_CAPACITY || 1536)) + '%', 'g5', 'small');
+  const body = p.error ? G.wrap(p.error, lp.w, 'small') : A.designListing(M.song);
+  const room = Math.max(0, Math.floor((lp.h - 40) / 10));
+  body.slice(0, room).forEach((s, i) => G.text(lp.x, lp.y + 40 + i * 10, G.fit(s, lp.w, 'small'), p.error ? 'rec' : 'ink', 'small'));
+  if (body.length > room) G.text(lp.x, lp.y + 40 + room * 10, '… ' + (body.length - room) + ' MORE', 'g5', 'small');
+}
+
+// ======================================================================= a picture design (43.20): its look, its settings, its price
+const PV = { w: 80, h: 50 };
+/** @type {{ key: string, cv: { canvas: HTMLCanvasElement, put: (b: Uint8Array) => void } | null, at: number }} */
+const pv = { key: '', cv: null, at: -1 };
+// a colour round a wheel for an index (the preview's: VID draws it in the palette the design names)
+const hue = (/** @type {number} */ i) => { const h = (i & 255) / 256 * 6, f = h - Math.floor(h), q = 1 - f, k = Math.floor(h) % 6;
+  return /** @type {[number, number, number]} */ ([[1, f, 0], [q, 1, 0], [0, 1, f], [0, q, 1], [f, 0, 1], [1, 0, q]][k].map(v => Math.round(40 + v * 215))); };
+/** what it draws, at a quarter of the chip's size (each preview pixel the chip's at four times its place), by the core's
+ * interpreter: a source in a wheel of colours, an effect over a test card, a wipe as its ramp in greys
+ * @param {MicroProg} p @param {number} x @param {number} y @param {number} w @param {number} h */
+function preview(p, x, y, w, h) {
+  const PX = window.S88Pix;
+  if (!pv.cv) pv.cv = G.rgbaCanvas(PV.w, PV.h);
+  if (!pv.cv || !p.px || !p.px.length || p.error) { G.fill(x, y, w, h, 'black'); return; }
+  const moves = p.px.some(q => PX.OPS[q[0]][0] === 'IN' && [2, 3].includes(q[4] || 0)), t = moves ? Math.floor(Date.now() / 100) : 0;
+  const key = JSON.stringify(p.px) + p.kind + t;
+  if (key !== pv.key) {
+    pv.key = key;
+    const b = new Uint8Array(PV.w * PV.h * 4), card = (/** @type {number} */ sx, /** @type {number} */ sy) => ((sx >> 5) + (sy >> 5)) & 1 ? (sx * 255 / 320) | 0 : 128 + ((sy * 127 / 200) | 0);
+    const ctx = { t: t * 3, k: [0, 0, 0, 0, 0, 0, 0, 0], w: 320, h: 200, src: card, wipe: (/** @type {number} */ id, /** @type {number} */ sx, /** @type {number} */ sy) => ramp(id, sx, sy) };
+    for (let j = 0; j < PV.h; ++j) for (let i = 0; i < PV.w; ++i) {
+      const v = PX.run(p, ctx, i * 4, j * 4), o = (j * PV.w + i) * 4;
+      if (p.kind === 'WIPE') { const g = Math.max(0, Math.min(255, v)); b[o] = b[o + 1] = b[o + 2] = g; } else { const c = hue(v); b[o] = c[0]; b[o + 1] = c[1]; b[o + 2] = c[2]; }
+      b[o + 3] = 255;
+    }
+    pv.cv.put(b);
+  }
+  G.image(pv.cv.canvas, x, y, w, h);
+}
+// a ROM wipe's ramp for the preview: the chip's icon of it (64 x 40), read at the pixel
+/** @type {Map<number, Uint8Array | null>} */ const ramps = new Map();
+function ramp(/** @type {number} */ id, /** @type {number} */ sx, /** @type {number} */ sy) {
+  if (!ramps.has(id)) { const X = window.S88Vse; ramps.set(id, X && X.ready() ? X.wipeIcon(id, 80, 50) : null); }
+  const r = ramps.get(id); return r ? r[Math.min(49, (sy / 4) | 0) * 80 + Math.min(79, (sx / 4) | 0)] : 0;
+}
+/** @param {MicroProg | null} p @param {number} x @param {number} y @param {number} w @param {number} h */
+function side2(p, x, y, w, h) {
+  const wipe = A.designTool() === 'WIPE', ph = Math.round((w - 8) * 5 / 8) + 30;
+  const pp = K.panel(x, y, w, ph, wipe ? 'THE WIPE' : p && p.kind === 'FX' ? 'AN EFFECT, OVER A TEST CARD' : 'A SOURCE', { icon: 'pMix' });
+  if (p) preview(p, pp.x, pp.y, pp.w, pp.h - 4); else G.fill(pp.x, pp.y, pp.w, pp.h - 4, 'black');
+  let yy = y + ph + 10;
+  if (!wipe) { // the eight settings a channel playing it reads, named as VID's source page names them
+    const kp = K.panel(x, yy, w, 4 * 20 + 24, 'ITS SETTINGS ON VID', { icon: 'pMix' });
+    const knobs = (p && p.knobs) || [];
+    for (let k = 0; k < 8; ++k) K.button('dz.k' + k, kp.x + (k % 2) * (kp.w / 2), kp.y + Math.floor(k / 2) * 20, kp.w / 2 - 2, 18, { cmd: 'design.knob', args: { k }, label: (k + 1) + ' ' + (knobs[k] || 'K' + (k + 1)), icon: null });
+    yy += 4 * 20 + 34;
+  }
+  const lp = K.panel(x, yy, w, y + h - yy, 'MICROCODE', { icon: 'mMEMORY' });
+  if (!p) return;
+  const cost = p.cost || 0;
+  K.label('dz.cost', lp.x, lp.y + 6, lp.w, p.error ? 'DOES NOT COMPILE' : cost + ' CYCLES A PIXEL  ·  ' + (p.px || []).length + ' STEPS', p.error ? 'rec' : 'ink', 'small');
+  K.meter(lp.x, lp.y + 14, lp.w, 4, Math.min(1, cost / 8), { bg: 'g8', pad: 0 });
+  K.label('dz.load', lp.x, lp.y + 26, lp.w, wipe ? 'DRAWN ONCE, THEN A CYCLE A PIXEL' : 'THE VSE-88 HAS 8 CYCLES A PIXEL A FRAME', 'g5', 'small');
   const body = p.error ? G.wrap(p.error, lp.w, 'small') : A.designListing(M.song);
   const room = Math.max(0, Math.floor((lp.h - 40) / 10));
   body.slice(0, room).forEach((s, i) => G.text(lp.x, lp.y + 40 + i * 10, G.fit(s, lp.w, 'small'), p.error ? 'rec' : 'ink', 'small'));

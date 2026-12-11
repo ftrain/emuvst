@@ -11,7 +11,7 @@ const P64 = window.S88PNG;
 const A = window.S88App, C = window.S88C;
 const vid = A.vid = /** @type {VidApi} */ ({}); // (filled in below, and by os/hires/vid.js)
 // ======================================================================= the song's video (spec 43.5, 43.8)
-vid.GENS = ['BARS', 'PLASMA', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'WORDS', 'CLIP', 'GRID', 'SWOOP', 'GLOBE', 'FLARE', 'LASER'];
+vid.GENS = ['BARS', 'PLASMA', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'WORDS', 'CLIP', 'GRID', 'SWOOP', 'GLOBE', 'FLARE', 'LASER', 'USER'];
 // WORDS's type (43.10): the font from the chip's type ROM (the first four) or TYPE CARTRIDGE 1 (43.13: the next
 // eight), and its look. A song keeps the face by name, so it says which cartridge it needs.
 vid.FONTS = ['SANS', 'WIDE', 'SERIF', 'PIXEL', 'NEWS', 'ROUND', 'SCRIPT', 'TECHNO', 'SLAB', 'TERMINAL', 'SPORT', 'STENCIL'];
@@ -46,10 +46,21 @@ vid.MAX_CUES = 18;
 // a channel as a new song has it: channel 1 a PLASMA at full, the others ready and faded down
 vid.defChannel = i => ({ gen: ['PLASMA', 'BARS', 'CYCLE', 'BARS'][i], seed: i + 1, speed: 64, fader: i ? 0 : 255, blend: ['ADD', 'KEY', 'SCREEN', 'ADD'][i],
   mute: 0, solo: 0, env: { on: 0, a: 2, d: 6, s: 200, r: 12 }, x: 0, y: 0, zoom: 256, text: '', font: 'SANS', look: 'CHROME', clip: 0, loopA: 0, loopB: 0, ping: 0, trig: 'NOTES', level: 0, k: [0, 0, 0, 0, 0, 0, 0, 0],
-  rotX: 0, rotY: 0, rotZ: 0, eye: 256 }); // (43.19: the DVE, in degrees; the eye in pixels)
+  rotX: 0, rotY: 0, rotZ: 0, eye: 256, prog: -1, fx: -1, wprog: -1 }); // (43.19: the DVE, in degrees; the eye in pixels. 43.20: the designs its USER source, its effect and its wipe play, -1 none)
 vid.defMaster = () => ({ trails: 0, echo: 0, echoMix: 128, pulse: 0, depth: 32, scan: 0, screen: 'SHARP' });
 vid.defVideo = () => ({ fps: 30, channels: [0, 1, 2, 3].map(vid.defChannel), master: vid.defMaster(), cues: [], clips: [], kara: { on: 0, t: -1, bars: 1 } });
 vid.of = s => (s && s.video) || DEF;
+// the pixel microcode (43.20): the song's picture designs (DESIGN's VIDEO EFFECT and WIPE, in song.micro) of a kind
+// (GEN a source, FX an effect, WIPE a wipe), as [index, design]; a channel's three, as the chip's integers (null: none)
+vid.PIX_KINDS = ['GEN', 'FX', 'WIPE'];
+vid.pixDesigns = (s, kind) => (/** @type {MicroProg[]} */ ((/** @type {any} */ (s)).micro || [])).map((p, i) => /** @type {[number, MicroProg]} */ ([i, p])).filter(([, p]) => !!p && Array.isArray(p.px) && p.px.length > 0 && !p.error && p.kind === kind);
+vid.pixOf = (s, i) => {
+  const c = vid.chan(s, i), list = /** @type {MicroProg[]} */ ((/** @type {any} */ (s)).micro || []), PX = window.S88Pix;
+  return [c.gen === 'USER' ? c.prog : -1, c.fx, c.wprog].map((k, slot) => {
+    const p = k != null && k >= 0 ? list[/** @type {number} */ (k)] : null;
+    return p && PX && Array.isArray(p.px) && p.px.length && !p.error && p.kind === vid.PIX_KINDS[slot] ? PX.encode(p) : null;
+  });
+};
 const DEF = vid.defVideo();
 vid.chan = (s, i) => Object.assign({}, vid.defChannel(i), (vid.of(s).channels || [])[i] || {});
 vid.get = (s, i, key) => { const c = vid.chan(s, i); return key.startsWith('env.') ? Object.assign(/** @type {Record<string, number>} */ ({ on: 0, a: 2, d: 6, s: 200, r: 12 }), c.env)[key.slice(4)] : c[key]; };
@@ -226,6 +237,15 @@ vid.PRESETS = {
   GLOBE: [['OWN', [0, 0, 0, 0, 0], 64], ['THE NEWS', [220, 150, 200, 180, 5], 30], ['TINY', [90, 128, 40, 255, 6], 90], ['DENSE', [200, 100, 255, 80, 8], 50]],
   FLARE: [['OWN', [0, 0, 0, 0, 0], 64], ['SUNRISE', [8, 120, 1, 60, 12], 30], ['STAR', [4, 1, 2, 30, 6], 40], ['SWEEP', [12, 200, 1, 255, 4], 100]],
   LASER: [['OWN', [0, 0, 0, 0, 0], 64], ['STADIUM', [16, 200, 1, 255, 6], 90], ['TRIO', [3, 60, 2, 200, 1], 50], ['NIGHTCLUB', [8, 255, 1, 180, 3], 130]],
+};
+// the source page's settings of a channel: its generator's; a USER source's eight, named as its design names them (43.20)
+vid.knobList = (s, i) => {
+  const c = vid.chan(s, i);
+  if (c.gen !== 'USER') return vid.KNOBS[c.gen] || [];
+  const p = c.prog != null && c.prog >= 0 ? (/** @type {MicroProg[]} */ ((/** @type {any} */ (s)).micro || []))[c.prog] : null;
+  if (!p || !p.px || !p.px.some(q => q[0] === 1 && (q[4] || 0) >= 8)) return []; // (only a design that reads a setting shows them)
+  const used = new Set(p.px.filter(q => q[0] === 1 && (q[4] || 0) >= 8).map(q => (q[4] || 0) - 8));
+  return [0, 1, 2, 3, 4, 5, 6, 7].map(j => used.has(j) ? { label: String((p.knobs || [])[j] || 'K' + (j + 1)), max: 255, tip: 'A setting ' + p.name + ' reads, 0 to 255' } : { label: '', max: 255, tip: '', unused: 1 });
 };
 vid.knobs = (s, i) => { const k = (vid.chan(s, i).k || []).slice(0, 8); while (k.length < 8) k.push(0); return k.map(v => v | 0); };
 vid.knobOps = (s, i, j, v) => { const k = vid.knobs(s, i); k[j] = Math.max(0, Math.min(255, v | 0)); return vid.ops(s, i, 'k', k); };

@@ -21,7 +21,7 @@ const O = /** @type {Record<string, (a: any) => any[]>} */ ({
   'vid.libLen': () => ['MOST'].concat(vid.LIB_FRAMES.map(k => k + ' FRAMES')), 'vid.cueCh': () => ['1', '2', '3', '4'], 'vid.cueBcol': () => vid.BCOLS, 'vid.cueDo': () => vid.CUE_DO,
   'vid.wipeFam': () => Array.from({ length: vid.ready() ? vid.wipeFamilies() : 0 }, (_, f) => vid.familyName(f)),
   'vid.wipePage': () => Array.from({ length: wipePages() }, (_, p) => 'PAGE ' + (p + 1)),
-  'vid.knob': a => ((vid.KNOBS[vid.get(M.song, a.ch | 0, 'gen')] || [])[a.j | 0] || {}).opts || [],
+  'vid.knob': a => (vid.knobList(M.song, a.ch | 0)[a.j | 0] || {}).opts || [],
   'vid.boxBg': () => BL().BACKS, 'vid.boxKind': () => BL().KINDS, 'vid.boxFont': () => vid.FONTS.slice(0, vid.cartIn() ? 12 : 4), 'vid.boxLook': () => vid.LOOKS,
   'vid.boxMusic': () => BL().musics(), 'vid.boxLen': () => BL().LENS, 'vid.boxWipe': () => ['CUT'].concat(vid.WIPES),
   'vid.boxPre': a => { const b = BL().boxes()[a.n | 0]; return b ? BL().presetsOf(b).map((/** @type {any[]} */ p) => p[0]) : []; },
@@ -58,12 +58,15 @@ function pictureRows(/** @type {number} */ w, /** @type {number} */ room) {
   return rows;
 }
 function channelRows() {
-  const s = M.song, i = vid.ui().sel | 0, a = { ch: i }, gen = vid.get(s, i, 'gen'), list = vid.KNOBS[gen] || [], pre = vid.PRESETS[gen] || [], env = !!vid.get(s, i, 'env.on');
+  const s = M.song, i = vid.ui().sel | 0, a = { ch: i }, gen = vid.get(s, i, 'gen'), list = vid.knobList(s, i), pre = vid.PRESETS[gen] || [], env = !!vid.get(s, i, 'env.on');
   const rows = /** @type {any[]} */ ([chans(), { row: [pick('vid.gen', a, 'SOURCE'), btn('vid.random', a, pre.length ? 'RANDOM' : 'NEW SEED', 'dice')] }]);
   for (let k = 0; k < pre.length; k += 4) rows.push({ row: pre.slice(k, k + 4).map((p, j) => btn('vid.preset', { ch: i, k: k + j }, p[0], null)) });
   if (gen === 'WORDS') rows.push(field('vid.text', a, 49), { row: [pick('vid.font', a, 'FONT'), pick('vid.look', a, 'LOOK')] });
   if (gen === 'CLIP') rows.push(pick('vid.clip', a, 'CLIP'), { row: [num('vid.loopA', a, 'FROM'), num('vid.loopB', a, 'TO'), btn('vid.ping', a, 'PING-PONG', null)] });
-  list.forEach((d, j) => rows.push(d.opts ? pick('vid.knob', { ch: i, j }, d.label) : bar('vid.knob', { ch: i, j }, d.label, CHCOL[i], { min: 0, max: d.max, fmt: d.fmt || (v => String(v)) })));
+  if (gen === 'USER' && vid.pixDesigns(s, 'GEN').length) rows.push(pick('vid.prog', a, 'DESIGN')); // (43.20: the song's picture designs; DESIGN makes them on HI-RES)
+  if (vid.pixDesigns(s, 'FX').length) rows.push(pick('vid.fx', a, 'EFFECT'));
+  if (vid.pixDesigns(s, 'WIPE').length) rows.push(pick('vid.wprog', a, 'OWN WIPE'));
+  list.forEach((d, j) => d.unused ? null : rows.push(d.opts ? pick('vid.knob', { ch: i, j }, d.label) : bar('vid.knob', { ch: i, j }, d.label, CHCOL[i], { min: 0, max: d.max, fmt: d.fmt || (v => String(v)) })));
   rows.push({ head: 'IN THE PICTURE' }, pick('vid.blend', a, 'BLEND'), bar('vid.seed', a, 'SEED', CHCOL[i]), bar('vid.speed', a, 'SPEED', CHCOL[i]), bar('vid.x', a, 'X', CHCOL[i]), bar('vid.y', a, 'Y', CHCOL[i]), bar('vid.zoom', a, 'ZOOM', CHCOL[i]),
     bar('vid.rotX', a, 'ROT X', CHCOL[i]), bar('vid.rotY', a, 'ROT Y', CHCOL[i]), bar('vid.rotZ', a, 'ROT Z', CHCOL[i]), bar('vid.eye', a, 'EYE', CHCOL[i]));
   rows.push({ head: 'WHAT PLAYS IT' }, pick('vid.from', a, 'NOTES FROM'), { row: [btn('vid.env', a, 'ENVELOPE', 'smooth'), btn('vid.level', a, 'LEVEL', 'meter')] }, pick('vid.trig', a, 'STARTS ON'));
@@ -132,6 +135,7 @@ function wipesRows() {
   const pg = Math.max(0, Math.min(pages - 1, ui.page | 0)), shown = list.slice(pg * 12, pg * 12 + 12), cols = 4, now = K.now();
   const rows = /** @type {any[]} */ ([{ text: cue ? 'CUE ' + (k + 1) + ' · ' + vid.wipeName(cue.wipe | 0) : 'NO CUE: A WIPE TAPPED IS TRIED', col: 'ink' },
     { row: [Object.assign(pick('vid.wipeFam', {}, ''), { w: '2fr' }), pages > 1 ? pick('vid.wipePage', {}, '') : { label: list.length + ' WIPES', col: 'g5' }, btn('vid.wipeTry', { value: picked }, 'TRY', 'play')] }]);
+  if (cue && ((/** @type {number} */ (vid.get(M.song, cue.ch | 0, 'wprog'))) | 0) >= 0 && vid.get(M.song, cue.ch | 0, 'wprog') != null) rows.push(btn('vid.cueWipe', { k, value: -2 }, 'ITS OWN WIPE', null)); // (43.20: the channel's own, its design)
   if (cue) rows.push({ row: [num('vid.cueSoft', { k }, 'SOFT'), num('vid.cueBorder', { k }, 'EDGE'), pick('vid.cueBcol', { k }, ''), btn('vid.cueRev', { k }, '', 'flip')] });
   for (let j = 0; j < shown.length; j += cols) rows.push({ h: 40, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w) => {
     const cs = K.cols(x, w, Array(cols).fill('1fr'), 2);

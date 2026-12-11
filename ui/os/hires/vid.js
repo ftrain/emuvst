@@ -111,6 +111,8 @@ let textNow = ['', '', '', ''], titleNow = '', /** @type {string | null} */ craw
 // in PAINT reloads its slot alone, and only then. A clip whose frames and palette are the ones loaded, its colour
 // cycling or its card changed, sends its cycling alone, 43.18)
 /** @type {(VidClip | null)[] | null} */ let clipsIn = null;
+// the channels' pixel microcode (43.20) as last sent: a slot is sent again when its program changes
+let pixIn = ['', '', '', '', '', '', '', '', '', '', '', ''];
 const loadClips = (/** @type {Song} */ s) => {
   if (!clipsIn) clipsIn = [];
   for (let slot = 0; slot < vid.CLIP_SLOTS; ++slot) {
@@ -155,6 +157,7 @@ const push = (/** @type {Song} */ s0) => {
     set(P.WIPE, q.wipe); set(P.WIPE_POS, q.pos);
     const ed = play && !vid.override ? vid.cueEdge(s, i, pos) : { soft: 0, border: 0, bcol: 0xFFF, rev: 0 };
     set(P.WIPE_SOFT, ed.soft); set(P.WIPE_BORDER, ed.border); set(P.WIPE_BCOL, ed.bcol); set(P.WIPE_REV, ed.rev);
+    vid.pixOf(s, i).forEach((ints, slot) => { const key = ints ? ints.join(',') : ''; if (key !== pixIn[i * 3 + slot]) { pixIn[i * 3 + slot] = key; if (X.prog) X.prog(i, slot, ints); } });
     const tx = vid.textOf(s, i, play);
     if (tx !== textNow[i]) { textNow[i] = tx; chip().text(i, tx); }
   }
@@ -259,7 +262,7 @@ vid.step = (n = 1) => {
   const s = M.song;
   let fps = vid.of(s).fps === 25 ? 25 : 30;
   const wide = vid.of(M.song).wide ? 1 : 0;
-  if (fps !== fpsNow || wide !== wideNow) { { const d = chip().start(fps, wide); vid.W = d.w; vid.H = d.h; } wideNow = wide; cvs = null; fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; crawlNow = null; cartNow = -1; clipsIn = null; }
+  if (fps !== fpsNow || wide !== wideNow) { { const d = chip().start(fps, wide); vid.W = d.w; vid.H = d.h; } wideNow = wide; cvs = null; fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; crawlNow = null; cartNow = -1; clipsIn = null; pixIn = pixIn.map(() => ''); }
   let drew = 0;
   for (let i = 0; i < n; ++i) { push(s); followNotes(s); drew += chip().tick() ? 1 : 0; }
   if (drew) dirty = true;
@@ -320,7 +323,7 @@ vid.rgba = () => on() ? chip().rgba(true) : null;
 
  // (tests/ui/vid.js checks it against the chip's)
  
-vid.wipeName = (/** @type {number} */ i) => { i |= 0; if (wipeNames[i] == null && on()) wipeNames[i] = chip().wipeName(i); return wipeNames[i] || vid.WIPES[i] || 'WIPE ' + (i + 1); };
+vid.wipeName = (/** @type {number} */ i) => { i |= 0; if (i === -2) return 'ITS OWN'; if (wipeNames[i] == null && on()) wipeNames[i] = chip().wipeName(i); return wipeNames[i] || vid.WIPES[i] || 'WIPE ' + (i + 1); };
 vid.wipeFamilies = () => on() ? chip().wipeFamilies() : 1;
 vid.wipeFamily = (/** @type {number} */ i) => { i |= 0; if (wipeFams[i] == null && on()) wipeFams[i] = chip().wipeFamily(i); return wipeFams[i] | 0; };
 vid.familyName = (/** @type {number} */ f) => { f |= 0; if (famNames[f] == null && on()) famNames[f] = chip().familyName(f); return famNames[f] || 'CLASSIC'; };
