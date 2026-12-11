@@ -1,0 +1,31 @@
+spl 2
+# PIANO, of the GOSPEL family: 82 BPM, straight, 4/4, in F ION.
+# Run from an empty machine: node tools/genres.js piano
+use "genres"
+use "grooves"
+
+genre("PIANO", "GOSPEL")
+tempo(82, 0)
+meter("4/4")
+key("F", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I VI IV V I VI IV V")
+chorus("I VI IV V I VI IV V")
+bridge(cycle("UP45"))
+
+drums({K: "x.......x.......", S: backbeat(), H: "x.....x.x.....x."})
+themes(themes_gospel())
+
+drummer("DRUM:DRUM KIT", "STD", 7, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 1, 20, 0)
+chair3("SAMPLE:PIANO", "PIANO", "KEYS", "STAB", -5, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -21, 1)
+colour(0, "SOFT", 30, 60, 0, 0, 30, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 35, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "SOFT", 45, 60, 40, 0, 35, "TREM", 22, "8", -10)
+colour(3, "OFF", 0, 0, 20, 0, 70, "WOB", 12, "1", 8)
+rules(1, 0, 4, ["HUMAN", "LOCK", "LEAN", "HARM", "SPLIT"])
+
+began(1971, "New York", "stellate")
+placed(0.4807, 0.6057, "near GOSPEL", ["GOSPEL", "R&B 2", "NEW JACK 2", "BOY BAND", "R&B", "ALT R&B"])

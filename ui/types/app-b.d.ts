@@ -401,6 +401,7 @@ interface S88AppApi {
   designGenreLibItems(): MenuItem[];
   /** your genres read again and handed to the band */
   designGenreSync(): Promise<unknown>;
+  designGenreScript(g: BandGenre, o?: { drums?: string, themes?: string, cycles?: boolean, run?: string }): string; designGenreFile(name: string): string;
   DESIGN_GENRE: {
     LANES: string; LANE_NAMES: string[]; THEMES: string[]; ROWS: string[]; KEYS: string[]; DEGREES: string[]; SECTIONS: string[];
     CHOICES: { f: string; label: string; list: string[]; names?: string[]; tip: string }[];

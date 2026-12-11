@@ -1,0 +1,31 @@
+spl 2
+# MAHRAGANAT, of the TRAP family: 108 BPM, straight, 4/4, in C# PHR.
+# Run from an empty machine: node tools/genres.js mahraganat
+use "genres"
+use "grooves"
+
+genre("MAHRAGANAT", "TRAP")
+tempo(108, 0)
+meter("4/4")
+key("C#", "PHR", "PHR")
+harmony("PLAIN", "NONE")
+form("DANCE", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: "x.....x.x.......", S: "..x.x.....x.x.x.", H: sixteenths()})
+themes(themes_trap())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 16, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 14, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "LINE", -1, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -12, 0)
+colour(0, "SOFT", 40, 70, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 50, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 40, 40, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 30, 45, "VIB", 2, "FREE", 12)
+rules(1, 0, 6, ["ROLLS", "SQUARE"])
+
+began(2021, "Cairo", "stellate")
+placed(0.6109, 0.6512, "parents", ["TRAP"])

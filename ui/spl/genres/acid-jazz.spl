@@ -1,0 +1,31 @@
+spl 2
+# ACID JAZZ, of the FUNK family: 104 BPM, swung 38, 4/4, in E AEO.
+# Run from an empty machine: node tools/genres.js acid-jazz
+use "genres"
+use "grooves"
+
+genre("ACID JAZZ", "FUNK")
+tempo(104, 38)
+meter("4/4")
+key("E", "AEO", "BLUES")
+harmony("NINE", "NONE")
+form("DANCE", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: "x.....x..x....x.", S: "....x.......x..x", H: "x.xxx.x.xxx.x.xx"})
+themes(themes_funk())
+
+drummer("DRUM:DRUM KIT", "STD", 2, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 14, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", 6, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -7, 0)
+colour(0, "SOFT", 50, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 65, 100, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 45, 90, 0, 0, 20, "TREM", 35, "8", -12)
+colour(3, "SOFT", 60, 90, 0, 25, 25, "VIB", 1, "FREE", 12)
+rules(0, 0, 4, ["HUMAN", "LOCK", "SQUARE"])
+
+began(1988, "London", "stellate")
+placed(0.6883, 0.4284, "parents", ["FUNK", "ALT HIP-HOP", "PSYCH FUNK", "JAZZ RAP", "GO-GO", "CONSCIOUS"])

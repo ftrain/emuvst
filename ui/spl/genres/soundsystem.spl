@@ -1,0 +1,31 @@
+spl 2
+# SOUNDSYSTEM, of the REGGAETON family: 92 BPM, swung 50, 4/4, in D MIX.
+# Run from an empty machine: node tools/genres.js soundsystem
+use "genres"
+use "grooves"
+
+genre("SOUNDSYSTEM", "REGGAETON")
+tempo(92, 50)
+meter("4/4")
+key("D", "MIX", "BLUES")
+harmony("SEVENS", "DEG")
+form("DANCE", 8)
+verse("I I IV V")
+chorus("I I IV V")
+bridge(cycle("RELMIN"))
+
+drums({K: "x.....x.x.....x.", S: backbeat(), H: "x..xx..xx..xx..x"})
+themes(themes_reggaeton())
+
+drummer("DRUM:DRUM KIT", "STD", 6, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 16, 0)
+chair3("FM6:SAX", "SAX", "HORN", "STAB", 5, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -8, 1)
+colour(0, "SOFT", 45, 80, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 50, 80, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 50, 80, 0, 25, 25, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 20, 20, 35, "VIB", 1, "FREE", 8)
+rules(0, 0, 5, ["LOCK", "SQUARE"])
+
+began(1950, "Kingston", "stellate")
+placed(0.3168, 0.6627, "parents", ["REGGAETON", "PUNJABI POP"])

@@ -1,0 +1,31 @@
+spl 2
+# MARIACHI, a family of its own: 160 BPM, straight, 3/4, in D ION.
+# Run from an empty machine: node tools/genres.js mariachi
+use "genres"
+use "grooves"
+
+genre("MARIACHI", "")
+tempo(160, 0)
+meter("3/4")
+key("D", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("IV"))
+chorus(cycle("TANGO"))
+bridge(cycle("UP45"))
+
+drums({})
+themes(themes_mariachi())
+
+drummer("DRUM:PERC KIT", "PERC", -3, 0)
+bass("PHYS:PLUCK", "BASS", 0, 10, 0)
+chair3("PHYS:PLUCK", "VIHUELA", "GUITAR", "STAB", 23, 0)
+lead("FM6:TRUMPET", "TRUMPETS", "HORN", "AABB", "NYLON", 0, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 10, 35, "VIB", 2, "FREE", 12)
+rules(0, 0, 3, ["HUMAN", "HARM", "SQUARE", "NOKIT"])
+
+began(1950, "Guadalajara", "stellate")
+placed(0.2571, 0.6974, "parents", ["NATIONALISM"])

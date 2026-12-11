@@ -1,0 +1,31 @@
+spl 2
+# ROOTS ROCK, of the BLUES family: 128 BPM, straight, 4/4, in G ION.
+# Run from an empty machine: node tools/genres.js roots-rock
+use "genres"
+use "grooves"
+
+genre("ROOTS ROCK", "BLUES")
+tempo(128, 0)
+meter("4/4")
+key("G", "ION", "ION")
+harmony("PLAIN", "SEMI")
+form("BLUES", 12)
+verse("I IV I IV I IV V I")
+chorus("I IV I IV I IV V I")
+bridge(cycle("TWELVE"))
+
+drums({K: "x.....x.x.x...x.", S: backbeat(), H: eighths()})
+themes(themes_blues())
+
+drummer("DRUM:DRUM KIT", "STD", 0, 0)
+bass("TRIO:FAT BASS", "BASS", 0, 12, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 19, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "CRUNCH", -12, 0)
+colour(0, "SOFT", 35, 70, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 15, 0, 35, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 45, 60, 0, 15, 40, "VIB", 2, "FREE", 10)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1969, "Berkeley", "stellate")
+placed(0.4285, 0.4418, "parents", ["BLUES", "ENGLISHPSYCH", "GARAGE ROCK", "PROTO-PUNK", "DEADPAN GLAM", "PROG FOLK"])

@@ -1,0 +1,31 @@
+spl 2
+# R&B, of the GOSPEL family: 72 BPM, straight, 4/4, in F ION.
+# Run from an empty machine: node tools/genres.js r_b
+use "genres"
+use "grooves"
+
+genre("R&B", "GOSPEL")
+tempo(72, 0)
+meter("4/4")
+key("F", "ION", "ION")
+harmony("SEVENS", "DEG")
+form("SONG", 8)
+verse("I III VI IV")
+chorus("I III VI IV")
+bridge(cycle("UP45"))
+
+drums({K: "x..x......x.....", S: backbeat(), H: "x..x.x..x..x..x.", R: "........x......."})
+themes(themes_gospel())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 19, 1)
+bass("ANALOG:ACID", "303", 0, 4, 0)
+chair3("FM6:TINE EP", "E.PIANO", "KEYS", "STAB", -3, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -19, 1)
+colour(0, "SOFT", 30, 60, 0, 0, 30, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 35, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "SOFT", 45, 60, 40, 0, 35, "TREM", 22, "8", -10)
+colour(3, "OFF", 0, 0, 20, 0, 70, "WOB", 12, "1", 8)
+rules(1, 0, 4, ["HUMAN", "LOCK", "LEAN", "HARM", "SPLIT", "ACID"])
+
+began(1994, "Philadelphia", "stellate")
+placed(0.4193, 0.5972, "near GOSPEL", ["GOSPEL", "ALT R&B", "NEW JACK 2", "PHILLYSOUL", "BOY BAND", "R&B 2"])

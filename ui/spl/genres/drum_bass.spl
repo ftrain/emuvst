@@ -1,0 +1,31 @@
+spl 2
+# DRUM+BASS, a family of its own: 172 BPM, straight, 4/4, in F AEO.
+# Run from an empty machine: node tools/genres.js drum_bass
+use "genres"
+use "grooves"
+
+genre("DRUM+BASS", "")
+tempo(172, 0)
+meter("4/4")
+key("F", "AEO", "AEO")
+harmony("SEVENS", "DEG")
+form("DANCE", 16)
+verse(cycle("ONE"))
+chorus(cycle("MINVAMP"))
+bridge(cycle("MINVAMP"))
+
+drums({K: "x.........xx....", S: "....x..x....x.x.", H: eighths()})
+themes(["1---------1-----", "1---------------", "5-------3---2---"])
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 9, 1)
+bass("ANALOG:SUB BASS", "SUB", 0, -11, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "KEYS", "STAB", -20, 0)
+lead("FM6:BELL", "BELLS", "KEYS", "LONG", "NONE", 4, 2)
+colour(0, "SOFT", 50, 90, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "WOB", 25, "4", 0)
+colour(2, "FLANG", 30, 80, 30, 30, 80, "WOB", 20, "4BAR", -12)
+colour(3, "OFF", 0, 0, 0, 60, 80, "NONE", 0, "FREE", 14)
+rules(1, 0, 6, ["LOCK"])
+
+began(1994, "London", "stellate")
+placed(0.9845, 0.6469, "near DRUM+BASS", [])

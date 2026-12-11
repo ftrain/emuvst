@@ -1,0 +1,31 @@
+spl 2
+# VAPORWAVE, of the AMBIENT family: 88 BPM, straight, 4/4, in D AEO.
+# Run from an empty machine: node tools/genres.js vaporwave
+use "genres"
+use "grooves"
+
+genre("VAPORWAVE", "AMBIENT")
+tempo(88, 0)
+meter("4/4")
+key("D", "AEO", "AEO")
+harmony("PLAIN", "DEG")
+form("DANCE", 8)
+verse("IV V III VI")
+chorus("IV V III VI")
+bridge(cycle("FOUR"))
+
+drums(drums_vaporwave())
+themes(themes_ambient())
+
+drummer("DRUM:DRUM KIT", "STD", -4, 0)
+bass("TRIO:FAT BASS", "BASS", 0, 10, 0)
+chair3("ANALOG:PWM STR", "STRINGS", "SYNTH", "STAB", -20, 0)
+lead("FM6:TINE EP", "SYNTH", "SYNTH", "LONG", "NONE", 15, 2)
+colour(0, "OFF", 0, 0, 0, 60, 90, "NONE", 0, "FREE", 0)
+colour(1, "CHOR", 60, 100, 0, 0, 60, "NONE", 0, "FREE", 0)
+colour(2, "FLANG", 30, 80, 40, 30, 90, "WOB", 25, "4BAR", -15)
+colour(3, "OFF", 0, 0, 0, 75, 100, "VIB", 1, "FREE", 15)
+rules(1, 0, 2, [])
+
+began(2011, "Portland", "stellate")
+placed(0.3736, 0.5945, "map", ["AMBIENT", "ZODIAK", "ART ROCK", "DRAMASCORE", "DUNGEONSYNTH", "POST-ROCK"])

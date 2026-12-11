@@ -1,0 +1,31 @@
+spl 2
+# DESCARGA, of the COUNTRY family: 120 BPM, straight, 4/4, in G MIX.
+# Run from an empty machine: node tools/genres.js descarga
+use "genres"
+use "grooves"
+
+genre("DESCARGA", "COUNTRY")
+tempo(120, 0)
+meter("4/4")
+key("G", "MIX", "ION")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse("I V I V")
+chorus("I V I V")
+bridge(cycle("UP45"))
+
+drums({K: "x.....x...x.....", S: backbeat(), R: "x.x..x..x.x..x..", T: "...x..x....x..x."})
+themes(themes_country())
+
+drummer("DRUM:DRUM KIT", "STD", -7, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 11, 0)
+chair3("SAMPLE:PIANO", "PIANO", "KEYS", "STAB", -11, 1)
+lead("FM6:TRUMPET", "TRUMPET", "HORN", "VARY", "NONE", 4, 1)
+colour(0, "OFF", 0, 0, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(3, "OFF", 0, 0, 0, 15, 35, "VIB", 1, "FREE", 8)
+rules(1, 0, 4, ["HUMAN", "LEAN", "HARM"])
+
+began(1957, "Havana", "stellate")
+placed(0.2571, 0.6974, "parents", ["COUNTRY", "BOLERO", "MAMBO", "HABANERA", "MAXIXE", "TROT"])

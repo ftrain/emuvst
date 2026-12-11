@@ -1,0 +1,31 @@
+spl 2
+# NEWS THEME, of the CHIP family: 128 BPM, straight, 4/4, in C AEO.
+# Run from an empty machine: node tools/genres.js news-theme
+use "genres"
+use "grooves"
+
+genre("NEWS THEME", "CHIP")
+tempo(128, 0)
+meter("4/4")
+key("C", "AEO", "AEO")
+harmony("PLAIN", "DEG")
+form("DANCE", 8)
+verse("I VI III VII")
+chorus("I VI III VII")
+bridge(cycle("RELMIN"))
+
+drums({K: four(), C: backbeat(), H: offbeats(), T: "x.........x....."})
+themes(themes_chip())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", -5, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 17, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "LINE", 15, 0)
+lead("ANALOG:POLY BRASS", "HORNS", "HORN", "VARY", "NONE", -4, 2)
+colour(0, "CRUSH", 80, 80, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "CRUSH", 70, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CRUSH", 75, 80, 0, 40, 10, "NONE", 0, "FREE", -12)
+colour(3, "CRUSH", 60, 60, 0, 25, 10, "VIB", 2, "FREE", 12)
+rules(1, 0, 4, [])
+
+began(2006, "New York", "stellate")
+placed(0.6463, 0.7057, "near CHIP", ["CHIP", "NEWS FANFARE"])

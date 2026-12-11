@@ -1,0 +1,31 @@
+spl 2
+# FUNK ROCK, of the FUNK family: 95 BPM, straight, 4/4, in E AEO.
+# Run from an empty machine: node tools/genres.js funk-rock
+use "genres"
+use "grooves"
+
+genre("FUNK ROCK", "FUNK")
+tempo(95, 0)
+meter("4/4")
+key("E", "AEO", "BLUES")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("VII I I III")
+chorus("VII I I III")
+bridge(cycle("UP45"))
+
+drums({K: "x..x.x..x..x..x.", S: "....x..x.x..x..x", H: eighths()})
+themes(themes_funk())
+
+drummer("DRUM:DEEP KIT", "DEEP", 6, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 13, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 34, 1)
+lead("VOICE:CHOIR AAH", "CHOIR", "SINGER", "HOLD", "WAH", -10, 0)
+colour(0, "SOFT", 50, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 65, 100, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 45, 90, 0, 0, 20, "TREM", 35, "8", -12)
+colour(3, "SOFT", 60, 90, 0, 25, 25, "VIB", 1, "FREE", 12)
+rules(0, 0, 4, ["HUMAN", "LOCK", "SQUARE"])
+
+began(1984, "Los Angeles", "stellate")
+placed(0.6273, 0.6324, "parents", ["FUNK", "BLOCKPARTY", "AMENBREAK", "RETROFUNKPOP", "DEEP FUNK", "EURODISCO"])

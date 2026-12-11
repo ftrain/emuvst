@@ -1,0 +1,31 @@
+spl 2
+# WEST SWING, of the SWING family: 116 BPM, swung 62, 4/4, in F ION.
+# Run from an empty machine: node tools/genres.js west-swing
+use "genres"
+use "grooves"
+
+genre("WEST SWING", "SWING")
+tempo(116, 62)
+meter("4/4")
+key("F", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("HEAD", 8)
+verse("I IV V I")
+chorus("I IV V I")
+bridge(cycle("TWOFIVE"))
+
+drums(drums_west_swing())
+themes(themes_swing())
+
+drummer("DRUM:DRUM KIT", "STD", -7, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 1, 20, 0)
+chair3("FM6:TRUMPET", "TRUMPET", "HORN", "STAB", 3, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -15, 0)
+colour(0, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 25, 50, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -12)
+colour(3, "SOFT", 40, 60, 0, 10, 35, "VIB", 1, "FREE", 12)
+rules(0, 1, 3, ["HUMAN", "LEAN", "HARM", "SPLIT"])
+
+began(1940, "Tulsa", "stellate")
+placed(0.2248, 0.7008, "near SWING", ["SWING", "SHIDAIQU", "HOT SWING", "SWEET BAND", "CRIME JAZZ", "TSABA-TSABA"])

@@ -1,0 +1,31 @@
+spl 2
+# DANCEHALL, a family of its own: 96 BPM, straight, 4/4, in G AEO.
+# Run from an empty machine: node tools/genres.js dancehall
+use "genres"
+use "grooves"
+
+genre("DANCEHALL", "")
+tempo(96, 0)
+meter("4/4")
+key("G", "AEO", "AEO")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("MINVAMP"))
+chorus(cycle("SYNTH"))
+bridge(cycle("RELMIN"))
+
+drums({K: "x..x...x..x.....", S: "...x..x....x..x.", H: eighths()})
+themes(["1-.1-...6-.6-...", "..3...3...3...3.", "5-5-.4-3-..1-3-."])
+
+drummer("DRUM:DEEP KIT", "80", 6, 0)
+bass("ANALOG:SUB BASS", "BASS", 0, -6, 0)
+chair3("ANALOG:PLUCK", "SYNTH", "SYNTH", "STAB", -1, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -13, 0)
+colour(0, "SOFT", 40, 70, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 50, 80, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 30, 30, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 30, 35, "VIB", 1, "FREE", 8)
+rules(0, 0, 5, ["LOCK", "SQUARE"])
+
+began(1985, "Kingston", "stellate")
+placed(0.612, 0.6836, "parents", [])

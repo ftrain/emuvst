@@ -1,0 +1,31 @@
+spl 2
+# MADCHESTER, of the HOUSE family: 122 BPM, swung 30, 4/4, in A MIX.
+# Run from an empty machine: node tools/genres.js madchester
+use "genres"
+use "grooves"
+
+genre("MADCHESTER", "HOUSE")
+tempo(122, 30)
+meter("4/4")
+key("A", "MIX", "MIX")
+harmony("PLAIN", "DEG")
+form("DANCE", 16)
+verse("I VII IV I")
+chorus("I VII IV I")
+bridge(cycle("MINVAMP"))
+
+drums({K: "x..x..x.x....x..", S: "....x.....x.x...", H: "x.xxx.xxx.xxx.x."})
+themes(themes_house())
+
+drummer("DRUM:DEEP KIT", "DEEP", 10, 0)
+bass("TRIO:FAT BASS", "BASS", 0, 10, 0)
+chair3("WHEEL:JAZZ PERC", "ORGAN", "KEYS", "STAB", 1, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", 0, 0)
+colour(0, "SOFT", 45, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 55, 100, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 50, 80, 20, 0, 30, "TREM", 25, "8", -10)
+colour(3, "CHOR", 60, 100, 0, 45, 35, "NONE", 0, "FREE", 12)
+rules(1, 0, 5, [])
+
+began(1990, "Manchester", "stellate")
+placed(0.7194, 0.5703, "parents", ["HOUSE", "BAGGY", "NU JAZZ", "KWAITO", "COUPE-DECALE", "GQOM"])

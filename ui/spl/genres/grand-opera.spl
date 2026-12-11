@@ -1,0 +1,31 @@
+spl 2
+# GRAND OPERA, of the TANGO family: 130 BPM, straight, 4/4, in D ION.
+# Run from an empty machine: node tools/genres.js grand-opera
+use "genres"
+use "grooves"
+
+genre("GRAND OPERA", "TANGO")
+tempo(130, 0)
+meter("4/4")
+key("D", "ION", "AEO")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse("I IV V I VI IV V I")
+chorus("I IV V I VI IV V I")
+bridge(cycle("TANGO"))
+
+drums(drums_tango())
+themes(themes_tango())
+
+drummer("DRUM:DRUM KIT", "STD", -7, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 17, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "STAB", -4, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "AABB", "NONE", -12, 0)
+colour(0, "OFF", 0, 0, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 30, 50, 20, 0, 35, "TREM", 14, "8", 10)
+rules(0, 1, 3, ["HUMAN", "LEAN"])
+
+began(1831, "Paris", "stellate")
+placed(0.1939, 0.9323, "parents", ["TANGO", "ISKELMA", "PAVANE", "CONTRADANZA"])

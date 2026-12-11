@@ -1,0 +1,31 @@
+spl 2
+# POWER POP, of the ROCK family: 130 BPM, straight, 4/4, in E ION.
+# Run from an empty machine: node tools/genres.js power-pop
+use "genres"
+use "grooves"
+
+genre("POWER POP", "ROCK")
+tempo(130, 0)
+meter("4/4")
+key("E", "ION", "ION")
+harmony("PLAIN", "SEMI")
+form("SONG", 8)
+verse("I II IV I")
+chorus("I II IV I")
+bridge(cycle("UP45"))
+
+drums(drums_jangle_pop())
+themes(themes_rock())
+
+drummer("DRUM:DRUM KIT", "STD", -1, 0)
+bass("TRIO:FAT BASS", "BASS", 0, 6, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 13, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "CRUNCH", -7, 0)
+colour(0, "HARD", 45, 60, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "FUZZ", 55, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "SOFT", 75, 100, 40, 0, 25, "TREM", 30, "8", -12)
+colour(3, "FUZZ", 80, 100, 0, 35, 30, "VIB", 1, "FREE", 12)
+rules(0, 0, 6, ["HUMAN", "LOCK"])
+
+began(1972, "Memphis", "stellate")
+placed(0.4255, 0.4649, "parents", ["ROCK", "KHMERROCK", "ANADOLUROCK", "COASTROCK", "WORLDBEAT", "JANGLE POP"])

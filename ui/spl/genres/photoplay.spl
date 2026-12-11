@@ -1,0 +1,31 @@
+spl 2
+# PHOTOPLAY, of the FADO family: 100 BPM, straight, 4/4, in E HAR.
+# Run from an empty machine: node tools/genres.js photoplay
+use "genres"
+use "grooves"
+
+genre("PHOTOPLAY", "FADO")
+tempo(100, 0)
+meter("4/4")
+key("E", "HAR", "AEO")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse("I I IV V I VI V I")
+chorus("I I IV V I VI V I")
+bridge(cycle("TANGO"))
+
+drums({})
+themes(themes_fado())
+
+drummer("DRUM:PERC KIT", "PERC", -4, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 14, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "LINE", -10, 0)
+lead("SAMPLE:PIANO", "PIANO", "KEYS", "LONG", "NONE", -7, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 10, 40, "VIB", 2, "FREE", 10)
+rules(0, 1, 3, ["HUMAN", "LEAN", "NOKIT"])
+
+began(1913, "Cleveland", "stellate")
+placed(0.208, 0.8671, "parents", ["FADO", "ETUDE", "PIANO SONATA", "ROMANTIC", "NOCTURNE", "FURNITURE"])

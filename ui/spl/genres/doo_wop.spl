@@ -1,0 +1,31 @@
+spl 2
+# DOO-WOP, a family of its own: 64 BPM, straight, 12/8, in C ION.
+# Run from an empty machine: node tools/genres.js doo_wop
+use "genres"
+use "grooves"
+
+genre("DOO-WOP", "")
+tempo(64, 0)
+meter("12/8")
+key("C", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse(cycle("FIFTIES"))
+chorus(cycle("FIFTIES"))
+bridge(cycle("UP45"))
+
+drums({K: "x.....x.....", S: "...x.....x..", H: "x..x..x..x.."})
+themes(["1--5--6--5--", "333333333333", "3--2-1--5---"])
+
+drummer("DRUM:DRUM KIT", "STD", 2, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 18, 0)
+chair3("SAMPLE:PIANO", "PIANO", "KEYS", "STAB", -17, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "AABB", "NONE", -15, 1)
+colour(0, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -10)
+colour(3, "OFF", 0, 0, 20, 10, 50, "VIB", 1, "FREE", 8)
+rules(0, 0, 3, ["HUMAN", "LEAN", "HARM", "SPLIT"])
+
+began(1955, "Harlem", "stellate")
+placed(0.3949, 0.5713, "parents", [])

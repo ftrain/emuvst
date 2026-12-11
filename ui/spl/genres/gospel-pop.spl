@@ -1,0 +1,31 @@
+spl 2
+# GOSPEL POP, of the SYNTHPOP family: 119 BPM, straight, 4/4, in D ION.
+# Run from an empty machine: node tools/genres.js gospel-pop
+use "genres"
+use "grooves"
+
+genre("GOSPEL POP", "SYNTHPOP")
+tempo(119, 0)
+meter("4/4")
+key("D", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I IV VI V I IV V V")
+chorus("I IV VI V I IV V V")
+bridge(cycle("UP45"))
+
+drums({K: "x.......x.......", S: backbeat(), C: backbeat(), H: eighths(), O: "..............x."})
+themes(themes_synthpop())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 11, 1)
+bass("ANALOG:MOOG BASS", "BASS", 0, 3, 0)
+chair3("VOICE:CHOIR AAH", "CHOIR", "SINGER", "STAB", -25, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -10, 0)
+colour(0, "SOFT", 40, 80, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 40, 90, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 100, 30, 30, 40, "NONE", 0, "FREE", -14)
+colour(3, "SOFT", 40, 70, 0, 40, 40, "VIB", 1, "FREE", 12)
+rules(1, 0, 5, [])
+
+began(1985, "New York", "stellate")
+placed(0.5051, 0.6038, "parents", ["SYNTHPOP", "FM POP", "CCM", "ELECTROPOP", "SYNTH SOUL", "SYNTHDUO"])

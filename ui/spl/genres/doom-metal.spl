@@ -1,0 +1,31 @@
+spl 2
+# DOOM METAL, of the BLUES family: 76 BPM, straight, 4/4, in G AEO.
+# Run from an empty machine: node tools/genres.js doom-metal
+use "genres"
+use "grooves"
+
+genre("DOOM METAL", "BLUES")
+tempo(76, 0)
+meter("4/4")
+key("G", "AEO", "PMAJ")
+harmony("PLAIN", "NONE")
+form("BLUES", 12)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums(drums_doom_metal())
+themes(themes_blues())
+
+drummer("DRUM:DEEP KIT", "DEEP", 13, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 32, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", -14, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -5, 0)
+colour(0, "SOFT", 35, 70, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 15, 0, 35, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 45, 60, 0, 15, 40, "VIB", 2, "FREE", 10)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1986, "Stockholm", "stellate")
+placed(0.4562, 0.1484, "near BLUES", ["BLUES", "BATCAVE GOTH", "SYMPH METAL", "ROCK & ROLL", "OUTLAW CTRY", "GLAM ROCK"])

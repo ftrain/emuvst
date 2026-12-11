@@ -1,0 +1,31 @@
+spl 2
+# TSABA-TSABA, of the SWING family: 138 BPM, straight, 4/4, in F ION.
+# Run from an empty machine: node tools/genres.js tsaba_tsaba
+use "genres"
+use "grooves"
+
+genre("TSABA-TSABA", "SWING")
+tempo(138, 0)
+meter("4/4")
+key("F", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("HEAD", 8)
+verse("I IV V I")
+chorus("I IV V I")
+bridge(cycle("TWOFIVE"))
+
+drums(drums_jangle_pop())
+themes(themes_swing())
+
+drummer("DRUM:DRUM KIT", "STD", -7, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 15, 0)
+chair3("FM6:SAX", "SAX", "HORN", "STAB", 4, 0)
+lead("FM6:SAX", "SAX", "HORN", "VARY", "NONE", 7, 0)
+colour(0, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 25, 50, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -12)
+colour(3, "SOFT", 40, 60, 0, 10, 35, "VIB", 1, "FREE", 12)
+rules(0, 1, 3, ["HUMAN", "LEAN", "HARM", "SPLIT"])
+
+began(1947, "Bulawayo", "stellate")
+placed(0.3107, 0.6642, "parents", ["SWING", "KWELA", "JUMP BLUES", "CRIME JAZZ", "SHIDAIQU", "HOT SWING"])

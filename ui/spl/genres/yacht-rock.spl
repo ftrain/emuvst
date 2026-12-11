@@ -1,0 +1,31 @@
+spl 2
+# YACHT ROCK, a family of its own: 98 BPM, straight, 4/4, in D ION.
+# Run from an empty machine: node tools/genres.js yacht-rock
+use "genres"
+use "grooves"
+
+genre("YACHT ROCK", "")
+tempo(98, 0)
+meter("4/4")
+key("D", "ION", "ION")
+harmony("SEVENS", "DEG")
+form("SONG", 8)
+verse(cycle("TWOFIVE"))
+chorus(cycle("JAZZ"))
+bridge(cycle("UP45"))
+
+drums({K: "x......x.x......", S: backbeat(), H: "x.xxx.xxx.xxx.xx"})
+themes(themes_yacht_rock())
+
+drummer("DRUM:DRUM KIT", "STD", 3, 0)
+bass("FM6:FM BASS", "BASS", 0, 3, 0)
+chair3("FM6:TINE EP", "RHODES", "KEYS", "STAB", -14, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -18, 0)
+colour(0, "SOFT", 30, 60, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 35, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 40, 15, 35, "TREM", 18, "8", -12)
+colour(3, "OFF", 0, 0, 20, 15, 35, "VIB", 1, "FREE", 8)
+rules(0, 0, 4, ["HUMAN", "LEAN", "SPLIT"])
+
+began(1979, "Austin", "stellate")
+placed(0.5434, 0.6411, "map", ["AOR", "JAZZ FUSION", "STADIUM PROG", "IRANIAN POP", "SITCOM THEME", "SITCOM STING", "HORRORSCORE", "SMOOTH JAZZ"])

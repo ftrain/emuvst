@@ -1,0 +1,31 @@
+spl 2
+# EURODANCE, a family of its own: 136 BPM, straight, 4/4, in A AEO.
+# Run from an empty machine: node tools/genres.js eurodance
+use "genres"
+use "grooves"
+
+genre("EURODANCE", "")
+tempo(136, 0)
+meter("4/4")
+key("A", "AEO", "AEO")
+harmony("PLAIN", "DEG")
+form("DANCE", 16)
+verse(cycle("SYNTH"))
+chorus(cycle("SYNTH"))
+bridge(cycle("RELMIN"))
+
+drums(drums_bigroom())
+themes(["..1-..8-..1-..8-", "3..3..3.3..3..3.", "5-5-6-5-3---1---"])
+
+drummer("DRUM:DRUM KIT", "10", 8, 0)
+bass("ANALOG:SQR BASS", "BASS", 0, 3, 0)
+chair3("ANALOG:POLY BRASS", "SYNTH", "SYNTH", "STAB", -4, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -20, 1)
+colour(0, "SOFT", 45, 80, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 50, 80, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 40, 25, 30, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 20, 25, 35, "VIB", 1, "FREE", 8)
+rules(1, 0, 6, [])
+
+began(1993, "Milan", "stellate")
+placed(0.7079, 0.8352, "map", [])

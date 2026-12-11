@@ -1,0 +1,31 @@
+spl 2
+# HEARTLAND, of the BLUES family: 120 BPM, straight, 4/4, in G MIX.
+# Run from an empty machine: node tools/genres.js heartland
+use "genres"
+use "grooves"
+
+genre("HEARTLAND", "BLUES")
+tempo(120, 0)
+meter("4/4")
+key("G", "MIX", "MIX")
+harmony("PLAIN", "SEMI")
+form("BLUES", 12)
+verse("I I I I IV IV VII VII")
+chorus("I I I I IV IV VII VII")
+bridge(cycle("TWELVE"))
+
+drums(drums_pop__punk())
+themes(themes_blues())
+
+drummer("DRUM:DEEP KIT", "DEEP", 5, 0)
+bass("TRIO:FAT BASS", "BASS", 0, 13, 0)
+chair3("FM6:SAX", "SAX", "HORN", "STAB", -2, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -14, 0)
+colour(0, "SOFT", 35, 70, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 15, 0, 35, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 45, 60, 0, 15, 40, "VIB", 2, "FREE", 10)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1975, "Asbury Park", "stellate")
+placed(0.3976, 0.5566, "parents", ["BLUES", "SLOWCORE", "POST-BRITPOP", "FOLK ROCK", "ART POP", "COLLEGE ROCK"])

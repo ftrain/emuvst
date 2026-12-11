@@ -1,0 +1,31 @@
+spl 2
+# CHIP, a family of its own: 150 BPM, straight, 4/4, in C ION.
+# Run from an empty machine: node tools/genres.js chip
+use "genres"
+use "grooves"
+
+genre("CHIP", "")
+tempo(150, 0)
+meter("4/4")
+key("C", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("FOUR"))
+chorus(cycle("FIFTIES"))
+bridge(cycle("RELMIN"))
+
+drums(drums_chip())
+themes(themes_chip())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", -1, 0)
+bass("LOFI:WAVE BASS", "TRIANGLE", 0, 7, 0)
+chair3("LOFI:ARP 8BIT", "ARP", "SYNTH", "LINE", -1, 0)
+lead("LOFI:PULSE LD", "SQUARE", "SYNTH", "VARY", "NONE", -6, 2)
+colour(0, "CRUSH", 80, 80, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "CRUSH", 70, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CRUSH", 75, 80, 0, 40, 10, "NONE", 0, "FREE", -12)
+colour(3, "CRUSH", 60, 60, 0, 25, 10, "VIB", 2, "FREE", 12)
+rules(1, 0, 4, [])
+
+began(1985, "Kyoto", "stellate")
+placed(0.6427, 0.6936, "near CHIP", ["NEWS FANFARE", "NEWS THEME"])

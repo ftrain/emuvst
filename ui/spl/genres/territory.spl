@@ -1,0 +1,31 @@
+spl 2
+# TERRITORY, of the RAGTIME family: 132 BPM, swung 90, 4/4, in C ION.
+# Run from an empty machine: node tools/genres.js territory
+use "genres"
+use "grooves"
+
+genre("TERRITORY", "RAGTIME")
+tempo(132, 90)
+meter("4/4")
+key("C", "ION", "ION")
+harmony("DOM7", "DEG")
+form("SONG", 8)
+verse("I I I I IV IV I I")
+chorus("I I I I IV IV I I")
+bridge(cycle("UP45"))
+
+drums(drums_west_swing())
+themes(themes_ragtime())
+
+drummer("DRUM:DRUM KIT", "STD", -8, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 1, 18, 0)
+chair3("ANALOG:POLY BRASS", "HORNS", "HORN", "STAB", 6, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "AABB", "NONE", -14, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", -8)
+colour(3, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 8)
+rules(0, 0, 2, ["LEAN", "SQUARE"])
+
+began(1932, "Kansas City", "stellate")
+placed(0.2722, 0.6747, "parents", ["RAGTIME", "HOHLEFELS", "COLOGNE", "PIPA", "NEWORLEANS", "JIAHU"])

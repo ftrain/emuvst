@@ -1,0 +1,31 @@
+spl 2
+# VIENNA, of the DUB family: 82 BPM, swung 62, 4/4, in G AEO.
+# Run from an empty machine: node tools/genres.js vienna
+use "genres"
+use "grooves"
+
+genre("VIENNA", "DUB")
+tempo(82, 62)
+meter("4/4")
+key("G", "AEO", "AEO")
+harmony("PLAIN", "NONE")
+form("DUB", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: "x.....x...x.....", S: "........x.......", H: "x..xx..xx..xx..x", R: ".....x.......x.."})
+themes(themes_dub())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 13, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 8, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", -2, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "LONG", "NONE", -13, 0)
+colour(0, "SOFT", 40, 70, 0, 70, 40, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 55, 90, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 50, 90, 0, 60, 40, "TREM", 40, "8", -14)
+colour(3, "OFF", 0, 0, 0, 100, 70, "VIB", 1, "FREE", 14)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1993, "Vienna", "stellate")
+placed(0.4808, 0.6729, "near DUB", ["DUB", "DOWNTEMPO"])

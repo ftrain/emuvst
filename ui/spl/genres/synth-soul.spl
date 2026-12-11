@@ -1,0 +1,31 @@
+spl 2
+# SYNTH SOUL, of the SYNTHPOP family: 126 BPM, straight, 4/4, in D AEO.
+# Run from an empty machine: node tools/genres.js synth-soul
+use "genres"
+use "grooves"
+
+genre("SYNTH SOUL", "SYNTHPOP")
+tempo(126, 0)
+meter("4/4")
+key("D", "AEO", "AEO")
+harmony("PLAIN", "DEG")
+form("DANCE", 8)
+verse("I I VI VI")
+chorus("I I VI VI")
+bridge(cycle("UP45"))
+
+drums(drums_synth_soul())
+themes(themes_synthpop())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 9, 0)
+bass("ANALOG:ACID", "303", 0, 5, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", -16, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -14, 0)
+colour(0, "SOFT", 40, 80, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 40, 90, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 100, 30, 30, 40, "NONE", 0, "FREE", -14)
+colour(3, "SOFT", 40, 70, 0, 40, 40, "VIB", 1, "FREE", 12)
+rules(1, 0, 5, ["ACID"])
+
+began(1983, "London", "stellate")
+placed(0.4917, 0.5897, "parents", ["SYNTHPOP", "CCM", "GOSPEL POP", "FM POP", "INDUS DANCE", "ELECTRO-INDU"])

@@ -1,0 +1,31 @@
+spl 2
+# AVANT-FUNK, of the AFROBEAT family: 122 BPM, straight, 4/4, in D MIX.
+# Run from an empty machine: node tools/genres.js avant_funk
+use "genres"
+use "grooves"
+
+genre("AVANT-FUNK", "AFROBEAT")
+tempo(122, 0)
+meter("4/4")
+key("D", "MIX", "MIX")
+harmony("NINE", "NONE")
+form("SONG", 16)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: "x.....x.x.....x.", S: backbeat(), H: eighths(), O: "..x.......x.....", R: "..x..x.x..x..x.."})
+themes(themes_afrobeat())
+
+drummer("DRUM:DRUM KIT", "STD", 0, 0)
+bass("TRIO:FAT BASS", "BASS", 0, 7, 0)
+chair3("WHEEL:JAZZ PERC", "ORGAN", "KEYS", "STAB", -1, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -12, 0)
+colour(0, "SOFT", 40, 70, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 50, 80, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(3, "SOFT", 40, 60, 0, 15, 30, "NONE", 0, "FREE", 10)
+rules(0, 0, 4, ["HUMAN", "LOCK", "HARM"])
+
+began(1980, "New York", "stellate")
+placed(0.5873, 0.5407, "parents", ["AFROBEAT", "AFROBEATS", "SOUKOUS", "CONGORUMBA", "MANDE GUITAR", "BENGA"])

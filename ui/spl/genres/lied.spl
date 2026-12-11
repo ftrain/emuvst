@@ -1,0 +1,31 @@
+spl 2
+# LIED, of the FADO family: 80 BPM, straight, 4/4, in E DOR.
+# Run from an empty machine: node tools/genres.js lied
+use "genres"
+use "grooves"
+
+genre("LIED", "FADO")
+tempo(80, 0)
+meter("4/4")
+key("E", "DOR", "AEO")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse("I I VI IV I II V I")
+chorus("I I VI IV I II V I")
+bridge(cycle("TANGO"))
+
+drums({})
+themes(themes_fado())
+
+drummer("DRUM:PERC KIT", "PERC", -4, 0)
+bass("PHYS:PLUCK", "BASS", 0, 16, 0)
+chair3("SAMPLE:PIANO", "PIANO", "KEYS", "LINE", -9, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "LONG", "NONE", -19, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 10, 40, "VIB", 2, "FREE", 10)
+rules(0, 1, 3, ["HUMAN", "LEAN", "NOKIT"])
+
+began(1814, "Vienna", "stellate")
+placed(0.2456, 0.8674, "parents", ["FADO", "CHARACTER", "ETUDE", "PHOTOPLAY", "PIANO SONATA", "ROMANTIC"])

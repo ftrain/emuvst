@@ -1,0 +1,31 @@
+spl 2
+# GOTHIC METAL, of the BLUES family: 88 BPM, straight, 4/4, in G HAR.
+# Run from an empty machine: node tools/genres.js gothic-metal
+use "genres"
+use "grooves"
+
+genre("GOTHIC METAL", "BLUES")
+tempo(88, 0)
+meter("4/4")
+key("G", "HAR", "AEO")
+harmony("PLAIN", "NONE")
+form("BLUES", 12)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: "x.....x...x.....", S: backbeat(), H: four()})
+themes(themes_blues())
+
+drummer("DRUM:DEEP KIT", "DEEP", 9, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 29, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "STAB", -17, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -9, 0)
+colour(0, "SOFT", 35, 70, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 15, 0, 35, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 45, 60, 0, 15, 40, "VIB", 2, "FREE", 10)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1991, "Halifax", "stellate")
+placed(0.5726, 0.6725, "parents", ["BLUES", "GLAM METAL", "SLUDGE METAL", "GOTHIC ROCK", "RAP ROCK", "WORSHIP"])

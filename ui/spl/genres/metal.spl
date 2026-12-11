@@ -1,0 +1,31 @@
+spl 2
+# METAL, a family of its own: 176 BPM, straight, 4/4, in E PHR.
+# Run from an empty machine: node tools/genres.js metal
+use "genres"
+use "grooves"
+
+genre("METAL", "")
+tempo(176, 0)
+meter("4/4")
+key("E", "PHR", "PHR")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("PHRYG"))
+chorus(cycle("PHRYG"))
+bridge(cycle("UP45"))
+
+drums({K: eighths(), S: backbeat(), H: four()})
+themes(["1.1.1.1.1.2.1.1.", "1.1.1.1.1.2.1.1.", "5-4-3-2-1-------"])
+
+drummer("DRUM:DEEP KIT", "DEEP", 0, 0)
+bass("TRIO:FAT BASS", "BASS", 0, 7, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 9, 0)
+lead("PHYS:PLUCK", "LEAD GTR", "GUITAR", "VARY", "FUZZ", 17, 0)
+colour(0, "HARD", 50, 70, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "FUZZ", 60, 80, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(3, "FUZZ", 95, 100, 0, 30, 30, "VIB", 2, "FREE", 14)
+rules(0, 0, 6, ["HUMAN", "LEADGTR"])
+
+began(1968, "", "common")
+placed(0.5391, 0.7607, "near METAL", [])

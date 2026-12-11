@@ -1,0 +1,31 @@
+spl 2
+# SIZHU, of the GAMELAN family: 78 BPM, straight, 4/4, in C ION.
+# Run from an empty machine: node tools/genres.js sizhu
+use "genres"
+use "grooves"
+
+genre("SIZHU", "GAMELAN")
+tempo(78, 0)
+meter("4/4")
+key("C", "ION", "PMAJ")
+harmony("PLAIN", "NONE")
+form("SONG", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums(drums_kunqu())
+themes(themes_gamelan())
+
+drummer("DRUM:DRUM KIT", "STD", 19, 1)
+bass("FM6:BELL", "GONG", 0, 0, 0)
+chair3("FM6:FLUTE", "FLUTE", "HORN", "LINE", -36, 1)
+lead("FM6:FLUTE", "FLUTE", "HORN", "LONG", "NONE", -26, 2)
+colour(0, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 40, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 20, 10, 45, "TREM", 12, "8", -12)
+colour(3, "OFF", 0, 0, 0, 15, 45, "NONE", 0, "FREE", 12)
+rules(1, 0, 2, [])
+
+began(1920, "Shanghai", "stellate")
+placed(0.143, 0.9387, "near GAMELAN", ["GAMELAN", "KUNQU", "PEKING OPERA", "HUI OPERA", "ESTAMPIE", "QINQIANG"])

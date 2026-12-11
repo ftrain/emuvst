@@ -1,0 +1,31 @@
+spl 2
+# CITY POP, a family of its own: 112 BPM, straight, 4/4, in E ION.
+# Run from an empty machine: node tools/genres.js city-pop
+use "genres"
+use "grooves"
+
+genre("CITY POP", "")
+tempo(112, 0)
+meter("4/4")
+key("E", "ION", "ION")
+harmony("SEVENS", "DEG")
+form("SONG", 8)
+verse(cycle("TWOFIVE"))
+chorus(cycle("JAZZ"))
+bridge(cycle("UP45"))
+
+drums(drums_chip())
+themes(themes_city_pop())
+
+drummer("DRUM:DRUM KIT", "80", 2, 0)
+bass("FM6:FM BASS", "BASS", 0, 1, 0)
+chair3("FM6:TINE EP", "RHODES", "KEYS", "STAB", -1, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -20, 1)
+colour(0, "SOFT", 30, 60, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 40, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 60, 90, 30, 10, 35, "TREM", 20, "8", -12)
+colour(3, "OFF", 0, 0, 30, 15, 40, "VIB", 1, "FREE", 10)
+rules(0, 0, 4, ["HUMAN", "LEAN", "SPLIT"])
+
+began(1984, "Tokyo", "stellate")
+placed(0.4994, 0.6447, "map", ["BEAT GROUP", "DUSSELDORF", "MERSEYBEAT", "PSYCH POP", "ROBOT POP", "ORCHPSYCH", "CHAMBER POP", "ANALOGUE", "GOTHSYNTH", "TROPICALIA", "CANTOPOP", "MANDOPOP", "MANILA SOUND", "BAROQUE POP", "TECHNO-POP", "OUTRUN", "RETRO HORROR", "SOFT ROCK", "NEW POP", "J-POP", "VERSAILLES", "GOLDEN AGE", "SUSPENSE", "SPAGHETTI", "SPY SCORE", "HORROR SYNTH", "SPACEOPERA", "EPICHYBRID", "TRAILER", "FANTASYSCORE", "WEST FILM"])

@@ -1,0 +1,31 @@
+spl 2
+# BAGGY, of the HOUSE family: 118 BPM, straight, 4/4, in A ION.
+# Run from an empty machine: node tools/genres.js baggy
+use "genres"
+use "grooves"
+
+genre("BAGGY", "HOUSE")
+tempo(118, 0)
+meter("4/4")
+key("A", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 16)
+verse("I IV VI V")
+chorus("I IV VI V")
+bridge(cycle("MINVAMP"))
+
+drums({K: "x..x..x.x.....x.", S: backbeat(), H: "x.xxx.x.x.xxx.x."})
+themes(themes_house())
+
+drummer("DRUM:DRUM KIT", "STD", 2, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 1, 13, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "STAB", 6, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -8, 0)
+colour(0, "SOFT", 45, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 55, 100, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 50, 80, 20, 0, 30, "TREM", 25, "8", -10)
+colour(3, "CHOR", 60, 100, 0, 45, 35, "NONE", 0, "FREE", 12)
+rules(1, 0, 5, [])
+
+began(1988, "Manchester", "stellate")
+placed(0.5932, 0.5418, "parents", ["HOUSE", "MADCHESTER", "NU JAZZ", "KWAITO", "COUPE-DECALE", "TROMSO"])

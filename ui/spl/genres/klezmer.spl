@@ -1,0 +1,31 @@
+spl 2
+# KLEZMER, a family of its own: 120 BPM, straight, 4/4, in D HAR.
+# Run from an empty machine: node tools/genres.js klezmer
+use "genres"
+use "grooves"
+
+genre("KLEZMER", "")
+tempo(120, 0)
+meter("4/4")
+key("D", "HAR", "HAR")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("TANGO"))
+chorus(cycle("TANGO"))
+bridge(cycle("IV"))
+
+drums(drums_klezmer())
+themes(themes_klezmer())
+
+drummer("DRUM:PERC KIT", "PERC", -1, 0)
+bass("PHYS:PLUCK", "BASS", 0, 18, 0)
+chair3("ANALOG:WIND", "SQUEEZE", "KEYS", "STAB", -16, 0)
+lead("ANALOG:CLARINET", "CLARINET", "HORN", "AABB", "NONE", -11, 0)
+colour(0, "OFF", 0, 0, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 40, 60, 0, 0, 20, "TREM", 16, "8", -10)
+colour(3, "OFF", 0, 0, 0, 10, 30, "VIB", 2, "FREE", 10)
+rules(0, 0, 3, ["HUMAN", "SQUARE"])
+
+began(1923, "New York", "stellate")
+placed(0.5218, 0.5169, "map", ["BALLET", "HUAYNO", "CAJUN"])

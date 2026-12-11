@@ -1,0 +1,31 @@
+spl 2
+# TRAD JAZZ, of the RAGTIME family: 132 BPM, swung 70, 4/4, in C ION.
+# Run from an empty machine: node tools/genres.js trad-jazz
+use "genres"
+use "grooves"
+
+genre("TRAD JAZZ", "RAGTIME")
+tempo(132, 70)
+meter("4/4")
+key("C", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I I IV I V V I I")
+chorus("I I IV I V V I I")
+bridge(cycle("UP45"))
+
+drums(drums_shidaiqu())
+themes(themes_ragtime())
+
+drummer("DRUM:DRUM KIT", "STD", -6, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 1, 17, 0)
+chair3("FM6:TRUMPET", "TRUMPET", "HORN", "STAB", 6, 0)
+lead("FM6:TRUMPET", "TRUMPET", "HORN", "AABB", "NONE", 5, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", -8)
+colour(3, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 8)
+rules(0, 0, 2, ["LEAN", "SQUARE"])
+
+began(1954, "London", "stellate")
+placed(0.3276, 0.6512, "parents", ["RAGTIME", "MARABI", "NEWORLEANS", "TERRITORY", "BERLINSCHOOL", "HOHLEFELS"])

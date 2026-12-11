@@ -1,0 +1,31 @@
+spl 2
+# HOHLEFELS, of the RAGTIME family: 72 BPM, straight, 4/4, in C ION.
+# Run from an empty machine: node tools/genres.js hohlefels
+use "genres"
+use "grooves"
+
+genre("HOHLEFELS", "RAGTIME")
+tempo(72, 0)
+meter("4/4")
+key("C", "ION", "PMAJ")
+harmony("PLAIN", "NONE")
+form("ARC", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({})
+themes(themes_ragtime())
+
+drummer("DRUM:PERC KIT", "PERC", 0, 0)
+bass("SAMPLE:PIANO", "LEFT", 0, -13, 0)
+chair3("FM6:FLUTE", "SHAKU", "HORN", "STAB", -35, 0)
+lead("FM6:FLUTE", "SHAKU", "HORN", "AABB", "NONE", -27, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", -8)
+colour(3, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 8)
+rules(0, 0, 2, ["LEAN", "SQUARE", "NOKIT"])
+
+began(-33000, "Hohle Fels", "stellate")
+placed(0.2615, 0.6768, "near RAGTIME", ["RAGTIME", "TERRITORY", "COLOGNE", "PIPA", "JIAHU", "DELPHIC"])

@@ -1,0 +1,31 @@
+spl 2
+# KIZOMBA, of the SAMBA family: 92 BPM, straight, 4/4, in C ION.
+# Run from an empty machine: node tools/genres.js kizomba
+use "genres"
+use "grooves"
+
+genre("KIZOMBA", "SAMBA")
+tempo(92, 0)
+meter("4/4")
+key("C", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I VI IV V")
+chorus("I VI IV V")
+bridge(cycle("UP45"))
+
+drums({K: "x......x..x.....", S: backbeat(), H: "x.xxx.xxx.xxx.xx", R: offbeats()})
+themes(themes_samba())
+
+drummer("DRUM:TIGHT KIT", "TIGHT", 4, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 25, 0)
+chair3("ANALOG:PROPHET", "SYNTH", "SYNTH", "STAB", -7, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -18, 0)
+colour(0, "OFF", 0, 0, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 50, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 40, 60, 0, 10, 30, "NONE", 0, "FREE", -14)
+colour(3, "OFF", 0, 0, 0, 15, 35, "VIB", 2, "FREE", 12)
+rules(0, 0, 3, ["HUMAN", "SQUARE"])
+
+began(1995, "Luanda", "stellate")
+placed(0.4833, 0.6304, "parents", ["SAMBA"])

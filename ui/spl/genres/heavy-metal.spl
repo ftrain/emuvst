@@ -1,0 +1,31 @@
+spl 2
+# HEAVY METAL, of the BLUES family: 84 BPM, straight, 4/4, in G PHR.
+# Run from an empty machine: node tools/genres.js heavy-metal
+use "genres"
+use "grooves"
+
+genre("HEAVY METAL", "BLUES")
+tempo(84, 0)
+meter("4/4")
+key("G", "PHR", "PHR")
+harmony("DOM7", "NONE")
+form("BLUES", 12)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: "x.......x.x.....", S: backbeat()})
+themes(themes_blues())
+
+drummer("DRUM:DEEP KIT", "DEEP", 9, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 32, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 18, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "FUZZ", -8, 0)
+colour(0, "SOFT", 35, 70, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 15, 0, 35, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 45, 60, 0, 15, 40, "VIB", 2, "FREE", 10)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1969, "Workington", "stellate")
+placed(0.7084, 0.7754, "map", ["BLUES", "RAP ROCK", "GOTHIC METAL", "SLUDGE METAL", "GLAM METAL", "GOTHIC ROCK"])

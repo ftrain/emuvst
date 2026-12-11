@@ -1,0 +1,31 @@
+spl 2
+# MODAL JAZZ, of the JAZZ family: 132 BPM, swung 90, 4/4, in F DOR.
+# Run from an empty machine: node tools/genres.js modal-jazz
+use "genres"
+use "grooves"
+
+genre("MODAL JAZZ", "JAZZ")
+tempo(132, 90)
+meter("4/4")
+key("F", "DOR", "DOR")
+harmony("JAZZ", "NONE")
+form("HEAD", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: "x.......x.......", H: "x.xxx.xxx.xxx.xx"})
+themes(themes_jazz())
+
+drummer("DRUM:DRUM KIT", "STD", -2, 1)
+bass("PHYS:PLUCK", "UPRIGHT", 1, 18, 0)
+chair3("FM6:TRUMPET", "TRUMPET", "HORN", "STAB", 1, 0)
+lead("FM6:SAX", "SAX", "HORN", "VARY", "NONE", 6, 0)
+colour(0, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 25, 50, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 35, 50, 0, 0, 35, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 15, 45, "VIB", 2, "FREE", 12)
+rules(0, 1, 3, ["HUMAN", "LEAN", "SPLIT"])
+
+began(1959, "New York", "stellate")
+placed(0.4555, 0.0156, "parents", ["JAZZ", "INDO JAZZ", "J JAZZ", "ETHIO-JAZZ", "LATIN JAZZ", "CAPE JAZZ"])

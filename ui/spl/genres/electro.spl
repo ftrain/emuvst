@@ -1,0 +1,31 @@
+spl 2
+# ELECTRO, of the BIG BEAT family: 128 BPM, straight, 4/4, in E AEO.
+# Run from an empty machine: node tools/genres.js electro
+use "genres"
+use "grooves"
+
+genre("ELECTRO", "BIG BEAT")
+tempo(128, 0)
+meter("4/4")
+key("E", "AEO", "AEO")
+harmony("PLAIN", "SEMI")
+form("DANCE", 16)
+verse("I I VI VII")
+chorus("I I VI VII")
+bridge(cycle("ONE"))
+
+drums({K: "x.....x.x.....x.", C: backbeat(), H: "xxxxxxxxxxxxxx.x", O: "..............x.", R: "..x.......x....x"})
+themes(themes_big_beat())
+
+drummer("DRUM:TIGHT KIT", "80", 6, 0)
+bass("ANALOG:ACID", "303", 0, 7, 0)
+chair3("ANALOG:SOFT PAD", "PAD", "SYNTH", "STAB", -12, 0)
+lead("VOICE:WHISPER", "VOX", "SINGER", "VARY", "NONE", 3, 0)
+colour(0, "HARD", 50, 70, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "FUZZ", 50, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "SOFT", 50, 80, 0, 0, 20, "NONE", 0, "FREE", -12)
+colour(3, "FLANG", 40, 70, 0, 30, 30, "NONE", 0, "FREE", 12)
+rules(1, 0, 6, ["LOCK", "ACID"])
+
+began(1982, "New York", "stellate")
+placed(0.9655, 0.728, "map", ["BIG BEAT", "FUNK CARIOCA", "MIAMI BASS"])

@@ -1,0 +1,31 @@
+spl 2
+# VERISMO, of the FADO family: 76 BPM, straight, 4/4, in E AEO.
+# Run from an empty machine: node tools/genres.js verismo
+use "genres"
+use "grooves"
+
+genre("VERISMO", "FADO")
+tempo(76, 0)
+meter("4/4")
+key("E", "AEO", "AEO")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse("I VI IV V I III V I")
+chorus("I VI IV V I III V I")
+bridge(cycle("TANGO"))
+
+drums({})
+themes(themes_fado())
+
+drummer("DRUM:PERC KIT", "PERC", -4, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 17, 0)
+chair3("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "LINE", -9, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "LONG", "NONE", -21, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 10, 40, "VIB", 2, "FREE", 10)
+rules(0, 1, 3, ["HUMAN", "LEAN", "NOKIT"])
+
+began(1890, "Rome", "stellate")
+placed(0.192, 0.9277, "parents", ["FADO", "QIYAN COURT", "SHOW TUNE", "ZAJAL", "MUSIKDRAMA", "SYMPH POEM"])

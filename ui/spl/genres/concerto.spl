@@ -1,0 +1,31 @@
+spl 2
+# CONCERTO, of the FADO family: 120 BPM, straight, 4/4, in E HAR.
+# Run from an empty machine: node tools/genres.js concerto
+use "genres"
+use "grooves"
+
+genre("CONCERTO", "FADO")
+tempo(120, 0)
+meter("4/4")
+key("E", "HAR", "AEO")
+harmony("PLAIN", "DEG")
+form("ARC", 8)
+verse("I IV V I VI II V I")
+chorus("I IV V I VI II V I")
+bridge(cycle("TANGO"))
+
+drums({})
+themes(themes_fado())
+
+drummer("DRUM:PERC KIT", "PERC", -4, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 11, 0)
+chair3("FM6:PLUCK", "HARPSI", "KEYS", "LINE", 6, 0)
+lead("ANALOG:ENSEMBLE", "STRINGS", "KEYS", "LONG", "NONE", -15, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 10, 40, "VIB", 2, "FREE", 10)
+rules(0, 1, 3, ["HUMAN", "LEAN", "NOKIT"])
+
+began(1725, "Venice", "stellate")
+placed(0.301, 0.7109, "parents", ["FADO", "CONTINUO", "VARIATIONS", "KRONCONG", "DELTA BLUES", "OLD-TIME"])

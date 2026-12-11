@@ -1,0 +1,31 @@
+spl 2
+# VARNAM, of the COUNTRY family: 92 BPM, straight, 4/4, in G HAR.
+# Run from an empty machine: node tools/genres.js varnam
+use "genres"
+use "grooves"
+
+genre("VARNAM", "COUNTRY")
+tempo(92, 0)
+meter("4/4")
+key("G", "HAR", "AEO")
+harmony("PLAIN", "NONE")
+form("ARC", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: "x.......x...x...", C: four(), H: sixteenths(), R: "x.x.xxx.x.x.xxx."})
+themes(themes_country())
+
+drummer("DRUM:DRUM KIT", "STD", -4, 1)
+bass("PHYS:PLUCK", "BASS", 0, 13, 0)
+chair3("PHYS:PLUCK", "SITAR", "GUITAR", "STAB", 28, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -16, 1)
+colour(0, "OFF", 0, 0, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(3, "OFF", 0, 0, 0, 15, 35, "VIB", 1, "FREE", 8)
+rules(1, 0, 4, ["HUMAN", "LEAN", "HARM"])
+
+began(1830, "Thanjavur", "stellate")
+placed(0.4651, 0.5173, "near COUNTRY", ["COUNTRY", "THUMRI", "MENTO", "SKIFFLE", "MTN CTRY", "ALT COUNTRY"])

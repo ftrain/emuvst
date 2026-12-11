@@ -1,0 +1,31 @@
+spl 2
+# POLKA, a family of its own: 126 BPM, straight, 4/4, in A# ION.
+# Run from an empty machine: node tools/genres.js polka
+use "genres"
+use "grooves"
+
+genre("POLKA", "")
+tempo(126, 0)
+meter("4/4")
+key("A#", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("IV"))
+chorus(cycle("TANGO"))
+bridge(cycle("UP45"))
+
+drums({K: "x.......x.......", S: backbeat()})
+themes(themes_polka())
+
+drummer("DRUM:DRUM KIT", "STD", -5, 0)
+bass("FM6:BRASS", "TUBA", 0, 10, 0)
+chair3("ANALOG:WIND", "SQUEEZE", "KEYS", "STAB", -13, 0)
+lead("FM6:SAX", "REEDS", "HORN", "AABB", "NONE", 4, 2)
+colour(0, "OFF", 0, 0, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 50, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 40, 60, 0, 0, 20, "TREM", 16, "8", -10)
+colour(3, "OFF", 0, 0, 0, 10, 30, "VIB", 1, "FREE", 10)
+rules(0, 0, 4, ["HUMAN", "HARM", "SQUARE"])
+
+began(1837, "Prague", "stellate")
+placed(0.2571, 0.6974, "parents", ["CORRIDOS", "NORTENO", "BANDA", "PIZZICA", "SCHLAGER"])

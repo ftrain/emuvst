@@ -1,0 +1,31 @@
+spl 2
+# GRUNGE, a family of its own: 120 BPM, straight, 4/4, in E AEO.
+# Run from an empty machine: node tools/genres.js grunge
+use "genres"
+use "grooves"
+
+genre("GRUNGE", "")
+tempo(120, 0)
+meter("4/4")
+key("E", "AEO", "PENT")
+harmony("PLAIN", "SEMI")
+form("SONG", 8)
+verse(cycle("ROCK"))
+chorus(cycle("MINVAMP"))
+bridge(cycle("UP45"))
+
+drums(drums_chip())
+themes(themes_grunge())
+
+drummer("DRUM:DEEP KIT", "DEEP", 3, 0)
+bass("TRIO:FAT BASS", "BASS", 0, 4, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 13, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "FUZZ", -15, 0)
+colour(0, "HARD", 50, 70, 0, 0, 15, "NONE", 0, "FREE", 0)
+colour(1, "FUZZ", 55, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(3, "SOFT", 40, 60, 0, 15, 25, "NONE", 0, "FREE", 10)
+rules(0, 0, 6, ["HUMAN", "LOCK"])
+
+began(1991, "Seattle", "stellate")
+placed(0.442, 0.7254, "map", ["MUSIC-HALL", "POST-GRUNGE"])

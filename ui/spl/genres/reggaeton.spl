@@ -1,0 +1,31 @@
+spl 2
+# REGGAETON, a family of its own: 92 BPM, straight, 4/4, in D AEO.
+# Run from an empty machine: node tools/genres.js reggaeton
+use "genres"
+use "grooves"
+
+genre("REGGAETON", "")
+tempo(92, 0)
+meter("4/4")
+key("D", "AEO", "AEO")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("SYNTH"))
+chorus(cycle("SYNTH"))
+bridge(cycle("RELMIN"))
+
+drums({K: four(), S: "...x..x....x..x.", H: eighths()})
+themes(themes_reggaeton())
+
+drummer("DRUM:DEEP KIT", "80", 5, 0)
+bass("ANALOG:SUB BASS", "808", 0, -9, 0)
+chair3("ANALOG:PLUCK", "SYNTH", "SYNTH", "STAB", 5, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "NONE", -19, 1)
+colour(0, "SOFT", 45, 80, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 50, 80, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "CHOR", 50, 80, 0, 25, 25, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 20, 20, 35, "VIB", 1, "FREE", 8)
+rules(0, 0, 5, ["LOCK", "SQUARE"])
+
+began(2004, "San Juan", "stellate")
+placed(0.4456, 0.7461, "map", ["PUNJABI POP", "SOUNDSYSTEM"])

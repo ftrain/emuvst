@@ -1,0 +1,31 @@
+spl 2
+# SPEED METAL, of the PUNK family: 208 BPM, straight, 4/4, in G PHR.
+# Run from an empty machine: node tools/genres.js speed-metal
+use "genres"
+use "grooves"
+
+genre("SPEED METAL", "PUNK")
+tempo(208, 0)
+meter("4/4")
+key("G", "PHR", "PHR")
+harmony("PLAIN", "NONE")
+form("SONG", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums(drums_speed_metal())
+themes(themes_punk())
+
+drummer("DRUM:DEEP KIT", "DEEP", -1, 1)
+bass("TRIO:FAT BASS", "BASS", 0, 13, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 16, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "FUZZ", -16, 1)
+colour(0, "HARD", 55, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "FUZZ", 60, 70, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "HARD", 75, 100, 0, 0, 15, "NONE", 0, "FREE", -15)
+colour(3, "SOFT", 50, 60, 0, 15, 20, "WOB", 15, "1", 12)
+rules(0, 0, 6, ["HUMAN"])
+
+began(1986, "Huntington Park", "stellate")
+placed(0.5847, 0.7436, "parents", ["PUNK", "HARDCORE", "INDUS METAL", "POWER METAL", "PROG METAL", "THRASH METAL"])

@@ -1,0 +1,31 @@
+spl 2
+# JUMP BLUES, of the SWING family: 158 BPM, swung 82, 4/4, in F AEO.
+# Run from an empty machine: node tools/genres.js jump-blues
+use "genres"
+use "grooves"
+
+genre("JUMP BLUES", "SWING")
+tempo(158, 82)
+meter("4/4")
+key("F", "AEO", "BLUES")
+harmony("DOM7", "DEG")
+form("HEAD", 8)
+verse("I I I I IV IV I I V IV I V")
+chorus("I I I I IV IV I I V IV I V")
+bridge(cycle("TWOFIVE"))
+
+drums({K: "x.....x.x.....x.", S: backbeat(), C: backbeat(), H: eighths()})
+themes(themes_swing())
+
+drummer("DRUM:DRUM KIT", "STD", -8, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 1, 15, 0)
+chair3("SAMPLE:PIANO", "PIANO", "KEYS", "STAB", -9, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -14, 0)
+colour(0, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 25, 50, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -12)
+colour(3, "SOFT", 40, 60, 0, 10, 35, "VIB", 1, "FREE", 12)
+rules(0, 1, 3, ["HUMAN", "LEAN", "HARM", "SPLIT"])
+
+began(1946, "Los Angeles", "stellate")
+placed(0.3168, 0.6627, "parents", ["SWING", "KWELA", "TSABA-TSABA", "CRIME JAZZ", "SHIDAIQU", "HOT SWING"])

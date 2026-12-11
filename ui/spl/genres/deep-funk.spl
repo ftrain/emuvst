@@ -1,0 +1,31 @@
+spl 2
+# DEEP FUNK, of the FUNK family: 110 BPM, swung 35, 4/4, in E MIX.
+# Run from an empty machine: node tools/genres.js deep-funk
+use "genres"
+use "grooves"
+
+genre("DEEP FUNK", "FUNK")
+tempo(110, 35)
+meter("4/4")
+key("E", "MIX", "MIX")
+harmony("NINE", "NONE")
+form("SONG", 8)
+verse(cycle("ONE"))
+chorus(cycle("ONE"))
+bridge(cycle("ONE"))
+
+drums({K: "x..x......x.....", S: ".x..x..x.x..xx.x", H: "xxxxxxxxxxxxxxx.", O: "...............x"})
+themes(themes_funk())
+
+drummer("DRUM:DRUM KIT", "STD", 3, 0)
+bass("TRIO:FAT BASS", "BASS", 0, 1, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "STAB", 32, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "HOLD", "CLEAN", -7, 0)
+colour(0, "SOFT", 50, 90, 0, 0, 10, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 65, 100, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "PHASR", 45, 90, 0, 0, 20, "TREM", 35, "8", -12)
+colour(3, "SOFT", 60, 90, 0, 25, 25, "VIB", 1, "FREE", 12)
+rules(0, 0, 4, ["HUMAN", "LOCK", "SQUARE"])
+
+began(1970, "Cincinnati", "stellate")
+placed(0.6821, 0.5908, "parents", ["FUNK", "CONSCIOUS", "AMENBREAK", "BLOCKPARTY", "FUNK ROCK", "RETROFUNKPOP"])

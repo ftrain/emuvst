@@ -1,0 +1,31 @@
+spl 2
+# HONKY-TONK, of the FADO family: 96 BPM, straight, 4/4, in E ION.
+# Run from an empty machine: node tools/genres.js honky_tonk
+use "genres"
+use "grooves"
+
+genre("HONKY-TONK", "FADO")
+tempo(96, 0)
+meter("4/4")
+key("E", "ION", "ION")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse("I I IV V")
+chorus("I I IV V")
+bridge(cycle("TANGO"))
+
+drums(drums_girl_group())
+themes(themes_fado())
+
+drummer("DRUM:DRUM KIT", "STD", -2, 0)
+bass("PHYS:PLUCK", "UPRIGHT", 0, 17, 0)
+chair3("PHYS:PLUCK", "GUITAR", "GUITAR", "LINE", 21, 1)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "LONG", "CLEAN", -25, 0)
+colour(0, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 25, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -12)
+colour(3, "OFF", 0, 0, 0, 10, 40, "VIB", 2, "FREE", 10)
+rules(0, 1, 3, ["HUMAN", "LEAN"])
+
+began(1941, "Fort Worth", "stellate")
+placed(0.5191, 0.4562, "map", ["FADO", "REBETIKO", "ANDALUSI", "ABBASID", "TASNIF", "DELTA BLUES"])

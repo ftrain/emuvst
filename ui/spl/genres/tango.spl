@@ -1,0 +1,31 @@
+spl 2
+# TANGO, a family of its own: 116 BPM, straight, 4/4, in D HAR.
+# Run from an empty machine: node tools/genres.js tango
+use "genres"
+use "grooves"
+
+genre("TANGO", "")
+tempo(116, 0)
+meter("4/4")
+key("D", "HAR", "HAR")
+harmony("PLAIN", "DEG")
+form("SONG", 8)
+verse(cycle("TANGO"))
+chorus(cycle("MINVAMP"))
+bridge(cycle("TANGO"))
+
+drums(drums_tango())
+themes(themes_tango())
+
+drummer("DRUM:PERC KIT", "PERC", -2, 0)
+bass("PHYS:PLUCK", "BASS", 0, 16, 0)
+chair3("SAMPLE:PIANO", "PIANO", "KEYS", "STAB", -18, 0)
+lead("ANALOG:WIND", "BANDO", "KEYS", "AABB", "NONE", -13, 0)
+colour(0, "OFF", 0, 0, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "OFF", 0, 0, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 0, 0, 30, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 30, 50, 20, 0, 35, "TREM", 14, "8", 10)
+rules(0, 1, 3, ["HUMAN", "LEAN"])
+
+began(1935, "Buenos Aires", "stellate")
+placed(0.2377, 0.5831, "map", ["PAVANE", "GRAND OPERA", "CONTRADANZA", "ISKELMA"])

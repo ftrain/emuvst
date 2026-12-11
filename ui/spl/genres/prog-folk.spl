@@ -1,0 +1,31 @@
+spl 2
+# PROG FOLK, of the BLUES family: 108 BPM, swung 30, 4/4, in G DOR.
+# Run from an empty machine: node tools/genres.js prog-folk
+use "genres"
+use "grooves"
+
+genre("PROG FOLK", "BLUES")
+tempo(108, 30)
+meter("4/4")
+key("G", "DOR", "DOR")
+harmony("PLAIN", "SEMI")
+form("BLUES", 12)
+verse("I VII IV I I VII IV V")
+chorus("I VII IV I I VII IV V")
+bridge(cycle("TWELVE"))
+
+drums({K: "x.........x.....", S: backbeat(), H: "x..xx.x.x..xx.x.", R: ".......x........"})
+themes(themes_blues())
+
+drummer("DRUM:DRUM KIT", "STD", 4, 0)
+bass("TRIO:FAT BASS", "BASS", 1, 13, 0)
+chair3("WHEEL:ROCK DRIVE", "ORGAN", "KEYS", "STAB", -9, 0)
+lead("VOICE:VOX LEAD", "SINGER", "SINGER", "VARY", "NONE", -9, 0)
+colour(0, "SOFT", 35, 70, 0, 0, 20, "NONE", 0, "FREE", 0)
+colour(1, "SOFT", 30, 60, 0, 0, 0, "NONE", 0, "FREE", 0)
+colour(2, "OFF", 0, 0, 15, 0, 35, "NONE", 0, "FREE", -10)
+colour(3, "SOFT", 45, 60, 0, 15, 40, "VIB", 2, "FREE", 10)
+rules(0, 0, 4, ["HUMAN"])
+
+began(1970, "Aston Tirrold", "stellate")
+placed(0.4397, 0.3847, "parents", ["BLUES", "HAMBONE", "BLUES ROCK", "ROOTS ROCK", "ENGLISHPSYCH", "PSYCH ROCK"])
