@@ -9354,3 +9354,64 @@ on the beat and its smear, MULTIBAND flat and squeezing the band that is loud, t
 and its quiet part untouched, FREQ SHIFT's image and SPREAD, the omega function, DIODE CLIP's small-signal gain and
 ASYM's even harmonics; each finite under every setting, dry until made, the NATIVE blocks at price), tests/s88filters.cpp
 (the steep types' pass, edge and stop), tests/ui/design.js (the ISOLATOR flat and killing a band, the FDN 4's tail).
+
+## 72. Microcode version 4: SAMPLE regions, sixteen knobs, larger programs (2026-12-12)
+
+Plan steps 1k and 1m (docs/PLAN-MICROCODE-SPL.md). The DSP-88 runs its programs a chunk (64 samples) at a time, so
+before this section a loop in a program was always at least a chunk late, and a filter or string could only be a
+NATIVE block. A region runs a stretch of program one sample at a time, so its loops are one sample long.
+
+**SAMPLE ... END** (MicroProg.h ops `SAMPLE` and `END`, after CONV; the executor in Micro.cpp `exec`, its mirror
+in ui/os/core/micro.js `machine`, bit for bit). For each sample of the chunk:
+
+1. The block registers the region reads but never writes are copied in from that sample.
+2. The region's instructions run on one sample.
+3. The registers it writes are copied out to that sample.
+
+The region keeps its own value of each register between samples (and between chunks). So reading a register before
+the region writes it gives the region's own value one sample earlier: a one-sample delay anywhere, the feedback
+a zero-delay filter or a waveguide needs. The values start at 0 on reset, and a value that is no longer finite is zeroed
+with the rest at the periodic check. Scalars in a region run per sample too; a line (DTAP, DWRITE, DLOOP) read and
+written in a region moves a sample at a time.
+
+- **Price**: SAMPLE 4 cycles, END 0, and each instruction inside its own price plus 2 (`REGION_STEP`), scalars
+  included: hoisting does not apply inside.
+- **The verifier** refuses a region nested in another, an END without a SAMPLE and a SAMPLE without an END, a region
+  inside BUP .. BDOWN, and inside a region NATIVE, BUP/BDOWN, BSIDE/BCLOCK, the vector ops and the frame ops
+  (spectra, CONV). A line written or read in a region belongs to it: the same line in and out of a region is refused
+  ("A LINE IN AND OUT OF A SAMPLE REGION"). The block registers an instruction reads and writes (`blockAccess`, the
+  same in both: the operands and the registers named in an immediate's hex digits, BVCO's, the filters', BSEL's,
+  DLOOP's) decide what a region copies in and out.
+- A program with a region does not play as a LIVE voice (section 52).
+
+**DESIGN: Z1** (group TIME): one sample late. A cable loop through a Z1 compiles into a region holding the Z1s and
+every node that is both downstream of a Z1 and upstream of one. The nodes outside the loop run in chunks as before,
+the ones before it first and the ones after it last. NATIVE, KEY, SPECTRAL, IN and OUT nodes on such a loop are
+refused ("NATIVE ON A ONE-SAMPLE LOOP" and so on). A loop with no Z1 is still refused as before.
+
+**Version 4** (`VERSION` 4; versions 1 to 3 are read exactly as written, nothing renumbered; the compiler writes
+`mc: 4` only when a program needs it):
+
+- 16 knobs, not 4: P1..P4 stay at K0..K3, P5..P16 at K128..K139 (`KP5`, read-only inputs). A design's KNOB node
+  takes 1 to 16, DESIGN shows as many knobs as the design reads (4 at least), and a USER insert's card shows the knobs
+  past 4 under the names its design gives them, four to a row on HI-RES (INSERT SETTING up to 16). Knobs 5 to 16
+  start at 50. The engine's InsertSlot keeps 16, ramped as the first four (62.3); songs without them read 50.
+- 192 scalar registers (`NK`; 128 in version 3).
+- 8 delay lines (4 before), up to 25.6 seconds in all (6.4 before). The first 6.4 seconds are free, as before, and
+  each further 0.4 second costs one cycle a sample (`linePrice`).
+- 1024 instructions (256 before), 256 for a LIVE voice (`MAXLIVE`).
+
+**Factory designs** (OWN, tools/make_micro_ports.mjs, ui/micro/):
+
+- ZDF FILTER: a two-pole state-variable filter solved without delay, both channels in one region, its two states
+  fed back a sample. CUTOFF, RES, MODE (low, band, high, mixed outside the region) and DRIVE; 132 cycles.
+- PLUCKED STRING: a string from a short line inside a region, its loop averaged and damped. PITCH (or FOLLOW, the
+  track's note), DECAY and TONE; the input excites it; 118 cycles.
+
+Tests: tests/s88micro.cpp (spec 72: the region refusals; a one-pole loop of one sample matching the formula to the bit
+in chunks of 37; P5..P16 read and their writes refused, version 3 refusing them; lines priced past 6.4 s, version 3
+refusing them; 600 instructions in version 4 and not in 3; ZDF FILTER passing 100 Hz and stopping 5 kHz, HIGH the
+reverse, its resonance ringing; PLUCKED STRING at its pitch), tests/microops.test.mjs (the verifier's answers the
+same in core and engine; 150 random region programs with feedback, lines, DLOOP and 16 knobs matching to the bit; both
+designs on noise), tests/micro.test.mjs (a Z1 loop compiling to one region in version 4, bit for bit with the engine;
+NATIVE on a loop refused; KNOB 16), tests/ui/design.js (the OWN list).
