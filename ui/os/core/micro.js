@@ -43,7 +43,7 @@
     ["FROBOT", "F", "F", "-", 0, 0, 1, 0, 1, 3], ["FVOCODE", "F", "F", "K", 0, 0, 1, 0, 7, 3], ["CONV", "B", "B", "-", 0, 0, 1, 0, 1, 3]
   ]/*END*/;
   // the native blocks a program may call (NATIVE): the machine's own inserts, each at its price, in the engine's order
-  // (Model.cpp INSERT_NAMES and INS_COST, held to them by tests/s88micro.cpp). A name may end in ":m", the slot's mode.
+  // (USER and MULTIMODE left out; Model.cpp INSERT_NAMES and INS_COST, held to them by tests/s88micro.cpp). A name may end in ":m", the slot's mode.
   const NATIVES = /** @type {[string, number][]} */ (/*NATIVE*/[
     ["TRANCE GATE", 20], ["CHOPPER", 40], ["FILTER", 24], ["DRIVE", 24], ["CRUSHER", 32], ["AUTOPAN", 40], ["COMPRESSOR", 44], ["TRANSIENT", 40],
     ["FUZZ", 104], ["DOUBLER", 72], ["NOISE GATE", 32], ["HARMONIZER", 100], ["VOCODER", 300], ["SPRING", 200], ["ROTARY", 100], ["WAH", 40],
@@ -51,7 +51,7 @@
     ["LO-FI", 60], ["VINYL", 60], ["HALL", 196], ["PLATE", 196], ["ROOM", 248], ["GATED", 208], ["SHIMMER", 348], ["REVERSE", 312], ["ECHO", 56],
     ["PING-PONG", 68], ["TAPE ECHO", 128], ["ENSEMBLE", 192], ["FLANGER", 36], ["PHASER", 164], ["PING-PONG II", 120], ["MAIL ECHO", 80],
     ["WIDER", 32], ["SPONSOR DUCK", 12], ["LAUGH TRACK", 160], ["VHS", 60], ["AUTO-TALENT", 100], ["SHOEBOX", 204],
-    ["CONVOLVER", 172], ["FIR ECHO", 48], ["BBD", 48]
+    ["CONVOLVER", 172], ["FIR ECHO", 48], ["BBD", 48], ["HALL 16", 280], ["TANK", 140], ["CLOUD", 120], ["MULTIBAND", 152], ["LIMITER", 44], ["FREQ SHIFT", 80], ["DIODE CLIP", 220]
   ]/*NEND*/);
   const NNAT = 4;
   /** a native block's price in cycles a sample, or -1 for a name that is none (as the engine's mc::nativeCost) */
@@ -547,7 +547,9 @@
       if (s === 2) return null;
       if (s === 1) return 'A LOOP WITHOUT A DELAY: ' + path.concat(n.type).join(' > ');
       state.set(n.id, 1);
-      if (n.type !== 'DELAY') for (let i = n.type === 'TAPE' ? 1 : 0; i < NODES[n.type].ins.length; ++i) { // (a TAPE: its heads' times, not what it records)
+      // (a DELAY or a TAPE: after what times it, not what it records: its write is last. A DELAY timed by a KNOB read the
+      // knob's register before the knob was made, so it played at the value that register started at)
+      for (let i = n.type === 'TAPE' || n.type === 'DELAY' ? 1 : 0; i < NODES[n.type].ins.length; ++i) {
         const f = feeds.get(n.id + ':' + i);
         if (f) { const e = visit(f.node, path.concat(n.type)); if (e) return e; }
       }

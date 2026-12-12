@@ -164,7 +164,12 @@ M.FILTER_LIB = [
   ['CRUSH 24', 'EXPERIMENTAL', 3, 'CRUSH', 'A ladder with its states bit-crushed. SHAPE takes bits away'],
   // the chips' own (section 68, appended)
   ['CHIP 12', 'CHIPS', 2, 'MODE', 'An 8-bit chip\'s filter: stepped cutoff, odd resonance, grit. SHAPE is the mode'],
-  ['LED 12', 'CHIPS', 1, 'LED', 'A 16-bit computer\'s fixed output filter. SHAPE turns its LED stage on']];
+  ['LED 12', 'CHIPS', 1, 'LED', 'A 16-bit computer\'s fixed output filter. SHAPE turns its LED stage on'],
+  // the library's (section 71, appended)
+  ['BUTTER', 'STEEP', 4, 'POLES', 'A clean, flat low-pass. SHAPE sets 2 to 8 poles'],
+  ['RIPPLE', 'STEEP', 3, 'RIPPLE', 'Six poles, steeper, trading a ripple in the pass band. SHAPE sets how much'],
+  ['ELLIPTIC', 'STEEP', 4, 'STOP', 'Six poles and three notches: the steepest edge. SHAPE sets how deep the stop'],
+  ['SCREAM 12', 'CHARACTER', 2, 'SCREAM', 'Two poles, diodes in the feedback that scream. SHAPE drives them']];
 M.FILTERS = M.FILTER_LIB.map(f => f[0]);
 M.TMODES = ['POLY', 'MONO', '', 'DRUMS', 'AUDIO']; // by track.mode (2 is not used; 4: clips, section 44)
 M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older song of more is folded: ui/os/doc/fold.js)
@@ -467,6 +472,7 @@ M.INS_COST = { OFF: 0, 'TRANCE GATE': 20, CHOPPER: 40, FILTER: 24, DRIVE: 24, CR
 M.SEND_INSERTS = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE', 'ECHO', 'PING-PONG', 'TAPE ECHO', 'ENSEMBLE', 'FLANGER', 'PHASER'];
 for (const t of M.SEND_INSERTS) M.INS_COST[t] = M.FX_COST[t];
 Object.assign(M.INS_COST, { 'PING-PONG II': 120, 'MAIL ECHO': 80, WIDER: 32, 'SPONSOR DUCK': 12, 'LAUGH TRACK': 160, VHS: 60, 'AUTO-TALENT': 100, SHOEBOX: 204 });
+Object.assign(M.INS_COST, { 'HALL 16': 280, TANK: 140, CLOUD: 120, MULTIBAND: 152, LIMITER: 44, 'FREQ SHIFT': 80, 'DIODE CLIP': 220 }); // (section 71)
 M.INS_COST.USER = 0; // (its program's: M.insertCost)
 M.INS_COST.MULTIMODE = 24; // (24 a slot of its filter type's: M.insertCost)
 M.INS_COST.CONVOLVER = 172; // (49.6: an impulse of 21 ms or less; longer, more: M.convolverCost)
@@ -603,6 +609,27 @@ M.INSERT_TYPES.push({ name: 'BBD', modes: ['CHORUS I', 'CHORUS II', 'I+II', 'ECH
   { id: 'time', label: 'TIME', min: 0, max: 100, def: 50 }, { id: 'depth', label: 'DEPTH', min: 0, max: 100, def: 50 },
   { id: 'rate', label: 'RATE', min: 0, max: 100, def: 50 }, { id: 'regen', label: 'REGEN', min: 0, max: 100, def: 30 }] });
 M.INS_COST.BBD = 48;
+// the library inserts (section 71, src/stellate88/FxLib.cpp): rebuilt from published methods
+{
+  const DIVS = ['1/16', '1/8 T', '1/8', '1/8 DOT', '1/4 T', '1/4', '1/4 DOT', '1/2', '1 BAR'];
+  M.LIB_INSERTS = {
+    'HALL 16': { mix: 30, help: 'A BIG, SMOOTH HALL: SIXTEEN LINES, THE LOWS AND HIGHS DYING AT THEIR OWN RATE', params: [
+      q_('size', 'SIZE', 70), q_('time', 'TIME', 50), q_('low', 'LOW', 45), q_('high', 'HIGH', 55)] },
+    TANK: { mix: 30, help: 'A PLATE: TWO HALVES OF A TANK FEEDING EACH OTHER IN A FIGURE EIGHT', params: [
+      q_('decay', 'DECAY', 55), q_('damping', 'DAMPING', 40), q_('size', 'SIZE', 50), q_('pre', 'PRE-DELAY', 10)] },
+    CLOUD: { mix: 35, help: 'AN ECHO IN TIME THAT BLURS EACH REPEAT INTO A CLOUD', params: [
+      q_('time', 'TIME', 5, { list: DIVS }), q_('feedback', 'FEEDBACK', 50), q_('diffuse', 'DIFFUSE', 60), q_('mod', 'MOD', 30)] },
+    MULTIBAND: { help: 'THREE COMPRESSORS, ONE A BAND: LOWS, MIDS AND HIGHS SQUEEZED APART', params: [
+      q_('threshold', 'THRESHOLD', 60), q_('ratio', 'RATIO', 40), q_('speed', 'SPEED', 50), q_('split', 'SPLIT', 50)] },
+    LIMITER: { help: 'A BRICK WALL: LOOKS AHEAD AND NEVER LETS A PEAK PAST THE CEILING', params: [
+      q_('input', 'INPUT', 25), q_('ceiling', 'CEILING', 96), q_('release', 'RELEASE', 40), q_('look', 'LOOK', 50)] },
+    'FREQ SHIFT': { help: 'SHIFTS EVERY PARTIAL BY THE SAME HERTZ: BELLS, DRIFT AND BARBERPOLES', params: [
+      q_('shift', 'SHIFT', 60), q_('feedback', 'FEEDBACK', 0), q_('spread', 'SPREAD', 0), q_('carrier', 'CARRIER', 0, { list: ['HZ', 'NOTE'] })] },
+    'DIODE CLIP': { help: 'A PAIR OF DIODES SOLVED AS A CIRCUIT: SOFT, WARM CLIPPING', params: [
+      q_('drive', 'DRIVE', 50), q_('tone', 'TONE', 60), q_('asym', 'ASYM', 0), q_('level', 'LEVEL', 67)] },
+  };
+  for (const [name, d] of Object.entries(M.LIB_INSERTS)) M.INSERT_TYPES.push(Object.assign({ name }, d));
+}
 /** @type {InsertType} */ (M.INSERT_TYPES.find(x => x.name === 'COMPRESSOR')).keyed = true; // (section 35: a KEY: another track, a pad, a high-pass)
 M.MAX_INSERTS = 3;
 // ---- the MXA-88 desk (section 35): two GROUP buses; a kit pad's strip (one insert, no CHOPPER: no ring for it)

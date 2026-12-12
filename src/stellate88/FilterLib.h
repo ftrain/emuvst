@@ -23,6 +23,9 @@
 //     clipped harder one way than the other); LED 12, the late-80s 16-bit home computer's fixed output filter: its
 //     one-pole RC at 4.4 kHz always, and its 12 dB Butterworth at 3.3 kHz with the power light on (SHAPE above half).
 //     CUTOFF and RESONANCE do nothing to LED 12: it is fixed
+//   - STEEP (section 71): cascades of TPT state-variable sections from analog prototypes: Butterworth of 2 to 8 poles,
+//     a 6-pole equiripple (type I), a 6-pole elliptic (each section's notch the SVF's high-pass and low-pass mixed);
+//     SCREAM 12 a Sallen-Key two-pole whose positive feedback runs through a one-pole high-pass and a diode limit
 // Denormals: the states are flushed per block (flush()), the comb line as it is written.
 #pragma once
 #include <algorithm>
@@ -51,6 +54,7 @@ enum FilterMode {
     FILTER_COMBP, FILTER_COMBN, FILTER_FLANGE, FILTER_RESON,
     FILTER_FOLD, FILTER_RING, FILTER_CHAOS, FILTER_FMCUT, FILTER_CRUSH,
     FILTER_CHIP12, FILTER_LED12, // (section 68: the chips' own, appended)
+    FILTER_BUTTER, FILTER_RIPPLE, FILTER_ELLIPTIC, FILTER_SCREAM, // (section 71: the library's)
     FILTER_COUNT
 };
 constexpr int FILTER_FIRST_X = FILTER_LOW6; // the first type an XFilter runs
@@ -77,6 +81,8 @@ inline const FilterInfo& filterInfo(int m) {
         { "FOLD 24", "EXPERIMENTAL", 6, 1, "FOLD" }, { "RING 24", "EXPERIMENTAL", 3, 1, "RATIO" }, { "CHAOS", "EXPERIMENTAL", 3, 0, "RATIO" },
         { "FM CUT", "EXPERIMENTAL", 1, 0, "DEPTH" }, { "CRUSH 24", "EXPERIMENTAL", 3, 1, "CRUSH" },
         { "CHIP 12", "CHIPS", 2, 0, "MODE" }, { "LED 12", "CHIPS", 1, 0, "LED" },
+        { "BUTTER", "STEEP", 4, 0, "POLES" }, { "RIPPLE", "STEEP", 3, 0, "RIPPLE" }, { "ELLIPTIC", "STEEP", 4, 0, "STOP" },
+        { "SCREAM 12", "CHARACTER", 2, 0, "SCREAM" },
     };
     return T[m >= 0 && m < FILTER_COUNT ? m : 0];
 }

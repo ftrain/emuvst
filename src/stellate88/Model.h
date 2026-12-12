@@ -102,6 +102,8 @@ enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRU
                   // BBD (section 66): a bucket-brigade line, modelled (its stages and clock, the clock's whine, the compander,
                   // the anti-alias filters, the soft clip); its mode CHORUS I, CHORUS II, I+II, ECHO, FLANGE
                   INS_BBD,
+                  // the library inserts (section 71, FxLib.h): rebuilt from published methods
+                  INS_HALL16, INS_TANK, INS_CLOUD, INS_MULTIBAND, INS_LIMITER, INS_FREQSHIFT, INS_DIODE,
                   INS_COUNT };
 constexpr int CONV_SAMPLE = 5; // (a CONVOLVER's mode past the factory's five impulses: a sample of the bank, by name)
 // (tests only: a pure delay of round(P1) samples, reported as its latency (section 69). No name, so no song can ask for it)

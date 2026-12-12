@@ -9,6 +9,7 @@
 #include "../src/stellate88/Studio.h"
 #include "../src/stellate88/Insert.h"
 #include "../src/stellate88/Micro.h"
+#include "../src/stellate88/FxLib.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -208,6 +209,15 @@ int main() {
         check(on.st.pdcTrack[0] == 1024 && on.total == 1024, "a USER program with an FFT frame reports its latency: " + std::to_string(on.st.pdcTrack[0]) + " (1024)");
         check(c < -60 && d > -20, "it lines up with a dry track at the master (" + std::to_string(c) + " dB; PDC off: " + std::to_string(d) + " dB)");
     }
+    // ---------------------------------------------------------------- a LIMITER: its look-ahead is latency (section 71)
+    {   // (INPUT 0, CEILING 100: the sine never touched, only delayed by LOOK; the PDC meets it)
+        const std::string a = sineTrack("A", 45, ",\"phase\":1,\"inserts\":[{\"type\":\"LIMITER\",\"p\":[0,100,40,50],\"mix\":100}]");
+        const Out on = render(song({ a, B }), 1.5, {});
+        const int look = fxl::limiterLook(50, SR);
+        const double c = cancelDb(on, 1);
+        check(on.st.pdcTrack[0] == look && on.total == look && look > 0, "a LIMITER reports its look-ahead: " + std::to_string(on.st.pdcTrack[0]) + " (" + std::to_string(look) + ")");
+        check(c < -60, "and lines up with a dry track at the master (" + std::to_string(c) + " dB)");
+    }
     // ---------------------------------------------------------------- the native inserts with lines in them report none
     {   // (BBD, FIR ECHO: the dry passed in place, the line the sound; CONVOLVER, no PRE-DELAY: its first partition direct,
         // the rest hidden)
@@ -226,7 +236,7 @@ int main() {
             std::fill(L.begin(), L.end(), 0.f); std::fill(R.begin(), R.end(), 0.f);
             L[0] = R[0] = 1;
             ip.process(s, L.data(), R.data(), BLOCK, clk, 1);
-            return std::make_pair(L[0], insertLatency(s, none) + ip.latency());
+            return std::make_pair(L[0], insertLatency(s, none, SR) + ip.latency());
         };
         const auto bbd = first(INS_BBD, 0, false), fir = first(INS_FIRECHO, 0, false), cv = first(INS_CONVOLVER, 0, true);
         check(bbd.second == 0 && fir.second == 0 && cv.second == 0, "BBD, FIR ECHO and the CONVOLVER report no latency");

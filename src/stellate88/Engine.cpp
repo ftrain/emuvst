@@ -152,13 +152,13 @@ void Engine::testLatency(int t, int k, int samples) {
 bool Engine::pdcSong(const Song& S) const {
     for (int t = 0; t < std::min(numTracks, S.nTracks); ++t) {
         const Track& tr = S.tracks[size_t(t)];
-        for (int k = 0; k < std::min(maxInserts, tr.nInserts); ++k) if (insertLatency(tr.inserts[size_t(k)], S) > 0) return true;
-        auto kitLate = [&](const std::vector<Patch>& kit) { for (const Patch& p : kit) if (insertLatency(p.strip.insert, S) > 0) return true; return false; };
+        for (int k = 0; k < std::min(maxInserts, tr.nInserts); ++k) if (insertLatency(tr.inserts[size_t(k)], S, sr) > 0) return true;
+        auto kitLate = [&](const std::vector<Patch>& kit) { for (const Patch& p : kit) if (insertLatency(p.strip.insert, S, sr) > 0) return true; return false; };
         if (kitLate(tr.kit)) return true;
         for (const auto& pr : tr.progs) if (kitLate(pr.kit)) return true;
     }
     for (int g = 0; g < std::min(numGroups, S.nGroups); ++g)
-        for (int k = 0; k < std::min(maxInserts, S.groups[size_t(g)].nInserts); ++k) if (insertLatency(S.groups[size_t(g)].inserts[size_t(k)], S) > 0) return true;
+        for (int k = 0; k < std::min(maxInserts, S.groups[size_t(g)].nInserts); ++k) if (insertLatency(S.groups[size_t(g)].inserts[size_t(k)], S, sr) > 0) return true;
     return false;
 }
 
@@ -168,12 +168,12 @@ void Engine::pdcProvision(const Song& S) {
     for (auto& q : pdcTrack) q.make(2);
     for (auto& q : pdcGroup) q.make(2);
     for (auto& r : pdcGroupSend) for (auto& q : r) q.make(2);
-    auto keyed = [](const InsertSlot& s) { return (insertKeyed(s.type) || s.type == INS_VOCODER) && s.key >= 0; };
+    auto keyed = [](const InsertSlot& s) { return (insertKeyed(s.type) || s.type == INS_VOCODER || s.type == INS_USER) && s.key >= 0; }; // (a USER program's KEY, its second input, 49.4)
     for (int t = 0; t < std::min(numTracks, S.nTracks); ++t) {
         const Track& tr = S.tracks[size_t(t)];
         for (int k = 0; k < std::min(maxInserts, tr.nInserts); ++k) if (keyed(tr.inserts[size_t(k)])) pdcKey[t][k].make(1);
         bool late = false;
-        auto kitLate = [&](const std::vector<Patch>& kit) { for (const Patch& p : kit) late = late || insertLatency(p.strip.insert, S) > 0; };
+        auto kitLate = [&](const std::vector<Patch>& kit) { for (const Patch& p : kit) late = late || insertLatency(p.strip.insert, S, sr) > 0; };
         kitLate(tr.kit);
         for (const auto& pr : tr.progs) kitLate(pr.kit);
         if (late) for (auto& q : pdcPad[t]) q.make(2);

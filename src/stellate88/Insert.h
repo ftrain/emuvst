@@ -3,6 +3,7 @@
 #pragma once
 #include "Fx.h"
 #include "FxPack.h"
+#include "FxLib.h"
 #include "Doomed.h"
 #include "FirEcho.h"
 #include "Micro.h"
@@ -51,18 +52,19 @@ constexpr float GATE_HYST_DB = 3, GATE_HOLD_MS = 15;
 } // namespace dyn
 
 // ---- PDC (section 69): an insert's latency, in samples: how late its output is against its input. Every native type
-// is 0 (its delays, where it has them, are its sound: a DOUBLER's take, an echo, a pitch shifter's window). A USER
+// is 0 (its delays, where it has them, are its sound: a DOUBLER's take, an echo, a pitch shifter's window) but the
+// LIMITER (section 71), whose look-ahead delays the track in place, dry and wet. A USER
 // program's is its machine's (microLatency). The engine reads it from the slot before the block, to line the paths up.
 // microLatency: the program's own report (verify's Prog::latency: an IFFT's frame; CONV none)
 int microLatency(const mc::Prog& p);
-int insertLatency(const InsertSlot& s, const Song& song);
+int insertLatency(const InsertSlot& s, const Song& song, double sr); // (sr: a LIMITER's look-ahead, in samples)
 
 class InsertProc {
 public:
     InsertProc() = default;
     InsertProc(const InsertProc&) = delete;
     InsertProc& operator=(const InsertProc&) = delete;
-    ~InsertProc() { delete spare.exchange(nullptr); delete ringStore.exchange(nullptr); delete ringSpent; delete packStore.exchange(nullptr); delete mcNew.exchange(nullptr); delete mcOld.exchange(nullptr); delete cvNew.exchange(nullptr); delete cvOld.exchange(nullptr); }
+    ~InsertProc() { delete spare.exchange(nullptr); delete ringStore.exchange(nullptr); delete ringSpent; delete packStore.exchange(nullptr); delete mcNew.exchange(nullptr); delete mcOld.exchange(nullptr); delete cvNew.exchange(nullptr); delete cvOld.exchange(nullptr); for (auto& f : libNew) delete f.exchange(nullptr); }
     // withRing false: no CHOPPER, TAPE or VINYL, which pass the track dry (a pad strip). lazyRing (the engine's track and
     // group inserts): their 3 s ring (0.55 MB at 48 kHz) is made only when a song first asks for one of the three,
     // off the audio thread (provisionRing); until then it is empty. It is written only while one of them plays, so a
@@ -89,6 +91,11 @@ public:
     // a CONVOLVER (49.6): its impulse's partitions made off the audio thread (Engine::setSnapshot) when its impulse is
     // new or changed (the factory's, or a sample's found by resolveSamples), taken up by process() as a program is
     void provisionConv(const InsertSlot& s);
+    // the library inserts (section 71, FxLib.h): each made the first time a song asks for it, off the audio thread
+    // (provisionPack hands them here; the tests and a NATIVE block call it), and taken up by process(); until then the
+    // insert passes the track dry. Once made it stays.
+    void provisionLib(int insType);
+    bool hasLib(int insType) const { return fxl::isLib(insType) && (libs[insType - INS_HALL16] || libNew[insType - INS_HALL16].load(std::memory_order_acquire)); }
     const mc::Machine* machine() const { return mcm.get(); }
     bool hosting() const { return hosted.load(std::memory_order_acquire); }
     // (the pack's programs, for the tests: an insert prepared without lazyPack always has them)
@@ -118,6 +125,10 @@ private:
     bool packLazy = false;
     std::atomic<bool> packAsked { false };
     void user(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, float target, float wk, const float* side = nullptr);
+    void lib(const InsertSlot& s, float* L, float* R, int n, const FxCtx& c, float target, float wk);
+    std::unique_ptr<fxl::Fx> libs[fxl::COUNT];
+    std::atomic<fxl::Fx*> libNew[fxl::COUNT] {};
+    std::atomic<bool> libAsked[fxl::COUNT] {};
     // MULTIMODE (section 50): the voice's filter, any type, stereo; its parameters set a 16-sample block at a time and glided
     void multimode(const InsertSlot& s, float* L, float* R, int n, float target, float wk);
     isd::Filter mmf;

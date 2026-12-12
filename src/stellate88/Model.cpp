@@ -76,9 +76,10 @@ const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "
                                               "HALL", "PLATE", "ROOM", "GATED", "SHIMMER", "REVERSE", "ECHO", "PING-PONG", "TAPE ECHO",
                                               "ENSEMBLE", "FLANGER", "PHASER",
                                               "PING-PONG II", "MAIL ECHO", "WIDER", "SPONSOR DUCK", "LAUGH TRACK", "VHS", "AUTO-TALENT", "SHOEBOX",
-                                              "USER", "MULTIMODE", "CONVOLVER", "FIR ECHO", "BBD" };
+                                              "USER", "MULTIMODE", "CONVOLVER", "FIR ECHO", "BBD",
+                                              "HALL 16", "TANK", "CLOUD", "MULTIBAND", "LIMITER", "FREQ SHIFT", "DIODE CLIP" };
 // a native block (section 49, NATIVE): any insert but OFF, USER and MULTIMODE, at its own price (after USER: the
-// CONVOLVER, FIR ECHO and BBD, appended). Its name may end in ":m", the
+// CONVOLVER, FIR ECHO, BBD and the library's, appended). Its name may end in ":m", the
 // slot's mode m (0..9: FILTER's LOW, BAND, HIGH)
 int mc::nativeType(const std::string& name, int* mode) {
     const size_t c = name.find(':');
@@ -90,10 +91,13 @@ int mc::nativeType(const std::string& name, int* mode) {
         m = tail[0] - '0';
     }
     if (mode) *mode = m;
-    for (int t = INS_OFF + 1; t < INS_USER; ++t) if (base == INSERT_NAMES[t]) return t; // (USER and MULTIMODE, after it, are none)
-    if (base == "CONVOLVER") return m < CONV_SAMPLE ? INS_CONVOLVER : -1; // (49.6: the factory's impulses, by mode)
-    if (base == "FIR ECHO") return m <= FIR_PRESETS ? INS_FIRECHO : -1;    // (section 62: a preset, or OWN: one tap)
-    if (base == "BBD") return m <= 4 ? INS_BBD : -1;                       // (section 66: CHORUS I .. FLANGE)
+    for (int t = INS_OFF + 1; t < INS_COUNT; ++t) { // (USER and MULTIMODE are none)
+        if (base != INSERT_NAMES[t] || t == INS_USER || t == INS_MULTIMODE) continue;
+        if (t == INS_CONVOLVER) return m < CONV_SAMPLE ? t : -1; // (49.6: the factory's impulses, by mode)
+        if (t == INS_FIRECHO) return m <= FIR_PRESETS ? t : -1;  // (section 62: a preset, or OWN: one tap)
+        if (t == INS_BBD) return m <= 4 ? t : -1;                // (section 66: CHORUS I .. FLANGE)
+        return t;
+    }
     if (base == "DIMENSION") return INS_SPACE; // (SPACE's name in an older program)
     return -1;
 }
@@ -186,6 +190,14 @@ const int INS_COST[INS_COUNT] = {
     172, // CONVOLVER (49.6): an impulse of 21 ms or less; a longer one more (convolverCost)
     48,  // FIR ECHO (section 62): a line, eight taps, the feedback
     48,  // BBD (section 66): one line, four anti-alias poles each side, the compander's two followers
+    // the library inserts (section 71)
+    280, // HALL 16: sixteen modulated lines, two splits in each, the matrix
+    140, // TANK: the diffusers, the two halves, fourteen taps
+    120, // CLOUD: two lines, eight modulated allpasses
+    152, // MULTIBAND: nine biquads a side, three detectors
+    44,  // LIMITER: the look-ahead line, its sliding minimum and box
+    80,  // FREQ SHIFT: fourteen allpasses a side, the carrier
+    220, // DIODE CLIP: the circuit solved at twice the rate
 };
 const double ECHO_SYNC_BEATS[numEchoSync] = { 0.25, 1.0 / 3, 0.5, 0.75, 2.0 / 3, 1, 1.5, 2, 4 };
 const double RATE_SYNC_BEATS[numRateSync] = { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125 };

@@ -208,13 +208,13 @@ void Engine::pdcPlan(const Song& S, const bool (*fits)[maxInserts]) {
             const std::vector<Patch>& kit = tr.kitOf(trk[size_t(t)].prog);
             for (int p = 0; p < 8 && p < int(kit.size()); ++p) {
                 const InsertSlot& ps = kit[size_t(p)].strip.insert;
-                if (((padSplit[t] >> p) & 1) && ps.on && !(insHush[t] && ps.type == INS_USER) && pdcPad[t][p].get() != nullptr) pdc.padLat[t] = std::max(pdc.padLat[t], insertLatency(ps, S));
+                if (((padSplit[t] >> p) & 1) && ps.on && !(insHush[t] && ps.type == INS_USER) && pdcPad[t][p].get() != nullptr) pdc.padLat[t] = std::max(pdc.padLat[t], insertLatency(ps, S, sr));
             }
         }
         int L = pdc.padLat[t];
         for (int k = 0; k < tr.nInserts; ++k) {
             const InsertSlot& is = tr.inserts[size_t(k)];
-            if (is.on && fits[t][k] && !(insHush[t] && is.type == INS_USER)) L += insertLatency(is, S);
+            if (is.on && fits[t][k] && !(insHush[t] && is.type == INS_USER)) L += insertLatency(is, S, sr);
         }
         pdc.trackLat[t] = L;
     }
@@ -228,7 +228,7 @@ void Engine::pdcPlan(const Song& S, const bool (*fits)[maxInserts]) {
         const GroupBus& G = S.groups[size_t(g)];
         int L = pdc.groupIn[g];
         for (int k = 0; k < G.nInserts; ++k)
-            if (G.inserts[size_t(k)].on && !(groupHush && G.inserts[size_t(k)].type == INS_USER)) L += insertLatency(G.inserts[size_t(k)], S);
+            if (G.inserts[size_t(k)].on && !(groupHush && G.inserts[size_t(k)].type == INS_USER)) L += insertLatency(G.inserts[size_t(k)], S, sr);
         pdc.groupLat[g] = L;
         total = std::max(total, L);
     }
@@ -432,7 +432,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
                 float* pR = pL + maxBlock;
                 const bool padRuns = ps.insert.type != INS_OFF && ps.insert.on && !(insHush[t] && ps.insert.type == INS_USER);
                 if (padRuns) padIns[t][p].process(ps.insert, pL, pR, n, clk, hash32(S.seed, uint32_t(t), 0x9AD0u + uint32_t(p)), nullptr, keyOf(ps.insert, pL, pR));
-                if (kitLine != nullptr) if (PdcLine* l = pdcPad[t][p].get()) l->run(pL, pR, n, pdc.comp ? pdc.padLat[t] - (padRuns ? insertLatency(ps.insert, S) : 0) : 0);
+                if (kitLine != nullptr) if (PdcLine* l = pdcPad[t][p].get()) l->run(pL, pR, n, pdc.comp ? pdc.padLat[t] - (padRuns ? insertLatency(ps.insert, S, sr) : 0) : 0);
                 padEqs[t][p].process(ps.eq, pL, pR, n);
                 float ps5[5] = { ps.level, ps.pan, ps.sends[0], ps.sends[1], ps.sends[2] };
                 if (tr.genT) for (int q = 0; q < 5; ++q) ps5[q] = tmove(t, dPad + p * 5 + q, ps5[q]);
@@ -455,7 +455,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
                 const InsertSlot& own = tr.inserts[size_t(k)];
                 PdcSlot* kl = &pdcKey[t][k];
                 const int kd = pdc.comp ? late : 0;
-                late += insertLatency(own, S);
+                late += insertLatency(own, S, sr);
                 { int kt, kp; tctx.side = (own.type == INS_VOCODER || own.type == INS_USER) && keyTap(own, kt, kp) && kt != t ? keyLate(keyTapBuf(kt, kp), kl, kd, 1) : nullptr; } // (a VOCODER's modulator, a USER program's second input: its tap)
                 if (!tr.genT) { inserts[t][k].process(own, aL[t], aR[t], n, clk, dice, &tctx, keyOf(own, aL[t], aR[t], kl, kd)); continue; }
                 InsertSlot is = own; // moved: its four parameters (INSERT n P1..P4), its mix, its key's high-pass
@@ -561,7 +561,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         for (int k = 0; k < G.nInserts; ++k)
             if (G.inserts[size_t(k)].on && !(groupHush && G.inserts[size_t(k)].type == INS_USER)) {
                 const int kd = late;
-                late += pdc.comp ? insertLatency(G.inserts[size_t(k)], S) : 0;
+                late += pdc.comp ? insertLatency(G.inserts[size_t(k)], S, sr) : 0;
                 groupIns[g][k].process(G.inserts[size_t(k)], gL, gR, n, clk, hash32(S.seed, uint32_t(100 + g), 0x1A5u + uint32_t(k)), &songCtx, keyOf(G.inserts[size_t(k)], gL, gR, &pdcKey[numTracks + g][k], kd)); // (the song's key and chord for the pack; no one track's note)
                 gr = std::max(gr, groupIns[g][k].reduction());
             }

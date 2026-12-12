@@ -225,6 +225,31 @@ module.exports = (H, assert) => {
   };
   // FORMULA (roadmap 5): an EXPR node, its formula written with WRITE THE FORMULA, compiles to the nodes it spells and
   // sounds as them; a formula that does not read leaves the design not compiling, saying why
+  // the library's factory designs (section 71): the ISOLATOR's three bands add back flat, each turned off alone; the FDN 4
+  // rings longer as its DECAY goes up; both opened on the page, the lints holding
+  T['design: the factory ISOLATOR adds back flat and kills a band; the FDN 4 rings by its DECAY'] = async () => {
+    const start = V.clone(M.song), MC = window.S88Micro, SR = 32000;
+    try {
+      const x = new Float32Array(SR); x[0] = 1;
+      const prog = name => { const f = A.DESIGN_FACTORY.find(e => e.name === name); assert(f, name + ' in the factory');
+        const g = { knobs: f.knobs, nodes: f.nodes.map(([id, type, nx, ny, p]) => ({ id, type, x: nx, y: ny, p: Object.assign({}, p || {}) })), wires: f.wires.map(([from, out, to, inp]) => ({ from, out, to, in: inp })) };
+        const c = MC.compile(g, 't'); assert(c.ok, name + ': ' + c.error); return c.prog; };
+      const iso = prog('ISOLATOR'), run = (p, k) => MC.machine(p, SR).run(x, x, k, 120, 0, 0);
+      const db = (h, fr) => { let re = 0, im = 0; for (let i = 0; i < 8192; ++i) { re += h[i] * Math.cos(2 * Math.PI * fr * i / SR); im -= h[i] * Math.sin(2 * Math.PI * fr * i / SR); } return 20 * Math.log10(Math.hypot(re, im)); };
+      const flat = run(iso, [50, 50, 50, 50]).L;
+      assert([50, 300, 1000, 2300, 8000].every(f => Math.abs(db(flat, f)) < 0.05), 'flat with every band at unity');
+      assert(db(run(iso, [0, 50, 50, 50]).L, 50) < -40 && db(run(iso, [50, 0, 50, 50]).L, 800) < -20 && db(run(iso, [50, 50, 0, 50]).L, 8000) < -40, 'each band killed alone');
+      const fdn = prog('FDN 4'), e = (k, a, b) => { const r = run(fdn, k); let s = 0; for (let i = a; i < b; ++i) s += r.L[i] * r.L[i] + r.R[i] * r.R[i]; return s; };
+      assert(e([90, 50, 50, 50], 16000, 19200) > 1e3 * e([20, 50, 50, 50], 16000, 19200) && e([90, 50, 50, 50], 16000, 19200) > 1e-4, 'DECAY up: a longer tail');
+      const first = k => { const r = run(fdn, k).L; return r.findIndex(v => Math.abs(v) > 1e-6); };
+      assert(Math.abs(first([50, 50, 0, 50]) - Math.round(0.0446 * 0.5 * SR)) <= 1 && Math.abs(first([50, 50, 100, 50]) - Math.round(0.0446 * 2 * SR)) <= 1, 'SIZE scales the lines: the first echo at x0.5 and x2');
+      H.page('design'); C.exec('design.tool', { value: 2 }); H.frames(2);
+      for (const name of ['ISOLATOR', 'FDN 4']) {
+        C.exec('design.new', { factory: A.DESIGN_FACTORY.findIndex(f => f.name === name) }); H.frames(1);
+        assert(!M.song.micro[U.design.prog].error, name + ' compiles on the page'); lints('DESIGN with ' + name);
+      }
+    } finally { Doc.load(start); H.frames(1); }
+  };
   T['design: a FORMULA node compiles its formula to the nodes it spells, and sounds as them patched'] = async () => {
     const start = V.clone(M.song), MC = window.S88Micro;
     try {

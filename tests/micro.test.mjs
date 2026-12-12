@@ -198,6 +198,14 @@ refused(G({ i: ['IN'], o: ['OUT'], g: ['GAIN'] }, [['i', 'L', 'g', 'gain'], ['g'
   let zc = 0; for (let i = 12001; i < 36000; ++i) if (slow.y[i - 1] < 0 && slow.y[i] >= 0) ++zc;
   check(Math.abs(zc / 0.5 - 220) < 4, 'a head moving away at half the tape\'s speed: 440 Hz comes back as ' + (zc / 0.5) + ' Hz');
   refused(G({ i: ['IN'], o: ['OUT'], t: ['TAPE'], g: ['GAIN'] }, [['t', 'h1', 'g', 'in'], ['g', 0, 't', 't2'], ['t', 'h2', 'o', 'L']]), /LOOP WITHOUT A DELAY/, 'refused: a head\'s time from the tape\'s own head (its time is read before it plays)');
+  // a DELAY timed by a KNOB (the DELAY first in the list, as a design drawn that way has it): it delays by the knob's
+  // value, not by whatever the knob's register held before the knob was made (the order once left the knob after it)
+  for (const v of [50, 80]) {
+    const kd = MC.compile(G({ i: ['IN'], o: ['OUT'], d: ['DELAY', { max: 1 }], k: ['KNOB', { knob: 0, lo: 0.05, hi: 0.25 }] }, [['i', 'L', 'd', 'in'], ['k', 0, 'd', 'secs'], ['d', 0, 'o', 'L']]));
+    const y = kd.ok ? MC.machine(kd.prog, 48000).run(click, click, [v, 50, 50, 50], 120, 0, 0).L : new Float32Array(0), want = Math.round((0.05 + 0.2 * v / 100) * 48000);
+    const hit = [...y].findIndex(x => Math.abs(x) > 0.5);
+    check(kd.ok && Math.abs(hit - want) <= 1, 'a DELAY timed by a KNOB at ' + v + ': the click ' + hit + ' samples late (' + want + ')');
+  }
   const ramp = run(G({ i: ['IN'], o: ['OUT'], r: ['RAMP', { hz: 100, phase: 0.5 }] }, [['r', 0, 'o', 'L']]), click);
   check(Math.abs(ramp.y[0] - (0.5 + 100 / 48000)) < 1e-6 && ramp.y[239] > 0.99 && ramp.y[240] < 0.01, 'a RAMP: from its phase, up by hz / rate a sample, wrapped at 1');
   check(MC.demoSound('TAPE', 32000) && MC.demoSound('RAMP', 32000), 'TAPE and RAMP each have a sound to hear them by');

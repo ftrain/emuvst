@@ -44,6 +44,7 @@ void InsertProc::prepare(double rate, bool withRing, bool lazyRing, bool lazyPac
     if (FxSlotProc* sp = spare.load()) sp->prepare(sr);
     if (mcm) mcm->prepare(sr);
     if (mc::Machine* m = mcNew.load()) m->prepare(sr);
+    for (int i = 0; i < fxl::COUNT; ++i) { if (libs[i]) libs[i]->prepare(sr); if (fxl::Fx* f = libNew[i].load()) f->prepare(sr); }
     reset();
 }
 
@@ -57,12 +58,21 @@ void InsertProc::provisionRing(int t) {
 // the pack's programs, for a lazy insert, the first time a song asks for one (or a doomed one, or AUTO-TALENT, or
 // SHOEBOX's swell): made, prepared and reset here, off the audio thread, and taken up by process()
 void InsertProc::provisionPack(int t) {
+    if (fxl::isLib(t)) { provisionLib(t); return; }
     if (!packLazy || t < INS_HARMONIZER || (insertSendFx(t) != FX_OFF && t != INS_SHOEBOX)) return;
     if (packAsked.exchange(true, std::memory_order_acq_rel)) return;
     auto* q = new PackSet();
     q->prepare(sr, ring);
     q->reset();
     delete packStore.exchange(q, std::memory_order_acq_rel);
+}
+
+void InsertProc::provisionLib(int t) {
+    if (!fxl::isLib(t) || libAsked[t - INS_HALL16].exchange(true, std::memory_order_acq_rel)) return;
+    std::unique_ptr<fxl::Fx> f = fxl::make(t);
+    f->prepare(sr);
+    f->reset();
+    delete libNew[t - INS_HALL16].exchange(f.release(), std::memory_order_acq_rel);
 }
 
 void InsertProc::provisionMicro(const InsertSlot& s, const Song& song) {
@@ -130,6 +140,7 @@ void InsertProc::reset() {
     if (pks) pks->reset();
     if (host) host->reset();
     if (mcm) mcm->reset();
+    for (auto& f : libs) if (f) f->reset();
     if (cvs) { cvs->cv.reset(); std::fill(cvs->pre.begin(), cvs->pre.end(), 0.f); cvs->pw = 0; cvs->lo.reset(); cvs->hi.reset(); }
 }
 
@@ -137,10 +148,11 @@ void InsertProc::reset() {
 // verify's report (an IFFT's frame; CONV adds none), as the machine holds it.
 int microLatency(const mc::Prog& p) { return p.ok ? std::max(0, p.latency) : 0; }
 
-int insertLatency(const InsertSlot& s, const Song& song) {
+int insertLatency(const InsertSlot& s, const Song& song, double sr) {
     if (s.type == INS_TEST_DELAY) return std::clamp(int(std::lround(s.p[0])), 0, PDC_CAP - 1);
     if (s.type == INS_USER) return s.prog >= 0 && s.prog < int(song.micro.size()) ? microLatency(song.micro[size_t(s.prog)]) : 0;
-    return 0; // (every native type: see Insert.h)
+    if (s.type == INS_LIMITER) return fxl::limiterLook(s.p[3], sr); // (section 71: LOOK, its look-ahead)
+    return 0; // (every other native type: see Insert.h)
 }
 
 void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed, const FxCtx* ctx, const float* key) {
@@ -151,7 +163,8 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         if (PdcLine* l = testLine.get()) l->hold(L, R, n, lat); else lat = 0;
         return;
     }
-    lat = type == INS_USER && mcm ? microLatency(mcm->prog()) : 0;
+    lat = type == INS_USER && mcm ? microLatency(mcm->prog())
+        : s.type == INS_LIMITER && type == INS_LIMITER && libs[INS_LIMITER - INS_HALL16] ? fxl::limiterLook(s.p[3], sr) : 0; // (section 71: dry until made)
     if (RingStore* r = ringStore.exchange(nullptr, std::memory_order_acq_rel)) { // (a ring made for it: no allocation here)
         ring[0].swap(r->ch[0]); ring[1].swap(r->ch[1]);
         ringSpent = r; // (its vectors now the empty ones: freed with the insert. Only ever one: provisionRing asks once)
@@ -504,6 +517,7 @@ void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Cloc
     case INS_CONVOLVER: convolver(s, L, R, n, target, wk); return;
     case INS_FIRECHO: if (pks) pks->echo.process(s, L, R, n, target, wet); return; // (section 62)
     case INS_BBD: if (pks) pks->bbd.process(s.mode, p, L, R, n, target, wet, wk); return; // (section 66)
+    case INS_HALL16: case INS_TANK: case INS_CLOUD: case INS_MULTIBAND: case INS_LIMITER: case INS_FREQSHIFT: case INS_DIODE: lib(s, L, R, n, c, target, wk); return;
     case INS_WAH: case INS_TREMOLO: case INS_EXCITER: case INS_FORMANT: case INS_DEESSER: case INS_RINGMOD: case INS_TAPE: case INS_LOFI: case INS_VINYL:
         if (pks) pks->pk.process(type, p, L, R, n, c, target, wet);
         return;
@@ -555,6 +569,28 @@ void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Cloc
             wet += (target - wet) * wk;
             xl[j] += (yl[j] * g - xl[j]) * wet;
             xr[j] += (yr[j] * g - xr[j]) * wet;
+        }
+    }
+}
+
+// The library inserts (section 71): in pieces of 256, the program's output against the track by MIX (a LIMITER has
+// delayed the track in place by its look-ahead, so the two line up); MIX 100 all wet once faded in
+void InsertProc::lib(const InsertSlot& s, float* L, float* R, int n, const FxCtx& c, float target, float wk) {
+    const int i = type - INS_HALL16;
+    if (fxl::Fx* f = libNew[i].exchange(nullptr, std::memory_order_acq_rel)) libs[i].reset(f); // (asked once: none freed here)
+    if (!libs[i]) return; // (not made yet: dry)
+    for (int i0 = 0; i0 < n; i0 += 256) {
+        const int m = std::min(256, n - i0);
+        float* xl = L + i0;
+        float* xr = R + i0;
+        FxCtx cc = c;
+        cc.pos16 = c.pos16 + c.inc16 * i0;
+        libs[i]->process(s.p, xl, xr, tw[0], tw[1], m, cc);
+        for (int j = 0; j < m; ++j) {
+            wet += (target - wet) * wk;
+            if (std::fabs(target - wet) < 1e-4f) wet = target; // (all the way: a float's glide stops 1e-5 short, and a LIMITER's dry would show)
+            xl[j] += (tw[0][j] - xl[j]) * wet;
+            xr[j] += (tw[1][j] - xr[j]) * wet;
         }
     }
 }
@@ -715,7 +751,7 @@ struct InsertNative final : mc::Native {
     InsertProc ip;
     InsertSlot s;
     double sr = 48000;
-    InsertNative(int t, int mode, double rate) : sr(rate) { s.type = t; s.mode = mode; ip.prepare(rate, true, false, false); ip.provision(t); ip.provisionConv(s); }
+    InsertNative(int t, int mode, double rate) : sr(rate) { s.type = t; s.mode = mode; ip.prepare(rate, true, false, false); ip.provision(t); ip.provisionConv(s); ip.provisionLib(t); }
     void reset() override { ip.reset(); }
     void run(float* L, float* R, int n, const float p[4], double bpm, double pos16, double inc16) override {
         for (int q = 0; q < 4; ++q) s.p[q] = p[q];

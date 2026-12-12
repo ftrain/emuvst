@@ -779,14 +779,14 @@ int main() {
         check(same, "the core's instructions (S88Micro.OPS) are the engine's, in its order, at its prices");
         const size_t c = src.find("/*NATIVE*/"), e = src.find("/*NEND*/");
         const Json nat = c != std::string::npos && e != std::string::npos ? Json::parse(src.substr(c + 10, e - c - 10)) : Json();
-        // (after them, appended: the CONVOLVER (49.6), FIR ECHO (62), BBD (66); USER and MULTIMODE are none)
-        static const int after[] = { INS_CONVOLVER, INS_FIRECHO, INS_BBD };
-        bool natSame = nat.isArray() && nat.items().size() == size_t(INS_USER - 1 + 3) && INS_COUNT == INS_BBD + 1;
-        for (int k = 0; natSame && k < 3; ++k) natSame = nat[size_t(INS_USER - 1 + k)][size_t(0)].str("") == INSERT_NAMES[after[k]] && nat[size_t(INS_USER - 1 + k)][size_t(1)].integer(-1) == INS_COST[after[k]];
-        for (int t = 1; natSame && t < INS_USER; ++t) natSame = nat[size_t(t - 1)][size_t(0)].str("") == INSERT_NAMES[t] && nat[size_t(t - 1)][size_t(1)].integer(-1) == INS_COST[t] && mc::nativeCost(INSERT_NAMES[t]) == INS_COST[t];
-        check(natSame && mc::nativeCost("MULTIMODE") < 0 && mc::nativeCost("CONVOLVER:5") < 0 && mc::nativeCost("CONVOLVER:1") == convolverCost(2.4)
-              && mc::nativeCost("FIR ECHO:5") == INS_COST[INS_FIRECHO] && mc::nativeCost("FIR ECHO:6") < 0 && mc::nativeCost("BBD:4") == INS_COST[INS_BBD] && mc::nativeCost("BBD:5") < 0,
-              "the core's native blocks (S88Micro.NATIVES) are the engine's inserts before USER, then the CONVOLVER, FIR ECHO and BBD, in its order, at its prices");
+        bool natSame = nat.isArray() && nat.items().size() == size_t(INS_COUNT - 3);
+        for (int t = 1, i = 0; natSame && t < INS_COUNT; ++t) {
+            if (t == INS_USER || t == INS_MULTIMODE) continue;
+            natSame = nat[size_t(i)][size_t(0)].str("") == INSERT_NAMES[t] && nat[size_t(i)][size_t(1)].integer(-1) == INS_COST[t] && (t == INS_CONVOLVER || mc::nativeCost(INSERT_NAMES[t]) == INS_COST[t]); // (the CONVOLVER: by its impulse)
+            ++i;
+        }
+        check(natSame && mc::nativeCost("MULTIMODE") < 0 && mc::nativeCost("USER") < 0 && mc::nativeCost("CONVOLVER:5") < 0 && mc::nativeCost("CONVOLVER:1") == convolverCost(2.4)
+              && mc::nativeCost("FIR ECHO:5") == INS_COST[INS_FIRECHO] && mc::nativeCost("FIR ECHO:6") < 0 && mc::nativeCost("BBD:4") == INS_COST[INS_BBD] && mc::nativeCost("BBD:5") < 0, "the core's native blocks (S88Micro.NATIVES) are the engine's inserts but USER and MULTIMODE, in its order, at its prices");
     }
 
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
