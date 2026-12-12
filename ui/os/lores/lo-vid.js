@@ -203,6 +203,8 @@ LO.PATHS['vid.depth'] = [['vid.pulse', { value: 1 }]];
 LO.PATHS['vid.boxAd'] = [['vid.boxAdd', {}], ['vid.boxPick', { n: 0 }], ['vid.boxKind', { n: 0, value: 4 }]];
 LO.PATHS['vid.boxBars'] = [['vid.boxAdd', {}], ['vid.boxPick', { n: 0 }], ['vid.boxLen', { n: 0, value: 1 }]];
 LO.PATHS['vid.boxSecs'] = [['vid.boxAdd', {}], ['vid.boxPick', { n: 0 }], ['vid.boxLen', { n: 0, value: 0 }]];
+// (a box's picture, its preset and dice, its words' face and finish: a box of your words, not an AD, whose own are its)
+['vid.boxBg', 'vid.boxRandom', 'vid.boxPre', 'vid.boxFont', 'vid.boxLook', 'vid.boxText'].forEach(id => { LO.PATHS[id] = [['vid.boxAdd', {}], ['vid.boxPick', { n: 0 }], ['vid.boxKind', { n: 0, value: 0 }]]; });
 LO.add({ key: 'vid', name: 'VID', icon: 'pVid', tab: 'more', hi: 'vid', tip: 'The VSE-88: the picture, its channels, cues, clips and boxes',
   views: VIEWS.map(([key, name, , covers]) => ({ key, name, covers })),
   draw(r, p) {

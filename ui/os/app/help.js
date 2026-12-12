@@ -85,7 +85,7 @@ C.defs('global', [
     } },
   { id: 'tutorial.stop', args: {}, label: 'STOP THE TUTORIAL', icon: 'del', tip: 'Put the tutorial away (your song stays as it is)',
     when: () => !!U.help.tut, gen: () => ({}), run: () => { U.help.tut = ''; U.help.step = 0; } },
-  { id: 'tutorial.skip', args: {}, label: 'SKIP THIS STEP', icon: 'right', tip: 'Go on to the next step without doing this one',
+  { id: 'tutorial.skip', needs: () => (H.step() || !H.tuts.length ? null : ['tutorial.start', { key: H.tuts[0].key }]), args: {}, label: 'SKIP THIS STEP', icon: 'right', tip: 'Go on to the next step without doing this one',
     when: () => !!H.step(), gen: () => ({}), run: () => { U.help.step++; } },
 ]);
 C.defs('help', [

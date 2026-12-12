@@ -296,7 +296,7 @@ module.exports = (H, assert) => {
       key('Escape'); assert(!U.console.open && !K.edit, 'Escape closes');
     } finally { K.edit = null; U.console.open = 0; A.consoleReset(); A.setSong(start); H.frames(1); }
   };
-  T['console: LO-RES, the CONSOLE card of MORE by touch: HELP, a line typed and RUN, TAB, CLEAR'] = async () => {
+  T['console: LO-RES, the CONSOLE card of MORE by touch: HELP, a line typed and RUN, TAB, CLEAR, a phrase and a fugue'] = async () => {
     const start = V.clone(M.song); A.consoleReset();
     const touch = { pointerType: 'touch', pointerId: 2, isPrimary: true };
     H.touched = H.touched || new Set();
@@ -327,6 +327,15 @@ module.exports = (H, assert) => {
       lints('the CONSOLE card with a list');
       tapId('lo.con.link4'); await settle(); H.frames(1); assert(U.console.links.map(l => l.label).join(' ') === 'PD PLUCK SAMPLE VOICE MORE', 'MORE: the next page');
       tapId('lo.con.link0'); await settle(); H.frames(1); assert(M.song.tracks[t].patch.ops[U.op | 0].type === 'PD', 'a kind chosen by touch');
+      // composing from SPL's commands, a line typed and RUN by touch: a line of notes, moved, a fugue from it
+      const runLine = async line => { U.console.draft = line; const was = new Map(C.reached); tapId('lo.con.run'); await settle(); await settle(); H.frames(1);
+        for (const [c, k] of C.reached) if (k !== (was.get(c) || 0)) H.touched.add(c); };
+      U.console.log.length = 0;
+      await runLine('phrase.put t=' + t + ' bar=1 bars=1 text="c4 [d e] f [e d]"');
+      await runLine('phrase.move t=' + t + ' bar=1 bars=1 how="up" by=2');
+      await runLine('phrase.fugue t=' + t + ' stage=2');
+      assert(!U.console.log.some(e => e.k === 'err') && ['phrase.put', 'phrase.move', 'phrase.fugue'].every(c => H.touched.has(c)), 'the three by RUN: ' + said().join('|'));
+      lints('the CONSOLE card after a fugue');
     } finally { U.console.cur = null; U.console.links = null; K.edit = null; U.lo.card = ''; C.exec('transport.stop', {}); C.exec('view.lores', { on: 0 }); H.frames(2); A.consoleReset(); A.setSong(start); H.frames(1); }
   };
   T['console: HI-RES, Tab filters what the word could be as it is typed, Tab again steps through them, off the moment the line is left'] = async () => {

@@ -21,7 +21,7 @@ module.exports = (H, assert) => {
   // QUICK=1 (a merge's check): shorter walks, the invariants still after every step, but not every command need be
   // reached and the coverage files are left as they are. The full walk (the default) is the one before a push.
   const QUICK = !!+(process.env.QUICK || 0);
-  const STEPS = +(process.env.FUZZ || (QUICK ? 400 : 1700)), SEED = +(process.env.SEED || 1988), EXPLORE = +(process.env.FUZZ_LO || (QUICK ? 600 : 2500)), PLATEAU = +(process.env.PLATEAU_LO || (QUICK ? 150 : 300));
+  const STEPS = +(process.env.FUZZ || (QUICK ? 400 : 2000)), SEED = +(process.env.SEED || 1988), EXPLORE = +(process.env.FUZZ_LO || (QUICK ? 600 : 2500)), PLATEAU = +(process.env.PLATEAU_LO || (QUICK ? 150 : 300));
   const write = (f, text) => { if (!QUICK) fs.writeFileSync(f, text); };
   // every command declares what it takes (args); what its own gen draws, and what its keys give it, keeps to that
   T['commands: what each gen draws and each key gives keeps to the command\'s declared arguments'] = async () => {
@@ -44,6 +44,7 @@ module.exports = (H, assert) => {
   // (in LO-RES, the commands of the HI-RES page a LO-RES page stands for are in force too: PLAY and SCENES are
   // ARRANGE's, NOTES and MIX theirs; their buttons run them)
   const loHi = () => { const t = V.lo.TABS.find(x => x.key === U.lo.tab); return t && t.hi && !U.lo.sheet ? t.hi : null; };
+  const BROWSER = [{ id: 'go.zones', args: {} }, { id: 'midi.web', args: {} }, { id: 'midi.tab', args: { v: 1 } }, { id: 'midi.port', args: { p: 0, value: 0 } }, { id: 'midi.tab', args: { v: 2 } }, { id: 'midi.clockIn', args: { value: 0 } }, { id: 'midi.tab', args: { v: 0 } }]; // (a browser's own: the walks' last steps, as a browser)
   const inForce = c => LORES ? (c.scope === 'lores' || c.scope === loHi() || ((c.scope === 'global' || c.scope === 'ui') && !c.lores)) : !isLo(c) && (c.scope === 'global' || c.scope === 'ui' || c.scope === U.page);
   const settle = async () => { for (let k = 0; k < 4; ++k) await H.tick(1); H.frames(1); };
   // (on the virtual clock: a promise that waits on the screen's timers gets them; the wall clock only guards a hang)
@@ -174,6 +175,12 @@ module.exports = (H, assert) => {
       const bad = res === 'ok' ? await check(taken.length - 1) : [res === 'skip' ? step.id + ' could not run at the end of the walk' : res];
       if (bad.length) failure = { at: taken.length - 1, why: bad };
     }
+    // and a browser's own, last (WEB MIDI, a port's device, the clock's input): the harness is the plugin, whose host
+    // routes the MIDI, so they are taken as a browser would, the plugin's flag off for them alone
+    if (!lores && !failure) { const plug = M.plugin; M.plugin = false;
+      try { for (const step of BROWSER) { if (failure || !C.get(step.id)) break; taken.push(step); const res = await run(step);
+        const bad = res === 'ok' ? await check(taken.length - 1) : [res === 'skip' ? step.id + ' could not run as a browser' : res]; if (bad.length) failure = { at: taken.length - 1, why: bad }; } }
+      finally { M.plugin = plug; } }
     // the coverage and the graph: HI-RES every command but LO-RES's; LO-RES its own (and the everywhere ones it reached)
     const mine = C.all().filter(c => lores ? c.scope === 'lores' : !isLo(c));
     const never = mine.filter(c => !C.reached.has(c.id)).map(c => c.id).sort();
@@ -221,7 +228,8 @@ module.exports = (H, assert) => {
     return out;
   }
   // modes: a command that turns on a tool or chooses things, and what a finger can then do (a gesture on the notes ...)
-  const MODES = { 'edit.undo': ['edit.redo'], 'op.kind': ['op.sample', 'op.morph', 'op.toTable', 'op.table'], 'band.newSong': ['band.undo', 'band.another'], 'band.mixIn': ['band.undo'], 'drum.hit': ['drum.accentStep', 'drum.accent', 'drum.velocity'], 'morph.on': ['morph.from', 'morph.point', 'morph.aimPoint', 'morph.time', 'morph.leg'], 'morph.aimPoint': ['morph.point', 'morph.time', 'morph.leg', 'morph.sync', 'morph.delLeg'], 'table.use': ['morph.aimPoint', 'morph.from', 'morph.on', 'morph.point'], 'table.new': ['table.moveFrame', 'table.addFrame'], 'table.copy': ['table.moveFrame'], 'table.addFrame': ['table.moveFrame'], 'table.frame': ['table.moveFrame'], 'presets.pick': ['preset.delete'], 'presets.kind': ['preset.delete'], 'sound.keep': ['preset.delete'], 'table.newCube': ['morph.point', 'morph.aimPoint', 'morph.from'], 'table.aim': ['morph.aimPoint', 'table.aimAt'], 'roll.sub': ['sub.add', 'sub.pick'], 'roll.select': ['sel.toggle', 'sel.set', 'sel.move'], 'sub.addVar': ['sub.delVar', 'sub.moveVar'], 'sub.dupVar': ['sub.delVar', 'sub.moveVar'],
+  const MODES = { 'edit.undo': ['edit.redo'], 'op.kind': ['op.sample', 'op.morph', 'op.toTable', 'op.table'], 'band.newSong': ['band.undo', 'band.another'], 'band.mixIn': ['band.undo'], 'drum.hit': ['drum.accentStep', 'drum.accent', 'drum.velocity'], 'morph.on': ['morph.from', 'morph.point', 'morph.aimPoint', 'morph.time', 'morph.leg'], 'morph.aimPoint': ['morph.point', 'morph.time', 'morph.leg', 'morph.sync', 'morph.delLeg'], 'table.use': ['morph.aimPoint', 'morph.from', 'morph.on', 'morph.point'], 'table.new': ['table.moveFrame', 'table.addFrame'], 'table.copy': ['table.moveFrame'], 'table.addFrame': ['table.moveFrame'], 'table.frame': ['table.moveFrame'], 'presets.pick': ['preset.delete'],
+    'course.card': ['course.back', 'course.next', 'course.skip', 'course.stop', 'course.check', 'course.mend', 'course.cantus', 'course.hear', 'course.show'], 'presets.kind': ['preset.delete'], 'sound.keep': ['preset.delete'], 'table.newCube': ['morph.point', 'morph.aimPoint', 'morph.from'], 'table.aim': ['morph.aimPoint', 'table.aimAt'], 'roll.sub': ['sub.add', 'sub.pick'], 'roll.select': ['sel.toggle', 'sel.set', 'sel.move'], 'sub.addVar': ['sub.delVar', 'sub.moveVar'], 'sub.dupVar': ['sub.delVar', 'sub.moveVar'],
     'lane.tool': ['lane.line', 'lane.set'], 'sel.all': ['sel.delete', 'sel.copy', 'sel.cut', 'sel.dup', 'sel.flip', 'sel.reverse', 'sel.quantize', 'sel.split', 'sel.join', 'sel.velocity', 'sel.field', 'sel.nudge', 'sel.length', 'sel.move', 'sel.none'],
     'sub.add': ['sub.pick', 'sub.show', 'sub.addVar', 'sub.dupVar', 'sub.delVar', 'sub.moveVar', 'sub.rep', 'sub.dissolve'], 'lane.add': ['lane.dst', 'lane.on', 'lane.play', 'lane.remove'], 'mangle.add': ['mangle.select', 'mangle.bypass', 'mangle.left', 'mangle.right', 'mangle.remove', 'mangle.param'] };
   // a point on the control that is the control (not one drawn over it)
@@ -243,6 +251,10 @@ module.exports = (H, assert) => {
     // the store and the transport new, Math.random seeded (BAND's ANY and its seeds, REMIX's dice, a noise wave)
     const random0 = Math.random; Math.random = prng(SEED ^ 0x5eed);
     H.saved.songs.clear(); Object.keys(H.saved.presets).forEach(k => delete H.saved.presets[k]); Object.keys(window.S88L.user).forEach(k => { window.S88L.user[k] = []; });
+    // (and no course under way or kept, no cube still being made: what the HI-RES walk left)
+    const A = window.S88App; if (A.course && A.course()) C.exec('course.stop', {});
+    for (const n of A.courses ? A.courses() : []) if (A.courseProgress(n).kept) C.exec('course.forget', { name: n }, { confirmed: true });
+    await H.until(() => !(M.cubeJob && M.cubeJob.state === 1) && !A.cubeBusy, Infinity, 20000);
     const start0 = start, exec0 = C.exec; start = BOOT; if (process.env.LO_W || process.env.LO_H) V.lo.grid = { w: +(process.env.LO_W || 0), h: +(process.env.LO_H || 0), d: 2 }; // (LO_W=433, or LO_H=560 held upright: the walk at another size; check.sh full walks three each way)
     C.exec = (id, args, o) => { execd.push([id, args || {}]); return exec0(id, args, o); }; // (what a gesture ran, with what)
     try { await walkLO(file); } finally { Math.random = random0; start = start0; C.exec = exec0; V.lo.grid = null; }
@@ -254,7 +266,7 @@ module.exports = (H, assert) => {
     const routes = LO.routes(), want = [...routes.keys()].filter(id => !LO.excluded(id)), wantSet = new Set(want);
     const unreached = () => want.filter(id => !C.reached.has(id));
     const log = [], trail = {}, key = h => h.id + (h.args ? JSON.stringify(h.args) : '');
-    const screen = () => { H.frames(1); if (!U.lo.on) { C.exec('view.lores', { on: 1 }); H.frames(2); } const top = Math.max(0, ...K.hits.map(h => h.layer || 0)); return { top, hs: K.hits.filter(h => (h.layer || 0) === top && acts(h) && h.w >= 1 && h.h >= 1) }; };
+    const screen = () => { H.frames(1); if (!U.lo.on) { C.exec('view.lores', { on: 1 }); H.frames(2); } const strip = h => /^course\.s[A-Z]/.test(h.id), top = Math.max(0, ...K.hits.filter(h => !strip(h)).map(h => h.layer || 0)); return { top, hs: K.hits.filter(h => ((h.layer || 0) === top || strip(h)) && acts(h) && h.w >= 1 && h.h >= 1) }; }; // (a course tucked away, its strip at the foot: over the page, not in its way)
     // one gesture on a control, then the invariants; what it ran
     async function act(pick, how) {
       execd = [];
@@ -288,9 +300,9 @@ module.exports = (H, assert) => {
     const explored = n;
     // ---- then each command left, in order: where it lives, what a finger does first (LO.PATHS, its needs), then it
     const at = (id, a) => id === 'lo.tab' ? U.lo.tab === a.tab && !U.lo.sheet : id === 'lo.card' ? U.lo.tab === 'more' && U.lo.card === a.card && !U.lo.sheet : id === 'lo.view' ? LO.viewOf(a.page) === a.v && !U.lo.sheet : false;
-    const kindOf = t => t.mode === 3 ? 'drum' : t.mode === 1 || t.mode === 2 ? 'mono' : 'poly';
-    const kindFits = (want, t) => !want || (want === 'pitched' ? kindOf(t) !== 'drum' : want === kindOf(t));
-    const closer = hs => hs.find(h => /^lo\.(sh|mn)\.x$|^lo\.np\.CANCEL$|^lo\.kb\.cancel$|^dlg\.b0$|^lo\.tip$|^vid\.fullPic$/.test(h.id)); // (VID's FULL SCREEN: a tap leaves)
+    const kindOf = t => t.mode === 3 ? 'drum' : t.mode === 4 ? 'audio' : t.mode === 1 || t.mode === 2 ? 'mono' : 'poly'; // (an AUDIO track plays takes, no sound: pitched it is not)
+    const kindFits = (want, t) => !want || (want === 'pitched' ? kindOf(t) === 'poly' || kindOf(t) === 'mono' : want === kindOf(t));
+    const closer = hs => hs.find(h => /^lo\.(sh|mn)\.x$|^lo\.np\.CANCEL$|^lo\.kb\.cancel$|^dlg\.b0$|^lo\.tip$|^vid\.fullPic$|^course\.tuck$/.test(h.id)); // (VID's FULL SCREEN: a tap leaves; a course's card tucked away)
     // a drag across a control the way it moves (a bar sideways, a handle up and down), or a tap
     const firm = h => { const [x, y] = H.center(h); if (!(h.move || (h.up && h.down))) { H.frames(1); H.down(x, y, touch); H.up(x, y, touch); H.frames(1); return 'tap'; }
       if (h.axis === 'x' || h.kind === 'slider' || h.kind === 'perf' || h.kind === 'field' || h.w > 2 * h.h) { H.drag(h.x + h.w * 0.3, y, h.x + h.w * 0.7, y, 5, touch); return 'drag'; }
@@ -313,7 +325,7 @@ module.exports = (H, assert) => {
         if (!pick && top >= 2 && K.edit && !typed) { pick = hs.find(h => h.id === 'lo.kb.1.0') || null; typed = true; } // (a letter, so the name changes, then OK)
         if (!pick && top >= 2 && U.lo.numpad && !typed) { pick = hs.find(h => h.id === 'lo.np.7') || null; typed = true; }
         if (!pick && top >= 2) { pick = hs.find(h => /^lo\.kb\.ok$|^lo\.np\.OK$|^dlg\.b1$/.test(h.id)) || closer(hs) || null; typed = false; } // (finish what was asked)
-        if (!pick && top === 1) pick = hs.find(h => ([...leads(h, routes)].includes(id) && (!cmdsOf(h).includes(id) || argsMatch(h, args)))) || closer(hs) || null;
+        if (!pick && top === 1) pick = hs.find(h => (local.get('lead:' + key(h)) || 0) < 2 && (([...leads(h, routes)].includes(id) && (!cmdsOf(h).includes(id) || argsMatch(h, args))) || (need && cmdsOf(h).includes(need)))) || closer(hs) || null; // (a lead twice at most: a card's background leads to its buttons, and a tap on it may land on what is drawn over it)
         // a view that wants another kind of track (a drum's, a mono's): that track first, from any track header's list
         const wantTrack = opt.track || (v && v.track), wrongTrack = wantTrack && !kindFits(wantTrack, M.song.tracks[U.track] || {});
         if (!pick && wrongTrack && !top) {
@@ -322,26 +334,30 @@ module.exports = (H, assert) => {
           else { const nb = LO.navTo('play', 'bars').find(([nid, a]) => !at(nid, a)); // (the track's list: on PLAY's BARS)
             pick = hs.find(h => h.id === 'lo.trk') || (nb ? hs.find(h => h.cmd === nb[0] && argsMatch(h, nb[1])) || (nb[0] === 'lo.view' ? hs.find(h => h.cmd === 'lo.sheet' && (h.args || {}).kind === 'views' && h.args.page === 'play') : null) : null) || null; }
         }
-        if (!pick && U.lo.sheet && rt.page) { const nx = LO.navTo(rt.page, rt.view).find(([nid, a]) => !(nid === 'lo.tab' ? U.lo.tab === a.tab : nid === 'lo.card' ? U.lo.card === a.card : LO.viewOf(a.page) === a.v)); if (nx && !wrongTrack) pick = hs.find(h => /^lo\.sh\.\d+$/.test(h.id) && h.cmd === nx[0] && argsMatch(h, nx[1])) || null; } // (the way there: a row of the views)
+        let nx = null; // (the way there, a row of a list: further down it, when it is not in sight)
+        if (!pick && U.lo.sheet && rt.page) { nx = LO.navTo(rt.page, rt.view).find(([nid, a]) => !(nid === 'lo.tab' ? U.lo.tab === a.tab : nid === 'lo.card' ? U.lo.card === a.card : LO.viewOf(a.page) === a.v)); if (nx && !wrongTrack) pick = hs.find(h => /^lo\.sh\.\d+$/.test(h.id) && h.cmd === nx[0] && argsMatch(h, nx[1])) || null; } // (the way there: a row of the views)
         if (!pick && U.lo.sheet) { pick = hs.find(h => /^lo\.sh\.\d+$/.test(h.id) && (local.get('lead:' + key(h)) || 0) < 2 && (([...leads(h, routes)].includes(id) && (!cmdsOf(h).includes(id) || argsMatch(h, args))) || (need && cmdsOf(h).includes(need)))) || null;
           if (!pick) { const items = (() => { try { return (LO.sheetDef(U.lo.sheet) || {}).items || []; } catch (e) { return []; } })(), sc = hs.find(h => h.id === 'lo.sh' && h.cmd === 'view.scroll'), sst = U.lo.sheet.sc || {};
-            if (sc && items.some(it => it.cmd === id && argsMatch({ args: it.args }, args)) && sst.y < (sst.max || 0) - 1 && (local.get('sheetscroll') || 0) < 20) { local.set('sheetscroll', (local.get('sheetscroll') || 0) + 1); pick = sc; how = h => { const x = h.x + h.w / 2, y0 = h.y + h.h * 0.8; H.frames(1); H.down(x, y0, touch); for (let k = 1; k <= 8; ++k) { H.wait(40); H.move(x, y0 - h.h * 0.4 * k / 8, touch); } H.wait(120); H.up(x, y0 - h.h * 0.4, touch); H.frames(2); return 'scroll'; }; } // (what it wants is further down the list)
+            if (sc && items.some(it => (it.cmd === id && argsMatch({ args: it.args }, args)) || (nx && it.cmd === nx[0] && argsMatch({ args: it.args }, nx[1])) || (need && it.cmd === need)) && sst.y < (sst.max || 0) - 1 && (local.get('sheetscroll') || 0) < 40) { local.set('sheetscroll', (local.get('sheetscroll') || 0) + 1); pick = sc; how = h => { const x = h.x + h.w / 2, y0 = h.y + h.h * 0.8; H.frames(1); H.down(x, y0, touch);
+                if ((sst.max || 0) - sst.y > 4 * h.h) { for (let k = 1; k <= 4; ++k) { H.wait(16); H.move(x, y0 - h.h * 0.6 * k / 4, touch); } H.up(x, y0 - h.h * 0.6, touch); for (let f = 0; f < 60; ++f) { H.wait(16); H.frames(1); } return 'fling'; } // (a long way down, as a finger goes: flung, and let glide)
+                for (let k = 1; k <= 8; ++k) { H.wait(40); H.move(x, y0 - h.h * 0.4 * k / 8, touch); } H.wait(120); H.up(x, y0 - h.h * 0.4, touch); H.frames(2); return 'scroll'; }; } // (what it wants is further down the list)
             else pick = hs.find(h => h.id === 'lo.sh.x') || null; } }
         if (!pick && rt.page) { const next = LO.navTo(rt.page, rt.view).find(([nid, a]) => !at(nid, a));
-          if (next) pick = hs.find(h => h.cmd === next[0] && argsMatch(h, next[1])) || (next[0] === 'lo.view' ? hs.find(h => h.cmd === 'lo.sheet' && (h.args || {}).kind === 'views' && h.args.page === next[1].page) : null) || hs.find(h => h.cmd === 'lo.tab' && argsMatch(h, LO.navTo(rt.page, null)[0][1])) || null;
+          if (next) pick = hs.find(h => h.cmd === next[0] && argsMatch(h, next[1])) || (next[0] === 'lo.view' ? hs.find(h => h.cmd === 'lo.sheet' && (h.args || {}).kind === 'views' && h.args.page === next[1].page) : null) || (() => { const t0 = LO.navTo(rt.page, null)[0]; return t0 && (U.lo.tab !== t0[1].tab || (t0[1].tab === 'more' && U.lo.card)) ? hs.find(h => h.cmd === 'lo.tab' && argsMatch(h, t0[1])) : null; })() || null; // (its tab, unless on it: then the card is further down MORE)
 }
         // (a choice that opens its list (kind pick) leads to every value; the control itself before a tab or a card that leads there)
         const leadOk = h => (local.get('lead:' + key(h)) || 0) < 2 && (([...leads(h, routes)].includes(id) && (!cmdsOf(h).includes(id) || argsMatch(h, args) || h.kind === 'pick')) || (need && cmdsOf(h).includes(need)));
         if (!pick) pick = (Object.keys(args).length ? hs.find(h => leadOk(h) && h.kind === 'pick' && cmdsOf(h).includes(id) && !argsMatch(h, args)) : null) || hs.find(leadOk) || null;
-        if (pick && !mine.includes(pick) && [...leads(pick, routes)].includes(id)) local.set('lead:' + key(pick), (local.get('lead:' + key(pick)) || 0) + 1);
+        if (pick && !mine.includes(pick) && ([...leads(pick, routes)].includes(id) || (need && cmdsOf(pick).includes(need)))) local.set('lead:' + key(pick), (local.get('lead:' + key(pick)) || 0) + 1); // (what it needs first, too: done twice, the rest is further down)
         if (!pick) { // below the fold: the lists to the top, then down a half page at a time looking, then a tap on each thing on the page
           const sc = hs.filter(h => h.cmd === 'view.scroll'), st = h => U.lo.scr[h.id] || (U.lo.sheet && U.lo.sheet.sc) || (K.menu && K.menu.sc) || { y: 0, max: 0 };
           // (a place on the list a finger can scroll it from: the list itself, or a control on it that lets go of an up and down drag)
           const grip = (h, down) => { for (const fy of down ? [0.8, 0.6, 0.4] : [0.2, 0.4, 0.6]) for (const fx of [0.5, 0.15, 0.85, 0.3, 0.7]) { const x = h.x + h.w * fx, y = h.y + h.h * fy, o = K.find(x, y); if (o === h || (o && o.pass === h && (!o.move || o.axis === 'x'))) return [x, y]; } return null; };
-          const roll = (h, down) => { const gp = grip(h, down) || [h.x + h.w / 2, h.y + h.h / 2], x = gp[0], y0 = gp[1], dy = (down ? -1 : 1) * h.h * 0.35; // (slowly, a finger reading as it goes: the list stops where it is let go)
-            H.frames(1); H.down(x, y0, touch); for (let k = 1; k <= 8; ++k) { H.wait(40); H.move(x, y0 + dy * k / 8, touch); } H.wait(120); H.move(x, y0 + dy, touch); H.up(x, y0 + dy, touch); H.frames(2); return 'scroll'; };
-          if (sweepPhase === 'up') { const up = sc.find(h => st(h).y > 1 && grip(h, false)); if (up && scrolls++ < 40) { pick = up; how = h => roll(h, false); } else { sweepPhase = 'down'; scrolls = 0; } }
-          if (!pick && sweepPhase === 'down') { const dn = sc.find(h => st(h).y < (st(h).max || 0) - 27 && grip(h, true)); if (dn && scrolls++ < 40) { pick = dn; how = h => roll(h, true); } else { sweepPhase = 'page'; tries = 0; } }
+          const roll = (h, down) => { const gp = grip(h, down) || [h.x + h.w / 2, h.y + h.h / 2], x = gp[0], y0 = gp[1], dy = (down ? -1 : 1) * h.h * 0.35;
+            const far = (t => down ? (t.max || 0) - t.y : t.y)(st(h)), d = far > 6 * h.h ? dy * 2.4 : dy; // (a long list: most of a page at a time, still slowly, so nothing on it goes by unseen)
+            H.frames(1); H.down(x, y0, touch); for (let k = 1; k <= 8; ++k) { H.wait(40); H.move(x, y0 + d * k / 8, touch); } H.wait(120); H.move(x, y0 + d, touch); H.up(x, y0 + d, touch); H.frames(2); return 'scroll'; };
+          if (sweepPhase === 'up') { const up = sc.find(h => st(h).y > 1 && grip(h, false)); if (up && scrolls++ < 40 && local.get('upY:' + up.id) !== st(up).y) { local.set('upY:' + up.id, st(up).y); pick = up; how = h => roll(h, false); } else { sweepPhase = 'down'; scrolls = 0; } }
+          if (!pick && sweepPhase === 'down') { const dn = sc.find(h => st(h).y < (st(h).max || 0) - 27 && grip(h, true)); if (dn && scrolls++ < 40 && local.get('dnY:' + dn.id) !== st(dn).y) { local.set('dnY:' + dn.id, st(dn).y); pick = dn; how = h => roll(h, true); } else { sweepPhase = 'page'; tries = 0; } }
           if (!pick) { const pg = hs.filter(h => !h.layer && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h && h.cmd !== 'view.scroll' && h.cmd !== 'lo.view' && !(h.cmd === 'lo.sheet' && (h.args || {}).kind === 'views') && !/^lo\.(tab|card|back|hires)/.test(h.id));
             pick = pg[tries++ % Math.max(1, pg.length)] || null; how = null; if (tries >= pg.length) { sweepPhase = 'up'; scrolls = 0; } } }
         if (!pick) pick = closer(hs) || null; // (FULL SCREEN, a tip: out of it)
@@ -357,14 +373,17 @@ module.exports = (H, assert) => {
     for (const id of unreached()) {
       if (failure || (QUICK && n >= 1200)) break; // (QUICK: the commands left get a few hundred gestures, not all they need)
       if (C.reached.has(id)) continue;
-      for (let attempt = 0; attempt < 2 && !C.reached.has(id) && !failure; ++attempt) {
-        const path = LO.pathOf(id) || [], kind = (path.find(x => x[2] && x[2].track) || [])[2];
-        // (a kind of track the song has none of: one added first, and if the song is full one taken away before)
-        const kinds = new Set(path.concat([[id, {}, kind]]).map(x => x[2] && x[2].track).filter(Boolean)), has = k => M.song.tracks.some(t => k === 'drum' ? t.mode === 3 : k === 'mono' ? t.mode === 1 || t.mode === 2 : t.mode !== 3);
-        for (const k of kinds) if (!has(k)) { if (!C.when('track.add', { mode: 0 })) await reach('track.remove', {}, 50, {}); await reach('track.add', { mode: k === 'drum' ? 3 : k === 'mono' ? 1 : 0 }, 50, {}); }
-        for (const [pid, pargs, popt] of path) { if (failure) break; await reach(pid, pargs, 50, popt || {}); }
-        await reach(id, {}, 80, kind || {});
-      }
+      const plug = M.plugin; if (BROWSER.some(b => b.id === id && b.id !== 'go.zones' && b.id !== 'midi.tab')) M.plugin = false; // (a browser's own: as a browser, as in the HI-RES walk)
+      try {
+        for (let attempt = 0; attempt < 2 && !C.reached.has(id) && !failure; ++attempt) {
+          const path = LO.pathOf(id) || [], kind = (path.find(x => x[2] && x[2].track) || [])[2];
+          // (a kind of track the song has none of: one added first, and if the song is full one taken away before)
+          const kinds = new Set(path.concat([[id, {}, kind]]).map(x => x[2] && x[2].track).filter(Boolean)), has = k => M.song.tracks.some(t => kindFits(k, t));
+          for (const k of kinds) if (!has(k)) { if (!C.when('track.add', { mode: 0 })) await reach('track.remove', {}, 50, {}); await reach('track.add', { mode: k === 'drum' ? 3 : k === 'mono' ? 1 : 0 }, 50, {}); }
+          for (const [pid, pargs, popt] of path) { if (failure) break; await reach(pid, pargs, 50, popt || {}); }
+          await reach(id, {}, 80, kind || {});
+        }
+      } finally { M.plugin = plug; }
     }
     const never = unreached().filter(id => !(H.touched && H.touched.has(id))).sort(); // (a scripted touch test, tests/ui/lores.js, may have reached it with a finger)
     const covered = { seed: SEED, gestures: n, explored, commands: want.length, reached: want.length - never.length, never, byTouchTests: unreached().filter(id => H.touched && H.touched.has(id)).sort(), tried: Object.fromEntries(never.map(id => [id, [].concat(...(LO.pathOf(id) || []).map(x => trail[x[0]] ? ['(' + x[0] + ')'].concat(trail[x[0]].slice(-4)) : []), trail[id] || [])])), counts: Object.fromEntries([...C.reached.entries()].filter(([id]) => wantSet.has(id)).sort()) };
@@ -381,14 +400,31 @@ module.exports = (H, assert) => {
     for (let i = 0; i < n; ++i) { const v = Math.round(Math.sin(i * 2 * Math.PI * 220 / 44100) * 8000 * (1 - i / n)); b.writeInt16LE(v, 44 + i * 4); b.writeInt16LE(v, 46 + i * 4); }
     return { name: 'WALK.wav', base64: b.toString('base64') }; })();
   // (and the recorder as the engine's status would say it: the harness runs no audio, so a recording never starts there)
+  // (and THE GM CARD as the engine would put it in, section 58: its programs and kit, without fetching its samples, so
+  // GM PROGRAM has a card to play from once the song asks for it)
+  const GM = (() => { const g = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ui', 'cards', 'gm.json'), 'utf8')); return { name: g.name, programs: g.programs, drums: g.drums, samples: g.samples.length, bytes: g.data.bytes }; })();
+  let gmIn = false;
+  // (and ANALYSE, 57.8: the browser's engine with the ROM's samples answers resynthOf, as the worklet does; the harness's
+  // engine has no samples to analyse, so A PARTIAL FOUND would have nothing kept to draw on)
+  let rsCall = null;
+  const rsEngine = async () => { if (rsCall) return;
+    const root = path.join(__dirname, '..', '..', 'ui'), m = await require(path.join(root, 's88engine.js'))({ wasmBinary: fs.readFileSync(path.join(root, 's88engine.wasm')), print() {}, printErr() {} });
+    m._s88_init(48000, 128);
+    const str = x => { const n = m.lengthBytesUTF8(x) + 1, q = m._malloc(n); m.stringToUTF8(x, q, n); return q; };
+    const lib = fs.readFileSync(path.join(root, 'samples.wav')), pb = m._malloc(lib.length); m.HEAPU8.set(lib, pb); m._s88_load_library(str(fs.readFileSync(path.join(root, 'samples.json'), 'utf8')), pb, lib.length);
+    rsCall = args => { const a = str('resynthOf'), b = str(JSON.stringify(args)); try { return JSON.parse(m.UTF8ToString(m._s88_call(a, b))); } finally { m._free(a); m._free(b); } }; };
+  const gmInfo = () => ({ GM: Object.assign({}, GM, { in: gmIn, samples: gmIn ? GM.samples : 0, bytes: gmIn ? GM.bytes : 0 }) });
   const fake = (cmd, args) => {
+    if (cmd === 'card' && args[0] === 'GM') { gmIn = !!args[1]; return gmInfo().GM; }
+    if (cmd === 'cards') return gmInfo();
+    if (cmd === 'resynthOf' && rsCall) return rsCall(args);
     if (cmd === 'importFile' && Array.isArray(args[0]) && args[0].includes('m4a')) return wav;
     if (cmd === 'audioRecord') { Object.assign(M.audioRec, { state: 2, track: args[0] | 0, in: args[1] | 0, frames: 0 }); return true; }
     if (cmd === 'audioRecStop') { Object.assign(M.audioRec, { state: 0, track: -1 }); return true; }
     return undefined;
   };
-  const back = async f => { const ro = H.replyOverride; H.replyOverride = (cmd, args) => { const v = fake(cmd, args); return v !== undefined ? v : ro ? ro(cmd, args) : undefined; };
-    try { await f(); } finally { H.replyOverride = ro; Object.assign(M.audioRec, { state: 0, track: -1 }); LORES = false; U.lo.on = 0; H.frames(1); } };
+  const back = async f => { await rsEngine(); const ro = H.replyOverride; H.replyOverride = (cmd, args) => { const v = fake(cmd, args); return v !== undefined ? v : ro ? ro(cmd, args) : undefined; };
+    try { await f(); } finally { H.replyOverride = ro; Object.assign(M.audioRec, { state: 0, track: -1 }); LORES = false; U.lo.on = 0; gmIn = false; if (M.cards) delete M.cards.GM; H.frames(1); } };
   T['the command graph, walked: every command reached, the invariants after every step'] = () => back(() => walk(false, STEPS, 'commands-covered'));
   // LO-RES (13.6): the same invariants, and LO-RES's own lints (a target at least 26 px on its short side, nothing off
   // its page) in K.lint, after every step; view.lores, which leaves the mode, is reached by the tests (tests/ui/lores.js)

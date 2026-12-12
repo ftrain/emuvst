@@ -193,6 +193,10 @@ const WHICH = (/** @type {any} */ a) => a.which === 'example' || a.which === 'ta
 /** where a course was left, to go back to: the phase (from 0), or -1 (never begun, finished, or at its first phase) @param {string} name */
 const leftAt = name => { const p = kept[name] ? progOf(name) : null; return p && !p.end && p.at > 0 ? p.at : -1; };
 const UP = (/** @type {any} */ a) => String(a.name || '').toUpperCase();
+// what comes first (the command walk follows it): THE MOTIONS, COUNTERPOINT's third phase, whose line comes with a hidden
+// fifth; its CHECK finds the mend, and once mended NEXT goes on
+/** @returns {[string, CommandArgs] | null} */
+const toMend = () => !CO || CO.name !== 'counterpoint' || CO.at > 2 ? ['course.open', { name: 'counterpoint' }] : CO.at < 2 ? ['course.skip', {}] : !U.course.checked ? ['course.check', {}] : null;
 C.defs('global', [
   { id: 'course.open', args: { name: 'str' }, label: (c, a) => a.name ? String(a.name).toUpperCase() : 'A COURSE', icon: 'mCOURSE', tip: (c, a) => 'Start the course ' + UP(a) + ': a card a phase, an example, a task, a check',
     when: (c, a) => COURSES.includes(String(a.name)), whyNot: (c, a) => 'No course called ' + UP(a), gen: () => ({ name: 'counterpoint' }),
@@ -208,7 +212,7 @@ C.defs('global', [
     when: (c, a) => !!kept[String(a.name)], whyNot: (c, a) => 'Nothing kept of ' + UP(a), gen: () => ({ name: 'counterpoint' }),
     confirm: { title: 'FORGET PROGRESS', text: (c, a) => 'Forget what is done of ' + UP(a) + '? What it wrote in your songs stays.', ok: 'FORGET' },
     run: (c, a) => { delete kept[String(a.name)]; keep(); Host.say('FORGOT ' + UP(a) + ': IT STARTS AGAIN AT ITS FIRST PHASE'); } },
-  { id: 'course.next', args: {}, label: 'NEXT', icon: 'right', tip: 'The next phase of the course (once your line holds: CHECK it, or SKIP)', when: canNext,
+  { id: 'course.next', args: {}, label: 'NEXT', icon: 'right', tip: 'The next phase of the course (once your line holds: CHECK it, or SKIP)', when: canNext, needs: () => canNext() ? null : mendOf() ? ['course.mend', {}] : toMend(),
     whyNot: () => CO ? 'Check your line first: CHECK, or SKIP to go on' : noCourse, gen: () => ({}),
     run: async () => { const co = CO; if (!co) return null; if (co.at >= co.phases.length - 1) { finish(); return null; } await runPhase(co.at + 1); return null; } },
   { id: 'course.skip', args: {}, label: 'SKIP', icon: 'jump', tip: 'Go on to the next phase without the check', when: has, whyNot: noCourse, gen: () => ({}),
@@ -236,7 +240,7 @@ C.defs('global', [
     whyNot: () => CO ? 'Nothing to check in this phase: NEXT goes on' : noCourse, gen: () => ({}),
     run: () => { const r = checkNow(); if (r) Host.say(r.ok ? 'IT HOLDS' : r.marks.length + ' TO MEND: ' + r.marks[0].text); } },
   { id: 'course.mend', args: { k: 'int?' }, label: 'TRY THE MEND', icon: 'pencil', tip: () => { const m = mendOf(); return m ? 'Move ' + m.text.toLowerCase().replace(/^(\w+)/, s => s.toUpperCase()) + ': it clears mark ' + (m.mark + 1) + ' (UNDO takes it back)' : 'The nearest mend the check found'; },
-    when: (c, a) => !!CO && !!mendOf(a.k), whyNot: () => CO ? (U.course.checked ? 'No mend near: move a note yourself' : 'CHECK first: it finds the mends') : noCourse, gen: () => ({}),
+    when: (c, a) => !!CO && !!mendOf(a.k), needs: () => mendOf() ? null : toMend(), whyNot: () => CO ? (U.course.checked ? 'No mend near: move a note yourself' : 'CHECK first: it finds the mends') : noCourse, gen: () => ({}),
     run: (c, a) => { const m = mendOf(a.k); if (!m) return; const [, lt] = pair('task'), cur = notesOf(lt)[m.i];
       if (!cur || cur.n !== m.from || cur.s !== m.s) { checkNow(); Host.say('YOUR LINE HAS CHANGED: CHECKED AGAIN'); return; }
       if (U.track !== lt) C.exec('track.select', { t: lt });

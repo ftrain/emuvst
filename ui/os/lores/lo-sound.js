@@ -88,6 +88,7 @@ const presetSheet = (/** @type {PresetContext} */ cx) => () => { const pk = V.pr
 const gmSheet = (/** @type {LoItem[]} */ items) => {
   const A = window.S88App;
   if (!A.gmCard()) { items.push({ head: 'THE GM CARD' }, { label: 'PUT THE GM CARD IN', cmd: 'machine.gm' }); return; }
+  if (!C.when('sound.gm', {})) return; // (a track that cannot play one, an AUDIO track's: none listed)
   for (const f of A.gmFamilies()) { items.push({ head: 'GM ' + f.name }); for (const p of f.programs) items.push({ label: A.gmLabel(p), cmd: 'sound.gm', args: { value: p } }); }
   items.push({ head: 'GM DRUMS' }, { label: A.gmLabel(128), cmd: 'sound.gm', args: { value: 128 } });
 };

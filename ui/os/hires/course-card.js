@@ -71,7 +71,7 @@ function loCard(c) {
   if (c.example) acts.push(['course.hear', { which: 'example' }, 'course.hearEx', 'HEAR'], ['course.show', { which: 'example' }, 'course.showEx', 'SHOW']);
   if (c.task) acts.push(['course.show', { which: 'task' }, 'course.write', 'WRITE', true], ['course.hear', { which: 'task' }, 'course.hearMine', 'MINE']);
   if (c.check) acts.push(['course.check', {}, 'course.check', 'CHECK']);
-  const foot = /** @type {[string, Record<string, any>, string, string, boolean?][]} */ ([['course.back', {}, 'course.back', 'BACK'], ['course.stop', {}, 'course.stop', 'STOP'], ['course.card', { open: false }, 'course.tuck', 'TUCK'], ['course.skip', {}, 'course.skip', 'SKIP'], ['course.next', {}, 'course.next', c.at >= c.phases - 1 ? 'FINISH' : 'NEXT', true]]);
+  const foot = /** @type {[string, Record<string, any>, string, string, boolean?][]} */ ([['course.back', {}, 'course.back', 'BACK'], ['course.stop', {}, 'course.stop', 'STOP'], ['course.card', { open: false }, 'course.tuck', 'TUCK'], ['course.skip', {}, 'course.skip', 'SKIP'], ['course.next', {}, 'course.next', c.at >= c.phases - 1 ? 'DONE' : 'NEXT', true]]); // (FINISH: too wide for a fifth of a phone)
   const row = (/** @type {[string, Record<string, any>, string, string, boolean?][]} */ bs, /** @type {number} */ by) => { const bw = Math.floor((iw - (bs.length - 1) * gap) / bs.length); let bx = ix;
     for (const [cmd, args, id, label, primary] of bs) { LO.btn(id, bx, by, bw, bh, { cmd, args, label, primary: !!primary }); bx += bw + gap; } };
   const more = /** @type {[string, Record<string, any>, string, string, boolean?][]} */ ([]);
