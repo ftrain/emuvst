@@ -989,7 +989,8 @@ std::string Studio::statusJson(bool withTape) const {
         for (int v = 0; v < numVoices; ++v) { if (v) o += ','; num(s.activity[t][v]); }
         o += ']';
     }
-    o += "],\"pool\":[";
+    o += "],\"keyIn\":" + std::to_string(eng->keySeen.load(std::memory_order_relaxed)); // (KEY ZONES' LEARN: the last key down, section 59)
+    o += ",\"pool\":[";
     for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.pool[t]); }
     o += "],\"slots\":"; num(s.slots);
     o += ",\"slotsMax\":"; num(s.slotsMax);

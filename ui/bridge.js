@@ -29,6 +29,8 @@
 // Notes (t: track 0..7; on a drum track note is the pad 0..7)
 //   noteOn(t, note, vel)   noteOff(t, note)          a sound, as is (previews)
 //   liveNoteOn(t, note, vel)   liveNoteOff(t, note)  played: through the track's mangles, recorded when recording
+//   keyIn(t, key, vel, rvel)                         a key of the screen's keyboard (vel 0: up): through the song's KEY
+//                                                    ZONES (section 59), else live on track t as liveNoteOn
 //   say(t)                                           the track's whole lyric
 // Patterns, scenes, perform
 //   queuePattern(t, p)                               from the next bar (now when stopped; over SONG: PATTERN from the bar)
@@ -185,7 +187,7 @@
 //   song.tracks[t].playStep, .cur                            written in place from the status
 // Transport and notes
 //   M.start() (the browser's audio, on a click; the plugin's is always on)   M.started()   M.sampleRate()   M.stepSamples()
-//   M.play()  M.stop()  M.noteOn(t, n, v)  M.noteOff(t, n)  M.liveNoteOn(t, n, v)  M.liveNoteOff(t, n)  M.allOff()  M.allOffSoft()
+//   M.play()  M.stop()  M.noteOn(t, n, v)  M.noteOff(t, n)  M.liveNoteOn(t, n, v)  M.liveNoteOff(t, n)  M.keyIn(t, n, v)  M.allOff()  M.allOffSoft()
 //   M.say(t)  M.select(t)  M.settings(o)  M.queuePattern(t, p)  M.recordLane(t, value)
 // Scenes, perform
 //   M.launchScene(id|i)    the scene from the next bar, then it loops (song v3: its rests are silent)
@@ -579,6 +581,7 @@ M.noteOn = (t, note, vel = 100) => call('noteOn', t, note, vel);
 M.noteOff = (t, note) => call('noteOff', t, note);
 M.liveNoteOn = (t, note, vel = 100) => call('liveNoteOn', t, note, vel);
 M.liveNoteOff = (t, note) => call('liveNoteOff', t, note);
+M.keyIn = (t, key, vel = 100) => call('keyIn', t, key, vel, 64); // (vel 0: the key up)
 M.allOff = () => call('allOff');
 M.allOffSoft = () => call('allOffSoft');
 M.say = t => call('say', t);

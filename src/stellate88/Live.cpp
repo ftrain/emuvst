@@ -220,6 +220,7 @@ void Engine::arpTicksOf(int t, int lay, double c0, double c1) {
 
 void Engine::clearLive() {
     numLive = 0;
+    for (auto& src : keyRoutes) for (auto& r : src) r.n = 0; // (every key let go)
     for (auto& rt : trk) {
         bool held = rt.nheld > 0;
         for (auto& R : rt.lay) held = held || R.live.nheld > 0;
@@ -273,38 +274,111 @@ void Engine::recordOff(int t, int n, int rvel) {
     records.push(e);
 }
 
+// ---------------------------------------------------------------------- KEY ZONES (section 59)
+int Engine::channelTracks(int ch, int* out) const {
+    const Song& S = cur->song;
+    int n = 0;
+    for (int t = 0; t < S.nTracks; ++t) if (S.tracks[size_t(t)].midiCh == ch) out[n++] = t;
+    if (n == 0 && follow.load(std::memory_order_relaxed)) out[n++] = std::clamp(selected.load(std::memory_order_relaxed), 0, S.nTracks - 1);
+    return n;
+}
+
+// the zones that take a key struck at vel (vel 0: any; src 0, the screen, plays as channel 1); each its track and the
+// note it plays there (a DRUMS track: the pad, from the zone's LOW key)
+void Engine::zoneRoute(int src, int key, int vel, KeyRoute& r) const {
+    r.n = 0;
+    const Song& S = cur->song;
+    const int ch = src == 0 ? 1 : src;
+    for (int i = 0; i < S.nZones; ++i) {
+        const KeyZone& z = S.zones[size_t(i)];
+        if (z.t >= S.nTracks || key < z.lo || key > z.hi || (z.ch != 0 && z.ch != ch)) continue;
+        if (vel > 0 && (vel < z.vlo || vel > z.vhi)) continue;
+        const int note = S.tracks[size_t(z.t)].mode == MODE_DRUMS ? rtmod(key - z.lo, 8) : std::clamp(key + z.tr, 0, 127);
+        bool have = false;
+        for (int k = 0; k < r.n; ++k) have = have || (r.t[k] == z.t && r.note[k] == note);
+        if (!have) { r.t[r.n] = int8_t(z.t); r.note[r.n++] = uint8_t(note); }
+    }
+}
+
+// where a key went before zones: the screen's, the track it names (fallback); a channel's, its tracks (a drum track's
+// pads from C1, 36)
+void Engine::plainRoute(int src, int key, int fallback, KeyRoute& r) const {
+    int ts[numTracks], nt = 0;
+    if (src == 0) { if (fallback >= 0 && fallback < cur->song.nTracks) ts[nt++] = fallback; }
+    else nt = channelTracks(src, ts);
+    r.n = 0;
+    for (int i = 0; i < nt; ++i) { r.t[r.n] = int8_t(ts[i]); r.note[r.n++] = uint8_t(src == 0 ? screenNote(ts[i], key) : cur->song.tracks[size_t(ts[i])].mode == MODE_DRUMS ? rtmod(key - 36, 8) : key); }
+}
+
+void Engine::keyDown(int src, int key, int vel, int fallback) {
+    key &= 127;
+    keySeen.store((((keySeen.load(std::memory_order_relaxed) >> 12) + 1) & 0x7FFFF) << 12 | (src & 31) << 7 | key, std::memory_order_relaxed);
+    KeyRoute r;
+    zoneRoute(src, key, vel, r);
+    if (r.n == 0) plainRoute(src, key, fallback, r); // no zone takes it: where it went before zones
+    KeyRoute& was = keyRoutes[src][key];
+    for (int k = 0; k < was.n; ++k) { // struck again before it came up, the zones changed between: what it no longer plays comes up
+        bool kept = false;
+        for (int q = 0; q < r.n; ++q) kept = kept || (r.t[q] == was.t[k] && r.note[q] == was.note[k]);
+        if (!kept) liveNoteOff(was.t[k], was.note[k], 64);
+    }
+    was = r;
+    for (int i = 0; i < r.n; ++i) {
+        trk[size_t(r.t[i])].sustained[r.note[i]] = false;
+        liveNoteOn(r.t[i], r.note[i], vel); // (recording: into each track it plays, section 59)
+    }
+}
+
+void Engine::keyUp(int src, int key, int rvel, int fallback) {
+    key &= 127;
+    KeyRoute r = keyRoutes[src][key];
+    keyRoutes[src][key].n = 0;
+    if (r.n == 0) plainRoute(src, key, fallback, r); // (a key down before the engine had it: where a key goes now without zones)
+    for (int i = 0; i < r.n; ++i) {
+        const int t = r.t[i], note = r.note[i];
+        TrackRt& rt = trk[size_t(t)];
+        rt.polyPressure[note] = 0;
+        if (src > 0 && rt.sustain) { // the key is up: its length is recorded now, the sound waits for the pedal
+            rt.sustained[note] = true;
+            rt.keyRel[note] = uint8_t(rvel & 127);
+            recordOff(t, note, rvel);
+        } else liveNoteOff(t, note, rvel);
+    }
+}
+
 void Engine::handleMidi(const MidiEvent& e) {
     if (cur == nullptr) return;
     Song& S = cur->song;
     const int type = e.status & 0xF0, ch = (e.status & 15) + 1;
-    int targets[numTracks], nt = 0;
-    for (int t = 0; t < S.nTracks; ++t) if (S.tracks[size_t(t)].midiCh == ch) targets[nt++] = t;
-    if (nt == 0 && follow.load(std::memory_order_relaxed)) targets[nt++] = std::clamp(selected.load(std::memory_order_relaxed), 0, S.nTracks - 1);
+    if (type == 0x90 && e.d2 > 0) { keyDown(ch, e.d1, e.d2); return; }
+    if (type == 0x80 || type == 0x90) { keyUp(ch, e.d1, type == 0x80 ? e.d2 : 64); return; } // (its release velocity: a note-on at 0 has none, 64 as MIDI has it)
+    // a key's own pressure: where the key went
+    if (type == 0xA0) {
+        const KeyRoute& r = keyRoutes[ch][e.d1 & 127];
+        for (int i = 0; i < r.n; ++i) trk[size_t(r.t[i])].polyPressure[r.note[i]] = float(e.d2 & 127) / 127.f;
+        return;
+    }
+    // the channel's messages: the tracks on the channel (or the selected one), and the tracks of the zones that listen
+    // on it (the sustain pedal: those whose zone has PEDAL on). A program change: the tracks on the channel alone
+    int targets[numTracks], nt = channelTracks(ch, targets);
+    if (type != 0xC0)
+        for (int i = 0; i < S.nZones; ++i) {
+            const KeyZone& z = S.zones[size_t(i)];
+            if (z.t >= S.nTracks || (z.ch != 0 && z.ch != ch) || (type == 0xB0 && e.d1 == 64 && !z.pedal)) continue;
+            bool have = false;
+            for (int k = 0; k < nt; ++k) have = have || targets[k] == z.t;
+            if (!have) targets[nt++] = z.t;
+        }
     for (int i = 0; i < nt; ++i) {
         const int t = targets[i];
         TrackRt& rt = trk[size_t(t)];
         Track& tr = S.tracks[size_t(t)];
-        // drum pads from a keyboard or Drum Rack start at C1 (36)
-        const int note = tr.mode == MODE_DRUMS ? rtmod(e.d1 - 36, 8) : e.d1;
-        if (type == 0x90 && e.d2 > 0) {
-            rt.sustained[note] = false;
-            liveNoteOn(t, note, e.d2);
-        } else if (type == 0x80 || type == 0x90) {
-            const int rvel = type == 0x80 ? e.d2 : 64; // (its release velocity: a note-on at 0 has none, 64 as MIDI has it)
-            rt.polyPressure[note & 127] = 0;
-            if (rt.sustain) { // the key is up: its length is recorded now, the sound waits for the pedal
-                rt.sustained[note] = true;
-                rt.keyRel[note & 127] = uint8_t(rvel & 127);
-                recordOff(t, note, rvel);
-            } else liveNoteOff(t, note, rvel);
-        } else if (type == 0xC0) { // a program change: THE GM CARD's program on the track (the message thread writes it, 58)
+        if (type == 0xC0) { // a program change: THE GM CARD's program on the track (the message thread writes it, 58)
             RecordEvent pc;
             pc.t = t; pc.prog = e.d1 & 127; pc.n = ch;
             records.push(pc);
         } else if (type == 0xD0) { // channel pressure (section 57.3)
             rt.pressure = float(e.d1 & 127) / 127.f;
-        } else if (type == 0xA0) { // a key's own pressure
-            rt.polyPressure[note & 127] = float(e.d2 & 127) / 127.f;
         } else if (type == 0xE0) {
             rt.bend = float(((e.d2 << 7) | e.d1) - 8192) / 8192.f * 2;
         } else if (type == 0xB0) {
@@ -339,6 +413,7 @@ void Engine::handleMidi(const MidiEvent& e) {
             }
         }
     }
+    if (type == 0xB0 && (e.d1 == 120 || e.d1 == 123)) for (auto& r : keyRoutes[ch]) r.n = 0; // (its keys are let go)
 }
 
 } // namespace s88

@@ -54,6 +54,11 @@ const adoptOps = (s, out, only) => {
   return ops;
 };
 A.unfollowing = (/** @type {Song} */ s) => s.tracks.map((t, i) => t.mode !== 3 && (t.follow || 'DEGREE') === 'OFF' ? i : -1).filter(i => i >= 0);
+// a key of the keyboards, through the KEY ZONES (the engine's keyIn; an engine without it: live on the track)
+/** @param {number} t @param {number} n @param {number} vel */
+const keyDown = (t, n, vel) => { if (M.keyIn) M.keyIn(t, n, vel); else M.liveNoteOn(t, n, vel); };
+/** @param {number} t @param {number} n */
+const keyUp = (t, n) => { if (M.keyIn) M.keyIn(t, n, 0); else M.liveNoteOff(t, n); };
 C.defs('global', [
   { id: 'transport.toggle', args: {}, label: 'PLAY OR STOP', noIcon: 'the space bar', keys: ['space'], tip: 'Play or stop', gen: () => ({}), run: () => { A.transport('TOGGLE'); } },
   { id: 'transport.play', args: {}, label: 'PLAY', icon: 'play', on: () => chart().state === 'PLAYING', gen: () => ({}),
@@ -122,10 +127,12 @@ C.defs('global', [
   { id: 'file.open', args: {}, label: 'OPEN…', icon: 'open', tip: 'Open a song you saved, or a demo', gen: () => ({}), run: () => { Host.go('files'); U.files.tab = 1; } },
   { id: 'keys.octDown', args: {}, label: 'OCTAVE DOWN', icon: 'left', keys: ['z'], tip: 'Keyboard down an octave', gen: () => ({}), run: () => { U.oct = Math.max(-3, U.oct - 1); } },
   { id: 'keys.octUp', args: {}, label: 'OCTAVE UP', icon: 'right', keys: ['x'], tip: 'Keyboard up an octave', gen: () => ({}), run: () => { U.oct = Math.min(3, U.oct + 1); } },
+  // the keyboards (the screen's, the computer's): through the song's KEY ZONES (section 59), else the selected track; a
+  // key pressed while a zone LEARNs sets its end. own: the track's own key (NOTES' keys, to hear a row), no zones
   { id: 'keys.note', args: { key: 'str?', n: 'int', on: 'bool?', tap: 'bool?' }, label: 'PLAY A NOTE', icon: 'piano', keys: QW.split(''), keyArgs: (c, key) => ({ n: 60 + U.oct * 12 + QW.indexOf(key), on: true, key }), tip: 'Play notes on the selected track', gen: (c, r) => ({ n: 48 + Math.floor(r() * 24), tap: true }),
-    run: (c, a) => { if (M.start) M.start(); if (a.on || a.tap) { M.liveNoteOn(c.t, a.n, 100); U.sample.last = a.n; } if (a.tap || a.on === false) M.liveNoteOff(c.t, a.n); if (a.key && a.on) U.keys.typed[a.key] = a.n; } },
-  { id: 'keys.play', args: { n: 'int', on: 'bool?', tap: 'bool?', vel: 'int?' }, label: 'PLAY A KEY', icon: 'piano', tip: 'Play the note. Lower on the key is louder', gen: (c, r) => ({ n: 36 + Math.floor(r() * 48), vel: 100, tap: true }),
-    run: (c, a) => { if (M.start) M.start(); if (a.on || a.tap) { M.liveNoteOn(c.t, a.n, a.vel || 100); U.sample.last = a.n; } if (a.tap || a.on === false) M.liveNoteOff(c.t, a.n); } },
+    run: (c, a) => { if (M.start) M.start(); if (a.on || a.tap) { if (U.zones.learn) A.zoneLearn(a.n); keyDown(c.t, a.n, 100); U.sample.last = a.n; } if (a.tap || a.on === false) keyUp(c.t, a.n); if (a.key && a.on) U.keys.typed[a.key] = a.n; } },
+  { id: 'keys.play', args: { n: 'int', on: 'bool?', tap: 'bool?', vel: 'int?', own: 'bool?' }, label: 'PLAY A KEY', icon: 'piano', tip: 'Play the note. Lower on the key is louder', gen: (c, r) => ({ n: 36 + Math.floor(r() * 48), vel: 100, tap: true }),
+    run: (c, a) => { if (M.start) M.start(); if (a.on || a.tap) { if (!a.own && U.zones.learn) A.zoneLearn(a.n); if (a.own) M.liveNoteOn(c.t, a.n, a.vel || 100); else keyDown(c.t, a.n, a.vel || 100); U.sample.last = a.n; } if (a.tap || a.on === false) { if (a.own) M.liveNoteOff(c.t, a.n); else keyUp(c.t, a.n); } } },
   // presets, by where you are (A.presetPicker): only what fits
   { id: 'preset.load', args: { for: 'str', name: 'str', pad: 'int?', slot: 'int?', t: 'int?' }, label: (c, a) => a.name || 'A PRESET', icon: 'star', when: (c, a) => !!A.presetPicker(a).items.find(i => i.name === a.name) && (a.for !== 'voice' || !!(A.hasVoice && A.hasVoice(c))) && (a.for !== 'pad' || (M.song.tracks[a.t != null ? a.t : U.track] || {}).mode === 3), // (a drum sound goes on a pad: a drum track's)
     tip: (c, a) => { const pk = A.presetPicker(a), it = pk.items.find(i => i.name === a.name); return it && it.rec && it.rec.about ? /** @type {string} */ (it.rec.about) : it ? 'Load ' + it.name + (it.cat ? ' (' + it.cat + ')' : '') + ' into ' + ({ kit: 'the kit', pad: 'pad ' + ((a.pad != null ? a.pad : U.pad) + 1), patch: 'the sound', insert: 'insert slot ' + ((a.slot || 0) + 1), fx: 'effect slot ' + 'ABC'[a.slot || 0], mangles: 'the mangles', grooves: 'the pattern', library: 'the pattern', voice: 'the singer' })[pk.for] : 'Load a preset'; }, // a preset with a note (its about: spec 37.1) says that instead

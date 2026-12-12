@@ -30,6 +30,7 @@ const SHAPE = {
   course: { open: 1, shown: '', marks: /** @type {any[]} */ ([]), mends: /** @type {any[]} */ ([]), lines: /** @type {string[]} */ ([]), ok: 0, checked: 0, hearing: '' }, // COURSES (54.1): the card open or tucked, the voices shown on NOTES, the last check's marks and its lines
   // the toolkit's: the open menu, the dialog, the field being typed in, the drag, what the pointer is over
   ui: { menu: null, dialog: null, edit: null, drag: null, hover: null, tipHide: false },
+  zones: { learn: /** @type {{ z: number, end: 'lo' | 'hi', seen: number } | null} */ (null), midi: 0 }, // KEY ZONES (59): the zone end a key sets (LEARN), and the key the engine last said; Web MIDI on
   keys: { held: {}, typed: {} }, // notes held: on the screen's keyboard (by key id) and from the computer's keys
   scrolls: {}, // lists' scroll positions, by list id
   tapeSel: null,

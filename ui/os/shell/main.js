@@ -201,9 +201,12 @@ V.trackTools = (x, y, h, ink = 'g11') => {
 function keyboard() {
   const y = 580, h = 40, held = U.keys.held;
   G.fill(0, 576, W, 46, 'g2'); G.fill(0, 576, W, 1, 'black');
-  K.button('kb.dn', 6, y, 22, 18, { cmd: 'keys.octDown', label: '' });
-  K.button('kb.up', 30, y, 22, 18, { cmd: 'keys.octUp', label: '' });
-  K.label('kb.oct', 6, y + 30, 50, 'OCT ' + K.signed(U.oct), 'g11', 'small');
+  K.button('kb.dn', 6, y - 1, 22, 15, { cmd: 'keys.octDown', label: '' });
+  K.button('kb.up', 30, y - 1, 22, 15, { cmd: 'keys.octUp', label: '' });
+  K.label('kb.oct', 6, y + 20, 46, 'OCT ' + K.signed(U.oct), 'g11', 'small');
+  // KEY ZONES (section 59): the page, lit when the song has zones
+  const zs = window.S88App.zones();
+  K.button('kb.zones', 6, y + 26, 46, 15, { cmd: 'go.zones', label: '', icon: 'piano', on: zs.length > 0 || U.page === 'zones', col: 'select' });
   const mx = 58; G.well(mx, y, 14, h, 'well'); const mh = (M.modWheel || 0) * (h - 4); G.fill(mx + 2, y + h - 2 - mh, 10, mh, 't3');
   const wheel = (/** @type {number} */ b) => C.exec('keys.modwheel', { value: Host.clamp((y + h - b) / h, 0, 1) });
   K.region(mx, y, 14, h, { id: 'kb.mod', cursor: 'ns', cmd: 'keys.modwheel', tip: C.tipOf('keys.modwheel'), down: (a, b) => wheel(b), move: (a, b) => wheel(b), dbl: () => C.exec('keys.modwheel', { value: 0 }) });
@@ -222,8 +225,9 @@ function keyboard() {
     const pc = n % 12, white = [0, 2, 4, 5, 7, 9, 11].includes(pc);
     if (!white) { blacks.push([x0 + wi * kw - kw * 0.32, n]); continue; }
     const x = x0 + wi * kw, on = held['k' + n] != null;
-    G.fill(x, y, kw - 1, h, on ? G.TRACK[U.track % 8] : 'paper');
-    G.fill(x, y + h - 3, kw - 1, 3, on ? G.TRACK[U.track % 8] + 'd' : 'g10');
+    const zk = zs.length ? window.S88App.zonesOf(n) : [], kc = G.TRACK[(zk.length ? zk[0].t : U.track) % 8]; // (a key in a zone: the zone's track's colour, its edge too)
+    G.fill(x, y, kw - 1, h, on ? kc : 'paper');
+    G.fill(x, y + h - 3, kw - 1, 3, on ? kc + 'd' : zk.length ? kc : 'g10');
     if (!drum && !M.inScale(n, /** @type {{ key: number, scale: string }} */ (M.song))) G.fill(x + 2, y + h - 10, kw - 5, 4, 'g11');
     if (pc === 0) K.label('kb.c' + n, x + 2, y + h - 12, kw - 3, 'C' + (Math.floor(n / 12) - 1), 'g6', 'small');
     if (root >= 0) mark(n, x, kw - 1);
@@ -234,7 +238,7 @@ function keyboard() {
     keyHit('k' + n, x, y + h * 0.6, kw - 1, h * 0.4, n, y, h);
     wi++;
   }
-  for (const [x, n] of blacks) { const on = held['k' + n] != null; G.fill(x, y, kw * 0.64, h * 0.6, on ? G.TRACK[U.track % 8] : 'ink'); G.fill(x + 1, y + h * 0.6 - 3, kw * 0.64 - 2, 2, on ? 'white' : 'g4'); if (root >= 0) mark(n, x, kw * 0.64); dot(n, x, kw * 0.64, y + 12, 'white'); if (x >= x0) keyHit('k' + n, x, y, kw * 0.64, h * 0.6, n); }
+  for (const [x, n] of blacks) { const on = held['k' + n] != null, zk = on && zs.length ? window.S88App.zonesOf(n) : []; G.fill(x, y, kw * 0.64, h * 0.6, on ? G.TRACK[(zk.length ? zk[0].t : U.track) % 8] : 'ink'); G.fill(x + 1, y + h * 0.6 - 3, kw * 0.64 - 2, 2, on ? 'white' : 'g4'); if (root >= 0) mark(n, x, kw * 0.64); dot(n, x, kw * 0.64, y + 12, 'white'); if (x >= x0) keyHit('k' + n, x, y, kw * 0.64, h * 0.6, n); }
 }
 // the selected sound's SAMPLE operator: the one selected, else the first
 function sampleOpShown() {
@@ -247,7 +251,8 @@ const keyTip = (/** @type {number} */ n) => { const o = sampleOpShown(), tr = /*
   return M.noteName(n) + (n === r ? ', the sample\'s root' : '') + (ns && n >= r && n < r + ns ? ', slice ' + (n - r + 1) : ''); };
 /** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {number} n @param {number} [vy] @param {number} [vh] @param {string} [key] */
 function keyHit(id, x, y, w, h, n, vy = y, vh = h, key = id) {
-  K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'keys.play', tip: V.drum() ? 'Plays pad ' + ((((n - 36) % 8) + 8) % 8 + 1) : keyTip(n),
+  const zz = window.S88App.zones().length ? window.S88App.zonesOf(n) : []; // (in KEY ZONES: the tracks it plays)
+  K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'keys.play', tip: zz.length ? M.noteName(n) + ' plays ' + [...new Set(zz.map(z => (M.song.tracks[z.t] || {}).name))].join(' and ') : V.drum() ? 'Plays pad ' + ((((n - 36) % 8) + 8) % 8 + 1) : keyTip(n),
     down: (mx, my) => { const vel = Host.clamp(Math.round(40 + (my - vy) / vh * 87), 1, 127); U.keys.held[key] = n; C.exec('keys.play', { n, vel, on: true }); },
     up: () => { if (U.keys.held[key] != null) { C.exec('keys.play', { n, on: false }); delete U.keys.held[key]; } } });
 }
