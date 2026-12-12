@@ -720,3 +720,7 @@ endif()
 add_executable(s88fm tests/s88fm.cpp)
 target_link_libraries(s88fm PRIVATE s88_engine)
 add_test(NAME s88fm COMMAND s88fm WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}) # (section 70: FM6 and FM4)
+# FM's measurement hook (70.5): test voices as .syx for the reference and as .wav as this machine plays them
+# (build/s88fmrender <out-dir>; compared off this machine, nothing measured here)
+add_executable(s88fmrender tools/fm_render.cpp)
+target_link_libraries(s88fmrender PRIVATE s88_engine)

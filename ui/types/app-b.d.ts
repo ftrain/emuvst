@@ -527,10 +527,16 @@ interface S88AppApi {
   fmPatch(kind: string, fm: number[], name: string): Patch;
   fmImport(file: string, bytes: ArrayLike<number>): Promise<{ ok: boolean; n: number; text: string }>;
   fmUserBank(kind: string, name: string): { cat: string; list: number[][] };
+  /** the bank page's bank of a kind (the one loaded, else made from the user presets) */
+  fmBankOf(kind: string): FmBank;
+  /** the bank page's bank for the FM operator in front */
+  fmBankNow(c: CommandCtx): FmBank;
 }
 interface S88ScreenApi {
   /** HI-RES's FM editor, the card's width (v-sound.js) */
   fmPanel(op: Operator, k: number, x: number, y: number, w: number, h: number): void;
   /** an algorithm's diagram in a box (v-sound.js) */
   fmDiagram(kind: string, alg: number, x: number, y: number, w: number, h: number, sel?: number): void;
+  /** the bank page in the FM editor's operators' place (v-fm.js) */
+  fmBankPanel(x: number, y: number, w: number, h: number): void;
 }
