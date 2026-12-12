@@ -9322,8 +9322,21 @@ the host before. Now every insert reports its latency, the engine lines the path
 (what the engine plans from, before the block), in samples. Audited, every native type is **0**: the filters,
 dynamics (no look-ahead), drives, the pack and the doomed, the send programs as inserts, MULTIMODE. Where they have
 delays (a DOUBLER's take, an echo, the HARMONIZER's 3 to 37 ms window, CHOPPER's ring) the delay is the sound, not a
-lag to hide. A USER program's is its own (`microLatency(prog)`, Insert.cpp: one function, 0 until the machine reports
-`Prog::latency`). `INS_TEST_DELAY` (tests only, no name a song can use) is a pure delay of P1 samples.
+lag to hide. A USER program's is its own (`microLatency(prog, knobs, sr)`, Insert.cpp: one function): verify's
+`Prog::latency` (an IFFT's frame) and the delay the program declares, `Prog::late`. `INS_TEST_DELAY` (tests only, no
+name a song can use) is a pure delay of P1 samples.
+
+**A program's declared delay** (2026-12-12). A design that delays its track on purpose (a look-ahead's line) says so in
+its program: `"late": ms`, fixed, or `"late": { "k": knob, "lo": ms, "hi": ms }`, lo at the knob's 0 to hi at its 100,
+along it as it turns (k 0 is P1, 15 is P16; P1..P4 alone before version 4). The verifier refuses a knob the version has
+not and a delay outside 0 to 50 ms (`mc::LATE_MS`): "A LATENCY OF 0 TO 50 MS ON A KNOB". `mc::lateSamples(prog, knobs,
+sr)` (MicroProg.h) counts it at the engine's rate, the knob read as the machine reads it, rounded as a program rounds
+it: floor((K x (hi - lo) + lo) x 0.001 x SR + 0.5), so a program that delays by the same sum lines up to the sample.
+The plan is made each block from the slot's knobs, so a knob turned moves the compensation, as the LIMITER's LOOK does
+(an automated knob, as the LIMITER's, plans from where it is set). A slot with a declared delay counts as late
+(`insertCanLate`) when the engine makes its lines, even at 0, so a knob turned from none finds them there. The program
+is carried as it is (song.micro, the factory's files) and the hash takes the field in only when it is set (every other
+program's as before). The screens' core reads and counts it alike (`S88Micro.lateOf`, `lateSamples`, `verify`).
 
 ### 69.2 The paths
 
@@ -9795,8 +9808,10 @@ The spectral nodes' finer settings: SHIFT gains HZ (added to BINS, a bin the rat
 
 **LOOK COMP** (the factory's own, tools/make_micro_ports.mjs): a look-ahead compressor. The louder side's peak is read
 LOOK (1.5 to 10 ms) ahead of what is heard, and the gain is eased down over a third of LOOK, so it is down before the
-peak arrives. P1 THRESHOLD, P2 RATIO, P3 RELEASE, P4 LOOK. The track is played LOOK late through a line, with no
-delay compensation.
+peak arrives. P1 THRESHOLD, P2 RATIO, P3 RELEASE, P4 LOOK. The track is played LOOK late through a line, LOOK rounded
+to a whole sample, and the program declares that delay (`"late": { "k": 3, "lo": 1.5, "hi": 10 }`, 69.1), so the delay
+compensation holds the other tracks to meet it. It is the only factory design that delays its track on purpose (the
+ECHO's, CHOPPER's, TREMOLO's vibrato and the strings' and DIFFUSER's lines are their sound).
 
 **Factory designs:** BASS SPLIT (XOVER with the low side through DRIVE), STEEP BAND (BUTTER 8 high-pass into
 ELLIPTIC 6 low-pass), ORBIT (ENCODE, ROTATE turned by a CLOCK, DECODE).
@@ -9822,5 +9837,8 @@ as loud as the dry. It writes tools/levels.json "inserts", and tools/presets.js 
 - tests/microops.test.mjs: verifier parity on rate programs; 200 random rate programs; clean chains cut in runs of 1
   to 70, bit for bit; DESIGN's UP at each rate, and a Z1 loop inside /2.
 - tests/micro.test.mjs: BUTTER and ELLIPTIC responses (the too-sharp refusal); XOVER adding back flat; the sound field
-  turned and decoded; SHIFT HZ and BLUR MS; UP's rates; LOOK COMP ahead of its peak.
+  turned and decoded; SHIFT HZ and BLUR MS; UP's rates; LOOK COMP ahead of its peak, an impulse out as late as it
+  declares; a declared latency read, refused and counted the same in the core and the engine.
+- tests/s88pdc.cpp: LOOK COMP on a track against a dry one cancels at the master at two LOOKs, as the LIMITER's does;
+  what the verifier refuses of a declared latency.
 - tests/ui/design.js: LOOK COMP in the factory's own.

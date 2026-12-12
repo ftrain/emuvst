@@ -13,6 +13,9 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
   Close: read the host's/browser's reported input latency (AudioContext.baseLatency, outputLatency; the plugin's
   host values) and record that much earlier; a setting to trim it by hand.~~ Done (61.5; the plugin has no device
   latency to read: TRIM by hand there)
+- ~~**A program's own delay is not compensated.** LOOK COMP plays its track LOOK late through a line; PDC counted only
+  an IFFT's frame. Close: a program declares its delay (fixed, or along a knob), verified, counted in
+  `microLatency`.~~ Done (69.1: `late`; LOOK COMP declares P4)
 - ~~**The looper's input is not heard through the machine** (no monitoring). Close: a MONITOR switch that sends the
   input to the selected loop's route, with PDC.~~ Done (61.5)
 - ~~**Loops are not in the song or the plugin's state until KEEP.** Close: loops saved with the song (as takes) and in

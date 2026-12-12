@@ -559,6 +559,7 @@ add_test(NAME s88mixdesk COMMAND s88mixdesk WORKING_DIRECTORY ${CMAKE_BINARY_DIR
 # PDC, the delay compensation (section 69), and ramped knobs (1r)
 add_executable(s88pdc tests/s88pdc.cpp)
 target_link_libraries(s88pdc PRIVATE s88_engine)
+target_compile_definitions(s88pdc PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88pdc COMMAND s88pdc WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # MANGLE operators: a layer's own notes (an ARP over a held pad, two layers, the FM rule, live keys, words), SIMD equals

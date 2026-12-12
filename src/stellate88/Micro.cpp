@@ -292,6 +292,11 @@ bool verify(Prog& p, int capacity) {
     }
     if (points > size_t(TAB_POINTS)) return fail("TOO MUCH TABLE MEMORY");
     { const std::string e = verifyFrames(p); if (!e.empty()) return fail(e); } // (49.6: its spectra and impulses)
+    { // (spec 69) its declared delay: a knob it has, 0 to LATE_MS ms
+        const Prog::Late& L = p.late;
+        if (L.bad || L.k < -1 || L.k >= (p.version >= 4 ? NKNOB : 4) || !std::isfinite(L.lo) || !std::isfinite(L.hi) || L.lo < 0 || L.hi < 0 || L.lo > LATE_MS || L.hi > LATE_MS)
+            return fail("A LATENCY OF 0 TO 50 MS ON A KNOB");
+    }
     int block = 0, scalar = 0;
     int rate = -1; // (between BUP and BDOWN: its rate, each block instruction priced by it; -1 outside)
     int region = -1, nreg = 0; // (version 4: the SAMPLE region it is in, -1 none; how many so far)
@@ -409,6 +414,7 @@ bool verify(Prog& p, int capacity) {
     for (const std::string& nm : p.natives) { h = fnv(h, nm.data(), nm.size()); h = fnv(h, "", 1); }
     for (const Prog::Table& t : p.tables) { h = fnv(h, &t.frames, sizeof t.frames); h = fnv(h, t.data->data(), t.data->size() * sizeof(float)); }
     h = frameHash(p, h);
+    if (p.late.k >= 0 || p.late.lo > 0) { h = fnv(h, &p.late.k, sizeof p.late.k); h = fnv(h, &p.late.lo, sizeof p.late.lo); h = fnv(h, &p.late.hi, sizeof p.late.hi); } // (none: the hash as before)
     p.hash = h;
     p.latency = frameLatency(p);
     p.error.clear();
@@ -449,6 +455,10 @@ Prog fromJson(const Json& j) {
         }
     }
     framesFromJson(p, j); // (49.6)
+    const Json& late = j["late"]; // (spec 69) ms, or { k, lo, hi }
+    if (late.isNumber()) p.late.lo = p.late.hi = late.num(0);
+    else if (late.isObject()) { const double k = late["k"].num(-2); p.late.k = k >= 0 && k < NKNOB && k == std::floor(k) ? int(k) : -2; p.late.lo = late["lo"].num(-1); p.late.hi = late["hi"].num(-1); }
+    else if (!late.isNull()) p.late.bad = true;
     const Json& init = j["init"];
     if (init.isArray()) for (size_t i = 0; i < std::min(init.items().size(), size_t(NK)); ++i) p.init[i] = init[i].num(0);
     const Json& code = j["code"];

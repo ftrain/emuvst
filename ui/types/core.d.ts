@@ -640,7 +640,7 @@ interface MicroWire { from: string; out: string | number; to: string; in: string
 interface MicroGraph { name?: string; knobs?: string[]; defaults?: number[]; /** (a picture design) its palette, 0..8 */ pal?: number; nodes: MicroNode[]; wires: MicroWire[] }
 /** a program as the engine reads it (src/stellate88/MicroProg.h), and what DESIGN keeps with it */
 interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]; lines: number[]; init: number[]; code: (string | number)[][]; graph?: MicroGraph; cost?: number; error?: string; tool?: string; /** the SPL block it was written as, comments too (kept until it is edited) */ spl?: string;
-  natives?: string[]; /** (49.6) its spectra's sizes, its impulses [name, secs] */ frames?: number[]; irs?: [string, number][]; defaults?: number[]; ported?: string; /** (a voice design, 52) the print's gain, for LIVE */ gain?: number;
+  natives?: string[]; /** (spec 69) the delay it declares: ms, or lo..hi ms along knob k (0: P1) */ late?: number | { k: number, lo: number, hi: number }; /** (49.6) its spectra's sizes, its impulses [name, secs] */ frames?: number[]; irs?: [string, number][]; defaults?: number[]; ported?: string; /** (a voice design, 52) the print's gain, for LIVE */ gain?: number;
   /** (43.20) a picture design's program: its kind (GEN, FX, WIPE), palette and steps */
   pix?: number; kind?: string; pal?: number; px?: number[][];
   /** (49) a mangle design's program: its steps (its kind REW or GEN) */
@@ -656,6 +656,8 @@ interface S88MicroApi {
   OPS: (string | number)[][]; INPUTS: string[]; NODES: Record<string, MicroNodeType>; NNAT: number;
   NATIVES: [string, number][]; PORTED?: Record<string, MicroProg>; OWN?: Record<string, MicroProg>; NVEC: number; NLANE: number; nativeCost(name: string): number;
   verify(p: Partial<MicroProg>, capacity?: number): { ok: boolean; cost: number; error: string; latency?: number };
+  /** (spec 69) a program's declared delay, read as the engine reads it, and counted in samples at a rate */
+  lateOf(p: any): { k: number; lo: number; hi: number; bad: boolean }; lateSamples(p: any, knobs: number[] | null, sr: number): number; LATE_MS: number;
   listing(p: Partial<MicroProg>): string[];
   compile(g: MicroGraph, name?: string): { ok: boolean; error: string; prog: MicroProg | null; cost: number };
   /** a program loaded at a rate, run as the engine's mc::Machine runs it (p: its four knobs, 0..100) */

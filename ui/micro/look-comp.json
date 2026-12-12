@@ -1,4 +1,4 @@
-{"mc": 4, "name": "LOOK COMP", "about": "A compressor that hears ahead: the gain is down before the peak arrives. P1 THRESHOLD (-40 TO 0 DB),  P2 RATIO (1 TO 20),  P3 RELEASE (10 TO 1000 MS),  P4 LOOK (1.5 TO 10 MS: the track that late).", "knobs": ["THRESH", "RATIO", "RELEASE", "LOOK"], "defaults": [60, 40, 30, 30], "lines": [0.02, 0.02], "init": [0, 0, 0, 0, 0, 0, 0, 0], "code": [
+{"mc": 4, "name": "LOOK COMP", "about": "A compressor that hears ahead: the gain is down before the peak arrives. P1 THRESHOLD (-40 TO 0 DB),  P2 RATIO (1 TO 20),  P3 RELEASE (10 TO 1000 MS),  P4 LOOK (1.5 TO 10 MS: the track's latency).", "knobs": ["THRESH", "RATIO", "RELEASE", "LOOK"], "defaults": [60, 40, 30, 30], "lines": [0.02, 0.02], "init": [0, 0, 0, 0, 0, 0, 0, 0], "late": {"k":3, "lo":1.5, "hi":10}, "code": [
   ["KMULI", 8, 0, 0, 6.643856190083295],
   ["KADDI", 8, 8, 0, -6.643856190083295],
   ["KMULI", 9, 1, 0, 4.321928094887363],
@@ -40,6 +40,8 @@
   ["KMOV", 27, 23, 0],
   ["KMULI", 28, 11, 0, 0.001],
   ["KMUL", 28, 28, 4],
+  ["KADDI", 28, 28, 0, 0.5],
+  ["KFLOOR", 28, 28, 0],
   ["BSET", 4, 0, 0, 0.000001],
   ["BSET", 5, 0, 0, 0],
   ["BABS", 2, 0, 0],

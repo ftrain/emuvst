@@ -5,6 +5,7 @@
 //   - a KEY: a NOISE GATE after the delay, keyed by another track, opens as that track is heard;
 //   - the host is told the delay (latencySamples: the PDC's and the limiter's lookahead);
 //   - the delay changed while it plays: the compensation crossfades (no step larger than the sine's own);
+//   - a USER program's declared delay (late: LOOK COMP's look-ahead, on its knob) is latency, met like a LIMITER's;
 //   - a USER program's knob stepped: its output ramps across the block, it does not jump;
 //   - the rest of the machine waits with the sound (69.5): the metronome's click, MIDI out, an AUDIO take's place, a
 //     grouped track's meter, each the PDC's delay later (or earlier, the take) than with PDC off.
@@ -15,7 +16,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <functional>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -23,6 +26,7 @@ using namespace s88;
 
 namespace {
 int failures = 0;
+std::string slurp(const std::string& path) { std::ifstream f(path); std::stringstream b; b << f.rdbuf(); return b.str(); }
 void check(bool ok, const std::string& what) {
     std::printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str());
     if (!ok) ++failures;
@@ -247,6 +251,28 @@ int main() {
         const double c = cancelDb(on, 1);
         check(on.st.pdcTrack[0] == look && on.total == look && look > 0, "a LIMITER reports its look-ahead: " + std::to_string(on.st.pdcTrack[0]) + " (" + std::to_string(look) + ")");
         check(c < -60, "and lines up with a dry track at the master (" + std::to_string(c) + " dB)");
+    }
+    // ---------------------------------------------------------------- LOOK COMP: the delay it declares is latency (late)
+    {   // (the factory's, ui/micro/look-comp.json: THRESHOLD 0 dB and RATIO 1, the sine never touched, only delayed by LOOK,
+        // P4; its program declares it, late: P4 1.5 to 10 ms; the PDC meets it, at two LOOKs)
+        const std::string prog = ",\"micro\":[" + slurp(std::string(S88_UI_DIR) + "/micro/look-comp.json") + "]";
+        const mc::Prog lc = mc::fromJson(Json::parse(slurp(std::string(S88_UI_DIR) + "/micro/look-comp.json")));
+        check(lc.ok && lc.late.k == 3, "LOOK COMP verifies and declares its LOOK (P4) as latency" + (lc.ok ? std::string() : ": " + lc.error));
+        for (const int look : { 30, 77 }) {
+            const std::string a = sineTrack("A", 45, ",\"phase\":1,\"inserts\":[{\"type\":\"USER\",\"prog\":0,\"p\":[100,0,30," + std::to_string(look) + "],\"mix\":100}]");
+            const Out on = render(song({ a, B }, prog), 1.5, {});
+            const Out off = render(song({ a, B }, prog), 1.5, {}, false);
+            const int want = int(std::floor((double(float(look) / 100) * 8.5 + 1.5) * 0.001 * SR + 0.5));
+            const float kn[16] = { 100, 0, 30, float(look) };
+            const double c = cancelDb(on, 1), d = cancelDb(off, 1);
+            check(on.st.pdcTrack[0] == want && on.total == want && mc::lateSamples(lc, kn, SR) == want, "LOOK at " + std::to_string(look) + ": LOOK COMP reports " + std::to_string(on.st.pdcTrack[0]) + " samples (" + std::to_string(want) + ")");
+            check(c < -60 && d > -20, "and lines up with a dry track at the master, as a LIMITER does (" + std::to_string(c) + " dB; PDC off: " + std::to_string(d) + " dB)");
+        }
+        // what verify refuses: a knob it has not, a delay past 50 ms, a latency that is not ms or { k, lo, hi }
+        auto refused = [](const char* late) { return !mc::fromJson(Json::parse(std::string("{\"mc\":1,\"late\":") + late + ",\"code\":[[\"BMOV\",0,0],[\"BMOV\",1,1]]}")).ok; };
+        auto taken = [](const char* late) { return mc::fromJson(Json::parse(std::string("{\"mc\":1,\"late\":") + late + ",\"code\":[[\"BMOV\",0,0],[\"BMOV\",1,1]]}")).ok; };
+        check(refused("{\"k\":4,\"lo\":0,\"hi\":5}") && refused("{\"k\":1,\"lo\":0,\"hi\":51}") && refused("\"5\"") && refused("{\"k\":1.5,\"lo\":0,\"hi\":5}") && refused("-1")
+              && taken("5") && taken("{\"k\":3,\"lo\":10,\"hi\":0}"), "a declared latency: a knob of the program's version, 0 to 50 ms, else refused");
     }
     // ---------------------------------------------------------------- the native inserts with lines in them report none
     {   // (BBD, FIR ECHO: the dry passed in place, the line the sound; CONVOLVER, no PRE-DELAY: its first partition direct,

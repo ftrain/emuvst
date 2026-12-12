@@ -594,10 +594,13 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         }
         return r;
     }
-    if (cmd == "microVerify") { // (49.6: the tests) a program as the engine verifies it: { ok, cost, error, latency }
+    if (cmd == "microVerify") { // (49.6: the tests) a program as the engine verifies it: { ok, cost, error, latency, late }
         const mc::Prog p = mc::fromJson(a[0]);
         Json r = Json::object();
         r.set("ok", Json(p.ok)); r.set("cost", Json(double(p.cost))); r.set("error", Json(p.error)); r.set("latency", Json(double(p.latency)));
+        float kn[mc::NKNOB]; // (spec 69) its declared delay at the knobs given (a[1], 0..100; 50 the rest) and the rate (a[2])
+        for (int q = 0; q < mc::NKNOB; ++q) kn[q] = q < int(a[1].items().size()) ? float(a[1][size_t(q)].num(50)) : 50.f;
+        r.set("late", Json(double(mc::lateSamples(p, kn, a[2].isNumber() ? D(2) : 48000.0))));
         return r;
     }
     if (cmd == "microRun") { // (49, VOICE DESIGN: the tests) a DSP-88 program run on a block: [program, left, right, four knobs 0..100, rate, scale, key, voice, gate, velocity,

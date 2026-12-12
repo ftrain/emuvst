@@ -466,10 +466,29 @@ check(high.every((x, i) => x === again[i]), 'and the same, bit for bit, played a
     'UP at RATE 0 to 4: BUP and BDOWN at it (version 4 past x2), priced ' + ups.map(c => c.cost).join(', ') + '; x8 folds 33 kHz to 15 kHz less than x2 (' + fold(ups[2]).toFixed(5) + ' against ' + fold(ups[0]).toFixed(5) + ')');
   // LOOK COMP: a step from quiet to loud: the gain is down by the time the loud part comes out (LOOK later), and the quiet untouched
   const lc = MC.OWN['LOOK COMP'], x = Float32Array.from({ length: 24000 }, (_, i) => (i < 12000 ? 0.02 : 0.9) * Math.sin(2 * Math.PI * 200 * i / SR));
-  const look = 1.5 + 8.5 * 0.5, delay = Math.floor(look * 0.001 * SR), y = MC.machine(lc, SR).run(x, x, [60, 100, 30, 50]).L;
+  const delay = MC.lateSamples(lc, [60, 100, 30, 50], SR), y = MC.machine(lc, SR).run(x, x, [60, 100, 30, 50]).L;
   let pk = 0, q = 0; for (let i = 12000 + delay; i < 12000 + delay + 480; ++i) pk = Math.max(pk, Math.abs(y[i])); for (let i = 6000; i < 11000; ++i) q = Math.max(q, Math.abs(y[i]));
   const thr = Math.pow(10, (-40 + 40 * 0.6) / 20);
   check(MC.verify(lc).ok && pk < 0.9 * 0.5 && Math.abs(q - 0.02) < 0.002, 'LOOK COMP: the loud part already ' + (20 * Math.log10(pk / 0.9)).toFixed(1) + ' dB down as it comes out (' + delay + ' samples late), the quiet part untouched (' + q.toFixed(4) + '); threshold ' + thr.toFixed(3) + ', ' + MC.verify(lc).cost + ' cycles');
+  // (spec 69) its delay declared (late: P4, 1.5 to 10 ms): an impulse comes out that many samples late, at each LOOK
+  const lateOk = [0, 30, 77, 100].every(k => { const imp = new Float32Array(2400); imp[1000] = 0.5; const o = MC.machine(lc, SR).run(imp, imp, [100, 0, 30, k]).L; let at = 0; for (let i = 0; i < o.length; ++i) if (Math.abs(o[i]) > Math.abs(o[at])) at = i; return at - 1000 === MC.lateSamples(lc, [100, 0, 30, k], SR) && Math.abs(o[at] - 0.5) < 1e-6; });
+  check(lc.late && lc.late.k === 3 && lateOk, 'LOOK COMP declares its delay (late: P4): an impulse out ' + [0, 100].map(k => MC.lateSamples(lc, [100, 0, 30, k], SR)).join(' to ') + ' samples late, as declared');
+}
+// ---- (spec 69) a declared latency (late), the core's (lateOf, lateSamples, verify) as the engine's (fromJson, lateSamples, verify)
+{
+  const m = await S88Engine({ wasmBinary: readFileSync(ui('s88engine.wasm')), print() {}, printErr() {} });
+  const str = s => { const n = m.lengthBytesUTF8(s) + 1, p = m._malloc(n); m.stringToUTF8(s, p, n); return p; };
+  m._s88_init(48000, 128);
+  const call = (cmd, ...args) => { const a = str(cmd), b = str(JSON.stringify(args)), r = m._s88_call(a, b); m._free(a); m._free(b); const t = r ? m.UTF8ToString(r) : ''; return t ? JSON.parse(t) : null; };
+  const lates = [undefined, null, 0, 5, 50, 51, -1, true, '5', [3], { k: 3, lo: 1.5, hi: 10 }, { k: 3, lo: 10, hi: 0 }, { k: 15, lo: 0, hi: 20 }, { k: 4, lo: 0, hi: 5 }, { k: 1.5, lo: 0, hi: 5 }, { k: 0 }, { lo: 1, hi: 2 }, { k: 2, lo: 0, hi: 50.5 }];
+  const bad = []; let n = 0;
+  for (const mc of [1, 4]) for (const late of lates) for (const [knobs, sr] of [[[10, 20, 30, 40], 48000], [[0, 100, 33.3, 77.7, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 91], 44100], [[100, 100, 100, 100], 96000]]) {
+    const p = { mc, name: 'L', lines: [], init: [], code: [['BMOV', 0, 0], ['BMOV', 1, 1]] };
+    if (late !== undefined) p.late = late;
+    const a = MC.verify(p), b = call('microVerify', p, knobs, sr), al = a.ok ? MC.lateSamples(p, knobs, sr) : 0;
+    if (!b || a.ok !== b.ok || a.error !== b.error || al !== b.late) bad.push(mc + ' ' + JSON.stringify(late) + ' at ' + sr + ': ' + a.ok + '/' + al + ' against ' + (b && b.ok) + '/' + (b && b.late)); else ++n;
+  }
+  check(!bad.length, n + ' declared latencies read, checked and counted the same in the core and the engine' + (bad.length ? ': ' + bad.join('; ') : ''));
 }
 
 process.exit(failures ? 1 : 0);

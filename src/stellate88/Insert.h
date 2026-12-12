@@ -55,9 +55,11 @@ constexpr float GATE_HYST_DB = 3, GATE_HOLD_MS = 15;
 // is 0 (its delays, where it has them, are its sound: a DOUBLER's take, an echo, a pitch shifter's window) but the
 // LIMITER (section 71), whose look-ahead delays the track in place, dry and wet. A USER
 // program's is its machine's (microLatency). The engine reads it from the slot before the block, to line the paths up.
-// microLatency: the program's own report (verify's Prog::latency: an IFFT's frame; CONV none)
-int microLatency(const mc::Prog& p);
+// microLatency: the program's own report (verify's Prog::latency: an IFFT's frame; CONV none) and its declared delay
+// (Prog::late, at the slot's knobs: mc::lateSamples)
+int microLatency(const mc::Prog& p, const float* knobs, double sr);
 int insertLatency(const InsertSlot& s, const Song& song, double sr); // (sr: a LIMITER's look-ahead, in samples)
+bool insertCanLate(const InsertSlot& s, const Song& song, double sr); // late now, or a program that may be as a knob turns
 
 class InsertProc {
 public:

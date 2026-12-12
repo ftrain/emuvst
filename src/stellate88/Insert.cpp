@@ -145,14 +145,21 @@ void InsertProc::reset() {
 }
 
 // ---- PDC (section 69). A USER program's latency: the one function the frame ops' report reaches the engine through.
-// verify's report (an IFFT's frame; CONV adds none), as the machine holds it.
-int microLatency(const mc::Prog& p) { return p.ok ? std::max(0, p.latency) : 0; }
+// verify's report (an IFFT's frame; CONV adds none), as the machine holds it, and the delay the program declares (late:
+// fixed, or along a knob, at the slot's knobs now: the plan, made each block, follows the knob as the LIMITER's LOOK)
+int microLatency(const mc::Prog& p, const float* knobs, double sr) { return p.ok ? std::max(0, p.latency) + mc::lateSamples(p, knobs, sr) : 0; }
 
 int insertLatency(const InsertSlot& s, const Song& song, double sr) {
     if (s.type == INS_TEST_DELAY) return std::clamp(int(std::lround(s.p[0])), 0, PDC_CAP - 1);
-    if (s.type == INS_USER) return s.prog >= 0 && s.prog < int(song.micro.size()) ? microLatency(song.micro[size_t(s.prog)]) : 0;
+    if (s.type == INS_USER) return s.prog >= 0 && s.prog < int(song.micro.size()) ? microLatency(song.micro[size_t(s.prog)], s.p, sr) : 0;
     if (s.type == INS_LIMITER) return fxl::limiterLook(s.p[3], sr); // (section 71: LOOK, its look-ahead)
     return 0; // (every other native type: see Insert.h)
+}
+bool insertCanLate(const InsertSlot& s, const Song& song, double sr) {
+    if (insertLatency(s, song, sr) > 0) return true;
+    if (s.type != INS_USER || s.prog < 0 || s.prog >= int(song.micro.size())) return false;
+    const mc::Prog& p = song.micro[size_t(s.prog)];
+    return p.ok && (p.late.k >= 0 || p.late.lo > 0); // (a knob turned from none later: the lines there already)
 }
 
 void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed, const FxCtx* ctx, const float* key) {
@@ -163,7 +170,7 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         if (PdcLine* l = testLine.get()) l->hold(L, R, n, lat); else lat = 0;
         return;
     }
-    lat = type == INS_USER && mcm ? microLatency(mcm->prog())
+    lat = type == INS_USER && mcm ? microLatency(mcm->prog(), s.p, sr)
         : s.type == INS_LIMITER && type == INS_LIMITER && libs[INS_LIMITER - INS_HALL16] ? fxl::limiterLook(s.p[3], sr) : 0; // (section 71: dry until made)
     if (RingStore* r = ringStore.exchange(nullptr, std::memory_order_acq_rel)) { // (a ring made for it: no allocation here)
         ring[0].swap(r->ch[0]); ring[1].swap(r->ch[1]);

@@ -131,6 +131,30 @@
     return { cost, lanes, error: '' };
   }
 
+  // ---- (spec 69) the delay a program declares, its own on purpose (a look-ahead's line), as mc::Prog::late: "late" ms
+  // fixed, or { k, lo, hi }: lo..hi ms along knob k (0: P1 .. 15: P16). Read as the engine's fromJson reads it
+  const LATE_MS = 50;
+  /** @type {(x: any, d: number) => number} */
+  const jnum = (x, d) => typeof x === 'number' ? x : typeof x === 'boolean' ? +x : d;
+  /** @type {(p: any) => { k: number, lo: number, hi: number, bad: boolean }} */
+  const lateOf = p => {
+    const l = p && p.late;
+    if (l == null) return { k: -1, lo: 0, hi: 0, bad: false };
+    if (typeof l === 'number' || typeof l === 'boolean') return { k: -1, lo: +l, hi: +l, bad: false };
+    if (typeof l !== 'object' || Array.isArray(l)) return { k: -1, lo: 0, hi: 0, bad: true };
+    const k = jnum(l.k, -2);
+    return { k: k >= 0 && k < NKNOB && k === Math.floor(k) ? k : -2, lo: jnum(l.lo, -1), hi: jnum(l.hi, -1), bad: false };
+  };
+  /** the samples a verified program declares it delays the track at rate sr with the slot's knobs (0..100; 50 those not given), as mc::lateSamples
+   * @type {(p: any, knobs: number[] | null, sr: number) => number} */
+  const lateSamples = (p, knobs, sr) => {
+    const L = lateOf(p);
+    if (L.k < 0 && !(L.lo > 0)) return 0;
+    const u = L.k >= 0 && knobs ? Math.fround(Math.min(100, Math.max(0, Math.fround(knobs[L.k] == null ? 50 : +knobs[L.k] || 0))) / 100) : 0;
+    const ms = L.k >= 0 ? u * (L.hi - L.lo) + L.lo : L.lo;
+    return Math.max(0, Math.floor(ms * 0.001 * sr + 0.5));
+  };
+
   /** a program checked and priced, as the engine checks it: { ok, cost, error } */
   function verify(p, capacity = CAPACITY) {
     const fail = e => ({ ok: false, cost: 0, error: e });
@@ -159,6 +183,7 @@
     if (points > TAB_POINTS) return fail('TOO MUCH TABLE MEMORY');
     const FR = window.S88MicroFrame, frames = p.frames || [];
     if ((frames.length || (p.irs || []).length) && FR) { const e = FR.verifyFrames(p); if (e) return fail(e); } // (49.6: its spectra and impulses)
+    { const L = lateOf(p); if (L.bad || L.k < -1 || L.k >= (v >= 4 ? NKNOB : 4) || !Number.isFinite(L.lo) || !Number.isFinite(L.hi) || L.lo < 0 || L.hi < 0 || L.lo > LATE_MS || L.hi > LATE_MS) return fail('A LATENCY OF 0 TO 50 MS ON A KNOB'); } // (spec 69)
     /** @type {[string, number, number, number, number, number][]} */
     const named = code.map(c => [OPS[typeof c[0] === 'string' ? IDX[c[0]] : c[0]] ? OPS[typeof c[0] === 'string' ? IDX[c[0]] : c[0]][0] : '', c[1] || 0, c[2] || 0, c[3] || 0, c[4] == null ? 0 : c[4], c[5] ? 1 : 0]);
     let block = 0, scalar = 0, rate = -1; // (rate: between BUP and BDOWN its rate, each block instruction priced by it; -1 outside)
@@ -1977,5 +2002,5 @@
         ['h1', 0, 'a1', 'a'], ['h3', 0, 'a1', 'b'], ['h2', 0, 'a2', 'a'], ['h4', 0, 'a2', 'b'], ['h6', 0, 'a3', 'a'], ['h8', 0, 'a3', 'b'], ['a1', 0, 'a4', 'a'], ['a2', 0, 'a4', 'b'], ['a4', 0, 'a5', 'a'], ['a3', 0, 'a5', 'b'], ['a5', 0, 'out', 'L']]),
   };
 
-  window.S88Micro = { butterOf, ellipticOf, RATES, ratePrice, VERSION, CHUNK, NBUF, NK, NK1, NK3, nkOf, KIN, KP5, NKNOB, isInput, kName, linePrice, blockAccess, MAXLIVE, REGION_STEP, NBQ, NLINE, LINE_SECS, LINE_FREE, NTAB, TAB_POINTS, MAXCODE, CAPACITY, NNAT, NVEC, NLANE, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, formula, FORMULA_FNS, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, voiceGain, readsShape };
+  window.S88Micro = { butterOf, ellipticOf, RATES, ratePrice, VERSION, CHUNK, NBUF, NK, NK1, NK3, nkOf, KIN, KP5, NKNOB, isInput, kName, linePrice, blockAccess, MAXLIVE, REGION_STEP, NBQ, NLINE, LINE_SECS, LINE_FREE, NTAB, TAB_POINTS, MAXCODE, CAPACITY, NNAT, NVEC, NLANE, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, lateOf, lateSamples, LATE_MS, listing, compile, machine, formula, FORMULA_FNS, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, voiceGain, readsShape };
 })();

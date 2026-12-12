@@ -15,6 +15,8 @@
 // Locking the microcode is part of a release: VERSION is the instruction set's; a program says which it was written
 // for, and one newer than the engine is refused. During development the set may change.
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -165,6 +167,10 @@ struct Prog {
     struct Impulse { std::string name; double secs = 0.05; std::shared_ptr<const std::vector<float>> data; int rate = 0; };
     std::vector<Impulse> irs;
     int latency = 0;            // verify's: the samples it delays the track (an IFFT's frame); CONV adds none
+    // (spec 69) the delay it declares, its own on purpose (a look-ahead's line): LATE_MS fixed (k -1: lo), or lo..hi ms
+    // along knob k (0: P1 .. 15: P16) as it turns. JSON "late": ms, or { k, lo, hi }. Read by lateSamples, at the rate
+    struct Late { int k = -1; double lo = 0, hi = 0; bool bad = false; };
+    Late late;
     // verify's
     bool ok = false;
     int cost = 0;               // DSP-88 cycles a sample
@@ -201,7 +207,18 @@ int vecState(const Ins& in, int lanes);
 // (version 4) the block registers an instruction reads (rd, up to 5) and writes (wr, up to 1): a region's copies
 void blockAccess(const Ins& in, int* rd, int& nr, int* wr, int& nw);
 
-// read a program from its JSON ({ mc, name, lines, init, natives, code: [[op, d, a, b, imm, f], ...] }) and verify it
+// (spec 69) the samples a program delays the track, all told, at rate sr with the slot's knobs p (0..100): verify's
+// frames and its declared delay (late), the knob read as the machine reads it, rounded as the machine would round it
+// (((K x (hi - lo)) + lo) x 0.001 x SR + 0.5, floored)
+constexpr double LATE_MS = 50;   // the most a program may declare
+inline int lateSamples(const Prog& p, const float* knobs, double sr) {
+    if (!p.ok || (p.late.k < 0 && p.late.lo <= 0)) return 0;
+    const double u = p.late.k >= 0 && knobs ? double(std::clamp(knobs[p.late.k], 0.f, 100.f) / 100) : 0;
+    const double ms = p.late.k >= 0 ? u * (p.late.hi - p.late.lo) + p.late.lo : p.late.lo;
+    return std::max(0, int(std::floor(ms * 0.001 * sr + 0.5)));
+}
+
+// read a program from its JSON ({ mc, name, lines, init, natives, late, code: [[op, d, a, b, imm, f], ...] }) and verify it
 Prog fromJson(const Json& j);
 // check a program and price it: ok, cost, hash and error set; false if refused
 bool verify(Prog& p, int capacity = 1536);
