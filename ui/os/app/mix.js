@@ -148,7 +148,7 @@ C.defs('mix', [
     when: (c, a) => { const x = ins(c, a), n = x ? A.insModes(x.type).length : 0; return n > 0 && (a.value == null || (a.value >= 0 && a.value < n)); },
     whyNot: () => 'A FILTER or MULTIMODE insert', tip: (c, a) => { const x = ins(c, a); return x && x.type === 'MULTIMODE' ? 'The filter type' : 'Low, band or high'; },
     get: (c, a) => ((ins(c, a) || {}).mode || 0) | 0, opts: /** @type {CommandSpec['opts']} */ ((c, a) => { const x = ins(c, a); return x ? A.insModes(x.type) : null; }),
-    needs: c => c.s.tracks.some(tr => A.inserts(tr).some(x => A.insModes(x.type).length > 0)) ? null : ['insert.add', { type: 'MULTIMODE' }],
+    needs: c => { if (c.s.tracks.some(tr => A.inserts(tr).some(x => A.insModes(x.type).length > 0))) return null; const t = c.s.tracks.findIndex((tr, i) => A.insOwner(c, { t: i }) && A.insList(c.s, { t: i }).length < A.insMax({ t: i })); return ['insert.add', t < 0 ? { type: 'MULTIMODE' } : { t, type: 'MULTIMODE' }]; }, // (on a track with room)
     gen: (c, r) => { const at = /** @type {{ t: number, slot: number, value: number }[]} */ ([]); c.s.tracks.forEach((tr, t) => A.inserts(tr).forEach((x, slot) => { const n = A.insModes(x.type).length; if (n) at.push({ t, slot, value: rnd(r, n) }); })); return at.length ? at[rnd(r, at.length)] : null; },
     run: (c, a) => editSlot(a, x => Object.assign(x, { mode: clamp(a.value | 0, 0, Math.max(0, A.insModes(x.type).length - 1)) })) },
   // USER (section 49): which of the song's designs it plays (song.micro), and its knobs named by it
@@ -274,7 +274,7 @@ C.defs('mix', [
       }); } },
   { id: 'mix.smartUndo', needs: () => U.mix.smart || U.mix.busy ? null : ['mix.smart', {}], args: {}, whyNot: 'Nothing of SMART MIX to undo', label: 'UNDO SMART MIX', short: 'UNDO', icon: 'undo', when: () => !!U.mix.smart && Doc.canUndo(), tip: 'Undo every SMART MIX change', gen: () => ({}),
     run: () => { const h = Doc.history[Doc.history.length - 1]; if (h && /SMART MIX/.test(h.label || '')) A.undo(); U.mix.smart = null; } },
-  { id: 'mix.smartClose', args: {}, label: 'CLOSE THE REPORT', icon: 'del', when: () => !!U.mix.smart, tip: 'Close the report', gen: () => ({}), run: () => { U.mix.smart = null; } },
+  { id: 'mix.smartClose', needs: () => (U.mix.smart ? null : ['mix.smart', {}]), args: {}, label: 'CLOSE THE REPORT', icon: 'del', when: () => !!U.mix.smart, tip: 'Close the report', gen: () => ({}), run: () => { U.mix.smart = null; } },
 ]);
 // the strips in order (section 35): each track's, a DRUMS track's pad strips after it when they are open, then the
 // GROUPs (before the master) and a + GROUP while there is room for one

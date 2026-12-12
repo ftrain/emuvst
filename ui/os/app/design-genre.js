@@ -74,6 +74,11 @@ const soundsOf = (/** @type {number} */ m) => {
 // ======================================================================= the genre being designed, and yours
 const D = () => U.design;
 /** @returns {BandGenre | null} */
+/** a section first (or two, to move one), when there is a draft: the walk's way in @type {(n: number) => () => [string, object] | null} */
+const needSecs = n => () => { const g = draft(); return g && secsOf(g).length < n ? ['design.genre.sec.add', { role: 'VERSE' }] : null; };
+/** a variation first (one with an AMOUNT, when ranged), when there is a draft: the walk's way in @type {(ranged: boolean) => () => [string, object] | null} */
+const needVar = ranged => () => { const g = draft(), ok = (/** @type {string} */ k) => !ranged || (!!VAR_N[k] && VAR_N[k][1] > VAR_N[k][0]); if (!g || [0, 1, 2, 3].some(t => varsOf(g, t).some(q => ok(q.kind)))) return null;
+  for (let t = 0; t < 4; ++t) { const k = kindsOf(t).find(ok); if (k && varsOf(g, t).length < VAR_MAX) return ['design.genre.var.add', { t, kind: k }]; } return null; };
 const draft = () => /** @type {BandGenre | null} */ (D().g || null);
 /** your saved genres, as the presets keep them @returns {BandGenre[]} */
 const own = () => (L.user.genres || []).map(p => { try { return /** @type {BandGenre} */ (typeof p.json === 'string' ? JSON.parse(p.json) : p.json); } catch (e) { return null; } }).filter(g => !!g && !!g.name).map(g => /** @type {BandGenre} */ (g));
@@ -458,23 +463,23 @@ C.defs('design', [
       q.w = clamp(a.w == null ? 1 : a.w | 0, 0, 9);
       g.vars = [0, 1, 2, 3].map(i => varsOf(g, i).slice()); g.vars[t].push(q); if (q.text != null) refitVars(g, t);
       D().gt = t; D().gv = g.vars[t].length; }) },
-  { id: 'design.genre.var.remove', args: { t: 'int', v: 'int' }, label: 'DELETE THE VARIATION', icon: 'trash', when: (c, a) => hasSeq(a.t | 0, a.v | 0) && (a.v | 0) > 0, whyNot: () => 'Pick a variation',
+  { id: 'design.genre.var.remove', needs: needVar(false), args: { t: 'int', v: 'int' }, label: 'DELETE THE VARIATION', icon: 'trash', when: (c, a) => hasSeq(a.t | 0, a.v | 0) && (a.v | 0) > 0, whyNot: () => 'Pick a variation',
     tip: 'Delete this variation', gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 4), n = varsOf(g, t).length; return n ? { t, v: 1 + rnd(r, n) } : null; },
     run: (c, a) => edit(g => { const t = a.t | 0; g.vars = [0, 1, 2, 3].map(i => varsOf(g, i).slice()); g.vars[t].splice((a.v | 0) - 1, 1);
       for (const q of secsOf(g)) if ((q.use[t] | 0) >= (a.v | 0) && q.use[t] != null) q.use[t] = q.use[t] === (a.v | 0) ? -1 : q.use[t] - 1;
       if (g.vars.every(l => !l.length)) delete g.vars; if (D().gt === t && D().gv >= (a.v | 0)) D().gv = Math.max(0, D().gv - 1); }) },
-  { id: 'design.genre.var.kind', args: { t: 'int', v: 'int', value: 'int' }, label: 'HOW', noIcon: 'a choice', when: (c, a) => hasSeq(a.t | 0, a.v | 0) && (a.v | 0) > 0,
+  { id: 'design.genre.var.kind', needs: needVar(false), args: { t: 'int', v: 'int', value: 'int' }, label: 'HOW', noIcon: 'a choice', when: (c, a) => hasSeq(a.t | 0, a.v | 0) && (a.v | 0) > 0,
     tip: 'How it varies', get: (c, a) => { const g = draft(); return g && hasSeq(a.t | 0, a.v | 0) && a.v ? Math.max(0, kindsOf(a.t | 0).indexOf(varsOf(g, a.t | 0)[(a.v | 0) - 1].kind)) : 0; },
     opts: (c, a) => kindsOf(a.t | 0).map(k => ({ label: k })), gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 4), n = varsOf(g, t).length; return n ? { t, v: 1 + rnd(r, n), value: rnd(r, kindsOf(t).length) } : null; },
     run: (c, a) => edit(g => { const t = a.t | 0, q = varsOf(g, t)[(a.v | 0) - 1], KS = kindsOf(t), k = KS[clamp(a.value | 0, 0, KS.length - 1)]; if (q.kind === k) return;
       if (k === 'EDIT') { setSeq(g, t, a.v | 0, x => x); return; }
       q.kind = k; delete q.text; delete q.name; if (k === 'REV') delete q.n; else q.n = VAR_N[k][2]; }) },
-  { id: 'design.genre.var.n', args: { t: 'int', v: 'int', value: 'int' }, label: 'AMOUNT', noIcon: 'a number',
+  { id: 'design.genre.var.n', needs: needVar(true), args: { t: 'int', v: 'int', value: 'int' }, label: 'AMOUNT', noIcon: 'a number',
     when: (c, a) => { const g = draft(); if (!g || !hasSeq(a.t | 0, a.v | 0) || !a.v) return false; const k = varsOf(g, a.t | 0)[(a.v | 0) - 1].kind; return VAR_N[k][1] > VAR_N[k][0]; },
     tip: 'Degrees up, steps later, or every how many', get: (c, a) => { const g = draft(); return g && hasSeq(a.t | 0, a.v | 0) && a.v ? varsOf(g, a.t | 0)[(a.v | 0) - 1].n | 0 : 0; },
     gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 4), n = varsOf(g, t).length; return n ? { t, v: 1 + rnd(r, n), value: rnd(r, 8) - 2 } : null; },
     run: (c, a) => edit(g => { const q = varsOf(g, a.t | 0)[(a.v | 0) - 1], R = VAR_N[q.kind]; q.n = clamp(a.value | 0, R[0], R[1]); }) },
-  { id: 'design.genre.var.w', args: { t: 'int', v: 'int', value: 'int' }, label: 'WEIGHT', noIcon: 'a number', when: (c, a) => hasSeq(a.t | 0, a.v | 0) && (a.v | 0) > 0,
+  { id: 'design.genre.var.w', needs: needVar(false), args: { t: 'int', v: 'int', value: 'int' }, label: 'WEIGHT', noIcon: 'a number', when: (c, a) => hasSeq(a.t | 0, a.v | 0) && (a.v | 0) > 0,
     tip: 'How often, beside the others: 0 never', get: (c, a) => { const g = draft(); if (!g || !hasSeq(a.t | 0, a.v | 0) || !a.v) return 0; const q = varsOf(g, a.t | 0)[(a.v | 0) - 1]; return q.w == null ? 1 : q.w; },
     gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 4), n = varsOf(g, t).length; return n ? { t, v: 1 + rnd(r, n), value: rnd(r, 10) } : null; },
     run: (c, a) => edit(g => { varsOf(g, a.t | 0)[(a.v | 0) - 1].w = clamp(a.value | 0, 0, 9); }) },
@@ -490,10 +495,10 @@ C.defs('design', [
     gen: () => ({}), run: () => edit(g => { g.sections = formSecs(g); D().gsec = 0; }) },
   { id: 'design.genre.sec.clear', args: {}, label: 'CLEAR THE FORM', icon: 'trash', when: () => { const g = draft(); return !!g && secsOf(g).length > 0; }, whyNot: () => 'No sections', tip: () => 'Back to the ' + ((draft() || { plan: 'SONG' }).plan) + ' form',
     gen: () => ({}), run: () => edit(g => { delete g.sections; D().gsec = 0; }) },
-  { id: 'design.genre.sec.remove', args: { i: 'int' }, label: 'DELETE THE SECTION', icon: 'trash', when: (c, a) => { const g = draft(); return !!g && a.i >= 0 && a.i < secsOf(g).length; }, tip: 'Delete this section',
+  { id: 'design.genre.sec.remove', needs: needSecs(1), args: { i: 'int' }, label: 'DELETE THE SECTION', icon: 'trash', when: (c, a) => { const g = draft(); return !!g && a.i >= 0 && a.i < secsOf(g).length; }, tip: 'Delete this section',
     gen: (c, r) => { const g = draft(), n = g ? secsOf(g).length : 0; return n ? { i: rnd(r, n) } : null; },
     run: (c, a) => edit(g => { g.sections = secsOf(g).filter((_, i) => i !== (a.i | 0)); if (!g.sections.length) delete g.sections; }) },
-  { id: 'design.genre.sec.move', args: { i: 'int', by: 'int' }, label: (c, a) => (a.by | 0) < 0 ? 'MOVE UP' : 'MOVE DOWN', icon: 'up',
+  { id: 'design.genre.sec.move', needs: needSecs(2), args: { i: 'int', by: 'int' }, label: (c, a) => (a.by | 0) < 0 ? 'MOVE UP' : 'MOVE DOWN', icon: 'up',
     when: (c, a) => { const g = draft(), n = g ? secsOf(g).length : 0, j = (a.i | 0) + (a.by | 0); return !!g && a.i >= 0 && a.i < n && (a.by === 1 || a.by === -1) && j >= 0 && j < n; },
     tip: (c, a) => (a.by | 0) < 0 ? 'Earlier' : 'Later', gen: (c, r) => { const g = draft(), n = g ? secsOf(g).length : 0; return n > 1 ? { i: 1 + rnd(r, n - 1), by: -1 } : null; },
     run: (c, a) => edit(g => { const l = secsOf(g).slice(), i = a.i | 0, j = i + (a.by | 0); [l[i], l[j]] = [l[j], l[i]]; g.sections = l; }) },
@@ -509,7 +514,7 @@ C.defs('design', [
     get: (c, a) => { const g = draft(), q = g ? secsOf(g)[a.i | 0] : null; return q ? Math.max(0, SEC_REPS.indexOf(q.reps)) : 0; }, opts: () => SEC_REPS.map(n => ({ label: 'X' + n })),
     gen: (c, r) => { const g = draft(), n = g ? secsOf(g).length : 0; return n ? { i: rnd(r, n), value: rnd(r, SEC_REPS.length) } : null; },
     run: (c, a) => edit(g => { secsOf(g)[a.i | 0].reps = SEC_REPS[clamp(a.value | 0, 0, SEC_REPS.length - 1)]; }) },
-  { id: 'design.genre.sec.keep', args: { i: 'int', value: 'int' }, label: 'CHANCE', noIcon: 'a choice', when: (c, a) => { const g = draft(); return !!g && a.i >= 0 && a.i < secsOf(g).length; }, tip: 'Chance it plays',
+  { id: 'design.genre.sec.keep', needs: needSecs(1), args: { i: 'int', value: 'int' }, label: 'CHANCE', noIcon: 'a choice', when: (c, a) => { const g = draft(); return !!g && a.i >= 0 && a.i < secsOf(g).length; }, tip: 'Chance it plays',
     get: (c, a) => { const g = draft(), q = g ? secsOf(g)[a.i | 0] : null; return q ? Math.max(0, SEC_KEEP.indexOf(q.keep)) : 0; }, opts: () => SEC_KEEP.map(n => ({ label: n + '%' })),
     gen: (c, r) => { const g = draft(), n = g ? secsOf(g).length : 0; return n ? { i: rnd(r, n), value: rnd(r, SEC_KEEP.length) } : null; },
     run: (c, a) => edit(g => { secsOf(g)[a.i | 0].keep = SEC_KEEP[clamp(a.value | 0, 0, SEC_KEEP.length - 1)]; }) },

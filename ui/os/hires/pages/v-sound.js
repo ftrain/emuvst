@@ -294,7 +294,7 @@ function mainControl(tr, op, k, x, y, w) {
       if (dv) { G.well(x + w - 38, y, 38, 18); G.waveArt(V.drv.waveFn('PD', dv.wave), x + w - 36, y + 2, 34, 14, 'amber'); K.region(x + w - 38, y, 38, 18, { id: id + 'drvwave', tip: 'The shape the driver sets now, tick by tick' }); }
       else thumb(p => Math.sin(2 * Math.PI * (p < 0.2 ? p / 0.2 * 0.5 : 0.5 + (p - 0.2) / 0.8 * 0.5))); break; }
     case 'PLUCK': K.pick(id + 'wave', x, y, w, 18, opBind(k, 'wave', { label: 'PLUCK', opts: D.PLUCK_EXC, get: () => Math.min(op.wave || 0, 3), tip: 'What plucks the string' })); break;
-    case 'SAMPLE': K.menuButton(id + 'smp', x, y, w, 18, { cmd: 'menu.opSample', label: D.sampleLabel(op), menuW: 160, items: () => sampleCats(k, op) }); break;
+    case 'SAMPLE': K.menuButton(id + 'smp', x, y, w, 18, { cmd: 'menu.opSample', label: G.fit(D.sampleLabel(op), w - 20, 'ui'), menuW: 160, items: () => sampleCats(k, op) }); break;
     case 'VOICE': {
       K.button(id + 'wide', x, y, w, 18, { cmd: 'voice.wide', args: { k }, icon: 'oVOICE', label: 'EXPAND THE CHOIR', font: 'small', tip: C.tipOf('voice.wide', { k }) });
       break; }
@@ -401,7 +401,7 @@ function back(op, k, x, y, w, heard, tc) {
       M.kindFields(op).forEach(([key, label, tip], i) => { const c = g(row + (i >> 1), i & 1);
         if (key === 'partials' && window.S88App.isResynth(op)) { rsBox(op, k, c.x, c.y, c.w - 58, 18, tc); K.button('op' + k + '.rs', c.x + c.w - 56, c.y, 56, 18, { cmd: 'op.resynth', args: { k }, font: 'small', icon: null }); } // (57.8: what was kept, or the drawn ones while it is found live)
         else if (key === 'partials') partialsBox(op, k, c.x, c.y, c.w, 18, tc);
-        else if (key === 'sample') K.menuButton('op' + k + '.smp', c.x, c.y, c.w, 18, { cmd: 'menu.opSample', label: D.sampleLabel(op), menuW: 160, items: () => sampleCats(k, op) });
+        else if (key === 'sample') K.menuButton('op' + k + '.smp', c.x, c.y, c.w, 18, { cmd: 'menu.opSample', label: G.fit(D.sampleLabel(op), c.w - 20, 'ui'), menuW: 160, items: () => sampleCats(k, op) });
         else if (key === 'table') { const sets = D.tableSets(M.song); K.pick('op' + k + '.table', c.x, c.y, c.w, 18, { cmd: 'op.table', opts: sets.map(s => s.name), get: () => Math.max(0, sets.findIndex(s => s.name === (op.table || 'SAW'))), set: v => C.exec('op.table', { k, value: v }), def: 0, tip: C.tipOf('op.table', { k }) }); }
         else F(key, c, key, { label, tip }); });
       row += (M.kindFields(op).length + 1) >> 1; ratio(); if (M.kindUnison(op)) uni(true); panVel(); } // (57.2: its unison, where its model takes one)

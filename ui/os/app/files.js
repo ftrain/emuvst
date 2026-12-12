@@ -89,7 +89,7 @@ C.defs('files', [
   { id: 'presets.kind', args: { v: 'int' }, label: 'PRESET KIND', short: (c, a) => KINDS[a.v][1], on: (c, a) => U.files.kind === KINDS[a.v][0], icon: (c, a) => KINDS[a.v][2], tip: (c, a) => 'Presets: ' + KINDS[a.v][1].toLowerCase(), gen: (c, r) => ({ v: rnd(r, KINDS.length) }), run: (c, a) => { U.files.kind = KINDS[a.v][0]; U.files.cat = 'ALL'; U.files.q = ''; U.files.feel = 'ALL'; U.files.sel = -1; } },
   { id: 'library.open', args: {}, label: 'THE LIBRARY…', icon: 'pPattern', tip: 'Drum patterns and themes from every genre, and yours: pick one for this pattern', gen: () => ({}),
     run: () => { Object.assign(U.files, { tab: 2, kind: 'library', cat: 'ALL', q: '', feel: 'ALL', sel: -1 }); Host.go('files'); } },
-  { id: 'presets.feel', args: { value: 'int' }, label: 'FEEL', noIcon: 'a choice', tip: 'Show THE LIBRARY by its feel or its tempo', when: () => U.files.kind === 'library',
+  { id: 'presets.feel', needs: () => (U.files.kind === 'library' ? null : ['library.open', {}]), args: { value: 'int' }, label: 'FEEL', noIcon: 'a choice', tip: 'Show THE LIBRARY by its feel or its tempo', when: () => U.files.kind === 'library',
     get: () => Math.max(0, FEELS().indexOf(U.files.feel)), opts: () => FEELS(), gen: (c, r) => ({ value: rnd(r, FEELS().length) }), run: (c, a) => { U.files.feel = FEELS()[a.value] || 'ALL'; U.files.sel = -1; } },
   { id: 'presets.search', args: { value: 'str' }, label: 'FIND A PRESET', noIcon: 'text', tip: 'Type part of a name, or of a genre: the list shows only those',
     gen: (c, r) => ({ value: ['HOUSE', 'DUB', 'BASS', ''][rnd(r, 4)] }), run: (c, a) => { U.files.q = String(a.value || '').toUpperCase().slice(0, 24); U.files.sel = -1; } },

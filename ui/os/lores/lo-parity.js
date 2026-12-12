@@ -123,7 +123,7 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   'mod.src': [['mod.add', {}]], 'mod.dst': [['mod.add', {}]], 'mod.group': [['mod.add', {}]], 'mod.amt': [['mod.add', {}]], 'mod.remove': [['mod.add', {}]],
   'mix.slot': [['insert.add', {}]], 'insert.bypass': [['insert.add', {}]], 'insert.copy': [['insert.add', {}]], 'insert.move': [['insert.add', {}], ['insert.add', {}]], 'insert.type': [['insert.add', {}]],
   'fx.div': [['lo.fx', { k: 0 }], ['fx.type', { k: 0, value: 5 }], ['fx.sync', { k: 0 }]], 'table.moveFrame': [['op.kind', { type: 'TABLE' }], ['table.new', {}], ['table.addFrame', {}], ['table.frame', { f: 0 }]],
-  'insert.mix': [['insert.add', {}]], 'insert.mode': [['insert.add', { type: 'MULTIMODE' }]],
+  'insert.mix': [['insert.add', {}]], 'insert.mode': [['insert.remove', {}], ['insert.add', { type: 'MULTIMODE' }]],
   // the MXA-88 desk (section 35): a GROUP made first; a keyed insert; a pad's strip on a drum track; a mix kept as A
   'group.remove': [['group.add', {}]], 'group.rename': [['group.add', {}]], 'group.select': [['group.add', {}]], 'group.level': [['group.add', {}]], 'group.pan': [['group.add', {}]],
   'group.send': [['group.add', {}]], 'group.sendPre': [['group.add', {}]], 'group.mute': [['group.add', {}]], 'group.solo': [['group.add', {}]], 'group.eqOn': [['group.add', {}]], 'group.eq': [['group.add', {}]],
@@ -159,5 +159,8 @@ LO.PATHS['audio.effect'] = TAKE.concat([['audio.fx', { value: 3 }]]);
 LO.PATHS['op.tab'] = LO.PATHS['op.tab'] || [['op.kind', { type: 'SAMPLE' }, PITCHED]];
 LO.PATHS['table.cube'] = LO.PATHS['table.cube'] || [['lo.view', { page: 'table', v: 'frames' }, PITCHED]];
 LO.PATHS['table.back'] = LO.PATHS['table.back'] || [['lo.view', { page: 'table', v: 'frames' }, PITCHED]];
+// a set of the song's own to delete: the first there is, chosen; else a new one (with 64 sets, no room for one)
+Object.defineProperty(LO.PATHS, 'table.delete', { enumerable: true, configurable: true, get: () => { const sets = window.S88D.tableSets(window.S88.song), u = sets.findIndex(x => !x.rom);
+  return /** @type {LoStep[]} */ (u >= 0 ? [['table.set', { value: u }]] : [['table.new', {}]]); } });
 LO.pathOf = id => LO.PATHS[id] || null;
 })();

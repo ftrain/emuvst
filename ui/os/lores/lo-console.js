@@ -22,7 +22,7 @@ LO.add({ key: 'console', name: 'CONSOLE', icon: 'pConsole', tab: 'more', hi: nul
     const pv = A.consolePreview(draft()), RH = pv && V.consoleRoll && room - LH >= 56 ? 56 : 0;
     if (RH) /** @type {NonNullable<typeof V.consoleRoll>} */ (V.consoleRoll)(b.x + 1, b.y + 1, b.w - 2, RH - 4, pv);
     if (links.length) { const ly = own ? rowY - 2 * (LO.ROW + LO.GAP) : rowY, lf = K.flow(b.x, ly, 2), lw = (b.w - 2 * (links.length - 1)) / links.length;
-      links.forEach((l, i) => LO.btn('lo.con.link' + i, lf.take(lw), ly, lw, LO.ROW, { cmd: 'console.line', args: { value: l.line }, label: l.label, icon: null, tip: ('Run: ' + l.line).slice(0, 80) })); }
+      links.forEach((l, i) => LO.btn('lo.con.link' + i, lf.take(lw), ly, lw, LO.ROW, { cmd: 'console.line', args: { value: l.line }, label: LO.short(l.label, lw - 6), icon: null, tip: ('Run: ' + l.line).slice(0, 80) })); }
     // (what the word could be: a row of its own, four; else TAB and three in the foot's row. A tap fills it in; a long press says what it does, from its docs)
     const matches = (/** @type {number} */ x0, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ n) => { if (!flt) return; const f0 = flt.cur >= n ? flt.cur - n + 1 : 0, lf = K.flow(x0, y, 2), lw = (w - 2 * (n - 1)) / n;
       fl.slice(f0, f0 + n).forEach((it, j) => { const k = f0 + j, v = flt.head + it + (/[=.]$/.test(it) ? '' : ' ');

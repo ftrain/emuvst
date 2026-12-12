@@ -213,7 +213,7 @@ B.musics = () => ['YOUR SONG'].concat((B.kept() || M.song).scenes.map((sc, i) =>
 /** @type {CommandSpec[]} */
 const BOX_DEFS = [
   { id: 'vid.boxPick', args: { n: 'int' }, label: 'A BOX', noIcon: 'its tile', tip: (c, a) => 'Open box ' + ((a.n | 0) + 1), on: (c, a) => (vid.ui().box | 0) === (a.n | 0), gen: boxGen(), run: (c, a) => { vid.ui().box = Host.clamp(a.n | 0, 0, B.boxes().length - 1); vid.ui().boxPg = -1; } },
-  { id: 'vid.boxPage', args: { value: 'int' }, label: 'PAGE OF BOXES', noIcon: 'its number', tip: (c, a) => a.value != null ? 'Page ' + ((a.value | 0) + 1) + ' of the boxes' : 'A page of the boxes',
+  { id: 'vid.boxPage', needs: () => (B.pages() > 1 ? null : ['vid.boxAdd', {}]), args: { value: 'int' }, label: 'PAGE OF BOXES', noIcon: 'its number', tip: (c, a) => a.value != null ? 'Page ' + ((a.value | 0) + 1) + ' of the boxes' : 'A page of the boxes',
     get: () => B.page(), when: () => B.pages() > 1, gen: (c, r) => B.pages() > 1 ? { value: rnd(r, B.pages()) } : null, run: (c, a) => { vid.ui().boxPg = Host.clamp(a.value | 0, 0, B.pages() - 1); } },
   { id: 'vid.boxAdd', args: {}, label: 'ADD A BOX', icon: 'plus', tip: 'A new box at the end: a picture, words and music', when: () => B.boxes().length < B.MAX, gen: () => ({}),
     run: () => { const l = B.boxes(), last = l[l.length - 1], n = l.length; l.push(box({ bg: B.BACKS[n % B.BACKS.length], seed: 1 + n * 7, text: 'BOX ' + (n + 1), music: last ? last.music : 'YOUR SONG' })); save(); vid.ui().box = n; vid.ui().boxPg = -1; } },
