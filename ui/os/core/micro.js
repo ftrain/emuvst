@@ -29,7 +29,7 @@
     ["BOR", "B", "B", "B", 2, 0, 0, 0, 0], ["BGT", "B", "B", "B", 2, 0, 0, 0, 0], ["BDRIFT", "B", "-", "W", 8, 0, 0, 6, 0],
     ["KNOTE", "W", "-", "-", 1, 1, 1, 0, 2, 2],
     ["DLOOP", "B", "B", "W", 12, 0, 1, 3, 511, 2], ["BCOMB", "B", "B", "W", 18, 0, 1, 3, 767, 2], ["BSVF", "B", "B", "W", 20, 0, 1, 3, 3327, 2],
-    ["BDIODE", "B", "B", "W", 64, 0, 1, 7, 255, 2], ["BUP", "B", "B", "W", 12, 0, 0, 12, 0, 2], ["BDOWN", "B", "B", "W", 12, 0, 0, 13, 0, 2],
+    ["BDIODE", "B", "B", "W", 64, 0, 1, 7, 255, 2], ["BUP", "B", "B", "W", 12, 0, 1, 12, 4, 2], ["BDOWN", "B", "B", "W", 12, 0, 1, 13, 4, 2],
     ["TREAD", "B", "B", "B", 14, 0, 1, 0, 35, 2],
     ["BDIV", "B", "B", "B", 4, 0, 0, 0, 0, 2], ["BFLOOR", "B", "B", "-", 2, 0, 0, 0, 0, 2], ["BROUND", "B", "B", "-", 2, 0, 0, 0, 0, 2], ["BSEL", "B", "B", "B", 2, 0, 1, 0, 15, 2],
     ["BFN", "B", "B", "-", 12, 0, 1, 0, 7, 2], ["KFN", "W", "K", "-", 1, 1, 1, 0, 7, 2], ["BENV", "B", "B", "W", 4, 0, 1, 3, 1, 2],
@@ -75,6 +75,11 @@
   const VERSION = 4, CHUNK = 64, NBUF = 16, NK = 192, NK1 = 64, NK3 = 128, KIN = 8, KP5 = 128, NKNOB = 16, NBQ = 16, NLINE = 8, NLINE3 = 4, LINE_SECS = 25.6, LINE_FREE = 6.4, LINE_STEP = 0.4;
   const MAXCODE = 1024, MAXCODE3 = 256, MAXLIVE = 256, REGION_STEP = 2, SCALAR_PER_CYCLE = 8, CAPACITY = 1536;
   const IDX = Object.fromEntries(OPS.map((o, i) => [o[0], i]));
+  // (spec 74) the rates around a BUP .. BDOWN: imm 0 x2, 1 x4, 2 x8, 3 /2, 4 /4 (mc::rateShift, ratePrice, rateInside)
+  const RATES = ['X2', 'X4', 'X8', '/2', '/4'], RMEM = 48;
+  const rateShift = (/** @type {number} */ r) => r <= 2 ? r + 1 : r - 2;
+  const ratePrice = (/** @type {number} */ r) => [12, 36, 84, 12, 18][r] || 12;
+  const rateInside = (/** @type {number} */ r, /** @type {number} */ c) => r < 0 ? c : r <= 2 ? c << rateShift(r) : (c + (1 << rateShift(r)) - 1) >> rateShift(r);
   const INPUTS = ['P1', 'P2', 'P3', 'P4', 'SR', 'BPM', '1/SR', 'POS'];
   /** the scalar registers a program of a version may use: 64 in version 1, 128 in 2 and 3, 192 from 4 (as the engine's mc::nkOf); its lines, its length */
   const nkOf = (/** @type {number} */ v) => v >= 4 ? NK : v >= 2 ? NK3 : NK1;
@@ -156,7 +161,7 @@
     if ((frames.length || (p.irs || []).length) && FR) { const e = FR.verifyFrames(p); if (e) return fail(e); } // (49.6: its spectra and impulses)
     /** @type {[string, number, number, number, number, number][]} */
     const named = code.map(c => [OPS[typeof c[0] === 'string' ? IDX[c[0]] : c[0]] ? OPS[typeof c[0] === 'string' ? IDX[c[0]] : c[0]][0] : '', c[1] || 0, c[2] || 0, c[3] || 0, c[4] == null ? 0 : c[4], c[5] ? 1 : 0]);
-    let block = 0, scalar = 0, inside = false; // (inside: between BUP and BDOWN, each block instruction twice the samples, twice the price)
+    let block = 0, scalar = 0, rate = -1; // (rate: between BUP and BDOWN its rate, each block instruction priced by it; -1 outside)
     let region = -1, nreg = 0; const lineAt = new Array(NLINE).fill(-2); // (version 4: the SAMPLE region it is in; each line's: -2 unused, -1 outside, else its region)
     const nk = nkOf(v); // (version 1: K0..K63)
     for (let i = 0; i < code.length; ++i) {
@@ -177,10 +182,10 @@
       if ((o[9] || 1) > v) return fail(at + 'AN INSTRUCTION OF A LATER MICROCODE');
       if ((o[7] || 0) > 0 && (c[3] || 0) + (o[7] || 0) > nk) return fail(at + 'AN OPERAND OUT OF RANGE');
       if ((o[8] || 0) > 0 && !(Number.isInteger(imm) && imm >= 0 && imm <= (o[8] || 0))) return fail(at + 'A CONSTANT OUT OF RANGE');
-      if (o[0] === 'SAMPLE') {
-        if (inside) return fail(at + 'A SAMPLE REGION BETWEEN UP AND DOWN');
+      const inside = rate >= 0;
+      if (o[0] === 'SAMPLE') { // (spec 74: inside an UP, a sample of its rate at a time)
         if (region >= 0) return fail(at + 'A SAMPLE REGION INSIDE A SAMPLE REGION');
-        region = nreg++; block += o[4]; continue;
+        region = nreg++; block += rateInside(rate, o[4]); continue;
       }
       if (o[0] === 'END') { if (region < 0) return fail(at + 'AN END WITHOUT A SAMPLE'); region = -1; continue; }
       if (region >= 0) { // (what a sample at a time cannot do)
@@ -207,8 +212,16 @@
       if (nm === 'BCOMB' && (iq >> 8) > 2) return fail(at + 'A CONSTANT OUT OF RANGE');
       if (nm === 'BSVF' && ((iq >> 8) & 7) > 4) return fail(at + 'A CONSTANT OUT OF RANGE');
       if (nm === 'TREAD' && ((iq & 3) >= tables.length || (iq >> 4) > 2)) return fail(at + ((iq >> 4) > 2 ? 'A CONSTANT OUT OF RANGE' : 'A TABLE IT DID NOT ASK FOR'));
-      if (nm === 'BUP') { if (inside) return fail(at + 'AN UP INSIDE AN UP'); inside = true; block += o[4]; continue; }
-      if (nm === 'BDOWN') { if (!inside) return fail(at + 'A DOWN WITHOUT AN UP'); inside = false; block += o[4]; continue; }
+      if (nm === 'BUP') {
+        if (inside) return fail(at + 'AN UP INSIDE AN UP');
+        if (iq > 0 && v < 4) return fail(at + 'A RATE OF A LATER MICROCODE');
+        rate = iq; block += ratePrice(iq); continue;
+      }
+      if (nm === 'BDOWN') {
+        if (!inside) return fail(at + 'A DOWN WITHOUT AN UP');
+        if (iq !== rate) return fail(at + 'A DOWN AT ANOTHER RATE THAN ITS UP');
+        rate = -1; block += ratePrice(iq); continue;
+      }
       if (inside && (nm === 'DTAP' || nm === 'DWRITE' || nm === 'DLOOP' || nm === 'BCOMB')) return fail(at + 'A LINE BETWEEN UP AND DOWN');
       if (inside && (nm === 'BSIDE' || nm === 'BCLOCK')) return fail(at + 'THE KEY OR THE CLOCK BETWEEN UP AND DOWN');
       if (inside && (o[1] === 'V' || o[2] === 'V')) return fail(at + 'A VECTOR BETWEEN UP AND DOWN');
@@ -221,10 +234,10 @@
         continue;
       }
       if (o[1] === 'V' || nm === 'VMIX') continue; // (priced by its lanes, below)
-      if (region >= 0) { block += o[4] + REGION_STEP; continue; } // (a sample at a time: each sample, a scalar too)
-      if (o[5]) scalar += o[4]; else block += inside ? 2 * o[4] : o[4];
+      if (region >= 0) { block += rateInside(rate, o[4] + REGION_STEP); continue; } // (a sample at a time: each sample, a scalar too)
+      if (o[5]) scalar += o[4]; else block += rateInside(rate, o[4]);
     }
-    if (inside) return fail('AN UP WITHOUT A DOWN');
+    if (rate >= 0) return fail('AN UP WITHOUT A DOWN');
     if (region >= 0) return fail('A SAMPLE WITHOUT AN END');
     block += linePrice(secs); // (version 4: more than 6.4 seconds of lines, priced by their size)
     const vl = vecLanes(code, nk);
@@ -352,8 +365,8 @@
     CLOCK: { group: 'TIME', ins: [['beats', 'c']], outs: [['phase', 'a']], params: [['beats', 4, 0.0625, 64], ['hold', 0, 0, 1]], about: 'THE SONG\'S CLOCK: A RAMP FROM 0 TO 1 EVERY BEATS, LOCKED TO THE BAR. HOLD 1: IT STOPS WITH THE SONG' },
     FEEDBACK: { group: 'TIME', ins: [['in', 'a'], ['secs', 'a'], ['fb', 'c'], ['damp', 'c']], outs: [['out', 'a']], params: [['secs', 0.005, 0.00005, 1], ['fb', 0.5, -0.999, 0.999], ['damp', 0, 0, 0.99], ['max', 0.1, 0.01, 1], ['tap', 0, 0, 1]],
       about: 'A LOOP THROUGH A LINE, A SAMPLE AT A TIME: THE SIGNAL PLUS WHAT CAME OUT SECS AGO TIMES FB (DAMP DARKENS IT): A COMB, A FLANGER. SECS TAKES A SIGNAL. TAP 1: THE ECHO ALONE' },
-    UP: { group: 'RATE', ins: [['in', 'a']], outs: [['out', 'a']], params: [], about: 'TWICE THE RATE: THE NODES FROM HERE TO ITS DOWN RUN ON TWICE THE SAMPLES (A CLIP OR A FOLD ALIASES LESS), AT TWICE THE PRICE' },
-    DOWN: { group: 'RATE', ins: [['in', 'a']], outs: [['out', 'a']], params: [], about: 'BACK TO THE RATE FROM ITS UP' },
+    UP: { group: 'RATE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['rate', 0, 0, 4]], about: 'ANOTHER RATE: THE NODES FROM HERE TO ITS DOWN RUN AT IT. RATE 0 X2, 1 X4, 2 X8 (A CLIP OR A FOLD ALIASES LESS, AT TWO, FOUR, EIGHT TIMES THE PRICE), 3 /2, 4 /4 (A SLOW PART AT HALF OR A QUARTER THE PRICE). A ONE-SAMPLE LOOP INSIDE RUNS AT IT' },
+    DOWN: { group: 'RATE', ins: [['in', 'a']], outs: [['out', 'a']], params: [], about: 'BACK TO THE SONG\'S RATE FROM ITS UP' },
     TABLE: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['wave', 0, 0, 5], ['mode', 0, 0, 1]],
       about: 'A TABLE READ. MODE 0: A WAVE PLAYED BY A PHASE (A RAMP IN): SINE, TRIANGLE, SAW, SQUARE, HALF SINE, PULSE. MODE 1: THE SIGNAL (-1 TO 1) THROUGH A CURVE: SINE, TANH, FOLD, CUBE, STEPS, THIRD HARMONIC' },
     BANK: { group: 'BANK', ins: [['in', 'a'], ['lo', 'c'], ['hi', 'c']], outs: [['bands', 'v']], params: [['bands', 16, 1, 32], ['lo', 100, 20, 20000], ['hi', 8000, 20, 20000], ['q', 4, 0.5, 40], ['steep', 0, 0, 1]],
@@ -663,7 +676,7 @@
     if (upNodes.length) {
       const fwd = new Map();
       for (const [key, f] of feeds) { const to = key.slice(0, key.lastIndexOf(':')); if (!fwd.has(f.node.id)) fwd.set(f.node.id, []); fwd.get(f.node.id).push(to); }
-      const NOT2 = ['DELAY', 'TAPE', 'FEEDBACK', 'COMB', 'KEY', 'CLOCK', 'NATIVE', 'Z1', 'UP', 'IN', 'OUT', 'CONV'];
+      const NOT2 = ['DELAY', 'TAPE', 'FEEDBACK', 'COMB', 'KEY', 'CLOCK', 'NATIVE', 'UP', 'IN', 'OUT', 'CONV']; // (spec 74: a Z1 loop may sit inside, at the rate)
       for (const u of upNodes) {
         const down = new Set(), downs = new Set();
         const goDown = id => { for (const t of fwd.get(id) || []) if (!down.has(t)) { down.add(t); if (nodes.get(t).type === 'DOWN') downs.add(t); else goDown(t); } };
@@ -679,8 +692,8 @@
           const n = nodes.get(id), T = n.type;
           if (id !== u.id && id !== dn && (NOT2.includes(T) || NODES[T].group === 'SPECTRAL' || NODES[T].group === 'BANK')) return err(T + ' BETWEEN UP AND DOWN');
           if (id === u.id) continue;
-          for (let i = 0; i < NODES[T].ins.length; ++i) { const f = feeds.get(id + ':' + i); if (f && NODES[f.node.type].outs[f.out][1] === 'a' && !S.has(f.node.id)) return err('A SIGNAL INTO TWICE THE RATE NOT THROUGH ITS UP'); }
-          if (id !== dn) for (const t of fwd.get(id) || []) if (!S.has(t)) { const ft = nodes.get(t); if (NODES[ft.type].ins.some((q, i) => { const f = feeds.get(t + ':' + i); return f && f.node.id === id && NODES[n.type].outs[f.out][1] === 'a'; })) return err('A SIGNAL OUT OF TWICE THE RATE NOT THROUGH ITS DOWN'); }
+          for (let i = 0; i < NODES[T].ins.length; ++i) { const f = feeds.get(id + ':' + i); if (f && NODES[f.node.type].outs[f.out][1] === 'a' && !S.has(f.node.id)) return err('A SIGNAL INTO ANOTHER RATE NOT THROUGH ITS UP'); }
+          if (id !== dn) for (const t of fwd.get(id) || []) if (!S.has(t)) { const ft = nodes.get(t); if (NODES[ft.type].ins.some((q, i) => { const f = feeds.get(t + ':' + i); return f && f.node.id === id && NODES[n.type].outs[f.out][1] === 'a'; })) return err('A SIGNAL OUT OF ANOTHER RATE NOT THROUGH ITS DOWN'); }
         }
         // the order: what feeds the part first, the part (UP first, DOWN last), then the rest
         const after = new Set(), markA = id => { for (const t of fwd.get(id) || []) if (!S.has(t) && !after.has(t)) { after.add(t); markA(t); } };
@@ -698,7 +711,7 @@
     const tables = /** @type {number[][]} */ ([]), tabKeys = /** @type {string[]} */ ([]); // (spec 73: TABLE's, one each wave and mode)
     const vFree = [3, 2, 1, 0]; // (spec 73: the vector registers V0..V3, taken and given back)
     const vTake = () => { if (!vFree.length) throw new Error('FOUR BANKS AT ONCE AT MOST'); return /** @type {number} */ (vFree.pop()); };
-    let inUp = false;
+    let inUp = false, upRate = 0;
     const frames = /** @type {number[]} */ ([]), irs = /** @type {[string, number][]} */ ([]); // (49.6)
     const fNew = (/** @type {number} */ size) => { if (frames.length >= 8) throw new Error('EIGHT SPECTRA AT MOST'); frames.push(size); return frames.length - 1; };
     let nextK = KIN, nextQ = 0;
@@ -768,9 +781,10 @@
         if (T === 'Z1') { const z = bTake(), b = bTake(); emit('BMOV', b, z); zs.push({ n, z }); out(0, { a: b }); continue; } // (z: read here before the END writes it, a sample old)
         if (T === 'IN') { out(0, { a: 0 }); out(1, { a: 1 }); continue; }
         // ---- (spec 73) the newer instructions' nodes
-        if (T === 'UP' || T === 'DOWN') { // (BUP's twelve states, BDOWN's thirteen)
-          const x = input(n, 0, 'a'), b = bTake();
-          emit(T === 'UP' ? 'BUP' : 'BDOWN', b, x.a, kRun(new Array(T === 'UP' ? 12 : 13).fill(0))); done(x);
+        if (T === 'UP' || T === 'DOWN') { // (BUP's twelve states, BDOWN's thirteen; spec 74: the DOWN at its UP's rate)
+          const x = input(n, 0, 'a'), b = bTake(), r = T === 'UP' ? Math.round(P(n, 'rate')) : upRate;
+          if (T === 'UP') upRate = r;
+          emit(T === 'UP' ? 'BUP' : 'BDOWN', b, x.a, kRun(new Array(T === 'UP' ? 12 : 13).fill(0)), r || undefined); done(x);
           inUp = T === 'UP'; out(0, { a: b }); continue;
         }
         if (T === 'CLOCK') {
@@ -989,8 +1003,9 @@
     let used = init.length;
     while (used > KIN && init[used - 1] === 0) --used;
     // (the version: the earliest whose instructions and registers it uses, so an engine of that version plays it)
+    const rated = code.some(c => c[0] === 'BUP' && c[4] > 0); // (spec 74: a rate but x2)
     const readsP5 = code.some(c => [1, 2, 3].some(q => (OPS[IDX[c[0]]][q] === 'K') && c[q] >= KP5 && c[q] < KTOP));
-    const mcv = Math.max(nextK > NK3 || readsP5 || code.length > MAXCODE3 || lines.length > NLINE3 || lines.reduce((a, b) => a + b, 0) > LINE_FREE ? 4 : nextK > NK1 ? 2 : 1,
+    const mcv = Math.max(nextK > NK3 || readsP5 || code.length > MAXCODE3 || lines.length > NLINE3 || lines.reduce((a, b) => a + b, 0) > LINE_FREE || rated ? 4 : nextK > NK1 ? 2 : 1,
       code.reduce((v, c) => Math.max(v, +(OPS[IDX[c[0]]][9] || 1)), 1)); // (past K63: version 2's registers; past K127, a knob past P4, more code or lines: version 4's)
     const prog = { mc: mcv, name: String(name || graph.name || 'USER').toUpperCase().slice(0, 24), knobs: (graph.knobs || ['P1', 'P2', 'P3', 'P4']).slice(0, NKNOB),
       lines, init: init.slice(0, used), code };
@@ -1044,6 +1059,10 @@
   const unit = x => !(x >= 0) ? 0 : x > 1 ? 1 : x;
   const HB = [0.04536216434896102, 0.16808748123450207, 0.33714968797907374, 0.5223778543083537, 0.7080641363635384, 0.8974455911727738];
   const hbPath = (x, s, o, p) => { for (let j = 0; j < 3; ++j) { const a = HB[p + 2 * j], y = a * (x - s[o + 2 * j + 1]) + s[o + 2 * j]; s[o + 2 * j] = x; s[o + 2 * j + 1] = y; x = y; } return x; };
+  // (spec 74) a half-band stage in s from o (13 numbers): n samples up to 2n, or 2n down to n; tiny states zeroed
+  const hbUp = (s, o, x, n, y) => { for (let i = 0; i < n; ++i) { const v = x[i]; y[2 * i] = hbPath(v, s, o, 0); y[2 * i + 1] = hbPath(v, s, o + 6, 1); } };
+  const hbDown = (s, o, x, n, y) => { for (let i = 0; i < n; ++i) { const e = x[2 * i], od = x[2 * i + 1]; y[i] = 0.5 * (hbPath(e, s, o, 0) + hbPath(s[o + 12], s, o + 6, 1)); s[o + 12] = od; } };
+  const flush = (s, o, n) => { for (let q = o; q < o + n; ++q) if (Math.abs(s[q]) < 1e-30) s[q] = 0; };
   const lineWrite = (l, v) => { let x = f32(v); if (!(Math.abs(x) <= 1e30)) x = 0; l.buf[l.w] = x; if (++l.w === l.buf.length) l.w = 0; };
   const biquad = () => ({ b0: 1, b1: 0, b2: 0, a1: 0, a2: 0, z1: [0, 0], z2: [0, 0] });
   const design = (q, kind, hz, Q, sr) => {
@@ -1078,10 +1097,13 @@
     }
     const memo = code.map(() => [NaN, 0, 0, 0, 0, 0, 0, 0]);
     const tables = ok ? tablesOf(prog) : [];
-    // (between BUP and BDOWN: twice the samples at twice the rate; a program with BUP runs chunks of 32, so twice fits)
-    const osf = code.map(() => 0); let hasOs = false;
-    for (let ci = 0, in2 = 0; ci < code.length; ++ci) { const nm = OPS[code[ci][0]][0]; if (nm === 'BUP') { hasOs = true; in2 = 1; } else if (nm === 'BDOWN') in2 = 0; else osf[ci] = in2; }
-    const chunk = hasOs ? CHUNK / 2 : CHUNK;
+    // (between BUP and BDOWN: its rate, 1 + BUP's imm (x2, x4, x8 the samples and the rate; /2, /4 the chunk's samples
+    // at that rate); a program with BUP up runs chunks of 64 >> its highest shift, so the samples fit)
+    const osf = code.map(() => 0); let upShift = 0;
+    for (let ci = 0, in2 = 0; ci < code.length; ++ci) { const nm = OPS[code[ci][0]][0], r = Math.min(4, Math.max(0, code[ci][4] | 0)); if (nm === 'BUP') { in2 = 1 + r; if (r <= 2) upShift = Math.max(upShift, r + 1); } else if (nm === 'BDOWN') in2 = 0; else osf[ci] = in2; }
+    const chunk = CHUNK >> upShift;
+    const rmem = code.map(c => (OPS[c[0]][0] === 'BUP' || OPS[c[0]][0] === 'BDOWN') && c[4] > 0 ? new Float64Array(RMEM) : null); // (spec 74: the rates' half-bands)
+    let tick = 0, mlo = 0, inReg = false; // (the samples run since the start, mod 8; this chunk's at a rate down; in a region)
     let since = 0;
     (prog.init || []).forEach((v, i) => { if (i < NK) K[i] = +v || 0; });
     // (49.4) the vector registers and each vector instruction's memory: a bank's design and filters, an envelope, last gains
@@ -1101,7 +1123,7 @@
     // one instruction over a chunk of m0 samples (in a SAMPLE region: one, and B is the region's RB)
     const step = (ci, m0, i0, bpm, pos16, inc16) => {
         const [op, di, ai, bi, im, fl] = code[ci], cc = memo[ci], ip = ci; // (cc: what it worked out last, kept from call to call, as the engine's)
-        const m = m0 << osf[ci], sr = osf[ci] ? 2 * srate : srate;
+        const os = osf[ci], m = inReg ? 1 : os === 0 ? m0 : os <= 3 ? m0 << os : mlo, sr = os === 0 ? srate : os <= 3 ? srate * (1 << os) : srate / (1 << (os - 3));
         const o = OPS[op], name = o[0], d = o[1] === 'B' && !o[5] ? B[di] : null; // (a block destination: KNOTE's a scalar, a vector's a V)
         const a = o[2] === 'B' ? B[ai] : null, b = o[3] === 'B' ? B[bi] : null;
         const ka = o[2] === 'K' || o[2] === 'W' ? K[ai] : 0, kb = o[3] === 'K' || o[3] === 'W' ? K[bi] : 0, kd = di < NK ? di : 0;
@@ -1110,7 +1132,7 @@
           case 'KMUL': K[kd] = ka * kb; break; case 'KDIV': K[kd] = kb === 0 ? 0 : ka / kb; break; case 'KMIN': K[kd] = mn(ka, kb); break;
           case 'KMAX': K[kd] = mx(ka, kb); break; case 'KADDI': K[kd] = ka + im; break; case 'KMULI': K[kd] = ka * im; break;
           case 'KPOW': K[kd] = ka < 0 ? 0 : Math.pow(ka, kb); break; case 'KSIN': K[kd] = sin2pi(ka); break; case 'KFLOOR': K[kd] = Math.floor(ka); break;
-          case 'KIFNEG': if (K[kd] < 0) K[kd] = ka; break; case 'KLEN': K[kd] = L[ai] ? L[ai].buf.length : 0; break; case 'KLAST': K[kd] = B[ai][m - 1]; break;
+          case 'KIFNEG': if (K[kd] < 0) K[kd] = ka; break; case 'KLEN': K[kd] = L[ai] ? L[ai].buf.length : 0; break; case 'KLAST': if (m > 0) K[kd] = B[ai][m - 1]; break;
           case 'QLP': design(Q[di], 0, ka, im, sr); break; case 'QHP': design(Q[di], 1, ka, im, sr); break; case 'QAP': design(Q[di], 2, ka, im, sr); break;
           case 'BSET': for (let i = 0; i < m; ++i) d[i] = im; break;
           case 'BK': for (let i = 0; i < m; ++i) d[i] = ka; break;
@@ -1465,18 +1487,65 @@
             break;
           }
           case 'BUP': {
-            const x = Float64Array.from(a.subarray(0, m)); // (d may be a: twice as long)
-            for (let i = 0; i < m; ++i) { d[2 * i] = hbPath(x[i], K, bi, 0); d[2 * i + 1] = hbPath(x[i], K, bi + 6, 1); }
-            for (let q = 0; q < 12; ++q) if (Math.abs(K[bi + q]) < 1e-30) K[bi + q] = 0;
+            if (!im) {
+              const x = Float64Array.from(a.subarray(0, m)); // (d may be a: twice as long)
+              for (let i = 0; i < m; ++i) { d[2 * i] = hbPath(x[i], K, bi, 0); d[2 * i + 1] = hbPath(x[i], K, bi + 6, 1); }
+              for (let q = 0; q < 12; ++q) if (Math.abs(K[bi + q]) < 1e-30) K[bi + q] = 0;
+              break;
+            }
+            const s = /** @type {Float64Array} */ (rmem[ci]);
+            if (im <= 2) { // (spec 74) x4, x8: half-bands in cascade
+              let x = Float64Array.from(a.subarray(0, m)), nn = m;
+              for (let st = 0; st <= im; ++st, nn *= 2) {
+                const o = st === im ? d : new Float64Array(2 * nn);
+                hbUp(s, 13 * st, x, nn, o); flush(s, 13 * st, 13);
+                if (st < im) x = /** @type {Float64Array} */ (o);
+              }
+              break;
+            }
+            const four = im === 4; let k = 0; // (spec 74) /2, /4: every other sample (every fourth), on its place since the start
+            for (let i = 0; i < m; ++i) {
+              const c = tick + i; let v = a[i];
+              if (c & 1) { s[12] = v; continue; }
+              v = 0.5 * (hbPath(v, s, 0, 0) + hbPath(s[12], s, 6, 1));
+              if (four) { if ((c >> 1) & 1) { s[25] = v; continue; } v = 0.5 * (hbPath(v, s, 13, 0) + hbPath(s[25], s, 19, 1)); }
+              d[k++] = v;
+            }
+            flush(s, 0, 26); mlo = k;
             break;
           }
           case 'BDOWN': {
-            for (let i = 0; i < m; ++i) {
-              const e = a[2 * i], od = a[2 * i + 1];
-              d[i] = 0.5 * (hbPath(e, K, bi, 0) + hbPath(K[bi + 12], K, bi + 6, 1));
-              K[bi + 12] = od;
+            if (!im) {
+              for (let i = 0; i < m; ++i) {
+                const e = a[2 * i], od = a[2 * i + 1];
+                d[i] = 0.5 * (hbPath(e, K, bi, 0) + hbPath(K[bi + 12], K, bi + 6, 1));
+                K[bi + 12] = od;
+              }
+              for (let q = 0; q < 13; ++q) if (Math.abs(K[bi + q]) < 1e-30) K[bi + q] = 0;
+              break;
             }
-            for (let q = 0; q < 13; ++q) if (Math.abs(K[bi + q]) < 1e-30) K[bi + q] = 0;
+            const s = /** @type {Float64Array} */ (rmem[ci]);
+            if (im <= 2) { // (spec 74) x4, x8: down a half-band at a time, from the top
+              let nn = m << (im + 1), x = Float64Array.from(a.subarray(0, nn));
+              for (let st = 0; st <= im; ++st) {
+                nn /= 2;
+                const o = st === im ? d : new Float64Array(nn);
+                hbDown(s, 13 * st, x, nn, o); flush(s, 13 * st, 13);
+                if (st < im) x = /** @type {Float64Array} */ (o);
+              }
+              break;
+            }
+            const four = im === 4, msk = four ? 3 : 1, nl = mlo, x = Float64Array.from(a.subarray(0, nl)); let k = 0; // (/2, /4: each sample made two or four, in turn)
+            for (let i = 0; i < m; ++i) {
+              const c = tick + i;
+              if ((c & msk) === 0) {
+                const v = k < nl ? x[k++] : 0;
+                if (!four) { s[39] = hbPath(v, s, 0, 0); s[40] = hbPath(v, s, 6, 1); }
+                else { const m0 = hbPath(v, s, 13, 0), m1 = hbPath(v, s, 19, 1); s[39] = hbPath(m0, s, 0, 0); s[40] = hbPath(m0, s, 6, 1); s[41] = hbPath(m1, s, 0, 0); s[42] = hbPath(m1, s, 6, 1); }
+              }
+              d[i] = s[39 + (c & msk)];
+            }
+            flush(s, 0, 26);
             break;
           }
           case 'TREAD': {
@@ -1561,7 +1630,7 @@
           case 'VLANE': { const x = V[ai][im]; for (let i = 0; i < m; ++i) d[i] = x[i]; break; }
           default: if (fm && FR.isFrameOp(String(name))) FR.run(fm, ci, String(name), di, ai, bi, im, B, K, m); break; // (49.6)
         }
-        if (fl) { if (o[5]) { if (o[1] === 'W') K[kd] = f32(K[kd]); } else if (d) for (let i = 0, mf = name === 'BUP' ? 2 * m : m; i < mf; ++i) d[i] = f32(d[i]); }
+        if (fl) { if (o[5]) { if (o[1] === 'W') K[kd] = f32(K[kd]); } else if (d) for (let i = 0, mf = name === 'BUP' ? (!im ? 2 * m : im <= 2 ? m << (im + 1) : mlo) : m; i < mf; ++i) d[i] = f32(d[i]); }
     };
     const run = (inL, inR, p, bpm = 120, pos16 = 0, inc16 = 0) => {
       const n = inL.length, outL = new Float32Array(n), outR = new Float32Array(n);
@@ -1575,20 +1644,23 @@
         for (let ci = 0; ci < code.length; ++ci) {
           const rg = regions[ci];
           if (rg) { // (version 4) a SAMPLE region, a sample at a time: its registers copied into RB, run, copied out
-            const Bm = B;
-            for (let i = 0; i < m0; ++i) {
+            const Bm = B, os = osf[ci], mr = os === 0 ? m0 : os <= 3 ? m0 << os : mlo; // (spec 74: inside an UP, its samples)
+            inReg = true;
+            for (let i = 0; i < mr; ++i) {
               for (const q of rg.in) RB[q][0] = Bm[q][i];
               B = RB;
               for (let cj = ci + 1; cj < rg.end; ++cj) step(cj, 1, i0 + i, bpm, pos16, inc16);
               B = Bm;
               for (const q of rg.out) Bm[q][i] = RB[q][0];
             }
+            inReg = false;
             ci = rg.end;
             continue;
           }
           step(ci, m0, i0, bpm, pos16, inc16);
         }
         for (let i = 0; i < m0; ++i) { outL[i0 + i] = B[0][i]; outR[i0 + i] = B[1][i]; }
+        tick = (tick + m0) & 7;
       }
       if ((since += n) < CHUNK) return { L: outL, R: outR }; // (looked at once a chunk's worth has run: a voice, a sample a call, every 64th)
       since = 0;
@@ -1596,6 +1668,7 @@
       for (const q of Q) if (!Number.isFinite(q.z1[0] + q.z1[1] + q.z2[0] + q.z2[1])) { q.z1 = [0, 0]; q.z2 = [0, 0]; }
       for (const v of vst) for (let i = 0; i < v.length; ++i) if (!Number.isFinite(v[i])) v[i] = 0; // (49.4: the vectors' memory)
       for (const r of RB) if (!Number.isFinite(r[0])) r[0] = 0; // (version 4: a region's feedback)
+      for (const r of rmem) if (r) for (let i = 0; i < r.length; ++i) if (!Number.isFinite(r[i])) r[i] = 0; // (spec 74: the rates' half-bands)
       return { L: outL, R: outR };
     };
     /** (THE RACKS) the voice's key from here on: its gate (1 held, 0 let go) and velocity, as the engine's Machine::setNote */
@@ -1762,5 +1835,5 @@
         ['h1', 0, 'a1', 'a'], ['h3', 0, 'a1', 'b'], ['h2', 0, 'a2', 'a'], ['h4', 0, 'a2', 'b'], ['h6', 0, 'a3', 'a'], ['h8', 0, 'a3', 'b'], ['a1', 0, 'a4', 'a'], ['a2', 0, 'a4', 'b'], ['a4', 0, 'a5', 'a'], ['a3', 0, 'a5', 'b'], ['a5', 0, 'out', 'L']]),
   };
 
-  window.S88Micro = { VERSION, CHUNK, NBUF, NK, NK1, NK3, nkOf, KIN, KP5, NKNOB, isInput, kName, linePrice, blockAccess, MAXLIVE, REGION_STEP, NBQ, NLINE, LINE_SECS, LINE_FREE, NTAB, TAB_POINTS, MAXCODE, CAPACITY, NNAT, NVEC, NLANE, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, formula, FORMULA_FNS, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, voiceGain, readsShape };
+  window.S88Micro = { RATES, ratePrice, VERSION, CHUNK, NBUF, NK, NK1, NK3, nkOf, KIN, KP5, NKNOB, isInput, kName, linePrice, blockAccess, MAXLIVE, REGION_STEP, NBQ, NLINE, LINE_SECS, LINE_FREE, NTAB, TAB_POINTS, MAXCODE, CAPACITY, NNAT, NVEC, NLANE, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, formula, FORMULA_FNS, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, voiceGain, readsShape };
 })();

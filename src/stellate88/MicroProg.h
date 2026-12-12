@@ -51,6 +51,7 @@ constexpr int NTAB = 4;          // tables T0..T3 (TREAD), the program's own dat
 constexpr int TAB_POINTS = 262144; // their points, in all (a second's sample is 48000 of them)
 constexpr int NVEC = 4;          // vector registers V0..V3 (49.4): each up to NLANE lanes of a chunk, a bank's bands
 constexpr int NLANE = 32;
+constexpr int RMEM = 48;        // (spec 74) the memory of a BUP or BDOWN at a rate but x2: three half-band stages of 13, a queue
 
 // an operand's kind
 enum Kind : uint8_t { K_NONE, K_B, K_K, K_KW, K_Q, K_L, K_CH, K_V,
@@ -89,8 +90,9 @@ enum Op : uint8_t {
     BCOMB,   // the filter library's combs: + (its pitch the cutoff's), - (an octave down, odd harmonics), FLANGE
     BSVF,    // the state-variable filter, zero-delay, its band state softly clipped (or clean): low, band, high, notch, morph
     BDIODE,  // the diode ladder: four coupled poles solved together, a high-pass in its loop
-    BUP,     // 2x oversampling: a block up to twice the rate (a half-band, polyphase); the instructions to BDOWN run on it
-    BDOWN,   //   and down again
+    BUP,     // a rate change around the instructions to BDOWN: imm 0 x2 (a half-band, polyphase), 1 x4, 2 x8 (two and three
+             // half-bands in cascade), 3 /2, 4 /4 (decimated: the instructions run on every 2nd or 4th sample; version 4)
+    BDOWN,   //   and back to the song's rate (its imm the same as its BUP's)
     TREAD,   // a table read: a wavetable played by its phase and frame, or a sample by its place
     // the factory's inserts in microcode (49.3): what they needed that the set did not have
     BDIV,    // d = a / b (0 where b is 0)
@@ -168,6 +170,7 @@ struct Prog {
     int cost = 0;               // DSP-88 cycles a sample
     bool vec = false;           // it uses the vector registers (made when it loads)
     bool region = false;        // (version 4) it has a SAMPLE region
+    bool rate = false;          // (version 4, spec 74) a BUP at a rate other than x2 (its filters' memory the machine's)
     uint64_t hash = 0;
     std::string error;
 };
@@ -189,8 +192,8 @@ inline bool isInput(int x) { return x < KIN || (x >= KP5 && x < KP5 + NKNOB - 4)
 inline int linePrice(double secs) { return secs > LINE_FREE + 1e-9 ? int((secs - LINE_FREE) / LINE_STEP - 1e-9) + 1 : 0; }
 
 // (52, LIVE) can a voice design's program run per voice: verified, no delay lines, no native blocks, no vectors, no frames
-// and no SAMPLE region (a voice runs a sample a call already), and short enough for the room each voice keeps
-inline bool liveOk(const Prog& p) { return p.ok && p.lines.empty() && p.natives.empty() && !p.vec && p.frames.empty() && p.irs.empty() && !p.region && p.code.size() <= size_t(MAXLIVE); }
+// no SAMPLE region and no rate but x2 (a voice runs a sample a call already), and short enough for the room each voice keeps
+inline bool liveOk(const Prog& p) { return p.ok && p.lines.empty() && p.natives.empty() && !p.vec && p.frames.empty() && p.irs.empty() && !p.region && !p.rate && p.code.size() <= size_t(MAXLIVE); }
 // a vector instruction's lanes (each instruction's, by verify's count; 0 for the rest), and the words of memory it keeps
 int vecLanes(const Prog& p, std::vector<uint8_t>& lanes);
 int vecState(const Ins& in, int lanes);
