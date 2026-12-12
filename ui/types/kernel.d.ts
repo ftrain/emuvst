@@ -228,6 +228,7 @@ interface S88SchemaApi {
   migrateRaw(input: any): any;
   fold(s: any): any;
   fillInPlace(s: any): any;
+  vidTop(s: any): any;
   [k: string]: any;
 }
 

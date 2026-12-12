@@ -249,34 +249,41 @@ mix.gain value=0
 # pitch bars over it all, a syllable at a time. The plasma is CYCLE's: drawn once, its colours turning, so the flare
 # over it, the whole screen drawn again each frame, fits in the chip's frame with the rest; no TRAILS, which the
 # plasma under the stars hid
-vid.gen ch=0 value=2
-vid.knob ch=0 j=1 value=5
-vid.fader ch=0 value=150
-vid.speed ch=0 value=48
-vid.gen ch=1 value=4
-vid.blend ch=1 value=0
-vid.from ch=1 value=4
-vid.env ch=1
-vid.a ch=1 value=2
-vid.d ch=1 value=10
-vid.s ch=1 value=150
-vid.r ch=1 value=24
-vid.gen ch=2 value=12
-vid.blend ch=2 value=2
-vid.from ch=2 value=1
+vid.gen ch=3 value=2
+vid.knob ch=3 j=1 value=5
+vid.fader ch=3 value=150
+vid.speed ch=3 value=48
+vid.gen ch=2 value=4
+vid.blend ch=2 value=0
+vid.from ch=2 value=4
 vid.env ch=2
-vid.a ch=2 value=0
-vid.d ch=2 value=8
-vid.s ch=2 value=0
-vid.r ch=2 value=6
-vid.fader ch=2 value=170
-vid.gen ch=3 value=7
-vid.text ch=3 value="NEW/RIVER"
-vid.font ch=3 value=1
-vid.look ch=3 value=0
+vid.a ch=2 value=2
+vid.d ch=2 value=10
+vid.s ch=2 value=150
+vid.r ch=2 value=24
+vid.gen ch=1 value=12
+vid.blend ch=1 value=2
+vid.from ch=1 value=1
+vid.env ch=1
+vid.a ch=1 value=0
+vid.d ch=1 value=8
+vid.s ch=1 value=0
+vid.r ch=1 value=6
+vid.fader ch=1 value=170
+vid.gen ch=0 value=7
+vid.text ch=0 value="NEW/RIVER"
+vid.font ch=0 value=1
+vid.look ch=0 value=0
+vid.blend ch=0 value=0
+vid.fader ch=2 value=255
+# (the seeds the four had when channel 4 was the top, before 43.2's turn: the same pictures)
+vid.seed ch=0 value=4
+vid.seed ch=1 value=3
+vid.seed ch=2 value=2
+vid.seed ch=3 value=1
 def cue(k, bar, what, beats, wipe)
   vid.cueAdd
-  vid.cueCh k=k value=3
+  vid.cueCh k=k value=0
   vid.cueBar k=k value=bar
   vid.cueDo k=k value=what
   vid.cueBeats k=k value=beats

@@ -184,7 +184,7 @@ function build(M) {
   // the master's effects (43.8, 43.15): TRAILS (SMEAR), FRAME ECHO (STUTTER: every n frames, mixed back), PULSE (a soft swell on the
   // beat: 0 off, then 1 BAR, 2 BEATS, 1 BEAT; DEPTH at most a quarter to white), SCANLINES, the SCREEN's look. STROBE: an old song's, read as PULSE
   S.vidMaster = obj({ trails: int(0, 255, 0), echo: int(0, 60, 0), echoMix: int(0, 255, 128), strobe: int(0, 4, 0), pulse: int(0, 3, 0), depth: int(0, 64, 32), scan: int(0, 255, 0),
-    screen: oneOf(['SHARP', 'SOFT', 'TV'], 'SHARP') });
+    screen: oneOf(['SHARP', 'SOFT', 'TV'], 'SHARP'), aa: oneOf(['OFF', 'LOW', 'HIGH'], 'LOW') }); // (aa: ANTIALIAS, 43.36: the chip smooths the picture's edges)
   // a cue (43.8, the video lane): at a bar, a channel cut or wiped in or out over beats, a wipe from the pattern generator's 372
   S.vidCue = obj({ bar: int(0, 999, 0), ch: int(0, 3, 0), do: oneOf(['CUT IN', 'CUT OUT', 'WIPE IN', 'WIPE OUT', 'WORDS'], 'CUT IN'), wipe: int(-2, 371, 0), beats: int(1, 64, 4),
     // (43.10) the wipe's edge: SOFT, BORDER in one of eight colours, REVERSE
@@ -211,7 +211,8 @@ function build(M) {
     // (43.34) the camera, the room and the lights keyed on the timeline: none, the scene's own above throughout
     camKeys: arr(obj({ t: int(0, 256, 0), ease: oneOf(['LINEAR', 'EASE IN', 'EASE OUT', 'BOTH', 'STEP', 'GLIDE', 'CURVE', 'RISE', 'FALL'], 'LINEAR'), yaw: int(-360, 360, 0), pitch: int(-90, 90, 0), eye: int(64, 4000, 400),
       amb: int(0, 100, 20), az0: int(-360, 360, -40), el0: int(-90, 90, 40), level0: int(0, 100, 80), az1: int(-360, 360, 120), el1: int(-90, 90, 10), level1: int(0, 100, 0) }, { req: ['t'] }), 0, 32) }, { req: ['shapes'] });
-  S.video = obj({ fps: oneOf([30, 25], 30), wide: bit(0), channels: arr(S.vidChannel, 4, 4), master: nul(S.vidMaster), cues: arr(S.vidCue, 0, 18), clips: arr(nul(S.vidClip), 0, 8), motion: arr(nul(S.motScene), 0, 4),
+  // v: the channels' order (43.2): 2, channel 1 on top (a song without it, from before, had 4 on top: S.vidTop turns it round)
+  S.video = obj({ v: int(1, 2, 2), fps: oneOf([30, 25], 30), wide: bit(0), channels: arr(S.vidChannel, 4, 4), master: nul(S.vidMaster), cues: arr(S.vidCue, 0, 18), clips: arr(nul(S.vidClip), 0, 8), motion: arr(nul(S.motScene), 0, 4),
     kara: nul(obj({ on: bit(0), t: int(-1, 15, -1), bars: bit(1) })) }); // karaoke: the lines of the track that sings, over the picture
   S.song = obj({
     v: int(1, 4, 4), name: str(24, 'UNTITLED'), id: str(64, ''), bpm: num(20, 300, 120), swing: num(50, 75, 50), swingDiv: oneOf([8, 16], 16), key: int(0, 11, 0),
@@ -702,8 +703,23 @@ function build(M) {
     if (isObj(s.remix) && typeof s.remix.mode === 'string' && Object.prototype.hasOwnProperty.call(R.mode, s.remix.mode)) s.remix.mode = R.mode[s.remix.mode];
     return s;
   };
+  // Channel 1 on top (43.2, 2026-12-11; Paul: "the default video should be words over all other things. Make channel 1
+  // the top channel"). The chip mixed channel 1 first, 4 on top; now 4 first, 1 on top. A song from before (its video
+  // without v 2) is turned round so it looks as it did: its channels 4, 3, 2, 1 become 1, 2, 3, 4, and what names a
+  // channel follows (a cue's ch, a track's vid). tests/vse88.cpp holds the chip to it: the channels turned round draw
+  // the picture from before, bit for bit. Pure on the song given (migrate's own copy); idempotent.
+  S.vidTop = (/** @type {any} */ s) => {
+    const v = isObj(s) && isObj(s.video) ? s.video : null;
+    if (!v || v.v === 2) return s;
+    if (Array.isArray(v.channels) && v.channels.length === 4) v.channels = v.channels.slice().reverse();
+    if (Array.isArray(v.cues)) v.cues = v.cues.map((/** @type {any} */ q) => isObj(q) && typeof q.ch === 'number' ? Object.assign({}, q, { ch: 3 - (q.ch & 3) }) : q)
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => isObj(a) && isObj(b) ? (a.bar | 0) - (b.bar | 0) || (a.ch | 0) - (b.ch | 0) : 0); // (in time order, a bar's by channel, as the screen keeps them)
+    for (const t of Array.isArray(s.tracks) ? s.tracks : []) if (isObj(t) && (t.vid | 0) > 0) t.vid = 5 - Math.min(4, t.vid | 0);
+    v.v = 2;
+    return s;
+  };
   S.migrate = input => {
-    const s = S.renamed(S.chordWords(S.flowLyrics(S.fold(S.migrateRaw(input)))));
+    const s = S.vidTop(S.renamed(S.chordWords(S.flowLyrics(S.fold(S.migrateRaw(input))))));
     s.tracks = (s.tracks || []).map((/** @type {any} */ t) => Object.assign({}, t, t.patch ? { patch: M.patch(t.patch) } : {}, Array.isArray(t.kit) ? { kit: t.kit.map(M.patch) } : {}));
     return fill(s);
   };

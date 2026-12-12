@@ -8,7 +8,6 @@
 'use strict';
 const M = window.S88, K = window.S88K, V = window.S88V, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const A = window.S88App, MA = A.motion, MO = window.S88Motion;
-LO.EXCLUDE['motion.tab'] = "HI-RES's panel shows THE SCENE or THE SHAPE: LO-RES lists both, one under the other";
 // ---- rows
 const blank = { label: '' };
 // (LO-RES draws an icon only from its own two-dot drawing, 24 px)
@@ -34,8 +33,18 @@ const rowsOf = (/** @type {any[]} */ cells, /** @type {number} */ per) => { cons
 const perRow = (/** @type {number} */ w, /** @type {number} */ min) => Math.max(2, Math.floor((w - K.SB() - LO.GAP + 2) / (min + 2)));
 /** a setting or a number of the pose: a choice as a list, a number as a bar */
 const control = (/** @type {string} */ cmd, /** @type {any} */ q) => q.list ? pick(cmd, { key: q.key }, q.label) : bar(cmd, { key: q.key }, q.label, q.min, q.max);
+// CHANNEL: a channel moved whole, its place, size and turn (HI-RES's CHANNEL tab); the stage shows it while picked
+const VB = (/** @type {string} */ cmd, /** @type {number} */ ch, /** @type {string} */ label, /** @type {number} */ min, /** @type {number} */ max) => bar(cmd, { ch }, label, min, max);
+function layerRows(/** @type {number} */ w) {
+  const s = M.song, i = A.vid.ui().sel | 0;
+  return [{ head: 'CHANNEL ' + (i + 1) + ' · ' + A.vid.get(s, i, 'gen') }, ...rowsOf([0, 1, 2, 3].map(ch => btn('vid.sel', { ch }, String(ch + 1), { on: i === ch })), w < 150 ? 2 : 4),
+    VB('vid.x', i, 'X', -320, 320), VB('vid.y', i, 'Y', -200, 200), VB('vid.zoom', i, 'SIZE', 32, 1024), VB('vid.eye', i, 'DEPTH', 64, 1024),
+    VB('vid.rotX', i, 'TILT', -360, 360), VB('vid.rotY', i, 'TURN', -360, 360), VB('vid.rotZ', i, 'SPIN', -360, 360), btn('motion.home', { ch: i }, 'RESET')];
+}
 function rows(/** @type {boolean} */ solid, /** @type {number} */ w) {
-  const s = M.song, sc = MA.scene(s), sh = MA.shape(s), out = /** @type {any[]} */ ([pick('motion.scene', {}, 'SCENE')]);
+  const s = M.song, sc = MA.scene(s), sh = MA.shape(s), out = /** @type {any[]} */ ([{ row: (sc ? ['SCENE', 'SHAPE', 'CHANNEL'] : ['SCENE', 'CHANNEL']).map(key => btn('motion.tab', { key }, key)) }]);
+  if (MA.tabNow(s) === 'CHANNEL') return out.concat(layerRows(w));
+  out.push(pick('motion.scene', {}, 'SCENE'));
   if (!sc) return out.concat([btn('motion.new', {}, 'NEW SCENE'), { text: solid ? 'SOLIDS ON A STAGE, TURNED BY KEYS' : 'SHAPES ON A STAGE, MOVED BY KEYS', col: 'g5' }]);
   const kinds = solid ? MO.SOLIDS : MO.KINDS, add = solid ? 'solid.add' : 'motion.add';
   out.push({ head: solid ? 'ADD A SOLID' : 'ADD A SHAPE' }, ...rowsOf(kinds.map((/** @type {string} */ kind) => btn(add, { kind }, kind)), Math.min(4, perRow(w, 60))));
@@ -70,12 +79,15 @@ LO.motionView = (/** @type {{x: number, y: number, w: number, h: number}} */ b, 
   LO.form(solid ? 'lo.so' : 'lo.mo', r, rows(solid, r.w), { pair: false });
 };
 // the commands each view covers, and what a finger does first for some: a scene, a shape, a solid
-LO.MOTION_COVERS = ['motion.*'];
+LO.MOTION_COVERS = ['motion.*', 'vid.x', 'vid.y', 'vid.zoom', 'vid.eye', 'vid.rotX', 'vid.rotY', 'vid.rotZ'];
 LO.SOLID_COVERS = ['solid.*'];
 LO.PATHS = LO.PATHS || {};
-const SCENE = /** @type {any[]} */ ([['motion.new', {}]]), SHAPED = SCENE.concat([['motion.add', { kind: 'BOX' }]]), SOLID = SCENE.concat([['solid.add', { kind: 'CUBE' }]]);
+const SCENE = /** @type {any[]} */ ([['motion.tab', { key: 'SCENE' }], ['motion.new', {}]]), SHAPED = SCENE.concat([['motion.add', { kind: 'BOX' }]]), SOLID = SCENE.concat([['solid.add', { kind: 'CUBE' }]]);
 ['motion.remove', 'motion.bars', 'motion.slot', 'motion.bg', 'motion.loop', 'motion.air', 'motion.track', 'motion.add', 'motion.at', 'solid.add', 'solid.cam', 'solid.light', 'solid.amb'].forEach(id => { LO.PATHS[id] = SCENE; });
 ['motion.pick', 'motion.del', 'motion.set', 'motion.key', 'motion.pose', 'motion.keyGo', 'motion.ease', 'motion.wait'].forEach(id => { LO.PATHS[id] = SHAPED; });
+const LAYER = /** @type {any[]} */ ([['motion.tab', { key: 'CHANNEL' }]]);
+['vid.x', 'vid.y', 'vid.zoom', 'vid.eye', 'vid.rotX', 'vid.rotY', 'vid.rotZ'].forEach(id => { LO.PATHS[id] = LAYER; });
+LO.PATHS['motion.home'] = LAYER.concat([['vid.x', { ch: 0, value: 40 }]]);
 LO.PATHS['motion.raise'] = SHAPED.concat([['motion.add', { kind: 'OVAL' }]]);
 LO.PATHS['motion.keyDel'] = SHAPED.concat([['motion.at', { value: 8 }], ['motion.key', {}]]);
 LO.PATHS['motion.path'] = SHAPED.concat([['motion.tool', { key: 'PATH' }]]);

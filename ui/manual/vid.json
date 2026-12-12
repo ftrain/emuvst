@@ -29,14 +29,14 @@
     {
       "name": "THE CHANNEL'S CARD",
       "where": "the CHANNELS view, under the strips",
-      "text": "The picked channel's settings. SEED sets its colours and shapes, SPEED how fast it moves (64 is its own speed). X and Y move it, ZOOM sizes it (256 is its own size). ENVELOPE makes it show only while its notes play, shaped by ATTACK, DECAY, SUSTAIN and RELEASE in frames. STARTS ON picks NOTES or SYLLABLES too; LEVEL lets the track's loudness set how much shows.",
-      "cmds": ["vid.source", "vid.seed", "vid.speed", "vid.x", "vid.y", "vid.zoom", "vid.env", "vid.a", "vid.d", "vid.s", "vid.r", "vid.trig", "vid.level"]
+      "text": "The picked channel's settings. SEED sets its colours and shapes, SPEED how fast it moves (64 is its own speed). MOVE opens MOTION's CHANNEL on it: where it is, its size and its turn. ENVELOPE makes it show only while its notes play, shaped by ATTACK, DECAY, SUSTAIN and RELEASE in frames. STARTS ON picks NOTES or SYLLABLES too; LEVEL lets the track's loudness set how much shows.",
+      "cmds": ["vid.source", "vid.seed", "vid.speed", "vid.env", "vid.a", "vid.d", "vid.s", "vid.r", "vid.trig", "vid.level"]
     },
     {
-      "name": "TURNED IN DEPTH",
-      "where": "the card: ROT X, ROT Y, ROT Z and EYE",
-      "text": "The channel turned as a studio's DVE turned a picture, in degrees. ROT Z spins it in its own plane, ROT X tips it toward you or away, ROT Y turns it about its upright; all three at 0 is the picture flat, as it was. EYE is how far away you look from (256 as it starts): nearer is deeper. A turned channel costs the chip a little more.",
-      "cmds": ["vid.rotX", "vid.rotY", "vid.rotZ", "vid.eye"]
+      "name": "MOVED WHOLE",
+      "where": "MOTION, its CHANNEL tab; MOVE on a channel's card",
+      "text": "MOTION's CHANNEL tab moves a whole channel: X and Y, SIZE (256 its own), and its turn as a studio's DVE turned a picture, in degrees: TILT toward you, TURN about its upright, SPIN in its own plane. DEPTH is how far you look from. A drag on the picture moves it; RESET puts it back. Channel 1 is the top.",
+      "cmds": ["vid.x", "vid.y", "vid.zoom", "vid.rotX", "vid.rotY", "vid.rotZ", "vid.eye", "motion.layer", "motion.home"]
     },
     {
       "name": "WORDS AND CLIP",
@@ -59,8 +59,8 @@
     {
       "name": "SETUP",
       "where": "the right side, the SETUP view: the top panel",
-      "text": "FRAME RATE: 30 or 25 frames a second. PICTURE SIZE: 320x200 or WIDE. SCREEN: SHARP, SOFT or TV lines. PULSE is a soft swell of light on the beat, never a flash, with DEPTH. SMEAR leaves a fading trail of movement. STUTTER holds a picture every so many frames and mixes it back by MIX (not with WIDE). SCANLINES darkens every other line.",
-      "cmds": ["vid.fps", "vid.wide", "vid.screen", "vid.pulse", "vid.depth", "vid.trails", "vid.echo", "vid.echoMix", "vid.scan"]
+      "text": "FRAME RATE: 30 or 25 frames a second. PICTURE SIZE: 320x200 or WIDE. SCREEN: SHARP, SOFT or TV lines. ANTIALIAS smooths jagged edges, LOW or HIGH. PULSE is a soft swell of light on the beat, never a flash, with DEPTH. SMEAR leaves a fading trail of movement. STUTTER holds a picture every so many frames and mixes it back by MIX (not with WIDE). SCANLINES darkens every other line.",
+      "cmds": ["vid.fps", "vid.wide", "vid.screen", "vid.aa", "vid.pulse", "vid.depth", "vid.trails", "vid.echo", "vid.echoMix", "vid.scan"]
     },
     {
       "name": "CARTRIDGE",

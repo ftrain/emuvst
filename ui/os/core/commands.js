@@ -243,7 +243,8 @@ C.bind = (id, args = {}, extra = /** @type {any} */ ({})) => { // (no extra: not
   /** @type {boolean | undefined} */
   let disabled; if (c.when && (cv || cget)) { let cur; try { cur = cv ? C.getValue(id, args) : cget ? cget(C.ctx(), args) : undefined; } catch (e) { cur = undefined; } disabled = !C.can(id, cur === undefined ? args : Object.assign({}, args, { value: cur })); }
   return Object.assign({ cmd: id, args, dest, disabled, tip: C.tipOf(id, args), label: c.short != null ? c.short : undefined, get,
-    set: (/** @type {any} */ v) => valued ? C.act(id, args, v) : C.exec(id, Object.assign({}, args, { value: cv && cv.unshow ? cv.unshow(v) : v })),
+    // (a bar dragged: its many sets one undo step, a command that runs as one that sets a value. A value command merges by itself)
+    set: (/** @type {any} */ v) => { const g = cv ? null : Host.gesture(); return valued ? C.act(id, args, v) : C.exec(id, Object.assign({}, args, { value: cv && cv.unshow ? cv.unshow(v) : v }), g ? { merge: g + ':' + id + ':' + JSON.stringify(args) } : {}); },
     min: r.min != null ? r.min : c.range && c.range.min, max: r.max != null ? r.max : c.range && c.range.max, def: r.def != null ? r.def : c.range && c.range.def, step: r.step != null && cv ? r.step : (c.range && c.range.step) || r.step,
     fmt: cv && cv.fmt, opts: cv && cv.choices ? cv.choices(C.ctx(), args) : copts || undefined }, extra);
 };

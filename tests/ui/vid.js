@@ -15,10 +15,10 @@ module.exports = (H, assert) => {
     vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm'));
     C.exec('vid.view', { value: 0 }); H.page('vid'); await vid.load(); await H.tick(3); H.page('vid'); // (the picture's view: a test before may have left PAINT up)
     assert(vid.ready(), 'the chip loaded: ' + vid.state + ' ' + vid.why);
-    for (const id of ['vid.pic', 'vid.meter', 'vid.full', 'vid.gen0', 'vid.blend3', 'vid.mute2', 'vid.solo1', 'vid.fader0', 'vid.from3', 'vid.seed0', 'vid.zoom0', 'vid.env0'])
+    for (const id of ['vid.pic', 'vid.meter', 'vid.full', 'vid.gen0', 'vid.blend3', 'vid.mute2', 'vid.solo1', 'vid.fader0', 'vid.from3', 'vid.seed0', 'vid.move0', 'vid.env0'])
       assert(H.hit(id), 'on the page: ' + id);
-    assert(H.texts.some(x => x.s === 'CHANNEL 1 · PLASMA'), 'the card of channel 1');
-    // a new song has no video; the picture is a PLASMA at full all the same (the defaults)
+    assert(H.texts.some(x => x.s === 'CHANNEL 1 · WORDS'), 'the card of channel 1: WORDS, the top (43.2)');
+    // a new song has no video; the picture is a PLASMA at full all the same, under channel 1's WORDS (the defaults)
     assert.strictEqual(M.song.video, undefined, 'no video until it is edited');
     vid.step(1); const c0 = vid.checksum(); assert(c0 !== 0, 'the picture drawn');
     // the first edit makes the song's video, whole and valid, in one undo step
@@ -28,7 +28,7 @@ module.exports = (H, assert) => {
     V.undo(); assert.strictEqual(M.song.video, undefined, 'one undo takes it away');
     V.redo(); assert.strictEqual(M.song.video.channels[1].gen, 'CYCLE', 'redo');
     C.exec('vid.fader', { ch: 1, value: 200 }); C.exec('vid.blend', { ch: 1, value: 2 });
-    vid.step(1); assert.notStrictEqual(vid.checksum(), c0, 'the CYCLE screened over the PLASMA');
+    vid.step(1); assert.notStrictEqual(vid.checksum(), c0, 'the CYCLE in the PLASMA\'s place');
     C.exec('vid.sel', { ch: 2 }); H.page('vid'); assert(H.texts.some(x => x.s === 'CHANNEL 3 · CYCLE'), 'the card follows the strip picked');
     C.exec('vid.env', { ch: 2 }); assert.strictEqual(M.song.video.channels[2].env.on, 1, 'the envelope on');
     C.exec('vid.a', { ch: 2, value: 4 }); assert.strictEqual(M.song.video.channels[2].env.a, 4, 'its attack');
@@ -75,9 +75,9 @@ module.exports = (H, assert) => {
     // ---- the views: each one's controls on the page
     const view = (k, ids) => { C.exec('vid.view', { value: k }); H.page('vid'); for (const id of ids) assert(H.hit(id), vid.VIEWS[k] + ': ' + id); };
     C.exec('vid.sel', { ch: 0 }); view(0, ['vid.view.0', 'vid.gen0', 'vid.trig0.0', 'vid.level0']);
-    view(1, ['vid.fps.0', 'vid.screen.0', 'vid.trails', 'vid.echo', 'vid.echoMix', 'vid.pulse', 'vid.depth', 'vid.scan', 'vid.cartSlot', 'vid.cart', 'vid.kara', 'vid.karaFrom']);
+    view(1, ['vid.fps.0', 'vid.screen', 'vid.aa', 'vid.trails', 'vid.echo', 'vid.echoMix', 'vid.pulse', 'vid.depth', 'vid.scan', 'vid.cartSlot', 'vid.cart', 'vid.kara', 'vid.karaFrom']);
     view(5, ['vid.blocksAir', 'vid.box0', 'vid.boxMusic', 'vid.boxLen', 'vid.boxWipe']); // (LENGTH, drawn whatever the box picked is timed by: its SECONDS, BARS or ITS MUSIC'S OWN beside it)
-    view(6, ['vid.srcGen', 'vid.srcCh0', 'vid.random', 'vid.seeds', 'vid.rotXs', 'vid.rotYs', 'vid.rotZs', 'vid.eyes']); // (the channel's turns, as the mixer has them)
+    view(6, ['vid.srcGen', 'vid.srcCh0', 'vid.random', 'vid.seeds', 'vid.moves']); // (its place, size and turn: MOVE, to MOTION's CHANNEL)
     view(2, ['vid.clipImport0', 'vid.clipImport7']);
     view(3, ['vid.cueAdd']);
     // ---- a source's own controls: WORDS its text, CLIP its slot and loop
@@ -138,7 +138,7 @@ module.exports = (H, assert) => {
     vid.step(1); const plain = vid.checksum();
     C.exec('vid.scan', { value: 200 }); vid.step(1); assert.notStrictEqual(vid.checksum(), plain, 'SCANLINES drawn');
     C.exec('vid.trails', { value: 200 }); C.exec('vid.echo', { value: 6 }); C.exec('vid.pulse', { value: 3 });
-    assert.deepStrictEqual(M.song.video.master, { trails: 200, echo: 6, echoMix: 128, pulse: 3, depth: 32, scan: 200, screen: 'SHARP' }, 'the master in the song');
+    assert.deepStrictEqual(M.song.video.master, { trails: 200, echo: 6, echoMix: 128, pulse: 3, depth: 32, scan: 200, screen: 'SHARP', aa: 'LOW' }, 'the master in the song');
     const m0 = vid.meter().next; assert(m0 >= 64000 * 2, 'the master costs cycles: ' + m0);
     // ---- cues: in time order; a wipe in over its beats; before a channel's first IN it is out; stopped, all in
     C.exec('vid.cueAdd', {}); C.exec('vid.cueAdd', {});
@@ -281,8 +281,8 @@ module.exports = (H, assert) => {
     const at = pos => { M.status = { transport: { playing: true, posSteps: pos }, cur: M.song.tracks.map(t => t.cur | 0), playStep: M.song.tracks.map(() => 0), playPass: M.song.tracks.map(() => 0) }; };
     const sum = pos => { at(pos); vid.step(2); return vid.checksum(); };
     try {
-      // channel 2 WORDS over a dark picture; its own text ONE
-      C.exec('vid.fader', { ch: 0, value: 0 }); C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf('WORDS') }); C.exec('vid.text', { ch: 1, value: 'ONE' });
+      // channel 2 WORDS over a dark picture; its own text ONE (channel 1, a new song's WORDS, made a PLASMA and faded out)
+      C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('PLASMA') }); C.exec('vid.fader', { ch: 0, value: 0 }); C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf('WORDS') }); C.exec('vid.text', { ch: 1, value: 'ONE' });
       const h0 = window.S88Doc.history.length;
       // ADD WORDS with nothing given: on bar 1, on the WORDS channel, and its channel brought up so it shows
       C.exec('vid.cueWords', {});
@@ -353,7 +353,7 @@ module.exports = (H, assert) => {
       C.exec('vid.pulse', { value: 3 });
       const lum = () => { const px = vid.rgba(); let n = 0; for (let i = 0; i < px.length; i += 4) n += px[i] + px[i + 1] + px[i + 2]; return n / (px.length / 4) / 3; };
       const at = pos => { M.status = { transport: { playing: true, posSteps: pos }, cur: M.song.tracks.map(t => t.cur | 0), playStep: M.song.tracks.map(() => 0), playPass: M.song.tracks.map(() => 0) }; vid.step(1); return lum(); };
-      C.exec('vid.speed', { ch: 0, value: 0 });
+      C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('PLASMA') }); C.exec('vid.speed', { ch: 0, value: 0 }); C.exec('vid.fader', { ch: 1, value: 0 }); // (channel 1 a still PLASMA, alone)
       const base = at(3.6), peak = at(0.8);
       assert(peak > base && peak - base < 0.25 * (255 - base) + 2, 'a soft lift: ' + base.toFixed(1) + ' to ' + peak.toFixed(1));
       M.status = { transport: { playing: false } }; vid.step(1);
@@ -448,7 +448,7 @@ module.exports = (H, assert) => {
       // the view: its tiles, a box opened, the boxes edited (the first: an earlier test may have left another picked)
       C.exec('vid.boxPick', { n: 0 }); C.exec('vid.view', { value: 5 }); H.page('vid');
       for (const id of ['vid.blocksAir', 'vid.box0', 'vid.box3', 'vid.boxAdd', 'vid.boxText', 'vid.boxMusic', 'vid.boxSecs', 'vid.boxEvery', 'vid.boxWipe', 'vid.boxCrawl']) assert(H.hit(id), 'BLOCKS: ' + id);
-      assert(vid.override && vid.override.channels[1].text === 'HELLO/THERE', 'the box picked on the picture');
+      assert(vid.override && vid.override.channels[2].text === 'HELLO/THERE', 'the box picked on the picture');
       C.exec('vid.boxAdd'); assert.strictEqual(B.boxes().length, 5, 'one added'); C.exec('vid.boxDup', { n: 4 }); assert.strictEqual(B.boxes().length, 6, 'one copied');
       // six boxes and the tile that adds one: a second page that holds that tile alone. Its pager is a button of
       // vid.boxPage a page (a click with a command, as every control), and shows it: the page was the page of the box
@@ -486,7 +486,7 @@ module.exports = (H, assert) => {
       for (let k = 0; k < 600; ++k) {
         const st = B.st(); order.push(st.at);
         assert(!B.step(st.until - 1), 'nothing before its time');
-        if (k === 1) { B.step(st.t0 + 500); const ch = vid.override.channels; assert(ch[2].cut && ch[2].cut.wipe === 8 && ch[2].cut.pos === 128, 'half way through its wipe in: ' + JSON.stringify(ch[2].cut)); }
+        if (k === 1) { B.step(st.t0 + 500); const ch = vid.override.channels; assert(ch[1].cut && ch[1].cut.wipe === 8 && ch[1].cut.pos === 128, 'half way through its wipe in: ' + JSON.stringify(ch[1].cut)); }
         now = st.until; assert(B.step(now), 'on at its time'); await B.st().pending;
       }
       assert.strictEqual(order.slice(0, 8).join(''), '01201012', 'in order, box 3 every other loop, box 4 never: ' + order.slice(0, 12).join(''));
@@ -525,12 +525,12 @@ module.exports = (H, assert) => {
         // in time: the title, then the second picture wiped in over the first (each pixel one or the other), then each line
         const step = 60000 / ad.bpm / 4, at = st => B.adVideo(ad, st * step + 1);
         const v0 = at(4), vw = at(36), v3 = at(52), v4 = at(70);
-        assert(v0.channels[1].text === ad.lines[0] && v0.channels[2].cut.pos === 0 && v0.channels[0].cut.pos === 256, ad.name + ': its title over its first picture');
-        assert(vw.channels[2].cut.pos > 0 && vw.channels[2].cut.pos < 256 && vw.channels[0].cut.pos === 256 - vw.channels[2].cut.pos && vw.channels[0].edge.rev === 1 && vw.channels[2].edge.rev === 0, ad.name + ': half way through its wipe: ' + JSON.stringify([vw.channels[0].cut, vw.channels[2].cut]));
-        assert(vw.channels[3].text === ad.lines[1] && v3.channels[3].text === ad.lines[2] && v4.channels[3].text === ad.lines[3], ad.name + ': its lines, a bar each');
-        assert(v3.channels[0].cut.pos === 0 && v3.channels[2].cut.pos === 256, ad.name + ': the second picture alone');
+        assert(v0.channels[2].text === ad.lines[0] && v0.channels[1].cut.pos === 0 && v0.channels[3].cut.pos === 256, ad.name + ': its title over its first picture');
+        assert(vw.channels[1].cut.pos > 0 && vw.channels[1].cut.pos < 256 && vw.channels[3].cut.pos === 256 - vw.channels[1].cut.pos && vw.channels[3].edge.rev === 1 && vw.channels[1].edge.rev === 0, ad.name + ': half way through its wipe: ' + JSON.stringify([vw.channels[3].cut, vw.channels[1].cut]));
+        assert(vw.channels[0].text === ad.lines[1] && v3.channels[0].text === ad.lines[2] && v4.channels[0].text === ad.lines[3], ad.name + ': its lines, a bar each');
+        assert(v3.channels[3].cut.pos === 0 && v3.channels[1].cut.pos === 256, ad.name + ': the second picture alone');
         // it moves: something of a channel's place, size or turn differs a step into the title's entrance from where it rests
-        const a = at(1).channels[1], r = at(20).channels[1];
+        const a = at(1).channels[2], r = at(20).channels[2];
         assert(['x', 'y', 'zoom', 'rotX', 'rotY', 'rotZ'].some(k => a[k] !== r[k]), ad.name + ': its title comes in moving');
         for (const v of [at(1), vw, v4]) for (const c of v.channels) assert(c.x >= -320 && c.x <= 320 && c.y >= -200 && c.y <= 200 && c.zoom >= 32 && c.zoom <= 1024 && Math.abs(c.rotX) <= 360 && Math.abs(c.rotY) <= 360 && Math.abs(c.rotZ) <= 360, ad.name + ': moved within the chip\'s ranges');
         // priced to the chip: away from its wipe and its lines' entrances, a frame's cycles or fewer (the full frame rate)
@@ -548,7 +548,7 @@ module.exports = (H, assert) => {
       C.exec('vid.view', { value: 5 }); K.lint.clear(); H.page('vid');
       assert(H.hit('vid.boxAd') && H.hit('vid.boxKind') && !H.hit('vid.boxText') && !H.hit('vid.boxBg') && !H.hit('vid.boxFont') && H.hit('vid.boxCrawl') && H.hit('vid.boxMusic') && H.hit('vid.boxSecs'), 'the ad\'s box');
       assert(H.texts.some(x => /^IT SAYS LUNAR LANES/.test(x.s)), 'what it says, read out');
-      assert(vid.override && vid.override.channels[1].text === ad.lines[0], 'the ad on the picture, from its start');
+      assert(vid.override && vid.override.channels[2].text === ad.lines[0], 'the ad on the picture, from its start');
       const said = []; const be = window.S88Vse.backend(), text0 = be.text; be.text = (i, tx) => { if (tx) said.push(tx); return text0.call(be, i, tx); };
       try {
         const sums = new Set(); vid.step(1);
@@ -567,12 +567,12 @@ module.exports = (H, assert) => {
       let now = H.K.now(); await B.start(now); assert(B.on() && B.st().at === 0, 'on the air');
       now = B.st().until; assert(B.step(now), 'the ad\'s turn'); await B.st().pending; assert.strictEqual(B.st().at, 1, 'box 2: the ad');
       const t0 = B.st().t0; assert.strictEqual(B.st().until - t0, b.secs * 1000, 'for its seconds');
-      B.step(t0 + 4 * step); assert(vid.override.channels[1].text === ad.lines[0] && vid.override.channels[2].cut.pos === 0, 'its title, no wipe from the box before');
-      B.step(t0 + 36 * step); assert(vid.override.channels[2].cut.pos > 0 && vid.override.channels[2].cut.pos < 256, 'its own wipe, half way');
-      B.step(t0 + 70 * step); assert.strictEqual(vid.override.channels[3].text, ad.lines[3], 'its last line');
+      B.step(t0 + 4 * step); assert(vid.override.channels[2].text === ad.lines[0] && vid.override.channels[1].cut.pos === 0, 'its title, no wipe from the box before');
+      B.step(t0 + 36 * step); assert(vid.override.channels[1].cut.pos > 0 && vid.override.channels[1].cut.pos < 256, 'its own wipe, half way');
+      B.step(t0 + 70 * step); assert.strictEqual(vid.override.channels[0].text, ad.lines[3], 'its last line');
       vid.step(2); assert(vid.checksum() !== 0, 'on the picture');
       now = B.st().until; assert(B.step(now), 'and on'); await B.st().pending; assert.strictEqual(B.st().at, 0, 'the first box again');
-      B.step(now + 500); assert(vid.override.channels[0].gen === 'PLASMA' && vid.override.channels[2].fader === 0, 'after an ad a box cuts in: no wipe from the ad\'s four channels');
+      B.step(now + 500); assert(vid.override.channels[3].gen === 'PLASMA' && vid.override.channels[1].fader === 0, 'after an ad a box cuts in: no wipe from the ad\'s four channels');
       C.exec('vid.blocksAir'); assert(!B.on() && vid.override === null, 'off the air');
       // the first rundown has an ad in it
       assert(B.first().some(q => q.kind === 'AD' && B.adNames().includes(q.ad)), 'a new machine\'s rundown: an ad');
@@ -687,7 +687,7 @@ module.exports = (H, assert) => {
       C.exec('vid.cart'); H.frames(1); assert(vid.cartIn() && pic('NEWS') === news, 'back in: NEWS again');
     } finally { K.say = say0; if (!vid.cartIn()) vid.setCart(true); H.frames(1); H.page('notes'); }
   };
-  T['vid: a channel turned in depth (43.19): ROT X, ROT Y, ROT Z and EYE on its card, the chip\'s DVE; a clip\'s colour cycling sent alone; CLIP\'s STEP'] = async () => {
+  T['vid: a channel turned in depth (43.19): TILT, TURN, SPIN and DEPTH on MOTION\'s CHANNEL (MOVE on its card), the chip\'s DVE; a clip\'s colour cycling sent alone; CLIP\'s STEP'] = async () => {
     const vid = V.vid, X = window.S88Vse, start = V.clone(M.song);
     vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm'));
     H.page('vid'); await vid.load(); await H.tick(3); assert(vid.ready(), 'the chip');
@@ -697,7 +697,14 @@ module.exports = (H, assert) => {
       C.exec('vid.clipTest', { slot: 0 }); C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('CLIP') }); C.exec('vid.clip', { ch: 0, value: 0 });
       C.exec('vid.fader', { ch: 0, value: 255 }); C.exec('vid.speed', { ch: 0, value: 0 }); if (!vid.get(M.song, 0, 'solo')) C.exec('vid.solo', { ch: 0 });
       C.exec('vid.view', { value: 0 }); C.exec('vid.sel', { ch: 0 }); H.page('vid');
-      for (const id of ['vid.rotX0', 'vid.rotY0', 'vid.rotZ0', 'vid.eye0']) assert(H.hit(id), 'on the card: ' + id);
+      // MOVE on its card opens MOTION's CHANNEL on it: its place, size and turn as bars, a drag on the picture moves it
+      assert(H.hit('vid.move0'), 'MOVE on the card'); H.clickId('vid.move0'); H.frames(1);
+      assert.deepStrictEqual([vid.VIEWS[vid.ui().view], window.S88App.motion.ui().tab, vid.ui().sel], ['MOTION', 'CHANNEL', 0], 'MOTION, CHANNEL, channel 1');
+      for (const id of ['x', 'y', 'zoom', 'eye', 'rotX', 'rotY', 'rotZ']) assert(H.hit('motion.layer.' + id), 'on MOTION\'s CHANNEL: ' + id);
+      { const st = H.hit('motion.stage'), u0 = window.S88Doc.history.length; H.drag(st.x + st.w / 2, st.y + st.h / 2, st.x + st.w / 2 + st.w / 8, st.y + st.h / 2, 6);
+        assert.deepStrictEqual([vid.get(M.song, 0, 'x'), vid.get(M.song, 0, 'y'), window.S88Doc.history.length - u0], [Math.round(vid.W / 8), 0, 1], 'a drag on the picture moved it, one undo step'); V.undo(); }
+      H.frames(1); assert(!C.can('motion.home', { ch: 0 }), 'RESET: nothing to reset');
+      C.exec('motion.tab', { key: 'SCENE' }); C.exec('vid.view', { value: 0 }); H.page('vid');
       assert.deepStrictEqual([0, 1, 2].map(k => vid.get(M.song, 0, ['rotX', 'rotY', 'rotZ'][k])).concat([vid.get(M.song, 0, 'eye')]), [0, 0, 0, 256], 'flat, the eye at 256, as a channel starts');
       const flat = pic(), cost0 = vid.meter().cost;
       // degrees in the song, 1024ths in the chip (DV.deg's rule); a whole turn is none

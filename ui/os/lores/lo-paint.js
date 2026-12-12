@@ -114,7 +114,7 @@ const PANELS = {
     for (const key of ['x', 'y', 'dx', 'dy', 'dz', 'eye', 'ax', 'ay', 'az', 'n', 'trails', 'hold', 'ramp']) { const q = SET[key]; if (q) rows.push(bar('paint.move.' + q.id, {}, q.label, { fmt: FMT[key] })); }
     rows.push(pick('paint.move.ease', {}, 'EASE'), { row: [['cyc', 'CYCLIC'], ['still', 'STILL']].map(([key, label]) => btn('paint.move.' + SET[key].id, { value: st[key] ? 0 : 1 }, label, null, { on: !!st[key] })) },
       pick('paint.move.way', {}, 'WAY'), { row: [btn('paint.tool', { key: 'MOVE' }, 'PLACE', null, { on: PT.ui().tool === 'MOVE' }), btn('paint.move.play', {}, MV.playing ? 'STOP' : 'PLAY', null)] },
-      btn('paint.move.draw', {}, 'DRAW THE MOVE', 'scene', { primary: true }));
+      btn('paint.move.draw', {}, 'DRAW THE FLY', 'scene', { primary: true }));
     return rows;
   },
   PALETTE: w => {

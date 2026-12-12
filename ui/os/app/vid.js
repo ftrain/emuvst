@@ -132,6 +132,9 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
     gen: (c, r) => ({ value: rnd(r, vid.PULSES.length) }), run: (c, a) => { const ops = vid.masterOps(c.s, 'pulse', Host.clamp(a.value | 0, 0, vid.PULSES.length - 1)); return (vid.of(c.s).master || {}).strobe != null ? vid.then(c.s, ops, t => { const m = Object.assign({}, vid.master(t)); return vid.setOps(t, ['master'], m); }) : ops; } },
   { id: 'vid.screen', args: { value: 'int' }, label: 'SCREEN', noIcon: 'a choice', tip: 'How the picture is drawn. Square pixels, smoothed, or with a TV\'s lines', get: c => Math.max(0, vid.SCREENS.indexOf(vid.master(c.s).screen)),
     gen: (c, r) => ({ value: rnd(r, vid.SCREENS.length) }), run: (c, a) => vid.masterOps(c.s, 'screen', vid.SCREENS[Host.clamp(a.value | 0, 0, vid.SCREENS.length - 1)]) },
+  // ANTIALIAS (43.36): the chip smooths the picture's edges (CHIP LOAD: half a cycle a pixel LOW, one HIGH)
+  { id: 'vid.aa', args: { value: 'int' }, label: 'ANTIALIAS', noIcon: 'a choice', tip: 'Smooths the picture\'s jagged edges. HIGH smooths more and costs more chip', get: c => Math.max(0, vid.AAS.indexOf(vid.master(c.s).aa)),
+    gen: (c, r) => ({ value: rnd(r, vid.AAS.length) }), run: (c, a) => vid.masterOps(c.s, 'aa', vid.AAS[Host.clamp(a.value | 0, 0, vid.AAS.length - 1)]) },
   // FULL SCREEN: the picture alone, as big as it goes in whole pixels; the transport still on its keys
   { id: 'vid.full', args: {}, label: 'FULL SCREEN', icon: 'full', keys: ['f'], shadows: ['keys.note'], tip: 'The picture alone, filling the screen. Escape leaves', on: () => !!vid.ui().full, gen: () => null, // (the walk leaves it: the screen it leaves is the picture alone)
     run: () => { const u = /** @type {VidUi & { fullAt?: number }} */ (vid.ui()); u.full = u.full ? 0 : 1; u.fullAt = Host.now(); } },

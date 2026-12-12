@@ -124,11 +124,13 @@ B.adVideo = (ad, ms) => {
   // (a move not yet begun leaves the channel as it is: a line's entrance is its own, not the line before's)
   for (const m of ad.moves) if (pos >= m.at) (/** @type {Record<string, any>} */ (/** @type {unknown} */ (v.channels[m.ch])))[m.key] = Math.round(m.from + (m.to - m.from) * ease(Math.min(1, (pos - m.at) / Math.max(1, m.len))));
   v.master = Object.assign(vid.master(M.song), { pulse: 0, trails: 0, echo: 0, scan: 0 }, ad.master);
+  v.channels.reverse(); // (made bottom up, as written above; the chip's channel 1 is the top, 43.2)
   return v;
 };
 // ======================================================================= a box as the chip's video
-// Channel 1 its picture, 2 its words over it (KEYed); in its first second the box before stays on 1 and 2 and this
-// one comes in over it on 3 and 4, by its wipe
+// Made bottom up, then turned round for the chip, whose channel 1 is the top (43.2): its picture, its words over it
+// (KEYed); in its first second the box before stays at the bottom and this one comes in over it, by its wipe. So on
+// the chip: 1 the words, 2 the picture (and in a wipe, 1 and 2 the new box's, 3 and 4 the one before)
 const chanOf = (/** @type {ChannelBox} */ b, /** @type {boolean} */ words) => words
   ? Object.assign(vid.defChannel(1), { gen: 'WORDS', text: B.saysNow(b).slice(0, 49), font: b.font, look: b.look, fader: B.saysNow(b) ? 255 : 0, blend: 'KEY', seed: (b.seed | 0) + 1 })
   : Object.assign(vid.defChannel(0), { gen: b.bg, seed: b.seed | 0 || 1, speed: b.speed == null ? 64 : b.speed, k: (b.k || []).slice(0, 8), fader: 255, blend: 'ADD' });
@@ -140,6 +142,7 @@ B.videoOf = (b, prev, p, ms) => {
     const cut = { wipe: b.wipe < 0 ? -1 : b.wipe | 0, pos: Math.round(p * 256) };
     v.channels = [chanOf(prev, false), chanOf(prev, true), Object.assign(chanOf(b, false), { blend: 'KEY', cut }), Object.assign(chanOf(b, true), { cut })];
   } else v.channels = [chanOf(b, false), chanOf(b, true), off(2), off(3)];
+  v.channels.reverse();
   v.master = Object.assign(vid.master(M.song), { pulse: 0 });
   return v;
 };

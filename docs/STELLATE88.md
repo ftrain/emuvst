@@ -4982,7 +4982,7 @@ zoom**, then a **fader**, a **blend**, **mute** and **solo**.
   drawn), `zoom` in 8.8 fixed point **about the frame's centre** (256 is 1:1; nearest neighbour, as the chip would),
   so a zoom pulsed on the beat stays where it is. The drawing and the budget read one mapping (`frameCoord`), so the
   cost counted is the pixels drawn.
-- **Blend** (channel 1 over black, then 2, 3, 4 in order), per 5-bit gun: **ADD** (saturating), **MULTIPLY**
+- **Blend** (channel 4 over black, then 3, 2 and 1 in order: channel 1 is the top; until 43.36 it was the other way), per 5-bit gun: **ADD** (saturating), **MULTIPLY**
   (a x b / 31), **SCREEN** (31 − (31 − a)(31 − b) / 31), **DIFFERENCE** (|a − b|), **KEY-OVER** (the channel's
   colour 0 is transparent; any other replaces). Then opacity: `out = dst + (blend − dst) x opacity / 255`, so 0 is
   the picture below untouched and 255 the blend whole.
@@ -6624,6 +6624,50 @@ more stars. The meter shows it.
 Tests: `tests/vse88.cpp` (the goldens; a wipe at 0 costs nothing, a wipe done nothing more; STARS cost their
 cells, under a quarter of the screen's price), `tests/vse88.test.mjs` (the goldens; a scene's cost is the frame's less the
 same frame's without it).
+
+### 43.36 The video section, gone over: channel 1 on top, ANTIALIAS, MOTION moves things (2026-12-12, as built)
+
+Paul: "The default video should be words over all other things. Make channel 1 the top channel and all other
+channels are below it." / "Tons of call stacks messed up when I move sliders on the 3d tool." / "You should let me
+set antialiasing it's a little too chunky." / "How is motion supposed to work? Basically it should let me move
+anything around but other stuff seems to do that too."
+
+**Channel 1 is the top.** The chip mixes channel 4 over black first, then 3, 2 and 1 (`Chip::render`). A new song's
+video: channel 1 WORDS, KEYed (with no text of its own it shows the words of the track sent to it), over channel 2's
+PLASMA at full; 3 and 4 ready and faded down. A song from before (its `video` without `v: 2`) is turned round as it
+is read (`S.vidTop`, schema.js): its channels 4, 3, 2, 1 become 1, 2, 3, 4, a cue's `ch` and a track's `vid` follow, and
+it looks as it did, bit for bit (`tests/vse88.cpp`: the golden scenario with its channels turned round draws the old
+golden). The demo songs and their SPL are turned round the same way (their words now channel 1); BLOCKS builds its
+boxes and ads bottom up and turns them round for the chip. The goldens of `tests/vse88.cpp` and `tests/vse88.test.mjs`
+changed with the order, nothing else.
+
+**ANTIALIAS** (SETUP, beside SCREEN; `master.aa`: OFF, LOW, HIGH; a new song and an old one LOW). The chip smooths the
+mixed picture where a pixel and its four neighbours differ by more than a step of brightness: LOW blends it half with
+the four, HIGH by the 3x3 1-2-1 kernel; flat areas are untouched. It runs after SMEAR and STUTTER, before the title,
+the crawl (the chip's own letters, kept sharp), the scanlines and PULSE. CHIP LOAD: half a cycle a pixel LOW (32,000 a
+frame, 6% of 512,000), one HIGH. SCREEN's SOFT is the screen's own smoothing of the picture as shown, on any setting.
+
+**Sliders that called themselves; a drag one undo step.** `K.onChange(o)` takes `o.get` and `o.set` when it is made,
+so `Object.assign(o, { set: K.onChange(o) })` wraps o's own set and never itself (it recursed to a stack overflow in
+PAINT's TEXT and MOTION). A bar bound to a command that is not a value command (MOTION's BARS) made an undo step for
+every move of a drag: `C.bind`'s set now merges a drag's sets into one, as a value command's always did. Every bar of
+MOTION and SOLID (all three tabs), of every other VID view and of each PAINT panel is dragged end to end and back by a
+test, with no error and one undo step a drag (`tests/ui/motion.js`).
+
+**MOTION moves things.** Anything that moves on the picture is moved on MOTION: a shape in a scene by its keys (SCENE,
+SHAPE), and a whole channel by the new **CHANNEL** tab: X, Y, SIZE, DEPTH (the eye), TILT, TURN, SPIN (the DVE's
+turns, 43.19) as bars, RESET, and a drag on the picture that moves the channel, one undo step. These were on the
+channel's card and its source page as fields (X, Y, ZOOM, ROT X, ROT Y, ROT Z, EYE); there now a **MOVE** button opens
+MOTION's CHANNEL on that channel (MOVE (MOVED) when it is not in the middle, its own size, facing you); LO-RES the
+same, in its MOTION view. PAINT's MOVE panel and tool, which paint the brush flown across the picture's frames (a
+picture made, not a thing moved as the song plays), are now **FLY** (DRAW THE FLY); their commands keep their ids.
+
+Left as they are: CUES (when a channel comes in or goes, by a cut or a wipe: timing, not place) and BLOCKS' ads (their
+own moves, made up). A channel's place is one place, not keyed on a timeline yet: a channel's keys, as a shape's, are
+the next step.
+
+Tests: `tests/vse88.cpp` (the order: the flipped golden, words over a plasma; ANTIALIAS: LOW and HIGH smooth, priced,
+black untouched, only the edges), `tests/renamed.test.mjs` (`S.vidTop`), `tests/ui/vid.js`, `tests/ui/motion.js`.
 
 ## 45. The EXPANDED card, all of it: the disk, the slots, the MEMORY page (2026-12-08, roadmap 14.6)
 
