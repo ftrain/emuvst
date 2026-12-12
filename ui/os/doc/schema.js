@@ -34,7 +34,11 @@ function build(M) {
   S.T = { int, num, bit, str, oneOf, obj, arr, any, either, nul };
 
   // ===================================================================== the song (docs/STELLATE88.md section 1)
-  const env = obj({ a: num(0, 60000, 2), d: num(0, 60000, 400), s: num(0, 100, 80), r: num(0, 60000, 300) });
+  // an envelope's MSEG (section 62): with points (each [ms, level 0..100, curve -100..100]) they replace A D S R; sus, ls
+  // and le name points (-1 none), loop NONE, REPEAT, ALTERNATE or HOLD, inv turns it upside down
+  const env = obj({ a: num(0, 60000, 2), d: num(0, 60000, 400), s: num(0, 100, 80), r: num(0, 60000, 300),
+    pts: arr(arr(num(-100, 60000, 0), 3, 3), 0, M.MSEG_MAX || 16), sus: int(-1, 15, -1), ls: int(-1, 15, -1), le: int(-1, 15, -1),
+    loop: oneOf(['NONE', 'REPEAT', 'ALTERNATE', 'HOLD'], 'NONE'), inv: bit(0) });
   // a stage goes to a frame (to), or on a cube to a point (x, y, z 0..127, no `to`): the engine's Op::Stage
   const stage = obj({ to: int(0, 63, 2), x: num(0, 127, 0), y: num(0, 127, 0), z: num(0, 127, 0), time: num(0, 600000, 400), sync: int(0, 64, 0) });
   // morph.from: a frame, or a point on a cube ({x, y, z} 0..127)
@@ -138,6 +142,9 @@ function build(M) {
     name: str(24, 'TRACK'), color: str(12, 'RED'), mode: oneOf([0, 1, 3, 4], 0), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)), lyric: str(2000, ''), word: int(0, 99999, 0),
     level: num(0, 100, 80), pan: num(-100, 100, 0), width: num(0, 200, 100), sends: arr(num(0, 100, 0), 3, 3), mute: bit(0), solo: bit(0), padMute: int(0, 255, 0), padSolo: int(0, 255, 0), patterns: arr(S.pattern, 1, 64), cur: int(0, 63, 0),
     div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), midiPort: int(0, 4, 0), midiOutCh: int(1, 16, 1), midiLocal: bit(1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50), dac: oneOf(['SONG', 'PERIOD', 'CLEAN', '8-BIT'], 'SONG'), tuning: nul(S.tuning),
+    // PARAPHONIC (section 63) on a POLY track; PLACE (65): where the track sits around the listener
+    para: oneOf(['OFF', 'PARA', 'DIVIDE'], 'OFF'), paraTrig: oneOf(['ANY', 'FIRST'], 'ANY'),
+    place: obj({ render: oneOf(['OFF', 'PHONES', 'SPEAKERS'], 'OFF'), az: num(-180, 180, 0), el: num(-90, 90, 0), dist: num(0.5, 50, 2), doppler: bit(0), air: bit(1) }),
     role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), // MXA-88 (an old song's arbiter is ignored)
     // programs (section 22): other sounds the track switches to at a section's program change (program 0 is its own)
     programs: arr(obj({ name: str(24, 'SOUND'), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)) }, { req: ['name'] }), 0, M.MAX_PROGRAMS || 15),
@@ -230,7 +237,7 @@ function build(M) {
     micro: arr(obj({ name: str(24, 'USER') }, { open: true }), 0, 64),
     pron: obj({}, { open: true }), // the song's own pronunciations: a word to ARPAbet ({ read: 'R IY1 D' })
     fold: nul(any(null)), // what the fold-down did to a song of more than eight tracks (section 22; ui/os/doc/fold.js)
-    machine: obj({ expanded: bit(0), gm: bit(0), dac: oneOf(['PERIOD', 'CLEAN', '8-BIT'], 'CLEAN'), dsp: oneOf(['B', 'C'], 'B') }), // dsp: the DSP-88's revision (3.1; missing: B, as an older song sounded) // the machine the song asks for: the EXPANDED card (section 22); the converter, PERIOD (the ISD-88's own) or CLEAN (a hi-fi card, section 20)
+    machine: obj({ expanded: bit(0), gm: bit(0), dac: oneOf(['PERIOD', 'CLEAN', '8-BIT'], 'CLEAN'), dsp: oneOf(['B', 'C'], 'B'), led: bit(0) }), // dsp: the DSP-88's revision (3.1; missing: B, as an older song sounded) // the machine the song asks for: the EXPANDED card (section 22); the converter, PERIOD (the ISD-88's own) or CLEAN (a hi-fi card, section 20)
     // MXA-88 (src/stellate88/Mix.h, Master.h): the master section; every field optional (an old arbiter is ignored)
     mix: obj({ gain: num(-24, 24, 0), monoBass: bit(1), monoHz: num(40, 300, 120), comp: bit(1), glue: num(0, 100, 30),
       tape: num(0, 100, 20), limiter: bit(1), ceiling: num(-12, 0, -1), bits: int(4, 16, 16), dither: bit(1),

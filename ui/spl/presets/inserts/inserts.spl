@@ -1,5 +1,5 @@
 spl 2
-# INSERTS (118), each written as what differs from insert()'s default
+# INSERTS (124), each written as what differs from insert()'s default
 # (ui/spl/presets.spl). Made into ui/presets/inserts.json by node tools/presets.js
 use "presets"
 let presets = []
@@ -287,3 +287,22 @@ push(presets, insert({
   name: "MALL ATRIUM", insert: {type: "SHOEBOX", p: [90, 60, 40, 60], mix: 50},
   about: "The sound of the food court at closing time",
 }))
+
+# BBD (section 64): a bucket-brigade chip, by sound
+push(presets, insert({name: "WARM SWIRL", insert: {type: "BBD", p: [50, 50, 50, 0], mix: 50, mode: 0},
+  about: "A slow, warm chorus that thickens a pad"}))
+
+push(presets, insert({name: "QUICK SHIMMER", insert: {type: "BBD", p: [40, 45, 50, 0], mix: 50, mode: 1},
+  about: "A faster chorus with a shimmer on top"}))
+
+push(presets, insert({name: "STILL WIDE", insert: {type: "BBD", p: [50, 60, 50, 0], mix: 50, mode: 2},
+  about: "Both choruses at once: wide, and hardly moving"}))
+
+push(presets, insert({name: "DARK REPEATS", insert: {type: "BBD", p: [55, 10, 50, 45], mix: 35, mode: 3},
+  about: "Murky echoes that lose their top as they fade"}))
+
+push(presets, insert({name: "SLAP BACK", insert: {type: "BBD", p: [20, 5, 50, 10], mix: 40, mode: 3},
+  about: "One short, gritty repeat behind the note"}))
+
+push(presets, insert({name: "JET SWEEP", insert: {type: "BBD", p: [40, 80, 30, 70], mix: 60, mode: 4},
+  about: "A metallic sweep up and down"}))

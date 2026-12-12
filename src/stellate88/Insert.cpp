@@ -463,6 +463,7 @@ void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Cloc
     switch (type) {
     case INS_USER: if (mcm) mcm->setScale(c.scale, c.keyPc); user(s, L, R, n, clk, target, wk); return; // (QUANT: the song's scale)
     case INS_MULTIMODE: multimode(s, L, R, n, target, wk); return;
+    case INS_BBD: if (pks) pks->bbd.process(s.mode, p, L, R, n, target, wet, wk); return; // (section 64)
     case INS_WAH: case INS_TREMOLO: case INS_EXCITER: case INS_FORMANT: case INS_DEESSER: case INS_RINGMOD: case INS_TAPE: case INS_LOFI: case INS_VINYL:
         if (pks) pks->pk.process(type, p, L, R, n, c, target, wet);
         return;

@@ -262,6 +262,33 @@
       "cmds": [
         "sound.gm"
       ]
+    },
+    {
+      "name": "MSEG",
+      "where": "MSEG beside an envelope's fields",
+      "text": "MSEG draws the envelope as points instead of A D S R. Drag a point: across sets its time, up and down its level. T, L and C are the picked point's time, level and curve. EDIT adds or removes a point, holds at it while the key is down (SUSTAIN), marks a loop's START and END, or turns it upside down. LOOP repeats the loop, goes back and forth, or holds at the last point.",
+      "cmds": [
+        "env.mseg",
+        "menu.mseg",
+        "env.point",
+        "env.pick",
+        "env.add",
+        "env.remove",
+        "env.sus",
+        "env.ls",
+        "env.le",
+        "env.loop",
+        "env.invert"
+      ]
+    },
+    {
+      "name": "PARAPHONIC",
+      "where": "PARA and TRIG, the bottom panel's title bar",
+      "text": "PARA plays every key on a POLY track through one filter and one amp envelope, as the early paraphonic machines did. TRIG sets whether every new key starts the envelopes again, or only the first. DIVIDE is the organ way: all keys come from one top octave divided down, so they stay locked in phase.",
+      "cmds": [
+        "track.para",
+        "track.paraTrig"
+      ]
     }
   ],
   "howto": [

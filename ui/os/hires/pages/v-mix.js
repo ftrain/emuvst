@@ -37,7 +37,9 @@ function draw(r) {
   K.button('mx.smart', r.x + r.w - 208, r.y + 4, 100, 18, { cmd: 'mix.smart', label: U.mix.busy ? 'MIXING…' : 'SMART MIX', icon: U.mix.busy ? 'loop' : 'smartmix', face: U.mix.busy ? 'amber' : 'plus', disabled: !!U.mix.busy });
   const gAdd = (s.groups || []).length < (M.MAX_GROUPS || 2); // (section 35: + GROUP, in the header while there is room for one)
   if (gAdd) K.button('mx.gadd', r.x + r.w - 296, r.y + 4, 84, 18, { cmd: 'group.add', primary: true, label: 'GROUP' });
-  readouts(r.x + 96, r.y + 4, r.w - 208 - 96 - 8 - (gAdd ? 88 : 0));
+  // PLACE (section 65): where the tracks sit around the listener, a page of its own
+  K.button('mx.place', r.x + r.w - 208 - (gAdd ? 88 : 0) - 74, r.y + 4, 70, 18, { cmd: 'go.place', label: 'PLACE', icon: null });
+  readouts(r.x + 96, r.y + 4, r.w - 208 - 96 - 8 - (gAdd ? 88 : 0) - 74);
   // the strips, then the master's at the right end of the row (a console's master section); the insert editor under them
   const fxW = 250, areaW = c.w - 12 - fxW - 8, bottomH = 128, sh = c.h - bottomH - 8, stripsW = areaW - MASTER_W - 6;
   // the columns (section 35): the tracks (and a kit's pads when they are open), + TRACK when there is room, the GROUPs

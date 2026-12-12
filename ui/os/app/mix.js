@@ -143,10 +143,10 @@ C.defs('mix', [
     opts: /** @type {CommandSpec['opts']} */ ((c, a) => { const x = ins(c, a), q = x && (D.insertDef(x.type).params || [])[a.k]; return q && q.list ? q.list.slice() : null; }), // (null: no list) range: { min: 0, max: 100, step: 1, def: 50 },
     gen: (c, r) => { const x = withSlot(c, r); if (!x) return null; const q = (D.insertDef(A.inserts(c.s.tracks[x.t])[x.slot].type).params || []); return q.length ? Object.assign(x, { k: rnd(r, q.length), value: rnd(r, 101) }) : null; },
     run: (c, a) => editSlot(a, x => { const q = (D.insertDef(x.type).params || [])[a.k] || {}, p = (x.p || []).slice(); p[a.k] = clamp(a.value, q.min != null ? q.min : 0, q.max != null ? q.max : 100); return Object.assign(x, { p }); }) },
-  // an insert with modes: FILTER's LOW, BAND, HIGH; MULTIMODE's filter type (section 50: the library, by group)
+  // an insert with modes: FILTER's LOW, BAND, HIGH; MULTIMODE's filter type (section 50: the library, by group); BBD's (64)
   { id: 'insert.mode', args: { slot: 'int?', t: 'int?', value: 'int', pad: 'int?', g: 'int?' }, label: 'INSERT MODE', short: 'MODE', noIcon: 'a choice',
     when: (c, a) => { const x = ins(c, a), n = x ? A.insModes(x.type).length : 0; return n > 0 && (a.value == null || (a.value >= 0 && a.value < n)); },
-    whyNot: () => 'A FILTER or MULTIMODE insert', tip: (c, a) => { const x = ins(c, a); return x && x.type === 'MULTIMODE' ? 'The filter type' : 'Low, band or high'; },
+    whyNot: () => 'A FILTER, MULTIMODE or BBD insert', tip: (c, a) => { const x = ins(c, a); return x && x.type === 'MULTIMODE' ? 'The filter type' : x && x.type === 'BBD' ? 'Chorus, echo or flange' : 'Low, band or high'; },
     get: (c, a) => ((ins(c, a) || {}).mode || 0) | 0, opts: /** @type {CommandSpec['opts']} */ ((c, a) => { const x = ins(c, a); return x ? A.insModes(x.type) : null; }),
     needs: c => c.s.tracks.some(tr => A.inserts(tr).some(x => A.insModes(x.type).length > 0)) ? null : ['insert.add', { type: 'MULTIMODE' }],
     gen: (c, r) => { const at = /** @type {{ t: number, slot: number, value: number }[]} */ ([]); c.s.tracks.forEach((tr, t) => A.inserts(tr).forEach((x, slot) => { const n = A.insModes(x.type).length; if (n) at.push({ t, slot, value: rnd(r, n) }); })); return at.length ? at[rnd(r, at.length)] : null; },

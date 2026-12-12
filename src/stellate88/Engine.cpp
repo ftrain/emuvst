@@ -65,6 +65,8 @@ void Engine::prepare(double rate, int block) {
     for (auto& f : fx) f.prepare(sr);
     for (auto& tk : inserts) for (auto& f : tk) f.prepare(sr, true, true, true); // (the ring and the pack's programs made when a song asks: provisionRing, provisionPack)
     for (auto& e : eqs) e.prepare(sr);
+    for (auto& p : places) p.prepare(sr); // (PLACE, section 65)
+    led.prepare(sr);                       // (the LED low-pass, section 66)
     for (int t = 0; t < numTracks; ++t) { convs[t].prepare(sr, &ladders[t], t); convMode[t] = -1; }
     remixer.prepare(sr);
     // ---- the MXA-88 desk (section 35)
@@ -674,7 +676,14 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
     // rev B: a POLY track's voices share a patch: four at a time in SIMD lanes when its operators allow
     // (VoiceSimd.cpp), in the voices' order, so the sum comes out as the reference's
     const Track& tr = cur->song.tracks[size_t(t)];
-    const bool lanes = simdOn && tr.mode == MODE_POLY;
+    const bool para = paraOn(tr); // PARAPHONIC (section 63): the voices one at a time, then the shared filter and VCA
+    if (para) {
+        auto& pa = trk[size_t(t)].para;
+        pa.held = 0;
+        for (int vi = 0; vi < numVoices; ++vi) { const Voice& v = voices[size_t(t * numVoices + vi)]; pa.held += v.on && v.held; }
+        if (pa.held == 0) { pa.amp.release(); pa.men.release(); }
+    }
+    const bool lanes = simdOn && tr.mode == MODE_POLY && !para;
     Voice* group[4];
     int ng = 0, gprog = -1; // (a group's voices play one program's patch)
     for (int vi = 0; vi < numVoices; ++vi) {
@@ -694,6 +703,10 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
         if (pk > peaks[t]) peaks[t] = pk;
     }
     if (ng > 0) peaks[t] = std::max(peaks[t], renderGroup(group, ng, i0, i1));
+    if (para) { // the keys' ghosts (a steal's 4 ms) go through it too; then the one filter and the one VCA
+        for (int g = 0; g < numGhosts; ++g) { Voice& v = ghosts[size_t(t * numGhosts + g)]; if (v.on && v.layer < 0) { any = true; renderVoice(v, i0, i1); } }
+        paraShared(t, i0, i1);
+    }
     // the MANGLE operators' layers: their voices, four at a time when they can (a group: one layer of one program)
     ng = 0;
     int glayer = -1;
@@ -716,7 +729,7 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
     if (ng > 0) peaks[t] = std::max(peaks[t], renderGroup(group, ng, i0, i1));
     for (int g = 0; g < numGhosts; ++g) {
         Voice& v = ghosts[size_t(t * numGhosts + g)];
-        if (!v.on) continue;
+        if (!v.on || (para && v.layer < 0)) continue;
         any = true;
         if (padRoute && v.pad >= 0 && v.pad < 8 && ((padRoute >> v.pad) & 1)) { padAny |= 1 << v.pad; renderPadVoice(v, t, i0, i1); }
         else renderVoice(v, i0, i1);
@@ -766,6 +779,38 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
         rt.dcY[c] = y1;
     }
     if (period) cv.process(bL, bL + maxBlock, i0, i1, true);
+}
+
+// PARAPHONIC (section 63): the track's keys, summed, through its one filter (the newest key's targets) and one VCA (the
+// patch's first heard operator's envelope), each stepped a control block at a time as a voice's are
+void Engine::paraShared(int t, int i0, int i1) {
+    auto& pa = trk[size_t(t)].para;
+    const Track& tr = cur->song.tracks[size_t(t)];
+    const Patch& P = tr.sound(trk[size_t(t)].prog);
+    const Algo A = algoOf(P);
+    static const Env none;
+    const Env* ae = &none;
+    for (int k = 0; k < numOps; ++k) if (A.out[k] && P.ops[size_t(k)].type != OP_OFF) { ae = &P.ops[size_t(k)].env; break; }
+    float* L = &trackBuf[size_t(t * 2 * maxBlock)];
+    float* R = L + maxBlock;
+    if (!pa.amp.on() && pa.gain == 0) { pa.fresh = true; return; }
+    for (int i = i0; i < i1; i += eng::CTL) {
+        const int n = std::min(eng::CTL, i1 - i);
+        const double ms = n * 1000.0 / sr;
+        const float g0 = pa.gain, g1 = pa.amp.step(*ae, ms);
+        pa.men.step(P.menv, ms);
+        if (pa.filt) { pa.flt.set(pa.filt, pa.fc, pa.rr, sr, false, pa.fresh ? 0 : n, pa.shape); pa.fresh = false; }
+        const float dg = (g1 - g0) / float(n);
+        for (int j = 0; j < n; ++j) {
+            float l = L[i + j], r = R[i + j];
+            if (pa.filt) pa.flt.tick(l, r);
+            const float g = g0 + dg * float(j + 1);
+            L[i + j] = l * g;
+            R[i + j] = r * g;
+        }
+        pa.gain = g1;
+    }
+    pa.flt.flush();
 }
 
 void Engine::voiceStatus(int t, float decay) {

@@ -492,3 +492,16 @@ interface S88AppApi {
   /** a loop's length in bars or beats ('' when empty) */
   loopLen(l: LoopState): string;
 }
+interface S88AppApi {
+  /** the old instruments (os/app/vintage.js, sections 62..66): an envelope's MSEG points ([] for A D S R) */
+  msegPts(e: Env | undefined): number[][];
+  /** the point picked on an envelope ({where, k}) of n points */
+  msegPick(a: CommandArgs, n: number): number;
+  MSEG_LOOPS: string[]; PARA_MODES: string[]; PARA_TRIGS: string[]; PLACE_RENDERS: string[];
+  /** PLACE's fields: [label, min, max, default, step, tip] */
+  PLACE_FIELDS: Record<string, [string, number, number, number, number, string]>;
+  /** a track's place, its defaults filled */
+  placeOf(tr: Track | undefined): PlaceSettings;
+}
+/** where a track sits around the listener (section 65) */
+interface PlaceSettings { render: string; az: number; el: number; dist: number; doppler: number; air: number }

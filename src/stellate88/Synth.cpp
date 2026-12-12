@@ -52,6 +52,11 @@ float lfoValue(const Lfo& L, float rateAdd, double* ph, float* hold, int k, doub
 }
 
 inline void envStep(OpState& s, const Env& e, int n, float leak, double sr) {
+    if (e.m.n > 0) { // an MSEG (section 62)
+        s.env = msegStep(s.mg, e.m, s.st == 4, n * 1000.0 / sr, e.r, s.fast);
+        if (s.mg.done) { s.env = 0; s.st = 0; s.done = true; }
+        return;
+    }
     if (s.st == 1) {
         s.env += float(n / std::max(1.0, e.a * sr / 1000));
         if (s.env >= 1) { s.env = 1; s.st = 2; }
@@ -298,6 +303,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
     v.accAmt = v.accent ? P.accent / 100 * (1 + 0.3f * (layer ? 0.f : rt.accRun - 1)) : 0.f;
     v.menv = 0;
     v.mst = 1;
+    v.mmg = MsegRt();
     v.rnd = srand(t);
     v.lfoT = 0;
     v.fresh = true;
@@ -322,6 +328,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         OpState& s = v.ops[i];
         s.st = o.type == OP_OFF ? 0 : 1;
         s.env = 0;
+        s.mg = MsegRt();
         s.done = o.type == OP_OFF;
         s.o1 = s.o2 = 0;
         s.fast = false;
@@ -437,6 +444,25 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
             }
         }
     }
+    if (!drum && !layer && paraOn(tr)) { // PARAPHONIC (section 63): the key into the shared envelopes
+        auto& pa = rt.para;
+        int held = 0;
+        for (int i = 0; i < numVoices; ++i) { const Voice& o = voiceAt(t, i); held += i != vi && o.on && o.held; }
+        if (tr.paraTrig == PT_ANY || held == 0 || !pa.amp.on()) { pa.amp.trigger(); pa.men.trigger(); }
+        pa.newest = v.age;
+        if (tr.para == PARA_DIVIDE) { // every key divided down from one top octave: its phase locked to its note on the clock
+            const double now = double(sampleClock + uint64_t(std::max(0, blockPos))) / sr, hz0 = 440.0 * s88m::pow(2.0, (double(v.pitchTarget) - 69) / 12);
+            for (int i = 0; i < numOps; ++i) {
+                const Op& o = P.ops[size_t(i)];
+                OpState& s = v.ops[i];
+                s.drift = 0;
+                if (o.type != OP_OSC && o.type != OP_TABLE && o.type != OP_PD) continue;
+                const double hz = o.fixed ? o.hz : hz0 * RATIOS[o.ratio] * s88m::pow(2.0, o.fine / 1200);
+                const double ph = hz * now - std::floor(hz * now);
+                for (int u = 0; u < 8; ++u) s.ph[u] = s.prev[u] = ph;
+            }
+        }
+    }
     v.spOn = false;
     v.graceAt = 0;
     v.choirOp = voiceOp;
@@ -517,8 +543,11 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
         OpState& s = v.ops[i];
         if (P.ops[size_t(i)].type == OP_OFF) continue;
         if (s.st == 4 && !s.fast) s.st = 2;
+        if (s.mg.rel && !s.mg.tail && !s.fast) { s.mg.rel = false; } // (an MSEG let go and held again: on as if held)
+        else if (s.mg.tail && !s.fast && !s.mg.done) { const float o = s.mg.out; s.mg = MsegRt(); s.mg.from = s.mg.raw = s.mg.out = o; } // (from where it fell to)
     }
     if (v.mst == 3) v.mst = 2;
+    if (v.mmg.rel) { const float o = v.mmg.out; v.mmg = MsegRt(); v.mmg.from = v.mmg.raw = v.mmg.out = o; }
     v.graceAt = 0;
     if (v.spOn) { // the next word, sung straight on from this one (legato: one breath, the tract gliding)
         {
@@ -628,16 +657,20 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     float* opLv = b.opLv;
     float* opPan = b.opPan;
     double opHz[4] = {};
-    const float slop = clampf(P.slop, 0, 100) / 100;
+    // PARAPHONIC (section 63): its carriers gated by the key, its filter and envelopes the track's (DIVIDE: no drift)
+    const bool para = paraOn(tr) && v.layer < 0 && v.pad < 0;
+    const float slop = para && tr.para == PARA_DIVIDE ? 0.f : clampf(P.slop, 0, 100) / 100;
     const float envK = v.card.envScale(slop);
     const double esr = sr * envK; // the voice card's envelope times: every time is scaled by envK
     const double dt = n / sr;
     v.lfoT += dt;
     // the mod envelope; an accent makes its decay shorter (the acid line's accent)
     const float menvD = P.menv.d * (v.accent ? 1 - 0.6f * clampf(v.accAmt, 0, 1) : 1.f);
-    if (v.mst == 1) { v.menv += float(n / std::max(1.0, P.menv.a * esr / 1000)); if (v.menv >= 1) { v.menv = 1; v.mst = 2; } }
+    if (P.menv.m.n > 0) v.menv = msegStep(v.mmg, P.menv.m, v.mst == 3, n * 1000.0 / esr, P.menv.r, false); // (an MSEG, section 62)
+    else if (v.mst == 1) { v.menv += float(n / std::max(1.0, P.menv.a * esr / 1000)); if (v.menv >= 1) { v.menv = 1; v.mst = 2; } }
     else if (v.mst == 2) v.menv += (P.menv.s / 100 - v.menv) * float(1 - v.mMenv.exp(-4.6 * n / std::max(1.0, menvD * esr / 1000)));
     else v.menv -= v.menv * float(1 - v.mMenv.exp(-4.6 * n / std::max(1.0, P.menv.r * esr / 1000)));
+    if (para) v.menv = rt.para.men.v; // (the shared one)
     double pitch = rt.bend + v.card.semis((double(sampleClock - cardOrigin) + i) / sr, slop); // (the cards' drift on the clock since PLAY)
     double rpitch = 0; // the voice's PITCH routes alone (an operator's PITCH MOD scales them for it, section 31)
     float cut = 0, res = 0, drv = 0, tpos = 0, tposY = 0, tposZ = 0, fm = 1, pan = 0, vol = 1, bend = 0, det = 0, pw = 0, vowel = 0, ageMod = 0, sstart = 0;
@@ -791,6 +824,11 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         b.shape = clampd(P.fshape, 0, 127) / 127;
         b.ramp = v.fresh ? 0 : n;
     }
+    if (para) { // the newest key's voice sets the shared filter; none runs in a voice
+        auto& pa = rt.para;
+        if (v.age == pa.newest) { pa.filt = filt; if (filt) { pa.fc = float(b.fc); pa.rr = float(b.rr); pa.shape = float(b.shape); } }
+        filt = 0;
+    }
     const float drive = 1 + clampf(drvBase + drv, 0, 127) / 127 * 6;
     b.drive = drive;
     bool alive = false;
@@ -810,7 +848,13 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             if (!s.done && A.out[k]) alive = true;
             opLv[k] = s.done ? 0 : o.level / 100 * (1 - o.vel / 100 * (1 - v.vel)) * ol[k] * s.gain;
         } else {
-            envStep(s, o.env, n, leak, esr);
+            if (para && A.out[k]) { // a key's gate: open in 2 ms; let go, shut in 8 ms (the last keys ring on through the shared release)
+                if (s.st == 1 || s.st == 2) s.env = std::min(1.f, s.env + float(n / (0.002 * sr)));
+                else if (s.st == 4 && (s.fast || rt.para.held > 0 || !rt.para.amp.on())) {
+                    s.env -= float(n / (0.008 * sr));
+                    if (s.env <= 0) { s.env = 0; s.st = 0; s.done = true; }
+                }
+            } else envStep(s, o.env, n, leak, esr);
             if (!s.done && A.out[k]) alive = true;
             opLv[k] = o.level / 100 * std::max(s.env, s.done ? 0 : leak * 4) * (1 - o.vel / 100 * (1 - v.vel)) * ol[k] * s.gain;
         }

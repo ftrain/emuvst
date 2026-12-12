@@ -52,12 +52,39 @@ const toggle = (/** @type {number} */ k, /** @type {string} */ key, /** @type {s
 /** @param {string} key @param {string} [label] */
 const pRow = (key, label) => PLIST[key] ? { pick: 'patch.value', args: { key }, label: label || SL().PF[key][0] } : { bar: 'patch.value', args: { key }, label: label || SL().PF[key][0], col: 'amber', o: fmtOf(SL().PF, key) ? { fmt: fmtOf(SL().PF, key) } : {} };
 /** @type {S88LoApi['soundEnvRows']} */
-const envRows = (where, k, e) => [
-  { h: 34, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => { G.well(x, y, w, h, 'well'); const tot = (e.a || 0) + (e.d || 0) + (e.r || 0) + 300, sx = (/** @type {number} */ v) => Math.round(x + 2 + v / tot * (w - 5)), top = y + 3, bot = y + h - 3, sy = Math.round(bot - (bot - top) * (e.s || 0) / 100);
-    const pts = [[x + 2, bot], [sx(e.a || 0), top], [sx((e.a || 0) + (e.d || 0)), sy], [sx((e.a || 0) + (e.d || 0) + 300), sy], [sx(tot), bot]]; G.alpha(0.45); G.fillPoly(pts, 't3'); G.alpha(1); G.poly(pts, 'wellHi', 1); } },
-  { row: ['a', 'd'].map(key => ({ bar: 'env.value', args: { where, k, key }, label: { a: 'ATTACK', d: 'DECAY' }[key], col: 't3', o: { fmt: SL().ENVF[key][4] } })) },
-  { row: ['s', 'r'].map(key => ({ bar: 'env.value', args: { where, k, key }, label: { s: 'SUSTAIN', r: 'RELEASE' }[key], col: 't3', o: { fmt: SL().ENVF[key][4] } })) },
-];
+const envRows = (where, k, e) => {
+  const seg = where === 'op' || where === 'menv', A = window.S88App, ps = A.msegPts(/** @type {Env} */ (e)), a = { where, k };
+  if (seg && ps.length) return msegRows(a, /** @type {Env} */ (e), ps);
+  return /** @type {LoRow[]} */ ([
+    { h: 34, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => { G.well(x, y, w, h, 'well'); const tot = (e.a || 0) + (e.d || 0) + (e.r || 0) + 300, sx = (/** @type {number} */ v) => Math.round(x + 2 + v / tot * (w - 5)), top = y + 3, bot = y + h - 3, sy = Math.round(bot - (bot - top) * (e.s || 0) / 100);
+      const pts = [[x + 2, bot], [sx(e.a || 0), top], [sx((e.a || 0) + (e.d || 0)), sy], [sx((e.a || 0) + (e.d || 0) + 300), sy], [sx(tot), bot]]; G.alpha(0.45); G.fillPoly(pts, 't3'); G.alpha(1); G.poly(pts, 'wellHi', 1); } },
+    { row: ['a', 'd'].map(key => ({ bar: 'env.value', args: { where, k, key }, label: { a: 'ATTACK', d: 'DECAY' }[key], col: 't3', o: { fmt: SL().ENVF[key][4] } })) },
+    { row: ['s', 'r'].map(key => ({ bar: 'env.value', args: { where, k, key }, label: { s: 'SUSTAIN', r: 'RELEASE' }[key], col: 't3', o: { fmt: SL().ENVF[key][4] } })) },
+  ]).concat(seg ? [{ row: [B('env.mseg', a, 'MSEG', null, { col: 'select' })] }] : []);
+};
+// an MSEG (section 62): its points drawn, a button a point (the one picked lit), the picked point's time, level and curve,
+// then the loop, the sustain and loop points, invert, add and remove
+/** @param {{ where: string, k: number }} a @param {Env} e @param {number[][]} ps @returns {LoRow[]} */
+const msegRows = (a, e, ps) => {
+  const A = window.S88App, n = ps.length, pk = A.msegPick(a, n), tot = ps.reduce((s, p) => s + Math.max(0, p[0]), 0) + Math.max(100, e.r || 0);
+  const P = (/** @type {string} */ key, /** @type {string} */ label, /** @type {number} */ min, /** @type {number} */ max) => ({ bar: 'env.point', args: Object.assign({ i: pk, key }, a), label, col: 't3', o: { min, max, fmt: key === 't' ? SL().ENVF.a[4] : undefined } });
+  return [
+    { h: 34, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => { G.well(x, y, w, h, 'well'); const top = y + 3, bot = y + h - 3, sy = (/** @type {number} */ l) => Math.round(bot - (bot - top) * (e.inv ? 100 - l : l) / 100);
+      let t = 0; const pts = [[x + 2, sy(0)]]; ps.forEach(p => { t += Math.max(0, p[0]); pts.push([Math.round(x + 2 + t / tot * (w - 5)), sy(p[1])]); }); pts.push([x + w - 3, sy(0)]);
+      G.poly(pts, 'wellHi', 1); pts.slice(1, -1).forEach((p, i) => { const s = i === pk ? 5 : 3; G.fill(p[0] - (s >> 1), p[1] - (s >> 1), s, s, i === pk ? 'ink' : 'wellHi'); }); } },
+    { row: ps.map((p, i) => B('env.pick', Object.assign({ i }, a), String(i + 1), null, { col: 'select' })) },
+    P('t', 'TIME', 0, 30000), P('l', 'LEVEL', 0, 100), P('c', 'CURVE', -100, 100),
+    { pick: 'env.loop', args: a, label: 'LOOP' },
+    { row: [B('env.sus', a, 'SUS', null, { col: 'select' }), B('env.ls', a, 'START', null, { col: 'select' }), B('env.le', a, 'END', null, { col: 'select' }), B('env.invert', a, 'INVERT', null, { col: 'select' })] },
+    { row: [B('env.add', a, 'ADD', 'plus'), B('env.remove', a, 'REMOVE', 'trash'), B('env.mseg', a, 'MSEG', null, { col: 'select' })] },
+  ];
+};
+LO.opts['env.loop'] = () => window.S88App.MSEG_LOOPS.slice();
+LO.gets['env.loop'] = a => { const e = a.where === 'menv' ? V.patch().menv : (V.patch().ops[a.k] || {}).env; return Math.max(0, window.S88App.MSEG_LOOPS.indexOf((e && e.loop) || 'NONE')); };
+LO.opts['track.para'] = () => window.S88App.PARA_MODES.slice();
+LO.gets['track.para'] = () => Math.max(0, window.S88App.PARA_MODES.indexOf((V.tr() || {}).para || 'OFF'));
+LO.opts['track.paraTrig'] = () => window.S88App.PARA_TRIGS.slice();
+LO.gets['track.paraTrig'] = () => Math.max(0, window.S88App.PARA_TRIGS.indexOf((V.tr() || {}).paraTrig || 'ANY'));
 LO.soundEnvRows = envRows; // (MOD's envelope is the same rows)
 
 // ======================================================================= SOUND
@@ -202,15 +229,17 @@ function voice(r, p) {
     { head: 'THE FILTER' }, pRow('filter'), pRow('cut', 'CUTOFF'), pRow('res', 'RESONANCE'), ...(D.filterShape(V.patch().filter) ? [pRow('fshape', D.filterShape(V.patch().filter))] : []), pRow('fenv', 'ENVELOPE'), pRow('drive'), pRow('keytrack', 'KEY TRACKING'),
     { head: 'THE VOICE' }, pRow('level'), pRow('width'), pRow('panMode', 'SPREAD'), drum ? pRow('choke') : pRow('age'), pRow('slop', 'VOICE CARDS'),
     { head: 'THE DAC' }, pRow('bits'), pRow('rate'), pRow('law'), { pick: 'track.dac', label: 'DAC' }, { pick: 'machine.dac', label: 'SONG DAC' },
+    { row: [B('machine.led', {}, 'LED FILTER', null, { col: 'amber', ink: 'ink' })] },
+    ...(V.tr().mode === 0 ? [{ head: 'PARAPHONIC' }, { pick: 'track.para', label: 'PARA' }, { pick: 'track.paraTrig', label: 'TRIGGER' }] : []),
     ...(drum ? [] : [{ head: 'THE TUNING' }, { pick: 'track.tuning', label: 'TUNING' }]),
   ]);
 }
 
 LO.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tab: 'more', hi: 'sound', tip: 'Operators, algorithm, filter',
   views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'sound.gm', 'lo.sheet', 'program.keep', 'program.edit', 'program.remove'] },
-    { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.value', 'lo.sheet', 'lo.card', 'mangle.*', 'aud.loop', 'aud.kind'] }, // (mangle.*: an operator's MANGLE tab)
+    { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.*', 'lo.sheet', 'lo.card', 'mangle.*', 'aud.loop', 'aud.kind'] }, // (mangle.*: an operator's MANGLE tab)
     { key: 'algo', name: 'ALGO', covers: ['sound.algo'] },
-    { key: 'voice', name: 'VOICE', covers: ['patch.value', 'machine.dac', 'track.dac', 'track.tuning'] },
+    { key: 'voice', name: 'VOICE', covers: ['patch.value', 'machine.dac', 'machine.led', 'track.dac', 'track.tuning', 'track.para', 'track.paraTrig'] },
     ...(LO.VOICE_VIEWS || [])], // (a VOICE operator's choir director: lo-voice.js)
   draw(r, p) { const v = LO.viewOf('sound'); if (v === 'op') operator(r, p); else if (v === 'algo') algorithm(r, p); else if (v === 'voice') voice(r, p); else if (LO.voiceView && LO.voiceView(r, p, v)) { /* the choir director's */ } else main(r, p); } });
 })();

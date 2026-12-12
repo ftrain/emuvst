@@ -8705,3 +8705,102 @@ Tests: tests/s88filters.cpp (ctest s88filters: every type at five SHAPEs and two
 noise, an impulse and a cutoff thrown every block or moved at audio rate, silent after, the low-passes passing
 100 Hz and cutting 8 kHz, each type's own promise, mono split to stereo exact); tests/ui (the picker's headings and
 its mapping on both screens, MULTIMODE's MODE).
+
+## 62. MSEG: an envelope drawn as points (2026-12-12)
+
+Any envelope but a TABLE's MORPH one (an operator's, which on a carrier is the amp's, and the mod envelope) may be
+drawn as up to sixteen points in place of A D S R. Missing points: A D S R as before, so every song and preset sounds
+the same (s88golden unchanged).
+
+**The JSON** (on the envelope, beside `a d s r`): `pts` [[ms, level 0..100, curve -100..100], ...], each the leg *to*
+that point from the one before (the first from 0); `sus` the point held while the key is down (-1 none); `ls`, `le` the
+loop's start and end points; `loop` NONE, REPEAT, ALTERNATE or HOLD; `inv` 1 turns the output upside down (1 - level).
+Model.cpp `msegFrom`; a REPEAT or ALTERNATE loop without `ls < le` is NONE.
+
+**The walk** (Mseg.h `msegStep`, at control rate). A leg's shape is `(1 - e^(-kx)) / (1 - e^(-k))`, k = curve x 6:
+0 straight, + rises fast then levels, - the reverse. With the key down: REPEAT jumps from `le` back to `ls` and walks
+on; ALTERNATE walks back down the loop's legs to `ls` and up again (a triangle, as the old FM chips' alternate mode);
+HOLD walks past `sus` to the last point and stays. Else it stops at `sus` (or the last point). Let go: on from the
+point after the sustain (or after the loop's end) through the rest; with none, it falls away over R (12 ms when stolen).
+The end of the last leg after the key is up ends the voice, as A D S R's release does.
+
+**On the screens.** HI-RES: MSEG beside an envelope's fields turns it on (two points from A D S R) and off; the well
+shows the points (the sustain point a line, the loop shaded); a point dragged across sets its time, up and down its
+level; T, L, C its fields, LOOP, and EDIT's menu: ADD, REMOVE, SUSTAIN HERE, LOOP START, LOOP END, INVERT. LO-RES: the
+same as rows (a button a point). Commands `env.mseg`, `env.point`, `env.pick`, `env.add`, `env.remove`, `env.sus`,
+`env.ls`, `env.le`, `env.loop`, `env.invert` (os/app/vintage.js).
+
+## 63. PARAPHONIC: many oscillators, one filter (2026-12-12)
+
+A POLY track may be PARAPHONIC (`para`: OFF, PARA, DIVIDE): each key still has its own oscillators (operators), but they
+sum into ONE filter, ONE amp envelope and ONE VCA, as the string machines and the early paraphonic synthesizers did.
+`paraTrig` ANY (each new key starts the shared envelopes again) or FIRST (only a key struck with none held: legato
+keys join the envelope where it is, no attack of their own).
+
+**How** (Synth.cpp, Engine.cpp `paraShared`): a voice's own envelopes gate its oscillators (2 ms open, 8 ms close); the
+track's shared amp envelope (the first sounding carrier's settings) and mod envelope (the patch's) step once a block;
+the newest key's filter settings (type, cutoff with its keytrack, resonance, SHAPE) set the one filter, which runs on
+the sum. The voices' own filters are off. SIMD lanes are off on such a track.
+
+**DIVIDE**: the organ's way: every key's oscillators take their phase from one top-octave clock (the phase at the
+moment a key is struck is the global time x its frequency), so keys an octave apart are locked in phase whenever
+struck; the voice cards' drift is off. ENSEMBLE (an insert or send) is its chorus.
+
+**On the screens.** HI-RES SOUND, the bottom panel's title bar: PARA and TRIG (`track.para`, `track.paraTrig`).
+LO-RES SOUND, VOICE: PARAPHONIC. Not on MONO or DRUMS (Model.cpp turns it off there).
+
+## 64. BBD: a bucket-brigade delay chip (2026-12-12)
+
+An insert, `BBD` (appended to the inserts, 48 a slot): a model of an analog charge-transfer delay line, the chip in the
+old choruses and echoes. **The physics** (Bbd.h): N stages clocked at fc delay by N / (2 fc); a longer delay on the
+same chip means a slower clock, so a narrower band (the band is 0.38 fc, behind the output's anti-alias filter). Each
+side of the line has a 4-pole Butterworth anti-alias filter at the band; a 2:1 compander (a compressor before, an
+expander after, 4 ms attack, 40 ms release) breathes; the line soft-saturates; the clock leaks a whine (folded below
+the sample rate) and the line a hiss, both under the compander.
+
+**The modes** (`mode`): CHORUS I (256 stages, a slow triangle), CHORUS II (faster, deeper), I+II (both at once: wide,
+nearly still), ECHO (4096 stages, 30..700 ms, REGEN feeding back through the dark line), FLANGE (1024 stages, 0.3..10
+ms, REGEN as resonance). The chorus wet goes + left and - right (the old units' stereo). **The settings**: TIME, DEPTH,
+RATE, REGEN; MIX as every insert's. Presets by sound: WARM SWIRL, QUICK SHIMMER, STILL WIDE, DARK REPEATS, SLAP BACK,
+JET SWEEP.
+
+## 65. PLACE: a track in space (2026-12-12)
+
+Each track may sit somewhere around the listener (`place`: `render` OFF, PHONES or SPEAKERS; `az` -180..180 degrees,
+0 ahead, 90 right; `el` -90..90; `dist` 0.5..50 m; `doppler`; `air`). OFF: the pan as before. PLACE runs where the pan
+would (Process.cpp), on the track's mono sum.
+
+**PHONES**, binaural, parametric (Spatial.h, nothing downloaded): the far ear late by a sphere's ITD, (a/c)(theta +
+sin theta) for a head of 8.75 cm (0.66 ms at 90 degrees); a head-shadow shelf on each ear (one pole, one zero, the zero
+moving with the ear's angle: the near ear brighter, the far one darker, the lows nearly equal); a pinna notch, 8 kHz
+moved by the elevation; behind, a little duller. **SPEAKERS**, a widener in the way of the early-90s arcade boards'
+spatial chips: inside the pair (+-30 degrees) a constant-power pan; beyond, the far speaker gets the sound inverted,
+0.25 ms late and low-passed (a cancellation that throws the image past the speaker). **Distance**: 1 / distance past
+1 m; AIR a low-pass from 20 kHz falling past 4 m; DOPPLER the distance as delay (distance / 343 m/s), so a moving
+track bends in pitch. AZIMUTH, ELEVATION and DISTANCE are destinations (TRACK AZIMUTH, TRACK ELEVATION, TRACK
+DISTANCE): lanes and routes move them.
+
+**On the screens.** HI-RES: PLACE from MIX's header, a page: the room from above, the track's dot dragged round the
+head, its fields and switches (`place.render`, `place.value`, `place.doppler`, `place.air`, `place.reset`). LO-RES: the
+PLACE card of MORE.
+
+## 66. The chips' filters, and the LED filter (2026-12-12)
+
+Two types appended to the filter library (section 50), group CHIPS; of the 34 none was these (MULTI 12 is the nearest,
+but its cutoff is smooth). **CHIP 12**: the early-80s 8-bit computer sound chip's multimode filter: a 12 dB
+state-variable whose cutoff is an 11-bit register (about 30 Hz + 5.86 Hz a step: two cutoffs on one step are one
+filter), resonance in 16 steps that lowers the passband as it rises, its input bent and its band path clipped unevenly
+(the chip's grit); SHAPE picks the mode, as the chip's mode bits: LOW, LOW+BAND, BAND, BAND+HIGH, HIGH, HIGH+LOW
+(a notch), all. **LED 12**: the late-80s 16-bit computer's fixed output filter: a one-pole at 4.4 kHz always, and with
+SHAPE past half the 12 dB Butterworth at 3.3 kHz the power LED switched in; CUTOFF does nothing.
+
+**The LED filter** on the master (`machine.led` 1): the same 12 dB Butterworth at 3.3 kHz on the whole output, after
+the master section. HI-RES: PLACE's OUTPUT; LO-RES: SOUND's VOICE and the PLACE card (`machine.led`).
+
+Tests: tests/s88vintage.cpp (ctest s88vintage): the MSEG's legs, curves, sustain, release legs, REPEAT, ALTERNATE,
+HOLD and INVERT, and its timing on a voice; PARA's one filter envelope (FIRST against ANY and POLY), one amp envelope,
+the keys summed into one linear filter, DIVIDE's locked phase; the BBD's delay at three stage counts and clocks, its
+band narrowing as the clock slows, the compander's 2:1 inside and unity outside, every mode as an insert; PLACE's ITD
+at 90, 30 and -90 degrees, ILD at 6 kHz and 200 Hz, the mirror, ahead identical, DOPPLER's delay, SPEAKERS' pan and
+inverted cross-feed; CHIP 12's modes, register steps and resonance, LED 12, the master's LED. tests/ui/vintage.js:
+the commands and both screens.

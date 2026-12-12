@@ -178,7 +178,7 @@ interface S88LoApi {
   rowsOf(pat: Pattern): number[];
   mangleRows(mg: Mangle[], at: { op?: number }, idp: string): LoRow[];
   /** lo-sound.js */
-  soundEnvRows(where: string, k: number, e: { a?: number; d?: number; s?: number; r?: number }): LoRow[];
+  soundEnvRows(where: string, k: number, e: Partial<Env>): LoRow[];
   /** lo-voice.js */
   VOICE_VIEWS: (LoView & { covers: string[] })[];
   voiceView(r: Rect, p: LoPage, v: string | null): boolean;

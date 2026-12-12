@@ -85,6 +85,13 @@ void XFilter::targets(int m, double fc, double r, double s, float* t) const {
         break;
     }
     case FILTER_CHAOS: t[3] = tanOf(fc * s88m::exp2((s - 0.5) * 4)); break; // the second filter, 1/4 .. 4 times the cutoff
+    case FILTER_CHIP12: { // the 11-bit register: 30 Hz + 5.86 Hz a step (the cutoff stepped), the 4-bit resonance
+        const double reg = std::clamp(std::round((fc - 30) / 5.86), 0.0, 2047.0);
+        t[0] = float(s88m::tan(PI_D * std::min(30 + reg * 5.86, top) / rate));
+        t[1] = float(std::round(std::clamp(r, 0.0, 1.0) * 15) / 15);
+        break;
+    }
+    case FILTER_LED12: t[0] = tanOf(3300); t[1] = 0; t[3] = tanOf(4400); break; // (fixed: the LED's, and the RC's)
     default: break;
     }
 }
@@ -204,6 +211,24 @@ void XFilter::prep() {
             q[7] = 1 / (1 + g * (g + k2)); q[8] = g * q[7]; q[9] = g * q[8]; q[10] = k2;
         }
         if (type == FILTER_FMCUT) q[7] = 4 * s; // octaves of cutoff per unit of input
+        break;
+    }
+    case FILTER_CHIP12: {
+        const float Q = 0.7071f * pow2f(r * 1.875f), k = 1 / Q; // (0.71 .. 2.6: the chip's resonance is never wild)
+        q[0] = 1 / (1 + g * (g + k)); q[1] = g * q[0]; q[2] = g * q[1]; q[3] = k;
+        // the mixer: LOW, LOW+BAND, BAND, BAND+HIGH, HIGH, HIGH+LOW (a notch), all three, by SHAPE
+        static const float MODE[7][3] = { { 1, 0, 0 }, { 1, 1, 0 }, { 0, 1, 0 }, { 0, 1, 1 }, { 0, 0, 1 }, { 1, 0, 1 }, { 1, 1, 1 } };
+        const int md = std::min(6, int(s * 7));
+        q[4] = MODE[md][0]; q[5] = MODE[md][1]; q[6] = MODE[md][2];
+        q[7] = 1 / (1 + 0.6f * r); // (the quirk: the resonance up, the passband down)
+        break;
+    }
+    case FILTER_LED12: {
+        const float gr = c[3];
+        q[0] = gr / (1 + gr); // the RC one-pole
+        const float k = 1.41421356f; // (Butterworth)
+        q[1] = 1 / (1 + g * (g + k)); q[2] = g * q[1]; q[3] = g * q[2]; q[4] = k;
+        q[5] = s >= 0.5f ? 1.f : 0.f; // the LED
         break;
     }
     case FILTER_CLIP12: case FILTER_DUAL12: {
@@ -395,6 +420,23 @@ float XFilter::run(int ch, float x) {
         return y;
     }
     case FILTER_LPG: { float lp, bp; svf(z, x, q[0], q[1], q[2], lp, bp); return lp * q[3]; }
+    case FILTER_CHIP12: {
+        // the input bent one way (the chip's mixer distorts loud signals), then its state-variable filter, whose band
+        // integrator clips harder one way than the other
+        const float xin = sat(0.9f * (x + 0.12f * x * x)) * (1 / 0.9f);
+        float lp, bp;
+        svf(z, xin, q[0], q[1], q[2], lp, bp);
+        z[0] = z[0] > 0 ? 1.6f * csat(z[0] * (1 / 1.6f)) : 1.2f * csat(z[0] * (1 / 1.2f));
+        const float hp = xin - q[3] * bp - lp;
+        return (q[4] * lp + q[5] * bp + q[6] * hp) * q[7];
+    }
+    case FILTER_LED12: {
+        const float y = lp1(z[0], x, q[0]);
+        if (q[5] <= 0) return y;
+        float lp, bp;
+        svf(z + 2, y, q[1], q[2], q[3], lp, bp);
+        return lp;
+    }
     case FILTER_PHASER: {
         const int n = int(q[1]);
         float v = x + q[2] * sat(z[15]); // (the loop saturates: a cutoff thrown about cannot pump it up)

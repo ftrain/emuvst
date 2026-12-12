@@ -206,6 +206,10 @@ std::vector<DestDef> build() {
     }
     // the filter's SHAPE (section 50; appended, the indexes above hold)
     put({ "", "", DS_VOICE, DC_LIN, 0, 127, F_FSHAPE, 0, 0, 0, false, "SHAPE" }, "FILTER SHAPE", "FILTER", 0, 0);
+    // PLACE (section 65; appended, the indexes above hold): where the track sits around the listener
+    put({ "", "", DS_TRACK, DC_LIN, -180, 180, F_T_PLACE, 0, 0, 0, false, "" }, "TRACK AZIMUTH", "TRACK/MIX", 0, 0);
+    put({ "", "", DS_TRACK, DC_LIN, -90, 90, F_T_PLACE, 0, 0, 0, false, "" }, "TRACK ELEVATION", "TRACK/MIX", 1, 0);
+    put({ "", "", DS_TRACK, DC_LIN, 0.5f, 50, F_T_PLACE, 0, 0, 0, false, "" }, "TRACK DISTANCE", "TRACK/MIX", 2, 0);
     return d;
 }
 } // namespace

@@ -161,7 +161,10 @@ M.FILTER_LIB = [
   ['RING 24', 'EXPERIMENTAL', 3, 'RATIO', 'A ladder whose feedback is ring-modulated. SHAPE sets the ratio'],
   ['CHAOS', 'EXPERIMENTAL', 3, 'RATIO', 'Two filters moving each other. RESONANCE brings chaos'],
   ['FM CUT', 'EXPERIMENTAL', 1, 'DEPTH', 'The input moves the cutoff at audio rate. SHAPE sets how far'],
-  ['CRUSH 24', 'EXPERIMENTAL', 3, 'CRUSH', 'A ladder with its states bit-crushed. SHAPE takes bits away']];
+  ['CRUSH 24', 'EXPERIMENTAL', 3, 'CRUSH', 'A ladder with its states bit-crushed. SHAPE takes bits away'],
+  // the chips' own (section 66, appended)
+  ['CHIP 12', 'CHIPS', 2, 'MODE', 'An 8-bit chip\'s filter: stepped cutoff, odd resonance, grit. SHAPE is the mode'],
+  ['LED 12', 'CHIPS', 1, 'LED', 'A 16-bit computer\'s fixed output filter. SHAPE turns its LED stage on']];
 M.FILTERS = M.FILTER_LIB.map(f => f[0]);
 M.TMODES = ['POLY', 'MONO', '', 'DRUMS', 'AUDIO']; // by track.mode (2 is not used; 4: clips, section 44)
 M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older song of more is folded: ui/os/doc/fold.js)
@@ -313,6 +316,7 @@ M.DESTS = (() => {
   for (let k = 1; k <= 8; ++k) { row('PAD ' + k + ' LEVEL', 'PADS', 'track', 'lin', 0, 127, 0, 0, 'DRUMS'); row('PAD ' + k + ' PAN', 'PADS', 'track', 'lin', -100, 100, 0, 0, 'DRUMS');
     for (const s of 'ABC') row('PAD ' + k + ' SEND ' + s, 'PADS', 'track', 'lin', 0, 100, 0, 0, 'DRUMS'); }
   V('FILTER SHAPE', 'FILTER', 'lin', 0, 127, 0, 0, 'SHAPE'); // (section 50; appended, as the engine's)
+  T('TRACK AZIMUTH', -180, 180); T('TRACK ELEVATION', -90, 90); T('TRACK DISTANCE', 0.5, 50); // (PLACE, section 65; appended, as the engine's)
   return d;
 })();
 M.DEST_OF_NUMBER = (() => { const m = /** @type {string[]} */ ([]); M.DESTS.forEach((x, i) => { if (x.code) m[x.code] = x.id; }); return m; })();
@@ -526,6 +530,11 @@ M.INSERT_TYPES.push({ name: 'USER', help: 'YOUR OWN EFFECT: A PROGRAM IN THE DSP
 M.INSERT_TYPES.push({ name: 'MULTIMODE', modes: M.FILTERS.slice(1), help: 'ANY FILTER OF THE LIBRARY, ON THE WHOLE TRACK', params: [
   { id: 'cutoff', label: 'CUTOFF', min: 0, max: 100, def: 60 }, { id: 'res', label: 'RESONANCE', min: 0, max: 100, def: 30 },
   { id: 'shape', label: 'SHAPE', min: 0, max: 100, def: 50 }, { id: 'drive', label: 'DRIVE', min: 0, max: 100, def: 0 }] });
+// BBD (section 64): a bucket-brigade line: its stages and clock set the delay and the band, its compander breathes
+M.INSERT_TYPES.push({ name: 'BBD', modes: ['CHORUS I', 'CHORUS II', 'I+II', 'ECHO', 'FLANGE'], mix: 50, help: 'A BUCKET-BRIGADE CHIP: DARK, NOISY, ALIVE', params: [
+  { id: 'time', label: 'TIME', min: 0, max: 100, def: 50 }, { id: 'depth', label: 'DEPTH', min: 0, max: 100, def: 50 },
+  { id: 'rate', label: 'RATE', min: 0, max: 100, def: 50 }, { id: 'regen', label: 'REGEN', min: 0, max: 100, def: 30 }] });
+M.INS_COST.BBD = 48;
 /** @type {InsertType} */ (M.INSERT_TYPES.find(x => x.name === 'COMPRESSOR')).keyed = true; // (section 35: a KEY: another track, a pad, a high-pass)
 M.MAX_INSERTS = 3;
 // ---- the MXA-88 desk (section 35): two GROUP buses; a kit pad's strip (one insert, no CHOPPER: no ring for it)

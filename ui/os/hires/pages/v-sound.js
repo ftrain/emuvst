@@ -472,6 +472,8 @@ function envBox(e, id, x, y, w, h, col, where = 'op', k = 0) {
   // the fields alone, A D S R, the corners dragged nowhere)
   const gh = h < 60 ? 0 : Math.max(14, Math.min(where === 'op' ? 30 : 60, h - 46));
   if (!gh) { const cs = K.cols(x, w, ['1fr', '1fr'], 6); ['a', 'd', 's', 'r'].forEach((key, i) => K.field(id + '.' + key, cs[i & 1][0], y + (i >> 1) * 22, cs[i & 1][1], 18, envBind(where, k, key))); return; }
+  const canSeg = where === 'op' || where === 'menv', A2 = window.S88App;
+  if (canSeg && A2.msegPts(e).length) return msegBox(e, id, x, y, w, gh, col, /** @type {'op' | 'menv'} */ (where), k);
   G.well(x, y, w, gh, 'well');
   const gid = id + '.g', dragging = K.isDrag(gid) && K.drag && K.drag.env;
   const tot = dragging ? dragging.tot : e.a + e.d + e.r + 300, sx = (/** @type {number} */ v) => Math.round(x + 2 + v / tot * (w - 5)), top = y + 3, bot = y + gh - 3, sy = Math.round(bot - (bot - top) * e.s / 100);
@@ -490,23 +492,75 @@ function envBox(e, id, x, y, w, h, col, where = 'op', k = 0) {
       const dx = Math.round(mx - d.x0), dy = Math.round(my - d.y0), ms = dx * v.tot / (w - 5), pct = -dy / Math.max(1, bot - top) * 100;
       for (const key of ENV_HANDLES[v.i - 1]) set(key, key === 's' ? v.s + pct : v[key] + ms);
     } });
-  const cs = K.cols(x, w, ['1fr', '1fr'], 6);
+  // (MSEG, section 62: the envelope as points; a TABLE's MORPH envelope stays A D S R)
+  const cs = K.cols(x, w, canSeg ? ['1fr', '1fr', 40] : ['1fr', '1fr'], 6);
   K.field(id + '.a', cs[0][0], y + gh + 4, cs[0][1], 18, envBind(where, k, 'a'));
   K.field(id + '.d', cs[1][0], y + gh + 4, cs[1][1], 18, envBind(where, k, 'd'));
   K.field(id + '.s', cs[0][0], y + gh + 26, cs[0][1], 18, envBind(where, k, 's'));
   K.field(id + '.r', cs[1][0], y + gh + 26, cs[1][1], 18, envBind(where, k, 'r'));
+  if (canSeg) K.button(id + '.mseg', cs[2][0], y + gh + 4, cs[2][1], 18, { cmd: 'env.mseg', args: { where, k }, font: 'small', col: 'select' });
+}
+// an MSEG (section 62): its points along the well (the sustain point and the loop marked), the picked one's time, level
+// and curve below; drag a point to move it (across: its time; up and down: its level)
+/** @param {Env} e @param {string} id @param {number} x @param {number} y @param {number} w @param {number} gh @param {Colour} col @param {'op' | 'menv'} where @param {number} k */
+function msegBox(e, id, x, y, w, gh, col, where, k) {
+  const A2 = window.S88App, ps = A2.msegPts(e), n = ps.length, a = { where, k }, pk = A2.msegPick(a, n);
+  G.well(x, y, w, gh, 'well');
+  const gid = id + '.g', dragging = K.isDrag(gid) && K.drag && K.drag.env;
+  const tot = dragging ? dragging.tot : ps.reduce((s, p) => s + Math.max(0, p[0]), 0) + Math.max(100, e.r || 0), top = y + 3, bot = y + gh - 3;
+  const sx = (/** @type {number} */ v) => Math.round(x + 2 + v / Math.max(1, tot) * (w - 5)), lv = (/** @type {number} */ l) => (e.inv ? 100 - l : l);
+  const sy = (/** @type {number} */ l) => Math.round(bot - (bot - top) * lv(l) / 100);
+  /** @type {number[][]} */
+  const xy = [];
+  let t = 0;
+  ps.forEach(p => { t += Math.max(0, p[0]); xy.push([sx(t), sy(p[1])]); });
+  /** @type {number[][]} */
+  const line = [[x + 2, sy(0)]];
+  let px = x + 2, pl = 0;
+  ps.forEach((p, i) => { const c = (p[2] || 0) / 100 * 6, x1 = xy[i][0];
+    for (let q = 1; q <= 8; ++q) { const u = q / 8, sh = Math.abs(c) < 1e-3 ? u : (1 - Math.exp(-c * u)) / (1 - Math.exp(-c)); line.push([Math.round(px + (x1 - px) * u), sy(pl + (p[1] - pl) * sh)]); }
+    px = x1; pl = p[1]; });
+  line.push([sx(tot), sy(0)]);
+  for (let q = 1; q < 4; ++q) G.fill(x + Math.round(q * w / 4), y + 1, 1, gh - 2, 'wellLine');
+  if (e.ls != null && e.ls >= 0 && e.le != null && e.le > e.ls && xy[e.le]) { G.alpha(0.25); G.fill(xy[e.ls][0], y + 1, Math.max(1, xy[e.le][0] - xy[e.ls][0]), gh - 2, 'select'); G.alpha(1); }
+  if (e.sus != null && e.sus >= 0 && xy[e.sus]) G.fill(xy[e.sus][0], y + 1, 1, gh - 2, 'amber');
+  G.alpha(0.45); G.fillPoly(line.concat([[sx(tot), bot], [x + 2, bot]]), col); G.alpha(1);
+  G.poly(line, 'wellHi', 1);
+  const near = (/** @type {number} */ mx, /** @type {number} */ my) => { let b = 0, bd = 1e9; xy.forEach((p, i) => { const dd = Math.abs(p[0] - mx) + Math.abs(p[1] - my) * 0.5; if (dd < bd) { bd = dd; b = i; } }); return b; };
+  xy.forEach((p, i) => { const s = i === pk ? 5 : 3; G.fill(p[0] - (s >> 1), p[1] - (s >> 1), s, s, i === pk ? 'ink' : 'wellHi'); });
+  K.region(x, y, w, gh, { id: gid, cmd: 'env.point', cursor: 'hand', tip: 'Drag a point: across, its time; up and down, its level',
+    down: (mx, my) => { const d = /** @type {KitDrag} */ (K.drag), i = near(mx, my); C.exec('env.pick', { where, k, i }); d.env = { i, tot, t: ps[i][0], l: ps[i][1] }; },
+    move: (mx, my) => {
+      const d = /** @type {KitDrag} */ (K.drag), v = d.env; if (!v || !ps[v.i]) return;
+      const ms = Math.round(mx - d.x0) * v.tot / (w - 5), pct = -Math.round(my - d.y0) / Math.max(1, bot - top) * 100 * (e.inv ? -1 : 1);
+      C.exec('env.point', { where, k, i: v.i, key: 't', value: clamp(Math.round(v.t + ms), 0, 30000) });
+      C.exec('env.point', { where, k, i: v.i, key: 'l', value: clamp(Math.round(v.l + pct), 0, 100) });
+    } });
+  const pb = (/** @type {string} */ key, /** @type {string} */ label) => /** @type {any} */ (Object.assign(C.bind('env.point', { where, k, i: pk, key }), { label, lw: 14, min: key === 'c' ? -100 : 0, max: key === 't' ? 30000 : 100, def: key === 'l' ? 100 : key === 't' ? 100 : 0, fmt: key === 't' ? ENVF.a[4] : undefined }));
+  // (a card is narrow: the point's time and level, MSEG; its curve, the loop, and the rest in EDIT's menu)
+  const r1 = K.cols(x, w, ['1fr', '1fr', 44], 4), ry = y + gh + 4, y2 = y + gh + 26;
+  K.field(id + '.pt', r1[0][0], ry, r1[0][1], 18, pb('t', 'T'));
+  K.field(id + '.pl', r1[1][0], ry, r1[1][1], 18, pb('l', 'L'));
+  K.button(id + '.mseg', r1[2][0], ry, r1[2][1], 18, { cmd: 'env.mseg', args: a, font: 'small', col: 'select' });
+  K.field(id + '.pc', r1[0][0], y2, r1[0][1], 18, pb('c', 'C'));
+  K.pick(id + '.loop', r1[1][0], y2, r1[1][1], 18, /** @type {PickOpts} */ (Object.assign(C.bind('env.loop', a), { label: undefined, opts: A2.MSEG_LOOPS.map(l => ({ label: l })), short: (/** @type {number} */ v) => ['NONE', 'REPEAT', 'ALT', 'HOLD'][v] || 'NONE' })));
+  K.menuButton(id + '.edit', r1[2][0], y2, r1[2][1], 18, { cmd: 'menu.mseg', label: 'EDIT', icon: null, font: 'small', menuW: 170,
+    items: () => /** @type {MenuItem[]} */ (['env.add', 'env.remove', 'env.sus', 'env.ls', 'env.le', 'env.invert'].map(cmd => ({ cmd, args: a }))) });
 }
 V.envBox = envBox;
 
 // ======================================================================= the voice
 /** @param {Track} tr @param {Patch} pt @param {number} x @param {number} y @param {number} w @param {number} h @param {boolean} drum */
 function voice(tr, pt, x, y, w, h, drum) {
-  const r = K.panel(x, y, w, h, 'VOICE · GLIDE · FILTER · DAC', { col: 'g3', icon: 'pSound', right: 190 });
+  const r = K.panel(x, y, w, h, 'VOICE · GLIDE · FILTER · DAC', { col: 'g3', icon: 'pSound', right: drum ? 190 : 394 });
   if (!drum) { // the track's tuning (2b.4), in the panel's title bar: SONG, a built-in, or a Scala file
     const tt = tr.tuning, song = (M.song.tuning || {}).name || (M.mts ? 'MTS-ESP' : 'EQUAL');
     const topts = V.tuningOpts(tt, { label: 'SONG: ' + song, tip: 'The song\'s tuning (on CHORDS)' });
     K.pick('v.tuning', x + w - 190, y + 2, 150, 15, Object.assign(C.bind('track.tuning', {}, { label: 'TUNING', lw: 48 }), { opts: topts, menuW: 160, short: (/** @type {number} */ v) => v === 0 ? 'SONG' : topts[v].label })); // (a long one: its name, small)
     K.button('v.scl', x + w - 36, y + 2, 30, 15, { cmd: 'tuning.import', args: { where: 'track' }, label: 'SCL', icon: null, font: 'small' });
+    // PARAPHONIC (section 63): every key through one filter and one amp; its trigger
+    K.pick('v.para', x + w - 392, y + 2, 104, 15, /** @type {PickOpts} */ (Object.assign(C.bind('track.para', {}, { label: 'PARA', lw: 34 }), { opts: [{ label: 'OFF', tip: 'A voice a key, each its own filter' }, { label: 'PARA', tip: 'Every key through one filter and amp' }, { label: 'DIVIDE', tip: 'An organ: one top octave, divided down' }] })));
+    K.pick('v.paraTrig', x + w - 284, y + 2, 92, 15, /** @type {PickOpts} */ (Object.assign(C.bind('track.paraTrig', {}, { label: 'TRIG', lw: 32 }), { opts: [{ label: 'ANY', tip: 'Each new key starts the envelopes' }, { label: 'FIRST', tip: 'Only the first key starts them' }] })));
   }
   const g = K.grid(r.x, r.y, r.w, r.h, 7, 3, 10);
   /** @param {string} id @param {Rect} cc @param {string} key @param {object} [extra] */
