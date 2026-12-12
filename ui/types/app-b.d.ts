@@ -443,11 +443,16 @@ interface S88AppApi {
   };
   /** GENRE DESIGN's themes and variations, its form: the lists, and a sequence's text and name (t a theme, v 0 it, k its variation k) */
   designGenreSeq: {
-    VIEWS: string[]; VAR_KINDS: string[]; VAR_N: Record<string, [number, number, number]>; ROLES: string[]; SEC_BARS: number[]; SEC_REPS: number[]; SEC_KEEP: number[];
+    VIEWS: string[]; SEQS: string[]; VAR_KINDS: string[]; DRUM_KINDS: string[]; kindsOf(t: number): string[]; EACH: number[]; EACH_NAMES: string[]; CURVES: string[]; LIFTS: string[]; VAR_N: Record<string, [number, number, number]>; ROLES: string[]; SEC_BARS: number[]; SEC_REPS: number[]; SEC_KEEP: number[];
     varsOf(g: BandGenre, t: number): BandVar[]; seqText(g: BandGenre, t: number, v: number): string; seqName(g: BandGenre, t: number, v: number): string; secsOf(g: BandGenre): BandGenreSection[];
   };
   /** the song HEAR IT makes at GENRE DESIGN's seed: its sections, bars, tempo, and each theme's variation (0 the theme) */
-  designGenreForm(): { bpm: number; total: number; secs: { role: string; start: number; bars: number; vars: number[] }[] } | null;
+  designGenreForm(): BandFormShown | null;
+  /** a genre's rules for a seed, as its code (SPL) chooses them: null with no code */
+  genreRules(g: BandGenre | null, seed: number): Promise<BandRules | null>;
+  /** the rules of the genre being designed at its seed (worked out again when either changed); what its code said last */
+  designGenreRules(): Promise<BandRules | null>;
+  designGenreCodeState(): { error: string; line: number; busy: boolean; out: string[] };
   /** THE GM CARD (os/app/gm.js, section 58): the card as the engine has it, or null when out */
   gmCard(): any;
   /** the GM program a sound plays (0..127, 128 the kit), -1 when none */

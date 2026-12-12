@@ -89,6 +89,8 @@ interface S88ScreenApi {
   rollOverlay(g: { X: (s: number) => number, Y: (n: number) => number | null, rh: number, sw: number }): void;
   /** DESIGN's GENRE DESIGN, drawn (hires/pages/v-design-genre.js): the genres to open, and the genre being designed */
   designGenre: { list(x: number, y: number, w: number, h: number): void; draw(x: number, y: number, w: number, h: number): void };
+  /** SPL's code editor's colours by kind and its keys (v-design.js), for GENRE DESIGN's CODE too */
+  splCode: { INKS: Colour[]; codeKey(e: KeyboardEvent, ed: KitEdit): boolean };
   // (v-notes.js)
   /** a mangle chain and the selected mangle's settings; returns the height it took past its first row */
   mangleStrip(tr: Track, list: Mangle[], x0: number, y0: number, w: number, at?: HiMangleAt, opts?: HiMangleStripOpts): number;

@@ -137,37 +137,119 @@ A.DESIGN_GENRE = { LANES, LANE_NAMES, THEMES, MEMBERS, ROWS, KEYS, DEGREES, SECT
 // ======================================================================= themes and their variations; the song's rules
 // A sequence is a theme (v 0) or one of its variations (v k: vars[t][k - 1]). A variation worked out from the theme
 // (UP SHIFT THIN ORN REV) follows the theme; one edited on the grid becomes EDIT, its own text.
-const VIEWS = ['PARTS', 'THEMES', 'SONG', 'ABOUT'];
-const VAR_KINDS = ['UP', 'SHIFT', 'THIN', 'ORN', 'REV', 'EDIT'], VAR_MAX = 6;
-const VAR_N = /** @type {Record<string, [number, number, number]>} */ ({ UP: [-7, 7, 2], SHIFT: [0, 31, 2], THIN: [1, 4, 2], ORN: [1, 4, 1], REV: [0, 0, 0], EDIT: [0, 0, 0] }); // (n's range, its start)
+const VIEWS = ['PARTS', 'THEMES', 'SONG', 'RULES', 'CODE', 'ABOUT'];
+// the sequences: the three themes (t 0..2) and the drums (t 3)
+const SEQS = ['BASS', 'KEYS', 'LEAD', 'DRUMS'];
+const VAR_KINDS = ['UP', 'SHIFT', 'THIN', 'ORN', 'REV', 'EDIT'], DRUM_KINDS = ['SHIFT', 'THIN', 'FILL', 'REV', 'EDIT'], VAR_MAX = 6;
+const kindsOf = (/** @type {number} */ t) => t === 3 ? DRUM_KINDS : VAR_KINDS;
+const VAR_N = /** @type {Record<string, [number, number, number]>} */ ({ UP: [-7, 7, 2], SHIFT: [0, 31, 2], THIN: [1, 4, 2], ORN: [1, 4, 1], FILL: [1, 4, 1], REV: [0, 0, 0], EDIT: [0, 0, 0] }); // (n's range, its start)
+// the rules a song keeps (RULES): how often the variations change, the energy curve, the key change
+const EACH = [0, 1, 2, 4], EACH_NAMES = ['SECTION', 'BAR', '2 BARS', '4 BARS'];
+const CURVES = ['AUTO', 'RISE', 'FALL', 'ARC', 'WAVE', 'FLAT'], LIFTS = ['AUTO', 'NONE', 'UP 1', 'UP 2', 'UP 3'];
 const ROLES = ['INTRO', 'VERSE', 'CHORUS', 'BRIDGE', 'BUILD', 'DROP', 'BREAK', 'HEAD', 'SOLO', 'TAG', 'OUTRO'];
 const SEC_BARS = [0, 1, 2, 4, 8, 12, 16, 24, 32], SEC_REPS = [1, 2, 3, 4], SEC_KEEP = [100, 75, 50, 25], SEC_MAX = 24;
 /** @param {BandGenre} g @param {number} t @returns {BandVar[]} */
 const varsOf = (g, t) => (g.vars || [])[t] || [];
 /** @param {number} t @param {number} v */
-const hasSeq = (t, v) => { const g = draft(); return !!g && t >= 0 && t < 3 && v >= 0 && v <= varsOf(g, t).length; };
-/** a sequence's text @param {BandGenre} g @param {number} t @param {number} v */
-const seqText = (g, t, v) => { const th = fitT(g, g.themes[t]), q = v ? varsOf(g, t)[v - 1] : null; const b = /** @type {any} */ (band()); return q && b.varText ? b.varText(th, q, stepsOf(g)) : th; };
+const hasSeq = (t, v) => { const g = draft(); return !!g && t >= 0 && t < 4 && v >= 0 && v <= varsOf(g, t).length; };
+/** the drums as a text (lanes, each its steps) @param {BandGenre} g */
+const drumText = g => { const n = stepsOf(g); return LANES.split('').filter(k => g.drums && /[xX]/.test(g.drums[k] || '')).map(k => k + fit(g.drums[k], n)).join(''); };
+/** a sequence's text: a theme's steps, or the drums' lanes @param {BandGenre} g @param {number} t @param {number} v */
+const seqText = (g, t, v) => { const q = v ? varsOf(g, t)[v - 1] : null, b = /** @type {any} */ (band());
+  if (t === 3) { const d = drumText(g); return q && b.varDrums ? b.varDrums(d, q, stepsOf(g)) : d; }
+  const th = fitT(g, g.themes[t]); return q && b.varText ? b.varText(th, q, stepsOf(g)) : th; };
 /** its name @param {BandGenre} g @param {number} t @param {number} v */
-const seqName = (g, t, v) => { const q = v ? varsOf(g, t)[v - 1] : null, b = /** @type {any} */ (band()); return !q ? THEMES[t] : b.varName ? b.varName(q) : q.kind; };
+const seqName = (g, t, v) => { const q = v ? varsOf(g, t)[v - 1] : null, b = /** @type {any} */ (band()); return !q ? SEQS[t] : b.varName ? b.varName(q) : q.kind; };
+/** a drum text's lanes, each fitted to n steps (a lane with no hit left out) @param {string} text @param {number} n */
+const lanesFit = (text, n) => { /** @type {Record<string, string>} */ const o = {}, l = lanesOf(text); for (const k of Object.keys(l)) { const x = fit(l[k], n); if (/[xX]/.test(x)) o[k] = x; } return o; };
 /** change a sequence's text: a worked-out variation is written down first (EDIT) @param {BandGenre} g @param {number} t @param {number} v @param {(s: string) => string} f */
 const setSeq = (g, t, v, f) => {
   const s = seqText(g, t, v);
-  if (!v) { g.themes[t] = f(s); return; }
+  if (!v) { if (t === 3) g.drums = lanesFit(f(s), stepsOf(g)); else g.themes[t] = f(s); return; }
   const q = varsOf(g, t)[v - 1]; if (q.kind !== 'EDIT') { q.name = seqName(g, t, v); q.kind = 'EDIT'; delete q.n; } q.text = f(s);
 };
 /** every EDIT variation of theme t fitted again to the theme's steps @param {BandGenre} g @param {number} t */
-const refitVars = (g, t) => { const L = fitT(g, g.themes[t]).length; for (const q of varsOf(g, t)) if (q.kind === 'EDIT') { const x = String(q.text || ''); q.text = x.length < L && x.length * 2 === L ? x + x : fit(x, L); } };
+const refitVars = (g, t) => { if (t === 3) { for (const q of varsOf(g, 3)) if (q.kind === 'EDIT') q.text = Object.entries(lanesFit(String(q.text || ''), stepsOf(g))).map(([k, x]) => k + x).join(''); return; }
+  const L = fitT(g, g.themes[t]).length; for (const q of varsOf(g, t)) if (q.kind === 'EDIT') { const x = String(q.text || ''); q.text = x.length < L && x.length * 2 === L ? x + x : fit(x, L); } };
 /** the genre's own form, made from its FORM's when it has none @param {BandGenre} g */
 const secsOf = g => g.sections || [];
 /** the FORM's sections as a start (its chances kept) @param {BandGenre} g @returns {BandGenreSection[]} */
 const formSecs = g => { const b = /** @type {any} */ (band()), F = (b.FORMS || {})[g.plan] || (b.FORMS || {}).SONG || [], full = g.secbars || 8, half = full === 12 ? 4 : Math.max(4, full >> 1); let last = 100;
-  return F.map((/** @type {[string, number | string, number]} */ [role, len, c]) => { const keep = c > 0 ? c : c < 0 ? last : 100; last = keep; return { role, bars: len === 'F' ? 0 : len === 'H' ? half : len === '2F' ? full * 2 : +len, reps: 1, keep, use: [-1, -1, -1] }; }); };
+  return F.map((/** @type {[string, number | string, number]} */ [role, len, c]) => { const keep = c > 0 ? c : c < 0 ? last : 100; last = keep; return { role, bars: len === 'F' ? 0 : len === 'H' ? half : len === '2F' ? full * 2 : +len, reps: 1, keep, use: [-1, -1, -1, -1] }; }); };
 /** the song HEAR IT makes at the seed, its sections and what each theme plays (memoised on the genre as it stands) */
 let FORM_MEMO = { key: '', form: /** @type {any} */ (null) };
+// (a genre with code: its rules for the seed, worked out (async: SPL) and kept; the form shown with them once they are)
+const RUL = { key: '', rules: /** @type {BandRules | null} */ (null), busy: /** @type {Promise<any> | null} */ (null) };
+/** the genre's rules at the seed, worked out again when the genre or the seed changed */
+A.designGenreRules = () => { const g = draft(); if (!g || !g.code) return Promise.resolve(null); const key = JSON.stringify(g) + '/' + D().gseed;
+  if (RUL.key === key && !RUL.busy) return Promise.resolve(RUL.rules);
+  if (RUL.busy && RUL.key === key) return RUL.busy;
+  RUL.key = key; const p = A.genreRules(clone(g), D().gseed).catch(e => ({ error: String(e && e.message || e), line: 0 }));
+  RUL.busy = p.then(r => { if (RUL.key === key) { RUL.rules = r; RUL.busy = null; } return r; }); return RUL.busy; };
+/** what the code said last: its error and line, or none; busy while it runs */
+A.designGenreCodeState = () => ({ error: RUL.rules && RUL.rules.error ? RUL.rules.error : '', line: RUL.rules && RUL.rules.line ? RUL.rules.line : 0, busy: !!RUL.busy, out: RUL.rules && RUL.rules.out ? RUL.rules.out : [] });
 A.designGenreForm = () => { const g = draft(), b = /** @type {any} */ (band()); if (!g || !b.formOf) return null; const key = JSON.stringify(g) + '/' + D().gseed;
-  if (FORM_MEMO.key !== key) { let f = null; try { f = b.formOf(clone(g), D().gseed); } catch (e) { f = null; } FORM_MEMO = { key, form: f }; } return FORM_MEMO.form; };
-A.designGenreSeq = { VIEWS, VAR_KINDS, VAR_N, ROLES, SEC_BARS, SEC_REPS, SEC_KEEP, varsOf, seqText, seqName, secsOf };
+  let rules = null; if (g.code) { A.designGenreRules(); rules = RUL.key === key && !RUL.busy && RUL.rules && !RUL.rules.error ? RUL.rules : null; }
+  const mk = key + (rules ? '/r' : '');
+  if (FORM_MEMO.key !== mk) { let f = null; try { f = b.formOf(clone(g), D().gseed, rules); } catch (e) { f = null; } FORM_MEMO = { key: mk, form: f }; } return FORM_MEMO.form; };
+A.designGenreSeq = { VIEWS, SEQS, VAR_KINDS, DRUM_KINDS, kindsOf, VAR_N, ROLES, SEC_BARS, SEC_REPS, SEC_KEEP, EACH, EACH_NAMES, CURVES, LIFTS, varsOf, seqText, seqName, secsOf };
+
+// ======================================================================= a genre's rules as code (CODE)
+// SPL the generator calls (spec 49): sections(form) the sections, from the ones the dice chose; variation(part, section,
+// bar, now) what a part plays in a bar (0 the theme, k a variation; none: what the dice chose, now); bar(part, section,
+// bar, steps) the bar's steps changed. part BASS, KEYS, LEAD or DRUMS; section {i, role, bars, level, start}. Each a
+// def of the genre's code; worked out before the song is built, the same for the same seed (rand() is seeded by it).
+const HOOKS = ['sections', 'variation', 'bar'];
+const CODE_EXAMPLE = [
+  'def sections(form)', '  let out = []', '  for s in form', '    push(out, s)', '    if s.role == "CHORUS" and rand() < 0.5', '      push(out, {role: "BREAK", bars: 4})', '    end', '  end', '  return out', 'end', '',
+  'def variation(part, section, bar, now)', '  if part == "LEAD" and bar % 4 == 3', '    return 1', '  end', '  return now', 'end', '',
+  'def bar(part, section, bar, steps)', '  if part == "BASS" and section.role == "OUTRO" and bar == section.bars - 1', '    return "1---------------"', '  end', '  return none', 'end', ''].join('\n');
+/** a genre's rules for a seed: what its code chose (null: no code; error and line: it failed) @param {BandGenre | null} g @param {number} seed @returns {Promise<BandRules | null>} */
+A.genreRules = async (g, seed) => {
+  const S = window.S88Spl, b = /** @type {any} */ (band()); if (!S || !g || !g.code || !String(g.code).trim() || !b.formOf) return null;
+  /** @type {SplHost} */ const host = { song: () => ({}), has: () => false, check: () => [], exec: () => false, whyNot: () => 'No commands in rules', lib: name => L.fetchText('spl/' + name + '.spl') };
+  /** @type {SplSession} */ const sess = { vars: new Map(), defs: Object.create(null), loaded: new Set(), rng: (seed | 0) || 1 };
+  let r = await S.run(String(g.code), host, sess); if (!r.ok) return { error: String(r.error), line: r.line | 0 };
+  const out = r.out.slice(-20), has = (/** @type {string} */ n) => !!sess.defs[n];
+  /** a hook called: its value, or an error @param {string} src */
+  const call = async (src) => { const x = await S.run(src, host, sess); if (!x.ok) throw Object.assign(new Error(String(x.error)), { line: x.line }); return sess.vars.get('__r'); };
+  /** @type {BandRules} */ const rules = { secs: null, pick: null, text: null, out };
+  if (!HOOKS.some(has)) return rules;
+  const N = stepsOf(g), base = b.formOf(clone(g), seed, null); if (!base) return rules;
+  try {
+    if (has('sections')) {
+      sess.vars.set('__a', base.secs.map((/** @type {any} */ x) => ({ role: x.role, bars: x.bars })));
+      const l = await call('let __r = sections(__a)');
+      if (Array.isArray(l)) rules.secs = l.slice(0, 64).map(x => typeof x === 'string' ? { role: x.toUpperCase(), bars: 0 } : x && typeof x === 'object' ? { role: String(x.role || 'VERSE').toUpperCase(), bars: clamp(Number(x.bars) | 0, 0, 64), use: Array.isArray(x.use) ? x.use.slice(0, 4).map((/** @type {any} */ u) => Number(u) | 0) : undefined } : null)
+        .filter(x => !!x && ROLES.includes(x.role)).map(x => /** @type {any} */ (x));
+      if (rules.secs && !rules.secs.length) rules.secs = null;
+    }
+    const form = rules.secs ? b.formOf(clone(g), seed, rules) : base;
+    if (has('variation') || has('bar')) {
+      const pick = /** @type {number[][][]} */ ([]), text = /** @type {(string | null)[][][]} */ ([]);
+      for (const [i, x] of form.secs.entries()) {
+        const sec = { i, role: x.role, bars: x.bars, level: x.level | 0, start: x.start };
+        pick.push([]); text.push([]);
+        for (let t = 0; t < 4; ++t) {
+          const n = varsOf(g, t).length, P = /** @type {number[]} */ ([]), T = /** @type {(string | null)[]} */ ([]);
+          for (let k = 0; k < x.bars; ++k) {
+            let now = x.vb ? x.vb[t][k] | 0 : x.vars[t] | 0;
+            if (has('variation')) { sess.vars.set('__a', SEQS[t]); sess.vars.set('__b', Object.assign({}, sec)); sess.vars.set('__c', k); sess.vars.set('__d', now);
+              const v = await call('let __r = variation(__a, __b, __c, __d)'); if (typeof v === 'number' && v >= 0 && v <= n) now = v | 0; }
+            P.push(now);
+            if (has('bar')) { const full = seqText(g, t, now), steps = t === 3 ? full : full.slice((k % Math.max(1, Math.round(full.length / N))) * N).slice(0, N);
+              sess.vars.set('__a', SEQS[t]); sess.vars.set('__b', Object.assign({}, sec)); sess.vars.set('__c', k); sess.vars.set('__d', steps);
+              const v = await call('let __r = bar(__a, __b, __c, __d)');
+              T.push(typeof v === 'string' && v !== steps ? (t === 3 ? Object.entries(lanesFit(v, N)).map(([q, y]) => q + y).join('') : fit([...v].filter(ch => NOTE_CHARS.has(ch)).join(''), N)) : null); }
+          }
+          pick[i].push(P); text[i].push(T);
+        }
+      }
+      rules.pick = pick; if (has('bar')) rules.text = text;
+    }
+  } catch (e) { return { error: String(/** @type {any} */ (e).message), line: /** @type {any} */ (e).line | 0 }; }
+  return rules;
+};
 
 // ======================================================================= a genre as its script (spec 54, step 6)
 // The genre said in SPL, in the words of ui/spl/genres.spl: what tools/genres.js --port wrote the factory's scripts
@@ -211,9 +293,13 @@ const scriptOf = (g, o = {}) => {
     'placed(' + [+g.x || 0, +g.y || 0, Q(g.placed || 'map'), '[' + (g.kin || []).map(Q).join(', ') + ']'].join(', ') + ')',
     ...(g.notes ? ['notes(' + Q(g.notes) + ')'] : []), ...(g.tags && g.tags.length ? ['tags([' + g.tags.map(Q).join(', ') + '])'] : []),
     ...(g.bpmLo || g.bpmHi ? ['tempos(' + (g.bpmLo | 0) + ', ' + (g.bpmHi | 0) + ')'] : []),
-    ...[0, 1, 2].flatMap(t => varsOf(g, t).map(q => q.kind === 'EDIT' ? 'edited(' + [t, Q(q.text || ''), q.w == null ? 1 : q.w, Q(q.name || 'EDIT')].join(', ') + ')' : 'variation(' + [t, Q(q.kind), q.n | 0, q.w == null ? 1 : q.w].join(', ') + ')')),
+    ...[0, 1, 2, 3].flatMap(t => varsOf(g, t).map(q => q.kind === 'EDIT' ? 'edited(' + [t, Q(q.text || ''), q.w == null ? 1 : q.w, Q(q.name || 'EDIT')].join(', ') + ')' : 'variation(' + [t, Q(q.kind), q.n | 0, q.w == null ? 1 : q.w].join(', ') + ')')),
     ...(g.vary != null ? ['vary(' + (g.vary | 0) + ')'] : []),
-    ...secsOf(g).map(q => 'section(' + [Q(q.role), q.bars | 0, q.reps | 0, q.keep | 0].concat((q.use || []).map(u => u | 0)).join(', ') + ')')].join('\n') + '\n';
+    ...secsOf(g).map(q => { const u = [0, 1, 2, 3].map(t => (q.use || [])[t] == null ? -1 : (q.use || [])[t] | 0); return (u[3] >= 0 ? 'sectiondrums(' : 'section(') + [Q(q.role), q.bars | 0, q.reps | 0, q.keep | 0].concat(u[3] >= 0 ? u : u.slice(0, 3)).join(', ') + ')'; }),
+    ...(g.each ? ['each(' + (g.each | 0) + ')'] : []), ...(g.barsLo || g.barsHi ? ['songlength(' + (g.barsLo | 0) + ', ' + (g.barsHi | 0) + ')'] : []),
+    ...(g.must && g.must.length ? ['must([' + g.must.map(Q).join(', ') + '])'] : []), ...(g.norep ? ['norepeat()'] : []),
+    ...(g.curve ? ['energy(' + Q(g.curve) + ')'] : []), ...(g.lift ? ['keychange(' + (g.lift | 0) + ')'] : []),
+    ...(g.code ? ['rulescode(' + Q(g.code).replace(/\n/g, '\\n').replace(/\t/g, '\\t') + ')'] : [])].join('\n') + '\n';
 };
 A.designGenreScript = scriptOf; A.designGenreFile = fileOf;
 /** the script to show for the genre being designed: the factory's own file while it is the factory's genre unchanged, else the genre as it stands */
@@ -341,59 +427,65 @@ C.defs('design', [
     run: (c, a) => edit(g => { g.kin = String(a.value).split(',').map(s => s.trim().toUpperCase()).filter(Boolean).slice(0, 64); }) },
   // ---- the views, the themes and their variations, the song's rules, what it is (section 49)
   { id: 'design.genre.view', args: { value: 'int' }, label: (c, a) => a.value === undefined ? 'GENRE VIEW' : VIEWS[a.value | 0] || 'GENRE VIEW', noIcon: 'tabs', when: (c, a) => has() && a.value >= 0 && a.value < VIEWS.length,
-    tip: (c, a) => ['Drums, themes, chords, settings', 'Themes and variations', 'Form, chance, seed', 'Date, place, notes, tags'][a.value | 0] || 'A view of the genre', get: () => D().gview | 0,
+    tip: (c, a) => ['Drums, themes, chords, settings', 'Themes and variations', 'Form, chance, seed', 'Length, energy, key', 'Rules as SPL', 'Date, place, notes, tags'][a.value | 0] || 'A view of the genre', get: () => D().gview | 0,
     opts: () => VIEWS.map(v => ({ label: v })), gen: (c, r) => has() ? { value: rnd(r, VIEWS.length) } : null, run: (c, a) => { D().gview = a.value | 0; } },
   { id: 'design.genre.seq', args: { t: 'int', v: 'int' }, label: (c, a) => { const g = draft(); return g && hasSeq(a.t | 0, a.v | 0) ? seqName(g, a.t | 0, a.v | 0) : 'OPEN A THEME'; }, icon: 'magnifier', when: (c, a) => hasSeq(a.t | 0, a.v | 0),
-    tip: (c, a) => a.t === undefined ? 'Open a theme or variation' : 'Open ' + (a.v ? 'this variation' : 'the ' + (THEMES[a.t | 0] || '').toLowerCase() + ' theme'),
-    gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 3); return { t, v: rnd(r, varsOf(g, t).length + 1) }; },
+    tip: (c, a) => a.t === undefined ? 'Open a theme or variation' : 'Open ' + (a.v ? 'this variation' : 'the ' + (SEQS[a.t | 0] || '').toLowerCase()),
+    gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 4); return { t, v: rnd(r, varsOf(g, t).length + 1) }; },
     run: (c, a) => { D().gt = a.t | 0; D().gv = a.v | 0; D().gview = 1; } },
   { id: 'design.genre.zoom', args: { value: 'int' }, label: (c, a) => (a.value | 0) < 0 ? 'ZOOM OUT' : 'ZOOM IN', icon: 'magnifier', when: (c, a) => has() && (a.value === 1 ? D().gz < 3 : a.value === -1 && D().gz > 0),
     tip: (c, a) => (a.value | 0) < 0 ? 'Smaller' : 'Larger', gen: (c, r) => has() ? { value: rnd(r, 2) ? 1 : -1 } : null, run: (c, a) => { D().gz = clamp(D().gz + (a.value | 0), 0, 3); } },
   { id: 'design.genre.cell', args: { t: 'int', v: 'int', step: 'int', value: 'str' }, label: 'A STEP', noIcon: 'a grid cell',
-    when: (c, a) => { const g = draft(); return !!g && hasSeq(a.t | 0, a.v | 0) && a.step >= 0 && a.step < seqText(g, a.t | 0, a.v | 0).length && NOTE_CHARS.has(String(a.value)); },
-    tip: (c, a) => a.value === undefined ? 'Click: a note. Drag: paint' : String(a.value) === '.' ? 'Rest' : String(a.value) === '-' ? 'Hold' : 'Degree ' + String(a.value).toUpperCase(),
+    when: (c, a) => { const g = draft(); return !!g && (a.t | 0) < 3 && hasSeq(a.t | 0, a.v | 0) && a.step >= 0 && a.step < seqText(g, a.t | 0, a.v | 0).length && NOTE_CHARS.has(String(a.value)); },
+    tip: (c, a) => a.value === undefined ? 'Note, drag to paint' : String(a.value) === '.' ? 'Rest' : String(a.value) === '-' ? 'Hold' : 'Degree ' + String(a.value).toUpperCase(),
     gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 3), v = rnd(r, varsOf(g, t).length + 1); return { t, v, step: rnd(r, seqText(g, t, v).length), value: ROWS.concat(['.', '-'])[rnd(r, 14)] }; },
     run: (c, a) => edit(g => setSeq(g, a.t | 0, a.v | 0, s => s.slice(0, a.step | 0) + String(a.value) + s.slice((a.step | 0) + 1))) },
-  { id: 'menu.genreVar', args: { t: 'int', open: 'fn?' }, label: 'ADD A VARIATION', short: '', icon: 'plus', tip: 'Add a variation', when: (c, a) => { const g = draft(); return !!g && a.t >= 0 && a.t < 3 && varsOf(g, a.t | 0).length < VAR_MAX; },
-    whyNot: () => 'Six at most', gen: (c, r) => has() ? { t: rnd(r, 3) } : null, run: (c, a) => { if (a.open) a.open(); } },
+  // a drum step of the drums (v 0) or of one of their variations: exactly the value given
+  { id: 'design.genre.hit', args: { v: 'int', lane: 'str', step: 'int', value: 'str' }, label: 'A DRUM STEP', noIcon: 'a grid cell',
+    when: (c, a) => { const g = draft(); return !!g && hasSeq(3, a.v | 0) && LANES.includes(String(a.lane)) && String(a.lane).length === 1 && a.step >= 0 && a.step < stepsOf(g) && ['.', 'x', 'X'].includes(String(a.value)); },
+    tip: (c, a) => a.lane === undefined ? 'Hit, accent, nothing' : (LANE_NAMES[LANES.indexOf(String(a.lane))] || 'LANE') + ', step ' + ((a.step | 0) + 1),
+    gen: (c, r) => { const g = draft(); if (!g) return null; return { v: rnd(r, varsOf(g, 3).length + 1), lane: LANES[rnd(r, 8)], step: rnd(r, stepsOf(g)), value: ['.', 'x', 'X'][rnd(r, 3)] }; },
+    run: (c, a) => edit(g => setSeq(g, 3, a.v | 0, s => { const n = stepsOf(g), l = lanesOf(s), k = String(a.lane), x = [...fit(l[k] || '', n)]; x[a.step | 0] = String(a.value); l[k] = x.join(''); return LANES.split('').filter(q => l[q]).map(q => q + fit(l[q], n)).join(''); })) },
+  { id: 'menu.genreVar', args: { t: 'int', open: 'fn?' }, label: 'ADD A VARIATION', short: '', icon: 'plus', tip: 'Add a variation', when: (c, a) => { const g = draft(); return !!g && a.t >= 0 && a.t < 4 && varsOf(g, a.t | 0).length < VAR_MAX; },
+    whyNot: () => 'Six at most', gen: (c, r) => has() ? { t: rnd(r, 4) } : null, run: (c, a) => { if (a.open) a.open(); } },
   { id: 'design.genre.var.add', args: { t: 'int', kind: 'str', n: 'int?', w: 'int?', text: 'str?', name: 'str?' }, label: (c, a) => a.kind ? 'ADD ' + String(a.kind) : 'ADD A VARIATION', icon: 'plus',
-    when: (c, a) => { const g = draft(); return !!g && a.t >= 0 && a.t < 3 && VAR_KINDS.includes(String(a.kind)) && varsOf(g, a.t | 0).length < VAR_MAX; }, whyNot: () => 'Six at most',
-    tip: (c, a) => ({ UP: 'Transposed', SHIFT: 'Displaced', THIN: 'Thinned to the beats', ORN: 'Ornamented', REV: 'Backwards', EDIT: 'A copy to edit' })[String(a.kind)] || 'A variation of the theme',
-    gen: (c, r) => has() ? { t: rnd(r, 3), kind: VAR_KINDS[rnd(r, VAR_KINDS.length)] } : null,
+    when: (c, a) => { const g = draft(); return !!g && a.t >= 0 && a.t < 4 && kindsOf(a.t | 0).includes(String(a.kind)) && varsOf(g, a.t | 0).length < VAR_MAX; }, whyNot: () => 'Six at most',
+    tip: (c, a) => ({ UP: 'Transposed', SHIFT: 'Displaced', THIN: 'Thinned to the beats', ORN: 'Ornamented', FILL: 'A fill at the end', REV: 'Backwards', EDIT: 'A copy to edit' })[String(a.kind)] || 'A variation of the theme',
+    gen: (c, r) => { if (!has()) return null; const t = rnd(r, 4), l = kindsOf(t); return { t, kind: l[rnd(r, l.length)] }; },
     run: (c, a) => edit(g => { const t = a.t | 0, k = String(a.kind), q = /** @type {BandVar} */ ({ kind: k });
-      if (k === 'EDIT') { q.text = a.text != null ? [...String(a.text)].filter(ch => NOTE_CHARS.has(ch)).join('') : seqText(g, t, D().gt === t ? D().gv : 0); q.name = String(a.name || 'EDIT').toUpperCase().slice(0, 12); }
+      if (k === 'EDIT') { q.text = a.text != null ? (t === 3 ? String(a.text).replace(/[^KSCHOTRB.xX]/g, '') : [...String(a.text)].filter(ch => NOTE_CHARS.has(ch)).join('')) : seqText(g, t, D().gt === t ? D().gv : 0); q.name = String(a.name || 'EDIT').toUpperCase().slice(0, 12); }
       else if (k !== 'REV') q.n = clamp(a.n == null ? VAR_N[k][2] : a.n | 0, VAR_N[k][0], VAR_N[k][1]);
       q.w = clamp(a.w == null ? 1 : a.w | 0, 0, 9);
-      g.vars = [0, 1, 2].map(i => varsOf(g, i).slice()); g.vars[t].push(q); if (q.text != null) refitVars(g, t);
+      g.vars = [0, 1, 2, 3].map(i => varsOf(g, i).slice()); g.vars[t].push(q); if (q.text != null) refitVars(g, t);
       D().gt = t; D().gv = g.vars[t].length; }) },
   { id: 'design.genre.var.remove', args: { t: 'int', v: 'int' }, label: 'DELETE THE VARIATION', icon: 'trash', when: (c, a) => hasSeq(a.t | 0, a.v | 0) && (a.v | 0) > 0, whyNot: () => 'Pick a variation',
-    tip: 'Delete this variation', gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 3), n = varsOf(g, t).length; return n ? { t, v: 1 + rnd(r, n) } : null; },
-    run: (c, a) => edit(g => { const t = a.t | 0; g.vars = [0, 1, 2].map(i => varsOf(g, i).slice()); g.vars[t].splice((a.v | 0) - 1, 1);
-      for (const q of secsOf(g)) if (q.use[t] >= (a.v | 0)) q.use[t] = q.use[t] === (a.v | 0) ? -1 : q.use[t] - 1;
+    tip: 'Delete this variation', gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 4), n = varsOf(g, t).length; return n ? { t, v: 1 + rnd(r, n) } : null; },
+    run: (c, a) => edit(g => { const t = a.t | 0; g.vars = [0, 1, 2, 3].map(i => varsOf(g, i).slice()); g.vars[t].splice((a.v | 0) - 1, 1);
+      for (const q of secsOf(g)) if ((q.use[t] | 0) >= (a.v | 0) && q.use[t] != null) q.use[t] = q.use[t] === (a.v | 0) ? -1 : q.use[t] - 1;
       if (g.vars.every(l => !l.length)) delete g.vars; if (D().gt === t && D().gv >= (a.v | 0)) D().gv = Math.max(0, D().gv - 1); }) },
   { id: 'design.genre.var.kind', args: { t: 'int', v: 'int', value: 'int' }, label: 'HOW', noIcon: 'a choice', when: (c, a) => hasSeq(a.t | 0, a.v | 0) && (a.v | 0) > 0,
-    tip: 'Up, shift, thin, ornament, reverse, or edited', get: (c, a) => { const g = draft(); return g && hasSeq(a.t | 0, a.v | 0) && a.v ? Math.max(0, VAR_KINDS.indexOf(varsOf(g, a.t | 0)[(a.v | 0) - 1].kind)) : 0; },
-    opts: () => VAR_KINDS.map(k => ({ label: k })), gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 3), n = varsOf(g, t).length; return n ? { t, v: 1 + rnd(r, n), value: rnd(r, VAR_KINDS.length) } : null; },
-    run: (c, a) => edit(g => { const t = a.t | 0, q = varsOf(g, t)[(a.v | 0) - 1], k = VAR_KINDS[clamp(a.value | 0, 0, VAR_KINDS.length - 1)]; if (q.kind === k) return;
+    tip: 'How it varies', get: (c, a) => { const g = draft(); return g && hasSeq(a.t | 0, a.v | 0) && a.v ? Math.max(0, kindsOf(a.t | 0).indexOf(varsOf(g, a.t | 0)[(a.v | 0) - 1].kind)) : 0; },
+    opts: (c, a) => kindsOf(a.t | 0).map(k => ({ label: k })), gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 4), n = varsOf(g, t).length; return n ? { t, v: 1 + rnd(r, n), value: rnd(r, kindsOf(t).length) } : null; },
+    run: (c, a) => edit(g => { const t = a.t | 0, q = varsOf(g, t)[(a.v | 0) - 1], KS = kindsOf(t), k = KS[clamp(a.value | 0, 0, KS.length - 1)]; if (q.kind === k) return;
       if (k === 'EDIT') { setSeq(g, t, a.v | 0, x => x); return; }
       q.kind = k; delete q.text; delete q.name; if (k === 'REV') delete q.n; else q.n = VAR_N[k][2]; }) },
   { id: 'design.genre.var.n', args: { t: 'int', v: 'int', value: 'int' }, label: 'AMOUNT', noIcon: 'a number',
     when: (c, a) => { const g = draft(); if (!g || !hasSeq(a.t | 0, a.v | 0) || !a.v) return false; const k = varsOf(g, a.t | 0)[(a.v | 0) - 1].kind; return VAR_N[k][1] > VAR_N[k][0]; },
     tip: 'Degrees up, steps later, or every how many', get: (c, a) => { const g = draft(); return g && hasSeq(a.t | 0, a.v | 0) && a.v ? varsOf(g, a.t | 0)[(a.v | 0) - 1].n | 0 : 0; },
-    gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 3), n = varsOf(g, t).length; return n ? { t, v: 1 + rnd(r, n), value: rnd(r, 8) - 2 } : null; },
+    gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 4), n = varsOf(g, t).length; return n ? { t, v: 1 + rnd(r, n), value: rnd(r, 8) - 2 } : null; },
     run: (c, a) => edit(g => { const q = varsOf(g, a.t | 0)[(a.v | 0) - 1], R = VAR_N[q.kind]; q.n = clamp(a.value | 0, R[0], R[1]); }) },
   { id: 'design.genre.var.w', args: { t: 'int', v: 'int', value: 'int' }, label: 'WEIGHT', noIcon: 'a number', when: (c, a) => hasSeq(a.t | 0, a.v | 0) && (a.v | 0) > 0,
     tip: 'How often, beside the others: 0 never', get: (c, a) => { const g = draft(); if (!g || !hasSeq(a.t | 0, a.v | 0) || !a.v) return 0; const q = varsOf(g, a.t | 0)[(a.v | 0) - 1]; return q.w == null ? 1 : q.w; },
-    gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 3), n = varsOf(g, t).length; return n ? { t, v: 1 + rnd(r, n), value: rnd(r, 10) } : null; },
+    gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 4), n = varsOf(g, t).length; return n ? { t, v: 1 + rnd(r, n), value: rnd(r, 10) } : null; },
     run: (c, a) => edit(g => { varsOf(g, a.t | 0)[(a.v | 0) - 1].w = clamp(a.value | 0, 0, 9); }) },
   { id: 'design.genre.vary', args: { value: 'int' }, label: 'VARY', noIcon: 'a number', when: has, whyNot: () => 'Open a genre first', tip: 'Chance a section plays a variation',
     get: () => { const g = draft(); return g && g.vary != null ? g.vary : 50; }, gen: (c, r) => has() ? { value: rnd(r, 101) } : null, run: (c, a) => edit(g => { g.vary = clamp(a.value | 0, 0, 100); }) },
-  { id: 'design.genre.sec.add', args: { role: 'str?', bars: 'int?', reps: 'int?', keep: 'int?', bass: 'int?', keys: 'int?', lead: 'int?' }, label: 'ADD A SECTION', icon: 'plus',
+  { id: 'design.genre.sec.add', args: { role: 'str?', bars: 'int?', reps: 'int?', keep: 'int?', bass: 'int?', keys: 'int?', lead: 'int?', drums: 'int?' }, label: 'ADD A SECTION', icon: 'plus',
     when: (c, a) => { const g = draft(); return !!g && secsOf(g).length < SEC_MAX && (a.role === undefined || ROLES.includes(String(a.role).toUpperCase())); }, whyNot: () => 'Open a genre first',
     tip: 'A section at the end', gen: (c, r) => has() ? { role: ROLES[rnd(r, ROLES.length)] } : null,
     run: (c, a) => edit(g => { const sec = secsOf(g), prev = sec[sec.length - 1];
       g.sections = sec.concat([{ role: a.role ? String(a.role).toUpperCase() : prev ? prev.role : 'VERSE', bars: clamp(a.bars == null ? 0 : a.bars | 0, 0, 64), reps: clamp(a.reps == null ? 1 : a.reps | 0, 1, 8), keep: clamp(a.keep == null ? 100 : a.keep | 0, 0, 100),
-        use: [a.bass, a.keys, a.lead].map(u => clamp(u == null ? -1 : u | 0, -1, VAR_MAX)) }]); }) },
+        use: [a.bass, a.keys, a.lead, a.drums].map(u => clamp(u == null ? -1 : u | 0, -1, VAR_MAX)) }]); }) },
   { id: 'design.genre.sec.fill', args: {}, label: 'FROM THE FORM', icon: 'scene', when: has, whyNot: () => 'Open a genre first', tip: () => 'The ' + ((draft() || { plan: 'SONG' }).plan) + ' form, to change',
     gen: () => ({}), run: () => edit(g => { g.sections = formSecs(g); D().gsec = 0; }) },
   { id: 'design.genre.sec.clear', args: {}, label: 'CLEAR THE FORM', icon: 'trash', when: () => { const g = draft(); return !!g && secsOf(g).length > 0; }, whyNot: () => 'No sections', tip: () => 'Back to the ' + ((draft() || { plan: 'SONG' }).plan) + ' form',
@@ -422,12 +514,53 @@ C.defs('design', [
     gen: (c, r) => { const g = draft(), n = g ? secsOf(g).length : 0; return n ? { i: rnd(r, n), value: rnd(r, SEC_KEEP.length) } : null; },
     run: (c, a) => edit(g => { secsOf(g)[a.i | 0].keep = SEC_KEEP[clamp(a.value | 0, 0, SEC_KEEP.length - 1)]; }) },
   // (what a theme plays in a section: 0 ANY, 1 THE THEME, k + 1 its variation k)
-  { id: 'design.genre.sec.use', args: { i: 'int', t: 'int', value: 'int' }, label: (c, a) => a.t === undefined ? 'PLAYS' : THEMES[a.t | 0] || 'PLAYS', noIcon: 'a choice',
-    when: (c, a) => { const g = draft(); return !!g && a.i >= 0 && a.i < secsOf(g).length && a.t >= 0 && a.t < 3; }, tip: 'Any, the theme, or one variation',
-    get: (c, a) => { const g = draft(), q = g ? secsOf(g)[a.i | 0] : null; return q ? clamp((q.use[a.t | 0] | 0) + 1, 0, varsOf(/** @type {BandGenre} */ (g), a.t | 0).length + 1) : 0; },
+  { id: 'design.genre.sec.use', args: { i: 'int', t: 'int', value: 'int' }, label: (c, a) => a.t === undefined ? 'PLAYS' : SEQS[a.t | 0] || 'PLAYS', noIcon: 'a choice',
+    when: (c, a) => { const g = draft(); return !!g && a.i >= 0 && a.i < secsOf(g).length && a.t >= 0 && a.t < 4; }, tip: 'Any, the theme, or one variation',
+    get: (c, a) => { const g = draft(), q = g ? secsOf(g)[a.i | 0] : null; return q ? clamp((q.use[a.t | 0] == null ? -1 : q.use[a.t | 0] | 0) + 1, 0, varsOf(/** @type {BandGenre} */ (g), a.t | 0).length + 1) : 0; },
     opts: (c, a) => { const g = draft(); return ['ANY', 'THEME'].concat(g ? varsOf(g, a.t | 0).map((_, k) => seqName(g, a.t | 0, k + 1)) : []).map(l => ({ label: l })); },
-    gen: (c, r) => { const g = draft(), n = g ? secsOf(g).length : 0; return n ? { i: rnd(r, n), t: rnd(r, 3), value: rnd(r, 2) } : null; },
-    run: (c, a) => edit(g => { const t = a.t | 0; secsOf(g)[a.i | 0].use[t] = clamp((a.value | 0) - 1, -1, varsOf(g, t).length); }) },
+    gen: (c, r) => { const g = draft(), n = g ? secsOf(g).length : 0; return n ? { i: rnd(r, n), t: rnd(r, 4), value: rnd(r, 2) } : null; },
+    run: (c, a) => edit(g => { const t = a.t | 0, u = secsOf(g)[a.i | 0].use; while (u.length < 4) u.push(-1); u[t] = clamp((a.value | 0) - 1, -1, varsOf(g, t).length); }) },
+  // ---- the rules a song keeps (RULES): variations each bar or so, its length, the sections it must have, none twice
+  // running, the energy curve, the key change
+  { id: 'design.genre.each', args: { value: 'int' }, label: 'CHANGE', noIcon: 'a choice', when: has, whyNot: () => 'Open a genre first', tip: 'How often variations change',
+    get: () => { const g = draft(); return g ? Math.max(0, EACH.indexOf(g.each | 0)) : 0; }, opts: () => EACH_NAMES.map(l => ({ label: l })),
+    gen: (c, r) => has() ? { value: rnd(r, EACH.length) } : null, run: (c, a) => edit(g => { const v = EACH[clamp(a.value | 0, 0, EACH.length - 1)]; if (v) g.each = v; else delete g.each; }) },
+  { id: 'design.genre.span', args: { f: 'str', value: 'int' }, label: (c, a) => a.f === 'hi' ? 'MOST BARS' : 'LEAST BARS', noIcon: 'a number', when: (c, a) => has() && (a.f === 'lo' || a.f === 'hi'),
+    tip: (c, a) => a.f === 'hi' ? 'Longest song, in bars' : 'Shortest song, in bars', get: (c, a) => { const g = draft(); return g ? (a.f === 'hi' ? g.barsHi : g.barsLo) | 0 : 0; },
+    gen: (c, r) => has() ? { f: rnd(r, 2) ? 'lo' : 'hi', value: rnd(r, 3) * 40 } : null,
+    run: (c, a) => edit(g => { const k = a.f === 'hi' ? 'barsHi' : 'barsLo', v = clamp(a.value | 0, 0, 512); if (v) g[k] = v; else delete g[k];
+      if (g.barsLo && g.barsHi && g.barsHi < g.barsLo) { if (k === 'barsHi') g.barsLo = g.barsHi; else g.barsHi = g.barsLo; } }) },
+  { id: 'design.genre.must', args: { role: 'str', on: 'bool?' }, label: (c, a) => a.role ? String(a.role) : 'MUST HAVE', noIcon: 'a switch', when: (c, a) => has() && ROLES.includes(String(a.role)),
+    tip: (c, a) => 'Always ' + (a.role ? 'a ' + String(a.role).toLowerCase() : 'this section'), get: (c, a) => { const g = draft(); return !!g && (g.must || []).includes(String(a.role)); },
+    gen: (c, r) => has() ? { role: ROLES[rnd(r, ROLES.length)] } : null,
+    run: (c, a) => edit(g => { const n = String(a.role), had = (g.must || []).includes(n), on = a.on === undefined ? !had : !!a.on; if (on === had) return; g.must = on ? (g.must || []).concat([n]) : (g.must || []).filter(x => x !== n); if (!g.must.length) delete g.must; }) },
+  { id: 'design.genre.norep', args: { on: 'bool?' }, label: 'NO REPEATS', noIcon: 'a switch', when: has, whyNot: () => 'Open a genre first', tip: 'No section twice running',
+    get: () => { const g = draft(); return !!g && !!g.norep; }, gen: () => has() ? {} : null,
+    run: (c, a) => edit(g => { const on = a.on === undefined ? !g.norep : !!a.on; if (on) g.norep = 1; else delete g.norep; }) },
+  { id: 'design.genre.curve', args: { value: 'int' }, label: 'ENERGY', noIcon: 'a choice', when: has, whyNot: () => 'Open a genre first', tip: 'Energy across the song',
+    get: () => { const g = draft(); return g ? Math.max(0, CURVES.indexOf(String(g.curve || 'AUTO'))) : 0; }, opts: () => CURVES.map(l => ({ label: l })),
+    gen: (c, r) => has() ? { value: rnd(r, CURVES.length) } : null, run: (c, a) => edit(g => { const v = CURVES[clamp(a.value | 0, 0, CURVES.length - 1)]; if (v === 'AUTO') delete g.curve; else g.curve = v; }) },
+  { id: 'design.genre.lift', args: { value: 'int' }, label: 'KEY CHANGE', noIcon: 'a choice', when: has, whyNot: () => 'Open a genre first', tip: 'Key change at the peak',
+    get: () => { const g = draft(), l = g ? g.lift | 0 : 0; return l < 0 ? 1 : l > 0 ? l + 1 : 0; }, opts: () => LIFTS.map(l => ({ label: l })),
+    gen: (c, r) => has() ? { value: rnd(r, LIFTS.length) } : null, run: (c, a) => edit(g => { const v = clamp(a.value | 0, 0, LIFTS.length - 1); if (!v) delete g.lift; else g.lift = v === 1 ? -1 : v - 1; }) },
+  // ---- CODE: the rules as SPL (A.genreRules)
+  { id: 'design.genre.code', args: { value: 'str' }, label: 'CODE', noIcon: 'typed', when: has, whyNot: () => 'Open a genre first', tip: 'Rules as SPL',
+    get: () => (draft() || { code: '' }).code || '', gen: (c, r) => has() ? { value: ['', CODE_EXAMPLE][rnd(r, 2)] } : null,
+    run: (c, a) => edit(g => { const v = String(a.value || '').slice(0, 8000); if (v.trim()) g.code = v; else delete g.code; }) },
+  { id: 'design.genre.codeExample', args: {}, label: 'EXAMPLE', icon: 'shText', when: has, whyNot: () => 'Open a genre first', tip: 'Example rules',
+    gen: () => has() ? {} : null, run: () => edit(g => { g.code = CODE_EXAMPLE; }) },
+  // (LO-RES's grid shows seven degrees at a time and HOLD: which seven)
+  { id: 'design.genre.rows', args: { by: 'int' }, label: (c, a) => (a.by | 0) < 0 ? 'HIGHER' : 'LOWER', icon: (c, a) => (a.by | 0) < 0 ? 'up' : 'down', when: (c, a) => has() && (a.by === -1 ? D().grow > 0 : a.by === 1 && D().grow < ROWS.length - 7),
+    tip: (c, a) => (a.by | 0) < 0 ? 'Higher degrees' : 'Lower degrees', gen: (c, r) => has() ? { by: rnd(r, 2) ? 1 : -1 } : null, run: (c, a) => { D().grow = clamp((D().grow | 0) + (a.by | 0), 0, ROWS.length - 7); } },
+  // ---- one sequence heard on its own, once, on its member's track (the song's, else the selected one)
+  { id: 'design.genre.listen', args: { t: 'int', v: 'int' }, label: 'HEAR', icon: 'speaker', when: (c, a) => hasSeq(a.t | 0, a.v | 0) && !!A.hearPattern, whyNot: () => 'Open a genre first',
+    tip: (c, a) => { const g = draft(); return g && hasSeq(a.t | 0, a.v | 0) ? 'Hear ' + seqName(g, a.t | 0, a.v | 0) : 'Hear it alone'; },
+    gen: (c, r) => { const g = draft(); if (!g) return null; const t = rnd(r, 4); return { t, v: rnd(r, varsOf(g, t).length + 1) }; },
+    run: (c, a) => { const g = /** @type {BandGenre} */ (draft()), t = a.t | 0, b = /** @type {any} */ (band()), text = seqText(g, t, a.v | 0), M = window.S88;
+      const p = t === 3 ? b.drumPattern(lanesOf(text), 'DRUMS') : b.themePattern(text, t + 1, g.key | 0, (b.MODES || {})[g.subj] || (b.MODES || {})[g.mode] || null, SEQS[t]);
+      const tracks = M.song.tracks, mem = ((M.song.band || {}).members || [])[t === 3 ? 0 : t + 1];
+      let tr = mem != null && mem >= 0 && tracks[mem] ? mem : tracks.findIndex(x => t === 3 ? x.mode === 3 : x.name === SEQS[t] && x.mode !== 3);
+      if (tr < 0) tr = U.track; A.hearPattern(tr, { len: p.len, notes: p.notes }); } },
   { id: 'design.genre.seed', args: { value: 'int' }, label: 'SEED', noIcon: 'a number', when: has, whyNot: () => 'Open a genre first', tip: 'Same seed, same song',
     get: () => D().gseed, gen: (c, r) => has() ? { value: 1 + rnd(r, 9999) } : null, run: (c, a) => { D().gseed = clamp(a.value | 0, 1, 9999); } },
   { id: 'design.genre.reseed', args: {}, label: 'NEW SEED', icon: 'dice', when: has, whyNot: () => 'Open a genre first', tip: 'Another seed, heard',
@@ -442,7 +575,7 @@ C.defs('design', [
   { id: 'design.genre.place', args: { value: 'str' }, label: 'PLACE', noIcon: 'typed', when: has, whyNot: () => 'Open a genre first', tip: 'Where it began', get: () => (draft() || { place: '' }).place || '',
     gen: (c, r) => has() ? { value: ['', 'A PORT CITY'][rnd(r, 2)] } : null, run: (c, a) => edit(g => { const v = String(a.value || '').trim().toUpperCase().slice(0, 32); if (v) g.place = v; else delete g.place; }) },
   { id: 'design.genre.range', args: { f: 'str', value: 'int' }, label: (c, a) => a.f === 'hi' ? 'FASTEST' : 'SLOWEST', noIcon: 'a number', when: (c, a) => has() && (a.f === 'lo' || a.f === 'hi'),
-    tip: 'Tempo range; 0 none', get: (c, a) => { const g = draft(); return g ? (a.f === 'hi' ? g.bpmHi : g.bpmLo) | 0 : 0; },
+    tip: 'Slowest or fastest tempo', get: (c, a) => { const g = draft(); return g ? (a.f === 'hi' ? g.bpmHi : g.bpmLo) | 0 : 0; },
     gen: (c, r) => has() ? { f: rnd(r, 2) ? 'lo' : 'hi', value: 80 + rnd(r, 80) } : null,
     run: (c, a) => edit(g => { const k = a.f === 'hi' ? 'bpmHi' : 'bpmLo', v = a.value | 0; if (!v) { delete g.bpmLo; delete g.bpmHi; return; } g[k] = clamp(v, 40, 240); if (!g.bpmLo) g.bpmLo = g.bpm; if (!g.bpmHi) g.bpmHi = g.bpm; if (g.bpmHi < g.bpmLo) { if (k === 'bpmHi') g.bpmLo = g.bpmHi; else g.bpmHi = g.bpmLo; } }) },
   { id: 'design.genre.script', args: {}, label: 'AS A SCRIPT', short: 'SCRIPT', icon: 'shText', when: has, whyNot: () => 'Open a genre first',

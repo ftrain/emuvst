@@ -1,12 +1,16 @@
 // STELLATE 88 page: DESIGN's GENRE DESIGN (docs/STELLATE88.md section 49), a genre of your own, drawn. Under the
 // tools, the genres to open: yours first (a star), then the factory's, those the search finds. In the middle the
-// genre being designed, in four views:
+// genre being designed, in six views:
 //   PARTS   its drum lanes on a grid (a click a hit, again an accent, again nothing), its three themes on small grids of
 //           degrees, its chords a section; on the right its settings and the four members' sounds
-//   THEMES  each theme and its variations listed; the one open on a large grid, zoomed, edited with the mouse (a click
-//           a note, a drag right holds it on, the same again a rest); a variation's kind, amount and weight
-//   SONG    the genre's own form, a row a section (role, bars, times, chance, what each theme plays); VARY, the seed,
-//           HEAR IT and NEW SEED; the song the seed makes, section by section
+//   THEMES  each theme and the drums, their variations listed; the one open on a large grid, zoomed, edited with the
+//           mouse (a click a note, a drag right holds it on, the same again a rest; on the drums a hit, an accent,
+//           nothing); a variation's kind, amount and weight; HEAR plays it alone
+//   SONG    the genre's own form, a row a section (role, bars, times, chance, what each part plays); VARY, the seed,
+//           NEW SEED; the song the seed makes, section by section
+//   RULES   how often variations change, the song's length, the sections it must have, no repeats, its energy, the
+//           key change; the energy of the song the seed makes
+//   CODE    the rules as SPL: the hooks the generator calls (A.genreRules), an example, what went wrong
 //   ABOUT   year, place, tempo range, tags, notes
 // The logic and the commands: the core's, os/app/design-genre.js. v-design.js draws the page and calls here.
 (function () {
@@ -63,16 +67,18 @@ function draw(x, y, w, h) {
   const from = g.parent ? '  ·  FROM ' + g.parent : '', title = g.name + (U.design.gdirty ? '  ·  CHANGED' : '') + from;
   const top = K.panel(x, y, w, 48, title, { icon: 'pBand', col: U.design.gdirty ? 'g5' : 'g3' });
   K.button('dg.hear', top.x, top.y, 72, 18, { cmd: 'design.genre.hear', label: 'HEAR IT', primary: true });
-  K.button('dg.save', top.x + 76, top.y, 56, 18, { cmd: 'design.genre.save', label: 'SAVE' });
-  K.menuButton('dg.lib', top.x + 136, top.y, 80, 18, { cmd: 'menu.genreLibrary', menuW: 300, items: () => A.designGenreLibItems() });
-  K.button('dg.script', top.x + 220, top.y, 72, 18, { cmd: 'design.genre.script', label: 'SCRIPT' }); // (the genre as its SPL program, in SCRIPT: spec 54)
-  const views = SQ().VIEWS, vw = 64 * views.length;
+  K.button('dg.save', top.x + 76, top.y, 52, 18, { cmd: 'design.genre.save', label: 'SAVE' });
+  K.menuButton('dg.lib', top.x + 132, top.y, 80, 18, { cmd: 'menu.genreLibrary', menuW: 300, items: () => A.designGenreLibItems() });
+  K.button('dg.script', top.x + 216, top.y, 66, 18, { cmd: 'design.genre.script', label: 'SCRIPT' }); // (the genre as its SPL program, in SCRIPT: spec 54)
+  const views = SQ().VIEWS, vw = Math.min(56 * views.length, top.w - 288);
   K.tabs('dg.view', top.x + top.w - vw, top.y, vw, 18, views.map((v, i) => ({ id: 'dg.view' + i, cmd: 'design.genre.view', args: { value: i }, label: v, on: (U.design.gview | 0) === i })));
   const y1 = y + 54, h1 = h - 54;
   switch (U.design.gview | 0) {
     case 1: themesView(g, x, y1, w, h1); break;
     case 2: songView(g, x, y1, w, h1); break;
-    case 3: aboutView(g, x, y1, w, h1); break;
+    case 3: rulesView(g, x, y1, w, h1); break;
+    case 4: codeView(g, x, y1, w, h1); break;
+    case 5: aboutView(g, x, y1, w, h1); break;
     default: parts(g, x, y1, w, h1);
   }
 }
@@ -191,11 +197,12 @@ function themesView(g, x, y, w, h) {
   // the list: each theme, its variations under it, + to add one
   const L = K.panel(x, y, LISTW, h, 'SEQUENCES', { icon: 'piano' });
   let yy = L.y;
-  for (let t = 0; t < 3; ++t) {
+  for (let t = 0; t < 4; ++t) {
     const vs = S.varsOf(g, t);
-    K.button('dg.sq' + t + '.0', L.x, yy, L.w - 24, 18, { cmd: 'design.genre.seq', args: { t, v: 0 }, label: D.THEMES[t], icon: null, on: gt === t && gv === 0 });
+    if (yy + 18 > L.y + L.h) break;
+    K.button('dg.sq' + t + '.0', L.x, yy, L.w - 24, 18, { cmd: 'design.genre.seq', args: { t, v: 0 }, label: S.SEQS[t], icon: null, on: gt === t && gv === 0 });
     K.menuButton('dg.add' + t, L.x + L.w - 22, yy, 22, 18, { cmd: 'menu.genreVar', args: { t }, icon: 'plus', label: '', menuW: 150,
-      items: () => S.VAR_KINDS.map(k => ({ cmd: 'design.genre.var.add', args: { t, kind: k } })) });
+      items: () => S.kindsOf(t).map(k => ({ cmd: 'design.genre.var.add', args: { t, kind: k } })) });
     yy += 20;
     vs.forEach((q, k) => {
       if (yy + 18 > L.y + L.h) return;
@@ -203,11 +210,11 @@ function themesView(g, x, y, w, h) {
       K.button('dg.sq' + t + '.' + (k + 1), L.x + 12, yy, L.w - 12, 18, { cmd: 'design.genre.seq', args: { t, v: k + 1 }, label: S.seqName(g, t, k + 1) + (wt ? '' : '  (OFF)'), icon: null, on: gt === t && gv === k + 1, font: 'small' });
       yy += 20;
     });
-    yy += 6;
+    yy += 4;
   }
   // the one open
   const ex = x + LISTW + 6, ew = w - LISTW - 6, isVar = gv > 0, q = isVar ? S.varsOf(g, gt)[gv - 1] : null;
-  const P = K.panel(ex, y, ew, h, D.THEMES[gt] + (isVar ? '  ·  ' + S.seqName(g, gt, gv) : ''), { icon: 'piano' });
+  const P = K.panel(ex, y, ew, h, S.SEQS[gt] + (isVar ? '  ·  ' + S.seqName(g, gt, gv) : ''), { icon: gt === 3 ? 'mDRUMS' : 'piano' });
   const a = { t: gt, v: gv };
   if (isVar && q) {
     K.pick('dg.vkind', P.x, P.y, 90, 18, C.bind('design.genre.var.kind', a, { label: '', lw: 0 }));
@@ -215,12 +222,14 @@ function themesView(g, x, y, w, h) {
     if (R[1] > R[0]) K.slider('dg.vn', P.x + 94, P.y + 1, 118, 16, C.bind('design.genre.var.n', a, { label: 'BY', lw: 22, vw: 22, min: R[0], max: R[1], step: 1, fmt: (/** @type {number} */ v) => String(Math.round(v)) }));
     K.slider('dg.vw', P.x + 216, P.y + 1, 126, 16, C.bind('design.genre.var.w', a, { label: 'WEIGHT', lw: 50, vw: 14, min: 0, max: 9, step: 1, fmt: (/** @type {number} */ v) => String(Math.round(v)) }));
     K.button('dg.vdel', P.x + 346, P.y, 22, 18, { cmd: 'design.genre.var.remove', args: a, label: '' });
-  } else {
+  } else if (gt < 3) {
     K.button('dg.blen', P.x, P.y, 72, 18, { cmd: 'design.genre.length', args: { t: gt }, label: 'BARS', icon: 'steps' });
     K.button('dg.type', P.x + 76, P.y, 56, 18, { cmd: 'design.genre.type', args: { t: gt }, label: 'TEXT', icon: null });
-  }
+  } else K.button('dg.dtype', P.x, P.y, 56, 18, { cmd: 'design.genre.drums', label: 'TEXT', icon: null });
+  K.button('dg.listen', P.x + P.w - 72, P.y, 22, 18, { cmd: 'design.genre.listen', args: a, label: '', icon: 'speaker' });
   K.button('dg.zo', P.x + P.w - 46, P.y, 22, 18, { cmd: 'design.genre.zoom', args: { value: -1 }, label: '-', icon: null });
   K.button('dg.zi', P.x + P.w - 22, P.y, 22, 18, { cmd: 'design.genre.zoom', args: { value: 1 }, label: '+', icon: null });
+  if (gt === 3) { drumBig(g, gv, isVar && !!q && q.kind !== 'EDIT', P); return; }
   // the grid: a row a degree, HOLD at the bottom; the theme's notes faint under a variation's
   const s = S.seqText(g, gt, gv), n = D.stepsOf(g), beat = n === 12 ? 3 : 4, rows = D.ROWS.length + 1, z = U.design.gz | 0;
   const LW = 18, gx = P.x + LW, gy = P.y + 26, availW = P.w - LW - 2, availH = P.h - 26 - 12 - 14;
@@ -250,6 +259,35 @@ function themesView(g, x, y, w, h) {
     up: () => { big.from = big.last = -1; } });
   if (all > cols) K.scrollbar('dg.bigsb', gx, gy + rows * ch + 12, cols * cw, 10, { pos: c0, view: cols, total: all, step: 1, page: cols, set: v => { big.c0 = v; } });
 }
+/** the drums (or a variation of them) large: a row a drum, a click a hit, again an accent, again nothing; a drag paints
+ * the same @param {BandGenre} g @param {number} gv @param {boolean} derived @param {Rect} P */
+function drumBig(g, gv, derived, P) {
+  const S = SQ(), D = A.DESIGN_GENRE, n = D.stepsOf(g), beat = n === 12 ? 3 : 4, rows = D.LANES.length, z = U.design.gz | 0;
+  const lanes = (/** @type {string} */ t) => { /** @type {Record<string, string>} */ const o = {}; for (const m of t.matchAll(/([KSCHOTRB])([.xX]+)/g)) o[m[1]] = m[2]; return o; };
+  const cur = () => lanes(S.seqText(/** @type {BandGenre} */ (draft()), 3, gv)), L0 = gv ? lanes(S.seqText(g, 3, 0)) : null, Lx = cur();
+  const LW = 58, gx = P.x + LW, gy = P.y + 26, cw = Math.min(CW[z] + 6, Math.floor((P.w - LW - 2) / n)), ch = Math.max(CH[0], Math.min(CH[z], Math.floor((P.h - 26 - 18) / rows)));
+  ground(gx, gy, cw, ch, n, rows, beat);
+  for (let l = 0; l < rows; ++l) {
+    const k = D.LANES[l], s = Lx[k] || '', s0 = L0 ? L0[k] || '' : '';
+    G.text(P.x, gy + l * ch + ch / 2, D.LANE_NAMES[l], s ? 'ink' : 'g6', 'small');
+    for (let c = 0; c < n; ++c) {
+      if (L0 && /[xX]/.test(s0[c] || '')) G.frame(gx + c * cw, gy + l * ch, cw - 1, ch - 1, 'g8');
+      if (s[c] === 'x') G.fill(gx + c * cw + 2, gy + l * ch + 3, cw - 5, ch - 7, derived ? 't3' : 'amber');
+      else if (s[c] === 'X') G.fill(gx + c * cw + 1, gy + l * ch + 1, cw - 3, ch - 3, derived ? 't3' : 'white');
+    }
+  }
+  for (let c = 0; c < n; c += beat) G.text(gx + c * cw + 1, gy + rows * ch + 6, String(c / beat + 1), 'g6', 'small');
+  const at = K.over(gx, gy, n * cw, rows * ch) ? cellAt(gx, gy, cw, ch, n, rows) : null;
+  if (at) G.frame(gx + at.c * cw - 1, gy + at.r * ch - 1, cw + 1, ch + 1, 'white');
+  const put = (/** @type {number} */ r, /** @type {number} */ c, /** @type {string} */ v) => C.exec('design.genre.hit', { v: gv, lane: D.LANES[r], step: c, value: v });
+  K.region(gx, gy, n * cw, rows * ch, { id: 'dg.dbig', cursor: 'finger', cmd: 'design.genre.hit',
+    tip: at ? C.tipOf('design.genre.hit', { v: gv, lane: D.LANES[at.r], step: at.c, value: 'x' }) : C.tipOf('design.genre.hit', {}),
+    down: (mx, my) => { const p = cellAt(gx, gy, cw, ch, n, rows, mx, my); if (!p) return; const was = (cur()[D.LANES[p.r]] || '')[p.c] || '.';
+      big.paint = was === 'x' ? 'X' : was === 'X' ? '.' : 'x'; big.from = p.r; big.last = p.c; put(p.r, p.c, big.paint); },
+    move: (mx, my) => { if (big.from < 0) return; const p = cellAt(gx, gy, cw, ch, n, rows, mx, gy + big.from * ch + 1); if (!p || p.c === big.last) return;
+      const lo = Math.min(big.last, p.c), hi = Math.max(big.last, p.c); for (let c = lo; c <= hi; ++c) put(big.from, c, big.paint); big.last = p.c; },
+    up: () => { big.from = big.last = -1; } });
+}
 
 // ======================================================================= SONG: chance and the seed, the form, the song
 const PREVW = 176, SROW = 20;
@@ -268,8 +306,8 @@ function songView(g, x, y, w, h) {
   K.button('dg.sfill', F.x + 68, F.y, 104, 18, { cmd: 'design.genre.sec.fill', label: 'FROM FORM', icon: 'scene' });
   K.button('dg.sclr', F.x + 176, F.y, 64, 18, { cmd: 'design.genre.sec.clear', label: 'CLEAR', icon: null });
   const ly = F.y + 38, vis = Math.max(1, Math.floor((F.h - 38) / SROW)), over = secs.length > vis;
-  const cols = K.cols(F.x, F.w - (over ? 12 : 0), [74, 52, 40, 54, '1fr', '1fr', '1fr', 18, 18], 3);
-  ['ROLE', 'BARS', 'TIMES', 'CHANCE', D.THEMES[0], D.THEMES[1], D.THEMES[2]].forEach((t, i) => K.label('dg.sh' + i, cols[i][0] + 2, F.y + 30, cols[i][1] - 2, t, 'g5', 'small'));
+  const cols = K.cols(F.x, F.w - (over ? 12 : 0), [70, 48, 38, 50, '1fr', '1fr', '1fr', '1fr', 18, 18], 3);
+  ['ROLE', 'BARS', 'TIMES', 'CHANCE'].concat(S.SEQS).forEach((t, i) => K.label('dg.sh' + i, cols[i][0] + 2, F.y + 30, cols[i][1] - 2, t, 'g5', 'small'));
   U.design.gsec = Math.max(0, Math.min(U.design.gsec | 0, secs.length - vis));
   const i0 = U.design.gsec, useShort = (/** @type {number} */ v) => v === 0 ? 'ANY' : v === 1 ? 'THM' : 'V' + (v - 1);
   if (!secs.length) G.text(F.x + 2, ly + 9, 'NONE', 'g5', 'small');
@@ -279,22 +317,65 @@ function songView(g, x, y, w, h) {
     K.pick('dg.sbars' + i, cols[1][0], yy, cols[1][1], 18, C.bind('design.genre.sec.bars', { i }, { label: '', lw: 0 }));
     K.pick('dg.sreps' + i, cols[2][0], yy, cols[2][1], 18, C.bind('design.genre.sec.reps', { i }, { label: '', lw: 0 }));
     K.pick('dg.skeep' + i, cols[3][0], yy, cols[3][1], 18, C.bind('design.genre.sec.keep', { i }, { label: '', lw: 0 }));
-    for (let t = 0; t < 3; ++t) K.pick('dg.suse' + i + '.' + t, cols[4 + t][0], yy, cols[4 + t][1], 18, C.bind('design.genre.sec.use', { i, t }, { label: '', lw: 0, short: useShort, menuW: 110 }));
-    K.button('dg.sup' + i, cols[7][0], yy, cols[7][1], 18, { cmd: 'design.genre.sec.move', args: { i, by: -1 }, label: '', icon: 'up' });
-    K.button('dg.sdel' + i, cols[8][0], yy, cols[8][1], 18, { cmd: 'design.genre.sec.remove', args: { i }, label: '' });
+    for (let t = 0; t < 4; ++t) K.pick('dg.suse' + i + '.' + t, cols[4 + t][0], yy, cols[4 + t][1], 18, C.bind('design.genre.sec.use', { i, t }, { label: '', lw: 0, short: useShort, menuW: 110 }));
+    K.button('dg.sup' + i, cols[8][0], yy, cols[8][1], 18, { cmd: 'design.genre.sec.move', args: { i, by: -1 }, label: '', icon: 'up' });
+    K.button('dg.sdel' + i, cols[9][0], yy, cols[9][1], 18, { cmd: 'design.genre.sec.remove', args: { i }, label: '' });
   }
   if (over) K.scrollbar('dg.ssb', F.x + F.w - 10, ly, 10, vis * SROW, { pos: i0, view: vis, total: secs.length, step: 1, page: vis, set: v => { U.design.gsec = v; } });
   // the song the seed makes: its sections, and the variation each theme plays in it
   const f = A.designGenreForm(), P = K.panel(x + fw + 6, fy, PREVW, fh, f ? f.total + ' BARS  ·  ' + f.bpm + ' BPM' : 'SONG', { icon: 'pSong' });
   if (!f) return;
   let ty = P.y + 6;
-  for (const s of /** @type {{ role: string, bars: number, vars: number[] }[]} */ (f.secs)) {
+  for (const s of f.secs) {
     if (ty + 6 > P.y + P.h) break;
     G.text(P.x, ty, G.fit(s.role, 52, 'small'), 'ink', 'small'); G.text(P.x + 54, ty, String(s.bars), 'g6', 'small');
-    const said = s.vars.map((k, t) => k ? D.THEMES[t][0] + ' ' + S.seqName(g, t, k) : '').filter(Boolean).join(', ');
+    const said = s.vb ? 'BY BAR' : s.vars.map((k, t) => k ? S.SEQS[t][0] + ' ' + S.seqName(g, t, k) : '').filter(Boolean).join(', ');
     if (said) G.text(P.x + 72, ty, G.fit(said, P.w - 74, 'small'), 't3', 'small');
     ty += 12;
   }
+  if (f.lift && ty + 6 <= P.y + P.h) G.text(P.x, ty, 'KEY UP ' + f.lift.by + ' AT BAR ' + (f.lift.bar + 1), 'amber', 'small');
+}
+
+// ======================================================================= RULES: what every song keeps to
+/** @param {BandGenre} g @param {number} x @param {number} y @param {number} w @param {number} h */
+function rulesView(g, x, y, w, h) {
+  const S = SQ(), R = K.panel(x, y, w, 120, 'RULES', { icon: 'scene' }), cw = Math.floor((R.w - 12) / 3);
+  K.pick('dg.each', R.x, R.y, cw, 18, C.bind('design.genre.each', {}, { label: 'CHANGE', lw: 54 }));
+  K.pick('dg.curve', R.x + cw + 6, R.y, cw, 18, C.bind('design.genre.curve', {}, { label: 'ENERGY', lw: 54 }));
+  K.pick('dg.lift', R.x + 2 * (cw + 6), R.y, cw, 18, C.bind('design.genre.lift', {}, { label: 'KEY', lw: 34 }));
+  const bars = (/** @type {number} */ v) => v ? v + ' BARS' : 'ANY';
+  K.field('dg.blo', R.x, R.y + 24, cw, 18, Object.assign(C.bind('design.genre.span', { f: 'lo' }), { label: 'LEAST', lw: 54, min: 0, max: 512, step: 4, def: 0, fmt: bars }));
+  K.field('dg.bhi', R.x + cw + 6, R.y + 24, cw, 18, Object.assign(C.bind('design.genre.span', { f: 'hi' }), { label: 'MOST', lw: 54, min: 0, max: 512, step: 4, def: 0, fmt: bars }));
+  K.button('dg.norep', R.x + 2 * (cw + 6), R.y + 24, cw, 18, { cmd: 'design.genre.norep', label: 'NO REPEATS', icon: null, on: !!g.norep });
+  K.label('dg.mustl', R.x, R.y + 57, 60, 'ALWAYS', 'g5', 'small');
+  const mw = Math.floor((R.w - 64) / 6);
+  S.ROLES.forEach((role, i) => K.button('dg.must' + i, R.x + 64 + (i % 6) * mw, R.y + 48 + Math.floor(i / 6) * 22, mw - 3, 18, { cmd: 'design.genre.must', args: { role }, label: role, icon: null, font: 'small', on: (g.must || []).includes(role) }));
+  // the song the seed makes: each section's energy, its length
+  const f = A.designGenreForm(), E = K.panel(x, y + 126, w, h - 126, f ? 'ENERGY  ·  ' + f.total + ' BARS' : 'ENERGY', { icon: 'pSong' });
+  if (!f || !f.total) return;
+  const bw = E.w / f.total, bh = E.h - 16;
+  for (const s of f.secs) {
+    const sx = E.x + s.start * bw, sw = Math.max(1, s.bars * bw - 1), lh = Math.round(bh * Math.max(0, Math.min(100, s.level)) / 100);
+    G.fill(sx, E.y + bh - lh, sw, lh, s.role === 'CHORUS' || s.role === 'DROP' || s.role === 'HEAD' ? 'amber' : 'g7');
+    if (sw > 26) G.text(sx + 2, E.y + bh + 7, G.fit(s.role, sw - 3, 'small'), 'g6', 'small');
+  }
+  if (f.lift) G.fill(E.x + f.lift.bar * bw, E.y, 1, bh, 'white');
+}
+
+// ======================================================================= CODE: the rules as SPL
+/** @param {BandGenre} g @param {number} x @param {number} y @param {number} w @param {number} h */
+function codeView(g, x, y, w, h) {
+  const st = A.designGenreCodeState(), P = K.panel(x, y, w, h, 'CODE' + (st.busy ? '  ·  RUNNING' : ''), { icon: 'shText' });
+  K.button('dg.cex', P.x, P.y, 74, 18, { cmd: 'design.genre.codeExample', label: 'EXAMPLE' });
+  K.button('dg.chear', P.x + 78, P.y, 72, 18, { cmd: 'design.genre.hear', label: 'HEAR IT', primary: true });
+  const ed0 = K.edit && K.edit.id === 'dg.code' ? K.edit : null, src = ed0 ? ed0.value : g.code || '', pr = window.S88Spl.parse(src);
+  /** @type {Record<number, Colour>} */ const marks = {};
+  if (!pr.ok && pr.line) marks[pr.line] = 'rec'; else if (st.error && st.line && src === (g.code || '')) marks[st.line] = 'rec';
+  const msg = !pr.ok ? 'LINE ' + pr.line + ': ' + pr.error : st.error ? (st.line ? 'LINE ' + st.line + ': ' : '') + st.error : st.out.length ? st.out[st.out.length - 1] : '';
+  const eh = P.h - 24 - (msg ? 18 : 0), SC = V.splCode;
+  K.textArea('dg.code', P.x, P.y + 24, P.w, eh, Object.assign(C.bind('design.genre.code', {}), { get: () => g.code || '', set: (/** @type {string} */ v) => C.exec('design.genre.code', { value: v }), upper: false, max: 8000, font: /** @type {FontName} */ ('ui'), allowEmpty: true,
+    code: { kinds: window.S88Spl.paint, inks: SC.INKS, marks }, onKey: SC.codeKey }));
+  if (msg) K.elide('dg.cmsg', P.x, P.y + 24 + eh + 9, P.w, msg, !pr.ok || st.error ? 'rec' : 'g5', 'small');
 }
 
 // ======================================================================= ABOUT: what it is, when and where

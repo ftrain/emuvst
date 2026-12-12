@@ -76,7 +76,7 @@
     {
       "name": "THEMES AND VARIATIONS",
       "where": "THEMES",
-      "text": "Left: each theme and its variations; + adds one: UP (degrees), SHIFT (steps later), THIN (to the beats), ORN (a neighbour after notes), REV (backwards), EDIT (a copy). Right: the one picked, large. Click a note, drag right to hold it, click again for a rest. A worked-out variation follows its theme until edited. WEIGHT: how often. TEXT types a theme. - and + zoom.",
+      "text": "Left: each theme, the drums, and their variations; + adds one: UP, SHIFT, THIN, ORN, REV, FILL (a drum roll), EDIT (a copy). Right: the one picked, large. Click a note, drag right to hold it, click again for a rest; a drum step goes hit, accent, off. WEIGHT: how often. The speaker plays it alone. TEXT types it. - and + zoom.",
       "cmds": [
         "design.genre.seq",
         "menu.genreVar",
@@ -88,7 +88,10 @@
         "design.genre.cell",
         "design.genre.zoom",
         "design.genre.type",
-        "design.genre.length"
+        "design.genre.length",
+        "design.genre.hit",
+        "design.genre.listen",
+        "design.genre.rows"
       ]
     },
     {
@@ -109,6 +112,28 @@
         "design.genre.sec.reps",
         "design.genre.sec.keep",
         "design.genre.sec.use"
+      ]
+    },
+    {
+      "name": "RULES",
+      "where": "RULES",
+      "text": "What every song must keep. CHANGE: a new variation every 1, 2 or 4 bars, not only per section. LEAST and MOST: the song's length in bars. ALWAYS: roles every song plays. NO REPEATS: never the same section twice in a row. ENERGY: how loud the sections run, from start to end. KEY: a key change up at the peak. On the right, the curve.",
+      "cmds": [
+        "design.genre.each",
+        "design.genre.span",
+        "design.genre.must",
+        "design.genre.norep",
+        "design.genre.curve",
+        "design.genre.lift"
+      ]
+    },
+    {
+      "name": "CODE",
+      "where": "CODE",
+      "text": "Rules as code, run before each song. sections(form) returns the sections in order; variation(part, section, bar, now) the variation a part plays in a bar (now: the usual pick); bar(part, section, bar, steps) a bar's steps changed, or none. A hook left out keeps the usual way. EXAMPLE writes one to start from; HEAR IT plays a song made with it. An error marks its line.",
+      "cmds": [
+        "design.genre.code",
+        "design.genre.codeExample"
       ]
     },
     {
@@ -189,6 +214,24 @@
         "On SONG, set VARY to 50%.",
         "Click FROM FORM, then pick what the lead plays in each section.",
         "Click HEAR IT; NEW SEED for another song."
+      ]
+    },
+    {
+      "title": "Make every song build up",
+      "steps": [
+        "On RULES, pick ENERGY: RISE.",
+        "Set LEAST to 32 and MOST to 64.",
+        "Click CHORUS under ALWAYS, then NO REPEATS.",
+        "Pick KEY: UP 1.",
+        "Click HEAR IT; NEW SEED for another song."
+      ]
+    },
+    {
+      "title": "Choose the sections in code",
+      "steps": [
+        "On CODE, click EXAMPLE.",
+        "Change the list sections returns.",
+        "Click HEAR IT: the song follows the list."
       ]
     }
   ]
