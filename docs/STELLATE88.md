@@ -7415,6 +7415,58 @@ sustain)` is the same, so scripts that call it run unchanged. Tests: tests/ui/ra
 SUSTAIN, RELEASE; RELEASE starting at DECAY; turned to 15 ms by `design.param`, the note gone 0.1 s after the key
 where the 500 ms release still sounds, and the held note the same).
 
+
+**49.3 The interpreter's speed, and the second batch of instructions** (2026-12-12, roadmap DESIGN 1d, 1e, 1f, 4c).
+
+- **Decoded once** (`Machine::decode`, at load and at `bindLive`): each instruction becomes a `Dec` with its registers
+  as pointers, its op's fixed settings (the VCO's and the ladder's inputs, a line, a native) looked up, and a few
+  doubles of its own (`Dec::c`) that keep what it worked out (the ladder's and the LPG's coefficients, the VCO's
+  2^pitch, QUANT's last note) from call to call, not chunk to chunk. The run is a switch over that list
+  (`exec<M>`: M 64 a whole chunk, 1 a voice's sample, so the loops know their length).
+- **Hoisted:** a pure scalar instruction (KSET..KMULI, KPOW, KSIN, KFLOOR, KLEN, KNOTE, and the Q designs) whose
+  inputs come only from the knobs, the rate, the key or constants runs in a cold list at the chunk's start, and only
+  when one of those inputs moved (a mask of K0..K7, the gate, the velocity, once). In a voice (`bindLive`, a sample a
+  call) the program's constant blocks go too: BK/BSET/BMOV of something unchanging is a pointer to it, and a plain
+  block op of such inputs is worked out once into a constant of its own. EAST: 53 hoisted, 38 left to run a sample.
+- **The sweep** for NaN and infinity runs over the registers the program writes and the biquads it uses, once a
+  chunk's worth of samples has run (a voice: every 64th call), the core the same.
+- **Measured** (`build-x/s88microbench`, tools/microbench_wasm.sh: ns a sample, best of 7, a busy machine):
+
+  | | before, native | after, native | before, wasm | after, wasm |
+  |---|---|---|---|---|
+  | ECHO (microcode / C++) | 61.9 / 42.4 (x1.46) | 55.5 / 42.8 (x1.30) | ~65 / ~50 | 61.8 / 49.8 (x1.24) |
+  | EAST, a voice LIVE (a sample a call) | 750 | 233 | ~800 | ~275 |
+  | WEST, LIVE | 572 | 165 | ~670 | ~235 |
+  | EAST / WEST, chunks of 64 | 125 / 108 | 103 / 103 | 133 / 113 | ~125 / ~108 |
+
+  A voice LIVE was six times a chunk's cost a sample; it is about two now. A chunk's speed barely moved, so the
+  prices of the instructions stand: the cycle is the same CPU it was.
+- **Not done: a program compiled to wasm in the browser.** It could be (a module built on the main thread, handed to the
+  worklet, importing the engine's memory), but a plugin cannot do the same (no JIT), so there would be two machines to
+  hold to each other bit for bit, for a gain the interpreter has mostly had.
+
+**The second batch** (version 2; cycles a sample, priced by s88microbench's last table: each one's ns a sample, native
+(GCC) and wasm, at the ladder's ns a cycle, about 0.6). Each runs its samples one at a time inside the instruction, its state in a run of K from b:
+
+| | | cycles |
+|---|---|---|
+| `DLOOP d a b imm` | a feedback tap: d = a + K b+1 x (the line read `B(imm>>4 & 15)` samples back, damped by K b+2), written to the line a sample at a time, so a loop shorter than a chunk works (a plucked string, a flanger's feedback); imm + 256: d the tap instead. Line imm & 3. State K b | 12 |
+| `BCOMB d a b imm` | the filter library's combs on line imm & 3 at Hz `B(imm>>4 & 15)`: mode imm>>8 0 PLUS, 1 MINUS (half the delay, the sign turned: odd harmonics), 2 FLANGE. K b state, b+1 resonance, b+2 damping (FLANGE's mix) | 18 |
+| `BSVF d a b imm` | the state-variable filter, zero-delay, its band state softly clipped; Hz `B(imm & 15)`, resonance `B(imm>>4 & 15)`, mode imm>>8 0 LOW, 1 BAND, 2 HIGH, 3 NOTCH, 4 MORPH (K b+2 low to high). K b, b+1 states | 20 |
+| `BDIODE d a b imm` | the diode ladder: four coupled poles solved together (a tridiagonal system, its factors worked out when the cutoff or resonance moves), a high-pass in the loop (K b+5 THIN), K b+6 drive. Hz, resonance as BSVF's | 64 |
+| `BUP d a b` / `BDOWN d a b` | 2x oversampling: a half-band of two three-section all-pass paths (95 dB down past 0.29 of the high rate, flat to 0.21). BUP writes 2m samples; the instructions to BDOWN run on 2m samples at twice the rate and cost twice; BDOWN brings 2m back to m. A program with BUP runs chunks of 32. K b.. 12 states (BDOWN 13) | 12 each |
+| `TREAD d a b imm` | a table read: table imm & 3; mode imm>>4 0 a cycle (a phase, wrapped; b the frame, 0..1, between frames), 1 a sample once (a in points; silent outside), 2 looped. Linear between points | 14 |
+
+**Tables** (`tables` in the program: each `[points]` or `{ frames, data }`; at most 4, 262,144 points in all, finite,
+kept as floats, part of the hash). The verifier also refuses: a BUP without a BDOWN or inside another, a line
+instruction (DTAP, DWRITE, DLOOP, BCOMB) or a native block between them, a line or table not asked for, a mode past
+its last. **Nodes:** SVF, DIODE (FILTER: in, hz, res as LADDER's), COMB (FILTER: in, hz; a line of its own), and as
+formula functions `svf(x, hz, res, mode)`, `diode(x, hz, res, drive)`, `comb(x, hz, res, mode)`. **Tests:**
+tests/microops.test.mjs (ctest s88microops): each does what it says (SVF's modes at 1 kHz, the diode's slope and
+ring, the comb's period and sign, DLOOP's string at its pitch, the oversampled drive's fold 25 dB down and up-and-down
+flat, TREAD's cycle, frames, once and loop), the verifier's refusals and the doubled price, and 300 random programs of
+them, the core against the engine to the bit, a block at a time and (those without a line) a sample at a time.
+
 ## 50. THE LIBRARY of themes and drum patterns (2026-12-11, roadmap 3)
 
 The factory's patterns, to pick from: every drum pattern of the 516 genres (307 different ones: a pattern many genres

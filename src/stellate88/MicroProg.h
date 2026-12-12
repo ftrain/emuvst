@@ -16,6 +16,7 @@
 // for, and one newer than the engine is refused. During development the set may change.
 #pragma once
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -36,6 +37,8 @@ constexpr double LINE_SECS = 6.4; // the lines' memory, in all (at the engine's 
 constexpr int MAXCODE = 256;     // instructions
 constexpr int NNAT = 4;          // native blocks N0..N3: the machine's own inserts, called from the microcode (NATIVE)
 constexpr int SCALAR_PER_CYCLE = 8; // scalar instructions run once a chunk: eight of them cost a cycle a sample
+constexpr int NTAB = 4;          // tables T0..T3 (TREAD), the program's own data
+constexpr int TAB_POINTS = 262144; // their points, in all (a second's sample is 48000 of them)
 
 // an operand's kind
 enum Kind : uint8_t { K_NONE, K_B, K_K, K_KW, K_Q, K_L, K_CH };
@@ -67,6 +70,14 @@ enum Op : uint8_t {
     // (version 2) a voice's key, read as a control: imm 0 its gate (1 while held, 0 once let go), 1 its velocity (0..1).
     // A machine not playing a voice reads 1 and 1 (Machine::setNote)
     KNOTE,
+    // the second batch (docs/STELLATE88.md 49.3): a sample at a time inside the instruction, as THE RACKS' blocks
+    DLOOP,   // a feedback tap: a line read and written a sample at a time (a flanger's feedback, a comb, a plucked string)
+    BCOMB,   // the filter library's combs: + (its pitch the cutoff's), - (an octave down, odd harmonics), FLANGE
+    BSVF,    // the state-variable filter, zero-delay, its band state softly clipped: low, band, high, notch, morph
+    BDIODE,  // the diode ladder: four coupled poles solved together, a high-pass in its loop
+    BUP,     // 2x oversampling: a block up to twice the rate (a half-band, polyphase); the instructions to BDOWN run on it
+    BDOWN,   //   and down again
+    TREAD,   // a table read: a wavetable played by its phase and frame, or a sample by its place
     OP_COUNT
 };
 
@@ -88,6 +99,9 @@ struct Prog {
     std::vector<double> lines; // each line's length in seconds
     double init[NK] = {};       // the scalar registers' starting values (the inputs' are ignored)
     std::vector<std::string> natives; // its native blocks: each an insert's name ("PHASER", "FILTER:2"), at most NNAT
+    // its tables (TREAD): each frames x points (a wavetable's frames of a cycle each; a sample is one frame), as floats
+    struct Table { int frames = 1; std::shared_ptr<const std::vector<float>> data; };
+    std::vector<Table> tables;
     // verify's
     bool ok = false;
     int cost = 0;               // DSP-88 cycles a sample

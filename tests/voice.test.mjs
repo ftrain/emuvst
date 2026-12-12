@@ -36,7 +36,7 @@ const program = () => {
   for (let k = 0; k < 24; ++k) init.push(rnd(3) ? (rnd(2000) - 1000) / 250 : 0);
   const n = 4 + rnd(28);
   for (let i = 0; i < n; ++i) {
-    let op; do op = rnd(MC.OPS.length); while (MC.OPS[op][0] === 'NATIVE' || MC.OPS[op][0] === 'NOP' || (!lines.length && /^(DTAP|DWRITE|KLEN)$/.test(MC.OPS[op][0])));
+    let op; do op = rnd(MC.OPS.length); while (MC.OPS[op][0] === 'NATIVE' || MC.OPS[op][0] === 'NOP' || /^(DLOOP|BCOMB|BSVF|BDIODE|BUP|BDOWN|TREAD)$/.test(MC.OPS[op][0]) || (!lines.length && /^(DTAP|DWRITE|KLEN)$/.test(MC.OPS[op][0])));
     const o = MC.OPS[op], arg = k => k === 'B' ? rnd(MC.NBUF) : k === 'K' ? rnd(24) : k === 'W' ? MC.KIN + rnd(16) : k === 'Q' ? rnd(MC.NBQ) : k === 'L' ? 0 : 0;
     const name = o[0], imm = /^Q(LP|HP|AP)$/.test(name) ? 0.5 + rnd(80) / 10 : name === 'BQ' ? rnd(2) : name === 'BGLIDE' || name === 'BLAG' ? rnd(100) / 100 : o[8] ? rnd(o[8] + 1) : (rnd(4000) - 2000) / 500; // (o[8]: a rack block's immediate, a whole number to that)
     code.push([op, arg(o[1]), arg(o[2]), arg(o[3]), imm, rnd(4) ? 0 : 1]);
