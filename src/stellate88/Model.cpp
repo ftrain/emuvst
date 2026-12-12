@@ -1,6 +1,7 @@
 #include "Model.h"
 #include "Words.h"
 #include "Dests.h"
+#include "FilterLib.h"
 #include "Mangles.h"
 #include <cstdlib>
 #include "Mix.h"
@@ -72,7 +73,7 @@ const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "
                                               "HALL", "PLATE", "ROOM", "GATED", "SHIMMER", "REVERSE", "ECHO", "PING-PONG", "TAPE ECHO",
                                               "ENSEMBLE", "FLANGER", "PHASER",
                                               "PING-PONG II", "MAIL ECHO", "WIDER", "SPONSOR DUCK", "LAUGH TRACK", "VHS", "AUTO-TALENT", "SHOEBOX",
-                                              "USER" };
+                                              "USER", "MULTIMODE" };
 int insertSendFx(int t) {
     switch (t) {
     case INS_HALL: return FX_HALL; case INS_PLATE: return FX_PLATE; case INS_ROOM: return FX_ROOM; case INS_GATED: return FX_GATED;
@@ -157,6 +158,7 @@ const int INS_COST[INS_COUNT] = {
     100, // AUTO-TALENT: the HARMONIZER's shifter
     204, // SHOEBOX: the HALL and the swell
     0,   // USER (section 49): its program's own cost (insertCost)
+    24,  // MULTIMODE (section 50): 24 a slot of its type's cost (insertCost)
 };
 const double ECHO_SYNC_BEATS[numEchoSync] = { 0.25, 1.0 / 3, 0.5, 0.75, 2.0 / 3, 1, 1.5, 2, 4 };
 const double RATE_SYNC_BEATS[numRateSync] = { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125 };
@@ -187,10 +189,11 @@ int patchCost(const Patch& p) {
     return c > 0 ? c + voiceCost(p) : 0;
 }
 // the voice's own parts after its operators (section 22.10, measured 2026-12-09 by s88measure's section 4, a slot about
-// 10 ns a sample): the filter (LOW, BAND, HIGH, NOTCH 1; ACID, a ladder run four times over, 6), the drive, and the
-// DAC's grit, each a slot: fewer bits, a lower rate, crush, age. A bare voice (its envelopes, its control) stays free.
+// 10 ns a sample): the filter (LOW, BAND, HIGH, NOTCH 1; ACID, a ladder run four times over, 6; the library's types their
+// own, FilterLib.h's FILTER_INFO, section 50), the drive, and the DAC's grit, each a slot: fewer bits, a lower rate,
+// crush, age. A bare voice (its envelopes, its control) stays free.
 int voiceCost(const Patch& p) {
-    int c = p.filter >= 1 && p.filter <= 5 ? 1 : p.filter == 6 ? 6 : 0;
+    int c = isd::filterInfo(p.filter).cost;
     if (p.drive > 0) c += 1;
     if (p.bits < 16) c += 1;
     if (p.rate > 0) c += 1;
@@ -269,7 +272,7 @@ void insertSlotFrom(const Json& ins, InsertSlot& is) {
     for (int q = 0; q < 4; ++q) is.p[q] = clampf(float(ins["p"][size_t(q)].num(50)), -1000, 1000);
     is.steps = ins["steps"].integer(0xFFFF) & 0xFFFF;
     is.mix = clampf(num(ins, "mix", 100), 0, 100);
-    is.mode = std::clamp(inum(ins, "mode", 0), 0, 2);
+    is.mode = std::clamp(inum(ins, "mode", 0), 0, is.type == INS_MULTIMODE ? isd::FILTER_COUNT - 2 : 2); // (MULTIMODE: a filter type, LOW 12 first)
     is.on = inum(ins, "on", 1) ? 1 : 0;
     is.key = std::clamp(inum(ins, "key", -1), -1, numTracks - 1);
     is.keyPad = std::clamp(inum(ins, "keyPad", -1), -1, 7);
@@ -909,7 +912,8 @@ Patch patchFromJson(const Json& j) {
     if (j.isObject()) {
         p.name = j["name"].str("INIT");
         p.algo = std::clamp(inum(j, "algo", ALGO_LAYER), 0, numAlgos - 1);
-        p.filter = std::clamp(inum(j, "filter", 1), 0, 6);
+        p.filter = std::clamp(inum(j, "filter", 1), 0, isd::FILTER_COUNT - 1);
+        p.fshape = clampf(num(j, "fshape", 64), 0, 127);
         p.cut = num(j, "cut", 110); p.res = num(j, "res", 10); p.drive = num(j, "drive", 0);
         p.grit = inum(j, "grit", 0);
         p.keytrack = num(j, "keytrack", 30); p.fenv = num(j, "fenv", 0);
@@ -1048,6 +1052,7 @@ double fxReturnPower(const Song& s, const float* sends, bool onlyReverbs) {
 
 int insertCost(const Song& s, const InsertSlot& is) {
     if (is.type == INS_USER) return is.prog >= 0 && is.prog < int(s.micro.size()) && s.micro[size_t(is.prog)].ok ? s.micro[size_t(is.prog)].cost : 0;
+    if (is.type == INS_MULTIMODE) return INS_COST[INS_MULTIMODE] * std::max(1, isd::filterInfo(is.mode + 1).cost); // (stereo: a voice's slot twice, and a little)
     return INS_COST[std::clamp(is.type, 0, INS_COUNT - 1)];
 }
 

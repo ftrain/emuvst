@@ -123,7 +123,46 @@ M.LFO_DIVS = ['FREE', '1/32', '1/16 T', '1/16', '1/16 DOT', '1/8 T', '1/8', '1/8
   '1 BAR', '2 BARS', '3 BARS', '4 BARS', '8 BARS', '16 BARS', '32 BARS'];
 const LFO_DIV_BEATS = [0, 0.125, 1 / 6, 0.25, 0.375, 1 / 3, 0.5, 0.75, 2 / 3, 1, 1.5, 4 / 3, 2, 3, 4, 8, 12, 16, 32, 64, 128];
 M.lfoDivOfSync = sync => [0, 17, 15, 14, 12, 9, 6, 3, 1, 8, 5, 2, 7][Math.max(0, Math.min(12, sync | 0))];
-M.FILTERS = ['OFF', 'LOW 12', 'LOW 24', 'BAND', 'HIGH', 'NOTCH', 'ACID 24'];
+// the ISD-88's filters (sections 12 and 50; src/stellate88/FilterLib.h's FILTER_INFO, in its order, the numbering a
+// patch's `filter` stores): [name, group (the picker's heading), slots, what SHAPE does ('' nothing), tip]
+/** @type {[string, string, number, string, string][]} */
+M.FILTER_LIB = [
+  ['OFF', '', 0, '', 'No filter'],
+  ['LOW 12', 'CLASSIC', 1, '', 'A gentle low-pass, 12 dB'],
+  ['LOW 24', 'CLASSIC', 1, '', 'A steep low-pass, 24 dB'],
+  ['BAND', 'CLASSIC', 1, '', 'Band-pass'],
+  ['HIGH', 'CLASSIC', 1, '', 'High-pass'],
+  ['NOTCH', 'CLASSIC', 1, '', 'Notch'],
+  ['ACID 24', 'LADDERS', 6, '', 'A 24 dB ladder low-pass, 303 style'],
+  ['LOW 6', 'CLASSIC', 1, '', 'One pole, 6 dB, a soft tone control'],
+  ['HIGH 24', 'CLASSIC', 3, '', 'A steep high-pass, 24 dB'],
+  ['BAND 24', 'CLASSIC', 3, '', 'A narrow band-pass, 24 dB'],
+  ['PEAK', 'CLASSIC', 1, 'GAIN', 'A bell at the cutoff. SHAPE boosts or cuts it'],
+  ['TILT', 'CLASSIC', 1, 'TILT', 'Tilts the sound about the cutoff. SHAPE sets which way'],
+  ['LADDER 24', 'LADDERS', 4, 'POLES', 'Transistor ladder, every stage saturating. SHAPE taps 24 to 6 dB'],
+  ['DIODE 24', 'LADDERS', 3, 'THIN', 'Diode ladder, coupled stages that squelch. SHAPE thins the bass'],
+  ['OTA 24', 'LADDERS', 3, 'BASS', 'Four OTA stages. SHAPE gives back the bass resonance takes'],
+  ['POLE MIX', 'LADDERS', 3, 'MODE', 'Four poles mixed. SHAPE goes low 24, band, notch, high 24'],
+  ['SVF MORPH', 'STATE VAR', 2, 'MORPH', 'State variable, 12 dB. SHAPE sweeps low, notch, high'],
+  ['SVF 24', 'STATE VAR', 3, 'MORPH', 'Two state-variable stages, 24 dB. SHAPE sweeps low, band, high'],
+  ['MULTI 12', 'STATE VAR', 1, 'MORPH', 'Two poles, diodes clipping hard. SHAPE sweeps low, band, high'],
+  ['CLIP 12', 'STATE VAR', 2, 'CLIP', 'Two poles, the resonance clipped by diodes. SHAPE drives the clip'],
+  ['DUAL 12', 'STATE VAR', 3, 'HIGH', 'A high-pass into a clipped low-pass. SHAPE sets the high-pass'],
+  ['LPG', 'CHARACTER', 2, 'VCA', 'Low-pass gate: a vactrol that opens fast and closes slowly'],
+  ['PHASER', 'CHARACTER', 3, 'STAGES', 'Allpass stages with feedback. SHAPE sets 2 to 12 stages'],
+  ['SLOPE', 'CHARACTER', 3, 'SLOPE', 'A low-pass of any steepness. SHAPE sets 0 to 24 dB an octave'],
+  ['VOWEL', 'VOCAL', 2, 'VOWEL', 'Three formants. SHAPE sings A E I O U, CUTOFF moves them'],
+  ['THROAT', 'VOCAL', 3, 'VOWEL', 'Four formant peaks in a row. SHAPE sings U O I E A'],
+  ['COMB +', 'COMB/RESON', 1, 'DAMP', 'A comb tuned to the cutoff. RESONANCE rings, SHAPE darkens'],
+  ['COMB -', 'COMB/RESON', 1, 'DAMP', 'A negative comb, odd harmonics, tuned to the cutoff'],
+  ['FLANGE', 'COMB/RESON', 1, 'MIX', 'A short delay mixed in. SHAPE sets how much, either way'],
+  ['RESONATOR', 'COMB/RESON', 2, 'RATIOS', 'Four tuned resonators. SHAPE goes harmonic, odd, bar, bell, drum'],
+  ['FOLD 24', 'EXPERIMENTAL', 6, 'FOLD', 'A ladder with a wavefolder in its feedback. SHAPE folds harder'],
+  ['RING 24', 'EXPERIMENTAL', 3, 'RATIO', 'A ladder whose feedback is ring-modulated. SHAPE sets the ratio'],
+  ['CHAOS', 'EXPERIMENTAL', 3, 'RATIO', 'Two filters moving each other. RESONANCE brings chaos'],
+  ['FM CUT', 'EXPERIMENTAL', 1, 'DEPTH', 'The input moves the cutoff at audio rate. SHAPE sets how far'],
+  ['CRUSH 24', 'EXPERIMENTAL', 3, 'CRUSH', 'A ladder with its states bit-crushed. SHAPE takes bits away']];
+M.FILTERS = M.FILTER_LIB.map(f => f[0]);
 M.TMODES = ['POLY', 'MONO', '', 'DRUMS', 'AUDIO']; // by track.mode (2 is not used; 4: clips, section 44)
 M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older song of more is folded: ui/os/doc/fold.js)
 // the budget (section 22; src/stellate88/Model.h): slots a sounding operator takes from the ISD-88's shared pool, by kind
@@ -164,9 +203,9 @@ M.patchCost = p => (p && Array.isArray(p.ops) ? p.ops : []).reduce((a, o) => {
   const n = o.type === 'VOICE' ? Math.min(4, Math.max(1, o.choir || 1)) : o.type === 'PLUCK' || o.type === 'DRUM' || (o.type === 'OSC' && o.wave >= M.W.NOISE0 && o.wave <= M.W.NOISE1) ? 1 : Math.min(8, Math.max(1, o.unison || 1));
   return a + M.opCost(o) * n + (o.sync || o.ring ? 1 : 0); // (section 24: sync and ring read another operator, off the SIMD lanes)
 }, 0) + (p && p.drv ? 1 : 0); // (section 24: a driven voice ticks a voice at a time)
-// the voice's own parts (section 22.10, as Model.cpp's voiceCost): the filter (ACID 6, the rest 1), drive, and each
-// of the DAC's grit; a patch without these fields (an operator priced alone) has none
-M.voiceCost = p => { if (!p) return 0; const f = p.filter || 0; return (f >= 1 && f <= 5 ? 1 : f === 6 ? 6 : 0) + ((p.drive || 0) > 0 ? 1 : 0) + (p.bits != null && p.bits < 16 ? 1 : 0) + ((p.rate || 0) > 0 ? 1 : 0) + ((p.crush || 0) > 0 ? 1 : 0) + ((p.age || 0) > 0 ? 1 : 0); };
+// the voice's own parts (section 22.10, as Model.cpp's voiceCost): the filter (its type's slots, M.FILTER_LIB), drive, and
+// each of the DAC's grit; a patch without these fields (an operator priced alone) has none
+M.voiceCost = p => { if (!p) return 0; const f = p.filter || 0; return ((M.FILTER_LIB[f] || M.FILTER_LIB[0])[2]) + ((p.drive || 0) > 0 ? 1 : 0) + (p.bits != null && p.bits < 16 ? 1 : 0) + ((p.rate || 0) > 0 ? 1 : 0) + ((p.crush || 0) > 0 ? 1 : 0) + ((p.age || 0) > 0 ? 1 : 0); };
 { const opsOnly = M.patchCost; M.patchCost = /** @param {Partial<Patch> | null | undefined} p */ p => { const c = opsOnly(p); return c > 0 ? c + M.voiceCost(p) : 0; }; }
 M.PANMODES = ['CENTRE', 'ALTERNATE', 'RANDOM', 'BY KEY'];
 M.RRMODES = ['ONE SAMPLE', 'ROUND ROBIN', 'RANDOM', 'VARY'];
@@ -247,6 +286,7 @@ M.DESTS = (() => {
   for (let i = 1; i <= 3; ++i) row('INSERT ' + i + ' KEY HP', 'INSERTS', 'track', 'lin', 0, 127, 0, 0, 'KEY');
   for (let k = 1; k <= 8; ++k) { row('PAD ' + k + ' LEVEL', 'PADS', 'track', 'lin', 0, 127, 0, 0, 'DRUMS'); row('PAD ' + k + ' PAN', 'PADS', 'track', 'lin', -100, 100, 0, 0, 'DRUMS');
     for (const s of 'ABC') row('PAD ' + k + ' SEND ' + s, 'PADS', 'track', 'lin', 0, 100, 0, 0, 'DRUMS'); }
+  V('FILTER SHAPE', 'FILTER', 'lin', 0, 127, 0, 0, 'SHAPE'); // (section 50; appended, as the engine's)
   return d;
 })();
 M.DEST_OF_NUMBER = (() => { const m = /** @type {string[]} */ ([]); M.DESTS.forEach((x, i) => { if (x.code) m[x.code] = x.id; }); return m; })();
@@ -354,8 +394,9 @@ M.SEND_INSERTS = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE', 'ECHO'
 for (const t of M.SEND_INSERTS) M.INS_COST[t] = M.FX_COST[t];
 Object.assign(M.INS_COST, { 'PING-PONG II': 120, 'MAIL ECHO': 80, WIDER: 32, 'SPONSOR DUCK': 12, 'LAUGH TRACK': 160, VHS: 60, 'AUTO-TALENT': 100, SHOEBOX: 204 });
 M.INS_COST.USER = 0; // (its program's: M.insertCost)
+M.INS_COST.MULTIMODE = 24; // (24 a slot of its filter type's: M.insertCost)
 // an insert's price: INS_COST, or a USER insert's program's (0 for none, or one the engine would refuse: Model.cpp insertCost)
-M.insertCost = (song, x) => { if (!x || x.type !== 'USER') return M.INS_COST[/** @type {string} */ ((x || {}).type)] || 0; const m = ((song && song.micro) || [])[x.prog == null ? -1 : x.prog]; return m && !m.error && (m.cost || 0) > 0 ? m.cost || 0 : 0; };
+M.insertCost = (song, x) => { if (x && x.type === 'MULTIMODE') return M.INS_COST.MULTIMODE * Math.max(1, (M.FILTER_LIB[(x.mode || 0) + 1] || M.FILTER_LIB[1])[2]); if (!x || x.type !== 'USER') return M.INS_COST[/** @type {string} */ ((x || {}).type)] || 0; const m = ((song && song.micro) || [])[x.prog == null ? -1 : x.prog]; return m && !m.error && (m.cost || 0) > 0 ? m.cost || 0 : 0; };
 // {load, bypassed, fits: [track][slot]}: the sends first, then each insert in track order while it fits (the engine's dspLoad)
 M.dspLoad = song => {
   let load = 0, bypassed = 0;
@@ -455,6 +496,10 @@ for (const [name, d] of Object.entries(M.PACK)) M.INSERT_TYPES.push(Object.assig
 // USER (section 49): a program in the DSP-88's microcode, the song's own (song.micro[prog]: DESIGN makes them); its four
 // knobs are the program's (its knobs' names), its price the program's
 M.INSERT_TYPES.push({ name: 'USER', help: 'YOUR OWN EFFECT: A PROGRAM IN THE DSP-88\'S MICROCODE, MADE ON DESIGN', params: ['P1', 'P2', 'P3', 'P4'].map(n => ({ id: n.toLowerCase(), label: n, min: 0, max: 100, def: 50 })) });
+// MULTIMODE (section 50): any type of the filter library on a track; its mode the type (LOW 12 first), its price the type's
+M.INSERT_TYPES.push({ name: 'MULTIMODE', modes: M.FILTERS.slice(1), help: 'ANY FILTER OF THE LIBRARY, ON THE WHOLE TRACK', params: [
+  { id: 'cutoff', label: 'CUTOFF', min: 0, max: 100, def: 60 }, { id: 'res', label: 'RESONANCE', min: 0, max: 100, def: 30 },
+  { id: 'shape', label: 'SHAPE', min: 0, max: 100, def: 50 }, { id: 'drive', label: 'DRIVE', min: 0, max: 100, def: 0 }] });
 /** @type {InsertType} */ (M.INSERT_TYPES.find(x => x.name === 'COMPRESSOR')).keyed = true; // (section 35: a KEY: another track, a pad, a high-pass)
 M.MAX_INSERTS = 3;
 // ---- the MXA-88 desk (section 35): two GROUP buses; a kit pad's strip (one insert, no CHOPPER: no ring for it)
@@ -622,7 +667,7 @@ M.op = o => Object.assign({ type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fix
   o && o.morph ? { morph: M.morph(o.morph) } : {});
 M.patch = o => {
   const p = /** @type {Patch} */ (Object.assign({ name: 'INIT', algo: 11, filter: 1, cut: 110, res: 10, drive: 0, grit: 0, keytrack: 30, fenv: 0,
-    menv: env(5, 300, 0, 300), glide: 0, glideMode: 0, accent: 50, panMode: 0, width: 30, bits: 16, rate: 0, law: 0, crush: 0, age: 0, level: 90, gain: 0, note: 60, choke: 0, slop: 15,
+    menv: env(5, 300, 0, 300), glide: 0, glideMode: 0, accent: 50, panMode: 0, width: 30, bits: 16, rate: 0, law: 0, crush: 0, age: 0, level: 90, gain: 0, note: 60, choke: 0, slop: 15, fshape: 64,
     speech: { rate: 100, size: 100, vib: 30, glide: 35 } }, o));
   p.ops = (o && o.ops || []).map(M.op); while (p.ops.length < 4) p.ops.push(M.op({}));
   M.opChainsV4(p, false); // (a sound kept before version 4 with a MANGLE operator: its chain on the operator it acted on)

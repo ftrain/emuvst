@@ -1248,5 +1248,33 @@ module.exports = (H, assert) => {
     H.statusCur = null; M.stop(); await H.tick(2);
     assert(!sent.length, 'sent while only looking: ' + sent.join(' '));
   };
+  // the filter library (section 50): the type's pop-up lists the types under their groups' headings; a heading is not a
+  // choice; a type chosen is its number; SHAPE named by the type, there only for a type with one
+  T['sound: the filter picker, by group: headings, a type chosen by its row, SHAPE named by the type'] = async () => {
+    const saved = json(); keys(trackOfMode(0)); H.page('sound'); H.frames(1);
+    const D = window.S88D; C.exec('patch.value', { key: 'filter', value: 1 }); H.frames(1);
+    assert.strictEqual(D.FILTER_LIB.length, M.FILTERS.length, 'a group, a shape and a tip for every type');
+    H.clickId('v.filter'); assert(K.menu && K.menu.id === 'v.filter', 'the types\' menu');
+    const heads = K.menu.opts.filter(o => o.sep).map(o => o.label);
+    ['CLASSIC', 'LADDERS', 'STATE VAR', 'CHARACTER', 'VOCAL', 'COMB/RESON', 'EXPERIMENTAL'].forEach(g => assert(heads.includes(g), 'a heading ' + g + ' in ' + heads));
+    assert.strictEqual(K.menu.opts.length, M.FILTERS.length + heads.length, 'every type once, and its heading');
+    const want = M.FILTERS.indexOf('DIODE 24'), at = K.menu.opts.findIndex(o => o.label === 'DIODE 24'); assert(want > 0 && at >= 0, 'DIODE 24 listed');
+    H.click(...H.center(K.hits.find(h => h.menuItem === at))); H.frames(1);
+    assert.strictEqual(V.patch().filter, want, 'the row\'s type, not the row\'s place'); assert(!K.menu, 'closed after a choice');
+    assert(H.hit('v.fshape'), 'SHAPE, for a type with one');
+    V.undo(); H.frames(1); assert.strictEqual(V.patch().filter, 1, 'one undo');
+    while (window.S88Doc.canUndo() && json() !== saved) V.undo(); assert.strictEqual(json(), saved, 'back to the start');
+  };
+  // the MULTIMODE insert (section 50): any type of the library on a whole track, its MODE the type, by group
+  T['mix: a MULTIMODE insert\'s MODE: the filter types, by group'] = async () => {
+    const saved = json(), t = trackOfMode(0); keys(t); while (V.inserts(M.song.tracks[t]).length) C.exec('insert.remove', { t, slot: 0 });
+    C.exec('insert.add', { t, type: 'MULTIMODE' }); H.page('mix'); U.mix.slot = 0; H.frames(2);
+    const opts = window.S88App.insModes('MULTIMODE'); assert.strictEqual(opts.length, M.FILTERS.length - 1, 'every type but OFF');
+    assert(H.hit('mx.imode'), 'its MODE'); H.clickId('mx.imode'); assert(K.menu && K.menu.opts.some(o => o.sep), 'by group');
+    const at = K.menu.opts.findIndex(o => o.label === 'COMB +'); H.click(...H.center(K.hits.find(h => h.menuItem === at))); H.frames(1);
+    assert.strictEqual(V.inserts(M.song.tracks[t])[0].mode, M.FILTERS.indexOf('COMB +') - 1, 'the type, less OFF');
+    assert(M.insertCost(M.song, V.inserts(M.song.tracks[t])[0]) > 0, 'priced by its type');
+    while (window.S88Doc.canUndo() && json() !== saved) V.undo(); assert.strictEqual(json(), saved, 'back to the start');
+  };
   return T;
 };

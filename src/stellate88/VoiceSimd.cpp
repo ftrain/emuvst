@@ -21,7 +21,7 @@ using namespace eng;
 // can a patch's voices run in lanes: the operator types whose samples never change their control (a sample ends,
 // a drum dies, a string is bowed with the dice, a choir sings), and a filter mode the lanes know
 bool groupable(const Patch& P) {
-    if (P.filter == isd::FILTER_ACID) return false;
+    if (P.filter >= isd::FILTER_ACID) return false; // (ACID 24 and the library's types: the reference)
     if (P.drv.on) return false; // (section 24: a driver's voices tick on their own, and run the reference)
     for (const Op& o : P.ops) {
         if (o.sync || o.ring) return false; // (the chip tricks read another operator's phase sample by sample)
@@ -202,7 +202,7 @@ float Engine::renderGroup(Voice* const* vs, int nv, int i0, int i1) {
         for (int l = 0; l < nv && lanes; ++l) {
             if (!act[l]) continue;
             const VoiceBlock& b = *vblocks[size_t(l * stride + bi)];
-            if (b.bits > 0 || b.crush || b.dacInc > 0 || b.filt != b0.filt || b.filt == isd::FILTER_ACID) lanes = false;
+            if (b.bits > 0 || b.crush || b.dacInc > 0 || b.filt != b0.filt || b.filt >= isd::FILTER_ACID) lanes = false;
         }
         if (!lanes) {
             for (int l = 0; l < nv; ++l) if (act[l]) peak = std::max(peak, voiceSamples(*vs[l], *vblocks[size_t(l * stride + bi)], i));

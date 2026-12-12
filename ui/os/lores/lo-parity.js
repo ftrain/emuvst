@@ -115,7 +115,7 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   'mod.src': [['mod.add', {}]], 'mod.dst': [['mod.add', {}]], 'mod.group': [['mod.add', {}]], 'mod.amt': [['mod.add', {}]], 'mod.remove': [['mod.add', {}]],
   'mix.slot': [['insert.add', {}]], 'insert.bypass': [['insert.add', {}]], 'insert.copy': [['insert.add', {}]], 'insert.move': [['insert.add', {}], ['insert.add', {}]], 'insert.type': [['insert.add', {}]],
   'fx.div': [['lo.fx', { k: 0 }], ['fx.type', { k: 0, value: 5 }], ['fx.sync', { k: 0 }]], 'table.moveFrame': [['op.kind', { type: 'TABLE' }], ['table.new', {}], ['table.addFrame', {}], ['table.frame', { f: 0 }]],
-  'insert.mix': [['insert.add', {}]],
+  'insert.mix': [['insert.add', {}]], 'insert.mode': [['insert.add', { type: 'MULTIMODE' }]],
   // the MXA-88 desk (section 35): a GROUP made first; a keyed insert; a pad's strip on a drum track; a mix kept as A
   'group.remove': [['group.add', {}]], 'group.rename': [['group.add', {}]], 'group.select': [['group.add', {}]], 'group.level': [['group.add', {}]], 'group.pan': [['group.add', {}]],
   'group.send': [['group.add', {}]], 'group.sendPre': [['group.add', {}]], 'group.mute': [['group.add', {}]], 'group.solo': [['group.add', {}]], 'group.eqOn': [['group.add', {}]], 'group.eq': [['group.add', {}]],

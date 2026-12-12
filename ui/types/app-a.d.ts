@@ -580,6 +580,8 @@ interface S88AppApi {
   insMax(a: InsWhere): number;
   insName(s: Song, a: InsWhere): string;
   insOps(s: Song, a: InsWhere, fn: (list: Insert[]) => Insert[]): Op[];
+  /** an insert type's modes as a pop-up's options (MULTIMODE's: the filter library's types, grouped) */
+  insModes(type: string | undefined): MenuItem[];
   insOwner(c: CommandCtx, a: InsWhere): boolean;
   keyChoices(s: Song, a: InsWhere): KeyChoice[];
   keyIndex(s: Song, a: InsWhere, it: Insert | null | undefined): number;

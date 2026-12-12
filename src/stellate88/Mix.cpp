@@ -1,4 +1,5 @@
 #include "Mix.h"
+#include "FilterLib.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -68,8 +69,9 @@ inline float msToDb(float ms) { return ms > 1e-10f ? 10 * s88m::log10(ms) : -100
 
 float loudnessCompDb(int filter, float drive, float res) {
     float db = lerpTable(DRIVE_DB, 6, drive / 100);
-    if (filter == 2) db += lerpTable(LADDER_RES_DB, 5, res / 100);
-    else if (filter == 6) db += lerpTable(ACID_RES_DB, 5, res / 100);
+    const int loud = isd::filterInfo(filter).loud; // (the library's types take the table of the kind they are: FilterLib.h)
+    if (loud == 1) db += lerpTable(LADDER_RES_DB, 5, res / 100);
+    else if (loud == 2) db += lerpTable(ACID_RES_DB, 5, res / 100);
     else if (filter > 0) db += lerpTable(SVF_RES_DB, 5, res / 100);
     return db;
 }

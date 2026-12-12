@@ -74,6 +74,8 @@ enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRU
                   INS_PINGPONG2, INS_MAILECHO, INS_WIDER, INS_SPONSOR, INS_LAUGH, INS_VHS, INS_AUTOTALENT, INS_SHOEBOX,
                   // USER (section 49): a program in the DSP-88's microcode, the song's own (song.micro[prog])
                   INS_USER,
+                  // MULTIMODE (section 50): any type of the ISD-88's filter library on a track (its `mode` the type, LOW 12 first)
+                  INS_MULTIMODE,
                   INS_COUNT };
 // an insert that runs a send slot's program (HALL .. PHASER: FxSlotProc, its MIX the dry and wet): its FxType, else FX_OFF
 int insertSendFx(int insType);
@@ -320,6 +322,7 @@ struct Patch {
     float cut = 110, res = 10, drive = 0;
     int grit = 0;
     float keytrack = 30, fenv = 0;
+    float fshape = 64;  // the filter's SHAPE, 0..127: what it does is the type's (FilterLib.h, spec section 50)
     Env menv { 5, 300, 0, 300 };
     float glide = 0;    // ms
     int glideMode = GM_ALWAYS;

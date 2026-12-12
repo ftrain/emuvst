@@ -204,6 +204,8 @@ std::vector<DestDef> build() {
         for (int s = 0; s < 3; ++s)
             put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_PADSEND, 0, s, 0, false, "DRUMS" }, g + " SEND " + char('A' + s), "PADS", k, 0);
     }
+    // the filter's SHAPE (section 50; appended, the indexes above hold)
+    put({ "", "", DS_VOICE, DC_LIN, 0, 127, F_FSHAPE, 0, 0, 0, false, "SHAPE" }, "FILTER SHAPE", "FILTER", 0, 0);
     return d;
 }
 } // namespace
@@ -288,6 +290,7 @@ float* fieldOf(const DestDef& d, Patch& p, int op) {
     case F_WIDTH: return &p.width;
     case F_ACCENT: return &p.accent;
     case F_SLOP: return &p.slop;
+    case F_FSHAPE: return &p.fshape;
     case F_PATCH_LEVEL: return &p.level;
     case F_KEYTRACK: return &p.keytrack;
     case F_FENV: return &p.fenv;

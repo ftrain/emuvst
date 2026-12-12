@@ -125,7 +125,9 @@ New or changed fields over version 1, defaults in brackets:
 - `accent` 0..100 [50]: what an accented note does: louder, the filter envelope deeper and its decay shorter (303).
 - `bits` 8..16 [16], `rate` 0 FULL | 1 32K | 2 22K | 3 11K [0], `law` 0 LINEAR | 1 COMPAND [0]: the voice's word, its
   width, its own clock (a hold at that rate, a choice of grit) and its companding (mu-law, 255); section 20.
-- `filter` 0 OFF | 1 LOW 12 | 2 LOW 24 | 3 BAND | 4 HIGH | 5 NOTCH | 6 ACID 24 [1] (section 12: ACID 24 is the nonlinear ladder).
+- `filter` 0 OFF | 1 LOW 12 | 2 LOW 24 | 3 BAND | 4 HIGH | 5 NOTCH | 6 ACID 24 [1] (section 12: ACID 24 is the nonlinear ladder); 7..34 the library's
+  types (section 50).
+- `fshape` 0..127 [64]: the filter type's SHAPE (section 50); a type without one ignores it.
 - `slop` 0..100 [15]: how far the voice cards' tolerances go (section 12); 0 is an exact digital chip.
 - `gain` dB -24..24 [0]: the preset's loudness trim, set by the leveller (section 12), applied per track by the
   MXA-88. `level` stays the player's.
@@ -6570,3 +6572,48 @@ from (roadmap step 6), the genre's `colour`, `trim` and `tone` (kept as opened, 
 Tests: tests/ui/design.js (a factory genre opened as yours and the factory's untouched, the grids by clicks, eight
 chords, 3/4, SAVE refused under a factory name, the band listing yours, HEAR IT's song at the genre's tempo, HELP's
 chapter, DELETE asking first; the lints at every stage), and the walk.
+
+## 50. The filter library: 34 types, by group (2026-12-12)
+
+The ISD-88's filter was six types. It is now 34 (and OFF), each a patch's `filter` number; the first seven keep their
+numbers and their code, so every song and every golden renders as before. The new ones live in
+src/stellate88/FilterLib.{h,cpp} (`isd::XFilter`, one per voice in `isd::Filter`); `filterInfo(m)` gives each its
+name, group, slots, loudness table and SHAPE label, and ui/model.js's `M.FILTER_LIB` mirrors it in the same order.
+
+**The knobs.** Every type reads the same four: CUTOFF, RESONANCE, DRIVE (the voice's, before the filter) and a new
+**SHAPE** (`fshape`, 0..127, 64 the middle), which does what the type says it does; its label on the page is the
+type's own (POLES, MORPH, VOWEL ...), and a type without one shows no SHAPE. FILTER SHAPE is a modulation
+destination (group FILTER, appended to the table, so older songs' routes keep their numbers).
+
+**How they are built.** Zero-delay feedback throughout: trapezoidal integrators solved without a unit delay, the
+loop's nonlinearity applied to the solved value so it stays bounded. Coefficients are worked out once a control
+block (16 samples) and glide across it; a change too small to hear jumps. Maths go through the deterministic
+`s88m::` functions, so native and wasm agree to the bit. The old six stay on the SIMD lanes; every new type runs
+on the scalar path.
+
+| group | types (slots) | technique, and SHAPE |
+|---|---|---|
+| CLASSIC | LOW 12, LOW 24, BAND, HIGH, NOTCH (1 each); LOW 6 (1); HIGH 24, BAND 24 (3); PEAK, TILT (1) | the old ZDF types; one pole; two cascaded state-variable stages; a bell (SHAPE: gain, ±18 dB); a tilt about the cutoff (SHAPE: which way) |
+| LADDERS | ACID 24 (6); LADDER 24 (4); DIODE 24 (3); OTA 24 (3); POLE MIX (3) | the 303 ladder; four saturating transistor stages (SHAPE taps 24, 18, 12, 6 dB); the coupled diode ladder solved as a tridiagonal system, with a high-pass in its loop (SHAPE thins the bass); four OTA stages (SHAPE gives back the bass resonance takes); four poles mixed by an eleven-row table (SHAPE: low 24, band, notch, high 24) |
+| STATE VAR | SVF MORPH (2); SVF 24 (3); MULTI 12 (1); CLIP 12 (2); DUAL 12 (3) | a state-variable filter morphing low, notch, high; two in series, low, band, high; a two-pole whose states diodes clip hard; a two-pole whose resonance goes through a high-pass and a diode clip (SHAPE drives the clip); a high-pass into that clipped low-pass (SHAPE sets the high-pass) |
+| CHARACTER | LPG (2); PHASER (3); SLOPE (3) | a low-pass gate: a vactrol that opens fast and closes slowly, the level with it (SHAPE: how much VCA); 2 to 12 allpass stages with saturated feedback; a low-pass of any steepness, 0 to 24 dB an octave, by fractional shelves |
+| VOCAL | VOWEL (2); THROAT (3) | three formants, A E I O U by SHAPE, CUTOFF moving them; four formant peaks in a row, U O I E A |
+| COMB/RESON | COMB +, COMB - (1); FLANGE (1); RESONATOR (2) | a comb tuned to the cutoff, its loop damped and saturated (SHAPE darkens); its negative, odd harmonics; a short delay mixed in either way; four tuned resonators, harmonic, odd, bar, bell, drum by SHAPE |
+| EXPERIMENTAL | FOLD 24 (6); RING 24 (3); CHAOS (3); FM CUT (1); CRUSH 24 (3) | a ladder at 2x with a wavefolder in its feedback; a ladder whose feedback is ring-modulated at a ratio of the cutoff; two filters moving each other's cutoff; the input moving the cutoff at audio rate; a ladder with its states bit-crushed |
+
+**The price.** A voice pays its filter type's slots (section 22.10: Model.cpp `voiceCost`, `M.voiceCost`), measured
+at about 16 ns a slot on the reference machine (`s88filters bench`). The leveller's loudness tables treat the
+ladders as LOW 24 and ACID as ACID (Mix.cpp `loudnessCompDb`).
+
+**The pickers.** HI-RES SOUND's FILTER pop-up and LO-RES's sheet list the types group by group, under a heading
+each (`K.groupRows`: a heading is not a choice, a row maps back to the type's number); SHAPE sits beside CUTOFF and
+RESONANCE.
+
+**MULTIMODE**, a new insert (appended to the inserts, 24 a slot of its type): any type of the library on a whole
+track or group. CUTOFF, RESONANCE, SHAPE, DRIVE as its four settings, MIX as every insert's; its MODE (`mode`,
+0 = LOW 12 .. 33) is the type, chosen by group (`insert.mode`, which FILTER's LOW, BAND and HIGH use too).
+
+Tests: tests/s88filters.cpp (ctest s88filters: every type at five SHAPEs and two RESONANCEs, finite and bounded under
+noise, an impulse and a cutoff thrown every block or moved at audio rate, silent after, the low-passes passing
+100 Hz and cutting 8 kHz, each type's own promise, mono split to stereo exact); tests/ui (the picker's headings and
+its mapping on both screens, MULTIMODE's MODE).

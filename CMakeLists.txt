@@ -24,7 +24,7 @@ set(S88_ENGINE_SOURCES
   src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Words.cpp src/stellate88/CmuDict.cpp src/stellate88/Speech.cpp src/stellate88/Glottis.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
-  src/stellate88/Song3.cpp src/stellate88/Audio.cpp src/stellate88/Fold.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/Antialias.cpp src/stellate88/Converter.cpp src/stellate88/VoiceSimd.cpp src/stellate88/OscLib.cpp
+  src/stellate88/Song3.cpp src/stellate88/Audio.cpp src/stellate88/Fold.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/FilterLib.cpp src/stellate88/Antialias.cpp src/stellate88/Converter.cpp src/stellate88/VoiceSimd.cpp src/stellate88/OscLib.cpp
   src/stellate88/Prof.cpp src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp src/stellate88/SmartEq.cpp src/stellate88/Micro.cpp)
 # The engine's maths: musl's sin, exp, pow and the rest (third_party/musl-math, MIT), renamed s88m_*, so the plugin
 # and the browser (wasm/build.sh builds the same files) compute alike, bit for bit (src/stellate88/Maths.h; ENGINE-REVIEW
@@ -216,6 +216,11 @@ target_link_libraries(s88tablesmooth PRIVATE s88_engine)
 add_test(NAME s88tablesmooth COMMAND s88tablesmooth WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 # MXA-88 strip EQ: the response against the analytic curve, flat is untouched, no zipper, lanes and perform
+# the filter library (section 50): every type stable at full resonance under a thrown cutoff, the low-passes cut
+add_executable(s88filters tests/s88filters.cpp)
+target_link_libraries(s88filters PRIVATE s88_engine)
+add_test(NAME s88filters COMMAND s88filters WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 add_executable(s88eq tests/s88eq.cpp)
 target_link_libraries(s88eq PRIVATE s88_engine)
 add_test(NAME s88eq COMMAND s88eq WORKING_DIRECTORY ${CMAKE_BINARY_DIR})

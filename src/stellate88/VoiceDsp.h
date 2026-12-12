@@ -14,6 +14,7 @@ struct VoiceBlock {
     int filt = 0, ramp = 0, crush = 0, law = 0;
     bool grit = false;
     double fc = 0, rr = 0, baseHz = 0, dacInc = 0;
+    double shape = 0.5; // the filter's SHAPE, 0..1 (the library's types: FilterLib.h)
     float drive = 1, vlev = 0, bits = 0, fm = 1;
     float opLv[4] = {}, opPan[4] = {};
     // per operator

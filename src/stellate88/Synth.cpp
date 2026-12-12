@@ -759,6 +759,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         const double rr = clampd(resBase + res + (v.accent ? v.accAmt * 8 : 0.f), 0, 127) / 127;
         b.fc = fc;
         b.rr = rr;
+        b.shape = clampd(P.fshape, 0, 127) / 127;
         b.ramp = v.fresh ? 0 : n;
     }
     const float drive = 1 + clampf(drvBase + drv, 0, 127) / 127 * 6;
@@ -1070,7 +1071,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
     const float fm = blk.fm, drive = blk.drive, vlev = blk.vlev, bits = blk.bits;
     const double dacInc = blk.dacInc;
     const int crush = blk.crush, filt = blk.filt;
-    if (filt) v.flt.set(filt, blk.fc, blk.rr, sr, blk.grit, blk.ramp);
+    if (filt) v.flt.set(filt, blk.fc, blk.rr, sr, blk.grit, blk.ramp, blk.shape);
     if (crush) v.crushLp.set(sr / (2.0 * (crush + 1)), sr); // the crush's anti-alias filter, at its Nyquist
     float peak = 0;
     const bool tricks = blk.tricks;

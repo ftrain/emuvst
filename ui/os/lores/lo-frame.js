@@ -247,7 +247,10 @@ const SHEETS = LO.SHEETS = {
   },
   // a choice (LO.pick): every option of a command's value
   pick: s => { const b = C.bind(s.cmd, s.args || {}), opts = LO.optsOf(s.cmd, s.args || {}), cur = LO.getOf(s.cmd, s.args || {});
-    return { title: s.title || C.labelOf(s.cmd, s.args || {}), items: opts.map((op, i) => { const it = typeof op === 'string' ? { label: op } : op; return { label: it.label, hint: it.hint, icon: it.icon, col: it.col, leads: it.leads, on: cur === i, cmd: s.cmd, args: Object.assign({}, s.args, { value: i }), act: () => b.set(i) }; }) }; },
+    const items = opts.map((op, i) => { const it = typeof op === 'string' ? { label: op } : op; return { label: it.label, hint: it.hint, icon: it.icon, col: it.col, leads: it.leads, on: cur === i, cmd: s.cmd, args: Object.assign({}, s.args, { value: i }), act: () => b.set(i) }; });
+    // options in groups (the filter's types, section 50): listed group by group under a heading each, as HI-RES's menu
+    const g = K.groupRows(opts);
+    return { title: s.title || C.labelOf(s.cmd, s.args || {}), items: g ? g.rows.map((r, j) => g.map[j] < 0 ? { head: r.label } : items[g.map[j]]) : items }; },
 };
 SHEETS.views = s => { const p = LO.page(s.page) || LO.page('notes'); return { title: p.name, items: LO.viewsOk(p).map(v => ({ label: v.name, cmd: 'lo.view', args: { page: p.key, v: v.key }, on: LO.viewOf(p.key) === v.key })) }; };
 LO.sheetDef = s => { const def = SHEETS[s.kind] && SHEETS[s.kind](s); return def; };
