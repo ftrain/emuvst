@@ -78,7 +78,7 @@ function editView(r, p) {
         if (drum) { const was = ((lanes(S.seqText(/** @type {BandGenre} */ (draft()), 3, gv)))[D.LANES[rr]] || '')[c] || '.'; C.exec('design.genre.hit', { v: gv, lane: D.LANES[rr], step: c, value: was === 'x' ? 'X' : was === 'X' ? '.' : 'x' }); return; }
         const v = RW[rr], cur = S.seqText(/** @type {BandGenre} */ (draft()), gt, gv)[c]; C.exec('design.genre.cell', { t: gt, v: gv, step: c, value: cur === v ? '.' : v }); } });
   } });
-  rows.push({ row: [B('design.genre.listen', a, 'HEAR', 'speaker'), gt < 3 && !gv ? B('design.genre.length', { t: gt }, 'BARS', 'steps') : { draw() {} }, gv ? B('design.genre.var.remove', a, 'DELETE', 'trash') : { draw() {} }] });
+  rows.push({ row: [B('design.genre.listen', a, 'HEAR', 'speaker'), gt < 3 && !gv ? B('design.genre.length', { t: gt }, 'BARS', null) : { draw() {} }, gv ? B('design.genre.var.remove', a, 'DELETE', 'trash') : { draw() {} }] });
   if (q) {
     rows.push({ head: S.seqName(g, gt, gv) });
     rows.push({ pick: 'design.genre.var.kind', args: a, label: 'HOW' });
