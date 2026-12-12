@@ -60,7 +60,7 @@ const SHIPPED = [
   { kind: 'studios', name: 'STUDIES', about: 'THE STUDIOS\' pieces, each from an empty machine', files: ['grain-keys', 'grain-study', 'oscillator-study', 'splice-study', 'tape-study'] },
   { kind: 'racks', name: 'RACKS', about: 'Patches on DESIGN, a module at a time', files: ['east', 'west'] },
   { kind: 'pictures', name: 'PICTURES', about: 'MOTION and SOLID scenes on the VSE-88', files: ['solid', 'title'] },
-  { kind: 'mangles', name: 'MANGLES', about: 'The machine\'s mangles, written in SPL', files: ['acid', 'answer', 'call', 'canon', 'drop', 'euclid', 'harmony-voice', 'humanize', 'octave', 'scale', 'thin', 'velocity'] },
+  { kind: 'mangles', name: 'MANGLES', about: 'The machine\'s mangles, written in SPL', files: ['acid', 'answer', 'call', 'canon', 'chord', 'drop', 'echo', 'euclid', 'harmony', 'harmony-voice', 'humanize', 'octave', 'roll', 'scale', 'split', 'thin', 'velocity'] },
   { kind: '', name: 'LIBRARIES', about: 'The words the scripts use (use "NAME")', files: ['course', 'euclid', 'genres', 'grooves', 'lesson', 'mangles', 'presets', 'racks', 'songs', 'studios', 'writing'] },
 ];
 A.SPL_SHIPPED = SHIPPED;
