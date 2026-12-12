@@ -9461,3 +9461,83 @@ reverse, its resonance ringing; PLUCKED STRING at its pitch), tests/microops.tes
 same in core and engine; 150 random region programs with feedback, lines, DLOOP and 16 knobs matching to the bit; both
 designs on noise), tests/micro.test.mjs (a Z1 loop compiling to one region in version 4, bit for bit with the engine;
 NATIVE on a loop refused; KNOB 16), tests/ui/design.js (the OWN list).
+
+## 73. Microcode: knobs 5 to 16 moved, nodes for the newer instructions, the library a sample at a time (2026-12-12)
+
+Plan steps 1o (in part) and the gaps spec 72 left (docs/GAPS.md, Microcode and Library ports).
+
+**Routes and lanes reach knobs 5 to 16.** Each insert slot gains twelve destinations, INSERT n P5 .. INSERT n P16
+(group INSERTS, need `USER`), appended after TRACK DISTANCE in the engine (Dests.cpp) and in M.DESTS (model.js), so
+the indexes before them hold. The engine moves them only on a USER insert (Process.cpp, `dInsHi`), as P1..P4 are
+moved. A right-click on a knob past four on a USER insert's card offers MODULATE and AUTOMATE (A.destFor takes
+`insert.param` up to k 15); the label names the knob as the design does (D.insertParams). The pickers (MOD's
+destination, NOTES' lane) list P5..P16 of an insert only where it has that knob (A.destShown).
+
+**A CONV on a sample outside a song.** `resolveImpulses(prog, bank)` (Samples.cpp) finds a program's impulses by
+name in the library: resolveSamples calls it for a song's programs, and `microRun` (a program run on its own, the
+DESIGN tooling's and the tests') calls it too, so a sample's impulse is heard there instead of silence.
+
+**DESIGN: the newer instructions as nodes** (S88Micro.NODES, compile):
+
+| node | group | instruction | what |
+|---|---|---|---|
+| CLOCK | TIME | BCLOCK | a ramp 0..1 every BEATS, locked to the bar; HOLD stops it with the song |
+| FEEDBACK | TIME | DLOOP | the signal plus what came out SECS ago times FB, damped by DAMP; a line of its own (MAX); TAP 1 the echo alone |
+| UP, DOWN | RATE | BUP, BDOWN | the nodes on a path from an UP to its DOWN run at twice the rate |
+| TABLE | SHAPE | TREAD | MODE 0 a wave by a phase (sine, triangle, saw, square, half sine, pulse); MODE 1 a curve over -1..1 (sine, tanh, fold, cube, steps, third harmonic); the tables made by the compiler, one each wave and mode, four at most |
+| BANK | BANK | VBANK | the signal as 1 to 32 bands, even in octaves from LO to HI, Q; STEEP two a band |
+| ENVS | BANK | VENV | each band's level, RISE and FALL in ms (FALL takes a control) |
+| TIMES | BANK | VMUL | two banks band by band (refused if their bands differ) |
+| TURN | BANK | VROT | the bands moved round by BY |
+| SUM, SPREAD, BAND | BANK | VMIX, VMIX 1, VLANE | the bands added back; panned left and right in turn by WIDTH; one band |
+
+A bank is a new kind of cable (`v`, drawn in the third colour), a vector register V0..V3 taken and given back as
+block registers are ("FOUR BANKS AT ONCE AT MOST"); a bank into a signal's socket or the reverse is refused. The
+KEY node was already BSIDE's. Between an UP and its DOWN: every node on a path from the UP to the DOWN, the UP first
+and the DOWN last in the order; a signal in only through the UP and out only through the DOWN ("A SIGNAL INTO TWICE
+THE RATE NOT THROUGH ITS UP"), one DOWN to an UP, no part shared by two UPs; no line, KEY, CLOCK, NATIVE, Z1,
+spectrum or bank inside; an input left unplugged there gets a silence of its own (every sample of the doubled block).
+CLOCK, UP, DOWN and the bank's nodes are refused on a one-sample loop (72). VOICE DESIGN offers none of FEEDBACK,
+the RATE or BANK nodes (a LIVE voice has no lines, vectors or oversampling).
+
+The factory gains **BANK VOCODER** (a patch): the track's sixteen bands' levels on the KEY's bands (the track's own
+with no KEY), RELEASE into ENVS' FALL, SPREAD, LEVEL; 777 cycles. CHAOS VOCODER stays hand-assembled: its
+per-band chaotic maps are scalar arithmetic a patch would spell out node by node.
+
+**The library's factory designs, a sample at a time** (OWN, tools/make_micro_ports.mjs, version 4; cycles at the
+defaults):
+
+- OTA FILTER (263): four stages, each a one-pole whose input and state pass through tanh (every stage
+  saturating), the last fed back a sample late by RES; BASS gives back the lows resonance takes. CUTOFF, RES, DRIVE, BASS.
+- FUZZ 2X (190): gain into an offset tanh between BUP and BDOWN (each side in turn), the offset's DC taken out, a DC
+  high-pass and a TONE low-pass after. FUZZ, TONE, BIAS (asymmetry: the even harmonics), LEVEL.
+- FOLDER (130): BFOLD at twice the rate, a low-pass after. FOLD, BIAS, TONE, LEVEL.
+- ZDF LADDER (272): four trapezoidal one-poles, the feedback solved without delay (y4 = G^4 u + S, u = (x - k S) /
+  (1 + k G^4), S the states carried down); POLES from the second stage's output (12 dB) to the fourth's (24).
+  CUTOFF, RES, DRIVE, POLES.
+- DIODE WDF (358): a diode clipper as a wave-digital circuit: the source's resistor and the capacitor in a parallel
+  adaptor, the antiparallel diodes at its root solved explicitly through the omega function (a cubic and x - ln x,
+  then a Newton step). DRIVE (0.1 to 10 V), TONE (the corner, 1 to 15 kHz), LEVEL, MIX.
+- DIFFUSER (317): on each side a damped feedback comb and three allpasses on short lines (1.7 to 7.9 ms times
+  SIZE, whole samples), a sample at a time. SIZE, DIFFUSE, RING, MIX.
+- STIFF STRING (135): a line tuned to the fraction of a sample by a first-order allpass, three more allpasses in the
+  loop delaying the highs less than the lows (STIFF: the partials go sharp), the last two samples averaged (TONE),
+  fed back (DECAY); the line's length is the period less the allpasses' delay at the bottom. PITCH, DECAY, STIFF, TONE.
+- SMOOTHER (110): dynamic smoothing: two one-poles whose cutoff rises with the difference between them, so a slow
+  wander is smoothed and a jump followed. BASE, SENSE, MIX, LEVEL.
+- LINE ENHANCER (139): an adaptive filter (normalised LMS): four taps predict each sample from the four before and
+  learn from the error a sample at a time; MODE from the prediction (the tones) to the error (the noise). SPEED,
+  MODE, MIX, LEVEL.
+
+Tests: tests/s88micro.cpp (an LFO routed to INSERT 1 P5 swings a USER program's level; a CONV's sample found by
+resolveImpulses and heard), tests/s88dests.cpp (P5..P16 moved by a route and a lane, through a program reading
+them), tests/s88mixdesk.cpp (appended), tests/micro.test.mjs (each node compiles to its instruction and does what it
+says; the UP's refusals; a vocoder from nodes on a KEY; each design: the filters pass 100 Hz and stop 5 kHz at
+316 Hz and ring, POLES 12 against 24, the oversampled ones' alias at 3 kHz against the same program without UP and
+DOWN, BIAS's second harmonic, the clipper's small-signal gain, bound and odd harmonics, the allpasses keeping the
+energy, the string at its pitch and its sixth partial sharp when stiff, the smoother's step, the enhancer's tone in
+noise), tests/microops.test.mjs (every OWN design and a graph of each new node the same to the bit in the engine),
+tests/ui/design.js (the OWN list; BANK VOCODER compiles on the page).
+
+Left: 1q (x4, x8 and /2, /4 around a region: BUP and BDOWN are twice the rate only), the FFT nodes' finer settings,
+CHAOS VOCODER from nodes.
