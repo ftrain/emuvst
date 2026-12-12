@@ -198,7 +198,9 @@ interface S88Model {
   fxOrderOf(song: { fxOrder?: number[] } | null | undefined): number[];
   fxReverbLast(fx: ({ type?: string } | null | undefined)[]): number[];
   fxNext(song: { fx?: ({ type?: string } | null)[]; fxOrder?: number[] }, k: number): number;
-  DSP_CAPACITY: number; FX_COST: Record<string, number>; INS_COST: Record<string, number>; SEND_INSERTS: string[];
+  DSP_CAPACITY: number; FX_COST: Record<string, number>; INS_COST: Record<string, number>;
+  /** (49.3) CONVOLVER: its factory impulses, their lengths, the mode of a sample's, its price for a length, an insert's length */
+  CONV_IMPULSES: string[]; CONV_SECS: number[]; CONV_SAMPLE: number; convolverCost(secs: number): number; convolverSecs(x: any): number; SEND_INSERTS: string[];
   /** an insert's price in cycles: INS_COST, or a USER insert's program's (0 for none or one that does not compile) */
   insertCost(song: { micro?: MicroProg[] } | null | undefined, x: { type?: string; prog?: number; mode?: number } | null | undefined): number;
   dspLoad(song: { micro?: MicroProg[]; fx?: ({ type?: string } | null)[]; tracks?: { inserts?: ({ on?: number; type?: string; prog?: number } | null)[] }[] }): DspLoad;

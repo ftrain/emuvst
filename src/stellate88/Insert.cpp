@@ -76,6 +76,23 @@ void InsertProc::provisionMicro(const InsertSlot& s, const Song& song) {
     delete mcNew.exchange(m, std::memory_order_acq_rel); // (one made before and not yet taken up: never seen, freed)
 }
 
+void InsertProc::provisionConv(const InsertSlot& s) {
+    if (s.type != INS_CONVOLVER) return;
+    const bool own = s.mode >= CONV_SAMPLE;
+    const uint64_t key = (uint64_t(s.mode) + 1) * 1469598103934665603ull ^ (own ? uint64_t(reinterpret_cast<uintptr_t>(s.irData.get())) + uint64_t(s.irRate) : 0) ^ uint64_t(sr);
+    if (key == cvKey) return;
+    cvKey = key;
+    std::vector<std::vector<float>> ir;
+    if (!own) for (int c = 0; c < 2; ++c) ir.push_back(mc::factoryImpulse(s.mode, c, sr, mc::CONVOLVER_SECS));
+    else if (s.irData && !s.irData->empty()) ir.push_back(mc::sampleImpulse(s.irData->data(), s.irData->size(), s.irRate, sr, mc::CONVOLVER_SECS));
+    else ir.push_back(std::vector<float>(1, 0.f)); // (a sample not found: no wet)
+    delete cvOld.exchange(nullptr, std::memory_order_acq_rel);
+    auto* c = new ConvSet();
+    c->cv.build(ir, 2, mc::convolverSizes(), mc::convolverUntil());
+    c->pre.assign(size_t(2 * std::max(1.0, std::ceil(0.25 * sr) + 1)), 0.f);
+    delete cvNew.exchange(c, std::memory_order_acq_rel);
+}
+
 void InsertProc::provision(int t) {
     if (insertSendFx(t) == FX_OFF || hosted.load(std::memory_order_acquire) || spare.load(std::memory_order_acquire)) return;
     auto* f = new FxSlotProc();
@@ -111,6 +128,7 @@ void InsertProc::reset() {
     if (pks) pks->reset();
     if (host) host->reset();
     if (mcm) mcm->reset();
+    if (cvs) { cvs->cv.reset(); std::fill(cvs->pre.begin(), cvs->pre.end(), 0.f); cvs->pw = 0; cvs->lo.reset(); cvs->hi.reset(); }
 }
 
 void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed, const FxCtx* ctx, const float* key) {
@@ -463,6 +481,7 @@ void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Cloc
     switch (type) {
     case INS_USER: if (mcm) mcm->setScale(c.scale, c.keyPc); user(s, L, R, n, clk, target, wk); return; // (QUANT: the song's scale)
     case INS_MULTIMODE: multimode(s, L, R, n, target, wk); return;
+    case INS_CONVOLVER: convolver(s, L, R, n, target, wk); return;
     case INS_WAH: case INS_TREMOLO: case INS_EXCITER: case INS_FORMANT: case INS_DEESSER: case INS_RINGMOD: case INS_TAPE: case INS_LOFI: case INS_VINYL:
         if (pks) pks->pk.process(type, p, L, R, n, c, target, wet);
         return;
@@ -662,7 +681,7 @@ struct InsertNative final : mc::Native {
     InsertProc ip;
     InsertSlot s;
     double sr = 48000;
-    InsertNative(int t, int mode, double rate) : sr(rate) { s.type = t; s.mode = mode; ip.prepare(rate, true, false, false); ip.provision(t); }
+    InsertNative(int t, int mode, double rate) : sr(rate) { s.type = t; s.mode = mode; ip.prepare(rate, true, false, false); ip.provision(t); ip.provisionConv(s); }
     void reset() override { ip.reset(); }
     void run(float* L, float* R, int n, const float p[4], double bpm, double pos16, double inc16) override {
         for (int q = 0; q < 4; ++q) s.p[q] = p[q];
@@ -677,6 +696,40 @@ std::unique_ptr<mc::Native> mc::makeNative(const std::string& name, double sr) {
     int mode = 0;
     const int t = mc::nativeType(name, &mode);
     return t < 0 ? nullptr : std::unique_ptr<mc::Native>(new InsertNative(t, mode, sr));
+}
+
+// CONVOLVER (49.3): P1 PRE-DELAY 0..250 ms, P2 DECAY (100 the impulse as it is; less, its tail cut shorter: at 0 it
+// falls 60 dB more in a quarter second), P3 LOW CUT 20 Hz..1 kHz, P4 HIGH CUT 1..20 kHz, both on the wet
+void InsertProc::convolver(const InsertSlot& s, float* L, float* R, int n, float target, float wk) {
+    if (ConvSet* c = cvNew.load(std::memory_order_acquire)) { // (a new impulse: taken up when the old one can be handed back)
+        if (cvOld.load(std::memory_order_acquire) == nullptr && cvNew.compare_exchange_strong(c, nullptr, std::memory_order_acq_rel)) {
+            cvOld.store(cvs.release(), std::memory_order_release);
+            cvs.reset(c);
+        }
+    }
+    if (!cvs) return; // (none yet: dry)
+    ConvSet& c = *cvs;
+    const float* p = s.p;
+    const double decay = (100 - clampf(p[1], 0, 100)) / 100 * 6.907755278982137 / (0.25 * sr); // (ln 1000 over a quarter second)
+    if (decay != c.decay) { c.cv.setDecay(decay); c.decay = decay; }
+    const float loHz = float(20 * s88m::pow(50.0, double(clampf(p[2], 0, 100)) / 100)), hiHz = float(std::min(1000 * s88m::pow(20.0, double(clampf(p[3], 0, 100)) / 100), sr * 0.45));
+    if (loHz != c.loHz) { c.lo.highpass(loHz, 0.7071, sr); c.loHz = loHz; }
+    if (hiHz != c.hiHz) { c.hi.lowpass(hiHz, 0.7071, sr); c.hiHz = hiHz; }
+    const int half = int(c.pre.size() / 2), dl = std::clamp(int(std::lround(clampf(p[0], 0, 100) / 100 * 0.25 * sr)), 0, half - 1);
+    for (int j = 0; j < n; ++j) {
+        c.pre[size_t(2 * c.pw)] = L[j]; c.pre[size_t(2 * c.pw + 1)] = R[j];
+        int rp = c.pw - dl; if (rp < 0) rp += half;
+        c.pw = c.pw + 1 == half ? 0 : c.pw + 1;
+        const double x[2] = { c.pre[size_t(2 * rp)], c.pre[size_t(2 * rp + 1)] };
+        double y[2];
+        c.cv.tick(x, y);
+        float l = c.lo.run(float(y[0]), 0), r = c.lo.run(float(y[1]), 1);
+        if (hiHz < sr * 0.45 - 1) { l = c.hi.run(l, 0); r = c.hi.run(r, 1); }
+        if (!std::isfinite(l) || !std::isfinite(r)) { l = r = 0; }
+        wet += (target - wet) * wk;
+        L[j] += (l - L[j]) * wet;
+        R[j] += (r - R[j]) * wet;
+    }
 }
 
 // MULTIMODE (section 50): P1 CUTOFF (20 Hz .. 20 kHz, as an octave scale), P2 RESONANCE, P3 SHAPE, P4 DRIVE (into the

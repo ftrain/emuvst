@@ -23,6 +23,8 @@ headless (`tests/core.test.mjs`).
 - **`S88Micro`**: the DSP-88's microcode (spec 49): its instructions (`OPS`, held to the engine's by s88micro),
   `verify(prog)` (the engine's checks and price), `listing(prog)`, and `compile(graph)`: DESIGN's patch of nodes
   (`NODES`: IN, OUT, KNOB, filters, DELAY, LFO, ...) to a program, the song's `micro`.
+- **`S88MicroFrame`**: the microcode's frame instructions (spec 49.3): spectra on a hop (FFT, IFFT, the bin
+  instructions), convolution (CONV, the convolver), the factory's impulses; `S88Micro`'s verifier and machine call it.
 - **`S88Pix`**: the VSE-88's pixel microcode (spec 43.20): its instructions (`OPS`, held to the chip's by
   vse88.test.mjs), `verify`, `cost`, `encode` (the chip's integers), `run` (one pixel, as the chip gets it),
   `listing`, and `compile(graph, name, kind)`: VIDEO EFFECT and WIPE DESIGN's patch to a USER source, effect or wipe;

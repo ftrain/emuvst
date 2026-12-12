@@ -16,6 +16,7 @@
 // for, and one newer than the engine is refused. During development the set may change.
 #pragma once
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -24,7 +25,7 @@ class Json;
 
 namespace mc {
 
-constexpr int VERSION = 2;         // 2: KNOTE (THE RACKS: a voice's gate and velocity)
+constexpr int VERSION = 3;         // 2: KNOTE (THE RACKS: a voice's gate and velocity); 3: the frame instructions (MicroFrame.h)
 constexpr int CHUNK = 64;        // the samples an instruction works on at once (a block is cut into chunks)
 constexpr int NBUF = 16;         // block registers B0..B15: B0, B1 are the input (left, right) and, at the end, the output
 constexpr int NK = 128;          // scalar registers K0..K127 (a version 1 program: K0..K63, NK1); K0..K7 are the inputs, read-only
@@ -38,7 +39,8 @@ constexpr int NNAT = 4;          // native blocks N0..N3: the machine's own inse
 constexpr int SCALAR_PER_CYCLE = 8; // scalar instructions run once a chunk: eight of them cost a cycle a sample
 
 // an operand's kind
-enum Kind : uint8_t { K_NONE, K_B, K_K, K_KW, K_Q, K_L, K_CH };
+enum Kind : uint8_t { K_NONE, K_B, K_K, K_KW, K_Q, K_L, K_CH,
+                     K_F }; // (49.3) a frame register, a spectrum: F0..F7 (MicroFrame.h)
 
 enum Op : uint8_t {
     NOP,
@@ -67,6 +69,19 @@ enum Op : uint8_t {
     // (version 2) a voice's key, read as a control: imm 0 its gate (1 while held, 0 once let go), 1 its velocity (0..1).
     // A machine not playing a voice reads 1 and 1 (Machine::setNote)
     KNOTE,
+    // ---- (version 3, 49.3) the frame instructions: spectra on a hop and convolution (MicroFrame.h). One block, last
+    FFT,     // F d = B a's spectrum, a hop of a quarter frame (Hann)
+    IFFT,    // B d = F a put back (Hann, overlap-added): a frame late
+    FBAND,   // F d = F a, the bins from K b Hz to K b+1 Hz times K b+2, the rest times K b+3
+    FCURVE,  // F d = F a times a curve: B b's chunk spread across the bins (by the fourth root of frequency)
+    FFREEZE, // F d = F a, held while K b is over a half: the magnitudes kept, each bin's phase turning on as it was
+    FBLUR,   // F d = F a, its magnitudes smoothed over time by K b (0 none .. 0.999)
+    FSHIFT,  // F d = F a moved K b bins up (or down), its phases kept in step
+    FMORPH,  // F d = F a toward F imm: the magnitudes by K b, the phases by K b+1
+    FKEEP,   // F d = F a's K b loudest bins, the rest silent
+    FROBOT,  // F d = F a, imm 0 every phase 0 (a robot), 1 every phase at random (a whisper)
+    FVOCODE, // F d = F a whitened, then shaped by F imm's envelope (smoothed over K b bins): a spectral vocoder
+    CONV,    // B d = B a through impulse imm (the program's irs): 64 points directly, the rest in partitions of 64
     OP_COUNT
 };
 
@@ -88,6 +103,13 @@ struct Prog {
     std::vector<double> lines; // each line's length in seconds
     double init[NK] = {};       // the scalar registers' starting values (the inputs' are ignored)
     std::vector<std::string> natives; // its native blocks: each an insert's name ("PHASER", "FILTER:2"), at most NNAT
+    // ---- (version 3, 49.3: MicroFrame.h) its spectra's sizes (F0.., 256 to 2048 points), and its impulses: a sample's
+    // name or a factory one's ("@HOLLOW ROOM"), the most of it kept (seconds, at most 0.05); a sample's data found off the
+    // audio thread (resolveSamples), with its rate
+    std::vector<int> frames;
+    struct Impulse { std::string name; double secs = 0.05; std::shared_ptr<const std::vector<float>> data; int rate = 0; };
+    std::vector<Impulse> irs;
+    int latency = 0;            // verify's: the samples it delays the track (an IFFT's frame); CONV adds none
     // verify's
     bool ok = false;
     int cost = 0;               // DSP-88 cycles a sample
@@ -104,8 +126,8 @@ int nativeType(const std::string& name, int* mode = nullptr);
 // the scalar registers a program of a version may use (64 in version 1, 128 from version 2)
 inline int nkOf(int version) { return version >= 2 ? NK : NK1; }
 
-// (52, LIVE) can a voice design's program run per voice: verified, no delay lines, no native blocks
-inline bool liveOk(const Prog& p) { return p.ok && p.lines.empty() && p.natives.empty(); }
+// (52, LIVE) can a voice design's program run per voice: verified, no delay lines, no native blocks, no frames
+inline bool liveOk(const Prog& p) { return p.ok && p.lines.empty() && p.natives.empty() && p.frames.empty() && p.irs.empty(); }
 
 // read a program from its JSON ({ mc, name, lines, init, natives, code: [[op, d, a, b, imm, f], ...] }) and verify it
 Prog fromJson(const Json& j);

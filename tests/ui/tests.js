@@ -1350,5 +1350,20 @@ module.exports = (H, assert) => {
     assert(M.insertCost(M.song, V.inserts(M.song.tracks[t])[0]) > 0, 'priced by its type');
     while (window.S88Doc.canUndo() && json() !== saved) V.undo(); assert.strictEqual(json(), saved, 'back to the start');
   };
+  // the CONVOLVER (49.3): its MODE the factory's impulses, then a sample by name; priced by the impulse's length
+  T['mix: a CONVOLVER insert\'s MODE: an impulse, the factory\'s or a sample'] = async () => {
+    const saved = json(), t = trackOfMode(0); keys(t); while (V.inserts(M.song.tracks[t]).length) C.exec('insert.remove', { t, slot: 0 });
+    assert(window.S88D.INSERTS.includes('CONVOLVER'), 'in the insert picker');
+    C.exec('insert.add', { t, type: 'CONVOLVER' }); H.page('mix'); U.mix.slot = 0; H.frames(2);
+    const x = () => V.inserts(M.song.tracks[t])[0];
+    assert.strictEqual(x().mix, 30, 'wet 30'); assert.strictEqual(M.insertCost(M.song, x()), M.convolverCost(0.9), 'HOLLOW ROOM, priced');
+    assert(H.hit('mx.imode'), 'its MODE'); H.clickId('mx.imode');
+    const at = K.menu.opts.findIndex(o => o.label === 'BOX 1X12'); H.click(...H.center(K.hits.find(h => h.menuItem === at))); H.frames(1);
+    assert.strictEqual(x().mode, 3, 'BOX 1X12'); assert.strictEqual(M.insertCost(M.song, x()), 172, 'a short impulse: 172');
+    const g = window.S88D.sampleGroups()[0];
+    if (g) { C.exec('insert.mode', { t, slot: 0, value: M.CONV_SAMPLE }); assert.strictEqual(x().mode, M.CONV_SAMPLE); assert.strictEqual(x().ir, g.group, 'a sample by name');
+      assert.strictEqual(C.get('insert.mode').get(C.ctx(), { t, slot: 0 }), M.CONV_SAMPLE, 'read back'); }
+    while (window.S88Doc.canUndo() && json() !== saved) V.undo(); assert.strictEqual(json(), saved, 'back to the start');
+  };
   return T;
 };

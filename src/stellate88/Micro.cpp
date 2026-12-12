@@ -75,6 +75,20 @@ const OpInfo OPS[OP_COUNT] = {
     { "BGT", K_B, K_B, K_B, 2, false, false },          // d = 1 where a > b
     { "BDRIFT", K_B, K_NONE, K_KW, 8, false, false, 6, 0 }, // d = a slow random wander -1..1; K b.. generator, countdown (-1 at first), target, value, samples a step, smoothing
     { "KNOTE", K_KW, K_NONE, K_NONE, 1, true, true, 0, 1, 2 }, // (version 2) d = the voice's gate (imm 0) or velocity (imm 1)
+    // ---- (version 3, 49.3) the frame instructions (MicroFrame.cpp): priced there by their spectrum's size (CONV by its
+    // impulse's length), so 0 here. One block, last
+    { "FFT", K_F, K_B, K_NONE, 0, false, false, 0, 0, 3 },
+    { "IFFT", K_B, K_F, K_NONE, 0, false, false, 0, 0, 3 },
+    { "FBAND", K_F, K_F, K_K, 0, false, false, 4, 0, 3 },
+    { "FCURVE", K_F, K_F, K_B, 0, false, false, 0, 0, 3 },
+    { "FFREEZE", K_F, K_F, K_K, 0, false, false, 0, 0, 3 },
+    { "FBLUR", K_F, K_F, K_K, 0, false, false, 0, 0, 3 },
+    { "FSHIFT", K_F, K_F, K_K, 0, false, false, 0, 0, 3 },
+    { "FMORPH", K_F, K_F, K_K, 0, false, true, 2, NF - 1, 3 },
+    { "FKEEP", K_F, K_F, K_K, 0, false, false, 0, 0, 3 },
+    { "FROBOT", K_F, K_F, K_NONE, 0, false, true, 0, 1, 3 },
+    { "FVOCODE", K_F, K_F, K_K, 0, false, true, 0, NF - 1, 3 },
+    { "CONV", K_B, K_B, K_NONE, 0, false, true, 0, NIR - 1, 3 },
 };
 
 float sat3(float y) {
@@ -128,6 +142,7 @@ bool verify(Prog& p, int capacity) {
     for (double v : p.init) if (!std::isfinite(v)) return fail("AN INITIAL VALUE");
     if (p.natives.size() > size_t(NNAT)) return fail("TOO MANY NATIVE BLOCKS");
     for (const std::string& nm : p.natives) if (nativeCost(nm) < 0) return fail("NO SUCH NATIVE BLOCK: " + nm);
+    { const std::string e = verifyFrames(p); if (!e.empty()) return fail(e); } // (49.3: its spectra and impulses)
     int block = 0, scalar = 0;
     const int nk = nkOf(p.version); // (version 1: K0..K63)
     for (size_t i = 0; i < p.code.size(); ++i) {
@@ -148,6 +163,7 @@ bool verify(Prog& p, int capacity) {
             case K_Q: okq = x < NBQ; break;
             case K_L: okq = x < int(p.lines.size()); break;
             case K_CH: okq = x < 2; break;
+            case K_F: okq = x < int(p.frames.size()); break;
             }
             if (!okq) return fail(at + "AN OPERAND OUT OF RANGE");
         }
@@ -165,6 +181,13 @@ bool verify(Prog& p, int capacity) {
             block += nativeCost(p.natives[size_t(in.imm)]);
             continue;
         }
+        if (isFrameOp(in.op)) { // (49.3: priced by its spectrum's size, or its impulse's length)
+            std::string e;
+            const int c = frameCost(p, i, e);
+            if (c < 0) return fail(at + e);
+            block += c;
+            continue;
+        }
         (o.scalar ? scalar : block) += o.cost;
     }
     p.cost = block + (scalar + SCALAR_PER_CYCLE - 1) / SCALAR_PER_CYCLE;
@@ -175,7 +198,9 @@ bool verify(Prog& p, int capacity) {
     for (double s : p.lines) h = fnv(h, &s, sizeof s);
     h = fnv(h, p.init, sizeof p.init);
     for (const std::string& nm : p.natives) { h = fnv(h, nm.data(), nm.size()); h = fnv(h, "", 1); }
+    h = frameHash(p, h);
     p.hash = h;
+    p.latency = frameLatency(p);
     p.error.clear();
     p.ok = true;
     return true;
@@ -196,6 +221,7 @@ Prog fromJson(const Json& j) {
         if (nat.items().size() > size_t(NNAT)) { p.error = "TOO MANY NATIVE BLOCKS"; return p; }
         for (const Json& x : nat.items()) p.natives.push_back(x.str(""));
     }
+    framesFromJson(p, j); // (49.3)
     const Json& init = j["init"];
     if (init.isArray()) for (size_t i = 0; i < std::min(init.items().size(), size_t(NK)); ++i) p.init[i] = init[i].num(0);
     const Json& code = j["code"];
@@ -229,6 +255,7 @@ void Machine::prepare(double rate) {
     // (a line at least a chunk long: a tap reads up to a chunk past where the line was written, and wraps once)
     for (int i = 0; i < NLINE; ++i) L[i].buf.assign(i < int(pr.lines.size()) ? std::max(size_t(pr.lines[size_t(i)] * sr), size_t(CHUNK)) + 4 : 0, 0.f);
     for (int i = 0; i < NNAT; ++i) N[i] = i < int(pr.natives.size()) ? makeNative(pr.natives[size_t(i)], sr) : nullptr;
+    fm = makeFrames(pr, sr);
     reset();
 }
 
@@ -238,6 +265,7 @@ void Machine::reset() {
     for (auto& q : Q) { q = Biquad(); }
     for (auto& l : L) { std::fill(l.buf.begin(), l.buf.end(), 0.f); l.w = 0; }
     for (auto& x : N) if (x) x->reset();
+    if (fm) resetFrames(*fm);
 }
 
 void Machine::run(const float* inL, const float* inR, float* outL, float* outR, int n, const float p[4], double bpm, double pos16, double inc16) {
@@ -250,6 +278,7 @@ void Machine::run(const float* inL, const float* inR, float* outL, float* outR, 
         for (int q = 0; q < 4; ++q) K[q] = double(std::clamp(p[q], 0.f, 100.f) / 100); // (as a send slot's: a float)
         K[4] = sr; K[5] = bpm; K[6] = 1 / sr; K[7] = pos16 + inc16 * i0;
         for (int i = 0; i < m; ++i) { B[0][i] = inL[i0 + i]; B[1][i] = inR[i0 + i]; }
+        if (fm) frameChunk(*fm);
         for (const Ins& in : pr.code) {
             double* d = in.op >= BSET && in.op != DWRITE && !OPS[in.op].scalar ? B[in.d] : nullptr; // (KNOTE: a scalar after the blocks)
             const double* a = OPS[in.op].a == K_B ? B[in.a] : nullptr;
@@ -588,7 +617,7 @@ void Machine::run(const float* inL, const float* inR, float* outL, float* outR, 
                 break;
             }
             case KNOTE: kd = im != 0 ? vel : gate; break;
-            default: break;
+            default: if (fm && isFrameOp(in.op)) frameRun(*fm, size_t(&in - pr.code.data()), in, B, K, m); break; // (49.3)
             }
             if (in.f) {
                 if (OPS[in.op].scalar) { if (OPS[in.op].d == K_KW) kd = double(float(kd)); }

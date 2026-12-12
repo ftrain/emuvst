@@ -3,6 +3,7 @@
 #include "Words.h"
 #include "Dests.h"
 #include "FilterLib.h"
+#include "MicroFrame.h"
 #include "Mangles.h"
 #include <cstdlib>
 #include "Mix.h"
@@ -74,7 +75,7 @@ const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "
                                               "HALL", "PLATE", "ROOM", "GATED", "SHIMMER", "REVERSE", "ECHO", "PING-PONG", "TAPE ECHO",
                                               "ENSEMBLE", "FLANGER", "PHASER",
                                               "PING-PONG II", "MAIL ECHO", "WIDER", "SPONSOR DUCK", "LAUGH TRACK", "VHS", "AUTO-TALENT", "SHOEBOX",
-                                              "USER", "MULTIMODE" };
+                                              "USER", "MULTIMODE", "CONVOLVER" };
 // a native block (section 49, NATIVE): any insert but OFF and USER, at its own price. Its name may end in ":m", the
 // slot's mode m (0..9: FILTER's LOW, BAND, HIGH)
 int mc::nativeType(const std::string& name, int* mode) {
@@ -88,10 +89,11 @@ int mc::nativeType(const std::string& name, int* mode) {
     }
     if (mode) *mode = m;
     for (int t = INS_OFF + 1; t < INS_USER; ++t) if (base == INSERT_NAMES[t]) return t; // (USER and MULTIMODE, after it, are none)
+    if (base == "CONVOLVER") return m < CONV_SAMPLE ? INS_CONVOLVER : -1; // (49.3: the factory's impulses, by mode)
     if (base == "DIMENSION") return INS_SPACE; // (SPACE's name in an older program)
     return -1;
 }
-int mc::nativeCost(const std::string& name) { const int t = nativeType(name); return t < 0 ? -1 : INS_COST[t]; }
+int mc::nativeCost(const std::string& name) { int m = 0; const int t = nativeType(name, &m); return t < 0 ? -1 : t == INS_CONVOLVER ? convolverCost(mc::impulseSecs(m)) : INS_COST[t]; }
 int insertSendFx(int t) {
     switch (t) {
     case INS_HALL: return FX_HALL; case INS_PLATE: return FX_PLATE; case INS_ROOM: return FX_ROOM; case INS_GATED: return FX_GATED;
@@ -177,6 +179,7 @@ const int INS_COST[INS_COUNT] = {
     204, // SHOEBOX: the HALL and the swell
     0,   // USER (section 49): its program's own cost (insertCost)
     24,  // MULTIMODE (section 50): 24 a slot of its type's cost (insertCost)
+    172, // CONVOLVER (49.3): an impulse of 21 ms or less; a longer one more (convolverCost)
 };
 const double ECHO_SYNC_BEATS[numEchoSync] = { 0.25, 1.0 / 3, 0.5, 0.75, 2.0 / 3, 1, 1.5, 2, 4 };
 const double RATE_SYNC_BEATS[numRateSync] = { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125 };
@@ -298,12 +301,13 @@ void insertSlotFrom(const Json& ins, InsertSlot& is) {
     for (int q = 0; q < 4; ++q) is.p[q] = clampf(float(ins["p"][size_t(q)].num(50)), -1000, 1000);
     is.steps = ins["steps"].integer(0xFFFF) & 0xFFFF;
     is.mix = clampf(num(ins, "mix", 100), 0, 100);
-    is.mode = std::clamp(inum(ins, "mode", 0), 0, is.type == INS_MULTIMODE ? isd::FILTER_COUNT - 2 : 2); // (MULTIMODE: a filter type, LOW 12 first)
+    is.mode = std::clamp(inum(ins, "mode", 0), 0, is.type == INS_MULTIMODE ? isd::FILTER_COUNT - 2 : is.type == INS_CONVOLVER ? CONV_SAMPLE : 2); // (MULTIMODE: a filter type, LOW 12 first; CONVOLVER: an impulse)
     is.on = inum(ins, "on", 1) ? 1 : 0;
     is.key = std::clamp(inum(ins, "key", -1), -1, numTracks - 1);
     is.keyPad = std::clamp(inum(ins, "keyPad", -1), -1, 7);
     is.keyHp = clampf(num(ins, "keyHp", 0), 0, 127);
     is.prog = std::clamp(inum(ins, "prog", -1), -1, 255);
+    if (is.type == INS_CONVOLVER) { is.ir = ins["ir"].str(""); if (is.ir.size() > 64) is.ir.resize(64); }
 }
 // a strip EQ (14.1): missing, flat
 void eqFrom(const Json& e, EqSettings& q) {
@@ -1111,9 +1115,17 @@ double fxReturnPower(const Song& s, const float* sends, bool onlyReverbs) {
     return fx;
 }
 
+double convolverSecs(const InsertSlot& is) {
+    if (is.mode < CONV_SAMPLE) return mc::impulseSecs(is.mode);
+    return is.irData && is.irRate > 0 ? std::min(mc::CONVOLVER_SECS, double(is.irData->size()) / is.irRate) : 0;
+}
+// (timed by tests/s88micro.cpp beside the HALL: the direct 64 points and the partitions of 64, 172; past 21 ms the larger
+// partitions' transforms, 430 in all; and their products, 75 a second. 2 s: 580)
+int convolverCost(double secs) { return secs > 1024.0 / 48000 ? int(std::lround((430 + 75 * secs) / 4)) * 4 : 172; }
 int insertCost(const Song& s, const InsertSlot& is) {
     if (is.type == INS_USER) return is.prog >= 0 && is.prog < int(s.micro.size()) && s.micro[size_t(is.prog)].ok ? s.micro[size_t(is.prog)].cost : 0;
     if (is.type == INS_MULTIMODE) return INS_COST[INS_MULTIMODE] * std::max(1, isd::filterInfo(is.mode + 1).cost); // (stereo: a voice's slot twice, and a little)
+    if (is.type == INS_CONVOLVER) return convolverCost(convolverSecs(is));
     return INS_COST[std::clamp(is.type, 0, INS_COUNT - 1)];
 }
 

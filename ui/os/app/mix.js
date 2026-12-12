@@ -21,7 +21,11 @@ const tg = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => rnd(r
 const withSlot = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => { const t = tg(c, r), n = A.inserts(c.s.tracks[t]).length; return n ? { t, slot: rnd(r, n) } : null; };
 const editSlot = (/** @type {CommandArgs} */ a, /** @type {(x: Insert) => Insert} */ fn) => A.insOps(M.song, a, list => { list[a.slot] = fn(Object.assign({}, list[a.slot])); return list; });
 // an insert type's modes as a pop-up's options: MULTIMODE's the filter library's types but OFF, in their groups (section 50)
-A.insModes = (/** @type {string | undefined} */ type) => type === 'MULTIMODE' ? D.filterOpts().slice(1) : (D.insertDef(type || 'OFF').modes || []).map(m => ({ label: m }));
+A.insModes = (/** @type {string | undefined} */ type) => type === 'MULTIMODE' ? D.filterOpts().slice(1) : type === 'CONVOLVER' ? convModes() : (D.insertDef(type || 'OFF').modes || []).map(m => ({ label: m }));
+// CONVOLVER's (49.3): the factory's impulses, then every sample by name (mode 5, its name in x.ir)
+const convModes = () => M.CONV_IMPULSES.map((/** @type {string} */ m) => ({ label: m, group: 'FACTORY', tip: 'Factory impulse' })).concat(D.sampleGroups().map(g => ({ label: g.group, group: g.cat, tip: 'Sample impulse' })));
+/** a CONVOLVER's place in its modes (a sample's: after the factory's) @param {any} x */
+const convAt = x => (x.mode | 0) < M.CONV_SAMPLE ? x.mode | 0 : M.CONV_SAMPLE + Math.max(0, D.sampleGroups().findIndex(g => g.group === x.ir));
 const S = window.S88Schema;
 const ROLES = () => M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'];
 /** @type {Record<string, string>} */
@@ -146,11 +150,14 @@ C.defs('mix', [
   // an insert with modes: FILTER's LOW, BAND, HIGH; MULTIMODE's filter type (section 50: the library, by group)
   { id: 'insert.mode', args: { slot: 'int?', t: 'int?', value: 'int', pad: 'int?', g: 'int?' }, label: 'INSERT MODE', short: 'MODE', noIcon: 'a choice',
     when: (c, a) => { const x = ins(c, a), n = x ? A.insModes(x.type).length : 0; return n > 0 && (a.value == null || (a.value >= 0 && a.value < n)); },
-    whyNot: () => 'A FILTER or MULTIMODE insert', tip: (c, a) => { const x = ins(c, a); return x && x.type === 'MULTIMODE' ? 'The filter type' : 'Low, band or high'; },
-    get: (c, a) => ((ins(c, a) || {}).mode || 0) | 0, opts: /** @type {CommandSpec['opts']} */ ((c, a) => { const x = ins(c, a); return x ? A.insModes(x.type) : null; }),
+    whyNot: () => 'A FILTER, MULTIMODE or CONVOLVER insert', tip: (c, a) => { const x = ins(c, a); return x && x.type === 'MULTIMODE' ? 'The filter type' : x && x.type === 'CONVOLVER' ? 'The impulse' : 'Low, band or high'; },
+    get: (c, a) => { const x = ins(c, a); return x && x.type === 'CONVOLVER' ? convAt(x) : ((x || {}).mode || 0) | 0; }, opts: /** @type {CommandSpec['opts']} */ ((c, a) => { const x = ins(c, a); return x ? A.insModes(x.type) : null; }),
     needs: c => c.s.tracks.some(tr => A.inserts(tr).some(x => A.insModes(x.type).length > 0)) ? null : ['insert.add', { type: 'MULTIMODE' }],
     gen: (c, r) => { const at = /** @type {{ t: number, slot: number, value: number }[]} */ ([]); c.s.tracks.forEach((tr, t) => A.inserts(tr).forEach((x, slot) => { const n = A.insModes(x.type).length; if (n) at.push({ t, slot, value: rnd(r, n) }); })); return at.length ? at[rnd(r, at.length)] : null; },
-    run: (c, a) => editSlot(a, x => Object.assign(x, { mode: clamp(a.value | 0, 0, Math.max(0, A.insModes(x.type).length - 1)) })) },
+    run: (c, a) => editSlot(a, x => { const v = clamp(a.value | 0, 0, Math.max(0, A.insModes(x.type).length - 1));
+      if (x.type !== 'CONVOLVER') return Object.assign(x, { mode: v });
+      if (v < M.CONV_SAMPLE) { const o = Object.assign(x, { mode: v }); delete o.ir; return o; }
+      return Object.assign(x, { mode: M.CONV_SAMPLE, ir: D.sampleGroups()[v - M.CONV_SAMPLE].group }); }) },
   // USER (section 49): which of the song's designs it plays (song.micro), and its knobs named by it
   { id: 'insert.prog', args: { slot: 'int?', t: 'int?', value: 'int', pad: 'int?', g: 'int?' }, label: 'THE DESIGN IT PLAYS', short: 'DESIGN', noIcon: 'a choice', when: (c, a) => { const x = ins(c, a); return !!x && x.type === 'USER' && (/** @type {any} */ (c.s).micro || []).length > 0; },
     whyNot: () => 'A USER insert, and a design on DESIGN to play', tip: 'The design this USER insert plays (DESIGN makes them)',
