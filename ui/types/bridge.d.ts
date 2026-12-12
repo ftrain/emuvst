@@ -172,6 +172,10 @@ interface S88Model {
   midiPorts(): { inputs: { id: string, name: string }[], outputs: { id: string, name: string }[] };
   midiSetup(c: { out?: string[], offset?: number[], clock?: number[], src?: number, clockIn?: string }): unknown;
   midiClock(): { lock: boolean, bpm: number, playing: boolean } | null;
+  /** system-exclusive out (spec 62): to port 1..4's device, or every output; how many it went to */
+  midiSysex(b: ArrayLike<number>, port?: number): number;
+  /** set by the screen: each system-exclusive message in */
+  onMidiSysex: ((b: Uint8Array) => void) | null;
   queuePattern(t: number, p: number): Promise<any>;
 
   // scenes and perform

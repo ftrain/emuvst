@@ -1,4 +1,5 @@
-// The synthesis kinds past DRUM (docs/STELLATE88.md 57): PHYS, ADD, SPECTRA, VECTOR, SPLICE, SHAPER, FORMANT, CHAOS. The
+// The synthesis kinds past DRUM (docs/STELLATE88.md 57): PHYS, ADD, SPECTRA, VECTOR, SPLICE, SHAPER, FORMANT, CHAOS, and
+// FM6 and FM4 (62, a whole FM voice an operator: its own editor, tests/ui/fm.js). The
 // screens build an operator's editor from the engine's table (M.KINDS, held equal to Kinds.cpp by tests/s88kinds.cpp):
 // each kind is picked as any other, starts where the table's defaults put it, shows its MODEL and the fields of the
 // model it is on, and is priced in the chip's budget.
@@ -12,14 +13,14 @@ module.exports = (H, assert) => {
     const start = V.clone(M.song);
     V.selectTrack(trackOfMode(0)); H.page('sound');
     const names = Object.keys(M.KINDS);
-    assert.deepStrictEqual(names, ['PHYS', 'ADD', 'SPECTRA', 'VECTOR', 'SPLICE', 'SHAPER', 'FORMANT', 'CHAOS']);
+    assert.deepStrictEqual(names, ['PHYS', 'ADD', 'SPECTRA', 'VECTOR', 'SPLICE', 'SHAPER', 'FORMANT', 'CHAOS', 'FM6', 'FM4']);
     for (const ty of names) {
       const kd = M.KINDS[ty];
       assert(D.OPTYPES.includes(ty) && D.OPTYPE_TIP[ty] === kd.tip && kd.tip.length <= 80, ty + ': a kind with its tip');
       C.exec('op.kind', { k: 0, type: ty }); H.page('sound');
       const op = V.patch().ops[0];
       assert.strictEqual(op.type, ty); assert.strictEqual(op.unison, 1, ty + ': one voice');
-      for (const [key, v] of Object.entries(M.OP_TYPE_DEFAULTS[ty] || {})) assert.strictEqual(op[key], v, ty + ': starts with ' + key + ' ' + v);
+      for (const [key, v] of Object.entries(M.OP_TYPE_DEFAULTS[ty] || {})) assert.deepStrictEqual(op[key], v, ty + ': starts with ' + key + ' ' + v);
       assert(H.hit('op0.model') && H.hit('op0.level') && H.hit('op0.pan'), ty + ': its model, level and pan');
       assert.strictEqual(M.OP_COST[ty], kd.cost, ty + ': priced');
       for (let w = 0; w < kd.models.length; ++w) {
@@ -28,7 +29,7 @@ module.exports = (H, assert) => {
         assert(fs.length >= 1 && fs.length <= 7, ty + ' ' + kd.models[w] + ': ' + fs.length + ' fields'); // (SPECTRA's GRAINS has seven, spec 56.2: four rows, the card holds them)
         assert.strictEqual(new Set(fs.map(f => f[0])).size, fs.length, ty + ' ' + kd.models[w] + ': a knob has one name at a time');
         for (const f of fs) assert(f[1].length <= 8 && f[2].length <= 80, ty + ': ' + f[1] + ' fits');
-        for (const f of fs) if (!['partials', 'sample', 'table'].includes(f[0])) assert(H.texts.some(x => x.s === f[1]), ty + ' ' + kd.models[w] + ': ' + f[1] + ' is on the card');
+        for (const f of fs) if (!['partials', 'sample', 'table', 'fm'].includes(f[0])) assert(H.texts.some(x => x.s === f[1]), ty + ' ' + kd.models[w] + ': ' + f[1] + ' is on the card');
       }
     }
     // LO-RES: the OPERATOR view has the kind's MODEL row (its other rows are the same fields, from the same table, below)

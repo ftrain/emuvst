@@ -809,6 +809,14 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             if (s.dr.done || s.gain < 1e-3f) { s.done = true; s.st = 0; s.env = 0; }
             if (!s.done && A.out[k]) alive = true;
             opLv[k] = s.done ? 0 : o.level / 100 * (1 - o.vel / 100 * (1 - v.vel)) * ol[k] * s.gain;
+        } else if (o.type >= OP_PHYS && kind::ownsEnvelope(o.type)) {
+            // (section 62) an FM voice's envelopes are its own: the operator's envelope and VEL are not applied, and the
+            // note lasts until its carriers have died away; a fast release (a stolen voice) fades it as a drum's
+            if (s.fast) s.gain *= float(s88m::exp(-n / (0.008 * sr)));
+            if (s.st != 0 && (kind::finished(s.kind, s.pl.buf, o.type) || s.gain < 1e-3f)) { s.done = true; s.st = 0; }
+            s.env = s.done ? 0.f : 1.f;
+            if (!s.done && A.out[k]) alive = true;
+            opLv[k] = s.done ? 0 : o.level / 100 * ol[k] * s.gain;
         } else {
             envStep(s, o.env, n, leak, esr);
             if (!s.done && A.out[k]) alive = true;

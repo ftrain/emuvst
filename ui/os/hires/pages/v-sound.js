@@ -132,7 +132,8 @@ function draw(r) {
   const ah = 0; y += 16 + ah;
   const voiceH = 112, oh = c.y + c.h - voiceH - 8 - y;
   const oc = K.cols(c.x + 6, c.w - 12, ['1fr', '1fr', '1fr', '1fr'], 8);
-  const wide = V.voiceWideOp ? V.voiceWideOp(pt) : -1; // (a VOICE operator expanded: the choir director, all four wide)
+  const fmw = V.fmWideOp ? V.fmWideOp() : -1; // (an FM6 or FM4 operator's editor, all four wide: v-fm.js)
+  const wide = fmw >= 0 ? fmw : V.voiceWideOp ? V.voiceWideOp(pt) : -1; // (a VOICE operator expanded: the choir director, all four wide)
   if (wide >= 0) opCard(tr, pt, wide, c.x + 6, y, c.w - 12, oh, A, layers);
   else oc.forEach(([x, w], k) => opCard(tr, pt, k, x, y, w, oh, A, layers));
   voice(tr, pt, c.x + 6, c.y + c.h - voiceH, c.w - 12, voiceH, drum);
@@ -218,7 +219,7 @@ function opCard(tr, pt, k, x, y, w, h, A, layers = []) {
   { const is = lifted ? ['A LAYER', 'LAYER'] : !heard && t !== 'OFF' ? ['MODULATOR', 'MOD'] : null, name = OPN[k] + ' · ' + t;
     const long = is ? name + ' · ' + is[0] : name; // (the short word when the long one does not fit)
     K.elide('op.t' + k, x + 48, y + 14, w - 96, !is || G.tw(long, 'head') <= w - 96 ? long : name + ' · ' + is[1], 'ink', 'head'); }
-  const wideHere = t === 'VOICE' && V.voiceWideOp && V.voiceWideOp(pt) === k; // (its NARROW button beside the name)
+  const wideHere = (t === 'VOICE' && V.voiceWideOp && V.voiceWideOp(pt) === k) || (V.fmIs(op) && V.fmWideOp() === k); // (its NARROW button beside the name)
   K.region(x + 44, y + 1, wideHere ? w - 200 : w - 92, chainOk(c, k) ? 25 : 42, { id: 'op.sel' + k, /* (above the tabs, when it has them) */ cmd: 'op.select', tip: 'Select operator ' + OPN[k] + (heard ? '' : ', a modulator'), click: () => C.exec('op.select', { k }) });
   K.button('op.init' + k, x + w - 44, y + 5, 19, 16, { cmd: 'op.init', args: { k }, label: '', flat: true });
   K.button('op.copy' + k, x + w - 22, y + 5, 19, 16, { cmd: 'op.copy', args: { k }, label: '', flat: true });
@@ -236,6 +237,10 @@ function opCard(tr, pt, k, x, y, w, h, A, layers = []) {
     return;
   }
   if (tab === 'MANGLE') { manglePanel(tr, op, k, bx, by, bw, y + h - 6, !!lifted); return; }
+  if (V.fmIs(op) && V.fmWideOp() === k) { // (the FM editor: v-fm.js)
+    K.button('op' + k + '.wide', x + w - 150, y + 14, 100, 18, { cmd: 'fm.wide', args: { k }, label: 'NARROW', font: 'small', iconSize: 16 });
+    V.fmPanel(op, k, bx, by - 4, bw, y + h - 6 - (by - 4)); return;
+  }
   if (t === 'VOICE' && V.voiceWideOp && V.voiceWideOp(pt) === k) { // (the choir director: v-voice.js)
     K.button('op' + k + '.wide', x + w - 150, y + 14, 100, 18, { cmd: 'voice.wide', args: { k }, label: 'NARROW', font: 'small' });
     V.voicePanel(op, k, bx, by - 4, bw, y + h - 6 - (by - 4)); return;
@@ -315,6 +320,9 @@ function front(tr, op, k, x, y, w, h, heard, tc) {
     if (mm === 1) envBox(morphEnvOf(op).env, 'op' + k + '.menv', x, ry + 2, w, y + h - ry - 2, 'opTABLE', 'morph', k);
     else G.wrap(mm === 2 ? 'The automorph runs its path of ' + ((op.morph.stages || []).length) + ' legs. Set it on TABLE.' : 'MORPH ENV moves the table with an envelope.', w, 'small')
       .slice(0, 3).forEach((l, i) => K.label('op' + k + '.mtext' + i, x, ry + 10 + i * 12, w, l, 'g3', 'small'));
+  } else if (V.fmIs(op)) { // (62: its own envelopes, per operator: the algorithm here, EDIT for the rest)
+    const fm = V.fmVoice(op), alg = fm[V.fmG(op.type, 'ALG')], dh = y + h - ry - 2;
+    if (dh >= 30) { V.fmDiagram(op.type, alg, x, ry + 2, w, dh); K.region(x, ry + 2, w, dh, { id: 'op' + k + '.fmalg', cursor: 'finger', cmd: 'fm.wide', args: { k }, tip: 'Algorithm ' + (alg + 1) + '. Click to edit the voice', click: () => C.exec('fm.wide', { k }) }); }
   } else envBox(op.env, 'op' + k + '.env', x, ry + 2, w, y + h - ry - 2, tc, 'op', k);
 }
 /** @param {Operator} op @param {number} x @param {number} y @param {number} w @param {number} h @param {Colour} tc */
@@ -401,6 +409,7 @@ function back(op, k, x, y, w, heard, tc) {
       M.kindFields(op).forEach(([key, label, tip], i) => { const c = g(row + (i >> 1), i & 1);
         if (key === 'partials' && window.S88App.isResynth(op)) { rsBox(op, k, c.x, c.y, c.w - 58, 18, tc); K.button('op' + k + '.rs', c.x + c.w - 56, c.y, 56, 18, { cmd: 'op.resynth', args: { k }, font: 'small', icon: null }); } // (57.8: what was kept, or the drawn ones while it is found live)
         else if (key === 'partials') partialsBox(op, k, c.x, c.y, c.w, 18, tc);
+        else if (key === 'fm') K.button('op' + k + '.fm', c.x, c.y, c.w, 18, { cmd: 'fm.wide', args: { k }, label: window.S88Fm.name(t, V.fmVoice(op)) || label, icon: null, font: 'small' }); // (62: the voice by name; EDIT opens it wide)
         else if (key === 'sample') K.menuButton('op' + k + '.smp', c.x, c.y, c.w, 18, { cmd: 'menu.opSample', label: D.sampleLabel(op), menuW: 160, items: () => sampleCats(k, op) });
         else if (key === 'table') { const sets = D.tableSets(M.song); K.pick('op' + k + '.table', c.x, c.y, c.w, 18, { cmd: 'op.table', opts: sets.map(s => s.name), get: () => Math.max(0, sets.findIndex(s => s.name === (op.table || 'SAW'))), set: v => C.exec('op.table', { k, value: v }), def: 0, tip: C.tipOf('op.table', { k }) }); }
         else F(key, c, key, { label, tip }); });

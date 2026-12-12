@@ -177,6 +177,29 @@ const CHAOS = {
   32: P => pend(P, [6, 4, 20, 3], [17, 7], [10, 14], 4.5, [20, 24], 5),
 };
 
+// ---------------------------------------------------------------- FM6 and FM4: operators as boxes, stacked
+// modulators (blue) over the carriers (yellow) they feed, each stack joined by a black link: FM6 three stacks of two
+// (six operators), FM4 two of two (four), wider boxes
+// spec: per size, the boxes' x (each w wide), the modulators' row (y, h), the carriers' row (y, h), the links' width
+const opsIcon = (xs, w, my, mh, cy, ch, lw) => P => {
+  for (const x of xs) P.rect(x, my, w, mh, 'b').rect(x, cy, w, ch, 'y');
+  P.outline();
+  for (const x of xs) P.rect(x + Math.floor((w - lw) / 2), my + mh, lw, cy - my - mh, '#');
+  return P;
+};
+const FM6 = {
+  12: opsIcon([2, 5, 8], 2, 2, 2, 7, 3, 1),
+  16: opsIcon([2, 6, 10], 3, 3, 3, 9, 4, 1),
+  24: opsIcon([3, 9, 15], 5, 4, 5, 13, 7, 1),
+  32: opsIcon([4, 13, 22], 6, 5, 7, 17, 10, 1),
+};
+const FM4 = {
+  12: opsIcon([2, 6], 3, 2, 2, 7, 3, 1),
+  16: opsIcon([2, 8], 5, 3, 3, 9, 4, 1),
+  24: opsIcon([3, 13], 7, 4, 5, 13, 7, 1),
+  32: opsIcon([4, 18], 10, 5, 7, 17, 10, 1),
+};
+
 const KINDS = {
   PHYS: ['a row of organ pipes on their wind chest: a body blown, bowed or struck', PHYS],
   ADD: ['the drawbars of an organ, pulled out: partials added up', ADD],
@@ -188,6 +211,8 @@ const KINDS = {
     12: scope12(samp(shape, 10, 4.5, 2.5), 'O', 'y', true), 16: scope16(samp(shape, 12, 5.5, 3), 'O', 'y', true), 24: scope24(shape, 'O', 'y', true), 32: scope32(shape, 'O', 'y', true) }],
   FORMANT: ['a pair of open lips: formants, the mouth shaping a vowel', FORMANT],
   CHAOS: ['a double pendulum: two arms that never swing the same way twice', CHAOS],
+  FM6: ['three stacks of two boxes: six operators, each modulating the one under it', FM6],
+  FM4: ['two stacks of two boxes: four operators, each modulating the one under it', FM4],
 };
 export const icons = {};
 for (const [k, [is, d]] of Object.entries(KINDS)) icons['T_' + k] = { is, 32: d[32], 24: d[24], 16: d[16], 12: d[12] };

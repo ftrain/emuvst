@@ -57,9 +57,9 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `save` | 12, 24 | a 3.5" floppy disk: keep it | design.genre.save, design.block.save, groove.save, library.keep, mangle.saveSet, sound.keep, ... |
 | `open` | 12, 24 | a yellow folder, open | files DISK BOX, disk.open, file.open, spl.open, spl.openMenu, vid.view, ... |
 | `export` | 12, 24 | a green arrow out of a tray: send it out | vid.render, file.export |
-| `import` | 12, 24 | a blue arrow into a tray: bring it in | audio:21, audio.import, tuning.import, sel.paste, paint.photo.import, vid.clipImport, ... |
+| `import` | 12, 24 | a blue arrow into a tray: bring it in | audio:21, audio.import, tuning.import, solid.import, sel.paste, paint.photo.import, ... |
 | `newdoc` | 12, 16, 24 | a clean page, its corner turned, and a green plus: a new one | prog.new, song.init, file.new, lo-files:34 |
-| `folder` | 12, 16, 24, 32 | a yellow folder: a category | design.openMenu, presets.cat, design.tool, sample.cat, design.studioMenu, drawn in v-files, ... |
+| `folder` | 12, 16, 24, 32 | a yellow folder: a category | design.openMenu, presets.cat, design.tool, solid.lib, sample.cat, design.studioMenu, ... |
 | `star` | 12, 24 | a gold star: a preset, a favourite | chord.suggest, prog.library, menu.drvPreset, drv.preset, files PRESETS, presets.pick, ... |
 | `newnotes` | 12 | a note and a green plus: a new pattern | cell.newNotes |
 
@@ -100,7 +100,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `pMod` | 12, 16, 24, 32 | a jack plug on its patch cord: modulation | mod.modulate, page mod, v-mod:21, v-mod:30 |
 | `pSample` | 12, 16, 24, 32 | a cassette: the samples | page sample, go.sample |
 | `pVoice` | 12, 16, 24, 32 | a microphone on its stand: the singer | words.open, menu.words, drawn in v-voice, v-voice:237, v-voice:259, words:26 |
-| `pMangle` | 12, 16, 24 | a laundry mangle from the front: two rollers, the crank on the top one, a sheet of notes squeezed out under them | design:18, v-design:532, mangle.select, v-notes MANGLES, drawn in main |
+| `pMangle` | 12, 16, 24 | a laundry mangle from the front: two rollers, the crank on the top one, a sheet of notes squeezed out under them | design:18, v-design:533, mangle.select, v-notes MANGLES, drawn in main |
 | `pMix` | 12, 16, 24, 32 | three faders: the mixer | design:16, design:19, fx.reverbLast, v-design:409, v-design:488, page mix, ... |
 | `pPerform` | 12, 16, 24, 32 | four drum pads, one lit: play it live | page play, view.lores |
 | `pBand` | 12, 16, 24, 32 | a chart of the stars: the band, Stellate | design.genre.open, design:15, design.tool, page band, v-design-genre:41, v-design-genre:62, ... |
@@ -146,6 +146,8 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `T_SHAPER` | 12, 16, 24, 32 | a scope showing an S-shaped transfer curve: a sine bent through it | op.kind, operator card (v-sound), lo-sound:175 |
 | `T_FORMANT` | 12, 16, 24, 32 | a pair of open lips: formants, the mouth shaping a vowel | op.kind, operator card (v-sound), lo-sound:175 |
 | `T_CHAOS` | 12, 16, 24, 32 | a double pendulum: two arms that never swing the same way twice | op.kind, operator card (v-sound), lo-sound:175 |
+| `T_FM6` | 12, 16, 24, 32 | three stacks of two boxes: six operators, each modulating the one under it | op.kind, operator card (v-sound), lo-sound:175 |
+| `T_FM4` | 12, 16, 24, 32 | two stacks of two boxes: four operators, each modulating the one under it | op.kind, operator card (v-sound), lo-sound:175 |
 
 ## Wavetable tools
 

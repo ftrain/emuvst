@@ -99,6 +99,21 @@ const Field CHAOS_FIELDS[] = {
     { "posY", "SMOOTH", "The steps of the map glided", 0xC },
 };
 
+// ---- FM6 and FM4 (section 62): a whole FM voice in the slot, its numbers a single-voice file's (Op::fm, FmVoice.h).
+// The model is the sine's character: CLEAN, or VINTAGE (the chip's steps and its converter's)
+const Model FM6_MODELS[] = { FM6_CLEAN, FM6_VINTAGE };
+const Field FM6_FIELDS[] = {
+    { "fm", "VOICE", "The six operators: algorithm, envelopes, ratios, levels", 0 },
+    { "pos", "BRIGHT", "The modulators louder or softer: brighter or darker", 0 },
+    { "posY", "TIME", "Every envelope slower or faster", 0 },
+};
+const Model FM4_MODELS[] = { FM4_CLEAN, FM4_VINTAGE };
+const Field FM4_FIELDS[] = {
+    { "fm", "VOICE", "The four operators: waves, envelopes, ratios, levels", 0 },
+    { "pos", "BRIGHT", "The modulators louder or softer: brighter or darker", 0 },
+    { "posY", "TIME", "Every envelope slower or faster", 0 },
+};
+
 template <class T, size_t N> constexpr int count(const T (&)[N]) { return int(N); }
 #define S88_KIND(name, tip, cost, M, F) { name, tip, cost, count(M), M, count(F), F }
 // (in the order of Model.h's OpType, from OP_PHYS)
@@ -111,6 +126,8 @@ const Def DEFS[] = {
     S88_KIND("SHAPER", "Waveshaping: harmonic bars and drawn curves", 2, SHAPER_MODELS, SHAPER_FIELDS),
     S88_KIND("FORMANT", "Formant waves: FOF, VOSIM, LPC", 6, FORMANT_MODELS, FORMANT_FIELDS),
     S88_KIND("CHAOS", "Chaotic oscillators and maps", 2, CHAOS_MODELS, CHAOS_FIELDS),
+    S88_KIND("FM6", "Six-operator FM: 32 algorithms, its banks read", 4, FM6_MODELS, FM6_FIELDS),
+    S88_KIND("FM4", "Four-operator FM: eight waves, its banks read", 3, FM4_MODELS, FM4_FIELDS),
 };
 #undef S88_KIND
 
@@ -127,6 +144,16 @@ const Def* defOf(int opType) { return opType >= OP_PHYS && opType < OP_PHYS + co
 bool takesUnison(int opType, int wave) {
     const Def* d = defOf(opType);
     return d != nullptr && d->models[wave < 0 ? 0 : wave >= d->nModels ? d->nModels - 1 : wave].uni;
+}
+
+bool ownsEnvelope(int opType) {
+    const Def* d = defOf(opType);
+    return d != nullptr && d->nModels > 0 && d->models[0].done != nullptr;
+}
+bool finished(State& s, float* buf, int opType) {
+    const Def* d = defOf(opType);
+    if (d == nullptr || s.tick == nullptr || s.model < 0 || s.model >= d->nModels || d->models[s.model].done == nullptr) return true;
+    return d->models[s.model].done({ buf, s.st });
 }
 
 namespace {

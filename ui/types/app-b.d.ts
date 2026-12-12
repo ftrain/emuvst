@@ -492,3 +492,26 @@ interface S88AppApi {
   /** a loop's length in bars or beats ('' when empty) */
   loopLen(l: LoopState): string;
 }
+
+// ======================================================================= fm.js: FM6 and FM4's voices (spec 62)
+interface S88AppApi {
+  fmIs(o: Partial<Operator> | null | undefined): boolean;
+  fmVoice(o: Operator): number[];
+  fmK(c: CommandCtx): number;
+  fmParam(kind: string, i: number): { p: [string, string, (string[] | ((v: number) => string))?]; op: number };
+  fmLabel(kind: string, i: number): string;
+  fmFmt(kind: string, i: number): (v: number) => string;
+  fmOpts(kind: string, i: number): string[] | null;
+  fmAt(kind: string, op: number, key: string): number;
+  fmG(kind: string, key: string): number;
+  fmWideOp(): number;
+  fmPatch(kind: string, fm: number[], name: string): Patch;
+  fmImport(file: string, bytes: ArrayLike<number>): Promise<{ ok: boolean; n: number; text: string }>;
+  fmUserBank(kind: string, name: string): { cat: string; list: number[][] };
+}
+interface S88ScreenApi {
+  /** HI-RES's FM editor, the card's width (v-sound.js) */
+  fmPanel(op: Operator, k: number, x: number, y: number, w: number, h: number): void;
+  /** an algorithm's diagram in a box (v-sound.js) */
+  fmDiagram(kind: string, alg: number, x: number, y: number, w: number, h: number, sel?: number): void;
+}

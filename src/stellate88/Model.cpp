@@ -1,4 +1,5 @@
 #include "Model.h"
+#include "FmVoice.h"
 #include "Kinds.h"
 #include "Words.h"
 #include "Dests.h"
@@ -184,12 +185,12 @@ const char* const SMOOTH_NAMES[numSmooth] = { "JUMP", "STEP", "1/4", "1 BAR", "2
 const double SMOOTH_STEPS[numSmooth] = { 0, -1, 4, 16, 32, 64, 8, 128 };
 const double STUTTER_STEPS[numStutterLen] = { 4, 2, 1, 0.5, 4 };
 const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", "PD", "PLUCK", "SAMPLE", "VOICE", "DRUM", "MANGLE",
-                                                   "PHYS", "ADD", "SPECTRA", "VECTOR", "SPLICE", "SHAPER", "FORMANT", "CHAOS" };
+                                                   "PHYS", "ADD", "SPECTRA", "VECTOR", "SPLICE", "SHAPER", "FORMANT", "CHAOS", "FM6", "FM4" };
 // slots per sounding operator (per unison voice, per singer): section 22 has the reasoning
 // (MANGLE: version 3's MANGLE operator, read only by the migration to version 4: it costs nothing and plays as OFF)
 // (2026-12-09, made honest by measuring: a DRUM, 2 before, takes about 90 ns a sample, as a VOICE does: 6)
 const int OP_COST[OP_TYPE_COUNT] = { 0, 1, 1, 3, 1, 2, 2, 6, 6, 0,
-                                     4, 6, 12, 4, 3, 2, 6, 2 }; // (the kinds of section 57, as Kinds.cpp prices them: s88kinds holds the two equal)
+                                     4, 6, 12, 4, 3, 2, 6, 2, 4, 3 }; // (the kinds of section 57, as Kinds.cpp prices them: s88kinds holds the two equal)
 // section 31: an OSC's SUPERSAW is seven saws (3 slots), its ADDITIVE sixteen sines (2); a noise kind one voice whatever
 // the unison (its own generator, one slot); the rest of the library a table read, as an OSC
 int opCost(const Op& o) {
@@ -474,6 +475,10 @@ Op opFrom(const Json& j) {
     o.pmod = clampf(num(j, "pmod", 100), 0, 200);
     if (j["partials"].isArray()) for (size_t h = 0; h < size_t(numPartials); ++h) o.partials[h] = clampf(float(j["partials"][h].num(0)), 0, 100);
     if (o.type == OP_ADD) o.rs = resynthFrom(j["rs"]); // (57.8: RESYNTH's analysis, kept)
+    if ((o.type == OP_FM6 || o.type == OP_FM4) && j["fm"].isArray()) { // (section 62: the voice's numbers, each in its range; missing ones INIT's)
+        const uint8_t* mx = o.type == OP_FM6 ? fmv::MAX6 : fmv::MAX4;
+        for (size_t i = 0; i < size_t(o.fmLen) && i < j["fm"].size(); ++i) o.fm[i] = uint8_t(std::clamp(int(j["fm"][i].num(0)), 0, int(mx[i])));
+    }
     return o;
 }
 
@@ -955,6 +960,8 @@ void applyTypeDefaults(Op& o, int type) {
     case OP_SHAPER: o.pos = 100; break;
     case OP_FORMANT: o.posY = 64; o.posZ = 64; break;
     case OP_CHAOS: o.pos = 30; break;
+    case OP_FM6: o.pos = 64; o.posY = 64; std::copy(fmv::INIT6, fmv::INIT6 + fmv::LEN6, o.fm.begin()); o.fmLen = fmv::LEN6; break; // (section 62)
+    case OP_FM4: o.pos = 64; o.posY = 64; std::copy(fmv::INIT4, fmv::INIT4 + fmv::LEN4, o.fm.begin()); o.fmLen = fmv::LEN4; break;
     default: break;
     }
 }

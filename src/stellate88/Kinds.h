@@ -1,5 +1,5 @@
 // The synthesis kinds past the first nine (roadmap 1c; docs/STELLATE88.md section 57): PHYS, ADD, SPECTRA, VECTOR, SPLICE,
-// SHAPER, FORMANT and CHAOS. Each is an operator type whose WAVE picks a model (as a DRUM's picks its circuit); each
+// SHAPER, FORMANT and CHAOS; FM6 and FM4 (section 62). Each is an operator type whose WAVE picks a model (as a DRUM's picks its circuit); each
 // model is three functions over a voice's operator's memory, in a file of its own. The table here is the whole of a
 // kind: its name, its price in the pool (section 22), its models and the fields its editor shows. The screens build
 // the editor from the same table (ui/model.js M.KINDS, held equal to this one by tests/s88kinds.cpp).
@@ -41,9 +41,11 @@ struct Ctl {
 using Start = void (*)(Mem, const Ctl&);
 using Block = void (*)(Mem, const Ctl&);
 using Tick = float (*)(Mem, float pm); // one sample; pm: the modulators' sum (as an oscillator's phase modulation)
+using Done = bool (*)(Mem);            // a model with envelopes of its own: its note has died away (62)
 // uni: it takes unison (57.2), each copy of it a voice, its state in the operator's memory (a model that uses that memory
-// for itself cannot)
-struct Model { const char* name; Start start; Block block; Tick tick; bool uni = false; };
+// for itself cannot). done: the model shapes its own loudness (FM6 and FM4, section 62): the operator's envelope and
+// VEL are not applied, and the note lasts until done says it is over
+struct Model { const char* name; Start start; Block block; Tick tick; bool uni = false; Done done = nullptr; };
 // a field of the editor: the operator's value it sets (its JSON key), the label and tip, and the models that have it
 // (bit m: model m; 0: all)
 struct Field { const char* key; const char* label; const char* tip; unsigned models; };
@@ -68,6 +70,9 @@ inline float tickCopy(State& s, float* buf, int u, float pm) { return s.tick(cop
 static_assert(8 * stateBytes <= memLen * int(sizeof(float)), "eight copies' states fit the operator's memory");
 // the model an operator of this type and wave plays takes unison
 bool takesUnison(int opType, int wave);
+// an operator of this type shapes its own loudness (section 62: FM6, FM4); and, playing, its note has died away
+bool ownsEnvelope(int opType);
+bool finished(State& s, float* buf, int opType);
 void noteOn(State& s, float* buf, const Ctl& c);  // the note's start: the memory zeroed, the model's start
 void control(State& s, float* buf, const Ctl& c); // a control block (a model changed under a held note starts again)
 // the table as the screen's (the lines of ui/model.js M.KINDS, one a kind)
@@ -103,6 +108,8 @@ extern const Model SPLICE_SAW, SPLICE_SQUARE, SPLICE_PULSE, SPLICE_TRIANGLE, SPL
 extern const Model HARMONIC, CURVE;                                         // Shaper.cpp
 extern const Model FOF, VOSIM, LPC, LPC_SAMPLE;                              // Fof.cpp, Vosim.cpp, Lpc.cpp
 extern const Model BUTTERFLY, SPIRAL, LOGISTIC, BOOMERANG;                         // Chaos.cpp
+extern const Model FM6_CLEAN, FM6_VINTAGE;                                   // Fm6.cpp (section 62)
+extern const Model FM4_CLEAN, FM4_VINTAGE;                                   // Fm4.cpp
 
 } // namespace kind
 } // namespace s88

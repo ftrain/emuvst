@@ -1,0 +1,143 @@
+// STELLATE 88: FM6 and FM4's editor (docs/STELLATE88.md 62), no page of its own: SOUND draws an FM operator's card the
+// width of all four with V.fmPanel while it is open (fm.wide). The voice's own numbers down the left (its name, the
+// algorithm and its diagram, the feedback, the LFO), then a column an operator: its envelope drawn (drag a corner: up
+// and down its level, across its rate), its level, its frequency, its envelope's numbers, or with KEYS its keyboard
+// and velocity. Every number is fm.value (os/app/fm.js): typed, dragged, wheeled. V.fmDiagram draws an algorithm.
+(function () {
+'use strict';
+const Host = window.S88Host;
+const G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, F = window.S88Fm, A = window.S88App;
+const clamp = Host.clamp;
+
+// ======================================================================= an algorithm, drawn
+// each operator a numbered box, a modulator over what it modulates, the carriers on a bar at the bottom; the feedback
+// loop a line round the side of the box it feeds
+/** @type {S88ScreenApi['fmDiagram']} */
+V.fmDiagram = (kind, alg, x, y, w, h, sel) => {
+  G.well(x, y, w, h);
+  const Al = F.ALGS[kind][clamp(alg | 0, 0, F.ALGS[kind].length - 1)], cell = F.layout(kind, alg), n = Al.mods.length;
+  let cols = 1, rows = 1; for (let i = 1; i <= n; i++) { cols = Math.max(cols, cell[i].x + 1); rows = Math.max(rows, cell[i].y + 1); }
+  const cw = Math.min(26, Math.floor((w - 8) / cols)), rh = Math.min(22, Math.floor((h - 12) / rows)), bw = Math.max(10, cw - 8), bh = Math.max(9, rh - 8);
+  const ox = x + Math.round((w - cols * cw) / 2), by0 = y + h - 10;
+  const at = (/** @type {number} */ i) => ({ x: ox + cell[i].x * cw + (cw - bw) / 2, y: by0 - (cell[i].y + 1) * rh + (rh - bh) / 2 });
+  // the links: a modulator's bottom to its target's top
+  for (let i = 1; i <= n; i++) for (const j of Al.mods[i - 1]) {
+    if (j === i) continue; const a = at(j), b = at(i);
+    G.line(Math.round(a.x + bw / 2), Math.round(a.y + bh), Math.round(b.x + bw / 2), Math.round(b.y), 'wellText');
+  }
+  // the carriers to the bar
+  const outs = Al.out.map(at); if (outs.length) {
+    const l = Math.min(...outs.map(p => p.x)), r = Math.max(...outs.map(p => p.x)) + bw;
+    for (const p of outs) G.line(Math.round(p.x + bw / 2), Math.round(p.y + bh), Math.round(p.x + bw / 2), by0 + 3, 'wellText');
+    G.fill(Math.round(l), by0 + 3, Math.round(r - l), 2, 'wellHi');
+  }
+  // the feedback: from one operator back into another (or itself), round the right of the boxes
+  { const a = at(Al.fb[0]), b = at(Al.fb[1]), rx = Math.round(Math.max(a.x, b.x) + bw + 3);
+    G.line(Math.round(a.x + bw), Math.round(a.y + bh / 2), rx, Math.round(a.y + bh / 2), 'amber'); G.line(rx, Math.round(a.y + bh / 2), rx, Math.round(b.y - 2), 'amber');
+    G.line(rx, Math.round(b.y - 2), Math.round(b.x + bw / 2), Math.round(b.y - 2), 'amber'); }
+  for (let i = 1; i <= n; i++) {
+    const p = at(i), car = Al.out.includes(i), bx = Math.round(p.x), byy = Math.round(p.y);
+    G.fill(bx, byy, bw, bh, i === sel ? 'select' : car ? 'amber' : 'g12'); G.frame(bx, byy, bw, bh, 'ink');
+    G.ctext(bx, byy + bh / 2, bw, String(i), i === sel ? 'white' : 'ink', 'small');
+  }
+};
+
+// ======================================================================= an operator's envelope, drawn and dragged
+// FM6: four rates and four levels (from L4 to L1, L2, L3, held, back to L4); FM4: the attack to the top, the first
+// decay to D1 LEVEL, the second on down while held, the release. A corner dragged: up and down its level, across its rate
+/** @param {string} kind @param {number[]} fm @param {number} op @returns {{ pts: number[][], keys: [number, number][] }} points (time 0..1, level 0..1), and what each corner moves: [rate's number, level's number] */
+function envOf(kind, fm, op) {
+  const o = F.opAt(kind, op), wid = (/** @type {number} */ r, /** @type {number} */ max) => 0.03 + (1 - r / max) * 0.22;
+  if (kind === 'FM6') {
+    const L = [fm[o + 4], fm[o + 5], fm[o + 6], fm[o + 7]].map(v => v / 99), R = [fm[o], fm[o + 1], fm[o + 2], fm[o + 3]];
+    let t = 0; const pts = [[0, L[3]]];
+    for (let j = 0; j < 3; j++) { t += wid(R[j], 99); pts.push([t, L[j]]); }
+    t += 0.12; pts.push([t, L[2]]); t += wid(R[3], 99); pts.push([t, L[3]]);
+    return { pts: pts.map(p => [p[0] / Math.max(1, t), p[1]]), keys: [[o, o + 4], [o + 1, o + 5], [o + 2, o + 6], [-1, -1], [o + 3, o + 7]] };
+  }
+  const ar = fm[o], d1 = fm[o + 1], d2 = fm[o + 2], rr = fm[o + 3], dl = fm[o + 4] / 15;
+  let t = wid(ar, 31); const pts = [[0, 0], [t, 1]]; t += wid(d1, 31); pts.push([t, dl]);
+  t += 0.14; const held = d2 ? Math.max(0, dl - (d2 / 31) * 0.8) : dl; pts.push([t, held]); t += wid(rr * 2, 31); pts.push([t, 0]);
+  return { pts: pts.map(p => [p[0] / Math.max(1, t), p[1]]), keys: [[o, -1], [o + 1, o + 4], [o + 2, -1], [o + 3, -1]] };
+}
+/** @param {Operator} op @param {number} k @param {number} n the operator 1.. @param {number} x @param {number} y @param {number} w @param {number} h */
+function envBox(op, k, n, x, y, w, h) {
+  const kind = op.type, fm = A.fmVoice(op), e = envOf(kind, fm, n), id = 'fm' + k + '.eg' + n;
+  G.well(x, y, w, h);
+  const px = (/** @type {number[]} */ p) => [Math.round(x + 3 + p[0] * (w - 7)), Math.round(y + h - 3 - p[1] * (h - 6))];
+  const pts = e.pts.map(px);
+  G.alpha(0.4); G.fillPoly(pts.concat([[pts[pts.length - 1][0], y + h - 3], [pts[0][0], y + h - 3]]), 'op' + kind); G.alpha(1); G.poly(pts, 'wellHi', 1);
+  pts.slice(1).forEach((p, j) => { if (e.keys[j][0] >= 0) G.fill(p[0] - 1, p[1] - 1, 3, 3, K.isDrag(id) && U.fmCorner === j ? 'select' : 'wellText'); });
+  // the corner nearest the press; dragged: up and down its level, across its rate (faster to the left)
+  /** @type {{ j: number, r: number, l: number, mx: number, my: number } | null} */
+  let g = null;
+  K.region(x, y, w, h, { id, cursor: 'move', cmd: 'fm.value', args: { k, i: e.keys[0][0] },
+    tip: 'Operator ' + n + '\'s envelope: drag a corner up and down for its level, across for its rate',
+    down: (mx, my) => {
+      let j = 0, best = 1e9; pts.slice(1).forEach((p, i) => { if (e.keys[i][0] < 0) return; const d = Math.abs(p[0] - mx) + Math.abs(p[1] - my) * 0.5; if (d < best) { best = d; j = i; } });
+      const [ri, li] = e.keys[j]; U.fmCorner = j; g = { j, r: ri >= 0 ? fm[ri] : 0, l: li >= 0 ? fm[li] : 0, mx, my };
+    },
+    move: (mx, my) => {
+      if (!g) return; const [ri, li] = e.keys[g.j], merge = { merge: 'fmeg:' + /** @type {KitDrag} */ (K.drag).t0 + ':' + ri + ':' + li };
+      if (li >= 0) { const top = F.MAX[kind][li], v = clamp(Math.round(g.l + (g.my - my) / (h - 6) * top), 0, top); if (v !== fm[li]) C.exec('fm.value', { k, i: li, value: v }, merge); }
+      if (ri >= 0) { const top = F.MAX[kind][ri], v = clamp(Math.round(g.r - (mx - g.mx) / (w * 0.6) * top), 0, top); if (v !== fm[ri]) C.exec('fm.value', { k, i: ri, value: v }, merge); }
+    } });
+}
+
+// ======================================================================= the editor
+/** a number of the voice as a field (or a pick, when it names a choice) @param {string} id @param {number} k @param {string} kind @param {number} i @param {number} x @param {number} y @param {number} w @param {{ label?: string, lw?: number, bare?: boolean }} [o] */
+function num(id, k, kind, i, x, y, w, o = {}) {
+  if (i < 0) return;
+  const label = o.label != null ? o.label : A.fmLabel(kind, i), opts = A.fmOpts(kind, i), b = C.bind('fm.value', { k, i });
+  if (opts) { K.pick(id, x, y, w, 16, Object.assign(b, { label, lw: o.lw, opts, def: F.INIT[kind][i] })); return; }
+  K.field(id, x, y, w, 16, Object.assign(b, { label, lw: o.lw, fmt: A.fmFmt(kind, i), bare: o.bare }));
+}
+/** @type {S88ScreenApi['fmPanel']} */
+V.fmPanel = (op, k, x, y, w, h) => {
+  const kind = op.type, fm = A.fmVoice(op), n = kind === 'FM6' ? 6 : 4, at = (/** @type {string} */ key) => A.fmG(kind, key), id = 'fm' + k + '.';
+  const alg = fm[at('ALG')], Al = F.ALGS[kind][alg] || F.ALGS[kind][0], sel = clamp(U.fmOp || 1, 1, n), keys = U.fmView === 1;
+  // ---- the voice, down the left
+  const lw = 196, lx = x, R = 18; let ly = y;
+  K.button(id + 'name', lx, ly, lw, 18, { cmd: 'fm.name', args: { k }, label: F.name(kind, fm) || 'NO NAME', icon: null }); ly += R + 2;
+  num(id + 'alg', k, kind, at('ALG'), lx, ly, lw / 2 - 2, { label: 'ALG', lw: 28 }); num(id + 'fb', k, kind, at(kind === 'FM6' ? 'FB' : 'FB'), lx + lw / 2 + 2, ly, lw / 2 - 2, { label: 'FB', lw: 22 }); ly += R;
+  const dh = Math.min(104, Math.max(60, h - 10 * R - 40));
+  if (!keys) { V.fmDiagram(kind, alg, lx, ly, lw, dh, sel); K.region(lx, ly, lw, dh, { id: id + 'diag', tip: 'Algorithm ' + (alg + 1) + ': the yellow operators are heard, the rest modulate them; the amber line is the feedback' }); ly += dh + 4; }
+  else { // the pitch envelope (FM6) in the diagram's place
+    if (kind === 'FM6') { K.label(id + 'peg', lx, ly + 7, lw, 'PITCH ENVELOPE', 'g4', 'small'); ly += 14;
+      for (let j = 0; j < 4; j++) { num(id + 'pr' + j, k, kind, 126 + j, lx, ly, lw / 2 - 2, { label: 'R' + (j + 1), lw: 20 }); num(id + 'pl' + j, k, kind, 130 + j, lx + lw / 2 + 2, ly, lw / 2 - 2, { label: 'L' + (j + 1), lw: 20 }); ly += R; } ly += 4; }
+    else { num(id + 'rev', k, kind, at('REV'), lx, ly, lw, { lw: 80 }); ly += R + 4; }
+  }
+  const glob = kind === 'FM6' ? ['TRNSP', 'LFW', 'LFS', 'LFD', 'PMD', 'AMD', 'PMS', 'LKS', 'OKS'] : ['TRPS', 'LFW', 'LFS', 'LFD', 'PMD', 'AMD', 'PMS', 'AMS', 'SY'];
+  for (const key of glob) { if (ly + 16 > y + h - 42) break; num(id + key, k, kind, at(key), lx, ly, lw, { lw: 80 }); ly += R; }
+  // the files and MIDI, two rows at the foot
+  const fy = y + h - 38, bw = (lw - 4) / 3;
+  [['fm.export', { k }], ['fm.exportBank', { k }], ['fm.import', {}]].forEach(([cmd, args], j) => K.button(id + 'f' + j, lx + j * (bw + 2), fy, bw, 18, { cmd: /** @type {string} */ (cmd), args: /** @type {CommandArgs} */ (args), font: 'small', iconSize: 12 }));
+  K.button(id + 'send', lx, fy + 20, lw / 2 - 1, 18, { cmd: 'fm.send', args: { k }, font: 'small', iconSize: 12 });
+  K.button(id + 'listen', lx + lw / 2 + 1, fy + 20, lw / 2 - 1, 18, { cmd: 'fm.listen', args: {}, font: 'small', iconSize: 12, on: !!U.fmListen, col: 'select' });
+  // ---- the operators, a column each, operator 1 on the left
+  const ox = x + lw + 8, ow = w - lw - 8;
+  K.seg(id + 'view', ox, y, 150, 16, { items: [0, 1].map(v => ({ cmd: 'fm.view', args: { v } })), idOf: v => id + 'view' + v, col: 'select', font: 'small' });
+  K.label(id + 'freq', ox + 158, y + 8, ow - 158, keys ? 'KEYBOARD AND VELOCITY' : 'ENVELOPE, LEVEL AND PITCH', 'g4', 'small');
+  const cw = Math.floor((ow - (n - 1) * 4) / n), cy = y + 22;
+  for (let j = 1; j <= n; j++) {
+    const cx = ox + (j - 1) * (cw + 4), heard = Al.out.includes(j), a = (/** @type {string} */ key) => A.fmAt(kind, j, key), cid = id + 'o' + j + '.';
+    K.button(cid + 'sel', cx, cy, cw, 18, { cmd: 'fm.op', args: { k, op: j }, label: j + (heard ? ' · HEARD' : ' · MOD'), icon: null, on: sel === j, col: heard ? 'amber' : 'g12', ink: 'ink', font: 'small' });
+    let ry = cy + 22;
+    const two = (/** @type {string} */ k1, /** @type {string} */ k2, /** @type {string} */ l1, /** @type {string} */ l2) => {
+      num(cid + k1, k, kind, a(k1), cx, ry, cw / 2 - 1, { label: l1, lw: 20, bare: true }); num(cid + k2, k, kind, a(k2), cx + cw / 2 + 1, ry, cw / 2 - 1, { label: l2, lw: 20, bare: true }); ry += R; };
+    const one = (/** @type {string} */ key, /** @type {string} */ label) => { num(cid + key, k, kind, a(key), cx, ry, cw, { label, lw: 44 }); ry += R; };
+    if (!keys) {
+      const eh = Math.max(30, Math.min(56, h - 22 - 22 - 10 * R)); envBox(op, k, j, cx, ry, cw, eh); ry += eh + 4;
+      K.slider(cid + 'lv', cx, ry, cw, 16, Object.assign(C.bind('fm.value', { k, i: a(kind === 'FM6' ? 'LEVEL' : 'LEVEL') }), { label: 'LV', lw: 18, vw: 18, col: 'op' + kind })); ry += R;
+      // its frequency: a ratio or hertz, as it reads; RATIO or FIXED beside it
+      const fixed = !!fm[a('MODE')];
+      K.label(cid + 'hz', cx + 2, ry + 8, cw - 44, F.freq(kind, fm, j), 'ink', 'small');
+      K.button(cid + 'mode', cx + cw - 42, ry, 42, 16, { cmd: 'fm.value', args: { k, i: a('MODE'), value: fixed ? 0 : 1 }, label: 'FIXED', icon: null, on: fixed, col: 'select', font: 'small', tip: fixed ? 'Back to a ratio of the key' : 'A fixed pitch in hertz' }); ry += R;
+      one('COARSE', 'CRS'); one('FINE', 'FINE');
+      if (kind === 'FM6') { one('DETUNE', 'DET'); two('R1', 'L1', 'R1', 'L1'); two('R2', 'L2', 'R2', 'L2'); two('R3', 'L3', 'R3', 'L3'); two('R4', 'L4', 'R4', 'L4'); }
+      else { one('WAVE', 'WAVE'); one('DETUNE', 'DET'); two('ATTACK', 'DECAY 1', 'AR', 'D1'); two('DECAY 2', 'RELEASE', 'D2', 'RR'); two('D1 LEVEL', 'EG SHIFT', 'DL', 'SH'); }
+    } else if (kind === 'FM6') { one('VEL', 'VEL'); one('AMP MOD', 'AMS'); one('RATE KEY', 'RATE'); one('BREAK', 'BRK'); one('L DEPTH', 'L DPT'); one('R DEPTH', 'R DPT'); one('L CURVE', 'L CRV'); one('R CURVE', 'R CRV'); }
+    else { one('VEL', 'VEL'); one('AMP MOD', 'AMS'); one('RATE KEY', 'RATE'); one('LEVEL KEY', 'LVL K'); one('EG BIAS', 'BIAS'); one('RANGE', 'RANGE'); }
+  }
+};
+})();

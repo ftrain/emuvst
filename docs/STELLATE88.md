@@ -8661,6 +8661,72 @@ Left: the input is not monitored through the machine (the host's or the computer
 compensation for the input's latency, so a loop sits late by the audio interface's round trip; loops are not in the
 plugin's saved state (KEEP them); one layer of undo.
 
+## 62. FM6 and FM4: the classic FM voices, their files and their editor (2026-12-12)
+
+Two operator kinds play the two FM machines most people's banks were made for, without naming them: **FM6**, the
+six-operator FM of the early 80s (its 32 algorithms, its envelopes and key scaling, its bank format), and **FM4**, the
+four-operator, eight-waveform FM rack module of the late 80s. A person's own banks load, sound close to the originals,
+are edited here and written back.
+
+### 62.1 The kinds
+
+An FM6 or FM4 operator is one whole voice in one of the four places (`FmVoice.h`, `Fm6.cpp`, `Fm4.cpp`). It holds the
+voice as the file holds it: `Op::fm`, the single-voice numbers in their file order (FM6: 155, operator 6 first, 21 an
+operator, the globals at 126 and the name at 145; FM4: the voice's 93 then the additional 23, five an operator: fixed,
+its range, fine ratio, wave, EG shift; then reverb rate and the two foot controls). The song's JSON keeps it as `fm`.
+
+- Its envelopes are its own: ENV and VEL are passed over for these kinds (`Synth.cpp`). VOICE (`fm`) is the preset,
+  BRIGHT (`pos`) scales the modulators' levels, TIME (`posY`) the envelopes' rates. Models: CLEAN (a smooth sine) and VINTAGE (the
+  chip's sine steps, each operator's word rounded, the sum through a floating-point converter of the day). Cost 4 (FM6), 3 (FM4); no unison.
+- FM6: 32 algorithms, feedback 0..7, the four-rate four-level envelope with rate scaling, the break point with its
+  left and right depths and curves, velocity, AM sensitivity, ratio or fixed frequency (coarse, fine, detune),
+  oscillator key sync, the pitch envelope, the LFO (six waves, delay, PMD, AMD, sync, pitch sensitivity), transpose.
+- FM4: 8 algorithms, 8 waves, feedback on operator 4, the AR/D1R/D1L/D2R/RR envelope with rate scaling, EG shift,
+  the fine-ratio table (64 coarse places and 16 fine), fixed frequencies (range 0..7), level scaling, velocity, AM
+  per operator, the reverb rate (a faster release past key-off), the LFO with its AM sensitivity.
+
+### 62.2 The files
+
+`S88Fm` (`ui/os/core/fm.js`) packs and unpacks the system-exclusive dumps, by technique:
+
+- a six-operator voice (155 numbers) and bank (32 voices, 4096 bytes packed);
+- a four-operator voice, the additional message first then the voice (93), and a bank (32 voices, 128 bytes each).
+
+Checksums are written and checked (a bad one is refused, said); names are ten characters. A file may hold several
+dumps; an additional message pairs with the four-operator voice after it. **LOAD BANK** (FILES' row of the wide card,
+the FILES page's drop, any .syx dropped on the machine, or **LISTEN** over Web MIDI) saves every voice as a user
+preset filed under the file's name; one voice goes onto the sound too. **SAVE VOICE**, **SAVE BANK** (the presets
+filed with the voice's) and **SEND VOICE** (Web MIDI, system exclusive allowed) write them back.
+
+### 62.3 The editor
+
+- **HI-RES**: a card's EDIT widens it across the four places. Left: the name, the algorithm drawn (carriers on the
+  bottom row, the feedback loop), feedback, the globals and LFO, the files row. A row an operator: its number (lit
+  when picked), level as a bar, its frequency, then its envelope drawn with its numbers (ENVELOPE) or its key scaling
+  (KEYS). Numbers are typed or dragged; an envelope's corner is dragged. Narrow, the card's envelope box shows the
+  algorithm.
+- **LO-RES**: the FM view (EDIT and the voice's name in the operator's rows): the operator picked, its numbers as
+  bars, the voice's.
+
+### 62.4 Presets
+
+32 FM6 and 16 FM4 voices, all written here (`ui/spl/presets/patches/six-op.spl`, `four-op.spl`, the library
+`ui/spl/fm.spl`); none from a factory bank.
+
+### 62.5 How close
+
+The six-operator envelope, rate and level scaling, velocity and LFO follow integer tables of its curves; its pitch
+envelope's tables are a reconstruction and its AM depth an estimate. The four-operator envelope, waves and fixed and
+fine frequencies are close approximations. The four-operator pitch envelope is kept in its files, not played. The LFO
+is a voice's, not shared by the whole instrument. A bank whose unused bits hold junk round-trips to its numbers, not
+to the same bytes.
+
+### 62.6 Tests
+
+`tests/s88fm.cpp` (the engine: algorithms, envelopes, fixed frequencies, a voice in tune), `tests/fm.test.mjs` (every
+format round-trips byte for byte, checksums, a mixed file), `tests/midi.test.mjs` (system exclusive in and out),
+`tests/ui/fm.js` (the editor on both screens, the files).
+
 ## 50. The filter library: 34 types, by group (2026-12-12)
 
 The ISD-88's filter was six types. It is now 34 (and OFF), each a patch's `filter` number; the first seven keep their

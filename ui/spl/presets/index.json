@@ -13,7 +13,7 @@
   "vox",
   "fx",
   "texture",
-  "s84"
+  "s84", "six-op", "four-op"
  ],
  "kits": [
   "init",

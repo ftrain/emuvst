@@ -93,6 +93,7 @@ async function boot() {
     post: (/** @type {any} */ m) => n0.port.postMessage(m), call: (/** @type {string} */ c, /** @type {unknown[]} */ ...a) => call(c, ...a),
     midi: (/** @type {number} */ st, /** @type {number} */ d1, /** @type {number} */ d2) => n0.port.postMessage({ type: 'midi', status: st, d1, d2 }),
     now: () => performance.now(),
+    sysex: (/** @type {Uint8Array} */ b) => { const M = /** @type {any} */ (window).S88; if (M && M.onMidiSysex) M.onMidiSysex(b); }, // (spec 62: a voice or a bank in)
     // a time on performance.now()'s clock as the audio's frame, and back: when a frame is heard (the output's own
     // timestamp where the browser gives one, else now plus the latency it reports)
     frameOf: (/** @type {number} */ ms) => Math.round((ac0.currentTime + (ms - performance.now()) / 1000) * ac0.sampleRate),
@@ -372,13 +373,15 @@ window.S88Web = {
   async enableMidi() { // a MIDI keyboard on the computer, as the plugin gets MIDI from the host; and the ports out (section 60)
     if (midiOn || !navigator.requestMIDIAccess) return midiOn;
     if (booted) await booted.catch(() => {}); // (the worklet, which MIDI out comes from)
-    const access = await navigator.requestMIDIAccess();
+    // (spec 62: with system-exclusive, for FM voices in and out; a browser that refuses it gets the notes alone)
+    const access = await navigator.requestMIDIAccess({ sysex: true }).catch(() => navigator.requestMIDIAccess());
     if (midiIO) midiIO.attach(access);
     return (midiOn = true);
   },
   midiPorts: () => (midiIO ? midiIO.ports() : { inputs: [], outputs: [] }),
   midiSetup: (/** @type {any} */ c) => (midiIO ? midiIO.setup(c) : null),
   midiClock: () => (midiIO ? midiIO.clock() : null),
+  midiSysex: (/** @type {ArrayLike<number>} */ b, /** @type {number} */ port) => (midiIO ? midiIO.sysex(b, port) : 0),
 };
 booted = boot();
 booted.catch(e => {
