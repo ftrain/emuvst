@@ -43,6 +43,7 @@ void Studio::publish(bool atBar) {
     const std::set<int> out = unloaded();
     addCubes(s->song, out); // (14.9: the song's cubes, before the operators look their tables up)
     resolveTables(s->song, s->bank.tables.get());
+    applySampleLoops(s->song, s->bank);
     resolveSamples(s->song, s->bank);
     resolveAudio(s->song, med, &out); // (section 44: what does not fit plays nothing)
     noteCardsUsed(s->song);
@@ -122,6 +123,7 @@ bool Studio::setValues(const Json& edits) {
     snap->song = std::move(s);
     snap->bank = bnk;
     resolveTables(snap->song, snap->bank.tables.get());
+    applySampleLoops(snap->song, snap->bank);
     resolveSamples(snap->song, snap->bank);
     noteCardsUsed(snap->song);
     eng->setSnapshot(std::move(snap));
@@ -921,6 +923,7 @@ bool Studio::startCube(int t, const std::string& name) {
     snap->bank = bnk;
     addCubes(snap->song, unloaded());
     resolveTables(snap->song, snap->bank.tables.get());
+    applySampleLoops(snap->song, snap->bank);
     resolveSamples(snap->song, snap->bank);
     job->e->setSnapshot(std::move(snap));
     job->name = name.empty() ? tr["name"].str("TRACK") : name;

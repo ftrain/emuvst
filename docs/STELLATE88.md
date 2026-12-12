@@ -6273,6 +6273,11 @@ The take is caught at the engine's rate into a buffer the studio made before (no
 most the room there is (44.4) and five minutes. Stopped, the studio resamples it to 44.1 kHz and adds it, and a clip
 `{media, at: inBar·16, lock: 1, bpm: the song's}` goes on the track: one change to the song, so one UNDO takes it off.
 
+**In time with what was heard** (69.5): what comes in was played to the output, which is the PDC's delay and the
+interface's round trip (61.5, `loopLate`) behind the transport, so each input frame is placed that much earlier on the
+song: the punch in and out come that many samples later on the clock, and a take lines up with the tracks it was
+played over.
+
 The input, by surface:
 
 | | |
@@ -8808,6 +8813,8 @@ host's loop) stop, song position, continue.
   to the device its port is set to, sent at the time that frame is heard (the context's output timestamp), moved by
   the port's offset (earlier too, as far as the audio's latency allows). The devices, offsets and clock are kept in
   the browser (localStorage `s88.midi`); Web MIDI comes back on by itself if it was on.
+- **The native machine** (60.6): the IO-88 sends each to the destination its port is set to, stamped with the time
+  its frame is heard.
 
 ### 60.4 The clock in
 
@@ -8842,8 +8849,32 @@ screens, THRU, the lints). Also in tests/s88midiout.cpp: the channel's pressure 
 port and channel, the pedal and pressure, the key up, ALL OFF); a negative offset's delays and lead; ClockIn through
 jitter, and the engine following a clock at 100 BPM, locked, and letting go.
 
-Left: the native machine's IO-88 sends no MIDI out yet; MIDI clock in in the plugin (the host's clock leads there).
-The native machine's clock in and its SDL latency read (61.5) were written without a Mac to build them on.
+### 60.6 The native machine's MIDI out (2026-12-12)
+
+The IO-88 (`src/machine/MidiOut88.h`, `Io88::out`) takes the engine's MIDI out from the sound chips and sends it to
+the computer's MIDI destinations, as a browser sends to Web MIDI's:
+
+- **The chips' thread** (`Snd88::render`): after each block, its events go into a ring (4096 messages, no locks, no
+  memory taken), each stamped on the steady clock with when its frame is heard: the callback's time, plus what waits in
+  SDL's stream and the device's own buffer, plus its frame in the block, plus its port's offset (ms; negative: early).
+  What does not fit is counted and let go. Headless (machine time) the stamps are the machine's and nothing drains them.
+- **The sender** (main.cpp): a thread drains the ring every millisecond to `host::midiSend(destination, bytes, ns)`;
+  a port routed nowhere sends nothing.
+- **The routing**: the page's OUT tab, as in a browser. `S88Web.midiPorts()` lists the destinations by name
+  (`host::midiDestinations`), `S88Web.midiSetup(c)` routes each port to one by name (`__s88.midiRoute`) and gives the
+  engine the clock's ports, the offsets and the clock's source (`midiOut`). Kept with the page's own setup
+  (`s88.midi`), applied at start when any port has a destination.
+- **The hosts**: a Mac's (MacHost.mm) sends with CoreMIDI (an output port on the machine's client; each message a MIDI
+  1.0 UMP, scheduled at its time in the host clock; the destinations looked up again when the setup changes). The
+  generic host (Linux, the headless runner) has no MIDI library and sends nothing.
+
+Tests: tests/s88nativemidi.cpp (ctest s88nativemidi: the engine's notes through the ring to a destination by name,
+stamped to the frame; a port routed nowhere; the offsets, later and earlier; the clock to its port; a drainer on its
+own thread, every message in order; the ring's room). The CoreMIDI side, SDL's timing read and CPU A's two natives
+were written without a Mac to build them on (there is no SDL3 here); the ring and its stamps are built and tested.
+
+Left: MIDI clock in in the plugin (the host's clock leads there). The native machine's clock in and its SDL latency
+read (61.5), and its MIDI out's CoreMIDI side (60.6), were written without a Mac to build them on.
 
 ## 61. THE LOOPER: four loops from the input, locked to the bars (2026-12-12)
 
@@ -9034,8 +9065,7 @@ the settings match.
 **The loop finder** (FIND LOOP, `S88App.loopFind`): upward zero crossings within a 64th of the sample (at least 256
 frames) of the loop's start and of its end (none: 30% in, and the end), 40 of each nearest; each pair scored by the
 difference of the 64 frames around them over their power; the best four. On your own sample the best goes on at once
-(`sampleZone`, its loop) and NEXT LOOP puts on the next; a library sample's loop stays as recorded (the finder shows its
-points). The waveform shades the loop, the XFADE before its end in amber, and ticks the points found (the one on, white).
+(`sampleZone`, its loop) and NEXT LOOP puts on the next; a library sample's moves for the song (62.5). The waveform shades the loop, the XFADE before its end in amber, and ticks the points found (the one on, white).
 
 **FIR ECHO**, a track insert (src/stellate88/FirEcho.h, appended after MULTIMODE): the console chip's echo. One line;
 what comes back out of it goes through an 8-tap FIR whose taps sit a 32 kHz frame apart (as the chip ran, at any
@@ -9050,7 +9080,19 @@ HOLLOW (a band-pass: a pipe's ring). Moving a tap (`insert.fir`) makes them OWN.
 **The screens.** HI-RES SAMPLE: under CHOP, ERA, INTERP, CODEC and XFADE, then FIND LOOP and NEXT LOOP. LO-RES SAMPLE:
 a VINTAGE view (the wave with its loop, the same controls). MIX's insert editor on both: a FIR ECHO's eight TAPS.
 
-**Not done:** ERA on import (it is a setting, set after); a library sample's loop moved (its loops are the ROM's).
+### 62.5 IMPORT ERA and a library loop moved for the song
+
+**IMPORT ERA** (`sample.importEra`, `song.importEra`: 0 NONE, 1..4 the ERAS in order): the era an imported sample takes as
+it goes on. USE (and PLAY) put a user sample on the operator or pad with the era's settings, as ERA would; a library
+sample goes on as it is. It is the song's, kept and undone with it. HI-RES SAMPLE: beside FIND LOOP and NEXT LOOP.
+LO-RES SAMPLE: VINTAGE's last row.
+
+**A library loop moved** (`song.sampleLoops`: a sample's name to [start, end), frames at its own rate). FIND LOOP and
+NEXT LOOP on a library sample write it, not the ROM. The engine puts it on the song's copy of the bank
+(`applySampleLoops`, src/stellate88/Samples.cpp, before `resolveSamples`, so CODEC and XFADE copy the moved loop); the
+machine's bank keeps the recorded one. A user sample's name in it is passed over (its loop moves in the RAM:
+`sampleZone`). A loop shorter than 8 frames, or not ascending, is dropped; the end is clamped to the sample. The waveform
+draws the loop the song plays (`S88App.sampleLoopOf`), and the finder starts from it.
 
 Tests: `s88vintage` (ctest): NONE, LINEAR, CUBIC and GAUSS against values worked out by hand, GAUSS's table against the
 bell and summing to 2048; BLOCK decoding hand-built blocks (filter 0, a shift of 12, each predictor's integers, filter 1's
@@ -9058,7 +9100,9 @@ decay, a shift past 12, the 15-bit wrap) and a round trip of two tones; ADPCM de
 round trip; mu-law and 8-bit; XFADE: no step at the turn over 1.6 times a tone's own where there was one of nine, equal
 power on noise; FIR ECHO's impulse response (each tap at 64 ms + k frames), the feedback's second pass (the taps through
 themselves), INVERT, 48 kHz; in the engine, a song without INTERP the same as CUBIC sample for sample, the others
-different, CODEC and XFADE copies played. `s88golden` unchanged. tests/ui: the vintage commands on both screens.
+different, CODEC and XFADE copies played; `sampleLoops` moving a library sample's loop on the song's bank only, not a
+user sample's, heard, another name changing nothing. `s88golden` unchanged. tests/ui: the vintage commands on both
+screens, the library loop moved into the song, IMPORT ERA on a user sample and not a library one.
 
 ## 63. CHIP: macros, chip voices, the buzzer, the console mix (2026-12-12)
 
@@ -9067,7 +9111,7 @@ four operators played as the 8-bit and 16-bit chips played them. It sits beside 
 one sound; the driver's tables tick first. Code: Chip.h/Chip.cpp (the data, the tables, the period register, the
 mix), ChipVoice.h (the voice side, run from Synth.cpp), `M.chip` in model.js (the same maths for the screens).
 
-**The data.** `chip: {rate, sync, voice[4], clock, mix, buzz, ratio, sq, semi, wram, arp, pitch, vol, duty, noise}`.
+**The data.** `chip: {rate, sync, voice[4], clock, mix, buzz, ratio, sq, semi, blep, wram, arp, pitch, vol, duty, noise}`.
 `rate`: 0 = 50 ticks a second, 1 = 60, 2 = 100, 3 = 200, 4 = with the tempo (`sync` ticks a sixteenth, 1..48).
 A table is `{v: [..64 values], loop, rel, mode}`, loop and rel -1 for none:
 
@@ -9122,6 +9166,40 @@ Tests: tests/s88chip.cpp (ctest s88chip: tick timing at 50, 60 and with the temp
 the duties measured, the 4-bit levels 3 dB apart, the short noise repeating at 93 steps and the long not, the
 buzzer's period at ratios 1, 2 and 0.5, the period registers' pitches, the console mix), tests/chip.test.mjs (the
 same cases, tests/chip_cases.json, in model.js: the screens and the engine agree), tests/ui (`chip:`, both screens).
+
+### 63.1 The CONSOLE bus (2026-12-12)
+
+A track joins the bus (`console: 1` on the track; CHIP's BUS, HI-RES and LO-RES VOICES; command `chip.bus`). Its
+voices whose sound mixes CONSOLE put what goes into the console's two DACs (the pulse DAC's input; the triangle-noise
+DAC's, weighted tri / 8227 + noise / 12241) into the bus at the voice's level (velocity, the patch's level, the VOL
+macro: the volume register), not through their own mixer. Each span, once every track's voices have run
+(`Engine::renderSpan`, then `consoleBus`), the inputs are summed across the bus, each DAC's curve applied once, and each
+track given the part of each DAC's output its own input made, then its own 20 Hz high-pass, before its DC blocker and
+converter. So a loud chord on one track squeezes the others and the noise ducks the triangle across tracks, while each
+track keeps its strip, inserts and sends. On the bus a sound's chip voices skip its filter, drive and crush (the
+console had none); its other operators play as ever; a split pad stays off the bus. With no track on it, nothing
+changes (the tracks render whole in turn, as before).
+
+### 63.2 The noise on its chip's period table (2026-12-12)
+
+With a period register (CLOCK not FREE) the noise's LFSR steps at the nearest, in pitch, of the rates its chip's noise
+could make (`chipNoiseHz`, `M.chip.noiseHz`): the 8-bit console's sixteen periods (4 to 4068 cycles at 1.79 MHz); the
+buzzer chip's 5-bit period (2 MHz / 16 / 1..31); the handheld's 524288 Hz / r / 2^(s+1) (r 0.5 or 1..7, s 0..13); the
+four-voice PSG's three (3.58 MHz / 32 / 16, 32, 64). The rate asked is the note's (after its own register) times 32,
+or 93 for the short loop, so the note still picks the period. FREE: clocked from the note, as before.
+
+### 63.3 BLEP: the stepped triangle and wave RAM band-limited (2026-12-12)
+
+`blep: 1` on the chip (CHIP's BLEP, off by default: the alias is the sound). Each of the 32 steps a cycle of a TRI or a
+WAVE voice is put in as a minimum-phase band-limited step (`chipMinBlep`: a 16-zero-crossing Blackman-windowed sinc
+made minimum phase through its real cepstrum and summed, 32 points a sample over 32 samples; no ringing before a step):
+its correction over the next 32 samples goes into a ring each chip voice keeps, at the step's place within the
+sample. The console mix gets the corrected levels too. Off, the steps are as the chips made them, sample for sample.
+
+Tests (s88chip): the noise tables against tests/chip_cases.json (and tests/chip.test.mjs, the screen's copy); the short
+loop's period on the 11-bit register's table; two tracks on the bus squeezed as one sound's mixer squeezes two pulses,
+one on it as loud as its own, each track its share; the triangle's alias at 1234.5 Hz -68 dB with BLEP, -24 dB
+without; BLEP off the same samples. tests/ui `chip:` (BLEP and BUS on both screens). s88golden unchanged.
 
 ## 64. MSEG: an envelope drawn as points (2026-12-12)
 
@@ -9266,7 +9344,7 @@ as its inserts. The plugin keeps it in the host's state; the browser in its own 
 
 **What follows the sound.** THE LOOPER writes what is played where it was heard (`Looper::Ctx::late16`: a new loop
 starts that much earlier on the song, an overdub writes that much back). The VSE-88's picture runs the PDC's delay
-behind the transport (`M.lateSteps`).
+behind the transport (`M.lateSteps`). The click, MIDI out, an AUDIO take, the meters and the playheads: 69.5.
 
 ### 69.3 Ramped knobs (1r)
 
@@ -9286,6 +9364,23 @@ Tests: tests/s88pdc.cpp (ctest s88pdc: two tracks, one through the test delay an
 the master, at a GROUP, at a send's return, a GROUP's tracks' sends; off, they do not; a NOISE GATE keyed after the
 delay opens as its key is heard; the host told; the delay changed while playing, no step past the sine's own; a USER
 knob stepped ramps in chunks; held, the same samples); tests/ui (`mix: PDC`, `lo-res: MIX: LATENCY`).
+
+### 69.5 The rest of the machine (2026-12-12)
+
+What is heard is the PDC's delay (`pdcTotal`, the output's) behind the transport. Everything else that meets the sound
+waits for it too:
+
+| what | how |
+|---|---|
+| the metronome's click (and an AUDIO take's count-in) | each click queued at its beat's sample plus the delay (`Engine::clickQ`); a click's tail past a block's end goes on in the next |
+| MIDI out (notes, controllers, the clock) | every event of the block that much later (`outLate`, read as the block starts): the plugin holds what falls past the block for its block, the browser sends it at its frame's time |
+| an AUDIO take (44.2) | each input frame placed that much (and the round trip) earlier on the song |
+| the meters | each block's peaks kept (`Pdc.h`, `MeterLag`, made with the lines) and read back as far as the path is early of the output: a track's strip into a GROUP by the output's less the GROUP's input, a split pad's by the output's less its kit's, a track's and a GROUP's inserts' reduction by the output's less their own |
+| the transport's position (HI-RES and LO-RES) and the ARRANGE, SONG and AUDIO playheads | `M.heardSteps()`: the position less `M.lateSteps()`, not before 0 |
+
+With no latency (or PDC off) each is as before. Tests: s88pdc (the click, its beats after; MIDI out's note on; an AUDIO
+take's spike; a grouped track's meter, each against PDC off); tests/ui `mix: PDC: the position and the playhead as
+heard`.
 
 ## 70. FM6 and FM4: the classic FM voices, their files and their editor (2026-12-12)
 

@@ -213,6 +213,17 @@ int Bank::findGroup(const std::string& g) const {
     return -1;
 }
 
+void applySampleLoops(const Song& s, Bank& b) {
+    if (s.sampleLoops.empty()) return;
+    for (auto& sm : b.samples) {
+        if (sm.user) continue;
+        const auto it = s.sampleLoops.find(sm.name);
+        if (it == s.sampleLoops.end()) continue;
+        const int len = int(sm.length()), a = it->second[0], e = std::min(it->second[1], len);
+        if (a >= 0 && e - a >= 8) { sm.loop = a; sm.loopEnd = e; }
+    }
+}
+
 // a sample's data by its name, for an impulse (none: empty); the factory's ("@...") are made, not found
 static void impulseOf(const Bank& b, const std::string& name, std::shared_ptr<const std::vector<float>>& data, int& rate) {
     data.reset(); rate = 0;

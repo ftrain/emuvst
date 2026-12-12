@@ -1191,6 +1191,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
     const bool cOn = v.chip.on && P.chip.on;
     if (cOn) for (int k = 0; k < 4; ++k) chipOp[k] = P.chip.voice[k] != CV_NONE && P.ops[size_t(k)].type == OP_OSC;
     const bool console = cOn && P.chip.mix == CM_CONSOLE && (chipOp[0] || chipOp[1] || chipOp[2] || chipOp[3]);
+    const bool onBus = console && voiceOut == nullptr && cur->song.tracks[size_t(v.t)].console; // (63.1: the CONSOLE bus)
     for (int j = 0; j < n; ++j) {
         float L = 0, R = 0;
         for (int k = 0; k < 4; ++k) {
@@ -1319,7 +1320,14 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                 else { const float pp = opPan[k]; L += outm * (1 - pp); R += outm * (1 + pp); }
             }
         }
-        if (console) { const float m = chipConsole(v.chip, P.chip, opLv, chipOp, sr); L += m; R += m; } // (section 63: the console's mixer)
+        if (onBus) { // (63.1: on the CONSOLE bus, its DACs' inputs there, at the voice's level; Engine::consoleBus mixes them)
+            float pu, tr, nz;
+            chipConsoleIn(v.chip, P.chip, opLv, chipOp, pu, tr, nz);
+            const float g = vlev * (v.fadeStep > 0 ? v.fade : 1.f);
+            const size_t q = size_t(v.t * maxBlock + i + j);
+            busP[q] += pu * g;
+            busT[q] += (tr / 8227.f + nz / 12241.f) * g;
+        } else if (console) { const float m = chipConsole(v.chip, P.chip, opLv, chipOp, sr); L += m; R += m; } // (section 63: the console's mixer)
         // the DAC
         // the voice's word clock (RATE): a hold at its own rate, the voice's samples taken at its ticks (no
         // anti-alias filter, as a sampler's pitched-down sample) and its steps band-limited (polyBLEP, a sample

@@ -279,7 +279,18 @@ M.chip = (() => {
   };
   /** @param {number} pulse @param {number} tri @param {number} noise */
   const consoleMix = (pulse, tri, noise) => { const tn = tri / 8227 + noise / 12241; return (pulse > 0 ? 95.88 / (8128 / pulse + 100) : 0) + (tn > 0 ? 159.79 / (1 / tn + 100) : 0); };
-  return { VOL, DUTY, step, release, run, quantHz, levelIndex, buzzStep, consoleMix };
+  // (63.2) the noise's shift rate on its chip's period table: the nearest in pitch (FREE: as it is)
+  const NOISE = [[], [4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068].map(p => MASTER[1] / p),
+    Array.from({ length: 31 }, (_, i) => MASTER[2] / 16 / (i + 1)),
+    Array.from({ length: 14 }, (_, s) => [0.5, 1, 2, 3, 4, 5, 6, 7].map(r => 524288 / r / Math.pow(2, s + 1))).flat(),
+    [16, 32, 64].map(p => MASTER[4] / 32 / p)];
+  /** @param {number} hz @param {number} clock */
+  const noiseHz = (hz, clock) => {
+    if (!(clock > 0) || clock > 4 || !(hz > 0)) return hz;
+    let best = NOISE[clock][0], bd = Infinity; for (const r of NOISE[clock]) { const d = Math.abs(Math.log(r / hz)); if (d < bd) { bd = d; best = r; } }
+    return best;
+  };
+  return { VOL, DUTY, step, release, run, quantHz, noiseHz, levelIndex, buzzStep, consoleMix };
 })();
 // the voice's own parts (section 22.10, as Model.cpp's voiceCost): the filter (its type's slots, M.FILTER_LIB), drive, and
 // each of the DAC's grit; a patch without these fields (an operator priced alone) has none
