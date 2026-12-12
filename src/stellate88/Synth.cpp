@@ -263,6 +263,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
     const Track& tr = cur->song.tracks[size_t(t)];
     TrackRt& rt = trk[size_t(t)];
     const bool layer = vi >= numVoices; // (a MANGLE operator's layer: the track's glide and accents are its own voices')
+    insHush[t] = false; groupHush = false; // (a note: the track's designs heard again, Engine::hushInserts)
     v.on = true;
     v.held = !drum;
     v.released = false;
@@ -438,7 +439,8 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
     }
     v.spOn = false;
     v.graceAt = 0;
-    v.choir = Choir();
+    v.choirOp = voiceOp;
+    for (int i = 0; i < numOps; ++i) if (P.ops[size_t(i)].type == OP_VOICE) v.choirs[i] = Choir();
     if (voiceOp >= 0) {
         v.nsegs = 0;
         const char* word = "ah";
@@ -462,11 +464,14 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         }
         v.released = sayAll;
         v.spDone = false;
-        const Op& o = P.ops[size_t(voiceOp)];
-        ChoirSetup cs;
-        choirSetup(cs, o, P, note, cur->song, float(vel) / 127.f, (flags & NOTE_PHRASE) != 0);
-        cs.seed = rnd(t);
-        v.choir.start(v.segs, v.nsegs, v.hold, v.released, cs, sr);
+        for (int i = voiceOp; i < numOps; ++i) { // each VOICE operator its own section (the first's dice first, as when there was one)
+            const Op& o = P.ops[size_t(i)];
+            if (o.type != OP_VOICE) continue;
+            ChoirSetup cs;
+            choirSetup(cs, o, P, note, cur->song, float(vel) / 127.f, (flags & NOTE_PHRASE) != 0);
+            cs.seed = rnd(t);
+            v.choirs[i].start(v.segs, v.nsegs, v.hold, v.released, cs, sr);
+        }
         v.spOn = true;
         std::snprintf(st.speechWord, sizeof st.speechWord, "%s", word);
         st.speechT = t;
@@ -524,7 +529,7 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
             // they go after the vowel carried on (they close its last note)
             Seg carried[16];
             int nc = 0;
-            if (!v.spDone && v.hold >= 0 && v.choir.segIndex() <= v.hold)
+            if (!v.spDone && v.hold >= 0 && v.choir().segIndex() <= v.hold)
                 for (int j = v.hold + 1; j < v.nsegs && nc < 16; ++j)
                     if (v.segs[j].kind != 'P' && !(melisma && (v.segs[j].kind == 'V' || v.segs[j].kind == 'G'))) carried[nc++] = v.segs[j];
             if (melisma) {
@@ -539,14 +544,13 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
                 if (v.hold >= 0 && v.segs[v.hold].kind == 'V') { rt.lastVowel = v.segs[v.hold]; rt.haveVowel = true; }
             }
             v.spDone = false;
-            int vo = 0;
-            while (vo < numOps && P.ops[size_t(vo)].type != OP_VOICE) ++vo;
-            if (vo < numOps) {
+            for (int vo = 0; vo < numOps; ++vo) { // every section sings it
                 const Op& o = P.ops[size_t(vo)];
+                if (o.type != OP_VOICE) continue;
                 ChoirSetup cs;
                 choirSetup(cs, o, P, note, cur->song, float(vel) / 127.f, false);
                 cs.seed = rnd(v.t);
-                v.choir.start(v.segs, v.nsegs, v.hold, false, cs, sr);
+                v.choirs[vo].start(v.segs, v.nsegs, v.hold, false, cs, sr);
             }
             std::snprintf(st.speechWord, sizeof st.speechWord, "%s", wd != nullptr ? wd->word.c_str() : "-");
             st.speechT = v.t;
@@ -559,7 +563,7 @@ void Engine::release(Voice& v, bool fast) {
     v.graceAt = 0;
     v.held = false;
     v.released = true;
-    v.choir.release();
+    for (Choir& c : v.choirs) c.release();
     const bool singing = v.spOn && !v.spDone && !fast;
     for (int i = 0; i < numOps; ++i) {
         OpState& s = v.ops[i];
@@ -834,10 +838,12 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     }
     // the choir: its frame clock and filters, and when its word is over, its envelope goes
     if (v.spOn) {
-        int vo = 0;
-        while (vo < numOps && P.ops[size_t(vo)].type != OP_VOICE) ++vo;
-        if (vo < numOps) {
+        bool anyV = false, allDone = true; // (each VOICE operator its own section, under its own controls)
+        for (int vo = 0; vo < numOps; ++vo) {
             const Op& o = P.ops[size_t(vo)];
+            if (o.type != OP_VOICE) continue;
+            Choir& ch = v.choirs[vo];
+            anyV = true;
             ChoirCtl cc;
             cc.vowelShift = clampf(o.vowel / 64 + vowel, -1, 1);
             cc.sqX = clampf(o.pos + tpos, 0, 127);
@@ -867,21 +873,21 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             cc.tones = rt.chordTones;
             if (o.glottis == 1) { cc.wave = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0]; cc.wavePos = clampf(o.posZ + tposZ + tLane[2], 0, 127); }
             cc.cube = o.cube;
-            v.choir.control(n, cc);
-            if (v.choir.finished() && !v.spDone) {
-                v.spDone = true;
-                for (int k = 0; k < numOps; ++k)
-                    if (P.ops[size_t(k)].type == OP_VOICE && v.ops[k].st && v.ops[k].st < 4) v.ops[k].st = 4;
-            }
-            const Singer& g0 = v.choir.singer(0);
+            ch.control(n, cc);
+            // when its word is over, the section's envelope goes
+            if (ch.finished() || !ch.active()) { if (!v.spDone && v.ops[vo].st && v.ops[vo].st < 4) v.ops[vo].st = 4; }
+            else allDone = false;
+            if (vo != v.choirOp) continue;
+            const Singer& g0 = ch.singer(0); // (the screen's singer: the first section's)
             st.speechF1 = g0.f1;
             st.speechF2 = g0.f2;
-            v.choir.areaNow(0, st.speechArea, st.speechVelum);
+            ch.areaNow(0, st.speechArea, st.speechVelum);
             st.speechVoice = g0.now.av;
-            const Seg& sg = v.segs[std::clamp(v.choir.segIndex(), 0, std::max(0, v.nsegs - 1))];
+            const Seg& sg = v.segs[std::clamp(ch.segIndex(), 0, std::max(0, v.nsegs - 1))];
             std::memcpy(st.speechK, sg.k, sizeof st.speechK);
             singer = clampf((g0.f1 - 250) / 500, 0, 1) * 2 - 1;
         }
+        if (anyV && allDone) v.spDone = true;
     }
     const float accGain = 1 + (v.accent ? 0.6f * clampf(v.accAmt, 0, 1.5f) : 0.f);
     const float vlev = P.level / 100 * vol * accGain;
@@ -1105,8 +1111,6 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
     bool wrapped[4] = {}; // the chip tricks: which operators' phase came round (this sample, or the last for a later one)
     for (int j = 0; j < n; ++j) {
         float L = 0, R = 0;
-        float choirOut = 0, choirL = 0, choirR = 0;
-        bool choirDone = false;
         for (int k = 0; k < 4; ++k) {
             const Op& o = P.ops[size_t(k)];
             OpState& s = v.ops[k];
@@ -1137,8 +1141,9 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
             const int nu = nus[k];
             float sumL = 0, sumR = 0, mono = 0;
             if (o.type == OP_VOICE) {
-                if (!choirDone) { v.choir.run(pm, choirL, choirR); choirOut = (choirL + choirR) * 0.5f; choirDone = true; }
-                mono = choirOut;
+                float choirL = 0, choirR = 0;
+                v.choirs[k].run(pm, choirL, choirR); // (its own section)
+                mono = (choirL + choirR) * 0.5f;
                 sumL = choirL;
                 sumR = choirR;
             } else if (o.type == OP_PLUCK) {

@@ -135,6 +135,8 @@ interface S88AppApi {
   }; // (voice.js)
   /** the operator shown the width of all four in SOUND, -1 none */
   voiceWideOp(pt: Patch): number; // (voice.js)
+  voiceOpK(c: CommandCtx): number; // (voice.js: the VOICE operator the pages edit)
+  voiceK(): number;
   voiceOf(o: Partial<Operator> | null | undefined): VoiceValues; // (voice.js: its own voice, or its type's)
   VOICE_FIELDS: string[]; // (voice.js: THE VOICE's values, in order)
   hasVoice(c: CommandCtx): boolean; // (voice.js: the sound has a VOICE operator)
@@ -356,6 +358,7 @@ interface S88AppApi {
   /** the factory patches NEW starts from */
   DESIGN_FACTORY: { name: string; about: string; knobs: string[] }[];
   STUDIOS: { name: string; short: string; about: string; tools: { name: string; tip: string; about: string; knobs: string[]; defaults: number[]; nodes: [string, string, number, number, Record<string, number>][]; wires: [string, string | number, string, string | number][] }[]; keys: { name: string; tip: string; about: string; ops: (group: string) => [string, CommandArgs][] }[]; pieces: { name: string; file: string; about: string }[] }[]; studioGraph(f: S88AppApi['STUDIOS'][number]['tools'][number]): MicroGraph; // (THE STUDIOS, os/app/studios.js)
+  studioOn(a: CommandArgs): boolean; // (a studio tool on the track: its button lit)
   DESIGN_MACHINE: { name: string; about: string; ported: boolean }[];
   /** the node kinds ADD A NODE offers (S88Micro.NODES but IN and OUT) */
   /** the node kinds ADD A NODE offers the tool open */

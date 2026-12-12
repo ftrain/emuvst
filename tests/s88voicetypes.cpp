@@ -142,6 +142,30 @@ int main() {
             const double h = f0Of(re.hold(57, 1.4));
             check(std::abs(h / hzOf(64) - 1) < 0.015, "engine " + std::to_string(e) + ": COARSE +7 sings a fifth up: " + std::to_string(h) + " Hz for A3 (E4 330)");
         }
+        // the SECOND voice: each VOICE operator is a section of its own (spec 21), so the second's COARSE, ENGINE and
+        // type are its own, not the first's. The first silent (LEVEL 0), the second heard alone
+        {
+            auto quiet = [](const std::string& more) { std::string s = voice(VT_TENOR, more); return s.replace(s.find("\"level\":100"), 11, "\"level\":0"); };
+            const std::string off = "{\"type\":\"OFF\"}";
+            for (int e = 0; e < 4; ++e) {
+                Rig r2;
+                r2.song(quiet("\"singCoarse\":0") + "," + voice(VT_TENOR, "\"engine\":" + std::to_string(e) + ",\"singCoarse\":7") + "," + off + "," + off);
+                const double h = f0Of(r2.hold(57, 1.4));
+                check(std::abs(h / hzOf(64) - 1) < 0.015, "the second VOICE (engine " + std::to_string(e) + "), COARSE +7 under a first at 0: " + std::to_string(h) + " Hz for A3 (E4 330)");
+            }
+            Rig r3;
+            r3.song(quiet("\"singCoarse\":12") + "," + voice(VT_TENOR, "\"singCoarse\":-12") + "," + off + "," + off);
+            const double lo = f0Of(r3.hold(57, 1.4));
+            check(std::abs(lo / hzOf(45) - 1) < 0.015, "the second VOICE's COARSE -12, the first's +12: the second sings an octave down: " + std::to_string(lo) + " Hz");
+            // both heard: the first at the note, the second an octave up; the sum's period is the first's
+            Rig r4;
+            r4.song(voice(VT_TENOR) + "," + voice(VT_TENOR, "\"singCoarse\":12") + "," + off + "," + off);
+            const auto both = r4.hold(57, 1.4);
+            Rig r5;
+            r5.song(voice(VT_TENOR) + "," + voice(VT_TENOR) + "," + off + "," + off);
+            const auto same = r5.hold(57, 1.4);
+            check(both != same, "two sections, the second an octave up, are not the one choir twice");
+        }
     }
 
     // ---- 14.3: the voice types ----

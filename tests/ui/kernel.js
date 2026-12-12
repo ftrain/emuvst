@@ -698,6 +698,28 @@ module.exports = (H, assert) => {
     while (json(M.song) !== start && V.undo()) {}
     assert.strictEqual(json(M.song), start, 'all of it undone');
   };
+  T['voice: the SECOND voice: two VOICE operators, each card and each expanded choir edits its own (COARSE, ENGINE, the type); LO-RES the one chosen'] = () => {
+    const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); H.page('sound'); U.voiceWide = -1;
+    const start = V.clone(M.song), op0 = U.op, ops = () => V.patch().ops;
+    try {
+      C.exec('op.kind', { k: 0, type: 'VOICE' }); C.exec('op.kind', { k: 1, type: 'VOICE' }); H.frames(2);
+      // the cards: B's ENGINE is B's
+      const e1 = H.hit('op1.eng'), ea = ops()[0].engine, eb = ea === 2 ? 1 : 2; assert(e1, 'B\'s card has its ENGINE'); e1.set(eb); H.frames(1);
+      assert.strictEqual(ops()[1].engine, eb, 'B\'s ENGINE on B'); assert.strictEqual(ops()[0].engine, ea, 'A\'s untouched');
+      // B expanded: the choir's commands are B's
+      C.exec('voice.wide', { k: 1 }); H.frames(2);
+      C.exec('voice.coarse', { value: 7 }); C.exec('voice.type', { value: 0 }); H.frames(1);
+      assert(ops()[1].singCoarse === 7 && ops()[1].voiceType === 0, 'B expanded: COARSE and the type on B'); assert(!ops()[0].singCoarse, 'A\'s COARSE untouched');
+      assert.strictEqual(H.hit('vc.coarse').get(), 7, 'the expanded choir shows B\'s');
+      C.exec('voice.wide', { k: 1 }); H.frames(1); U.voiceWide = -1;
+      // A expanded: A's
+      C.exec('voice.wide', { k: 0 }); H.frames(2); C.exec('voice.coarse', { value: -5 }); assert(ops()[0].singCoarse === -5 && ops()[1].singCoarse === 7, 'A expanded: A\'s');
+      C.exec('voice.wide', { k: 0 }); H.frames(1); U.voiceWide = -1;
+      // LO-RES: the operator chosen
+      U.op = 1; C.exec('voice.coarse', { value: 3 }); assert(ops()[1].singCoarse === 3 && ops()[0].singCoarse === -5, 'the chosen operator B');
+      assert.deepStrictEqual(S.validate(M.song), []);
+    } finally { U.op = op0; U.voiceWide = -1; V.setSong(start); H.frames(2); }
+  };
   // ------------------------------------------------------------------ NOTES: SUBs (section 19)
   T['notes: SUBs: draw one with the SUB tool, add variants, set repeats, edit one, reorder, undo, refuse overlap, dissolve'] = async () => {
     const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); C.exec('pattern.new'); U.roll.fold = 0; U.roll.zx = 0; U.roll.zy = 0; U.roll.scroll = 54; H.page('notes');
