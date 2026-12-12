@@ -135,6 +135,8 @@ interface S88AppApi {
   }; // (voice.js)
   /** the operator shown the width of all four in SOUND, -1 none */
   voiceWideOp(pt: Patch): number; // (voice.js)
+  voiceOpK(c: CommandCtx): number; // (voice.js: the VOICE operator the pages edit)
+  voiceK(): number;
   voiceOf(o: Partial<Operator> | null | undefined): VoiceValues; // (voice.js: its own voice, or its type's)
   VOICE_FIELDS: string[]; // (voice.js: THE VOICE's values, in order)
   hasVoice(c: CommandCtx): boolean; // (voice.js: the sound has a VOICE operator)
@@ -356,6 +358,7 @@ interface S88AppApi {
   /** the factory patches NEW starts from */
   DESIGN_FACTORY: { name: string; about: string; knobs: string[] }[];
   STUDIOS: { name: string; short: string; about: string; tools: { name: string; tip: string; about: string; knobs: string[]; defaults: number[]; nodes: [string, string, number, number, Record<string, number>][]; wires: [string, string | number, string, string | number][] }[]; keys: { name: string; tip: string; about: string; ops: (group: string) => [string, CommandArgs][] }[]; pieces: { name: string; file: string; about: string }[] }[]; studioGraph(f: S88AppApi['STUDIOS'][number]['tools'][number]): MicroGraph; // (THE STUDIOS, os/app/studios.js)
+  studioOn(a: CommandArgs): boolean; // (a studio tool on the track: its button lit)
   DESIGN_MACHINE: { name: string; about: string; ported: boolean }[];
   /** the node kinds ADD A NODE offers (S88Micro.NODES but IN and OUT) */
   /** the node kinds ADD A NODE offers the tool open */
@@ -376,6 +379,13 @@ interface S88AppApi {
   consoleSig(id: string): string;
   consoleComplete(text: string, script?: boolean): { text: string, list: string[] };
   consoleHint(text: string): { sig: string, tip: string, error: string };
+  /** Tab at the console's line: the line it leaves (completed, or the next of what the word could be); it turns the filter on */
+  consoleTab(text: string): string;
+  /** the filter Tab turned on: what the last word could be, the one Tab is on (-1: none); null while it is off */
+  consoleFilter(text: string): { word: string, head: string, list: string[], cur: number } | null;
+  consoleTabOff(): void;
+  /** a command's docs for a tooltip: its tip and keys, its arguments, the manual's words on it */
+  cmdDoc(id: string): string;
   consoleReset(): void;
   consoleParts: { WORDS: Record<string, (w: string[], line: string) => any>, COMPLETE: Record<string, (w: string[]) => string[]>, out(s: string): void, err(s: string): void, trackHere(): number, runSpl(src: string, label: string): Promise<{ ok: boolean, out: string[], error?: string, line?: number }>, before: ((line: string) => boolean | Promise<boolean>)[], names(): string[], after: ((line: string) => void)[], reset: (() => void)[], links?: (ls: [string, string][]) => void };
   /** the lesson under way at the console (os/app/console-lesson.js), or null */
@@ -414,6 +424,7 @@ interface S88AppApi {
   /** the design's program, listed a step a line */
   designListing(s: Song): string[];
   /** (THE RACKS) the patch read as a rack, said a cable a line, and written back as SPL */ rackOf(g: MicroGraph | null | undefined, tool?: string): { modules: RackModuleT[]; cables: { from: RackJackT; to: RackJackT; a: string; b: string; kind: string }[] }; rackSay(g: MicroGraph | null | undefined, tool?: string): string[]; rackScript(p: MicroProg | null | undefined): string;
+  /** a design as the SPL that makes it, and made again from such a text in its place */ designText(p: MicroProg | null | undefined): string; designFromText(src: string): Promise<{ ok: boolean; error: string; line: number }>;
 }
 interface S88AppApi {
   // (design-genre.js: GENRE DESIGN)
@@ -425,11 +436,23 @@ interface S88AppApi {
   designGenreSync(): Promise<unknown>;
   designGenreScript(g: BandGenre, o?: { drums?: string, themes?: string, cycles?: boolean, run?: string }): string; designGenreFile(name: string): string;
   DESIGN_GENRE: {
-    LANES: string; LANE_NAMES: string[]; THEMES: string[]; ROWS: string[]; KEYS: string[]; DEGREES: string[]; SECTIONS: string[];
+    LANES: string; LANE_NAMES: string[]; THEMES: string[]; MEMBERS: string[]; ROWS: string[]; KEYS: string[]; DEGREES: string[]; SECTIONS: string[];
     CHOICES: { f: string; label: string; list: string[]; names?: string[]; tip: string }[];
     NUMS: Record<string, { label: string; min: number; max: number; tip: string }>;
     stepsOf(g: Partial<BandGenre> | null | undefined): number; soundsOf(m: number): string[]; isOwn(name: string): boolean;
   };
+  /** GENRE DESIGN's themes and variations, its form: the lists, and a sequence's text and name (t a theme, v 0 it, k its variation k) */
+  designGenreSeq: {
+    VIEWS: string[]; SEQS: string[]; VAR_KINDS: string[]; DRUM_KINDS: string[]; kindsOf(t: number): string[]; EACH: number[]; EACH_NAMES: string[]; CURVES: string[]; LIFTS: string[]; VAR_N: Record<string, [number, number, number]>; ROLES: string[]; SEC_BARS: number[]; SEC_REPS: number[]; SEC_KEEP: number[];
+    varsOf(g: BandGenre, t: number): BandVar[]; seqText(g: BandGenre, t: number, v: number): string; seqName(g: BandGenre, t: number, v: number): string; secsOf(g: BandGenre): BandGenreSection[];
+  };
+  /** the song HEAR IT makes at GENRE DESIGN's seed: its sections, bars, tempo, and each theme's variation (0 the theme) */
+  designGenreForm(): BandFormShown | null;
+  /** a genre's rules for a seed, as its code (SPL) chooses them: null with no code */
+  genreRules(g: BandGenre | null, seed: number): Promise<BandRules | null>;
+  /** the rules of the genre being designed at its seed (worked out again when either changed); what its code said last */
+  designGenreRules(): Promise<BandRules | null>;
+  designGenreCodeState(): { error: string; line: number; busy: boolean; out: string[] };
   /** THE GM CARD (os/app/gm.js, section 58): the card as the engine has it, or null when out */
   gmCard(): any;
   /** the GM program a sound plays (0..127, 128 the kit), -1 when none */
@@ -440,4 +463,24 @@ interface S88AppApi {
   gmFamilies(): { name: string; programs: number[] }[];
   /** the sound a track is given for program p */
   gmPatch(p: number, from: Partial<Patch>): Patch | null;
+}
+interface S88AppApi {
+  /** KEY ZONES (os/app/zones.js, section 59): the song's zones (none: the input where it always went) */
+  zones(s?: Song): KeyZone[];
+  /** the zones a key down at vel on channel ch (0: the screen's, as channel 1) plays */
+  zonesOf(key: number, vel?: number, ch?: number): KeyZone[];
+  /** a zone's keys as read: 'C-1 TO G9' */
+  zoneKeys(z: KeyZone): string;
+  /** the ops that add a zone for track t: the whole keyboard, the keys above the top zone, or the top zone split */
+  zoneAddOps(s: Song, t: number): Op[];
+  /** LEARN: the key sets the zone end armed; false when none was */
+  zoneLearn(key: number): boolean;
+  /** each frame a surface shows the zones: a key the engine has seen since LEARN */
+  zonesPoll(): void;
+  /** a zone's channel choices (ALL, 1..16) and a track's (OFF, 1..16) */
+  ZONE_CH: string[]; TRACK_CH: string[];
+  // MIDI out and the clock (section 60)
+  MIDI_TABS: string[]; MIDI_PORT: string[]; TRACK_PORT: string[];
+  midiSrc(): number; midiSrcNames(): string[]; midiApply(): void;
+  midiLock(): { lock: boolean; bpm: number } | null;
 }

@@ -32,6 +32,7 @@ LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own
   'transport.toggle': 'the space bar: PLAY and STOP are on the transport',
   'list.choose': "HI-RES's list rows: each row of LO-RES's lists names the command it runs",
   'keys.note': "the computer keyboard's piano (A to K): KEYS plays the same notes with a finger",
+  'aud.stop': 'Escape: LOOP again, or STOP, stops it with a finger',
   'menu.*': 'a HI-RES pop-up: LO-RES lists the same items on its pages, each its own command',
   'go.*': "HI-RES's page tabs: LO-RES's tabs and MORE's cards open the same pages (lo.tab, lo.card)",
   'pop.open': "SOUND's HI-RES pop-overs: LO-RES shows the choices as lists",
@@ -122,7 +123,7 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   'mod.src': [['mod.add', {}]], 'mod.dst': [['mod.add', {}]], 'mod.group': [['mod.add', {}]], 'mod.amt': [['mod.add', {}]], 'mod.remove': [['mod.add', {}]],
   'mix.slot': [['insert.add', {}]], 'insert.bypass': [['insert.add', {}]], 'insert.copy': [['insert.add', {}]], 'insert.move': [['insert.add', {}], ['insert.add', {}]], 'insert.type': [['insert.add', {}]],
   'fx.div': [['lo.fx', { k: 0 }], ['fx.type', { k: 0, value: 5 }], ['fx.sync', { k: 0 }]], 'table.moveFrame': [['op.kind', { type: 'TABLE' }], ['table.new', {}], ['table.addFrame', {}], ['table.frame', { f: 0 }]],
-  'insert.mix': [['insert.add', {}]],
+  'insert.mix': [['insert.add', {}]], 'insert.mode': [['insert.add', { type: 'MULTIMODE' }]],
   // the MXA-88 desk (section 35): a GROUP made first; a keyed insert; a pad's strip on a drum track; a mix kept as A
   'group.remove': [['group.add', {}]], 'group.rename': [['group.add', {}]], 'group.select': [['group.add', {}]], 'group.level': [['group.add', {}]], 'group.pan': [['group.add', {}]],
   'group.send': [['group.add', {}]], 'group.sendPre': [['group.add', {}]], 'group.mute': [['group.add', {}]], 'group.solo': [['group.add', {}]], 'group.eqOn': [['group.add', {}]], 'group.eq': [['group.add', {}]],

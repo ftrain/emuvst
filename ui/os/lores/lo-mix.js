@@ -63,6 +63,7 @@ function inserts(r, p) {
       rows.push({ bar: 'insert.keyHp', args: A, label: 'KEY HIGH-PASS', col: 'g3', o: { min: 0, max: 127, def: 0, step: 1, fmt: V.cutText } });
     }
     rows.push({ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => LO.bar('lo.mx.imix', x, y, w, h, { cmd: 'insert.mix', args: A, get: () => it.mix == null ? 100 : it.mix, set: v => C.exec('insert.mix', Object.assign({ value: v }, A)), min: 0, max: 100, def: 100, step: 1, fmt: K.pct, tip: C.tipOf('insert.mix', A), dest: V.destFor ? V.destFor('insert.mix', A) : null }, 'MIX', col) });
+    { const ms = window.S88App.insModes(it.type); if (ms.length) rows.push({ pick: 'insert.mode', args: A, label: 'MODE', opts: ms }); }
     ps.forEach((q, k) => { const a = Object.assign({ k }, A), get = () => it.p && it.p[k] != null ? it.p[k] : q.def != null ? q.def : 50;
       if (q.list) rows.push({ pick: 'insert.param', args: a, label: q.label, opts: q.list });
       else rows.push({ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => LO.bar('lo.mx.ip' + k, x, y, w, h, { cmd: 'insert.param', args: a, get, set: v => C.exec('insert.param', Object.assign({ value: v }, a)), min: q.min != null ? q.min : 0, max: q.max != null ? q.max : 100, def: q.def != null ? q.def : 50, step: 1, tip: C.tipOf('insert.param', a), dest: V.destFor ? V.destFor('insert.param', a) : null }, q.label, col) }); });
@@ -71,7 +72,7 @@ function inserts(r, p) {
     if (it.type === 'TRANCE GATE') { rows.push({ head: 'GATE' }); const ps2 = V.playStep(t);
       for (let h = 0; h < 2; ++h) rows.push({ row: Array.from({ length: 8 }, (_, j) => { const k = h * 8 + j; return B('insert.gate', Object.assign({ k }, A), String(k + 1), null, { col: ps2 != null && ps2 % 16 === k ? 'play' : col, ink: 'ink' }); }) }); }
   }
-  LO.form('lo.mx.in', { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 }, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map((/** @type {LoCell} */ c) => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
+  LO.form('lo.mx.in', { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 }, rows.concat(LO.audRows()).map(rw => rw.row ? Object.assign(rw, { row: rw.row.map((/** @type {LoCell} */ c) => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
 }
 // (the pickers: each effect's icon and its name; an icon only where it has its two-dot drawing, 24)
 const fxIconOf = (/** @type {string} */ n) => n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) && G.iconSizes(G.fxIcon(n)).includes(24) ? G.fxIcon(n) : null;

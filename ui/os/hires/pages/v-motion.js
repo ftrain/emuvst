@@ -2,14 +2,16 @@
 // one for both, as they share a stage and a timeline. The stage big on the left, where VID shows its picture: the
 // scene at the timeline's cursor (playing: at the song's place), the picked shape's path, keys and handle over it; a
 // drag on it does what the tool says (MOVE: a key where the cursor is; PATH: the shape's path; DRAW: a polygon's
-// corners, a lathe's profile). Down the right: the scenes, the shapes to add (MOTION's flat ones, or SOLID's solids),
+// corners, a lathe's profile). SOLID's LIBRARY takes the stage's place while it is open: its folders down the left,
+// the words to find, the items as pictures, a press adds one. Down the right: the scenes, the shapes to add (MOTION's
+// flat ones; SOLID's LIBRARY and a model brought in),
 // the scene's shapes, the tools, the timeline (a row a shape, its keys, the cursor), then the SCENE (its length, where
 // it plays, the camera and lights, what it costs the chip) or the SHAPE (its settings, its pose at the cursor).
 // The model and the commands are os/app/motion.js. Called by v-vid.js for VID's views MOTION and SOLID (V.vidViews).
 (function () {
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C;
-const A = window.S88App, MA = A.motion, MO = window.S88Motion, vid = A.vid;
+const A = window.S88App, MA = A.motion, MO = window.S88Motion, LIB = window.S88SolidLib, vid = A.vid;
 // ======================================================================= the stage
 /** @type {RgbaCanvas | null} */ let cvs = null;
 /** @type {{ px: Uint8Array | null, pal: number[] | null }} */ let shown = { px: null, pal: null };
@@ -36,6 +38,7 @@ function refresh(px, pal) {
 function stage(x, y, w, h) {
   const s = M.song, u = MA.ui(), sc = MA.scene(s), sh = MA.shape(s);
   G.fill(x - 2, y - 2, w + 4, h + 4, 'black');
+  if (MA.tabNow(s) === 'CHANNEL') { layerStage(x, y, w, h); return; }
   const k = Math.min(w / MO.W, h / MO.H), sw = Math.round(MO.W * k), shh = Math.round(MO.H * k), sx = x + Math.round((w - sw) / 2), sy = y + Math.round((h - shh) / 2);
   if (!sc) { G.fill(sx, sy, sw, shh, 'black'); const say = 'NO SCENE HERE: NEW SCENE MAKES ONE'; K.label('motion.empty', sx + 8, sy + shh / 2, sw - 16, G.tw(say, 'ui') <= sw - 16 ? say : 'NO SCENE', 'g8', 'ui', 'center'); K.region(sx, sy, sw, shh, { id: 'motion.stage', tip: 'The stage: 320 by 200, as the chip draws it' }); return; }
   const r = frameNow(); if (r) { refresh(r.px, MA.palOf(s, sc)); if (cvs) G.image(cvs.canvas, sx, sy, sw, shh); }
@@ -65,8 +68,82 @@ function stage(x, y, w, h) {
       const hsh = MA.shape(M.song), pose = MA.poseNow(M.song); if (!hsh || !pose) return;
       C.exec('motion.points', { pts: d.pts.map(q => hsh.kind === 'LATHE' ? [Math.abs(q[0] - pose.x), q[1] - pose.y] : [q[0] - pose.x, q[1] - pose.y]) }); } });
 }
+// ======================================================================= SOLID's LIBRARY
+// where the stage is, while it is open: the folders down the left, the words to find, the items as pictures (each
+// made once, a few a frame), a press on one adds it to the scene; a bar and the wheel scroll them
+/** @type {Map<string, RgbaCanvas | null>} */ const pics = new Map();
+const TW = 84, TH = 74, PW = 72, PH = 54; // (an item's tile, its picture)
+/** @param {number} x @param {number} y @param {number} w @param {number} h */
+function library(x, y, w, h) {
+  const u = MA.ui(), items = MA.libItems();
+  G.fill(x - 2, y - 2, w + 4, h + 4, 'black'); G.fill(x, y, w, h, 'g12'); G.frame(x, y, w, h, 'g8');
+  K.label('solid.lib.title', x + 8, y + 13, 100, 'LIBRARY', 'ink', 'title');
+  const cs = K.cols(x + 112, w - 118, ['1fr', 70, 70], 4);
+  K.textField('solid.find', cs[0][0], y + 4, cs[0][1], 18, { cmd: 'solid.find', get: () => MA.ui().q || '', set: (/** @type {string} */ v) => C.exec('solid.find', { value: v }), upper: true, allowEmpty: true, max: 16,
+    placeholder: 'find', tip: C.tipOf('solid.find'), font: 'ui' });
+  K.button('solid.import', cs[1][0], y + 3, cs[1][1], 20, { cmd: 'solid.import', label: 'IMPORT', icon: undefined, font: 'small' });
+  K.button('solid.close', cs[2][0], y + 3, cs[2][1], 20, { cmd: 'solid.lib', args: { on: 0 }, label: 'CLOSE', icon: undefined, font: 'small', tip: 'Close the library: the stage' });
+  // the folders
+  const fw = 132, fy = y + 30, fh = Math.max(14, Math.min(20, Math.floor((h - 36) / LIB.FOLDERS.length)));
+  LIB.FOLDERS.forEach((/** @type {string} */ f, /** @type {number} */ k) => K.button('solid.folder.' + k, x + 6, fy + k * fh, fw, fh - 2, { cmd: 'solid.folder', args: { value: k }, label: f, on: !u.q && (u.folder | 0) === k, font: 'small', tip: 'The ' + f.toLowerCase() + ': ' + LIB.inFolder(f).length }));
+  // the items
+  const gx = x + fw + 12, gy = fy, gw = w - (gx - x) - 6 - K.SB(), gh = h - (gy - y) - 22, per = Math.max(1, Math.floor(gw / TW)), vis = Math.max(1, Math.floor(gh / TH)), rows = Math.ceil(items.length / per);
+  u.top = K.clamp(u.top | 0, 0, Math.max(0, rows - vis));
+  G.fill(gx, gy, gw, gh, 'well'); G.frame(gx, gy, gw, gh, 'wellLine2');
+  K.region(gx, gy, gw, gh, { id: 'solid.lib.items', tip: 'The items. The wheel scrolls them', cmd: 'view.scroll', under: true, wheel: (/** @type {number} */ d) => { u.top = K.clamp((u.top | 0) - d, 0, Math.max(0, rows - vis)); } });
+  let made = 0; const ox = gx + Math.floor((gw - per * TW) / 2);
+  for (let r = 0; r < vis; ++r) for (let c = 0; c < per; ++c) {
+    const i = (u.top + r) * per + c, it = items[i]; if (!it) break;
+    const tx = ox + c * TW, ty = gy + 2 + r * TH, hv = K.over(tx + 1, ty, TW - 2, TH - 2);
+    if (hv) G.fill(tx + 1, ty, TW - 2, TH - 2, 'g10');
+    const key = it.id; let pic = pics.get(key);
+    if (pic === undefined && (LIB.thumbReady(key, PW, PH) || made < 4)) { made++; const c2 = G.rgbaCanvas(PW, PH); if (c2) c2.put(LIB.thumb(key, PW, PH)); pic = c2; pics.set(key, pic); }
+    if (pic) G.image(pic.canvas, tx + Math.floor((TW - PW) / 2), ty + 2, PW, PH); else G.fill(tx + Math.floor((TW - PW) / 2) + PW / 2 - 2, ty + PH / 2, 4, 4, 'g8');
+    K.elide('solid.lib.name.' + i, tx + 3, ty + PH + 10, TW - 6, it.name, 'ink', 'small', 'center');
+    K.region(tx + 1, ty, TW - 2, TH - 2, { id: 'solid.lib.item.' + i, cursor: 'finger', cmd: 'solid.add', args: { item: it.id }, tip: it.name + ', ' + it.folder.toLowerCase() + '. A press adds it',
+      click: () => C.exec('solid.add', { item: it.id }), wheel: (/** @type {number} */ d) => { u.top = K.clamp((u.top | 0) - d, 0, Math.max(0, rows - vis)); } });
+  }
+  K.scrollbar('solid.lib.sb', gx + gw, gy, K.SB(), gh, { pos: u.top | 0, view: vis, total: rows, set: (/** @type {number} */ v) => { u.top = v; }, area: { x: gx, y: gy, w: gw, h: gh } });
+  K.label('solid.lib.count', gx, y + h - 10, gw, (u.q ? 'FOUND ' : '') + items.length + (items.length === 1 ? ' SOLID' : ' SOLIDS') + (u.q ? '' : ' IN ' + LIB.FOLDERS[u.folder | 0]), 'g5', 'small');
+}
+// CHANNEL: the chip's picture, the picked channel's frame outlined where it is (flat: its place and size); a drag on
+// the picture moves the channel, one undo step
+/** @param {number} x @param {number} y @param {number} w @param {number} h */
+function layerStage(x, y, w, h) {
+  const s = M.song, i = vid.ui().sel | 0, k = Math.min(w / vid.W, h / vid.H), sw = Math.round(vid.W * k), shh = Math.round(vid.H * k), sx = x + Math.round((w - sw) / 2), sy = y + Math.round((h - shh) / 2);
+  const cv = vid.canvas(); if (cv) G.image(cv, sx, sy, sw, shh); else G.fill(sx, sy, sw, shh, 'black');
+  const z = (vid.get(s, i, 'zoom') | 0) / 256, fw = vid.W * z * k, fh = vid.H * z * k, cx = sx + (vid.W / 2 + (vid.get(s, i, 'x') | 0)) * k, cy = sy + (vid.H / 2 + (vid.get(s, i, 'y') | 0)) * k;
+  G.clip(sx, sy, sw, shh); G.frame(Math.round(cx - fw / 2), Math.round(cy - fh / 2), Math.round(fw), Math.round(fh), 'amber'); G.fill(cx - 7, cy, 15, 1, 'white'); G.fill(cx, cy - 7, 1, 15, 'white'); G.unclip();
+  /** @type {{ mx: number, my: number, x: number, y: number } | null} */ let d = null;
+  const move = (/** @type {number} */ mx, /** @type {number} */ my) => { if (!d) return; const m = { merge: K.drag ? 'drag:' + K.drag.t0 : null };
+    C.exec('vid.x', { ch: i, value: Math.round(d.x + (mx - d.mx) / k) }, m); C.exec('vid.y', { ch: i, value: Math.round(d.y + (my - d.my) / k) }, m); };
+  K.region(sx, sy, sw, shh, { id: 'motion.stage', cursor: 'finger', cmd: 'motion.layer', args: { ch: i }, tip: 'Channel ' + (i + 1) + ' on the picture. A drag moves it',
+    down: (mx, my) => { d = { mx, my, x: vid.get(s, i, 'x') | 0, y: vid.get(s, i, 'y') | 0 }; }, move, up: () => { d = null; } });
+}
+// CHANNEL's panel: which channel; its place, size and turn as bars; RESET
+const LAYER = /** @type {[string, string, number, number][]} */ ([['vid.x', 'X', -320, 320], ['vid.y', 'Y', -200, 200], ['vid.zoom', 'SIZE', 32, 1024], ['vid.eye', 'DEPTH', 64, 1024], ['vid.rotX', 'TILT', -360, 360], ['vid.rotY', 'TURN', -360, 360], ['vid.rotZ', 'SPIN', -360, 360]]);
+/** @param {number} x @param {number} y @param {number} w */
+function layer(x, y, w) {
+  const s = M.song, i = vid.ui().sel | 0;
+  K.seg('motion.ch', x + 6, y, 4 * 30, 20, { items: [0, 1, 2, 3].map(k => ({ cmd: 'vid.sel', args: { ch: k }, label: String(k + 1) })), col: 'amber', ink: 'black', idOf: k => 'motion.ch' + k });
+  K.elide('motion.chName', x + 6 + 4 * 30 + 8, y + 10, w - 4 * 30 - 100, 'CHANNEL ' + (i + 1) + ' · ' + vid.get(s, i, 'gen'), 'ink', 'ui');
+  K.button('motion.home', x + w - 6 - 76, y, 76, 20, { cmd: 'motion.home', args: { ch: i }, font: 'small' });
+  let yy = y + 26; const c2 = K.cols(x + 6, w - 12, ['1fr', '1fr'], 4);
+  LAYER.forEach(([id, label, min, max], j) => { const b = C.bind(id, { ch: i }), c = j < 2 ? c2[j] : j < 4 ? c2[j - 2] : null;
+    const at = c ? c : [x + 6, w - 12], ry = j < 2 ? yy : j < 4 ? yy + 22 : yy + 44 + (j - 4) * 22;
+    K.bar('motion.layer.' + id.slice(4), at[0], ry, at[1], 18, Object.assign(b, { label, min, max, set: K.onChange({ get: b.get, set: b.set }), col: 'amber' })); });
+  yy += 44 + 3 * 22 + 4;
+  K.elide('motion.layerNote', x + 8, yy + 9, w - 16, 'CHANNEL 1 IS THE TOP. A SHAPE MOVES BY ITS KEYS: SCENE AND SHAPE', 'g5', 'small');
+}
+// the tabs at the panel's foot
+/** @param {number} x @param {number} y @param {number} w @param {boolean} scene */
+function tabs(x, y, w, scene) {
+  const keys = scene ? ['SCENE', 'SHAPE', 'CHANNEL'] : ['SCENE', 'CHANNEL'], tw = Math.floor((w - 12) / keys.length), now = MA.tabNow(M.song);
+  keys.forEach((key, k) => K.button('motion.tab.' + key, x + 6 + k * tw, y, tw - 2, 20, { cmd: 'motion.tab', args: { key }, label: key, on: now === key, font: 'small' }));
+}
 // ======================================================================= the panel, down the right
 const SHORT = /** @type {Record<string, string>} */ ({ SPRITE: 'SPRT', LETTER: 'LETR', TEAPOT: 'TPOT' });
+const shortOf = (/** @type {MotionShape} */ q) => q.kind === 'MODEL' ? MA.nameOf(q).replace(/[^A-Z0-9]/g, '') || 'MODL' : SHORT[q.kind] || q.kind;
 /** a setting of the shape, or a number of its pose: a choice as a list, a number as a bar
  * @param {string} cmd @param {any} q @param {number} x @param {number} y @param {number} w */
 function control(cmd, q, x, y, w) {
@@ -82,20 +159,26 @@ function panel(solid, x, y, w, h) {
   const bw = Math.floor((w - 86) / 4);
   for (let k = 0; k < 4; ++k) K.button('motion.scene.' + k, x + 80 + k * bw, y + 3, bw - 2, 18, { cmd: 'motion.scene', args: { value: k }, label: 'SCENE ' + (k + 1), on: (u.scene | 0) === k, col: MA.scene(s, k) ? 'amber' : undefined, font: 'small' });
   let yy = y + 26;
+  if (MA.tabNow(s) === 'CHANNEL') { tabs(x, yy, w, !!sc); layer(x, yy + 28, w); return; }
   if (!sc) {
     K.button('motion.new', x + 6, yy, 130, 20, { cmd: 'motion.new', primary: true });
     K.label('motion.none1', x + 8, yy + 36, w - 16, solid ? 'A SCENE: SOLIDS ON A STAGE, TURNED BY KEYS' : 'A SCENE: SHAPES ON A STAGE, MOVED BY KEYS', 'g5', 'small');
     K.label('motion.none2', x + 8, yy + 50, w - 16, 'ON A TIMELINE IN BARS AND BEATS. A CHANNEL PLAYS IT', 'g5', 'small');
+    tabs(x, yy + 66, w, false);
     return;
   }
-  // the shapes to add: this program's kinds
-  const kinds = solid ? MO.SOLIDS : MO.KINDS, per = kinds.length, aw = Math.floor((w - 12) / per), add = solid ? 'solid.add' : 'motion.add';
-  kinds.forEach((/** @type {string} */ kind, /** @type {number} */ i) => K.button('motion.add.' + kind, x + 6 + (i % per) * aw, yy + Math.floor(i / per) * 22, aw - 2, 20, { cmd: add, args: { kind }, label: kind, font: 'small' }));
-  yy += Math.ceil(kinds.length / per) * 22 + 4;
+  // the shapes to add: MOTION's kinds; SOLID's LIBRARY (where the stage is) and a model of one's own
+  if (solid) { const cs = K.cols(x + 6, w - 12, ['2fr', '1fr'], 2);
+    K.button('motion.lib', cs[0][0], yy, cs[0][1], 20, { cmd: 'solid.lib', label: 'LIBRARY', on: !!u.lib, font: 'small', primary: !u.lib });
+    K.button('motion.import', cs[1][0], yy, cs[1][1], 20, { cmd: 'solid.import', label: 'IMPORT', font: 'small' });
+    yy += 26; }
+  else { const kinds = MO.KINDS, per = kinds.length, aw = Math.floor((w - 12) / per);
+    kinds.forEach((/** @type {string} */ kind, /** @type {number} */ i) => K.button('motion.add.' + kind, x + 6 + (i % per) * aw, yy + Math.floor(i / per) * 22, aw - 2, 20, { cmd: 'motion.add', args: { kind }, label: kind, font: 'small' }));
+    yy += Math.ceil(kinds.length / per) * 22 + 4; }
   // the scene's shapes, eight a row (both programs' are on the one stage)
   const lw = Math.floor((w - 12) / 8);
   if (!sc.shapes.length) K.label('motion.noshape', x + 8, yy + 10, w - 16, 'NOTHING ON THE STAGE YET', 'g5', 'small');
-  sc.shapes.forEach((q, i) => K.button('motion.pick.' + i, x + 6 + (i % 8) * lw, yy + Math.floor(i / 8) * 20, lw - 2, 18, { cmd: 'motion.pick', args: { value: i }, label: (SHORT[q.kind] || q.kind).slice(0, 4), on: MA.sel(s) === i, font: 'small', tip: 'Shape ' + (i + 1) + ': ' + MA.nameOf(q).toLowerCase() }));
+  sc.shapes.forEach((q, i) => K.button('motion.pick.' + i, x + 6 + (i % 8) * lw, yy + Math.floor(i / 8) * 20, lw - 2, 18, { cmd: 'motion.pick', args: { value: i }, label: shortOf(q).slice(0, 4), on: MA.sel(s) === i, font: 'small', tip: 'Shape ' + (i + 1) + ': ' + MA.nameOf(q).toLowerCase() }));
   yy += Math.max(1, Math.ceil(sc.shapes.length / 8)) * 20 + 2;
   { const cs = K.cols(x + 6, w - 12, [70, 24, 24, 8, '1fr', '1fr', '1fr'], 2);
     K.button('motion.del', cs[0][0], yy, cs[0][1], 20, { cmd: 'motion.del', label: 'REMOVE', icon: undefined, font: 'small' });
@@ -123,9 +206,8 @@ function panel(solid, x, y, w, h) {
     K.region(tx, yy, tw, th, { id: 'motion.timeline', cursor: 'finger', cmd: 'motion.at', tip: solid || MA.camKeyed(s) ? 'The timeline: the camera\'s keys on the top row, then a row a shape. A press moves the cursor' : 'The timeline: a row a shape, its keys. A press moves the cursor', down: go, move: go });
     yy += th + 4; }
   // SCENE or SHAPE
-  const tab = u.tab === 'SHAPE' && sh ? 'SHAPE' : 'SCENE', hw = Math.floor((w - 12) / 2);
-  K.button('motion.tab.SCENE', x + 6, yy, hw - 2, 20, { cmd: 'motion.tab', args: { key: 'SCENE' }, label: 'THE SCENE', on: tab === 'SCENE', font: 'small' });
-  K.button('motion.tab.SHAPE', x + 6 + hw, yy, hw - 2, 20, { cmd: 'motion.tab', args: { key: 'SHAPE' }, label: 'THE SHAPE', on: tab === 'SHAPE', font: 'small' });
+  const tab = MA.tabNow(s);
+  tabs(x, yy, w, true);
   yy += 26;
   const c2 = K.cols(x + 6, w - 12, ['1fr', '1fr'], 4), c3 = K.cols(x + 6, w - 12, ['1fr', '1fr', '1fr'], 4);
   /** @param {string} id @param {number[]} c @param {string} cmd @param {object} args @param {string} label @param {number} min @param {number} max */
@@ -182,5 +264,5 @@ function panel(solid, x, y, w, h) {
 }
 V.vidViews = V.vidViews || {};
 V.vidViews.MOTION = { canvas: stage, panel: (x, y, w, h) => panel(false, x, y, w, h) };
-V.vidViews.SOLID = { canvas: stage, panel: (x, y, w, h) => panel(true, x, y, w, h) };
+V.vidViews.SOLID = { canvas: (x, y, w, h) => { if (MA.ui().lib && MA.scene(M.song) && MA.tabNow(M.song) !== 'CHANNEL') library(x, y, w, h); else stage(x, y, w, h); }, panel: (x, y, w, h) => panel(true, x, y, w, h) };
 })();

@@ -1,0 +1,81 @@
+spl 2
+# FX (38), each written as what differs from fx()'s default
+# (ui/spl/presets.spl). Made into ui/presets/fx.json by node tools/presets.js
+use "presets"
+let presets = []
+
+push(presets, fx({name: "BIG HALL", fx: {p: [85, 30, 45, 90], ret: 80}}))
+
+push(presets, fx({name: "SMALL HALL", fx: {p: [50, 15, 50, 70], ret: 75}}))
+
+push(presets, fx({name: "BRIGHT PLATE", fx: {type: "PLATE", p: [60, 20, 15, 80], ret: 75}}))
+
+push(presets, fx({name: "DARK PLATE", fx: {type: "PLATE", p: [70, 70, 25, 70], ret: 75}}))
+
+push(presets, fx({name: "DRUM ROOM", fx: {type: "ROOM", p: [35, 50, 70, 60]}}))
+
+push(presets, fx({name: "GATED 80S", fx: {type: "GATED", p: [45, 80, 40, 80], ret: 80}}))
+
+push(presets, fx({name: "ECHO 1/8 DOT", fx: {type: "ECHO", p: [50, 45, 55, 10], sync: 1, div: 3}}))
+
+push(presets, fx({name: "ECHO 1/4", fx: {type: "ECHO", p: [50, 35, 50, 5], sync: 1, div: 5}}))
+
+push(presets, fx({name: "PING-PONG 1/8", fx: {type: "PING-PONG", p: [50, 40, 50, 80], sync: 1, div: 2}}))
+
+push(presets, fx({name: "PING-PONG 1/4 T", fx: {type: "PING-PONG", p: [50, 45, 55, 90], sync: 1, div: 4}}))
+
+push(presets, fx({name: "DUB TAPE ECHO", fx: {type: "TAPE ECHO", p: [50, 70, 40, 40], ret: 75, sync: 1, div: 3}}))
+
+push(presets, fx({name: "WOBBLY TAPE", fx: {type: "TAPE ECHO", p: [50, 45, 35, 80], sync: 1, div: 5}}))
+
+push(presets, fx({name: "SHIMMER", fx: {type: "SHIMMER", p: [80, 50, 40, 90]}}))
+
+push(presets, fx({name: "ENSEMBLE", fx: {type: "ENSEMBLE", p: [30, 50, 80, 60], ret: 60}}))
+
+push(presets, fx({name: "LONG HALL", fx: {p: [100, 40, 40, 100], ret: 80}}))
+
+push(presets, fx({name: "SHIMMER SKY", fx: {type: "SHIMMER", p: [95, 70, 35, 100], ret: 75}}))
+
+push(presets, fx({name: "REVERSE", fx: {type: "REVERSE", p: [50, 70, 40, 80]}}))
+
+push(presets, fx({name: "REVERSE LONG", fx: {type: "REVERSE", p: [90, 80, 50, 100]}}))
+
+push(presets, fx({name: "BIG DRUM ROOM", fx: {type: "ROOM", p: [80, 40, 85, 90], ret: 75}}))
+
+push(presets, fx({name: "LUSH ENSEMBLE", fx: {type: "ENSEMBLE", p: [25, 45, 100, 70]}}))
+
+push(presets, fx({name: "ECHO INTO SPACE", fx: {type: "ECHO", p: [50, 55, 45, 30], ret: 55, sync: 1, div: 3, feed: 45}}))
+
+push(presets, fx({name: "JET FLANGER", fx: {type: "FLANGER", p: [20, 70, 60, 40], ret: 60}}))
+
+push(presets, fx({name: "SLOW PHASER", fx: {type: "PHASER", p: [15, 60, 40, 60], ret: 60}}))
+
+push(presets, fx({name: "BIT CRUSHER", fx: {type: "CRUSHER", p: [30, 40, 30, 50], ret: 60}}))
+
+push(presets, fx({name: "WARM DRIVE", fx: {type: "DRIVE", p: [40, 50, 30, 70], ret: 60}}))
+
+push(presets, fx({name: "DUB SPRING TANK", fx: {type: "SPRING", p: [2, 70, 70, 60]}}))
+
+push(presets, fx({name: "SURF SPRING TANK", fx: {type: "SPRING", p: [1, 55, 85, 45], ret: 65}}))
+
+push(presets, fx({name: "TIGHT SPRING", fx: {type: "SPRING", p: [0, 30, 50, 20], ret: 60}}))
+
+push(presets, fx({name: "OCTAVE ABOVE", fx: {type: "HARMONIZER", p: [24, 0, 0, 0], ret: 50}}))
+
+push(presets, fx({name: "FIFTH ABOVE", fx: {type: "HARMONIZER", p: [19, 0, 0, 30], ret: 50}}))
+
+push(presets, fx({name: "WIDE DETUNE", fx: {type: "HARMONIZER", p: [12, 2, 40, 100], ret: 60}}))
+
+push(presets, fx({name: "THIRDS IN KEY", fx: {type: "HARMONIZER", p: [16, 1, 0, 40], ret: 50}}))
+
+push(presets, fx({name: "ROTARY SLOW", fx: {type: "ROTARY", p: [1, 20, 60, 50]}}))
+
+push(presets, fx({name: "ROTARY FAST", fx: {type: "ROTARY", p: [2, 25, 70, 50]}}))
+
+push(presets, fx({name: "SPACE CHORUS", fx: {type: "SPACE", p: [1, 100, 60, 50], ret: 60}}))
+
+push(presets, fx({name: "SPACE DEEP", fx: {type: "SPACE", p: [3, 100, 50, 50], ret: 60}}))
+
+push(presets, fx({name: "KEY RESONATOR", fx: {type: "RESONATOR", p: [0, 0, 75, 35], ret: 50}}))
+
+push(presets, fx({name: "CHORD RESONATOR", fx: {type: "RESONATOR", p: [2, 0, 85, 30], ret: 50}}))

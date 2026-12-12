@@ -18,7 +18,7 @@ const tracks = () => ['NONE'].concat(M.song.tracks.map(t => t.name));
 const O = /** @type {Record<string, (a: any) => any[]>} */ ({
   'vid.gen': () => vid.GENS, 'vid.blend': () => vid.BLENDS, 'vid.font': () => vid.FONTS, 'vid.look': () => vid.LOOKS, 'vid.trig': () => vid.TRIGS,
   'vid.clip': () => SLOTS.map(k => VP.slotName(M.song, k)), 'vid.from': tracks, 'vid.fps': () => ['30 FPS', '25 FPS'], 'vid.wide': () => ['320x200', 'WIDE 384x216'],
-  'vid.pulse': () => vid.PULSES, 'vid.screen': () => vid.SCREENS, 'vid.karaFrom': tracks, 'vid.libSlot': () => SLOTS.map(k => VP.slotName(M.song, k)),
+  'vid.pulse': () => vid.PULSES, 'vid.screen': () => vid.SCREENS, 'vid.aa': () => vid.AAS, 'vid.karaFrom': tracks, 'vid.libSlot': () => SLOTS.map(k => VP.slotName(M.song, k)),
   'vid.libLen': () => ['MOST'].concat(vid.LIB_FRAMES.map(k => k + ' FRAMES')), 'vid.cueCh': () => ['1', '2', '3', '4'], 'vid.cueBcol': () => vid.BCOLS, 'vid.cueDo': () => vid.CUE_DO,
   'vid.wipeFam': () => Array.from({ length: vid.ready() ? vid.wipeFamilies() : 0 }, (_, f) => vid.familyName(f)),
   'vid.wipePage': () => Array.from({ length: wipePages() }, (_, p) => 'PAGE ' + (p + 1)),
@@ -65,21 +65,21 @@ function channelRows() {
   const s = M.song, i = vid.ui().sel | 0, a = { ch: i }, gen = vid.get(s, i, 'gen'), list = vid.knobList(s, i), pre = vid.PRESETS[gen] || [], env = !!vid.get(s, i, 'env.on');
   const rows = /** @type {any[]} */ ([chans(), { row: [pick('vid.gen', a, 'SOURCE'), btn('vid.random', a, pre.length ? 'RANDOM' : 'NEW SEED', 'dice')] }]);
   for (let k = 0; k < pre.length; k += 4) rows.push({ row: pre.slice(k, k + 4).map((p, j) => btn('vid.preset', { ch: i, k: k + j }, p[0], null)) });
-  if (gen === 'WORDS') rows.push(field('vid.text', a, 49), { row: [pick('vid.font', a, 'FONT'), pick('vid.look', a, 'LOOK')] });
+  if (gen === 'WORDS') rows.push(Object.assign(field('vid.text', a, 49), { o: { allowEmpty: true, placeholder: vid.wordsHint(s, i) } }), { row: [pick('vid.font', a, 'FONT'), pick('vid.look', a, 'LOOK')] });
   if (gen === 'CLIP') rows.push(pick('vid.clip', a, 'CLIP'), { row: [num('vid.loopA', a, 'FROM'), num('vid.loopB', a, 'TO'), btn('vid.ping', a, 'PING-PONG', null)] });
   if (gen === 'USER' && vid.pixDesigns(s, 'GEN').length) rows.push(pick('vid.prog', a, 'DESIGN')); // (43.20: the song's picture designs; DESIGN makes them on HI-RES)
   if (vid.pixDesigns(s, 'FX').length) rows.push(pick('vid.fx', a, 'EFFECT'));
   if (vid.pixDesigns(s, 'WIPE').length) rows.push(pick('vid.wprog', a, 'OWN WIPE'));
   list.forEach((d, j) => d.unused ? null : rows.push(d.opts ? pick('vid.knob', { ch: i, j }, d.label) : bar('vid.knob', { ch: i, j }, d.label, CHCOL[i], { min: 0, max: d.max, fmt: d.fmt || (v => String(v)) })));
-  rows.push({ head: 'IN THE PICTURE' }, pick('vid.blend', a, 'BLEND'), bar('vid.seed', a, 'SEED', CHCOL[i]), bar('vid.speed', a, 'SPEED', CHCOL[i]), bar('vid.x', a, 'X', CHCOL[i]), bar('vid.y', a, 'Y', CHCOL[i]), bar('vid.zoom', a, 'ZOOM', CHCOL[i]),
-    bar('vid.rotX', a, 'ROT X', CHCOL[i]), bar('vid.rotY', a, 'ROT Y', CHCOL[i]), bar('vid.rotZ', a, 'ROT Z', CHCOL[i]), bar('vid.eye', a, 'EYE', CHCOL[i]));
+  rows.push({ head: 'IN THE PICTURE' }, pick('vid.blend', a, 'BLEND'), bar('vid.seed', a, 'SEED', CHCOL[i]), bar('vid.speed', a, 'SPEED', CHCOL[i]),
+    btn('motion.layer', a, 'MOVE', null)); // (its place, size and turn: MOTION's CHANNEL)
   rows.push({ head: 'WHAT PLAYS IT' }, pick('vid.from', a, 'NOTES FROM'), { row: [btn('vid.env', a, 'ENVELOPE', 'smooth'), btn('vid.level', a, 'LEVEL', 'meter')] }, pick('vid.trig', a, 'STARTS ON'));
   if (env) ['vid.a', 'vid.d', 'vid.s', 'vid.r'].forEach(id => rows.push(bar(id, a, C.labelOf(id, a), CHCOL[i])));
   return rows;
 }
 function setupRows() {
   const m = vid.master(M.song), k = vid.kara(M.song), miss = vid.cartMissing(M.song);
-  return [{ row: [pick('vid.fps', {}, 'RATE'), pick('vid.wide', {}, 'SIZE')] }, pick('vid.screen', {}, 'SCREEN'), pick('vid.pulse', {}, 'PULSE'),
+  return [{ row: [pick('vid.fps', {}, 'RATE'), pick('vid.wide', {}, 'SIZE')] }, pick('vid.screen', {}, 'SCREEN'), pick('vid.aa', {}, 'ANTIALIAS'), pick('vid.pulse', {}, 'PULSE'),
     m.pulse ? bar('vid.depth', {}, 'PULSE DEPTH', 'amber') : null, bar('vid.trails', {}, 'SMEAR', 'amber'), vid.of(M.song).wide ? null : bar('vid.echo', {}, 'STUTTER', 'amber'),
     m.echo && !vid.of(M.song).wide ? bar('vid.echoMix', {}, 'STUTTER MIX', 'amber') : null, bar('vid.scan', {}, 'SCANLINES', 'amber'),
     { head: 'TYPE CARTRIDGE 1' }, btn('vid.cart', {}, vid.cartIn() ? 'IN: TAKE IT OUT' : 'OUT: PUT IT IN', 'save', { col: miss.length ? 'rec' : undefined }),
@@ -179,8 +179,8 @@ function blocksRows() {
 const VIEWS = /** @type {[string, string, () => any[], string[]][]} */ ([
   ['pic', 'PICTURE', () => [], ['vid.full', 'vid.fader', 'vid.mute', 'vid.solo', 'vid.sel']],
   ['chan', 'CHANNEL', channelRows, ['vid.sel', 'vid.gen', 'vid.random', 'vid.preset', 'vid.text', 'vid.font', 'vid.look', 'vid.clip', 'vid.loopA', 'vid.loopB', 'vid.ping', 'vid.knob', 'vid.blend', 'vid.seed', 'vid.speed',
-    'vid.x', 'vid.y', 'vid.zoom', 'vid.rotX', 'vid.rotY', 'vid.rotZ', 'vid.eye', 'vid.from', 'vid.env', 'vid.level', 'vid.trig', 'vid.a', 'vid.d', 'vid.s', 'vid.r']],
-  ['setup', 'SETUP', setupRows, ['vid.fps', 'vid.wide', 'vid.screen', 'vid.pulse', 'vid.depth', 'vid.trails', 'vid.echo', 'vid.echoMix', 'vid.scan', 'vid.cart', 'vid.disk', 'vid.kara', 'vid.karaBars', 'vid.karaFrom', 'vid.karaSing', 'vid.render']],
+    'motion.layer', 'vid.from', 'vid.env', 'vid.level', 'vid.trig', 'vid.a', 'vid.d', 'vid.s', 'vid.r']],
+  ['setup', 'SETUP', setupRows, ['vid.fps', 'vid.wide', 'vid.screen', 'vid.aa', 'vid.pulse', 'vid.depth', 'vid.trails', 'vid.echo', 'vid.echoMix', 'vid.scan', 'vid.cart', 'vid.disk', 'vid.kara', 'vid.karaBars', 'vid.karaFrom', 'vid.karaSing', 'vid.render']],
   ['clips', 'CLIPS', clipsRows, ['vid.clipPick', 'vid.clipImport', 'vid.clipTest', 'vid.clipDel', 'vid.clipName', 'vid.clipNote', 'vid.clipTitle', 'vid.clipYear', 'vid.clipCat', 'vid.clipLicence']],
   ['library', 'LIBRARY', libraryRows, ['vid.libPick', 'vid.libName', 'vid.libNote', 'vid.libTitle', 'vid.libYear', 'vid.libCat', 'vid.libLicence', 'vid.libSlot', 'vid.libLen', 'vid.libPut']],
   ['cues', 'CUES', cuesRows, ['vid.cueAdd', 'vid.cueWords', 'vid.cueText', 'vid.cueBar', 'vid.cueCh', 'vid.cueDo', 'vid.wipeSheet', 'vid.cueBeats', 'vid.cuePlay', 'vid.cueDel']],

@@ -108,6 +108,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     if (cmd == "allOffSoft") { command({ C::AllOffSoft }); return true; }
     if (cmd == "noteOn" || cmd == "liveNoteOn") { command({ cmd == "noteOn" ? C::NoteOn : C::LiveNoteOn, I(0), I(1, 60), I(2, 100) }); return true; }
     if (cmd == "noteOff" || cmd == "liveNoteOff") { command({ cmd == "noteOff" ? C::NoteOff : C::LiveNoteOff, I(0), I(1, 60), I(2, 64) }); return true; } // (2: the release velocity)
+    if (cmd == "keyIn") { command({ C::KeyIn, I(0), I(1, 60), I(2, 100), I(3, 64) }); return true; } // (the screen's keys through the KEY ZONES: t, key, velocity (0 up), release velocity)
     if (cmd == "queuePattern") { command({ C::Queue, I(0), I(1) }); return true; }
     if (cmd == "say") { command({ C::Say, I(0) }); return true; }
     if (cmd == "transport") {
@@ -120,6 +121,16 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     if (cmd == "fill") { command({ C::SetFill, int(B(0)) }); return true; }
     if (cmd == "monitor") { const Json& o = a[0]; monitorMono = o.isObject() && o.has("mono") ? o["mono"].num() != 0 : B(0); command({ C::SetMonitor, monitorMono ? 1 : 0 }); Json r = Json::object(); r.set("mono", monitorMono); return r; } // (section 35: a listen, not the song's)
     if (cmd == "modWheel") { C c { C::SetModWheel }; c.x = float(D(0)); command(c); return true; }
+    if (cmd == "midiOut") { // (section 60) {clock: the ports the clock goes to, bit p-1 port p; offsets: [ms] a port (the plugin's delay)}
+        const Json& o = a[0];
+        if (o.isObject() && o["clock"].isNumber()) eng->clockOutMask = std::clamp(o["clock"].integer(0), 0, 15);
+        if (o.isObject() && o["offsets"].isArray()) for (size_t p = 0; p < 4 && p < o["offsets"].size(); ++p) eng->outOffsetMs[p] = std::clamp(o["offsets"][p].integer(0), -500, 500);
+        Json r = Json::object(), off = Json::array();
+        for (const auto& x : eng->outOffsetMs) off.push(x.load());
+        r.set("clock", eng->clockOutMask.load());
+        r.set("offsets", off);
+        return r;
+    }
     if (cmd == "select") { eng->selected = std::clamp(I(0), 0, numTracks - 1); return true; }
     if (cmd == "settings") {
         const Json& o = a[0];
@@ -516,7 +527,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     if (cmd == "remixStop") { C c { C::RemixStop, a[0].isNumber() || a[0].type() == Json::Type::Bool ? int(a[0].num(0) != 0) : 0 }; command(c); return true; }
     if (cmd == "stutter") { C c { C::Stutter, int(B(0)), I(1, 2) }; c.x = float(a[2].isNumber() ? D(2) : 1.0); if (c.x > 1) c.x /= 100; command(c); return true; }
     if (cmd == "bake") return render(I(0), I(1), 0)["notes"]; // (the old name: render's notes)
-    if (cmd == "noteEval") { // (49, MANGLER DESIGN: the tests) one run of a note program: [design {kind, nm}, inputs, salt, key, scale steps, chord {root, tones}]
+    if (cmd == "noteEval") { // (49, MANGLER DESIGN: the tests) one run of a note program: [design {kind, nm}, inputs, salt, key, scale steps, chord {root, tones}] -> [note, vel, shift, len, more]
         const NoteProg p = noteProgFromJson(a[0]);
         if (!p.ok) return Json(nullptr);
         int32_t in[NOTE_INS] = {}, out[4] = {};
@@ -526,9 +537,10 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         if (sc.empty()) sc.push_back(0);
         Chord ch; ch.root = a[5]["root"].integer(0); ch.n = 0;
         for (const Json& x : a[5]["tones"].items()) if (ch.n < 6) ch.tones[ch.n++] = x.integer(0);
-        noteRun(p, in, uint32_t(a[2].num(0)), I(3) % 12, sc, ch, out);
+        const bool more = noteRun(p, in, uint32_t(a[2].num(0)), I(3) % 12, sc, ch, out);
         Json r = Json::array();
         for (int k = 0; k < 4; ++k) r.push(Json(double(out[k])));
+        r.push(Json(more ? 1.0 : 0.0)); // (an EMIT ended the run: another copy follows, inputs[14] one more)
         return r;
     }
     if (cmd == "voiceRun") { // (52, LIVE: the tests) a voice program run a sample at a time: [program, phase, rate a sample, four knobs 0..100, gate (a sample, or one), velocity] -> L, or null (not liveOk)

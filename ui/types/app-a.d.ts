@@ -88,7 +88,7 @@ interface VidChannel {
   [k: string]: unknown;
 }
 /** the video's master (song.video.master); strobe: an old song's, read as pulse */
-interface VidMaster { trails: number; echo: number; echoMix: number; pulse: number; depth: number; scan: number; screen: string; strobe?: number; [k: string]: unknown }
+interface VidMaster { trails: number; echo: number; echoMix: number; pulse: number; depth: number; scan: number; screen: string; aa: string; strobe?: number; [k: string]: unknown }
 /** a cue of the video lane: at a bar, a channel cut or wiped in or out (its wipe's edge: SOFT, BORDER, colour, REVERSE) */
 /** (the schema fills in the edge: soft, border, bcol, rev) */
 interface VidCue { bar: number; ch: number; do: string; wipe: number; beats: number; soft: number; border: number; bcol: number; rev: number; text?: string }
@@ -104,7 +104,7 @@ interface VidCycle { lo: number; hi: number; rate: number; beat: number; rev: nu
 /** karaoke's lines */
 interface VidKara { on: number; t: number; bars: number }
 /** the song's video (song.video) */
-interface VidVideo { fps: number; channels: VidChannel[]; master: VidMaster; cues: VidCue[]; clips: (VidClip | null)[]; kara: VidKara; wide?: number }
+interface VidVideo { v?: number; fps: number; channels: VidChannel[]; master: VidMaster; cues: VidCue[]; clips: (VidClip | null)[]; kara: VidKara; wide?: number }
 /** a source's setting: a number up to max (fmt: how it reads) or a choice of opts; lo..hi where RANDOM picks (keep: RANDOM leaves it) */
 interface VidKnob { label: string; max?: number; lo?: number; hi?: number; opts?: string[]; keep?: number; tip: string; fmt?: (v: number) => string }
 /** a source's preset: its name, its settings, its speed */
@@ -140,7 +140,7 @@ interface VidApi {
   /** (43.20) the pixel microcode: the kinds by slot, the song's picture designs of a kind, a channel's three as the chip's integers */
   PIX_KINDS: string[]; pixDesigns(s: Song, kind: string): [number, MicroProg][]; pixOf(s: Song, i: number): (number[] | null)[];
   LOOKS: string[]; BLENDS: string[]; FPS: number[]; TRIGS: string[]; CUE_DO: string[]; WIPES: string[]; PULSES: string[];
-  PULSE_HZ: number; PULSE_MAX: number; SCREENS: string[];
+  PULSE_HZ: number; PULSE_MAX: number; SCREENS: string[]; AAS: string[];
   W: number; H: number; CW: number; CH: number; CLIP_SLOTS: number; CLIP_FRAMES: number; CLIP_RAM: number; MAX_CUES: number;
   defChannel(i: number): VidChannel;
   defMaster(): VidMaster;
@@ -169,6 +169,10 @@ interface VidApi {
   cueWordsNow(s: Song, pos: number): number[]; cueText(s: Song, ch: number, pos: number): string; cueWordsOps(s: Song, bar: number, ch: number, text: string): Op[];
   clipOps(s: Song, slot: number, clip: VidClip | null): Op[];
   fromOf(s: Song, i: number): number;
+  /** a track has sung words; the track a WORDS channel shows the words of (-1 none) */
+  hasWords(tr: Track | undefined): boolean;
+  wordsTrack(s: Song, i: number, play: boolean): number;
+  wordsHint(s: Song, i: number): string;
   fromOps(s: Song, i: number, t: number): Op[];
   PALETTES: string[];
   KNOBS: Record<string, VidKnob[]>;
@@ -600,6 +604,8 @@ interface S88AppApi {
   insMax(a: InsWhere): number;
   insName(s: Song, a: InsWhere): string;
   insOps(s: Song, a: InsWhere, fn: (list: Insert[]) => Insert[]): Op[];
+  /** an insert type's modes as a pop-up's options (MULTIMODE's: the filter library's types, grouped) */
+  insModes(type: string | undefined): MenuItem[];
   insOwner(c: CommandCtx, a: InsWhere): boolean;
   keyChoices(s: Song, a: InsWhere): KeyChoice[];
   keyIndex(s: Song, a: InsWhere, it: Insert | null | undefined): number;
@@ -670,6 +676,14 @@ interface S88AppApi {
   patternLibrary(): PickRec[];
   /** a pattern played once on a track's sound at the song's tempo (preset.hear), the one before stopped */
   hearPattern(t: number, p: { len: number; notes: { s: number; n: number; l?: number; v?: number }[] }): void;
+  hearStop(): void;
+  // AUDITION (shell.js): the loop on the shown track, and everything heard stopped
+  AUD_KINDS: string[];
+  aud: { on: boolean; kind: number; where: string; gen: number; timers: ReturnType<typeof setTimeout>[]; held: [number, number][] };
+  auditionLoop(on: boolean): void;
+  auditionStop(hush?: boolean): boolean;
+  auditioning(): boolean;
+  auditionWatch(): void;
   presetPicker(cx?: PresetContext): PresetPick;
   ramp(param: number | string, value: number, smooth?: string | null, local?: RampLocal | null): void;
   removeTrack(i: number): void;

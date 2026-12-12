@@ -240,6 +240,27 @@ public:
             anyTrack = true;
         }
         e.process(main.getWritePointer(0), main.getWritePointer(1), anyTrack ? outs : nullptr, n, midiEvents.data(), nm);
+
+        // ---- MIDI out (section 60): the tracks' notes and the clock, the plugin's MIDI output for the host to route.
+        // Every port (A..D) goes to it, each later by its offset; what falls past this block waits for its block
+        midi.clear();
+        const uint64_t now = outFrame;
+        outFrame += uint64_t(n);
+        int keep = 0;
+        for (int i = 0; i < nLate; ++i) {
+            if (late[size_t(i)].at < outFrame) midi.addEvent(late[size_t(i)].e.b, late[size_t(i)].e.n, int(std::max<uint64_t>(late[size_t(i)].at, now) - now));
+            else late[size_t(keep++)] = late[size_t(i)];
+        }
+        nLate = keep;
+        const s88::Engine::MidiOut* ev = nullptr;
+        const int k = e.midiOut(ev);
+        const double rate = getSampleRate() > 0 ? getSampleRate() : 48000;
+        for (int i = 0; i < k; ++i) {
+            const int ms = std::max(0, e.outOffsetMs[std::clamp(int(ev[i].port) - 1, 0, 3)].load(std::memory_order_relaxed));
+            const int at = ev[i].offset + int(std::lround(ms * rate / 1000));
+            if (at < n) midi.addEvent(ev[i].b, ev[i].n, at);
+            else if (nLate < int(late.size())) late[size_t(nLate++)] = { now + uint64_t(at), ev[i] };
+        }
     }
 
     // ------------------------------------------------------------------ state
@@ -249,6 +270,10 @@ public:
         state.setProperty("song", juce::String(studio.songJson(true)), nullptr);
         state.setProperty("follow", studio.engine().follow.load(), nullptr);
         state.setProperty("syncToHost", studio.engine().syncToHost.load(), nullptr);
+        state.setProperty("midiClock", studio.engine().clockOutMask.load(), nullptr); // (section 60: the clock's ports, each port's offset)
+        juce::String offs;
+        for (const auto& o : studio.engine().outOffsetMs) offs << o.load() << ' ';
+        state.setProperty("midiOffsets", offs.trim(), nullptr);
 
         state.setProperty("selected", studio.engine().selected.load(), nullptr);
         state.setProperty("mode", studio.mode, nullptr);
@@ -353,6 +378,11 @@ public:
         auto& e = studio.engine();
         e.follow = bool(state.getProperty("follow", true));
         e.syncToHost = bool(state.getProperty("syncToHost", true));
+        e.clockOutMask = int(state.getProperty("midiClock", 0));
+        {
+            const auto offs = juce::StringArray::fromTokens(state.getProperty("midiOffsets").toString(), " ", "");
+            for (int p = 0; p < 4; ++p) e.outOffsetMs[p] = p < offs.size() ? juce::jlimit(-500, 500, offs[p].getIntValue()) : 0;
+        }
 
         e.selected = int(state.getProperty("selected", 0));
         studio.setTransport(state.getProperty("mode", 0), 0, state.getProperty("metro", 0), state.getProperty("quant", 100));
@@ -365,7 +395,7 @@ public:
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return "STELLATE 88"; }
     bool acceptsMidi() const override { return true; }
-    bool producesMidi() const override { return false; }
+    bool producesMidi() const override { return true; } // (section 60: the tracks' MIDI out and the clock)
     double getTailLengthSeconds() const override { return 6; }
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -388,6 +418,10 @@ private:
     std::array<juce::AudioParameterFloat*, s88::numParams> params {};
     std::array<float, s88::numParams> lastParam {};
     std::array<s88::MidiEvent, 1024> midiEvents {};
+    struct LateOut { uint64_t at = 0; s88::Engine::MidiOut e; }; // (MIDI out held for a later block by its port's offset)
+    std::array<LateOut, 1024> late {};
+    int nLate = 0;
+    uint64_t outFrame = 0;
     juce::AudioBuffer<float> inCopy { 2, 4096 };
 };
 

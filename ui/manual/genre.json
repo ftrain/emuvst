@@ -3,7 +3,7 @@
   "title": "GENRE DESIGN",
   "lead": "GENRE DESIGN, the first of DESIGN's tools, is where you make a genre of your own: what COMPOSE writes a song from. Open any of the factory's genres as yours, or start a plain one, change it, hear it, and save it.",
   "about": [
-    "A genre is drum lanes, three themes (the bass, the third chair, the lead), the chords of a verse, a chorus and a bridge, a tempo, a meter, a scale, a form and four sounds. The band writes a new song from it each time you ask, so a genre is a kind of song, not one song.",
+    "A genre is drum lanes, three themes (the bass, the keys, the lead), the chords of a verse, a chorus and a bridge, a tempo, a meter, a scale, a form and four sounds. The band writes a new song from it each time you ask, so a genre is a kind of song, not one song.",
     "A factory genre is never changed: it opens as a copy under a name of your own. Your genres are kept on this machine beside the factory's, for every song, and COMPOSE lists them with the rest. A song already written keeps its notes when its genre is changed or deleted.",
     "A theme is written in degrees of the scale, not in notes, so it moves with the key, and with the chords as FOLLOW says. 1 is the root, 2 the next degree of the scale up, and so on to 9, past the octave; A, B and C are one, two and three degrees below 1."
   ],
@@ -22,10 +22,11 @@
     {
       "name": "HEAR IT AND SAVE",
       "where": "the top of the middle",
-      "text": "The genre's name, CHANGED if it has changes not yet saved, and the genre it came from. HEAR IT writes a new song from the genre as it stands and plays it; COMPOSE's UNDO brings the song before back. SAVE keeps the genre under a name, never a factory genre's.",
+      "text": "The genre's name, CHANGED if it has changes not yet saved, and the genre it came from. HEAR IT writes a new song from the genre as it stands and plays it; COMPOSE's UNDO brings the song before back. SAVE keeps the genre under a name, never a factory genre's. PARTS, THEMES, SONG and ABOUT are the genre's four views.",
       "cmds": [
         "design.genre.hear",
-        "design.genre.save"
+        "design.genre.save",
+        "design.genre.view"
       ]
     },
     {
@@ -47,12 +48,10 @@
     },
     {
       "name": "THEMES",
-      "where": "the middle, under the drums",
-      "text": "Three grids: the bass, the third chair and the lead. A row is a degree of the scale, 9 at the top, 1 the chord's root, A to C below it. Click a row for a note, the same again for a rest. The bottom row holds the note before. TYPE takes a theme as text, a step a character: 1 to 9, A to C, a dot for a rest, a dash to hold. 1 BAR or 2 BARS: a theme of two bars plays its second bar every other bar.",
+      "where": "PARTS, under the drums",
+      "text": "Three small grids: bass, keys, lead. A row a degree of the scale, 9 at the top, 1 the chord's root, A to C below. Click for a note, again for a rest; the bottom row holds. EDIT opens the theme large on THEMES.",
       "cmds": [
-        "design.genre.note",
-        "design.genre.type",
-        "design.genre.length"
+        "design.genre.note"
       ]
     },
     {
@@ -65,9 +64,9 @@
       ]
     },
     {
-      "name": "SETTINGS AND THE BAND'S SOUNDS",
+      "name": "SETTINGS AND SOUNDS",
       "where": "the right",
-      "text": "TEMPO and SWING, then the choices: METER, KEY, MODE (the chords' scale), SCALE (the themes'), FOLLOW (how themes move with the chords), CHORDS, FORM, SECTION (bars in a section), CHAIR 3 (chords or a line), LEAD, KIT and AMP. THE BAND'S SOUNDS: the engine and preset each of the four members plays.",
+      "text": "TEMPO and SWING, then the choices: METER, KEY, MODE (the chords' scale), SCALE (the themes'), FOLLOW (how themes move with the chords), CHORDS, FORM, SECTION (bars in a section), KEYS (chords or a line), LEAD, KIT and AMP. SOUNDS: the engine and preset each of the four members plays.",
       "cmds": [
         "design.genre.num",
         "design.genre.pick",
@@ -75,9 +74,84 @@
       ]
     },
     {
+      "name": "THEMES AND VARIATIONS",
+      "where": "THEMES",
+      "text": "Left: each theme, the drums, and their variations; + adds one: UP, SHIFT, THIN, ORN, REV, FILL (a drum roll), EDIT (a copy). Right: the one picked, large. Click a note, drag right to hold it, click again for a rest; a drum step goes hit, accent, off. WEIGHT: how often. The speaker plays it alone. TEXT types it. - and + zoom.",
+      "cmds": [
+        "design.genre.seq",
+        "menu.genreVar",
+        "design.genre.var.add",
+        "design.genre.var.remove",
+        "design.genre.var.kind",
+        "design.genre.var.n",
+        "design.genre.var.w",
+        "design.genre.cell",
+        "design.genre.zoom",
+        "design.genre.type",
+        "design.genre.length",
+        "design.genre.hit",
+        "design.genre.listen",
+        "design.genre.rows"
+      ]
+    },
+    {
+      "name": "SONG",
+      "where": "SONG",
+      "text": "How a song is made. VARY: the chance a section plays a variation, picked by weight. SEED: the same seed makes the same song; NEW SEED makes and plays the next. FORM: a row a section (role, bars, times in a row, chance it plays, what each theme plays: ANY, the theme or one variation). FROM FORM starts from the FORM setting's sections; CLEAR goes back to it. On the right, the song the seed makes.",
+      "cmds": [
+        "design.genre.vary",
+        "design.genre.seed",
+        "design.genre.reseed",
+        "design.genre.sec.add",
+        "design.genre.sec.fill",
+        "design.genre.sec.clear",
+        "design.genre.sec.remove",
+        "design.genre.sec.move",
+        "design.genre.sec.role",
+        "design.genre.sec.bars",
+        "design.genre.sec.reps",
+        "design.genre.sec.keep",
+        "design.genre.sec.use"
+      ]
+    },
+    {
+      "name": "RULES",
+      "where": "RULES",
+      "text": "What every song must keep. CHANGE: a new variation every 1, 2 or 4 bars, not only per section. LEAST and MOST: the song's length in bars. ALWAYS: roles every song plays. NO REPEATS: never the same section twice in a row. ENERGY: how loud the sections run, from start to end. KEY: a key change up at the peak. On the right, the curve.",
+      "cmds": [
+        "design.genre.each",
+        "design.genre.span",
+        "design.genre.must",
+        "design.genre.norep",
+        "design.genre.curve",
+        "design.genre.lift"
+      ]
+    },
+    {
+      "name": "CODE",
+      "where": "CODE",
+      "text": "Rules as code, run before each song. sections(form) returns the sections in order; variation(part, section, bar, now) the variation a part plays in a bar (now: the usual pick); bar(part, section, bar, steps) a bar's steps changed, or none. A hook left out keeps the usual way. EXAMPLE writes one to start from; HEAR IT plays a song made with it. An error marks its line.",
+      "cmds": [
+        "design.genre.code",
+        "design.genre.codeExample"
+      ]
+    },
+    {
+      "name": "ABOUT",
+      "where": "ABOUT",
+      "text": "The year it began and the place, the slowest and fastest tempo (a song's tempo is picked between them by the seed; NONE keeps TEMPO), tags and notes. Saved with the genre.",
+      "cmds": [
+        "design.genre.year",
+        "design.genre.place",
+        "design.genre.range",
+        "design.genre.tags",
+        "design.genre.notes"
+      ]
+    },
+    {
       "name": "A GENRE AS A SCRIPT",
       "where": "SCRIPT, beside FROM THE LIBRARY",
-      "text": "Every factory genre is a program in SPL. SCRIPT opens the genre in DESIGN's SCRIPT tool as its program; RUN makes it again. Its lines are typed commands the grids share: the name and family, the drums or one lane as text, a section's chords as numerals (II V I VI), a member's sound, level and colour, the band's rules and habits, when and where it began, its place on the map and its kin.",
+      "text": "Every factory genre is a program in SPL. SCRIPT opens the genre in DESIGN's SCRIPT tool as its program; RUN makes it again. Its lines are typed commands the grids share: name and family, drums or a lane as text, chords as numerals (II V I VI), a member's sound, level and colour, rules and habits, when and where it began, map place and kin, variations, form.",
       "cmds": [
         "design.genre.script",
         "design.genre.name",
@@ -117,9 +191,9 @@
     {
       "title": "Write a bass line",
       "steps": [
-        "In THEMES, find the BASS grid.",
-        "Click the row of 1 on the steps where the bass plays the chord's root.",
-        "Click the bottom row on the step after a note to hold it.",
+        "Open a genre, or click NEW.",
+        "On PARTS, click EDIT over BASS: the bass theme opens large on THEMES.",
+        "Click the row of 1 where the bass plays the chord's root; drag right to hold it.",
         "Click the row of 5, or of A below the root, for the notes between.",
         "Click HEAR IT: the line follows the chords."
       ]
@@ -130,6 +204,34 @@
         "In CHORDS, on the CHORUS row, pick 4 BARS.",
         "Click a bar's chord and pick its degree: try IV, V, I, I.",
         "Click HEAR IT and listen for the chorus."
+      ]
+    },
+    {
+      "title": "Vary a theme across a song",
+      "steps": [
+        "On THEMES, click + beside LEAD and pick UP.",
+        "Click + again and pick EDIT; click notes on its grid.",
+        "On SONG, set VARY to 50%.",
+        "Click FROM FORM, then pick what the lead plays in each section.",
+        "Click HEAR IT; NEW SEED for another song."
+      ]
+    },
+    {
+      "title": "Make every song build up",
+      "steps": [
+        "On RULES, pick ENERGY: RISE.",
+        "Set LEAST to 32 and MOST to 64.",
+        "Click CHORUS under ALWAYS, then NO REPEATS.",
+        "Pick KEY: UP 1.",
+        "Click HEAR IT; NEW SEED for another song."
+      ]
+    },
+    {
+      "title": "Choose the sections in code",
+      "steps": [
+        "On CODE, click EXAMPLE.",
+        "Change the list sections returns.",
+        "Click HEAR IT: the song follows the list."
       ]
     }
   ]

@@ -78,6 +78,7 @@ struct Command {
         SetMonitor,   // a: bit 0 MONO (section 35: the master folded to mono where it leaves, for listening; not the song's)
         AudioRec,     // section 44: a: the AUDIO track, b: punch in (bar), c: punch out (bar; -1 until stopped), d: count-in bars; pcm, cap (frames, stereo 16-bit)
         AudioRecStop, // the recording ends here (the transport plays on)
+        KeyIn,        // a key of the screen's keyboard (section 59): b the key, c its velocity (0: up), d the release velocity; a the track it plays without a zone
     } type = Play;
     int a = 0, b = 0, c = 0, d = 0;
     uint32_t u = 0;
@@ -99,6 +100,7 @@ struct Status {
     float meters[numTracks + 1] = {}; // tracks, then the master at [numTracks] (the louder side)
     float masterLR[2] = {};          // the master's left and right, each its own peak (the same decay)
     bool hostTuned = false;          // MTS-ESP: the DAW's tuning is playing (2b.4)
+    bool hostClock = false;          // an outside clock leads (the host's, or MIDI clock in: section 60)
     char hostTuning[32] = {};        // ... its scale's name
     float activity[numTracks][numVoices] = {};
     int pool[numTracks] = {};  // the slots each track's voices take now (section 22)
@@ -191,6 +193,8 @@ public:
         return o > 0 ? o : cur != nullptr && cur->song.expanded ? poolExpanded : poolPeriod;
     }
     std::atomic<int> selected { 0 };
+    // the last key down (section 59, KEY ZONES' LEARN): its count << 12 | its source (0 the screen, 1..16 a MIDI channel) << 7 | the key
+    std::atomic<int> keySeen { 0 };
 
     // audio thread
     void setParam(int i, float v); // host parameter, applied over the song (and ends a ramp on it)
@@ -198,6 +202,14 @@ public:
     bool takeParam(int i, float& v);
     void setHostClock(bool playing, double bpm, double pos16); // call before process() each block
     void clearHostClock() { host.valid = false; }
+    // ---- MIDI out (section 60, MidiOut.cpp): what the tracks play, as they play it (after the mangles, the chords and
+    // the follow: track.midiPort, midiOutCh, midiLocal), and the clock. The block process() last made, its offsets in
+    // that block's frames, in order. Ports 1..4 (A..D): the browser sends each to a device, the plugin all to the host
+    struct MidiOut { int offset = 0; uint8_t port = 0, n = 0; uint8_t b[3] = {}; };
+    static constexpr int maxMidiOut = 1024;
+    int midiOut(const MidiOut*& ev) const { ev = mout; return nMout; }
+    std::atomic<int> clockOutMask { 0 }; // bit p-1: port p gets the MIDI clock (24 a beat), start, stop, continue, song position
+    std::atomic<int> outOffsetMs[4] {};   // each port's offset, ms (later: positive; the plugin delays by it, the browser times by it)
     // ---- MTS-ESP (2b.4): the DAW's tuning, each key's frequency (nullptr: none), and its scale's name; the audio
     // thread, before process(), each block. It plays where neither the song nor the track has a tuning of its own
     // (the local tuning wins, as MTS-ESP asks), and never on a DRUMS track.
@@ -310,6 +322,31 @@ private:
     void runCommand(const Command& c);
     int screenNote(int t, int n) const; // a screen's live note: on a drum track, the pad a keyboard's note plays (36 + pad)
     void handleMidi(const MidiEvent& e);
+    // ---- MIDI out (MidiOut.cpp)
+    MidiOut mout[maxMidiOut];
+    int nMout = 0, outBase = 0, procDepth = 0;  // (outBase: where a piece of a long block starts in the whole)
+    uint8_t outHeld[numTracks][128] = {};        // a note sent and not let go: its port (0: none), and its channel
+    uint8_t outHeldCh[numTracks][128] = {};
+    int16_t outCcSent[numTracks][9] = {};        // each control's value sent + 1 (0: none yet); [8] the bend + 1
+    uint8_t outPortWas[numTracks] = {};
+    bool clkWas = false; double clkExpect = 0;
+    void outEmit(int port, int off, uint8_t a, uint8_t b, uint8_t c, int n);
+    bool outNoteOn(int t, int note, int vel);    // false: LOCAL OFF, the track's own voice stays silent
+    void outNoteOff(int t, int note, int rvel);
+    void outNotesOff();                          // every note sent, let go
+    void outControls(int t);                     // the bend, the mod wheel and the lanes, where they moved
+    void outClock(double p0, double p1, double sps, int n);
+    void outFinish();                            // the whole block's events in order
+    // ---- KEY ZONES (section 59, Live.cpp): where a key goes. src 0 the screen's keys (as channel 1), 1..16 a MIDI
+    // channel. A key down is sent to the zones that take it, else where it went before zones (the tracks on its channel,
+    // the selected track; the screen's: track fallback); its key up goes where its key down went, whatever changed since
+    struct KeyRoute { uint8_t n = 0; int8_t t[maxZones + numTracks]; uint8_t note[maxZones + numTracks]; };
+    KeyRoute keyRoutes[17][128];
+    int channelTracks(int ch, int* out) const;      // the tracks a channel's messages reach without zones
+    void zoneRoute(int src, int key, int vel, KeyRoute& r) const;
+    void plainRoute(int src, int key, int fallback, KeyRoute& r) const;
+    void keyDown(int src, int key, int vel, int fallback = -1);
+    void keyUp(int src, int key, int rvel, int fallback = -1);
     // glideFrom: the pitch to glide from (a fractional note, tuned: Track::tuned), or < 0 for none
     void start(int t, int vi, int note, int vel, const Patch& P, bool drum, bool sayAll = false, int flags = 0, double glideFrom = -1);
     const Patch& primeVoice(Voice& v, const Patch& base, int t); // (Dests.h: a voice's moved copy as its note starts)
@@ -413,6 +450,11 @@ private:
     Master master;
     float peaks[numTracks] = {};
     InsertProc inserts[numTracks][maxInserts];
+    // STOP pressed (AllOff): a track's USER inserts (designs: THE STUDIOS' oscillators sound with no note) quiet and
+    // cleared until the track starts a note, or PLAY; the groups' until any track does
+    bool insHush[numTracks] = {};
+    bool groupHush = false;
+    void hushInserts();
     StripEq eqs[numTracks]; // MXA-88 strip EQ (14.1), after the inserts
     isd::Ladder ladders[numTracks];    // each chip's converter (Converter.h): its ladder's own errors
     isd::Ladder ladders8[numTracks];   // and as an ISD-86 (8-BIT)

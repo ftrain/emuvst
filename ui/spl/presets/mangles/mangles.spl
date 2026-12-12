@@ -1,0 +1,133 @@
+spl 2
+# MANGLES (28), each written as what differs from mangles()'s default
+# (ui/spl/presets.spl). Made into ui/presets/mangles.json by node tools/presets.js
+use "presets"
+let presets = []
+
+push(presets, mangles({
+  name: "ACID BOX", tracks: "MONO",
+  mangles: [
+    {type: "ACID", p: {seed: 303, steps: 16, density: 70, slide: 30, accent: 35, range: 1, lock: 1, note: 36}},
+    {type: "SLIDE", p: {slide: 25, accent: 30}},
+  ],
+}))
+
+push(presets, mangles({
+  name: "ACID WANDER", tracks: "MONO",
+  mangles: [
+    {type: "ACID", p: {seed: 198, steps: 32, density: 60, slide: 40, accent: 25, range: 2, lock: 0, note: 36}},
+    {type: "SCALE", p: {how: 0}},
+  ],
+}))
+
+push(presets, mangles({
+  name: "EUCLID TRIBE", tracks: "DRUMS",
+  mangles: [
+    {type: "EUCLID", p: {steps: 16, hits: 5, rot: 0, note: 0, vel: 110, accent: 0, len: 1}},
+    {type: "EUCLID", p: {steps: 12, hits: 7, rot: 2, note: 3, vel: 80, accent: 3, len: 1}},
+    {type: "EUCLID", p: {steps: 7, hits: 3, rot: 0, note: 5, vel: 90, accent: 0, len: 1}},
+    {type: "EUCLID", p: {steps: 9, hits: 4, rot: 1, note: 6, vel: 85, accent: 2, len: 1}},
+    {type: "HUMANIZE", p: {time: 6, vel: 10}},
+  ],
+}))
+
+push(presets, mangles({
+  name: "EUCLID 3 IN 8", tracks: "DRUMS",
+  mangles: [{type: "EUCLID", p: {steps: 8, hits: 3, rot: 0, note: 0, vel: 110, accent: 0, len: 1}}],
+}))
+
+push(presets, mangles({
+  name: "EUCLID BELL 5 IN 12", tracks: "DRUMS",
+  mangles: [{type: "EUCLID", p: {steps: 12, hits: 5, rot: 0, note: 7, vel: 95, accent: 0, len: 1}}],
+}))
+
+push(presets, mangles({
+  name: "POP PROGRESSION I V vi IV", tracks: "POLY",
+  mangles: [{type: "PROGRESSION", p: {text: "I V vi IV", bars: 1, style: 4, low: 52, spread: 1, vel: 85}}],
+}))
+
+push(presets, mangles({
+  name: "MINOR LOOP i VI III VII", tracks: "POLY",
+  mangles: [{type: "PROGRESSION", p: {text: "i VI III VII", bars: 1, style: 1, low: 55, spread: 0, vel: 90}}],
+}))
+
+push(presets, mangles({
+  name: "SONG CHORDS OFFBEAT", tracks: "POLY",
+  mangles: [{type: "PROGRESSION", p: {text: "SONG", bars: 1, style: 2, low: 55, spread: 0, vel: 85}}],
+}))
+
+push(presets, mangles({
+  name: "SONG CHORDS STRUM", tracks: "POLY",
+  mangles: [
+    {type: "PROGRESSION", p: {text: "SONG", bars: 1, style: 3, low: 48, spread: 1, vel: 90}},
+    {type: "STRUM", p: {time: 12, dir: 2}},
+  ],
+}))
+
+push(presets, mangles({
+  name: "ROOTS ON THE CHORDS", tracks: "MONO",
+  mangles: [{type: "PROGRESSION", p: {text: "SONG", bars: 1, style: 0, low: 36, spread: 0, vel: 100}}],
+}))
+
+push(presets, mangles({name: "ARP 16THS", tracks: "POLY", mangles: [{type: "ARP", p: {mode: 0, rate: 1, oct: 2, gate: 60, latch: 0}}]}))
+
+push(presets, mangles({
+  name: "ARP UP-DOWN 8THS", tracks: "POLY",
+  mangles: [{type: "ARP", p: {mode: 2, rate: 0, oct: 2, gate: 80, latch: 0}}],
+}))
+
+push(presets, mangles({
+  name: "ARP RANDOM TRIPLETS", tracks: "POLY",
+  mangles: [
+    {type: "ARP", p: {mode: 3, rate: 4, oct: 3, gate: 50, latch: 1}},
+    {type: "ECHO", p: {time: 2, repeats: 2, decay: 50, pitch: 12}},
+  ],
+}))
+
+push(presets, mangles({name: "FOLLOW THE CHORDS", tracks: "POLY", mangles: [{type: "FOLLOW", p: {how: 0}}, {type: "SCALE", p: {how: 0}}]}))
+
+push(presets, mangles({name: "THIRDS ABOVE", tracks: "POLY", mangles: [{type: "HARMONY", p: {interval: 5, chance: 100}}]}))
+
+push(presets, mangles({name: "SEVENTH CHORDS", tracks: "POLY", mangles: [{type: "CHORD", p: {kind: 1, inversion: 0, spread: 0}}]}))
+
+push(presets, mangles({name: "OCTAVE JUMPS", tracks: "MONO", mangles: [{type: "OCTAVE", p: {chance: 25, range: 1}}]}))
+
+push(presets, mangles({
+  name: "HUMAN HANDS",
+  mangles: [{type: "HUMANIZE", p: {time: 8, vel: 12}}, {type: "VELOCITY", p: {curve: 0, every: 4, amount: 15, random: 10}}],
+}))
+
+push(presets, mangles({name: "THINNED", mangles: [{type: "THIN", p: {chance: 30, keep: 1}}]}))
+
+push(presets, mangles({name: "SNARE ROLLS", tracks: "DRUMS", mangles: [{type: "ROLL", p: {chance: 15, count: 3, decay: 30}}]}))
+
+push(presets, mangles({name: "DUB ECHO", mangles: [{type: "ECHO", p: {time: 3, repeats: 3, decay: 55, pitch: 0}}]}))
+
+push(presets, mangles({
+  name: "THEME RIVER", tracks: "MONO",
+  mangles: [{type: "THEME", p: {text: "1--3-5--4-3-1---", note: 50, follow: 0, vel: 100, len: 90}}],
+}))
+
+push(presets, mangles({
+  name: "THEME FOUR ON THE FLOOR", tracks: "DRUMS",
+  mangles: [{type: "THEME", p: {text: "Kx...x...x...x...Hx.x.x.x.x.x.x.x.", note: 60, follow: 2, vel: 100, len: 90}}],
+}))
+
+push(presets, mangles({
+  name: "GROOVE HOUSE", tracks: "DRUMS",
+  mangles: [{type: "GROOVE", p: {text: "HOUSE", K: 0, S: 1, C: 2, H: 3, O: 4, T: 5, R: 6, B: 7}}],
+}))
+
+push(presets, mangles({
+  name: "GROOVE BOSSA", tracks: "DRUMS",
+  mangles: [{type: "GROOVE", p: {text: "BOSSA", K: 0, S: 1, C: 2, H: 3, O: 4, T: 5, R: 6, B: 7}}],
+}))
+
+push(presets, mangles({
+  name: "GROOVE TECHNO", tracks: "DRUMS",
+  mangles: [{type: "GROOVE", p: {text: "TECHNO", K: 0, S: 1, C: 2, H: 3, O: 4, T: 5, R: 6, B: 7}}],
+}))
+
+push(presets, mangles({name: "DEVELOP EVERY 4", mangles: [{type: "DEVELOP", p: {word: 1, every: 4, on: 4}}]}))
+
+push(presets, mangles({name: "DEVELOP SLOW", mangles: [{type: "DEVELOP", p: {word: 2, every: 8, on: 5}}]}))

@@ -339,35 +339,40 @@ changes(5, 3)
 changes(8, 2)
 
 # ---- the picture (VSE-88): four channels, the cues on the sections' bars
-# channel 1: the test card, as the station opens and through the sponsor's break
-vid.gen ch=0 value=0
-vid.preset ch=0 k=1
-vid.fader ch=0 value=255
-# channel 2: the globe of the news, its colours turned by the pad's chords
-vid.gen ch=1 value=11
-vid.preset ch=1 k=1
-vid.fader ch=1 value=255
-vid.blend ch=1 value=0
-vid.from ch=1 value=3
-# channel 3: the station's name in chrome, keyed over, in at the ident and at good night
-vid.gen ch=2 value=7
-vid.text ch=2 value="CHANNEL 88/SIGN-OFF"
-vid.font ch=2 value=1
-vid.look ch=2 value=0
-vid.blend ch=2 value=4
-vid.fader ch=2 value=255
-vid.knob ch=2 j=0 value=0
-vid.knob ch=2 j=1 value=90
-# channel 4: the announcer's words as he sings them, a lower third (no text of its own: what its track sings)
-vid.gen ch=3 value=7
-vid.preset ch=3 k=3
-vid.font ch=3 value=4
-vid.look ch=3 value=3
-vid.blend ch=3 value=4
+# channel 4: the test card, as the station opens and through the sponsor's break
+vid.gen ch=3 value=0
+vid.preset ch=3 k=1
 vid.fader ch=3 value=255
-vid.from ch=3 value=7
-vid.trig ch=3 value=1
+# channel 3: the globe of the news, its colours turned by the pad's chords
+vid.gen ch=2 value=11
+vid.preset ch=2 k=1
+vid.fader ch=2 value=255
+vid.blend ch=2 value=0
+vid.from ch=2 value=3
+# channel 2: the station's name in chrome, keyed over, in at the ident and at good night
+vid.gen ch=1 value=7
+vid.text ch=1 value="CHANNEL 88/SIGN-OFF"
+vid.font ch=1 value=1
+vid.look ch=1 value=0
+vid.blend ch=1 value=4
+vid.fader ch=1 value=255
+vid.knob ch=1 j=0 value=0
+vid.knob ch=1 j=1 value=90
+# channel 1: the announcer's words as he sings them, a lower third (no text of its own: what its track sings)
+vid.gen ch=0 value=7
+vid.preset ch=0 k=3
+vid.font ch=0 value=4
+vid.look ch=0 value=3
+vid.blend ch=0 value=4
+vid.fader ch=0 value=255
+vid.from ch=0 value=7
+vid.trig ch=0 value=1
 # the forecast is karaoke: the weather's lines over the globe, sung a syllable at a time, with the pitch bars
+# (the seeds the four had when channel 4 was the top, before 43.2's turn: the same pictures)
+vid.seed ch=0 value=4
+vid.seed ch=1 value=3
+vid.seed ch=2 value=2
+vid.seed ch=3 value=1
 vid.kara
 vid.karaFrom value=8
 # the master: a television's lines, a little smear, a soft swell on each bar
@@ -378,22 +383,22 @@ vid.pulse value=1
 vid.depth value=20
 # the cues: ident (the card and the name), the news (the globe irises out), the sponsor (blinds back to the card),
 # the forecast again (a star), good night (the name wiped in, the globe closed)
-cue(0, 0, 0, 0, 1)
-cue(0, 2, 0, 0, 1)
-cue(2, 0, 3, 13, 2)
-cue(2, 1, 2, 8, 4)
-cue(2, 2, 3, 0, 2)
-cue(2, 3, 2, 3, 2)
-cue(10, 3, 3, 2, 2)
-cue(18, 1, 3, 15, 2)
-cue(18, 0, 2, 13, 2)
-cue(18, 3, 2, 3, 2)
-cue(22, 0, 3, 14, 2)
-cue(22, 1, 2, 101, 4)
-cue(22, 3, 3, 2, 2)
-cue(30, 2, 2, 16, 4)
-cue(30, 3, 2, 3, 2)
-cue(32, 1, 3, 9, 8)
+cue(0, 3, 0, 0, 1)
+cue(0, 1, 0, 0, 1)
+cue(2, 3, 3, 13, 2)
+cue(2, 2, 2, 8, 4)
+cue(2, 1, 3, 0, 2)
+cue(2, 0, 2, 3, 2)
+cue(10, 0, 3, 2, 2)
+cue(18, 2, 3, 15, 2)
+cue(18, 3, 2, 13, 2)
+cue(18, 0, 2, 3, 2)
+cue(22, 3, 3, 14, 2)
+cue(22, 2, 2, 101, 4)
+cue(22, 0, 3, 2, 2)
+cue(30, 1, 2, 16, 4)
+cue(30, 0, 2, 3, 2)
+cue(32, 2, 3, 9, 8)
 
 section.select k=0
 say "CHANNEL 88 SIGN-OFF: " + len(song.sections) + " SECTIONS, " + len(song.video.cues) + " CUES"

@@ -11,6 +11,8 @@
 const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C, U = V.U;
 const { vid, rnd, CH, NV, chGen, nth, flip, choice, cueGen, cueChoice, NUMS, SLOTS, clipText, libText, slotName, selects, bind, CHCOL } = window.S88App.vidParts; // (os/app/vid.js)
+// (MOVE: a channel moved whole is MOTION's CHANNEL, os/app/motion.js: moved, away from the middle, its size or facing you)
+const moved = (/** @type {Song} */ s, /** @type {number} */ i) => { const MA = window.S88App.motion; return !!MA && MA.moved(s, i); };
 // (its tab after MIX's: the sound's last page, then the picture's)
 const page = { key: 'vid', name: 'VID', icon: 'pVid', tip: 'The VSE-88: four channels of video, played by the tracks', draw };
 { const at = V.pages.findIndex(p => p.key === 'mix'); if (at >= 0) V.pages.splice(at + 1, 0, page); else V.add(page); }
@@ -119,27 +121,24 @@ function card(i, x, y, w, h, s) {
   K.button('vid.source' + i, x + w - 104, y + 3, 98, 18, { cmd: 'vid.source', args: { ch: i }, label: 'ITS PAGE', icon: 'right' });
   const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 10), row = (/** @type {number} */ k) => y + 24 + k * 22, f = (/** @type {string} */ id, /** @type {number} */ col, /** @type {number} */ k, /** @type {FieldOpts} */ o) => K.field(id + i, cs[col][0], row(k), cs[col][1], 18, bind(id, { ch: i }, o));
   f('vid.seed', 0, 0, { label: 'SEED', lw: 58 }); f('vid.speed', 1, 0, { label: 'SPEED', lw: 58 });
-  f('vid.x', 0, 1, { label: 'X', lw: 58 }); f('vid.y', 1, 1, { label: 'Y', lw: 58 });
-  // three to a row: ZOOM, EYE (how far the eye is from a turned channel: greyed while it is not tipped or turned) and
-  // ENVELOPE; the channel turned in depth, as a DVE turns it (43.19); then four, the envelope's
-  const c3 = K.cols(x + 8, w - 16, ['1fr', '1fr', '1fr'], 6), c4 = K.cols(x + 8, w - 16, ['1fr', '1fr', '1fr', '1fr'], 4);
+  // MOVE: its place, size and turn are MOTION's (a channel moved whole: MOTION's CHANNEL), with everything else that moves
+  K.button('vid.move' + i, cs[0][0], row(1), cs[0][1], 18, { cmd: 'motion.layer', args: { ch: i }, label: 'MOVE' + (moved(s, i) ? ' (MOVED)' : '') });
+  K.button('vid.env' + i, cs[1][0], row(1), cs[1][1], 18, { cmd: 'vid.env', args: { ch: i }, label: 'ENVELOPE', icon: 'smooth' });
+  // the envelope's four
+  const c4 = K.cols(x + 8, w - 16, ['1fr', '1fr', '1fr', '1fr'], 4);
   const fc = (/** @type {[number, number][]} */ cc, /** @type {string} */ id, /** @type {number} */ col, /** @type {number} */ k, /** @type {FieldOpts} */ o) => K.field(id + i, cc[col][0], row(k), cc[col][1], 18, bind(id, { ch: i }, o));
-  fc(c3, 'vid.zoom', 0, 2, { label: 'ZOOM', lw: 40, step: 8 });
-  fc(c3, 'vid.eye', 1, 2, Object.assign({ label: 'EYE', lw: 30 }, vid.get(s, i, 'rotX') % 360 || vid.get(s, i, 'rotY') % 360 ? {} : { dim: true }));
-  K.button('vid.env' + i, c3[2][0], row(2), c3[2][1], 18, { cmd: 'vid.env', args: { ch: i }, label: 'ENVELOPE', icon: 'smooth' });
-  fc(c3, 'vid.rotX', 0, 3, { label: 'ROT X', lw: 40 }); fc(c3, 'vid.rotY', 1, 3, { label: 'ROT Y', lw: 40 }); fc(c3, 'vid.rotZ', 2, 3, { label: 'ROT Z', lw: 40 });
   const env = !!vid.get(s, i, 'env.on'), g = env ? {} : { disabled: true };
-  [['vid.a', 'A'], ['vid.d', 'D'], ['vid.s', 'S'], ['vid.r', 'R']].forEach(([id, l], k) => fc(c4, id, k, 4, Object.assign({ label: l, lw: 14 }, g)));
-  K.seg('vid.trig' + i, cs[0][0], row(5), cs[0][1], 18, Object.assign(bind('vid.trig', { ch: i }), { opts: ['NOTES', 'SYLLABLES'] }));
-  K.button('vid.level' + i, cs[1][0], row(5), cs[1][1], 18, { cmd: 'vid.level', args: { ch: i }, label: 'LEVEL', icon: 'speaker' });
-  extras(i, x + 8, row(6), w - 16, s, gen);
+  [['vid.a', 'A'], ['vid.d', 'D'], ['vid.s', 'S'], ['vid.r', 'R']].forEach(([id, l], k) => fc(c4, id, k, 2, Object.assign({ label: l, lw: 14 }, g)));
+  K.seg('vid.trig' + i, cs[0][0], row(3), cs[0][1], 18, Object.assign(bind('vid.trig', { ch: i }), { opts: ['NOTES', 'SYLLABLES'] }));
+  K.button('vid.level' + i, cs[1][0], row(3), cs[1][1], 18, { cmd: 'vid.level', args: { ch: i }, label: 'LEVEL', icon: 'speaker' });
+  extras(i, x + 8, row(4), w - 16, s, gen);
 }
 // what the source needs on its card and its page: WORDS its text, CLIP its slot and loop
 /** @param {number} i @param {number} x @param {number} y @param {number} w @param {Song} s @param {string} gen */
 function extras(i, x, y, w, s, gen) {
   if (gen === 'WORDS') {
     const q = K.cols(x, w, ['1fr', 62, 84], 4);
-    K.textField('vid.text' + i, q[0][0], y, q[0][1], 18, Object.assign(bind('vid.text', { ch: i }), { set: (/** @type {string} */ v) => C.exec('vid.text', { ch: i, value: v }), allowEmpty: true, max: 49, placeholder: 'what it says…' }));
+    K.textField('vid.text' + i, q[0][0], y, q[0][1], 18, Object.assign(bind('vid.text', { ch: i }), { set: (/** @type {string} */ v) => C.exec('vid.text', { ch: i, value: v }), allowEmpty: true, max: 49, placeholder: vid.wordsHint(s, i) }));
     K.pick('vid.font' + i, q[1][0], y, q[1][1], 18, bind('vid.font', { ch: i }, { label: null, opts: vid.FONTS }));
     K.pick('vid.look' + i, q[2][0], y, q[2][1], 18, bind('vid.look', { ch: i }, { label: null, opts: vid.LOOKS }));
   } else if (gen === 'CLIP') {
@@ -191,11 +190,8 @@ function source(x, y, w, h, s) {
   ry += 4;
   const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 10), f = (/** @type {string} */ id, /** @type {number} */ col, /** @type {FieldOpts} */ o) => K.field(id + 's', cs[col][0], ry, cs[col][1], 18, bind(id, { ch: i }, o));
   f('vid.seed', 0, { label: 'SEED', lw: 46 }); f('vid.speed', 1, { label: 'SPEED', lw: 46 }); ry += 22;
-  f('vid.x', 0, { label: 'X', lw: 46 }); f('vid.y', 1, { label: 'Y', lw: 46 }); ry += 22;
-  // the channel turned in depth (43.19), as the mixer has it: EYE dim while it faces the eye
-  f('vid.rotX', 0, { label: 'ROT X', lw: 46 }); f('vid.rotY', 1, { label: 'ROT Y', lw: 46 }); ry += 22;
-  f('vid.rotZ', 0, { label: 'ROT Z', lw: 46 }); f('vid.eye', 1, Object.assign({ label: 'EYE', lw: 46 }, vid.get(s, i, 'rotX') % 360 || vid.get(s, i, 'rotY') % 360 ? {} : { dim: true })); ry += 22;
-  f('vid.zoom', 0, { label: 'ZOOM', lw: 46, step: 8 });
+  // its place, size and turn: MOTION's (MOVE opens it on this channel)
+  K.button('vid.moves', cs[0][0], ry, cs[0][1], 18, { cmd: 'motion.layer', args: { ch: i }, label: 'MOVE' + (moved(s, i) ? ' (MOVED)' : '') });
   K.button('vid.envs', cs[1][0], ry, cs[1][1], 18, { cmd: 'vid.env', args: { ch: i }, label: 'ENVELOPE', icon: 'smooth' }); ry += 24;
   // the envelope as a curve: attack up, decay to the sustain, held, released (a drag on it: its four fields)
   const env = Object.assign({ on: 0, a: 2, d: 6, s: 200, r: 12 }, vid.chan(s, i).env), eh = Math.max(24, Math.min(48, y + h - ry - 54));
@@ -237,7 +233,8 @@ function setup(x, y, w, h, s) {
   const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 8), m = vid.master(s);
   K.seg('vid.fps', cs[0][0], y + 26, cs[0][1], 18, Object.assign(bind('vid.fps', {}), { opts: ['30 FPS', '25 FPS'] }));
   K.seg('vid.wide', cs[1][0], y + 26, cs[1][1], 18, Object.assign(bind('vid.wide', {}), { opts: ['320x200', 'WIDE'] }));
-  K.seg('vid.screen', x + 8, y + 48, w - 16, 18, Object.assign(bind('vid.screen', {}), { opts: vid.SCREENS }));
+  K.pick('vid.screen', cs[0][0], y + 48, cs[0][1], 18, bind('vid.screen', {}, { label: 'SCREEN', lw: 50, opts: vid.SCREENS }));
+  K.pick('vid.aa', cs[1][0], y + 48, cs[1][1], 18, bind('vid.aa', {}, { label: 'ANTIALIAS', lw: 64, opts: vid.AAS }));
   K.pick('vid.pulse', cs[0][0], y + 72, cs[0][1], 18, bind('vid.pulse', {}, { label: 'PULSE', lw: 46, opts: vid.PULSES }));
   K.bar('vid.depth', cs[1][0], y + 72, cs[1][1], 18, Object.assign(bind('vid.depth', {}), { label: 'DEPTH', set: K.onChange(bind('vid.depth', {})), col: 'amber', disabled: !m.pulse }));
   K.bar('vid.trails', x + 8, y + 96, w - 16, 18, Object.assign(bind('vid.trails', {}), { label: 'SMEAR', set: K.onChange(bind('vid.trails', {})), col: 'amber' }));

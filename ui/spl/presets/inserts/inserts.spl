@@ -1,0 +1,289 @@
+spl 2
+# INSERTS (118), each written as what differs from insert()'s default
+# (ui/spl/presets.spl). Made into ui/presets/inserts.json by node tools/presets.js
+use "presets"
+let presets = []
+
+push(presets, insert({name: "OFF"}))
+
+push(presets, insert({name: "GATE 16THS", insert: {type: "TRANCE GATE", p: [0, 100, 15, 0]}}))
+
+push(presets, insert({name: "GATE OFFBEAT", insert: {type: "TRANCE GATE", p: [0, 100, 20, 0], steps: steps("..x...x...x...x.")}}))
+
+push(presets, insert({name: "GATE CLASSIC", insert: {type: "TRANCE GATE", p: [0, 100, 10, 0], steps: steps("x.xx.xx.x.xx.xx.")}}))
+
+push(presets, insert({name: "GATE GALLOP", insert: {type: "TRANCE GATE", p: [0, 100, 10, 0], steps: steps("x.xxx.xxx.xxx.xx")}}))
+
+push(presets, insert({name: "GATE STUTTER", insert: {type: "TRANCE GATE", p: [2, 100, 5, 0], steps: steps("xxxx..xx..x.x.x.")}}))
+
+push(presets, insert({name: "GATE SOFT 8THS", insert: {type: "TRANCE GATE", p: [1, 70, 60, 20], steps: steps("x.x.x.x.x.x.x.x.")}}))
+
+push(presets, insert({name: "GATE TRESILLO", insert: {type: "TRANCE GATE", p: [0, 100, 20, 0], steps: steps("x..x..x.x..x..x.")}}))
+
+push(presets, insert({name: "CHOP 16THS", insert: {type: "CHOPPER", p: [1, 40, 20, 10]}}))
+
+push(presets, insert({name: "CHOP BREAKS", insert: {type: "CHOPPER", p: [2, 60, 30, 20]}}))
+
+push(presets, insert({name: "CHOP REVERSE", insert: {type: "CHOPPER", p: [2, 50, 70, 0]}}))
+
+push(presets, insert({name: "CHOP TAPE STOP", insert: {type: "CHOPPER", p: [3, 30, 10, 60]}}))
+
+push(presets, insert({name: "FILTER SWEEP", insert: {type: "FILTER", p: [50, 60, 60, 0], mode: 0}}))
+
+push(presets, insert({name: "FILTER WOBBLE 1/8", insert: {type: "FILTER", p: [40, 70, 50, 5], mode: 0}}))
+
+push(presets, insert({name: "BAND PASS 1/4", insert: {type: "FILTER", p: [60, 50, 40, 4], mode: 1}}))
+
+push(presets, insert({name: "HIGH PASS BUILD", insert: {type: "FILTER", p: [20, 30, 70, 1], mode: 2}}))
+
+push(presets, insert({name: "TAPE DRIVE", insert: {type: "DRIVE", p: [35, 45, 20, 70]}}))
+
+push(presets, insert({name: "FUZZ", insert: {type: "DRIVE", p: [90, 60, 80, 60]}}))
+
+push(presets, insert({name: "12 BIT", insert: {type: "CRUSHER", p: [60, 70, 10, 60]}}))
+
+push(presets, insert({name: "8 BIT", insert: {type: "CRUSHER", p: [30, 40, 30, 50]}}))
+
+push(presets, insert({name: "AUTOPAN 1/8", insert: {type: "AUTOPAN", p: [5, 70, 0, 0]}}))
+
+push(presets, insert({name: "AUTOPAN 1 BAR", insert: {type: "AUTOPAN", p: [2, 90, 0, 0]}}))
+
+push(presets, insert({name: "DRUM SMASH", insert: {type: "COMPRESSOR", p: [50, 77, 33, 45], mix: 60}}))
+
+push(presets, insert({name: "GLUE", insert: {type: "COMPRESSOR", p: [70, 23, 67, 74]}}))
+
+push(presets, insert({name: "VOCAL LEVEL", insert: {type: "COMPRESSOR", p: [60, 46, 57, 59]}}))
+
+push(presets, insert({name: "BASS CONTROL", insert: {type: "COMPRESSOR", p: [67, 60, 77, 65]}}))
+
+push(presets, insert({name: "PUMP", insert: {type: "COMPRESSOR", p: [40, 83, 49, 70]}}))
+
+push(presets, insert({name: "PUNCH", insert: {type: "TRANSIENT", p: [80, 50, 50, 50]}}))
+
+push(presets, insert({name: "SUSTAIN", insert: {type: "TRANSIENT", p: [50, 80, 50, 50]}}))
+
+push(presets, insert({name: "TIGHT", insert: {type: "TRANSIENT", p: [65, 20, 50, 50]}}))
+
+push(presets, insert({name: "SOFT ATTACK", insert: {type: "TRANSIENT", p: [25, 55, 50, 50]}}))
+
+push(presets, insert({name: "FUZZ WALL", insert: {type: "FUZZ", p: [85, 45, 35, 60]}}))
+
+push(presets, insert({name: "FUZZ SCOOP", insert: {type: "FUZZ", p: [65, 50, 0, 60]}}))
+
+push(presets, insert({name: "FUZZ BLEND", insert: {type: "FUZZ", p: [75, 60, 50, 60], mix: 50}}))
+
+push(presets, insert({name: "LEAD DRIVE", insert: {type: "DRIVE", p: [45, 55, 25, 35]}}))
+
+push(presets, insert({name: "ADT DOUBLE", insert: {type: "DOUBLER", p: [35, 45, 85, 60]}}))
+
+push(presets, insert({name: "WIDE LEAD", insert: {type: "DOUBLER", p: [25, 30, 70, 70], mix: 80}}))
+
+push(presets, insert({name: "SLAP DOUBLE", insert: {type: "DOUBLER", p: [100, 20, 100, 50]}}))
+
+push(presets, insert({name: "OCTAVE UP", insert: {type: "HARMONIZER", p: [24, 0, 0, 0], mix: 40}}))
+
+push(presets, insert({name: "OCTAVE DOWN", insert: {type: "HARMONIZER", p: [0, 0, 0, 0], mix: 40}}))
+
+push(presets, insert({name: "MICRO SHIFT", insert: {type: "HARMONIZER", p: [12, 2, 30, 100], mix: 50}}))
+
+push(presets, insert({name: "THIRD ABOVE", insert: {type: "HARMONIZER", p: [16, 1, 0, 40], mix: 45}}))
+
+push(presets, insert({name: "FIFTH STACK", insert: {type: "HARMONIZER", p: [19, 0, 0, 20], mix: 40}}))
+
+push(presets, insert({name: "ROBOT VOICE", insert: {type: "VOCODER", p: [25, 40, 50, 50]}}))
+
+push(presets, insert({name: "STRING VOCODER", insert: {type: "VOCODER", p: [45, 30, 30, 50]}}))
+
+push(presets, insert({name: "DRUM VOCODER", insert: {type: "VOCODER", p: [15, 10, 0, 50]}}))
+
+push(presets, insert({name: "DUB SPRING", insert: {type: "SPRING", p: [2, 70, 70, 60], mix: 45}}))
+
+push(presets, insert({name: "SURF SPRING", insert: {type: "SPRING", p: [1, 55, 85, 45], mix: 40}}))
+
+push(presets, insert({name: "SHORT SPRING", insert: {type: "SPRING", p: [0, 25, 50, 15], mix: 30}}))
+
+push(presets, insert({name: "ROTARY SLOW", insert: {type: "ROTARY", p: [1, 20, 60, 50]}}))
+
+push(presets, insert({name: "ROTARY FAST", insert: {type: "ROTARY", p: [2, 25, 60, 50]}}))
+
+push(presets, insert({name: "GOSPEL ROTARY", insert: {type: "ROTARY", p: [2, 55, 75, 55]}}))
+
+push(presets, insert({name: "AUTO WAH", insert: {type: "WAH", p: [1, 15, 70, 55]}}))
+
+push(presets, insert({name: "FUNK QUACK", insert: {type: "WAH", p: [1, 10, 85, 75]}}))
+
+push(presets, insert({name: "ENV WAH DOWN", insert: {type: "WAH", p: [2, 85, 70, 60]}}))
+
+push(presets, insert({name: "CRY PEDAL", insert: {type: "WAH", p: [0, 50, 0, 60]}}))
+
+push(presets, insert({name: "SURF TREMOLO", insert: {type: "TREMOLO", p: [0, 78, 60, 0]}}))
+
+push(presets, insert({name: "HARMONIC TREM", insert: {type: "TREMOLO", p: [1, 50, 70, 0]}}))
+
+push(presets, insert({name: "VIBRATO", insert: {type: "TREMOLO", p: [2, 60, 40, 0]}}))
+
+push(presets, insert({name: "TREM 1/8", insert: {type: "TREMOLO", p: [0, 50, 70, 6]}}))
+
+push(presets, insert({name: "AIR", insert: {type: "EXCITER", p: [60, 40, 40, 30]}}))
+
+push(presets, insert({name: "PRESENCE", insert: {type: "EXCITER", p: [35, 50, 45, 50]}}))
+
+push(presets, insert({name: "BRIGHT VOCAL", insert: {type: "EXCITER", p: [50, 40, 35, 20]}}))
+
+push(presets, insert({name: "VOWEL AH", insert: {type: "FORMANT", p: [50, 55, 50, 0]}}))
+
+push(presets, insert({name: "VOWEL EE", insert: {type: "FORMANT", p: [0, 55, 50, 0]}}))
+
+push(presets, insert({name: "TALKING BASS", insert: {type: "FORMANT", p: [40, 70, 35, 60]}}))
+
+push(presets, insert({name: "DE-ESS", insert: {type: "DE-ESSER", p: [40, 45, 50, 0]}}))
+
+push(presets, insert({name: "DE-ESS HARD", insert: {type: "DE-ESSER", p: [35, 35, 75, 0]}}))
+
+push(presets, insert({name: "DE-ESS BRIGHT", insert: {type: "DE-ESSER", p: [70, 45, 40, 0]}}))
+
+push(presets, insert({name: "RING BELL", insert: {type: "RING MOD", p: [0, 55, 0, 0]}}))
+
+push(presets, insert({name: "RING ON NOTE", insert: {type: "RING MOD", p: [1, 64, 0, 0], mix: 60}}))
+
+push(presets, insert({name: "RING ROBOT", insert: {type: "RING MOD", p: [0, 25, 0, 30]}}))
+
+push(presets, insert({name: "SPACE 2", insert: {type: "SPACE", p: [1, 100, 60, 50]}}))
+
+push(presets, insert({name: "SPACE 4", insert: {type: "SPACE", p: [3, 100, 60, 50]}}))
+
+push(presets, insert({name: "SPACE SUBTLE", insert: {type: "SPACE", p: [0, 70, 60, 50]}}))
+
+push(presets, insert({name: "TAPE WARMTH", insert: {type: "TAPE", p: [45, 15, 0, 0]}}))
+
+push(presets, insert({name: "WORN CASSETTE", insert: {type: "TAPE", p: [60, 70, 40, 0]}}))
+
+push(presets, insert({name: "TAPE STOP", insert: {type: "TAPE", p: [30, 10, 0, 0]}}))
+
+push(presets, insert({name: "KEY RESONANCE", insert: {type: "RESONATOR", p: [0, 0, 70, 40], mix: 35}}))
+
+push(presets, insert({name: "CHORD STRINGS", insert: {type: "RESONATOR", p: [2, 0, 85, 30], mix: 40}}))
+
+push(presets, insert({name: "METAL COMB", insert: {type: "RESONATOR", p: [1, 0, 92, 10], mix: 50}}))
+
+push(presets, insert({name: "TELEPHONE", insert: {type: "LO-FI", p: [0, 30, 10, 50]}}))
+
+push(presets, insert({name: "AM RADIO", insert: {type: "LO-FI", p: [1, 20, 30, 50]}}))
+
+push(presets, insert({name: "MEGAPHONE", insert: {type: "LO-FI", p: [2, 60, 5, 50]}}))
+
+push(presets, insert({name: "DUSTY LP", insert: {type: "VINYL", p: [0, 45, 15, 0]}}))
+
+push(presets, insert({name: "WARPED 45", insert: {type: "VINYL", p: [1, 30, 80, 0]}}))
+
+push(presets, insert({name: "OLD 78", insert: {type: "VINYL", p: [2, 60, 25, 0]}}))
+
+push(presets, insert({name: "THRIFT STORE", insert: {type: "VINYL", p: [0, 85, 40, 0]}}))
+
+push(presets, insert({name: "POWER OFF", insert: {type: "VINYL", p: [0, 10, 0, 0]}}))
+
+push(presets, insert({name: "HALL INSERT", insert: {type: "HALL", p: [60, 20, 50, 80], mix: 30}}))
+
+push(presets, insert({name: "PLATE ON THE VOICE", insert: {type: "PLATE", p: [45, 30, 20, 70], mix: 25}}))
+
+push(presets, insert({name: "ROOM INSERT", insert: {type: "ROOM", p: [35, 50, 70, 60], mix: 30}}))
+
+push(presets, insert({name: "GATED SNARE", insert: {type: "GATED", p: [40, 60, 40, 80], mix: 35}}))
+
+push(presets, insert({name: "SHIMMER INSERT", insert: {type: "SHIMMER", p: [80, 50, 40, 90], mix: 30}}))
+
+push(presets, insert({name: "REVERSE SWELL", insert: {type: "REVERSE", p: [50, 70, 40, 80], mix: 40}}))
+
+push(presets, insert({name: "SLAP ECHO", insert: {type: "ECHO", p: [0, 20, 70, 0], mix: 30}}))
+
+push(presets, insert({name: "PING-PONG INSERT", insert: {type: "PING-PONG", p: [2, 40, 50, 80], mix: 30}}))
+
+push(presets, insert({name: "DUB ECHO INSERT", insert: {type: "TAPE ECHO", p: [3, 60, 40, 40], mix: 35}}))
+
+push(presets, insert({name: "CHORUS INSERT", insert: {type: "ENSEMBLE", p: [30, 50, 80, 60], mix: 50}}))
+
+push(presets, insert({name: "FLANGE INSERT", insert: {type: "FLANGER", p: [20, 70, 60, 40]}}))
+
+push(presets, insert({name: "PHASE INSERT", insert: {type: "PHASER", p: [15, 60, 40, 60]}}))
+
+push(presets, insert({
+  name: "DROPPED BALL", insert: {type: "PING-PONG II", p: [0, 5, 60, 80], mix: 50},
+  about: "Every echo sooner than the last, like a real ball. It stops, eventually",
+}))
+
+push(presets, insert({
+  name: "CLICKY PONG", insert: {type: "PING-PONG II", p: [1, 3, 70, 80], mix: 50},
+  about: "Each repeat crisper than the one before. By the eighth it is all crisp",
+}))
+
+push(presets, insert({
+  name: "TABLE TENNIS", insert: {type: "PING-PONG II", p: [2, 2, 75, 90], mix: 50},
+  about: "Realistic play: now and then the ball goes into the net. We call this a feature",
+}))
+
+push(presets, insert({
+  name: "LOST IN THE MAIL", insert: {type: "MAIL ECHO", p: [2, 60, 80, 60], mix: 50},
+  about: "Your echoes, delivered. Not necessarily in the order sent",
+}))
+
+push(presets, insert({
+  name: "SECOND CLASS", insert: {type: "MAIL ECHO", p: [5, 70, 40, 40], mix: 40},
+  about: "Slower delivery, fewer surprises. Allow six to eight repeats",
+}))
+
+push(presets, insert({
+  name: "WIDER THAN THE ROOM", insert: {type: "WIDER", p: [85, 40, 0, 30]},
+  about: "Wider than the room you play it in. Do not play it on a mono cable feed",
+}))
+
+push(presets, insert({
+  name: "CABLE FEED", insert: {type: "WIDER", p: [85, 40, 1, 30]},
+  about: "The same, as the cable station hears it. Where did it go",
+}))
+
+push(presets, insert({
+  name: "A WORD FROM OUR SPONSOR", insert: {type: "SPONSOR DUCK", p: [2, 60, 1, 30]},
+  about: "Room for the announcement every four bars. The announcement is sold separately",
+}))
+
+push(presets, insert({
+  name: "STATION BREAK", insert: {type: "SPONSOR DUCK", p: [3, 80, 2, 50]},
+  about: "A whole bar of waiting, every eight. Stay tuned",
+}))
+
+push(presets, insert({
+  name: "STUDIO AUDIENCE", insert: {type: "LAUGH TRACK", p: [1, 60, 70, 50]},
+  about: "A live audience, recorded live, every four bars. They love it",
+}))
+
+push(presets, insert({
+  name: "LAUGH AT THE DROP", insert: {type: "LAUGH TRACK", p: [2, 80, 100, 60]},
+  about: "The crowd laughs when the beat comes back in. Nobody knows why",
+}))
+
+push(presets, insert({name: "RENTAL COPY", insert: {type: "VHS", p: [40, 30, 20, 40]}, about: "Be kind, rewind"}))
+
+push(presets, insert({
+  name: "THIRD GENERATION", insert: {type: "VHS", p: [80, 50, 60, 20]},
+  about: "A copy of a copy of the demo tape. Adjust your tracking",
+}))
+
+push(presets, insert({
+  name: "AUTO-TALENT", insert: {type: "AUTO-TALENT", p: [0, 0, 5, 100]},
+  about: "Every singer in tune with the station. The station is in C",
+}))
+
+push(presets, insert({
+  name: "KARAOKE CORRECT", insert: {type: "AUTO-TALENT", p: [0, 2, 30, 100]},
+  about: "Five notes are enough for anyone",
+}))
+
+push(presets, insert({
+  name: "CATHEDRAL IN A SHOEBOX", insert: {type: "SHOEBOX", p: [60, 30, 60, 40], mix: 60},
+  about: "A cathedral, in a box, under the desk. The tail is bigger than the note",
+}))
+
+push(presets, insert({
+  name: "MALL ATRIUM", insert: {type: "SHOEBOX", p: [90, 60, 40, 60], mix: 50},
+  about: "The sound of the food court at closing time",
+}))

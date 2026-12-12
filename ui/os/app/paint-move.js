@@ -141,9 +141,11 @@ MV.playing = false;
 // ======================================================================= the tool, the panel
 // MOVE: a press on the picture puts HERE; while it is held, the brush is shown there as it rests (facing the eye on the
 // picture's plane, where the DVE's pose and a plain stamp are the same pixels). On release its command, not a stroke
-PT.tool({ key: 'MOVE', name: 'MOVE', icon: 'bullseye', order: 200, kind: 'click', cmd: 'paint.move.place', tip: 'Press on the picture to put HERE, where the move starts or lands',
+PT.tool({ key: 'MOVE', name: 'FLY', icon: 'bullseye', order: 200, kind: 'click', cmd: 'paint.move.place', tip: 'Press on the picture to put HERE, where the move starts or lands',
   apply: (bm, pts, o) => { const p = pts[pts.length - 1]; if (p) R.stamp(bm, o.brush, p[0], p[1], o.mode, o.fg); } });
-PT.panel({ key: 'MOVE', name: 'MOVE', tip: 'The brush flown and turned over the frames, with trails', order: 30 });
+// (FLY: it was MOVE, which MOTION is: MOTION moves a shape or a channel as the song plays, FLY paints the brush flown into
+// the picture's frames)
+PT.panel({ key: 'MOVE', name: 'FLY', tip: 'The brush flown and turned over the frames, with trails', order: 30 });
 // choosing the tool shows its panel (the outlines, and the settings it places)
 C.watchers.push((id, a) => { if (id === 'paint.tool' && a && a.key === 'MOVE') PT.ui().panel = 'MOVE'; });
 // ======================================================================= the commands
@@ -165,7 +167,7 @@ C.defs('vid', MV.SETTINGS.map(setting).concat([
     gen: (c, r) => ({ pts: [[rnd(r, PT.W), rnd(r, PT.H)]] }),
     run: (c, a) => { const p = (Array.isArray(a.pts) ? a.pts : []).filter(q => Array.isArray(q) && q.length >= 2).pop(); if (!p) return;
       MV.put({ x: clamp(Math.round(+p[0] || 0), byKey.x.min, byKey.x.max), y: clamp(Math.round(+p[1] || 0), byKey.y.min, byKey.y.max) }); } },
-  { id: 'paint.move.draw', args: {}, label: 'DRAW THE MOVE', icon: 'scene', tip: 'The brush drawn at every step of the move, a frame a step from this one', writes: ['video'],
+  { id: 'paint.move.draw', args: {}, label: 'DRAW THE FLY', icon: 'scene', tip: 'The brush drawn at every step of the fly, a frame a step from this one', writes: ['video'],
     when: c => !MV.plan(c.s).why, whyNot: c => MV.plan(c.s).why, gen: c => MV.plan(c.s).why ? null : {},
     run: c => { const px = MV.render(c.s); return px ? PT.putManyOps(c.s, PT.ui().slot, px) : []; } },
   { id: 'paint.move.play', needs: c => MV.playing || slotFrames(c) > 1 ? null : ['paint.addFrame', {}], args: {}, label: 'PLAY THE FRAMES', short: 'PLAY', icon: () => MV.playing ? 'stop' : 'play', tip: 'The picture\'s frames flipped through at the video\'s frame rate', writes: [],

@@ -276,6 +276,8 @@ interface RegionOpts {
   axis?: 'x' | 'y' | (string & {});
   /** a press here does not close the field being typed in */
   keepEdit?: boolean;
+  /** its tooltip shows while a field is typed in (the console's list); noDoc: no command docs under it */
+  tipInEdit?: boolean; noDoc?: boolean;
   /** the overlap lint: a background meant to be covered */
   under?: boolean;
   /** the overlap lint: a handle drawn over what is under it */
@@ -334,6 +336,8 @@ interface MenuItem {
   act?: () => void;
   leads?: string[] | null;
   short?: string;
+  /** a pop-up's option: the heading it is listed under (K.groupRows) */
+  group?: string;
 }
 type MenuOpt = string | MenuItem;
 /** the menu open (K.menu) */
@@ -384,6 +388,8 @@ interface TextOpts extends TextRules {
   title?: string;
   /** keys it takes first; true when it took it */
   onKey?: (e: KeyInfo, ed: KitEdit) => boolean;
+  /** a text area as code: line numbers, colours by kind, the caret's line, brackets, marked lines */
+  code?: { kinds?: (v: string) => Uint8Array; inks?: Colour[]; marks?: Record<number, Colour> };
 }
 /** the field being typed in (K.edit): the editor, its field's id, and the pointer's selection */
 interface KitEdit extends TextEd {
@@ -499,6 +505,8 @@ interface SliderOpts extends BarOpts {
   lw?: number; vw?: number;
   /** the name and value in the bar */
   inside?: boolean;
+  /** the value after the bar typed: a click opens it */
+  typed?: boolean;
 }
 interface ListOpts {
   n: number; rowH?: number; sel?: number; /** a page of text: no stripes, no hover */ plain?: boolean;
@@ -652,6 +660,7 @@ interface S88KitApi {
   pick(id: string, x: number, y: number, w: number, h: number, o: PickOpts): Region;
   menuButton(id: string, x: number, y: number, w: number, h: number, o: MenuButtonOpts): Region;
   openMenu(id: string, x: number, y: number, w: number, opts: MenuOpt[], cur: number, set: (i: number) => void, cols?: number | null, cmd?: string | null): void;
+  groupRows(opts: MenuOpt[]): { rows: MenuItem[]; map: number[] } | null;
   drawMenu(): void;
   /** the badges' colours: [face, ink] by letter */
   BADGE: Record<string, [Colour, Colour]>;
@@ -711,6 +720,10 @@ interface S88KitApi {
   prompt(title: string, text: string, value: string, act: (v: string) => void, o?: { max?: number; upper?: boolean; ok?: string }): void;
   drawDialog(): void;
   drawTip(): void;
+  /** a command's docs, for the tooltip of a control that runs it (the app's: S88App.cmdDoc) */
+  docOf: ((cmd: string) => string) | null;
+  /** the docs a region's tooltip carries under its tip */
+  docLines(h: Region): string[];
   drawCursor(): void;
   // the formats (S88C.fmt)
   pct(v: number): string;

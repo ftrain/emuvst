@@ -68,6 +68,8 @@ interface S88DefsApi {
   /** the converter a track is heard through */
   trackDac(s: Song | null | undefined, tr: Track | null | undefined): string;
   HARMONY: string[]; VOICE_TYPES: string[]; FILTERS: string[]; FX_TYPES: string[];
+  /** the filter library (section 50): [name, group, slots, shape label, tip]; its types as grouped options; a type's SHAPE label ('' for none) */
+  FILTER_LIB: [string, string, number, string, string][]; filterOpts(): MenuItem[]; filterShape(f: number): string;
   /** each effect's four parameters' labels */
   FX_PARAMS: Record<string, string[]>;
   ECHO_SYNC: string[]; SYNCED_FX: string[];
@@ -284,13 +286,20 @@ interface UiState {
   };
   files: { tab: number; kind: string; cat: string; q: string; feel: string; sel: number; songs: SongEntry[] | null; loading: boolean };
   design: { tool: number; prog: number; sel: string; wire: { from: string; out: number } | null; view: number;
+    /** the SPL view's: the text as typed (null: the design's own), what APPLY last said and its line */
+    text: string | null; terr: string; tline: number;
     /** GENRE DESIGN's: the genre being designed, changed since saved, the search, the genre it was opened from */
-    g: BandGenre | null; gdirty: number; gq: string; gsel: string };
+    g: BandGenre | null; gdirty: number; gq: string; gsel: string;
+    /** its view (PARTS THEMES SONG ABOUT), the theme and variation open on THEMES (0 the theme), the grid's zoom, the seed HEAR IT uses, SONG's scroll */
+    gview: number; gt: number; gv: number; gz: number; gseed: number; gsec: number; grow: number };
   /** SPL (53): the script, its last run's output, the line that failed and why, the commands it ran */
-  spl: { src: string; out: string[]; err: string; line: number; ran: number; name: string };
-  console: { open: number; log: { k: 'in' | 'out' | 'err' | 'say', s: string }[]; hist: string[]; at: { kind: 'section' | 'scene' | 'track' | 'pattern', i: number }[]; more: string[]; draft: string; hi: number; focus: number; scroll: number; n: number; cur: { at: number, unit: string, sel: number[] | null, style: string } | null; links: { label: string, line: string }[] | null; clip: { steps: number, notes: { s: number, n: number, l: number }[] } | null; prefill: string };
+  spl: { src: string; out: string[]; err: string; line: number; ran: number; name: string; find: string; seek: number };
+  console: { open: number; log: { k: 'in' | 'out' | 'err' | 'say', s: string }[]; hist: string[]; at: { kind: 'section' | 'scene' | 'track' | 'pattern', i: number }[]; more: string[]; draft: string; hi: number; focus: number; scroll: number; n: number; cur: { at: number, unit: string, sel: number[] | null, style: string } | null; links: { label: string, line: string }[] | null; clip: { steps: number, notes: { s: number, n: number, l: number }[] } | null; prefill: string; tab: { stem: string | null, i: number, at: string } | null };
   course: { open: number; shown: string; marks: { at: number, voice: string, rule: string, text: string, unit: number }[]; mends: (CPMend | null)[]; lines: string[]; ok: number; checked: number; hearing: string };
   ui: UiToolkitState;
+  /** KEY ZONES (59): the zone end the next key sets (LEARN; seen: the engine's last key when it was armed), Web MIDI on */
+  midi: { tab: number; out: string[]; offset: number[]; clock: number[]; src: number; clockIn: string; web?: number };
+  zones: { learn: { z: number; end: 'lo' | 'hi'; seen: number } | null; midi: number };
   /** notes held: on the screen's keyboard (by key id) and from the computer's keys */
   keys: { held: Record<string, number>; typed: Record<string, number> };
   /** lists' scroll positions, by list id */
@@ -633,22 +642,33 @@ interface S88PixApi {
 declare var S88Pix: S88PixApi;
 /** MANGLER DESIGN's note microcode in the core (ui/os/core/micro-note.js, docs 49) */
 interface S88NoteApi {
-  OPS: [string, string][]; INS: string[]; KINDS: string[]; REGS: number; MAX: number; NODES: Record<string, MicroNodeType>;
+  OPS: [string, string][]; INS: string[]; KINDS: string[]; REGS: number; MAX: number; COPIES: number; NODES: Record<string, MicroNodeType>;
   verify(p: Partial<MicroProg>): { ok: boolean; error: string };
   run(p: Partial<MicroProg>, inp: number[], salt: number, key: number, scale: number[], chord: { root: number; tones: number[] }): number[];
+  /** every note one note becomes: [note, velocity, shift, length, copy] a copy (EMIT) */
+  notes(p: Partial<MicroProg>, inp: number[], salt: number, key: number, scale: number[], chord: { root: number; tones: number[] }): number[][];
+  fade(a: number, b: number): number;
   listing(p: Partial<MicroProg>): string[];
   hash32(a: number, b?: number, c?: number, d?: number): number;
   compile(g: MicroGraph, name?: string): { ok: boolean; error: string; prog: (MicroProg & { kind: string; nm: number[][] }) | null };
   OWN: Record<string, { graph: MicroGraph; about: string; defaults: number[] }>;
+  /** the machine's own written in SPL (55): CHORD, HARMONY, ROLL, ECHO, SPLIT */
+  PORTS: Record<string, { graph: MicroGraph; about: string; defaults: number[] }>;
 }
 declare var S88Note: S88NoteApi;
 /** SPL, the Stellate Programming Language (53): a host gives it the commands and the song */
-interface SplHost { song(): any; has(id: string): boolean; check(id: string, args: any): string[]; exec(id: string, args: any): any; whyNot(id: string, args: any): string; lib?(name: string): string | null | Promise<string | null>; here?(): Record<string, any> }
+interface SplHost { song(): any; has(id: string): boolean; check(id: string, args: any): string[]; exec(id: string, args: any): any; whyNot(id: string, args: any): string; lib?(name: string): string | null | Promise<string | null>; here?(): Record<string, any>; /** the work a run may do, in steps (MAX_STEPS, or MAX_STEPS_LIVE in a session) */ steps?: number }
 interface SplResult { ok: boolean; error?: string; line?: number; out: string[]; cmds: number; steps: number }
 interface S88SplApi {
-  VERSION: number; MAX_STEPS: number; MAX_CMDS: number; MAX_LOOP: number; MAX_LEN: number; MAX_DEPTH: number; FUNCS: string[]; KEYWORDS: string[];
+  VERSION: number; MAX_STEPS: number; MAX_STEPS_LIVE: number; MAX_CMDS: number; MAX_LOOP: number; MAX_LEN: number; MAX_DEPTH: number; FUNCS: string[]; KEYWORDS: string[];
   parse(src: string): { ok: boolean; prog?: any[]; defs?: Record<string, any>; uses?: string[]; error?: string; line?: number; version: number };
+  /** the IR (53.1): the parse, each node checked and typed (ty, cs, cmd, lets) */
+  ir(src: string): { ok: boolean; prog?: any[]; defs?: Record<string, any>; uses?: string[]; error?: string; line?: number; version: number };
+  /** an expression of the IR in the numeric subset, the part a microcode back end can take */
+  numeric(e: any): boolean;
   show(x: any): string;
+  /** a kind for each character, for the editor's colours: 0 the rest, 1 keyword, 2 number, 3 string, 4 comment, 5 command, 6 function, 7 block word */
+  paint(src: string): Uint8Array;
   run(src: string, host: SplHost, sess?: SplSession): Promise<SplResult>;
   /** THE CONSOLE's: lines run one at a time, each keeping what the ones before it made */
   session(host: SplHost): { run(src: string): Promise<SplResult>; names(): string[]; funcs(): string[] };

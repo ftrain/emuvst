@@ -145,6 +145,7 @@ module.exports = (H, assert) => {
     PP.hold('hills.png', photo(800, 500)); set({ dither: 3, colours: 64 }); const m = PP.made(M.song);
     assert.strictEqual(C.exec('paint.photo.keep'), true);
     for (const k of [0, 2, 3]) C.exec('vid.fader', { ch: k, value: 0 });
+    C.exec('vid.aa', { value: 0 }); // (ANTIALIAS OFF: the picture pixel for pixel, its edges not smoothed)
     C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf('CLIP') }); C.exec('vid.clip', { ch: 1, value: slot }); C.exec('vid.blend', { ch: 1, value: 0 }); C.exec('vid.fader', { ch: 1, value: 255 });
     vid.step(1); vid.step(1); const out = vid.rgba();
     assert.strictEqual(out.length, PT.W * PT.H * 4, 'the chip\'s picture, 320 x 200');

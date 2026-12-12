@@ -40,6 +40,11 @@ const remapScenes = (s, map, fill = -1) => {
     while (out.length && out[out.length - 1] < 0) out.pop();
     if (!O.equal(out, x.pc)) ops.push(out.length ? O.set(['sections', k, 'pc'], out) : O.set(['sections', k, 'pc'], undefined));
   });
+  // the KEY ZONES follow their tracks (section 59); a zone of a track removed goes with it
+  if (Array.isArray(s.zones) && s.zones.length) {
+    const z = s.zones.map(x => Object.assign({}, x, { t: map(x.t) })).filter(x => x.t >= 0);
+    if (!O.equal(z, s.zones)) ops.push(z.length ? O.set(['zones'], z) : O.set(['zones'], undefined));
+  }
   return ops;
 };
 // the pads a drum track silences live: its padMute, and every pad a solo leaves out (bit n: pad n)
@@ -76,7 +81,8 @@ E.duplicateTrack = (s, i) => {
     if (!Array.isArray(x.pc) || x.pc.length <= i) return null;
     const v = x.pc.slice(); v.splice(i + 1, 0, x.pc[i]); return O.set(['sections', k, 'pc'], v);
   }).filter(x => x !== null);
-  return remapKeys(s, t => t > i ? t + 1 : t).concat([O.insert(['tracks'], i + 1, c)], s.scenes.map((sc, k) => { const v = sc.pats.slice(); v.splice(i + 1, 0, sc.pats[i] != null ? sc.pats[i] : -1); return O.set(['scenes', k, 'pats'], v.slice(0, s.tracks.length + 1)); }), pcs,
+  const zones = Array.isArray(s.zones) && s.zones.some(x => x.t > i) ? [O.set(['zones'], s.zones.map(x => x.t > i ? Object.assign({}, x, { t: x.t + 1 }) : x))] : []; // (the KEY ZONES follow their tracks)
+  return remapKeys(s, t => t > i ? t + 1 : t).concat(zones, [O.insert(['tracks'], i + 1, c)], s.scenes.map((sc, k) => { const v = sc.pats.slice(); v.splice(i + 1, 0, sc.pats[i] != null ? sc.pats[i] : -1); return O.set(['scenes', k, 'pats'], v.slice(0, s.tracks.length + 1)); }), pcs,
     s.scenes.map((sc, k) => { if (!sc.padMute || sc.padMute.length <= i) return null; const v = sc.padMute.slice(); v.splice(i + 1, 0, sc.padMute[i] | 0); return O.set(['scenes', k, 'padMute'], v.slice(0, s.tracks.length + 1)); }).filter(x => x !== null));
 };
 E.moveTrack = (s, from, to) => {

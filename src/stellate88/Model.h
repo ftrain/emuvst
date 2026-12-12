@@ -77,6 +77,8 @@ enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRU
                   INS_PINGPONG2, INS_MAILECHO, INS_WIDER, INS_SPONSOR, INS_LAUGH, INS_VHS, INS_AUTOTALENT, INS_SHOEBOX,
                   // USER (section 49): a program in the DSP-88's microcode, the song's own (song.micro[prog])
                   INS_USER,
+                  // MULTIMODE (section 50): any type of the ISD-88's filter library on a track (its `mode` the type, LOW 12 first)
+                  INS_MULTIMODE,
                   INS_COUNT };
 // an insert that runs a send slot's program (HALL .. PHASER: FxSlotProc, its MIX the dry and wet): its FxType, else FX_OFF
 int insertSendFx(int insType);
@@ -340,6 +342,7 @@ struct Patch {
     float cut = 110, res = 10, drive = 0;
     int grit = 0;
     float keytrack = 30, fenv = 0;
+    float fshape = 64;  // the filter's SHAPE, 0..127: what it does is the type's (FilterLib.h, spec section 50)
     Env menv { 5, 300, 0, 300 };
     float glide = 0;    // ms
     int glideMode = GM_ALWAYS;
@@ -434,9 +437,11 @@ extern const char* const FOLLOW_NAMES[4];
 // A mangle (section 4): its type and parameters by index (see MANGLES in Mangles.h and ui/model.js), and its text.
 constexpr int maxMangles = 8, mangleParams = 8;
 // MANGLER DESIGN's note microcode (docs/STELLATE88.md 49, MANGLER DESIGN): a USER mangle's program, the song's own (song.micro[i].nm).
-// Straight-line integer code, NOTE_MAX instructions [op, d, a, b, imm] at most, NOTE_REGS registers. A rewriter (REW)
-// runs once a note going past; a generator (GEN) once a step of the bar. The ops and inputs are Mangles.h's NoteOp, NoteIn.
-constexpr int NOTE_REGS = 16, NOTE_MAX = 32;
+// Straight-line integer code, NOTE_MAX instructions [op, d, a, b, imm] at most, NOTE_REGS registers (b NOTE_REGS: the
+// number imm, for an instruction with no other use of it). A rewriter (REW) runs once a note going past; a generator (GEN)
+// once a step of the bar; each again for every copy an EMIT asks for, NOTE_COPIES at most. The ops and inputs are
+// Mangles.h's NoteOp, NoteIn.
+constexpr int NOTE_REGS = 16, NOTE_MAX = 48, NOTE_COPIES = 32;
 struct NoteInstr { uint8_t op = 0, d = 0, a = 0, b = 0; int32_t imm = 0; };
 struct NoteProg { bool gen = false, ok = false; std::vector<NoteInstr> code; };
 struct MangleDef {
@@ -537,6 +542,9 @@ struct Track {
     int cur = 0, div = 1;
     float groove = 0, human = 0;
     int midiCh = 1;
+    // MIDI out (section 60): the port its notes go to (0 none, 1..4: A..D), on a channel; LOCAL off, it sounds no voice
+    int midiPort = 0, midiOutCh = 1;
+    bool midiLocal = true;
     int dac = -1; // the track's own converter (DAC_*), or -1: the song's (machine.dac)
     // ---- alternate tunings (2b.4): each key's pitch as a fractional note (69.0 is A 440), from the track's own tuning
     // or the song's (song.tuning, track.tuning); equal temperament is n itself, and a DRUMS track is never retuned
@@ -667,6 +675,11 @@ struct GroupBus {
     int nInserts = 0;
     EqSettings eq;
 };
+// ---- KEY ZONES (section 59): the keys a track takes from MIDI in and the screen's keys. A zone sends the keys from lo
+// to hi (on channel ch, 0 any; struck between vlo and vhi) to track t, moved tr semitones (a DRUMS track: its LOW key is
+// pad 1); pedal: the sustain pedal reaches it. None (every song before): the input goes where it always went
+constexpr int maxZones = 8;
+struct KeyZone { int t = 0, lo = 0, hi = 127, ch = 0, tr = 0, vlo = 1, vhi = 127, pedal = 1; };
 struct Song {
     std::string name;
     std::vector<mc::Prog> micro; // the song's microcode programs (section 49): its USER inserts' (song.micro)
@@ -710,6 +723,8 @@ struct Song {
     MachineSettings machine;     // the converter (section 20)
     RemixSettings remix;         // ---- DSP-88 REMIX
     std::map<std::string, std::string> pron; // the song's own pronunciations: a word to ARPAbet (song.pron)
+    std::array<KeyZone, maxZones> zones; // KEY ZONES (section 59): the first nZones are the song's
+    int nZones = 0;
 };
 
 // Reads a song (any version; versions 1 and 2 migrated to 3 first), filling in the defaults.

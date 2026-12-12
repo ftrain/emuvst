@@ -4,9 +4,12 @@
 // from a plain static server and inside a claude.ai artifact).
 //   main -> worklet: {type: 'call', id, cmd, args}  {type: 'library' | 'tables', id, json, bytes}  {type: 'midi', status, d1, d2}
 //                    {type: 'card', id, name, json, bytes}: a card of samples put in (no bytes: taken out; THE GM CARD, section 58)
+//                    {type: 'clock', on?, msgs?: [[status, d1, d2, frame]]}: MIDI clock in (section 60; on: it leads)
 //   worklet -> main: {type: 'ready'}  {type: 'result', id, json}  {type: 'status', json} (about 30 a second)
+//                    {type: 'midiout', frame, ev: Int32Array (3 a message: frame in the block, port << 8 | bytes,
+//                    b0 << 16 | b1 << 8 | b2)}: MIDI out, a block's; {type: 'clockin', lock, bpm, playing} with the status
 /* global S88Engine, sampleRate, registerProcessor, AudioWorkletProcessor */
-/* global currentTime */
+/* global currentTime, currentFrame */
 // An AudioWorklet's scope has no performance clock, and the engine's timing (SMART MIX measures how long its renders
 // take: std::chrono, emscripten_get_now) asks for one: without this the call throws and its answer never comes. The
 // audio clock stands in (it is only ever a measurement).
@@ -29,6 +32,11 @@ class S88Processor extends AudioWorkletProcessor {
     this.ticks = 0;
     /** @type {WorkletTiming} */
     this.js = { ms: 0, peak: 0, late: 0, blocks: 0 }; // (the whole process(): the engine, the copies, the status; since the last cpu call)
+    // MIDI clock in (section 60, ui/clockin.js, loaded before this file): on, it leads the engine as a host's clock does
+    this.clock = globalThis.S88ClockIn ? new globalThis.S88ClockIn.ClockIn() : null;
+    this.clockOn = false;
+    /** @type {number[][]} */
+    this.clockQ = [];
     this.port.onmessage = e => (this.m ? this.handle(e.data) : this.waiting.push(e.data));
     globalThis.S88Engine({ wasmBinary: options.processorOptions.wasm, print() {}, printErr() {} }).then(m => {
       this.m = m;
@@ -88,6 +96,9 @@ class S88Processor extends AudioWorkletProcessor {
       this.port.postMessage({ type: 'result', id: d.id, json });
     } else if (d.type === 'midi') {
       m._s88_midi(0, d.status | 0, d.d1 | 0, d.d2 | 0);
+    } else if (d.type === 'clock') {
+      if (d.on !== undefined) { this.clockOn = !!d.on && !!this.clock; if (this.clock) this.clock.reset(); this.clockQ = []; if (!this.clockOn && m._s88_host_clock) m._s88_host_clock(0, 0, 0, 0); }
+      if (this.clockOn && Array.isArray(d.msgs)) for (const x of d.msgs) this.clockQ.push(x);
     }
   }
 
@@ -105,7 +116,18 @@ class S88Processor extends AudioWorkletProcessor {
         m._s88_input(1);
       } else m._s88_input(0);
     }
+    if (this.clockOn && this.clock && m._s88_host_clock) { // (the ticks due by this block's end, then where the clock says it is)
+      const C = this.clock, end = currentFrame + n;
+      this.clockQ.sort((a, b) => a[3] - b[3]);
+      while (this.clockQ.length && this.clockQ[0][3] < end) { const x = /** @type {number[]} */ (this.clockQ.shift()); C.message(x[0], x[1], x[2], x[3] / sampleRate); }
+      const h = C.advance(currentFrame / sampleRate);
+      m._s88_host_clock(h.valid ? 1 : 0, h.playing ? 1 : 0, h.bpm, h.pos);
+    }
     m._s88_process(n);
+    if (m._s88_midi_out) { // MIDI out (section 60): the block's, to the page, which sends each at its frame
+      const k = m._s88_midi_out();
+      if (k > 0) { const p = m._s88_midi_out_data() >> 2; this.port.postMessage({ type: 'midiout', frame: currentFrame, ev: m.HEAP32.slice(p, p + 3 * k) }); }
+    }
     const l = m._s88_out_left() >> 2, r = m._s88_out_right() >> 2;
     out[0].set(m.HEAPF32.subarray(l, l + n));
     if (out[1]) out[1].set(m.HEAPF32.subarray(r, r + n));
@@ -114,6 +136,7 @@ class S88Processor extends AudioWorkletProcessor {
       this.frames = 0;
       const json = m.UTF8ToString(m._s88_status(++this.ticks % 8 === 0 ? 1 : 0));
       this.port.postMessage({ type: 'status', json });
+      if (this.clockOn && this.clock) { const c = this.clock.state(currentFrame / sampleRate); this.port.postMessage({ type: 'clockin', lock: c.lock, bpm: c.bpm, playing: c.playing }); }
     }
     const ms = globalThis.__s88now() - t0, J = this.js;
     J.ms += ms; J.blocks++; if (ms > J.peak) J.peak = ms; if (ms > n * 1000 / sampleRate + (realClock ? 0 : 1)) J.late++; // (a millisecond clock: late only by more than its grain)

@@ -23,6 +23,9 @@ let node = null;
 let booted = null;
 /** @type {{ stream: MediaStream, src: MediaStreamAudioSourceNode } | null} */
 let mic = null;
+// MIDI out and clock in (section 60): Web MIDI's side (ui/midi-io.js), made with the worklet
+/** @type {any} */
+let midiIO = null;
 
 const toBase64 = (/** @type {ArrayBufferView} */ buf) => { const u = new Uint8Array(/** @type {ArrayBufferLike} */ (buf.buffer || buf), buf.byteOffset || 0, buf.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, /** @type {number[]} */ (/** @type {unknown} */ (u.subarray(i, i + 0x8000)))); return btoa(s); }; // (apply reads the bytes as a list)
 const fromBase64 = (/** @type {string} */ b64) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; ++i) u[i] = s.charCodeAt(i); return u; };
@@ -81,15 +84,31 @@ async function boot() {
   const [wasm] = await Promise.all([fetch('s88engine.wasm').then(r => { if (!r.ok) throw new Error('s88engine.wasm: ' + r.status); return r.arrayBuffer(); }),
     ctx.audioWorklet.addModule('s88engine.js')]);
   B.set('engine', { detail: 'WASM ' + M.bytesText(wasm.byteLength), bytes: wasm.byteLength });
-  await ctx.audioWorklet.addModule('worklet.js?6'); // (?6: a card of samples; ?5: its types; ?4 MEMORY's CPU timing; ?3 the clock fix and the microphone, past a cached copy)
+  await ctx.audioWorklet.addModule('clockin.js?1'); // (MIDI clock in, section 60: the worklet reads it)
+  await ctx.audioWorklet.addModule('worklet.js?7'); // (?7: MIDI out and clock in; ?6: a card of samples; ?5: its types; ?4 MEMORY's CPU timing; ?3 the clock fix and the microphone, past a cached copy)
   node = new AudioWorkletNode(ctx, 's88', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', processorOptions: { wasm } }); // (the input: the microphone, section 44)
   node.connect(ctx.destination);
+  const IO = /** @type {any} */ (window).S88MidiIO, ac0 = ctx, n0 = node;
+  if (IO) midiIO = IO.create({
+    post: (/** @type {any} */ m) => n0.port.postMessage(m), call: (/** @type {string} */ c, /** @type {unknown[]} */ ...a) => call(c, ...a),
+    midi: (/** @type {number} */ st, /** @type {number} */ d1, /** @type {number} */ d2) => n0.port.postMessage({ type: 'midi', status: st, d1, d2 }),
+    now: () => performance.now(),
+    // a time on performance.now()'s clock as the audio's frame, and back: when a frame is heard (the output's own
+    // timestamp where the browser gives one, else now plus the latency it reports)
+    frameOf: (/** @type {number} */ ms) => Math.round((ac0.currentTime + (ms - performance.now()) / 1000) * ac0.sampleRate),
+    msOf: (/** @type {number} */ f) => {
+      const ts = typeof ac0.getOutputTimestamp === 'function' ? ac0.getOutputTimestamp() : null;
+      if (ts && ts.performanceTime && ts.contextTime != null) return ts.performanceTime + (f / ac0.sampleRate - ts.contextTime) * 1000;
+      return performance.now() + (f / ac0.sampleRate - ac0.currentTime + (ac0.outputLatency || 0) + (ac0.baseLatency || 0)) * 1000;
+    },
+  });
   const said = () => B.done('audio', ac.sampleRate + ' HZ' + (ac.state === 'running' ? '' : ', WAITING FOR A TAP'), { rate: ac.sampleRate, waiting: ac.state !== 'running' });
   said(); if (ctx.state !== 'running') ctx.addEventListener('statechange', () => { if (ac.state === 'running') B.set('audio', { detail: ac.sampleRate + ' HZ', waiting: false }); });
   const ready = /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     /** @type {AudioWorkletNode} */ (node).port.onmessage = e => { // (made above)
       const d = e.data;
       if (d.type === 'status') { for (const fn of listeners.s88status) fn(d.json); return; }
+      if (d.type === 'midiout' || d.type === 'clockin') { if (midiIO) midiIO.fromWorklet(d); return; }
       if (d.type === 'result') { const done = pending.get(d.id); if (done) { pending.delete(d.id); done(JSON.parse(d.json)); } return; }
       if (d.type === 'ready') resolve();
       if (d.type === 'error') reject(new Error(d.message));
@@ -350,14 +369,16 @@ window.S88Web = {
   context: () => ctx,
   ready: () => booted || (booted = boot()),
   midi: (status, d1, d2) => node && node.port.postMessage({ type: 'midi', status, d1, d2 }),
-  async enableMidi() { // a MIDI keyboard on the computer, as the plugin gets MIDI from the host
+  async enableMidi() { // a MIDI keyboard on the computer, as the plugin gets MIDI from the host; and the ports out (section 60)
     if (midiOn || !navigator.requestMIDIAccess) return midiOn;
+    if (booted) await booted.catch(() => {}); // (the worklet, which MIDI out comes from)
     const access = await navigator.requestMIDIAccess();
-    const hook = (/** @type {MIDIInput} */ input) => { input.onmidimessage = e => { const [s, a, b] = /** @type {Uint8Array} */ (e.data); if (s >= 0x80 && s < 0xF0) /** @type {S88WebApi} */ (window.S88Web).midi(s, a, b || 0); }; }; // (a message has its bytes; S88Web: this)
-    access.inputs.forEach(hook);
-    access.onstatechange = e => { const p = /** @type {MIDIPort} */ (e.port); if (p.type === 'input' && p.state === 'connected') hook(/** @type {MIDIInput} */ (p)); }; // (a change names its port)
+    if (midiIO) midiIO.attach(access);
     return (midiOn = true);
   },
+  midiPorts: () => (midiIO ? midiIO.ports() : { inputs: [], outputs: [] }),
+  midiSetup: (/** @type {any} */ c) => (midiIO ? midiIO.setup(c) : null),
+  midiClock: () => (midiIO ? midiIO.clock() : null),
 };
 booted = boot();
 booted.catch(e => {

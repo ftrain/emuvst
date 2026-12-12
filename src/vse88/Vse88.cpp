@@ -779,6 +779,7 @@ uint32_t Chip::frameCost() const {
   if (master.trails > 0) cost += PIXELS;
   if (master.echo > 0 && !isWide()) cost += PIXELS;  // (WIDE: no STUTTER, its buffer the picture's)
   if (master.scan > 0) cost += PIXELS / 2;
+  cost += uint32_t(PIXELS) * aaCost(master.aa) / 2;  // ANTIALIAS (43.36)
   if (title.on()) cost += 2 * 20 * W;
   if (!title.bars.empty()) cost += 2 * 36 * W;  // the pitch bars' band
   if (crawl.on()) cost += 2 * (Crawl::y1() - Crawl::y0()) * W;  // the crawl's band
@@ -819,7 +820,8 @@ bool Chip::tick() {
 
 void Chip::render(int t, Picture &pic) {
   pic.px.fill(0);
-  for (int i = 0; i < CHANNELS; ++i)
+  // channel 1 on top (43.2): 4 over black first, then 3, 2 and 1, each over what is below it
+  for (int i = CHANNELS - 1; i >= 0; --i)
     if (audible(i)) drawChannel(i, t, pic);
   drawMaster(t, pic);
 }
@@ -978,6 +980,31 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
   }
 }
 
+void antialias(int level, const Picture &src, Picture &out) {
+  if (level <= 0) return;
+  const int T = level == 1 ? 24 : 12;
+  auto Y = [](Rgb15 c) { return 2 * r15(c) + 4 * g15(c) + b15(c); };  // brightness, 0..217
+  for (int y = 0; y < H; ++y) {
+    const int yu = y > 0 ? y - 1 : 0, yd = y < H - 1 ? y + 1 : H - 1;
+    for (int x = 0; x < W; ++x) {
+      const int xl = x > 0 ? x - 1 : 0, xr = x < W - 1 ? x + 1 : W - 1;
+      const Rgb15 c = src.px[size_t(y * W + x)], n = src.px[size_t(yu * W + x)], s = src.px[size_t(yd * W + x)],
+                  w = src.px[size_t(y * W + xl)], e = src.px[size_t(y * W + xr)];
+      const int yc = Y(c), yn = Y(n), ys = Y(s), yw = Y(w), ye = Y(e);
+      const int lo = std::min({yc, yn, ys, yw, ye}), hi = std::max({yc, yn, ys, yw, ye});
+      if (hi - lo < T) continue;  // no edge: the pixel as it was
+      if (level == 1) {
+        auto g = [&](int (*f)(Rgb15)) { return (4 * f(c) + f(n) + f(s) + f(w) + f(e) + 4) >> 3; };
+        out.px[size_t(y * W + x)] = rgb15(g(r15), g(g15), g(b15));
+      } else {
+        const Rgb15 nw = src.px[size_t(yu * W + xl)], ne = src.px[size_t(yu * W + xr)], sw = src.px[size_t(yd * W + xl)], se = src.px[size_t(yd * W + xr)];
+        auto g = [&](int (*f)(Rgb15)) { return (4 * f(c) + 2 * (f(n) + f(s) + f(w) + f(e)) + f(nw) + f(ne) + f(sw) + f(se) + 8) >> 4; };
+        out.px[size_t(y * W + x)] = rgb15(g(r15), g(g15), g(b15));
+      }
+    }
+  }
+}
+
 void Chip::drawMaster(int t, Picture &pic) {
   const Master &m = master;
   if (m.trails > 0) {  // what was there stays, fading: the brighter of the new and the old's remains, gun by gun
@@ -996,6 +1023,7 @@ void Chip::drawMaster(int t, Picture &pic) {
       pic.px[size_t(i)] = rgb15(g(r15(n), r15(o)), g(g15(n), g15(o)), g(b15(n), b15(o)));
     }
   }
+  if (m.aa > 0) { aaSrc_ = pic; antialias(m.aa, aaSrc_, pic); }  // (the channels' edges; the title and the crawl, the chip's own letters, kept sharp)
   if (title.on()) drawTitle(pic);
   if (crawl.on()) crawlDraw(crawl, t, pic);
   if (m.scan > 0)

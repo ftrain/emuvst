@@ -981,6 +981,7 @@ std::string Studio::statusJson(bool withTape) const {
     num(s.meters[numTracks]);
     o += "],\"masterLR\":["; num(s.masterLR[0]); o += ','; num(s.masterLR[1]);
     o += ']';
+    if (s.hostClock) o += ",\"hostClock\":1"; // (section 60: an outside clock leads)
     if (s.hostTuned) { o += ",\"mts\":\""; for (const char* c = s.hostTuning; *c; ++c) if (*c != '"' && *c != '\\' && *c >= 32) o += *c; o += '"'; } // (MTS-ESP's scale, when the DAW's tuning plays)
     o += ",\"activity\":[";
     for (int t = 0; t < nt; ++t) {
@@ -989,7 +990,8 @@ std::string Studio::statusJson(bool withTape) const {
         for (int v = 0; v < numVoices; ++v) { if (v) o += ','; num(s.activity[t][v]); }
         o += ']';
     }
-    o += "],\"pool\":[";
+    o += "],\"keyIn\":" + std::to_string(eng->keySeen.load(std::memory_order_relaxed)); // (KEY ZONES' LEARN: the last key down, section 59)
+    o += ",\"pool\":[";
     for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.pool[t]); }
     o += "],\"slots\":"; num(s.slots);
     o += ",\"slotsMax\":"; num(s.slotsMax);

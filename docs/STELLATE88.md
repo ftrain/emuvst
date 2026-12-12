@@ -82,7 +82,8 @@ song = {
          limiter: 1, ceiling: -1, bits: 16, dither: 1 },             // MXA-88 (section 12); every field optional (an old `arbiter` is ignored)
   machine: { expanded: 0, dac: 'CLEAN' },    // the EXPANDED card (section 22); the converter, CLEAN (the default) | PERIOD (the ISD-88's own) | 8-BIT (section 20)
   remix: { mode: 'STUTTER', length: '1 BAR', quant: 'END', mix: 100, target: -1, seed: 1,
-           slice: 'SHRINK', curve: 'EXP', amount: 50, edit: 'RANDOM' } // the TRANSITION (section 12; its key from when it was the REMIX)
+           slice: 'SHRINK', curve: 'EXP', amount: 50, edit: 'RANDOM' }, // the TRANSITION (section 12; its key from when it was the REMIX)
+  zones: [ { t, lo: 0, hi: 127, ch: 0, tr: 0, vlo: 1, vhi: 127, pedal: 1 } ]  // KEY ZONES (section 59), 0 to 8; none: as before
 }
 ```
 
@@ -93,7 +94,7 @@ track = {
   name, color (COLORS), mode: 0 POLY | 1 MONO | 3 DRUMS,     // (2 is not used: version 1's LEGATO)
   patch, kit: [8 patches] (DRUMS), lyric,
   level, pan, sends: [3], mute, solo,
-  patterns: [...], cur, div, groove, human, midiCh,
+  patterns: [...], cur, div, groove, human, midiCh,          // midiCh: 1..16 (0 none), what it hears where no zone takes a key (59)
   inserts: [ { type, p: [4 numbers 0..100], steps: 0xFFFF, mix: 100, mode: 0, on: 1 } ],  // 0 to 3, in series (section 3); a list param stores its index; FILTER's mode LOW BAND HIGH
                                                                                // an older song's single `insert` loads as [insert] (none if OFF)
   decay: 50,                                                                   // the DECAY macro (perform)
@@ -128,7 +129,9 @@ New or changed fields over version 1, defaults in brackets:
 - `accent` 0..100 [50]: what an accented note does: louder, the filter envelope deeper and its decay shorter (the acid line's).
 - `bits` 8..16 [16], `rate` 0 FULL | 1 32K | 2 22K | 3 11K [0], `law` 0 LINEAR | 1 COMPAND [0]: the voice's word, its
   width, its own clock (a hold at that rate, a choice of grit) and its companding (mu-law, 255); section 20.
-- `filter` 0 OFF | 1 LOW 12 | 2 LOW 24 | 3 BAND | 4 HIGH | 5 NOTCH | 6 ACID 24 [1] (section 12: ACID 24 is the nonlinear ladder).
+- `filter` 0 OFF | 1 LOW 12 | 2 LOW 24 | 3 BAND | 4 HIGH | 5 NOTCH | 6 ACID 24 [1] (section 12: ACID 24 is the nonlinear ladder); 7..34 the library's
+  types (section 50).
+- `fshape` 0..127 [64]: the filter type's SHAPE (section 50); a type without one ignores it.
 - `slop` 0..100 [15]: how far the voice cards' tolerances go (section 12); 0 is an exact digital chip.
 - `gain` dB -24..24 [0]: the preset's loudness trim, set by the leveller (section 12), applied per track by the
   MXA-88. `level` stays the player's.
@@ -1431,7 +1434,8 @@ so the screen runs at 60 Hz; the engine runs on its own thread.
 save states and rewind are stubs (stage 2); CPU B is the engine's sequencer behind the port, not a device
 with its own clock; the native screen is not yet compared pixel for pixel with the browser's (the browser antialiases
 its outline fonts; the VDP-88's are exact); the shim answers `getImageData` with blank pixels; text input is by key
-events (no IME); MIDI out and host clock sync are not wired; the app is not signed or notarised.
+events (no IME); MIDI out and the clock in and out are the engine's (section 60), but the native machine's IO-88 does
+not yet send them; the app is not signed or notarised.
 
 
 ### 13.5 Layout ideas to work through (Paul, 2026-12-05; after the native app boots)
@@ -4410,7 +4414,7 @@ VOX, BELL, STRINGS and ORGAN), 299 of 312 operators at the default velocity (50)
 none; 28 sample patches shared one skeleton (LOW 12 at 110, resonance 10, no envelope, no route) and differed only by sample and amp envelope. The band's dynamics
 only changed the loudness: a hard note was no brighter, brass did not swell, the wheel did nothing on 188 patches.
 
-**The pass** (`tools/patch_depth.js`, called by `tools/make_presets.js` before the levels). One line a patch, by name,
+**The pass** (`tools/patch_depth.js`, called by `tools/make_presets.js` before the levels; both gone 2026-12-12, what they made now the presets' scripts, section 54 step 6). One line a patch, by name,
 category by category, as a 1988 factory programmer finished a ROM card; the voices themselves (operators, algorithm,
 filter mode) are as they were, so no slot cost changes (section 22):
 
@@ -4982,7 +4986,7 @@ zoom**, then a **fader**, a **blend**, **mute** and **solo**.
   drawn), `zoom` in 8.8 fixed point **about the frame's centre** (256 is 1:1; nearest neighbour, as the chip would),
   so a zoom pulsed on the beat stays where it is. The drawing and the budget read one mapping (`frameCoord`), so the
   cost counted is the pixels drawn.
-- **Blend** (channel 1 over black, then 2, 3, 4 in order), per 5-bit gun: **ADD** (saturating), **MULTIPLY**
+- **Blend** (channel 4 over black, then 3, 2 and 1 in order: channel 1 is the top; until 43.36 it was the other way), per 5-bit gun: **ADD** (saturating), **MULTIPLY**
   (a x b / 31), **SCREEN** (31 − (31 − a)(31 − b) / 31), **DIFFERENCE** (|a − b|), **KEY-OVER** (the channel's
   colour 0 is transparent; any other replaces). Then opacity: `out = dst + (blend − dst) x opacity / 255`, so 0 is
   the picture below untouched and 255 the blend whole.
@@ -6572,9 +6576,24 @@ half and the shape's below, and a tap there moves the cursor.
 the chip alike (`ui/spl/pictures/solid.spl`'s "a little above" now is). The teapot's lid now reaches the rim, leaving no
 gap to see into the pot through.
 
+**The library** (2026-12-12). Paul: "Having individual objects as buttons for 3d is weird. I'd expect hundreds of
+items in folders." SOLID's row of kinds is now LIBRARY and IMPORT. The library (`ui/os/app/solid-lib.js`) holds 603
+solids in twelve folders: PRIMITIVES, POLYHEDRA (the Platonic, Archimedean and Catalan solids, prisms, antiprisms,
+cupolas, domes, stars and frames), LETTERS & NUMBERS, SYMBOLS, NATURE, ARCHITECTURE, VEHICLES, FURNITURE, FOOD,
+CREATURES, ABSTRACT and PARAMETRIC (knots, superquadrics, harmonics, twists). Every one is made by code (lathes,
+tubes, extrusions, hulls, duals, L-system trees, a beast maker), so it costs no stored bytes; each fits in 900
+corners and 1400 triangles, faces of at most 8 corners, closed and turned outward (`tests/solidlib.test.mjs` builds
+and checks them all). A search finds by name, tag and folder; each item has a thumbnail, drawn as the chip sees it.
+A tap adds it, one undo step. The new kind MODEL keeps the item's id (`item`, as `FOLDER/NAME`), or for an import the
+mesh packed (`mesh`: bytes of corners and triangles, in base 64). The chip draws it as any mesh; it is sent as kind
+13, and the engine did not change. Items that are a built-in kind (CUBE, the BALLs, TEAPOT, the LETTERs) add that
+kind, and `solid.add {kind}` still works for old songs. IMPORT (or a dropped file) reads OBJ and STL (binary or
+text), welds and thins it by a shrinking grid to 600 corners and 1000 triangles, and adds it. No outside model set
+was fetched: generated items cover the folders. LETTER's faces were inside out (a y flip) and are now turned right.
+
 Tests: `tests/motion.test.mjs` (meshes, depth, shading, the camera keyed, the camera lifted looks down at a cube's
 lit top), the random scenes of 43.33 (solids of every kind and shading among them), and `tests/ui/motion.js`
-(SOLID by commands, camera keys, LO-RES at every width).
+(SOLID by commands, camera keys, the library on both screens, LO-RES at every width).
 
 ### 43.35 CHIP LOAD: what the chip draws, counted as it draws it (2026-12-11, as built)
 
@@ -6624,6 +6643,50 @@ more stars. The meter shows it.
 Tests: `tests/vse88.cpp` (the goldens; a wipe at 0 costs nothing, a wipe done nothing more; STARS cost their
 cells, under a quarter of the screen's price), `tests/vse88.test.mjs` (the goldens; a scene's cost is the frame's less the
 same frame's without it).
+
+### 43.36 The video section, gone over: channel 1 on top, ANTIALIAS, MOTION moves things (2026-12-12, as built)
+
+Paul: "The default video should be words over all other things. Make channel 1 the top channel and all other
+channels are below it." / "Tons of call stacks messed up when I move sliders on the 3d tool." / "You should let me
+set antialiasing it's a little too chunky." / "How is motion supposed to work? Basically it should let me move
+anything around but other stuff seems to do that too."
+
+**Channel 1 is the top.** The chip mixes channel 4 over black first, then 3, 2 and 1 (`Chip::render`). A new song's
+video: channel 1 WORDS, KEYed (with no text of its own it shows the words of the track sent to it), over channel 2's
+PLASMA at full; 3 and 4 ready and faded down. A song from before (its `video` without `v: 2`) is turned round as it
+is read (`S.vidTop`, schema.js): its channels 4, 3, 2, 1 become 1, 2, 3, 4, a cue's `ch` and a track's `vid` follow, and
+it looks as it did, bit for bit (`tests/vse88.cpp`: the golden scenario with its channels turned round draws the old
+golden). The demo songs and their SPL are turned round the same way (their words now channel 1); BLOCKS builds its
+boxes and ads bottom up and turns them round for the chip. The goldens of `tests/vse88.cpp` and `tests/vse88.test.mjs`
+changed with the order, nothing else.
+
+**ANTIALIAS** (SETUP, beside SCREEN; `master.aa`: OFF, LOW, HIGH; a new song and an old one LOW). The chip smooths the
+mixed picture where a pixel and its four neighbours differ by more than a step of brightness: LOW blends it half with
+the four, HIGH by the 3x3 1-2-1 kernel; flat areas are untouched. It runs after SMEAR and STUTTER, before the title,
+the crawl (the chip's own letters, kept sharp), the scanlines and PULSE. CHIP LOAD: half a cycle a pixel LOW (32,000 a
+frame, 6% of 512,000), one HIGH. SCREEN's SOFT is the screen's own smoothing of the picture as shown, on any setting.
+
+**Sliders that called themselves; a drag one undo step.** `K.onChange(o)` takes `o.get` and `o.set` when it is made,
+so `Object.assign(o, { set: K.onChange(o) })` wraps o's own set and never itself (it recursed to a stack overflow in
+PAINT's TEXT and MOTION). A bar bound to a command that is not a value command (MOTION's BARS) made an undo step for
+every move of a drag: `C.bind`'s set now merges a drag's sets into one, as a value command's always did. Every bar of
+MOTION and SOLID (all three tabs), of every other VID view and of each PAINT panel is dragged end to end and back by a
+test, with no error and one undo step a drag (`tests/ui/motion.js`).
+
+**MOTION moves things.** Anything that moves on the picture is moved on MOTION: a shape in a scene by its keys (SCENE,
+SHAPE), and a whole channel by the new **CHANNEL** tab: X, Y, SIZE, DEPTH (the eye), TILT, TURN, SPIN (the DVE's
+turns, 43.19) as bars, RESET, and a drag on the picture that moves the channel, one undo step. These were on the
+channel's card and its source page as fields (X, Y, ZOOM, ROT X, ROT Y, ROT Z, EYE); there now a **MOVE** button opens
+MOTION's CHANNEL on that channel (MOVE (MOVED) when it is not in the middle, its own size, facing you); LO-RES the
+same, in its MOTION view. PAINT's MOVE panel and tool, which paint the brush flown across the picture's frames (a
+picture made, not a thing moved as the song plays), are now **FLY** (DRAW THE FLY); their commands keep their ids.
+
+Left as they are: CUES (when a channel comes in or goes, by a cut or a wipe: timing, not place) and BLOCKS' ads (their
+own moves, made up). A channel's place is one place, not keyed on a timeline yet: a channel's keys, as a shape's, are
+the next step.
+
+Tests: `tests/vse88.cpp` (the order: the flipped golden, words over a plasma; ANTIALIAS: LOW and HIGH smooth, priced,
+black untouched, only the edges), `tests/renamed.test.mjs` (`S.vidTop`), `tests/ui/vid.js`, `tests/ui/motion.js`.
 
 ## 45. The EXPANDED card, all of it: the disk, the slots, the MEMORY page (2026-12-08, roadmap 14.6)
 
@@ -7095,7 +7158,7 @@ tools: GENRE, VIDEO EFFECT, MUSIC EFFECT, MANGLER, WIPE and VOICE DESIGN. MUSIC 
 GENRE DESIGN the second (below; it makes no microcode); VIDEO EFFECT, WIPE, MANGLER and VOICE DESIGN followed (43.20 and
 below). MUSIC EFFECT DESIGN: down the left, the song's designs (NEW: empty,
 the track in to out, or from one of five factory patches: TAPE DELAY, AUTO-WAH, TREMOLO, RING MOD, DIRT BOX), RENAME,
-DELETE and USE (a USER insert playing it on the track). **OPEN THE MACHINE'S** (`design.open`) opens any of the
+DELETE and USE (a USER insert playing it on the track). **FACTORY** (`design.open`) opens any of the
 machine's own inserts, all 46, as a design of yours: one ported to the microcode as its program (the ECHO: hand-written,
 so no patch to edit, `design.add` and `design.knob` refused; its whole listing on the board), the rest as a native
 block (the node NATIVE, titled with the insert's name and mode) with four KNOBs wired to its settings, each over the
@@ -7123,8 +7186,9 @@ VSE-88's. A design ends at **OUT** (a rewriter, REW: run once a note going past,
 GEN: run once a step of the bar, its notes added to the bar's). It plays as a **USER** mangle (`{ type: 'USER', on, prog,
 p: { k1..k4 } }`, `prog` the design's place in `song.micro`) anywhere a mangle goes: a pattern's chain or an operator's.
 
-- **The machine.** Straight-line integer code, at most 32 instructions `[op, d, a, b, imm]` (`song.micro[i].nm`, with
-  `kind` REW or GEN), sixteen registers. R0..R3 are the note: NOTE, VELOCITY, SHIFT and LENGTH. A rewriter starts them
+- **The machine.** Straight-line integer code, at most 48 instructions `[op, d, a, b, imm]` (`song.micro[i].nm`, with
+  `kind` REW or GEN), sixteen registers (an instruction that has no other use for imm reads b 16 as the number imm, so
+  `x + 12` is one step, not two). R0..R3 are the note: NOTE, VELOCITY, SHIFT and LENGTH. A rewriter starts them
   as the note came (SHIFT 0); a generator starts them at -1 (no note), 100, 0 and 12. When the program ends, a note
   whose R0 is outside 0..127 or whose R1 is below 1 is dropped (or not made); a velocity above 127 is 127; SHIFT moves
   it in twelfths of a step (not before the bar's start); LENGTH is in twelfths of a step, 1 to 768. The other registers
@@ -7139,26 +7203,37 @@ p: { k1..k4 } }`, `prog` the design's place in `song.micro`) anywhere a mangle g
   - TONE: the chord's tone b at or above note a: 0 its root, then up its tones in order, on into the octaves above
     (below 0, down); the chord the chord track's at the note's beat.
   Arguments to the music's are kept in range (a note to -128..255, a count to -64..64), so each is bounded.
+  - EMIT a (55): more than one note of one. While COPY + 1 is below R[a] (32 at most), the note as R0..R3 stand is
+    sent and the program runs again from the top for the same note, COPY one more (every register as at the start); else
+    it does nothing and the program goes on to its end, whose note is the last. So R[a] notes in all, in COPY's order;
+    a note costs its copies x its steps, 32 x 48 at most. A copy after the first does not slide;
+  - DIGIT: digit b (0..9) of a, 0 the ones: a row of small numbers in one constant (a kind's tones, a table of times);
+  - FADE: 1000 made a% softer b times over (b 0..64), in whole steps: `vel * fade(DECAY, copy) / 1000`.
 - **The inputs:** NOTE (on drums, the pad; a generator's -1), VEL, START and LEN (in twelfths of a step), INDEX and
   COUNT (its place among the bar's notes and how many; a generator: the step and the steps), BAR, STEPS (in a bar),
-  ROOT (the chord's root at the note, 0..11), ACCENT (0 or 1), and K1..K4, the mangle's four settings (0..127).
-- **Live notes** go through a rewriter one at a time (INDEX 0, COUNT 1, START 0; SHIFT and LENGTH unused: a held note
-  is held); a generator lets them pass, as the machine's do.
-- **Refused** (`noteVerify`, and `S88Note.verify` in the same words): no instructions or more than 32, a register past
-  15, an input past K4, a shift past 31. A refused design is no program: its USER mangle passes the notes as they came.
+  ROOT (the chord's root at the note, 0..11), ACCENT (0 or 1), K1..K4, the mangle's four settings (0..127), and COPY
+  (which run of the note this is: EMIT).
+- **Live notes** go through a rewriter one at a time (INDEX 0, COUNT 1, START 0, LEN 12): SHIFT moves a note later,
+  never before its key; a note as long as it came is held as the key is, but a later copy moved later (an echo), and a
+  note of another LENGTH, sound for their LENGTH. A generator lets them pass, as the machine's do.
+- **Refused** (`noteVerify`, and `S88Note.verify` in the same words): no instructions or more than 48, a register past
+  15 (16 only as b, the number), an input past COPY, a shift past 31. A refused design is no program: its USER mangle passes the notes as they came.
 
-**The nodes:** NOTE, VELOCITY, START, LENGTH, INDEX, COUNT, ACCENT (the note's: a generator may read none of NOTE,
-VELOCITY, LENGTH or ACCENT); BAR, STEPS, ROOT, SETTING (1..4), NUMBER; ADD, SUB, MULT, DIV, MOD, MIN, MAX, ABS; LESS,
-SAME, PICK, AND, OR, XOR, SHIFT; DICE, SNAP, DEGREES, TONE. OUT's and MAKE's four inputs are the note's four values;
-one not wired is as the note came (or, making, the start). The compiler orders the nodes, keeps R0..R3 for the end and
-gives the rest twelve registers, refusing a loop, a second end, or more than 32 steps.
+**The nodes:** NOTE, VELOCITY, START, LENGTH, INDEX, COUNT, ACCENT, COPY (the note's: a generator may read none of NOTE,
+VELOCITY, LENGTH or ACCENT); BAR, STEPS, ROOT, SETTING (1..4), NUMBER; ADD, SUB, MULT, DIV, MOD, MIN, MAX, ABS, DIGIT;
+LESS, SAME, PICK, AND, OR, XOR, SHIFT; DICE, SNAP, DEGREES, TONE, FADE. OUT's and MAKE's first four inputs are the
+note's four values, one not wired as the note came (or, making, the start); the fifth, COPIES, how many notes of one
+(an EMIT at the end; not wired, one). The compiler orders the nodes, makes a value only the end reads in its own
+register, puts a number in B (or, where A and B may change places, in A) into the instruction, gives the rest twelve
+registers, and refuses a loop, a second end, or more than 48 steps.
 
 **The machine's own,** opened from OPEN THE MACHINE'S (`S88Note.OWN`): EUCLID and ACID (they make notes), OCTAVE,
 VELOCITY, THIN, HUMANIZE and SCALE (they change them), each with its settings where the machine's start (the design's
 `defaults`, set on the USER mangle by USE). They do what the machine's mangles do with their dice, not note for note
-with them: EUCLID's hits are where (step + TURN) mod LENGTH x HITS mod LENGTH is below HITS (3 in 8: the tresillo). The
-mangles that make several notes of one (CHORD, HARMONY, ROLL, ECHO, SPLIT), hold notes (ARP) or read the whole bar at
-once (JOIN, STRUM, DEVELOP, PROGRESSION, THEME, GROOVE, FOLLOW) are past what one note in and one note out can say.
+with them: EUCLID's hits are where (step + TURN) mod LENGTH x HITS mod LENGTH is below HITS (3 in 8: the tresillo).
+After them, CHORD, HARMONY, ROLL, ECHO and SPLIT (`S88Note.PORTS`): the machine's own as it plays them, written in SPL
+(55). The mangles that hold notes (ARP) or read the whole bar at once (JOIN, STRUM, DEVELOP, PROGRESSION, THEME, GROOVE,
+FOLLOW) are past what this microcode says.
 
 **The page.** NEW offers ONE THAT CHANGES NOTES (NOTE into OUT) or ONE THAT MAKES NOTES (a note every fourth step).
 On the right, A BAR THROUGH IT (or A BAR IT MAKES): the first sixteen steps of the pattern in front, in grey, and what
@@ -7225,10 +7300,10 @@ valid; the lints at each step.
 **GENRE DESIGN** (2026-12-10, roadmap DESIGN step 5; `ui/os/app/design-genre.js`, its commands;
 `ui/os/hires/pages/v-design-genre.js`). A genre of your own, for COMPOSE to write songs from. A genre is what
 `ui/genres.json` holds for each of the factory's 516: drum lanes (K S C H O T R B: kick, snare, clap, hat, open hat,
-tom, rim, bell; a step `.`, `x` a hit, `X` an accent), three themes of one bar (the bass, the third chair, the lead; a
+tom, rim, bell; a step `.`, `x` a hit, `X` an accent), three themes of one bar (the bass, the keys, the lead; a
 step a degree of the scale `1`..`9`, `a`..`c` one to three degrees below 1, `.` a rest, `-` the note before held),
 the chord cycles of the verse, the chorus and the bridge (2, 4 or 8 bars, each a degree of the mode), a tempo and a
-swing, twelve choices (METER, KEY, MODE, SCALE, FOLLOW, CHORDS, FORM, SECTION, CHAIR 3, LEAD, KIT, AMP: the values
+swing, twelve choices (METER, KEY, MODE, SCALE, FOLLOW, CHORDS, FORM, SECTION, KEYS, LEAD, KIT, AMP: the values
 genres.json's `fields` name) and the four members' sounds (ENGINE:PRESET; the choices are every sound a factory genre
 gives that member). A bar is 16 steps, or 12 in 3/4 and 12/8; changing the meter cuts or pads every lane and theme.
 
@@ -7249,13 +7324,103 @@ gives that member). A bar is 16 steps, or 12 in 3/4 and 12/8; changing the meter
   save and delete, so COMPOSE's NEW SONG and MIX IN list a genre of yours like any other. A song keeps no link to its
   genre: one already written is as it was when its genre changes or goes.
 
+**GENRE DESIGN as a creative tool** (2026-12-12). The genre has four views (`design.genre.view`, tabs at the top
+right; `U.design.gview`): **PARTS** (the drums, the three small theme grids, the chords, the settings and SOUNDS, as
+above; each small grid's EDIT opens it on THEMES), **THEMES**, **SONG** and **ABOUT**. The third member is KEYS everywhere
+(it was CHAIR 3, THIRD CHAIR; the stored field was always `keys`, so nothing stored changes; the SPL word `chair3` stays
+as an alias of `keyplayer`).
+
+- **THEMES**: on the left the SEQUENCES, each theme (BASS, KEYS, LEAD) and its variations under it, + a menu of the
+  kinds (`menu.genreVar`, `design.genre.var.add`); a click opens one (`design.genre.seq {t, v}`: v 0 the theme, k its
+  variation k; `U.design.gt`, `gv`). On the right the one open, large: thirteen rows (9 down to C, then HOLD) by its
+  steps, a bar line brighter, the beats numbered under it. A click puts a note (the same again a rest); a drag to the
+  right from a new note holds it on (`-` on each step passed), a drag from a rest rests them all
+  (`design.genre.cell {t, v, step, value}`, exact, no toggle). `-` and `+` zoom (`design.genre.zoom`, four cell sizes,
+  `U.design.gz`); past what fits, a scroll bar. Under a variation the theme's notes show as outlines. A theme has BARS
+  (one or two) and TEXT (`design.genre.type`, the old text entry, kept as the advanced way).
+- **Variations** (`g.vars[t]`, at most six a theme): `{kind, n, w}` worked out from the theme each time
+  (`band.varText`): UP n degrees (the top 9, the bottom I), SHIFT n steps later (rotated), THIN to every nth beat, ORN a
+  neighbour a degree up after every nth note, REV backwards; or EDIT, `{kind: 'EDIT', text, name, w}` its own steps. A
+  worked-out one follows its theme until the grid edits it: then it is written down (EDIT, named as it was). HOW
+  (`var.kind`; EDIT writes it down), BY (`var.n`), WEIGHT 0..9 (`var.w`, how often beside the others; 0 never), delete
+  (`var.remove`: a section that named it goes back to ANY). EDIT variations are fitted again when the meter or the
+  theme's bars change.
+- **SONG**: CHANCE across the top: VARY (`design.genre.vary`, `g.vary`, 0..100, default 50: the chance a section's
+  member plays a variation rather than its theme, picked by weight), SEED (`design.genre.seed`, `U.design.gseed`),
+  NEW SEED (`design.genre.reseed`: the next seed, heard). FORM: the genre's own form (`g.sections`, at most 24), a row a
+  section: ROLE (INTRO VERSE CHORUS BRIDGE BUILD DROP BREAK HEAD SOLO TAG OUTRO), BARS (FULL is the genre's SECTION),
+  TIMES in a row (1..4), CHANCE it plays (100, 75, 50, 25%), and what BASS, KEYS and LEAD play there (ANY, the THEME,
+  or one variation: `use[t]` -1, 0, k); up and delete (`sec.add`, `sec.role`, `sec.bars`, `sec.reps`, `sec.keep`,
+  `sec.use`, `sec.move`, `sec.remove`). FROM FORM (`sec.fill`) starts from the FORM setting's sections, their chances
+  kept; CLEAR (`sec.clear`) goes back to it. On the right the song the seed makes (`A.designGenreForm`, `band.formOf`):
+  its bars and tempo, each section's role, bars and the variations played. HEAR IT plays the song of that seed.
+- **ABOUT**: YEAR (`design.genre.year`), PLACE (`place`), SLOWEST and FASTEST (`design.genre.range`, `g.bpmLo`,
+  `g.bpmHi`: a song's tempo is picked in the range by the seed, `band.bpmOf`; NONE clears both and TEMPO holds), TAGS
+  (`tags`, commas between, `g.tags`), NOTES (`notes`, `g.notes`). Saved with the genre.
+
+The band (ui/stellate.js): `genreCtx` parses each theme's variations (`VT[m]`), the genre's `vary` and its own form;
+`sectionsOf` builds a genre's own form (each section kept by its chance with the seed's dice, repeated; no style intro
+or outro changes, no clock bends in `shapeForm`); `shapeForm` decides each section's variations (`varOf`: the one asked
+for, else by `hash(seed, section, member)` against VARY, then by weight) into `s.vars`, which `pitched` plays and
+`song.band.form[i].vars` keeps. None of it is in the factory's genres: they compose note for note as before. A genre's
+script says all of it (`notes`, `tags`, `tempos(lo, hi)`, `variation(t, kind, n, w)`, `edited(t, line, w, name)`,
+`vary(pct)`, `section(role, bars, reps, keep, bass, keys, lead)`), so SCRIPT shows it and RUN makes it again.
+
+**LO-RES GENRES** (`ui/os/lores/lo-genre.js`, a card of MORE): a box finds a genre by name, yours listed with a star,
+NEW; the one open: its year, place, tempo, meter, tags and notes; SEED, NEW SEED and HEAR IT; each theme's variations;
+the form the seed makes, section by section. Since the rules (below) it edits too, in four views: GENRES (the
+above), EDIT (a sequence's grid by touch: a window of seven degrees and HOLD, HIGHER and LOWER `design.genre.rows`,
+`U.design.grow`; the drums' eight lanes; a variation's HOW, BY, WEIGHT; HEAR), SONG (the rules and the form, a
+section's role, bars, times, chance and what each part plays) and ABOUT (the metadata).
+
+Tests: tests/ui/design.js (GENRE THEMES: a theme edited on the large grid by click and drag, zoomed and scrolled, a
+variation from the menu, worked out then written down by a click, weights; GENRE SONG and ABOUT: a form of its own,
+what each theme plays per section, the form shown equal to the song built, the same seed the same notes and another
+seed others, NEW SEED heard, the metadata saved and loaded back, the tempo in its range, the script run back to the same
+genre; LO-RES GENRES by touch), the lints on every view.
+
+**GENRE DESIGN finished: drums vary, rules, code** (2026-12-12). Six views now: PARTS, THEMES, SONG, **RULES**,
+**CODE**, ABOUT.
+
+- **Drum variations**: the drums are the fourth sequence (`t` 3, DRUMS) on THEMES, with their own kinds
+  (`band.DRUM_KINDS`): SHIFT (the lanes rotated n steps), THIN (hits on every nth beat), FILL (the last n beats: hats
+  out, a snare and tom roll), REV, EDIT (lanes of its own, `text`). `band.varDrums`, `band.lanesOf`. The large drum grid
+  goes hit, accent, off by click and paints a lane by drag (`design.genre.hit {v, lane, step, value}`; an edit writes a
+  worked-out variation down as EDIT). A section's `use[3]` picks the drums' variation; the script word is
+  `sectiondrums(role, bars, reps, keep, bass, keys, lead, drums)`.
+- **Hear one**: the speaker beside a sequence (`design.genre.listen {t, v}`) plays it alone, looped, on its member's
+  track, through the audition (`A.hearPattern`; `A.hearStop` stops it).
+- **RULES** (`g.each`, `barsLo`, `barsHi`, `must`, `norep`, `curve`, `lift`): CHANGE (`design.genre.each`: a new pick
+  of variation every 1, 2 or 4 bars, in `s.vb` per bar, beside the section's own); LEAST and MOST (`design.genre.span`:
+  the song's bars, sections added from the form or dropped, the middle first, to fit); ALWAYS (`design.genre.must`: the
+  roles every song plays, one added before the last if missing); NO REPEATS (`design.genre.norep`: never one role twice
+  in a row); ENERGY (`design.genre.curve`: AUTO, RISE, FALL, ARC, WAVE, FLAT, the sections' levels); KEY
+  (`design.genre.lift`: AUTO, NONE, UP 1..3, a key change at the peak). On the right, the curve. Script words `each`,
+  `songlength`, `must`, `norepeat`, `energy`, `keychange`. The factory's genres set none of it and build as before,
+  byte for byte.
+- **CODE** (`g.code`, `design.genre.code`, `design.genre.codeExample`): SPL in the SPL editor's colours. Before a song
+  is built, `A.genreRules(g, seed)` runs it in a session of its own, seeded by the seed, with no commands, and calls
+  the hooks it defines: `sections(form)` (the sections in order: roles, or `{role, bars, use}`), `variation(part,
+  section, bar, now)` (the variation a part plays in a bar; `now` the usual pick) and `bar(part, section, bar, steps)`
+  (a bar's steps changed, or `none`). The result (`BandRules`: `secs`, `pick`, `text`) goes to `band.build(song, {rules})`
+  and to `band.formOf`, so the preview and COMPOSE match. An error shows on its line and the song is built without the
+  rules. Script word `rulescode(text)`.
+- **The preview is the song**: `band.formOf` now deepens an own genre as the build does, so SONG's tempo and bars match
+  the built song for genres whose FORM is a plan of the style's. `deepen` used to overwrite an own genre's themes and
+  settings from the factory's depth; it now adds only the form and the feel to one.
+- **LO-RES** edits (above).
+
+Tests: tests/ui/design.js (GENRE drums and rules: the drum grid, FILL, listen, each rule over twelve seeds, the preview
+equal to the build, the script round trip, a FORM-plan genre's preview; GENRE CODE: the three hooks heard in the song,
+an error's line, the example; LO-RES GENRES: EDIT, SONG and ABOUT by touch).
+
 The genre being designed is the screen's, not the song's (`U.design.g`, with `gdirty`, `gq` the search and `gsel` the
 one picked): its edits are not undo steps, it stays as you go from page to page, and it is lost when the machine is
 switched off unless saved. The commands are `design.genre.open`, `blank`,
 `search`, `drum`, `note`, `type`, `cycle`, `bars`, `pick`, `num`, `sound`, `hear`, `save` and `remove`. The manual
 has a chapter of its own for it (ui/manual/genre.json): the first chapter about a part of a page (`PARTS` in
 ui/os/app/help.js: HELP opened from GENRE DESIGN reads it, and its SHOW ME goes to DESIGN with the tool picked).
-LO-RES leaves all of DESIGN out (`design.*` in LO.EXCLUDE). FROM THE LIBRARY (section 50) takes a drum pattern or a
+LO-RES's GENRES card (below) opens, shows, hears and edits a genre (`design.*` stays in LO.EXCLUDE, out of parity). FROM THE LIBRARY (section 50) takes a drum pattern or a
 theme into a chair. A theme may be two bars (section 50). Not yet: the genre's `colour`, `trim` and `tone` edited on the grids
 (kept as opened; THE LIBRARY shows them; a script sets them: `design.genre.colour`, `design.genre.member`, section 54
 step 6, where the commands a genre's script is written in are listed).
@@ -7351,7 +7516,7 @@ rest) and its `tempo` (SLOW below 95 BPM, FAST above 125, MID between); FILES's 
 effect (`colour[m][0]`: SOFT, CHOR, PHASR ...), the level `trim` and the `tone` (the band applies them, section 28).
 
 GENRE DESIGN draws on it: FROM THE LIBRARY, beside SAVE (`menu.genreLibrary`, `A.designGenreLibItems`), offers for
-each chair (DRUMS, BASS, CHAIR 3, LEAD) up to eight patterns near the genre being designed, its own family's first, then
+each chair (DRUMS, BASS, KEYS, LEAD) up to eight patterns near the genre being designed, its own family's first, then
 those of its feel and tempo; `design.genre.take { t, name }` puts one into that chair's grid, fitted to the genre's 12
 or 16 steps (a drum pattern's lanes replacing the drums; any theme into any chair, as its cells).
 
@@ -7471,10 +7636,78 @@ as written, not in capitals: `spl.text`), RUN (`spl.run`: `A.splRun`, the run ma
 `Doc.collapse`), AN EXAMPLE (`spl.example`), the line that failed and why under it, OUTPUT on the right (what SAY
 said, the commands run), and COMMANDS on the left: every command a script may run, by id; a click adds a line for it,
 its arguments to fill in (`spl.insert { id }`). A script may not run SPL's own commands, a menu's or the manual's.
+The editor is a code editor (`K.textArea` with `code`): line numbers in a gutter, the words coloured by kind
+(`S88Spl.paint`: keywords, numbers, strings, comments, commands, SPL's functions, a block's word), the caret's line
+shaded, the bracket at the caret framed with its partner, the line that fails to parse or that a run stopped at
+marked red; Enter keeps the line's indent (two more after REPEAT, IF, FOR, WHILE, DEF, ELSE or MANGLE), Tab completes
+the word before the caret or indents, Tab and shift-Tab move the lines selected in or out, cmd-Z and shift-cmd-Z undo
+and redo, cmd-F goes to FIND and cmd-G (or NEXT, `spl.find`) selects the next match. Tests: tests/ui/spl.js (`spl-editor`).
+
+**SPL view.** Over any design with a patch, BOARD, RACK (the sound tools) and SPL (`design.view` 2): the design written
+as the script that makes it (`A.designText`: a mangle as its `mangle` block, any other as its commands), in the same
+editor. What is typed is kept (`design.textDraft`) until APPLY (`design.text`, cmd-Enter) runs it and puts the design
+it makes in this one's place, its name kept, as one undo step (`A.designFromText`); a script that fails, or makes no
+design of the tool's, changes nothing and its line is marked. REVERT drops the typing; TO SCRIPT (`design.script`)
+opens the text in SCRIPT. A node's settings on the right take a typed value: a click on the number, Enter keeps it,
+Escape cancels (`K.slider` with `typed`). The right-hand pane's listings (a design as SPL, its microcode) scroll whole,
+never cut. Tests: tests/ui/design.js.
 Tests: tests/spl.test.mjs (the language alone: statements, expressions, reads, the bounds, the sandbox, each mistake
 at its line), tests/ui/design.js (SCRIPT drawn with the lints; a script sets the tempo from a loop and the swing, SAY
 reads the song, one undo step that UNDO takes back; a refused command stops at its line with what ran before kept; a
 REPEAT without END runs nothing; COMMANDS adds a line; the example runs).
+
+### 53.1 Compiling SPL: one front end, back ends (2026-12-12, roadmap 5d)
+
+SPL is compiled, not walked. One front end makes the IR every back end reads; each back end makes the code for where
+it runs: JavaScript for control code (the screen, the scripts, in time the band's composer), the microcode for
+note-rate and audio-rate code (which the engine runs, and which may itself be compiled to wasm later).
+
+**The front end**: `parse` (the statements and expressions of the lines, 53 and 54) then `check`, which tells each
+node what it is and what it may do. On an expression: `ty`, what it is known to be before it runs (`num`, `str`,
+`bool`, `list`, `map`, or `dyn` when only running can say: a name, a part, a call of the script's), and `cs`, the
+script's functions it calls. On a statement: `cs` for all it holds and `cmd`, true when it holds a command (the only
+thing that may wait on the host). On a loop: `lets`, the names a time round makes (each time round a scope). On a
+def: `cs` and `cmd` of its body. A block in a notation of its own (`mangle NAME ... end`) is lowered by its reader
+(`S88Spl.block`) as the front end meets it. `S88Spl.ir(src)` gives the IR; `S88Spl.numeric(e)` says whether an
+expression is in the numeric subset (numbers, names, arithmetic, comparisons, the functions of numbers: no strings,
+lists, maps, reads or calls), the part a microcode back end can take.
+
+**The JS back end** (control code). Each def becomes one JavaScript function, written as source and made with
+`Function` (no script text reaches the source but its numbers; strings, names, ids and libraries are quoted, and a
+name of the script's is `v_` and the name, so nothing it says is JavaScript). A name is a local of the function; loops
+are JavaScript loops, BREAK and CONTINUE theirs, RETURN a return; an operator on two values known to be numbers is the
+JavaScript operator, any other a small checked function that says why not at its line. Only a def that may reach a
+command (it holds one, or calls a def that may, worked out over the run's reachable defs until nothing changes) is
+async, and only those calls and the commands are awaited: the algorithms between commands run straight through. A
+def's function is made once for each way its callees wait and kept with its body; a library is parsed once (by its
+text) and a script too, so a library's functions are made once however many runs use them. The run's table of
+functions by name (`R.F`) is how a call reaches its def, so a name the script makes again is the script's. A script's
+top runs once, so it is run as closures over its names (cheaper than making a function to run once), each a closure
+synchronous unless it may wait; a loop at the top, where a run spends its time, is written as JavaScript (its names
+read from the run's, or the console's, and written back whatever happens). Each error carries its line, as before (one
+not SPL's own, the host's, the line the run was at); a library's says where in it. The written JavaScript's own
+names start with `$` (its helpers are plain words, the script's names `v_`), so none meets another.
+
+**The bounds** are work, not a count tuned for a slow interpreter: a run may take 50,000,000 steps (`MAX_STEPS`: a
+statement, a time round a WHILE; about a second), a typed line in THE CONSOLE (a session) 5,000,000 (`MAX_STEPS_LIVE`),
+a host may give its own (`steps`); past it the run stops at the line it reached, `MORE THAN N STEPS`. A REPEAT of
+1,048,576 at most (`MAX_LOOP`), calls 256 deep (`MAX_DEPTH`), 5000 commands, a list or string of 65,536.
+
+**The microcode back end** (the seam). A block of another notation is read by its reader into calls of a library's
+functions, which build a design by the design commands, and the design is compiled to microcode. MANGLE is the first
+(55: its formulas read by `S88Micro.formula`, the parser of the FORMULA node, which compiles to the audio
+microcode; the graph to note microcode by `S88Note.compile`). A general `effect`, `voice` or `mangle` back end takes the numeric subset of the
+IR (`S88Spl.numeric`) and lowers it to the microcode: state, delay lines and filters as functions, loops unrolled. It
+is registered as a block (`S88Spl.block(word, reader)`), so the front end, the editor's colours and errors, and the
+commands that put the design in the song are shared.
+
+**Speed** (2026-12-12; before, the tree walk that awaited every expression; the best of several runs on a busy
+machine, the language alone with a host that does nothing, and after the first run, which also compiles): a loop of
+40,000 sums in a def 50 ms to 0.17 ms (300 times; the first run 162 ms to 8 ms); a sort of 150 numbers by swaps
+(51,000 steps) 42 ms to 0.6 ms (70 times); fib(18) by recursion 10 ms to 0.16 ms (60 times); all 516 genres' scripts,
+each once, 1263 ms to 555 ms (most of what is left: reading each script); the ten demo songs 502 ms to 94 ms. With
+their commands (the screen's own work, most of a run now), all the genres 1224 ms to 591 ms, the songs 809 ms to
+628 ms. Every shipped script makes the same song, the same output, the same steps.
 
 ## 54. SPL 2: the machine written in its own language (2026-12-11, roadmap 5)
 
@@ -7492,13 +7725,17 @@ what 2 adds). Values: numbers, strings, true, false, `none`, lists `[1, 2]` and 
 Parts: `x[i]` (from the end with -1), `x.name`, `x["name"]`, on any value; set with `xs[2] = 5`, `m.name = "A"` (the
 song is never set this way: by its commands only). `+` joins strings and lists. Statements added: `for x in xs [as i]
 ... end` (a list's items, a string's letters, a map's names), `while COND ... end`, `break`, `continue`, `def f(a, b)
-... return x ... end` (at the top; its own names only: no globals; recursion 64 deep), a call alone on a line, and
-`use "name"`: a library's functions, `ui/spl/NAME.spl`, which holds `def` and `use` only. Each time round a loop is a
+... return x ... end` (at the top; its own names only: no globals; recursion 256 deep), a call alone on a line, and
+`use "name"`: a library's functions, `ui/spl/NAME.spl`, which holds `def` and `use` only. A line with a bracket
+still open goes on to the lines below until it closes (a map or a call over many lines; an error is said at the
+line it began on). `fill(default, given)`: a default filled in by what is given, a map field by field (the default's
+fields in its order, then those it lacks in the order given), a list place by place (a place not given is the
+default's), anything else what is given; a copy, the default left as it was. Each time round a loop is a
 scope: a `let` inside is made anew each time. Functions: min max floor ceil round abs sign sqrt pow exp log log2 sin
 cos tan atan2 clamp; len str num type upper lower trim slice join split keys has index push pop range list sort
-reverse sum copy; seed rand randint pick (a random source the same on every run, seeded 88 at the start and by
-`seed(n)`: a script makes the same song every time). A read of the song is a copy all the way down. Bounds: 200000
-steps, 5000 commands, a list or string of 65536, REPEAT 4096, 32 libraries.
+reverse sum copy fill; seed rand randint pick (a random source the same on every run, seeded 88 at the start and by
+`seed(n)`: a script makes the same song every time). A read of the song is a copy all the way down. Bounds (53.1): 50000000
+steps (5000000 a typed line), 5000 commands, a list or string of 65536, REPEAT 1048576, calls 256 deep, 32 libraries.
 
 **The libraries** (`ui/spl/*.spl`, shipped with the screen; fetched by the host's `lib`): `euclid` (the even rhythms:
 `euclid`, `onsets`, `picture`; step for step the demo song's generator). Next: `theory` (scales, chords, voicings, as
@@ -7561,7 +7798,8 @@ taken out):
    tidied by hand. ui/genres.json is now generated: change a genre in its script. Two libraries: `genres`, the words
    (`genre`, `tempo`, `meter`, `key`, `harmony`, `form`, `verse`/`chorus`/`bridge`, `drums` or `lane` a drum,
    `four`, `backbeat`, `offbeats`, `eighths`, `sixteenths`, `spread` (euclid), `themes` or `bassline`/`comp`/
-   `tune`, `drummer`, `bass`, `chair3`, `lead`, `colour`, `rules`, `began`, `placed`), and `grooves`, what many
+   `tune`, `drummer`, `bass`, `chair3` (the keys; `keyplayer` its new name), `lead`, `colour`, `rules`, `began`, `placed`;
+   and, for a genre of yours, `notes`, `tags`, `tempos`, `variation`, `edited`, `vary`, `section`), and `grooves`, what many
    genres share, each named after the first genre that plays it: the 25 named changes (`cycle("HOUSE")`), 40 drum
    patterns (`drums_reggae()`) and 49 sets of themes (`themes_house()`). HOUSE, BREAKBEAT, SWING, DUB and WALTZ are
    tidied by hand to read as scores. Typed commands made for it, the screen's own path (section 49): `design.genre.name`
@@ -7569,13 +7807,25 @@ taken out):
    (sound, who, look, trim, tone), `colour`, `rule` (hold, anchor, walk, glue), `flag`, `origin`, `map`, `kin`.
    `design.genre.script` (SCRIPT, beside FROM THE LIBRARY) opens the genre in DESIGN's SCRIPT tool as its program: the
    factory's own script while the genre is the factory's unchanged, else the genre as it stands
-   (`A.designGenreScript`, the same writer the port used); RUN makes it again. Not yet: the factory's designs. THE LIBRARY's
+   (`A.designGenreScript`, the same writer the port used); RUN makes it again. Not yet: the factory's designs.
+   *The presets done, 2026-12-12: every kind of ui/presets (patches, kits, fx, inserts, chains, mangles, grooves) is
+   SPL, `ui/spl/presets/KIND/*.spl` (patches and kits a script a category; the rest a script each), listed in
+   `ui/spl/presets/index.json` in the files' order. Each script keeps its presets in a list `presets`, each one block:
+   `push(presets, patch({name: ..., cat: ..., patch: {...}}))`, written as what differs from its kind's default in
+   the `presets` library (`patch`, `kit` with its eight `pad`s, `fx`, `insert` with `steps("x.x.")`, `chain`,
+   `mangles`, `groove` with `lanes({K: "x..."})` and `bass_line([[step, note, length, glide, accent]])`), made
+   whole by `fill`. `node tools/presets.js` runs them headless (the language alone, under a second) and writes
+   ui/presets/*.json, the loudness trims of tools/levels.json put on as before; `--check` (tests/presets.test.mjs,
+   tools/check.sh) holds the files to the scripts to the byte; `KIND [NAME]` prints them. The screen still loads the
+   JSON. `--port --force` wrote the scripts from the files once; tools/make_presets.js and tools/patch_depth.js are
+   gone. The files were written again on the way (a stable re-serialization: each preset's fields in its default's
+   order, the patches and kits grouped by category); every preset's values are as they were.* THE LIBRARY's
    themes and drum patterns need no second source: `B.library` (ui/stellate.js) builds them from the genres as
    `ui/genres.json` has them, which the scripts make, a drum pattern once under the first genre that plays it, as
    `grooves` names it; reading `grooves` alone would lose the patterns only one genre plays. Nothing is duplicated.)*
 7. The tests' set-ups as SPL.
 8. The algorithms: the band's composer and the genre machinery, once SPL is fast enough (a run compiled to closures,
-   synchronous between commands).
+   synchronous between commands). *(SPL compiled, 2026-12-12: 53.1. The composer next.)*
 
 ### 54.1 The machine's own scripts opened by name; Tab after a word (2026-12-11, roadmap 1.5)
 
@@ -7854,9 +8104,20 @@ or written, as the block that makes it; MANGLER DESIGN shows it beside the board
   subject a fifth up, the chord's fifth answered a fourth up, after WAIT bars) and CALL (call and response: BARS as
   written, then BARS thinned, softer and lifted).
 
+**The machine's own, written in SPL** (2026-12-12). CHORD, HARMONY, ROLL, ECHO and SPLIT are no longer C++: each is
+its script in `ui/spl/mangles/` (`chord.spl` ...), a block that says `copies = ...` (EMIT, 49), and the machine plays
+that. `node tools/mangle_progs.mjs` compiles the five and writes what the two sides keep: the programs the engine runs
+(`src/stellate88/MangleProgs.h`, `BUILTIN_NOTE_PROGS`; `rewrite` runs a factory CHORD as a USER mangle's program is
+run, its settings as K1..K4) and the designs OPEN THE MACHINE'S opens (`S88Note.PORTS`, in micro-note.js), so a fork
+from FACTORY plays note for note what the factory's does. The glue is the settings: ECHO's PITCH (-12..12) is K4 from
+12 (a knob is 0..127), and on drums 12 (the pad kept); CHORD and HARMONY pass drums by; SPLIT passes live notes by.
+Tables are rows of digits (`digit(54223343, KIND)`: CHORD's tones a kind; ECHO's times in twelfths of a beat), decays
+are FADE. What changed in the sound: their dice are the microcode's (HARMONY's, ROLL's), times and lengths are whole
+twelfths of a step, ROLL's hits soften by DECAY / 2 % a hit (was a square root), CHORD in a scale of other than seven
+notes builds by degrees as in seven (was a fifth), and a copy keeps the note's accent; the goldens moved with them
+(RIVER's ECHO).
+
 **What the note microcode cannot say yet** (each a mangle of the table left in C++):
-- more than one note from one (CHORD, HARMONY whole, ROLL, ECHO, SPLIT): no instruction to send the note so far and
-  carry on (an EMIT), so a program ends in one note or none;
 - another note's fields (JOIN; STRUM's place in its chord): no input for the note before or after, or for a note's
   place among those that start with it and how many they are;
 - a note's slide and accent as things it becomes (SLIDE; VELOCITY's accent flag): OUT has NOTE, VELOCITY, SHIFT and
@@ -7869,8 +8130,14 @@ or written, as the block that makes it; MANGLER DESIGN shows it beside the board
 its line), the seven against the machine's own program, a design written back and read again, and through the
 browser's engine a bar of ACID JAM: EUCLID, SCALE, DROP, THIN and OCTAVE (at 0 and 100) note for note the factory's,
 VELOCITY's accents where the factory's fall, HARMONY VOICE beside the part as HARMONY, CANON, ANSWER and CALL doing
-what they say. `tests/ui/mangles.js` (`mangle-spl:`): the scripts from an empty machine through the real commands,
-the patched graphs against OPEN THE MACHINE'S, a run as one undo step, USE, the page's lints with the block shown.
+what they say; MangleProgs.h and PORTS as the five scripts compile them; each of the five, the factory's and its script
+forked as a USER design, note for note (start, offset, pitch, velocity, length, slide, accent) over 40 random patterns
+and settings on POLY, MONO and DRUMS tracks; and each doing what it says (a TRIAD's three tones, ECHO's eighths each half
+as loud, ROLL's four hits a step, SPLIT's falling pieces). `tests/note.test.mjs`: EMIT's copies (and its 32), DIGIT,
+FADE, the number in B, in the random programs too. `tests/ui/mangles.js` (`mangle-spl:`): the scripts from an empty
+machine through the real commands, the patched graphs against OPEN THE MACHINE'S, a run as one undo step, USE, the
+page's lints with the block shown; the five opened from FACTORY as their scripts' programs, shown as SPL and made
+again from that text, USEd.
 
 ## 56. THE STUDIOS: cards of tools from before the keyboard synthesizer (2026-12-11, roadmap 1b)
 
@@ -8175,3 +8442,192 @@ carry it.
 Tests: `tests/s88gm.cpp` (every program sounds; a few are in tune; the kit maps the GM notes; program changes; the
 card in, out and in again), `tests/gm_card.test.mjs` (the pack's hashes, the pack in the WebAssembly engine; with
 `GM_SF2` set, built again from the SoundFont and compared), `tests/ui/gm.js` (the commands on both screens).
+
+## 59. KEY ZONES: one keyboard, several sounds (2026-12-12)
+
+Paul: *"Think through MIDI input, especially splitting for timbrality. I'd like to attach voices to a range. Probably a
+panel."*
+
+### 59.1 Where a key went before
+
+- **MIDI in** (the plugin's host, a browser's Web MIDI, the native machine's IO-88) reaches `Engine::handleMidi` at its
+  sample in the block. A message on channel *c* goes to every track whose `midiCh` is *c* (track *n* is on channel *n*
+  when made), else, with `follow` on, to the selected track. A DRUMS track's pads are C1 up (36 + pad).
+- **The screen's keys** (the keyboard under the page, A to K, LO-RES's KEYS) played the selected track with
+  `liveNoteOn`, never through a channel.
+- One track a channel: a split or a layer meant a second keyboard, or the host's routing.
+
+### 59.2 The zones
+
+`song.zones`: up to eight. A zone sends the keys from **LOW** to **HIGH** (`lo`, `hi`, 0..127) on a **CHANNEL** (`ch`,
+0 ALL or 1..16), struck between **VEL LOW** and **VEL HIGH** (`vlo`, `vhi`), to a **TRACK** (`t`), moved by
+**TRANSPOSE** (`tr`, -48..48). On a DRUMS track the zone's LOW key is pad 1 (TRANSPOSE does nothing there), so a drum
+zone can sit anywhere on the keyboard. **PEDAL** (`pedal`, on when missing): the sustain pedal reaches the zone's
+track.
+
+- **A split**: zones side by side (BASS 0..59, LEAD 60..127). **A layer**: zones that overlap (LEAD and PAD both 60..127;
+  PAD from VEL LOW 100 comes in only when struck hard). **Channels**: a zone on channel 10 only takes that channel.
+- **A key no zone takes** goes where it went before (59.1): one zone for the bass leaves the rest of the keyboard on the
+  selected track. **No zones** (every song before): nothing changes.
+- **The screen's keys** play as channel 1 (a zone on ALL or 1 takes them); a key no zone takes plays the selected track,
+  as before. NOTES's own keys (hearing a row) play the track, never the zones.
+
+### 59.3 The engine
+
+`Live.cpp`: `keyDown(src, key, vel)` and `keyUp(src, key, rvel)`, src 0 the screen (the `keyIn` command, `C::KeyIn`),
+1..16 a MIDI channel. A key down asks the zones (`zoneRoute`), else the channel's tracks (`channelTracks`), and plays
+each target with `liveNoteOn`, so the track's mangles, its ARP and recording take it as they take any live note.
+
+- **Held keys**: where a key went down is kept (`keyRoutes[src][key]`), and its key up goes there, whatever the zones,
+  the tracks' channels or the selected track became in between: a key is never left hanging, and a key down before the
+  zones changed comes up on its old track. A key struck again (no key up between) lets go of the tracks it no longer
+  plays. ALL NOTES OFF (CC 123, 120) and the transport's ALL OFF forget them.
+- **The channel's messages**: the mod wheel, pitch bend, pressure, CC 5 and 65 (glide) and the pedal reach the tracks on
+  the channel and the tracks of the zones that listen on it; the pedal only those zones with PEDAL on (a track in both
+  is held by it). A key's own pressure goes where the key went. A program change: the tracks on the channel only, so a
+  zone never changes a GM program (58).
+- **Recording**: a key that plays three tracks records into each of the three (each in its own pattern, at its own
+  division), with its length when it comes up or the pedal lets it go.
+- **Sample-accurate**: in the plugin a zone's note starts at its MIDI event's sample; a browser's Web MIDI at the next
+  block, as before.
+- **LEARN**: the last key down, `count << 12 | src << 7 | key`, is in the status (`keyIn`), so the screen sees a key
+  from MIDI in.
+
+### 59.4 The page and the card
+
+- **HI-RES**: KEY ZONES (no tab; the keyboard's piano button under OCT opens it, lit when the song has zones; MIX's tab
+  is lit). The 128 keys with a lane a zone over them in its track's colour; a row a zone: TRACK, LOW and HIGH (typed, or
+  the piano button by each: the next key pressed, on the screen or from MIDI in), CHANNEL, TRANSPOSE, VEL LOW, VEL HIGH,
+  PEDAL, REMOVE; ADD ZONE (the first the whole keyboard for the selected track; then the keys above the top zone, or
+  the top zone split at middle C, so ADD ZONE on BASS then on LEAD is a split), NO ZONES, WEB MIDI (a browser: asks for
+  the computer's MIDI keyboards). Under them, each track's MIDI channel (OFF or 1..16). The keyboard under every page
+  colours a zone's keys along their bottom edge, lights a held key in its zone's track's colour, and a key's tooltip
+  names the tracks it plays.
+- **LO-RES**: ZONES, a card of MORE: the same rows, a zone at a time down the card.
+- Every change is one undo step. A track removed takes its zones with it; a track moved or duplicated, its zones
+  follow it (`ui/os/doc/edits.js`). LOW set past HIGH moves HIGH with it (and the other way; the velocities too).
+
+Commands: `zone.add`, `zone.remove`, `zone.clear`, `zone.track`, `zone.lo`, `zone.hi`, `zone.learn`, `zone.ch`,
+`zone.tr`, `zone.vlo`, `zone.vhi`, `zone.pedal`, `track.midiCh`, `midi.web`; `keys.play` and `keys.note` go through
+`keyIn` (`keys.play` with `own`: the track's own key).
+
+Tests: `tests/s88zones.cpp` (no zones as before; a split; a layer by velocity; a channel; a drum zone's pads; a key no
+zone takes; a key held while the zones come and go comes up where it went; the pedal by zone; the screen's keys;
+recording into each track; a note at its sample), `tests/ui/zones.js` (the page from the keyboard, a split by ADD
+ZONE, keyIn, LEARN from the screen and from MIDI in, the edits, undo, a track removed, the LO-RES card).
+
+Left: a zone's own sustain (now a track's, shared by its zones);
+MIDI out of the zones (a track's notes go out since section 60, the zones' keys as played do not); a browser's Web MIDI still plays the track on channel 1, not the
+selected track, where no zone takes the key (59.1).
+## 50. The filter library: 34 types, by group (2026-12-12)
+
+The ISD-88's filter was six types. It is now 34 (and OFF), each a patch's `filter` number; the first seven keep their
+numbers and their code, so every song and every golden renders as before. The new ones live in
+src/stellate88/FilterLib.{h,cpp} (`isd::XFilter`, one per voice in `isd::Filter`); `filterInfo(m)` gives each its
+name, group, slots, loudness table and SHAPE label, and ui/model.js's `M.FILTER_LIB` mirrors it in the same order.
+
+**The knobs.** Every type reads the same four: CUTOFF, RESONANCE, DRIVE (the voice's, before the filter) and a new
+**SHAPE** (`fshape`, 0..127, 64 the middle), which does what the type says it does; its label on the page is the
+type's own (POLES, MORPH, VOWEL ...), and a type without one shows no SHAPE. FILTER SHAPE is a modulation
+destination (group FILTER, appended to the table, so older songs' routes keep their numbers).
+
+**How they are built.** Zero-delay feedback throughout: trapezoidal integrators solved without a unit delay, the
+loop's nonlinearity applied to the solved value so it stays bounded. Coefficients are worked out once a control
+block (16 samples) and glide across it; a change too small to hear jumps. Maths go through the deterministic
+`s88m::` functions, so native and wasm agree to the bit. The old six stay on the SIMD lanes; every new type runs
+on the scalar path.
+
+| group | types (slots) | technique, and SHAPE |
+|---|---|---|
+| CLASSIC | LOW 12, LOW 24, BAND, HIGH, NOTCH (1 each); LOW 6 (1); HIGH 24, BAND 24 (3); PEAK, TILT (1) | the old ZDF types; one pole; two cascaded state-variable stages; a bell (SHAPE: gain, ±18 dB); a tilt about the cutoff (SHAPE: which way) |
+| LADDERS | ACID 24 (6); LADDER 24 (4); DIODE 24 (3); OTA 24 (3); POLE MIX (3) | the 303 ladder; four saturating transistor stages (SHAPE taps 24, 18, 12, 6 dB); the coupled diode ladder solved as a tridiagonal system, with a high-pass in its loop (SHAPE thins the bass); four OTA stages (SHAPE gives back the bass resonance takes); four poles mixed by an eleven-row table (SHAPE: low 24, band, notch, high 24) |
+| STATE VAR | SVF MORPH (2); SVF 24 (3); MULTI 12 (1); CLIP 12 (2); DUAL 12 (3) | a state-variable filter morphing low, notch, high; two in series, low, band, high; a two-pole whose states diodes clip hard; a two-pole whose resonance goes through a high-pass and a diode clip (SHAPE drives the clip); a high-pass into that clipped low-pass (SHAPE sets the high-pass) |
+| CHARACTER | LPG (2); PHASER (3); SLOPE (3) | a low-pass gate: a vactrol that opens fast and closes slowly, the level with it (SHAPE: how much VCA); 2 to 12 allpass stages with saturated feedback; a low-pass of any steepness, 0 to 24 dB an octave, by fractional shelves |
+| VOCAL | VOWEL (2); THROAT (3) | three formants, A E I O U by SHAPE, CUTOFF moving them; four formant peaks in a row, U O I E A |
+| COMB/RESON | COMB +, COMB - (1); FLANGE (1); RESONATOR (2) | a comb tuned to the cutoff, its loop damped and saturated (SHAPE darkens); its negative, odd harmonics; a short delay mixed in either way; four tuned resonators, harmonic, odd, bar, bell, drum by SHAPE |
+| EXPERIMENTAL | FOLD 24 (6); RING 24 (3); CHAOS (3); FM CUT (1); CRUSH 24 (3) | a ladder at 2x with a wavefolder in its feedback; a ladder whose feedback is ring-modulated at a ratio of the cutoff; two filters moving each other's cutoff; the input moving the cutoff at audio rate; a ladder with its states bit-crushed |
+
+**The price.** A voice pays its filter type's slots (section 22.10: Model.cpp `voiceCost`, `M.voiceCost`), measured
+at about 16 ns a slot on the reference machine (`s88filters bench`). The leveller's loudness tables treat the
+ladders as LOW 24 and ACID as ACID (Mix.cpp `loudnessCompDb`).
+
+**The pickers.** HI-RES SOUND's FILTER pop-up and LO-RES's sheet list the types group by group, under a heading
+each (`K.groupRows`: a heading is not a choice, a row maps back to the type's number); SHAPE sits beside CUTOFF and
+RESONANCE.
+
+**MULTIMODE**, a new insert (appended to the inserts, 24 a slot of its type): any type of the library on a whole
+track or group. CUTOFF, RESONANCE, SHAPE, DRIVE as its four settings, MIX as every insert's; its MODE (`mode`,
+0 = LOW 12 .. 33) is the type, chosen by group (`insert.mode`, which FILTER's LOW, BAND and HIGH use too).
+
+Tests: tests/s88filters.cpp (ctest s88filters: every type at five SHAPEs and two RESONANCEs, finite and bounded under
+noise, an impulse and a cutoff thrown every block or moved at audio rate, silent after, the low-passes passing
+100 Hz and cutting 8 kHz, each type's own promise, mono split to stereo exact); tests/ui (the picker's headings and
+its mapping on both screens, MULTIMODE's MODE).
+
+## 60. MIDI out and the clock: playing other gear, keeping time with it (2026-12-12)
+
+A track can play other gear, and the machine can lead or follow another machine's clock: in a browser through Web
+MIDI, in the plugin through the host.
+
+### 60.1 A track's notes out
+
+- **What goes out** is what the track plays: the notes as they reach the voices (`Engine::noteOn`, after the mangles,
+  the chords and the follow; a live key through its zones and mangles too), so a bake, an ARP or a follow sounds
+  the same on the gear. A note's length is its note-off; a DRUMS track's pads go out from C1 (36 + pad), as MIDI in
+  plays them. MANGLE operators' layers stay in the machine.
+- **The song's**, per track: `midiPort` (0 OFF, 1..4: ports A..D), `midiOutCh` (1..16; the track's number when
+  missing), `midiLocal` (1; 0: LOCAL OFF, the notes go out and the track's own voices never start).
+- **Controllers**, sent where they move, before a note and once a block: MIDI in's bend (±2 semitones) and mod wheel
+  (the screen's on the selected track), and the lanes that are a controller on any gear: LEVEL (CC 7), PAN (10),
+  CUTOFF (74), RES (71), DECAY (75), SEND A (91), SEND B (93).
+- **STOP**, a locate, ALL OFF: every note sent is let go.
+- **The engine** collects a block's events (`Engine::midiOut`: frame, port, bytes), in order, through a long block's
+  pieces (src/stellate88/MidiOut.cpp).
+
+### 60.2 The clock out
+
+`midiOut({clock, offsets})` names the ports the clock goes to. Playing, a tick (F8) every 1/6 of a sixteenth (24 a
+beat) at its frame, following the tempo, the tempo map and the host; PLAY from the top a start (FA); from elsewhere
+the song position (F2, in sixteenths) and a continue (FB); STOP a stop (FC); a jump while playing (a locate, the
+host's loop) stop, song position, continue.
+
+### 60.3 Where it goes
+
+- **The plugin**: its MIDI output (`producesMidi`, NEEDS_MIDI_OUTPUT), every port on it, for the host to route by
+  channel. A port's offset (ms, later only) delays its events, across blocks. The clock's ports and the offsets are in
+  the plugin's state.
+- **A browser** (ui/midi-io.js, made by web-backend.js): the worklet posts each block's events with its frame; each goes
+  to the device its port is set to, sent at the time that frame is heard (the context's output timestamp), moved by
+  the port's offset (earlier too, as far as the audio's latency allows). The devices, offsets and clock are kept in
+  the browser (localStorage `s88.midi`); Web MIDI comes back on by itself if it was on.
+
+### 60.4 The clock in
+
+The source: **INTERNAL** (the machine's), **MIDI** (a browser: another machine's clock, from one input or any) or
+**HOST** (the plugin: `syncToHost`, as before section 60; the page now shows it and sets it).
+
+MIDI clock in (ui/clockin.js) runs in the worklet; the page forwards the clock's messages with their frames. The tempo
+is a straight line fitted through the last beat of ticks (least squares), so jitter of a few ms moves it little;
+a gap of half a second starts the fit again. **LOCK**: half a beat of ticks or more within a quarter of a tick of the
+fit. Start waits for the next tick and plays from 0; continue from the song position; stop holds the place; no tick for
+half a second stops. The engine is given a tempo and a place each block, as a host gives them (`s88_host_clock`): the
+place glides to where the ticks say (the tempo leans at most 4%) and never jumps, since the engine takes a jump for a
+locate; a whole sixteenth out, it goes there at once. The status says `hostClock` while an outside clock leads.
+
+### 60.5 On the screen
+
+The KEY ZONES page is now **MIDI**, three tabs (ZONES by the keyboard still opens it): **ZONES** (section 59), **OUT**
+(each port's DEVICE in a browser, OFFSET MS, CLOCK; each track's OUT port, CH and LOCAL) and **CLOCK** (SOURCE, INPUT,
+the LOCK lamp and the tempo it reads, CLOCK OUT a port). LO-RES's MORE card MIDI has the same three. Commands:
+`midi.tab`, `midi.port`, `midi.offset`, `midi.clock`, `midi.source`, `midi.clockIn`, `track.midiPort`,
+`track.midiOutCh`, `track.midiLocal`; manual: MIX's MIDI OUT and CLOCK.
+
+Tests: tests/s88midiout.cpp (the notes at their frames, channel and port; a pad as a key; LOCAL OFF silent; no port,
+nothing; bend; the clock's start, ticks 1000 frames apart at 120, stop; a host's jump as stop, position, continue; a long
+block's pieces), tests/clockin.test.mjs (jitter, a tempo change, LOCK, start, stop, position, continue, a lost clock,
+never a jump), tests/midi.test.mjs (the WebAssembly engine with a pretend Web MIDI: notes on their channel and time, the
+clock with its port's offset, LOCAL OFF silent, MIDI clock leading the engine), tests/ui/zones.js (the tabs on both
+screens, the lints).
+
+Left: the native machine's IO-88 sends no MIDI out yet; MIDI clock in in the plugin (the host's clock leads there);
+the zones' keys as played are not sent on; channel pressure and poly pressure are not sent.

@@ -210,7 +210,7 @@ C.defs('notes', [
   { id: 'sel.toggle', args: { i: 'int' }, label: 'SELECT A NOTE', icon: 'hand', tip: 'Add the note to the selection, or take it away', when: (c, a) => !!c.pat.notes[a.i], gen: (c, r) => c.pat.notes.length ? { i: rnd(r, c.pat.notes.length) } : null,
     run: (c, a) => { const s0 = sel(c); setSel(c, s0.includes(a.i) ? s0.filter(i => i !== a.i) : s0.concat(a.i)); } },
   { id: 'sel.all', args: {}, label: 'SELECT ALL', icon: 'hand', keys: ['cmd+a'], tip: 'Select every note of the pattern', gen: () => ({}), run: c => { setSel(c, c.pat.notes.map((_, i) => i)); } },
-  { id: 'sel.none', needs: selNeeds, args: {}, whyNot: 'No notes are selected', label: 'SELECT NONE', icon: 'del', keys: ['esc'], requires: ['notes.sel'], tip: 'Let the selection go', gen: () => ({}), run: () => { U.roll.sel = []; } },
+  { id: 'sel.none', needs: selNeeds, args: {}, shadows: ['aud.stop'], whyNot: 'No notes are selected', label: 'SELECT NONE', icon: 'del', keys: ['esc'], requires: ['notes.sel'], tip: 'Let the selection go', gen: () => ({}), run: () => { U.roll.sel = []; } },
   { id: 'sel.nudge', needs: selNeeds, args: { dn: 'int?', ds: 'int?' }, writes: ['tracks.*.patterns'], whyNot: 'Select some notes first', label: 'NUDGE', icon: 'right', keys: ['left', 'right', 'up', 'down', 'shift+left', 'shift+right', 'shift+up', 'shift+down'], requires: ['notes.sel'],
     keyArgs: (c, key) => { const big = /shift/.test(key), d = /left|down/.test(key) ? -1 : 1; return /left|right/.test(key) ? { ds: d * (big ? 16 : 1) } : { dn: d * (big ? (c.drum ? 1 : 12) : 1) }; },
     tip: 'Nudge the selection', gen: (c, r) => r() < 0.5 ? { ds: r() < 0.5 ? -1 : 1 } : { dn: r() < 0.5 ? -1 : 12 }, run: (c, a) => /** @type {RunnableCommand} */ (C.get('sel.move')).run(c, a) },

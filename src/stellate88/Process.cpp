@@ -26,12 +26,14 @@ void Engine::runCommand(const Command& c) {
     // (36), as handleMidi maps them, so a pad's note is 36 + pad (and records pad)
     case Command::LiveNoteOn: liveNoteOn(c.a, screenNote(c.a, c.b), c.c); break;
     case Command::LiveNoteOff: liveNoteOff(c.a, screenNote(c.a, c.b), c.c); break;
+    // a key of the screen's keyboard (section 59): through the KEY ZONES, else on track a as before
+    case Command::KeyIn: if (cur != nullptr) { if (c.c > 0) keyDown(0, c.b, std::clamp(c.c, 1, 127), c.a); else keyUp(0, c.b, c.d, c.a); } break;
     case Command::Queue: queuePattern(c.a, c.b); break;
     case Command::SetCur:
         if (c.a >= 0 && c.a < numTracks) { trk[size_t(c.a)].cur = c.b; trk[size_t(c.a)].queued = -1; trk[size_t(c.a)].barDirty = true; }
         break;
     case Command::Say: say(c.a); break;
-    case Command::AllOff: allOff(); clearLive(); break;
+    case Command::AllOff: allOff(); clearLive(); hushInserts(); break;
     case Command::AllOffSoft: allOffSoft(); clearLive(); break;
     case Command::SetMode:
         if (c.a != mode) { mode = c.a; sceneModeAt = -1; songAt = -1; if (playing) relocate(pos16); }
@@ -304,7 +306,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
                 const PadStrip& ps = kit[size_t(p)].strip;
                 float* pL = &padBuf[size_t((t * 8 + p) * 2 * maxBlock)];
                 float* pR = pL + maxBlock;
-                if (ps.insert.type != INS_OFF && ps.insert.on) padIns[t][p].process(ps.insert, pL, pR, n, clk, hash32(S.seed, uint32_t(t), 0x9AD0u + uint32_t(p)), nullptr, keyOf(ps.insert, pL, pR));
+                if (ps.insert.type != INS_OFF && ps.insert.on && !(insHush[t] && ps.insert.type == INS_USER)) padIns[t][p].process(ps.insert, pL, pR, n, clk, hash32(S.seed, uint32_t(t), 0x9AD0u + uint32_t(p)), nullptr, keyOf(ps.insert, pL, pR));
                 padEqs[t][p].process(ps.eq, pL, pR, n);
                 float ps5[5] = { ps.level, ps.pan, ps.sends[0], ps.sends[1], ps.sends[2] };
                 if (tr.genT) for (int q = 0; q < 5; ++q) ps5[q] = tmove(t, dPad + p * 5 + q, ps5[q]);
@@ -321,7 +323,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
             for (int i = 0; i < numVoices; ++i) { const Voice& v = voices[size_t(t * numVoices + i)]; if (v.age > best) { best = v.age; tctx.note = v.note; } }
         }
         for (int k = 0; k < tr.nInserts; ++k) // up to three inserts in series; each its own dice (the first's as when there was one)
-            if (tr.inserts[size_t(k)].on && dspFits[t][k]) {
+            if (tr.inserts[size_t(k)].on && dspFits[t][k] && !(insHush[t] && tr.inserts[size_t(k)].type == INS_USER)) {
                 const uint32_t dice = k == 0 ? hash32(S.seed, uint32_t(t), 0x1A5u) : hash32(S.seed, uint32_t(t), 0x1A5u + uint32_t(k));
                 const InsertSlot& own = tr.inserts[size_t(k)];
                 { int kt, kp; tctx.side = own.type == INS_VOCODER && keyTap(own, kt, kp) && kt != t ? keyTapBuf(kt, kp) : nullptr; } // (a VOCODER's modulator: its tap)
@@ -415,7 +417,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         float* gR = gL + maxBlock;
         float gr = 0;
         for (int k = 0; k < G.nInserts; ++k)
-            if (G.inserts[size_t(k)].on) {
+            if (G.inserts[size_t(k)].on && !(groupHush && G.inserts[size_t(k)].type == INS_USER)) {
                 groupIns[g][k].process(G.inserts[size_t(k)], gL, gR, n, clk, hash32(S.seed, uint32_t(100 + g), 0x1A5u + uint32_t(k)), &songCtx, keyOf(G.inserts[size_t(k)], gL, gR)); // (the song's key and chord for the pack; no one track's note)
                 gr = std::max(gr, groupIns[g][k].reduction());
             }
@@ -497,6 +499,9 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
 
 void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n, const MidiEvent* midi, int numMidi) {
     const isd::FlushDenormals ftz; // rev B: denormals are zero on the audio thread, whatever the host set
+    // MIDI out (section 60): the whole block's events, collected through its pieces, each at its frame in the whole
+    struct OutScope { Engine& e; explicit OutScope(Engine& x) : e(x) { if (e.procDepth++ == 0) { e.nMout = 0; e.outBase = 0; } } ~OutScope() { if (--e.procDepth == 0) e.outFinish(); } } outScope(*this);
+    const int outBase0 = outBase;
     // long blocks run in pieces
     int done = 0, mi = 0;
     while (n - done > maxBlock) {
@@ -510,7 +515,9 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         if (trackOuts != nullptr) for (int c = 0; c < 2 * numTracks; ++c) to[c] = trackOuts[c] != nullptr ? trackOuts[c] + done : nullptr;
         const float* const iL = inL; const float* const iR = inR;
         if (iL != nullptr) { inL = iL + done; inR = iR + done; }
+        outBase = outBase0 + done;
         process(mainL + done, mainR + done, trackOuts != nullptr ? to : nullptr, maxBlock, local, nl);
+        outBase = outBase0;
         inL = iL; inR = iR;
         done = end;
         if (host.valid) host.pos16 += maxBlock / s16();
@@ -523,7 +530,9 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         if (trackOuts != nullptr) for (int c = 0; c < 2 * numTracks; ++c) to[c] = trackOuts[c] != nullptr ? trackOuts[c] + done : nullptr;
         const float* const iL = inL; const float* const iR = inR;
         if (iL != nullptr) { inL = iL + done; inR = iR + done; }
+        outBase = outBase0 + done;
         process(mainL + done, mainR + done, trackOuts != nullptr ? to : nullptr, n - done, local, nl);
+        outBase = outBase0;
         inL = iL; inR = iR;
         return;
     }
@@ -551,7 +560,9 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
                     if (host.valid) host.pos16 += k / sps;
                     const float* const iL = inL; const float* const iR = inR;
                     if (iL != nullptr) { inL = iL + k; inR = iR + k; }
+                    outBase = outBase0 + k;
                     process(mainL + k, mainR + k, trackOuts != nullptr ? to : nullptr, n - k, local, nl);
+                    outBase = outBase0;
                     inL = iL; inR = iR;
                     return;
                 }
@@ -634,6 +645,8 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
 
     const double sps = s16();
     const double p0 = pos16, p1 = playing ? p0 + n / sps : p0;
+    outClock(p0, p1, sps, n); // ---- MIDI out (section 60): the clock; the tracks' controllers where they moved
+    for (int t = 0; t < S.nTracks; ++t) if (S.tracks[size_t(t)].midiPort > 0) outControls(t);
     spanP0 = p0; spanSps = sps;
     runRamps(n);
     runMotions(n);
@@ -779,6 +792,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     st.masterLR[1] = std::max(st.masterLR[1] * decay, pr);
     st.meters[numTracks] = std::max(st.masterLR[0], st.masterLR[1]);
     st.hostTuned = hostTuned && !S.retuned;
+    st.hostClock = host.valid && syncToHost.load(std::memory_order_relaxed);
     std::snprintf(st.hostTuning, sizeof st.hostTuning, "%s", st.hostTuned ? hostTuneName : "");
     st.slots = 0;
     st.slotsMax = poolSize();

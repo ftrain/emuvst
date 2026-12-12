@@ -24,7 +24,7 @@ interface Program { name: string; patch?: any; kit?: any[] | null }
 interface Track {
   name: string; color?: string; mode: number; patch?: any; kit?: any[] | null; lyric?: string; word?: number;
   level?: number; pan?: number; width?: number; sends?: number[]; mute?: number; solo?: number; padMute?: number; padSolo?: number;
-  patterns: Pattern[]; cur?: number; div?: number; groove?: number; human?: number; snap?: number; midiCh?: number; follow?: string;
+  patterns: Pattern[]; cur?: number; div?: number; groove?: number; human?: number; snap?: number; midiCh?: number; midiPort?: number; midiOutCh?: number; midiLocal?: number; follow?: string;
   insert?: any; inserts?: any[]; decay?: number; dac?: string; tuning?: any; role?: string; programs?: Program[];
   lang?: string; wordsFrom?: number; eq?: any; out?: number; sendPre?: number[]; phase?: number; vid?: number; clips?: any[];
 }
@@ -47,9 +47,11 @@ interface SongData {
   v?: number; name?: string; id?: string; bpm?: number; swing?: number; swingDiv?: number; key?: number; scale?: string; tuning?: any;
   master?: number; tracks: Track[]; tempo?: { bar: number; bpm: number }[]; scenes: Scene[]; sections: Section[]; curScene?: number;
   fx?: SongFx[]; fxOrder?: number[]; fxPin?: number; prog?: { text?: string; bars?: number }; progs?: Prog[]; perform?: any; seed?: number; micro?: MicroProg[];
-  tables?: SongTable[]; band?: any; pron?: Record<string, string>; fold?: any; machine?: any; mix?: SongMix; video?: any; groups?: Group[]; remix?: any; cubes?: any[];
+  tables?: SongTable[]; band?: any; pron?: Record<string, string>; fold?: any; machine?: any; mix?: SongMix; video?: any; groups?: Group[]; remix?: any; cubes?: any[]; zones?: KeyZone[];
 }
 /** a song loaded (S88Schema.migrate's): its effects, its master section and its chord progressions always there */
+/** KEY ZONES (section 59): keys lo..hi on channel ch (0 any), struck vlo..vhi, to track t moved tr; pedal: the sustain pedal reaches it */
+interface KeyZone { t: number; lo: number; hi: number; ch?: number; tr?: number; vlo?: number; vhi?: number; pedal?: number }
 interface Song extends SongData { fx: SongFx[]; mix: SongMix; progs: Prog[] }
 
 /** ui/os/doc/ops.js: window.S88Ops */
@@ -228,6 +230,7 @@ interface S88SchemaApi {
   migrateRaw(input: any): any;
   fold(s: any): any;
   fillInPlace(s: any): any;
+  vidTop(s: any): any;
   [k: string]: any;
 }
 

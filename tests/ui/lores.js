@@ -746,7 +746,7 @@ module.exports = (H, assert) => {
     C.exec('lo.tab', { tab: 'mix' }); view('mix', 'inserts');
     if ((V.inserts(M.song.tracks[t]) || []).length >= 3) C.exec('insert.remove', { t, slot: 2 });
     C.exec('insert.add', { t, type: 'TRANCE GATE' }); const slot = V.inserts(M.song.tracks[t]).findIndex(x => x.type === 'TRANCE GATE'); U.mix.slot = slot; H.frames(1);
-    LO.scrollBy('lo.mx.in', 2000); H.frames(1);
+    LO.scrollBy('lo.mx.in', 2000); LO.scrollBy('lo.mx.in', -64); H.frames(1); // (to the gate, above the AUDITION rows at the end)
     const g = K.hits.find(h => h.cmd === 'insert.gate'); assert(g, 'a gate step on the page');
     const s0 = V.inserts(M.song.tracks[t])[slot].steps; tap(...H.center(g)); assert.notStrictEqual(V.inserts(M.song.tracks[t])[slot].steps, s0, 'the step flipped');
     window.S88Doc.dispatch([O.set(['tracks', t, 'inserts'], before)], { label: 'BACK' });
@@ -985,6 +985,21 @@ module.exports = (H, assert) => {
         reachBy('PHOTO', 'paint.photo.take'); reachBy('PHOTO', 'paint.photo.keep'); reachBy('PHOTO', 'paint.photo.drop', () => C.exec('paint.photo.take'));
       } finally { PT.photo.hold('', null); while (Doc.history.length > h0) V.undo(); H.frames(1); }
     });
+  };
+  // the filter library (section 50) by a finger: its sheet under the groups' headings, SHAPE's row named by the type
+  T['lo-res: SOUND VOICE: the filter type by group, by a finger; SHAPE only for a type with one'] = async () => {
+    const saved = json();
+    await lores(async () => {
+      V.selectTrack(trackOfMode(0)); C.exec('patch.value', { key: 'filter', value: 1 }); tapId('lo.tab.more'); tapId('lo.more.sound'); view('sound', 'voice');
+      const find = () => K.hits.find(h => h.cmd === 'patch.value' && (h.args || {}).key === 'filter' && h.h >= 20 && h.y >= 20 && h.y + h.h <= 190);
+      H.frames(2); for (let k = 0; k < 20 && !find(); ++k) { H.drag(160, 160, 160, 110, 6, touch); H.wait(400); H.frames(2); }
+      const h = find(); assert(h, 'the filter row'); assert(!K.hits.some(q => (q.args || {}).key === 'fshape'), 'LOW 12: no SHAPE');
+      tap(...H.center(h)); assert.strictEqual(U.lo.sheet && U.lo.sheet.kind, 'pick', 'its sheet');
+      const heads = LO.sheetDef(U.lo.sheet).items.filter(x => x.head).map(x => x.head || x.label); assert(heads.length >= 7, 'the groups\' headings: ' + heads);
+      row('LADDER 24'); assert.strictEqual(V.patch().filter, M.FILTERS.indexOf('LADDER 24'), 'chosen by a finger'); H.frames(2);
+      while (window.S88Doc.canUndo() && json() !== saved) V.undo();
+    });
+    assert.strictEqual(json(), saved, 'back to the start');
   };
   return T;
 };

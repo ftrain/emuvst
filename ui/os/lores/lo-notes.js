@@ -191,7 +191,7 @@ function roll(r, wordT = false) { // (wordT: the WORDS view, spec 21.x: the note
     down: () => { U.lo.vy = 0; /** @type {KitDrag} */ (K.drag).lt = K.now(); },
     move: (mx, my, dx, dy) => { const d = /** @type {KitDrag} */ (K.drag), tm = K.now(), dt = Math.max(16, tm - (d.lt || tm)); U.lo.sy = clamp(U.lo.sy + dy / rh, 0, maxR); U.lo.vy = 0.5 * U.lo.vy + 0.5 * (dy / rh / dt); d.lt = tm; },
     up: (mx, my, d) => { if (d && d.moved) { if (Math.abs(U.lo.vy) < 0.002) { U.lo.vy = 0; U.lo.sy = Math.round(U.lo.sy); } C.exec('lo.scroll', { axis: 'y', to: U.lo.sy }); U.lo.vy = U.lo.vy || 0; } },
-    click: (mx, my, d) => { if (d && d.moved) return; const n = rows[rowAt(my)]; C.exec('keys.play', { n, vel: 100, tap: true }); },
+    click: (mx, my, d) => { if (d && d.moved) return; const n = rows[rowAt(my)]; C.exec('keys.play', { n, vel: 100, tap: true, own: true }); },
     wheel: dd => C.exec('lo.scroll', { axis: 'y', to: clamp(Math.round(U.lo.sy) + dd, 0, maxR) }) });
   // the grid: DRAW: a tap draws or takes away; a drag from empty draws a longer note; a drag of a note moves it.
   // SELECT: a tap chooses a note (again: not); a drag of a chosen one moves them all; a drag from empty boxes them

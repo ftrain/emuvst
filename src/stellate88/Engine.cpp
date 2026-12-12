@@ -285,6 +285,7 @@ int Engine::noteOn(int t, int note, int vel, int flags, int prog, int u, int ut,
     // every operator lifted into a MANGLE's layer: the track's own sound has nothing left to play (its layers play)
     if (tr.mode != MODE_DRUMS && tr.sound(pg).cost == 0 && !tr.layersOf(pg).empty()) return -1;
     if (noteLog != nullptr && noteLog->size() < noteLog->capacity()) noteLog->push_back({ playing ? pos16 : -1.0, t, note, vel, flags });
+    if (!outNoteOn(t, note, vel)) return -1; // (MIDI out, section 60: LOCAL OFF, other gear plays it)
     Voice* vs = &voices[size_t(t * numVoices)];
     {   // what it sings (start and retarget read it); a breath: the singer rests, the line is let go
         TrackRt& rt = trk[size_t(t)];
@@ -466,6 +467,7 @@ void Engine::makeRoom(int t, int need, int keep) {
 
 void Engine::noteOff(int t, int note, int rvel) {
     if (cur == nullptr || t < 0 || t >= numTracks) return;
+    outNoteOff(t, note, rvel);
     const Track& tr = cur->song.tracks[size_t(t)];
     if (tr.mode == MODE_DRUMS) return;
     for (int i = 0; i < numVoices; ++i) {
@@ -575,10 +577,20 @@ void Engine::stutter(bool on, int len, float mix) {
 }
 
 void Engine::allOff() {
+    outNotesOff();
     for (auto& v : voices) v.on = false;
     for (auto& v : ghosts) v.on = false;
 }
-void Engine::allOffSoft() { for (auto& v : voices) if (v.on) release(v, false); }
+void Engine::hushInserts() {
+    for (int t = 0; t < numTracks; ++t) {
+        insHush[t] = true;
+        for (auto& f : inserts[t]) f.reset();
+        for (auto& f : padIns[t]) f.reset();
+    }
+    groupHush = true;
+    for (auto& g : groupIns) for (auto& f : g) f.reset();
+}
+void Engine::allOffSoft() { outNotesOff(); for (auto& v : voices) if (v.on) release(v, false); }
 
 void Engine::say(int t) {
     if (cur == nullptr || t < 0 || t >= numTracks) return;

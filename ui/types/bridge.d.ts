@@ -149,12 +149,15 @@ interface S88Model {
   sampleRate(): number; stepSamples(): number;
   play(): Promise<any>; stop(): Promise<any>;
   noteOn(t: number, note: number, vel?: number): Promise<any>; noteOff(t: number, note: number): Promise<any>;
-  liveNoteOn(t: number, note: number, vel?: number): Promise<any>; liveNoteOff(t: number, note: number): Promise<any>;
+  liveNoteOn(t: number, note: number, vel?: number): Promise<any>; liveNoteOff(t: number, note: number): Promise<any>; keyIn(t: number, key: number, vel?: number): Promise<any>;
   allOff(): Promise<any>; allOffSoft(): Promise<any>;
   say(t: number): Promise<any>;
   select(t: number): Promise<any>;
   settings(o?: object | null): Promise<any>;
   enableMidi(): Promise<any>;
+  midiPorts(): { inputs: { id: string, name: string }[], outputs: { id: string, name: string }[] };
+  midiSetup(c: { out?: string[], offset?: number[], clock?: number[], src?: number, clockIn?: string }): unknown;
+  midiClock(): { lock: boolean, bpm: number, playing: boolean } | null;
   queuePattern(t: number, p: number): Promise<any>;
 
   // scenes and perform

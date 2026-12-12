@@ -462,9 +462,25 @@ K.pick = (id, x, y, w, h, /** @type {Bound<PickOpts, 'opts' | 'get' | 'set'>} */
   const set = i => { if (i !== o.get()) o.set(i); };
   K.destMark(o.dest, x + w - 10, y - 3);
   return K.region(x, y, w, h, { id, cursor: 'finger', tip: destTip(o), dest: o.dest, kind: 'pick', opensMenu: true, get: o.get, nopts: o.opts.length, cmd: o.cmd, args: o.args,
-    down: () => { if (open) { K.menu = null; return; } K.openMenu(id, bx, y + h + 1, Math.max(bw, o.menuW || 0), o.opts, o.get(), set, o.cols, o.cmd); },
+    down: () => { if (open) { K.menu = null; return; } const g = K.groupRows(o.opts); if (!g) { K.openMenu(id, bx, y + h + 1, Math.max(bw, o.menuW || 0), o.opts, o.get(), set, o.cols, o.cmd); return; }
+      K.openMenu(id, bx, y + h + 1, Math.max(bw, o.menuW || 0), g.rows, g.map.indexOf(o.get()), i => { if (g.map[i] >= 0) set(g.map[i]); }, o.cols, o.cmd); },
     wheel: d => set(clamp(o.get() - d, 0, o.opts.length - 1)),
     dbl: o.def !== undefined ? () => { K.menu = null; set(/** @type {number} */ (o.def)); } : null, set });
+};
+// a pop-up whose options carry a group (the filter's types: section 50): the menu lists them group by group, in the order
+// the groups first appear, under a heading each (a group '' has none); rows and, for each row, the option it is (-1 a heading)
+K.groupRows = (/** @type {MenuOpt[]} */ opts) => {
+  /** @param {MenuOpt} op */
+  const gOf = op => typeof op === 'object' && op ? op.group : undefined;
+  if (!opts.some(op => gOf(op))) return null;
+  /** @type {string[]} */ const order = [];
+  opts.forEach(op => { const g = gOf(op) || ''; if (!order.includes(g)) order.push(g); });
+  /** @type {MenuItem[]} */ const rows = []; /** @type {number[]} */ const map = [];
+  for (const g of order) {
+    if (g) { rows.push({ sep: true, label: g }); map.push(-1); }
+    opts.forEach((op, i) => { if ((gOf(op) || '') === g) { rows.push(/** @type {MenuItem} */ (typeof op === 'string' ? { label: op } : op)); map.push(i); } });
+  }
+  return { rows, map };
 };
 // a menu from a button (an action list): items [{label, icon, tip, act} or {cmd, args} (a command: its label, icon
 // and tooltip from the registry)]. o.cmd names the command that opens it (a 'menu.*' command: run with {open}).
@@ -589,8 +605,9 @@ K.bar = (id, x, y, w, h, /** @type {Bound<BarOpts, 'get' | 'set' | 'min' | 'max'
     dbl: o.def !== undefined && !o.touch ? () => put(/** @type {number} */ (o.def), true) : null }); // (a finger: the long press offers RESET, lo-frame.js; two quick taps are two taps)
 };
 // a value control's set from C.bind (set(v)): only when it changes (the release sets what the last move set: nothing)
+// (get and set taken now: Object.assign(o, { set: K.onChange(o) }) wraps o's own set, never itself, which recursed)
 /** @param {{ get: () => number, set: (v: number) => void }} o @returns {(v: number) => void} */
-const onChange = o => nv => { if (nv !== o.get()) o.set(nv); };
+const onChange = o => { const get = o.get, set = o.set; return nv => { if (nv !== get()) set(nv); }; };
 K.onChange = /** @type {S88KitApi['onChange']} */ (onChange); // (its control has get and set)
 
 // ======================================================================= the bar-slider
@@ -603,9 +620,22 @@ K.slider = (id, x, y, w, h, /** @type {Bound<SliderOpts, 'get' | 'set' | 'min' |
   const lw = o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0, vw = o.vw === 0 ? 0 : (o.vw || 40), off = ghosted(o), v = o.get();
   if (o.label) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, off ? K.GHOST.ink : 'ink');
   const sx = x + lw, sw = w - lw - (vw ? vw + 4 : 0), bh = Math.min(12, h - 2), ty = y + Math.round((h - bh) / 2);
-  if (vw) K.label(id + '.v', x + w - vw, y + h / 2, vw, o.fmt ? o.fmt(v) : String(v), off ? K.GHOST.ink : 'ink', 'ui', 'right');
+  if (vw && o.typed && !off) typedValue(id + '.t', x + w - vw, y, vw, h, o, v);
+  else if (vw) K.label(id + '.v', x + w - vw, y + h / 2, vw, o.fmt ? o.fmt(v) : String(v), off ? K.GHOST.ink : 'ink', 'ui', 'right');
   return K.bar(id, sx, ty, sw, bh, Object.assign(bo, { label: null, text: false, hit: [sx - 3, y, sw + 6, h] }));
 };
+// o.typed: the value after the bar is a number to type (a click opens it, Enter keeps it, Escape cancels), as a
+// design's node settings are
+/** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {Bound<SliderOpts, 'get' | 'set' | 'min' | 'max'>} o @param {number} v */
+function typedValue(id, x, y, w, h, o, v) {
+  if (K.edit && K.edit.id === id) { const r = K.textField(id, x, y, w, h, K.edit.o); r.cmd = o.cmd; r.args = o.args; return; }
+  const hv = K.isHover(id);
+  if (hv) G.frame(x, y, w, h, 'g8');
+  K.label(id + '.v', x, y + h / 2, w - 2, o.fmt ? o.fmt(v) : String(v), 'ink', 'ui', 'right');
+  K.region(x, y, w, h, { id, cursor: 'beam', tip: 'Type a value', cmd: o.cmd, args: o.args, get: o.get,
+    click: () => { K.startEdit(id, { get: () => String(+(+o.get()).toPrecision(6)), set: t => { const n = K.parseNum(t, o.fmt) * (/\dK\s*$/i.test(t) ? 1000 : 1); if (isFinite(n)) { const q = clamp(n, o.min, o.max); if (q !== o.get()) o.set(q); } }, upper: false, max: 14, tip: 'Type a value', title: o.label || '' });
+      window.S88Text.selectAll(/** @type {KitEdit} */ (K.edit)); } });
+}
 // (The STELLATE 88 has no knobs and no faders: every value is a bar, K.bar, or a number, K.field.)
 
 // ======================================================================= MUTE and SOLO of a track (one pair everywhere)
@@ -672,7 +702,9 @@ K.textBox = (id, x, y, w, h, /** @type {Bound<TextOpts, 'get' | 'set'>} */ o, mu
   K.sunken(x, y, w, h, ed ? 'white' : o.face || (K.isHover(id) ? 'white' : 'paper'));
   if (ed) G.frame(x + 2, y + 2, w - 3, h - 3, 'selectHi');
   const val = ed ? ed.value : String(o.get() == null ? '' : o.get());
-  const lh = multi ? o.lineH || lineHOf(f) : h, padX = 5, top = multi ? y + 3 : y, vis = multi ? Math.max(1, Math.floor((h - 5) / lh)) : 1;
+  const lh = multi ? o.lineH || lineHOf(f) : h, top = multi ? y + 3 : y, vis = multi ? Math.max(1, Math.floor((h - 5) / lh)) : 1;
+  // code (o.code: SPL's editor): a gutter of line numbers, wide enough for the last
+  const code = multi && o.code ? o.code : null, gw = code ? Math.max(2, String(val.split('\n').length).length) * cw('0') + 8 : 0, padX = 5 + gw;
   // the lines, at the width (narrower by a scroll bar when they overflow)
   let bw = 0, iw = w - padX - 4, lines = TX.layout(val, iw, cw, multi);
   if (multi && lines.length > vis) { bw = K.SB(); iw -= bw; lines = TX.layout(val, iw, cw, multi); }
@@ -702,6 +734,7 @@ K.textBox = (id, x, y, w, h, /** @type {Bound<TextOpts, 'get' | 'set'>} */ o, mu
   G.clip(x + 2, y + 2, w - 4 - bw, h - 4);
   if (!val && o.placeholder && !ed) K.label(id, x + padX, multi ? top + lh / 2 : y + h / 2, w - 10 - bw, o.placeholder, 'g7', f);
   else if (!ed && !multi) { if (o.elide) K.elide(id, x + padX, y + h / 2, w - 10, val, o.ink || 'ink', f); else K.label(id, x + padX, y + h / 2, w - 10, val, o.ink || 'ink', f); } // (a name a person chose: shortened to show, kept whole)
+  else if (code) codeLines(code, val, lines, sc.y, vis, ed, x, y, w - bw, top, lh, gw, x0(), cw, f, o.ink || 'ink');
   else {
     const [a, b] = ed ? TX.range(ed) : [0, 0], ink = o.ink || 'ink';
     for (let r = 0; r < vis; ++r) {
@@ -738,6 +771,57 @@ K.textBox = (id, x, y, w, h, /** @type {Bound<TextOpts, 'get' | 'set'>} */ o, mu
     down: (mx, my, e) => { if (lo && !o.editOf) { if (!K.edit || K.edit.id !== eid) K.startEdit(eid, o); return; } K.textDown(eid, o.editOf && K.edit ? K.edit.o : o, multi, hitAt, mx, my, e); },
     move: lo && !o.editOf ? null : (mx, my) => K.textDrag(eid, hitAt, mx, my) }); // (LO-RES: a drag on the page's field is the page's scroll; the keyboard's field selects)
 };
+// a code area's lines (o.code): the gutter and its numbers, the caret's line, a marked line (an error), the selection,
+// the characters in their kinds' colours, the caret, and the bracket at the caret with its partner. kinds(v): a kind a
+// character (cached here by the value), inks: a colour a kind, marks: { line (from 1): colour }
+/** @type {{ v: string, k: Uint8Array | null, fn: unknown }} */
+const painted = { v: '', k: null, fn: null };
+/** @param {NonNullable<TextOpts['code']>} code @param {string} val @param {TextLine[]} lines @param {number} sy @param {number} vis
+ * @param {KitEdit | null} ed @param {number} x @param {number} y @param {number} w @param {number} top @param {number} lh @param {number} gw
+ * @param {number} x0 @param {CharWidth} cw @param {FontName} f @param {Colour} ink */
+function codeLines(code, val, lines, sy, vis, ed, x, y, w, top, lh, gw, x0, cw, f, ink) {
+  if (painted.v !== val || painted.fn !== code.kinds || !painted.k) Object.assign(painted, { v: val, k: code.kinds ? code.kinds(val) : new Uint8Array(val.length), fn: code.kinds });
+  const kinds = /** @type {Uint8Array} */ (painted.k), inks = code.inks || [], marks = code.marks || {};
+  const [a, b] = ed ? TX.range(ed) : [0, 0];
+  const caretLine = ed ? val.slice(0, ed.caret).split('\n').length : 0;
+  G.fill(x + 2, y + 2, gw - 2, 4000, 'paper2'); G.fill(x + gw, y + 2, 1, 4000, 'g11');
+  // the bracket at the caret (or before it) and its partner, strings and comments skipped
+  /** @type {number[]} */ const lit = [];
+  if (ed && a === b) {
+    const OPEN = '([{', CLOSE = ')]}', at = [ed.caret, ed.caret - 1].find(i => i >= 0 && i < val.length && !kinds[i] && (OPEN + CLOSE).includes(val[i]));
+    if (at != null) { const c = val[at], o = OPEN.indexOf(c), fwd = o >= 0, mate = fwd ? CLOSE[o] : OPEN[CLOSE.indexOf(c)]; let d = 0;
+      for (let i = at; i >= 0 && i < val.length && Math.abs(i - at) < 20000; i += fwd ? 1 : -1) { if (kinds[i]) continue; if (val[i] === c) d++; else if (val[i] === mate && --d === 0) { lit.push(at, i); break; } }
+      if (!lit.length) lit.push(at); }
+  }
+  let ln = val.slice(0, lines[sy] ? lines[sy].s : 0).split('\n').length; // (the line, from 1, of the first row shown)
+  for (let r = 0; r < vis; ++r) {
+    const k = sy + r; if (k >= lines.length) break;
+    const L = lines[k], first = L.s === 0 || val[L.s - 1] === '\n'; if (first && r > 0) ln++;
+    const hy = top + r * lh, cy = hy + lh / 2, mk = marks[ln];
+    if (mk) G.fill(x + gw + 1, hy, w - gw - 3, lh, mk === 'rec' ? 'mPh' : mk);
+    else if (ln === caretLine) G.fill(x + gw + 1, hy, w - gw - 3, lh, 'g13');
+    if (first) { if (mk) G.fill(x + 2, hy, gw - 2, lh, mk); G.rtext(x + gw - 4, cy, String(ln), mk ? 'white' : ln === caretLine ? 'ink' : 'g7', f); }
+    // the selection under the letters
+    if (a < b && b > L.s && a <= L.e) {
+      const sa = Math.max(a, L.s), sb = Math.min(b, L.e), xa = x0 + TX.xOf(val, L, sa, cw), xb = x0 + TX.xOf(val, L, sb, cw) + (b > L.e && L.e < val.length ? 4 : 0);
+      if (xb > xa) G.fill(xa, hy, xb - xa, lh, 'select');
+    }
+    // the letters, a run of one colour at a time
+    let i = L.s, px = 0;
+    while (i < L.e) {
+      const inSel = i >= a && i < b, kd = kinds[i]; let j = i + 1;
+      while (j < L.e && kinds[j] === kd && (j >= a && j < b) === inSel && !lit.includes(j) && !lit.includes(i)) j++;
+      const s = val.slice(i, j), wd = cw(s);
+      if (lit.includes(i)) G.frame(x0 + px - 1, hy, wd + 2, lh, lit.length > 1 ? 'select' : 'rec');
+      if (s.trim()) G.text(x0 + px, cy, s, inSel ? 'white' : inks[kd] || ink, f);
+      px += wd; i = j;
+    }
+  }
+  if (ed && a === b && (K.now() - (ed.t || 0)) % 1000 < 550) {
+    const k = TX.lineOf(lines, ed.caret), r = k - sy;
+    if (r >= 0 && r < vis) G.fill(Math.round(x0 + TX.xOf(val, lines[k], ed.caret, cw)) - 1, top + r * lh + 1, 2, lh - 2, 'select');
+  }
+}
 // a press in a field: it opens (if it was not), the caret at the character pressed; the second press of a double
 // click takes the word, the third the line (a field: all of it); shift extends the selection
 K.textDown = (eid, /** @type {Bound<TextOpts, 'get' | 'set'>} */ o, multi, hitAt, mx, my, e = {}) => {
@@ -1004,14 +1088,27 @@ K.drawDialog = () => {
 };
 
 // ======================================================================= tooltip (after half a second still)
+// A control that runs a command has its docs under its tip (K.docOf: the command's arguments and the manual's words
+// on it, dimmer), except the toolkit's own (a list's row, a menu's item, the scroll). While a field is typed in no
+// tooltip shows, but for a control that asks (o.tipInEdit: the console's list of what a word could be).
+/** @type {((cmd: string) => string) | null} */
+K.docOf = null;
+const PLAIN = /^(list|view|menu|text|dialog|console|lo|tip)\./;
+/** the docs a region's tooltip carries under its tip @param {Region} h */
+K.docLines = h => {
+  if (!K.docOf || !h.cmd || h.noDoc || PLAIN.test(h.cmd)) return [];
+  const d = K.docOf(h.cmd).split('\n'), tip = String(h.tip || '');
+  return d.filter((l, i) => l && !(i === 0 && tip.startsWith(l.replace(/ \(.*\)$/, ''))) && !tip.includes(l));
+};
 K.drawTip = () => {
-  const h = K.hover; if (!h || !h.tip || K.drag || K.tipHide || K.edit) return;
+  const h = K.hover; if (!h || !h.tip || K.drag || K.tipHide || (K.edit && !h.tipInEdit)) return;
   if (K.now() - K.mouse.still < 500) return;
-  const lines = G.wrap(h.tip, 260), w = Math.min(280, Math.max(...lines.map(l => G.tw(l, 'ui'))) + 14), th = lines.length * 14 + 8;
+  const lines = G.wrap(h.tip, 260), n = lines.length; for (const d of K.docLines(h)) lines.push(...G.wrap(d, 260));
+  const w = Math.min(280, Math.max(...lines.map(l => G.tw(l, 'ui'))) + 14), th = lines.length * 14 + 8;
   let x = K.mouse.x + 18, y = K.mouse.y + 26;
   if (x + w > G.W - 4) x = K.mouse.x - w - 8; if (y + th > G.H - 4) y = K.mouse.y - th - 8;
   G.fill(x + 3, y + 3, w, th, 'black'); G.fill(x, y, w, th, 'tip'); G.frame(x, y, w, th, 'ink');
-  lines.forEach((l, i) => G.text(x + 7, y + 4 + 7 + i * 14, l, 'ink', 'ui'));
+  lines.forEach((l, i) => G.text(x + 7, y + 4 + 7 + i * 14, l, i < n ? 'ink' : 'g5', 'ui'));
 };
 
 // ======================================================================= cursors: pixel art, one logical pixel a dot

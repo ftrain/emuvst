@@ -201,13 +201,19 @@ V.trackTools = (x, y, h, ink = 'g11') => {
 function keyboard() {
   const y = 580, h = 40, held = U.keys.held;
   G.fill(0, 576, W, 46, 'g2'); G.fill(0, 576, W, 1, 'black');
-  K.button('kb.dn', 6, y, 22, 18, { cmd: 'keys.octDown', label: '' });
-  K.button('kb.up', 30, y, 22, 18, { cmd: 'keys.octUp', label: '' });
-  K.label('kb.oct', 6, y + 30, 50, 'OCT ' + K.signed(U.oct), 'g11', 'small');
+  K.button('kb.dn', 6, y - 1, 22, 15, { cmd: 'keys.octDown', label: '' });
+  K.button('kb.up', 30, y - 1, 22, 15, { cmd: 'keys.octUp', label: '' });
+  K.label('kb.oct', 6, y + 20, 46, 'OCT ' + K.signed(U.oct), 'g11', 'small');
+  // KEY ZONES (section 59): the page, lit when the song has zones
+  const zs = window.S88App.zones();
+  K.button('kb.zones', 6, y + 26, 46, 15, { cmd: 'go.zones', label: '', icon: 'piano', on: zs.length > 0 || U.page === 'zones', col: 'select' });
   const mx = 58; G.well(mx, y, 14, h, 'well'); const mh = (M.modWheel || 0) * (h - 4); G.fill(mx + 2, y + h - 2 - mh, 10, mh, 't3');
   const wheel = (/** @type {number} */ b) => C.exec('keys.modwheel', { value: Host.clamp((y + h - b) / h, 0, 1) });
   K.region(mx, y, 14, h, { id: 'kb.mod', cursor: 'ns', cmd: 'keys.modwheel', tip: C.tipOf('keys.modwheel'), down: (a, b) => wheel(b), move: (a, b) => wheel(b), dbl: () => C.exec('keys.modwheel', { value: 0 }) });
-  const x0 = 78, base = 36 + 12 + U.oct * 12, nWhite = 42, kw = (W - x0 - 6) / nWhite, drum = V.drum();
+  // AUDITION (os/app/shell.js): LOOP plays a phrase on the track over and over while you edit; under it, what it plays
+  K.button('kb.loop', 78, y, 56, 18, { cmd: 'aud.loop', label: 'LOOP', col: 'amber', ink: 'ink' });
+  K.button('kb.phrase', 78, y + 22, 56, 18, { cmd: 'aud.kind', label: V.AUD_KINDS[V.aud.kind], icon: null, font: 'small' });
+  const x0 = 140, base = 36 + 12 + U.oct * 12, nWhite = 42, kw = (W - x0 - 6) / nWhite, drum = V.drum();
   // a SAMPLE operator's ROOT (section 31): an amber mark on its key; a chop BY KEY marks the keys its slices are on
   const sop = drum ? null : sampleOpShown(), root = sop && V.sampleRoot ? V.sampleRoot(sop) : -1;
   const nsl = sop && sop.slice === -2 ? (sop.slices || []).length : 0;
@@ -222,8 +228,9 @@ function keyboard() {
     const pc = n % 12, white = [0, 2, 4, 5, 7, 9, 11].includes(pc);
     if (!white) { blacks.push([x0 + wi * kw - kw * 0.32, n]); continue; }
     const x = x0 + wi * kw, on = held['k' + n] != null;
-    G.fill(x, y, kw - 1, h, on ? G.TRACK[U.track % 8] : 'paper');
-    G.fill(x, y + h - 3, kw - 1, 3, on ? G.TRACK[U.track % 8] + 'd' : 'g10');
+    const zk = zs.length ? window.S88App.zonesOf(n) : [], kc = G.TRACK[(zk.length ? zk[0].t : U.track) % 8]; // (a key in a zone: the zone's track's colour, its edge too)
+    G.fill(x, y, kw - 1, h, on ? kc : 'paper');
+    G.fill(x, y + h - 3, kw - 1, 3, on ? kc + 'd' : zk.length ? kc : 'g10');
     if (!drum && !M.inScale(n, /** @type {{ key: number, scale: string }} */ (M.song))) G.fill(x + 2, y + h - 10, kw - 5, 4, 'g11');
     if (pc === 0) K.label('kb.c' + n, x + 2, y + h - 12, kw - 3, 'C' + (Math.floor(n / 12) - 1), 'g6', 'small');
     if (root >= 0) mark(n, x, kw - 1);
@@ -234,7 +241,7 @@ function keyboard() {
     keyHit('k' + n, x, y + h * 0.6, kw - 1, h * 0.4, n, y, h);
     wi++;
   }
-  for (const [x, n] of blacks) { const on = held['k' + n] != null; G.fill(x, y, kw * 0.64, h * 0.6, on ? G.TRACK[U.track % 8] : 'ink'); G.fill(x + 1, y + h * 0.6 - 3, kw * 0.64 - 2, 2, on ? 'white' : 'g4'); if (root >= 0) mark(n, x, kw * 0.64); dot(n, x, kw * 0.64, y + 12, 'white'); if (x >= x0) keyHit('k' + n, x, y, kw * 0.64, h * 0.6, n); }
+  for (const [x, n] of blacks) { const on = held['k' + n] != null, zk = on && zs.length ? window.S88App.zonesOf(n) : []; G.fill(x, y, kw * 0.64, h * 0.6, on ? G.TRACK[(zk.length ? zk[0].t : U.track) % 8] : 'ink'); G.fill(x + 1, y + h * 0.6 - 3, kw * 0.64 - 2, 2, on ? 'white' : 'g4'); if (root >= 0) mark(n, x, kw * 0.64); dot(n, x, kw * 0.64, y + 12, 'white'); if (x >= x0) keyHit('k' + n, x, y, kw * 0.64, h * 0.6, n); }
 }
 // the selected sound's SAMPLE operator: the one selected, else the first
 function sampleOpShown() {
@@ -247,7 +254,8 @@ const keyTip = (/** @type {number} */ n) => { const o = sampleOpShown(), tr = /*
   return M.noteName(n) + (n === r ? ', the sample\'s root' : '') + (ns && n >= r && n < r + ns ? ', slice ' + (n - r + 1) : ''); };
 /** @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {number} n @param {number} [vy] @param {number} [vh] @param {string} [key] */
 function keyHit(id, x, y, w, h, n, vy = y, vh = h, key = id) {
-  K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'keys.play', tip: V.drum() ? 'Plays pad ' + ((((n - 36) % 8) + 8) % 8 + 1) : keyTip(n),
+  const zz = window.S88App.zones().length ? window.S88App.zonesOf(n) : []; // (in KEY ZONES: the tracks it plays)
+  K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'keys.play', tip: zz.length ? M.noteName(n) + ' plays ' + [...new Set(zz.map(z => (M.song.tracks[z.t] || {}).name))].join(' and ') : V.drum() ? 'Plays pad ' + ((((n - 36) % 8) + 8) % 8 + 1) : keyTip(n),
     down: (mx, my) => { const vel = Host.clamp(Math.round(40 + (my - vy) / vh * 87), 1, 127); U.keys.held[key] = n; C.exec('keys.play', { n, vel, on: true }); },
     up: () => { if (U.keys.held[key] != null) { C.exec('keys.play', { n, on: false }); delete U.keys.held[key]; } } });
 }
@@ -274,16 +282,21 @@ const conOpts = /** @type {Bound<TextOpts, 'get' | 'set'>} */ ({ get: () => U.co
   onKey: (/** @type {KeyboardEvent} */ e, /** @type {KitEdit} */ ed) => {
     const co = U.console, A = window.S88App, set = (/** @type {string} */ v) => { ed.value = v; ed.caret = ed.anchor = v.length; };
     if (e.key === 'Enter' && !(e.metaKey || e.ctrlKey)) { const v = ed.value; set(''); co.draft = ''; co.hi = -1; C.exec('console.line', { value: v }); return true; }
-    if (e.key === 'Escape') { K.cancelEdit(); co.open = 0; return true; }
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const h = co.hist; if (!h.length) return true;
+    if (e.key === 'Escape') { K.cancelEdit(); co.open = 0; co.tab = null; return true; }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { co.tab = null; const h = co.hist; if (!h.length) return true;
       co.hi = e.key === 'ArrowUp' ? (co.hi < 0 ? h.length - 1 : Math.max(0, co.hi - 1)) : co.hi < 0 ? -1 : co.hi + 1;
       if (co.hi >= h.length) co.hi = -1; set(co.hi < 0 ? '' : h[co.hi].split('\n')[0]); return true; }
-    if (e.key === 'Tab') { const r = A.consoleComplete(ed.value); set(r.text); if (r.list.length) { co.log.push({ k: 'out', s: r.list.slice(0, 40).join('  ') + (r.list.length > 40 ? '  ...' : '') }); co.scroll = 0; } return true; }
+    if (e.key === 'Tab') { set(A.consoleTab(ed.value)); return true; } // (completes, and filters what the word could be until the line is left)
     return false;
   } });
 /** where the console's strip starts while it is open (the screen's foot while it is not): what is over the page above it
  * (a course's card) leaves the log undimmed */
+K.docOf = id => window.S88App.cmdDoc(id); // (a control's tooltip: its command's docs under its tip)
 V.consoleTop = () => U.console.open ? 622 - CON_H - 1 : G.H;
+/** THE CONSOLE's filter (Tab) is on while its line is typed: off the moment the line is left (the field, or LO-RES's card) */
+function consoleTabOff() {
+  const co = U.console; if (co.tab && (U.lo && U.lo.on ? U.lo.card !== 'console' : !(co.open && K.edit && K.edit.id === 'console.field'))) co.tab = null;
+}
 function consoleStrip() {
   const co = U.console; if (!co.open) return;
   const A = window.S88App, y0 = 622 - CON_H, lh = 13, fy = 622 - 26;
@@ -301,7 +314,9 @@ function conDraw(co, A, y0, lh, fy) {
   // the little roll, at the right: the notes about the cursor, and the line being typed over them
   const pv = A.consolePreview(typing), RW = pv ? 220 : 0;
   if (pv) V.consoleRoll(W - RW - 8, y0 + 6, RW, hy - y0 - 18, pv);
-  G.clip(0, y0, W - RW - (RW ? 14 : 0), CON_H);
+  // what the word could be, from the first Tab until the line is left: filtered as it is typed, the one Tab is on lit
+  const flt = A.consoleFilter(typing), LW = flt && flt.list.length ? 200 : 0, lx = W - RW - (RW ? 14 : 8) - LW;
+  G.clip(0, y0, W - RW - (RW ? 14 : 0) - (LW ? LW + 10 : 0), CON_H);
   const log = co.log, end = Math.max(0, log.length - (co.scroll | 0));
   for (let i = Math.max(0, end - rows), r = 0; i < end; ++i, ++r) G.text(8, y0 + 4 + r * lh + lh / 2, log[i].s, conInk[log[i].k] || 'g13', 'small');
   if (hint.error || (pv && pv.error && /^\s*(=|write)\s/.test(typing))) G.text(8, hy, '× ' + (hint.error || pv.error), 'rec', 'small');
@@ -311,7 +326,35 @@ function conDraw(co, A, y0, lh, fy) {
   G.clip(0, fy, pw + 6, 20); G.text(8, fy + 10, pr, 'g13', 'small'); G.unclip();
   K.textField('console.field', 8 + pw, fy, W - 16 - pw, 20, conOpts);
   if (co.focus) { co.focus = 0; if (!K.edit) K.startEdit('console.field', conOpts); }
-  K.region(0, y0, W, fy - y0 - 2, { id: 'console.log', cmd: 'console.line', tip: 'What was typed and what it said: the wheel scrolls it', wheel: (/** @type {number} */ d) => { co.scroll = Math.max(0, Math.min(Math.max(0, log.length - rows), (co.scroll | 0) - Math.sign(d) * 3)); } });
+  const wheel = (/** @type {number} */ d) => { co.scroll = Math.max(0, Math.min(Math.max(0, log.length - rows), (co.scroll | 0) - Math.sign(d) * 3)); };
+  K.region(0, y0, W, fy - y0 - 2, { id: 'console.log', cmd: 'console.line', tip: 'What was typed and what it said: the wheel scrolls it', wheel });
+  // a command the log names at a line's start (help's list): its docs under the pointer
+  for (let i = Math.max(0, end - rows), r = 0; i < end; ++i, ++r) { const m = /^([a-z]\w*(?:\.\w+)+)/.exec(log[i].s), id = m && m[1];
+    if (id && C.get(id)) K.region(8, y0 + 4 + r * lh, G.tw(id, 'small'), lh, { id: 'console.cmd.' + r, cmd: 'console.line', tip: A.cmdDoc(id), tipInEdit: true, keepEdit: true, wheel }); }
+  if (LW && flt) conMatches(co, A, flt, lx, y0 + 6, LW, hy - y0 - 18, lh); // (over the log's region: its rows take the pointer)
+}
+/** the list of what the word could be (Tab's filter): a row each, its docs under the pointer, a click fills it in; on the
+ * page, the controls that run one of them framed
+ * @param {any} co @param {any} A @param {{ word: string, head: string, list: string[], cur: number }} flt @param {number} x @param {number} y @param {number} w @param {number} h @param {number} lh */
+function conMatches(co, A, flt, x, y, w, h, lh) {
+  const L = flt.list, rows = Math.max(1, Math.floor((h - 4) / lh)), more = L.length > rows, show = more ? rows - 1 : rows;
+  const top = flt.cur >= show ? flt.cur - show + 1 : 0, nm = A.consoleNames();
+  G.fill(x, y, w, h, 'black'); G.frame(x - 1, y - 1, w + 2, h + 2, 'g4');
+  G.clip(x, y, w, h);
+  for (let r = 0; r < show && top + r < L.length; ++r) {
+    const k = top + r, it = L[k], ry = y + 2 + r * lh, on = k === flt.cur;
+    if (on) G.fill(x, ry, w, lh, 'g4');
+    G.text(x + 4, ry + lh / 2, it, on ? 'amber' : 'g13', 'small');
+    const tip = C.get(it) ? A.cmdDoc(it) : nm.aliases[it] ? it + ' = ' + nm.aliases[it] : it.endsWith('=') ? 'Give ' + it.slice(0, -1) : 'Fill in ' + it;
+    K.region(x, ry, w, lh, { id: 'console.match.' + k, cursor: 'finger', cmd: 'console.line', tip, tipInEdit: true, keepEdit: true,
+      click: () => { const v = flt.head + it + (/[=.]$/.test(it) ? '' : ' '); co.draft = v; if (K.edit && K.edit.id === 'console.field') { K.edit.value = v; K.edit.caret = K.edit.anchor = v.length; } } });
+  }
+  if (more) G.text(x + 4, y + 2 + show * lh + lh / 2, '+' + (L.length - show) + ' MORE', 'g9', 'small');
+  G.unclip();
+  // (the page's own controls that run one of them: framed, the one Tab is on brighter)
+  if (flt.word.length < 2) return;
+  const want = new Set(L), cur = L[flt.cur], top0 = 622 - CON_H;
+  for (const r of K.hits) if (!r.layer && r.cmd && want.has(r.cmd) && r.y + r.h <= top0 && r.w > 2) G.frame(r.x - 1, r.y - 1, r.w + 2, r.h + 2, r.cmd === cur ? 'white' : 'amber');
 }
 
 // THE CONSOLE's little roll (54): the notes around the cursor, the selection shaded, the cursor a line, the line being
@@ -345,10 +388,12 @@ V.saveSong = async (name) => {
 let lastFrame = 0;
 function draw() {
   K.hits = []; K.panels = []; K.bars = []; K.transient = null;
+  consoleTabOff();
   if (BS && BS.draw()) return; // the start-up screen, while the machine starts (ui/os/hires/boot.js)
   if (V.channel && V.channel.on()) V.channel.step(K.now()); // CHANNEL: the next slot when this one has run (43.12)
   if (V.vid && M.song) { const v0 = performance.now(); V.vid.background(K.now()); V.perf.vid += performance.now() - v0; } // the VSE-88 runs while a song that uses it plays, whatever the page (43.8)
   if (V.vid && V.vid.drawFull && M.song && V.vid.drawFull()) { K.drawCursor(); return; } // VID's FULL SCREEN: the picture alone (43.15)
+  if (M.song && V.auditionWatch) V.auditionWatch(); // (leaving the page stops what it auditions)
   if (V.lo && V.lo.frame()) { if (V.drawDrop) V.drawDrop(); return; } // LO-RES (320 x 200, ui/os/lores/): its own frame, the same commands
   G.begin();
   G.dither(0, 0, W, H, 'desk', 'desk2');

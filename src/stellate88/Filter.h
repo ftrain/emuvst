@@ -13,8 +13,11 @@
 // The mapping is rev A's, unchanged: the caller turns cut (0..127) into Hz as 20 * 2^(c / 127 * 9.8), and res
 // (0..1) into the SVF's damping k = 2 - 1.92 res and the ladders' feedback K = 4.3 res (self-oscillation from
 // about 93%). GRIT (the fixed-point DSP) rounds the SVF's states to 1/2048, as rev A did.
+//
+// Every type after ACID 24 (LOW 6 .. CRUSH 24, spec section 50) is the library's (FilterLib.h): an XFilter, with SHAPE.
 #pragma once
 #include <cmath>
+#include "FilterLib.h"
 #ifndef S88_INLINE
 #if defined(__GNUC__) || defined(__clang__)
 #define S88_INLINE __attribute__((always_inline)) inline
@@ -25,8 +28,6 @@
 
 namespace s88 {
 namespace isd {
-
-enum FilterMode { FILTER_OFF, FILTER_LP12, FILTER_LP24, FILTER_BAND, FILTER_HIGH, FILTER_NOTCH, FILTER_ACID, FILTER_COUNT };
 
 struct Filter {
     int mode = FILTER_OFF;
@@ -40,9 +41,10 @@ struct Filter {
     double s[2][2] = {};  // SVF integrators, per channel
     float z[2][4] = {};   // ladder integrators, per channel
     float nd[2][5] = {};  // ACID: the nodes (input and the four stages) at the last sample, for the stages' gains
+    XFilter xf;           // the library's types (mode >= FILTER_FIRST_X)
 
-    // fc in Hz, res 0..1; ramp: samples to glide over (0: jump, as at a note's start)
-    void set(int m, double fc, double res, double sr, bool gritOn, int ramp = 0);
+    // fc in Hz, res 0..1; ramp: samples to glide over (0: jump, as at a note's start); shape 0..1 (the library's types)
+    void set(int m, double fc, double res, double sr, bool gritOn, int ramp = 0, double shape = 0.5);
     void reset();
     void flush(); // states that have decayed into denormal range go to zero
     void coeffs() { // the mode's own (ACID works its gains out every sample)
@@ -59,6 +61,7 @@ struct Filter {
     }
     S88_INLINE void step() {
         if (left > 0) { g += dg; k += dk; --left; if (mode != FILTER_ACID) coeffs(); }
+        if (mode >= FILTER_FIRST_X) xf.step();
     }
     S88_INLINE void tick(float& L, float& R) {
         step();
@@ -75,13 +78,15 @@ struct Filter {
         s[1][0] = s[0][0]; s[1][1] = s[0][1];
         for (int q = 0; q < 4; ++q) z[1][q] = z[0][q];
         for (int q = 0; q < 5; ++q) nd[1][q] = nd[0][q];
+        if (mode >= FILTER_FIRST_X) xf.split();
     }
-    S88_INLINE float run(int c, float x) {
+    S88_INLINE float run(int c, float in) {
         switch (mode) {
-        case FILTER_LP24: return ladder(c, x);
-        case FILTER_ACID: return acid(c, x);
-        case FILTER_OFF: return x;
-        default: return svf(c, x);
+        case FILTER_LP24: return ladder(c, in);
+        case FILTER_ACID: return acid(c, in);
+        case FILTER_OFF: return in;
+        case FILTER_LP12: case FILTER_BAND: case FILTER_HIGH: case FILTER_NOTCH: return svf(c, in);
+        default: return xf.run(c, in);
         }
     }
 

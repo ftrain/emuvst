@@ -1,0 +1,220 @@
+spl 2
+# PATCHES: STRINGS (13), each written as what differs from patch()'s default
+# (ui/spl/presets.spl). Made into ui/presets/patches.json by node tools/presets.js
+use "presets"
+let presets = []
+
+push(presets, patch({
+  name: "CUBE VIOLIN", cat: "STRINGS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 7, detune: 8, vel: 60, env: {a: 80, s: 92, r: 250}, table: "VIOLIN CUBE", posY: 0,
+        posZ: 40,
+      },
+      {type: "SAMPLE", level: 25, sample: "VIOLIN", vel: 80, env: {a: 0, d: 70, s: 0, r: 40}},
+    ],
+    lfo: [{rate: 87, delay: 350}],
+    mod: [
+      {src: 6, dst: "TABLE X", amt: 62},
+      {src: 5, dst: "TABLE Y", amt: 100},
+      {src: 7, dst: "TABLE Z", amt: 87},
+      {src: 2, dst: "PITCH", amt: 0.67},
+    ],
+  },
+  card: "STRINGS",
+}))
+
+push(presets, patch({
+  name: "CUBE CELLO", cat: "STRINGS",
+  patch: {
+    filter: 0,
+    ops: [
+      {type: "TABLE", pos: 78, detune: 8, vel: 60, env: {a: 100, s: 92}, table: "CELLO CUBE", posY: 0, posZ: 40},
+      {type: "SAMPLE", level: 25, sample: "CELLO", vel: 80, env: {a: 0, d: 70, s: 0, r: 40}},
+    ],
+    lfo: [{rate: 85, delay: 350}],
+    mod: [
+      {src: 6, dst: "TABLE X", amt: 71},
+      {src: 5, dst: "TABLE Y", amt: 100},
+      {src: 7, dst: "TABLE Z", amt: 87},
+      {src: 2, dst: "PITCH", amt: 0.58},
+    ],
+  },
+  card: "STRINGS",
+}))
+
+push(presets, patch({
+  name: "CUBE STRING SECTION", cat: "STRINGS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 59, unison: 2, detune: 8, vel: 60, env: {a: 200, s: 92, r: 500}, table: "STRING SEC CUBE",
+        posY: 0, posZ: 40,
+      },
+      {type: "SAMPLE", level: 0, sample: "STRINGS", vel: 80, env: {a: 0, d: 70, s: 0, r: 40}},
+    ],
+    lfo: [{rate: 85, delay: 350}],
+    mod: [
+      {src: 6, dst: "TABLE X", amt: 39},
+      {src: 5, dst: "TABLE Y", amt: 100},
+      {src: 7, dst: "TABLE Z", amt: 87},
+      {src: 2, dst: "PITCH", amt: 0.17},
+    ],
+  },
+  card: "STRINGS",
+}))
+
+push(presets, patch({
+  name: "CUBE PIZZICATO", cat: "STRINGS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 59, unison: 2, detune: 3, vel: 75, env: {a: 0, d: 900, s: 10, r: 120}, table: "PIZZ CUBE",
+        morph: {on: 1, mode: "ENV", env: {a: 0, d: 600, s: 30, r: 300}, depth: -100, axis: "Z"}, posY: 0, posZ: 127,
+      },
+      {type: "SAMPLE", level: 50, sample: "PIZZICATO", vel: 85, env: {a: 0, d: 60, s: 0, r: 40}},
+    ],
+    mod: [{src: 6, dst: "TABLE X", amt: 39}, {src: 5, dst: "TABLE Y", amt: 100}],
+  },
+  card: "STRINGS",
+}))
+
+push(presets, patch({
+  name: "STRING SECTION", cat: "STRINGS",
+  patch: {
+    cut: 79, keytrack: 45, fenv: 12, menv: {a: 150, d: 1500, s: 60, r: 600}, panMode: 3, width: 35,
+    ops: [{type: "SAMPLE", sample: "STRINGS", vel: 45, env: {a: 120, d: 2500, s: 90, r: 600}}],
+    lfo: [
+      {rate: 86, delay: 500, depth: 32},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 2, dst: "PITCH", amt: 1.04}, {src: 5, dst: "CUTOFF", amt: 20}, {src: 7, dst: "LFO 1 AMOUNT", amt: 68}],
+  },
+}))
+
+push(presets, patch({
+  name: "SLOW STRINGS", cat: "STRINGS",
+  patch: {
+    cut: 80, keytrack: 45, fenv: 10, menv: {a: 500, d: 3000, s: 60, r: 1200}, panMode: 3, width: 35,
+    ops: [{type: "SAMPLE", sample: "SLOW STRINGS", vel: 45, env: {a: 500, d: 3000, s: 90, r: 1200}}],
+    lfo: [
+      {rate: 84, delay: 500, depth: 0},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 16}, {src: 2, dst: "PITCH", amt: 1.04}, {src: 7, dst: "LFO 1 AMOUNT", amt: 100}],
+  },
+}))
+
+push(presets, patch({
+  name: "TREMOLO STRINGS", cat: "STRINGS",
+  patch: {
+    cut: 88, keytrack: 45, fenv: 10, menv: {a: 80, d: 1500, s: 60, r: 600}, panMode: 3, width: 35,
+    ops: [{type: "SAMPLE", sample: "TREMOLO STRINGS", vel: 45, env: {a: 80, d: 2500, s: 90, r: 600}}],
+    lfo: [
+      {rate: 84, delay: 400, depth: 0},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 18}, {src: 2, dst: "PITCH", amt: 0.83}, {src: 7, dst: "LFO 1 AMOUNT", amt: 100}],
+  },
+}))
+
+push(presets, patch({
+  name: "SOLO VIOLIN", cat: "STRINGS",
+  patch: {
+    cut: 81, keytrack: 40, fenv: 12, menv: {a: 60, d: 800, s: 60, r: 400}, glide: 40, glideMode: 1,
+    ops: [{type: "SAMPLE", sample: "VIOLIN", env: {a: 60, d: 2500, s: 90, r: 400}}],
+    lfo: [
+      {rate: 87, delay: 350, depth: 33},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 2, dst: "PITCH", amt: 1.25}, {src: 5, dst: "CUTOFF", amt: 22}, {src: 7, dst: "LFO 1 AMOUNT", amt: 67}],
+  },
+}))
+
+push(presets, patch({
+  name: "FIDDLE", cat: "STRINGS",
+  patch: {
+    cut: 97, keytrack: 40, fenv: 12, menv: {a: 20, d: 600, s: 60},
+    ops: [{type: "SAMPLE", sample: "FIDDLE", env: {a: 20, d: 2000, s: 90}}],
+    lfo: [
+      {rate: 87, delay: 300, depth: 27},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 2, dst: "PITCH", amt: 1.25}, {src: 5, dst: "CUTOFF", amt: 22}, {src: 7, dst: "LFO 1 AMOUNT", amt: 73}],
+  },
+}))
+
+push(presets, patch({
+  name: "CELLO", cat: "STRINGS",
+  patch: {
+    cut: 75, keytrack: 35, fenv: 12, menv: {a: 80, d: 800, s: 60, r: 500},
+    ops: [{type: "SAMPLE", sample: "CELLO", env: {a: 80, d: 2500, s: 90, r: 500}}],
+    lfo: [
+      {rate: 85, delay: 400, depth: 50},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 2, dst: "PITCH", amt: 1.25}, {src: 5, dst: "CUTOFF", amt: 20}, {src: 7, dst: "LFO 1 AMOUNT", amt: 50}],
+  },
+}))
+
+push(presets, patch({
+  name: "SYNTH STRINGS", cat: "STRINGS",
+  patch: {
+    cut: 91, keytrack: 40, fenv: 10, menv: {a: 200, d: 2500, s: 70, r: 1000}, panMode: 3,
+    ops: [
+      {type: "SAMPLE", sample: "SYNTH STRINGS", vel: 40, env: {a: 200, d: 2500, s: 90, r: 1000}},
+      {
+        type: "TABLE", level: 40, unison: 2, detune: 15, vel: 40, env: {a: 300, d: 2500, s: 85, r: 1000},
+        table: "STRINGS",
+      },
+    ],
+    lfo: [
+      {rate: 84, delay: 400, depth: 0},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 14}, {src: 2, dst: "PITCH", amt: 0.83}, {src: 7, dst: "LFO 1 AMOUNT", amt: 100}],
+  },
+}))
+
+push(presets, patch({
+  name: "BOWED STRING", cat: "STRINGS",
+  patch: {
+    cut: 86, keytrack: 40, fenv: 10, menv: {a: 150, d: 1500, s: 60, r: 600},
+    ops: [{type: "PLUCK", wave: 3, pos: 100, env: {a: 150, d: 3000, s: 85, r: 600}, damp: 96}],
+    lfo: [
+      {rate: 86, delay: 300, depth: 47},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 2, dst: "PITCH", amt: 1.25}, {src: 5, dst: "CUTOFF", amt: 16}, {src: 7, dst: "LFO 1 AMOUNT", amt: 53}],
+  },
+}))
+
+push(presets, patch({
+  name: "ROSIN STRING", cat: "STRINGS",
+  patch: {
+    ops: [{type: "PHYS", wave: 2, pos: 64, env: {a: 60, d: 500, s: 100, r: 250}, posY: 30, posZ: 0, dens: 50}],
+    lfo: [{rate: 86, delay: 300}],
+    mod: [{src: 2, dst: "PITCH", amt: 0.42}, {src: 5, dst: "TABLE X", amt: 25}, {src: 7, dst: "TABLE Y", amt: 30}],
+  },
+  note: "a bow sticking and slipping on a string",
+}))

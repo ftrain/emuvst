@@ -1,14 +1,13 @@
 // STELLATE 88: LO-RES MOTION and SOLID (docs/STELLATE88.md 43.33, 43.34; HI-RES's, os/hires/pages/v-motion.js). Two
 // views of VID for a finger: the stage (HI-RES's own: a drag does what the tool says) across the top held upright, on
-// the left on its side; beside or under it the rows: the scene, the shapes to add (MOTION's flat ones, SOLID's
-// solids), the shape picked, the tools, the timeline's cursor and keys, the shape's settings and its pose at the
+// the left on its side; beside or under it the rows: the scene, the shapes to add (MOTION's flat ones; SOLID's
+// LIBRARY, which while open takes the rows: its folder, the words to find, the items as pictures), the shape picked, the tools, the timeline's cursor and keys, the shape's settings and its pose at the
 // cursor, then the scene (its length, where it plays; on SOLID the camera and the lights) and what it costs the chip.
 // lo-vid.js adds the views (LO.motionView) and their commands (LO.MOTION_COVERS, LO.SOLID_COVERS).
 (function () {
 'use strict';
 const M = window.S88, K = window.S88K, V = window.S88V, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
-const A = window.S88App, MA = A.motion, MO = window.S88Motion;
-LO.EXCLUDE['motion.tab'] = "HI-RES's panel shows THE SCENE or THE SHAPE: LO-RES lists both, one under the other";
+const A = window.S88App, MA = A.motion, MO = window.S88Motion, LIB = window.S88SolidLib;
 // ---- rows
 const blank = { label: '' };
 // (LO-RES draws an icon only from its own two-dot drawing, 24 px)
@@ -34,11 +33,48 @@ const rowsOf = (/** @type {any[]} */ cells, /** @type {number} */ per) => { cons
 const perRow = (/** @type {number} */ w, /** @type {number} */ min) => Math.max(2, Math.floor((w - K.SB() - LO.GAP + 2) / (min + 2)));
 /** a setting or a number of the pose: a choice as a list, a number as a bar */
 const control = (/** @type {string} */ cmd, /** @type {any} */ q) => q.list ? pick(cmd, { key: q.key }, q.label) : bar(cmd, { key: q.key }, q.label, q.min, q.max);
+// CHANNEL: a channel moved whole, its place, size and turn (HI-RES's CHANNEL tab); the stage shows it while picked
+const VB = (/** @type {string} */ cmd, /** @type {number} */ ch, /** @type {string} */ label, /** @type {number} */ min, /** @type {number} */ max) => bar(cmd, { ch }, label, min, max);
+function layerRows(/** @type {number} */ w) {
+  const s = M.song, i = A.vid.ui().sel | 0;
+  return [{ head: 'CHANNEL ' + (i + 1) + ' · ' + A.vid.get(s, i, 'gen') }, ...rowsOf([0, 1, 2, 3].map(ch => btn('vid.sel', { ch }, String(ch + 1), { on: i === ch })), w < 150 ? 2 : 4),
+    VB('vid.x', i, 'X', -320, 320), VB('vid.y', i, 'Y', -200, 200), VB('vid.zoom', i, 'SIZE', 32, 1024), VB('vid.eye', i, 'DEPTH', 64, 1024),
+    VB('vid.rotX', i, 'TILT', -360, 360), VB('vid.rotY', i, 'TURN', -360, 360), VB('vid.rotZ', i, 'SPIN', -360, 360), btn('motion.home', { ch: i }, 'RESET')];
+}
+// SOLID's LIBRARY: CLOSE and IMPORT, the folder, the words to find, then the items as pictures, a few a row; a tap adds one
+/** @type {Map<string, RgbaCanvas | null>} */ const pics = new Map();
+let madeAt = 0, made = 0;
+function libRows(/** @type {number} */ w) {
+  const u = MA.ui(), items = /** @type {{ id: string, name: string, folder: string }[]} */ (MA.libItems()), per = Math.max(2, Math.floor((w - K.SB() - LO.GAP) / 92)), out = /** @type {any[]} */ ([]);
+  out.push({ row: [btn('solid.lib', { on: 0 }, 'CLOSE'), btn('solid.import', {}, 'IMPORT')] }, pick('solid.folder', {}, 'FOLDER'), { field: 'solid.find', args: {}, max: 16, upper: true },
+    { text: (u.q ? 'FOUND ' : '') + items.length + (items.length === 1 ? ' SOLID' : ' SOLIDS') + (u.q ? '' : ' IN ' + LIB.FOLDERS[u.folder | 0]), col: 'g5' });
+  for (let k = 0; k < items.length; k += per) {
+    const some = items.slice(k, k + per);
+    out.push({ h: 72, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ ww, /** @type {number} */ h) => {
+      const G = window.S88G, cs = K.cols(x, ww, some.map(() => '1fr').concat(Array(per - some.length).fill('1fr')), LO.GAP), now = K.now();
+      if (now !== madeAt) { madeAt = now; made = 0; }
+      some.forEach((it, j) => {
+        const [tx, tw] = cs[j], pw = Math.min(tw - 4, 72), ph = Math.round(pw * 0.75);
+        G.fill(tx, y, tw, h, 'g12'); G.frame(tx, y, tw, h, 'g8');
+        let pic = pics.get(it.id);
+        if (pic === undefined && (LIB.thumbReady(it.id, 72, 54) || made < 3)) { made++; const c = G.rgbaCanvas(72, 54); if (c) c.put(LIB.thumb(it.id, 72, 54)); pic = c; pics.set(it.id, pic); }
+        if (pic) G.image(pic.canvas, tx + Math.floor((tw - pw) / 2), y + 2, pw, ph);
+        K.elide('lo.so.lib.name.' + (k + j), tx + 2, y + h - 8, tw - 4, it.name, 'ink', 'small', 'center');
+        K.region(tx, y, tw, h, { id: 'lo.so.lib.' + (k + j), cursor: 'finger', cmd: 'solid.add', args: { item: it.id }, tip: it.name + ', ' + it.folder.toLowerCase() + '. A tap adds it', click: () => C.exec('solid.add', { item: it.id }) });
+      });
+      return null;
+    } });
+  }
+  return out;
+}
 function rows(/** @type {boolean} */ solid, /** @type {number} */ w) {
-  const s = M.song, sc = MA.scene(s), sh = MA.shape(s), out = /** @type {any[]} */ ([pick('motion.scene', {}, 'SCENE')]);
+  const s = M.song, sc = MA.scene(s), sh = MA.shape(s), out = /** @type {any[]} */ ([{ row: (sc ? ['SCENE', 'SHAPE', 'CHANNEL'] : ['SCENE', 'CHANNEL']).map(key => btn('motion.tab', { key }, key)) }]);
+  if (MA.tabNow(s) === 'CHANNEL') return out.concat(layerRows(w));
+  out.push(pick('motion.scene', {}, 'SCENE'));
   if (!sc) return out.concat([btn('motion.new', {}, 'NEW SCENE'), { text: solid ? 'SOLIDS ON A STAGE, TURNED BY KEYS' : 'SHAPES ON A STAGE, MOVED BY KEYS', col: 'g5' }]);
-  const kinds = solid ? MO.SOLIDS : MO.KINDS, add = solid ? 'solid.add' : 'motion.add';
-  out.push({ head: solid ? 'ADD A SOLID' : 'ADD A SHAPE' }, ...rowsOf(kinds.map((/** @type {string} */ kind) => btn(add, { kind }, kind)), Math.min(4, perRow(w, 60))));
+  if (solid && MA.ui().lib) return out.concat(libRows(w));
+  if (solid) out.push({ head: 'ADD A SOLID' }, { row: [btn('solid.lib', {}, 'LIBRARY'), btn('solid.import', {}, 'IMPORT')] });
+  else out.push({ head: 'ADD A SHAPE' }, ...rowsOf(MO.KINDS.map((/** @type {string} */ kind) => btn('motion.add', { kind }, kind)), Math.min(4, perRow(w, 60))));
   if (sc.shapes.length) out.push({ head: 'THE SHAPE' }, pick('motion.pick', {}, 'SHAPE'), { row: [btn('motion.del', {}, 'REMOVE'), btn('motion.raise', { d: -1 }, 'BEHIND'), btn('motion.raise', { d: 1 }, 'IN FRONT')] });
   out.push({ head: 'A DRAG ON THE STAGE' }, { row: MA.TOOLS.map((/** @type {string[]} */ t) => btn('motion.tool', { key: t[0] }, t[1])) });
   out.push({ head: 'THE TIMELINE: ' + MA.timeText(MA.at(s)) }, keysRow(sc, sh), bar('motion.at', {}, 'CURSOR', 0, MO.len(sc)));
@@ -70,12 +106,16 @@ LO.motionView = (/** @type {{x: number, y: number, w: number, h: number}} */ b, 
   LO.form(solid ? 'lo.so' : 'lo.mo', r, rows(solid, r.w), { pair: false });
 };
 // the commands each view covers, and what a finger does first for some: a scene, a shape, a solid
-LO.MOTION_COVERS = ['motion.*'];
+LO.MOTION_COVERS = ['motion.*', 'vid.x', 'vid.y', 'vid.zoom', 'vid.eye', 'vid.rotX', 'vid.rotY', 'vid.rotZ'];
 LO.SOLID_COVERS = ['solid.*'];
 LO.PATHS = LO.PATHS || {};
-const SCENE = /** @type {any[]} */ ([['motion.new', {}]]), SHAPED = SCENE.concat([['motion.add', { kind: 'BOX' }]]), SOLID = SCENE.concat([['solid.add', { kind: 'CUBE' }]]);
-['motion.remove', 'motion.bars', 'motion.slot', 'motion.bg', 'motion.loop', 'motion.air', 'motion.track', 'motion.add', 'motion.at', 'solid.add', 'solid.cam', 'solid.light', 'solid.amb'].forEach(id => { LO.PATHS[id] = SCENE; });
+const SCENE = /** @type {any[]} */ ([['motion.tab', { key: 'SCENE' }], ['motion.new', {}]]), SHAPED = SCENE.concat([['motion.add', { kind: 'BOX' }]]), SOLID = SCENE.concat([['solid.lib', { on: 1 }], ['solid.add', { item: 'PRIMITIVES/CUBE' }]]);
+['motion.remove', 'motion.bars', 'motion.slot', 'motion.bg', 'motion.loop', 'motion.air', 'motion.track', 'motion.add', 'motion.at', 'solid.cam', 'solid.light', 'solid.amb', 'solid.lib', 'solid.import'].forEach(id => { LO.PATHS[id] = SCENE; });
+['solid.add', 'solid.folder', 'solid.find'].forEach(id => { LO.PATHS[id] = SCENE.concat([['solid.lib', { on: 1 }]]); });
 ['motion.pick', 'motion.del', 'motion.set', 'motion.key', 'motion.pose', 'motion.keyGo', 'motion.ease', 'motion.wait'].forEach(id => { LO.PATHS[id] = SHAPED; });
+const LAYER = /** @type {any[]} */ ([['motion.tab', { key: 'CHANNEL' }]]);
+['vid.x', 'vid.y', 'vid.zoom', 'vid.eye', 'vid.rotX', 'vid.rotY', 'vid.rotZ'].forEach(id => { LO.PATHS[id] = LAYER; });
+LO.PATHS['motion.home'] = LAYER.concat([['vid.x', { ch: 0, value: 40 }]]);
 LO.PATHS['motion.raise'] = SHAPED.concat([['motion.add', { kind: 'OVAL' }]]);
 LO.PATHS['motion.keyDel'] = SHAPED.concat([['motion.at', { value: 8 }], ['motion.key', {}]]);
 LO.PATHS['motion.path'] = SHAPED.concat([['motion.tool', { key: 'PATH' }]]);

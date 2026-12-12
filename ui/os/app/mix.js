@@ -20,6 +20,8 @@ const tg = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => rnd(r
 // every insert that has a KEY (a VOCODER), as {t, slot}
 const withSlot = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => { const t = tg(c, r), n = A.inserts(c.s.tracks[t]).length; return n ? { t, slot: rnd(r, n) } : null; };
 const editSlot = (/** @type {CommandArgs} */ a, /** @type {(x: Insert) => Insert} */ fn) => A.insOps(M.song, a, list => { list[a.slot] = fn(Object.assign({}, list[a.slot])); return list; });
+// an insert type's modes as a pop-up's options: MULTIMODE's the filter library's types but OFF, in their groups (section 50)
+A.insModes = (/** @type {string | undefined} */ type) => type === 'MULTIMODE' ? D.filterOpts().slice(1) : (D.insertDef(type || 'OFF').modes || []).map(m => ({ label: m }));
 const S = window.S88Schema;
 const ROLES = () => M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'];
 /** @type {Record<string, string>} */
@@ -141,6 +143,14 @@ C.defs('mix', [
     opts: /** @type {CommandSpec['opts']} */ ((c, a) => { const x = ins(c, a), q = x && (D.insertDef(x.type).params || [])[a.k]; return q && q.list ? q.list.slice() : null; }), // (null: no list) range: { min: 0, max: 100, step: 1, def: 50 },
     gen: (c, r) => { const x = withSlot(c, r); if (!x) return null; const q = (D.insertDef(A.inserts(c.s.tracks[x.t])[x.slot].type).params || []); return q.length ? Object.assign(x, { k: rnd(r, q.length), value: rnd(r, 101) }) : null; },
     run: (c, a) => editSlot(a, x => { const q = (D.insertDef(x.type).params || [])[a.k] || {}, p = (x.p || []).slice(); p[a.k] = clamp(a.value, q.min != null ? q.min : 0, q.max != null ? q.max : 100); return Object.assign(x, { p }); }) },
+  // an insert with modes: FILTER's LOW, BAND, HIGH; MULTIMODE's filter type (section 50: the library, by group)
+  { id: 'insert.mode', args: { slot: 'int?', t: 'int?', value: 'int', pad: 'int?', g: 'int?' }, label: 'INSERT MODE', short: 'MODE', noIcon: 'a choice',
+    when: (c, a) => { const x = ins(c, a), n = x ? A.insModes(x.type).length : 0; return n > 0 && (a.value == null || (a.value >= 0 && a.value < n)); },
+    whyNot: () => 'A FILTER or MULTIMODE insert', tip: (c, a) => { const x = ins(c, a); return x && x.type === 'MULTIMODE' ? 'The filter type' : 'Low, band or high'; },
+    get: (c, a) => ((ins(c, a) || {}).mode || 0) | 0, opts: /** @type {CommandSpec['opts']} */ ((c, a) => { const x = ins(c, a); return x ? A.insModes(x.type) : null; }),
+    needs: c => c.s.tracks.some(tr => A.inserts(tr).some(x => A.insModes(x.type).length > 0)) ? null : ['insert.add', { type: 'MULTIMODE' }],
+    gen: (c, r) => { const at = /** @type {{ t: number, slot: number, value: number }[]} */ ([]); c.s.tracks.forEach((tr, t) => A.inserts(tr).forEach((x, slot) => { const n = A.insModes(x.type).length; if (n) at.push({ t, slot, value: rnd(r, n) }); })); return at.length ? at[rnd(r, at.length)] : null; },
+    run: (c, a) => editSlot(a, x => Object.assign(x, { mode: clamp(a.value | 0, 0, Math.max(0, A.insModes(x.type).length - 1)) })) },
   // USER (section 49): which of the song's designs it plays (song.micro), and its knobs named by it
   { id: 'insert.prog', args: { slot: 'int?', t: 'int?', value: 'int', pad: 'int?', g: 'int?' }, label: 'THE DESIGN IT PLAYS', short: 'DESIGN', noIcon: 'a choice', when: (c, a) => { const x = ins(c, a); return !!x && x.type === 'USER' && (/** @type {any} */ (c.s).micro || []).length > 0; },
     whyNot: () => 'A USER insert, and a design on DESIGN to play', tip: 'The design this USER insert plays (DESIGN makes them)',

@@ -88,7 +88,7 @@ module.exports = (H, assert) => {
   // the rack view: DESIGN's second drawing of the patch. EAST's faceplates, knobs and jacks on the page with the lints;
   // a cable pulled and plugged by its jacks, a knob turned, each through the board's own commands; a hand-made patch
   // a rack too; the cables read aloud; the patch written back as a script that makes the same graph
-  T['racks: the rack view draws EAST as faceplates; jacks and knobs work the design commands; AS A SCRIPT makes it again'] = async () => {
+  T['racks: the rack view draws EAST as faceplates; jacks and knobs work the design commands; TO SCRIPT makes it again'] = async () => {
     const start = V.clone(M.song), K = H.K, U = H.U, view0 = U.design.view, tool0 = U.design.tool, prog0 = U.design.prog, src0 = U.spl.src;
     const lints = (/** @type {string} */ what) => { K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
       assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what + ' ' + JSON.stringify([...K.lint.values()])); };
@@ -97,7 +97,7 @@ module.exports = (H, assert) => {
       const r = await A.splRun(fs.readFileSync(path.join(root, 'spl', 'racks', 'east.spl'), 'utf8')); assert(r.ok, 'east.spl, line ' + r.line + ': ' + r.error);
       const g = () => M.song.micro[M.song.micro.length - 1].graph, wired = (/** @type {string} */ to, /** @type {string} */ inp) => g().wires.find((/** @type {MicroWire} */ w) => w.to === to && w.in === inp);
       H.page('design'); H.frames(2);
-      assert(H.hit('dz.view0') && H.hit('dz.view1') && H.hit('dz.script'), 'BOARD, RACK and AS A SCRIPT over the patch');
+      assert(H.hit('dz.view0') && H.hit('dz.view1') && H.hit('dz.view2'), 'RACK, BOARD and SPL over the patch');
       H.clickId('dz.view1'); H.frames(2); assert.strictEqual(U.design.view, 1, 'RACK'); assert(!H.hit('dz.n.vcf.ladder'), 'the board\'s boxes gone');
       for (const id of ['rk.m.VCF', 'rk.m.KEYS', 'rk.o.vco1.osc.0', 'rk.i.vcf.ladder.0', 'rk.i.vcf.cv.0', 'rk.o.vcf.ladder.0', 'rk.k.vcf.cut.b', 'rk.k.vcf.ladder.res', 'rk.k.env1.a.v', 'rk.o.in.0', 'rk.i.out.0'])
         assert(H.hit(id), 'on the rack: ' + id + ' (of ' + K.hits.filter((/** @type {{ id: string }} */ h) => /^rk\./.test(h.id)).length + ')');
@@ -119,7 +119,7 @@ module.exports = (H, assert) => {
       assert(U.console.log.some((/** @type {{ s: string }} */ e) => e.s === 'VCO 1 SAW INTO MIXER IN 1'), 'the console says each cable: ' + U.console.log.slice(-4).map((/** @type {{ s: string }} */ e) => e.s).join(' / '));
       // the patch as a script: run on an empty machine it makes the same graph (a hand re-patch kept)
       const want = JSON.stringify(g()), name = M.song.micro[M.song.micro.length - 1].name;
-      H.clickId('dz.script'); H.frames(2); assert(/^spl 2\n/.test(U.spl.src) && /design\.wire from="env1\.out" out=0 to="vcf\.cv" in=0 +# ENV 1 OUT INTO VCF CV/.test(U.spl.src), 'AS A SCRIPT: the patch written in SPL, in SCRIPT: ' + U.spl.src.slice(0, 200));
+      H.clickId('dz.view2'); H.frames(1); H.clickId('dz.script'); H.frames(2); assert(/^spl 2\n/.test(U.spl.src) && /design\.wire from="env1\.out" out=0 to="vcf\.cv" in=0 +# ENV 1 OUT INTO VCF CV/.test(U.spl.src), 'AS A SCRIPT: the patch written in SPL, in SCRIPT: ' + U.spl.src.slice(0, 200));
       assert.strictEqual(A.DESIGN_TOOLS[U.design.tool].name, 'SCRIPT', 'SCRIPT shown'); lints('SCRIPT with the rack written in it');
       const src = U.spl.src; await C.exec('song.init', {}, { confirmed: true }); H.frames(1);
       const r2 = await A.splRun(src); assert(r2.ok, 'the script runs, line ' + r2.line + ': ' + r2.error);

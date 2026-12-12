@@ -42,6 +42,8 @@ vid.PULSE_HZ = 3;
 vid.PULSE_MAX = 64;
 // the picture on the screen (SETUP): SHARP (each pixel square), SOFT (smoothed) or TV (smoothed, its lines shown)
 vid.SCREENS = ['SHARP', 'SOFT', 'TV'];
+// ANTIALIAS (43.36): the chip smooths the picture's edges, LOW or HIGH (half a cycle a pixel, or one, of CHIP LOAD)
+vid.AAS = ['OFF', 'LOW', 'HIGH'];
 vid.W = 320;
 vid.H = 200;
 vid.CW = 320;
@@ -50,12 +52,14 @@ vid.CLIP_SLOTS = 8;
 vid.CLIP_FRAMES = 64;
 vid.CLIP_RAM = 4096 * 1024;
 vid.MAX_CUES = 18;
-// a channel as a new song has it: channel 1 a PLASMA at full, the others ready and faded down
-vid.defChannel = i => ({ gen: ['PLASMA', 'BARS', 'CYCLE', 'BARS'][i], seed: i + 1, speed: 64, fader: i ? 0 : 255, blend: ['ADD', 'KEY', 'SCREEN', 'ADD'][i],
+// a channel as a new song has it: channel 1, the top (43.2), WORDS over the rest (KEYed: the picture round its letters;
+// with no text of its own, the words of the track sent to it); channel 2 a PLASMA at full under them; 3 and 4 ready and
+// faded down. (Paul: "the default video should be words over all other things")
+vid.defChannel = i => ({ gen: ['WORDS', 'PLASMA', 'CYCLE', 'BARS'][i], seed: i + 1, speed: 64, fader: i < 2 ? 255 : 0, blend: ['KEY', 'ADD', 'SCREEN', 'ADD'][i],
   mute: 0, solo: 0, env: { on: 0, a: 2, d: 6, s: 200, r: 12 }, x: 0, y: 0, zoom: 256, text: '', font: 'SANS', look: 'CHROME', clip: 0, loopA: 0, loopB: 0, ping: 0, trig: 'NOTES', level: 0, k: [0, 0, 0, 0, 0, 0, 0, 0],
   rotX: 0, rotY: 0, rotZ: 0, eye: 256, prog: -1, fx: -1, wprog: -1 }); // (43.19: the DVE, in degrees; the eye in pixels. 43.20: the designs its USER source, its effect and its wipe play, -1 none)
-vid.defMaster = () => ({ trails: 0, echo: 0, echoMix: 128, pulse: 0, depth: 32, scan: 0, screen: 'SHARP' });
-vid.defVideo = () => ({ fps: 30, channels: [0, 1, 2, 3].map(vid.defChannel), master: vid.defMaster(), cues: [], clips: [], kara: { on: 0, t: -1, bars: 1 } });
+vid.defMaster = () => ({ trails: 0, echo: 0, echoMix: 128, pulse: 0, depth: 32, scan: 0, screen: 'SHARP', aa: 'LOW' });
+vid.defVideo = () => ({ v: 2, fps: 30, channels: [0, 1, 2, 3].map(vid.defChannel), master: vid.defMaster(), cues: [], clips: [], kara: { on: 0, t: -1, bars: 1 } });
 vid.of = s => (s && s.video) || DEF;
 // the pixel microcode (43.20): the song's picture designs (DESIGN's VIDEO EFFECT and WIPE, in song.micro) of a kind
 // (GEN a source, FX an effect, WIPE a wipe), as [index, design]; a channel's three, as the chip's integers (null: none)
@@ -544,13 +548,37 @@ const patNow = (/** @type {Song} */ s, /** @type {number} */ t) => {
   const len = Math.max(1, pat.len | 0), cyc = Math.max(len, ...(pat.notes || []).map(n => (n.s | 0) + 1));
   return { pat, cyc, pos: (((st.playPass || [])[t] | 0) * len + ((st.playStep || [])[t] | 0)) % cyc };
 };
-// what a WORDS channel says: its own text; with none, the word its track sings now (playing; the track's words, 43.4)
-// while the song plays, its WORDS cue's text comes first (text on a cue: titles that change bar by bar)
+// a track with words (43.36): a syllable on a note of any of its patterns (kept by the track: a song's tracks are
+// only made new when they change)
+/** @type {WeakMap<Track, boolean>} */
+const worded = new WeakMap();
+const sung = (/** @type {Note} */ n) => !!n.w && n.w !== '-' && n.w !== '_';
+vid.hasWords = tr => {
+  if (!tr) return false;
+  let w = worded.get(tr);
+  if (w == null) { w = (tr.patterns || []).some(p => (p.notes || []).some(sung)); worded.set(tr, w); }
+  return w;
+};
+// the track whose words a WORDS channel shows (-1 none), picked with no setting: the track sent to it, if that one has
+// words; else the one singing now; else the first whose pattern now has words (playing); else the first with words
+vid.wordsTrack = (s, i, play) => {
+  const tr = s.tracks, sent = vid.fromOf(s, i);
+  if (sent >= 0 && vid.hasWords(tr[sent])) return sent;
+  const sp = /** @type {{ t?: number, word?: string }} */ (M.speechNow || {});
+  if (play && sp.word && sp.t != null && vid.hasWords(tr[sp.t | 0])) return sp.t | 0;
+  if (play) for (let t = 0; t < tr.length; ++t) { const q = vid.hasWords(tr[t]) ? patNow(s, t) : null; if (q && (q.pat.notes || []).some(sung)) return t; }
+  return tr.findIndex(t => vid.hasWords(t));
+};
+// the WORDS field's hint, empty: where the words come from (the track's name), or that none sings
+vid.wordsHint = (s, i) => { const tr = s.tracks[vid.wordsTrack(s, i, false)]; return tr ? 'FROM ' + String(tr.name || '').toUpperCase() : 'NO WORDS YET'; };
+// what a WORDS channel says: its own text (typed words come first); with none, the word sung now by the track with
+// words (vid.wordsTrack: playing; the track's words, 43.4). While the song plays, its WORDS cue's text comes first
+// (text on a cue: titles that change bar by bar)
 vid.textOf = (s, i, play, pos) => {
   const c = vid.chan(s, i), cued = play && c.gen === 'WORDS' ? vid.cueText(s, i, pos == null ? posNow() : pos) : '';
   if (cued) return cued.slice(0, 49);
   if (c.text || c.gen !== 'WORDS' || !play) return c.text || '';
-  const t = vid.fromOf(s, i), q = t >= 0 ? patNow(s, t) : null;
+  const t = vid.wordsTrack(s, i, play), q = t >= 0 ? patNow(s, t) : null;
   return q ? vid.wordAt(q.pat.notes, q.pos + 0.5).slice(0, 24) : '';
 };
 const rendered = new Map(), pending = new Set();
