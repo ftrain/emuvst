@@ -118,6 +118,16 @@
    ]
   },
   {
+   "name": "LOOP",
+   "where": "left of the keyboard",
+   "text": "LOOP plays a phrase on the track over and over, so a knob you turn is heard at once: a held NOTE, an ARP up and down the chord, or the track's PATTERN (the button under it picks). It goes through the track's inserts and sends. LOOP again, STOP, Escape or another page stops it. LO-RES has LOOP and a row of keys on the operator, voice and insert views.",
+   "cmds": [
+    "aud.loop",
+    "aud.kind",
+    "aud.stop"
+   ]
+  },
+  {
    "name": "THE COMPUTER KEYS",
    "where": "your computer's keyboard",
    "text": "Space plays or stops. A, W, S, E, D, F, T, G, Y, H, U, J, K, O, L and P play notes like a piano's keys, white and black. Z and X move them an octave. Cmd-Z undoes, Shift-Cmd-Z redoes.",

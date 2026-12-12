@@ -93,7 +93,7 @@ C.defs('help', [
     noIcon: 'a chapter: its title', tip: 'Read this chapter',
     gen: (c, r) => { const ks = CHAPTERS.concat(Object.keys(EXTRA)); return { ch: ks[Math.floor(r() * ks.length)] }; },
     run: (c, a) => { U.help.ch = String(a.ch); U.help.cmd = ''; } },
-  { id: 'help.back', args: {}, label: 'BACK', icon: 'left', keys: ['esc'], tip: 'Back to the page you were on',
+  { id: 'help.back', args: {}, shadows: ['aud.stop'], label: 'BACK', icon: 'left', keys: ['esc'], tip: 'Back to the page you were on',
     gen: () => ({}), run: () => Host.go(U.help.from && U.help.from !== 'help' ? U.help.from : 'notes') },
   { id: 'help.show', args: { ch: 'str' }, label: 'SHOW ME', icon: 'right', tip: 'Go to the page this chapter is about',
     when: (c, a) => CHAPTERS.includes(String(a.ch)) && a.ch !== 'machine',

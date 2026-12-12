@@ -195,6 +195,21 @@ const run = async src => { await C.exec('song.init', {}, { confirmed: true }); H
   let usual = 0; for (let i = 2000; i < 20000; ++i) usual = Math.max(usual, Math.abs(whole[i] - whole[i - 1]));
   check(rms(joined) > 0.01 && click < usual * 1.5, 'the splice: no click across the join');
 }
+// ---- STOP quiets a tool that sounds with no note (the WOBBULATOR, a test oscillator): the transport stopped, STOP's
+// AllOff silences the track's designs until it plays a note again
+{
+  await run('spl 2\nuse "studios"\nsong.bpm value=120\nstage(1, 2)\ntool(0, "WOBBULATOR", [45, 60, 45, 80])\n');
+  const m = await S88Engine({ wasmBinary: readFileSync(ui('s88engine.wasm')), print() {}, printErr() {} });
+  const str = s => { const n = m.lengthBytesUTF8(s) + 1, p = m._malloc(n); m.stringToUTF8(s, p, n); return p; };
+  const call = (cmd, ...args) => { const a = str(cmd), b = str(JSON.stringify(args)); try { return JSON.parse(m.UTF8ToString(m._s88_call(a, b))); } finally { m._free(a); m._free(b); } };
+  m._s88_init(sr, block); call('setSong', JSON.stringify(M.song));
+  const take = secs => { const n = Math.floor(secs * sr / block) * block, out = new Float32Array(n); for (let d = 0; d < n; d += block) { m._s88_process(block); out.set(m.HEAPF32.subarray(m._s88_out_left() >> 2, (m._s88_out_left() >> 2) + block), d); } return out; };
+  const before = rms(take(0.5), sr / 10);
+  call('allOff'); const after = rms(take(0.5), sr / 10);
+  call('noteOn', 0, 60, 100); const again = rms(take(0.5), sr / 10); call('noteOff', 0, 60);
+  call('allOff'); call('play'); const played = rms(take(0.5), sr / 10);
+  check(before > 0.01 && after < 1e-5 && again > 0.01 && played > 0.01, 'STOP quiets the WOBBULATOR, sounding with no note (' + before.toFixed(3) + ', then ' + after.toExponential(1) + '); a note on the track, or PLAY, brings it back (' + again.toFixed(3) + ', ' + played.toFixed(3) + ')');
+}
 // ---- the pieces: each card's script, from an empty machine, heard
 for (const card of A.STUDIOS) for (const p of card.pieces) {
   const r = await run(readFileSync(ui('spl/studios/' + p.file + '.spl'), 'utf8')), x = await render(await held(), 8);

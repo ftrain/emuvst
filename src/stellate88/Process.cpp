@@ -31,7 +31,7 @@ void Engine::runCommand(const Command& c) {
         if (c.a >= 0 && c.a < numTracks) { trk[size_t(c.a)].cur = c.b; trk[size_t(c.a)].queued = -1; trk[size_t(c.a)].barDirty = true; }
         break;
     case Command::Say: say(c.a); break;
-    case Command::AllOff: allOff(); clearLive(); break;
+    case Command::AllOff: allOff(); clearLive(); hushInserts(); break;
     case Command::AllOffSoft: allOffSoft(); clearLive(); break;
     case Command::SetMode:
         if (c.a != mode) { mode = c.a; sceneModeAt = -1; songAt = -1; if (playing) relocate(pos16); }
@@ -304,7 +304,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
                 const PadStrip& ps = kit[size_t(p)].strip;
                 float* pL = &padBuf[size_t((t * 8 + p) * 2 * maxBlock)];
                 float* pR = pL + maxBlock;
-                if (ps.insert.type != INS_OFF && ps.insert.on) padIns[t][p].process(ps.insert, pL, pR, n, clk, hash32(S.seed, uint32_t(t), 0x9AD0u + uint32_t(p)), nullptr, keyOf(ps.insert, pL, pR));
+                if (ps.insert.type != INS_OFF && ps.insert.on && !(insHush[t] && ps.insert.type == INS_USER)) padIns[t][p].process(ps.insert, pL, pR, n, clk, hash32(S.seed, uint32_t(t), 0x9AD0u + uint32_t(p)), nullptr, keyOf(ps.insert, pL, pR));
                 padEqs[t][p].process(ps.eq, pL, pR, n);
                 float ps5[5] = { ps.level, ps.pan, ps.sends[0], ps.sends[1], ps.sends[2] };
                 if (tr.genT) for (int q = 0; q < 5; ++q) ps5[q] = tmove(t, dPad + p * 5 + q, ps5[q]);
@@ -321,7 +321,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
             for (int i = 0; i < numVoices; ++i) { const Voice& v = voices[size_t(t * numVoices + i)]; if (v.age > best) { best = v.age; tctx.note = v.note; } }
         }
         for (int k = 0; k < tr.nInserts; ++k) // up to three inserts in series; each its own dice (the first's as when there was one)
-            if (tr.inserts[size_t(k)].on && dspFits[t][k]) {
+            if (tr.inserts[size_t(k)].on && dspFits[t][k] && !(insHush[t] && tr.inserts[size_t(k)].type == INS_USER)) {
                 const uint32_t dice = k == 0 ? hash32(S.seed, uint32_t(t), 0x1A5u) : hash32(S.seed, uint32_t(t), 0x1A5u + uint32_t(k));
                 const InsertSlot& own = tr.inserts[size_t(k)];
                 { int kt, kp; tctx.side = own.type == INS_VOCODER && keyTap(own, kt, kp) && kt != t ? keyTapBuf(kt, kp) : nullptr; } // (a VOCODER's modulator: its tap)
@@ -415,7 +415,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         float* gR = gL + maxBlock;
         float gr = 0;
         for (int k = 0; k < G.nInserts; ++k)
-            if (G.inserts[size_t(k)].on) {
+            if (G.inserts[size_t(k)].on && !(groupHush && G.inserts[size_t(k)].type == INS_USER)) {
                 groupIns[g][k].process(G.inserts[size_t(k)], gL, gR, n, clk, hash32(S.seed, uint32_t(100 + g), 0x1A5u + uint32_t(k)), &songCtx, keyOf(G.inserts[size_t(k)], gL, gR)); // (the song's key and chord for the pack; no one track's note)
                 gr = std::max(gr, groupIns[g][k].reduction());
             }
