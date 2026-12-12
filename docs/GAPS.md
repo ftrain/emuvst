@@ -5,10 +5,10 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 
 ## Timing and latency
 
-- **Delay compensation, the rest of the machine.** PDC (Pdc.h, Engine::pdcPlan) lines up the mix and shifts the
+- ~~**Delay compensation, the rest of the machine.** PDC (Pdc.h, Engine::pdcPlan) lines up the mix and shifts the
   video. Still late or early by the PDC delay: the metronome click, AUDIO track recording (section 44), MIDI out
   against the delayed audio, the HI-RES transport and ARRANGE playhead, the meters. Close: each reads `M.lateSteps`
-  or the engine's total and shifts by it; a test per path.
+  or the engine's total and shifts by it; a test per path.~~ Done (69.5)
 - ~~**The looper and the interface's round trip.** A loop sits late by the audio interface's input+output latency.
   Close: read the host's/browser's reported input latency (AudioContext.baseLatency, outputLatency; the plugin's
   host values) and record that much earlier; a setting to trim it by hand.~~ Done (61.5; the plugin has no device

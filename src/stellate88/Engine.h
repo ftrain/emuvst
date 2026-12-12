@@ -377,7 +377,7 @@ private:
     void handleMidi(const MidiEvent& e);
     // ---- MIDI out (MidiOut.cpp)
     MidiOut mout[maxMidiOut];
-    int nMout = 0, outBase = 0, procDepth = 0;  // (outBase: where a piece of a long block starts in the whole)
+    int nMout = 0, outBase = 0, procDepth = 0, outLate = 0;  // (outBase: where a piece of a long block starts in the whole; outLate: the PDC's delay, the events out that much later, section 69)
     uint8_t outHeld[numTracks][128] = {};        // a note sent and not let go: its port (0: none), and its channel
     uint8_t outHeldCh[numTracks][128] = {};
     int16_t outCcSent[numTracks][11] = {};       // each control's value sent + 1 (0: none yet): the lanes, [8] the mod wheel, [9] the bend >> 1, [10] the pressure
@@ -499,6 +499,10 @@ private:
     double glfoPh = 0;
     bool anySolo = false;
     int click = 0, clickAt = 0, recStartAt = -1;
+    // the metronome's clicks, each at its sample on the engine's clock: heard the PDC's delay after the beat (section 69)
+    struct ClickQ { uint64_t at = 0; int kind = 0; };
+    ClickQ clickQ[8];
+    int nClickQ = 0;
     struct Host { bool valid = false, playing = false; double bpm = 120, pos16 = 0; } host;
     bool hostTuned = false; std::array<float, 128> hostTune {}; char hostTuneName[32] = {}; // (MTS-ESP: setHostTuning)
     bool hostWasPlaying = false;
@@ -574,6 +578,10 @@ private:
     // on: the lines are made and run (each written, even at no delay); comp: PDC is on (off: each line glides to none)
     struct PdcPlan { bool on = false, comp = false; int padLat[numTracks] = {}, trackLat[numTracks] = {}, trackComp[numTracks] = {}, groupIn[numGroups] = {}, groupLat[numGroups] = {}, groupComp[numGroups] = {}, groupSend[numGroups] = {}, total = 0; };
     PdcPlan pdc;
+    // the meters as heard (Pdc.h MeterLag): each track's, its split pads', its inserts' reduction, each GROUP's reduction
+    static constexpr int lagK = numTracks * 10 + numGroups;
+    LagSlot<MeterLag<lagK>> meterLag;
+    void lagMeters(int n);
     float padPeaks[numTracks][8] = {}, groupPeaks[numGroups] = {};
     Remix remixer;           // ---- DSP-88 REMIX (Remix.h), in the old stutter's place
     bool hostStutter = false; // the STUTTER parameter's last state (its edges trigger and release the REMIX)

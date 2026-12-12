@@ -1362,6 +1362,19 @@ module.exports = (H, assert) => {
       assert.strictEqual(V.errors.length, 0, V.errors.slice(0, 2).join('\n'));
     } finally { H.statusPatch = undefined; M.pdc = true; closeAll(); }
   };
+  // section 69: the transport's position and the ARRANGE playhead where the song is heard, the PDC's delay behind
+  T['mix: PDC: the position and the playhead as heard'] = async () => {
+    try {
+      H.page('arrange'); const mix0 = M.status.mix, n = M.song.tracks.length;
+      const at = (/** @type {number} */ total) => { H.statusPatch = { transport: { playing: true, posSteps: 36, bar: 2, rec: false, mode: 'SONG', metro: false, bpm: 120 },
+        mix: Object.assign({}, mix0, { pdc: { on: true, total, tracks: Array.from({ length: n }, () => 0), groups: [0, 0], rate: 48000 } }) }; H.frames(2); };
+      at(0); assert.strictEqual(M.heardSteps(), 36, 'no delay: the transport'); assert(H.texts.some(x => x.s === '  3.2.1'), 'bar 3, beat 2');
+      at(20 * M.stepSamples()); assert(Math.abs(M.heardSteps() - 16) < 1e-6, 'the delay: 20 steps behind: ' + M.heardSteps());
+      assert(H.texts.some(x => x.s === '  2.1.1'), 'the LCD: bar 2, as heard');
+      at(100 * M.stepSamples()); assert.strictEqual(M.heardSteps(), 0, 'not before the start');
+      assert.strictEqual(V.errors.length, 0, V.errors.slice(0, 2).join('\n'));
+    } finally { H.statusPatch = undefined; closeAll(); }
+  };
   T['mix: a MULTIMODE insert\'s MODE: the filter types, by group'] = async () => {
     const saved = json(), t = trackOfMode(0); keys(t); while (V.inserts(M.song.tracks[t]).length) C.exec('insert.remove', { t, slot: 0 });
     C.exec('insert.add', { t, type: 'MULTIMODE' }); H.page('mix'); U.mix.slot = 0; H.frames(2);

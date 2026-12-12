@@ -86,7 +86,9 @@ void Engine::prepare(double rate, int block) {
         for (auto& r : pdcKey) for (auto& q : r) clear(q);
         for (auto& r : pdcPad) for (auto& q : r) clear(q);
         clear(pdcLoop);
+        if (auto* m = meterLag.get()) m->clear();
     }
+    nClickQ = 0;
     loopBuf.assign(size_t(2 * maxBlock), 0.f); // ---- THE LOOPER (section 60): its loops' buffers are the studio's
     looper.reset();
     for (auto& g : groupIns) for (auto& f : g) f.prepare(sr, true, true, true);
@@ -180,6 +182,7 @@ void Engine::pdcProvision(const Song& S) {
     }
     for (int g = 0; g < std::min(numGroups, S.nGroups); ++g)
         for (int k = 0; k < std::min(maxInserts, S.groups[size_t(g)].nInserts); ++k) if (keyed(S.groups[size_t(g)].inserts[size_t(k)])) pdcKey[numTracks + g][k].make(1);
+    meterLag.make();
     pdcLoop.make(2);
 }
 

@@ -6273,6 +6273,11 @@ The take is caught at the engine's rate into a buffer the studio made before (no
 most the room there is (44.4) and five minutes. Stopped, the studio resamples it to 44.1 kHz and adds it, and a clip
 `{media, at: inBar·16, lock: 1, bpm: the song's}` goes on the track: one change to the song, so one UNDO takes it off.
 
+**In time with what was heard** (69.5): what comes in was played to the output, which is the PDC's delay and the
+interface's round trip (61.5, `loopLate`) behind the transport, so each input frame is placed that much earlier on the
+song: the punch in and out come that many samples later on the clock, and a take lines up with the tracks it was
+played over.
+
 The input, by surface:
 
 | | |
@@ -9266,7 +9271,7 @@ as its inserts. The plugin keeps it in the host's state; the browser in its own 
 
 **What follows the sound.** THE LOOPER writes what is played where it was heard (`Looper::Ctx::late16`: a new loop
 starts that much earlier on the song, an overdub writes that much back). The VSE-88's picture runs the PDC's delay
-behind the transport (`M.lateSteps`).
+behind the transport (`M.lateSteps`). The click, MIDI out, an AUDIO take, the meters and the playheads: 69.5.
 
 ### 69.3 Ramped knobs (1r)
 
@@ -9286,6 +9291,23 @@ Tests: tests/s88pdc.cpp (ctest s88pdc: two tracks, one through the test delay an
 the master, at a GROUP, at a send's return, a GROUP's tracks' sends; off, they do not; a NOISE GATE keyed after the
 delay opens as its key is heard; the host told; the delay changed while playing, no step past the sine's own; a USER
 knob stepped ramps in chunks; held, the same samples); tests/ui (`mix: PDC`, `lo-res: MIX: LATENCY`).
+
+### 69.5 The rest of the machine (2026-12-12)
+
+What is heard is the PDC's delay (`pdcTotal`, the output's) behind the transport. Everything else that meets the sound
+waits for it too:
+
+| what | how |
+|---|---|
+| the metronome's click (and an AUDIO take's count-in) | each click queued at its beat's sample plus the delay (`Engine::clickQ`); a click's tail past a block's end goes on in the next |
+| MIDI out (notes, controllers, the clock) | every event of the block that much later (`outLate`, read as the block starts): the plugin holds what falls past the block for its block, the browser sends it at its frame's time |
+| an AUDIO take (44.2) | each input frame placed that much (and the round trip) earlier on the song |
+| the meters | each block's peaks kept (`Pdc.h`, `MeterLag`, made with the lines) and read back as far as the path is early of the output: a track's strip into a GROUP by the output's less the GROUP's input, a split pad's by the output's less its kit's, a track's and a GROUP's inserts' reduction by the output's less their own |
+| the transport's position (HI-RES and LO-RES) and the ARRANGE, SONG and AUDIO playheads | `M.heardSteps()`: the position less `M.lateSteps()`, not before 0 |
+
+With no latency (or PDC off) each is as before. Tests: s88pdc (the click, its beats after; MIDI out's note on; an AUDIO
+take's spike; a grouped track's meter, each against PDC off); tests/ui `mix: PDC: the position and the playhead as
+heard`.
 
 ## 70. FM6 and FM4: the classic FM voices, their files and their editor (2026-12-12)
 
