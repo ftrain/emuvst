@@ -586,6 +586,7 @@ void InsertProc::lib(const InsertSlot& s, float* L, float* R, int n, const FxCtx
         FxCtx cc = c;
         cc.pos16 = c.pos16 + c.inc16 * i0;
         libs[i]->process(s.p, xl, xr, tw[0], tw[1], m, cc);
+        if (std::fabs(s.gain) > 1e-6f) { const float g = float(s88m::pow(10.0, double(s.gain) / 20)); for (int j = 0; j < m; ++j) { tw[0][j] *= g; tw[1][j] *= g; } } // (spec 74: the preset's trim)
         for (int j = 0; j < m; ++j) {
             wet += (target - wet) * wk;
             if (std::fabs(target - wet) < 1e-4f) wet = target; // (all the way: a float's glide stops 1e-5 short, and a LIMITER's dry would show)

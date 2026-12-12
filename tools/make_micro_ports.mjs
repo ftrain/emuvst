@@ -775,6 +775,30 @@ OWN.push(prog('LINE ENHANCER', 'An adaptive filter that learns to predict the tr
     A.op('BSUB', y, y, 0); A.op('BMULK', y, y, P3); A.op('BADD', 0, 0, y); A.op('BMULK', 0, 0, lvl); A.op('BMOV', 1, 0);
   }, 4));
 
+// ---------------------------------------------------------------- the library's rest (spec 74)
+// LOOK COMP: a look-ahead compressor. The level is read LOOK ahead of what is heard: the louder side's peak (up at once,
+// down over RELEASE), its excess over THRESHOLD in octaves of level, times 1 - 1 / RATIO, the gain that asks; its
+// reduction eased in over a third of LOOK (and out over RELEASE), so the gain is down before the peak arrives; the track
+// played LOOK late through a line (no delay compensation: a program's lines report none)
+OWN.push(prog('LOOK COMP', 'A compressor that hears ahead: the gain is down before the peak arrives. P1 THRESHOLD (-40 TO 0 DB), P2 RATIO (1 TO 20), P3 RELEASE (10 TO 1000 MS), P4 LOOK (1.5 TO 10 MS: the track that late).',
+  ['THRESH', 'RATIO', 'RELEASE', 'LOOK'], [60, 40, 30, 30], A => {
+    const thr = kline(A, P1, -40 / 6.020599913, 0), ratio = kexpRange(A, P2, 1, 20), rel = kexpRange(A, P3, 10, 1000), look = kline(A, P4, 1.5, 10);
+    const slope = A.k(), one = A.kc(1); A.op('KDIV', slope, one, ratio); A.op('KADDI', slope, slope, 0, -1); // (1 / ratio - 1: the gain's octaves an octave over)
+    const nthr = A.k(); A.op('KMULI', nthr, thr, 0, -1);
+    const dn = A.k(); A.op('KMULI', dn, rel, 0, 0.001); A.op('KMUL', dn, dn, SR); A.op('KDIV', dn, A.kc(-Math.LOG2E), dn); A.op('KFN', dn, dn, 0, 1); // (a peak's fall a sample)
+    const env = A.run(3); A.op('KMOV', env + 2, dn);
+    const t3 = A.k(); A.op('KMULI', t3, look, 0, 1 / 3); const att = A.coefMs(t3), rls = A.coefMs(rel);
+    const red = A.run(3); A.op('KMOV', red + 1, att); A.op('KMOV', red + 2, rls);
+    const dl = A.k(); A.op('KMULI', dl, look, 0, 0.001); A.op('KMUL', dl, dl, SR); // (LOOK in samples, 72 at least: more than a chunk)
+    const s = A.b(), t = A.b(), z = A.bset(1e-6), zero = A.bset(0), d = A.b(), g = A.b();
+    A.op('BABS', s, 0); A.op('BABS', t, 1); A.op('BMAX', s, s, t); A.op('BENV', s, s, env, 1); A.op('BMAX', s, s, z);
+    A.op('BFN', s, s, 0, 0); A.op('BADDK', s, s, nthr); A.op('BMAX', s, s, zero); A.op('BMULK', s, s, slope); A.op('BFN', s, s, 0, 1); // (the gain asked)
+    A.op('BMULI', s, s, 0, -1); A.op('BADDI', s, s, 0, 1); A.op('BENV', s, s, red, 0); A.op('BMULI', g, s, 0, -1); A.op('BADDI', g, g, 0, 1); // (its reduction eased)
+    A.op('BK', d, dl);
+    for (const c of [0, 1]) { A.op('DTAP', t, d, c); A.op('DWRITE', c, c); A.op('BMUL', c, t, g); }
+    return [0.02, 0.02];
+  }, 4));
+
 // ---------------------------------------------------------------- written out
 const fileOf = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const fmt = p => '{' + Object.keys(p).filter(k => k !== 'code').map(k => JSON.stringify(k) + ': ' + JSON.stringify(p[k]).replace(/,/g, ', ')).join(', ') + ', "code": [\n' + p.code.map(c => '  ' + JSON.stringify(c).replace(/,/g, ', ')).join(',\n') + ']}\n';

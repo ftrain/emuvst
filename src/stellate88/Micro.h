@@ -98,7 +98,7 @@ private:
     // key) and constants hoisted out of the program, run at a chunk's start only when what they follow has moved
     struct Dec {
         uint8_t op = NOP, f = 0;
-        uint8_t os = 0;             // (between BUP and BDOWN: twice the samples, at twice the rate)
+        uint8_t os = 0;             // (between BUP and BDOWN: its rate, 1 + BUP's imm; 0 at the song's)
         uint8_t n = 0;              // (a vector instruction) its lanes; p its memory in vst
         uint16_t mask = 0;          // (hoisted) the inputs it follows: a bit each of K0..K7, the gate, the velocity, the track's note, P5..P16 (one); ONCE
         const Ins* in = nullptr;    // the instruction as written
@@ -146,6 +146,12 @@ private:
     bool fresh = true;             // (all of them to run)
     int since = 0;                 // (the samples run since the registers were last looked at)
     bool hasOs = false;            // (a program with BUP: chunks of 32, so twice that fits a block register)
+    int upShift = 0;               // (spec 74) its highest rate up, a power of two: chunks of CHUNK >> upShift
+    uint32_t tick = 0;             // (spec 74) the samples run since reset, mod 8: where a rate down takes its samples
+    int mlo = 0;                   // (spec 74) the samples this chunk at a rate down (BUP's, read inside and by BDOWN)
+    bool inReg = false;            // (running a SAMPLE region's instructions: a sample at a time, whatever their rate)
+    std::vector<double> rmem;      // (spec 74) the rates' half-band stages (13 numbers each, three) and a queue of 8, RMEM an instruction
+    std::vector<uint32_t> rat;     //   each instruction's place in rmem
     bool live = false;             // (bound by bindLive: a sample a call, decoded for that)
     double cst[MAXLIVE] = {};      // (live) the numbers block registers would have been filled with, by place in the program
     uint16_t cmask[MAXLIVE] = {};  //   and what each follows

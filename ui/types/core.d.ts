@@ -639,7 +639,7 @@ interface MicroNode { mod?: string; jin?: Record<string, string>; jout?: Record<
 interface MicroWire { from: string; out: string | number; to: string; in: string | number }
 interface MicroGraph { name?: string; knobs?: string[]; defaults?: number[]; /** (a picture design) its palette, 0..8 */ pal?: number; nodes: MicroNode[]; wires: MicroWire[] }
 /** a program as the engine reads it (src/stellate88/MicroProg.h), and what DESIGN keeps with it */
-interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]; lines: number[]; init: number[]; code: (string | number)[][]; graph?: MicroGraph; cost?: number; error?: string; tool?: string;
+interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]; lines: number[]; init: number[]; code: (string | number)[][]; graph?: MicroGraph; cost?: number; error?: string; tool?: string; /** the SPL block it was written as, comments too (kept until it is edited) */ spl?: string;
   natives?: string[]; /** (49.6) its spectra's sizes, its impulses [name, secs] */ frames?: number[]; irs?: [string, number][]; defaults?: number[]; ported?: string; /** (a voice design, 52) the print's gain, for LIVE */ gain?: number;
   /** (43.20) a picture design's program: its kind (GEN, FX, WIPE), palette and steps */
   pix?: number; kind?: string; pal?: number; px?: number[][];
@@ -649,6 +649,8 @@ interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]
   wave?: { mc: number; name: string; lines: number[]; init: number[]; code: (string | number)[][] } }
 /** a node type: its sockets, its params [name, default, min, max], its group, a line about it */
 interface MicroNodeType { group: string; ins: [string, 'a' | 'c' | 's' | 'v'][]; outs: [string, 'a' | 'c' | 's' | 'v'][]; params: [string, number, number, number][]; about: string }
+/** (spec 74) a filter's sections: each a pole pair at w0, Q and a zero at wz (0: none), and a real pole when odd */
+interface MicroFilterDesign { secs: { w0: number; Q: number; wz: number }[]; real: number; gain: number }
 interface S88MicroApi {
   VERSION: number; CHUNK: number; NBUF: number; NK: number; NK1: number; NK3: number; nkOf(version: number): number; KIN: number; KP5: number; NKNOB: number; isInput(k: number): boolean; kName(k: number): string; linePrice(secs: number): number; blockAccess(ins: number[]): { rd: number[]; wr: number[] }; MAXLIVE: number; REGION_STEP: number; LINE_FREE: number; NBQ: number; NLINE: number; LINE_SECS: number; NTAB: number; TAB_POINTS: number; MAXCODE: number; CAPACITY: number;
   OPS: (string | number)[][]; INPUTS: string[]; NODES: Record<string, MicroNodeType>; NNAT: number;
@@ -675,6 +677,8 @@ interface S88MicroApi {
   demoSound(type: string, sr: number): { L: Float32Array; R: Float32Array } | null;
   DEMO_SECS: number;
   readsShape(g: MicroGraph | null | undefined): boolean;
+  /** (spec 74) the filter designs and the rates of an UP */
+  butterOf(order: number): MicroFilterDesign; ellipticOf(order: number, ripple: number, stop: number): MicroFilterDesign; RATES: string[]; ratePrice(code: number): number;
 }
 declare var S88Micro: S88MicroApi;
 /** the DSP-88's frame instructions in the core (ui/os/core/micro-frame.js, docs 49.6): spectra, convolution, impulses */
@@ -718,7 +722,7 @@ interface S88NoteApi {
   compile(g: MicroGraph, name?: string): { ok: boolean; error: string; prog: (MicroProg & { kind: string; nm: number[][] }) | null };
   OWN: Record<string, { graph: MicroGraph; about: string; defaults: number[] }>;
   /** the machine's own written in SPL (55): CHORD, HARMONY, ROLL, ECHO, SPLIT */
-  PORTS: Record<string, { graph: MicroGraph; about: string; defaults: number[] }>;
+  PORTS: Record<string, { graph: MicroGraph; about: string; defaults: number[]; spl?: string }>;
 }
 declare var S88Note: S88NoteApi;
 /** SPL, the Stellate Programming Language (53): a host gives it the commands and the song */
@@ -738,11 +742,17 @@ interface S88SplApi {
   /** THE CONSOLE's: lines run one at a time, each keeping what the ones before it made */
   session(host: SplHost): { run(src: string): Promise<SplResult>; names(): string[]; funcs(): string[] };
   /** a block in a notation of its own (MANGLE NAME ... END): its reader, the lines into calls of a library's functions */
-  block(word: string, reader: { read(head: any[], lines: { line: number, text: string }[], line: number): { lib: string, calls: any[][] } }): void;
+  block(word: string, reader: { nests?: boolean, read(head: any[], lines: { line: number, text: string }[], line: number, text: string): { lib: string, calls: any[][] } }): void;
+  /** the names of SPL's functions of numbers */
+  NUMS: string[];
 }
 /** what a console keeps from line to line: names, functions, libraries loaded, the random source */
 interface SplSession { vars: Map<string, any>; defs: Record<string, any>; loaded: Set<string>; rng: number }
 declare var S88Spl: S88SplApi;
 /** a mangle written in SPL (ui/os/core/spl-mangle.js, docs 55): a block of formulas read into MANGLER DESIGN's graph, and a graph written back as its block */
-interface S88MangleApi { READS: Record<string, string>; ENDS: string[]; FNS: Record<string, [string, number, number]>; read(name: string, makes: boolean, lines: { line: number, text: string }[], at: number): { name: string, about: string, makes: boolean, graph: MicroGraph }; calls(r: { name: string, about: string, makes: boolean, graph: MicroGraph }): any[][]; text(graph: MicroGraph, name: string, about?: string, defaults?: number[]): string[] }
+interface S88MangleApi { READS: Record<string, string>; ENDS: string[]; FNS: Record<string, [string, number, number]>; read(name: string, makes: boolean, lines: { line: number, text: string }[], at: number): { name: string, about: string, makes: boolean, graph: MicroGraph }; calls(r: { name: string, about: string, makes: boolean, graph: MicroGraph }, spl?: string): any[][]; text(graph: MicroGraph, name: string, about?: string, defaults?: number[]): string[] }
 declare var S88Mangle: S88MangleApi;
+interface S88EffectRead { name: string; about: string; prog: MicroProg; knobs: string[]; lines: [string, number][]; states: [string, number][]; main: string[]; defs: string[] }
+interface S88EffectApi { FNS: Record<string, [number, number]>; READS: Record<string, number>; read(name: string, lines: { line: number, text: string }[], at: number, text?: string): S88EffectRead; from(src: string): S88EffectRead;
+  reference(r: S88EffectRead, inL: ArrayLike<number>, inR: ArrayLike<number>, o?: { knobs?: number[], sr?: number, bpm?: number }): string }
+declare var S88Effect: S88EffectApi;

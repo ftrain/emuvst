@@ -7943,10 +7943,12 @@ a host may give its own (`steps`); past it the run stops at the line it reached,
 **The microcode back end** (the seam). A block of another notation is read by its reader into calls of a library's
 functions, which build a design by the design commands, and the design is compiled to microcode. MANGLE is the first
 (55: its formulas read by `S88Micro.formula`, the parser of the FORMULA node, which compiles to the audio
-microcode; the graph to note microcode by `S88Note.compile`). A general `effect`, `voice` or `mangle` back end takes the numeric subset of the
-IR (`S88Spl.numeric`) and lowers it to the microcode: state, delay lines and filters as functions, loops unrolled. It
-is registered as a block (`S88Spl.block(word, reader)`), so the front end, the editor's colours and errors, and the
-commands that put the design in the song are shared.
+microcode; the graph to note microcode by `S88Note.compile`). The `effect` block (74) takes the numeric subset of the IR
+straight to the audio microcode: state, delay lines, IF as a choice, loops unrolled, DEFs written in. It is registered
+as a block (`S88Spl.block(word, reader)`), so the front end, the editor's colours and errors, and the commands that put
+the design in the song are shared. A block that `nests` (EFFECT: its body is SPL) has its own IF, REPEAT, FOR, WHILE
+and DEF end inside it. Each block is given its text as written (the comment lines just above it to its END), which the
+design it makes keeps as `spl`: its SPL view shows that, comments and all, until the design is edited (74).
 
 **Speed** (2026-12-12; before, the tree walk that awaited every expression; the best of several runs on a busy
 machine, the language alone with a host that does nothing, and after the first run, which also compiles): a loop of
@@ -7955,6 +7957,14 @@ machine, the language alone with a host that does nothing, and after the first r
 each once, 1263 ms to 555 ms (most of what is left: reading each script); the ten demo songs 502 ms to 94 ms. With
 their commands (the screen's own work, most of a run now), all the genres 1224 ms to 591 ms, the songs 809 ms to
 628 ms. Every shipped script makes the same song, the same output, the same steps.
+
+**The lexer** (2026-12-12): a line read by its first character's kind (a table by character code), then the sticky
+pattern for a number or a word, not every pattern tried in turn at every place; and a line's words kept by its text
+(`TOKS`, 16,384 lines, cleared when full), so a line met again (a library, a script parsed again, `end` and its
+like) is not read again. Words are never changed once made; a line that fails is not kept, so it fails at its own line
+each time. Measured on a one-off run (a rack, a preset, a genre, each in a fresh process): reading the words was 15 to
+25% of the run and is now 7 to 15%; parsing as a whole, the engine's first pass over cold code, is the rest of the
+first run's cost (all 605 shipped scripts parsed in one process: the words 57 ms to 33 ms of 164 to 139 ms).
 
 ## 54. SPL 2: the machine written in its own language (2026-12-11, roadmap 5)
 
@@ -8357,7 +8367,7 @@ that. `node tools/mangle_progs.mjs` compiles the five and writes what the two si
 (`src/stellate88/MangleProgs.h`, `BUILTIN_NOTE_PROGS`; `rewrite` runs a factory CHORD as a USER mangle's program is
 run, its settings as K1..K4) and the designs OPEN THE MACHINE'S opens (`S88Note.PORTS`, in micro-note.js), so a fork
 from FACTORY plays note for note what the factory's does. The glue is the settings: ECHO's PITCH (-12..12) is K4 from
-12 (a knob is 0..127), and on drums 12 (the pad kept); CHORD and HARMONY pass drums by; SPLIT passes live notes by.
+24 (a knob is 0..127; a fork's knob goes 0 to 48, -24 to 24 semitones), and on drums 24 (the pad kept); CHORD and HARMONY pass drums by; SPLIT passes live notes by.
 Tables are rows of digits (`digit(54223343, KIND)`: CHORD's tones a kind; ECHO's times in twelfths of a beat), decays
 are FADE. What changed in the sound: their dice are the microcode's (HARMONY's, ROLL's), times and lengths are whole
 twelfths of a step, ROLL's hits soften by DECAY / 2 % a hit (was a square root), CHORD in a scale of other than seven
@@ -9687,3 +9697,130 @@ tests/ui/design.js (the OWN list; BANK VOCODER compiles on the page).
 
 Left: 1q (x4, x8 and /2, /4 around a region: BUP and BDOWN are twice the rate only), the FFT nodes' finer settings,
 CHAOS VOCODER from nodes.
+
+## 74. SPL to audio microcode: the EFFECT block (2026-12-12, plan 5d2)
+
+An insert effect written in SPL, a sample at a time, compiled to the DSP-88's microcode: the numeric part of the
+language (53.1's `numeric`) is the audio back end's. `ui/os/core/spl-effect.js` (`S88Effect`), the block `effect NAME
+... end`:
+
+    effect "ONE POLE"
+      about "A GENTLE LOW-PASS"
+      knob CUTOFF = 50          # 16 at most, in order; 0 to 100 where it starts, read as 0 to 1
+      state y = 0               # a number kept from one sample to the next
+      line echo = 0.5           # a delay line of so many seconds (8, 25.6 seconds in all)
+      y = y + (1 - exp(-6.283 * 20 * pow(1000, CUTOFF) / sr)) * (left - y)
+      left = y
+      right = y
+    end
+
+- **The body** runs once a sample. `left` and `right` are the sample in and what goes out; `sr`, `bpm` and `pos` (the
+  song's sixteenths, at the chunk) are read. LET makes this sample's values, `=` sets a state for the next sample (or a
+  value again), IF works out both sides and chooses each name either sets between them exactly (c a + (1 - c) b),
+  REPEAT by a number (0 to 64) is written out, a DEF of numbers is written in where it is called (its inputs its only
+  names, its last line RETURN). Numbers, `+ - * / %` (`%` floored), the comparisons, AND OR NOT, and SPL's functions of
+  numbers but ATAN2: MIN and MAX of any number, FLOOR ROUND CEIL ABS SIGN SQRT SIN COS TAN EXP LOG LOG2 POW CLAMP. A
+  comparison is not a number (as SPL says it: `+ WANTS NUMBERS`), only a condition. `tap(LINE, SECONDS)` is the line
+  that far back, between samples the two either side; `write(LINE, X)` puts this sample's in, once a sample, not inside
+  an IF or a function. Strings, lists, maps, reads of the song, commands, FOR and WHILE are not in an effect, each said
+  at its line.
+- **The program** (version 4): what depends only on the knobs, `sr` and `bpm` (and constants, set by KSET once a chunk)
+  is worked out before the region, once a chunk; everything else in one SAMPLE ... END (72): the sample read from B0 and
+  B1 (KLAST), the arithmetic on scalar registers (a comparison by KIFNEG, KMIN and a sign; the functions by KFN, KPOW,
+  KFLOOR), a tap and a write through a block register (BK, DTAP, DWRITE), the states written back at the end through a
+  copy where one takes another's old value, the outputs into B2 and B3 (BK) and after the region into B0 and B1. A knob
+  past four is P5..P16 (K128 on). Checked by the verifier; one too big says so (`IT DOES NOT FIT THE DSP-88`).
+- **In the song**: SPL runs the block as a call of the `effects` library (ui/spl/effects.spl: `effect_build`), which
+  calls `design.program` (internal: a program given whole, checked as the engine checks it, added to the song's designs
+  as a MUSIC EFFECT, hand-written: no patch). USE puts it on the track as a USER insert. DESIGN shows it as its block,
+  as written (`spl`, the comments just above it included), to edit and APPLY (made again in its place).
+- **Examples** (ui/spl/effects, OPEN under EFFECTS): LOWPASS (a two-pole state-variable low-pass a sample at a time,
+  CUTOFF 20 Hz to 20 kHz, RES; 78 cycles), FOLDER (a wavefolder written as a DEF, DRIVE, SYMMETRY, MIX; 143), SPL ECHO
+  (two lines in time with the song, the repeats darkened by a one-pole in the loop: TIME, FEEDBACK, TONE, MIX; 132).
+
+**Mangles keep their scripts.** A design a `mangle` block builds keeps the block as written (`design.source`, the last
+call of `mangle_build`), so MANGLER DESIGN's SPL panel and view show the script with its comments, not the design
+written back (S88Mangle.text, still what a patched design or an edited one shows: any edit drops `spl`). CHORD,
+HARMONY, ROLL, ECHO and SPLIT carry theirs in S88Note.PORTS (tools/mangle_progs.mjs), so FACTORY opens them as their
+scripts.
+
+**ECHO** (55): a fork's PITCH knob is -24 to 24 semitones a repeat (knob 0 to 48, 24 none; the engine passes the
+machine's PITCH as K4 + 24). Its times follow the track's meter: a bar is 8 eighths, or 12 where its steps count in
+threes (12/8, a triplet division: `steps % 3`), so on such a track an eighth is a step; A BAR is the bar's steps. On a
+straight track nothing moved (the goldens hold).
+
+Tests: tests/spl.test.mjs (each example compiles, matches the same block run as plain SPL by `S88Effect.reference`
+at four settings to within 1e-6, and plays in the engine (`microRun`) to the bit; LOWPASS passes 100 Hz and stops
+5 kHz and rings, FOLDER stays inside -1 to 1, the ECHO's click a sixteenth later; sixteen knobs; an effect among a
+script's lines with its own ENDs; 16 mistakes each at its line; a program of IF, AND, NOT, %, the functions and a DEF
+sample for sample with its script; the lexer's lines met again), tests/mangle.test.mjs (ECHO forked: -24 to 24; its
+times in 12/8 and 4/4), tests/ui/mangles.js (`mangle-spl:` each example through the real commands: a design, shown as
+its block, APPLY, USE as a USER insert; design.program refusing a program the engine refuses; the five shown as their
+scripts with their comments).
+
+
+## 75. Microcode rates, the library's filters and sound field, look-ahead dynamics, the library inserts' presets (2026-12-12, plan 1q, 1o)
+
+Plan steps 1q and the rest of 1o, and the library inserts' presets (docs/GAPS.md, Library ports).
+
+**Any rate per region (1q).** BUP and BDOWN take an immediate, the rate code: 0 x2 (as before), 1 x4, 2 x8, 3 /2,
+4 /4. The DOWN names the same code as its UP, else "A DOWN AT ANOTHER RATE THAN ITS UP". A code above 0 needs
+version 4 ("A RATE OF A LATER MICROCODE") and marks the program `rate`, so it never runs live (liveOk).
+
+- Up: x4 and x8 cascade two and three of x2's half-band polyphase allpass stages, up and back down. Each stage's
+  states sit in the instruction's machine memory (RMEM, 48 doubles: three stages of 13 and a queue). Code 0 keeps its
+  states in K, as before, so older programs run bit for bit.
+- Down: /2 and /4 take every second or fourth sample through the half-band, on the absolute sample phase (a tick
+  mod 8), and hold it back out through the same filter. The output is the same however a run is cut into chunks.
+- Price: the pair costs 12, 36, 84, 12, 18 cycles each by code. What sits between them costs 2, 4, 8 times its price,
+  or half or a quarter (rounded up).
+- A SAMPLE region inside an UP is allowed now and runs a sample at a time at that rate (a one-sample loop at x4 is a
+  loop at four times the rate).
+- micro.js mirrors the engine bit for bit. DESIGN's UP has RATE (0..4) and its DOWN follows. Z1 is allowed inside an
+  UP part, and a rate above x2 compiles to version 4.
+
+**DESIGN: the library's filters and sound field** (S88Micro.NODES):
+
+| node | group | what |
+|---|---|---|
+| BUTTER | FILTER | Butterworth of order 1 to 8, 3 dB down at HZ; HIGH 1 a high-pass. Pole pairs as biquads at their Q; an odd order's real pole a one-pole in a SAMPLE region (trapezoidal) |
+| ELLIPTIC | FILTER | elliptic of order 2 to 8: RIPPLE dB in the pass band, STOP dB down beyond. The prototype found in the compiler (the degree equation, Jacobi functions by the AGM); each section a pole pair with its notch, made of a low- and high-pass at the same pole. A section past Q 40: "TOO SHARP: LESS ORDER, RIPPLE OR STOP" |
+| XOVER | FILTER | Linkwitz-Riley crossover, LOW and HIGH outs that add back flat: SLOPE 0 12 dB (the high side inverted), 1 24, 2 48 dB an octave |
+| ENCODE | SPACE | a mono signal into first-order sound-field channels W (1/√2), X, Y, Z at AZ, EL |
+| ROTATE | SPACE | the field turned by YAW and TILT |
+| DECODE | SPACE | the field to stereo: two virtual microphones at ±WIDTH, SHAPE 0 figure-eight to 1 omni |
+
+The spectral nodes' finer settings: SHIFT gains HZ (added to BINS, a bin the rate over the size), and BLUR gains MS
+(the smear over a time, the longer of it and AMT). `S88Micro.butterOf` and `ellipticOf` give the sections.
+
+**LOOK COMP** (the factory's own, tools/make_micro_ports.mjs): a look-ahead compressor. The louder side's peak is read
+LOOK (1.5 to 10 ms) ahead of what is heard, and the gain is eased down over a third of LOOK, so it is down before the
+peak arrives. P1 THRESHOLD, P2 RATIO, P3 RELEASE, P4 LOOK. The track is played LOOK late through a line, with no
+delay compensation.
+
+**Factory designs:** BASS SPLIT (XOVER with the low side through DRIVE), STEEP BAND (BUTTER 8 high-pass into
+ELLIPTIC 6 low-pass), ORBIT (ENCODE, ROTATE turned by a CLOCK, DECODE).
+
+**The library inserts' presets.** An insert slot's `gain` (dB, -24..24, Model.h InsertSlot) trims a library insert's
+wet (Insert.cpp). Fourteen presets in ui/spl/presets/inserts/inserts.spl, two each:
+
+- HALL 16: HALL GRAND, HALL DARK
+- TANK: PLATE BRIGHT, PLATE LONG
+- CLOUD: CLOUD ECHO, CLOUD SWELL
+- MULTIBAND: BANDS GLUE, BANDS SQUASH
+- LIMITER: LIMIT SAFE, LIMIT LOUD
+- FREQ SHIFT: SHIFT DRIFT, SHIFT SPIRAL
+- DIODE CLIP: DIODE WARM, DIODE HOT
+
+`s88level inserts [--write|--check]` plays the INIT patch's phrase through each at mix 100 and trims it so its wet is
+as loud as the dry. It writes tools/levels.json "inserts", and tools/presets.js applies the trims as the insert's gain.
+
+**Tests:**
+
+- tests/s88micro.cpp: the rates' prices and refusals, the level through each rate, aliasing falling with the rate, and
+  a /4 one-pole region against its analytic gain.
+- tests/microops.test.mjs: verifier parity on rate programs; 200 random rate programs; clean chains cut in runs of 1
+  to 70, bit for bit; DESIGN's UP at each rate, and a Z1 loop inside /2.
+- tests/micro.test.mjs: BUTTER and ELLIPTIC responses (the too-sharp refusal); XOVER adding back flat; the sound field
+  turned and decoded; SHIFT HZ and BLUR MS; UP's rates; LOOK COMP ahead of its peak.
+- tests/ui/design.js: LOOK COMP in the factory's own.

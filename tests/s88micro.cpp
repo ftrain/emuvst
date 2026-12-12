@@ -735,16 +735,67 @@ int main() {
         }
     }
 
+    // ---- (spec 74, plan 1q) the rates around a BUP .. BDOWN: x2, x4, x8, /2, /4
+    {
+        auto p4 = [](const std::string& code, int v = 4) { return mc::fromJson(Json::parse("{\"mc\":" + std::to_string(v) + ",\"name\":\"T\",\"lines\":[],\"init\":[],\"code\":[" + code + "]}")); };
+        auto err = [](const mc::Prog& p, const char* w) { return !p.ok && p.error.find(w) != std::string::npos; };
+        auto pair = [](int r, const std::string& mid) { const std::string R = std::to_string(r); return "[\"BUP\",2,0,8," + R + "]," + mid + "[\"BDOWN\",2,2,20," + R + "],[\"BMOV\",0,2],[\"BMOV\",1,2]"; };
+        bool prices = true;
+        const int want[5] = { 2 * 12 + 8 * 2, 2 * 36 + 8 * 4, 2 * 84 + 8 * 8, 2 * 12 + 8 / 2, 2 * 18 + 8 / 4 }; // (the pair, BTANH inside)
+        for (int r = 0; r < 5; ++r) { const mc::Prog p = p4(pair(r, "[\"BTANH\",2,2],")); prices = prices && p.ok && p.cost == want[r] + 2 * 2 && (r > 0) == p.rate && (r == 0) == mc::liveOk(p); }
+        check(prices && err(p4(pair(1, ""), 3), "LATER MICROCODE") && err(p4("[\"BUP\",2,0,8,1],[\"BDOWN\",2,2,20,2]"), "ANOTHER RATE")
+              && err(p4("[\"BUP\",2,0,8,5],[\"BDOWN\",2,2,20,5]"), "OUT OF RANGE") && p4(pair(2, "[\"SAMPLE\"],[\"BTANH\",2,2],[\"END\"],")).ok,
+              "rates: x2, x4, x8 price what is inside by 2, 4, 8 and /2, /4 by a half and a quarter, the pair by its half-bands; the DOWN at its UP's rate; version 4; a region inside; not LIVE");
+        // a sine through each rate and back (nothing between): its level and its delay, chunks of 37
+        auto runOf = [&](const mc::Prog& p, const std::vector<float>& x) {
+            std::vector<float> y(x.size());
+            mc::Machine m; m.load(p, SR);
+            const float kn[mc::NKNOB] = {};
+            for (size_t i0 = 0; i0 < x.size(); i0 += 37) { const int b = int(std::min<size_t>(37, x.size() - i0)); m.run(&x[i0], &x[i0], &y[i0], &y[i0], b, kn, 120, 0, 0); }
+            return y;
+        };
+        auto rmsOf = [](const std::vector<float>& y, size_t a) { double e = 0; for (size_t i = a; i < y.size(); ++i) e += double(y[i]) * y[i]; return std::sqrt(e / double(y.size() - a)); };
+        std::vector<float> lo(9600), hi(9600);
+        for (size_t i = 0; i < lo.size(); ++i) { lo[i] = float(0.5 * std::sin(2 * M_PI * 300 * double(i) / SR)); hi[i] = float(0.5 * std::sin(2 * M_PI * 15000 * double(i) / SR)); }
+        bool thru = true; std::string got;
+        for (int r = 0; r < 5; ++r) {
+            const mc::Prog p = p4(pair(r, ""));
+            const double a = rmsOf(runOf(p, lo), 2400) / (0.5 / std::sqrt(2.0)), h = rmsOf(runOf(p, hi), 2400) / (0.5 / std::sqrt(2.0));
+            got += " " + std::to_string(a).substr(0, 5) + "/" + std::to_string(h).substr(0, 5);
+            thru = thru && p.ok && std::fabs(a - 1) < 0.02 && (r < 3 ? std::fabs(h - 1) < 0.05 : h < (r == 3 ? 0.02 : 0.02));
+        }
+        check(thru, "rates: 300 Hz through each and back at its level; 15 kHz through x2, x4, x8 and stopped by /2, /4 (the half-bands before the slow part):" + got);
+        // aliasing: a hard clip of 5 kHz at the song's rate, x2, x8: what lands off its odd harmonics (the folded) falls
+        auto alias = [&](int r) {
+            std::vector<float> x(9600);
+            for (size_t i = 0; i < x.size(); ++i) x[i] = float(0.9 * std::sin(2 * M_PI * 4700 * double(i) / SR));
+            const std::string mid = "[\"BMULI\",2,2,0,8],[\"BCLIP\",2,2,0,1],";
+            const mc::Prog p = r < 0 ? p4("[\"BMOV\",2,0]," + mid + "[\"BMOV\",0,2],[\"BMOV\",1,2]") : p4(pair(r, mid));
+            const std::vector<float> y = runOf(p, x);
+            // energy at 1 kHz .. 4 kHz (no harmonic of 4.7 kHz there; an alias would be)
+            double e = 0;
+            for (int f = 1000; f <= 4000; f += 100) { double re = 0, im = 0; for (size_t i = 2400; i < y.size(); ++i) { const double w = 2 * M_PI * f * double(i) / SR; re += y[i] * std::cos(w); im += y[i] * std::sin(w); } e += re * re + im * im; }
+            return 10 * std::log10(e + 1e-30);
+        };
+        const double a0 = alias(-1), a2 = alias(0), a8 = alias(2);
+        check(a2 < a0 - 6 && a8 < a2 - 6, "rates: a clip's aliases fall with the rate (" + std::to_string(int(a0)) + ", x2 " + std::to_string(int(a2)) + ", x8 " + std::to_string(int(a8)) + " dB)");
+        // /4 around a one-pole region: the same filter at a quarter of the rate, coefficients for 12 kHz
+        const mc::Prog slow = p4("[\"BUP\",2,0,8,4],[\"SAMPLE\"],[\"BMULI\",3,3,0,0.9],[\"BMULI\",4,2,0,0.1],[\"BADD\",3,3,4],[\"BMOV\",5,3],[\"END\"],[\"BDOWN\",2,5,20,4],[\"BMOV\",0,2],[\"BMOV\",1,2]");
+        const double s3 = rmsOf(runOf(slow, lo), 2400) / (0.5 / std::sqrt(2.0)), w = 2 * M_PI * 300 / (SR / 4);
+        const double s3want = 0.1 / std::hypot(1 - 0.9 * std::cos(w), 0.9 * std::sin(w)); // (the one-pole's gain at a quarter of the rate)
+        check(slow.ok && slow.cost == 2 * 18 + 1 + 4 * 1 + 2 * 2 && std::fabs(s3 - s3want) < 0.01, "rates: a one-sample loop inside /4 is the filter at a quarter of the rate (300 Hz at " + std::to_string(s3) + " against " + std::to_string(s3want) + "), priced a quarter (" + std::to_string(slow.cost) + " cycles)");
+    }
+
     // ---- (spec 72, version 4) SAMPLE regions, sixteen knobs, the larger programs
     {
         auto p4 = [](const std::string& code, const std::string& extra = "") { return mc::fromJson(Json::parse("{\"mc\":4,\"name\":\"T\"" + (extra.empty() ? std::string(",\"lines\":[]") : extra) + ",\"init\":[],\"code\":[" + code + "]}")); };
         auto err = [](const mc::Prog& p, const char* w) { return !p.ok && p.error.find(w) != std::string::npos; };
         check(err(p4("[\"SAMPLE\"]"), "WITHOUT AN END") && err(p4("[\"END\"]"), "END WITHOUT") && err(p4("[\"SAMPLE\"],[\"SAMPLE\"],[\"END\"]"), "INSIDE A SAMPLE")
               && err(p4("[\"SAMPLE\"],[\"BSIDE\",2,0,0,0],[\"END\"]"), "KEY OR THE CLOCK") && err(p4("[\"SAMPLE\"],[\"BUP\",2,0,8],[\"BDOWN\",2,2,20],[\"END\"]"), "UP OR DOWN")
-              && err(p4("[\"BUP\",2,0,8],[\"SAMPLE\"],[\"END\"],[\"BDOWN\",2,2,20]"), "BETWEEN UP AND DOWN")
+              && p4("[\"BUP\",2,0,8],[\"SAMPLE\"],[\"END\"],[\"BDOWN\",2,2,20]").ok // (spec 74: a region inside an UP runs at its rate)
               && err(p4("[\"SAMPLE\"],[\"DWRITE\",0,0],[\"END\"],[\"BSET\",2,0,0,1],[\"DTAP\",3,2,0]", ",\"lines\":[0.1]"), "IN AND OUT")
               && err(mc::fromJson(Json::parse("{\"mc\":3,\"code\":[[\"SAMPLE\"],[\"END\"]]}")), "LATER MICROCODE"),
-              "SAMPLE regions: an END each, not nested, no KEY, clock or UP inside, none between UP and DOWN, a line one region's alone, version 4");
+              "SAMPLE regions: an END each, not nested, no KEY, clock or UP inside, one inside an UP allowed, a line one region's alone, version 4");
         // y[n] = x[n] + 0.5 y[n - 1]: B2 read before the region writes it is last sample's
         const mc::Prog fb = p4("[\"SAMPLE\"],[\"BMULI\",2,2,0,0.5],[\"BADD\",2,2,0],[\"END\"],[\"BMOV\",0,2],[\"BMOV\",1,2]");
         std::vector<float> x(1000), y(1000);
