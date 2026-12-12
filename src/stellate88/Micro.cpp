@@ -74,7 +74,7 @@ const OpInfo OPS[OP_COUNT] = {
     { "BOR", K_B, K_B, K_B, 2, false, false },          // d = 1 where a or b is over a half
     { "BGT", K_B, K_B, K_B, 2, false, false },          // d = 1 where a > b
     { "BDRIFT", K_B, K_NONE, K_KW, 8, false, false, 6, 0 }, // d = a slow random wander -1..1; K b.. generator, countdown (-1 at first), target, value, samples a step, smoothing
-    { "KNOTE", K_KW, K_NONE, K_NONE, 1, true, true, 0, 1, 2 }, // (version 2) d = the voice's gate (imm 0) or velocity (imm 1)
+    { "KNOTE", K_KW, K_NONE, K_NONE, 1, true, true, 0, 2, 2 }, // (version 2) d = the voice's gate (imm 0) or velocity (imm 1); the track's newest note (imm 2, -1 none)
     // the factory's inserts in microcode (49.3)
     { "BDIV", K_B, K_B, K_B, 4, false, false },               // d = a / b (0 where b is 0)
     { "BFLOOR", K_B, K_B, K_NONE, 2, false, false },          // d = floor a
@@ -85,6 +85,15 @@ const OpInfo OPS[OP_COUNT] = {
     { "BENV", K_B, K_B, K_KW, 4, false, true, 3, 1 },         // d = an envelope of a; K b.. its value, rise, fall; imm 1 a peak (up at once, down x fall)
     { "BSVF", K_B, K_B, K_KW, 16, false, true, 3, 47 },       // d = a through a state-variable filter; K b.. two integrators, damping; imm: Hz block + 16 mode (low, band, high)
     { "QBP", K_Q, K_K, K_NONE, 1, true, true },               // biquad d a band-pass at a Hz, Q imm
+    // the second input, the clock, the band bank (49.4). A vector instruction's price is a lane's (verify counts the lanes)
+    { "BSIDE", K_B, K_NONE, K_NONE, 2, false, true, 0, 1 },   // d = the KEY (imm 0) or 1 while there is one (imm 1)
+    { "BCLOCK", K_B, K_NONE, K_KW, 4, false, true, 4, 1 },    // d = the phase over K b beats; K b.. beats, cycles, beat, place; imm 1 holds when stopped
+    { "VBANK", K_V, K_B, K_K, 10, false, true, 3, 127 },      // V d = B a through imm & 63 band-passes, K b.. low Hz, high Hz, Q; imm + 64 two in cascade (a lane a stage)
+    { "VENV", K_V, K_V, K_K, 3, false, false, 2, 0 },         // V d = V a's envelopes; K b rise, K b+1 fall a sample
+    { "VMUL", K_V, K_V, K_V, 2, false, false },               // V d = V a x V b
+    { "VROT", K_V, K_V, K_K, 1, false, false },               // V d = V a turned by K b lanes
+    { "VMIX", K_B, K_V, K_K, 1, false, true, 0, 1 },          // B d = V a summed; imm 1 B d, d+1 panned by K b.. (two a lane)
+    { "VLANE", K_B, K_V, K_NONE, 2, false, true, 0, 31 },     // B d = V a's lane imm (once, not a lane)
 };
 
 float sat3(float y) {
@@ -136,6 +145,46 @@ uint64_t fnv(uint64_t h, const void* p, size_t n) {
 }
 } // namespace
 
+// the vector instructions' lanes, counted as they run: each register's from the instruction that last wrote it (one
+// never written is refused). Their price: each lane's, a stage's for a bank; -1 (and p.error) if refused
+int vecLanes(const Prog& p, std::vector<uint8_t>& lanes) {
+    lanes.assign(p.code.size(), 0);
+    int vl[NVEC] = {}, cost = 0;
+    const int nk = nkOf(p.version);
+    for (size_t i = 0; i < p.code.size(); ++i) {
+        const Ins& in = p.code[i];
+        if (in.op < VBANK || in.op > VLANE) continue;
+        const std::string at = "STEP " + std::to_string(i + 1) + ": ";
+        auto bad = [&](const char* e) { const_cast<Prog&>(p).error = at + e; return -1; };
+        int n = 0;
+        if (in.op == VBANK) {
+            n = int(in.imm) & 63;
+            if (n < 1 || n > NLANE) return bad("A BANK HAS 1 TO 32 BANDS");
+            cost += OPS[VBANK].cost * n * (in.imm >= 64 ? 2 : 1);
+            vl[in.d] = n;
+        } else {
+            n = vl[in.a];
+            if (n == 0) return bad("A VECTOR NOT YET WRITTEN");
+            if (in.op == VMUL && vl[in.b] != n) return bad("VECTORS OF DIFFERENT LANES");
+            if (in.op == VROT && in.d == in.a) return bad("A VECTOR TURNED INTO ITSELF");
+            if (in.op == VMIX && in.imm != 0 && (in.d + 1 >= NBUF || in.b + n > nk)) return bad("AN OPERAND OUT OF RANGE");
+            if (in.op == VLANE && int(in.imm) >= n) return bad("NO SUCH LANE");
+            cost += in.op == VLANE ? 0 : OPS[in.op].cost * n * (in.op == VMIX && in.imm != 0 ? 2 : 1);
+            if (OPS[in.op].d == K_V) vl[in.d] = n;
+        }
+        lanes[i] = uint8_t(n);
+    }
+    return cost;
+}
+int vecState(const Ins& in, int n) {
+    switch (in.op) {
+    case VBANK: return 4 + 3 * n + 2 * n * (in.imm >= 64 ? 2 : 1); // its design's (low, high, Q, rate), each lane's, each stage's memory
+    case VENV: return n;
+    case VMIX: return in.imm != 0 ? 2 * n : 0; // each lane's last gains
+    default: return 0;
+    }
+}
+
 const OpInfo& info(int op) { return OPS[op >= 0 && op < OP_COUNT ? op : 0]; }
 int opIndex(const std::string& name) {
     for (int i = 0; i < OP_COUNT; ++i) if (name == OPS[i].name) return i;
@@ -178,6 +227,7 @@ bool verify(Prog& p, int capacity) {
             case K_Q: okq = x < NBQ; break;
             case K_L: okq = x < int(p.lines.size()); break;
             case K_CH: okq = x < 2; break;
+            case K_V: okq = x < NVEC; break;
             }
             if (!okq) return fail(at + "AN OPERAND OUT OF RANGE");
         }
@@ -195,8 +245,16 @@ bool verify(Prog& p, int capacity) {
             block += nativeCost(p.natives[size_t(in.imm)]);
             continue;
         }
+        if (o.d == K_V && in.f) return fail(at + "A FLAG");
+        if (in.op >= VBANK && in.op <= VLANE && in.op != VLANE) continue; // (priced by its lanes, below)
         (o.scalar ? scalar : block) += o.cost;
     }
+    std::vector<uint8_t> lanes;
+    const int vc = vecLanes(p, lanes);
+    if (vc < 0) return fail(p.error);
+    block += vc;
+    p.vec = false;
+    for (uint8_t n : lanes) p.vec = p.vec || n > 0;
     p.cost = block + (scalar + SCALAR_PER_CYCLE - 1) / SCALAR_PER_CYCLE;
     if (p.cost > capacity) return fail("OVER BUDGET: " + std::to_string(p.cost) + " CYCLES");
     uint64_t h = 1469598103934665603ull;
@@ -259,6 +317,15 @@ void Machine::prepare(double rate) {
     // (a line at least a chunk long: a tap reads up to a chunk past where the line was written, and wraps once)
     for (int i = 0; i < NLINE; ++i) L[i].buf.assign(i < int(pr.lines.size()) ? std::max(size_t(pr.lines[size_t(i)] * sr), size_t(CHUNK)) + 4 : 0, 0.f);
     for (int i = 0; i < NNAT; ++i) N[i] = i < int(pr.natives.size()) ? makeNative(pr.natives[size_t(i)], sr) : nullptr;
+    vn.clear(); vat.clear(); vst.clear(); V.clear();
+    if (pr.ok && pr.vec) {
+        vecLanes(pr, vn);
+        vat.assign(pr.code.size(), 0);
+        size_t w = 0;
+        for (size_t i = 0; i < pr.code.size(); ++i) { vat[i] = uint32_t(w); w += size_t(vecState(pr.code[i], vn[i])); }
+        vst.assign(w, 0.0);
+        V.assign(size_t(NVEC * NLANE * CHUNK), 0.0);
+    }
     reset();
 }
 
@@ -268,6 +335,8 @@ void Machine::reset() {
     for (auto& q : Q) { q = Biquad(); }
     for (auto& l : L) { std::fill(l.buf.begin(), l.buf.end(), 0.f); l.w = 0; }
     for (auto& x : N) if (x) x->reset();
+    std::fill(vst.begin(), vst.end(), 0.0);
+    std::fill(V.begin(), V.end(), 0.0);
 }
 
 void Machine::run(const float* inL, const float* inR, float* outL, float* outR, int n, const float p[4], double bpm, double pos16, double inc16) {
@@ -280,8 +349,9 @@ void Machine::run(const float* inL, const float* inR, float* outL, float* outR, 
         for (int q = 0; q < 4; ++q) K[q] = double(std::clamp(p[q], 0.f, 100.f) / 100); // (as a send slot's: a float)
         K[4] = sr; K[5] = bpm; K[6] = 1 / sr; K[7] = pos16 + inc16 * i0;
         for (int i = 0; i < m; ++i) { B[0][i] = inL[i0 + i]; B[1][i] = inR[i0 + i]; }
-        for (const Ins& in : pr.code) {
-            double* d = in.op >= BSET && in.op != DWRITE && !OPS[in.op].scalar ? B[in.d] : nullptr; // (KNOTE: a scalar after the blocks)
+        for (size_t ip = 0; ip < pr.code.size(); ++ip) {
+            const Ins& in = pr.code[ip];
+            double* d = OPS[in.op].d == K_B && !OPS[in.op].scalar ? B[in.d] : nullptr; // (KNOTE: a scalar after the blocks; V d: a vector)
             const double* a = OPS[in.op].a == K_B ? B[in.a] : nullptr;
             const double* b = OPS[in.op].b == K_B ? B[in.b] : nullptr;
             const double ka = OPS[in.op].a == K_K || OPS[in.op].a == K_KW ? K[in.a] : 0;
@@ -617,7 +687,7 @@ void Machine::run(const float* inL, const float* inR, float* outL, float* outR, 
                 k[0] = double(s); k[1] = cnt; k[2] = tg; k[3] = y;
                 break;
             }
-            case KNOTE: kd = im != 0 ? vel : gate; break;
+            case KNOTE: kd = im == 2 ? double(trackNote) : im != 0 ? vel : gate; break;
             case BDIV: for (int i = 0; i < m; ++i) d[i] = b[i] == 0 ? 0 : a[i] / b[i]; break;
             case BFLOOR: for (int i = 0; i < m; ++i) d[i] = std::floor(a[i]); break;
             case BROUND: for (int i = 0; i < m; ++i) d[i] = std::round(a[i]); break;
@@ -653,6 +723,100 @@ void Machine::run(const float* inL, const float* inR, float* outL, float* outR, 
                 break;
             }
             case QBP: bandpass(Q[in.d], ka, im, sr); break;
+            case BSIDE: for (int i = 0; i < m; ++i) d[i] = im != 0 ? (side ? 1.0 : 0.0) : side ? double(side[i0 + i]) : 0.0; break;
+            case BCLOCK: {
+                double* k = &K[in.b];
+                const double nb = std::max(k[0], 1.0 / 16), inc = inc16;
+                const bool run = running || im == 0;
+                const double p0 = running ? pos16 + inc16 * i0 : k[3], st = run ? inc : 0;
+                for (int i = 0; i < m; ++i) {
+                    const double c = (p0 + st * i) / (4 * nb);
+                    d[i] = c - std::floor(c);
+                }
+                const double pos = p0 + st * (m - 1), c = pos / (4 * nb);
+                k[1] = std::floor(c); k[2] = std::floor(pos / 4);
+                k[3] = run ? pos + inc : pos;
+                break;
+            }
+            case VBANK: {
+                const int n = vn[ip], st = (im >= 64) ? 2 : 1;
+                double* s0 = &vst[vat[ip]];
+                double* co = s0 + 4;
+                double* z = co + 3 * n;
+                const double lo = std::clamp(K[in.b], 10.0, sr * 0.45), hi = std::clamp(K[in.b + 1], 10.0, sr * 0.45), q = std::clamp(K[in.b + 2], 0.1, 40.0);
+                if (s0[0] != lo || s0[1] != hi || s0[2] != q || s0[3] != sr) { // (designed again only when it moves)
+                    s0[0] = lo; s0[1] = hi; s0[2] = q; s0[3] = sr;
+                    for (int l = 0; l < n; ++l) {
+                        const double hz = n > 1 ? lo * s88m::pow(hi / lo, double(l) / (n - 1)) : lo;
+                        const double w = 2 * RPI * hz / sr, al = s88m::sin(w) / (2 * q), a0 = 1 + al;
+                        co[3 * l] = al / a0; co[3 * l + 1] = -2 * s88m::cos(w) / a0; co[3 * l + 2] = (1 - al) / a0;
+                    }
+                }
+                for (int l = 0; l < n; ++l) {
+                    const double b0 = co[3 * l], a1 = co[3 * l + 1], a2 = co[3 * l + 2];
+                    double* y = vreg(in.d, l);
+                    const double* x = a;
+                    for (int g = 0; g < st; ++g) {
+                        double z1 = z[(l * st + g) * 2], z2 = z[(l * st + g) * 2 + 1];
+                        for (int i = 0; i < m; ++i) { // (transposed direct form II; b1 0, b2 -b0)
+                            const double xi = x[i], yi = b0 * xi + z1;
+                            z1 = z2 - a1 * yi;
+                            z2 = -b0 * xi - a2 * yi;
+                            y[i] = yi;
+                        }
+                        z[(l * st + g) * 2] = std::isfinite(z1) ? z1 : 0; z[(l * st + g) * 2 + 1] = std::isfinite(z2) ? z2 : 0;
+                        x = y;
+                    }
+                }
+                break;
+            }
+            case VENV: {
+                const int n = vn[ip];
+                double* e = &vst[vat[ip]];
+                const double up = K[in.b], dn = K[in.b + 1];
+                for (int l = 0; l < n; ++l) {
+                    const double* x = vreg(in.a, l);
+                    double* y = vreg(in.d, l);
+                    double v = e[l];
+                    for (int i = 0; i < m; ++i) { const double ax = std::fabs(x[i]); v += (ax - v) * (ax > v ? up : dn); y[i] = v; }
+                    e[l] = std::isfinite(v) && std::fabs(v) > 1e-30 ? v : 0;
+                }
+                break;
+            }
+            case VMUL: {
+                for (int l = 0; l < vn[ip]; ++l) { const double* x = vreg(in.a, l); const double* w = vreg(in.b, l); double* y = vreg(in.d, l); for (int i = 0; i < m; ++i) y[i] = x[i] * w[i]; }
+                break;
+            }
+            case VROT: {
+                const int n = vn[ip];
+                const double r = std::round(K[in.b]);
+                const int sh = std::isfinite(r) ? int(std::fmod(std::fmod(r, n) + n, n)) : 0;
+                for (int l = 0; l < n; ++l) std::memcpy(vreg(in.d, l), vreg(in.a, (l + sh) % n), sizeof(double) * size_t(m));
+                break;
+            }
+            case VMIX: {
+                const int n = vn[ip];
+                if (im == 0) {
+                    for (int i = 0; i < m; ++i) d[i] = 0;
+                    for (int l = 0; l < n; ++l) { const double* x = vreg(in.a, l); for (int i = 0; i < m; ++i) d[i] += x[i]; }
+                    break;
+                }
+                double* dr = B[in.d + 1];
+                double* g = &vst[vat[ip]];
+                double tl[CHUNK], tr[CHUNK];
+                for (int i = 0; i < m; ++i) tl[i] = tr[i] = 0;
+                for (int l = 0; l < n; ++l) {
+                    const double pn = std::clamp(std::isfinite(K[in.b + l]) ? K[in.b + l] : 0.0, -1.0, 1.0), th = (pn + 1) * RPI / 4;
+                    const double gl = s88m::cos(th) * 1.4142135623730951, gr = s88m::sin(th) * 1.4142135623730951;
+                    const double gl0 = g[2 * l], gr0 = g[2 * l + 1], dl = (gl - gl0) / m, dg = (gr - gr0) / m;
+                    const double* x = vreg(in.a, l);
+                    for (int i = 0; i < m; ++i) { tl[i] += x[i] * (gl0 + dl * (i + 1)); tr[i] += x[i] * (gr0 + dg * (i + 1)); }
+                    g[2 * l] = gl; g[2 * l + 1] = gr;
+                }
+                for (int i = 0; i < m; ++i) { d[i] = tl[i]; dr[i] = tr[i]; }
+                break;
+            }
+            case VLANE: { const double* x = vreg(in.a, int(im)); for (int i = 0; i < m; ++i) d[i] = x[i]; break; }
             default: break;
             }
             if (in.f) {

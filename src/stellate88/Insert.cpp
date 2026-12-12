@@ -461,7 +461,7 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
 void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, const FxCtx& c, float target, float wk) {
     const float* p = s.p;
     switch (type) {
-    case INS_USER: if (mcm) mcm->setScale(c.scale, c.keyPc); user(s, L, R, n, clk, target, wk); return; // (QUANT: the song's scale)
+    case INS_USER: if (mcm) { mcm->setScale(c.scale, c.keyPc); mcm->setTrack(c.note, c.running); } user(s, L, R, n, clk, target, wk, c.side); return; // (QUANT: the song's scale)
     case INS_MULTIMODE: multimode(s, L, R, n, target, wk); return;
     case INS_WAH: case INS_TREMOLO: case INS_EXCITER: case INS_FORMANT: case INS_DEESSER: case INS_RINGMOD: case INS_TAPE: case INS_LOFI: case INS_VINYL:
         if (pks) pks->pk.process(type, p, L, R, n, c, target, wet);
@@ -520,7 +520,7 @@ void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Cloc
 
 // USER (section 49): the song's program on the track, in pieces of 256, against the track by MIX. The engine owns the
 // output: a NaN or an infinity is silence, and the level is held to +-4 (+12 dBFS), whatever the program does.
-void InsertProc::user(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, float target, float wk) {
+void InsertProc::user(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, float target, float wk, const float* side) {
     if (mc::Machine* m = mcNew.load(std::memory_order_acquire)) { // (a new program: taken up when the old one can be handed back)
         if (mcOld.load(std::memory_order_acquire) == nullptr && mcNew.compare_exchange_strong(m, nullptr, std::memory_order_acq_rel)) {
             m->reset();
@@ -535,6 +535,7 @@ void InsertProc::user(const InsertSlot& s, float* L, float* R, int n, const Cloc
         float* xr = R + i0;
         float* yl = tw[0];
         float* yr = tw[1];
+        mcm->setSide(side ? side + i0 : nullptr); // (its KEY, the second input: BSIDE)
         mcm->run(xl, xr, yl, yr, m, s.p, clk.bpm, clk.pos16 + clk.inc16 * i0, clk.inc16);
         for (int j = 0; j < m; ++j) {
             const float a = std::isfinite(yl[j]) ? clampf(yl[j], -4, 4) : 0.f, b = std::isfinite(yr[j]) ? clampf(yr[j], -4, 4) : 0.f;

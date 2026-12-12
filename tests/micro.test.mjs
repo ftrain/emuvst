@@ -70,6 +70,23 @@ refused(G({ i: ['IN'], o: ['OUT'], g: ['GAIN'] }, [['i', 'L', 'g', 'gain'], ['g'
   const wrong = files.filter(([n, f]) => { const v = MC.verify(f); if (JSON.stringify(MC.PORTED[n]) !== JSON.stringify(f) || !v.ok || f.knobs.length !== 4 || f.defaults.length !== 4 || f.defaults.some(d => !(d >= 0 && d <= 100))) return true;
     const r = MC.machine(f, 48000).run(sig, sig, f.defaults, 120, 0, 120 / 15 / 48000); let e = 0; for (let i = 0; i < r.L.length; ++i) { if (!Number.isFinite(r.L[i]) || !Number.isFinite(r.R[i])) return true; e += r.L[i] * r.L[i]; } return e < 1; });
   check(files.length === 14 && !wrong.length, 'the ' + files.length + ' inserts in microcode (S88Micro.PORTED): each its file, verified, four knobs and where they start, heard in the core' + (wrong.length ? ': not ' + wrong.map(w => w[0]).join(', ') : '') + ' (' + files.map(([n, f]) => n + ' ' + MC.verify(f).cost).join(', ') + ')');
+  // (49.4) the factory's own (S88Micro.OWN): each its file, verified within the cap with room, heard with a KEY and
+  // without; the core's BCLOCK, BSIDE and band bank as the engine's (tests/s88micro.cpp holds the engine's)
+  const own = Object.keys(MC.OWN).map(n => [n, JSON.parse(readFileSync(ui('micro/' + n.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.json'), 'utf8'))]);
+  const key = Float32Array.from({ length: 9600 }, (_, i) => 0.3 * (((i * 110 / 48000) % 1) * 2 - 1));
+  const deaf = own.filter(([n, f]) => { const v = MC.verify(f); if (JSON.stringify(MC.OWN[n]) !== JSON.stringify(f) || !v.ok || v.cost > 1000 || f.knobs.length !== 4 || f.defaults.length !== 4) return true;
+    return [key, null].some(k => { const m = MC.machine(f, 48000); m.setSide(k); m.setTrack(57, true); const r = m.run(sig, sig, f.defaults, 120, 0, 120 / 15 / 48000); let e = 0; for (let i = 0; i < r.L.length; ++i) { if (!Number.isFinite(r.L[i] + r.R[i])) return true; e += r.L[i] * r.L[i]; } return e < 1; }); });
+  check(own.length === 2 && !deaf.length, 'the factory\'s own (S88Micro.OWN): ' + own.map(([n, f]) => n + ' ' + MC.verify(f).cost).join(', ') + ', each verified under 1000 cycles, heard on a KEY and without' + (deaf.length ? ': not ' + deaf.map(w => w[0]).join(', ') : ''));
+  {
+    const p = { mc: 2, code: [['KSET', 8, 0, 0, 4], ['BCLOCK', 2, 0, 8, 0], ['BSIDE', 3, 0, 0, 0], ['BMOV', 0, 2], ['BMOV', 1, 3]] }, m = MC.machine(p, 48000), inc = 120 / 15 / 48000, z = new Float32Array(1000);
+    m.setSide(Float32Array.from({ length: 1000 }, (_, i) => i / 1000));
+    const r = m.run(z, z, [0, 0, 0, 0], 120, 16 - 300 * inc, inc);
+    check(r.L[299] > 0.99 && r.L[302] < 1e-3 && Math.abs(r.R[500] - 0.5) < 1e-6, 'BCLOCK: a bar\'s phase wraps on the downbeat; BSIDE reads the KEY');
+    const b = { mc: 2, code: [['KSET', 8, 0, 0, 100], ['KSET', 9, 0, 0, 1600], ['KSET', 10, 0, 0, 4], ['VBANK', 0, 0, 8, 5], ['VLANE', 2, 0, 0, 2], ['BMOV', 0, 2], ['BMOV', 1, 2]] };
+    const x = Float32Array.from({ length: 24000 }, (_, i) => Math.sin(2 * Math.PI * 400 * i / 48000)), y = MC.machine(b, 48000).run(x, x, [0, 0, 0, 0]).L;
+    let e = 0; for (let i = 12000; i < 24000; ++i) e += y[i] * y[i];
+    check(MC.verify(b).cost === 57 && Math.abs(Math.sqrt(e / 6000) - 1) < 0.02 && !MC.verify({ mc: 2, code: [['VENV', 0, 1, 8]] }).ok, 'VBANK: a sine in its band at its level, at the engine\'s price; a vector not yet written refused');
+  }
   check(!MC.verify(Object.assign({}, echo, { mc: MC.VERSION + 1 })).ok && !MC.verify(Object.assign({}, echo, { code: [['KSET', 2, 0, 0, 1]] })).ok, 'and refused as the engine refuses: a newer version, a write to an input');
 }
 

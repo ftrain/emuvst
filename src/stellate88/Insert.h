@@ -99,7 +99,7 @@ private:
     std::atomic<PackSet*> packStore { nullptr }; // (made off the audio thread, taken up by process())
     bool packLazy = false;
     std::atomic<bool> packAsked { false };
-    void user(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, float target, float wk);
+    void user(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, float target, float wk, const float* side = nullptr);
     // MULTIMODE (section 50): the voice's filter, any type, stereo; its parameters set a 16-sample block at a time and glided
     void multimode(const InsertSlot& s, float* L, float* R, int n, float target, float wk);
     isd::Filter mmf;

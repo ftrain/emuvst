@@ -627,7 +627,7 @@ float Engine::renderPadVoice(Voice& v, int t, int i0, int i1) {
 
 bool Engine::keyTap(const InsertSlot& s, int& tr, int& pad) const {
     const Song& S = cur->song;
-    const bool voc = s.type == INS_VOCODER; // (section 37: its modulator, the whole track)
+    const bool voc = s.type == INS_VOCODER || s.type == INS_USER; // (section 37: its modulator, the whole track; a USER program's second input, 49.4)
     if (!(insertKeyed(s.type) || voc) || s.key < 0 || s.key >= S.nTracks) return false;
     tr = s.key;
     pad = !voc && s.keyPad >= 0 && S.tracks[size_t(s.key)].mode == MODE_DRUMS ? std::min(s.keyPad, 7) : -1;

@@ -326,7 +326,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
             if (tr.inserts[size_t(k)].on && dspFits[t][k] && !(insHush[t] && tr.inserts[size_t(k)].type == INS_USER)) {
                 const uint32_t dice = k == 0 ? hash32(S.seed, uint32_t(t), 0x1A5u) : hash32(S.seed, uint32_t(t), 0x1A5u + uint32_t(k));
                 const InsertSlot& own = tr.inserts[size_t(k)];
-                { int kt, kp; tctx.side = own.type == INS_VOCODER && keyTap(own, kt, kp) && kt != t ? keyTapBuf(kt, kp) : nullptr; } // (a VOCODER's modulator: its tap)
+                { int kt, kp; tctx.side = (own.type == INS_VOCODER || own.type == INS_USER) && keyTap(own, kt, kp) && kt != t ? keyTapBuf(kt, kp) : nullptr; } // (a VOCODER's modulator, a USER program's second input: its tap)
                 if (!tr.genT) { inserts[t][k].process(own, aL[t], aR[t], n, clk, dice, &tctx, keyOf(own, aL[t], aR[t])); continue; }
                 InsertSlot is = own; // moved: its four parameters (INSERT n P1..P4), its mix, its key's high-pass
                 for (int q = 0; q < 4; ++q) is.p[q] = tmove(t, dIns + k * 5 + q, is.p[q]);

@@ -120,8 +120,10 @@ module.exports = (H, assert) => {
       M.song.micro = []; U.design.prog = 0; U.design.sel = '';
       H.page('design'); C.exec('design.tool', { value: 2 }); H.frames(2);
       assert(H.hit('dz.open'), 'OPEN THE MACHINE\'S on the page'); lints('MUSIC EFFECT DESIGN with no designs');
-      assert.strictEqual(D.length, MC.NATIVES.length, 'every insert of the machine is there to open: ' + D.length);
-      const PORTS = ['TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN', 'COMPRESSOR', 'NOISE GATE', 'WAH', 'TREMOLO', 'EXCITER', 'DE-ESSER', 'RING MOD', 'LO-FI', 'ECHO'];
+      const OWN = ['CHAOS VOCODER', 'BAND SHUFFLE'];
+      assert.strictEqual(D.length, MC.NATIVES.length + OWN.length, 'every insert of the machine is there to open, and the factory\'s own after them: ' + D.length);
+      assert.deepStrictEqual(D.slice(MC.NATIVES.length).map(m => m.name), OWN, 'the factory\'s own (49.4) last');
+      const PORTS = ['TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN', 'COMPRESSOR', 'NOISE GATE', 'WAH', 'TREMOLO', 'EXCITER', 'DE-ESSER', 'RING MOD', 'LO-FI', 'ECHO'].concat(OWN);
       assert.deepStrictEqual(D.filter(m => m.ported).map(m => m.name).sort(), PORTS.slice().sort(), 'the ECHO and the simple inserts are ported to microcode, the others open as native blocks');
       assert(K.menu == null && A.designOpenOpts().filter(o => o.hint === 'MICROCODE').length === PORTS.length, 'and the menu says which: MICROCODE');
       // (the screen's prices for the DSP-88's budget are the engine's: S88Micro.NATIVES is held to Model.cpp by s88micro)
@@ -139,8 +141,8 @@ module.exports = (H, assert) => {
         assert.strictEqual(p.name, m.name, m.name + ' opened as a design of its name');
         assert(!p.error && (p.code || []).length > 0, m.name + ' compiles: ' + (p.error || ''));
         if (m.ported) {
-          const own = MC.verify(MC.PORTED[m.name]);
-          assert(!p.graph && p.ported === m.name && own.ok && p.cost === own.cost && json(p.code) === json(MC.PORTED[m.name].code) && (m.name !== 'ECHO' || p.cost === 139), m.name + ': its own program, at its price (' + p.cost + ')');
+          const src = MC.PORTED[m.name] || MC.OWN[m.name], own = MC.verify(src);
+          assert(!p.graph && p.ported === m.name && own.ok && p.cost === own.cost && json(p.code) === json(src.code) && (m.name !== 'ECHO' || p.cost === 139), m.name + ': its own program, at its price (' + p.cost + ')');
           continue;
         }
         const t = M.INSERT_TYPES.find(x => x.name === m.name), own = M.INS_COST[m.name];
@@ -167,6 +169,16 @@ module.exports = (H, assert) => {
       const y = A.inserts(M.song.tracks[U.track])[n1];
       U.track = tr;
       assert(y && y.type === 'USER' && y.prog === tk && json(y.p) === json([0, 45, 50, 0]), 'USE: the TREMOLO a USER insert, its knobs where the insert starts: ' + json(y && y.p));
+      // (49.4) the CHAOS VOCODER on a track: its KEY, picked as a VOCODER's, the program's second input
+      const ck = M.song.micro.findIndex(p => p.name === 'CHAOS VOCODER'); C.exec('design.prog', { value: ck }); H.frames(1); lints('the CHAOS VOCODER open: its listing');
+      U.track = M.song.tracks.findIndex(q => A.inserts(q).length < 3);
+      const n2 = A.inserts(M.song.tracks[U.track]).length; C.exec('design.use');
+      const kw = { t: U.track, slot: n2, value: 1 }, z = A.inserts(M.song.tracks[U.track])[n2];
+      assert(z && z.type === 'USER' && z.prog === ck && C.when('insert.key', kw) && /^Second input/.test(C.tipOf('insert.key', kw)), 'USE: the CHAOS VOCODER, a USER insert with a KEY: ' + C.tipOf('insert.key', kw));
+      C.exec('insert.key', kw);
+      const zk = A.inserts(M.song.tracks[U.track])[n2], kt = A.keyChoices(M.song, kw)[1].key;
+      assert(zk.key === kt && kt !== U.track && /^Second input: /.test(C.tipOf('insert.key', kw)), 'its KEY another track: ' + C.tipOf('insert.key', kw));
+      U.track = tr;
       // a FILTER, HIGH as a native block (the ported FILTER is its low-pass): the mode in the block's name
       C.exec('design.new', {}); C.exec('design.add', { type: 'NATIVE', id: 'fx' });
       C.exec('design.wire', { from: 'fx', out: 0, to: 'out', in: 0 }); C.exec('design.param', { id: 'fx', name: 'fx', value: at('FILTER') });

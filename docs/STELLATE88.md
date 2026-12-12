@@ -7470,6 +7470,64 @@ refusals), `tests/micro.test.mjs` (each its file, verified, four knobs and where
 `tests/ui/design.js` (the menu marks fifteen MICROCODE; each opens at its own price; the TREMOLO on a track with its
 knobs where the insert starts; a FILTER, HIGH as a native block).
 
+**49.4 A second input, the song's clock, a band bank; the CHAOS VOCODER** (2026-12-12, roadmap DESIGN 1). Three
+additions to the chip, for effects the machine never had, and two factory programs that use them. The instruction set
+stays version 2 (nothing has shipped).
+
+*The second input is the insert's KEY.* A USER insert has the KEY a VOCODER has (section 37): the same field, the same
+picker (KEY on the insert's editor, HI-RES and LO-RES; its tip "Second input: BASS"), the whole of another track, mono,
+taken where a VOCODER's is (`Engine::keyTap`, the desk's `keyBuf`). `BSIDE d 0` reads it, `BSIDE d 1` reads 1 while
+there is one and 0 with none, so a program chooses its own source when nothing is picked (silence otherwise). A track
+picked as its own KEY is none. `KNOTE d 2` reads the track's newest note (MIDI, -1 before one plays), as the effects
+pack's programs have it, so a program can make its own carrier at the track's pitch.
+
+*The song's clock.* `BCLOCK d b imm`: d the phase 0..1 over K b beats, worked out at each sample from the song's place
+(not counted up), so "every N beats" falls on the downbeat however long the song has played; K b+1 the cycles so far,
+K b+2 the beats (whole numbers, at the chunk's end), K b+3 its place in sixteenths. A bar is four beats (the machine has
+no other metre). Stopped, imm 0 runs on at the tempo from where the song stopped (the effect keeps moving while you
+tweak), imm 1 holds still; PLAY takes it back to the song's place.
+
+*The band bank: vector registers.* V0..V3, each up to 32 lanes of a chunk (made when a program that uses one loads; a
+voice's LIVE machine has none). The verifier counts each register's lanes from the instruction that last wrote it,
+refuses a read of one never written, vectors of different lanes multiplied, a vector turned into itself, a lane past
+them, and prices each instruction by its lanes:
+
+| instruction | cycles a sample | what |
+|---|---|---|
+| VBANK v a b imm | 10 a lane (x2 cascaded) | V v = B a through imm & 63 band-passes (1..32), evenly spaced in octaves from K b Hz to K b+1, Q K b+2 (QBP's design, redone only when they move); imm + 64 each band two in cascade |
+| VENV v a b | 3 a lane | each lane's envelope: rising by K b, falling by K b+1 a sample |
+| VMUL v a b | 2 a lane | lane by lane |
+| VROT v a b | 1 a lane | lane i takes lane i + K b (rounded, wrapped) |
+| VMIX d a b imm | 1 a lane, 2 stereo | B d = the lanes summed (imm 0); imm 1 B d, d+1 each lane panned by K b+i (-1..1), equal power, 0 dB in the middle, the gains glided across the chunk |
+| VLANE d a imm | 2 | B d = lane imm |
+| BSIDE d imm | 2 | the KEY (imm 0), or 1 while there is one (imm 1) |
+| BCLOCK d b imm | 4 | the phase over K b beats, as above |
+
+The VOCODER's sixteen bands two deep are 320 cycles a bank; a vocoder's two banks, envelopes, product and stereo mix
+come to 673 of the 1536.
+
+*The CHAOS VOCODER* (factory, OPEN THE MACHINE'S, after the machine's own; 876 cycles, 250 instructions). The VOCODER's
+layout (16 bands 120 Hz to 7.2 kHz, Q 2.6 two deep, envelopes 1.5 ms up and 25 ms down, its gain 42, 30% of the
+modulator's highs over 5 kHz let through) the other way about: the track is the modulator, the KEY the carrier, and
+with no KEY two saws a few cents apart at the track's newest note (A2 until one plays) with a little noise. Each band
+has its own logistic map (r from 3.5, period four, to 3.99, chaos, by CHAOS), stepped at 4 to 40 Hz and glided, as its
+place in the stereo field (the odd bands' turned over, as the map leans to 1; as wide as CHAOS). Every EVERY beats (1,
+2, 4, 8, 16) the bands all come to the middle on the downbeat, eased in and out over SNAP of the cycle, and scatter
+again. MIX the vocoder against the track. On a KEY it is within a dB of the VOCODER's level.
+
+*BAND SHUFFLE* (829 cycles). The same bank; every EVERY beats the track's band envelopes are handed round, turned by 1
+to 15 bands (the cycle's count times the golden ratio: a new turn each time, never none), the envelopes taken after the
+turn so a band moves in at its attack and out at its RELEASE (8 to 250 ms); on the KEY, or with none the track's own
+bands (its level held, so the shuffle is as loud as the track): its spectrum scrambled a bar at a time. SPREAD the bands
+left and right in turn.
+
+Tests: `tests/s88micro.cpp` (BSIDE and KNOTE 2; BCLOCK wrapping on the downbeat's sample, running on and holding when
+stopped; VBANK's bands and prices and every refusal; both programs heard on a KEY and without, near the VOCODER's
+level; the CHAOS VOCODER centred on the downbeat and wide between), `tests/s88mixdesk.cpp` (a USER insert keyed by the
+kit hears it, with no KEY silence; its track's note), `tests/micro.test.mjs` (the core's BCLOCK, BSIDE and VBANK; both
+programs verified and heard), `tests/ui/design.js` (the two after the machine's own; the CHAOS VOCODER used on a track
+and its KEY picked, the tip its second input).
+
 ## 50. THE LIBRARY of themes and drum patterns (2026-12-11, roadmap 3)
 
 The factory's patterns, to pick from: every drum pattern of the 516 genres (307 different ones: a pattern many genres

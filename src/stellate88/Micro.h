@@ -65,6 +65,10 @@ public:
     void setScale(int mask, int key) { scaleMask = (mask & 0xFFF) ? (mask & 0xFFF) : 0xFFF; scaleKey = ((key % 12) + 12) % 12; }
     // (THE RACKS) the voice's key, for KNOTE: its gate (1 held, 0 let go) and velocity (0..1); 1 and 1 until told
     void setNote(double g, double v) { gate = g; vel = v; }
+    // (49.4, the USER insert) its KEY's signal for this block (mono, nullptr: none), read by BSIDE; the track's newest note
+    // (KNOTE 2, -1 none) and whether the song plays (BCLOCK)
+    void setSide(const float* s) { side = s; }
+    void setTrack(int note, bool run) { trackNote = note; running = run; }
     const Prog& prog() const { return pr; }
     bool ready() const { return pr.ok; }
     // (for the tests and the step-through: the registers as the last chunk left them)
@@ -83,6 +87,14 @@ private:
     uint32_t salt = 0;
     int scaleMask = 0xFFF, scaleKey = 0;
     double gate = 1, vel = 1;
+    const float* side = nullptr;
+    int trackNote = -1;
+    bool running = true;
+    // (49.4) the vector registers and the vector instructions' memory, made when a program that uses them loads
+    std::vector<double> V, vst;
+    std::vector<uint32_t> vat; // each instruction's place in vst
+    std::vector<uint8_t> vn;   // each instruction's lanes
+    double* vreg(int r, int lane) { return &V[size_t((r * NLANE + lane) * CHUNK)]; }
 };
 
 } // namespace mc
