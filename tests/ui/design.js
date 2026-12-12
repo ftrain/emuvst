@@ -441,5 +441,47 @@ module.exports = (H, assert) => {
       assert.deepStrictEqual(S.validate(M.song), [], 'the song valid with printed sets');
     } finally { K.menu = null; Doc.load(start); H.frames(1); }
   };
+  // the right-hand pane on a mangle (ACID): the knobs, the design as SPL and its microcode each whole, scrolled where
+  // longer than the panel (nothing cut), EDIT to edit it as SPL
+  T['design: a mangle\'s pane shows its SPL and microcode whole, scrolled; EDIT opens it as SPL'] = async () => {
+    const start = V.clone(M.song);
+    try {
+      M.song.micro = []; U.design.prog = 0; U.design.sel = ''; U.design.view = 0;
+      H.page('design'); C.exec('design.tool', { value: 3 }); C.exec('design.open', { value: A.DESIGN_MANGLE_OWN.indexOf('ACID') }); H.frames(2); lints('ACID open');
+      const p = M.song.micro[U.design.prog], lines = window.S88Mangle.text(p.graph, p.name, p.about, p.defaults);
+      const sb = K.bars.find(b => b.id === 'dz.spl.sb'), shown = H.hit('dz.spl.bgw');
+      assert(shown && (sb ? sb.total : Math.floor(shown.h / 10)) >= lines.length, 'every line of the SPL there, scrolled: ' + (sb && sb.total) + ' rows for ' + lines.length + ' lines');
+      assert(H.hit('dz.code.bgw'), 'the microcode, its own scroll');
+      assert(!H.texts.some(t => t.s.includes('…')), 'nothing cut with an ellipsis');
+      H.clickId('dz.edit'); H.frames(1); assert.strictEqual(U.design.view, 2, 'EDIT: the SPL view'); assert(H.hit('dz.text') && H.hit('dz.apply'), 'the text and APPLY'); lints('ACID as SPL');
+    } finally { U.design.view = 0; K.edit = null; Doc.load(start); H.frames(1); }
+  };
+  // any design as SPL (the SPL view over the patch): the text typed, APPLY makes the design from it in its place (its
+  // name kept, one undo step); a mistake leaves the design as it was, its line marked; a node's setting typed as a number
+  T['design: a design edited as SPL, applied in its place; a mistake marked on its line; a setting typed'] = async () => {
+    const start = V.clone(M.song);
+    try {
+      M.song.micro = []; U.design.prog = 0; U.design.sel = ''; U.design.view = 0;
+      H.page('design'); C.exec('design.tool', { value: 3 }); C.exec('design.open', { value: A.DESIGN_MANGLE_OWN.indexOf('ACID') }); H.frames(1);
+      C.exec('design.view', { value: 2 }); H.frames(1);
+      const src = A.designText(M.song.micro[0]); assert(/knob DENSITY = 60/.test(src), 'ACID written as its block: ' + src);
+      const n0 = Doc.history.length;
+      await C.exec('design.text', { value: src.replace('knob DENSITY = 60', 'knob DENSITY = 80') }); H.frames(1);
+      assert.deepStrictEqual([M.song.micro.length, M.song.micro[0].name, M.song.micro[0].defaults[0], U.design.prog, U.design.view, U.design.terr], [1, 'ACID', 80, 0, 2, ''], 'APPLY: the design made again in its place');
+      assert.strictEqual(Doc.history.length, n0 + 1, 'one undo step'); Doc.undo(); assert.strictEqual(M.song.micro[0].defaults[0], 60, 'undone'); Doc.redo();
+      const before = JSON.stringify(M.song.micro);
+      await C.exec('design.text', { value: src.replace('  knob RANGE = 12', '  note = nope') }); H.frames(1);
+      assert(U.design.terr && U.design.tline > 0 && JSON.stringify(M.song.micro) === before, 'a mistake: nothing changed, its line kept: ' + U.design.tline + ' ' + U.design.terr);
+      // a music effect, the same way: the commands that make it
+      C.exec('design.tool', { value: 2 }); C.exec('design.new', { factory: 0 }); C.exec('design.view', { value: 2 }); H.frames(1); lints('TAPE DELAY as SPL');
+      const k = U.design.prog, r = await A.designFromText(A.designText(M.song.micro[k]));
+      assert(r.ok && M.song.micro.length === 2 && M.song.micro[k].name === 'TAPE DELAY' && !M.song.micro[k].error, 'TAPE DELAY made again from its text: ' + r.error);
+      // a setting typed: the value a field, Enter keeps it
+      C.exec('design.view', { value: 0 }); C.exec('design.select', { id: 'dl' }); H.frames(1);
+      H.clickId('dz.q0.t'); assert(K.edit && K.edit.id === 'dz.q0.t', 'the value opens to type'); lints('a setting being typed');
+      H.key('Backspace'); H.type('0.5'); H.key('Enter');
+      assert.strictEqual(M.song.micro[k].graph.nodes.find(n => n.id === 'dl').p.secs, 0.5, 'typed: 0.5 s');
+    } finally { U.design.view = 0; U.design.text = null; U.design.terr = ''; K.edit = null; Doc.load(start); H.frames(1); }
+  };
   return T;
 };

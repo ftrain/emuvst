@@ -231,10 +231,10 @@ const progs = (/** @type {Song} */ s) => /** @type {MicroProg[]} */ (/** @type {
 const SCRIPT = 6, MUSIC = 2; // (DESIGN's tools: A.DESIGN_TOOLS)
 
 C.defs('design', [
-  { id: 'design.studioMenu', args: { open: 'fn?' }, label: 'THE STUDIOS', icon: 'folder', tip: 'The research cards, each studio\'s tools as designs and its pieces as scripts', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'design.studioMenu', args: { open: 'fn?' }, label: 'STUDIOS', icon: 'folder', tip: 'Studio tools and pieces', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'design.studio', args: { name: 'str?', card: 'int?', tool: 'int?' }, label: (c, a) => { const f = toolAt(a); return f ? f.name : 'A STUDIO\'S TOOL'; }, icon: 'link',
     when: (c, a) => !!toolAt(a) && progs(c.s).length < 64, whyNot: c => progs(c.s).length >= 64 ? '64 designs at most' : 'No such tool on the cards',
-    tip: (c, a) => { const f = toolAt(a); return f ? f.tip : 'One of a studio\'s tools, opened as a design of yours'; },
+    tip: (c, a) => { const f = toolAt(a); return f ? f.tip : 'Studio tool'; },
     gen: (c, r) => { const card = rnd(r, STUDIOS.length); return { card, tool: rnd(r, STUDIOS[card].tools.length) }; },
     run: (c, a) => {
       const f = /** @type {StudioTool} */ (toolAt(a)), e = A.designEntry(A.studioGraph(f), f.name, f.about);
@@ -243,7 +243,7 @@ C.defs('design', [
       return [O.set(['micro'], list.concat([e]))];
     } },
   { id: 'design.studioPiece', args: { card: 'int', k: 'int' }, label: (c, a) => { const p = pieceAt(a); return p ? p.name : 'A STUDIO\'S PIECE'; }, icon: 'shText', when: (c, a) => !!pieceAt(a),
-    tip: (c, a) => { const p = pieceAt(a); return p ? p.about : 'A piece made with a studio\'s tools, as a script'; },
+    tip: (c, a) => { const p = pieceAt(a); return p ? p.about : 'Studio piece'; },
     gen: (c, r) => { const card = rnd(r, STUDIOS.length); return { card, k: rnd(r, STUDIOS[card].pieces.length) }; },
     run: (c, a) => { const p = /** @type {NonNullable<ReturnType<typeof pieceAt>>} */ (pieceAt(a));
       return Promise.resolve(L.fetchText('spl/studios/' + p.file + '.spl')).then(src => {

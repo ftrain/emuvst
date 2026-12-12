@@ -384,6 +384,8 @@ interface TextOpts extends TextRules {
   title?: string;
   /** keys it takes first; true when it took it */
   onKey?: (e: KeyInfo, ed: KitEdit) => boolean;
+  /** a text area as code: line numbers, colours by kind, the caret's line, brackets, marked lines */
+  code?: { kinds?: (v: string) => Uint8Array; inks?: Colour[]; marks?: Record<number, Colour> };
 }
 /** the field being typed in (K.edit): the editor, its field's id, and the pointer's selection */
 interface KitEdit extends TextEd {
@@ -499,6 +501,8 @@ interface SliderOpts extends BarOpts {
   lw?: number; vw?: number;
   /** the name and value in the bar */
   inside?: boolean;
+  /** the value after the bar typed: a click opens it */
+  typed?: boolean;
 }
 interface ListOpts {
   n: number; rowH?: number; sel?: number; /** a page of text: no stripes, no hover */ plain?: boolean;
