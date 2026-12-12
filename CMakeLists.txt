@@ -25,7 +25,7 @@ set(S88_ENGINE_SOURCES
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/MidiOut.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
   src/stellate88/Song3.cpp src/stellate88/Audio.cpp src/stellate88/Looper.cpp src/stellate88/Fold.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/FilterLib.cpp src/stellate88/Antialias.cpp src/stellate88/Converter.cpp src/stellate88/VoiceSimd.cpp src/stellate88/OscLib.cpp
-  src/stellate88/Prof.cpp src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp src/stellate88/SmartEq.cpp src/stellate88/Micro.cpp
+  src/stellate88/Prof.cpp src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp src/stellate88/SmartEq.cpp src/stellate88/Micro.cpp src/stellate88/MicroFrame.cpp
   src/stellate88/Kinds.cpp src/stellate88/KindVoice.cpp src/stellate88/Wind.cpp src/stellate88/Bowed.cpp src/stellate88/Modal.cpp src/stellate88/Scanned.cpp src/stellate88/Additive.cpp src/stellate88/Spectral.cpp src/stellate88/Granular.cpp src/stellate88/Vector.cpp src/stellate88/Splice.cpp src/stellate88/Shaper.cpp src/stellate88/Fof.cpp src/stellate88/Vosim.cpp src/stellate88/Lpc.cpp src/stellate88/Chaos.cpp)
 # The engine's maths: musl's sin, exp, pow and the rest (third_party/musl-math, MIT), renamed s88m_*, so the plugin
 # and the browser (wasm/build.sh builds the same files) compute alike, bit for bit (src/stellate88/Maths.h; ENGINE-REVIEW
@@ -179,6 +179,7 @@ if(NODE_EXECUTABLE AND EXISTS ${CMAKE_SOURCE_DIR}/ui/s88engine.wasm)
   add_test(NAME s88bridge COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/bridge.test.mjs)
   add_test(NAME s88microcompile COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/micro.test.mjs) # (the microcode's compiler in the core, section 49)
   add_test(NAME s88racks COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/racks.test.mjs) # (THE RACKS' blocks: each as it should sound, the core against the engine, 49)
+  add_test(NAME s88microops COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/microops.test.mjs) # (the second batch: DLOOP, BCOMB, BSVF, BDIODE, BUP/BDOWN, TREAD, the core against the engine, 49.5)
   add_test(NAME s88spl COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/spl.test.mjs) # (SPL, the language alone, 53)
   add_test(NAME s88studios COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/studios.test.mjs) # (THE STUDIOS: each tool does what it says, each piece is heard)
   add_test(NAME s88notemicro COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/note.test.mjs) # (MANGLER DESIGN's note microcode, core against engine, 49)
@@ -268,6 +269,10 @@ add_executable(s88micro tests/s88micro.cpp)
 target_link_libraries(s88micro PRIVATE s88_engine)
 target_compile_definitions(s88micro PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88micro COMMAND s88micro WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# the microcode's speed (not a test: a measure): ECHO against its C++, EAST and WEST LIVE
+add_executable(s88microbench tests/s88microbench.cpp)
+target_link_libraries(s88microbench PRIVATE s88_engine)
+target_compile_definitions(s88microbench PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_FIXTURES="${CMAKE_SOURCE_DIR}/tests/fixtures")
 # the VDP-88's character ROM (src/machine/Fonts88.cpp, which needs nothing of the native machine's): Departure Mono 44
 # made from the 22, and the 22 the 11 doubled
 add_executable(s88fonts tests/s88fonts.cpp src/machine/Fonts88.cpp)

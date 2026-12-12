@@ -147,25 +147,63 @@ const FACTORY = [
       ['lvl', 'KNOB', 270, 40, { knob: 2, lo: 0.1, hi: 1 }], ['dl', 'DRIVE', 150, 130], ['dr', 'DRIVE', 150, 210], ['fl', 'LOWPASS', 300, 130], ['fr', 'LOWPASS', 300, 210], ['gl', 'GAIN', 450, 130], ['gr', 'GAIN', 450, 210]],
     wires: [['in', 'L', 'dl', 'in'], ['in', 'R', 'dr', 'in'], ['drv', 0, 'dl', 'drive'], ['drv', 0, 'dr', 'drive'], ['dl', 0, 'fl', 'in'], ['dr', 0, 'fr', 'in'], ['tone', 0, 'fl', 'hz'], ['tone', 0, 'fr', 'hz'],
       ['fl', 0, 'gl', 'in'], ['fr', 0, 'gr', 'in'], ['lvl', 0, 'gl', 'amt'], ['lvl', 0, 'gr', 'amt'], ['gl', 0, 'out', 'L'], ['gr', 0, 'out', 'R']] },
+  // (49.6) the spectral ones: each a frame late (an FFT of 2048: 43 ms at 48 kHz)
+  { name: 'SPECTRAL FREEZE', about: 'HOLD PAST HALF: THE SOUND HELD STILL, STILL MOVING', knobs: ['HOLD', 'P2', 'P3', 'P4'],
+    nodes: [['in', 'IN', 30, 150], ['out', 'OUT', 600, 150], ['hold', 'KNOB', 30, 40, { knob: 0, lo: 0, hi: 1 }], ['fl', 'FFT', 150, 130, { size: 2048 }], ['fr', 'FFT', 150, 230, { size: 2048 }],
+      ['zl', 'FREEZE', 300, 130], ['zr', 'FREEZE', 300, 230], ['il', 'IFFT', 450, 130], ['ir', 'IFFT', 450, 230]],
+    wires: [['in', 'L', 'fl', 'in'], ['in', 'R', 'fr', 'in'], ['fl', 0, 'zl', 'spec'], ['fr', 0, 'zr', 'spec'], ['hold', 0, 'zl', 'hold'], ['hold', 0, 'zr', 'hold'],
+      ['zl', 0, 'il', 'spec'], ['zr', 0, 'ir', 'spec'], ['il', 0, 'out', 'L'], ['ir', 0, 'out', 'R']] },
+  { name: 'SPECTRAL BLUR', about: 'EACH PARTIAL SMEARED INTO THE NEXT', knobs: ['BLUR', 'P2', 'P3', 'P4'],
+    nodes: [['in', 'IN', 30, 150], ['out', 'OUT', 600, 150], ['amt', 'KNOB', 30, 40, { knob: 0, lo: 0.5, hi: 0.995 }], ['fl', 'FFT', 150, 130, { size: 2048 }], ['fr', 'FFT', 150, 230, { size: 2048 }],
+      ['bl', 'BLUR', 300, 130], ['br', 'BLUR', 300, 230], ['il', 'IFFT', 450, 130], ['ir', 'IFFT', 450, 230]],
+    wires: [['in', 'L', 'fl', 'in'], ['in', 'R', 'fr', 'in'], ['fl', 0, 'bl', 'spec'], ['fr', 0, 'br', 'spec'], ['amt', 0, 'bl', 'amt'], ['amt', 0, 'br', 'amt'],
+      ['bl', 0, 'il', 'spec'], ['br', 0, 'ir', 'spec'], ['il', 0, 'out', 'L'], ['ir', 0, 'out', 'R']] },
+  // (the track becoming its KEY; with no KEY, the left becoming the right)
+  { name: 'SPECTRAL MORPH', about: 'THE TRACK BECOMING ITS KEY: LEVELS, THEN PHASES', knobs: ['LEVELS', 'PHASES', 'P3', 'P4'],
+    nodes: [['in', 'IN', 30, 150], ['out', 'OUT', 640, 150], ['mag', 'KNOB', 250, 30, { knob: 0, lo: 0, hi: 1 }], ['ph', 'KNOB', 370, 30, { knob: 1, lo: 0, hi: 1 }],
+      ['key', 'KEY', 30, 260], ['sum', 'ADD', 110, 100], ['mid', 'GAIN', 170, 100, { amt: 0.5 }], ['xa', 'MIX', 250, 130], ['xb', 'MIX', 250, 230],
+      ['fl', 'FFT', 340, 130, { size: 2048 }], ['fr', 'FFT', 340, 230, { size: 2048 }], ['m', 'MORPH', 440, 170], ['i', 'IFFT', 540, 170]],
+    wires: [['in', 'L', 'sum', 'a'], ['in', 'R', 'sum', 'b'], ['sum', 0, 'mid', 'in'], ['in', 'L', 'xa', 'a'], ['mid', 0, 'xa', 'b'], ['key', 'on', 'xa', 'x'],
+      ['in', 'R', 'xb', 'a'], ['key', 'key', 'xb', 'b'], ['key', 'on', 'xb', 'x'], ['xa', 0, 'fl', 'in'], ['xb', 0, 'fr', 'in'],
+      ['fl', 0, 'm', 'a'], ['fr', 0, 'm', 'b'], ['mag', 0, 'm', 'mag'], ['ph', 0, 'm', 'phase'], ['m', 0, 'i', 'spec'], ['i', 0, 'out', 'L'], ['i', 0, 'out', 'R']] },
+  { name: 'WHISPER/ROBOT', about: 'EVERY PHASE ZERO, OR EVERY PHASE AT RANDOM', knobs: ['WHISPER', 'P2', 'P3', 'P4'],
+    nodes: [['in', 'IN', 30, 150], ['out', 'OUT', 600, 150], ['x', 'KNOB', 30, 40, { knob: 0, lo: 0, hi: 1 }], ['fl', 'FFT', 130, 130], ['fr', 'FFT', 130, 270],
+      ['rl', 'ROBOT', 240, 100], ['wl', 'ROBOT', 240, 160, { whisper: 1 }], ['rr', 'ROBOT', 240, 240], ['wr', 'ROBOT', 240, 300, { whisper: 1 }],
+      ['al', 'IFFT', 350, 100], ['bl', 'IFFT', 350, 160], ['ar', 'IFFT', 350, 240], ['br', 'IFFT', 350, 300], ['ml', 'MIX', 470, 130], ['mr', 'MIX', 470, 270]],
+    wires: [['in', 'L', 'fl', 'in'], ['in', 'R', 'fr', 'in'], ['fl', 0, 'rl', 'spec'], ['fl', 0, 'wl', 'spec'], ['fr', 0, 'rr', 'spec'], ['fr', 0, 'wr', 'spec'],
+      ['rl', 0, 'al', 'spec'], ['wl', 0, 'bl', 'spec'], ['rr', 0, 'ar', 'spec'], ['wr', 0, 'br', 'spec'], ['al', 0, 'ml', 'a'], ['bl', 0, 'ml', 'b'], ['ar', 0, 'mr', 'a'], ['br', 0, 'mr', 'b'],
+      ['x', 0, 'ml', 'x'], ['x', 0, 'mr', 'x'], ['ml', 0, 'out', 'L'], ['mr', 0, 'out', 'R']] },
+  { name: 'CAB SIM', about: 'DRIVEN INTO A SMALL CLOSED BOX', knobs: ['DRIVE', 'LEVEL', 'P3', 'P4'],
+    nodes: [['in', 'IN', 30, 150], ['out', 'OUT', 600, 150], ['drv', 'KNOB', 30, 40, { knob: 0, lo: 1, hi: 30, curve: 1 }], ['lvl', 'KNOB', 300, 40, { knob: 1, lo: 0.02, hi: 0.5 }],
+      ['dl', 'DRIVE', 150, 130], ['dr', 'DRIVE', 150, 230], ['cl', 'CONV', 300, 130, { ir: 3, ms: 20 }], ['cr', 'CONV', 300, 230, { ir: 3, ms: 20 }], ['gl', 'GAIN', 450, 130], ['gr', 'GAIN', 450, 230]],
+    wires: [['in', 'L', 'dl', 'in'], ['in', 'R', 'dr', 'in'], ['drv', 0, 'dl', 'drive'], ['drv', 0, 'dr', 'drive'], ['dl', 0, 'cl', 'in'], ['dr', 0, 'cr', 'in'],
+      ['cl', 0, 'gl', 'in'], ['cr', 0, 'gr', 'in'], ['lvl', 0, 'gl', 'amt'], ['lvl', 0, 'gr', 'amt'], ['gl', 0, 'out', 'L'], ['gr', 0, 'out', 'R']] },
+  { name: 'ESCALATOR', about: 'THE LOUDEST PARTIALS, BY ROBOT, CLIMBING FOREVER', knobs: ['KEEP', 'CLIMB', 'HEIGHT', 'P4'],
+    nodes: [['in', 'IN', 30, 150], ['out', 'OUT', 600, 150], ['n', 'KNOB', 30, 40, { knob: 0, lo: 2, hi: 64 }], ['hz', 'KNOB', 130, 40, { knob: 1, lo: 0.05, hi: 2, curve: 1 }],
+      ['top', 'KNOB', 230, 40, { knob: 2, lo: 4, hi: 200 }], ['ramp', 'RAMP', 130, 300], ['ctl', 'CONTROL', 230, 300], ['up', 'Cx', 330, 300],
+      ['sum', 'ADD', 100, 150], ['f', 'FFT', 200, 150], ['k', 'KEEP', 300, 150], ['s', 'SHIFT', 400, 150], ['r', 'ROBOT', 470, 220], ['i', 'IFFT', 520, 150]],
+    wires: [['in', 'L', 'sum', 'a'], ['in', 'R', 'sum', 'b'], ['sum', 0, 'f', 'in'], ['f', 0, 'k', 'spec'], ['n', 0, 'k', 'n'], ['k', 0, 's', 'spec'],
+      ['hz', 0, 'ramp', 'hz'], ['ramp', 0, 'ctl', 'in'], ['ctl', 0, 'up', 'a'], ['top', 0, 'up', 'b'], ['up', 0, 's', 'bins'],
+      ['s', 0, 'r', 'spec'], ['r', 0, 'i', 'spec'], ['i', 0, 'out', 'L'], ['i', 0, 'out', 'R']] },
 ];
 A.DESIGN_FACTORY = FACTORY;
 /** @type {(f: typeof FACTORY[number]) => MicroGraph} */
 const factoryGraph = f => ({ knobs: f.knobs.slice(), nodes: f.nodes.map(([id, type, x, y, p]) => ({ id, type, x, y, p: Object.assign({}, p || {}) })), wires: f.wires.map(([from, out, to, inp]) => ({ from, out, to, in: inp })) });
 
 // ---- the machine's own effects, to open: each ported to the microcode (S88Micro.PORTED, held bit for bit to its C++)
-// opens as its program; the rest open as a native block (NATIVE: the insert itself, in its C++) with its four settings
+// opens as its program, as do the factory's own (S88Micro.OWN, 49.4) after them; the rest open as a native block (NATIVE: the insert itself, in its C++) with its four settings
 // on the insert's four knobs, each knob over the setting's range and set where the insert starts
 /** @type {{ name: string, about: string, ported: boolean }[]} */
 const MACHINE = MC.NATIVES.map(([name]) => {
   const ported = !!(MC.PORTED && MC.PORTED[name]);
   return { name, ported, about: ported ? 'MICROCODE' : 'NATIVE BLOCK' };
-});
+}).concat(Object.keys(MC.OWN || {}).map(name => ({ name, ported: true, about: 'MICROCODE' }))); // (49.4: the factory's own, after the machine's)
 A.DESIGN_MACHINE = MACHINE;
 /** @type {(i: number) => MicroProg} */
 const machineEntry = i => {
   const m = MACHINE[i];
   if (m.ported) { // (hand-written: its program as it is, no patch)
-    const p = /** @type {MicroProg} */ (JSON.parse(JSON.stringify(MC.PORTED[m.name])));
+    const p = /** @type {MicroProg} */ (JSON.parse(JSON.stringify((MC.PORTED && MC.PORTED[m.name]) || MC.OWN[m.name])));
     return Object.assign(p, { tool: 'MUSIC EFFECT', about: m.about, cost: MC.verify(p).cost, ported: m.name });
   }
   const t = M.INSERT_TYPES.find(x => x.name === m.name) || { params: [] }, ps = /** @type {any[]} */ (t.params || []).slice(0, 4);
@@ -234,7 +272,7 @@ const okPatch = (/** @type {CommandCtx} */ c) => !!graphOf(c.s, U.design.prog);
 const NO_PATCH = 'Hand-written: no patch';
 const okNode = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => !!nodeOf(graphOf(c.s, U.design.prog), String(a.id));
 const someNode = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r, /** @type {(n: MicroNode) => boolean} */ f = () => true) => { const g = graphOf(c.s, U.design.prog); const ns = g ? g.nodes.filter(f) : []; return ns.length ? ns[rnd(r, ns.length)] : null; };
-const nodeTypesOf = (tool = toolNow()) => Object.keys(kitOf(tool).NODES).filter(t => t !== 'IN' && t !== 'OUT' && t !== 'MAKE' && t !== 'BLOCK' && !(tool === 'VOICE' && t === 'NATIVE') && !(tool !== 'VOICE' && (t === 'GATE' || t === 'VELOCITY'))); // (a key only a voice has)
+const nodeTypesOf = (tool = toolNow()) => Object.keys(kitOf(tool).NODES).filter(t => t !== 'IN' && t !== 'OUT' && t !== 'MAKE' && t !== 'BLOCK' && !(tool === 'VOICE' && (t === 'NATIVE' || kitOf(tool).NODES[t].group === 'SPECTRAL')) && !(tool !== 'VOICE' && (t === 'GATE' || t === 'VELOCITY'))); // (a key only a voice has)
 A.designNodeTypes = () => nodeTypesOf();
 // ---- your BLOCKS (roadmap 4, spec 51): a sound design (MUSIC EFFECT or VOICE) saved as one ('blocks' presets: { name,
 // about, graph }), added to any sound design as a BLOCK node carrying the design whole (S88Micro.flatten opens it)

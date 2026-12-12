@@ -16,7 +16,8 @@ const mang = () => A.designTool() === 'MANGLER'; // (MANGLER DESIGN: notes, sect
 V.add({ key: 'design', name: 'DESIGN', icon: 'pencil', tip: 'Effects, mangles, voices, scripts', draw });
 
 const LEFT = 196, RIGHT = 236, NW = 96, TH = 14, ROW = 12; // the columns; a node's width, its title, a socket's row
-const AUDIO = 'amber', CTRL = 't4';
+const AUDIO = 'amber', CTRL = 't4', SPEC = 't5'; // (49.6: a spectrum's cable)
+const kindCol = (/** @type {string} */ k) => k === 'a' ? AUDIO : k === 's' ? SPEC : CTRL;
 const pan = { prog: -1, x: 0, y: 0 }; // (the board's view: where it is panned to, for the design shown)
 /** a node's box at the patch's origin: its height from its sockets
  * @param {MicroNode} n */
@@ -218,7 +219,7 @@ function patch(p, x, y, w, h) {
     const oi = typeof wr.out === 'number' ? wr.out : KIT().NODES[a.type].outs.findIndex(q => q[0] === wr.out), ii = typeof wr.in === 'number' ? wr.in : KIT().NODES[b.type].ins.findIndex(q => q[0] === wr.in);
     if (oi < 0 || ii < 0) continue;
     const s = sock(a, oi, true, ox, oy), e = sock(b, ii, false, ox, oy), kind = KIT().NODES[a.type].outs[oi][1];
-    cable(s.x, s.y, e.x, e.y, kind === 'a' ? AUDIO : CTRL);
+    cable(s.x, s.y, e.x, e.y, kindCol(kind));
   }
   // the boxes
   for (const n of g.nodes) node(n, ox, oy, px, py, pw, ph);
@@ -359,14 +360,14 @@ function node(n, ox, oy, px, py, pw, ph) {
   // the sockets: inputs down the left, outputs down the right
   T.ins.forEach((q, i) => {
     const s = sock(n, i, false, ox, oy), wired = /** @type {MicroGraph} */ ((A.designProg(M.song) || {}).graph).wires.some(w => w.to === n.id && (w.in === i || w.in === q[0]));
-    G.fill(s.x - 3, s.y - 3, 6, 6, 'black'); G.fill(s.x - 2, s.y - 2, 4, 4, q[1] === 'a' ? AUDIO : CTRL);
+    G.fill(s.x - 3, s.y - 3, 6, 6, 'black'); G.fill(s.x - 2, s.y - 2, 4, 4, kindCol(q[1]));
     G.text(s.x + 6, s.y, q[0].toUpperCase(), 'ink', 'small');
     if (shown(s.x - 4, s.y - 5, 30, 10)) K.region(s.x - 4, s.y - 5, 30, 10, { id: 'dz.i.' + n.id + '.' + i, float: true, cursor: 'finger', cmds: ['design.wire', 'design.unwire'], tip: q[0].toUpperCase() + (wired ? ' in: unplug' : U.design.wire ? ' in: plug' : ' in'),
       click: () => { const w = U.design.wire; if (w) C.exec('design.wire', { from: w.from, out: w.out, to: n.id, in: i }); else if (wired) C.exec('design.unwire', { to: n.id, in: i }); } });
   });
   T.outs.forEach((q, i) => {
     const s = sock(n, i, true, ox, oy), lit = U.design.wire && U.design.wire.from === n.id && U.design.wire.out === i;
-    G.fill(s.x - 3, s.y - 3, 6, 6, lit ? 'white' : 'black'); G.fill(s.x - 2, s.y - 2, 4, 4, q[1] === 'a' ? AUDIO : CTRL);
+    G.fill(s.x - 3, s.y - 3, 6, 6, lit ? 'white' : 'black'); G.fill(s.x - 2, s.y - 2, 4, 4, kindCol(q[1]));
     G.rtext(s.x - 6, s.y, q[0].toUpperCase(), 'ink', 'small');
     if (shown(s.x - 26, s.y - 5, 30, 10)) K.region(s.x - 26, s.y - 5, 30, 10, { id: 'dz.o.' + n.id + '.' + i, float: true, cursor: 'finger', cmd: 'design.wire', tip: q[0].toUpperCase() + ' out', click: () => { U.design.wire = lit ? null : { from: n.id, out: i }; } });
   });

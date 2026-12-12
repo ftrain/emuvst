@@ -134,7 +134,14 @@ DESIGN.
    sample to the insert by s88micro) with the insert's settings on four knobs (spec 49). Still to do, one at a time:
    each factory effect ported to microcode and held bit for bit to its C++ by a test, as the ECHO is, its native block
    then retired. The C++ stays where the microcode can't match it (the spectral effects and the big reverbs keep
-   their native blocks).
+   their native blocks). *(2026-12-12, spec 49.3: the fourteen simple inserts ported, TRANCE GATE .. LO-FI and CHOPPER,
+   with the instructions they needed; held to sound as their C++, most of them to its rounding. The native inserts
+   still play songs: each port costs two to four times its insert's price, so retiring them would raise every song's
+   DSP load. Left: the rest, a node for each new instruction on the board, and whether to retire the C++.)*
+   *(2026-12-12, spec 49.4: a USER insert's KEY is its program's second input (BSIDE), the song's clock (BCLOCK) and a
+   band bank on vector registers (VBANK and five more); the factory's own CHAOS VOCODER and BAND SHUFFLE on them.
+   Natives stay in songs; the microcode is for what no insert does. Left: board nodes for these, more of the factory's
+   own.)*
 2. **MANGLER, WIPE, VOICE and VIDEO EFFECT DESIGN** made real, each opening the machine's own first: the mangles, the
    wipe ROM's families, the voices, and the VSE-88's effects. WIPE and VIDEO EFFECT DESIGN run on the microcode's pixel
    primitives, which gives a VSE-88 USER generator, a USER effect and a USER wipe.

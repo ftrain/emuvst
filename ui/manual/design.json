@@ -68,7 +68,7 @@
     {
       "name": "FORMULA",
       "where": "ADD, then the picked box",
-      "text": "A FORMULA box is the nodes its formula spells. A and B are what is cabled in, K1 to K4 the knobs (0 to 1); + - * / and brackets; LOWPASS(A, HZ, Q), HIGHPASS, ALLPASS, DELAY, LFO, SINE, DRIVE, CLIP, ABS, SMOOTH, FOLLOW, MIX, NOISE(); the rack blocks LADDER, FOLD, SLEW, QUANT, SH, LPG, FUNC, VCO, DRIFT; in a voice GATE() and VELOCITY(). It compiles to what patching by hand makes.",
+      "text": "A FORMULA box is the nodes its formula spells. A and B are what is cabled in, K1 to K4 the knobs (0 to 1); + - * / and brackets; LOWPASS(A, HZ, Q), HIGHPASS, ALLPASS, DELAY, LFO, SINE, DRIVE, CLIP, ABS, SMOOTH, FOLLOW, MIX, NOISE(); the rack blocks LADDER, SVF, DIODE, COMB, FOLD, SLEW, QUANT, SH, LPG, FUNC, VCO, DRIFT; in a voice GATE() and VELOCITY(). It compiles to what patching by hand makes.",
       "cmds": [
         "design.formula"
       ]

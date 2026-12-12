@@ -7481,6 +7481,239 @@ sustain)` is the same, so scripts that call it run unchanged. Tests: tests/ui/ra
 SUSTAIN, RELEASE; RELEASE starting at DECAY; turned to 15 ms by `design.param`, the note gone 0.1 s after the key
 where the 500 ms release still sounds, and the held note the same).
 
+**49.3 The simple inserts in microcode** (2026-12-12, roadmap DESIGN 1). OPEN THE MACHINE'S opens fifteen of the
+machine's effects as their programs now, the ECHO and fourteen inserts: TRANCE GATE, CHOPPER, FILTER, DRIVE, CRUSHER,
+AUTOPAN, COMPRESSOR, NOISE GATE, WAH, TREMOLO, EXCITER, DE-ESSER, RING MOD and LO-FI (`ui/micro/<name>.json`, the
+screens' copies in `S88Micro.PORTED`); the rest still open as native blocks. Opened, each is a design of the song's,
+hand-written (its listing, no patch), to change and keep; USE puts it on the track as a USER insert with its knobs
+where the insert starts (a program's `defaults`). Paul (2026-12-12): "Don't worry about legacy, we haven't launched
+yet": a port sounds as its insert does, not to the bit, and the microcode's version stays 2 (the instructions below
+are in it).
+
+They are written by **the porter**, `tools/make_micro_ports.mjs` (an assembler: registers by name, a block register
+given back when done with), which writes each file and `ui/os/core/micro-ported.js`. A knob that is a list's place in
+the insert (a RATE, a MODE) takes the whole turn over the list. What each leaves out: the TRANCE GATE's pattern is its
+K8 (sixteen bits, all open), not the slot's steps; the FILTER is its low-pass (the slot's mode is not a knob; a native
+FILTER block keeps all three); the RING MOD is FIXED alone (it cannot hear the track's note or the song's key) and its
+fourth knob the drift's RATE; the CHOPPER's slices are its own dice and it does not fade between them.
+
+**The instructions they needed** (the C++ `Micro.cpp OPS` and the core's `S88Micro.OPS`, held to each other):
+
+| | cycles | does |
+|---|---|---|
+| BDIV d a b | 4 | a / b (0 where b is 0) |
+| BFLOOR d a, BROUND d a | 2 | floor; the nearest whole number, halves away from 0 (a quantiser: the CRUSHER's bits) |
+| BSEL d a b imm | 2 | a where block imm is over a half, else b (a switch) |
+| BFN d a imm, KFN d a imm | 12, 1 | a function of a, a sample or a chunk: 0 log2, 1 2^a, 2 log10, 3 10^a, 4 sin 2 pi a, 5 cos 2 pi a, 6 sqrt, 7 tan pi a (musl's; a log of 0 or less is the log of 1e-30) |
+| BENV d a b imm | 4 | an envelope in K b: toward a by K b+1 rising and K b+2 falling (imm 0); a peak, up at once, down x K b+2 (imm 1) |
+| QBP q a imm | 1 | biquad q a band-pass, 0 dB at its centre, at a Hz, Q imm |
+
+The FILTER and the WAH use 49.5's BSVF (zero-delay; its resonance a block, `2 - 1.9 r` the damping), clean (imm + 2048:
+the band state not clipped, as the inserts' own filter): 0.02% and 0.88% astray for the FILTER, under 0.5% for the WAH.
+
+The core's machine plays them with its own Math (not musl), so `tests/racks.test.mjs`'s and `tests/voice.test.mjs`'s
+random programs, held to the engine to the bit, are of the instructions to KNOTE alone; `tests/microops.test.mjs` holds
+these (and 49.4's) to the engine, to the bit where no maths function is called, near where one is.
+
+| insert | microcode | C++ | how near |
+|---|---|---|---|
+| TRANCE GATE | 100 | 20 | its rounding |
+| CHOPPER | 127 | 40 | its level (its own slices) |
+| FILTER | 67 | 24 | its rounding |
+| DRIVE | 71 | 24 | its rounding |
+| CRUSHER | 103 | 32 | its rounding |
+| AUTOPAN | 66 | 40 | its rounding |
+| COMPRESSOR | 103 | 44 | 2 to 4% (its peak follower falls as a peak, not as the C++'s mix) |
+| NOISE GATE | 55 | 32 | its rounding (its hold a falling peak, its threshold one) |
+| WAH | 141 | 40 | 1% (its level read every sample, not every 16) |
+| TREMOLO | 119 | 40 | its rounding (its split's one-pole set at 48 kHz) |
+| EXCITER | 114 | 40 | its rounding |
+| DE-ESSER | 103 | 40 | 10 to 14% (the band taken off, not a shelf moved) |
+| RING MOD | 49 | 40 | its rounding without DRIFT; with it, its level (its drift moves a chunk at a time) |
+| LO-FI | 121 | 60 | under 1%; the MEGAPHONE 19% (its horn a band-pass added, not a peaking EQ) |
+
+Each costs two to four times its insert, so the songs keep the C++ inserts (one sound, at their prices); a port is
+what a design starts from. Tests: `tests/s88micro.cpp` (each port's level within 1.5 dB of its insert and its samples
+within its tolerance, at its defaults and elsewhere, every mode; the new instructions at a few values and their
+refusals), `tests/micro.test.mjs` (each its file, verified, four knobs and where they start, heard in the core),
+`tests/ui/design.js` (the menu marks fifteen MICROCODE; each opens at its own price; the TREMOLO on a track with its
+knobs where the insert starts; a FILTER, HIGH as a native block).
+
+**49.4 A second input, the song's clock, a band bank; the CHAOS VOCODER** (2026-12-12, roadmap DESIGN 1). Three
+additions to the chip, for effects the machine never had, and two factory programs that use them. The instruction set
+stays version 2 (nothing has shipped).
+
+*The second input is the insert's KEY.* A USER insert has the KEY a VOCODER has (section 37): the same field, the same
+picker (KEY on the insert's editor, HI-RES and LO-RES; its tip "Second input: BASS"), the whole of another track, mono,
+taken where a VOCODER's is (`Engine::keyTap`, the desk's `keyBuf`). `BSIDE d 0` reads it, `BSIDE d 1` reads 1 while
+there is one and 0 with none, so a program chooses its own source when nothing is picked (silence otherwise). A track
+picked as its own KEY is none. `KNOTE d 2` reads the track's newest note (MIDI, -1 before one plays), as the effects
+pack's programs have it, so a program can make its own carrier at the track's pitch.
+
+*The song's clock.* `BCLOCK d b imm`: d the phase 0..1 over K b beats, worked out at each sample from the song's place
+(not counted up), so "every N beats" falls on the downbeat however long the song has played; K b+1 the cycles so far,
+K b+2 the beats (whole numbers, at the chunk's end), K b+3 its place in sixteenths. A bar is four beats (the machine has
+no other metre). Stopped, imm 0 runs on at the tempo from where the song stopped (the effect keeps moving while you
+tweak), imm 1 holds still; PLAY takes it back to the song's place.
+
+*The band bank: vector registers.* V0..V3, each up to 32 lanes of a chunk (made when a program that uses one loads; a
+voice's LIVE machine has none). The verifier counts each register's lanes from the instruction that last wrote it,
+refuses a read of one never written, vectors of different lanes multiplied, a vector turned into itself, a lane past
+them, and prices each instruction by its lanes:
+
+| instruction | cycles a sample | what |
+|---|---|---|
+| VBANK v a b imm | 10 a lane (x2 cascaded) | V v = B a through imm & 63 band-passes (1..32), evenly spaced in octaves from K b Hz to K b+1, Q K b+2 (QBP's design, redone only when they move); imm + 64 each band two in cascade |
+| VENV v a b | 3 a lane | each lane's envelope: rising by K b, falling by K b+1 a sample |
+| VMUL v a b | 2 a lane | lane by lane |
+| VROT v a b | 1 a lane | lane i takes lane i + K b (rounded, wrapped) |
+| VMIX d a b imm | 1 a lane, 2 stereo | B d = the lanes summed (imm 0); imm 1 B d, d+1 each lane panned by K b+i (-1..1), equal power, 0 dB in the middle, the gains glided across the chunk |
+| VLANE d a imm | 2 | B d = lane imm |
+| BSIDE d imm | 2 | the KEY (imm 0), or 1 while there is one (imm 1) |
+| BCLOCK d b imm | 4 | the phase over K b beats, as above |
+
+The VOCODER's sixteen bands two deep are 320 cycles a bank; a vocoder's two banks, envelopes, product and stereo mix
+come to 673 of the 1536.
+
+*The CHAOS VOCODER* (factory, OPEN THE MACHINE'S, after the machine's own; 876 cycles, 250 instructions). The VOCODER's
+layout (16 bands 120 Hz to 7.2 kHz, Q 2.6 two deep, envelopes 1.5 ms up and 25 ms down, its gain 42, 30% of the
+modulator's highs over 5 kHz let through) the other way about: the track is the modulator, the KEY the carrier, and
+with no KEY two saws a few cents apart at the track's newest note (A2 until one plays) with a little noise. Each band
+has its own logistic map (r from 3.5, period four, to 3.99, chaos, by CHAOS), stepped at 4 to 40 Hz and glided, as its
+place in the stereo field (the odd bands' turned over, as the map leans to 1; as wide as CHAOS). Every EVERY beats (1,
+2, 4, 8, 16) the bands all come to the middle on the downbeat, eased in and out over SNAP of the cycle, and scatter
+again. MIX the vocoder against the track. On a KEY it is within a dB of the VOCODER's level.
+
+*BAND SHUFFLE* (829 cycles). The same bank; every EVERY beats the track's band envelopes are handed round, turned by 1
+to 15 bands (the cycle's count times the golden ratio: a new turn each time, never none), the envelopes taken after the
+turn so a band moves in at its attack and out at its RELEASE (8 to 250 ms); on the KEY, or with none the track's own
+bands (its level held, so the shuffle is as loud as the track): its spectrum scrambled a bar at a time. SPREAD the bands
+left and right in turn.
+
+Tests: `tests/s88micro.cpp` (BSIDE and KNOTE 2; BCLOCK wrapping on the downbeat's sample, running on and holding when
+stopped; VBANK's bands and prices and every refusal; both programs heard on a KEY and without, near the VOCODER's
+level; the CHAOS VOCODER centred on the downbeat and wide between), `tests/s88mixdesk.cpp` (a USER insert keyed by the
+kit hears it, with no KEY silence; its track's note), `tests/micro.test.mjs` (the core's BCLOCK, BSIDE and VBANK; both
+programs verified and heard), `tests/ui/design.js` (the two after the machine's own; the CHAOS VOCODER used on a track
+and its KEY picked, the tip its second input).
+
+**49.5 The interpreter's speed, and the second batch of instructions** (2026-12-12, roadmap DESIGN 1d, 1e, 1f, 4c).
+
+- **Decoded once** (`Machine::decode`, at load and at `bindLive`): each instruction becomes a `Dec` with its registers
+  as pointers, its op's fixed settings (the VCO's and the ladder's inputs, a line, a native) looked up, and a few
+  doubles of its own (`Dec::c`) that keep what it worked out (the ladder's and the LPG's coefficients, the VCO's
+  2^pitch, QUANT's last note) from call to call, not chunk to chunk. The run is a switch over that list
+  (`exec<M>`: M 64 a whole chunk, 1 a voice's sample, so the loops know their length).
+- **Hoisted:** a pure scalar instruction (KSET..KMULI, KPOW, KSIN, KFLOOR, KLEN, KNOTE, and the Q designs) whose
+  inputs come only from the knobs, the rate, the key or constants runs in a cold list at the chunk's start, and only
+  when one of those inputs moved (a mask of K0..K7, the gate, the velocity, once). In a voice (`bindLive`, a sample a
+  call) the program's constant blocks go too: BK/BSET/BMOV of something unchanging is a pointer to it, and a plain
+  block op of such inputs is worked out once into a constant of its own. EAST: 53 hoisted, 38 left to run a sample.
+- **The sweep** for NaN and infinity runs over the registers the program writes and the biquads it uses, once a
+  chunk's worth of samples has run (a voice: every 64th call), the core the same.
+- **Measured** (`build-x/s88microbench`, tools/microbench_wasm.sh: ns a sample, best of 7, a busy machine):
+
+  | | before, native | after, native | before, wasm | after, wasm |
+  |---|---|---|---|---|
+  | ECHO (microcode / C++) | 61.9 / 42.4 (x1.46) | 55.5 / 42.8 (x1.30) | ~65 / ~50 | 61.8 / 49.8 (x1.24) |
+  | EAST, a voice LIVE (a sample a call) | 750 | 233 | ~800 | ~275 |
+  | WEST, LIVE | 572 | 165 | ~670 | ~235 |
+  | EAST / WEST, chunks of 64 | 125 / 108 | 103 / 103 | 133 / 113 | ~125 / ~108 |
+
+  A voice LIVE was six times a chunk's cost a sample; it is about two now. A chunk's speed barely moved, so the
+  prices of the instructions stand: the cycle is the same CPU it was.
+- **Not done: a program compiled to wasm in the browser.** It could be (a module built on the main thread, handed to the
+  worklet, importing the engine's memory), but a plugin cannot do the same (no JIT), so there would be two machines to
+  hold to each other bit for bit, for a gain the interpreter has mostly had.
+
+**The second batch** (version 2; cycles a sample, priced by s88microbench's last table: each one's ns a sample, native
+(GCC) and wasm, at the ladder's ns a cycle, about 0.6). Each runs its samples one at a time inside the instruction, its state in a run of K from b:
+
+| | | cycles |
+|---|---|---|
+| `DLOOP d a b imm` | a feedback tap: d = a + K b+1 x (the line read `B(imm>>4 & 15)` samples back, damped by K b+2), written to the line a sample at a time, so a loop shorter than a chunk works (a plucked string, a flanger's feedback); imm + 256: d the tap instead. Line imm & 3. State K b | 12 |
+| `BCOMB d a b imm` | the filter library's combs on line imm & 3 at Hz `B(imm>>4 & 15)`: mode imm>>8 0 PLUS, 1 MINUS (half the delay, the sign turned: odd harmonics), 2 FLANGE. K b state, b+1 resonance, b+2 damping (FLANGE's mix) | 18 |
+| `BSVF d a b imm` | the state-variable filter, zero-delay, its band state softly clipped; Hz `B(imm & 15)`, resonance `B(imm>>4 & 15)`, mode imm>>8 0 LOW, 1 BAND, 2 HIGH, 3 NOTCH, 4 MORPH; imm + 2048 clean, the band state not clipped (K b+2 low to high). K b, b+1 states | 20 |
+| `BDIODE d a b imm` | the diode ladder: four coupled poles solved together (a tridiagonal system, its factors worked out when the cutoff or resonance moves), a high-pass in the loop (K b+5 THIN), K b+6 drive. Hz, resonance as BSVF's | 64 |
+| `BUP d a b` / `BDOWN d a b` | 2x oversampling: a half-band of two three-section all-pass paths (95 dB down past 0.29 of the high rate, flat to 0.21). BUP writes 2m samples; the instructions to BDOWN run on 2m samples at twice the rate and cost twice; BDOWN brings 2m back to m. A program with BUP runs chunks of 32. K b.. 12 states (BDOWN 13) | 12 each |
+| `TREAD d a b imm` | a table read: table imm & 3; mode imm>>4 0 a cycle (a phase, wrapped; b the frame, 0..1, between frames), 1 a sample once (a in points; silent outside), 2 looped. Linear between points | 14 |
+
+**With 49.3 and 49.4** (one table, C++ and the core alike): the second batch follows KNOTE (opcodes 58..64), then
+the inserts' and the vectors' instructions (65..80: BDIV .. QBP, BSIDE, BCLOCK, VBANK .. VLANE), all version 2; the
+last of version 2 is VLANE, 80; the frame instructions of 49.6 follow (81..92, version 3). The decoder knows them all: KFN and QBP are hoisted as the
+other pure scalars (QBP designed at the rate), KNOTE 2 follows the track's note (its own bit in the mask); BSIDE (the
+KEY, every sample) and BCLOCK (the transport, every chunk) are block instructions, never cold; a vector instruction's
+lanes and memory are looked up once, at decoding. A block destination is the op's kind alone (`d` is K_B and the op is
+not a scalar), whatever its place. The sweep covers the vectors' memory (a bank's filters, the envelopes, the last
+gains); the vector registers keep nothing, each written before it is read. The verifier refuses BSIDE, BCLOCK and the
+vector instructions between BUP and BDOWN, and (49.6) a frame instruction there too; a frame instruction is never
+cold: its spectra and its convolution are the machine's own (each instruction's, by its place), and the run tells
+them each chunk.
+
+**Tables** (`tables` in the program: each `[points]` or `{ frames, data }`; at most 4, 262,144 points in all, finite,
+kept as floats, part of the hash). The verifier also refuses: a BUP without a BDOWN or inside another, a line
+instruction (DTAP, DWRITE, DLOOP, BCOMB) or a native block between them, a line or table not asked for, a mode past
+its last. **Nodes:** SVF, DIODE (FILTER: in, hz, res as LADDER's), COMB (FILTER: in, hz; a line of its own), and as
+formula functions `svf(x, hz, res, mode)`, `diode(x, hz, res, drive)`, `comb(x, hz, res, mode)`. **Tests:**
+tests/microops.test.mjs (ctest s88microops): each does what it says (SVF's modes at 1 kHz, the diode's slope and
+ring, the comb's period and sign, DLOOP's string at its pitch, the oversampled drive's fold 25 dB down and up-and-down
+flat, TREAD's cycle, frames, once and loop), the verifier's refusals and the doubled price, and 300 random programs of
+them, the core against the engine to the bit, a block at a time and (those without a line) a sample at a time.
+
+**49.6 Spectra and convolution: the frame instructions** (2026-12-12, plan 1i and 1j; microcode version 3).
+A program may hold up to eight spectra, F0..F7 (`frames`: each 256, 512, 1024 or 2048 points; all of one size), and
+two impulses (`irs`: `[name, secs]`, at most 50 ms each). The instructions, one block after the vectors (opcodes 81..92, FFT to CONV; the last is CONV, 92)
+(`src/stellate88/MicroFrame.cpp`, the core's `ui/os/core/micro-frame.js`, line for line):
+
+| Instruction | Does | Cycles a sample (256 / 512 / 1024 / 2048) |
+|---|---|---|
+| FFT F d, B a | B a's spectrum, Hann-windowed, a new one every quarter frame | 72 / 78 / 88 / 96 |
+| IFFT B d, F a | F a heard again: Hann, overlap-added (gain 1 / 1.5N), exactly a frame late | 94 / 100 / 108 / 116 |
+| FBAND F d, F a, K b | the bins from K b Hz to K b+1 Hz times K b+2, the rest times K b+3 | 4 |
+| FCURVE F d, F a, B b | each bin times B b's chunk, spread by the fourth root of frequency (0..16) | 22 |
+| FFREEZE F d, F a, K b | while K b > 0.5: the levels held, each bin's phase turning on as it did | 14 |
+| FBLUR F d, F a, K b | each bin's level smoothed over the hops (0..0.999) | 10 |
+| FSHIFT F d, F a, K b | moved K b bins, the phases kept in step (i to the shift times the hop) | 8 |
+| FMORPH F d, F a, K b, imm | toward F imm: the levels by K b, the phases by K b+1 | 50 |
+| FKEEP F d, F a, K b | the K b loudest bins, the rest silent | 56 |
+| FROBOT F d, F a, imm | imm 0 every phase 0 (a robot at the hop's pitch); 1 every phase at random (a whisper) | 24 |
+| FVOCODE F d, F a, K b, imm | F a flattened, then shaped by F imm's envelope (box-smoothed over K b bins): a spectral vocoder | 18 |
+| CONV B d, B a, imm | through impulse imm: 64 points directly, the rest in partitions of 64; none late | 40 + 70 + 3 a partition |
+
+The prices are measured (tests/s88micro.cpp prints them beside these, against BQ's 10): an FFT's work happens once a
+hop and is charged a sample, so a frame of N costs about 2 log2 N butterflies a sample; a bin instruction does N/2+1
+bins a hop of N/4, about two a sample at any size. A plain FFT to IFFT costs 166 cycles at 256, 212 at 2048. CONV
+costs 119 at 5 ms, 152 at 20, 221 at 50. The verifier refuses a spectrum read before it is made, made twice, heard
+by two IFFTs, spectra of two sizes, a flag on a frame instruction, and an impulse over 50 ms.
+
+Latency: a program with an IFFT is a frame late (`Prog::latency`, `Machine::latency()`, `verify(...).latency` in the
+core). The engine has no per-track delay compensation; only the master's latency goes to the host, so a spectral
+insert on one track lands a frame behind the others (43 ms at 2048). Choose a smaller frame where timing matters.
+
+Impulses: a sample by its name (found off the audio thread, `resolveSamples`; none found plays silence), or the
+factory's, made at the engine's rate by technique, energy 1, the right channel a little apart: HOLLOW ROOM (14 early
+reflections, a darkening noise tail, 0.65 s), SHEET (a plate-like body: dense, bright noise, 2.2 s), COIL (a spring:
+clicks every 36 and 41 ms smeared by 30 all-passes, 150 Hz to 4.5 kHz), BOX 1X12 and BOX 4X12 (closed-box speakers:
+four damped resonances, a three-pole roll-off, a 70 Hz high-pass; the 4X12 a comb of a third of a millisecond).
+A program names them with `@`: `"@BOX 1X12"`.
+
+**CONVOLVER**, the insert (HI-RES and LO-RES MIX, TYPE): any length up to 8 s, stereo, none of it late. The first 64
+points are direct; then uniform partitions of 64 (to 1024 points), 512 (to 8192) and 4096 (the rest), each started
+as early as its block allows, so the larger transforms hide their latency; left and right share one complex
+transform. MODE: the five factory impulses, then every sample by name (`mode` 5, `ir` its name). PRE-DELAY 0 to
+250 ms, DECAY (100 as recorded; lower shortens the tail, a gain on each partition), LOW CUT 20 Hz to 1 kHz, HIGH CUT
+1 to 20 kHz, MIX (30 at first). Its price: 172 to 21 ms, past that 430 + 75 a second (2 s: 580; measured on a quiet
+machine at about 315 ns a stereo sample, 1.5% of a core). It is a native block too (`CONVOLVER:m`, a factory impulse).
+
+On DESIGN (MUSIC EFFECT; not VOICE) the SPECTRAL nodes cable spectra (violet): FFT (SIZE), IFFT, FREEZE, BLUR, SHIFT,
+MORPH, KEEP, ROBOT (WHISPER), VOCODE, BINS, CURVE, and CONV (IR, MS; a node's `ir` names a sample). MORPH's B and VOCODE's MOD, left uncabled, are the KEY's spectrum (BSIDE into an FFT of the other's size); the KEY node
+(SOURCE) is the second input as a signal, KEY, and ON, 1 while the insert has one. Factory designs:
+SPECTRAL FREEZE, SPECTRAL BLUR, SPECTRAL MORPH (the track toward its KEY, 49.4; with no KEY, the left toward the right: a KEY node's ON mixes between them),
+WHISPER/ROBOT, CAB SIM (driven into BOX 1X12) and ESCALATOR (the loudest partials, robotised, shifted up a ramp
+forever). Tests: tests/s88micro.cpp (round trip exact at every size and block length, a frame late; FREEZE holds;
+SHIFT moves a sine by its bins; CONV and the CONVOLVER against the direct form, -146 and -278 dB; the refusals; the
+prices measured), tests/micro.test.mjs (the core's round trip, CONV and partitions against the direct form).
+
 ## 50. THE LIBRARY of themes and drum patterns (2026-12-11, roadmap 3)
 
 The factory's patterns, to pick from: every drum pattern of the 516 genres (307 different ones: a pattern many genres

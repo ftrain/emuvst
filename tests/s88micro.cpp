@@ -11,6 +11,8 @@
 #include "../src/stellate88/Insert.h"
 #include "../src/stellate88/Micro.h"
 #include "../src/stellate88/Reverb.h"
+#include <array>
+#include "../src/stellate88/Samples.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -40,6 +42,268 @@ std::vector<float> signal(size_t n, int ch) {
         x[i] = float(v);
     }
     return x;
+}
+
+// ---- (49.6) the frame instructions: spectra on a hop, the bin instructions, convolution
+double dbOf(double x) { return 20 * std::log10(std::max(x, 1e-30)); }
+// the level of a frequency in a signal (a Goertzel over n samples from i0)
+double toneAt(const std::vector<float>& x, size_t i0, size_t n, double hz) {
+    const double w = 2 * M_PI * hz / SR, c = 2 * std::cos(w);
+    double s1 = 0, s2 = 0;
+    for (size_t i = i0; i < i0 + n && i < x.size(); ++i) { const double s0 = double(x[i]) + c * s1 - s2; s2 = s1; s1 = s0; }
+    return std::sqrt(std::max(0.0, s1 * s1 + s2 * s2 - c * s1 * s2)) / double(n);
+}
+mc::Prog progOf(const std::string& js) { return mc::fromJson(Json::parse(js)); }
+// a program run over a signal in blocks of B, the knobs p; the left channel out
+std::vector<float> runProg(const mc::Prog& p, const std::vector<float>& L, const std::vector<float>& R, int B, const float* knobs, std::vector<float>* outR = nullptr, double* ns = nullptr) {
+    mc::Machine m;
+    m.load(p, SR);
+    std::vector<float> a(L.size()), b(L.size());
+    const auto t0 = std::chrono::steady_clock::now();
+    for (size_t i = 0; i < L.size(); i += size_t(B)) { const int n = int(std::min(size_t(B), L.size() - i)); m.run(&L[i], &R[i], &a[i], &b[i], n, knobs, 120, 0, 0); }
+    if (ns) *ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - t0).count() / double(L.size());
+    if (outR) *outR = b;
+    return a;
+}
+std::vector<float> noise(size_t n, uint32_t seed, double amp) {
+    std::vector<float> x(n);
+    for (size_t i = 0; i < n; ++i) { seed = seed * 1664525u + 1013904223u; x[i] = float((double(seed >> 8) / double(1 << 23) - 1) * amp); }
+    return x;
+}
+// direct-form convolution (the reference)
+std::vector<double> direct(const std::vector<float>& x, const std::vector<float>& h) {
+    std::vector<double> y(x.size(), 0.0);
+    for (size_t i = 0; i < x.size(); ++i) {
+        double acc = 0;
+        const size_t kn = std::min(h.size(), i + 1);
+        for (size_t k = 0; k < kn; ++k) acc += double(h[k]) * double(x[i - k]);
+        y[i] = acc;
+    }
+    return y;
+}
+
+void frameTests() {
+    const float k0[4] = { 0, 0, 0, 0 };
+    const std::vector<float> nz = noise(size_t(SR), 77u, 0.5), nz2 = noise(size_t(SR), 99u, 0.5);
+    // the round trip: FFT then IFFT gives the track back, a frame late, within -90 dB, at every size and in odd blocks
+    for (int N : { 256, 512, 1024, 2048 })
+        for (int B : { 256, 37 }) {
+            const mc::Prog p = progOf("{\"mc\":3,\"frames\":[" + std::to_string(N) + "," + std::to_string(N) + "],\"code\":[[\"FFT\",0,0],[\"IFFT\",2,0],[\"FFT\",1,1],[\"IFFT\",3,1],[\"BMOV\",0,2],[\"BMOV\",1,3]]}");
+            std::vector<float> outR;
+            const std::vector<float> y = runProg(p, nz, nz2, B, k0, &outR);
+            double err = 0, peak = 0;
+            for (size_t i = size_t(2 * N); i < nz.size(); ++i) { err = std::max(err, std::max(std::fabs(double(y[i]) - nz[i - size_t(N)]), std::fabs(double(outR[i]) - nz2[i - size_t(N)]))); peak = std::max(peak, double(std::fabs(nz[i]))); }
+            check(p.ok && p.latency == N && dbOf(err / peak) < -90, "FFT then IFFT at " + std::to_string(N) + " in blocks of " + std::to_string(B) + ": the track back " + std::to_string(N)
+                + " samples late (latency " + std::to_string(p.latency) + "), within " + std::to_string(dbOf(err / peak)) + " dB" + (p.ok ? "" : ": " + p.error));
+        }
+    // FREEZE: a tone held while the key is down, the track gone silent under it; let go, silence
+    {
+        const mc::Prog p = progOf("{\"mc\":3,\"frames\":[1024,1024],\"code\":[[\"FFT\",0,0],[\"FFREEZE\",1,0,0],[\"IFFT\",2,1],[\"BMOV\",0,2],[\"BMOV\",1,2]]}");
+        const size_t n = size_t(1.5 * SR), half = size_t(0.5 * SR);
+        std::vector<float> x(n, 0.f);
+        for (size_t i = 0; i < half; ++i) x[i] = float(0.5 * std::sin(2 * M_PI * 440 * double(i) / SR));
+        mc::Machine m;
+        m.load(p, SR);
+        std::vector<float> y(n), r(n);
+        for (size_t i = 0; i < n; i += 128) {
+            const float held[4] = { i >= half - 4096 && i < size_t(SR) ? 100.f : 0.f, 0, 0, 0 }; // (held from just before the tone stops until a second)
+            m.run(&x[i], &x[i], &y[i], &r[i], int(std::min<size_t>(128, n - i)), held, 120, 0, 0);
+        }
+        const double before = toneAt(y, size_t(0.3 * SR), 4800, 440), during = toneAt(y, size_t(0.8 * SR), 4800, 440), after = toneAt(y, size_t(1.3 * SR), 4800, 440);
+        check(p.ok && during > 0.5 * before && after < 0.01 * before, "FFREEZE holds a 440 Hz tone while held, the track silent under it (" + std::to_string(dbOf(during / before)) + " dB), and lets it go ("
+            + std::to_string(dbOf(after / before)) + " dB)" + (p.ok ? "" : ": " + p.error));
+    }
+    // SHIFT: a sine at bin 40 of 1024 moved 8 bins up, 5 down
+    for (int sh : { 8, -5 }) {
+        const int N = 1024, kin = 40;
+        const double hz = kin * SR / N, to = (kin + sh) * SR / N;
+        const mc::Prog p = progOf("{\"mc\":3,\"frames\":[1024,1024],\"init\":[0,0,0,0,0,0,0,0," + std::to_string(sh) + "],\"code\":[[\"FFT\",0,0],[\"FSHIFT\",1,0,8],[\"IFFT\",2,1],[\"BMOV\",0,2],[\"BMOV\",1,2]]}");
+        std::vector<float> x(static_cast<size_t>(SR));
+        for (size_t i = 0; i < x.size(); ++i) x[i] = float(0.5 * std::sin(2 * M_PI * hz * double(i) / SR));
+        const std::vector<float> y = runProg(p, x, x, 256, k0);
+        const double moved = toneAt(y, 20000, 19200, to), left = toneAt(y, 20000, 19200, hz), in = toneAt(x, 20000, 19200, hz);
+        check(p.ok && moved > 0.5 * in && left < 0.01 * moved, "FSHIFT " + std::to_string(sh) + " bins: " + std::to_string(hz) + " Hz moved to " + std::to_string(to) + " Hz (" + std::to_string(dbOf(moved / in))
+            + " dB there, " + std::to_string(dbOf(left / moved)) + " dB left where it was)" + (p.ok ? "" : ": " + p.error));
+    }
+    // the other bin instructions run, verify and are heard (each into an IFFT)
+    {
+        const char* ops[] = { "[\"FBAND\",1,0,8]", "[\"FCURVE\",1,0,4]", "[\"FBLUR\",1,0,8]", "[\"FMORPH\",1,0,8,2]", "[\"FKEEP\",1,0,8]", "[\"FROBOT\",1,0,0,0]", "[\"FROBOT\",1,0,0,1]", "[\"FVOCODE\",1,0,8,2]" };
+        for (const char* op : ops) {
+            const std::string js = std::string("{\"mc\":3,\"frames\":[512,512,512],\"init\":[0,0,0,0,0,0,0,0,200,4000,1,0.1],\"code\":[[\"FFT\",0,0],[\"FFT\",2,1],[\"BSET\",4,0,0,0.7],") + op + ",[\"IFFT\",2,1],[\"BMOV\",0,2],[\"BMOV\",1,2]]}";
+            const mc::Prog p = progOf(js);
+            const std::vector<float> y = runProg(p, nz, nz2, 128, k0);
+            double e = 0; bool fin = true;
+            for (size_t i = 4096; i < y.size(); ++i) { e += double(y[i]) * y[i]; fin = fin && std::isfinite(y[i]); }
+            check(p.ok && fin && e > 1, std::string("a bin instruction ") + op + " verifies, runs and is heard (" + std::to_string(e) + ")" + (p.ok ? "" : ": " + p.error));
+        }
+    }
+    // KEEP 1: a sine and quiet noise, the sine kept alone
+    {
+        const mc::Prog p = progOf("{\"mc\":3,\"frames\":[1024,1024],\"init\":[0,0,0,0,0,0,0,0,3],\"code\":[[\"FFT\",0,0],[\"FKEEP\",1,0,8],[\"IFFT\",2,1],[\"BMOV\",0,2],[\"BMOV\",1,2]]}");
+        std::vector<float> x(static_cast<size_t>(SR));
+        const std::vector<float> q = noise(x.size(), 5u, 0.05);
+        for (size_t i = 0; i < x.size(); ++i) x[i] = float(0.5 * std::sin(2 * M_PI * 40 * SR / 1024 * double(i) / SR)) + q[i];
+        const std::vector<float> y = runProg(p, x, x, 64, k0);
+        const double tone = toneAt(y, 20000, 19200, 40 * SR / 1024), off = toneAt(y, 20000, 19200, 300 * SR / 1024), offIn = toneAt(x, 20000, 19200, 300 * SR / 1024);
+        check(p.ok && tone > 0.2 && off < 0.1 * offIn, "FKEEP 3: the sine kept, the noise elsewhere gone (" + std::to_string(dbOf(off / offIn)) + " dB)");
+    }
+    // CONV: SHORT impulses (a factory cabinet, a sample's 40 ms) against direct form, within -80 dB, no latency
+    {
+        auto conv = [&](mc::Prog p, const std::string& what) {
+            const std::vector<float> x = noise(size_t(0.5 * SR), 3u, 0.5);
+            mc::Machine m;
+            m.load(p, SR);
+            std::vector<float> y(x.size()), r(x.size());
+            for (size_t i = 0; i < x.size(); i += 37) { const int n = int(std::min<size_t>(37, x.size() - i)); m.run(&x[i], &x[i], &y[i], &r[i], n, k0, 120, 0, 0); }
+            const std::vector<float>* h = m.frames() ? mc::frameImpulse(*m.frames(), 0) : nullptr;
+            if (!p.ok || !h) { check(false, what + ": " + p.error); return; }
+            const std::vector<double> ref = direct(x, *h);
+            double err = 0, peak = 0;
+            for (size_t i = 0; i < x.size(); ++i) { err = std::max(err, std::fabs(double(y[i]) - ref[i])); peak = std::max(peak, std::fabs(ref[i])); }
+            check(p.latency == 0 && dbOf(err / peak) < -80 && h->size() > 100, what + " (" + std::to_string(h->size()) + " points, " + std::to_string(p.cost) + " cycles): direct form's to "
+                + std::to_string(dbOf(err / peak)) + " dB, no latency");
+        };
+        conv(progOf("{\"mc\":3,\"irs\":[[\"@BOX 1X12\",0.02]],\"code\":[[\"CONV\",2,0,0,0],[\"BMOV\",0,2],[\"BMOV\",1,2]]}"), "CONV through the factory's BOX 1X12");
+        mc::Prog sp = progOf("{\"mc\":3,\"irs\":[[\"MY BODY\",0.05]],\"code\":[[\"CONV\",2,0,0,0],[\"BMOV\",0,2],[\"BMOV\",1,2]]}");
+        auto body = std::make_shared<std::vector<float>>(noise(size_t(0.04 * 32000), 11u, 1.0));
+        for (size_t i = 0; i < body->size(); ++i) (*body)[i] *= float(std::exp(-double(i) / 300));
+        if (!sp.irs.empty()) { sp.irs[0].data = body; sp.irs[0].rate = 32000; }
+        conv(sp, "CONV through a sample's 40 ms (at 32 kHz, resampled)");
+        mc::Prog none = progOf("{\"mc\":3,\"irs\":[[\"NOT THERE\",0.05]],\"code\":[[\"CONV\",2,0,0,0],[\"BMOV\",0,2],[\"BMOV\",1,2]]}");
+        const std::vector<float> y = runProg(none, nz, nz, 64, k0);
+        double e = 0; for (float v : y) e += double(v) * v;
+        check(none.ok && e == 0, "CONV through a sample not found: silence");
+    }
+    // LONG: the CONVOLVER's partitions (64 direct, then 64, 512, 4096) against direct form, a 2 s impulse
+    {
+        const std::vector<float> h = mc::factoryImpulse(1, 0, SR, 2.0);
+        mc::Convolver cv;
+        cv.build({ h }, 1, { 64, 512, 4096 }, { 1024, 8192, 1 << 30 });
+        const std::vector<float> x = noise(size_t(0.4 * SR), 8u, 0.5);
+        std::vector<double> y(x.size());
+        for (size_t i = 0; i < x.size(); ++i) { const double v = x[i]; cv.tick(&v, &y[i]); }
+        const std::vector<double> ref = direct(x, h);
+        double err = 0, peak = 0;
+        for (size_t i = 0; i < x.size(); ++i) { err = std::max(err, std::fabs(y[i] - ref[i])); peak = std::max(peak, std::fabs(ref[i])); }
+        check(h.size() == size_t(2 * SR) && dbOf(err / peak) < -80, "the CONVOLVER's partitions over SHEET's 2 s: direct form's to " + std::to_string(dbOf(err / peak)) + " dB, no latency");
+    }
+    // the factory's impulses: made, finite, each its length, the right channel apart from the left
+    for (int k = 0; k < mc::NIMPULSE; ++k) {
+        const std::vector<float> l = mc::factoryImpulse(k, 0, SR, 8), r = mc::factoryImpulse(k, 1, SR, 8);
+        double e = 0, d = 0; bool fin = true;
+        for (size_t i = 0; i < l.size(); ++i) { e += double(l[i]) * l[i]; d += std::fabs(double(l[i]) - r[i]); fin = fin && std::isfinite(l[i]); }
+        check(fin && std::fabs(e - 1) < 1e-3 && d > 0 && mc::impulseIndex(std::string("@") + mc::IMPULSE_NAMES[k]) == k,
+            std::string("the factory's impulse ") + mc::IMPULSE_NAMES[k] + ": " + std::to_string(double(l.size()) / SR) + " s, its energy 1, the right apart from the left");
+    }
+    // the verifier: the declarations and the order
+    {
+        auto bad = [](const std::string& js, const std::string& what) { const mc::Prog p = progOf(js); check(!p.ok, "refused: " + what + (p.ok ? "" : " (" + p.error + ")")); };
+        bad("{\"mc\":3,\"frames\":[300],\"code\":[]}", "a spectrum of 300 points");
+        bad("{\"mc\":3,\"frames\":[256,256,256,256,256,256,256,256,256],\"code\":[]}", "nine spectra");
+        bad("{\"mc\":3,\"frames\":[256],\"code\":[[\"IFFT\",2,0]]}", "a spectrum heard before it is made");
+        bad("{\"mc\":3,\"frames\":[256],\"code\":[[\"FFT\",0,0],[\"FFT\",0,1]]}", "a spectrum made twice");
+        bad("{\"mc\":3,\"frames\":[256],\"code\":[[\"FFT\",0,0],[\"IFFT\",2,0],[\"IFFT\",3,0]]}", "a spectrum heard twice");
+        bad("{\"mc\":3,\"frames\":[256,512],\"code\":[[\"FFT\",0,0],[\"FBLUR\",1,0,8]]}", "spectra of two sizes");
+        bad("{\"mc\":3,\"frames\":[256],\"code\":[[\"FFT\",1,0]]}", "a spectrum not declared");
+        bad("{\"mc\":3,\"frames\":[256],\"code\":[[\"FFT\",0,0,0,0,1]]}", "a frame instruction with the float flag");
+        bad("{\"mc\":2,\"frames\":[256],\"code\":[[\"FFT\",0,0]]}", "a frame instruction in a version 2 program");
+        bad("{\"mc\":3,\"irs\":[[\"@SHEET\",0.06]],\"code\":[]}", "an impulse of 60 ms in a program");
+        bad("{\"mc\":3,\"irs\":[[\"A\",0.01],[\"B\",0.01],[\"C\",0.01]],\"code\":[]}", "three impulses");
+        bad("{\"mc\":3,\"irs\":[[\"A\",0.01]],\"code\":[[\"CONV\",2,0,0,1]]}", "an impulse not declared");
+        const mc::Prog live = progOf("{\"mc\":3,\"frames\":[256],\"code\":[[\"FFT\",0,0],[\"IFFT\",0,0]]}");
+        check(live.ok && !mc::liveOk(live), "a program with spectra may not run LIVE");
+    }
+    // the prices: each instruction's time measured, beside its price (against BQ's 10, as the others are priced)
+    {
+        const std::vector<float> x = noise(size_t(2 * SR), 21u, 0.5);
+        double nsBase = 0, nsBq = 0;
+        runProg(progOf("{\"mc\":3,\"code\":[]}"), x, x, 256, k0, nullptr, &nsBase);
+        runProg(progOf("{\"mc\":3,\"init\":[0,0,0,0,0,0,0,0,1000],\"code\":[[\"QLP\",0,8,0,0.7],[\"BQ\",2,0,0,0],[\"BQ\",3,1,0,1],[\"BQ\",4,0,0,0],[\"BQ\",5,1,0,1]]}"), x, x, 256, k0, nullptr, &nsBq);
+        const double perCycle = (nsBq - nsBase) / 40; // (four BQs, 40 cycles)
+        std::printf("     a cycle is %.3f ns here (four BQs: %.1f ns a sample)\n", perCycle, nsBq - nsBase);
+        for (int N : { 256, 512, 1024, 2048 }) {
+            const std::string fr = std::to_string(N);
+            double nsF = 0, nsFI = 0;
+            const mc::Prog pf = progOf("{\"mc\":3,\"frames\":[" + fr + "],\"code\":[[\"FFT\",0,0]]}");
+            const mc::Prog pfi = progOf("{\"mc\":3,\"frames\":[" + fr + "],\"code\":[[\"FFT\",0,0],[\"IFFT\",2,0]]}");
+            runProg(pf, x, x, 256, k0, nullptr, &nsF);
+            runProg(pfi, x, x, 256, k0, nullptr, &nsFI);
+            std::printf("     %4d: FFT %.1f ns a sample (%.1f cycles; priced %d), IFFT %.1f (%.1f; priced %d)", N, nsF - nsBase, (nsF - nsBase) / perCycle, pf.cost, nsFI - nsF, (nsFI - nsF) / perCycle, pfi.cost - pf.cost);
+            const char* bins[] = { "FBAND\",1,0,8", "FCURVE\",1,0,4", "FFREEZE\",1,0,8", "FBLUR\",1,0,8", "FSHIFT\",1,0,8", "FMORPH\",1,0,8,0", "FKEEP\",1,0,8", "FROBOT\",1,0,0,1", "FVOCODE\",1,0,8,0" };
+            for (const char* b : bins) {
+                double ns = 0;
+                const mc::Prog pb = progOf("{\"mc\":3,\"frames\":[" + fr + "," + fr + "],\"init\":[0,0,0,0,0,0,0,0,100,1000,0.5,0.5],\"code\":[[\"FFT\",0,0],[\"" + std::string(b) + "],[\"IFFT\",2,1]]}");
+                runProg(pb, x, x, 256, k0, nullptr, &ns);
+                std::printf(" %s %.1f/%d", std::string(b).substr(1, std::string(b).find('"') - 1).c_str(), (ns - nsFI) / perCycle, pb.cost - pfi.cost);
+            }
+            std::printf("\n");
+        }
+        for (double secs : { 0.005, 0.02, 0.05 }) {
+            double ns = 0;
+            const mc::Prog pc = progOf("{\"mc\":3,\"irs\":[[\"@SHEET\"," + std::to_string(secs) + "]],\"code\":[[\"CONV\",2,0,0,0]]}");
+            runProg(pc, x, x, 256, k0, nullptr, &ns);
+            std::printf("     CONV %.0f ms: %.1f ns a sample (%.1f cycles; priced %d)\n", secs * 1000, ns - nsBase, (ns - nsBase) / perCycle, pc.cost);
+        }
+    }
+}
+
+// ---- (49.6) the CONVOLVER insert: an impulse (the factory's, a sample's), heard, finite, priced by its length, its time
+void convolverTests() {
+    const std::vector<float> x = noise(size_t(2 * SR), 31u, 0.3);
+    auto run = [&](InsertSlot s, double* ns) {
+        InsertProc ip;
+        ip.prepare(SR);
+        ip.provision(s.type);
+        ip.provisionConv(s);
+        std::vector<float> L = x, R = x;
+        Clock clk;
+        const auto t0 = std::chrono::steady_clock::now();
+        for (size_t i = 0; i < L.size(); i += 128) ip.process(s, &L[i], &R[i], int(std::min<size_t>(128, L.size() - i)), clk, 1);
+        if (ns) *ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - t0).count() / double(L.size());
+        return std::make_pair(L, R);
+    };
+    // (its price against the HALL's 196, timed here beside it)
+    double nsHall = 0;
+    { InsertSlot h; h.type = INS_HALL; h.mix = 100; run(h, &nsHall); }
+    std::printf("     the HALL insert: %.1f ns a stereo sample (priced %d)\n", nsHall, INS_COST[INS_HALL]);
+    for (int mode = 0; mode < mc::NIMPULSE; ++mode) {
+        InsertSlot s;
+        s.type = INS_CONVOLVER; s.mode = mode; s.mix = 100;
+        s.p[0] = 0; s.p[1] = 100; s.p[2] = 0; s.p[3] = 100;
+        double ns = 0;
+        const auto [L, R] = run(s, &ns);
+        double e = 0, d = 0; bool fin = true;
+        for (size_t i = 0; i < L.size(); ++i) { e += double(L[i]) * L[i]; d += std::fabs(double(L[i]) - R[i]); fin = fin && std::isfinite(L[i]) && std::isfinite(R[i]); }
+        check(fin && e > 100 && d > 1, std::string("the CONVOLVER through ") + mc::IMPULSE_NAMES[mode] + ": heard, finite, the sides apart (" + std::to_string(ns) + " ns a stereo sample, priced "
+            + std::to_string(convolverCost(mc::impulseSecs(mode))) + ")");
+    }
+    for (double secs : { 0.5, 2.0, 8.0 }) {
+        InsertSlot s;
+        s.type = INS_CONVOLVER; s.mode = CONV_SAMPLE; s.mix = 100; s.ir = "MY HALL";
+        auto h = std::make_shared<std::vector<float>>(noise(size_t(secs * 32000), 9u, 0.5));
+        for (size_t i = 0; i < h->size(); ++i) (*h)[i] *= float(std::exp(-double(i) / (0.3 * 32000)));
+        s.irData = h; s.irRate = 32000;
+        double ns = 0;
+        const auto res = run(s, &ns);
+        double e = 0;
+        for (float v : res.first) e += double(v) * v;
+        std::printf("     the CONVOLVER through a sample's %.1f s: %.1f ns a stereo sample (%.0f cycles against the HALL's time; priced %d; %.1f%% of a core at 48 kHz)\n", secs, ns, ns / nsHall * INS_COST[INS_HALL], convolverCost(convolverSecs(s)), ns * 48000 / 1e7);
+        check(e > 100 && convolverSecs(s) == secs, "the CONVOLVER through a sample of " + std::to_string(secs) + " s: heard");
+    }
+    {
+        InsertSlot s;
+        s.type = INS_CONVOLVER; s.mode = CONV_SAMPLE; s.mix = 100; s.ir = "NOT THERE";
+        const auto res = run(s, nullptr);
+        double e = 0;
+        for (size_t i = size_t(0.2 * SR); i < res.first.size(); ++i) e += double(res.first[i]) * res.first[i];
+        check(e < 1e-6, "the CONVOLVER with a sample not found: nothing wet (at MIX 100, silence once it has faded in)");
+    }
+    {
+        Json j = Json::parse("{\"type\":\"CONVOLVER\",\"mode\":9,\"ir\":\"MY HALL\",\"p\":[10,90,20,80]}");
+        InsertSlot s;
+        insertSlotFromJson(j, s);
+        check(s.type == INS_CONVOLVER && s.mode == CONV_SAMPLE && s.ir == "MY HALL" && std::string(INSERT_NAMES[INS_CONVOLVER]) == "CONVOLVER", "a CONVOLVER read from a song: its impulse a sample by name");
+    }
 }
 } // namespace
 
@@ -204,6 +468,233 @@ int main() {
         }
     }
 
+    // ---- (49.3) the inserts' instructions: what they do at a few values, and what the verifier refuses of them
+    {
+        const mc::Prog p = mc::fromJson(Json::parse(R"({"mc":2,"code":[["BSET",2,0,0,-2.5],["BROUND",3,2],["BFLOOR",4,2],["BSET",5,0,0,2],["BDIV",6,2,5],["BSET",7,0,0,0],["BDIV",8,2,7],
+            ["BSET",9,0,0,1],["BSEL",10,3,4,9],["BSEL",11,3,4,7],["BFN",12,5,0,1],["KSET",8,0,0,1000],["KFN",9,8,0,2],["BK",13,9]]})"));
+        check(p.ok, "the inserts' instructions verify" + (p.ok ? std::string() : ": " + p.error));
+        mc::Machine m; m.load(p, SR);
+        const float z[4] = { 0, 0, 0, 0 }, k[4] = { 0, 0, 0, 0 };
+        float l[4], r[4];
+        m.run(z, z, l, r, 4, k, 120, 0, 0);
+        const double* B3 = m.b(3); const double* B4 = m.b(4); const double* B6 = m.b(6); const double* B8 = m.b(8);
+        check(B3[0] == -3 && B4[0] == -3 && B6[0] == -1.25 && B8[0] == 0 && m.b(10)[0] == -3 && m.b(11)[0] == -3 && m.b(12)[0] == 4 && m.b(13)[0] == 3,
+              "BROUND -2.5 is -3 (halves away from 0), BFLOOR -3, BDIV -1.25 (and 0 over 0), BSEL picks by its block, BFN 2^2 is 4, KFN log10 1000 is 3");
+        const mc::Prog env = mc::fromJson(Json::parse(R"({"mc":2,"init":[0,0,0,0,0,0,0,0,0,0.5,0.25,0,0,0.5],"code":[["BENV",2,0,8,0],["BENV",3,0,11,1],["BMOV",0,2],["BMOV",1,3]]})"));
+        mc::Machine me; me.load(env, SR);
+        const float in[3] = { 1, 0, 0 };
+        float el[3], er[3];
+        me.run(in, in, el, er, 3, k, 120, 0, 0);
+        check(env.ok && el[0] == 0.5f && el[1] == 0.375f && er[0] == 1 && er[1] == 0.5f && er[2] == 0.25f, "BENV: up by its rise, down by its fall; a peak up at once and down by x its fall");
+        auto no = [](const std::string& c) { return !mc::fromJson(Json::parse("{\"mc\":2,\"code\":[" + c + "]}")).ok; };
+        check(no("[\"BSEL\",2,0,1,16]") && no("[\"BFN\",2,0,0,8]") && no("[\"KFN\",3,0,0,1]") && no("[\"BENV\",2,0,126,0]") && no("[\"BENV\",2,0,8,2]") && no("[\"BSVF\",2,0,8,1280]") && no("[\"QBP\",0,8,0,0]"),
+              "refused: BSEL past B15, a function that is none, KFN into an input, BENV's memory past K127, a mode that is none, BSVF's, a band-pass of Q 0");
+    }
+
+    // ---- (49.3) the inserts in microcode (ui/micro/<name>.json, tools/make_micro_ports.mjs): each sounds as its C++ does.
+    // Not to the bit: written in the microcode's own pieces (a sine of musl's, a biquad where the C++ has a one-pole, a
+    // peak follower without the C++'s mix of the two), so each is held to how loud it is (within 1.5 dB of the insert)
+    // and how far its samples stray from the insert's (the difference's RMS against the insert's, at most its own
+    // tolerance, printed: most are the C++'s within rounding; the DE-ESSER turns its band down by subtracting it where the
+    // C++ moves a shelf, the MEGAPHONE's horn is a band-pass added where the C++ has a peaking EQ), at its defaults and elsewhere; the CHOPPER, whose slices are its own dice, by its level alone.
+    {
+        struct Set { float nat[4], knob[4]; double tol = 0; }; // (tol: the port's own unless said; under 0, its level alone)
+        struct Port { const char* file; const char* ins; double tol; std::vector<Set> sets; };
+        const std::vector<Port> ports = {
+            { "trance-gate", "TRANCE GATE", 0.01, { { { 0, 100, 20, 0 }, { 0, 100, 20, 0 } }, { { 1, 70, 50, 40 }, { 50, 70, 50, 40 } } } },
+            { "drive", "DRIVE", 0.01, { { { 40, 60, 20, 60 }, { 40, 60, 20, 60 } }, { { 90, 30, 60, 80 }, { 90, 30, 60, 80 } } } },
+            { "crusher", "CRUSHER", 0.01, { { { 50, 30, 20, 70 }, { 50, 30, 20, 70 } }, { { 80, 60, 50, 40 }, { 80, 60, 50, 40 } } } },
+            { "autopan", "AUTOPAN", 0.01, { { { 4, 70, 0, 0 }, { 400.f / 7, 70, 0, 0 } }, { { 2, 100, 80, 30 }, { 200.f / 7, 100, 80, 30 } } } },
+            { "filter", "FILTER", 0.01, { { { 55, 50, 40, 2 }, { 55, 50, 40, 200.f / 7 } }, { { 30, 80, 70, 4 }, { 30, 80, 70, 400.f / 7 } } } },
+            { "compressor", "COMPRESSOR", 0.06, { { { 60, 46, 50, 50 }, { 60, 46, 50, 50 } }, { { 30, 80, 20, 70 }, { 30, 80, 20, 70 } } } },
+            { "noise-gate", "NOISE GATE", 0.01, { { { 50, 100, 30, 45 }, { 50, 100, 30, 45 } }, { { 70, 60, 10, 30 }, { 70, 60, 10, 30 } } } },
+            { "wah", "WAH", 0.03, { { { 1, 20, 70, 50 }, { 50, 20, 70, 50 } }, { { 0, 60, 0, 80 }, { 0, 60, 0, 80 } }, { { 2, 80, 60, 30 }, { 100, 80, 60, 30 } } } },
+            { "tremolo", "TREMOLO", 0.01, { { { 0, 45, 50, 0 }, { 0, 45, 50, 0 } }, { { 1, 60, 80, 0 }, { 50, 60, 80, 0 } }, { { 2, 40, 50, 0 }, { 100, 40, 50, 0 } }, { { 0, 45, 70, 5 }, { 0, 45, 70, 62.5f } } } },
+            { "exciter", "EXCITER", 0.01, { { { 40, 40, 40, 30 }, { 40, 40, 40, 30 } }, { { 70, 80, 90, 70 }, { 70, 80, 90, 70 } } } },
+            { "de-esser", "DE-ESSER", 0.2, { { { 40, 45, 50, 0 }, { 40, 45, 50, 0 } }, { { 20, 20, 80, 0 }, { 20, 20, 80, 0 } }, { { 40, 45, 50, 1 }, { 40, 45, 50, 100 } } } },
+            { "ring-mod", "RING MOD", 0.01, { { { 0, 40, 0, 0 }, { 40, 0, 0, 38 } }, { { 0, 70, 0, 60 }, { 70, 0, 60, 38 } }, { { 0, 70, 50, 60 }, { 70, 50, 60, 38 }, -1 } } },
+            { "lo-fi", "LO-FI", 0.25, { { { 0, 30, 10, 50 }, { 0, 30, 10, 50 } }, { { 1, 50, 0, 70 }, { 50, 50, 0, 70 } }, { { 2, 70, 0, 30 }, { 100, 70, 0, 30 } } } },
+            { "chopper", "CHOPPER", -1, { { { 1, 40, 25, 15 }, { 100.f / 3, 40, 25, 15 } }, { { 2, 80, 50, 30 }, { 200.f / 3, 80, 50, 30 } } } },
+        };
+        const size_t n = size_t(3.5 * SR), skip = size_t(0.1 * SR);
+        const double bpm = 120, inc16 = bpm / 60 * 4 / SR;
+        for (const Port& pt : ports) {
+            const mc::Prog p = mc::fromJson(Json::parse(slurp(std::string(S88_UI_DIR) + "/micro/" + pt.file + ".json")));
+            const int t = insertTypeIndex(pt.ins);
+            check(p.ok && t > 0, std::string("ui/micro/") + pt.file + ".json verifies: " + std::to_string(p.cost) + " cycles a sample, the C++ " + pt.ins + " " + std::to_string(t > 0 ? INS_COST[t] : -1) + (p.ok ? "" : " (" + p.error + ")"));
+            if (!p.ok || t <= 0) continue;
+            for (const Set& st : pt.sets) {
+                const double tol = st.tol != 0 ? st.tol : pt.tol;
+                InsertProc ref;
+                ref.prepare(SR, true, false, false);
+                ref.provision(t);
+                InsertSlot sl;
+                sl.type = t;
+                for (int q = 0; q < 4; ++q) sl.p[q] = st.nat[q];
+                mc::Machine m;
+                m.load(p, SR);
+                std::vector<float> aL(inL.begin(), inL.begin() + long(n)), aR(inR.begin(), inR.begin() + long(n)), bL(n), bR(n);
+                for (size_t i0 = 0; i0 < n; i0 += 128) {
+                    const int b = int(std::min<size_t>(128, n - i0));
+                    m.run(&inL[i0], &inR[i0], &bL[i0], &bR[i0], b, st.knob, bpm, double(i0) * inc16, inc16);
+                    Clock c;
+                    c.pos16 = double(i0) * inc16; c.inc16 = inc16; c.bpm = bpm; c.sr = SR; c.running = true;
+                    ref.process(sl, &aL[i0], &aR[i0], b, c, 0x5338u);
+                }
+                double ea = 0, eb = 0, ed = 0;
+                bool finite = true;
+                for (size_t i = skip; i < n; ++i) {
+                    finite = finite && std::isfinite(bL[i]) && std::isfinite(bR[i]);
+                    ea += double(aL[i]) * aL[i] + double(aR[i]) * aR[i];
+                    eb += double(bL[i]) * bL[i] + double(bR[i]) * bR[i];
+                    ed += (double(aL[i]) - bL[i]) * (double(aL[i]) - bL[i]) + (double(aR[i]) - bR[i]) * (double(aR[i]) - bR[i]);
+                }
+                const double db = 10 * std::log10((eb + 1e-30) / (ea + 1e-30)), err = std::sqrt(ed / (ea + 1e-30));
+                char what[240];
+                std::snprintf(what, sizeof what, "%s %g/%g/%g/%g in microcode sounds as the C++: its level %+.2f dB from the insert's, its samples %.2f%% astray (at most %g%%)",
+                              pt.ins, double(st.nat[0]), double(st.nat[1]), double(st.nat[2]), double(st.nat[3]), db, err * 100, tol < 0 ? 0.0 : tol * 100);
+                check(finite && ea > 1 && std::fabs(db) < (tol < 0 ? 3 : 1.5) && (tol < 0 || err <= tol), tol < 0 ? std::string(what).substr(0, std::string(what).find(", its samples")) + " (" + (pt.tol < 0 ? "its slices its own" : "its drift its own") + ")" : what);
+            }
+        }
+    }
+
+    // ---- (49.4) the second input (BSIDE), the song's clock (BCLOCK), the band bank (VBANK and the vectors)
+    {
+        auto prog = [](const std::string& code) { return mc::fromJson(Json::parse("{\"mc\":2,\"name\":\"T\",\"lines\":[],\"init\":[],\"code\":[" + code + "]}")); };
+        const float k0[4] = { 0, 0, 0, 0 };
+        // BSIDE: the KEY, and whether there is one; KNOTE 2: the track's note
+        {
+            const mc::Prog p = prog("[\"BSIDE\",0,0,0,0],[\"BSIDE\",1,0,0,1],[\"KNOTE\",8,0,0,2],[\"BK\",2,8],[\"BADD\",1,1,2]");
+            mc::Machine m; m.load(p, SR);
+            const float z[4] = { 0, 0, 0, 0 }, key[4] = { 0.5f, -0.25f, 0.125f, 1 };
+            float l[4], r[4], l2[4], r2[4];
+            m.run(z, z, l, r, 4, k0, 120, 0, 0);
+            m.setSide(key); m.setTrack(60, true); m.run(z, z, l2, r2, 4, k0, 120, 0, 0);
+            check(p.ok && l[0] == 0 && l[3] == 0 && r[0] == -1 && l2[1] == -0.25f && l2[3] == 1 && r2[0] == 61,
+                  "BSIDE reads the KEY (0 with none) and whether there is one; KNOTE 2 the track's newest note (-1 with none)");
+            // (the decoded executor) KNOTE 2 and KFN hoisted, run again when the note moves; BSIDE and BCLOCK never hoisted
+            const mc::Prog h = prog("[\"KNOTE\",8,0,0,2],[\"KFN\",9,8,0,6],[\"BSIDE\",2,0,0,0],[\"BCLOCK\",3,0,10,0],[\"BK\",0,9],[\"BADD\",1,2,3]");
+            mc::Machine mh; mh.load(h, SR);
+            float hl[4], hr[4];
+            mh.setTrack(16, true); mh.run(z, z, hl, hr, 4, k0, 120, 0, 0);
+            const float a0 = hl[0];
+            mh.setTrack(64, true); mh.run(z, z, hl, hr, 4, k0, 120, 0, 0);
+            const bool upRefused = !prog("[\"BUP\",2,0,8],[\"BSIDE\",2,0,0,0],[\"BDOWN\",2,2,20]").ok && !prog("[\"BUP\",2,0,8],[\"BCLOCK\",2,0,40,0],[\"BDOWN\",2,2,20]").ok;
+            check(h.ok && mh.hoistedCount() == 2 && mh.runCount() == 4 && a0 == 4 && hl[0] == 8 && upRefused,
+                  "decoded: KNOTE 2 and KFN hoisted (worked out again when the note moves: 4, then 8), BSIDE and BCLOCK run every chunk; the KEY and the clock refused between UP and DOWN");
+        }
+        // BCLOCK: its phase over 4 beats is 0 on the bar's downbeat, wherever the block starts; stopped, it runs on at the
+        // tempo (imm 0) or holds (imm 1)
+        {
+            const mc::Prog p = prog("[\"KSET\",8,0,0,4],[\"BCLOCK\",0,0,8,0],[\"KSET\",12,0,0,4],[\"BCLOCK\",1,0,12,1]");
+            check(p.ok && p.cost == 9, "BCLOCK verifies, at 4 cycles a sample (two, and two KSETs: " + std::to_string(p.cost) + ")");
+            const double inc16 = 120.0 / 15 / SR;
+            mc::Machine m; m.load(p, SR);
+            std::vector<float> z(1000, 0.f), l(1000), r(1000);
+            const double start = 16 - 300 * inc16; // (the downbeat of bar 2, 300 samples in)
+            m.run(z.data(), z.data(), l.data(), r.data(), 1000, k0, 120, start, inc16);
+            int wrap = -1;
+            for (int i = 1; i < 1000; ++i) if (l[size_t(i)] < l[size_t(i - 1)]) { wrap = wrap < 0 ? i : 9999; }
+            check((wrap == 300 || wrap == 301) && l[299] > 0.99 && l[302] < 1e-3 && m.k()[9] == 1 && m.k()[10] == 4,
+                  "BCLOCK: the phase over a bar wraps to 0 once, on the downbeat (sample " + std::to_string(wrap) + " of 300); its cycles 1, its beats 4");
+            m.setTrack(-1, false);
+            const double last = l[999];
+            m.run(z.data(), z.data(), l.data(), r.data(), 100, k0, 120, 0, inc16);
+            check(std::fabs(l[0] - (last + inc16 / 16)) < 1e-9 && std::fabs(l[99] - (last + 100 * inc16 / 16)) < 1e-9 && r[0] == r[99],
+                  "stopped, BCLOCK runs on from where the song was (imm 0), or holds (imm 1)");
+        }
+        // VBANK: a sine at a band's middle comes out of its lane at its level, and far less from the others; the verifier
+        // counts the lanes
+        {
+            const mc::Prog p = prog("[\"KSET\",8,0,0,100],[\"KSET\",9,0,0,1600],[\"KSET\",10,0,0,4],[\"VBANK\",0,0,8,5],[\"VLANE\",2,0,0,2],[\"VLANE\",3,0,0,0],[\"BMOV\",0,2],[\"BMOV\",1,3]");
+            mc::Machine m; m.load(p, SR);
+            const size_t n = 24000;
+            std::vector<float> x(n), l(n), r(n);
+            for (size_t i = 0; i < n; ++i) x[i] = float(std::sin(2 * M_PI * 400 * double(i) / SR)); // (lane 2 of 100, 200, 400, 800, 1600)
+            m.run(x.data(), x.data(), l.data(), r.data(), int(n), k0, 120, 0, 0);
+            double el = 0, er = 0;
+            for (size_t i = n / 2; i < n; ++i) { el += double(l[i]) * l[i]; er += double(r[i]) * r[i]; }
+            el = std::sqrt(el / (n / 2) * 2); er = std::sqrt(er / (n / 2) * 2);
+            check(p.ok && p.cost == 10 * 5 + 2 * 2 + 2 * 2 + 1 && !mc::liveOk(p) && std::fabs(el - 1) < 0.02 && er < 0.1,
+                  "VBANK: five bands, log-spaced; a sine in the middle of one at its level (" + std::to_string(el) + "), " + std::to_string(er) + " out of a band two octaves away; " + std::to_string(p.cost) + " cycles; not LIVE");
+            const mc::Prog c16 = prog("[\"KSET\",8,0,0,120],[\"KSET\",9,0,0,7200],[\"KSET\",10,0,0,2.6],[\"VBANK\",0,0,8,80],[\"VBANK\",1,1,8,80],[\"VMUL\",1,1,0]");
+            check(c16.ok && c16.cost == 2 * 320 + 32 + 1, "VBANK: sixteen bands two deep cost 320 a bank (two banks and their product " + std::to_string(c16.cost) + " of 1536)");
+            check(!prog("[\"VBANK\",0,0,8,0]").ok && !prog("[\"VBANK\",0,0,8,33]").ok && !prog("[\"VENV\",0,1,8]").ok && !prog("[\"VBANK\",0,0,8,4],[\"VBANK\",1,0,8,5],[\"VMUL\",2,0,1]").ok
+                  && !prog("[\"VBANK\",0,0,8,4],[\"VROT\",0,0,8]").ok && !prog("[\"VBANK\",0,0,8,4],[\"VLANE\",2,0,0,4]").ok && !prog("[\"VBANK\",4,0,8,4]").ok
+                  && !prog("[\"VBANK\",0,0,8,4],[\"VMIX\",15,0,8,1]").ok && !prog("[\"VBANK\",0,0,8,4],[\"VMIX\",2,0,126,1]").ok && !prog("[\"VBANK\",0,0,8,4,1]").ok,
+                  "refused: a bank of none or of 33, a vector not yet written, vectors of different lanes, one turned into itself, a lane past them, V4, a stereo mix past B15 or K127, a flag on a vector");
+        }
+        // the factory's own: each verifies, fits with room, and is heard; the CHAOS VOCODER about as loud as the
+        // VOCODER (its carrier the KEY, the track the modulator: the VOCODER's the other way round), centred on the
+        // downbeat and wide between
+        {
+            const size_t n = size_t(4 * SR), skip = size_t(0.2 * SR);
+            const double bpm = 120, inc16 = bpm / 60 * 4 / SR;
+            std::vector<float> car(n), mod(n);
+            uint32_t rs = 77;
+            for (size_t i = 0; i < n; ++i) {
+                const double t = double(i) / SR;
+                car[i] = float(0.25 * (std::fmod(t * 110, 1.0) * 2 - 1) + 0.15 * (std::fmod(t * 165, 1.0) * 2 - 1));
+                rs = rs * 1664525u + 1013904223u;
+                const double f = std::array<double, 3>{ 300, 800, 2200 }[size_t(t * 4) % 3];
+                mod[i] = float(0.3 * std::sin(2 * M_PI * f * t) * (0.5 + 0.5 * std::sin(2 * M_PI * 3 * t)) + (double(rs >> 8) / double(1 << 23) - 1) * 0.05);
+            }
+            InsertProc ref;
+            ref.prepare(SR, true, false, false);
+            ref.provision(INS_VOCODER);
+            InsertSlot sl;
+            sl.type = INS_VOCODER; sl.mix = 100;
+            const float vp[4] = { 30, 0, 0, 50 };
+            for (int q = 0; q < 4; ++q) sl.p[q] = vp[q];
+            std::vector<float> aL(car), aR(car);
+            for (size_t i0 = 0; i0 < n; i0 += 128) {
+                const int b = int(std::min<size_t>(128, n - i0));
+                Clock c; c.pos16 = double(i0) * inc16; c.inc16 = inc16; c.bpm = bpm; c.sr = SR; c.running = true;
+                FxCtx fc; fc.pos16 = c.pos16; fc.inc16 = inc16; fc.bpm = bpm; fc.running = true; fc.side = &mod[i0];
+                ref.process(sl, &aL[i0], &aR[i0], b, c, 0x5338u, &fc);
+            }
+            double ea = 0;
+            for (size_t i = skip; i < n; ++i) ea += double(aL[i]) * aL[i] + double(aR[i]) * aR[i];
+            for (const char* file : { "chaos-vocoder", "band-shuffle" }) {
+                const Json j = Json::parse(slurp(std::string(S88_UI_DIR) + "/micro/" + file + ".json"));
+                const mc::Prog p = mc::fromJson(j);
+                float knob[4];
+                for (int q = 0; q < 4; ++q) knob[q] = float(j["defaults"][size_t(q)].num(50));
+                mc::Machine m;
+                m.load(p, SR);
+                std::vector<float> bL(n), bR(n), cL(n), cR(n);
+                for (size_t i0 = 0; i0 < n; i0 += 128) {
+                    const int b = int(std::min<size_t>(128, n - i0));
+                    m.setSide(&car[i0]); m.setTrack(-1, true);
+                    m.run(&mod[i0], &mod[i0], &bL[i0], &bR[i0], b, knob, bpm, double(i0) * inc16, inc16);
+                }
+                double eb = 0, ec = 0;
+                bool finite = true;
+                for (size_t i = skip; i < n; ++i) { finite = finite && std::isfinite(bL[i]) && std::isfinite(bR[i]); eb += double(bL[i]) * bL[i] + double(bR[i]) * bR[i]; }
+                // with no KEY: the saws at the track's note (the CHAOS VOCODER), the track itself (BAND SHUFFLE)
+                m.reset();
+                for (size_t i0 = 0; i0 < n; i0 += 128) {
+                    const int b = int(std::min<size_t>(128, n - i0));
+                    m.setSide(nullptr); m.setTrack(57, true);
+                    m.run(&mod[i0], &mod[i0], &cL[i0], &cR[i0], b, knob, bpm, double(i0) * inc16, inc16);
+                }
+                for (size_t i = skip; i < n; ++i) ec += double(cL[i]) * cL[i] + double(cR[i]) * cR[i];
+                const double db = 10 * std::log10((eb + 1e-30) / (ea + 1e-30)), dbc = 10 * std::log10((ec + 1e-30) / (ea + 1e-30));
+                char what[240];
+                std::snprintf(what, sizeof what, "%s verifies (%d cycles, %zu instructions) and is heard: on a KEY %+.1f dB from the VOCODER's level, with none %+.1f dB",
+                              p.name.c_str(), p.cost, p.code.size(), db, dbc);
+                check(p.ok && p.cost < 1000 && finite && std::fabs(db) < 4 && std::fabs(dbc) < 8, what);
+                if (std::string(file) == "chaos-vocoder") {
+                    // its width (side over mid) a quarter-beat either side of each 8-beat downbeat, against the beats between
+                    auto width = [&](size_t a, size_t b) { double mm = 0, ss = 0; for (size_t i = a; i < b; ++i) { const double M = bL[i] + bR[i], S = bL[i] - bR[i]; mm += M * M; ss += S * S; } return ss / (mm + 1e-30); };
+                    const size_t beat = size_t(SR / 2);
+                    const double at = width(0, beat / 8), mid = width(beat, 3 * beat);
+                    check(at < 0.01 && mid > 0.03, "the CHAOS VOCODER's bands meet in the middle on the downbeat (side/mid " + std::to_string(at) + "), wander between (" + std::to_string(mid) + ")");
+                }
+            }
+        }
+    }
+
     // ---- (52, LIVE) a voice's machine: run a sample at a time, its rate moved, it plays as one run on the whole block
     {
         // (ui/os/core/micro.js compiles: an LFO at 3 Hz added to IN's L, through a LOWPASS whose Hz is KNOB 1, 2 to 20)
@@ -237,10 +728,10 @@ int main() {
         // (version 2) KNOTE: the voice's gate and velocity; refused in a program written for version 1
         {
             const mc::Prog v2 = mc::fromJson(Json::parse("{\"mc\":2,\"name\":\"N\",\"lines\":[],\"init\":[],\"code\":[[\"KNOTE\",8,0,0,0],[\"KNOTE\",9,0,0,1],[\"BK\",0,8],[\"BK\",1,9]]}"));
-            const mc::Prog v3 = mc::fromJson(Json::parse("{\"mc\":3,\"name\":\"N\",\"lines\":[],\"init\":[],\"code\":[]}"));
-            check(mc::VERSION == 2 && v2.ok && !prog("[\"KNOTE\",8,0,0,0]").ok && prog("[\"KNOTE\",8,0,0,0]").error.find("LATER MICROCODE") != std::string::npos && !v3.ok
-                && !mc::fromJson(Json::parse("{\"mc\":2,\"code\":[[\"KNOTE\",8,0,0,2]]}")).ok && !mc::fromJson(Json::parse("{\"mc\":2,\"code\":[[\"KNOTE\",4,0,0,0]]}")).ok,
-                "KNOTE (version 2): allowed in a version 2 program; refused in a version 1 program, with an immediate past 1, or writing an input; version 3 not known");
+            const mc::Prog v3 = mc::fromJson(Json::parse("{\"mc\":4,\"name\":\"N\",\"lines\":[],\"init\":[],\"code\":[]}"));
+            check(mc::VERSION == 3 && v2.ok && !prog("[\"KNOTE\",8,0,0,0]").ok && prog("[\"KNOTE\",8,0,0,0]").error.find("LATER MICROCODE") != std::string::npos && !v3.ok
+                && !mc::fromJson(Json::parse("{\"mc\":2,\"code\":[[\"KNOTE\",8,0,0,3]]}")).ok && !mc::fromJson(Json::parse("{\"mc\":2,\"code\":[[\"KNOTE\",4,0,0,0]]}")).ok,
+                "KNOTE (version 2): allowed in a version 2 program; refused in a version 1 program, with an immediate past 2, or writing an input; version 4 not known");
             mc::Machine m; m.load(v2, 48000);
             const float k[4] = { 0, 0, 0, 0 }, z[2] = { 0, 0 };
             float l[2], r[2], l2[2], r2[2];
@@ -266,13 +757,16 @@ int main() {
         }
     }
 
+    frameTests();
+    convolverTests();
+
     // ---- the core's table of instructions (ui/os/core/micro.js, S88Micro.OPS) is the engine's
     {
         const std::string src = slurp(std::string(S88_UI_DIR) + "/os/core/micro.js");
         const size_t a = src.find("/*OPS*/"), b = src.find("/*END*/");
         const Json ops = a != std::string::npos && b != std::string::npos ? Json::parse(src.substr(a + 7, b - a - 7)) : Json();
         bool same = ops.isArray() && int(ops.items().size()) == mc::OP_COUNT;
-        const char kinds[] = { '-', 'B', 'K', 'W', 'Q', 'L', 'C' };
+        const char kinds[] = { '-', 'B', 'K', 'W', 'Q', 'L', 'C', 'V', 'F' };
         for (int i = 0; same && i < mc::OP_COUNT; ++i) {
             const mc::OpInfo& o = mc::info(i);
             const Json& r = ops[size_t(i)];
@@ -285,9 +779,9 @@ int main() {
         check(same, "the core's instructions (S88Micro.OPS) are the engine's, in its order, at its prices");
         const size_t c = src.find("/*NATIVE*/"), e = src.find("/*NEND*/");
         const Json nat = c != std::string::npos && e != std::string::npos ? Json::parse(src.substr(c + 10, e - c - 10)) : Json();
-        bool natSame = nat.isArray() && nat.items().size() == size_t(INS_USER - 1);
+        bool natSame = nat.isArray() && nat.items().size() == size_t(INS_USER) && nat[size_t(INS_USER - 1)][size_t(0)].str("") == "CONVOLVER" && nat[size_t(INS_USER - 1)][size_t(1)].integer(-1) == INS_COST[INS_CONVOLVER]; // (49.6: and the CONVOLVER, last)
         for (int t = 1; natSame && t < INS_USER; ++t) natSame = nat[size_t(t - 1)][size_t(0)].str("") == INSERT_NAMES[t] && nat[size_t(t - 1)][size_t(1)].integer(-1) == INS_COST[t] && mc::nativeCost(INSERT_NAMES[t]) == INS_COST[t];
-        check(natSame && mc::nativeCost("MULTIMODE") < 0, "the core's native blocks (S88Micro.NATIVES) are the engine's inserts before USER, in its order, at its prices");
+        check(natSame && mc::nativeCost("MULTIMODE") < 0 && mc::nativeCost("CONVOLVER:5") < 0 && mc::nativeCost("CONVOLVER:1") == convolverCost(2.4), "the core's native blocks (S88Micro.NATIVES) are the engine's inserts before USER and the CONVOLVER, in its order, at its prices");
     }
 
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);

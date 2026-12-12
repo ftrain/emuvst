@@ -251,28 +251,43 @@ const zeroUp = (x, a, b) => { let n = 0; for (let i = a + 1; i < b; ++i) if (x[i
     ++n;
   }
   check(!bad, 'the ' + kept.length + ' patches above play in the engine as in the core, to the last bit' + (bad ? ': ' + bad : ''));
-  // random programs of the rack instructions (and a few of the others to feed them), on random blocks
+  // random programs of the rack instructions (and a few of the others to feed them), on random blocks (the inserts' later
+  // instructions call the engine's maths, musl, which the core's Math is not to the bit: tests/s88micro.cpp holds them)
   let seed = 1988; const rnd = k => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % k; };
-  const IDX = Object.fromEntries(MC.OPS.map((o, i) => [o[0], i])), first = IDX.BVCO, feed = ['BNOISE', 'BPHASE', 'BMULI', 'BADD', 'BMUL', 'BSIN', 'BK', 'KMULI', 'KADD'];
+  const IDX = Object.fromEntries(MC.OPS.map((o, i) => [o[0], i])), first = IDX.BVCO, last = IDX.KNOTE + 1, feed = ['BNOISE', 'BPHASE', 'BMULI', 'BADD', 'BMUL', 'BSIN', 'BK', 'KMULI', 'KADD'];
+  // (and every later instruction the engine computes to the bit: the second batch's, the inserts', the KEY's and the
+  // clock's; not BFN, KFN, QBP or the vectors (the engine's maths: tests/microops.test.mjs), nor the frame instructions
+  // (tests/s88micro.cpp, tests/micro.test.mjs))
+  const later = ['DLOOP', 'BCOMB', 'BSVF', 'BDIODE', 'TREAD', 'BDIV', 'BFLOOR', 'BROUND', 'BSEL', 'BENV', 'BSIDE', 'BCLOCK'].map(x => IDX[x]);
+  const immOf = (nm, mx) => nm === 'DLOOP' || nm === 'BCOMB' ? rnd(mx + 1) & ~3 : nm === 'BSVF' ? rnd(256) + 256 * rnd(5) + 2048 * rnd(2) : nm === 'TREAD' ? rnd(mx + 1) & ~3 : mx ? (rnd(8) ? rnd(mx + 1) : 0) : 0;
   let exact = 0; bad = '';
   for (let t = 0; t < 400 && !bad; ++t) {
     const code = [], init = []; for (let k = 0; k < 40; ++k) init.push(rnd(4) ? (rnd(2000) - 1000) / (rnd(2) ? 250 : 25000) : 0);
-    const len = 4 + rnd(20);
+    const len = 4 + rnd(20), up = rnd(4) ? -1 : rnd(len), upTo = Math.min(len, up + 1 + rnd(4)); // (now and then a stretch between BUP and BDOWN)
     for (let i = 0; i < len; ++i) {
-      const op = rnd(3) ? first + rnd(MC.OPS.length - first) : IDX[feed[rnd(feed.length)]], o = MC.OPS[op];
       const arg = k => k === 'B' ? rnd(MC.NBUF) : k === 'K' ? rnd(40) : k === 'W' ? MC.KIN + rnd(30) + (rnd(4) ? 0 : 60) : 0; // (now and then past K63: version 2's registers)
-      const imm = o[8] ? (rnd(8) ? rnd(o[8] + 1) : 0) : o[0] === 'BMULI' ? (rnd(4000) - 2000) / 500 : 0;
+      if (i === up) code.push([IDX.BUP, arg('B'), arg('B'), arg('W'), 0, 0]);
+      let op;
+      do op = rnd(3) ? (rnd(3) ? first + rnd(last - first) : later[rnd(later.length)]) : IDX[feed[rnd(feed.length)]];
+      while (up >= 0 && i >= up && i < upTo && /^(DLOOP|BCOMB|BSIDE|BCLOCK)$/.test(String(MC.OPS[op][0]))); // (refused between UP and DOWN)
+      const o = MC.OPS[op], nm = String(o[0]);
+      const imm = o[0] === 'BMULI' ? (rnd(4000) - 2000) / 500 : immOf(nm, Number(o[8]) || 0);
       code.push([op, arg(o[1]), arg(o[2]), arg(o[3]), imm, rnd(5) ? 0 : 1]);
+      if (up >= 0 && i === upTo - 1) code.push([IDX.BDOWN, arg('B'), arg('B'), arg('W'), 0, 0]);
     }
-    const p = { mc: MC.VERSION, name: 'R', lines: [], init, code }, v = MC.verify(p);
+    const tables = [Array.from({ length: 64 + rnd(64) }, () => (rnd(2000) - 1000) / 1000)];
+    const p = { mc: MC.VERSION, name: 'R', lines: [0.002 + rnd(20) / 1000], tables, init, code }, v = MC.verify(p);
     if (!v.ok) { bad = 'a random program refused: ' + v.error; break; }
     const m = 64 + rnd(300), inL = [], inR = []; for (let i = 0; i < m; ++i) { inL.push(Math.fround((rnd(2000) - 1000) / 1000)); inR.push(Math.fround(rnd(3) ? (rnd(2000) - 1000) / 1000 : rnd(2))); }
     const kn = [rnd(101), rnd(101), rnd(101), rnd(101)], sr = [48000, 44100, 256, 96][rnd(4)], scale = rnd(4096), key = rnd(12), voice = rnd(64), gate = rnd(2), vel = rnd(128) / 127;
-    const a = MC.machine(p, sr, { scale, key, voice, gate, vel }).run(inL, inR, kn), b = call('microRun', p, inL, inR, kn, sr, scale, key, voice, gate, vel);
+    const side = rnd(3) ? Array.from({ length: m }, () => Math.fround((rnd(2000) - 1000) / 1000)) : null, note = rnd(3) ? 24 + rnd(80) : -1, running = rnd(4) ? 1 : 0;
+    const bpm = 60 + rnd(120), tr = [bpm, rnd(64) + rnd(100) / 100, bpm * 4 / 60 / sr]; // (the clock: bpm, its place, sixteenths a sample)
+    const a = MC.machine(p, sr, { scale, key, voice, gate, vel, side, note, running: !!running }).run(inL, inR, kn, tr[0], tr[1], tr[2]);
+    const b = call('microRun', p, inL, inR, kn, sr, scale, key, voice, gate, vel, side, note, running, tr);
     const at = b ? a.L.findIndex((x, i) => !same(x, b[0][i]) || !same(a.R[i], b[1][i])) : 0;
     if (at >= 0) bad = JSON.stringify({ list: MC.listing(p), sr, kn, at, core: [a.L[at], a.R[at]], engine: b && [b[0][at], b[1][at]] }).slice(0, 1500); else ++exact;
   }
-  check(!bad, exact + ' random programs of the rack instructions the same to the last bit in the core and the engine' + (bad ? ': ' + bad : ''));
+  check(!bad, exact + ' random programs of the rack instructions and the later exact ones (to BCLOCK) the same to the last bit in the core and the engine' + (bad ? ': ' + bad : ''));
 }
 // ---------------------------------------------------------------- a rack voice, LIVE (spec 52): the design run per voice
 // A VCO at HZ 1 is the note's pitch there (a voice's rate is the samples a cycle), a LADDER's HZ a harmonic, and a time

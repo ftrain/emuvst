@@ -1,0 +1,532 @@
+// The porter: the machine's simple inserts written in the DSP-88's microcode (docs/STELLATE88.md 49.3), each to sound
+// as its C++ does (held to it by tests/s88micro.cpp: its level, and how far its samples stray). Writes ui/micro/<name>.json
+// for each, and ui/os/core/micro-ported.js (S88Micro.PORTED, which DESIGN opens) from them and ui/micro/echo.json.
+//   node tools/make_micro_ports.mjs
+// A program is assembled here: registers by name (K8 up, B2..B15 given back when done with), an instruction a call.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const UI = join(dirname(fileURLToPath(import.meta.url)), '..', 'ui');
+const P1 = 0, P2 = 1, P3 = 2, P4 = 3, SR = 4, BPM = 5, ISR = 6, POS = 7;
+const f32 = Math.fround;
+
+/** an assembler: k(init) a scalar register, b() a block register (free(b) gives it back), op(...) an instruction */
+function asm() {
+  const code = [], init = [0, 0, 0, 0, 0, 0, 0, 0];
+  let nk = 8; const freeB = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2];
+  const A = {
+    code, init,
+    k(v = 0) { init[nk] = v; return nk++; },
+    run(n, vals = []) { const at = nk; for (let i = 0; i < n; ++i) A.k(vals[i] || 0); return at; }, // (a block's memory: n in a row)
+    b() { const r = freeB.pop(); if (r == null) throw new Error('out of block registers'); return r; },
+    free(...rs) { for (const r of rs) if (r >= 2 && !freeB.includes(r)) freeB.push(r); freeB.sort((x, y) => y - x); },
+    op(name, d = 0, a = 0, b = 0, imm, f) { const c = [name, d, a, b]; if (imm != null || f) c.push(imm || 0); if (f) c.push(1); code.push(c); return d; },
+    // scalars
+    set(d, v) { return A.op('KSET', d, 0, 0, v); },
+    kc(v) { const d = A.k(); A.set(d, v); return d; }, // (a constant, set each chunk: the init is the knobs' place)
+    // d = round(K a x (n - 1)): a knob as a list's place, the whole turn over the n choices
+    place(a, n) { const d = A.k(); A.op('KMULI', d, a, 0, n - 1); A.op('KADDI', d, d, 0, 0.5); A.op('KFLOOR', d, d); return d; },
+    // d = v0, v1, v2 at the places 0, 1, 2 (the parabola through them: exact at each)
+    pick3(i, v0, v1, v2) {
+      const c = (v2 - 2 * v1 + v0) / 2, b = v1 - v0 - c, d = A.k(), t = A.k();
+      A.op('KMULI', d, i, 0, c); A.op('KADDI', d, d, 0, b); A.op('KMUL', d, d, i); A.op('KADDI', d, d, 0, v0); return d;
+    },
+    // d = the one-pole coefficient for a time of K ms milliseconds: 1 - e^(-1 / (ms x 0.001 x SR))
+    coefMs(ms) {
+      const d = A.k(), m1 = A.kc(-1);
+      A.op('KMULI', d, ms, 0, 0.001); A.op('KMUL', d, d, SR); A.op('KDIV', d, m1, d);
+      A.op('KMULI', d, d, 0, Math.LOG2E); A.op('KFN', d, d, 0, 1); A.op('KMULI', d, d, 0, -1); A.op('KADDI', d, d, 0, 1); return d;
+    },
+    // the song's sixteenths a sample
+    inc16() { const d = A.k(); A.op('KMUL', d, BPM, ISR); A.op('KMULI', d, d, 0, 1 / 15); return d; },
+    // a phase in time with the song, a cycle every K len sixteenths, offset by K off (or none), its block: the phase at
+    // each sample, held to the song's place each chunk
+    synced(len, off = -1) {
+      const ph = A.k(), inc = A.k(), t = A.k(), i16 = A.inc16();
+      A.op('KDIV', inc, i16, len); A.op('KDIV', t, POS, len); if (off >= 0) A.op('KADD', t, t, off);
+      A.op('KSUB', t, t, inc); A.op('KFLOOR', ph, t); A.op('KSUB', ph, t, ph);
+      const d = A.b(); A.op('BPHASE', d, ph, inc); return d;
+    },
+    // a block of K a
+    bk(a) { const d = A.b(); A.op('BK', d, a); return d; },
+    bset(v) { const d = A.b(); A.op('BSET', d, 0, 0, v); return d; },
+    // d = the soft clip x (27 + x^2) / (27 + 9 x^2), 1 at 3 and over (the machine's rational tanh), into d
+    softClip(d, x) {
+      const u = A.b(), n = A.b();
+      A.op('BCLIP', d, x, 0, 3); A.op('BMUL', u, d, d); A.op('BADDI', n, u, 0, 27); A.op('BMUL', n, n, d);
+      A.op('BMULI', u, u, 0, 9); A.op('BADDI', u, u, 0, 27); A.op('BDIV', d, n, u); A.free(u, n); return d;
+    },
+    // the same of a scalar
+    kSoftClip(x) {
+      const c = A.k(), u = A.k(), n = A.k(), d = A.k();
+      A.op('KMAX', c, x, A.kc(-3)); A.op('KMIN', c, c, A.kc(3)); A.op('KMUL', u, c, c); A.op('KADDI', n, u, 0, 27); A.op('KMUL', n, n, c);
+      A.op('KMULI', u, u, 0, 9); A.op('KADDI', u, u, 0, 27); A.op('KDIV', d, n, u); return d;
+    },
+    // 2^x of a scalar, a^x
+    kexp(d, x, base) { A.op('KMULI', d, x, 0, Math.log2(base)); A.op('KFN', d, d, 0, 1); return d; },
+    out(l, r) { A.op('BMOV', 0, l); A.op('BMOV', 1, r); },
+  };
+  return A;
+}
+
+const prog = (name, about, knobs, defaults, build) => {
+  const A = asm(), lines = build(A) || [];
+  return { mc: 2, name, about, knobs, defaults, lines, init: A.init, code: A.code };
+};
+
+const PORTS = [];
+
+// TRANCE GATE: the song's sixteenths (or eighths, or thirty-seconds) on and off; a step open where its bit of the
+// pattern (K8, all sixteen open) is set, shut after 72% of it; SWING late on the odd steps; SMOOTH the edges
+PORTS.push(prog('TRANCE GATE', 'The TRANCE GATE in microcode: a gate on the song\'s steps, its pattern in K8 (a bit a step). P1 RATE (1/16, 1/8, 1/32), P2 DEPTH, P3 SMOOTH, P4 SWING.',
+  ['RATE', 'DEPTH', 'SMOOTH', 'SWING'], [0, 100, 20, 0], A => {
+    const pat = A.k(0xFFFF), env = A.run(3, [1]);
+    const rate = A.place(P1, 3), step = A.pick3(rate, 1, 2, 0.5), istep = A.k(); A.op('KDIV', istep, A.kc(1), step);
+    // the times: SMOOTH from 0.5 ms and 2 ms up
+    const ta = A.k(), tr = A.k();
+    A.op('KMULI', ta, P3, 0, 12); A.op('KADDI', ta, ta, 0, 0.5); A.op('KMULI', tr, P3, 0, 40); A.op('KADDI', tr, tr, 0, 2);
+    A.op('KMOV', env + 1, A.coefMs(ta)); A.op('KMOV', env + 2, A.coefMs(tr));
+    const sw = A.k(), isw = A.k(), nd = A.k();
+    A.op('KMULI', sw, P4, 0, 0.33); A.op('KMULI', isw, sw, 0, -1); A.op('KADDI', isw, isw, 0, 1); A.op('KDIV', isw, A.kc(1), isw);
+    // where the song is at each sample, in steps
+    const i16 = A.inc16(), ph = A.k(-1), base = A.k(), r = A.b();
+    A.op('KMULI', base, i16, 0, -1); A.op('KMOV', ph, base); A.op('BPHASE', r, ph, i16); A.op('BADDK', r, r, POS); A.op('BMULK', r, r, istep);
+    const si = A.b(), fr = A.b(), t = A.b();
+    A.op('BFLOOR', si, r); A.op('BSUB', fr, r, si); A.free(r);
+    // which of the sixteen, and its bit
+    const bit = A.b();
+    A.op('BMULI', t, si, 0, 1 / 16); A.op('BFLOOR', t, t); A.op('BMULI', t, t, 0, -16); A.op('BADD', t, t, si); // (0..15)
+    A.op('BMULI', t, t, 0, -1); A.op('BFN', t, t, 0, 1); A.op('BMULK', t, t, pat); A.op('BFLOOR', t, t);
+    A.op('BMULI', bit, t, 0, 0.5); A.op('BFLOOR', bit, bit); A.op('BMULI', bit, bit, 0, -2); A.op('BADD', bit, bit, t);
+    // the odd steps swung: shut until SWING, the rest of the step stretched over what is left
+    const odd = A.b();
+    A.op('BMULI', odd, si, 0, 0.5); A.op('BFLOOR', odd, odd); A.op('BMULI', odd, odd, 0, -2); A.op('BADD', odd, odd, si); A.free(si);
+    const s = A.bk(sw);
+    A.op('BGT', t, s, fr); A.op('BAND', t, t, odd);
+    const fs = A.b(); A.op('BSUB', fs, fr, s); A.op('BMULK', fs, fs, isw); A.op('BSEL', fr, fs, fr, odd); A.free(fs, odd);
+    A.op('BSET', s, 0, 0, 0.72); A.op('BGT', s, fr, s); A.op('BOR', t, t, s); A.free(s, fr);
+    A.op('BMULI', t, t, 0, -1); A.op('BADDI', t, t, 0, 1); A.op('BAND', t, t, bit); A.free(bit); // (open)
+    // the level: 1 open, 1 - DEPTH shut, smoothed
+    A.op('KMULI', nd, P2, 0, -1); A.op('BMULI', t, t, 0, -1); A.op('BADDI', t, t, 0, 1); A.op('BMULK', t, t, nd); A.op('BADDI', t, t, 0, 1);
+    A.op('BENV', t, t, env, 0);
+    A.op('BMUL', 0, 0, t); A.op('BMUL', 1, 1, t);
+  }));
+
+// DRIVE: into the soft clip, BITE an offset (its DC taken back off), TONE a low-pass after, LEVEL
+PORTS.push(prog('DRIVE', 'The DRIVE in microcode: a soft clip, BITE its asymmetry, TONE a low-pass after it. P1 DRIVE, P2 TONE, P3 BITE, P4 LEVEL.',
+  ['DRIVE', 'TONE', 'BITE', 'LEVEL'], [40, 60, 20, 60], A => {
+    const drive = A.k(), bias = A.k(), g = A.k(), hz = A.k();
+    A.op('KMULI', drive, P1, 0, 24); A.op('KADDI', drive, drive, 0, 1);
+    A.op('KMULI', bias, P3, 0, 0.4);
+    const sb = A.kSoftClip(bias), nsb = A.k(); A.op('KMULI', nsb, sb, 0, -1);
+    A.op('KFN', g, drive, 0, 6); A.op('KDIV', g, A.kc(1.6), g); A.op('KMUL', g, g, P4); A.op('KMULI', g, g, 0, 1.6); // (1 / sqrt(drive) x 1.6, LEVEL x 1.6)
+    A.op('KMULI', hz, P2, 0, 16000); A.op('KADDI', hz, hz, 0, 800); A.op('QLP', 0, hz, 0, 0.7);
+    for (const c of [0, 1]) {
+      const x = A.b();
+      A.op('BMULK', x, c, drive); A.op('BADDK', x, x, bias); A.softClip(x, x); A.op('BADDK', x, x, nsb); A.op('BMULK', x, x, g);
+      A.op('BQ', c, x, 0, c); A.free(x);
+    }
+  }));
+
+// CRUSHER: fewer bits (a step of 2^-1 .. 2^-15), the rate down (a sample held 1 .. 32), DRIVE into the clip first, TONE
+PORTS.push(prog('CRUSHER', 'The CRUSHER in microcode: a soft clip, the level rounded to BITS, each sample held over RATE, a low-pass. P1 BITS, P2 RATE, P3 DRIVE, P4 TONE.',
+  ['BITS', 'RATE', 'DRIVE', 'TONE'], [50, 30, 20, 70], A => {
+    const steps = A.k(), istep = A.k(), every = A.k(), drive = A.k(), hz = A.k(), inc = A.k(), ph = A.k(), lo = A.k(), hi = A.k(), by = A.k();
+    const hl = A.run(2), hr = A.run(2);
+    A.op('KMULI', steps, P1, 0, -14); A.op('KADDI', steps, steps, 0, 15); A.op('KFN', steps, steps, 0, 1); A.op('KDIV', istep, A.kc(1), steps);
+    A.op('KMUL', every, P2, P2); A.op('KMULI', every, every, 0, 31); A.op('KFLOOR', every, every); A.op('KADDI', every, every, 0, 1);
+    A.op('KDIV', inc, A.kc(1), every); A.op('KMULI', lo, inc, 0, 0.5); A.op('KMULI', hi, inc, 0, 1.5);
+    A.op('KADDI', by, every, 0, -1); A.op('KMULI', by, by, 0, -1); A.op('KADDI', by, by, 0, 1); A.op('KMAX', by, by, A.kc(0)); // (1: every sample, no hold)
+    A.op('KMULI', drive, P3, 0, 6); A.op('KADDI', drive, drive, 0, 1);
+    A.op('KMULI', hz, P4, 0, 17000); A.op('KADDI', hz, hz, 0, 1000); A.op('QLP', 0, hz, 0, 0.7);
+    // the hold's trigger: high for the sample at the start of each RATE's run
+    const p = A.b(), t = A.b(), y = A.b(), byb = A.bk(by);
+    A.op('BPHASE', p, ph, inc); A.op('BK', t, lo); A.op('BGT', t, p, t); A.op('BK', y, hi); A.op('BGT', y, y, p); A.op('BAND', t, t, y); A.free(p);
+    for (const [c, mem] of [[0, hl], [1, hr]]) {
+      const x = A.b();
+      A.op('BMULK', x, c, drive); A.softClip(x, x); A.op('BMULK', x, x, steps); A.op('BROUND', x, x); A.op('BMULK', x, x, istep);
+      A.op('BSH', y, x, mem, t); A.op('BSEL', y, x, y, byb); A.op('BQ', c, y, 0, c); A.free(x);
+    }
+  }));
+
+// AUTOPAN: the track moved between the sides in time with the song, a sine squared up by SHAPE, PHASE its place in the bar
+PORTS.push(prog('AUTOPAN', 'The AUTOPAN in microcode: an equal-power pan on a synced sine, SHAPE squaring it. P1 RATE (4 BARS .. 1/32), P2 DEPTH, P3 SHAPE, P4 PHASE.',
+  ['RATE', 'DEPTH', 'SHAPE', 'PHASE'], [57, 70, 0, 0], A => {
+    const idx = A.place(P1, 8), len = A.k();
+    A.op('KMULI', len, idx, 0, -1); A.op('KADDI', len, len, 0, 6); A.op('KFN', len, len, 0, 1); // (16 x 2^-idx beats: 4 sixteenths each)
+    const ph = A.synced(len, P4), s = A.b(), q = A.b();
+    A.op('BFN', s, ph, 0, 4); A.op('BMULI', q, s, 0, 6); A.op('BCLIP', q, q, 0, 1); A.op('BSUB', q, q, s); A.op('BMULK', q, q, P3); A.op('BADD', s, s, q);
+    A.op('BMULK', s, s, P2); A.op('BADDI', s, s, 0, 1); A.op('BMULI', s, s, 0, 0.125); // ((pan + 1) pi / 4, in turns)
+    A.op('BFN', q, s, 0, 5); A.op('BFN', s, s, 0, 4); A.op('BMULI', q, q, 0, Math.SQRT2); A.op('BMULI', s, s, 0, Math.SQRT2);
+    A.op('BMUL', 0, 0, q); A.op('BMUL', 1, 1, s); A.free(ph, s, q);
+  }));
+
+// FILTER: a resonant state-variable low-pass, its cutoff swept up and down by SWEEP octaves on a synced sine
+PORTS.push(prog('FILTER', 'The FILTER in microcode: a resonant state-variable low-pass, swept by a synced sine. P1 CUTOFF, P2 RESONANCE, P3 SWEEP, P4 RATE (4 BARS .. 1/32).',
+  ['CUTOFF', 'RESONANCE', 'SWEEP', 'RATE'], [55, 50, 40, 29], A => {
+    const sl = A.run(3), sr = A.run(3), base = A.k(), oct = A.k(), idx = A.place(P4, 8), len = A.k(); // (BSVF's states and morph)
+    A.kexp(base, P1, 2 ** 8.6); A.op('KMULI', base, base, 0, 40); A.op('KMULI', oct, P3, 0, 4);
+    A.op('KMULI', len, idx, 0, -1); A.op('KADDI', len, len, 0, 6); A.op('KFN', len, len, 0, 1);
+    const ph = A.synced(len);
+    A.op('BFN', ph, ph, 0, 4); A.op('BMULK', ph, ph, oct); A.op('BFN', ph, ph, 0, 1); A.op('BMULK', ph, ph, base);
+    const res = A.bk(P2); // (BSVF's resonance 0..1: its damping 2 - 1.9 RESONANCE, as the C++'s; clean, + 2048, as its filter)
+    A.op('BSVF', 0, 0, sl, ph + 16 * res + 2048); A.op('BSVF', 1, 1, sr, ph + 16 * res + 2048); A.free(ph, res);
+  }));
+
+// COMPRESSOR: feed-forward and linked; the detector half a peak and half a 5 ms mean square, in dB; a 6 dB soft knee;
+// the reduction smoothed by ATTACK down and RELEASE back; the makeup what it would take off -18 dBFS
+PORTS.push(prog('COMPRESSOR', 'The COMPRESSOR in microcode: a peak and mean-square detector in dB, a soft knee, auto makeup. P1 THRESHOLD, P2 RATIO, P3 ATTACK, P4 RELEASE.',
+  ['THRESHOLD', 'RATIO', 'ATTACK', 'RELEASE'], [60, 46, 50, 50], A => {
+    const pk = A.run(3), ms = A.run(3), gr = A.run(3), thr = A.k(), sl = A.k(), mk = A.k(), t = A.k(), ta = A.k(), tr = A.k();
+    A.op('KMULI', thr, P1, 0, 60); A.op('KADDI', thr, thr, 0, -60);
+    A.kexp(sl, P2, 20); A.op('KDIV', sl, A.kc(1), sl); A.op('KADDI', sl, sl, 0, -1); // (1 / ratio - 1)
+    A.kexp(ta, P3, 1000); A.op('KMULI', ta, ta, 0, 0.1); A.kexp(tr, P4, 100); A.op('KMULI', tr, tr, 0, 10);
+    A.op('KMOV', gr + 2, A.coefMs(ta)); A.op('KMOV', gr + 1, A.coefMs(tr)); // (the reduction falls over ATTACK, comes back over RELEASE)
+    const rel = A.coefMs(tr); A.op('KMULI', pk + 2, rel, 0, -1); A.op('KADDI', pk + 2, pk + 2, 0, 1);
+    const five = A.kc(5); const mc = A.coefMs(five); A.op('KMOV', ms + 1, mc); A.op('KMOV', ms + 2, mc);
+    // the makeup: the gain at -18 dB, turned round
+    const o = A.k(), y = A.k(), z = A.kc(0);
+    A.op('KSUB', o, A.kc(-18), thr); A.op('KADDI', y, o, 0, 3); A.op('KMAX', y, y, z); A.op('KMIN', y, y, A.kc(6)); A.op('KMUL', y, y, y); A.op('KMULI', y, y, 0, 1 / 12);
+    A.op('KADDI', t, o, 0, -3); A.op('KMAX', t, t, z); A.op('KADD', y, y, t); A.op('KMUL', mk, y, sl); A.op('KMULI', mk, mk, 0, -1);
+    // the detector
+    const x = A.b(), m = A.b();
+    A.op('BABS', x, 0); A.op('BABS', m, 1); A.op('BMAX', x, x, m); A.op('BENV', x, x, pk, 1); A.op('BADDI', x, x, 0, 1e-9); A.op('BMUL', x, x, x);
+    A.op('BMUL', m, 0, 0); const r2 = A.b(); A.op('BMUL', r2, 1, 1); A.op('BADD', m, m, r2); A.op('BMULI', m, m, 0, 0.5); A.op('BENV', m, m, ms, 0); A.op('BADDI', m, m, 0, 1e-12);
+    A.op('BMUL', x, x, m); A.op('BFN', x, x, 0, 0); A.op('BMULI', x, x, 0, 5 / Math.log2(10)); // (5 log10(pk^2 ms))
+    // the gain computer: (1/r - 1) (y^2 / 12 + max(o - 3, 0)), y the level over the knee's start, 0 .. 6
+    const tb = A.bk(thr); A.op('BSUB', x, x, tb); A.op('BSET', tb, 0, 0, 0);
+    A.op('BADDI', m, x, 0, 3); A.op('BMAX', m, m, tb); A.op('BSET', r2, 0, 0, 6); A.op('BMIN', m, m, r2); A.op('BMUL', m, m, m); A.op('BMULI', m, m, 0, 1 / 12);
+    A.op('BADDI', x, x, 0, -3); A.op('BMAX', x, x, tb); A.op('BADD', x, x, m); A.op('BMULK', x, x, sl);
+    A.op('BENV', x, x, gr, 0); A.op('BADDK', x, x, mk); A.op('BMULI', x, x, 0, 1 / 20 * Math.log2(10)); A.op('BFN', x, x, 0, 1);
+    A.op('BMUL', 0, 0, x); A.op('BMUL', 1, 1, x); A.free(x, m, r2, tb);
+  }));
+
+// NOISE GATE: a peak follower in dB; open over THRESHOLD, held 15 ms after; opening over ATTACK, closing over RELEASE
+// down to RANGE
+PORTS.push(prog('NOISE GATE', 'The NOISE GATE in microcode: a peak follower in dB, open over THRESHOLD and held 15 ms, closing as far as RANGE. P1 THRESHOLD, P2 RANGE, P3 ATTACK, P4 RELEASE.',
+  ['THRESHOLD', 'RANGE', 'ATTACK', 'RELEASE'], [50, 100, 30, 45], A => {
+    const pk = A.run(3), hold = A.run(3), g = A.run(3, [1]), thr = A.k(), fl = A.k(), nfl = A.k(), ta = A.k(), tr = A.k(), t = A.k();
+    A.op('KMULI', thr, P1, 0, 80); A.op('KADDI', thr, thr, 0, -80);
+    A.op('KMULI', fl, P2, 0, -4); A.kexp(fl, fl, 10); A.op('KMULI', nfl, fl, 0, -1); A.op('KADDI', nfl, nfl, 0, 1); // (10^(-RANGE/20), RANGE 0..80 dB)
+    A.kexp(ta, P3, 1000); A.op('KMULI', ta, ta, 0, 0.05); A.kexp(tr, P4, 400); A.op('KMULI', tr, tr, 0, 5);
+    A.op('KMOV', g + 1, A.coefMs(ta)); A.op('KMOV', g + 2, A.coefMs(tr));
+    A.op('KMUL', t, A.kc(-1 / 0.010), ISR); A.op('KMULI', t, t, 0, Math.LOG2E); A.op('KFN', pk + 2, t, 0, 1); // (e^(-1 / 10 ms))
+    A.op('KMUL', t, A.kc(-1 / 0.015), ISR); A.op('KFN', hold + 2, t, 0, 1); // (a half in 15 ms)
+    const x = A.b(), y = A.b();
+    A.op('BABS', x, 0); A.op('BABS', y, 1); A.op('BMAX', x, x, y); A.op('BENV', x, x, pk, 1); A.op('BADDI', x, x, 0, 1e-9);
+    A.op('BFN', x, x, 0, 2); A.op('BMULI', x, x, 0, 20); A.op('BK', y, thr); A.op('BGT', x, x, y); A.op('BENV', x, x, hold, 1);
+    A.op('BSET', y, 0, 0, 0.5); A.op('BGT', x, x, y);
+    A.op('BMULK', x, x, nfl); A.op('BADDK', x, x, fl); A.op('BENV', x, x, g, 0);
+    A.op('BMUL', 0, 0, x); A.op('BMUL', 1, 1, x); A.free(x, y);
+  }));
+
+// WAH: a resonant band-pass (with a little of the low) swept 250 Hz .. 3 kHz by POSITION; ENV UP and ENV DOWN move it by
+// the track's level (4 ms up, 90 ms down, over 40 dB) as far as RANGE
+PORTS.push(prog('WAH', 'The WAH in microcode: a state-variable band-pass swept by POSITION, or by the track\'s level (ENV UP, ENV DOWN) as far as RANGE. P1 MODE, P2 POSITION, P3 RANGE, P4 Q.',
+  ['MODE', 'POSITION', 'RANGE', 'Q'], [50, 20, 70, 50], A => {
+    const env = A.run(3), fl = A.run(3), fb = A.run(3), fr = A.run(3), fbr = A.run(3);
+    const mode = A.place(P1, 3), sgn = A.pick3(mode, 0, 1, -1), amt = A.k(), q = A.k(), kq = A.k();
+    A.op('KMUL', amt, sgn, P3);
+    A.op('KMOV', env + 1, A.coefMs(A.kc(4))); A.op('KMOV', env + 2, A.coefMs(A.kc(90)));
+    A.op('KMULI', q, P4, 0, 9); A.op('KADDI', q, q, 0, 1.5); A.op('KDIV', kq, A.kc(1), q);
+    const rk = A.k(); A.op('KMULI', rk, kq, 0, -1 / 1.9); A.op('KADDI', rk, rk, 0, 2 / 1.9); // (BSVF's resonance: its damping 1 / Q is 2 - 1.9 r)
+    A.op('KMULI', kq, kq, 0, 2.2);
+    const x = A.b(), y = A.b(), z = A.b(), rb = A.bk(rk);
+    A.op('BABS', x, 0); A.op('BABS', y, 1); A.op('BMAX', x, x, y); A.op('BENV', x, x, env, 0); A.op('BADDI', x, x, 0, 1e-6);
+    A.op('BFN', x, x, 0, 2); A.op('BMULI', x, x, 0, 0.5); A.op('BADDI', x, x, 0, 45 / 40); // ((20 log10 e + 45) / 40)
+    A.op('BSET', z, 0, 0, 0); A.op('BMAX', x, x, z); A.op('BSET', y, 0, 0, 1); A.op('BMIN', x, x, y);
+    A.op('BMULK', x, x, amt); A.op('BADDK', x, x, P2); A.op('BMAX', x, x, z); A.op('BMIN', x, x, y);
+    A.op('BMULI', x, x, 0, Math.log2(12)); A.op('BFN', x, x, 0, 1); A.op('BMULI', x, x, 0, 250); // (250 x 12^pos Hz)
+    for (const [c, lo, bp] of [[0, fl, fb], [1, fr, fbr]]) {
+      A.op('BSVF', y, c, bp, x + 16 * rb + 256 + 2048); A.op('BMULK', y, y, kq); A.op('BSVF', z, c, lo, x + 16 * rb + 2048); A.op('BMULI', z, z, 0, 0.25); A.op('BADD', c, y, z);
+    }
+    A.free(x, y, z, rb);
+  }));
+
+// TREMOLO: the amp's (a slightly squared sine taking the level down to 1 - DEPTH); HARMONIC, the lows and highs (split at
+// 700 Hz) moved against each other; VIBRATO, the pitch (a line swept up to 40 cents). RATE 0.5 .. 12 Hz, or SYNC
+PORTS.push(prog('TREMOLO', 'The TREMOLO in microcode: the level on a rounded sine, or the lows against the highs (HARMONIC), or the pitch (VIBRATO); free or synced. P1 MODE, P2 RATE, P3 DEPTH, P4 SYNC (FREE, 4 BARS .. 1/32).',
+  ['MODE', 'RATE', 'DEPTH', 'SYNC'], [0, 45, 50, 0], A => {
+    const lpl = A.k(), lpr = A.k(), ph = A.k(), mode = A.place(P1, 3), sync = A.place(P4, 9);
+    const hz = A.k(), isy = A.k(), len = A.k(), inc = A.k(), t = A.k(), u = A.k(), rate = A.k();
+    A.kexp(hz, P2, 24); A.op('KMULI', hz, hz, 0, 0.5);
+    A.op('KMIN', isy, sync, A.kc(1)); // (1 synced, 0 free)
+    A.op('KMULI', len, sync, 0, -1); A.op('KADDI', len, len, 0, 7); A.op('KFN', len, len, 0, 1); // (4 x 2^(5 - sync) sixteenths)
+    const i16 = A.inc16();
+    // the phase: free, it runs on; synced, it is put where the song is each chunk
+    A.op('KDIV', u, i16, len); A.op('KMUL', t, hz, ISR); A.op('KSUB', u, u, t); A.op('KMUL', u, u, isy); A.op('KADD', inc, t, u);
+    A.op('KDIV', t, POS, len); A.op('KSUB', t, t, inc); A.op('KFLOOR', u, t); A.op('KSUB', t, t, u); A.op('KSUB', t, t, ph); A.op('KMUL', t, t, isy); A.op('KADD', ph, ph, t);
+    // the vibrato's sweep: 40 cents of DEPTH at its rate
+    A.op('KDIV', t, A.kc(1), len); A.op('KMUL', t, t, i16); A.op('KMUL', t, t, SR); A.op('KSUB', t, t, hz); A.op('KMUL', t, t, isy); A.op('KADD', rate, hz, t);
+    A.op('KMAX', rate, rate, A.kc(0.3));
+    const D = A.k(), dl = A.k(); A.op('KMULI', D, P3, 0, 40 / 1200); A.op('KFN', D, D, 0, 1); A.op('KADDI', D, D, 0, -1); A.op('KMUL', D, D, SR);
+    A.op('KMULI', t, rate, 0, 2 * Math.PI); A.op('KDIV', D, D, t); A.op('KMULI', t, SR, 0, 0.006); A.op('KMIN', D, D, t); A.op('KMULI', D, D, 0, 0.5);
+    A.op('KMULI', dl, SR, 0, 0.0015); A.op('KADDI', dl, dl, 0, -1); // (read before this sample is written: one less)
+    const isH = A.k(), isV = A.k(); A.op('KMOV', isH, mode); A.op('KMIN', isH, isH, A.kc(1)); A.op('KADDI', isV, mode, 0, -1); A.op('KMAX', isV, isV, A.kc(0)); A.op('KSUB', isH, isH, isV);
+    const nd = A.k(); A.op('KMULI', nd, P3, 0, -0.5);
+    const w = A.b(), gA = A.b(), gB = A.b(), mH = A.bk(isH), mV = A.bk(isV);
+    A.op('BPHASE', w, ph, inc); A.op('BFN', w, w, 0, 4);
+    A.op('BMULI', gA, w, 0, 1.8); A.op('BTANH', gA, gA); A.op('BMULI', gA, gA, 0, 1 / Math.tanh(1.8)); // (a little squared)
+    A.op('BMULI', gB, gA, 0, -1); A.op('BADDI', gB, gB, 0, 1); A.op('BMULK', gB, gB, nd); A.op('BADDI', gB, gB, 0, 1);
+    A.op('BADDI', gA, gA, 0, 1); A.op('BMULK', gA, gA, nd); A.op('BADDI', gA, gA, 0, 1);
+    A.op('BADDI', w, w, 0, 1); A.op('BMULK', w, w, D); A.op('BADDK', w, w, dl); // (the vibrato's tap, samples back)
+    for (const [c, line, lp] of [[0, 0, lpl], [1, 1, lpr]]) {
+      const lo = A.b(), y = A.b(), v = A.b();
+      A.op('BLAG', lo, c, lp, 1 - Math.exp(-2 * Math.PI * 700 / 48000)); // (the split: a one-pole at 700 Hz (at 48 kHz), the highs the rest)
+      A.op('BSUB', v, c, lo); A.op('BMUL', v, v, gB); A.op('BMUL', y, lo, gA); A.op('BADD', y, y, v); // HARMONIC
+      A.op('BMUL', lo, c, gA); A.op('BSEL', y, y, lo, mH); // TREMOLO
+      A.op('DTAP', v, w, line); A.op('DWRITE', line, c); A.op('BSEL', c, v, y, mV); // VIBRATO
+      A.free(lo, y, v);
+    }
+    A.free(w, gA, gB, mH, mV);
+    return [0.02, 0.02];
+  }));
+
+// EXCITER: the track over FREQ driven into a soft limit (COLOUR from odd harmonics to even), high-passed again, added
+PORTS.push(prog('EXCITER', 'The EXCITER in microcode: the highs over FREQ driven into a soft limit (COLOUR to even harmonics), high-passed and added back by AMOUNT. P1 FREQ, P2 DRIVE, P3 AMOUNT, P4 COLOUR.',
+  ['FREQ', 'DRIVE', 'AMOUNT', 'COLOUR'], [40, 40, 40, 30], A => {
+    const hz = A.k(), drive = A.k(), amt = A.k(), col = A.k(), ncol = A.k();
+    A.kexp(hz, P1, 10); A.op('KMULI', hz, hz, 0, 1000); A.op('QHP', 0, hz, 0, 0.707); A.op('QHP', 1, hz, 0, 0.707);
+    A.op('KMULI', drive, P2, 0, 27); A.op('KADDI', drive, drive, 0, 3); A.op('KMULI', amt, P3, 0, 0.3);
+    A.op('KMULI', col, P4, 0, 1.5); A.op('KMULI', ncol, P4, 0, -1); A.op('KADDI', ncol, ncol, 0, 1);
+    for (const c of [0, 1]) {
+      const h = A.b(), s = A.b(), e = A.b();
+      A.op('BQ', h, c, 0, c); A.op('BMULK', h, h, drive); A.softClip(s, h); A.op('BMULK', s, s, ncol);
+      A.op('BMUL', e, h, h); A.op('BADDI', h, e, 0, 1); A.op('BDIV', e, e, h); A.op('BMULK', e, e, col); A.op('BADD', s, s, e);
+      A.op('BQ', s, s, 1, c); A.op('BMULK', s, s, amt); A.op('BADD', c, c, s); A.free(h, s, e);
+    }
+  }));
+
+// DE-ESSER: the band over FREQ the detector; over THRESHOLD the highs turned down 4:1, at most RANGE (24 dB); LISTEN the
+// band alone
+PORTS.push(prog('DE-ESSER', 'The DE-ESSER in microcode: the band over FREQ heard; over THRESHOLD it is turned down 4:1, at most RANGE. P1 FREQ, P2 THRESHOLD, P3 RANGE, P4 LISTEN.',
+  ['FREQ', 'THRESHOLD', 'RANGE', 'LISTEN'], [40, 45, 50, 0], A => {
+    const env = A.run(3), gr = A.run(3), hz = A.k(), thr = A.k(), rng = A.k(), lis = A.place(P4, 2);
+    A.kexp(hz, P1, 2.5); A.op('KMULI', hz, hz, 0, 4000); A.op('QHP', 0, hz, 0, 0.707);
+    A.op('KMULI', thr, P2, 0, 50); A.op('KADDI', thr, thr, 0, -50); A.op('KMULI', rng, P3, 0, 24);
+    A.op('KMOV', env + 1, A.coefMs(A.kc(0.5))); A.op('KMOV', env + 2, A.coefMs(A.kc(60)));
+    A.op('KMOV', gr + 1, A.coefMs(A.kc(1))); A.op('KMOV', gr + 2, A.coefMs(A.kc(60)));
+    const hl = A.b(), hr = A.b(), x = A.b(), y = A.b();
+    A.op('BQ', hl, 0, 0, 0); A.op('BQ', hr, 1, 0, 1);
+    A.op('BABS', x, hl); A.op('BABS', y, hr); A.op('BMAX', x, x, y); A.op('BENV', x, x, env, 0); A.op('BADDI', x, x, 0, 1e-9);
+    A.op('BFN', x, x, 0, 2); A.op('BMULI', x, x, 0, 20); A.op('BK', y, thr); A.op('BSUB', x, x, y); A.op('BMULI', x, x, 0, 0.75);
+    A.op('BSET', y, 0, 0, 0); A.op('BMAX', x, x, y); A.op('BK', y, rng); A.op('BMIN', x, x, y); A.op('BENV', x, x, gr, 0);
+    A.op('BMULI', x, x, 0, -0.05); A.op('BFN', x, x, 0, 3); A.op('BMULI', x, x, 0, -1); A.op('BADDI', x, x, 0, 1); // (how much of the band comes off)
+    const m = A.bk(lis);
+    for (const [c, h] of [[0, hl], [1, hr]]) { A.op('BMUL', y, h, x); A.op('BSUB', y, c, y); A.op('BSEL', c, h, y, m); }
+    A.free(hl, hr, x, y, m);
+  }));
+
+// RING MOD: the track times a carrier at FREQ (30 Hz .. 3 kHz), DRIFT wobbling it up to a semitone at RATE, SHAPE from a
+// sine to nearly a square
+PORTS.push(prog('RING MOD', 'The RING MOD in microcode: the track times a carrier at FREQ, DRIFT wobbling it at RATE, SHAPE from a sine toward a square. P1 FREQ, P2 DRIFT, P3 SHAPE, P4 RATE.',
+  ['FREQ', 'DRIFT', 'SHAPE', 'RATE'], [40, 0, 0, 38], A => {
+    const lfo = A.k(), ph = A.k(), hz = A.k(), r = A.k(), t = A.k(), u = A.k(), k = A.k(), ik = A.k();
+    A.kexp(hz, P1, 100); A.op('KMULI', hz, hz, 0, 30);
+    A.kexp(r, P4, 40); A.op('KMULI', r, r, 0, 0.1 * 64); A.op('KMUL', r, r, ISR); A.op('KADD', lfo, lfo, r); A.op('KFLOOR', t, lfo); A.op('KSUB', lfo, lfo, t);
+    A.op('KFN', t, lfo, 0, 4); A.op('KMUL', t, t, P2); A.op('KMULI', t, t, 0, 1 / 12); A.op('KFN', t, t, 0, 1); A.op('KMUL', t, t, hz); A.op('KMUL', u, t, ISR);
+    A.op('KMULI', k, P3, 0, 8); A.op('KADDI', k, k, 0, 1); A.op('KDIV', ik, A.kc(1), A.kSoftClip(k));
+    const on = A.k(); A.op('KMULI', on, P3, 0, 1e6); A.op('KMIN', on, on, A.kc(1)); // (SHAPE 0: the sine itself)
+    const c = A.b(), s = A.b(), m = A.bk(on);
+    A.op('BPHASE', c, ph, u); A.op('BFN', c, c, 0, 4); A.op('BMULK', s, c, k); A.softClip(s, s); A.op('BMULK', s, s, ik); A.op('BSEL', c, s, c, m);
+    A.op('BMUL', 0, 0, c); A.op('BMUL', 1, 1, c); A.free(c, s, m);
+  }));
+
+// LO-FI: PHONE, RADIO or MEGAPHONE: the track as one through the band (two high-passes, two low-passes, a peak), DRIVE
+// into a clip, NOISE a line's hiss and crackle, TONE moving the band half an octave either way
+PORTS.push(prog('LO-FI', 'LO-FI in microcode: the track as one through a telephone\'s, a radio\'s or a megaphone\'s band, driven, with a line\'s hiss and crackle. P1 MODE, P2 DRIVE, P3 NOISE, P4 TONE.',
+  ['MODE', 'DRIVE', 'NOISE', 'TONE'], [0, 30, 10, 50], A => {
+    const n1 = A.k(0x2545F491), n2 = A.k(0x9E3779B9), n3 = A.k(0x6A09E667), crk = A.k();
+    const mode = A.place(P1, 3), tone = A.k(), t = A.k(), on = A.k(), lv = A.k(), thr = A.k();
+    A.op('KADDI', tone, P4, 0, -0.5); A.op('KFN', tone, tone, 0, 1);
+    A.op('KMUL', t, A.pick3(mode, 300, 220, 480), tone); A.op('QHP', 0, t, 0, 0.75);
+    A.op('KMUL', t, A.pick3(mode, 3400, 4800, 3000), tone); A.op('QLP', 1, t, 0, 0.75);
+    A.op('KMULI', t, tone, 0, 1600); A.op('QBP', 2, t, 0, 1.1);
+    const pk = A.pick3(mode, 0, 4, 9); A.op('KMULI', pk, pk, 0, 1 / 20); A.kexp(pk, pk, 10); A.op('KADDI', pk, pk, 0, -1); // (the peak's dB as a gain over 1)
+    const mk = A.pick3(mode, 1.4, 1.25, 1.1), pre = A.pick3(mode, 6, 6, 12), post = A.k();
+    A.op('KMUL', pre, pre, P2); A.op('KADDI', pre, pre, 0, 1); A.op('KMUL', pre, pre, mk);
+    A.op('KMUL', post, mk, mk); A.op('KDIV', post, post, pre);
+    A.op('KMULI', on, P3, 0, 1e6); A.op('KMIN', on, on, A.kc(1));
+    A.op('KMULI', lv, P3, 0, 1.5); A.op('KADDI', lv, lv, 0, -3.3); A.kexp(lv, lv, 10); A.op('KMUL', lv, lv, on); // (10^((-66 + 30 NOISE) / 20))
+    A.op('KMULI', thr, P3, 0, -2 / 2048); A.op('KADDI', thr, thr, 0, 1); // (a crackle now and then: more as NOISE goes up)
+    const x = A.b(), y = A.b(), z = A.b();
+    A.op('BADD', x, 0, 1); A.op('BMULI', x, x, 0, 0.5);
+    A.op('BQ', x, x, 0, 0); A.op('BQ', x, x, 0, 1); A.op('BQ', x, x, 1, 0); A.op('BQ', x, x, 1, 1);
+    A.op('BQ', y, x, 2, 0); A.op('BMULK', y, y, pk); A.op('BADD', x, x, y);
+    A.op('BMULK', x, x, pre); A.softClip(x, x); A.op('BMULK', x, x, post);
+    A.op('BNOISE', y, n1); A.op('BMULK', y, y, lv); A.op('BMULI', y, y, 0, 0.5); A.op('BADD', x, x, y);
+    A.op('BNOISE', y, n2); A.op('BK', z, thr); A.op('BGT', y, y, z); A.op('BNOISE', z, n3); A.op('BMUL', y, y, z); A.op('BMULK', y, y, lv); A.op('BMULI', y, y, 0, 20);
+    A.op('BLAG', y, y, crk, 0.4); A.op('BADD', 0, x, y); A.op('BMOV', 1, 0);
+    A.free(x, y, z);
+  }));
+
+// CHOPPER: the song cut into slices; at each, by CHANCE, the slice before (or the one before that) again instead,
+// played backwards by REVERSE, an octave down by PITCH DOWN
+PORTS.push(prog('CHOPPER', 'The CHOPPER in microcode: at each slice, by CHANCE, a slice just gone again, backwards by REVERSE or an octave down by PITCH DOWN. P1 SLICE (1/32 .. 1/4), P2 CHANCE, P3 REVERSE, P4 PITCH DOWN.',
+  ['SLICE', 'CHANCE', 'REVERSE', 'PITCH DOWN'], [33, 40, 25, 15], A => {
+    const n = A.k(0x5338), h1 = A.run(2), h2 = A.run(2), h3 = A.run(2), h4 = A.run(2);
+    const idx = A.place(P1, 4), len = A.k(), smp = A.k(), i16 = A.inc16(), t = A.k();
+    A.op('KADDI', len, idx, 0, -1); A.op('KFN', len, len, 0, 1); // (0.5 .. 4 sixteenths)
+    A.op('KDIV', smp, len, i16); A.op('KMULI', t, SR, 0, 1.5); A.op('KMIN', smp, smp, t); // (its samples, as long as the line allows)
+    const ph = A.synced(len), trig = A.b(), r = A.b(), x = A.b();
+    A.op('BSET', x, 0, 0, 0.5); A.op('BGT', trig, x, ph); // (high in the slice's first half: rises at its start)
+    const pick = (mem, p) => { const o = A.b(); A.op('BNOISE', r, n); A.op('BSH', o, r, mem, trig); A.op('BMULI', o, o, 0, 0.5); A.op('BADDI', o, o, 0, 0.5); A.op('BK', x, p); A.op('BGT', o, x, o); return o; };
+    const rep = pick(h1, P2), rev = pick(h2, P3), down = pick(h3, P4);
+    const two = A.b(); A.op('BNOISE', r, n); A.op('BSH', two, r, h4, trig); A.op('BSET', x, 0, 0, 0); A.op('BGT', two, two, x); A.op('BADDI', two, two, 0, 1); // (1 or 2 slices back)
+    // how far back to read: a slice (or two) back, going away at twice the speed backwards, at half the speed an octave down
+    const D = A.b(); A.op('BMULK', ph, ph, smp); A.op('BMULK', D, two, smp); // (ph now the place in the slice, in samples)
+    A.op('BMULI', x, ph, 0, 0.5); A.op('BADD', x, x, D); A.op('BSEL', x, x, D, down);
+    A.op('BMULI', r, ph, 0, 2); A.op('BADD', r, r, D);
+    const ns = A.k(); A.op('KMULI', ns, smp, 0, -1); A.op('KADDI', ns, ns, 0, 1); A.op('BADDK', r, r, ns); A.op('BSEL', D, r, x, rev);
+    for (const c of [0, 1]) { A.op('DTAP', x, D, c); A.op('DWRITE', c, c); A.op('BSEL', c, x, c, rep); }
+    A.free(ph, trig, r, x, rep, rev, down, two, D);
+    return [3.1, 3.1];
+  }));
+
+// ---------------------------------------------------------------- the factory's own (49.4): effects the machine never had
+// Built on the second input (BSIDE: the insert's KEY), the song's clock (BCLOCK) and the band bank (VBANK and the
+// vector instructions). Not ports: nothing to hold them to but their sound.
+const OWN = [];
+
+// the bank of 16 the VOCODER's (120 Hz .. 7.2 kHz, Q 2.6, two in cascade), its envelopes 1.5 ms up and 25 ms down: the
+// track's bands' envelopes in V0; the carrier (the KEY, or the saws at the track's note) through the same bands in V1
+function vocoderCore(A, keyOrSelf) {
+  const bank = A.run(3, [120, 7200, 2.6]), env = A.run(2), mono = A.b();
+  A.op('BADD', mono, 0, 1); A.op('BMULI', mono, mono, 0, 0.5);
+  A.op('VBANK', 0, mono, bank, 16 + 64);
+  A.op('KDIV', env, A.k(1 / 0.0015), SR); A.op('KDIV', env + 1, A.k(1 / 0.025), SR);
+  A.op('VENV', 0, 0, env);
+  const has = A.b(), car = A.b();
+  A.op('BSIDE', has, 0, 0, 1); A.op('BSIDE', car, 0, 0, 0);
+  if (keyOrSelf) A.op('BSEL', car, car, mono, has); // (no KEY: the track itself)
+  else {
+    // no KEY: two saws a few cents apart at the track's newest note (A2 until one plays), a little noise in them
+    const nt = A.k(-1), hz = A.k(), v1 = A.run(5), v2 = A.run(5), z = A.bset(0), s1 = A.b(), s2 = A.b();
+    A.op('KNOTE', nt, 0, 0, 2); A.op('KIFNEG', nt, A.k(45));
+    A.op('KADDI', hz, nt, 0, -69); A.op('KMULI', hz, hz, 0, 1 / 12); A.op('KFN', hz, hz, 0, 1);
+    A.op('KMULI', v1 + 3, hz, 0, 440); A.op('KMULI', v2 + 3, hz, 0, 440 * 1.0046);
+    const vimm = 16 * z + 256 * z + 4096 * z;
+    A.op('BVCO', s1, z, v1, vimm); A.op('BVCO', s2, z, v2, vimm); A.free(z);
+    A.op('BADD', s1, s1, s2); A.op('BNOISE', s2, A.k(0x5EED));
+    A.op('BMULI', s2, s2, 0, 0.4); A.op('BADD', s1, s1, s2); A.op('BMULI', s1, s1, 0, 0.09);
+    A.op('BSEL', car, car, s1, has); A.free(s1, s2);
+  }
+  A.free(has);
+  A.op('VBANK', 1, car, bank, 16 + 64); A.free(car);
+  A.op('VMUL', 1, 1, 0);
+  return mono;
+}
+// the wet (B2, B3, VMIX'd, unscaled) against the dry by MIX, the bank's gain the VOCODER's 42; the track's highs over 5
+// kHz let through (the VOCODER's SIBILANCE at 30%) so its consonants are heard
+function vocoderOut(A, mono, wl, wr, mix, gain = 42) {
+  const wg = A.k(), dg = A.k(), sg = A.k(), sib = A.b();
+  A.op('KMULI', wg, mix, 0, gain); A.op('KMULI', dg, mix, 0, -1); A.op('KADDI', dg, dg, 0, 1); A.op('KMULI', sg, mix, 0, 0.3);
+  A.op('QHP', 0, A.k(5000), 0, 0.7); A.op('BQ', sib, mono, 0, 0); A.op('BMULK', sib, sib, sg);
+  A.op('BMULK', wl, wl, wg); A.op('BMULK', wr, wr, wg); A.op('BADD', wl, wl, sib); A.op('BADD', wr, wr, sib);
+  A.op('BMULK', 0, 0, dg); A.op('BMULK', 1, 1, dg); A.op('BADD', 0, 0, wl); A.op('BADD', 1, 1, wr);
+  A.free(sib, mono);
+}
+
+// CHAOS VOCODER: the track's bands speak through the KEY (or saws at the track's note); each band's place in the stereo
+// field wanders on its own logistic map (r 3.5 .. 3.99 by CHAOS, a step at 4 .. 40 Hz, glided; as wide as CHAOS), and every EVERY beats
+// (1 .. 16, on the song's downbeat) they all come back to the middle, SNAP the width of the coming-together
+OWN.push(prog('CHAOS VOCODER', 'Sixteen bands: the track speaks through its KEY (or saws at its note). Each band wanders the stereo field on a logistic map; every EVERY beats they meet in the middle, on the downbeat. P1 CHAOS, P2 EVERY (1 .. 16 BEATS), P3 SNAP, P4 MIX.',
+  ['CHAOS', 'EVERY', 'SNAP', 'MIX'], [60, 75, 30, 100], A => {
+    const mono = vocoderCore(A, false);
+    // the map: r, how often it steps (a step a chunk at most), the glide, the width
+    const r = A.k(), rate = A.k(), acc = A.k(), trig = A.k(), amt = A.k();
+    A.op('KMULI', r, P1, 0, 0.49); A.op('KADDI', r, r, 0, 3.5);
+    A.op('KMULI', rate, P1, 0, 36); A.op('KADDI', rate, rate, 0, 4); A.op('KMUL', rate, rate, ISR); A.op('KMULI', rate, rate, 0, 64);
+    A.op('KADD', acc, acc, rate); A.op('KFLOOR', trig, acc); A.op('KSUB', acc, acc, trig); // (1 the chunk it steps, else 0)
+    A.op('KMULI', amt, P1, 0, 0.7); A.op('KADDI', amt, amt, 0, 0.3);
+    // the clock: EVERY beats a cycle; how far the song is from its downbeat (0 there, 1 a SNAP away or more), eased
+    const clk = A.run(4), ph = A.b(), w = A.k(), t = A.k(), sn = A.k(), w2 = A.k(), wn = A.k(), w2n = A.k();
+    A.op('KFN', clk, A.place(P2, 5), 0, 1);
+    A.op('BCLOCK', ph, 0, clk, 0); A.op('KLAST', t, ph); A.free(ph);
+    A.op('KMULI', w, t, 0, -1); A.op('KADDI', w, w, 0, 1); A.op('KMIN', w, w, t); A.op('KMULI', w, w, 0, 2);
+    A.op('KMAX', sn, P3, A.k(0.03)); A.op('KDIV', w, w, sn); A.op('KMIN', w, w, A.k(1));
+    A.op('KMULI', t, w, 0, -2); A.op('KADDI', t, t, 0, 3); A.op('KMUL', t, t, w); A.op('KMUL', w, t, w); // (3w^2 - 2w^3)
+    A.op('KMUL', w, w, amt); A.op('KMULI', w2, w, 0, 2); A.op('KMULI', wn, w, 0, -1); A.op('KMULI', w2n, w, 0, -2);
+    // each band: x its map, p its glide toward x, its pan (2p - 1) x the width (the odd bands' turned over), in the run VMIX reads
+    const pan = A.run(16), x = A.run(16, Array.from({ length: 16 }, (_, k) => 0.13 + k * 0.047)), pg = A.run(16, Array(16).fill(0.5)), g = A.k(0.06);
+    for (let k = 0; k < 16; ++k) {
+      A.op('KMUL', t, x + k, x + k); A.op('KSUB', t, x + k, t); A.op('KMUL', t, t, r); A.op('KSUB', t, t, x + k); A.op('KMUL', t, t, trig); A.op('KADD', x + k, x + k, t);
+      A.op('KSUB', t, x + k, pg + k); A.op('KMUL', t, t, g); A.op('KADD', pg + k, pg + k, t);
+      if (k & 1) { A.op('KMUL', pan + k, pg + k, w2n); A.op('KADD', pan + k, pan + k, w); } // (the odd bands the other way: the map leans to 1)
+      else { A.op('KMUL', pan + k, pg + k, w2); A.op('KADD', pan + k, pan + k, wn); }
+    }
+    const wl = A.b(), wr = A.b();
+    if (wr !== wl - 1 && wr !== wl + 1) throw new Error('VMIX wants a pair');
+    const lo = Math.min(wl, wr);
+    A.op('VMIX', lo, 1, pan, 1);
+    vocoderOut(A, mono, lo, lo + 1, P4);
+  }));
+
+// BAND SHUFFLE: the track's sixteen bands' envelopes handed round to other bands every EVERY beats (a new turn of the
+// bank each time, never none), on the KEY's bands (or the track's own: its spectrum scrambled); SPREAD the bands out
+// left and right in turn
+OWN.push(prog('BAND SHUFFLE', 'Sixteen bands: every EVERY beats each band\'s envelope moves to another band, on the KEY (or the track\'s own spectrum). P1 EVERY (1 .. 16 BEATS), P2 RELEASE, P3 SPREAD, P4 MIX.',
+  ['EVERY', 'RELEASE', 'SPREAD', 'MIX'], [75, 30, 50, 100], A => {
+    const bank = A.run(3, [120, 7200, 2.6]), env = A.run(2), mono = A.b();
+    A.op('BADD', mono, 0, 1); A.op('BMULI', mono, mono, 0, 0.5);
+    A.op('VBANK', 0, mono, bank, 16 + 64);
+    // the turn: the cycle's count times the golden ratio, its fraction over 15 places, 1 .. 15
+    const clk = A.run(4), ph = A.b(), sh = A.k();
+    A.op('KFN', clk, A.place(P1, 5), 0, 1);
+    A.op('BCLOCK', ph, 0, clk, 0); A.free(ph);
+    A.op('KMULI', sh, clk + 1, 0, 0.6180339887498949); A.op('KFLOOR', clk + 1, sh); A.op('KSUB', sh, sh, clk + 1);
+    A.op('KMULI', sh, sh, 0, 15); A.op('KFLOOR', sh, sh); A.op('KADDI', sh, sh, 0, 1);
+    A.op('VROT', 2, 0, sh);
+    // the envelopes after the turn (so a band's moves in at its attack, out at its release): RELEASE 8 .. 250 ms
+    const rel = A.k(); A.op('KMULI', rel, P2, 0, Math.log2(31)); A.op('KFN', rel, rel, 0, 1); A.op('KMULI', rel, rel, 0, 0.008);
+    A.op('KMUL', rel, rel, SR); A.op('KDIV', env + 1, A.k(1), rel); A.op('KDIV', env, A.k(1 / 0.0015), SR);
+    A.op('VENV', 2, 2, env);
+    const has = A.b(), car = A.b();
+    // the carrier: the KEY, or the track itself held to about -22 dB (its level 50 ms up and down: the shuffle then as
+    // loud as the track, not as its square)
+    const lv = A.run(3, [0, 0, 0]), self = A.b();
+    A.op('KDIV', lv + 1, A.k(1 / 0.05), SR); A.op('KMOV', lv + 2, lv + 1);
+    A.op('BABS', self, mono); A.op('BENV', self, self, lv, 0); A.op('BADDI', self, self, 0, 0.01); A.op('BDIV', self, mono, self); A.op('BMULI', self, self, 0, 0.08);
+    A.op('BSIDE', has, 0, 0, 1); A.op('BSIDE', car, 0, 0, 0); A.op('BSEL', car, car, self, has); A.free(has, self);
+    A.op('VBANK', 1, car, bank, 16 + 64); A.free(car);
+    A.op('VMUL', 1, 1, 2);
+    const pan = A.run(16);
+    for (let k = 0; k < 16; ++k) A.op('KMULI', pan + k, P3, 0, k & 1 ? 1 : -1);
+    const wl = A.b(), wr = A.b(), lo = Math.min(wl, wr);
+    A.op('VMIX', lo, 1, pan, 1);
+    vocoderOut(A, mono, lo, lo + 1, P4, 30);
+  }));
+
+// ---------------------------------------------------------------- written out
+const fileOf = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const fmt = p => '{' + Object.keys(p).filter(k => k !== 'code').map(k => JSON.stringify(k) + ': ' + JSON.stringify(p[k]).replace(/,/g, ', ')).join(', ') + ', "code": [\n' + p.code.map(c => '  ' + JSON.stringify(c).replace(/,/g, ', ')).join(',\n') + ']}\n';
+for (const p of PORTS) {
+  while (p.init.length > 8 && p.init[p.init.length - 1] === 0) p.init.pop();
+  writeFileSync(join(UI, 'micro', fileOf(p.name) + '.json'), fmt(p));
+}
+for (const p of OWN) {
+  while (p.init.length > 8 && p.init[p.init.length - 1] === 0) p.init.pop();
+  writeFileSync(join(UI, 'micro', fileOf(p.name) + '.json'), fmt(p));
+}
+const read = p => JSON.parse(readFileSync(join(UI, 'micro', fileOf(p.name) + '.json'), 'utf8'));
+const all = [JSON.parse(readFileSync(join(UI, 'micro', 'echo.json'), 'utf8'))].concat(PORTS.map(read)), own = OWN.map(read);
+const js = `// S88Micro.PORTED: the machine's own effects ported to its microcode (docs/STELLATE88.md section 49), by name. The ECHO is
+// held bit for bit to its C++, the inserts (49.3, written by tools/make_micro_ports.mjs) to sound as theirs, by
+// tests/s88micro.cpp, which reads each file (ui/micro/<name>.json); this is the same program for the screens, held to the
+// file by tests/micro.test.mjs. DESIGN opens one of these where the machine's effect has been ported, and a native block
+// (NATIVE) where it has not; and S88Micro.OWN, the factory's own (49.4). Written by tools/make_micro_ports.mjs: do not edit.
+'use strict';
+(function () {
+  const MC = window.S88Micro;
+  MC.PORTED = {
+${all.map(p => '    ' + JSON.stringify(p.name) + ': ' + JSON.stringify(p) + ',').join('\n')}
+  };
+  // (49.4) the factory's own: effects the machine never had, on the KEY, the song's clock and the band bank
+  MC.OWN = {
+${own.map(p => '    ' + JSON.stringify(p.name) + ': ' + JSON.stringify(p) + ',').join('\n')}
+  };
+})();
+`;
+writeFileSync(join(UI, 'os', 'core', 'micro-ported.js'), js);
+console.log(all.concat(own).map(p => p.name + ' ' + p.code.length).join(', '));

@@ -580,7 +580,14 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         }
         return r;
     }
-    if (cmd == "microRun") { // (49, VOICE DESIGN: the tests) a DSP-88 program run on a block: [program, left, right, four knobs 0..100, rate, scale, key, voice, gate, velocity] -> [left, right]
+    if (cmd == "microVerify") { // (49.6: the tests) a program as the engine verifies it: { ok, cost, error, latency }
+        const mc::Prog p = mc::fromJson(a[0]);
+        Json r = Json::object();
+        r.set("ok", Json(p.ok)); r.set("cost", Json(double(p.cost))); r.set("error", Json(p.error)); r.set("latency", Json(double(p.latency)));
+        return r;
+    }
+    if (cmd == "microRun") { // (49, VOICE DESIGN: the tests) a DSP-88 program run on a block: [program, left, right, four knobs 0..100, rate, scale, key, voice, gate, velocity,
+                             // (49.4) the KEY (mono, or null), the track's note, the song playing, [bpm, place, sixteenths a sample]] -> [left, right]
         const mc::Prog p = mc::fromJson(a[0]);
         mc::Machine m;
         m.load(p, a[4].isNumber() ? D(4) : 48000.0);
@@ -590,9 +597,13 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         const size_t n = a[1].items().size();
         std::vector<float> inL(n), inR(n), outL(n), outR(n);
         for (size_t i = 0; i < n; ++i) { inL[i] = float(a[1][i].num(0)); inR[i] = float(a[2][i].num(0)); }
+        std::vector<float> side;
+        if (a[10].isArray()) { side.resize(n); for (size_t i = 0; i < n; ++i) side[i] = float(a[10][i].num(0)); m.setSide(side.data()); }
+        if (a[11].isNumber()) m.setTrack(a[11].integer(-1), !a[12].isNumber() || a[12].num(1) != 0);
         float k[4];
         for (int q = 0; q < 4; ++q) k[q] = float(a[3][size_t(q)].num(0));
-        m.run(inL.data(), inR.data(), outL.data(), outR.data(), int(n), k, 120, 0, 0);
+        const bool tr = a[13].isArray();
+        m.run(inL.data(), inR.data(), outL.data(), outR.data(), int(n), k, tr ? a[13][0].num(120) : 120, tr ? a[13][1].num(0) : 0, tr ? a[13][2].num(0) : 0);
         Json r = Json::array(), l = Json::array(), rr = Json::array();
         for (size_t i = 0; i < n; ++i) { l.push(Json(double(outL[i]))); rr.push(Json(double(outR[i]))); }
         r.push(l); r.push(rr);

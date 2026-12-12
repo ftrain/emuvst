@@ -285,7 +285,7 @@ private:
     // tracks and pads a COMPRESSOR or NOISE GATE listens to (keys), worked out each block
     void deskMasks();
     // the key tap a slot listens to (section 35; ENGINE-REVIEW change 8): track tr's voices whole (pad -1), or one of its
-    // pads'. A COMPRESSOR or NOISE GATE may take a pad; a VOCODER's modulator is always the whole track. false: no key.
+    // pads'. A COMPRESSOR or NOISE GATE may take a pad; a VOCODER's modulator (and a USER program's second input) is always the whole track. false: no key.
     // deskMasks fills the taps by this and the desk reads them by it, so what is filled is what is read
     bool keyTap(const InsertSlot& s, int& tr, int& pad) const;
     const float* keyTapBuf(int tr, int pad) const { return pad < 0 ? &keyBuf[size_t(tr * maxBlock)] : &keyPadBuf[size_t((tr * 8 + pad) * maxBlock)]; }
