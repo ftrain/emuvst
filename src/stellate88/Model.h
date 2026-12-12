@@ -367,7 +367,8 @@ struct Driver {
 // trade); keyPad -1 the whole track, 0..7 one pad of a DRUMS key (the kick); keyHp the key's high-pass (0 off, 1..127
 // on the LOW CUT's scale, 20..500 Hz), so the bass does not pump the detector. Missing: -1, -1, 0: as ever.
 // prog (section 49): a USER insert's program, an index into song.micro (-1: none, it passes the track dry)
-struct InsertSlot { int type = INS_OFF; float p[4] = { 50, 50, 50, 50 }; int steps = 0xFFFF; float mix = 100; int mode = 0; int on = 1;
+struct InsertSlot { int type = INS_OFF; float p[16] = { 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50 }; // (P5..P16: a USER insert's, spec 72)
+                    int steps = 0xFFFF; float mix = 100; int mode = 0; int on = 1;
                     int key = -1, keyPad = -1; float keyHp = 0; int prog = -1;
                     // CONVOLVER (49.6): the sample its impulse is (a name; found in the bank by resolveSamples, off the audio thread)
                     std::string ir; std::shared_ptr<const std::vector<float>> irData; int irRate = 0;
@@ -766,7 +767,7 @@ struct Song {
     int nGroups = 0;
     int outOf(const Track& t) const { return t.out >= 1 && t.out <= nGroups ? t.out : 0; } // a GROUP the song has, else 0
     int fxOrder[numFx] = { 0, 1, 2 }; // the chain (section 3.1): the slots in order, each feeding the next by its feed
-    int fxPin = 0;                    // the order was set by hand (the screen and the composer keep the reverbs last otherwise)
+    int fxPin = 0;                    // the order was set by hand (a slot moved, REVERB LAST); nothing re-orders it on its own
     float master = 85;
     std::vector<Scene> scenes;
     std::vector<Section> sections;

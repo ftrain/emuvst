@@ -422,6 +422,8 @@ interface S88AppApi {
   designProg(s: Song): MicroProg | null;
   /** a graph compiled into what the song keeps: the program with its graph, knobs, price and error */
   designEntry(g: MicroGraph, name: string, about?: string, tool?: string): MicroProg;
+  /** (spec 72) how many knobs a design shows: 4 to 16, past the highest KNOB it reads */
+  designKnobs(g: MicroGraph): number;
   /** the design's program, listed a step a line */
   designListing(s: Song): string[];
   /** (THE RACKS) the patch read as a rack, said a cable a line, and written back as SPL */ rackOf(g: MicroGraph | null | undefined, tool?: string): { modules: RackModuleT[]; cables: { from: RackJackT; to: RackJackT; a: string; b: string; kind: string }[] }; rackSay(g: MicroGraph | null | undefined, tool?: string): string[]; rackScript(p: MicroProg | null | undefined): string;

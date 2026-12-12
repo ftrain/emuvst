@@ -608,13 +608,15 @@ void InsertProc::user(const InsertSlot& s, float* L, float* R, int n, const Cloc
     if (!mcm || !mcm->ready()) return; // (none yet: dry)
     // (1r) the knobs K1..K4: a change since the last block glides across this one, a chunk at a time (the machine
     // loads its knobs once a chunk); held still, the block runs as ever, bit for bit
-    if (!uHave) { for (int q = 0; q < 4; ++q) uLast[q] = s.p[q]; uHave = true; }
+    if (!uHave) { for (int q = 0; q < mc::NKNOB; ++q) uLast[q] = s.p[q]; uHave = true; }
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wfloat-equal" // exact on purpose: the knobs as stored, against the last block's
-    const bool moving = s.p[0] != uLast[0] || s.p[1] != uLast[1] || s.p[2] != uLast[2] || s.p[3] != uLast[3];
+    bool moving = false;
+    for (int q = 0; q < mc::NKNOB; ++q) moving = moving || s.p[q] != uLast[q];
 #pragma clang diagnostic pop
     const int piece = moving ? mc::CHUNK : 256;
-    float kp[4] = { s.p[0], s.p[1], s.p[2], s.p[3] };
+    float kp[mc::NKNOB];
+    for (int q = 0; q < mc::NKNOB; ++q) kp[q] = s.p[q];
     for (int i0 = 0; i0 < n; i0 += piece) {
         const int m = std::min(piece, n - i0);
         float* xl = L + i0;
@@ -622,7 +624,7 @@ void InsertProc::user(const InsertSlot& s, float* L, float* R, int n, const Cloc
         float* yl = tw[0];
         float* yr = tw[1];
         mcm->setSide(side ? side + i0 : nullptr); // (its KEY, the second input: BSIDE)
-        if (moving) { const float f = float(i0 + m) / float(n); for (int q = 0; q < 4; ++q) kp[q] = uLast[q] + (s.p[q] - uLast[q]) * f; }
+        if (moving) { const float f = float(i0 + m) / float(n); for (int q = 0; q < mc::NKNOB; ++q) kp[q] = uLast[q] + (s.p[q] - uLast[q]) * f; }
         mcm->run(xl, xr, yl, yr, m, kp, clk.bpm, clk.pos16 + clk.inc16 * i0, clk.inc16);
         for (int j = 0; j < m; ++j) {
             const float a = std::isfinite(yl[j]) ? clampf(yl[j], -4, 4) : 0.f, b = std::isfinite(yr[j]) ? clampf(yr[j], -4, 4) : 0.f;
@@ -631,7 +633,7 @@ void InsertProc::user(const InsertSlot& s, float* L, float* R, int n, const Cloc
             xr[j] += (b - xr[j]) * wet;
         }
     }
-    for (int q = 0; q < 4; ++q) uLast[q] = s.p[q];
+    for (int q = 0; q < mc::NKNOB; ++q) uLast[q] = s.p[q];
 }
 
 void InsertProc::chopper(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed) {

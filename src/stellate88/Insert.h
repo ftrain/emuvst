@@ -149,7 +149,7 @@ private:
     int lat = 0;
     PdcSlot testLine;
     // USER (1r): the knobs as the last block left them; a change glides there a chunk (mc::CHUNK) at a time
-    float uLast[4] = {};
+    float uLast[16] = {};
     bool uHave = false;
     void chopper(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed);
     double sr = 48000;

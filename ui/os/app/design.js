@@ -80,15 +80,21 @@ A.designEntry = (g, name, about, tool) => {
     if (!r.ok) { e.error = r.error; e.cost = 0; }
     return e;
   }
-  const r = MC.compile(g, name), knobs = (g.knobs || ['P1', 'P2', 'P3', 'P4']).slice(0, 4);
+  const nk = A.designKnobs(g), knobs = (g.knobs || []).slice(0, nk);
+  while (knobs.length < nk) knobs.push('P' + (knobs.length + 1));
+  const r = MC.compile(g, name);
   const base = r.prog || { mc: MC.VERSION, name, lines: [], init: [], code: [] };
   /** @type {MicroProg} */
   const e = Object.assign({}, base, { name: String(name).toUpperCase().slice(0, 24), knobs, tool: 'MUSIC EFFECT', graph: g, cost: r.cost });
   if (about) e.about = about;
-  if (g.defaults) e.defaults = g.defaults.slice(0, 4); // (where a USER insert playing it sets its knobs: the machine's effect's own settings)
+  if (g.defaults) e.defaults = g.defaults.slice(0, nk); // (where a USER insert playing it sets its knobs: the machine's effect's own settings)
   if (!r.ok) { e.error = r.error; e.code = []; e.lines = []; e.init = []; e.cost = 0; } // (refused: the insert passes the track dry, and says why)
   return e;
 };
+/** the knobs the open design has: a MUSIC EFFECT's four to sixteen, a mangle's and a voice's four, a picture's eight @param {CommandCtx} c */
+const knobsHere = c => toolNow() === 'MUSIC EFFECT' ? A.designKnobs(graphOf(c.s, U.design.prog)) : toolNow() === 'MANGLER' || toolNow() === 'VOICE' ? 4 : 8;
+/** (spec 72) a MUSIC EFFECT design's knobs: four, or as many as its highest KNOB asks (16 at most) @param {MicroGraph | null | undefined} g */
+A.designKnobs = g => Math.min(MC.NKNOB, Math.max(4, (g && g.knobs ? g.knobs.length : 0), ...((g && g.nodes) || []).filter(n => n.type === 'KNOB').map(n => 1 + Math.round(+((n.p || {}).knob || 0)))));
 // a graph edited: fn changes a copy; the design written back, compiled again
 /** @type {(c: CommandCtx, fn: (g: MicroGraph) => void) => Op[]} */
 const editGraph = (c, fn) => {
@@ -441,10 +447,10 @@ C.defs('design', [
   { id: 'design.unwire', args: { to: 'str', in: 'int' }, label: 'UNPLUG', icon: 'del', when: (c, a) => { const g = graphOf(c.s, U.design.prog), t = nodeOf(g, a.to); return !!t && !!g && g.wires.some(w => w.to === a.to && (w.in === a.in || w.in === (NT()[t.type].ins[a.in] || [])[0])); },
     tip: 'Unplug', gen: (c, r) => { const g = graphOf(c.s, U.design.prog); if (!g || !g.wires.length) return null; const w = g.wires[rnd(r, g.wires.length)], t = nodeOf(g, w.to); return t ? { to: w.to, in: typeof w.in === 'number' ? w.in : NT()[t.type].ins.findIndex(q => q[0] === w.in) } : null; },
     run: (c, a) => editGraph(c, g => { const t = nodeOf(g, a.to), nm = t ? (NT()[t.type].ins[a.in] || [])[0] : ''; g.wires = g.wires.filter(w => !(w.to === a.to && (w.in === a.in || w.in === nm))); }) },
-  { id: 'design.knob', args: { k: 'int', start: 'int?' }, label: 'NAME KNOB', icon: 'rename', when: (c, a) => okPatch(c) && a.k >= 0 && a.k < (toolNow() === 'MUSIC EFFECT' || toolNow() === 'MANGLER' || toolNow() === 'VOICE' ? 4 : 8), whyNot: c => okProg(c) ? NO_PATCH : 'No design', tip: (c, a) => 'Name knob ' + ((a.k | 0) + 1),
+  { id: 'design.knob', args: { k: 'int', start: 'int?' }, label: 'NAME KNOB', icon: 'rename', when: (c, a) => okPatch(c) && a.k >= 0 && a.k < knobsHere(c), whyNot: c => okProg(c) ? NO_PATCH : 'No design', tip: (c, a) => 'Name knob ' + ((a.k | 0) + 1),
     prompt: { title: 'KNOB NAME', text: 'Name:', value: (c, a) => ((A.designProg(c.s) || {}).knobs || [])[a.k] || 'P' + (a.k + 1), max: 10 },
-    gen: (c, r) => ({ k: rnd(r, toolNow() === 'MUSIC EFFECT' || toolNow() === 'MANGLER' || toolNow() === 'VOICE' ? 4 : 8), value: 'K' + rnd(r, 100) }),
-    run: (c, a) => editGraph(c, g => { const n = toolNow() === 'MUSIC EFFECT' || toolNow() === 'MANGLER' || toolNow() === 'VOICE' ? 4 : 8, d = toolNow() === 'MUSIC EFFECT' ? 'P' : 'K', k = (g.knobs || []).slice(0, n); while (k.length < n) k.push(d + (k.length + 1)); k[a.k] = String(a.value).toUpperCase().slice(0, 10) || d + (a.k + 1); g.knobs = k;
+    gen: (c, r) => ({ k: rnd(r, knobsHere(c)), value: 'K' + rnd(r, 100) }),
+    run: (c, a) => editGraph(c, g => { const n = knobsHere(c), d = toolNow() === 'MUSIC EFFECT' ? 'P' : 'K', k = (g.knobs || []).slice(0, n); while (k.length < n) k.push(d + (k.length + 1)); k[a.k] = String(a.value).toUpperCase().slice(0, 10) || d + (a.k + 1); g.knobs = k;
       if (a.start != null && toolNow() === 'MANGLER') { const s = (g.defaults || []).slice(0, 4); while (s.length < 4) s.push(64); s[a.k] = clamp(a.start | 0, 0, 127); g.defaults = s; } }) }, // (start: where a USER mangle playing it sets this knob)
   // (VOICE DESIGN) its settings: KNOBs 2 to 4 as it is printed, 0..100 (a set printed from it printed again)
   { id: 'design.setting', needs: c => toolNow() === 'VOICE' && A.designProg(c.s) ? null : ['design.open', { tool: 5, value: 0 }], args: { k: 'int', value: 'int' }, label: (c, a) => ((A.designProg(c.s) || {}).knobs || VOICE_KNOBS)[clamp(a.k | 0, 1, 3)] || 'SETTING', noIcon: 'a number',

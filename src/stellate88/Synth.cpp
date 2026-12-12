@@ -1256,7 +1256,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                 if (ph >= 1) { ph -= std::floor(ph); s.ph[0] = ph; wrapped[k] = true; }
                 const float x = float(wrap(ph + pm + fbk));
                 const auto& ks = cur->song.waveSet[size_t(o.liveProg)];
-                const float kn[4] = { s.liveShape * 100, ks[0], ks[1], ks[2] };
+                const float kn[mc::NKNOB] = { s.liveShape * 100, ks[0], ks[1], ks[2], 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50 };
                 s.live->setRate(inc > 1e-9 ? 1 / inc : 1e9);
                 float l = 0, r = 0;
                 s.live->run(&x, &x, &l, &r, 1, kn, 120, 0, 0);

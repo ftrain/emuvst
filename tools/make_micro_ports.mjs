@@ -70,9 +70,9 @@ function asm() {
   return A;
 }
 
-const prog = (name, about, knobs, defaults, build) => {
+const prog = (name, about, knobs, defaults, build, mc = 2) => {
   const A = asm(), lines = build(A) || [];
-  return { mc: 2, name, about, knobs, defaults, lines, init: A.init, code: A.code };
+  return { mc, name, about, knobs, defaults, lines, init: A.init, code: A.code };
 };
 
 const PORTS = [];
@@ -497,6 +497,76 @@ OWN.push(prog('BAND SHUFFLE', 'Sixteen bands: every EVERY beats each band\'s env
     A.op('VMIX', lo, 1, pan, 1);
     vocoderOut(A, mono, lo, lo + 1, P4, 30);
   }));
+
+
+// ---------------------------------------------------------------- the factory's own, a sample at a time (spec 72)
+// Written in SAMPLE ... END (microcode version 4): inside, a block register read before the region writes it is the
+// region's own value a sample ago, so a loop with no delay but one sample (a zero-delay filter, a plucked string) is
+// written out by hand, an instruction a step.
+
+// ZDF FILTER: the state-variable filter of the trapezoidal integrators, solved a sample at a time (the two integrators'
+// states s1, s2 read before they are written: last sample's); low to band to high by MODE, DRIVE into a soft clip first
+OWN.push(prog('ZDF FILTER', 'A state-variable filter written a sample at a time, its two integrators solved without delay: it sweeps and rings cleanly. P1 CUTOFF (20 HZ .. 20 KHZ), P2 RESONANCE, P3 MODE (LOW, BAND, HIGH), P4 DRIVE.',
+  ['CUTOFF', 'RES', 'MODE', 'DRIVE'], [60, 30, 0, 0], A => {
+    const t0 = A.k(), fc = A.k(), w = A.k(), g = A.k(), kd = A.k(), gk = A.k(), h = A.k(), one = A.kc(1);
+    A.op('KMULI', t0, P1, 0, Math.log2(1000)); A.op('KFN', t0, t0, 0, 1); A.op('KMULI', fc, t0, 0, 20);
+    A.op('KDIV', w, fc, SR); A.op('KMIN', w, w, A.kc(0.45)); A.op('KFN', g, w, 0, 7); // (g = tan(pi fc / SR))
+    A.op('KMULI', kd, P2, 0, -1.95); A.op('KADDI', kd, kd, 0, 2); // (the damping: 2 none .. 0.05 ringing)
+    A.op('KADD', gk, g, kd); A.op('KMUL', h, g, gk); A.op('KADDI', h, h, 0, 1); A.op('KDIV', h, one, h);
+    // DRIVE: 1 .. 8 into the soft clip, its level given back
+    const dr = A.k(), comp = A.k();
+    A.op('KMULI', dr, P4, 0, 7); A.op('KADDI', dr, dr, 0, 1); A.op('KFN', comp, dr, 0, 6); A.op('KDIV', comp, one, comp);
+    for (const c of [0, 1]) { A.op('BMULK', c, c, dr); A.op('BTANH', c, c); }
+    // the mode's three gains (the band's times the damping, so its peak is 0 dB)
+    const gl = A.k(), gb = A.k(), gh = A.k(), x2 = A.k();
+    A.op('KMULI', x2, P3, 0, 2); A.op('KMULI', gl, x2, 0, -1); A.op('KADDI', gl, gl, 0, 1); A.op('KMAX', gl, gl, A.kc(0));
+    A.op('KADDI', gh, x2, 0, -1); A.op('KMAX', gh, gh, A.kc(0));
+    A.op('KADD', gb, gl, gh); A.op('KMULI', gb, gb, 0, -1); A.op('KADDI', gb, gb, 0, 1); A.op('KMUL', gb, gb, kd);
+    const s1 = [A.b(), A.b()], s2 = [A.b(), A.b()], hp = [A.b(), A.b()], bp = [A.b(), A.b()], lp = [A.b(), A.b()], t = A.b();
+    A.op('SAMPLE');
+    for (const c of [0, 1]) {
+      A.op('BMULK', t, s1[c], gk); A.op('BSUB', t, c, t); A.op('BSUB', t, t, s2[c]); A.op('BMULK', hp[c], t, h); // hp = (x - (g + k) s1 - s2) h
+      A.op('BMULK', t, hp[c], g); A.op('BADD', bp[c], t, s1[c]); A.op('BADD', s1[c], bp[c], t);                   // bp = g hp + s1; s1 = bp + g hp
+      A.op('BMULK', t, bp[c], g); A.op('BADD', lp[c], t, s2[c]); A.op('BADD', s2[c], lp[c], t);                   // lp = g bp + s2; s2 = lp + g bp
+    }
+    A.op('END');
+    for (const c of [0, 1]) {
+      A.op('BMULK', c, lp[c], gl); A.op('BMULK', t, bp[c], gb); A.op('BADD', c, c, t); A.op('BMULK', t, hp[c], gh); A.op('BADD', c, c, t); A.op('BMULK', c, c, comp);
+    }
+  }, 4));
+
+// PLUCKED STRING: the track excites two strings (the right a few cents sharp), each a line read a period back, the two
+// last taps averaged (TONE: how much of the older; the averaging's one-sample delay is a register read before it is
+// written) and fed back by DECAY. PITCH, or with FOLLOW over half the track's newest note
+OWN.push(prog('PLUCKED STRING', 'The track plucks two strings tuned to PITCH (or, with FOLLOW, to the notes it plays): a line a period long, its last two samples averaged and fed back, a sample at a time. P1 PITCH, P2 DECAY, P3 TONE, P4 FOLLOW.',
+  ['PITCH', 'DECAY', 'TONE', 'FOLLOW'], [40, 70, 60, 0], A => {
+    const base = A.k(), nt = A.k(), has = A.k(), fol = A.k(), pit = A.k(), hz = A.k(), aK = A.k(), bK = A.k(), R = A.k(), og = A.k(), D = [A.k(), A.k()];
+    A.op('KMULI', base, P1, 0, 60); A.op('KADDI', base, base, 0, 28); // (MIDI 28 .. 88)
+    A.op('KNOTE', nt, 0, 0, 2);
+    A.op('KADDI', has, nt, 0, 1); A.op('KMAX', has, has, A.kc(0)); A.op('KMIN', has, has, A.kc(1)); // (1 once the track plays a note)
+    A.op('KADDI', fol, P4, 0, 0.5); A.op('KFLOOR', fol, fol); A.op('KMUL', fol, fol, has);
+    A.op('KSUB', pit, nt, base); A.op('KMUL', pit, pit, fol); A.op('KADD', pit, pit, base);
+    A.op('KADDI', hz, pit, 0, -69); A.op('KMULI', hz, hz, 0, 1 / 12); A.op('KFN', hz, hz, 0, 1); A.op('KMULI', hz, hz, 0, 440);
+    // TONE: a, the older tap's share (0.5: the plain average, darkest; 0.05 bright); DECAY: the loop's gain
+    A.op('KMULI', aK, P3, 0, -0.45); A.op('KADDI', aK, aK, 0, 0.5); A.op('KMULI', bK, aK, 0, -1); A.op('KADDI', bK, bK, 0, 1);
+    A.op('KMULI', R, P2, 0, Math.log2(0.0005 / 0.05)); A.op('KFN', R, R, 0, 1); A.op('KMULI', R, R, 0, -0.05); A.op('KADDI', R, R, 0, 1); // (0.95 .. 0.9995)
+    A.op('KMULI', og, R, 0, -1); A.op('KADDI', og, og, 0, 1); A.op('KFN', og, og, 0, 6); A.op('KMULI', og, og, 0, 6); // (out: 6 sqrt(1 - R))
+    for (const c of [0, 1]) { // (the period less the averaging's delay; the right 4 cents sharp)
+      A.op('KMULI', D[c], hz, 0, c ? Math.pow(2, 4 / 1200) : 1); A.op('KDIV', D[c], SR, D[c]); A.op('KSUB', D[c], D[c], aK); A.op('KMAX', D[c], D[c], A.kc(1));
+    }
+    // the excitation: the track, its lows (under 40 Hz) left out, each side into its string
+    A.op('QHP', 0, A.kc(40), 0, 0.7); A.op('BQ', 0, 0, 0, 0); A.op('BQ', 1, 1, 0, 1);
+    const dl = [A.b(), A.b()], tp = [A.b(), A.b()], y = [A.b(), A.b()], t = A.b(), u = A.b();
+    for (const c of [0, 1]) A.op('BK', dl[c], D[c]);
+    A.op('SAMPLE');
+    for (const c of [0, 1]) {
+      A.op('DTAP', t, dl[c], c); A.op('BMULK', u, tp[c], aK); A.op('BMOV', tp[c], t); // (tp: read before written, last sample's tap)
+      A.op('BMULK', t, t, bK); A.op('BADD', t, t, u); A.op('BMULK', t, t, R); A.op('BADD', y[c], c, t); A.op('DWRITE', c, y[c]);
+    }
+    A.op('END');
+    for (const c of [0, 1]) A.op('BMULK', c, y[c], og);
+    return [0.05, 0.05];
+  }, 4));
 
 // ---------------------------------------------------------------- written out
 const fileOf = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');

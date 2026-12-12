@@ -61,7 +61,7 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
   Being fixed in the current merge.
 - **Frame ops priced under their measured cost** (FFT, IFFT at 2048; CURVE, FREEZE, ROBOT). Being fixed in the
   current merge.
-- **Plan steps 1k-1s** (docs/PLAN-MICROCODE-SPL.md): per-sample regions, compile-time structure, larger programs,
+- **Plan steps 1l, 1n-1s** (docs/PLAN-MICROCODE-SPL.md; 1k and 1m done, spec 72): compile-time structure,
   factory designs compiled to C++, the library's remaining items, events in audio programs, any rate per region,
   export.
 
@@ -81,8 +81,8 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 ## Library ports
 
 - **No insert presets for the seven new inserts** (they need loudness trims by s88level). Close: presets, levelled.
-- **The items waiting for 1k:** hand-written zero-delay filters, wave-digital circuits, short combs/allpasses and
-  plucked strings, fractional-delay allpass and dispersion, dynamic smoothing, adaptive filters.
+- **The library items regions now allow** (1k done, spec 72; ZDF FILTER and PLUCKED STRING built): wave-digital
+  circuits, fractional-delay allpass and dispersion, dynamic smoothing, adaptive filters.
 
 ## Names and words
 

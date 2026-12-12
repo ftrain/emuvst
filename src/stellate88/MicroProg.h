@@ -25,16 +25,26 @@ class Json;
 
 namespace mc {
 
-constexpr int VERSION = 3;         // 2: KNOTE (THE RACKS: a voice's gate and velocity); 3: the frame instructions (MicroFrame.h)
+constexpr int VERSION = 4;         // 2: KNOTE (THE RACKS: a voice's gate and velocity); 3: the frame instructions (MicroFrame.h);
+                                 // 4 (spec 72): SAMPLE ... END, sixteen knobs, more registers, lines and instructions
 constexpr int CHUNK = 64;        // the samples an instruction works on at once (a block is cut into chunks)
 constexpr int NBUF = 16;         // block registers B0..B15: B0, B1 are the input (left, right) and, at the end, the output
-constexpr int NK = 128;          // scalar registers K0..K127 (a version 1 program: K0..K63, NK1); K0..K7 are the inputs, read-only
+constexpr int NK = 192;          // scalar registers K0..K191 (version 1: K0..K63, NK1; versions 2 and 3: K0..K127, NK3); inputs read-only
 constexpr int NK1 = 64;          //   (version 2 doubled them: a rack's blocks each keep their memory in a run of them)
-constexpr int KIN = 8;           //   K0..K3 P1..P4 (the slot's four knobs, 0..1), K4 SR, K5 BPM, K6 1/SR, K7 POS (sixteenths)
+constexpr int NK3 = 128;         //   (version 4 added K128..K191, the knobs P5..P16 first)
+constexpr int KIN = 8;           //   K0..K3 P1..P4 (the slot's first four knobs, 0..1), K4 SR, K5 BPM, K6 1/SR, K7 POS (sixteenths)
+constexpr int NKNOB = 16;        // (version 4) a slot's knobs: P1..P4 in K0..K3, P5..P16 in K128..K139 (KP5)
+constexpr int KP5 = 128;
 constexpr int NBQ = 16;          // biquads Q0..Q15, two channels each
-constexpr int NLINE = 4;         // delay lines L0..L3
-constexpr double LINE_SECS = 6.4; // the lines' memory, in all (at the engine's rate)
-constexpr int MAXCODE = 256;     // instructions
+constexpr int NLINE = 8;         // delay lines L0..L7 (L0..L3 before version 4)
+constexpr int NLINE3 = 4;
+constexpr double LINE_SECS = 25.6; // the lines' memory, in all (at the engine's rate; 6.4 before version 4)
+constexpr double LINE_FREE = 6.4;  //   the first 6.4 seconds come with the program; each LINE_STEP more costs a cycle a sample
+constexpr double LINE_STEP = 0.4;
+constexpr int MAXCODE = 1024;    // instructions (256 before version 4)
+constexpr int MAXCODE3 = 256;
+constexpr int MAXLIVE = 256;     // (52, LIVE) a voice's program, run a sample a call: its room reserved for every voice
+constexpr int REGION_STEP = 2;   // (version 4) an instruction between SAMPLE and END: its price a sample plus this, a scalar one too
 constexpr int NNAT = 4;          // native blocks N0..N3: the machine's own inserts, called from the microcode (NATIVE)
 constexpr int SCALAR_PER_CYCLE = 8; // scalar instructions run once a chunk: eight of them cost a cycle a sample
 constexpr int NTAB = 4;          // tables T0..T3 (TREAD), the program's own data
@@ -115,6 +125,13 @@ enum Op : uint8_t {
     FROBOT,  // F d = F a, imm 0 every phase 0 (a robot), 1 every phase at random (a whisper)
     FVOCODE, // F d = F a whitened, then shaped by F imm's envelope (smoothed over K b bins): a spectral vocoder
     CONV,    // B d = B a through impulse imm (the program's irs): 64 points directly, the rest in partitions of 64
+    // ---- (version 4, spec 72) a per-sample region: the instructions between SAMPLE and END run a sample at a time, each
+    // sample through all of them before the next. Inside, a block register read before the region writes it reads what
+    // the region wrote there a sample ago (a one-sample delay: feedback, its start 0); one the region never writes reads
+    // its sample from outside. No native block, UP/DOWN, vector, spectrum, KEY or clock inside; a line used inside is used
+    // nowhere else. Each instruction inside costs its price plus REGION_STEP a sample, a scalar one too (it runs each sample)
+    SAMPLE,
+    END,
     OP_COUNT
 };
 
@@ -150,6 +167,7 @@ struct Prog {
     bool ok = false;
     int cost = 0;               // DSP-88 cycles a sample
     bool vec = false;           // it uses the vector registers (made when it loads)
+    bool region = false;        // (version 4) it has a SAMPLE region
     uint64_t hash = 0;
     std::string error;
 };
@@ -160,14 +178,25 @@ int nativeCost(const std::string& name);
 // the insert a native block's name is (INS_*), and its mode ("FILTER:2": 2), or -1
 int nativeType(const std::string& name, int* mode = nullptr);
 
-// the scalar registers a program of a version may use (64 in version 1, 128 from version 2)
-inline int nkOf(int version) { return version >= 2 ? NK : NK1; }
+// the scalar registers a program of a version may use (64 in version 1, 128 in 2 and 3, 192 from 4), its lines and length
+inline int nkOf(int version) { return version >= 4 ? NK : version >= 2 ? NK3 : NK1; }
+inline int nlineOf(int version) { return version >= 4 ? NLINE : NLINE3; }
+inline double lineSecsOf(int version) { return version >= 4 ? LINE_SECS : LINE_FREE; }
+inline int maxCodeOf(int version) { return version >= 4 ? MAXCODE : MAXCODE3; }
+// (version 4) is scalar register x an input (read-only): P1..P4, SR, BPM, 1/SR, POS, P5..P16
+inline bool isInput(int x) { return x < KIN || (x >= KP5 && x < KP5 + NKNOB - 4); }
+// the price of a program's line memory, secs in all: nothing for the first LINE_FREE seconds, a cycle each LINE_STEP after
+inline int linePrice(double secs) { return secs > LINE_FREE + 1e-9 ? int((secs - LINE_FREE) / LINE_STEP - 1e-9) + 1 : 0; }
 
 // (52, LIVE) can a voice design's program run per voice: verified, no delay lines, no native blocks, no vectors, no frames
-inline bool liveOk(const Prog& p) { return p.ok && p.lines.empty() && p.natives.empty() && !p.vec && p.frames.empty() && p.irs.empty(); }
+// and no SAMPLE region (a voice runs a sample a call already), and short enough for the room each voice keeps
+inline bool liveOk(const Prog& p) { return p.ok && p.lines.empty() && p.natives.empty() && !p.vec && p.frames.empty() && p.irs.empty() && !p.region && p.code.size() <= size_t(MAXLIVE); }
 // a vector instruction's lanes (each instruction's, by verify's count; 0 for the rest), and the words of memory it keeps
 int vecLanes(const Prog& p, std::vector<uint8_t>& lanes);
 int vecState(const Ins& in, int lanes);
+
+// (version 4) the block registers an instruction reads (rd, up to 5) and writes (wr, up to 1): a region's copies
+void blockAccess(const Ins& in, int* rd, int& nr, int* wr, int& nw);
 
 // read a program from its JSON ({ mc, name, lines, init, natives, code: [[op, d, a, b, imm, f], ...] }) and verify it
 Prog fromJson(const Json& j);

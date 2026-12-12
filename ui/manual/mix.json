@@ -102,7 +102,7 @@
     {
       "name": "CHAIN",
       "where": "the bar over the effects",
-      "text": "REVERB LAST is lit while the reverbs come last in the chain; once you set the order by hand, press it to put them last again. DSP-88 REV C switches to a lusher SHIMMER and ENSEMBLE (older songs stay on rev B). DSP shows how busy the effects chip is.",
+      "text": "The chain runs A, B, C, the reverb in C. REVERB LAST puts the reverbs last after you move them; it is lit while they are. DSP-88 REV C switches to a lusher SHIMMER and ENSEMBLE (older songs stay on rev B). DSP shows how busy the effects chip is.",
       "cmds": ["fx.reverbLast", "machine.dsp"]
     },
     {

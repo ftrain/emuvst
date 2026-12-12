@@ -272,24 +272,32 @@ echo goes through the echo and on into the reverb after it. The engine (Process.
 adds each one's output into the next one's input with the feed ramped across the block, and then adds every slot's return
 into the mix in slot order (A, B, C), as it always did: with no feed, any order is the same sum, bit for bit.
 
-- **Reverbs last.** HALL, PLATE, ROOM, GATED, SHIMMER and REVERSE are reverbs (`isReverbFx`, `M.REVERB_FX`); the order
-  with them last is the others in their order, then the reverbs in theirs (`reverbLastOrder`, `M.fxReverbLast`). It is
-  applied unless the order was set by hand (`song.fxPin`): a new song (`M.initSong`: PING-PONG feeding the HALL 35, the
-  hall last), the band's builds, JOURNEYs and MORE LIKE (`B.chainFx`: a delay with a reverb after it feeds it 30; the
-  DSP-88 rev C), and on the screen a slot's type, a preset or INIT. Dragging a slot (or its arrows) sets the order and
-  pins it; REVERB LAST unpins and sorts.
-- **Old songs.** A song from before the chain has no `feed` (0) and no `fxOrder` (A B C) and loads as it was. Would
-  re-ordering an old song's slots change its sound? Not while its feeds are 0: the slots' inputs are the tracks' sends
-  alone, and the returns are added in slot order whatever the chain's order, so `s88fxchain` renders every demo song with
-  its slots re-ordered and gets the same samples, bit for bit. A screen edit of an old song's slot type sorts its reverbs
-  last for that reason without changing what it plays; a feed is only ever set by hand or by a new song. Every golden render
-  is unchanged.
+- **A, B, C, the reverb in C** (2026-12-12). Paul: *"We need to put effects in this order: A, B, C. With C defaulting to
+  the reverb."* The chain runs A B C unless it was set by hand, and every default puts the reverb in C, so it plays last
+  where it sits: a new song (`M.initSong`: PING-PONG in A feeding the HALL in C 35, B OFF; the screen's EMPTY SONG,
+  `A.INIT.song`: the dotted ECHO in A, ENSEMBLE in B, the HALL in C), the demo song, the band's builds, JOURNEYs and MORE
+  LIKE (the band writes its reverb, delay and colour in A, B, C and hands them over moved, `B.moveSlots(song,
+  B.BAND_SLOTS)`: the delay in A, the colour in B, the reverb in C, the sends, lanes and routes that name a slot with
+  them; then `B.chainFx`: a delay with a reverb after it feeds it 30; the DSP-88 rev C), and every demo song. Nothing
+  re-orders the chain on its own: a slot's type, a preset or INIT on the screen changes that slot alone. Dragging a slot
+  (or its arrows) sets the order (`song.fxOrder`, `song.fxPin` marks it as set by hand); REVERB LAST, pressed, puts the
+  reverbs last (HALL, PLATE, ROOM, GATED, SHIMMER, REVERSE and SPRING: `isReverbFx`, `M.REVERB_FX`; the others in their
+  order, then the reverbs in theirs: `reverbLastOrder`, `M.fxReverbLast`), lit while they are. Until then (from
+  2026-12-06) the reverb sat in A and the order was sorted to put it last, so the chain read B C A.
+- **Old songs.** A song from before the chain has no `feed` (0) and no `fxOrder` (A B C) and loads as it was; one from
+  before 2026-12-12 keeps the order it saved (its reverb in A, the chain B C A). Would re-ordering an old song's slots
+  change its sound? Not while its feeds are 0: the slots' inputs are the tracks' sends alone, and the returns are added
+  in slot order whatever the chain's order, so `s88fxchain` renders every demo song with its slots re-ordered and gets
+  the same samples, bit for bit. Moving the demo songs' reverbs from A to C (their sends with them) changes only the
+  order the three returns are added in: added in the old order the songs render as before, bit for bit; added A B C the
+  goldens moved by that rounding carried through the master (at most -56 dBFS a sample). CHANT + BEAT's TAPE ECHO now
+  feeds the SHIMMER in B before the HALL in C (it fed the HALL).
 - **FEED A, FEED B, FEED C** are destinations (TRACK/MIX, appended after the pads so every index before holds): a route or
   a lane on any track moves the song's feed (the moves of several tracks add). The status says the feeds as heard
   (`feedNow`).
 - **The screen** (MIX, both screens): the three EFFECT panels in the chain's order, each still named for its slot and
   colour, a feed arrow and a FEED bar between each and the next (none after the last), drag a panel's title (or its up
-  and down arrows) to reorder, and a CHAIN row: REVERB LAST, the DSP-88 revision, the DSP-88's load. LO-RES: the chain in
+  and down arrows) to reorder, and a CHAIN row: REVERB LAST (pressed: the reverbs last), the DSP-88 revision, the DSP-88's load. LO-RES: the chain in
   one row with up and down, the feed under it, the same CHAIN controls. No knobs anywhere.
 - **SMART MIX** reckons the sends with the feeds' reach (`fxReach`, `fxReturnPower` in Model.h: a send into slot k reaches
   slot j by the product of the feeds' squares between them), its only change (two lines in SmartMix.cpp); with no feeds it
@@ -1957,7 +1965,7 @@ the genre's name or family; none: the producer's rules alone). Each profile:
 ```
 { id, match, src ('ours' or the Stellate rule it follows), note,
   roleDb: { drums, bass, keys, pad, lead, voice },     // dB against the role's own level; also roleTargetsDb (SMART MIX)
-  drums: { space: 'HALL'|'ROOM'|'GATED'|'PLATE', size, preDelay, send,   // their own space on send C, how much they send
+  drums: { space: 'HALL'|'ROOM'|'GATED'|'PLATE', size, preDelay, send,   // their own space on send B, how much they send
            parallel, punch, tape,                       // COMPRESSOR's parallel mix, TRANSIENT's attack, tape (crusher)
            width, toms, cymbals },                      // the kit's spread (x), the toms' and cymbals' prominence (dB)
   space: { reverb: { type, p, ret }, delay: { type, div, p, ret } | null, wet: { bass, keys, pad, lead, voice } },
@@ -1968,7 +1976,7 @@ Profiles: POST-ROCK (huge drums in a hall, guitars and drums up front, the voice
 guitars into a shimmer, the voice buried: ours with Stellate's WASH amp), 80S POP (a GATED drum room, punchy compressed
 drums, the voice forward: ours), HIP-HOP (kick and bass dominant, dry crushed drums, tape: Stellate's boom bap master
 words + ours), AMBIENT (pads forward, drums small and far: Stellate's drift + ours), JAZZ (natural, little processing:
-Stellate's jazz master words + ours). Send C becomes the drums' space where a profile applies; the density budget
+Stellate's jazz master words + ours). Send B becomes the drums' space where a profile applies; the density budget
 leaves a profiled genre's space as designed. Post-rock and shoegaze bands play a pick bass and a clean guitar or a
 shoegaze wall rather than an upright and strings.
 
@@ -3029,7 +3037,7 @@ to use the machine (tools/make_songs.js `river`, then `riverPost` after the engi
   pitch (its pitch centre, measured: 142.1 Hz, C#3 and 43 cents). Now it is a strike: decay 1.5 s to nothing inside its
   length, 6 dB lower, a 12 dB high-pass at about 120 Hz under the bass, tuned 57 cents up to D, the song's root. It
   plays a step at phrase starts only: the intro's first bar every other loop (a SUB), the end of a build, the fills, the
-  last hit; there SEND A is thrown up for a beat (a lane) so it blooms in the hall behind the band. The kits' sampled pads
+  last hit; there SEND C is thrown up for a beat (a lane) so it blooms in the hall behind the band. The kits' sampled pads
   whose recordings stop before they die away (GONG, CYMBAL, ORCH HAT: `SHOT_DECAY` in tools/make_presets.js) decay inside
   their length the same way. SMART MIX reads a sample's loudest 400 ms and its operator's envelope, bounded by the
   sample's length, so its figure for the old gong (2 s at full level) was what played; with the decay it follows the decay.
@@ -3043,11 +3051,11 @@ to use the machine (tools/make_songs.js `river`, then `riverPost` after the engi
 - **PAD**: the cube on one voice, not a unison of four (the budget's choice); its TABLE Y lane closes the filter over the
   swell; EQ out of the bass's way.
 - **TEXTURE + RISER**: the drips, and in the builds (where the drips rest) sound 1, the RISER, its CUTOFF opening.
-- **LEAD**: echo throws at the hook's phrase ends (SEND B), the high hook a little brighter as it goes.
+- **LEAD**: echo throws at the hook's phrase ends (SEND A), the high hook a little brighter as it goes.
 - **SINGER + GATE PAD**: the singer, and from the breakdown to the peak (where the singer rests) sound 1, the gated
   SUPERSAW (three and three saws, not seven and five; its release under the gate's: the budget's choice). The TRANCE GATE
   is the track's first insert, its mix 0 except where the gated chords play (an INSERT 1 MIX lane), with the gated
-  pad's sends there (SEND A, SEND B lanes); VOCAL LEVEL after it.
+  pad's sends there (SEND C, SEND A lanes); VOCAL LEVEL after it.
 - **CHOIR**: three singers, not four (the budget's choice); the breakdown's ooh swells and falls (a LEVEL lane from the
   track's own level); VOCAL LEVEL; a little air.
 
@@ -4539,7 +4547,7 @@ bus (Fx.cpp): the same code either way. Memory in `prepare()`; `process()` does 
   gooseneck, a spring's coil, a horn over its cabinet, a wah pedal, a swelling wave, a bulb, a mouth, an S struck
   through, the ring modulator's sign, four push buttons, a cassette, a tuning fork, a handset. HI-RES's pickers show them (LO-RES's only an icon with its 24 drawing).
 - **The band** (ui/stellate.js `fxPackSong`, in `B.build` after the layers, before the chain and the budget): a
-  DE-ESSER first on every singer; dub a SPRING on slot A and TAPE on the chords; surf a SPRING slot, a short tank
+  DE-ESSER first on every singer; dub a SPRING on slot C and TAPE on the chords; surf a SPRING slot, a short tank
   and a TREMOLO on the guitar; funk an auto-WAH on the chords and a slapped bass; a HARMONIZER on trance's lead (a
   fifth) and pop's (a third in the key), never a singer's; a ROTARY on a gospel (FAST) or jazz (SLOW) organ; a
   VOCODER on synth-pop and electro chords, its key the singer, else the drums; an EXCITER on the lead and the chords
@@ -9392,3 +9400,64 @@ on the beat and its smear, MULTIBAND flat and squeezing the band that is loud, t
 and its quiet part untouched, FREQ SHIFT's image and SPREAD, the omega function, DIODE CLIP's small-signal gain and
 ASYM's even harmonics; each finite under every setting, dry until made, the NATIVE blocks at price), tests/s88filters.cpp
 (the steep types' pass, edge and stop), tests/ui/design.js (the ISOLATOR flat and killing a band, the FDN 4's tail).
+
+## 72. Microcode version 4: SAMPLE regions, sixteen knobs, larger programs (2026-12-12)
+
+Plan steps 1k and 1m (docs/PLAN-MICROCODE-SPL.md). The DSP-88 runs its programs a chunk (64 samples) at a time, so
+before this section a loop in a program was always at least a chunk late, and a filter or string could only be a
+NATIVE block. A region runs a stretch of program one sample at a time, so its loops are one sample long.
+
+**SAMPLE ... END** (MicroProg.h ops `SAMPLE` and `END`, after CONV; the executor in Micro.cpp `exec`, its mirror
+in ui/os/core/micro.js `machine`, bit for bit). For each sample of the chunk:
+
+1. The block registers the region reads but never writes are copied in from that sample.
+2. The region's instructions run on one sample.
+3. The registers it writes are copied out to that sample.
+
+The region keeps its own value of each register between samples (and between chunks). So reading a register before
+the region writes it gives the region's own value one sample earlier: a one-sample delay anywhere, the feedback
+a zero-delay filter or a waveguide needs. The values start at 0 on reset, and a value that is no longer finite is zeroed
+with the rest at the periodic check. Scalars in a region run per sample too; a line (DTAP, DWRITE, DLOOP) read and
+written in a region moves a sample at a time.
+
+- **Price**: SAMPLE 4 cycles, END 0, and each instruction inside its own price plus 2 (`REGION_STEP`), scalars
+  included: hoisting does not apply inside.
+- **The verifier** refuses a region nested in another, an END without a SAMPLE and a SAMPLE without an END, a region
+  inside BUP .. BDOWN, and inside a region NATIVE, BUP/BDOWN, BSIDE/BCLOCK, the vector ops and the frame ops
+  (spectra, CONV). A line written or read in a region belongs to it: the same line in and out of a region is refused
+  ("A LINE IN AND OUT OF A SAMPLE REGION"). The block registers an instruction reads and writes (`blockAccess`, the
+  same in both: the operands and the registers named in an immediate's hex digits, BVCO's, the filters', BSEL's,
+  DLOOP's) decide what a region copies in and out.
+- A program with a region does not play as a LIVE voice (section 52).
+
+**DESIGN: Z1** (group TIME): one sample late. A cable loop through a Z1 compiles into a region holding the Z1s and
+every node that is both downstream of a Z1 and upstream of one. The nodes outside the loop run in chunks as before,
+the ones before it first and the ones after it last. NATIVE, KEY, SPECTRAL, IN and OUT nodes on such a loop are
+refused ("NATIVE ON A ONE-SAMPLE LOOP" and so on). A loop with no Z1 is still refused as before.
+
+**Version 4** (`VERSION` 4; versions 1 to 3 are read exactly as written, nothing renumbered; the compiler writes
+`mc: 4` only when a program needs it):
+
+- 16 knobs, not 4: P1..P4 stay at K0..K3, P5..P16 at K128..K139 (`KP5`, read-only inputs). A design's KNOB node
+  takes 1 to 16, DESIGN shows as many knobs as the design reads (4 at least), and a USER insert's card shows the knobs
+  past 4 under the names its design gives them, four to a row on HI-RES (INSERT SETTING up to 16). Knobs 5 to 16
+  start at 50. The engine's InsertSlot keeps 16, ramped as the first four (62.3); songs without them read 50.
+- 192 scalar registers (`NK`; 128 in version 3).
+- 8 delay lines (4 before), up to 25.6 seconds in all (6.4 before). The first 6.4 seconds are free, as before, and
+  each further 0.4 second costs one cycle a sample (`linePrice`).
+- 1024 instructions (256 before), 256 for a LIVE voice (`MAXLIVE`).
+
+**Factory designs** (OWN, tools/make_micro_ports.mjs, ui/micro/):
+
+- ZDF FILTER: a two-pole state-variable filter solved without delay, both channels in one region, its two states
+  fed back a sample. CUTOFF, RES, MODE (low, band, high, mixed outside the region) and DRIVE; 132 cycles.
+- PLUCKED STRING: a string from a short line inside a region, its loop averaged and damped. PITCH (or FOLLOW, the
+  track's note), DECAY and TONE; the input excites it; 118 cycles.
+
+Tests: tests/s88micro.cpp (spec 72: the region refusals; a one-pole loop of one sample matching the formula to the bit
+in chunks of 37; P5..P16 read and their writes refused, version 3 refusing them; lines priced past 6.4 s, version 3
+refusing them; 600 instructions in version 4 and not in 3; ZDF FILTER passing 100 Hz and stopping 5 kHz, HIGH the
+reverse, its resonance ringing; PLUCKED STRING at its pitch), tests/microops.test.mjs (the verifier's answers the
+same in core and engine; 150 random region programs with feedback, lines, DLOOP and 16 knobs matching to the bit; both
+designs on noise), tests/micro.test.mjs (a Z1 loop compiling to one region in version 4, bit for bit with the engine;
+NATIVE on a loop refused; KNOB 16), tests/ui/design.js (the OWN list).

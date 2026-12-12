@@ -960,19 +960,26 @@ module.exports = (H, assert) => {
     assert.strictEqual(JSON.stringify(M.song), before, 'one undo restores the song');
   };
 
-  // the DSP-88's chain (docs/STELLATE88.md 3.1): the order, the reverbs last unless pinned, the feeds, the revision, WIDTH
-  T['MIX: the effects chain: reverbs last unless pinned, a drag reorders (one undo), FEED, REV C, WIDTH'] = async () => {
+  // the DSP-88's chain (docs/STELLATE88.md 3.1): A B C, the reverb in C; the order only by hand; the feeds, the revision, WIDTH
+  T['MIX: the effects chain: A B C with the reverb in C, a type kept in place, a drag reorders (one undo), FEED, REV C, WIDTH'] = async () => {
     const saved = json(), set = (fx, o) => { V.setSong(Object.assign(JSON.parse(saved), { fx, fxOrder: o.order, fxPin: o.pin || 0 })); H.frames(1); };
     const slot = (type, feed) => ({ type, p: [50, 50, 50, 50], ret: 60, sync: 0, div: 0, feed: feed || 0 });
-    // a type set on an unpinned song: the reverb goes last
+    // a new song (both of them): the echo in A, the hall in C, the chain A B C
+    for (const s of [window.S88App.INIT.song(), M.initSong()]) {
+      assert.deepStrictEqual(M.fxOrderOf(s), [0, 1, 2], 'a new song plays A B C'); assert(!s.fxPin, 'nothing set by hand');
+      assert(/ECHO|PING-PONG/.test(s.fx[0].type) && s.fx[2].type === 'HALL', 'the echo in A, the hall in C: ' + s.fx.map(f => f.type).join(' '));
+    }
+    // a type set: the slot alone, the order as it was
     set([slot('OFF'), slot('ECHO'), slot('OFF')], { order: [0, 1, 2] });
     C.exec('fx.type', { k: 0, value: D.FX_TYPES.indexOf('HALL') });
-    assert.deepStrictEqual(M.song.fxOrder, [1, 2, 0], 'HALL after ECHO (and after the OFF slot: the reverbs last)');
-    V.undo(); assert.strictEqual(M.song.fx[0].type, 'OFF', 'one undo'); assert.deepStrictEqual(M.fxOrderOf(M.song), [0, 1, 2], 'and the order with it');
-    // pinned: the order stays
-    set([slot('OFF'), slot('ECHO'), slot('OFF')], { order: [0, 1, 2], pin: 1 });
-    C.exec('fx.type', { k: 0, value: D.FX_TYPES.indexOf('PLATE') }); assert.deepStrictEqual(M.song.fxOrder, [0, 1, 2], 'pinned: kept');
-    C.exec('fx.reverbLast'); assert.deepStrictEqual(M.song.fxOrder, [1, 2, 0]); assert.strictEqual(M.song.fxPin, 0, 'REVERB LAST unpins');
+    assert.strictEqual(M.song.fx[0].type, 'HALL'); assert.deepStrictEqual(M.fxOrderOf(M.song), [0, 1, 2], 'a reverb in A stays first: nothing re-orders the chain');
+    V.undo(); assert.strictEqual(M.song.fx[0].type, 'OFF', 'one undo');
+    C.exec('fx.type', { k: 2, value: D.FX_TYPES.indexOf('PLATE') }); C.exec('fx.type', { k: 1, value: D.FX_TYPES.indexOf('FLANGER') });
+    assert.deepStrictEqual(M.fxOrderOf(M.song), [0, 1, 2], 'types changed: still A B C');
+    // REVERB LAST, by hand: sorts them, lit after
+    C.exec('fx.type', { k: 0, value: D.FX_TYPES.indexOf('HALL') });
+    assert(!C.get('fx.reverbLast').on(C.ctx()), 'a reverb in A, others after it: not lit');
+    C.exec('fx.reverbLast'); assert.deepStrictEqual(M.song.fxOrder, [1, 0, 2], 'the reverbs last'); assert.strictEqual(M.song.fxPin, 1, 'set by hand'); assert(C.get('fx.reverbLast').on(C.ctx()), 'lit');
     // reorder by dragging a panel's title (and by its arrows): pinned, one undo
     set([slot('HALL'), slot('ECHO', 40), slot('SHIMMER')], { order: [1, 0, 2] });
     H.page('mix');

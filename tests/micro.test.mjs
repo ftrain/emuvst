@@ -77,9 +77,9 @@ refused(G({ i: ['IN'], o: ['OUT'], g: ['GAIN'] }, [['i', 'L', 'g', 'gain'], ['g'
 {
   const nodes = { i: ['IN'], o: ['OUT'] }, wires = [];
   let last = ['i', 'L'];
-  for (let k = 0; k < 5; ++k) { nodes['d' + k] = ['DELAY', { max: 0.5 }]; wires.push([last[0], last[1], 'd' + k, 'in']); last = ['d' + k, 0]; }
+  for (let k = 0; k < 9; ++k) { nodes['d' + k] = ['DELAY', { max: 0.5 }]; wires.push([last[0], last[1], 'd' + k, 'in']); last = ['d' + k, 0]; }
   wires.push([last[0], last[1], 'o', 'L']);
-  refused(G(nodes, wires), /FOUR DELAYS/, 'refused: five delays');
+  refused(G(nodes, wires), /EIGHT DELAYS/, 'refused: nine delays');
   const many = { i: ['IN'], o: ['OUT'] }, w2 = [];
   last = ['i', 'L'];
   for (let k = 0; k < 160; ++k) { many['f' + k] = ['LOWPASS']; w2.push([last[0], last[1], 'f' + k, 'in']); last = ['f' + k, 0]; }
@@ -118,7 +118,7 @@ refused(G({ i: ['IN'], o: ['OUT'], g: ['GAIN'] }, [['i', 'L', 'g', 'gain'], ['g'
   const key = Float32Array.from({ length: 9600 }, (_, i) => 0.3 * (((i * 110 / 48000) % 1) * 2 - 1));
   const deaf = own.filter(([n, f]) => { const v = MC.verify(f); if (JSON.stringify(MC.OWN[n]) !== JSON.stringify(f) || !v.ok || v.cost > 1000 || f.knobs.length !== 4 || f.defaults.length !== 4) return true;
     return [key, null].some(k => { const m = MC.machine(f, 48000); m.setSide(k); m.setTrack(57, true); const r = m.run(sig, sig, f.defaults, 120, 0, 120 / 15 / 48000); let e = 0; for (let i = 0; i < r.L.length; ++i) { if (!Number.isFinite(r.L[i] + r.R[i])) return true; e += r.L[i] * r.L[i]; } return e < 1; }); });
-  check(own.length === 2 && !deaf.length, 'the factory\'s own (S88Micro.OWN): ' + own.map(([n, f]) => n + ' ' + MC.verify(f).cost).join(', ') + ', each verified under 1000 cycles, heard on a KEY and without' + (deaf.length ? ': not ' + deaf.map(w => w[0]).join(', ') : ''));
+  check(own.length === 4 && !deaf.length, 'the factory\'s own (S88Micro.OWN): ' + own.map(([n, f]) => n + ' ' + MC.verify(f).cost).join(', ') + ', each verified under 1000 cycles, heard on a KEY and without' + (deaf.length ? ': not ' + deaf.map(w => w[0]).join(', ') : ''));
   {
     const p = { mc: 2, code: [['KSET', 8, 0, 0, 4], ['BCLOCK', 2, 0, 8, 0], ['BSIDE', 3, 0, 0, 0], ['BMOV', 0, 2], ['BMOV', 1, 3]] }, m = MC.machine(p, 48000), inc = 120 / 15 / 48000, z = new Float32Array(1000);
     m.setSide(Float32Array.from({ length: 1000 }, (_, i) => i / 1000));
@@ -300,6 +300,22 @@ check(high.every((x, i) => x === again[i]), 'and the same, bit for bit, played a
     if (!a.ok || !b || !b.ok || a.cost !== b.cost) bad.push('CONV at ' + secs + ' s: ' + a.cost + ' against ' + (b && b.cost)); else ++n;
   }
   check(!bad.length && n > 40, n + ' frame instructions priced the same in the core and the engine' + (bad.length ? ': ' + bad.join('; ') : ''));
+}
+
+// ---- (spec 72) Z1: a loop through one sample, the nodes on it compiled into a SAMPLE region; a knob past P4 (K128 on)
+{
+  const g = G({ i: ['IN'], o: ['OUT'], a: ['ADD'], g: ['GAIN', { amt: 0.5 }], z: ['Z1'], h: ['GAIN', { amt: 2 }] },
+    [['i', 'L', 'a', 'a'], ['a', 0, 'g', 'in'], ['g', 0, 'z', 'in'], ['z', 0, 'a', 'b'], ['a', 0, 'h', 'in'], ['h', 0, 'o', 'L'], ['z', 0, 'o', 'R']]);
+  const r = MC.compile(g), x = Float32Array.from({ length: 300 }, (_, i) => Math.fround(Math.sin(i * 0.3)));
+  const y = r.ok ? MC.machine(r.prog, 48000).run(x, x, [50, 50, 50, 50]) : null;
+  let v = 0, same = !!y; for (let i = 0; y && i < 300; ++i) { const was = v; v = x[i] + 0.5 * v; same = same && Math.abs(y.L[i] - 2 * v) < 1e-5 && Math.abs(y.R[i] - 0.5 * was) < 1e-5; }
+  const names = r.ok ? r.prog.code.map(c => c[0]) : [];
+  check(r.ok && r.prog.mc === 4 && names.filter(n => n === 'SAMPLE').length === 1 && names.indexOf('END') > names.indexOf('SAMPLE') && same,
+    'Z1: a loop through one sample compiles into a SAMPLE region (version 4) and plays y = x + y/2 a sample late; what it feeds outside reads it after');
+  refused(G({ i: ['IN'], o: ['OUT'], a: ['ADD'], n: ['NATIVE'], z: ['Z1'] }, [['i', 'L', 'a', 'a'], ['a', 0, 'n', 'L'], ['a', 0, 'n', 'R'], ['n', 0, 'z', 'in'], ['z', 0, 'a', 'b'], ['a', 0, 'o', 'L']]), /NATIVE ON A ONE-SAMPLE LOOP/, 'refused: a machine block on a one-sample loop');
+  const k = MC.compile(G({ i: ['IN'], o: ['OUT'], k: ['KNOB', { knob: 15, lo: 0, hi: 1 }], g: ['GAIN'] }, [['i', 'L', 'g', 'in'], ['k', 0, 'g', 'amt'], ['g', 0, 'o', 'L']]));
+  const ky = k.ok ? MC.machine(k.prog, 48000).run([1], [1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 25]) : null;
+  check(k.ok && k.prog.mc === 4 && ky && Math.abs(ky.L[0] - 0.25) < 1e-6 && /P16/.test(MC.listing(k.prog).join(' ')), 'KNOB 16: P16 read in K139 (version 4): ' + (ky && ky.L[0]));
 }
 
 process.exit(failures ? 1 : 0);
