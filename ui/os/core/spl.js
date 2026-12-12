@@ -52,28 +52,47 @@
   const RE_NUM = /(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/iy, RE_ID = /[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*/y, RE_DOT = /\.([A-Za-z_][A-Za-z0-9_]*)/y, RE_OP = /==|!=|<=|>=|[-+*/%<>()=,\[\]{}:]/y;
   /** @param {RegExp} re @param {string} s @param {number} i */
   const at = (re, s, i) => { re.lastIndex = i; return re.exec(s); };
+  // (a line's words kept by its text, as read: a line met again, in a library or a script, a later run or the same
+  // file again, is not read again. Words are never changed once made; a line that fails is not kept, so it says where)
+  const TOKS = new Map(), MAX_TOKS = 16384;
   /** @param {string} s @param {number} line */
   function tokens(s, line) {
+    let tk = TOKS.get(s);
+    if (tk) return tk;
+    tk = lex(s, line);
+    if (TOKS.size >= MAX_TOKS) TOKS.clear();
+    TOKS.set(s, tk);
+    return tk;
+  }
+  // a character's kind, by its code: 1 a digit, 2 a letter or _, 3 space; the rest by what they are
+  const CK = new Uint8Array(128);
+  for (let c = 48; c < 58; ++c) CK[c] = 1;
+  for (let c = 65; c < 91; ++c) { CK[c] = 2; CK[c + 32] = 2; }
+  CK[95] = 2; CK[32] = 3; CK[9] = 3; CK[13] = 3;
+  /** a line read into words (by the first character's kind, then the sticky patterns) @param {string} s @param {number} line */
+  function lex(s, line) {
     const out = []; let i = 0;
     const err = (/** @type {string} */ m) => { throw spErr(line, m); };
     while (i < s.length) {
-      const c = s[i];
-      if (c === ' ' || c === '\t' || c === '\r') { ++i; continue; }
-      if (c === '#') break;
-      if (c === '"') {
+      const cc = s.charCodeAt(i), kind = cc < 128 ? CK[cc] : 0;
+      if (kind === 3) { ++i; continue; }
+      if (cc === 35) break; // (#: a comment, to the end)
+      if (cc === 34) { // (a "string")
         let j = i + 1, v = '';
         while (j < s.length && s[j] !== '"') { if (s[j] === '\\' && j + 1 < s.length) { const e = s[j + 1]; v += e === 'n' ? '\n' : e === 't' ? '\t' : e; j += 2; } else v += s[j++]; }
         if (j >= s.length) err('A STRING NOT CLOSED'); out.push({ t: 'str', v }); i = j + 1; continue;
       }
-      const num = at(RE_NUM, s, i);
-      if (num) { out.push({ t: 'num', v: +num[0] }); i += num[0].length; continue; }
-      const id = at(RE_ID, s, i);
-      if (id) { out.push({ t: 'id', v: id[0] }); i += id[0].length; continue; }
-      const dot = at(RE_DOT, s, i); // (a part after ']' or ')': song.tracks[0].name)
-      if (dot) { out.push({ t: 'dot', v: dot[1] }); i += dot[0].length; continue; }
+      if (kind === 1 || (cc === 46 && i + 1 < s.length && CK[s.charCodeAt(i + 1)] === 1)) { // (a number: 4, 2.5, .5, 1e3)
+        const num = /** @type {RegExpExecArray} */ (at(RE_NUM, s, i)); out.push({ t: 'num', v: +num[0] }); i += num[0].length; continue;
+      }
+      if (kind === 2) { const id = /** @type {RegExpExecArray} */ (at(RE_ID, s, i)); out.push({ t: 'id', v: id[0] }); i += id[0].length; continue; }
+      if (cc === 46) { // (a part after ']' or ')': song.tracks[0].name)
+        const dot = at(RE_DOT, s, i);
+        if (dot) { out.push({ t: 'dot', v: dot[1] }); i += dot[0].length; continue; }
+      }
       const op = at(RE_OP, s, i);
       if (op) { out.push({ t: 'op', v: op[0] }); i += op[0].length; continue; }
-      err('WHAT IS ' + c + '?');
+      err('WHAT IS ' + s[i] + '?');
     }
     return out;
   }
