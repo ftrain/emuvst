@@ -522,14 +522,14 @@ function bar(p, x, y, w, h) {
   const put = (/** @type {{ s: number, n: number, l?: number }} */ n, /** @type {string} */ col) => G.fill(x + n.s * sx, y + 2 + (hi - n.n) * ry, Math.max(2, (n.l || 1) * sx - 1), Math.max(2, ry - 1), col);
   ins.forEach(n => put(n, 'g5')); outs.forEach(n => put(n, 'amber'));
 }
-// a mangle's block of formulas, its lines wrapped to the panel (kept until the patch changes)
-/** @type {WeakMap<object, { w: number, name: string, lines: string[] }>} */
+// a mangle's block of formulas (as its script wrote it, comments too, where one did), its lines wrapped to the panel (kept until the patch changes)
+/** @type {WeakMap<object, { w: number, name: string, spl?: string, lines: string[] }>} */
 const written = new WeakMap();
 /** @param {MicroProg} p @param {number} w */
 function asWritten(p, w) {
-  const g = /** @type {MicroGraph} */ (p.graph), had = written.get(g); if (had && had.w === w && had.name === p.name) return had.lines;
-  const lines = window.S88Mangle.text(g, p.name, '', p.defaults).flatMap(l => G.wrap(l.trim(), w - 16, 'small').map((t, i) => (l.startsWith(' ') ? (i ? '    ' : '  ') : '') + t));
-  written.set(g, { w, name: p.name, lines }); return lines;
+  const g = /** @type {MicroGraph} */ (p.graph), had = written.get(g); if (had && had.w === w && had.name === p.name && had.spl === p.spl) return had.lines;
+  const lines = (p.spl ? p.spl.split('\n') : window.S88Mangle.text(g, p.name, '', p.defaults)).flatMap(l => G.wrap(l.trim(), w - 16, 'small').map((t, i) => (l.startsWith(' ') ? (i ? '    ' : '  ') : '') + t));
+  written.set(g, { w, name: p.name, spl: p.spl, lines }); return lines;
 }
 /** @param {MicroProg | null} p @param {number} x @param {number} y @param {number} w @param {number} h */
 function side3(p, x, y, w, h) {

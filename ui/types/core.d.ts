@@ -630,7 +630,7 @@ interface MicroNode { mod?: string; jin?: Record<string, string>; jout?: Record<
 interface MicroWire { from: string; out: string | number; to: string; in: string | number }
 interface MicroGraph { name?: string; knobs?: string[]; defaults?: number[]; /** (a picture design) its palette, 0..8 */ pal?: number; nodes: MicroNode[]; wires: MicroWire[] }
 /** a program as the engine reads it (src/stellate88/MicroProg.h), and what DESIGN keeps with it */
-interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]; lines: number[]; init: number[]; code: (string | number)[][]; graph?: MicroGraph; cost?: number; error?: string; tool?: string;
+interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]; lines: number[]; init: number[]; code: (string | number)[][]; graph?: MicroGraph; cost?: number; error?: string; tool?: string; /** the SPL block it was written as, comments too (kept until it is edited) */ spl?: string;
   natives?: string[]; /** (49.6) its spectra's sizes, its impulses [name, secs] */ frames?: number[]; irs?: [string, number][]; defaults?: number[]; ported?: string; /** (a voice design, 52) the print's gain, for LIVE */ gain?: number;
   /** (43.20) a picture design's program: its kind (GEN, FX, WIPE), palette and steps */
   pix?: number; kind?: string; pal?: number; px?: number[][];
@@ -709,7 +709,7 @@ interface S88NoteApi {
   compile(g: MicroGraph, name?: string): { ok: boolean; error: string; prog: (MicroProg & { kind: string; nm: number[][] }) | null };
   OWN: Record<string, { graph: MicroGraph; about: string; defaults: number[] }>;
   /** the machine's own written in SPL (55): CHORD, HARMONY, ROLL, ECHO, SPLIT */
-  PORTS: Record<string, { graph: MicroGraph; about: string; defaults: number[] }>;
+  PORTS: Record<string, { graph: MicroGraph; about: string; defaults: number[]; spl?: string }>;
 }
 declare var S88Note: S88NoteApi;
 /** SPL, the Stellate Programming Language (53): a host gives it the commands and the song */
@@ -735,5 +735,5 @@ interface S88SplApi {
 interface SplSession { vars: Map<string, any>; defs: Record<string, any>; loaded: Set<string>; rng: number }
 declare var S88Spl: S88SplApi;
 /** a mangle written in SPL (ui/os/core/spl-mangle.js, docs 55): a block of formulas read into MANGLER DESIGN's graph, and a graph written back as its block */
-interface S88MangleApi { READS: Record<string, string>; ENDS: string[]; FNS: Record<string, [string, number, number]>; read(name: string, makes: boolean, lines: { line: number, text: string }[], at: number): { name: string, about: string, makes: boolean, graph: MicroGraph }; calls(r: { name: string, about: string, makes: boolean, graph: MicroGraph }): any[][]; text(graph: MicroGraph, name: string, about?: string, defaults?: number[]): string[] }
+interface S88MangleApi { READS: Record<string, string>; ENDS: string[]; FNS: Record<string, [string, number, number]>; read(name: string, makes: boolean, lines: { line: number, text: string }[], at: number): { name: string, about: string, makes: boolean, graph: MicroGraph }; calls(r: { name: string, about: string, makes: boolean, graph: MicroGraph }, spl?: string): any[][]; text(graph: MicroGraph, name: string, about?: string, defaults?: number[]): string[] }
 declare var S88Mangle: S88MangleApi;

@@ -44,7 +44,8 @@
     : FUNCS.has(t.v) ? t.v.toUpperCase() + ' IS RESERVED (ONE OF SPL\'S OWN FUNCTIONS): PICK ANOTHER NAME' : '';
   // blocks written in a notation of their own (a MANGLE's formulas, os/core/spl-mangle.js): WORD NAME ... END, the lines
   // between kept as written and read by the block's reader into calls of a library's functions: { lib, calls: [[f, ...values]] }
-  /** @type {Record<string, { read: (head: any[], lines: { line: number, text: string }[], line: number) => { lib: string, calls: any[][] } }>} */
+  // (text: the block as written, the comment lines just above it to its END: what a design made by it shows as its SPL)
+  /** @type {Record<string, { read: (head: any[], lines: { line: number, text: string }[], line: number, text: string) => { lib: string, calls: any[][] } }>} */
   const BLOCKS = Object.create(null);
 
   // ---------------------------------------------------------------- the words of a line
@@ -250,7 +251,8 @@
         if (raw) {
           if (!/^\s*end\s*(#.*)?$/.test(lines[n])) { raw.lines.push({ line: n + 1, text: lines[n] }); continue; }
           const r = raw; raw = null; let made;
-          try { made = BLOCKS[r.word].read(r.head, r.lines, r.line); } catch (e) { const x = /** @type {any} */ (e); if (!x.line) x.line = r.line; throw x; }
+          const text = r.above.concat(r.lines.map((/** @type {{ text: string }} */ l) => l.text), [lines[n].replace(/\s+$/, '')]).join('\n');
+          try { made = BLOCKS[r.word].read(r.head, r.lines, r.line, text); } catch (e) { const x = /** @type {any} */ (e); if (!x.line) x.line = r.line; throw x; }
           if (!uses.includes(made.lib)) uses.push(made.lib);
           for (const [f, ...args] of made.calls) r.body.push({ k: 'expr', line: r.line, e: { k: 'call', f, args: args.map(v => ({ k: 'fn', f: 'copy', args: [{ k: 'lit', v }] })) } });
           continue;
@@ -270,7 +272,8 @@
         const name = (/** @type {any} */ t, /** @type {string} */ why) => { if (reserved(t)) throw spErr(line, reserved(t)); if (!t || t.t !== 'id' || t.v.includes('.')) throw spErr(line, why); return t.v; };
         const inLoop = () => stack.some(s => s.kind === 'loop'), inDef = () => stack.some(s => s.kind === 'def');
         if (kw('spl')) { if (n > 0 && root.length) throw spErr(line, 'SPL GOES ON THE FIRST LINE'); version = tk[1] && tk[1].t === 'num' ? tk[1].v : -1; if (version !== 1 && version !== 2) throw spErr(line, 'THIS MACHINE RUNS SPL 1 AND 2'); continue; }
-        if (w.t === 'id' && BLOCKS[w.v] && tk[1] && (tk[1].t === 'id' || tk[1].t === 'str')) { two('A ' + w.v.toUpperCase() + ' BLOCK'); raw = { word: w.v, head: tk.slice(1), lines: [], line, body: top.body }; continue; }
+        if (w.t === 'id' && BLOCKS[w.v] && tk[1] && (tk[1].t === 'id' || tk[1].t === 'str')) { two('A ' + w.v.toUpperCase() + ' BLOCK'); let a = n; while (a > 0 && /^\s*#/.test(lines[a - 1])) --a;
+          raw = { word: w.v, head: tk.slice(1), lines: [], line, body: top.body, above: lines.slice(a, n + 1).map(l => l.replace(/\s+$/, '')) }; continue; }
         if (kw('end')) { if (stack.length === 1) throw spErr(line, 'END WITH NOTHING TO END'); rest(tk.slice(1)); stack.pop(); continue; }
         if (kw('else')) { if (top.kind !== 'if' || top.inElse) throw spErr(line, 'ELSE WITHOUT IF'); rest(tk.slice(1)); top.inElse = true; top.body = top.node.no; continue; }
         // a reserved word set as if it were a name: break = 1
