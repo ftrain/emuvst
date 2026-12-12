@@ -30,6 +30,8 @@ interface Operator {
   sub: number; dens: number; pmod: number; partials: number[]; mangles?: any[]; sync?: number; ring?: number;
   /** ADD RESYNTH's analysis kept (spec 57.8); none: analysed as it plays */
   rs?: Resynth | null;
+  /** FM6 and FM4 (spec 70): the voice as its single-voice file's numbers */
+  fm?: number[];
   [k: string]: any;
 }
 /** ADD RESYNTH's analysis: a frame every hop ms, each partial's level 0..100 of g (a), its ratio to the sample's pitch (r), the noise n 0..100 */
@@ -248,8 +250,8 @@ interface S88Model {
   // sounds
   env(a: number, d: number, s: number, r: number): Env;
   morph(o?: Init): Morph;
-  OP_TYPE_DEFAULTS: Record<string, Record<string, number>>;
-  opTypeDefaults(type: string): Record<string, number>;
+  OP_TYPE_DEFAULTS: Record<string, Record<string, number | number[]>>;
+  opTypeDefaults(type: string): Record<string, number | number[]>;
   SING_DEFAULTS: Record<string, number>;
   op(o?: Init): Operator;
   patch(o?: Init): Patch;

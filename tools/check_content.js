@@ -11,7 +11,7 @@ const SAMPLES = new Set(J('samples.json').map(s => s.group));
 // (a card's samples count too: THE GM CARD's groups, there when a song puts the card in, section 58)
 for (const c of ['gm']) { const k = J('cards/' + c + '.json'); for (const g of k.programs.map(p => p.group).concat([k.drums.group])) SAMPLES.add(g); }
 const TABLES = new Set(J('tables.json').map(t => t.name));
-const OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'PHYS', 'ADD', 'SPECTRA', 'VECTOR', 'SPLICE', 'SHAPER', 'FORMANT', 'CHAOS'];
+const OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'PHYS', 'ADD', 'SPECTRA', 'VECTOR', 'SPLICE', 'SHAPER', 'FORMANT', 'CHAOS', 'FM6', 'FM4'];
 const FX = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER', 'REVERSE',
   'SPRING', 'HARMONIZER', 'ROTARY', 'SPACE', 'RESONATOR']; // (the effects pack's: section 37)
 const INSERTS = ['OFF', 'TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN', 'COMPRESSOR', 'TRANSIENT', 'FUZZ', 'DOUBLER',
@@ -103,10 +103,12 @@ function programming(e) {
   if (!ops.some(x => x.o.type !== 'DRUM' && x.o.keytrack)) return; // (unpitched: drums)
   const A = MM.ALGOS[p.algo], mods = ops.filter(x => !A.out.includes(x.i) && A.mods.some(m => m.includes(x.i)));
   const routes = (p.mod || []).filter(live);
-  const vel = routes.some(r => srcIs(r, 'VELOCITY')) || mods.some(x => x.o.vel > 0);
+  // (FM6 and FM4, spec 70: a whole voice in one operator, its own velocity sensitivities and envelopes in its numbers)
+  const fmv = ops.filter(x => (x.o.type === 'FM6' || x.o.type === 'FM4') && Array.isArray(x.o.fm)), fmVel = fmv.some(x => x.o.type === 'FM6' ? [0, 1, 2, 3, 4, 5].some(j => x.o.fm[j * 21 + 15] > 0) : [0, 1, 2, 3].some(j => x.o.fm[j * 13 + 9] > 0));
+  const vel = routes.some(r => srcIs(r, 'VELOCITY')) || mods.some(x => x.o.vel > 0) || fmVel;
   const wheel = routes.some(r => srcIs(r, 'MOD WHEEL'));
   const timbre = d => !['PITCH', 'BEND', 'VOICE PAN', 'VOICE VOLUME', 'PATCH LEVEL'].includes(dstName(d));
-  const env = (p.filter > 0 && p.fenv) || routes.some(r => srcIs(r, 'MOD ENV') && timbre(r.dst)) || mods.some(x => x.o.env.s < 100 || x.o.env.a >= 10);
+  const env = (p.filter > 0 && p.fenv) || routes.some(r => srcIs(r, 'MOD ENV') && timbre(r.dst)) || mods.some(x => x.o.env.s < 100 || x.o.env.a >= 10) || fmv.length > 0;
   if (!vel && !flat.vel) err(w, 'no velocity response (a VELOCITY route or a modulator with vel; or flat.vel and why)');
   if (['LEAD', 'PAD', 'STRINGS', 'BRASS', 'VOX'].includes(e.cat) && !wheel && !flat.wheel) err(w, 'a ' + e.cat + ' with no MOD WHEEL route (or flat.wheel and why)');
   if (['LEAD', 'BRASS', 'PLUCK'].includes(e.cat) && !env && !flat.env) err(w, 'a ' + e.cat + ' with no filter or brightness envelope (or flat.env and why)');

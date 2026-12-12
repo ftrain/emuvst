@@ -16,7 +16,8 @@ const NAMES = [
   'Elektron', 'Octatrack', 'Prophet(-5)?', 'Juno', 'Linn(Drum)?', 'CR-78', 'TR-808', 'TR-909', 'TB-303', 'DX7', 'PPG',
   'JP-8000', 'MPC60', 'SP-1200', 'S950', 'Emulator II', 'Solina', 'Hammond', 'Leslie', 'Rhodes', 'Wurlitzer', 'Steinway',
   'Lexicon 224', 'RMX16', 'Big Muff', 'Cry Baby', 'Mu-Tron', 'Brownface', 'DECtalk', 'Ableton', 'Strudel', 'Clavinet',
-  'Kawai', 'CP-70', 'SDD-320',
+  'Kawai', 'CP-70', 'SDD-320', 'TX81Z', 'DX(5|9|11|21|27|100)', 'TX(7|802|816)', 'VCED', 'VMEM', 'ACED', 'YM(2151|2414|2612|3812)',
+  'OPZ', 'OPM',
   // people, and techniques named for them
   'Szabo', 'Hubbard', 'Kraftwerk', 'Dilla', 'Prince-like', 'Gouraud', 'Catmull(-Rom)?', 'Bresenham', 'Newell', 'Chebyshev',
   'Lorenz', 'R[oö]ssler', 'H[eé]non', 'Karplus(-Strong)?', 'Schroeder', 'Kelly-Lochbaum', 'Liljencrants', 'Fant',

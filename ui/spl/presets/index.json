@@ -14,7 +14,7 @@
   "fx",
   "texture",
   "s84",
-  "chip"
+  "chip", "six-op", "four-op"
  ],
  "kits": [
   "init",

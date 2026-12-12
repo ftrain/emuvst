@@ -221,6 +221,7 @@
 //   M.midiPorts()  M.midiSetup({out, offset, clock, src, clockIn})  M.midiClock()   MIDI out and the clock (section 60):
 //                          the browser's devices; the setup (the clock's ports and the offsets go to the engine, midiOut;
 //                          src 1: MIDI clock in leads in a browser, the host in the plugin); the clock in's {lock, bpm, playing}
+//   M.midiSysex(bytes, port)  M.onMidiSysex   system-exclusive out and in (section 70: FM voices and banks)
 // =========================================================================================
 (function () {
 'use strict';
@@ -628,6 +629,10 @@ M.midiSetup = c => {
   return call('midiOut', { clock, offsets });
 };
 M.midiClock = () => (web && web.midiClock ? web.midiClock() : null);
+// system-exclusive (spec 70): a voice or a bank out to port 1..4's device (none: every output), how many it went to;
+// M.onMidiSysex, set by the screen, gets each that comes in
+M.midiSysex = (b, port) => (web && web.midiSysex ? web.midiSysex(b, port || 0) : 0);
+M.onMidiSysex = null;
 M.queuePattern = (t, p) => {
   if (!T.playing) { M.song.tracks[t].cur = p; M.commit(); }
   return call('queuePattern', t, p);

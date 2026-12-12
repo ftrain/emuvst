@@ -162,7 +162,7 @@ function operator(r, p) {
     // (spec 57) a kind's fields, from the engine's table (M.KINDS)
     const rsy = window.S88App.isResynth(/** @type {any} */ (op)); // (57.8: ADD on RESYNTH, what it kept and ANALYSE)
     if (rsy) rows.push(B('op.resynth', { k }, /** @type {any} */ (op).rs ? 'ANALYSE AGAIN' : 'ANALYSE: KEEP ITS PARTIALS', 'T_ADD'));
-    M.kindFields(op).forEach(q => rows.push(q[0] === 'partials' ? { h: 44, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => (rsy ? V.rsBox : V.partialsBox)(/** @type {any} */ (op), k, x, y, w, h, 'op' + t) } : q[0] === 'sample' ? B('lo.sheet', { kind: 'opSample', k }, q[1] + ' ' + D.sampleLabel(op), 'oSAMPLE') : q[0] === 'table' ? { pick: 'op.table', args: { k }, label: 'SET' } : opRow(k, q[0], q[1])));
+    M.kindFields(op).forEach(q => rows.push(q[0] === 'fm' ? B('lo.view', { page: 'sound', v: 'fm' }, 'EDIT ' + (window.S88Fm.name(t, V.fmVoice(/** @type {Operator} */ (op))) || q[1]), 'T_' + t) : q[0] === 'partials' ? { h: 44, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => (rsy ? V.rsBox : V.partialsBox)(/** @type {any} */ (op), k, x, y, w, h, 'op' + t) } : q[0] === 'sample' ? B('lo.sheet', { kind: 'opSample', k }, q[1] + ' ' + D.sampleLabel(op), 'oSAMPLE') : q[0] === 'table' ? { pick: 'op.table', args: { k }, label: 'SET' } : opRow(k, q[0], q[1])));
     const pitched = /** @type {any[]} */ (['FM', 'TABLE', 'PD', 'PLUCK']).includes(t) || !!M.KINDS[t] || (t === 'OSC' && (!noise || clocked));
     if (pitched) { ratio().forEach(x => rows.push(x)); rows.push(opRow(k, 'fine')); }
     if (t === 'SAMPLE') { // (section 31) COARSE beside FINE; ROOT; a chop's slice
@@ -204,6 +204,37 @@ LO.SHEETS.opSample = sh => { const gs = D.sampleGroups(), /** @type {LoItem[]} *
   D.sampleCats().forEach(cat => { const l = gs.filter(g => g.cat === cat); if (!l.length) return; items.push({ head: cat }); l.forEach(g => items.push({ label: g.group, hint: g.zones > 1 ? g.zones + ' ZONES' : '', cmd: 'op.sample', args: { k: sh.k, group: g.group }, on: D.sampleLabel(op) === g.group })); });
   return { title: 'OPERATOR ' + OPN[sh.k] + ': A SAMPLE', items }; };
 
+// ======================================================================= FM: an FM6 or FM4 operator's voice (spec 70)
+// its name, algorithm and feedback, the diagram; one operator at a time (1..6): its level, pitch, wave, envelope and
+// keyboard; then the LFO, and the files and MIDI. Every number is fm.value, a bar (or a choice)
+LO.opts['fm.value'] = a => { const op = V.patch().ops[a.k]; return op && V.fmIs(op) ? (V.fmOpts(op.type, a.i) || []).slice() : []; };
+LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { 'fm.wide': 'LO-RES shows an FM operator\'s voice as a view of its own (FM)', 'fm.view': 'LO-RES lists an operator\'s envelope and its keys one under the other' });
+/** @param {Rect} r @param {LoPage} p */
+function fmView(r, p) {
+  const b = LO.header(r, p), pt = V.patch(), cx = C.ctx(), k = V.fmK(cx), op = k >= 0 ? pt.ops[k] : null;
+  if (!op || k < 0) { LO.form('lo.fm', b, [{ text: 'NO FM6 OR FM4 OPERATOR IN THIS SOUND', col: 'g5' }, B('op.kind', { k: U.op | 0, type: 'FM6' }, 'MAKE ' + OPN[U.op | 0] + ' AN FM6', 'T_FM6'), B('op.kind', { k: U.op | 0, type: 'FM4' }, 'MAKE ' + OPN[U.op | 0] + ' AN FM4', 'T_FM4'), B('fm.import', {}, 'LOAD BANK', 'folder')]); return; }
+  const kind = op.type, fm = V.fmVoice(op), n = kind === 'FM6' ? 6 : 4, j = clamp(U.fmOp || 1, 1, n), g = (/** @type {string} */ key) => V.fmG(kind, key), a = (/** @type {string} */ key) => V.fmAt(kind, j, key);
+  const alg = fm[g('ALG')], col = 'op' + kind;
+  /** @param {number} i @param {string} [label] */
+  const nr = (i, label) => i < 0 ? null : V.fmOpts(kind, i) ? { pick: 'fm.value', args: { k, i }, label: label || V.fmLabel(kind, i) } : { bar: 'fm.value', args: { k, i }, label: label || V.fmLabel(kind, i), col, o: { fmt: V.fmFmt(kind, i) } };
+  const rows = /** @type {any[]} */ ([
+    { row: [B('fm.name', { k }, window.S88Fm.name(kind, fm) || 'NO NAME', null, { w: '2fr' }), B('lo.view', { page: 'sound', v: 'op' }, OPN[k] + ' ' + kind, 'T_' + kind)] },
+    nr(g('ALG')), nr(g('FB')),
+    { h: 64, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => V.fmDiagram(kind, alg, x, y, w, h, j) },
+    { row: Array.from({ length: n }, (_, i) => B('fm.op', { k, op: i + 1 }, String(i + 1), null, { on: j === i + 1, col: (window.S88Fm.ALGS[kind][alg] || { out: [] }).out.includes(i + 1) ? 'amber' : 'g12', ink: 'ink' })) },
+    { head: 'OPERATOR ' + j + ' · ' + window.S88Fm.freq(kind, fm, j) },
+    nr(a('LEVEL')), nr(a('MODE')), nr(a('COARSE')), nr(a('FINE')), nr(a('DETUNE')),
+  ]);
+  if (kind === 'FM6') { rows.push({ head: 'ITS ENVELOPE' }); ['R1', 'R2', 'R3', 'R4', 'L1', 'L2', 'L3', 'L4'].forEach(q => rows.push(nr(a(q)))); rows.push({ head: 'ITS KEYS' }); ['VEL', 'AMP MOD', 'RATE KEY', 'BREAK', 'L DEPTH', 'R DEPTH', 'L CURVE', 'R CURVE'].forEach(q => rows.push(nr(a(q)))); }
+  else { rows.push(nr(a('WAVE')), nr(a('RANGE')), { head: 'ITS ENVELOPE' }); ['ATTACK', 'DECAY 1', 'D1 LEVEL', 'DECAY 2', 'RELEASE', 'EG SHIFT'].forEach(q => rows.push(nr(a(q)))); rows.push({ head: 'ITS KEYS' }); ['VEL', 'AMP MOD', 'RATE KEY', 'LEVEL KEY', 'EG BIAS'].forEach(q => rows.push(nr(a(q)))); }
+  rows.push({ head: 'THE VOICE' });
+  (kind === 'FM6' ? ['TRNSP', 'OKS', 'LFW', 'LFS', 'LFD', 'PMD', 'AMD', 'PMS', 'LKS'] : ['TRPS', 'REV', 'LFW', 'LFS', 'LFD', 'PMD', 'AMD', 'PMS', 'AMS', 'SY']).forEach(q => rows.push(nr(g(q))));
+  if (kind === 'FM6') { rows.push({ head: 'PITCH ENVELOPE' }); for (let i = 0; i < 8; i++) rows.push(nr(126 + i)); }
+  rows.push({ head: 'FILES AND MIDI' }, { row: [B('fm.export', { k }, 'SAVE', 'save'), B('fm.exportBank', { k }, 'BANK', 'save'), B('fm.import', {}, 'LOAD', 'folder')] },
+    { row: [B('fm.send', { k }, 'SEND', 'play'), B('fm.listen', {}, 'LISTEN', 'rec', { on: !!U.fmListen, col: 'select' })] });
+  LO.form('lo.fm', b, rows.map(wide).concat(LO.audRows()));
+}
+
 // ======================================================================= ALGORITHM: the twelve as tiles
 /** @param {Rect} r @param {LoPage} p */
 function algorithm(r, p) {
@@ -239,7 +270,8 @@ LO.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tab: 'more', hi: 'sound', 
   views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'sound.gm', 'lo.sheet', 'program.keep', 'program.edit', 'program.remove'] },
     { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.*', 'lo.sheet', 'lo.card', 'mangle.*', 'aud.loop', 'aud.kind'] }, // (mangle.*: an operator's MANGLE tab)
     { key: 'algo', name: 'ALGO', covers: ['sound.algo'] },
+    { key: 'fm', name: 'FM', linked: true, parent: 'op', covers: ['fm.*', 'op.kind', 'aud.loop', 'aud.kind'] }, // (spec 70: an FM6 or FM4 operator's voice)
     { key: 'voice', name: 'VOICE', covers: ['patch.value', 'machine.dac', 'machine.led', 'track.dac', 'track.tuning', 'track.para', 'track.paraTrig'] },
     ...(LO.VOICE_VIEWS || [])], // (a VOICE operator's choir director: lo-voice.js)
-  draw(r, p) { const v = LO.viewOf('sound'); if (v === 'op') operator(r, p); else if (v === 'algo') algorithm(r, p); else if (v === 'voice') voice(r, p); else if (LO.voiceView && LO.voiceView(r, p, v)) { /* the choir director's */ } else main(r, p); } });
+  draw(r, p) { const v = LO.viewOf('sound'); if (v === 'op') operator(r, p); else if (v === 'algo') algorithm(r, p); else if (v === 'fm') fmView(r, p); else if (v === 'voice') voice(r, p); else if (LO.voiceView && LO.voiceView(r, p, v)) { /* the choir director's */ } else main(r, p); } });
 })();

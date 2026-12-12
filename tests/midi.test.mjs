@@ -139,5 +139,15 @@ const STEP = SR * 60 / 120 / 4; // frames a sixteenth: 6000
   io.setup({ src: 0 });
   check(posted.some(m => m.type === 'clock' && m.on === false), 'back to INTERNAL: the worklet is told');
 }
+// system-exclusive (spec 70): a voice in reaches the screen whole; one out goes to the port's device, or to every output
+{
+  const got = [], io = IO.create({ post() {}, call() {}, midi() {}, sysex: b => got.push(Array.from(b)), now: () => 0, frameOf: () => 0, msOf: () => 0 });
+  const a = access(); io.attach(a);
+  a.inputs.get('keys').onmidimessage({ data: new Uint8Array([0xF0, 0x43, 0, 0, 1, 0x1B, 5, 0xF7]), timeStamp: 1 });
+  check(got.length === 1 && got[0].length === 8 && got[0][0] === 0xF0, 'a system-exclusive message in: handed on whole');
+  io.setup({ out: ['synth', '', '', ''] });
+  check(io.sysex([0xF0, 1, 0xF7], 1) === 1 && a.sent.length === 1 && a.sent[0].id === 'synth', 'one out to port 1: its device alone');
+  check(io.sysex([0xF0, 1, 0xF7]) === 2, 'one out with no port: every output');
+}
 console.log(failures ? failures + ' FAILED' : 'all passed');
 process.exit(failures ? 1 : 0);

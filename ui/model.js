@@ -52,7 +52,7 @@ M.MEMORY = {
 // ======================================================================= tables
 // the ISD-88's operator types (spec section 1); `wave` means something per type (M.WAVE_NAMES)
 // (a version 3 song's MANGLE operator is no kind now: its chain is on the operator it acted on, M.opChainsV4)
-M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'PHYS', 'ADD', 'SPECTRA', 'VECTOR', 'SPLICE', 'SHAPER', 'FORMANT', 'CHAOS']; // (the last eight: M.KINDS)
+M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'PHYS', 'ADD', 'SPECTRA', 'VECTOR', 'SPLICE', 'SHAPER', 'FORMANT', 'CHAOS', 'FM6', 'FM4']; // (the last ten: M.KINDS)
 // OSC by number (8..10 not used; 11, 12 the STELLATE 84's other AND-ed waves; 13..28 the library, 29..38 the noises:
 // section 31, src/stellate88/Model.h's Wave)
 M.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'WHITE NOISE', 'METAL', '', '', '', 'PULSE&TRI', 'PULSE&TRI&SAW',
@@ -170,7 +170,7 @@ M.TMODES = ['POLY', 'MONO', '', 'DRUMS', 'AUDIO']; // by track.mode (2 is not us
 M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older song of more is folded: ui/os/doc/fold.js)
 // the budget (section 22; src/stellate88/Model.h): slots a sounding operator takes from the ISD-88's shared pool, by kind
 // (per unison voice, per singer), the pool, and the sample memory. EXPANDED is the memory card.
-M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 6, MANGLE: 0, PHYS: 4, ADD: 6, SPECTRA: 12, VECTOR: 4, SPLICE: 3, SHAPER: 2, FORMANT: 6, CHAOS: 2 }; // (MANGLE: version 3's, as the engine keeps it; no kind now)
+M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 6, MANGLE: 0, PHYS: 4, ADD: 6, SPECTRA: 12, VECTOR: 4, SPLICE: 3, SHAPER: 2, FORMANT: 6, CHAOS: 2, FM6: 4, FM4: 3 }; // (MANGLE: version 3's, as the engine keeps it; no kind now)
 // the synthesis kinds past DRUM (roadmap 1c, spec 57): the engine's table (src/stellate88/Kinds.cpp), held equal to it line
 // for line by tests/s88kinds.cpp (build/s88kinds --js prints these lines). A kind's `wave` is its model; a field is
 // [the operator's key, its label, its tip, the models that have it (bit m: model m; 0: all)]; uni: the models that take
@@ -185,6 +185,8 @@ M.KINDS = {
   SHAPER: { tip: 'Waveshaping: harmonic bars and drawn curves', cost: 2, models: ['HARMONIC', 'CURVE'], uni: 3, fields: [['partials', 'CURVE', 'HARMONIC: a bar a harmonic. CURVE: the transfer curve, drawn', 0], ['pos', 'DRIVE', 'How far the sine is pushed into the curve', 0], ['posY', 'ENV', 'The envelope pushes it further: brighter when louder', 0], ['posZ', 'BIAS', 'Pushed off centre: the even harmonics', 0]] },
   FORMANT: { tip: 'Formant waves: FOF, VOSIM, LPC', cost: 6, models: ['FOF', 'VOSIM', 'LPC', 'LPC SAMPLE'], uni: 3, fields: [['pos', 'VOWEL', 'The vowel, A E I O U', 5], ['pos', 'FORMANT', 'The formant, low to high', 2], ['pos', 'PLACE', 'Where in the sample. Move it to scrub', 8], ['posY', 'SIZE', 'The throat, big to small', 5], ['posY', 'PULSES', 'Pulses a period, 1 to 8', 2], ['posY', 'SPEED', 'How fast it moves through the sample. 0 holds one moment', 8], ['posZ', 'EDGE', 'Soft to buzzy', 3], ['posZ', 'BREATH', 'From a buzz to a whisper', 12], ['sample', 'SAMPLE', 'The speech the predictor follows', 8]] },
   CHAOS: { tip: 'Chaotic oscillators and maps', cost: 2, models: ['BUTTERFLY', 'SPIRAL', 'LOGISTIC', 'BOOMERANG'], uni: 0, fields: [['pos', 'CHAOS', 'From a steady orbit to chaos', 0], ['posY', 'SMOOTH', 'The steps of the map glided', 12]] },
+  FM6: { tip: 'Six-operator FM: 32 algorithms, its banks read', cost: 4, models: ['CLEAN', 'VINTAGE'], uni: 0, fields: [['fm', 'VOICE', 'The six operators: algorithm, envelopes, ratios, levels', 0], ['pos', 'BRIGHT', 'The modulators louder or softer: brighter or darker', 0], ['posY', 'TIME', 'Every envelope slower or faster', 0]] },
+  FM4: { tip: 'Four-operator FM: eight waves, its banks read', cost: 3, models: ['CLEAN', 'VINTAGE'], uni: 0, fields: [['fm', 'VOICE', 'The four operators: waves, envelopes, ratios, levels', 0], ['pos', 'BRIGHT', 'The modulators louder or softer: brighter or darker', 0], ['posY', 'TIME', 'Every envelope slower or faster', 0]] },
 };
 M.kindFields = op => { const kd = M.KINDS[(op || {}).type]; return kd ? kd.fields.filter(f => !f[3] || ((f[3] >> Math.min(op.wave | 0, kd.models.length - 1)) & 1)) : []; };
 for (const k of Object.keys(M.KINDS)) M.WAVE_NAMES[k] = M.KINDS[k].models;
@@ -760,7 +762,13 @@ M.morph = o => { const m = Object.assign({ on: 0, from: 0, stages: [{ to: 2, tim
 // what a new operator of a type starts with, over the defaults (the screen applies them when the type changes)
 M.OP_TYPE_DEFAULTS = { PD: { pos: 64 }, PLUCK: { pos: 90 }, DRUM: { pos: 64 },
   PHYS: { pos: 64, posY: 40 }, ADD: { pos: 64 }, SPECTRA: { posY: 64 }, VECTOR: { pos: 64, posY: 64 }, SPLICE: { pos: 40, posY: 90 }, SHAPER: { pos: 100 }, FORMANT: { posY: 64, posZ: 64 }, CHAOS: { pos: 30 } }; // (spec 54: Model.cpp applyTypeDefaults has the same)
-M.opTypeDefaults = type => Object.assign({}, M.OP_TYPE_DEFAULTS[type] || {});
+// FM6 and FM4's INIT voice (spec 70; src/stellate88/FmVoice.cpp's INIT6 and INIT4, ui/os/core/fm.js's INIT): one sine
+{ const name = [73, 78, 73, 84, 32, 86, 79, 73, 67, 69], op6 = (/** @type {number} */ ol) => [99, 99, 99, 99, 99, 99, 99, 0, 39, 0, 0, 0, 0, 0, 0, 0, ol, 0, 1, 0, 7];
+  const op4 = (/** @type {number} */ out) => [31, 31, 0, 15, 15, 0, 0, 0, 0, 0, out, 4, 3];
+  M.OP_TYPE_DEFAULTS.FM6 = { pos: 64, posY: 64, fm: /** @type {number[]} */ ([]).concat(op6(0), op6(0), op6(0), op6(0), op6(0), op6(99), [99, 99, 99, 99, 50, 50, 50, 50, 0, 0, 1, 35, 0, 0, 0, 1, 0, 3, 24], name) };
+  M.OP_TYPE_DEFAULTS.FM4 = { pos: 64, posY: 64, fm: /** @type {number[]} */ ([]).concat(op4(0), op4(0), op4(0), op4(90), [0, 0, 35, 0, 0, 0, 1, 2, 0, 0, 24, 0, 2, 0, 0, 40, 0, 0, 0, 50, 0, 0, 0, 50, 0], name,
+    [99, 99, 99, 50, 50, 50], Array(23).fill(0)) }; }
+M.opTypeDefaults = type => JSON.parse(JSON.stringify(M.OP_TYPE_DEFAULTS[type] || {}));
 // the singing voice's (section 21), as src/stellate88/Model.h has them (an older song's singer reads these)
 M.SING_DEFAULTS = { engine: 3, glottis: 0, len: 0, rd: 0.8, effort: 50, singRing: 15, open: 0, tongue: 0, nasal: 0, growl: 0, fry: 0, vibRate: 5.5, vibDelay: 250,
   vibReg: 60, scoop: 15, overshoot: 40, diction: 50, legato: 50, just: 0, scatter: 40, spread: 20, blend: 50, stage: 40, inhale: 0, whistle: 0, wharm: 8, shape: 50, vsq: 0 };

@@ -6,7 +6,9 @@
 //   S88MidiIO.create({ post(msg), call(cmd, ...args), midi(status, d1, d2), frameOf(ms), msOf(frame), now() })
 //     post: a message to the worklet; call: an engine command; midi: a channel message in; frameOf: the audio frame
 //     at a time of performance.now()'s; msOf: when a frame is heard, on that clock; now: that clock
-//   -> { attach(access), ports(), setup(cfg), fromWorklet(msg), input(id, bytes, ms), clock() }
+//   -> { attach(access), ports(), setup(cfg), fromWorklet(msg), input(id, bytes, ms), clock(), sysex(bytes, port) }
+//     (spec 70: a system-exclusive message in goes to o.sysex(bytes), when given; sysex sends one to port 1..4's
+//     device, or to every output when no port is set)
 (function (root) {
 'use strict';
 const PORTS = 4;
@@ -19,6 +21,7 @@ function create(o) {
   /** a message from a device: its bytes, its time (performance.now()'s) @param {string} id @param {ArrayLike<number>} d @param {number} ms */
   function input(id, d, ms) {
     const s = d[0] | 0;
+    if (s === 0xF0) { if (o.sysex) o.sysex(Uint8Array.from(d)); return; }
     if (s >= 0x80 && s < 0xF0) { o.midi(s, d[1] | 0, d[2] | 0); return; }
     if (cfg.src !== 1 || (cfg.clockIn && cfg.clockIn !== id)) return;
     if (s === 0xF8 || s === 0xFA || s === 0xFB || s === 0xFC || s === 0xF2) o.post({ type: 'clock', msgs: [[s, d[1] | 0, d[2] | 0, o.frameOf(ms)]] });
@@ -59,8 +62,17 @@ function create(o) {
       try { out.send(bytes, Math.max(now, at)); } catch (e) { /* the device went away */ }
     }
   }
+  /** a system-exclusive message out (a voice or a bank, spec 70): to a port's device, or to every output; how many
+   *  it went to @param {ArrayLike<number>} bytes @param {number} [port] */
+  function sysex(bytes, port) {
+    if (!access) return 0;
+    const id = port ? cfg.out[port - 1] : '', outs = /** @type {any[]} */ ([]);
+    if (id) { const p = access.outputs.get(id); if (p) outs.push(p); } else access.outputs.forEach((/** @type {any} */ p) => outs.push(p));
+    let n = 0; for (const p of outs) { try { p.send(Array.from(bytes)); n++; } catch (e) { /* no sysex on it, or gone */ } }
+    return n;
+  }
   return {
-    attach, input, setup, fromWorklet,
+    attach, input, setup, fromWorklet, sysex,
     ports: () => ({ inputs: access ? list(access.inputs) : [], outputs: access ? list(access.outputs) : [] }),
     clock: () => clockIn,
     config: () => cfg,

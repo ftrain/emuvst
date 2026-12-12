@@ -333,6 +333,8 @@ interface UiState {
   opTab?: Record<number, string>;
   /** VOICE: the operator shown wide, and on which track; the throat shown */
   voiceWide?: number; voiceWideT?: number; voiceThroat?: number; voiceValues?: number;
+  /** FM6 and FM4 (spec 70): the operator edited wide, on which track; the operator shown (1..6); MIDI in listened to */
+  fmWide?: number; fmWideT?: number; fmOp?: number; fmListen?: boolean; fmView?: number; fmCorner?: number;
   /** the blocks' channel (ui/os/app/blocks.js) and the video page's (ui/os/app/video.js) */
   channel?: Record<string, any>;
   vid?: { sel: number; view: number; fam: number; page: number; cue: number; full: number; box: number; clip: number; lib: number };
@@ -467,6 +469,39 @@ interface S88PNGApi {
   wav(pcm: Int16Array, rate: number): Uint8Array;
 }
 declare var S88PNG: S88PNGApi;
+
+// ======================================================================= fm.js: window.S88Fm, FM6 and FM4's bank files
+/** an algorithm: the operators modulating each (1-based), the carriers, feedback [from, to] */
+interface FmAlg { mods: number[][]; out: number[]; fb: [number, number] }
+/** a voice read from a file */
+interface FmVoiceFile { kind: string; name: string; fm: number[] }
+interface S88FmApi {
+  LEN: Record<string, number>;
+  ORDER4: number[];
+  MAX: Record<string, number[]>;
+  INIT: Record<string, number[]>;
+  AT: Record<string, Record<string, number>>;
+  ALGS: Record<string, FmAlg[]>;
+  opAt(kind: string, op: number): number;
+  xAt(op: number): number;
+  layout(kind: string, a: number): { x: number; y: number }[];
+  voice(kind: string, fm: ArrayLike<number> | null | undefined): number[];
+  name(kind: string, fm: ArrayLike<number>): string;
+  setName(kind: string, fm: number[], name: string): number[];
+  freq(kind: string, fm: ArrayLike<number>, op: number): string;
+  ratio4(crs: number, fine: number): number;
+  pack: Record<string, (v: ArrayLike<number>) => number[]>;
+  unpack: Record<string, (b: ArrayLike<number>, at?: number) => number[]>;
+  checksum(d: ArrayLike<number>): number;
+  single6(fm: number[], ch?: number): Uint8Array;
+  single4(fm: number[], ch?: number): Uint8Array;
+  single(kind: string, fm: number[], ch?: number): Uint8Array;
+  bank(kind: string, voices: (number[] | undefined)[], ch?: number): Uint8Array;
+  split(b: ArrayLike<number>): number[][];
+  parse(bytes: ArrayLike<number>): { voices: FmVoiceFile[]; errors: string[] };
+  looks(b: ArrayLike<number>): boolean;
+}
+declare var S88Fm: S88FmApi;
 
 // ======================================================================= theory.js: window.S88Chords, chord sequences
 

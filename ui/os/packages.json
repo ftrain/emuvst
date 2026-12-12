@@ -102,7 +102,7 @@
   {
    "name": "core",
    "dir": "core",
-   "about": "The machine's core: the command registry (every action as a command, C.describe and C.act for any surface), the screen's state store, the tables, the transport's statechart, the floppy PNG, instruments from files, files and presets.",
+   "about": "The machine's core: the command registry (every action as a command, C.describe and C.act for any surface), the screen's state store, the tables, the transport's statechart, the floppy PNG, FM voices as bank files, instruments from files, files and presets.",
    "exports": [
     "S88State",
     "S88D",
@@ -117,7 +117,8 @@
     "S88Pix",
     "S88Note",
     "S88Spl",
-    "S88Mangle"
+    "S88Mangle",
+    "S88Fm"
    ],
    "uses": [
     "engine",
@@ -138,6 +139,7 @@
     "spl.js",
     "spl-mangle.js",
     "png.js",
+    "fm.js",
     "instrument.js",
     "lib.js"
    ]
@@ -163,6 +165,7 @@
     "mix.js",
     "sound.js",
     "voice.js",
+    "fm.js",
     "table.js",
     "driver.js",
     "chip.js",
@@ -289,6 +292,7 @@
     "pages/v-place.js",
     "pages/v-help.js",
     "pages/v-voice.js",
+    "pages/v-fm.js",
     "pages/v-desk.js",
     "pages/v-mix.js",
     "pages/v-perform.js",
