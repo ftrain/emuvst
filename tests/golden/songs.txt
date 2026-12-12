@@ -7,7 +7,7 @@ band-afrobeat.json	1c15fb36637fdcab
 band-bossa.json	530f1f911357605d
 band-jazz.json	be44b4c8699c395a
 channel-88.json	36563e5a1edfb70c
-chant-beat.json	923fc5b3674c46e5
+chant-beat.json	4b86f5b36af58831
 choir.json	bbf4bab91ecb4088
 euclid.json	b196de213af3aa0a
 fifty-hertz.json	2db3c0d58c62f079
