@@ -32,6 +32,9 @@ In flight: phase 1's inserts, phase 2's small presets and phase 3's EMIT.
 | 1e | BSVF, BCOMB, BDIODE ops (one-sample zero-delay solvers, as BLADDER is): the filter library's state-variable, OTA, diode and comb types | 3 ops | L |
 | 1f | 2x oversampling around a block (UP/DOWN pair): FOLD 24, FUZZ, the drives | 2 ops, a cost rule | M |
 | 1g | TAPE, VINYL, VHS, LO-FI's wow | DRIFT, noise, short lines | M |
+| 1h | Programs hear the insert's KEY as a second input; a song-locked beat/bar phase; a band bank (N band-passes and followers in one op, a vector value): CHAOS VOCODER, BAND SHUFFLE | 3 ops, a vector kind | L (running) |
+| 1i | FFT frames: an FFT/IFFT pair on a hop, bins as vectors, per-bin ops (gain, freeze, blur, shift, morph two inputs, keep the loudest N): spectral freeze, blur, morph, robot, the native VOCODER's spectral twin | 2 ops plus bin ops, a cost rule per hop | L |
+| 1j | Convolution: a partitioned FFT convolution op over an impulse in RAM (a sample slot), short (cabinets, bodies, under 50 ms) in the cap, long (rooms, halls) as a NATIVE box with the same impulse format; impulses from the audio library | 1 op, 1 native, an impulse format | L |
 
 Stay native: HALL, PLATE, ROOM, SHIMMER, SPRING, VOCODER, REVERSE. They need more delay memory and FFT than the
 cap allows; they stay reachable as NATIVE boxes.
@@ -100,7 +103,8 @@ feedback at scale. Revisit after 1d and 1f.
 
 1. Now: 1a, 1b, 2a, 3a (running).
 2. Next: 2b, 3b-3d, 4a, 5a, 5b, 1c.
-3. Then the new ops in one batch: 1d, 1e, 1f, 4c, 3e.
+3. Then the new ops in one batch: 1d, 1e, 1f, 4c, 3e; 1h alongside (running).
+3b. Then the frame ops: 1i (FFT), then 1j (convolution), which reuses 1i's FFT.
 4. Then what they unlock: the filter library, the drives, the wavetable kinds, ARP, 4d, 6a-6b.
 5. Last, behind SPL's speed: 5d, then 5d2 (SPL as the one language for sound and logic), then 5e.
 
