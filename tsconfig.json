@@ -130,6 +130,8 @@
     "ui/os/shell/drop.js",
     "ui/os/host/browser.js",
     "ui/web-backend.js",
+    "ui/midi-io.js",
+    "ui/clockin.js",
     "ui/os/video/vse.js",
     "ui/compute.js",
     "ui/os/lores/lo-kit.js",

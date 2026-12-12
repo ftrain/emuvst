@@ -121,6 +121,16 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     if (cmd == "fill") { command({ C::SetFill, int(B(0)) }); return true; }
     if (cmd == "monitor") { const Json& o = a[0]; monitorMono = o.isObject() && o.has("mono") ? o["mono"].num() != 0 : B(0); command({ C::SetMonitor, monitorMono ? 1 : 0 }); Json r = Json::object(); r.set("mono", monitorMono); return r; } // (section 35: a listen, not the song's)
     if (cmd == "modWheel") { C c { C::SetModWheel }; c.x = float(D(0)); command(c); return true; }
+    if (cmd == "midiOut") { // (section 60) {clock: the ports the clock goes to, bit p-1 port p; offsets: [ms] a port (the plugin's delay)}
+        const Json& o = a[0];
+        if (o.isObject() && o["clock"].isNumber()) eng->clockOutMask = std::clamp(o["clock"].integer(0), 0, 15);
+        if (o.isObject() && o["offsets"].isArray()) for (size_t p = 0; p < 4 && p < o["offsets"].size(); ++p) eng->outOffsetMs[p] = std::clamp(o["offsets"][p].integer(0), -500, 500);
+        Json r = Json::object(), off = Json::array();
+        for (const auto& x : eng->outOffsetMs) off.push(x.load());
+        r.set("clock", eng->clockOutMask.load());
+        r.set("offsets", off);
+        return r;
+    }
     if (cmd == "select") { eng->selected = std::clamp(I(0), 0, numTracks - 1); return true; }
     if (cmd == "settings") {
         const Json& o = a[0];

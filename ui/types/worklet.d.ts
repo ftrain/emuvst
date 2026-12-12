@@ -14,10 +14,14 @@ declare class AudioWorkletProcessor {
 declare function registerProcessor(name: string, ctor: new (options: any) => AudioWorkletProcessor & { process(inputs: Float32Array[][], outputs: Float32Array[][], params?: Record<string, Float32Array>): boolean }): void;
 declare var sampleRate: number;
 declare var currentTime: number;
+declare var currentFrame: number;
+/** ui/clockin.js: MIDI clock in (section 60) */
+interface S88ClockInState { valid: boolean; playing: boolean; bpm: number; pos: number }
+declare var S88ClockIn: { ClockIn: new () => { reset(): void; message(st: number, d1: number, d2: number, t: number): void; advance(t: number): S88ClockInState; state(t: number): { lock: boolean; bpm: number; playing: boolean; pos: number } }; WINDOW: number; LOST: number } | undefined;
 
 /** emscripten's module for the engine (src/stellate88/WasmApi.cpp's exports) */
 interface S88EngineModule {
-  HEAPU8: Uint8Array; HEAPF32: Float32Array;
+  HEAPU8: Uint8Array; HEAP32: Int32Array; HEAPF32: Float32Array;
   lengthBytesUTF8(s: string): number; stringToUTF8(s: string, p: number, n: number): void; UTF8ToString(p: number): string;
   _malloc(n: number): number; _free(p: number): void;
   _s88_init(rate: number, block: number): void;
@@ -29,6 +33,8 @@ interface S88EngineModule {
   _s88_input?: (on: number) => void; _s88_in_left(): number; _s88_in_right(): number;
   _s88_process(n: number): void; _s88_out_left(): number; _s88_out_right(): number;
   _s88_status(full: number): number;
+  _s88_midi_out?: () => number; _s88_midi_out_data(): number; // MIDI out (section 60): the last block's
+  _s88_host_clock?: (valid: number, playing: number, bpm: number, pos16: number) => void; // an outside clock, for the next block
 }
 declare var S88Engine: (o: { wasmBinary: ArrayBuffer; print(): void; printErr(): void }) => Promise<S88EngineModule>;
 

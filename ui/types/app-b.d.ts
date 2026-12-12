@@ -479,4 +479,8 @@ interface S88AppApi {
   zonesPoll(): void;
   /** a zone's channel choices (ALL, 1..16) and a track's (OFF, 1..16) */
   ZONE_CH: string[]; TRACK_CH: string[];
+  // MIDI out and the clock (section 60)
+  MIDI_TABS: string[]; MIDI_PORT: string[]; TRACK_PORT: string[];
+  midiSrc(): number; midiSrcNames(): string[]; midiApply(): void;
+  midiLock(): { lock: boolean; bpm: number } | null;
 }

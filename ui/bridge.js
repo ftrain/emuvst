@@ -21,6 +21,8 @@
 //   fill(bool)   modWheel(0..1)   select(t)
 //   monitor({mono}) -> {mono}         MONO (section 35): the master folded to mono where it leaves, a listen (not the song's)
 //   settings({follow, syncToHost, selected}?) -> {follow, syncToHost, selected, mode, rec, metro, quant, maxTracks, plugin, wrapper}
+//   midiOut({clock, offsets}?) -> {clock, offsets}   MIDI out (section 60): the ports the clock goes to (bit p-1 port p) and
+//                                    each port's offset in ms (the plugin delays by it; a browser times by its own)
 //   cpu() -> {ready, seconds, blockMs, blocks, late, total, peak, voices[], inserts[], strips, groups, sends, master,   MEMORY's CPU (Prof.h):
 //            slots, slotsPeak, pool, sampleRate, engine}                    the last second's work, ms, by part
 //   budget() -> {expanded, pool, slots, costs: {OSC: 1 ...}, rom, romUsed, ram, ramUsed, disk, diskUsed, kinds,   the ISD-88's budget (section 22)
@@ -211,6 +213,9 @@
 //   M.files.listPresets(kind)  .savePreset(kind, name, json)  .deletePreset(kind, name)
 //   M.files.exportFile(name, base64, mime)  .importFile(exts)
 //   M.enableMidi()         a browser only: Web MIDI keyboards play the selected track (the plugin gets MIDI from the host)
+//   M.midiPorts()  M.midiSetup({out, offset, clock, src, clockIn})  M.midiClock()   MIDI out and the clock (section 60):
+//                          the browser's devices; the setup (the clock's ports and the offsets go to the engine, midiOut;
+//                          src 1: MIDI clock in leads in a browser, the host in the plugin); the clock in's {lock, bpm, playing}
 // =========================================================================================
 (function () {
 'use strict';
@@ -588,6 +593,14 @@ M.say = t => call('say', t);
 M.select = t => call('select', t);
 M.settings = o => call('settings', o || null);
 M.enableMidi = () => (web ? web.enableMidi() : Promise.resolve(false));
+M.midiPorts = () => (web && web.midiPorts ? web.midiPorts() : { inputs: [], outputs: [] });
+M.midiSetup = c => {
+  const clock = (c.clock || []).reduce((m, on, p) => m | (on ? 1 << p : 0), 0), offsets = (c.offset || []).map(x => Math.round(+x || 0));
+  if (web && web.midiSetup) return web.midiSetup(c); // (it tells the engine too)
+  if (juce && c.src != null) call('settings', { syncToHost: c.src === 1 ? 1 : 0 });
+  return call('midiOut', { clock, offsets });
+};
+M.midiClock = () => (web && web.midiClock ? web.midiClock() : null);
 M.queuePattern = (t, p) => {
   if (!T.playing) { M.song.tracks[t].cur = p; M.commit(); }
   return call('queuePattern', t, p);

@@ -155,6 +155,9 @@ interface S88Model {
   select(t: number): Promise<any>;
   settings(o?: object | null): Promise<any>;
   enableMidi(): Promise<any>;
+  midiPorts(): { inputs: { id: string, name: string }[], outputs: { id: string, name: string }[] };
+  midiSetup(c: { out?: string[], offset?: number[], clock?: number[], src?: number, clockIn?: string }): unknown;
+  midiClock(): { lock: boolean, bpm: number, playing: boolean } | null;
   queuePattern(t: number, p: number): Promise<any>;
 
   // scenes and perform

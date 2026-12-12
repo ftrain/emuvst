@@ -1,6 +1,10 @@
 {
+  "clockin.js": {
+    "tag": "1",
+    "hash": "5abab128fca41b53"
+  },
   "worklet.js": {
-    "tag": "6",
-    "hash": "677bd909acebce68"
+    "tag": "7",
+    "hash": "a0b8ba4bcef094ea"
   }
 }

@@ -90,6 +90,70 @@ C.defs('zones', [
   // a browser's MIDI keyboards (the plugin's come from the host, the native machine's are always in)
   { id: 'midi.web', args: {}, label: 'WEB MIDI', icon: 'ex:midi', on: () => !!U.zones.midi, when: () => !M.plugin, whyNot: 'The host sends the MIDI',
     tip: () => (U.zones.midi ? 'MIDI keyboards play the machine' : 'Play from a MIDI keyboard on this computer'), gen: () => ({}),
-    run: () => Promise.resolve(M.enableMidi ? M.enableMidi() : false).then(ok => { U.zones.midi = ok ? 1 : 0; Host.say(ok ? 'MIDI keyboards play now' : 'No MIDI here'); return []; }) },
+    run: () => Promise.resolve(M.enableMidi ? M.enableMidi() : false).then(ok => { U.zones.midi = ok ? 1 : 0; Host.say(ok ? 'MIDI keyboards play now' : 'No MIDI here'); if (ok) { MS.web = 1; A.midiApply(); } return []; }) },
+]);
+
+// ======================================================================= MIDI out and the clock (section 60)
+// The page's tabs: ZONES (above), OUT (the ports and each track's notes out), CLOCK (whose tempo leads, the clock out).
+// A track's port, channel and LOCAL are the song's; the ports' devices, offsets and clock, and the clock's source, are
+// this machine's (a browser keeps them, the plugin's state the engine's part)
+const MS = U.midi, PN = ['A', 'B', 'C', 'D'];
+A.MIDI_TABS = ['ZONES', 'OUT', 'CLOCK'];
+A.MIDI_PORT = PN;
+A.TRACK_PORT = ['OFF'].concat(PN);
+const KEY = 's88.midi';
+const store = (() => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } })();
+(() => { try { const j = store && JSON.parse(store.getItem(KEY) || 'null'); if (j && typeof j === 'object') for (const k of ['out', 'offset', 'clock', 'src', 'clockIn', 'web']) if (j[k] != null) MS[k] = j[k]; } catch (e) { /* the defaults */ } })();
+/** whose tempo leads: 0 the machine's, 1 MIDI clock in (a browser) or the host (the plugin) */
+A.midiSrc = () => (MS.src >= 0 ? MS.src : M.plugin && M.pluginSettings && M.pluginSettings.syncToHost ? 1 : 0);
+A.midiSrcNames = () => ['INTERNAL', M.plugin ? 'HOST' : 'MIDI'];
+/** the setup to the machine (and kept, in a browser) */
+A.midiApply = () => {
+  if (store && !M.plugin) try { store.setItem(KEY, JSON.stringify({ out: MS.out, offset: MS.offset, clock: MS.clock, src: MS.src, clockIn: MS.clockIn, web: MS.web })); } catch (e) { /* kept for this run */ }
+  if (M.midiSetup) M.midiSetup({ out: MS.out, offset: MS.offset, clock: MS.clock, src: A.midiSrc(), clockIn: MS.clockIn });
+};
+/** the clock in: {lock, bpm} when another clock leads, else null */
+A.midiLock = () => {
+  if (!A.midiSrc()) return null;
+  if (M.plugin) return { lock: !!(M.status && /** @type {any} */ (M.status).hostClock), bpm: M.transport && M.transport.bpm || 0 };
+  const c = M.midiClock ? M.midiClock() : null;
+  return { lock: !!(c && c.lock), bpm: c ? c.bpm : 0 };
+};
+const devs = (/** @type {'inputs' | 'outputs'} */ k) => (M.midiPorts ? M.midiPorts()[k] : []);
+const devAt = (/** @type {'inputs' | 'outputs'} */ k, /** @type {string} */ id) => { const i = devs(k).findIndex(d => d.id === id); return i < 0 ? 0 : i + 1; };
+const portOk = (/** @type {CommandArgs} */ a) => a.p >= 0 && a.p < 4;
+// once the engine is there: a browser's setup as it was kept (Web MIDI again if it was on); the plugin's as the engine has it
+if (M.ready) M.ready.then(() => {
+  if (M.plugin) return Promise.resolve(M.call ? M.call('midiOut', {}) : null).then(r => { if (r && typeof r === 'object') { for (let p = 0; p < 4; ++p) { MS.clock[p] = (r.clock >> p) & 1; MS.offset[p] = (r.offsets || [])[p] | 0; } } });
+  if (MS.web && M.enableMidi) return Promise.resolve(M.enableMidi()).then(ok => { U.zones.midi = ok ? 1 : 0; A.midiApply(); });
+  if (MS.clock.some(Boolean) || MS.offset.some(Boolean)) A.midiApply();
+}).catch(() => {});
+
+C.defs('zones', [
+  { id: 'midi.tab', args: { v: 'int' }, label: 'MIDI TAB', noIcon: 'its words', short: (c, a) => A.MIDI_TABS[a.v] || '', on: (c, a) => (MS.tab | 0) === a.v, when: (c, a) => a.v >= 0 && a.v < 3,
+    tip: (c, a) => ['Split or layer the keyboard', 'Send the tracks to other gear', 'Keep time with other gear'][a.v] || '', gen: (c, r) => ({ v: rnd(r, 3) }), run: (c, a) => { MS.tab = a.v; } },
+  { id: 'midi.port', args: { p: 'int', value: 'int?' }, label: 'DEVICE', noIcon: 'a choice', when: (c, a) => !M.plugin && portOk(a), whyNot: 'The host routes the MIDI',
+    tip: (c, a) => 'The device port ' + PN[a.p] + ' sends to', get: (c, a) => devAt('outputs', MS.out[a.p]), opts: () => ['NONE'].concat(devs('outputs').map(d => d.name)),
+    gen: (c, r) => ({ p: rnd(r, 4), value: 0 }), run: (c, a) => { const d = devs('outputs')[(a.value | 0) - 1]; MS.out[a.p] = d ? d.id : ''; A.midiApply(); } },
+  { id: 'midi.offset', args: { p: 'int', value: 'num?' }, label: 'OFFSET', noIcon: 'a number', when: (c, a) => portOk(a), tip: (c, a) => 'Port ' + PN[a.p] + ' later or earlier, in ms',
+    get: (c, a) => MS.offset[a.p] | 0, range: { min: -100, max: 200, step: 1, def: 0 },
+    gen: (c, r) => ({ p: rnd(r, 4), value: rnd(r, 60) - 20 }), run: (c, a) => { MS.offset[a.p] = Host.clamp(Math.round(+a.value || 0), -100, 200); A.midiApply(); } },
+  { id: 'midi.clock', args: { p: 'int' }, label: 'CLOCK OUT', short: 'CLOCK', noIcon: 'a toggle: its word', on: (c, a) => !!MS.clock[a.p], when: (c, a) => portOk(a),
+    tip: (c, a) => (MS.clock[a.p] ? 'Port ' + PN[a.p] + ' gets the clock' : 'Send the clock to port ' + PN[a.p]), gen: (c, r) => ({ p: rnd(r, 4) }),
+    run: (c, a) => { MS.clock[a.p] = MS.clock[a.p] ? 0 : 1; A.midiApply(); } },
+  { id: 'midi.source', args: { value: 'int?' }, label: 'CLOCK SOURCE', short: 'SOURCE', noIcon: 'a choice', get: () => A.midiSrc(), opts: () => A.midiSrcNames(),
+    tip: () => (M.plugin ? 'Whose tempo leads: the machine or the host' : 'Whose tempo leads: the machine or MIDI clock in'), gen: (c, r) => ({ value: rnd(r, 2) }),
+    run: (c, a) => { MS.src = a.value ? 1 : 0; A.midiApply(); } },
+  { id: 'midi.clockIn', args: { value: 'int?' }, label: 'CLOCK INPUT', short: 'INPUT', noIcon: 'a choice', when: () => !M.plugin, whyNot: 'The host sends the clock',
+    tip: 'The input the clock comes from', get: () => devAt('inputs', MS.clockIn), opts: () => ['ANY'].concat(devs('inputs').map(d => d.name)),
+    gen: () => ({ value: 0 }), run: (c, a) => { const d = devs('inputs')[(a.value | 0) - 1]; MS.clockIn = d ? d.id : ''; A.midiApply(); } },
+  // a track's notes out: the port, the channel, LOCAL (the song's)
+  { id: 'track.midiPort', args: { t: 'int' }, label: 'MIDI OUT', short: 'OUT', noIcon: 'a choice', requires: ['track.at'], tip: (c, a) => 'The port ' + (c.s.tracks[a.t] || c.tr).name + "'s notes go out on",
+    value: { path: (c, a) => ['tracks', a.t, 'midiPort'], choices: () => A.TRACK_PORT }, gen: (c, r) => ({ t: rnd(r, c.s.tracks.length), value: rnd(r, 5) }) },
+  { id: 'track.midiOutCh', args: { t: 'int' }, label: 'OUT CHANNEL', short: 'CH', noIcon: 'a number', requires: ['track.at'], tip: 'The channel its notes go out on',
+    value: { path: (c, a) => ['tracks', a.t, 'midiOutCh'], def: (c, a) => Math.min(16, a.t + 1) }, gen: (c, r) => ({ t: rnd(r, c.s.tracks.length), value: 1 + rnd(r, 16) }) },
+  { id: 'track.midiLocal', args: { t: 'int' }, label: 'LOCAL', noIcon: 'a toggle: its word', requires: ['track.at'], on: (c, a) => !!c.s.tracks[a.t] && c.s.tracks[a.t].midiLocal !== 0,
+    tip: (c, a) => (c.s.tracks[a.t] && c.s.tracks[a.t].midiLocal === 0 ? 'Only the gear plays it' : 'The machine plays it as well'), writes: ['tracks.*.midiLocal'],
+    gen: (c, r) => ({ t: rnd(r, c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'midiLocal'], c.s.tracks[a.t].midiLocal === 0 ? 1 : 0)] },
 ]);
 })();

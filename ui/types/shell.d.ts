@@ -105,6 +105,10 @@ interface S88WebApi {
   ready(): Promise<void>;
   midi(status: number, d1: number, d2: number): void;
   enableMidi(): Promise<boolean>;
+  /** MIDI out and clock in (section 60): the devices, the setup, the clock in's state */
+  midiPorts?: () => { inputs: { id: string, name: string }[], outputs: { id: string, name: string }[] };
+  midiSetup?: (c: object) => unknown;
+  midiClock?: () => { lock: boolean, bpm: number, playing: boolean } | null;
   /** the memory budget as the screen last read it (os/app/budget.js puts it in) */
   budgetRaw: (() => Partial<EngineBudget> | null) | null;
   /** the native machine's */

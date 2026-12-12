@@ -981,6 +981,7 @@ std::string Studio::statusJson(bool withTape) const {
     num(s.meters[numTracks]);
     o += "],\"masterLR\":["; num(s.masterLR[0]); o += ','; num(s.masterLR[1]);
     o += ']';
+    if (s.hostClock) o += ",\"hostClock\":1"; // (section 60: an outside clock leads)
     if (s.hostTuned) { o += ",\"mts\":\""; for (const char* c = s.hostTuning; *c; ++c) if (*c != '"' && *c != '\\' && *c >= 32) o += *c; o += '"'; } // (MTS-ESP's scale, when the DAW's tuning plays)
     o += ",\"activity\":[";
     for (int t = 0; t < nt; ++t) {
