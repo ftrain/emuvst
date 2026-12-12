@@ -61,7 +61,15 @@ interface BandGenre {
   styleTag?: string; form?: string; feel?: BandFeel; blues?: number; majorTonic?: number; scale?: string;
   /** a curated sound style in the row (B.styleOf) */
   style?: string;
+  // GENRE DESIGN's (section 49), none in the factory's: what it is, when and where; its tempo range; its themes'
+  // variations and how often a section plays one; a form of its own
+  notes?: string; tags?: string[]; bpmLo?: number; bpmHi?: number;
+  vars?: BandVar[][]; vary?: number; sections?: BandGenreSection[];
 }
+/** a theme's variation (B.varText): worked out from the theme (UP SHIFT THIN ORN REV, by n) or written (EDIT, text); w its weight 0..9 */
+interface BandVar { kind: string; n?: number; w?: number; text?: string; name?: string }
+/** a section of a genre's own form: role, bars (0 the genre's), reps, keep (percent), use per theme (-1 any, 0 the theme, k variation k) */
+interface BandGenreSection { role: string; bars: number; reps: number; keep: number; use: number[] }
 /** a genre or only its name (what the style rules read) */
 type BandGenreRef = { name: string } & Partial<BandGenre>;
 /** what the arranger derives for a genre (B.depthOf): its style, the fields it lays over the row, and why */
@@ -161,6 +169,8 @@ interface BandGx {
   blue?: boolean; leadStill?: boolean; subjM?: Record<number, number[]>; majorTonic?: boolean | number;
   /** a drummer asked for plays (addMember) */
   forceKit?: boolean;
+  /** each member's variations, parsed (0 the drummer's, none); how often a section plays one; the genre's own form */
+  VT?: { w: number; th: { n: BandLineNote[]; bars?: BandLineNote[][] } }[][]; vary?: number; secs?: BandGenreSection[] | null;
 }
 /** the song being written: a bar of BN steps, BT a beat, E8 an eighth; its key */
 interface BandSongCtx { meter: BandMeter; BN: number; BT: number; E8: number; key: number }
@@ -170,6 +180,8 @@ interface BandSection {
   solo?: number; fade?: boolean; bend?: BandBend | null; stop?: BandStop | null; fill?: boolean; label?: string;
   /** a unit's section (unitsOf) */
   si?: number;
+  /** the genre's form's: which variation each theme plays (use: as asked, -1 any; vars: as decided, 0 the theme) */
+  use?: number[]; vars?: number[];
 }
 /** a section of the song: a form section, or a stretch of one (unitsOf) */
 type BandUnit = BandSection & { si: number };
@@ -205,7 +217,7 @@ interface BandTrack extends Track {
 /** what the band keeps with a song it built (keepBand), so a member can be added later */
 interface BandKept {
   meter: BandMeter; key: number; bars: number;
-  form: { role: BandSectionRole; start: number; bars: number; nth: number; solo?: number; level: number; stop: BandStop | null; fill: boolean; bend: BandBend | null; genre: string; cyc: number }[];
+  form: { role: BandSectionRole; start: number; bars: number; nth: number; solo?: number; level: number; stop: BandStop | null; fill: boolean; bend: BandBend | null; genre: string; cyc: number; vars?: number[] }[];
   /** per bar: root, second root, leaning */
   harm: [number, number, number][];
   /** per bar: the pitch classes ('0.4.7', a second half after '|') */
@@ -337,6 +349,11 @@ interface BandApi {
   /** a theme's text: one bar, or up to THEME_BARS (bar: its steps a bar, 12 or 16) */
   parseTheme(text: string | null | undefined, bar?: number): BandTheme;
   THEME_BARS: number;
+  VAR_KINDS: string[];
+  varText(text: string, v: BandVar, N: number): string;
+  varName(v: BandVar): string;
+  bpmOf(g: BandGenre, seed: number): number;
+  formOf(g: BandGenre | string, seed: number): { bpm: number; total: number; secs: { role: string; start: number; bars: number; vars: number[] }[] } | null;
   themeText(th: BandTheme | null | undefined): string;
   drumText(lanes: Record<string, string> | null | undefined): string;
   drumPattern(lanes: Record<string, string> | null | undefined, name?: string): BandLibPattern;

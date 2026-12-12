@@ -285,7 +285,9 @@ interface UiState {
   files: { tab: number; kind: string; cat: string; q: string; feel: string; sel: number; songs: SongEntry[] | null; loading: boolean };
   design: { tool: number; prog: number; sel: string; wire: { from: string; out: number } | null; view: number;
     /** GENRE DESIGN's: the genre being designed, changed since saved, the search, the genre it was opened from */
-    g: BandGenre | null; gdirty: number; gq: string; gsel: string };
+    g: BandGenre | null; gdirty: number; gq: string; gsel: string;
+    /** its view (PARTS THEMES SONG ABOUT), the theme and variation open on THEMES (0 the theme), the grid's zoom, the seed HEAR IT uses, SONG's scroll */
+    gview: number; gt: number; gv: number; gz: number; gseed: number; gsec: number };
   /** SPL (53): the script, its last run's output, the line that failed and why, the commands it ran */
   spl: { src: string; out: string[]; err: string; line: number; ran: number; name: string };
   console: { open: number; log: { k: 'in' | 'out' | 'err' | 'say', s: string }[]; hist: string[]; at: { kind: 'section' | 'scene' | 'track' | 'pattern', i: number }[]; more: string[]; draft: string; hi: number; focus: number; scroll: number; n: number; cur: { at: number, unit: string, sel: number[] | null, style: string } | null; links: { label: string, line: string }[] | null; clip: { steps: number, notes: { s: number, n: number, l: number }[] } | null; prefill: string };

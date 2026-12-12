@@ -425,11 +425,18 @@ interface S88AppApi {
   designGenreSync(): Promise<unknown>;
   designGenreScript(g: BandGenre, o?: { drums?: string, themes?: string, cycles?: boolean, run?: string }): string; designGenreFile(name: string): string;
   DESIGN_GENRE: {
-    LANES: string; LANE_NAMES: string[]; THEMES: string[]; ROWS: string[]; KEYS: string[]; DEGREES: string[]; SECTIONS: string[];
+    LANES: string; LANE_NAMES: string[]; THEMES: string[]; MEMBERS: string[]; ROWS: string[]; KEYS: string[]; DEGREES: string[]; SECTIONS: string[];
     CHOICES: { f: string; label: string; list: string[]; names?: string[]; tip: string }[];
     NUMS: Record<string, { label: string; min: number; max: number; tip: string }>;
     stepsOf(g: Partial<BandGenre> | null | undefined): number; soundsOf(m: number): string[]; isOwn(name: string): boolean;
   };
+  /** GENRE DESIGN's themes and variations, its form: the lists, and a sequence's text and name (t a theme, v 0 it, k its variation k) */
+  designGenreSeq: {
+    VIEWS: string[]; VAR_KINDS: string[]; VAR_N: Record<string, [number, number, number]>; ROLES: string[]; SEC_BARS: number[]; SEC_REPS: number[]; SEC_KEEP: number[];
+    varsOf(g: BandGenre, t: number): BandVar[]; seqText(g: BandGenre, t: number, v: number): string; seqName(g: BandGenre, t: number, v: number): string; secsOf(g: BandGenre): BandGenreSection[];
+  };
+  /** the song HEAR IT makes at GENRE DESIGN's seed: its sections, bars, tempo, and each theme's variation (0 the theme) */
+  designGenreForm(): { bpm: number; total: number; secs: { role: string; start: number; bars: number; vars: number[] }[] } | null;
   /** THE GM CARD (os/app/gm.js, section 58): the card as the engine has it, or null when out */
   gmCard(): any;
   /** the GM program a sound plays (0..127, 128 the kit), -1 when none */
