@@ -206,7 +206,9 @@ function keyboard() {
   K.label('kb.oct', 6, y + 20, 46, 'OCT ' + K.signed(U.oct), 'g11', 'small');
   // KEY ZONES (section 59): the page, lit when the song has zones
   const zs = window.S88App.zones();
-  K.button('kb.zones', 6, y + 26, 46, 15, { cmd: 'go.zones', label: '', icon: 'piano', on: zs.length > 0 || U.page === 'zones', col: 'select' });
+  K.button('kb.zones', 6, y + 26, 22, 15, { cmd: 'go.zones', label: '', icon: 'piano', on: zs.length > 0 || U.page === 'zones', col: 'select' });
+  // THE LOOPER (section 60): the page, lit while a loop plays
+  K.button('kb.looper', 30, y + 26, 22, 15, { cmd: 'go.looper', label: '', icon: 'loop', on: M.looper.loops.some(l => l.state !== 'EMPTY') || U.page === 'looper', col: 'select' });
   const mx = 58; G.well(mx, y, 14, h, 'well'); const mh = (M.modWheel || 0) * (h - 4); G.fill(mx + 2, y + h - 2 - mh, 10, mh, 't3');
   const wheel = (/** @type {number} */ b) => C.exec('keys.modwheel', { value: Host.clamp((y + h - b) / h, 0, 1) });
   K.region(mx, y, 14, h, { id: 'kb.mod', cursor: 'ns', cmd: 'keys.modwheel', tip: C.tipOf('keys.modwheel'), down: (a, b) => wheel(b), move: (a, b) => wheel(b), dbl: () => C.exec('keys.modwheel', { value: 0 }) });

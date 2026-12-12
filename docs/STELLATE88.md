@@ -8421,6 +8421,80 @@ ZONE, keyIn, LEARN from the screen and from MIDI in, the edits, undo, a track re
 Left: a zone's own sustain (now a track's, shared by its zones);
 MIDI out of the zones (the plugin produces no MIDI); a browser's Web MIDI still plays the track on channel 1, not the
 selected track, where no zone takes the key (59.1).
+
+## 60. THE LOOPER: four loops from the input, locked to the bars (2026-12-12)
+
+The machine recorded into the song already (section 44: an AUDIO track armed, a count-in, punch in and out on bar
+lines, the input's meter, the take saved with the song, the plugin's input bus, the browser's microphone, the native
+machine's capture). What it lacked was the live player's tool: a phrase played once, then played back round the bars
+while more goes over it.
+
+### 60.1 The loops
+
+Four loops (`Looper.h`, `numLoops`), each up to 30 s of stereo at the engine's rate, 16-bit. Their buffers are the
+message thread's, made the first time a loop records (`Studio::loopAct`, `LOOP_BUFFERS`), so a song that never loops
+costs nothing. A loop is EMPTY, ARMED (waiting for the bar), REC, PLAY, DUB (overdubbing) or STOP.
+
+- **REC**: playing, the loop is ARMED and records from the next bar line. Stopped, with no other loop holding audio
+  and no host leading the tempo, it records at once, **free**: PLAY (or DUB, or STOP) closes it, and its length sets the
+  tempo. A bar (16 steps) is the first guess, doubled while the tempo is under 80 BPM and halved while it is 160 or
+  over (to a beat at most), so 2 s is a bar at 120 and 1.4 s half a bar at 85.71. The tempo is held until the song's
+  bpm is written (the studio writes it, `looperTempo`, an undoable song change), and the transport starts on the
+  loop's first bar.
+- **PLAY** on a recording loop closes it at the next bar (PLAY while ARMED: one bar long). A loop's place is the
+  song's, from the bar it started, round its length in steps: a change of tempo is a change of speed, and a loop never
+  drifts from the bars.
+- **OVERDUB** (DUB) adds the input to the loop under it, the loop first multiplied by **FADE** (100%: kept whole; 50%:
+  each pass half as loud under the new one). **UNDO** takes the last layer off (the first time a frame is written in a
+  layer, its old value is kept), **REDO** puts it back; UNDO on the first recording empties the loop, REDO brings it
+  back. One layer deep.
+- **STOP** silences it at the next bar; **CLEAR** empties it at once. **HALF** keeps its first half (a half bar at
+  least), **DOUBLE** makes it twice as long, the second half a copy to overdub. **REVERSE** plays it backwards.
+- **LEVEL** (0..200%) and **THROUGH**: OFF, the loop joins the master's mix after the tracks; a track, it is added to
+  that track's signal before its inserts, so it is heard through the track's inserts, EQ, level and mute.
+- The transport stopped while a first recording runs keeps its whole bars (none: the loop is empty); an overdub
+  stops.
+
+### 60.2 The footswitch
+
+One press cycles the selected loop: EMPTY to REC, REC to PLAY, PLAY to OVERDUB, OVERDUB to PLAY. On the computer's
+keys it is **F2**; from MIDI, a CC (80 when made, any channel, a press when it crosses 64 going up), or the next CC
+moved after **LEARN** (`Live.cpp`, consumed: a track does not also hear it). The loop it works is the one picked (1 to
+4).
+
+### 60.3 KEEP
+
+A loop is the engine's, not the song's: it goes when the machine is closed. **KEEP** makes it a take in the media store
+(`Studio::keepLoop`) and a clip on the AUDIO track in front, at the bar in **KEEP AT**, locked to the tempo (its bpm
+the loop's own), so it saves with the song and its file as any recorded take does (section 44).
+
+### 60.4 The page and the card
+
+- **HI-RES**: LOOPER (no tab; the loop button under OCT by the keyboard opens it, lit while a loop is in use; MIX's
+  tab is lit). The input's meter; a row a loop: its number (the footswitch's when lit), its state and length, where it
+  plays, REC, PLAY, DUB, STOP, UNDO, REDO, HALF, DOUBLE, REVERSE, CLEAR; under them LEVEL, FADE, THROUGH, KEEP. At the
+  top: FOOTSWITCH, LEARN and the CC. KEEP AT at the foot.
+- **LO-RES**: LOOPER, a card of MORE: the meter, FOOTSWITCH, the four loops to pick from, then the loop picked.
+
+The engine's status carries `looper` (`sel`, `cc`, `learn`, and each loop's `state`, `pend`, `frames`, `steps`, `pos`,
+`level`, `fade`, `peak`, `track`, `rev`, `undo`, `redo`, `ready`); the calls are `loop(k, act)`, `loopSet(k, key, v)`,
+`loopSelect`, `loopCc`, `loopLearn`, `loopKeep(k, t, bar)`.
+
+Commands: `loop.pick`, `loop.cycle`, `loop.rec`, `loop.play`, `loop.dub`, `loop.stop`, `loop.undo`, `loop.redo`,
+`loop.clear`, `loop.half`, `loop.double`, `loop.reverse`, `loop.level`, `loop.fade`, `loop.track`, `loop.cc`,
+`loop.learn`, `loop.bar`, `loop.keep`.
+
+Tests: `tests/s88looper.cpp` (a loop recorded on the bars and played back at its place; the footswitch; an overdub sums;
+UNDO and REDO to the sample; FADE; HALF and DOUBLE; REVERSE; at another tempo; CLEAR; one bar; the transport stopped;
+free loops setting the tempo; through the engine: the tempo in the song, a loop heard, through a muted track silent,
+the MIDI footswitch, KEEP as a clip), `tests/ui/looper.js` (the page from the keyboard; a fake microphone into the
+engine: a free loop, played, overdubbed, the layer undone and redone, HALF, DOUBLE, LEVEL; a second loop waiting for
+the bar; the LO-RES card; the lints).
+
+Left: the input is not monitored through the machine (the host's or the computer's monitoring is heard); no
+compensation for the input's latency, so a loop sits late by the audio interface's round trip; loops are not in the
+plugin's saved state (KEEP them); one layer of undo.
+
 ## 50. The filter library: 34 types, by group (2026-12-12)
 
 The ISD-88's filter was six types. It is now 34 (and OFF), each a patch's `filter` number; the first seven keep their

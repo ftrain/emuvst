@@ -7,6 +7,7 @@
 // process() never allocates, locks or frees.
 #pragma once
 #include "Audio.h"
+#include "Looper.h"
 #include "Converter.h"
 #include "Prof.h"
 #include "Fx.h"
@@ -59,6 +60,10 @@ private:
     std::atomic<size_t> wr { 0 }, rd { 0 };
 };
 
+// a Command::Loop's b past the acts: its buffers (pcm: Looper::bytes(cap)), its level and FADE (x), the track it
+// plays through (c, -1 the master), the loop the footswitch works (a), the footswitch's MIDI CC (c, -1 none), LEARN it
+enum { LOOP_BUFFERS = 100, LOOP_LEVEL, LOOP_FADE, LOOP_TRACK, LOOP_SELECT, LOOP_CC, LOOP_LEARN };
+
 struct Command {
     enum Type : uint8_t {
         Play, Stop, NoteOn, NoteOff, LiveNoteOn, LiveNoteOff, Queue, Say, AllOff, AllOffSoft,
@@ -79,6 +84,7 @@ struct Command {
         AudioRec,     // section 44: a: the AUDIO track, b: punch in (bar), c: punch out (bar; -1 until stopped), d: count-in bars; pcm, cap (frames, stereo 16-bit)
         AudioRecStop, // the recording ends here (the transport plays on)
         KeyIn,        // a key of the screen's keyboard (section 59): b the key, c its velocity (0: up), d the release velocity; a the track it plays without a zone
+        Loop,         // THE LOOPER (section 60): a the loop, b a LoopAct, or LOOP_* below: c, x its value; pcm, cap its buffers
     } type = Play;
     int a = 0, b = 0, c = 0, d = 0;
     uint32_t u = 0;
@@ -123,6 +129,10 @@ struct Status {
     int audioRec = 0, audioRecTrack = -1, audioRecIn = 0;
     long audioRecFrames = 0;
     float inPeak = 0;
+    // ---- THE LOOPER (section 60): each loop; the one the footswitch works, its MIDI CC (-1 none), LEARN waiting
+    LoopStatus loops[numLoops];
+    int loopSel = 0, loopCc = 80;
+    bool loopLearn = false;
     float reduction = 0;
     bool stutter = false;  // the TRANSITION (the REMIX in the code) is armed or running
     RemixStatus remix;     // ---- DSP-88 TRANSITION
@@ -177,6 +187,10 @@ public:
     // and punch-in bar, for the message thread (the buffer is the one it gave)
     void setInput(const float* L, const float* R) { inL = L; inR = R; }
     bool audioRecDone(size_t& frames, int& track, int& inBar);
+    // ---- THE LOOPER (section 60): a free loop's tempo, once (the message thread writes it into the song); loop k's
+    // frames as it plays now (stereo floats at the engine's rate) and its length in sixteenths, for KEEP
+    bool looperTempo(double& b) { const double v = loopTempoOut.exchange(0); if (v <= 0) return false; b = v; return true; }
+    bool loopCopy(int k, std::vector<float>& out, double& steps) const;
 
     // tape: the last 30 s of the master, mono
     size_t tapeLength() const { return tapeLen.load(std::memory_order_acquire); }
@@ -362,6 +376,17 @@ private:
     std::atomic<size_t> arLen { 0 };
     std::atomic<int> arTrack { -1 }, arIn { 0 };
     float inPk = 0;
+    // ---- THE LOOPER (section 60): its loops; the master's share of them (loops through no track); a free loop's tempo
+    // held until the song has it (bpmHold), and told to the message thread
+    Looper looper;
+    std::vector<float> loopBuf;
+    bool loopMix = false, loopWantPlay = false;
+    double bpmHold = 0;
+    std::atomic<double> loopTempoOut { 0 };
+    int loopSel = 0, loopCc = 80, loopCcVal = 0;
+    bool loopLearn = false;
+    void loopAct(int k, int a); // (an act, the transport started for it, a free loop's tempo taken)
+    void runLooper(int n, double p0, double sps);
     double spanP0 = 0, spanSps = 1; // (the block's first sixteenth and its samples per sixteenth: shaped lanes read the time)
     double s16() const { return sr * 60.0 / bpm / 4; }
     // each track's own random stream (2026-12-09): one track's notes or sound never move another's draws

@@ -1,0 +1,75 @@
+// STELLATE 88 core: THE LOOPER (docs/STELLATE88.md 60): four loops on the transport, recorded from the input (the
+// browser's microphone, the host's input bus, the native machine's capture), each a bar or more, locked to the bars.
+// REC, PLAY, OVERDUB, STOP, UNDO and REDO of the last layer, CLEAR, HALF, DOUBLE, REVERSE; a level and a FADE (what an
+// overdub keeps of the layers under it); a track whose inserts it plays through; KEEP, a loop a take on an AUDIO track.
+// The footswitch (F2, or a MIDI CC) runs REC, then PLAY, then OVERDUB on the selected loop. The engine keeps the loops
+// (src/stellate88/Looper.cpp); M.looper is its status. No drawing: HI-RES draws the page (hires/pages/v-looper.js),
+// LO-RES its card (lo-looper.js).
+(function () {
+'use strict';
+const Host = window.S88Host;
+const M = window.S88, A = window.S88App, C = window.S88C;
+const U = window.S88State.U;
+const N = 4;
+const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
+
+/** loop k as the engine says it @param {number} k @returns {LoopState} */
+A.loopOf = k => M.looper.loops[k] || M.looper.loops[0];
+/** the loop a command acts on: its k, else the selected one @param {CommandArgs} a */
+const K = (/** @type {CommandArgs} */ a) => (a && a.k != null ? Math.max(0, Math.min(N - 1, a.k | 0)) : M.looper.sel | 0);
+const L = (/** @type {CommandArgs} */ a) => A.loopOf(K(a));
+const has = (/** @type {CommandArgs} */ a) => L(a).frames > 0;
+const gk = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => ({ k: rnd(r, N) });
+/** a loop's state in a word: EMPTY, ARMED, REC, PLAY, DUB, STOP @param {LoopState} l */
+A.loopWord = l => (l.pend && l.state !== 'EMPTY' && l.state !== 'STOP' ? l.state + '>' + l.pend : l.state);
+/** a loop's length, in bars and beats ('2 BARS', '3 BEATS') @param {LoopState} l */
+A.loopLen = l => { const s = l.steps | 0; if (!s) return ''; return s % 16 === 0 ? s / 16 + (s === 16 ? ' BAR' : ' BARS') : s % 4 === 0 ? s / 4 + ' BEATS' : s + ' STEPS'; };
+
+// the input on (the browser asks for the microphone the first time), then the act
+/** @param {number} k @param {string} act */
+const withInput = (k, act) => Promise.resolve(M.audioInput ? M.audioInput(true) : true).then(ok => {
+  if (!ok) { Host.say('No audio input here'); return null; }
+  return Promise.resolve(M.loop(k, act)).then(r => { if (!r) Host.say('No loop here'); return null; });
+});
+/** @param {number} k @param {string} act */
+const act = (k, act) => { M.loop(k, act); return null; };
+const STATES_PLAY = ['PLAY', 'DUB', 'STOP'];
+
+C.defs('looper', [
+  { id: 'loop.pick', args: { k: 'int' }, label: (c, a) => 'LOOP ' + ((a.k | 0) + 1), short: (c, a) => String((a.k | 0) + 1), noIcon: 'a number on it', on: (c, a) => (M.looper.sel | 0) === (a.k | 0),
+    when: (c, a) => a.k >= 0 && a.k < N, tip: 'The loop the footswitch works', gen: gk, run: (c, a) => { M.looper.sel = a.k | 0; M.loopSelect(a.k | 0); } },
+  { id: 'loop.cycle', args: {}, label: 'FOOTSWITCH', short: 'SWITCH', icon: 'loop', keys: ['f2'],
+    tip: () => { const s = A.loopOf(M.looper.sel | 0).state; return s === 'EMPTY' ? 'Record the selected loop' : s === 'PLAY' ? 'Overdub the selected loop' : 'Play the selected loop'; },
+    gen: () => ({}), run: () => { const k = M.looper.sel | 0, s = A.loopOf(k).state; return s === 'EMPTY' || s === 'ARMED' ? withInput(k, 'CYCLE') : act(k, 'CYCLE'); } },
+  { id: 'loop.rec', args: { k: 'int?' }, label: 'RECORD LOOP', short: 'REC', icon: 'rec', when: (c, a) => L(a).state === 'EMPTY',
+    whyNot: 'CLEAR the loop first', tip: () => (A.playing() ? 'Record from the next bar' : 'Record now: the first loop sets the tempo'), gen: gk, run: (c, a) => withInput(K(a), 'REC') },
+  { id: 'loop.play', args: { k: 'int?' }, label: 'PLAY LOOP', short: 'PLAY', icon: 'play', when: (c, a) => L(a).state !== 'EMPTY' && L(a).state !== 'PLAY',
+    tip: (c, a) => (L(a).state === 'REC' ? 'Close the loop at the bar and play it' : 'Play it from the next bar'), gen: gk, run: (c, a) => act(K(a), 'PLAY') },
+  { id: 'loop.dub', args: { k: 'int?' }, label: 'OVERDUB', short: 'DUB', icon: 'plus', when: (c, a) => STATES_PLAY.includes(L(a).state) && has(a),
+    whyNot: 'Record a loop first', tip: 'Layer the input over the loop', gen: gk, run: (c, a) => withInput(K(a), 'DUB') },
+  { id: 'loop.stop', args: { k: 'int?' }, label: 'STOP LOOP', short: 'STOP', icon: 'stop', when: (c, a) => L(a).state !== 'EMPTY' && L(a).state !== 'STOP',
+    tip: 'Silence it at the next bar', gen: gk, run: (c, a) => act(K(a), 'STOP') },
+  { id: 'loop.undo', args: { k: 'int?' }, label: 'UNDO LAYER', short: 'UNDO', icon: 'undo', when: (c, a) => !!L(a).undo, whyNot: 'No layer to take off', tip: 'Take the last layer off', gen: gk, run: (c, a) => act(K(a), 'UNDO') },
+  { id: 'loop.redo', args: { k: 'int?' }, label: 'REDO LAYER', short: 'REDO', icon: 'redo', when: (c, a) => !!L(a).redo, whyNot: 'No layer to put back', tip: 'Put the layer back', gen: gk, run: (c, a) => act(K(a), 'REDO') },
+  { id: 'loop.clear', args: { k: 'int?' }, label: 'CLEAR LOOP', short: 'CLEAR', icon: 'trash', when: (c, a) => L(a).state !== 'EMPTY', tip: 'Empty the loop', gen: gk, run: (c, a) => act(K(a), 'CLEAR') },
+  { id: 'loop.half', args: { k: 'int?' }, label: 'HALF', icon: 'ruler', when: (c, a) => has(a) && (L(a).steps | 0) >= 8 && L(a).state !== 'REC', whyNot: 'Half a beat is too short', tip: 'Keep its first half', gen: gk, run: (c, a) => act(K(a), 'HALF') },
+  { id: 'loop.double', args: { k: 'int?' }, label: 'DOUBLE', icon: 'dup', when: (c, a) => has(a) && L(a).state !== 'REC', tip: 'Twice as long, played twice: overdub the second half', gen: gk, run: (c, a) => act(K(a), 'DOUBLE') },
+  { id: 'loop.reverse', args: { k: 'int?' }, label: 'REVERSE', icon: 'flip', on: (c, a) => !!L(a).rev, when: (c, a) => has(a), tip: (c, a) => (L(a).rev ? 'Play it forwards' : 'Play it backwards'), gen: gk, run: (c, a) => act(K(a), 'REVERSE') },
+  { id: 'loop.level', writes: [], args: { k: 'int', value: 'num' }, label: 'LEVEL', noIcon: 'a number', tip: 'How loud it plays, in %', get: (c, a) => L(a).level, range: { min: 0, max: 200, step: 1, def: 100 },
+    gen: (c, r) => ({ k: rnd(r, N), value: rnd(r, 201) }), run: (c, a) => { const v = Math.max(0, Math.min(200, Math.round(+a.value || 0))); L(a).level = v; M.loopSet(K(a), 'level', v); } },
+  { id: 'loop.fade', writes: [], args: { k: 'int', value: 'num' }, label: 'FADE', noIcon: 'a number', tip: 'What an overdub keeps of the layers under it, in %', get: (c, a) => L(a).fade, range: { min: 0, max: 100, step: 1, def: 100 },
+    gen: (c, r) => ({ k: rnd(r, N), value: rnd(r, 101) }), run: (c, a) => { const v = Math.max(0, Math.min(100, Math.round(+a.value || 0))); L(a).fade = v; M.loopSet(K(a), 'fade', v); } },
+  { id: 'loop.track', writes: [], args: { k: 'int', value: 'int' }, label: 'THROUGH', noIcon: 'a choice', tip: "The track whose inserts it plays through (OFF: the master's)", get: (c, a) => L(a).track,
+    opts: c => [{ label: 'OFF', value: -1 }].concat(c.s.tracks.map((t, i) => ({ label: (i + 1) + ' ' + t.name, value: i }))),
+    gen: (c, r) => ({ k: rnd(r, N), value: rnd(r, c.s.tracks.length + 1) - 1 }), run: (c, a) => { const v = Math.max(-1, Math.min(c.s.tracks.length - 1, a.value | 0)); L(a).track = v; M.loopSet(K(a), 'track', v); } },
+  { id: 'loop.cc', writes: [], args: { value: 'int' }, label: 'FOOT CC', short: 'CC', noIcon: 'a number', tip: 'The MIDI CC that works the footswitch (-1: none)', get: () => M.looper.cc, range: { min: -1, max: 119, step: 1, def: 80 },
+    gen: (c, r) => ({ value: rnd(r, 120) }), run: (c, a) => { const v = Math.max(-1, Math.min(119, a.value | 0)); M.looper.cc = v; M.loopCc(v); } },
+  { id: 'loop.learn', args: {}, label: 'LEARN CC', short: 'LEARN', icon: 'ex:midi', on: () => !!M.looper.learn, tip: () => (M.looper.learn ? 'Waiting for a pedal' : 'Press a MIDI pedal to make it the footswitch'),
+    gen: () => ({}), run: () => { M.looper.learn = !M.looper.learn; M.loopLearn(M.looper.learn); } },
+  { id: 'loop.bar', writes: [], args: { value: 'int' }, label: 'KEEP AT', noIcon: 'a number', tip: 'The bar KEEP puts the loop on', get: () => U.looper.bar, range: { min: 1, max: 999, step: 1, def: 1 },
+    gen: (c, r) => ({ value: 1 + rnd(r, 16) }), run: (c, a) => { U.looper.bar = Math.max(1, Math.min(999, a.value | 0)); } },
+  { id: 'loop.keep', args: { k: 'int?' }, label: 'KEEP LOOP', short: 'KEEP', icon: 'check', needs: c => (c.tr.mode === 4 ? null : ['track.mode', { v: 3 }]),
+    when: (c, a) => c.tr.mode === 4 && has(a) && L(a).state !== 'REC', whyNot: 'Choose an AUDIO track first', tip: (c) => 'Put the loop on ' + c.tr.name + ' as a clip, saved with the song', gen: gk,
+    run: (c, a) => Promise.resolve(M.loopKeep(K(a), c.t, (U.looper.bar | 0) - 1)).then(id => { Host.say(id >= 0 ? 'Kept on ' + c.tr.name : 'Not kept'); return null; }) },
+]);
+})();

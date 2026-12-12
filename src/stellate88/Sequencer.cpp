@@ -230,6 +230,7 @@ void Engine::play() {
     relocate(pos16);
     for (auto& rt : trk) if (rt.queued >= 0) rt.queuedAt = 0;
     if (sceneModeAt >= 0) sceneModeAt = 0;
+    looper.transportStarted(pos16); // ---- THE LOOPER (section 60): a free loop's first bar is the transport's
 }
 
 void Engine::stop() {
@@ -251,6 +252,7 @@ void Engine::stop() {
     songAt = -1;
     scenePending = -1;
     if (rs.state == 1) rs.state = 0; // an armed resample that never started
+    looper.transportStopped(pos16, s16()); // ---- THE LOOPER (section 60): a first recording ends on its last bar line
     if (ar.state == 2) runCommand({ Command::AudioRecStop }); // (section 44: a take ends where the song stops)
     else if (ar.state == 1 && ar.countLeft <= 0) ar.state = 0; // (counted in, never punched in)
 }

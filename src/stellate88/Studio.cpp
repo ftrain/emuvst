@@ -364,6 +364,7 @@ void Studio::idle() {
     size_t len = 0;
     int track = -1;
     takeRecorded();
+    { double b = 0; if (eng->looperTempo(b)) { doc.set("bpm", b); ++songVer; publish(); } } // (THE LOOPER: a free loop set the tempo)
     if (cubeJob) stepCube();
     if (eng->resampleDone(len, track) && rsBuf) {
         rsActive = false;
@@ -702,6 +703,43 @@ void Studio::takeRecorded() {
     publish();
 }
 
+// ---------------------------------------------------------------- THE LOOPER (section 60)
+bool Studio::loopAct(int k, const std::string& act) {
+    const int a = loopActIndex(act.c_str());
+    if (k < 0 || k >= numLoops || a < 0) return false;
+    if (!loopMem[size_t(k)] && (a == LA_REC || a == LA_CYCLE)) { // (its buffers, the first time it records)
+        const long cap = long(eng->sampleRate() * loopSecs);
+        const size_t words = Looper::bytes(cap) / 8 + 1;
+        loopMem[size_t(k)].reset(new uint64_t[words]());
+        Command c { Command::Loop, k, LOOP_BUFFERS };
+        c.pcm = reinterpret_cast<int16_t*>(loopMem[size_t(k)].get());
+        c.cap = size_t(cap);
+        eng->command(c);
+    }
+    eng->command({ Command::Loop, k, a });
+    return true;
+}
+
+int Studio::keepLoop(int k, int t, int bar) {
+    if (t < 0 || t >= int(doc["tracks"].size()) || doc["tracks"][size_t(t)]["mode"].integer(0) != MODE_AUDIO) return -1;
+    std::vector<float> x;
+    double steps = 0;
+    if (!eng->loopCopy(k, x, steps) || steps <= 0) return -1;
+    const size_t frames = x.size() / 2;
+    const double sr = eng->sampleRate(), bpm = std::clamp(steps / 4 * 60 / (double(frames) / sr), 20.0, 300.0); // (the tempo its bars were played at)
+    const int id = addTake(toTake(x.data(), frames, 2, sr), "LOOP " + std::to_string(k + 1), bpm);
+    if (id < 0) return -1;
+    Json* tr = &doc.find("tracks")->at(size_t(t));
+    if (!(*tr)["clips"].isArray()) tr->set("clips", Json::array());
+    if ((*tr)["clips"].size() >= 256) return -1;
+    Json c = Json::object();
+    c.set("media", id); c.set("at", double(std::max(0, bar)) * 16); c.set("lock", 1); c.set("bpm", bpm);
+    tr->find("clips")->push(std::move(c));
+    ++songVer;
+    publish();
+    return id;
+}
+
 // ---------------------------------------------------------------- RESAMPLE TO CUBE (roadmap 14.9, section 46)
 namespace {
 // Z: the moments after the note starts that each frame is read at (tools/make_cube.py's TIMES)
@@ -1013,6 +1051,29 @@ std::string Studio::statusJson(bool withTape) const {
     o += ",\"input\":"; num(s.inPeak);
     o += ",\"armed\":"; o += arBuf ? "true" : "false";
     o += ",\"media\":"; num(mediaVer);
+    o += "},\"looper\":{\"sel\":"; num(s.loopSel); // ---- THE LOOPER (section 60)
+    o += ",\"cc\":"; num(s.loopCc);
+    o += ",\"learn\":"; o += s.loopLearn ? "true" : "false";
+    o += ",\"loops\":[";
+    for (int k = 0; k < numLoops; ++k) {
+        const LoopStatus& l = s.loops[k];
+        if (k) o += ',';
+        o += "{\"state\":\""; o += LOOP_STATE_NAMES[std::clamp(l.state, 0, 5)];
+        o += "\",\"pend\":"; if (l.pend >= 0) { o += '"'; o += LOOP_STATE_NAMES[std::clamp(l.pend, 0, 5)]; o += '"'; } else o += "null";
+        o += ",\"frames\":"; num(double(l.frames));
+        o += ",\"steps\":"; num(l.steps);
+        o += ",\"pos\":"; num(l.pos);
+        o += ",\"level\":"; num(std::round(l.level * 100));
+        o += ",\"fade\":"; num(std::round(l.fade * 100));
+        o += ",\"peak\":"; num(l.peak);
+        o += ",\"track\":"; num(l.track);
+        o += ",\"rev\":"; o += l.rev ? "true" : "false";
+        o += ",\"undo\":"; o += l.canUndo ? "true" : "false";
+        o += ",\"redo\":"; o += l.canRedo ? "true" : "false";
+        o += ",\"ready\":"; o += l.ready ? "true" : "false";
+        o += '}';
+    }
+    o += ']';
     o += "},\"cube\":{\"state\":"; num(cubeJob ? 1 : 0); // ---- RESAMPLE TO CUBE (section 46)
     o += ",\"done\":"; num(cubeJob ? cubeJob->cell : 0);
     o += ",\"id\":"; num(cubeLast);

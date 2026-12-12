@@ -59,6 +59,8 @@ pages share is on `S88App` (A). HI-RES's `V` reads through to it, so the drawing
 - `zones.js`: KEY ZONES (section 59): `song.zones`, the keys of MIDI in and of the screen's keyboard sent to tracks by
   range, channel and velocity (`zone.*`), each track's MIDI channel (`track.midiCh`), Web MIDI (`midi.web`). Shared:
   `A.zones`, `A.zonesOf(key, vel, ch)` (the zones a key plays), `A.zoneKeys`, `A.zoneAddOps`, `A.zoneLearn`, `A.zonesPoll`.
+- `looper.js`: THE LOOPER (section 60): four loops from the input, on the engine (M.looper its status); the footswitch
+  (F2), REC, PLAY, OVERDUB, UNDO, HALF, DOUBLE, REVERSE, LEVEL, FADE, THROUGH, KEEP. `A.loopOf`, `A.loopWord`, `A.loopLen`.
 
 The other pages' commands still sit beside their drawing in `hires/pages` and are moving here a page at a time (the
 root README says how).

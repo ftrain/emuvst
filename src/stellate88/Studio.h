@@ -94,6 +94,11 @@ public:
     // record a take on AUDIO track t: counted in (bars), punched in at bar `in`, out at `out` (-1: until stopped)
     bool recordAudio(int t, int in, int out, int count);
     int mediaVersion() const { return mediaVer; }
+    // ---- THE LOOPER (section 60): loop k told what to do (a LoopAct's name); its buffers made the first time it records
+    // (loopSecs of stereo at the engine's rate, its undo beside it). KEEP: loop k as a take, a clip on AUDIO track t at
+    // `bar` (its tempo the loop's: locked, it keeps its bars); the take's id, or -1 (no such loop, no AUDIO track, no room)
+    bool loopAct(int k, const std::string& act);
+    int keepLoop(int k, int t, int bar);
     // ---- RESAMPLE TO CUBE (roadmap 14.9, section 46): track t's sound held at 8 keys x 4 velocities by an engine of its
     // own, a slice at a time in idle() (off the audio thread; in the browser a few ms between blocks), each note read
     // pitch-synchronously at 8 moments (cubeFrame); the cube (8 x 4 x 8 frames of 1024 points) a new media id
@@ -146,6 +151,7 @@ private:
     std::unique_ptr<std::vector<int16_t>> arBuf;
     int mediaVer = 0;
     void takeRecorded(); // (idle: a finished take onto its track as a clip)
+    std::unique_ptr<uint64_t[]> loopMem[numLoops]; // (THE LOOPER's buffers: Looper::bytes each, made once)
     struct CubeJob;
     std::unique_ptr<CubeJob> cubeJob;
     int cubeLast = 0;

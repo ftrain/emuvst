@@ -480,3 +480,11 @@ interface S88AppApi {
   /** a zone's channel choices (ALL, 1..16) and a track's (OFF, 1..16) */
   ZONE_CH: string[]; TRACK_CH: string[];
 }
+interface S88AppApi {
+  /** THE LOOPER (os/app/looper.js, section 60): loop k as the engine says it */
+  loopOf(k: number): LoopState;
+  /** a loop's state in a word ('PLAY', 'REC>PLAY': waiting for the bar) */
+  loopWord(l: LoopState): string;
+  /** a loop's length in bars or beats ('' when empty) */
+  loopLen(l: LoopState): string;
+}

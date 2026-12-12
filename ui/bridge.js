@@ -108,6 +108,10 @@
 //   audioEdit(id, op, from, to, {gain, effect, track, at}) -> the new take's id (-1 refused)    audioClipboard() -> frames
 //   audioRecord(t, inBar, outBar (-1: STOP), countBars) -> bool   audioRecStop()   audioGc(ids kept) -> how many went
 //   audioInput(on) -> bool             (the browser's microphone into the worklet; the plugin's input is the host's)
+// THE LOOPER (docs/STELLATE88.md section 60): four loops on the transport, recorded from the input
+//   loop(k, act) -> bool   act: REC PLAY DUB STOP CYCLE (the footswitch) UNDO REDO CLEAR HALF DOUBLE REVERSE
+//   loopSet(k, 'level' 0..200 | 'fade' 0..100 | 'track' -1..15, value)   loopSelect(k)   loopCc(cc, -1 none)   loopLearn(on)
+//   loopKeep(k, t, bar) -> the take's id (-1): the loop a take, a clip on AUDIO track t
 // RESAMPLE TO CUBE (section 46): a track's sound, or a take's region, as a cube (8 x 4 x 8 frames of 1024 points)
 //   audioCube(t, name) -> bool (started)   audioCubeStatus() -> {state 0 idle, 1 rendering; done, of; id (0 none, -1 failed)}
 //   audioCubeCancel()   audioCubeTake(id, from, to, name) -> the cube's id (-1)   audioCubePicture(id) -> [base64 int8 x 256]
@@ -434,6 +438,7 @@ function onStatus(raw) {
   if (songVersion >= 0 && st.songVersion !== songVersion) fetchSong('RECORDED').then(() => { M.onRecord && M.onRecord(); });
   songVersion = st.songVersion;
   if (st.cube) Object.assign(M.cubeJob, st.cube);
+  if (st.looper) { M.looper.sel = st.looper.sel; M.looper.cc = st.looper.cc; M.looper.learn = !!st.looper.learn; if (Array.isArray(st.looper.loops)) M.looper.loops = st.looper.loops; }
   if (st.audioRec) { Object.assign(M.audioRec, st.audioRec); if (st.audioRec.media !== mediaVersion) { mediaVersion = st.audioRec.media; refreshTakes(); } }
   if (samplesVersion >= 0 && st.samplesVersion !== samplesVersion) refreshSamples();
   syncCards();
@@ -463,6 +468,18 @@ M.audioRecord = (t, inBar, outBar, count) => { M.flush(); return call('audioReco
 M.audioRecStop = () => call('audioRecStop');
 M.audioInput = on => web ? call('audioInput', !!on) : Promise.resolve(true);
 M.audioGc = ids => call('audioGc', ids || []);
+// THE LOOPER (section 60): M.looper as the status says it ({sel, cc, learn, loops: [{state, pend, frames, steps, pos,
+// level, fade, peak, track, rev, undo, redo, ready}]}); M.loop(k, act), M.loopSet(k, key, v), M.loopSelect(k),
+// M.loopCc(cc), M.loopLearn(on), M.loopKeep(k, t, bar) (the song sent first: the engine adds the clip to it)
+/** @returns {LoopState} */
+const emptyLoop = () => ({ state: 'EMPTY', pend: null, frames: 0, steps: 0, pos: 0, level: 100, fade: 100, peak: 0, track: -1, rev: false, undo: false, redo: false, ready: false });
+M.looper = { sel: 0, cc: 80, learn: false, loops: [emptyLoop(), emptyLoop(), emptyLoop(), emptyLoop()] };
+M.loop = (k, act) => call('loop', k, act);
+M.loopSet = (k, key, v) => call('loopSet', k, key, v);
+M.loopSelect = k => call('loopSelect', k);
+M.loopCc = cc => call('loopCc', cc);
+M.loopLearn = on => call('loopLearn', on ? 1 : 0);
+M.loopKeep = (k, t, bar) => { M.flush(); return call('loopKeep', k, t, bar); };
 // RESAMPLE TO CUBE (section 46): M.cubeJob as the status says it; M.audioCube(t, name) -> the cube's id when it is done
 // (-1: refused or no room), asking until it is: each ask renders a slice too (paced by the engine's answer: the browser's
 // worklet answers between its blocks), so it goes on where nothing calls idle()

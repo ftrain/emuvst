@@ -55,6 +55,18 @@
       "where": "the list at the foot",
       "text": "Every audio take the machine holds, with its length and size. A take not used in the song says NOT IN THE SONG. Click a take to put it on the track after its last clip.",
       "cmds": ["audio.place"]
+    },
+    {
+      "name": "THE LOOPER",
+      "where": "the loop button under OCT, by the keyboard",
+      "text": "Four loops recorded from the input, locked to the bars. REC starts at the next bar; stopped, the first loop starts at once and its length sets the tempo. PLAY closes it at the bar. DUB layers the input over it; UNDO and REDO take the last layer off and back. STOP silences it at the bar, CLEAR empties it. The meter shows the input.",
+      "cmds": ["go.looper", "loop.pick", "loop.rec", "loop.play", "loop.dub", "loop.stop", "loop.undo", "loop.redo", "loop.clear"]
+    },
+    {
+      "name": "LOOP SETTINGS",
+      "where": "under each loop, and at the top right",
+      "text": "HALF keeps the first half, DOUBLE makes it twice as long to overdub, REVERSE plays it backwards. LEVEL is how loud it plays, FADE what an overdub keeps of the layers under it. THROUGH sends it through a track's inserts. KEEP puts it on the AUDIO track at KEEP AT as a clip, saved with the song. FOOTSWITCH (F2, or MIDI CC 80, or LEARN) records, then plays, then overdubs.",
+      "cmds": ["loop.half", "loop.double", "loop.reverse", "loop.level", "loop.fade", "loop.track", "loop.keep", "loop.bar", "loop.cycle", "loop.cc", "loop.learn"]
     }
   ],
   "howto": [
@@ -98,6 +110,15 @@
         "Set the insert on the track's strip on MIX.",
         "Back on AUDIO, choose the clip and select a part, or select nothing for the whole take.",
         "Pick the insert in EFFECT and press APPLY."
+      ]
+    },
+    {
+      "title": "Build a loop",
+      "steps": [
+        "Press the loop button by the keyboard.",
+        "Press FOOTSWITCH (F2) and play: the first loop sets the tempo.",
+        "Press it again to close the loop, and again to overdub.",
+        "Press KEEP on an AUDIO track to save the loop with the song."
       ]
     }
   ]
