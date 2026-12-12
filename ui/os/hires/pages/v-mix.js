@@ -414,6 +414,11 @@ function insert(t, x, y, w, h) {
     K.label('mx.gl', r.x, sy + 9, 56, 'GATE', 'ink', 'small');
     for (let k = 0; k < 16; ++k) K.button('mx.g' + k, r.x + 56 + k * sw, sy, sw - 2, 18, { cmd: 'insert.gate', args: Object.assign({ k }, A), label: '', col: psn != null && psn % 16 === k ? 'play' : G.TRACK[U.track % 8], ink: 'ink' });
   }
+  if (it.type === 'FIR ECHO') { // (section 62: its eight taps, a preset's or OWN; moving one makes them OWN)
+    const sy = r.y + 22 + rows * 19 + 1, sw = (r.w - 60) / 8;
+    K.label('mx.firl', r.x, sy + 9, 56, 'TAPS', 'ink', 'small');
+    for (let k = 0; k < 8; ++k) K.field('mx.fir' + k, r.x + 56 + k * sw, sy, sw - 2, 18, ib('insert.fir', Object.assign({ k }, A), () => M.firTaps(it)[k], { min: -128, max: 127, def: k ? 0 : 127 }));
+  }
 }
 
 /** @param {number} k @param {number} i @param {number} x @param {number} y @param {number} w @param {number} h */

@@ -17,6 +17,7 @@
 #include "MicroProg.h"
 
 namespace s88 {
+struct SampleAlts; // (Vintage.h: a SAMPLE operator's coded copies)
 constexpr double PI = 3.14159265358979323846;
 
 constexpr int numTracks = 8, numVoices = 8, numOps = 4; // numTracks: track slots (a song uses 1..8; docs/STELLATE88.md 22)
@@ -82,10 +83,13 @@ enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRU
                   // CONVOLVER (49.6): a track through an impulse, a room's or a body's (its `mode` the factory's impulse, or
                   // CONV_SAMPLE: the sample named `ir`)
                   INS_CONVOLVER,
+                  // FIR ECHO (section 62): the early-90s console chip's echo, an 8-tap FIR in its feedback (FirEcho.h)
+                  INS_FIRECHO,
                   INS_COUNT };
 constexpr int CONV_SAMPLE = 5; // (a CONVOLVER's mode past the factory's five impulses: a sample of the bank, by name)
 // an insert that runs a send slot's program (HALL .. PHASER: FxSlotProc, its MIX the dry and wet): its FxType, else FX_OFF
 int insertSendFx(int insType);
+constexpr int FIR_PRESETS = 5; // FIR ECHO's modes: five presets (FirEcho.h), then OWN (the slot's own taps)
 // an insert that runs one of the pack's send-capable programs (SPRING, HARMONIZER, ROTARY, SPACE, RESONATOR): its FxType
 int insertPackFx(int insType);
 // the dynamics that hear a key (section 35): COMPRESSOR and NOISE GATE
@@ -256,6 +260,11 @@ struct Op {
     float sub = 0, dens = 50, pmod = 100;
     std::array<float, numPartials> partials { { 100 } };
     std::shared_ptr<const Resynth> rs; // ADD RESYNTH's stored analysis (57.8), null: none (the live analysis)
+    // the vintage sample path (section 62, Vintage.h): INTERP (vin::Interp, CUBIC the default), CODEC (vin::Codec), XFADE
+    // (ms over the loop's end); alt, the copies CODEC and XFADE make, by resolveSamples (null: the bank's own)
+    int interp = 2, codec = 0;
+    float xfade = 0;
+    std::shared_ptr<const SampleAlts> alt;
 };
 // what a new operator of a type starts with, over Op's defaults (pos, wave and so on)
 void applyTypeDefaults(Op& o, int type);
@@ -323,7 +332,8 @@ struct Driver {
 struct InsertSlot { int type = INS_OFF; float p[4] = { 50, 50, 50, 50 }; int steps = 0xFFFF; float mix = 100; int mode = 0; int on = 1;
                     int key = -1, keyPad = -1; float keyHp = 0; int prog = -1;
                     // CONVOLVER (49.6): the sample its impulse is (a name; found in the bank by resolveSamples, off the audio thread)
-                    std::string ir; std::shared_ptr<const std::vector<float>> irData; int irRate = 0; };
+                    std::string ir; std::shared_ptr<const std::vector<float>> irData; int irRate = 0;
+                    std::array<int8_t, 8> fir { { 127, 0, 0, 0, 0, 0, 0, 0 } }; }; // (FIR ECHO's OWN taps, section 62)
 constexpr int maxInserts = 3; // a track's inserts, in series before its level and sends
 // ---- the MXA-88 desk (section 35): a DRUMS track's pad strip. Each pad of a kit has its own strip, kept in the kit
 // (kit[k].strip, so a kit preset carries it): one insert, the strip EQ, a level (100 is unity, 0..127), a pan (a

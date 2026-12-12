@@ -1,6 +1,7 @@
 #include "Samples.h"
 #include "Json.h"
 #include "Model.h"
+#include "Vintage.h"
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -239,6 +240,7 @@ void resolveSamples(Song& s, const Bank& b) {
     }
     for (auto& gb : s.groups) for (auto& is : gb.inserts) slot(is);
     for (auto& p : s.micro) for (auto& m : p.irs) impulse(m.name, m.data, m.rate);
+    vin::resolveVintage(s, b); // (section 62: the SAMPLE operators' CODEC and XFADE copies)
 }
 
 int Bank::numUser() const {

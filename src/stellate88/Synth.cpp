@@ -2,6 +2,7 @@
 // feedback in every mode), the DAC (bits and rate), glide and accent. Rev B's parts are in their own files:
 // Filter.h, Antialias.h (ADAA drive, 2x FM feedback, the crush's pre-filter, PD's edges), VoiceCard.h (tolerances).
 #include "VoiceDsp.h"
+#include "Vintage.h"
 #include "Dests.h"
 #include <algorithm>
 #include <cstring>
@@ -942,6 +943,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         if (b.syncSrc[k] >= 0 || b.ringSrc[k] >= 0 || b.test[k]) b.tricks = true;
         fbScale[k] = o.type == OP_FM ? o.fb / 100 * 0.55f : o.fb / 100 * 1.5f;
         if (o.type == OP_SAMPLE) smp[k] = s.smp >= 0 && size_t(s.smp) < bank.samples.size() ? &bank.samples[size_t(s.smp)] : nullptr;
+        if (o.type == OP_SAMPLE && o.alt && smp[k] != nullptr) if (const Sample* c = o.alt->find(s.smp)) smp[k] = c; // (section 62: its CODEC and XFADE's copy)
         // ROOT (section 31): the key the operator's own sample plays at its pitch; every zone moves with it (their roots apart as recorded)
         const int rootShift = o.type == OP_SAMPLE && o.root >= 0 ? o.root - (o.sample >= 0 && size_t(o.sample) < bank.samples.size() ? bank.samples[size_t(o.sample)].root : 60) : 0;
         double maxInc = 0;
@@ -1199,7 +1201,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                     const bool loops = sm->loop >= 0 && o.slice == -1 && sm->loop < int(end) - 1;
                     if (o.rev) {
                         if (p <= s.st0) { w = 0; if (u == 0 && sm->loop < 0) { s.done = true; s.st = 0; } }
-                        else { w = hermite(d, std::max(0.0, p), size_t(end), -1); s.sp[u] = p - rate; }
+                        else { w = o.interp == vin::INTERP_CUBIC ? hermite(d, std::max(0.0, p), size_t(end), -1) : vin::read(o.interp, d, std::max(0.0, p), size_t(end), -1); s.sp[u] = p - rate; }
                     } else {
                         // the loop is [loop, end): it comes round when the read point reaches its end (it came round a
                         // sample early, so every loop played a sample short: a single-cycle loop of 36 samples 17 cents
@@ -1209,7 +1211,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                             p = sm->loop + std::fmod(p - end, std::max(1.0, end - sm->loop));
                         }
                         if (p < 0) p = 0; // FM can push the read point backwards
-                        w = hermite(d, p, size_t(end), loops ? sm->loop : -1);
+                        w = o.interp == vin::INTERP_CUBIC ? hermite(d, p, size_t(end), loops ? sm->loop : -1) : vin::read(o.interp, d, p, size_t(end), loops ? sm->loop : -1); // (INTERP, section 62)
                         s.sp[u] = p + rate * (1 + pm * 0.04);
                     }
                 } else if (o.type >= OP_PHYS) w = s.kind.tick != nullptr ? kind::tickCopy(s.kind, s.pl.buf, u, ring ? 0.f : pm + fbk) : 0.f; // (57.2: a kind's unison, a copy of its model a voice)

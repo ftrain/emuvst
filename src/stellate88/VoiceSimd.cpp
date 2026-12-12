@@ -10,6 +10,7 @@
 // holds it to that. S88_SIMD 0 (no clang vector extensions) runs the reference.
 #include "Simd.h"
 #include "VoiceDsp.h"
+#include "Vintage.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -162,7 +163,7 @@ static inline float laneWave(OpState& s, const Op& o, int k, int u, const VoiceB
         const bool loops = sm->loop >= 0 && o.slice == -1 && sm->loop < int(end) - 1;
         if (p >= end) p = sm->loop + std::fmod(p - end, std::max(1.0, end - sm->loop)); // the loop is [loop, end) (Synth.cpp)
         if (p < 0) p = 0; // FM can push the read point backwards
-        const float w = hermite(d, p, size_t(end), loops ? sm->loop : -1);
+        const float w = o.interp == vin::INTERP_CUBIC ? hermite(d, p, size_t(end), loops ? sm->loop : -1) : vin::read(o.interp, d, p, size_t(end), loops ? sm->loop : -1); // (INTERP, section 62)
         s.sp[u] = p + rate * (1 + pm * 0.04);
         return w;
     }

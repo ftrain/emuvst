@@ -70,6 +70,12 @@
       "cmds": ["insert.prog"]
     },
     {
+      "name": "FIR ECHO",
+      "where": "the insert editor, with a FIR ECHO insert",
+      "text": "An early-90s console chip's echo. DELAY in 16 ms steps to 240 ms, FEEDBACK, LEVEL, and INVERT for a wide right side. The echo returns through eight taps of filter, heard and fed back. MODE picks the taps: CLEAR, DARK, WARM, THIN, HOLLOW, or OWN. TAPS sets each, -128 to 127; moving one makes them OWN.",
+      "cmds": ["insert.fir"]
+    },
+    {
       "name": "MASTER EQ, LISTEN",
       "where": "under the strips, beside the insert editor",
       "text": "EQ turns the master EQ on or off, with LO, MID, HI and LC. MONO lets you hear the mix in mono without changing the song. A and B hold two mixes: press B, change the mix, then switch between A (as it was) and B (the new one). The meter shows the phase: +1 is mono, under 0 cancels in mono. S shows how wide the mix is.",

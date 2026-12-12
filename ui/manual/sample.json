@@ -39,6 +39,18 @@
       "cmds": ["sample.chopBy", "sample.chop", "sample.toKeys", "sample.toKit"]
     },
     {
+      "name": "VINTAGE",
+      "where": "the rows under CHOP (LO-RES: the VINTAGE view)",
+      "text": "How a SAMPLE operator plays its sample, as older machines did. INTERP reads between frames: NONE holds each (hard aliasing), LINEAR, CUBIC (the default), GAUSS (a soft bell). CODEC stores it coded: BLOCK 4, ADPCM 4, MU-LAW 8, LINEAR 8. XFADE fades the loop's end into its start. ERA sets these with BITS and RATE at once.",
+      "cmds": ["sample.era", "sample.interp", "sample.codec"]
+    },
+    {
+      "name": "THE LOOP FINDER",
+      "where": "under VINTAGE",
+      "text": "FIND LOOP looks for loop points at upward zero crossings near the loop's start and end, where the wave around them matches, and puts the best on your own sample. NEXT tries the next. The waveform shades the loop, the crossfade in amber, and ticks the points found. Library samples keep their loops.",
+      "cmds": ["sample.loopFind", "sample.loopNext"]
+    },
+    {
       "name": "TAPE",
       "where": "the strip at the bottom right",
       "text": "The machine always keeps the last thirty seconds of the mix. Drag across a piece of it to keep that piece as a sample in the USER category.",

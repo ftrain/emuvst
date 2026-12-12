@@ -71,6 +71,9 @@ function inserts(r, p) {
       rows.push({ pick: 'insert.key', args: A, label: 'KEY' }); }
     if (it.type === 'TRANCE GATE') { rows.push({ head: 'GATE' }); const ps2 = V.playStep(t);
       for (let h = 0; h < 2; ++h) rows.push({ row: Array.from({ length: 8 }, (_, j) => { const k = h * 8 + j; return B('insert.gate', Object.assign({ k }, A), String(k + 1), null, { col: ps2 != null && ps2 % 16 === k ? 'play' : col, ink: 'ink' }); }) }); }
+    if (it.type === 'FIR ECHO') { rows.push({ head: 'TAPS' }); // (section 62: the echo's eight taps; moving one makes them OWN)
+      for (let k = 0; k < 8; ++k) { const a = Object.assign({ k }, A);
+        rows.push({ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => LO.bar('lo.mx.fir' + k, x, y, w, h, { cmd: 'insert.fir', args: a, get: () => M.firTaps(it)[k], set: v => C.exec('insert.fir', Object.assign({ value: v }, a)), min: -128, max: 127, def: k ? 0 : 127, step: 1, tip: C.tipOf('insert.fir', a) }, 'TAP ' + (k + 1), col) }); } }
   }
   LO.form('lo.mx.in', { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 }, rows.concat(LO.audRows()).map(rw => rw.row ? Object.assign(rw, { row: rw.row.map((/** @type {LoCell} */ c) => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
 }

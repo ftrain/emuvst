@@ -1,7 +1,8 @@
 // STELLATE 88: LO-RES SAMPLE (spec 13.6, 13.7; HI-RES's SAMPLE). LIBRARY: a category (a tap lists them) or a search
 // typed with the keyboard, then the instruments a row each: a tap plays one and chooses it; the one before and the
 // next. CHOSEN: the instrument chosen, its waveform, USE it on the operator or pad, PLAY it on the track, its ROOT, CHOP it
-// (by transients, the grid or equal parts: section 31), its slices TO KEYS or TO PADS. TAPE: the last thirty seconds of the mix, a finger drags across it to keep a piece; RESAMPLE, IMPORT.
+// (by transients, the grid or equal parts: section 31), its slices TO KEYS or TO PADS. VINTAGE (section 62): an ERA, INTERP, CODEC,
+// XFADE and the loop finder. TAPE: the last thirty seconds of the mix, a finger drags across it to keep a piece; RESAMPLE, IMPORT.
 (function () {
 'use strict';
 const Host = window.S88Host;
@@ -14,6 +15,11 @@ const target = () => V.drum() ? 'PAD ' + (U.pad + 1) : 'OPERATOR ' + 'ABCD'[U.op
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
 LO.opts['sample.chopBy'] = () => (V.CHOP_BY || []).map(x => x.id);
 LO.gets['sample.chopBy'] = () => U.sample.chopBy | 0;
+// (section 62) the vintage path's choices: the commands' own (os/app/sample.js)
+{ const VT = () => window.S88App.VINTAGE;
+  LO.opts['sample.era'] = () => VT().ERAS.map((/** @type {{ id: string }} */ x) => x.id);
+  LO.opts['sample.interp'] = () => VT().INTERPS.map((/** @type {{ id: string }} */ x) => x.id);
+  LO.opts['sample.codec'] = () => VT().CODECS.map((/** @type {{ id: string }} */ x) => x.id); }
 
 /** @param {Rect} r @param {LoPage} p */
 function library(r, p) {
@@ -55,6 +61,33 @@ function chosen(r, p) {
   ].filter(Boolean));
 }
 
+// VINTAGE (section 62): the chosen sample's wave with its loop, the XFADE before the loop's end and the finder's points;
+// an ERA at once, or INTERP, CODEC and XFADE apart, on the operator; FIND LOOP and the NEXT points
+/** @param {Rect} r @param {LoPage} p */
+function vintage(r, p) {
+  const b = LO.header(r, p), g = groups().find(q => q.group === U.sample.sel);
+  const zi = V.sampleZoneShown ? V.sampleZoneShown() : -1, si = zi >= 0 ? zi : g ? g.best : -1, s = M.samples[si];
+  const tk = V.drum() ? 0 : U.op, top = (V.patch() || { ops: [] }).ops[tk], smp = !!top && top.type === 'SAMPLE';
+  LO.form('lo.sm.v', b, [
+    { h: 46, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => {
+      G.well(x, y, w, h, 'well'); G.fill(x, y + h / 2, w, 1, 'wellLine2');
+      if (s && s.data && s.data.length) { const n = s.data.length, cols = Math.floor(w), per = Math.max(1, Math.floor(n / cols / 16));
+        for (let c = 0; c < cols; ++c) { let lo = 0, hi = 0; const a = Math.floor(c * n / cols), e = Math.floor((c + 1) * n / cols); for (let i = a; i < e; i += per) { const v = s.data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+          G.fill(x + c, Math.round(y + h / 2 - hi * (h / 2 - 3)), 1, Math.max(1, Math.round((hi - lo) * (h / 2 - 3))), 't3'); }
+        if (s.loop != null && s.loop >= 0) { const le = s.loopEnd != null && s.loopEnd > s.loop ? s.loopEnd : n, lx = x + s.loop / n * w, ex = x + le / n * w;
+          G.alpha(0.15); G.fill(lx, y, Math.max(1, ex - lx), h, 'glide'); G.alpha(1); G.fill(lx, y, 1, h, 'glide');
+          const xf = smp && top.xfade > 0 ? Math.min(le - s.loop, s.loop, top.xfade / 1000 * (s.rate || 32000)) : 0;
+          if (xf > 0) { G.alpha(0.35); G.fill(ex - xf / n * w, y, Math.max(1, xf / n * w), h, 'amber'); G.alpha(1); } }
+        if (U.sample.loopsOf === si) (U.sample.loops || []).forEach((/** @type {{ start: number, end: number }} */ q, k) => { for (const f of [q.start, q.end]) G.fill(x + f / n * w, y + h - (k === (U.sample.loopAt | 0) ? 12 : 6), 1, k === (U.sample.loopAt | 0) ? 12 : 6, k === (U.sample.loopAt | 0) ? 'white' : 'g6'); }); }
+      K.elide('lo.sm.vn', x + 4, y + 7, w - 8, s ? s.name : 'NONE CHOSEN', 'wellText', 'small');
+    } },
+    { pick: 'sample.era', label: 'ERA' },
+    { row: [{ pick: 'sample.interp', label: 'INTERP' }, { pick: 'sample.codec', label: 'CODEC' }] },
+    smp ? { bar: 'op.value', args: { k: tk, key: 'xfade' }, label: 'XFADE', col: 'opSAMPLE', o: { get: () => top.xfade || 0, fmt: C.fmt.ms, def: 0, min: 0, max: 1000 } } : null,
+    { row: [B('sample.loopFind', {}, 'FIND LOOP', 'loop'), B('sample.loopNext', {}, 'NEXT', 'right')] },
+  ].filter(Boolean));
+}
+
 /** @param {Rect} r @param {LoPage} p */
 function tape(r, p) {
   const b = LO.header(r, p), x = b.x + 2, w = b.w - 4, cs = K.cols(x, w, ['1fr', '1fr'], 2);
@@ -78,6 +111,7 @@ function tape(r, p) {
 LO.add({ key: 'sample', name: 'SAMPLE', icon: 'pSample', tab: 'more', hi: 'sample', tip: 'The sample library and the tape',
   views: [{ key: 'library', name: 'LIBRARY', covers: ['sample.cat', 'sample.search', 'sample.clearSearch', 'sample.prev', 'sample.next', 'sample.audition'] },
     { key: 'chosen', name: 'CHOSEN', covers: ['sample.audition', 'sample.use', 'sample.play', 'sample.chopBy', 'sample.chop', 'sample.toKeys', 'sample.toKit'] },
+    { key: 'vintage', name: 'VINTAGE', covers: ['sample.era', 'sample.interp', 'sample.codec', 'sample.loopFind', 'sample.loopNext'] },
     { key: 'tape', name: 'TAPE', covers: ['tape.grab', 'sample.resample', 'sample.import', 'table.cube'] }],
-  draw(r, p) { const v = LO.viewOf('sample'); if (v === 'chosen') chosen(r, p); else if (v === 'tape') tape(r, p); else library(r, p); } });
+  draw(r, p) { const v = LO.viewOf('sample'); if (v === 'chosen') chosen(r, p); else if (v === 'vintage') vintage(r, p); else if (v === 'tape') tape(r, p); else library(r, p); } });
 })();
