@@ -282,6 +282,13 @@
     LOWPASS: { group: 'FILTER', ins: [['in', 'a'], ['hz', 'c']], outs: [['out', 'a']], params: [['hz', 2000, 10, 20000], ['q', 0.707, 0.1, 40]], about: 'A LOW-PASS FILTER' },
     HIGHPASS: { group: 'FILTER', ins: [['in', 'a'], ['hz', 'c']], outs: [['out', 'a']], params: [['hz', 200, 10, 20000], ['q', 0.707, 0.1, 40]], about: 'A HIGH-PASS FILTER' },
     ALLPASS: { group: 'FILTER', ins: [['in', 'a'], ['hz', 'c']], outs: [['out', 'a']], params: [['hz', 1000, 10, 20000], ['q', 0.707, 0.1, 40]], about: 'AN ALL-PASS: THE PHASE TURNED, THE LEVEL KEPT' },
+    // (spec 74) the library's steep filters and crossovers as blocks: each a cascade of the biquads (and a one-pole for an
+    // odd order), its sections designed when the patch is built from ORDER, RIPPLE and STOP; HZ a control
+    BUTTER: { group: 'FILTER', ins: [['in', 'a'], ['hz', 'c']], outs: [['out', 'a']], params: [['hz', 1000, 10, 20000], ['order', 4, 1, 8], ['high', 0, 0, 1]], about: 'A BUTTERWORTH FILTER OF ANY ORDER, 1 TO 8 (6 DB AN OCTAVE EACH): FLAT, 3 DB DOWN AT HZ. HIGH 1: A HIGH-PASS' },
+    ELLIPTIC: { group: 'FILTER', ins: [['in', 'a'], ['hz', 'c']], outs: [['out', 'a']], params: [['hz', 1000, 10, 20000], ['order', 4, 2, 8], ['ripple', 0.5, 0.05, 3], ['stop', 60, 20, 100], ['high', 0, 0, 1]],
+      about: 'THE STEEPEST FILTER OF AN ORDER, 2 TO 8: RIPPLE DB IN THE PASS BAND TO HZ, THE STOP BAND STOP DB DOWN, NOTCHES BETWEEN. HIGH 1: A HIGH-PASS' },
+    XOVER: { group: 'FILTER', ins: [['in', 'a'], ['hz', 'c']], outs: [['low', 'a'], ['high', 'a']], params: [['hz', 1000, 10, 20000], ['slope', 1, 0, 2]],
+      about: 'A CROSSOVER: THE SIGNAL SPLIT AT HZ INTO LOW AND HIGH THAT ADD BACK FLAT. SLOPE 0 12 DB AN OCTAVE, 1 24, 2 48 (LINKWITZ-RILEY)' },
     DELAY: { group: 'TIME', ins: [['in', 'a'], ['secs', 'c']], outs: [['out', 'a']], params: [['secs', 0.25, 0.0015, 6.4], ['max', 1, 0.01, 6.4]], about: 'A DELAY LINE (MAX: ITS MEMORY). A LOOP MUST GO THROUGH ONE' },
     LFO: { group: 'SOURCE', ins: [['hz', 'c'], ['depth', 'c']], outs: [['out', 'a']], params: [['hz', 1, 0, 2000], ['depth', 1, -16, 16]], about: 'A SINE, -DEPTH TO DEPTH' },
     NOISE: { group: 'SOURCE', ins: [], outs: [['out', 'a']], params: [], about: 'WHITE NOISE' },
@@ -294,6 +301,13 @@
     FOLLOW: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['ms', 10, 0.1, 2000]], about: 'AN ENVELOPE: THE SIZE, SMOOTHED OVER MS' },
     CONTROL: { group: 'CONTROL', ins: [['in', 'a']], outs: [['v', 'c']], params: [], about: 'A SIGNAL READ AS A CONTROL (ITS LAST VALUE, EVERY 64 SAMPLES): AN ENVELOPE STEERING A FILTER' },
     SMOOTH: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['ms', 10, 0.1, 2000]], about: 'A ONE-POLE LOW-PASS OVER MS' },
+    // (spec 74) first-order ambisonics: a sound field of four signals, W (all round) and X, Y, Z (front, left, up)
+    ENCODE: { group: 'SPACE', ins: [['in', 'a'], ['az', 'c'], ['el', 'c']], outs: [['w', 'a'], ['x', 'a'], ['y', 'a'], ['z', 'a']], params: [['az', 0, -180, 180], ['el', 0, -90, 90]],
+      about: 'A SOUND PLACED IN A FIELD: AZ DEGREES ROUND (90 LEFT, -90 RIGHT, 180 BEHIND), EL UP. OUT: W X Y Z (FIRST-ORDER AMBISONICS)' },
+    ROTATE: { group: 'SPACE', ins: [['w', 'a'], ['x', 'a'], ['y', 'a'], ['z', 'a'], ['yaw', 'c'], ['tilt', 'c']], outs: [['w', 'a'], ['x', 'a'], ['y', 'a'], ['z', 'a']], params: [['yaw', 0, -360, 360], ['tilt', 0, -180, 180]],
+      about: 'THE WHOLE FIELD TURNED: YAW DEGREES ROUND (TO THE LEFT), THEN TILT (THE FRONT UP)' },
+    DECODE: { group: 'SPACE', ins: [['w', 'a'], ['x', 'a'], ['y', 'a'], ['z', 'a']], outs: [['l', 'a'], ['r', 'a']], params: [['width', 60, 0, 90], ['shape', 0.5, 0, 1]],
+      about: 'THE FIELD HEARD IN STEREO: TWO MICROPHONES AT WIDTH DEGREES LEFT AND RIGHT. SHAPE 0 ALL ROUND, 0.5 A CARDIOID, 1 A FIGURE OF EIGHT' },
     // THE RACKS' blocks (roadmap 6): each one instruction, a loop over the samples inside. Their signal inputs take a
     // control too (held across the block); a time is in seconds or ms at 48 kHz, whatever the rate (as FOLLOW's), so an
     // envelope in a voice design lasts as long at any pitch; a Hz there is a harmonic, as LOWPASS's and LFO's
@@ -350,8 +364,8 @@
     FFT: { group: 'SPECTRAL', ins: [['in', 'a']], outs: [['spec', 's']], params: [['size', 1024, 256, 2048]], about: 'THE SIGNAL AS A SPECTRUM: SIZE POINTS (256, 512, 1024 OR 2048), A NEW ONE EVERY QUARTER' },
     IFFT: { group: 'SPECTRAL', ins: [['spec', 's']], outs: [['out', 'a']], params: [], about: 'A SPECTRUM HEARD AGAIN, A FRAME LATE' },
     FREEZE: { group: 'SPECTRAL', ins: [['spec', 's'], ['hold', 'c']], outs: [['spec', 's']], params: [['hold', 0, 0, 1]], about: 'WHILE HOLD IS OVER A HALF: THE SPECTRUM HELD, EACH BIN STILL TURNING' },
-    BLUR: { group: 'SPECTRAL', ins: [['spec', 's'], ['amt', 'c']], outs: [['spec', 's']], params: [['amt', 0.9, 0, 0.999]], about: 'EACH BIN\'S LEVEL SMEARED OVER TIME' },
-    SHIFT: { group: 'SPECTRAL', ins: [['spec', 's'], ['bins', 'c']], outs: [['spec', 's']], params: [['bins', 4, -512, 512]], about: 'THE SPECTRUM MOVED UP (OR DOWN) BY BINS' },
+    BLUR: { group: 'SPECTRAL', ins: [['spec', 's'], ['amt', 'c'], ['ms', 'c']], outs: [['spec', 's']], params: [['amt', 0.9, 0, 0.999], ['ms', 0, 0, 10000]], about: 'EACH BIN\'S LEVEL SMEARED OVER TIME: BY AMT EACH HOP, OR OVER MS (THE LONGER OF THE TWO)' },
+    SHIFT: { group: 'SPECTRAL', ins: [['spec', 's'], ['bins', 'c'], ['hz', 'c']], outs: [['spec', 's']], params: [['bins', 4, -512, 512], ['hz', 0, -8000, 8000]], about: 'THE SPECTRUM MOVED UP (OR DOWN) BY BINS PLUS HZ (A BIN IS THE RATE OVER THE SIZE)' },
     MORPH: { group: 'SPECTRAL', ins: [['a', 's'], ['b', 's'], ['mag', 'c'], ['phase', 'c']], outs: [['spec', 's']], params: [['mag', 0.5, 0, 1], ['phase', 0.5, 0, 1]], about: 'A TOWARD B: THE LEVELS BY MAG, THE PHASES BY PHASE. B NOT CABLED: THE KEY\'S SPECTRUM' },
     KEEP: { group: 'SPECTRAL', ins: [['spec', 's'], ['n', 'c']], outs: [['spec', 's']], params: [['n', 16, 0, 1025]], about: 'THE N LOUDEST BINS, THE REST SILENT' },
     ROBOT: { group: 'SPECTRAL', ins: [['spec', 's']], outs: [['spec', 's']], params: [['whisper', 0, 0, 1]], about: 'EVERY PHASE ZERO: A ROBOT. WHISPER 1: EVERY PHASE AT RANDOM' },
@@ -735,6 +749,13 @@
     const give = (/** @type {number} */ r) => { if (inRegion) later.push(r); else bFree.push(r); };
     const kConst = new Map();
     const constK = v => { if (!kConst.has(v)) { const k = kNew(); emit('KSET', k, 0, 0, v); kConst.set(v, k); } return kConst.get(v); };
+    // (spec 74) a biquad of its own designed (QLP, QHP) at the Hz in K hk and run from register a into d
+    const biquad2 = (/** @type {string} */ kind, /** @type {number} */ hk, /** @type {number} */ q, /** @type {number} */ a, /** @type {number} */ d) => {
+      if (nextQ >= NBQ * 2) throw new Error('32 FILTERS AT MOST');
+      const qi = nextQ >> 1, ch = nextQ & 1; nextQ++;
+      emit(kind, qi, hk, 0, Math.min(40, Math.max(0.1, q))); emit('BQ', d, a, qi, ch);
+    };
+    const rateMul = () => !inUp ? 1 : upRate <= 2 ? 1 << (upRate + 1) : 1 / (1 << (upRate - 2)); // (inside an UP: its rate's)
     try {
       const val = new Map(); // "id:out" -> { a: B register } or { c: K register }
       // the readers of each output, so a block register is given back after its last
@@ -843,6 +864,56 @@
           if (!(feeds.get(n.id + ':1') == null && P(n, 'depth') === 1)) emit('BMULK', b, b, dep.c);
           out(0, { a: b }); continue;
         }
+        // ---- (spec 74) the crossover and the sound field: an output only where it is cabled
+        if (T === 'XOVER') { // (Linkwitz-Riley: a Butterworth twice; 12 dB: the high turned over, so the two add flat)
+          const x = input(n, 0, 'a'), hz = input(n, 1, 'c'), sl = Math.round(P(n, 'slope')), qs = sl === 0 ? [0.5] : sl === 1 ? [SQ1_2, SQ1_2] : [BW4[0], BW4[1], BW4[0], BW4[1]];
+          for (const o of [0, 1]) {
+            if (!(readers.get(n.id + ':' + o) > 0)) continue;
+            const b = bTake();
+            qs.forEach((q, i) => biquad2(o ? 'QHP' : 'QLP', hz.c, q, i ? b : x.a, b));
+            if (o && sl === 0) emit('BMULI', b, b, 0, -1);
+            out(o, { a: b });
+          }
+          done(x); continue;
+        }
+        if (T === 'ENCODE') { // W = x / sqrt 2, X = x cos az cos el, Y = x sin az cos el, Z = x sin el
+          const x = input(n, 0, 'a'), az = input(n, 1, 'c'), el = input(n, 2, 'c'), ca = kNew(), sa = kNew(), ce = kNew(), se = kNew();
+          emit('KMULI', ca, az.c, 0, 1 / 360); emit('KFN', sa, ca, 0, 4); emit('KFN', ca, ca, 0, 5);
+          emit('KMULI', ce, el.c, 0, 1 / 360); emit('KFN', se, ce, 0, 4); emit('KFN', ce, ce, 0, 5);
+          emit('KMUL', ca, ca, ce); emit('KMUL', sa, sa, ce);
+          [null, ca, sa, se].forEach((g, o) => {
+            if (!(readers.get(n.id + ':' + o) > 0)) return;
+            const b = bTake();
+            if (g == null) emit('BMULI', b, x.a, 0, SQ1_2); else emit('BMULK', b, x.a, g);
+            out(o, { a: b });
+          });
+          done(x); continue;
+        }
+        if (T === 'ROTATE') { // yaw about Z (X, Y turned), then tilt about Y (X, Z turned)
+          const v = [0, 1, 2, 3].map(i => input(n, i, 'a')), yw = input(n, 4, 'c'), tl = input(n, 5, 'c'), cy = kNew(), sy = kNew(), ct = kNew(), st = kNew();
+          emit('KMULI', cy, yw.c, 0, 1 / 360); emit('KFN', sy, cy, 0, 4); emit('KFN', cy, cy, 0, 5);
+          emit('KMULI', ct, tl.c, 0, 1 / 360); emit('KFN', st, ct, 0, 4); emit('KFN', ct, ct, 0, 5);
+          const w = bTake(), x1 = bTake(), y = bTake(), x = bTake(), z = bTake(), t = bTake();
+          emit('BMOV', w, v[0].a);
+          emit('BMULK', x1, v[1].a, cy); emit('BMULK', t, v[2].a, sy); emit('BSUB', x1, x1, t); // (x1 = X cos - Y sin)
+          emit('BMULK', y, v[1].a, sy); emit('BMULK', t, v[2].a, cy); emit('BADD', y, y, t);  // (Y' = X sin + Y cos)
+          emit('BMULK', x, x1, ct); emit('BMULK', t, v[3].a, st); emit('BSUB', x, x, t);      // (X' = x1 cos - Z sin)
+          emit('BMULK', z, x1, st); emit('BMULK', t, v[3].a, ct); emit('BADD', z, z, t);      // (Z' = x1 sin + Z cos)
+          done(...v); give(x1); give(t);
+          [w, x, y, z].forEach((b, o) => { if (readers.get(n.id + ':' + o) > 0) out(o, { a: b }); else give(b); });
+          continue;
+        }
+        if (T === 'DECODE') { // a microphone at angle a: (1 - shape) sqrt 2 W + shape (X cos a + Y sin a)
+          const v = [0, 1, 2, 3].map(i => input(n, i, 'a')), wd = P(n, 'width') / 180 * Math.PI, sh = P(n, 'shape');
+          for (const o of [0, 1]) {
+            if (!(readers.get(n.id + ':' + o) > 0)) continue;
+            const b = bTake(), t = bTake(), an = o ? -wd : wd;
+            emit('BMULI', b, v[0].a, 0, (1 - sh) * Math.SQRT2); emit('BMULI', t, v[1].a, 0, sh * Math.cos(an)); emit('BADD', b, b, t);
+            emit('BMULI', t, v[2].a, 0, sh * Math.sin(an)); emit('BADD', b, b, t); give(t);
+            out(o, { a: b });
+          }
+          done(...v); continue;
+        }
         if (T === 'VCO') { // an instruction for each output that is cabled, in step (the same inputs, the same phase)
           const wired = (/** @type {number} */ i) => !!feeds.get(n.id + ':' + i);
           const hz = wired(0) ? input(n, 0, 'c') : null, pit = input(n, 1, 'a'), fm = input(n, 2, 'a'), sy = input(n, 3, 'a');
@@ -905,6 +976,15 @@
           } else if (T === 'BINS') { const ks = [1, 2, 3, 4].map(i => input(n, i, 'c')), k0 = kRun([0, 0, 0, 0]); ks.forEach((q, i) => emit('KMOV', k0 + i, q.c)); emit('FBAND', f, sp.f, k0); }
           else if (T === 'CURVE') { const c = input(n, 1, 'a'); emit('FCURVE', f, sp.f, c.a); done(c); }
           else if (T === 'ROBOT') emit('FROBOT', f, sp.f, 0, P(n, 'whisper') >= 0.5 ? 1 : 0);
+          else if ((T === 'SHIFT' || T === 'BLUR') && (feeds.get(n.id + ':2') || P(n, T === 'SHIFT' ? 'hz' : 'ms') !== 0)) { // (spec 74: in Hz, in ms)
+            const k = input(n, 1, 'c'), u = input(n, 2, 'c'), t = kNew();
+            if (T === 'SHIFT') { emit('KMULI', t, u.c, 0, sp.size); emit('KMUL', t, t, 6); emit('KADD', t, t, k.c); } // (bins + hz x size / SR)
+            else { // the amount a hop that falls to 1/e over MS: 2^(-hop log2 e / (ms SR / 1000)), the larger of it and AMT
+              emit('KMULI', t, u.c, 0, 0.001); emit('KMUL', t, t, 4); emit('KMAX', t, t, constK(1e-9)); emit('KDIV', t, constK(-sp.size / 4 * Math.LOG2E), t);
+              emit('KFN', t, t, 0, 1); emit('KMAX', t, t, k.c); emit('KMIN', t, t, constK(0.999));
+            }
+            emit(T === 'SHIFT' ? 'FSHIFT' : 'FBLUR', f, sp.f, t);
+          }
           else { const k = input(n, 1, 'c'); emit(T === 'FREEZE' ? 'FFREEZE' : T === 'BLUR' ? 'FBLUR' : T === 'SHIFT' ? 'FSHIFT' : 'FKEEP', f, sp.f, k.c); }
           out(0, { f, size: sp.size }); continue;
         }
@@ -941,6 +1021,34 @@
           const hz = input(n, 1, 'c');
           emit(T === 'LOWPASS' ? 'QLP' : T === 'HIGHPASS' ? 'QHP' : 'QAP', q, hz.c, 0, P(n, 'q'));
           emit('BQ', b, x.a, q, ch);
+        } else if (T === 'BUTTER' || T === 'ELLIPTIC') { // (spec 74) the sections, then the one-pole of an odd order
+          const hz = input(n, 1, 'c'), N = Math.round(P(n, 'order')), hi = P(n, 'high') >= 0.5;
+          const d = T === 'BUTTER' ? butterOf(N) : ellipticOf(N, P(n, 'ripple'), P(n, 'stop'));
+          if (d.secs.some(q => q.Q > 40)) throw new Error('TOO SHARP: LESS ORDER, RIPPLE OR STOP');
+          let src = x.a;
+          for (const sc of d.secs) { // (each at HZ x its w0, or HZ / w0 for a high-pass)
+            const hk = kNew(); emit('KMULI', hk, hz.c, 0, hi ? 1 / sc.w0 : sc.w0);
+            if (!sc.wz) { biquad2(hi ? 'QHP' : 'QLP', hk, sc.Q, src, b); src = b; continue; }
+            const t = bTake(), r2 = (sc.w0 * sc.w0) / (sc.wz * sc.wz); // (a notch's pair: a HP and a LP of the same poles, a hp + b lp)
+            biquad2('QHP', hk, sc.Q, src, t); biquad2('QLP', hk, sc.Q, src, b);
+            emit('BMULI', hi ? b : t, hi ? b : t, 0, r2); emit('BADD', b, b, t); give(t); src = b;
+          }
+          if (d.real) { // a one-pole at HZ x real (or / real), trapezoidal, a sample at a time (in a region of its own, or the
+            // loop's it sits in): v = (x - s) G, y = v + s, s = y + v, G = g / (1 + g), g = tan(pi f / SR); its state kept
+            const G = kNew(); emit('KMULI', G, hz.c, 0, (hi ? 1 / d.real : d.real) / rateMul()); emit('KMUL', G, G, 6); emit('KMIN', G, G, constK(0.49));
+            emit('KFN', G, G, 0, 7); const g1 = kNew(); emit('KADDI', g1, G, 0, 1); emit('KDIV', G, G, g1);
+            const st = bTake(), v = bTake(), own = !inRegion; // (st never given back: the region keeps it from sample to sample)
+            let xin = -1; // (a register the region writes is not copied in: what the sections gave, moved to one it only reads)
+            if (src === b) { xin = bTake(); emit('BMOV', xin, b); src = xin; }
+            if (own) emit('SAMPLE');
+            emit('BSUB', v, src, st); emit('BMULK', v, v, G);
+            if (hi) { emit('BADD', st, v, st); emit('BSUB', b, src, st); emit('BADD', st, st, v); } // (y = v + s; s = y + v; out x - y)
+            else { emit('BADD', b, v, st); emit('BADD', st, b, v); }
+            if (own) emit('END');
+            give(v); if (xin >= 0) give(xin); src = b;
+          }
+          if (src !== b) emit('BMOV', b, src);
+          if (d.gain !== 1) emit('BMULI', b, b, 0, d.gain);
         } else if (T === 'DRIVE') { const g = input(n, 1, 'c'); emit('BMULK', b, x.a, g.c); emit('BTANH', b, b); }
         else if (T === 'LADDER') { const hz = input(n, 1, 'a'), rs = input(n, 2, 'a'); more.push(hz, rs); emit('BLADDER', b, x.a, kRun([0, 0, 0, 0, 0, P(n, 'drive')]), hz.a + 16 * rs.a); }
         else if (T === 'SVF') { const hz = input(n, 1, 'a'), rs = input(n, 2, 'a'); more.push(hz, rs); emit('BSVF', b, x.a, kRun([0, 0, P(n, 'morph')]), hz.a + 16 * rs.a + 256 * Math.round(P(n, 'mode'))); }
@@ -1057,6 +1165,40 @@
   // the second batch's maths, as the engine's
   const csatD = x => { x = x > 1.5 ? 1.5 : x < -1.5 ? -1.5 : x; return x * (1 - x * x * (4.0 / 27)); };
   const unit = x => !(x >= 0) ? 0 : x > 1 ? 1 : x;
+  // ---- (spec 74) the steep filters' sections, designed when a patch is built: the analog low-pass prototype (its pass
+  // band's edge at 1), each section a pole pair (w0, Q) and, for the elliptic, a zero pair on the axis (wz); an odd order's
+  // real pole (real, its corner); the gain that puts the top of the ripple at 1
+  const SQ1_2 = Math.SQRT1_2, BW4 = [1 / (2 * Math.cos(3 * Math.PI / 8)), 1 / (2 * Math.cos(Math.PI / 8))];
+  /** @param {number} N */
+  const butterOf = N => ({ secs: Array.from({ length: N >> 1 }, (_, i) => ({ w0: 1, Q: 1 / (2 * Math.cos(Math.PI * (N - 1 - 2 * i) / (2 * N))), wz: 0 })), real: N & 1 ? 1 : 0, gain: 1 });
+  const agm = (/** @type {number} */ a, /** @type {number} */ b) => { for (let i = 0; i < 40 && Math.abs(a - b) > 1e-16 * a; ++i) [a, b] = [(a + b) / 2, Math.sqrt(a * b)]; return a; };
+  const ellK = (/** @type {number} */ kc) => Math.PI / (2 * agm(1, kc)); // (the complete integral, from the complementary modulus)
+  /** sn, cn, dn of a real u at modulus k (kc its complement), by the arithmetic-geometric mean @returns {[number, number, number]} */
+  const jacobi = (/** @type {number} */ u, /** @type {number} */ k, /** @type {number} */ kc) => {
+    if (k < 1e-12) return [Math.sin(u), Math.cos(u), 1];
+    const a = [1], c = [k]; let b = kc, n = 0;
+    while (Math.abs(c[n]) > 1e-16 && n < 30) { a.push((a[n] + b) / 2); c.push((a[n] - b) / 2); b = Math.sqrt(a[n] * b); ++n; }
+    let ph = Math.pow(2, n) * a[n] * u;
+    for (let i = n; i > 0; --i) ph = (ph + Math.asin(c[i] / a[i] * Math.sin(ph))) / 2;
+    const s = Math.sin(ph); return [s, Math.cos(ph), Math.sqrt(1 - k * k * s * s)];
+  };
+  const ellF = (/** @type {number} */ phi, /** @type {number} */ k) => { const n = 2000, h = phi / n; let s = 0; for (let i = 0; i <= n; ++i) s += (i === 0 || i === n ? 1 : i & 1 ? 4 : 2) / Math.sqrt(1 - k * k * Math.sin(i * h) ** 2); return s * h / 3; };
+  // the elliptic (Cauer) prototype by the classical method: the degree equation for the selectivity, the zeros at
+  // j / (k cd(u K)), the poles at j cd((u - j v0) K) (the complex argument by the addition formulas)
+  const ellipticOf = (/** @type {number} */ N, /** @type {number} */ Ap, /** @type {number} */ As) => {
+    const ep = Math.sqrt(Math.pow(10, Ap / 10) - 1), es = Math.sqrt(Math.pow(10, As / 10) - 1), k1 = ep / es, k1c = Math.sqrt(1 - k1 * k1), L = N >> 1;
+    let kc = Math.pow(k1c, N);
+    for (let i = 1; i <= L; ++i) kc *= Math.pow(jacobi((2 * i - 1) / N * ellK(k1), k1c, k1)[0], 4);
+    const k = Math.sqrt(1 - kc * kc), K = ellK(kc), v0 = ellF(Math.atan(1 / ep), k1c) / (N * ellK(k1c));
+    const [s1, c1, d1] = jacobi(v0 * K, kc, k), secs = [];
+    for (let i = 1; i <= L; ++i) {
+      const [s, c, d] = jacobi((2 * i - 1) / N * K, k, kc), den = c1 * c1 + k * k * s * s * s1 * s1;
+      const cr = c * c1 / den, ci = s * d * s1 * d1 / den, dr = d * c1 * d1 / den, di = k * k * s * c * s1 / den, q = dr * dr + di * di;
+      const pr = -(ci * dr - cr * di) / q, pi = (cr * dr + ci * di) / q, w0 = Math.hypot(pr, pi);
+      secs.push({ w0, Q: w0 / (-2 * pr), wz: d / (k * c) });
+    }
+    return { secs, real: N & 1 ? s1 / c1 : 0, gain: N & 1 ? 1 : 1 / Math.sqrt(1 + ep * ep), ws: 1 / k };
+  };
   const HB = [0.04536216434896102, 0.16808748123450207, 0.33714968797907374, 0.5223778543083537, 0.7080641363635384, 0.8974455911727738];
   const hbPath = (x, s, o, p) => { for (let j = 0; j < 3; ++j) { const a = HB[p + 2 * j], y = a * (x - s[o + 2 * j + 1]) + s[o + 2 * j]; s[o + 2 * j] = x; s[o + 2 * j + 1] = y; x = y; } return x; };
   // (spec 74) a half-band stage in s from o (13 numbers): n samples up to 2n, or 2n down to n; tiny states zeroed
@@ -1835,5 +1977,5 @@
         ['h1', 0, 'a1', 'a'], ['h3', 0, 'a1', 'b'], ['h2', 0, 'a2', 'a'], ['h4', 0, 'a2', 'b'], ['h6', 0, 'a3', 'a'], ['h8', 0, 'a3', 'b'], ['a1', 0, 'a4', 'a'], ['a2', 0, 'a4', 'b'], ['a4', 0, 'a5', 'a'], ['a3', 0, 'a5', 'b'], ['a5', 0, 'out', 'L']]),
   };
 
-  window.S88Micro = { RATES, ratePrice, VERSION, CHUNK, NBUF, NK, NK1, NK3, nkOf, KIN, KP5, NKNOB, isInput, kName, linePrice, blockAccess, MAXLIVE, REGION_STEP, NBQ, NLINE, LINE_SECS, LINE_FREE, NTAB, TAB_POINTS, MAXCODE, CAPACITY, NNAT, NVEC, NLANE, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, formula, FORMULA_FNS, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, voiceGain, readsShape };
+  window.S88Micro = { butterOf, ellipticOf, RATES, ratePrice, VERSION, CHUNK, NBUF, NK, NK1, NK3, nkOf, KIN, KP5, NKNOB, isInput, kName, linePrice, blockAccess, MAXLIVE, REGION_STEP, NBQ, NLINE, LINE_SECS, LINE_FREE, NTAB, TAB_POINTS, MAXCODE, CAPACITY, NNAT, NVEC, NLANE, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, formula, FORMULA_FNS, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, voiceGain, readsShape };
 })();
