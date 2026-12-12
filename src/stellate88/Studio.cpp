@@ -1126,6 +1126,12 @@ std::string Studio::statusJson(bool withTape) const {
         o += '['; for (int k = 0; k < 4; ++k) { num(s.drvRow[t][k]); o += ','; } num(s.drvPad[t]);
         o += ','; num(s.drvTick[t]); o += ','; num(s.drvWave[t]); o += ','; num(s.drvPw[t]); o += ']';
     }
+    o += "],\"chipTick\":["; // CHIP (section 62): [ticks, pad] of the newest chip voice, or null
+    for (int t = 0; t < nt; ++t) {
+        if (t) o += ',';
+        if (s.chipTick[t] < 0) { o += "null"; continue; }
+        o += '['; num(s.chipTick[t]); o += ','; num(s.chipPad[t]); o += ']';
+    }
     o += "],\"eq\":[";
     for (int t = 0; t < nt; ++t) { // the strip EQ as heard (lanes applied): [low, mid, midF, high] 0..127, null when flat
         if (t) o += ',';

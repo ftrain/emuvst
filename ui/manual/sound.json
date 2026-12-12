@@ -39,10 +39,11 @@
     {
       "name": "THE ALGORITHMS",
       "where": "the row of twelve small pictures",
-      "text": "Each picture shows how the four operators are joined: which are heard and which shape the others. The one in use is lit; click another to choose it. Under the row are its number and name, the slots a note takes, and DRIVER, lit when the sound has a driver, which opens the DRIVER page.",
+      "text": "Each picture shows how the four operators are joined: which are heard and which shape the others. The one in use is lit; click another to choose it. Under the row are its number and name, the slots a note takes, and DRIVER and CHIP, lit when the sound has one, which open their pages.",
       "cmds": [
         "sound.algo",
-        "sound.toDriver"
+        "sound.toDriver",
+        "sound.toChip"
       ]
     },
     {

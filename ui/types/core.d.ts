@@ -312,6 +312,7 @@ interface UiState {
   chords: { p: number; sel: number };
   /** DRIVER: the table in focus, each table's row and scroll, LO-RES's table, the note AUDITION holds */
   drv: { tab: number; row: number[]; scroll: number[]; lo: number; held: { t: number; n: number } | null };
+  chip: { mac: number; wave: number; lo: number }; // CHIP (section 62)
   /** SOUND: a TABLE operator's card shows its TONE (0) or its MORPH (1) */
   tableFace: number[];
   modFocus: number; modScroll: number;

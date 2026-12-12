@@ -77,6 +77,14 @@ function build(M) {
   const drvTable = obj({ ops: int(0, 15, 1), rows: arr(drvRow, 0, 32) });
   S.drv = obj({ rate: int(0, 4, 0), sync: int(1, 48, 6), speed: num(10, 1000, 100), vib: obj({ depth: num(0, 1200, 0), speed: num(1, 255, 8), delay: num(0, 1000, 0) }),
     porta: num(0, 2400, 0), hr: int(0, 8, 0), chord: int(0, 16, 0), digi: bit(0), arp: drvTable, wave: drvTable, pulse: drvTable, filter: drvTable });
+  // CHIP (section 62): the macros (a value a tick; loop and rel -1 none; mode: ARP 0 semitones, 1 a note, PITCH 0 cents
+  // added a tick, 1 cents set), each operator's chip voice (0 none, PULSE TRI WAVE NOISE BUZZ), the period register's
+  // clock, the mix (0 LINEAR, 1 CONSOLE), the buzzer (its shape, its period's ratio to the note, the gating square and
+  // its pitch), wave RAM (up to 8 waves of 32 4-bit steps)
+  const macro = (/** @type {number} */ lo, /** @type {number} */ hi, /** @type {number} */ def) => obj({ v: arr(int(lo, hi, def), 0, 64), loop: int(-1, 63, -1), rel: int(-1, 63, -1), mode: int(0, 1, 0) });
+  S.chip = obj({ rate: int(0, 4, 0), sync: int(1, 48, 6), voice: arr(int(0, 5, 0), 0, 4), clock: int(0, 4, 0), mix: int(0, 1, 0), buzz: int(0, 7, 0),
+    ratio: num(0.125, 8, 1), sq: num(0, 100, 0), semi: num(-24, 24, 0), wram: arr(arr(int(0, 15, 8), 0, 32), 0, 8),
+    arp: macro(-96, 127, 0), pitch: macro(-4800, 4800, 0), vol: macro(0, 15, 15), duty: macro(0, 7, 2), noise: macro(0, 2, 0) });
   // an LFO (section 31): div M.LFO_DIVS (an older song's sync is read as its division), depth LFO n AMOUNT's base, glide (GLIDE S&H,
   // DRAWN), steps DRAWN's drawn table (16 or 32, -100..100; none: the old curve)
   const lfo = obj({ shape: int(0, 12, 0), rate: num(0, 127, 50), div: int(0, 20, 0), delay: num(0, 10000, 0), retrig: bit(1), uni: bit(0),
@@ -108,6 +116,7 @@ function build(M) {
     speech: obj({ rate: num(10, 400, 100), size: num(10, 400, 100), vib: num(0, 100, 30), glide: num(0, 100, 35) }),
     ops: arr(S.op, 1, 4), lfo: arr(lfo, 0, 4), mod: arr(route, 0, 32),
     drv: nul(S.drv), // ---- the music driver (section 24): none, or its tables
+    chip: nul(S.chip), // ---- CHIP (section 62): none, or its macros and voices
     strip: nul(S.padStrip), // ---- the MXA-88 desk: a kit pad's strip (section 35)
   });
   // the words (spec 21.x): w the syllable a note sings ("hal-" goes on into the next, "-" carries the vowel on, "_" a breath),

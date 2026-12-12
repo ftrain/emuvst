@@ -1,6 +1,7 @@
 // STELLATE 88 song model and constant tables, as in the prototype's engine.js.
 // Plain C++17, no JUCE: the same code runs headless, in the plugin and (later) in WebAssembly.
 #pragma once
+#include "Chip.h"
 #include "Eq.h"
 #include "Json.h"
 #include "Words.h" // (the words side: PhonemeStream.h, the stream to VOICE)
@@ -364,6 +365,7 @@ struct Patch {
     int cost = 0; // the slots a note of this patch takes from the ISD-88's pool (OP_COST, section 22)
     Driver drv;   // ---- the music driver (section 24)
     PadStrip strip; // ---- the MXA-88 desk: a kit pad's strip (section 35; a patch that is not a pad ignores it)
+    ChipPatch chip; // ---- CHIP (section 62): macros, chip voices, the console mix (Chip.h)
 };
 // the patch's algorithm as it plays: a VOICE is always heard, wherever it sits (a singer is no FM modulator: in a
 // modulator's socket it still modulates its partner, and sings too)

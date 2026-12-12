@@ -212,6 +212,7 @@ int patchCost(const Patch& p) {
         if (o.sync || o.ring) c += 1; // (section 24: a synced or ringed operator reads another's phase sample by sample, off the SIMD lanes)
     }
     if (p.drv.on) c += 1; // (section 24: a driven voice ticks on its own, a voice at a time)
+    c += chipCost(p.chip); // (section 62: so does a voice with a chip)
     return c > 0 ? c + voiceCost(p) : 0;
 }
 // the voice's own parts after its operators (section 22.10, measured 2026-12-09 by s88measure's section 4, a slot about
@@ -1003,6 +1004,7 @@ Patch patchFromJson(const Json& j) {
                 for (int s : { r.src, r.via }) if (s == MS_LFO3 || s == MS_LFO4) p.lfoUsed[s - MS_LFO3 + 2] = true;
         p.drv = drvFrom(j["drv"]); // ---- the music driver (section 24)
         padStripFrom(j["strip"], p.strip); // ---- the MXA-88 desk: a pad's strip (section 35)
+        p.chip = chipFrom(j["chip"]); // ---- CHIP (section 62)
     } else {
         p.lfo[1] = lfoFrom(Json(), 1);
     }

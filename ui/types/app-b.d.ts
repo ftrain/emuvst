@@ -28,6 +28,7 @@ interface S88AppApi {
     segsOf(S: DriverSim, k: number, span: number): { row: number; t0: number; t1: number }[]; PD_FN: ((p: number) => number)[];
     firstOp(pt: Partial<Patch>, mask: number): Partial<Operator>; filterName(pt: Partial<Patch>): string; liveOf(c0: { drum: boolean }): number[] | null; tickMs(d: Driver): string;
   }; // (driver.js)
+  chipParts: Record<string, any>; // (chip.js, section 62)
   /** an operator's MANGLE tab: any operator that sounds, on a pitched track */
   opChainOk(c: CommandCtx, k: number): boolean; // (sound.js)
   opTabOf(c: CommandCtx, k: number): 'MANGLE' | 'SOUND'; // (sound.js)

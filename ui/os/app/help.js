@@ -12,7 +12,7 @@ const C = window.S88C, L = window.S88L;
 const A = window.S88App;
 const U = window.S88State.U;
 /** the chapters in order: THE MACHINE, then the pages as their tabs run */
-const CHAPTERS = ['machine', 'arrange', 'chords', 'notes', 'sound', 'table', 'driver', 'mod', 'sample', 'audio', 'memory', 'mix', 'doomed', 'vid', 'paint', 'band', 'files', 'design', 'genre', 'studios'];
+const CHAPTERS = ['machine', 'arrange', 'chords', 'notes', 'sound', 'table', 'driver', 'chip', 'mod', 'sample', 'audio', 'memory', 'mix', 'doomed', 'vid', 'paint', 'band', 'files', 'design', 'genre', 'studios'];
 // a chapter about a part of a page (the others are a page's each): its page, the command that shows the part, its icon
 /** @type {Record<string, { page: string, cmd?: string, args?: CommandArgs, icon: string, at: () => boolean }>} */
 const PARTS = { genre: { page: 'design', cmd: 'design.tool', args: { value: 0 }, icon: 'pBand', at: () => U.design.tool === 0 },

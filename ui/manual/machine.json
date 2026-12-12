@@ -64,6 +64,7 @@
     "go.sound",
     "go.table",
     "go.driver",
+    "go.chip",
     "go.mod",
     "go.sample",
     "go.audio",

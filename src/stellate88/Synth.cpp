@@ -291,6 +291,8 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         v.drv.nchord = 1;
         v.drv.cut0 = P.cut;
     }
+    v.chip = ChipState(); // ---- CHIP (section 62): its macros from the top, tick 0 on this sample
+    if (P.chip.on) chipNoteOn(v.chip);
     if (v.pitch != v.pitchTarget) ++rt.glides;
     if (!drum && !layer) { rt.lastPitch = note; rt.lastStartAt = sampleClock + uint64_t(std::max(0, blockPos)); rt.lastVoice = vi; }
     v.accent = (flags & NOTE_ACCENT) != 0;
@@ -561,6 +563,7 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
 
 void Engine::release(Voice& v, bool fast) {
     v.graceAt = 0;
+    if (v.chip.on) chipRelease(v.chip, patchOf(v).chip); // (section 62: the macros go past their release points)
     v.held = false;
     v.released = true;
     for (Choir& c : v.choirs) c.release();
@@ -585,6 +588,7 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
     for (int i = i0; i < i1; i += b.n) {
         b.n = std::min(CTL, i1 - i);
         if (v.drv.on) { const int64_t u = v.drv.nextS - v.drv.pos; if (u > 0 && u < b.n) b.n = int(u); } // (a driver's tick starts a block)
+        if (v.chip.on) { const int64_t u = v.chip.nextS - v.chip.pos; if (u > 0 && u < b.n) b.n = int(u); } // (and a chip's macro tick, section 62)
         if (!voiceControl(v, i, b)) break;
         peak = std::max(peak, voiceSamples(v, b, i));
     }
@@ -618,6 +622,17 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             dv.nextS = std::max(dv.pos + 1, int64_t(std::llround(dv.next)));
         }
         dv.pos += n;
+    }
+    // ---- CHIP (section 62): the macro ticks due at this block's first sample (renderVoice ends blocks on them too)
+    ChipState& cs = v.chip;
+    const bool cOn = cs.on && P.chip.on;
+    if (cOn) {
+        for (int guard = 0; guard < 64 && cs.pos >= cs.nextS; ++guard) {
+            chipTick(cs, P.chip);
+            cs.next += sr / P.chip.tickHz(bpm);
+            cs.nextS = std::max(cs.pos + 1, int64_t(std::llround(cs.next)));
+        }
+        cs.pos += n;
     }
     const int lane = rt.laneNow;
     const float* lanes = rt.lane;
@@ -752,6 +767,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         } else v.pitch = v.pitchTarget;
     }
     if (dOn) pitch += (dv.arpAbs ? keyPitch(v.t, dv.arp) - v.pitch : double(dv.arp)) + double(dv.vib); // the ARP table, the chord, the vibrato
+    if (cOn) pitch += (cs.arpAbs ? keyPitch(v.t, cs.arp) - v.pitch : double(cs.arp)) + double(cs.cents) / 100; // (section 62: the ARP and PITCH macros)
     const double pmul = s88m::pow(2.0, pitch / 12);
     const double noteHzNow = 440.0 * v.mNote.pow2((v.pitch - 69) / 12); // noteHz
     const double baseHz = noteHzNow * pmul;
@@ -802,6 +818,8 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         const double ratio = RATIOS[o.ratio] * s.mRatio.pow2((o.fine + s.drift) / 1200);
         opHz[k] = o.fixed ? o.hz * pmul * s.mFixed.pow2(s.drift / 1200) : (o.keytrack ? baseHz : 261.63 * pmul) * ratio;
         if (o.pmod != 100 && rpitch != 0) opHz[k] *= s88m::pow(2.0, rpitch * (double(o.pmod) / 100 - 1) / 12); // (PITCH MOD)
+        const bool chipK = cOn && P.chip.voice[k] != CV_NONE && o.type == OP_OSC;
+        if (chipK) opHz[k] = chipQuantHz(opHz[k], P.chip.clock, P.chip.voice[k]); // (section 62: on its period register)
         if (o.type == OP_DRUM) {
             // the circuit has its own envelopes; the operator's env.d scales them (above), a fast release fades it
             if (s.fast) s.gain *= float(s88m::exp(-n / (0.008 * sr)));
@@ -813,6 +831,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             envStep(s, o.env, n, leak, esr);
             if (!s.done && A.out[k]) alive = true;
             opLv[k] = o.level / 100 * std::max(s.env, s.done ? 0 : leak * 4) * (1 - o.vel / 100 * (1 - v.vel)) * ol[k] * s.gain;
+            if (chipK) opLv[k] = CHIP_VOL[chipLevelIndex(opLv[k])]; // (section 62: its level on the 4-bit log table)
         }
         opPan[k] = clampf(o.pan / 64 + pan + v.panOff, -1, 1);
     }
@@ -891,7 +910,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         if (anyV && allDone) v.spDone = true;
     }
     const float accGain = 1 + (v.accent ? 0.6f * clampf(v.accAmt, 0, 1.5f) : 0.f);
-    const float vlev = P.level / 100 * vol * accGain;
+    const float vlev = P.level / 100 * vol * accGain * (cOn && P.chip.mac[MAC_VOL].n > 0 ? CHIP_VOL[cs.vol] : 1.f); // (section 62: the VOL macro, 4-bit steps)
     b.vlev = vlev; // the track's level, pan and mute: its strip (Process.cpp)
     // the DAC: bits (and AGE wearing them down) and the rate it runs at
     const int bitsN = age > 0 ? std::min(P.bits, int(std::lround(12 - age * 8))) : P.bits;
@@ -938,6 +957,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             }
             if (dv.pw >= 0 && ((P.drv.tab[DT_PULSE].ops >> k) & 1)) pwv[k] = clampf(dv.pw / 40.95f + pw, 2, 98) / 100;
         }
+        if (cOn && cs.duty >= 0 && P.chip.voice[k] == CV_NONE) pwv[k] = CHIP_DUTY[cs.duty & 3]; // (section 62: the DUTY macro on an operator's own pulse)
         b.wave[k] = wv;
         if (b.syncSrc[k] >= 0 || b.ringSrc[k] >= 0 || b.test[k]) b.tricks = true;
         fbScale[k] = o.type == OP_FM ? o.fb / 100 * 0.55f : o.fb / 100 * 1.5f;
@@ -1082,6 +1102,8 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         }
     }
     b.fm = fm;
+    if (cOn) chipBlock(cs, P.chip, P.ops, opHz, sr); // (section 62: the chip voices' constants)
+    if (cOn) for (int k = 0; k < 4; ++k) if (P.chip.voice[k] != CV_NONE && P.ops[size_t(k)].type == OP_OSC) nus[k] = 1; // (a chip voice has no unison)
     return true;
 }
 
@@ -1110,6 +1132,11 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
     float peak = 0;
     const bool tricks = blk.tricks;
     bool wrapped[4] = {}; // the chip tricks: which operators' phase came round (this sample, or the last for a later one)
+    // ---- CHIP (section 62): the operators played as chip voices, and whether they are summed through the console's mixer
+    bool chipOp[4] = {};
+    const bool cOn = v.chip.on && P.chip.on;
+    if (cOn) for (int k = 0; k < 4; ++k) chipOp[k] = P.chip.voice[k] != CV_NONE && P.ops[size_t(k)].type == OP_OSC;
+    const bool console = cOn && P.chip.mix == CM_CONSOLE && (chipOp[0] || chipOp[1] || chipOp[2] || chipOp[3]);
     for (int j = 0; j < n; ++j) {
         float L = 0, R = 0;
         for (int k = 0; k < 4; ++k) {
@@ -1183,6 +1210,9 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                 const float hp = y - s.liveX + s.liveY * float(1 - 2 * PI * 5 / sr);
                 s.liveX = y; s.liveY = std::fabs(hp) < 1e-20f ? 0.f : hp;
                 mono = s.liveY;
+            } else if (chipOp[k]) { // (section 62: a chip voice)
+                mono = chipSample(v.chip, P.chip, k);
+                if (ring) mono *= ringIn;
             } else if (o.type == OP_DRUM) {
                 mono = drumSample(s.dr, dp[k], pm);
             } else if (o.type >= OP_PHYS && nu == 1) { // (section 57: a kind's model, a sample at a time)
@@ -1229,12 +1259,13 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
             s.o2 = s.o1;
             s.o1 = mono / float(nu);
             outv[k] = outm * 2.2f;
-            if (A.out[k]) {
+            if (A.out[k] && !(console && chipOp[k])) {
                 if (o.type == OP_VOICE) { const float pp = opPan[k]; if (ring) { sumL *= ringIn; sumR *= ringIn; } L += sumL * lv2 * (1 - pp); R += sumR * lv2 * (1 + pp); }
                 else if (nu > 1) { L += sumL / float(nu) * lv2; R += sumR / float(nu) * lv2; }
                 else { const float pp = opPan[k]; L += outm * (1 - pp); R += outm * (1 + pp); }
             }
         }
+        if (console) { const float m = chipConsole(v.chip, P.chip, opLv, chipOp, sr); L += m; R += m; } // (section 62: the console's mixer)
         // the DAC
         // the voice's word clock (RATE): a hold at its own rate, the voice's samples taken at its ticks (no
         // anti-alias filter, as a sampler's pitched-down sample) and its steps band-limited (polyBLEP, a sample

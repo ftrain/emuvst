@@ -165,3 +165,16 @@ def bass_line(spec)
   end
   return notes
 end
+
+# ---- a sound's chip (spec 62): the tick rate, the four chip voices, the period register, the console mix, the
+# buzzer, the wave RAM (a 4-bit sine to start) and five tables. A table: macro(values, loop, release), -1 for none
+def macro(v, loop, rel)
+  return {v: v, loop: loop, rel: rel, mode: 0}
+end
+
+def chip_of(c)
+  let none_ = macro([], -1, -1)
+  return fill({rate: 0, sync: 6, voice: [0, 0, 0, 0], clock: 0, mix: 0, buzz: 0, ratio: 1, sq: 0, semi: 0,
+    wram: [[8, 10, 11, 12, 13, 14, 15, 15, 15, 15, 14, 13, 12, 11, 10, 8, 7, 5, 4, 3, 2, 1, 0, 0, 0, 0, 1, 2, 3, 4, 5, 7]],
+    arp: none_, pitch: none_, vol: none_, duty: none_, noise: none_}, c)
+end

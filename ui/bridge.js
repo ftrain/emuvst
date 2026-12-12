@@ -368,6 +368,7 @@ M.tablePos = Array.from({ length: MAXT }, () => null);
 M.eqNow = Array.from({ length: MAXT }, () => null);
 M.playPos = Array.from({ length: MAXT }, () => null);
 M.drvRow = Array.from({ length: MAXT }, () => null); // the music driver (sections 24, 38): [arp, wave, pulse, filter row, pad, ticks, wave, width] its newest voice plays, or null
+M.chipTick = Array.from({ length: MAXT }, () => null); // CHIP (section 62): [ticks, pad] of its newest chip voice, or null
 M.tape = { buf: null, pos: 0, len: 0, envelope: new Float32Array(256), secs: 0 };
 M.status = null;
 /** @type {{ playing: boolean, mode: string, rec: boolean, metro: boolean, quant: number, posSteps: number, bar: number, bpm: number, [k: string]: any }} */
@@ -435,6 +436,7 @@ function onStatus(raw) {
   for (let t = 0; t < MAXT; ++t) M.eqNow[t] = st.eq && t < n ? st.eq[t] : null;
   for (let t = 0; t < MAXT; ++t) M.playPos[t] = st.playPos && t < n ? st.playPos[t] : null;
   for (let t = 0; t < MAXT; ++t) M.drvRow[t] = st.drvRow && t < n ? st.drvRow[t] : null;
+  for (let t = 0; t < MAXT; ++t) M.chipTick[t] = st.chipTick && t < n ? st.chipTick[t] : null;
   M.scenePending = st.scenePending;
   M.stutterOn = !!st.stutter;
   M.rec = st.resample ? { armed: st.resample === 1, on: st.resample === 2 } : null;
