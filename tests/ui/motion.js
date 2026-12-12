@@ -100,7 +100,31 @@ module.exports = (H, assert) => {
     C.exec('vid.view', { value: vid.VIEWS.indexOf('SOLID') }); H.frames(1);
     for (const kind of MO.SOLIDS) { const h = H.hit('motion.add.' + kind); assert(h, '+ ' + kind); H.click(h.x + 5, h.y + 5); H.frames(1); C.exec('motion.tab', { key: 'SHAPE' }); lints('SOLID with a ' + kind + ', THE SHAPE'); }
     C.exec('motion.tab', { key: 'SCENE' }); lints('SOLID, THE SCENE, fourteen shapes'); assert(H.hit('motion.cost'), 'the cost is shown');
+    C.exec('motion.layer', { ch: 1 }); lints('MOTION, CHANNEL'); assert(H.hit('motion.layer.rotY') && H.hit('motion.home'), 'CHANNEL: its bars and RESET'); C.exec('motion.tab', { key: 'SCENE' });
     assert.strictEqual(MA.scene(M.song).shapes.length, 14); C.exec('motion.remove'); C.exec('motion.scene', { value: 0 }); C.exec('vid.view', { value: 0 });
+  };
+  // (Paul: "tons of call stacks messed up when I move sliders on the 3d tool": every bar of both views, both tabs, dragged
+  // end to end and back; then every other VID view's, and PAINT's under each of its panels)
+  T['motion: every slider of MOTION and SOLID dragged both ways, both tabs; every other VID view\'s and PAINT\'s panels\': no errors, each drag one undo step'] = async () => {
+    H.page('vid'); C.exec('motion.scene', { value: 2 }); if (MA.scene(M.song)) C.exec('motion.remove'); C.exec('motion.new', {});
+    C.exec('motion.add', { kind: 'TEXT', text: 'hi' }); C.exec('solid.add', { kind: 'TEAPOT' }); C.exec('solid.add', { kind: 'CUBE' });
+    const Doc = window.S88Doc, PT = A.paint, err0 = H.errors.length; V.errors.length = 0; let dragged = 0;
+    const sweep = (what, only) => { H.frames(2); const ids = K.hits.filter(h => h.kind === 'slider' && h.id && only.test(h.id)).map(h => h.id);
+      for (const id of ids) { const h = H.hit(id); if (!h) continue; const y = h.y + h.h / 2, u0 = Doc.history.length;
+        H.drag(h.x + 2, y, h.x + h.w - 2, y, 6); H.drag(h.x + h.w - 2, y, h.x + 2, y, 6); dragged++;
+        assert(Doc.history.length - u0 <= 2, what + ' ' + id + ': a drag is one undo step, not ' + (Doc.history.length - u0));
+        assert.deepStrictEqual(V.errors.concat(H.errors.slice(err0)).map(e => String(e).split('\n')[0]), [], what + ' ' + id); }
+      return ids.length; };
+    try {
+      for (const view of ['MOTION', 'SOLID']) for (const tab of ['SCENE', 'SHAPE', 'CHANNEL']) for (const pk of [0, 1]) {
+        C.exec('vid.view', { value: vid.VIEWS.indexOf(view) }); C.exec('motion.pick', { value: pk }); C.exec('motion.tab', { key: tab });
+        assert(sweep(view + ' ' + tab, /^motion\./) > 3, view + ' ' + tab + ': sliders to drag');
+      }
+      for (const view of vid.VIEWS.filter(v => !['MOTION', 'SOLID', 'PAINT', 'BLOCKS'].includes(v))) { C.exec('vid.view', { value: vid.VIEWS.indexOf(view) }); sweep(view, /./); }
+      C.exec('vid.view', { value: vid.VIEWS.indexOf('PAINT') });
+      for (const p of PT.panels) { C.exec('paint.panel', { key: p.key }); sweep('PAINT ' + p.key, /./); }
+      assert(dragged > 40, 'dragged ' + dragged);
+    } finally { H.errors.length = err0; C.exec('motion.tab', { key: 'SCENE' }); C.exec('motion.remove'); C.exec('motion.scene', { value: 0 }); C.exec('vid.view', { value: 0 }); }
   };
   // (LO-RES: the two views as rows, with a scene of every kind of shape, scrolled through at every size)
   T['motion: LO-RES MOTION and SOLID, with every kind of shape, at every width and held upright: the lints hold; a tap adds a shape'] = async () => {
@@ -119,7 +143,10 @@ module.exports = (H, assert) => {
       for (const { w, h } of grids.concat([{ w: 0, h: 0 }])) { LO.grid = w ? { w, h, d: 2 } : null;
         for (const [v, id] of [['motion', 'lo.mo'], ['solid', 'lo.so']]) for (let pk = 0; pk < 5; ++pk) { C.exec('lo.view', { page: 'vid', v }); C.exec('motion.pick', { value: pk }); H.frames(1);
           for (let k = 0; k < 40; ++k) { K.overlaps.clear(); H.frames(1); K.overlapCheck().forEach(o => over.push(w + 'x' + h + ' ' + v + ': ' + o)); const st = U.lo.scr[id]; if (!st || st.y >= (st.max || 0)) break; LO.scrollBy(id, 60); }
-          U.lo.scr[id] = { y: 0, v: 0, t: 0 }; } }
+          U.lo.scr[id] = { y: 0, v: 0, t: 0 }; }
+        // CHANNEL: a channel moved whole, its bars (from a channel's MOVE)
+        C.exec('motion.layer', { ch: 2 }); H.frames(1); K.overlaps.clear(); H.frames(1); K.overlapCheck().forEach(o => over.push(w + 'x' + h + ' CHANNEL: ' + o));
+        assert(K.hits.some(q => q.cmd === 'vid.x' && q.args && q.args.ch === 2), 'CHANNEL: channel 3\'s X'); C.exec('motion.tab', { key: 'SCENE' }); }
       assert.deepStrictEqual(V.errors, [], 'a page threw');
       assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '" ' + l.need + '/' + l.have), [], 'the lints (overflow, bounds, the 26 px target)');
       assert.deepStrictEqual([...new Set(over)], [], 'controls that overlap');

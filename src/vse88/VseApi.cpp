@@ -33,7 +33,8 @@ enum VseParam {
   P_COUNT
 };
 // The master's, by number. TEMPO: the song's, hundredths of a beat a minute (what a beat is to colour cycling, 43.18).
-enum VseMaster { M_TRAILS, M_ECHO, M_ECHO_MIX, M_STROBE, M_SCAN, M_PULSE, M_TEMPO, M_COUNT };
+// AA: the edges smoothed, 0 off, 1 LOW, 2 HIGH (43.36).
+enum VseMaster { M_TRAILS, M_ECHO, M_ECHO_MIX, M_STROBE, M_SCAN, M_PULSE, M_TEMPO, M_AA, M_COUNT };
 
 namespace {
 char text[256];  // the screen writes a string here (vse_buf), then names what it is for
@@ -123,6 +124,7 @@ VSE_API void vse_master(int param, int v) {
     case M_SCAN: m.scan = clamp(v, 0, 255); break;
     case M_PULSE: m.pulse = clamp(v, 0, 64); break;
     case M_TEMPO: m.tempo = clamp(v, 1000, 60000); break;
+    case M_AA: m.aa = clamp(v, 0, 2); break;
     default: break;
   }
 }

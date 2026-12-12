@@ -155,8 +155,8 @@ module.exports = (H, assert) => {
     const mine = C.all().filter(c => /^paint\.move\./.test(c.id));
     assert(mine.length >= 20, mine.length + ' commands');
     assert.deepStrictEqual(C.lint().filter(s => /^paint\.move\./.test(s)), [], 'the command lint');
-    await A.help.load(); const area = A.help.ch.paint.areas.find(a => a.name === 'MOVE');
-    assert.deepStrictEqual(mine.map(c => c.id).filter(id => !area.cmds.includes(id)), [], 'every one in HELP\'s MOVE');
+    await A.help.load(); const area = A.help.ch.paint.areas.find(a => a.name === 'FLY');
+    assert.deepStrictEqual(mine.map(c => c.id).filter(id => !area.cmds.includes(id)), [], 'every one in HELP\'s FLY');
   };
   return T;
 };

@@ -20,6 +20,19 @@ T('a SOLID shaded GOURAUD loads as SMOOTH; FLAT and WIRE stay', () => {
   assert.deepStrictEqual(S.migrate(m).video.motion[0].shapes.map(x => x.shade), ['SMOOTH', 'FLAT', 'WIRE']);
 });
 
+T('a song from before channel 1 was the top: its channels turned round, its cues and sends with them, once; a new one left alone', () => {
+  const ch = (gen, text = '') => ({ gen, text, fader: 255 });
+  const old = song({ tracks: [{ name: 'T', mode: 0, vid: 4, patterns: [{ name: 'A', len: 16, notes: [] }] }, { name: 'U', mode: 0, vid: 0, patterns: [{ name: 'A', len: 16, notes: [] }] }],
+    video: { channels: [ch('GRID'), ch('LASER'), ch('STARS'), ch('WORDS', 'HI')], cues: [{ bar: 0, ch: 3, do: 'CUT IN' }, { bar: 4, ch: 1, do: 'WIPE IN' }] } });
+  const m = S.migrate(old);
+  assert.deepStrictEqual(m.video.channels.map(c => c.gen), ['WORDS', 'STARS', 'LASER', 'GRID'], 'the words, on top before as channel 4, now channel 1');
+  assert.deepStrictEqual(m.video.cues.map(c => c.ch), [0, 2]); assert.deepStrictEqual(m.tracks.map(t => t.vid), [1, 0]); assert.strictEqual(m.video.v, 2);
+  assert.deepStrictEqual(S.validate(m), []); assert.strictEqual(old.video.channels[0].gen, 'GRID', 'the input untouched');
+  assert.deepStrictEqual(S.migrate(m).video.channels.map(c => c.gen), ['WORDS', 'STARS', 'LASER', 'GRID'], 'twice: the same');
+  const now = song({ video: { v: 2, channels: [ch('WORDS'), ch('PLASMA'), ch('BARS'), ch('BARS')] } });
+  assert.deepStrictEqual(S.migrate(now).video.channels.map(c => c.gen), ['WORDS', 'PLASMA', 'BARS', 'BARS'], 'a song of now as it is');
+});
+
 T('a factory sound saved under its old name loads under the new one: a track\'s, a program\'s, a kit\'s pads; every new name is a preset', () => {
   const p = name => window.S88.patch({ name });
   const old = song({ tracks: [

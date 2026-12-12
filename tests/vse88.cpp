@@ -227,18 +227,20 @@ static void pitch() {
   CHECK(m.ch[0].envelope.level() == 0 && m.ch[0].note == 64, "the last let go: released, the pitch kept");
 }
 
-static uint32_t run(uint32_t seed, int frames) {
+// (flip: the channels laid out the other way round, 4 for 1, as a song from before channel 1 was the top is read, 43.2)
+static uint32_t run(uint32_t seed, int frames, bool flip = false) {
   Chip c;
-  c.ch[0] = plasma(seed, Blend::ADD);
-  c.ch[1].gen = Gen::BARS, c.ch[1].seed = seed + 1, c.ch[1].blend = Blend::KEY, c.ch[1].fader = 200;
-  c.ch[2].gen = Gen::CYCLE, c.ch[2].seed = seed + 2, c.ch[2].blend = Blend::DIFFERENCE, c.ch[2].fader = 255;
-  c.ch[2].x = 40, c.ch[2].y = 20, c.ch[2].zoom = 192;
-  c.ch[3] = plasma(seed + 3, Blend::SCREEN);
-  c.ch[3].env = Adsr{true, 4, 4, 160, 8};
+  auto ch = [&](int i) -> Channel & { return c.ch[size_t(flip ? CHANNELS - 1 - i : i)]; };
+  ch(0) = plasma(seed, Blend::ADD);
+  ch(1).gen = Gen::BARS, ch(1).seed = seed + 1, ch(1).blend = Blend::KEY, ch(1).fader = 200;
+  ch(2).gen = Gen::CYCLE, ch(2).seed = seed + 2, ch(2).blend = Blend::DIFFERENCE, ch(2).fader = 255;
+  ch(2).x = 40, ch(2).y = 20, ch(2).zoom = 192;
+  ch(3) = plasma(seed + 3, Blend::SCREEN);
+  ch(3).env = Adsr{true, 4, 4, 160, 8};
   uint32_t h = 0;
   for (int t = 0; t < frames; ++t) {
-    if (t % 15 == 0) c.ch[3].envelope.noteOn(90 + t % 30);
-    if (t % 15 == 8) c.ch[3].envelope.noteOff();
+    if (t % 15 == 0) ch(3).envelope.noteOn(90 + t % 30);
+    if (t % 15 == 8) ch(3).envelope.noteOff();
     c.tick();
     h = h * 31u + c.picture().checksum();
   }
@@ -272,22 +274,26 @@ static void determinism() {
   CHECK(a == b, "the same seed, the same frames: %08x %08x", a, b);
   CHECK(a != c, "another seed, other frames");
   // The golden: 60 frames of seed 7. A change here changes every picture; say why in the commit.
-  const uint32_t GOLDEN = 0x462e3080u;
+  const uint32_t GOLDEN = 0x206c8ca0u;
   CHECK(a == GOLDEN, "the golden checksum: %08x", a);
-  const uint32_t API_GOLDEN = 0x9bdf61d4u;  // also in tests/vse88.test.mjs
+  // channel 1 on top (43.2): the same channels laid out the other way round draw what the chip drew when 4 was the top
+  // (0x462e3080, the golden before), so a song read with its channels turned round looks as it did, bit for bit
+  const uint32_t flipped = run(7, 60, true);
+  CHECK(flipped == 0x462e3080u, "the channels turned round: the picture from before, %08x", flipped);
+  const uint32_t API_GOLDEN = 0xe023f52cu;  // also in tests/vse88.test.mjs
   uint32_t api = apiRun();
   CHECK(api == API_GOLDEN, "the API scenario's checksum: %08x", api);
   uint32_t two = secondRun();
   CHECK(two == secondRun(), "the second pass, the same each time");
-  const uint32_t SECOND_GOLDEN = 0x47b39220u;  // also in tests/vse88.test.mjs
+  const uint32_t SECOND_GOLDEN = 0xc87e2f50u;  // also in tests/vse88.test.mjs
   CHECK(two == SECOND_GOLDEN, "the second pass's golden: %08x", two);
   uint32_t three = broadcastRun();
   CHECK(three == broadcastRun(), "the broadcast look, the same each time");
-  const uint32_t BROADCAST_GOLDEN = 0x4c79d0bdu;  // also in tests/vse88.test.mjs
+  const uint32_t BROADCAST_GOLDEN = 0x1766ef41u;  // also in tests/vse88.test.mjs
   CHECK(three == BROADCAST_GOLDEN, "the broadcast look's golden: %08x", three);
   uint32_t paint = paintRun();
   CHECK(paint == paintRun(), "the cycling and the DVE, the same each time");
-  const uint32_t PAINT_GOLDEN = 0xf5944af9u;  // also in tests/vse88.test.mjs
+  const uint32_t PAINT_GOLDEN = 0xd51fdac4u;  // also in tests/vse88.test.mjs
   CHECK(paint == PAINT_GOLDEN, "the cycling and the DVE's golden: %08x", paint);
 }
 
@@ -948,6 +954,37 @@ static void motion() {
   CHECK(c.frameCost() == 0, "a scene no channel plays costs nothing");
 }
 
+// Channel 1 on top (43.2): a channel drawn over another is channel 1 over 2, KEY's colour 0 showing what is under it;
+// ANTIALIAS (43.36): edges smoothed, flat areas untouched, priced, the same each time
+static void order() {
+  Chip c;
+  c.ch[1] = plasma(3, Blend::ADD);
+  c.ch[0].gen = Gen::WORDS, c.ch[0].text = "HI", c.ch[0].blend = Blend::KEY, c.ch[0].fader = 255, c.ch[0].look = 3;
+  Picture over; c.render(0, over);
+  Picture under; { Chip p; p.ch[1] = plasma(3, Blend::ADD); p.render(0, under); }
+  int same = 0, words = 0;
+  for (int i = 0; i < PIXELS; ++i) (over.px[size_t(i)] == under.px[size_t(i)] ? same : words)++;
+  CHECK(words > 200 && same > PIXELS / 2, "the words over the plasma, the plasma round them: %d %d", words, same);
+  // KEY on channel 2 under a plasma on 1: the plasma covers it whole
+  Chip d; d.ch[0] = plasma(3, Blend::ADD); d.ch[1].gen = Gen::WORDS, d.ch[1].text = "HI", d.ch[1].blend = Blend::KEY, d.ch[1].fader = 255;
+  Picture top; d.render(0, top);
+  Chip e; e.ch[0] = plasma(3, Blend::ADD); Picture alone; e.render(0, alone);
+  int diff = 0; for (int i = 0; i < PIXELS; ++i) diff += top.px[size_t(i)] != alone.px[size_t(i)];
+  CHECK(diff > 0, "ADD on top adds to the words under it");
+
+  Picture sharp, low, high; Chip a; a.ch[0] = c.ch[0]; a.ch[1] = plasma(3, Blend::ADD);
+  a.render(0, sharp); const uint32_t c0 = a.frameCost();
+  a.master.aa = 1; a.render(0, low); const uint32_t c1 = a.frameCost();
+  a.master.aa = 2; a.render(0, high); const uint32_t c2 = a.frameCost();
+  CHECK(low.checksum() != sharp.checksum() && high.checksum() != low.checksum(), "LOW and HIGH each smooth the edges");
+  CHECK(c1 == c0 + uint32_t(PIXELS) / 2 && c2 == c0 + uint32_t(PIXELS), "priced: half a cycle a pixel LOW, one HIGH (%u %u %u)", c0, c1, c2);
+  Picture again; a.render(0, again); CHECK(again.checksum() == high.checksum(), "the same each time");
+  Picture flat, flatAa; Chip f; f.ch[0].gen = Gen::BARS, f.ch[0].fader = 0; f.render(0, flat); f.master.aa = 2; f.render(0, flatAa);
+  CHECK(flat.checksum() == flatAa.checksum(), "black stays black");
+  int changed = 0; for (int i = 0; i < PIXELS; ++i) changed += low.px[size_t(i)] != sharp.px[size_t(i)];
+  CHECK(changed > 0 && changed < PIXELS / 2, "only the edges: %d pixels", changed);
+}
+
 int main() {
   blends();
   envelope();
@@ -972,6 +1009,7 @@ int main() {
   wide();
   pixel();
   motion();
+  order();
   if (fails) {
     std::printf("vse88: %d failures\n", fails);
     return EXIT_FAILURE;

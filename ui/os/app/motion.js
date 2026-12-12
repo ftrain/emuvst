@@ -18,7 +18,9 @@ MA.core = MO; MA.solid = SO;
 // ======================================================================= the screen's state (not the song's)
 // scene: the scene shown (0..3); sel: its shape picked; at: the timeline's cursor, in sixteenths; tool: what a drag
 // on the stage does (MOVE the shape: a key; PATH: its path drawn; DRAW: a polygon's corners, a lathe's profile);
-// tab: what the panel's foot shows, the SCENE or the SHAPE
+// tab: what the panel's foot shows, the SCENE or the SHAPE, or CHANNEL: a channel of the chip moved whole (its place,
+// size and turn; the channel is VID's picked one, vid.ui().sel). MOTION is where anything on the picture moves: a
+// shape in a scene by its keys, a whole channel by CHANNEL (its controls once on the channel's card and its page)
 const SHAPE = { scene: 0, sel: 0, at: 0, tool: 'MOVE', tab: 'SCENE' };
 St.SHAPE.motion = SHAPE;
 if (!U.motion) U.motion = Object.assign({}, SHAPE);
@@ -27,6 +29,10 @@ MA.TOOLS = [['MOVE', 'MOVE', 'A drag moves the shape: a key where the cursor is'
 // ======================================================================= the song's scenes
 MA.scenes = s => vid.of(s).motion || [];
 MA.scene = (s, k) => MA.scenes(s)[k == null ? MA.ui().scene | 0 : k] || null;
+// the panel's foot now: SHAPE only with a shape picked; CHANNEL with or without a scene
+MA.tabNow = s => { const t = MA.ui().tab; return t === 'CHANNEL' ? 'CHANNEL' : t === 'SHAPE' && MA.shape(s) ? 'SHAPE' : 'SCENE'; };
+// a channel away from the middle, its own size or facing you
+MA.moved = (s, i) => ['x', 'y', 'rotX', 'rotY', 'rotZ'].some(k => (vid.get(s, i, k) | 0) !== 0) || (vid.get(s, i, 'zoom') | 0) !== 256 || (vid.get(s, i, 'eye') | 0) !== 256;
 MA.shape = s => { const sc = MA.scene(s); return sc ? sc.shapes[clamp(MA.ui().sel | 0, 0, Math.max(0, sc.shapes.length - 1))] || null : null; };
 MA.sel = s => { const sc = MA.scene(s); return sc ? clamp(MA.ui().sel | 0, 0, Math.max(0, sc.shapes.length - 1)) : 0; };
 MA.at = s => { const sc = MA.scene(s); return sc ? clamp(Math.round(MA.ui().at || 0), 0, MO.len(sc)) : 0; };
@@ -274,9 +280,16 @@ C.defs('vid', [
     run: (c, a) => editShape(c.s, sh => { const l = MA.thin(a.pts, sh.kind === 'LATHE' ? 16 : MO.MAX_PTS); sh.pts = l.length >= (sh.kind === 'LATHE' ? 2 : 3) ? l : []; }) },
   { id: 'motion.tool', args: { key: 'str' }, label: (c, a) => { const t = MA.TOOLS.find(q => q[0] === a.key); return t ? t[1] : 'A TOOL'; }, noIcon: 'its name', tip: (c, a) => { const t = MA.TOOLS.find(q => q[0] === a.key); return t ? t[2] : 'What a drag on the stage does'; },
     on: (c, a) => MA.ui().tool === a.key, when: (c, a) => MA.TOOLS.some(q => q[0] === a.key), gen: (c, r) => ({ key: MA.TOOLS[rnd(r, MA.TOOLS.length)][0] }), run: (c, a) => { MA.ui().tool = String(a.key); } },
-  { id: 'motion.tab', args: { key: 'str' }, label: (c, a) => a.key === 'SHAPE' ? 'THE SHAPE' : 'THE SCENE', noIcon: 'its name', tip: (c, a) => a.key === 'SHAPE' ? 'The picked shape\'s settings, and its pose at the cursor' : 'The scene: its length, where it plays, camera, lights, cost',
-    on: (c, a) => (MA.ui().tab === 'SHAPE' && picked(c || C.ctx()) ? 'SHAPE' : 'SCENE') === a.key, when: (c, a) => a.key === 'SCENE' || (a.key === 'SHAPE' && picked(c)), whyNot: NO_SHAPE, gen: (c, r) => ({ key: picked(c) && r() < 0.5 ? 'SHAPE' : 'SCENE' }),
-    run: (c, a) => { MA.ui().tab = a.key === 'SHAPE' ? 'SHAPE' : 'SCENE'; } },
+  { id: 'motion.tab', args: { key: 'str' }, label: (c, a) => a.key === 'SHAPE' ? 'SHAPE' : a.key === 'CHANNEL' ? 'CHANNEL' : 'SCENE', noIcon: 'its name',
+    tip: (c, a) => a.key === 'SHAPE' ? 'The picked shape\'s settings, and its pose at the cursor' : a.key === 'CHANNEL' ? 'A whole channel moved: its place, size and turn' : 'The scene: its length, where it plays, camera, lights, cost',
+    on: (c, a) => MA.tabNow((c || C.ctx()).s) === a.key, when: (c, a) => a.key === 'SCENE' || a.key === 'CHANNEL' || (a.key === 'SHAPE' && picked(c)), whyNot: NO_SHAPE, gen: (c, r) => ({ key: picked(c) && r() < 0.3 ? 'SHAPE' : r() < 0.5 ? 'CHANNEL' : 'SCENE' }),
+    run: (c, a) => { MA.ui().tab = a.key === 'SHAPE' ? 'SHAPE' : a.key === 'CHANNEL' ? 'CHANNEL' : 'SCENE'; } },
+  // a channel moved whole (CHANNEL): from its card, its page or LO-RES's channel, MOVE opens MOTION on it
+  { id: 'motion.layer', args: { ch: 'int' }, label: 'MOVE', icon: 'right', tip: (c, a) => 'Move channel ' + ((a.ch | 0) + 1) + ': its place, size and turn, on MOTION', gen: (c, r) => ({ ch: rnd(r, 4) }),
+    run: (c, a) => { const u = vid.ui(); u.sel = clamp(a.ch | 0, 0, 3); u.view = vid.VIEWS.indexOf('MOTION'); MA.ui().tab = 'CHANNEL'; if (U.lo && U.lo.view) U.lo.view.vid = 'motion'; } },
+  { id: 'motion.home', args: { ch: 'int' }, label: 'RESET', icon: 'undo', tip: (c, a) => 'Channel ' + ((a.ch | 0) + 1) + ' back in the middle, its own size, facing you',
+    when: (c, a) => MA.moved(c.s, a.ch | 0), whyNot: 'It is in the middle, its own size, facing you', gen: (c, r) => ({ ch: rnd(r, 4) }),
+    run: (c, a) => { const i = clamp(a.ch | 0, 0, 3); let ops = /** @type {Op[]} */ ([]); for (const [k, v] of /** @type {[string, number][]} */ ([['x', 0], ['y', 0], ['zoom', 256], ['rotX', 0], ['rotY', 0], ['rotZ', 0], ['eye', 256]])) if (vid.get(c.s, i, k) !== v) ops = vid.then(c.s, ops, t => vid.ops(t, i, k, v)); return ops; } },
   // ---- SOLID's own: the camera, the lights, a spin
   { id: 'solid.cam', needs: needScene, args: { key: 'str', value: 'int' }, label: (c, a) => (CAM[String(a.key)] || ['CAMERA'])[0], noIcon: 'a number', tip: (c, a) => (CAM[String(a.key)] || [0, 'The camera that sees the solids'])[1] + (MA.camKeyed((c || C.ctx()).s) ? ': a camera key at the cursor' : ''), when: (c, a) => has(c) && !!CAM[String(a.key)], whyNot: NO_SCENE,
     get: (c, a) => { const sc = MA.scene(c.s); if (MA.camKeyed(c.s)) return /** @type {Record<string, number>} */ (MA.camAt(c.s))[String(a.key)] | 0; return sc && sc.cam ? /** @type {any} */ (sc.cam)[String(a.key)] | 0 : 0; },

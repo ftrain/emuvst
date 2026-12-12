@@ -42,6 +42,8 @@ vid.PULSE_HZ = 3;
 vid.PULSE_MAX = 64;
 // the picture on the screen (SETUP): SHARP (each pixel square), SOFT (smoothed) or TV (smoothed, its lines shown)
 vid.SCREENS = ['SHARP', 'SOFT', 'TV'];
+// ANTIALIAS (43.36): the chip smooths the picture's edges, LOW or HIGH (half a cycle a pixel, or one, of CHIP LOAD)
+vid.AAS = ['OFF', 'LOW', 'HIGH'];
 vid.W = 320;
 vid.H = 200;
 vid.CW = 320;
@@ -50,12 +52,14 @@ vid.CLIP_SLOTS = 8;
 vid.CLIP_FRAMES = 64;
 vid.CLIP_RAM = 4096 * 1024;
 vid.MAX_CUES = 18;
-// a channel as a new song has it: channel 1 a PLASMA at full, the others ready and faded down
-vid.defChannel = i => ({ gen: ['PLASMA', 'BARS', 'CYCLE', 'BARS'][i], seed: i + 1, speed: 64, fader: i ? 0 : 255, blend: ['ADD', 'KEY', 'SCREEN', 'ADD'][i],
+// a channel as a new song has it: channel 1, the top (43.2), WORDS over the rest (KEYed: the picture round its letters;
+// with no text of its own, the words of the track sent to it); channel 2 a PLASMA at full under them; 3 and 4 ready and
+// faded down. (Paul: "the default video should be words over all other things")
+vid.defChannel = i => ({ gen: ['WORDS', 'PLASMA', 'CYCLE', 'BARS'][i], seed: i + 1, speed: 64, fader: i < 2 ? 255 : 0, blend: ['KEY', 'ADD', 'SCREEN', 'ADD'][i],
   mute: 0, solo: 0, env: { on: 0, a: 2, d: 6, s: 200, r: 12 }, x: 0, y: 0, zoom: 256, text: '', font: 'SANS', look: 'CHROME', clip: 0, loopA: 0, loopB: 0, ping: 0, trig: 'NOTES', level: 0, k: [0, 0, 0, 0, 0, 0, 0, 0],
   rotX: 0, rotY: 0, rotZ: 0, eye: 256, prog: -1, fx: -1, wprog: -1 }); // (43.19: the DVE, in degrees; the eye in pixels. 43.20: the designs its USER source, its effect and its wipe play, -1 none)
-vid.defMaster = () => ({ trails: 0, echo: 0, echoMix: 128, pulse: 0, depth: 32, scan: 0, screen: 'SHARP' });
-vid.defVideo = () => ({ fps: 30, channels: [0, 1, 2, 3].map(vid.defChannel), master: vid.defMaster(), cues: [], clips: [], kara: { on: 0, t: -1, bars: 1 } });
+vid.defMaster = () => ({ trails: 0, echo: 0, echoMix: 128, pulse: 0, depth: 32, scan: 0, screen: 'SHARP', aa: 'LOW' });
+vid.defVideo = () => ({ v: 2, fps: 30, channels: [0, 1, 2, 3].map(vid.defChannel), master: vid.defMaster(), cues: [], clips: [], kara: { on: 0, t: -1, bars: 1 } });
 vid.of = s => (s && s.video) || DEF;
 // the pixel microcode (43.20): the song's picture designs (DESIGN's VIDEO EFFECT and WIPE, in song.micro) of a kind
 // (GEN a source, FX an effect, WIPE a wipe), as [index, design]; a channel's three, as the chip's integers (null: none)

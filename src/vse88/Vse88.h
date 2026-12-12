@@ -254,7 +254,15 @@ struct Master {
   int pulse = 0;      // PULSE: the picture lifted toward white by pulse/256, at most 64 (a quarter): never a flash (43.15)
   int scan = 0;       // SCANLINES (its tape): the odd lines darkened by this, 0..255
   int tempo = 12000;  // the song's tempo, hundredths of a beat a minute: a beat to colour cycling (43.18)
+  int aa = 0;         // ANTIALIAS (43.36): the mixed picture's edges smoothed, 0 off, 1 LOW, 2 HIGH (antialias())
 };
+// ANTIALIAS (43.36): where a pixel and its four neighbours differ by more than a step of brightness (an edge), the
+// pixel is blended with them: LOW (1) half itself and an eighth each of the four, past a contrast of 24; HIGH (2) the
+// 3x3 1-2-1 kernel, past 12. Flat areas are untouched, so it costs no sharpness where there is no edge. Over the
+// channels' mix (after SMEAR and STUTTER), before the title and the crawl (kept sharp), the scanlines and PULSE. src is the picture as mixed (a copy: the filter reads it
+// whole). Its price: half a cycle a pixel LOW, one HIGH (a line buffer of three lines, in the pipeline).
+void antialias(int level, const Picture &src, Picture &out);
+constexpr uint32_t aaCost(int level) { return level <= 0 ? 0 : level == 1 ? 1 : 2; }  // half-cycles a pixel
 struct Title {        // the karaoke lines (43.8): the one sung, the next; how far the singing has come; the dots
   std::string line1, line2;
   int sung = 0;       // letters of line 1 sung whole ...
@@ -331,6 +339,7 @@ class Chip {
   Picture pic_;
   Picture prev_;  // TRAILS: the picture before
   Picture held_;  // FRAME ECHO: the picture held
+  Picture aaSrc_; // ANTIALIAS: the picture as mixed, read whole by the filter
   Frame fxSrc_;   // a USER effect's source (43.20): the frame as the channel's source drew it
   // each channel's wipe drawn once (the pattern generator computes it live; this is the emulator's copy)
   std::array<std::vector<uint8_t>, CHANNELS> ramp_;

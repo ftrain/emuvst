@@ -174,6 +174,7 @@ const push = (/** @type {Song} */ s0) => {
     if (tx !== textNow[i]) { textNow[i] = tx; chip().text(i, tx); }
   }
   const mm = vid.master(s);
+  chip().master(MS.AA, Math.max(0, vid.AAS.indexOf(mm.aa))); // (ANTIALIAS, 43.36)
   chip().master(MS.TRAILS, mm.trails); chip().master(MS.ECHO, mm.echo); chip().master(MS.ECHO_MIX, mm.echoMix); chip().master(MS.SCAN, mm.scan);
   chip().master(MS.TEMPO, Math.round((s.bpm || 120) * 100)); // (a beat, to colour cycling: hundredths of a beat a minute)
   // PULSE on the beat (never STROBE's flash: the chip is never asked for it)

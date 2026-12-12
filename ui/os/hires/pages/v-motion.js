@@ -36,6 +36,7 @@ function refresh(px, pal) {
 function stage(x, y, w, h) {
   const s = M.song, u = MA.ui(), sc = MA.scene(s), sh = MA.shape(s);
   G.fill(x - 2, y - 2, w + 4, h + 4, 'black');
+  if (MA.tabNow(s) === 'CHANNEL') { layerStage(x, y, w, h); return; }
   const k = Math.min(w / MO.W, h / MO.H), sw = Math.round(MO.W * k), shh = Math.round(MO.H * k), sx = x + Math.round((w - sw) / 2), sy = y + Math.round((h - shh) / 2);
   if (!sc) { G.fill(sx, sy, sw, shh, 'black'); const say = 'NO SCENE HERE: NEW SCENE MAKES ONE'; K.label('motion.empty', sx + 8, sy + shh / 2, sw - 16, G.tw(say, 'ui') <= sw - 16 ? say : 'NO SCENE', 'g8', 'ui', 'center'); K.region(sx, sy, sw, shh, { id: 'motion.stage', tip: 'The stage: 320 by 200, as the chip draws it' }); return; }
   const r = frameNow(); if (r) { refresh(r.px, MA.palOf(s, sc)); if (cvs) G.image(cvs.canvas, sx, sy, sw, shh); }
@@ -65,6 +66,41 @@ function stage(x, y, w, h) {
       const hsh = MA.shape(M.song), pose = MA.poseNow(M.song); if (!hsh || !pose) return;
       C.exec('motion.points', { pts: d.pts.map(q => hsh.kind === 'LATHE' ? [Math.abs(q[0] - pose.x), q[1] - pose.y] : [q[0] - pose.x, q[1] - pose.y]) }); } });
 }
+// CHANNEL: the chip's picture, the picked channel's frame outlined where it is (flat: its place and size); a drag on
+// the picture moves the channel, one undo step
+/** @param {number} x @param {number} y @param {number} w @param {number} h */
+function layerStage(x, y, w, h) {
+  const s = M.song, i = vid.ui().sel | 0, k = Math.min(w / vid.W, h / vid.H), sw = Math.round(vid.W * k), shh = Math.round(vid.H * k), sx = x + Math.round((w - sw) / 2), sy = y + Math.round((h - shh) / 2);
+  const cv = vid.canvas(); if (cv) G.image(cv, sx, sy, sw, shh); else G.fill(sx, sy, sw, shh, 'black');
+  const z = (vid.get(s, i, 'zoom') | 0) / 256, fw = vid.W * z * k, fh = vid.H * z * k, cx = sx + (vid.W / 2 + (vid.get(s, i, 'x') | 0)) * k, cy = sy + (vid.H / 2 + (vid.get(s, i, 'y') | 0)) * k;
+  G.clip(sx, sy, sw, shh); G.frame(Math.round(cx - fw / 2), Math.round(cy - fh / 2), Math.round(fw), Math.round(fh), 'amber'); G.fill(cx - 7, cy, 15, 1, 'white'); G.fill(cx, cy - 7, 1, 15, 'white'); G.unclip();
+  /** @type {{ mx: number, my: number, x: number, y: number } | null} */ let d = null;
+  const move = (/** @type {number} */ mx, /** @type {number} */ my) => { if (!d) return; const m = { merge: K.drag ? 'drag:' + K.drag.t0 : null };
+    C.exec('vid.x', { ch: i, value: Math.round(d.x + (mx - d.mx) / k) }, m); C.exec('vid.y', { ch: i, value: Math.round(d.y + (my - d.my) / k) }, m); };
+  K.region(sx, sy, sw, shh, { id: 'motion.stage', cursor: 'finger', cmd: 'motion.layer', args: { ch: i }, tip: 'Channel ' + (i + 1) + ' on the picture. A drag moves it',
+    down: (mx, my) => { d = { mx, my, x: vid.get(s, i, 'x') | 0, y: vid.get(s, i, 'y') | 0 }; }, move, up: () => { d = null; } });
+}
+// CHANNEL's panel: which channel; its place, size and turn as bars; RESET
+const LAYER = /** @type {[string, string, number, number][]} */ ([['vid.x', 'X', -320, 320], ['vid.y', 'Y', -200, 200], ['vid.zoom', 'SIZE', 32, 1024], ['vid.eye', 'DEPTH', 64, 1024], ['vid.rotX', 'TILT', -360, 360], ['vid.rotY', 'TURN', -360, 360], ['vid.rotZ', 'SPIN', -360, 360]]);
+/** @param {number} x @param {number} y @param {number} w */
+function layer(x, y, w) {
+  const s = M.song, i = vid.ui().sel | 0;
+  K.seg('motion.ch', x + 6, y, 4 * 30, 20, { items: [0, 1, 2, 3].map(k => ({ cmd: 'vid.sel', args: { ch: k }, label: String(k + 1) })), col: 'amber', ink: 'black', idOf: k => 'motion.ch' + k });
+  K.elide('motion.chName', x + 6 + 4 * 30 + 8, y + 10, w - 4 * 30 - 100, 'CHANNEL ' + (i + 1) + ' · ' + vid.get(s, i, 'gen'), 'ink', 'ui');
+  K.button('motion.home', x + w - 6 - 76, y, 76, 20, { cmd: 'motion.home', args: { ch: i }, font: 'small' });
+  let yy = y + 26; const c2 = K.cols(x + 6, w - 12, ['1fr', '1fr'], 4);
+  LAYER.forEach(([id, label, min, max], j) => { const b = C.bind(id, { ch: i }), c = j < 2 ? c2[j] : j < 4 ? c2[j - 2] : null;
+    const at = c ? c : [x + 6, w - 12], ry = j < 2 ? yy : j < 4 ? yy + 22 : yy + 44 + (j - 4) * 22;
+    K.bar('motion.layer.' + id.slice(4), at[0], ry, at[1], 18, Object.assign(b, { label, min, max, set: K.onChange({ get: b.get, set: b.set }), col: 'amber' })); });
+  yy += 44 + 3 * 22 + 4;
+  K.elide('motion.layerNote', x + 8, yy + 9, w - 16, 'CHANNEL 1 IS THE TOP. A SHAPE MOVES BY ITS KEYS: SCENE AND SHAPE', 'g5', 'small');
+}
+// the tabs at the panel's foot
+/** @param {number} x @param {number} y @param {number} w @param {boolean} scene */
+function tabs(x, y, w, scene) {
+  const keys = scene ? ['SCENE', 'SHAPE', 'CHANNEL'] : ['SCENE', 'CHANNEL'], tw = Math.floor((w - 12) / keys.length), now = MA.tabNow(M.song);
+  keys.forEach((key, k) => K.button('motion.tab.' + key, x + 6 + k * tw, y, tw - 2, 20, { cmd: 'motion.tab', args: { key }, label: key, on: now === key, font: 'small' }));
+}
 // ======================================================================= the panel, down the right
 const SHORT = /** @type {Record<string, string>} */ ({ SPRITE: 'SPRT', LETTER: 'LETR', TEAPOT: 'TPOT' });
 /** a setting of the shape, or a number of its pose: a choice as a list, a number as a bar
@@ -82,10 +118,12 @@ function panel(solid, x, y, w, h) {
   const bw = Math.floor((w - 86) / 4);
   for (let k = 0; k < 4; ++k) K.button('motion.scene.' + k, x + 80 + k * bw, y + 3, bw - 2, 18, { cmd: 'motion.scene', args: { value: k }, label: 'SCENE ' + (k + 1), on: (u.scene | 0) === k, col: MA.scene(s, k) ? 'amber' : undefined, font: 'small' });
   let yy = y + 26;
+  if (MA.tabNow(s) === 'CHANNEL') { tabs(x, yy, w, !!sc); layer(x, yy + 28, w); return; }
   if (!sc) {
     K.button('motion.new', x + 6, yy, 130, 20, { cmd: 'motion.new', primary: true });
     K.label('motion.none1', x + 8, yy + 36, w - 16, solid ? 'A SCENE: SOLIDS ON A STAGE, TURNED BY KEYS' : 'A SCENE: SHAPES ON A STAGE, MOVED BY KEYS', 'g5', 'small');
     K.label('motion.none2', x + 8, yy + 50, w - 16, 'ON A TIMELINE IN BARS AND BEATS. A CHANNEL PLAYS IT', 'g5', 'small');
+    tabs(x, yy + 66, w, false);
     return;
   }
   // the shapes to add: this program's kinds
@@ -123,9 +161,8 @@ function panel(solid, x, y, w, h) {
     K.region(tx, yy, tw, th, { id: 'motion.timeline', cursor: 'finger', cmd: 'motion.at', tip: solid || MA.camKeyed(s) ? 'The timeline: the camera\'s keys on the top row, then a row a shape. A press moves the cursor' : 'The timeline: a row a shape, its keys. A press moves the cursor', down: go, move: go });
     yy += th + 4; }
   // SCENE or SHAPE
-  const tab = u.tab === 'SHAPE' && sh ? 'SHAPE' : 'SCENE', hw = Math.floor((w - 12) / 2);
-  K.button('motion.tab.SCENE', x + 6, yy, hw - 2, 20, { cmd: 'motion.tab', args: { key: 'SCENE' }, label: 'THE SCENE', on: tab === 'SCENE', font: 'small' });
-  K.button('motion.tab.SHAPE', x + 6 + hw, yy, hw - 2, 20, { cmd: 'motion.tab', args: { key: 'SHAPE' }, label: 'THE SHAPE', on: tab === 'SHAPE', font: 'small' });
+  const tab = MA.tabNow(s);
+  tabs(x, yy, w, true);
   yy += 26;
   const c2 = K.cols(x + 6, w - 12, ['1fr', '1fr'], 4), c3 = K.cols(x + 6, w - 12, ['1fr', '1fr', '1fr'], 4);
   /** @param {string} id @param {number[]} c @param {string} cmd @param {object} args @param {string} label @param {number} min @param {number} max */

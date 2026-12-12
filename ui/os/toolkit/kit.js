@@ -589,8 +589,9 @@ K.bar = (id, x, y, w, h, /** @type {Bound<BarOpts, 'get' | 'set' | 'min' | 'max'
     dbl: o.def !== undefined && !o.touch ? () => put(/** @type {number} */ (o.def), true) : null }); // (a finger: the long press offers RESET, lo-frame.js; two quick taps are two taps)
 };
 // a value control's set from C.bind (set(v)): only when it changes (the release sets what the last move set: nothing)
+// (get and set taken now: Object.assign(o, { set: K.onChange(o) }) wraps o's own set, never itself, which recursed)
 /** @param {{ get: () => number, set: (v: number) => void }} o @returns {(v: number) => void} */
-const onChange = o => nv => { if (nv !== o.get()) o.set(nv); };
+const onChange = o => { const get = o.get, set = o.set; return nv => { if (nv !== get()) set(nv); }; };
 K.onChange = /** @type {S88KitApi['onChange']} */ (onChange); // (its control has get and set)
 
 // ======================================================================= the bar-slider

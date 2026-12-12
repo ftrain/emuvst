@@ -102,6 +102,6 @@ V.paintPanels.MOVE = (x, y, w, h) => {
   K.seg('pm.way', cs[0][0], yy, cs[0][1], rh, Object.assign(C.bind('paint.move.way', {}), { opts: WAY, col: 'amber', ink: 'black', font: 'small' }));
   K.button('pm.place', cs[1][0], yy, cs[1][1], rh, { cmd: 'paint.tool', args: { key: 'MOVE' }, label: 'PLACE', icon: undefined, col: 'amber', ink: 'black', font: 'small' });
   K.button('pm.play', cs[2][0], yy, cs[2][1], rh, { cmd: 'paint.move.play', args: {}, icon: undefined, col: 'amber', ink: 'black', font: 'small' });
-  K.button('pm.draw', cs[3][0], yy, cs[3][1], rh, { cmd: 'paint.move.draw', args: {}, label: 'DRAW THE MOVE', icon: undefined, primary: true, font: 'small' });
+  K.button('pm.draw', cs[3][0], yy, cs[3][1], rh, { cmd: 'paint.move.draw', args: {}, label: 'DRAW THE FLY', icon: undefined, primary: true, font: 'small' });
 };
 })();

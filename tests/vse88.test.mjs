@@ -21,7 +21,7 @@ const P = { GEN: 0, SEED: 1, SPEED: 2, FADER: 3, BLEND: 4, MUTE: 5, SOLO: 6, ENV
 const MS = { TRAILS: 0, ECHO: 1, ECHO_MIX: 2, STROBE: 3, SCAN: 4, PULSE: 5, TEMPO: 6 };
 const GEN = { BARS: 0, PLASMA: 1, CYCLE: 2, TUNNEL: 3, STARS: 4, NOISE: 5, CUBE: 6, WORDS: 7, CLIP: 8, GRID: 9, SWOOP: 10, GLOBE: 11, FLARE: 12, LASER: 13 }, BLEND = { ADD: 0, MULTIPLY: 1, SCREEN: 2, DIFFERENCE: 3, KEY: 4 };
 
-// ---- the API scenario: tests/vse88.cpp apiRun, 0x9bdf61d4
+// ---- the API scenario: tests/vse88.cpp apiRun, 0xe023f52c
 m._vse_init(30);
 const set = (c, p, v) => m._vse_set(c, p, v);
 set(0, P.GEN, GEN.PLASMA); set(0, P.SEED, 11); set(0, P.BLEND, BLEND.ADD); set(0, P.FADER, 255);
@@ -39,7 +39,7 @@ for (let t = 0; t < 90; ++t) {
   h = (Math.imul(h, 31) + m._vse_checksum()) >>> 0;
 }
 const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 90;
-check(h === 0x9bdf61d4, 'the wasm chip draws what the native chip draws: ' + h.toString(16));
+check(h === 0xe023f52c, 'the wasm chip draws what the native chip draws: ' + h.toString(16));
 check(ms < 20, 'a frame in ' + ms.toFixed(2) + ' ms (under 20)');
 check(m._vse_note(0) === 72 || m._vse_note(0) >= 0, 'the pitch reads back');
 
@@ -61,7 +61,7 @@ for (let t = 0; t < 30; ++t) drawn += m._vse_tick();
 check(drawn === 10 && m._vse_cost() === 64000 * 19 && m._vse_budget() === 512000, 'over budget: 10 fps (' + drawn + ')');
 check(m._vse_vram() <= 524288, 'video RAM ' + m._vse_vram());
 
-// ---- the second pass (tests/vse88.cpp secondRun, 0x47b39220): WORDS, a wipe, the master, the title, through the API
+// ---- the second pass (tests/vse88.cpp secondRun, 0xc87e2f50): WORDS, a wipe, the master, the title, through the API
 const write = str => { const p = m._vse_buf(); for (let i = 0; i < str.length; ++i) m.HEAPU8[p + i] = str.charCodeAt(i); return str.length; };
 m._vse_init(30);
 set(0, P.GEN, GEN.TUNNEL); set(0, P.SEED, 3); set(0, P.FADER, 255);
@@ -77,9 +77,9 @@ for (let t = 0; t < 60; ++t) {
   m._vse_tick();
   h = (Math.imul(h, 31) + m._vse_checksum()) >>> 0;
 }
-check(h === 0x47b39220, 'the second pass through the API, bit for bit: ' + h.toString(16));
+check(h === 0xc87e2f50, 'the second pass through the API, bit for bit: ' + h.toString(16));
 
-// ---- the broadcast look (tests/vse88.cpp broadcastRun, 0x4c79d0bd): fonts, looks and line art through the API
+// ---- the broadcast look (tests/vse88.cpp broadcastRun, 0x1766ef41): fonts, looks and line art through the API
 m._vse_init(30);
 set(0, P.GEN, GEN.GRID); set(0, P.SEED, 1); set(0, P.FADER, 255);
 set(1, P.GEN, GEN.WORDS); m._vse_text(1, write('Stellate/88')); set(1, P.FONT, 1); set(1, P.LOOK, 1); set(1, P.FADER, 255); set(1, P.BLEND, BLEND.KEY);
@@ -92,7 +92,7 @@ for (let t = 0; t < 30; ++t) {
   m._vse_tick();
   h = (Math.imul(h, 31) + m._vse_checksum()) >>> 0;
 }
-check(h === 0x4c79d0bd, 'the broadcast look through the API, bit for bit: ' + h.toString(16));
+check(h === 0x1766ef41, 'the broadcast look through the API, bit for bit: ' + h.toString(16));
 
 // ---- a clip through the API: four frames of one colour each, looped
 m._vse_init(30);
@@ -104,7 +104,7 @@ const seen = [];
 for (let t = 0; t < 5; ++t) { m._vse_tick(); const q = m._vse_rgba(); seen.push(m.HEAPU8[q] > 200 && m.HEAPU8[q + 1] > 200 ? 'W' : m.HEAPU8[q] > 200 ? 'R' : m.HEAPU8[q + 1] > 200 && m.HEAPU8[q] < 50 ? 'G' : m.HEAPU8[q + 2] > 200 && m.HEAPU8[q] < 50 ? 'B' : 'W'); }
 check(seen.join('') === 'RGBWR', 'the clip plays and loops: ' + seen.join(''));
 
-// ---- colour cycling and the DVE (tests/vse88.cpp paintRun, 0xf5944af9): a clip whose palette cycles, two ranges (one
+// ---- colour cycling and the DVE (tests/vse88.cpp paintRun, 0xd51fdac4): a clip whose palette cycles, two ranges (one
 // by the beat at the master's TEMPO), turned in depth over a PLASMA tipped back, through the API
 m._vse_init(30);
 check(m._vse_clip_alloc(3, 3) === 3, 'clip memory made for PAINT\'s picture');
@@ -122,7 +122,7 @@ for (let t = 0; t < 45; ++t) {
   m._vse_tick();
   h = (Math.imul(h, 31) + m._vse_checksum()) >>> 0;
 }
-check(h === 0xf5944af9, 'the cycling and the DVE through the API, bit for bit: ' + h.toString(16));
+check(h === 0xd51fdac4, 'the cycling and the DVE through the API, bit for bit: ' + h.toString(16));
 
 // ---- colour cycling is the rule (docs 43.18), PAINT's own twin (os/app/paint-palette.js, PT.cycleAt): the ranges in order, each live one (on,
 // rate > 0, two entries or more) turned by s = steps mod n, steps = floor(t rate / fps) or by the beat
