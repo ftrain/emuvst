@@ -123,6 +123,88 @@ C.defs('sample', [
   { id: 'tape.grab', args: { back: 'num', len: 'num' }, label: 'KEEP A PIECE OF THE TAPE', icon: 'rec', tip: 'The last 30 seconds of the mix. Drag across to keep a piece as a sample', when: (c, a) => a.len > 0.05 && a.back > 0, gen: (c, r) => ({ back: 2 + rnd(r, 20), len: 1 + rnd(r, 2) }),
     run: (c, a) => Promise.resolve(M.grabTape ? M.grabTape(a.back, a.len) : -1).then(i => { if (i >= 0 && M.samples[i]) { U.sample.cat = 'USER'; U.sample.sel = M.samples[i].name; Host.say('Kept ' + a.len.toFixed(1) + ' s as ' + M.samples[i].name); } return null; }) },
 ]);
+// ---- the vintage sample path (section 62): how the operator reads between frames (INTERP), the codec its sample was
+// stored in (CODEC: coded and decoded at load), a crossfade over the loop (XFADE), an era's settings at once (ERA), and
+// the loop finder. The operator's own settings (op.interp, op.codec, op.xfade), so the song carries them
+/** @type {{ id: string, tip: string }[]} */
+const INTERPS = [{ id: 'NONE', tip: 'The nearest frame, held: hard aliasing' }, { id: 'LINEAR', tip: 'A straight line between frames' },
+  { id: 'CUBIC', tip: 'A smooth curve through four frames' }, { id: 'GAUSS', tip: 'A soft bell over four frames: the top rolled off' }];
+/** @type {{ id: string, tip: string }[]} */
+const CODECS = [{ id: 'NONE', tip: 'As recorded' }, { id: 'BLOCK 4', tip: 'Four-bit codes in 9-byte blocks, a shift and a predictor each' },
+  { id: 'ADPCM 4', tip: 'Four-bit codes on an adaptive step' }, { id: 'MU-LAW 8', tip: 'A byte a frame, fine steps near silence' }, { id: 'LINEAR 8', tip: 'A byte a frame, even steps' }];
+// an era: the operator's INTERP and CODEC with the voice's BITS, RATE (0 FULL, 1 32K, 2 22K, 3 11K) and LAW
+/** @type {{ id: string, tip: string, interp: number, codec: number, bits: number, rate: number, law: number }[]} */
+const ERAS = [{ id: 'CLEAN', tip: 'Cubic, as recorded, 16 bits at full rate', interp: 2, codec: 0, bits: 16, rate: 0, law: 0 },
+  { id: '8-BIT COMPUTER', tip: 'A late-80s home computer: 8 bits at 22K, no smoothing', interp: 0, codec: 4, bits: 8, rate: 2, law: 0 },
+  { id: '16-BIT CONSOLE', tip: 'An early-90s console: block-coded at 32K, the soft bell', interp: 3, codec: 1, bits: 16, rate: 1, law: 0 },
+  { id: '12-BIT SAMPLER', tip: 'An early drum sampler: 12 bits at 22K, no smoothing', interp: 0, codec: 0, bits: 12, rate: 2, law: 0 }];
+// the operator the page works on (the selected one, or the pad's) when it is a SAMPLE, with its path and patch
+const sampleOp = () => {
+  const t = U.track, tr = A.tr(), drum = tr.mode === 3, pad = Math.min(U.pad, (tr.kit || []).length - 1);
+  const base = drum ? ['tracks', t, 'kit', pad] : ['tracks', t, 'patch'], k = drum ? 0 : U.op, pt = O.get(M.song, base), op = pt && pt.ops && pt.ops[k];
+  return op && op.type === 'SAMPLE' ? { base, k, op, patch: pt } : null;
+};
+A.sampleOp = sampleOp;
+const interpOf = (/** @type {Operator | null | undefined} */ op) => op && op.interp != null ? clamp(op.interp | 0, 0, 3) : 2;
+const eraOf = (/** @type {{ op: Operator, patch: Patch } | null} */ x) => x ? ERAS.findIndex(e => e.interp === interpOf(x.op) && e.codec === ((x.op.codec || 0) | 0) && e.bits === (x.patch.bits == null ? 16 : x.patch.bits) && e.rate === ((x.patch.rate || 0) | 0) && e.law === ((x.patch.law || 0) | 0)) : -1;
+const opSet = (/** @type {string} */ key, /** @type {number} */ v) => { const x = sampleOp(); return x ? [O.set(x.base.concat('ops', x.k, key), v)] : []; };
+// the loop finder: upward zero crossings near the loop's start and near its end, each pair scored by how alike the frames
+// around them are (so the turn round lands where the wave would have gone); the best first
+/** @param {ArrayLike<number>} d @param {number} [start] @param {number} [end] @param {number} [n] @returns {{ start: number, end: number, score: number }[]} */
+A.loopFind = (d, start, end, n = 4) => {
+  const len = d.length; if (len < 256) return [];
+  const s0 = start != null && start >= 0 && start < len ? start : Math.floor(len * 0.3), e0 = end != null && end > s0 + 64 && end <= len ? end : len - 1;
+  const win = Math.max(256, Math.floor(len / 64)), W = 32;
+  const ups = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ at) => { const out = []; for (let i = Math.max(W + 1, a); i < Math.min(len - W, b); ++i) if (d[i - 1] < 0 && d[i] >= 0) out.push(i);
+    return out.sort((x, y) => Math.abs(x - at) - Math.abs(y - at)).slice(0, 40); };
+  const S = ups(s0 - win, s0 + win, s0), E = ups(e0 - win, e0 + 1, e0), out = [];
+  for (const a of S) for (const b of E) {
+    if (b - a < 64) continue;
+    let e = 0, p = 0;
+    for (let k = -W; k < W; ++k) { const x = d[a + k] - d[b + k]; e += x * x; p += d[a + k] * d[a + k] + d[b + k] * d[b + k]; }
+    out.push({ start: a, end: b, score: e / Math.max(1e-9, p) });
+  }
+  return out.sort((x, y) => x.score - y.score).slice(0, n);
+};
+// a frame snapped to the nearest upward zero crossing
+/** @param {ArrayLike<number>} d @param {number} i */
+A.snapZero = (d, i) => { for (let r = 0; r < d.length; ++r) for (const j of [i - r, i + r]) if (j > 0 && j < d.length && d[j - 1] < 0 && d[j] >= 0) return j; return i; };
+// a loop suggestion put on the shown zone: the user's own samples move; the library's stay as recorded
+const loopTo = (/** @type {number} */ k) => {
+  const si = shownZone(), s = M.samples[si], l = U.sample.loops || [], q = l[k];
+  if (!s || !q) return null;
+  U.sample.loopAt = k;
+  const secs = (/** @type {number} */ f) => (f / (s.rate || 32000)).toFixed(3);
+  if (!s.user || !M.sampleZone) { Host.say('Loop ' + (k + 1) + ' of ' + l.length + ': ' + secs(q.start) + ' to ' + secs(q.end) + ' S. Library loops stay as recorded'); return null; }
+  return Promise.resolve(M.sampleZone(si, { loop: [q.start, q.end] })).then(ok => { Host.say(ok ? 'Loop ' + (k + 1) + ' of ' + l.length + ': ' + secs(q.start) + ' to ' + secs(q.end) + ' S' : 'The loop did not take'); return null; });
+};
+C.defs('sample', [
+  { id: 'sample.interp', args: { value: 'int' }, label: 'INTERPOLATION', short: 'INTERP', noIcon: 'a choice', when: () => !!sampleOp(), whyNot: () => 'A SAMPLE operator',
+    tip: (c, a) => (INTERPS[a.value != null ? clamp(a.value | 0, 0, 3) : interpOf((sampleOp() || {}).op)] || INTERPS[2]).tip, get: () => interpOf((sampleOp() || {}).op),
+    opts: () => INTERPS.map(x => ({ label: x.id, tip: x.tip })), needs: () => ['op.kind', { k: U.op | 0, type: 'SAMPLE' }],
+    gen: (c, r) => ({ value: rnd(r, INTERPS.length) }), run: (c, a) => opSet('interp', clamp(a.value | 0, 0, 3)) },
+  { id: 'sample.codec', args: { value: 'int' }, label: 'CODEC', short: 'CODEC', noIcon: 'a choice', when: () => !!sampleOp(), whyNot: () => 'A SAMPLE operator',
+    tip: (c, a) => (CODECS[a.value != null ? clamp(a.value | 0, 0, 4) : ((sampleOp() || { op: {} }).op.codec || 0) | 0] || CODECS[0]).tip, get: () => clamp(((sampleOp() || { op: {} }).op.codec || 0) | 0, 0, 4),
+    opts: () => CODECS.map(x => ({ label: x.id, tip: x.tip })), needs: () => ['op.kind', { k: U.op | 0, type: 'SAMPLE' }],
+    gen: (c, r) => ({ value: rnd(r, CODECS.length) }), run: (c, a) => opSet('codec', clamp(a.value | 0, 0, 4)) },
+  { id: 'sample.era', args: { value: 'int' }, label: 'ERA', short: 'ERA', noIcon: 'a choice', when: () => !!sampleOp(), whyNot: () => 'A SAMPLE operator',
+    tip: (c, a) => a.value != null ? (ERAS[clamp(a.value | 0, 0, ERAS.length - 1)] || ERAS[0]).tip : 'An era\'s interpolation, codec, bits and rate at once', get: () => Math.max(0, eraOf(sampleOp())),
+    opts: () => ERAS.map(x => ({ label: x.id, tip: x.tip })), needs: () => ['op.kind', { k: U.op | 0, type: 'SAMPLE' }],
+    gen: (c, r) => ({ value: rnd(r, ERAS.length) }),
+    run: (c, a) => { const x = sampleOp(), e = ERAS[clamp(a.value | 0, 0, ERAS.length - 1)]; if (!x) return [];
+      Host.say(e.id + ' on ' + target());
+      return [O.set(x.base.concat('ops', x.k, 'interp'), e.interp), O.set(x.base.concat('ops', x.k, 'codec'), e.codec), O.set(x.base.concat('bits'), e.bits), O.set(x.base.concat('rate'), e.rate), O.set(x.base.concat('law'), e.law)]; } },
+  { id: 'sample.loopFind', args: {}, label: 'FIND LOOP', short: 'FIND LOOP', icon: 'loop', when: () => { const s = M.samples[shownZone()]; return !!(s && s.data && s.data.length >= 256); },
+    whyNot: () => 'A sample on the waveform', tip: 'Loop points at zero crossings where the wave matches', gen: () => ({}),
+    run: () => { const si = shownZone(), s = M.samples[si]; if (!s || !s.data) return null;
+      U.sample.loops = A.loopFind(s.data, s.loop != null && s.loop >= 0 ? s.loop : undefined, s.loopEnd != null && s.loopEnd > 0 ? s.loopEnd : undefined); U.sample.loopsOf = si;
+      if (!U.sample.loops.length) { Host.say('No loop points found here'); return null; }
+      return loopTo(0); } },
+  { id: 'sample.loopNext', args: {}, label: 'NEXT LOOP', short: 'NEXT', icon: 'right', when: () => (U.sample.loops || []).length > 1 && U.sample.loopsOf === shownZone(), needs: () => ['sample.loopFind', {}],
+    whyNot: () => 'FIND LOOP first', tip: 'The next loop points the finder suggests', gen: () => ({}), run: () => loopTo(((U.sample.loopAt | 0) + 1) % (U.sample.loops || []).length) },
+]);
+A.VINTAGE = { INTERPS, CODECS, ERAS };
+
 // what the page's drawing reads
 A.sampleParts = { peakOf, listNow, zoneFor, audition, CHOP_BY };
 })();

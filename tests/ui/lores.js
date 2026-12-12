@@ -391,6 +391,31 @@ module.exports = (H, assert) => {
     while (window.S88Doc.canUndo() && json() !== start) V.undo();
   };
 
+  T['lo-res: SAMPLE VINTAGE (section 62): an ERA, INTERP and CODEC by a finger, FIND LOOP; a FIR ECHO\'s TAPS'] = async () => {
+    const start = json();
+    await lores(async () => {
+      const t = trackOfMode(0); V.selectTrack(t); U.op = 0; C.exec('op.kind', { k: 0, type: 'SAMPLE' });
+      const g = window.S88D.sampleGroups().find(x => x.zones === 1 && !x.user); U.sample.sel = g.group;
+      tapId('lo.tab.more'); tapId('lo.more.sample'); view('sample', 'vintage');
+      const pick = (/** @type {string} */ cmd) => { H.frames(1); // (below the fold: the page scrolled until it is whole)
+        for (let k = 0; k < 30 && !K.hits.some(q => q.cmd === cmd && q.h >= 20); ++k) { const sc = U.lo.scr['lo.sm.v'] = U.lo.scr['lo.sm.v'] || { y: 0, v: 0 }; sc.y += 28; sc.v = 0; H.frames(1); }
+        const h = K.hits.find(q => q.cmd === cmd && q.h >= 20); assert(h, 'a ' + cmd); tap(...H.center(h)); };
+      pick('sample.era'); row('16-BIT CONSOLE');
+      const op = () => M.song.tracks[t].patch.ops[0];
+      assert.deepStrictEqual([op().interp, op().codec, M.song.tracks[t].patch.rate], [3, 1, 1], 'the console by a finger');
+      pick('sample.interp'); row('LINEAR'); assert.strictEqual(op().interp, 1, 'INTERP LINEAR');
+      pick('sample.codec'); row('ADPCM 4'); assert.strictEqual(op().codec, 2, 'CODEC ADPCM 4');
+      assert(K.hits.some(q => q.cmd === 'op.value' && q.args && q.args.key === 'xfade'), 'XFADE');
+      pick('sample.loopFind'); assert(await H.until(() => (U.sample.loops || []).length > 0), 'FIND LOOP found points');
+      while (V.inserts(M.song.tracks[t]).length) C.exec('insert.remove', { t, slot: 0 });
+      C.exec('insert.add', { t, type: 'FIR ECHO' }); U.mix.slot = 0;
+      tapId('lo.tab.mix'); view('mix', 'inserts'); H.frames(1);
+      for (let k = 0; k < 30 && !K.hits.some(q => q.cmd === 'insert.fir'); ++k) { const sc = U.lo.scr['lo.mx.in'] = U.lo.scr['lo.mx.in'] || { y: 0, v: 0 }; sc.y += 28; sc.v = 0; H.frames(1); }
+      assert(K.hits.some(q => q.cmd === 'insert.fir'), 'the echo\'s TAPS');
+    });
+    while (window.S88Doc.canUndo() && json() !== start) V.undo();
+  };
+
   T['lo-res: ARRANGE: a section chosen, stretched by its grip, moved by its handle, opened; what a track plays there; SCENES launch'] = async () => {
     await lores(async () => {
       tapId('lo.tab.arrange'); assert.strictEqual(U.page, 'arrange'); view('arrange', 'song'); U.lo.scr['lo.ar.list'] = { y: 0, v: 0 }; H.frames(1);

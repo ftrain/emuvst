@@ -526,6 +526,15 @@ M.INSERT_TYPES.push({ name: 'USER', help: 'YOUR OWN EFFECT: A PROGRAM IN THE DSP
 M.INSERT_TYPES.push({ name: 'MULTIMODE', modes: M.FILTERS.slice(1), help: 'ANY FILTER OF THE LIBRARY, ON THE WHOLE TRACK', params: [
   { id: 'cutoff', label: 'CUTOFF', min: 0, max: 100, def: 60 }, { id: 'res', label: 'RESONANCE', min: 0, max: 100, def: 30 },
   { id: 'shape', label: 'SHAPE', min: 0, max: 100, def: 50 }, { id: 'drive', label: 'DRIVE', min: 0, max: 100, def: 0 }] });
+// FIR ECHO (section 62, src/stellate88/FirEcho.h): the early-90s console chip's echo, an 8-tap FIR in its feedback. DELAY
+// in 16 ms steps (16..240 ms: the list's index), FEEDBACK, LEVEL, INVERT (the right side's echo turned over). Its mode a
+// preset of taps or OWN, the slot's own `fir` (eight, -128..127 over 128)
+M.FIR_PRESETS = [[127, 0, 0, 0, 0, 0, 0, 0], [12, 33, 43, 43, 19, -2, -13, -7], [64, 32, 16, 8, 4, 2, 1, 1], [88, -65, -37, -16, -2, 7, 12, 12], [52, 51, 0, -39, -27, 1, -4, -21]];
+M.FIR_MODES = ['CLEAR', 'DARK', 'WARM', 'THIN', 'HOLLOW', 'OWN'];
+M.firTaps = x => { const m = Math.max(0, Math.min(5, ((x && x.mode) || 0) | 0)); return m < 5 ? M.FIR_PRESETS[m].slice() : Array.from({ length: 8 }, (_, k) => { const f = (x && x.fir) || []; return f[k] != null ? f[k] : k ? 0 : 127; }); };
+M.INSERT_TYPES.push({ name: 'FIR ECHO', modes: M.FIR_MODES, mix: 100, help: 'A CONSOLE CHIP\'S ECHO: EIGHT TAPS OF FILTER IN ITS FEEDBACK', params: [
+  q_('delay', 'DELAY', 5, { list: Array.from({ length: 15 }, (_, k) => (k + 1) * 16 + ' MS') }), q_('feedback', 'FEEDBACK', 50), q_('level', 'LEVEL', 60), q_('invert', 'INVERT', 0, { list: ['OFF', 'RIGHT'] })] });
+M.INS_COST['FIR ECHO'] = 48;
 /** @type {InsertType} */ (M.INSERT_TYPES.find(x => x.name === 'COMPRESSOR')).keyed = true; // (section 35: a KEY: another track, a pad, a high-pass)
 M.MAX_INSERTS = 3;
 // ---- the MXA-88 desk (section 35): two GROUP buses; a kit pad's strip (one insert, no CHOPPER: no ring for it)

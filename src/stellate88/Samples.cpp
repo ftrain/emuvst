@@ -1,6 +1,7 @@
 #include "Samples.h"
 #include "Json.h"
 #include "Model.h"
+#include "Vintage.h"
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -225,6 +226,7 @@ void resolveSamples(Song& s, const Bank& b) {
             for (const auto& L : tr.layersOf(g)) { Op& o = tr.sound(g).ops[size_t(L.op)]; o.type = L.type; fix(o); o.type = OP_OFF; } // (a lifted SAMPLE: OFF in the track's patch)
         }
     for (auto& tr : s.tracks) refreshLayers(tr);
+    vin::resolveVintage(s, b); // (section 62: the SAMPLE operators' CODEC and XFADE copies)
 }
 
 int Bank::numUser() const {

@@ -79,7 +79,14 @@ function draw(r) {
     if (pk) for (let x = 0; x < Math.floor(ww); ++x) { const lo = pk[x * 2], hi = pk[x * 2 + 1]; G.fill(wx + x, Math.round(c.y + wh / 2 - hi * (wh / 2 - 6)), 1, Math.max(1, Math.round((hi - lo) * (wh / 2 - 6))), 't3'); }
     G.clip(wx, c.y, ww, wh);
     if (s.slices) s.slices.forEach((p, k) => { const x = wx + p / s.data.length * ww; G.fill(x, c.y, 1, wh, 'amber'); K.elide('sm.sl' + k, x + 2, c.y + 8, 20, String(k + 1), 'amber', 'small'); });
-    if (s.loop != null && s.loop >= 0) { const x = wx + s.loop / s.data.length * ww; G.fill(x, c.y, 1, wh, 'glide'); }
+    if (s.loop != null && s.loop >= 0) { const x = wx + s.loop / s.data.length * ww; G.fill(x, c.y, 1, wh, 'glide');
+      // (section 62) the loop shaded, its XFADE before its end in amber
+      const le = s.loopEnd != null && s.loopEnd > s.loop ? s.loopEnd : s.data.length, xe = wx + le / s.data.length * ww, xo = (V.patch() || { ops: [] }).ops[V.drum() ? 0 : U.op];
+      G.alpha(0.12); G.fill(x, c.y, Math.max(1, xe - x), wh, 'glide'); G.alpha(1);
+      const xf = xo && xo.type === 'SAMPLE' && xo.xfade > 0 ? Math.min(le - s.loop, s.loop, xo.xfade / 1000 * (s.rate || 32000)) : 0;
+      if (xf > 0) { G.alpha(0.3); G.fill(xe - xf / s.data.length * ww, c.y, Math.max(1, xf / s.data.length * ww), wh, 'amber'); G.alpha(1); } }
+    if (U.sample.loopsOf === si) (U.sample.loops || []).forEach((/** @type {{ start: number, end: number }} */ q, k) => { const on = k === (U.sample.loopAt | 0);
+      for (const f of [q.start, q.end]) G.fill(wx + f / s.data.length * ww, c.y + wh - (on ? 14 : 8), 1, on ? 14 : 8, on ? 'white' : 'g6'); });
     V.samplePlayhead(si, s, wx, c.y, ww, wh);
     G.unclip();
     K.elide('sm.t', wx + 8, c.y + 12, ww - 16, grp.group + ' · ' + grp.zones + (grp.zones > 1 ? ' ZONES' : ' ZONE') + ' · ' + D.keyRange(grp), 'wellText', 'ui');
@@ -97,8 +104,17 @@ function draw(r) {
   K.button('sm.chop', bc[1][0], by, bc[1][1], 24, { cmd: 'sample.chop', args: {} });
   K.button('sm.keys', bc[2][0], by, bc[2][1], 24, { cmd: 'sample.toKeys' });
   K.button('sm.kit', bc[3][0], by, bc[3][1], 24, { cmd: 'sample.toKit' });
+  // (section 62) the vintage path: an ERA at once, or INTERP, CODEC and XFADE apart; the loop finder
+  const VT = window.S88App.VINTAGE, vy = by + 30, vc = K.cols(wx, ww, ['1.6fr', '1.2fr', '1.2fr', '1fr'], 4);
+  K.pick('sm.era', vc[0][0], vy, vc[0][1], 24, Object.assign(C.bind('sample.era'), { label: 'ERA', opts: VT.ERAS.map((/** @type {{ id: string, tip: string }} */ x) => ({ label: x.id, tip: x.tip })), set: (/** @type {number} */ i) => C.exec('sample.era', { value: i }) }));
+  K.pick('sm.interp', vc[1][0], vy, vc[1][1], 24, Object.assign(C.bind('sample.interp'), { label: 'INTERP', opts: VT.INTERPS.map((/** @type {{ id: string, tip: string }} */ x) => ({ label: x.id, tip: x.tip })), set: (/** @type {number} */ i) => C.exec('sample.interp', { value: i }) }));
+  K.pick('sm.codec', vc[2][0], vy, vc[2][1], 24, Object.assign(C.bind('sample.codec'), { label: 'CODEC', opts: VT.CODECS.map((/** @type {{ id: string, tip: string }} */ x) => ({ label: x.id, tip: x.tip })), set: (/** @type {number} */ i) => C.exec('sample.codec', { value: i }) }));
+  if (top2 && top2.type === 'SAMPLE') K.field('sm.xfade', vc[3][0], vy + 3, vc[3][1], 18, Object.assign(C.bind('op.value', { k: tk, key: 'xfade' }), { label: 'XFADE', get: () => top2.xfade || 0, fmt: C.fmt.ms, def: 0, min: 0, max: 1000 }));
+  const ly = vy + 30, lc = K.cols(wx, ww, ['1fr', '1fr'], 4);
+  K.button('sm.loopFind', lc[0][0], ly, lc[0][1], 24, { cmd: 'sample.loopFind' });
+  K.button('sm.loopNext', lc[1][0], ly, lc[1][1], 24, { cmd: 'sample.loopNext' });
   tape(wx, c.y + c.h - 50, ww, 44);
-  const uy = by + 34, uh = c.y + c.h - 60 - uy;
+  const uy = ly + 34, uh = c.y + c.h - 60 - uy;
   if (uh > 40) { G.fill(wx, uy, ww, uh, 'g12'); G.frame(wx, uy, ww, uh, 'g6'); K.label('sm.ul', wx + 8, uy + 10, ww - 16, 'ON THIS TRACK', 'g4', 'small');
     const pts = V.drum() ? (V.tr().kit || []) : [V.tr().patch];
     let yy = uy + 22; pts.forEach((p, k) => p && p.ops.forEach((/** @type {Operator} */ o, /** @type {number} */ j) => { if (o.type !== 'SAMPLE' || yy > uy + uh - 12) return; K.elide('sm.u' + k + j, wx + 8, yy, ww - 16, (V.drum() ? 'PAD ' + (k + 1) + ' ' + p.name : p.name) + ' · ' + 'ABCD'[j] + ' · ' + D.sampleLabel(o) + ' · ROOT ' + M.noteName(V.sampleRoot(o)) + ((o.slices || []).length && o.slice !== -1 ? ' · ' + o.slices.length + ' SLICES' + (o.slice === -2 ? ' BY KEY' : '') : ''), 'ink'); yy += 14; })); }

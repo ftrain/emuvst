@@ -1350,5 +1350,44 @@ module.exports = (H, assert) => {
     assert(M.insertCost(M.song, V.inserts(M.song.tracks[t])[0]) > 0, 'priced by its type');
     while (window.S88Doc.canUndo() && json() !== saved) V.undo(); assert.strictEqual(json(), saved, 'back to the start');
   };
+  // the vintage sample path (section 62): INTERP, CODEC, XFADE and an ERA on the SAMPLE operator; the loop finder; FIR ECHO
+  T['sample: VINTAGE (section 62): ERA, INTERP, CODEC and XFADE on the operator, the loop finder, a FIR ECHO\'s TAPS'] = async () => {
+    const saved = json(), t = trackOfMode(0), A = window.S88App; keys(t); U.op = 0;
+    C.exec('op.kind', { k: 0, type: 'SAMPLE' }); H.page('sample'); H.frames(2);
+    for (const id of ['sm.era', 'sm.interp', 'sm.codec', 'sm.xfade', 'sm.loopFind', 'sm.loopNext']) assert(H.hit(id), id + ' on the page');
+    const op = () => M.song.tracks[t].patch.ops[0], pt = () => M.song.tracks[t].patch;
+    assert.strictEqual(C.get('sample.interp').get(C.ctx(), {}), 2, 'CUBIC when the song does not say');
+    C.exec('sample.era', { value: 2 }); // 16-BIT CONSOLE
+    assert.deepStrictEqual([op().interp, op().codec, pt().bits, pt().rate], [3, 1, 16, 1], 'the console: GAUSS, BLOCK 4, 16 bits at 32K');
+    assert.strictEqual(C.get('sample.era').get(C.ctx(), {}), 2, 'the picker shows the era the settings match');
+    C.exec('sample.interp', { value: 0 }); C.exec('sample.codec', { value: 3 }); C.exec('op.value', { k: 0, key: 'xfade', value: 40 });
+    assert.deepStrictEqual([op().interp, op().codec, op().xfade], [0, 3, 40], 'NONE, MU-LAW 8, a 40 ms crossfade');
+    assert(/aliasing/.test(C.tipOf('sample.interp', { value: 0 })), 'each choice its tip');
+    // the finder: a tone of a 100-frame period, its loop guessed off; the points it finds are upward zero crossings a whole number of periods apart
+    const d = new Float32Array(20000); for (let i = 0; i < d.length; ++i) d[i] = Math.sin(2 * Math.PI * (i + 0.3) / 100) * (1 - i / 40000);
+    const found = A.loopFind(d, 5030, 15077); assert(found.length > 0, 'loop points found');
+    for (const q of found) { assert(d[q.start - 1] < 0 && d[q.start] >= 0 && d[q.end - 1] < 0 && d[q.end] >= 0, 'at upward zero crossings'); }
+    assert.strictEqual((found[0].end - found[0].start) % 100, 0, 'the best a whole number of periods');
+    assert.strictEqual(A.snapZero(d, 5030), 5000, 'a frame snapped to the nearest upward crossing');
+    // FIND LOOP on the waveform's sample: a library one keeps its loop; your own takes the best (sampleZone)
+    const si = A.sampleZoneShown(), sm = M.samples[si]; assert(sm && sm.data, 'a sample on the waveform');
+    const c0 = H.calls.length; C.exec('sample.loopFind'); H.frames(1);
+    assert(U.sample.loops.length > 0 && U.sample.loopsOf === si, 'its points kept for the waveform');
+    if (!sm.user) { assert(!H.calls.slice(c0).some(c => c[0] === 'sampleZone'), 'a library sample keeps its loop');
+      /** @type {any[] | null} */ let got = null; const z0 = M.sampleZone; M.sampleZone = (i, o) => { got = [i, o]; return Promise.resolve(true); }; // (the machine's own left alone)
+      try { sm.user = true; await C.exec('sample.loopFind'); H.frames(1); } finally { sm.user = false; M.sampleZone = z0; }
+      assert(got && got[0] === si && Array.isArray(got[1].loop) && got[1].loop[0] === U.sample.loops[0].start, 'your own sample takes the best'); }
+    if (U.sample.loops.length > 1) { C.exec('sample.loopNext'); assert.strictEqual(U.sample.loopAt, 1, 'NEXT LOOP: the next points'); }
+    // FIR ECHO: its modes, its TAPS on the insert editor; a tap moved makes them OWN
+    while (V.inserts(M.song.tracks[t]).length) C.exec('insert.remove', { t, slot: 0 });
+    C.exec('insert.add', { t, type: 'FIR ECHO' }); H.page('mix'); U.mix.slot = 0; H.frames(2);
+    assert.deepStrictEqual(A.insModes('FIR ECHO').map(m => m.label), ['CLEAR', 'DARK', 'WARM', 'THIN', 'HOLLOW', 'OWN'], 'presets by sound, then OWN');
+    for (let k = 0; k < 8; ++k) assert(H.hit('mx.fir' + k), 'tap ' + (k + 1));
+    C.exec('insert.mode', { t, slot: 0, value: 1 }); C.exec('insert.fir', { t, slot: 0, k: 2, value: -40 });
+    const x = V.inserts(M.song.tracks[t])[0];
+    assert.strictEqual(x.mode, 5, 'OWN'); assert.deepStrictEqual(x.fir, [12, 33, -40, 43, 19, -2, -13, -7], 'DARK\'s taps, one moved');
+    assert(M.INS_COST['FIR ECHO'] > 0, 'priced');
+    while (window.S88Doc.canUndo() && json() !== saved) V.undo(); assert.strictEqual(json(), saved, 'back to the start');
+  };
   return T;
 };

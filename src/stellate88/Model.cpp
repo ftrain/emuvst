@@ -74,7 +74,7 @@ const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "
                                               "HALL", "PLATE", "ROOM", "GATED", "SHIMMER", "REVERSE", "ECHO", "PING-PONG", "TAPE ECHO",
                                               "ENSEMBLE", "FLANGER", "PHASER",
                                               "PING-PONG II", "MAIL ECHO", "WIDER", "SPONSOR DUCK", "LAUGH TRACK", "VHS", "AUTO-TALENT", "SHOEBOX",
-                                              "USER", "MULTIMODE" };
+                                              "USER", "MULTIMODE", "FIR ECHO" };
 // a native block (section 49, NATIVE): any insert but OFF and USER, at its own price. Its name may end in ":m", the
 // slot's mode m (0..9: FILTER's LOW, BAND, HIGH)
 int mc::nativeType(const std::string& name, int* mode) {
@@ -177,6 +177,7 @@ const int INS_COST[INS_COUNT] = {
     204, // SHOEBOX: the HALL and the swell
     0,   // USER (section 49): its program's own cost (insertCost)
     24,  // MULTIMODE (section 50): 24 a slot of its type's cost (insertCost)
+    48,  // FIR ECHO (section 62): a line, eight taps, the feedback
 };
 const double ECHO_SYNC_BEATS[numEchoSync] = { 0.25, 1.0 / 3, 0.5, 0.75, 2.0 / 3, 1, 1.5, 2, 4 };
 const double RATE_SYNC_BEATS[numRateSync] = { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125 };
@@ -298,7 +299,8 @@ void insertSlotFrom(const Json& ins, InsertSlot& is) {
     for (int q = 0; q < 4; ++q) is.p[q] = clampf(float(ins["p"][size_t(q)].num(50)), -1000, 1000);
     is.steps = ins["steps"].integer(0xFFFF) & 0xFFFF;
     is.mix = clampf(num(ins, "mix", 100), 0, 100);
-    is.mode = std::clamp(inum(ins, "mode", 0), 0, is.type == INS_MULTIMODE ? isd::FILTER_COUNT - 2 : 2); // (MULTIMODE: a filter type, LOW 12 first)
+    is.mode = std::clamp(inum(ins, "mode", 0), 0, is.type == INS_MULTIMODE ? isd::FILTER_COUNT - 2 : is.type == INS_FIRECHO ? FIR_PRESETS : 2); // (MULTIMODE: a filter type, LOW 12 first; FIR ECHO: a preset, or OWN)
+    for (size_t q = 0; q < 8; ++q) if (ins["fir"][q].isNumber()) is.fir[q] = int8_t(std::clamp(ins["fir"][q].integer(0), -128, 127)); // (FIR ECHO's OWN taps)
     is.on = inum(ins, "on", 1) ? 1 : 0;
     is.key = std::clamp(inum(ins, "key", -1), -1, numTracks - 1);
     is.keyPad = std::clamp(inum(ins, "keyPad", -1), -1, 7);
@@ -417,6 +419,9 @@ Op opFrom(const Json& j) {
     o.rev = inum(j, "rev", 0);
     o.coarse = std::clamp(inum(j, "coarse", 0), -48, 48);
     o.root = std::clamp(inum(j, "root", -1), -1, 127);
+    o.interp = std::clamp(inum(j, "interp", 2), 0, 3); // (section 62: NONE LINEAR CUBIC GAUSS; missing CUBIC)
+    o.codec = std::clamp(inum(j, "codec", 0), 0, 4);
+    o.xfade = clampf(num(j, "xfade", 0), 0, 1000);
     for (const auto& x : j["slices"].items()) { if (o.nsl >= int(o.sl.size())) break; if (x.isNumber()) o.sl[size_t(o.nsl++)] = std::max(0, x.integer(0)); }
     o.keytrack = inum(j, "keytrack", o.keytrack);
     o.vel = num(j, "vel", 50);

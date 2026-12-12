@@ -67,6 +67,9 @@ function build(M) {
     sub: num(0, 100, 0), dens: num(0, 100, 50), pmod: num(0, 200, 100), partials: arr(num(0, 100, 0), 0, 16),
     // SAMPLE (section 31): COARSE semitones; ROOT the key it plays at its own pitch (-1 the sample's own); a chop it carries (frames; slice -2: BY KEY)
     coarse: int(-48, 48, 0), root: int(-1, 127, -1), slices: nul(arr(int(0, 1e8, 0), 0, 33)),
+    // the vintage sample path (section 62): INTERP 0 NONE, 1 LINEAR, 2 CUBIC (missing), 3 GAUSS; CODEC 0 NONE, 1 BLOCK 4,
+    // 2 ADPCM 4, 3 MU-LAW 8, 4 LINEAR 8; XFADE, ms over the loop's end
+    interp: int(0, 3, 2), codec: int(0, 4, 0), xfade: num(0, 1000, 0),
     // ADD RESYNTH's analysis kept (spec 57.8; Model.cpp resynthFrom): a frame every hop ms of the sample, each partial's
     // level 0..100 of g, its frequency over the sample's pitch (r), the noise left between them (n); none: analysed live
     rs: nul(obj({ hop: num(1, 10000, 32), g: num(0, 10, 1), n: num(0, 100, 0), r: arr(num(0, 32, 1), 0, 16), a: arr(arr(num(0, 100, 0), 0, 16), 0, 32) })),
@@ -90,7 +93,8 @@ function build(M) {
   // the key's high-pass, 0 off, else the LOW CUT's scale (M.eqCutHz)
   const insert = obj({ type: oneOf(M.INSERT_TYPES.map((/** @type {any} */ t) => t.name), 'OFF'), p: arr(num(0, 100, 50), 0, 8), steps: int(0, 0xFFFF, 0xFFFF), mix: num(0, 100, 100), mode: int(0, M.FILTERS.length - 2, 0), on: bit(1),
     key: int(-1, (M.MAX_TRACKS || 8) - 1, -1), keyPad: int(-1, 7, -1), keyHp: num(0, 127, 0),
-    prog: int(-1, 63, -1) }); // (section 49: a USER insert's program, song.micro[prog]; -1 none)
+    prog: int(-1, 63, -1), // (section 49: a USER insert's program, song.micro[prog]; -1 none)
+    fir: arr(int(-128, 127, 0), 0, 8) }); // (section 62: FIR ECHO's OWN taps)
   S.insert = insert;
   // the strip EQ (14.1): 0..127 each; gains 64 flat (0 -15 dB, 127 +15 dB); the frequencies and Q on log scales through
   // their defaults (lowF 20..500 Hz, 64 = 100 Hz; midF 200 Hz..8 kHz, 55 = 1 kHz; midQ 0.3..6, 51 = 1; highF 1.5..16 kHz,

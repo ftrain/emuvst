@@ -58,6 +58,8 @@ const OPF = {
   // SAMPLE (section 31): a transpose in semitones; the key it plays at its own pitch; which slice of a chop it plays
   coarse: ['COARSE', -48, 48, 0, C.fmt.signed, 'Transpose, in semitones'], singCoarse: ['COARSE', -48, 48, 0, C.fmt.signed, 'Transposes the singers, in semitones'],
   singFine: ['FINE', -50, 50, 0, C.fmt.signed, 'Tunes the singers, in cents'], root: ['ROOT', -1, 127, -1, M.noteName, 'The key that plays the sample at its own pitch. Double-click: the sample\'s own'],
+  // section 62: a crossfade over the loop's end
+  xfade: ['XFADE', 0, 1000, 0, C.fmt.ms, 'A crossfade over the loop\'s end, in ms'],
 };
 // a SAMPLE operator's ROOT as it plays (its own, or the sample's), and its slice choice as a list: WHOLE, BY KEY, 1, 2 ...
 A.sampleRoot = (/** @type {Operator | null | undefined} */ op) => op && op.root >= 0 ? op.root : ((M.samples || [])[M.sampleOf ? M.sampleOf(op || {}) : 0] || /** @type {Partial<Sample>} */ ({})).root || 60;

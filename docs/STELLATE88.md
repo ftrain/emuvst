@@ -173,7 +173,7 @@ decays (400 = as the circuit has it); the drum ignores the rest of the envelope 
 keytracks from the pad's `note` on a drum track (so pads are in tune) and from C4 elsewhere. PLUCK's
 `damp` 0..100 is a ring time of 10 s down to 50 ms; the operator's envelope still shapes it.
 OSC SAW and PULSE are band-limited (a four-sample BLEP); TRI&SAW and PULSE&SAW are the STELLATE 84's
-AND-ed waves and alias on purpose. Samples play at their own rate with cubic interpolation; in
+AND-ed waves and alias on purpose. Samples play at their own rate with cubic interpolation (INTERP picks another, 62); in
 `ui/samples.json` an entry may carry `lo`/`hi` (its keys) and `zone` (entries with the same zone, or
 the same lo..hi, are one zone's velocity layers and round robins); a SAMPLE operator on any sample of
 a zoned group plays the zone that holds the note.
@@ -8705,3 +8705,68 @@ Tests: tests/s88filters.cpp (ctest s88filters: every type at five SHAPEs and two
 noise, an impulse and a cutoff thrown every block or moved at audio rate, silent after, the low-passes passing
 100 Hz and cutting 8 kHz, each type's own promise, mono split to stereo exact); tests/ui (the picker's headings and
 its mapping on both screens, MULTIMODE's MODE).
+
+## 62. The vintage sample path: interpolation, codecs, the loop's crossfade, FIR ECHO (2026-12-12)
+
+A SAMPLE operator can play its sample the way older machines did. Each setting is the operator's (so the song carries
+it, and it works on the library's samples and your own alike); a song without them plays exactly as before.
+
+**INTERP** (`op.interp`, missing: CUBIC) is how the read point is turned into a level between frames
+(src/stellate88/Vintage.h `vin::read`; CUBIC is the Hermite it always was, `hermite` in VoiceDsp.h):
+
+| | |
+|---|---|
+| NONE (0) | drop-sample: the frame under the read point, held. Pitched by the read rate alone, as the late-80s 8-bit computer samplers pitched by their playback clock: the images stay, hard aliasing |
+| LINEAR (1) | a straight line between two frames |
+| CUBIC (2) | the 4-point Hermite (the default: the golden renders do not move) |
+| GAUSS (3) | the 4-point table of the early-90s 16-bit console's sound chip: 256 fractions of four weights out of 2048, a bell of the distance (sigma 0.63 of a frame: a neighbour 0.284 of the centre). It rolls the top octave off: a tone at 0.4 of the rate read between frames is 6 dB under CUBIC. Its muffled warmth |
+
+**CODEC** (`op.codec`) stores the sample coded: at load (`resolveSamples`, off the audio thread) each sample the
+operator can play is encoded and decoded once and the operator plays that copy (`op.alt`, kept in a cache by the data,
+the codec, the crossfade and the loop), so the artefacts are the codec's own, not a model of them:
+
+| | |
+|---|---|
+| NONE (0) | as recorded |
+| BLOCK 4 (1) | the console's block code: 9 bytes a block of 16 frames, a header (shift << 4, filter << 2, the last block's END bit) and sixteen 4-bit codes, high nibble first. A code's value is (code << shift) >> 1 (a shift past 12: -2048 for a negative code, else 0); the filter adds a prediction of the last two frames (0 none; 1: 15/16 p1; 2: 61/32 p1 - 15/16 p2; 3: 115/64 p1 - 13/16 p2, in the chip's integer shifts), clamped to 16 bits and kept to 15 (a prediction past them wraps, as the chip's did). The encoder tries every filter and shift a block, the decoder's own arithmetic, and keeps the closest. Two tones round trip at about 52 dB |
+| ADPCM 4 (2) | 4-bit codes on an adaptive step (the standard 89 steps, 7 to 32767; the index moves -1, -1, -1, -1, 2, 4, 6, 8), from 0 at step 0, two codes a byte, low nibble first |
+| MU-LAW 8 (3) | a byte a frame: a sign and seven bits of mu-law (mu 255) |
+| LINEAR 8 (4) | a byte a frame, -128..127 over 128 |
+
+**XFADE** (`op.xfade`, 0..1000 ms) fades the last frames before the loop's end into the frames before its start, equal
+power (cos and sin), so the frame before the end becomes the frame before the start and the turn round is seamless.
+It is held to the frames there are before the loop's start. Made with the CODEC's copy (after it).
+
+**ERA** sets an era's settings at once, on the operator and the voice's DAC group (section 20: BITS, RATE, LAW, the grit
+already there): CLEAN (CUBIC, NONE, 16 bits, FULL), 8-BIT COMPUTER (NONE, LINEAR 8, 8 bits, 22K), 16-BIT CONSOLE (GAUSS,
+BLOCK 4, 16 bits, 32K: the chip's own rate), 12-BIT SAMPLER (NONE, as recorded, 12 bits, 22K). The picker shows the era
+the settings match.
+
+**The loop finder** (FIND LOOP, `S88App.loopFind`): upward zero crossings within a 64th of the sample (at least 256
+frames) of the loop's start and of its end (none: 30% in, and the end), 40 of each nearest; each pair scored by the
+difference of the 64 frames around them over their power; the best four. On your own sample the best goes on at once
+(`sampleZone`, its loop) and NEXT LOOP puts on the next; a library sample's loop stays as recorded (the finder shows its
+points). The waveform shades the loop, the XFADE before its end in amber, and ticks the points found (the one on, white).
+
+**FIR ECHO**, a track insert (src/stellate88/FirEcho.h, appended after MULTIMODE): the console chip's echo. One line;
+what comes back out of it goes through an 8-tap FIR whose taps sit a 32 kHz frame apart (as the chip ran, at any
+engine rate), each -128..127 over 128, and that is both the echo heard and what is fed back in:
+fir(t) = sum c_k / 128 line(t - D - k / 32000 s); line(t) = in(t) + FEEDBACK fir(t); out(t) = in(t) + LEVEL fir(t).
+P1 DELAY (a list: 16 MS .. 240 MS, in the chip's 16 ms steps), P2 FEEDBACK (0..0.99), P3 LEVEL, P4 INVERT (OFF, RIGHT:
+the right side's echo turned over, the wide trick). MODE: a preset of taps, by their sound, or OWN (the slot's `fir`):
+CLEAR (one tap), DARK (a low-pass: the murky cave), WARM (each tap half the last), THIN (a high-pass: a tinny slapback),
+HOLLOW (a band-pass: a pipe's ring). Moving a tap (`insert.fir`) makes them OWN. 48 cycles; its memory with the pack's
+(made when a song first asks). SMART MIX counts the dry and LEVEL's repeats over 1 - FEEDBACK squared.
+
+**The screens.** HI-RES SAMPLE: under CHOP, ERA, INTERP, CODEC and XFADE, then FIND LOOP and NEXT LOOP. LO-RES SAMPLE:
+a VINTAGE view (the wave with its loop, the same controls). MIX's insert editor on both: a FIR ECHO's eight TAPS.
+
+**Not done:** ERA on import (it is a setting, set after); a library sample's loop moved (its loops are the ROM's).
+
+Tests: `s88vintage` (ctest): NONE, LINEAR, CUBIC and GAUSS against values worked out by hand, GAUSS's table against the
+bell and summing to 2048; BLOCK decoding hand-built blocks (filter 0, a shift of 12, each predictor's integers, filter 1's
+decay, a shift past 12, the 15-bit wrap) and a round trip of two tones; ADPCM decoding 7 7 7 0 to 11 41 104 113 and a
+round trip; mu-law and 8-bit; XFADE: no step at the turn over 1.6 times a tone's own where there was one of nine, equal
+power on noise; FIR ECHO's impulse response (each tap at 64 ms + k frames), the feedback's second pass (the taps through
+themselves), INVERT, 48 kHz; in the engine, a song without INTERP the same as CUBIC sample for sample, the others
+different, CODEC and XFADE copies played. `s88golden` unchanged. tests/ui: the vintage commands on both screens.

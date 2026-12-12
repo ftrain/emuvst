@@ -75,7 +75,13 @@ PackLevel packLevel(int type, const float* p) {
         r.wet = 1 - f + f * s88m::pow(10.0, -3 * u(1));
         break;
     }
-    case INS_LAUGH: r.wet = 1; break; // (the audience now and then: not the part's level)
+    case INS_LAUGH: r.wet = 1; break;
+    case INS_FIRECHO: { // (section 62) the dry, and the repeats' power: LEVEL's square over the feedback's 1 - fb^2
+        const double fb = 0.99 * u(1);
+        r.wet = 1 + u(2) * u(2) * 0.7 / (1 - fb * fb);
+        r.correlated = false;
+        break;
+    } // (the audience now and then: not the part's level)
     case INS_VHS: r.wet = db(-0.5); break;
     case INS_AUTOTALENT: r.wet = 0.8; r.correlated = false; break;
     case INS_SHOEBOX: { // the hall as Insert.cpp sets it, swelled after each note (Doomed::swell): the swell holds it at the

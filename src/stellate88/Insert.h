@@ -4,6 +4,7 @@
 #include "Fx.h"
 #include "FxPack.h"
 #include "Doomed.h"
+#include "FirEcho.h"
 #include "Micro.h"
 #include <atomic>
 #include <memory>
@@ -92,8 +93,9 @@ private:
     // the effects pack (section 37), and the doomed (section 37.1): made in prepare(), or, lazily, when first asked for
     struct PackSet {
         PackInsert pk; Harmonizer harm; Vocoder voc; Spring spring; Rotary rot; Space dim; Resonator reso; Doomed doom;
-        void prepare(double rate, std::vector<int16_t>* rg) { pk.prepare(rate, rg); doom.prepare(rate, rg); harm.prepare(rate); voc.prepare(rate); spring.prepare(rate); rot.prepare(rate); dim.prepare(rate); reso.prepare(rate); }
-        void reset() { pk.reset(); doom.reset(); harm.reset(); voc.reset(); spring.reset(); rot.reset(); dim.reset(); reso.reset(); }
+        FirEcho echo; // (FIR ECHO, section 62)
+        void prepare(double rate, std::vector<int16_t>* rg) { pk.prepare(rate, rg); doom.prepare(rate, rg); harm.prepare(rate); voc.prepare(rate); spring.prepare(rate); rot.prepare(rate); dim.prepare(rate); reso.prepare(rate); echo.prepare(rate); }
+        void reset() { pk.reset(); doom.reset(); harm.reset(); voc.reset(); spring.reset(); rot.reset(); dim.reset(); reso.reset(); echo.reset(); }
     };
     std::unique_ptr<PackSet> pks;
     std::atomic<PackSet*> packStore { nullptr }; // (made off the audio thread, taken up by process())
