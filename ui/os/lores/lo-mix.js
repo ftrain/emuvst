@@ -71,7 +71,7 @@ function inserts(r, p) {
     if (it.type === 'TRANCE GATE') { rows.push({ head: 'GATE' }); const ps2 = V.playStep(t);
       for (let h = 0; h < 2; ++h) rows.push({ row: Array.from({ length: 8 }, (_, j) => { const k = h * 8 + j; return B('insert.gate', Object.assign({ k }, A), String(k + 1), null, { col: ps2 != null && ps2 % 16 === k ? 'play' : col, ink: 'ink' }); }) }); }
   }
-  LO.form('lo.mx.in', { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 }, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map((/** @type {LoCell} */ c) => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
+  LO.form('lo.mx.in', { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 }, rows.concat(LO.audRows()).map(rw => rw.row ? Object.assign(rw, { row: rw.row.map((/** @type {LoCell} */ c) => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
 }
 // (the pickers: each effect's icon and its name; an icon only where it has its two-dot drawing, 24)
 const fxIconOf = (/** @type {string} */ n) => n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) && G.iconSizes(G.fxIcon(n)).includes(24) ? G.fxIcon(n) : null;

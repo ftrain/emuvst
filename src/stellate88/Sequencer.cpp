@@ -216,6 +216,8 @@ void Engine::play() {
     seedStreams(cur->song.seed); // a song replays the same each time
     cardOrigin = sampleClock;
     for (auto& f : fx) f.restart(); // (the send effects' oscillators too)
+    for (bool& h : insHush) h = false; // (the designs heard again)
+    groupHush = false;
     for (auto& v : voices) if (!v.on) v.age = 0; // (and its notes find the voices in the same order as the first time)
     for (auto& rt : trk) { // the performance's memory across notes, fresh: no glide from the last take's last note
         rt.lastPitch = -1; rt.lastStartAt = 0; rt.lastVoice = -1; rt.accRun = 0; rt.lastAccentAge = 0;

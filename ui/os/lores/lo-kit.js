@@ -161,6 +161,13 @@ function cell(id, c, x, y, w, h) {
 // choice): more of a page at once. o.pair: false keeps one a row. Each keeps its id (id + '.' + its row).
 LO.PAIR_W = 340;
 const one = (/** @type {LoRow} */ rw) => !rw.head && rw.text == null && !rw.row && !rw.h && !rw.wide && !!(rw.bar || rw.num || rw.pick || rw.draw); // (a drawn cell of a row's height: a bar; o.wide keeps one whole)
+// AUDITION on a page that edits a sound (os/app/shell.js): LOOP and its phrase, then a row of keys that play the track
+// (a drum track's first eight pads), held as long as the finger is
+LO.audRows = () => {
+  const A = window.S88App, drum = V.drum(), base = 60 + (U.oct | 0) * 12, NS = [0, 2, 4, 5, 7, 9, 11, 12];
+  return /** @type {LoRow[]} */ ([{ row: [{ btn: { cmd: 'aud.loop', label: 'LOOP', icon: 'loop', on: A.aud.on, col: 'amber', ink: 'ink' } }, { btn: { cmd: 'aud.kind', label: A.AUD_KINDS[A.aud.kind], icon: 'steps', col: 'select' } }] },
+    { row: NS.map((d, k) => { const n = drum ? k : base + d; return { btn: { cmd: 'keys.play', args: { n: drum ? 36 + k : n }, label: drum ? String(k + 1) : M.noteName(n).replace(/-?\d+$/, ''), icon: null, tip: (drum ? 'Pad ' + (k + 1) : M.noteName(n)) + ' on the track', hold: (/** @type {boolean} */ on) => C.exec('keys.play', { n: drum ? 36 + k : n, on, vel: 100 }) } }; }) }]);
+};
 LO.form = (id, r, rows0, o = {}) => {
   const rows = /** @type {LoRow[]} */ (rows0.filter(Boolean));
   const pair = o.pair !== false && r.w >= LO.PAIR_W, lines = /** @type {[number, LoRow][][]} */ ([]);

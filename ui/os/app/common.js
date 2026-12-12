@@ -107,7 +107,7 @@ A.transport = ev => {
       case 'rec': if (M.transport && M.transport.rec !== a) M.transport.rec = a; break;
       case 'play': if (M.start) M.start(); if (M.flush) M.flush(); M.play(); break;
       case 'stop': M.stop(); break;
-      case 'allOff': if (M.allOff) M.allOff(); break;
+      case 'allOff': if (A.auditionStop) A.auditionStop(false); if (M.allOff) M.allOff(); break;
       case 'cur': Doc.dispatch([O.set(['tracks', a, 'cur'], b)], { label: 'PATTERN' }); break;
       case 'queue': if (M.flush) M.flush(); if (M.call) M.call('queuePattern', a, b); break;
       case 'sceneNow': Doc.dispatch(E.sceneNow(M.song, a == null ? M.song.curScene || 0 : a), { label: 'SCENE' }); if (M.flush) M.flush(); if (M.call) M.call('launchScene', a == null ? M.song.curScene : a); break;

@@ -670,6 +670,14 @@ interface S88AppApi {
   patternLibrary(): PickRec[];
   /** a pattern played once on a track's sound at the song's tempo (preset.hear), the one before stopped */
   hearPattern(t: number, p: { len: number; notes: { s: number; n: number; l?: number; v?: number }[] }): void;
+  hearStop(): void;
+  // AUDITION (shell.js): the loop on the shown track, and everything heard stopped
+  AUD_KINDS: string[];
+  aud: { on: boolean; kind: number; where: string; gen: number; timers: ReturnType<typeof setTimeout>[]; held: [number, number][] };
+  auditionLoop(on: boolean): void;
+  auditionStop(hush?: boolean): boolean;
+  auditioning(): boolean;
+  auditionWatch(): void;
   presetPicker(cx?: PresetContext): PresetPick;
   ramp(param: number | string, value: number, smooth?: string | null, local?: RampLocal | null): void;
   removeTrack(i: number): void;

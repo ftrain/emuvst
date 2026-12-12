@@ -426,6 +426,11 @@ private:
     Master master;
     float peaks[numTracks] = {};
     InsertProc inserts[numTracks][maxInserts];
+    // STOP pressed (AllOff): a track's USER inserts (designs: THE STUDIOS' oscillators sound with no note) quiet and
+    // cleared until the track starts a note, or PLAY; the groups' until any track does
+    bool insHush[numTracks] = {};
+    bool groupHush = false;
+    void hushInserts();
     StripEq eqs[numTracks]; // MXA-88 strip EQ (14.1), after the inserts
     isd::Ladder ladders[numTracks];    // each chip's converter (Converter.h): its ladder's own errors
     isd::Ladder ladders8[numTracks];   // and as an ISD-86 (8-BIT)

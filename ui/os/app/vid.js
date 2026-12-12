@@ -138,7 +138,7 @@ C.defs('vid', selects(NUMS.map(n => { const d = Object.assign({}, n); delete d.r
   // FULL SCREEN: the picture alone, as big as it goes in whole pixels; the transport still on its keys
   { id: 'vid.full', args: {}, label: 'FULL SCREEN', icon: 'full', keys: ['f'], shadows: ['keys.note'], tip: 'The picture alone, filling the screen. Escape leaves', on: () => !!vid.ui().full, gen: () => null, // (the walk leaves it: the screen it leaves is the picture alone)
     run: () => { const u = /** @type {VidUi & { fullAt?: number }} */ (vid.ui()); u.full = u.full ? 0 : 1; u.fullAt = Host.now(); } },
-  { id: 'vid.fullOff', args: {}, label: 'LEAVE FULL SCREEN', icon: 'left', keys: ['esc'], tip: 'Back to the VID page', when: () => !!vid.ui().full, gen: () => ({}), run: () => { vid.ui().full = 0; } },
+  { id: 'vid.fullOff', args: {}, shadows: ['aud.stop'], label: 'LEAVE FULL SCREEN', icon: 'left', keys: ['esc'], tip: 'Back to the VID page', when: () => !!vid.ui().full, gen: () => ({}), run: () => { vid.ui().full = 0; } },
   // the source's page: its own settings, its presets, RANDOM
   { id: 'vid.knob', args: { ch: 'int', j: 'int', value: 'num' }, label: 'SOURCE SETTING', noIcon: 'a number', tip: (c, a) => { const d = vid.knobList(c.s, a.ch | 0)[a.j | 0]; return (d && d.tip ? d.tip : 'A setting of the source') + nth(a); },
     when: (c, a) => { const d = vid.knobList(c.s, a.ch | 0)[a.j | 0]; return !!d && !d.unused; }, get: (c, a) => vid.knobs(c.s, a.ch | 0)[a.j | 0],

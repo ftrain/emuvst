@@ -210,7 +210,10 @@ function keyboard() {
   const mx = 58; G.well(mx, y, 14, h, 'well'); const mh = (M.modWheel || 0) * (h - 4); G.fill(mx + 2, y + h - 2 - mh, 10, mh, 't3');
   const wheel = (/** @type {number} */ b) => C.exec('keys.modwheel', { value: Host.clamp((y + h - b) / h, 0, 1) });
   K.region(mx, y, 14, h, { id: 'kb.mod', cursor: 'ns', cmd: 'keys.modwheel', tip: C.tipOf('keys.modwheel'), down: (a, b) => wheel(b), move: (a, b) => wheel(b), dbl: () => C.exec('keys.modwheel', { value: 0 }) });
-  const x0 = 78, base = 36 + 12 + U.oct * 12, nWhite = 42, kw = (W - x0 - 6) / nWhite, drum = V.drum();
+  // AUDITION (os/app/shell.js): LOOP plays a phrase on the track over and over while you edit; under it, what it plays
+  K.button('kb.loop', 78, y, 56, 18, { cmd: 'aud.loop', label: 'LOOP', col: 'amber', ink: 'ink' });
+  K.button('kb.phrase', 78, y + 22, 56, 18, { cmd: 'aud.kind', label: V.AUD_KINDS[V.aud.kind], icon: null, font: 'small' });
+  const x0 = 140, base = 36 + 12 + U.oct * 12, nWhite = 42, kw = (W - x0 - 6) / nWhite, drum = V.drum();
   // a SAMPLE operator's ROOT (section 31): an amber mark on its key; a chop BY KEY marks the keys its slices are on
   const sop = drum ? null : sampleOpShown(), root = sop && V.sampleRoot ? V.sampleRoot(sop) : -1;
   const nsl = sop && sop.slice === -2 ? (sop.slices || []).length : 0;
@@ -390,6 +393,7 @@ function draw() {
   if (V.channel && V.channel.on()) V.channel.step(K.now()); // CHANNEL: the next slot when this one has run (43.12)
   if (V.vid && M.song) { const v0 = performance.now(); V.vid.background(K.now()); V.perf.vid += performance.now() - v0; } // the VSE-88 runs while a song that uses it plays, whatever the page (43.8)
   if (V.vid && V.vid.drawFull && M.song && V.vid.drawFull()) { K.drawCursor(); return; } // VID's FULL SCREEN: the picture alone (43.15)
+  if (M.song && V.auditionWatch) V.auditionWatch(); // (leaving the page stops what it auditions)
   if (V.lo && V.lo.frame()) { if (V.drawDrop) V.drawDrop(); return; } // LO-RES (320 x 200, ui/os/lores/): its own frame, the same commands
   G.begin();
   G.dither(0, 0, W, H, 'desk', 'desk2');

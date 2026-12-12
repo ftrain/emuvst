@@ -417,7 +417,7 @@ function back(op, k, x, y, w, heard, tc) {
       panVel(); break;
     case 'VOICE':
       // (six rows, as the card holds: the ENGINE and the BREATH share one, COARSE and FINE the singers' tuning)
-      K.pick('op' + k + '.eng', g(row, 0).x, g(row, 0).y, g(row, 0).w, 18, Object.assign(C.bind('voice.engine'), { label: 'ENG', lw: 28 })); F('breath', g(row, 1), 'breath'); row++;
+      K.pick('op' + k + '.eng', g(row, 0).x, g(row, 0).y, g(row, 0).w, 18, Object.assign(C.bind('voice.engine', { k }), { label: 'ENG', lw: 28 })); F('breath', g(row, 1), 'breath'); row++;
       Pk('vt', g(row), 'voiceType', { opts: D.VOICE_TYPES, cols: 2 }); row++;
       F('choir', g(row, 0), 'choir'); Pk('harm', g(row, 1), 'harmony', { label: undefined, opts: D.HARMONY }); row++;
       F('vowel', g(row, 0), 'vowel'); F('cons', g(row, 1), 'cons'); row++;

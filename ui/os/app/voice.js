@@ -13,13 +13,19 @@ const L = window.S88L;
 const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
 const PP = (/** @type {CommandCtx} */ c) => c.drum ? ['tracks', c.t, 'kit', Math.min(U.pad, (c.tr.kit || []).length - 1)] : ['tracks', c.t, 'patch'];
 const pt = (/** @type {CommandCtx} */ c) => /** @type {Patch | undefined} */ (O.get(c.s, PP(c)));
-const vop = (/** @type {CommandCtx} */ c) => { const p = pt(c); return p ? p.ops.findIndex(o => o.type === 'VOICE') : -1; };
-const vo = (/** @type {CommandCtx} */ c) => { const p = pt(c), k = vop(c); return p && k >= 0 ? p.ops[k] : null; };
+// the VOICE operator the page edits (each VOICE operator is a section of its own, spec 21): the one a command names (K),
+// else the one expanded on SOUND, else the operator chosen (LO-RES's OPERATOR view) if it is a VOICE, else the first
+const vop = (/** @type {CommandCtx} */ c, a = /** @type {CommandArgs | undefined} */ (undefined)) => { const p = pt(c); if (!p) return -1; const isV = (/** @type {any} */ k) => k != null && k >= 0 && p.ops[k | 0] && p.ops[k | 0].type === 'VOICE';
+  if (a && isV(a.k)) return a.k | 0; if (!c.drum) { const w = A.voiceWideOp ? A.voiceWideOp(p) : -1; if (w >= 0) return w; if (isV(U.op)) return U.op | 0; } return p.ops.findIndex(o => o.type === 'VOICE'); };
+A.voiceOpK = (/** @type {CommandCtx} */ c) => vop(c);
+/** the VOICE operator the pages show (the shown track's sound): its index, -1 none */
+A.voiceK = () => vop(C.ctx());
+const vo = (/** @type {CommandCtx} */ c, a = /** @type {CommandArgs | undefined} */ (undefined)) => { const p = pt(c), k = vop(c, a); return p && k >= 0 ? p.ops[k] : null; };
 // the VOICE operator, where the command's when says there is one
 const voi = (/** @type {CommandCtx} */ c) => /** @type {Operator} */ (vo(c));
-const opPath = (/** @type {CommandCtx} */ c) => PP(c).concat('ops', Math.max(0, vop(c)));
+const opPath = (/** @type {CommandCtx} */ c, a = /** @type {CommandArgs | undefined} */ (undefined)) => PP(c).concat('ops', Math.max(0, vop(c, a)));
 /** @param {string} key @param {Partial<NonNullable<CommandSpec['value']>>} [extra] */
-const opV = (key, extra) => Object.assign({ path: (/** @type {CommandCtx} */ c) => opPath(c).concat(key) }, extra);
+const opV = (key, extra) => Object.assign({ path: (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => opPath(c, a).concat(key) }, extra);
 /** @param {string} key @param {Partial<NonNullable<CommandSpec['value']>>} [extra] */
 const sp = (key, extra) => Object.assign({ path: (/** @type {CommandCtx} */ c) => PP(c).concat('speech', key) }, extra);
 const hasV = (/** @type {CommandCtx} */ c) => vop(c) >= 0;
@@ -66,7 +72,7 @@ const NUMS = [
   ['voice.wavePos', 'posZ', 'WAVE POS', 'POS', 'Where in the wavetable the glottis reads'],
 ];
 const numDef = (/** @type {typeof NUMS[number]} */ [id, key, label, short, tip, fmt, step]) => ({ id, args: { value: 'num' }, label, short, noIcon: 'a number', requires: ['voice.op'], needs: needsV, tip,
-  value: opV(key, Object.assign({ fmt: fmt || ((/** @type {number} */ v) => String(Math.round(v))), step: step || 1 }, key === 'len' ? { show: (/** @type {number} */ v) => v || typeLen(A.patch().ops.find(q => q.type === 'VOICE')), map: (/** @type {number | string} */ v) => clamp(+v, 13, 19) } : key === 'singCoarse' ? { min: -48, max: 48, map: (/** @type {number | string} */ v) => clamp(Math.round(+v), -48, 48) } : key === 'singFine' ? { min: -50, max: 50, map: (/** @type {number | string} */ v) => clamp(+v, -50, 50) } : {})),
+  value: opV(key, Object.assign({ fmt: fmt || ((/** @type {number} */ v) => String(Math.round(v))), step: step || 1 }, key === 'len' ? { show: (/** @type {number} */ v) => v || typeLen(A.patch().ops[A.voiceK()]), map: (/** @type {number | string} */ v) => clamp(+v, 13, 19) } : key === 'singCoarse' ? { min: -48, max: 48, map: (/** @type {number | string} */ v) => clamp(Math.round(+v), -48, 48) } : key === 'singFine' ? { min: -50, max: 50, map: (/** @type {number | string} */ v) => clamp(+v, -50, 50) } : {})),
   gen: (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => { const n = O.get(c.s, ['tracks', c.t]) && C.range(id, {}), st = step || 1; return { value: n ? +(Math.round((n.min + rnd(r, 1000) / 1000 * (n.max - n.min)) / st) * st).toFixed(2) : 0 }; } });
 // the vowel square's path: the operator's morph, as the cube's automorph keeps it (points 0..127 a side)
 const morphPath = (/** @type {CommandCtx} */ c) => opPath(c).concat('morph');
@@ -144,7 +150,7 @@ A.hasVoice = c => hasV(c);
 // the VOICES menu: the factory's and yours, then SAVE (the loaded one ticked by name)
 A.voiceItems = () => { const pk = A.presetPicker({ for: 'voice' }), mine = pk.items.filter(i => i.src === 'USER'), it = (/** @type {PresetItem} */ i) => /** @type {MenuItem} */ ({ cmd: 'preset.load', args: { for: 'voice', name: i.name } });
   return /** @type {MenuItem[]} */ ([]).concat(mine.length ? [{ sep: true, label: 'YOURS' }] : [], mine.map(it), [{ sep: true, label: 'THE FACTORY\'S' }], pk.items.filter(i => i.src !== 'USER').map(it), [{ sep: true }, { cmd: 'voice.keep' }]); };
-const voicePath = (/** @type {CommandCtx} */ c) => opPath(c).concat('voice');
+const voicePath = (/** @type {CommandCtx} */ c, a = /** @type {CommandArgs | undefined} */ (undefined)) => opPath(c, a).concat('voice');
 /** @param {typeof VFIELDS[number]} f @returns {CommandSpec} */
 const ownDef = ([key, label, tip, step, fmt]) => ({ id: 'voice.own.' + key, args: { value: 'num' }, label, short: label, noIcon: 'a number', requires: ['voice.op'], needs: needsV, tip,
   value: { path: c => voicePath(c).concat(key), step, fmt, def: (/** @type {CommandCtx} */ c) => voiceOf(vo(c))[key],
@@ -158,8 +164,8 @@ C.defs('sound', [
     run: (c, a) => { SQ.aim = false; U.voiceWide = U.voiceWide === (a.k | 0) && U.voiceWideT === U.track ? -1 : a.k | 0; U.voiceWideT = U.track; U.op = a.k | 0; if (U.page !== 'sound') Host.go('sound'); } },
   { id: 'voice.singers', args: {}, label: 'SINGERS', short: 'SINGERS', noIcon: 'a number', requires: ['voice.op'], needs: needsV, tip: 'One to four singers in each voice', value: opV('choir', { min: 1, max: 4 }), gen: (c, r) => ({ value: 1 + rnd(r, 4) }) },
   { id: 'voice.harmony', args: {}, label: 'SING', short: 'SING', noIcon: 'a choice', requires: ['voice.op'], needs: needsV, tip: 'What the choir sings: unison, octaves, fifths, a triad or spread', value: opV('harmony', { choices: () => D.HARMONY }), gen: (c, r) => ({ value: rnd(r, 5) }) },
-  { id: 'voice.type', args: {}, label: 'VOICE', short: 'VOICE', noIcon: 'a choice', requires: ['voice.op'], needs: needsV, tip: 'Who sings: bass to soprano, robot, whisper, or a character with its own range', value: opV('voiceType', { choices: () => D.VOICE_TYPES, also: (c, a, v) => ((vo(c) || /** @type {Partial<Operator>} */ ({})).len ? [O.set(opPath(c).concat('len'), 0)] : []).concat([O.set(voicePath(c), factoryVoice(v))]) }), /* (its values written in: THE VOICE edits them) */ gen: (c, r) => ({ value: rnd(r, D.VOICE_TYPES.length) }) },
-  { id: 'voice.engine', args: {}, label: 'ENGINE', short: 'ENGINE', noIcon: 'a choice', requires: ['voice.op'], needs: needsV, tip: 'How singers are made: RESON chip, TUBE throat, FOF glass, CUBE real sung vowels', value: opV('engine', { choices: () => ENGINES, also: c => (vo(c) || /** @type {Partial<Operator>} */ ({})).seng && (voi(c).seng || []).some((/** @type {number} */ x) => x >= 0) ? [O.set(opPath(c).concat('seng'), [])] : [] }), gen: (c, r) => ({ value: rnd(r, 4) }) },
+  { id: 'voice.type', args: { k: 'int?' }, label: 'VOICE', short: 'VOICE', noIcon: 'a choice', requires: ['voice.op'], needs: needsV, tip: 'Who sings: bass to soprano, robot, whisper, or a character with its own range', value: opV('voiceType', { choices: () => D.VOICE_TYPES, also: (c, a, v) => ((vo(c, a) || /** @type {Partial<Operator>} */ ({})).len ? [O.set(opPath(c, a).concat('len'), 0)] : []).concat([O.set(voicePath(c, a), factoryVoice(v))]) }), /* (its values written in: THE VOICE edits them) */ gen: (c, r) => ({ value: rnd(r, D.VOICE_TYPES.length) }) },
+  { id: 'voice.engine', args: { k: 'int?' }, label: 'ENGINE', short: 'ENGINE', noIcon: 'a choice', requires: ['voice.op'], needs: needsV, tip: 'How singers are made: RESON chip, TUBE throat, FOF glass, CUBE real sung vowels', value: opV('engine', { choices: () => ENGINES, also: (c, a) => ((vo(c, a) || /** @type {Partial<Operator>} */ ({})).seng || []).some((/** @type {number} */ x) => x >= 0) ? [O.set(opPath(c, a).concat('seng'), [])] : [] }), gen: (c, r) => ({ value: rnd(r, 4) }) },
   { id: 'voice.singerEngine', args: { s: 'int', value: 'int' }, label: (c, a) => 'SINGER ' + ((a.s | 0) + 1) + ' ENGINE', noIcon: 'a choice', when: (c, a) => hasV(c) && (a.s | 0) >= 0 && (a.s | 0) < 4, needs: needsV, tip: (c, a) => 'How singer ' + ((a.s | 0) + 1) + ' is made, apart from the rest',
     gen: (c, r) => ({ s: rnd(r, 4), value: rnd(r, 4) }), get: (c, a) => { const o = vo(c) || /** @type {Partial<Operator>} */ ({}); const e = (o.seng || [])[a.s | 0]; return e != null && e >= 0 ? e : (o.engine | 0); },
     run: (c, a) => { const o = voi(c); const s = [-1, -1, -1, -1].map((x, i) => (o.seng || [])[i] != null ? o.seng[i] : -1); const v = clamp(a.value | 0, 0, 3); s[a.s | 0] = v === (o.engine | 0) ? -1 : v; return O.equal(s, o.seng || [-1, -1, -1, -1]) ? [] : [O.set(opPath(c).concat('seng'), s)]; } },

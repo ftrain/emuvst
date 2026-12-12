@@ -746,7 +746,7 @@ module.exports = (H, assert) => {
     C.exec('lo.tab', { tab: 'mix' }); view('mix', 'inserts');
     if ((V.inserts(M.song.tracks[t]) || []).length >= 3) C.exec('insert.remove', { t, slot: 2 });
     C.exec('insert.add', { t, type: 'TRANCE GATE' }); const slot = V.inserts(M.song.tracks[t]).findIndex(x => x.type === 'TRANCE GATE'); U.mix.slot = slot; H.frames(1);
-    LO.scrollBy('lo.mx.in', 2000); H.frames(1);
+    LO.scrollBy('lo.mx.in', 2000); LO.scrollBy('lo.mx.in', -64); H.frames(1); // (to the gate, above the AUDITION rows at the end)
     const g = K.hits.find(h => h.cmd === 'insert.gate'); assert(g, 'a gate step on the page');
     const s0 = V.inserts(M.song.tracks[t])[slot].steps; tap(...H.center(g)); assert.notStrictEqual(V.inserts(M.song.tracks[t])[slot].steps, s0, 'the step flipped');
     window.S88Doc.dispatch([O.set(['tracks', t, 'inserts'], before)], { label: 'BACK' });

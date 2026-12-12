@@ -162,7 +162,7 @@ function operator(r, p) {
       envRows('morph', k, V.morph.envOf(op).env).forEach(x => rows.push(x));
     }
   }
-  LO.form('lo.op', b, rows.map(wide));
+  LO.form('lo.op', b, rows.map(wide).concat(t === 'OFF' ? [] : LO.audRows())); // (AUDITION last: LOOP and the keys)
 }
 // the track's sounds (section 22, the song's programs): add this sound as one, bring one to the front to edit it, remove one
 LO.SHEETS.programs = () => { const tr = V.tr();
@@ -208,7 +208,7 @@ function voice(r, p) {
 
 LO.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tab: 'more', hi: 'sound', tip: 'Operators, algorithm, filter',
   views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'sound.gm', 'lo.sheet', 'program.keep', 'program.edit', 'program.remove'] },
-    { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.value', 'lo.sheet', 'lo.card', 'mangle.*'] }, // (mangle.*: an operator's MANGLE tab)
+    { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.value', 'lo.sheet', 'lo.card', 'mangle.*', 'aud.loop', 'aud.kind'] }, // (mangle.*: an operator's MANGLE tab)
     { key: 'algo', name: 'ALGO', covers: ['sound.algo'] },
     { key: 'voice', name: 'VOICE', covers: ['patch.value', 'machine.dac', 'track.dac', 'track.tuning'] },
     ...(LO.VOICE_VIEWS || [])], // (a VOICE operator's choir director: lo-voice.js)

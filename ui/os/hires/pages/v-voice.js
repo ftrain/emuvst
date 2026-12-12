@@ -144,7 +144,7 @@ V.cubeView.at = null;
 // the square drawn in (x, y, s): its grid, the vowels, the point, the path; clicks set the point (or, aiming, add to the path)
 /** @param {string} id @param {number} x @param {number} y @param {number} s @param {{ legs?: boolean }} [o] */
 V.vowelSquare = (id, x, y, s, o = {}) => {
-  const op = V.patch().ops.find(q => q.type === 'VOICE'); if (!op) return;
+  const op = V.patch().ops[window.S88App.voiceK()]; if (!op) return;
   const px = (/** @type {number} */ v) => x + 4 + v / 127 * (s - 8), py = (/** @type {number} */ v) => y + s - 4 - v / 127 * (s - 8);
   G.well(x, y, s, s, 'well');
   for (let i = 1; i < 4; ++i) { G.fill(x + i * s / 4, y + 2, 1, s - 4, 'wellLine2'); G.fill(x + 2, y + i * s / 4, s - 4, 1, 'wellLine2'); }

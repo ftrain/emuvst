@@ -165,6 +165,70 @@ A.hearPattern = (t, p) => {
     hearing.push(setTimeout(() => { try { M.noteOff(t, n); } catch (e) { /* no engine */ } }, (x.s + Math.max(0.5, (x.l || 1) - 0.1)) * step));
   }
 };
+A.hearStop = () => { hearing.forEach(clearTimeout); hearing = []; };
+// ======================================================================= AUDITION: the sound heard while it is edited
+// LOOP plays a short phrase on the shown track over and over, by the page's clock (the song not touched, the transport
+// not started), so a knob turned is heard at once: a NOTE held most of a bar (its attack and its release each time), an
+// ARP of sixteenths up and down the chord, or the track's own PATTERN. It goes through the track's inserts and sends, so
+// an effect being edited is heard on it. STOP, Escape, LOOP again, or leaving the page stops it, and every note it held.
+const AUD_KINDS = ['NOTE', 'ARP', 'PATTERN'];
+A.AUD_KINDS = AUD_KINDS;
+const AUD = { on: false, kind: 0, where: '', gen: 0, /** @type {ReturnType<typeof setTimeout>[]} */ timers: [], /** @type {[number, number][]} */ held: [] };
+A.aud = AUD;
+/** the phrase a pass plays on track t: notes in steps (a drum track's n its pad), its length */
+const audPhrase = (/** @type {number} */ t) => {
+  const tr = M.song.tracks[t], drum = !!tr && tr.mode === 3, n0 = drum ? (U.pad | 0) : Math.max(24, Math.min(96, 60 + (U.oct | 0) * 12));
+  if (AUD.kind === 2 && tr && tr.patterns) { const p = tr.patterns[tr.cur || 0]; if (p && p.notes && p.notes.length) return { len: Math.max(1, p.len || 16), notes: p.notes.map(x => ({ s: x.s, n: drum ? ((x.n % 8) + 8) % 8 : x.n, l: x.l || 1, v: x.v || 100 })) }; }
+  if (AUD.kind === 1 || AUD.kind === 2) return { len: 16, notes: (drum ? [0, 2, 1, 2, 0, 2, 1, 3, 0, 2, 1, 2, 0, 4, 1, 5] : [0, 4, 7, 12, 16, 12, 7, 4, 0, 4, 7, 12, 16, 12, 7, 4]).map((d, s) => ({ s, n: drum ? d : n0 + d, l: 1, v: s % 4 ? 90 : 110 })) };
+  return { len: 16, notes: drum ? [0, 4, 8, 12].map(s => ({ s, n: n0, l: 1, v: 110 })) : [{ s: 0, n: n0, l: 12, v: 100 }] };
+};
+const audOff = () => { for (const [t, n] of AUD.held) try { M.noteOff(t, n); } catch (e) { /* no engine */ } AUD.held = []; };
+const audPass = (/** @type {number} */ gen) => {
+  if (!AUD.on || gen !== AUD.gen || !M.song) return;
+  AUD.timers = []; const t = U.track, ph = audPhrase(t), step = 15000 / (M.song.bpm || 120);
+  if (M.start) M.start();
+  for (const x of ph.notes) {
+    AUD.timers.push(setTimeout(() => { if (gen !== AUD.gen) return; try { M.noteOn(t, x.n, x.v); AUD.held.push([t, x.n]); } catch (e) { /* no engine */ } }, x.s * step));
+    AUD.timers.push(setTimeout(() => { if (gen !== AUD.gen) return; try { M.noteOff(t, x.n); } catch (e) { /* no engine */ } const i = AUD.held.findIndex(h => h[0] === t && h[1] === x.n); if (i >= 0) AUD.held.splice(i, 1); }, (x.s + Math.max(0.5, x.l - 0.1)) * step));
+  }
+  AUD.timers.push(setTimeout(() => audPass(gen), ph.len * step));
+};
+/** where the screen is: a page (HI-RES), a tab and its card (LO-RES) */
+const whereNow = () => U.lo && U.lo.on ? 'lo:' + U.lo.tab + ':' + (U.lo.card || '') : U.page;
+A.auditionLoop = (/** @type {boolean} */ on) => {
+  AUD.timers.forEach(clearTimeout); AUD.timers = []; audOff(); AUD.gen++;
+  AUD.on = on; AUD.where = whereNow();
+  if (on) audPass(AUD.gen);
+};
+/** every audition stopped: the loop, a pattern being heard, AUDITION's held note; with the transport stopped, every
+ * voice let go and the tracks' designs quieted (the engine's AllOff: THE STUDIOS' oscillators run with no note) */
+A.auditionStop = (hush = true) => {
+  const was = AUD.on; A.auditionLoop(false); A.hearStop();
+  const h = U.drv && U.drv.held; if (h) { U.drv.held = null; try { M.noteOff(h.t, h.n); } catch (e) { /* no engine */ } }
+  if (hush && !playingNow() && M.allOff) M.allOff();
+  return was;
+};
+/** anything auditioning now */
+A.auditioning = () => AUD.on || hearing.length > 0 || !!(U.drv && U.drv.held);
+// leaving the page stops it; leaving THE STUDIOS (DESIGN, LO-RES's STUDIOS card) with the transport stopped quiets the
+// tools left playing there. Called each frame by the screen
+let lastWhere = '';
+A.auditionWatch = () => {
+  const w = whereNow(); if (w === lastWhere) return; const was = lastWhere; lastWhere = w;
+  if (!was) return;
+  const studio = was === 'design' || /^lo:[^:]*:studios$/.test(was);
+  if (AUD.on || studio) A.auditionStop(studio);
+};
+C.defs('global', [
+  { id: 'aud.loop', args: { on: 'bool?' }, label: 'LOOP', icon: 'loop', on: () => AUD.on, gen: () => ({}),
+    tip: () => AUD.on ? 'Stop the loop' : 'Play ' + (['a held note', 'an arpeggio', 'the pattern'][AUD.kind]) + ' over and over while you edit',
+    run: (c, a) => { A.auditionLoop(a.on != null ? !!a.on : !AUD.on); Host.say(AUD.on ? 'LOOP: ' + AUD_KINDS[AUD.kind] + ' ON ' + c.tr.name : 'LOOP OFF'); } },
+  { id: 'aud.kind', args: { value: 'int?' }, label: () => AUD_KINDS[AUD.kind], icon: 'steps', gen: (c, r) => ({ value: Math.floor(r() * 3) }),
+    tip: 'What the loop plays: a held note, an arpeggio, or the pattern',
+    run: (c, a) => { AUD.kind = a.value != null ? Math.max(0, Math.min(2, a.value | 0)) : (AUD.kind + 1) % 3; if (AUD.on) A.auditionLoop(true); } },
+  { id: 'aud.stop', args: {}, label: 'STOP LISTENING', icon: 'stop', keys: ['esc'], when: () => A.auditioning(), whyNot: 'Nothing is auditioning',
+    tip: 'Stop the loop and every note heard', gen: () => ({}), run: () => { A.auditionStop(); } },
+]);
 /** @returns {MenuItem[]} */
 A.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }, { sep: true }, { cmd: 'view.lores', args: { on: 1 } }, { cmd: 'machine.expanded' }, { cmd: 'setup.boot' }];
 A.addTrackItems = () => {

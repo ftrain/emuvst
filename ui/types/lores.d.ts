@@ -106,6 +106,7 @@ interface S88LoApi {
   scrollBy(id: string, by: number): void;
   textW(r: Rect): number;
   form(id: string, r: Rect, rows: LoRows, o?: LoScrollOpts & { pair?: boolean }): FingerScroll;
+  audRows(): LoRow[]; // (lo-kit.js: LOOP, its phrase, a row of keys)
   numpad(title: unknown, h: LoValueHooks): void;
   drawNumpad(): void;
   drawKeyboard(): void;

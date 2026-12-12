@@ -251,7 +251,7 @@ C.defs('table', [
     run: (c, a) => { const d = dimsOf(curSet()), [i, j, k] = fCoord(d, a.f), P = opPath(); return [O.set(P.concat('pos'), Math.round(i / Math.max(1, d[0] - 1) * 127)), O.set(P.concat('posY'), Math.round(j / Math.max(1, d[1] - 1) * 127)), O.set(P.concat('posZ'), Math.round(k / Math.max(1, d[2] - 1) * 127))]; } },
   { id: 'table.aim', args: {}, label: 'AIM', icon: 'bullseye16', on: () => !!T.aim, when: (c, a) => !a.off || T.aim, tip: () => T.aim ? 'Click frames to add them to the path. Click here when done' : 'Set the automorph path by clicking frames', gen: () => ({}),
     run: (c, a) => { const m = morphOf(); T.aim = a.off ? false : !T.aim; T.fresh = T.aim && !(m && m.on && m.stages.length); if (!T.aim) Host.say('Path set'); } },
-  { id: 'table.back', args: {}, label: 'BACK TO SOUND', short: 'SOUND', icon: 'left', keys: ['esc'], tip: () => T.aim ? 'Stop aiming' : 'Back to SOUND', gen: () => ({}),
+  { id: 'table.back', args: {}, shadows: ['aud.stop'], label: 'BACK TO SOUND', short: 'SOUND', icon: 'left', keys: ['esc'], tip: () => T.aim ? 'Stop aiming' : 'Back to SOUND', gen: () => ({}),
     run: () => { if (T.aim) { T.aim = false; Host.say('Path set'); return; } Host.go('sound'); } },
   { id: 'table.aimAt', args: { f: 'int' }, label: 'MORPH TO A FRAME', icon: 'bullseye', when: (c, a) => isTableOp(curOp()) && a.f >= 0 && a.f < curSet().frames.length, tip: 'Morph to a frame', gen: fArgs, run: (c, a) => { aimAt(a.f); } },
   { id: 'morph.on', args: {}, label: 'AUTOMORPH ON', icon: 'power', when: () => !!morphOf(), on: () => isAuto(morphOf()), tip: 'Automorph on or off. It restarts on each note. On, it is the operator\'s MORPH', gen: () => ({}),

@@ -578,6 +578,15 @@ void Engine::allOff() {
     for (auto& v : voices) v.on = false;
     for (auto& v : ghosts) v.on = false;
 }
+void Engine::hushInserts() {
+    for (int t = 0; t < numTracks; ++t) {
+        insHush[t] = true;
+        for (auto& f : inserts[t]) f.reset();
+        for (auto& f : padIns[t]) f.reset();
+    }
+    groupHush = true;
+    for (auto& g : groupIns) for (auto& f : g) f.reset();
+}
 void Engine::allOffSoft() { for (auto& v : voices) if (v.on) release(v, false); }
 
 void Engine::say(int t) {

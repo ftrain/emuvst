@@ -7,7 +7,7 @@
 const M = window.S88, K = window.S88K, D = window.S88D, V = window.S88V, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const ENG_SHORT = ['K', 'T', 'F', 'C'];
 /** @returns {Partial<Operator>} */
-const voiceOp = () => (V.patch().ops || []).find(o => o && o.type === 'VOICE') || {};
+const voiceOp = () => (V.patch().ops || [])[window.S88App.voiceK()] || {};
 LO.opts['voice.singerEngine'] = () => ['RESON', 'TUBE', 'FOF', 'CUBE'];
 LO.gets['voice.singerEngine'] = a => { const o = voiceOp(), e = (o.seng || [])[a.s | 0]; return e != null && e >= 0 ? e : o.engine | 0; };
 LO.opts['voice.wave'] = () => D.tableSets(M.song).map(s => s.name);
@@ -41,7 +41,7 @@ LO.SHEETS.voices = () => ({ title: 'VOICES', items: /** @type {LoItem[]} */ (win
 LO.VOICE_VIEWS.forEach(vw => vw.covers.forEach(id => { if (id.startsWith('voice.') && !LO.PATHS[id]) LO.PATHS[id] = MAKE; }));
 LO.voiceView = (r, p, v) => {
   if (!LO.VOICE_VIEWS.some(x => x.key === v)) return false;
-  const b = LO.header(r, p), pt = V.patch(), k = (pt.ops || []).findIndex(q => q && q.type === 'VOICE'), o = pt.ops[k] || {}, tr = V.tr(), /** @type {LoRows} */ rows = [];
+  const b = LO.header(r, p), pt = V.patch(), k = window.S88App.voiceK(), o = pt.ops[k] || {}, tr = V.tr(), /** @type {LoRows} */ rows = [];
   if (k < 0) { // no singer yet: an operator made one (the first empty, else the one chosen)
     const free = Math.max(0, (pt.ops || []).findIndex(q => !q || (q.type || 'OFF') === 'OFF')), kk = (pt.ops || []).some(q => !q || (q.type || 'OFF') === 'OFF') ? free : (V.U || {}).op | 0;
     rows.push({ text: 'NO SINGER IN THIS SOUND', col: 'g4' });
@@ -81,7 +81,7 @@ LO.voiceView = (r, p, v) => {
     const st = (o.morph && o.morph.stages && o.morph.stages.every(q => q.x != null || q.y != null) && o.morph.stages) || [];
     st.forEach((s, j) => rows.push({ row: [{ label: 'LEG ' + (j + 1) + '  ' + K.ms(s.time || 400) }, { btn: { cmd: 'voice.leg', args: { k: j, steps: -4 }, label: 'SHORTER' } }, { btn: { cmd: 'voice.leg', args: { k: j, steps: 4 }, label: 'LONGER' } }] }));
   }
-  LO.form('lo.vc.' + v, b, rows);
+  LO.form('lo.vc.' + v, b, rows.concat(k >= 0 ? LO.audRows() : []));
   return true;
 };
 })();
