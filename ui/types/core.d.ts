@@ -336,7 +336,7 @@ interface UiState {
   /** VOICE: the operator shown wide, and on which track; the throat shown */
   voiceWide?: number; voiceWideT?: number; voiceThroat?: number; voiceValues?: number;
   /** FM6 and FM4 (spec 70): the operator edited wide, on which track; the operator shown (1..6); MIDI in listened to */
-  fmWide?: number; fmWideT?: number; fmOp?: number; fmListen?: boolean; fmView?: number; fmCorner?: number;
+  fmWide?: number; fmWideT?: number; fmOp?: number; fmListen?: boolean; fmView?: number; fmCorner?: number; fmBank?: FmBank | null; fmSlot?: number;
   /** the blocks' channel (ui/os/app/blocks.js) and the video page's (ui/os/app/video.js) */
   channel?: Record<string, any>;
   vid?: { sel: number; view: number; fam: number; page: number; cue: number; full: number; box: number; clip: number; lib: number };
@@ -477,6 +477,10 @@ declare var S88PNG: S88PNGApi;
 interface FmAlg { mods: number[][]; out: number[]; fb: [number, number] }
 /** a voice read from a file */
 interface FmVoiceFile { kind: string; name: string; fm: number[] }
+/** a four-operator performance: its 110 numbers (eight instruments of twelve, four more, the name) */
+interface FmPerf { name: string; data: number[] }
+/** the bank page's bank (os/app/fm.js): 32 voices of a kind, the performances and dumps that came with it */
+interface FmBank { kind: string; name: string; voices: number[][]; perfs: FmPerf[]; kept: number[][] }
 interface S88FmApi {
   LEN: Record<string, number>;
   ORDER4: number[];
@@ -500,7 +504,12 @@ interface S88FmApi {
   single(kind: string, fm: number[], ch?: number): Uint8Array;
   bank(kind: string, voices: (number[] | undefined)[], ch?: number): Uint8Array;
   split(b: ArrayLike<number>): number[][];
-  parse(bytes: ArrayLike<number>): { voices: FmVoiceFile[]; errors: string[] };
+  parse(bytes: ArrayLike<number>): { voices: FmVoiceFile[]; errors: string[]; perfs: FmPerf[]; kept: number[][] };
+  PERF: { LEN: number; INST: number; ILEN: number; NAME: number; KEYS: string[]; MAX: number[] };
+  inst(d: ArrayLike<number>, i: number): Record<string, number>;
+  perfName(d: ArrayLike<number>): string;
+  perf4(d: number[], ch?: number): Uint8Array;
+  bankFile(kind: string, voices: number[][], more?: { perfs?: FmPerf[]; kept?: number[][] }, ch?: number): Uint8Array;
   looks(b: ArrayLike<number>): boolean;
 }
 declare var S88Fm: S88FmApi;
