@@ -206,7 +206,8 @@ const mangleNew = (/** @type {boolean} */ makes) => /** @type {MicroGraph} */ ({
   : [{ id: 'n', type: 'NOTE', x: 30, y: 40 }, { id: 'out', type: 'OUT', x: 260, y: 40 }],
   wires: makes ? [{ from: 'i', out: 'v', to: 'm', in: 'a' }, { from: 'm', out: 'v', to: 'on', in: 'a' }, { from: 'on', out: 'v', to: 'p', in: 'if' }, { from: 'nt', out: 'v', to: 'p', in: 'a' }, { from: 'p', out: 'v', to: 'out', in: 'note' }]
     : [{ from: 'n', out: 'v', to: 'out', in: 'note' }] });
-const MANGLE_OWN = Object.keys(NOTE.OWN);
+const MANGLE_FACTORY = Object.assign({}, NOTE.OWN, NOTE.PORTS); // (the seven patched, then the five written in SPL that the machine plays: 55)
+const MANGLE_OWN = Object.keys(MANGLE_FACTORY);
 /** a new voice: the phase into a SINE, to start from */
 const voiceNew = () => /** @type {MicroGraph} */ ({ knobs: VOICE_KNOBS.slice(), defaults: [0, 50, 50, 50], nodes: [{ id: 'in', type: 'IN', x: 30, y: 150 }, { id: 's', type: 'SINE', x: 250, y: 150 }, { id: 'out', type: 'OUT', x: 480, y: 150 }],
   wires: [{ from: 'in', out: 'L', to: 's', in: 'in' }, { from: 's', out: 'out', to: 'out', in: 'L' }] });
@@ -223,7 +224,7 @@ const okProg = (/** @type {CommandCtx} */ c) => !!A.designProg(c.s);
 const tabs = (/** @type {Song} */ s) => /** @type {{ name: string, frames: string[], dims?: number[], design?: number }[]} */ ((/** @type {any} */ (s)).tables || []);
 /** what OPEN THE MACHINE'S offers, by tool: its effects (MUSIC), its sources and the clip's effects (VIDEO), the wipe ROM's families (WIPE) */
 const openOpts = () => toolNow() === 'VOICE' ? Object.keys(MC.VOICES).map(k => ({ label: k, hint: MC.readsShape(MC.VOICES[k].graph) ? '16 FRAMES' : 'A WAVE', tip: D_(MC.VOICES[k]) }))
-  : toolNow() === 'MANGLER' ? MANGLE_OWN.map(k => ({ label: k, hint: NOTE.OWN[k].graph.nodes.some(n => n.type === 'MAKE') ? 'MAKES' : 'CHANGES', tip: D_(NOTE.OWN[k]) }))
+  : toolNow() === 'MANGLER' ? MANGLE_OWN.map(k => ({ label: k, hint: MANGLE_FACTORY[k].graph.nodes.some(n => n.type === 'MAKE') ? 'MAKES' : 'CHANGES', tip: D_(MANGLE_FACTORY[k]) }))
   : toolNow() === 'WIPE' ? A.designWipeFamilies().map(([name, , n]) => ({ label: name, hint: String(n), tip: name + ', ' + n }))
   : toolNow() === 'VIDEO EFFECT' ? PIC_OWN.map(o => ({ label: o.name, hint: o.kind, tip: D_(o.own) }))
   : MACHINE.map(m => ({ label: m.name, hint: m.ported ? 'MICROCODE' : 'NATIVE', tip: D_(m) }));
@@ -273,7 +274,7 @@ C.defs('design', [
       if (a.tool != null && TOOL_OF[a.tool]) U.design.tool = a.tool | 0; // (a tool named: the walk's way in, from VID)
       const tool = toolNow(), i = Math.max(0, a.value | 0);
       if (tool === 'VOICE') { const k = VOICE_OWN[Math.min(i, VOICE_OWN.length - 1)], o = MC.VOICES[k]; return addDesign(c, A.designEntry(JSON.parse(JSON.stringify(o.graph)), 'X', o.about, 'VOICE'), k); }
-      if (tool === 'MANGLER') { const k = MANGLE_OWN[Math.min(i, MANGLE_OWN.length - 1)], o = NOTE.OWN[k], g = JSON.parse(JSON.stringify(o.graph)); g.defaults = o.defaults.slice(); return addDesign(c, A.designEntry(g, 'X', o.about, 'MANGLER'), k); }
+      if (tool === 'MANGLER') { const k = MANGLE_OWN[Math.min(i, MANGLE_OWN.length - 1)], o = MANGLE_FACTORY[k], g = JSON.parse(JSON.stringify(o.graph)); g.defaults = o.defaults.slice(); return addDesign(c, A.designEntry(g, 'X', o.about, 'MANGLER'), k); }
       if (tool === 'WIPE') { const f = A.designWipeFamilies()[Math.min(i, A.designWipeFamilies().length - 1)]; return addDesign(c, A.designEntry(wipeGraph(f[1]), 'X', 'THE WIPE ROM\'S ' + f[0] + ': ITS WIPE NUMBER PICKS ONE OF ' + f[2], 'WIPE'), wipeName(f[1])); }
       if (tool === 'VIDEO EFFECT') { const o = PIC_OWN[Math.min(i, PIC_OWN.length - 1)]; return addDesign(c, A.designEntry(JSON.parse(JSON.stringify(o.own.graph)), 'X', o.own.about, 'VIDEO EFFECT'), o.name); }
       const k = clamp(i, 0, MACHINE.length - 1); return addDesign(c, machineEntry(k), MACHINE[k].name);

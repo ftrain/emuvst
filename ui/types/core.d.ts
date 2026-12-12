@@ -641,13 +641,18 @@ interface S88PixApi {
 declare var S88Pix: S88PixApi;
 /** MANGLER DESIGN's note microcode in the core (ui/os/core/micro-note.js, docs 49) */
 interface S88NoteApi {
-  OPS: [string, string][]; INS: string[]; KINDS: string[]; REGS: number; MAX: number; NODES: Record<string, MicroNodeType>;
+  OPS: [string, string][]; INS: string[]; KINDS: string[]; REGS: number; MAX: number; COPIES: number; NODES: Record<string, MicroNodeType>;
   verify(p: Partial<MicroProg>): { ok: boolean; error: string };
   run(p: Partial<MicroProg>, inp: number[], salt: number, key: number, scale: number[], chord: { root: number; tones: number[] }): number[];
+  /** every note one note becomes: [note, velocity, shift, length, copy] a copy (EMIT) */
+  notes(p: Partial<MicroProg>, inp: number[], salt: number, key: number, scale: number[], chord: { root: number; tones: number[] }): number[][];
+  fade(a: number, b: number): number;
   listing(p: Partial<MicroProg>): string[];
   hash32(a: number, b?: number, c?: number, d?: number): number;
   compile(g: MicroGraph, name?: string): { ok: boolean; error: string; prog: (MicroProg & { kind: string; nm: number[][] }) | null };
   OWN: Record<string, { graph: MicroGraph; about: string; defaults: number[] }>;
+  /** the machine's own written in SPL (55): CHORD, HARMONY, ROLL, ECHO, SPLIT */
+  PORTS: Record<string, { graph: MicroGraph; about: string; defaults: number[] }>;
 }
 declare var S88Note: S88NoteApi;
 /** SPL, the Stellate Programming Language (53): a host gives it the commands and the song */

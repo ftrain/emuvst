@@ -7170,8 +7170,9 @@ VSE-88's. A design ends at **OUT** (a rewriter, REW: run once a note going past,
 GEN: run once a step of the bar, its notes added to the bar's). It plays as a **USER** mangle (`{ type: 'USER', on, prog,
 p: { k1..k4 } }`, `prog` the design's place in `song.micro`) anywhere a mangle goes: a pattern's chain or an operator's.
 
-- **The machine.** Straight-line integer code, at most 32 instructions `[op, d, a, b, imm]` (`song.micro[i].nm`, with
-  `kind` REW or GEN), sixteen registers. R0..R3 are the note: NOTE, VELOCITY, SHIFT and LENGTH. A rewriter starts them
+- **The machine.** Straight-line integer code, at most 48 instructions `[op, d, a, b, imm]` (`song.micro[i].nm`, with
+  `kind` REW or GEN), sixteen registers (an instruction that has no other use for imm reads b 16 as the number imm, so
+  `x + 12` is one step, not two). R0..R3 are the note: NOTE, VELOCITY, SHIFT and LENGTH. A rewriter starts them
   as the note came (SHIFT 0); a generator starts them at -1 (no note), 100, 0 and 12. When the program ends, a note
   whose R0 is outside 0..127 or whose R1 is below 1 is dropped (or not made); a velocity above 127 is 127; SHIFT moves
   it in twelfths of a step (not before the bar's start); LENGTH is in twelfths of a step, 1 to 768. The other registers
@@ -7186,26 +7187,37 @@ p: { k1..k4 } }`, `prog` the design's place in `song.micro`) anywhere a mangle g
   - TONE: the chord's tone b at or above note a: 0 its root, then up its tones in order, on into the octaves above
     (below 0, down); the chord the chord track's at the note's beat.
   Arguments to the music's are kept in range (a note to -128..255, a count to -64..64), so each is bounded.
+  - EMIT a (55): more than one note of one. While COPY + 1 is below R[a] (32 at most), the note as R0..R3 stand is
+    sent and the program runs again from the top for the same note, COPY one more (every register as at the start); else
+    it does nothing and the program goes on to its end, whose note is the last. So R[a] notes in all, in COPY's order;
+    a note costs its copies x its steps, 32 x 48 at most. A copy after the first does not slide;
+  - DIGIT: digit b (0..9) of a, 0 the ones: a row of small numbers in one constant (a kind's tones, a table of times);
+  - FADE: 1000 made a% softer b times over (b 0..64), in whole steps: `vel * fade(DECAY, copy) / 1000`.
 - **The inputs:** NOTE (on drums, the pad; a generator's -1), VEL, START and LEN (in twelfths of a step), INDEX and
   COUNT (its place among the bar's notes and how many; a generator: the step and the steps), BAR, STEPS (in a bar),
-  ROOT (the chord's root at the note, 0..11), ACCENT (0 or 1), and K1..K4, the mangle's four settings (0..127).
-- **Live notes** go through a rewriter one at a time (INDEX 0, COUNT 1, START 0; SHIFT and LENGTH unused: a held note
-  is held); a generator lets them pass, as the machine's do.
-- **Refused** (`noteVerify`, and `S88Note.verify` in the same words): no instructions or more than 32, a register past
-  15, an input past K4, a shift past 31. A refused design is no program: its USER mangle passes the notes as they came.
+  ROOT (the chord's root at the note, 0..11), ACCENT (0 or 1), K1..K4, the mangle's four settings (0..127), and COPY
+  (which run of the note this is: EMIT).
+- **Live notes** go through a rewriter one at a time (INDEX 0, COUNT 1, START 0, LEN 12): SHIFT moves a note later,
+  never before its key; a note as long as it came is held as the key is, but a later copy moved later (an echo), and a
+  note of another LENGTH, sound for their LENGTH. A generator lets them pass, as the machine's do.
+- **Refused** (`noteVerify`, and `S88Note.verify` in the same words): no instructions or more than 48, a register past
+  15 (16 only as b, the number), an input past COPY, a shift past 31. A refused design is no program: its USER mangle passes the notes as they came.
 
-**The nodes:** NOTE, VELOCITY, START, LENGTH, INDEX, COUNT, ACCENT (the note's: a generator may read none of NOTE,
-VELOCITY, LENGTH or ACCENT); BAR, STEPS, ROOT, SETTING (1..4), NUMBER; ADD, SUB, MULT, DIV, MOD, MIN, MAX, ABS; LESS,
-SAME, PICK, AND, OR, XOR, SHIFT; DICE, SNAP, DEGREES, TONE. OUT's and MAKE's four inputs are the note's four values;
-one not wired is as the note came (or, making, the start). The compiler orders the nodes, keeps R0..R3 for the end and
-gives the rest twelve registers, refusing a loop, a second end, or more than 32 steps.
+**The nodes:** NOTE, VELOCITY, START, LENGTH, INDEX, COUNT, ACCENT, COPY (the note's: a generator may read none of NOTE,
+VELOCITY, LENGTH or ACCENT); BAR, STEPS, ROOT, SETTING (1..4), NUMBER; ADD, SUB, MULT, DIV, MOD, MIN, MAX, ABS, DIGIT;
+LESS, SAME, PICK, AND, OR, XOR, SHIFT; DICE, SNAP, DEGREES, TONE, FADE. OUT's and MAKE's first four inputs are the
+note's four values, one not wired as the note came (or, making, the start); the fifth, COPIES, how many notes of one
+(an EMIT at the end; not wired, one). The compiler orders the nodes, makes a value only the end reads in its own
+register, puts a number in B (or, where A and B may change places, in A) into the instruction, gives the rest twelve
+registers, and refuses a loop, a second end, or more than 48 steps.
 
 **The machine's own,** opened from OPEN THE MACHINE'S (`S88Note.OWN`): EUCLID and ACID (they make notes), OCTAVE,
 VELOCITY, THIN, HUMANIZE and SCALE (they change them), each with its settings where the machine's start (the design's
 `defaults`, set on the USER mangle by USE). They do what the machine's mangles do with their dice, not note for note
-with them: EUCLID's hits are where (step + TURN) mod LENGTH x HITS mod LENGTH is below HITS (3 in 8: the tresillo). The
-mangles that make several notes of one (CHORD, HARMONY, ROLL, ECHO, SPLIT), hold notes (ARP) or read the whole bar at
-once (JOIN, STRUM, DEVELOP, PROGRESSION, THEME, GROOVE, FOLLOW) are past what one note in and one note out can say.
+with them: EUCLID's hits are where (step + TURN) mod LENGTH x HITS mod LENGTH is below HITS (3 in 8: the tresillo).
+After them, CHORD, HARMONY, ROLL, ECHO and SPLIT (`S88Note.PORTS`): the machine's own as it plays them, written in SPL
+(55). The mangles that hold notes (ARP) or read the whole bar at once (JOIN, STRUM, DEVELOP, PROGRESSION, THEME, GROOVE,
+FOLLOW) are past what this microcode says.
 
 **The page.** NEW offers ONE THAT CHANGES NOTES (NOTE into OUT) or ONE THAT MAKES NOTES (a note every fourth step).
 On the right, A BAR THROUGH IT (or A BAR IT MAKES): the first sixteen steps of the pattern in front, in grey, and what
@@ -7969,9 +7981,20 @@ or written, as the block that makes it; MANGLER DESIGN shows it beside the board
   subject a fifth up, the chord's fifth answered a fourth up, after WAIT bars) and CALL (call and response: BARS as
   written, then BARS thinned, softer and lifted).
 
+**The machine's own, written in SPL** (2026-12-12). CHORD, HARMONY, ROLL, ECHO and SPLIT are no longer C++: each is
+its script in `ui/spl/mangles/` (`chord.spl` ...), a block that says `copies = ...` (EMIT, 49), and the machine plays
+that. `node tools/mangle_progs.mjs` compiles the five and writes what the two sides keep: the programs the engine runs
+(`src/stellate88/MangleProgs.h`, `BUILTIN_NOTE_PROGS`; `rewrite` runs a factory CHORD as a USER mangle's program is
+run, its settings as K1..K4) and the designs OPEN THE MACHINE'S opens (`S88Note.PORTS`, in micro-note.js), so a fork
+from FACTORY plays note for note what the factory's does. The glue is the settings: ECHO's PITCH (-12..12) is K4 from
+12 (a knob is 0..127), and on drums 12 (the pad kept); CHORD and HARMONY pass drums by; SPLIT passes live notes by.
+Tables are rows of digits (`digit(54223343, KIND)`: CHORD's tones a kind; ECHO's times in twelfths of a beat), decays
+are FADE. What changed in the sound: their dice are the microcode's (HARMONY's, ROLL's), times and lengths are whole
+twelfths of a step, ROLL's hits soften by DECAY / 2 % a hit (was a square root), CHORD in a scale of other than seven
+notes builds by degrees as in seven (was a fifth), and a copy keeps the note's accent; the goldens moved with them
+(RIVER's ECHO).
+
 **What the note microcode cannot say yet** (each a mangle of the table left in C++):
-- more than one note from one (CHORD, HARMONY whole, ROLL, ECHO, SPLIT): no instruction to send the note so far and
-  carry on (an EMIT), so a program ends in one note or none;
 - another note's fields (JOIN; STRUM's place in its chord): no input for the note before or after, or for a note's
   place among those that start with it and how many they are;
 - a note's slide and accent as things it becomes (SLIDE; VELOCITY's accent flag): OUT has NOTE, VELOCITY, SHIFT and
@@ -7984,8 +8007,14 @@ or written, as the block that makes it; MANGLER DESIGN shows it beside the board
 its line), the seven against the machine's own program, a design written back and read again, and through the
 browser's engine a bar of ACID JAM: EUCLID, SCALE, DROP, THIN and OCTAVE (at 0 and 100) note for note the factory's,
 VELOCITY's accents where the factory's fall, HARMONY VOICE beside the part as HARMONY, CANON, ANSWER and CALL doing
-what they say. `tests/ui/mangles.js` (`mangle-spl:`): the scripts from an empty machine through the real commands,
-the patched graphs against OPEN THE MACHINE'S, a run as one undo step, USE, the page's lints with the block shown.
+what they say; MangleProgs.h and PORTS as the five scripts compile them; each of the five, the factory's and its script
+forked as a USER design, note for note (start, offset, pitch, velocity, length, slide, accent) over 40 random patterns
+and settings on POLY, MONO and DRUMS tracks; and each doing what it says (a TRIAD's three tones, ECHO's eighths each half
+as loud, ROLL's four hits a step, SPLIT's falling pieces). `tests/note.test.mjs`: EMIT's copies (and its 32), DIGIT,
+FADE, the number in B, in the random programs too. `tests/ui/mangles.js` (`mangle-spl:`): the scripts from an empty
+machine through the real commands, the patched graphs against OPEN THE MACHINE'S, a run as one undo step, USE, the
+page's lints with the block shown; the five opened from FACTORY as their scripts' programs, shown as SPL and made
+again from that text, USEd.
 
 ## 56. THE STUDIOS: cards of tools from before the keyboard synthesizer (2026-12-11, roadmap 1b)
 

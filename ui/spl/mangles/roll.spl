@@ -1,0 +1,17 @@
+spl 2
+# ROLL: the machine's own, written in SPL; the machine plays this. Where the dice fall under CHANCE a note becomes
+# COUNT hits in a step (`copies`, the block run once a hit), each one before the last softer by DECAY / 2 % again;
+# the last as long as what is left of the note.
+mangle ROLL
+  about "NOTES TURNED INTO ROLLS WHERE THE DICE FALL UNDER CHANCE: COUNT HITS IN A STEP, RISING TO THE LAST"
+  knob CHANCE = 25
+  knob COUNT = 3
+  knob DECAY = 30
+  hits = pick(dice(index) < CHANCE, max(2, min(8, COUNT)), 1)
+  copies = hits
+  at = (copy * 24 + hits) / (hits * 2)    # the hit's place: a step (12) in hits, rounded
+  gap = (108 + hits * 5) / (hits * 10)    # nine tenths of a hit
+  shift = at
+  len = pick(copy + 1 < hits, gap, max(min(gap, len), len - at))
+  vel = max(1, vel * fade(DECAY / 2, hits - 1 - copy) / 1000)
+end

@@ -27,8 +27,8 @@ module.exports = (H, assert) => {
   T['mangle-spl: the seven the machine opens as designs, patched by a script a node and a cable at a time, are the machine\'s own graphs'] = async () => {
     const start = V.clone(M.song);
     try {
-      assert.deepStrictEqual(scripts(path.join(dir, 'patched')), A.DESIGN_MANGLE_OWN.map(k => k.toLowerCase()).sort(), 'a script for each of the machine\'s own');
-      for (const k of A.DESIGN_MANGLE_OWN) {
+      assert.deepStrictEqual(scripts(path.join(dir, 'patched')), Object.keys(NT.OWN).map(k => k.toLowerCase()).sort(), 'a script for each of the machine\'s own patched seven');
+      for (const k of Object.keys(NT.OWN)) {
         const own = await opened(k), p = V.clone(await made(path.join(dir, 'patched', k.toLowerCase() + '.spl')));
         assert.deepStrictEqual(shape(p.graph), shape(own.graph), k + ': the graph, node for node and cable for cable');
         assert.deepStrictEqual([p.name, p.about, p.knobs, p.defaults, p.kind, p.nm, p.error, p.tool], [own.name, own.about, own.knobs, own.defaults, own.kind, own.nm, own.error, own.tool], k + ': its name, its words, its knobs, its program');
@@ -61,6 +61,29 @@ module.exports = (H, assert) => {
       // a mistake in a block: nothing runs, the line said
       const bad = await A.splRun('song.bpm value=99\nmangle X\n  note = nope\nend\n'); assert(!bad.ok && bad.line === 3 && /NO NAME NOPE/.test(bad.error) && M.song.bpm !== 99, 'a mistake in a block stops the script before it runs, at its line: ' + bad.line + ' ' + bad.error);
     } finally { Doc.load(start); H.frames(1); }
+  };
+  // the five the machine plays as written in SPL (55): opened from FACTORY as designs to fork, each its script's
+  // program; the SPL view shows it as a block that reads back to the same program; USE plays it as a USER mangle
+  T['mangle-spl: CHORD, HARMONY, ROLL, ECHO and SPLIT open from FACTORY as their scripts, as SPL, and play as USER mangles'] = async () => {
+    const start = V.clone(M.song);
+    try {
+      for (const k of ['CHORD', 'HARMONY', 'ROLL', 'ECHO', 'SPLIT']) {
+        C.exec('design.tool', { value: 3 }); assert(A.DESIGN_MANGLE_OWN.includes(k) && A.designOpenOpts().some(o => o.label === k), k + ': offered by FACTORY');
+        const own = await opened(k), p = V.clone(await made(path.join(dir, k.toLowerCase() + '.spl')));
+        assert.deepStrictEqual([own.name, own.knobs, own.defaults, own.kind, own.nm, own.error], [p.name, p.knobs, p.defaults, p.kind, p.nm, p.error], k + ': opened, the program its script makes');
+        assert(own.nm.some(q => NT.OPS[q[0]][0] === 'EMIT'), k + ': more than one note of one (an EMIT)');
+        await opened(k); H.page('design'); C.exec('design.tool', { value: 3 }); U.design.prog = 0; C.exec('design.view', { value: 2 }); H.frames(2);
+        const src = A.designText(M.song.micro[0]); assert(src.includes('mangle ' + k) && /copies = /.test(src), k + ' as SPL: ' + src);
+        assert(H.hit('dz.text') && H.hit('dz.apply'), k + ': the text and APPLY'); lints(k + ' as SPL');
+        const r = await A.designFromText(src); assert(r.ok && M.song.micro[M.song.micro.length - 1].nm.length && JSON.stringify(M.song.micro[M.song.micro.length - 1].nm) === JSON.stringify(own.nm), k + ': its text makes it again, the same program: ' + r.error);
+        U.design.view = 0;
+      }
+      // a fork: ECHO with more repeats, USEd on the pattern in front
+      await opened('ECHO'); C.exec('design.use', {}); H.frames(1);
+      const t = U.track, m = (M.song.tracks[t].patterns[M.song.tracks[t].cur || 0].mangles || []).find(x => x.type === 'USER');
+      assert(m && m.prog === 0 && m.p.k2 === 2 && m.p.k4 === 12, 'USE: ECHO as a USER mangle, its knobs where the factory\'s start'); assert.deepStrictEqual(S.validate(M.song), [], 'the song valid');
+      H.page('design'); C.exec('design.tool', { value: 3 }); H.frames(2); lints('MANGLER DESIGN with ECHO open');
+    } finally { U.design.view = 0; Doc.load(start); H.frames(1); }
   };
   return T;
 };

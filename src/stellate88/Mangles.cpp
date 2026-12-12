@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include "Maths.h"
+#include "MangleProgs.h"
 
 namespace s88 {
 
@@ -205,10 +206,11 @@ bool mangleFromJson(const Json& j, int key, const std::string& scale, MangleDef&
 // ---- the note microcode (49, MANGLER DESIGN)
 const char* noteVerify(const NoteProg& p) {
     if (p.code.empty()) return "NO INSTRUCTIONS";
-    if (int(p.code.size()) > NOTE_MAX) return "MORE THAN 32 INSTRUCTIONS";
+    if (int(p.code.size()) > NOTE_MAX) return "MORE THAN 48 INSTRUCTIONS";
     for (const NoteInstr& q : p.code) {
         if (q.op >= NOTE_OPS) return "NO SUCH INSTRUCTION";
-        if (q.d >= NOTE_REGS || q.a >= NOTE_REGS || q.b >= NOTE_REGS) return "NO SUCH REGISTER";
+        const bool num = q.op != NO_CONST && q.op != NO_IN && q.op != NO_SHL && q.op != NO_SHR && q.op != NO_SEL; // (b may be the number imm)
+        if (q.d >= NOTE_REGS || q.a >= NOTE_REGS || q.b > NOTE_REGS || (q.b == NOTE_REGS && !num)) return "NO SUCH REGISTER";
         if (q.op == NO_IN && (q.imm < 0 || q.imm >= NOTE_INS)) return "NO SUCH INPUT";
         if ((q.op == NO_SHL || q.op == NO_SHR) && (q.imm < 0 || q.imm > 31)) return "A SHIFT OF 0 TO 31";
         if (q.op == NO_SEL && (q.imm < 0 || q.imm >= NOTE_REGS)) return "NO SUCH REGISTER";
@@ -314,14 +316,22 @@ int rootDegree(const Song& s, const Chord& ch, bool& in) {
 }
 } // namespace
 
-void noteRun(const NoteProg& p, const int32_t* in, uint32_t salt, int key, const std::vector<int>& scale, const Chord& ch, int32_t* out) {
+// FADE: 1000 softened by a% b times over, in whole steps (S88Note.fade the same)
+static int32_t noteFade(int32_t a, int32_t b) {
+    const int64_t q = 100 - std::clamp(a, 0, 100), n = std::clamp(b, 0, 64);
+    int64_t f = 65536;
+    for (int64_t i = 0; i < n && f; ++i) f = (f * q + 50) / 100;
+    return int32_t((f * 1000 + 32768) >> 16);
+}
+bool noteRun(const NoteProg& p, const int32_t* in, uint32_t salt, int key, const std::vector<int>& scale, const Chord& ch, int32_t* out) {
     int32_t R[NOTE_REGS] = {};
     if (p.gen) { R[0] = -1; R[1] = 100; R[2] = 0; R[3] = 12; }
     else { R[0] = in[NI_NOTE]; R[1] = in[NI_VEL]; R[2] = 0; R[3] = in[NI_LEN]; }
     const Scale sc { key, &scale };
     auto lim = [](int32_t v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : int(v); };
+    const int32_t copy = in[NI_COPY];
     for (const NoteInstr& q : p.code) {
-        const int32_t a = R[q.a], b = R[q.b];
+        const int32_t a = R[q.a], b = q.b == NOTE_REGS ? q.imm : R[q.b];
         const uint32_t ua = uint32_t(a), ub = uint32_t(b);
         int32_t v = 0;
         switch (q.op) {
@@ -352,11 +362,22 @@ void noteRun(const NoteProg& p, const int32_t* in, uint32_t salt, int key, const
             v = a0 + pmod(pc - a0, 12) + 12 * o;
             break;
         }
+        case NO_EMIT: // (writes nothing)
+            if (copy + 1 < std::min(a, int32_t(NOTE_COPIES))) { for (int k = 0; k < 4; ++k) out[k] = R[k]; return true; }
+            continue;
+        case NO_DIGIT: { // digit b (0..9) of a, 0 the ones
+            uint32_t x = a < 0 ? 0u - ua : ua;
+            for (int k = lim(b, 0, 9); k > 0; --k) x /= 10;
+            v = int32_t(x % 10);
+            break;
+        }
+        case NO_FADE: v = noteFade(a, b); break;
         default: break;
         }
         R[q.d] = v;
     }
     for (int k = 0; k < 4; ++k) out[k] = R[k];
+    return false;
 }
 
 const char* const FOLLOW_NAMES[4] = { "OFF", "DEGREE", "SEMITONE", "CHORD TONES" };
@@ -614,37 +635,38 @@ void arpBar(const MangleDef& m, const MangleCtx& c, NoteList& io, NoteList& tmp,
 }
 
 // ---------------------------------------------------------------------- rewriters
-void chordOn(const MangleCtx& c, int root, int kind, int* out, int& n) {
-    n = 0;
-    const Scale s = scaleOf(c);
-    auto add = [&](int x) { if (n < 8) out[n++] = x; };
-    switch (kind) {
-    case 4: add(root); add(root + 12); return;           // OCTAVE
-    case 5: add(root); add(root + 7); return;            // POWER
-    default: break;
-    }
-    static const int DEGS[8][5] = { { 0, 2, 4 }, { 0, 2, 4, 6 }, { 0, 3, 4 }, { 0, 4, 9 }, {}, {}, { 0, 2, 4, 5 }, { 0, 2, 4, 6, 8 } };
-    static const int ND[8] = { 3, 4, 3, 3, 0, 0, 4, 5 };
-    if (s.len() < 7) { add(root); add(root + 7); return; }
-    for (int k = 0; k < ND[kind]; ++k) add(s.shift(root, DEGS[kind][k]));
-}
-
-// A USER mangle (49, MANGLER DESIGN): its program once a note (a rewriter: the note it makes, or none) or once a step (a generator:
-// a note added where it makes one). Its dice are the stage's: a bar comes out the same each time it plays.
-void userMangle(const MangleDef& m, const MangleCtx& c, NoteList& io, NoteList& tmp, uint32_t salt) {
-    if (m.prog < 0 || size_t(m.prog) >= c.song->notes.size()) return;
-    const NoteProg& p = c.song->notes[size_t(m.prog)];
+// A note program on the bar's notes (49, MANGLER DESIGN; 55): once a note (a rewriter: the notes it makes, or none) or
+// once a step (a generator: notes added where it makes them), and again for each copy an EMIT asks for (COPY 0, 1 ...).
+// k: its four settings. Its dice are the stage's: a bar comes out the same each time it plays. Live (a rewriter only),
+// SHIFT moves a note later, never before its key; a note as long as it came is held as it came (a key: until let go),
+// but a later copy moved later (an echo): that, and a note of another length, sounds for its LENGTH. A copy after the
+// first does not slide.
+void noteMangle(const NoteProg& p, const int32_t* k, const MangleCtx& c, NoteList& io, NoteList& tmp, uint32_t salt) {
     if (!p.ok || (p.gen && c.live)) return;
     const Scale sc = scaleOf(c);
     int32_t in[NOTE_INS] = {}, out[4];
     in[NI_BAR] = int32_t(c.bar); in[NI_STEPS] = c.steps;
-    for (int k = 0; k < 4; ++k) in[NI_K0 + k] = int32_t(std::lround(m.p[k]));
-    auto emit = [&](const MNote& x0) {
+    for (int q = 0; q < 4; ++q) in[NI_K0 + q] = k[q];
+    auto send = [&](const MNote& x0, int cp) {
         if (out[0] < 0 || out[0] > 127 || out[1] < 1) return;
         MNote x = x0;
         x.n = int16_t(out[0]); x.v = uint8_t(std::min(out[1], 127));
-        if (!c.live) { x.t = std::max(0.0f, x0.t + float(out[2]) / 12); x.len = float(std::clamp(out[3], 1, 12 * 64)) / 12; }
+        if (cp > 0) x.flags &= uint8_t(~MNote::G);
+        const float len = float(std::clamp(out[3], 1, 12 * 64)) / 12;
+        if (!c.live) { x.t = std::max(0.0f, x0.t + float(out[2]) / 12); x.len = len; }
+        else {
+            x.t = x0.t + float(std::max(0, out[2])) / 12;
+            if (!(out[3] == in[NI_LEN] && (cp == 0 || out[2] <= 0))) x.len = len;
+        }
         tmp.add(x);
+    };
+    auto each = [&](const MNote& x0, uint32_t s, const Chord& ch) {
+        for (int cp = 0; cp < NOTE_COPIES && tmp.n < NoteList::cap; ++cp) {
+            in[NI_COPY] = cp;
+            const bool more = noteRun(p, in, s, sc.key, *sc.sc, ch, out);
+            send(x0, cp);
+            if (!more) break;
+        }
     };
     tmp.clear();
     if (p.gen) {
@@ -652,9 +674,8 @@ void userMangle(const MangleDef& m, const MangleCtx& c, NoteList& io, NoteList& 
         in[NI_NOTE] = -1; in[NI_VEL] = 0; in[NI_LEN] = 12; in[NI_COUNT] = c.steps;
         for (int s = 0; s < c.steps; ++s) {
             in[NI_START] = s * 12; in[NI_INDEX] = s; in[NI_ROOT] = pmod(chordAtStep(c, float(s)).root, 12); in[NI_ACCENT] = 0;
-            noteRun(p, in, hash32(salt, uint32_t(s), 0x47454Eu), sc.key, *sc.sc, chordAtStep(c, float(s)), out);
             MNote x; x.t = float(s); x.len = 1; x.v = 100;
-            emit(x);
+            each(x, hash32(salt, uint32_t(s), 0x47454Eu), chordAtStep(c, float(s)));
         }
     } else {
         io.sort();
@@ -663,19 +684,51 @@ void userMangle(const MangleDef& m, const MangleCtx& c, NoteList& io, NoteList& 
             const MNote& x = io.e[i];
             in[NI_NOTE] = x.n; in[NI_VEL] = x.v; in[NI_START] = c.live ? 0 : int32_t(std::lround(x.t * 12)); in[NI_LEN] = x.len < 0 ? 12 : int32_t(std::lround(x.len * 12));
             in[NI_INDEX] = i; in[NI_ROOT] = pmod(chordAtStep(c, x.t).root, 12); in[NI_ACCENT] = (x.flags & MNote::A) ? 1 : 0;
-            const Chord& ch = chordAtStep(c, c.live ? 0.0f : x.t);
-            noteRun(p, in, hash32(salt, c.live ? 0u : uint32_t(in[NI_START]) * 131u + uint32_t(x.n), uint32_t(i)), sc.key, *sc.sc, ch, out);
-            emit(x);
+            each(x, hash32(salt, c.live ? 0u : uint32_t(in[NI_START]) * 131u + uint32_t(x.n), uint32_t(i)), chordAtStep(c, c.live ? 0.0f : x.t));
         }
     }
     io.n = 0;
     for (int i = 0; i < tmp.n; ++i) io.add(tmp.e[i]);
 }
 
+// A USER mangle (49, MANGLER DESIGN): its design's program, its four settings
+void userMangle(const MangleDef& m, const MangleCtx& c, NoteList& io, NoteList& tmp, uint32_t salt) {
+    if (m.prog < 0 || size_t(m.prog) >= c.song->notes.size()) return;
+    int32_t k[4];
+    for (int q = 0; q < 4; ++q) k[q] = int32_t(std::lround(m.p[q]));
+    noteMangle(c.song->notes[size_t(m.prog)], k, c, io, tmp, salt);
+}
+
+// The machine's own written in SPL (55): CHORD, HARMONY, ROLL, ECHO and SPLIT are ui/spl/mangles' scripts, compiled
+// (MangleProgs.h, made by tools/mangle_progs.mjs); their settings are the mangle's, ECHO's PITCH from 12 (on drums, none)
+const NoteProg* builtinProg(int type) {
+    static const std::vector<NoteProg> progs = [] {
+        std::vector<NoteProg> v(MG_COUNT);
+        for (const BuiltinNoteProg& b : BUILTIN_NOTE_PROGS) {
+            NoteProg& p = v[size_t(b.type)];
+            p.gen = false;
+            for (int i = 0; i < b.n; ++i) { NoteInstr x; x.op = uint8_t(b.code[i][0]); x.d = uint8_t(b.code[i][1]); x.a = uint8_t(b.code[i][2]); x.b = uint8_t(b.code[i][3]); x.imm = b.code[i][4]; p.code.push_back(x); }
+            p.ok = noteVerify(p)[0] == 0;
+        }
+        return v;
+    }();
+    return type >= 0 && type < MG_COUNT && progs[size_t(type)].ok ? &progs[size_t(type)] : nullptr;
+}
+const NoteProg* const builtinAtStart = builtinProg(0); // (made before the audio thread wants it)
+
 void rewrite(const MangleDef& m, int si, const MangleCtx& c, NoteList& io, NoteList& tmp, uint32_t salt) {
     if (m.type == MG_USER) { userMangle(m, c, io, tmp, salt); return; }
     const Scale sc = scaleOf(c);
     const bool dr = drums(c);
+    if (const NoteProg* bp = builtinProg(m.type)) {
+        if (dr && (m.type == MG_CHORD || m.type == MG_HARMONY)) return;
+        if (m.type == MG_SPLIT && c.live) return;
+        int32_t k[4];
+        for (int q = 0; q < 4; ++q) k[q] = int32_t(std::lround(m.p[q]));
+        if (m.type == MG_ECHO) k[3] = dr ? 12 : k[3] + 12;
+        noteMangle(*bp, k, c, io, tmp, salt);
+        return;
+    }
     auto dice = [&](int i, int k) { return hash01(hash32(salt, uint32_t(i), uint32_t(k), uint32_t(si))); };
     auto noteKey = [&](const MNote& x) { return c.live ? 0 : int(std::lround(x.t * 16)) * 131 + x.n; };
     tmp.clear();
@@ -691,32 +744,6 @@ void rewrite(const MangleDef& m, int si, const MangleCtx& c, NoteList& io, NoteL
             else if (m.p[0] < 0.5f) { MNote x = io.e[i]; x.n = int16_t(sc.snap(x.n)); tmp.add(x); }
         }
         break;
-    case MG_CHORD:
-        if (dr) return;
-        for (int i = 0; i < io.n; ++i) {
-            int v[8], n = 0;
-            chordOn(c, io.e[i].n, std::clamp(int(m.p[0]), 0, 7), v, n);
-            const int inv = std::min(int(m.p[1]), n - 1);
-            for (int k = 0; k < inv; ++k) v[k] += 12;
-            for (int k = 0; k < n; ++k) v[k] += 12 * ((k * int(m.p[2])) / 2);
-            for (int k = 0; k < n; ++k) { MNote x = io.e[i]; x.n = int16_t(clampNote(v[k])); tmp.add(x); }
-        }
-        break;
-    case MG_HARMONY: {
-        if (dr) return;
-        static const int IV[10] = { -7, -5, -4, -3, -2, 2, 3, 4, 5, 7 };
-        const int d = IV[std::clamp(int(m.p[0]), 0, 9)];
-        for (int i = 0; i < io.n; ++i) {
-            tmp.add(io.e[i]);
-            if (dice(noteKey(io.e[i]), 1) * 100 < m.p[1]) {
-                MNote x = io.e[i];
-                x.n = int16_t(clampNote(sc.shift(x.n, d)));
-                x.v = clampVel(x.v * 0.85f);
-                tmp.add(x);
-            }
-        }
-        break;
-    }
     case MG_STRUM: {
         if (dr) return;
         io.sort();
@@ -789,41 +816,6 @@ void rewrite(const MangleDef& m, int si, const MangleCtx& c, NoteList& io, NoteL
         }
         break;
     }
-    case MG_ROLL: {
-        const int count = std::clamp(int(m.p[1]), 2, 8);
-        for (int i = 0; i < io.n; ++i) {
-            const MNote& x = io.e[i];
-            if (dice(noteKey(x), 10) * 100 >= m.p[0]) { tmp.add(x); continue; }
-            const float gap = 1.f / float(count);
-            for (int k = 0; k < count; ++k) {
-                MNote y = x;
-                y.t = x.t + gap * float(k);
-                y.len = k + 1 < count ? gap * 0.9f : (x.len < 0 ? -1.f : std::max(gap * 0.9f, x.len - gap * float(k)));
-                y.v = clampVel(float(x.v) * s88m::pow(1 - m.p[2] / 100, float(count - 1 - k) * 0.5f));
-                if (k) y.flags &= uint8_t(~MNote::G);
-                tmp.add(y);
-            }
-        }
-        break;
-    }
-    case MG_ECHO: {
-        const float gap = float(ECHO_SYNC_BEATS[std::clamp(int(m.p[0]), 0, numEchoSync - 1)] * 4 / c.D);
-        const int reps = std::clamp(int(m.p[1]), 1, 8);
-        for (int i = 0; i < io.n; ++i) {
-            const MNote x = io.e[i];
-            tmp.add(x);
-            for (int k = 1; k <= reps; ++k) {
-                MNote y = x;
-                y.t = x.t + gap * float(k);
-                y.len = x.len < 0 ? gap * 0.8f : std::min(x.len, gap * 0.9f);
-                y.v = clampVel(float(x.v) * s88m::pow(1 - m.p[2] / 100, float(k)));
-                if (!dr) y.n = int16_t(clampNote(x.n + int(m.p[3]) * k));
-                y.flags &= uint8_t(~(MNote::G | MNote::A));
-                tmp.add(y);
-            }
-        }
-        break;
-    }
     case MG_JOIN: { // in time order: a note swallows the next one it may join (its gap, its pitch rule)
         if (c.live) return; // (a live note's length is its key's: nothing to join yet)
         io.sort();
@@ -845,27 +837,6 @@ void rewrite(const MangleDef& m, int si, const MangleCtx& c, NoteList& io, NoteL
                 gone[j] = true;
             }
             tmp.add(x);
-        }
-        break;
-    }
-    case MG_SPLIT: { // a note into pieces: a count of them, or one a step; their velocities shaped
-        if (c.live) return;
-        const int shape = std::clamp(int(m.p[2]), 0, 3);
-        for (int i = 0; i < io.n; ++i) {
-            const MNote x = io.e[i];
-            if (x.len <= 0) { tmp.add(x); continue; }
-            const int n = m.p[0] >= 0.5f ? std::clamp(int(std::ceil(x.len - 1e-3f)), 1, 32) : std::clamp(int(m.p[1]), 2, 8);
-            const float piece = x.len / float(n);
-            for (int k = 0; k < n; ++k) {
-                MNote y = x;
-                y.t = x.t + piece * float(k);
-                y.len = piece * clampf(m.p[3], 10, 100) / 100;
-                const float f = n > 1 ? float(k) / float(n - 1) : 0;
-                const float g = shape == 1 ? 1 - 0.5f * f : shape == 2 ? 0.5f + 0.5f * f : shape == 3 ? (k ? 0.7f : 1.f) : 1.f;
-                y.v = clampVel(float(x.v) * g);
-                if (k) y.flags &= uint8_t(~(MNote::G | MNote::A));
-                tmp.add(y);
-            }
         }
         break;
     }

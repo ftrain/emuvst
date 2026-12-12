@@ -62,7 +62,7 @@ for (const [k, o] of Object.entries(NT.OWN)) {
     ['say 1\nmangle X\n  x = note\nend', 2, 'SETS WHAT THE NOTE BECOMES'], ['mangle X\n  note = 60', 1, 'MANGLE WITHOUT END'], ['mangle X makes\n  note = note + 1\nend', 2, 'NO NOTE GOING PAST'],
     ['mangle X\n  dice = 3\n  note = dice\nend', 2, 'ANOTHER NAME'], ['mangle X\n  note 60\nend', 2, 'NAME = FORMULA'], ['mangle X\n  note = pick(1, 2)\nend', 2, 'PICK TAKES 3'], ['mangle X\n  note = shift(note, vel)\nend', 2, 'SHIFT BY A NUMBER'],
     ['spl 1\nmangle X\n  note = note\nend', 2, 'IS SPL 2'], ['mangle X maybe\n  note = note\nend', 1, 'MANGLE NAME'],
-    ['mangle X\n' + Array.from({ length: 12 }, (_, i) => '  v' + i + ' = dice(index, ' + i + ') * dice(bar, ' + i + ')').join('\n') + '\n  note = ' + Array.from({ length: 12 }, (_, i) => 'v' + i).join(' + ') + '\nend', 1, 'MORE THAN 32 STEPS'],
+    ['mangle X\n' + Array.from({ length: 12 }, (_, i) => '  v' + i + ' = dice(index, ' + i + ') * dice(bar, ' + i + ')').join('\n') + '\n  note = ' + Array.from({ length: 12 }, (_, i) => 'v' + i).join(' + ') + '\nend', 1, 'MORE THAN 48 STEPS'],
   ];
   const got = fails.map(([src]) => P.parse(src));
   const wrong = fails.filter(([, line, why], i) => got[i].ok || got[i].line !== line || !String(got[i].error).includes(why)).map(([src, line, why]) => { const r = P.parse(src); return JSON.stringify(src) + ' wanted ' + line + ' ' + why + ', got ' + r.line + ' ' + r.error; });
@@ -137,5 +137,57 @@ check(same(plays('acid'), plays('acid')) && plays('acid').length > line.length, 
   const c = plays('call', [1, 100, 50, 0], 3), half = barOf(plays('call', [1, 50, 70, 0], 2), 1);
   check(same(barOf(c, 0), line) && barOf(c, 1).length === 1 && barOf(c, 1)[0].n === line[0].n && barOf(c, 1)[0].v === Math.trunc(line[0].v / 2) && same(barOf(c, 2), line), 'CALL at THIN 100: the call as written, the response its first note at half the velocity, then the call again');
   check(half.length > 1 && half.length < line.length && half.every(x => line.some(y => y.s === x.s && y.n === x.n && x.v === Math.trunc(y.v * 70 / 100))), 'CALL as it starts: the response ' + half.length + ' of the call\'s ' + line.length + ' notes, softer');
+}
+
+// ---- the five the machine plays as written in SPL (55): CHORD, HARMONY, ROLL, ECHO and SPLIT
+{
+  const { files, PORTS } = await import('../tools/mangle_progs.mjs');
+  const stale = files().filter(([f, t]) => readFileSync(f, 'utf8') !== t).map(([f]) => f.replace(root + '/', ''));
+  check(!stale.length, 'src/stellate88/MangleProgs.h and S88Note.PORTS are the five scripts compiled (node tools/mangle_progs.mjs)' + (stale.length ? ': STALE ' + stale.join(' ') : ''));
+  check(PORTS.every(([k]) => NT.PORTS[k] && made[k.toLowerCase()] && same(NT.compile(NT.PORTS[k].graph, k).prog.nm, made[k.toLowerCase()].c.prog.nm) && made[k.toLowerCase()].c.prog.nm.length <= NT.MAX),
+    'each opens from OPEN THE MACHINE\'S as its script makes it: ' + PORTS.map(([k]) => k + ' ' + (made[k.toLowerCase()] ? made[k.toLowerCase()].c.prog.nm.length : '?')).join(', ') + ' steps of ' + NT.MAX);
+  // the factory's mangle and its script forked as a USER design: note for note over random patterns and settings
+  const PAR = { CHORD: ['kind', 'inversion', 'spread'], HARMONY: ['interval', 'chance'], ROLL: ['chance', 'count', 'decay'], ECHO: ['time', 'repeats', 'decay', 'pitch'], SPLIT: ['how', 'count', 'shape', 'gate'] };
+  const RANGE = { CHORD: [[0, 7], [0, 3], [0, 2]], HARMONY: [[0, 9], [0, 100]], ROLL: [[0, 100], [2, 8], [0, 100]], ECHO: [[0, 8], [1, 8], [0, 100], [-12, 12]], SPLIT: [[0, 1], [2, 8], [0, 3], [10, 100]] };
+  let seed = 55;
+  const rnd = n => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
+  const exact = (tr, mangle, knobs, notes, bars = 2) => {
+    const s = JSON.parse(JSON.stringify(base)), b = typeof mangle === 'string' ? made[mangle] : null;
+    s.micro = b ? [{ name: b.name, tool: 'MANGLER', graph: {}, code: [], kind: b.c.prog.kind, nm: b.c.prog.nm }] : [];
+    const pat = s.tracks[tr].patterns[0]; pat.notes = notes; pat.len = 16;
+    pat.mangles = b ? [{ type: 'USER', on: 1, prog: 0, p: Object.fromEntries(knobs.map((v, i) => ['k' + (i + 1), v])) }] : [Object.assign({ on: 1 }, mangle)];
+    call('setSong', JSON.stringify(s));
+    return (call('render', tr, 0, bars) || []).map(x => [x.s, x.o, x.n, x.v, x.l, x.g, x.a].join(':')).sort();
+  };
+  const randomNotes = drums => Array.from({ length: 1 + rnd(10) }, () => ({ s: rnd(16), n: drums ? rnd(8) : 40 + rnd(40), l: 1 + rnd(drums ? 1 : 6), v: 1 + rnd(127), p: 100, c: 0, r: 1, o: rnd(3) ? 0 : rnd(60) - 30, a: rnd(4) ? 0 : 1, g: rnd(5) ? 0 : 1 }));
+  for (const [k] of PORTS) {
+    let bad = '', n = 0;
+    for (let t = 0; t < 40 && !bad; ++t) {
+      const tr = ['CHORD', 'HARMONY'].includes(k) ? 4 : [4, 1, 0][rnd(3)], notes = randomNotes(tr === 0);
+      const p = Object.fromEntries(PAR[k].map((id, i) => [id, RANGE[k][i][0] + rnd(RANGE[k][i][1] - RANGE[k][i][0] + 1)]));
+      const knobs = PAR[k].map((id, i) => k === 'ECHO' && i === 3 ? (tr === 0 ? 12 : p[id] + 12) : p[id]);
+      const a = exact(tr, { type: k, p }, null, notes), b = exact(tr, k.toLowerCase(), knobs, notes);
+      n += a.length;
+      if (!same(a, b) || !a.length) bad = JSON.stringify({ tr, p, notes, factory: a.slice(0, 12), fork: b.slice(0, 12) });
+    }
+    check(!bad, k + ': the factory\'s and its script\'s, forked as a design, note for note over 40 random patterns and settings (' + n + ' notes)' + (bad ? ': ' + bad.slice(0, 900) : ''));
+  }
+  // what each says it does
+  const one = (tr, m, notes) => exact(tr, m, null, notes, 1).map(x => x.split(':').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  const c = one(4, { type: 'CHORD', p: { kind: 0, inversion: 0, spread: 0 } }, [{ s: 0, n: 60, l: 2, v: 100 }]), c7 = one(4, { type: 'CHORD', p: { kind: 1, inversion: 1, spread: 0 } }, [{ s: 0, n: 60, l: 2, v: 100 }]);
+  const pc = l => l.map(x => x[2]).sort((a, b) => a - b), key = base.key | 0;
+  check(c.length === 3 && c7.length === 4 && pc(c7)[3] === pc(c)[0] + 12, 'CHORD: a TRIAD of three tones, a SEVENTH of four, its lowest up an octave at INVERSION 1: ' + pc(c).join(' ') + ' / ' + pc(c7).join(' '));
+  const pw = one(4, { type: 'CHORD', p: { kind: 5, inversion: 0, spread: 0 } }, [{ s: 0, n: 60, l: 2, v: 100 }]);
+  check(same(pc(pw), [60, 67]), 'CHORD at POWER: the note and a fifth, in semitones');
+  const h = one(4, { type: 'HARMONY', p: { interval: 5, chance: 100 } }, [{ s: 0, n: 60, l: 1, v: 100 }]), h0 = one(4, { type: 'HARMONY', p: { interval: 5, chance: 0 } }, [{ s: 0, n: 60, l: 1, v: 100 }]);
+  check(h.length === 2 && h0.length === 1 && h.find(x => x[2] !== 60)[3] === 85, 'HARMONY: at CHANCE 100 a second voice, softer (85); at 0 none');
+  const e = one(1, { type: 'ECHO', p: { time: 2, repeats: 3, decay: 50, pitch: 0 } }, [{ s: 0, n: 48, l: 1, v: 120 }]);
+  check(same(e.map(x => x[0]), [0, 2, 4, 6]) && same(e.map(x => x[3]), [120, 60, 30, 15]), 'ECHO: an eighth apart, three repeats, each half as loud: ' + e.map(x => x[0] + '/' + x[3]).join(' '));
+  const ep = one(1, { type: 'ECHO', p: { time: 0, repeats: 2, decay: 0, pitch: -12 } }, [{ s: 0, n: 60, l: 1, v: 100 }]), ed = one(0, { type: 'ECHO', p: { time: 0, repeats: 2, decay: 0, pitch: 5 } }, [{ s: 0, n: 3, l: 1, v: 100 }]);
+  check(same(pc(ep), [36, 48, 60]) && same(pc(ed), [3, 3, 3]), 'ECHO\'s PITCH: an octave down a repeat; on drums the pad kept');
+  const r = one(1, { type: 'ROLL', p: { chance: 100, count: 4, decay: 0 } }, [{ s: 0, n: 48, l: 1, v: 100 }, { s: 8, n: 50, l: 1, v: 100 }]);
+  check(r.length === 8 && r.filter(x => x[2] === 48).every(x => x[0] === 0 || (x[0] === 1 && x[1] < 0)), 'ROLL at 100: four hits in each note\'s step');
+  const sp = one(1, { type: 'SPLIT', p: { how: 1, count: 2, shape: 1, gate: 80 } }, [{ s: 0, n: 48, l: 4, v: 100 }]);
+  check(same(sp.map(x => x[0]), [0, 1, 2, 3]) && sp[0][3] === 100 && sp[3][3] === 50, 'SPLIT one a step, FALLING: four pieces, 100 down to 50: ' + sp.map(x => x[3]).join(' '));
 }
 process.exit(failures ? 1 : 0);

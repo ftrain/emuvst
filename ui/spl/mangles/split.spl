@@ -1,0 +1,18 @@
+spl 2
+# SPLIT: the machine's own, written in SPL; the machine plays this. A note into pieces (`copies`, the block run once a
+# piece): COUNT of them, or with HOW at 1 one a step; each GATE % of its piece long, their velocities shaped by
+# SHAPE: 0 FLAT, 1 FALLING, 2 RISING, 3 ACCENT FIRST.
+mangle SPLIT
+  about "EACH NOTE DIVIDED INTO REPEATS: A COUNT OF PIECES OR ONE A STEP, THEIR VELOCITIES SHAPED"
+  knob HOW = 0
+  knob COUNT = 2
+  knob SHAPE = 0
+  knob GATE = 80
+  n = pick(HOW, max(1, min(32, (len + 11) / 12)), max(2, min(8, COUNT)))
+  copies = n
+  shift = copy * len / n
+  len = max(1, len * max(10, min(100, GATE)) / (n * 100))
+  f = copy * 50 / max(1, n - 1)           # 0 to 50 over the pieces
+  g = pick(SHAPE == 1, 100 - f, pick(SHAPE == 2, 50 + f, pick(SHAPE == 3, pick(copy, 70, 100), 100)))
+  vel = max(1, (vel * g + 50) / 100)
+end

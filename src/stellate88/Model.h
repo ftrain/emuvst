@@ -437,9 +437,11 @@ extern const char* const FOLLOW_NAMES[4];
 // A mangle (section 4): its type and parameters by index (see MANGLES in Mangles.h and ui/model.js), and its text.
 constexpr int maxMangles = 8, mangleParams = 8;
 // MANGLER DESIGN's note microcode (docs/STELLATE88.md 49, MANGLER DESIGN): a USER mangle's program, the song's own (song.micro[i].nm).
-// Straight-line integer code, NOTE_MAX instructions [op, d, a, b, imm] at most, NOTE_REGS registers. A rewriter (REW)
-// runs once a note going past; a generator (GEN) once a step of the bar. The ops and inputs are Mangles.h's NoteOp, NoteIn.
-constexpr int NOTE_REGS = 16, NOTE_MAX = 32;
+// Straight-line integer code, NOTE_MAX instructions [op, d, a, b, imm] at most, NOTE_REGS registers (b NOTE_REGS: the
+// number imm, for an instruction with no other use of it). A rewriter (REW) runs once a note going past; a generator (GEN)
+// once a step of the bar; each again for every copy an EMIT asks for, NOTE_COPIES at most. The ops and inputs are
+// Mangles.h's NoteOp, NoteIn.
+constexpr int NOTE_REGS = 16, NOTE_MAX = 48, NOTE_COPIES = 32;
 struct NoteInstr { uint8_t op = 0, d = 0, a = 0, b = 0; int32_t imm = 0; };
 struct NoteProg { bool gen = false, ok = false; std::vector<NoteInstr> code; };
 struct MangleDef {
