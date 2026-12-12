@@ -729,7 +729,9 @@ interface S88SplApi {
   /** THE CONSOLE's: lines run one at a time, each keeping what the ones before it made */
   session(host: SplHost): { run(src: string): Promise<SplResult>; names(): string[]; funcs(): string[] };
   /** a block in a notation of its own (MANGLE NAME ... END): its reader, the lines into calls of a library's functions */
-  block(word: string, reader: { read(head: any[], lines: { line: number, text: string }[], line: number): { lib: string, calls: any[][] } }): void;
+  block(word: string, reader: { nests?: boolean, read(head: any[], lines: { line: number, text: string }[], line: number, text: string): { lib: string, calls: any[][] } }): void;
+  /** the names of SPL's functions of numbers */
+  NUMS: string[];
 }
 /** what a console keeps from line to line: names, functions, libraries loaded, the random source */
 interface SplSession { vars: Map<string, any>; defs: Record<string, any>; loaded: Set<string>; rng: number }
@@ -737,3 +739,7 @@ declare var S88Spl: S88SplApi;
 /** a mangle written in SPL (ui/os/core/spl-mangle.js, docs 55): a block of formulas read into MANGLER DESIGN's graph, and a graph written back as its block */
 interface S88MangleApi { READS: Record<string, string>; ENDS: string[]; FNS: Record<string, [string, number, number]>; read(name: string, makes: boolean, lines: { line: number, text: string }[], at: number): { name: string, about: string, makes: boolean, graph: MicroGraph }; calls(r: { name: string, about: string, makes: boolean, graph: MicroGraph }, spl?: string): any[][]; text(graph: MicroGraph, name: string, about?: string, defaults?: number[]): string[] }
 declare var S88Mangle: S88MangleApi;
+interface S88EffectRead { name: string; about: string; prog: MicroProg; knobs: string[]; lines: [string, number][]; states: [string, number][]; main: string[]; defs: string[] }
+interface S88EffectApi { FNS: Record<string, [number, number]>; READS: Record<string, number>; read(name: string, lines: { line: number, text: string }[], at: number, text?: string): S88EffectRead; from(src: string): S88EffectRead;
+  reference(r: S88EffectRead, inL: ArrayLike<number>, inR: ArrayLike<number>, o?: { knobs?: number[], sr?: number, bpm?: number }): string }
+declare var S88Effect: S88EffectApi;
