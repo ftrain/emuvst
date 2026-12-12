@@ -134,7 +134,9 @@ module.exports = (H, assert) => {
       const menu = K.menu; menu.set(menu.opts.findIndex(x => x.label === 'PHASER')); K.menu = null; H.frames(1);
       assert(M.song.micro.length === 1 && M.song.micro[0].name === 'PHASER', 'PHASER picked from it: opened');
       // each opened: it compiles at the insert's price, its knobs the insert's settings
+      const KEEP = ['PHASER', 'ECHO', 'TREMOLO', 'CHAOS VOCODER']; // (wanted below; the rest make room under the 64)
       for (const m of D) {
+        if (M.song.micro.length >= 60) { M.song.micro = M.song.micro.filter(p => KEEP.includes(p.name)); U.design.prog = 0; }
         const had = M.song.micro.findIndex(p => p.name === m.name);
         if (had >= 0) C.exec('design.prog', { value: had }); else C.exec('design.open', { value: at(m.name) });
         const p = M.song.micro[U.design.prog];
@@ -148,7 +150,6 @@ module.exports = (H, assert) => {
         const t = M.INSERT_TYPES.find(x => x.name === m.name), own = M.insertCost(M.song, M.insert({ type: m.name })); // (a CONVOLVER: its first impulse's length)
         assert(p.natives && p.natives[0] === m.name && p.cost >= own && p.cost <= own + 24, m.name + ': a native block at the insert\'s price (' + p.cost + ' for ' + own + ')');
         assert.deepStrictEqual(p.knobs, [0, 1, 2, 3].map(k => t.params[k] ? t.params[k].label.slice(0, 10) : 'P' + (k + 1)), m.name + '\'s knobs are its settings');
-        if (M.song.micro.length >= 60) break;
       }
       // the ECHO: a hand-written program, no patch to edit
       C.exec('design.prog', { value: M.song.micro.findIndex(p => p.name === 'ECHO') }); H.frames(1);
