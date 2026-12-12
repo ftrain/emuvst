@@ -169,9 +169,9 @@ songs.forEach(f => {
     if (!COLORS.includes(t.color)) err(tw, 'color ' + t.color);
     if (t.mode === 3) { if (!t.kit || t.kit.length !== 8) err(tw, 'a drum track wants a kit of 8'); else t.kit.forEach((p, k) => checkPatch(tw + ' pad ' + k, p)); }
     else checkPatch(tw, t.patch);
-    // programs (section 22): each a patch, or on a drum track a kit of 8
-    if (t.programs && (!Array.isArray(t.programs) || t.programs.length > 15)) err(tw, 'programs: a list of 0 to 15');
-    (t.programs || []).forEach((g, k) => { const gw = tw + ' program ' + (k + 1) + ' ' + g.name; if (t.mode === 3 && g.kit) { if (g.kit.length !== 8) err(gw, 'a kit of 8'); else g.kit.forEach((p, j) => checkPatch(gw + ' pad ' + j, p)); } else checkPatch(gw, g.patch); });
+    // sounds (section 22): each a patch, or on a drum track a kit of 8
+    if (t.sounds && (!Array.isArray(t.sounds) || t.sounds.length > 15)) err(tw, 'sounds: a list of 0 to 15');
+    (t.sounds || []).forEach((g, k) => { const gw = tw + ' sound ' + (k + 1) + ' ' + g.name; if (t.mode === 3 && g.kit) { if (g.kit.length !== 8) err(gw, 'a kit of 8'); else g.kit.forEach((p, j) => checkPatch(gw + ' pad ' + j, p)); } else checkPatch(gw, g.patch); });
     if (t.insert) err(tw, 'a single insert (inserts is a list now)');
     if (t.inserts && (!Array.isArray(t.inserts) || t.inserts.length > 3)) err(tw, 'inserts: a list of 0 to 3');
     (t.inserts || []).forEach(ins => checkInsert(tw, ins));
@@ -197,7 +197,7 @@ songs.forEach(f => {
   (s.scenes || []).forEach(sc => { if (ids.has(sc.id)) err(w, 'scene id twice ' + sc.id); ids.add(sc.id); if (sc.pats.length !== s.tracks.length) err(w, 'scene ' + sc.name + ': pats not ' + s.tracks.length); sc.pats.forEach((p, t) => { if (p >= 0 && !s.tracks[t].patterns[p]) err(w, 'scene ' + sc.name + ' pattern ' + p + ' on track ' + t); }); if (sc.prog && !(s.progs || []).some(q => q.id === sc.prog)) err(w, 'scene ' + sc.name + ': no sequence ' + sc.prog); });
   if (!Array.isArray(s.sections) || !s.sections.length) err(w, 'no sections');
   (s.sections || []).forEach((x, i) => { if (!ids.has(x.scene)) err(w, 'section ' + i + ': no scene ' + x.scene); if (!(x.bars >= 1)) err(w, 'section ' + i + ' bars');
-    (x.pc || []).forEach((v, t) => { if (t >= s.tracks.length || v < -1 || v > ((s.tracks[t] || {}).programs || []).length) err(w, 'section ' + i + ': program change ' + v + ' on track ' + t); }); });
+    (x.pc || []).forEach((v, t) => { if (t >= s.tracks.length || v < -1 || v > ((s.tracks[t] || {}).sounds || []).length) err(w, 'section ' + i + ': sound change ' + v + ' on track ' + t); }); });
   (s.progs || []).forEach(q => q.chords.forEach((c, i) => { if (!c.deg && !c.root) err(w, 'sequence ' + q.name + ' chord ' + i + ': no degree or root'); if (!(c.beats > 0)) err(w, 'sequence ' + q.name + ' chord ' + i + ': beats'); }));
   (s.fx || []).forEach((x, i) => checkFx(w + ' fx ' + i, x));
   checkOrder(w, s.fxOrder);

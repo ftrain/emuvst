@@ -121,6 +121,9 @@ module.exports = (H, assert) => {
       assert(U.course.shown === 'example' && !U.course.open && H.hit('course.sCard'), 'SHOW: NOTES, the strip');
       lints('LO-RES NOTES with the strip');
       tapId('course.sCard'); tapId('course.skip'); await H.until(() => A.course().at === 1); H.frames(1); assert(A.course().at === 1, 'SKIP by touch');
+      // the last phase: its way on, DONE, fits a fifth of the foot
+      while (A.course().at < A.course().phases - 1) await C.exec('course.skip', {});
+      U.course.open = 1; H.frames(2); assert(H.hit('course.next'), 'the card at the last phase'); lints('the LO-RES card at the last phase');
     } finally { if (A.course()) C.exec('course.stop', {}); U.lo.card = ''; C.exec('transport.stop', {}); C.exec('view.lores', { on: 0 }); H.frames(2); A.setSong(start); H.frames(1); }
   };
   T['course: progress kept between visits: passed and skipped, where it was left; the list says it; RESUME goes back there, one undo step; BACK from there; FORGET'] = async () => {

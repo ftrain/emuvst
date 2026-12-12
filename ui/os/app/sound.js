@@ -134,15 +134,15 @@ C.defs('sound', [
   { id: 'menu.padSound', args: { open: 'fn?' }, label: 'PAD SOUND', short: 'PAD SOUND', icon: 'oDRUM', requires: ['drum'], tip: () => 'Load a drum sound into pad ' + (U.pad + 1), gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'sound.init', args: {}, label: 'INIT', short: 'INIT', icon: 'init', tip: c => c.drum ? 'Reset this pad to a plain saw' : 'Reset to a plain saw', gen: () => ({}),
     run: c => { const p = D.initPatch(); if (c.drum) p.note = (patchOf(c) || /** @type {Partial<Patch>} */ ({})).note || 36 + U.pad; Host.say('Init ' + (c.drum ? 'pad ' + (U.pad + 1) : c.tr.name)); return [O.set(PP(c), p)]; } },
-  { id: 'menu.programs', args: { open: 'fn?' }, label: 'TRACK SOUNDS', icon: 'pSound', tip: 'Other sounds this track can switch to where a section starts', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'program.keep', args: {}, label: 'ADD A TRACK SOUND', icon: 'plus', when: c => !!c.tr && ((c.tr.programs || []).length < (M.MAX_PROGRAMS || 15)), tip: 'Add a copy of this sound to the track, then change it: a section can switch back',
-    gen: () => ({}), run: c => E.keepProgram(c.s, c.t) },
-  { id: 'program.edit', args: { p: 'int' }, label: (c, a) => { const pr = (c.tr.programs || [])[a.p - 1]; return pr ? 'EDIT SOUND ' + (a.p + 1) + ' · ' + pr.name : 'EDIT A TRACK SOUND'; }, icon: 'pSound', when: (c, a) => !!(c.tr.programs || [])[a.p - 1],
+  { id: 'menu.sounds', args: { open: 'fn?' }, label: 'TRACK SOUNDS', icon: 'pSound', tip: 'Other sounds this track can switch to where a section starts', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'sound.add', args: {}, label: 'ADD A TRACK SOUND', icon: 'plus', when: c => !!c.tr && ((c.tr.sounds || []).length < (M.MAX_SOUNDS || 15)), tip: 'Add a copy of this sound to the track, then change it: a section can switch back',
+    gen: () => ({}), run: c => E.addSound(c.s, c.t) },
+  { id: 'sound.edit', args: { p: 'int' }, label: (c, a) => { const pr = (c.tr.sounds || [])[a.p - 1]; return pr ? 'EDIT SOUND ' + (a.p + 1) + ' · ' + pr.name : 'EDIT A TRACK SOUND'; }, icon: 'pSound', when: (c, a) => !!(c.tr.sounds || [])[a.p - 1],
     tip: 'Bring this sound to the front to edit it. The song still plays the same',
-    gen: (c, r) => { const n = (c.tr.programs || []).length; return n ? { p: 1 + rnd(r, n) } : null; }, run: (c, a) => E.editProgram(c.s, c.t, a.p) },
-  { id: 'program.remove', args: { p: 'int' }, label: (c, a) => { const pr = (c.tr.programs || [])[a.p - 1]; return pr ? 'REMOVE SOUND ' + (a.p + 1) + ' · ' + pr.name : 'REMOVE A TRACK SOUND'; }, icon: 'trash', when: (c, a) => !!(c.tr.programs || [])[a.p - 1],
+    gen: (c, r) => { const n = (c.tr.sounds || []).length; return n ? { p: 1 + rnd(r, n) } : null; }, run: (c, a) => E.editSound(c.s, c.t, a.p) },
+  { id: 'sound.remove', args: { p: 'int' }, label: (c, a) => { const pr = (c.tr.sounds || [])[a.p - 1]; return pr ? 'REMOVE SOUND ' + (a.p + 1) + ' · ' + pr.name : 'REMOVE A TRACK SOUND'; }, icon: 'trash', when: (c, a) => !!(c.tr.sounds || [])[a.p - 1],
     tip: 'Remove this track sound. The sections that chose it keep the sound before',
-    gen: (c, r) => { const n = (c.tr.programs || []).length; return n ? { p: 1 + rnd(r, n) } : null; }, run: (c, a) => E.removeProgram(c.s, c.t, a.p) },
+    gen: (c, r) => { const n = (c.tr.sounds || []).length; return n ? { p: 1 + rnd(r, n) } : null; }, run: (c, a) => E.removeSound(c.s, c.t, a.p) },
   { id: 'sound.keep', args: {}, label: 'SAVE', short: 'SAVE', icon: 'save', tip: 'Save this sound to the library as a user preset', prompt: { title: 'SAVE AS A USER PRESET', text: 'A name for the user preset:', value: c => patchIn(c).name, max: 14 }, gen: (c, r) => ({ value: 'MINE ' + rnd(r, 99) }),
     run: (c, a) => L.saveUser('patches', a.value, { name: a.value, cat: c.drum ? 'DRUM' : 'USER', patch: A.clone(Object.assign({}, patchOf(c), { name: a.value })) }).then(() => { Host.say('Saved ' + a.value + ' as a user preset'); return null; }) },
   { id: 'track.mode', args: { v: 'int' }, label: 'TRACK KIND', noIcon: 'its label', short: (c, a) => ['POLY', 'MONO', 'DRUMS', 'AUDIO'][a.v], icon: (c, a) => ['mPOLY', 'mMONO', 'mDRUMS', 'mAUDIO'][a.v], on: (c, a) => c.tr.mode === [0, 1, 3, 4][a.v] || (a.v === 1 && c.tr.mode === 2),
@@ -230,16 +230,16 @@ C.defs('sound', [
       const ops = [O.set(PP(c).concat('ops', a.k, 'sample'), v)];
       return A.isResynth(opOf(c, a.k)) ? rsOps(c, a.k, a.group).then(more => ops.concat(more)) : ops; } }, // (57.8: ADD on RESYNTH analyses the sample it is given, and keeps it)
   // ADD RESYNTH kept (spec 57.8): the sample analysed once by the engine and kept in the operator (`rs`), played from there
-  { id: 'op.resynth', args: { k: 'int' }, label: 'ANALYSE', icon: 'T_ADD', when: (c, a) => A.isResynth(opOf(c, a.k)) && D.sampleLabel(opOf(c, a.k)) !== 'NONE',
+  { id: 'op.resynth', args: { k: 'int' }, label: 'ANALYSE', icon: 'T_ADD', when: (c, a) => A.isResynth(opOf(c, a.k)) && hasSample(opOf(c, a.k)),
     whyNot: (c, a) => A.isResynth(opOf(c, a.k)) ? 'Choose its sample first' : 'An ADD operator on RESYNTH',
     tip: (c, a) => ((opOf(c, a.k) || {}).rs ? 'Analyse the sample again: the partials as it has them, edits gone' : 'Keep the sample\'s partials with the song, to edit. Until then, found as it plays'),
     gen: (c, r) => ({ k: rnd(r, 4) }), needs: c => { const k = U.op | 0, o = opOf(c, k), gs = D.sampleGroups();
-      return !o || o.type !== 'ADD' ? ['op.kind', { k, type: 'ADD' }] : (o.wave | 0) !== 1 ? ['op.value', { k, key: 'wave', value: 1 }] : D.sampleLabel(o) === 'NONE' && gs.length ? ['op.sample', { k, group: gs[0].group }] : null; },
+      return !o || o.type !== 'ADD' ? ['op.kind', { k, type: 'ADD' }] : (o.wave | 0) !== 1 ? ['op.value', { k, key: 'wave', value: 1 }] : !hasSample(o) && gs.length ? ['op.sample', { k, group: gs[0].group }] : null; },
     run: (c, a) => rsOps(c, a.k, D.sampleLabel(opOf(c, a.k))) },
   { id: 'op.rsPartial', args: { h: 'int', k: 'int', value: 'int' }, label: 'A PARTIAL FOUND', noIcon: 'drawn', when: (c, a) => A.isResynth(opOf(c, a.k)) && !!opOf(c, a.k).rs && a.h >= 0 && a.h <= 16,
     whyNot: 'ANALYSE its sample first',
     tip: (c, a) => a.h === 16 ? 'The noise found between the partials, how loud' : 'A partial found in the sample: how loud at its loudest, its own envelope kept',
-    gen: (c, r) => ({ k: U.op, h: rnd(r, 17), value: rnd(r, 101) }), needs: c => C.when('op.resynth', { k: U.op | 0 }) ? ['op.resynth', { k: U.op | 0 }] : null,
+    gen: (c, r) => ({ k: U.op, h: rnd(r, 17), value: rnd(r, 101) }), needs: c => { const r = C.get('op.resynth'); return C.when('op.resynth', { k: U.op | 0 }) ? ['op.resynth', { k: U.op | 0 }] : r && r.needs ? r.needs(c) : null; }, // (ANALYSE, or what ANALYSE wants first)
     run: (c, a) => { const rs = /** @type {Resynth} */ (opOf(c, a.k).rs), v = clamp(Math.round(a.value), 0, 100), at = PP(c).concat('ops', a.k, 'rs');
       if (a.h === 16) return rs.n === v ? [] : [O.set(at.concat('n'), v)];
       const was = A.rsPeak(rs, a.h); if (Math.abs(was - v) < 0.05) return [];
@@ -250,6 +250,8 @@ C.defs('sound', [
 A.isResynth = (/** @type {Operator | null | undefined} */ o) => !!o && o.type === 'ADD' && (o.wave | 0) === 1;
 A.rsPeak = (/** @type {Resynth} */ rs, /** @type {number} */ h) => rs.a.reduce((m, f) => Math.max(m, f[h] || 0), 0);
 // the sample analysed by the engine (M.resynthOf), set into the operator; nothing when the engine has no such sample
+// (an operator with a sample to analyse: one named, not NONE nor the empty name a new ADD operator has)
+const hasSample = (/** @type {Partial<Operator> | null | undefined} */ o) => { const l = D.sampleLabel(o); return !!l && l !== 'NONE'; };
 const rsOps = async (/** @type {CommandCtx} */ c, /** @type {number} */ k, /** @type {string} */ group) => {
   const rs = M.resynthOf ? await M.resynthOf(group) : null;
   if (!rs || !Array.isArray(rs.a) || !rs.a.length) { Host.say('No partials found in ' + group); return []; }

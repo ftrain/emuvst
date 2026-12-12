@@ -452,7 +452,7 @@ Json migrateV4(const Json& in) {
             const bool drums = tr["mode"].integer(0) == MODE_DRUMS;
             if (Json* p = tr.find("patch"); p && p->isObject()) opChainsV4(*p, drums);
             if (Json* kit = tr.find("kit"); kit && kit->isArray()) for (auto& p : kit->items()) if (p.isObject()) opChainsV4(p, true);
-            if (Json* pr = tr.find("programs"); pr && pr->isArray())
+            if (Json* pr = tr.find("sounds"); pr && pr->isArray())
                 for (auto& g : pr->items()) {
                     if (!g.isObject()) continue;
                     if (Json* p = g.find("patch"); p && p->isObject()) opChainsV4(*p, drums);

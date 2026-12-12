@@ -20,12 +20,12 @@ interface Lane { dst: string; vals: number[]; play?: string; on?: number; shape?
 interface SubVar { rep: number; notes: Note[] }
 interface Sub { s: number; len: number; lo: number; hi: number; sel?: number; vars: SubVar[] }
 interface Pattern { name: string; len: number; notes: Note[]; mangles: Mangle[]; lanes: Lane[]; subs?: Sub[] }
-interface Program { name: string; patch?: any; kit?: any[] | null }
+interface Sound { name: string; patch?: any; kit?: any[] | null }
 interface Track {
   name: string; color?: string; mode: number; patch?: any; kit?: any[] | null; lyric?: string; word?: number;
   level?: number; pan?: number; width?: number; sends?: number[]; mute?: number; solo?: number; padMute?: number; padSolo?: number;
   patterns: Pattern[]; cur?: number; div?: number; groove?: number; human?: number; snap?: number; midiCh?: number; midiPort?: number; midiOutCh?: number; midiLocal?: number; follow?: string;
-  insert?: any; inserts?: any[]; decay?: number; dac?: string; tuning?: any; para?: string; paraTrig?: string; place?: Partial<PlaceSettings>; role?: string; programs?: Program[];
+  insert?: any; inserts?: any[]; decay?: number; dac?: string; tuning?: any; para?: string; paraTrig?: string; place?: Partial<PlaceSettings>; role?: string; sounds?: Sound[];
   lang?: string; wordsFrom?: number; eq?: any; out?: number; sendPre?: number[]; phase?: number; vid?: number; clips?: any[];
 }
 interface Scene { id: string; name?: string; pats: number[]; padMute?: number[]; color?: string; lanes?: Lane[]; prog?: string }
@@ -91,7 +91,7 @@ interface S88NamesApi {
 /** ui/os/doc/fold.js: window.S88Fold */
 interface S88FoldApi { fold<T extends RawSong | null | undefined>(s: T): T; MAX: number }
 /** what the fold-down did to a song (song.fold) */
-interface FoldReport { name: string; how: string; into: string; program?: number }
+interface FoldReport { name: string; how: string; into: string; sound?: number }
 
 /** an undo step (store.js): the ops, and the ops that undo them */
 interface HistoryEntry { label: string; ops: Op[]; inv: Op[]; merge?: string | null; inPlace?: boolean }
@@ -140,11 +140,11 @@ interface S88EditsApi {
   removeTrack(s: Song, i: number): Op[];
   duplicateTrack(s: Song, i: number): Op[];
   moveTrack(s: Song, from: number, to: number): Op[];
-  // programs
+  // track sounds
   setPc(s: Song, k: number, t: number, v: number): Op[];
-  keepProgram(s: Song, t: number): Op[];
-  editProgram(s: Song, t: number, p: number): Op[];
-  removeProgram(s: Song, t: number, p: number): Op[];
+  addSound(s: Song, t: number): Op[];
+  editSound(s: Song, t: number, p: number): Op[];
+  removeSound(s: Song, t: number, p: number): Op[];
   // patterns
   pattern3(q: any): Pattern;
   newPattern(name: string, len: number): Pattern;

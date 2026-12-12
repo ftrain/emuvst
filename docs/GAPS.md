@@ -1,0 +1,104 @@
+# Gaps to close
+
+What the last round of work left open, by area. Each line is a job: what is missing, where it lives, what closes it.
+Struck from here when it lands (and the spec says so). Written 2026-12-12.
+
+## Timing and latency
+
+- **Delay compensation, the rest of the machine.** PDC (Pdc.h, Engine::pdcPlan) lines up the mix and shifts the
+  video. Still late or early by the PDC delay: the metronome click, AUDIO track recording (section 44), MIDI out
+  against the delayed audio, the HI-RES transport and ARRANGE playhead, the meters. Close: each reads `M.lateSteps`
+  or the engine's total and shifts by it; a test per path.
+- **The looper and the interface's round trip.** A loop sits late by the audio interface's input+output latency.
+  Close: read the host's/browser's reported input latency (AudioContext.baseLatency, outputLatency; the plugin's
+  host values) and record that much earlier; a setting to trim it by hand.
+- **The looper's input is not heard through the machine** (no monitoring). Close: a MONITOR switch that sends the
+  input to the selected loop's route, with PDC.
+- **Loops are not in the song or the plugin's state until KEEP.** Close: loops saved with the song (as takes) and in
+  the plugin state; KEEP stays the way to make one a clip.
+- **The looper has one layer of undo.** Close: a short stack (8 layers) within the memory budget.
+
+## MIDI
+
+- **The native machine (IO-88) sends no MIDI out.** Close: MidiOut's events to the native host's MIDI ports.
+- **No channel or poly pressure out.** Close: send both from the tracks' pressure and the zones.
+- **The zones' keys are not forwarded as played**, only the tracks' notes. Close: a THRU per zone.
+- **MIDI clock in works in the browser only.** The plugin follows its host. Close: decide whether the native
+  machine follows MIDI clock (it should), and wire it.
+- **A negative per-port offset is treated as 0 in the plugin.** Close: delay everything else instead.
+- **The plugin builds of MIDI out, PDC and FM were never compiled** (the plugin targets do not configure on Linux).
+  Close: build and run them on a Mac or Windows host; fix what breaks.
+
+## FM (FM6, FM4)
+
+- **Never heard against the originals.** Close: render a set of our own test voices on the reference hardware or a
+  trusted emulator, compare spectra and envelopes, tune the tables.
+- **FM6's pitch-EG tables are a reconstruction; its AM depth an estimate.** Close: measure and fix.
+- **FM4's envelope, waves and fixed/fine frequency are approximations; its pitch EG is stored but not played.**
+  Close: measure; play the pitch EG.
+- **The LFO is per voice, not one for the instrument.** Close: a shared LFO per track for these kinds.
+- **No 32-slot bank editor**; a bank goes to presets. Close: a bank page (load, reorder, rename, send, save).
+- **Performance / multi-voice data beyond a voice's additional message is not read.** Close: read and write it.
+
+## CHIP
+
+- **The console mix is across one sound's operators, not across tracks.** Close: a CONSOLE bus a track can join.
+- **Noise is clocked from the note, not a period table.** Close: the noise period tables of each style.
+- **The stepped triangle and wave RAM are not band-limited.** Close: an option (off by default: the alias is the
+  sound) using minBLEP steps.
+
+## Microcode
+
+- **No board nodes for the newer instructions** (BSIDE, BCLOCK, the vectors, DLOOP, BUP/BDOWN, TREAD, the frame
+  ops' details). CHAOS VOCODER is hand-assembled, 6 instructions under the limit. Close: nodes for each, and the
+  vocoder rebuilt from them.
+- **A CONV whose impulse is a sample plays silence outside a song** (resolveSamples). Close: resolve from the
+  library outside a song too.
+- **Factory designs not written: OTA, FUZZ (2x), FOLD.** Close: write them.
+- **The DELAY timed by a knob reads the knob before it is computed** (micro.js): TAPE DELAY's TIME is wrong.
+  Being fixed in the current merge.
+- **Frame ops priced under their measured cost** (FFT, IFFT at 2048; CURVE, FREEZE, ROBOT). Being fixed in the
+  current merge.
+- **Plan steps 1k-1s** (docs/PLAN-MICROCODE-SPL.md): per-sample regions, compile-time structure, larger programs,
+  factory designs compiled to C++, the library's remaining items, events in audio programs, any rate per region,
+  export.
+
+## SPL
+
+- **5d2, SPL to audio microcode,** against the compiler's IR and `numeric()`.
+- **5e, the composer in SPL,** now that SPL is fast.
+- **The tokenizer** is most of a one-off run's time. Close if it matters.
+- **The SPL view of a mangle shows the design written back, not the script with its comments.**
+- **A forked ECHO's PITCH knob only goes down 12 semitones; ECHO's spacing assumes 4/4.**
+
+## Samples and vintage
+
+- **An ERA applies only when picked**, not on import. Close: an import setting.
+- **A library sample's loop cannot be moved**, so the finder only shows points. Close: a per-song loop override.
+
+## Library ports
+
+- **No insert presets for the seven new inserts** (they need loudness trims by s88level). Close: presets, levelled.
+- **The items waiting for 1k:** hand-written zero-delay filters, wave-digital circuits, short combs/allpasses and
+  plucked strings, fractional-delay allpass and dispersion, dynamic smoothing, adaptive filters.
+
+## Names and words
+
+- **"program" means code only.** Done: a track's other sounds are `tracks[i].sounds` (engine `Track::sounds`,
+  commands `menu.sounds`, `sound.add`, `sound.edit`, `sound.remove`). Left: the section key `pc` and `section.pc`
+  (a sound change); the GM card's data still lists its `programs` (the MIDI term).
+- **WORDS shows the picked track's first line while stopped.** Done (`vid.firstLine`).
+
+## Content and checks already failing (not from this round)
+
+- **SCHOLA's level** reads -22.0 LUFS, outside tolerance.
+- **check_content: 33 patch-content errors.**
+- **s88mixdesk "the new destinations appended"**: fails on the base; being looked at in the current merge.
+
+## Outside the code
+
+- **Internet Archive samples and impulses for the audio library.** archive.org is not reachable from the cloud
+  sessions; run the fetch from a local machine (or allow archive.org in the environment's network settings).
+- **The GitHub Pages deploy** runs by hand (Actions > "Web app to GitHub Pages"); the workflow must be on the default
+  branch for a dispatch from the API.
+- **The gate** runs once the current merges land, when asked.

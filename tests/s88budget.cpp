@@ -1,5 +1,5 @@
-// The budget (docs/STELLATE88.md section 22). Checks: eight tracks at most (a song of more loads folded: PADS, PROGRAM,
-// DROPPED, as tests/fixtures/fold says, which the JS kernel's fold must agree with); a program change switches a track's
+// The budget (docs/STELLATE88.md section 22). Checks: eight tracks at most (a song of more loads folded: PADS, SOUND,
+// DROPPED, as tests/fixtures/fold says, which the JS kernel's fold must agree with); a sound change switches a track's
 // sound where its section starts, chased on a locate, and a looped scene plays its first section's; the pool: a note
 // past it takes the least audible voice anywhere, the track it came from counted (the screen flashes it), and EXPANDED
 // doubles it; RAM: what is made on the machine fits in it, or is cut short, or refused; every demo song fits the pool;
@@ -115,61 +115,61 @@ int main(int argc, char** argv) {
         bool pads = false;
         for (const auto& r : out["fold"].items()) pads = pads || r["how"].str("") == "PADS";
         check(pads, "a drum track folds onto another kit's free pads");
-        // PROGRAM: river11's RISER plays on another track as a program, its sections changing to it and back
+        // SOUND: river11's RISER plays on another track as one of its sounds, its sections changing to it and back
         const Json rv = foldTracks(parsed(readFile(tests + "/fixtures/fold/river11.json")));
         int progs = 0, pcs = 0;
-        for (const auto& t : rv["tracks"].items()) progs += int(t["programs"].size());
+        for (const auto& t : rv["tracks"].items()) progs += int(t["sounds"].size());
         for (const auto& x : rv["sections"].items()) pcs += x["pc"].isArray() ? 1 : 0;
-        check(progs > 0 && pcs >= 2, "a track that rests where another plays folds onto it as a program, with program changes");
+        check(progs > 0 && pcs >= 2, "a track that rests where another plays folds onto it as a sound, with sound changes");
         // a song of 8 comes back as it is
         const Json eight = parsed(readFile(ui + "/songs/river.json"));
         check(foldTracks(eight).dump() == eight.dump(), "a song of eight tracks is not folded");
     }
 
-    // ---- program change: track 0 plays a saw in section 1 (bars 0-1) and program 1 (silent) in section 2 (bars 2-3)
+    // ---- sound change: track 0 plays a saw in section 1 (bars 0-1) and sound 1 (silent) in section 2 (bars 2-3)
     if (rest) {
         Rig r;
         r.studio.loadLibrary(meta, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
         const std::string notes = "{\"s\":0,\"n\":60,\"l\":4,\"v\":100},{\"s\":8,\"n\":64,\"l\":4,\"v\":100}";
-        const std::string progs = ",\"programs\":[{\"name\":\"QUIET\",\"patch\":" + patch(0) + "}]";
+        const std::string progs = ",\"sounds\":[{\"name\":\"QUIET\",\"patch\":" + patch(0) + "}]";
         const std::string s = songOf(track("A", patch(1), notes, progs) + "," + track("B", patch(1), notes),
             "[{\"id\":\"s1\",\"name\":\"ONE\",\"pats\":[0,0]},{\"id\":\"s2\",\"name\":\"TWO\",\"pats\":[0,0]}]",
             "[{\"scene\":\"s1\",\"bars\":2},{\"scene\":\"s2\",\"bars\":2,\"pc\":[1]},{\"scene\":\"s1\",\"bars\":2,\"pc\":[0]}]");
-        check(r.studio.setSong(s), "a song with a program and program changes loads");
+        check(r.studio.setSong(s), "a song with a track sound and sound changes loads");
         const Song sg = songFromJson(parsed(s));
-        check(sg.secProg.size() == 3 && sg.secProg[0][0] == 0 && sg.secProg[1][0] == 1 && sg.secProg[2][0] == 0 && sg.sceneProg[1][0] == 1, "the programs per section, chased; a scene's as its first section's");
+        check(sg.secSound.size() == 3 && sg.secSound[0][0] == 0 && sg.secSound[1][0] == 1 && sg.secSound[2][0] == 0 && sg.sceneSound[1][0] == 1, "the sounds per section, chased; a scene's as its first section's");
         r.run(4);
         r.studio.setTransport(1, -1, -1, -1);
         r.studio.command({ Command::Play });
         r.reset(); r.run(barBlocks(120, 1.8));
         const double a1 = r.peak[0], b1 = r.peak[1];
-        const int p1 = r.e().status().prog[0];
+        const int p1 = r.e().status().snd[0];
         r.run(barBlocks(120, 0.4)); // (over the boundary: the saw's release)
         r.reset(); r.run(barBlocks(120, 1.5));
         const double a2 = r.peak[0], b2 = r.peak[1];
-        const int p2 = r.e().status().prog[0];
+        const int p2 = r.e().status().snd[0];
         r.run(barBlocks(120, 0.6));
         r.reset(); r.run(barBlocks(120, 1.5));
         const double a3 = r.peak[0];
-        const int p3 = r.e().status().prog[0];
-        std::printf("     track A: %.3f (program %d), %.4f (program %d), %.3f (program %d); track B %.3f, %.3f\n", a1, p1, a2, p2, a3, p3, b1, b2);
+        const int p3 = r.e().status().snd[0];
+        std::printf("     track A: %.3f (sound %d), %.4f (sound %d), %.3f (sound %d); track B %.3f, %.3f\n", a1, p1, a2, p2, a3, p3, b1, b2);
         check(p1 == 0 && a1 > 0.05 && b1 > 0.05, "section 1: the track's own sound");
-        check(p2 == 1 && a2 < 1e-3 && b2 > 0.05, "section 2: its program 1 (silent), the other track as it was");
+        check(p2 == 1 && a2 < 1e-3 && b2 > 0.05, "section 2: its sound 1 (silent), the other track as it was");
         check(p3 == 0 && a3 > 0.05, "section 3: back to its own sound");
         r.studio.command({ Command::Stop });
         r.run(20);
-        // a locate into section 2 chases its program change
+        // a locate into section 2 chases its sound change
         r.studio.command({ Command::Locate, 2 });
         r.studio.command({ Command::Play });
         r.reset(); r.run(barBlocks(120, 1.2));
-        check(r.e().status().prog[0] == 1 && r.peak[0] < 1e-3, "PLAY from section 2: its program, chased");
+        check(r.e().status().snd[0] == 1 && r.peak[0] < 1e-3, "PLAY from section 2: its sound, chased");
         r.studio.command({ Command::Stop });
         r.run(20);
-        // a scene looped plays its program as its first section does
+        // a scene looped plays its sound as its first section does
         r.studio.launchScene(1);
         r.studio.command({ Command::Play });
         r.reset(); r.run(barBlocks(120, 1.2));
-        check(r.e().status().prog[0] == 1 && r.peak[0] < 1e-3, "scene TWO looped: program 1, as in the song");
+        check(r.e().status().snd[0] == 1 && r.peak[0] < 1e-3, "scene TWO looped: sound 1, as in the song");
         r.studio.command({ Command::Stop });
     }
 

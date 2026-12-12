@@ -24,7 +24,7 @@ const OpLayer* Engine::liveLayer(int t, int lay) const {
     if (lay < 0 || lay >= maxLayers) return nullptr;
     const Track& tr = cur->song.tracks[size_t(t)];
     if (tr.mode == MODE_DRUMS) return nullptr;
-    const auto& Ls = tr.layersOf(trk[size_t(t)].prog);
+    const auto& Ls = tr.layersOf(trk[size_t(t)].snd);
     return lay < int(Ls.size()) ? &Ls[size_t(lay)] : nullptr;
 }
 
@@ -151,7 +151,7 @@ void Engine::liveInTo(int t, int lay, int note, int vel, uint64_t at) {
 void Engine::liveUp(int t, int note, uint64_t at, int rvel) {
     if (cur == nullptr || t < 0 || t >= numTracks) return;
     liveUpTo(t, -1, note, at, rvel);
-    for (int j = 0; j < maxLayers; ++j) liveUpTo(t, j, note, at, rvel); // (every layer: a key down before a program change comes up after it)
+    for (int j = 0; j < maxLayers; ++j) liveUpTo(t, j, note, at, rvel); // (every layer: a key down before a sound change comes up after it)
 }
 
 void Engine::liveUpTo(int t, int lay, int note, uint64_t at, int rvel) {

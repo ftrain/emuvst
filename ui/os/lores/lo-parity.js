@@ -90,7 +90,8 @@ LO.parity = () => {
 // how to get to a page by touch: the commands a finger runs, in order (the touch walk follows them)
 LO.navTo = (key, view) => {
   const p = LO.page(key); if (!p) return [];
-  const steps = /** @type {LoStep[]} */ (p.tab === 'more' ? [['lo.tab', { tab: 'more' }], ['lo.card', { card: key }]] : [['lo.tab', { tab: key }]]);
+  // (MORE's own list is no card of it, lo.card '': its rows, ABOUT and the start-up setting, are under the cards)
+  const steps = /** @type {LoStep[]} */ (p.tab === 'more' ? [['lo.tab', { tab: 'more' }], ['lo.card', { card: key === 'more' ? '' : key }]] : [['lo.tab', { tab: key }]]);
   const vw = view && p.views ? p.views.find(v => v.key === view) : null;
   // (a linked view is reached from a button of its parent view: the parent first, unless the finger is there already)
   if (vw && vw.linked && vw.parent && LO.viewOf(key) !== view) steps.push(['lo.view', { page: key, v: vw.parent }]);
@@ -103,6 +104,7 @@ LO.navTo = (key, view) => {
 const TABLE = [['op.kind', { type: 'TABLE' }], ['table.newCube', {}], ['table.use', {}]], LEG = TABLE.concat([['morph.aimPoint', {}]]);
 const CHORD = [['chord.add', {}], ['chord.select', {}]]; // (a chord to open)
 const DRUM = { track: 'drum' }, MONO = { track: 'mono' }, PITCHED = { track: 'pitched' }; // (the third: the kind of track it is done on)
+const RESYNTH = [['op.select', { k: 0 }, PITCHED], ['op.kind', { k: 0, type: 'ADD' }, PITCHED], ['op.value', { k: 0, key: 'wave', value: 1 }, PITCHED]];
 const ALL = [['roll.draw', {}, PITCHED], ['note.add', {}, PITCHED], ['sel.all', {}, PITCHED]], SUB = [['roll.sub', {}, PITCHED], ['sub.add', {}, PITCHED]], REC = [['perform.record', {}], ['perform.gesture', {}]];
 LO.PATHS = Object.assign(LO.PATHS || {}, {
   'morph.aimPoint': TABLE, 'morph.from': TABLE, 'morph.point': LEG, 'morph.leg': LEG, 'morph.time': LEG, 'morph.sync': LEG, 'morph.delLeg': LEG,
@@ -110,7 +112,7 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   'pad.mute': [['lo.tool', { value: 5 }, DRUM]], 'pad.solo': [['lo.tool', { value: 6 }, DRUM]],
   'preset.delete': [['sound.keep', {}], ['presets.kind', { v: 0 }]], 'edit.redo': [['edit.undo', {}]], 'drv.preset': [['drv.remove', {}]], 'drum.sound': [['lo.view', { page: 'notes', v: 'track' }, DRUM]],
   'chord.dup': CHORD, 'chord.remove': CHORD, 'chord.suggest': CHORD, 'chord.close': CHORD, 'chord.deg': CHORD, 'chord.root': CHORD, 'chord.q': CHORD, 'chord.inv': CHORD, 'chord.bass': CHORD, 'chord.beats': CHORD,
-  'note.remove': [['roll.draw', {}, PITCHED], ['note.add', {}, PITCHED]], 'program.edit': [['program.keep', {}]], 'program.remove': [['program.keep', {}]], 'section.pc': [['program.keep', {}]],
+  'note.remove': [['roll.draw', {}, PITCHED], ['note.add', {}, PITCHED]], 'sound.edit': [['sound.add', {}]], 'sound.remove': [['sound.add', {}]], 'section.pc': [['sound.add', {}]],
   'cell.pad': [['track.remove', {}], ['track.add', { mode: 3 }]], // (a drum track's: the TRACK view on one)
   'step.tie': [['lo.tool', { value: 0 }, MONO]], 'step.slide': [['lo.tool', { value: 1 }, MONO]], 'step.accent': [['lo.tool', { value: 2 }, MONO]], 'step.pitch': [['lo.view', { page: 'notes', v: 'steps' }, MONO]], 'step.gate': [['lo.view', { page: 'notes', v: 'steps' }, MONO]],
   'drum.accent': [['lo.tool', { value: 0 }, DRUM], ['drum.hit', {}, DRUM], ['lo.tool', { value: 1 }, DRUM]], 'drum.accentStep': [['lo.tool', { value: 0 }, DRUM], ['drum.hit', {}, DRUM], ['lo.tool', { value: 2 }, DRUM]], 'drum.velocity': [['lo.tool', { value: 0 }, DRUM], ['drum.hit', {}, DRUM], ['lo.tool', { value: 3 }, DRUM]],
@@ -121,9 +123,9 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   'mod.src': [['mod.add', {}]], 'mod.dst': [['mod.add', {}]], 'mod.group': [['mod.add', {}]], 'mod.amt': [['mod.add', {}]], 'mod.remove': [['mod.add', {}]],
   'mix.slot': [['insert.add', {}]], 'insert.bypass': [['insert.add', {}]], 'insert.copy': [['insert.add', {}]], 'insert.move': [['insert.add', {}], ['insert.add', {}]], 'insert.type': [['insert.add', {}]],
   'fx.div': [['lo.fx', { k: 0 }], ['fx.type', { k: 0, value: 5 }], ['fx.sync', { k: 0 }]], 'table.moveFrame': [['op.kind', { type: 'TABLE' }], ['table.new', {}], ['table.addFrame', {}], ['table.frame', { f: 0 }]],
-  'insert.mix': [['insert.add', {}]], 'insert.mode': [['insert.add', { type: 'MULTIMODE' }]],
+  'insert.mix': [['insert.add', {}]], 'insert.mode': [['insert.remove', {}], ['insert.add', { type: 'MULTIMODE' }]],
   // the vintage sample path (section 62): a SAMPLE operator first; FIR ECHO's taps
-  'insert.fir': [['insert.add', { type: 'FIR ECHO' }]], 'sample.era': [['op.kind', { type: 'SAMPLE' }]], 'sample.interp': [['op.kind', { type: 'SAMPLE' }]],
+  'insert.fir': [['insert.remove', {}], ['insert.add', { type: 'FIR ECHO' }]], 'sample.era': [['op.kind', { type: 'SAMPLE' }]], 'sample.interp': [['op.kind', { type: 'SAMPLE' }]],
   'sample.codec': [['op.kind', { type: 'SAMPLE' }]], 'sample.loopFind': [['sample.audition', {}]], 'sample.loopNext': [['sample.audition', {}], ['sample.loopFind', {}]],
   // the MXA-88 desk (section 35): a GROUP made first; a keyed insert; a pad's strip on a drum track; a mix kept as A
   'group.remove': [['group.add', {}]], 'group.rename': [['group.add', {}]], 'group.select': [['group.add', {}]], 'group.level': [['group.add', {}]], 'group.pan': [['group.add', {}]],
@@ -138,8 +140,11 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   // section 31: a drawn LFO's steps and its glide; ADDITIVE's partials (an OSC playing it first)
   'lfo.step': [['lfo.shape', { value: 11 }]], 'lfo.steps': [['lfo.shape', { value: 11 }]], 'lfo.glide': [['lfo.shape', { value: 12 }]],
   'op.partial': [['op.kind', { type: 'OSC' }], ['op.value', { key: 'wave', value: 28 }]],
+  // (57.1) CHORUS tunes a unison: an operator that has one (FM) on a pitched track; (58) a GM program a pitched track's (its PRESETS list puts THE GM CARD in)
+  'op.chorus': [['op.kind', { type: 'FM' }, PITCHED]], 'sound.gm': [['lo.view', { page: 'sound', v: 'main' }, PITCHED]],
   // (57.8) ADD on RESYNTH with a sample (which it analyses as it is given), then its partials kept
-  'op.resynth': [['op.kind', { type: 'ADD' }], ['op.value', { key: 'wave', value: 1 }]], 'op.rsPartial': [['op.kind', { type: 'ADD' }], ['op.value', { key: 'wave', value: 1 }], ['op.resynth', {}]],
+  // (all on operator A, so the operator shown is the one made ADD on RESYNTH; a sung sample, which it analyses as given)
+  'op.resynth': RESYNTH, 'op.rsPartial': RESYNTH.concat([['op.sample', { k: 0, group: 'CHOIR AAH' }, PITCHED]]),
   'lane.dst': [['lane.add', {}]], 'lane.on': [['lane.add', {}]], 'lane.play': [['lane.add', {}]], 'lane.remove': [['lane.add', {}]],
   'words.pron': [['words.edit', {}]], 'words.unpron': [['words.edit', {}], ['words.pron', {}]], 'note.lead': [['words.edit', {}]], 'note.word': [['words.edit', {}]], 'words.pick': [['words.edit', {}]], // (VOICE WORDS: a note picked, then its word)
 });
@@ -157,5 +162,8 @@ LO.PATHS['audio.effect'] = TAKE.concat([['audio.fx', { value: 3 }]]);
 LO.PATHS['op.tab'] = LO.PATHS['op.tab'] || [['op.kind', { type: 'SAMPLE' }, PITCHED]];
 LO.PATHS['table.cube'] = LO.PATHS['table.cube'] || [['lo.view', { page: 'table', v: 'frames' }, PITCHED]];
 LO.PATHS['table.back'] = LO.PATHS['table.back'] || [['lo.view', { page: 'table', v: 'frames' }, PITCHED]];
+// a set of the song's own to delete: the first there is, chosen; else a new one (with 64 sets, no room for one)
+Object.defineProperty(LO.PATHS, 'table.delete', { enumerable: true, configurable: true, get: () => { const sets = window.S88D.tableSets(window.S88.song), u = sets.findIndex(x => !x.rom);
+  return /** @type {LoStep[]} */ (u >= 0 ? [['table.set', { value: u }]] : [['table.new', {}]]); } });
 LO.pathOf = id => LO.PATHS[id] || null;
 })();

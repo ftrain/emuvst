@@ -13,7 +13,7 @@
 const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits, X = window.S88Transport;
 const clamp = Host.clamp;
-const { VIEWS, SIDE, BW, view, scrollTo, rnd, progName } = window.S88App.arrangeParts; // (os/app/arrange.js)
+const { VIEWS, SIDE, BW, view, scrollTo, rnd, soundName } = window.S88App.arrangeParts; // (os/app/arrange.js)
 V.add({ key: 'arrange', name: 'ARRANGE', icon: 'pSong', tip: 'Arrange the song as a chain of scenes, or perform it live', draw });
 // the timeline has no scroll bar (the scroll lint, tests/ui/scroll.js, is told why): it is a canvas a person pans
 // directly, by the wheel and a trackpad, and the playhead pans it when it follows; the ruler numbers the bars it shows
@@ -49,7 +49,7 @@ C.defs('arrange', [
   
   // a drum track's pads in a section: the scene drops one (no kick in the breakdown) without a new pattern
   
-  // the sound for this section (section 22, a program change): at the section's start the track switches to another of its sounds, and stays
+  // the sound for this section (section 22, a sound change): at the section's start the track switches to another of its sounds, and stays
   
   
 ]);
@@ -231,9 +231,9 @@ function draw(r) {
       const ti0 = rowAt(my); if (s.tracks[ti0] && s.tracks[ti0].mode === 4) { V.selectTrack(ti0); C.exec('go.audio'); return; } // (an AUDIO track's clips: on AUDIO)
       const k = secAt(mx), ti = ti0; if (k < 0) return;
       const tr = s.tracks[ti], alone = K.mouse.alt;
-      // the patterns; a program change; on a drum track, then its pads: one dropped here is greyed (a click drops it or plays it again; the menu stays)
+      // the patterns; a sound change; on a drum track, then its pads: one dropped here is greyed (a click drops it or plays it again; the menu stays)
       const items = () => /** @type {MenuItem[]} */ ([{ cmd: 'cell.newNotes', args: { k, t: ti, alone } }, { cmd: 'cell.set', args: { k, t: ti, p: -1, alone }, label: 'REST', icon: 'del' }]).concat(tr.patterns.map((q, p) => ({ cmd: 'cell.set', args: { k, t: ti, p, alone }, label: q.name, icon: 'pPattern' })))
-        .concat((tr.programs || []).length ? /** @type {MenuItem[]} */ ([{ sep: true, label: 'SOUND FOR THIS SECTION' }]).concat([-1].concat(Array.from({ length: /** @type {Program[]} */ (tr.programs).length + 1 }, (_, v) => v)).map(v => ({ cmd: 'section.pc', args: { k, t: ti, v }, label: v < 0 ? 'NO CHANGE' : (v + 1) + ' ' + progName(s, ti, v) }))) : [])
+        .concat((tr.sounds || []).length ? /** @type {MenuItem[]} */ ([{ sep: true, label: 'SOUND FOR THIS SECTION' }]).concat([-1].concat(Array.from({ length: /** @type {Sound[]} */ (tr.sounds).length + 1 }, (_, v) => v)).map(v => ({ cmd: 'section.pc', args: { k, t: ti, v }, label: v < 0 ? 'NO CHANGE' : (v + 1) + ' ' + soundName(s, ti, v) }))) : [])
         .concat(tr.mode !== 3 ? [] : /** @type {MenuItem[]} */ ([{ sep: true, label: 'PADS' }]).concat([0, 1, 2, 3, 4, 5, 6, 7].map(pad => { const off = (E.scenePads(E.sceneOf(M.song, k), ti) >> pad) & 1;
           return /** @type {MenuItem} */ ({ cmd: 'cell.pad', args: { k, t: ti, pad, alone }, label: V.padName(tr, pad), icon: off ? 'mute' : 'mDRUMS', col: off ? 'g7' : null, hint: off ? 'DROPPED' : '' }); })))
         .map(it => it.sep ? it : Object.assign(C.itemOpts(/** @type {string} */ (it.cmd), it.args), it));

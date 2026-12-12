@@ -13,6 +13,8 @@ const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.flo
 /** the song's zones (none: the input goes where it always went) @param {Song} [s] @returns {KeyZone[]} */
 A.zones = s => ((s || M.song).zones || []);
 const Z = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => A.zones(c.s)[a.z];
+/** a zone first, for the commands on one (the walk's way in) @type {(c: CommandCtx) => [string, object] | null} */
+const needZone = c => (A.zones(c.s).length ? null : ['zone.add', {}]);
 const gz = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => (A.zones(c.s).length ? { z: rnd(r, A.zones(c.s).length) } : null);
 A.ZONE_CH = ['ALL'].concat(Array.from({ length: 16 }, (_, i) => String(i + 1)));
 A.TRACK_CH = ['OFF'].concat(Array.from({ length: 16 }, (_, i) => String(i + 1)));
@@ -53,35 +55,35 @@ C.defs('zones', [
   { id: 'zone.add', args: {}, label: 'ADD ZONE', short: 'ADD', icon: 'plus', when: c => A.zones(c.s).length < MAX, whyNot: 'Eight zones is the most',
     tip: c => (A.zones(c.s).length ? 'Give ' + c.tr.name + ' keys of its own: a split' : 'Play ' + c.tr.name + ' from every key'), gen: () => ({}),
     run: c => A.zoneAddOps(c.s, c.t) },
-  { id: 'zone.remove', args: { z: 'int' }, label: 'REMOVE ZONE', icon: 'trash', when: (c, a) => !!Z(c, a), tip: 'Remove the zone',
+  { id: 'zone.remove', needs: needZone, args: { z: 'int' }, label: 'REMOVE ZONE', icon: 'trash', when: (c, a) => !!Z(c, a), tip: 'Remove the zone',
     gen: gz, run: (c, a) => { const zs = A.zones(c.s).filter((_, i) => i !== a.z); if (U.zones.learn) U.zones.learn = null; return [O.set(['zones'], zs.length ? zs : undefined)]; } },
-  { id: 'zone.clear', args: {}, label: 'NO ZONES', icon: 'trash', when: c => A.zones(c.s).length > 0, whyNot: 'There are no zones', tip: 'Remove every zone: keys play the selected track',
+  { id: 'zone.clear', needs: needZone, args: {}, label: 'NO ZONES', icon: 'trash', when: c => A.zones(c.s).length > 0, whyNot: 'There are no zones', tip: 'Remove every zone: keys play the selected track',
     gen: () => ({}), run: () => { U.zones.learn = null; return [O.set(['zones'], undefined)]; } },
-  { id: 'zone.track', args: { z: 'int' }, label: 'TRACK', noIcon: 'a choice', when: (c, a) => !!Z(c, a), tip: 'The track the zone plays',
+  { id: 'zone.track', needs: needZone, args: { z: 'int' }, label: 'TRACK', noIcon: 'a choice', when: (c, a) => !!Z(c, a), tip: 'The track the zone plays',
     value: { path: (c, a) => ['zones', a.z, 't'], choices: c => c.s.tracks.map((t, i) => (i + 1) + ' ' + t.name), max: c => c.s.tracks.length - 1 },
     gen: (c, r) => { const g = gz(c, r); return g && Object.assign(g, { value: rnd(r, c.s.tracks.length) }); } },
-  { id: 'zone.lo', args: { z: 'int' }, label: 'LOW', noIcon: 'a number', when: (c, a) => !!Z(c, a), tip: 'The lowest key the zone takes',
+  { id: 'zone.lo', needs: needZone, args: { z: 'int' }, label: 'LOW', noIcon: 'a number', when: (c, a) => !!Z(c, a), tip: 'The lowest key the zone takes',
     value: { path: (c, a) => ['zones', a.z, 'lo'], fmt: v => M.noteName(v), also: (c, a, v) => (Z(c, a).hi < v ? [O.set(['zones', a.z, 'hi'], v)] : []) },
     gen: (c, r) => { const g = gz(c, r); return g && Object.assign(g, { value: rnd(r, 128) }); } },
-  { id: 'zone.hi', args: { z: 'int' }, label: 'HIGH', noIcon: 'a number', when: (c, a) => !!Z(c, a), tip: 'The highest key the zone takes',
+  { id: 'zone.hi', needs: needZone, args: { z: 'int' }, label: 'HIGH', noIcon: 'a number', when: (c, a) => !!Z(c, a), tip: 'The highest key the zone takes',
     value: { path: (c, a) => ['zones', a.z, 'hi'], fmt: v => M.noteName(v), also: (c, a, v) => (Z(c, a).lo > v ? [O.set(['zones', a.z, 'lo'], v)] : []) },
     gen: (c, r) => { const g = gz(c, r); return g && Object.assign(g, { value: rnd(r, 128) }); } },
-  { id: 'zone.learn', args: { z: 'int', end: 'str' }, label: (c, a) => (a.end === 'hi' ? 'LEARN HIGH' : 'LEARN LOW'), short: 'KEY', icon: 'piano', when: (c, a) => !!Z(c, a) && (a.end === 'lo' || a.end === 'hi'),
+  { id: 'zone.learn', needs: needZone, args: { z: 'int', end: 'str' }, label: (c, a) => (a.end === 'hi' ? 'LEARN HIGH' : 'LEARN LOW'), short: 'KEY', icon: 'piano', when: (c, a) => !!Z(c, a) && (a.end === 'lo' || a.end === 'hi'),
     on: (c, a) => !!U.zones.learn && U.zones.learn.z === a.z && U.zones.learn.end === a.end,
     tip: (c, a) => 'Press a key to set the ' + (a.end === 'hi' ? 'highest' : 'lowest'),
     gen: (c, r) => { const g = gz(c, r); return g && Object.assign(g, { end: r() < 0.5 ? 'lo' : 'hi' }); },
     run: (c, a) => { const l = U.zones.learn; U.zones.learn = l && l.z === a.z && l.end === a.end ? null : { z: a.z, end: a.end === 'hi' ? 'hi' : 'lo', seen: M.status && typeof M.status.keyIn === 'number' ? M.status.keyIn : -1 }; } },
-  { id: 'zone.ch', args: { z: 'int' }, label: 'CHANNEL', short: 'CH', noIcon: 'a choice', when: (c, a) => !!Z(c, a), tip: 'The MIDI channel it listens on. ALL: any',
+  { id: 'zone.ch', needs: needZone, args: { z: 'int' }, label: 'CHANNEL', short: 'CH', noIcon: 'a choice', when: (c, a) => !!Z(c, a), tip: 'The MIDI channel it listens on. ALL: any',
     value: { path: (c, a) => ['zones', a.z, 'ch'], choices: () => A.ZONE_CH }, gen: (c, r) => { const g = gz(c, r); return g && Object.assign(g, { value: rnd(r, 17) }); } },
-  { id: 'zone.tr', args: { z: 'int' }, label: 'TRANSPOSE', short: 'TRANS', noIcon: 'a number', when: (c, a) => !!Z(c, a), tip: 'Semitones up or down. A drum zone starts at pad 1',
+  { id: 'zone.tr', needs: needZone, args: { z: 'int' }, label: 'TRANSPOSE', short: 'TRANS', noIcon: 'a number', when: (c, a) => !!Z(c, a), tip: 'Semitones up or down. A drum zone starts at pad 1',
     value: { path: (c, a) => ['zones', a.z, 'tr'], fmt: v => (v > 0 ? '+' : '') + v }, gen: (c, r) => { const g = gz(c, r); return g && Object.assign(g, { value: rnd(r, 49) - 24 }); } },
-  { id: 'zone.vlo', args: { z: 'int' }, label: 'VEL LOW', short: 'VEL', noIcon: 'a number', when: (c, a) => !!Z(c, a), tip: 'The softest note it takes',
+  { id: 'zone.vlo', needs: needZone, args: { z: 'int' }, label: 'VEL LOW', short: 'VEL', noIcon: 'a number', when: (c, a) => !!Z(c, a), tip: 'The softest note it takes',
     value: { path: (c, a) => ['zones', a.z, 'vlo'], also: (c, a, v) => ((Z(c, a).vhi || 127) < v ? [O.set(['zones', a.z, 'vhi'], v)] : []) },
     gen: (c, r) => { const g = gz(c, r); return g && Object.assign(g, { value: 1 + rnd(r, 127) }); } },
-  { id: 'zone.vhi', args: { z: 'int' }, label: 'VEL HIGH', short: 'TO', noIcon: 'a number', when: (c, a) => !!Z(c, a), tip: 'The hardest note it takes',
+  { id: 'zone.vhi', needs: needZone, args: { z: 'int' }, label: 'VEL HIGH', short: 'TO', noIcon: 'a number', when: (c, a) => !!Z(c, a), tip: 'The hardest note it takes',
     value: { path: (c, a) => ['zones', a.z, 'vhi'], also: (c, a, v) => ((Z(c, a).vlo || 1) > v ? [O.set(['zones', a.z, 'vlo'], v)] : []) },
     gen: (c, r) => { const g = gz(c, r); return g && Object.assign(g, { value: 1 + rnd(r, 127) }); } },
-  { id: 'zone.pedal', args: { z: 'int' }, label: 'PEDAL', noIcon: 'a toggle: its word', when: (c, a) => !!Z(c, a), on: (c, a) => !!Z(c, a) && Z(c, a).pedal !== 0,
+  { id: 'zone.pedal', needs: needZone, args: { z: 'int' }, label: 'PEDAL', noIcon: 'a toggle: its word', when: (c, a) => !!Z(c, a), on: (c, a) => !!Z(c, a) && Z(c, a).pedal !== 0,
     tip: (c, a) => (Z(c, a) && Z(c, a).pedal === 0 ? 'The sustain pedal passes it by' : 'The sustain pedal holds its notes'),
     gen: gz, run: (c, a) => [O.set(['zones', a.z, 'pedal'], Z(c, a).pedal === 0 ? 1 : 0)] },
   // a track's MIDI channel: what it hears where no zone takes a key, and its program changes

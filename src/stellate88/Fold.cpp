@@ -2,7 +2,7 @@
 // as ui/os/doc/fold.js, step for step (tests/fixtures/fold holds what both make; tests/s88budget.cpp and
 // tests/ui/kernel.js check them):
 //   PADS     a drum track whose pads fit in another drum track's free pads plays from there;
-//   PROGRAM  a track that rests wherever another plays moves onto it as a program, with a program change per section
+//   SOUND    a track that rests wherever another plays moves onto it as one of its sounds, with a sound change per section
 //            (first between tracks of the same mode, then between POLY and MONO);
 //   DROPPED  else the track that plays the fewest bars goes.
 #include "Model.h"
@@ -14,7 +14,7 @@
 
 namespace s88 {
 namespace {
-constexpr int MAX = numTracks, MAX_PATS = 64, MAX_PROGS = Track::maxProgs;
+constexpr int MAX = numTracks, MAX_PATS = 64, MAX_SOUNDS = Track::maxSounds;
 int gcdi(int a, int b) { return b ? gcdi(b, a % b) : a; }
 int lcmi(int a, int b) { return a / gcdi(a, b) * b; }
 double round1(double x) { return std::floor(x * 10 + 0.5) / 10; } // (JavaScript's Math.round)
@@ -57,7 +57,7 @@ struct Folder {
     static bool sounds(const Json& p) { return p["notes"].size() > 0 || p["mangles"].size() > 0 || p["subs"].size() > 0; }
     bool plays(int t, int k) { const int p = pat(t, k); return p >= 0 && sounds(pats(t)[size_t(p)]); }
     double level(int t) { return tr(t)["level"].isNumber() ? tr(t)["level"].num() : 80; }
-    size_t nProgs(int t) { return tr(t)["programs"].isArray() ? tr(t)["programs"].size() : 0; }
+    size_t nSounds(int t) { return tr(t)["sounds"].isArray() ? tr(t)["sounds"].size() : 0; }
     static int pcOf(const Json& x, int t) { const Json& p = x["pc"][size_t(t)]; return x["pc"].isArray() && size_t(t) < x["pc"].size() && p.isNumber() ? p.integer(-1) : -1; }
     std::vector<int> chase(int t) {
         std::vector<int> out;
@@ -116,12 +116,12 @@ struct Folder {
             }
         }
     }
-    void note(const std::string& name, const char* how, const std::string& into, int program = -1) {
+    void note(const std::string& name, const char* how, const std::string& into, int sound = -1) {
         Json r = Json::object();
         r.set("name", name);
         r.set("how", how);
         r.set("into", into);
-        if (program >= 0) r.set("program", program);
+        if (sound >= 0) r.set("sound", sound);
         report.push(r);
     }
 
@@ -130,7 +130,7 @@ struct Folder {
     bool padsPlan(int a, int b, Plan& plan) {
         Json& A = tr(a);
         Json& B = tr(b);
-        if (A["mode"].integer(0) != 3 || B["mode"].integer(0) != 3 || A["div"].integer(1) != B["div"].integer(1) || nProgs(a) || nProgs(b)) return false;
+        if (A["mode"].integer(0) != 3 || B["mode"].integer(0) != 3 || A["div"].integer(1) != B["div"].integer(1) || nSounds(a) || nSounds(b)) return false;
         // (a mangle that is off comes along, its NOTE moved to the pad; one that plays would write onto the wrong pads)
         for (const auto& p : pats(b).items()) {
             for (const auto& m : p["mangles"].items()) if (m["on"].integer(1) != 0) return false;
@@ -222,29 +222,29 @@ struct Folder {
         remove(b);
     }
 
-    // ---- PROGRAM
-    bool progOk(int a, int b, bool strict) {
+    // ---- SOUND
+    bool soundFits(int a, int b, bool strict) {
         const Json& A = tr(a);
         const Json& B = tr(b);
         const int ma = A["mode"].integer(0), mb = B["mode"].integer(0);
-        const bool modeOk = (ma == mb || (!strict && ma != 3 && mb != 3)) && ma != 4 && mb != 4; // (an AUDIO track is never a program)
+        const bool modeOk = (ma == mb || (!strict && ma != 3 && mb != 3)) && ma != 4 && mb != 4; // (an AUDIO track is never a sound)
         if (!modeOk || A["div"].integer(1) != B["div"].integer(1) || A["follow"].str("DEGREE") != B["follow"].str("DEGREE")) return false;
         const std::string la = A["lyric"].str(""), lb = B["lyric"].str("");
         if (!la.empty() && !lb.empty() && la != lb) return false;
-        if (int(A["patterns"].size() + B["patterns"].size()) > MAX_PATS || int(nProgs(a) + 1 + nProgs(b)) > MAX_PROGS) return false;
+        if (int(A["patterns"].size() + B["patterns"].size()) > MAX_PATS || int(nSounds(a) + 1 + nSounds(b)) > MAX_SOUNDS) return false;
         for (int k : used()) if (plays(a, k) && plays(b, k)) return false;
         return true;
     }
-    void progMerge(int a, int b) {
+    void soundMerge(int a, int b) {
         const double d = dB(level(b), level(a));
         const std::vector<int> ca = chase(a), cb = chase(b);
         std::vector<bool> playsA, playsB;
         for (const auto& x : sections().items()) { const int k = sceneIdx(x["scene"]); playsA.push_back(k >= 0 && plays(a, k)); playsB.push_back(k >= 0 && plays(b, k)); }
         Json B = tr(b);
         Json& A = tr(a);
-        if (!A["programs"].isArray()) A.set("programs", Json::array());
-        Json& progs = *mut(A, "programs");
-        const int base = int(progs.size()) + 1;
+        if (!A["sounds"].isArray()) A.set("sounds", Json::array());
+        Json& snds = *mut(A, "sounds");
+        const int base = int(snds.size()) + 1;
         Json own = Json::object();
         own.set("name", upto(B["name"].str("TRACK"), 24));
         if (B["mode"].integer(0) == 3) {
@@ -253,12 +253,12 @@ struct Folder {
             own.set("kit", kit);
             if (B["patch"].isObject()) { Json q = B["patch"]; trim(q, d); own.set("patch", q); }
         } else { Json q = B["patch"]; trim(q, d); own.set("patch", q); }
-        progs.push(own);
-        for (const auto& g : B["programs"].items()) {
+        snds.push(own);
+        for (const auto& g : B["sounds"].items()) {
             Json x = g;
             if (Json* p = mut(x, "patch")) trim(*p, d);
             if (Json* k = mut(x, "kit")) for (auto& p : k->items()) trim(p, d);
-            progs.push(x);
+            snds.push(x);
         }
         const int off = int(pats(a).size());
         for (const auto& p : B["patterns"].items()) pats(a).push(p);
@@ -274,7 +274,7 @@ struct Folder {
             const int want = playsB[si] && !playsA[si] ? base + cb[si] : playsA[si] ? ca[si] : -1;
             if (want >= 0 && want != now) { setPc(x, a, want); now = want; } else setPc(x, a, -1);
         }
-        note(B["name"].str(""), "PROGRAM", A["name"].str(""), base);
+        note(B["name"].str(""), "SOUND", A["name"].str(""), base);
         remove(b);
     }
 
@@ -313,7 +313,7 @@ Json foldTracks(const Json& song) {
         for (int strict = 1; strict >= 0 && !done; --strict)
             for (int b = n - 1; b >= 0 && !done; --b)
                 for (int a = 0; a < n && !done; ++a)
-                    if (a != b && F.progOk(a, b, strict != 0)) { F.progMerge(a, b); done = true; }
+                    if (a != b && F.soundFits(a, b, strict != 0)) { F.soundMerge(a, b); done = true; }
         if (!done) F.drop();
     }
     for (auto& t : F.tracks().items()) if (t["cur"].integer(0) >= int(t["patterns"].size())) t.set("cur", 0);

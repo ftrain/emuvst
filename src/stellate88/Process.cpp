@@ -205,7 +205,7 @@ void Engine::pdcPlan(const Song& S, const bool (*fits)[maxInserts]) {
     for (int t = 0; t < S.nTracks; ++t) {
         const Track& tr = S.tracks[size_t(t)];
         if (tr.mode == MODE_DRUMS) {
-            const std::vector<Patch>& kit = tr.kitOf(trk[size_t(t)].prog);
+            const std::vector<Patch>& kit = tr.kitOf(trk[size_t(t)].snd);
             for (int p = 0; p < 8 && p < int(kit.size()); ++p) {
                 const InsertSlot& ps = kit[size_t(p)].strip.insert;
                 if (((padSplit[t] >> p) & 1) && ps.on && !(insHush[t] && ps.type == INS_USER) && pdcPad[t][p].get() != nullptr) pdc.padLat[t] = std::max(pdc.padLat[t], insertLatency(ps, S, sr));
@@ -422,7 +422,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         aMuted[t] = (rt.muteHold >= 0 ? rt.muteHold != 0 : tr.mute != 0) || (anySolo && !tr.solo && !(og > 0 && S.groups[size_t(og - 1)].solo));
         // ---- a DRUMS track's split pads (section 35): each through its insert, EQ, level, pan and sends into the track
         if (tr.mode == MODE_DRUMS) {
-            const std::vector<Patch>& kit = tr.kitOf(rt.prog);
+            const std::vector<Patch>& kit = tr.kitOf(rt.snd);
             PdcLine* kitLine = pdc.on ? pdcPad[t][8].get() : nullptr; // (PDC: the kit's own voices, as late as its latest pad)
             if (kitLine != nullptr) kitLine->run(aL[t], aR[t], n, pdc.comp ? pdc.padLat[t] : 0);
             for (int p = 0; p < 8; ++p) {
@@ -488,9 +488,9 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         prof.acc.inserts[t] += profNowMs() - tq;
     }
     double tp = profNowMs(); // (MEMORY's CPU: the strips, then the groups, the sends, the master)
-    int aProg[numTracks];
-    for (int t = 0; t < numTracks; ++t) aProg[t] = trk[size_t(t)].prog;
-    trim.process(S, aL, aR, aGain, aDrive, aRes, n, st.mix, aProg);
+    int aSnd[numTracks];
+    for (int t = 0; t < numTracks; ++t) aSnd[t] = trk[size_t(t)].snd;
+    trim.process(S, aL, aR, aGain, aDrive, aRes, n, st.mix, aSnd);
     // ---- DSP-88 TRANSITION (REMIX) hook: the STUTTER parameter holds it, at once (a held one never waits for the scene's
     // end); a track's comes before its strip
     {
@@ -967,7 +967,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         voiceStatus(t, decay);
         st.slots += st.pool[t];
         st.stolen[t] = trk[size_t(t)].stolen;
-        st.prog[t] = trk[size_t(t)].prog;
+        st.snd[t] = trk[size_t(t)].snd;
         st.playStep[t] = trk[size_t(t)].playStep;
         st.playPass[t] = trk[size_t(t)].playPass;
         st.cur[t] = trk[size_t(t)].cur;

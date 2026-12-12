@@ -73,7 +73,7 @@ function rows(/** @type {boolean} */ solid, /** @type {number} */ w) {
   out.push(pick('motion.scene', {}, 'SCENE'));
   if (!sc) return out.concat([btn('motion.new', {}, 'NEW SCENE'), { text: solid ? 'SOLIDS ON A STAGE, TURNED BY KEYS' : 'SHAPES ON A STAGE, MOVED BY KEYS', col: 'g5' }]);
   if (solid && MA.ui().lib) return out.concat(libRows(w));
-  if (solid) out.push({ head: 'ADD A SOLID' }, { row: [btn('solid.lib', {}, 'LIBRARY'), btn('solid.import', {}, 'IMPORT')] });
+  if (solid) out.push({ head: 'ADD A SOLID' }, { row: [btn('solid.lib', { on: 1 }, 'LIBRARY'), btn('solid.import', {}, 'IMPORT')] });
   else out.push({ head: 'ADD A SHAPE' }, ...rowsOf(MO.KINDS.map((/** @type {string} */ kind) => btn('motion.add', { kind }, kind)), Math.min(4, perRow(w, 60))));
   if (sc.shapes.length) out.push({ head: 'THE SHAPE' }, pick('motion.pick', {}, 'SHAPE'), { row: [btn('motion.del', {}, 'REMOVE'), btn('motion.raise', { d: -1 }, 'BEHIND'), btn('motion.raise', { d: 1 }, 'IN FRONT')] });
   out.push({ head: 'A DRAG ON THE STAGE' }, { row: MA.TOOLS.map((/** @type {string[]} */ t) => btn('motion.tool', { key: t[0] }, t[1])) });
@@ -109,7 +109,7 @@ LO.motionView = (/** @type {{x: number, y: number, w: number, h: number}} */ b, 
 LO.MOTION_COVERS = ['motion.*', 'vid.x', 'vid.y', 'vid.zoom', 'vid.eye', 'vid.rotX', 'vid.rotY', 'vid.rotZ'];
 LO.SOLID_COVERS = ['solid.*'];
 LO.PATHS = LO.PATHS || {};
-const SCENE = /** @type {any[]} */ ([['motion.tab', { key: 'SCENE' }], ['motion.new', {}]]), SHAPED = SCENE.concat([['motion.add', { kind: 'BOX' }]]), SOLID = SCENE.concat([['solid.lib', { on: 1 }], ['solid.add', { item: 'PRIMITIVES/CUBE' }]]);
+const SCENE = /** @type {any[]} */ ([['motion.tab', { key: 'SCENE' }], ['motion.new', {}]]), SHAPED = SCENE.concat([['motion.add', { kind: 'BOX' }]]), SOLID = SCENE.concat([['solid.lib', { on: 1 }], ['solid.folder', { value: 0 }], ['solid.add', { item: 'PRIMITIVES/CUBE' }]]);
 ['motion.remove', 'motion.bars', 'motion.slot', 'motion.bg', 'motion.loop', 'motion.air', 'motion.track', 'motion.add', 'motion.at', 'solid.cam', 'solid.light', 'solid.amb', 'solid.lib', 'solid.import'].forEach(id => { LO.PATHS[id] = SCENE; });
 ['solid.add', 'solid.folder', 'solid.find'].forEach(id => { LO.PATHS[id] = SCENE.concat([['solid.lib', { on: 1 }]]); });
 ['motion.pick', 'motion.del', 'motion.set', 'motion.key', 'motion.pose', 'motion.keyGo', 'motion.ease', 'motion.wait'].forEach(id => { LO.PATHS[id] = SHAPED; });
@@ -122,6 +122,7 @@ LO.PATHS['motion.path'] = SHAPED.concat([['motion.tool', { key: 'PATH' }]]);
 LO.PATHS['motion.points'] = SCENE.concat([['motion.add', { kind: 'POLY' }], ['motion.tool', { key: 'DRAW' }]]);
 LO.PATHS['motion.text'] = SCENE.concat([['motion.add', { kind: 'TEXT' }]]);
 LO.PATHS['solid.spin'] = SOLID;
+LO.PATHS['motion.scene'] = [['motion.tab', { key: 'SCENE' }]]; // (its choice is on SCENE and SHAPE, not CHANNEL)
 LO.PATHS['solid.camKey'] = SCENE;
 LO.PATHS['solid.camKeyDel'] = LO.PATHS['solid.camEase'] = SCENE.concat([['solid.camKey', {}]]);
 })();

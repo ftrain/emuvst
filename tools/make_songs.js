@@ -78,10 +78,10 @@ const clipper = clips => (t, bar, n, p) => clips.push({ t, bar, p, len: n });
 
 // ======================================================================= RIVER, finished
 // Eight tracks (docs/STELLATE88.md 22): it was eleven. The PERC kit's congas, bongos and shaker sit on the DRUMS kit's
-// pads in place of its clap and metal (the frame drum's hits go to the conga); the RISER is a program on TEXTURE (it
-// plays where the drips rest), the gated SUPERSAW a program on SINGER (from the breakdown to the peak, where the singer
+// pads in place of its clap and metal (the frame drum's hits go to the conga); the RISER is a sound on TEXTURE (it
+// plays where the drips rest), the gated SUPERSAW a sound on SINGER (from the breakdown to the peak, where the singer
 // rests). The drum fills are SUBs; the perc's sevens are EUCLID mangles against the bar; riverPost (after the engine's
-// migration) adds the programs and their program changes, the SUBs, the inserts, the EQs and the lanes.
+// migration) adds the track sounds and their sound changes, the SUBs, the inserts, the EQs and the lanes.
 function river() {
   const s = M.newSong();
   const D0 = s.tracks[0], PE = s.tracks[4];
@@ -173,10 +173,10 @@ function river() {
   T[KE].patterns.push(pat('PUSH', 64, CH.flatMap((c, i) => [...ch(i * 16, c, 3, 95), ...ch(i * 16 + 6, c, 2, 75), ...ch(i * 16 + 10, c, 4, 85)])));
   T[LE].patterns.push(pat('ANSWER', 32, [N(4, 69, 2), N(6, 72, 2), N(8, 74, 6), N(16, 72, 2), N(18, 69, 2), N(20, 67, 4), N(26, 65, 2), N(28, 62, 4)]));
   T[LE].patterns.push(pat('HOOK HIGH', 32, T[LE].patterns[0].notes.map(n => Object.assign(clone(n), { n: n.n + 12 }))));
-  // ---- SINGER: its verse and its last line; and (program 1, from the breakdown to the peak) the gated SUPERSAW's chords
+  // ---- SINGER: its verse and its last line; and (sound 1, from the breakdown to the peak) the gated SUPERSAW's chords
   T[SI].patterns.push(pat('LAST LINE', 64, [N(0, 62, 3), N(4, 62, 2), N(6, 65, 2), N(8, 69, 10), N(32, 67, 3), N(36, 65, 3), N(40, 62, 20)]));
   T[SI].patterns.push(pat('GATED', 64, CH.flatMap((c, i) => c.map(n => N(i * 16, n, 16, 80)))));
-  // ---- TEXTURE: the drips (an echo mangle on them); and (program 1, in the builds) the riser
+  // ---- TEXTURE: the drips (an echo mangle on them); and (sound 1, in the builds) the riser
   T[TX].mangles = manglesOf('DUB ECHO');
   T[TX].patterns.push(pat('RISE', 64, [N(0, 62, 64, 90)]));
   // ---- CHOIR: the chorus lines and the breakdown's ooh
@@ -192,7 +192,7 @@ function river() {
   put(PA, 0, 8, 0); put(TX, 0, 8, 0); put(DR, 4, 4, P_.INTRO); put(CHOIR, 4, 4, 2);
   // verse 1: the groove (its fill a SUB, bar 23); the keys come in halfway, the singer at bar 16
   put(DR, 8, 16, P_.VERSE); put(BA, 8, 16, 0); put(PA, 8, 16, 0); put(KE, 16, 8, 0); put(SI, 16, 8, 0); put(TX, 8, 8, 0);
-  // build 1: the snare rolls, the bass pulses, the riser (TEXTURE's program 1)
+  // build 1: the snare rolls, the bass pulses, the riser (TEXTURE's sound 1)
   put(DR, 24, 4, P_.BUILD); put(BA, 24, 4, 1); put(KE, 24, 4, 0); put(PA, 24, 4, 0); put(TX, 24, 4, 1);
   // chorus 1: the choir sings, the hook answers
   put(DR, 28, 16, P_.CHORUS); put(BA, 28, 16, 0); put(KE, 28, 16, 0); put(PA, 28, 16, 0);
@@ -200,7 +200,7 @@ function river() {
   put(LE, 36, 8, 0);
   // verse 2: the singer and the lead's answer, the perc in sevens against the bar
   put(DR, 44, 16, P_.VERSE2); put(BA, 44, 16, 0); put(KE, 44, 16, 0); put(PA, 44, 16, 0); put(SI, 44, 16, 0); put(LE, 52, 8, 1); put(TX, 44, 16, 0);
-  // the breakdown: no drums, no bass; the gated pad (SINGER's program 1), the choir's ooh, the drips, the sevens
+  // the breakdown: no drums, no bass; the gated pad (SINGER's sound 1), the choir's ooh, the drips, the sevens
   put(SI, 60, 8, 2); put(CHOIR, 60, 8, 2); put(TX, 60, 8, 0); put(DR, 64, 4, P_.SEVENS); put(BA, 64, 4, 2);
   // build 2
   put(DR, 68, 4, P_.BUILD); put(BA, 68, 4, 1); put(SI, 68, 4, 2); put(TX, 68, 4, 1); put(KE, 68, 4, 0);
@@ -243,7 +243,7 @@ function riverNames(song) {
   song.scenes.forEach(sc => { sc.name = named.get(sc.id); });
   song.curScene = 0;
 }
-// RIVER after the engine's migration (version 3): what version 2 cannot say. The programs and where they change; the drum
+// RIVER after the engine's migration (version 3): what version 2 cannot say. The track sounds and where they change; the drum
 // fills and a bass turnaround as SUBs; the perc's sevens as EUCLID mangles; inserts, EQs and lanes, so the sections build
 function riverPost(song) {
   riverNames(song);
@@ -253,7 +253,7 @@ function riverPost(song) {
   const lane = (dst, vals, play) => ({ dst, vals, play: play || 'LOOP', on: 1 });
   const ramp = (len, a, b) => Array.from({ length: len }, (_, i) => Math.round(a + (b - a) * i / Math.max(1, len - 1)));
   const dB = (a, b) => Math.round(20 * Math.log10(a / b) * 10) / 10;
-  // ---- the programs: the riser on TEXTURE, the gated SUPERSAW on SINGER, each at its own level against the track's
+  // ---- the sounds: the riser on TEXTURE, the gated SUPERSAW on SINGER, each at its own level against the track's
   const DR = tr('DRUMS'), BA = tr('BASS'), KE = tr('KEYS'), PA = tr('PAD'), TX = tr('TEXTURE'), LE = tr('LEAD'), SI = tr('SINGER'), CH = tr('CHOIR');
   // the budget's choices (section 22: the peak asks the most of the pool): the gated SUPERSAW with three and three saws, not
   // seven and five, its release under the gate's own (a chord no longer rings under the next); the choir three singers
@@ -262,8 +262,8 @@ function riverPost(song) {
   saw.name = 'GATE SAW';
   riser.gain = Math.round(((riser.gain || 0) + dB(60, 70)) * 10) / 10;
   saw.gain = Math.round(((saw.gain || 0) + dB(64, 82)) * 10) / 10;
-  TX.programs = [{ name: 'RISER', patch: riser }];
-  SI.programs = [{ name: 'GATE PAD', patch: saw }];
+  TX.sounds = [{ name: 'RISER', patch: riser }];
+  SI.sounds = [{ name: 'GATE PAD', patch: saw }];
   // where they change: the sections that play the riser or the gated chords, and back where the track's own plays
   const scene = x => song.scenes.find(q => q.id === x.scene);
   const progFor = (t, want) => { let now = 0; song.sections.forEach(x => { const p = scene(x).pats[t], v = p >= 0 ? want(T[t].patterns[p].name) : -1; if (v >= 0 && v !== now) { x.pc = (x.pc || []).concat(Array(Math.max(0, t + 1 - (x.pc || []).length)).fill(-1)); x.pc[t] = v; now = v; } }); };
@@ -479,7 +479,7 @@ function init() {
 }
 
 // ======================================================================= GENERAL MIDI: THE GM CARD's demo (section 58)
-// Five tracks on five of the card's programs: its drum kit on a POLY track (the GM notes: 36 kick, 38 snare, 42 and
+// Five tracks on five of the card's sounds: its drum kit on a POLY track (the GM notes: 36 kick, 38 snare, 42 and
 // 46 hats, 49 crash), a fingered bass, a grand piano, strings and a flute. The song asks for the card (machine.gm):
 // the screen puts it in when the song loads; without it the tracks are silent. Each sound as Studio::gmPatch writes it.
 const GM = JSON.parse(fs.readFileSync(path.join(UI, 'cards', 'gm.json'), 'utf8'));

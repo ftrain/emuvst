@@ -82,4 +82,11 @@ function clockRows(tabs) {
   rows.push({ head: 'CLOCK OUT' }, { row: A.MIDI_PORT.map((n, p) => ({ btn: { cmd: 'midi.clock', args: { p }, label: n, col: 'select' } })) });
   return rows;
 }
+// The paths to the commands on the other tabs, and to a zone's own (lo-parity.js).
+const ZONES = /** @type {LoStep[]} */ ([['midi.tab', { v: 0 }]]), OUT = /** @type {LoStep[]} */ ([['midi.tab', { v: 1 }]]), CLOCK = /** @type {LoStep[]} */ ([['midi.tab', { v: 2 }]]);
+const ZONE = ZONES.concat([['zone.add', {}]]);
+['midi.port', 'midi.offset', 'midi.clock', 'track.midiPort', 'track.midiOutCh', 'track.midiLocal'].forEach(id => { LO.PATHS[id] = OUT; });
+['midi.source', 'midi.clockIn'].forEach(id => { LO.PATHS[id] = CLOCK; });
+['zone.remove', 'zone.clear', 'zone.track', 'zone.lo', 'zone.hi', 'zone.learn', 'zone.ch', 'zone.tr', 'zone.vlo', 'zone.vhi', 'zone.pedal'].forEach(id => { LO.PATHS[id] = ZONE; });
+LO.PATHS['track.midiCh'] = ZONES;
 })();

@@ -570,15 +570,29 @@ vid.wordsTrack = (s, i, play) => {
   if (play) for (let t = 0; t < tr.length; ++t) { const q = vid.hasWords(tr[t]) ? patNow(s, t) : null; if (q && (q.pat.notes || []).some(sung)) return t; }
   return tr.findIndex(t => vid.hasWords(t));
 };
+// the track a WORDS channel's words come from while stopped: the track sent to it (if it has words), else the picked
+// track (U.track) if it has words, else the first with words (-1 none)
+const stoppedTrack = (/** @type {Song} */ s, /** @type {number} */ i) => { const tr = s.tracks, sent = vid.fromOf(s, i);
+  return sent >= 0 && vid.hasWords(tr[sent]) ? sent : vid.hasWords(tr[U.track]) ? U.track : tr.findIndex(x => vid.hasWords(x)); };
 // the WORDS field's hint, empty: where the words come from (the track's name), or that none sings
-vid.wordsHint = (s, i) => { const tr = s.tracks[vid.wordsTrack(s, i, false)]; return tr ? 'FROM ' + String(tr.name || '').toUpperCase() : 'NO WORDS YET'; };
+vid.wordsHint = (s, i) => { const tr = s.tracks[stoppedTrack(s, i)]; return tr ? 'FROM ' + String(tr.name || '').toUpperCase() : 'NO WORDS YET'; };
+// a WORDS channel's line while stopped: the first line of that track's words, from its pattern on show, else its first
+// pattern with words
+vid.firstLine = (s, i) => {
+  const tr = s.tracks, t = stoppedTrack(s, i);
+  if (t < 0) return '';
+  const pats = tr[t].patterns || [], cur = pats[tr[t].cur | 0], p = cur && (cur.notes || []).some(sung) ? cur : pats.find(q => (q.notes || []).some(sung));
+  const l = p ? vid.lines(p.notes || []) : [];
+  return l.length ? l[0].text : '';
+};
 // what a WORDS channel says: its own text (typed words come first); with none, the word sung now by the track with
 // words (vid.wordsTrack: playing; the track's words, 43.4). While the song plays, its WORDS cue's text comes first
-// (text on a cue: titles that change bar by bar)
+// (text on a cue: titles that change bar by bar). Stopped, the first line of the picked track's words (vid.firstLine)
 vid.textOf = (s, i, play, pos) => {
   const c = vid.chan(s, i), cued = play && c.gen === 'WORDS' ? vid.cueText(s, i, pos == null ? posNow() : pos) : '';
   if (cued) return cued.slice(0, 49);
-  if (c.text || c.gen !== 'WORDS' || !play) return c.text || '';
+  if (c.text || c.gen !== 'WORDS') return c.text || '';
+  if (!play) return vid.firstLine(s, i);
   const t = vid.wordsTrack(s, i, play), q = t >= 0 ? patNow(s, t) : null;
   return q ? vid.wordAt(q.pat.notes, q.pos + 0.5).slice(0, 24) : '';
 };

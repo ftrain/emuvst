@@ -161,8 +161,8 @@ function build(M) {
     para: oneOf(['OFF', 'PARA', 'DIVIDE'], 'OFF'), paraTrig: oneOf(['ANY', 'FIRST'], 'ANY'),
     place: obj({ render: oneOf(['OFF', 'PHONES', 'SPEAKERS'], 'OFF'), az: num(-180, 180, 0), el: num(-90, 90, 0), dist: num(0.5, 50, 2), doppler: bit(0), air: bit(1) }),
     role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), // MXA-88 (an old song's arbiter is ignored)
-    // programs (section 22): other sounds the track switches to at a section's program change (program 0 is its own)
-    programs: arr(obj({ name: str(24, 'SOUND'), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)) }, { req: ['name'] }), 0, M.MAX_PROGRAMS || 15),
+    // sounds (section 22): other sounds the track switches to at a section's sound change (sound 0 is its own)
+    sounds: arr(obj({ name: str(24, 'SOUND'), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)) }, { req: ['name'] }), 0, M.MAX_SOUNDS || 15),
     lang: oneOf(['EN', 'LA', 'JA'], 'EN'), wordsFrom: int(-1, 15, -1), // the words' language; a track whose words it sings, by time (-1: its own)
     eq: eqS, // the strip EQ (14.1; missing: flat)
     // ---- the MXA-88 desk (section 35): where the strip goes (0 the master, n GROUP n), the sends taken before the fader,
@@ -186,7 +186,7 @@ function build(M) {
   // home: the chord its scenes' patterns are written against (kept when the chords are edited; none: the first chord)
   S.prog = obj({ id: str(16, 'p1'), name: str(24, 'CHORDS'), chords: arr(S.chord, 0, 512), home: nul(S.chord) }, { req: ['id', 'chords'] });
   S.scene = obj({ id: str(16, 's1'), name: str(16, 'SCENE'), pats: arr(int(-1, 63, 0), 0, 16), padMute: arr(int(0, 255, 0), 0, 16), color: str(12, ''), lanes: arr(S.lane, 0, 32), prog: str(16, '') }, { req: ['id', 'pats'] });
-  // pc: a program change per track at the section's start (-1 none; 0 the track's own sound; k its program k)
+  // pc: a sound change per track at the section's start (-1 none; 0 the track's own sound; k its sound k)
   S.section = obj({ scene: str(16, 's1'), bars: int(1, 256, 4), repeat: int(1, 64, 1), pc: arr(int(-1, 15, -1), 0, M.MAX_TRACKS || 8) }, { req: ['scene', 'bars'] });
   const fx = obj({ type: oneOf(M.FX_TYPES, 'OFF'), p: arr(num(0, 100, 50), 4, 4), ret: num(0, 100, 70), sync: bit(0), div: int(0, 12, 0), feed: num(0, 100, 0) }); // feed: into the next slot of the chain (3.1)
   const table = obj({ name: str(24, 'USER 1'), frames: arr(str(400, ''), 1, 64), dims: arr(int(1, 4, 1), 3, 3),
@@ -351,7 +351,7 @@ function build(M) {
     (s.sections || []).forEach((/** @type {any} */ x, /** @type {any} */ k) => { if (x && !ids.has(x.scene)) errs.push(`sections.${k}: no scene ${x.scene}`); });
     (s.sections || []).forEach((/** @type {any} */ x, /** @type {any} */ k) => (x && x.pc || []).forEach((/** @type {any} */ v, /** @type {any} */ t) => {
       if (t >= nT) errs.push(`sections.${k}.pc: longer than the tracks`);
-      else if (v > ((s.tracks[t] && s.tracks[t].programs) || []).length) errs.push(`sections.${k}.pc.${t}: program ${v} of ${((s.tracks[t] && s.tracks[t].programs) || []).length}`);
+      else if (v > ((s.tracks[t] && s.tracks[t].sounds) || []).length) errs.push(`sections.${k}.pc.${t}: sound ${v} of ${((s.tracks[t] && s.tracks[t].sounds) || []).length}`);
     }));
     if (s.curScene != null && s.curScene >= (s.scenes || []).length) errs.push(`curScene: ${s.curScene} of ${(s.scenes || []).length}`);
     const pids = new Set((s.progs || []).map((/** @type {any} */ x) => x.id));
@@ -627,14 +627,14 @@ function build(M) {
     { to: 2, run: (/** @type {any} */ s) => M.migrateSong(s) },
     { to: 3, run: v2to3 },
     // version 3 to 4 (section 30), as the engine does it (Song3.cpp migrateV4): a MANGLE operator's chain onto the operator
-    // to its left, the socket OFF (M.opChainsV4), in every patch: the track's, its programs', a kit's pads (drums: none moves)
+    // to its left, the socket OFF (M.opChainsV4), in every patch: the track's, its other sounds', a kit's pads (drums: none moves)
     { to: 4, run: (/** @type {any} */ s) => {
       for (const t of Array.isArray(s.tracks) ? s.tracks : []) {
         if (!isObj(t)) continue;
         const drums = jint(t.mode, 0) === 3, kit = (/** @type {any} */ k) => { if (Array.isArray(k)) k.forEach((/** @type {any} */ p) => { if (isObj(p)) M.opChainsV4(p, true); }); };
         if (isObj(t.patch)) M.opChainsV4(t.patch, drums);
         kit(t.kit);
-        for (const g of Array.isArray(t.programs) ? t.programs : []) { if (!isObj(g)) continue; if (isObj(g.patch)) M.opChainsV4(g.patch, drums); kit(g.kit); }
+        for (const g of Array.isArray(t.sounds) ? t.sounds : []) { if (!isObj(g)) continue; if (isObj(g.patch)) M.opChainsV4(g.patch, drums); kit(g.kit); }
       }
       return s;
     } },
@@ -692,7 +692,7 @@ function build(M) {
     return s;
   };
   // values renamed in the fiction, read from an older song under their new names (tools/real_names.js keeps the old
-  // ones from coming back): a SOLID's shading, a factory sound's name on a track, its programs and its kit's pads; an
+  // ones from coming back): a SOLID's shading, a factory sound's name on a track, its other sounds and its kit's pads; an
   // operator's kind and an effect's or insert's program (`type`, wherever it is), a SAMPLE's sample, a TABLE's set
   // real-names: off (the old names, read once more)
   S.RENAMED = { shade: { GOURAUD: 'SMOOTH' }, type: /** @type {Record<string, string>} */ ({ LA: 'SPLICE', DIMENSION: 'SPACE' }),
@@ -716,7 +716,7 @@ function build(M) {
     for (const t of Array.isArray(s.tracks) ? s.tracks : []) {
       if (!isObj(t)) continue;
       nm(t.patch); kit(t.kit);
-      for (const g of Array.isArray(t.programs) ? t.programs : []) if (isObj(g)) { nm(g.patch); kit(g.kit); }
+      for (const g of Array.isArray(t.sounds) ? t.sounds : []) if (isObj(g)) { nm(g.patch); kit(g.kit); }
     }
     for (const sc of isObj(s.video) && Array.isArray(s.video.motion) ? s.video.motion : [])
       for (const sh of isObj(sc) && Array.isArray(sc.shapes) ? sc.shapes : []) if (isObj(sh) && R.shade[sh.shade]) sh.shade = R.shade[sh.shade];

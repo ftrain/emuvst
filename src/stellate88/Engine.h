@@ -114,7 +114,7 @@ struct Status {
     int pool[numTracks] = {};  // the slots each track's voices take now (section 22)
     int slots = 0, slotsMax = poolPeriod; // the whole machine's, and the pool
     uint32_t stolen[numTracks] = {}; // each track's notes taken by the budget, counted (a change: the screen flashes it)
-    int prog[numTracks] = {};  // the program each track plays now
+    int snd[numTracks] = {};  // the sound each track plays now
     bool playing = false, rec = false, fill = false, metro = false;
     int mode = 0; // 0 PATTERN, 1 SONG
     double posSteps = 0, bpm = 120;
@@ -244,15 +244,15 @@ public:
 
     // direct calls for the audio thread or a headless test (not thread safe against process())
     enum NoteFlags { NOTE_SLIDE = 1, NOTE_ACCENT = 2, NOTE_PHRASE = 4 }; // a pattern note's g and a; PHRASE: a sung note after a rest (BREATH SYNC)
-    // prog: the track's program (-1: the one it is on); u: the syllable it sings (in track ut's words; -1 the vowel before
+    // snd: the track's sound (-1: the one it is on); u: the syllable it sings (in track ut's words; -1 the vowel before
     // carried on; -2 the pattern's next, a live note); lead: its consonants' ms before the beat (spec 21.x)
-    int noteOn(int t, int note, int vel, int flags = 0, int prog = -1, int u = -2, int ut = -1, int lead = -1);
+    int noteOn(int t, int note, int vel, int flags = 0, int snd = -1, int u = -2, int ut = -1, int lead = -1);
     void noteOff(int t, int note, int rvel = 64); // rvel: the release velocity (section 57.3)
     float laneOut(int t, int dst) const; // tests: a lane's value on track t now (LaneDst; < 0 none), its shape applied
     double transport16() const { return pos16; } // tests: the transport, in sixteenths
     void setLane(int t, int dst, float v); // a lane's value on track t as the sequencer would set it (LaneDst; < 0 none): SMART MIX's meter
     // a note on a MANGLE operator's layer j of track t (docs/STELLATE88.md 1): its own voices (always polyphonic), its patch
-    int noteOnLayer(int t, int j, int note, int vel, int flags = 0, int prog = -1, int u = -2, int ut = -1, int lead = -1);
+    int noteOnLayer(int t, int j, int note, int vel, int flags = 0, int snd = -1, int u = -2, int ut = -1, int lead = -1);
     void noteOffLayer(int t, int j, int note, int rvel = 64);
     int liveNoteOn(int t, int note, int vel);
     void liveNoteOff(int t, int note, int rvel = 64);
@@ -306,14 +306,14 @@ private:
     const float* keyTapBuf(int tr, int pad) const { return pad < 0 ? &keyBuf[size_t(tr * maxBlock)] : &keyPadBuf[size_t((tr * 8 + pad) * maxBlock)]; }
     float renderPadVoice(Voice& v, int t, int i0, int i1);
     Voice& voiceAt(int t, int vi); // vi 0..7 the track's voices, numVoices.. its layers' (docs/STELLATE88.md 1)
-    void scheduleNote(int t, int lay, const NoteList& bar, int i, long k0, int prog, bool singing, int from, double* lastFollow);
+    void scheduleNote(int t, int lay, const NoteList& bar, int i, long k0, int snd, bool singing, int from, double* lastFollow);
     void voiceStatus(int t, float decay);
     void releaseTrack(int t, bool hard);
     // Sequencer.cpp
     void sequenceTo(double p1, double limitNominal);
     void buildTrackBar(int t, long k0);
     void scheduleStep(int t, long k);
-    int progAt(int t, long k) const; // the program track t's step k plays (section 22; -1: the one it is on)
+    int soundAt(int t, long k) const; // the sound track t's step k plays (section 22; -1: the one it is on)
     void sceneArrives();
     void applyLanes(int t, int pat, int local, int pass, double at = 0, double len = 1);
     void shapeLanes(int t, double pos16); // a track's shaped lanes (not STEP) where its step is now
@@ -330,7 +330,7 @@ private:
     void pushLive(uint64_t at, uint8_t type, int t, int note, int vel, int flags, int lay = -1);
     void liveCtx(int t, MangleCtx& c) const;
     const std::vector<MangleDef>& liveMangles(int t) const;
-    const OpLayer* liveLayer(int t, int lay) const; // the layer live notes play (the track's current program's)
+    const OpLayer* liveLayer(int t, int lay) const; // the layer live notes play (the track's current sound's)
     int liveCount(int t, int lay) const;
     const MangleDef& liveStage(int t, int lay, int i, MangleCtx& c) const; // (sets c.mode, c.layer for the stage)
     LiveRt& liveRt(int t, int lay);
@@ -470,7 +470,7 @@ private:
     float params[numParams] = {};
     bool paramSet[numParams] = {};
 
-    // pat: a STEP's pattern; an ON's program + 1 (0: the track's). u, ut, lead: a sung note's syllable, the track whose
+    // pat: a STEP's pattern; an ON's sound + 1 (0: the track's). u, ut, lead: a sung note's syllable, the track whose
     // words it is in, its consonants' lead (NoteEv). chord: a STEP's (root | tones << 4)
     // layer: an ON or OFF for a MANGLE operator's layer (-1 the track's own)
     struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; int16_t pat = 0, local = 0; int32_t pass = 0; int16_t u = -1, lead = -1; int8_t ut = -1, layer = -1; uint16_t chord = 0xFFFF; float len = 0; }; // (len: a STEP's length, in sixteenths)

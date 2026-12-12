@@ -330,7 +330,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
       </tbody>
     </table></div>
     <p><b>The gauge.</b> Three thin bars, always on screen: the slots in use against the pool (green, amber over 80%, red when it runs out), the ROM and the RAM. With EXPANDED a fourth bar shows the disk. In HI-RES the gauge sits on the transport row before the master volume, and a click puts the card in or takes it out. In LO-RES it sits in the transport's LCD beside the position. When a note is taken, the track it came from flashes red for 300 ms. The operator picker shows each kind's slots, and SOUND says what a note of the sound takes.</p>
-    <p><b>Program change.</b> A track has its own sound and up to 15 others, its programs. A section sends each track a program change at its start, as a 1988 sequencer would, and PLAY from anywhere chases the changes from the song's start. A note keeps the program it started on.</p>
+    <p><b>Track sounds.</b> A track has its own sound and up to 15 others, its track sounds. A section sends each track a sound change at its start, as a 1988 sequencer would, and PLAY from anywhere chases the changes from the song's start. A note keeps the sound it started on.</p>
     <h3>Peak slots, the demo songs</h3>
     <div class="scroll"><table>
       <thead><tr><th>Song</th><th>Peak slots of 256</th><th>Notes taken</th></tr></thead>
@@ -593,7 +593,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
       <tbody>
         <tr><td>Scene</td><td>A pattern for each track and the chord sequence they play over. Launched at the next bar, or looped</td></tr>
         <tr><td>Section</td><td>A run of bars on the timeline that plays a scene: the arrangement. A section can be a ghost of another, following its edits</td></tr>
-        <tr><td>Program change <span class="new">NEW</span></td><td>Per track and section: NO CHANGE, the track's own sound or one of its 15 programs, sent where the section starts. ARRANGE shows it as an amber <code>P2</code></td></tr>
+        <tr><td>Sound change <span class="new">NEW</span></td><td>Per track and section: NO CHANGE, the track's own sound or one of its 15 others, sent where the section starts. ARRANGE shows it as an amber <code>S2</code></td></tr>
         <tr><td>Chord sequence</td><td>A sequence of chords in Roman numerals, a length each; one per scene, up to 64 in a song; a key lift from any bar</td></tr>
         <tr><td>FOLLOW</td><td>Per track: OFF, DEGREE (move by scale degree, the default), SEMITONE (keep a riff's shape), CHORD TONES (snap to the chord). Notes are written against the scene's home chord and moved as the chords change, from the next beat</td></tr>
         <tr><td>Pattern</td><td>1 to 64 steps, its own step size, its notes (velocity, chance, condition, ratchet, offset, slide, accent), its mangles and its lanes</td></tr>

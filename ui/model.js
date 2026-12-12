@@ -230,7 +230,7 @@ M.opChainsV4 = (p, drums) => {
   return p;
 };
 M.BUDGET = { pool: 256, poolExpanded: 512, rom: 16 << 20, ram: 2 << 20, ramExpanded: 8 << 20 };
-M.MAX_PROGRAMS = 15; // a track's programs (program 0 is its own sound)
+M.MAX_SOUNDS = 15; // a track's other sounds (sound 0 is its own)
 // the slots one note of a patch takes
 // one operator's slots a unison voice: its kind's, an OSC's SUPERSAW 3 and ADDITIVE 2 (section 31; Model.cpp's opCost)
 M.opCost = o => !o || !M.OP_COST[o.type] ? 0 : o.type === 'OSC' ? (o.wave === M.W.SUPERSAW ? 3 : o.wave === M.W.ADDITIVE ? 2 : 1) : M.OP_COST[o.type];
@@ -448,7 +448,7 @@ M.PACK = {
   VINYL: { help: 'A RECORD ON A TURNTABLE: CRACKLE, WARP, AND THE POWER OFF', params: [q_('speed', 'SPEED', 0, { list: ['33', '45', '78'] }), q_('wear', 'WEAR', 30),
     q_('warp', 'WARP', 20), q_('stop', 'STOP', 0, { list: ['PLAY', 'STOP'] })] },
 };
-// the pack's send programs: their parameters as the inserts' (a send slot's sliders, a list's pick)
+// the pack's send sounds: their parameters as the inserts' (a send slot's sliders, a list's pick)
 M.PACK_FX = ['SPRING', 'HARMONIZER', 'ROTARY', 'SPACE', 'RESONATOR'];
 for (const t of M.PACK_FX) M.FX_PARAMS[t] = M.PACK[t].params.map(q => q.label);
 M.FX_PARAM_DEFS = {}; for (const t of M.PACK_FX) M.FX_PARAM_DEFS[t] = M.PACK[t].params;

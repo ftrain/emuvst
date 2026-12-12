@@ -548,7 +548,7 @@ struct Pattern {
 // by sections; chord sequences
 // padMute: per track, the drum pads the scene drops (bit n: pad n silent; 0 for every other track and for a scene without)
 struct Scene { std::string id, name; int pats[numTracks]; int prog = -1; uint8_t padMute[numTracks] = {}; Scene() { for (int& p : pats) p = -1; } };
-// pc: a program change per track at the section's start (-1 none, 0 the track's own sound, k its program k)
+// pc: a sound change per track at the section's start (-1 none, 0 the track's own sound, k its sound k)
 struct Section { int scene = 0, bars = 1, repeat = 1; int8_t pc[numTracks]; Section() { for (auto& p : pc) p = -1; } };
 struct ChordSeq { std::string id, name; std::vector<Chord> chords; std::vector<double> beats; double total = 0; Chord home; bool hasHome = false; };
 
@@ -621,21 +621,21 @@ struct Track {
     // as parsed, for the macros (DECAY scales the envelopes; DRIVE and ENV on a drum track move every pad)
     struct Base { float d[4] = {}, r[4] = {}, s[4] = {}, md = 300, mr = 300, drive = 0, fenv = 0, cut = 110, res = 10; };
     Base base[9]; // the patch, then the 8 pads
-    // programs (section 22): other sounds the track switches to at a section's program change; program 0 is patch/kit
-    struct Program { std::string name; Patch patch; std::vector<Patch> kit; Base base[9]; std::vector<OpLayer> layers; };
-    std::vector<Program> progs; // programs 1..n
-    static constexpr int maxProgs = 15;
-    int progOk(int p) const { return p > 0 && p <= int(progs.size()) ? p : 0; }
-    const Patch& sound(int p) const { p = progOk(p); return p ? progs[size_t(p - 1)].patch : patch; }
-    Patch& sound(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].patch : patch; }
-    const std::vector<Patch>& kitOf(int p) const { p = progOk(p); return p ? progs[size_t(p - 1)].kit : kit; }
-    std::vector<Patch>& kitOf(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].kit : kit; }
-    Base* basesOf(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].base : base; }
-    // the layers of the patch (program p's), its operators with a MANGLE chain: none on a drum track or in a patch without one
+    // sounds (section 22): other sounds the track switches to at a section's sound change; sound 0 is patch/kit
+    struct Sound { std::string name; Patch patch; std::vector<Patch> kit; Base base[9]; std::vector<OpLayer> layers; };
+    std::vector<Sound> sounds; // sounds 1..n
+    static constexpr int maxSounds = 15;
+    int soundOk(int p) const { return p > 0 && p <= int(sounds.size()) ? p : 0; }
+    const Patch& sound(int p) const { p = soundOk(p); return p ? sounds[size_t(p - 1)].patch : patch; }
+    Patch& sound(int p) { p = soundOk(p); return p ? sounds[size_t(p - 1)].patch : patch; }
+    const std::vector<Patch>& kitOf(int p) const { p = soundOk(p); return p ? sounds[size_t(p - 1)].kit : kit; }
+    std::vector<Patch>& kitOf(int p) { p = soundOk(p); return p ? sounds[size_t(p - 1)].kit : kit; }
+    Base* basesOf(int p) { p = soundOk(p); return p ? sounds[size_t(p - 1)].base : base; }
+    // the layers of the patch (sound p's), its operators with a MANGLE chain: none on a drum track or in a patch without one
     std::vector<OpLayer> layers;
-    const std::vector<OpLayer>& layersOf(int p) const { p = progOk(p); return p ? progs[size_t(p - 1)].layers : layers; }
-    std::vector<OpLayer>& layersOf(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].layers : layers; }
-    bool hasLayers() const { if (!layers.empty()) return true; for (const auto& g : progs) if (!g.layers.empty()) return true; return false; }
+    const std::vector<OpLayer>& layersOf(int p) const { p = soundOk(p); return p ? sounds[size_t(p - 1)].layers : layers; }
+    std::vector<OpLayer>& layersOf(int p) { p = soundOk(p); return p ? sounds[size_t(p - 1)].layers : layers; }
+    bool hasLayers() const { if (!layers.empty()) return true; for (const auto& g : sounds) if (!g.layers.empty()) return true; return false; }
     float baseGlide = 0;
     float baseLevel = 80, basePan = 0, baseSends[3] = {}, baseDecay = 50; // as written: a lane's value is shifted by a perform move away from these
     // ---- MXA-88 (Mix.h): the track's role in the mix (ROLE_NAMES; 0 AUTO), the role resolved
@@ -659,14 +659,14 @@ inline int livePadMask(const Track& tr) { return tr.mode != MODE_DRUMS ? 0 : (tr
 // a track's routes and lanes to the general destinations: Track::genV, each route's and lane's slot (after patches and patterns)
 void resolveDests(Track& tr);
 // The operators' MANGLE chains (docs/STELLATE88.md 30): the layers of each of the track's patches (its own and its
-// programs') read from the document's track (tj), the lifted operators turned OFF in the track's patches. A drum track,
+// other sounds') read from the document's track (tj), the lifted operators turned OFF in the track's patches. A drum track,
 // an OFF operator, and an empty chain make none
 void readLayers(Track& tr, const Json& tj, int key, const std::string& scale);
 // each layer's patch again from the track's (after anything moves the track's patch: a macro, a lane on DECAY, a host
 // parameter): the track's patch with only the lifted operator, as a carrier (ALGO_LAYER). Allocation free once built
 void refreshLayers(Track& tr);
 // the operator kinds a track's sound plays, its layers' included (the VOICE that sings may be a layer's)
-bool trackSings(const Track& tr, int prog = 0);
+bool trackSings(const Track& tr, int snd = 0);
 
 // sync/div: for the delays, div indexes ECHO_SYNC; for the modulated effects, RATE_SYNC
 // feed (section 3.1): how much of the slot's output goes on into the next slot of the chain (Song::fxOrder), 0..100
@@ -770,9 +770,9 @@ struct Song {
     std::vector<Scene> scenes;
     std::vector<Section> sections;
     std::vector<int> sectionStart; // each section's first bar (repeats included), then the end
-    // the program each track plays in each section (its program changes chased from the song's start, where every track
+    // the sound each track plays in each section (its sound changes chased from the song's start, where every track
     // plays its own sound), and in each scene looped (as in the first section that plays the scene; -1 unchanged)
-    std::vector<std::array<int8_t, numTracks>> secProg, sceneProg;
+    std::vector<std::array<int8_t, numTracks>> secSound, sceneSound;
     std::vector<ChordSeq> progs;
     // the section playing at a song bar (looped over the sections), the bar into it; -1 if there are none
     int sectionAt(long bar, long& into) const;
@@ -829,7 +829,7 @@ int opCost(const Op& o);       // one sounding operator's slots a unison voice (
 int voiceCost(const Patch& p); // the voice's own parts' slots: its filter, drive and DAC grit (section 22.10)
 int patchCost(const Patch& p); // the slots one note of the patch takes (OP_COST; a driver, sync and ring a slot more: section 24)
 // A song of more than 8 tracks folded into 8 (section 22): a drum track onto another kit's free pads, a track that rests
-// where another plays onto that one as a program (a section-level program change), else the quietest part dropped.
+// where another plays onto that one as one of its sounds (a section-level sound change), else the quietest part dropped.
 // What happened is in song.fold. A song of 8 or fewer comes back as it is. (ui/os/doc/schema.js S.fold does the same.)
 Json foldTracks(const Json& v3);
 // Points every TABLE operator at its set: the song's own by name, then the ROM, then the ROM's first.

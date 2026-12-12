@@ -232,7 +232,7 @@ void make(Op& o, const Bank& b) {
 
 void resolveVintage(Song& s, const Bank& b) {
     for (auto& tr : s.tracks)
-        for (int g = 0; g <= int(tr.progs.size()); ++g) {
+        for (int g = 0; g <= int(tr.sounds.size()); ++g) {
             for (auto& o : tr.sound(g).ops) make(o, b);
             for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) make(o, b);
         }

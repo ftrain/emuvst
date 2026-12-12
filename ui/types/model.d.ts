@@ -171,7 +171,7 @@ interface S88Model {
   opLayers(p: Patch | null | undefined, mode: number): { op: number }[];
   opChainsV4<P extends { ops?: any } | null | undefined>(p: P, drums: boolean): P;
   BUDGET: { pool: number; poolExpanded: number; rom: number; ram: number; ramExpanded: number };
-  MAX_PROGRAMS: number;
+  MAX_SOUNDS: number;
   opCost(o: { type: string; wave?: number } | null | undefined): number;
   patchCost(p: Partial<Patch> | null | undefined): number;
   /** CHIP (section 63): the engine's chip arithmetic (Chip.cpp) */

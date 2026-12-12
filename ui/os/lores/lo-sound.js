@@ -94,7 +94,7 @@ function main(r, p) {
   const rows = /** @type {any[]} */ ([
     { field: 'sound.name', max: 14 },
     { row: [B('lo.sheet', { kind: 'soundPresets' }, drum ? 'KITS' : 'PRESETS', 'star'), B('sound.init', {}, 'INIT', 'init'), B('sound.keep', {}, 'SAVE', 'save')] },
-    { row: [B('lo.sheet', { kind: 'programs' }, 'TRACK SOUNDS ' + ((tr.programs || []).length + 1), 'pSound')] },
+    { row: [B('lo.sheet', { kind: 'sounds' }, 'TRACK SOUNDS ' + ((tr.sounds || []).length + 1), 'pSound')] },
     { head: tr.name + ' · TRACK KIND' },
     { row: [0, 1, 2, 3].map(v => ({ btn: { cmd: 'track.mode', args: { v }, col: 'amber', ink: 'ink' } })) }, // (no label of its own: the command's POLY, MONO, DRUMS, AUDIO)
   ]);
@@ -115,6 +115,7 @@ const presetSheet = (/** @type {PresetContext} */ cx) => () => { const pk = V.pr
 const gmSheet = (/** @type {LoItem[]} */ items) => {
   const A = window.S88App;
   if (!A.gmCard()) { items.push({ head: 'THE GM CARD' }, { label: 'PUT THE GM CARD IN', cmd: 'machine.gm' }); return; }
+  if (!C.when('sound.gm', {})) return; // (a track that cannot play one, an AUDIO track's: none listed)
   for (const f of A.gmFamilies()) { items.push({ head: 'GM ' + f.name }); for (const p of f.programs) items.push({ label: A.gmLabel(p), cmd: 'sound.gm', args: { value: p } }); }
   items.push({ head: 'GM DRUMS' }, { label: A.gmLabel(128), cmd: 'sound.gm', args: { value: 128 } });
 };
@@ -191,10 +192,10 @@ function operator(r, p) {
   }
   LO.form('lo.op', b, rows.map(wide).concat(t === 'OFF' ? [] : LO.audRows())); // (AUDITION last: LOOP and the keys)
 }
-// the track's sounds (section 22, the song's programs): add this sound as one, bring one to the front to edit it, remove one
-LO.SHEETS.programs = () => { const tr = V.tr();
-  return { title: tr.name + ' · TRACK SOUNDS', items: [{ label: 'ADD A TRACK SOUND', icon: 'plus', cmd: 'program.keep', args: {} }].concat(...(tr.programs || []).map((g, i) => [
-    { label: 'EDIT SOUND ' + (i + 2) + ' · ' + g.name, icon: 'pSound', cmd: 'program.edit', args: { p: i + 1 } }, { label: 'REMOVE SOUND ' + (i + 2) + ' · ' + g.name, icon: 'trash', cmd: 'program.remove', args: { p: i + 1 } }])) }; };
+// the track's sounds (section 22, the song's sounds): add this sound as one, bring one to the front to edit it, remove one
+LO.SHEETS.sounds = () => { const tr = V.tr();
+  return { title: tr.name + ' · TRACK SOUNDS', items: [{ label: 'ADD A TRACK SOUND', icon: 'plus', cmd: 'sound.add', args: {} }].concat(...(tr.sounds || []).map((g, i) => [
+    { label: 'EDIT SOUND ' + (i + 2) + ' · ' + g.name, icon: 'pSound', cmd: 'sound.edit', args: { p: i + 1 } }, { label: 'REMOVE SOUND ' + (i + 2) + ' · ' + g.name, icon: 'trash', cmd: 'sound.remove', args: { p: i + 1 } }])) }; };
 // an OSC's waves, by family (section 31)
 LO.SHEETS.opWave = sh => { const op = V.patch().ops[sh.k] || {}, /** @type {LoItem[]} */ items = [];
   (M.WAVE_FAMILIES || []).forEach(f => { items.push({ head: f.name }); f.waves.forEach(w => items.push({ label: M.WAVES[w], cmd: 'op.value', args: { k: sh.k, key: 'wave', value: w }, on: (op.wave | 0) === w })); });
@@ -267,8 +268,8 @@ function voice(r, p) {
 }
 
 LO.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tab: 'more', hi: 'sound', tip: 'Operators, algorithm, filter',
-  views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'sound.gm', 'lo.sheet', 'program.keep', 'program.edit', 'program.remove'] },
-    { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.*', 'lo.sheet', 'lo.card', 'mangle.*', 'aud.loop', 'aud.kind'] }, // (mangle.*: an operator's MANGLE tab)
+  views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'sound.gm', 'lo.sheet', 'sound.add', 'sound.edit', 'sound.remove'] },
+    { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.value', 'lo.sheet', 'lo.card', 'mangle.*', 'aud.loop', 'aud.kind'] }, // (mangle.*: an operator's MANGLE tab)
     { key: 'algo', name: 'ALGO', covers: ['sound.algo'] },
     { key: 'fm', name: 'FM', linked: true, parent: 'op', covers: ['fm.*', 'op.kind', 'aud.loop', 'aud.kind'] }, // (spec 70: an FM6 or FM4 operator's voice)
     { key: 'voice', name: 'VOICE', covers: ['patch.value', 'machine.dac', 'machine.led', 'track.dac', 'track.tuning', 'track.para', 'track.paraTrig'] },
