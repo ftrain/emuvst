@@ -36,12 +36,19 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 
 - **Never heard against the originals.** Close: render a set of our own test voices on the reference hardware or a
   trusted emulator, compare spectra and envelopes, tune the tables.
-- **FM6's pitch-EG tables are a reconstruction; its AM depth an estimate.** Close: measure and fix.
-- **FM4's envelope, waves and fixed/fine frequency are approximations; its pitch EG is stored but not played.**
-  Close: measure; play the pitch EG.
-- **The LFO is per voice, not one for the instrument.** Close: a shared LFO per track for these kinds.
-- **No 32-slot bank editor**; a bank goes to presets. Close: a bank page (load, reorder, rename, send, save).
-- **Performance / multi-voice data beyond a voice's additional message is not read.** Close: read and write it.
+- **FM6's pitch-EG tables are a reconstruction; its AM depth an estimate** (written up in 70.5). Close: record
+  `build/s88fmrender`'s test voices on the reference, compare, tune `pegLevel`, `pegRate`, `AMS_TAB`.
+- **FM4's envelope, waves and fixed/fine frequency are approximations; its pitch EG plays on FM6's tables.** Close:
+  measure with the same test voices.
+- ~~**FM4's pitch EG is stored but not played.**~~ Done (70.1)
+- ~~**The LFO is per voice, not one for the instrument.**~~ Done (70.1). Its delay restarting at each note on a held
+  chord is a reconstruction; measure.
+- ~~**No 32-slot bank editor.**~~ Done (70.3, both screens)
+- ~~**Performance data beyond a voice's additional message is not read.**~~ Done (70.2) for the four-operator
+  performance. **A bank of performances (and tunings, a later model's extras) is kept and written back, not read.**
+  Close: decode its packing against a reference dump.
+- **A performance is listed, not played**: its instruments do not become tracks. Close: SEND a performance (each
+  instrument's voice, range, detune and shift onto a track of its own).
 
 ## CHIP
 

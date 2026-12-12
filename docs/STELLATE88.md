@@ -9404,7 +9404,16 @@ its range, fine ratio, wave, EG shift; then reverb rate and the two foot control
   oscillator key sync, the pitch envelope, the LFO (six waves, delay, PMD, AMD, sync, pitch sensitivity), transpose.
 - FM4: 8 algorithms, 8 waves, feedback on operator 4, the AR/D1R/D1L/D2R/RR envelope with rate scaling, EG shift,
   the fine-ratio table (64 coarse places and 16 fine), fixed frequencies (range 0..7), level scaling, velocity, AM
-  per operator, the reverb rate (a faster release past key-off), the LFO with its AM sensitivity.
+  per operator, the reverb rate (a faster release past key-off), the LFO with its AM sensitivity, and the pitch
+  envelope its files store (PR1..PR3, PL1..PL3): from PL3 at the key to PL1 at PR1, on to PL2 at PR2, held; at the
+  release back to PL3 at PR3, its levels and rates on FM6's tables.
+- **One LFO for the instrument** (2026-12-12), as both originals had: a track's place holds it (`kind::Lfo`,
+  `TrackRt::fmLfo`), and every voice of that place's FM6 or FM4 reads it. It is a function of the sample clock alone:
+  its phase from an anchor (moved when its speed changes, the phase kept), S&H's value from the cycle's number, its
+  delay from the last note's start, so the order voices are run in changes nothing. LFO SYNC (FM6's LKS, FM4's SY) on:
+  each note puts the phase back (FM6 at the middle of its cycle, FM4 at its start) for every sounding voice; off, it
+  runs on from where a first note started it. The delay starts again at each note, either way (a reconstruction: the
+  originals' delay on a held chord was not measured). A drum pad's and a MANGLE layer's voices keep an LFO each.
 
 ### 70.2 The files
 
@@ -9419,6 +9428,18 @@ the FILES page's drop, any .syx dropped on the machine, or **LISTEN** over Web M
 preset filed under the file's name; one voice goes onto the sound too. **SAVE VOICE**, **SAVE BANK** (the presets
 filed with the voice's) and **SEND VOICE** (Web MIDI, system exclusive allowed) write them back.
 
+Past a voice and its additional message (2026-12-12):
+
+- a four-operator **performance** (the universal dump headed `LM  8976PE`, 110 numbers: eight instruments of twelve,
+  notes, the voice's number in two, channel, key range, detune, note shift, volume, output, LFO, micro tuning; then
+  the tuning table, assign mode, effect, the tuning's key, ten characters of name) is read and written number for
+  number (`S88Fm.perf4`, `F.inst`);
+- any other universal dump of the maker's (headed `LM  `: a bank of performances, tunings, a later model's extras) is
+  **kept as it came**, not read, and written back after the bank. The six-operator format carries no performance of
+  its own.
+
+A file's bank, its performances and what was kept go to the bank page (70.3); `S88Fm.bankFile` writes them as one file.
+
 ### 70.3 The editor
 
 - **HI-RES**: a card's EDIT widens it across the four places. Left: the name, the algorithm drawn (carriers on the
@@ -9428,6 +9449,14 @@ filed with the voice's) and **SEND VOICE** (Web MIDI, system exclusive allowed) 
   algorithm.
 - **LO-RES**: the FM view (EDIT and the voice's name in the operator's rows): the operator picked, its numbers as
   bars, the voice's.
+- **The bank page** (2026-12-12): HI-RES's BANK (the editor's third view, beside ENVELOPE and KEYS), LO-RES's BANK
+  (a view under FM). The bank of 32 (`U.fmBank`) is the last file loaded, else the user presets of the kind in front
+  as SAVE BANK gathers them, INIT past them. Its slots four columns of eight (LO-RES two a line); the slot picked:
+  **HEAR** (onto the sound, a note played; a run of them one undo step), **SEND** (onto the selected track, in place of
+  its first FM operator of the kind, else in A), **UP** and **DOWN** (reorder), **NAME** (ten characters), **STORE**
+  (the sound's voice into the slot). **LOAD** and **SAVE** (`fm.import`, `fm.bankSave`: the bank, its performances,
+  the dumps kept). Under them the performances, each its instruments' voices (a voice of the bank by its slot). The
+  bank is the page's, not the song's: its edits are not undone.
 
 ### 70.4 Presets
 
@@ -9436,17 +9465,39 @@ filed with the voice's) and **SEND VOICE** (Web MIDI, system exclusive allowed) 
 
 ### 70.5 How close
 
-The six-operator envelope, rate and level scaling, velocity and LFO follow integer tables of its curves; its pitch
-envelope's tables are a reconstruction and its AM depth an estimate. The four-operator envelope, waves and fixed and
-fine frequencies are close approximations. The four-operator pitch envelope is kept in its files, not played. The LFO
-is a voice's, not shared by the whole instrument. A bank whose unused bits hold junk round-trips to its numbers, not
-to the same bytes.
+The six-operator envelope, rate and level scaling, velocity and LFO follow integer tables of its curves. Two parts are
+not from the chip and are said to be so:
+
+- **its pitch envelope's tables** (`pegLevel`, `pegRate` in FmVoice.cpp): the levels' curve is symmetric about 50
+  (±4 octaves at 0 and 99, a semitone-ish step a level near the middle, steeper at the ends) and the rates a
+  monotonic table read as octaves a second; both drawn to the shape of the published curve, not measured. FM4's pitch
+  envelope reads the same tables.
+- **its AM depth**: AMD's share times the sensitivity's (`AMS_TAB`), up to about six octaves (36 dB) of attenuation
+  at the deepest, an estimate.
+
+The four-operator envelope, waves and fixed and fine frequencies are close approximations. The LFO's delay restarting
+at each note on a held chord is a reconstruction. A bank whose unused bits hold junk round-trips to its numbers, not to
+the same bytes; a bank of performances is kept, not read.
+
+**The measurement hook**: `build/s88fmrender <dir>` writes our own test voices, each made to show one of these tables
+(FM6: pitch-envelope levels and rates, AM depth by sensitivity and by depth, LFO speed and delay; FM4: pitch envelope,
+decay and attack rates, the eight waves alone and modulating, fixed ranges), as `fm6-test.syx` and `fm4-test.syx` to
+play on the reference, the same note as this machine renders it (`.wav`), and `fm-test.txt`, what to measure on each.
+Nothing is measured here: the tables are tuned from the comparison off this machine.
 
 ### 70.6 Tests
 
-`tests/s88fm.cpp` (the engine: algorithms, envelopes, fixed frequencies, a voice in tune), `tests/fm.test.mjs` (every
-format round-trips byte for byte, checksums, a mixed file), `tests/midi.test.mjs` (system exclusive in and out),
-`tests/ui/fm.js` (the editor on both screens, the files).
+`tests/s88fm.cpp` (the engine: algorithms, envelopes, fixed frequencies, a voice in tune, FM4's pitch envelope, the one
+LFO: two notes' tremolo in step with SYNC off, restarted together with it on, half a cycle apart with an LFO each),
+`tests/fm.test.mjs` (every format round-trips byte for byte, checksums, a mixed file, a performance, a dump kept),
+`tests/midi.test.mjs` (system exclusive in and out), `tests/ui/fm.js` (the editor on both screens, the files, the bank
+page on both screens).
+
+Goldens (2026-12-12): the one LFO changed the 19 FM presets with an LFO depth (FM6 BRASS SECT, FLUTE, ICE PAD, OBOE,
+SOFT HORNS, SOFT PAD, SPACE DRIP, STRING ENS, SYN BRASS, SYNC LEAD, TONEWHEEL, VIBRAPHONE, WURLY; FM4 BUZZ BRASS,
+CHOIR WAVE, HOLLOW PAD, SAW STRING, SQUARE LD, SYNC SAW): the LFO's phase and delay now run from the exact sample of
+the note, and SYNC off starts from the place's own phase, not a voice's dice. Largest sample difference -78 to -30 dB,
+SPACE DRIP (an S&H LFO, unsynced) -13 dB. No preset sets FM4's pitch envelope, so none changed from it.
 
 ## 71. The library: seven inserts and four filter types from published methods (2026-12-12)
 
