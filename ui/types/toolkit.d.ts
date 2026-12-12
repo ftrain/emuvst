@@ -336,6 +336,8 @@ interface MenuItem {
   act?: () => void;
   leads?: string[] | null;
   short?: string;
+  /** a pop-up's option: the heading it is listed under (K.groupRows) */
+  group?: string;
 }
 type MenuOpt = string | MenuItem;
 /** the menu open (K.menu) */
@@ -658,6 +660,7 @@ interface S88KitApi {
   pick(id: string, x: number, y: number, w: number, h: number, o: PickOpts): Region;
   menuButton(id: string, x: number, y: number, w: number, h: number, o: MenuButtonOpts): Region;
   openMenu(id: string, x: number, y: number, w: number, opts: MenuOpt[], cur: number, set: (i: number) => void, cols?: number | null, cmd?: string | null): void;
+  groupRows(opts: MenuOpt[]): { rows: MenuItem[]; map: number[] } | null;
   drawMenu(): void;
   /** the badges' colours: [face, ink] by letter */
   BADGE: Record<string, [Colour, Colour]>;

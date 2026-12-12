@@ -48,7 +48,7 @@ interface Route { src: number; dst: string; amt: number; via: number; [k: string
 interface Patch {
   name: string; algo: number; filter: number; cut: number; res: number; drive: number; grit: number; keytrack: number; fenv: number;
   menv: Env; glide: number; glideMode: number; accent: number; panMode: number; width: number; bits: number; rate: number; law: number;
-  crush: number; age: number; level: number; gain: number; note: number; choke: number; slop: number;
+  crush: number; age: number; level: number; gain: number; note: number; choke: number; slop: number; fshape: number;
   speech: { rate: number; size: number; vib: number; glide: number };
   ops: Operator[]; lfo: Lfo[]; mod: Route[]; drv?: any;
   [k: string]: any;
@@ -158,6 +158,8 @@ interface S88Model {
   LFO_SHAPES: string[]; LFO_SHAPE_TIPS: string[]; SYNCS: string[]; LFO_DIVS: string[];
   lfoDivOfSync(sync: number): number;
   FILTERS: string[]; TMODES: string[]; MAX_TRACKS: number;
+  /** the filter library (section 50): [name, group, slots, shape label, tip] for each type */
+  FILTER_LIB: [string, string, number, string, string][];
 
   // the budget (section 22)
   OP_COST: Record<string, number>; MAX_OP_MANGLES: number;
@@ -198,7 +200,7 @@ interface S88Model {
   fxNext(song: { fx?: ({ type?: string } | null)[]; fxOrder?: number[] }, k: number): number;
   DSP_CAPACITY: number; FX_COST: Record<string, number>; INS_COST: Record<string, number>; SEND_INSERTS: string[];
   /** an insert's price in cycles: INS_COST, or a USER insert's program's (0 for none or one that does not compile) */
-  insertCost(song: { micro?: MicroProg[] } | null | undefined, x: { type?: string; prog?: number } | null | undefined): number;
+  insertCost(song: { micro?: MicroProg[] } | null | undefined, x: { type?: string; prog?: number; mode?: number } | null | undefined): number;
   dspLoad(song: { micro?: MicroProg[]; fx?: ({ type?: string } | null)[]; tracks?: { inserts?: ({ on?: number; type?: string; prog?: number } | null)[] }[] }): DspLoad;
   FX_SYNC: Record<string, string>; ECHO_SYNC: string[]; RATE_SYNC: string[];
   INSERT_TYPES: InsertType[]; DOOMED: Record<string, PackProgram>;

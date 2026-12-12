@@ -29,7 +29,7 @@ LO.opts['op.slice'] = a => V.sliceOpts(V.patch().ops[a.k]);
 LO.opts['op.morphMode'] = () => V.morph.MODES.slice();
 LO.opts['op.morphAxis'] = a => V.morph.AXES.map((n, i) => n + ' ' + V.morph.axisName(V.patch().ops[a.k] || {}, i));
 LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { 'op.morph': 'MORPH (op.morphMode) is the toggle here: AUTO is automorph on, OFF off', 'op.face': 'HI-RES\'s TABLE card shows TONE or MORPH; LO-RES lists both, one under the other' });
-const PLIST = /** @type {Record<string, () => string[]>} */ ({ glideMode: () => D.GLIDE_MODES, filter: () => D.FILTERS, panMode: () => M.PANMODES || ['CENTRE'], rate: () => D.DAC_RATES, law: () => D.DAC_LAWS });
+const PLIST = /** @type {Record<string, () => any[]>} */ ({ glideMode: () => D.GLIDE_MODES, filter: () => D.filterOpts(), panMode: () => M.PANMODES || ['CENTRE'], rate: () => D.DAC_RATES, law: () => D.DAC_LAWS });
 LO.opts['machine.dac'] = () => D.DAC_MODES.slice();
 LO.gets['machine.dac'] = () => Math.max(0, D.DAC_MODES.indexOf((M.song.machine || {}).dac || 'CLEAN'));
 LO.opts['track.dac'] = () => ['SONG: ' + ((M.song.machine || {}).dac || 'CLEAN')].concat(D.DAC_MODES);
@@ -199,7 +199,7 @@ function voice(r, p) {
   const b = LO.header(r, p), drum = V.drum();
   LO.form('lo.vc', b, [
     { head: 'GLIDE AND ACCENT' }, pRow('glide'), pRow('glideMode', 'GLIDE WHEN'), pRow('accent'),
-    { head: 'THE FILTER' }, pRow('filter'), pRow('cut', 'CUTOFF'), pRow('res', 'RESONANCE'), pRow('fenv', 'ENVELOPE'), pRow('drive'), pRow('keytrack', 'KEY TRACKING'),
+    { head: 'THE FILTER' }, pRow('filter'), pRow('cut', 'CUTOFF'), pRow('res', 'RESONANCE'), ...(D.filterShape(V.patch().filter) ? [pRow('fshape', D.filterShape(V.patch().filter))] : []), pRow('fenv', 'ENVELOPE'), pRow('drive'), pRow('keytrack', 'KEY TRACKING'),
     { head: 'THE VOICE' }, pRow('level'), pRow('width'), pRow('panMode', 'SPREAD'), drum ? pRow('choke') : pRow('age'), pRow('slop', 'VOICE CARDS'),
     { head: 'THE DAC' }, pRow('bits'), pRow('rate'), pRow('law'), { pick: 'track.dac', label: 'DAC' }, { pick: 'machine.dac', label: 'SONG DAC' },
     ...(drum ? [] : [{ head: 'THE TUNING' }, { pick: 'track.tuning', label: 'TUNING' }]),

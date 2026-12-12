@@ -5,7 +5,13 @@
 namespace s88 {
 namespace isd {
 
-void Filter::set(int m, double fc, double res, double sr, bool gritOn, int ramp) {
+void Filter::set(int m, double fc, double res, double sr, bool gritOn, int ramp, double shape) {
+    if (m >= FILTER_FIRST_X) { // the library's (FilterLib.h)
+        if (m != mode) { reset(); mode = m; }
+        grit = gritOn;
+        xf.set(m, fc, res, shape, sr, ramp);
+        return;
+    }
     const double ta = 3.14159265358979323846 * fc / sr; // (a held note asks the same: the last answer kept)
     if (ta != tanX) { tanX = ta; tanY = float(s88m::tan(ta)); }
     const float gT = tanY;
@@ -32,12 +38,14 @@ void Filter::reset() {
     for (auto& c : s) for (auto& v : c) v = 0;
     for (auto& c : z) for (auto& v : c) v = 0;
     for (auto& c : nd) for (auto& v : c) v = 0;
+    xf.reset();
 }
 
 void Filter::flush() {
     for (auto& c : s) for (auto& v : c) if (std::fabs(v) < 1e-30) v = 0;
     for (auto& c : z) for (auto& v : c) if (std::fabs(v) < 1e-15f) v = 0;
     for (auto& c : nd) for (auto& v : c) if (std::fabs(v) < 1e-15f) v = 0;
+    if (mode >= FILTER_FIRST_X) xf.flush();
 }
 
 } // namespace isd

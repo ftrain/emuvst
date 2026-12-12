@@ -11,6 +11,7 @@
 #include <cmath>
 #include <vector>
 #include "Maths.h"
+#include "Filter.h"
 
 namespace s88 {
 
@@ -99,6 +100,10 @@ private:
     bool packLazy = false;
     std::atomic<bool> packAsked { false };
     void user(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, float target, float wk);
+    // MULTIMODE (section 50): the voice's filter, any type, stereo; its parameters set a 16-sample block at a time and glided
+    void multimode(const InsertSlot& s, float* L, float* R, int n, float target, float wk);
+    isd::Filter mmf;
+    bool mmFresh = true;
     std::unique_ptr<mc::Machine> mcm;
     std::atomic<mc::Machine*> mcNew { nullptr }, mcOld { nullptr };
     uint64_t mcHash = 0; // (provisionMicro's: the program last made)

@@ -85,6 +85,7 @@ void InsertProc::provision(int t) {
 }
 
 void InsertProc::reset() {
+    mmf.reset(); mmFresh = true;
     ic1[0] = ic1[1] = ic2[0] = ic2[1] = 0;
     cPk = cMs = cGr = 0;
     tA1 = tA2 = tR1 = tR2 = 0;
@@ -461,6 +462,7 @@ void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Cloc
     const float* p = s.p;
     switch (type) {
     case INS_USER: if (mcm) mcm->setScale(c.scale, c.keyPc); user(s, L, R, n, clk, target, wk); return; // (QUANT: the song's scale)
+    case INS_MULTIMODE: multimode(s, L, R, n, target, wk); return;
     case INS_WAH: case INS_TREMOLO: case INS_EXCITER: case INS_FORMANT: case INS_DEESSER: case INS_RINGMOD: case INS_TAPE: case INS_LOFI: case INS_VINYL:
         if (pks) pks->pk.process(type, p, L, R, n, c, target, wet);
         return;
@@ -675,6 +677,29 @@ std::unique_ptr<mc::Native> mc::makeNative(const std::string& name, double sr) {
     int mode = 0;
     const int t = mc::nativeType(name, &mode);
     return t < 0 ? nullptr : std::unique_ptr<mc::Native>(new InsertNative(t, mode, sr));
+}
+
+// MULTIMODE (section 50): P1 CUTOFF (20 Hz .. 20 kHz, as an octave scale), P2 RESONANCE, P3 SHAPE, P4 DRIVE (into the
+// filter, tanh, its level given back); its mode the type
+void InsertProc::multimode(const InsertSlot& s, float* L, float* R, int n, float target, float wk) {
+    const int m = std::clamp(s.mode + 1, 1, isd::FILTER_COUNT - 1);
+    const float* p = s.p;
+    const double fc = std::min(20 * s88m::pow(2.0, double(clampf(p[0], 0, 100)) / 100 * 9.97), sr * 0.45);
+    const double res = clampf(p[1], 0, 100) / 100, shape = clampf(p[2], 0, 100) / 100;
+    const float drive = 1 + clampf(p[3], 0, 100) / 100 * 7, gk = 1 / std::sqrt(drive);
+    for (int i = 0; i < n; i += 16) {
+        mmf.set(m, fc, res, sr, false, mmFresh ? 0 : 16, shape);
+        mmFresh = false;
+        for (int j = i; j < std::min(n, i + 16); ++j) {
+            float l = L[j], r = R[j];
+            if (drive > 1) { l = isd::fl::sat(l * drive) * gk; r = isd::fl::sat(r * drive) * gk; }
+            mmf.tick(l, r);
+            wet += (target - wet) * wk;
+            L[j] += (l - L[j]) * wet;
+            R[j] += (r - R[j]) * wet;
+        }
+    }
+    mmf.flush();
 }
 
 } // namespace s88

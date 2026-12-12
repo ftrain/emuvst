@@ -64,7 +64,7 @@ std::string songFor(const DestDef& d, const std::string& route, const std::strin
     std::string ops = op + "," + op + "," + op + "," + op;
     if (need == "VOICE" || need == "SING" || need == "CHOIR" || need == "WHISTLE") { const int k = d.group.rfind("OP ", 0) == 0 ? d.op : 0; ops.clear(); for (int i = 0; i < 4; ++i) ops += std::string(i ? "," : "") + (i == k ? op : "{\"type\":\"OFF\"}"); }
     const std::string algo = need == "FM" ? "0" : "11"; // (FM AMOUNT: operators that modulate each other)
-    const std::string patch = "{\"name\":\"P\",\"algo\":" + algo + ",\"filter\":1,\"cut\":80,\"res\":20,\"level\":90,\"slop\":15,\"glide\":" + std::string(mono ? "80" : "0") +
+    const std::string patch = "{\"name\":\"P\",\"algo\":" + algo + ",\"filter\":" + std::string(need == "SHAPE" ? "16" : "1") + ",\"cut\":80,\"res\":20,\"level\":90,\"slop\":15,\"glide\":" + std::string(mono ? "80" : "0") +
                               ",\"menv\":{\"a\":50,\"d\":200,\"s\":30,\"r\":200},\"ops\":[" + ops + "],"
                               "\"lfo\":[" + lfos + "],\"mod\":" + routes +
                               (need == "DRIVER" ? ",\"drv\":{\"rate\":0,\"vib\":{\"depth\":40,\"speed\":8,\"delay\":5},\"porta\":30,\"arp\":{\"rows\":[{\"t\":2,\"v\":0},{\"t\":2,\"v\":7},{\"c\":1,\"v\":0}]}}" : "") + "}";

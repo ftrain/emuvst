@@ -508,7 +508,7 @@ function voice(tr, pt, x, y, w, h, drum) {
     K.pick('v.tuning', x + w - 190, y + 2, 150, 15, Object.assign(C.bind('track.tuning', {}, { label: 'TUNING', lw: 48 }), { opts: topts, menuW: 160, short: (/** @type {number} */ v) => v === 0 ? 'SONG' : topts[v].label })); // (a long one: its name, small)
     K.button('v.scl', x + w - 36, y + 2, 30, 15, { cmd: 'tuning.import', args: { where: 'track' }, label: 'SCL', icon: null, font: 'small' });
   }
-  const g = K.grid(r.x, r.y, r.w, r.h, 6, 3, 10);
+  const g = K.grid(r.x, r.y, r.w, r.h, 7, 3, 10);
   /** @param {string} id @param {Rect} cc @param {string} key @param {object} [extra] */
   const Fd = (id, cc, key, extra) => K.field('v.' + id, cc.x, cc.y, cc.w, 18, pBind(key, Object.assign({ lw: 50 }, extra)));
   /** @param {string} id @param {Rect} cc @param {string} key @param {object} [extra] */
@@ -518,19 +518,21 @@ function voice(tr, pt, x, y, w, h, drum) {
   Fd('glide', g(0, 0), 'glide', { step: 5 });
   Pk('gmode', g(0, 1), 'glideMode', { opts: D.GLIDE_MODES.map((s, i) => ({ label: s, icon: i === 2 ? 'slide' : 'smooth' })) });
   Fd('accent', g(0, 2), 'accent');
-  /** @type {Record<string, string>} */
-  const FT = { OFF: 'No filter', 'LOW 12': 'A gentle low-pass, 12 dB', 'LOW 24': 'A steep low-pass, 24 dB', BAND: 'Band-pass', HIGH: 'High-pass', NOTCH: 'Notch', 'ACID 24': 'A 24 dB ladder low-pass, acid style' };
-  Pk('filter', g(1, 0), 'filter', { opts: D.FILTERS.map(n => ({ label: n, tip: FT[n] || n })), short: (/** @type {number} */ v) => D.FILTERS[v].replace(/ /g, '') });
+  // the filter (section 50): its types by group; SHAPE named for what it does in the type picked, a ghost where it does nothing
+  Pk('filter', g(1, 0), 'filter', { opts: D.filterOpts(), menuW: 110, short: (/** @type {number} */ v) => D.FILTERS[v].replace(/ /g, '') });
   S('cut', g(1, 1), 'cut', { lw: 34, vw: 28, col: 'amber' });
   S('res', g(1, 2), 'res', { lw: 34, vw: 28, col: 'amber' });
-  Fd('fenv', g(2, 0), 'fenv'); Fd('drive', g(2, 1), 'drive'); Fd('key', g(2, 2), 'keytrack');
-  S('level', g(3, 0), 'level', { lw: 42, vw: 28 }); Fd('width', g(3, 1), 'width'); Pk('panmode', g(3, 2), 'panMode', { opts: M.PANMODES || ['CENTRE'], short: (/** @type {number} */ v) => (M.PANMODES || ['CENTRE'])[v].slice(0, 4) });
-  Fd('bits', g(4, 0), 'bits'); Pk('rate', g(4, 1), 'rate', { opts: D.DAC_RATES });
-  if (drum) Fd('choke', g(4, 2), 'choke'); else Fd('age', g(4, 2), 'age');
-  Fd('slop', g(5, 0), 'slop');
-  Pk('law', g(5, 1), 'law', { opts: D.DAC_LAWS.map(n => ({ label: n, tip: n === 'LINEAR' ? 'Even steps' : 'Fine steps near silence, coarse ones when loud' })), short: (/** @type {number} */ v) => D.DAC_LAWS[v].slice(0, 4), dim: (pt.bits || 16) >= 16 });
+  const shp = D.filterShape(pt.filter);
+  Fd('fshape', g(2, 0), 'fshape', { label: shp || 'SHAPE', dim: !shp });
+  Fd('fenv', g(2, 1), 'fenv'); Fd('key', g(2, 2), 'keytrack');
+  Fd('drive', g(3, 0), 'drive'); S('level', g(3, 1), 'level', { lw: 42, vw: 28 }); Fd('width', g(3, 2), 'width');
+  Pk('panmode', g(4, 0), 'panMode', { opts: M.PANMODES || ['CENTRE'], short: (/** @type {number} */ v) => (M.PANMODES || ['CENTRE'])[v].slice(0, 4) });
+  if (drum) Fd('choke', g(4, 1), 'choke'); else Fd('age', g(4, 1), 'age');
+  Fd('slop', g(4, 2), 'slop');
+  Fd('bits', g(5, 0), 'bits'); Pk('rate', g(5, 1), 'rate', { opts: D.DAC_RATES });
+  Pk('law', g(5, 2), 'law', { opts: D.DAC_LAWS.map(n => ({ label: n, tip: n === 'LINEAR' ? 'Even steps' : 'Fine steps near silence, coarse ones when loud' })), short: (/** @type {number} */ v) => D.DAC_LAWS[v].slice(0, 4), dim: (pt.bits || 16) >= 16 });
   { const song = ((M.song.machine || {}).dac) || 'CLEAN';
-    K.pick('v.dac', g(5, 2).x, g(5, 2).y, g(5, 2).w, 18, /** @type {PickOpts} */ (Object.assign(C.bind('track.dac'), { lw: 50, opts: [{ label: 'SONG: ' + song, tip: 'The song\'s converter (on MIX, the master\'s CHIPS)' }].concat(D.DAC_MODES.map(n => ({ label: n, tip: D.DAC_TIP[n] }))), short: (/** @type {number} */ v) => v === 0 ? 'SONG' : D.DAC_MODES[v - 1] }))); } // (its label: its short, DAC)
+    K.pick('v.dac', g(6, 0).x, g(6, 0).y, g(6, 0).w, 18, /** @type {PickOpts} */ (Object.assign(C.bind('track.dac'), { lw: 50, opts: [{ label: 'SONG: ' + song, tip: 'The song\'s converter (on MIX, the master\'s CHIPS)' }].concat(D.DAC_MODES.map(n => ({ label: n, tip: D.DAC_TIP[n] }))), short: (/** @type {number} */ v) => v === 0 ? 'SONG' : D.DAC_MODES[v - 1] }))); } // (its label: its short, DAC)
 }
  // (LO-RES's SOUND lists the same fields)
 })();

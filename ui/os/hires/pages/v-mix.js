@@ -402,6 +402,8 @@ function insert(t, x, y, w, h) {
   ps.forEach((q, k) => { const cell = g(k % 2, Math.floor(k / 2)), get = () => it.p && it.p[k] != null ? it.p[k] : q.def != null ? q.def : 50, a = Object.assign({ k }, A), ql = q.list, lab = user && uk[k] ? uk[k] : q.label;
     if (ql) K.pick('mx.ip' + k, cell.x, cell.y, cell.w, 16, ib('insert.param', a, () => clamp(get() | 0, 0, ql.length - 1), { label: lab, lw: 76, opts: ql, def: q.def }));
     else K.slider('mx.ip' + k, cell.x, cell.y, cell.w, 16, ib('insert.param', a, get, { label: lab, lw: 76, vw: 30, min: q.min != null ? q.min : 0, max: q.max != null ? q.max : 100, def: q.def != null ? q.def : 50, col: G.TRACK[U.track % 8] })); });
+  { const ms = App.insModes(it.type); if (ms.length) { const cell = g(1, Math.floor(ps.length / 2)); // (FILTER's, MULTIMODE's: in the free cell, by group)
+    K.pick('mx.imode', cell.x, cell.y, cell.w, 16, ib('insert.mode', A, () => clamp((it.mode || 0) | 0, 0, ms.length - 1), { label: 'MODE', lw: 76, opts: ms, def: 0, menuW: 110 })); } }
   if (user) { const cell = g(1, Math.floor(ps.length / 2)), pw = cell.w - 22, pi = it.prog != null ? it.prog : -1;
     if (progs.length) K.pick('mx.iprog', cell.x, cell.y, pw, 16, ib('insert.prog', A, () => clamp(pi, 0, progs.length - 1), { label: 'DESIGN', lw: 76, opts: progs.map(p => ({ label: p.name, tip: p.error ? 'It does not compile' : (p.cost || 0) + ' cycles a sample' })), def: 0 }));
     else K.label('mx.iprog0', cell.x, cell.y + 8, pw, 'NO DESIGNS: MAKE ONE', 'g5', 'small');

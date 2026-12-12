@@ -68,6 +68,8 @@ interface S88DefsApi {
   /** the converter a track is heard through */
   trackDac(s: Song | null | undefined, tr: Track | null | undefined): string;
   HARMONY: string[]; VOICE_TYPES: string[]; FILTERS: string[]; FX_TYPES: string[];
+  /** the filter library (section 50): [name, group, slots, shape label, tip]; its types as grouped options; a type's SHAPE label ('' for none) */
+  FILTER_LIB: [string, string, number, string, string][]; filterOpts(): MenuItem[]; filterShape(f: number): string;
   /** each effect's four parameters' labels */
   FX_PARAMS: Record<string, string[]>;
   ECHO_SYNC: string[]; SYNCED_FX: string[];

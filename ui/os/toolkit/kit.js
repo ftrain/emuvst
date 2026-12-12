@@ -462,9 +462,25 @@ K.pick = (id, x, y, w, h, /** @type {Bound<PickOpts, 'opts' | 'get' | 'set'>} */
   const set = i => { if (i !== o.get()) o.set(i); };
   K.destMark(o.dest, x + w - 10, y - 3);
   return K.region(x, y, w, h, { id, cursor: 'finger', tip: destTip(o), dest: o.dest, kind: 'pick', opensMenu: true, get: o.get, nopts: o.opts.length, cmd: o.cmd, args: o.args,
-    down: () => { if (open) { K.menu = null; return; } K.openMenu(id, bx, y + h + 1, Math.max(bw, o.menuW || 0), o.opts, o.get(), set, o.cols, o.cmd); },
+    down: () => { if (open) { K.menu = null; return; } const g = K.groupRows(o.opts); if (!g) { K.openMenu(id, bx, y + h + 1, Math.max(bw, o.menuW || 0), o.opts, o.get(), set, o.cols, o.cmd); return; }
+      K.openMenu(id, bx, y + h + 1, Math.max(bw, o.menuW || 0), g.rows, g.map.indexOf(o.get()), i => { if (g.map[i] >= 0) set(g.map[i]); }, o.cols, o.cmd); },
     wheel: d => set(clamp(o.get() - d, 0, o.opts.length - 1)),
     dbl: o.def !== undefined ? () => { K.menu = null; set(/** @type {number} */ (o.def)); } : null, set });
+};
+// a pop-up whose options carry a group (the filter's types: section 50): the menu lists them group by group, in the order
+// the groups first appear, under a heading each (a group '' has none); rows and, for each row, the option it is (-1 a heading)
+K.groupRows = (/** @type {MenuOpt[]} */ opts) => {
+  /** @param {MenuOpt} op */
+  const gOf = op => typeof op === 'object' && op ? op.group : undefined;
+  if (!opts.some(op => gOf(op))) return null;
+  /** @type {string[]} */ const order = [];
+  opts.forEach(op => { const g = gOf(op) || ''; if (!order.includes(g)) order.push(g); });
+  /** @type {MenuItem[]} */ const rows = []; /** @type {number[]} */ const map = [];
+  for (const g of order) {
+    if (g) { rows.push({ sep: true, label: g }); map.push(-1); }
+    opts.forEach((op, i) => { if ((gOf(op) || '') === g) { rows.push(/** @type {MenuItem} */ (typeof op === 'string' ? { label: op } : op)); map.push(i); } });
+  }
+  return { rows, map };
 };
 // a menu from a button (an action list): items [{label, icon, tip, act} or {cmd, args} (a command: its label, icon
 // and tooltip from the registry)]. o.cmd names the command that opens it (a 'menu.*' command: run with {open}).
