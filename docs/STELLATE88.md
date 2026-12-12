@@ -9469,8 +9469,8 @@ The six-operator envelope, rate and level scaling, velocity and LFO follow integ
 not from the chip and are said to be so:
 
 - **its pitch envelope's tables** (`pegLevel`, `pegRate` in FmVoice.cpp): the levels' curve is symmetric about 50
-  (±4 octaves at 0 and 99, a semitone-ish step a level near the middle, steeper at the ends) and the rates a
-  monotonic table read as octaves a second; both drawn to the shape of the published curve, not measured. FM4's pitch
+  (about ±4 octaves at 0 and 99, a 32nd of an octave a level near the middle, steeper at the ends) and the rates a
+  rising table read as octaves a second; both reconstructions of the curves' shape, not measured. FM4's pitch
   envelope reads the same tables.
 - **its AM depth**: AMD's share times the sensitivity's (`AMS_TAB`), up to about six octaves (36 dB) of attenuation
   at the deepest, an estimate.
