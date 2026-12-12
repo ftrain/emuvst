@@ -116,7 +116,7 @@ def spread(n, steps, rot)
   return lower(picture(steps, n, rot))
 end
 
-# ---- the themes: the bass's, the third chair's, the lead's. A step a character: 1..9 a degree of the scale, a b c
+# ---- the themes: the bass's, the keys', the lead's. A step a character: 1..9 a degree of the scale, a b c
 # one to three degrees below 1, . a rest, - the note before held; one bar, or two
 def themes(three)
   for t in three as i
@@ -150,11 +150,16 @@ def bass(sound, who, walk, level, tone)
   design.genre.rule f="walk" value=walk
 end
 
-# the third chair: the sound, who sits there and how they look, and whether the theme is played as chords (STAB) or
-# as a line (LINE)
-def chair3(sound, who, look, plays, level, tone)
+# the keys: the sound, who plays and how they look, and whether the theme is played as chords (STAB) or as a line
+# (LINE)
+def keyplayer(sound, who, look, plays, level, tone)
   design.genre.member m=2 sound=sound who=who look=look trim=level tone=tone
   design.genre.pick f="keys" value=plays
+end
+
+# (the keys' old name, as the factory's scripts say it)
+def chair3(sound, who, look, plays, level, tone)
+  keyplayer(sound, who, look, plays, level, tone)
 end
 
 # the lead: the sound, who and their look, how the sentences go (VARY LONG HOLD AABB), the amp (NONE CLEAN WAH JAZZ
@@ -197,4 +202,41 @@ end
 def placed(x, y, how, kin)
   design.genre.map x=x y=y placed=how
   design.genre.kin value=join(kin, ", ")
+end
+
+# ---- what it is (GENRE DESIGN's ABOUT): notes, tags, a tempo range (a song's tempo picked in it by the seed)
+def notes(text)
+  design.genre.notes value=text
+end
+
+def tags(words)
+  design.genre.tags value=join(words, ", ")
+end
+
+def tempos(lo, hi)
+  design.genre.range f="lo" value=lo
+  design.genre.range f="hi" value=hi
+end
+
+# ---- variations of theme T (0 bass, 1 keys, 2 lead): KIND UP (N degrees), SHIFT (N steps later), THIN (to every Nth
+# beat), ORN (a neighbour after every Nth note), REV (backwards); W its weight, 0..9
+def variation(t, kind, n, w)
+  design.genre.var.add t=t kind=kind n=n w=w
+end
+
+# one written out, a step a character as a theme
+def edited(t, line, w, name)
+  design.genre.var.add t=t kind="EDIT" text=line w=w name=name
+end
+
+# how often (percent) a section plays a variation rather than the theme
+def vary(pct)
+  design.genre.vary value=pct
+end
+
+# ---- a form of its own, a section at a time: ROLE (INTRO VERSE CHORUS BRIDGE BUILD DROP BREAK HEAD SOLO TAG OUTRO),
+# BARS (0 the genre's section), REPS in a row, KEEP the chance it plays (percent); what the bass, keys and lead play
+# there: -1 any, 0 the theme, K its variation K
+def section(role, bars, reps, keep, low, mid, top)
+  design.genre.sec.add role=role bars=bars reps=reps keep=keep bass=low keys=mid lead=top
 end

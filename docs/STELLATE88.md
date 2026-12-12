@@ -7225,10 +7225,10 @@ valid; the lints at each step.
 **GENRE DESIGN** (2026-12-10, roadmap DESIGN step 5; `ui/os/app/design-genre.js`, its commands;
 `ui/os/hires/pages/v-design-genre.js`). A genre of your own, for COMPOSE to write songs from. A genre is what
 `ui/genres.json` holds for each of the factory's 516: drum lanes (K S C H O T R B: kick, snare, clap, hat, open hat,
-tom, rim, bell; a step `.`, `x` a hit, `X` an accent), three themes of one bar (the bass, the third chair, the lead; a
+tom, rim, bell; a step `.`, `x` a hit, `X` an accent), three themes of one bar (the bass, the keys, the lead; a
 step a degree of the scale `1`..`9`, `a`..`c` one to three degrees below 1, `.` a rest, `-` the note before held),
 the chord cycles of the verse, the chorus and the bridge (2, 4 or 8 bars, each a degree of the mode), a tempo and a
-swing, twelve choices (METER, KEY, MODE, SCALE, FOLLOW, CHORDS, FORM, SECTION, CHAIR 3, LEAD, KIT, AMP: the values
+swing, twelve choices (METER, KEY, MODE, SCALE, FOLLOW, CHORDS, FORM, SECTION, KEYS, LEAD, KIT, AMP: the values
 genres.json's `fields` name) and the four members' sounds (ENGINE:PRESET; the choices are every sound a factory genre
 gives that member). A bar is 16 steps, or 12 in 3/4 and 12/8; changing the meter cuts or pads every lane and theme.
 
@@ -7249,13 +7249,65 @@ gives that member). A bar is 16 steps, or 12 in 3/4 and 12/8; changing the meter
   save and delete, so COMPOSE's NEW SONG and MIX IN list a genre of yours like any other. A song keeps no link to its
   genre: one already written is as it was when its genre changes or goes.
 
+**GENRE DESIGN as a creative tool** (2026-12-12). The genre has four views (`design.genre.view`, tabs at the top
+right; `U.design.gview`): **PARTS** (the drums, the three small theme grids, the chords, the settings and SOUNDS, as
+above; each small grid's EDIT opens it on THEMES), **THEMES**, **SONG** and **ABOUT**. The third member is KEYS everywhere
+(it was CHAIR 3, THIRD CHAIR; the stored field was always `keys`, so nothing stored changes; the SPL word `chair3` stays
+as an alias of `keyplayer`).
+
+- **THEMES**: on the left the SEQUENCES, each theme (BASS, KEYS, LEAD) and its variations under it, + a menu of the
+  kinds (`menu.genreVar`, `design.genre.var.add`); a click opens one (`design.genre.seq {t, v}`: v 0 the theme, k its
+  variation k; `U.design.gt`, `gv`). On the right the one open, large: thirteen rows (9 down to C, then HOLD) by its
+  steps, a bar line brighter, the beats numbered under it. A click puts a note (the same again a rest); a drag to the
+  right from a new note holds it on (`-` on each step passed), a drag from a rest rests them all
+  (`design.genre.cell {t, v, step, value}`, exact, no toggle). `-` and `+` zoom (`design.genre.zoom`, four cell sizes,
+  `U.design.gz`); past what fits, a scroll bar. Under a variation the theme's notes show as outlines. A theme has BARS
+  (one or two) and TEXT (`design.genre.type`, the old text entry, kept as the advanced way).
+- **Variations** (`g.vars[t]`, at most six a theme): `{kind, n, w}` worked out from the theme each time
+  (`band.varText`): UP n degrees (the top 9, the bottom I), SHIFT n steps later (rotated), THIN to every nth beat, ORN a
+  neighbour a degree up after every nth note, REV backwards; or EDIT, `{kind: 'EDIT', text, name, w}` its own steps. A
+  worked-out one follows its theme until the grid edits it: then it is written down (EDIT, named as it was). HOW
+  (`var.kind`; EDIT writes it down), BY (`var.n`), WEIGHT 0..9 (`var.w`, how often beside the others; 0 never), delete
+  (`var.remove`: a section that named it goes back to ANY). EDIT variations are fitted again when the meter or the
+  theme's bars change.
+- **SONG**: CHANCE across the top: VARY (`design.genre.vary`, `g.vary`, 0..100, default 50: the chance a section's
+  member plays a variation rather than its theme, picked by weight), SEED (`design.genre.seed`, `U.design.gseed`),
+  NEW SEED (`design.genre.reseed`: the next seed, heard). FORM: the genre's own form (`g.sections`, at most 24), a row a
+  section: ROLE (INTRO VERSE CHORUS BRIDGE BUILD DROP BREAK HEAD SOLO TAG OUTRO), BARS (FULL is the genre's SECTION),
+  TIMES in a row (1..4), CHANCE it plays (100, 75, 50, 25%), and what BASS, KEYS and LEAD play there (ANY, the THEME,
+  or one variation: `use[t]` -1, 0, k); up and delete (`sec.add`, `sec.role`, `sec.bars`, `sec.reps`, `sec.keep`,
+  `sec.use`, `sec.move`, `sec.remove`). FROM FORM (`sec.fill`) starts from the FORM setting's sections, their chances
+  kept; CLEAR (`sec.clear`) goes back to it. On the right the song the seed makes (`A.designGenreForm`, `band.formOf`):
+  its bars and tempo, each section's role, bars and the variations played. HEAR IT plays the song of that seed.
+- **ABOUT**: YEAR (`design.genre.year`), PLACE (`place`), SLOWEST and FASTEST (`design.genre.range`, `g.bpmLo`,
+  `g.bpmHi`: a song's tempo is picked in the range by the seed, `band.bpmOf`; NONE clears both and TEMPO holds), TAGS
+  (`tags`, commas between, `g.tags`), NOTES (`notes`, `g.notes`). Saved with the genre.
+
+The band (ui/stellate.js): `genreCtx` parses each theme's variations (`VT[m]`), the genre's `vary` and its own form;
+`sectionsOf` builds a genre's own form (each section kept by its chance with the seed's dice, repeated; no style intro
+or outro changes, no clock bends in `shapeForm`); `shapeForm` decides each section's variations (`varOf`: the one asked
+for, else by `hash(seed, section, member)` against VARY, then by weight) into `s.vars`, which `pitched` plays and
+`song.band.form[i].vars` keeps. None of it is in the factory's genres: they compose note for note as before. A genre's
+script says all of it (`notes`, `tags`, `tempos(lo, hi)`, `variation(t, kind, n, w)`, `edited(t, line, w, name)`,
+`vary(pct)`, `section(role, bars, reps, keep, bass, keys, lead)`), so SCRIPT shows it and RUN makes it again.
+
+**LO-RES GENRES** (`ui/os/lores/lo-genre.js`, a card of MORE): a box finds a genre by name, yours listed with a star,
+NEW; the one open: its year, place, tempo, meter, tags and notes; SEED, NEW SEED and HEAR IT; each theme's variations;
+the form the seed makes, section by section. Editing is HI-RES's.
+
+Tests: tests/ui/design.js (GENRE THEMES: a theme edited on the large grid by click and drag, zoomed and scrolled, a
+variation from the menu, worked out then written down by a click, weights; GENRE SONG and ABOUT: a form of its own,
+what each theme plays per section, the form shown equal to the song built, the same seed the same notes and another
+seed others, NEW SEED heard, the metadata saved and loaded back, the tempo in its range, the script run back to the same
+genre; LO-RES GENRES by touch), the lints on every view.
+
 The genre being designed is the screen's, not the song's (`U.design.g`, with `gdirty`, `gq` the search and `gsel` the
 one picked): its edits are not undo steps, it stays as you go from page to page, and it is lost when the machine is
 switched off unless saved. The commands are `design.genre.open`, `blank`,
 `search`, `drum`, `note`, `type`, `cycle`, `bars`, `pick`, `num`, `sound`, `hear`, `save` and `remove`. The manual
 has a chapter of its own for it (ui/manual/genre.json): the first chapter about a part of a page (`PARTS` in
 ui/os/app/help.js: HELP opened from GENRE DESIGN reads it, and its SHOW ME goes to DESIGN with the tool picked).
-LO-RES leaves all of DESIGN out (`design.*` in LO.EXCLUDE). FROM THE LIBRARY (section 50) takes a drum pattern or a
+LO-RES leaves the editing out (`design.*` in LO.EXCLUDE); its GENRES card (below) opens, shows and hears a genre. FROM THE LIBRARY (section 50) takes a drum pattern or a
 theme into a chair. A theme may be two bars (section 50). Not yet: the genre's `colour`, `trim` and `tone` edited on the grids
 (kept as opened; THE LIBRARY shows them; a script sets them: `design.genre.colour`, `design.genre.member`, section 54
 step 6, where the commands a genre's script is written in are listed).
@@ -7351,7 +7403,7 @@ rest) and its `tempo` (SLOW below 95 BPM, FAST above 125, MID between); FILES's 
 effect (`colour[m][0]`: SOFT, CHOR, PHASR ...), the level `trim` and the `tone` (the band applies them, section 28).
 
 GENRE DESIGN draws on it: FROM THE LIBRARY, beside SAVE (`menu.genreLibrary`, `A.designGenreLibItems`), offers for
-each chair (DRUMS, BASS, CHAIR 3, LEAD) up to eight patterns near the genre being designed, its own family's first, then
+each chair (DRUMS, BASS, KEYS, LEAD) up to eight patterns near the genre being designed, its own family's first, then
 those of its feel and tempo; `design.genre.take { t, name }` puts one into that chair's grid, fitted to the genre's 12
 or 16 steps (a drum pattern's lanes replacing the drums; any theme into any chair, as its cells).
 
@@ -7576,7 +7628,8 @@ taken out):
    tidied by hand. ui/genres.json is now generated: change a genre in its script. Two libraries: `genres`, the words
    (`genre`, `tempo`, `meter`, `key`, `harmony`, `form`, `verse`/`chorus`/`bridge`, `drums` or `lane` a drum,
    `four`, `backbeat`, `offbeats`, `eighths`, `sixteenths`, `spread` (euclid), `themes` or `bassline`/`comp`/
-   `tune`, `drummer`, `bass`, `chair3`, `lead`, `colour`, `rules`, `began`, `placed`), and `grooves`, what many
+   `tune`, `drummer`, `bass`, `chair3` (the keys; `keyplayer` its new name), `lead`, `colour`, `rules`, `began`, `placed`;
+   and, for a genre of yours, `notes`, `tags`, `tempos`, `variation`, `edited`, `vary`, `section`), and `grooves`, what many
    genres share, each named after the first genre that plays it: the 25 named changes (`cycle("HOUSE")`), 40 drum
    patterns (`drums_reggae()`) and 49 sets of themes (`themes_house()`). HOUSE, BREAKBEAT, SWING, DUB and WALTZ are
    tidied by hand to read as scores. Typed commands made for it, the screen's own path (section 49): `design.genre.name`
