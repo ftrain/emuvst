@@ -82,6 +82,12 @@ bool Snd88::input(bool on) {
     if (!inStream) { SDL_Log("STELLATE 88: no audio input: %s", SDL_GetError()); return false; }
     in.start();
     SDL_ResumeAudioStreamDevice(inStream);
+    // (61.5) the round trip the looper records earlier by: the two devices' buffers, as SDL reports them
+    SDL_AudioSpec got {};
+    int outFrames = 0, inFrames = 0;
+    if (!SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(stream), &got, &outFrames)) outFrames = 0;
+    if (!SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(inStream), &got, &inFrames)) inFrames = 0;
+    studio.engine().ioLatency = std::max(0, outFrames) + std::max(0, inFrames);
     return true;
 }
 
