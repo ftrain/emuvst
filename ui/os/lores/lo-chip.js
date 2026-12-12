@@ -13,7 +13,7 @@ const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, labe
 LO.EXCLUDE['sound.toChip'] = "SOUND's HI-RES button: LO-RES has CHIP among MORE's cards";
 LO.EXCLUDE['chip.set'] = "a script's (SPL): a whole macro at once; the bars draw it a tick at a time";
 LO.PATHS = LO.PATHS || {};
-['chip.remove', 'chip.value', 'chip.voice', 'chip.tick', 'chip.set', 'chip.wram', 'chip.wave', 'chip.ratio', 'chip.mode'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['chip.add', {}]]; });
+['chip.remove', 'chip.value', 'chip.voice', 'chip.tick', 'chip.set', 'chip.wram', 'chip.wave', 'chip.ratio', 'chip.mode', 'chip.bus'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['chip.add', {}]]; });
 ['chip.bar', 'chip.point', 'chip.clear'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['chip.add', {}], ['chip.tick', { mac: 0, d: 1 }]]; });
 LO.opts['chip.voice'] = () => VOICES.slice();
 LO.SHEETS.chipStarts = () => ({ title: 'START THE CHIP FROM', items: STARTS.map((/** @type {any} */ q) => ({ label: q.name, cmd: 'chip.start', args: { name: q.name } })) });
@@ -64,7 +64,7 @@ function voices(r, p) {
 
 LO.add({ key: 'chip', name: 'CHIP', icon: 'driver', tab: 'more', hi: 'chip', tip: 'Chip voices and macros, a tick at a time',
   views: [{ key: 'macros', name: 'MACROS', covers: ['chip.add', 'chip.start', 'chip.mac', 'chip.bar', 'chip.tick', 'chip.point', 'chip.mode', 'chip.clear', 'sound.audition', 'lo.sheet'] },
-    { key: 'voices', name: 'VOICES', covers: ['chip.voice', 'chip.value', 'chip.ratio', 'chip.wave', 'chip.wram', 'chip.remove'] }],
+    { key: 'voices', name: 'VOICES', covers: ['chip.voice', 'chip.value', 'chip.ratio', 'chip.wave', 'chip.wram', 'chip.remove', 'chip.bus'] }],
   draw(r, p) { if (LO.viewOf('chip') === 'voices') voices(r, p); else macros(r, p); } });
 LO.FEATURES.chip = { 'the tick playing': 'chip' };
 })();
