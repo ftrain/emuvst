@@ -219,12 +219,13 @@ def tempos(lo, hi)
 end
 
 # ---- variations of theme T (0 bass, 1 keys, 2 lead): KIND UP (N degrees), SHIFT (N steps later), THIN (to every Nth
-# beat), ORN (a neighbour after every Nth note), REV (backwards); W its weight, 0..9
+# beat), ORN (a neighbour after every Nth note), REV (backwards); W its weight, 0..9. T 3 the drums: SHIFT, THIN, FILL
+# (the last N beats a roll), REV
 def variation(t, kind, n, w)
   design.genre.var.add t=t kind=kind n=n w=w
 end
 
-# one written out, a step a character as a theme
+# one written out, a step a character as a theme (the drums: lane letters, each its steps)
 def edited(t, line, w, name)
   design.genre.var.add t=t kind="EDIT" text=line w=w name=name
 end
@@ -239,4 +240,48 @@ end
 # there: -1 any, 0 the theme, K its variation K
 def section(role, bars, reps, keep, low, mid, top)
   design.genre.sec.add role=role bars=bars reps=reps keep=keep bass=low keys=mid lead=top
+end
+
+# and what the drums play there too: -1 any, 0 their pattern, K their variation K
+def sectiondrums(role, bars, reps, keep, low, mid, top, drums)
+  design.genre.sec.add role=role bars=bars reps=reps keep=keep bass=low keys=mid lead=top drums=drums
+end
+
+# ---- the rules a song keeps (GENRE DESIGN's RULES)
+# variations change each N bars (0 each section)
+def each(n)
+  design.genre.each value=index([0, 1, 2, 4], n)
+end
+
+# the song's length in bars, at least LO and at most HI (0 any)
+def songlength(lo, hi)
+  design.genre.span f="lo" value=lo
+  design.genre.span f="hi" value=hi
+end
+
+# the sections every song has
+def must(roles)
+  for r in roles
+    design.genre.must role=r on=true
+  end
+end
+
+# never the same section twice running
+def norepeat()
+  design.genre.norep on=true
+end
+
+# the energy across the song: AUTO RISE FALL ARC WAVE FLAT
+def energy(curve)
+  design.genre.curve value=index(["AUTO", "RISE", "FALL", "ARC", "WAVE", "FLAT"], curve)
+end
+
+# the key change at the peak: -1 none, 0 now and then, 1 to 3 up that many semitones
+def keychange(n)
+  design.genre.lift value=index([0, -1, 1, 2, 3], n)
+end
+
+# the genre's rules as SPL the generator calls: sections(form), variation(part, section, bar, now), bar(part, section, bar, steps)
+def rulescode(text)
+  design.genre.code value=text
 end

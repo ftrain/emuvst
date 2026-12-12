@@ -6,7 +6,7 @@
 #
 # It rewrites ui/samples.json + ui/samples.wav in place, in the same formats. It is idempotent: a second run changes
 # nothing. What it does, all of it from the lists below (each with its reason):
-#   DROP   whole instruments: near duplicates of a kept one (the preset that used it is re-pointed in tools/make_presets.js)
+#   DROP   whole instruments: near duplicates of a kept one (the preset that used it is re-pointed in its script, ui/spl/presets)
 #          and the second hits and spare parts of the drum kits that no kit plays;
 #   ZONES  fewer zones in a multisample: the kept roots chosen so the widest stretch between them is smallest, the key
 #          ranges re-split at the midpoints (a 1988 ROM spreads a sample over five to eight keys each way);

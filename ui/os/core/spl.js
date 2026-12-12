@@ -19,6 +19,8 @@
 //   use "euclid"                         a library's functions (2), from the host (ui/spl/euclid.spl)
 //   say "BARS " + n                      a line to the output
 //   fail "WHY"                           stop here, with why
+//   let m = {a: 1,                       a bracket left open goes on to the next lines, until it closes (2)
+//            b: [2, 3]}
 //
 // Expressions: numbers, "strings", true, false, none, names; [lists], {maps: 1, "of names": 2}; x[i], x.name;
 // + - * / % (+ joins strings and lists), == != < <= > >=, and or not, parentheses; the functions of FUNCS and the
@@ -75,6 +77,8 @@
     }
     return out;
   }
+  /** how many brackets the words leave open @param {any[]} tk */
+  const brackets = tk => tk.reduce((n, t) => n + (t.t !== 'op' ? 0 : '([{'.includes(t.v) ? 1 : ')]}'.includes(t.v) ? -1 : 0), 0);
   /** @param {number} line @param {string} m */
   function spErr(line, m) { const e = /** @type {Error & {line: number}} */ (new Error(m)); e.line = line; return e; }
 
@@ -112,6 +116,7 @@
     randint: (l, a, b) => { if (!isNum(a) || !isNum(b)) throw spErr(l, 'RANDINT WANTS NUMBERS'); return a + Math.floor(rand() * (b - a + 1)); },
     pick: (l, x) => { if (!isList(x) || !x.length) throw spErr(l, 'PICK WANTS A LIST WITH SOMETHING IN IT'); return x[Math.floor(rand() * x.length)]; },
     copy: (l, x) => copy(x),
+    fill: (l, d, g) => fill(l, d, g),
   };
   const FUNCS = new Set(Object.keys(NUMS).concat(Object.keys(MORE)));
   /** @param {number} l @param {any[]} x */
@@ -122,6 +127,20 @@
     if (isList(x)) return '[' + x.map(v => typeof v === 'string' ? JSON.stringify(v) : show(v)).join(', ') + ']';
     if (isMap(x)) return '{' + Object.keys(x).map(k => k + ': ' + (typeof x[k] === 'string' ? JSON.stringify(x[k]) : show(x[k]))).join(', ') + '}';
     return String(x);
+  }
+  /** a default filled in by what is given (a preset written as what differs from its kind's: ui/spl/presets.spl): maps
+   * field by field, the default's fields first in its order, then the fields it lacks in the order given; lists place
+   * by place, a place not given the default's; anything else what is given @param {number} l @param {any} d @param {any} g @returns {any} */
+  function fill(l, d, g, n = 0) {
+    if (n > 32) throw spErr(l, 'FILL GOES 32 DEEP AT MOST');
+    if (isMap(d) && isMap(g)) {
+      /** @type {Record<string, any>} */ const o = {};
+      for (const k of Object.keys(d)) if (!BAD_KEYS.has(k)) o[k] = Object.prototype.hasOwnProperty.call(g, k) ? fill(l, d[k], g[k], n + 1) : copy(d[k]);
+      for (const k of Object.keys(g)) if (!BAD_KEYS.has(k) && !Object.prototype.hasOwnProperty.call(d, k)) o[k] = copy(g[k]);
+      return o;
+    }
+    if (isList(d) && isList(g)) return cap(l, g.map((v, i) => i < d.length ? fill(l, d[i], v, n + 1) : copy(v)).concat(d.slice(g.length).map(v => copy(v))));
+    return copy(g);
   }
   /** a value copied all the way down (a read of the song; a list or map handed on by copy()) @param {any} x @returns {any} */
   function copy(x, d = 0) {
@@ -217,7 +236,12 @@
           for (const [f, ...args] of made.calls) r.body.push({ k: 'expr', line: r.line, e: { k: 'call', f, args: args.map(v => ({ k: 'fn', f: 'copy', args: [{ k: 'lit', v }] })) } });
           continue;
         }
-        const line = n + 1, tk = tokens(lines[n], line);
+        const line = n + 1; let tk = tokens(lines[n], line);
+        // (SPL 2: a line with a bracket still open goes on to the lines below it, until it closes: a map over many lines)
+        if (version >= 2) for (let open = brackets(tk); open > 0;) {
+          if (++n >= lines.length) throw spErr(line, 'A BRACKET NOT CLOSED');
+          const more = tokens(lines[n], n + 1); tk = tk.concat(more); open += brackets(more);
+        }
         if (!tk.length) continue;
         const top = stack[stack.length - 1], add = (/** @type {any} */ s) => { s.line = line; top.body.push(s); return s; };
         const w = tk[0], kw = (/** @type {string} */ v) => w.t === 'id' && w.v === v;
@@ -453,7 +477,8 @@
     bad: (/** @type {any} */ R, /** @type {number} */ L, /** @type {string} */ f, /** @type {number} */ n) => { const k = R.N[f]; throw k === undefined ? spErr(L, 'NO FUNCTION ' + f.toUpperCase()) : spErr(L, f.toUpperCase() + ' TAKES ' + k); },
     deep: (/** @type {number} */ L) => spErr(L, 'CALLS ' + MAX_DEPTH + ' DEEP AT MOST'),
     // a library's function that failed says where in the library, and the error is the call's line
-    wrap: (/** @type {any} */ er, /** @type {string} */ lib, /** @type {number} */ L) => { if (er && !er.lib) { er.message = er.message + ' (IN ' + lib.toUpperCase() + ', LINE ' + er.line + ')'; er.lib = 1; er.line = L; } return er; },
+    // (an error of JavaScript's own, not SPL's, is given the line the run was at)
+    wrap: (/** @type {any} */ R, /** @type {any} */ er, /** @type {string} */ lib, /** @type {number} */ L) => { if (er && typeof er === 'object' && !er.line) er.line = R.l; if (er && !er.lib) { er.message = er.message + ' (IN ' + lib.toUpperCase() + ', LINE ' + er.line + ')'; er.lib = 1; er.line = L; } return er; },
     // a command: there, and not past the bound, before its arguments; then checked, run, and what it said
     cmd0: (/** @type {any} */ R, /** @type {number} */ L, /** @type {string} */ id) => { if (!R.h.has(id)) throw spErr(L, 'NO COMMAND ' + id); if (++R.c > MAX_CMDS) throw spErr(L, 'MORE THAN ' + MAX_CMDS + ' COMMANDS'); },
     cmd1: (/** @type {any} */ R, /** @type {number} */ L, /** @type {string} */ id, /** @type {Record<string, any>} */ a) => {
@@ -479,7 +504,7 @@
     const names = new Set(o.ps), temps = /** @type {string[]} */ ([]), K = /** @type {any[]} */ ([]); let uid = 0;
     // a value written as it is (a block's values, lists and maps among them, are constants: K)
     const lit = (/** @type {any} */ v) => typeof v === 'number' && Number.isFinite(v) ? '(' + String(v) + ')' : typeof v === 'string' ? Q(v) : v === true ? 'true' : v === false ? 'false' : v == null ? 'null' : 'K[' + (K.push(v) - 1) + ']';
-    const T = () => { const t = 't' + temps.length; temps.push(t); return t; };
+    const T = () => { const t = '$t' + temps.length; temps.push(t); return t; };
     const V = (/** @type {string} */ n) => { names.add(n); return 'v_' + n; };
     /** an expression @param {any} e @param {number} L @param {boolean} [bare] (a read only measured: len, type; not copied) @returns {string} */
     function ex(e, L, bare) {
@@ -525,12 +550,12 @@
       return '(() => { throw err(' + L + ', "WHAT IS THIS?"); })()';
     }
     /** the names a loop's time round makes, put back as they were before it @param {string[]} lets @param {string} id */
-    const resets = (lets, id) => lets.map((n, j) => 'if (h' + id + '_' + j + ') ' + V(n) + ' = U;').join(' ');
+    const resets = (lets, id) => lets.map((n, j) => 'if ($h' + id + '_' + j + ') ' + V(n) + ' = U;').join(' ');
     /** statements @param {any[]} body @returns {string} */
     function sts(body) { return body.map(st).join('\n'); }
     /** @param {any} s @returns {string} */
     function st(s) {
-      const L = s.line, step = 'if (++R.s > R.m) throw too(R, ' + L + ');';
+      const L = s.line, step = 'R.l = ' + L + '; if (++R.s > R.m) throw too(R, ' + L + ');';
       const E = () => ex(s.e, L);
       switch (s.k) {
         case 'let': return step + (o.again ? '' : ' if (' + V(s.n) + ' !== U) throw err(' + L + ', ' + Q(s.n.toUpperCase() + ' IS ALREADY A NAME: SET IT WITHOUT LET') + ');') + ' ' + V(s.n) + ' = ' + E() + ';';
@@ -538,8 +563,8 @@
         case 'put': {
           // (the parts worked out first, then followed, then the value: as written, left to right)
           const id = ++uid, ks = s.path.map((/** @type {any} */ g) => typeof g === 'string' ? Q(g) : ex(g, L)), last = ks.pop();
-          return step + ' { let o' + id + ' = ' + ex(s.a, L) + '; ' + (ks.length ? 'const p' + id + ' = [' + ks.join(', ') + '], ' : 'const ') + 'k' + id + ' = ' + last + '; '
-            + (ks.length ? 'o' + id + ' = at(' + L + ', o' + id + ', p' + id + '); ' : '') + 'o' + id + '[place(' + L + ', o' + id + ', k' + id + ')] = ' + E() + '; }';
+          return step + ' { let $o' + id + ' = ' + ex(s.a, L) + '; ' + (ks.length ? 'const $p' + id + ' = [' + ks.join(', ') + '], ' : 'const ') + '$k' + id + ' = ' + last + '; '
+            + (ks.length ? '$o' + id + ' = at(' + L + ', $o' + id + ', $p' + id + '); ' : '') + '$o' + id + '[place(' + L + ', $o' + id + ', $k' + id + ')] = ' + E() + '; }';
         }
         case 'say': return step + ' say(R, ' + E() + ');';
         case 'fail': return step + ' throw err(' + L + ', show(' + E() + '));';
@@ -551,11 +576,11 @@
         case 'repeat': case 'for': case 'while': {
           const id = ++uid, lets = /** @type {string[]} */ (s.lets), name = s.k === 'repeat' ? s.as : s.v, idx = s.k === 'for' ? s.as : null;
           const pre = [step], post = [];
-          for (const [j, x] of [name, idx].entries()) if (x != null) { pre.push('const s' + id + '_' + j + ' = ' + V(x) + ';'); post.push(V(x) + ' = s' + id + '_' + j + ';'); }
-          lets.forEach((n, j) => pre.push('const h' + id + '_' + j + ' = ' + V(n) + ' === U;'));
+          for (const [j, x] of [name, idx].entries()) if (x != null) { pre.push('const $s' + id + '_' + j + ' = ' + V(x) + ';'); post.push(V(x) + ' = $s' + id + '_' + j + ';'); }
+          lets.forEach((n, j) => pre.push('const $h' + id + '_' + j + ' = ' + V(n) + ' === U;'));
           let head, set = '';
-          if (s.k === 'repeat') { pre.push('const n' + id + ' = rep(' + L + ', ' + E() + ');'); head = 'for (let i' + id + ' = 0; i' + id + ' < n' + id + '; ++i' + id + ') {'; if (name != null) set = V(name) + ' = i' + id + ';'; }
-          else if (s.k === 'for') { pre.push('const x' + id + ' = items(' + L + ', ' + E() + ');'); head = 'for (let i' + id + ' = 0; i' + id + ' < x' + id + '.length; ++i' + id + ') {'; set = V(name) + ' = x' + id + '[i' + id + '];' + (idx != null ? ' ' + V(idx) + ' = i' + id + ';' : ''); }
+          if (s.k === 'repeat') { pre.push('const $n' + id + ' = rep(' + L + ', ' + E() + ');'); head = 'for (let $i' + id + ' = 0; $i' + id + ' < $n' + id + '; ++$i' + id + ') {'; if (name != null) set = V(name) + ' = $i' + id + ';'; }
+          else if (s.k === 'for') { pre.push('const $x' + id + ' = items(' + L + ', ' + E() + ');'); head = 'for (let $i' + id + ' = 0; $i' + id + ' < $x' + id + '.length; ++$i' + id + ') {'; set = V(name) + ' = $x' + id + '[$i' + id + '];' + (idx != null ? ' ' + V(idx) + ' = $i' + id + ';' : ''); }
           else head = 'for (;;) { if (!(' + E() + ')) break; if (++R.s > R.m) throw too(R, ' + L + ');';
           const loopSrc = head + ' ' + resets(lets, String(id)) + ' ' + set + '\n' + sts(s.body) + '\n}';
           // (at the top, a run that fails inside leaves no name of a time round behind it: the console keeps the rest)
@@ -574,7 +599,7 @@
     const decl = (o.top ? locals.map(n => 'let v_' + n + ' = M.has(' + Q(n) + ') ? M.get(' + Q(n) + ') : U;') : locals.map(n => 'let v_' + n + ' = U;')).join('\n')
       + (temps.length ? '\nlet ' + temps.join(', ') + ';' : '');
     if (o.top) inner = 'try {\n' + inner + '\n} finally {\n' + locals.map(n => 'if (v_' + n + ' === U) M.delete(' + Q(n) + '); else M.set(' + Q(n) + ', v_' + n + ');').join('\n') + '\n}';
-    else inner = 'if (++R.d > ' + MAX_DEPTH + ') throw deep(L);\ntry {\n' + inner + '\nreturn null;\n}' + (o.lib ? ' catch (x) { throw wrap(x, ' + Q(o.lib) + ', L); }' : '') + ' finally { --R.d; }';
+    else inner = 'if (++R.d > ' + MAX_DEPTH + ') throw deep(L);\ntry {\n' + inner + '\nreturn null;\n}' + (o.lib ? ' catch (x) { throw wrap(R, x, ' + Q(o.lib) + ', L); }' : '') + ' finally { --R.d; }';
     const head = '"use strict";\nconst { U, part, copy, show, cap, NUMS, MORE, err, nn, too, neg, eq, add, sub, mul, div, mod, lt, le, gt, ge, n1, n2, nN, lenRead, read, say, rep, items, at, place, bad, deep, wrap, cmd0, cmd1 } = H;\n';
     // (a def: a function made by a function, the helpers held in its closure, as it is called many times; the top, run
     // once, the function itself)
@@ -693,7 +718,7 @@
     }
     // each statement a step (a loop's is its own), in order
     const S = body.map(st), L = body.map(s => s.line), loops = body.map(s => s.k === 'repeat' || s.k === 'for' || s.k === 'while');
-    const one = (/** @type {number} */ i) => { if (!loops[i] && ++R.s > R.m) throw H.too(R, L[i]); };
+    const one = (/** @type {number} */ i) => { if (!loops[i]) { R.l = L[i]; if (++R.s > R.m) throw H.too(R, L[i]); } };
     if (!S.some(f => f.w)) return (/** @type {any} */ v) => { for (let i = 0; i < S.length; ++i) { one(i); S[i](v); } };
     return mark(async (/** @type {any} */ v) => { for (let i = 0; i < S.length; ++i) { one(i); const f = S[i]; if (f.w) await f(v); else f(v); } });
   }
@@ -742,7 +767,7 @@
     const wf = (/** @type {string} */ f) => !!waits[f];
     // the run: its steps (R.s, to R.m: a program's bound, or a typed line's), commands, depth, output, and the table of
     // its functions by name (each made on its first call; a name not there is no function)
-    /** @type {any} */ const R = { s: 0, m: host.steps || (sess ? MAX_STEPS_LIVE : MAX_STEPS), c: 0, d: 0, out, h: host, F: Object.create(null), N: Object.create(null) };
+    /** @type {any} */ const R = { l: 0, s: 0, m: host.steps || (sess ? MAX_STEPS_LIVE : MAX_STEPS), c: 0, d: 0, out, h: host, F: Object.create(null), N: Object.create(null) };
     for (const f of reach) {
       const d = defs[f]; R.N[f] = d.ps.length;
       R.F[f] = (/** @type {any[]} */ ...a) => {
@@ -758,8 +783,8 @@
       if (main.w) await main(top); else main(top);
     } catch (e) {
       const x = /** @type {any} */ (e); if (sess) sess.rng = RNG.s;
-      if (x instanceof RangeError && !(/** @type {any} */ (x)).line) return { ok: false, error: 'CALLS TOO DEEP', line: 0, out, cmds: R.c, steps: R.s };
-      return { ok: false, error: x.message, line: x.line || 0, out, cmds: R.c, steps: R.s };
+      if (x instanceof RangeError) return { ok: false, error: 'CALLS TOO DEEP', line: R.l, out, cmds: R.c, steps: R.s };
+      return { ok: false, error: x.message, line: x.line || R.l, out, cmds: R.c, steps: R.s };
     }
     if (sess) sess.rng = RNG.s;
     return { ok: true, out, cmds: R.c, steps: R.s };

@@ -18,8 +18,11 @@ const MO = /** @type {S88MotionApi} */ ({});
 MO.W = 320; MO.H = 200;
 MO.MAX_SCENES = 4; MO.MAX_SHAPES = 16; MO.MAX_KEYS = 32; MO.MAX_PTS = 64; MO.MAX_PATH = 128; MO.MAX_BARS = 16;
 MO.KINDS = ['LINE', 'BOX', 'OVAL', 'POLY', 'TEXT', 'SPRITE'];
-MO.SOLIDS = ['CUBE', 'BALL', 'TUBE', 'CONE', 'RING', 'LATHE', 'LETTER', 'TEAPOT'];
+MO.SOLIDS = ['CUBE', 'BALL', 'TUBE', 'CONE', 'RING', 'LATHE', 'LETTER', 'TEAPOT', 'MODEL']; // (MODEL: the LIBRARY's, solid-lib.js, or a model brought in)
 MO.ALL = MO.KINDS.concat(MO.SOLIDS); // (a shape's kind in the scene list: its place here)
+// the kinds the chip knows (Motion.cpp's ALL_KINDS): a solid is a mesh to it whatever its kind, so a MODEL goes in the
+// list as the last solid it knows
+MO.CHIP_KINDS = 14;
 MO.isSolid = k => MO.SOLIDS.indexOf(k) >= 0;
 // the tweens: the four eases of PAINT's MOVE, then the lanes' five shapes (spec 11) as a move between two keys
 MO.EASES = ['LINEAR', 'EASE IN', 'EASE OUT', 'BOTH', 'STEP', 'GLIDE', 'CURVE', 'RISE', 'FALL'];
@@ -193,7 +196,7 @@ MO.encode = (sc, o = {}) => {
   for (const q of notes) out.push(clamp(q.s | 0, 0, 1 << 20), clamp(q.n | 0, 0, 127), clamp(q.v | 0, 0, 127));
   const shapes = (sc.shapes || []).filter((/** @type {MotionShape} */ sh) => sh && sh.keys && sh.keys.length && MO.ALL.includes(sh.kind)).slice(0, MO.MAX_SHAPES); out.push(shapes.length);
   for (const sh of shapes) {
-    const kind = MO.ALL.indexOf(sh.kind);
+    const kind = Math.min(MO.ALL.indexOf(sh.kind), MO.CHIP_KINDS - 1);
     out.push(kind, sh.col & 255, sh.fill ? 1 : 0, sh.follow ? 1 : 0, clamp(sh.vel | 0, 0, 100), Math.max(0, MO.PITCHES.indexOf(sh.pitch)), Math.max(0, MO.SHADES.indexOf(sh.shade)), sh.dither ? 1 : 0, sh.clip & 7, clamp(I(sh.w), 1, 640));
     const keys = sh.keys.slice(0, MO.MAX_KEYS); out.push(keys.length);
     for (const k of keys) out.push(clamp(I(k.t), 0, 1 << 20), Math.max(0, MO.EASES.indexOf(k.ease)), k.wait ? 1 : 0, ...NUMS.map(q => clamp(I(q === 's' && k.s == null ? 100 : k[q]), -32767, 32767)));

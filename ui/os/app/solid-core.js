@@ -75,7 +75,7 @@ SO.teapot = n => {
 // letters extruded: each stroke of the line a box (the strokes MO.strokes draws with), half a letter's stroke deep
 SO.letters = text => {
   const list = MO.strokes(String(text || 'S').slice(0, 8)).map((/** @type {number[]} */ q) => { const p = MO.strokeQuad(q, 0.95), d = 0.9;
-    return mesh(p.map((/** @type {number[]} */ c) => [c[0], -c[1], -d]).concat(p.map((/** @type {number[]} */ c) => [c[0], -c[1], d])), [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]); });
+    return mesh(p.map((/** @type {number[]} */ c) => [c[0], -c[1], -d]).concat(p.map((/** @type {number[]} */ c) => [c[0], -c[1], d])), [[3, 2, 1, 0], [4, 5, 6, 7], [1, 5, 4, 0], [2, 6, 5, 1], [3, 7, 6, 2], [0, 4, 7, 3]]); }); // (the stroke's corners go round the other way once y is turned up: its faces too, so they face out)
   return list.length ? fitted(joined(list)) : SO.cube();
 };
 // a lathe: the profile drawn ([[x, y]] on the stage: how far from the axis, how far down), top first
@@ -83,15 +83,21 @@ SO.lathe = (pts, n) => {
   const p = (pts && pts.length >= 2 ? pts : [[0, -40], [30, -30], [12, 0], [26, 30], [0, 40]]).map((/** @type {number[]} */ q) => [Math.abs(q[0]), -q[1]]);
   return fitted(SO.turned(p, n));
 };
+// MODEL: an item of the LIBRARY (solid-lib.js), by its name, or a model of one's own the song keeps (its mesh packed);
+// one the library does not have is a cube
+SO.model = shape => {
+  const LIB = root.S88SolidLib || (typeof require === 'function' ? require('./solid-lib.js') : null), m = !LIB ? null : shape.mesh ? LIB.unpack(shape.mesh) : LIB.mesh(shape.item);
+  return m && m.f.length ? mesh(m.v, m.f) : SO.cube();
+};
 /** @type {Map<string, any>} */
 const cache = new Map();
 // a shape's mesh, with what drawing needs made once: each face's normal, each corner's (its faces', averaged), the
 // edges (each once)
 SO.mesh = shape => {
-  const n = clamp(shape.n | 0, 3, 24), key = shape.kind + ':' + n + ':' + (shape.kind === 'LETTER' ? shape.text : shape.kind === 'LATHE' ? JSON.stringify(shape.pts || []) : '');
+  const n = clamp(shape.n | 0, 3, 24), key = shape.kind + ':' + n + ':' + (shape.kind === 'LETTER' ? shape.text : shape.kind === 'LATHE' ? JSON.stringify(shape.pts || []) : shape.kind === 'MODEL' ? (shape.item || '') + ':' + (shape.mesh || '') : '');
   let m = cache.get(key); if (m) return m;
   m = shape.kind === 'BALL' ? SO.ball(n) : shape.kind === 'TUBE' ? SO.tube(n) : shape.kind === 'CONE' ? SO.cone(n) : shape.kind === 'RING' ? SO.ring(n) : shape.kind === 'LATHE' ? SO.lathe(shape.pts, n)
-    : shape.kind === 'LETTER' ? SO.letters(shape.text) : shape.kind === 'TEAPOT' ? SO.teapot(n) : SO.cube();
+    : shape.kind === 'LETTER' ? SO.letters(shape.text) : shape.kind === 'TEAPOT' ? SO.teapot(n) : shape.kind === 'MODEL' ? SO.model(shape) : SO.cube();
   m.fn = m.f.map((/** @type {number[]} */ f) => { // (a face's normal as the sum over its edges: good for any flat face)
     let x = 0, y = 0, z = 0; for (let i = 0; i < f.length; ++i) { const a = m.v[f[i]], b = m.v[f[(i + 1) % f.length]]; x += (a[1] - b[1]) * (a[2] + b[2]); y += (a[2] - b[2]) * (a[0] + b[0]); z += (a[0] - b[0]) * (a[1] + b[1]); }
     const d = Math.hypot(x, y, z) || 1; return [x / d, y / d, z / d]; });

@@ -89,7 +89,7 @@ function checkOrder(w, o) { if (o != null && !(Array.isArray(o) && o.length === 
 const patches = J('presets/patches.json');
 if (patches[0].name !== 'INIT') err('patches', 'INIT is not first');
 const names = new Set(); patches.forEach(p => { if (names.has(p.name)) err('patches', 'two called ' + p.name); names.add(p.name); checkPatch('patch ' + p.name, p.patch); });
-// the factory programming (tools/patch_depth.js, docs/STELLATE88.md section 36): a pitched patch answers velocity in its
+// the factory programming (docs/STELLATE88.md section 36; now in the presets' scripts, ui/spl/presets): a pitched patch answers velocity in its
 // timbre, not only its level (a VELOCITY route, or a modulator that follows velocity); a lead, pad, strings, brass or
 // voice has the mod wheel; a brass, lead or pluck has a filter or brightness envelope. A patch flat on purpose says so:
 // { name, cat, patch, flat: { vel | wheel | env: 'why' } }

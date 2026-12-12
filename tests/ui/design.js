@@ -278,7 +278,7 @@ module.exports = (H, assert) => {
     assert.deepStrictEqual(g().sections.map(q => [q.role, q.bars, q.reps]), [['INTRO', 4, 1], ['VERSE', 8, 2], ['CHORUS', 8, 1], ['CHORUS', 0, 1]]);
     H.frames(2); assert(H.hit('dg.suse2.0'), 'what each theme plays, a choice a section');
     C.exec('design.genre.sec.use', { i: 2, t: 0, value: 2 }); C.exec('design.genre.sec.use', { i: 2, t: 2, value: 1 }); C.exec('design.genre.sec.use', { i: 0, t: 0, value: 1 });
-    assert.deepStrictEqual(g().sections[2].use, [1, -1, 0], 'the chorus: the bass UP 2, the keys any, the lead its theme');
+    assert.deepStrictEqual(g().sections[2].use, [1, -1, 0, -1], 'the chorus: the bass UP 2, the keys any, the lead its theme, the drums any');
     C.exec('design.genre.sec.bars', { i: 3, value: 1 }); C.exec('design.genre.sec.keep', { i: 3, value: 2 }); C.exec('design.genre.sec.move', { i: 3, by: -1 });
     assert.deepStrictEqual([g().sections[2].bars, g().sections[2].keep, g().sections[3].role], [1, 50, 'CHORUS']);
     C.exec('design.genre.sec.remove', { i: 2 }); C.exec('design.genre.vary', { value: 100 }); C.exec('design.genre.seed', { value: 42 }); H.frames(2);
@@ -297,7 +297,7 @@ module.exports = (H, assert) => {
     await C.exec('design.genre.reseed'); for (let i = 0; i < 3; ++i) { H.frames(1); await H.tick(2); }
     assert.deepStrictEqual([U.design.gseed, M.song.band.seed, M.song.band.genre], [43, 43, NAME], 'heard at seed 43');
     // ABOUT: year, place, tempo range, tags, notes
-    C.exec('design.genre.view', { value: 3 }); H.frames(2);
+    C.exec('design.genre.view', { value: 5 }); H.frames(2);
     assert(['dg.year', 'dg.place', 'dg.lo', 'dg.hi', 'dg.tags', 'dg.notes'].every(id => H.hit(id)), 'ABOUT\'s fields'); lints('GENRE ABOUT');
     C.exec('design.genre.year', { value: 1987 }); C.exec('design.genre.place', { value: 'a warehouse by the river' }); C.exec('design.genre.tags', { value: 'late, four on the floor,, ' });
     C.exec('design.genre.notes', { value: 'Kick on every beat.' }); C.exec('design.genre.range', { f: 'lo', value: 118 }); C.exec('design.genre.range', { f: 'hi', value: 126 });
@@ -313,10 +313,92 @@ module.exports = (H, assert) => {
     U.design.g = null; U.design.gdirty = 0; U.design.gview = 0; U.design.gsel = ''; U.spl.src = '';
   };
 
+  // the drums varied too, a variation each bar, the song's rules (length, musts, no repeats, energy, the key change),
+  // a sequence heard alone, and the preview the song built, a FORM the style lays over included
+  T['design: GENRE drums and rules: drum variations, variations each bar, length, musts, no repeats, energy, key change, a sequence heard alone'] = async () => {
+    const band = L.band(), g = () => U.design.g, S = A.designGenreSeq, D = A.DESIGN_GENRE, NAME = 'TEST RULEMAKER';
+    for (const p of (L.user.genres || []).slice()) await C.exec('design.genre.remove', { name: p.name }, { confirmed: true });
+    H.page('design'); C.exec('design.tool', { value: 0 }); C.exec('design.genre.blank'); C.exec('design.genre.seq', { t: 3, v: 0 }); H.frames(2);
+    assert(H.hit('dg.dbig') && H.hit('dg.sq3.0') && H.hit('dg.add3'), 'the drums on THEMES: the grid, the list, +'); lints('GENRE THEMES, the drums');
+    // the drums by click: a hit, an accent, nothing
+    const hb = H.hit('dg.dbig'), at = (c, l) => [hb.x + (c + 0.5) * hb.w / 16, hb.y + (D.LANES.indexOf(l) + 0.5) * hb.h / 8];
+    H.click(...at(3, 'T')); assert.strictEqual(g().drums.T[3], 'x', 'a hit'); H.click(...at(3, 'T')); assert.strictEqual(g().drums.T[3], 'X', 'an accent');
+    H.click(...at(3, 'T')); assert(!g().drums.T, 'nothing: the lane gone');
+    // a drum variation: a FILL, worked out from the drums, then written down by a click
+    C.exec('design.genre.var.add', { t: 3, kind: 'FILL', n: 1 }); H.frames(2);
+    assert.deepStrictEqual([U.design.gt, U.design.gv, g().vars[3][0].kind], [3, 1, 'FILL'], 'FILL added, open');
+    const fl = band.lanesOf(S.seqText(g(), 3, 1)); assert(/x/.test(fl.S.slice(12)) && /x/.test(fl.T.slice(12)) && !/x/.test(fl.H.slice(12)), 'a roll on the last beat, the hats out: ' + JSON.stringify(fl));
+    assert.strictEqual(C.exec('design.genre.var.add', { t: 3, kind: 'UP' }), false, 'the drums go up no degrees'); lints('GENRE THEMES, a drum variation');
+    H.frames(2); H.click(...at(0, 'B')); assert.deepStrictEqual([g().vars[3][0].kind, band.lanesOf(g().vars[3][0].text).B[0]], ['EDIT', 'x'], 'a click on it: written down');
+    // a sequence heard alone, on its member's track (the engine's notes: the drums' pads)
+    const heard = []; const was = A.hearPattern; A.hearPattern = (t, p) => heard.push([t, p]);
+    try { H.click(...H.center(H.hit('dg.listen'))); C.exec('design.genre.listen', { t: 0, v: 0 }); } finally { A.hearPattern = was; }
+    assert(heard.length === 2 && heard[0][1].notes.every(x => x.n >= 0 && x.n < 8) && heard[1][1].notes.length > 0 && heard[1][1].notes.every(x => x.n > 20), 'the drums\' pads, then the bass\'s notes: ' + JSON.stringify(heard.map(h => h[1].notes.length)));
+    // RULES: a variation each bar, the length, the sections it must have, no repeats, the energy, the key change
+    C.exec('design.genre.var.add', { t: 2, kind: 'UP', n: 2 }); C.exec('design.genre.vary', { value: 50 }); C.exec('design.genre.view', { value: 3 }); H.frames(2);
+    assert(['dg.each', 'dg.curve', 'dg.lift', 'dg.blo', 'dg.bhi', 'dg.norep', 'dg.must0'].every(id => H.hit(id)), 'RULES\' controls'); lints('GENRE RULES');
+    C.exec('design.genre.each', { value: 1 }); C.exec('design.genre.span', { f: 'lo', value: 72 }); C.exec('design.genre.span', { f: 'hi', value: 96 });
+    H.click(...H.center(H.hit('dg.must3'))); C.exec('design.genre.norep', {}); C.exec('design.genre.curve', { value: 1 }); C.exec('design.genre.lift', { value: 3 });
+    assert.deepStrictEqual([g().each, g().barsLo, g().barsHi, g().must, g().norep, g().curve, g().lift], [1, 72, 96, ['BRIDGE'], 1, 'RISE', 2], 'the rules kept');
+    for (let seed = 1; seed <= 12; ++seed) {
+      const f = band.formOf(g(), seed), roles = f.secs.map(x => x.role);
+      assert(f.total >= 72 && f.total <= 96 && roles.includes('BRIDGE') && roles.every((r, i) => !i || r !== roles[i - 1]), 'seed ' + seed + ': ' + f.total + ' ' + roles.join(' '));
+      assert(f.secs.every((x, i) => !i || x.level >= f.secs[i - 1].level) && f.lift && f.lift.by === 2, 'rising, up two at the peak');
+      assert(f.secs.some(x => x.vb && new Set(x.vb[2]).size > 1), 'the lead\'s variation changing bar by bar');
+    }
+    H.frames(2); lints('GENRE RULES, its energy shown');
+    await C.exec('design.genre.save', { value: NAME });
+    const f = A.designGenreForm(), a = await A.bandMake(NAME, U.design.gseed), b2 = await A.bandMake(NAME, U.design.gseed);
+    assert.deepStrictEqual(a.band.form.map(x => [x.role, x.bars]), f.secs.map(x => [x.role, x.bars]), 'the song is the form shown');
+    assert.deepStrictEqual([a.band.lift, JSON.stringify(a.tracks.map(t => t.patterns))], [f.lift, JSON.stringify(b2.tracks.map(t => t.patterns))], 'the key change shown, the same seed the same song');
+    // the script says the rules, and makes them again
+    await C.exec('design.genre.script'); const src = U.spl.src;
+    assert(['each(1)', 'songlength(72, 96)', 'must(["BRIDGE"])', 'norepeat()', 'energy("RISE")', 'keychange(2)', 'edited(3, "'].every(w => src.includes(w)), 'the rules as words');
+    const mine = V.clone(g()); U.design.g = null; const r = await A.splRun(src); assert(r.ok, 'it runs: line ' + r.line + ' ' + r.error);
+    const x = Object.assign({}, g()), y = Object.assign({}, mine); for (const k of ['order', 'own', 'family', 'place']) { delete x[k]; delete y[k]; } assert.deepStrictEqual(x, y, 'made again (a blank\'s family and empty place aside)');
+    // a FORM the style lays over (a hip-hop genre's RAP): the preview is the song built
+    C.exec('design.tool', { value: 0 }); C.exec('design.genre.open', { name: 'BOOM BAP' }); C.exec('design.genre.seed', { value: 7 });
+    await C.exec('design.genre.save', { value: NAME + ' 2' });
+    const f2 = A.designGenreForm(), a2 = await A.bandMake(NAME + ' 2', 7);
+    assert.deepStrictEqual([f2.total, f2.bpm, f2.secs.map(x => x.role)], [a2.band.bars, a2.bpm, a2.band.form.map(x => x.role)], 'BOOM BAP\'s preview, as built');
+    for (const n of [NAME, NAME + ' 2']) await C.exec('design.genre.remove', { name: n }, { confirmed: true });
+    U.design.g = null; U.design.gdirty = 0; U.design.gview = 0; U.design.gsel = ''; U.spl.src = '';
+  };
+  // CODE (section 49): the rules as SPL the generator calls, the same for the same seed; the preview and the song with
+  // them; a mistake marked on its line
+  T['design: GENRE CODE: sections, variation and bar hooks in SPL, the preview and the song with them, a mistake shown'] = async () => {
+    const band = L.band(), g = () => U.design.g, NAME = 'TEST CODEMAKER';
+    for (const p of (L.user.genres || []).slice()) await C.exec('design.genre.remove', { name: p.name }, { confirmed: true });
+    H.page('design'); C.exec('design.tool', { value: 0 }); C.exec('design.genre.blank'); C.exec('design.genre.view', { value: 4 }); H.frames(2);
+    assert(H.hit('dg.code') && H.hit('dg.cex'), 'CODE: the editor, EXAMPLE'); lints('GENRE CODE, empty');
+    C.exec('design.genre.var.add', { t: 2, kind: 'UP', n: 2 }); C.exec('design.genre.seed', { value: 3 });
+    C.exec('design.genre.code', { value: ['def sections(form)', '  let out = [{role: "INTRO", bars: 4}]', '  repeat 3', '    push(out, {role: "VERSE", bars: 8})', '    push(out, {role: "CHORUS", bars: 8})', '  end', '  return out', 'end',
+      'def variation(part, section, bar, now)', '  if part == "LEAD"', '    return bar % 2', '  end', '  return 0', 'end',
+      'def bar(part, section, bar, steps)', '  if part == "BASS" and section.role == "CHORUS"', '    return "1-1-1-1-1-1-1-1-"', '  end', '  return none', 'end'].join('\n') });
+    const rules = await A.designGenreRules(); assert(rules && !rules.error, 'it runs: ' + JSON.stringify(rules && rules.error));
+    const f = A.designGenreForm(); assert.deepStrictEqual(f.secs.map(x => x.role + x.bars), ['INTRO4', 'VERSE8', 'CHORUS8', 'VERSE8', 'CHORUS8', 'VERSE8', 'CHORUS8'], 'its sections');
+    assert(f.secs.every(x => x.vb && x.vb[2].every((k, i) => k === i % 2) && x.vb[0].every(k => k === 0)), 'the lead every other bar UP 2');
+    H.frames(2); lints('GENRE CODE, the example running');
+    await C.exec('design.genre.save', { value: NAME });
+    const a = await A.bandMake(NAME, 3), b = await A.bandMake(NAME, 3);
+    assert.deepStrictEqual(a.band.form.map(x => x.role + x.bars), f.secs.map(x => x.role + x.bars), 'the song: the code\'s sections');
+    assert.strictEqual(JSON.stringify(a.tracks.map(t => t.patterns)), JSON.stringify(b.tracks.map(t => t.patterns)), 'the same seed, the same song');
+    const bass = band.flatten(a, a.band.members[1]), ch = a.band.form[2];
+    assert(bass[ch.start] && bass[ch.start].length === 8, 'the chorus\'s bass: the bar the code wrote, eight notes: ' + JSON.stringify(bass[ch.start]));
+    // a mistake: its line marked, said
+    C.exec('design.genre.code', { value: 'def variation(part, section, bar, now)\n  return nope\nend' });
+    const bad = await A.designGenreRules(); H.frames(2);
+    assert(bad && bad.error && bad.line === 2 && A.designGenreCodeState().line === 2, 'line 2 said: ' + JSON.stringify(bad));
+    assert(H.texts.some(x => /^LINE 2: /.test(x.s)), 'shown'); lints('GENRE CODE, a mistake');
+    C.exec('design.genre.codeExample'); assert(g().code.includes('def sections(form)')); const ex = await A.designGenreRules(); assert(ex && !ex.error, 'the example runs');
+    await C.exec('design.genre.remove', { name: NAME }, { confirmed: true });
+    U.design.g = null; U.design.gdirty = 0; U.design.gview = 0; U.design.gsel = '';
+  };
+
   // LO-RES's GENRES card (a card of MORE): find and open a genre, see what it is, its variations and form, a new seed heard
-  T['design: LO-RES GENRES: a genre found and opened by touch, its variations and form shown, NEW SEED heard, the lints holding'] = async () => {
+  T['design: LO-RES GENRES: a genre found and opened by touch, its variations and form shown, NEW SEED heard; EDIT by touch, SONG and ABOUT; the lints holding'] = async () => {
     const touch = { pointerType: 'touch', pointerId: 2, isPrimary: true }, g = () => U.design.g;
-    const tap = h => { const [x, y] = H.center(h); H.down(x, y, touch); H.up(x, y, touch); H.frames(1); };
+    const tap = (h, what) => { assert(h, 'a target to tap: ' + (what || new Error().stack.split('\n')[2])); const [x, y] = H.center(h); H.down(x, y, touch); H.up(x, y, touch); H.frames(1); };
     const find = f => { let h = null; U.lo.scr['lo.gn'] = { y: 0, v: 0 }; for (let k = 0; k < 40 && !h; ++k) { H.frames(1); h = K.hits.find(q => f(q) && q.h >= 12); if (!h) U.lo.scr['lo.gn'].y += 20; } return h; };
     const lo = what => { K.lint.clear(); K.overlaps.clear(); K.bounds.clear(); H.frames(1); assert.deepStrictEqual([[...K.lint.keys()], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], []], 'the lints hold on LO-RES GENRES, ' + what); };
     U.design.g = null; U.design.gq = '';
@@ -332,6 +414,30 @@ module.exports = (H, assert) => {
       const ns = find(r => r.cmd === 'design.genre.reseed'); assert(ns, 'NEW SEED'); const s0 = U.design.gseed; tap(ns); for (let i = 0; i < 3; ++i) { H.frames(1); await H.tick(2); }
       assert.deepStrictEqual([U.design.gseed, M.song.band.seed, M.song.band.genre], [s0 % 9999 + 1, s0 % 9999 + 1, g().name], 'the next seed, heard');
       assert(find(r => r.cmd === 'design.genre.hear'), 'HEAR IT');
+      // EDIT: a sequence picked, its grid by touch, a variation added by a tap, heard alone
+      const view = (v, sc) => { C.exec('lo.view', { page: 'genre', v }); U.lo.scr[sc] = { y: 0, v: 0 }; H.frames(2); };
+      const findIn = (sc, f) => { let h = null; U.lo.scr[sc] = { y: 0, v: 0 }; for (let k = 0; k < 240 && !h; ++k) { H.frames(1); h = K.hits.find(q => f(q) && q.h >= 12); if (!h) U.lo.scr[sc].y += 5; } return h; };
+      view('edit', 'lo.ge'); lo('EDIT'); tap(findIn('lo.ge', r => r.cmd === 'design.genre.seq' && r.args && r.args.t === 1 && r.args.v === 0));
+      assert.deepStrictEqual([U.design.gt, U.design.gv], [1, 0], 'the keys theme open');
+      C.exec('design.genre.type', { t: 1, value: '................' }); U.design.grow = 2; H.frames(1);
+      tap(findIn('lo.ge', r => r.cmd === 'design.genre.rows' && r.args.by === -1)); assert.strictEqual(U.design.grow, 1, 'HIGHER'); C.exec('design.genre.rows', { by: 1 }); H.frames(1);
+      const grid = findIn('lo.ge', r => r.id === 'lo.ge.grid' && r.h === 8 * 13), rows = 8, RW = A.DESIGN_GENRE.ROWS.slice(2, 9), tapAt = (c, rr, n) => { const [x, y] = [grid.x + (c + 0.5) * grid.w / n, grid.y + (rr + 0.5) * grid.h / rows]; H.down(x, y, touch); H.up(x, y, touch); H.frames(1); };
+      assert(grid, 'the grid, whole on the screen');
+      tapAt(3, RW.indexOf('5'), 16); assert.strictEqual(g().themes[1][3], '5', 'a tap: a note');
+      tapAt(3, RW.indexOf('5'), 16); assert.strictEqual(g().themes[1][3], '.', 'again: a rest');
+      tap(findIn('lo.ge', r => r.cmd === 'design.genre.var.add' && r.args && r.args.kind === 'SHIFT')); assert.deepStrictEqual([g().vars[1][0].kind, U.design.gv], ['SHIFT', 1], 'SHIFT added by a tap, open');
+      lo('EDIT, a variation open');
+      const heard = []; const was = A.hearPattern; A.hearPattern = (t, p) => heard.push(p);
+      try { tap(findIn('lo.ge', r => r.cmd === 'design.genre.listen')); } finally { A.hearPattern = was; } assert.strictEqual(heard.length, 1, 'HEAR: heard alone');
+      tap(findIn('lo.ge', r => r.cmd === 'design.genre.seq' && r.args && r.args.t === 3)); assert.strictEqual(U.design.gt, 3, 'the drums');
+      const dg = findIn('lo.ge', r => r.id === 'lo.ge.grid' && r.h === 8 * 13), dTap = (c, l) => { const [x, y] = [dg.x + (c + 0.5) * dg.w / 16, dg.y + (A.DESIGN_GENRE.LANES.indexOf(l) + 0.5) * dg.h / 8]; H.down(x, y, touch); H.up(x, y, touch); H.frames(1); };
+      assert(dg, 'the drums\' grid, whole: ' + JSON.stringify(K.hits.filter(q => q.id === 'lo.ge.grid'))); const hadT = (g().drums.T || '')[2] || '.'; dTap(2, 'T'); assert.strictEqual(g().drums.T[2], hadT === '.' ? 'x' : hadT === 'x' ? 'X' : undefined, 'a tap on the drums'); lo('EDIT, the drums');
+      // SONG: a section added by a tap, the rules; ABOUT: what it is
+      view('song', 'lo.gs'); lo('SONG'); tap(findIn('lo.gs', r => r.cmd === 'design.genre.sec.add')); assert.strictEqual(g().sections.length, 1, 'a section added');
+      tap(findIn('lo.gs', r => r.cmd === 'design.genre.must' && r.args && r.args.role === 'CHORUS')); assert.deepStrictEqual(g().must, ['CHORUS'], 'a must by a tap');
+      tap(findIn('lo.gs', r => r.cmd === 'design.genre.norep')); assert.strictEqual(g().norep, 1, 'no repeats'); lo('SONG, a section');
+      view('about', 'lo.ga'); lo('ABOUT'); assert(findIn('lo.ga', r => r.cmd === 'design.genre.year') && findIn('lo.ga', r => r.cmd === 'design.genre.notes'), 'YEAR and NOTES');
+      C.exec('lo.view', { page: 'genre', v: 'genres' });
     } finally { C.exec('view.lores', { on: 0 }); H.frames(2); U.lo.card = ''; U.design.g = null; U.design.gq = ''; U.design.gdirty = 0; }
   };
 

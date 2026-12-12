@@ -187,6 +187,7 @@
     "paint-photo.js",
     "motion-core.js",
     "solid-core.js",
+    "solid-lib.js",
     "motion.js",
     "blocks.js",
     "budget.js",

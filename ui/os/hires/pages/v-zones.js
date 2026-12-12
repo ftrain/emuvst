@@ -41,7 +41,7 @@ function draw(r) {
   const b = V.header(r, 'KEY ZONES', 'piano', 'g2'), zs = A.zones();
   K.button('zn.add', r.x + r.w - 96, r.y + 4, 90, 18, { cmd: 'zone.add', primary: true, label: 'ADD ZONE', font: 'small' });
   K.button('zn.clear', r.x + r.w - 190, r.y + 4, 88, 18, { cmd: 'zone.clear', font: 'small' });
-  K.button('zn.midi', r.x + r.w - 284, r.y + 4, 88, 18, { cmd: 'midi.web', font: 'small', col: 'select' });
+  K.button('zn.midi', r.x + r.w - 284, r.y + 4, 88, 18, { cmd: 'midi.web', font: 'small', col: 'select', icon: null });
   const x0 = b.x + 8, w0 = b.w - 16;
   let y = strip(x0, b.y + 4, w0, 14) + 6;
   // ---- the zones, a row each

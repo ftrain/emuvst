@@ -4413,7 +4413,7 @@ VOX, BELL, STRINGS and ORGAN), 299 of 312 operators at the default velocity (50)
 none; 28 sample patches shared one skeleton (LOW 12 at 110, resonance 10, no envelope, no route) and differed only by sample and amp envelope. The band's dynamics
 only changed the loudness: a hard note was no brighter, brass did not swell, the wheel did nothing on 188 patches.
 
-**The pass** (`tools/patch_depth.js`, called by `tools/make_presets.js` before the levels). One line a patch, by name,
+**The pass** (`tools/patch_depth.js`, called by `tools/make_presets.js` before the levels; both gone 2026-12-12, what they made now the presets' scripts, section 54 step 6). One line a patch, by name,
 category by category, as a 1988 factory programmer finished a ROM card; the voices themselves (operators, algorithm,
 filter mode) are as they were, so no slot cost changes (section 22):
 
@@ -6575,9 +6575,24 @@ half and the shape's below, and a tap there moves the cursor.
 the chip alike (`ui/spl/pictures/solid.spl`'s "a little above" now is). The teapot's lid now reaches the rim, leaving no
 gap to see into the pot through.
 
+**The library** (2026-12-12). Paul: "Having individual objects as buttons for 3d is weird. I'd expect hundreds of
+items in folders." SOLID's row of kinds is now LIBRARY and IMPORT. The library (`ui/os/app/solid-lib.js`) holds 603
+solids in twelve folders: PRIMITIVES, POLYHEDRA (the Platonic, Archimedean and Catalan solids, prisms, antiprisms,
+cupolas, domes, stars and frames), LETTERS & NUMBERS, SYMBOLS, NATURE, ARCHITECTURE, VEHICLES, FURNITURE, FOOD,
+CREATURES, ABSTRACT and PARAMETRIC (knots, superquadrics, harmonics, twists). Every one is made by code (lathes,
+tubes, extrusions, hulls, duals, L-system trees, a beast maker), so it costs no stored bytes; each fits in 900
+corners and 1400 triangles, faces of at most 8 corners, closed and turned outward (`tests/solidlib.test.mjs` builds
+and checks them all). A search finds by name, tag and folder; each item has a thumbnail, drawn as the chip sees it.
+A tap adds it, one undo step. The new kind MODEL keeps the item's id (`item`, as `FOLDER/NAME`), or for an import the
+mesh packed (`mesh`: bytes of corners and triangles, in base 64). The chip draws it as any mesh; it is sent as kind
+13, and the engine did not change. Items that are a built-in kind (CUBE, the BALLs, TEAPOT, the LETTERs) add that
+kind, and `solid.add {kind}` still works for old songs. IMPORT (or a dropped file) reads OBJ and STL (binary or
+text), welds and thins it by a shrinking grid to 600 corners and 1000 triangles, and adds it. No outside model set
+was fetched: generated items cover the folders. LETTER's faces were inside out (a y flip) and are now turned right.
+
 Tests: `tests/motion.test.mjs` (meshes, depth, shading, the camera keyed, the camera lifted looks down at a cube's
 lit top), the random scenes of 43.33 (solids of every kind and shading among them), and `tests/ui/motion.js`
-(SOLID by commands, camera keys, LO-RES at every width).
+(SOLID by commands, camera keys, the library on both screens, LO-RES at every width).
 
 ### 43.35 CHIP LOAD: what the chip draws, counted as it draws it (2026-12-11, as built)
 
@@ -7340,7 +7355,10 @@ script says all of it (`notes`, `tags`, `tempos(lo, hi)`, `variation(t, kind, n,
 
 **LO-RES GENRES** (`ui/os/lores/lo-genre.js`, a card of MORE): a box finds a genre by name, yours listed with a star,
 NEW; the one open: its year, place, tempo, meter, tags and notes; SEED, NEW SEED and HEAR IT; each theme's variations;
-the form the seed makes, section by section. Editing is HI-RES's.
+the form the seed makes, section by section. Since the rules (below) it edits too, in four views: GENRES (the
+above), EDIT (a sequence's grid by touch: a window of seven degrees and HOLD, HIGHER and LOWER `design.genre.rows`,
+`U.design.grow`; the drums' eight lanes; a variation's HOW, BY, WEIGHT; HEAR), SONG (the rules and the form, a
+section's role, bars, times, chance and what each part plays) and ABOUT (the metadata).
 
 Tests: tests/ui/design.js (GENRE THEMES: a theme edited on the large grid by click and drag, zoomed and scrolled, a
 variation from the menu, worked out then written down by a click, weights; GENRE SONG and ABOUT: a form of its own,
@@ -7348,13 +7366,48 @@ what each theme plays per section, the form shown equal to the song built, the s
 seed others, NEW SEED heard, the metadata saved and loaded back, the tempo in its range, the script run back to the same
 genre; LO-RES GENRES by touch), the lints on every view.
 
+**GENRE DESIGN finished: drums vary, rules, code** (2026-12-12). Six views now: PARTS, THEMES, SONG, **RULES**,
+**CODE**, ABOUT.
+
+- **Drum variations**: the drums are the fourth sequence (`t` 3, DRUMS) on THEMES, with their own kinds
+  (`band.DRUM_KINDS`): SHIFT (the lanes rotated n steps), THIN (hits on every nth beat), FILL (the last n beats: hats
+  out, a snare and tom roll), REV, EDIT (lanes of its own, `text`). `band.varDrums`, `band.lanesOf`. The large drum grid
+  goes hit, accent, off by click and paints a lane by drag (`design.genre.hit {v, lane, step, value}`; an edit writes a
+  worked-out variation down as EDIT). A section's `use[3]` picks the drums' variation; the script word is
+  `sectiondrums(role, bars, reps, keep, bass, keys, lead, drums)`.
+- **Hear one**: the speaker beside a sequence (`design.genre.listen {t, v}`) plays it alone, looped, on its member's
+  track, through the audition (`A.hearPattern`; `A.hearStop` stops it).
+- **RULES** (`g.each`, `barsLo`, `barsHi`, `must`, `norep`, `curve`, `lift`): CHANGE (`design.genre.each`: a new pick
+  of variation every 1, 2 or 4 bars, in `s.vb` per bar, beside the section's own); LEAST and MOST (`design.genre.span`:
+  the song's bars, sections added from the form or dropped, the middle first, to fit); ALWAYS (`design.genre.must`: the
+  roles every song plays, one added before the last if missing); NO REPEATS (`design.genre.norep`: never one role twice
+  in a row); ENERGY (`design.genre.curve`: AUTO, RISE, FALL, ARC, WAVE, FLAT, the sections' levels); KEY
+  (`design.genre.lift`: AUTO, NONE, UP 1..3, a key change at the peak). On the right, the curve. Script words `each`,
+  `songlength`, `must`, `norepeat`, `energy`, `keychange`. The factory's genres set none of it and build as before,
+  byte for byte.
+- **CODE** (`g.code`, `design.genre.code`, `design.genre.codeExample`): SPL in the SPL editor's colours. Before a song
+  is built, `A.genreRules(g, seed)` runs it in a session of its own, seeded by the seed, with no commands, and calls
+  the hooks it defines: `sections(form)` (the sections in order: roles, or `{role, bars, use}`), `variation(part,
+  section, bar, now)` (the variation a part plays in a bar; `now` the usual pick) and `bar(part, section, bar, steps)`
+  (a bar's steps changed, or `none`). The result (`BandRules`: `secs`, `pick`, `text`) goes to `band.build(song, {rules})`
+  and to `band.formOf`, so the preview and COMPOSE match. An error shows on its line and the song is built without the
+  rules. Script word `rulescode(text)`.
+- **The preview is the song**: `band.formOf` now deepens an own genre as the build does, so SONG's tempo and bars match
+  the built song for genres whose FORM is a plan of the style's. `deepen` used to overwrite an own genre's themes and
+  settings from the factory's depth; it now adds only the form and the feel to one.
+- **LO-RES** edits (above).
+
+Tests: tests/ui/design.js (GENRE drums and rules: the drum grid, FILL, listen, each rule over twelve seeds, the preview
+equal to the build, the script round trip, a FORM-plan genre's preview; GENRE CODE: the three hooks heard in the song,
+an error's line, the example; LO-RES GENRES: EDIT, SONG and ABOUT by touch).
+
 The genre being designed is the screen's, not the song's (`U.design.g`, with `gdirty`, `gq` the search and `gsel` the
 one picked): its edits are not undo steps, it stays as you go from page to page, and it is lost when the machine is
 switched off unless saved. The commands are `design.genre.open`, `blank`,
 `search`, `drum`, `note`, `type`, `cycle`, `bars`, `pick`, `num`, `sound`, `hear`, `save` and `remove`. The manual
 has a chapter of its own for it (ui/manual/genre.json): the first chapter about a part of a page (`PARTS` in
 ui/os/app/help.js: HELP opened from GENRE DESIGN reads it, and its SHOW ME goes to DESIGN with the tool picked).
-LO-RES leaves the editing out (`design.*` in LO.EXCLUDE); its GENRES card (below) opens, shows and hears a genre. FROM THE LIBRARY (section 50) takes a drum pattern or a
+LO-RES's GENRES card (below) opens, shows, hears and edits a genre (`design.*` stays in LO.EXCLUDE, out of parity). FROM THE LIBRARY (section 50) takes a drum pattern or a
 theme into a chair. A theme may be two bars (section 50). Not yet: the genre's `colour`, `trim` and `tone` edited on the grids
 (kept as opened; THE LIBRARY shows them; a script sets them: `design.genre.colour`, `design.genre.member`, section 54
 step 6, where the commands a genre's script is written in are listed).
@@ -7618,8 +7671,9 @@ text) and a script too, so a library's functions are made once however many runs
 functions by name (`R.F`) is how a call reaches its def, so a name the script makes again is the script's. A script's
 top runs once, so it is run as closures over its names (cheaper than making a function to run once), each a closure
 synchronous unless it may wait; a loop at the top, where a run spends its time, is written as JavaScript (its names
-read from the run's, or the console's, and written back whatever happens). Each error carries its line, as before;
-a library's says where in it.
+read from the run's, or the console's, and written back whatever happens). Each error carries its line, as before (one
+not SPL's own, the host's, the line the run was at); a library's says where in it. The written JavaScript's own
+names start with `$` (its helpers are plain words, the script's names `v_`), so none meets another.
 
 **The bounds** are work, not a count tuned for a slow interpreter: a run may take 50,000,000 steps (`MAX_STEPS`: a
 statement, a time round a WHILE; about a second), a typed line in THE CONSOLE (a session) 5,000,000 (`MAX_STEPS_LIVE`),
@@ -7659,10 +7713,14 @@ Parts: `x[i]` (from the end with -1), `x.name`, `x["name"]`, on any value; set w
 song is never set this way: by its commands only). `+` joins strings and lists. Statements added: `for x in xs [as i]
 ... end` (a list's items, a string's letters, a map's names), `while COND ... end`, `break`, `continue`, `def f(a, b)
 ... return x ... end` (at the top; its own names only: no globals; recursion 256 deep), a call alone on a line, and
-`use "name"`: a library's functions, `ui/spl/NAME.spl`, which holds `def` and `use` only. Each time round a loop is a
+`use "name"`: a library's functions, `ui/spl/NAME.spl`, which holds `def` and `use` only. A line with a bracket
+still open goes on to the lines below until it closes (a map or a call over many lines; an error is said at the
+line it began on). `fill(default, given)`: a default filled in by what is given, a map field by field (the default's
+fields in its order, then those it lacks in the order given), a list place by place (a place not given is the
+default's), anything else what is given; a copy, the default left as it was. Each time round a loop is a
 scope: a `let` inside is made anew each time. Functions: min max floor ceil round abs sign sqrt pow exp log log2 sin
 cos tan atan2 clamp; len str num type upper lower trim slice join split keys has index push pop range list sort
-reverse sum copy; seed rand randint pick (a random source the same on every run, seeded 88 at the start and by
+reverse sum copy fill; seed rand randint pick (a random source the same on every run, seeded 88 at the start and by
 `seed(n)`: a script makes the same song every time). A read of the song is a copy all the way down. Bounds (53.1): 50000000
 steps (5000000 a typed line), 5000 commands, a list or string of 65536, REPEAT 1048576, calls 256 deep, 32 libraries.
 
@@ -7736,7 +7794,19 @@ taken out):
    (sound, who, look, trim, tone), `colour`, `rule` (hold, anchor, walk, glue), `flag`, `origin`, `map`, `kin`.
    `design.genre.script` (SCRIPT, beside FROM THE LIBRARY) opens the genre in DESIGN's SCRIPT tool as its program: the
    factory's own script while the genre is the factory's unchanged, else the genre as it stands
-   (`A.designGenreScript`, the same writer the port used); RUN makes it again. Not yet: the factory's designs. THE LIBRARY's
+   (`A.designGenreScript`, the same writer the port used); RUN makes it again. Not yet: the factory's designs.
+   *The presets done, 2026-12-12: every kind of ui/presets (patches, kits, fx, inserts, chains, mangles, grooves) is
+   SPL, `ui/spl/presets/KIND/*.spl` (patches and kits a script a category; the rest a script each), listed in
+   `ui/spl/presets/index.json` in the files' order. Each script keeps its presets in a list `presets`, each one block:
+   `push(presets, patch({name: ..., cat: ..., patch: {...}}))`, written as what differs from its kind's default in
+   the `presets` library (`patch`, `kit` with its eight `pad`s, `fx`, `insert` with `steps("x.x.")`, `chain`,
+   `mangles`, `groove` with `lanes({K: "x..."})` and `bass_line([[step, note, length, glide, accent]])`), made
+   whole by `fill`. `node tools/presets.js` runs them headless (the language alone, under a second) and writes
+   ui/presets/*.json, the loudness trims of tools/levels.json put on as before; `--check` (tests/presets.test.mjs,
+   tools/check.sh) holds the files to the scripts to the byte; `KIND [NAME]` prints them. The screen still loads the
+   JSON. `--port --force` wrote the scripts from the files once; tools/make_presets.js and tools/patch_depth.js are
+   gone. The files were written again on the way (a stable re-serialization: each preset's fields in its default's
+   order, the patches and kits grouped by category); every preset's values are as they were.* THE LIBRARY's
    themes and drum patterns need no second source: `B.library` (ui/stellate.js) builds them from the genres as
    `ui/genres.json` has them, which the scripts make, a drum pattern once under the first genre that plays it, as
    `grooves` names it; reading `grooves` alone would lose the patterns only one genre plays. Nothing is duplicated.)*

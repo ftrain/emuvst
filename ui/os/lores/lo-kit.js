@@ -165,7 +165,7 @@ const one = (/** @type {LoRow} */ rw) => !rw.head && rw.text == null && !rw.row 
 // (a drum track's first eight pads), held as long as the finger is
 LO.audRows = () => {
   const A = window.S88App, drum = V.drum(), base = 60 + (U.oct | 0) * 12, NS = [0, 2, 4, 5, 7, 9, 11, 12];
-  return /** @type {LoRow[]} */ ([{ row: [{ btn: { cmd: 'aud.loop', label: 'LOOP', icon: 'loop', on: A.aud.on, col: 'amber', ink: 'ink' } }, { btn: { cmd: 'aud.kind', label: A.AUD_KINDS[A.aud.kind], icon: 'steps', col: 'select' } }] },
+  return /** @type {LoRow[]} */ ([{ row: [{ btn: { cmd: 'aud.loop', label: 'LOOP', icon: 'loop', on: A.aud.on, col: 'amber', ink: 'ink' } }, { btn: { cmd: 'aud.kind', label: A.AUD_KINDS[A.aud.kind], icon: null, col: 'select' } }] },
     { row: NS.map((d, k) => { const n = drum ? k : base + d; return { btn: { cmd: 'keys.play', args: { n: drum ? 36 + k : n }, label: drum ? String(k + 1) : M.noteName(n).replace(/-?\d+$/, ''), icon: null, tip: (drum ? 'Pad ' + (k + 1) : M.noteName(n)) + ' on the track', hold: (/** @type {boolean} */ on) => C.exec('keys.play', { n: drum ? 36 + k : n, on, vel: 100 }) } }; }) }]);
 };
 LO.form = (id, r, rows0, o = {}) => {

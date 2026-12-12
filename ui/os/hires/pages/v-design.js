@@ -114,6 +114,7 @@ function codeKey(e, ed) {
   }
   TX.insert(ed, '  ', 'type'); return true;
 }
+V.splCode = { INKS, codeKey }; // (GENRE DESIGN's CODE edits with the same keys and colours)
 /** @type {TextOpts & { get: () => unknown, set: (v: string) => void }} */
 const findOpts = { get: () => U.spl.find, set: v => { C.exec('spl.find', { value: v }); }, upper: false, max: 60, font: 'ui', cmd: 'spl.find', tip: 'Find', allowEmpty: true, placeholder: 'FIND' };
 /** the script, RUN, and the line that failed @param {number} x @param {number} y @param {number} w @param {number} h */

@@ -65,7 +65,16 @@ interface BandGenre {
   // variations and how often a section plays one; a form of its own
   notes?: string; tags?: string[]; bpmLo?: number; bpmHi?: number;
   vars?: BandVar[][]; vary?: number; sections?: BandGenreSection[];
+  /** variations change each N bars (0 each section); the song's bars at least / at most; the sections it must have;
+   * none twice running; its energy curve (B.CURVES); the key change at the peak (-1 none, 0 now and then, 1..3 up);
+   * its rules as SPL (A.genreRules) */
+  each?: number; barsLo?: number; barsHi?: number; must?: string[]; norep?: number; curve?: string; lift?: number; code?: string;
 }
+/** what a genre's code chose for a seed (A.genreRules): its sections; per section, part (0 bass .. 3 drums) and bar, the
+ * variation played and the steps written; what it said; or an error and its line */
+interface BandRules { secs?: { role: string; bars: number; use?: number[] }[] | null; pick?: number[][][] | null; text?: (string | null)[][][] | null; out?: string[]; error?: string; line?: number }
+/** a song's form as the preview shows it (B.formOf) */
+interface BandFormShown { bpm: number; total: number; lift: BandLift | null; secs: { role: string; start: number; bars: number; level: number; vars: number[]; vb: number[][] | null }[] }
 /** a theme's variation (B.varText): worked out from the theme (UP SHIFT THIN ORN REV, by n) or written (EDIT, text); w its weight 0..9 */
 interface BandVar { kind: string; n?: number; w?: number; text?: string; name?: string }
 /** a section of a genre's own form: role, bars (0 the genre's), reps, keep (percent), use per theme (-1 any, 0 the theme, k variation k) */
@@ -170,7 +179,9 @@ interface BandGx {
   /** a drummer asked for plays (addMember) */
   forceKit?: boolean;
   /** each member's variations, parsed (0 the drummer's, none); how often a section plays one; the genre's own form */
-  VT?: { w: number; th: { n: BandLineNote[]; bars?: BandLineNote[][] } }[][]; vary?: number; secs?: BandGenreSection[] | null;
+  VT?: { w: number; th: any }[][]; vary?: number; secs?: BandGenreSection[] | null;
+  /** steps a bar; a theme's text parsed; variations each N bars; the rules a seed's code chose; a form of its own */
+  N?: number; line?: (t: string) => { n: BandLineNote[]; bars: BandLineNote[][] }; each?: number; rules?: BandRules | null; own?: boolean;
 }
 /** the song being written: a bar of BN steps, BT a beat, E8 an eighth; its key */
 interface BandSongCtx { meter: BandMeter; BN: number; BT: number; E8: number; key: number }
@@ -182,6 +193,8 @@ interface BandSection {
   si?: number;
   /** the genre's form's: which variation each theme plays (use: as asked, -1 any; vars: as decided, 0 the theme) */
   use?: number[]; vars?: number[];
+  /** the variation each bar (per part: 0 bass .. 3 drums); the steps the rules wrote a bar; its place in the form's candidates */
+  vb?: number[][]; tx?: any[][]; ci?: number;
 }
 /** a section of the song: a form section, or a stretch of one (unitsOf) */
 type BandUnit = BandSection & { si: number };
@@ -323,7 +336,7 @@ type BandMembersWanted = (number | string | boolean | null)[] | null | undefined
 /** build's choices */
 interface BandBuildOpts {
   genre?: string; themes?: (string | null | undefined)[] | null; members?: BandMembersWanted; seed?: number;
-  bars?: number; whole?: boolean; lyric?: string; name?: string; literal?: boolean;
+  bars?: number; whole?: boolean; lyric?: string; name?: string; literal?: boolean; rules?: BandRules | null;
 }
 /** addMember's choices */
 interface BandAddOpts {
@@ -349,11 +362,13 @@ interface BandApi {
   /** a theme's text: one bar, or up to THEME_BARS (bar: its steps a bar, 12 or 16) */
   parseTheme(text: string | null | undefined, bar?: number): BandTheme;
   THEME_BARS: number;
-  VAR_KINDS: string[];
+  VAR_KINDS: string[]; DRUM_KINDS: string[]; CURVES: string[];
+  varDrums(text: string, v: BandVar, N: number): string;
+  lanesOf(text: string): Record<string, string>;
   varText(text: string, v: BandVar, N: number): string;
   varName(v: BandVar): string;
   bpmOf(g: BandGenre, seed: number): number;
-  formOf(g: BandGenre | string, seed: number): { bpm: number; total: number; secs: { role: string; start: number; bars: number; vars: number[] }[] } | null;
+  formOf(g: BandGenre | string, seed: number, rules?: BandRules | null): BandFormShown | null;
   themeText(th: BandTheme | null | undefined): string;
   drumText(lanes: Record<string, string> | null | undefined): string;
   drumPattern(lanes: Record<string, string> | null | undefined, name?: string): BandLibPattern;
@@ -420,6 +435,7 @@ interface BandApi {
   useTrims(t: Record<string, number> | null): void;
   // the budget (section 22)
   OP_COST: Record<string, number>; POOL: number;
+  FILTER_COST: number[]; // (each filter type's slots, M.FILTER_LIB's)
   patchCost(p: { ops?: (Operator | null)[]; filter?: number; drive?: number; bits?: number; rate?: number; crush?: number; age?: number } | null | undefined): number;
   opLayers(p: Patch | null | undefined, mode: number): { op: number }[];
   ARP_STEPS: number[];

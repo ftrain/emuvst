@@ -61,7 +61,7 @@ const SHIPPED = [
   { kind: 'racks', name: 'RACKS', about: 'Patches on DESIGN, a module at a time', files: ['east', 'west'] },
   { kind: 'pictures', name: 'PICTURES', about: 'MOTION and SOLID scenes on the VSE-88', files: ['solid', 'title'] },
   { kind: 'mangles', name: 'MANGLES', about: 'The machine\'s mangles, written in SPL', files: ['acid', 'answer', 'call', 'canon', 'drop', 'euclid', 'harmony-voice', 'humanize', 'octave', 'scale', 'thin', 'velocity'] },
-  { kind: '', name: 'LIBRARIES', about: 'The words the scripts use (use "NAME")', files: ['course', 'euclid', 'genres', 'grooves', 'lesson', 'mangles', 'racks', 'songs', 'studios', 'writing'] },
+  { kind: '', name: 'LIBRARIES', about: 'The words the scripts use (use "NAME")', files: ['course', 'euclid', 'genres', 'grooves', 'lesson', 'mangles', 'presets', 'racks', 'songs', 'studios', 'writing'] },
 ];
 A.SPL_SHIPPED = SHIPPED;
 const pathOf = (/** @type {string} */ kind, /** @type {string} */ file) => (kind ? kind + '/' : '') + file;

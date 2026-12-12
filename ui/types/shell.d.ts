@@ -47,7 +47,7 @@ interface S88ScreenApi {
 interface VidApi { drawFull(): boolean }
 
 /** what opening dropped files did */
-interface OpenFilesResult { ok: boolean; kind: 'song' | 'instrument' | 'sample' | 'none'; text: string }
+interface OpenFilesResult { ok: boolean; kind: 'song' | 'instrument' | 'sample' | 'model' | 'none'; text: string }
 
 // (LO-RES's own namespace, V.lo: S88LoRes in ui/types/lores.d.ts)
 
