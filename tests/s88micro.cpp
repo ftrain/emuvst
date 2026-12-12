@@ -285,9 +285,13 @@ int main() {
         check(same, "the core's instructions (S88Micro.OPS) are the engine's, in its order, at its prices");
         const size_t c = src.find("/*NATIVE*/"), e = src.find("/*NEND*/");
         const Json nat = c != std::string::npos && e != std::string::npos ? Json::parse(src.substr(c + 10, e - c - 10)) : Json();
-        bool natSame = nat.isArray() && nat.items().size() == size_t(INS_USER - 1);
-        for (int t = 1; natSame && t < INS_USER; ++t) natSame = nat[size_t(t - 1)][size_t(0)].str("") == INSERT_NAMES[t] && nat[size_t(t - 1)][size_t(1)].integer(-1) == INS_COST[t] && mc::nativeCost(INSERT_NAMES[t]) == INS_COST[t];
-        check(natSame && mc::nativeCost("MULTIMODE") < 0, "the core's native blocks (S88Micro.NATIVES) are the engine's inserts before USER, in its order, at its prices");
+        bool natSame = nat.isArray() && nat.items().size() == size_t(INS_COUNT - 3);
+        for (int t = 1, i = 0; natSame && t < INS_COUNT; ++t) {
+            if (t == INS_USER || t == INS_MULTIMODE) continue;
+            natSame = nat[size_t(i)][size_t(0)].str("") == INSERT_NAMES[t] && nat[size_t(i)][size_t(1)].integer(-1) == INS_COST[t] && mc::nativeCost(INSERT_NAMES[t]) == INS_COST[t];
+            ++i;
+        }
+        check(natSame && mc::nativeCost("MULTIMODE") < 0 && mc::nativeCost("USER") < 0, "the core's native blocks (S88Micro.NATIVES) are the engine's inserts but USER and MULTIMODE, in its order, at its prices");
     }
 
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);

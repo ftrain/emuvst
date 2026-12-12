@@ -16,6 +16,9 @@
 //   - CLIP 12: two one-poles with the resonance fed back through a high-pass, the summing node clipped by diodes
 //   - the comb types: a 2048-sample line per channel read with linear interpolation, the loop saturated and damped
 //   - the experimental ones fold, ring-modulate, crush or chaotically cross-modulate a bounded loop
+//   - STEEP (section 62): cascades of TPT state-variable sections from analog prototypes: Butterworth of 2 to 8 poles,
+//     a 6-pole equiripple (type I), a 6-pole elliptic (each section's notch the SVF's high-pass and low-pass mixed);
+//     SCREAM 12 a Sallen-Key two-pole whose positive feedback runs through a one-pole high-pass and a diode limit
 // Denormals: the states are flushed per block (flush()), the comb line as it is written.
 #pragma once
 #include <algorithm>
@@ -43,6 +46,7 @@ enum FilterMode {
     FILTER_VOWEL, FILTER_THROAT,
     FILTER_COMBP, FILTER_COMBN, FILTER_FLANGE, FILTER_RESON,
     FILTER_FOLD, FILTER_RING, FILTER_CHAOS, FILTER_FMCUT, FILTER_CRUSH,
+    FILTER_BUTTER, FILTER_RIPPLE, FILTER_ELLIPTIC, FILTER_SCREAM, // (section 62: the library's)
     FILTER_COUNT
 };
 constexpr int FILTER_FIRST_X = FILTER_LOW6; // the first type an XFilter runs
@@ -68,6 +72,8 @@ inline const FilterInfo& filterInfo(int m) {
         { "RESONATOR", "COMB/RESON", 2, 0, "RATIOS" },
         { "FOLD 24", "EXPERIMENTAL", 6, 1, "FOLD" }, { "RING 24", "EXPERIMENTAL", 3, 1, "RATIO" }, { "CHAOS", "EXPERIMENTAL", 3, 0, "RATIO" },
         { "FM CUT", "EXPERIMENTAL", 1, 0, "DEPTH" }, { "CRUSH 24", "EXPERIMENTAL", 3, 1, "CRUSH" },
+        { "BUTTER", "STEEP", 4, 0, "POLES" }, { "RIPPLE", "STEEP", 3, 0, "RIPPLE" }, { "ELLIPTIC", "STEEP", 4, 0, "STOP" },
+        { "SCREAM 12", "CHARACTER", 2, 0, "SCREAM" },
     };
     return T[m >= 0 && m < FILTER_COUNT ? m : 0];
 }

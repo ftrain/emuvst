@@ -8688,6 +8688,7 @@ on the scalar path.
 | VOCAL | VOWEL (2); THROAT (3) | three formants, A E I O U by SHAPE, CUTOFF moving them; four formant peaks in a row, U O I E A |
 | COMB/RESON | COMB +, COMB - (1); FLANGE (1); RESONATOR (2) | a comb tuned to the cutoff, its loop damped and saturated (SHAPE darkens); its negative, odd harmonics; a short delay mixed in either way; four tuned resonators, harmonic, odd, bar, bell, drum by SHAPE |
 | EXPERIMENTAL | FOLD 24 (6); RING 24 (3); CHAOS (3); FM CUT (1); CRUSH 24 (3) | a ladder at 2x with a wavefolder in its feedback; a ladder whose feedback is ring-modulated at a ratio of the cutoff; two filters moving each other's cutoff; the input moving the cutoff at audio rate; a ladder with its states bit-crushed |
+| STEEP | BUTTER (4); RIPPLE (3); ELLIPTIC (4) | section 62: a Butterworth low-pass of 2 to 8 poles (SHAPE); six poles of equal ripple (SHAPE: 0.1 to 3 dB); six poles and three notches (SHAPE: the stop, 40 to 85 dB down) |
 
 **The price.** A voice pays its filter type's slots (section 22.10: Model.cpp `voiceCost`, `M.voiceCost`), measured
 at about 16 ns a slot on the reference machine (`s88filters bench`). The leveller's loudness tables treat the
@@ -8705,3 +8706,49 @@ Tests: tests/s88filters.cpp (ctest s88filters: every type at five SHAPEs and two
 noise, an impulse and a cutoff thrown every block or moved at audio rate, silent after, the low-passes passing
 100 Hz and cutting 8 kHz, each type's own promise, mono split to stereo exact); tests/ui (the picker's headings and
 its mapping on both screens, MULTIMODE's MODE).
+
+## 62. The library: seven inserts and four filter types from published methods (2026-12-12)
+
+A survey of the published signal-processing literature (docs/LIBRARY-SURVEY.md, its shortlist ranked) turned up
+what the machine lacked; these are built, each written from the method as published, none from anyone's code.
+
+**Inserts** (Model.h `INS_HALL16` .. `INS_DIODE`, appended after MULTIMODE; src/stellate88/FxLib.cpp, an `fxl::Fx`
+each, made when a song first asks for one, off the audio thread, as the effects pack's). Each is a NATIVE block on
+DESIGN at its price (micro.js `NATIVES`, held to Model.cpp by tests/s88micro.cpp).
+
+| insert | cycles | settings | the method |
+|---|---|---|---|
+| HALL 16 | 280 | SIZE, TIME (mid RT60 0.3..30 s), LOW (x0.25..4), HIGH (x0.05..1) | a feedback delay network of 16 lines and a Hadamard matrix, every read modulated; each line's gain set from a decay time for three bands by two first-order splits (after the published method of frequency-dependent absorption in delay networks, 1991, with the Hadamard mixing of 1997) |
+| TANK | 140 | DECAY, DAMPING, SIZE, PRE-DELAY (0..150 ms) | the figure-eight plate: four input diffusers, two cross-coupled halves, seven output taps a side (after the published effect-design tutorial of 1997, its line lengths scaled from its 29761 Hz) |
+| CLOUD | 120 | TIME (synced, 1/16..1 BAR), FEEDBACK, DIFFUSE, MOD | a delay whose loop runs through four modulated allpasses a side, damped, high-passed and turned 30 degrees between sides (a diffusing delay, after the nested-allpass diffusers of the 1990s literature) |
+| MULTIBAND | 152 | THRESHOLD, RATIO, SPEED, SPLIT (60..480 Hz, the upper x14) | three bands on 4th-order Linkwitz-Riley crossovers, the low band through the upper crossover's allpass so the sum is flat; `dyn::` compressors, stereo-linked |
+| LIMITER | 44 | INPUT (0..24 dB), CEILING (-24..0 dB), RELEASE (10..1000 ms), LOOK (0.5..5 ms) | look-ahead: the gain each sample needs, its sliding minimum over the look-ahead (a monotonic queue), smoothed by a box of the same length so the gain is down before the peak; the dry delayed alike, so MIX lines up. The track comes out LOOK late (no delay compensation) |
+| FREQ SHIFT | 80 | SHIFT (50 none; +-2047 Hz), FEEDBACK, SPREAD, CARRIER (HZ, NOTE) | single sideband: a Hilbert pair of two chains of seven first-order allpasses, 90 degrees apart from 15 Hz to 20 kHz (corners designed offline to a minimax phase error), turned by a quadrature oscillator. The image is 48 dB down across the band |
+| DIODE CLIP | 220 | DRIVE (+36 dB), TONE (800 Hz..12 kHz), ASYM, LEVEL | a wave-digital diode clipper: source resistance, capacitor, an antiparallel diode pair solved in closed form through the omega function (after the published explicit solution, 2015, and its fast approximation, 2019: a guess and one third-order Newton step), at twice the rate |
+
+**Filter types** (FilterLib.h, appended: `filter` 34..37; B.FILTER_COST and M.FILTER_LIB in step):
+
+- BUTTER (STEEP, 4 slots): Butterworth low-pass of 2, 4, 6 or 8 poles by SHAPE; -3 dB at the cutoff, RESONANCE
+  raising the first section's Q.
+- RIPPLE (STEEP, 3): six poles of equal pass-band ripple, 0.1 to 3 dB by SHAPE (the prototypes tabled, rows
+  interpolated); an octave up it is 20 dB below the Butterworth of six.
+- ELLIPTIC (STEEP, 4): six poles and three transmission zeros (the prototypes designed by the descending-modulus method of
+  the classical literature, tabled by selectivity); the stop 40 to 85 dB down by SHAPE.
+- SCREAM 12 (CHARACTER, 2): a two-pole Sallen-Key low-pass with a high-pass and a diode pair in its feedback, solved
+  without delay, the diodes after the solve (after the published analyses of 2010s screaming-filter circuits);
+  SHAPE drives the diodes.
+
+**Factory designs** (DESIGN, MUSIC EFFECT: ui/os/app/design.js `FACTORY`, today's nodes only): ISOLATOR, three bands
+on the same Linkwitz-Riley crossovers made of LOWPASS, HIGHPASS and ALLPASS nodes, each band's gain a knob (0 kills
+it); FDN 4, four DELAY lines fed back through the Hadamard matrix of four in sums and differences, a damping LOWPASS
+in each loop, DECAY and TONE on the knobs.
+
+Waiting on per-sample regions (roadmap 1k): hand-written zero-delay-feedback filters and other circuits as
+microcode, short combs and allpasses (plucked strings, dispersion), fractional-delay allpasses, dynamic smoothing,
+adaptive filters (docs/LIBRARY-SURVEY.md items 19 to 24).
+
+Tests: tests/s88fxlib.cpp (ctest s88fxlib: HALL 16's three band decay times, TANK's tail and pre-delay, CLOUD's echo
+on the beat and its smear, MULTIBAND flat and squeezing the band that is loud, the LIMITER's ceiling never passed
+and its quiet part untouched, FREQ SHIFT's image and SPREAD, the omega function, DIODE CLIP's small-signal gain and
+ASYM's even harmonics; each finite under every setting, dry until made, the NATIVE blocks at price), tests/s88filters.cpp
+(the steep types' pass, edge and stop), tests/ui/design.js (the ISOLATOR flat and killing a band, the FDN 4's tail).

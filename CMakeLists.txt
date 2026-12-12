@@ -20,7 +20,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 # The STELLATE 88 engine's sources (plain C++17: the plugin, the tests, WebAssembly and the fuzzers build them)
 set(S88_ENGINE_SOURCES
   src/stellate88/Json.cpp src/stellate88/Model.cpp src/stellate88/Samples.cpp
-  src/stellate88/Fx.cpp src/stellate88/FxPack.cpp src/stellate88/Doomed.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp
+  src/stellate88/Fx.cpp src/stellate88/FxPack.cpp src/stellate88/Doomed.cpp src/stellate88/FxLib.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp
   src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Words.cpp src/stellate88/CmuDict.cpp src/stellate88/Speech.cpp src/stellate88/Glottis.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/MidiOut.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
@@ -260,6 +260,9 @@ target_link_libraries(s88voice PRIVATE s88_engine)
 target_compile_definitions(s88voice PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88voice COMMAND s88voice WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 # The choir tuned (COARSE, FINE) and the voice types' tracts, ranges and levels (roadmap 14.2, 14.3)
+add_executable(s88fxlib tests/s88fxlib.cpp)
+target_link_libraries(s88fxlib PRIVATE s88_engine)
+add_test(NAME s88fxlib COMMAND s88fxlib WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 add_executable(s88doomed tests/s88doomed.cpp)
 target_link_libraries(s88doomed PRIVATE s88_engine)
 add_test(NAME s88doomed COMMAND s88doomed WORKING_DIRECTORY ${CMAKE_BINARY_DIR})

@@ -122,7 +122,8 @@ int main(int argc, char** argv) {
                           { FILTER_LADDER, 0, 30 }, { FILTER_DIODE, 0, 30 }, { FILTER_OTA, 0, 30 }, { FILTER_POLEMIX, 0, 30 },
                           { FILTER_SVFMORPH, 0, 20 }, { FILTER_SVF24, 0, 30 }, { FILTER_MULTI12, 0, 20 }, { FILTER_CLIP12, 0, 20 },
                           { FILTER_DUAL12, 0, 20 }, { FILTER_LPG, 0, 20 }, { FILTER_SLOPE, .5, 20 }, { FILTER_FOLD, 0, 30 },
-                          { FILTER_RING, .5, 30 }, { FILTER_FMCUT, 0, 20 }, { FILTER_CRUSH, 0, 30 } };
+                          { FILTER_RING, .5, 30 }, { FILTER_FMCUT, 0, 20 }, { FILTER_CRUSH, 0, 30 },
+                          { FILTER_BUTTER, .5, 60 }, { FILTER_RIPPLE, .5, 60 }, { FILTER_ELLIPTIC, .5, 50 }, { FILTER_SCREAM, .5, 20 } };
         for (const Lp& t : LP) {
             const double lo = gainAt(t.m, 100, 500, 0.2, t.shape), hi = gainAt(t.m, 8000, 500, 0.2, t.shape);
             char what[160];
@@ -159,6 +160,48 @@ int main(int argc, char** argv) {
         a = gainAt(FILTER_RESON, 300, 300, 0.5, 0), b = gainAt(FILTER_RESON, 450, 300, 0.5, 0);
         say(a > b + 12, "%s rings at its first partial (%.1f dB) over a frequency between (%.1f dB)", FILTER_RESON, a, b);
         std::printf("ok   HIGH 24, BAND 24, POLE MIX, PEAK, TILT, SLOPE, SVF MORPH, the combs, VOWEL and RESONATOR shape the response as named\n");
+    }
+    // ---------------------------------------------------------------- STEEP (section 62): the prototypes' responses
+    {
+        char what[200];
+        // BUTTER: -3 dB at the cutoff, flat below, 12 dB an octave a pair of poles above (two octaves up: 12 n dB)
+        const double SH[4] = { 0.1, 0.3, 0.6, 0.9 };
+        for (int o = 0; o < 4; ++o) {
+            const int n = 2 * (o + 1);
+            const double at = gainAt(FILTER_BUTTER, 1000, 1000, 0, SH[o]), lo = gainAt(FILTER_BUTTER, 100, 1000, 0, SH[o]), hi = gainAt(FILTER_BUTTER, 4000, 1000, 0, SH[o]);
+            std::snprintf(what, sizeof what, "BUTTER %d poles: %.2f dB at the cutoff, %.2f at a tenth of it, %.1f two octaves up (%d expected)", n, at, lo, hi, -12 * n);
+            check(std::fabs(at + 3.01) < 0.2 && std::fabs(lo) < 0.05 && hi < -12.04 * n + 0.5 && hi > -12.04 * n - 3, what);
+        std::printf("     %s\n", what);
+        }
+        // RIPPLE at 1 dB: the pass band within its ripple, the peaks at 0 dB; two octaves of an octave up, steeper than
+        // a Butterworth of the same poles
+        double mx = -99, mn = 99;
+        for (double f = 50; f <= 950; f += 25) { const double g = gainAt(FILTER_RIPPLE, f, 1000, 0, 0.5); mx = std::max(mx, g); mn = std::min(mn, g); }
+        const double r2 = gainAt(FILTER_RIPPLE, 2000, 1000, 0, 0.5), b2 = gainAt(FILTER_BUTTER, 2000, 1000, 0, 0.6);
+        std::snprintf(what, sizeof what, "RIPPLE 1 dB: the pass band %.2f .. %.2f dB; an octave up %.1f dB (a 6-pole Butterworth %.1f)", mn, mx, r2, b2);
+        check(mx < 0.1 && mx > -0.1 && mn > -1.1 && r2 < -50 && r2 < b2 - 12, what);
+        std::printf("     %s\n", what);
+        // ELLIPTIC at its sharpest: 0.5 dB of ripple, 38 dB down from 1.11 times the cutoff on
+        mx = -99; mn = 99;
+        for (double f = 50; f <= 950; f += 25) { const double g = gainAt(FILTER_ELLIPTIC, f, 1000, 0, 0); mx = std::max(mx, g); mn = std::min(mn, g); }
+        double stop = -999;
+        for (double f : { 1150.0, 1300.0, 1600.0, 2000.0, 3000.0, 5000.0, 9000.0 }) stop = std::max(stop, gainAt(FILTER_ELLIPTIC, f, 1000, 0, 0));
+        std::snprintf(what, sizeof what, "ELLIPTIC sharpest: the pass band %.2f .. %.2f dB, the stop band at most %.1f dB", mn, mx, stop);
+        check(mx < 0.1 && mn > -0.6 && stop < -36, what);
+        std::printf("     %s\n", what);
+        // and at its deepest: 80 dB down past twice the cutoff
+        stop = -999;
+        for (double f : { 2100.0, 2500.0, 3000.0, 4000.0, 7000.0, 12000.0 }) stop = std::max(stop, gainAt(FILTER_ELLIPTIC, f, 1000, 0, 1));
+        std::snprintf(what, sizeof what, "ELLIPTIC deepest: the stop band past twice the cutoff at most %.1f dB", stop);
+        check(stop < -78, what);
+        std::printf("     %s\n", what);
+        // SCREAM 12 sings by itself at full RESONANCE: a click, then a tone that stays
+        const auto o = through(FILTER_SCREAM, 48000, [](size_t i) { return i == 10 ? 1.f : 0.f; }, [](size_t) { return 800.0; }, 1.0, 0.5);
+        const auto q = through(FILTER_SCREAM, 48000, [](size_t i) { return i == 10 ? 1.f : 0.f; }, [](size_t) { return 800.0; }, 0.5, 0.5);
+        std::snprintf(what, sizeof what, "SCREAM 12 at full resonance keeps singing (%.1f dB a second on), at half dies away (%.1f dB)", db(rms(o, 40000, 48000)), db(rms(q, 40000, 48000)));
+        check(rms(o, 40000, 48000) > 0.05 && rms(q, 40000, 48000) < 1e-4, what);
+        std::printf("     %s\n", what);
+        std::printf("ok   BUTTER, RIPPLE, ELLIPTIC and SCREAM 12 (section 62) respond as their prototypes\n");
     }
     // ---------------------------------------------------------------- mono, then stereo: the right channel takes up the left's state
     for (int m = FILTER_FIRST_X; m < FILTER_COUNT; ++m) {

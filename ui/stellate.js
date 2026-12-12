@@ -2422,7 +2422,7 @@ B.unisonOf = o => {
 /** @param {Operator} o */
 B.opCost = o => o.type === 'OSC' ? (o.wave === 27 ? 3 : o.wave === 28 ? 2 : 1) : B.OP_COST[o.type];
 // each filter type's slots (model.js M.FILTER_LIB's third field, FilterLib.h's FILTER_INFO; tests/ui/kinds.js checks)
-B.FILTER_COST = [0, 1, 1, 1, 1, 1, 6, 1, 3, 3, 1, 1, 4, 3, 3, 3, 2, 3, 1, 2, 3, 2, 3, 3, 2, 3, 1, 1, 1, 2, 6, 3, 3, 1, 3];
+B.FILTER_COST = [0, 1, 1, 1, 1, 1, 6, 1, 3, 3, 1, 1, 4, 3, 3, 3, 2, 3, 1, 2, 3, 2, 3, 3, 2, 3, 1, 1, 1, 2, 6, 3, 3, 1, 3, 4, 3, 4, 2];
 // the slots one note of a patch takes (Model.cpp patchCost, M.patchCost: the same number, tests/ui/kinds.js)
 /** @param {Partial<Patch> | null | undefined} p */
 B.patchCost = p => {

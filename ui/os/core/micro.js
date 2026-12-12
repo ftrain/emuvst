@@ -29,14 +29,15 @@
     ["KNOTE", "W", "-", "-", 1, 1, 1, 0, 1, 2]
   ]/*END*/;
   // the native blocks a program may call (NATIVE): the machine's own inserts, each at its price, in the engine's order
-  // (Model.cpp INSERT_NAMES and INS_COST, held to them by tests/s88micro.cpp). A name may end in ":m", the slot's mode.
+  // (USER and MULTIMODE left out; Model.cpp INSERT_NAMES and INS_COST, held to them by tests/s88micro.cpp). A name may end in ":m", the slot's mode.
   const NATIVES = /** @type {[string, number][]} */ (/*NATIVE*/[
     ["TRANCE GATE", 20], ["CHOPPER", 40], ["FILTER", 24], ["DRIVE", 24], ["CRUSHER", 32], ["AUTOPAN", 40], ["COMPRESSOR", 44], ["TRANSIENT", 40],
     ["FUZZ", 104], ["DOUBLER", 72], ["NOISE GATE", 32], ["HARMONIZER", 100], ["VOCODER", 300], ["SPRING", 200], ["ROTARY", 100], ["WAH", 40],
     ["TREMOLO", 40], ["EXCITER", 40], ["FORMANT", 60], ["DE-ESSER", 40], ["RING MOD", 40], ["SPACE", 40], ["TAPE", 60], ["RESONATOR", 100],
     ["LO-FI", 60], ["VINYL", 60], ["HALL", 196], ["PLATE", 196], ["ROOM", 248], ["GATED", 208], ["SHIMMER", 348], ["REVERSE", 312], ["ECHO", 56],
     ["PING-PONG", 68], ["TAPE ECHO", 128], ["ENSEMBLE", 192], ["FLANGER", 36], ["PHASER", 164], ["PING-PONG II", 120], ["MAIL ECHO", 80],
-    ["WIDER", 32], ["SPONSOR DUCK", 12], ["LAUGH TRACK", 160], ["VHS", 60], ["AUTO-TALENT", 100], ["SHOEBOX", 204]
+    ["WIDER", 32], ["SPONSOR DUCK", 12], ["LAUGH TRACK", 160], ["VHS", 60], ["AUTO-TALENT", 100], ["SHOEBOX", 204],
+    ["HALL 16", 280], ["TANK", 140], ["CLOUD", 120], ["MULTIBAND", 152], ["LIMITER", 44], ["FREQ SHIFT", 80], ["DIODE CLIP", 220]
   ]/*NEND*/);
   const NNAT = 4;
   /** a native block's price in cycles a sample, or -1 for a name that is none (as the engine's mc::nativeCost) */

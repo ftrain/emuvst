@@ -33,6 +33,23 @@ constexpr float RATIOS[5][4] = { { 1, 2, 3, 4 }, { 1, 3, 5, 7 }, { 1, 2.756f, 5.
 // the coupled diode ladder (unit couplings: s^4 + 7 s^3 + 15 s^2 + 10 s + 1) peaks at 1.195 of its integrators' rate,
 // where it sings at a loop gain of 18.4
 constexpr float DIODE_W = 1.195f, DIODE_K = 18.4f;
+// STEEP (section 62): the analog prototypes, each section (its pole's frequency over the cutoff, its Q[, its zero's
+// frequency over the cutoff]), the strongest section first. BUTTER: the Q's of 2, 4, 6 and 8 poles. RIPPLE: a 6-pole
+// type I equiripple at 0.1, 0.5, 1, 2 and 3 dB of ripple, its gain (the peaks at 0 dB). ELLIPTIC: a 6-pole elliptic,
+// 0.5 dB of ripple, its stop band from 1.11 to 2 times the cutoff (38, 51, 61, 72, 84 dB down), by the descending-modulus (theta function) method
+constexpr float BUTTER_Q[4][4] = { { 0.7071068f }, { 1.306563f, 0.5411961f }, { 1.931852f, 0.7071068f, 0.5176381f }, { 2.562915f, 0.8999762f, 0.6013449f, 0.5097956f } };
+constexpr float RIPPLE_T[5][7] = { // wp1, Q1, wp2, Q2, wp3, Q3, gain
+    { 1.062726f, 4.632901f, 0.8344903f, 1.331571f, 0.5131875f, 0.59946f, 0.9885531f },
+    { 1.011446f, 6.512846f, 0.7681212f, 1.810377f, 0.396229f, 0.683639f, 0.9440609f },
+    { 0.9953554f, 8.003691f, 0.7468063f, 2.198018f, 0.3531386f, 0.7608689f, 0.8912509f },
+    { 0.9828283f, 10.46158f, 0.7300266f, 2.844262f, 0.3161109f, 0.9015954f, 0.7943282f },
+    { 0.9771541f, 12.7801f, 0.7223694f, 3.458134f, 0.2980013f, 1.04434f, 0.7079458f } };
+constexpr float ELLIP_T[5][9] = { // wp1, Q1, wz1, wp2, Q2, wz2, wp3, Q3, wz3
+    { 1.006764f, 16.59162f, 1.127152f, 0.8993947f, 3.035157f, 1.331429f, 0.5763998f, 0.7362343f, 3.049633f },
+    { 1.00851f, 11.33471f, 1.27591f, 0.8561119f, 2.450458f, 1.581139f, 0.5043076f, 0.7129317f, 3.871919f },
+    { 1.009514f, 9.31139f, 1.464303f, 0.8285607f, 2.198085f, 1.870361f, 0.4662804f, 0.7019998f, 4.752908f },
+    { 1.010173f, 8.226331f, 1.713613f, 0.809179f, 2.053989f, 2.236068f, 0.4421043f, 0.6954354f, 5.822062f },
+    { 1.010632f, 7.559595f, 2.061105f, 0.7950162f, 1.961781f, 2.732051f, 0.4255387f, 0.6910852f, 7.235803f } };
 inline bool isComb(int m) { return m == FILTER_COMBP || m == FILTER_COMBN || m == FILTER_FLANGE; }
 // the light (0..1) a cutoff gives the LPG's vactrol: CUTOFF's own scale (20 Hz .. 20 * 2^9.8)
 inline float lightOf(double fc) { return float(std::clamp(s88m::log2(std::max(fc, 20.0) / 20) / 9.8, 0.0, 1.0)); }
@@ -85,6 +102,7 @@ void XFilter::targets(int m, double fc, double r, double s, float* t) const {
         break;
     }
     case FILTER_CHAOS: t[3] = tanOf(fc * s88m::exp2((s - 0.5) * 4)); break; // the second filter, 1/4 .. 4 times the cutoff
+    case FILTER_RIPPLE: case FILTER_ELLIPTIC: t[3] = float(PI_D * fc / rate); break; // (each section's own warp: tanp of this times its ratio)
     default: break;
     }
 }
@@ -111,6 +129,21 @@ void XFilter::set(int m, double fc, double r, double s, double rate, int ramp) {
     }
     if (m == FILTER_SLOPE) { // the shelves' gains above the cutoff, an octave apart, for the block (not glided)
         for (int j = 0; j < 10; ++j) { const float g = std::min(50.f, t[0] * float(1 << j)); aux[j] = g / (1 + g); }
+    }
+    if (m == FILTER_BUTTER) { // the order: 2, 4, 6 or 8 poles; a section newly in starts from rest
+        const int ns = 1 + std::min(3, int(t[2] * 4));
+        const int was = int(aux[0]);
+        if (ns > was) for (auto& ch : st) for (int i = 2 * was; i < 2 * ns; ++i) ch[i] = 0;
+        aux[0] = float(ns);
+        prep();
+    }
+    if (m == FILTER_RIPPLE || m == FILTER_ELLIPTIC) { // the prototype by SHAPE, between the table's rows
+        const float p = t[2] * 4;
+        const int i = std::min(3, int(p));
+        const float f = p - float(i);
+        if (m == FILTER_RIPPLE) for (int k = 0; k < 7; ++k) aux[k] = RIPPLE_T[i][k] + (RIPPLE_T[i + 1][k] - RIPPLE_T[i][k]) * f;
+        else { for (int k = 0; k < 9; ++k) aux[k] = ELLIP_T[i][k] + (ELLIP_T[i + 1][k] - ELLIP_T[i][k]) * f; aux[9] = 0.9440609f; }
+        prep();
     }
     if (m == FILTER_RESON) {
         static const float AMP[4] = { 1, 0.7f, 0.5f, 0.4f };
@@ -206,6 +239,30 @@ void XFilter::prep() {
         if (type == FILTER_FMCUT) q[7] = 4 * s; // octaves of cutoff per unit of input
         break;
     }
+    case FILTER_BUTTER: { // every section at the cutoff; RESONANCE lifts the strongest one's Q
+        const int ns = std::max(1, int(aux[0]));
+        for (int i = 0; i < ns; ++i) {
+            const float Q = BUTTER_Q[ns - 1][i] * (i == 0 ? 1 + 15 * r * r : 1.f), k = 1 / Q, a1 = 1 / (1 + g * (g + k));
+            q[3 * i] = a1; q[3 * i + 1] = g * a1; q[3 * i + 2] = g * g * a1;
+        }
+        break;
+    }
+    case FILTER_RIPPLE: {
+        for (int i = 0; i < 3; ++i) {
+            const float gi = tanp(c[3] * aux[2 * i]), Q = aux[2 * i + 1] * (i == 0 ? 1 + 4 * r * r : 1.f), k = 1 / Q, a1 = 1 / (1 + gi * (gi + k));
+            q[3 * i] = a1; q[3 * i + 1] = gi * a1; q[3 * i + 2] = gi * gi * a1;
+        }
+        break;
+    }
+    case FILTER_ELLIPTIC: { // each section: its SVF at the pole, the notch (g_p / g_z)^2 HP + LP
+        for (int i = 0; i < 3; ++i) {
+            const float gp = tanp(c[3] * aux[3 * i]), gz = tanp(c[3] * aux[3 * i + 2]), Q = aux[3 * i + 1] * (i == 0 ? 1 + 2 * r * r : 1.f), k = 1 / Q;
+            const float a1 = 1 / (1 + gp * (gp + k));
+            q[5 * i] = a1; q[5 * i + 1] = gp * a1; q[5 * i + 2] = gp * gp * a1; q[5 * i + 3] = k; q[5 * i + 4] = (gp / gz) * (gp / gz);
+        }
+        break;
+    }
+    case FILTER_SCREAM: q[0] = g / (1 + g); q[1] = 0.05f + 2.05f * r; q[2] = 1 + 5 * s; break;
     case FILTER_CLIP12: case FILTER_DUAL12: {
         const float G = g / (1 + g), k = 2.02f * r;
         q[0] = G; q[1] = k * (1 - G); q[2] = 1 / (1 - k * G * (1 - G));
@@ -461,6 +518,37 @@ float XFilter::run(int ch, float x) {
         z[4] = bpA;
         z[5] = bpB;
         return 0.7f * lpA + 0.5f * bpB;
+    }
+    case FILTER_BUTTER: {
+        const int ns = int(aux[0]);
+        float lp, bp;
+        for (int i = 0; i < ns; ++i) { svf(z + 2 * i, x, q[3 * i], q[3 * i + 1], q[3 * i + 2], lp, bp); x = lp; }
+        return x;
+    }
+    case FILTER_RIPPLE: {
+        float lp, bp;
+        for (int i = 0; i < 3; ++i) { svf(z + 2 * i, x, q[3 * i], q[3 * i + 1], q[3 * i + 2], lp, bp); x = lp; }
+        return x * aux[6];
+    }
+    case FILTER_ELLIPTIC: {
+        float lp, bp;
+        for (int i = 0; i < 3; ++i) {
+            const float* k = q + 5 * i;
+            svf(z + 2 * i, x, k[0], k[1], k[2], lp, bp);
+            x = k[4] * (x - k[3] * bp - lp) + lp;
+        }
+        return x * aux[9];
+    }
+    case FILTER_SCREAM: {
+        // two one-poles, the second's input the first's plus the output's high-pass (its one-pole z[2]) x K; the loop's
+        // linear part solved, the feedback then limited by the diodes (SHAPE drives them)
+        const float G = q[0], K = q[1], d = q[2], H = 1 - G;
+        const float A = lp1(z[0], x, G);
+        const float y = (K * G * A - K * G * H * z[2] + K * H * z[1]) / (1 - K * G * H);
+        const float fb = sat(d * H * (y - z[2])) / d;
+        const float y2 = lp1(z[1], A + fb, G);
+        lp1(z[2], K * y2, G);
+        return y2;
     }
     default: return x;
     }

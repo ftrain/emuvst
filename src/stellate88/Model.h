@@ -79,6 +79,8 @@ enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRU
                   INS_USER,
                   // MULTIMODE (section 50): any type of the ISD-88's filter library on a track (its `mode` the type, LOW 12 first)
                   INS_MULTIMODE,
+                  // the library inserts (section 62, FxLib.h): rebuilt from published methods
+                  INS_HALL16, INS_TANK, INS_CLOUD, INS_MULTIBAND, INS_LIMITER, INS_FREQSHIFT, INS_DIODE,
                   INS_COUNT };
 // an insert that runs a send slot's program (HALL .. PHASER: FxSlotProc, its MIX the dry and wet): its FxType, else FX_OFF
 int insertSendFx(int insType);

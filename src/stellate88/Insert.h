@@ -3,6 +3,7 @@
 #pragma once
 #include "Fx.h"
 #include "FxPack.h"
+#include "FxLib.h"
 #include "Doomed.h"
 #include "Micro.h"
 #include <atomic>
@@ -52,7 +53,7 @@ public:
     InsertProc() = default;
     InsertProc(const InsertProc&) = delete;
     InsertProc& operator=(const InsertProc&) = delete;
-    ~InsertProc() { delete spare.exchange(nullptr); delete ringStore.exchange(nullptr); delete ringSpent; delete packStore.exchange(nullptr); delete mcNew.exchange(nullptr); delete mcOld.exchange(nullptr); }
+    ~InsertProc() { delete spare.exchange(nullptr); delete ringStore.exchange(nullptr); delete ringSpent; delete packStore.exchange(nullptr); delete mcNew.exchange(nullptr); delete mcOld.exchange(nullptr); for (auto& f : libNew) delete f.exchange(nullptr); }
     // withRing false: no CHOPPER, TAPE or VINYL, which pass the track dry (a pad strip). lazyRing (the engine's track and
     // group inserts): their 3 s ring (0.55 MB at 48 kHz) is made only when a song first asks for one of the three,
     // off the audio thread (provisionRing); until then it is empty. It is written only while one of them plays, so a
@@ -76,6 +77,11 @@ public:
     // song's program for it is new or changed, and taken up by process(); the one it replaces handed back and freed
     // here at the next provision. song: the song whose micro[] s.prog indexes.
     void provisionMicro(const InsertSlot& s, const Song& song);
+    // the library inserts (section 62, FxLib.h): each made the first time a song asks for it, off the audio thread
+    // (provisionPack hands them here; the tests and a NATIVE block call it), and taken up by process(); until then the
+    // insert passes the track dry. Once made it stays.
+    void provisionLib(int insType);
+    bool hasLib(int insType) const { return fxl::isLib(insType) && (libs[insType - INS_HALL16] || libNew[insType - INS_HALL16].load(std::memory_order_acquire)); }
     const mc::Machine* machine() const { return mcm.get(); }
     bool hosting() const { return hosted.load(std::memory_order_acquire); }
     // (the pack's programs, for the tests: an insert prepared without lazyPack always has them)
@@ -100,6 +106,10 @@ private:
     bool packLazy = false;
     std::atomic<bool> packAsked { false };
     void user(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, float target, float wk);
+    void lib(const InsertSlot& s, float* L, float* R, int n, const FxCtx& c, float target, float wk);
+    std::unique_ptr<fxl::Fx> libs[fxl::COUNT];
+    std::atomic<fxl::Fx*> libNew[fxl::COUNT] {};
+    std::atomic<bool> libAsked[fxl::COUNT] {};
     // MULTIMODE (section 50): the voice's filter, any type, stereo; its parameters set a 16-sample block at a time and glided
     void multimode(const InsertSlot& s, float* L, float* R, int n, float target, float wk);
     isd::Filter mmf;
