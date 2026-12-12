@@ -20,10 +20,10 @@
         "menu.soundPreset",
         "sound.init",
         "sound.keep",
-        "menu.programs",
-        "program.keep",
-        "program.edit",
-        "program.remove",
+        "menu.sounds",
+        "sound.add",
+        "sound.edit",
+        "sound.remove",
         "track.mode"
       ]
     },
@@ -256,9 +256,9 @@
       ]
     },
     {
-      "name": "A GM PROGRAM",
+      "name": "A GM SOUND",
       "where": "SOUND, PRESET, ROM CARDS, THE GM CARD",
-      "text": "With THE GM CARD in, its 128 programs and its kit open by family: pick one and the track plays it. A MIDI program change on a track's channel does the same, and channel 10 gives the kit.",
+      "text": "With THE GM CARD in, its 128 sounds and its kit open by family: pick one and the track plays it. A MIDI program change on a track's channel does the same, and channel 10 gives the kit.",
       "cmds": [
         "sound.gm"
       ]

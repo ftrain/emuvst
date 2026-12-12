@@ -62,16 +62,16 @@ module.exports = (H, assert) => {
     const o = (type, extra) => Object.assign({ type, level: 100 }, extra || {});
     const v3 = { v: 3, name: 'OLD', tracks: [
       { name: 'P', mode: 0, patch: { ops: [o('FM'), o('MANGLE', { mangles: [arp] }), o('OSC'), o('MANGLE', { mangles: [roll] })] }, patterns: [{ len: 16 }],
-        programs: [{ name: 'Q', patch: { ops: [o('MANGLE', { mangles: [arp] }), o('OSC'), o('OFF'), o('MANGLE', { mangles: [roll] })] } }] },
+        sounds: [{ name: 'Q', patch: { ops: [o('MANGLE', { mangles: [arp] }), o('OSC'), o('OFF'), o('MANGLE', { mangles: [roll] })] } }] },
       { name: 'D', mode: 3, kit: [{ ops: [o('DRUM'), o('MANGLE', { mangles: [arp] }), o('OFF'), o('OFF')] }], patterns: [{ len: 16 }] },
       { name: 'S', mode: 0, patch: { ops: [o('OSC', { mangles: [roll] }), o('OSC'), o('MANGLE', { mangles: [] }), o('OFF')] }, patterns: [{ len: 16 }] }],
       scenes: [{ id: 's1', pats: [0, 0, 0] }], sections: [{ scene: 's1', bars: 1 }] };
-    const s = S.migrateRaw(v3), P = s.tracks[0].patch.ops, Q = s.tracks[0].programs[0].patch.ops;
+    const s = S.migrateRaw(v3), P = s.tracks[0].patch.ops, Q = s.tracks[0].sounds[0].patch.ops;
     assert.strictEqual(s.v, 4);
     assert.deepStrictEqual(P.map(x => x.type), ['FM', 'OFF', 'OSC', 'OFF'], 'the sockets OFF');
     assert.deepStrictEqual(P[0].mangles, [arp], 'B\'s chain on A'); assert.deepStrictEqual(P[2].mangles, [roll], 'D\'s on C');
     assert(P[1].mangles === undefined && P[3].mangles === undefined, 'no chain left on the sockets');
-    assert.deepStrictEqual(Q.map(x => x.type), ['OFF', 'OSC', 'OFF', 'OFF'], 'a program\'s too');
+    assert.deepStrictEqual(Q.map(x => x.type), ['OFF', 'OSC', 'OFF', 'OFF'], 'a track sound\'s too');
     assert(Q.every(x => x.mangles === undefined), 'a MANGLE in A, and one beside OFF, did nothing: no chain');
     assert.strictEqual(s.tracks[1].kit[0].ops[1].type, 'OFF'); assert(s.tracks[1].kit[0].ops[0].mangles === undefined, 'a pad\'s did nothing either');
     assert.deepStrictEqual(s.tracks[2].patch.ops[0].mangles, [roll], 'another operator\'s chain left as it is'); assert(s.tracks[2].patch.ops[2].mangles === undefined, 'an empty MANGLE leaves none');

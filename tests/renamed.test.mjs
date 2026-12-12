@@ -33,14 +33,14 @@ T('a song from before channel 1 was the top: its channels turned round, its cues
   assert.deepStrictEqual(S.migrate(now).video.channels.map(c => c.gen), ['WORDS', 'PLASMA', 'BARS', 'BARS'], 'a song of now as it is');
 });
 
-T('a factory sound saved under its old name loads under the new one: a track\'s, a program\'s, a kit\'s pads; every new name is a preset', () => {
+T('a factory sound saved under its old name loads under the new one: a track\'s, a track sound\'s, a kit\'s pads; every new name is a preset', () => {
   const p = name => window.S88.patch({ name });
   const old = song({ tracks: [
-    { name: 'BASS', mode: 0, patch: p('MOOG BASS'), programs: [{ name: 'B', patch: p('JUNO PAD') }], patterns: [{ name: 'A', len: 16, notes: [] }] },
+    { name: 'BASS', mode: 0, patch: p('MOOG BASS'), sounds: [{ name: 'B', patch: p('JUNO PAD') }], patterns: [{ name: 'A', len: 16, notes: [] }] },
     { name: 'DRUMS', mode: 3, kit: [p('LINN KICK'), p('CR SNARE'), p('808 KICK')], patterns: [{ name: 'A', len: 16, notes: [] }] },
     { name: 'MINE', mode: 0, patch: p('MY MOOG BASS'), patterns: [{ name: 'A', len: 16, notes: [] }] }] });
   const m = S.migrate(old);
-  assert.deepStrictEqual([m.tracks[0].patch.name, m.tracks[0].programs[0].patch.name], ['LADDER BASS', 'CHORUS PAD']);
+  assert.deepStrictEqual([m.tracks[0].patch.name, m.tracks[0].sounds[0].patch.name], ['LADDER BASS', 'CHORUS PAD']);
   assert.deepStrictEqual(m.tracks[1].kit.map(x => x.name), ['12-BIT KICK', 'BOX SNARE', 'BOOM KICK']);
   assert.strictEqual(m.tracks[2].patch.name, 'MY MOOG BASS', 'a name of the user\'s own is left alone');
   assert.deepStrictEqual(S.validate(m), []);

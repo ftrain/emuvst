@@ -2,15 +2,15 @@
 // with more is folded into eight as it loads, so its music is kept where it can be:
 //   PADS     a drum track whose pads fit in another drum track's free pads plays from there (its patterns merged
 //            into that track's, its level put into the pads' trims);
-//   PROGRAM  a track that rests wherever another (of the same mode) plays moves onto that track as a program: its
-//            patterns join that track's, its sound becomes a program, and each section switches with a program change;
+//   SOUND    a track that rests wherever another (of the same mode) plays moves onto that track as a sound: its
+//            patterns join that track's, its sound becomes one of that track's, and each section switches with a sound change;
 //   DROPPED  else the track that plays the fewest bars goes.
 // What happened is song.fold: [{ name, how, into }]. Pure and deterministic; a song of eight tracks or fewer comes back
 // as it is. src/stellate88/Fold.cpp does the same for the engine (tests/ui/kernel.js checks they agree).
 // Defines window.S88Fold (and module.exports in node).
 (function (root) {
 'use strict';
-const MAX = 8, MAX_PATS = 64, MAX_PROGS = 15;
+const MAX = 8, MAX_PATS = 64, MAX_SOUNDS = 15;
 /** @type {<T>(x: T) => T} */
 const clone = x => JSON.parse(JSON.stringify(x));
 /** @type {(a: number, b: number) => number} */
@@ -45,10 +45,10 @@ function fold(song) {
   /** @param {number} t @returns {number} */
   const level = t => s.tracks[t].level != null ? s.tracks[t].level : 80;
   /** @param {number} t @returns {any[]} */
-  const progsOf = t => Array.isArray(s.tracks[t].programs) ? s.tracks[t].programs : [];
+  const soundsOf = t => Array.isArray(s.tracks[t].sounds) ? s.tracks[t].sounds : [];
   /** @param {any} x @param {number} t @returns {number} */
   const pcOf = (x, t) => Array.isArray(x.pc) && x.pc[t] != null ? x.pc[t] : -1;
-  // a track's program in each section, chased from the start (program 0 there)
+  // a track's sound in each section, chased from the start (sound 0 there)
   /** @param {number} t @returns {number[]} */
   const chase = t => { let now = 0; return s.sections.map(x => { const v = pcOf(x, t); if (v >= 0) now = v; return now; }); };
   /** @param {any} p @param {number} d */
@@ -73,7 +73,7 @@ function fold(song) {
   /** @param {number} a @param {number} b */
   function padsPlan(a, b) {
     const A = s.tracks[a], B = s.tracks[b];
-    if (A.mode !== 3 || B.mode !== 3 || (A.div || 1) !== (B.div || 1) || progsOf(a).length || progsOf(b).length) return null;
+    if (A.mode !== 3 || B.mode !== 3 || (A.div || 1) !== (B.div || 1) || soundsOf(a).length || soundsOf(b).length) return null;
     // (a mangle that is off comes along, its NOTE moved to the pad; one that plays would write onto the wrong pads)
     if (B.patterns.some(p => (p.mangles || []).some(m => m.on !== 0) || (p.lanes || []).length || (p.subs || []).length)) return null;
     const pa = padsOf(a), pb = padsOf(b), free = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => !pa.includes(k));
@@ -133,28 +133,28 @@ function fold(song) {
     remove(b);
   }
 
-  // ---- PROGRAM: track b onto track a, its sound a program, a program change per section
+  // ---- SOUND: track b onto track a, its sound one of a's, a sound change per section
   // strict: the same mode; else POLY and MONO may share (the track keeps its own)
   /** @param {number} a @param {number} b @param {boolean} strict */
-  function progOk(a, b, strict) {
+  function soundFits(a, b, strict) {
     const A = s.tracks[a], B = s.tracks[b];
-    const modeOk = (A.mode === B.mode || (!strict && A.mode !== 3 && B.mode !== 3)) && A.mode !== 4 && B.mode !== 4; // (an AUDIO track is never a program)
+    const modeOk = (A.mode === B.mode || (!strict && A.mode !== 3 && B.mode !== 3)) && A.mode !== 4 && B.mode !== 4; // (an AUDIO track is never a sound)
     if (!modeOk || (A.div || 1) !== (B.div || 1) || (A.follow || 'DEGREE') !== (B.follow || 'DEGREE')) return false;
     if (A.lyric && B.lyric && A.lyric !== B.lyric) return false;
-    if (A.patterns.length + B.patterns.length > MAX_PATS || progsOf(a).length + 1 + progsOf(b).length > MAX_PROGS) return false;
+    if (A.patterns.length + B.patterns.length > MAX_PATS || soundsOf(a).length + 1 + soundsOf(b).length > MAX_SOUNDS) return false;
     for (const k of used()) if (plays(a, k) && plays(b, k)) return false;
     return true;
   }
   /** @param {number} a @param {number} b */
-  function progMerge(a, b) {
+  function soundMerge(a, b) {
     const A = s.tracks[a], B = s.tracks[b], d = dB(level(b), level(a));
     const ca = chase(a), cb = chase(b), playsA = s.sections.map(x => plays(a, sceneIdx(x.scene))), playsB = s.sections.map(x => plays(b, sceneIdx(x.scene)));
-    const progs = Array.isArray(A.programs) ? A.programs : (A.programs = []);
-    const base = progs.length + 1;
-    /** @type {Program} */ const own = { name: String(B.name || 'TRACK').slice(0, 24) };
+    const snds = Array.isArray(A.sounds) ? A.sounds : (A.sounds = []);
+    const base = snds.length + 1;
+    /** @type {Sound} */ const own = { name: String(B.name || 'TRACK').slice(0, 24) };
     if (B.mode === 3) { own.kit = (B.kit || []).map(p => trim(clone(p), d)); if (B.patch) own.patch = trim(clone(B.patch), d); } else own.patch = trim(clone(B.patch), d);
-    progs.push(own);
-    progsOf(b).forEach(g => { const x = clone(g); if (x.patch) trim(x.patch, d); if (x.kit) x.kit.forEach((/** @type {any} */ p) => trim(p, d)); progs.push(x); });
+    snds.push(own);
+    soundsOf(b).forEach(g => { const x = clone(g); if (x.patch) trim(x.patch, d); if (x.kit) x.kit.forEach((/** @type {any} */ p) => trim(p, d)); snds.push(x); });
     const off = A.patterns.length;
     B.patterns.forEach(p => A.patterns.push(clone(p)));
     s.scenes.forEach((sc, k) => { const qb = pat(b, k); if (qb >= 0 && pat(a, k) < 0) sc.pats[a] = off + qb; });
@@ -164,7 +164,7 @@ function fold(song) {
       const want = playsB[si] && !playsA[si] ? base + cb[si] : playsA[si] ? ca[si] : null;
       if (want != null && want !== now) { setPc(x, a, want); now = want; } else setPc(x, a, -1);
     });
-    report.push({ name: B.name, how: 'PROGRAM', into: A.name, program: base });
+    report.push({ name: B.name, how: 'SOUND', into: A.name, sound: base });
     remove(b);
   }
 
@@ -187,7 +187,7 @@ function fold(song) {
     }
     for (const strict of [true, false])
       for (let b = n - 1; b >= 0 && !done; --b) for (let a = 0; a < n && !done; ++a) {
-        if (a !== b && progOk(a, b, strict)) { progMerge(a, b); done = true; }
+        if (a !== b && soundFits(a, b, strict)) { soundMerge(a, b); done = true; }
       }
     if (!done) drop();
   }

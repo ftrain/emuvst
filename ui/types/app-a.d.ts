@@ -60,7 +60,7 @@ interface ArrangeParts {
   view: { gw: number; total: number };
   scrollTo(b: number): void;
   rnd(r: () => number, n: number): number;
-  progName(s: Song, t: number, v: number): string;
+  soundName(s: Song, t: number, v: number): string;
 }
 
 // ======================================================================= chords.js

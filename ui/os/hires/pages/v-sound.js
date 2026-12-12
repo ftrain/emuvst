@@ -36,7 +36,7 @@ C.defs('sound', [
   
   
   
-  // track sounds (section 22; the song's `programs`): the track's other sounds, for a section to switch to
+  // track sounds (section 22; the song's `sounds`): the track's other sounds, for a section to switch to
   
   
   
@@ -91,8 +91,8 @@ function draw(r) {
   K.menuButton('snd.preset', hx + 146, hy, 84, 18, { cmd: 'menu.soundPreset', icon: drum ? 'mDRUMS' : 'star', label: drum ? 'KITS' : 'PRESET', menuW: 220, items: () => presetItems(drum ? { for: 'kit' } : { for: 'patch' }, null, { id: 'snd.preset', x: hx + 146, y: hy + 19, w: 220 }) });
   K.button('snd.init', hx + 236, hy, 60, 18, { cmd: 'sound.init' });
   K.button('snd.save', hx + 302, hy, 60, 18, { cmd: 'sound.keep' });
-  K.menuButton('snd.progs', hx + 368, hy, 96, 18, { cmd: 'menu.programs', label: (tr.programs || []).length ? 'SOUNDS ' + ((tr.programs || []).length + 1) : 'TRACK SOUNDS', font: 'small', menuW: 230,
-    items: () => /** @type {MenuItem[]} */ ([{ cmd: 'program.keep' }]).concat((tr.programs || []).length ? [{ sep: true, label: 'TRACK SOUNDS' }] : [], ...(tr.programs || []).map((g, i) => [{ cmd: 'program.edit', args: { p: i + 1 } }, { cmd: 'program.remove', args: { p: i + 1 } }])) });
+  K.menuButton('snd.sounds', hx + 368, hy, 96, 18, { cmd: 'menu.sounds', label: (tr.sounds || []).length ? 'SOUNDS ' + ((tr.sounds || []).length + 1) : 'TRACK SOUNDS', font: 'small', menuW: 230,
+    items: () => /** @type {MenuItem[]} */ ([{ cmd: 'sound.add' }]).concat((tr.sounds || []).length ? [{ sep: true, label: 'TRACK SOUNDS' }] : [], ...(tr.sounds || []).map((g, i) => [{ cmd: 'sound.edit', args: { p: i + 1 } }, { cmd: 'sound.remove', args: { p: i + 1 } }])) });
 
   [0, 1, 2, 3].forEach(v => K.button('snd.mode.' + v, r.x + r.w - 236 + v * 59, hy, 57, 18, { cmd: 'track.mode', args: { v }, col: 'amber', ink: 'ink', font: 'small' }));
   let y = c.y;

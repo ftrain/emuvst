@@ -110,7 +110,7 @@ void Engine::setSnapshot(std::unique_ptr<Snapshot> s) {
         const auto& tr = s->song.tracks[size_t(t)];
         auto padsOf = [&](const std::vector<Patch>& kit) { for (int p = 0; p < std::min(8, int(kit.size())); ++p) { padIns[t][p].provisionPack(kit[size_t(p)].strip.insert.type); padIns[t][p].provisionMicro(kit[size_t(p)].strip.insert, s->song); padIns[t][p].provisionConv(kit[size_t(p)].strip.insert); } };
         padsOf(tr.kit);
-        for (const auto& pr : tr.progs) padsOf(pr.kit);
+        for (const auto& pr : tr.sounds) padsOf(pr.kit);
     }
     delete pending.exchange(s.release());
 }
@@ -211,10 +211,10 @@ void Engine::rebaseAt(double edge, long bar) {
         rt.barK0 = -1;
         rt.barDirty = true;
         rt.carry.clear();
-        if (!tr.progs.empty()) {
+        if (!tr.sounds.empty()) {
             long into = 0;
             const int sec = S.sectionAt(S.loop[0] + bar, into);
-            rt.prog = sec >= 0 && sec < int(S.secProg.size()) ? S.secProg[size_t(sec)][size_t(t)] : 0;
+            rt.snd = sec >= 0 && sec < int(S.secSound.size()) ? S.secSound[size_t(sec)][size_t(t)] : 0;
         }
     }
 }
@@ -269,20 +269,20 @@ Engine::Voice& Engine::voiceAt(int t, int vi) {
 
 const Patch& Engine::basePatchOf(const Voice& v) const {
     const Track& tr = cur->song.tracks[size_t(v.t)];
-    if (v.layer >= 0) { const auto& Ls = tr.layersOf(v.prog); if (v.layer < int(Ls.size())) return Ls[size_t(v.layer)].patch; }
-    if (tr.mode == MODE_DRUMS && v.pad >= 0) { const auto& kit = tr.kitOf(v.prog); if (v.pad < int(kit.size())) return kit[size_t(v.pad)]; }
-    return tr.sound(v.prog);
+    if (v.layer >= 0) { const auto& Ls = tr.layersOf(v.snd); if (v.layer < int(Ls.size())) return Ls[size_t(v.layer)].patch; }
+    if (tr.mode == MODE_DRUMS && v.pad >= 0) { const auto& kit = tr.kitOf(v.snd); if (v.pad < int(kit.size())) return kit[size_t(v.pad)]; }
+    return tr.sound(v.snd);
 }
 
 uint32_t Engine::glides(int t) const { return t >= 0 && t < int(trk.size()) ? trk[size_t(t)].glides : 0; }
 
-int Engine::noteOn(int t, int note, int vel, int flags, int prog, int u, int ut, int lead) {
+int Engine::noteOn(int t, int note, int vel, int flags, int snd, int u, int ut, int lead) {
     if (cur == nullptr || t < 0 || t >= numTracks) return -1;
     const Track& tr = cur->song.tracks[size_t(t)];
     if (tr.mode == MODE_AUDIO) return -1; // (an AUDIO track plays its clips, no notes: section 44)
     TrackRt& rtp = trk[size_t(t)];
-    if (prog >= 0) rtp.prog = tr.progOk(prog); // (a scheduled note's program: what live notes play from now on)
-    const int pg = tr.progOk(rtp.prog);
+    if (snd >= 0) rtp.snd = tr.soundOk(snd); // (a scheduled note's sound: what live notes play from now on)
+    const int pg = tr.soundOk(rtp.snd);
     // a pad muted live never triggers: it neither sounds nor chokes its group (a drum machine's mute; the sequence, the mangles
     // and the SUBs go on as ever, Sequencer.cpp drops the scene's and the lanes' muted pads before they get here)
     if (tr.mode == MODE_DRUMS && (livePadMask(tr) >> imod(note, 8)) & 1) return -1;
@@ -314,7 +314,7 @@ int Engine::noteOn(int t, int note, int vel, int flags, int prog, int u, int ut,
         makeRoom(t, P.cost, t * numVoices + vi);
         steal(vs[vi]);
         vs[vi].pad = vi;
-        vs[vi].prog = pg;
+        vs[vi].snd = pg;
         start(t, vi, P.note, vel, P, true, false, flags);
         return vi;
     }
@@ -347,14 +347,14 @@ int Engine::noteOn(int t, int note, int vel, int flags, int prog, int u, int ut,
         case GM_SLIDE: legato = (slide && sounding) || overlap; glide = slide && sounding; break;
         default: legato = overlap; glide = sounding; break;
         }
-        if (legato && v.prog == pg) {
+        if (legato && v.snd == pg) {
             retarget(v, note, vel, P, flags, glide);
             return 0;
         }
         makeRoom(t, P.cost, t * numVoices);
         steal(vs[0]);
         vs[0].pad = -1;
-        vs[0].prog = pg;
+        vs[0].snd = pg;
         start(t, 0, note, vel, P, false, false, flags, glide && sounding ? v.pitch : -1);
         return 0;
     }
@@ -373,7 +373,7 @@ int Engine::noteOn(int t, int note, int vel, int flags, int prog, int u, int ut,
     makeRoom(t, P.cost, t * numVoices + vi);
     steal(vs[vi]);
     vs[vi].pad = -1;
-    vs[vi].prog = pg;
+    vs[vi].snd = pg;
     // poly glide: a new voice slides from the track's last note (ALWAYS), only into a slide (SLIDE), or (LEGATO) only
     // while that last note is still held and nothing else is: one line, played legato. Never from a note that started
     // with this one (within 30 ms: a chord, a strum), and never under LEGATO because other notes are held (chords, a
@@ -514,12 +514,12 @@ void Engine::noteOff(int t, int note, int rvel) {
 // a MANGLE operator's layer (docs/STELLATE88.md 1): the lifted operator alone, as a carrier, on the layer's own voices
 // (a bank of eight per track, shared by its layers), polyphonic whatever the track's mode, so an echo or an arpeggio
 // rings over itself; the pool counts its slots and its notes steal and are stolen as any note
-int Engine::noteOnLayer(int t, int j, int note, int vel, int flags, int prog, int u, int ut, int lead) {
+int Engine::noteOnLayer(int t, int j, int note, int vel, int flags, int snd, int u, int ut, int lead) {
     if (cur == nullptr || t < 0 || t >= numTracks || j < 0) return -1;
     const Track& tr = cur->song.tracks[size_t(t)];
     if (tr.mode == MODE_DRUMS || tr.mode == MODE_AUDIO) return -1;
     TrackRt& rt = trk[size_t(t)];
-    const int pg = tr.progOk(prog >= 0 ? prog : rt.prog);
+    const int pg = tr.soundOk(snd >= 0 ? snd : rt.snd);
     const auto& Ls = tr.layersOf(pg);
     if (j >= int(Ls.size())) return -1;
     const Patch& P = Ls[size_t(j)].patch;
@@ -542,7 +542,7 @@ int Engine::noteOnLayer(int t, int j, int note, int vel, int flags, int prog, in
     Voice& v = voiceAt(t, numVoices + vi);
     steal(v);
     v.pad = -1;
-    v.prog = pg;
+    v.snd = pg;
     v.layer = j;
     start(t, numVoices + vi, note, vel, P, false, false, flags, -1);
     return numVoices + vi;
@@ -602,8 +602,8 @@ void Engine::say(int t) {
     if (tr.mode == MODE_DRUMS) return;
     Voice& v = voices[size_t(t * numVoices)];
     v.pad = -1;
-    v.prog = tr.progOk(trk[size_t(t)].prog);
-    start(t, 0, 57, 100, tr.sound(v.prog), false, true);
+    v.snd = tr.soundOk(trk[size_t(t)].snd);
+    start(t, 0, 57, 100, tr.sound(v.snd), false, true);
     release(v, false);
 }
 
@@ -657,7 +657,7 @@ void Engine::deskMasks() {
         for (int k = 0; k < tr.nInserts; ++k) key(tr.inserts[size_t(k)]);
         if (tr.mode != MODE_DRUMS) continue;
         const TrackRt& rt = trk[size_t(t)];
-        const std::vector<Patch>& kit = tr.kitOf(rt.prog);
+        const std::vector<Patch>& kit = tr.kitOf(rt.snd);
         for (int p = 0; p < 8 && p < int(kit.size()); ++p) {
             const PadStrip& ps = kit[size_t(p)].strip;
             key(ps.insert);
@@ -678,15 +678,15 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
     const Track& tr = cur->song.tracks[size_t(t)];
     const bool lanes = simdOn && tr.mode == MODE_POLY;
     Voice* group[4];
-    int ng = 0, gprog = -1; // (a group's voices play one program's patch)
+    int ng = 0, gsnd = -1; // (a group's voices play one sound's patch)
     for (int vi = 0; vi < numVoices; ++vi) {
         Voice& v = voices[size_t(t * numVoices + vi)];
         if (!v.on) continue;
         any = true;
         if (padRoute && v.pad >= 0 && v.pad < 8 && ((padRoute >> v.pad) & 1)) { padAny |= 1 << v.pad; peaks[t] = std::max(peaks[t], renderPadVoice(v, t, i0, i1)); continue; }
-        if (lanes && groupable(tr.sound(v.prog)) && laneable(v)) {
-            if (ng > 0 && v.prog != gprog) { peaks[t] = std::max(peaks[t], renderGroup(group, ng, i0, i1)); ng = 0; }
-            gprog = v.prog;
+        if (lanes && groupable(tr.sound(v.snd)) && laneable(v)) {
+            if (ng > 0 && v.snd != gsnd) { peaks[t] = std::max(peaks[t], renderGroup(group, ng, i0, i1)); ng = 0; }
+            gsnd = v.snd;
             group[ng++] = &v;
             if (ng == 4) { peaks[t] = std::max(peaks[t], renderGroup(group, ng, i0, i1)); ng = 0; }
             continue;
@@ -696,7 +696,7 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
         if (pk > peaks[t]) peaks[t] = pk;
     }
     if (ng > 0) peaks[t] = std::max(peaks[t], renderGroup(group, ng, i0, i1));
-    // the MANGLE operators' layers: their voices, four at a time when they can (a group: one layer of one program)
+    // the MANGLE operators' layers: their voices, four at a time when they can (a group: one layer of one sound)
     ng = 0;
     int glayer = -1;
     for (int vi = numVoices; vi < 2 * numVoices; ++vi) {
@@ -705,8 +705,8 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
         any = true;
         if (padRoute && v.pad >= 0 && v.pad < 8 && ((padRoute >> v.pad) & 1)) { padAny |= 1 << v.pad; peaks[t] = std::max(peaks[t], renderPadVoice(v, t, i0, i1)); continue; } // (a layer's pad: its strip too)
         if (simdOn && groupable(patchOf(v)) && laneable(v)) {
-            if (ng > 0 && (v.prog != gprog || v.layer != glayer)) { peaks[t] = std::max(peaks[t], renderGroup(group, ng, i0, i1)); ng = 0; }
-            gprog = v.prog;
+            if (ng > 0 && (v.snd != gsnd || v.layer != glayer)) { peaks[t] = std::max(peaks[t], renderGroup(group, ng, i0, i1)); ng = 0; }
+            gsnd = v.snd;
             glayer = v.layer;
             group[ng++] = &v;
             if (ng == 4) { peaks[t] = std::max(peaks[t], renderGroup(group, ng, i0, i1)); ng = 0; }
@@ -806,7 +806,7 @@ void Engine::voiceStatus(int t, float decay) {
     int vi = -1;
     uint64_t best = 0;
     for (int i = 0; i < numVoices; ++i) { const Voice& v = voices[size_t(t * numVoices + i)]; if (v.age > best) { best = v.age; vi = i; } }
-    const Patch& P = vi >= 0 ? patchOf(voices[size_t(t * numVoices + vi)]) : cur->song.tracks[size_t(t)].sound(trk[size_t(t)].prog);
+    const Patch& P = vi >= 0 ? patchOf(voices[size_t(t * numVoices + vi)]) : cur->song.tracks[size_t(t)].sound(trk[size_t(t)].snd);
     // the play positions: the four most recent sounding voices
     {
         int order[numVoices], n = 0;

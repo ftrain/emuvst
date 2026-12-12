@@ -259,17 +259,17 @@ void readLayers(Track& tr, const Json& tj, int key, const std::string& scale) {
     };
     one(tr.patch, tj["patch"], tr.layers);
     size_t g = 0;
-    for (const auto& pj : tj["programs"].items()) {
-        if (!pj.isObject() || g >= tr.progs.size()) continue;
-        Track::Program& pr = tr.progs[g++];
+    for (const auto& pj : tj["sounds"].items()) {
+        if (!pj.isObject() || g >= tr.sounds.size()) continue;
+        Track::Sound& pr = tr.sounds[g++];
         if (pj["patch"].isObject()) one(pr.patch, pj["patch"], pr.layers);
-        else { pr.patch = tr.patch; pr.layers = tr.layers; } // (a program without its own patch: the track's, as read)
+        else { pr.patch = tr.patch; pr.layers = tr.layers; } // (a sound without its own patch: the track's, as read)
     }
     refreshLayers(tr);
 }
 
 void refreshLayers(Track& tr) {
-    for (int g = 0; g <= int(tr.progs.size()); ++g) {
+    for (int g = 0; g <= int(tr.sounds.size()); ++g) {
         std::vector<OpLayer>& Ls = tr.layersOf(g);
         if (Ls.empty()) continue;
         const Patch& P = tr.sound(g);
@@ -283,9 +283,9 @@ void refreshLayers(Track& tr) {
     }
 }
 
-bool trackSings(const Track& tr, int prog) {
-    for (const auto& o : tr.sound(prog).ops) if (o.type == OP_VOICE) return true;
-    for (const auto& L : tr.layersOf(prog)) if (L.type == OP_VOICE) return true;
+bool trackSings(const Track& tr, int snd) {
+    for (const auto& o : tr.sound(snd).ops) if (o.type == OP_VOICE) return true;
+    for (const auto& L : tr.layersOf(snd)) if (L.type == OP_VOICE) return true;
     return false;
 }
 
@@ -1036,7 +1036,7 @@ void resolveTables(Song& s, const TableRom* rom) {
         o.liveProg = d >= 0 && d < int(s.waves.size()) && mc::liveOk(s.waves[size_t(d)]) ? d : -1;
     };
     for (auto& tr : s.tracks)
-        for (int g = 0; g <= int(tr.progs.size()); ++g) {
+        for (int g = 0; g <= int(tr.sounds.size()); ++g) {
             for (auto& o : tr.sound(g).ops) if (o.type == OP_TABLE || (o.type == OP_VOICE && o.glottis == 1)) { o.tab = find(o.table); live(o); }
             for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) if (o.type == OP_TABLE || (o.type == OP_VOICE && o.glottis == 1)) { o.tab = find(o.table); live(o); }
             for (auto& o : tr.sound(g).ops) if (o.type == OP_VECTOR) o.tab = find(o.table); // (section 57: VECTOR's sources are a set's frames)
@@ -1054,7 +1054,7 @@ void resolveTables(Song& s, const TableRom* rom) {
         o.cube = on ? sung : nullptr;
     };
     for (auto& tr : s.tracks)
-        for (int g = 0; g <= int(tr.progs.size()); ++g) {
+        for (int g = 0; g <= int(tr.sounds.size()); ++g) {
             for (auto& o : tr.sound(g).ops) cube(o);
             for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) cube(o);
         }
@@ -1168,16 +1168,16 @@ void readKit(std::vector<Patch>& kit, const Patch& patch, const Json& kj) {
 void readTrackPatch(Track& tr, const Json& tj, int key, const std::string& scale) {
     tr.patch = patchFromJson(tj["patch"]);
     readKit(tr.kit, tr.patch, tj["kit"]);
-    // programs (section 22): a patch, or on a drum track a kit (its patch the first pad's, as a kit preset's)
-    tr.progs.clear();
-    for (const auto& pj : tj["programs"].items()) {
-        if (!pj.isObject() || int(tr.progs.size()) >= Track::maxProgs) continue;
-        Track::Program g;
-        g.name = pj["name"].str("PROGRAM");
+    // sounds (section 22): a patch, or on a drum track a kit (its patch the first pad's, as a kit preset's)
+    tr.sounds.clear();
+    for (const auto& pj : tj["sounds"].items()) {
+        if (!pj.isObject() || int(tr.sounds.size()) >= Track::maxSounds) continue;
+        Track::Sound g;
+        g.name = pj["name"].str("SOUND");
         g.patch = pj["patch"].isObject() ? patchFromJson(pj["patch"]) : tr.patch;
         if (tr.mode == MODE_DRUMS && pj["kit"].isArray()) readKit(g.kit, g.patch, pj["kit"]);
         else g.kit = tr.kit;
-        tr.progs.push_back(std::move(g));
+        tr.sounds.push_back(std::move(g));
     }
     readLayers(tr, tj, key, scale);
 }
@@ -1186,7 +1186,7 @@ void trackBases(Track& tr) {
     tr.baseGlide = tr.patch.glide;
     tr.baseLevel = tr.level; tr.basePan = tr.pan; tr.baseDecay = tr.decay;
     for (int k = 0; k < 3; ++k) tr.baseSends[k] = tr.sends[k];
-    for (int g = 0; g <= int(tr.progs.size()); ++g)
+    for (int g = 0; g <= int(tr.sounds.size()); ++g)
         for (int k = 0; k < 9; ++k) {
             const Patch& P = k == 0 ? tr.sound(g) : tr.kitOf(g)[size_t(k - 1)];
             Track::Base& b = tr.basesOf(g)[k];
@@ -1381,23 +1381,23 @@ Song songFromJson(const Json& j0) {
         x.repeat = std::clamp(se["repeat"].integer(1), 1, 64);
         for (int t = 0; t < s.nTracks; ++t) {
             const Json& p = se["pc"][size_t(t)];
-            if (p.isNumber()) x.pc[t] = int8_t(std::clamp(p.integer(-1), -1, int(s.tracks[size_t(t)].progs.size())));
+            if (p.isNumber()) x.pc[t] = int8_t(std::clamp(p.integer(-1), -1, int(s.tracks[size_t(t)].sounds.size())));
         }
         s.sections.push_back(x);
         s.sectionStart.push_back(s.sectionStart.back() + x.bars * x.repeat);
     }
     s.loop[0] = 0;
     s.loop[1] = std::max(1, s.sectionStart.back());
-    // the programs each section plays, chased from the start; a scene looped plays them as its first section does
+    // the sounds each section plays, chased from the start; a scene looped plays them as its first section does
     {
         std::array<int8_t, numTracks> now {};
-        s.sceneProg.assign(s.scenes.size(), std::array<int8_t, numTracks> {});
-        for (auto& a : s.sceneProg) a.fill(-1);
+        s.sceneSound.assign(s.scenes.size(), std::array<int8_t, numTracks> {});
+        for (auto& a : s.sceneSound) a.fill(-1);
         std::vector<bool> seen(s.scenes.size(), false);
         for (const Section& x : s.sections) {
             for (int t = 0; t < numTracks; ++t) if (x.pc[t] >= 0) now[size_t(t)] = x.pc[t];
-            s.secProg.push_back(now);
-            if (!seen[size_t(x.scene)]) { seen[size_t(x.scene)] = true; s.sceneProg[size_t(x.scene)] = now; }
+            s.secSound.push_back(now);
+            if (!seen[size_t(x.scene)]) { seen[size_t(x.scene)] = true; s.sceneSound[size_t(x.scene)] = now; }
         }
     }
     // the words: the song's own pronunciations, then each track's notes (an older song's lyric put onto them first)
@@ -1547,7 +1547,7 @@ void applyDecay(Track& t) { applyDecayValue(t, t.decay); }
 
 void applyDecayValue(Track& t, float decay) {
     const float mul = s88m::pow(2.f, (clampf(decay, 0, 100) - 50) / 25);
-    for (int g = 0; g <= int(t.progs.size()); ++g)
+    for (int g = 0; g <= int(t.sounds.size()); ++g)
     for (int k = 0; k < 9; ++k) {
         Patch& P = k == 0 ? t.sound(g) : t.kitOf(g)[size_t(k - 1)];
         const Track::Base& b = t.basesOf(g)[k];
@@ -1566,7 +1566,7 @@ void applyDecayValue(Track& t, float decay) {
 void applyDrumMacros(Track& t) { // the track's DRIVE and ENV move every pad from where it is
     if (t.mode != MODE_DRUMS) return;
     const float dd = t.patch.drive - t.base[0].drive, de = t.patch.fenv - t.base[0].fenv;
-    for (int g = 0; g <= int(t.progs.size()); ++g)
+    for (int g = 0; g <= int(t.sounds.size()); ++g)
         for (int k = 0; k < 8; ++k) {
             Patch& P = t.kitOf(g)[size_t(k)];
             const Track::Base* B = t.basesOf(g);

@@ -32,7 +32,7 @@ const remapScenes = (s, map, fill = -1) => {
       if (!O.equal(out, was)) ops.push(O.set(['scenes', k, key], out));
     });
   });
-  // the sections' program changes follow their tracks (section 22)
+  // the sections' sound changes follow their tracks (section 22)
   (s.sections || []).forEach((x, k) => {
     if (!Array.isArray(x.pc)) return;
     /** @type {number[]} */ const out = []; x.pc.forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
@@ -76,7 +76,7 @@ E.removeTrack = (s, i) => {
 E.duplicateTrack = (s, i) => {
   if (s.tracks.length >= (M().MAX_TRACKS || 16) || !s.tracks[i]) return [];
   const c = clone(s.tracks[i]); c.name = (c.name.slice(0, 7) + ' 2'); c.midiCh = Math.min(16, s.tracks.length + 1);
-  // the copy plays what the original does in every scene, and changes program where it does
+  // the copy plays what the original does in every scene, and changes sound where it does
   const pcs = (s.sections || []).map((x, k) => {
     if (!Array.isArray(x.pc) || x.pc.length <= i) return null;
     const v = x.pc.slice(); v.splice(i + 1, 0, x.pc[i]); return O.set(['sections', k, 'pc'], v);
@@ -92,8 +92,8 @@ E.moveTrack = (s, from, to) => {
   return remapKeys(s, map).concat([O.move(['tracks'], from, 1, to)], remapScenes(s, map));
 };
 
-// ======================================================================= programs (docs/STELLATE88.md 22)
-// A track's programs: other sounds it switches to where a section sends a program change (program 0 is its own sound).
+// ======================================================================= track sounds (docs/STELLATE88.md 22)
+// A track's sounds: other sounds it switches to where a section sends a sound change (sound 0 is its own).
 /** @param {Song} s @param {number} t @param {(now: number, k: number) => number} f @returns {Op[]} */
 const pcOps = (s, t, f) => (s.sections || []).map((x, k) => {
   const pc = Array.isArray(x.pc) ? x.pc.slice() : [];
@@ -104,36 +104,36 @@ const pcOps = (s, t, f) => (s.sections || []).map((x, k) => {
   while (pc.length && pc[pc.length - 1] < 0) pc.pop();
   return O.set(['sections', k, 'pc'], pc.length ? pc : undefined);
 }).filter(x => x !== null);
-// section k sends track t program v (-1: no change)
-E.setPc = (s, k, t, v) => { const x = s.sections[k]; if (!x || !s.tracks[t] || v < -1 || v > (s.tracks[t].programs || []).length) return []; return pcOps(s, t, (now, j) => j === k ? v : now); };
-// the track's sound kept as a new program (a copy: edit the sound on, and switch between them)
-E.keepProgram = (s, t) => {
-  const tr = s.tracks[t]; if (!tr || (tr.programs || []).length >= (M().MAX_PROGRAMS || 15)) return [];
-  /** @type {Program} */ const g = { name: String((tr.patch && tr.patch.name) || tr.name || 'SOUND').slice(0, 24) };
+// section k sends track t sound v (-1: no change)
+E.setPc = (s, k, t, v) => { const x = s.sections[k]; if (!x || !s.tracks[t] || v < -1 || v > (s.tracks[t].sounds || []).length) return []; return pcOps(s, t, (now, j) => j === k ? v : now); };
+// the track's sound kept as a new track sound (a copy: edit the sound on, and switch between them)
+E.addSound = (s, t) => {
+  const tr = s.tracks[t]; if (!tr || (tr.sounds || []).length >= (M().MAX_SOUNDS || 15)) return [];
+  /** @type {Sound} */ const g = { name: String((tr.patch && tr.patch.name) || tr.name || 'SOUND').slice(0, 24) };
   if (tr.mode === 3) { g.kit = clone(tr.kit || []); if (tr.patch) g.patch = clone(tr.patch); } else g.patch = clone(tr.patch);
-  return [O.set(T(t, 'programs'), (tr.programs || []).concat([g]))];
+  return [O.set(T(t, 'sounds'), (tr.sounds || []).concat([g]))];
 };
-// program p to the front, so SOUND edits it: it and the track's own sound change places, and the program changes with
-// them (what plays where stays the same: the song's start, which plays program 0, now asks for p)
-E.editProgram = (s, t, p) => {
-  const tr = s.tracks[t], progs = (tr && tr.programs) || [];
-  if (!progs[p - 1]) return [];
-  const g = progs[p - 1];
-  /** @type {Program} */ const own = { name: String((tr.patch && tr.patch.name) || tr.name || 'SOUND').slice(0, 24) };
+// sound p to the front, so SOUND edits it: it and the track's own sound change places, and the sound changes with
+// them (what plays where stays the same: the song's start, which plays sound 0, now asks for p)
+E.editSound = (s, t, p) => {
+  const tr = s.tracks[t], snds = (tr && tr.sounds) || [];
+  if (!snds[p - 1]) return [];
+  const g = snds[p - 1];
+  /** @type {Sound} */ const own = { name: String((tr.patch && tr.patch.name) || tr.name || 'SOUND').slice(0, 24) };
   if (tr.mode === 3) { own.kit = clone(tr.kit || []); if (tr.patch) own.patch = clone(tr.patch); } else own.patch = clone(tr.patch);
-  const next = progs.slice(); next[p - 1] = own;
-  const ops = [O.set(T(t, 'programs'), next)];
+  const next = snds.slice(); next[p - 1] = own;
+  const ops = [O.set(T(t, 'sounds'), next)];
   if (g.patch) ops.push(O.set(T(t, 'patch'), clone(g.patch)));
   if (tr.mode === 3 && g.kit) ops.push(O.set(T(t, 'kit'), clone(g.kit)));
   const first = (s.sections || []).findIndex(x => Array.isArray(x.pc) && x.pc[t] >= 0);
   return ops.concat(pcOps(s, t, (now, k) => now === p ? 0 : now === 0 ? p : (k === 0 && first !== 0 ? p : now)));
 };
-// program p goes; the sections that asked for it ask for nothing, the later ones move down
-E.removeProgram = (s, t, p) => {
-  const tr = s.tracks[t], progs = (tr && tr.programs) || [];
-  if (!progs[p - 1]) return [];
-  const next = progs.slice(); next.splice(p - 1, 1);
-  return [O.set(T(t, 'programs'), next.length ? next : undefined)].concat(pcOps(s, t, now => now === p ? -1 : now > p ? now - 1 : now));
+// sound p goes; the sections that asked for it ask for nothing, the later ones move down
+E.removeSound = (s, t, p) => {
+  const tr = s.tracks[t], snds = (tr && tr.sounds) || [];
+  if (!snds[p - 1]) return [];
+  const next = snds.slice(); next.splice(p - 1, 1);
+  return [O.set(T(t, 'sounds'), next.length ? next : undefined)].concat(pcOps(s, t, now => now === p ? -1 : now > p ? now - 1 : now));
 };
 
 // ======================================================================= patterns

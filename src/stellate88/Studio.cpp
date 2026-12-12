@@ -64,7 +64,7 @@ void Studio::noteCardsUsed(const Song& sg) {
         const Track& tr = sg.tracks[size_t(t)];
         patch(tr.patch);
         for (const Patch& pa : tr.kit) patch(pa);
-        for (const auto& pr : tr.progs) { patch(pr.patch); for (const Patch& pa : pr.kit) patch(pa); for (const auto& l : pr.layers) patch(l.patch); }
+        for (const auto& pr : tr.sounds) { patch(pr.patch); for (const Patch& pa : pr.kit) patch(pa); for (const auto& l : pr.layers) patch(l.patch); }
         for (const auto& l : tr.layers) patch(l.patch);
     }
 }
@@ -1035,8 +1035,8 @@ std::string Studio::statusJson(bool withTape) const {
     o += ",\"slotsMax\":"; num(s.slotsMax);
     o += ",\"stolen\":[";
     for (int t = 0; t < nt; ++t) { if (t) o += ','; num(double(s.stolen[t])); }
-    o += "],\"prog\":[";
-    for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.prog[t]); }
+    o += "],\"sound\":[";
+    for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.snd[t]); }
     o += "],\"transport\":{\"playing\":";
     o += s.playing ? "true" : "false";
     o += ",\"posSteps\":"; num(s.posSteps);

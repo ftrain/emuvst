@@ -401,7 +401,7 @@ module.exports = (H, assert) => {
     return { name: 'WALK.wav', base64: b.toString('base64') }; })();
   // (and the recorder as the engine's status would say it: the harness runs no audio, so a recording never starts there)
   // (and THE GM CARD as the engine would put it in, section 58: its programs and kit, without fetching its samples, so
-  // GM PROGRAM has a card to play from once the song asks for it)
+  // GM SOUND has a card to play from once the song asks for it)
   const GM = (() => { const g = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ui', 'cards', 'gm.json'), 'utf8')); return { name: g.name, programs: g.programs, drums: g.drums, samples: g.samples.length, bytes: g.data.bytes }; })();
   let gmIn = false;
   // (and ANALYSE, 57.8: the browser's engine with the ROM's samples answers resynthOf, as the worklet does; the harness's

@@ -100,11 +100,11 @@ track = {
   decay: 50,                                                                   // the DECAY macro (perform)
   role: 'AUTO',                                 // MXA-88: AUTO DRUMS BASS LEAD VOICE PAD KEYS OTHER (an old `arbiter` is ignored)
   mangles: [ { type: 'EUCLID', on: 1, p: {...} }, ... ],                     // section 4
-  programs: [ { name, patch } ]                 // other sounds a section's program change switches to (section 22); a drum track's { name, kit, patch }
+  sounds: [ { name, patch } ]                   // other sounds a section's sound change switches to (section 22); a drum track's { name, kit, patch }
 }
 ```
-A section (version 3) is `{ scene, bars, repeat, pc }`: `pc` a program change per track at its start (-1 none, 0 the
-track's own sound, k its program k).
+A section (version 3) is `{ scene, bars, repeat, pc }`: `pc` a sound change per track at its start (-1 none, 0 the
+track's own sound, k its sound k).
 
 ### Pattern and note
 
@@ -2877,37 +2877,38 @@ tests/fixtures/fold holds what both make), until eight remain, each step the fir
    into the other's, one per pair of patterns the scenes play together, tiled to their common length (64 steps at
    most); its scenes point at the merged ones. Not when its patterns have a mangle that plays, a lane or a SUB (they
    would write onto the wrong pads), or the two tracks run at different divisions.
-2. **PROGRAM**: a track that rests in every scene the song plays where another track plays moves onto that one as a
-   program (below): its sound becomes a program (its level difference in the program's trim), its patterns join the
-   other's, the scenes where it played point at them, and each section that needs the other sound sends a program
-   change. First between tracks of the same mode, then between POLY and MONO (the track keeps its own mode). Not when
+2. **SOUND**: a track that rests in every scene the song plays where another track plays moves onto that one as a
+   track sound (below): its sound becomes one of the other's (its level difference in that sound's trim), its patterns
+   join the other's, the scenes where it played point at them, and each section that needs the other sound sends a
+   sound change. First between tracks of the same mode, then between POLY and MONO (the track keeps its own mode). Not when
    they follow the chords differently, run at different divisions or sing different lyrics.
 3. **DROPPED**: else the track that plays the fewest bars goes.
 
-What happened is `song.fold: [{name, how, into, program}]`. Sends, inserts and a pan of a folded track are not
-carried (its programs carry the sound and its level). The old RIVER (11 tracks) folds as: RISER onto SINGER (a
-program), GATE PAD and LEAD dropped; the demo is re-authored instead (22.6).
+What happened is `song.fold: [{name, how, into, sound}]`. Sends, inserts and a pan of a folded track are not
+carried (its track sounds carry the sound and its level). The old RIVER (11 tracks) folds as: RISER onto SINGER (a
+track sound), GATE PAD and LEAD dropped; the demo is re-authored instead (22.6).
 
-**Program change.** `track.programs: [{name, patch}]` (on a drum track `{name, kit, patch}`), up to 15: other sounds
-the track switches to; program 0 is the track's own `patch`/`kit`. `section.pc: [per track: -1 none, 0 its own, k
-program k]`, sent where the section starts, as a 1988 sequencer sends program changes. The song starts every track on
-program 0; a section without a change plays on what the last one chose (chased from the song's start: PLAY from
-anywhere hears what the song would have chosen there). A scene looped (PERFORM, LAUNCH) plays the programs of the
-first section that plays it. A note keeps the program it started on (a tail rings in its own sound across the change);
-live notes and MIDI play the track's current program. The engine (`Song::secProg`, `sceneProg`; `Engine::progAt`,
-`Voice::prog`, `Track::sound(p)`, `kitOf(p)`): an ON event carries its program from where it is scheduled, so a
-singer's early consonants and a note's negative offset still sound the section's program. DECAY, the drum macros, the
-routes, the tables and the samples apply to every program. The status says each track's program.
+**Sound change.** `track.sounds: [{name, patch}]` (on a drum track `{name, kit, patch}`), up to 15: other sounds
+the track switches to; sound 0 is the track's own `patch`/`kit`. `section.pc: [per track: -1 none, 0 its own, k
+sound k]`, sent where the section starts, as a 1988 sequencer sent program changes. The song starts every track on
+sound 0; a section without a change plays on what the last one chose (chased from the song's start: PLAY from
+anywhere hears what the song would have chosen there). A scene looped (PERFORM, LAUNCH) plays the sounds of the
+first section that plays it. A note keeps the sound it started on (a tail rings in its own sound across the change);
+live notes and MIDI play the track's current sound. The engine (`Song::secSound`, `sceneSound`; `Engine::soundAt`,
+`Voice::snd`, `Track::sounds`, `Track::sound(p)`, `kitOf(p)`): an ON event carries its sound from where it is
+scheduled, so a singer's early consonants and a note's negative offset still sound the section's sound. DECAY, the drum
+macros, the routes, the tables and the samples apply to every sound. The status (`sound`) says each track's sound.
 
-On the screen a track's programs are its **TRACK SOUNDS** (section 31: "program" named nothing else on the screen, and
-read like a user preset): SOUND 1 is the track's own, SOUND 2 the first program, and so on. SOUND's TRACK SOUNDS menu:
+"Program" means code only (microcode, SPL, a paint or driver program), never a sound; a MIDI program change keeps its
+MIDI name. On the screen a track's sounds are its **TRACK SOUNDS**: SOUND 1 is the track's own, SOUND 2 the first
+other, and so on. SOUND's TRACK SOUNDS menu:
 ADD A TRACK SOUND (the sound as it is, added as a track sound: edit on, and a section can switch back), EDIT SOUND n
-(brings it to the front, where SOUND edits it: it and the front sound change places, and the program changes with
+(brings it to the front, where SOUND edits it: it and the front sound change places, and the sound changes with
 them, so the song plays the same), REMOVE SOUND n. ARRANGE: a cell's menu has SOUND FOR THIS SECTION for that track at
 that section (NO CHANGE, or a sound by number and name); a change shows as an amber `S2` at the cell's start (`S1`: back
-to the track's own). Every edit is one undo step; removing, moving or duplicating a track carries its program changes.
-SAVE (beside INIT; it was KEEP) is something else: it saves the sound to the library as a **USER PRESET**. The song
-still says `programs` and `pc`, and the command ids stay (`program.keep`, `section.pc`, `sound.keep`).
+to the track's own). Every edit is one undo step; removing, moving or duplicating a track carries its sound changes.
+SAVE (beside INIT; it was KEEP) is something else: it saves the sound to the library as a **USER PRESET**. The commands:
+`menu.sounds`, `sound.add`, `sound.edit`, `sound.remove`, `section.pc` (SAVE is `sound.keep`).
 
 ### 22.2 The pool: operator slots
 
@@ -2986,7 +2987,7 @@ bytes. Audio clips plug in by adding their bytes as `MK_AUDIO` here, nothing els
 
 `B.budget(song)` reckons each section's slots at its busiest: for each track, its pattern's notes sounding together
 (their release tails included, at the song's tempo; a MONO track two at most), times what a note of its sound (the
-program the section plays) costs; a drum track the pads it plays. `B.fitBudget(song)` thins the dearest operator first
+sound the section plays) costs; a drum track the pads it plays. `B.fitBudget(song)` thins the dearest operator first
 (a unison halved, a choir of four to two) until the busiest section fits the pool, and says what it thinned in
 `song.band.budget`. BUILD, JOURNEY and MORE LIKE run it before SMART MIX; SMART MIX is unchanged. Across a third of the
 genres the reckoning's peak is 254 at most (NEW JACK 2) and one build in 172 is thinned (SPIRITUALS); the demo band
@@ -3007,7 +3008,7 @@ songs are untouched.
 - **Track sounds** in LO-RES: SOUND's TRACK SOUNDS sheet (add, edit, remove); a cell's sheet in ARRANGE has SOUND FOR THIS
   SECTION.
 
-![HI-RES: the gauge left of the master volume](budget/hires.png) ![ARRANGE: program changes (P1, P0)](budget/arrange.png)
+![HI-RES: the gauge left of the master volume](budget/hires.png) ![ARRANGE: sound changes](budget/arrange.png)
 ![SOUND: slots a note](budget/sound.png) ![the socket picker: each kind's slots](budget/socket.png)
 ![COMPOSE: the list and a journey](budget/band.png) ![LO-RES: the gauge in the LCD](budget/lores_x4.png)
 
@@ -3041,9 +3042,9 @@ to use the machine (tools/make_songs.js `river`, then `riverPost` after the engi
 - **KEYS**: the pushed chords' CUTOFF opens over the peak's four bars; a low cut under the pad.
 - **PAD**: the cube on one voice, not a unison of four (the budget's choice); its TABLE Y lane closes the filter over the
   swell; EQ out of the bass's way.
-- **TEXTURE + RISER**: the drips, and in the builds (where the drips rest) program 1, the RISER, its CUTOFF opening.
+- **TEXTURE + RISER**: the drips, and in the builds (where the drips rest) sound 1, the RISER, its CUTOFF opening.
 - **LEAD**: echo throws at the hook's phrase ends (SEND B), the high hook a little brighter as it goes.
-- **SINGER + GATE PAD**: the singer, and from the breakdown to the peak (where the singer rests) program 1, the gated
+- **SINGER + GATE PAD**: the singer, and from the breakdown to the peak (where the singer rests) sound 1, the gated
   SUPERSAW (three and three saws, not seven and five; its release under the gate's: the budget's choice). The TRANCE GATE
   is the track's first insert, its mix 0 except where the gated chords play (an INSERT 1 MIX lane), with the gated
   pad's sends there (SEND A, SEND B lanes); VOCAL LEVEL after it.
@@ -3058,16 +3059,16 @@ presets the trim changed.
 ### 22.7 Tests
 
 `s88budget` (ctest): eight tracks in the engine and the host parameters; the fold of tests/fixtures/fold (river11,
-euclid10) is its fixture, PADS and PROGRAM both happen, the engine reads a folded song as eight, a song of eight is not
-folded; a program change silences a track where the section asks and brings it back, chased on a locate and in a looped
+euclid10) is its fixture, PADS and SOUND both happen, the engine reads a folded song as eight, a song of eight is not
+folded; a sound change silences a track where the section asks and brings it back, chased on a locate and in a looped
 scene; a third note in a pool of eight slots takes the other track's voice and counts it; EXPANDED doubles the pool; a
 big choir runs into the period pool and never past it, and loses fewer notes with EXPANDED; the library fits the ROM;
 RAM full cuts a sample short and refuses the next; audio's store; every demo song plays within the period pool;
-RIVER's peak renders the same twice. tests/ui: the fold agrees with the engine's fixture and `migrate` folds; a program
-kept, a section changing to it, EDIT, a removed track carrying its changes, each undoable; ADD and DUPLICATE refuse a
-ninth track; a JOURNEY built from the list (programs, program changes, at most eight tracks, ARRANGE's `P1`).
-tools/test_band.js: journeys of a track a member with program changes; tools/test_morelike.js: journeys through the
-picked genres in order; tools/check_content.js: eight tracks at most, programs and program changes valid.
+RIVER's peak renders the same twice. tests/ui: the fold agrees with the engine's fixture and `migrate` folds; a track sound
+added, a section changing to it, EDIT, a removed track carrying its changes, each undoable; ADD and DUPLICATE refuse a
+ninth track; a JOURNEY built from the list (track sounds, sound changes, at most eight tracks, ARRANGE's `S2`).
+tools/test_band.js: journeys of a track a member with sound changes; tools/test_morelike.js: journeys through the
+picked genres in order; tools/check_content.js: eight tracks at most, track sounds and sound changes valid.
 
 **For Paul to decide**: the pool (256) is generous for the demos (most use 24 to 54); 192 would make TRANCE GATE and
 dense band builds run into it. A steal takes a whole voice from any track (a part can be silenced at a section's start
@@ -3941,7 +3942,7 @@ op = { type: 'FM', ..., mangles: [mangle, mangle?] }   // a mangle as in a patte
   - A layer's patch is the track's patch with only that operator, as LAYER (`OpLayer::patch`). It is refreshed from the
     track's every block (`refreshLayers`), so the filter, the routes, DECAY, the macros and the host parameters move it
     as they move the rest.
-  - The SIMD engine runs a layer's voices four at a time when it can (one layer of one program a group); `s88opmangle`
+  - The SIMD engine runs a layer's voices four at a time when it can (one layer of one sound a group); `s88opmangle`
     checks it against the scalar reference bit for bit.
   - The track's own sound has the lifted operators OFF. With every operator lifted, it plays nothing.
 - **Words.** A VOICE with a chain sings by the words rules: a layer note sings the syllable its source note had, and a
@@ -3966,7 +3967,7 @@ op = { type: 'FM', ..., mangles: [mangle, mangle?] }   // a mangle as in a patte
 **Song version 4: from the MANGLE operator.** Until 2026-12-08 the chain was an operator of its own, a tenth kind
 `{ type: 'MANGLE', mangles }` in B, C or D, acting on the operator to its left. Version 4 moves it onto the operator
 (Song3.cpp `migrateV4`, ui/os/doc/schema.js's `{ to: 4 }`, both by `opChainsV4`, the same per patch: the track's, its
-programs', a kit's pads):
+other sounds', a kit's pads):
 - A MANGLE operator's chain goes onto the operator to its left, and its socket becomes OFF (its other settings kept).
   The sockets keep their places, so the algorithm is the one it was, and the patch plays the same: the same operator
   lifted, the same dice (salted by the lifted operator), the same layer order. `s88opmangle` plays each of its version
@@ -4026,7 +4027,7 @@ Each is at most 18 slots a note with its layer (STRUM CHOIR: 12 for the altos, 6
 
 `tests/ui/opmangle.js`: the tabs on A (not on OFF, not on drums), the chain edited with the shared strip and commands,
 every edit one undo, two layers side by side, another kind keeping the chain and OFF dropping it; the version 3 to 4
-migration (track, program and pad patches; a kept sound); the planner; LO-RES's tabs, its ADD by touch, and the parity
+migration (track, track-sound and pad patches; a kept sound); the planner; LO-RES's tabs, its ADD by touch, and the parity
 routes. `tests/s88arrange.cpp` and `tests/ui/kernel.js` check the engine and the screen migrate the demo songs alike.
 `tools/check_content.js` checks a chain (one or two known mangles, on an operator that sounds).
 
@@ -4300,8 +4301,8 @@ start playing it."*
   `via`, the journey branches of `B.sectionGenres` and `B.songGenres` (the chord library), its commands
   (`band.journey*`, `band.buildJourney`, `band.mlJourney`), LO-RES's JOURNEY view, its tests and
   `tests/fixtures/journey-gregorian-techno.json` (s88smartmix measures the demo songs only now). What other features
-  use stays: a track's programs and a section's program changes, scene names, the budget. A song built as a journey is
-  an ordinary song: it loads and plays, its programs and program changes as they were (its CHORDS library leads with
+  use stays: a track's sounds and a section's sound changes, scene names, the budget. A song built as a journey is
+  an ordinary song: it loads and plays, its track sounds and sound changes as they were (its CHORDS library leads with
   its first genre).
 - **The top panel's internals are gone**: the drum lanes, the four themes as text and grids (`band.drumStep`,
   `band.theme`). A song is made from the genre's own.
@@ -6236,7 +6237,7 @@ A **clip** is a place on an AUDIO track that plays part of a take (`tracks[t].cl
 | `bpm` | the tempo it was played at (what its bars are), 20..300 | 120 |
 
 Clips may overlap (they add). Patterns on an AUDIO track are kept but play nothing; notes sent to it (keys, MIDI) are
-refused (`noteOn` -1). An AUDIO track is never a program (FOLD), never folds.
+refused (`noteOn` -1). An AUDIO track is never a track sound (FOLD), never folds.
 
 **Playback** (`renderClip`, in the track's span, before its inserts: so the inserts, the strip, the sends, the desk
 and the meters see it as they see voices). The song's place is the track's step, as notes have it: in SONG mode
@@ -6719,7 +6720,7 @@ whole, on the disk, and RAM keeps its room for the short things.
 - `items`: what the song holds of its own, each `{kind, name, bytes, store}` (the user samples, the drawn tables, the
   takes its clips point at), `store` one of `rom`, `ram`, `disk`.
 - `cards`: the ROM cards, each `{name, bytes, sets, samples, used}`; `used` when a sound of the song (a track's patch,
-  its kit, its programs, its layers) plays a set or a sample on the card.
+  its kit, its other sounds, its layers) plays a set or a sample on the card.
 - `unloaded`: the takes that do not fit where takes live (section 44.4), each `{id, name, bytes}`: they play silent.
 - `period`: the machine without the card: `{ram, ramUsed, pool, over, out}`. `ramUsed` is what the song would take of
   its 2 MB; `out` lists what would not be there, each `{kind, name, bytes, why}`: `why` is `long` for a sample past the
@@ -8663,7 +8664,7 @@ carry it.
   machine read them from their resources: `card(name, on)`, `cards()`). Taken out, its sounds go silent (their sample
   names stay in the song, `GM ...`, and play again when it is back in); the ROM tally does not change, the MEMORY
   page lists it with the ROM cards.
-- **A program on a track**: `sound.gm` (SOUND's PRESET menu, THE GM CARD; LO-RES's PRESETS sheet) gives a POLY or
+- **A GM sound on a track**: `sound.gm` (SOUND's PRESET menu, THE GM CARD; LO-RES's PRESETS sheet) gives a POLY or
   MONO track's sound one program by number and name: operator A its samples with the card's envelope, the others off,
   no filter, nothing routed. A DRUMS track keeps its own kit; the GM kit plays on a POLY track, the GM notes (36 kick,
   38 snare, 42 and 46 hats, 49 crash ...).

@@ -136,8 +136,8 @@ struct Engine::Voice {
     float relVel = 0; // its release velocity, 0..1, once its key is let go (section 57.3: RELEASE VEL)
     uint64_t age = 0;
     int t = 0, pad = -1;
-    int prog = 0; // the track's program the note started on (section 22)
-    int layer = -1; // a MANGLE operator's layer it plays (Track::layersOf(prog)[layer].patch); -1 the track's own sound
+    int snd = 0; // the track's sound the note started on (section 22)
+    int layer = -1; // a MANGLE operator's layer it plays (Track::layersOf(snd)[layer].patch); -1 the track's own sound
     float menv = 0;
     int mst = 0;
     double lfoPh[4] = {}, lfoT = 0;
@@ -216,7 +216,7 @@ struct LayerRt {
 
 struct Engine::TrackRt : LiveRt {
     int cur = 0, songCur = -1, queued = -1;
-    int prog = 0;     // the program a note without one plays (live, MIDI): the last a scheduled note or a scene set
+    int snd = 0;     // the sound a note without one plays (live, MIDI): the last a scheduled note or a scene set
     uint32_t stolen = 0; // notes taken from this track by the budget (section 22): the screen flashes the track
     double queuedAt = 0, origin = 0;
     long k = 0;
@@ -278,9 +278,9 @@ struct Engine::TrackRt : LiveRt {
     int barPadMask = 0, lanePadMask = 0, padSeen = 0;
 
     // live notes through the mangles (Live.cpp): LiveRt, the track's own
-    // the MANGLE operators' layers (Sequencer.cpp): the bar's layers are its program's (layProg), nLay of them
+    // the MANGLE operators' layers (Sequencer.cpp): the bar's layers are its sound's (laySound), nLay of them
     LayerRt lay[maxLayers];
-    int nLay = 0, layProg = 0;
+    int nLay = 0, laySound = 0;
     NoteList pre; // the bar before the track follows the chords (a layer whose chain follows them itself)
     // the track's CUTOFF, RES, DRIVE, ENV and AGE at the last block's end and this one's: the voices glide between
     static constexpr int numSmooth = 5;

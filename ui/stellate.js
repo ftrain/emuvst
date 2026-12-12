@@ -2435,7 +2435,7 @@ B.patchCost = p => {
   return c + (B.FILTER_COST[/** @type {number} */ (p.filter) | 0] || 0) + (/** @type {number} */ (p.drive) > 0 ? 1 : 0) + (p.bits != null && p.bits < 16 ? 1 : 0) + (/** @type {number} */ (p.rate) > 0 ? 1 : 0) + (/** @type {number} */ (p.crush) > 0 ? 1 : 0) + (/** @type {number} */ (p.age) > 0 ? 1 : 0);   // (the voice's own parts: Model.cpp's voiceCost; an operator alone has none)
 };
 /** @param {BandTrack} tr @param {number} prog @returns {{ patch: Patch | null | undefined, kit: Patch[] | null | undefined }} */
-const soundOf = (tr, prog) => { const g = prog > 0 && tr.programs ? tr.programs[prog - 1] : null; return g ? { patch: g.patch || tr.patch, kit: g.kit || tr.kit } : { patch: tr.patch, kit: tr.kit }; };
+const soundOf = (tr, prog) => { const g = prog > 0 && tr.sounds ? tr.sounds[prog - 1] : null; return g ? { patch: g.patch || tr.patch, kit: g.kit || tr.kit } : { patch: tr.patch, kit: tr.kit }; };
 /** @param {Patch | null | undefined} p */
 const releaseMs = p => Math.max(0, ...((p && p.ops) || []).filter(o => o && o.type !== 'OFF').map(o => (o.env && o.env.r) || 0));
 // the operators' MANGLE chains (docs/STELLATE88.md 30): an operator that sounds (not on drums) with a chain of its own is
@@ -2504,7 +2504,7 @@ B.fitBudget = (song, pool) => {
   let b = B.budget(song); const thinned = [];
   for (let guard = 0; guard < 64 && b.peak > pool; ++guard) {
     let best = /** @type {{ o: Operator, save: number, t: number, name: string, k: number } | null} */ (null); // the dearest operator anywhere the busiest section plays
-    (song.tracks || []).forEach((tr, t) => [tr.patch].concat(tr.kit || [], ...(tr.programs || []).map(g => [g.patch].concat(g.kit || []))).forEach(p => (p && p.ops || []).forEach((o, k) => {
+    (song.tracks || []).forEach((tr, t) => [tr.patch].concat(tr.kit || [], ...(tr.sounds || []).map(g => [g.patch].concat(g.kit || []))).forEach(p => (p && p.ops || []).forEach((o, k) => {
       if (!o || !B.OP_COST[o.type]) return;
       const voice = o.type === 'VOICE', n = voice ? o.choir || 1 : B.unisonOf(o), own = voice ? n : o.unison || 1;   // (the voices it sounds, and what halving takes)
       if (n <= 1 || own <= 1) return;

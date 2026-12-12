@@ -71,8 +71,8 @@ function draw(r) {
   // THE GM CARD (section 58): its own slot, put in and taken out here
   const gx = x0 + Math.round(sw * 1.6) + 6, gin = !!gmc || (gm && !!(window.S88.cardIn && window.S88.cardIn('GM')));
   slot('mem.gm', gx, y, sw, sh, gm ? 'THE GM CARD · IN' : 'GM · EMPTY SLOT',
-    gm ? (gin ? [B(gmc ? gmc.bytes : 0) + (gmc && gmc.used ? ' · PLAYING' : ''), '128 PROGRAMS · DRUMS'] : [window.S88.cardError ? 'IT WOULD NOT GO IN' : 'GOING IN...']) : ['128 GM PROGRAMS', 'AND A DRUM KIT'], gm,
-    { col: gmc && gmc.used ? 't3d' : 't4d', cmd: 'machine.gm', tip: gm ? 'THE GM CARD is in: take it out' : 'Put THE GM CARD in: the 128 General MIDI programs and a drum kit' });
+    gm ? (gin ? [B(gmc ? gmc.bytes : 0) + (gmc && gmc.used ? ' · PLAYING' : ''), '128 SOUNDS · DRUMS'] : [window.S88.cardError ? 'IT WOULD NOT GO IN' : 'GOING IN...']) : ['128 GM SOUNDS', 'AND A DRUM KIT'], gm,
+    { col: gmc && gmc.used ? 't3d' : 't4d', cmd: 'machine.gm', tip: gm ? 'THE GM CARD is in: take it out' : 'Put THE GM CARD in: the 128 General MIDI sounds and a drum kit' });
   cards.forEach((cd, i) => slot('mem.rc' + i, gx + sw + 6 + i * (sw + 6), y, sw, sh, cd.name,
     [B(cd.bytes) + (cd.used ? ' · PLAYING' : ''), (cd.sets ? cd.sets + ' TABLES' : '') + (cd.sets && cd.samples ? ' · ' : '') + (cd.samples ? cd.samples + ' SAMPLES' : '')], true,
     { col: cd.used ? 't3d' : 'g7', tip: 'The ' + cd.name + ' ROM card: ' + B(cd.bytes) + ', its own memory' + (cd.used ? '; the song plays from it' : '') }));

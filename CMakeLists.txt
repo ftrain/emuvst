@@ -470,7 +470,7 @@ target_link_libraries(s88fxpack PRIVATE s88_engine)
 add_test(NAME s88fxpack COMMAND s88fxpack WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # SUBs (section 19): two chains of variants on loops 1..13, live and rendered; a song without SUBs sample for sample
-# The budget (section 22): eight tracks and the fold-down, program changes, the shared pool and its steals, RAM
+# The budget (section 22): eight tracks and the fold-down, sound changes, the shared pool and its steals, RAM
 add_executable(s88budgettest tests/s88budget.cpp)
 target_link_libraries(s88budgettest PRIVATE s88_engine)
 target_compile_definitions(s88budgettest PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")

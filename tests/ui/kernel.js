@@ -106,21 +106,21 @@ module.exports = (H, assert) => {
     }
     for (const f of SONGS) { const raw = JSON.parse(fs.readFileSync(R + 'songs/' + f, 'utf8')); assert(raw.tracks.length <= 8, f + ': eight tracks at most'); assert.strictEqual(Fold.fold(raw), raw, f + ': not folded'); }
   };
-  T['programs: keep a sound as a program, a section changes to it, edit it at the front, remove it; each one undo; a removed track takes its program changes'] = async () => {
+  T['sounds: add a track sound, a section changes to it, edit it at the front, remove it; each one undo; a removed track takes its sound changes'] = async () => {
     const before = json(M.song), t = 1, E = window.S88Edits;
     V.selectTrack(t); H.page('sound'); const own = JSON.stringify(M.song.tracks[t].patch);
-    C.exec('program.keep'); assert.strictEqual((M.song.tracks[t].programs || []).length, 1, 'kept as program 1');
+    C.exec('sound.add'); assert.strictEqual((M.song.tracks[t].sounds || []).length, 1, 'kept as sound 1');
     C.exec('sound.name', { value: 'CHANGED' }); assert.notStrictEqual(M.song.tracks[t].patch.name, JSON.parse(own).name, 'the sound edited on');
-    H.page('arrange'); C.exec('section.pc', { k: 1, t, v: 1 }); assert.strictEqual(M.song.sections[1].pc[t], 1, 'section 2 changes to program 1');
+    H.page('arrange'); C.exec('section.pc', { k: 1, t, v: 1 }); assert.strictEqual(M.song.sections[1].pc[t], 1, 'section 2 changes to sound 1');
     assert.deepStrictEqual(S.validate(M.song), []);
     H.frames(1); assert(H.texts.some(x => x.s === 'S2'), 'ARRANGE marks the change (S2: the second track sound)');
-    // EDIT: program 1 comes to the front; what plays where stays (the start asks for program 1 now, section 2 for 0)
-    H.page('sound'); C.exec('program.edit', { p: 1 });
-    assert.strictEqual(JSON.stringify(M.song.tracks[t].patch), own, 'program 1 is at the front');
-    assert.strictEqual(M.song.sections[0].pc[t], 1, 'the song starts on the old front sound, now program 1'); assert.strictEqual(M.song.sections[1].pc[t], 0, 'section 2 asks for the front');
+    // EDIT: sound 1 comes to the front; what plays where stays (the start asks for sound 1 now, section 2 for 0)
+    H.page('sound'); C.exec('sound.edit', { p: 1 });
+    assert.strictEqual(JSON.stringify(M.song.tracks[t].patch), own, 'sound 1 is at the front');
+    assert.strictEqual(M.song.sections[0].pc[t], 1, 'the song starts on the old front sound, now sound 1'); assert.strictEqual(M.song.sections[1].pc[t], 0, 'section 2 asks for the front');
     V.undo(); V.undo(); V.undo(); V.undo(); assert.strictEqual(json(M.song), before, 'four undos: as it was');
-    // a removed track takes its program changes with it; the one after moves up
-    C.exec('program.keep'); C.exec('section.pc', { k: 1, t, v: 1 }); const ops = E.removeTrack(M.song, 0); Doc.dispatch(ops);
+    // a removed track takes its sound changes with it; the one after moves up
+    C.exec('sound.add'); C.exec('section.pc', { k: 1, t, v: 1 }); const ops = E.removeTrack(M.song, 0); Doc.dispatch(ops);
     assert.strictEqual(M.song.sections[1].pc[t - 1], 1, 'the change moved with its track'); assert.deepStrictEqual(S.validate(M.song), []);
     V.undo(); V.undo(); V.undo(); assert.strictEqual(json(M.song), before);
   };

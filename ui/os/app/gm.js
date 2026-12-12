@@ -40,19 +40,19 @@ const choices = () => [{ label: 'NOT ONE OF THE CARD\'S', value: -1 }].concat(Ar
 
 C.defs('global', [
   { id: 'machine.gm', args: {}, label: 'THE GM CARD', noIcon: 'a card: its label', on: wanted,
-    tip: c => wanted(c) ? 'THE GM CARD is in: the 128 General MIDI programs and a drum kit' : 'Put THE GM CARD in: the 128 General MIDI programs and a drum kit',
+    tip: c => wanted(c) ? 'THE GM CARD is in: the 128 General MIDI sounds and a drum kit' : 'Put THE GM CARD in: the 128 General MIDI sounds and a drum kit',
     gen: () => ({}), run: c => {
       const on = !wanted(c);
-      Host.say(on ? 'THE GM CARD: 128 PROGRAMS AND A DRUM KIT' : 'THE GM CARD IS OUT: ITS SOUNDS ARE SILENT');
+      Host.say(on ? 'THE GM CARD: 128 SOUNDS AND A DRUM KIT' : 'THE GM CARD IS OUT: ITS SOUNDS ARE SILENT');
       return [O.set(['machine'], Object.assign({}, c.s.machine || {}, { gm: on ? 1 : 0 }))];
     } },
 ]);
 C.defs('sound', [
-  { id: 'sound.gm', args: { value: 'int' }, label: 'GM PROGRAM', short: 'GM', noIcon: 'a choice', requires: ['track', '!drum'],
+  { id: 'sound.gm', args: { value: 'int' }, label: 'GM SOUND', short: 'GM', noIcon: 'a choice', requires: ['track', '!drum'],
     when: (c, a) => !!A.gmCard() && c.tr.mode !== 4 && (a.value == null || (a.value >= 0 && a.value <= DRUMS)),
-    whyNot: c => !A.gmCard() ? (wanted(c) ? 'THE GM CARD is going in' : 'Put THE GM CARD in first (MEMORY)') : 'One of the card\'s 128 programs, or its drum kit',
+    whyNot: c => !A.gmCard() ? (wanted(c) ? 'THE GM CARD is going in' : 'Put THE GM CARD in first (MEMORY)') : 'One of the card\'s 128 sounds, or its drum kit',
     needs: c => (A.gmCard() || wanted(c) ? null : ['machine.gm', {}]),
-    tip: c => { const p = A.gmProgramOf(c.tr.patch); return p >= 0 ? 'Plays ' + A.gmLabel(p) + ' from THE GM CARD' : 'Play one of THE GM CARD\'s programs, by number'; },
+    tip: c => { const p = A.gmProgramOf(c.tr.patch); return p >= 0 ? 'Plays ' + A.gmLabel(p) + ' from THE GM CARD' : 'Play one of THE GM CARD\'s sounds, by number'; },
     get: c => A.gmProgramOf(c.tr.patch), opts: choices, gen: (c, r) => ({ value: rnd(r, DRUMS + 1) }),
     run: (c, a) => { const pa = A.gmPatch(a.value, c.tr.patch); if (!pa) return []; Host.say(c.tr.name + ': ' + A.gmLabel(a.value)); return [O.set(['tracks', c.t, 'patch'], pa)]; } },
 ]);

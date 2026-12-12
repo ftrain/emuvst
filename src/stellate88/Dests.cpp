@@ -429,7 +429,7 @@ void resolveDests(Track& tr) {
             if (r.dst > 0 && r.amt != 0 && r.src != 0) r.slot = slotOf(r.dst);
         }
     };
-    for (int g = 0; g <= int(tr.progs.size()); ++g) { // (every program's routes: section 22)
+    for (int g = 0; g <= int(tr.sounds.size()); ++g) { // (every sound's routes: section 22)
         patch(tr.sound(g));
         for (Patch& p : tr.kitOf(g)) patch(p);
     }

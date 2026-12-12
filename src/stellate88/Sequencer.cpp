@@ -182,7 +182,7 @@ void Engine::launchScene(int i, const int8_t* pats, int setMask, int mutesBefore
             rt.queued = -1;
             rt.muteHold = -1;
             rt.barDirty = true;
-            if (i >= 0 && i < int(S.sceneProg.size()) && S.sceneProg[size_t(i)][size_t(t)] >= 0) rt.prog = S.sceneProg[size_t(i)][size_t(t)];
+            if (i >= 0 && i < int(S.sceneSound.size()) && S.sceneSound[size_t(i)][size_t(t)] >= 0) rt.snd = S.sceneSound[size_t(i)][size_t(t)];
         }
         mode = 0;
         scenePending = -1;
@@ -276,10 +276,10 @@ void Engine::relocate(double pos) {
         if (rt.muteHold >= 0) schedule(nextBar, ev::MUTE, t, 0, 0); // a scene still waiting: at the new bar
         rt.barK0 = -1;
         rt.carry.clear(); for (auto& R : rt.lay) { R.carry.clear(); R.barK0 = -1; }
-        if (mode == 1 && !tr.progs.empty()) { // (the program the section there plays: live notes play it too)
+        if (mode == 1 && !tr.sounds.empty()) { // (the sound the section there plays: live notes play it too)
             long into = 0;
             const int sec = S.sectionAt(long(std::floor(pos / 16 + 1e-9)), into);
-            rt.prog = sec >= 0 && sec < int(S.secProg.size()) ? S.secProg[size_t(sec)][size_t(t)] : 0;
+            rt.snd = sec >= 0 && sec < int(S.secSound.size()) ? S.secSound[size_t(sec)][size_t(t)] : 0;
         }
     }
     if (sceneModeAt >= 0) sceneModeAt = nextBar;
@@ -333,8 +333,8 @@ void Engine::buildTrackBar(int t, long k0) {
     if (rt.arpStage >= 0 && rt.nheld > 0) { c.liveHeld = rt.held; c.liveVel = rt.heldV; c.nLive = rt.nheld; c.liveStage = rt.arpStage; }
     EngineSource src;
     src.S = &S; src.t = t; src.mode = mode; src.cur = rt.cur; src.silent = rt.silent;
-    // the MANGLE operators' layers of the program the bar plays (docs/STELLATE88.md 1)
-    const int pg = tr.mode == MODE_DRUMS ? 0 : tr.progOk(progAt(t, k0) >= 0 ? progAt(t, k0) : rt.prog);
+    // the MANGLE operators' layers of the sound the bar plays (docs/STELLATE88.md 1)
+    const int pg = tr.mode == MODE_DRUMS ? 0 : tr.soundOk(soundAt(t, k0) >= 0 ? soundAt(t, k0) : rt.snd);
     const std::vector<OpLayer>& Ls = tr.mode == MODE_DRUMS ? tr.layers : tr.layersOf(pg);
     bool follows = false;
     for (const OpLayer& L : Ls) follows = follows || L.follows;
@@ -343,9 +343,9 @@ void Engine::buildTrackBar(int t, long k0) {
     // chain follows the chords itself) through the layer's chain, polyphonic, its own dice, the notes of its bar before
     // still sounding (an ARP holds them), the keys held into its ARP
     const int nl = tr.mode == MODE_DRUMS ? 0 : std::min(int(Ls.size()), maxLayers);
-    if (nl != rt.nLay || pg != rt.layProg) for (auto& R : rt.lay) { R.carry.clear(); R.carryNext.clear(); R.barK0 = -1; }
+    if (nl != rt.nLay || pg != rt.laySound) for (auto& R : rt.lay) { R.carry.clear(); R.carryNext.clear(); R.barK0 = -1; }
     rt.nLay = nl;
-    rt.layProg = pg;
+    rt.laySound = pg;
     if (nl > 0) {
         bool plays = false;
         for (int j = 0; j < K && !plays; ++j) { int pp = 0, lo = 0, pa = 0; plays = src.step(k0 + j, pp, lo, pa); }
@@ -368,18 +368,18 @@ void Engine::buildTrackBar(int t, long k0) {
     rt.barDirty = false;
 }
 
-// the program a step plays: in the song, its section's (the program changes chased from the start); a scene looped, as in
+// the sound a step plays: in the song, its section's (the sound changes chased from the start); a scene looped, as in
 // the first section that plays it
-int Engine::progAt(int t, long k) const {
+int Engine::soundAt(int t, long k) const {
     const Song& S = cur->song;
-    if (S.tracks[size_t(t)].progs.empty()) return -1;
+    if (S.tracks[size_t(t)].sounds.empty()) return -1;
     if (mode == 1 && !S.sections.empty()) {
         const long bar = long(std::floor(double(k) * DIV_STEPS[S.tracks[size_t(t)].div] / 16 + 1e-9));
         long into = 0;
         const int sec = S.sectionAt(bar, into);
-        return sec >= 0 && sec < int(S.secProg.size()) ? S.secProg[size_t(sec)][size_t(t)] : -1;
+        return sec >= 0 && sec < int(S.secSound.size()) ? S.secSound[size_t(sec)][size_t(t)] : -1;
     }
-    return loopSceneIdx >= 0 && loopSceneIdx < int(S.sceneProg.size()) ? S.sceneProg[size_t(loopSceneIdx)][size_t(t)] : -1;
+    return loopSceneIdx >= 0 && loopSceneIdx < int(S.sceneSound.size()) ? S.sceneSound[size_t(loopSceneIdx)][size_t(t)] : -1;
 }
 
 void Engine::scheduleStep(int t, long k) {
@@ -427,8 +427,8 @@ void Engine::scheduleStep(int t, long k) {
         rt.lanePadMask &= has;
         padDrop = rt.barPadMask | rt.lanePadMask;
     }
-    const int prog = progAt(t, k);
-    const Patch& sp = tr.sound(prog >= 0 ? prog : rt.prog);
+    const int snd = soundAt(t, k);
+    const Patch& sp = tr.sound(snd >= 0 ? snd : rt.snd);
     bool singing = false; // a track that sings (a VOICE operator)
     if (!drum) for (const auto& o : sp.ops) singing = singing || o.type == OP_VOICE;
     const int from = tr.wordsFrom >= 0 && tr.wordsFrom < S.nTracks && tr.wordsFrom != t ? tr.wordsFrom : -1;
@@ -439,12 +439,12 @@ void Engine::scheduleStep(int t, long k) {
         if ((x.flags & MNote::FILL) && !fill) continue;
         if ((x.flags & MNote::NOFILL) && fill) continue;
         if (padDrop && (padDrop >> rtmod(x.n, 8)) & 1) continue;
-        scheduleNote(t, -1, rt.bar, i, k0, prog, singing, from, rt.lastFollow);
+        scheduleNote(t, -1, rt.bar, i, k0, snd, singing, from, rt.lastFollow);
     }
     // the MANGLE operators' layers: their own bars, on their own voices (their singer's consonants early as the track's)
     for (int q = 0; q < rt.nLay; ++q) {
         LayerRt& R = rt.lay[q];
-        const auto& Ls = tr.layersOf(rt.layProg);
+        const auto& Ls = tr.layersOf(rt.laySound);
         if (q >= int(Ls.size())) break;
         const bool lsings = Ls[size_t(q)].type == OP_VOICE;
         for (int i = 0; i < R.bar.n; ++i) {
@@ -453,15 +453,15 @@ void Engine::scheduleStep(int t, long k) {
             if (!(s == j || (j == 0 && s < 0) || (j == K - 1 && s >= K))) continue;
             if ((x.flags & MNote::FILL) && !fill) continue;
             if ((x.flags & MNote::NOFILL) && fill) continue;
-            scheduleNote(t, q, R.bar, i, k0, prog, lsings, from, R.lastFollow);
+            scheduleNote(t, q, R.bar, i, k0, snd, lsings, from, R.lastFollow);
         }
     }
 }
 
 // one note of a bar onto the pending queue (the track's, lay -1, or a MANGLE operator's layer): where it falls (swing,
-// its offset, the track's humanize), what it sings, its consonants early, its program, its OFF
+// its offset, the track's humanize), what it sings, its consonants early, its sound, its OFF
 // (bar, i: the note, in its bar; lastFollow: per place in a chord, the track's or the layer's own)
-void Engine::scheduleNote(int t, int lay, const NoteList& bar, int i, long k0, int prog, bool singing, int from, double* lastFollow) {
+void Engine::scheduleNote(int t, int lay, const NoteList& bar, int i, long k0, int snd, bool singing, int from, double* lastFollow) {
     const MNote& x = bar.e[i];
     const Song& S = cur->song;
     const Track& tr = S.tracks[size_t(t)];
@@ -469,10 +469,10 @@ void Engine::scheduleNote(int t, int lay, const NoteList& bar, int i, long k0, i
     const double D = DIV_STEPS[tr.div];
     const int K = barSteps(D);
     const bool drum = tr.mode == MODE_DRUMS;
-    const Patch& sp = tr.sound(prog >= 0 ? prog : rt.prog);
+    const Patch& sp = tr.sound(snd >= 0 ? snd : rt.snd);
     const float speechRate = sp.speech.rate;
     float inhale = 0; // BREATH SYNC: a phrase after a rest starts with a breath in, the note started that much earlier
-    { const auto& Ls = tr.layersOf(rt.layProg); // (a MANGLE operator's layer sings from its own patch)
+    { const auto& Ls = tr.layersOf(rt.laySound); // (a MANGLE operator's layer sings from its own patch)
       const Patch& ip = lay >= 0 && lay < int(Ls.size()) ? Ls[size_t(lay)].patch : sp;
       if (singing) for (const auto& o : ip.ops) if (o.type == OP_VOICE) { inhale = o.inhale; break; } }
     {
@@ -531,7 +531,7 @@ void Engine::scheduleNote(int t, int lay, const NoteList& bar, int i, long k0, i
         const int before = numPending;
         schedule(at - early, ev::ON, t, x.n, vel, fl); // (a render shows the note on its step)
         if (numPending > before) { Pending& e = pend[numPending - 1]; e.u = int16_t(u); e.ut = int8_t(ut); e.lead = x.lead; e.layer = int8_t(lay); }
-        if (prog >= 0 && numPending > 0 && pend[numPending - 1].type == ev::ON) pend[numPending - 1].pat = int16_t(prog + 1);
+        if (snd >= 0 && numPending > 0 && pend[numPending - 1].type == ev::ON) pend[numPending - 1].pat = int16_t(snd + 1);
         if (!drum && x.len > 0) { const int b2 = numPending; schedule(at + x.len * D - 2 / s16(), ev::OFF, t, x.n, x.rv); if (numPending > b2) pend[numPending - 1].layer = int8_t(lay); }
     }
 }
