@@ -516,7 +516,7 @@ function voice(tr, pt, x, y, w, h, drum) {
   /** @param {string} id @param {Rect} cc @param {string} key @param {object} [extra] */
   const S = (id, cc, key, extra) => K.slider('v.' + id, cc.x, cc.y, cc.w, 18, pBind(key, extra));
   Fd('glide', g(0, 0), 'glide', { step: 5 });
-  Pk('gmode', g(0, 1), 'glideMode', { opts: D.GLIDE_MODES.map((s, i) => ({ label: s, icon: i === 2 ? 'slide' : 'smooth' })) });
+  Pk('gmode', g(0, 1), 'glideMode', { opts: D.GLIDE_MODES.map((s, i) => ({ label: s, icon: i === 2 ? 'slide' : 'smooth' })), short: (/** @type {number} */ v) => D.GLIDE_MODES[v].slice(0, 4) }); // (seven columns: short, as PAN and LAW are)
   Fd('accent', g(0, 2), 'accent');
   // the filter (section 50): its types by group; SHAPE named for what it does in the type picked, a ghost where it does nothing
   Pk('filter', g(1, 0), 'filter', { opts: D.filterOpts(), menuW: 110, short: (/** @type {number} */ v) => D.FILTERS[v].replace(/ /g, '') });

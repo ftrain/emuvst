@@ -10,8 +10,8 @@ module.exports = (H, assert) => {
     assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
   /** the engine's notes and AllOffs, counted while f runs */
   const spy = () => { const o = { on: [], off: [], live: [], all: 0 }, n0 = M.noteOn, n1 = M.noteOff, a0 = M.allOff, l0 = M.liveNoteOn;
-    M.noteOn = (t, n, v) => { o.on.push([t, n]); return n0(t, n, v); }; M.noteOff = (t, n) => { o.off.push([t, n]); return n1(t, n); }; M.allOff = () => { o.all++; return a0(); }; M.liveNoteOn = (t, n, v) => { o.live.push([t, n]); return l0(t, n, v); };
-    o.done = () => { M.noteOn = n0; M.noteOff = n1; M.allOff = a0; M.liveNoteOn = l0; }; return o; };
+    M.noteOn = (t, n, v) => { o.on.push([t, n]); return n0(t, n, v); }; M.noteOff = (t, n) => { o.off.push([t, n]); return n1(t, n); }; M.allOff = () => { o.all++; return a0(); }; M.liveNoteOn = (t, n, v) => { o.live.push([t, n]); return l0(t, n, v); }; const k0 = M.keyIn; if (k0) M.keyIn = (t, n, v) => { if (v > 0) o.live.push([t, n]); return k0(t, n, v); }; // (the screen's keys go through KEY ZONES)
+    o.done = () => { M.noteOn = n0; M.noteOff = n1; M.allOff = a0; M.liveNoteOn = l0; if (k0) M.keyIn = k0; }; return o; };
   const bar = () => 16 * 15000 / (M.song.bpm || 120);
 
   T['audition: LOOP on HI-RES\'s keyboard strip repeats a note, an arpeggio or the pattern on the track; LOOP again, Escape, STOP and leaving the page stop it'] = () => {

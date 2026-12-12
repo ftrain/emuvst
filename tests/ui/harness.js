@@ -208,6 +208,7 @@ function boot(opts = {}) {
     const { M, K, V, U } = H, Doc = window.S88Doc, St = window.S88State, X = window.S88Transport, C = window.S88C;
     H.wait(1000); // (the timers the test before left run now, on its state; and no press of it is half a double-click of the next)
     K.menu = null; K.dialog = null; K.edit = null; K.drag = null;
+    handlers.pointermove(H.ev(-1000, -1000)); // (the pointer off the screen: where the test before left it, a hover card could show over the next one's page)
     if (H.G.mode === 'lores' || U.lo.on) C.exec('view.lores', { on: 0 });
     if (T0 && M.transport !== T0) M.transport = T0; // (a test may stand another in: motion.js)
     if (M.transport.playing || T.playing) M.stop();
@@ -216,6 +217,7 @@ function boot(opts = {}) {
     H.statusCur = undefined; H.statusPatch = undefined; H.replyOverride = undefined; spy = null;
     St.reset(); U.transport = X.initial();
     if (M.cards) for (const k of Object.keys(M.cards)) delete M.cards[k]; // (a card a test put in: THE GM CARD, section 58)
+    try { localStorage.removeItem('s88.boot'); } catch (e) { /* none */ } // (the start-up screen as it starts: a test that stepped it leaves it OFF)
     Doc.load(window.S88Ops.clone(BOOT)); Doc.errors.length = 0; Doc.log = null;
     V.go('notes'); H.frames(1);
     for (const l of [K.lint, K.cmdless, K.tipless, K.rowLint, K.overlaps, K.bounds]) l.clear(); // (the lints: what this test draws)

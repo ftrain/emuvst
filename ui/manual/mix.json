@@ -61,7 +61,7 @@
       "name": "THE INSERT EDITOR",
       "where": "under the strips, at the left",
       "text": "The picked track's inserts as tabs (or a GROUP's, or a pad's). For the insert in front: TYPE, presets, BYPASS, move left or right, and remove. Below are its MIX (dry and wet) and its settings. A TRANCE GATE shows its sixteen GATE steps. A COMPRESSOR or NOISE GATE can have a KEY: another part that works it, with a high-pass on the key.",
-      "cmds": ["insert.type", "menu.insertPreset", "insert.bypass", "insert.remove", "insert.mix", "insert.param", "insert.gate", "insert.key", "insert.keyHp"]
+      "cmds": ["insert.type", "menu.insertPreset", "insert.bypass", "insert.remove", "insert.mix", "insert.param", "insert.gate", "insert.key", "insert.keyHp", "insert.mode"]
     },
     {
       "name": "A USER INSERT",
@@ -98,7 +98,9 @@
       "where": "down the right side",
       "text": "The three send effects, in the chain's order. Each has its type, presets, INIT (off), RETURN (its level back into the mix), SYNC and a synced time where it has a time, and its settings. FEED, between one effect and the next, sends some of it on into the next. Drag an effect by its title, or use its arrows, to change the order.",
       "cmds": ["fx.type", "menu.fxPreset", "fx.init", "fx.ret", "fx.sync", "fx.div", "fx.param", "fx.feed", "fx.order"]
-    }
+    },
+    {"name": "KEY ZONES", "where": "the piano button under OCT, by the keyboard", "text": "Which track a key plays. ADD ZONE gives a track keys LOW to HIGH (typed, or LEARN and press one): zones side by side split the keyboard, over the same keys they layer. CH is its MIDI channel, VEL the velocities it takes, TR its transpose, PEDAL whether sustain reaches it. A key no zone takes plays the selected track. WEB MIDI listens to a keyboard on the computer.", "cmds": ["go.zones", "zone.add", "zone.remove", "zone.clear", "zone.track", "zone.lo", "zone.hi", "zone.learn", "zone.ch", "zone.tr", "zone.vlo", "zone.vhi", "zone.pedal", "track.midiCh", "midi.web"]}
+
   ],
   "howto": [
     {
