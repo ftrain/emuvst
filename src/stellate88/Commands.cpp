@@ -314,6 +314,24 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     if (cmd == "audioClipboard") return double(clipboard.size() / 2); // frames on the editor's clipboard
     if (cmd == "audioRecord") return recordAudio(I(0, -1), I(1, 0), a[2].isNumber() ? I(2, -1) : -1, I(3, 1));
     if (cmd == "audioRecStop") { command({ C::AudioRecStop }); return true; }
+    // ---- THE LOOPER (section 60)
+    if (cmd == "loop") return loopAct(I(0, -1), a[1].str("CYCLE"));
+    if (cmd == "loopSet") { // (k, key, value): level 0..200 (%), fade 0..100 (%), track -1..15 (-1 the master)
+        const int k = I(0, -1);
+        const std::string key = a[1].str("");
+        if (k < 0 || k >= numLoops) return false;
+        C c { C::Loop, k };
+        if (key == "level") { c.b = LOOP_LEVEL; c.x = float(std::clamp(D(2, 100), 0.0, 200.0) / 100); }
+        else if (key == "fade") { c.b = LOOP_FADE; c.x = float(std::clamp(D(2, 100), 0.0, 100.0) / 100); }
+        else if (key == "track") { c.b = LOOP_TRACK; c.c = std::clamp(I(2, -1), -1, numTracks - 1); }
+        else return false;
+        command(c);
+        return true;
+    }
+    if (cmd == "loopSelect") { C c { C::Loop, std::clamp(I(0, 0), 0, numLoops - 1), LOOP_SELECT }; command(c); return true; }
+    if (cmd == "loopCc") { C c { C::Loop, 0, LOOP_CC, std::clamp(I(0, -1), -1, 127) }; command(c); return true; }
+    if (cmd == "loopLearn") { C c { C::Loop, 0, LOOP_LEARN, B(0) ? 1 : 0 }; command(c); return true; }
+    if (cmd == "loopKeep") return keepLoop(I(0, -1), I(1, -1), I(2, 0));
     if (cmd == "audioGc") { // (ids): the takes the screen's history still points at; the rest (and none the song plays) go
         std::set<int> keep = mediaOfSong(doc);
         for (const auto& v : a[0].items()) if (v.isNumber()) keep.insert(int(v.integer(-1)));

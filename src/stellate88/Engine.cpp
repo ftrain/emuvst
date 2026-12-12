@@ -74,6 +74,8 @@ void Engine::prepare(double rate, int block) {
     keyPadBuf.assign(size_t(numTracks * 8 * maxBlock), 0.f);
     keyScratch.assign(size_t(2 * maxBlock), 0.f);
     ownKey.assign(size_t(maxBlock), 0.f);
+    loopBuf.assign(size_t(2 * maxBlock), 0.f); // ---- THE LOOPER (section 60): its loops' buffers are the studio's
+    looper.reset();
     for (auto& g : groupIns) for (auto& f : g) f.prepare(sr, true, true, true);
     for (auto& e : groupEqs) e.prepare(sr);
     for (int t = 0; t < numTracks; ++t)

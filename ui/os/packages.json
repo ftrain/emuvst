@@ -144,7 +144,7 @@
    "name": "app",
    "dir": "app",
    "about": "Each page's logic and commands, no drawing: what every surface runs by name. Shared helpers on S88App (A).",
-   "exports": ["S88Raster", "S88Dve", "S88Motion", "S88Solid"],
+   "exports": ["S88Raster", "S88Dve", "S88Motion", "S88Solid", "S88SolidLib"],
    "uses": [
     "engine",
     "host",
@@ -196,6 +196,7 @@
     "cube.js",
     "shell.js",
     "zones.js",
+    "looper.js",
     "genres.js",
     "design-genre.js",
     "spl.js",
@@ -279,6 +280,7 @@
     "pages/v-audio.js",
     "pages/v-memory.js",
     "pages/v-zones.js",
+    "pages/v-looper.js",
     "pages/v-help.js",
     "pages/v-voice.js",
     "pages/v-desk.js",
@@ -345,6 +347,7 @@
     "lo-vid.js",
     "lo-course.js",
     "lo-zones.js",
+    "lo-looper.js",
     "lo-parity.js"
    ]
   },

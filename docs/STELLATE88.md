@@ -8519,50 +8519,6 @@ ZONE, keyIn, LEARN from the screen and from MIDI in, the edits, undo, a track re
 Left: a zone's own sustain (now a track's, shared by its zones);
 MIDI out of the zones (a track's notes go out since section 60, the zones' keys as played do not); a browser's Web MIDI still plays the track on channel 1, not the
 selected track, where no zone takes the key (59.1).
-## 50. The filter library: 34 types, by group (2026-12-12)
-
-The ISD-88's filter was six types. It is now 34 (and OFF), each a patch's `filter` number; the first seven keep their
-numbers and their code, so every song and every golden renders as before. The new ones live in
-src/stellate88/FilterLib.{h,cpp} (`isd::XFilter`, one per voice in `isd::Filter`); `filterInfo(m)` gives each its
-name, group, slots, loudness table and SHAPE label, and ui/model.js's `M.FILTER_LIB` mirrors it in the same order.
-
-**The knobs.** Every type reads the same four: CUTOFF, RESONANCE, DRIVE (the voice's, before the filter) and a new
-**SHAPE** (`fshape`, 0..127, 64 the middle), which does what the type says it does; its label on the page is the
-type's own (POLES, MORPH, VOWEL ...), and a type without one shows no SHAPE. FILTER SHAPE is a modulation
-destination (group FILTER, appended to the table, so older songs' routes keep their numbers).
-
-**How they are built.** Zero-delay feedback throughout: trapezoidal integrators solved without a unit delay, the
-loop's nonlinearity applied to the solved value so it stays bounded. Coefficients are worked out once a control
-block (16 samples) and glide across it; a change too small to hear jumps. Maths go through the deterministic
-`s88m::` functions, so native and wasm agree to the bit. The old six stay on the SIMD lanes; every new type runs
-on the scalar path.
-
-| group | types (slots) | technique, and SHAPE |
-|---|---|---|
-| CLASSIC | LOW 12, LOW 24, BAND, HIGH, NOTCH (1 each); LOW 6 (1); HIGH 24, BAND 24 (3); PEAK, TILT (1) | the old ZDF types; one pole; two cascaded state-variable stages; a bell (SHAPE: gain, ±18 dB); a tilt about the cutoff (SHAPE: which way) |
-| LADDERS | ACID 24 (6); LADDER 24 (4); DIODE 24 (3); OTA 24 (3); POLE MIX (3) | the 303 ladder; four saturating transistor stages (SHAPE taps 24, 18, 12, 6 dB); the coupled diode ladder solved as a tridiagonal system, with a high-pass in its loop (SHAPE thins the bass); four OTA stages (SHAPE gives back the bass resonance takes); four poles mixed by an eleven-row table (SHAPE: low 24, band, notch, high 24) |
-| STATE VAR | SVF MORPH (2); SVF 24 (3); MULTI 12 (1); CLIP 12 (2); DUAL 12 (3) | a state-variable filter morphing low, notch, high; two in series, low, band, high; a two-pole whose states diodes clip hard; a two-pole whose resonance goes through a high-pass and a diode clip (SHAPE drives the clip); a high-pass into that clipped low-pass (SHAPE sets the high-pass) |
-| CHARACTER | LPG (2); PHASER (3); SLOPE (3) | a low-pass gate: a vactrol that opens fast and closes slowly, the level with it (SHAPE: how much VCA); 2 to 12 allpass stages with saturated feedback; a low-pass of any steepness, 0 to 24 dB an octave, by fractional shelves |
-| VOCAL | VOWEL (2); THROAT (3) | three formants, A E I O U by SHAPE, CUTOFF moving them; four formant peaks in a row, U O I E A |
-| COMB/RESON | COMB +, COMB - (1); FLANGE (1); RESONATOR (2) | a comb tuned to the cutoff, its loop damped and saturated (SHAPE darkens); its negative, odd harmonics; a short delay mixed in either way; four tuned resonators, harmonic, odd, bar, bell, drum by SHAPE |
-| EXPERIMENTAL | FOLD 24 (6); RING 24 (3); CHAOS (3); FM CUT (1); CRUSH 24 (3) | a ladder at 2x with a wavefolder in its feedback; a ladder whose feedback is ring-modulated at a ratio of the cutoff; two filters moving each other's cutoff; the input moving the cutoff at audio rate; a ladder with its states bit-crushed |
-
-**The price.** A voice pays its filter type's slots (section 22.10: Model.cpp `voiceCost`, `M.voiceCost`), measured
-at about 16 ns a slot on the reference machine (`s88filters bench`). The leveller's loudness tables treat the
-ladders as LOW 24 and ACID as ACID (Mix.cpp `loudnessCompDb`).
-
-**The pickers.** HI-RES SOUND's FILTER pop-up and LO-RES's sheet list the types group by group, under a heading
-each (`K.groupRows`: a heading is not a choice, a row maps back to the type's number); SHAPE sits beside CUTOFF and
-RESONANCE.
-
-**MULTIMODE**, a new insert (appended to the inserts, 24 a slot of its type): any type of the library on a whole
-track or group. CUTOFF, RESONANCE, SHAPE, DRIVE as its four settings, MIX as every insert's; its MODE (`mode`,
-0 = LOW 12 .. 33) is the type, chosen by group (`insert.mode`, which FILTER's LOW, BAND and HIGH use too).
-
-Tests: tests/s88filters.cpp (ctest s88filters: every type at five SHAPEs and two RESONANCEs, finite and bounded under
-noise, an impulse and a cutoff thrown every block or moved at audio rate, silent after, the low-passes passing
-100 Hz and cutting 8 kHz, each type's own promise, mono split to stereo exact); tests/ui (the picker's headings and
-its mapping on both screens, MULTIMODE's MODE).
 
 ## 60. MIDI out and the clock: playing other gear, keeping time with it (2026-12-12)
 
@@ -8631,3 +8587,121 @@ screens, the lints).
 
 Left: the native machine's IO-88 sends no MIDI out yet; MIDI clock in in the plugin (the host's clock leads there);
 the zones' keys as played are not sent on; channel pressure and poly pressure are not sent.
+
+## 61. THE LOOPER: four loops from the input, locked to the bars (2026-12-12)
+
+The machine recorded into the song already (section 44: an AUDIO track armed, a count-in, punch in and out on bar
+lines, the input's meter, the take saved with the song, the plugin's input bus, the browser's microphone, the native
+machine's capture). What it lacked was the live player's tool: a phrase played once, then played back round the bars
+while more goes over it.
+
+### 61.1 The loops
+
+Four loops (`Looper.h`, `numLoops`), each up to 30 s of stereo at the engine's rate, 16-bit. Their buffers are the
+message thread's, made the first time a loop records (`Studio::loopAct`, `LOOP_BUFFERS`), so a song that never loops
+costs nothing. A loop is EMPTY, ARMED (waiting for the bar), REC, PLAY, DUB (overdubbing) or STOP.
+
+- **REC**: playing, the loop is ARMED and records from the next bar line. Stopped, with no other loop holding audio
+  and no host leading the tempo, it records at once, **free**: PLAY (or DUB, or STOP) closes it, and its length sets the
+  tempo. A bar (16 steps) is the first guess, doubled while the tempo is under 80 BPM and halved while it is 160 or
+  over (to a beat at most), so 2 s is a bar at 120 and 1.4 s half a bar at 85.71. The tempo is held until the song's
+  bpm is written (the studio writes it, `looperTempo`, an undoable song change), and the transport starts on the
+  loop's first bar.
+- **PLAY** on a recording loop closes it at the next bar (PLAY while ARMED: one bar long). A loop's place is the
+  song's, from the bar it started, round its length in steps: a change of tempo is a change of speed, and a loop never
+  drifts from the bars.
+- **OVERDUB** (DUB) adds the input to the loop under it, the loop first multiplied by **FADE** (100%: kept whole; 50%:
+  each pass half as loud under the new one). **UNDO** takes the last layer off (the first time a frame is written in a
+  layer, its old value is kept), **REDO** puts it back; UNDO on the first recording empties the loop, REDO brings it
+  back. One layer deep.
+- **STOP** silences it at the next bar; **CLEAR** empties it at once. **HALF** keeps its first half (a half bar at
+  least), **DOUBLE** makes it twice as long, the second half a copy to overdub. **REVERSE** plays it backwards.
+- **LEVEL** (0..200%) and **THROUGH**: OFF, the loop joins the master's mix after the tracks; a track, it is added to
+  that track's signal before its inserts, so it is heard through the track's inserts, EQ, level and mute.
+- The transport stopped while a first recording runs keeps its whole bars (none: the loop is empty); an overdub
+  stops.
+
+### 61.2 The footswitch
+
+One press cycles the selected loop: EMPTY to REC, REC to PLAY, PLAY to OVERDUB, OVERDUB to PLAY. On the computer's
+keys it is **F2**; from MIDI, a CC (80 when made, any channel, a press when it crosses 64 going up), or the next CC
+moved after **LEARN** (`Live.cpp`, consumed: a track does not also hear it). The loop it works is the one picked (1 to
+4).
+
+### 61.3 KEEP
+
+A loop is the engine's, not the song's: it goes when the machine is closed. **KEEP** makes it a take in the media store
+(`Studio::keepLoop`) and a clip on the AUDIO track in front, at the bar in **KEEP AT**, locked to the tempo (its bpm
+the loop's own), so it saves with the song and its file as any recorded take does (section 44).
+
+### 61.4 The page and the card
+
+- **HI-RES**: LOOPER (no tab; the loop button under OCT by the keyboard opens it, lit while a loop is in use; MIX's
+  tab is lit). The input's meter; a row a loop: its number (the footswitch's when lit), its state and length, where it
+  plays, REC, PLAY, DUB, STOP, UNDO, REDO, HALF, DOUBLE, REVERSE, CLEAR; under them LEVEL, FADE, THROUGH, KEEP. At the
+  top: FOOTSWITCH, LEARN and the CC. KEEP AT at the foot.
+- **LO-RES**: LOOPER, a card of MORE: the meter, FOOTSWITCH, the four loops to pick from, then the loop picked.
+
+The engine's status carries `looper` (`sel`, `cc`, `learn`, and each loop's `state`, `pend`, `frames`, `steps`, `pos`,
+`level`, `fade`, `peak`, `track`, `rev`, `undo`, `redo`, `ready`); the calls are `loop(k, act)`, `loopSet(k, key, v)`,
+`loopSelect`, `loopCc`, `loopLearn`, `loopKeep(k, t, bar)`.
+
+Commands: `loop.pick`, `loop.cycle`, `loop.rec`, `loop.play`, `loop.dub`, `loop.stop`, `loop.undo`, `loop.redo`,
+`loop.clear`, `loop.half`, `loop.double`, `loop.reverse`, `loop.level`, `loop.fade`, `loop.track`, `loop.cc`,
+`loop.learn`, `loop.bar`, `loop.keep`.
+
+Tests: `tests/s88looper.cpp` (a loop recorded on the bars and played back at its place; the footswitch; an overdub sums;
+UNDO and REDO to the sample; FADE; HALF and DOUBLE; REVERSE; at another tempo; CLEAR; one bar; the transport stopped;
+free loops setting the tempo; through the engine: the tempo in the song, a loop heard, through a muted track silent,
+the MIDI footswitch, KEEP as a clip), `tests/ui/looper.js` (the page from the keyboard; a fake microphone into the
+engine: a free loop, played, overdubbed, the layer undone and redone, HALF, DOUBLE, LEVEL; a second loop waiting for
+the bar; the LO-RES card; the lints).
+
+Left: the input is not monitored through the machine (the host's or the computer's monitoring is heard); no
+compensation for the input's latency, so a loop sits late by the audio interface's round trip; loops are not in the
+plugin's saved state (KEEP them); one layer of undo.
+
+## 50. The filter library: 34 types, by group (2026-12-12)
+
+The ISD-88's filter was six types. It is now 34 (and OFF), each a patch's `filter` number; the first seven keep their
+numbers and their code, so every song and every golden renders as before. The new ones live in
+src/stellate88/FilterLib.{h,cpp} (`isd::XFilter`, one per voice in `isd::Filter`); `filterInfo(m)` gives each its
+name, group, slots, loudness table and SHAPE label, and ui/model.js's `M.FILTER_LIB` mirrors it in the same order.
+
+**The knobs.** Every type reads the same four: CUTOFF, RESONANCE, DRIVE (the voice's, before the filter) and a new
+**SHAPE** (`fshape`, 0..127, 64 the middle), which does what the type says it does; its label on the page is the
+type's own (POLES, MORPH, VOWEL ...), and a type without one shows no SHAPE. FILTER SHAPE is a modulation
+destination (group FILTER, appended to the table, so older songs' routes keep their numbers).
+
+**How they are built.** Zero-delay feedback throughout: trapezoidal integrators solved without a unit delay, the
+loop's nonlinearity applied to the solved value so it stays bounded. Coefficients are worked out once a control
+block (16 samples) and glide across it; a change too small to hear jumps. Maths go through the deterministic
+`s88m::` functions, so native and wasm agree to the bit. The old six stay on the SIMD lanes; every new type runs
+on the scalar path.
+
+| group | types (slots) | technique, and SHAPE |
+|---|---|---|
+| CLASSIC | LOW 12, LOW 24, BAND, HIGH, NOTCH (1 each); LOW 6 (1); HIGH 24, BAND 24 (3); PEAK, TILT (1) | the old ZDF types; one pole; two cascaded state-variable stages; a bell (SHAPE: gain, ±18 dB); a tilt about the cutoff (SHAPE: which way) |
+| LADDERS | ACID 24 (6); LADDER 24 (4); DIODE 24 (3); OTA 24 (3); POLE MIX (3) | the 303 ladder; four saturating transistor stages (SHAPE taps 24, 18, 12, 6 dB); the coupled diode ladder solved as a tridiagonal system, with a high-pass in its loop (SHAPE thins the bass); four OTA stages (SHAPE gives back the bass resonance takes); four poles mixed by an eleven-row table (SHAPE: low 24, band, notch, high 24) |
+| STATE VAR | SVF MORPH (2); SVF 24 (3); MULTI 12 (1); CLIP 12 (2); DUAL 12 (3) | a state-variable filter morphing low, notch, high; two in series, low, band, high; a two-pole whose states diodes clip hard; a two-pole whose resonance goes through a high-pass and a diode clip (SHAPE drives the clip); a high-pass into that clipped low-pass (SHAPE sets the high-pass) |
+| CHARACTER | LPG (2); PHASER (3); SLOPE (3) | a low-pass gate: a vactrol that opens fast and closes slowly, the level with it (SHAPE: how much VCA); 2 to 12 allpass stages with saturated feedback; a low-pass of any steepness, 0 to 24 dB an octave, by fractional shelves |
+| VOCAL | VOWEL (2); THROAT (3) | three formants, A E I O U by SHAPE, CUTOFF moving them; four formant peaks in a row, U O I E A |
+| COMB/RESON | COMB +, COMB - (1); FLANGE (1); RESONATOR (2) | a comb tuned to the cutoff, its loop damped and saturated (SHAPE darkens); its negative, odd harmonics; a short delay mixed in either way; four tuned resonators, harmonic, odd, bar, bell, drum by SHAPE |
+| EXPERIMENTAL | FOLD 24 (6); RING 24 (3); CHAOS (3); FM CUT (1); CRUSH 24 (3) | a ladder at 2x with a wavefolder in its feedback; a ladder whose feedback is ring-modulated at a ratio of the cutoff; two filters moving each other's cutoff; the input moving the cutoff at audio rate; a ladder with its states bit-crushed |
+
+**The price.** A voice pays its filter type's slots (section 22.10: Model.cpp `voiceCost`, `M.voiceCost`), measured
+at about 16 ns a slot on the reference machine (`s88filters bench`). The leveller's loudness tables treat the
+ladders as LOW 24 and ACID as ACID (Mix.cpp `loudnessCompDb`).
+
+**The pickers.** HI-RES SOUND's FILTER pop-up and LO-RES's sheet list the types group by group, under a heading
+each (`K.groupRows`: a heading is not a choice, a row maps back to the type's number); SHAPE sits beside CUTOFF and
+RESONANCE.
+
+**MULTIMODE**, a new insert (appended to the inserts, 24 a slot of its type): any type of the library on a whole
+track or group. CUTOFF, RESONANCE, SHAPE, DRIVE as its four settings, MIX as every insert's; its MODE (`mode`,
+0 = LOW 12 .. 33) is the type, chosen by group (`insert.mode`, which FILTER's LOW, BAND and HIGH use too).
+
+Tests: tests/s88filters.cpp (ctest s88filters: every type at five SHAPEs and two RESONANCEs, finite and bounded under
+noise, an impulse and a cutoff thrown every block or moved at audio rate, silent after, the low-passes passing
+100 Hz and cutting 8 kHz, each type's own promise, mono split to stereo exact); tests/ui (the picker's headings and
+its mapping on both screens, MULTIMODE's MODE).

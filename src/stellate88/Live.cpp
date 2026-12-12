@@ -352,6 +352,15 @@ void Engine::handleMidi(const MidiEvent& e) {
     const int type = e.status & 0xF0, ch = (e.status & 15) + 1;
     if (type == 0x90 && e.d2 > 0) { keyDown(ch, e.d1, e.d2); return; }
     if (type == 0x80 || type == 0x90) { keyUp(ch, e.d1, type == 0x80 ? e.d2 : 64); return; } // (its release velocity: a note-on at 0 has none, 64 as MIDI has it)
+    // ---- THE LOOPER's footswitch (section 60): its CC, on any channel, cycles the loop chosen (REC, PLAY, OVERDUB) as it
+    // goes down; it reaches no track. LEARN: the next CC is the footswitch's
+    if (type == 0xB0 && loopLearn && e.d1 != 120 && e.d1 != 121 && e.d1 != 123) { loopCc = e.d1 & 127; loopLearn = false; loopCcVal = e.d2; return; }
+    if (type == 0xB0 && loopCc >= 0 && e.d1 == loopCc) {
+        const bool down = e.d2 >= 64, was = loopCcVal >= 64;
+        loopCcVal = e.d2;
+        if (down && !was) loopAct(loopSel, LA_CYCLE);
+        return;
+    }
     // a key's own pressure: where the key went
     if (type == 0xA0) {
         const KeyRoute& r = keyRoutes[ch][e.d1 & 127];

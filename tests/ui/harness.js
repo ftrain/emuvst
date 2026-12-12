@@ -117,7 +117,7 @@ function boot(opts = {}) {
       case 'chop': return [0, 1000, 2000];
       case 'grabTape': return -1;
       case 'words': case 'lyricSplit': case 'pron': return engWords(cmd, args);
-      default: if (/^audio|^budget$/.test(cmd)) return engWords(cmd, args); return true; // (the AUDIO track's takes: the engine's own store, section 44)
+      default: if (/^audio|^budget$|^loop/.test(cmd)) return engWords(cmd, args); return true; // (the AUDIO track's takes: the engine's own store, section 44; THE LOOPER's loops, 60)
     }
   };
   const T = { playing: false };
@@ -150,6 +150,23 @@ function boot(opts = {}) {
   // every .js file of DMAOS, in every package (ui/os/packages.json), for the lints that read the source
   const osFiles = () => { const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + e.name + '/') : e.name.endsWith('.js') ? [d + e.name] : []); return walk(R + 'os/'); };
   const H = { osFiles, fonts, texts, errors, calls, saved, T, canvas, elements, handlers, winH, listeners, origErr, spy: f => { spy = f; } };
+  // the engine run for secs of audio with a fake microphone (a sine of amp at hz; amp 0: silence), as the worklet runs
+  // it: its looper and its input meter then patched into the screen's status (the rest of the status stays the fake's), a frame drawn
+  H.eng = (cmd, args = []) => engWords(cmd, args); // (a call straight to the engine: its transport, say)
+  H.engAudio = (secs, amp = 0.5, hz = 220) => {
+    const m = eng; if (!m) return null;
+    engWords('audioList', []); // (the song sent first, when it has changed)
+    const n = 128, L = m._s88_in_left() >> 2, R = m._s88_in_right() >> 2;
+    m._s88_input(amp > 0 ? 1 : 0);
+    for (let b = 0, nb = Math.round(secs * 48000 / n); b < nb; ++b) {
+      for (let i = 0; i < n; ++i) { const v = amp * Math.sin(2 * Math.PI * hz * (b * n + i) / 48000); m.HEAPF32[L + i] = v; m.HEAPF32[R + i] = v; }
+      m._s88_process(n);
+    }
+    const st = JSON.parse(m.UTF8ToString(m._s88_status(0)));
+    H.statusPatch = Object.assign(H.statusPatch || {}, { looper: st.looper, audioRec: Object.assign({}, st.audioRec, { media: H.M.audioRec.media }) });
+    H.frames(1); // (the screen reads it)
+    return st;
+  };
   require(R + 'model.js');
   require(R + 'bridge.js');
   window.S88G = undefined;

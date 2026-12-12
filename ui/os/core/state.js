@@ -33,6 +33,7 @@ const SHAPE = {
   // MIDI out and the clock (section 60): the page's tab (0 ZONES, 1 OUT, 2 CLOCK); each port's device (a browser's) and
   // offset (ms), the ports the clock goes to; the clock's source (0 the machine's, 1 MIDI in or the host) and its input
   midi: { tab: 0, out: ['', '', '', ''], offset: [0, 0, 0, 0], clock: [0, 0, 0, 0], src: -1, clockIn: '' },
+  looper: { bar: 1 }, // THE LOOPER (61): the bar KEEP puts a loop on (the loops themselves are the engine's: M.looper)
   zones: { learn: /** @type {{ z: number, end: 'lo' | 'hi', seen: number } | null} */ (null), midi: 0 }, // KEY ZONES (59): the zone end a key sets (LEARN), and the key the engine last said; Web MIDI on
   keys: { held: {}, typed: {} }, // notes held: on the screen's keyboard (by key id) and from the computer's keys
   scrolls: {}, // lists' scroll positions, by list id

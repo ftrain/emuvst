@@ -35,6 +35,7 @@ page moves to `app/` (MIX's are gone). `LO.icons[cmd]` gives a command's choices
 - `lo-vid.js`
 - `lo-course.js`: COURSES, a card of MORE
 - `lo-zones.js`: KEY ZONES, a card of MORE
+- `lo-looper.js`: THE LOOPER, a card of MORE
 - `lo-parity.js`
 
 Uses: everything below it, and hires.

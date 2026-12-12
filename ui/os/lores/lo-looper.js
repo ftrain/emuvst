@@ -1,0 +1,34 @@
+// STELLATE 88: LO-RES LOOPER (docs/STELLATE88.md 60; HI-RES's LOOPER), a card of MORE. The input's level, the
+// FOOTSWITCH and its MIDI CC; the loop picked: its state, where it plays, REC, PLAY, DUB, STOP, UNDO, REDO, HALF,
+// DOUBLE, REVERSE, CLEAR, LEVEL, FADE, the track it plays through, KEEP. The commands: os/app/looper.js.
+(function () {
+'use strict';
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, LO = /** @type {S88LoRes} */ (V.lo), A = window.S88App;
+/** @type {Record<string, Colour>} */
+const COL = { EMPTY: 'g5', ARMED: 'amber', REC: 'rec', DUB: 'rec', PLAY: 'select', STOP: 'g4' };
+const B = (/** @type {string} */ cmd, /** @type {CommandArgs} */ args, /** @type {string} */ label, /** @type {string} */ icon, /** @type {Partial<ButtonOpts>} */ o = {}) => ({ btn: Object.assign({ cmd, args, label, icon }, o) });
+LO.add({ key: 'looper', name: 'LOOPER', icon: 'loop', tab: 'more', hi: 'looper', tip: 'Four loops from the input, locked to the bars',
+  covers: ['loop.pick', 'loop.cycle', 'loop.rec', 'loop.play', 'loop.dub', 'loop.stop', 'loop.undo', 'loop.redo', 'loop.clear', 'loop.half', 'loop.double', 'loop.reverse',
+    'loop.level', 'loop.fade', 'loop.track', 'loop.cc', 'loop.learn', 'loop.bar', 'loop.keep'],
+  draw(r, p) {
+    const b = LO.header(r, p), k = M.looper.sel | 0, l = A.loopOf(k), a = { k };
+    /** @type {LoRows} */
+    const rows = [
+      { h: 12, draw: (x, y, w) => { K.meter(x, y + 3, w, 6, (M.audioRec && M.audioRec.input) || 0, {}); K.region(x, y, w, 12, { id: 'lo.lp.in', tip: 'The input level' }); } },
+      { row: [B('loop.cycle', {}, 'FOOTSWITCH', '', { primary: true, icon: null })] },
+      { row: [0, 1, 2, 3].map(i => B('loop.pick', { k: i }, String(i + 1), '', { icon: null, col: 'select' })) },
+      { head: 'LOOP ' + (k + 1) + ': ' + A.loopWord(l) + (l.steps ? ' · ' + A.loopLen(l) : '') },
+      { h: 10, draw: (x, y, w) => { G.well(x, y + 1, w, 8, 'well'); if (l.frames > 0) G.fill(x + 1, y + 2, Math.max(1, (w - 2) * Math.max(0, Math.min(1, l.pos))), 6, COL[l.state] || 'select');
+        K.region(x, y, w, 10, { id: 'lo.lp.pos', tip: l.frames > 0 ? 'Where it plays' : 'Empty' }); } },
+      { row: [B('loop.rec', a, 'REC', 'rec', { col: 'rec' }), B('loop.play', a, 'PLAY', 'play'), B('loop.dub', a, 'DUB', 'plus'), B('loop.stop', a, 'STOP', 'stop')] },
+      { row: [B('loop.undo', a, 'UNDO', 'undo'), B('loop.redo', a, 'REDO', 'redo'), B('loop.clear', a, 'CLEAR', 'trash')] },
+      { row: [B('loop.half', a, 'HALF', 'ruler'), B('loop.double', a, 'DOUBLE', 'dup'), B('loop.reverse', a, 'REVERSE', 'flip', { col: 'select' })] },
+      { row: [{ num: 'loop.level', args: a, label: 'LEVEL', o: { min: 0, max: 200, fmt: (/** @type {number} */ v) => v + '%' } }, { num: 'loop.fade', args: a, label: 'FADE', o: { min: 0, max: 100, fmt: (/** @type {number} */ v) => v + '%' } }] },
+      { pick: 'loop.track', args: a, label: 'THROUGH' },
+      { row: [{ num: 'loop.bar', label: 'KEEP AT', o: { min: 1, max: 999 } }, B('loop.keep', a, 'KEEP', 'check')] },
+      { head: 'MIDI' },
+      { row: [{ num: 'loop.cc', label: 'CC', o: { min: -1, max: 119, fmt: (/** @type {number} */ v) => (v < 0 ? 'OFF' : String(v)) } }, B('loop.learn', {}, 'LEARN', '', { col: 'amber', icon: null })] },
+    ];
+    LO.form('lo.lp', b, rows);
+  } });
+})();

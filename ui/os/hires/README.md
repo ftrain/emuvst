@@ -35,6 +35,7 @@ not moved to `app/` yet define them here too (the root README says how they move
 - `pages/v-audio.js`
 - `pages/v-memory.js`
 - `pages/v-zones.js`: KEY ZONES, the keyboard split and layered across tracks (no tab: ZONES by the keyboard)
+- `pages/v-looper.js`: THE LOOPER, four loops from the input (no tab: the loop button by the keyboard)
 - `cube.js`
 - `pages/v-voice.js`
 - `pages/v-desk.js`

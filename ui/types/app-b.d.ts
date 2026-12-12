@@ -484,3 +484,11 @@ interface S88AppApi {
   midiSrc(): number; midiSrcNames(): string[]; midiApply(): void;
   midiLock(): { lock: boolean; bpm: number } | null;
 }
+interface S88AppApi {
+  /** THE LOOPER (os/app/looper.js, section 60): loop k as the engine says it */
+  loopOf(k: number): LoopState;
+  /** a loop's state in a word ('PLAY', 'REC>PLAY': waiting for the bar) */
+  loopWord(l: LoopState): string;
+  /** a loop's length in bars or beats ('' when empty) */
+  loopLen(l: LoopState): string;
+}

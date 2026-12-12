@@ -101,7 +101,62 @@ void Engine::runCommand(const Command& c) {
         for (int i = 0; i < numPerformTargets; ++i) if (c.a < 0 || c.a == i) motions[i].on = false;
         break;
     case Command::SetMonitor: monitorMono = (c.a & 1) != 0; break;
+    case Command::Loop: // ---- THE LOOPER (section 60)
+        switch (c.b) {
+        case LOOP_BUFFERS: looper.setBuffers(c.a, c.pcm, long(c.cap)); break;
+        case LOOP_LEVEL: looper.setLevel(c.a, c.x); break;
+        case LOOP_FADE: looper.setFade(c.a, c.x); break;
+        case LOOP_TRACK: looper.setTrack(c.a, c.c); break;
+        case LOOP_SELECT: loopSel = std::clamp(c.a, 0, numLoops - 1); break;
+        case LOOP_CC: loopCc = std::clamp(c.c, -1, 127); loopLearn = false; break;
+        case LOOP_LEARN: loopLearn = c.c != 0; break;
+        default: if (c.b >= 0 && c.b < LA_COUNT) loopAct(c.a, c.b); break;
+        }
+        break;
     }
+}
+
+// THE LOOPER (section 60): loop k told what to do; the transport started when it asks (REC while stopped, a free loop
+// done: at its tempo, held until the song has it)
+void Engine::loopAct(int k, int a) {
+    const bool hostLeads = host.valid && syncToHost.load(std::memory_order_relaxed);
+    const bool start = looper.act(k, a, playing, !playing && !hostLeads, sr);
+    const double t = looper.takeTempo();
+    if (t > 0) { bpmHold = t; bpm = bpmGoal = t; bpmRate = 0; loopTempoOut.store(t); }
+    if ((start || t > 0) && !playing && !hostLeads) play();
+}
+
+// the loops over this block: into their tracks' spans (before the inserts) or the master's share
+void Engine::runLooper(int n, double p0, double sps) {
+    loopMix = false;
+    if (!looper.active()) return;
+    const Song& S = cur->song;
+    std::fill(loopBuf.begin(), loopBuf.end(), 0.f);
+    float* oL[numLoops];
+    float* oR[numLoops];
+    for (int k = 0; k < numLoops; ++k) {
+        const int t = looper.track(k);
+        if (t >= 0 && t < S.nTracks) { oL[k] = &trackBuf[size_t(t * 2 * maxBlock)]; oR[k] = oL[k] + maxBlock; }
+        else { oL[k] = loopBuf.data(); oR[k] = loopBuf.data() + maxBlock; }
+    }
+    Looper::Ctx c;
+    c.playing = playing; c.p0 = p0; c.sps = sps; c.n = n; c.sr = sr;
+    looper.process(c, inL, inR, oL, oR);
+    loopMix = true;
+    const double t = looper.takeTempo(); // (a free loop that filled its buffer)
+    if (t > 0) { bpmHold = t; bpm = bpmGoal = t; bpmRate = 0; loopTempoOut.store(t); loopWantPlay = true; } // (the transport starts with the next block)
+}
+
+bool Engine::loopCopy(int k, std::vector<float>& out, double& steps) const {
+    out.clear();
+    if (k < 0 || k >= numLoops) return false;
+    const Looper::Loop& l = looper.loop(k);
+    out.resize(size_t(std::max(0L, l.len)) * 2);
+    long frames = 0;
+    if (!looper.copy(k, out.data(), l.len, frames)) { out.clear(); return false; }
+    out.resize(size_t(frames) * 2);
+    steps = l.steps;
+    return true;
 }
 
 bool Engine::audioRecDone(size_t& frames, int& track, int& inBar) {
@@ -486,6 +541,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         click = 0;
     }
     { const double t1 = profNowMs(); prof.acc.sends += t1 - tp; tp = t1; }
+    if (loopMix) { const float* lL = loopBuf.data(); const float* lR = lL + maxBlock; for (int i = 0; i < n; ++i) { mainL[i] += lL[i]; mainR[i] += lR[i]; } } // (the loops through no track)
     const float mg = S.master / 100 * float(MASTER_GAIN), mg0 = masterPrev < 0 ? mg : masterPrev, dm = (mg - mg0) / float(n); // (a ramp glides across the block)
     masterPrev = mg;
     for (int i = 0; i < n; ++i) { const float g = mg0 + dm * float(i + 1); mainL[i] *= g; mainR[i] *= g; }
@@ -579,6 +635,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     blockPos = 0;
     Command c;
     while (commands.pop(c)) runCommand(c);
+    if (loopWantPlay) { loopWantPlay = false; if (!playing && !(host.valid && syncToHost.load(std::memory_order_relaxed))) play(); }
 
     // ---- an AUDIO take counted in before the song's first bar (section 44): beats of clicks alone, then the song plays
     if (ar.state == 1 && !playing && ar.countLeft > 0) {
@@ -602,7 +659,9 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     // every echo and synced LFO jumps with it); the host's tempo and the tempo map's bars land exactly
     constexpr double BPM_GLIDE_S = 2.0;
     const bool mapped = mode == 1 && playing && !S.tempo.empty();
-    if (sync || mapped || !playing) { bpm = sync ? std::clamp(host.bpm, 20.0, 400.0) : mapped ? S.bpmAt(S.loop[0] + int(std::floor(std::fmod(pos16, loopLen16) / 16 + 1e-9))) : S.bpm; bpmGoal = bpm; bpmRate = 0; }
+    if (bpmHold > 0 && (sync || std::fabs(S.bpm - bpmHold) < 1e-6)) bpmHold = 0; // (THE LOOPER's tempo: the song has it now)
+    if (bpmHold > 0) { bpm = bpmGoal = bpmHold; bpmRate = 0; }
+    else if (sync || mapped || !playing) { bpm = sync ? std::clamp(host.bpm, 20.0, 400.0) : mapped ? S.bpmAt(S.loop[0] + int(std::floor(std::fmod(pos16, loopLen16) / 16 + 1e-9))) : S.bpm; bpmGoal = bpm; bpmRate = 0; }
     else {
         if (S.bpm != bpmGoal) { bpmGoal = S.bpm; bpmRate = std::fabs(bpmGoal - bpm) / (BPM_GLIDE_S * sr); }
         const double step = bpmRate * double(n);
@@ -725,6 +784,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     }
     renderSpan(pos, n);
     blockPos = n;
+    if (!notesOnly) runLooper(n, p0, sps); // ---- THE LOOPER (section 60): after the voices, before the inserts
     if (playing) pos16 = p1;
     else free16 += n / sps;
     expectedPos = p1;
@@ -831,6 +891,8 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     st.resample = rs.state;
     st.audioRec = ar.state; st.audioRecTrack = ar.state ? ar.track : -1; st.audioRecIn = ar.inBar; st.audioRecFrames = long(ar.len);
     st.inPeak = inPk;
+    looper.status(st.loops);
+    st.loopSel = loopSel; st.loopCc = loopCc; st.loopLearn = loopLearn;
     st.reduction = st.mix.limiterGr;
     o = st;
     sBack = sLatest.exchange(sBack | 4, std::memory_order_acq_rel) & 3;

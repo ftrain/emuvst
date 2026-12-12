@@ -31,7 +31,9 @@ export const icons = {
   // the glint is a pixel decision, not a shape: fix sets single pixels after the drawing
   rec: { is: 'a red lamp: record', 12: P => P.disc(6, 6, 4, 'r').outline(), fix: { 12: [[4, 4, 'W']] } },
   loop: { is: 'an arrow going round: go round again',
-    12: P => art(['............', '......b.....', '..bbbbbb....', '.bbbbbbbb...', '.bb...bb....', '.bb...b..bb.', '.bb......bb.', '.bb......bb.', '.bbbbbbbbbb.', '..bbbbbbbb..', '............', '............'])(P).outline() },
+    12: P => art(['............', '......b.....', '..bbbbbb....', '.bbbbbbbb...', '.bb...bb....', '.bb...b..bb.', '.bb......bb.', '.bb......bb.', '.bbbbbbbbbb.', '..bbbbbbbb..', '............', '............'])(P).outline(),
+    16: P => P.ring(8, 8, 5, 2, 'b', 0, 4.85).poly([[9, 1], [12, 4], [9, 7]], 'b').outline(),
+    32: P => P.ring(16, 17, 11, 4, 'b', 0, 4.85).poly([[17, 3], [26, 9], [17, 15]], 'b').outline() },
   metro: { is: 'a wooden metronome, its arm swinging',
     12: P => art(['............', '.....nn.....', '....nnnn....', '....nnnn....', '...nnnnnn...', '...nnnnnn...', '..nnnnnnnn..', '..nnnnnnnn..', '.nnnnnnnnnn.', '.nnnnnnnnnn.', '............', '............'])(P).outline()
       .rect(5, 3, 2, 5, 'K').rect(4, 5, 4, 3, 'K').line(5, 8, 7, 3, 'W').rect(6, 4, 2, 1, 'J') },
