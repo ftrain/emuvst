@@ -5,6 +5,7 @@ interface S88AppApi {
 interface S88ScreenApi {
   /** DRIVER's drawing, for SOUND and LO-RES (v-driver.js) */
   drv: DriverDraw;
+  chip: Record<string, any>; // CHIP's drawing, for LO-RES (v-chip.js)
   // MOD (v-mod.js)
   /** a route's amount slider in its unit: get, set, range, step and format over the song's amount */
   amtBind(m: Route, k: number): AmtBinding;

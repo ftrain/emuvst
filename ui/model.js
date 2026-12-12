@@ -228,7 +228,49 @@ M.patchCost = p => (p && Array.isArray(p.ops) ? p.ops : []).reduce((a, o) => {
   if (!o || !M.OP_COST[o.type]) return a;
   const n = o.type === 'VOICE' ? Math.min(4, Math.max(1, o.choir || 1)) : M.unisonOf(o);
   return a + M.opCost(o) * n + (o.sync || o.ring ? 1 : 0); // (section 24: sync and ring read another operator, off the SIMD lanes)
-}, 0) + (p && p.drv ? 1 : 0); // (section 24: a driven voice ticks a voice at a time)
+}, 0) + (p && p.drv ? 1 : 0) + (p && p.chip ? 1 : 0); // (section 24: a driven voice ticks a voice at a time; section 63: a chip's too)
+// ---- CHIP (section 63): the engine's chip arithmetic (src/stellate88/Chip.cpp), for the screen's pictures and readouts.
+// tests/chip.test.mjs checks these against tests/chip_cases.json, as the ctest s88chip checks the engine's: the two agree
+M.chip = (() => {
+  const VOL = [0, 0.00794, 0.01122, 0.01585, 0.02239, 0.03162, 0.04467, 0.06310, 0.08913, 0.12589, 0.17783, 0.25119, 0.35481, 0.50119, 0.70795, 1];
+  const DUTY = [0.125, 0.25, 0.5, 0.75];
+  const MASTER = [0, 1789773, 2000000, 4194304, 3579545];
+  /** one tick of a macro: its value at pos, and pos moved on @param {{ v: number[], loop?: number, rel?: number }} m @param {{ pos: number }} s @param {boolean} held */
+  const step = (m, s, held) => {
+    const n = Math.min(64, m.v.length); if (!n) return 0;
+    s.pos = clamp(s.pos | 0, 0, n - 1);
+    const v = m.v[s.pos] | 0, rel = m.rel != null && m.rel >= 0 && m.rel < n ? m.rel : -1, loop = m.loop != null && m.loop >= 0 && m.loop < n ? m.loop : -1;
+    if (held && rel >= 0 && s.pos === rel) { if (loop >= 0 && loop <= rel) s.pos = loop; }
+    else if (s.pos + 1 < n) ++s.pos;
+    else if (loop >= 0 && (rel < 0 || loop > rel)) s.pos = loop;
+    return v;
+  };
+  /** @param {{ v: number[], rel?: number }} m @param {{ pos: number }} s */
+  const release = (m, s) => { const n = Math.min(64, m.v.length); if (m.rel != null && m.rel >= 0 && m.rel < n && s.pos <= m.rel) s.pos = Math.min(m.rel + 1, n - 1); };
+  /** the values a macro plays over n ticks, let go at tick rel (-1 never) @param {{ v: number[], loop?: number, rel?: number }} m @param {number} n @param {number} relAt */
+  const run = (m, n, relAt) => { const s = { pos: 0 }, out = []; let held = true; for (let t = 0; t < n; ++t) { if (t === relAt) { held = false; release(m, s); } out.push(step(m, s, held)); } return out; };
+  /** @param {number} hz @param {number} clock @param {number} voice @param {boolean} [env] */
+  const quantHz = (hz, clock, voice, env) => {
+    if (!(clock > 0) || clock > 4 || !(hz > 0)) return hz;
+    let base = 0, off = 0, lo = 1, hi = 2047;
+    if (env) { base = MASTER[clock] / 256; hi = 65535; }
+    else if (clock === 1) { base = MASTER[1] / (voice === 2 ? 32 : 16); off = 1; lo = 0; }
+    else if (clock === 2) { base = MASTER[2] / 16; hi = 4095; }
+    else if (clock === 3) { base = voice === 3 ? 65536 : 131072; hi = 2048; }
+    else { base = MASTER[4] / 32; hi = 1023; }
+    return base / (clamp(Math.round(base / hz - off), lo, hi) + off);
+  };
+  /** @param {number} lin */
+  const levelIndex = lin => lin > 0 ? clamp(Math.round(15 + 20 * Math.log10(lin) / 3), 0, 15) : 0;
+  /** @param {number} shape @param {number} e */
+  const buzzStep = (shape, e) => {
+    e = Math.max(0, e); const s = Math.floor(e * 16) & 15, cyc = Math.floor(e);
+    return [15 - s, s, cyc & 1 ? s : 15 - s, cyc & 1 ? 15 - s : s, e < 1 ? 15 - s : 0, e < 1 ? s : 0, e < 1 ? 15 - s : 15, e < 1 ? s : 15][clamp(shape | 0, 0, 7)];
+  };
+  /** @param {number} pulse @param {number} tri @param {number} noise */
+  const consoleMix = (pulse, tri, noise) => { const tn = tri / 8227 + noise / 12241; return (pulse > 0 ? 95.88 / (8128 / pulse + 100) : 0) + (tn > 0 ? 159.79 / (1 / tn + 100) : 0); };
+  return { VOL, DUTY, step, release, run, quantHz, levelIndex, buzzStep, consoleMix };
+})();
 // the voice's own parts (section 22.10, as Model.cpp's voiceCost): the filter (its type's slots, M.FILTER_LIB), drive, and
 // each of the DAC's grit; a patch without these fields (an operator priced alone) has none
 M.voiceCost = p => { if (!p) return 0; const f = p.filter || 0; return ((M.FILTER_LIB[f] || M.FILTER_LIB[0])[2]) + ((p.drive || 0) > 0 ? 1 : 0) + (p.bits != null && p.bits < 16 ? 1 : 0) + ((p.rate || 0) > 0 ? 1 : 0) + ((p.crush || 0) > 0 ? 1 : 0) + ((p.age || 0) > 0 ? 1 : 0); };

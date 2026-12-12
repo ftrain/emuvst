@@ -1,0 +1,81 @@
+{
+  "key": "chip",
+  "title": "CHIP",
+  "lead": "CHIP plays a sound the way the old 8-bit and 16-bit sound chips did: macros a tick at a time, and chip voices.",
+  "about": [
+    "A chip belongs to one sound: the track's sound, or on a drum track the pad picked. You reach this page from SOUND, and the SOUND button at the top takes you back.",
+    "The MACROS are five lists of values, one value a tick: ARP, PITCH, VOL, DUTY and NOISE. As a note plays, each steps along its list. A loop point sends it back; a release point holds it there until the key is let go.",
+    "The CHIP VOICES make an operator sound like a chip's channel: a pulse at four duties, a stepped triangle, a wave drawn in 32 steps, the noise, or the buzzer. Without a chip the sound plays as before."
+  ],
+  "areas": [
+    {
+      "name": "THE TOP BAR",
+      "where": "across the top, after the page's name",
+      "text": "The sound's name, then STARTS, which sets the whole chip from a program (MAJOR ARP, DUTY SWEEP, NOISE SNARE, BUZZ BASS and more). Hold AUDITION to hear a note; let go to hear its release. REMOVE takes the chip off. SOUND goes back.",
+      "cmds": ["menu.chipStart", "chip.start", "chip.remove"]
+    },
+    {
+      "name": "NO CHIP YET",
+      "where": "the middle of the page, when the sound has no chip",
+      "text": "ADD A CHIP gives the sound empty macros and no chip voices. STARTS fills them from a program instead.",
+      "cmds": ["chip.add"]
+    },
+    {
+      "name": "MACROS",
+      "where": "the large panel at the left",
+      "text": "A tab for each macro. The one picked is drawn as bars, a tick each: drag across them to draw. The arrow along the top is the loop; the white bar is the release point. The tick a note is on is lit amber. + and - add or drop a tick at the end; CLEAR empties it. A script writes one with chip.set.",
+      "cmds": ["chip.mac", "chip.bar", "chip.tick", "chip.clear", "chip.set"]
+    },
+    {
+      "name": "LOOP, REL, MODE",
+      "where": "under the bars",
+      "text": "LOOP is the tick the macro goes back to at its end (OFF: the last value holds). REL is the release point: a held note waits there, or loops back to LOOP if it comes first; let go, the macro goes on. ARP is REL (semitones) or FIXED (a note); PITCH ADDs cents each tick or SETs them.",
+      "cmds": ["chip.point", "chip.mode"]
+    },
+    {
+      "name": "VOICES",
+      "where": "the panel at the right",
+      "text": "A voice for each operator, A to D: OFF plays it as ever; PULSE, TRI, WAVE, NOISE or BUZZ make it a chip channel with a 4-bit level. CLOCK sets the period register: high notes go out of tune as on the chips. MIX CONSOLE squeezes the voices together. RATE is the ticks a second.",
+      "cmds": ["chip.voice", "chip.value"]
+    },
+    {
+      "name": "WAVE RAM",
+      "where": "the bottom left",
+      "text": "Up to eight waves of 32 steps, 0 to 15. Drag across the bars to draw the one shown; + adds a copy. A WAVE voice plays wave 0, or the one the DUTY macro names each tick.",
+      "cmds": ["chip.wave", "chip.wram"]
+    },
+    {
+      "name": "BUZZER",
+      "where": "the bottom right",
+      "text": "A BUZZ voice plays an envelope over and over, fast enough to be the wave. SHAPE picks it (the saws and triangles repeat, the others run once and hold). RATIO sets its period against the note. SQUARE gates it with a square at the note plus SEMI.",
+      "cmds": ["chip.ratio"]
+    }
+  ],
+  "howto": [
+    {
+      "title": "Fake a chord with a fast arp",
+      "steps": [
+        "On SOUND, open CHIP.",
+        "Open STARTS and choose MAJOR ARP.",
+        "Hold AUDITION to hear one voice play the chord.",
+        "Draw other bars in ARP to change the chord."
+      ]
+    },
+    {
+      "title": "Make a chip snare",
+      "steps": [
+        "Open STARTS and choose NOISE SNARE.",
+        "Look at NOISE: noise for the first ticks, then the tone.",
+        "Draw VOL lower at the end for a shorter hit."
+      ]
+    },
+    {
+      "title": "Hold a note at the release point",
+      "steps": [
+        "Pick VOL and draw a fall over a few ticks.",
+        "Set REL to the tick it should wait on.",
+        "Hold AUDITION: it waits there, and falls when you let go."
+      ]
+    }
+  ]
+}

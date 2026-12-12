@@ -1,0 +1,69 @@
+// STELLATE 88: LO-RES CHIP (spec 63; HI-RES's CHIP, a finger's way). MACROS: a tab each (ARP, PITCH, VOL, DUTY,
+// NOISE), the one picked as bars a finger draws (HI-RES's picture), its ticks added or dropped, its loop and release
+// points and mode, STARTS and AUDITION. VOICES: each operator's chip voice, the clock, the mix, the tick, wave RAM drawn
+// in 32 bars, the buzzer. A sound without a chip gets one, or starts from a program. Its own file.
+(function () {
+'use strict';
+const K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
+if (!LO || !LO.add) return;
+const P = window.S88App.chipParts; // (os/app/chip.js)
+const { MNAME, MODES, VOICES, CLOCKS, RATES, BUZZ, MIXES, STARTS, patchOf, chipOf, macOf, wramOf, liveTick, clamp } = P;
+/** @type {LoBtnCell} */
+const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
+LO.EXCLUDE['sound.toChip'] = "SOUND's HI-RES button: LO-RES has CHIP among MORE's cards";
+LO.EXCLUDE['chip.set'] = "a script's (SPL): a whole macro at once; the bars draw it a tick at a time";
+LO.PATHS = LO.PATHS || {};
+['chip.remove', 'chip.value', 'chip.voice', 'chip.tick', 'chip.set', 'chip.wram', 'chip.wave', 'chip.ratio', 'chip.mode'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['chip.add', {}]]; });
+['chip.bar', 'chip.point', 'chip.clear'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['chip.add', {}], ['chip.tick', { mac: 0, d: 1 }]]; });
+LO.opts['chip.voice'] = () => VOICES.slice();
+LO.SHEETS.chipStarts = () => ({ title: 'START THE CHIP FROM', items: STARTS.map((/** @type {any} */ q) => ({ label: q.name, cmd: 'chip.start', args: { name: q.name } })) });
+
+// ======================================================================= MACROS
+/** @param {Rect} r @param {LoPage} p */
+function macros(r, p) {
+  const b = LO.header(r, p), c = C.ctx(), ch = chipOf(c), rows = [];
+  if (!ch) {
+    rows.push({ text: (patchOf(c).name || 'THIS SOUND') + ' HAS NO CHIP', col: 'ink' });
+    rows.push({ text: 'MACROS AND CHIP VOICES, A TICK AT A TIME', col: 'g4' });
+    rows.push(B('chip.add', {}, 'ADD A CHIP', 'plus'));
+    rows.push({ head: 'OR START FROM A PROGRAM' });
+    for (let i = 0; i < STARTS.length; i += 2) rows.push({ row: STARTS.slice(i, i + 2).map((/** @type {any} */ q) => B('chip.start', { name: q.name }, q.name, 'star')) });
+    return LO.form('lo.chip.none', b, rows);
+  }
+  const k = clamp(U.chip.mac | 0, 0, 4), m = macOf(c, k), tick = liveTick(c);
+  rows.push({ row: MNAME.map((/** @type {string} */ n, /** @type {number} */ q) => B('chip.mac', { mac: q }, n, null, { on: k === q, col: 'select' })).concat([B('sound.audition', {}, '', 'speaker', { w: 30, hold: (/** @type {boolean} */ on) => C.exec('sound.audition', { on }), on: !!U.drv.held, col: 'amber', ink: 'ink' })]) });
+  rows.push({ h: 96, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => V.chip.bars(ch, k, x, y, w, h, { id: 'lo.chip.bars', tick, small: w < 200 }) });
+  rows.push({ row: [B('chip.tick', { mac: k, d: 1 }, 'TICK', 'plus'), B('chip.tick', { mac: k, d: -1 }, '', 'del', { w: 30 }), B('chip.clear', { mac: k }, '', 'init', { w: 30 })] });
+  if (m.v.length) rows.push({ h: 34, row: [{ num: 'chip.point', args: { mac: k, key: 'loop' }, label: 'LOOP' }, { num: 'chip.point', args: { mac: k, key: 'rel' }, label: 'REL' }] });
+  if (k < 2) rows.push(B('chip.mode', { mac: k, value: (m.mode | 0) ? 0 : 1 }, MODES[k][m.mode | 0], null, { tip: 'Tap for ' + MODES[k][(m.mode | 0) ? 0 : 1] }));
+  rows.push({ head: 'START AGAIN FROM' });
+  rows.push(B('lo.sheet', { kind: 'chipStarts' }, 'STARTS', 'star'));
+  LO.form('lo.chip.m', b, rows);
+}
+
+// ======================================================================= VOICES
+/** @param {Rect} r @param {LoPage} p */
+function voices(r, p) {
+  const b = LO.header(r, p), c = C.ctx(), ch = chipOf(c), rows = [];
+  if (!ch) { LO.form('lo.chip.v0', b, [{ text: 'NO CHIP YET', col: 'ink' }, B('chip.add', {}, 'ADD A CHIP', 'plus')]); return; }
+  rows.push({ head: 'VOICES' });
+  for (let q = 0; q < 4; ++q) rows.push({ row: [{ label: 'ABCD'[q], w: 20 }, { pick: 'chip.voice', args: { k: q }, label: 'VOICE', opts: VOICES }] });
+  rows.push({ h: 34, row: [{ pick: 'chip.value', args: { key: 'clock' }, label: 'CLOCK', opts: CLOCKS }, { pick: 'chip.value', args: { key: 'mix' }, label: 'MIX', opts: MIXES }] });
+  rows.push({ h: 34, row: [{ pick: 'chip.value', args: { key: 'rate' }, label: 'RATE', opts: RATES }, { num: 'chip.value', args: { key: 'sync' }, label: 'A 16TH' }] });
+  rows.push({ head: 'WAVE RAM' });
+  rows.push({ row: Array.from({ length: Math.min(8, wramOf(c).length + 1) }, (_, q) => B('chip.wave', { w: q }, q >= wramOf(c).length ? '+' : String(q), null, { col: 'select' })) });
+  rows.push({ h: 64, draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => V.chip.waveBars(ch, x, y, w, h, 'lo.chip.wram') });
+  rows.push({ head: 'BUZZER' });
+  rows.push({ h: 34, row: [{ pick: 'chip.value', args: { key: 'buzz' }, label: 'SHAPE', opts: BUZZ }, { num: 'chip.ratio', args: {}, label: 'RATIO' }] });
+  rows.push({ h: 34, row: [{ num: 'chip.value', args: { key: 'sq' }, label: 'SQUARE' }, { num: 'chip.value', args: { key: 'semi' }, label: 'SEMI' }] });
+  rows.push(B('chip.remove', {}, 'REMOVE THE CHIP', 'del'));
+  LO.form('lo.chip.v', b, rows);
+  void K;
+}
+
+LO.add({ key: 'chip', name: 'CHIP', icon: 'driver', tab: 'more', hi: 'chip', tip: 'Chip voices and macros, a tick at a time',
+  views: [{ key: 'macros', name: 'MACROS', covers: ['chip.add', 'chip.start', 'chip.mac', 'chip.bar', 'chip.tick', 'chip.point', 'chip.mode', 'chip.clear', 'sound.audition', 'lo.sheet'] },
+    { key: 'voices', name: 'VOICES', covers: ['chip.voice', 'chip.value', 'chip.ratio', 'chip.wave', 'chip.wram', 'chip.remove'] }],
+  draw(r, p) { if (LO.viewOf('chip') === 'voices') voices(r, p); else macros(r, p); } });
+LO.FEATURES.chip = { 'the tick playing': 'chip' };
+})();

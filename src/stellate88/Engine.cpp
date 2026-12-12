@@ -800,6 +800,18 @@ void Engine::voiceStatus(int t, float decay) {
             st.drvPw[t] = v.drv.pw < 0 ? -1 : int(std::lround(v.drv.pw));
         }
     }
+    // ---- CHIP (section 63): the ticks its newest sounding chip voice has run (the screen's cursor), and its pad
+    st.chipTick[t] = -1;
+    {
+        uint64_t newest = 0;
+        for (int i = 0; i < numVoices; ++i) {
+            const Voice& v = voices[size_t(t * numVoices + i)];
+            if (!v.on || !v.chip.on || v.age <= newest) continue;
+            newest = v.age;
+            st.chipTick[t] = v.chip.tick;
+            st.chipPad[t] = v.pad;
+        }
+    }
     // the TABLE operator's place: on the most recent voice, else where the patch puts it
     st.tableOn[t] = false;
     if (cur == nullptr || t >= cur->song.nTracks) return;

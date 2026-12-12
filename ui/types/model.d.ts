@@ -171,6 +171,9 @@ interface S88Model {
   MAX_PROGRAMS: number;
   opCost(o: { type: string; wave?: number } | null | undefined): number;
   patchCost(p: Partial<Patch> | null | undefined): number;
+  /** CHIP (section 63): the engine's chip arithmetic (Chip.cpp) */
+  chip: { VOL: number[]; DUTY: number[]; step(m: any, s: { pos: number }, held: boolean): number; release(m: any, s: { pos: number }): void; run(m: any, n: number, relAt: number): number[];
+    quantHz(hz: number, clock: number, voice: number, env?: boolean): number; levelIndex(lin: number): number; buzzStep(shape: number, e: number): number; consoleMix(p: number, t: number, n: number): number };
   /** the voice's own parts' slots: its filter, drive and the DAC's grit (section 22.10) */
   voiceCost(p: Partial<Patch> | null | undefined): number;
   PANMODES: string[]; RRMODES: string[]; DIVS: string[]; CONDS: string[];

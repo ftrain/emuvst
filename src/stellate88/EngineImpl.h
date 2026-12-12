@@ -2,6 +2,7 @@
 // ISD-88 voices). Internal: nothing outside the engine includes this.
 #pragma once
 #include "Antialias.h"
+#include "ChipVoice.h"
 #include "Drums.h"
 #include "Engine.h"
 #include "Filter.h"
@@ -185,6 +186,7 @@ struct Engine::Voice {
     float gxM[Track::maxGen] = {}, gxN[Track::maxGen] = {}, glM[Track::maxGen] = {}, glN[Track::maxGen] = {};
     float lfoAmt[4] = { 1, 1, 1, 1 };
     DrvState drv; // ---- the music driver (section 24)
+    ChipState chip; // ---- CHIP (section 63): its macros and chip voices
     Memo mMenv, mNote, mFc, mLfo[4]; // the control block's repeated maths // left and right have differed this note (until then the chain after the operators runs once)
 };
 

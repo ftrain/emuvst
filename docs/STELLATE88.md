@@ -9003,3 +9003,66 @@ round trip; mu-law and 8-bit; XFADE: no step at the turn over 1.6 times a tone's
 power on noise; FIR ECHO's impulse response (each tap at 64 ms + k frames), the feedback's second pass (the taps through
 themselves), INVERT, 48 kHz; in the engine, a song without INTERP the same as CUBIC sample for sample, the others
 different, CODEC and XFADE copies played. `s88golden` unchanged. tests/ui: the vintage commands on both screens.
+
+## 63. CHIP: macros, chip voices, the buzzer, the console mix (2026-12-12)
+
+A sound can carry a **chip** (`patch.chip`, a pad's on a kit): five tracker tables ticking at a fixed rate, and up to
+four operators played as the 8-bit and 16-bit chips played them. It sits beside the DRIVER (section 24): both can be on
+one sound; the driver's tables tick first. Code: Chip.h/Chip.cpp (the data, the tables, the period register, the
+mix), ChipVoice.h (the voice side, run from Synth.cpp), `M.chip` in model.js (the same maths for the screens).
+
+**The data.** `chip: {rate, sync, voice[4], clock, mix, buzz, ratio, sq, semi, wram, arp, pitch, vol, duty, noise}`.
+`rate`: 0 = 50 ticks a second, 1 = 60, 2 = 100, 3 = 200, 4 = with the tempo (`sync` ticks a sixteenth, 1..48).
+A table is `{v: [..64 values], loop, rel, mode}`, loop and rel -1 for none:
+
+| table | values | what a tick does |
+|---|---|---|
+| ARP | -96..127 | semitones over the note; `mode` 1: a MIDI note of its own |
+| PITCH | ±4800 cents | `mode` 0: added up tick by tick (a slide); 1: the offset itself |
+| VOL | 0..15 | the level, 3 dB a step on a log table, 0 silent |
+| DUTY | 0..7 | PULSE: the duty, 12.5, 25, 50, 75%; WAVE: which wave RAM; BUZZ: the buzzer's shape |
+| NOISE | 0..2 | the noise voice's mode: as the voice says, LONG, SHORT |
+
+**Loop and release.** A table steps once a tick. Held, it stops at its release point; if its loop is at or before
+the release it goes round the loop there instead. At the end it goes back to the loop (when the loop is past the
+release, or there is none), or holds its last value. On the key's release it jumps past the release point and plays
+on. The ticks are counted in samples: renderVoice cuts its block at each one, so a table lands on the same sample
+at any block size (tests/s88chip.cpp measures it).
+
+**The chip voices** (`voice[k]`, an OSC operator each; the operator's level goes onto the 4-bit table):
+PULSE (four duties, band-limited edges, DC taken out), TRI (a 32-step 4-bit triangle), WAVE (32 steps of 4 bits from
+the wave RAM, up to eight waves), NOISE (a 15-bit LFSR: LONG its full sequence, SHORT its 93-step loop, which is
+tuned and metallic), BUZZ (below). The 5-bit LFSR noise stays the METAL wave; LOOP NOISE and DIGITAL are the 15-bit
+LFSR as waves of any operator.
+
+**The period register** (`clock`): FREE leaves the pitch alone. CONSOLE, BUZZER, HANDHELD and PSG put the note's
+frequency onto the nearest a period register of that kind can make: a master clock divided by an integer period,
+each with its own range. High notes go out of tune as they did; low ones stop at the register's end.
+
+**The buzzer** (BUZZ): the hardware envelope repeated at audio rate as the wave. Eight shapes: SAW DN, SAW UP,
+TRI DN, TRI UP, then the four that play once a note: DN ONCE and UP ONCE fall silent after, DN HOLD and UP HOLD
+stay at the top. Its period is the
+note's (quantised on the BUZZER register's envelope divider) times `ratio` (1/8..8). `sq` (0..100) mixes in the
+square that gated it, at the note plus `semi` semitones: 100 is the chip, the square and the envelope together.
+
+**The console mix** (`mix` 1): the voices don't add. PULSE and BUZZ go through one non-linear DAC, TRI, NOISE and
+WAVE through the other, with the old console's curves (95.88 / (8128 / x + 100) and 159.79 / (1 / x + 100)),
+then a high-pass at 20 Hz. Loud chords squeeze; the triangle ducks under the noise.
+
+**SPL.** `chip.set {mac, v, loop, rel, mode}` writes a table from a script (a builtin like every command). The
+preset words (ui/spl/presets.spl) are `macro(values, loop, rel)` and `chip_of({...})`, which fills a chip's defaults.
+The factory has 15 CHIP patches (ui/spl/presets/patches/chip.spl) and CHIP VOICE KIT (kits/chip.spl).
+
+**The screens.** SOUND's CHIP opens the CHIP page (HI-RES): the five tables as bars drawn by dragging, a table's
+length, LOOP and REL, its MODE and CLEAR, the playing tick lit from the engine (status `chipTick`); the four voices,
+CLOCK, MIX, RATE and ticks a sixteenth; the wave RAM drawn the same way; the buzzer's shape, ratio and square.
+STARTS gives nine programs (arps, a duty sweep, a fade, a snare, a tom, a buzz bass, a wave bass, a vibrato).
+LO-RES: CHIP is a card of MORE with two views, MACROS and VOICES. The manual's chapter is ui/manual/chip.json.
+
+**The price.** A chip adds one slot to the patch's cost; a sound with a chip leaves the SIMD lanes for the scalar
+path (VoiceSimd.cpp), so the voices of every other sound render as before, the goldens unchanged.
+
+Tests: tests/s88chip.cpp (ctest s88chip: tick timing at 50, 60 and with the tempo to the sample, loop and release,
+the duties measured, the 4-bit levels 3 dB apart, the short noise repeating at 93 steps and the long not, the
+buzzer's period at ratios 1, 2 and 0.5, the period registers' pitches, the console mix), tests/chip.test.mjs (the
+same cases, tests/chip_cases.json, in model.js: the screens and the engine agree), tests/ui (`chip:`, both screens).

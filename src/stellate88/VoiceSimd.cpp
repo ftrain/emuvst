@@ -24,6 +24,7 @@ using namespace eng;
 bool groupable(const Patch& P) {
     if (P.filter >= isd::FILTER_ACID) return false; // (ACID 24 and the library's types: the reference)
     if (P.drv.on) return false; // (section 24: a driver's voices tick on their own, and run the reference)
+    if (P.chip.on) return false; // (section 63: so do a chip's)
     for (const Op& o : P.ops) {
         if (o.sync || o.ring) return false; // (the chip tricks read another operator's phase sample by sample)
         if (o.liveProg >= 0) return false;  // (52, LIVE: a design run per voice, sample by sample)
