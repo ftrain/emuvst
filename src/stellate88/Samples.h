@@ -76,5 +76,8 @@ struct Bank {
 
 // Points every SAMPLE operator that names a library group at a sample of it.
 void resolveSamples(Song& s, const Bank& b);
+// (62.5) The song's moved loops (song.sampleLoops) put on its copy of the bank: a library sample of that name loops there.
+// Before resolveSamples, so CODEC and XFADE copy the moved loop.
+void applySampleLoops(const Song& s, Bank& b);
 
 } // namespace s88

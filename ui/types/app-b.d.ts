@@ -171,6 +171,8 @@ interface S88AppApi {
   /** the zone the waveform shows (and CHOP chops), -1 none */
   sampleZoneShown(): number; // (sample.js)
   useSample(g: SampleGroup | null | undefined): boolean; // (sample.js)
+  /** a sample's loop as this song plays it: a library sample's moved one (song.sampleLoops, 62.5), else its own; -1 none */
+  sampleLoopOf(s: { name?: string; user?: boolean; loop?: number | null; loopEnd?: number | null } | null | undefined): { loop: number; loopEnd: number }; // (sample.js)
   band: BandList; // (genres.js)
   bandBuild(name: string): Promise<void>; // (genres.js)
   bandMake(name: string, seed: number): Promise<SongData>; // (genres.js)

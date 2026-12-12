@@ -1481,6 +1481,12 @@ Song songFromJson(const Json& j0) {
     }
     // the words: the song's own pronunciations, then each track's notes (an older song's lyric put onto them first)
     if (j["pron"].isObject()) for (const auto& kv : j["pron"].members()) if (kv.second.isString() && s.pron.size() < 4096) s.pron[cleanWord(kv.first)] = kv.second.str();
+    if (j["sampleLoops"].isObject()) for (const auto& kv : j["sampleLoops"].members()) { // (62.5) library loops moved for this song
+        const Json& v = kv.second;
+        if (!v.isArray() || v.size() < 2 || s.sampleLoops.size() >= 1024) continue;
+        const int a = int(v[0].integer(-1)), b = int(v[1].integer(-1));
+        if (a >= 0 && b - a >= 8) s.sampleLoops[kv.first] = { a, b };
+    }
     for (int t = 0; t < numTracks; ++t) { Track& tr = s.tracks[size_t(t)]; flowLyric(tr, s, t); prepareWords(tr, s); }
     const Json& pf = j["perform"];
     if (pf.isObject()) {

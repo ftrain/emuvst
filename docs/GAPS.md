@@ -76,8 +76,8 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 
 ## Samples and vintage
 
-- **An ERA applies only when picked**, not on import. Close: an import setting.
-- **A library sample's loop cannot be moved**, so the finder only shows points. Close: a per-song loop override.
+- ~~**An ERA applies only when picked**, not on import.~~ Done (62.5: IMPORT ERA).
+- ~~**A library sample's loop cannot be moved**, so the finder only shows points.~~ Done (62.5: `song.sampleLoops`).
 
 ## Library ports
 

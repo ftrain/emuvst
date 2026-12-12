@@ -213,6 +213,17 @@ int Bank::findGroup(const std::string& g) const {
     return -1;
 }
 
+void applySampleLoops(const Song& s, Bank& b) {
+    if (s.sampleLoops.empty()) return;
+    for (auto& sm : b.samples) {
+        if (sm.user) continue;
+        const auto it = s.sampleLoops.find(sm.name);
+        if (it == s.sampleLoops.end()) continue;
+        const int len = int(sm.length()), a = it->second[0], e = std::min(it->second[1], len);
+        if (a >= 0 && e - a >= 8) { sm.loop = a; sm.loopEnd = e; }
+    }
+}
+
 void resolveSamples(Song& s, const Bank& b) {
     auto fix = [&](Op& o) {
         if ((o.type != OP_SAMPLE && o.type < OP_PHYS) || o.sampleName.empty()) return; // (the kinds of section 57 that take a sample name it as a SAMPLE does)

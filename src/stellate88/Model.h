@@ -791,6 +791,7 @@ struct Song {
     MachineSettings machine;     // the converter (section 20)
     RemixSettings remix;         // ---- DSP-88 REMIX
     std::map<std::string, std::string> pron; // the song's own pronunciations: a word to ARPAbet (song.pron)
+    std::map<std::string, std::array<int, 2>> sampleLoops; // (62.5) a library sample's loop moved for this song: its name to [start, end)
     std::array<KeyZone, maxZones> zones; // KEY ZONES (section 59): the first nZones are the song's
     int nZones = 0;
 };

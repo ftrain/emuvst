@@ -407,6 +407,7 @@ module.exports = (H, assert) => {
       pick('sample.codec'); row('ADPCM 4'); assert.strictEqual(op().codec, 2, 'CODEC ADPCM 4');
       assert(K.hits.some(q => q.cmd === 'op.value' && q.args && q.args.key === 'xfade'), 'XFADE');
       pick('sample.loopFind'); assert(await H.until(() => (U.sample.loops || []).length > 0), 'FIND LOOP found points');
+      pick('sample.importEra'); row('12-BIT SAMPLER'); assert.strictEqual(M.song.importEra, 4, 'IMPORT ERA by a finger');
       while (V.inserts(M.song.tracks[t]).length) C.exec('insert.remove', { t, slot: 0 });
       C.exec('insert.add', { t, type: 'FIR ECHO' }); U.mix.slot = 0;
       tapId('lo.tab.mix'); view('mix', 'inserts'); H.frames(1);

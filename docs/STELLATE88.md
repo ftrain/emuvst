@@ -9065,8 +9065,7 @@ the settings match.
 **The loop finder** (FIND LOOP, `S88App.loopFind`): upward zero crossings within a 64th of the sample (at least 256
 frames) of the loop's start and of its end (none: 30% in, and the end), 40 of each nearest; each pair scored by the
 difference of the 64 frames around them over their power; the best four. On your own sample the best goes on at once
-(`sampleZone`, its loop) and NEXT LOOP puts on the next; a library sample's loop stays as recorded (the finder shows its
-points). The waveform shades the loop, the XFADE before its end in amber, and ticks the points found (the one on, white).
+(`sampleZone`, its loop) and NEXT LOOP puts on the next; a library sample's moves for the song (62.5). The waveform shades the loop, the XFADE before its end in amber, and ticks the points found (the one on, white).
 
 **FIR ECHO**, a track insert (src/stellate88/FirEcho.h, appended after MULTIMODE): the console chip's echo. One line;
 what comes back out of it goes through an 8-tap FIR whose taps sit a 32 kHz frame apart (as the chip ran, at any
@@ -9081,7 +9080,19 @@ HOLLOW (a band-pass: a pipe's ring). Moving a tap (`insert.fir`) makes them OWN.
 **The screens.** HI-RES SAMPLE: under CHOP, ERA, INTERP, CODEC and XFADE, then FIND LOOP and NEXT LOOP. LO-RES SAMPLE:
 a VINTAGE view (the wave with its loop, the same controls). MIX's insert editor on both: a FIR ECHO's eight TAPS.
 
-**Not done:** ERA on import (it is a setting, set after); a library sample's loop moved (its loops are the ROM's).
+### 62.5 IMPORT ERA and a library loop moved for the song
+
+**IMPORT ERA** (`sample.importEra`, `song.importEra`: 0 NONE, 1..4 the ERAS in order): the era an imported sample takes as
+it goes on. USE (and PLAY) put a user sample on the operator or pad with the era's settings, as ERA would; a library
+sample goes on as it is. It is the song's, kept and undone with it. HI-RES SAMPLE: beside FIND LOOP and NEXT LOOP.
+LO-RES SAMPLE: VINTAGE's last row.
+
+**A library loop moved** (`song.sampleLoops`: a sample's name to [start, end), frames at its own rate). FIND LOOP and
+NEXT LOOP on a library sample write it, not the ROM. The engine puts it on the song's copy of the bank
+(`applySampleLoops`, src/stellate88/Samples.cpp, before `resolveSamples`, so CODEC and XFADE copy the moved loop); the
+machine's bank keeps the recorded one. A user sample's name in it is passed over (its loop moves in the RAM:
+`sampleZone`). A loop shorter than 8 frames, or not ascending, is dropped; the end is clamped to the sample. The waveform
+draws the loop the song plays (`S88App.sampleLoopOf`), and the finder starts from it.
 
 Tests: `s88vintage` (ctest): NONE, LINEAR, CUBIC and GAUSS against values worked out by hand, GAUSS's table against the
 bell and summing to 2048; BLOCK decoding hand-built blocks (filter 0, a shift of 12, each predictor's integers, filter 1's
@@ -9089,7 +9100,9 @@ decay, a shift past 12, the 15-bit wrap) and a round trip of two tones; ADPCM de
 round trip; mu-law and 8-bit; XFADE: no step at the turn over 1.6 times a tone's own where there was one of nine, equal
 power on noise; FIR ECHO's impulse response (each tap at 64 ms + k frames), the feedback's second pass (the taps through
 themselves), INVERT, 48 kHz; in the engine, a song without INTERP the same as CUBIC sample for sample, the others
-different, CODEC and XFADE copies played. `s88golden` unchanged. tests/ui: the vintage commands on both screens.
+different, CODEC and XFADE copies played; `sampleLoops` moving a library sample's loop on the song's bank only, not a
+user sample's, heard, another name changing nothing. `s88golden` unchanged. tests/ui: the vintage commands on both
+screens, the library loop moved into the song, IMPORT ERA on a user sample and not a library one.
 
 ## 63. CHIP: macros, chip voices, the buzzer, the console mix (2026-12-12)
 
