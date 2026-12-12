@@ -191,7 +191,7 @@ vid.KNOBS = {
   // (43.16) the rest of them
   CYCLE: [
     { label: 'RINGS', max: 16, lo: 1, hi: 10, tip: 'How many times the colours go round, centre to edge', fmt: OWN },
-    { label: 'SHAPE', opts: ['RINGS', 'SPIRAL', 'DIAMOND', 'SQUARE', 'WAVES', 'PLASMA'], tip: 'The shape the colours run in. PLASMA: a plasma drawn once, the colours turning through it' },
+    { label: 'SHAPE', opts: ['RINGS', 'SPIRAL', 'DIAMOND', 'SQUARE', 'WAVES', 'PLASMA'], tip: 'The shape the colours run in. PLASMA: a plasma they turn through' },
     { label: 'PALETTE', opts: vid.PALETTES, tip: 'Its colours: the seed\'s own, or one of the named' },
     { label: 'DRIFT', max: 255, lo: 0, hi: 255, tip: 'The centre wandering about the screen', fmt: OFF },
     { label: 'BANDS', max: 32, lo: 2, hi: 16, tip: 'The colours in hard steps, this many. OFF is smooth', fmt: OFF }],

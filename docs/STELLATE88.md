@@ -7667,28 +7667,28 @@ two impulses (`irs`: `[name, secs]`, at most 50 ms each). The instructions, one 
 
 | Instruction | Does | Cycles a sample (256 / 512 / 1024 / 2048) |
 |---|---|---|
-| FFT F d, B a | B a's spectrum, Hann-windowed, a new one every quarter frame | 72 / 78 / 88 / 96 |
-| IFFT B d, F a | F a heard again: Hann, overlap-added (gain 1 / 1.5N), exactly a frame late | 94 / 100 / 108 / 116 |
+| FFT F d, B a | B a's spectrum, Hann-windowed, a new one every quarter frame | 80 / 86 / 96 / 108 |
+| IFFT B d, F a | F a heard again: Hann, overlap-added (gain 1 / 1.5N), exactly a frame late | 104 / 110 / 118 / 132 |
 | FBAND F d, F a, K b | the bins from K b Hz to K b+1 Hz times K b+2, the rest times K b+3 | 4 |
-| FCURVE F d, F a, B b | each bin times B b's chunk, spread by the fourth root of frequency (0..16) | 22 |
-| FFREEZE F d, F a, K b | while K b > 0.5: the levels held, each bin's phase turning on as it did | 14 |
-| FBLUR F d, F a, K b | each bin's level smoothed over the hops (0..0.999) | 10 |
+| FCURVE F d, F a, B b | each bin times B b's chunk, spread by the fourth root of frequency (0..16) | 26 |
+| FFREEZE F d, F a, K b | while K b > 0.5: the levels held, each bin's phase turning on as it did | 16 |
+| FBLUR F d, F a, K b | each bin's level smoothed over the hops (0..0.999) | 12 |
 | FSHIFT F d, F a, K b | moved K b bins, the phases kept in step (i to the shift times the hop) | 8 |
-| FMORPH F d, F a, K b, imm | toward F imm: the levels by K b, the phases by K b+1 | 50 |
-| FKEEP F d, F a, K b | the K b loudest bins, the rest silent | 56 |
+| FMORPH F d, F a, K b, imm | toward F imm: the levels by K b, the phases by K b+1 | 56 |
+| FKEEP F d, F a, K b | the K b loudest bins, the rest silent | 62 |
 | FROBOT F d, F a, imm | imm 0 every phase 0 (a robot at the hop's pitch); 1 every phase at random (a whisper) | 24 |
-| FVOCODE F d, F a, K b, imm | F a flattened, then shaped by F imm's envelope (box-smoothed over K b bins): a spectral vocoder | 18 |
+| FVOCODE F d, F a, K b, imm | F a flattened, then shaped by F imm's envelope (box-smoothed over K b bins): a spectral vocoder | 20 |
 | CONV B d, B a, imm | through impulse imm: 64 points directly, the rest in partitions of 64; none late | 40 + 70 + 3 a partition |
 
 The prices are measured (tests/s88micro.cpp prints them beside these, against BQ's 10): an FFT's work happens once a
 hop and is charged a sample, so a frame of N costs about 2 log2 N butterflies a sample; a bin instruction does N/2+1
-bins a hop of N/4, about two a sample at any size. A plain FFT to IFFT costs 166 cycles at 256, 212 at 2048. CONV
+bins a hop of N/4, about two a sample at any size. A plain FFT to IFFT costs 184 cycles at 256, 240 at 2048 (each price at least 1.1 times the best of six
+measured runs, 2026-12-12). CONV
 costs 119 at 5 ms, 152 at 20, 221 at 50. The verifier refuses a spectrum read before it is made, made twice, heard
 by two IFFTs, spectra of two sizes, a flag on a frame instruction, and an impulse over 50 ms.
 
 Latency: a program with an IFFT is a frame late (`Prog::latency`, `Machine::latency()`, `verify(...).latency` in the
-core). The engine has no per-track delay compensation; only the master's latency goes to the host, so a spectral
-insert on one track lands a frame behind the others (43 ms at 2048). Choose a smaller frame where timing matters.
+core). The PDC (section 69) holds the other tracks back to meet it, and tells the host.
 
 Impulses: a sample by its name (found off the audio thread, `resolveSamples`; none found plays silence), or the
 factory's, made at the engine's rate by technique, energy 1, the right channel a little apart: HOLLOW ROOM (14 early

@@ -199,8 +199,8 @@
     return '';
   }
   // the prices (MicroFrame.cpp FRAME_PRICE, convPrice): cycles a sample at 256, 512, 1024, 2048
-  const PRICE = /** @type {Record<string, number[]>} */ ({ FFT: [72, 78, 88, 96], IFFT: [94, 100, 108, 116], FBAND: [4, 4, 4, 4], FCURVE: [22, 22, 22, 22], FFREEZE: [14, 14, 14, 14], FBLUR: [10, 10, 10, 10],
-    FSHIFT: [8, 8, 8, 8], FMORPH: [50, 50, 50, 50], FKEEP: [56, 56, 56, 56], FROBOT: [24, 24, 24, 24], FVOCODE: [18, 18, 18, 18] });
+  const PRICE = /** @type {Record<string, number[]>} */ ({ FFT: [80, 86, 96, 108], IFFT: [104, 110, 118, 132], FBAND: [4, 4, 4, 4], FCURVE: [26, 26, 26, 26], FFREEZE: [16, 16, 16, 16], FBLUR: [12, 12, 12, 12],
+    FSHIFT: [8, 8, 8, 8], FMORPH: [56, 56, 56, 56], FKEEP: [62, 62, 62, 62], FROBOT: [24, 24, 24, 24], FVOCODE: [20, 20, 20, 20] });
   const convPrice = (/** @type {number} */ secs) => { const len = Math.floor(secs * 48000), K = len > CONV_HEAD ? Math.floor((len - CONV_HEAD + CONV_HEAD - 1) / CONV_HEAD) : 0; return 40 + (K > 0 ? 70 + 3 * K : 0); };
   const writesFrame = (/** @type {string} */ op) => op === 'FFT' || (op !== 'IFFT' && op !== 'CONV' && isFrameOp(op));
   /** an instruction's checks and price: { cost } or { error } @param {any} p @param {[string, number, number, number, number, number][]} code its code, each [name, d, a, b, imm, f] @param {number} at */

@@ -412,18 +412,18 @@ std::string verifyFrames(const Prog& p) {
 // frame of N on a hop of N/4 comes to about 2 log2 N butterflies a sample. A bin instruction works on N/2 + 1 bins a
 // hop of N/4, about two bins a sample at any size
 namespace {
-const int FRAME_PRICE[CONV - FFT][4] = {
-    { 72, 78, 88, 96 },   // FFT: the window, the transform (measured 70, 74, 95, 95)
-    { 94, 100, 108, 116 }, // IFFT: the transform, the window, the overlap-add (94, 100, 109, 114)
+const int FRAME_PRICE[CONV - FFT][4] = { // (each at least 1.1 times its best of six runs of s88micro's print, 2026-12-12)
+    { 80, 86, 96, 108 },   // FFT: the window, the transform (measured 71, 78, 86, 96)
+    { 104, 110, 118, 132 }, // IFFT: the transform, the window, the overlap-add (93, 100, 106, 120)
     { 4, 4, 4, 4 },       // FBAND
-    { 22, 22, 22, 22 },   // FCURVE: two square roots a bin, the curve read
-    { 14, 14, 14, 14 },   // FFREEZE: a square root, a division, the phase turned
-    { 10, 10, 10, 10 },   // FBLUR
+    { 26, 26, 26, 26 },   // FCURVE: two square roots a bin, the curve read (23 at most)
+    { 16, 16, 16, 16 },   // FFREEZE: a square root, a division, the phase turned (14)
+    { 12, 12, 12, 12 },   // FBLUR (9)
     { 8, 8, 8, 8 },       // FSHIFT
-    { 50, 50, 50, 50 },   // FMORPH: three square roots, four divisions a bin
-    { 56, 56, 56, 56 },   // FKEEP: the loudest found (a partial sort)
-    { 24, 24, 24, 24 },   // FROBOT (the whisper's: two random numbers and a square root a bin)
-    { 18, 18, 18, 18 },   // FVOCODE: two envelopes across the bins
+    { 56, 56, 56, 56 },   // FMORPH: three square roots, four divisions a bin (50)
+    { 62, 62, 62, 62 },   // FKEEP: the loudest found (a partial sort) (55)
+    { 24, 24, 24, 24 },   // FROBOT (the whisper's: two random numbers and a square root a bin) (22)
+    { 20, 20, 20, 20 },   // FVOCODE: two envelopes across the bins (17)
 };
 // CONV: the direct 64 points; then a 128-point FFT each way every 64 samples, and the products, 3 cycles a partition
 // (measured: 120 cycles at 5 ms, 153 at 20, 219 at 50)
