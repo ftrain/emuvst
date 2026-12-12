@@ -7590,6 +7590,58 @@ at its line), tests/ui/design.js (SCRIPT drawn with the lints; a script sets the
 reads the song, one undo step that UNDO takes back; a refused command stops at its line with what ran before kept; a
 REPEAT without END runs nothing; COMMANDS adds a line; the example runs).
 
+### 53.1 Compiling SPL: one front end, back ends (2026-12-12, roadmap 5d)
+
+SPL is compiled, not walked. One front end makes the IR every back end reads; each back end makes the code for where
+it runs: JavaScript for control code (the screen, the scripts, in time the band's composer), the microcode for
+note-rate and audio-rate code (which the engine runs, and which may itself be compiled to wasm later).
+
+**The front end**: `parse` (the statements and expressions of the lines, 53 and 54) then `check`, which tells each
+node what it is and what it may do. On an expression: `ty`, what it is known to be before it runs (`num`, `str`,
+`bool`, `list`, `map`, or `dyn` when only running can say: a name, a part, a call of the script's), and `cs`, the
+script's functions it calls. On a statement: `cs` for all it holds and `cmd`, true when it holds a command (the only
+thing that may wait on the host). On a loop: `lets`, the names a time round makes (each time round a scope). On a
+def: `cs` and `cmd` of its body. A block in a notation of its own (`mangle NAME ... end`) is lowered by its reader
+(`S88Spl.block`) as the front end meets it. `S88Spl.ir(src)` gives the IR; `S88Spl.numeric(e)` says whether an
+expression is in the numeric subset (numbers, names, arithmetic, comparisons, the functions of numbers: no strings,
+lists, maps, reads or calls), the part a microcode back end can take.
+
+**The JS back end** (control code). Each def becomes one JavaScript function, written as source and made with
+`Function` (no script text reaches the source but its numbers; strings, names, ids and libraries are quoted, and a
+name of the script's is `v_` and the name, so nothing it says is JavaScript). A name is a local of the function; loops
+are JavaScript loops, BREAK and CONTINUE theirs, RETURN a return; an operator on two values known to be numbers is the
+JavaScript operator, any other a small checked function that says why not at its line. Only a def that may reach a
+command (it holds one, or calls a def that may, worked out over the run's reachable defs until nothing changes) is
+async, and only those calls and the commands are awaited: the algorithms between commands run straight through. A
+def's function is made once for each way its callees wait and kept with its body; a library is parsed once (by its
+text) and a script too, so a library's functions are made once however many runs use them. The run's table of
+functions by name (`R.F`) is how a call reaches its def, so a name the script makes again is the script's. A script's
+top runs once, so it is run as closures over its names (cheaper than making a function to run once), each a closure
+synchronous unless it may wait; a loop at the top, where a run spends its time, is written as JavaScript (its names
+read from the run's, or the console's, and written back whatever happens). Each error carries its line, as before;
+a library's says where in it.
+
+**The bounds** are work, not a count tuned for a slow interpreter: a run may take 50,000,000 steps (`MAX_STEPS`: a
+statement, a time round a WHILE; about a second), a typed line in THE CONSOLE (a session) 5,000,000 (`MAX_STEPS_LIVE`),
+a host may give its own (`steps`); past it the run stops at the line it reached, `MORE THAN N STEPS`. A REPEAT of
+1,048,576 at most (`MAX_LOOP`), calls 256 deep (`MAX_DEPTH`), 5000 commands, a list or string of 65,536.
+
+**The microcode back end** (the seam). A block of another notation is read by its reader into calls of a library's
+functions, which build a design by the design commands, and the design is compiled to microcode. MANGLE is the first
+(55: its formulas read by `S88Micro.formula`, the parser of the FORMULA node, which compiles to the audio
+microcode; the graph to note microcode by `S88Note.compile`). A general `effect`, `voice` or `mangle` back end takes the numeric subset of the
+IR (`S88Spl.numeric`) and lowers it to the microcode: state, delay lines and filters as functions, loops unrolled. It
+is registered as a block (`S88Spl.block(word, reader)`), so the front end, the editor's colours and errors, and the
+commands that put the design in the song are shared.
+
+**Speed** (2026-12-12; before, the tree walk that awaited every expression; the best of several runs on a busy
+machine, the language alone with a host that does nothing, and after the first run, which also compiles): a loop of
+40,000 sums in a def 50 ms to 0.17 ms (300 times; the first run 162 ms to 8 ms); a sort of 150 numbers by swaps
+(51,000 steps) 42 ms to 0.6 ms (70 times); fib(18) by recursion 10 ms to 0.16 ms (60 times); all 516 genres' scripts,
+each once, 1263 ms to 555 ms (most of what is left: reading each script); the ten demo songs 502 ms to 94 ms. With
+their commands (the screen's own work, most of a run now), all the genres 1224 ms to 591 ms, the songs 809 ms to
+628 ms. Every shipped script makes the same song, the same output, the same steps.
+
 ## 54. SPL 2: the machine written in its own language (2026-12-11, roadmap 5)
 
 Paul (2026-12-11): "let's definitely adjust spl as needed and port as much of the system to it as possible. The goal
@@ -7606,13 +7658,13 @@ what 2 adds). Values: numbers, strings, true, false, `none`, lists `[1, 2]` and 
 Parts: `x[i]` (from the end with -1), `x.name`, `x["name"]`, on any value; set with `xs[2] = 5`, `m.name = "A"` (the
 song is never set this way: by its commands only). `+` joins strings and lists. Statements added: `for x in xs [as i]
 ... end` (a list's items, a string's letters, a map's names), `while COND ... end`, `break`, `continue`, `def f(a, b)
-... return x ... end` (at the top; its own names only: no globals; recursion 64 deep), a call alone on a line, and
+... return x ... end` (at the top; its own names only: no globals; recursion 256 deep), a call alone on a line, and
 `use "name"`: a library's functions, `ui/spl/NAME.spl`, which holds `def` and `use` only. Each time round a loop is a
 scope: a `let` inside is made anew each time. Functions: min max floor ceil round abs sign sqrt pow exp log log2 sin
 cos tan atan2 clamp; len str num type upper lower trim slice join split keys has index push pop range list sort
 reverse sum copy; seed rand randint pick (a random source the same on every run, seeded 88 at the start and by
-`seed(n)`: a script makes the same song every time). A read of the song is a copy all the way down. Bounds: 200000
-steps, 5000 commands, a list or string of 65536, REPEAT 4096, 32 libraries.
+`seed(n)`: a script makes the same song every time). A read of the song is a copy all the way down. Bounds (53.1): 50000000
+steps (5000000 a typed line), 5000 commands, a list or string of 65536, REPEAT 1048576, calls 256 deep, 32 libraries.
 
 **The libraries** (`ui/spl/*.spl`, shipped with the screen; fetched by the host's `lib`): `euclid` (the even rhythms:
 `euclid`, `onsets`, `picture`; step for step the demo song's generator). Next: `theory` (scales, chords, voicings, as
@@ -7690,7 +7742,7 @@ taken out):
    `grooves` names it; reading `grooves` alone would lose the patterns only one genre plays. Nothing is duplicated.)*
 7. The tests' set-ups as SPL.
 8. The algorithms: the band's composer and the genre machinery, once SPL is fast enough (a run compiled to closures,
-   synchronous between commands).
+   synchronous between commands). *(SPL compiled, 2026-12-12: 53.1. The composer next.)*
 
 ### 54.1 The machine's own scripts opened by name; Tab after a word (2026-12-11, roadmap 1.5)
 

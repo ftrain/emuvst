@@ -75,7 +75,7 @@ feedback at scale. Revisit after 1d and 1f.
 | 5a | The theory library: chord spelling and voicing once, in SPL, used by the screen and the engine's copy dropped where it can be | the library | S-M |
 | 5b | The band's tables as SPL data: KIT_RULES, FAMILY_SOUNDS, the lyric seeds, ranges | none | S |
 | 5c | Genre rules as code (the generator's hooks: section, variation, per-bar transform). The genre editor is doing this now | hooks | M |
-| 5d | SPL speed: closure compilation, a raised step limit (spec 54 step 8) | compiler | L |
+| 5d | SPL speed: closure compilation, a raised step limit (spec 54 step 8). *Done 2026-12-12: spec 53.1* | compiler | L |
 | 5e | The composer (ui/stellate.js: composer, progsOf, produceSong, fxPackSong) in SPL, behind 5d, replacing the JS | 5d | XL |
 | 5f | Arpeggiator and groove engines as SPL | 3e | M |
 
