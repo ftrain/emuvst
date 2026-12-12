@@ -329,6 +329,8 @@
     // THE STUDIOS (roadmap 1b): a ramp (BPHASE alone), and a tape with four heads (one line, four DTAPs, each head's
     // time a signal: read a sample at a time, so a head may move, which is wow, flutter, a grain, a change of speed)
     RAMP: { group: 'SOURCE', ins: [['hz', 'c']], outs: [['out', 'a']], params: [['hz', 1, 0, 20000], ['phase', 0, 0, 1]], about: 'A RAMP FROM 0 TO 1, HZ TIMES A SECOND, STARTING AT PHASE: INTO SINE AN OSCILLATOR, INTO A HEAD\'S TIME A GRAIN' },
+    // (spec 72) one sample late: a loop through it runs a sample at a time (the nodes on the loop in a SAMPLE region)
+    Z1: { group: 'TIME', ins: [['in', 'a']], outs: [['out', 'a']], params: [], about: 'ONE SAMPLE LATE. A LOOP MAY GO THROUGH IT: THE NODES ON THE LOOP RUN A SAMPLE AT A TIME (A HAND-MADE FILTER, A STRING)' },
     TAPE: { group: 'TIME', ins: [['in', 'a'], ['t1', 'a'], ['t2', 'a'], ['t3', 'a'], ['t4', 'a']], outs: [['h1', 'a'], ['h2', 'a'], ['h3', 'a'], ['h4', 'a']], params: [['t1', 0.25, 0.0015, 6.4], ['t2', 0.5, 0.0015, 6.4], ['t3', 0.75, 0.0015, 6.4], ['t4', 1, 0.0015, 6.4], ['max', 1, 0.01, 6.4]], about: 'A TAPE WITH FOUR HEADS: EACH PLAYS WHAT WENT IN ITS T SECONDS AGO, AND T MAY MOVE (MAX: ITS MEMORY). A LOOP MAY GO THROUGH IT' },
     // ---- (49.6) SPECTRAL: a spectrum ('s', a frame register) made by FFT (a frame of SIZE points, a hop of a quarter),
     // worked on bin by bin, heard through IFFT a frame late. Every spectrum in a design is of one size
@@ -597,7 +599,7 @@
       state.set(n.id, 1);
       // (a DELAY or a TAPE: after what times it, not what it records: its write is last. A DELAY timed by a KNOB read the
       // knob's register before the knob was made, so it played at the value that register started at)
-      for (let i = n.type === 'TAPE' || n.type === 'DELAY' ? 1 : 0; i < NODES[n.type].ins.length; ++i) {
+      for (let i = n.type === 'TAPE' || n.type === 'DELAY' ? 1 : n.type === 'Z1' ? NODES[n.type].ins.length : 0; i < NODES[n.type].ins.length; ++i) {
         const f = feeds.get(n.id + ':' + i);
         if (f) { const e = visit(f.node, path.concat(n.type)); if (e) return e; }
       }
@@ -607,7 +609,25 @@
     };
     for (const n of nodes.values()) { const e = visit(n, []); if (e) return err(e); }
     // a DELAY's input after everything it reads (its write is last)
-    for (const n of nodes.values()) if (n.type === 'DELAY' || n.type === 'TAPE') { const f = feeds.get(n.id + ':0'); if (f) { const e = visit(f.node, ['DELAY']); if (e) return err(e); } }
+    for (const n of nodes.values()) if (n.type === 'DELAY' || n.type === 'TAPE' || n.type === 'Z1') { const f = feeds.get(n.id + ':0'); if (f) { const e = visit(f.node, [n.type]); if (e) return err(e); } }
+    // (spec 72) the SAMPLE region: a Z1 and every node on a path from a Z1's output to a Z1's input, together in the order
+    // (what feeds them first, what they feed after: nothing outside is both)
+    const inR = new Set(), z1s = [...nodes.values()].filter(n => n.type === 'Z1');
+    if (z1s.length) {
+      const fwd = new Map(); // id -> the nodes it feeds
+      for (const [key, f] of feeds) { const to = key.slice(0, key.lastIndexOf(':')); if (!fwd.has(f.node.id)) fwd.set(f.node.id, []); fwd.get(f.node.id).push(to); }
+      const down = new Set(), up = new Set();
+      const goDown = id => { for (const t of fwd.get(id) || []) if (!down.has(t)) { down.add(t); if (nodes.get(t).type !== 'Z1') goDown(t); } };
+      const goUp = id => { const n = nodes.get(id); NODES[n.type].ins.forEach((_, i) => { const f = feeds.get(id + ':' + i); if (f && !up.has(f.node.id)) { up.add(f.node.id); if (f.node.type !== 'Z1') goUp(f.node.id); } }); };
+      for (const z of z1s) { goDown(z.id); goUp(z.id); inR.add(z.id); }
+      for (const id of down) if (up.has(id)) inR.add(id);
+      for (const id of inR) { const T = nodes.get(id).type; if (T === 'NATIVE' || T === 'KEY' || NODES[T].group === 'SPECTRAL' || T === 'OUT' || T === 'IN') return err(T + ' ON A ONE-SAMPLE LOOP'); }
+      const after = new Set(); // (downstream of the region, not in it)
+      const mark2 = id => { for (const t of fwd.get(id) || []) if (!inR.has(t) && !after.has(t)) { after.add(t); mark2(t); } };
+      for (const id of inR) mark2(id);
+      const pre = order.filter(n => !inR.has(n.id) && !after.has(n.id)), reg = order.filter(n => inR.has(n.id)), post = order.filter(n => after.has(n.id));
+      order.length = 0; order.push(...pre, ...reg, ...post);
+    }
 
     // ---- the machine's resources
     const code = [], init = new Array(NK).fill(0), lines = [], natives = [];
@@ -628,6 +648,10 @@
       for (let r = 2; r + 1 < NBUF; ++r) if (bFree.includes(r) && bFree.includes(r + 1)) { bFree.splice(bFree.indexOf(r), 1); bFree.splice(bFree.indexOf(r + 1), 1); return r; }
       throw new Error('TOO MANY SIGNALS AT ONCE');
     };
+    // (spec 72) inside the SAMPLE region a register given back waits for its END: taken again there, a read of it before
+    // the new write would be the region's own value a sample ago, not what came in
+    let inRegion = false; const later = /** @type {number[]} */ ([]);
+    const give = (/** @type {number} */ r) => { if (inRegion) later.push(r); else bFree.push(r); };
     const kConst = new Map();
     const constK = v => { if (!kConst.has(v)) { const k = kNew(); emit('KSET', k, 0, 0, v); kConst.set(v, k); } return kConst.get(v); };
     try {
@@ -638,9 +662,15 @@
       const release = (key, v) => {
         if (!v || v.a == null) return;
         const left = readers.get(key) - 1; readers.set(key, left);
-        if (left === 0 && v.a >= 2) bFree.push(v.a);
+        if (left === 0 && v.a >= 2) give(v.a);
       };
       let zero = -1;
+      // (spec 72) the region's end: each Z1 takes what feeds it, the delays on the loop write, then END and the registers back
+      const closeRegion = () => {
+        for (const { n, z } of zs.splice(0)) { const x = input(n, 0, 'a'); emit('BMOV', z, x.a); done(x); later.push(z); }
+        for (let i = delays.length - 1; i >= 0; --i) if (inR.has(delays[i].n.id)) { const { n, line } = delays.splice(i, 1)[0]; const x = input(n, 0, 'a'); emit('DWRITE', line, x.a); done(x); }
+        emit('END'); inRegion = false; bFree.push(...later.splice(0));
+      };
       const P = (n, name) => { const d = NODES[n.type].params.find(p => p[0] === name); const v = n.p && n.p[name] != null ? +n.p[name] : d ? d[1] : 0; return d ? Math.min(d[3], Math.max(d[2], v)) : v; };
       // an input's value: what is wired to it, or its param as a constant; audio inputs may be held controls
       const input = (n, i, want) => {
@@ -656,10 +686,15 @@
         if (want === 'a' && v.c != null) { const b = bTake(); emit('BK', b, v.c); return { a: b, temp: true, key }; }
         return Object.assign({ key }, v);
       };
-      const done = (...ins) => { for (const v of ins) { if (!v) continue; if (v.temp) bFree.push(v.a); else if (v.key) release(v.key, v); } };
-      const delays = [];
-      for (const n of order) {
+      const done = (...ins) => { for (const v of ins) { if (!v) continue; if (v.temp) give(v.a); else if (v.key) release(v.key, v); } };
+      const delays = [], zs = /** @type {{ n: any, z: number }[]} */ ([]);
+      const lastR = order.reduce((at, n, i) => inR.has(n.id) ? i : at, -1);
+      for (let oi = 0; oi < order.length; ++oi) {
+        const n = order[oi];
+        if (inR.has(n.id) && !inRegion) { emit('SAMPLE'); inRegion = true; }
+        if (oi > lastR && inRegion) closeRegion();
         const T = n.type, out = (o, v) => val.set(n.id + ':' + o, v);
+        if (T === 'Z1') { const z = bTake(), b = bTake(); emit('BMOV', b, z); zs.push({ n, z }); out(0, { a: b }); continue; } // (z: read here before the END writes it, a sample old)
         if (T === 'IN') { out(0, { a: 0 }); out(1, { a: 1 }); continue; }
         if (T === 'OUT') continue;
         if (T === 'KNOB') { // (X cabled: X turns it, not the insert's knob)
@@ -712,7 +747,7 @@
           if (line >= NLINE) throw new Error('EIGHT DELAYS AT MOST');
           lines.push(secs);
           const t = input(n, 1, 'c'), s = kNew(), b = bTake(), d = bTake();
-          emit('KMUL', s, t.c, 4); emit('BK', d, s); emit('DTAP', b, d, line); bFree.push(d);
+          emit('KMUL', s, t.c, 4); emit('BK', d, s); emit('DTAP', b, d, line); give(d);
           out(0, { a: b }); delays.push({ n, line });
           continue;
         }
@@ -822,6 +857,7 @@
         done(x, ...more);
         out(0, { a: b });
       }
+      if (inRegion) closeRegion();
       // the delays' writes, last: each takes what feeds it (silence if nothing)
       for (const { n, line } of delays) { const x = input(n, 0, 'a'); emit('DWRITE', line, x.a); done(x); }
       // the outputs to B0 and B1 (through a spare register where they would cross)
@@ -1503,6 +1539,8 @@
       case 'MIX': return DG([['n', 'NOISE'], ['b', 'MIX', { x: 0.3 }]], [['in', 'L', 'b', 'a'], ['n', 0, 'b', 'b'], ['b', 0, 'out', 'L'], ['b', 0, 'out', 'R']]);
       case 'DELAY': return DG([['b', 'DELAY', { secs: 0.18, max: 1 }], ['g', 'GAIN', { amt: 0.6 }], ['a', 'ADD']], [['in', 'L', 'b', 'in'], ['b', 0, 'g', 'in'], ['in', 'L', 'a', 'a'], ['g', 0, 'a', 'b'], ['a', 0, 'out', 'L'], ['a', 0, 'out', 'R']]);
       case 'GAIN': return thru({ amt: 0.5 });
+      case 'Z1': return DG([['a', 'ADD'], ['g', 'GAIN', { amt: -0.9 }], ['b', 'Z1'], ['h', 'GAIN', { amt: 0.2 }]], // (a loop a sample long: a one-pole high-pass, the test sound made thin)
+        [['in', 'L', 'a', 'a'], ['a', 0, 'g', 'in'], ['g', 0, 'b', 'in'], ['b', 0, 'a', 'b'], ['a', 0, 'h', 'in'], ['h', 0, 'out', 'L'], ['h', 0, 'out', 'R']]);
       case 'DRIVE': return thru({ drive: 8 });
       case 'CLIP': return thru({ level: 0.15 });
       case 'SINE': return DG([['g', 'GAIN', { amt: 2 }], ['b', 'SINE'], ['h', 'GAIN', { amt: 0.4 }]], [['in', 'L', 'g', 'in'], ['g', 0, 'b', 'in'], ['b', 0, 'h', 'in'], ['h', 0, 'out', 'L'], ['h', 0, 'out', 'R']]);
