@@ -65,6 +65,7 @@ pages share is on `S88App` (A). HI-RES's `V` reads through to it, so the drawing
   `A.zones`, `A.zonesOf(key, vel, ch)` (the zones a key plays), `A.zoneKeys`, `A.zoneAddOps`, `A.zoneLearn`, `A.zonesPoll`.
 - `looper.js`: THE LOOPER (section 60): four loops from the input, on the engine (M.looper its status); the footswitch
   (F2), REC, PLAY, OVERDUB, UNDO, HALF, DOUBLE, REVERSE, LEVEL, FADE, THROUGH, KEEP. `A.loopOf`, `A.loopWord`, `A.loopLen`.
+- `vintage.js`: the old instruments (sections 64..68): an envelope's MSEG, PARAPHONIC, a track's PLACE, the LED filter
 
 The other pages' commands still sit beside their drawing in `hires/pages` and are moving here a page at a time (the
 root README says how).

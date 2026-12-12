@@ -7,7 +7,8 @@
 type Init = Record<string, any> | null | undefined;
 
 /** an envelope: attack ms, decay ms, sustain %, release ms */
-interface Env { a: number; d: number; s: number; r: number }
+/** an envelope: A D S R, or with pts an MSEG (section 64): [ms, level, curve] each, sus/ls/le point numbers, loop, inv */
+interface Env { a: number; d: number; s: number; r: number; pts?: number[][]; sus?: number; ls?: number; le?: number; loop?: string; inv?: number }
 /** an operator (M.op); its type's fields as the engine reads them */
 /** a voice's values (the engine's VoiceTypeInfo; an operator's own "voice", or a factory voice of M.VOICES) */
 interface VoiceValues {
@@ -201,7 +202,7 @@ interface S88Model {
   fxOrderOf(song: { fxOrder?: number[] } | null | undefined): number[];
   fxReverbLast(fx: ({ type?: string } | null | undefined)[]): number[];
   fxNext(song: { fx?: ({ type?: string } | null)[]; fxOrder?: number[] }, k: number): number;
-  DSP_CAPACITY: number; FX_COST: Record<string, number>; INS_COST: Record<string, number>;
+  DSP_CAPACITY: number; MSEG_MAX: number; FX_COST: Record<string, number>; INS_COST: Record<string, number>;
   /** (49.6) CONVOLVER: its factory impulses, their lengths, the mode of a sample's, its price for a length, an insert's length */
   CONV_IMPULSES: string[]; CONV_SECS: number[]; CONV_SAMPLE: number; convolverCost(secs: number): number; convolverSecs(x: any): number; SEND_INSERTS: string[];
   /** an insert's price in cycles: INS_COST, or a USER insert's program's (0 for none or one that does not compile) */

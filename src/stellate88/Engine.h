@@ -13,6 +13,8 @@
 #include "Fx.h"
 #include "Insert.h"
 #include "Master.h"
+#include "Spatial.h"
+#include "Led.h"
 #include "Mix.h"
 #include "Remix.h"
 #include "Mangles.h"
@@ -282,6 +284,7 @@ private:
     Prof prof; // MEMORY's CPU (Prof.h)
     // Engine.cpp (the voices)
     void renderTrackVoices(int t, int i0, int i1);
+    void paraShared(int t, int i0, int i1); // PARAPHONIC (section 65): the shared filter and VCA
     // ---- the MXA-88 desk (section 35): which pads of each DRUMS track play into their own strips (split), and which
     // tracks and pads a COMPRESSOR or NOISE GATE listens to (keys), worked out each block
     void deskMasks();
@@ -487,6 +490,8 @@ private:
     int convMode[numTracks] = { -1, -1, -1, -1, -1, -1, -1, -1 }; // each track's converter last block (a change wakes it clean)
     isd::Converter convs[numTracks];   // after the voices (and their DC blocker), before the inserts
     TrackStrip strips[numTracks];
+    Spatial places[numTracks]; // PLACE (section 67): each track's place around the listener
+    LedFilter led;             // the output's LED low-pass (section 68)
     // ---- the MXA-88 desk (section 35)
     InsertProc groupIns[numGroups][maxInserts];
     StripEq groupEqs[numGroups];

@@ -295,6 +295,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     static const int dLevel = destIndex("LEVEL"), dPan = destIndex("PAN"), dSend = destIndex("SEND A"), dEq = destIndex("EQ LOW"), dIns = destIndex("INSERT 1 P1");
     static const int dFeed = destIndex("FEED A"), dWidth = destIndex("TRACK WIDTH"), dFxp = destIndex("FX A P1");
     static const int dKeyHp = destIndex("INSERT 1 KEY HP"), dPad = destIndex("PAD 1 LEVEL");
+    static const int dPlace = destIndex("TRACK AZIMUTH"); // (then ELEVATION, DISTANCE: section 67)
     // ---- the MXA-88 desk (section 35): the keys, taken before anything moves the tracks: a keyed track's voices (its
     // split pads with them), a keyed pad's (a split one's from its own buffer; the rest were caught as they played)
     for (int t = 0; t < S.nTracks; ++t) {
@@ -456,6 +457,12 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
             pan = tmove(t, dPan, pan);
             for (int k = 0; k < numFx; ++k) sends[k] = tmove(t, dSend + k, sends[k] * 100) / 100;
         }
+        if (tr.place.render != PLACE_OFF) { // PLACE (section 67): the track put around the listener, before its width and pan
+            const PlaceSettings& pl = tr.place;
+            const float az = tr.genT ? tmove(t, dPlace, pl.az) : pl.az, el = tr.genT ? tmove(t, dPlace + 1, pl.el) : pl.el;
+            const float dist = tr.genT ? tmove(t, dPlace + 2, pl.dist) : pl.dist;
+            places[t].process(pl.render, az, el, dist, pl.doppler != 0, pl.air != 0, L, R, n);
+        } else if (!places[t].fresh) places[t].reset();
         const float width = tr.genT ? tmove(t, dWidth, tr.width) : tr.width;
         if (width != 100 || strips[t].widening()) strips[t].width(L, R, width, n, sr); // (100: as it is, untouched)
         const int og = S.outOf(tr); // (section 35: into a GROUP, or the master)
@@ -549,6 +556,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     st.remix = remixer.status();
     st.stutter = remixer.active();
     master.process(mainL, mainR, n, S.mix, playing, st.mix); // ---- MXA-88 hook: the master section (Master.cpp)
+    if (S.machine.led) led.process(mainL, mainR, n); // (section 68: the LED low-pass, last)
     if (monitorMono) for (int i = 0; i < n; ++i) { const float m = (mainL[i] + mainR[i]) * 0.5f; mainL[i] = mainR[i] = m; } // (section 35: MONO, a listen)
     prof.acc.master += profNowMs() - tp;
 }

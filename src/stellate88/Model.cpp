@@ -75,8 +75,9 @@ const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "
                                               "HALL", "PLATE", "ROOM", "GATED", "SHIMMER", "REVERSE", "ECHO", "PING-PONG", "TAPE ECHO",
                                               "ENSEMBLE", "FLANGER", "PHASER",
                                               "PING-PONG II", "MAIL ECHO", "WIDER", "SPONSOR DUCK", "LAUGH TRACK", "VHS", "AUTO-TALENT", "SHOEBOX",
-                                              "USER", "MULTIMODE", "CONVOLVER", "FIR ECHO" };
-// a native block (section 49, NATIVE): any insert but OFF and USER, at its own price. Its name may end in ":m", the
+                                              "USER", "MULTIMODE", "CONVOLVER", "FIR ECHO", "BBD" };
+// a native block (section 49, NATIVE): any insert but OFF, USER and MULTIMODE, at its own price (after USER: the
+// CONVOLVER, FIR ECHO and BBD, appended). Its name may end in ":m", the
 // slot's mode m (0..9: FILTER's LOW, BAND, HIGH)
 int mc::nativeType(const std::string& name, int* mode) {
     const size_t c = name.find(':');
@@ -90,6 +91,8 @@ int mc::nativeType(const std::string& name, int* mode) {
     if (mode) *mode = m;
     for (int t = INS_OFF + 1; t < INS_USER; ++t) if (base == INSERT_NAMES[t]) return t; // (USER and MULTIMODE, after it, are none)
     if (base == "CONVOLVER") return m < CONV_SAMPLE ? INS_CONVOLVER : -1; // (49.6: the factory's impulses, by mode)
+    if (base == "FIR ECHO") return m <= FIR_PRESETS ? INS_FIRECHO : -1;    // (section 62: a preset, or OWN: one tap)
+    if (base == "BBD") return m <= 4 ? INS_BBD : -1;                       // (section 66: CHORUS I .. FLANGE)
     if (base == "DIMENSION") return INS_SPACE; // (SPACE's name in an older program)
     return -1;
 }
@@ -181,6 +184,7 @@ const int INS_COST[INS_COUNT] = {
     24,  // MULTIMODE (section 50): 24 a slot of its type's cost (insertCost)
     172, // CONVOLVER (49.6): an impulse of 21 ms or less; a longer one more (convolverCost)
     48,  // FIR ECHO (section 62): a line, eight taps, the feedback
+    48,  // BBD (section 66): one line, four anti-alias poles each side, the compander's two followers
 };
 const double ECHO_SYNC_BEATS[numEchoSync] = { 0.25, 1.0 / 3, 0.5, 0.75, 2.0 / 3, 1, 1.5, 2, 4 };
 const double RATE_SYNC_BEATS[numRateSync] = { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125 };
@@ -303,7 +307,7 @@ void insertSlotFrom(const Json& ins, InsertSlot& is) {
     for (int q = 0; q < 4; ++q) is.p[q] = clampf(float(ins["p"][size_t(q)].num(50)), -1000, 1000);
     is.steps = ins["steps"].integer(0xFFFF) & 0xFFFF;
     is.mix = clampf(num(ins, "mix", 100), 0, 100);
-    is.mode = std::clamp(inum(ins, "mode", 0), 0, is.type == INS_MULTIMODE ? isd::FILTER_COUNT - 2 : is.type == INS_CONVOLVER ? CONV_SAMPLE : is.type == INS_FIRECHO ? FIR_PRESETS : 2); // (MULTIMODE: a filter type, LOW 12 first; CONVOLVER: an impulse; FIR ECHO: a preset, or OWN)
+    is.mode = std::clamp(inum(ins, "mode", 0), 0, is.type == INS_MULTIMODE ? isd::FILTER_COUNT - 2 : is.type == INS_CONVOLVER ? CONV_SAMPLE : is.type == INS_FIRECHO ? FIR_PRESETS : is.type == INS_BBD ? 4 : 2); // (MULTIMODE: a filter type, LOW 12 first; CONVOLVER: an impulse; FIR ECHO: a preset, or OWN; BBD: CHORUS I .. FLANGE)
     for (size_t q = 0; q < 8; ++q) if (ins["fir"][q].isNumber()) is.fir[q] = int8_t(std::clamp(ins["fir"][q].integer(0), -128, 127)); // (FIR ECHO's OWN taps)
     is.on = inum(ins, "on", 1) ? 1 : 0;
     is.key = std::clamp(inum(ins, "key", -1), -1, numTracks - 1);
@@ -334,9 +338,36 @@ void padStripFrom(const Json& j, PadStrip& s) {
     eqFrom(j["eq"], s.eq);
 }
 
+// the envelope's MSEG (section 64): "pts" [[ms, level 0..100, curve -100..100], ...], "sus", "ls", "le" (point indexes,
+// -1 none), "loop" (NONE REPEAT ALTERNATE HOLD, or 0..3), "inv". No points: none (the ADSR)
+Mseg msegFrom(const Json& j) {
+    Mseg m;
+    if (!j["pts"].isArray()) return m;
+    for (const Json& p : j["pts"].items()) {
+        if (m.n >= msegMax || !p.isArray()) continue;
+        const size_t i = size_t(m.n++);
+        m.t[i] = clampf(float(p[size_t(0)].num(100)), 0, 30000);
+        m.l[i] = clampf(float(p[size_t(1)].num(0)), 0, 100) / 100;
+        m.c[i] = clampf(float(p[size_t(2)].num(0)), -100, 100) / 100;
+    }
+    if (m.n == 0) return m;
+    m.sus = std::clamp(inum(j, "sus", -1), -1, m.n - 1);
+    m.ls = std::clamp(inum(j, "ls", -1), -1, m.n - 1);
+    m.le = std::clamp(inum(j, "le", -1), -1, m.n - 1);
+    const Json& lp = j["loop"];
+    static const char* const NAMES[ML_COUNT] = { "NONE", "REPEAT", "ALTERNATE", "HOLD" };
+    if (lp.isString()) { for (int k = 0; k < ML_COUNT; ++k) if (lp.str() == NAMES[k]) m.loop = k; }
+    else m.loop = std::clamp(int(lp.integer(0)), 0, ML_COUNT - 1);
+    if ((m.loop == ML_REPEAT || m.loop == ML_ALTERNATE) && !(m.ls >= 0 && m.le > m.ls)) m.loop = ML_NONE; // (a loop needs two points)
+    m.inv = inum(j, "inv", 0) ? 1 : 0;
+    return m;
+}
+
 Env envFrom(const Json& j, Env d) {
     if (!j.isObject()) return d;
-    return { num(j, "a", d.a), num(j, "d", d.d), num(j, "s", d.s), num(j, "r", d.r) };
+    Env e { num(j, "a", d.a), num(j, "d", d.d), num(j, "s", d.s), num(j, "r", d.r) };
+    e.m = msegFrom(j);
+    return e;
 }
 
 int opType(const Json& j) {
@@ -1289,6 +1320,27 @@ Song songFromJson(const Json& j0) {
         tr.midiOutCh = std::clamp(inum(tj, "midiOutCh", t + 1), 1, 16);
         tr.midiLocal = inum(tj, "midiLocal", 1) != 0;
         tr.dac = dacFrom(tj["dac"], -1); // (missing, or SONG: the song's)
+        { // PARAPHONIC (section 65): "para" OFF | PARA | DIVIDE (or 0..2), "paraTrig" ANY | FIRST; a POLY track's alone
+            const Json& pj = tj["para"];
+            tr.para = pj.isString() ? (pj.str() == "PARA" ? PARA_ON : pj.str() == "DIVIDE" ? PARA_DIVIDE : PARA_OFF) : std::clamp(int(pj.integer(0)), 0, PARA_COUNT - 1);
+            if (tr.mode != MODE_POLY) tr.para = PARA_OFF;
+            const Json& tg = tj["paraTrig"];
+            tr.paraTrig = tg.isString() ? (tg.str() == "FIRST" ? PT_FIRST : PT_ANY) : std::clamp(int(tg.integer(0)), 0, 1);
+        }
+        { // PLACE (section 67): "place" {render: OFF | PHONES | SPEAKERS, az, el, dist, doppler, air}
+            const Json& sj = tj["place"];
+            PlaceSettings& sp = tr.place;
+            sp = PlaceSettings {};
+            if (sj.isObject()) {
+                const Json& rj = sj["render"];
+                sp.render = rj.isString() ? (rj.str() == "PHONES" ? PLACE_PHONES : rj.str() == "SPEAKERS" ? PLACE_SPEAKERS : PLACE_OFF) : std::clamp(int(rj.integer(0)), 0, PLACE_COUNT - 1);
+                sp.az = clampf(num(sj, "az", 0), -180, 180);
+                sp.el = clampf(num(sj, "el", 0), -90, 90);
+                sp.dist = clampf(num(sj, "dist", 2), 0.5f, 50);
+                sp.doppler = inum(sj, "doppler", 0) ? 1 : 0;
+                sp.air = inum(sj, "air", 1) ? 1 : 0;
+            }
+        }
         // inserts: up to three in series; an older song's single insert is the first (none if it is OFF)
         auto insertFrom = [&](const Json& ins) {
             if (!ins.isObject() || tr.nInserts >= maxInserts) return;
@@ -1490,6 +1542,7 @@ Song songFromJson(const Json& j0) {
         s.machine.dac = dacFrom(dj, DAC_CLEAN); // (missing: CLEAN, the default since 2026-12-09)
         const Json& rj = j["machine"]["dsp"]; // "B" (missing: an older song) | "C"
         s.machine.dsp = rj.isString() ? (rj.str("") == "C" ? DSP_REV_C : DSP_REV_B) : std::clamp(int(rj.integer(DSP_REV_B)), 0, 1);
+        s.machine.led = j["machine"]["led"].integer(0) ? 1 : 0; // (section 68: the LED low-pass on the output; missing, off)
     }
     for (const auto& tm : j["tempo"].items())
         if (tm.isObject()) s.tempo.emplace_back(std::max(0, tm["bar"].integer(0)), std::clamp(tm["bpm"].num(s.bpm), 20.0, 300.0));

@@ -41,7 +41,8 @@ enum DestField {
     F_T_WIDTH,   // the strip's WIDTH (0..200)
     F_T_FXP,     // a send slot's parameter (op: the slot 0..2, sub: 0..3; section 37), song-wide as FEED: every track's move adds
     F_T_KEYHP, F_T_PADLEVEL, F_T_PADPAN, F_T_PADSEND, // the MXA-88 desk (section 35): an insert's key high-pass (op: the insert); a pad strip's (op: the pad; sub: the send)
-    F_FSHAPE // the filter's SHAPE (section 50)
+    F_FSHAPE, // the filter's SHAPE (section 50)
+    F_T_PLACE // PLACE (section 67): the track's azimuth, elevation, distance (op 0..2)
 };
 int padMuteDest(int pad); // PAD n MUTE's index (pad 0..7)
 

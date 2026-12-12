@@ -58,6 +58,18 @@ enum VoiceType { VT_BASS, VT_TENOR, VT_ALTO, VT_SOPRANO, VT_ROBOT, VT_WHISPER, V
 enum Harmony { HM_UNISON, HM_OCTAVES, HM_FIFTHS, HM_TRIAD, HM_SPREAD, HM_COUNT };
 enum GlideMode { GM_ALWAYS, GM_LEGATO, GM_SLIDE };
 enum TrackMode { MODE_POLY, MODE_MONO, MODE_DRUMS = 3, MODE_AUDIO = 4 }; // (2 is not used). AUDIO: clips on the song's bars (section 44)
+// PARAPHONIC (section 65), a POLY track's voicing: OFF (a voice a key, each its own filter and envelopes), PARA (an
+// oscillator a key, every key through one filter, one amp envelope and one VCA), DIVIDE (PARA with every key's pitch
+// divided down from one top octave: each key's phase locked to its note on the clock, no drift). Trigger: ANY new key
+// starts the shared envelopes again, or only the FIRST key after none were held
+enum ParaMode { PARA_OFF, PARA_ON, PARA_DIVIDE, PARA_COUNT };
+enum ParaTrig { PT_ANY, PT_FIRST };
+// PLACE (section 67): a track's place around the listener. render: OFF (the strip's pan, as ever), PHONES (binaural:
+// a parametric head, ITD, ILD and pinna notches), SPEAKERS (positioned by phase and delay across two speakers). az
+// degrees (-180..180, 0 ahead, 90 right), el degrees (-90..90), dist metres (0.5..50); doppler: distance delays it, so a
+// moving source bends its pitch; air: the highs fall away with distance
+enum PlaceRender { PLACE_OFF, PLACE_PHONES, PLACE_SPEAKERS, PLACE_COUNT };
+struct PlaceSettings { int render = PLACE_OFF; float az = 0, el = 0, dist = 2; int doppler = 0, air = 1; };
 enum FxType { FX_OFF, FX_HALL, FX_PLATE, FX_ROOM, FX_GATED, FX_ECHO, FX_PINGPONG, FX_ENSEMBLE, FX_FLANGER, FX_PHASER, FX_CRUSHER, FX_DRIVE,
               FX_TAPE, FX_SHIMMER, FX_REVERSE,
               FX_SPRING, FX_HARMONIZER, FX_ROTARY, FX_SPACE, FX_RESONATOR, // (the effects pack, section 37: appended)
@@ -86,6 +98,9 @@ enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRU
                   INS_CONVOLVER,
                   // FIR ECHO (section 62): the early-90s console chip's echo, an 8-tap FIR in its feedback (FirEcho.h)
                   INS_FIRECHO,
+                  // BBD (section 66): a bucket-brigade line, modelled (its stages and clock, the clock's whine, the compander,
+                  // the anti-alias filters, the soft clip); its mode CHORUS I, CHORUS II, I+II, ECHO, FLANGE
+                  INS_BBD,
                   INS_COUNT };
 constexpr int CONV_SAMPLE = 5; // (a CONVOLVER's mode past the factory's five impulses: a sample of the bank, by name)
 // an insert that runs a send slot's program (HALL .. PHASER: FxSlotProc, its MIX the dry and wet): its FxType, else FX_OFF
@@ -149,7 +164,21 @@ struct MemoryTally {
     void add(MemKind k, long bytes, bool expanded) { kind[k] += bytes; used[memStoreOf(k, expanded)] += bytes; }
 };
 
-struct Env { float a = 2, d = 400, s = 80, r = 300; };
+// a multi-stage envelope (MSEG, section 64): up to msegMax points, each reached in t ms (from the point before, the first
+// from 0) at level l (0..1) along a curve c (-1..1: 0 straight, above it fast then slow, below it slow then fast). sus: the
+// point it holds at while the key is down (-1 none); ls..le: the points a loop runs between (-1: no loop); loop: NONE,
+// REPEAT (back to ls at once), ALTERNATE (back and forth), HOLD (through every point, the sustain point passed over, then
+// held at the last); inv: the output upside down (1 - level). Let go, it runs on from the point after the sustain (or
+// the loop's end); with none, or past the last point, it falls away over the envelope's R. n 0: none, the ADSR plays.
+constexpr int msegMax = 16;
+enum MsegLoop { ML_NONE, ML_REPEAT, ML_ALTERNATE, ML_HOLD, ML_COUNT };
+struct Mseg { int n = 0, sus = -1, ls = -1, le = -1, loop = ML_NONE, inv = 0; float t[msegMax] = {}, l[msegMax] = {}, c[msegMax] = {}; };
+struct Env {
+    float a = 2, d = 400, s = 80, r = 300;
+    Mseg m;
+    Env() = default;
+    Env(float a0, float d0, float s0, float r0) : a(a0), d(d0), s(s0), r(r0) {}
+};
 enum { MORPH_AUTO = 0, MORPH_ENV = 1 };
 
 // A voice, as data: the factory's (Model.cpp VOICE_TYPES) or an operator's own (Op::voice, its JSON "voice"): its tract (cm), its range (MIDI lo..hi; a character with keep set sings
@@ -564,6 +593,8 @@ struct Track {
     int midiPort = 0, midiOutCh = 1;
     bool midiLocal = true;
     int dac = -1; // the track's own converter (DAC_*), or -1: the song's (machine.dac)
+    int para = PARA_OFF, paraTrig = PT_ANY; // PARAPHONIC (section 65): a POLY track's voicing, its trigger
+    PlaceSettings place;                    // PLACE (section 67): where it sits around the listener
     // ---- alternate tunings (2b.4): each key's pitch as a fractional note (69.0 is A 440), from the track's own tuning
     // or the song's (song.tuning, track.tuning); equal temperament is n itself, and a DRUMS track is never retuned
     std::array<float, 128> tune {};
@@ -613,6 +644,8 @@ struct Track {
     std::vector<Clip> clips; // an AUDIO track's (section 44), in the song's order
     static constexpr int maxClips = 256;
 };
+// a POLY track played PARAPHONIC (section 65): its keys through one filter, one amp envelope, one VCA
+inline bool paraOn(const Track& tr) { return tr.mode == MODE_POLY && tr.para != PARA_OFF; }
 // the pads a DRUMS track silences live (its padMute, and every pad a solo leaves out); 0 on any other track
 inline int livePadMask(const Track& tr) { return tr.mode != MODE_DRUMS ? 0 : (tr.padMute | (tr.padSolo ? ~tr.padSolo : 0)) & 255; }
 // a track's routes and lanes to the general destinations: Track::genV, each route's and lane's slot (after patches and patterns)
@@ -678,7 +711,9 @@ int dacFrom(const Json& j, int def); // "PERIOD" | "CLEAN" | "8-BIT" (or a numbe
 // ENSEMBLE, section 3.1)
 enum { DSP_REV_B = 0, DSP_REV_C = 1 };
 struct MachineSettings { int dac = DAC_CLEAN; // (CLEAN unless a song asks: Paul, 2026-12-09, "Default to clean chips")
-    int dsp = DSP_REV_B; };
+    int dsp = DSP_REV_B;
+    int led = 0; // (section 68) the late-80s home computer's LED low-pass on the output: 12 dB at 3.3 kHz, switched
+};
 
 // ---- DSP-88 TRANSITION: song.remix (its key from when it was the REMIX), what the TRANSITION pads do (Remix.h; names
 // in the JSON, indexes here; quant END: up to the scene's end)

@@ -16,6 +16,13 @@
 //   - CLIP 12: two one-poles with the resonance fed back through a high-pass, the summing node clipped by diodes
 //   - the comb types: a 2048-sample line per channel read with linear interpolation, the loop saturated and damped
 //   - the experimental ones fold, ring-modulate, crush or chaotically cross-modulate a bounded loop
+//   - the chips' (section 68): CHIP 12, the early-80s 8-bit home computer's sound chip's multimode filter (a 12 dB
+//     state-variable filter whose cutoff is an 11-bit register, 30 Hz to 12 kHz in even steps, so a slow sweep at the
+//     bottom zips; a 4-bit resonance whose quirk is that it takes the passband down as it rises; its mixer's modes,
+//     low, band, high and their sums, by SHAPE; and its distortion: the input bent one way, the band integrator
+//     clipped harder one way than the other); LED 12, the late-80s 16-bit home computer's fixed output filter: its
+//     one-pole RC at 4.4 kHz always, and its 12 dB Butterworth at 3.3 kHz with the power light on (SHAPE above half).
+//     CUTOFF and RESONANCE do nothing to LED 12: it is fixed
 // Denormals: the states are flushed per block (flush()), the comb line as it is written.
 #pragma once
 #include <algorithm>
@@ -43,6 +50,7 @@ enum FilterMode {
     FILTER_VOWEL, FILTER_THROAT,
     FILTER_COMBP, FILTER_COMBN, FILTER_FLANGE, FILTER_RESON,
     FILTER_FOLD, FILTER_RING, FILTER_CHAOS, FILTER_FMCUT, FILTER_CRUSH,
+    FILTER_CHIP12, FILTER_LED12, // (section 68: the chips' own, appended)
     FILTER_COUNT
 };
 constexpr int FILTER_FIRST_X = FILTER_LOW6; // the first type an XFilter runs
@@ -68,6 +76,7 @@ inline const FilterInfo& filterInfo(int m) {
         { "RESONATOR", "COMB/RESON", 2, 0, "RATIOS" },
         { "FOLD 24", "EXPERIMENTAL", 6, 1, "FOLD" }, { "RING 24", "EXPERIMENTAL", 3, 1, "RATIO" }, { "CHAOS", "EXPERIMENTAL", 3, 0, "RATIO" },
         { "FM CUT", "EXPERIMENTAL", 1, 0, "DEPTH" }, { "CRUSH 24", "EXPERIMENTAL", 3, 1, "CRUSH" },
+        { "CHIP 12", "CHIPS", 2, 0, "MODE" }, { "LED 12", "CHIPS", 1, 0, "LED" },
     };
     return T[m >= 0 && m < FILTER_COUNT ? m : 0];
 }

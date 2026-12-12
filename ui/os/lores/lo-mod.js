@@ -75,6 +75,6 @@ function envelope(r, p) {
 LO.add({ key: 'mod', name: 'MOD', icon: 'pMod', tab: 'more', hi: 'mod', tip: 'LFOs, the mod envelope and routes',
   views: [{ key: 'lfo', name: 'LFO', covers: ['lo.lfo', 'lfo.*'] },
     { key: 'routes', name: 'ROUTES', covers: ['mod.*', 'lane.automate', 'lo.sheet'] },
-    { key: 'env', name: 'ENVELOPE', covers: ['env.value'] }],
+    { key: 'env', name: 'ENVELOPE', covers: ['env.*'] }],
   draw(r, p) { const v = LO.viewOf('mod'); if (v === 'routes') routes(r, p); else if (v === 'env') envelope(r, p); else lfo(r, p); } });
 })();

@@ -1,0 +1,125 @@
+// STELLATE 88 core: what the old instruments did (docs/STELLATE88.md 64, 65, 67, 68): an envelope's MSEG (its points,
+// curves, sustain, loop, invert), a POLY track made PARAPHONIC (one filter and amp for every key; DIVIDE, an organ's top
+// octave divided down), a track's PLACE around the listener (PHONES or SPEAKERS; azimuth, elevation, distance, DOPPLER,
+// AIR), and the master's LED low-pass. The commands, no drawing: HI-RES draws them on SOUND's envelopes and VOICE and
+// on PLACE (hires/pages/v-place.js), LO-RES on its OPERATOR and VOICE views and its PLACE card (lo-place.js).
+(function () {
+'use strict';
+const Host = window.S88Host;
+const M = window.S88;
+const C = window.S88C;
+const O = window.S88Ops;
+const A = window.S88App;
+const rnd = (/** @type {() => number} */ r, /** @type {number} */ n) => Math.floor(r() * n);
+const clamp = Host.clamp;
+
+// ======================================================================= the MSEG (section 64)
+M.MSEG_MAX = 16;
+A.MSEG_LOOPS = ['NONE', 'REPEAT', 'ALTERNATE', 'HOLD'];
+/** the point each envelope has picked (where + k: 'op0', 'menv0', 'morph2') @type {Record<string, number>} */
+const picked = {};
+/** @param {CommandArgs} a */
+const keyOf = a => (a.where || 'op') + (a.k | 0);
+/** the envelope's path: an operator's, the mod envelope, or a TABLE's MORPH envelope @param {CommandCtx} c @param {CommandArgs} a @returns {Path} */
+const envPath = (c, a) => a.where === 'menv' ? A.soundPath(c).concat('menv') : a.where === 'morph' ? A.soundPath(c).concat('ops', a.k | 0, 'morph', 'env') : A.soundPath(c).concat('ops', a.k | 0, 'env');
+/** @param {CommandCtx} c @param {CommandArgs} a @returns {Env | undefined} */
+const envOf = (c, a) => { if (a.where !== 'menv' && a.where !== 'morph' && a.where !== 'op') return undefined; try { return /** @type {Env | undefined} */ (O.get(c.s, envPath(c, a))); } catch (e) { return undefined; } };
+/** its points, or none @param {Env | undefined} e @returns {number[][]} */
+const ptsOf = e => (e && Array.isArray(e.pts) ? e.pts : []);
+A.msegPts = ptsOf;
+/** @param {CommandCtx} c @param {CommandArgs} a */
+const isMseg = (c, a) => ptsOf(envOf(c, a)).length > 0;
+/** the point picked on an envelope (the last when it has fewer) @param {CommandArgs} a @param {number} n */
+const pickOf = (a, n) => Math.max(0, Math.min(n - 1, picked[keyOf(a)] | 0));
+A.msegPick = (/** @type {CommandArgs} */ a, /** @type {number} */ n) => pickOf(a, n);
+/** @param {CommandCtx} c @param {() => number} r */
+const genEnv = (c, r) => { const w = r(); return { where: w < 0.3 ? 'menv' : 'op', k: rnd(r, 4) }; };
+/** @param {CommandCtx} c @param {CommandArgs} a @param {(e: Env) => Partial<Env>} fn the fields changed */
+const editEnv = (c, a, fn) => { const e = /** @type {Env} */ (envOf(c, a)), ch = fn(e); return Object.keys(ch).map(k => O.set(envPath(c, a).concat(k), /** @type {any} */ (ch)[k])); };
+const PF = /** @type {Record<string, [string, number, number, number, string]>} */ ({
+  t: ['TIME', 0, 30000, 100, 'How long it takes to get to this point, in ms'],
+  l: ['LEVEL', 0, 100, 100, 'The level at this point'],
+  c: ['CURVE', -100, 100, 0, 'The bend into this point: up fast, or slow'],
+});
+const where3 = (/** @type {CommandArgs} */ a) => a.where === 'op' || a.where === 'menv'; // (a TABLE's MORPH envelope stays A D S R)
+C.defs('global', [
+  { id: 'env.mseg', args: { where: 'str', k: 'int' }, label: 'MSEG', short: 'MSEG', noIcon: 'its label', when: (c, a) => where3(a) && !!envOf(c, a), on: isMseg,
+    tip: (c, a) => isMseg(c, a) ? 'Back to A D S R' : 'Draw the envelope as points: curves, a loop', gen: genEnv,
+    run: (c, a) => editEnv(c, a, e => ptsOf(e).length ? { pts: undefined, sus: undefined, ls: undefined, le: undefined, loop: undefined, inv: undefined }
+      : { pts: [[Math.round(e.a || 0), 100, 0], [Math.round(e.d || 0), Math.round(e.s == null ? 80 : e.s), 0]], sus: 1 }) },
+  { id: 'env.point', args: { where: 'str', k: 'int', i: 'int', key: 'str' }, label: 'A POINT', noIcon: 'a field', when: (c, a) => where3(a) && !!PF[a.key] && a.i >= 0 && a.i < ptsOf(envOf(c, a)).length,
+    needs: () => ['env.mseg', { where: 'menv', k: 0 }], tip: (c, a) => (PF[a.key] || PF.t)[4],
+    value: { path: (c, a) => envPath(c, a).concat('pts', a.i | 0, ['t', 'l', 'c'].indexOf(a.key)), min: (c, a) => (PF[a.key] || PF.t)[1], max: (c, a) => (PF[a.key] || PF.t)[2], def: (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => (PF[a.key] || PF.t)[3] },
+    gen: (c, r) => { const g = genEnv(c, r), n = ptsOf(envOf(c, g)).length, key = 'tlc'[rnd(r, 3)]; return n ? Object.assign(g, { i: rnd(r, n), key, value: PF[key][1] + rnd(r, Math.min(2000, PF[key][2] - PF[key][1] + 1)) }) : null; } },
+  { id: 'env.pick', args: { where: 'str', k: 'int', i: 'int' }, label: 'PICK A POINT', short: 'POINT', noIcon: 'a field', when: (c, a) => where3(a) && a.i >= 0 && a.i < ptsOf(envOf(c, a)).length,
+    on: (c, a) => pickOf(a, ptsOf(envOf(c, a)).length) === a.i, tip: (c, a) => 'Point ' + ((a.i | 0) + 1) + ': edit its time, level and curve',
+    gen: (c, r) => { const g = genEnv(c, r), n = ptsOf(envOf(c, g)).length; return n ? Object.assign(g, { i: rnd(r, n) }) : null; }, run: (c, a) => { picked[keyOf(a)] = a.i | 0; } },
+  { id: 'env.add', args: { where: 'str', k: 'int' }, label: 'ADD A POINT', short: 'ADD', icon: 'plus', when: (c, a) => where3(a) && isMseg(c, a) && ptsOf(envOf(c, a)).length < M.MSEG_MAX,
+    whyNot: 'Sixteen points at most', tip: 'Add a point after the one picked', gen: genEnv,
+    run: (c, a) => { const ps = ptsOf(envOf(c, a)), i = pickOf(a, ps.length), p = ps[i]; picked[keyOf(a)] = i + 1;
+      return editEnv(c, a, e => { const q = ps.map(x => x.slice()); q.splice(i + 1, 0, [100, p[1], 0]); const sh = (/** @type {number | undefined} */ v) => v != null && v > i ? v + 1 : v; return { pts: q, sus: sh(e.sus), ls: sh(e.ls), le: sh(e.le) }; }); } },
+  { id: 'env.remove', args: { where: 'str', k: 'int' }, label: 'REMOVE THE POINT', short: 'REMOVE', icon: 'trash', when: (c, a) => where3(a) && ptsOf(envOf(c, a)).length > 1,
+    whyNot: 'One point at least: MSEG off goes back to A D S R', tip: 'Remove the point picked', gen: genEnv,
+    run: (c, a) => { const ps = ptsOf(envOf(c, a)), i = pickOf(a, ps.length);
+      return editEnv(c, a, e => { const q = ps.map(x => x.slice()); q.splice(i, 1); const sh = (/** @type {number | undefined} */ v) => v == null || v < 0 ? v : v === i ? -1 : v > i ? v - 1 : v; return { pts: q, sus: sh(e.sus), ls: sh(e.ls), le: sh(e.le) }; }); } },
+  ...[['sus', 'SUSTAIN HERE', 'SUS', 'Hold here while the key is down'], ['ls', 'LOOP START', 'START', 'The loop goes back to this point'], ['le', 'LOOP END', 'END', 'The loop turns at this point']].map(([key, label, short, tip]) => (/** @type {CommandSpec} */ ({
+    id: 'env.' + key, args: { where: 'str', k: 'int' }, label, short, noIcon: 'its label', when: (c, a) => where3(a) && isMseg(c, a),
+    on: (c, a) => { const e = /** @type {any} */ (envOf(c, a) || {}); return e[key] != null && e[key] >= 0 && e[key] === pickOf(a, ptsOf(envOf(c, a)).length); },
+    tip, gen: genEnv,
+    run: (c, a) => { const e = /** @type {any} */ (envOf(c, a)), i = pickOf(a, ptsOf(e).length); return editEnv(c, a, () => ({ [key]: e[key] === i ? -1 : i })); } }))),
+  { id: 'menu.mseg', args: { open: 'fn?' }, label: 'EDIT THE MSEG', short: 'EDIT', noIcon: 'its label', tip: 'Add or remove a point, the sustain, the loop, invert', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'env.loop', args: { where: 'str', k: 'int' }, label: 'LOOP', short: 'LOOP', noIcon: 'a choice', when: (c, a) => where3(a) && isMseg(c, a),
+    tip: 'Repeat from START to END, go back and forth, or hold at the last point',
+    value: { path: (c, a) => envPath(c, a).concat('loop'), show: v => Math.max(0, A.MSEG_LOOPS.indexOf(v || 'NONE')), unshow: i => A.MSEG_LOOPS[i] || 'NONE', choices: () => A.MSEG_LOOPS },
+    gen: (c, r) => Object.assign(genEnv(c, r), { value: A.MSEG_LOOPS[rnd(r, 4)] }) },
+  { id: 'env.invert', args: { where: 'str', k: 'int' }, label: 'INVERT', short: 'INVERT', noIcon: 'its label', when: (c, a) => where3(a) && isMseg(c, a), on: (c, a) => !!(envOf(c, a) || {}).inv,
+    tip: 'Upside down: it falls where it rose', gen: genEnv, run: (c, a) => editEnv(c, a, e => ({ inv: e.inv ? undefined : 1 })) },
+]);
+
+// ======================================================================= PARAPHONIC (section 65)
+A.PARA_MODES = ['OFF', 'PARA', 'DIVIDE'];
+A.PARA_TRIGS = ['ANY', 'FIRST'];
+const paraOn = (/** @type {CommandCtx} */ c) => !!c.tr && c.tr.mode === 0 && !!c.tr.para && c.tr.para !== 'OFF';
+C.defs('global', [
+  { id: 'track.para', args: {}, label: 'PARAPHONIC', short: 'PARA', noIcon: 'a choice', when: c => !!c.tr && c.tr.mode === 0, whyNot: 'A POLY track',
+    tip: 'One filter and amp for every key. DIVIDE: an organ\'s divided top octave',
+    value: { path: c => ['tracks', c.t, 'para'], show: v => Math.max(0, A.PARA_MODES.indexOf(v || 'OFF')), unshow: i => A.PARA_MODES[i] || 'OFF', choices: () => A.PARA_MODES },
+    gen: (c, r) => ({ value: A.PARA_MODES[rnd(r, 3)] }) },
+  { id: 'track.paraTrig', args: {}, label: 'TRIGGER', short: 'TRIG', noIcon: 'a choice', when: paraOn, needs: () => ['track.para', { value: 'PARA' }], whyNot: 'A PARAPHONIC track',
+    tip: 'Whether every new key, or only the first, starts the envelopes',
+    value: { path: c => ['tracks', c.t, 'paraTrig'], show: v => Math.max(0, A.PARA_TRIGS.indexOf(v || 'ANY')), unshow: i => A.PARA_TRIGS[i] || 'ANY', choices: () => A.PARA_TRIGS },
+    gen: (c, r) => ({ value: A.PARA_TRIGS[rnd(r, 2)] }) },
+]);
+
+// ======================================================================= PLACE (section 67), the LED filter (68)
+A.PLACE_RENDERS = ['OFF', 'PHONES', 'SPEAKERS'];
+/** the track's place, its defaults where it has none @param {Track | undefined} tr @returns {PlaceSettings} */
+A.placeOf = tr => Object.assign({ render: 'OFF', az: 0, el: 0, dist: 2, doppler: 0, air: 1 }, (tr && tr.place) || {});
+const PL = /** @type {Record<string, [string, number, number, number, number, string]>} */ ({
+  az: ['AZIMUTH', -180, 180, 0, 1, 'Around the head: 0 ahead, 90 right, -90 left, 180 behind'],
+  el: ['HEIGHT', -90, 90, 0, 1, 'Above or below: 90 overhead'],
+  dist: ['DISTANCE', 0.5, 50, 2, 0.1, 'How far away, in metres: quieter and duller further off'],
+});
+A.PLACE_FIELDS = PL;
+const prepPlace = (/** @type {CommandCtx} */ c) => c.tr.place ? [] : [O.set(['tracks', c.t, 'place'], {})];
+C.defs('global', [
+  { id: 'place.render', args: {}, label: 'PLACE', short: 'PLACE', noIcon: 'a choice', requires: ['track'],
+    tip: 'Where the track sits: round a head, or wider than the speakers',
+    value: { path: c => ['tracks', c.t, 'place', 'render'], prep: prepPlace, show: v => Math.max(0, A.PLACE_RENDERS.indexOf(v || 'OFF')), unshow: i => A.PLACE_RENDERS[i] || 'OFF', choices: () => A.PLACE_RENDERS },
+    gen: (c, r) => ({ value: A.PLACE_RENDERS[rnd(r, 3)] }) },
+  { id: 'place.value', args: { key: 'str' }, label: 'A PLACE', noIcon: 'a field', requires: ['track'], when: (c, a) => !!PL[a.key], tip: (c, a) => (PL[a.key] || PL.az)[5],
+    value: { path: (c, a) => ['tracks', c.t, 'place', a.key], prep: prepPlace, min: (c, a) => (PL[a.key] || PL.az)[1], max: (c, a) => (PL[a.key] || PL.az)[2], def: (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => (PL[a.key] || PL.az)[3], step: 1 },
+    gen: (c, r) => { const ks = Object.keys(PL), key = ks[rnd(r, ks.length)], [, lo, hi] = PL[key]; return { key, value: Math.round(lo + r() * (hi - lo)) }; } },
+  { id: 'place.doppler', args: {}, label: 'DOPPLER', short: 'DOPPLER', noIcon: 'its label', requires: ['track'], on: c => !!A.placeOf(c.tr).doppler,
+    tip: 'Distance as delay: a moving track bends in pitch', gen: () => ({}),
+    run: c => [...prepPlace(c), O.set(['tracks', c.t, 'place', 'doppler'], A.placeOf(c.tr).doppler ? 0 : 1)] },
+  { id: 'place.air', args: {}, label: 'AIR', short: 'AIR', noIcon: 'its label', requires: ['track'], on: c => !!A.placeOf(c.tr).air,
+    tip: 'The air dulls a far track', gen: () => ({}),
+    run: c => [...prepPlace(c), O.set(['tracks', c.t, 'place', 'air'], A.placeOf(c.tr).air ? 0 : 1)] },
+  { id: 'place.reset', args: {}, label: 'CENTRE', short: 'CENTRE', icon: 'init', requires: ['track'], when: c => !!c.tr.place, tip: 'Back ahead, at two metres, PLACE off', gen: () => ({}),
+    run: c => [O.set(['tracks', c.t, 'place'], undefined)] },
+  { id: 'machine.led', args: {}, label: 'LED FILTER', short: 'LED', noIcon: 'its label', when: c => !!c.s, on: c => !!((c.s.machine || {}).led),
+    tip: 'A fixed 3.3 kHz low-pass on the output, as an old computer\'s', gen: () => ({}),
+    run: c => [c.s.machine ? O.set(['machine', 'led'], (c.s.machine || {}).led ? 0 : 1) : O.set(['machine'], { led: 1 })] },
+]);
+})();

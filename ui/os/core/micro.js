@@ -51,13 +51,14 @@
     ["LO-FI", 60], ["VINYL", 60], ["HALL", 196], ["PLATE", 196], ["ROOM", 248], ["GATED", 208], ["SHIMMER", 348], ["REVERSE", 312], ["ECHO", 56],
     ["PING-PONG", 68], ["TAPE ECHO", 128], ["ENSEMBLE", 192], ["FLANGER", 36], ["PHASER", 164], ["PING-PONG II", 120], ["MAIL ECHO", 80],
     ["WIDER", 32], ["SPONSOR DUCK", 12], ["LAUGH TRACK", 160], ["VHS", 60], ["AUTO-TALENT", 100], ["SHOEBOX", 204],
-    ["CONVOLVER", 172]
+    ["CONVOLVER", 172], ["FIR ECHO", 48], ["BBD", 48]
   ]/*NEND*/);
   const NNAT = 4;
   /** a native block's price in cycles a sample, or -1 for a name that is none (as the engine's mc::nativeCost) */
   const nativeCost = name => {
     const m = /^(.*?)(?::([0-9]))?$/.exec(String(name)); const r = m && NATIVES.find(x => x[0] === (m[1] === 'DIMENSION' ? 'SPACE' : m[1]));
     if (r && r[0] === 'CONVOLVER') { const k = +(m[2] || 0); return k < 5 ? convolverCost(S88MicroFrame.IMPULSE_SECS[k]) : -1; } // (49.6: a factory impulse, by mode)
+    if (r && (r[0] === 'FIR ECHO' || r[0] === 'BBD') && +(m[2] || 0) > (r[0] === 'BBD' ? 4 : 5)) return -1; // (FIR ECHO: a preset or OWN; BBD: CHORUS I .. FLANGE)
     return r ? r[1] : -1;
   }; // (DIMENSION: SPACE's name in an older program)
   /** (49.6) CONVOLVER's price for an impulse of secs (Model.cpp convolverCost) */

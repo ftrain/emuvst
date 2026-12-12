@@ -11,6 +11,7 @@
 #include "Speech.h"
 #include "VoiceCard.h"
 #include "Kinds.h"
+#include "Mseg.h"
 #include <cmath>
 #include <limits>
 #include "Maths.h"
@@ -62,6 +63,7 @@ struct OpState {
     double ph[8] = {}, sp[8] = {}, prev[8] = {};
     float env = 0;
     int st = 0; // 0 off, 1 attack, 2 decay/sustain, 4 release
+    MsegRt mg;  // its envelope as an MSEG (section 64), when it is one
     float o1 = 0, o2 = 0;
     float fy1[8] = {}, fy2[8] = {}; // FM feedback, per unison voice
     uint32_t lfsr = 0x7FFFF;
@@ -141,6 +143,7 @@ struct Engine::Voice {
     int layer = -1; // a MANGLE operator's layer it plays (Track::layersOf(prog)[layer].patch); -1 the track's own sound
     float menv = 0;
     int mst = 0;
+    MsegRt mmg; // the mod envelope as an MSEG (section 64)
     double lfoPh[4] = {}, lfoT = 0;
     float lfoHold[8] = {}, lfoAdd[4] = {}; // (hold: LFO 1, 2 at 0, 1 and their last at 2, 3; LFO 3, 4 at 4, 5 and 6, 7)
     float rnd = 0, panOff = 0;
@@ -292,6 +295,17 @@ struct Engine::TrackRt : LiveRt {
     float ccGlide = -1;
     int ccGlideOn = -1;
     float dcX[2] = {}, dcY[2] = {}; // rev B: the voices' DC blocker (Engine::renderTrackVoices)
+    // PARAPHONIC (section 65): the track's one filter, one amp envelope and one VCA, which every key's oscillators go
+    // through. amp: the patch's first heard operator's envelope; men: the mod envelope (the filter's); the filter's
+    // targets as the newest key's voice last worked them out (its routes, lanes, keytrack); gain the VCA's last level
+    struct Para {
+        EnvRt amp, men;
+        isd::Filter flt;
+        int filt = 0, held = 0;
+        float fc = 1000, rr = 0, shape = 0.5f, gain = 0;
+        bool fresh = true, any = false;
+        uint64_t newest = 0; // (the age of the newest key's voice: it sets the filter)
+    } para;
 };
 
 } // namespace s88

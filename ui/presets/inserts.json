@@ -115,4 +115,10 @@
 {"name":"AUTO-TALENT","insert":{"type":"AUTO-TALENT","p":[0,0,5,100],"steps":65535,"mix":100},"about":"Every singer in tune with the station. The station is in C"},
 {"name":"KARAOKE CORRECT","insert":{"type":"AUTO-TALENT","p":[0,2,30,100],"steps":65535,"mix":100},"about":"Five notes are enough for anyone"},
 {"name":"CATHEDRAL IN A SHOEBOX","insert":{"type":"SHOEBOX","p":[60,30,60,40],"steps":65535,"mix":60},"about":"A cathedral, in a box, under the desk. The tail is bigger than the note"},
-{"name":"MALL ATRIUM","insert":{"type":"SHOEBOX","p":[90,60,40,60],"steps":65535,"mix":50},"about":"The sound of the food court at closing time"}]
+{"name":"MALL ATRIUM","insert":{"type":"SHOEBOX","p":[90,60,40,60],"steps":65535,"mix":50},"about":"The sound of the food court at closing time"},
+{"name":"WARM SWIRL","insert":{"type":"BBD","p":[50,50,50,0],"steps":65535,"mix":50,"mode":0},"about":"A slow, warm chorus that thickens a pad"},
+{"name":"QUICK SHIMMER","insert":{"type":"BBD","p":[40,45,50,0],"steps":65535,"mix":50,"mode":1},"about":"A faster chorus with a shimmer on top"},
+{"name":"STILL WIDE","insert":{"type":"BBD","p":[50,60,50,0],"steps":65535,"mix":50,"mode":2},"about":"Both choruses at once: wide, and hardly moving"},
+{"name":"DARK REPEATS","insert":{"type":"BBD","p":[55,10,50,45],"steps":65535,"mix":35,"mode":3},"about":"Murky echoes that lose their top as they fade"},
+{"name":"SLAP BACK","insert":{"type":"BBD","p":[20,5,50,10],"steps":65535,"mix":40,"mode":3},"about":"One short, gritty repeat behind the note"},
+{"name":"JET SWEEP","insert":{"type":"BBD","p":[40,80,30,70],"steps":65535,"mix":60,"mode":4},"about":"A metallic sweep up and down"}]
