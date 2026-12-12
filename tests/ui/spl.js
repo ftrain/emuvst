@@ -20,8 +20,9 @@ module.exports = (H, assert) => {
     sections: s.sections.map(x => { const sc = s.scenes.find(c => c.id === x.scene) || {}; return { bars: x.bars, scene: sc.name, pats: sc.pats, prog: Math.max(0, s.progs.findIndex(p => p.id === sc.prog)) }; }), // (a scene without a sequence plays the first, A.progOfScene)
   });
   /** the first place two values part, as a path */
+  const canon = (/** @type {any} */ v) => JSON.stringify(v, (k, o) => o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.keys(o).sort().map(q => [q, o[q]])) : o);
   const apart = (x, y, p = '') => {
-    if (JSON.stringify(x) === JSON.stringify(y)) return null;
+    if (canon(x) === canon(y)) return null; // (the same values: a field's place in its object plays no part)
     if (x && y && typeof x === 'object' && typeof y === 'object') { for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) { const d = apart(x[k], y[k], p + '.' + k); if (d) return d; } }
     return p + ': ' + String(JSON.stringify(x)).slice(0, 120) + ' (SPL) against ' + String(JSON.stringify(y)).slice(0, 120) + ' (JS)';
   };
