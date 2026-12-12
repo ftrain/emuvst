@@ -67,6 +67,17 @@ enum Op : uint8_t {
     // (version 2) a voice's key, read as a control: imm 0 its gate (1 while held, 0 once let go), 1 its velocity (0..1).
     // A machine not playing a voice reads 1 and 1 (Machine::setNote)
     KNOTE,
+    // the factory's inserts in microcode (49.3): what they needed that the set did not have
+    BDIV,    // d = a / b (0 where b is 0)
+    BFLOOR,  // d = floor a
+    BROUND,  // d = a rounded to the nearest whole number (halves away from 0): a quantiser's step
+    BSEL,    // d = a where B imm is over a half, else b: a switch
+    BFN,     // d = a function of a, imm: 0 log2, 1 2^a, 2 log10, 3 10^a, 4 sin 2 pi a, 5 cos 2 pi a, 6 sqrt, 7 tan pi a
+    KFN,     // the same, once a chunk
+    BENV,    // an envelope: K b, rising by K b+1 and falling by K b+2 a sample toward a (imm 0); imm 1 a peak: up at once, down x K b+2
+    BSVF,    // a state-variable filter (two integrators, trapezoidal), its Hz the block imm & 15 (read every 16 samples), its
+             // damping (1/Q) K b+2, its memory K b, K b+1; imm >> 4: 0 low-pass, 1 band-pass, 2 high-pass
+    QBP,     // biquad d a band-pass (0 dB at its centre) at a Hz, Q imm
     OP_COUNT
 };
 

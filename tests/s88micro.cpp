@@ -204,6 +204,96 @@ int main() {
         }
     }
 
+    // ---- (49.3) the inserts' instructions: what they do at a few values, and what the verifier refuses of them
+    {
+        const mc::Prog p = mc::fromJson(Json::parse(R"({"mc":2,"code":[["BSET",2,0,0,-2.5],["BROUND",3,2],["BFLOOR",4,2],["BSET",5,0,0,2],["BDIV",6,2,5],["BSET",7,0,0,0],["BDIV",8,2,7],
+            ["BSET",9,0,0,1],["BSEL",10,3,4,9],["BSEL",11,3,4,7],["BFN",12,5,0,1],["KSET",8,0,0,1000],["KFN",9,8,0,2],["BK",13,9]]})"));
+        check(p.ok, "the inserts' instructions verify" + (p.ok ? std::string() : ": " + p.error));
+        mc::Machine m; m.load(p, SR);
+        const float z[4] = { 0, 0, 0, 0 }, k[4] = { 0, 0, 0, 0 };
+        float l[4], r[4];
+        m.run(z, z, l, r, 4, k, 120, 0, 0);
+        const double* B3 = m.b(3); const double* B4 = m.b(4); const double* B6 = m.b(6); const double* B8 = m.b(8);
+        check(B3[0] == -3 && B4[0] == -3 && B6[0] == -1.25 && B8[0] == 0 && m.b(10)[0] == -3 && m.b(11)[0] == -3 && m.b(12)[0] == 4 && m.b(13)[0] == 3,
+              "BROUND -2.5 is -3 (halves away from 0), BFLOOR -3, BDIV -1.25 (and 0 over 0), BSEL picks by its block, BFN 2^2 is 4, KFN log10 1000 is 3");
+        const mc::Prog env = mc::fromJson(Json::parse(R"({"mc":2,"init":[0,0,0,0,0,0,0,0,0,0.5,0.25,0,0,0.5],"code":[["BENV",2,0,8,0],["BENV",3,0,11,1],["BMOV",0,2],["BMOV",1,3]]})"));
+        mc::Machine me; me.load(env, SR);
+        const float in[3] = { 1, 0, 0 };
+        float el[3], er[3];
+        me.run(in, in, el, er, 3, k, 120, 0, 0);
+        check(env.ok && el[0] == 0.5f && el[1] == 0.375f && er[0] == 1 && er[1] == 0.5f && er[2] == 0.25f, "BENV: up by its rise, down by its fall; a peak up at once and down by x its fall");
+        auto no = [](const std::string& c) { return !mc::fromJson(Json::parse("{\"mc\":2,\"code\":[" + c + "]}")).ok; };
+        check(no("[\"BSEL\",2,0,1,16]") && no("[\"BFN\",2,0,0,8]") && no("[\"KFN\",3,0,0,1]") && no("[\"BENV\",2,0,126,0]") && no("[\"BENV\",2,0,8,2]") && no("[\"BSVF\",2,0,8,48]") && no("[\"QBP\",0,8,0,0]"),
+              "refused: BSEL past B15, a function that is none, KFN into an input, BENV's memory past K127, a mode that is none, BSVF's, a band-pass of Q 0");
+    }
+
+    // ---- (49.3) the inserts in microcode (ui/micro/<name>.json, tools/make_micro_ports.mjs): each sounds as its C++ does.
+    // Not to the bit: written in the microcode's own pieces (a sine of musl's, a biquad where the C++ has a one-pole, a
+    // peak follower without the C++'s mix of the two), so each is held to how loud it is (within 1.5 dB of the insert)
+    // and how far its samples stray from the insert's (the difference's RMS against the insert's, at most its own
+    // tolerance, printed: most are the C++'s within rounding; the DE-ESSER turns its band down by subtracting it where the
+    // C++ moves a shelf, the MEGAPHONE's horn is a band-pass added where the C++ has a peaking EQ), at its defaults and elsewhere; the CHOPPER, whose slices are its own dice, by its level alone.
+    {
+        struct Set { float nat[4], knob[4]; double tol = 0; }; // (tol: the port's own unless said; under 0, its level alone)
+        struct Port { const char* file; const char* ins; double tol; std::vector<Set> sets; };
+        const std::vector<Port> ports = {
+            { "trance-gate", "TRANCE GATE", 0.01, { { { 0, 100, 20, 0 }, { 0, 100, 20, 0 } }, { { 1, 70, 50, 40 }, { 50, 70, 50, 40 } } } },
+            { "drive", "DRIVE", 0.01, { { { 40, 60, 20, 60 }, { 40, 60, 20, 60 } }, { { 90, 30, 60, 80 }, { 90, 30, 60, 80 } } } },
+            { "crusher", "CRUSHER", 0.01, { { { 50, 30, 20, 70 }, { 50, 30, 20, 70 } }, { { 80, 60, 50, 40 }, { 80, 60, 50, 40 } } } },
+            { "autopan", "AUTOPAN", 0.01, { { { 4, 70, 0, 0 }, { 400.f / 7, 70, 0, 0 } }, { { 2, 100, 80, 30 }, { 200.f / 7, 100, 80, 30 } } } },
+            { "filter", "FILTER", 0.01, { { { 55, 50, 40, 2 }, { 55, 50, 40, 200.f / 7 } }, { { 30, 80, 70, 4 }, { 30, 80, 70, 400.f / 7 } } } },
+            { "compressor", "COMPRESSOR", 0.06, { { { 60, 46, 50, 50 }, { 60, 46, 50, 50 } }, { { 30, 80, 20, 70 }, { 30, 80, 20, 70 } } } },
+            { "noise-gate", "NOISE GATE", 0.01, { { { 50, 100, 30, 45 }, { 50, 100, 30, 45 } }, { { 70, 60, 10, 30 }, { 70, 60, 10, 30 } } } },
+            { "wah", "WAH", 0.03, { { { 1, 20, 70, 50 }, { 50, 20, 70, 50 } }, { { 0, 60, 0, 80 }, { 0, 60, 0, 80 } }, { { 2, 80, 60, 30 }, { 100, 80, 60, 30 } } } },
+            { "tremolo", "TREMOLO", 0.01, { { { 0, 45, 50, 0 }, { 0, 45, 50, 0 } }, { { 1, 60, 80, 0 }, { 50, 60, 80, 0 } }, { { 2, 40, 50, 0 }, { 100, 40, 50, 0 } }, { { 0, 45, 70, 5 }, { 0, 45, 70, 62.5f } } } },
+            { "exciter", "EXCITER", 0.01, { { { 40, 40, 40, 30 }, { 40, 40, 40, 30 } }, { { 70, 80, 90, 70 }, { 70, 80, 90, 70 } } } },
+            { "de-esser", "DE-ESSER", 0.2, { { { 40, 45, 50, 0 }, { 40, 45, 50, 0 } }, { { 20, 20, 80, 0 }, { 20, 20, 80, 0 } }, { { 40, 45, 50, 1 }, { 40, 45, 50, 100 } } } },
+            { "ring-mod", "RING MOD", 0.01, { { { 0, 40, 0, 0 }, { 40, 0, 0, 38 } }, { { 0, 70, 0, 60 }, { 70, 0, 60, 38 } }, { { 0, 70, 50, 60 }, { 70, 50, 60, 38 }, -1 } } },
+            { "lo-fi", "LO-FI", 0.25, { { { 0, 30, 10, 50 }, { 0, 30, 10, 50 } }, { { 1, 50, 0, 70 }, { 50, 50, 0, 70 } }, { { 2, 70, 0, 30 }, { 100, 70, 0, 30 } } } },
+            { "chopper", "CHOPPER", -1, { { { 1, 40, 25, 15 }, { 100.f / 3, 40, 25, 15 } }, { { 2, 80, 50, 30 }, { 200.f / 3, 80, 50, 30 } } } },
+        };
+        const size_t n = size_t(3.5 * SR), skip = size_t(0.1 * SR);
+        const double bpm = 120, inc16 = bpm / 60 * 4 / SR;
+        for (const Port& pt : ports) {
+            const mc::Prog p = mc::fromJson(Json::parse(slurp(std::string(S88_UI_DIR) + "/micro/" + pt.file + ".json")));
+            const int t = insertTypeIndex(pt.ins);
+            check(p.ok && t > 0, std::string("ui/micro/") + pt.file + ".json verifies: " + std::to_string(p.cost) + " cycles a sample, the C++ " + pt.ins + " " + std::to_string(t > 0 ? INS_COST[t] : -1) + (p.ok ? "" : " (" + p.error + ")"));
+            if (!p.ok || t <= 0) continue;
+            for (const Set& st : pt.sets) {
+                const double tol = st.tol != 0 ? st.tol : pt.tol;
+                InsertProc ref;
+                ref.prepare(SR, true, false, false);
+                ref.provision(t);
+                InsertSlot sl;
+                sl.type = t;
+                for (int q = 0; q < 4; ++q) sl.p[q] = st.nat[q];
+                mc::Machine m;
+                m.load(p, SR);
+                std::vector<float> aL(inL.begin(), inL.begin() + long(n)), aR(inR.begin(), inR.begin() + long(n)), bL(n), bR(n);
+                for (size_t i0 = 0; i0 < n; i0 += 128) {
+                    const int b = int(std::min<size_t>(128, n - i0));
+                    m.run(&inL[i0], &inR[i0], &bL[i0], &bR[i0], b, st.knob, bpm, double(i0) * inc16, inc16);
+                    Clock c;
+                    c.pos16 = double(i0) * inc16; c.inc16 = inc16; c.bpm = bpm; c.sr = SR; c.running = true;
+                    ref.process(sl, &aL[i0], &aR[i0], b, c, 0x5338u);
+                }
+                double ea = 0, eb = 0, ed = 0;
+                bool finite = true;
+                for (size_t i = skip; i < n; ++i) {
+                    finite = finite && std::isfinite(bL[i]) && std::isfinite(bR[i]);
+                    ea += double(aL[i]) * aL[i] + double(aR[i]) * aR[i];
+                    eb += double(bL[i]) * bL[i] + double(bR[i]) * bR[i];
+                    ed += (double(aL[i]) - bL[i]) * (double(aL[i]) - bL[i]) + (double(aR[i]) - bR[i]) * (double(aR[i]) - bR[i]);
+                }
+                const double db = 10 * std::log10((eb + 1e-30) / (ea + 1e-30)), err = std::sqrt(ed / (ea + 1e-30));
+                char what[240];
+                std::snprintf(what, sizeof what, "%s %g/%g/%g/%g in microcode sounds as the C++: its level %+.2f dB from the insert's, its samples %.2f%% astray (at most %g%%)",
+                              pt.ins, double(st.nat[0]), double(st.nat[1]), double(st.nat[2]), double(st.nat[3]), db, err * 100, tol < 0 ? 0.0 : tol * 100);
+                check(finite && ea > 1 && std::fabs(db) < (tol < 0 ? 3 : 1.5) && (tol < 0 || err <= tol), tol < 0 ? std::string(what).substr(0, std::string(what).find(", its samples")) + " (" + (pt.tol < 0 ? "its slices its own" : "its drift its own") + ")" : what);
+            }
+        }
+    }
+
     // ---- (52, LIVE) a voice's machine: run a sample at a time, its rate moved, it plays as one run on the whole block
     {
         // (ui/os/core/micro.js compiles: an LFO at 3 Hz added to IN's L, through a LOWPASS whose Hz is KNOB 1, 2 to 20)

@@ -26,7 +26,10 @@
     ["BLPG", "B", "B", "W", 36, 0, 1, 7, 47], ["BFUNC", "B", "B", "W", 8, 0, 1, 6, 2], ["BSH", "B", "B", "W", 6, 0, 1, 2, 15],
     ["BSLEW", "B", "B", "W", 6, 0, 0, 3, 0], ["BQUANT", "B", "B", "-", 8, 0, 1, 0, 49151], ["BAND", "B", "B", "B", 2, 0, 0, 0, 0],
     ["BOR", "B", "B", "B", 2, 0, 0, 0, 0], ["BGT", "B", "B", "B", 2, 0, 0, 0, 0], ["BDRIFT", "B", "-", "W", 8, 0, 0, 6, 0],
-    ["KNOTE", "W", "-", "-", 1, 1, 1, 0, 1, 2]
+    ["KNOTE", "W", "-", "-", 1, 1, 1, 0, 1, 2],
+    ["BDIV", "B", "B", "B", 4, 0, 0], ["BFLOOR", "B", "B", "-", 2, 0, 0], ["BROUND", "B", "B", "-", 2, 0, 0], ["BSEL", "B", "B", "B", 2, 0, 1, 0, 15],
+    ["BFN", "B", "B", "-", 12, 0, 1, 0, 7], ["KFN", "W", "K", "-", 1, 1, 1, 0, 7], ["BENV", "B", "B", "W", 4, 0, 1, 3, 1], ["BSVF", "B", "B", "W", 16, 0, 1, 3, 47],
+    ["QBP", "Q", "K", "-", 1, 1, 1]
   ]/*END*/;
   // the native blocks a program may call (NATIVE): the machine's own inserts, each at its price, in the engine's order
   // (Model.cpp INSERT_NAMES and INS_COST, held to them by tests/s88micro.cpp). A name may end in ":m", the slot's mode.
@@ -77,7 +80,7 @@
       }
       const imm = c[4] == null ? 0 : c[4];
       if (!Number.isFinite(imm)) return fail(at + 'A CONSTANT');
-      if (/^Q(LP|HP|AP)$/.test(o[0]) && !(imm >= 0.1 && imm <= 40)) return fail(at + 'A Q OUT OF RANGE');
+      if (/^Q(LP|HP|AP|BP)$/.test(o[0]) && !(imm >= 0.1 && imm <= 40)) return fail(at + 'A Q OUT OF RANGE');
       if (o[0] === 'BQ' && imm !== 0 && imm !== 1) return fail(at + 'A CHANNEL IS 0 OR 1');
       if ((c[5] || 0) > 1) return fail(at + 'A FLAG');
       if ((o[9] || 1) > v) return fail(at + 'AN INSTRUCTION OF A LATER MICROCODE');
@@ -641,6 +644,9 @@
     return f32(f32(x * f32(135135 + f32(x2 * f32(17325 + f32(x2 * f32(378 + x2))))))
       / f32(135135 + f32(x2 * f32(62370 + f32(x2 * f32(3150 + f32(x2 * 28)))))));
   };
+  /** BFN, KFN: log2, 2^a, log10, 10^a, sin 2 pi a, cos 2 pi a, sqrt, tan pi a (as the engine's mc fn) */
+  const fn = (k, x) => k === 0 ? Math.log2(Math.max(x, 1e-30)) : k === 1 ? Math.pow(2, Math.min(1000, Math.max(-1000, x))) : k === 2 ? Math.log10(Math.max(x, 1e-30))
+    : k === 3 ? Math.pow(10, Math.min(300, Math.max(-300, x))) : k === 4 ? Math.sin(2 * Math.PI * x) : k === 5 ? Math.cos(2 * Math.PI * x) : k === 6 ? Math.sqrt(Math.max(x, 0)) : k === 7 ? Math.tan(Math.PI * x) : 0;
   const sin2pi = x => { x -= Math.floor(x); let y = x < 0.5 ? x : x - 0.5; const sg = x < 0.5 ? 1 : -1; y = y * 2; const t = y * (1 - y); return sg * 16 * t / (5 - 4 * t); };
   const sat3 = y => { y = f32(y); const v = y < -1.5 ? -1.5 : y > 1.5 ? 1.5 : y; return f32(v - f32(f32(f32(v * v) * v) * F427)); };
   // (std::min, std::max and std::clamp as C++ has them: a NaN goes where their comparisons send it, not everywhere)
@@ -665,7 +671,8 @@
     const w = 2 * Math.PI * hz / sr, al = Math.sin(w) / (2 * Q), c = Math.cos(w), a0 = 1 + al;
     if (kind === 0) { q.b0 = (1 - c) / 2 / a0; q.b1 = (1 - c) / a0; q.b2 = q.b0; }
     else if (kind === 1) { q.b0 = (1 + c) / 2 / a0; q.b1 = -(1 + c) / a0; q.b2 = q.b0; }
-    else { q.b0 = (1 - al) / a0; q.b1 = -2 * c / a0; q.b2 = (1 + al) / a0; }
+    else if (kind === 2) { q.b0 = (1 - al) / a0; q.b1 = -2 * c / a0; q.b2 = (1 + al) / a0; }
+    else { q.b0 = al / a0; q.b1 = 0; q.b2 = -al / a0; }
     q.a1 = -2 * c / a0; q.a2 = (1 - al) / a0;
   };
   /**
@@ -731,6 +738,29 @@
             case 'BQ': { const q = Q[bi], c = im !== 0 ? 1 : 0; for (let i = 0; i < m; ++i) { const x = f32(a[i]), y = q.b0 * x + q.z1[c]; q.z1[c] = q.b1 * x - q.a1 * y + q.z2[c]; q.z2[c] = q.b2 * x - q.a2 * y; d[i] = f32(y); } break; }
             case 'DTAP': { const l = L[bi]; for (let i = 0; i < m; ++i) d[i] = tap(l, a[i], i); break; }
             case 'DWRITE': { const l = L[di], N = l.buf.length; for (let i = 0; i < m; ++i) { let x = f32(a[i]); if (!(Math.abs(x) <= 1e30)) x = 0; l.buf[l.w] = x; if (++l.w === N) l.w = 0; } break; }
+            case 'BDIV': for (let i = 0; i < m; ++i) d[i] = b[i] === 0 ? 0 : a[i] / b[i]; break;
+            case 'BFLOOR': for (let i = 0; i < m; ++i) d[i] = Math.floor(a[i]); break;
+            case 'BROUND': for (let i = 0; i < m; ++i) d[i] = a[i] < 0 ? -Math.round(-a[i]) : Math.round(a[i]); break;
+            case 'BSEL': { const c = B[im & 15]; for (let i = 0; i < m; ++i) d[i] = c[i] > 0.5 ? a[i] : b[i]; break; }
+            case 'BFN': for (let i = 0; i < m; ++i) d[i] = fn(im, a[i]); break;
+            case 'KFN': K[kd] = fn(im, ka); break;
+            case 'BENV': {
+              let e = K[bi]; const up = K[bi + 1], dn = K[bi + 2];
+              if (im) for (let i = 0; i < m; ++i) { e = a[i] > e ? a[i] : e * dn; d[i] = e; }
+              else for (let i = 0; i < m; ++i) { e += (a[i] - e) * (a[i] > e ? up : dn); d[i] = e; }
+              K[bi] = Math.abs(e) < 1e-30 ? 0 : e; break;
+            }
+            case 'BSVF': {
+              const hz = B[im & 15], mode = im >> 4, k2 = K[bi + 2]; let s1 = K[bi], s2 = K[bi + 1], a1 = 0, a2 = 0, a3 = 0;
+              for (let i = 0; i < m; ++i) {
+                if ((i & 15) === 0) { const g = Math.tan(Math.PI * cl(hz[i], 10, sr * 0.45) / sr); a1 = 1 / (1 + g * (g + k2)); a2 = g * a1; a3 = g * a2; }
+                const x = a[i], v3 = x - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+                s1 = 2 * v1 - s1; s2 = 2 * v2 - s2;
+                d[i] = mode === 1 ? v1 : mode === 2 ? x - k2 * v1 - v2 : v2;
+              }
+              K[bi] = s1; K[bi + 1] = s2; break;
+            }
+            case 'QBP': design(Q[di], 3, ka, im, sr); break;
             case 'NATIVE': { const a1 = B[ai + 1], d1 = B[di + 1]; for (let i = 0; i < m; ++i) { const x = f32(a[i]), y = f32(a1[i]); d[i] = x; d1[i] = y; } break; }
             case 'BVCO': {
               const q = im | 0, wave = q & 3, fm = B[(q >> 4) & 15], sy = B[(q >> 8) & 15], pw = B[(q >> 12) & 15];

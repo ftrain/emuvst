@@ -7415,6 +7415,61 @@ sustain)` is the same, so scripts that call it run unchanged. Tests: tests/ui/ra
 SUSTAIN, RELEASE; RELEASE starting at DECAY; turned to 15 ms by `design.param`, the note gone 0.1 s after the key
 where the 500 ms release still sounds, and the held note the same).
 
+**49.3 The simple inserts in microcode** (2026-12-12, roadmap DESIGN 1). OPEN THE MACHINE'S opens fifteen of the
+machine's effects as their programs now, the ECHO and fourteen inserts: TRANCE GATE, CHOPPER, FILTER, DRIVE, CRUSHER,
+AUTOPAN, COMPRESSOR, NOISE GATE, WAH, TREMOLO, EXCITER, DE-ESSER, RING MOD and LO-FI (`ui/micro/<name>.json`, the
+screens' copies in `S88Micro.PORTED`); the rest still open as native blocks. Opened, each is a design of the song's,
+hand-written (its listing, no patch), to change and keep; USE puts it on the track as a USER insert with its knobs
+where the insert starts (a program's `defaults`). Paul (2026-12-12): "Don't worry about legacy, we haven't launched
+yet": a port sounds as its insert does, not to the bit, and the microcode's version stays 2 (the instructions below
+are in it).
+
+They are written by **the porter**, `tools/make_micro_ports.mjs` (an assembler: registers by name, a block register
+given back when done with), which writes each file and `ui/os/core/micro-ported.js`. A knob that is a list's place in
+the insert (a RATE, a MODE) takes the whole turn over the list. What each leaves out: the TRANCE GATE's pattern is its
+K8 (sixteen bits, all open), not the slot's steps; the FILTER is its low-pass (the slot's mode is not a knob; a native
+FILTER block keeps all three); the RING MOD is FIXED alone (it cannot hear the track's note or the song's key) and its
+fourth knob the drift's RATE; the CHOPPER's slices are its own dice and it does not fade between them.
+
+**The instructions they needed** (the C++ `Micro.cpp OPS` and the core's `S88Micro.OPS`, held to each other):
+
+| | cycles | does |
+|---|---|---|
+| BDIV d a b | 4 | a / b (0 where b is 0) |
+| BFLOOR d a, BROUND d a | 2 | floor; the nearest whole number, halves away from 0 (a quantiser: the CRUSHER's bits) |
+| BSEL d a b imm | 2 | a where block imm is over a half, else b (a switch) |
+| BFN d a imm, KFN d a imm | 12, 1 | a function of a, a sample or a chunk: 0 log2, 1 2^a, 2 log10, 3 10^a, 4 sin 2 pi a, 5 cos 2 pi a, 6 sqrt, 7 tan pi a (musl's; a log of 0 or less is the log of 1e-30) |
+| BENV d a b imm | 4 | an envelope in K b: toward a by K b+1 rising and K b+2 falling (imm 0); a peak, up at once, down x K b+2 (imm 1) |
+| BSVF d a b imm | 16 | a state-variable filter (trapezoidal), its Hz the block imm & 15, read every 16 samples, its damping 1/Q in K b+2, its two integrators K b, K b+1; imm >> 4: 0 low-pass, 1 band-pass, 2 high-pass |
+| QBP q a imm | 1 | biquad q a band-pass, 0 dB at its centre, at a Hz, Q imm |
+
+The core's machine plays them with its own Math (not musl), so `tests/racks.test.mjs`'s random programs, held to the
+engine to the bit, are of THE RACKS' instructions alone.
+
+| insert | microcode | C++ | how near |
+|---|---|---|---|
+| TRANCE GATE | 100 | 20 | its rounding |
+| CHOPPER | 127 | 40 | its level (its own slices) |
+| FILTER | 67 | 24 | its rounding |
+| DRIVE | 71 | 24 | its rounding |
+| CRUSHER | 103 | 32 | its rounding |
+| AUTOPAN | 66 | 40 | its rounding |
+| COMPRESSOR | 103 | 44 | 2 to 4% (its peak follower falls as a peak, not as the C++'s mix) |
+| NOISE GATE | 55 | 32 | its rounding (its hold a falling peak, its threshold one) |
+| WAH | 141 | 40 | 1% (its level read every sample, not every 16) |
+| TREMOLO | 119 | 40 | its rounding (its split's one-pole set at 48 kHz) |
+| EXCITER | 114 | 40 | its rounding |
+| DE-ESSER | 103 | 40 | 10 to 14% (the band taken off, not a shelf moved) |
+| RING MOD | 49 | 40 | its rounding without DRIFT; with it, its level (its drift moves a chunk at a time) |
+| LO-FI | 121 | 60 | under 1%; the MEGAPHONE 19% (its horn a band-pass added, not a peaking EQ) |
+
+Each costs two to four times its insert, so the songs keep the C++ inserts (one sound, at their prices); a port is
+what a design starts from. Tests: `tests/s88micro.cpp` (each port's level within 1.5 dB of its insert and its samples
+within its tolerance, at its defaults and elsewhere, every mode; the new instructions at a few values and their
+refusals), `tests/micro.test.mjs` (each its file, verified, four knobs and where they start, heard in the core),
+`tests/ui/design.js` (the menu marks fifteen MICROCODE; each opens at its own price; the TREMOLO on a track with its
+knobs where the insert starts; a FILTER, HIGH as a native block).
+
 ## 50. THE LIBRARY of themes and drum patterns (2026-12-11, roadmap 3)
 
 The factory's patterns, to pick from: every drum pattern of the 516 genres (307 different ones: a pattern many genres

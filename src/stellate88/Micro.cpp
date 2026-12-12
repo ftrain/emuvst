@@ -75,6 +75,16 @@ const OpInfo OPS[OP_COUNT] = {
     { "BGT", K_B, K_B, K_B, 2, false, false },          // d = 1 where a > b
     { "BDRIFT", K_B, K_NONE, K_KW, 8, false, false, 6, 0 }, // d = a slow random wander -1..1; K b.. generator, countdown (-1 at first), target, value, samples a step, smoothing
     { "KNOTE", K_KW, K_NONE, K_NONE, 1, true, true, 0, 1, 2 }, // (version 2) d = the voice's gate (imm 0) or velocity (imm 1)
+    // the factory's inserts in microcode (49.3)
+    { "BDIV", K_B, K_B, K_B, 4, false, false },               // d = a / b (0 where b is 0)
+    { "BFLOOR", K_B, K_B, K_NONE, 2, false, false },          // d = floor a
+    { "BROUND", K_B, K_B, K_NONE, 2, false, false },          // d = a to the nearest whole number, halves away from 0
+    { "BSEL", K_B, K_B, K_B, 2, false, true, 0, 15 },         // d = a where B imm > 0.5, else b
+    { "BFN", K_B, K_B, K_NONE, 12, false, true, 0, 7 },       // d = fn imm of a: log2, 2^a, log10, 10^a, sin 2 pi a, cos 2 pi a, sqrt, tan pi a
+    { "KFN", K_KW, K_K, K_NONE, 1, true, true, 0, 7 },        // the same, a scalar
+    { "BENV", K_B, K_B, K_KW, 4, false, true, 3, 1 },         // d = an envelope of a; K b.. its value, rise, fall; imm 1 a peak (up at once, down x fall)
+    { "BSVF", K_B, K_B, K_KW, 16, false, true, 3, 47 },       // d = a through a state-variable filter; K b.. two integrators, damping; imm: Hz block + 16 mode (low, band, high)
+    { "QBP", K_Q, K_K, K_NONE, 1, true, true },               // biquad d a band-pass at a Hz, Q imm
 };
 
 float sat3(float y) {
@@ -99,6 +109,26 @@ double pow2(double x) { // 2^x, -24..24: a power of two (exact) times a polynomi
 double foldTri(double x) { double t = (x + 1) / 4; t -= std::floor(t); return t < 0.5 ? 4 * t - 1 : 3 - 4 * t; } // (OscLib's fold)
 double foldInt(double x) { double t = (x + 1) / 4; t -= std::floor(t); return t < 0.5 ? 4 * (2 * t * t - t) : 4 * (3 * t - 2 * t * t - 1); } // its integral
 constexpr double RPI = 3.141592653589793;
+// BFN, KFN: the functions (each kept finite where the maths would leave it: a log of 0 or less is the log of 1e-30)
+double fn(int k, double x) {
+    switch (k) {
+    case 0: return s88m::log2(std::max(x, 1e-30));
+    case 1: return s88m::exp2(std::clamp(x, -1000.0, 1000.0));
+    case 2: return s88m::log10(std::max(x, 1e-30));
+    case 3: return s88m::pow(10.0, std::clamp(x, -300.0, 300.0));
+    case 4: return s88m::sin(2 * RPI * x);
+    case 5: return s88m::cos(2 * RPI * x);
+    case 6: return std::sqrt(std::max(x, 0.0));
+    case 7: return s88m::tan(RPI * x);
+    default: return 0;
+    }
+}
+// QBP: a band-pass, 0 dB at its centre
+void bandpass(Biquad& b, double hz, double q, double sr) {
+    hz = std::clamp(hz, 10.0, sr * 0.45);
+    const double w = 2 * RPI * hz / sr, al = s88m::sin(w) / (2 * q), c = s88m::cos(w), a0 = 1 + al;
+    b.b0 = al / a0; b.b1 = 0; b.b2 = -al / a0; b.a1 = -2 * c / a0; b.a2 = (1 - al) / a0;
+}
 uint64_t fnv(uint64_t h, const void* p, size_t n) {
     const auto* c = static_cast<const unsigned char*>(p);
     for (size_t i = 0; i < n; ++i) { h ^= c[i]; h *= 1099511628211ull; }
@@ -152,7 +182,7 @@ bool verify(Prog& p, int capacity) {
             if (!okq) return fail(at + "AN OPERAND OUT OF RANGE");
         }
         if (!std::isfinite(in.imm)) return fail(at + "A CONSTANT");
-        if ((in.op == QLP || in.op == QHP || in.op == QAP) && !(in.imm >= 0.1 && in.imm <= 40)) return fail(at + "A Q OUT OF RANGE");
+        if ((in.op == QLP || in.op == QHP || in.op == QAP || in.op == QBP) && !(in.imm >= 0.1 && in.imm <= 40)) return fail(at + "A Q OUT OF RANGE");
         if (in.op == BQ && !(in.imm == 0 || in.imm == 1)) return fail(at + "A CHANNEL IS 0 OR 1");
         if (in.f > 1) return fail(at + "A FLAG");
         if (o.since > p.version) return fail(at + "AN INSTRUCTION OF A LATER MICROCODE");
@@ -588,6 +618,41 @@ void Machine::run(const float* inL, const float* inR, float* outL, float* outR, 
                 break;
             }
             case KNOTE: kd = im != 0 ? vel : gate; break;
+            case BDIV: for (int i = 0; i < m; ++i) d[i] = b[i] == 0 ? 0 : a[i] / b[i]; break;
+            case BFLOOR: for (int i = 0; i < m; ++i) d[i] = std::floor(a[i]); break;
+            case BROUND: for (int i = 0; i < m; ++i) d[i] = std::round(a[i]); break;
+            case BSEL: { const double* c = B[int(im) & 15]; for (int i = 0; i < m; ++i) d[i] = c[i] > 0.5 ? a[i] : b[i]; break; }
+            case BFN: { const int k = int(im); for (int i = 0; i < m; ++i) d[i] = fn(k, a[i]); break; }
+            case KFN: kd = fn(int(im), ka); break;
+            case BENV: {
+                double* k = &K[in.b];
+                double e = k[0];
+                const double up = k[1], dn = k[2];
+                if (im != 0) for (int i = 0; i < m; ++i) { e = a[i] > e ? a[i] : e * dn; d[i] = e; }
+                else for (int i = 0; i < m; ++i) { e += (a[i] - e) * (a[i] > e ? up : dn); d[i] = e; }
+                k[0] = std::fabs(e) < 1e-30 ? 0 : e;
+                break;
+            }
+            case BSVF: {
+                double* k = &K[in.b];
+                const double* hz = B[int(im) & 15];
+                const int mode = int(im) >> 4;
+                const double kd2 = k[2];
+                double s1 = k[0], s2 = k[1], a1 = 0, a2 = 0, a3 = 0;
+                for (int i = 0; i < m; ++i) {
+                    if ((i & 15) == 0) { // (its coefficients every 16 samples, as the machine's own filters)
+                        const double g = s88m::tan(RPI * std::clamp(hz[i], 10.0, sr * 0.45) / sr);
+                        a1 = 1 / (1 + g * (g + kd2)); a2 = g * a1; a3 = g * a2;
+                    }
+                    const double x = a[i], v3 = x - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+                    s1 = 2 * v1 - s1;
+                    s2 = 2 * v2 - s2;
+                    d[i] = mode == 1 ? v1 : mode == 2 ? x - kd2 * v1 - v2 : v2;
+                }
+                k[0] = s1; k[1] = s2;
+                break;
+            }
+            case QBP: bandpass(Q[in.d], ka, im, sr); break;
             default: break;
             }
             if (in.f) {

@@ -109,18 +109,21 @@ module.exports = (H, assert) => {
     U.design.g = null; U.design.gdirty = 0; U.design.gsel = ''; U.design.gq = '';
     Doc.load(start); H.frames(1);
   };
-  // MUSIC EFFECT DESIGN opens the machine's own effects (section 49): every insert, from OPEN THE MACHINE'S. The ECHO,
-  // ported, opens as its hand-written program (no patch to edit); the rest as a native block, the insert's four
-  // settings on the four knobs and set where the insert starts. Each compiles at the insert's price and plays as a USER
-  // insert; a FILTER's mode reaches its name; the lints hold on the page throughout.
-  T['design: MUSIC EFFECT DESIGN opens the machine\'s own effects: the ECHO in microcode, the rest as native blocks, each at its price'] = async () => {
+  // MUSIC EFFECT DESIGN opens the machine's own effects (section 49): every insert, from OPEN THE MACHINE'S. The ECHO
+  // and the simple inserts (49.3), ported, open as their programs (no patch to edit), at their own prices, their knobs
+  // where the insert starts; the rest as a native block, the insert's four settings on the four knobs and set where the
+  // insert starts, at the insert's price. Each plays as a USER insert; a FILTER's mode reaches a native block's name;
+  // the lints hold on the page throughout.
+  T['design: MUSIC EFFECT DESIGN opens the machine\'s own effects: the ported in microcode, the rest as native blocks'] = async () => {
     const start = V.clone(M.song), MC = window.S88Micro, D = A.DESIGN_MACHINE, at = n => D.findIndex(m => m.name === n);
     try {
       M.song.micro = []; U.design.prog = 0; U.design.sel = '';
       H.page('design'); C.exec('design.tool', { value: 2 }); H.frames(2);
       assert(H.hit('dz.open'), 'OPEN THE MACHINE\'S on the page'); lints('MUSIC EFFECT DESIGN with no designs');
       assert.strictEqual(D.length, MC.NATIVES.length, 'every insert of the machine is there to open: ' + D.length);
-      assert(D.every(m => m.ported === (m.name === 'ECHO')), 'the ECHO is ported to microcode, the others open as native blocks');
+      const PORTS = ['TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN', 'COMPRESSOR', 'NOISE GATE', 'WAH', 'TREMOLO', 'EXCITER', 'DE-ESSER', 'RING MOD', 'LO-FI', 'ECHO'];
+      assert.deepStrictEqual(D.filter(m => m.ported).map(m => m.name).sort(), PORTS.slice().sort(), 'the ECHO and the simple inserts are ported to microcode, the others open as native blocks');
+      assert(K.menu == null && A.designOpenOpts().filter(o => o.hint === 'MICROCODE').length === PORTS.length, 'and the menu says which: MICROCODE');
       // (the screen's prices for the DSP-88's budget are the engine's: S88Micro.NATIVES is held to Model.cpp by s88micro)
       assert.deepStrictEqual(MC.NATIVES.filter(([n, c]) => M.INS_COST[n] !== c), [], 'M.INS_COST prices every insert as the engine does');
       // the menu: every one of them, by a click
@@ -135,7 +138,11 @@ module.exports = (H, assert) => {
         const p = M.song.micro[U.design.prog];
         assert.strictEqual(p.name, m.name, m.name + ' opened as a design of its name');
         assert(!p.error && (p.code || []).length > 0, m.name + ' compiles: ' + (p.error || ''));
-        if (m.ported) { assert(!p.graph && p.ported === 'ECHO' && p.cost === 139 && json(p.code) === json(MC.PORTED.ECHO.code), 'the ECHO: its own program, at 139'); continue; }
+        if (m.ported) {
+          const own = MC.verify(MC.PORTED[m.name]);
+          assert(!p.graph && p.ported === m.name && own.ok && p.cost === own.cost && json(p.code) === json(MC.PORTED[m.name].code) && (m.name !== 'ECHO' || p.cost === 139), m.name + ': its own program, at its price (' + p.cost + ')');
+          continue;
+        }
         const t = M.INSERT_TYPES.find(x => x.name === m.name), own = M.INS_COST[m.name];
         assert(p.natives && p.natives[0] === m.name && p.cost >= own && p.cost <= own + 24, m.name + ': a native block at the insert\'s price (' + p.cost + ' for ' + own + ')');
         assert.deepStrictEqual(p.knobs, [0, 1, 2, 3].map(k => t.params[k] ? t.params[k].label.slice(0, 10) : 'P' + (k + 1)), m.name + '\'s knobs are its settings');
@@ -151,8 +158,18 @@ module.exports = (H, assert) => {
       const x = A.inserts(M.song.tracks[tr])[n0], t = M.INSERT_TYPES.find(q => q.name === 'PHASER');
       assert(x && x.type === 'USER' && x.prog === k, 'USE: a USER insert playing it');
       assert.deepStrictEqual(x.p, t.params.slice(0, 4).map(q => Math.round((q.def - q.min) / (q.max - q.min) * 100)), 'its knobs where the PHASER starts');
-      // a FILTER, HIGH: the mode in the block's name
-      C.exec('design.prog', { value: M.song.micro.findIndex(p => p.name === 'FILTER') });
+      // the TREMOLO, ported: on a track as a USER insert, its knobs where the insert starts (MODE TREMOLO, RATE 45, DEPTH 50, FREE)
+      const tk = M.song.micro.findIndex(p => p.name === 'TREMOLO'); C.exec('design.prog', { value: tk }); H.frames(1); lints('the TREMOLO open: its listing');
+      assert(!C.when('design.add', { type: 'GAIN' }), 'the TREMOLO is hand-written: no patch');
+      U.track = M.song.tracks.findIndex(q => A.inserts(q).length < 3); // (another track: the PHASER's may be full)
+      assert(U.track >= 0 && C.when('design.use'), 'USE: ' + C.whyNot('design.use'));
+      const n1 = A.inserts(M.song.tracks[U.track]).length; C.exec('design.use');
+      const y = A.inserts(M.song.tracks[U.track])[n1];
+      U.track = tr;
+      assert(y && y.type === 'USER' && y.prog === tk && json(y.p) === json([0, 45, 50, 0]), 'USE: the TREMOLO a USER insert, its knobs where the insert starts: ' + json(y && y.p));
+      // a FILTER, HIGH as a native block (the ported FILTER is its low-pass): the mode in the block's name
+      C.exec('design.new', {}); C.exec('design.add', { type: 'NATIVE', id: 'fx' });
+      C.exec('design.wire', { from: 'fx', out: 0, to: 'out', in: 0 }); C.exec('design.param', { id: 'fx', name: 'fx', value: at('FILTER') });
       C.exec('design.param', { id: 'fx', name: 'mode', value: 2 });
       assert.deepStrictEqual(M.song.micro[U.design.prog].natives, ['FILTER:2'], 'FILTER\'s mode HIGH: FILTER:2'); H.frames(1); lints('a FILTER, HIGH');
     } finally { K.menu = null; Doc.load(start); H.frames(1); }

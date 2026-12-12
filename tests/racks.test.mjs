@@ -251,7 +251,8 @@ const zeroUp = (x, a, b) => { let n = 0; for (let i = a + 1; i < b; ++i) if (x[i
     ++n;
   }
   check(!bad, 'the ' + kept.length + ' patches above play in the engine as in the core, to the last bit' + (bad ? ': ' + bad : ''));
-  // random programs of the rack instructions (and a few of the others to feed them), on random blocks
+  // random programs of the rack instructions (and a few of the others to feed them), on random blocks (the inserts' later
+  // instructions call the engine's maths, musl, which the core's Math is not to the bit: tests/s88micro.cpp holds them)
   let seed = 1988; const rnd = k => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % k; };
   const IDX = Object.fromEntries(MC.OPS.map((o, i) => [o[0], i])), first = IDX.BVCO, feed = ['BNOISE', 'BPHASE', 'BMULI', 'BADD', 'BMUL', 'BSIN', 'BK', 'KMULI', 'KADD'];
   let exact = 0; bad = '';
@@ -259,7 +260,7 @@ const zeroUp = (x, a, b) => { let n = 0; for (let i = a + 1; i < b; ++i) if (x[i
     const code = [], init = []; for (let k = 0; k < 40; ++k) init.push(rnd(4) ? (rnd(2000) - 1000) / (rnd(2) ? 250 : 25000) : 0);
     const len = 4 + rnd(20);
     for (let i = 0; i < len; ++i) {
-      const op = rnd(3) ? first + rnd(MC.OPS.length - first) : IDX[feed[rnd(feed.length)]], o = MC.OPS[op];
+      const op = rnd(3) ? first + rnd(IDX.KNOTE + 1 - first) : IDX[feed[rnd(feed.length)]], o = MC.OPS[op];
       const arg = k => k === 'B' ? rnd(MC.NBUF) : k === 'K' ? rnd(40) : k === 'W' ? MC.KIN + rnd(30) + (rnd(4) ? 0 : 60) : 0; // (now and then past K63: version 2's registers)
       const imm = o[8] ? (rnd(8) ? rnd(o[8] + 1) : 0) : o[0] === 'BMULI' ? (rnd(4000) - 2000) / 500 : 0;
       code.push([op, arg(o[1]), arg(o[2]), arg(o[3]), imm, rnd(5) ? 0 : 1]);
