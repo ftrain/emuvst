@@ -320,6 +320,7 @@ void insertSlotFrom(const Json& ins, InsertSlot& is) {
     for (int q = 0; q < 16; ++q) is.p[q] = clampf(float(ins["p"][size_t(q)].num(50)), -1000, 1000); // (P5..P16: a USER insert's)
     is.steps = ins["steps"].integer(0xFFFF) & 0xFFFF;
     is.mix = clampf(num(ins, "mix", 100), 0, 100);
+    is.gain = clampf(num(ins, "gain", 0), -24, 24); // (spec 74: a library insert preset's trim)
     is.mode = std::clamp(inum(ins, "mode", 0), 0, is.type == INS_MULTIMODE ? isd::FILTER_COUNT - 2 : is.type == INS_CONVOLVER ? CONV_SAMPLE : is.type == INS_FIRECHO ? FIR_PRESETS : is.type == INS_BBD ? 4 : 2); // (MULTIMODE: a filter type, LOW 12 first; CONVOLVER: an impulse; FIR ECHO: a preset, or OWN; BBD: CHORUS I .. FLANGE)
     for (size_t q = 0; q < 8; ++q) if (ins["fir"][q].isNumber()) is.fir[q] = int8_t(std::clamp(ins["fir"][q].integer(0), -128, 127)); // (FIR ECHO's OWN taps)
     is.on = inum(ins, "on", 1) ? 1 : 0;
