@@ -13,6 +13,8 @@
 #include "../src/stellate88/Reverb.h"
 #include <array>
 #include "../src/stellate88/Samples.h"
+#include "../src/stellate88/Studio.h"
+#include "../src/stellate88/Dests.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -173,6 +175,14 @@ void frameTests() {
         const std::vector<float> y = runProg(none, nz, nz, 64, k0);
         double e = 0; for (float v : y) e += double(v) * v;
         check(none.ok && e == 0, "CONV through a sample not found: silence");
+        // (spec 73) outside a song: the program's impulse found in the library by its name (resolveImpulses, as microRun does)
+        Bank lib;
+        lib.addSample(body->data(), body->size(), 32000, "MY BODY");
+        mc::Prog out = progOf("{\"mc\":3,\"irs\":[[\"MY BODY\",0.05]],\"code\":[[\"CONV\",2,0,0,0],[\"BMOV\",0,2],[\"BMOV\",1,2]]}");
+        resolveImpulses(out, lib);
+        const std::vector<float> yo = runProg(out, nz, nz, 64, k0);
+        double eo = 0; for (float v : yo) eo += double(v) * v;
+        check(out.ok && out.irs[0].data && eo > 1e-3, "CONV on a sample outside a song: found in the library by its name, heard (" + std::to_string(eo) + ")");
     }
     // LONG: the CONVOLVER's partitions (64 direct, then 64, 512, 4096) against direct form, a 2 s impulse
     {
@@ -412,6 +422,36 @@ int main() {
         with.tracks[0].inserts[0].prog = 1;
         check(dspLoad(with) == before, "a USER insert with no program costs nothing");
         check(insertTypeIndex("USER") == INS_USER && std::string(INSERT_NAMES[INS_USER]) == "USER", "the insert is called USER");
+    }
+
+    // ---- (spec 73) a route reaches a USER insert's knobs past four: an LFO on INSERT 1 P5 moves a program whose gain is P5
+    {
+        auto render = [&](const std::string& dst) {
+            const std::string op = "{\"type\":\"OSC\",\"wave\":0,\"fixed\":1,\"hz\":440,\"level\":90,\"env\":{\"a\":5,\"d\":300,\"s\":90,\"r\":120}}";
+            const std::string js = "{\"v\":3,\"name\":\"Z\",\"bpm\":120,\"key\":0,\"scale\":\"MINOR\",\"master\":80,"
+                "\"micro\":[{\"mc\":4,\"name\":\"P5\",\"code\":[[\"BMULK\",0,0,128],[\"BMULK\",1,1,128]]}],"
+                "\"tracks\":[{\"name\":\"A\",\"mode\":0,\"level\":80,\"follow\":\"OFF\",\"inserts\":[{\"type\":\"USER\",\"prog\":0,\"mix\":100}],"
+                "\"patch\":{\"name\":\"P\",\"algo\":11,\"filter\":0,\"level\":90,\"slop\":0,\"width\":0,\"ops\":[" + op + "],"
+                "\"lfo\":[{\"shape\":0,\"rate\":100}],\"mod\":[{\"src\":2,\"dst\":\"" + dst + "\",\"amt\":80}]},"
+                "\"patterns\":[{\"name\":\"A\",\"len\":64,\"notes\":[{\"s\":0,\"n\":60,\"l\":64,\"v\":100}],\"lanes\":[]}]}],"
+                "\"scenes\":[{\"id\":\"s1\",\"pats\":[0]}],\"sections\":[{\"scene\":\"s1\",\"bars\":8}],\"fx\":[{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}],"
+                "\"mix\":{\"comp\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"bits\":24,\"dither\":0,\"monoBass\":0}}";
+            Studio st;
+            st.prepare(SR, 256);
+            st.setSong(js);
+            st.command({ Command::Play });
+            std::vector<float> L(256), R(256), out;
+            for (int b = 0; b < int(1.0 * SR / 256); ++b) { st.engine().process(L.data(), R.data(), nullptr, 256); st.idle(); out.insert(out.end(), L.begin(), L.end()); }
+            return out;
+        };
+        // the level in windows of 20 ms: still, steady; moved, it swings
+        auto swing = [](const std::vector<float>& y) {
+            double lo = 1e9, hi = 0;
+            for (size_t w = size_t(0.2 * SR); w + 960 <= y.size(); w += 960) { double e = 0; for (size_t i = w; i < w + 960; ++i) e += double(y[i]) * y[i]; lo = std::min(lo, e); hi = std::max(hi, e); }
+            return hi / std::max(lo, 1e-12);
+        };
+        const double still = swing(render("OFF")), moved = swing(render("INSERT 1 P5"));
+        check(destIndex("INSERT 3 P16") > 0 && still < 1.2 && moved > 2, "an LFO routed to INSERT 1 P5 moves a USER program's fifth knob (its level swings x" + std::to_string(moved) + ", still x" + std::to_string(still) + ")");
     }
 
     // ---- native blocks: the machine's own inserts called from the microcode, each sample for sample as the insert

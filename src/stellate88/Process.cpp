@@ -351,6 +351,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     static const int dFeed = destIndex("FEED A"), dWidth = destIndex("TRACK WIDTH"), dFxp = destIndex("FX A P1");
     static const int dKeyHp = destIndex("INSERT 1 KEY HP"), dPad = destIndex("PAD 1 LEVEL");
     static const int dPlace = destIndex("TRACK AZIMUTH"); // (then ELEVATION, DISTANCE: section 67)
+    static const int dInsHi = destIndex("INSERT 1 P5"); // (spec 73: a USER insert's P5..P16, twelve an insert)
     // ---- the MXA-88 desk (section 35): the keys, taken before anything moves the tracks: a keyed track's voices (its
     // split pads with them), a keyed pad's (a split one's from its own buffer; the rest were caught as they played)
     for (int t = 0; t < S.nTracks; ++t) {
@@ -460,6 +461,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
                 if (!tr.genT) { inserts[t][k].process(own, aL[t], aR[t], n, clk, dice, &tctx, keyOf(own, aL[t], aR[t], kl, kd)); continue; }
                 InsertSlot is = own; // moved: its four parameters (INSERT n P1..P4), its mix, its key's high-pass
                 for (int q = 0; q < 4; ++q) is.p[q] = tmove(t, dIns + k * 5 + q, is.p[q]);
+                if (own.type == INS_USER) for (int q = 4; q < 16; ++q) is.p[q] = tmove(t, dInsHi + k * 12 + q - 4, is.p[q]);
                 is.mix = tmove(t, dIns + k * 5 + 4, is.mix);
                 is.keyHp = tmove(t, dKeyHp + k, is.keyHp);
                 inserts[t][k].process(is, aL[t], aR[t], n, clk, dice, &tctx, keyOf(is, aL[t], aR[t], kl, kd));

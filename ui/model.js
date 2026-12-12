@@ -366,6 +366,7 @@ M.DESTS = (() => {
     for (const s of 'ABC') row('PAD ' + k + ' SEND ' + s, 'PADS', 'track', 'lin', 0, 100, 0, 0, 'DRUMS'); }
   V('FILTER SHAPE', 'FILTER', 'lin', 0, 127, 0, 0, 'SHAPE'); // (section 50; appended, as the engine's)
   T('TRACK AZIMUTH', -180, 180); T('TRACK ELEVATION', -90, 90); T('TRACK DISTANCE', 0.5, 50); // (PLACE, section 67; appended, as the engine's)
+  for (let i = 1; i <= 3; ++i) for (let q = 5; q <= 16; ++q) row('INSERT ' + i + ' P' + q, 'INSERTS', 'track', 'lin', 0, 100, 0, 0, 'USER'); // (spec 73: a USER insert's P5..P16; appended, as the engine's)
   return d;
 })();
 M.DEST_OF_NUMBER = (() => { const m = /** @type {string[]} */ ([]); M.DESTS.forEach((x, i) => { if (x.code) m[x.code] = x.id; }); return m; })();

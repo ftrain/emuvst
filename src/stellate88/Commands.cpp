@@ -590,7 +590,8 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     }
     if (cmd == "microRun") { // (49, VOICE DESIGN: the tests) a DSP-88 program run on a block: [program, left, right, four knobs 0..100, rate, scale, key, voice, gate, velocity,
                              // (49.4) the KEY (mono, or null), the track's note, the song playing, [bpm, place, sixteenths a sample]] -> [left, right]
-        const mc::Prog p = mc::fromJson(a[0]);
+        mc::Prog p = mc::fromJson(a[0]);
+        resolveImpulses(p, bnk); // (spec 73: a CONV on a sample heard outside a song too)
         mc::Machine m;
         m.load(p, a[4].isNumber() ? D(4) : 48000.0);
         if (a[5].isNumber()) m.setScale(a[5].integer(0xFFF), a[6].integer(0)); // (THE RACKS: QUANT's scale and key, DRIFT's voice)

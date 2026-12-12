@@ -210,6 +210,9 @@ std::vector<DestDef> build() {
     put({ "", "", DS_TRACK, DC_LIN, -180, 180, F_T_PLACE, 0, 0, 0, false, "" }, "TRACK AZIMUTH", "TRACK/MIX", 0, 0);
     put({ "", "", DS_TRACK, DC_LIN, -90, 90, F_T_PLACE, 0, 0, 0, false, "" }, "TRACK ELEVATION", "TRACK/MIX", 1, 0);
     put({ "", "", DS_TRACK, DC_LIN, 0.5f, 50, F_T_PLACE, 0, 0, 0, false, "" }, "TRACK DISTANCE", "TRACK/MIX", 2, 0);
+    // (spec 73) a USER insert's knobs 5 to 16 (spec 72), each insert's twelve (appended, the indexes above hold)
+    for (int i = 0; i < maxInserts; ++i)
+        for (int q = 4; q < 16; ++q) put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_INS, 0, q, 0, false, "USER" }, "INSERT " + std::to_string(i + 1) + " P" + std::to_string(q + 1), "INSERTS", i, 0);
     return d;
 }
 } // namespace

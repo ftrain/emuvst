@@ -76,5 +76,9 @@ struct Bank {
 
 // Points every SAMPLE operator that names a library group at a sample of it.
 void resolveSamples(Song& s, const Bank& b);
+// (49.6, spec 73) a program's impulses that name a sample, found in the library: a song's (resolveSamples) and one run
+// outside a song (the DESIGN page's, the tests' microRun) alike
+namespace mc { struct Prog; }
+void resolveImpulses(mc::Prog& p, const Bank& b);
 
 } // namespace s88
