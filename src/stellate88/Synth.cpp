@@ -427,7 +427,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         }
         case OP_DRUM: s.dr.start(rnd(t)); break;
         case OP_VOICE: if (voiceOp < 0) voiceOp = i; s.mt = 0; break; // (mt: the vowel square's path, from the note)
-        default: if (o.type >= OP_PHYS) kindStart(s, o, note, v.vel, rnd(t)); break; // (section 57: Kinds.h)
+        default: if (o.type >= OP_PHYS) kindStart(s, o, v, note, v.vel, rnd(t), sampleClock + uint64_t(std::max(0, blockPos))); break; // (section 57: Kinds.h)
         }
     }
     { // (52, LIVE) the first LIVE operator takes this voice's machine, its design bound afresh; the others play their print
@@ -1152,7 +1152,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             d.accent = v.accent ? clampf(v.accAmt, 0, 1) : 0.f;
             break;
         }
-        default: if (o.type >= OP_PHYS) { kindBlock(s, o, v, opHz[k], n, clampf((o.pos + tpos) / 127, 0, 1), clampf((o.posY + tLane[1] + tposY) / 127, 0, 1), clampf((o.posZ + tLane[2] + tposZ) / 127, 0, 1), nu, det); nus[k] = s.kind.nu; } break; // (section 57; its unison, 57.2)
+        default: if (o.type >= OP_PHYS) { kindBlock(s, o, v, opHz[k], n, clampf((o.pos + tpos) / 127, 0, 1), clampf((o.posY + tLane[1] + tposY) / 127, 0, 1), clampf((o.posZ + tLane[2] + tposZ) / 127, 0, 1), nu, det, sampleClock + uint64_t(i)); nus[k] = s.kind.nu; } break; // (section 57; its unison, 57.2)
         }
     }
     b.fm = fm;

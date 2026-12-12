@@ -28,6 +28,7 @@
 #include <vector>
 
 namespace s88 {
+namespace kind { struct Lfo; }
 struct VoiceBlock;
 struct LiveRt;
 
@@ -437,8 +438,9 @@ private:
     void hardRestart(int t, int lay = -1); // (lay: a MANGLE operator's layer's voices, docs 30)                                // a driver's hard restart: the track's held notes let go fast (section 24)
     float voiceSamples(Voice& v, const VoiceBlock& b, int i); // its samples, one voice
     void voiceFlush(Voice& v);
-    void kindStart(struct OpState& s, const Op& o, int note, float vel, uint32_t seed); // KindVoice.cpp (section 57): a kind's note and control block
-    void kindBlock(struct OpState& s, const Op& o, const Voice& v, double hz, int n, float pos, float posY, float posZ, int nu, float det);
+    void kindStart(struct OpState& s, const Op& o, const Voice& v, int note, float vel, uint32_t seed, uint64_t now); // KindVoice.cpp (section 57): a kind's note and control block
+    void kindBlock(struct OpState& s, const Op& o, const Voice& v, double hz, int n, float pos, float posY, float posZ, int nu, float det, uint64_t now);
+    kind::Lfo* kindLfo(const struct OpState& s, const Op& o, const Voice& v); // (70.1: the instrument's one LFO, FM6 and FM4)
     VoiceBlock& blockScratch() { return *vblocks.back(); }
     float renderGroup(Voice* const* vs, int nv, int i0, int i1); // VoiceSimd.cpp: up to four voices of one patch at once
     bool laneable(const Voice& v) const; // VoiceSimd.cpp: this voice can run in a lane now
