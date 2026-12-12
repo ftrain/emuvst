@@ -89,7 +89,8 @@ LO.parity = () => {
 // how to get to a page by touch: the commands a finger runs, in order (the touch walk follows them)
 LO.navTo = (key, view) => {
   const p = LO.page(key); if (!p) return [];
-  const steps = /** @type {LoStep[]} */ (p.tab === 'more' ? [['lo.tab', { tab: 'more' }], ['lo.card', { card: key }]] : [['lo.tab', { tab: key }]]);
+  // (MORE's own list is no card of it, lo.card '': its rows, ABOUT and the start-up setting, are under the cards)
+  const steps = /** @type {LoStep[]} */ (p.tab === 'more' ? [['lo.tab', { tab: 'more' }], ['lo.card', { card: key === 'more' ? '' : key }]] : [['lo.tab', { tab: key }]]);
   const vw = view && p.views ? p.views.find(v => v.key === view) : null;
   // (a linked view is reached from a button of its parent view: the parent first, unless the finger is there already)
   if (vw && vw.linked && vw.parent && LO.viewOf(key) !== view) steps.push(['lo.view', { page: key, v: vw.parent }]);
@@ -102,6 +103,7 @@ LO.navTo = (key, view) => {
 const TABLE = [['op.kind', { type: 'TABLE' }], ['table.newCube', {}], ['table.use', {}]], LEG = TABLE.concat([['morph.aimPoint', {}]]);
 const CHORD = [['chord.add', {}], ['chord.select', {}]]; // (a chord to open)
 const DRUM = { track: 'drum' }, MONO = { track: 'mono' }, PITCHED = { track: 'pitched' }; // (the third: the kind of track it is done on)
+const RESYNTH = [['op.select', { k: 0 }, PITCHED], ['op.kind', { k: 0, type: 'ADD' }, PITCHED], ['op.value', { k: 0, key: 'wave', value: 1 }, PITCHED]];
 const ALL = [['roll.draw', {}, PITCHED], ['note.add', {}, PITCHED], ['sel.all', {}, PITCHED]], SUB = [['roll.sub', {}, PITCHED], ['sub.add', {}, PITCHED]], REC = [['perform.record', {}], ['perform.gesture', {}]];
 LO.PATHS = Object.assign(LO.PATHS || {}, {
   'morph.aimPoint': TABLE, 'morph.from': TABLE, 'morph.point': LEG, 'morph.leg': LEG, 'morph.time': LEG, 'morph.sync': LEG, 'morph.delLeg': LEG,
@@ -134,8 +136,11 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   // section 31: a drawn LFO's steps and its glide; ADDITIVE's partials (an OSC playing it first)
   'lfo.step': [['lfo.shape', { value: 11 }]], 'lfo.steps': [['lfo.shape', { value: 11 }]], 'lfo.glide': [['lfo.shape', { value: 12 }]],
   'op.partial': [['op.kind', { type: 'OSC' }], ['op.value', { key: 'wave', value: 28 }]],
+  // (57.1) CHORUS tunes a unison: an operator that has one (FM) on a pitched track; (58) a GM program a pitched track's (its PRESETS list puts THE GM CARD in)
+  'op.chorus': [['op.kind', { type: 'FM' }, PITCHED]], 'sound.gm': [['lo.view', { page: 'sound', v: 'main' }, PITCHED]],
   // (57.8) ADD on RESYNTH with a sample (which it analyses as it is given), then its partials kept
-  'op.resynth': [['op.kind', { type: 'ADD' }], ['op.value', { key: 'wave', value: 1 }]], 'op.rsPartial': [['op.kind', { type: 'ADD' }], ['op.value', { key: 'wave', value: 1 }], ['op.resynth', {}]],
+  // (all on operator A, so the operator shown is the one made ADD on RESYNTH; a sung sample, which it analyses as given)
+  'op.resynth': RESYNTH, 'op.rsPartial': RESYNTH.concat([['op.sample', { k: 0, group: 'CHOIR AAH' }, PITCHED]]),
   'lane.dst': [['lane.add', {}]], 'lane.on': [['lane.add', {}]], 'lane.play': [['lane.add', {}]], 'lane.remove': [['lane.add', {}]],
   'words.pron': [['words.edit', {}]], 'words.unpron': [['words.edit', {}], ['words.pron', {}]], 'note.lead': [['words.edit', {}]], 'note.word': [['words.edit', {}]], 'words.pick': [['words.edit', {}]], // (VOICE WORDS: a note picked, then its word)
 });

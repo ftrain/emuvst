@@ -35,4 +35,13 @@ LO.add({ key: 'course', name: 'COURSES', icon: 'mCOURSE', tab: 'more', hi: null,
     }
     LO.form('lo.course', b, R, { pair: false });
   } });
+// what a finger does first (the touch walk follows it): a course begun; a phase on (SKIP), to go BACK from, to FORGET, to leave and
+// RESUME; THE MOTIONS (phase 3), whose line comes with a hidden fifth: CHECK finds its mend, and once mended NEXT goes on
+LO.PATHS = LO.PATHS || {};
+const OPEN = /** @type {LoStep[]} */ ([['course.open', { name: 'counterpoint' }]]), ON = OPEN.concat([['course.skip', {}]]), MOTIONS = ON.concat([['course.skip', {}], ['course.check', {}]]);
+LO.PATHS['course.cantus'] = OPEN;
+LO.PATHS['course.back'] = LO.PATHS['course.forget'] = ON;
+LO.PATHS['course.resume'] = ON.concat([['course.stop', {}]]);
+LO.PATHS['course.mend'] = MOTIONS;
+LO.PATHS['course.next'] = MOTIONS.concat([['course.mend', {}]]);
 })();

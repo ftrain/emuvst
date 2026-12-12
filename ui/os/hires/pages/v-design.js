@@ -332,8 +332,10 @@ function side(p, x, y, w, h) {
     const T = KIT().NODES[n.type], lines = G.wrap(voc() && n.type === 'IN' ? 'THE CYCLE\'S PHASE, 0 TO 1 ACROSS ITS 256 POINTS, ON L AND R' : voc() && n.type === 'OUT' ? 'L IS THE WAVE (R IS NOT HEARD)' : n.type === 'NATIVE' ? 'THE MACHINE\'S ' + nativeName(n) + ', IN ITS C++: P1..P4 ITS SETTINGS' : T.about, top.w, 'small').slice(0, T.params.length > 5 ? 1 : 3);
     lines.forEach((s, i) => G.text(top.x, top.y + 6 + i * 10, s, 'g5', 'small'));
     T.params.slice(0, 6).forEach((q, i) => {
-      const yy = top.y + 10 + lines.length * 10 + i * 19, log = q[2] > 0 && q[3] / q[2] >= 100;
-      K.slider('dz.q' + i, top.x, yy, top.w, 16, C.bind('design.param', { id: n.id, name: q[0] }, { label: q[0].toUpperCase(), lw: 54, vw: 52, min: q[2], max: q[3], def: q[1],
+      const yy = top.y + 10 + lines.length * 10 + i * 19, log = q[2] > 0 && q[3] / q[2] >= 100, fx = n.type === 'NATIVE' && q[0] === 'fx';
+      // (a native block's effect shows its name: room for the longest, SPONSOR DUCK)
+      const vw = fx ? Math.ceil(Math.max(...MC.NATIVES.map((/** @type {[string, number]} */ e) => G.tw(e[0], 'ui')))) + 2 : 52;
+      K.slider('dz.q' + i, top.x, yy, top.w, 16, C.bind('design.param', { id: n.id, name: q[0] }, { label: q[0].toUpperCase(), lw: 54, vw, min: q[2], max: q[3], def: q[1],
         step: Number.isInteger(q[1]) && q[3] - q[2] <= 16 || (n.type === 'NATIVE' && q[0] === 'fx') ? 1 : undefined,
         fmt: (/** @type {number} */ v) => n.type === 'NATIVE' && q[0] === 'fx' ? (MC.NATIVES[Math.round(v)] || ['?'])[0] : Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'K' : String(+(+v).toPrecision(3)), curve: log ? 'log' : undefined }));
     });
