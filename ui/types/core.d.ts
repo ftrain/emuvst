@@ -640,6 +640,8 @@ interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]
   wave?: { mc: number; name: string; lines: number[]; init: number[]; code: (string | number)[][] } }
 /** a node type: its sockets, its params [name, default, min, max], its group, a line about it */
 interface MicroNodeType { group: string; ins: [string, 'a' | 'c' | 's' | 'v'][]; outs: [string, 'a' | 'c' | 's' | 'v'][]; params: [string, number, number, number][]; about: string }
+/** (spec 74) a filter's sections: each a pole pair at w0, Q and a zero at wz (0: none), and a real pole when odd */
+interface MicroFilterDesign { secs: { w0: number; Q: number; wz: number }[]; real: number; gain: number }
 interface S88MicroApi {
   VERSION: number; CHUNK: number; NBUF: number; NK: number; NK1: number; NK3: number; nkOf(version: number): number; KIN: number; KP5: number; NKNOB: number; isInput(k: number): boolean; kName(k: number): string; linePrice(secs: number): number; blockAccess(ins: number[]): { rd: number[]; wr: number[] }; MAXLIVE: number; REGION_STEP: number; LINE_FREE: number; NBQ: number; NLINE: number; LINE_SECS: number; NTAB: number; TAB_POINTS: number; MAXCODE: number; CAPACITY: number;
   OPS: (string | number)[][]; INPUTS: string[]; NODES: Record<string, MicroNodeType>; NNAT: number;
@@ -666,6 +668,8 @@ interface S88MicroApi {
   demoSound(type: string, sr: number): { L: Float32Array; R: Float32Array } | null;
   DEMO_SECS: number;
   readsShape(g: MicroGraph | null | undefined): boolean;
+  /** (spec 74) the filter designs and the rates of an UP */
+  butterOf(order: number): MicroFilterDesign; ellipticOf(order: number, ripple: number, stop: number): MicroFilterDesign; RATES: string[]; ratePrice(code: number): number;
 }
 declare var S88Micro: S88MicroApi;
 /** the DSP-88's frame instructions in the core (ui/os/core/micro-frame.js, docs 49.6): spectra, convolution, impulses */

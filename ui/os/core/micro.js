@@ -1637,7 +1637,7 @@
             }
             const s = /** @type {Float64Array} */ (rmem[ci]);
             if (im <= 2) { // (spec 74) x4, x8: half-bands in cascade
-              let x = Float64Array.from(a.subarray(0, m)), nn = m;
+              let nn = m, /** @type {Float64Array} */ x = Float64Array.from(a.subarray(0, m));
               for (let st = 0; st <= im; ++st, nn *= 2) {
                 const o = st === im ? d : new Float64Array(2 * nn);
                 hbUp(s, 13 * st, x, nn, o); flush(s, 13 * st, 13);
@@ -1668,7 +1668,7 @@
             }
             const s = /** @type {Float64Array} */ (rmem[ci]);
             if (im <= 2) { // (spec 74) x4, x8: down a half-band at a time, from the top
-              let nn = m << (im + 1), x = Float64Array.from(a.subarray(0, nn));
+              let nn = m << (im + 1), /** @type {Float64Array} */ x = Float64Array.from(a.subarray(0, nn));
               for (let st = 0; st <= im; ++st) {
                 nn /= 2;
                 const o = st === im ? d : new Float64Array(nn);
