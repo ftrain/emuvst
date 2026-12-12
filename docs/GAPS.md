@@ -9,23 +9,25 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
   video. Still late or early by the PDC delay: the metronome click, AUDIO track recording (section 44), MIDI out
   against the delayed audio, the HI-RES transport and ARRANGE playhead, the meters. Close: each reads `M.lateSteps`
   or the engine's total and shifts by it; a test per path.
-- **The looper and the interface's round trip.** A loop sits late by the audio interface's input+output latency.
+- ~~**The looper and the interface's round trip.** A loop sits late by the audio interface's input+output latency.
   Close: read the host's/browser's reported input latency (AudioContext.baseLatency, outputLatency; the plugin's
-  host values) and record that much earlier; a setting to trim it by hand.
-- **The looper's input is not heard through the machine** (no monitoring). Close: a MONITOR switch that sends the
-  input to the selected loop's route, with PDC.
-- **Loops are not in the song or the plugin's state until KEEP.** Close: loops saved with the song (as takes) and in
-  the plugin state; KEEP stays the way to make one a clip.
-- **The looper has one layer of undo.** Close: a short stack (8 layers) within the memory budget.
+  host values) and record that much earlier; a setting to trim it by hand.~~ Done (61.5; the plugin has no device
+  latency to read: TRIM by hand there)
+- ~~**The looper's input is not heard through the machine** (no monitoring). Close: a MONITOR switch that sends the
+  input to the selected loop's route, with PDC.~~ Done (61.5)
+- ~~**Loops are not in the song or the plugin's state until KEEP.** Close: loops saved with the song (as takes) and in
+  the plugin state; KEEP stays the way to make one a clip.~~ Done (61.5)
+- ~~**The looper has one layer of undo.** Close: a short stack (8 layers) within the memory budget.~~ Done (61.5)
 
 ## MIDI
 
 - **The native machine (IO-88) sends no MIDI out.** Close: MidiOut's events to the native host's MIDI ports.
-- **No channel or poly pressure out.** Close: send both from the tracks' pressure and the zones.
-- **The zones' keys are not forwarded as played**, only the tracks' notes. Close: a THRU per zone.
-- **MIDI clock in works in the browser only.** The plugin follows its host. Close: decide whether the native
-  machine follows MIDI clock (it should), and wire it.
-- **A negative per-port offset is treated as 0 in the plugin.** Close: delay everything else instead.
+- ~~**No channel or poly pressure out.** Close: send both from the tracks' pressure and the zones.~~ Done (60)
+- ~~**The zones' keys are not forwarded as played**, only the tracks' notes. Close: a THRU per zone.~~ Done (60)
+- ~~**MIDI clock in works in the browser only.** The plugin follows its host. Close: decide whether the native
+  machine follows MIDI clock (it should), and wire it.~~ Done (60.4: the engine reads it; the native build itself not
+  compiled here, no SDL3 on Linux)
+- ~~**A negative per-port offset is treated as 0 in the plugin.** Close: delay everything else instead.~~ Done (60)
 - **The plugin builds of MIDI out, PDC and FM were never compiled** (the plugin targets do not configure on Linux).
   Close: build and run them on a Mac or Windows host; fix what breaks.
 

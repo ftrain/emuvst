@@ -742,9 +742,10 @@ struct GroupBus {
 };
 // ---- KEY ZONES (section 59): the keys a track takes from MIDI in and the screen's keys. A zone sends the keys from lo
 // to hi (on channel ch, 0 any; struck between vlo and vhi) to track t, moved tr semitones (a DRUMS track: its LOW key is
-// pad 1); pedal: the sustain pedal reaches it. None (every song before): the input goes where it always went
+// pad 1); pedal: the sustain pedal reaches it; thru: its keys as played out on MIDI port 1..4 (0 OFF; section 60.5). None
+// (every song before): the input goes where it always went
 constexpr int maxZones = 8;
-struct KeyZone { int t = 0, lo = 0, hi = 127, ch = 0, tr = 0, vlo = 1, vhi = 127, pedal = 1; };
+struct KeyZone { int t = 0, lo = 0, hi = 127, ch = 0, tr = 0, vlo = 1, vhi = 127, pedal = 1, thru = 0; };
 struct Song {
     std::string name;
     std::vector<mc::Prog> micro; // the song's microcode programs (section 49): its USER inserts' (song.micro)

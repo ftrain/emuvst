@@ -1520,6 +1520,7 @@ Song songFromJson(const Json& j0) {
         z.vlo = std::clamp(inum(zj, "vlo", 1), 1, 127);
         z.vhi = std::clamp(inum(zj, "vhi", 127), 1, 127);
         z.pedal = inum(zj, "pedal", 1) ? 1 : 0;
+        z.thru = std::clamp(inum(zj, "thru", 0), 0, 4);
     }
     s.expanded = j["machine"]["expanded"].integer(0) ? 1 : 0; // (song.machine, the machine's settings: section 22)
     // ---- the MXA-88 desk (section 35): the GROUP buses (missing: none)

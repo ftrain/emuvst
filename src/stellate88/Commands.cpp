@@ -125,10 +125,12 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         const Json& o = a[0];
         if (o.isObject() && o["clock"].isNumber()) eng->clockOutMask = std::clamp(o["clock"].integer(0), 0, 15);
         if (o.isObject() && o["offsets"].isArray()) for (size_t p = 0; p < 4 && p < o["offsets"].size(); ++p) eng->outOffsetMs[p] = std::clamp(o["offsets"][p].integer(0), -500, 500);
+        if (o.isObject() && o.has("clockIn")) eng->clockInOn = o["clockIn"].num() != 0; // (the native machine: MIDI clock in leads, section 60.4)
         Json r = Json::object(), off = Json::array();
         for (const auto& x : eng->outOffsetMs) off.push(x.load());
         r.set("clock", eng->clockOutMask.load());
         r.set("offsets", off);
+        r.set("clockIn", eng->clockInOn.load());
         return r;
     }
     if (cmd == "select") { eng->selected = std::clamp(I(0), 0, numTracks - 1); return true; }
@@ -334,8 +336,18 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     if (cmd == "loopCc") { C c { C::Loop, 0, LOOP_CC, std::clamp(I(0, -1), -1, 127) }; command(c); return true; }
     if (cmd == "loopLearn") { C c { C::Loop, 0, LOOP_LEARN, B(0) ? 1 : 0 }; command(c); return true; }
     if (cmd == "loopKeep") return keepLoop(I(0, -1), I(1, -1), I(2, 0));
+    if (cmd == "loopIo") { // ({io: samples the interface reports, trim: ms by hand, monitor}): section 61.5; the setting as it is now
+        const Json& o = a[0];
+        if (o.isObject() && o["io"].isNumber()) eng->ioLatency = std::clamp(int(o["io"].integer(0)), 0, 48000);
+        if (o.isObject() && o["trim"].isNumber()) eng->loopTrimMs = std::clamp(int(o["trim"].integer(0)), -100, 100);
+        if (o.isObject() && o.has("monitor")) { loopMonitor = o["monitor"].num() != 0; C c { C::Loop, 0, LOOP_MONITOR, loopMonitor ? 1 : 0 }; command(c); }
+        Json r = Json::object();
+        r.set("io", eng->ioLatency.load()); r.set("trim", eng->loopTrimMs.load()); r.set("monitor", loopMonitor);
+        return r;
+    }
     if (cmd == "audioGc") { // (ids): the takes the screen's history still points at; the rest (and none the song plays) go
         std::set<int> keep = mediaOfSong(doc);
+        for (int id : loopTakes()) keep.insert(id); // (61.5: the loops' takes)
         for (const auto& v : a[0].items()) if (v.isNumber()) keep.insert(int(v.integer(-1)));
         const size_t n0 = media().items.size();
         mediaForRestore().keepOnly(keep);

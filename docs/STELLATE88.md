@@ -1434,8 +1434,8 @@ so the screen runs at 60 Hz; the engine runs on its own thread.
 save states and rewind are stubs (stage 2); CPU B is the engine's sequencer behind the port, not a device
 with its own clock; the native screen is not yet compared pixel for pixel with the browser's (the browser antialiases
 its outline fonts; the VDP-88's are exact); the shim answers `getImageData` with blank pixels; text input is by key
-events (no IME); MIDI out and the clock in and out are the engine's (section 60), but the native machine's IO-88 does
-not yet send them; the app is not signed or notarised.
+events (no IME); MIDI out and the clock out are the engine's (section 60), but the native machine's IO-88 does
+not yet send them (its clock in the engine reads, 60.4); the app is not signed or notarised.
 
 
 ### 13.5 Layout ideas to work through (Paul, 2026-12-05; after the native app boots)
@@ -8768,8 +8768,16 @@ MIDI, in the plugin through the host.
 - **The song's**, per track: `midiPort` (0 OFF, 1..4: ports A..D), `midiOutCh` (1..16; the track's number when
   missing), `midiLocal` (1; 0: LOCAL OFF, the notes go out and the track's own voices never start).
 - **Controllers**, sent where they move, before a note and once a block: MIDI in's bend (±2 semitones) and mod wheel
-  (the screen's on the selected track), and the lanes that are a controller on any gear: LEVEL (CC 7), PAN (10),
-  CUTOFF (74), RES (71), DECAY (75), SEND A (91), SEND B (93).
+  (the screen's on the selected track), the channel's pressure (D0: MIDI in's aftertouch on the track, through its
+  zones too), and the lanes that are a controller on any gear: LEVEL (CC 7), PAN (10), CUTOFF (74), RES (71), DECAY
+  (75), and the sends as the general MIDI controllers name them: SEND C, the reverb (91), SEND B (93, the chorus's),
+  SEND A, the echo (94, "effects 4").
+- **A key's pressure** (poly aftertouch, A0), as it arrives, to the note that key plays on the track, while it sounds.
+- **THRU**, a zone's (`zones[i].thru`: 0 OFF, 1..4 the port): the keys the zone takes as played (its transpose
+  applied, before the track's mangles, chords, ARP and follow; the velocity as struck), out on that port on its track's
+  OUT channel, whatever the track's own port; the key up where the key down went, a key's pressure to the note it sent,
+  and the channel's pressure, bend and controllers (the pedal only where PEDAL is on) of the channel the zone listens
+  on, once a port and channel. ALL OFF lets its keys go.
 - **STOP**, a locate, ALL OFF: every note sent is let go.
 - **The engine** collects a block's events (`Engine::midiOut`: frame, port, bytes), in order, through a long block's
   pieces (src/stellate88/MidiOut.cpp).
@@ -8784,7 +8792,9 @@ host's loop) stop, song position, continue.
 ### 60.3 Where it goes
 
 - **The plugin**: its MIDI output (`producesMidi`, NEEDS_MIDI_OUTPUT), every port on it, for the host to route by
-  channel. A port's offset (ms, later only) delays its events, across blocks. The clock's ports and the offsets are in
+  channel. A port's offset (ms) delays its events, across blocks; a negative one delays everything else instead
+  (`Engine::midiPortDelays`): the other ports, and the audio (the main bus and each track's) by the lead, which is
+  added to the latency the plugin reports, so the host lines the audio up and that port's notes go out early against it. The clock's ports and the offsets are in
   the plugin's state.
 - **A browser** (ui/midi-io.js, made by web-backend.js): the worklet posts each block's events with its frame; each goes
   to the device its port is set to, sent at the time that frame is heard (the context's output timestamp), moved by
@@ -8794,7 +8804,10 @@ host's loop) stop, song position, continue.
 ### 60.4 The clock in
 
 The source: **INTERNAL** (the machine's), **MIDI** (a browser: another machine's clock, from one input or any) or
-**HOST** (the plugin: `syncToHost`, as before section 60; the page now shows it and sets it).
+**HOST** (the plugin: `syncToHost`, as before section 60; the page now shows it and sets it). The native machine's
+MIDI is the engine's: SOURCE MIDI there tells the engine (`midiOut({clockIn: 1})`), and `Engine::process` reads the
+clock's messages among its MIDI in (`ClockIn.h`, the same reading as ui/clockin.js, each at its frame), gives itself
+the tempo and the place each block as a host would, and says `clockIn: {lock, bpm}` in the status for the page's lamp.
 
 MIDI clock in (ui/clockin.js) runs in the worklet; the page forwards the clock's messages with their frames. The tempo
 is a straight line fitted through the last beat of ticks (least squares), so jitter of a few ms moves it little;
@@ -8817,10 +8830,12 @@ nothing; bend; the clock's start, ticks 1000 frames apart at 120, stop; a host's
 block's pieces), tests/clockin.test.mjs (jitter, a tempo change, LOCK, start, stop, position, continue, a lost clock,
 never a jump), tests/midi.test.mjs (the WebAssembly engine with a pretend Web MIDI: notes on their channel and time, the
 clock with its port's offset, LOCAL OFF silent, MIDI clock leading the engine), tests/ui/zones.js (the tabs on both
-screens, the lints).
+screens, THRU, the lints). Also in tests/s88midiout.cpp: the channel's pressure and a key's out; THRU (transposed, its
+port and channel, the pedal and pressure, the key up, ALL OFF); a negative offset's delays and lead; ClockIn through
+jitter, and the engine following a clock at 100 BPM, locked, and letting go.
 
-Left: the native machine's IO-88 sends no MIDI out yet; MIDI clock in in the plugin (the host's clock leads there);
-the zones' keys as played are not sent on; channel pressure and poly pressure are not sent.
+Left: the native machine's IO-88 sends no MIDI out yet; MIDI clock in in the plugin (the host's clock leads there).
+The native machine's clock in and its SDL latency read (61.5) were written without a Mac to build them on.
 
 ## 61. THE LOOPER: four loops from the input, locked to the bars (2026-12-12)
 
@@ -8891,9 +8906,40 @@ the MIDI footswitch, KEEP as a clip), `tests/ui/looper.js` (the page from the ke
 engine: a free loop, played, overdubbed, the layer undone and redone, HALF, DOUBLE, LEVEL; a second loop waiting for
 the bar; the LO-RES card; the lints).
 
-Left: the input is not monitored through the machine (the host's or the computer's monitoring is heard); no
-compensation for the input's latency, so a loop sits late by the audio interface's round trip; loops are not in the
-plugin's saved state (KEEP them); one layer of undo.
+### 61.5 The round trip, MONITOR, the song, UNDO (2026-12-12)
+
+- **The round trip.** What is played to what is heard comes back late by the output's delay (PDC, section 69) and the
+  interface's input and output latency. The loops record that much earlier: a first recording's frame 0 belongs that
+  far before its bar line (its length still the bars it was recorded over), an overdub writes there. The latency is what
+  the shell reports (`loopIo({io})`, samples): a browser's `baseLatency` + `outputLatency` + the microphone track's
+  `latency` when the input opens; the native machine's two devices' buffers (SDL); the plugin has nothing to read (no
+  plugin format tells a plugin its device's latency), so its trim does it. **TRIM** (ms, -100..100; + earlier): this
+  machine's, kept in a browser (localStorage `s88.looper`) and in the plugin's state (`loopTrim`). The status says the
+  total, `looper.late` (ms).
+- **MONITOR**: the input added to the selected loop's route (its THROUGH track's span before the inserts, so through
+  its inserts, strip, mute and PDC; or the master's), heard while on, playing or not. Off at start (a microphone and
+  speakers feed back).
+- **The song.** A loop that settled (playing or stopped, no UNDO swapping) is a take of its own in the media store,
+  written again under the same id each time its frames change (`Studio::syncLoops`), and **song.loops** names it:
+  `{k, media, steps, at, level, fade, track, stop}` (`at`: where its frame 0 falls, round its length). The screen writes
+  the entries from the status (each loop's `media`, `at`); the plugin's state and `getSong` add them (`loopsJson`). The
+  takes are the song's (`mediaOf`, `mediaOfSong`), so they save with it in a PNG, the browser's store and the plugin's
+  state. A song opened with loops: each take resampled to the engine's rate and handed in (`LOOP_LOAD`, copied on the
+  audio thread, freed after); a loop the song had and no longer has (another song, an undo) is cleared; one never in
+  the song (being recorded) is left alone. **KEEP** still makes a clip on an AUDIO track.
+- **UNDO** is a stack of up to 8 layers. The layers share the one undo buffer a loop has (a slot per layer, loop-long),
+  so a loop gets as many as fit: 7 for 4 s, one for over 15 s; the memory a loop takes is as before but for each layer's
+  bit a frame. A ninth layer pushes the oldest out (and with it UNDO of the first recording); a layer after UNDO drops
+  those taken off. UNDO under the layers empties the loop, REDO brings it back. The status says each loop's `layers`.
+
+Commands: `loop.monitor`, `loop.trim`. Tests: tests/s88looper.cpp (eight layers off and on byte for byte, the ninth,
+a new layer after UNDO, a long loop's one; recorded early and late by its lateness and played on the bar; MONITOR;
+through the engine: song.loops and its take, written once, the song opened elsewhere and the loop back as it was,
+MONITOR through the master and through a muted track, the round trip in the status, the loop cleared with the song's
+entry), tests/ui/looper.js (song.loops after a free loop, valid; MONITOR and TRIM on both screens; cleared, out of the
+song).
+
+Left: the plugin reads no device latency (TRIM by hand).
 
 ## 50. The filter library: 34 types, by group (2026-12-12)
 

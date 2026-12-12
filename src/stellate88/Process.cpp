@@ -110,6 +110,11 @@ void Engine::runCommand(const Command& c) {
         case LOOP_SELECT: loopSel = std::clamp(c.a, 0, numLoops - 1); break;
         case LOOP_CC: loopCc = std::clamp(c.c, -1, 127); loopLearn = false; break;
         case LOOP_LEARN: loopLearn = c.c != 0; break;
+        case LOOP_MONITOR: looper.setMonitor(c.c != 0); break;
+        case LOOP_LOAD:
+            looper.load(c.a, c.pcm, long(c.cap), double(c.x), c.buf != nullptr ? double(c.buf[0]) : 0, (c.d & 1) != 0, c.u);
+            loopLoads.fetch_add(1, std::memory_order_release); // (its frames copied: the studio may free them)
+            break;
         default: if (c.b >= 0 && c.b < LA_COUNT) loopAct(c.a, c.b); break;
         }
         break;
@@ -141,7 +146,8 @@ void Engine::runLooper(int n, double p0, double sps) {
     }
     Looper::Ctx c;
     c.playing = playing; c.p0 = p0; c.sps = sps; c.n = n; c.sr = sr;
-    c.late16 = double(pdcTotal.load(std::memory_order_relaxed)) / std::max(1e-9, sps); // (section 69)
+    c.late16 = double(pdcTotal.load(std::memory_order_relaxed) + loopLate()) / std::max(1e-9, sps); // (section 69; the round trip, 61.5)
+    c.sel = loopSel;
     looper.process(c, inL, inR, oL, oR);
     loopMix = true;
     const double t = looper.takeTempo(); // (a free loop that filled its buffer)
@@ -275,6 +281,24 @@ void Engine::setHostClock(bool isPlaying, double hostBpm, double hostPos16) {
     host.playing = isPlaying;
     host.bpm = hostBpm;
     host.pos16 = hostPos16;
+}
+
+// MIDI clock in (60.4, ClockIn.h): the block's clock messages read, each at its frame; then the tempo and the place the
+// clock gives for the block's start, as a host's (setHostClock). Off: the clock it gave let go once
+void Engine::clockInBlock(const MidiEvent* midi, int numMidi, int n) {
+    const bool on = clockInOn.load(std::memory_order_relaxed);
+    if (on != clkInWas) { clkIn.reset(); clkInWas = on; if (!on) clearHostClock(); }
+    if (on) {
+        const double r = sr > 0 ? sr : 48000;
+        for (int i = 0; i < numMidi; ++i) {
+            const int st = midi[i].status;
+            if (st == 0xF8 || st == 0xFA || st == 0xFB || st == 0xFC || st == 0xF2) clkIn.message(st, midi[i].d1, midi[i].d2, double(clkInFrames + uint64_t(std::max(0, midi[i].offset))) / r);
+        }
+        const ClockIn::Clock c = clkIn.advance(double(clkInFrames) / r);
+        if (c.valid) setHostClock(c.playing, c.bpm, c.pos);
+        else clearHostClock();
+    }
+    clkInFrames += uint64_t(std::max(0, n));
 }
 
 void Engine::setHostTuning(const double* hz, const char* name) {
@@ -659,6 +683,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     // MIDI out (section 60): the whole block's events, collected through its pieces, each at its frame in the whole
     struct OutScope { Engine& e; explicit OutScope(Engine& x) : e(x) { if (e.procDepth++ == 0) { e.nMout = 0; e.outBase = 0; } } ~OutScope() { if (--e.procDepth == 0) e.outFinish(); } } outScope(*this);
     const int outBase0 = outBase;
+    if (procDepth == 1) clockInBlock(midi, numMidi, n); // (60.4: MIDI clock in, the engine's, for the whole block)
     // long blocks run in pieces
     int done = 0, mi = 0;
     while (n - done > maxBlock) {
@@ -993,6 +1018,10 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     st.audioRec = ar.state; st.audioRecTrack = ar.state ? ar.track : -1; st.audioRecIn = ar.inBar; st.audioRecFrames = long(ar.len);
     st.inPeak = inPk;
     looper.status(st.loops);
+    st.loopMonitor = looper.monitoring();
+    st.clockIn = clkInWas;
+    st.clockInLock = clkInWas && clkIn.locked(double(clkInFrames) / std::max(1.0, sr));
+    st.clockInBpm = clkInWas ? float(std::round(clkIn.bpm() * 10) / 10) : 0;
     st.loopSel = loopSel; st.loopCc = loopCc; st.loopLearn = loopLearn;
     st.reduction = st.mix.limiterGr;
     o = st;
