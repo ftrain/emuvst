@@ -503,12 +503,13 @@ function envBox(e, id, x, y, w, h, col, where = 'op', k = 0) {
       for (const key of ENV_HANDLES[v.i - 1]) set(key, key === 's' ? v.s + pct : v[key] + ms);
     } });
   // (MSEG, section 64: the envelope as points; a TABLE's MORPH envelope stays A D S R)
-  const cs = K.cols(x, w, canSeg ? ['1fr', '1fr', 40] : ['1fr', '1fr'], 6);
+  const below = canSeg && w < 200 && gh + 70 <= h; // (a narrow box, MOD's: MSEG on a row of its own, the fields their width)
+  const cs = K.cols(x, w, canSeg && !below ? ['1fr', '1fr', 40] : ['1fr', '1fr'], 6);
   K.field(id + '.a', cs[0][0], y + gh + 4, cs[0][1], 18, envBind(where, k, 'a'));
   K.field(id + '.d', cs[1][0], y + gh + 4, cs[1][1], 18, envBind(where, k, 'd'));
   K.field(id + '.s', cs[0][0], y + gh + 26, cs[0][1], 18, envBind(where, k, 's'));
   K.field(id + '.r', cs[1][0], y + gh + 26, cs[1][1], 18, envBind(where, k, 'r'));
-  if (canSeg) K.button(id + '.mseg', cs[2][0], y + gh + 4, cs[2][1], 18, { cmd: 'env.mseg', args: { where, k }, font: 'small', col: 'select' });
+  if (canSeg) K.button(id + '.mseg', below ? x : cs[2][0], below ? y + gh + 48 : y + gh + 4, below ? w : cs[2][1], 18, { cmd: 'env.mseg', args: { where, k }, font: 'small', col: 'select' });
 }
 // an MSEG (section 64): its points along the well (the sustain point and the loop marked), the picked one's time, level
 // and curve below; drag a point to move it (across: its time; up and down: its level)
