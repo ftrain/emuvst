@@ -39,9 +39,9 @@ In flight: phase 1's inserts, phase 2's small presets and phase 3's EMIT.
 | 1l | Compile-time structure in the SPL→microcode compiler: `par`, `seq`, loops unrolled when the program is built (a 64-band bank, a 16-line FDN in one line); with 5d2 | 5d2 | M |
 | 1m | Larger programs: 16 knobs (not 4), delay memory per program priced by its size, the instruction limit raised with the decoded executor. *Done 2026-12-12: spec 72* | the format, the price | M |
 | 1n | Factory programs compiled to C++ when the engine is built (the plugin cannot JIT): the factory designs at native speed, user programs still interpreted, bit for bit the same | a code generator, a test | M |
-| 1o | The library: the useful pieces of a mature DSP library ported by technique (any-order Butterworth and elliptic, crossovers, VA ladders, FDN reverbs, ambisonics, look-ahead dynamics) as blocks and factory designs. *In part 2026-12-12, spec 73: ZDF LADDER, OTA FILTER, DIODE WDF, DIFFUSER, STIFF STRING, SMOOTHER, LINE ENHANCER, FUZZ 2X, FOLDER; DESIGN nodes for BCLOCK, DLOOP, BUP/BDOWN, TREAD and the bank; routes to knobs 5-16* | 1k-1m | L |
+| 1o | The library: the useful pieces of a mature DSP library ported by technique (any-order Butterworth and elliptic, crossovers, VA ladders, FDN reverbs, ambisonics, look-ahead dynamics) as blocks and factory designs. *Done 2026-12-12: spec 75 BUTTER, ELLIPTIC, XOVER, ENCODE/ROTATE/DECODE, LOOK COMP, factory BASS SPLIT, STEEP BAND, ORBIT; spec 73 ZDF LADDER, OTA FILTER, DIODE WDF, DIFFUSER, STIFF STRING, SMOOTHER, LINE ENHANCER, FUZZ 2X, FOLDER; DESIGN nodes for BCLOCK, DLOOP, BUP/BDOWN, TREAD and the bank; routes to knobs 5-16* | 1k-1m | L |
 | 1p | Events in audio programs: notes, MPE (pressure, slide, bend) and the KEY as typed, sample-accurate inputs; a program may allocate its own voices, so one design is a whole instrument (voice and note microcode joined) | an event input, a voice-allocator block | L |
-| 1q | Any rate per region: x2, x4, x8 up and /2, /4 down around a region, filters inserted (BUP/BDOWN generalised), priced by the rate | 1k | M |
+| 1q | Any rate per region: x2, x4, x8 up and /2, /4 down around a region, filters inserted (BUP/BDOWN generalised), priced by the rate. *Done 2026-12-12, spec 75* | 1k | M |
 | 1r | Ramped knobs: a knob's change glides over the chunk or N samples (no zipper), in microcode and in the engine's parameters. *Done 2026-12-12: spec 62.3* | none | S |
 | 1s | A design exported as standalone C++ (and from it a plugin build), after 1n | 1n | L |
 
@@ -115,7 +115,7 @@ feedback at scale. Revisit after 1d and 1f.
 3. Then the new ops in one batch: 1d, 1e, 1f, 4c, 3e; 1h alongside (running).
 3b. Then the frame ops: 1i (FFT), then 1j (convolution), which reuses 1i's FFT.
 3c. Engine, now: per-track delay compensation (the FFT ops' frame latency, the CONVOLVER, any insert that reports latency). 1r beside it. *Done 2026-12-12: spec 62; a USER program's latency waits on `Prog::latency` (Insert.cpp `microLatency`)*
-3d. Then 1k (per-sample regions) once 1h/1i/1j are merged; 1m beside it; 1l with 5d2; 1n; 1o last. *1k and 1m done 2026-12-12: spec 72; 1o in part, spec 73*
+3d. Then 1k (per-sample regions) once 1h/1i/1j are merged; 1m beside it; 1l with 5d2; 1n; 1o last. *1k and 1m done 2026-12-12: spec 72; 1o done, specs 73 and 75; 1q done, spec 75*
 4. Then what they unlock: the filter library, the drives, the wavetable kinds, ARP, 4d, 6a-6b.
 5. Last, behind SPL's speed: 5d, then 5d2 (SPL as the one language for sound and logic), then 5e.
 

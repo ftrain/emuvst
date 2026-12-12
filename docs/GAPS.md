@@ -54,7 +54,7 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 
 - **No board nodes for the newer instructions.** Done (spec 73): CLOCK, FEEDBACK, UP/DOWN, TABLE and the band
   bank (BANK, ENVS, TIMES, TURN, SUM, SPREAD, BAND); BANK VOCODER built from them. Left: CHAOS VOCODER stays
-  hand-assembled (its per-band maps are scalar arithmetic); the FFT nodes' finer settings.
+  hand-assembled (its per-band maps are scalar arithmetic). The FFT nodes' finer settings done (spec 75: SHIFT HZ, BLUR MS).
 - **A CONV whose impulse is a sample plays silence outside a song.** Done (spec 73: resolveImpulses, microRun).
 - **Factory designs not written: OTA, FUZZ (2x), FOLD.** Done (spec 73: OTA FILTER, FUZZ 2X, FOLDER).
 - **Routes and lanes stopped at a USER insert's fourth knob.** Done (spec 73: INSERT n P5..P16).
@@ -81,11 +81,11 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 
 ## Library ports
 
-- **No insert presets for the seven new inserts** (they need loudness trims by s88level). Close: presets, levelled.
+- **No insert presets for the seven new inserts.** Done (spec 75: fourteen, levelled by `s88level inserts`).
 - **The library items regions now allow.** Done (spec 73): ZDF LADDER, DIODE WDF (wave-digital), DIFFUSER (short
   combs and allpasses), STIFF STRING (fractional-delay allpass, dispersion), SMOOTHER (dynamic smoothing), LINE
-  ENHANCER (LMS). Left of 1o: any-order Butterworth and elliptic, crossovers as blocks, ambisonics, look-ahead dynamics.
-- **1q, any rate per region**: UP/DOWN are twice the rate only; x4, x8, /2, /4 not built.
+  ENHANCER (LMS). The rest of 1o done (spec 75: BUTTER, ELLIPTIC, XOVER, the sound field, LOOK COMP).
+- **1q, any rate per region.** Done (spec 75: x2, x4, x8, /2, /4).
 
 ## Names and words
 

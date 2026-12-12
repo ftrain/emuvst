@@ -9707,3 +9707,69 @@ times in 12/8 and 4/4), tests/ui/mangles.js (`mangle-spl:` each example through 
 its block, APPLY, USE as a USER insert; design.program refusing a program the engine refuses; the five shown as their
 scripts with their comments).
 
+
+## 75. Microcode rates, the library's filters and sound field, look-ahead dynamics, the library inserts' presets (2026-12-12, plan 1q, 1o)
+
+Plan steps 1q and the rest of 1o, and the library inserts' presets (docs/GAPS.md, Library ports).
+
+**Any rate per region (1q).** BUP and BDOWN take an immediate, the rate code: 0 x2 (as before), 1 x4, 2 x8, 3 /2,
+4 /4. The DOWN names the same code as its UP, else "A DOWN AT ANOTHER RATE THAN ITS UP". A code above 0 needs
+version 4 ("A RATE OF A LATER MICROCODE") and marks the program `rate`, so it never runs live (liveOk).
+
+- Up: x4 and x8 cascade two and three of x2's half-band polyphase allpass stages, up and back down. Each stage's
+  states sit in the instruction's machine memory (RMEM, 48 doubles: three stages of 13 and a queue). Code 0 keeps its
+  states in K, as before, so older programs run bit for bit.
+- Down: /2 and /4 take every second or fourth sample through the half-band, on the absolute sample phase (a tick
+  mod 8), and hold it back out through the same filter. The output is the same however a run is cut into chunks.
+- Price: the pair costs 12, 36, 84, 12, 18 cycles each by code. What sits between them costs 2, 4, 8 times its price,
+  or half or a quarter (rounded up).
+- A SAMPLE region inside an UP is allowed now and runs a sample at a time at that rate (a one-sample loop at x4 is a
+  loop at four times the rate).
+- micro.js mirrors the engine bit for bit. DESIGN's UP has RATE (0..4) and its DOWN follows. Z1 is allowed inside an
+  UP part, and a rate above x2 compiles to version 4.
+
+**DESIGN: the library's filters and sound field** (S88Micro.NODES):
+
+| node | group | what |
+|---|---|---|
+| BUTTER | FILTER | Butterworth of order 1 to 8, 3 dB down at HZ; HIGH 1 a high-pass. Pole pairs as biquads at their Q; an odd order's real pole a one-pole in a SAMPLE region (trapezoidal) |
+| ELLIPTIC | FILTER | elliptic of order 2 to 8: RIPPLE dB in the pass band, STOP dB down beyond. The prototype found in the compiler (the degree equation, Jacobi functions by the AGM); each section a pole pair with its notch, made of a low- and high-pass at the same pole. A section past Q 40: "TOO SHARP: LESS ORDER, RIPPLE OR STOP" |
+| XOVER | FILTER | Linkwitz-Riley crossover, LOW and HIGH outs that add back flat: SLOPE 0 12 dB (the high side inverted), 1 24, 2 48 dB an octave |
+| ENCODE | SPACE | a mono signal into first-order sound-field channels W (1/√2), X, Y, Z at AZ, EL |
+| ROTATE | SPACE | the field turned by YAW and TILT |
+| DECODE | SPACE | the field to stereo: two virtual microphones at ±WIDTH, SHAPE 0 figure-eight to 1 omni |
+
+The spectral nodes' finer settings: SHIFT gains HZ (added to BINS, a bin the rate over the size), and BLUR gains MS
+(the smear over a time, the longer of it and AMT). `S88Micro.butterOf` and `ellipticOf` give the sections.
+
+**LOOK COMP** (the factory's own, tools/make_micro_ports.mjs): a look-ahead compressor. The louder side's peak is read
+LOOK (1.5 to 10 ms) ahead of what is heard, and the gain is eased down over a third of LOOK, so it is down before the
+peak arrives. P1 THRESHOLD, P2 RATIO, P3 RELEASE, P4 LOOK. The track is played LOOK late through a line, with no
+delay compensation.
+
+**Factory designs:** BASS SPLIT (XOVER with the low side through DRIVE), STEEP BAND (BUTTER 8 high-pass into
+ELLIPTIC 6 low-pass), ORBIT (ENCODE, ROTATE turned by a CLOCK, DECODE).
+
+**The library inserts' presets.** An insert slot's `gain` (dB, -24..24, Model.h InsertSlot) trims a library insert's
+wet (Insert.cpp). Fourteen presets in ui/spl/presets/inserts/inserts.spl, two each:
+
+- HALL 16: HALL GRAND, HALL DARK
+- TANK: PLATE BRIGHT, PLATE LONG
+- CLOUD: CLOUD ECHO, CLOUD SWELL
+- MULTIBAND: BANDS GLUE, BANDS SQUASH
+- LIMITER: LIMIT SAFE, LIMIT LOUD
+- FREQ SHIFT: SHIFT DRIFT, SHIFT SPIRAL
+- DIODE CLIP: DIODE WARM, DIODE HOT
+
+`s88level inserts [--write|--check]` plays the INIT patch's phrase through each at mix 100 and trims it so its wet is
+as loud as the dry. It writes tools/levels.json "inserts", and tools/presets.js applies the trims as the insert's gain.
+
+**Tests:**
+
+- tests/s88micro.cpp: the rates' prices and refusals, the level through each rate, aliasing falling with the rate, and
+  a /4 one-pole region against its analytic gain.
+- tests/microops.test.mjs: verifier parity on rate programs; 200 random rate programs; clean chains cut in runs of 1
+  to 70, bit for bit; DESIGN's UP at each rate, and a Z1 loop inside /2.
+- tests/micro.test.mjs: BUTTER and ELLIPTIC responses (the too-sharp refusal); XOVER adding back flat; the sound field
+  turned and decoded; SHIFT HZ and BLUR MS; UP's rates; LOOK COMP ahead of its peak.
+- tests/ui/design.js: LOOK COMP in the factory's own.
