@@ -26,10 +26,16 @@
     ["BLPG", "B", "B", "W", 36, 0, 1, 7, 47], ["BFUNC", "B", "B", "W", 8, 0, 1, 6, 2], ["BSH", "B", "B", "W", 6, 0, 1, 2, 15],
     ["BSLEW", "B", "B", "W", 6, 0, 0, 3, 0], ["BQUANT", "B", "B", "-", 8, 0, 1, 0, 49151], ["BAND", "B", "B", "B", 2, 0, 0, 0, 0],
     ["BOR", "B", "B", "B", 2, 0, 0, 0, 0], ["BGT", "B", "B", "B", 2, 0, 0, 0, 0], ["BDRIFT", "B", "-", "W", 8, 0, 0, 6, 0],
-    ["KNOTE", "W", "-", "-", 1, 1, 1, 0, 1, 2],
-    ["DLOOP", "B", "B", "W", 12, 0, 1, 3, 511, 2], ["BCOMB", "B", "B", "W", 18, 0, 1, 3, 767, 2], ["BSVF", "B", "B", "W", 20, 0, 1, 3, 1279, 2],
+    ["KNOTE", "W", "-", "-", 1, 1, 1, 0, 2, 2],
+    ["DLOOP", "B", "B", "W", 12, 0, 1, 3, 511, 2], ["BCOMB", "B", "B", "W", 18, 0, 1, 3, 767, 2], ["BSVF", "B", "B", "W", 20, 0, 1, 3, 3327, 2],
     ["BDIODE", "B", "B", "W", 64, 0, 1, 7, 255, 2], ["BUP", "B", "B", "W", 12, 0, 0, 12, 0, 2], ["BDOWN", "B", "B", "W", 12, 0, 0, 13, 0, 2],
-    ["TREAD", "B", "B", "B", 14, 0, 1, 0, 35, 2]
+    ["TREAD", "B", "B", "B", 14, 0, 1, 0, 35, 2],
+    ["BDIV", "B", "B", "B", 4, 0, 0, 0, 0, 2], ["BFLOOR", "B", "B", "-", 2, 0, 0, 0, 0, 2], ["BROUND", "B", "B", "-", 2, 0, 0, 0, 0, 2], ["BSEL", "B", "B", "B", 2, 0, 1, 0, 15, 2],
+    ["BFN", "B", "B", "-", 12, 0, 1, 0, 7, 2], ["KFN", "W", "K", "-", 1, 1, 1, 0, 7, 2], ["BENV", "B", "B", "W", 4, 0, 1, 3, 1, 2],
+    ["QBP", "Q", "K", "-", 1, 1, 1, 0, 0, 2],
+    ["BSIDE", "B", "-", "-", 2, 0, 1, 0, 1, 2], ["BCLOCK", "B", "-", "W", 4, 0, 1, 4, 1, 2],
+    ["VBANK", "V", "B", "K", 10, 0, 1, 3, 127, 2], ["VENV", "V", "V", "K", 3, 0, 0, 2, 0, 2], ["VMUL", "V", "V", "V", 2, 0, 0, 0, 0, 2], ["VROT", "V", "V", "K", 1, 0, 0, 0, 0, 2],
+    ["VMIX", "B", "V", "K", 1, 0, 1, 0, 1, 2], ["VLANE", "B", "V", "-", 2, 0, 1, 0, 31, 2]
   ]/*END*/;
   // the native blocks a program may call (NATIVE): the machine's own inserts, each at its price, in the engine's order
   // (Model.cpp INSERT_NAMES and INS_COST, held to them by tests/s88micro.cpp). A name may end in ":m", the slot's mode.
@@ -50,11 +56,39 @@
     const pts = Array.isArray(t) ? t : t && Array.isArray(t.data) ? t.data : [], fr = Array.isArray(t) ? 1 : t && typeof t.frames === 'number' && Number.isFinite(t.frames) ? Math.round(t.frames) : 1;
     return { frames: fr, data: Float32Array.from(pts, x => typeof x === 'number' ? x : 0) };
   });
+  const NVEC = 4, NLANE = 32; // (49.4) the vector registers V0..V3, each up to 32 lanes
   const VERSION = 2, CHUNK = 64, NBUF = 16, NK = 128, NK1 = 64, KIN = 8, NBQ = 16, NLINE = 4, LINE_SECS = 6.4, MAXCODE = 256, SCALAR_PER_CYCLE = 8, CAPACITY = 1536;
   const IDX = Object.fromEntries(OPS.map((o, i) => [o[0], i]));
   const INPUTS = ['P1', 'P2', 'P3', 'P4', 'SR', 'BPM', '1/SR', 'POS'];
   /** the scalar registers a program of a version may use: 64 in version 1, 128 from version 2 (as the engine's mc::nkOf) */
   const nkOf = (/** @type {number} */ v) => v >= 2 ? NK : NK1;
+
+  /** (49.4) the vector instructions' lanes, as the engine's mc::vecLanes: each instruction's (0 for the rest), their price */
+  function vecLanes(code, nk) {
+    const vl = [0, 0, 0, 0], lanes = code.map(() => 0); let cost = 0;
+    for (let i = 0; i < code.length; ++i) {
+      const c = code[i], name = String(typeof c[0] === 'string' ? c[0] : (OPS[c[0]] || OPS[0])[0]), at = 'STEP ' + (i + 1) + ': ';
+      const d = c[1] || 0, a = c[2] || 0, b = c[3] || 0, im = c[4] || 0;
+      if (!/^V(BANK|ENV|MUL|ROT|MIX|LANE)$/.test(name)) continue;
+      let n = 0;
+      if (name === 'VBANK') {
+        n = im & 63;
+        if (n < 1 || n > NLANE) return { error: at + 'A BANK HAS 1 TO 32 BANDS' };
+        cost += 10 * n * (im >= 64 ? 2 : 1); vl[d] = n;
+      } else {
+        n = vl[a];
+        if (!n) return { error: at + 'A VECTOR NOT YET WRITTEN' };
+        if (name === 'VMUL' && vl[b] !== n) return { error: at + 'VECTORS OF DIFFERENT LANES' };
+        if (name === 'VROT' && d === a) return { error: at + 'A VECTOR TURNED INTO ITSELF' };
+        if (name === 'VMIX' && im && (d + 1 >= NBUF || b + n > nk)) return { error: at + 'AN OPERAND OUT OF RANGE' };
+        if (name === 'VLANE' && im >= n) return { error: at + 'NO SUCH LANE' };
+        cost += name === 'VLANE' ? 0 : Number(OPS[IDX[name]][4]) * n * (name === 'VMIX' && im ? 2 : 1);
+        if (OPS[IDX[name]][1] === 'V') vl[d] = n;
+      }
+      lanes[i] = n;
+    }
+    return { cost, lanes, error: '' };
+  }
 
   /** a program checked and priced, as the engine checks it: { ok, cost, error } */
   function verify(p, capacity = CAPACITY) {
@@ -91,14 +125,14 @@
       const o = /** @type {[string, string, string, string, number, number, number, number?, number?, number?]} */ (OPS[op]);
       for (let q = 0; q < 3; ++q) {
         const x = c[q + 1] || 0, k = o[q + 1];
-        const ok = Number.isInteger(x) && x >= 0 && (k === '-' ? x === 0 : k === 'B' ? x < NBUF : k === 'K' ? x < nk : k === 'W' ? x >= KIN && x < nk : k === 'Q' ? x < NBQ : k === 'L' ? x < lines.length : false);
+        const ok = Number.isInteger(x) && x >= 0 && (k === '-' ? x === 0 : k === 'B' ? x < NBUF : k === 'K' ? x < nk : k === 'W' ? x >= KIN && x < nk : k === 'Q' ? x < NBQ : k === 'L' ? x < lines.length : k === 'V' ? x < NVEC : false);
         if (!ok) return fail(at + 'AN OPERAND OUT OF RANGE');
       }
       const imm = c[4] == null ? 0 : c[4];
       if (!Number.isFinite(imm)) return fail(at + 'A CONSTANT');
-      if (/^Q(LP|HP|AP)$/.test(o[0]) && !(imm >= 0.1 && imm <= 40)) return fail(at + 'A Q OUT OF RANGE');
+      if (/^Q(LP|HP|AP|BP)$/.test(o[0]) && !(imm >= 0.1 && imm <= 40)) return fail(at + 'A Q OUT OF RANGE');
       if (o[0] === 'BQ' && imm !== 0 && imm !== 1) return fail(at + 'A CHANNEL IS 0 OR 1');
-      if ((c[5] || 0) > 1) return fail(at + 'A FLAG');
+      if ((c[5] || 0) > 1 || (o[1] === 'V' && c[5])) return fail(at + 'A FLAG');
       if ((o[9] || 1) > v) return fail(at + 'AN INSTRUCTION OF A LATER MICROCODE');
       if ((o[7] || 0) > 0 && (c[3] || 0) + (o[7] || 0) > nk) return fail(at + 'AN OPERAND OUT OF RANGE');
       if ((o[8] || 0) > 0 && !(Number.isInteger(imm) && imm >= 0 && imm <= (o[8] || 0))) return fail(at + 'A CONSTANT OUT OF RANGE');
@@ -113,14 +147,20 @@
       const iq = imm | 0, nm = o[0];
       if ((nm === 'DLOOP' || nm === 'BCOMB') && (iq & 3) >= lines.length) return fail(at + 'A LINE IT DID NOT ASK FOR');
       if (nm === 'BCOMB' && (iq >> 8) > 2) return fail(at + 'A CONSTANT OUT OF RANGE');
-      if (nm === 'BSVF' && (iq >> 8) > 4) return fail(at + 'A CONSTANT OUT OF RANGE');
+      if (nm === 'BSVF' && ((iq >> 8) & 7) > 4) return fail(at + 'A CONSTANT OUT OF RANGE');
       if (nm === 'TREAD' && ((iq & 3) >= tables.length || (iq >> 4) > 2)) return fail(at + ((iq >> 4) > 2 ? 'A CONSTANT OUT OF RANGE' : 'A TABLE IT DID NOT ASK FOR'));
       if (nm === 'BUP') { if (inside) return fail(at + 'AN UP INSIDE AN UP'); inside = true; block += o[4]; continue; }
       if (nm === 'BDOWN') { if (!inside) return fail(at + 'A DOWN WITHOUT AN UP'); inside = false; block += o[4]; continue; }
       if (inside && (nm === 'DTAP' || nm === 'DWRITE' || nm === 'DLOOP' || nm === 'BCOMB')) return fail(at + 'A LINE BETWEEN UP AND DOWN');
+      if (inside && (nm === 'BSIDE' || nm === 'BCLOCK')) return fail(at + 'THE KEY OR THE CLOCK BETWEEN UP AND DOWN');
+      if (inside && (o[1] === 'V' || o[2] === 'V')) return fail(at + 'A VECTOR BETWEEN UP AND DOWN');
+      if (o[1] === 'V' || nm === 'VMIX') continue; // (priced by its lanes, below)
       if (o[5]) scalar += o[4]; else block += inside ? 2 * o[4] : o[4];
     }
     if (inside) return fail('AN UP WITHOUT A DOWN');
+    const vl = vecLanes(code, nk);
+    if (vl.error) return fail(vl.error);
+    block += vl.cost;
     const cost = block + Math.ceil(scalar / SCALAR_PER_CYCLE);
     if (cost > capacity) return { ok: false, cost, error: 'OVER BUDGET: ' + cost + ' CYCLES' };
     return { ok: true, cost, error: '' };
@@ -128,7 +168,7 @@
 
   /** a program as a listing, one instruction a line, in the 1988 manner */
   function listing(p) {
-    const reg = (k, x) => k === 'B' ? 'B' + x : k === 'K' || k === 'W' ? (x < KIN ? INPUTS[x] : 'K' + x) : k === 'Q' ? 'Q' + x : k === 'L' ? 'L' + x : '';
+    const reg = (k, x) => k === 'B' ? 'B' + x : k === 'K' || k === 'W' ? (x < KIN ? INPUTS[x] : 'K' + x) : k === 'Q' ? 'Q' + x : k === 'L' ? 'L' + x : k === 'V' ? 'V' + x : '';
     return (p.code || []).map((c, i) => {
       const o = OPS[typeof c[0] === 'string' ? IDX[c[0]] : c[0]] || OPS[0];
       const args = [1, 2, 3].map(q => reg(o[q], c[q] || 0)).filter(Boolean);
@@ -175,7 +215,7 @@
       about: 'AN OSCILLATOR WITHOUT ALIASING: SAW, PULSE (ITS WIDTH) AND TRIANGLE AT HZ, RAISED PITCH OCTAVES. SYNC STARTS ITS CYCLE OVER EACH TIME THAT SIGNAL RISES THROUGH 0; FM x FMAMT BENDS ITS FREQUENCY, THROUGH ZERO AND BACKWARDS' },
     LADDER: { group: 'FILTER', ins: [['in', 'a'], ['hz', 'a'], ['res', 'a']], outs: [['out', 'a']], params: [['hz', 1000, 0.1, 20000], ['res', 0.5, 0, 1.2], ['drive', 1, 0.1, 16]],
       about: 'THE LADDER FILTER: FOUR POLES, 24 dB AN OCTAVE, THE FEEDBACK SOFTLY CLIPPED. AT RES 1 IT SINGS ON ITS OWN AT HZ. HZ AND RES TAKE SIGNALS: AN ENVELOPE SWEEPS IT' },
-    // the second batch (49.3): the filter library's filters, each one instruction
+    // the second batch (49.5): the filter library's filters, each one instruction
     SVF: { group: 'FILTER', ins: [['in', 'a'], ['hz', 'a'], ['res', 'a']], outs: [['out', 'a']], params: [['hz', 1000, 0.1, 20000], ['res', 0.3, 0, 1], ['mode', 0, 0, 4], ['morph', 0.5, 0, 1]],
       about: 'THE STATE-VARIABLE FILTER, 12 dB AN OCTAVE, ITS BAND SOFTLY CLIPPED. MODE 0 LOW-PASS, 1 BAND, 2 HIGH, 3 NOTCH, 4 LOW TO HIGH BY MORPH. HZ AND RES TAKE SIGNALS' },
     DIODE: { group: 'FILTER', ins: [['in', 'a'], ['hz', 'a'], ['res', 'a']], outs: [['out', 'a']], params: [['hz', 1000, 0.1, 20000], ['res', 0.5, 0, 1], ['drive', 1, 0.1, 16], ['thin', 0, 0, 1]],
@@ -687,6 +727,9 @@
     return f32(f32(x * f32(135135 + f32(x2 * f32(17325 + f32(x2 * f32(378 + x2))))))
       / f32(135135 + f32(x2 * f32(62370 + f32(x2 * f32(3150 + f32(x2 * 28)))))));
   };
+  /** BFN, KFN: log2, 2^a, log10, 10^a, sin 2 pi a, cos 2 pi a, sqrt, tan pi a (as the engine's mc fn) */
+  const fn = (k, x) => k === 0 ? Math.log2(Math.max(x, 1e-30)) : k === 1 ? Math.pow(2, Math.min(1000, Math.max(-1000, x))) : k === 2 ? Math.log10(Math.max(x, 1e-30))
+    : k === 3 ? Math.pow(10, Math.min(300, Math.max(-300, x))) : k === 4 ? Math.sin(2 * Math.PI * x) : k === 5 ? Math.cos(2 * Math.PI * x) : k === 6 ? Math.sqrt(Math.max(x, 0)) : k === 7 ? Math.tan(Math.PI * x) : 0;
   const sin2pi = x => { x -= Math.floor(x); let y = x < 0.5 ? x : x - 0.5; const sg = x < 0.5 ? 1 : -1; y = y * 2; const t = y * (1 - y); return sg * 16 * t / (5 - 4 * t); };
   const sat3 = y => { y = f32(y); const v = y < -1.5 ? -1.5 : y > 1.5 ? 1.5 : y; return f32(v - f32(f32(f32(v * v) * v) * F427)); };
   // (std::min, std::max and std::clamp as C++ has them: a NaN goes where their comparisons send it, not everywhere)
@@ -717,7 +760,8 @@
     const w = 2 * Math.PI * hz / sr, al = Math.sin(w) / (2 * Q), c = Math.cos(w), a0 = 1 + al;
     if (kind === 0) { q.b0 = (1 - c) / 2 / a0; q.b1 = (1 - c) / a0; q.b2 = q.b0; }
     else if (kind === 1) { q.b0 = (1 + c) / 2 / a0; q.b1 = -(1 + c) / a0; q.b2 = q.b0; }
-    else { q.b0 = (1 - al) / a0; q.b1 = -2 * c / a0; q.b2 = (1 + al) / a0; }
+    else if (kind === 2) { q.b0 = (1 - al) / a0; q.b1 = -2 * c / a0; q.b2 = (1 + al) / a0; }
+    else { q.b0 = al / a0; q.b1 = 0; q.b2 = -al / a0; }
     q.a1 = -2 * c / a0; q.a2 = (1 - al) / a0;
   };
   /**
@@ -729,6 +773,7 @@
   function machine(prog, srate, opt) {
     const scaleMask = opt && (opt.scale & 0xFFF) ? opt.scale & 0xFFF : 0xFFF, scaleKey = opt && opt.key ? ((opt.key % 12) + 12) % 12 : 0, salt = opt && opt.voice ? opt.voice >>> 0 : 0;
     let gate = opt && opt.gate != null ? +opt.gate : 1, vel = opt && opt.vel != null ? +opt.vel : 1; // (KNOTE: the voice's key; 1 and 1 until told)
+    let side = opt && opt.side ? opt.side : null, tNote = opt && opt.note != null ? +opt.note : -1, running = !(opt && opt.running === false); // (49.4: BSIDE, KNOTE 2, BCLOCK)
     const ok = verify(prog).ok, code = ok ? (prog.code || []).map(c => [typeof c[0] === 'string' ? IDX[c[0]] : c[0], c[1] || 0, c[2] || 0, c[3] || 0, c[4] || 0, c[5] ? 1 : 0]) : [];
     const B = Array.from({ length: NBUF }, () => new Float64Array(CHUNK)), K = new Float64Array(NK), Q = Array.from({ length: NBQ }, biquad);
     const memo = code.map(() => [NaN, 0, 0, 0, 0, 0, 0, 0]);
@@ -739,6 +784,10 @@
     const chunk = hasOs ? CHUNK / 2 : CHUNK;
     let since = 0;
     (prog.init || []).forEach((v, i) => { if (i < NK) K[i] = +v || 0; });
+    // (49.4) the vector registers and each vector instruction's memory: a bank's design and filters, an envelope, last gains
+    const vec = ok ? vecLanes(code, nkOf(prog.mc == null ? VERSION : prog.mc)) : { lanes: [] }, vn = vec.lanes || [];
+    const V = vn.some(n => n > 0) ? Array.from({ length: NVEC }, () => Array.from({ length: NLANE }, () => new Float64Array(CHUNK))) : [];
+    const vst = code.map((c, i) => { const nm = OPS[c[0]][0], n = vn[i] || 0; return new Float64Array(nm === 'VBANK' ? 4 + 3 * n + 2 * n * (c[4] >= 64 ? 2 : 1) : nm === 'VENV' ? n : nm === 'VMIX' && c[4] ? 2 * n : 0); });
     const L = (ok ? prog.lines || [] : []).map(s => ({ buf: new Float32Array(Math.max(Math.floor(s * srate), CHUNK) + 4), w: 0 })); // (a chunk long at least, as the engine's)
     const tap = (l, d, off) => {
       const n = l.buf.length; d = !(d >= 1) ? 1 : d > n - 2 ? n - 2 : d;
@@ -756,9 +805,9 @@
         K[4] = srate; K[5] = bpm; K[6] = 1 / srate; K[7] = pos16 + inc16 * i0;
         for (let i = 0; i < m0; ++i) { B[0][i] = f32(inL[i0 + i]); B[1][i] = f32(inR[i0 + i]); }
         for (let ci = 0; ci < code.length; ++ci) {
-          const [op, di, ai, bi, im, fl] = code[ci], cc = memo[ci]; // (cc: what it worked out last, kept from call to call, as the engine's)
+          const [op, di, ai, bi, im, fl] = code[ci], cc = memo[ci], ip = ci; // (cc: what it worked out last, kept from call to call, as the engine's)
           const m = m0 << osf[ci], sr = osf[ci] ? 2 * srate : srate;
-          const o = OPS[op], name = o[0], d = op >= IDX.BSET && name !== 'DWRITE' && !o[5] ? B[di] : null;
+          const o = OPS[op], name = o[0], d = o[1] === 'B' && !o[5] ? B[di] : null; // (a block destination: KNOTE's a scalar, a vector's a V)
           const a = o[2] === 'B' ? B[ai] : null, b = o[3] === 'B' ? B[bi] : null;
           const ka = o[2] === 'K' || o[2] === 'W' ? K[ai] : 0, kb = o[3] === 'K' || o[3] === 'W' ? K[bi] : 0, kd = di < NK ? di : 0;
           switch (name) {
@@ -792,6 +841,19 @@
             case 'BQ': { const q = Q[bi], c = im !== 0 ? 1 : 0; for (let i = 0; i < m; ++i) { const x = f32(a[i]), y = q.b0 * x + q.z1[c]; q.z1[c] = q.b1 * x - q.a1 * y + q.z2[c]; q.z2[c] = q.b2 * x - q.a2 * y; d[i] = f32(y); } break; }
             case 'DTAP': { const l = L[bi]; for (let i = 0; i < m; ++i) d[i] = tap(l, a[i], i); break; }
             case 'DWRITE': { const l = L[di], N = l.buf.length; for (let i = 0; i < m; ++i) { let x = f32(a[i]); if (!(Math.abs(x) <= 1e30)) x = 0; l.buf[l.w] = x; if (++l.w === N) l.w = 0; } break; }
+            case 'BDIV': for (let i = 0; i < m; ++i) d[i] = b[i] === 0 ? 0 : a[i] / b[i]; break;
+            case 'BFLOOR': for (let i = 0; i < m; ++i) d[i] = Math.floor(a[i]); break;
+            case 'BROUND': for (let i = 0; i < m; ++i) d[i] = a[i] < 0 ? -Math.round(-a[i]) : Math.round(a[i]); break;
+            case 'BSEL': { const c = B[im & 15]; for (let i = 0; i < m; ++i) d[i] = c[i] > 0.5 ? a[i] : b[i]; break; }
+            case 'BFN': for (let i = 0; i < m; ++i) d[i] = fn(im, a[i]); break;
+            case 'KFN': K[kd] = fn(im, ka); break;
+            case 'BENV': {
+              let e = K[bi]; const up = K[bi + 1], dn = K[bi + 2];
+              if (im) for (let i = 0; i < m; ++i) { e = a[i] > e ? a[i] : e * dn; d[i] = e; }
+              else for (let i = 0; i < m; ++i) { e += (a[i] - e) * (a[i] > e ? up : dn); d[i] = e; }
+              K[bi] = Math.abs(e) < 1e-30 ? 0 : e; break;
+            }
+            case 'QBP': design(Q[di], 3, ka, im, sr); break;
             case 'NATIVE': { const a1 = B[ai + 1], d1 = B[di + 1]; for (let i = 0; i < m; ++i) { const x = f32(a[i]), y = f32(a1[i]); d[i] = x; d1[i] = y; } break; }
             case 'BVCO': {
               const q = im | 0, wave = q & 3, fm = B[(q >> 4) & 15], sy = B[(q >> 8) & 15], pw = B[(q >> 12) & 15];
@@ -1012,8 +1074,8 @@
               K[bi] = sd; K[bi + 1] = cnt; K[bi + 2] = tg; K[bi + 3] = y;
               break;
             }
-            case 'KNOTE': K[kd] = im !== 0 ? vel : gate; break;
-            // ---- the second batch (49.3), as the engine's
+            case 'KNOTE': K[kd] = im === 2 ? tNote : im !== 0 ? vel : gate; break;
+            // ---- the second batch (49.5), as the engine's
             case 'DLOOP': {
               const l = L[im & 3], dl = B[(im >> 4) & 15], fb = K[bi + 1], dm = 1 - K[bi + 2], tapOut = (im >> 8) & 1;
               let z = K[bi];
@@ -1052,7 +1114,7 @@
               break;
             }
             case 'BSVF': {
-              const hz = B[im & 15], rs = B[(im >> 4) & 15], mode = (im >> 8) & 7;
+              const hz = B[im & 15], rs = B[(im >> 4) & 15], mode = (im >> 8) & 7, clean = (im >> 11) & 1;
               let s0 = K[bi], s1 = K[bi + 1];
               const sh = unit(K[bi + 2]), mg = 1 / (sh > 0.5 ? sh : 1 - sh), w = RPI / sr, top = 0.45 * sr, low = 0.0001 * sr;
               for (let i = 0; i < m; ++i) {
@@ -1064,7 +1126,7 @@
                   cc[3] = a1; cc[4] = g * a1; cc[5] = g * cc[4]; cc[6] = kk;
                 }
                 const x = a[i], v3 = x - s1, v1 = cc[3] * s0 + cc[4] * v3, v2 = s1 + cc[4] * s0 + cc[5] * v3;
-                s0 = 2.5 * csatD((2 * v1 - s0) * 0.4);
+                s0 = clean ? 2 * v1 - s0 : 2.5 * csatD((2 * v1 - s0) * 0.4); // (clean: the band state not clipped)
                 s1 = 2 * v2 - s1;
                 const lp = v2, bp = v1, hp = x - cc[6] * bp - lp;
                 d[i] = mode === 0 ? lp : mode === 1 ? bp : mode === 2 ? hp : mode === 3 ? lp + hp : ((1 - sh) * lp + sh * hp) * mg;
@@ -1145,6 +1207,63 @@
               }
               break;
             }
+            case 'BSIDE': for (let i = 0; i < m; ++i) d[i] = im ? (side ? 1 : 0) : side ? (+side[i0 + i] || 0) : 0; break;
+            case 'BCLOCK': {
+              const nb = mx(K[bi], 1 / 16), go = running || im === 0;
+              const p0 = running ? pos16 + inc16 * i0 : K[bi + 3], st = go ? inc16 : 0, pos = p0 + st * (m - 1);
+              for (let i = 0; i < m; ++i) { const c = (p0 + st * i) / (4 * nb); d[i] = c - Math.floor(c); }
+              K[bi + 1] = Math.floor(pos / (4 * nb)); K[bi + 2] = Math.floor(pos / 4); K[bi + 3] = go ? pos + inc16 : pos; break;
+            }
+            case 'VBANK': {
+              const n = vn[ip], st = im >= 64 ? 2 : 1, s0 = vst[ip];
+              const lo = cl(K[bi], 10, sr * 0.45), hi = cl(K[bi + 1], 10, sr * 0.45), q = cl(K[bi + 2], 0.1, 40);
+              if (s0[0] !== lo || s0[1] !== hi || s0[2] !== q || s0[3] !== sr) {
+                s0[0] = lo; s0[1] = hi; s0[2] = q; s0[3] = sr;
+                for (let l = 0; l < n; ++l) {
+                  const hz = n > 1 ? lo * Math.pow(hi / lo, l / (n - 1)) : lo, w = 2 * Math.PI * hz / sr, al = Math.sin(w) / (2 * q), a0 = 1 + al;
+                  s0[4 + 3 * l] = al / a0; s0[5 + 3 * l] = -2 * Math.cos(w) / a0; s0[6 + 3 * l] = (1 - al) / a0;
+                }
+              }
+              const z0 = 4 + 3 * n;
+              for (let l = 0; l < n; ++l) {
+                const b0 = s0[4 + 3 * l], a1 = s0[5 + 3 * l], a2 = s0[6 + 3 * l], y = V[di][l]; let x = a;
+                for (let g = 0; g < st; ++g) {
+                  const zi = z0 + (l * st + g) * 2; let z1 = s0[zi], z2 = s0[zi + 1];
+                  for (let i = 0; i < m; ++i) { const xi = x[i], yi = b0 * xi + z1; z1 = z2 - a1 * yi; z2 = -b0 * xi - a2 * yi; y[i] = yi; }
+                  s0[zi] = Number.isFinite(z1) ? z1 : 0; s0[zi + 1] = Number.isFinite(z2) ? z2 : 0; x = y;
+                }
+              }
+              break;
+            }
+            case 'VENV': {
+              const e = vst[ip], up = K[bi], dn = K[bi + 1];
+              for (let l = 0; l < vn[ip]; ++l) {
+                const x = V[ai][l], y = V[di][l]; let v = e[l];
+                for (let i = 0; i < m; ++i) { const ax = Math.abs(x[i]); v += (ax - v) * (ax > v ? up : dn); y[i] = v; }
+                e[l] = Number.isFinite(v) && Math.abs(v) > 1e-30 ? v : 0;
+              }
+              break;
+            }
+            case 'VMUL': for (let l = 0; l < vn[ip]; ++l) { const x = V[ai][l], w = V[bi][l], y = V[di][l]; for (let i = 0; i < m; ++i) y[i] = x[i] * w[i]; } break;
+            case 'VROT': {
+              const n = vn[ip], r = Math.round(K[bi]), sh = Number.isFinite(r) ? ((r % n) + n) % n : 0;
+              for (let l = 0; l < n; ++l) V[di][l].set(V[ai][(l + sh) % n].subarray(0, m));
+              break;
+            }
+            case 'VMIX': {
+              const n = vn[ip];
+              if (!im) { for (let i = 0; i < m; ++i) d[i] = 0; for (let l = 0; l < n; ++l) { const x = V[ai][l]; for (let i = 0; i < m; ++i) d[i] += x[i]; } break; }
+              const dr = B[di + 1], g = vst[ip], tl = new Float64Array(m), tr = new Float64Array(m);
+              for (let l = 0; l < n; ++l) {
+                const pv = K[bi + l], pn = cl(Number.isFinite(pv) ? pv : 0, -1, 1), th = (pn + 1) * Math.PI / 4;
+                const gl = Math.cos(th) * Math.SQRT2, gr = Math.sin(th) * Math.SQRT2, gl0 = g[2 * l], gr0 = g[2 * l + 1], dl = (gl - gl0) / m, dg = (gr - gr0) / m, x = V[ai][l];
+                for (let i = 0; i < m; ++i) { tl[i] += x[i] * (gl0 + dl * (i + 1)); tr[i] += x[i] * (gr0 + dg * (i + 1)); }
+                g[2 * l] = gl; g[2 * l + 1] = gr;
+              }
+              for (let i = 0; i < m; ++i) { d[i] = tl[i]; dr[i] = tr[i]; }
+              break;
+            }
+            case 'VLANE': { const x = V[ai][im]; for (let i = 0; i < m; ++i) d[i] = x[i]; break; }
             default: break;
           }
           if (fl) { if (o[5]) { if (o[1] === 'W') K[kd] = f32(K[kd]); } else if (d) for (let i = 0, mf = name === 'BUP' ? 2 * m : m; i < mf; ++i) d[i] = f32(d[i]); }
@@ -1155,11 +1274,16 @@
       since = 0;
       for (let i = KIN; i < NK; ++i) if (!Number.isFinite(K[i])) K[i] = 0;
       for (const q of Q) if (!Number.isFinite(q.z1[0] + q.z1[1] + q.z2[0] + q.z2[1])) { q.z1 = [0, 0]; q.z2 = [0, 0]; }
+      for (const v of vst) for (let i = 0; i < v.length; ++i) if (!Number.isFinite(v[i])) v[i] = 0; // (49.4: the vectors' memory)
       return { L: outL, R: outR };
     };
     /** (THE RACKS) the voice's key from here on: its gate (1 held, 0 let go) and velocity, as the engine's Machine::setNote */
     const note = (/** @type {number} */ g, /** @type {number} */ v) => { gate = +g; vel = +v; };
-    return { ok, run, note };
+    /** (49.4) the KEY for the next run (mono, as long as its input; null: none), as Machine::setSide; the track's newest
+     * note (KNOTE 2) and whether the song plays (BCLOCK), as Machine::setTrack */
+    const setSide = (/** @type {ArrayLike<number> | null} */ s) => { side = s || null; };
+    const setTrack = (/** @type {number} */ nt, /** @type {boolean} */ r) => { tNote = +nt; running = !!r; };
+    return { ok, run, note, setSide, setTrack };
   }
 
   // ---------------------------------------------------------------- VOICE DESIGN (section 49): a wave of your own
@@ -1304,5 +1428,5 @@
         ['h1', 0, 'a1', 'a'], ['h3', 0, 'a1', 'b'], ['h2', 0, 'a2', 'a'], ['h4', 0, 'a2', 'b'], ['h6', 0, 'a3', 'a'], ['h8', 0, 'a3', 'b'], ['a1', 0, 'a4', 'a'], ['a2', 0, 'a4', 'b'], ['a4', 0, 'a5', 'a'], ['a3', 0, 'a5', 'b'], ['a5', 0, 'out', 'L']]),
   };
 
-  window.S88Micro = { VERSION, CHUNK, NBUF, NK, NK1, nkOf, KIN, NBQ, NLINE, LINE_SECS, NTAB, TAB_POINTS, MAXCODE, CAPACITY, NNAT, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, formula, FORMULA_FNS, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, voiceGain, readsShape };
+  window.S88Micro = { VERSION, CHUNK, NBUF, NK, NK1, nkOf, KIN, NBQ, NLINE, LINE_SECS, NTAB, TAB_POINTS, MAXCODE, CAPACITY, NNAT, NVEC, NLANE, OPS, NATIVES, INPUTS, NODES, nativeCost, verify, listing, compile, machine, formula, FORMULA_FNS, VOICES, VOICE_PTS, flatten, demo, demoSound, DEMO_SECS, VOICE_FRAMES, voiceFrames, voiceGain, readsShape };
 })();

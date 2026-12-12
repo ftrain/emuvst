@@ -157,6 +157,21 @@ int main() {
             check(diffDb(both.t[2], vocOnly.t[2]) < -120, "and the pad's VOCODER on the kit as alone (" + std::to_string(diffDb(both.t[2], vocOnly.t[2])) + " dB)");
             check(diffDb(vocOnly.t[2], plain.t[2]) > -40, "the VOCODER does hear the kit (it changes the pad)");
         }
+        // (49.4) the same KEY a USER insert's second input: a program that plays its KEY alone (BSIDE) is the kit, mono,
+        // on the pad; with no KEY, silence; the pad's own note (KNOTE 2) is read as the track's newest
+        {
+            const std::string side = ",\"micro\":[{\"mc\":2,\"name\":\"SIDE\",\"code\":[[\"BSIDE\",2,0,0,0],[\"BMOV\",0,2],[\"BMOV\",1,2]]},"
+                                     "{\"mc\":2,\"name\":\"NOTE\",\"code\":[[\"KNOTE\",8,0,0,2],[\"KMULI\",8,8,0,0.001],[\"BK\",0,8],[\"BK\",1,8]]}]";
+            const std::string user = "{\"type\":\"USER\",\"prog\":0,\"p\":[50,50,50,50],\"mix\":100";
+            const Out keyed = render(song({ drumTrack(), sineTrack("PAD", 69, ",\"inserts\":[" + user + ",\"key\":0}]") }, side), 2);
+            const Out none = render(song({ drumTrack(), sineTrack("PAD", 69, ",\"inserts\":[" + user + ",\"key\":-1}]") }, side), 2);
+            const Out note = render(song({ drumTrack(), sineTrack("PAD", 69, ",\"inserts\":[{\"type\":\"USER\",\"prog\":1,\"p\":[50,50,50,50],\"mix\":100}]") }, side), 1);
+            const double kr = rms(keyed.t[1], size_t(SR / 2)), nr = rms(none.t[1], size_t(SR / 2));
+            const double nv = note.t[1].empty() ? 0 : double(note.t[1][size_t(SR / 2)]);
+            std::printf("     a USER insert keyed by the kit: %.1f dB; with no KEY: %.1f dB; its track's note read as %.3f\n", db(kr), db(nr + 1e-12), nv);
+            check(kr > 1e-3 && nr < 1e-4, "a USER insert hears its KEY (BSIDE): the kit with a KEY, silence with none");
+            check(nv > 0.05, "a USER insert reads its track's newest note (KNOTE 2)");
+        }
         // a muted key track: what does it do? (ENGINE-REVIEW 3.2.2: keys are taken before everything)
         {
             const Out muted = render(song({ drumTrack(",\"mute\":1"), sineTrack("BASS", 33, ",\"inserts\":[" + comp + ",\"key\":0,\"keyPad\":0}]") }), 4);

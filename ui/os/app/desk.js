@@ -47,7 +47,8 @@ A.insName = (s, a) => a.g != null ? (groupOf(s, a.g) || {}).name || 'GROUP' : a.
 // the strip MIX's insert panel edits: the track selected, or a GROUP or a pad picked on its strip
 A.deskSel = () => { const x = U.mix.sel, s = M.song; if (x && x.g != null && groupOf(s, x.g)) return { g: x.g }; if (x && x.pad != null && x.t === U.track && isDrum(s.tracks[x.t])) return { t: x.t, pad: x.pad }; return { t: U.track }; };
 // ---- the KEY (section 35): what a COMPRESSOR or NOISE GATE listens to: itself, another track, a kit's pad
-// (a VOCODER's key, section 37, is the same field: the track whose voice it speaks with; NONE, no pads)
+// (a VOCODER's key, section 37, is the same field: the track whose voice it speaks with; NONE, no pads; and a USER
+// insert's, 49.4: its program's second input)
 A.keyChoices = (s, a) => {
   const it = A.insList(s, a)[/** @type {number} */ (a.slot)], dyn = !it || A.keyed(it);
   const out = [{ key: -1, keyPad: -1, label: dyn ? 'ITSELF' : 'NONE' }];
@@ -61,7 +62,7 @@ A.keyChoices = (s, a) => {
 A.keyIndex = (s, a, it) => { const k = it && it.key != null ? it.key : -1, kp = it && it.keyPad != null ? it.keyPad : -1; return Math.max(0, A.keyChoices(s, a).findIndex(q => q.key === k && q.keyPad === (k < 0 ? -1 : kp))); };
 A.keyText = (s, it) => { if (!it || !(it.key >= 0)) return 'ITSELF'; const tr = s.tracks[it.key]; if (!tr) return '?'; return it.keyPad >= 0 && isDrum(tr) ? A.padShort(tr, it.keyPad) : tr.name; };
 A.keyed = it => !!it && !!(D.insertDef(it.type) || {}).keyed;
-A.hasKey = it => A.keyed(it) || (!!it && !!(D.insertDef(it.type) || {}).key); // (the dynamics, and a VOCODER)
+A.hasKey = it => A.keyed(it) || (!!it && !!(D.insertDef(it.type) || {}).key); // (the dynamics, a VOCODER, a USER program)
 const insAt = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => A.insList(c.s, a)[a.slot];
 const insArgsGen = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r) => {
   /** @type {InsWhere[]} */
@@ -182,7 +183,8 @@ C.defs('mix', [
     gen: (c, r) => { const x = padGen(c, r); return x && (c.s.tracks[x.t].kit || [])[x.pad].strip ? x : null; }, run: (c, a) => [O.set(['tracks', a.t, 'kit', a.pad, 'strip'], undefined)] },
   // ---- the KEY of a COMPRESSOR or NOISE GATE (section 35), and a VOCODER's (section 37: the track it speaks with)
   { id: 'insert.key', args: { slot: 'int?', t: 'int?', value: 'int', pad: 'int?', g: 'int?' }, label: 'KEY', short: 'KEY', noIcon: 'a choice', when: (c, a) => A.insOwner(c, a) && A.hasKey(insAt(c, a)),
-    tip: (c, a) => { const x = insAt(c, a) || {}; return !A.keyed(x) ? (x.key >= 0 ? 'Speaks with the voice of ' + A.keyText(c.s, x) : 'No key yet: pick the track that speaks through it')
+    tip: (c, a) => { const x = insAt(c, a) || {}; return x.type === 'USER' ? (x.key >= 0 ? 'Second input: ' + A.keyText(c.s, x) : 'Second input: none yet') // (49.4: BSIDE)
+      : !A.keyed(x) ? (x.key >= 0 ? 'Speaks with the voice of ' + A.keyText(c.s, x) : 'No key yet: pick the track that speaks through it')
       : (x.type || 'It') + ' listens to ' + (x.key >= 0 ? A.keyText(c.s, x) + ', ducking or opening with it' : 'its own track'); },
     opts: (c, a) => A.keyChoices(c.s, a).map(q => q.label), get: (c, a) => A.keyIndex(c.s, a, insAt(c, a)), gen: (c, r) => { const x = insArgsGen(c, r); return x ? Object.assign(x, { value: rnd(r, A.keyChoices(c.s, x).length) }) : null; },
     run: (c, a) => { const ch = A.keyChoices(c.s, a)[clamp(a.value | 0, 0, A.keyChoices(c.s, a).length - 1)];

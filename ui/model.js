@@ -521,7 +521,8 @@ for (const [name, d] of Object.entries(M.PACK)) M.INSERT_TYPES.push(Object.assig
 }
 // USER (section 49): a program in the DSP-88's microcode, the song's own (song.micro[prog]: DESIGN makes them); its four
 // knobs are the program's (its knobs' names), its price the program's
-M.INSERT_TYPES.push({ name: 'USER', help: 'YOUR OWN EFFECT: A PROGRAM IN THE DSP-88\'S MICROCODE, MADE ON DESIGN', params: ['P1', 'P2', 'P3', 'P4'].map(n => ({ id: n.toLowerCase(), label: n, min: 0, max: 100, def: 50 })) });
+// (49.4) its KEY the program's second input (BSIDE), picked as a VOCODER's: a track, or NONE
+M.INSERT_TYPES.push({ name: 'USER', key: true, help: 'YOUR OWN EFFECT: A PROGRAM IN THE DSP-88\'S MICROCODE, MADE ON DESIGN', params: ['P1', 'P2', 'P3', 'P4'].map(n => ({ id: n.toLowerCase(), label: n, min: 0, max: 100, def: 50 })) });
 // MULTIMODE (section 50): any type of the filter library on a track; its mode the type (LOW 12 first), its price the type's
 M.INSERT_TYPES.push({ name: 'MULTIMODE', modes: M.FILTERS.slice(1), help: 'ANY FILTER OF THE LIBRARY, ON THE WHOLE TRACK', params: [
   { id: 'cutoff', label: 'CUTOFF', min: 0, max: 100, def: 60 }, { id: 'res', label: 'RESONANCE', min: 0, max: 100, def: 30 },

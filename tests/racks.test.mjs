@@ -251,7 +251,8 @@ const zeroUp = (x, a, b) => { let n = 0; for (let i = a + 1; i < b; ++i) if (x[i
     ++n;
   }
   check(!bad, 'the ' + kept.length + ' patches above play in the engine as in the core, to the last bit' + (bad ? ': ' + bad : ''));
-  // random programs of the rack instructions (and a few of the others to feed them), on random blocks
+  // random programs of the rack instructions (and a few of the others to feed them), on random blocks (the inserts' later
+  // instructions call the engine's maths, musl, which the core's Math is not to the bit: tests/s88micro.cpp holds them)
   let seed = 1988; const rnd = k => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % k; };
   const IDX = Object.fromEntries(MC.OPS.map((o, i) => [o[0], i])), first = IDX.BVCO, last = IDX.KNOTE + 1, feed = ['BNOISE', 'BPHASE', 'BMULI', 'BADD', 'BMUL', 'BSIN', 'BK', 'KMULI', 'KADD'];
   let exact = 0; bad = '';

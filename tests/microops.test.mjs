@@ -1,4 +1,4 @@
-// DSP-88's second batch of instructions (docs/STELLATE88.md 49.3): DLOOP, BCOMB, BSVF, BDIODE, BUP/BDOWN, TREAD. Each
+// DSP-88's second batch of instructions (docs/STELLATE88.md 49.5): DLOOP, BCOMB, BSVF, BDIODE, BUP/BDOWN, TREAD. Each
 // does what it says (a filter filters, a comb rings at its pitch, the oversampled drive aliases less, a table reads),
 // the verifier refuses what it must, and random programs of them play in the engine (ui/s88engine.wasm, mc::Machine)
 // as in the core (ui/os/core/micro.js), to the last bit: a block at a time, and a sample at a time as a voice.
@@ -136,7 +136,7 @@ const db = x => 20 * Math.log10(x + 1e-12);
       const arg = k => k === 'B' ? rnd(MC.NBUF) : k === 'K' ? rnd(64) : k === 'W' ? MC.KIN + rnd(40) + (rnd(4) ? 0 : 60) : k === 'Q' ? rnd(16) : 0;
       let imm = o[8] ? (rnd(8) ? rnd(o[8] + 1) : 0) : nm === 'BMULI' ? (rnd(4000) - 2000) / 500 : nm === 'QLP' ? 0.5 + rnd(5) : nm === 'BQ' ? rnd(2) : 0;
       if (nm === 'BCOMB') imm = (imm & 0xFF) + 256 * rnd(3);
-      if (nm === 'BSVF') imm = (imm & 0xFF) + 256 * rnd(5);
+      if (nm === 'BSVF') imm = (imm & 0xFF) + 256 * rnd(5) + 2048 * rnd(2); // (+ 2048: clean)
       if (nm === 'DLOOP' || nm === 'BCOMB') imm = (imm & ~3) | rnd(lines.length);
       if (nm === 'TREAD') imm = rnd(2) + 16 * rnd(3);
       code.push([op, arg(o[1]), arg(o[2]), arg(o[3]), imm, rnd(5) ? 0 : 1]);
@@ -160,6 +160,60 @@ const db = x => 20 * Math.log10(x + 1e-12);
     ++live;
   }
   check(!bad, exact + ' random programs of the second batch the same to the last bit in the core and the engine (' + live + ' of them a sample at a time too)' + (bad ? ': ' + bad : ''));
+}
+
+// ---------------------------------------------------------------- the inserts' instructions and the vectors (49.3, 49.4)
+// in the decoded executor: the core and the engine. Those that call no maths function to the bit (BDIV, BFLOOR, BROUND,
+// BSEL, BENV, BSIDE, BCLOCK, KNOTE 2, a block at a time and, without vectors, a sample at a time); those that call one
+// (BFN, KFN, QBP, VBANK and the vectors after it: the engine's musl, the core's Math) near, a millionth
+{
+  let seed = 4949; const rnd = k => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % k; };
+  const EXACT = ['BDIV', 'BFLOOR', 'BROUND', 'BSEL', 'BENV', 'BSIDE', 'BCLOCK', 'KNOTE'], feedE = ['BNOISE', 'BPHASE', 'BMULI', 'BADD', 'BMUL', 'BSIN', 'BK', 'BTANH', 'KMULI', 'KADD', 'BQ', 'QLP', 'BGT', 'BSVF'];
+  const NEAR = ['BFN', 'KFN', 'QBP', 'BQ'], feedN = ['BMULI', 'BADD', 'BMUL', 'BK', 'KMULI', 'KADD', 'BCLIP', 'BTANH'];
+  const exactly = (x, y) => (!Number.isFinite(x) && y == null) || x === Math.fround(y);
+  const nearly = (x, y) => (!Number.isFinite(x) && y == null) || (y != null && Math.abs(x - y) <= 1e-6 * (1 + Math.abs(y)));
+  const counts = { exact: 0, live: 0, near: 0, vec: 0 }; let bad = '';
+  for (let t = 0; t < 400 && !bad; ++t) {
+    const near = t % 2 === 1, vec = near && rnd(2) === 0, ops = near ? NEAR : EXACT, feed = near ? feedN : feedE;
+    const init = []; for (let k = 0; k < 64; ++k) init.push(rnd(4) ? (rnd(2000) - 1000) / (rnd(2) ? 250 : 25000) : rnd(3) ? 0 : 50 + rnd(5000));
+    const code = [], len = 4 + rnd(20);
+    for (let i = 0; i < len; ++i) {
+      const nm = rnd(2) ? ops[rnd(ops.length)] : feed[rnd(feed.length)], op = IDX[nm], o = MC.OPS[op];
+      const arg = k => k === 'B' ? rnd(MC.NBUF) : k === 'K' ? rnd(64) : k === 'W' ? MC.KIN + rnd(40) + (rnd(4) ? 0 : 60) : k === 'Q' ? rnd(16) : 0;
+      let imm = o[8] ? (rnd(8) ? rnd(o[8] + 1) : 0) : nm === 'BMULI' ? (rnd(4000) - 2000) / 500 : nm === 'BCLIP' ? rnd(4) : /^Q(LP|BP)$/.test(nm) ? 0.5 + rnd(5) : nm === 'BQ' ? rnd(2) : 0;
+      if (nm === 'BSVF') imm = (imm & 0xFF) + 256 * rnd(5) + 2048 * rnd(2);
+      code.push([op, arg(o[1]), arg(o[2]), arg(o[3]), imm, rnd(5) ? 0 : 1]);
+    }
+    if (vec) { // a bank, then what the vectors do with it, into B0, B1
+      const n = 1 + rnd(12), at = 8 + rnd(40), kb = (k = 0) => 8 + rnd(40 - k);
+      init[at] = 40 + rnd(400); init[at + 1] = 500 + rnd(8000); init[at + 2] = 0.5 + rnd(80) / 10;
+      code.push([IDX.VBANK, 0, rnd(16), at, n + (rnd(2) ? 64 : 0), 0]);
+      code.push([IDX.VENV, 1, 0, kb(), 0, 0]);
+      if (rnd(2)) code.push([IDX.VMUL, 2, 0, 1, 0, 0]); else code.push([IDX.VROT, 2, rnd(2), kb(), 0, 0]);
+      code.push([IDX.VLANE, 3 + rnd(12), 2, 0, rnd(n), rnd(2)]);
+      code.push(rnd(2) ? [IDX.VMIX, 0, 2, 8 + rnd(64 - 8 - n), 1, 0] : [IDX.VMIX, rnd(2), rnd(3), kb(), 0, rnd(2)]);
+    }
+    const p = { mc: MC.VERSION, name: 'R', lines: [], init, code }, v = MC.verify(p);
+    if (!v.ok) { bad = 'a random program refused: ' + v.error + ' ' + JSON.stringify(code); break; }
+    const m = 64 + rnd(300), inL = [], inR = [], side = []; for (let i = 0; i < m; ++i) { inL.push(Math.fround((rnd(2000) - 1000) / 1000)); inR.push(Math.fround(rnd(3) ? (rnd(2000) - 1000) / 1000 : rnd(2))); side.push(Math.fround((rnd(2000) - 1000) / 1000)); }
+    const kn = [rnd(101), rnd(101), rnd(101), rnd(101)], sr = [48000, 44100, 96000][rnd(3)], hasSide = rnd(3) > 0, note = rnd(3) ? 36 + rnd(48) : -1, running = rnd(4) > 0;
+    const bpm = 60 + rnd(120), pos = rnd(4000) / 7, inc = bpm / 15 / sr;
+    const mc = MC.machine(p, sr); mc.setSide(hasSide ? side : null); mc.setTrack(note, running);
+    const a = mc.run(inL, inR, kn, bpm, pos, inc), b = call('microRun', p, inL, inR, kn, sr, null, null, null, null, null, hasSide ? side : null, note, running, [bpm, pos, inc]);
+    const same = near ? nearly : exactly, at = b ? a.L.findIndex((x, i) => !same(x, b[0][i]) || !same(a.R[i], b[1][i])) : 0;
+    if (at >= 0) { bad = JSON.stringify({ near, list: MC.listing(p), sr, kn, at, core: [a.L[at], a.R[at]], engine: b && [b[0][at], b[1][at]] }).slice(0, 1500); break; }
+    ++counts[vec ? 'vec' : near ? 'near' : 'exact'];
+    if (vec || near) continue;
+    // a sample at a time, as a voice plays (voiceRun: no KEY, the track's note -1)
+    const gates = inL.map((_, i) => i < m / 2 ? 1 : 0), mm = MC.machine(p, 256), y = [];
+    for (let i = 0; i < m; ++i) { mm.note(gates[i], 0.8); y.push(mm.run([inL[i]], [inL[i]], kn).L[0]); }
+    const e = call('voiceRun', p, inL, 256, kn, gates, 0.8);
+    const at2 = e ? y.findIndex((x, i) => !exactly(x, e[i])) : 0;
+    if (at2 >= 0) { bad = 'a sample at a time: ' + JSON.stringify({ list: MC.listing(p), at: at2, core: y[at2], engine: e && e[at2] }).slice(0, 1500); break; }
+    ++counts.live;
+  }
+  check(!bad, counts.exact + ' random programs of the inserts\' instructions the same to the last bit in the core and the engine (' + counts.live + ' a sample at a time too); ' +
+    counts.near + ' of the maths functions and ' + counts.vec + ' of the vectors within a millionth' + (bad ? ': ' + bad : ''));
 }
 
 if (failures) { console.log(failures + ' FAILED'); process.exit(1); }

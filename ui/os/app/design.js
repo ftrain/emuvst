@@ -153,19 +153,19 @@ A.DESIGN_FACTORY = FACTORY;
 const factoryGraph = f => ({ knobs: f.knobs.slice(), nodes: f.nodes.map(([id, type, x, y, p]) => ({ id, type, x, y, p: Object.assign({}, p || {}) })), wires: f.wires.map(([from, out, to, inp]) => ({ from, out, to, in: inp })) });
 
 // ---- the machine's own effects, to open: each ported to the microcode (S88Micro.PORTED, held bit for bit to its C++)
-// opens as its program; the rest open as a native block (NATIVE: the insert itself, in its C++) with its four settings
+// opens as its program, as do the factory's own (S88Micro.OWN, 49.4) after them; the rest open as a native block (NATIVE: the insert itself, in its C++) with its four settings
 // on the insert's four knobs, each knob over the setting's range and set where the insert starts
 /** @type {{ name: string, about: string, ported: boolean }[]} */
 const MACHINE = MC.NATIVES.map(([name]) => {
   const ported = !!(MC.PORTED && MC.PORTED[name]);
   return { name, ported, about: ported ? 'MICROCODE' : 'NATIVE BLOCK' };
-});
+}).concat(Object.keys(MC.OWN || {}).map(name => ({ name, ported: true, about: 'MICROCODE' }))); // (49.4: the factory's own, after the machine's)
 A.DESIGN_MACHINE = MACHINE;
 /** @type {(i: number) => MicroProg} */
 const machineEntry = i => {
   const m = MACHINE[i];
   if (m.ported) { // (hand-written: its program as it is, no patch)
-    const p = /** @type {MicroProg} */ (JSON.parse(JSON.stringify(MC.PORTED[m.name])));
+    const p = /** @type {MicroProg} */ (JSON.parse(JSON.stringify((MC.PORTED && MC.PORTED[m.name]) || MC.OWN[m.name])));
     return Object.assign(p, { tool: 'MUSIC EFFECT', about: m.about, cost: MC.verify(p).cost, ported: m.name });
   }
   const t = M.INSERT_TYPES.find(x => x.name === m.name) || { params: [] }, ps = /** @type {any[]} */ (t.params || []).slice(0, 4);

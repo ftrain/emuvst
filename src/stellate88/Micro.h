@@ -58,7 +58,7 @@ public:
         std::memcpy(pr.init, p.init, sizeof pr.init);
         pr.lines.clear(); pr.natives.clear();
         pr.tables.assign(p.tables.begin(), p.tables.end()); // (within the room reserved: the data shared, not copied)
-        pr.ok = true; pr.cost = p.cost; pr.hash = p.hash;
+        pr.ok = true; pr.cost = p.cost; pr.hash = p.hash; pr.vec = false;
         live = true;
         decode();
         reset();
@@ -70,6 +70,10 @@ public:
     void setScale(int mask, int key) { scaleMask = (mask & 0xFFF) ? (mask & 0xFFF) : 0xFFF; scaleKey = ((key % 12) + 12) % 12; }
     // (THE RACKS) the voice's key, for KNOTE: its gate (1 held, 0 let go) and velocity (0..1); 1 and 1 until told
     void setNote(double g, double v) { gate = g; vel = v; }
+    // (49.4, the USER insert) its KEY's signal for this block (mono, nullptr: none), read by BSIDE; the track's newest note
+    // (KNOTE 2, -1 none) and whether the song plays (BCLOCK)
+    void setSide(const float* s) { side = s; }
+    void setTrack(int note, bool run) { trackNote = note; running = run; }
     const Prog& prog() const { return pr; }
     bool ready() const { return pr.ok; }
     // (for the tests and the step-through: the registers as the last chunk left them)
@@ -79,13 +83,14 @@ public:
     int runCount() const { return int(dec.size()) - ncold; } // (the instructions run every chunk)
 
 private:
-    // (the executor's speed: docs/STELLATE88.md 49.3) a program decoded when it loads: each instruction's operands made
+    // (the executor's speed: docs/STELLATE88.md 49.5) a program decoded when it loads: each instruction's operands made
     // pointers into the machine's own registers, and the scalars that follow only the inputs (the knobs, the rate, the
     // key) and constants hoisted out of the program, run at a chunk's start only when what they follow has moved
     struct Dec {
         uint8_t op = NOP, f = 0;
         uint8_t os = 0;             // (between BUP and BDOWN: twice the samples, at twice the rate)
-        uint16_t mask = 0;          // (hoisted) the inputs it follows: a bit each of K0..K7, the gate, the velocity; ONCE
+        uint8_t n = 0;              // (a vector instruction) its lanes; p its memory in vst
+        uint16_t mask = 0;          // (hoisted) the inputs it follows: a bit each of K0..K7, the gate, the velocity, the track's note; ONCE
         const Ins* in = nullptr;    // the instruction as written
         double* d = nullptr;        // its block register (a block instruction)
         const double* a = nullptr;  // its block operands
@@ -120,7 +125,7 @@ private:
     int nkw = 0;
     uint16_t qused = 0;            // the biquads it runs
     bool coldK[NK] = {};           // (a hoisted instruction's result: gone to NaN and zeroed, it is worked out again)
-    double seen[KIN + 2] = {};     // the inputs when the hoisted last ran
+    double seen[KIN + 3] = {};     // the inputs when the hoisted last ran (and the gate, the velocity, the track's note)
     bool fresh = true;             // (all of them to run)
     int since = 0;                 // (the samples run since the registers were last looked at)
     bool hasOs = false;            // (a program with BUP: chunks of 32, so twice that fits a block register)
@@ -128,6 +133,14 @@ private:
     double cst[MAXCODE] = {};      // (live) the numbers block registers would have been filled with, by place in the program
     uint16_t cmask[MAXCODE] = {};  //   and what each follows
     const double zero = 0;
+    const float* side = nullptr;
+    int trackNote = -1;
+    bool running = true;
+    // (49.4) the vector registers and the vector instructions' memory, made when a program that uses them loads
+    std::vector<double> V, vst;
+    std::vector<uint32_t> vat; // each instruction's place in vst
+    std::vector<uint8_t> vn;   // each instruction's lanes
+    double* vreg(int r, int lane) { return &V[size_t((r * NLANE + lane) * CHUNK)]; }
 };
 
 } // namespace mc
