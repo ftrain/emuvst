@@ -581,7 +581,7 @@ declare var S88Drums: S88DrumsApi;
 
 // ======================================================================= micro.js: window.S88Micro, the DSP-88's microcode (section 49)
 /** a node of DESIGN's graph */
-interface MicroNode { id: string; type: string; x?: number; y?: number; p?: Record<string, number>; /** a FORMULA's (EXPR) formula */ f?: string; /** a BLOCK's: the design inside it */ block?: { name: string; graph: MicroGraph } }
+interface MicroNode { id: string; type: string; x?: number; y?: number; p?: Record<string, number>; /** a FORMULA's (EXPR) formula */ f?: string; /** (49.6) a CONV's impulse: a sample's name */ ir?: string; /** a BLOCK's: the design inside it */ block?: { name: string; graph: MicroGraph } }
 /** (THE RACKS) a module's node: the module's name, and its sockets and settings shown on the faceplate, each by its name there */
 interface RackJackT { name: string; dir: 'in' | 'out'; node: string; port: number; kind: string; wired: boolean }
 interface RackModuleT { name: string; nodes: string[]; jacks: RackJackT[]; knobs: { name: string; node: string; param: string; value: number; min: number; max: number; def: number }[] }
@@ -591,7 +591,7 @@ interface MicroWire { from: string; out: string | number; to: string; in: string
 interface MicroGraph { name?: string; knobs?: string[]; defaults?: number[]; /** (a picture design) its palette, 0..8 */ pal?: number; nodes: MicroNode[]; wires: MicroWire[] }
 /** a program as the engine reads it (src/stellate88/MicroProg.h), and what DESIGN keeps with it */
 interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]; lines: number[]; init: number[]; code: (string | number)[][]; graph?: MicroGraph; cost?: number; error?: string; tool?: string;
-  natives?: string[]; defaults?: number[]; ported?: string; /** (a voice design, 52) the print's gain, for LIVE */ gain?: number;
+  natives?: string[]; /** (49.6) its spectra's sizes, its impulses [name, secs] */ frames?: number[]; irs?: [string, number][]; defaults?: number[]; ported?: string; /** (a voice design, 52) the print's gain, for LIVE */ gain?: number;
   /** (43.20) a picture design's program: its kind (GEN, FX, WIPE), palette and steps */
   pix?: number; kind?: string; pal?: number; px?: number[][];
   /** (49) a mangle design's program: its steps (its kind REW or GEN) */
@@ -599,16 +599,16 @@ interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]
   /** (49, VOICE DESIGN) a voice design's DSP-88 program, run over a cycle to print its wave (code stays empty) */
   wave?: { mc: number; name: string; lines: number[]; init: number[]; code: (string | number)[][] } }
 /** a node type: its sockets, its params [name, default, min, max], its group, a line about it */
-interface MicroNodeType { group: string; ins: [string, 'a' | 'c'][]; outs: [string, 'a' | 'c'][]; params: [string, number, number, number][]; about: string }
+interface MicroNodeType { group: string; ins: [string, 'a' | 'c' | 's'][]; outs: [string, 'a' | 'c' | 's'][]; params: [string, number, number, number][]; about: string }
 interface S88MicroApi {
   VERSION: number; CHUNK: number; NBUF: number; NK: number; NK1: number; nkOf(version: number): number; KIN: number; NBQ: number; NLINE: number; LINE_SECS: number; NTAB: number; TAB_POINTS: number; MAXCODE: number; CAPACITY: number;
   OPS: (string | number)[][]; INPUTS: string[]; NODES: Record<string, MicroNodeType>; NNAT: number;
   NATIVES: [string, number][]; PORTED?: Record<string, MicroProg>; OWN?: Record<string, MicroProg>; NVEC: number; NLANE: number; nativeCost(name: string): number;
-  verify(p: Partial<MicroProg>, capacity?: number): { ok: boolean; cost: number; error: string };
+  verify(p: Partial<MicroProg>, capacity?: number): { ok: boolean; cost: number; error: string; latency?: number };
   listing(p: Partial<MicroProg>): string[];
   compile(g: MicroGraph, name?: string): { ok: boolean; error: string; prog: MicroProg | null; cost: number };
   /** a program loaded at a rate, run as the engine's mc::Machine runs it (p: its four knobs, 0..100) */
-  machine(p: Partial<MicroProg>, sr: number, opt?: { scale?: number; key?: number; voice?: number; gate?: number; vel?: number; side?: ArrayLike<number> | null; note?: number; running?: boolean }): { ok: boolean; run(inL: ArrayLike<number>, inR: ArrayLike<number>, p: number[], bpm?: number, pos16?: number, inc16?: number): { L: Float32Array; R: Float32Array }; /** (THE RACKS) the voice's key from here on: gate, velocity */ note(g: number, v: number): void; /** (49.4) the KEY for the next run, the track's note and whether the song plays */ setSide(s: ArrayLike<number> | null): void; setTrack(note: number, running: boolean): void };
+  machine(p: Partial<MicroProg>, sr: number, opt?: { scale?: number; key?: number; voice?: number; gate?: number; vel?: number; side?: ArrayLike<number> | null; note?: number; running?: boolean; impulse?: (name: string) => ({ data: ArrayLike<number>; rate: number } | null | undefined) }): { ok: boolean; latency: number; run(inL: ArrayLike<number>, inR: ArrayLike<number>, p: number[], bpm?: number, pos16?: number, inc16?: number): { L: Float32Array; R: Float32Array }; /** (THE RACKS) the voice's key from here on: gate, velocity */ note(g: number, v: number): void; /** (49.4) the KEY for the next run, the track's note and whether the song plays */ setSide(s: ArrayLike<number> | null): void; setTrack(note: number, running: boolean): void };
   /** (VOICE DESIGN) the machine's own waves as voice designs */
   VOICES: Record<string, { about: string; graph: MicroGraph }>;
   VOICE_PTS: number; VOICE_FRAMES: number;
@@ -628,6 +628,23 @@ interface S88MicroApi {
   readsShape(g: MicroGraph | null | undefined): boolean;
 }
 declare var S88Micro: S88MicroApi;
+/** the DSP-88's frame instructions in the core (ui/os/core/micro-frame.js, docs 49.6): spectra, convolution, impulses */
+interface S88MicroFrameApi {
+  NF: number; NIR: number; IR_SECS: number; CONV_HEAD: number; SIZES: number[]; OPS: string[]; IMPULSE_NAMES: string[]; IMPULSE_SECS: number[];
+  isFrameOp(name: string): boolean; impulseIndex(name: string): number; convPrice(secs: number): number;
+  factoryImpulse(which: number, channel: number, sr: number, maxSecs: number): Float32Array;
+  sampleImpulse(x: ArrayLike<number>, rate: number, sr: number, maxSecs: number): Float32Array;
+  sincos2pi(k: number, n: number): [number, number];
+  makeFft(n: number): { n: number; run(re: Float64Array, im: Float64Array, inverse: boolean): void };
+  makeConvolver(ir: Float32Array[], channels: number, sizes: number[], until: number[]): { tick(x: number[], y: number[]): void; reset(): void; setDecay(perSample: number): void; length: number };
+  verifyFrames(p: any): string;
+  frameCost(p: any, code: any[][], at: number): { cost?: number; error?: string };
+  frameLatency(p: any, code: any[][]): number;
+  makeFrames(p: any, code: any[][], sr: number, impulse?: (name: string) => ({ data: ArrayLike<number>; rate: number } | null | undefined)): any;
+  reset(fm: any): void; chunk(fm: any): void;
+  run(fm: any, at: number, op: string, di: number, ai: number, bi: number, imm: number, B: Float64Array[], K: Float64Array, m: number): void;
+}
+declare var S88MicroFrame: S88MicroFrameApi;
 /** the VSE-88's pixel microcode in the core (ui/os/core/micro-pix.js, docs 43.20) */
 interface S88PixApi {
   OPS: [string, string][]; INS: string[]; KINDS: string[]; REGS: number; MAX: number; PALETTES: string[]; NODES: Record<string, MicroNodeType>;

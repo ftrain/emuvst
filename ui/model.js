@@ -421,8 +421,18 @@ for (const t of M.SEND_INSERTS) M.INS_COST[t] = M.FX_COST[t];
 Object.assign(M.INS_COST, { 'PING-PONG II': 120, 'MAIL ECHO': 80, WIDER: 32, 'SPONSOR DUCK': 12, 'LAUGH TRACK': 160, VHS: 60, 'AUTO-TALENT': 100, SHOEBOX: 204 });
 M.INS_COST.USER = 0; // (its program's: M.insertCost)
 M.INS_COST.MULTIMODE = 24; // (24 a slot of its filter type's: M.insertCost)
+M.INS_COST.CONVOLVER = 172; // (49.6: an impulse of 21 ms or less; longer, more: M.convolverCost)
+// (49.6) CONVOLVER's impulses: the factory's five (its modes 0..4, made by technique), or a sample by name (mode 5, x.ir)
+M.CONV_IMPULSES = ['HOLLOW ROOM', 'SHEET', 'COIL', 'BOX 1X12', 'BOX 4X12'];
+M.CONV_SECS = [0.9, 2.4, 2.0, 0.02, 0.03];
+M.CONV_SAMPLE = 5;
+/** CONVOLVER's price for an impulse of secs (Model.cpp convolverCost) @param {number} secs */
+M.convolverCost = secs => secs > 1024 / 48000 ? Math.round((430 + 75 * secs) / 4) * 4 : 172;
+/** a CONVOLVER's impulse length, seconds (a sample's: its length, 8 s at most; one not found: none) @param {any} x */
+M.convolverSecs = x => { const m = (x && x.mode) | 0; if (m < M.CONV_SAMPLE) return M.CONV_SECS[m] || 0;
+  const S = (M.samples || []).find((/** @type {any} */ q) => q && (q.user ? q.name : (q.group || q.name)) === x.ir); return S && S.rate ? Math.min(8, (S.len != null ? S.len : (S.data || []).length) / S.rate) : 0; };
 // an insert's price: INS_COST, or a USER insert's program's (0 for none, or one the engine would refuse: Model.cpp insertCost)
-M.insertCost = (song, x) => { if (x && x.type === 'MULTIMODE') return M.INS_COST.MULTIMODE * Math.max(1, (M.FILTER_LIB[(x.mode || 0) + 1] || M.FILTER_LIB[1])[2]); if (!x || x.type !== 'USER') return M.INS_COST[/** @type {string} */ ((x || {}).type)] || 0; const m = ((song && song.micro) || [])[x.prog == null ? -1 : x.prog]; return m && !m.error && (m.cost || 0) > 0 ? m.cost || 0 : 0; };
+M.insertCost = (song, x) => { if (x && x.type === 'CONVOLVER') return M.convolverCost(M.convolverSecs(x)); if (x && x.type === 'MULTIMODE') return M.INS_COST.MULTIMODE * Math.max(1, (M.FILTER_LIB[(x.mode || 0) + 1] || M.FILTER_LIB[1])[2]); if (!x || x.type !== 'USER') return M.INS_COST[/** @type {string} */ ((x || {}).type)] || 0; const m = ((song && song.micro) || [])[x.prog == null ? -1 : x.prog]; return m && !m.error && (m.cost || 0) > 0 ? m.cost || 0 : 0; };
 // {load, bypassed, fits: [track][slot]}: the sends first, then each insert in track order while it fits (the engine's dspLoad)
 M.dspLoad = song => {
   let load = 0, bypassed = 0;
@@ -527,6 +537,10 @@ M.INSERT_TYPES.push({ name: 'USER', key: true, help: 'YOUR OWN EFFECT: A PROGRAM
 M.INSERT_TYPES.push({ name: 'MULTIMODE', modes: M.FILTERS.slice(1), help: 'ANY FILTER OF THE LIBRARY, ON THE WHOLE TRACK', params: [
   { id: 'cutoff', label: 'CUTOFF', min: 0, max: 100, def: 60 }, { id: 'res', label: 'RESONANCE', min: 0, max: 100, def: 30 },
   { id: 'shape', label: 'SHAPE', min: 0, max: 100, def: 50 }, { id: 'drive', label: 'DRIVE', min: 0, max: 100, def: 0 }] });
+// CONVOLVER (49.6): the track through an impulse (MODE: the factory's, or a sample's: x.ir), none of it late
+M.INSERT_TYPES.push({ name: 'CONVOLVER', modes: M.CONV_IMPULSES.slice(), mix: 30, help: 'THE TRACK THROUGH AN IMPULSE: A ROOM, A PLATE, A SPRING, A SPEAKER, OR A SAMPLE', params: [
+  { id: 'pre', label: 'PRE-DELAY', min: 0, max: 100, def: 0 }, { id: 'decay', label: 'DECAY', min: 0, max: 100, def: 100 },
+  { id: 'low', label: 'LOW CUT', min: 0, max: 100, def: 0 }, { id: 'high', label: 'HIGH CUT', min: 0, max: 100, def: 100 }] });
 /** @type {InsertType} */ (M.INSERT_TYPES.find(x => x.name === 'COMPRESSOR')).keyed = true; // (section 35: a KEY: another track, a pad, a high-pass)
 M.MAX_INSERTS = 3;
 // ---- the MXA-88 desk (section 35): two GROUP buses; a kit pad's strip (one insert, no CHOPPER: no ring for it)

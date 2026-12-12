@@ -145,7 +145,7 @@ module.exports = (H, assert) => {
           assert(!p.graph && p.ported === m.name && own.ok && p.cost === own.cost && json(p.code) === json(src.code) && (m.name !== 'ECHO' || p.cost === 139), m.name + ': its own program, at its price (' + p.cost + ')');
           continue;
         }
-        const t = M.INSERT_TYPES.find(x => x.name === m.name), own = M.INS_COST[m.name];
+        const t = M.INSERT_TYPES.find(x => x.name === m.name), own = M.insertCost(M.song, M.insert({ type: m.name })); // (a CONVOLVER: its first impulse's length)
         assert(p.natives && p.natives[0] === m.name && p.cost >= own && p.cost <= own + 24, m.name + ': a native block at the insert\'s price (' + p.cost + ' for ' + own + ')');
         assert.deepStrictEqual(p.knobs, [0, 1, 2, 3].map(k => t.params[k] ? t.params[k].label.slice(0, 10) : 'P' + (k + 1)), m.name + '\'s knobs are its settings');
         if (M.song.micro.length >= 60) break;

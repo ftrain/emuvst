@@ -1,6 +1,7 @@
 // The microcode's machine: a program loaded and running (its instructions and the verifier: MicroProg.h).
 #pragma once
 #include "MicroProg.h"
+#include "MicroFrame.h"
 #include "Fx.h"
 #include <cstring>
 #include <memory>
@@ -75,6 +76,9 @@ public:
     void setSide(const float* s) { side = s; }
     void setTrack(int note, bool run) { trackNote = note; running = run; }
     const Prog& prog() const { return pr; }
+    // (49.6) the samples it delays the track (its frames'), and its frames and impulses (for the tests)
+    int latency() const { return pr.ok ? pr.latency : 0; }
+    const FrameMem* frames() const { return fm.get(); }
     bool ready() const { return pr.ok; }
     // (for the tests and the step-through: the registers as the last chunk left them)
     const double* k() const { return K; }
@@ -115,6 +119,7 @@ private:
     Biquad Q[NBQ];
     Line L[NLINE];
     std::unique_ptr<Native> N[NNAT];
+    std::unique_ptr<FrameMem, FrameFree> fm; // (49.6) its spectra and convolutions, made when it loads
     float nl[CHUNK] = {}, nr[CHUNK] = {};
     uint32_t salt = 0;
     int scaleMask = 0xFFF, scaleKey = 0;

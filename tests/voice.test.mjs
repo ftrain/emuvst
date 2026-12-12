@@ -30,19 +30,30 @@ const call = (cmd, ...args) => { const a = str(cmd), b = str(JSON.stringify(args
 let seed = 88;
 const rnd = n => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
 const IDX = Object.fromEntries(MC.OPS.map((o, i) => [o[0], i]));
-// a random program: any instruction to KNOTE but NATIVE (the core has no machine blocks; the later ones, the second
-// batch's and the inserts', call the engine's maths, held by tests/microops.test.mjs), operands in range for their kinds
+// a random program: any instruction but NATIVE (the core has no machine blocks), BFN, KFN, QBP and the vectors (the
+// engine's maths: tests/microops.test.mjs holds them) and the frame instructions (tests/s88micro.cpp, micro.test.mjs);
+// operands in range for their kinds, a line and a table to read, now and then a stretch between BUP and BDOWN
+const allowed = (op, hasLine, inside) => {
+  const o = MC.OPS[op], nm = String(o[0]);
+  if (/^(NATIVE|NOP|BFN|KFN|QBP|BUP|BDOWN)$/.test(nm) || o[1] === 'V' || o[2] === 'V' || (Number(o[9]) || 1) >= 3) return false;
+  if (!hasLine && /^(DTAP|DWRITE|KLEN|DLOOP|BCOMB)$/.test(nm)) return false;
+  return !(inside && /^(DTAP|DWRITE|DLOOP|BCOMB|BSIDE|BCLOCK)$/.test(nm));
+};
 const program = () => {
   const lines = rnd(2) ? [0.002 + rnd(10) / 1000] : [], code = [], init = [];
   for (let k = 0; k < 24; ++k) init.push(rnd(3) ? (rnd(2000) - 1000) / 250 : 0);
-  const n = 4 + rnd(28);
+  const n = 4 + rnd(28), up = rnd(4) ? -1 : rnd(n), upTo = up < 0 ? -1 : Math.min(n, up + 1 + rnd(4));
   for (let i = 0; i < n; ++i) {
-    let op; do op = rnd(MC.OPS.length); while (MC.OPS[op][0] === 'NATIVE' || MC.OPS[op][0] === 'NOP' || op > IDX.KNOTE || (!lines.length && /^(DTAP|DWRITE|KLEN)$/.test(MC.OPS[op][0])));
+    if (i === up) code.push([IDX.BUP, rnd(MC.NBUF), rnd(MC.NBUF), MC.KIN + rnd(4), 0, 0]);
+    let op; do op = rnd(MC.OPS.length); while (!allowed(op, lines.length > 0, i >= up && i < upTo));
     const o = MC.OPS[op], arg = k => k === 'B' ? rnd(MC.NBUF) : k === 'K' ? rnd(24) : k === 'W' ? MC.KIN + rnd(16) : k === 'Q' ? rnd(MC.NBQ) : k === 'L' ? 0 : 0;
-    const name = o[0], imm = /^Q(LP|HP|AP)$/.test(name) ? 0.5 + rnd(80) / 10 : name === 'BQ' ? rnd(2) : name === 'BGLIDE' || name === 'BLAG' ? rnd(100) / 100 : o[8] ? rnd(o[8] + 1) : (rnd(4000) - 2000) / 500; // (o[8]: a rack block's immediate, a whole number to that)
+    const name = o[0], imm = /^Q(LP|HP|AP)$/.test(name) ? 0.5 + rnd(80) / 10 : name === 'BQ' ? rnd(2) : name === 'BGLIDE' || name === 'BLAG' ? rnd(100) / 100
+      : name === 'DLOOP' || name === 'BCOMB' || name === 'TREAD' ? rnd(o[8] + 1) & ~3 : name === 'BSVF' ? rnd(256) + 256 * rnd(5) + 2048 * rnd(2)
+      : o[8] ? rnd(o[8] + 1) : (rnd(4000) - 2000) / 500; // (o[8]: a rack block's immediate, a whole number to that; a line's and a table's the first)
     code.push([op, arg(o[1]), arg(o[2]), arg(o[3]), imm, rnd(4) ? 0 : 1]);
+    if (i === upTo - 1) code.push([IDX.BDOWN, rnd(MC.NBUF), rnd(MC.NBUF), MC.KIN + 4 + rnd(4), 0, 0]);
   }
-  return { mc: MC.VERSION, name: 'R', lines, init, code };
+  return { mc: MC.VERSION, name: 'R', lines, tables: [Array.from({ length: 64 + rnd(64) }, () => (rnd(2000) - 1000) / 1000)], init, code };
 };
 let exact = 0, near = 0, bad = '';
 for (let t = 0; t < 300 && !bad; ++t) {
@@ -51,7 +62,9 @@ for (let t = 0; t < 300 && !bad; ++t) {
   const n = 64 + rnd(200), inL = [], inR = [];
   for (let i = 0; i < n; ++i) { inL.push(Math.fround((rnd(2000) - 1000) / 1000)); inR.push(Math.fround((rnd(2000) - 1000) / 1000)); }
   const k = [rnd(101), rnd(101), rnd(101), rnd(101)], sr = [48000, 44100, 256][rnd(3)];
-  const a = MC.machine(p, sr).run(inL, inR, k), b = call('microRun', p, inL, inR, k, sr);
+  const side = rnd(3) ? Array.from({ length: n }, () => Math.fround((rnd(2000) - 1000) / 1000)) : null, note = rnd(3) ? 24 + rnd(80) : -1, running = rnd(4) ? 1 : 0;
+  const bpm = 60 + rnd(120), tr = [bpm, rnd(64), bpm * 4 / 60 / sr]; // (BSIDE's KEY, KNOTE 2's note, BCLOCK's song)
+  const a = MC.machine(p, sr, { side, note, running: !!running }).run(inL, inR, k, tr[0], tr[1], tr[2]), b = call('microRun', p, inL, inR, k, sr, null, null, null, null, null, side, note, running, tr);
   const approx = p.code.some(c => /^(QLP|QHP|QAP|KPOW)$/.test(MC.OPS[c[0]][0]));
   const same = (x, y) => (!Number.isFinite(x) && Number.isNaN(y)) || x === Math.fround(y) || (approx && Math.abs(x - y) <= 1e-4 * Math.max(1, Math.abs(x), Math.abs(y)));
   if (!b || ![0, 1].every(c => (c ? a.R : a.L).every((x, i) => same(x, b[c][i] == null ? NaN : b[c][i])))) {

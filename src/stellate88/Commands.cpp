@@ -552,6 +552,12 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         }
         return r;
     }
+    if (cmd == "microVerify") { // (49.6: the tests) a program as the engine verifies it: { ok, cost, error, latency }
+        const mc::Prog p = mc::fromJson(a[0]);
+        Json r = Json::object();
+        r.set("ok", Json(p.ok)); r.set("cost", Json(double(p.cost))); r.set("error", Json(p.error)); r.set("latency", Json(double(p.latency)));
+        return r;
+    }
     if (cmd == "microRun") { // (49, VOICE DESIGN: the tests) a DSP-88 program run on a block: [program, left, right, four knobs 0..100, rate, scale, key, voice, gate, velocity,
                              // (49.4) the KEY (mono, or null), the track's note, the song playing, [bpm, place, sixteenths a sample]] -> [left, right]
         const mc::Prog p = mc::fromJson(a[0]);

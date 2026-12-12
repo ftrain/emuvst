@@ -17,12 +17,53 @@ const ctx = { console, Math, Number, Object, Array, Map, Set, String, Error, JSO
 ctx.window = ctx;
 vm.createContext(ctx);
 vm.runInContext(readFileSync(ui('os/core/micro.js'), 'utf8'), ctx);
+vm.runInContext(readFileSync(ui('os/core/micro-frame.js'), 'utf8'), ctx);
 vm.runInContext(readFileSync(ui('os/core/micro-ported.js'), 'utf8'), ctx);
 const MC = ctx.S88Micro;
 
 // a graph from a short form: nodes { id: [type, params] }, wires [[from, out, to, in]]
 const G = (nodes, wires) => ({ nodes: Object.entries(nodes).map(([id, [type, p]]) => ({ id, type, p: p || {} })), wires: wires.map(([from, out, to, inp]) => ({ from, out, to, in: inp })) });
 const thru = () => G({ i: ['IN'], o: ['OUT'] }, [['i', 'L', 'o', 'L'], ['i', 'R', 'o', 'R']]);
+
+// ---- (49.6) the frame instructions: spectra and convolution, the core's as the engine's (tests/s88micro.cpp the same)
+{
+  const FR = ctx.S88MicroFrame, SR = 48000;
+  const noise = (n, seed) => { let s = seed >>> 0; const x = new Float32Array(n); for (let i = 0; i < n; ++i) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; x[i] = Math.fround(((s >>> 8) / (1 << 23) - 1) * 0.5); } return x; };
+  const dbErr = (y, ref, from) => { let e = 0, r = 0; for (let i = from; i < y.length; ++i) { e += (y[i] - ref[i]) ** 2; r += ref[i] ** 2; } return 10 * Math.log10(e / r + 1e-300); };
+  for (const N of FR.SIZES) {
+    const p = { mc: 3, name: 'RT', lines: [], init: [], frames: [N], code: [['FFT', 0, 0, 0], ['IFFT', 0, 0, 0]] };
+    const v = MC.verify(p), mm = MC.machine(p, SR), x = noise(8 * N, 7), y = mm.run(x, x, [0, 0, 0, 0]).L, ref = new Float32Array(x.length);
+    for (let i = N; i < x.length; ++i) ref[i] = x[i - N];
+    const e = dbErr(y, ref, 2 * N);
+    check(v.ok && v.latency === N && mm.latency === N && e < -90, 'FFT then IFFT at ' + N + ': the input a frame late (' + e.toFixed(0) + ' dB; ' + v.cost + ' cycles, ' + v.latency + ' samples late)');
+  }
+  const refusedP = (p, why, what) => { const v = MC.verify({ mc: 3, name: 'X', lines: [], init: [], ...p }); check(!v.ok && why.test(v.error), what + ' (' + v.error + ')'); };
+  refusedP({ frames: [1024], code: [['IFFT', 0, 0, 0]] }, /READ BEFORE/, 'refused: a spectrum heard before it is made');
+  refusedP({ frames: [1024, 512], code: [['FFT', 0, 0, 0], ['FBLUR', 1, 0, 8]] }, /TWO SIZES/, 'refused: spectra of two sizes');
+  refusedP({ frames: [1000], code: [] }, /256, 512/, 'refused: a spectrum of 1000');
+  refusedP({ irs: [['@SHEET', 0.5]], code: [['CONV', 0, 0, 0, 0]] }, /50 MS/, 'refused: an impulse over 50 ms');
+  // CONV against the impulse's direct form: the factory's and a sample's
+  const direct = (x, h) => { const y = new Float64Array(x.length); for (let i = 0; i < x.length; ++i) { let a = 0; for (let j = 0; j < h.length && j <= i; ++j) a += h[j] * x[i - j]; y[i] = a; } return y; };
+  const sample = noise(2400, 99);
+  for (const [nm, secs, what] of [['@BOX 1X12', 0.02, 'the factory\'s BOX 1X12'], ['THUD', 0.05, 'a sample\'s 50 ms']]) {
+    const p = { mc: 3, name: 'C', lines: [], init: [], irs: [[nm, secs]], code: [['CONV', 0, 0, 0, 0]] };
+    const v = MC.verify(p), mm = MC.machine(p, SR, { impulse: n => n === 'THUD' ? { data: sample, rate: 48000 } : null });
+    const h = nm[0] === '@' ? FR.factoryImpulse(FR.impulseIndex(nm), 0, SR, secs) : FR.sampleImpulse(sample, 48000, SR, secs);
+    const x = noise(12000, 3), y = mm.run(x, x, [0, 0, 0, 0]).L, ref = direct(x.map(Math.fround), h);
+    const e = dbErr(y, ref, 0);
+    check(v.ok && v.latency === 0 && e < -80, 'CONV through ' + what + ': its direct form (' + e.toFixed(0) + ' dB; ' + v.cost + ' cycles, none late)');
+  }
+  // the CONVOLVER's partitions (64, 512, 4096), stereo, against the direct form of 0.3 s
+  {
+    const n = Math.floor(0.3 * SR), hl = FR.factoryImpulse(1, 0, SR, 0.3), hr = FR.factoryImpulse(1, 1, SR, 0.3);
+    const cv = FR.makeConvolver([hl, hr], 2, [64, 512, 4096], [1024, 8192, 1 << 30]), xl = noise(n + 4000, 5), xr = noise(n + 4000, 6);
+    const yl = new Float64Array(xl.length), yr = new Float64Array(xl.length), xi = [0, 0], yo = [0, 0];
+    for (let i = 0; i < xl.length; ++i) { xi[0] = xl[i]; xi[1] = xr[i]; cv.tick(xi, yo); yl[i] = yo[0]; yr[i] = yo[1]; }
+    const el = dbErr(yl, direct(xl, hl), 0), er = dbErr(yr, direct(xr, hr), 0);
+    check(Math.max(el, er) < -80, 'the CONVOLVER\'s partitions, stereo, 0.3 s: the direct form at once (' + el.toFixed(0) + ', ' + er.toFixed(0) + ' dB)');
+  }
+  check(MC.nativeCost('CONVOLVER:1') === 612 && MC.nativeCost('CONVOLVER:3') === 172 && MC.nativeCost('CONVOLVER:5') < 0, 'CONVOLVER as a native block: priced by its impulse');
+}
 
 // ---- refused, and why
 const refused = (g, why, what) => { const r = MC.compile(g); check(!r.ok && why.test(r.error), what + ' (' + r.error + ')'); };
@@ -210,4 +251,46 @@ d = 0; for (let i = 0; i < plain.length; ++i) d = Math.max(d, Math.abs(plain[i] 
 check(d > 0.05 && rms(high, sr / 2) < rms(plain, sr / 2), 'the machine\'s FILTER, HIGH at 90, as a native block on every track: thinner and quieter (' + db(rms(high, sr / 2)) + ' dB)');
 const again = await render(withUser(nat));
 check(high.every((x, i) => x === again[i]), 'and the same, bit for bit, played again');
+// (49.6) the frame instructions in the core and the engine (microRun): every SPECTRAL node's example, to the last bit
+{
+  const m = await S88Engine({ wasmBinary: readFileSync(ui('s88engine.wasm')), print() {}, printErr() {} });
+  const str = s => { const n = m.lengthBytesUTF8(s) + 1, p = m._malloc(n); m.stringToUTF8(s, p, n); return p; };
+  m._s88_init(48000, 128);
+  const call = (cmd, ...args) => { const a = str(cmd), b = str(JSON.stringify(args)), r = m._s88_call(a, b); m._free(a); m._free(b); const t = r ? m.UTF8ToString(r) : ''; return t ? JSON.parse(t) : null; };
+  let s = 5; const inL = [], inR = [];
+  for (let i = 0; i < 6000; ++i) { s = (Math.imul(s, 1103515245) + 12345) >>> 0; inL.push(Math.fround(((s >>> 8) % 2000 - 1000) / 2000 + 0.3 * Math.sin(i * 0.05))); inR.push(Math.fround(0.4 * Math.sin(i * 0.013))); }
+  const types = Object.keys(MC.NODES).filter(t => MC.NODES[t].group === 'SPECTRAL'), off = [];
+  for (const t of types) {
+    const c = MC.compile(MC.demo(t), t);
+    if (!c.ok) { off.push(t + ' (' + c.error + ')'); continue; }
+    const a = MC.machine(c.prog, 48000).run(inL, inR, [60, 50, 50, 50]), b = call('microRun', c.prog, inL, inR, [60, 50, 50, 50], 48000);
+    if (!b || a.L.some((x, i) => x !== Math.fround(b[0][i])) || a.R.some((x, i) => x !== Math.fround(b[1][i]))) off.push(t); // (the engine's JSON: a float to ten figures, the same float read back)
+  }
+  check(!off.length, 'the frame instructions (' + types.join(', ') + ') the same to the last bit in the core and the engine' + (off.length ? ': not ' + off.join(', ') : ''));
+}
+// ---- (49.6) the frame instructions' prices, the core's (micro-frame.js PRICE, convPrice) as the engine's (MicroFrame.cpp
+// FRAME_PRICE, convPrice): each instruction at each size, CONV at each length, verified by both
+{
+  const FR = ctx.S88MicroFrame, bad = [];
+  const m = await S88Engine({ wasmBinary: readFileSync(ui('s88engine.wasm')), print() {}, printErr() {} });
+  const str = s => { const n = m.lengthBytesUTF8(s) + 1, p = m._malloc(n); m.stringToUTF8(s, p, n); return p; };
+  m._s88_init(48000, 128);
+  const call = (cmd, ...args) => { const a = str(cmd), b = str(JSON.stringify(args)), r = m._s88_call(a, b); m._free(a); m._free(b); const t = r ? m.UTF8ToString(r) : ''; return t ? JSON.parse(t) : null; };
+  const ops = { IFFT: ['IFFT', 2, 0, 0, 0], FBAND: ['FBAND', 2, 0, 8, 0], FCURVE: ['FCURVE', 2, 0, 0, 0], FFREEZE: ['FFREEZE', 2, 0, 8, 0], FBLUR: ['FBLUR', 2, 0, 8, 0],
+    FSHIFT: ['FSHIFT', 2, 0, 8, 0], FMORPH: ['FMORPH', 2, 0, 8, 1], FKEEP: ['FKEEP', 2, 0, 8, 0], FROBOT: ['FROBOT', 2, 0, 0, 1], FVOCODE: ['FVOCODE', 2, 0, 8, 1] };
+  let n = 0;
+  for (const N of FR.SIZES) for (const [nm, ins] of Object.entries(ops)) {
+    const base = [['FFT', 0, 0, 0, 0], ['FFT', 1, 1, 0, 0]], f = nm === 'IFFT' ? [N, N] : [N, N, N];
+    const p = { mc: 3, name: 'P', lines: [], init: [], frames: f, code: base.concat([ins]) }, q = { ...p, frames: [N, N], code: base };
+    const a = MC.verify(p), b = call('microVerify', p), a0 = MC.verify(q), b0 = call('microVerify', q);
+    if (!a.ok || !b || !b.ok || a.cost !== b.cost || a0.cost !== b0.cost || a.latency !== b.latency) bad.push(nm + ' at ' + N + ': ' + a.cost + ' against ' + (b && b.cost) + (a.error || (b && b.error) ? ' (' + (a.error || b.error) + ')' : ''));
+    else ++n;
+  }
+  for (const secs of [0.0005, 0.00133, 0.0014, 0.005, 0.02, 0.0333, 0.05]) {
+    const p = { mc: 3, name: 'C', lines: [], init: [], irs: [['@HOLLOW ROOM', secs]], code: [['CONV', 0, 0, 0, 0]] }, a = MC.verify(p), b = call('microVerify', p);
+    if (!a.ok || !b || !b.ok || a.cost !== b.cost) bad.push('CONV at ' + secs + ' s: ' + a.cost + ' against ' + (b && b.cost)); else ++n;
+  }
+  check(!bad.length && n > 40, n + ' frame instructions priced the same in the core and the engine' + (bad.length ? ': ' + bad.join('; ') : ''));
+}
+
 process.exit(failures ? 1 : 0);

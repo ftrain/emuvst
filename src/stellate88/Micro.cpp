@@ -102,6 +102,20 @@ const OpInfo OPS[OP_COUNT] = {
     { "VROT", K_V, K_V, K_K, 1, false, false, 0, 0, 2 },               // V d = V a turned by K b lanes
     { "VMIX", K_B, K_V, K_K, 1, false, true, 0, 1, 2 },          // B d = V a summed; imm 1 B d, d+1 panned by K b.. (two a lane)
     { "VLANE", K_B, K_V, K_NONE, 2, false, true, 0, 31, 2 },     // B d = V a's lane imm (once, not a lane)
+    // ---- (version 3, 49.6) the frame instructions (MicroFrame.cpp): priced there by their spectrum's size (CONV by its
+    // impulse's length), so 0 here. One block, after the vectors
+    { "FFT", K_F, K_B, K_NONE, 0, false, false, 0, 0, 3 },
+    { "IFFT", K_B, K_F, K_NONE, 0, false, false, 0, 0, 3 },
+    { "FBAND", K_F, K_F, K_K, 0, false, false, 4, 0, 3 },
+    { "FCURVE", K_F, K_F, K_B, 0, false, false, 0, 0, 3 },
+    { "FFREEZE", K_F, K_F, K_K, 0, false, false, 0, 0, 3 },
+    { "FBLUR", K_F, K_F, K_K, 0, false, false, 0, 0, 3 },
+    { "FSHIFT", K_F, K_F, K_K, 0, false, false, 0, 0, 3 },
+    { "FMORPH", K_F, K_F, K_K, 0, false, true, 2, NF - 1, 3 },
+    { "FKEEP", K_F, K_F, K_K, 0, false, false, 0, 0, 3 },
+    { "FROBOT", K_F, K_F, K_NONE, 0, false, true, 0, 1, 3 },
+    { "FVOCODE", K_F, K_F, K_K, 0, false, true, 0, NF - 1, 3 },
+    { "CONV", K_B, K_B, K_NONE, 0, false, true, 0, NIR - 1, 3 },
 };
 
 float sat3(float y) {
@@ -243,6 +257,7 @@ bool verify(Prog& p, int capacity) {
         points += n;
     }
     if (points > size_t(TAB_POINTS)) return fail("TOO MUCH TABLE MEMORY");
+    { const std::string e = verifyFrames(p); if (!e.empty()) return fail(e); } // (49.6: its spectra and impulses)
     int block = 0, scalar = 0;
     bool inside = false; // (between BUP and BDOWN: each block instruction twice the samples, twice the price)
     const int nk = nkOf(p.version); // (version 1: K0..K63)
@@ -265,6 +280,7 @@ bool verify(Prog& p, int capacity) {
             case K_L: okq = x < int(p.lines.size()); break;
             case K_CH: okq = x < 2; break;
             case K_V: okq = x < NVEC; break;
+            case K_F: okq = x < int(p.frames.size()); break;
             }
             if (!okq) return fail(at + "AN OPERAND OUT OF RANGE");
         }
@@ -295,6 +311,14 @@ bool verify(Prog& p, int capacity) {
         if (inside && (in.op == BSIDE || in.op == BCLOCK)) return fail(at + "THE KEY OR THE CLOCK BETWEEN UP AND DOWN");
         if (inside && (o.d == K_V || o.a == K_V)) return fail(at + "A VECTOR BETWEEN UP AND DOWN");
         if (o.d == K_V && in.f) return fail(at + "A FLAG");
+        if (isFrameOp(in.op)) { // (49.6: priced by its spectrum's size, or its impulse's length; at the song's rate)
+            if (inside) return fail(at + "A SPECTRUM BETWEEN UP AND DOWN");
+            std::string e;
+            const int c = frameCost(p, i, e);
+            if (c < 0) return fail(at + e);
+            block += c;
+            continue;
+        }
         if (in.op >= VBANK && in.op <= VLANE && in.op != VLANE) continue; // (priced by its lanes, below)
         (o.scalar ? scalar : block) += o.scalar || !inside ? o.cost : 2 * o.cost;
     }
@@ -314,7 +338,9 @@ bool verify(Prog& p, int capacity) {
     h = fnv(h, p.init, sizeof p.init);
     for (const std::string& nm : p.natives) { h = fnv(h, nm.data(), nm.size()); h = fnv(h, "", 1); }
     for (const Prog::Table& t : p.tables) { h = fnv(h, &t.frames, sizeof t.frames); h = fnv(h, t.data->data(), t.data->size() * sizeof(float)); }
+    h = frameHash(p, h);
     p.hash = h;
+    p.latency = frameLatency(p);
     p.error.clear();
     p.ok = true;
     return true;
@@ -352,6 +378,7 @@ Prog fromJson(const Json& j) {
             p.tables.push_back(tb);
         }
     }
+    framesFromJson(p, j); // (49.6)
     const Json& init = j["init"];
     if (init.isArray()) for (size_t i = 0; i < std::min(init.items().size(), size_t(NK)); ++i) p.init[i] = init[i].num(0);
     const Json& code = j["code"];
@@ -396,6 +423,7 @@ void Machine::prepare(double rate) {
         vst.assign(w, 0.0);
         V.assign(size_t(NVEC * NLANE * CHUNK), 0.0);
     }
+    fm = makeFrames(pr, srate); // (49.6) its spectra and convolutions
     decode(); // (the native blocks remade, the vectors' memory: their places)
     reset();
 }
@@ -408,6 +436,7 @@ void Machine::reset() {
     for (auto& x : N) if (x) x->reset();
     std::fill(vst.begin(), vst.end(), 0.0);
     std::fill(V.begin(), V.end(), 0.0);
+    if (fm) resetFrames(*fm);
     for (Dec& x : dec) x.c[0] = std::numeric_limits<double>::quiet_NaN(); // (nothing worked out yet)
     fresh = true;
     since = 0;
@@ -438,6 +467,7 @@ int kept(int op) {
     case BENV: return 1;
     case BCLOCK: return 4;
     case VBANK: case VENV: return 0; // (their settings: their memory is their own, in vst)
+    case FBAND: case FMORPH: return 0; // (49.6: their settings; a spectrum's memory is its own, in FrameMem)
     default: return 99;
     }
 }
@@ -455,7 +485,7 @@ bool access(const Ins& in, int* rd, int& nr, int* wr, int& nw) {
     if (o.span > 0) for (int j = 1; j < o.span && in.b + j < NK; ++j) { rd[nr++] = in.b + j; if (j < kept(in.op)) wr[nw++] = in.b + j; }
     if (in.op == NATIVE) for (int j = 1; j < 4 && in.b + j < NK; ++j) rd[nr++] = in.b + j;
     if (in.op == VMIX && in.imm != 0) for (int j = 1; j < NLANE && in.b + j < NK; ++j) rd[nr++] = in.b + j; // (a pan a lane)
-    return in.op <= VLANE; // (KNOWN: the ops this analysis knows)
+    return in.op <= CONV; // (KNOWN: the ops this analysis knows)
 }
 // the scalar instructions that may be hoisted: a pure function of their operands (and, for a biquad's design, the rate)
 bool pure(int op) {
@@ -1295,6 +1325,10 @@ void Machine::exec(Dec* it, Dec* const end, int mm, double bpm, double pos16, do
             break;
         }
         case VLANE: { const double* x = vreg(in.a, int(im)); for (int i = 0; i < m; ++i) d[i] = x[i]; break; }
+        // ---- (49.6) the frame instructions: each one's state its own (FrameMem, by its place), never hoisted
+        case FFT: case IFFT: case FBAND: case FCURVE: case FFREEZE: case FBLUR: case FSHIFT: case FMORPH: case FKEEP: case FROBOT: case FVOCODE: case CONV:
+            if (fm) frameRun(*fm, size_t(&in - pr.code.data()), in, B, K, m);
+            break;
         default: break;
         }
         if (xi.f) {
@@ -1328,6 +1362,7 @@ void Machine::run(const float* inL, const float* inR, float* outL, float* outR, 
             fresh = false;
             if (ch) for (int c = 0; c < ncold; ++c) if (dec[size_t(c)].mask & ch) exec<1>(&dec[size_t(c)], &dec[size_t(c)] + 1, 1, bpm, pos16, inc16, i0);
         }
+        if (fm) frameChunk(*fm); // (49.6: last chunk's spectra no longer new)
         Dec* const from = dec.data() + ncold, * const to = dec.data() + dec.size();
         if (m == CHUNK) exec<CHUNK>(from, to, m, bpm, pos16, inc16, i0);
         else if (m == 1) exec<1>(from, to, m, bpm, pos16, inc16, i0);

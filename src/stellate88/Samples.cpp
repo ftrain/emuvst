@@ -225,6 +225,20 @@ void resolveSamples(Song& s, const Bank& b) {
             for (const auto& L : tr.layersOf(g)) { Op& o = tr.sound(g).ops[size_t(L.op)]; o.type = L.type; fix(o); o.type = OP_OFF; } // (a lifted SAMPLE: OFF in the track's patch)
         }
     for (auto& tr : s.tracks) refreshLayers(tr);
+    // (49.6) impulses by name: a CONVOLVER's sample, a program's (CONV); the factory's ("@...") are made, not found
+    auto impulse = [&](const std::string& name, std::shared_ptr<const std::vector<float>>& data, int& rate) {
+        data.reset(); rate = 0;
+        if (name.empty() || name[0] == '@') return;
+        const int i = b.findGroup(name);
+        if (i >= 0 && b.samples[size_t(i)].data) { data = b.samples[size_t(i)].data; rate = b.samples[size_t(i)].rate; }
+    };
+    auto slot = [&](InsertSlot& is) { if (is.type == INS_CONVOLVER && is.mode >= CONV_SAMPLE) impulse(is.ir, is.irData, is.irRate); };
+    for (auto& tr : s.tracks) {
+        for (auto& is : tr.inserts) slot(is);
+        for (int g = 0; g <= int(tr.progs.size()); ++g) for (auto& p : tr.kitOf(g)) slot(p.strip.insert);
+    }
+    for (auto& gb : s.groups) for (auto& is : gb.inserts) slot(is);
+    for (auto& p : s.micro) for (auto& m : p.irs) impulse(m.name, m.data, m.rate);
 }
 
 int Bank::numUser() const {

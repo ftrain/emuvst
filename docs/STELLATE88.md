@@ -7639,13 +7639,15 @@ and its KEY picked, the tip its second input).
 
 **With 49.3 and 49.4** (one table, C++ and the core alike): the second batch follows KNOTE (opcodes 58..64), then
 the inserts' and the vectors' instructions (65..80: BDIV .. QBP, BSIDE, BCLOCK, VBANK .. VLANE), all version 2; the
-last is VLANE, 80, and what comes after it is appended. The decoder knows them all: KFN and QBP are hoisted as the
+last of version 2 is VLANE, 80; the frame instructions of 49.6 follow (81..92, version 3). The decoder knows them all: KFN and QBP are hoisted as the
 other pure scalars (QBP designed at the rate), KNOTE 2 follows the track's note (its own bit in the mask); BSIDE (the
 KEY, every sample) and BCLOCK (the transport, every chunk) are block instructions, never cold; a vector instruction's
 lanes and memory are looked up once, at decoding. A block destination is the op's kind alone (`d` is K_B and the op is
 not a scalar), whatever its place. The sweep covers the vectors' memory (a bank's filters, the envelopes, the last
 gains); the vector registers keep nothing, each written before it is read. The verifier refuses BSIDE, BCLOCK and the
-vector instructions between BUP and BDOWN.
+vector instructions between BUP and BDOWN, and (49.6) a frame instruction there too; a frame instruction is never
+cold: its spectra and its convolution are the machine's own (each instruction's, by its place), and the run tells
+them each chunk.
 
 **Tables** (`tables` in the program: each `[points]` or `{ frames, data }`; at most 4, 262,144 points in all, finite,
 kept as floats, part of the hash). The verifier also refuses: a BUP without a BDOWN or inside another, a line
@@ -7656,6 +7658,60 @@ tests/microops.test.mjs (ctest s88microops): each does what it says (SVF's modes
 ring, the comb's period and sign, DLOOP's string at its pitch, the oversampled drive's fold 25 dB down and up-and-down
 flat, TREAD's cycle, frames, once and loop), the verifier's refusals and the doubled price, and 300 random programs of
 them, the core against the engine to the bit, a block at a time and (those without a line) a sample at a time.
+
+**49.6 Spectra and convolution: the frame instructions** (2026-12-12, plan 1i and 1j; microcode version 3).
+A program may hold up to eight spectra, F0..F7 (`frames`: each 256, 512, 1024 or 2048 points; all of one size), and
+two impulses (`irs`: `[name, secs]`, at most 50 ms each). The instructions, one block after the vectors (opcodes 81..92, FFT to CONV; the last is CONV, 92)
+(`src/stellate88/MicroFrame.cpp`, the core's `ui/os/core/micro-frame.js`, line for line):
+
+| Instruction | Does | Cycles a sample (256 / 512 / 1024 / 2048) |
+|---|---|---|
+| FFT F d, B a | B a's spectrum, Hann-windowed, a new one every quarter frame | 72 / 78 / 88 / 96 |
+| IFFT B d, F a | F a heard again: Hann, overlap-added (gain 1 / 1.5N), exactly a frame late | 94 / 100 / 108 / 116 |
+| FBAND F d, F a, K b | the bins from K b Hz to K b+1 Hz times K b+2, the rest times K b+3 | 4 |
+| FCURVE F d, F a, B b | each bin times B b's chunk, spread by the fourth root of frequency (0..16) | 22 |
+| FFREEZE F d, F a, K b | while K b > 0.5: the levels held, each bin's phase turning on as it did | 14 |
+| FBLUR F d, F a, K b | each bin's level smoothed over the hops (0..0.999) | 10 |
+| FSHIFT F d, F a, K b | moved K b bins, the phases kept in step (i to the shift times the hop) | 8 |
+| FMORPH F d, F a, K b, imm | toward F imm: the levels by K b, the phases by K b+1 | 50 |
+| FKEEP F d, F a, K b | the K b loudest bins, the rest silent | 56 |
+| FROBOT F d, F a, imm | imm 0 every phase 0 (a robot at the hop's pitch); 1 every phase at random (a whisper) | 24 |
+| FVOCODE F d, F a, K b, imm | F a flattened, then shaped by F imm's envelope (box-smoothed over K b bins): a spectral vocoder | 18 |
+| CONV B d, B a, imm | through impulse imm: 64 points directly, the rest in partitions of 64; none late | 40 + 70 + 3 a partition |
+
+The prices are measured (tests/s88micro.cpp prints them beside these, against BQ's 10): an FFT's work happens once a
+hop and is charged a sample, so a frame of N costs about 2 log2 N butterflies a sample; a bin instruction does N/2+1
+bins a hop of N/4, about two a sample at any size. A plain FFT to IFFT costs 166 cycles at 256, 212 at 2048. CONV
+costs 119 at 5 ms, 152 at 20, 221 at 50. The verifier refuses a spectrum read before it is made, made twice, heard
+by two IFFTs, spectra of two sizes, a flag on a frame instruction, and an impulse over 50 ms.
+
+Latency: a program with an IFFT is a frame late (`Prog::latency`, `Machine::latency()`, `verify(...).latency` in the
+core). The engine has no per-track delay compensation; only the master's latency goes to the host, so a spectral
+insert on one track lands a frame behind the others (43 ms at 2048). Choose a smaller frame where timing matters.
+
+Impulses: a sample by its name (found off the audio thread, `resolveSamples`; none found plays silence), or the
+factory's, made at the engine's rate by technique, energy 1, the right channel a little apart: HOLLOW ROOM (14 early
+reflections, a darkening noise tail, 0.65 s), SHEET (a plate-like body: dense, bright noise, 2.2 s), COIL (a spring:
+clicks every 36 and 41 ms smeared by 30 all-passes, 150 Hz to 4.5 kHz), BOX 1X12 and BOX 4X12 (closed-box speakers:
+four damped resonances, a three-pole roll-off, a 70 Hz high-pass; the 4X12 a comb of a third of a millisecond).
+A program names them with `@`: `"@BOX 1X12"`.
+
+**CONVOLVER**, the insert (HI-RES and LO-RES MIX, TYPE): any length up to 8 s, stereo, none of it late. The first 64
+points are direct; then uniform partitions of 64 (to 1024 points), 512 (to 8192) and 4096 (the rest), each started
+as early as its block allows, so the larger transforms hide their latency; left and right share one complex
+transform. MODE: the five factory impulses, then every sample by name (`mode` 5, `ir` its name). PRE-DELAY 0 to
+250 ms, DECAY (100 as recorded; lower shortens the tail, a gain on each partition), LOW CUT 20 Hz to 1 kHz, HIGH CUT
+1 to 20 kHz, MIX (30 at first). Its price: 172 to 21 ms, past that 430 + 75 a second (2 s: 580; measured on a quiet
+machine at about 315 ns a stereo sample, 1.5% of a core). It is a native block too (`CONVOLVER:m`, a factory impulse).
+
+On DESIGN (MUSIC EFFECT; not VOICE) the SPECTRAL nodes cable spectra (violet): FFT (SIZE), IFFT, FREEZE, BLUR, SHIFT,
+MORPH, KEEP, ROBOT (WHISPER), VOCODE, BINS, CURVE, and CONV (IR, MS; a node's `ir` names a sample). MORPH's B and VOCODE's MOD, left uncabled, are the KEY's spectrum (BSIDE into an FFT of the other's size); the KEY node
+(SOURCE) is the second input as a signal, KEY, and ON, 1 while the insert has one. Factory designs:
+SPECTRAL FREEZE, SPECTRAL BLUR, SPECTRAL MORPH (the track toward its KEY, 49.4; with no KEY, the left toward the right: a KEY node's ON mixes between them),
+WHISPER/ROBOT, CAB SIM (driven into BOX 1X12) and ESCALATOR (the loudest partials, robotised, shifted up a ramp
+forever). Tests: tests/s88micro.cpp (round trip exact at every size and block length, a frame late; FREEZE holds;
+SHIFT moves a sine by its bins; CONV and the CONVOLVER against the direct form, -146 and -278 dB; the refusals; the
+prices measured), tests/micro.test.mjs (the core's round trip, CONV and partitions against the direct form).
 
 ## 50. THE LIBRARY of themes and drum patterns (2026-12-11, roadmap 3)
 

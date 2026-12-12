@@ -52,7 +52,7 @@ public:
     InsertProc() = default;
     InsertProc(const InsertProc&) = delete;
     InsertProc& operator=(const InsertProc&) = delete;
-    ~InsertProc() { delete spare.exchange(nullptr); delete ringStore.exchange(nullptr); delete ringSpent; delete packStore.exchange(nullptr); delete mcNew.exchange(nullptr); delete mcOld.exchange(nullptr); }
+    ~InsertProc() { delete spare.exchange(nullptr); delete ringStore.exchange(nullptr); delete ringSpent; delete packStore.exchange(nullptr); delete mcNew.exchange(nullptr); delete mcOld.exchange(nullptr); delete cvNew.exchange(nullptr); delete cvOld.exchange(nullptr); }
     // withRing false: no CHOPPER, TAPE or VINYL, which pass the track dry (a pad strip). lazyRing (the engine's track and
     // group inserts): their 3 s ring (0.55 MB at 48 kHz) is made only when a song first asks for one of the three,
     // off the audio thread (provisionRing); until then it is empty. It is written only while one of them plays, so a
@@ -76,6 +76,9 @@ public:
     // song's program for it is new or changed, and taken up by process(); the one it replaces handed back and freed
     // here at the next provision. song: the song whose micro[] s.prog indexes.
     void provisionMicro(const InsertSlot& s, const Song& song);
+    // a CONVOLVER (49.6): its impulse's partitions made off the audio thread (Engine::setSnapshot) when its impulse is
+    // new or changed (the factory's, or a sample's found by resolveSamples), taken up by process() as a program is
+    void provisionConv(const InsertSlot& s);
     const mc::Machine* machine() const { return mcm.get(); }
     bool hosting() const { return hosted.load(std::memory_order_acquire); }
     // (the pack's programs, for the tests: an insert prepared without lazyPack always has them)
@@ -104,6 +107,12 @@ private:
     void multimode(const InsertSlot& s, float* L, float* R, int n, float target, float wk);
     isd::Filter mmf;
     bool mmFresh = true;
+    // CONVOLVER (49.6): P1 PRE-DELAY, P2 DECAY, P3 LOW CUT, P4 HIGH CUT; the wet through its impulse, its MIX the slot's
+    void convolver(const InsertSlot& s, float* L, float* R, int n, float target, float wk);
+    struct ConvSet { mc::Convolver cv; std::vector<float> pre; int pw = 0; Biquad lo, hi; float loHz = -1, hiHz = -1; double decay = -1; };
+    std::unique_ptr<ConvSet> cvs;
+    std::atomic<ConvSet*> cvNew { nullptr }, cvOld { nullptr };
+    uint64_t cvKey = 0;
     std::unique_ptr<mc::Machine> mcm;
     std::atomic<mc::Machine*> mcNew { nullptr }, mcOld { nullptr };
     uint64_t mcHash = 0; // (provisionMicro's: the program last made)
