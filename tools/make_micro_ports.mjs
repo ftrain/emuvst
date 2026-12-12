@@ -568,6 +568,213 @@ OWN.push(prog('PLUCKED STRING', 'The track plucks two strings tuned to PITCH (or
     return [0.05, 0.05];
   }, 4));
 
+// ---------------------------------------------------------------- the library's, a sample at a time (spec 73)
+// cutoff: 20 Hz .. 20 kHz on a knob, g = tan(pi fc / SR) (capped at 0.45 SR)
+const gOf = (A, knob) => {
+  const t0 = A.k(), fc = A.k(), w = A.k(), g = A.k();
+  A.op('KMULI', t0, knob, 0, Math.log2(1000)); A.op('KFN', t0, t0, 0, 1); A.op('KMULI', fc, t0, 0, 20);
+  A.op('KDIV', w, fc, SR); A.op('KMIN', w, w, A.kc(0.45)); A.op('KFN', g, w, 0, 7); return g;
+};
+// a knob from lo to hi exponentially
+const kexpRange = (A, knob, lo, hi) => { const d = A.k(); A.op('KMULI', d, knob, 0, Math.log2(hi / lo)); A.op('KFN', d, d, 0, 1); A.op('KMULI', d, d, 0, lo); return d; };
+const kline = (A, knob, lo, hi) => { const d = A.k(); A.op('KMULI', d, knob, 0, hi - lo); A.op('KADDI', d, d, 0, lo); return d; };
+
+// OTA FILTER: four transconductance stages in a row, each a one-pole whose input and state go through tanh (every stage
+// saturating), the last fed back a sample late by RES; BASS gives back the lows the resonance takes
+OWN.push(prog('OTA FILTER', 'Four saturating stages, 24 dB an octave, the last fed back: a sample at a time. P1 CUTOFF, P2 RESONANCE, P3 DRIVE, P4 BASS (the lows resonance takes, given back).',
+  ['CUTOFF', 'RES', 'DRIVE', 'BASS'], [60, 40, 20, 0], A => {
+    const g = gOf(A, P1), G = A.k(), one = A.kc(1), kr = kline(A, P2, 0, 4.2), dr = kexpRange(A, P3, 1, 8), og = A.k(), t2 = A.k();
+    A.op('KADDI', G, g, 0, 1); A.op('KDIV', G, g, G); // (G = g / (1 + g))
+    A.op('KMULI', og, P4, 0, 0.6); A.op('KADDI', og, og, 0, 0.4); A.op('KMUL', og, og, kr); A.op('KADDI', og, og, 0, 1); // (1 + k (0.4 + 0.6 BASS)) A.op('KFN', t2, dr, 0, 6); A.op('KDIV', og, og, t2);
+    const y = [[A.b(), A.b(), A.b(), A.b()], [A.b(), A.b(), A.b(), A.b()]], t = A.b(), u = A.b(), th = A.b();
+    A.op('SAMPLE');
+    for (const c of [0, 1]) {
+      A.op('BMULK', t, y[c][3], kr); A.op('BSUB', t, c, t); A.op('BMULK', t, t, dr); A.op('BTANH', u, t); // (the input less the last stage, a sample ago)
+      for (let i = 0; i < 4; ++i) { A.op('BTANH', th, y[c][i]); A.op('BSUB', t, u, th); A.op('BMULK', t, t, G); A.op('BADD', y[c][i], y[c][i], t); A.op('BMOV', u, th); }
+    }
+    A.op('END');
+    for (const c of [0, 1]) A.op('BMULK', c, y[c][3], og);
+  }, 4));
+
+// FUZZ 2X: driven hard into an offset tanh at twice the rate (BUP .. BDOWN, each side in turn), the offset taken out after,
+// then the DC and the fizz: BIAS the asymmetry (even harmonics)
+OWN.push(prog('FUZZ 2X', 'A hard, offset clip at twice the rate, so it aliases little. P1 FUZZ, P2 TONE, P3 BIAS (asymmetry), P4 LEVEL.',
+  ['FUZZ', 'TONE', 'BIAS', 'LEVEL'], [60, 50, 30, 60], A => {
+    const gain = kexpRange(A, P1, 1, 200), tone = kexpRange(A, P2, 800, 12800), bias = kline(A, P3, 0, 0.6), lvl = kline(A, P4, 0, 1.2);
+    A.op('QHP', 0, A.kc(15), 0, 0.7); A.op('QLP', 1, tone, 0, 0.707);
+    const u = A.b(), tb = A.b(), y = [A.b(), A.b()];
+    for (const c of [0, 1]) {
+      A.op('BUP', u, c, A.run(12));
+      A.op('BMULK', u, u, gain); A.op('BADDK', u, u, bias); A.op('BTANH', u, u); A.op('BK', tb, bias); A.op('BTANH', tb, tb); A.op('BSUB', u, u, tb);
+      A.op('BDOWN', y[c], u, A.run(13));
+    }
+    for (const c of [0, 1]) { A.op('BQ', c, y[c], 0, c); A.op('BQ', c, c, 1, c); A.op('BMULK', c, c, lvl); }
+  }, 4));
+
+// FOLDER: the wavefolder at twice the rate (BFOLD between BUP and BDOWN), a low-pass after
+OWN.push(prog('FOLDER', 'A wavefolder at twice the rate: the louder, the more it folds back on itself. P1 FOLD, P2 BIAS, P3 TONE, P4 LEVEL.',
+  ['FOLD', 'BIAS', 'TONE', 'LEVEL'], [40, 50, 70, 60], A => {
+    const fold = kline(A, P1, 1, 8), bias = kline(A, P2, -0.5, 0.5), tone = kexpRange(A, P3, 800, 16000), lvl = kline(A, P4, 0, 1.2);
+    A.op('QLP', 0, tone, 0, 0.707);
+    const u = A.b(), f = A.b(), y = [A.b(), A.b()];
+    for (const c of [0, 1]) {
+      const st = A.run(2);
+      A.op('KMOV', st + 1, bias);
+      A.op('BUP', u, c, A.run(12)); A.op('BK', f, fold); A.op('BFOLD', u, u, st, f); A.op('BDOWN', y[c], u, A.run(13));
+    }
+    for (const c of [0, 1]) { A.op('BQ', c, y[c], 0, c); A.op('BMULK', c, c, lvl); }
+  }, 4));
+
+// ZDF LADDER: four trapezoidal one-poles with the feedback solved without delay: y4 = G^4 u + S, u = (x - k S) / (1 + k G^4),
+// S the stages' states carried down (each a one-pole's G x + s / (1 + g)); POLES from the second stage (12 dB) to the fourth (24)
+OWN.push(prog('ZDF LADDER', 'A four-pole ladder written a sample at a time, its feedback solved without delay: it tracks and rings true. P1 CUTOFF, P2 RESONANCE, P3 DRIVE, P4 POLES (12 TO 24 DB).',
+  ['CUTOFF', 'RES', 'DRIVE', 'POLES'], [55, 40, 0, 100], A => {
+    const g = gOf(A, P1), G = A.k(), bt = A.k(), G2 = A.k(), G3b = A.k(), G2b = A.k(), Gb = A.k(), den = A.k(), one = A.kc(1);
+    A.op('KADDI', bt, g, 0, 1); A.op('KDIV', bt, one, bt); A.op('KMUL', G, g, bt);
+    A.op('KMUL', G2, G, G); A.op('KMUL', Gb, G, bt); A.op('KMUL', G2b, G2, bt); A.op('KMUL', G3b, G2b, G);
+    const kr = kline(A, P2, 0, 3.98), dr = kexpRange(A, P3, 1, 8), og = A.k(), t2 = A.k(), m4 = A.k(), m2 = A.k();
+    A.op('KMUL', den, G2, G2); A.op('KMUL', den, den, kr); A.op('KADDI', den, den, 0, 1); A.op('KDIV', den, one, den);
+    A.op('KMULI', og, kr, 0, 0.6); A.op('KADDI', og, og, 0, 1); A.op('KFN', t2, dr, 0, 6); A.op('KDIV', og, og, t2);
+    A.op('KMOV', m4, P4); A.op('KMULI', m2, P4, 0, -1); A.op('KADDI', m2, m2, 0, 1);
+    const s = [[A.b(), A.b(), A.b(), A.b()], [A.b(), A.b(), A.b(), A.b()]], o = [A.b(), A.b()], t = A.b(), S = A.b(), v = A.b();
+    A.op('SAMPLE');
+    for (const c of [0, 1]) {
+      A.op('BMULK', S, s[c][0], G3b); A.op('BMULK', t, s[c][1], G2b); A.op('BADD', S, S, t); A.op('BMULK', t, s[c][2], Gb); A.op('BADD', S, S, t); A.op('BMULK', t, s[c][3], bt); A.op('BADD', S, S, t);
+      A.op('BMULK', v, c, dr); A.op('BTANH', v, v); A.op('BMULK', t, S, kr); A.op('BSUB', v, v, t); A.op('BMULK', v, v, den); // (u, solved)
+      for (let i = 0; i < 4; ++i) {
+        A.op('BSUB', t, v, s[c][i]); A.op('BMULK', t, t, G); A.op('BADD', v, t, s[c][i]); A.op('BADD', s[c][i], v, t); // (v = (x - s) G + s; s = v + (x - s) G)
+        if (i === 1) A.op('BMULK', o[c], v, m2);
+      }
+      A.op('BMULK', t, v, m4); A.op('BADD', o[c], o[c], t);
+    }
+    A.op('END');
+    for (const c of [0, 1]) A.op('BMULK', c, o[c], og);
+  }, 4));
+
+// DIODE WDF: a diode clipper as a wave-digital circuit: the input through a resistor into a capacitor and two diodes back to
+// back. The source and the capacitor meet in a parallel adaptor; the diode pair at its root is solved explicitly, its
+// reflected wave b = a + 2 sgn(a) (R Is - Vt w(ln(R Is / Vt) + |a| / Vt)), w the omega function (w e^w = e^x) (a cubic and
+// x - ln x, then one Newton step). TONE the capacitor (the corner 1 to 15 kHz)
+OWN.push(prog('DIODE WDF', 'Two diodes clipping a resistor and capacitor, modelled as a wave-digital circuit a sample at a time. P1 DRIVE, P2 TONE, P3 LEVEL, P4 MIX.',
+  ['DRIVE', 'TONE', 'LEVEL', 'MIX'], [50, 60, 70, 100], A => {
+    const IS = 2.52e-9, VT = 0.02585, RS = 2200;
+    const drive = kexpRange(A, P1, 0.1, 10), fc = kexpRange(A, P2, 1000, 15000), lvl = kline(A, P3, 0, 1.2), one = A.kc(1);
+    // Rc = pi Rs fc / SR (the capacitor's port at this rate), Rp their parallel, gs the source's share; L = ln(Rp Is / Vt); RIs
+    const Rc = A.k(), Rp = A.k(), gs = A.k(), gc = A.k(), L = A.k(), RIs = A.k(), RIs2 = A.k(), og = A.k(), t2 = A.k();
+    A.op('KMULI', Rc, fc, 0, Math.PI * RS); A.op('KDIV', Rc, Rc, SR);
+    A.op('KADDI', gs, Rc, 0, RS); A.op('KDIV', gs, Rc, gs); A.op('KMULI', gc, gs, 0, -1); A.op('KADDI', gc, gc, 0, 1);
+    A.op('KMULI', Rp, gs, 0, RS); // (Rs Rc / (Rs + Rc))
+    A.op('KMULI', RIs, Rp, 0, IS); A.op('KMULI', L, RIs, 0, 1 / VT); A.op('KFN', L, L, 0, 0); A.op('KMULI', L, L, 0, Math.LN2); A.op('KMULI', RIs2, RIs, 0, 2);
+    A.op('KMIN', t2, drive, A.kc(0.6)); A.op('KDIV', og, lvl, t2); A.op('KMULI', og, og, 0, 1 / 0.7 * 0.6);
+    const b8 = A.bset(8), bm = A.bset(-3.341459552768620), bL = A.b(); A.op('BK', bL, L);
+    const ac = [A.b(), A.b()], o = [A.b(), A.b()], b0 = A.b(), x = A.b(), y = A.b(), t = A.b(), u = A.b(), lam = A.b();
+    A.op('SAMPLE');
+    for (const c of [0, 1]) {
+      A.op('BMULK', t, c, drive); A.op('BMULK', t, t, gs); A.op('BMULK', b0, ac[c], gc); A.op('BADD', b0, b0, t); // (b0 = gs Vin + gc b_c, b_c the capacitor's last)
+      A.op('BABS', x, b0); A.op('BDIV', lam, b0, x); A.op('BMULI', x, x, 0, 1 / VT); A.op('BADD', x, x, bL);
+      // w3: the cubic under 8, x - ln x over, 0 under -3.34; then a Newton step
+      A.op('BMULI', y, x, 0, -1.314293149877800e-3); A.op('BADDI', y, y, 0, 4.775931364975583e-2); A.op('BMUL', y, y, x); A.op('BADDI', y, y, 0, 3.631952663804445e-1);
+      A.op('BMUL', y, y, x); A.op('BADDI', y, y, 0, 6.313183464296682e-1);
+      A.op('BFN', t, x, 0, 0); A.op('BMULI', t, t, 0, Math.LN2); A.op('BSUB', t, x, t);
+      A.op('BGT', u, x, b8); A.op('BSEL', y, t, y, u); A.op('BGT', u, x, bm); A.op('BMUL', y, y, u);
+      A.op('BSUB', t, x, y); A.op('BMULI', t, t, 0, Math.LOG2E); A.op('BFN', t, t, 0, 1); A.op('BSUB', t, y, t); A.op('BADDI', u, y, 0, 1); A.op('BDIV', t, t, u); A.op('BSUB', y, y, t);
+      // the diode's wave back: a0 = b0 + 2 sgn (R Is - Vt w); the capacitor's next = a0 + b0 - b_c; the voltage (a0 + b0) / 2
+      A.op('BMULI', y, y, 0, -2 * VT); A.op('BADDK', y, y, RIs2); A.op('BMUL', y, y, lam); A.op('BADD', y, y, b0);
+      A.op('BADD', o[c], y, b0); A.op('BSUB', ac[c], o[c], ac[c]); A.op('BMULI', o[c], o[c], 0, 0.5);
+    }
+    A.op('END');
+    for (const c of [0, 1]) { A.op('BMULK', o[c], o[c], og); A.op('BSUB', o[c], o[c], c); A.op('BMULK', o[c], o[c], P4); A.op('BADD', c, c, o[c]); }
+  }, 4));
+
+// DIFFUSER: short lines a sample at a time: a damped feedback comb (RING), then three allpasses (DIFFUSE), each side its own
+// lengths, SIZE scaling them all
+OWN.push(prog('DIFFUSER', 'A short comb and three allpasses on each side, a sample at a time: a metallic ring, a smear, the start of a reverb. P1 SIZE, P2 DIFFUSE, P3 RING, P4 MIX.',
+  ['SIZE', 'DIFFUSE', 'RING', 'MIX'], [50, 60, 40, 50], A => {
+    const size = kexpRange(A, P1, 0.25, 2), gd = kline(A, P2, 0, 0.75), fb = kline(A, P3, 0, 0.95), dm = A.kc(0.6);
+    const ms = [[7.3, 4.1, 2.9, 1.7], [7.9, 4.4, 3.1, 1.9]], D = ms.map(r => r.map(m => { const d = A.k(); A.op('KMULI', d, size, 0, m * 0.001); A.op('KMUL', d, d, SR); A.op('KADDI', d, d, 0, 0.5); A.op('KFLOOR', d, d); return d; })); // (whole samples: an allpass interpolated is not all-pass)
+    const zf = [A.b(), A.b()], o = [A.b(), A.b()], dl = A.b(), d = A.b(), w = A.b(), v = A.b(), t = A.b();
+    A.op('SAMPLE');
+    for (const c of [0, 1]) {
+      const L0 = 4 * c;
+      A.op('BK', dl, D[c][0]); A.op('DTAP', d, dl, L0); A.op('BSUB', t, d, zf[c]); A.op('BMULK', t, t, dm); A.op('BADD', zf[c], zf[c], t);
+      A.op('BMULK', v, zf[c], fb); A.op('BADD', v, v, c); A.op('DWRITE', L0, v);
+      for (let k = 1; k < 4; ++k) { // (an allpass: w = v + g d; out d - g w)
+        A.op('BK', dl, D[c][k]); A.op('DTAP', d, dl, L0 + k); A.op('BMULK', w, d, gd); A.op('BADD', w, w, v); A.op('DWRITE', L0 + k, w);
+        A.op('BMULK', t, w, gd); A.op('BSUB', k === 3 ? o[c] : v, d, t);
+      }
+    }
+    A.op('END');
+    for (const c of [0, 1]) { A.op('BSUB', o[c], o[c], c); A.op('BMULK', o[c], o[c], P4); A.op('BADD', c, c, o[c]); }
+    return [0.04, 0.03, 0.03, 0.03, 0.04, 0.03, 0.03, 0.03];
+  }, 4));
+
+// STIFF STRING: a string from a line tuned to the sample by a first-order allpass (its fraction of a sample), with
+// three more allpasses in its loop that delay the highs less than the lows (STIFF: a piano's or a bar's partials sharp), its
+// last two samples averaged (TONE) and fed back (DECAY); the track excites it, both sides together
+OWN.push(prog('STIFF STRING', 'A string whose partials go sharp as it stiffens, like a piano\'s or a bar\'s: a line, a fractional-delay allpass and three dispersing allpasses, a sample at a time. P1 PITCH, P2 DECAY, P3 STIFF, P4 TONE.',
+  ['PITCH', 'DECAY', 'STIFF', 'TONE'], [40, 70, 50, 60], A => {
+    const pit = kline(A, P1, 28, 88), hz = A.k(), aK = A.k(), bK = A.k(), R = A.k(), og = A.k(), a = A.k(), disp = A.k(), Dl = A.k(), N = A.k(), fr = A.k(), eta = A.k(), t = A.k(), one = A.kc(1);
+    A.op('KADDI', hz, pit, 0, -69); A.op('KMULI', hz, hz, 0, 1 / 12); A.op('KFN', hz, hz, 0, 1); A.op('KMULI', hz, hz, 0, 440);
+    A.op('KMULI', aK, P4, 0, -0.45); A.op('KADDI', aK, aK, 0, 0.5); A.op('KMULI', bK, aK, 0, -1); A.op('KADDI', bK, bK, 0, 1);
+    A.op('KMULI', R, P2, 0, Math.log2(0.0005 / 0.05)); A.op('KFN', R, R, 0, 1); A.op('KMULI', R, R, 0, -0.05); A.op('KADDI', R, R, 0, 1);
+    A.op('KMULI', og, R, 0, -1); A.op('KADDI', og, og, 0, 1); A.op('KFN', og, og, 0, 6); A.op('KMULI', og, og, 0, 6);
+    // the allpasses' coefficient (0 .. -0.7), their delay at the bottom 3 (1 - a) / (1 + a); the line what is left, its fraction the first allpass's
+    A.op('KMULI', a, P3, 0, -0.7); A.op('KADDI', t, a, 0, 1); A.op('KMULI', disp, a, 0, -3); A.op('KADDI', disp, disp, 0, 3); A.op('KDIV', disp, disp, t);
+    A.op('KDIV', Dl, SR, hz); A.op('KSUB', Dl, Dl, disp); A.op('KSUB', Dl, Dl, aK); A.op('KMAX', Dl, Dl, A.kc(2));
+    A.op('KADDI', N, Dl, 0, -0.5); A.op('KFLOOR', N, N); A.op('KSUB', fr, Dl, N);
+    A.op('KMULI', eta, fr, 0, -1); A.op('KADDI', eta, eta, 0, 1); A.op('KADDI', t, fr, 0, 1); A.op('KDIV', eta, eta, t);
+    // the excitation: both sides, the lows out
+    A.op('QHP', 0, A.kc(40), 0, 0.7); A.op('BADD', 0, 0, 1); A.op('BMULI', 0, 0, 0, 0.5); A.op('BQ', 0, 0, 0, 0);
+    const dl = A.b(), tp = A.b(), v = A.b(), lp = A.b(), u = A.b(), xs = [A.b(), A.b(), A.b(), A.b()], ys = [A.b(), A.b(), A.b(), A.b()];
+    A.op('SAMPLE');
+    A.op('BK', dl, N); A.op('DTAP', tp, dl, 0);
+    for (let i = 0; i < 4; ++i) { // (y = c (x - y') + x'; x' = x: the first the fraction, the rest dispersing)
+      const x = i ? ys[i - 1] : tp;
+      A.op('BSUB', u, x, ys[i]); A.op('BMULK', u, u, i ? a : eta); A.op('BADD', ys[i], u, xs[i]); A.op('BMOV', xs[i], x);
+    }
+    A.op('BMULK', u, lp, aK); A.op('BMOV', lp, ys[3]); A.op('BMULK', v, ys[3], bK); A.op('BADD', v, v, u); A.op('BMULK', v, v, R); A.op('BADD', v, v, 0); A.op('DWRITE', 0, v);
+    A.op('END');
+    A.op('BMULK', 0, v, og); A.op('BMOV', 1, 0);
+    return [0.06];
+  }, 4));
+
+// SMOOTHER: dynamic smoothing: two one-poles in a row whose cutoff rises with how fast the signal moves (the difference of
+// the two, the band), so a slow wander is smoothed hard and a jump followed at once
+OWN.push(prog('SMOOTHER', 'A low-pass that opens as the signal moves fast: noise and fizz smoothed, jumps kept. P1 BASE (2 HZ .. 2 KHZ), P2 SENSE, P3 MIX, P4 LEVEL.',
+  ['BASE', 'SENSE', 'MIX', 'LEVEL'], [40, 50, 100, 70], A => {
+    const fc = kexpRange(A, P1, 2, 2000), g0 = A.k(), sense = kexpRange(A, P2, 1, 1001), lvl = kline(A, P4, 0, 1.4);
+    A.op('KMULI', g0, fc, 0, 2 * Math.PI); A.op('KDIV', g0, g0, SR); A.op('KMIN', g0, g0, A.kc(1)); A.op('KADDI', sense, sense, 0, -1);
+    const l1 = [A.b(), A.b()], l2 = [A.b(), A.b()], g = A.b(), t = A.b();
+    A.op('SAMPLE');
+    for (const c of [0, 1]) {
+      A.op('BSUB', g, l1[c], l2[c]); A.op('BABS', g, g); A.op('BMULK', g, g, sense); A.op('BADDK', g, g, g0); A.op('BCLIP', g, g, 0, 1);
+      A.op('BSUB', t, c, l1[c]); A.op('BMUL', t, t, g); A.op('BADD', l1[c], l1[c], t);
+      A.op('BSUB', t, l1[c], l2[c]); A.op('BMUL', t, t, g); A.op('BADD', l2[c], l2[c], t);
+    }
+    A.op('END');
+    for (const c of [0, 1]) { A.op('BSUB', t, l2[c], c); A.op('BMULK', t, t, P3); A.op('BADD', c, c, t); A.op('BMULK', c, c, lvl); }
+  }, 4));
+
+// LINE ENHANCER: an adaptive filter (normalised LMS): four taps predict each sample from the four before it and learn from
+// their error a sample at a time. What can be predicted (tones) is the prediction; what cannot (noise) is the error. MODE
+// from the one to the other
+OWN.push(prog('LINE ENHANCER', 'An adaptive filter that learns to predict the track a sample at a time: the tones it can predict, or the noise it cannot. P1 SPEED, P2 MODE (TONES TO NOISE), P3 MIX, P4 LEVEL.',
+  ['SPEED', 'MODE', 'MIX', 'LEVEL'], [50, 0, 100, 70], A => {
+    const mu = kexpRange(A, P1, 0.002, 0.5), lvl = kline(A, P4, 0, 1.4);
+    A.op('BADD', 0, 0, 1); A.op('BMULI', 0, 0, 0, 0.5); // (the two sides as one)
+    const xs = [A.b(), A.b(), A.b(), A.b()], ws = [A.b(), A.b(), A.b(), A.b()], p = A.b(), y = A.b(), e = A.b(), t = A.b(), u = A.b();
+    A.op('SAMPLE');
+    A.op('BMUL', y, ws[0], xs[0]); for (let i = 1; i < 4; ++i) { A.op('BMUL', t, ws[i], xs[i]); A.op('BADD', y, y, t); }
+    A.op('BSUB', e, 0, y);
+    A.op('BMUL', t, 0, 0); A.op('BSUB', t, t, p); A.op('BMULI', t, t, 0, 0.002); A.op('BADD', p, p, t); // (the power, smoothed)
+    A.op('BMULI', t, p, 0, 4); A.op('BADDI', t, t, 0, 1e-4); A.op('BMULK', u, e, mu); A.op('BDIV', t, u, t);
+    for (let i = 0; i < 4; ++i) { A.op('BMUL', u, t, xs[i]); A.op('BADD', ws[i], ws[i], u); }
+    A.op('BMOV', xs[3], xs[2]); A.op('BMOV', xs[2], xs[1]); A.op('BMOV', xs[1], xs[0]); A.op('BMOV', xs[0], 0);
+    A.op('END');
+    A.op('BSUB', e, e, y); A.op('BMULK', e, e, P2); A.op('BADD', y, y, e); // (tones to noise)
+    A.op('BSUB', y, y, 0); A.op('BMULK', y, y, P3); A.op('BADD', 0, 0, y); A.op('BMULK', 0, 0, lvl); A.op('BMOV', 1, 0);
+  }, 4));
+
 // ---------------------------------------------------------------- written out
 const fileOf = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const fmt = p => '{' + Object.keys(p).filter(k => k !== 'code').map(k => JSON.stringify(k) + ': ' + JSON.stringify(p[k]).replace(/,/g, ', ')).join(', ') + ', "code": [\n' + p.code.map(c => '  ' + JSON.stringify(c).replace(/,/g, ', ')).join(',\n') + ']}\n';

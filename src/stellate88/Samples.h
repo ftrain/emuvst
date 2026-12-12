@@ -79,5 +79,9 @@ void resolveSamples(Song& s, const Bank& b);
 // (62.5) The song's moved loops (song.sampleLoops) put on its copy of the bank: a library sample of that name loops there.
 // Before resolveSamples, so CODEC and XFADE copy the moved loop.
 void applySampleLoops(const Song& s, Bank& b);
+// (49.6, spec 73) a program's impulses that name a sample, found in the library: a song's (resolveSamples) and one run
+// outside a song (the DESIGN page's, the tests' microRun) alike
+namespace mc { struct Prog; }
+void resolveImpulses(mc::Prog& p, const Bank& b);
 
 } // namespace s88

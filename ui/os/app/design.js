@@ -229,6 +229,14 @@ const FACTORY = [
       ['d3', 0, 'm34', 'a'], ['n4', 0, 'm34', 'b'], ['s34', 0, 'ns', 'in'], ['m34', 0, 'nm', 'in'], ['s12', 0, 'h1', 'a'], ['s34', 0, 'h1', 'b'],
       ['m12', 0, 'h2', 'a'], ['m34', 0, 'h2', 'b'], ['s12', 0, 'h3', 'a'], ['ns', 0, 'h3', 'b'], ['m12', 0, 'h4', 'a'], ['nm', 0, 'h4', 'b'],
       ['d1', 0, 'ol', 'a'], ['d3', 0, 'ol', 'b'], ['d2', 0, 'or', 'a'], ['d4', 0, 'or', 'b'], ['ol', 0, 'out', 'L'], ['or', 0, 'out', 'R']] },
+  // (spec 73) a vocoder from the bank's nodes: the track's sixteen bands' levels laid on the KEY's (no KEY: the track's own), spread
+  { name: 'BANK VOCODER', about: 'THE TRACK\'S BANDS\' LEVELS ON THE KEY\'S BANDS', knobs: ['RELEASE', 'SPREAD', 'LEVEL', 'P4'],
+    nodes: [['in', 'IN', 30, 150], ['out', 'OUT', 740, 150], ['key', 'KEY', 30, 300], ['sum', 'ADD', 130, 100], ['src', 'MIX', 250, 260], ['b1', 'BANK', 250, 100, { bands: 16, lo: 120, hi: 7200, q: 5, steep: 1 }],
+      ['e', 'ENVS', 370, 100, { rise: 2 }], ['b2', 'BANK', 370, 260, { bands: 16, lo: 120, hi: 7200, q: 5, steep: 1 }], ['x', 'TIMES', 490, 180], ['s', 'SPREAD', 610, 180],
+      ['g', 'GAIN', 650, 80], ['h', 'GAIN', 650, 280], ['rel', 'KNOB', 370, 20, { knob: 0, lo: 10, hi: 300, curve: 1 }], ['wid', 'KNOB', 490, 20, { knob: 1, lo: 0, hi: 1 }], ['lvl', 'KNOB', 610, 20, { knob: 2, lo: 0, hi: 4 }]],
+    wires: [['in', 'L', 'sum', 'a'], ['in', 'R', 'sum', 'b'], ['sum', 0, 'b1', 'in'], ['b1', 0, 'e', 'bands'], ['rel', 0, 'e', 'fall'], ['sum', 0, 'src', 'a'], ['key', 'key', 'src', 'b'], ['key', 'on', 'src', 'x'],
+      ['src', 0, 'b2', 'in'], ['e', 0, 'x', 'a'], ['b2', 0, 'x', 'b'], ['x', 0, 's', 'bands'], ['wid', 0, 's', 'width'], ['s', 'L', 'g', 'in'], ['s', 'R', 'h', 'in'],
+      ['lvl', 0, 'g', 'amt'], ['lvl', 0, 'h', 'amt'], ['g', 0, 'out', 'L'], ['h', 0, 'out', 'R']] },
 ];
 A.DESIGN_FACTORY = FACTORY;
 /** @type {(f: typeof FACTORY[number]) => MicroGraph} */
@@ -316,7 +324,7 @@ const okPatch = (/** @type {CommandCtx} */ c) => !!graphOf(c.s, U.design.prog);
 const NO_PATCH = 'Hand-written: no patch';
 const okNode = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => !!nodeOf(graphOf(c.s, U.design.prog), String(a.id));
 const someNode = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r, /** @type {(n: MicroNode) => boolean} */ f = () => true) => { const g = graphOf(c.s, U.design.prog); const ns = g ? g.nodes.filter(f) : []; return ns.length ? ns[rnd(r, ns.length)] : null; };
-const nodeTypesOf = (tool = toolNow()) => Object.keys(kitOf(tool).NODES).filter(t => t !== 'IN' && t !== 'OUT' && t !== 'MAKE' && t !== 'BLOCK' && !(tool === 'VOICE' && (t === 'NATIVE' || kitOf(tool).NODES[t].group === 'SPECTRAL')) && !(tool !== 'VOICE' && (t === 'GATE' || t === 'VELOCITY'))); // (a key only a voice has)
+const nodeTypesOf = (tool = toolNow()) => Object.keys(kitOf(tool).NODES).filter(t => t !== 'IN' && t !== 'OUT' && t !== 'MAKE' && t !== 'BLOCK' && !(tool === 'VOICE' && (t === 'NATIVE' || t === 'FEEDBACK' || ['SPECTRAL', 'BANK', 'RATE'].includes(kitOf(tool).NODES[t].group))) && !(tool !== 'VOICE' && (t === 'GATE' || t === 'VELOCITY'))); // (a key only a voice has)
 A.designNodeTypes = () => nodeTypesOf();
 // ---- your BLOCKS (roadmap 4, spec 51): a sound design (MUSIC EFFECT or VOICE) saved as one ('blocks' presets: { name,
 // about, graph }), added to any sound design as a BLOCK node carrying the design whole (S88Micro.flatten opens it)

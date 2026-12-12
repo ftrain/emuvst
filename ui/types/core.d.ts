@@ -639,7 +639,7 @@ interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]
   /** (49, VOICE DESIGN) a voice design's DSP-88 program, run over a cycle to print its wave (code stays empty) */
   wave?: { mc: number; name: string; lines: number[]; init: number[]; code: (string | number)[][] } }
 /** a node type: its sockets, its params [name, default, min, max], its group, a line about it */
-interface MicroNodeType { group: string; ins: [string, 'a' | 'c' | 's'][]; outs: [string, 'a' | 'c' | 's'][]; params: [string, number, number, number][]; about: string }
+interface MicroNodeType { group: string; ins: [string, 'a' | 'c' | 's' | 'v'][]; outs: [string, 'a' | 'c' | 's' | 'v'][]; params: [string, number, number, number][]; about: string }
 interface S88MicroApi {
   VERSION: number; CHUNK: number; NBUF: number; NK: number; NK1: number; NK3: number; nkOf(version: number): number; KIN: number; KP5: number; NKNOB: number; isInput(k: number): boolean; kName(k: number): string; linePrice(secs: number): number; blockAccess(ins: number[]): { rd: number[]; wr: number[] }; MAXLIVE: number; REGION_STEP: number; LINE_FREE: number; NBQ: number; NLINE: number; LINE_SECS: number; NTAB: number; TAB_POINTS: number; MAXCODE: number; CAPACITY: number;
   OPS: (string | number)[][]; INPUTS: string[]; NODES: Record<string, MicroNodeType>; NNAT: number;

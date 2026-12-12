@@ -72,7 +72,7 @@ const ib = (id, args, get, extra) => Object.assign({ cmd: id, args, get, set: (/
 
 // lanes and routes that address an insert by its place ('INSERT 2 P3'): when inserts move, they follow (a new
 // number), and those of an insert that leaves the track go: its routes with it to the other track, its lanes away
-const INS_RE = /^INSERT (\d) (P\d|MIX)$/;
+const INS_RE = /^INSERT (\d) (P\d+|MIX)$/;
 const MAX_INS = 3; // a track's insert slots: INSERT 1..3 are the destinations there are (Dests.cpp, M.DESTS)
 /** @param {Song} s @param {number} t @param {(n: number) => number} map0 */
 function remapRefs(s, t, map0) {

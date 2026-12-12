@@ -16,8 +16,8 @@ const mang = () => A.designTool() === 'MANGLER'; // (MANGLER DESIGN: notes, sect
 V.add({ key: 'design', name: 'DESIGN', icon: 'pencil', tip: 'Effects, mangles, voices, scripts', draw });
 
 const LEFT = 196, RIGHT = 236, NW = 96, TH = 14, ROW = 12; // the columns; a node's width, its title, a socket's row
-const AUDIO = 'amber', CTRL = 't4', SPEC = 't5'; // (49.6: a spectrum's cable)
-const kindCol = (/** @type {string} */ k) => k === 'a' ? AUDIO : k === 's' ? SPEC : CTRL;
+const AUDIO = 'amber', CTRL = 't4', SPEC = 't5', BANDS = 't2'; // (49.6: a spectrum's cable; spec 73: a bank's)
+const kindCol = (/** @type {string} */ k) => k === 'a' ? AUDIO : k === 's' ? SPEC : k === 'v' ? BANDS : CTRL;
 const pan = { prog: -1, x: 0, y: 0 }; // (the board's view: where it is panned to, for the design shown)
 /** a node's box at the patch's origin: its height from its sockets
  * @param {MicroNode} n */

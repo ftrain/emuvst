@@ -52,12 +52,12 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 
 ## Microcode
 
-- **No board nodes for the newer instructions** (BSIDE, BCLOCK, the vectors, DLOOP, BUP/BDOWN, TREAD, the frame
-  ops' details). CHAOS VOCODER is hand-assembled, 6 instructions under the limit. Close: nodes for each, and the
-  vocoder rebuilt from them.
-- **A CONV whose impulse is a sample plays silence outside a song** (resolveSamples). Close: resolve from the
-  library outside a song too.
-- **Factory designs not written: OTA, FUZZ (2x), FOLD.** Close: write them.
+- **No board nodes for the newer instructions.** Done (spec 73): CLOCK, FEEDBACK, UP/DOWN, TABLE and the band
+  bank (BANK, ENVS, TIMES, TURN, SUM, SPREAD, BAND); BANK VOCODER built from them. Left: CHAOS VOCODER stays
+  hand-assembled (its per-band maps are scalar arithmetic); the FFT nodes' finer settings.
+- **A CONV whose impulse is a sample plays silence outside a song.** Done (spec 73: resolveImpulses, microRun).
+- **Factory designs not written: OTA, FUZZ (2x), FOLD.** Done (spec 73: OTA FILTER, FUZZ 2X, FOLDER).
+- **Routes and lanes stopped at a USER insert's fourth knob.** Done (spec 73: INSERT n P5..P16).
 - **The DELAY timed by a knob reads the knob before it is computed** (micro.js): TAPE DELAY's TIME is wrong.
   Being fixed in the current merge.
 - **Frame ops priced under their measured cost** (FFT, IFFT at 2048; CURVE, FREEZE, ROBOT). Being fixed in the
@@ -82,8 +82,10 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 ## Library ports
 
 - **No insert presets for the seven new inserts** (they need loudness trims by s88level). Close: presets, levelled.
-- **The library items regions now allow** (1k done, spec 72; ZDF FILTER and PLUCKED STRING built): wave-digital
-  circuits, fractional-delay allpass and dispersion, dynamic smoothing, adaptive filters.
+- **The library items regions now allow.** Done (spec 73): ZDF LADDER, DIODE WDF (wave-digital), DIFFUSER (short
+  combs and allpasses), STIFF STRING (fractional-delay allpass, dispersion), SMOOTHER (dynamic smoothing), LINE
+  ENHANCER (LMS). Left of 1o: any-order Butterworth and elliptic, crossovers as blocks, ambisonics, look-ahead dynamics.
+- **1q, any rate per region**: UP/DOWN are twice the rate only; x4, x8, /2, /4 not built.
 
 ## Names and words
 

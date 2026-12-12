@@ -18,6 +18,7 @@ interface S88AppApi {
   routeAmountText(m: Route): string; // (mod.js)
   /** the routes of the track's sound that move a destination: [route, its slot] */
   routesTo(dest: ModDest): [Route, number][]; // (mod.js)
+  destShown(id: string, t?: number): boolean; // (mod.js, spec 73)
   driverParts: {
     clamp(v: number, a: number, b: number): number; TABS: DriverTab[]; TNAME: string[]; TTIP: string[]; TCOL: string[]; RATES: string[]; OPN: string[];
     table(): DriverTable; DRIVES: Record<number, string[]>; drivable(pt: Partial<Patch>, tab: number, k: number): boolean; patchOf(c: CommandCtx): Partial<Patch>;
