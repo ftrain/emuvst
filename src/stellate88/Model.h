@@ -765,7 +765,7 @@ struct Song {
     int nGroups = 0;
     int outOf(const Track& t) const { return t.out >= 1 && t.out <= nGroups ? t.out : 0; } // a GROUP the song has, else 0
     int fxOrder[numFx] = { 0, 1, 2 }; // the chain (section 3.1): the slots in order, each feeding the next by its feed
-    int fxPin = 0;                    // the order was set by hand (the screen and the composer keep the reverbs last otherwise)
+    int fxPin = 0;                    // the order was set by hand (a slot moved, REVERB LAST); nothing re-orders it on its own
     float master = 85;
     std::vector<Scene> scenes;
     std::vector<Section> sections;

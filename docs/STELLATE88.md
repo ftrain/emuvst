@@ -272,24 +272,32 @@ echo goes through the echo and on into the reverb after it. The engine (Process.
 adds each one's output into the next one's input with the feed ramped across the block, and then adds every slot's return
 into the mix in slot order (A, B, C), as it always did: with no feed, any order is the same sum, bit for bit.
 
-- **Reverbs last.** HALL, PLATE, ROOM, GATED, SHIMMER and REVERSE are reverbs (`isReverbFx`, `M.REVERB_FX`); the order
-  with them last is the others in their order, then the reverbs in theirs (`reverbLastOrder`, `M.fxReverbLast`). It is
-  applied unless the order was set by hand (`song.fxPin`): a new song (`M.initSong`: PING-PONG feeding the HALL 35, the
-  hall last), the band's builds, JOURNEYs and MORE LIKE (`B.chainFx`: a delay with a reverb after it feeds it 30; the
-  DSP-88 rev C), and on the screen a slot's type, a preset or INIT. Dragging a slot (or its arrows) sets the order and
-  pins it; REVERB LAST unpins and sorts.
-- **Old songs.** A song from before the chain has no `feed` (0) and no `fxOrder` (A B C) and loads as it was. Would
-  re-ordering an old song's slots change its sound? Not while its feeds are 0: the slots' inputs are the tracks' sends
-  alone, and the returns are added in slot order whatever the chain's order, so `s88fxchain` renders every demo song with
-  its slots re-ordered and gets the same samples, bit for bit. A screen edit of an old song's slot type sorts its reverbs
-  last for that reason without changing what it plays; a feed is only ever set by hand or by a new song. Every golden render
-  is unchanged.
+- **A, B, C, the reverb in C** (2026-12-12). Paul: *"We need to put effects in this order: A, B, C. With C defaulting to
+  the reverb."* The chain runs A B C unless it was set by hand, and every default puts the reverb in C, so it plays last
+  where it sits: a new song (`M.initSong`: PING-PONG in A feeding the HALL in C 35, B OFF; the screen's EMPTY SONG,
+  `A.INIT.song`: the dotted ECHO in A, ENSEMBLE in B, the HALL in C), the demo song, the band's builds, JOURNEYs and MORE
+  LIKE (the band writes its reverb, delay and colour in A, B, C and hands them over moved, `B.moveSlots(song,
+  B.BAND_SLOTS)`: the delay in A, the colour in B, the reverb in C, the sends, lanes and routes that name a slot with
+  them; then `B.chainFx`: a delay with a reverb after it feeds it 30; the DSP-88 rev C), and every demo song. Nothing
+  re-orders the chain on its own: a slot's type, a preset or INIT on the screen changes that slot alone. Dragging a slot
+  (or its arrows) sets the order (`song.fxOrder`, `song.fxPin` marks it as set by hand); REVERB LAST, pressed, puts the
+  reverbs last (HALL, PLATE, ROOM, GATED, SHIMMER, REVERSE and SPRING: `isReverbFx`, `M.REVERB_FX`; the others in their
+  order, then the reverbs in theirs: `reverbLastOrder`, `M.fxReverbLast`), lit while they are. Until then (from
+  2026-12-06) the reverb sat in A and the order was sorted to put it last, so the chain read B C A.
+- **Old songs.** A song from before the chain has no `feed` (0) and no `fxOrder` (A B C) and loads as it was; one from
+  before 2026-12-12 keeps the order it saved (its reverb in A, the chain B C A). Would re-ordering an old song's slots
+  change its sound? Not while its feeds are 0: the slots' inputs are the tracks' sends alone, and the returns are added
+  in slot order whatever the chain's order, so `s88fxchain` renders every demo song with its slots re-ordered and gets
+  the same samples, bit for bit. Moving the demo songs' reverbs from A to C (their sends with them) changes only the
+  order the three returns are added in: added in the old order the songs render as before, bit for bit; added A B C the
+  goldens moved by that rounding carried through the master (at most -56 dBFS a sample). CHANT + BEAT's TAPE ECHO now
+  feeds the SHIMMER in B before the HALL in C (it fed the HALL).
 - **FEED A, FEED B, FEED C** are destinations (TRACK/MIX, appended after the pads so every index before holds): a route or
   a lane on any track moves the song's feed (the moves of several tracks add). The status says the feeds as heard
   (`feedNow`).
 - **The screen** (MIX, both screens): the three EFFECT panels in the chain's order, each still named for its slot and
   colour, a feed arrow and a FEED bar between each and the next (none after the last), drag a panel's title (or its up
-  and down arrows) to reorder, and a CHAIN row: REVERB LAST, the DSP-88 revision, the DSP-88's load. LO-RES: the chain in
+  and down arrows) to reorder, and a CHAIN row: REVERB LAST (pressed: the reverbs last), the DSP-88 revision, the DSP-88's load. LO-RES: the chain in
   one row with up and down, the feed under it, the same CHAIN controls. No knobs anywhere.
 - **SMART MIX** reckons the sends with the feeds' reach (`fxReach`, `fxReturnPower` in Model.h: a send into slot k reaches
   slot j by the product of the feeds' squares between them), its only change (two lines in SmartMix.cpp); with no feeds it
@@ -1957,7 +1965,7 @@ the genre's name or family; none: the producer's rules alone). Each profile:
 ```
 { id, match, src ('ours' or the Stellate rule it follows), note,
   roleDb: { drums, bass, keys, pad, lead, voice },     // dB against the role's own level; also roleTargetsDb (SMART MIX)
-  drums: { space: 'HALL'|'ROOM'|'GATED'|'PLATE', size, preDelay, send,   // their own space on send C, how much they send
+  drums: { space: 'HALL'|'ROOM'|'GATED'|'PLATE', size, preDelay, send,   // their own space on send B, how much they send
            parallel, punch, tape,                       // COMPRESSOR's parallel mix, TRANSIENT's attack, tape (crusher)
            width, toms, cymbals },                      // the kit's spread (x), the toms' and cymbals' prominence (dB)
   space: { reverb: { type, p, ret }, delay: { type, div, p, ret } | null, wet: { bass, keys, pad, lead, voice } },
@@ -1968,7 +1976,7 @@ Profiles: POST-ROCK (huge drums in a hall, guitars and drums up front, the voice
 guitars into a shimmer, the voice buried: ours with Stellate's WASH amp), 80S POP (a GATED drum room, punchy compressed
 drums, the voice forward: ours), HIP-HOP (kick and bass dominant, dry crushed drums, tape: Stellate's boom bap master
 words + ours), AMBIENT (pads forward, drums small and far: Stellate's drift + ours), JAZZ (natural, little processing:
-Stellate's jazz master words + ours). Send C becomes the drums' space where a profile applies; the density budget
+Stellate's jazz master words + ours). Send B becomes the drums' space where a profile applies; the density budget
 leaves a profiled genre's space as designed. Post-rock and shoegaze bands play a pick bass and a clean guitar or a
 shoegaze wall rather than an upright and strings.
 
@@ -3029,7 +3037,7 @@ to use the machine (tools/make_songs.js `river`, then `riverPost` after the engi
   pitch (its pitch centre, measured: 142.1 Hz, C#3 and 43 cents). Now it is a strike: decay 1.5 s to nothing inside its
   length, 6 dB lower, a 12 dB high-pass at about 120 Hz under the bass, tuned 57 cents up to D, the song's root. It
   plays a step at phrase starts only: the intro's first bar every other loop (a SUB), the end of a build, the fills, the
-  last hit; there SEND A is thrown up for a beat (a lane) so it blooms in the hall behind the band. The kits' sampled pads
+  last hit; there SEND C is thrown up for a beat (a lane) so it blooms in the hall behind the band. The kits' sampled pads
   whose recordings stop before they die away (GONG, CYMBAL, ORCH HAT: `SHOT_DECAY` in tools/make_presets.js) decay inside
   their length the same way. SMART MIX reads a sample's loudest 400 ms and its operator's envelope, bounded by the
   sample's length, so its figure for the old gong (2 s at full level) was what played; with the decay it follows the decay.
@@ -3043,11 +3051,11 @@ to use the machine (tools/make_songs.js `river`, then `riverPost` after the engi
 - **PAD**: the cube on one voice, not a unison of four (the budget's choice); its TABLE Y lane closes the filter over the
   swell; EQ out of the bass's way.
 - **TEXTURE + RISER**: the drips, and in the builds (where the drips rest) sound 1, the RISER, its CUTOFF opening.
-- **LEAD**: echo throws at the hook's phrase ends (SEND B), the high hook a little brighter as it goes.
+- **LEAD**: echo throws at the hook's phrase ends (SEND A), the high hook a little brighter as it goes.
 - **SINGER + GATE PAD**: the singer, and from the breakdown to the peak (where the singer rests) sound 1, the gated
   SUPERSAW (three and three saws, not seven and five; its release under the gate's: the budget's choice). The TRANCE GATE
   is the track's first insert, its mix 0 except where the gated chords play (an INSERT 1 MIX lane), with the gated
-  pad's sends there (SEND A, SEND B lanes); VOCAL LEVEL after it.
+  pad's sends there (SEND C, SEND A lanes); VOCAL LEVEL after it.
 - **CHOIR**: three singers, not four (the budget's choice); the breakdown's ooh swells and falls (a LEVEL lane from the
   track's own level); VOCAL LEVEL; a little air.
 
@@ -4539,7 +4547,7 @@ bus (Fx.cpp): the same code either way. Memory in `prepare()`; `process()` does 
   gooseneck, a spring's coil, a horn over its cabinet, a wah pedal, a swelling wave, a bulb, a mouth, an S struck
   through, the ring modulator's sign, four push buttons, a cassette, a tuning fork, a handset. HI-RES's pickers show them (LO-RES's only an icon with its 24 drawing).
 - **The band** (ui/stellate.js `fxPackSong`, in `B.build` after the layers, before the chain and the budget): a
-  DE-ESSER first on every singer; dub a SPRING on slot A and TAPE on the chords; surf a SPRING slot, a short tank
+  DE-ESSER first on every singer; dub a SPRING on slot C and TAPE on the chords; surf a SPRING slot, a short tank
   and a TREMOLO on the guitar; funk an auto-WAH on the chords and a slapped bass; a HARMONIZER on trance's lead (a
   fifth) and pop's (a third in the key), never a singer's; a ROTARY on a gospel (FAST) or jazz (SLOW) organ; a
   VOCODER on synth-pop and electro chords, its key the singer, else the drums; an EXCITER on the lead and the chords
