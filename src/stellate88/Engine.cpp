@@ -76,6 +76,9 @@ void Engine::prepare(double rate, int block) {
     keyPadBuf.assign(size_t(numTracks * 8 * maxBlock), 0.f);
     keyScratch.assign(size_t(2 * maxBlock), 0.f);
     ownKey.assign(size_t(maxBlock), 0.f);
+    busP.assign(size_t(numTracks * maxBlock), 0.f); // ---- CHIP (63.1): the CONSOLE bus
+    busT.assign(size_t(numTracks * maxBlock), 0.f);
+    for (auto& d : busDc) d[0] = d[1] = 0;
     pdcSendBuf.assign(size_t(numGroups * numFx * 2 * maxBlock), 0.f); // ---- PDC (section 69)
     pdcKeyBuf.assign(size_t(2 * maxBlock), 0.f);
     {
@@ -740,7 +743,7 @@ void Engine::deskMasks() {
     for (int g = 0; g < S.nGroups; ++g) for (int k = 0; k < S.groups[size_t(g)].nInserts; ++k) key(S.groups[size_t(g)].inserts[size_t(k)]);
 }
 
-void Engine::renderTrackVoices(int t, int i0, int i1) {
+void Engine::renderTrackVoices(int t, int i0, int i1, bool tail) {
     bool any = false;
     const int padRoute = cur->song.tracks[size_t(t)].mode == MODE_DRUMS ? padSplit[t] | padKeyMask[t] : 0; // (section 35)
     int padAny = 0;
@@ -823,6 +826,11 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
         }
         if (convMode[t] != DAC_CLEAN) padConvs[t][p].process(pL, pL + maxBlock, i0, i1, live);
     }
+    if (tail) trackTail(t, i0, i1, any);
+    else trackAny[t] = trackAny[t] || any;
+}
+
+void Engine::trackTail(int t, int i0, int i1, bool any) {
     // rev B: the voices' DC blocker (a one-pole high-pass at 5 Hz: PD, ring, FM feedback and the AND-ed waves
     // carry DC), run while anything sounds and until its own tail is gone
     TrackRt& rt = trk[size_t(t)];

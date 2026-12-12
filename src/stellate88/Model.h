@@ -601,6 +601,7 @@ struct Track {
     // MIDI out (section 60): the port its notes go to (0 none, 1..4: A..D), on a channel; LOCAL off, it sounds no voice
     int midiPort = 0, midiOutCh = 1;
     bool midiLocal = true;
+    bool console = false; // CHIP (63.1): on the CONSOLE bus, its chip voices mixed with the other tracks' there
     int dac = -1; // the track's own converter (DAC_*), or -1: the song's (machine.dac)
     int para = PARA_OFF, paraTrig = PT_ANY; // PARAPHONIC (section 65): a POLY track's voicing, its trigger
     PlaceSettings place;                    // PLACE (section 67): where it sits around the listener

@@ -45,10 +45,10 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 
 ## CHIP
 
-- **The console mix is across one sound's operators, not across tracks.** Close: a CONSOLE bus a track can join.
-- **Noise is clocked from the note, not a period table.** Close: the noise period tables of each style.
-- **The stepped triangle and wave RAM are not band-limited.** Close: an option (off by default: the alias is the
-  sound) using minBLEP steps.
+- ~~**The console mix is across one sound's operators, not across tracks.** Close: a CONSOLE bus a track can join.~~ Done (63.1)
+- ~~**Noise is clocked from the note, not a period table.** Close: the noise period tables of each style.~~ Done (63.2)
+- ~~**The stepped triangle and wave RAM are not band-limited.** Close: an option (off by default: the alias is the
+  sound) using minBLEP steps.~~ Done (63.3)
 
 ## Microcode
 

@@ -9098,7 +9098,7 @@ four operators played as the 8-bit and 16-bit chips played them. It sits beside 
 one sound; the driver's tables tick first. Code: Chip.h/Chip.cpp (the data, the tables, the period register, the
 mix), ChipVoice.h (the voice side, run from Synth.cpp), `M.chip` in model.js (the same maths for the screens).
 
-**The data.** `chip: {rate, sync, voice[4], clock, mix, buzz, ratio, sq, semi, wram, arp, pitch, vol, duty, noise}`.
+**The data.** `chip: {rate, sync, voice[4], clock, mix, buzz, ratio, sq, semi, blep, wram, arp, pitch, vol, duty, noise}`.
 `rate`: 0 = 50 ticks a second, 1 = 60, 2 = 100, 3 = 200, 4 = with the tempo (`sync` ticks a sixteenth, 1..48).
 A table is `{v: [..64 values], loop, rel, mode}`, loop and rel -1 for none:
 
@@ -9153,6 +9153,40 @@ Tests: tests/s88chip.cpp (ctest s88chip: tick timing at 50, 60 and with the temp
 the duties measured, the 4-bit levels 3 dB apart, the short noise repeating at 93 steps and the long not, the
 buzzer's period at ratios 1, 2 and 0.5, the period registers' pitches, the console mix), tests/chip.test.mjs (the
 same cases, tests/chip_cases.json, in model.js: the screens and the engine agree), tests/ui (`chip:`, both screens).
+
+### 63.1 The CONSOLE bus (2026-12-12)
+
+A track joins the bus (`console: 1` on the track; CHIP's BUS, HI-RES and LO-RES VOICES; command `chip.bus`). Its
+voices whose sound mixes CONSOLE put what goes into the console's two DACs (the pulse DAC's input; the triangle-noise
+DAC's, weighted tri / 8227 + noise / 12241) into the bus at the voice's level (velocity, the patch's level, the VOL
+macro: the volume register), not through their own mixer. Each span, once every track's voices have run
+(`Engine::renderSpan`, then `consoleBus`), the inputs are summed across the bus, each DAC's curve applied once, and each
+track given the part of each DAC's output its own input made, then its own 20 Hz high-pass, before its DC blocker and
+converter. So a loud chord on one track squeezes the others and the noise ducks the triangle across tracks, while each
+track keeps its strip, inserts and sends. On the bus a sound's chip voices skip its filter, drive and crush (the
+console had none); its other operators play as ever; a split pad stays off the bus. With no track on it, nothing
+changes (the tracks render whole in turn, as before).
+
+### 63.2 The noise on its chip's period table (2026-12-12)
+
+With a period register (CLOCK not FREE) the noise's LFSR steps at the nearest, in pitch, of the rates its chip's noise
+could make (`chipNoiseHz`, `M.chip.noiseHz`): the 8-bit console's sixteen periods (4 to 4068 cycles at 1.79 MHz); the
+buzzer chip's 5-bit period (2 MHz / 16 / 1..31); the handheld's 524288 Hz / r / 2^(s+1) (r 0.5 or 1..7, s 0..13); the
+four-voice PSG's three (3.58 MHz / 32 / 16, 32, 64). The rate asked is the note's (after its own register) times 32,
+or 93 for the short loop, so the note still picks the period. FREE: clocked from the note, as before.
+
+### 63.3 BLEP: the stepped triangle and wave RAM band-limited (2026-12-12)
+
+`blep: 1` on the chip (CHIP's BLEP, off by default: the alias is the sound). Each of the 32 steps a cycle of a TRI or a
+WAVE voice is put in as a minimum-phase band-limited step (`chipMinBlep`: a 16-zero-crossing Blackman-windowed sinc
+made minimum phase through its real cepstrum and summed, 32 points a sample over 32 samples; no ringing before a step):
+its correction over the next 32 samples goes into a ring each chip voice keeps, at the step's place within the
+sample. The console mix gets the corrected levels too. Off, the steps are as the chips made them, sample for sample.
+
+Tests (s88chip): the noise tables against tests/chip_cases.json (and tests/chip.test.mjs, the screen's copy); the short
+loop's period on the 11-bit register's table; two tracks on the bus squeezed as one sound's mixer squeezes two pulses,
+one on it as loud as its own, each track its share; the triangle's alias at 1234.5 Hz -68 dB with BLEP, -24 dB
+without; BLEP off the same samples. tests/ui `chip:` (BLEP and BUS on both screens). s88golden unchanged.
 
 ## 64. MSEG: an envelope drawn as points (2026-12-12)
 

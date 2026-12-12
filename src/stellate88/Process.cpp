@@ -343,16 +343,56 @@ double Engine::keyPitch(int t, double n) const {
 
 void Engine::renderSpan(int i0, int i1) {
     if (i1 <= i0 || notesOnly) return;
+    // CHIP (63.1): with tracks on the CONSOLE bus, every track's voices first, then the bus's one mixer, then each
+    // track's DC blocker and converter (without, each track whole in turn, as ever)
+    bool bus = false;
+    for (int t = 0; t < cur->song.nTracks && !bus; ++t) bus = cur->song.tracks[size_t(t)].console && cur->song.tracks[size_t(t)].mode != MODE_AUDIO;
     for (int t = 0; t < cur->song.nTracks; ++t) {
         const double tq = profNowMs(); // (MEMORY's CPU: each track's voices)
+        trackAny[t] = false;
         if (cur->song.tracks[size_t(t)].mode == MODE_AUDIO) renderClips(t, i0, i1);
-        else if (!playing || trk[size_t(t)].nShp == 0) renderTrackVoices(t, i0, i1);
+        else if (!playing || trk[size_t(t)].nShp == 0) renderTrackVoices(t, i0, i1, !bus);
         // a shaped lane moves through its step: its value worked out each control block, from the step's place in time
-        else for (int i = i0; i < i1; i += eng::CTL) {
-            shapeLanes(t, spanP0 + i / spanSps);
-            renderTrackVoices(t, i, std::min(i1, i + eng::CTL));
+        else {
+            for (int i = i0; i < i1; i += eng::CTL) {
+                shapeLanes(t, spanP0 + i / spanSps);
+                renderTrackVoices(t, i, std::min(i1, i + eng::CTL), !bus);
+            }
         }
         prof.acc.voices[t] += profNowMs() - tq;
+    }
+    if (!bus) return;
+    consoleBus(i0, i1);
+    for (int t = 0; t < cur->song.nTracks; ++t) if (cur->song.tracks[size_t(t)].mode != MODE_AUDIO) trackTail(t, i0, i1, trackAny[t] || busAny[t]);
+}
+
+// CHIP (63.1): the CONSOLE bus. The tracks on it put their chip voices' DAC inputs in busP (the pulse DAC's) and busT
+// (the triangle-noise DAC's, weighted); summed, through the console's two non-linear DACs, and each track given the
+// part of each DAC's output its input made: a loud chord on one track squeezes the others, the noise ducks the
+// triangle across tracks, and each track still has its own strip. Then each track's own 20 Hz high-pass, as a voice's
+void Engine::consoleBus(int i0, int i1) {
+    const Song& S = cur->song;
+    const float k = float(1 - 2 * PI * 20 / sr);
+    for (int t = 0; t < numTracks; ++t) busAny[t] = false;
+    for (int i = i0; i < i1; ++i) {
+        float P = 0, T = 0;
+        for (int t = 0; t < S.nTracks; ++t) if (S.tracks[size_t(t)].console) { P += busP[size_t(t * maxBlock + i)]; T += busT[size_t(t * maxBlock + i)]; }
+        const float gp = P > 0 ? consolePulse(P) / P : 0.f, gt = T > 0 ? consoleTnd(T) / T : 0.f;
+        for (int t = 0; t < S.nTracks; ++t) {
+            if (!S.tracks[size_t(t)].console || S.tracks[size_t(t)].mode == MODE_AUDIO) continue;
+            float& p = busP[size_t(t * maxBlock + i)];
+            float& q = busT[size_t(t * maxBlock + i)];
+            const float y = (p * gp + q * gt) * 13.39f * 0.3f; // (as a voice's console mix, at its VCA's 0.3)
+            p = q = 0;
+            float* d = busDc[t];
+            const float hp = y - d[0] + d[1] * k;
+            d[0] = y;
+            d[1] = std::fabs(hp) < 1e-20f ? 0.f : hp;
+            if (d[1] != 0 || y != 0) busAny[t] = true;
+            float* L = &trackBuf[size_t(t * 2 * maxBlock)];
+            L[i] += d[1];
+            L[i + maxBlock] += d[1];
+        }
     }
 }
 

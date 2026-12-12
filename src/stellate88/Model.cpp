@@ -1338,6 +1338,7 @@ Song songFromJson(const Json& j0) {
         tr.midiPort = std::clamp(inum(tj, "midiPort", 0), 0, 4);
         tr.midiOutCh = std::clamp(inum(tj, "midiOutCh", t + 1), 1, 16);
         tr.midiLocal = inum(tj, "midiLocal", 1) != 0;
+        tr.console = inum(tj, "console", 0) != 0; // (63.1: the CONSOLE bus)
         tr.dac = dacFrom(tj["dac"], -1); // (missing, or SONG: the song's)
         { // PARAPHONIC (section 65): "para" OFF | PARA | DIVIDE (or 0..2), "paraTrig" ANY | FIRST; a POLY track's alone
             const Json& pj = tj["para"];

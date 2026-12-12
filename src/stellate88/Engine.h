@@ -318,7 +318,16 @@ public:
 private:
     Prof prof; // MEMORY's CPU (Prof.h)
     // Engine.cpp (the voices)
-    void renderTrackVoices(int t, int i0, int i1);
+    void renderTrackVoices(int t, int i0, int i1, bool tail = true);
+    void trackTail(int t, int i0, int i1, bool any); // (the voices' DC blocker and the track's converter, after its voices)
+    // ---- CHIP (63.1): the CONSOLE bus. The voices of its tracks put what goes into the console's two DACs here (each
+    // track's, numTracks * maxBlock), not through their own mix; consoleBus() runs the one mixer on their sum and gives
+    // each track its share, before the track's DC blocker and converter
+    std::vector<float> busP, busT;
+    float busDc[numTracks][2] = {};
+    bool busAny[numTracks] = {};
+    bool trackAny[numTracks] = {};
+    void consoleBus(int i0, int i1);
     void paraShared(int t, int i0, int i1); // PARAPHONIC (section 65): the shared filter and VCA
     // ---- the MXA-88 desk (section 35): which pads of each DRUMS track play into their own strips (split), and which
     // tracks and pads a COMPRESSOR or NOISE GATE listens to (keys), worked out each block
