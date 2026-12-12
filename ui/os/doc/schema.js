@@ -234,6 +234,10 @@ function build(M) {
       tape: num(0, 100, 20), limiter: bit(1), ceiling: num(-12, 0, -1), bits: int(4, 16, 16), dither: bit(1),
       eq: eqS }), // (section 35: the master EQ; missing: flat)
     video: nul(S.video), // the VSE-88 (section 43)
+    // KEY ZONES (section 59): the keys of MIDI in and the screen's keyboard sent to tracks: t the track, lo..hi the keys,
+    // ch the MIDI channel (0 any), tr semitones (a DRUMS track: its LOW key is pad 1), vlo..vhi the velocities it takes,
+    // pedal the sustain pedal reaches it. Missing or none: the input goes where it always went
+    zones: arr(obj({ t: int(0, 15, 0), lo: int(0, 127, 0), hi: int(0, 127, 127), ch: int(0, 16, 0), tr: int(-48, 48, 0), vlo: int(1, 127, 1), vhi: int(1, 127, 127), pedal: bit(1) }, { req: ['t'] }), 0, 8),
     groups: arr(S.group, 0, M.MAX_GROUPS || 2), // ---- the MXA-88 desk (section 35): the GROUP buses (missing: none)
     // DSP-88 TRANSITION (src/stellate88/Remix.h; its key from when it was the REMIX): names are stored; an index (host
     // automation) loads too. quant END: the pads' (up to the scene's end)

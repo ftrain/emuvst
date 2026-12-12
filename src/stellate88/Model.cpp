@@ -1409,6 +1409,20 @@ Song songFromJson(const Json& j0) {
             r.seed = uint32_t(rj["seed"].integer(1));
         }
     }
+    // ---- KEY ZONES (section 59; missing: none, the input where it always went)
+    s.nZones = 0;
+    for (const auto& zj : j["zones"].items()) {
+        if (!zj.isObject() || s.nZones >= maxZones) continue;
+        KeyZone& z = s.zones[size_t(s.nZones++)];
+        z.t = std::clamp(inum(zj, "t", 0), 0, numTracks - 1);
+        z.lo = std::clamp(inum(zj, "lo", 0), 0, 127);
+        z.hi = std::clamp(inum(zj, "hi", 127), 0, 127);
+        z.ch = std::clamp(inum(zj, "ch", 0), 0, 16);
+        z.tr = std::clamp(inum(zj, "tr", 0), -48, 48);
+        z.vlo = std::clamp(inum(zj, "vlo", 1), 1, 127);
+        z.vhi = std::clamp(inum(zj, "vhi", 127), 1, 127);
+        z.pedal = inum(zj, "pedal", 1) ? 1 : 0;
+    }
     s.expanded = j["machine"]["expanded"].integer(0) ? 1 : 0; // (song.machine, the machine's settings: section 22)
     // ---- the MXA-88 desk (section 35): the GROUP buses (missing: none)
     s.nGroups = 0;

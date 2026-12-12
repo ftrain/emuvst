@@ -667,6 +667,11 @@ struct GroupBus {
     int nInserts = 0;
     EqSettings eq;
 };
+// ---- KEY ZONES (section 59): the keys a track takes from MIDI in and the screen's keys. A zone sends the keys from lo
+// to hi (on channel ch, 0 any; struck between vlo and vhi) to track t, moved tr semitones (a DRUMS track: its LOW key is
+// pad 1); pedal: the sustain pedal reaches it. None (every song before): the input goes where it always went
+constexpr int maxZones = 8;
+struct KeyZone { int t = 0, lo = 0, hi = 127, ch = 0, tr = 0, vlo = 1, vhi = 127, pedal = 1; };
 struct Song {
     std::string name;
     std::vector<mc::Prog> micro; // the song's microcode programs (section 49): its USER inserts' (song.micro)
@@ -710,6 +715,8 @@ struct Song {
     MachineSettings machine;     // the converter (section 20)
     RemixSettings remix;         // ---- DSP-88 REMIX
     std::map<std::string, std::string> pron; // the song's own pronunciations: a word to ARPAbet (song.pron)
+    std::array<KeyZone, maxZones> zones; // KEY ZONES (section 59): the first nZones are the song's
+    int nZones = 0;
 };
 
 // Reads a song (any version; versions 1 and 2 migrated to 3 first), filling in the defaults.

@@ -456,3 +456,19 @@ interface S88AppApi {
   /** the sound a track is given for program p */
   gmPatch(p: number, from: Partial<Patch>): Patch | null;
 }
+interface S88AppApi {
+  /** KEY ZONES (os/app/zones.js, section 59): the song's zones (none: the input where it always went) */
+  zones(s?: Song): KeyZone[];
+  /** the zones a key down at vel on channel ch (0: the screen's, as channel 1) plays */
+  zonesOf(key: number, vel?: number, ch?: number): KeyZone[];
+  /** a zone's keys as read: 'C-1 TO G9' */
+  zoneKeys(z: KeyZone): string;
+  /** the ops that add a zone for track t: the whole keyboard, the keys above the top zone, or the top zone split */
+  zoneAddOps(s: Song, t: number): Op[];
+  /** LEARN: the key sets the zone end armed; false when none was */
+  zoneLearn(key: number): boolean;
+  /** each frame a surface shows the zones: a key the engine has seen since LEARN */
+  zonesPoll(): void;
+  /** a zone's channel choices (ALL, 1..16) and a track's (OFF, 1..16) */
+  ZONE_CH: string[]; TRACK_CH: string[];
+}

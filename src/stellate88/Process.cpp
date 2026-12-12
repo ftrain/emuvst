@@ -26,6 +26,8 @@ void Engine::runCommand(const Command& c) {
     // (36), as handleMidi maps them, so a pad's note is 36 + pad (and records pad)
     case Command::LiveNoteOn: liveNoteOn(c.a, screenNote(c.a, c.b), c.c); break;
     case Command::LiveNoteOff: liveNoteOff(c.a, screenNote(c.a, c.b), c.c); break;
+    // a key of the screen's keyboard (section 59): through the KEY ZONES, else on track a as before
+    case Command::KeyIn: if (cur != nullptr) { if (c.c > 0) keyDown(0, c.b, std::clamp(c.c, 1, 127), c.a); else keyUp(0, c.b, c.d, c.a); } break;
     case Command::Queue: queuePattern(c.a, c.b); break;
     case Command::SetCur:
         if (c.a >= 0 && c.a < numTracks) { trk[size_t(c.a)].cur = c.b; trk[size_t(c.a)].queued = -1; trk[size_t(c.a)].barDirty = true; }

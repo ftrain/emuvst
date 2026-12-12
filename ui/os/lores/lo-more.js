@@ -46,8 +46,8 @@ LO.add({ key: 'keys', name: 'KEYS', icon: 'piano', tab: 'more', hi: null, tip: '
     if (drum) LO.name2(id + '.n', c[0] + 2, y + 8, c[1] - 4, V.padShort(V.tr(), k), on ? 'ink' : 'g4');
     else K.elide(id + '.n', c[0] + 3, y + 8, c[1] - 6, M.noteName(n), on ? 'ink' : 'g4', 'small');
     K.region(c[0], y, c[1], hh, { id, cursor: 'finger', cmd: 'keys.play', tip: (drum ? 'Pad ' + (k + 1) : M.noteName(n)) + '. Lower on the pad is louder',
-      down: (mx, my) => { held[id] = n; C.exec('keys.play', { n, on: true, vel: clamp(Math.round(50 + (my - y) / hh * 77), 1, 127) }); },
-      up: () => { if (held[id] != null) { C.exec('keys.play', { n, on: false }); delete held[id]; } } });
+      down: (mx, my) => { held[id] = n; C.exec('keys.play', { n, on: true, vel: clamp(Math.round(50 + (my - y) / hh * 77), 1, 127), own: drum }); }, // (a drum track's pads are its own: no KEY ZONES)
+      up: () => { if (held[id] != null) { C.exec('keys.play', { n, on: false, own: drum }); delete held[id]; } } });
   }
   // the mod wheel: drag up and down
   const mx = x + w - mw, mh = (M.modWheel || 0) * (gh - 4);

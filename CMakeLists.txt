@@ -490,6 +490,9 @@ target_link_libraries(s88cmurules PRIVATE s88_engine)
 add_executable(s88padmute tests/s88padmute.cpp)
 target_link_libraries(s88padmute PRIVATE s88_engine)
 add_test(NAME s88padmute COMMAND s88padmute WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+add_executable(s88zones tests/s88zones.cpp)
+target_link_libraries(s88zones PRIVATE s88_engine)
+add_test(NAME s88zones COMMAND s88zones WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # the AUDIO track (roadmap 14.5, section 44): clips sample-exact on the grid, edits, effects rendered in, the recorder
 add_executable(s88audio tests/s88audio.cpp)

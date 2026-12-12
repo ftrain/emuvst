@@ -78,6 +78,7 @@ struct Command {
         SetMonitor,   // a: bit 0 MONO (section 35: the master folded to mono where it leaves, for listening; not the song's)
         AudioRec,     // section 44: a: the AUDIO track, b: punch in (bar), c: punch out (bar; -1 until stopped), d: count-in bars; pcm, cap (frames, stereo 16-bit)
         AudioRecStop, // the recording ends here (the transport plays on)
+        KeyIn,        // a key of the screen's keyboard (section 59): b the key, c its velocity (0: up), d the release velocity; a the track it plays without a zone
     } type = Play;
     int a = 0, b = 0, c = 0, d = 0;
     uint32_t u = 0;
@@ -191,6 +192,8 @@ public:
         return o > 0 ? o : cur != nullptr && cur->song.expanded ? poolExpanded : poolPeriod;
     }
     std::atomic<int> selected { 0 };
+    // the last key down (section 59, KEY ZONES' LEARN): its count << 12 | its source (0 the screen, 1..16 a MIDI channel) << 7 | the key
+    std::atomic<int> keySeen { 0 };
 
     // audio thread
     void setParam(int i, float v); // host parameter, applied over the song (and ends a ramp on it)
@@ -310,6 +313,16 @@ private:
     void runCommand(const Command& c);
     int screenNote(int t, int n) const; // a screen's live note: on a drum track, the pad a keyboard's note plays (36 + pad)
     void handleMidi(const MidiEvent& e);
+    // ---- KEY ZONES (section 59, Live.cpp): where a key goes. src 0 the screen's keys (as channel 1), 1..16 a MIDI
+    // channel. A key down is sent to the zones that take it, else where it went before zones (the tracks on its channel,
+    // the selected track; the screen's: track fallback); its key up goes where its key down went, whatever changed since
+    struct KeyRoute { uint8_t n = 0; int8_t t[maxZones + numTracks]; uint8_t note[maxZones + numTracks]; };
+    KeyRoute keyRoutes[17][128];
+    int channelTracks(int ch, int* out) const;      // the tracks a channel's messages reach without zones
+    void zoneRoute(int src, int key, int vel, KeyRoute& r) const;
+    void plainRoute(int src, int key, int fallback, KeyRoute& r) const;
+    void keyDown(int src, int key, int vel, int fallback = -1);
+    void keyUp(int src, int key, int rvel, int fallback = -1);
     // glideFrom: the pitch to glide from (a fractional note, tuned: Track::tuned), or < 0 for none
     void start(int t, int vi, int note, int vel, const Patch& P, bool drum, bool sayAll = false, int flags = 0, double glideFrom = -1);
     const Patch& primeVoice(Voice& v, const Patch& base, int t); // (Dests.h: a voice's moved copy as its note starts)

@@ -56,6 +56,10 @@ pages share is on `S88App` (A). HI-RES's `V` reads through to it, so the drawing
   chain (`fx.*`), the master (`mix.*`, `song.master`), SMART MIX. Shared: `A.mixCols` (the strips in order),
   `A.smartReport`, `A.smartItems`, `A.cutText`; `A.mixLo` for drawing.
 
+- `zones.js`: KEY ZONES (section 59): `song.zones`, the keys of MIDI in and of the screen's keyboard sent to tracks by
+  range, channel and velocity (`zone.*`), each track's MIDI channel (`track.midiCh`), Web MIDI (`midi.web`). Shared:
+  `A.zones`, `A.zonesOf(key, vel, ch)` (the zones a key plays), `A.zoneKeys`, `A.zoneAddOps`, `A.zoneLearn`, `A.zonesPoll`.
+
 The other pages' commands still sit beside their drawing in `hires/pages` and are moving here a page at a time (the
 root README says how).
 

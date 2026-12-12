@@ -82,7 +82,8 @@ song = {
          limiter: 1, ceiling: -1, bits: 16, dither: 1 },             // MXA-88 (section 12); every field optional (an old `arbiter` is ignored)
   machine: { expanded: 0, dac: 'CLEAN' },    // the EXPANDED card (section 22); the converter, CLEAN (the default) | PERIOD (the ISD-88's own) | 8-BIT (section 20)
   remix: { mode: 'STUTTER', length: '1 BAR', quant: 'END', mix: 100, target: -1, seed: 1,
-           slice: 'SHRINK', curve: 'EXP', amount: 50, edit: 'RANDOM' } // the TRANSITION (section 12; its key from when it was the REMIX)
+           slice: 'SHRINK', curve: 'EXP', amount: 50, edit: 'RANDOM' }, // the TRANSITION (section 12; its key from when it was the REMIX)
+  zones: [ { t, lo: 0, hi: 127, ch: 0, tr: 0, vlo: 1, vhi: 127, pedal: 1 } ]  // KEY ZONES (section 59), 0 to 8; none: as before
 }
 ```
 
@@ -93,7 +94,7 @@ track = {
   name, color (COLORS), mode: 0 POLY | 1 MONO | 3 DRUMS,     // (2 is not used: version 1's LEGATO)
   patch, kit: [8 patches] (DRUMS), lyric,
   level, pan, sends: [3], mute, solo,
-  patterns: [...], cur, div, groove, human, midiCh,
+  patterns: [...], cur, div, groove, human, midiCh,          // midiCh: 1..16 (0 none), what it hears where no zone takes a key (59)
   inserts: [ { type, p: [4 numbers 0..100], steps: 0xFFFF, mix: 100, mode: 0, on: 1 } ],  // 0 to 3, in series (section 3); a list param stores its index; FILTER's mode LOW BAND HIGH
                                                                                // an older song's single `insert` loads as [insert] (none if OFF)
   decay: 50,                                                                   // the DECAY macro (perform)
@@ -8287,3 +8288,80 @@ carry it.
 Tests: `tests/s88gm.cpp` (every program sounds; a few are in tune; the kit maps the GM notes; program changes; the
 card in, out and in again), `tests/gm_card.test.mjs` (the pack's hashes, the pack in the WebAssembly engine; with
 `GM_SF2` set, built again from the SoundFont and compared), `tests/ui/gm.js` (the commands on both screens).
+
+## 59. KEY ZONES: one keyboard, several sounds (2026-12-12)
+
+Paul: *"Think through MIDI input, especially splitting for timbrality. I'd like to attach voices to a range. Probably a
+panel."*
+
+### 59.1 Where a key went before
+
+- **MIDI in** (the plugin's host, a browser's Web MIDI, the native machine's IO-88) reaches `Engine::handleMidi` at its
+  sample in the block. A message on channel *c* goes to every track whose `midiCh` is *c* (track *n* is on channel *n*
+  when made), else, with `follow` on, to the selected track. A DRUMS track's pads are C1 up (36 + pad).
+- **The screen's keys** (the keyboard under the page, A to K, LO-RES's KEYS) played the selected track with
+  `liveNoteOn`, never through a channel.
+- One track a channel: a split or a layer meant a second keyboard, or the host's routing.
+
+### 59.2 The zones
+
+`song.zones`: up to eight. A zone sends the keys from **LOW** to **HIGH** (`lo`, `hi`, 0..127) on a **CHANNEL** (`ch`,
+0 ALL or 1..16), struck between **VEL LOW** and **VEL HIGH** (`vlo`, `vhi`), to a **TRACK** (`t`), moved by
+**TRANSPOSE** (`tr`, -48..48). On a DRUMS track the zone's LOW key is pad 1 (TRANSPOSE does nothing there), so a drum
+zone can sit anywhere on the keyboard. **PEDAL** (`pedal`, on when missing): the sustain pedal reaches the zone's
+track.
+
+- **A split**: zones side by side (BASS 0..59, LEAD 60..127). **A layer**: zones that overlap (LEAD and PAD both 60..127;
+  PAD from VEL LOW 100 comes in only when struck hard). **Channels**: a zone on channel 10 only takes that channel.
+- **A key no zone takes** goes where it went before (59.1): one zone for the bass leaves the rest of the keyboard on the
+  selected track. **No zones** (every song before): nothing changes.
+- **The screen's keys** play as channel 1 (a zone on ALL or 1 takes them); a key no zone takes plays the selected track,
+  as before. NOTES's own keys (hearing a row) play the track, never the zones.
+
+### 59.3 The engine
+
+`Live.cpp`: `keyDown(src, key, vel)` and `keyUp(src, key, rvel)`, src 0 the screen (the `keyIn` command, `C::KeyIn`),
+1..16 a MIDI channel. A key down asks the zones (`zoneRoute`), else the channel's tracks (`channelTracks`), and plays
+each target with `liveNoteOn`, so the track's mangles, its ARP and recording take it as they take any live note.
+
+- **Held keys**: where a key went down is kept (`keyRoutes[src][key]`), and its key up goes there, whatever the zones,
+  the tracks' channels or the selected track became in between: a key is never left hanging, and a key down before the
+  zones changed comes up on its old track. A key struck again (no key up between) lets go of the tracks it no longer
+  plays. ALL NOTES OFF (CC 123, 120) and the transport's ALL OFF forget them.
+- **The channel's messages**: the mod wheel, pitch bend, pressure, CC 5 and 65 (glide) and the pedal reach the tracks on
+  the channel and the tracks of the zones that listen on it; the pedal only those zones with PEDAL on (a track in both
+  is held by it). A key's own pressure goes where the key went. A program change: the tracks on the channel only, so a
+  zone never changes a GM program (58).
+- **Recording**: a key that plays three tracks records into each of the three (each in its own pattern, at its own
+  division), with its length when it comes up or the pedal lets it go.
+- **Sample-accurate**: in the plugin a zone's note starts at its MIDI event's sample; a browser's Web MIDI at the next
+  block, as before.
+- **LEARN**: the last key down, `count << 12 | src << 7 | key`, is in the status (`keyIn`), so the screen sees a key
+  from MIDI in.
+
+### 59.4 The page and the card
+
+- **HI-RES**: KEY ZONES (no tab; the keyboard's piano button under OCT opens it, lit when the song has zones; MIX's tab
+  is lit). The 128 keys with a lane a zone over them in its track's colour; a row a zone: TRACK, LOW and HIGH (typed, or
+  the piano button by each: the next key pressed, on the screen or from MIDI in), CHANNEL, TRANSPOSE, VEL LOW, VEL HIGH,
+  PEDAL, REMOVE; ADD ZONE (the first the whole keyboard for the selected track; then the keys above the top zone, or
+  the top zone split at middle C, so ADD ZONE on BASS then on LEAD is a split), NO ZONES, WEB MIDI (a browser: asks for
+  the computer's MIDI keyboards). Under them, each track's MIDI channel (OFF or 1..16). The keyboard under every page
+  colours a zone's keys along their bottom edge, lights a held key in its zone's track's colour, and a key's tooltip
+  names the tracks it plays.
+- **LO-RES**: ZONES, a card of MORE: the same rows, a zone at a time down the card.
+- Every change is one undo step. A track removed takes its zones with it; a track moved or duplicated, its zones
+  follow it (`ui/os/doc/edits.js`). LOW set past HIGH moves HIGH with it (and the other way; the velocities too).
+
+Commands: `zone.add`, `zone.remove`, `zone.clear`, `zone.track`, `zone.lo`, `zone.hi`, `zone.learn`, `zone.ch`,
+`zone.tr`, `zone.vlo`, `zone.vhi`, `zone.pedal`, `track.midiCh`, `midi.web`; `keys.play` and `keys.note` go through
+`keyIn` (`keys.play` with `own`: the track's own key).
+
+Tests: `tests/s88zones.cpp` (no zones as before; a split; a layer by velocity; a channel; a drum zone's pads; a key no
+zone takes; a key held while the zones come and go comes up where it went; the pedal by zone; the screen's keys;
+recording into each track; a note at its sample), `tests/ui/zones.js` (the page from the keyboard, a split by ADD
+ZONE, keyIn, LEARN from the screen and from MIDI in, the edits, undo, a track removed, the LO-RES card).
+
+Left: a zone's own sustain (now a track's, shared by its zones);
+MIDI out of the zones (the plugin produces no MIDI); a browser's Web MIDI still plays the track on channel 1, not the
+selected track, where no zone takes the key (59.1).
