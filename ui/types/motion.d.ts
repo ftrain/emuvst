@@ -18,7 +18,9 @@ interface S88MotionApi { [k: string]: any; render(sc: MotionScene, t: number, o?
 interface S88SolidApi { [k: string]: any }
 /** window.S88App.motion */
 interface MotionApp { [k: string]: any }
-interface Window { S88Motion: S88MotionApi; S88Solid: S88SolidApi }
+/** window.S88SolidLib (pure): SOLID's LIBRARY, its folders and items, a model brought in */
+interface S88SolidLibApi { [k: string]: any }
+interface Window { S88Motion: S88MotionApi; S88Solid: S88SolidApi; S88SolidLib: S88SolidLibApi }
 interface S88AppApi { motion: MotionApp }
 interface S88ScreenApi {
   /** the views of VID a program brings: its canvas and its panel, by the view's name */

@@ -98,10 +98,20 @@ module.exports = (H, assert) => {
     { const tl = H.hit('motion.timeline'); H.click(tl.x + tl.w / 2, tl.y + 3); H.frames(1); assert.strictEqual(MA.at(M.song), 16, 'the cursor at the middle of two bars'); }
     // SOLID: the same scene, the solids to add
     C.exec('vid.view', { value: vid.VIEWS.indexOf('SOLID') }); H.frames(1);
-    for (const kind of MO.SOLIDS) { const h = H.hit('motion.add.' + kind); assert(h, '+ ' + kind); H.click(h.x + 5, h.y + 5); H.frames(1); C.exec('motion.tab', { key: 'SHAPE' }); lints('SOLID with a ' + kind + ', THE SHAPE'); }
-    C.exec('motion.tab', { key: 'SCENE' }); lints('SOLID, THE SCENE, fourteen shapes'); assert(H.hit('motion.cost'), 'the cost is shown');
+    // the LIBRARY: a folder, a search, a tile clicked is one shape and one undo step; every built-in kind by solid.add
+    assert(H.hit('motion.lib') && H.hit('motion.import'), 'LIBRARY and IMPORT'); { const h = H.hit('motion.lib'); H.click(h.x + 5, h.y + 5); } H.frames(2);
+    assert(MA.ui(M.song).lib, 'the library is open'); lints('SOLID, the LIBRARY'); assert(H.hit('solid.find') && H.hit('solid.lib.item.0'), 'a search field and tiles');
+    for (let f = 0; f < MA.lib.FOLDERS.length; ++f) { C.exec('solid.folder', { value: f }); H.frames(2); assert(H.hit('solid.lib.item.0'), MA.lib.FOLDERS[f] + ': tiles'); }
+    lints('SOLID, the LIBRARY, a folder'); C.exec('solid.find', { value: 'horse' }); H.frames(1); assert(MA.libItems().length >= 1 && MA.libItems().every(it => /HORSE/.test((it.name + ' ' + it.tags).toUpperCase())), 'a search');
+    { const n0 = MA.scene(M.song).shapes.length, u0 = window.S88Doc.history.length, h = H.hit('solid.lib.item.0'); H.click(h.x + 5, h.y + 5); H.frames(1);
+      assert.strictEqual(MA.scene(M.song).shapes.length, n0 + 1, 'a tile added a shape'); assert.strictEqual(window.S88Doc.history.length, u0 + 1, 'one undo step');
+      const sh = MA.scene(M.song).shapes[n0]; assert(sh.kind === 'MODEL' && /HORSE/.test(sh.item), 'the item: ' + sh.kind + ' ' + sh.item); assert(!MA.ui(M.song).lib, 'the library closes'); }
+    for (const kind of MO.SOLIDS.filter(k => k !== 'MODEL')) { C.exec('solid.add', { kind }); H.frames(1); C.exec('motion.tab', { key: 'SHAPE' }); lints('SOLID with a ' + kind + ', THE SHAPE'); }
+    MA.importMesh('tri.obj', new TextEncoder().encode('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n')); H.frames(1);
+    assert.strictEqual(MA.scene(M.song).shapes.at(-1).kind, 'MODEL', 'an OBJ imported'); lints('SOLID, an imported mesh');
+    C.exec('motion.tab', { key: 'SCENE' }); lints('SOLID, THE SCENE, many shapes'); assert(H.hit('motion.cost'), 'the cost is shown');
     C.exec('motion.layer', { ch: 1 }); lints('MOTION, CHANNEL'); assert(H.hit('motion.layer.rotY') && H.hit('motion.home'), 'CHANNEL: its bars and RESET'); C.exec('motion.tab', { key: 'SCENE' });
-    assert.strictEqual(MA.scene(M.song).shapes.length, 14); C.exec('motion.remove'); C.exec('motion.scene', { value: 0 }); C.exec('vid.view', { value: 0 });
+    assert.strictEqual(MA.scene(M.song).shapes.length, MO.KINDS.length + MO.SOLIDS.length + 1); C.exec('motion.remove'); C.exec('motion.scene', { value: 0 }); C.exec('vid.view', { value: 0 });
   };
   // (Paul: "tons of call stacks messed up when I move sliders on the 3d tool": every bar of both views, both tabs, dragged
   // end to end and back; then every other VID view's, and PAINT's under each of its panels)
@@ -144,9 +154,17 @@ module.exports = (H, assert) => {
         for (const [v, id] of [['motion', 'lo.mo'], ['solid', 'lo.so']]) for (let pk = 0; pk < 5; ++pk) { C.exec('lo.view', { page: 'vid', v }); C.exec('motion.pick', { value: pk }); H.frames(1);
           for (let k = 0; k < 40; ++k) { K.overlaps.clear(); H.frames(1); K.overlapCheck().forEach(o => over.push(w + 'x' + h + ' ' + v + ': ' + o)); const st = U.lo.scr[id]; if (!st || st.y >= (st.max || 0)) break; LO.scrollBy(id, 60); }
           U.lo.scr[id] = { y: 0, v: 0, t: 0 }; }
+        // the LIBRARY, open: its folder, search and tiles
+        C.exec('lo.view', { page: 'vid', v: 'solid' }); C.exec('solid.lib', { on: 1 }); H.frames(1); let tiles = 0;
+        for (let k = 0; k < 40; ++k) { K.overlaps.clear(); H.frames(1); tiles += K.hits.filter(q => /^lo\.so\.lib\.\d+$/.test(q.id)).length; K.overlapCheck().forEach(o => over.push(w + 'x' + h + ' LIBRARY: ' + o)); const st = U.lo.scr['lo.so']; if (!st || st.y >= (st.max || 0)) break; LO.scrollBy('lo.so', 400); }
+        assert(tiles > 0, w + 'x' + h + ': library tiles'); U.lo.scr['lo.so'] = { y: 0, v: 0, t: 0 }; C.exec('solid.lib', { on: 0 });
         // CHANNEL: a channel moved whole, its bars (from a channel's MOVE)
         C.exec('motion.layer', { ch: 2 }); H.frames(1); K.overlaps.clear(); H.frames(1); K.overlapCheck().forEach(o => over.push(w + 'x' + h + ' CHANNEL: ' + o));
         assert(K.hits.some(q => q.cmd === 'vid.x' && q.args && q.args.ch === 2), 'CHANNEL: channel 3\'s X'); C.exec('motion.tab', { key: 'SCENE' }); }
+      // a tap on a library tile adds it
+      { C.exec('lo.view', { page: 'vid', v: 'solid' }); C.exec('solid.lib', { on: 1 }); H.frames(2); const n0 = MA.scene(M.song).shapes.length; let h = null;
+        for (let k = 0; k < 20 && !(h = K.hits.find(q => q.id === 'lo.so.lib.0')); ++k) { LO.scrollBy('lo.so', 60); H.frames(1); } assert(h, 'a tile to tap');
+        const [x, y] = H.center(h); H.down(x, y, touch); H.up(x, y, touch); H.frames(1); assert.strictEqual(MA.scene(M.song).shapes.length, n0 + 1, 'a tap added a solid'); }
       assert.deepStrictEqual(V.errors, [], 'a page threw');
       assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '" ' + l.need + '/' + l.have), [], 'the lints (overflow, bounds, the 26 px target)');
       assert.deepStrictEqual([...new Set(over)], [], 'controls that overlap');

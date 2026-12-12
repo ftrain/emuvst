@@ -52,6 +52,10 @@ pages share is on `S88App` (A). HI-RES's `V` reads through to it, so the drawing
   - `solid-core.js` (`S88Solid`): meshes (the primitives, a lathe, extruded letters, the teapot) made by the screen,
     and the chip's turning, lighting and filling written out (a depth buffer, FLAT, SMOOTH and WIRE shading down a
     row of the palette, with a dither)
+  - `solid-lib.js` (`S88SolidLib`): SOLID's LIBRARY, some six hundred solids in twelve folders, each made when first
+    wanted from a few numbers (hulls of point sets, their duals and stellations, turned profiles, tubes along curves,
+    extruded outlines, surfaces over grids, things built of those); a model brought in (OBJ, STL) read, thinned and
+    packed; thumbnails. `tests/solidlib.test.mjs` builds every item within the chip's limits
 - `mix.js`: MIX (sections 3 and 35): the inserts (`insert.*`), the sends, levels, pans, roles, the effects and their
   chain (`fx.*`), the master (`mix.*`, `song.master`), SMART MIX. Shared: `A.mixCols` (the strips in order),
   `A.smartReport`, `A.smartItems`, `A.cutText`; `A.mixLo` for drawing.

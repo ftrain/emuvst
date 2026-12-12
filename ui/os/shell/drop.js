@@ -6,7 +6,8 @@
 //   V.openFiles([{name, bytes: Uint8Array}]) -> {ok, kind: 'song' | 'sample' | 'none', text}
 //     the first song among them opens (a floppy PNG, or a song's .json), one undo step, as FILES's OPEN does;
 //     no song: a SoundFont, an SFZ (with its samples) or WAVs named by note become an instrument (ui/os/core/instrument.js);
-//     else audio files go to the sample importer; nothing usable: the status line says why, in words.
+//     else audio files go to the sample importer; else a 3D model (OBJ, STL) goes to SOLID's scene (os/app/motion.js);
+//     nothing usable: the status line says why, in words.
 //   V.dragOver(n) / V.dragEnd()   the highlight on and off (n: how many files are held, if the host knows)
 //   V.drawDrop()                  the highlight, over whatever the frame drew (HI-RES or LO-RES)
 // Loaded after main.js.
@@ -22,7 +23,7 @@ const isPNG = (/** @type {Uint8Array} */ b) => b.length > 8 && b[0] === 137 && b
 const isRIFF = (/** @type {Uint8Array} */ b) => b.length > 12 && b[0] === 82 && b[1] === 73 && b[2] === 70 && b[3] === 70 && b[8] === 87 && b[9] === 65 && b[10] === 86 && b[11] === 69; // RIFF....WAVE
 const firstChar = (/** @type {Uint8Array} */ b) => { for (let i = 0; i < Math.min(b.length, 64); ++i) if (b[i] > 32) return b[i]; return 0; };
 const AUDIO = ['wav', 'wave', 'aif', 'aiff', 'flac', 'mp3', 'ogg'];
-/** @typedef {'png' | 'json' | 'audio' | 'instrument' | 'other'} DropKind */
+/** @typedef {'png' | 'json' | 'audio' | 'instrument' | 'model' | 'other'} DropKind */
 /** @returns {DropKind} */
 const kindOf = (/** @type {InstFile} */ f) => {
   const e = ext(f.name), b = f.bytes;
@@ -30,6 +31,7 @@ const kindOf = (/** @type {InstFile} */ f) => {
   if (e === 'json' || (!e && firstChar(b) === 123)) return 'json';
   if (isRIFF(b) || AUDIO.includes(e)) return 'audio';
   if (e === 'sf2' || e === 'sfz') return 'instrument';
+  if (e === 'obj' || e === 'stl') return 'model';
   return 'other';
 };
 const looksLikeSong = (/** @type {{ tracks?: unknown } | null} */ o) => !!o && typeof o === 'object' && !Array.isArray(o) && Array.isArray(o.tracks) && o.tracks.length > 0;
@@ -87,6 +89,9 @@ V.openFiles = async (/** @type {(InstFile | null | undefined)[] | null | undefin
     U.sample.cat = 'USER'; U.sample.sel = (M.samples && M.samples[last] || {}).name; V.go('sample');
     return done(true, 'sample', 'Imported ' + (got === 1 ? audio[0].name : plural(got, 'sample')) + ignored(files.length - audio.length));
   }
+  // a model: a solid on SOLID's stage, thinned to fit the chip
+  const mi = kinds.indexOf('model'), MA = window.S88App && window.S88App.motion;
+  if (mi >= 0 && MA && MA.importMesh) { const ok = MA.importMesh(files[mi].name, files[mi].bytes); if (ok) V.go('vid'); return { ok: !!ok, kind: 'model', text: '' }; }
   // nothing usable: why, for the first of them
   const k = kinds[0], more = ignored(files.length - 1);
   if (k === 'png') return done(false, 'none', 'This picture holds no song' + more);

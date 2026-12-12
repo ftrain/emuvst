@@ -6575,9 +6575,24 @@ half and the shape's below, and a tap there moves the cursor.
 the chip alike (`ui/spl/pictures/solid.spl`'s "a little above" now is). The teapot's lid now reaches the rim, leaving no
 gap to see into the pot through.
 
+**The library** (2026-12-12). Paul: "Having individual objects as buttons for 3d is weird. I'd expect hundreds of
+items in folders." SOLID's row of kinds is now LIBRARY and IMPORT. The library (`ui/os/app/solid-lib.js`) holds 603
+solids in twelve folders: PRIMITIVES, POLYHEDRA (the Platonic, Archimedean and Catalan solids, prisms, antiprisms,
+cupolas, domes, stars and frames), LETTERS & NUMBERS, SYMBOLS, NATURE, ARCHITECTURE, VEHICLES, FURNITURE, FOOD,
+CREATURES, ABSTRACT and PARAMETRIC (knots, superquadrics, harmonics, twists). Every one is made by code (lathes,
+tubes, extrusions, hulls, duals, L-system trees, a beast maker), so it costs no stored bytes; each fits in 900
+corners and 1400 triangles, faces of at most 8 corners, closed and turned outward (`tests/solidlib.test.mjs` builds
+and checks them all). A search finds by name, tag and folder; each item has a thumbnail, drawn as the chip sees it.
+A tap adds it, one undo step. The new kind MODEL keeps the item's id (`item`, as `FOLDER/NAME`), or for an import the
+mesh packed (`mesh`: bytes of corners and triangles, in base 64). The chip draws it as any mesh; it is sent as kind
+13, and the engine did not change. Items that are a built-in kind (CUBE, the BALLs, TEAPOT, the LETTERs) add that
+kind, and `solid.add {kind}` still works for old songs. IMPORT (or a dropped file) reads OBJ and STL (binary or
+text), welds and thins it by a shrinking grid to 600 corners and 1000 triangles, and adds it. No outside model set
+was fetched: generated items cover the folders. LETTER's faces were inside out (a y flip) and are now turned right.
+
 Tests: `tests/motion.test.mjs` (meshes, depth, shading, the camera keyed, the camera lifted looks down at a cube's
 lit top), the random scenes of 43.33 (solids of every kind and shading among them), and `tests/ui/motion.js`
-(SOLID by commands, camera keys, LO-RES at every width).
+(SOLID by commands, camera keys, the library on both screens, LO-RES at every width).
 
 ### 43.35 CHIP LOAD: what the chip draws, counted as it draws it (2026-12-11, as built)
 
