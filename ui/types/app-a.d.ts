@@ -169,6 +169,10 @@ interface VidApi {
   cueWordsNow(s: Song, pos: number): number[]; cueText(s: Song, ch: number, pos: number): string; cueWordsOps(s: Song, bar: number, ch: number, text: string): Op[];
   clipOps(s: Song, slot: number, clip: VidClip | null): Op[];
   fromOf(s: Song, i: number): number;
+  /** a track has sung words; the track a WORDS channel shows the words of (-1 none) */
+  hasWords(tr: Track | undefined): boolean;
+  wordsTrack(s: Song, i: number, play: boolean): number;
+  wordsHint(s: Song, i: number): string;
   fromOps(s: Song, i: number, t: number): Op[];
   PALETTES: string[];
   KNOBS: Record<string, VidKnob[]>;

@@ -687,6 +687,58 @@ module.exports = (H, assert) => {
       C.exec('vid.cart'); H.frames(1); assert(vid.cartIn() && pic('NEWS') === news, 'back in: NEWS again');
     } finally { K.say = say0; if (!vid.cartIn()) vid.setCart(true); H.frames(1); H.page('notes'); }
   };
+  T['vid: WORDS shows the words a track sings with nothing set: the sent track, the one singing, the first with words; typed words come first (HI-RES and LO-RES), cleared, the track\'s again; saved, one undo each'] = async () => {
+    const start = V.clone(M.song), vid = V.vid, st0 = M.status, sp0 = Object.assign({}, M.speechNow), S = window.S88Schema;
+    const play = step => { M.status = { transport: { playing: true, posSteps: step }, cur: M.song.tracks.map(t => t.cur | 0), playStep: M.song.tracks.map(() => step), playPass: M.song.tracks.map(() => 0) }; };
+    const sing = (song, t, words) => { const cur = song.tracks[t].cur | 0; song.tracks[t].patterns[cur] = Object.assign({}, song.tracks[t].patterns[cur], { notes: words.map((w, k) => ({ s: k * 4, n: 60, l: 3, v: 100, w })) }); };
+    try {
+      // a new song: no video, no track sent anywhere; the third track sings
+      const song = V.clone(M.song); delete song.video;
+      song.tracks.forEach(tr => { tr.vid = 0; tr.patterns = tr.patterns.map(p => Object.assign({}, p, { notes: (p.notes || []).map(n => { const m = Object.assign({}, n); delete m.w; return m; }) })); });
+      sing(song, 2, ['ONE', 'TWO', 'THREE', 'FOUR']); V.setSong(JSON.stringify(song), 'WORDS'); H.frames(2);
+      Object.keys(M.speechNow).forEach(k => delete M.speechNow[k]);
+      assert.strictEqual(vid.chan(M.song, 0).gen, 'WORDS', 'channel 1 is WORDS');
+      assert.strictEqual(vid.wordsTrack(M.song, 0, false), 2, 'the track with words, picked');
+      assert.strictEqual(vid.wordsHint(M.song, 0), 'FROM ' + M.song.tracks[2].name.toUpperCase(), 'the empty field names it');
+      play(5); assert.strictEqual(vid.textOf(M.song, 0, true, 0), 'TWO', 'playing: the word sung now');
+      play(13); assert.strictEqual(vid.textOf(M.song, 0, true, 0), 'FOUR', 'and on');
+      assert.strictEqual(vid.textOf(M.song, 0, false, 0), '', 'stopped: nothing');
+      // a second track with words: the first, until the second is the one singing
+      { const s2 = V.clone(M.song); sing(s2, 1, ['LA', 'LA', 'LA', 'LA']); V.setSong(JSON.stringify(s2), 'WORDS 2'); H.frames(1); }
+      play(5); assert.strictEqual(vid.wordsTrack(M.song, 0, true), 1, 'two with words: the first');
+      M.speechNow.t = 2; M.speechNow.word = 'two'; assert.strictEqual(vid.textOf(M.song, 0, true, 0), 'TWO', 'the one singing now');
+      Object.keys(M.speechNow).forEach(k => delete M.speechNow[k]);
+      // a track sent to the channel with words comes first; one without words does not
+      C.exec('vid.from', { ch: 0, value: 3 }); assert.strictEqual(vid.wordsTrack(M.song, 0, true), 2, 'the sent track, with words');
+      C.exec('vid.from', { ch: 0, value: 1 }); assert.strictEqual(vid.wordsTrack(M.song, 0, true), 1, 'the sent track has none: the singer');
+      // tracks change: the words gone from one, the other is picked; none, nothing
+      { const s3 = V.clone(M.song); sing(s3, 1, []); V.setSong(JSON.stringify(s3), 'WORDS 3'); H.frames(1); }
+      play(5); assert.strictEqual(vid.textOf(M.song, 0, true, 0), 'TWO', 'the words moved to the track that has them');
+      { const s4 = V.clone(M.song); sing(s4, 2, []); V.setSong(JSON.stringify(s4), 'WORDS 4'); H.frames(1); }
+      assert.strictEqual(vid.wordsTrack(M.song, 0, true), -1, 'no words: none'); assert.strictEqual(vid.wordsHint(M.song, 0), 'NO WORDS YET');
+      { const s5 = V.clone(M.song); sing(s5, 2, ['ONE', 'TWO', 'THREE', 'FOUR']); V.setSong(JSON.stringify(s5), 'WORDS 5'); H.frames(1); }
+      // typed on HI-RES: they come first, in one undo step; saved
+      M.status = st0 || { transport: { playing: false } };
+      C.exec('vid.view', { value: 0 }); C.exec('vid.sel', { ch: 0 }); H.page('vid');
+      const h0 = window.S88Doc.history.length;
+      H.clickId('vid.text0'); H.type('HELLO'); H.key('Enter');
+      assert.strictEqual(M.song.video.channels[0].text, 'HELLO', 'typed'); assert.strictEqual(window.S88Doc.history.length, h0 + 1, 'one undo step');
+      play(5); assert.strictEqual(vid.textOf(M.song, 0, true, 0), 'HELLO', 'typed words over the track\'s');
+      assert.strictEqual(JSON.parse(JSON.stringify(M.song)).video.channels[0].text, 'HELLO', 'saved in the song'); assert.deepStrictEqual(S.validate(M.song), [], 'valid');
+      V.undo(); assert.strictEqual(vid.textOf(M.song, 0, true, 0), 'TWO', 'undone: the track\'s again');
+      V.redo && V.redo();
+      // cleared on LO-RES: the track's words again
+      M.status = st0 || { transport: { playing: false } };
+      if (!vid.get(M.song, 0, 'text')) C.exec('vid.text', { ch: 0, value: 'HELLO' });
+      C.exec('view.lores', { on: 1 }); H.frames(2);
+      try { C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'vid' }); C.exec('lo.view', { page: 'vid', v: 'chan' }); H.frames(2);
+        const f = H.K.hits.find(h => h.cmd === 'vid.text'); assert(f, 'LO-RES: the WORDS field');
+        const [x, y] = H.center(f); H.click(x, y); for (let k = 0; k < 8; ++k) H.key('Backspace'); H.key('Enter');
+        assert.strictEqual(vid.get(M.song, 0, 'text'), '', 'LO-RES: cleared');
+      } finally { C.exec('lo.card', { card: '' }); C.exec('view.lores', { on: 0 }); H.frames(2); }
+      play(9); assert.strictEqual(vid.textOf(M.song, 0, true, 0), 'THREE', 'empty: the track\'s words');
+    } finally { M.status = st0 || { transport: { playing: false } }; Object.keys(M.speechNow).forEach(k => delete M.speechNow[k]); Object.assign(M.speechNow, sp0); vid.step(1); V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes'); }
+  };
   T['vid: a channel turned in depth (43.19): TILT, TURN, SPIN and DEPTH on MOTION\'s CHANNEL (MOVE on its card), the chip\'s DVE; a clip\'s colour cycling sent alone; CLIP\'s STEP'] = async () => {
     const vid = V.vid, X = window.S88Vse, start = V.clone(M.song);
     vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm'));

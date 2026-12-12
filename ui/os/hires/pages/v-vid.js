@@ -138,7 +138,7 @@ function card(i, x, y, w, h, s) {
 function extras(i, x, y, w, s, gen) {
   if (gen === 'WORDS') {
     const q = K.cols(x, w, ['1fr', 62, 84], 4);
-    K.textField('vid.text' + i, q[0][0], y, q[0][1], 18, Object.assign(bind('vid.text', { ch: i }), { set: (/** @type {string} */ v) => C.exec('vid.text', { ch: i, value: v }), allowEmpty: true, max: 49, placeholder: 'what it says…' }));
+    K.textField('vid.text' + i, q[0][0], y, q[0][1], 18, Object.assign(bind('vid.text', { ch: i }), { set: (/** @type {string} */ v) => C.exec('vid.text', { ch: i, value: v }), allowEmpty: true, max: 49, placeholder: vid.wordsHint(s, i) }));
     K.pick('vid.font' + i, q[1][0], y, q[1][1], 18, bind('vid.font', { ch: i }, { label: null, opts: vid.FONTS }));
     K.pick('vid.look' + i, q[2][0], y, q[2][1], 18, bind('vid.look', { ch: i }, { label: null, opts: vid.LOOKS }));
   } else if (gen === 'CLIP') {

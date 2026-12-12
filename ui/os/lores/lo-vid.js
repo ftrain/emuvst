@@ -65,7 +65,7 @@ function channelRows() {
   const s = M.song, i = vid.ui().sel | 0, a = { ch: i }, gen = vid.get(s, i, 'gen'), list = vid.knobList(s, i), pre = vid.PRESETS[gen] || [], env = !!vid.get(s, i, 'env.on');
   const rows = /** @type {any[]} */ ([chans(), { row: [pick('vid.gen', a, 'SOURCE'), btn('vid.random', a, pre.length ? 'RANDOM' : 'NEW SEED', 'dice')] }]);
   for (let k = 0; k < pre.length; k += 4) rows.push({ row: pre.slice(k, k + 4).map((p, j) => btn('vid.preset', { ch: i, k: k + j }, p[0], null)) });
-  if (gen === 'WORDS') rows.push(field('vid.text', a, 49), { row: [pick('vid.font', a, 'FONT'), pick('vid.look', a, 'LOOK')] });
+  if (gen === 'WORDS') rows.push(Object.assign(field('vid.text', a, 49), { o: { allowEmpty: true, placeholder: vid.wordsHint(s, i) } }), { row: [pick('vid.font', a, 'FONT'), pick('vid.look', a, 'LOOK')] });
   if (gen === 'CLIP') rows.push(pick('vid.clip', a, 'CLIP'), { row: [num('vid.loopA', a, 'FROM'), num('vid.loopB', a, 'TO'), btn('vid.ping', a, 'PING-PONG', null)] });
   if (gen === 'USER' && vid.pixDesigns(s, 'GEN').length) rows.push(pick('vid.prog', a, 'DESIGN')); // (43.20: the song's picture designs; DESIGN makes them on HI-RES)
   if (vid.pixDesigns(s, 'FX').length) rows.push(pick('vid.fx', a, 'EFFECT'));

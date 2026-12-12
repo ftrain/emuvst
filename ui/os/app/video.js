@@ -548,13 +548,37 @@ const patNow = (/** @type {Song} */ s, /** @type {number} */ t) => {
   const len = Math.max(1, pat.len | 0), cyc = Math.max(len, ...(pat.notes || []).map(n => (n.s | 0) + 1));
   return { pat, cyc, pos: (((st.playPass || [])[t] | 0) * len + ((st.playStep || [])[t] | 0)) % cyc };
 };
-// what a WORDS channel says: its own text; with none, the word its track sings now (playing; the track's words, 43.4)
-// while the song plays, its WORDS cue's text comes first (text on a cue: titles that change bar by bar)
+// a track with words (43.36): a syllable on a note of any of its patterns (kept by the track: a song's tracks are
+// only made new when they change)
+/** @type {WeakMap<Track, boolean>} */
+const worded = new WeakMap();
+const sung = (/** @type {Note} */ n) => !!n.w && n.w !== '-' && n.w !== '_';
+vid.hasWords = tr => {
+  if (!tr) return false;
+  let w = worded.get(tr);
+  if (w == null) { w = (tr.patterns || []).some(p => (p.notes || []).some(sung)); worded.set(tr, w); }
+  return w;
+};
+// the track whose words a WORDS channel shows (-1 none), picked with no setting: the track sent to it, if that one has
+// words; else the one singing now; else the first whose pattern now has words (playing); else the first with words
+vid.wordsTrack = (s, i, play) => {
+  const tr = s.tracks, sent = vid.fromOf(s, i);
+  if (sent >= 0 && vid.hasWords(tr[sent])) return sent;
+  const sp = /** @type {{ t?: number, word?: string }} */ (M.speechNow || {});
+  if (play && sp.word && sp.t != null && vid.hasWords(tr[sp.t | 0])) return sp.t | 0;
+  if (play) for (let t = 0; t < tr.length; ++t) { const q = vid.hasWords(tr[t]) ? patNow(s, t) : null; if (q && (q.pat.notes || []).some(sung)) return t; }
+  return tr.findIndex(t => vid.hasWords(t));
+};
+// the WORDS field's hint, empty: where the words come from (the track's name), or that none sings
+vid.wordsHint = (s, i) => { const tr = s.tracks[vid.wordsTrack(s, i, false)]; return tr ? 'FROM ' + String(tr.name || '').toUpperCase() : 'NO WORDS YET'; };
+// what a WORDS channel says: its own text (typed words come first); with none, the word sung now by the track with
+// words (vid.wordsTrack: playing; the track's words, 43.4). While the song plays, its WORDS cue's text comes first
+// (text on a cue: titles that change bar by bar)
 vid.textOf = (s, i, play, pos) => {
   const c = vid.chan(s, i), cued = play && c.gen === 'WORDS' ? vid.cueText(s, i, pos == null ? posNow() : pos) : '';
   if (cued) return cued.slice(0, 49);
   if (c.text || c.gen !== 'WORDS' || !play) return c.text || '';
-  const t = vid.fromOf(s, i), q = t >= 0 ? patNow(s, t) : null;
+  const t = vid.wordsTrack(s, i, play), q = t >= 0 ? patNow(s, t) : null;
   return q ? vid.wordAt(q.pat.notes, q.pos + 0.5).slice(0, 24) : '';
 };
 const rendered = new Map(), pending = new Set();
