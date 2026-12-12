@@ -442,7 +442,7 @@ function side(p, x, y, w, h) {
   if (pic()) { side2(p, x, ky, w, y + h - ky); return; }
   if (mang()) { side3(p, x, ky, w, y + h - ky); return; }
   if (voc()) { side4(p, x, ky, w, y + h - ky); return; }
-  const ly = ky + knobsPanel(p, x, ky, w, 4, 'P') + 10;
+  const ly = ky + knobsPanel(p, x, ky, w, 2 * Math.ceil(A.designKnobs(p && p.graph) / 2), 'P') + 10; // (spec 72: four to sixteen)
   const cost = p ? p.cost || 0 : 0, load = p && M.dspLoad ? M.dspLoad(M.song).load : 0;
   readPanel('dz.code', 'MICROCODE', 'mMEMORY', !p ? [] : p.error ? [p.error] : A.designListing(M.song), x, ly, w, y + h - ly, p && p.error ? 'rec' : 'ink', p ? 34 : 0, p ? lp => {
     K.label('dz.cost', lp.x, lp.y + 6, lp.w, p.error ? 'ERROR' : cost + ' CYCLES  ·  ' + (p.code || []).length + ' STEPS', p.error ? 'rec' : 'ink', 'small');

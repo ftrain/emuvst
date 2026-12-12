@@ -75,6 +75,8 @@ interface S88DefsApi {
   ECHO_SYNC: string[]; SYNCED_FX: string[];
   INSERT_DEFS: InsertType[]; INSERTS: string[];
   insertDef(name: string): InsertType;
+  /** an insert's settings: its type's, and a USER design's knobs 5 to 16 (spec 72) */
+  insertParams(x: { type?: string; prog?: number } | null | undefined, s: Song): InsertType["params"];
   INSERT_PARAMS: Record<string, string[]>;
   /** an effect's sync kind: 'ECHO' or 'RATE' */
   FX_SYNC: Record<string, string>;
@@ -639,7 +641,7 @@ interface MicroProg { mc: number; name: string; about?: string; knobs?: string[]
 /** a node type: its sockets, its params [name, default, min, max], its group, a line about it */
 interface MicroNodeType { group: string; ins: [string, 'a' | 'c' | 's'][]; outs: [string, 'a' | 'c' | 's'][]; params: [string, number, number, number][]; about: string }
 interface S88MicroApi {
-  VERSION: number; CHUNK: number; NBUF: number; NK: number; NK1: number; nkOf(version: number): number; KIN: number; NBQ: number; NLINE: number; LINE_SECS: number; NTAB: number; TAB_POINTS: number; MAXCODE: number; CAPACITY: number;
+  VERSION: number; CHUNK: number; NBUF: number; NK: number; NK1: number; NK3: number; nkOf(version: number): number; KIN: number; KP5: number; NKNOB: number; isInput(k: number): boolean; kName(k: number): string; linePrice(secs: number): number; blockAccess(ins: number[]): { rd: number[]; wr: number[] }; MAXLIVE: number; REGION_STEP: number; LINE_FREE: number; NBQ: number; NLINE: number; LINE_SECS: number; NTAB: number; TAB_POINTS: number; MAXCODE: number; CAPACITY: number;
   OPS: (string | number)[][]; INPUTS: string[]; NODES: Record<string, MicroNodeType>; NNAT: number;
   NATIVES: [string, number][]; PORTED?: Record<string, MicroProg>; OWN?: Record<string, MicroProg>; NVEC: number; NLANE: number; nativeCost(name: string): number;
   verify(p: Partial<MicroProg>, capacity?: number): { ok: boolean; cost: number; error: string; latency?: number };
