@@ -5,10 +5,10 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 
 ## Timing and latency
 
-- **Delay compensation, the rest of the machine.** PDC (Pdc.h, Engine::pdcPlan) lines up the mix and shifts the
+- ~~**Delay compensation, the rest of the machine.** PDC (Pdc.h, Engine::pdcPlan) lines up the mix and shifts the
   video. Still late or early by the PDC delay: the metronome click, AUDIO track recording (section 44), MIDI out
   against the delayed audio, the HI-RES transport and ARRANGE playhead, the meters. Close: each reads `M.lateSteps`
-  or the engine's total and shifts by it; a test per path.
+  or the engine's total and shifts by it; a test per path.~~ Done (69.5)
 - ~~**The looper and the interface's round trip.** A loop sits late by the audio interface's input+output latency.
   Close: read the host's/browser's reported input latency (AudioContext.baseLatency, outputLatency; the plugin's
   host values) and record that much earlier; a setting to trim it by hand.~~ Done (61.5; the plugin has no device
@@ -21,7 +21,8 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 
 ## MIDI
 
-- **The native machine (IO-88) sends no MIDI out.** Close: MidiOut's events to the native host's MIDI ports.
+- ~~**The native machine (IO-88) sends no MIDI out.** Close: MidiOut's events to the native host's MIDI ports.~~ Done
+  (60.6: the ring and its stamps built and tested; the CoreMIDI side written, not compiled here, no SDL3 or Mac)
 - ~~**No channel or poly pressure out.** Close: send both from the tracks' pressure and the zones.~~ Done (60)
 - ~~**The zones' keys are not forwarded as played**, only the tracks' notes. Close: a THRU per zone.~~ Done (60)
 - ~~**MIDI clock in works in the browser only.** The plugin follows its host. Close: decide whether the native
@@ -44,10 +45,10 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 
 ## CHIP
 
-- **The console mix is across one sound's operators, not across tracks.** Close: a CONSOLE bus a track can join.
-- **Noise is clocked from the note, not a period table.** Close: the noise period tables of each style.
-- **The stepped triangle and wave RAM are not band-limited.** Close: an option (off by default: the alias is the
-  sound) using minBLEP steps.
+- ~~**The console mix is across one sound's operators, not across tracks.** Close: a CONSOLE bus a track can join.~~ Done (63.1)
+- ~~**Noise is clocked from the note, not a period table.** Close: the noise period tables of each style.~~ Done (63.2)
+- ~~**The stepped triangle and wave RAM are not band-limited.** Close: an option (off by default: the alias is the
+  sound) using minBLEP steps.~~ Done (63.3)
 
 ## Microcode
 
@@ -75,8 +76,8 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 
 ## Samples and vintage
 
-- **An ERA applies only when picked**, not on import. Close: an import setting.
-- **A library sample's loop cannot be moved**, so the finder only shows points. Close: a per-song loop override.
+- ~~**An ERA applies only when picked**, not on import.~~ Done (62.5: IMPORT ERA).
+- ~~**A library sample's loop cannot be moved**, so the finder only shows points.~~ Done (62.5: `song.sampleLoops`).
 
 ## Library ports
 

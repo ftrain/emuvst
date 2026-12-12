@@ -394,6 +394,8 @@ let pdcOn = true;
 Object.defineProperty(M, 'pdc', { get: () => pdcOn, set: v => { pdcOn = !!v; call('settings', { pdc: pdcOn ? 1 : 0 }); try { if (!juce && typeof localStorage !== 'undefined') localStorage.setItem(PDC_KEY, pdcOn ? '1' : '0'); } catch (e) { /* kept for this run */ } } });
 // how far behind the transport what is heard is (the PDC's delay), in sixteenths: the picture waits for the sound
 M.lateSteps = () => { const p = M.status && M.status.mix && M.status.mix.pdc; return p && p.total > 0 ? p.total / M.stepSamples() : 0; };
+// where the song is as heard (the transport less the PDC's delay, not before 0): the position, the playheads
+M.heardSteps = () => { const p = T.posSteps || 0, l = M.lateSteps(); return l > 0 && p > 0 ? Math.max(0, p - l) : p; };
 
 // where a host parameter lives in the song, as a path (a drum track's patch-level ones are its patch's, as paramSet has it)
 /** @type {(s: Song, i: number) => (string | number)[]} */
