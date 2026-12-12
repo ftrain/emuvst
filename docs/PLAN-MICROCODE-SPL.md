@@ -1,9 +1,9 @@
 # Moving the machine into microcode and SPL
 
 The aim: every factory sound, effect, mangle, preset and generator is a source the player can open, read, fork and
-share. The native C++ and JS stay as the fast, frozen path that old songs play through. A port is done when its
-source is the factory's and a test holds it equal to the native one (bit for bit where the precedent is, ECHO's;
-otherwise within a stated tolerance).
+share. Nothing has launched, so there is no legacy to keep: a port that is good and within budget replaces the native
+version outright (one implementation, not two), songs and goldens change on purpose, and no compatibility paths or
+version ceremony are built for old programs, presets or songs.
 
 Status at the start (2026-12-12): SPL holds the 516 genres, 10 demo songs, the courses and lessons, 12 mangles, the
 studios, the racks and pictures. Microcode holds ECHO (139 cycles against 56 native), THE RACKS' blocks and three
@@ -13,20 +13,20 @@ In flight: phase 1's inserts, phase 2's small presets and phase 3's EMIT.
 
 ## The rules for every port
 
-- The native stays; songs keep their sound. The port is what OPEN AS DESIGN / OPEN AS SPL shows, and what a fork
-  starts from.
-- C++ and JS tables stay equal (s88micro and the core tests). A new instruction belongs to a new microcode version;
-  older programs keep loading and playing the same (spec 49.1).
-- Each port ships with an equality test over random input, its cycle cost against native, and a manual line.
-- The machine-wide cap (1536 cycles) holds. A port that cannot fit stays native and says why.
-- Generated JSON is checked against its SPL in the checks, as `tools/genres.js --check` is.
+- The port replaces the native where it fits the budget and sounds as good; the native stays only where microcode
+  cannot do it yet (and the manual says why).
+- C++ and JS tables stay equal (s88micro and the core tests).
+- Each port ships with a test of what it should do (and of the cycle cost), and a manual line.
+- The machine-wide cap (1536 cycles) holds. The new ops are priced honestly.
+- Generated JSON is checked against its SPL in the checks, as `tools/genres.js --check` is: the SPL is the only
+  source.
 
 ## Phase 1: effects (microcode)
 
 | Step | What | Needs | Size |
 |---|---|---|---|
 | 1a | TRANCE GATE, TREMOLO, AUTOPAN, DRIVE, WAH, RING MOD, EXCITER, DE-ESSER, FILTER, CHOPPER, NOISE GATE | today's ops | S each |
-| 1b | QUANT (per-sample floor/round), LOG/EXP or a gain computer: CRUSHER, LO-FI, COMPRESSOR, TRANSIENT | 2-3 ops, version 3 | M |
+| 1b | QUANT (per-sample floor/round), LOG/EXP or a gain computer: CRUSHER, LO-FI, COMPRESSOR, TRANSIENT | 2-3 ops | M |
 | 1c | DOUBLER, ENSEMBLE, PHASER, chorus types | fractional DTAP, QAP | S-M |
 | 1d | Short feedback lines (under 64 samples, inside the chunk): FLANGER feedback, COMB, KARPLUS | a per-sample feedback tap op | M |
 | 1e | BSVF, BCOMB, BDIODE ops (one-sample zero-delay solvers, as BLADDER is): the filter library's state-variable, OTA, diode and comb types | 3 ops | L |
@@ -49,7 +49,7 @@ cap allows; they stay reachable as NATIVE boxes.
 
 | Step | What | Needs | Size |
 |---|---|---|---|
-| 3a | EMIT (a program adds notes): CHORD, HARMONY, ROLL, ECHO, SPLIT | EMIT, version bump | M |
+| 3a | EMIT (a program adds notes): CHORD, HARMONY, ROLL, ECHO, SPLIT | EMIT | M |
 | 3b | Neighbour and chord-position inputs: JOIN, STRUM | 2 inputs | S-M |
 | 3c | SLIDE and ACCENT outputs: SLIDE, VELOCITY's accent | 2 outputs | S |
 | 3d | Key degree input: FOLLOW | 1 input | S |
@@ -72,11 +72,11 @@ feedback at scale. Revisit after 1d and 1f.
 
 | Step | What | Needs | Size |
 |---|---|---|---|
-| 5a | The theory library: chord spelling and voicing once, in SPL, used by the screen; the C++ held equal by a test | the library | S-M |
+| 5a | The theory library: chord spelling and voicing once, in SPL, used by the screen and the engine's copy dropped where it can be | the library | S-M |
 | 5b | The band's tables as SPL data: KIT_RULES, FAMILY_SOUNDS, the lyric seeds, ranges | none | S |
 | 5c | Genre rules as code (the generator's hooks: section, variation, per-bar transform). The genre editor is doing this now | hooks | M |
 | 5d | SPL speed: closure compilation, a raised step limit (spec 54 step 8) | compiler | L |
-| 5e | The composer (ui/stellate.js: composer, progsOf, produceSong, fxPackSong) in SPL, behind 5d, held equal to the JS by its seeds | 5d | XL |
+| 5e | The composer (ui/stellate.js: composer, progsOf, produceSong, fxPackSong) in SPL, behind 5d, replacing the JS | 5d | XL |
 | 5f | Arpeggiator and groove engines as SPL | 3e | M |
 
 ## Phase 6: picture and stage (SPL)
@@ -99,7 +99,7 @@ feedback at scale. Revisit after 1d and 1f.
 
 1. Now: 1a, 1b, 2a, 3a (running).
 2. Next: 2b, 3b-3d, 4a, 5a, 5b, 1c.
-3. Then the new ops in one microcode version where possible: 1d, 1e, 1f, 4c, 3e.
+3. Then the new ops in one batch: 1d, 1e, 1f, 4c, 3e.
 4. Then what they unlock: the filter library, the drives, the wavetable kinds, ARP, 4d, 6a-6b.
 5. Last, behind SPL's speed: 5d, then 5e.
 
