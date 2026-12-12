@@ -6,6 +6,7 @@
 //     knob CHANCE = 30                   a knob (four at most, in order), and where it starts, 0 to 127
 //     go = dice(index) < CHANCE          a name for a value, to use below
 //     note = pick(min(start % 48, go), -1, note)      what the note becomes: note, vel, shift, len
+//     copies = 2                         how many notes of one: the block run again for each, `copy` 0, 1 ...
 //   end
 //
 // It is not run: it is compiled, off the audio thread, to the graph MANGLER DESIGN patches (S88Note.NODES), each
@@ -21,14 +22,14 @@
   const bad = (line, m) => { const e = /** @type {Error & { line: number }} */ (new Error(m)); e.line = line; return e; };
   // the note's words: what a formula may read (the node each stands for), and the four things it becomes
   const READS = /** @type {Record<string, string>} */ ({ note: 'NOTE', vel: 'VELOCITY', velocity: 'VELOCITY', start: 'START', len: 'LENGTH', length: 'LENGTH', index: 'INDEX', count: 'COUNT',
-    accent: 'ACCENT', bar: 'BAR', steps: 'STEPS', root: 'ROOT' });
-  const ENDS = ['note', 'vel', 'shift', 'len'];
+    accent: 'ACCENT', bar: 'BAR', steps: 'STEPS', root: 'ROOT', copy: 'COPY' });
+  const ENDS = ['note', 'vel', 'shift', 'len', 'copies'];
   // the functions: [node, fewest arguments, most]. A number where a node has a setting of that name is the setting
   const FNS = /** @type {Record<string, [string, number, number]>} */ ({ min: ['MIN', 2, 2], max: ['MAX', 2, 2], abs: ['ABS', 1, 1], mod: ['MOD', 2, 2], less: ['LESS', 2, 2], same: ['SAME', 2, 2],
     pick: ['PICK', 3, 3], and: ['AND', 2, 2], or: ['OR', 2, 2], xor: ['XOR', 2, 2], shift: ['SHIFT', 2, 2], dice: ['DICE', 1, 2], snap: ['SNAP', 1, 1], degrees: ['DEGREES', 2, 2],
-    tone: ['TONE', 2, 2], not: ['SAME', 1, 1] });
+    tone: ['TONE', 2, 2], digit: ['DIGIT', 2, 2], fade: ['FADE', 2, 2], not: ['SAME', 1, 1] });
   const BINS = /** @type {Record<string, string>} */ ({ '+': 'ADD', '-': 'SUB', '*': 'MULT', '/': 'DIV', '%': 'MOD', '<': 'LESS', '==': 'SAME' });
-  const LIMIT = 100000;
+  const LIMIT = 2147483647;
   // a formula's numbers worked out as the microcode would: whole, a division by 0 is 0, MOD floored
   const FOLD = /** @type {Record<string, (a: number, b: number) => number>} */ ({ '+': (a, b) => a + b, '-': (a, b) => a - b, '*': (a, b) => a * b, '/': (a, b) => b === 0 ? 0 : Math.trunc(a / b),
     '%': (a, b) => b === 0 ? 0 : ((a % b) + b) % b, '<': (a, b) => a < b ? 1 : 0, '==': (a, b) => a === b ? 1 : 0 });
@@ -47,7 +48,7 @@
     /** @type {Set<string>} */ const done = new Set(); // (what the note becomes, each set once)
     const used = new Set(['out']);
     const knobAt = (/** @type {string} */ n) => { const k = /^k([1-4])$/.exec(n); return k ? +k[1] - 1 : knobs.findIndex(q => q.toLowerCase() === n); };
-    const lang = { fns: Object.fromEntries(Object.entries(FNS).map(([k, f]) => [k, [f[1], f[2]]])), hint: 'THE NOTE\'S (NOTE, VEL, START, LEN, INDEX, COUNT, ACCENT, BAR, STEPS, ROOT), A KNOB\'S OR ONE MADE ABOVE',
+    const lang = { fns: Object.fromEntries(Object.entries(FNS).map(([k, f]) => [k, [f[1], f[2]]])), hint: 'THE NOTE\'S (NOTE, VEL, START, LEN, INDEX, COUNT, ACCENT, BAR, STEPS, ROOT, COPY), A KNOB\'S OR ONE MADE ABOVE',
       name: (/** @type {string} */ n) => names.has(n) || knobAt(n) >= 0 || !!READS[n] };
     let line = at;
     const fresh = (/** @type {string} */ base) => { let id = base, k = 1; while (used.has(id)) id = base + (++k); used.add(id); return id; };
@@ -58,7 +59,7 @@
       const T = NT.NODES[type], p = Object.assign({}, p0), id = fresh(type.toLowerCase()), feeds = /** @type {[string, string][]} */ ([]);
       ins.forEach((x, k) => {
         if (!x) return; const nm = T.ins[k][0];
-        if ('v' in x) { const q = T.params.find(z => z[0] === nm); if (q) { p[nm] = Math.max(q[2], Math.min(q[3], whole(x.v))); return; } x = { from: add('NUMBER', { v: whole(x.v) }, fresh('number')) }; }
+        if ('v' in x) { const q = T.params.find(z => z[0] === nm); if (q && whole(x.v) >= q[2] && x.v <= q[3]) { p[nm] = x.v; return; } x = { from: add('NUMBER', { v: whole(x.v) }, fresh('number')) }; } // (past the setting's range: a NUMBER)
         feeds.push([x.from, nm]);
       });
       add(type, p, id); feeds.forEach(([from, nm]) => wires.push({ from, out: 'v', to: id, in: nm }));
@@ -120,7 +121,7 @@
         names.set(to, { from: to });
       } else names.set(to, v);
     }
-    if (!done.size) throw bad(at, 'A MANGLE SETS WHAT THE NOTE BECOMES: NOTE = ..., VEL, SHIFT OR LEN');
+    if (!done.size) throw bad(at, 'A MANGLE SETS WHAT THE NOTE BECOMES: NOTE = ..., VEL, SHIFT, LEN OR COPIES');
     nodes.push({ id: 'out', type: makes ? 'MAKE' : 'OUT', x: 0, y: 0, p: {} });
     // laid out as a patch: each node a column past what feeds it, the columns filled downward
     /** @type {Map<string, number>} */ const col = new Map(); /** @type {Record<number, number>} */ const rows = {};
@@ -138,9 +139,9 @@
     nodes: r.graph.nodes.map(n => [n.id, n.type, n.x, n.y, n.p || {}]), wires: r.graph.wires.map(w => [w.from, w.to, w.in]) }]];
 
   // ---- the other way: a MANGLER design as the block that makes it (what DESIGN shows beside the patch)
-  const WORD = /** @type {Record<string, string>} */ ({ NOTE: 'note', VELOCITY: 'vel', START: 'start', LENGTH: 'len', INDEX: 'index', COUNT: 'count', ACCENT: 'accent', BAR: 'bar', STEPS: 'steps', ROOT: 'root' });
+  const WORD = /** @type {Record<string, string>} */ ({ NOTE: 'note', VELOCITY: 'vel', START: 'start', LENGTH: 'len', INDEX: 'index', COUNT: 'count', ACCENT: 'accent', BAR: 'bar', STEPS: 'steps', ROOT: 'root', COPY: 'copy' });
   const SIGN = /** @type {Record<string, [string, number]>} */ ({ ADD: ['+', 3], SUB: ['-', 3], MULT: ['*', 4], DIV: ['/', 4], MOD: ['%', 4], LESS: ['<', 2], SAME: ['==', 1] });
-  const CALL = /** @type {Record<string, string>} */ ({ MIN: 'min', MAX: 'max', ABS: 'abs', PICK: 'pick', AND: 'and', OR: 'or', XOR: 'xor', DICE: 'dice', SNAP: 'snap', DEGREES: 'degrees', TONE: 'tone' });
+  const CALL = /** @type {Record<string, string>} */ ({ MIN: 'min', MAX: 'max', ABS: 'abs', PICK: 'pick', AND: 'and', OR: 'or', XOR: 'xor', DICE: 'dice', SNAP: 'snap', DEGREES: 'degrees', TONE: 'tone', DIGIT: 'digit', FADE: 'fade' });
   /**
    * A design's graph as a block: its lines, or [] where it has no end. A node that feeds more than one input gets a
    * line and a name of its own (its id on the board); the rest are written where they are used.
@@ -169,7 +170,11 @@
     /** @type {Map<string, string>} */ const named = new Map();
     const nameOf = (/** @type {MicroNode} */ n) => { let b = /^[a-z_][a-z0-9_]*$/.test(n.id) ? n.id : n.type.toLowerCase(), id = b, k = 1; while (taken.has(id)) id = b + '_' + (++k); taken.add(id); return id; };
     /** @param {MicroNode} n @param {number} pr the operator it sits under @returns {string} */
-    const say = (n, pr) => named.has(n.id) ? /** @type {string} */ (named.get(n.id)) : write(n, pr);
+    const say = (n, pr) => {
+      if (named.has(n.id)) return /** @type {string} */ (named.get(n.id));
+      const s = write(n, 0); if (s.length <= 80 || WORD[n.type] || n.type === 'SETTING' || n.type === 'NUMBER') return s.length <= 80 ? write(n, pr) : s;
+      const id = nameOf(n); named.set(n.id, id); out.push('  ' + id + ' = ' + s); return id; // (a long one: a line of its own, so no line is too long)
+    };
     /** @param {MicroNode} n @param {string} inp @param {number} pr */
     const arg = (n, inp, pr) => { const f = feed(n, inp); if (f) return say(f, pr); const v = P(n, inp); return v < 0 && pr > 0 ? '(' + v + ')' : String(v); };
     /** @param {MicroNode} n @param {number} pr @returns {string} */

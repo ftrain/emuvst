@@ -1,0 +1,18 @@
+spl 2
+# CHORD: the machine's own, written in SPL; the machine plays this. A note becomes a chord built on it in the song's
+# scale: `copies` tones, the block run once for each (`copy` 0 the note itself, then up). A kind's tones are rows of
+# digits, one digit a kind: digit(row, KIND) is the kind's. KIND: 0 TRIAD, 1 SEVENTH, 2 SUS, 3 OPEN, 4 OCTAVE,
+# 5 POWER (a fifth in semitones), 6 SIXTH, 7 NINTH.
+mangle CHORD
+  about "EVERY NOTE A CHORD BUILT ON IT IN THE SCALE: ITS KIND, ITS LOWEST TONES UP AN OCTAVE, OPENED BY OCTAVES"
+  knob KIND = 0
+  knob INVERSION = 0
+  knob SPREAD = 0
+  tones = digit(54223343, KIND)           # the tones of each kind
+  copies = tones
+  row = pick(copy < 2, 22074322, pick(copy < 3, 44009444, pick(copy < 4, 65000060, 80000000)))
+  up = pick(copy, digit(row, KIND), 0)    # the tone's scale steps above the note
+  t = pick(KIND == 5, note + 7 * copy, degrees(note, up))
+  low = copy < min(INVERSION, tones - 1) # the lowest tones, an octave up
+  note = t + 12 * (low + copy * SPREAD / 2)
+end

@@ -43,7 +43,7 @@ end
 # the place of an input by its name on a node of a kind
 def mangle_socket(kind, input)
   if kind == "OUT" or kind == "MAKE"
-    return index(["note", "vel", "shift", "len"], input)
+    return index(["note", "vel", "shift", "len", "copies"], input)
   end
   if kind == "PICK"
     return index(["if", "a", "b"], input)
@@ -51,7 +51,7 @@ def mangle_socket(kind, input)
   return index(["a", "b"], input)
 end
 
-# a cable from a node into an input of another: "a", "b", "if"; into "out": "note", "vel", "shift", "len"
+# a cable from a node into an input of another: "a", "b", "if"; into "out": "note", "vel", "shift", "len", "copies"
 def mangle_wire(from, to, input)
   let kind = ""
   for n in song.micro[len(song.micro) - 1].graph.nodes

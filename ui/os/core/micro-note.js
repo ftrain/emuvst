@@ -8,11 +8,11 @@
   const OPS = /** @type {[string, string][]} */ ([
     ['CONST', 'n'], ['IN', 'in'], ['ADD', '-'], ['SUB', '-'], ['MUL', '-'], ['DIV', '-'], ['MOD', '-'], ['AND', '-'], ['OR', '-'], ['XOR', '-'],
     ['SHL', 's'], ['SHR', 's'], ['MIN', '-'], ['MAX', '-'], ['ABS', '-'], ['LT', '-'], ['EQ', '-'], ['SEL', 'r'], ['HASH', '-'], ['SNAP', '-'],
-    ['DEG', '-'], ['TONE', '-']]);
+    ['DEG', '-'], ['TONE', '-'], ['EMIT', '-'], ['DIGIT', '-'], ['FADE', '-']]);
   const IDX = Object.fromEntries(OPS.map((o, i) => [o[0], i]));
-  const INS = ['NOTE', 'VEL', 'START', 'LEN', 'INDEX', 'COUNT', 'BAR', 'STEPS', 'ROOT', 'ACCENT', 'K1', 'K2', 'K3', 'K4'];
+  const INS = ['NOTE', 'VEL', 'START', 'LEN', 'INDEX', 'COUNT', 'BAR', 'STEPS', 'ROOT', 'ACCENT', 'K1', 'K2', 'K3', 'K4', 'COPY'];
   const KINDS = ['REW', 'GEN'];
-  const REGS = 16, MAX = 32;
+  const REGS = 16, MAX = 48, COPIES = 32; // (a pass at most MAX steps; a note at most COPIES passes, so 1,536 steps)
 
   // ---- the engine's helpers, as Mangles.cpp's
   const pmod = (/** @type {number} */ a, /** @type {number} */ b) => { const r = a % b; return r < 0 ? r + b : r; };
@@ -43,11 +43,11 @@
     if (!p || !Array.isArray(p.nm)) return fail('NOT A MANGLE PROGRAM');
     if (!KINDS.includes(p.kind)) return fail('NO SUCH KIND');
     if (!p.nm.length) return fail('NO INSTRUCTIONS');
-    if (p.nm.length > MAX) return fail('MORE THAN 32 INSTRUCTIONS');
+    if (p.nm.length > MAX) return fail('MORE THAN ' + MAX + ' INSTRUCTIONS');
     for (let i = 0; i < p.nm.length; ++i) {
       const [op, d, a, b, imm = 0] = p.nm[i], at = 'STEP ' + (i + 1) + ': ';
       if (!OPS[op]) return fail(at + 'NO SUCH INSTRUCTION');
-      if (![d, a, b].every(r => Number.isInteger(r) && r >= 0 && r < REGS)) return fail(at + 'NO SUCH REGISTER');
+      if (![d, a, b].every(r => Number.isInteger(r) && r >= 0 && r <= REGS) || d === REGS || a === REGS || (b === REGS && OPS[op][1] !== '-')) return fail(at + 'NO SUCH REGISTER'); // (b R16: the number, imm)
       if (!Number.isInteger(imm) || imm !== (imm | 0)) return fail(at + 'A NUMBER OUT OF RANGE');
       const k = OPS[op][1];
       if (k === 'in' && (imm < 0 || imm >= INS.length)) return fail(at + 'NO SUCH INPUT');
@@ -59,14 +59,15 @@
 
   /**
    * One run, as the engine's noteRun. inp: the inputs, INS's order; salt: the dice's; key, scale (semitones above the
-   * key); chord { root, tones } (tones above the root, the first 0). Returns [note, velocity, shift, length].
+   * key); chord { root, tones } (tones above the root, the first 0). inp[14] (COPY) says which pass this is. Returns
+   * [note, velocity, shift, length, more]: more 1 where an EMIT ended the pass (another copy of the note follows).
    */
   function run(/** @type {any} */ p, /** @type {number[]} */ inp, /** @type {number} */ salt, /** @type {number} */ key, /** @type {number[]} */ scale, /** @type {{ root: number, tones: number[] }} */ chord) {
     const R = new Int32Array(REGS), gen = p.kind === 'GEN', sc = scaleOf(key, scale);
     if (gen) { R[0] = -1; R[1] = 100; R[2] = 0; R[3] = 12; } else { R[0] = inp[0]; R[1] = inp[1]; R[2] = 0; R[3] = inp[3]; }
-    const tones = chord && chord.tones && chord.tones.length ? chord.tones : [0], root = chord ? chord.root | 0 : 0;
+    const tones = chord && chord.tones && chord.tones.length ? chord.tones : [0], root = chord ? chord.root | 0 : 0, copy = inp[14] | 0;
     for (const q of p.nm) {
-      const a = R[q[2]], b = R[q[3]], imm = q[4] || 0;
+      const imm = q[4] || 0, a = R[q[2]], b = q[3] === REGS ? imm : R[q[3]];
       let v = 0;
       switch (OPS[q[0]][0]) {
         case 'CONST': v = imm; break;
@@ -94,28 +95,48 @@
           const n = tones.length, k = clamp(b, -64, 64), o = floorDiv(k, n), i = k - o * n, a0 = clamp(a, -128, 255), pc = pmod(root + tones[i], 12);
           v = a0 + pmod(pc - a0, 12) + 12 * o; break;
         }
+        case 'EMIT': if (copy + 1 < Math.min(a, COPIES)) return [R[0], R[1], R[2], R[3], 1]; continue; // (writes nothing)
+        case 'DIGIT': { let x = Math.abs(a); for (let k = clamp(b, 0, 9); k > 0; --k) x = Math.floor(x / 10); v = x % 10; break; }
+        case 'FADE': v = fade(a, b); break;
       }
       R[q[1]] = v;
     }
-    return [R[0], R[1], R[2], R[3]];
+    return [R[0], R[1], R[2], R[3], 0];
+  }
+  /** FADE: 1000 softened by a% b times over (a 0..100, b 0..64), in whole steps as the engine's: 1000 none */
+  function fade(/** @type {number} */ a, /** @type {number} */ b) {
+    const q = 100 - clamp(a, 0, 100), n = clamp(b, 0, 64);
+    let f = 65536;
+    for (let i = 0; i < n && f; ++i) f = Math.floor((f * q + 50) / 100);
+    return Math.floor((f * 1000 + 32768) / 65536);
+  }
+  /**
+   * Every note one note becomes: the program run once a copy (COPY 0, 1, ...) while an EMIT asks for another, COPIES at
+   * most. inp as run's (its COPY ignored). Returns [[note, velocity, shift, length, copy]], notes or not.
+   */
+  function notes(/** @type {any} */ p, /** @type {number[]} */ inp, /** @type {number} */ salt, /** @type {number} */ key, /** @type {number[]} */ scale, /** @type {{ root: number, tones: number[] }} */ chord) {
+    const out = [], i = inp.slice(0, 14);
+    for (let c = 0; c < COPIES; ++c) { i[14] = c; const r = run(p, i, salt, key, scale, chord); out.push([r[0], r[1], r[2], r[3], c]); if (!r[4]) break; }
+    return out;
   }
 
   /** the program, one line a step: what each register becomes */
   function listing(/** @type {any} */ p) {
     if (!p || !Array.isArray(p.nm)) return [];
-    const r = (/** @type {number} */ i) => ['NOTE', 'VEL', 'SHIFT', 'LEN'][i] || 'R' + i;
+    /** @type {(i: number, imm?: number) => string} */ const r = (i, imm) => i === REGS ? String(imm) : ['NOTE', 'VEL', 'SHIFT', 'LEN'][i] || 'R' + i;
     const SYM = /** @type {Record<string, string>} */ ({ ADD: '+', SUB: '-', MUL: 'x', DIV: '/', MOD: 'MOD', AND: 'AND', OR: 'OR', XOR: 'XOR', MIN: 'MIN', MAX: 'MAX', LT: '<', EQ: '=' });
     return p.nm.map((/** @type {number[]} */ q, /** @type {number} */ i) => {
       const [op, d, a, b, imm = 0] = q, nm = OPS[op] ? OPS[op][0] : '?';
       let e;
       if (nm === 'CONST') e = String(imm);
       else if (nm === 'IN') e = INS[imm] || '?';
-      else if (SYM[nm]) e = r(a) + ' ' + SYM[nm] + ' ' + r(b);
+      else if (SYM[nm]) e = r(a) + ' ' + SYM[nm] + ' ' + r(b, imm);
       else if (nm === 'SHL' || nm === 'SHR') e = r(a) + (nm === 'SHL' ? ' << ' : ' >> ') + imm;
       else if (nm === 'SEL') e = r(imm) + ' ? ' + r(a) + ' : ' + r(b);
       else if (nm === 'ABS' || nm === 'SNAP') e = nm + ' ' + r(a);
-      else if (nm === 'HASH') e = 'DICE ' + r(a) + ', ' + r(b);
-      else e = nm + ' ' + r(a) + ', ' + r(b);
+      else if (nm === 'HASH') e = 'DICE ' + r(a) + ', ' + r(b, imm);
+      else if (nm === 'EMIT') return String(i + 1).padStart(2, ' ') + '  EMIT: ' + r(a) + ' COPIES';
+      else e = nm + ' ' + r(a) + ', ' + r(b, imm);
       return String(i + 1).padStart(2, ' ') + '  ' + r(d) + ' = ' + e;
     });
   }
@@ -126,8 +147,8 @@
   const BIG = 100000;
   const two = /** @type {[string, number, number, number][]} */ ([['a', 0, -BIG, BIG], ['b', 0, -BIG, BIG]]);
   const NODES = /** @type {Record<string, MicroNodeType>} */ ({
-    OUT: N('IO', ['note', 'vel', 'shift', 'len'], 'THE NOTE IT BECOMES: ITS NOTE (OFF 0 TO 127: NONE), VELOCITY (0: NONE), A SHIFT AND A LENGTH IN TWELFTHS OF A STEP. NOT WIRED: AS IT CAME'),
-    MAKE: N('IO', ['note', 'vel', 'shift', 'len'], 'A NOTE MADE ON THIS STEP: ITS NOTE (OFF 0 TO 127: NONE), VELOCITY, A SHIFT AND A LENGTH IN TWELFTHS OF A STEP'),
+    OUT: N('IO', ['note', 'vel', 'shift', 'len', 'copies'], 'THE NOTE IT BECOMES: ITS NOTE (OFF 0 TO 127: NONE), VELOCITY (0: NONE), A SHIFT AND A LENGTH IN TWELFTHS OF A STEP; COPIES: HOW MANY NOTES OF ONE, EACH RUN WITH ITS COPY. NOT WIRED: AS IT CAME, ONE'),
+    MAKE: N('IO', ['note', 'vel', 'shift', 'len', 'copies'], 'A NOTE MADE ON THIS STEP: ITS NOTE (OFF 0 TO 127: NONE), VELOCITY, A SHIFT AND A LENGTH IN TWELFTHS OF A STEP; COPIES: HOW MANY, EACH RUN WITH ITS COPY'),
     NOTE: N('NOTE', [], 'THE NOTE GOING PAST (ON DRUMS, ITS PAD)'),
     VELOCITY: N('NOTE', [], 'ITS VELOCITY, 1 TO 127'),
     START: N('NOTE', [], 'WHERE IT STARTS IN THE BAR, IN TWELFTHS OF A STEP (A STEP IS 12)'),
@@ -135,16 +156,18 @@
     INDEX: N('NOTE', [], 'WHICH NOTE OF THE BAR IT IS, 0 THE FIRST (MAKING NOTES: THE STEP)'),
     COUNT: N('NOTE', [], 'HOW MANY NOTES THE BAR HAS (MAKING NOTES: ITS STEPS)'),
     ACCENT: N('NOTE', [], '1 IF IT IS ACCENTED'),
+    COPY: N('NOTE', [], 'WHICH COPY OF THE NOTE THIS IS, 0 THE FIRST: THE END\'S COPIES SAYS HOW MANY'),
     BAR: N('SONG', [], 'THE BAR, COUNTED FROM THE START'),
     STEPS: N('SONG', [], 'THE STEPS IN A BAR'),
     ROOT: N('SONG', [], 'THE ROOT OF THE CHORD THERE, 0 (C) TO 11'),
     SETTING: N('SONG', [], 'ONE OF THE MANGLE\'S FOUR SETTINGS, 0 TO 127', [['k', 0, 0, 3]]),
-    NUMBER: N('SONG', [], 'A NUMBER', [['v', 1, -BIG, BIG]]),
+    NUMBER: N('SONG', [], 'A NUMBER', [['v', 1, -2147483647, 2147483647]]),
     ADD: N('MATHS', ['a', 'b'], 'A + B', two), SUB: N('MATHS', ['a', 'b'], 'A - B', two), MULT: N('MATHS', ['a', 'b'], 'A x B', two),
     DIV: N('MATHS', ['a', 'b'], 'A / B, WHOLE (0 FOR B 0)', [['a', 0, -BIG, BIG], ['b', 1, -BIG, BIG]]),
     MOD: N('MATHS', ['a', 'b'], 'A MOD B: WHAT IS LEFT, ROUND AND ROUND', [['a', 0, -BIG, BIG], ['b', 12, -BIG, BIG]]),
     MIN: N('MATHS', ['a', 'b'], 'THE SMALLER', two), MAX: N('MATHS', ['a', 'b'], 'THE LARGER', two),
     ABS: N('MATHS', ['a'], 'THE SIZE, NEVER BELOW 0'),
+    DIGIT: N('MATHS', ['a', 'b'], 'DIGIT B OF A, 0 THE ONES: A ROW OF NUMBERS 0 TO 9 IN ONE', [['a', 0, -2147483647, 2147483647], ['b', 0, 0, 9]]),
     LESS: N('LOGIC', ['a', 'b'], '1 WHERE A IS BELOW B, ELSE 0', two),
     SAME: N('LOGIC', ['a', 'b'], '1 WHERE A IS B, ELSE 0', two),
     PICK: N('LOGIC', ['if', 'a', 'b'], 'A WHERE IF IS NOT 0, ELSE B', [['if', 0, -BIG, BIG], ['a', 0, -BIG, BIG], ['b', 0, -BIG, BIG]]),
@@ -154,10 +177,12 @@
     SNAP: N('MUSIC', ['a'], 'A NOTE MOVED INTO THE SONG\'S SCALE (THE NEAREST, DOWN FIRST)'),
     DEGREES: N('MUSIC', ['a', 'b'], 'A NOTE MOVED B STEPS OF THE SCALE: UP, OR DOWN BELOW 0', [['a', 60, -BIG, BIG], ['b', 2, -64, 64]]),
     TONE: N('MUSIC', ['a', 'b'], 'THE CHORD\'S TONE B (0 ITS ROOT, THEN UP IN ORDER) AT OR ABOVE NOTE A', [['a', 48, -BIG, BIG], ['b', 0, -64, 64]]),
+    FADE: N('MUSIC', ['a', 'b'], 'A THOUSAND MADE A % SOFTER, B TIMES OVER: X FADE / 1000 IS X FADED', [['a', 30, 0, 100], ['b', 1, 0, 64]]),
   });
-  const SOURCE_IN = /** @type {Record<string, number>} */ ({ NOTE: 0, VELOCITY: 1, START: 2, LENGTH: 3, INDEX: 4, COUNT: 5, BAR: 6, STEPS: 7, ROOT: 8, ACCENT: 9 });
-  const BIN = /** @type {Record<string, string>} */ ({ ADD: 'ADD', SUB: 'SUB', MULT: 'MUL', DIV: 'DIV', MOD: 'MOD', MIN: 'MIN', MAX: 'MAX', LESS: 'LT', SAME: 'EQ', AND: 'AND', OR: 'OR', XOR: 'XOR', DICE: 'HASH', DEGREES: 'DEG', TONE: 'TONE' });
+  const SOURCE_IN = /** @type {Record<string, number>} */ ({ NOTE: 0, VELOCITY: 1, START: 2, LENGTH: 3, INDEX: 4, COUNT: 5, BAR: 6, STEPS: 7, ROOT: 8, ACCENT: 9, COPY: 14 });
+  const BIN = /** @type {Record<string, string>} */ ({ ADD: 'ADD', SUB: 'SUB', MULT: 'MUL', DIV: 'DIV', MOD: 'MOD', MIN: 'MIN', MAX: 'MAX', LESS: 'LT', SAME: 'EQ', AND: 'AND', OR: 'OR', XOR: 'XOR', DICE: 'HASH', DEGREES: 'DEG', TONE: 'TONE', DIGIT: 'DIGIT', FADE: 'FADE' });
   const NOTE_ONLY = ['NOTE', 'VELOCITY', 'LENGTH', 'ACCENT'];
+  const SWAPS = ['ADD', 'MULT', 'MIN', 'MAX', 'AND', 'OR', 'XOR', 'SAME'];
 
   /**
    * A graph compiled: { ok, prog, error }. Its end says what it is: OUT a rewriter (REW, once a note going past), MAKE a
@@ -202,28 +227,35 @@
     const free = Array.from({ length: REGS - 4 }, (_, i) => REGS - 1 - i); // (R4..R15; R0..R3 the note, set at the end)
     const regOf = new Map();
     const take = () => { const r = free.pop(); if (r == null) throw new Error('TOO MANY VALUES AT ONCE: 12 AT MOST'); return r; };
-    const emit = (/** @type {string} */ op, /** @type {number} */ d, a = 0, b = 0, imm = 0) => { if (nm.length >= MAX) throw new Error('MORE THAN 32 STEPS'); nm.push([IDX[op], d, a, b, imm | 0]); };
+    // (a value only the end reads is made in its own register, R0..R3: no move at the end)
+    const endReg = new Map();
+    NODES[end.type].ins.forEach((_, i) => { const f = feeds.get(end.id + ':' + i); if (f && i < 4 && uses.get(f.id) === 1) endReg.set(f.id, i); });
+    const dest = (/** @type {MicroNode} */ n) => endReg.has(n.id) ? /** @type {number} */ (endReg.get(n.id)) : take();
+    const emit = (/** @type {string} */ op, /** @type {number} */ d, a = 0, b = 0, imm = 0) => { if (nm.length >= MAX) throw new Error('MORE THAN ' + MAX + ' STEPS'); nm.push([IDX[op], d, a, b, imm | 0]); };
     try {
       for (const n of order) {
         const T = n.type, temps = /** @type {number[]} */ ([]);
-        if (n === end) { NODES[T].ins.forEach((_, i) => { const f = feeds.get(n.id + ':' + i); if (f) emit('MAX', i, regOf.get(f.id), regOf.get(f.id)); }); break; }
+        if (n === end) { NODES[T].ins.forEach((_, i) => { const f = feeds.get(n.id + ':' + i); if (f) { if (i >= 4) emit('EMIT', 0, regOf.get(f.id)); else if (regOf.get(f.id) !== i) emit('MAX', i, regOf.get(f.id), regOf.get(f.id)); } }); break; }
         const input = (/** @type {number} */ i) => {
           const f = feeds.get(n.id + ':' + i);
           if (f) return regOf.get(f.id);
           const r = take(); temps.push(r); emit('CONST', r, 0, 0, P(n, NODES[T].ins[i][0])); return r;
         };
-        const ins = NODES[T].ins.map((_, i) => input(i));
+        // (a two-input instruction's B not wired is its number, imm: no CONST; A not wired, where A and B may change places, too)
+        const swap = BIN[T] && SWAPS.includes(T) && !feeds.get(n.id + ':0') && !!feeds.get(n.id + ':1');
+        const num = swap ? P(n, NODES[T].ins[0][0]) : BIN[T] && !feeds.get(n.id + ':1') ? P(n, NODES[T].ins[1][0]) : null;
+        const ins = swap ? [input(1), REGS] : NODES[T].ins.map((_, i) => i === 1 && num != null ? REGS : input(i));
         const release = () => {
           temps.forEach(r => free.push(r));
           NODES[T].ins.forEach((_, i) => { const f = feeds.get(n.id + ':' + i); if (!f) return; const u = uses.get(f.id) - 1; uses.set(f.id, u); if (!u) free.push(regOf.get(f.id)); });
         };
         let d;
-        if (SOURCE_IN[T] != null) { d = take(); emit('IN', d, 0, 0, SOURCE_IN[T]); }
-        else if (T === 'SETTING') { d = take(); emit('IN', d, 0, 0, 10 + P(n, 'k')); }
-        else if (T === 'NUMBER') { d = take(); emit('CONST', d, 0, 0, P(n, 'v')); }
+        if (SOURCE_IN[T] != null) { d = dest(n); emit('IN', d, 0, 0, SOURCE_IN[T]); }
+        else if (T === 'SETTING') { d = dest(n); emit('IN', d, 0, 0, 10 + P(n, 'k')); }
+        else if (T === 'NUMBER') { d = dest(n); emit('CONST', d, 0, 0, P(n, 'v')); }
         else {
-          release(); d = take();
-          if (BIN[T]) emit(BIN[T], d, ins[0], ins[1]);
+          release(); d = dest(n);
+          if (BIN[T]) emit(BIN[T], d, ins[0], ins[1], num == null ? 0 : num);
           else if (T === 'ABS' || T === 'SNAP') emit(T, d, ins[0]);
           else if (T === 'PICK') emit('SEL', d, ins[1], ins[2], ins[0]);
           else if (T === 'SHIFT') { const k = P(n, 'n'); emit(k >= 0 ? 'SHL' : 'SHR', d, ins[0], 0, Math.abs(k)); }
@@ -245,8 +277,8 @@
   // ---- the machine's own mangles, as patches: the ones a note in and a note out can say (EUCLID and ACID make notes
   // a step at a time; OCTAVE, VELOCITY, THIN, HUMANIZE and SCALE change each going past). Their settings are the
   // mangle's, on the four knobs; their dice are the microcode's, so they are the machine's in what they do, not
-  // note for note. The mangles that make more than one note of one (CHORD, HARMONY, ROLL, ECHO, SPLIT), hold notes (ARP)
-  // or read the whole bar (JOIN, STRUM, DEVELOP) are past what this microcode says.
+  // note for note. (CHORD, HARMONY, ROLL, ECHO and SPLIT, more than one note of one, are PORTS below: written in SPL.)
+  // The mangles that hold notes (ARP) or read the whole bar (JOIN, STRUM, DEVELOP) are past what this microcode says.
   /** @type {(knobs: string[], defaults: number[], about: string, nodes: [string, string, number, number, Record<string, number>?][], wires: [string, string, string, string][]) => { graph: MicroGraph, about: string, defaults: number[] }} */
   const G = (knobs, defaults, about, nodes, wires) => ({ about, defaults, graph: /** @type {MicroGraph} */ ({ knobs, nodes: nodes.map(([id, type, x, y, p]) => ({ id, type, x, y, p: Object.assign({}, p || {}) })), wires: wires.map(([from, out, to, inp]) => ({ from, out, to, in: inp })) }) });
   const OWN = /** @type {Record<string, { graph: MicroGraph, about: string, defaults: number[] }>} */ ({
@@ -291,5 +323,17 @@
       [['n', 'NOTE', 30, 20], ['sn', 'SNAP', 150, 20], ['out', 'OUT', 270, 20]], [['n', 'v', 'sn', 'a'], ['sn', 'v', 'out', 'note']]),
   });
 
-  window.S88Note = { OPS, INS, KINDS, REGS, MAX, NODES, verify, run, listing, compile, hash32, OWN };
+  // the machine's own written in SPL (55): CHORD, HARMONY, ROLL, ECHO and SPLIT, as their scripts in ui/spl/mangles make
+  // them. The machine plays these programs (MangleProgs.h); OPEN THE MACHINE'S opens these designs, to fork
+  // ---- PORTS: made by tools/mangle_progs.mjs from ui/spl/mangles (do not edit here)
+  const PORTS = /** @type {Record<string, { graph: MicroGraph, about: string, defaults: number[] }>} */ ({
+    CHORD: {"about":"EVERY NOTE A CHORD BUILT ON IT IN THE SCALE: ITS KIND, ITS LOWEST TONES UP AN OCTAVE, OPENED BY OCTAVES","defaults":[0,0,0,0],"graph":{"knobs":["KIND","INVERSION","SPREAD","K4"],"nodes":[{"id":"k1","type":"SETTING","x":30,"y":20,"p":{"k":0}},{"id":"tones","type":"DIGIT","x":150,"y":20,"p":{"a":54223343}},{"id":"copy","type":"COPY","x":30,"y":90,"p":{}},{"id":"less","type":"LESS","x":150,"y":90,"p":{"b":2}},{"id":"less2","type":"LESS","x":150,"y":160,"p":{"b":3}},{"id":"less3","type":"LESS","x":150,"y":230,"p":{"b":4}},{"id":"number","type":"NUMBER","x":30,"y":160,"p":{"v":65000060}},{"id":"number2","type":"NUMBER","x":30,"y":230,"p":{"v":80000000}},{"id":"pick","type":"PICK","x":270,"y":20,"p":{}},{"id":"number3","type":"NUMBER","x":30,"y":300,"p":{"v":44009444}},{"id":"pick2","type":"PICK","x":390,"y":20,"p":{}},{"id":"number4","type":"NUMBER","x":30,"y":370,"p":{"v":22074322}},{"id":"row","type":"PICK","x":510,"y":20,"p":{}},{"id":"digit","type":"DIGIT","x":630,"y":20,"p":{}},{"id":"up","type":"PICK","x":750,"y":20,"p":{"b":0}},{"id":"same","type":"SAME","x":150,"y":300,"p":{"b":5}},{"id":"note","type":"NOTE","x":30,"y":440,"p":{}},{"id":"mult","type":"MULT","x":150,"y":370,"p":{"a":7}},{"id":"add","type":"ADD","x":270,"y":90,"p":{}},{"id":"degrees","type":"DEGREES","x":870,"y":20,"p":{}},{"id":"t","type":"PICK","x":990,"y":20,"p":{}},{"id":"k2","type":"SETTING","x":30,"y":510,"p":{"k":1}},{"id":"sub","type":"SUB","x":270,"y":160,"p":{"b":1}},{"id":"min","type":"MIN","x":390,"y":90,"p":{}},{"id":"low","type":"LESS","x":510,"y":90,"p":{}},{"id":"k3","type":"SETTING","x":30,"y":580,"p":{"k":2}},{"id":"mult2","type":"MULT","x":150,"y":440,"p":{}},{"id":"div","type":"DIV","x":270,"y":230,"p":{"b":2}},{"id":"add2","type":"ADD","x":630,"y":90,"p":{}},{"id":"mult3","type":"MULT","x":750,"y":90,"p":{"a":12}},{"id":"add3","type":"ADD","x":1110,"y":20,"p":{}},{"id":"out","type":"OUT","x":1230,"y":20,"p":{}}],"wires":[{"from":"k1","out":"v","to":"tones","in":"b"},{"from":"tones","out":"v","to":"out","in":"copies"},{"from":"copy","out":"v","to":"less","in":"a"},{"from":"copy","out":"v","to":"less2","in":"a"},{"from":"copy","out":"v","to":"less3","in":"a"},{"from":"less3","out":"v","to":"pick","in":"if"},{"from":"number","out":"v","to":"pick","in":"a"},{"from":"number2","out":"v","to":"pick","in":"b"},{"from":"less2","out":"v","to":"pick2","in":"if"},{"from":"number3","out":"v","to":"pick2","in":"a"},{"from":"pick","out":"v","to":"pick2","in":"b"},{"from":"less","out":"v","to":"row","in":"if"},{"from":"number4","out":"v","to":"row","in":"a"},{"from":"pick2","out":"v","to":"row","in":"b"},{"from":"row","out":"v","to":"digit","in":"a"},{"from":"k1","out":"v","to":"digit","in":"b"},{"from":"copy","out":"v","to":"up","in":"if"},{"from":"digit","out":"v","to":"up","in":"a"},{"from":"k1","out":"v","to":"same","in":"a"},{"from":"copy","out":"v","to":"mult","in":"b"},{"from":"note","out":"v","to":"add","in":"a"},{"from":"mult","out":"v","to":"add","in":"b"},{"from":"note","out":"v","to":"degrees","in":"a"},{"from":"up","out":"v","to":"degrees","in":"b"},{"from":"same","out":"v","to":"t","in":"if"},{"from":"add","out":"v","to":"t","in":"a"},{"from":"degrees","out":"v","to":"t","in":"b"},{"from":"tones","out":"v","to":"sub","in":"a"},{"from":"k2","out":"v","to":"min","in":"a"},{"from":"sub","out":"v","to":"min","in":"b"},{"from":"copy","out":"v","to":"low","in":"a"},{"from":"min","out":"v","to":"low","in":"b"},{"from":"copy","out":"v","to":"mult2","in":"a"},{"from":"k3","out":"v","to":"mult2","in":"b"},{"from":"mult2","out":"v","to":"div","in":"a"},{"from":"low","out":"v","to":"add2","in":"a"},{"from":"div","out":"v","to":"add2","in":"b"},{"from":"add2","out":"v","to":"mult3","in":"b"},{"from":"t","out":"v","to":"add3","in":"a"},{"from":"mult3","out":"v","to":"add3","in":"b"},{"from":"add3","out":"v","to":"out","in":"note"}]}},
+    HARMONY: {"about":"A SECOND VOICE IN THE SCALE, ABOVE OR BELOW, ON THE NOTES WHERE THE DICE FALL UNDER CHANCE","defaults":[5,100,0,0],"graph":{"knobs":["INTERVAL","CHANCE","K3","K4"],"nodes":[{"id":"index","type":"INDEX","x":30,"y":20,"p":{}},{"id":"dice","type":"DICE","x":150,"y":20,"p":{}},{"id":"k2","type":"SETTING","x":30,"y":90,"p":{"k":1}},{"id":"less","type":"LESS","x":270,"y":20,"p":{}},{"id":"add","type":"ADD","x":390,"y":20,"p":{"a":1}},{"id":"k1","type":"SETTING","x":30,"y":160,"p":{"k":0}},{"id":"mult","type":"MULT","x":150,"y":90,"p":{"b":2}},{"id":"sub","type":"SUB","x":270,"y":90,"p":{"b":9}},{"id":"abs","type":"ABS","x":390,"y":90,"p":{}},{"id":"sub2","type":"SUB","x":510,"y":20,"p":{"b":1}},{"id":"div","type":"DIV","x":630,"y":20,"p":{"b":2}},{"id":"size","type":"DIGIT","x":750,"y":20,"p":{"a":75432}},{"id":"less2","type":"LESS","x":150,"y":160,"p":{"b":5}},{"id":"sub3","type":"SUB","x":870,"y":20,"p":{"a":0}},{"id":"by","type":"PICK","x":990,"y":20,"p":{}},{"id":"copy","type":"COPY","x":30,"y":230,"p":{}},{"id":"note","type":"NOTE","x":30,"y":300,"p":{}},{"id":"degrees","type":"DEGREES","x":1110,"y":20,"p":{}},{"id":"pick","type":"PICK","x":1230,"y":20,"p":{}},{"id":"vel","type":"VELOCITY","x":30,"y":370,"p":{}},{"id":"mult2","type":"MULT","x":150,"y":230,"p":{"b":85}},{"id":"add2","type":"ADD","x":270,"y":160,"p":{"b":50}},{"id":"div2","type":"DIV","x":390,"y":160,"p":{"b":100}},{"id":"pick2","type":"PICK","x":510,"y":90,"p":{}},{"id":"out","type":"OUT","x":1350,"y":20,"p":{}}],"wires":[{"from":"index","out":"v","to":"dice","in":"a"},{"from":"dice","out":"v","to":"less","in":"a"},{"from":"k2","out":"v","to":"less","in":"b"},{"from":"less","out":"v","to":"add","in":"b"},{"from":"add","out":"v","to":"out","in":"copies"},{"from":"k1","out":"v","to":"mult","in":"a"},{"from":"mult","out":"v","to":"sub","in":"a"},{"from":"sub","out":"v","to":"abs","in":"a"},{"from":"abs","out":"v","to":"sub2","in":"a"},{"from":"sub2","out":"v","to":"div","in":"a"},{"from":"div","out":"v","to":"size","in":"b"},{"from":"k1","out":"v","to":"less2","in":"a"},{"from":"size","out":"v","to":"sub3","in":"b"},{"from":"less2","out":"v","to":"by","in":"if"},{"from":"sub3","out":"v","to":"by","in":"a"},{"from":"size","out":"v","to":"by","in":"b"},{"from":"note","out":"v","to":"degrees","in":"a"},{"from":"by","out":"v","to":"degrees","in":"b"},{"from":"copy","out":"v","to":"pick","in":"if"},{"from":"degrees","out":"v","to":"pick","in":"a"},{"from":"note","out":"v","to":"pick","in":"b"},{"from":"pick","out":"v","to":"out","in":"note"},{"from":"vel","out":"v","to":"mult2","in":"a"},{"from":"mult2","out":"v","to":"add2","in":"a"},{"from":"add2","out":"v","to":"div2","in":"a"},{"from":"copy","out":"v","to":"pick2","in":"if"},{"from":"div2","out":"v","to":"pick2","in":"a"},{"from":"vel","out":"v","to":"pick2","in":"b"},{"from":"pick2","out":"v","to":"out","in":"vel"}]}},
+    ROLL: {"about":"NOTES TURNED INTO ROLLS WHERE THE DICE FALL UNDER CHANCE: COUNT HITS IN A STEP, RISING TO THE LAST","defaults":[25,3,30,0],"graph":{"knobs":["CHANCE","COUNT","DECAY","K4"],"nodes":[{"id":"index","type":"INDEX","x":30,"y":20,"p":{}},{"id":"dice","type":"DICE","x":150,"y":20,"p":{}},{"id":"k1","type":"SETTING","x":30,"y":90,"p":{"k":0}},{"id":"less","type":"LESS","x":270,"y":20,"p":{}},{"id":"k2","type":"SETTING","x":30,"y":160,"p":{"k":1}},{"id":"min","type":"MIN","x":150,"y":90,"p":{"a":8}},{"id":"max","type":"MAX","x":270,"y":90,"p":{"a":2}},{"id":"hits","type":"PICK","x":390,"y":20,"p":{"b":1}},{"id":"copy","type":"COPY","x":30,"y":230,"p":{}},{"id":"mult","type":"MULT","x":150,"y":160,"p":{"b":24}},{"id":"add","type":"ADD","x":510,"y":20,"p":{}},{"id":"mult2","type":"MULT","x":510,"y":90,"p":{"b":2}},{"id":"at","type":"DIV","x":630,"y":20,"p":{}},{"id":"mult3","type":"MULT","x":510,"y":160,"p":{"b":5}},{"id":"add2","type":"ADD","x":630,"y":90,"p":{"a":108}},{"id":"mult4","type":"MULT","x":510,"y":230,"p":{"b":10}},{"id":"gap","type":"DIV","x":750,"y":20,"p":{}},{"id":"add3","type":"ADD","x":150,"y":230,"p":{"b":1}},{"id":"less2","type":"LESS","x":510,"y":300,"p":{}},{"id":"len","type":"LENGTH","x":30,"y":300,"p":{}},{"id":"min2","type":"MIN","x":870,"y":20,"p":{}},{"id":"sub","type":"SUB","x":750,"y":90,"p":{}},{"id":"max2","type":"MAX","x":990,"y":20,"p":{}},{"id":"pick","type":"PICK","x":1110,"y":20,"p":{}},{"id":"vel","type":"VELOCITY","x":30,"y":370,"p":{}},{"id":"k3","type":"SETTING","x":30,"y":440,"p":{"k":2}},{"id":"div","type":"DIV","x":150,"y":300,"p":{"b":2}},{"id":"sub2","type":"SUB","x":510,"y":370,"p":{"b":1}},{"id":"sub3","type":"SUB","x":630,"y":160,"p":{}},{"id":"fade","type":"FADE","x":750,"y":160,"p":{}},{"id":"mult5","type":"MULT","x":870,"y":90,"p":{}},{"id":"div2","type":"DIV","x":990,"y":90,"p":{"b":1000}},{"id":"max3","type":"MAX","x":1110,"y":90,"p":{"a":1}},{"id":"out","type":"OUT","x":1230,"y":20,"p":{}}],"wires":[{"from":"index","out":"v","to":"dice","in":"a"},{"from":"dice","out":"v","to":"less","in":"a"},{"from":"k1","out":"v","to":"less","in":"b"},{"from":"k2","out":"v","to":"min","in":"b"},{"from":"min","out":"v","to":"max","in":"b"},{"from":"less","out":"v","to":"hits","in":"if"},{"from":"max","out":"v","to":"hits","in":"a"},{"from":"hits","out":"v","to":"out","in":"copies"},{"from":"copy","out":"v","to":"mult","in":"a"},{"from":"mult","out":"v","to":"add","in":"a"},{"from":"hits","out":"v","to":"add","in":"b"},{"from":"hits","out":"v","to":"mult2","in":"a"},{"from":"add","out":"v","to":"at","in":"a"},{"from":"mult2","out":"v","to":"at","in":"b"},{"from":"hits","out":"v","to":"mult3","in":"a"},{"from":"mult3","out":"v","to":"add2","in":"b"},{"from":"hits","out":"v","to":"mult4","in":"a"},{"from":"add2","out":"v","to":"gap","in":"a"},{"from":"mult4","out":"v","to":"gap","in":"b"},{"from":"at","out":"v","to":"out","in":"shift"},{"from":"copy","out":"v","to":"add3","in":"a"},{"from":"add3","out":"v","to":"less2","in":"a"},{"from":"hits","out":"v","to":"less2","in":"b"},{"from":"gap","out":"v","to":"min2","in":"a"},{"from":"len","out":"v","to":"min2","in":"b"},{"from":"len","out":"v","to":"sub","in":"a"},{"from":"at","out":"v","to":"sub","in":"b"},{"from":"min2","out":"v","to":"max2","in":"a"},{"from":"sub","out":"v","to":"max2","in":"b"},{"from":"less2","out":"v","to":"pick","in":"if"},{"from":"gap","out":"v","to":"pick","in":"a"},{"from":"max2","out":"v","to":"pick","in":"b"},{"from":"pick","out":"v","to":"out","in":"len"},{"from":"k3","out":"v","to":"div","in":"a"},{"from":"hits","out":"v","to":"sub2","in":"a"},{"from":"sub2","out":"v","to":"sub3","in":"a"},{"from":"copy","out":"v","to":"sub3","in":"b"},{"from":"div","out":"v","to":"fade","in":"a"},{"from":"sub3","out":"v","to":"fade","in":"b"},{"from":"vel","out":"v","to":"mult5","in":"a"},{"from":"fade","out":"v","to":"mult5","in":"b"},{"from":"mult5","out":"v","to":"div2","in":"a"},{"from":"div2","out":"v","to":"max3","in":"b"},{"from":"max3","out":"v","to":"out","in":"vel"}]}},
+    ECHO: {"about":"EACH NOTE REPEATED, TIME APART, EACH REPEAT SOFTER AND SOME SEMITONES ON","defaults":[3,2,40,12],"graph":{"knobs":["TIME","REPEATS","DECAY","PITCH"],"nodes":[{"id":"k2","type":"SETTING","x":30,"y":20,"p":{"k":1}},{"id":"min","type":"MIN","x":150,"y":20,"p":{"a":8}},{"id":"max","type":"MAX","x":270,"y":20,"p":{"a":1}},{"id":"add","type":"ADD","x":390,"y":20,"p":{"a":1}},{"id":"k1","type":"SETTING","x":30,"y":90,"p":{"k":0}},{"id":"digit","type":"DIGIT","x":150,"y":90,"p":{"a":421100000}},{"id":"mult","type":"MULT","x":270,"y":90,"p":{"b":10}},{"id":"digit2","type":"DIGIT","x":150,"y":160,"p":{"a":848289643}},{"id":"beat","type":"ADD","x":390,"y":90,"p":{}},{"id":"steps","type":"STEPS","x":30,"y":160,"p":{}},{"id":"mult2","type":"MULT","x":510,"y":20,"p":{}},{"id":"gap","type":"DIV","x":630,"y":20,"p":{"b":4}},{"id":"copy","type":"COPY","x":30,"y":230,"p":{}},{"id":"mult3","type":"MULT","x":750,"y":20,"p":{}},{"id":"len","type":"LENGTH","x":30,"y":300,"p":{}},{"id":"mult4","type":"MULT","x":750,"y":90,"p":{"b":9}},{"id":"add2","type":"ADD","x":870,"y":20,"p":{"b":5}},{"id":"div","type":"DIV","x":990,"y":20,"p":{"b":10}},{"id":"min2","type":"MIN","x":1110,"y":20,"p":{}},{"id":"pick","type":"PICK","x":1230,"y":20,"p":{}},{"id":"vel","type":"VELOCITY","x":30,"y":370,"p":{}},{"id":"k3","type":"SETTING","x":30,"y":440,"p":{"k":2}},{"id":"fade","type":"FADE","x":150,"y":230,"p":{}},{"id":"mult5","type":"MULT","x":270,"y":160,"p":{}},{"id":"div2","type":"DIV","x":390,"y":160,"p":{"b":1000}},{"id":"max2","type":"MAX","x":510,"y":90,"p":{"a":1}},{"id":"note","type":"NOTE","x":30,"y":510,"p":{}},{"id":"k4","type":"SETTING","x":30,"y":580,"p":{"k":3}},{"id":"sub","type":"SUB","x":150,"y":300,"p":{"b":12}},{"id":"mult6","type":"MULT","x":270,"y":230,"p":{}},{"id":"add3","type":"ADD","x":390,"y":230,"p":{}},{"id":"out","type":"OUT","x":1350,"y":20,"p":{}}],"wires":[{"from":"k2","out":"v","to":"min","in":"b"},{"from":"min","out":"v","to":"max","in":"b"},{"from":"max","out":"v","to":"add","in":"b"},{"from":"add","out":"v","to":"out","in":"copies"},{"from":"k1","out":"v","to":"digit","in":"b"},{"from":"digit","out":"v","to":"mult","in":"a"},{"from":"k1","out":"v","to":"digit2","in":"b"},{"from":"mult","out":"v","to":"beat","in":"a"},{"from":"digit2","out":"v","to":"beat","in":"b"},{"from":"beat","out":"v","to":"mult2","in":"a"},{"from":"steps","out":"v","to":"mult2","in":"b"},{"from":"mult2","out":"v","to":"gap","in":"a"},{"from":"copy","out":"v","to":"mult3","in":"a"},{"from":"gap","out":"v","to":"mult3","in":"b"},{"from":"mult3","out":"v","to":"out","in":"shift"},{"from":"gap","out":"v","to":"mult4","in":"a"},{"from":"mult4","out":"v","to":"add2","in":"a"},{"from":"add2","out":"v","to":"div","in":"a"},{"from":"len","out":"v","to":"min2","in":"a"},{"from":"div","out":"v","to":"min2","in":"b"},{"from":"copy","out":"v","to":"pick","in":"if"},{"from":"min2","out":"v","to":"pick","in":"a"},{"from":"len","out":"v","to":"pick","in":"b"},{"from":"pick","out":"v","to":"out","in":"len"},{"from":"k3","out":"v","to":"fade","in":"a"},{"from":"copy","out":"v","to":"fade","in":"b"},{"from":"vel","out":"v","to":"mult5","in":"a"},{"from":"fade","out":"v","to":"mult5","in":"b"},{"from":"mult5","out":"v","to":"div2","in":"a"},{"from":"div2","out":"v","to":"max2","in":"b"},{"from":"max2","out":"v","to":"out","in":"vel"},{"from":"k4","out":"v","to":"sub","in":"a"},{"from":"copy","out":"v","to":"mult6","in":"a"},{"from":"sub","out":"v","to":"mult6","in":"b"},{"from":"note","out":"v","to":"add3","in":"a"},{"from":"mult6","out":"v","to":"add3","in":"b"},{"from":"add3","out":"v","to":"out","in":"note"}]}},
+    SPLIT: {"about":"EACH NOTE DIVIDED INTO REPEATS: A COUNT OF PIECES OR ONE A STEP, THEIR VELOCITIES SHAPED","defaults":[0,2,0,80],"graph":{"knobs":["HOW","COUNT","SHAPE","GATE"],"nodes":[{"id":"k1","type":"SETTING","x":30,"y":20,"p":{"k":0}},{"id":"len","type":"LENGTH","x":30,"y":90,"p":{}},{"id":"add","type":"ADD","x":150,"y":20,"p":{"b":11}},{"id":"div","type":"DIV","x":270,"y":20,"p":{"b":12}},{"id":"min","type":"MIN","x":390,"y":20,"p":{"a":32}},{"id":"max","type":"MAX","x":510,"y":20,"p":{"a":1}},{"id":"k2","type":"SETTING","x":30,"y":160,"p":{"k":1}},{"id":"min2","type":"MIN","x":150,"y":90,"p":{"a":8}},{"id":"max2","type":"MAX","x":270,"y":90,"p":{"a":2}},{"id":"n","type":"PICK","x":630,"y":20,"p":{}},{"id":"copy","type":"COPY","x":30,"y":230,"p":{}},{"id":"mult","type":"MULT","x":150,"y":160,"p":{}},{"id":"div2","type":"DIV","x":750,"y":20,"p":{}},{"id":"k4","type":"SETTING","x":30,"y":300,"p":{"k":3}},{"id":"min3","type":"MIN","x":150,"y":230,"p":{"a":100}},{"id":"max3","type":"MAX","x":270,"y":160,"p":{"a":10}},{"id":"mult2","type":"MULT","x":390,"y":90,"p":{}},{"id":"mult3","type":"MULT","x":750,"y":90,"p":{"b":100}},{"id":"div3","type":"DIV","x":870,"y":20,"p":{}},{"id":"max4","type":"MAX","x":990,"y":20,"p":{"a":1}},{"id":"mult4","type":"MULT","x":150,"y":300,"p":{"b":50}},{"id":"sub","type":"SUB","x":750,"y":160,"p":{"b":1}},{"id":"max5","type":"MAX","x":870,"y":90,"p":{"a":1}},{"id":"f","type":"DIV","x":990,"y":90,"p":{}},{"id":"k3","type":"SETTING","x":30,"y":370,"p":{"k":2}},{"id":"same","type":"SAME","x":150,"y":370,"p":{"b":1}},{"id":"sub2","type":"SUB","x":1110,"y":20,"p":{"a":100}},{"id":"same2","type":"SAME","x":150,"y":440,"p":{"b":2}},{"id":"add2","type":"ADD","x":1110,"y":90,"p":{"a":50}},{"id":"same3","type":"SAME","x":150,"y":510,"p":{"b":3}},{"id":"pick","type":"PICK","x":150,"y":580,"p":{"a":70,"b":100}},{"id":"pick2","type":"PICK","x":270,"y":230,"p":{"b":100}},{"id":"pick3","type":"PICK","x":1230,"y":20,"p":{}},{"id":"g","type":"PICK","x":1350,"y":20,"p":{}},{"id":"vel","type":"VELOCITY","x":30,"y":440,"p":{}},{"id":"mult5","type":"MULT","x":1470,"y":20,"p":{}},{"id":"add3","type":"ADD","x":1590,"y":20,"p":{"b":50}},{"id":"div4","type":"DIV","x":1710,"y":20,"p":{"b":100}},{"id":"max6","type":"MAX","x":1830,"y":20,"p":{"a":1}},{"id":"out","type":"OUT","x":1950,"y":20,"p":{}}],"wires":[{"from":"len","out":"v","to":"add","in":"a"},{"from":"add","out":"v","to":"div","in":"a"},{"from":"div","out":"v","to":"min","in":"b"},{"from":"min","out":"v","to":"max","in":"b"},{"from":"k2","out":"v","to":"min2","in":"b"},{"from":"min2","out":"v","to":"max2","in":"b"},{"from":"k1","out":"v","to":"n","in":"if"},{"from":"max","out":"v","to":"n","in":"a"},{"from":"max2","out":"v","to":"n","in":"b"},{"from":"n","out":"v","to":"out","in":"copies"},{"from":"copy","out":"v","to":"mult","in":"a"},{"from":"len","out":"v","to":"mult","in":"b"},{"from":"mult","out":"v","to":"div2","in":"a"},{"from":"n","out":"v","to":"div2","in":"b"},{"from":"div2","out":"v","to":"out","in":"shift"},{"from":"k4","out":"v","to":"min3","in":"b"},{"from":"min3","out":"v","to":"max3","in":"b"},{"from":"len","out":"v","to":"mult2","in":"a"},{"from":"max3","out":"v","to":"mult2","in":"b"},{"from":"n","out":"v","to":"mult3","in":"a"},{"from":"mult2","out":"v","to":"div3","in":"a"},{"from":"mult3","out":"v","to":"div3","in":"b"},{"from":"div3","out":"v","to":"max4","in":"b"},{"from":"max4","out":"v","to":"out","in":"len"},{"from":"copy","out":"v","to":"mult4","in":"a"},{"from":"n","out":"v","to":"sub","in":"a"},{"from":"sub","out":"v","to":"max5","in":"b"},{"from":"mult4","out":"v","to":"f","in":"a"},{"from":"max5","out":"v","to":"f","in":"b"},{"from":"k3","out":"v","to":"same","in":"a"},{"from":"f","out":"v","to":"sub2","in":"b"},{"from":"k3","out":"v","to":"same2","in":"a"},{"from":"f","out":"v","to":"add2","in":"b"},{"from":"k3","out":"v","to":"same3","in":"a"},{"from":"copy","out":"v","to":"pick","in":"if"},{"from":"same3","out":"v","to":"pick2","in":"if"},{"from":"pick","out":"v","to":"pick2","in":"a"},{"from":"same2","out":"v","to":"pick3","in":"if"},{"from":"add2","out":"v","to":"pick3","in":"a"},{"from":"pick2","out":"v","to":"pick3","in":"b"},{"from":"same","out":"v","to":"g","in":"if"},{"from":"sub2","out":"v","to":"g","in":"a"},{"from":"pick3","out":"v","to":"g","in":"b"},{"from":"vel","out":"v","to":"mult5","in":"a"},{"from":"g","out":"v","to":"mult5","in":"b"},{"from":"mult5","out":"v","to":"add3","in":"a"},{"from":"add3","out":"v","to":"div4","in":"a"},{"from":"div4","out":"v","to":"max6","in":"b"},{"from":"max6","out":"v","to":"out","in":"vel"}]}},
+  });
+  // ---- end of PORTS
+
+  window.S88Note = { OPS, INS, KINDS, REGS, MAX, COPIES, NODES, verify, run, notes, fade, listing, compile, hash32, OWN, PORTS };
 })();

@@ -23,7 +23,7 @@ const h = readFileSync(join(root, 'src/stellate88/Mangles.h'), 'utf8');
 const ops = h.match(/enum NoteOp[^{]*\{([^}]*)\}/)[1].split(',').map(s => s.trim()).filter(s => s.startsWith('NO_')).map(s => s.slice(3));
 check(JSON.stringify(ops) === JSON.stringify(NT.OPS.map(o => o[0])), 'the instructions in Mangles.h\'s order: ' + ops.join(' '));
 const ins = h.match(/enum NoteIn[^{]*\{([^}]*)\}/)[1].split(',').map(s => s.trim()).filter(s => s.startsWith('NI_'));
-check(ins.length === 11 && ins[10] === 'NI_K0' && NT.INS.length === 14, 'the inputs: ten, then the four settings');
+check(ins.length === 12 && ins[10] === 'NI_K0' && ins[11] === 'NI_COPY = NI_K0 + 4' && NT.INS.length === 15 && NT.INS[14] === 'COPY', 'the inputs: ten, the four settings, then the copy');
 
 // the engine
 const require = createRequire(import.meta.url);
@@ -46,23 +46,37 @@ for (let t = 0; t < 400 && !bad; ++t) {
   const n = 1 + rnd(32), nm = [];
   for (let i = 0; i < n; ++i) {
     const op = rnd(NT.OPS.length), k = NT.OPS[op][1];
-    const imm = k === 'in' ? rnd(14) : k === 's' ? rnd(32) : k === 'r' ? rnd(16) : rnd(3) ? rnd(300) - 150 : BIGS[rnd(BIGS.length)];
-    nm.push([op, rnd(16), rnd(16), rnd(16), imm]);
+    const imm = k === 'in' ? rnd(15) : k === 's' ? rnd(32) : k === 'r' ? rnd(16) : rnd(3) ? rnd(300) - 150 : BIGS[rnd(BIGS.length)];
+    nm.push([op, rnd(16), rnd(16), k === '-' && !rnd(3) ? 16 : rnd(16), NT.OPS[op][0] === 'EMIT' && rnd(2) ? rnd(40) : imm]); // (b 16: the number imm)
   }
   const p = { kind: rnd(2) ? 'GEN' : 'REW', nm };
   if (!NT.verify(p).ok) { bad = 'a random program refused: ' + NT.verify(p).error; break; }
   for (let j = 0; j < 6; ++j) {
-    const inp = [rnd(140) - 6, 1 + rnd(127), rnd(192), 1 + rnd(48), rnd(16), 1 + rnd(16), rnd(64), 16, rnd(12), rnd(2), rnd(128), rnd(128), rnd(128), rnd(128)];
+    const inp = [rnd(140) - 6, 1 + rnd(127), rnd(192), 1 + rnd(48), rnd(16), 1 + rnd(16), rnd(64), 16, rnd(12), rnd(2), rnd(128), rnd(128), rnd(128), rnd(128), rnd(3) ? 0 : rnd(40)];
     const salt = (rnd(1 << 24) * 256 + rnd(256)) >>> 0, key = rnd(12), sc = SCALES[rnd(SCALES.length)];
     const chord = { root: rnd(12), tones: [[0, 4, 7], [0, 3, 7, 10], [0, 4, 7, 11, 14], [0], [0, 5, 7]][rnd(5)] };
     const a = NT.run(p, inp, salt, key, sc, chord), b = call('noteEval', p, inp, salt, key, sc, chord);
     ++runs;
-    if (!b || a.some((x, i) => x !== b[i])) { bad = JSON.stringify({ p, inp, salt, key, sc, chord, core: a, engine: b }); break; }
+    if (!b || b.length !== 5 || a.some((x, i) => x !== b[i])) { bad = JSON.stringify({ p, inp, salt, key, sc, chord, core: a, engine: b }); break; }
   }
 }
-check(!bad, runs + ' runs of random programs: the core\'s interpreter and the engine\'s the same' + (bad ? ': ' + bad.slice(0, 600) : ''));
+check(!bad, runs + ' runs of random programs (EMIT, DIGIT, FADE and numbers in B among them): the core\'s interpreter and the engine\'s the same, an EMIT\'s next copy too' + (bad ? ': ' + bad.slice(0, 600) : ''));
+// EMIT: a note's copies, the program again for each, in order, at most 32; DIGIT and FADE as they say
+{
+  const P = (nm, kind = 'REW') => ({ kind, nm }), I = NT.INS.indexOf.bind(NT.INS), C = n => [NT.OPS.findIndex(o => o[0] === n)];
+  const prog = P([[...C('IN'), 4, 0, 0, I('COPY')], [...C('MUL'), 5, 4, 16, 12], [...C('ADD'), 0, 0, 5, 0], [...C('IN'), 6, 0, 0, I('K1')], [...C('EMIT'), 0, 6, 0, 0]]); // (an octave up a copy, K1 copies)
+  const all = (k1, viaEngine) => { const out = []; for (let c = 0; c < 40; ++c) { const inp = [60, 100, 0, 12, 0, 1, 0, 16, 0, 0, k1, 0, 0, 0, c], r = viaEngine ? call('noteEval', prog, inp, 1, 0, [0, 2, 4, 5, 7, 9, 11], { root: 0, tones: [0, 4, 7] }) : NT.run(prog, inp, 1, 0, [0, 2, 4, 5, 7, 9, 11], { root: 0, tones: [0, 4, 7] }); out.push(r[0]); if (!r[4]) break; } return out; };
+  check(NT.verify(prog).ok && JSON.stringify(all(3, true)) === '[60,72,84]' && JSON.stringify(all(3, false)) === '[60,72,84]' && JSON.stringify(NT.notes(prog, [60, 100, 0, 12, 0, 1, 0, 16, 0, 0, 3, 0, 0, 0], 1, 0, [0], { root: 0, tones: [0] }).map(x => x[0])) === '[60,72,84]',
+    'EMIT with 3 copies: the note, then again with COPY 1 and 2 (an octave up each): ' + all(3, true).join(' '));
+  check(all(1, true).length === 1 && all(0, true).length === 1 && all(-5, false).length === 1 && all(99, true).length === 32 && all(99, false).length === 32 && NT.notes(prog, [60, 100, 0, 12, 0, 1, 0, 16, 0, 0, 99, 0, 0, 0], 1, 0, [0], { root: 0, tones: [0] }).length === NT.COPIES, 'one copy (or none asked): one run; 99 asked: 32, the most');
+  const f = (a, b) => [NT.run(P([[...C('CONST'), 4, 0, 0, a], [...C('FADE'), 0, 4, 16, b]]), [], 0, 0, [0], { root: 0, tones: [0] })[0], call('noteEval', P([[...C('CONST'), 4, 0, 0, a], [...C('FADE'), 0, 4, 16, b]]), [], 0, 0, [0], { root: 0, tones: [0] })[0]];
+  check(JSON.stringify([f(0, 5), f(50, 1), f(50, 2), f(40, 2), f(100, 1), f(30, 0), f(-9, 3), f(10, 99)]) === JSON.stringify([[1000, 1000], [500, 500], [250, 250], [360, 360], [0, 0], [1000, 1000], [1000, 1000], [1, 1]]), 'FADE: 1000 softened a% b times: ' + [f(50, 2), f(40, 2), f(10, 99)].map(x => x[0]).join(' '));
+  const d = (a, b) => [NT.run(P([[...C('CONST'), 4, 0, 0, a], [...C('DIGIT'), 0, 4, 16, b]]), [], 0, 0, [0], { root: 0, tones: [0] })[0], call('noteEval', P([[...C('CONST'), 4, 0, 0, a], [...C('DIGIT'), 0, 4, 16, b]]), [], 0, 0, [0], { root: 0, tones: [0] })[0]];
+  check(JSON.stringify([d(54223343, 0), d(54223343, 7), d(54223343, 8), d(-2147483648, 9), d(-907, 1), d(12, -3)]) === JSON.stringify([[3, 3], [5, 5], [0, 0], [2, 2], [0, 0], [2, 2]]), 'DIGIT: digit b of a, 0 the ones (a row of numbers in one)');
+  check(!NT.verify(P([[...C('SEL'), 0, 1, 16, 2]])).ok && call('noteEval', P([[...C('SEL'), 0, 1, 16, 2]]), [], 0, 0, [0], { root: 0, tones: [0] }) === null && !NT.verify(P([[...C('ADD'), 16, 1, 2, 0]])).ok, 'the number in B only where imm is not otherwise used: refused by both');
+}
 check(call('noteEval', { kind: 'REW', nm: [[99, 0, 0, 0, 0]] }, [], 0, 0, [0], { root: 0, tones: [0] }) === null && !NT.verify({ kind: 'REW', nm: [[99, 0, 0, 0, 0]] }).ok, 'a program with no such instruction: refused by both');
-check(!NT.verify({ kind: 'REW', nm: Array(33).fill([0, 0, 0, 0, 1]) }).ok && call('noteEval', { kind: 'REW', nm: Array(33).fill([0, 0, 0, 0, 1]) }, [], 0, 0, [0], { root: 0, tones: [0] }) === null, 'more than 32 instructions: refused by both');
+check(!NT.verify({ kind: 'REW', nm: Array(49).fill([0, 0, 0, 0, 1]) }).ok && call('noteEval', { kind: 'REW', nm: Array(49).fill([0, 0, 0, 0, 1]) }, [], 0, 0, [0], { root: 0, tones: [0] }) === null && NT.verify({ kind: 'REW', nm: Array(48).fill([0, 0, 0, 0, 1]) }).ok, 'more than 48 instructions: refused by both');
 
 // the machine's own, compiled, on ACID JAM
 const base = JSON.parse(readFileSync(ui('songs/acid-jam.json'), 'utf8'));

@@ -582,8 +582,8 @@ module.exports = (H, assert) => {
       H.frames(1); lints('a new mangle open');
       A.DESIGN_MANGLE_OWN.forEach((k, i) => {
         C.exec('design.open', { value: i }); const p = M.song.micro[U.design.prog];
-        assert(p && p.name === k && !p.error && p.nm.length > 0 && p.nm.length <= 32 && NT.verify(p).ok, k + ' compiles: ' + (p && p.error));
-        assert.deepStrictEqual(p.defaults, NT.OWN[k].defaults, k + ': its settings where the machine\'s start');
+        assert(p && p.name === k && !p.error && p.nm.length > 0 && p.nm.length <= NT.MAX && NT.verify(p).ok, k + ' compiles: ' + (p && p.error));
+        assert.deepStrictEqual(p.defaults, (NT.OWN[k] || NT.PORTS[k]).defaults, k + ': its settings where the machine\'s start');
         H.frames(1); lints(k + ' open');
       });
       // EUCLID on the pattern in front, 3 in 8 on pad 36

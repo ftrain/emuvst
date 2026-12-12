@@ -507,9 +507,10 @@ function bar(p, x, y, w, h) {
   const ins = gen || !pat ? [] : pat.notes.filter(n => n.s < 16).slice().sort((a, b) => a.s - b.s || a.n - b.n);
   /** @type {{ s: number, n: number, l: number, v: number }[]} */ const outs = [];
   if (!p.error && p.nm && p.nm.length) {
-    if (gen) for (let st = 0; st < 16; ++st) { const o = NT.run(p, [-1, 0, st * 12, 12, st, 16, 0, 16, key, 0].concat(k), NT.hash32(st, 0x47454E), key, sc, chord); if (o[0] >= 0 && o[0] <= 127 && o[1] >= 1) outs.push({ s: st + o[2] / 12, n: o[0], l: Math.max(1, o[3]) / 12, v: Math.min(127, o[1]) }); }
-    else ins.forEach((n, i) => { const o = NT.run(p, [n.n, n.v || 100, Math.round(n.s * 12), Math.round((n.l || 1) * 12), i, ins.length, 0, 16, key, n.a ? 1 : 0].concat(k), NT.hash32(Math.round(n.s * 12) * 131 + n.n, i), key, sc, chord);
-      if (o[0] >= 0 && o[0] <= 127 && o[1] >= 1) outs.push({ s: Math.max(0, n.s + o[2] / 12), n: o[0], l: Math.max(1, o[3]) / 12, v: Math.min(127, o[1]) }); });
+    // (each note's copies: the program again for each an EMIT asks for)
+    const got = (/** @type {number} */ s0, /** @type {number[][]} */ l) => l.forEach(o => { if (o[0] >= 0 && o[0] <= 127 && o[1] >= 1) outs.push({ s: Math.max(0, s0 + o[2] / 12), n: o[0], l: Math.max(1, o[3]) / 12, v: Math.min(127, o[1]) }); });
+    if (gen) for (let st = 0; st < 16; ++st) got(st, NT.notes(p, [-1, 0, st * 12, 12, st, 16, 0, 16, key, 0].concat(k), NT.hash32(st, 0x47454E), key, sc, chord));
+    else ins.forEach((n, i) => got(n.s, NT.notes(p, [n.n, n.v || 100, Math.round(n.s * 12), Math.round((n.l || 1) * 12), i, ins.length, 0, 16, key, n.a ? 1 : 0].concat(k), NT.hash32(Math.round(n.s * 12) * 131 + n.n, i), key, sc, chord)));
   }
   const all = ins.concat(outs); if (!all.length) { G.text(x + 6, y + h / 2, 'NO NOTES', 'g5', 'small'); return; }
   let lo = Math.min(...all.map(n => n.n)), hi = Math.max(...all.map(n => n.n)); if (hi - lo < 12) { lo -= 6; hi = lo + 12; }
@@ -538,8 +539,8 @@ function side3(p, x, y, w, h) {
   const sh = script.length ? Math.min(Math.round(rest * 0.62), 56 + script.length * 10) : 0;
   if (sh) { readPanel('dz.spl', 'SPL', 'shText', script, x, yy, w, sh, 'ink', 22, r => K.button('dz.edit', r.x, r.y, 60, 18, { cmd: 'design.view', args: { value: 2 }, label: 'EDIT', icon: null })); yy += sh + 10; }
   readPanel('dz.code', 'MICROCODE', 'mMEMORY', !p ? [] : p.error ? [p.error] : A.designListing(M.song), x, yy, w, y + h - yy, p && p.error ? 'rec' : 'ink', p ? 22 : 0, p ? lp => {
-    K.label('dz.cost', lp.x, lp.y + 6, lp.w, p.error ? 'ERROR' : n + ' / 32 STEPS', p.error ? 'rec' : 'ink', 'small');
-    K.meter(lp.x, lp.y + 14, lp.w, 4, Math.min(1, n / 32), { bg: 'g8', pad: 0 }); } : undefined);
+    K.label('dz.cost', lp.x, lp.y + 6, lp.w, p.error ? 'ERROR' : n + ' / ' + window.S88Note.MAX + ' STEPS', p.error ? 'rec' : 'ink', 'small');
+    K.meter(lp.x, lp.y + 14, lp.w, 4, Math.min(1, n / window.S88Note.MAX), { bg: 'g8', pad: 0 }); } : undefined);
 }
 // ======================================================================= a voice (section 49, VOICE DESIGN): its wave
 const wv = { key: '', fr: /** @type {Float32Array[]} */ ([]) }; // (the frames, printed again when the design changes)

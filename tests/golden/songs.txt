@@ -18,5 +18,5 @@ init.json	25b412286cb3b383
 karaoke-mall.json	27d86d3754e0a16c
 necklaces.json	c5898c7eb4bb4358
 new-river.json	51ebe0ed82108541
-river.json	9b669f7796233d09
+river.json	b8ff0090ac5196c8
 trance-gate.json	30b46511f0edfb77
