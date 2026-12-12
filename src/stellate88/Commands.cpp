@@ -569,8 +569,8 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         mc::Machine m;
         m.load(p, 256);
         const size_t n = a[1].items().size();
-        float k[4];
-        for (int q = 0; q < 4; ++q) k[q] = float(a[3][size_t(q)].num(0));
+        float k[mc::NKNOB];
+        for (int q = 0; q < mc::NKNOB; ++q) k[q] = float(a[3][size_t(q)].num(q < 4 ? 0 : 50)); // (P5..P16 left out: 50, as a slot's)
         Json r = Json::array();
         for (size_t i = 0; i < n; ++i) {
             m.setRate(a[2].isArray() ? a[2][i].num(256) : a[2].num(256));
@@ -602,8 +602,8 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         std::vector<float> side;
         if (a[10].isArray()) { side.resize(n); for (size_t i = 0; i < n; ++i) side[i] = float(a[10][i].num(0)); m.setSide(side.data()); }
         if (a[11].isNumber()) m.setTrack(a[11].integer(-1), !a[12].isNumber() || a[12].num(1) != 0);
-        float k[4];
-        for (int q = 0; q < 4; ++q) k[q] = float(a[3][size_t(q)].num(0));
+        float k[mc::NKNOB];
+        for (int q = 0; q < mc::NKNOB; ++q) k[q] = float(a[3][size_t(q)].num(q < 4 ? 0 : 50)); // (P5..P16 left out: 50, as a slot's)
         const bool tr = a[13].isArray();
         m.run(inL.data(), inR.data(), outL.data(), outR.data(), int(n), k, tr ? a[13][0].num(120) : 120, tr ? a[13][1].num(0) : 0, tr ? a[13][2].num(0) : 0);
         Json r = Json::array(), l = Json::array(), rr = Json::array();

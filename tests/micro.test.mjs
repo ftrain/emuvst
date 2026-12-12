@@ -77,9 +77,9 @@ refused(G({ i: ['IN'], o: ['OUT'], g: ['GAIN'] }, [['i', 'L', 'g', 'gain'], ['g'
 {
   const nodes = { i: ['IN'], o: ['OUT'] }, wires = [];
   let last = ['i', 'L'];
-  for (let k = 0; k < 5; ++k) { nodes['d' + k] = ['DELAY', { max: 0.5 }]; wires.push([last[0], last[1], 'd' + k, 'in']); last = ['d' + k, 0]; }
+  for (let k = 0; k < 9; ++k) { nodes['d' + k] = ['DELAY', { max: 0.5 }]; wires.push([last[0], last[1], 'd' + k, 'in']); last = ['d' + k, 0]; }
   wires.push([last[0], last[1], 'o', 'L']);
-  refused(G(nodes, wires), /FOUR DELAYS/, 'refused: five delays');
+  refused(G(nodes, wires), /EIGHT DELAYS/, 'refused: nine delays');
   const many = { i: ['IN'], o: ['OUT'] }, w2 = [];
   last = ['i', 'L'];
   for (let k = 0; k < 160; ++k) { many['f' + k] = ['LOWPASS']; w2.push([last[0], last[1], 'f' + k, 'in']); last = ['f' + k, 0]; }

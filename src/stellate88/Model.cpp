@@ -317,7 +317,7 @@ int inum(const Json& j, const char* k, int d) { return j[k].integer(d); }
 void insertSlotFrom(const Json& ins, InsertSlot& is) {
     is = InsertSlot {};
     is.type = insertTypeIndex(ins["type"].str("OFF"));
-    for (int q = 0; q < 4; ++q) is.p[q] = clampf(float(ins["p"][size_t(q)].num(50)), -1000, 1000);
+    for (int q = 0; q < 16; ++q) is.p[q] = clampf(float(ins["p"][size_t(q)].num(50)), -1000, 1000); // (P5..P16: a USER insert's)
     is.steps = ins["steps"].integer(0xFFFF) & 0xFFFF;
     is.mix = clampf(num(ins, "mix", 100), 0, 100);
     is.mode = std::clamp(inum(ins, "mode", 0), 0, is.type == INS_MULTIMODE ? isd::FILTER_COUNT - 2 : is.type == INS_CONVOLVER ? CONV_SAMPLE : is.type == INS_FIRECHO ? FIR_PRESETS : is.type == INS_BBD ? 4 : 2); // (MULTIMODE: a filter type, LOW 12 first; CONVOLVER: an impulse; FIR ECHO: a preset, or OWN; BBD: CHORUS I .. FLANGE)

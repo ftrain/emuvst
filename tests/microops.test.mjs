@@ -216,5 +216,59 @@ const db = x => 20 * Math.log10(x + 1e-12);
     counts.near + ' of the maths functions and ' + counts.vec + ' of the vectors within a millionth' + (bad ? ': ' + bad : ''));
 }
 
+// ---------------------------------------------------------------- (spec 72, version 4) SAMPLE regions and sixteen knobs:
+// random programs with a region (feedback through registers read before they are written, lines inside), sixteen knobs
+// read, in the core and the engine to the last bit; the verifier's refusals and prices the same
+{
+  const V = p => { const a = MC.verify(p), b = call('microVerify', p); return a.ok === b.ok && a.cost === b.cost && (a.ok || a.error === b.error); };
+  const bad = [[['SAMPLE', 0]], [['END', 0]], [['SAMPLE', 0], ['SAMPLE', 0], ['END', 0]], [['SAMPLE', 0], ['BSIDE', 2, 0, 0, 0], ['END', 0]], [['SAMPLE', 0], ['BUP', 2, 0, 8], ['BDOWN', 2, 2, 20], ['END', 0]],
+    [['BUP', 2, 0, 8], ['SAMPLE', 0], ['END', 0], ['BDOWN', 2, 2, 20]], [['KSET', 130, 0, 0, 1]], [['SAMPLE', 0], ['VBANK', 0, 2, 8, 4], ['END', 0]]];
+  const lines = P([['SAMPLE', 0], ['DWRITE', 0, 0], ['END', 0], ['BSET', 2, 0, 0, 1], ['DTAP', 3, 2, 0]], {}, { lines: [0.1] });
+  const big = P([['BSET', 2, 0, 0, 0.01], ['DTAP', 3, 2, 0], ['DWRITE', 0, 0]], {}, { lines: [10, 2, 1, 1, 1, 1, 1, 1] });
+  const ok = bad.every(c => { const p = P(c); return !MC.verify(p).ok && V(p); }) && !MC.verify(lines).ok && V(lines) && MC.verify(big).ok && V(big) && MC.verify(big).cost === 2 + 10 + 2 + 29;
+  check(ok, 'the verifier on SAMPLE regions, knobs written and the priced lines: the core and the engine refuse and price alike');
+}
+{
+  let seed = 7272; const rnd = k => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % k; };
+  const OPSR = ['BADD', 'BSUB', 'BMUL', 'BMULI', 'BADDK', 'BMULK', 'BTANH', 'BSAT', 'BMOV', 'BK', 'BCLIP', 'BMIN', 'BLAG', 'BSVF', 'BQ', 'KADD', 'KMULI', 'KLAST', 'BSEL', 'BENV', 'BPHASE'];
+  const exactly = (x, y) => (!Number.isFinite(x) && y == null) || x === Math.fround(y);
+  let n = 0, bad = '';
+  for (let t = 0; t < 150 && !bad; ++t) {
+    const init = new Array(192).fill(0); for (let k = 8; k < 128; ++k) init[k] = rnd(4) ? (rnd(2000) - 1000) / (rnd(2) ? 2500 : 250) : rnd(3) ? 0 : 50 + rnd(5000);
+    for (let k = 140; k < 192; ++k) init[k] = (rnd(2000) - 1000) / 2500;
+    const one = () => {
+      const nm = OPSR[rnd(OPSR.length)], op = IDX[nm], o = MC.OPS[op];
+      const arg = k => k === 'B' ? rnd(MC.NBUF) : k === 'K' ? (rnd(4) ? rnd(64) : 128 + rnd(12)) : k === 'W' ? (rnd(3) ? MC.KIN + rnd(40) : 140 + rnd(40)) : k === 'Q' ? rnd(16) : 0;
+      let imm = o[8] ? rnd(o[8] + 1) : nm === 'BMULI' ? (rnd(4000) - 2000) / 2100 : nm === 'BCLIP' ? 1 + rnd(3) : nm === 'BLAG' ? rnd(100) / 100 : nm === 'BQ' ? rnd(2) : 0;
+      if (nm === 'BSVF') imm = (imm & 0xFF) + 256 * rnd(5) + 2048 * rnd(2);
+      return [op, arg(o[1]), arg(o[2]), arg(o[3]), imm, rnd(6) ? 0 : 1];
+    };
+    const code = [[IDX.QLP, 0, 8, 0, 1], [IDX.QLP, 1, 9, 0, 2]];
+    for (let i = rnd(4); i > 0; --i) code.push(one());
+    code.push([IDX.SAMPLE, 0, 0, 0, 0, 0]);
+    const lns = rnd(2) ? [0.01 + rnd(10) / 1000] : [];
+    for (let i = 2 + rnd(10); i > 0; --i) code.push(one());
+    if (lns.length) { code.push([IDX.BK, 13, 10, 0, 0, 0]); code.push([IDX.DTAP, 14, 13, 0, 0, 0]); code.push([IDX.DWRITE, 0, rnd(16), 0, 0, 0]); init[10] = 1 + rnd(200); if (rnd(2)) code.push([IDX.DLOOP, rnd(16), rnd(16), 150, 0 + 16 * 13, 0]); }
+    code.push([IDX.END, 0, 0, 0, 0, 0]);
+    for (let i = rnd(4); i > 0; --i) code.push(one());
+    if (rnd(2)) { code.push([IDX.SAMPLE, 0, 0, 0, 0, 0]); for (let i = 1 + rnd(5); i > 0; --i) code.push(one()); code.push([IDX.END, 0, 0, 0, 0, 0]); }
+    init[150] = 0; init[151] = 0.3 + rnd(60) / 100; init[152] = rnd(10) / 10;
+    const p = { mc: 4, name: 'R', lines: lns, init, code }, v = MC.verify(p);
+    if (!v.ok) { bad = 'a random program refused: ' + v.error + ' ' + JSON.stringify(code); break; }
+    const m = 32 + rnd(300), inL = [], inR = []; for (let i = 0; i < m; ++i) { inL.push(Math.fround((rnd(2000) - 1000) / 1000)); inR.push(Math.fround((rnd(2000) - 1000) / 1000)); }
+    const kn = Array.from({ length: 16 }, () => rnd(101)), sr = [48000, 44100][rnd(2)];
+    const a = MC.machine(p, sr).run(inL, inR, kn), b = call('microRun', p, inL, inR, kn, sr);
+    const at = b ? a.L.findIndex((x, i) => !exactly(x, b[0][i]) || !exactly(a.R[i], b[1][i])) : 0;
+    if (at >= 0) { bad = JSON.stringify({ list: MC.listing(p), sr, kn, at, core: [a.L[at], a.R[at]], engine: b && [b[0][at], b[1][at]] }).slice(0, 2000); break; }
+    ++n;
+  }
+  // the factory's own, a sample at a time, on noise: the same
+  let s = 9; const noise = Array.from({ length: 3000 }, () => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return Math.fround(((s >>> 8) / (1 << 24) - 0.5) * 0.6); });
+  const vm2 = { console, Math, Number, Object, Array, Map, Set, String, Error, JSON, Float32Array, Float64Array, Uint8Array }; vm2.window = vm2; vm.createContext(vm2);
+  vm.runInContext(readFileSync(ui('os/core/micro.js'), 'utf8'), vm2); vm.runInContext(readFileSync(ui('os/core/micro-ported.js'), 'utf8'), vm2);
+  const own = ['ZDF FILTER', 'PLUCKED STRING'].every(nm => { const p = vm2.S88Micro.OWN[nm], k = [55, 80, 40, 30], a = vm2.S88Micro.machine(p, SR).run(noise, noise, k), b = call('microRun', p, noise, noise, k, SR); return b && a.L.every((x, i) => exactly(x, b[0][i])); });
+  check(!bad && own, n + ' random programs with SAMPLE regions (feedback, lines inside, sixteen knobs) the same to the last bit in the core and the engine; the ZDF FILTER and the PLUCKED STRING too' + (bad ? ': ' + bad : ''));
+}
+
 if (failures) { console.log(failures + ' FAILED'); process.exit(1); }
 console.log('all passed');
