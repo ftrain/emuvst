@@ -4413,7 +4413,7 @@ VOX, BELL, STRINGS and ORGAN), 299 of 312 operators at the default velocity (50)
 none; 28 sample patches shared one skeleton (LOW 12 at 110, resonance 10, no envelope, no route) and differed only by sample and amp envelope. The band's dynamics
 only changed the loudness: a hard note was no brighter, brass did not swell, the wheel did nothing on 188 patches.
 
-**The pass** (`tools/patch_depth.js`, called by `tools/make_presets.js` before the levels). One line a patch, by name,
+**The pass** (`tools/patch_depth.js`, called by `tools/make_presets.js` before the levels; both gone 2026-12-12, what they made now the presets' scripts, section 54 step 6). One line a patch, by name,
 category by category, as a 1988 factory programmer finished a ROM card; the voices themselves (operators, algorithm,
 filter mode) are as they were, so no slot cost changes (section 22):
 
@@ -7607,10 +7607,14 @@ Parts: `x[i]` (from the end with -1), `x.name`, `x["name"]`, on any value; set w
 song is never set this way: by its commands only). `+` joins strings and lists. Statements added: `for x in xs [as i]
 ... end` (a list's items, a string's letters, a map's names), `while COND ... end`, `break`, `continue`, `def f(a, b)
 ... return x ... end` (at the top; its own names only: no globals; recursion 64 deep), a call alone on a line, and
-`use "name"`: a library's functions, `ui/spl/NAME.spl`, which holds `def` and `use` only. Each time round a loop is a
+`use "name"`: a library's functions, `ui/spl/NAME.spl`, which holds `def` and `use` only. A line with a bracket
+still open goes on to the lines below until it closes (a map or a call over many lines; an error is said at the
+line it began on). `fill(default, given)`: a default filled in by what is given, a map field by field (the default's
+fields in its order, then those it lacks in the order given), a list place by place (a place not given is the
+default's), anything else what is given; a copy, the default left as it was. Each time round a loop is a
 scope: a `let` inside is made anew each time. Functions: min max floor ceil round abs sign sqrt pow exp log log2 sin
 cos tan atan2 clamp; len str num type upper lower trim slice join split keys has index push pop range list sort
-reverse sum copy; seed rand randint pick (a random source the same on every run, seeded 88 at the start and by
+reverse sum copy fill; seed rand randint pick (a random source the same on every run, seeded 88 at the start and by
 `seed(n)`: a script makes the same song every time). A read of the song is a copy all the way down. Bounds: 200000
 steps, 5000 commands, a list or string of 65536, REPEAT 4096, 32 libraries.
 
@@ -7684,7 +7688,19 @@ taken out):
    (sound, who, look, trim, tone), `colour`, `rule` (hold, anchor, walk, glue), `flag`, `origin`, `map`, `kin`.
    `design.genre.script` (SCRIPT, beside FROM THE LIBRARY) opens the genre in DESIGN's SCRIPT tool as its program: the
    factory's own script while the genre is the factory's unchanged, else the genre as it stands
-   (`A.designGenreScript`, the same writer the port used); RUN makes it again. Not yet: the factory's designs. THE LIBRARY's
+   (`A.designGenreScript`, the same writer the port used); RUN makes it again. Not yet: the factory's designs.
+   *The presets done, 2026-12-12: every kind of ui/presets (patches, kits, fx, inserts, chains, mangles, grooves) is
+   SPL, `ui/spl/presets/KIND/*.spl` (patches and kits a script a category; the rest a script each), listed in
+   `ui/spl/presets/index.json` in the files' order. Each script keeps its presets in a list `presets`, each one block:
+   `push(presets, patch({name: ..., cat: ..., patch: {...}}))`, written as what differs from its kind's default in
+   the `presets` library (`patch`, `kit` with its eight `pad`s, `fx`, `insert` with `steps("x.x.")`, `chain`,
+   `mangles`, `groove` with `lanes({K: "x..."})` and `bass_line([[step, note, length, glide, accent]])`), made
+   whole by `fill`. `node tools/presets.js` runs them headless (the language alone, under a second) and writes
+   ui/presets/*.json, the loudness trims of tools/levels.json put on as before; `--check` (tests/presets.test.mjs,
+   tools/check.sh) holds the files to the scripts to the byte; `KIND [NAME]` prints them. The screen still loads the
+   JSON. `--port --force` wrote the scripts from the files once; tools/make_presets.js and tools/patch_depth.js are
+   gone. The files were written again on the way (a stable re-serialization: each preset's fields in its default's
+   order, the patches and kits grouped by category); every preset's values are as they were.* THE LIBRARY's
    themes and drum patterns need no second source: `B.library` (ui/stellate.js) builds them from the genres as
    `ui/genres.json` has them, which the scripts make, a drum pattern once under the first genre that plays it, as
    `grooves` names it; reading `grooves` alone would lose the patterns only one genre plays. Nothing is duplicated.)*

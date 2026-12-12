@@ -19,6 +19,8 @@
 //   use "euclid"                         a library's functions (2), from the host (ui/spl/euclid.spl)
 //   say "BARS " + n                      a line to the output
 //   fail "WHY"                           stop here, with why
+//   let m = {a: 1,                       a bracket left open goes on to the next lines, until it closes (2)
+//            b: [2, 3]}
 //
 // Expressions: numbers, "strings", true, false, none, names; [lists], {maps: 1, "of names": 2}; x[i], x.name;
 // + - * / % (+ joins strings and lists), == != < <= > >=, and or not, parentheses; the functions of FUNCS and the
@@ -69,6 +71,8 @@
     }
     return out;
   }
+  /** how many brackets the words leave open @param {any[]} tk */
+  const brackets = tk => tk.reduce((n, t) => n + (t.t !== 'op' ? 0 : '([{'.includes(t.v) ? 1 : ')]}'.includes(t.v) ? -1 : 0), 0);
   /** @param {number} line @param {string} m */
   function spErr(line, m) { const e = /** @type {Error & {line: number}} */ (new Error(m)); e.line = line; return e; }
 
@@ -105,6 +109,7 @@
     randint: (l, a, b) => { if (!isNum(a) || !isNum(b)) throw spErr(l, 'RANDINT WANTS NUMBERS'); return a + Math.floor(rand() * (b - a + 1)); },
     pick: (l, x) => { if (!isList(x) || !x.length) throw spErr(l, 'PICK WANTS A LIST WITH SOMETHING IN IT'); return x[Math.floor(rand() * x.length)]; },
     copy: (l, x) => copy(x),
+    fill: (l, d, g) => fill(l, d, g),
   };
   const FUNCS = new Set(Object.keys(NUMS).concat(Object.keys(MORE)));
   /** @param {number} l @param {any[]} x */
@@ -115,6 +120,20 @@
     if (isList(x)) return '[' + x.map(v => typeof v === 'string' ? JSON.stringify(v) : show(v)).join(', ') + ']';
     if (isMap(x)) return '{' + Object.keys(x).map(k => k + ': ' + (typeof x[k] === 'string' ? JSON.stringify(x[k]) : show(x[k]))).join(', ') + '}';
     return String(x);
+  }
+  /** a default filled in by what is given (a preset written as what differs from its kind's: ui/spl/presets.spl): maps
+   * field by field, the default's fields first in its order, then the fields it lacks in the order given; lists place
+   * by place, a place not given the default's; anything else what is given @param {number} l @param {any} d @param {any} g @returns {any} */
+  function fill(l, d, g, n = 0) {
+    if (n > 32) throw spErr(l, 'FILL GOES 32 DEEP AT MOST');
+    if (isMap(d) && isMap(g)) {
+      /** @type {Record<string, any>} */ const o = {};
+      for (const k of Object.keys(d)) if (!BAD_KEYS.has(k)) o[k] = Object.prototype.hasOwnProperty.call(g, k) ? fill(l, d[k], g[k], n + 1) : copy(d[k]);
+      for (const k of Object.keys(g)) if (!BAD_KEYS.has(k) && !Object.prototype.hasOwnProperty.call(d, k)) o[k] = copy(g[k]);
+      return o;
+    }
+    if (isList(d) && isList(g)) return cap(l, g.map((v, i) => i < d.length ? fill(l, d[i], v, n + 1) : copy(v)).concat(d.slice(g.length).map(v => copy(v))));
+    return copy(g);
   }
   /** a value copied all the way down (a read of the song; a list or map handed on by copy()) @param {any} x @returns {any} */
   function copy(x, d = 0) {
@@ -210,7 +229,12 @@
           for (const [f, ...args] of made.calls) r.body.push({ k: 'expr', line: r.line, e: { k: 'call', f, args: args.map(v => ({ k: 'fn', f: 'copy', args: [{ k: 'lit', v }] })) } });
           continue;
         }
-        const line = n + 1, tk = tokens(lines[n], line);
+        const line = n + 1; let tk = tokens(lines[n], line);
+        // (SPL 2: a line with a bracket still open goes on to the lines below it, until it closes: a map over many lines)
+        if (version >= 2) for (let open = brackets(tk); open > 0;) {
+          if (++n >= lines.length) throw spErr(line, 'A BRACKET NOT CLOSED');
+          const more = tokens(lines[n], n + 1); tk = tk.concat(more); open += brackets(more);
+        }
         if (!tk.length) continue;
         const top = stack[stack.length - 1], add = (/** @type {any} */ s) => { s.line = line; top.body.push(s); return s; };
         const w = tk[0], kw = (/** @type {string} */ v) => w.t === 'id' && w.v === v;

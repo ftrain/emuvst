@@ -1,0 +1,40 @@
+{
+ "patches": [
+  "init",
+  "bass",
+  "lead",
+  "pad",
+  "keys",
+  "pluck",
+  "brass",
+  "strings",
+  "organ",
+  "bell",
+  "vox",
+  "fx",
+  "texture",
+  "s84"
+ ],
+ "kits": [
+  "init",
+  "analog",
+  "sampled",
+  "chip",
+  "gm-set"
+ ],
+ "fx": [
+  "fx"
+ ],
+ "inserts": [
+  "inserts"
+ ],
+ "chains": [
+  "chains"
+ ],
+ "mangles": [
+  "mangles"
+ ],
+ "grooves": [
+  "grooves"
+ ]
+}

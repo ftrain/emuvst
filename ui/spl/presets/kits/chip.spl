@@ -1,0 +1,126 @@
+spl 2
+# KITS: CHIP (1), each written as what differs from kit()'s default
+# (ui/spl/presets.spl). Made into ui/presets/kits.json by node tools/presets.js
+use "presets"
+let presets = []
+
+push(presets, kit({
+  name: "S84 DRUMS", cat: "CHIP",
+  kit: [
+    {
+      name: "S84 KICK",
+      ops: [{type: "OSC", wave: 3, env: {a: 0, d: 260, s: 0, r: 60}}],
+      drv: {
+        rate: 0, sync: 6, speed: 100, vib: {depth: 0, speed: 8, delay: 0}, porta: 0, hr: 0, chord: 0, digi: 0,
+        arp: {
+          ops: 1,
+          rows: [
+            {t: 1, c: 0, m: 0, v: 24, f: 0, r: -1},
+            {t: 1, c: 0, m: 0, v: 12, f: 0, r: -1},
+            {t: 1, c: 0, m: 0, v: 4, f: 0, r: -1},
+            {t: 1, c: 0, m: 0, v: -2, f: 0, r: -1},
+            {t: 1, c: 0, m: 0, v: -6, f: 0, r: -1},
+            {t: 1, c: 0, m: 0, v: -10, f: 0, r: -1},
+            {t: 1, c: 0, m: 0, v: -14, f: 0, r: -1},
+            {t: 1, c: 2, m: 0, v: 0, f: 0, r: -1},
+          ],
+        },
+        wave: {ops: 1, rows: [{t: 1, c: 0, m: 0, v: 3, f: 0, r: -1}, {t: 1, c: 0, m: 0, v: 1, f: 0, r: -1}]},
+        pulse: {ops: 1, rows: []}, filter: {ops: 1, rows: []},
+      },
+    },
+    {
+      name: "S84 SNARE",
+      ops: [{type: "OSC", wave: 1, env: {a: 0, d: 220, s: 0, r: 80}}],
+      drv: {
+        rate: 0, sync: 6, speed: 100, vib: {depth: 0, speed: 8, delay: 0}, porta: 0, hr: 0, chord: 0, digi: 0,
+        arp: {
+          ops: 1,
+          rows: [
+            {t: 2, c: 0, m: 1, v: 100, f: 0, r: -1},
+            {t: 1, c: 0, m: 0, v: 12, f: 0, r: -1},
+            {t: 1, c: 0, m: 0, v: 9, f: 0, r: -1},
+            {t: 1, c: 0, m: 0, v: 6, f: 0, r: -1},
+            {t: 1, c: 0, m: 0, v: 3, f: 0, r: -1},
+            {t: 1, c: 0, m: 0, v: 0, f: 0, r: -1},
+            {t: 1, c: 2, m: 0, v: 0, f: 0, r: -1},
+          ],
+        },
+        wave: {
+          ops: 1,
+          rows: [
+            {t: 2, c: 0, m: 0, v: 6, f: 0, r: -1},
+            {t: 1, c: 0, m: 0, v: 3, f: 0, r: -1},
+            {t: 1, c: 0, m: 0, v: 1, f: 0, r: -1},
+          ],
+        },
+        pulse: {ops: 1, rows: []}, filter: {ops: 1, rows: []},
+      },
+    },
+    {
+      name: "DIGI CLAP",
+      ops: [{type: "SAMPLE", sample: "STD CLAP", keytrack: 0, env: {a: 0, d: 3000, s: 100, r: 150}}],
+      drv: {
+        rate: 0, sync: 6, speed: 100, vib: {depth: 0, speed: 8, delay: 0}, porta: 0, hr: 0, chord: 0, digi: 1,
+        arp: {ops: 1, rows: []}, wave: {ops: 1, rows: []}, pulse: {ops: 1, rows: []}, filter: {ops: 1, rows: []},
+      },
+    },
+    {
+      name: "S84 HAT", filter: 4, cut: 96,
+      ops: [{type: "OSC", wave: 6, env: {a: 0, d: 45, s: 0, r: 30}}],
+      drv: {
+        rate: 0, sync: 6, speed: 100, vib: {depth: 0, speed: 8, delay: 0}, porta: 0, hr: 0, chord: 0, digi: 0,
+        arp: {ops: 1, rows: [{t: 1, c: 0, m: 1, v: 112, f: 0, r: -1}]}, wave: {ops: 1, rows: []},
+        pulse: {ops: 1, rows: []}, filter: {ops: 1, rows: []},
+      },
+    },
+    {
+      name: "S84 OPEN HAT", filter: 4, cut: 92,
+      ops: [{type: "OSC", wave: 6, env: {a: 0, d: 380, s: 0, r: 150}}],
+      drv: {
+        rate: 0, sync: 6, speed: 100, vib: {depth: 0, speed: 8, delay: 0}, porta: 0, hr: 0, chord: 0, digi: 0,
+        arp: {ops: 1, rows: [{t: 1, c: 0, m: 1, v: 110, f: 0, r: -1}]}, wave: {ops: 1, rows: []},
+        pulse: {ops: 1, rows: []}, filter: {ops: 1, rows: []},
+      },
+    },
+    {
+      name: "S84 TOM",
+      ops: [{type: "OSC", wave: 1, env: {a: 0, s: 0, r: 120}}],
+      drv: {
+        rate: 0, sync: 6, speed: 100, vib: {depth: 0, speed: 8, delay: 0}, porta: 0, hr: 0, chord: 0, digi: 0,
+        arp: {
+          ops: 1,
+          rows: [
+            {t: 1, c: 0, m: 1, v: 90, f: 0, r: -1},
+            {t: 2, c: 0, m: 0, v: 7, f: 0, r: -1},
+            {t: 2, c: 0, m: 0, v: 5, f: 0, r: -1},
+            {t: 2, c: 0, m: 0, v: 3, f: 0, r: -1},
+            {t: 2, c: 0, m: 0, v: 1, f: 0, r: -1},
+            {t: 2, c: 0, m: 0, v: 0, f: 0, r: -1},
+            {t: 2, c: 0, m: 0, v: -1, f: 0, r: -1},
+            {t: 2, c: 0, m: 0, v: -2, f: 0, r: -1},
+            {t: 1, c: 2, m: 0, v: 0, f: 0, r: -1},
+          ],
+        },
+        wave: {ops: 1, rows: [{t: 1, c: 0, m: 0, v: 6, f: 0, r: -1}, {t: 1, c: 0, m: 0, v: 1, f: 0, r: -1}]},
+        pulse: {ops: 1, rows: []}, filter: {ops: 1, rows: []},
+      },
+    },
+    {
+      name: "S84 BLIP",
+      ops: [{type: "OSC", wave: 11, env: {a: 0, d: 50, s: 0, r: 25}}],
+      drv: {
+        rate: 0, sync: 6, speed: 100, vib: {depth: 0, speed: 8, delay: 0}, porta: 0, hr: 0, chord: 0, digi: 0,
+        arp: {ops: 1, rows: [{t: 1, c: 0, m: 1, v: 84, f: 0, r: -1}, {t: 1, c: 0, m: 1, v: 96, f: 0, r: -1}]},
+        wave: {ops: 1, rows: []}, pulse: {ops: 1, rows: []}, filter: {ops: 1, rows: []},
+      },
+    },
+    {
+      name: "S84 BELL",
+      ops: [
+        {type: "OSC", wave: 3, ratio: 6, level: 0, env: {a: 0, d: 1000, s: 100, r: 400}},
+        {type: "OSC", wave: 1, env: {a: 0, d: 700, s: 0}, ring: 1},
+      ],
+    },
+  ],
+}))

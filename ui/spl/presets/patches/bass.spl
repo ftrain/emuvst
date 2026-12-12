@@ -1,0 +1,421 @@
+spl 2
+# PATCHES: BASS (31), each written as what differs from patch()'s default
+# (ui/spl/presets.spl). Made into ui/presets/patches.json by node tools/presets.js
+use "presets"
+let presets = []
+
+push(presets, patch({
+  name: "ACID BOX", cat: "BASS",
+  patch: {
+    filter: 2, cut: 46, res: 78, drive: 25, keytrack: 20, fenv: 70, menv: {a: 0, d: 220, r: 120}, glide: 70,
+    glideMode: 2, accent: 85,
+    ops: [{type: "OSC", wave: 2, vel: 30, env: {a: 0, d: 900, s: 70, r: 40}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 15}, {src: 7, dst: "CUTOFF", amt: 25}, {src: 7, dst: "RESONANCE", amt: 15}],
+  },
+}))
+
+push(presets, patch({
+  name: "ACID SQUELCH", cat: "BASS",
+  patch: {
+    filter: 2, cut: 38, res: 90, drive: 45, keytrack: 20, fenv: 85, menv: {a: 0, d: 160, r: 90}, glide: 70,
+    glideMode: 2, accent: 95,
+    ops: [{type: "OSC", wave: 2, vel: 30, env: {a: 0, d: 900, s: 70, r: 40}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 15}, {src: 7, dst: "CUTOFF", amt: 25}, {src: 7, dst: "RESONANCE", amt: 10}],
+  },
+}))
+
+push(presets, patch({
+  name: "ACID RUBBER", cat: "BASS",
+  patch: {
+    filter: 2, cut: 50, res: 70, drive: 25, keytrack: 20, fenv: 55, menv: {a: 0, d: 220, r: 120}, glide: 70,
+    glideMode: 2, accent: 80,
+    ops: [{type: "OSC", wave: 3, env: {a: 0, d: 700, s: 60, r: 40}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 15}, {src: 7, dst: "CUTOFF", amt: 25}],
+  },
+}))
+
+push(presets, patch({
+  name: "ACID DEEP", cat: "BASS",
+  patch: {
+    filter: 2, cut: 30, res: 64, drive: 10, keytrack: 20, fenv: 50, menv: {a: 0, d: 400, s: 10, r: 150}, glide: 70,
+    glideMode: 2, accent: 70,
+    ops: [{type: "OSC", wave: 2, vel: 30, env: {a: 0, d: 900, s: 70, r: 40}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 15}, {src: 7, dst: "CUTOFF", amt: 30}],
+  },
+}))
+
+push(presets, patch({
+  name: "ACID SCREAM", cat: "BASS",
+  patch: {
+    filter: 2, cut: 56, res: 96, drive: 70, grit: 30, keytrack: 20, fenv: 75, menv: {a: 0, d: 220, r: 120}, glide: 70,
+    glideMode: 2, accent: 85,
+    ops: [{type: "OSC", wave: 2, vel: 30, env: {a: 0, d: 900, s: 70, r: 40}}],
+    lfo: [{shape: 1, rate: 0, sync: 2}],
+    mod: [
+      {src: 2, dst: "CUTOFF", amt: 25},
+      {src: 5, dst: "CUTOFF", amt: 15},
+      {src: 7, dst: "CUTOFF", amt: 20},
+      {src: 7, dst: "DRIVE", amt: 30},
+    ],
+  },
+}))
+
+push(presets, patch({
+  name: "BOOM SUB", cat: "BASS",
+  patch: {
+    cut: 70, res: 0, drive: 16, keytrack: 0, menv: {a: 0, d: 45, r: 40}, glide: 50, glideMode: 1, accent: 70,
+    ops: [
+      {type: "OSC", vel: 40, env: {a: 0, d: 1800, s: 0}},
+      {type: "OSC", wave: 1, level: 25, vel: 40, env: {a: 0, d: 120, s: 0, r: 50}},
+    ],
+    mod: [{src: 1, dst: "PITCH", amt: 12}, {src: 5, dst: "DRIVE", amt: 15}, {src: 7, dst: "DRIVE", amt: 45}],
+  },
+}))
+
+push(presets, patch({
+  name: "SUB BASS", cat: "BASS",
+  patch: {
+    cut: 46, keytrack: 20, fenv: 14, menv: {a: 0, d: 250, r: 150}, accent: 60,
+    ops: [
+      {type: "OSC", vel: 40, env: {d: 300, s: 90, r: 120}},
+      {type: "OSC", wave: 1, level: 30, vel: 40, env: {d: 300, s: 90, r: 120}},
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 10}, {src: 7, dst: "CUTOFF", amt: 30}],
+  },
+}))
+
+push(presets, patch({
+  name: "FAT BASS", cat: "BASS",
+  patch: {
+    filter: 2, cut: 43, res: 25, drive: 30, keytrack: 25, fenv: 45, menv: {a: 0, d: 260, s: 20, r: 150}, glide: 20,
+    glideMode: 1, accent: 70,
+    ops: [
+      {type: "OSC", wave: 2, unison: 2, detune: 10, vel: 40},
+      {type: "OSC", wave: 3, ratio: 1, level: 70, pw: 35, vel: 40},
+      {type: "OSC", ratio: 1, level: 60, vel: 40},
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 15}, {src: 7, dst: "CUTOFF", amt: 30}],
+  },
+}))
+
+push(presets, patch({
+  name: "SQUARE BASS", cat: "BASS",
+  patch: {
+    filter: 2, cut: 50, res: 20, keytrack: 25, fenv: 30, menv: {a: 0, d: 200, s: 10, r: 100}, accent: 65,
+    ops: [
+      {type: "OSC", wave: 3, vel: 40, env: {a: 0, d: 500, s: 70, r: 80}},
+      {type: "OSC", wave: 3, ratio: 1, level: 50, pw: 25, vel: 40},
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 12}, {src: 7, dst: "CUTOFF", amt: 30}],
+  },
+}))
+
+push(presets, patch({
+  name: "LADDER BASS", cat: "BASS",
+  patch: {
+    filter: 2, cut: 37, res: 35, drive: 35, keytrack: 25, fenv: 55, menv: {a: 0, s: 25, r: 150}, glide: 35,
+    glideMode: 1, accent: 75,
+    ops: [
+      {type: "OSC", wave: 2, vel: 40, env: {a: 0, d: 800, r: 90}},
+      {type: "OSC", wave: 2, fine: 7, level: 80, vel: 40},
+      {type: "OSC", wave: 3, ratio: 1, level: 60, vel: 40},
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 15}, {src: 7, dst: "CUTOFF", amt: 30}],
+  },
+}))
+
+push(presets, patch({
+  name: "FM BASS", cat: "BASS",
+  patch: {
+    algo: 2, cut: 90, accent: 65,
+    ops: [
+      {type: "FM", level: 64, fb: 30, vel: 75, env: {a: 0, d: 260, s: 20, r: 120}},
+      {type: "FM", vel: 40, env: {a: 0, d: 700, s: 70, r: 90}},
+      {type: "FM", ratio: 5, level: 37, vel: 75, env: {a: 0, d: 150, s: 0, r: 100}},
+      {type: "FM", ratio: 1, level: 70, vel: 40, env: {a: 0, d: 600, s: 70, r: 90}},
+    ],
+    mod: [{src: 5, dst: "FM AMOUNT", amt: 30}, {src: 7, dst: "FM AMOUNT", amt: 30}],
+  },
+}))
+
+push(presets, patch({
+  name: "WAVE BASS", cat: "BASS",
+  patch: {
+    filter: 2, cut: 56, res: 30, keytrack: 25, fenv: 35, menv: {a: 0, s: 10, r: 150}, accent: 65, bits: 10, rate: 2,
+    ops: [
+      {
+        type: "TABLE", pos: 20, vel: 40, env: {a: 0, d: 500, s: 70, r: 80}, table: "DIGITAL 3",
+        morph: {on: 1, stages: [{to: 5, time: 300, sync: 0}]},
+      },
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 10}, {src: 7, dst: "TABLE X", amt: 35}],
+  },
+}))
+
+push(presets, patch({
+  name: "WOW BASS", cat: "BASS",
+  patch: {
+    filter: 2, cut: 52, res: 40, keytrack: 20, accent: 65,
+    ops: [
+      {type: "VOICE", vel: 40, env: {a: 10, r: 120}, voiceType: 0, vowel: -60, cons: 80, breath: 10},
+      {type: "OSC", wave: 2, level: 40, vel: 40},
+    ],
+    lfo: [{rate: 0, sync: 5}],
+    mod: [
+      {src: 2, dst: "VOWEL", amt: 60},
+      {src: 2, dst: "CUTOFF", amt: 30},
+      {src: 5, dst: "CUTOFF", amt: 12},
+      {src: 7, dst: "CUTOFF", amt: 25},
+    ],
+  },
+  lyric: "wow wow wow wow",
+}))
+
+push(presets, patch({
+  name: "UPRIGHT BASS", cat: "BASS",
+  patch: {
+    cut: 74, keytrack: 35, fenv: 16, menv: {a: 0, d: 400, r: 200}, accent: 55,
+    ops: [{type: "SAMPLE", sample: "UPRIGHT BASS", vel: 60, env: {a: 0, d: 2200, s: 0, r: 200}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 18}, {src: 7, dst: "CUTOFF", amt: 20}],
+  },
+}))
+
+push(presets, patch({
+  name: "FINGER BASS", cat: "BASS",
+  patch: {
+    cut: 82, fenv: 14, menv: {a: 0, d: 500, r: 200}, accent: 55,
+    ops: [{type: "SAMPLE", sample: "FINGER BASS", vel: 55, env: {a: 0, d: 2600, s: 30, r: 160}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 18}, {src: 7, dst: "CUTOFF", amt: 20}],
+  },
+}))
+
+push(presets, patch({
+  name: "PICK BASS", cat: "BASS",
+  patch: {
+    cut: 84, drive: 15, fenv: 20, menv: {a: 0, r: 150}, accent: 60,
+    ops: [{type: "SAMPLE", sample: "PICK BASS", vel: 55, env: {a: 0, d: 2200, s: 30, r: 120}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 20}, {src: 7, dst: "CUTOFF", amt: 20}],
+  },
+}))
+
+push(presets, patch({
+  name: "SLAP BASS", cat: "BASS",
+  patch: {
+    cut: 104, fenv: 12, menv: {a: 0, d: 200, r: 120}, accent: 65,
+    ops: [{type: "SAMPLE", sample: "SLAP BASS", vel: 70, env: {a: 0, d: 1800, s: 20, r: 120}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 20}, {src: 7, dst: "CUTOFF", amt: 20}],
+  },
+}))
+
+push(presets, patch({
+  name: "FRETLESS BASS", cat: "BASS",
+  patch: {
+    cut: 79, fenv: 12, menv: {a: 10, d: 600, s: 20, r: 200}, glide: 40, glideMode: 1,
+    ops: [{type: "SAMPLE", sample: "FRETLESS BASS", vel: 55, env: {a: 4, d: 3000, s: 50, r: 200}}],
+    lfo: [
+      {rate: 84, delay: 400, depth: 33},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 2, dst: "PITCH", amt: 1.25}, {src: 5, dst: "CUTOFF", amt: 16}, {src: 7, dst: "LFO 1 AMOUNT", amt: 67}],
+  },
+}))
+
+push(presets, patch({
+  name: "CONTRABASS", cat: "BASS",
+  patch: {
+    cut: 70, keytrack: 35, fenv: 8, menv: {a: 60, d: 800, s: 60},
+    ops: [{type: "SAMPLE", sample: "CELLO", vel: 55, env: {a: 30, d: 2000, s: 85}}],
+    lfo: [
+      {rate: 84, delay: 400, depth: 0},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 16}, {src: 2, dst: "PITCH", amt: 1.04}, {src: 7, dst: "LFO 1 AMOUNT", amt: 100}],
+  },
+}))
+
+push(presets, patch({
+  name: "REESE BASS", cat: "BASS",
+  patch: {
+    filter: 2, cut: 44, res: 20, drive: 35, keytrack: 25, fenv: 18, menv: {a: 0, d: 500, s: 40, r: 200}, accent: 60,
+    ops: [
+      {type: "OSC", wave: 2, unison: 3, detune: 28, vel: 40},
+      {type: "OSC", wave: 2, fine: 14, unison: 2, detune: 20, vel: 40},
+    ],
+    lfo: [{rate: 25}],
+    mod: [
+      {src: 2, dst: "CUTOFF", amt: 18},
+      {src: 2, dst: "DETUNE", amt: 20},
+      {src: 5, dst: "CUTOFF", amt: 10},
+      {src: 7, dst: "CUTOFF", amt: 30},
+    ],
+  },
+}))
+
+push(presets, patch({
+  name: "PD BASS", cat: "BASS",
+  patch: {
+    filter: 0, menv: {a: 0, d: 220, r: 100}, accent: 70,
+    ops: [{type: "PD", wave: 6, pos: 45, vel: 40, env: {a: 0, d: 600, s: 40, r: 100}}],
+    mod: [{src: 1, dst: "TABLE X", amt: 60}, {src: 5, dst: "TABLE X", amt: 25}, {src: 7, dst: "TABLE X", amt: 30}],
+  },
+}))
+
+push(presets, patch({
+  name: "PLUCK BASS", cat: "BASS",
+  patch: {
+    cut: 61, fenv: 14, menv: {a: 0, r: 150}, accent: 60,
+    ops: [{type: "PLUCK", wave: 2, pos: 60, vel: 45, env: {a: 0, d: 2000, s: 0, r: 200}, damp: 70}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 15}, {src: 7, dst: "CUTOFF", amt: 25}],
+  },
+}))
+
+push(presets, patch({
+  name: "SYNTH BASS", cat: "BASS",
+  patch: {
+    cut: 76, keytrack: 25, fenv: 22, menv: {a: 0, d: 350, r: 150}, accent: 70,
+    ops: [{type: "SAMPLE", sample: "SYNTH BASS", vel: 45, env: {a: 0, d: 1500, s: 60, r: 100}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 18}, {src: 7, dst: "CUTOFF", amt: 25}],
+  },
+}))
+
+push(presets, patch({
+  name: "CUBE FINGER BASS", cat: "BASS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 112, vel: 75, env: {a: 0, d: 3500, s: 35, r: 120}, table: "FINGER BASS CUBE",
+        morph: {on: 1, mode: "ENV", env: {a: 0, d: 2000, s: 45, r: 300}, depth: -100, axis: "Z"}, posY: 0, posZ: 127,
+      },
+      {type: "SAMPLE", level: 45, sample: "FINGER BASS", vel: 85, env: {a: 0, d: 60, s: 0, r: 40}},
+    ],
+    mod: [{src: 6, dst: "TABLE X", amt: 73}, {src: 5, dst: "TABLE Y", amt: 100}],
+  },
+  card: "GUITARS",
+}))
+
+push(presets, patch({
+  name: "CUBE PICK BASS", cat: "BASS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 112, vel: 75, env: {a: 0, d: 3000, s: 35, r: 120}, table: "PICK BASS CUBE",
+        morph: {on: 1, mode: "ENV", env: {a: 0, d: 1800, s: 45, r: 300}, depth: -100, axis: "Z"}, posY: 0, posZ: 127,
+      },
+      {type: "SAMPLE", level: 55, sample: "PICK BASS", vel: 85, env: {a: 0, d: 60, s: 0, r: 40}},
+    ],
+    mod: [{src: 6, dst: "TABLE X", amt: 73}, {src: 5, dst: "TABLE Y", amt: 100}],
+  },
+  card: "GUITARS",
+}))
+
+push(presets, patch({
+  name: "CUBE FRETLESS", cat: "BASS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 112, vel: 75, env: {a: 0, d: 4000, s: 40, r: 150}, table: "FRETLESS CUBE",
+        morph: {on: 1, mode: "ENV", env: {a: 0, d: 2500, s: 50, r: 300}, depth: -100, axis: "Z"}, posY: 0, posZ: 127,
+      },
+      {type: "SAMPLE", level: 30, sample: "FRETLESS BASS", vel: 85, env: {a: 0, d: 60, s: 0, r: 40}},
+    ],
+    mod: [{src: 6, dst: "TABLE X", amt: 73}, {src: 5, dst: "TABLE Y", amt: 100}],
+  },
+  card: "GUITARS",
+}))
+
+push(presets, patch({
+  name: "CUBE SLAP BASS", cat: "BASS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 112, vel: 75, env: {a: 0, d: 2500, s: 30, r: 100}, table: "SLAP BASS CUBE",
+        morph: {on: 1, mode: "ENV", env: {a: 0, d: 1200, s: 40, r: 300}, depth: -100, axis: "Z"}, posY: 0, posZ: 127,
+      },
+      {type: "SAMPLE", level: 65, sample: "SLAP BASS", vel: 85, env: {a: 0, d: 60, s: 0, r: 40}},
+    ],
+    mod: [{src: 6, dst: "TABLE X", amt: 73}, {src: 5, dst: "TABLE Y", amt: 100}],
+  },
+  card: "GUITARS",
+}))
+
+push(presets, patch({
+  name: "CUBE BARI SAX", cat: "BASS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 99, detune: 8, vel: 60, env: {a: 30, s: 92, r: 130}, table: "BARI SAX CUBE", posY: 0,
+        posZ: 40,
+      },
+      {type: "SAMPLE", level: 45, sample: "BARITONE SAX", vel: 80, env: {a: 0, d: 70, s: 0, r: 40}},
+    ],
+    lfo: [{rate: 85, delay: 350}],
+    mod: [
+      {src: 6, dst: "TABLE X", amt: 89},
+      {src: 5, dst: "TABLE Y", amt: 100},
+      {src: 7, dst: "TABLE Z", amt: 87},
+      {src: 2, dst: "PITCH", amt: 0.42},
+    ],
+  },
+  card: "WINDS",
+}))
+
+push(presets, patch({
+  name: "CUBE TUBA", cat: "BASS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 153, detune: 8, vel: 60, env: {a: 50, s: 92, r: 160}, table: "TUBA CUBE", posY: 0,
+        posZ: 40,
+      },
+      {type: "SAMPLE", level: 40, sample: "TUBA", vel: 80, env: {a: 0, d: 70, s: 0, r: 40}},
+    ],
+    lfo: [{rate: 85, delay: 350}],
+    mod: [
+      {src: 6, dst: "TABLE X", amt: 100},
+      {src: 5, dst: "TABLE Y", amt: 100},
+      {src: 7, dst: "TABLE Z", amt: 87},
+      {src: 2, dst: "PITCH", amt: 0.17},
+    ],
+  },
+  card: "BRASS",
+}))
+
+push(presets, patch({
+  name: "RATCHET BASS", cat: "BASS",
+  patch: {
+    filter: 2, cut: 55, res: 20, keytrack: 25, fenv: 30, menv: {a: 0, d: 250, r: 150}, accent: 70,
+    ops: [
+      {type: "OSC", wave: 2, vel: 40, env: {d: 600, s: 70, r: 120}},
+      {
+        type: "FM", ratio: 13, level: 45, fb: 40, vel: 40, env: {a: 0, d: 40, s: 0, r: 30},
+        mangles: [{type: "ROLL", on: 1, p: {chance: 60, count: 3, decay: 35}}],
+      },
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 15}, {src: 7, dst: "CUTOFF", amt: 30}],
+  },
+  note: "the saw plays the line; its click (B, a layer) ratchets on six notes in ten",
+}))
+
+push(presets, patch({
+  name: "CURVED BASS", cat: "BASS",
+  patch: {
+    filter: 2, cut: 96,
+    ops: [
+      {
+        type: "SHAPER", wave: 1, pos: 85, ratio: 1, env: {a: 0, d: 500, s: 60, r: 120}, posY: 80, posZ: 20, dens: 50,
+        partials: [0, 10, 25, 45, 70, 90, 100, 100, 100, 100, 90, 70, 45, 25, 10, 0],
+      },
+    ],
+    mod: [{src: 5, dst: "TABLE X", amt: 20}],
+  },
+}))

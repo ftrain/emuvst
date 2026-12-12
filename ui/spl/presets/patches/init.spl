@@ -1,0 +1,10 @@
+spl 2
+# PATCHES: INIT (1), each written as what differs from patch()'s default
+# (ui/spl/presets.spl). Made into ui/presets/patches.json by node tools/presets.js
+use "presets"
+let presets = []
+
+push(presets, patch({
+  name: "INIT", cat: "INIT", patch: {ops: [{type: "OSC", wave: 2}]},
+  flat: {vel: "the empty patch to start from", wheel: "the empty patch to start from"},
+}))
