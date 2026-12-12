@@ -64,5 +64,42 @@ module.exports = (H, assert) => {
     C.exec('view.lores', { on: 0 }); H.frames(1);
     C.exec('zone.clear'); assert(!A.zones().length && !('zones' in M.song), 'NO ZONES: the song has none, as before');
   };
+  // MIDI OUT and CLOCK (docs/STELLATE88.md 60): the page's other tabs. The harness is the plugin: its ports are the
+  // host's (no devices to choose), its clock source INTERNAL or HOST
+  T['zones: MIDI OUT and CLOCK: the tabs; a track\'s port, channel and LOCAL; the clock out; the source and the lock; LO-RES'] = async () => {
+    H.page('zones'); H.clickId('zn.tab.1'); H.frames(1);
+    assert.strictEqual(U.midi.tab, 1, 'OUT'); lints('MIDI, OUT');
+    assert(H.hit('zo.port0') && H.hit('zo.ch0') && H.hit('zo.loc0') && H.hit('zo.off0') && H.hit('zo.clk3'), 'each track\'s port, channel, LOCAL; each port\'s offset and clock');
+    assert(!C.can('midi.port', { p: 0 }), 'the plugin: no devices, the host routes it');
+    const n0 = Doc.history.length;
+    C.exec('track.midiPort', { t: 0, value: 2 }); C.exec('track.midiOutCh', { t: 0, value: 10 }); H.clickId('zo.loc0');
+    const t0 = M.song.tracks[0];
+    assert.deepStrictEqual([t0.midiPort, t0.midiOutCh, t0.midiLocal], [2, 10, 0], 'port B, channel 10, LOCAL off');
+    assert.strictEqual(Doc.history.length, n0 + 3, 'a step each'); assert.deepStrictEqual(S.validate(M.song), [], 'a valid song');
+    H.frames(1); lints('MIDI, OUT, set');
+    for (let i = 0; i < 3; ++i) C.exec('edit.undo');
+    assert(!M.song.tracks[0].midiPort && M.song.tracks[0].midiLocal !== 0, 'undone');
+    const m0 = sent('midiOut').length; H.clickId('zo.clk1');
+    assert(U.midi.clock[1] === 1 && sent('midiOut').length === m0 + 1 && sent('midiOut').at(-1)[1].clock === 2, 'CLOCK on port B: the engine is told (bit 1)');
+    C.exec('midi.offset', { p: 1, value: 12 }); assert.deepStrictEqual(sent('midiOut').at(-1)[1].offsets, [0, 12, 0, 0], 'port B 12 ms later');
+    // CLOCK: the source, the lock
+    H.clickId('zn.tab.2'); H.frames(1); lints('MIDI, CLOCK');
+    assert(H.texts.some(x => x.s === 'INTERNAL'), 'INTERNAL: the machine\'s own time');
+    const s0 = sent('settings').length; C.exec('midi.source', { value: 1 });
+    assert(sent('settings').length === s0 + 1 && sent('settings').at(-1)[1].syncToHost === 1, 'HOST: the engine follows the host');
+    H.frames(1); assert(H.texts.some(x => x.s === 'NO CLOCK'), 'no clock from the host yet');
+    H.statusPatch = { hostClock: 1 }; H.frames(2);
+    assert(H.texts.some(x => /^LOCKED · 104/.test(x.s)), 'the host\'s clock: LOCKED, at its tempo'); H.statusPatch = undefined;
+    lints('MIDI, CLOCK, HOST');
+    // LO-RES: the card's tabs
+    C.exec('view.lores', { on: 1 }); H.frames(1); C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'zones' }); H.frames(2);
+    for (const v of [1, 2]) {
+      C.exec('midi.tab', { v }); H.frames(2); lints('LO-RES MIDI, tab ' + v);
+      const seen = new Set(); for (let i = 0; i < 30; ++i) { K.hits.forEach(h => seen.add(h.cmd)); V.lo.scrollBy(v === 1 ? 'lo.zo' : 'lo.zc', 40); H.frames(1); }
+      for (const c of v === 1 ? ['midi.offset', 'midi.clock', 'track.midiPort', 'track.midiOutCh', 'track.midiLocal'] : ['midi.source', 'midi.clock']) assert(seen.has(c), 'LO-RES ' + A.MIDI_TABS[v] + ': ' + c);
+    }
+    C.exec('view.lores', { on: 0 }); H.frames(1);
+    C.exec('midi.source', { value: 0 }); C.exec('midi.clock', { p: 1 }); C.exec('midi.offset', { p: 1, value: 0 }); C.exec('midi.tab', { v: 0 });
+  };
   return T;
 };

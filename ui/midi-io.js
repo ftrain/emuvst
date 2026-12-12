@@ -1,0 +1,72 @@
+// STELLATE 88 in a browser: Web MIDI's side of MIDI out and clock in (docs/STELLATE88.md 60). The engine (the
+// worklet) makes each block's MIDI out, its frames counted; this sends each message to the device its port (A..D) is
+// set to, at the time its frame is heard, moved by the port's offset. MIDI in: a channel's messages play (as before);
+// the clock's (tick, start, continue, stop, song position) go to the worklet, each at its frame, when the clock source
+// is MIDI. web-backend.js makes one; tests/midi.test.mjs makes one with a pretend Web MIDI.
+//   S88MidiIO.create({ post(msg), call(cmd, ...args), midi(status, d1, d2), frameOf(ms), msOf(frame), now() })
+//     post: a message to the worklet; call: an engine command; midi: a channel message in; frameOf: the audio frame
+//     at a time of performance.now()'s; msOf: when a frame is heard, on that clock; now: that clock
+//   -> { attach(access), ports(), setup(cfg), fromWorklet(msg), input(id, bytes, ms), clock() }
+(function (root) {
+'use strict';
+const PORTS = 4;
+/** @param {any} o */
+function create(o) {
+  /** @type {any} */ let access = null;
+  const cfg = { out: ['', '', '', ''], offset: [0, 0, 0, 0], clock: [0, 0, 0, 0], src: 0, clockIn: '' };
+  /** @type {{ lock: boolean, bpm: number, playing: boolean } | null} */ let clockIn = null;
+  const list = (/** @type {any} */ m) => { const out = /** @type {{ id: string, name: string }[]} */ ([]); if (m) m.forEach((/** @type {any} */ p) => out.push({ id: String(p.id), name: String(p.name || p.id) })); return out; };
+  /** a message from a device: its bytes, its time (performance.now()'s) @param {string} id @param {ArrayLike<number>} d @param {number} ms */
+  function input(id, d, ms) {
+    const s = d[0] | 0;
+    if (s >= 0x80 && s < 0xF0) { o.midi(s, d[1] | 0, d[2] | 0); return; }
+    if (cfg.src !== 1 || (cfg.clockIn && cfg.clockIn !== id)) return;
+    if (s === 0xF8 || s === 0xFA || s === 0xFB || s === 0xFC || s === 0xF2) o.post({ type: 'clock', msgs: [[s, d[1] | 0, d[2] | 0, o.frameOf(ms)]] });
+  }
+  /** @param {any} a */
+  function attach(a) {
+    access = a;
+    const hook = (/** @type {any} */ p) => { p.onmidimessage = (/** @type {any} */ e) => input(String(p.id), e.data, typeof e.timeStamp === 'number' && e.timeStamp > 0 ? e.timeStamp : o.now()); };
+    a.inputs.forEach(hook);
+    a.onstatechange = (/** @type {any} */ e) => { const p = e.port; if (p && p.type === 'input' && p.state === 'connected') hook(p); };
+  }
+  /** the setup: each port's device and offset (ms), the ports the clock goes to, the clock's source (0 the machine's,
+   *  1 MIDI in) and the input it is read from ('' any) @param {any} c */
+  function setup(c) {
+    for (let p = 0; p < PORTS; ++p) {
+      if (c.out && c.out[p] != null) cfg.out[p] = String(c.out[p]);
+      if (c.offset && c.offset[p] != null) cfg.offset[p] = Math.max(-500, Math.min(500, Number(c.offset[p]) || 0));
+      if (c.clock && c.clock[p] != null) cfg.clock[p] = c.clock[p] ? 1 : 0;
+    }
+    if (c.clockIn != null) cfg.clockIn = String(c.clockIn);
+    const was = cfg.src;
+    if (c.src != null) cfg.src = c.src === 1 ? 1 : 0;
+    o.call('midiOut', { clock: cfg.clock.reduce((m, on, p) => m | (on ? 1 << p : 0), 0), offsets: cfg.offset.map(x => Math.round(x)) });
+    if (cfg.src !== was || c.src != null) { o.post({ type: 'clock', on: cfg.src === 1 }); if (cfg.src !== 1) clockIn = null; }
+    return cfg;
+  }
+  /** a message from the worklet: a block's MIDI out, or the clock in's state @param {any} d */
+  function fromWorklet(d) {
+    if (d.type === 'clockin') { clockIn = { lock: !!d.lock, bpm: +d.bpm || 0, playing: !!d.playing }; return; }
+    if (d.type !== 'midiout' || !access) return;
+    const ev = d.ev, now = o.now();
+    for (let i = 0; i + 2 < ev.length; i += 3) {
+      const port = (ev[i + 1] >> 8) & 255, n = ev[i + 1] & 255, b = ev[i + 2];
+      const id = cfg.out[port - 1], out = id ? access.outputs.get(id) : null;
+      if (!out) continue;
+      const bytes = [(b >> 16) & 255, (b >> 8) & 255, b & 255].slice(0, Math.max(1, Math.min(3, n)));
+      const at = o.msOf(d.frame + ev[i]) + cfg.offset[port - 1];
+      try { out.send(bytes, Math.max(now, at)); } catch (e) { /* the device went away */ }
+    }
+  }
+  return {
+    attach, input, setup, fromWorklet,
+    ports: () => ({ inputs: access ? list(access.inputs) : [], outputs: access ? list(access.outputs) : [] }),
+    clock: () => clockIn,
+    config: () => cfg,
+  };
+}
+const api = { create, PORTS };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+root.S88MidiIO = api;
+})(/** @type {any} */ (typeof globalThis !== 'undefined' ? globalThis : this));

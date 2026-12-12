@@ -8,11 +8,13 @@
    "exports": [
     "S88",
     "S88Boot",
+    "S88MidiIO",
     "S88Web"
    ],
    "uses": [],
    "files": [
     "model.js",
+    "midi-io.js",
     "web-backend.js",
     "bridge.js"
    ],

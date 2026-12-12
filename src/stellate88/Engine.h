@@ -100,6 +100,7 @@ struct Status {
     float meters[numTracks + 1] = {}; // tracks, then the master at [numTracks] (the louder side)
     float masterLR[2] = {};          // the master's left and right, each its own peak (the same decay)
     bool hostTuned = false;          // MTS-ESP: the DAW's tuning is playing (2b.4)
+    bool hostClock = false;          // an outside clock leads (the host's, or MIDI clock in: section 60)
     char hostTuning[32] = {};        // ... its scale's name
     float activity[numTracks][numVoices] = {};
     int pool[numTracks] = {};  // the slots each track's voices take now (section 22)
@@ -201,6 +202,14 @@ public:
     bool takeParam(int i, float& v);
     void setHostClock(bool playing, double bpm, double pos16); // call before process() each block
     void clearHostClock() { host.valid = false; }
+    // ---- MIDI out (section 60, MidiOut.cpp): what the tracks play, as they play it (after the mangles, the chords and
+    // the follow: track.midiPort, midiOutCh, midiLocal), and the clock. The block process() last made, its offsets in
+    // that block's frames, in order. Ports 1..4 (A..D): the browser sends each to a device, the plugin all to the host
+    struct MidiOut { int offset = 0; uint8_t port = 0, n = 0; uint8_t b[3] = {}; };
+    static constexpr int maxMidiOut = 1024;
+    int midiOut(const MidiOut*& ev) const { ev = mout; return nMout; }
+    std::atomic<int> clockOutMask { 0 }; // bit p-1: port p gets the MIDI clock (24 a beat), start, stop, continue, song position
+    std::atomic<int> outOffsetMs[4] {};   // each port's offset, ms (later: positive; the plugin delays by it, the browser times by it)
     // ---- MTS-ESP (2b.4): the DAW's tuning, each key's frequency (nullptr: none), and its scale's name; the audio
     // thread, before process(), each block. It plays where neither the song nor the track has a tuning of its own
     // (the local tuning wins, as MTS-ESP asks), and never on a DRUMS track.
@@ -313,6 +322,21 @@ private:
     void runCommand(const Command& c);
     int screenNote(int t, int n) const; // a screen's live note: on a drum track, the pad a keyboard's note plays (36 + pad)
     void handleMidi(const MidiEvent& e);
+    // ---- MIDI out (MidiOut.cpp)
+    MidiOut mout[maxMidiOut];
+    int nMout = 0, outBase = 0, procDepth = 0;  // (outBase: where a piece of a long block starts in the whole)
+    uint8_t outHeld[numTracks][128] = {};        // a note sent and not let go: its port (0: none), and its channel
+    uint8_t outHeldCh[numTracks][128] = {};
+    int16_t outCcSent[numTracks][9] = {};        // each control's value sent + 1 (0: none yet); [8] the bend + 1
+    uint8_t outPortWas[numTracks] = {};
+    bool clkWas = false; double clkExpect = 0;
+    void outEmit(int port, int off, uint8_t a, uint8_t b, uint8_t c, int n);
+    bool outNoteOn(int t, int note, int vel);    // false: LOCAL OFF, the track's own voice stays silent
+    void outNoteOff(int t, int note, int rvel);
+    void outNotesOff();                          // every note sent, let go
+    void outControls(int t);                     // the bend, the mod wheel and the lanes, where they moved
+    void outClock(double p0, double p1, double sps, int n);
+    void outFinish();                            // the whole block's events in order
     // ---- KEY ZONES (section 59, Live.cpp): where a key goes. src 0 the screen's keys (as channel 1), 1..16 a MIDI
     // channel. A key down is sent to the zones that take it, else where it went before zones (the tracks on its channel,
     // the selected track; the screen's: track fallback); its key up goes where its key down went, whatever changed since

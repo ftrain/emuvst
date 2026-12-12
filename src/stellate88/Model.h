@@ -540,6 +540,9 @@ struct Track {
     int cur = 0, div = 1;
     float groove = 0, human = 0;
     int midiCh = 1;
+    // MIDI out (section 60): the port its notes go to (0 none, 1..4: A..D), on a channel; LOCAL off, it sounds no voice
+    int midiPort = 0, midiOutCh = 1;
+    bool midiLocal = true;
     int dac = -1; // the track's own converter (DAC_*), or -1: the song's (machine.dac)
     // ---- alternate tunings (2b.4): each key's pitch as a fractional note (69.0 is A 440), from the track's own tuning
     // or the song's (song.tuning, track.tuning); equal temperament is n itself, and a DRUMS track is never retuned

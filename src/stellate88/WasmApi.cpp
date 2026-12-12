@@ -2,6 +2,7 @@
 // in an AudioWorklet (ui/worklet.js). Commands are Studio::call's, as JSON text: s88_call("setSong", "[\"{...}\"]")
 // returns the result as JSON text. No JUCE, no threads: calls and audio run on the worklet's thread in turn.
 #include "Studio.h"
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -22,6 +23,7 @@ bool inOn = false;
 std::vector<s88::MidiEvent> midi;
 std::string result;
 int maxBlock = 128;
+std::vector<int32_t> moutData; // (MIDI out, section 60: s88_midi_out)
 } // namespace
 
 // Make the engine at the audio's rate, for blocks of up to block frames
@@ -34,6 +36,7 @@ S88_API void s88_init(double sampleRate, int block) {
     inL.assign(size_t(maxBlock), 0.f);
     inR.assign(size_t(maxBlock), 0.f);
     midi.reserve(256);
+    moutData.reserve(size_t(s88::Engine::maxMidiOut) * 3 + 3); // (the audio thread never allocates)
 }
 
 // The sample library: samples.json's text and samples.wav's bytes, both in the heap
@@ -81,6 +84,28 @@ S88_API void s88_process(int n) {
     studio->engine().setInput(inOn ? inL.data() : nullptr, inOn ? inR.data() : nullptr);
     studio->engine().process(outL.data(), outR.data(), nullptr, n, midi.data(), int(midi.size()));
     midi.clear();
+}
+// MIDI out (section 60): the last block's events, 3 ints each: the frame in the block, port << 8 | bytes, and the
+// bytes (b0 << 16 | b1 << 8 | b2). Returns how many; s88_midi_out_data() points at them
+S88_API int s88_midi_out() {
+    if (!studio) return 0;
+    const s88::Engine::MidiOut* ev = nullptr;
+    const int n = studio->engine().midiOut(ev);
+    moutData.resize(size_t(n) * 3 + 3);
+    for (int i = 0; i < n; ++i) {
+        moutData[size_t(i) * 3] = ev[i].offset;
+        moutData[size_t(i) * 3 + 1] = ev[i].port << 8 | ev[i].n;
+        moutData[size_t(i) * 3 + 2] = ev[i].b[0] << 16 | ev[i].b[1] << 8 | ev[i].b[2];
+    }
+    return n;
+}
+S88_API int32_t* s88_midi_out_data() { return moutData.data(); }
+// An outside clock (section 60: MIDI clock in, ui/clockin.js) for the next block, as the plugin's host gives it: playing,
+// the tempo, the place in sixteenths; valid 0: none (the machine's own clock)
+S88_API void s88_host_clock(int valid, int playing, double bpm, double pos16) {
+    if (!studio) return;
+    if (valid) studio->engine().setHostClock(playing != 0, bpm, pos16);
+    else studio->engine().clearHostClock();
 }
 // The input for the next block (the browser's microphone, section 44): the worklet writes n frames here and says on
 S88_API float* s88_in_left() { return inL.data(); }

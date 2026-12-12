@@ -1434,7 +1434,8 @@ so the screen runs at 60 Hz; the engine runs on its own thread.
 save states and rewind are stubs (stage 2); CPU B is the engine's sequencer behind the port, not a device
 with its own clock; the native screen is not yet compared pixel for pixel with the browser's (the browser antialiases
 its outline fonts; the VDP-88's are exact); the shim answers `getImageData` with blank pixels; text input is by key
-events (no IME); MIDI out and host clock sync are not wired; the app is not signed or notarised.
+events (no IME); MIDI out and the clock in and out are the engine's (section 60), but the native machine's IO-88 does
+not yet send them; the app is not signed or notarised.
 
 
 ### 13.5 Layout ideas to work through (Paul, 2026-12-05; after the native app boots)
@@ -8419,7 +8420,7 @@ recording into each track; a note at its sample), `tests/ui/zones.js` (the page 
 ZONE, keyIn, LEARN from the screen and from MIDI in, the edits, undo, a track removed, the LO-RES card).
 
 Left: a zone's own sustain (now a track's, shared by its zones);
-MIDI out of the zones (the plugin produces no MIDI); a browser's Web MIDI still plays the track on channel 1, not the
+MIDI out of the zones (a track's notes go out since section 60, the zones' keys as played do not); a browser's Web MIDI still plays the track on channel 1, not the
 selected track, where no zone takes the key (59.1).
 ## 50. The filter library: 34 types, by group (2026-12-12)
 
@@ -8465,3 +8466,71 @@ Tests: tests/s88filters.cpp (ctest s88filters: every type at five SHAPEs and two
 noise, an impulse and a cutoff thrown every block or moved at audio rate, silent after, the low-passes passing
 100 Hz and cutting 8 kHz, each type's own promise, mono split to stereo exact); tests/ui (the picker's headings and
 its mapping on both screens, MULTIMODE's MODE).
+
+## 60. MIDI out and the clock: playing other gear, keeping time with it (2026-12-12)
+
+A track can play other gear, and the machine can lead or follow another machine's clock: in a browser through Web
+MIDI, in the plugin through the host.
+
+### 60.1 A track's notes out
+
+- **What goes out** is what the track plays: the notes as they reach the voices (`Engine::noteOn`, after the mangles,
+  the chords and the follow; a live key through its zones and mangles too), so a bake, an ARP or a follow sounds
+  the same on the gear. A note's length is its note-off; a DRUMS track's pads go out from C1 (36 + pad), as MIDI in
+  plays them. MANGLE operators' layers stay in the machine.
+- **The song's**, per track: `midiPort` (0 OFF, 1..4: ports A..D), `midiOutCh` (1..16; the track's number when
+  missing), `midiLocal` (1; 0: LOCAL OFF, the notes go out and the track's own voices never start).
+- **Controllers**, sent where they move, before a note and once a block: MIDI in's bend (±2 semitones) and mod wheel
+  (the screen's on the selected track), and the lanes that are a controller on any gear: LEVEL (CC 7), PAN (10),
+  CUTOFF (74), RES (71), DECAY (75), SEND A (91), SEND B (93).
+- **STOP**, a locate, ALL OFF: every note sent is let go.
+- **The engine** collects a block's events (`Engine::midiOut`: frame, port, bytes), in order, through a long block's
+  pieces (src/stellate88/MidiOut.cpp).
+
+### 60.2 The clock out
+
+`midiOut({clock, offsets})` names the ports the clock goes to. Playing, a tick (F8) every 1/6 of a sixteenth (24 a
+beat) at its frame, following the tempo, the tempo map and the host; PLAY from the top a start (FA); from elsewhere
+the song position (F2, in sixteenths) and a continue (FB); STOP a stop (FC); a jump while playing (a locate, the
+host's loop) stop, song position, continue.
+
+### 60.3 Where it goes
+
+- **The plugin**: its MIDI output (`producesMidi`, NEEDS_MIDI_OUTPUT), every port on it, for the host to route by
+  channel. A port's offset (ms, later only) delays its events, across blocks. The clock's ports and the offsets are in
+  the plugin's state.
+- **A browser** (ui/midi-io.js, made by web-backend.js): the worklet posts each block's events with its frame; each goes
+  to the device its port is set to, sent at the time that frame is heard (the context's output timestamp), moved by
+  the port's offset (earlier too, as far as the audio's latency allows). The devices, offsets and clock are kept in
+  the browser (localStorage `s88.midi`); Web MIDI comes back on by itself if it was on.
+
+### 60.4 The clock in
+
+The source: **INTERNAL** (the machine's), **MIDI** (a browser: another machine's clock, from one input or any) or
+**HOST** (the plugin: `syncToHost`, as before section 60; the page now shows it and sets it).
+
+MIDI clock in (ui/clockin.js) runs in the worklet; the page forwards the clock's messages with their frames. The tempo
+is a straight line fitted through the last beat of ticks (least squares), so jitter of a few ms moves it little;
+a gap of half a second starts the fit again. **LOCK**: half a beat of ticks or more within a quarter of a tick of the
+fit. Start waits for the next tick and plays from 0; continue from the song position; stop holds the place; no tick for
+half a second stops. The engine is given a tempo and a place each block, as a host gives them (`s88_host_clock`): the
+place glides to where the ticks say (the tempo leans at most 4%) and never jumps, since the engine takes a jump for a
+locate; a whole sixteenth out, it goes there at once. The status says `hostClock` while an outside clock leads.
+
+### 60.5 On the screen
+
+The KEY ZONES page is now **MIDI**, three tabs (ZONES by the keyboard still opens it): **ZONES** (section 59), **OUT**
+(each port's DEVICE in a browser, OFFSET MS, CLOCK; each track's OUT port, CH and LOCAL) and **CLOCK** (SOURCE, INPUT,
+the LOCK lamp and the tempo it reads, CLOCK OUT a port). LO-RES's MORE card MIDI has the same three. Commands:
+`midi.tab`, `midi.port`, `midi.offset`, `midi.clock`, `midi.source`, `midi.clockIn`, `track.midiPort`,
+`track.midiOutCh`, `track.midiLocal`; manual: MIX's MIDI OUT and CLOCK.
+
+Tests: tests/s88midiout.cpp (the notes at their frames, channel and port; a pad as a key; LOCAL OFF silent; no port,
+nothing; bend; the clock's start, ticks 1000 frames apart at 120, stop; a host's jump as stop, position, continue; a long
+block's pieces), tests/clockin.test.mjs (jitter, a tempo change, LOCK, start, stop, position, continue, a lost clock,
+never a jump), tests/midi.test.mjs (the WebAssembly engine with a pretend Web MIDI: notes on their channel and time, the
+clock with its port's offset, LOCAL OFF silent, MIDI clock leading the engine), tests/ui/zones.js (the tabs on both
+screens, the lints).
+
+Left: the native machine's IO-88 sends no MIDI out yet; MIDI clock in in the plugin (the host's clock leads there);
+the zones' keys as played are not sent on; channel pressure and poly pressure are not sent.

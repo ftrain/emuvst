@@ -134,7 +134,7 @@ canvas,.bezel{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
   (async () => {
     await load('model.js');
     // the engine: the plugin's (JUCE), or in a browser the same engine as WebAssembly (web-backend.js); bridge.js on either
-    if (!inPlugin) await load('web-backend.js');
+    if (!inPlugin) { await load('midi-io.js'); await load('web-backend.js'); } // (midi-io.js: Web MIDI's MIDI out and clock in, section 60)
     await load('bridge.js');
     // DMAOS, file by file (the start-up log: the start-up screen, os/hires/boot.js, shows it from the toolkit on)
     const B = window.S88Boot; B.begin('os', 'DMAOS', { icon: 'bt:os' });

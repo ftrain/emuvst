@@ -1,15 +1,23 @@
-// STELLATE 88: LO-RES KEY ZONES (docs/STELLATE88.md 59; HI-RES's KEY ZONES), a card of MORE. The keys with the zones
-// over them in their tracks' colours; a zone's track, LOW and HIGH (a number, or KEY: the next key pressed), channel,
-// transpose, velocities and pedal; each track's MIDI channel; WEB MIDI in a browser. The commands: os/app/zones.js.
+// STELLATE 88: LO-RES MIDI (HI-RES's MIDI page), a card of MORE, three tabs. ZONES (docs/STELLATE88.md 59): the keys
+// with the zones over them in their tracks' colours; a zone's track, LOW and HIGH (a number, or KEY: the next key
+// pressed), channel, transpose, velocities and pedal; each track's MIDI channel. OUT (section 60): each port's device,
+// offset and clock; each track's port, channel and LOCAL. CLOCK: the source, the input, the lock, the clock out. WEB
+// MIDI in a browser. The commands: os/app/zones.js.
 (function () {
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, LO = /** @type {S88LoRes} */ (V.lo), A = window.S88App;
 const WHITE = [0, 2, 4, 5, 7, 9, 11];
-LO.add({ key: 'zones', name: 'ZONES', icon: 'piano', tab: 'more', hi: 'zones', tip: 'Split or layer the keyboard: keys and MIDI channels to tracks',
-  covers: ['zone.add', 'zone.remove', 'zone.clear', 'zone.track', 'zone.lo', 'zone.hi', 'zone.learn', 'zone.ch', 'zone.tr', 'zone.vlo', 'zone.vhi', 'zone.pedal', 'track.midiCh', 'midi.web'],
+LO.add({ key: 'zones', name: 'MIDI', icon: 'piano', tab: 'more', hi: 'zones', tip: 'Key zones, MIDI out and the clock',
+  covers: ['zone.add', 'zone.remove', 'zone.clear', 'zone.track', 'zone.lo', 'zone.hi', 'zone.learn', 'zone.ch', 'zone.tr', 'zone.vlo', 'zone.vhi', 'zone.pedal', 'track.midiCh', 'midi.web',
+    'midi.tab', 'midi.port', 'midi.offset', 'midi.clock', 'midi.source', 'midi.clockIn', 'track.midiPort', 'track.midiOutCh', 'track.midiLocal'],
   draw(r, p) {
     A.zonesPoll();
-    const b = LO.header(r, p), zs = A.zones(), tr = M.song.tracks;
+    const b = LO.header(r, p), tab = window.S88State.U.midi.tab | 0;
+    /** @type {LoRow} */
+    const tabs = { row: [0, 1, 2].map(v => ({ btn: { cmd: 'midi.tab', args: { v }, label: A.MIDI_TABS[v], col: 'select' } })) };
+    if (tab === 1) { LO.form('lo.zo', b, outRows(tabs)); return; }
+    if (tab === 2) { LO.form('lo.zc', b, clockRows(tabs)); return; }
+    const zs = A.zones(), tr = M.song.tracks;
     /** @type {LoRow} */
     const keys = { h: 12 + 6 * Math.max(1, zs.length), wide: true, draw: (x, y, w, h) => {
       const kw = w / 75, lane = 6, ky = y + zs.length * lane;
@@ -23,6 +31,7 @@ LO.add({ key: 'zones', name: 'ZONES', icon: 'piano', tab: 'more', hi: 'zones', t
     } };
     /** @type {LoRow[]} */
     const rows = [
+      tabs,
       { row: [{ btn: { cmd: 'zone.add', label: 'ADD ZONE', icon: 'plus' } }, { btn: { cmd: 'zone.clear', label: 'NO ZONES' } }, { btn: { cmd: 'midi.web', label: 'WEB MIDI', col: 'select' } }] },
       keys,
     ];
@@ -42,4 +51,35 @@ LO.add({ key: 'zones', name: 'ZONES', icon: 'piano', tab: 'more', hi: 'zones', t
     tr.forEach((t, i) => rows.push({ pick: 'track.midiCh', args: { t: i }, label: t.name }));
     LO.form('lo.zn', b, rows);
   } });
+// ---- OUT (section 60): each port, then each track's notes out
+/** @param {LoRow} tabs @returns {LoRow[]} */
+function outRows(tabs) {
+  /** @type {LoRow[]} */
+  const rows = [tabs];
+  rows.push({ row: [{ btn: { cmd: 'midi.web', label: 'WEB MIDI', col: 'select' } }] });
+  A.MIDI_PORT.forEach((n, p) => {
+    const a = { p };
+    rows.push({ head: 'PORT ' + n + (M.plugin ? ': THE HOST' : '') });
+    rows.push({ pick: 'midi.port', args: a, label: 'DEVICE' });
+    rows.push({ row: [{ num: 'midi.offset', args: a, label: 'MS', w: '2fr' }, { btn: { cmd: 'midi.clock', args: a, label: 'CLOCK', col: 'select' } }] });
+  });
+  M.song.tracks.forEach((t, i) => {
+    const a = { t: i };
+    rows.push({ head: t.name });
+    rows.push({ row: [{ pick: 'track.midiPort', args: a, label: 'OUT' }, { num: 'track.midiOutCh', args: a, label: 'CH' }] });
+    rows.push({ row: [{ btn: { cmd: 'track.midiLocal', args: a, label: 'LOCAL', col: 'select' } }] });
+  });
+  return rows;
+}
+// ---- CLOCK (section 60): the source, the input, the lock; the clock out
+/** @param {LoRow} tabs @returns {LoRow[]} */
+function clockRows(tabs) {
+  const L = A.midiLock(), on = !!(L && L.lock);
+  /** @type {LoRow[]} */
+  const rows = [tabs, { head: 'CLOCK IN' }, { pick: 'midi.source', label: 'SOURCE' }];
+  rows.push({ pick: 'midi.clockIn', label: 'INPUT' }, { row: [{ btn: { cmd: 'midi.web', label: 'WEB MIDI', col: 'select' } }] });
+  rows.push({ text: !L ? 'INTERNAL' : on ? 'LOCKED' + (L.bpm ? ' · ' + L.bpm.toFixed(1) + ' BPM' : '') : 'NO CLOCK', col: on ? 'select' : 'g5' });
+  rows.push({ head: 'CLOCK OUT' }, { row: A.MIDI_PORT.map((n, p) => ({ btn: { cmd: 'midi.clock', args: { p }, label: n, col: 'select' } })) });
+  return rows;
+}
 })();
