@@ -7340,7 +7340,10 @@ script says all of it (`notes`, `tags`, `tempos(lo, hi)`, `variation(t, kind, n,
 
 **LO-RES GENRES** (`ui/os/lores/lo-genre.js`, a card of MORE): a box finds a genre by name, yours listed with a star,
 NEW; the one open: its year, place, tempo, meter, tags and notes; SEED, NEW SEED and HEAR IT; each theme's variations;
-the form the seed makes, section by section. Editing is HI-RES's.
+the form the seed makes, section by section. Since the rules (below) it edits too, in four views: GENRES (the
+above), EDIT (a sequence's grid by touch: a window of seven degrees and HOLD, HIGHER and LOWER `design.genre.rows`,
+`U.design.grow`; the drums' eight lanes; a variation's HOW, BY, WEIGHT; HEAR), SONG (the rules and the form, a
+section's role, bars, times, chance and what each part plays) and ABOUT (the metadata).
 
 Tests: tests/ui/design.js (GENRE THEMES: a theme edited on the large grid by click and drag, zoomed and scrolled, a
 variation from the menu, worked out then written down by a click, weights; GENRE SONG and ABOUT: a form of its own,
@@ -7348,13 +7351,48 @@ what each theme plays per section, the form shown equal to the song built, the s
 seed others, NEW SEED heard, the metadata saved and loaded back, the tempo in its range, the script run back to the same
 genre; LO-RES GENRES by touch), the lints on every view.
 
+**GENRE DESIGN finished: drums vary, rules, code** (2026-12-12). Six views now: PARTS, THEMES, SONG, **RULES**,
+**CODE**, ABOUT.
+
+- **Drum variations**: the drums are the fourth sequence (`t` 3, DRUMS) on THEMES, with their own kinds
+  (`band.DRUM_KINDS`): SHIFT (the lanes rotated n steps), THIN (hits on every nth beat), FILL (the last n beats: hats
+  out, a snare and tom roll), REV, EDIT (lanes of its own, `text`). `band.varDrums`, `band.lanesOf`. The large drum grid
+  goes hit, accent, off by click and paints a lane by drag (`design.genre.hit {v, lane, step, value}`; an edit writes a
+  worked-out variation down as EDIT). A section's `use[3]` picks the drums' variation; the script word is
+  `sectiondrums(role, bars, reps, keep, bass, keys, lead, drums)`.
+- **Hear one**: the speaker beside a sequence (`design.genre.listen {t, v}`) plays it alone, looped, on its member's
+  track, through the audition (`A.hearPattern`; `A.hearStop` stops it).
+- **RULES** (`g.each`, `barsLo`, `barsHi`, `must`, `norep`, `curve`, `lift`): CHANGE (`design.genre.each`: a new pick
+  of variation every 1, 2 or 4 bars, in `s.vb` per bar, beside the section's own); LEAST and MOST (`design.genre.span`:
+  the song's bars, sections added from the form or dropped, the middle first, to fit); ALWAYS (`design.genre.must`: the
+  roles every song plays, one added before the last if missing); NO REPEATS (`design.genre.norep`: never one role twice
+  in a row); ENERGY (`design.genre.curve`: AUTO, RISE, FALL, ARC, WAVE, FLAT, the sections' levels); KEY
+  (`design.genre.lift`: AUTO, NONE, UP 1..3, a key change at the peak). On the right, the curve. Script words `each`,
+  `songlength`, `must`, `norepeat`, `energy`, `keychange`. The factory's genres set none of it and build as before,
+  byte for byte.
+- **CODE** (`g.code`, `design.genre.code`, `design.genre.codeExample`): SPL in the SPL editor's colours. Before a song
+  is built, `A.genreRules(g, seed)` runs it in a session of its own, seeded by the seed, with no commands, and calls
+  the hooks it defines: `sections(form)` (the sections in order: roles, or `{role, bars, use}`), `variation(part,
+  section, bar, now)` (the variation a part plays in a bar; `now` the usual pick) and `bar(part, section, bar, steps)`
+  (a bar's steps changed, or `none`). The result (`BandRules`: `secs`, `pick`, `text`) goes to `band.build(song, {rules})`
+  and to `band.formOf`, so the preview and COMPOSE match. An error shows on its line and the song is built without the
+  rules. Script word `rulescode(text)`.
+- **The preview is the song**: `band.formOf` now deepens an own genre as the build does, so SONG's tempo and bars match
+  the built song for genres whose FORM is a plan of the style's. `deepen` used to overwrite an own genre's themes and
+  settings from the factory's depth; it now adds only the form and the feel to one.
+- **LO-RES** edits (above).
+
+Tests: tests/ui/design.js (GENRE drums and rules: the drum grid, FILL, listen, each rule over twelve seeds, the preview
+equal to the build, the script round trip, a FORM-plan genre's preview; GENRE CODE: the three hooks heard in the song,
+an error's line, the example; LO-RES GENRES: EDIT, SONG and ABOUT by touch).
+
 The genre being designed is the screen's, not the song's (`U.design.g`, with `gdirty`, `gq` the search and `gsel` the
 one picked): its edits are not undo steps, it stays as you go from page to page, and it is lost when the machine is
 switched off unless saved. The commands are `design.genre.open`, `blank`,
 `search`, `drum`, `note`, `type`, `cycle`, `bars`, `pick`, `num`, `sound`, `hear`, `save` and `remove`. The manual
 has a chapter of its own for it (ui/manual/genre.json): the first chapter about a part of a page (`PARTS` in
 ui/os/app/help.js: HELP opened from GENRE DESIGN reads it, and its SHOW ME goes to DESIGN with the tool picked).
-LO-RES leaves the editing out (`design.*` in LO.EXCLUDE); its GENRES card (below) opens, shows and hears a genre. FROM THE LIBRARY (section 50) takes a drum pattern or a
+LO-RES's GENRES card (below) opens, shows, hears and edits a genre (`design.*` stays in LO.EXCLUDE, out of parity). FROM THE LIBRARY (section 50) takes a drum pattern or a
 theme into a chair. A theme may be two bars (section 50). Not yet: the genre's `colour`, `trim` and `tone` edited on the grids
 (kept as opened; THE LIBRARY shows them; a script sets them: `design.genre.colour`, `design.genre.member`, section 54
 step 6, where the commands a genre's script is written in are listed).

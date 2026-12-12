@@ -52,8 +52,10 @@ async function makeSong(name, seed) {
   const blank = A.INIT.song(); blank.tracks = [blank.tracks[0], blank.tracks[1], blank.tracks[2], blank.tracks[5]].map((t, i) => Object.assign(t, { name: ROLES[i], midiCh: i + 1 }));
   blank.scenes[0].pats = [0, 0, 0, 0];
   const fresh = window.S88Schema.toV2(window.S88Schema.migrate(blank));
+  // (a genre with rules as code, GENRE DESIGN's CODE: what they choose for this seed, worked out first; a failing one is left out)
+  const gr = !band.stub && typeof A.genreRules === 'function' ? await A.genreRules(band.genre(name), seed).catch(() => null) : null, rules = gr && !gr.error ? gr : undefined;
   /** @type {SongData | null} */
-  let out = band.stub ? null : await band.build(fresh, Object.assign({ genre: name, seed }, buildOpts()));
+  let out = band.stub ? null : await band.build(fresh, Object.assign({ genre: name, seed, rules }, buildOpts()));
   if (!out) out = stubBuild(name, seed);
   /** @type {SongData} */
   let song = typeof out === 'string' ? JSON.parse(out) : out;
