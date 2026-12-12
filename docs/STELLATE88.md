@@ -7095,7 +7095,7 @@ tools: GENRE, VIDEO EFFECT, MUSIC EFFECT, MANGLER, WIPE and VOICE DESIGN. MUSIC 
 GENRE DESIGN the second (below; it makes no microcode); VIDEO EFFECT, WIPE, MANGLER and VOICE DESIGN followed (43.20 and
 below). MUSIC EFFECT DESIGN: down the left, the song's designs (NEW: empty,
 the track in to out, or from one of five factory patches: TAPE DELAY, AUTO-WAH, TREMOLO, RING MOD, DIRT BOX), RENAME,
-DELETE and USE (a USER insert playing it on the track). **OPEN THE MACHINE'S** (`design.open`) opens any of the
+DELETE and USE (a USER insert playing it on the track). **FACTORY** (`design.open`) opens any of the
 machine's own inserts, all 46, as a design of yours: one ported to the microcode as its program (the ECHO: hand-written,
 so no patch to edit, `design.add` and `design.knob` refused; its whole listing on the board), the rest as a native
 block (the node NATIVE, titled with the insert's name and mode) with four KNOBs wired to its settings, each over the
@@ -7471,6 +7471,21 @@ as written, not in capitals: `spl.text`), RUN (`spl.run`: `A.splRun`, the run ma
 `Doc.collapse`), AN EXAMPLE (`spl.example`), the line that failed and why under it, OUTPUT on the right (what SAY
 said, the commands run), and COMMANDS on the left: every command a script may run, by id; a click adds a line for it,
 its arguments to fill in (`spl.insert { id }`). A script may not run SPL's own commands, a menu's or the manual's.
+The editor is a code editor (`K.textArea` with `code`): line numbers in a gutter, the words coloured by kind
+(`S88Spl.paint`: keywords, numbers, strings, comments, commands, SPL's functions, a block's word), the caret's line
+shaded, the bracket at the caret framed with its partner, the line that fails to parse or that a run stopped at
+marked red; Enter keeps the line's indent (two more after REPEAT, IF, FOR, WHILE, DEF, ELSE or MANGLE), Tab completes
+the word before the caret or indents, Tab and shift-Tab move the lines selected in or out, cmd-Z and shift-cmd-Z undo
+and redo, cmd-F goes to FIND and cmd-G (or NEXT, `spl.find`) selects the next match. Tests: tests/ui/spl.js (`spl-editor`).
+
+**SPL view.** Over any design with a patch, BOARD, RACK (the sound tools) and SPL (`design.view` 2): the design written
+as the script that makes it (`A.designText`: a mangle as its `mangle` block, any other as its commands), in the same
+editor. What is typed is kept (`design.textDraft`) until APPLY (`design.text`, cmd-Enter) runs it and puts the design
+it makes in this one's place, its name kept, as one undo step (`A.designFromText`); a script that fails, or makes no
+design of the tool's, changes nothing and its line is marked. REVERT drops the typing; TO SCRIPT (`design.script`)
+opens the text in SCRIPT. A node's settings on the right take a typed value: a click on the number, Enter keeps it,
+Escape cancels (`K.slider` with `typed`). The right-hand pane's listings (a design as SPL, its microcode) scroll whole,
+never cut. Tests: tests/ui/design.js.
 Tests: tests/spl.test.mjs (the language alone: statements, expressions, reads, the bounds, the sandbox, each mistake
 at its line), tests/ui/design.js (SCRIPT drawn with the lints; a script sets the tempo from a loop and the swing, SAY
 reads the song, one undo step that UNDO takes back; a refused command stops at its line with what ran before kept; a

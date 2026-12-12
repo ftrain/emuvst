@@ -421,6 +421,7 @@ interface S88AppApi {
   /** the design's program, listed a step a line */
   designListing(s: Song): string[];
   /** (THE RACKS) the patch read as a rack, said a cable a line, and written back as SPL */ rackOf(g: MicroGraph | null | undefined, tool?: string): { modules: RackModuleT[]; cables: { from: RackJackT; to: RackJackT; a: string; b: string; kind: string }[] }; rackSay(g: MicroGraph | null | undefined, tool?: string): string[]; rackScript(p: MicroProg | null | undefined): string;
+  /** a design as the SPL that makes it, and made again from such a text in its place */ designText(p: MicroProg | null | undefined): string; designFromText(src: string): Promise<{ ok: boolean; error: string; line: number }>;
 }
 interface S88AppApi {
   // (design-genre.js: GENRE DESIGN)

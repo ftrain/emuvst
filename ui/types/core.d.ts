@@ -284,10 +284,12 @@ interface UiState {
   };
   files: { tab: number; kind: string; cat: string; q: string; feel: string; sel: number; songs: SongEntry[] | null; loading: boolean };
   design: { tool: number; prog: number; sel: string; wire: { from: string; out: number } | null; view: number;
+    /** the SPL view's: the text as typed (null: the design's own), what APPLY last said and its line */
+    text: string | null; terr: string; tline: number;
     /** GENRE DESIGN's: the genre being designed, changed since saved, the search, the genre it was opened from */
     g: BandGenre | null; gdirty: number; gq: string; gsel: string };
   /** SPL (53): the script, its last run's output, the line that failed and why, the commands it ran */
-  spl: { src: string; out: string[]; err: string; line: number; ran: number; name: string };
+  spl: { src: string; out: string[]; err: string; line: number; ran: number; name: string; find: string; seek: number };
   console: { open: number; log: { k: 'in' | 'out' | 'err' | 'say', s: string }[]; hist: string[]; at: { kind: 'section' | 'scene' | 'track' | 'pattern', i: number }[]; more: string[]; draft: string; hi: number; focus: number; scroll: number; n: number; cur: { at: number, unit: string, sel: number[] | null, style: string } | null; links: { label: string, line: string }[] | null; clip: { steps: number, notes: { s: number, n: number, l: number }[] } | null; prefill: string; tab: { stem: string | null, i: number, at: string } | null };
   course: { open: number; shown: string; marks: { at: number, voice: string, rule: string, text: string, unit: number }[]; mends: (CPMend | null)[]; lines: string[]; ok: number; checked: number; hearing: string };
   ui: UiToolkitState;
@@ -649,6 +651,8 @@ interface S88SplApi {
   VERSION: number; MAX_STEPS: number; MAX_CMDS: number; MAX_LOOP: number; MAX_LEN: number; MAX_DEPTH: number; FUNCS: string[]; KEYWORDS: string[];
   parse(src: string): { ok: boolean; prog?: any[]; defs?: Record<string, any>; uses?: string[]; error?: string; line?: number; version: number };
   show(x: any): string;
+  /** a kind for each character, for the editor's colours: 0 the rest, 1 keyword, 2 number, 3 string, 4 comment, 5 command, 6 function, 7 block word */
+  paint(src: string): Uint8Array;
   run(src: string, host: SplHost, sess?: SplSession): Promise<SplResult>;
   /** THE CONSOLE's: lines run one at a time, each keeping what the ones before it made */
   session(host: SplHost): { run(src: string): Promise<SplResult>; names(): string[]; funcs(): string[] };

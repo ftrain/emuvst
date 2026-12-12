@@ -66,5 +66,47 @@ module.exports = (H, assert) => {
       assert(!bad.ok, 'words on a drum track: refused');
     } finally { A.setSong(start); H.frames(1); }
   };
+  // SCRIPT's editor: line numbers, colours by kind, the caret's line, brackets, an error marked on its line, the keys
+  // (Enter keeps the indent, Tab and shift-Tab indent and outdent the lines selected), FIND, undo
+  const editor = () => { const U = H.U; H.page('design'); window.S88C.exec('design.tool', { value: 6 }); H.frames(2); return U; };
+  T['spl-editor: the colours by kind: keywords, numbers, strings, comments, commands, functions'] = () => {
+    const src = 'spl 1  # hi\nsong.bpm value=124\nlet b = max(1, 2)\nsay "X " + b\nmangle M\nend\n', k = window.S88Spl.paint(src), at = w => k[src.indexOf(w)];
+    assert.deepStrictEqual([at('spl'), at('1  #'), at('# hi'), at('song.bpm'), at('124'), at('let'), at('max'), at('"X '), at('mangle'), at('b\nmangle'), at('value')], [1, 2, 4, 5, 2, 1, 6, 3, 7, 0, 0]);
+    assert.strictEqual(k.length, src.length, 'a kind a character');
+    assert.strictEqual(window.S88Spl.paint('say "open').length, 9, 'a broken line coloured as far as it reads');
+  };
+  T['spl-editor: line numbers in the gutter, the words in their colours, the failing line marked'] = () => {
+    const U = editor(), G = H.G, C = window.S88C, src0 = U.spl.src, seen = [];
+    const t0 = G.text; G.text = (x, cy, s, c, f) => { seen.push({ x, s, c }); return t0(x, cy, s, c, f); };
+    try {
+      C.exec('spl.text', { value: 'song.bpm value=120\nrepeat 2\n  say "HI"  # a greeting\nend\nlet x = (1 + 2\n' }); H.frames(1);
+      const box = H.hit('sp.src'); assert(box, 'the editor');
+      const nums = seen.filter(t => /^\d+$/.test(t.s) && t.x > box.x && t.x < box.x + 30).map(t => t.s);
+      assert.deepStrictEqual(nums.slice(0, 6), ['1', '2', '3', '4', '5', '6'], 'a number a line: ' + nums);
+      const col = w => (seen.find(t => t.s.includes(w) && t.x > box.x + 10) || {}).c;
+      assert.deepStrictEqual([col('song.bpm'), col('repeat'), col('"HI"'), col('# a greeting'), col('120')], ['mB', 'mQl', 'mGl', 'g7', 'amberDk'], 'commands, keywords, strings, comments, numbers in their colours');
+      assert(seen.some(t => t.s === '5' && t.c === 'white'), 'line 5 (the bracket not closed) marked in the gutter');
+    } finally { G.text = t0; U.spl.src = src0; H.frames(1); }
+  };
+  T['spl-editor: Enter keeps the indent, Tab and shift-Tab indent the lines, brackets matched, FIND selects, undo'] = () => {
+    const U = editor(), K = H.K, C = window.S88C, TX = window.S88Text, src0 = U.spl.src;
+    try {
+      C.exec('spl.text', { value: 'repeat 2' }); H.frames(1);
+      H.clickId('sp.src'); const ed = K.edit; assert(ed && ed.id === 'sp.src', 'open');
+      TX.goTo(ed, ed.value.length); H.key('Enter'); assert.strictEqual(ed.value, 'repeat 2\n  ', 'a block opened: two spaces in');
+      H.type('say 1'); H.key('Enter'); assert.strictEqual(ed.value, 'repeat 2\n  say 1\n  ', 'the indent kept');
+      TX.selectAll(ed); H.key('Tab'); assert.strictEqual(ed.value, '  repeat 2\n    say 1\n    ', 'Tab: every line in');
+      H.key('Tab', { shiftKey: true }); H.key('Tab', { shiftKey: true }); assert.strictEqual(ed.value, 'repeat 2\nsay 1\n', 'shift-Tab: out');
+      H.key('z', { metaKey: true }); assert.strictEqual(ed.value, 'repeat 2\n  say 1\n  ', 'undo');
+      H.key('z', { metaKey: true, shiftKey: true }); assert.strictEqual(ed.value, 'repeat 2\nsay 1\n', 'redo');
+      ed.value = 'say max(1, 2)\nsay 3\nsay 1'; TX.goTo(ed, 7);
+      const fr = [], f0 = H.G.frame; H.G.frame = (x, y, w, h, c, t) => { fr.push(c); return f0(x, y, w, h, c, t); }; try { H.frames(1); } finally { H.G.frame = f0; }
+      assert(fr.filter(c => c === 'select').length >= 2, 'the bracket at the caret and its partner framed');
+      K.commitEdit(); H.frames(1);
+      C.exec('spl.find', { value: 'say' }); H.frames(1); assert(K.edit && K.edit.id === 'sp.src' && TX.selected(K.edit) === 'say', 'FIND: the editor open, the match selected');
+      const first = TX.range(K.edit)[0]; C.exec('spl.find', { value: 'say' }); H.frames(1); assert(TX.range(K.edit)[0] > first, 'again: the next');
+      K.commitEdit(); H.frames(1); assert(H.hit('sp.find') && H.hit('sp.next'), 'FIND and NEXT on the page');
+    } finally { K.edit = null; U.spl.src = src0; H.frames(1); }
+  };
   return T;
 };

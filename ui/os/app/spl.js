@@ -88,23 +88,26 @@ const SCRIPT = 6; // (DESIGN's SCRIPT tool: A.DESIGN_TOOLS)
 A.splOpenItems = () => SHIPPED.flatMap(k => /** @type {MenuItem[]} */ ([{ sep: true, label: k.name }]).concat(k.files.map(f => ({ cmd: 'spl.open', args: { name: pathOf(k.kind, f) }, label: f.toUpperCase().replace(/-/g, ' '), hint: k.name }))));
 
 C.defs('global', [
-  { id: 'spl.text', args: { value: 'str' }, label: 'THE SCRIPT', noIcon: 'typed', tip: 'The script, in SPL: commands by their ids, with LET, REPEAT, IF and SAY',
+  { id: 'spl.text', args: { value: 'str' }, label: 'SCRIPT', noIcon: 'typed', tip: 'The script',
     gen: () => ({ value: EXAMPLE }), run: (c, a) => { U.spl.src = String(a.value).slice(0, 20000); U.spl.err = ''; U.spl.line = 0; } },
-  { id: 'spl.run', args: {}, label: 'RUN', icon: 'play', when: () => !!U.spl.src.trim(), whyNot: () => 'Write a script first', tip: 'Run the script: what it does is one undo step',
+  { id: 'spl.run', args: {}, label: 'RUN', icon: 'play', when: () => !!U.spl.src.trim(), whyNot: () => 'Write a script first', tip: 'Run the script',
     gen: () => ({}), run: () => A.splRun(U.spl.src).then(r => { Host.say(r.ok ? 'RAN ' + r.cmds + ' COMMANDS' : 'LINE ' + r.line + ': ' + r.error); }) },
-  { id: 'spl.open', args: { name: 'str' }, label: (c, a) => a.name ? String(a.name).toUpperCase() : 'OPEN A SCRIPT', icon: 'open', when: (c, a) => !!A.splFind(String(a.name || '')),
+  { id: 'spl.open', args: { name: 'str' }, label: (c, a) => a.name ? String(a.name).toUpperCase() : 'OPEN SCRIPT', icon: 'open', when: (c, a) => !!A.splFind(String(a.name || '')),
     whyNot: 'Name one of the machine\'s scripts: songs/fugue, studios/tape-study, east, house',
-    tip: (c, a) => a.name ? 'Open ' + A.splFind(String(a.name)) + ' in SCRIPT, to read and RUN' : 'Open one of the machine\'s own scripts (a song, a study, a rack, a picture, a genre) in SCRIPT, to read and RUN',
+    tip: (c, a) => a.name ? 'Open ' + A.splFind(String(a.name)) : 'Open a script',
     gen: (c, r) => { const k = SHIPPED[Math.floor(r() * SHIPPED.length)]; return { name: pathOf(k.kind, k.files[Math.floor(r() * k.files.length)]) }; },
     run: (c, a) => A.splOpen(String(a.name)).then(o => { Host.say(o.ok ? o.path.toUpperCase() + ': RUN MAKES IT' + (/^(songs|studios|examples|lessons)\//.test(o.path) ? ', FROM AN EMPTY MACHINE' : '') : 'No script called ' + a.name); return null; }) },
-  { id: 'spl.openMenu', args: { open: 'fn?' }, label: 'OPEN', icon: 'open', tip: 'The machine\'s scripts: songs, studies, racks, pictures, lessons, mangles, more',
+  { id: 'spl.openMenu', args: { open: 'fn?' }, label: 'OPEN', icon: 'open', tip: 'Factory scripts',
     gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'spl.example', args: {}, label: 'AN EXAMPLE', icon: 'shText', tip: 'Start from an example script', gen: () => ({}),
+  { id: 'spl.example', args: {}, label: 'EXAMPLE', icon: 'shText', tip: 'Example script', gen: () => ({}),
     run: () => { U.spl.src = EXAMPLE; U.spl.err = ''; U.spl.line = 0; U.spl.name = ''; } },
-  { id: 'spl.insert', args: { id: 'str' }, label: (c, a) => a.id ? String(a.id) : 'INSERT A COMMAND', icon: 'plus', when: (c, a) => host.has(String(a.id)),
-    tip: (c, a) => 'Add a line running ' + a.id + ', its arguments to fill in', gen: () => ({ id: 'song.bpm' }),
+  { id: 'spl.insert', args: { id: 'str' }, label: (c, a) => a.id ? String(a.id) : 'INSERT', icon: 'plus', when: (c, a) => host.has(String(a.id)),
+    tip: (c, a) => 'Insert ' + (a.id || 'a command'), gen: () => ({ id: 'song.bpm' }),
     run: (c, a) => { const ar = /** @type {Record<string, string>} */ ((C.get(String(a.id)) || {}).args || {}), req = Object.keys(ar).filter(k => !String(ar[k]).endsWith('?') && ar[k] !== 'fn' && ar[k] !== 'fn?');
       const line = a.id + req.map(k => ' ' + k + '=' + (/int|num/.test(String(ar[k])) ? '0' : '""')).join('');
       U.spl.src = (U.spl.src && !U.spl.src.endsWith('\n') ? U.spl.src + '\n' : U.spl.src) + line + '\n'; } },
+  // FIND: what to look for; each run asks the editor for the next match (the page meets it: U.spl.seek)
+  { id: 'spl.find', args: { value: 'str' }, label: 'FIND', noIcon: 'a field', tip: 'Find in the script', when: (c, a) => !!String(a.value || '').length, whyNot: () => 'Type what to find',
+    gen: () => ({ value: 'song' }), run: (c, a) => { U.spl.find = String(a.value).slice(0, 60); U.spl.seek = (U.spl.seek | 0) + 1; } },
 ]);
 })();

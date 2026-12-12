@@ -7,16 +7,16 @@
     "A design plays on a track as a USER insert. The insert's four knobs are the design's KNOB nodes, named as you name them. A patch that does not compile shows why in red, and its insert passes the track dry until it does.",
     "VIDEO EFFECT and WIPE DESIGN make pictures the same way, for the VSE-88: a source, an effect over a channel, or a wipe, worked out a pixel at a time. The box on the right draws it, and the price is in cycles a pixel. USE puts it on VID's channel picked.",
     "MANGLER DESIGN makes mangles: one that changes each note going past (it ends at OUT: the note, its velocity, a shift, a length), or one that makes a note on each step (it ends at MAKE). There are boxes for the dice, the song's scale and the chord. USE puts it at the end of the pattern's mangles as a USER mangle.",
-    "OPEN THE MACHINE'S opens EUCLID, ACID, OCTAVE, VELOCITY, THIN, HUMANIZE or SCALE written this way. A mangle's four settings are named as you name them, and the box on the right shows a bar going through it.",
+    "FACTORY opens EUCLID, ACID, OCTAVE, VELOCITY, THIN, HUMANIZE or SCALE written this way. A mangle's four settings are named as you name them, and the box on the right shows a bar going through it.",
     "VOICE DESIGN makes a wave. IN is the cycle's phase, 0 to 1, and OUT's L is the wave. KNOB 1 is SHAPE: a design that reads it is printed as 16 frames along it. An LFO at 3 Hz is the third harmonic. USE prints it into a wavetable set and plays it on the operator picked, as a TABLE.",
-    "Each change prints the set again. Its three settings are KNOBs 2 to 4, set where it prints. OPEN THE MACHINE'S opens SINE, SAW, TRIANGLE, PULSE, HALF SINE, ABS SINE, PARABOLIC or ORGAN. Deleting the design keeps the set, as a drawn one.",
+    "Each change prints the set again. Its three settings are KNOBs 2 to 4, set where it prints. FACTORY opens SINE, SAW, TRIANGLE, PULSE, HALF SINE, ABS SINE, PARABOLIC or ORGAN. Deleting the design keeps the set, as a drawn one.",
     "Six tools in all, and all six are ready."
   ],
   "areas": [
     {
       "name": "TOOLS AND DESIGNS",
       "where": "the left",
-      "text": "The six tools, then the song's designs. NEW makes one: empty, or from a factory patch (TAPE DELAY, AUTO-WAH, TREMOLO, RING MOD, DIRT BOX). OPEN THE MACHINE'S opens one of the machine's own effects as a design of yours: the ECHO in its microcode, the others as a native block, the effect itself, its settings on the four knobs. Rename, delete, and USE puts the design on the track as a USER insert.",
+      "text": "The six tools, then the song's designs. NEW makes one: empty, or from a factory patch (TAPE DELAY, AUTO-WAH, TREMOLO, RING MOD, DIRT BOX). FACTORY opens one of the machine's own effects as a design of yours: the ECHO in its microcode, the others as a native block, the effect itself, its settings on the four knobs. Rename, delete, and USE puts the design on the track as a USER insert.",
       "cmds": [
         "design.tool",
         "design.prog",
@@ -33,7 +33,7 @@
     {
       "name": "THE PATCH",
       "where": "the middle",
-      "text": "The boxes and their cables. Drag a box by its title. Click an output, then an input, to plug a cable; click a plugged input to pull its cable. Amber cables carry signal, blue ones carry control. ADD A NODE adds a box; the bin removes the one picked.",
+      "text": "The boxes and their cables. Drag a box by its title. Click an output, then an input, to plug a cable; click a plugged input to pull its cable. Amber cables carry signal, blue ones carry control. ADD adds a box; the bin removes the one picked.",
       "cmds": [
         "design.addMenu",
         "design.add",
@@ -57,8 +57,8 @@
     },
     {
       "name": "YOUR BLOCKS",
-      "where": "ADD A NODE, at the top",
-      "text": "Keep a music effect design as a block of your own: SAVE AS A BLOCK names it. It then heads ADD A NODE in every sound design, one box with four knobs wired to the insert knobs inside. A design using a block keeps its own copy, so deleting the block changes nothing already made.",
+      "where": "ADD, at the top",
+      "text": "Keep a music effect design as a block of your own: SAVE BLOCK names it. It then heads ADD in every sound design, one box with four knobs wired to the insert knobs inside. A design using a block keeps its own copy, so deleting the block changes nothing already made.",
       "cmds": [
         "design.block.save",
         "design.block.add",
@@ -67,13 +67,30 @@
     },
     {
       "name": "FORMULA",
-      "where": "ADD A NODE, then the picked box",
+      "where": "ADD, then the picked box",
       "text": "A FORMULA box is the nodes its formula spells. A and B are what is cabled in, K1 to K4 the knobs (0 to 1); + - * / and brackets; LOWPASS(A, HZ, Q), HIGHPASS, ALLPASS, DELAY, LFO, SINE, DRIVE, CLIP, ABS, SMOOTH, FOLLOW, MIX, NOISE(); the rack blocks LADDER, FOLD, SLEW, QUANT, SH, LPG, FUNC, VCO, DRIFT; in a voice GATE() and VELOCITY(). It compiles to what patching by hand makes.",
       "cmds": [
         "design.formula"
       ]
     },
-    { "name": "THE RACK", "where": "over the patch, at the right", "text": "A sound design drawn a second way. BOARD is every node and cable. RACK is the same patch as modules: a faceplate each, with its knobs, its jacks (outputs on dark plates) and coloured cables. Drag a knob to turn it; click an output jack, then an input, to plug a cable; click a cabled input to pull it. AS A SCRIPT writes the patch as the SPL that makes it. In the console, rack reads the cables.", "cmds": ["design.view", "design.script"] },
+    {
+      "name": "THE RACK",
+      "where": "over the patch, at the right",
+      "text": "A sound design drawn a second way. BOARD is every node and cable. RACK is the same patch as modules: a faceplate each, with its knobs, its jacks (outputs on dark plates) and coloured cables. Drag a knob to turn it; click an output jack, then an input, to plug a cable; click a cabled input to pull it. TO SCRIPT writes the patch as the SPL that makes it. In the console, rack reads the cables.",
+      "cmds": [
+        "design.view",
+        "design.script"
+      ]
+    },
+    {
+      "name": "AS SPL",
+      "text": "SPL, over the patch, shows the design as the script that makes it. Type in it; APPLY makes the design from what you typed, in its place, as one undo step. A mistake changes nothing and marks its line. REVERT drops the typing. A node setting's number takes a typed value: click it, type, Enter.",
+      "cmds": [
+        "design.textDraft",
+        "design.text",
+        "design.textRevert"
+      ]
+    },
     {
       "name": "SCRIPT",
       "where": "the tool at the foot of TOOLS",
@@ -83,7 +100,8 @@
         "spl.run",
         "spl.example",
         "spl.insert",
-        "spl.openMenu"
+        "spl.openMenu",
+        "spl.find"
       ]
     }
   ],

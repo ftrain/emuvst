@@ -472,5 +472,31 @@
   const session = host => { /** @type {SplSession} */ const sess = { vars: new Map(), defs: Object.create(null), loaded: new Set(), rng: 88 };
     return { run: (/** @type {string} */ src) => run(src, host, sess), names: () => [...sess.vars.keys()], funcs: () => Object.keys(sess.defs) }; };
 
-  window.S88Spl = { VERSION, MAX_STEPS, MAX_CMDS, MAX_LOOP, MAX_LEN, MAX_DEPTH, FUNCS: [...FUNCS].sort(), KEYWORDS: [...KEYWORDS], parse, run, show, session, block: (/** @type {string} */ word, /** @type {any} */ reader) => { BLOCKS[word] = reader; } };
+  // ---------------------------------------------------------------- the editor's colours
+  // A kind for each character of a script, for the editor to colour (never an error: a broken line is coloured as far
+  // as it reads): 0 the rest, 1 a keyword, 2 a number, 3 a string, 4 a comment, 5 a command (a dotted name), 6 a
+  // function of SPL's own, 7 a block's word (mangle). Inside a block of another notation the words are coloured alike.
+  const PAINT = { kw: 1, num: 2, str: 3, rem: 4, cmd: 5, fn: 6, block: 7 };
+  /** @param {string} src @returns {Uint8Array} */
+  function paint(src) {
+    const k = new Uint8Array(src.length); let i = 0, start = true;
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '\n') { start = true; ++i; continue; }
+      if (c === ' ' || c === '\t' || c === '\r') { ++i; continue; }
+      if (c === '#') { while (i < src.length && src[i] !== '\n') k[i++] = PAINT.rem; continue; }
+      if (c === '"') { const a = i++; while (i < src.length && src[i] !== '"' && src[i] !== '\n') i += src[i] === '\\' ? 2 : 1; if (src[i] === '"') ++i; k.fill(PAINT.str, a, Math.min(i, src.length)); start = false; continue; }
+      const rest = src.slice(i, i + 64);
+      const num = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(rest);
+      if (num) { k.fill(PAINT.num, i, i + num[0].length); i += num[0].length; start = false; continue; }
+      const id = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*/.exec(rest);
+      if (id) { const w = id[0], n = w.length;
+        const kind = KEYWORDS.has(w) ? PAINT.kw : start && BLOCKS[w] ? PAINT.block : start && w.includes('.') ? PAINT.cmd : FUNCS.has(w) && src[i + n] === '(' ? PAINT.fn : 0;
+        if (kind) k.fill(kind, i, i + n); i += n; start = false; continue; }
+      ++i; start = false;
+    }
+    return k;
+  }
+
+  window.S88Spl = { VERSION, MAX_STEPS, MAX_CMDS, MAX_LOOP, MAX_LEN, MAX_DEPTH, FUNCS: [...FUNCS].sort(), KEYWORDS: [...KEYWORDS], parse, run, show, session, paint, block: (/** @type {string} */ word, /** @type {any} */ reader) => { BLOCKS[word] = reader; } };
 })();
