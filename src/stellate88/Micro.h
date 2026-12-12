@@ -4,6 +4,7 @@
 #include "Fx.h"
 #include <cstring>
 #include <memory>
+#include <vector>
 
 namespace s88 {
 namespace mc {
@@ -46,16 +47,20 @@ public:
     void run(const float* inL, const float* inR, float* outL, float* outR, int n, const float p[4], double bpm, double pos16, double inc16);
     // (52, LIVE) a voice's machine: its rate set as the note's pitch moves (the samples a cycle), the lines left as
     // they are; only for a program with none (liveOk)
-    void setRate(double rate) { sr = rate; }
+    void setRate(double rate) { srate = rate; }
     // (52, LIVE) a voice's machine: made once with its code's room (reserveLive, off the audio thread), then bound to a
     // program at each note on the audio thread with nothing allocated (bindLive: a liveOk program, else refused)
-    void reserveLive() { pr.code.reserve(MAXCODE); }
+    void reserveLive() { pr.code.reserve(MAXCODE); pr.tables.reserve(NTAB); dec.reserve(MAXCODE); }
     bool bindLive(const Prog& p) {
-        if (!liveOk(p) || p.code.size() > pr.code.capacity()) { pr.ok = false; return false; }
+        if (!liveOk(p) || p.code.size() > pr.code.capacity()) { pr.ok = false; dec.clear(); return false; }
+        if (pr.ok && live && pr.hash == p.hash && pr.code.size() == p.code.size()) { reset(); return true; } // (the same program again: decoded already)
         pr.code.assign(p.code.begin(), p.code.end());
         std::memcpy(pr.init, p.init, sizeof pr.init);
         pr.lines.clear(); pr.natives.clear();
+        pr.tables.assign(p.tables.begin(), p.tables.end()); // (within the room reserved: the data shared, not copied)
         pr.ok = true; pr.cost = p.cost; pr.hash = p.hash;
+        live = true;
+        decode();
         reset();
         return true;
     }
@@ -70,10 +75,36 @@ public:
     // (for the tests and the step-through: the registers as the last chunk left them)
     const double* k() const { return K; }
     const double* b(int i) const { return B[i]; }
+    int hoistedCount() const { return ncold; } // (the scalars run only when their inputs move)
+    int runCount() const { return int(dec.size()) - ncold; } // (the instructions run every chunk)
 
 private:
+    // (the executor's speed: docs/STELLATE88.md 49.3) a program decoded when it loads: each instruction's operands made
+    // pointers into the machine's own registers, and the scalars that follow only the inputs (the knobs, the rate, the
+    // key) and constants hoisted out of the program, run at a chunk's start only when what they follow has moved
+    struct Dec {
+        uint8_t op = NOP, f = 0;
+        uint8_t os = 0;             // (between BUP and BDOWN: twice the samples, at twice the rate)
+        uint16_t mask = 0;          // (hoisted) the inputs it follows: a bit each of K0..K7, the gate, the velocity; ONCE
+        const Ins* in = nullptr;    // the instruction as written
+        double* d = nullptr;        // its block register (a block instruction)
+        const double* a = nullptr;  // its block operands
+        const double* b = nullptr;
+        const double* ka = nullptr; // its scalar operands (a zero when it has none)
+        const double* kb = nullptr;
+        double* kd = nullptr;       // its scalar result (a scalar instruction)
+        double* k = nullptr;        // the scalar registers it keeps (THE RACKS' run from K b; BPHASE's, BLAG's)
+        double* x[3] = {};          // the other block registers its immediate names; a native block's second pair
+        void* p = nullptr;          // its biquad, line or native block
+        double imm = 0;
+        double c[8] = {};           // what it worked out last (a filter's coefficients, 2^pitch), and from what: kept from call to call
+    };
+    void decode();
+    template <int M> void exec(Dec* from, Dec* to, int m, double bpm, double pos, double inc16, int i0);
+    static constexpr uint16_t ONCE = 1u << 15; // (a constant: worked out once, when the program starts)
+
     Prog pr;
-    double sr = 48000;
+    double srate = 48000;
     double B[NBUF][CHUNK] = {};
     double K[NK] = {};
     Biquad Q[NBQ];
@@ -83,6 +114,20 @@ private:
     uint32_t salt = 0;
     int scaleMask = 0xFFF, scaleKey = 0;
     double gate = 1, vel = 1;
+    std::vector<Dec> dec;          // the hoisted first (ncold of them), then the rest in order
+    int ncold = 0;
+    uint8_t kw[NK] = {};           // the scalar registers it writes (kept finite), nkw of them
+    int nkw = 0;
+    uint16_t qused = 0;            // the biquads it runs
+    bool coldK[NK] = {};           // (a hoisted instruction's result: gone to NaN and zeroed, it is worked out again)
+    double seen[KIN + 2] = {};     // the inputs when the hoisted last ran
+    bool fresh = true;             // (all of them to run)
+    int since = 0;                 // (the samples run since the registers were last looked at)
+    bool hasOs = false;            // (a program with BUP: chunks of 32, so twice that fits a block register)
+    bool live = false;             // (bound by bindLive: a sample a call, decoded for that)
+    double cst[MAXCODE] = {};      // (live) the numbers block registers would have been filled with, by place in the program
+    uint16_t cmask[MAXCODE] = {};  //   and what each follows
+    const double zero = 0;
 };
 
 } // namespace mc

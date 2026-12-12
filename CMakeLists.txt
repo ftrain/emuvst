@@ -179,6 +179,7 @@ if(NODE_EXECUTABLE AND EXISTS ${CMAKE_SOURCE_DIR}/ui/s88engine.wasm)
   add_test(NAME s88bridge COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/bridge.test.mjs)
   add_test(NAME s88microcompile COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/micro.test.mjs) # (the microcode's compiler in the core, section 49)
   add_test(NAME s88racks COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/racks.test.mjs) # (THE RACKS' blocks: each as it should sound, the core against the engine, 49)
+  add_test(NAME s88microops COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/microops.test.mjs) # (the second batch: DLOOP, BCOMB, BSVF, BDIODE, BUP/BDOWN, TREAD, the core against the engine, 49.3)
   add_test(NAME s88spl COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/spl.test.mjs) # (SPL, the language alone, 53)
   add_test(NAME s88studios COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/studios.test.mjs) # (THE STUDIOS: each tool does what it says, each piece is heard)
   add_test(NAME s88notemicro COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/note.test.mjs) # (MANGLER DESIGN's note microcode, core against engine, 49)
@@ -268,6 +269,10 @@ add_executable(s88micro tests/s88micro.cpp)
 target_link_libraries(s88micro PRIVATE s88_engine)
 target_compile_definitions(s88micro PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88micro COMMAND s88micro WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# the microcode's speed (not a test: a measure): ECHO against its C++, EAST and WEST LIVE
+add_executable(s88microbench tests/s88microbench.cpp)
+target_link_libraries(s88microbench PRIVATE s88_engine)
+target_compile_definitions(s88microbench PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_FIXTURES="${CMAKE_SOURCE_DIR}/tests/fixtures")
 # the VDP-88's character ROM (src/machine/Fonts88.cpp, which needs nothing of the native machine's): Departure Mono 44
 # made from the 22, and the 22 the 11 doubled
 add_executable(s88fonts tests/s88fonts.cpp src/machine/Fonts88.cpp)
