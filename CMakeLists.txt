@@ -539,6 +539,12 @@ find_package(Threads REQUIRED)
 add_executable(s88capture tests/s88capture.cpp)
 target_link_libraries(s88capture PRIVATE s88_engine Threads::Threads)
 add_test(NAME s88capture COMMAND s88capture WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# the native machine's MIDI out (section 60.6; src/machine/MidiOut88.h): the engine's events through the IO-88's ring to
+# their destinations, stamped, as the sound chips hand them over (no SDL, no MIDI library)
+add_executable(s88nativemidi tests/s88nativemidi.cpp)
+target_link_libraries(s88nativemidi PRIVATE s88_engine Threads::Threads)
+target_include_directories(s88nativemidi PRIVATE src/stellate88)
+add_test(NAME s88nativemidi COMMAND s88nativemidi WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # lane shapes (roadmap 14.1): STEP, GLIDE, CURVE, RISE, FALL followed each control block; old songs as STEP, sample for sample
 add_executable(s88laneshape tests/s88laneshape.cpp)

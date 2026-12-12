@@ -132,7 +132,7 @@ const portOk = (/** @type {CommandArgs} */ a) => a.p >= 0 && a.p < 4;
 if (M.ready) M.ready.then(() => {
   if (M.plugin) return Promise.resolve(M.call ? M.call('midiOut', {}) : null).then(r => { if (r && typeof r === 'object') { for (let p = 0; p < 4; ++p) { MS.clock[p] = (r.clock >> p) & 1; MS.offset[p] = (r.offsets || [])[p] | 0; } } });
   if (MS.web && M.enableMidi) return Promise.resolve(M.enableMidi()).then(ok => { U.zones.midi = ok ? 1 : 0; A.midiApply(); });
-  if (MS.clock.some(Boolean) || MS.offset.some(Boolean)) A.midiApply();
+  if (MS.clock.some(Boolean) || MS.offset.some(Boolean) || MS.out.some(Boolean)) A.midiApply(); // (the native machine: its ports' destinations too)
 }).catch(() => {});
 
 C.defs('zones', [

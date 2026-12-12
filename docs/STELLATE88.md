@@ -8813,6 +8813,8 @@ host's loop) stop, song position, continue.
   to the device its port is set to, sent at the time that frame is heard (the context's output timestamp), moved by
   the port's offset (earlier too, as far as the audio's latency allows). The devices, offsets and clock are kept in
   the browser (localStorage `s88.midi`); Web MIDI comes back on by itself if it was on.
+- **The native machine** (60.6): the IO-88 sends each to the destination its port is set to, stamped with the time
+  its frame is heard.
 
 ### 60.4 The clock in
 
@@ -8847,8 +8849,32 @@ screens, THRU, the lints). Also in tests/s88midiout.cpp: the channel's pressure 
 port and channel, the pedal and pressure, the key up, ALL OFF); a negative offset's delays and lead; ClockIn through
 jitter, and the engine following a clock at 100 BPM, locked, and letting go.
 
-Left: the native machine's IO-88 sends no MIDI out yet; MIDI clock in in the plugin (the host's clock leads there).
-The native machine's clock in and its SDL latency read (61.5) were written without a Mac to build them on.
+### 60.6 The native machine's MIDI out (2026-12-12)
+
+The IO-88 (`src/machine/MidiOut88.h`, `Io88::out`) takes the engine's MIDI out from the sound chips and sends it to
+the computer's MIDI destinations, as a browser sends to Web MIDI's:
+
+- **The chips' thread** (`Snd88::render`): after each block, its events go into a ring (4096 messages, no locks, no
+  memory taken), each stamped on the steady clock with when its frame is heard: the callback's time, plus what waits in
+  SDL's stream and the device's own buffer, plus its frame in the block, plus its port's offset (ms; negative: early).
+  What does not fit is counted and let go. Headless (machine time) the stamps are the machine's and nothing drains them.
+- **The sender** (main.cpp): a thread drains the ring every millisecond to `host::midiSend(destination, bytes, ns)`;
+  a port routed nowhere sends nothing.
+- **The routing**: the page's OUT tab, as in a browser. `S88Web.midiPorts()` lists the destinations by name
+  (`host::midiDestinations`), `S88Web.midiSetup(c)` routes each port to one by name (`__s88.midiRoute`) and gives the
+  engine the clock's ports, the offsets and the clock's source (`midiOut`). Kept with the page's own setup
+  (`s88.midi`), applied at start when any port has a destination.
+- **The hosts**: a Mac's (MacHost.mm) sends with CoreMIDI (an output port on the machine's client; each message a MIDI
+  1.0 UMP, scheduled at its time in the host clock; the destinations looked up again when the setup changes). The
+  generic host (Linux, the headless runner) has no MIDI library and sends nothing.
+
+Tests: tests/s88nativemidi.cpp (ctest s88nativemidi: the engine's notes through the ring to a destination by name,
+stamped to the frame; a port routed nowhere; the offsets, later and earlier; the clock to its port; a drainer on its
+own thread, every message in order; the ring's room). The CoreMIDI side, SDL's timing read and CPU A's two natives
+were written without a Mac to build them on (there is no SDL3 here); the ring and its stamps are built and tested.
+
+Left: MIDI clock in in the plugin (the host's clock leads there). The native machine's clock in and its SDL latency
+read (61.5), and its MIDI out's CoreMIDI side (60.6), were written without a Mac to build them on.
 
 ## 61. THE LOOPER: four loops from the input, locked to the bars (2026-12-12)
 

@@ -21,7 +21,8 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 
 ## MIDI
 
-- **The native machine (IO-88) sends no MIDI out.** Close: MidiOut's events to the native host's MIDI ports.
+- ~~**The native machine (IO-88) sends no MIDI out.** Close: MidiOut's events to the native host's MIDI ports.~~ Done
+  (60.6: the ring and its stamps built and tested; the CoreMIDI side written, not compiled here, no SDL3 or Mac)
 - ~~**No channel or poly pressure out.** Close: send both from the tracks' pressure and the zones.~~ Done (60)
 - ~~**The zones' keys are not forwarded as played**, only the tracks' notes. Close: a THRU per zone.~~ Done (60)
 - ~~**MIDI clock in works in the browser only.** The plugin follows its host. Close: decide whether the native
