@@ -29,10 +29,10 @@ const run = src => P.run(src, host);
 const fails = [
   ['repeat 3', 1, 'WITHOUT END'], ['let 3 = 4', 1, 'LET WANTS A NAME'], ['x = 1', 1, 'NO NAME X'], ['let a = 1\nlet a = 2', 2, 'ALREADY'],
   ['say (1 + ', 1, 'NOT CLOSED'], ['say 1 + ', 1, 'TOO SOON'], ['say song.__proto__', 1, 'NO SUCH PART'], ['say song.tracks[0].constructor', 1, 'NO SUCH PART'],
-  ['repeat 99999\nend', 1, 'AT MOST'], ['say 1/0', 1, 'DIVIDED BY 0'], ['nope.cmd', 1, 'NO COMMAND'], ['else', 1, 'ELSE WITHOUT IF'],
+  ['repeat 9999999\nend', 1, 'AT MOST'], ['say 1/0', 1, 'DIVIDED BY 0'], ['nope.cmd', 1, 'NO COMMAND'], ['else', 1, 'ELSE WITHOUT IF'],
   ['spl 3', 1, 'RUNS SPL 1 AND 2'], ['\n\ntrack.refuse', 3, 'REFUSED: NOT NOW'], ['song.ask', 1, 'ASKS FOR A VALUE'], ['track.select t="x"', 1, 'NOT INT'],
   ['fail "STOP " + 3', 1, 'STOP 3'], ['say "open', 1, 'NOT CLOSED'], ['say 1 $ 2', 1, 'WHAT IS $'], ['song.bpm 4', 1, 'NAME=VALUE'],
-  ['let i = 0\nrepeat 4096\n  repeat 4096\n    i = i + 1\n  end\nend', 4, 'STEPS'],
+  ['let i = 0\nrepeat 1000000\n  repeat 1000000\n    i = i + 1\n  end\nend', 4, 'STEPS'],
   // a reserved word as a name says so (break, continue: SPL's words; list, type: its functions)
   ['let break = 1', 1, 'BREAK IS A RESERVED WORD'], ['break = 1', 1, 'BREAK IS A RESERVED WORD'], ['say 1 + break', 1, 'BREAK IS A RESERVED WORD'],
   ['def f(list)\nend', 1, 'LIST IS RESERVED'], ['def type(a)\nend', 1, 'TYPE IS RESERVED'], ['for type in [1]\nend', 1, 'TYPE IS RESERVED'],
@@ -138,6 +138,24 @@ for (const [src, line, want] of fails2) {
   check(!bad.ok && after.ok && after.out[0] === '5', 'a line that fails leaves the session as it was');
   const plain = await P.run('let y = 1\nlet y = 2', host);
   check(!plain.ok && plain.error.includes('ALREADY'), 'outside a session a LET names a name once');
+}
+// ---- compiled (docs/STELLATE88.md 53.1): a def that waits on a command, called from a loop and an expression; the
+// bounds a host gives; recursion as deep as the bound; the IR's types and its numeric subset
+{
+  const later = Object.assign({}, host, { has: () => true, exec: id => id === 'x.later' ? Promise.resolve(true) : true });
+  const r = await P.run('def g(n)\n  x.later\n  return n * 5\nend\nlet s = 0\nrepeat 3 as i\n  s = s + g(i)\nend\nlet xs = [0, 0]\nxs[g(0)] = g(1) + 1\nsay s\nsay xs', later);
+  check(r.ok && r.out.join('|') === '15|[6, 0]' && r.cmds === 5, 'a def that waits on its command, called in a loop and in a part set: ' + JSON.stringify(r));
+  const b = await P.run('let i = 0\nwhile true\n  i = i + 1\nend', Object.assign({}, host, { steps: 1000 }));
+  check(!b.ok && b.line === 2 && b.error === 'MORE THAN 1000 STEPS', 'a host\'s own bound stops a loop at its line: ' + b.line + ': ' + b.error);
+  const d = await P.run('def f(n)\n  if n == 0\n    return 0\n  end\n  return 1 + f(n - 1)\nend\nsay f(' + (P.MAX_DEPTH - 1) + ')', host);
+  check(d.ok && d.out[0] === String(P.MAX_DEPTH - 1), 'calls ' + P.MAX_DEPTH + ' deep: ' + JSON.stringify(d));
+  // (the written JavaScript's own names never meet SPL's helpers: a loop's count by min() inside a second loop)
+  const tdz = await P.run('def f(a)\n  let s = 0\n  repeat 1\n    repeat min(a, 3)\n      s = s + 1\n    end\n  end\n  return s\nend\nsay f(2)\nrepeat 1\n  repeat max(1, 2)\n  end\nend', host);
+  check(tdz.ok && tdz.out[0] === '2', 'a loop counted by a function of numbers, inside another loop: ' + JSON.stringify(tdz));
+  const boom = await P.run('def f()\n  say 1\n  x.boom\nend\nsay 0\nf()', Object.assign({}, host, { has: () => true, exec: () => { throw new Error('BOOM'); } }));
+  check(!boom.ok && boom.line === 3 && boom.error === 'BOOM', 'an error that is not SPL\'s says the line the run was at: ' + JSON.stringify(boom));
+  const ir = P.ir('let a = sin(x * 2) + 1 < k\nlet b = len(xs) + 1\nlet c = "A" + 1');
+  check(ir.ok && ir.prog.map(s => s.e.ty).join() === 'bool,num,str' && ir.prog.map(s => P.numeric(s.e)).join() === 'true,false,false', 'the IR: what each expression is, and the numeric subset');
 }
 // ---- a bracket left open goes on to the next lines; fill (a default filled in by what is given: the presets, spec 54)
 {
