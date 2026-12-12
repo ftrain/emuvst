@@ -244,7 +244,7 @@ module.exports = (H, assert) => {
       const first = k => { const r = run(fdn, k).L; return r.findIndex(v => Math.abs(v) > 1e-6); };
       assert(Math.abs(first([50, 50, 0, 50]) - Math.round(0.0446 * 0.5 * SR)) <= 1 && Math.abs(first([50, 50, 100, 50]) - Math.round(0.0446 * 2 * SR)) <= 1, 'SIZE scales the lines: the first echo at x0.5 and x2');
       H.page('design'); C.exec('design.tool', { value: 2 }); H.frames(2);
-      for (const name of ['ISOLATOR', 'FDN 4']) {
+      for (const name of ['ISOLATOR', 'FDN 4', 'BANK VOCODER']) {
         C.exec('design.new', { factory: A.DESIGN_FACTORY.findIndex(f => f.name === name) }); H.frames(1);
         assert(!M.song.micro[U.design.prog].error, name + ' compiles on the page'); lints('DESIGN with ' + name);
       }

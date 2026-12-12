@@ -132,6 +132,44 @@ refused(G({ i: ['IN'], o: ['OUT'], g: ['GAIN'] }, [['i', 'L', 'g', 'gain'], ['g'
   check(!MC.verify(Object.assign({}, echo, { mc: MC.VERSION + 1 })).ok && !MC.verify(Object.assign({}, echo, { code: [['KSET', 2, 0, 0, 1]] })).ok, 'and refused as the engine refuses: a newer version, a write to an input');
 }
 
+// ---- (spec 73) the newer instructions as nodes: CLOCK, FEEDBACK, UP and DOWN, TABLE, the band bank
+{
+  const SR = 48000, out1 = (id, o = 0) => [[id, o, 'o', 'L'], [id, o, 'o', 'R']];
+  const imp = new Float32Array(4800); imp[0] = 1;
+  // CLOCK: a ramp over two beats at 120 (a second), on the song's place
+  const ck = MC.compile(G({ i: ['IN'], o: ['OUT'], c: ['CLOCK', { beats: 2 }] }, out1('c')));
+  const ckr = ck.ok && MC.machine(ck.prog, SR).run(new Float32Array(48000), new Float32Array(48000), [0, 0, 0, 0], 120, 0, 120 / 15 / SR).L;
+  check(ck.ok && ck.prog.code.some(c => c[0] === 'BCLOCK') && Math.abs(ckr[24000] - 0.5) < 1e-3 && ckr[47999] > 0.99, 'CLOCK: BCLOCK, a ramp over its beats on the song\'s place');
+  // FEEDBACK: an impulse comes back every 2 ms, times FB each time
+  const fb = MC.compile(G({ i: ['IN'], o: ['OUT'], f: ['FEEDBACK', { secs: 0.002, fb: 0.8 }] }, [['i', 'L', 'f', 'in'], ...out1('f')]));
+  const fr = fb.ok && MC.machine(fb.prog, SR).run(imp, imp, [0, 0, 0, 0]).L;
+  check(fb.ok && fb.prog.code.some(c => c[0] === 'DLOOP') && Math.abs(fr[96] - 0.8) < 1e-6 && Math.abs(fr[192] - 0.64) < 1e-6, 'FEEDBACK: DLOOP, the signal back every SECS times FB (' + (fr && [fr[96], fr[192]].join(', ')) + ')');
+  // UP .. DOWN: the drive between them at twice the rate, priced twice; the signal in and out only through them
+  const up = MC.compile(G({ i: ['IN'], o: ['OUT'], u: ['UP'], d: ['DRIVE', { drive: 8 }], w: ['DOWN'] }, [['i', 'L', 'u', 'in'], ['u', 0, 'd', 'in'], ['d', 0, 'w', 'in'], ...out1('w')]));
+  const flat = MC.compile(G({ i: ['IN'], o: ['OUT'], d: ['DRIVE', { drive: 8 }] }, [['i', 'L', 'd', 'in'], ...out1('d')]));
+  const tone = Float32Array.from({ length: 9600 }, (_, i) => 0.5 * Math.sin(2 * Math.PI * 11000 * i / SR));
+  const fold = p => { const y = MC.machine(p, SR).run(tone, tone, [0, 0, 0, 0]).L; let re = 0, im = 0; for (let i = 2400; i < 9600; ++i) { const w = 2 * Math.PI * 15000 * i / SR; re += y[i] * Math.cos(w); im += y[i] * Math.sin(w); } return Math.hypot(re, im) / 3600; };
+  check(up.ok && flat.ok && up.cost > flat.cost && fold(up.prog) < 0.2 * fold(flat.prog), 'UP and DOWN: BUP .. BDOWN, the 33 kHz harmonic folding to 15 kHz less (' + (up.ok && [fold(up.prog), fold(flat.prog)].map(v => v.toFixed(4)).join(' against ')) + '), at ' + up.cost + ' cycles');
+  refused(G({ i: ['IN'], o: ['OUT'], u: ['UP'], d: ['ADD'], w: ['DOWN'] }, [['i', 'L', 'u', 'in'], ['u', 0, 'd', 'a'], ['i', 'R', 'd', 'b'], ['d', 0, 'w', 'in'], ...out1('w')]), /NOT THROUGH ITS UP/, 'refused: a signal into twice the rate not through its UP');
+  refused(G({ i: ['IN'], o: ['OUT'], u: ['UP'], d: ['DRIVE'] }, [['i', 'L', 'u', 'in'], ['u', 0, 'd', 'in'], ...out1('d')]), /WITHOUT A DOWN/, 'refused: an UP without a DOWN');
+  refused(G({ i: ['IN'], o: ['OUT'], u: ['UP'], d: ['DELAY'], w: ['DOWN'] }, [['i', 'L', 'u', 'in'], ['u', 0, 'd', 'in'], ['d', 0, 'w', 'in'], ...out1('w')]), /DELAY BETWEEN UP AND DOWN/, 'refused: a line between UP and DOWN');
+  // TABLE: a sine played by a ramp; the TANH curve: 0 to 0, 1 to 1
+  const tb = MC.compile(G({ i: ['IN'], o: ['OUT'], r: ['RAMP', { hz: 1000 }], t: ['TABLE'], c: ['TABLE', { mode: 1, wave: 1 }] }, [['r', 0, 't', 'in'], ['i', 'L', 'c', 'in'], ['t', 0, 'o', 'L'], ['c', 0, 'o', 'R']]));
+  const xin = Float32Array.from({ length: 96 }, (_, i) => i < 48 ? 0 : 1), tr = tb.ok && MC.machine(tb.prog, SR).run(xin, xin, [0, 0, 0, 0]);
+  check(tb.ok && tb.prog.tables.length === 2 && Math.max(...tr.L.slice(0, 48)) > 0.999 && Math.min(...tr.L.slice(0, 48)) < -0.999 && Math.abs(tr.R[10]) < 1e-6 && Math.abs(tr.R[60] - 1) < 1e-6, 'TABLE: TREAD on its own tables, a wave by a phase, a curve by the signal');
+  // the band bank: a vocoder from nodes (the track's bands' levels on the KEY's bands), and refusals
+  const vg = G({ i: ['IN'], o: ['OUT'], k: ['KEY'], b1: ['BANK'], e: ['ENVS'], b2: ['BANK'], x: ['TIMES'], s: ['SPREAD'] },
+    [['i', 'L', 'b1', 'in'], ['b1', 0, 'e', 'bands'], ['k', 'key', 'b2', 'in'], ['e', 0, 'x', 'a'], ['b2', 0, 'x', 'b'], ['x', 0, 's', 'bands'], ['s', 'L', 'o', 'L'], ['s', 'R', 'o', 'R']]);
+  const vc = MC.compile(vg), key = Float32Array.from({ length: 24000 }, (_, i) => 0.3 * (((i * 110 / SR) % 1) * 2 - 1)), sig = Float32Array.from({ length: 24000 }, (_, i) => 0.4 * Math.sin(2 * Math.PI * 600 * i / SR));
+  let ve = 0; if (vc.ok) { const m = MC.machine(vc.prog, SR); m.setSide(key); const r = m.run(sig, sig, [0, 0, 0, 0]); for (let i = 12000; i < 24000; ++i) ve += r.L[i] * r.L[i] + r.R[i] * r.R[i]; }
+  check(vc.ok && vc.cost < 1000 && ve > 1e-3 && ['VBANK', 'VENV', 'VMUL', 'VMIX'].every(o => vc.prog.code.some(c => c[0] === o)), 'BANK, ENVS, TIMES, SPREAD: a vocoder from nodes, heard on a KEY (' + vc.cost + ' cycles)');
+  const sum = MC.compile(G({ i: ['IN'], o: ['OUT'], b: ['BANK', { bands: 5, lo: 100, hi: 1600 }], s: ['SUM'], l: ['BAND', { band: 2 }], t: ['TURN'] }, [['i', 'L', 'b', 'in'], ['b', 0, 't', 'bands'], ['t', 0, 's', 'bands'], ['b', 0, 'l', 'bands'], ['s', 0, 'o', 'L'], ['l', 0, 'o', 'R']]));
+  check(sum.ok && ['VROT', 'VLANE'].every(o => sum.prog.code.some(c => c[0] === o)), 'TURN, SUM, BAND: VROT, VMIX, VLANE');
+  refused(G({ i: ['IN'], o: ['OUT'], s: ['SUM'] }, [['i', 'L', 's', 'bands'], ...out1('s')]), /TAKES BANDS/, 'refused: a signal into a bank\'s socket');
+  refused(G({ i: ['IN'], o: ['OUT'], b: ['BANK'], g: ['GAIN'] }, [['i', 'L', 'b', 'in'], ['b', 0, 'g', 'in'], ...out1('g')]), /TAKES NO BANDS/, 'refused: bands into a signal\'s socket');
+  refused(G({ i: ['IN'], o: ['OUT'], z: ['Z1'], u: ['UP'], w: ['DOWN'], a: ['ADD'] }, [['i', 'L', 'a', 'a'], ['z', 0, 'u', 'in'], ['u', 0, 'w', 'in'], ['w', 0, 'a', 'b'], ['a', 0, 'z', 'in'], ...out1('a')]), /UP ON A ONE-SAMPLE/, 'refused: twice the rate on a one-sample loop');
+}
+
 // ---- native blocks: the machine's own inserts in a design (NATIVE)
 {
   const fx = n => MC.NATIVES.findIndex(x => x[0] === n);

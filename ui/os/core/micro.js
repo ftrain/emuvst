@@ -347,6 +347,23 @@
       params: [['lo', 200, 0, 24000], ['hi', 2000, 0, 24000], ['pass', 1, 0, 16], ['stop', 0, 0, 16]], about: 'THE BINS FROM LO TO HI TIMES PASS, THE REST TIMES STOP' },
     CURVE: { group: 'SPECTRAL', ins: [['spec', 's'], ['curve', 'a']], outs: [['spec', 's']], params: [], about: 'EACH BIN TIMES A CURVE: CURVE\'S 64 SAMPLES SPREAD ACROSS THE BINS, LOW TO HIGH' },
     CONV: { group: 'SPECTRAL', ins: [['in', 'a']], outs: [['out', 'a']], params: [['ir', 3, 0, 4], ['ms', 20, 1, 50]], about: 'THROUGH AN IMPULSE (IR: ROOM, SHEET, COIL, BOX 1X12, BOX 4X12), ITS FIRST MS. NONE LATE' },
+    // ---- (spec 73) the newer instructions as nodes: the song's clock (BCLOCK), a loop through a line a sample at a time
+    // (DLOOP), twice the rate (BUP .. BDOWN), a table (TREAD), and the band bank ('v': a vector register, its lanes)
+    CLOCK: { group: 'TIME', ins: [['beats', 'c']], outs: [['phase', 'a']], params: [['beats', 4, 0.0625, 64], ['hold', 0, 0, 1]], about: 'THE SONG\'S CLOCK: A RAMP FROM 0 TO 1 EVERY BEATS, LOCKED TO THE BAR. HOLD 1: IT STOPS WITH THE SONG' },
+    FEEDBACK: { group: 'TIME', ins: [['in', 'a'], ['secs', 'a'], ['fb', 'c'], ['damp', 'c']], outs: [['out', 'a']], params: [['secs', 0.005, 0.00005, 1], ['fb', 0.5, -0.999, 0.999], ['damp', 0, 0, 0.99], ['max', 0.1, 0.01, 1], ['tap', 0, 0, 1]],
+      about: 'A LOOP THROUGH A LINE, A SAMPLE AT A TIME: THE SIGNAL PLUS WHAT CAME OUT SECS AGO TIMES FB (DAMP DARKENS IT): A COMB, A FLANGER. SECS TAKES A SIGNAL. TAP 1: THE ECHO ALONE' },
+    UP: { group: 'RATE', ins: [['in', 'a']], outs: [['out', 'a']], params: [], about: 'TWICE THE RATE: THE NODES FROM HERE TO ITS DOWN RUN ON TWICE THE SAMPLES (A CLIP OR A FOLD ALIASES LESS), AT TWICE THE PRICE' },
+    DOWN: { group: 'RATE', ins: [['in', 'a']], outs: [['out', 'a']], params: [], about: 'BACK TO THE RATE FROM ITS UP' },
+    TABLE: { group: 'SHAPE', ins: [['in', 'a']], outs: [['out', 'a']], params: [['wave', 0, 0, 5], ['mode', 0, 0, 1]],
+      about: 'A TABLE READ. MODE 0: A WAVE PLAYED BY A PHASE (A RAMP IN): SINE, TRIANGLE, SAW, SQUARE, HALF SINE, PULSE. MODE 1: THE SIGNAL (-1 TO 1) THROUGH A CURVE: SINE, TANH, FOLD, CUBE, STEPS, THIRD HARMONIC' },
+    BANK: { group: 'BANK', ins: [['in', 'a'], ['lo', 'c'], ['hi', 'c']], outs: [['bands', 'v']], params: [['bands', 16, 1, 32], ['lo', 100, 20, 20000], ['hi', 8000, 20, 20000], ['q', 4, 0.5, 40], ['steep', 0, 0, 1]],
+      about: 'A BANK OF BAND-PASSES, EVEN IN OCTAVES FROM LO TO HI: THE SIGNAL AS BANDS. STEEP 1: TWO A BAND' },
+    ENVS: { group: 'BANK', ins: [['bands', 'v'], ['fall', 'c']], outs: [['bands', 'v']], params: [['rise', 2, 0.1, 1000], ['fall', 50, 0.1, 5000]], about: 'EACH BAND\'S LEVEL, RISING IN RISE MS AND FALLING IN FALL MS' },
+    TIMES: { group: 'BANK', ins: [['a', 'v'], ['b', 'v']], outs: [['bands', 'v']], params: [], about: 'TWO BANKS MULTIPLIED BAND BY BAND: ONE\'S LEVELS ON THE OTHER\'S BANDS, A VOCODER' },
+    TURN: { group: 'BANK', ins: [['bands', 'v'], ['by', 'c']], outs: [['bands', 'v']], params: [['by', 1, -32, 32]], about: 'THE BANDS MOVED ROUND: BAND I TAKES BAND I + BY' },
+    SUM: { group: 'BANK', ins: [['bands', 'v']], outs: [['out', 'a']], params: [], about: 'THE BANDS ADDED BACK INTO ONE SIGNAL' },
+    SPREAD: { group: 'BANK', ins: [['bands', 'v'], ['width', 'c']], outs: [['L', 'a'], ['R', 'a']], params: [['width', 0.5, 0, 1]], about: 'THE BANDS PANNED LEFT AND RIGHT IN TURN, BY WIDTH' },
+    BAND: { group: 'BANK', ins: [['bands', 'v']], outs: [['out', 'a']], params: [['band', 0, 0, 31]], about: 'ONE BAND ALONE (0 THE LOWEST)' },
   });
 
   // ---------------------------------------------------------------- EXPR: a formula as the nodes it stands for
@@ -510,6 +527,15 @@
     }
     return Object.assign({}, graph, { nodes, wires });
   }
+  // (spec 73) TABLE's tables: mode 0 a cycle of TABLE_N points (a wave by its phase), mode 1 TABLE_N + 1 across -1..1 (a curve)
+  const TABLE_N = 512;
+  const tableOf = (/** @type {number} */ w, /** @type {number} */ mode) => {
+    const f = mode === 0
+      ? [p => Math.sin(2 * Math.PI * p), p => p < 0.25 ? 4 * p : p < 0.75 ? 2 - 4 * p : 4 * p - 4, p => p < 0.5 ? 2 * p : 2 * p - 2, p => p < 0.5 ? 1 : -1, p => 2 * Math.abs(Math.sin(Math.PI * p)) - 1, p => p < 0.25 ? 1 : -1][w]
+      : [x => Math.sin(Math.PI / 2 * x), x => Math.tanh(3 * x) / Math.tanh(3), x => Math.sin(Math.PI * 1.5 * x), x => x * x * x, x => Math.round(4 * x) / 4, x => 4 * x * x * x - 3 * x][w];
+    const n = mode === 0 ? TABLE_N : TABLE_N + 1;
+    return Array.from({ length: n }, (_, i) => Math.round(f(mode === 0 ? i / TABLE_N : 2 * i / TABLE_N - 1) * 1e6) / 1e6);
+  };
   const BLOCK_DEPTH = 4;
   /**
    * A graph with its blocks opened (BLOCK nodes replaced by the nodes inside them, ids 'block/inner', its IN's cables
@@ -579,6 +605,7 @@
       if (o < 0 || i < 0) return err('A CABLE TO A SOCKET THAT IS NOT THERE');
       if (NODES[a.type].outs[o][1] === 'a' && NODES[b.type].ins[i][1] === 'c') return err(b.type + "'S " + NODES[b.type].ins[i][0].toUpperCase() + ' TAKES A CONTROL, NOT A SIGNAL');
       if ((NODES[a.type].outs[o][1] === 's') !== (NODES[b.type].ins[i][1] === 's')) return err(b.type + "'S " + NODES[b.type].ins[i][0].toUpperCase() + (NODES[b.type].ins[i][1] === 's' ? ' TAKES A SPECTRUM' : ' TAKES NO SPECTRUM'));
+      if ((NODES[a.type].outs[o][1] === 'v') !== (NODES[b.type].ins[i][1] === 'v')) return err(b.type + "'S " + NODES[b.type].ins[i][0].toUpperCase() + (NODES[b.type].ins[i][1] === 'v' ? ' TAKES BANDS' : ' TAKES NO BANDS')); // (spec 73)
       const key = b.id + ':' + i;
       if (feeds.has(key)) return err('TWO CABLES INTO ' + b.type + "'S " + NODES[b.type].ins[i][0].toUpperCase());
       feeds.set(key, { node: a, out: o });
@@ -621,7 +648,7 @@
       const goUp = id => { const n = nodes.get(id); NODES[n.type].ins.forEach((_, i) => { const f = feeds.get(id + ':' + i); if (f && !up.has(f.node.id)) { up.add(f.node.id); if (f.node.type !== 'Z1') goUp(f.node.id); } }); };
       for (const z of z1s) { goDown(z.id); goUp(z.id); inR.add(z.id); }
       for (const id of down) if (up.has(id)) inR.add(id);
-      for (const id of inR) { const T = nodes.get(id).type; if (T === 'NATIVE' || T === 'KEY' || NODES[T].group === 'SPECTRAL' || T === 'OUT' || T === 'IN') return err(T + ' ON A ONE-SAMPLE LOOP'); }
+      for (const id of inR) { const T = nodes.get(id).type; if (T === 'NATIVE' || T === 'KEY' || T === 'CLOCK' || T === 'UP' || T === 'DOWN' || NODES[T].group === 'SPECTRAL' || NODES[T].group === 'BANK' || T === 'OUT' || T === 'IN') return err(T + ' ON A ONE-SAMPLE LOOP'); }
       const after = new Set(); // (downstream of the region, not in it)
       const mark2 = id => { for (const t of fwd.get(id) || []) if (!inR.has(t) && !after.has(t)) { after.add(t); mark2(t); } };
       for (const id of inR) mark2(id);
@@ -629,8 +656,49 @@
       order.length = 0; order.push(...pre, ...reg, ...post);
     }
 
+    // (spec 73) twice the rate: each UP, its DOWN and every node on a path between them, together in the order (BUP ..
+    // BDOWN), a signal in only through the UP and out only through the DOWN; one UP to one DOWN, not nested, no lines
+    const inUpR = new Map(); // id -> its UP's id
+    const upNodes = [...nodes.values()].filter(n => n.type === 'UP');
+    if (upNodes.length) {
+      const fwd = new Map();
+      for (const [key, f] of feeds) { const to = key.slice(0, key.lastIndexOf(':')); if (!fwd.has(f.node.id)) fwd.set(f.node.id, []); fwd.get(f.node.id).push(to); }
+      const NOT2 = ['DELAY', 'TAPE', 'FEEDBACK', 'COMB', 'KEY', 'CLOCK', 'NATIVE', 'Z1', 'UP', 'IN', 'OUT', 'CONV'];
+      for (const u of upNodes) {
+        const down = new Set(), downs = new Set();
+        const goDown = id => { for (const t of fwd.get(id) || []) if (!down.has(t)) { down.add(t); if (nodes.get(t).type === 'DOWN') downs.add(t); else goDown(t); } };
+        goDown(u.id);
+        if (downs.size !== 1) return err(downs.size ? 'ONE DOWN FOR EACH UP' : 'AN UP WITHOUT A DOWN');
+        const dn = [...downs][0], up = new Set([dn]);
+        const goUp = id => { const n = nodes.get(id); NODES[n.type].ins.forEach((_, i) => { const f = feeds.get(id + ':' + i); if (f && f.node.id !== u.id && !up.has(f.node.id) && down.has(f.node.id)) { up.add(f.node.id); goUp(f.node.id); } }); };
+        goUp(dn);
+        const S = new Set([u.id, ...up]);
+        for (const id of S) {
+          if (inUpR.has(id)) return err('TWO UPS ON ONE PATH');
+          inUpR.set(id, u.id);
+          const n = nodes.get(id), T = n.type;
+          if (id !== u.id && id !== dn && (NOT2.includes(T) || NODES[T].group === 'SPECTRAL' || NODES[T].group === 'BANK')) return err(T + ' BETWEEN UP AND DOWN');
+          if (id === u.id) continue;
+          for (let i = 0; i < NODES[T].ins.length; ++i) { const f = feeds.get(id + ':' + i); if (f && NODES[f.node.type].outs[f.out][1] === 'a' && !S.has(f.node.id)) return err('A SIGNAL INTO TWICE THE RATE NOT THROUGH ITS UP'); }
+          if (id !== dn) for (const t of fwd.get(id) || []) if (!S.has(t)) { const ft = nodes.get(t); if (NODES[ft.type].ins.some((q, i) => { const f = feeds.get(t + ':' + i); return f && f.node.id === id && NODES[n.type].outs[f.out][1] === 'a'; })) return err('A SIGNAL OUT OF TWICE THE RATE NOT THROUGH ITS DOWN'); }
+        }
+        // the order: what feeds the part first, the part (UP first, DOWN last), then the rest
+        const after = new Set(), markA = id => { for (const t of fwd.get(id) || []) if (!S.has(t) && !after.has(t)) { after.add(t); markA(t); } };
+        for (const id of S) markA(id);
+        const part = order.filter(n => S.has(n.id)).sort((a, b) => (a.id === u.id ? -1 : b.id === u.id ? 1 : a.id === dn ? 1 : b.id === dn ? -1 : 0));
+        const pre = order.filter(n => !S.has(n.id) && !after.has(n.id)), post = order.filter(n => after.has(n.id));
+        order.length = 0; order.push(...pre, ...part, ...post);
+      }
+      // (each part still in one piece)
+      for (const u of upNodes) { const at = order.map((n, i) => inUpR.get(n.id) === u.id ? i : -1).filter(i => i >= 0); if (at[at.length - 1] - at[0] + 1 !== at.length) return err('TWO UPS TANGLED'); }
+    }
+
     // ---- the machine's resources
     const code = [], init = new Array(NK).fill(0), lines = [], natives = [];
+    const tables = /** @type {number[][]} */ ([]), tabKeys = /** @type {string[]} */ ([]); // (spec 73: TABLE's, one each wave and mode)
+    const vFree = [3, 2, 1, 0]; // (spec 73: the vector registers V0..V3, taken and given back)
+    const vTake = () => { if (!vFree.length) throw new Error('FOUR BANKS AT ONCE AT MOST'); return /** @type {number} */ (vFree.pop()); };
+    let inUp = false;
     const frames = /** @type {number[]} */ ([]), irs = /** @type {[string, number][]} */ ([]); // (49.6)
     const fNew = (/** @type {number} */ size) => { if (frames.length >= 8) throw new Error('EIGHT SPECTRA AT MOST'); frames.push(size); return frames.length - 1; };
     let nextK = KIN, nextQ = 0;
@@ -660,9 +728,10 @@
       const readers = new Map();
       for (const [key, f] of feeds) { const k = f.node.id + ':' + f.out; readers.set(k, (readers.get(k) || 0) + 1); }
       const release = (key, v) => {
-        if (!v || v.a == null) return;
+        if (!v || (v.a == null && v.v == null)) return;
         const left = readers.get(key) - 1; readers.set(key, left);
-        if (left === 0 && v.a >= 2) give(v.a);
+        if (left === 0 && v.a != null && v.a >= 2) give(v.a);
+        if (left === 0 && v.v != null) vFree.push(v.v); // (spec 73: a bank's register back)
       };
       let zero = -1;
       // (spec 72) the region's end: each Z1 takes what feeds it, the delays on the loop write, then END and the registers back
@@ -679,6 +748,8 @@
         if (!f) {
           if (kind === 'c') return { c: constK(P(n, nm)) };
           if (NODES[n.type].params.some(p => p[0] === nm)) { const b = bTake(); emit('BK', b, constK(P(n, nm))); return { a: b, temp: true }; }
+          if (kind === 'v') throw new Error(n.type + ' HAS NO BANDS IN');
+          if (inUp) { const b = bTake(); emit('BSET', b, 0, 0, 0); return { a: b, temp: true }; } // (twice the rate: a silence of its own, all of its samples)
           if (zero < 0) { zero = bTake(); emit('BSET', zero, 0, 0, 0); readers.set('zero', Infinity); }
           return { a: zero, shared: true };
         }
@@ -696,6 +767,40 @@
         const T = n.type, out = (o, v) => val.set(n.id + ':' + o, v);
         if (T === 'Z1') { const z = bTake(), b = bTake(); emit('BMOV', b, z); zs.push({ n, z }); out(0, { a: b }); continue; } // (z: read here before the END writes it, a sample old)
         if (T === 'IN') { out(0, { a: 0 }); out(1, { a: 1 }); continue; }
+        // ---- (spec 73) the newer instructions' nodes
+        if (T === 'UP' || T === 'DOWN') { // (BUP's twelve states, BDOWN's thirteen)
+          const x = input(n, 0, 'a'), b = bTake();
+          emit(T === 'UP' ? 'BUP' : 'BDOWN', b, x.a, kRun(new Array(T === 'UP' ? 12 : 13).fill(0))); done(x);
+          inUp = T === 'UP'; out(0, { a: b }); continue;
+        }
+        if (T === 'CLOCK') {
+          const k0 = kRun([P(n, 'beats'), 0, 0, 0]), b = bTake();
+          if (feeds.get(n.id + ':0')) { const bt = input(n, 0, 'c'); emit('KMOV', k0, bt.c); }
+          emit('BCLOCK', b, 0, k0, P(n, 'hold') >= 0.5 ? 1 : 0); out(0, { a: b }); continue;
+        }
+        if (NODES[T].group === 'BANK') {
+          const vin = (/** @type {number} */ i) => /** @type {{ v: number, lanes: number, key?: string }} */ (input(n, i, 'v'));
+          if (T === 'BANK') {
+            const x = input(n, 0, 'a'), lo = input(n, 1, 'c'), hi = input(n, 2, 'c'), lanes = Math.round(P(n, 'bands')), k0 = kRun([0, 0, P(n, 'q')]), v = vTake();
+            emit('KMOV', k0, lo.c); emit('KMOV', k0 + 1, hi.c);
+            emit('VBANK', v, x.a, k0, lanes + (P(n, 'steep') >= 0.5 ? 64 : 0)); done(x); out(0, { v, lanes }); continue;
+          }
+          const a = vin(0);
+          if (T === 'ENVS') { // (a FALL cabled: its coefficient worked out each chunk, 1 - 2^(-log2 e / (ms x 48)))
+            const co = (/** @type {number} */ ms) => 1 - Math.exp(-1 / (ms * 0.001 * 48000)), k0 = kRun([co(P(n, 'rise')), co(P(n, 'fall'))]), v = vTake();
+            if (feeds.get(n.id + ':1')) { const f = input(n, 1, 'c'), t = k0 + 1; emit('KMULI', t, f.c, 0, 48); emit('KMAX', t, t, constK(1)); emit('KDIV', t, constK(-Math.LOG2E), t); emit('KFN', t, t, 0, 1); emit('KMULI', t, t, 0, -1); emit('KADDI', t, t, 0, 1); }
+            emit('VENV', v, a.v, k0); done(a); out(0, { v, lanes: a.lanes }); continue;
+          }
+          if (T === 'TIMES') { const b = vin(1); if (b.lanes !== a.lanes) throw new Error('BANKS OF DIFFERENT BANDS'); const v = vTake(); emit('VMUL', v, a.v, b.v); done(a, b); out(0, { v, lanes: a.lanes }); continue; }
+          if (T === 'TURN') { const by = input(n, 1, 'c'), v = vTake(); emit('VROT', v, a.v, by.c); done(a); out(0, { v, lanes: a.lanes }); continue; }
+          if (T === 'SUM') { const b = bTake(); emit('VMIX', b, a.v, 0, 0); done(a); out(0, { a: b }); continue; }
+          if (T === 'BAND') { const b = bTake(); emit('VLANE', b, a.v, 0, Math.min(a.lanes - 1, Math.round(P(n, 'band')))); done(a); out(0, { a: b }); continue; }
+          if (T === 'SPREAD') { // (each band's pan, the odd ones the other way)
+            const w = input(n, 1, 'c'), k0 = kRun(new Array(a.lanes).fill(0)), d = bPair();
+            for (let i = 0; i < a.lanes; ++i) emit('KMULI', k0 + i, w.c, 0, i & 1 ? 1 : -1);
+            emit('VMIX', d, a.v, k0, 1); done(a); out(0, { a: d }); out(1, { a: d + 1 }); continue;
+          }
+        }
         if (T === 'OUT') continue;
         if (T === 'KNOB') { // (X cabled: X turns it, not the insert's knob)
           const fx = feeds.get(n.id + ':0'), xin = fx ? input(n, 0, 'c') : null;
@@ -834,6 +939,21 @@
           emit('BCOMB', b, x.a, kRun([0, P(n, 'res'), P(n, 'damp')]), line + 16 * hz.a + 256 * Math.round(P(n, 'mode')));
         }
         else if (T === 'FOLD') { const g = input(n, 1, 'a'); more.push(g); emit('BFOLD', b, x.a, kRun([0, P(n, 'bias')]), g.a); }
+        else if (T === 'FEEDBACK') { // (spec 73: DLOOP; its time a signal, in samples)
+          const line = lines.length;
+          if (line >= NLINE) throw new Error('EIGHT DELAYS AT MOST');
+          lines.push(P(n, 'max'));
+          const t = input(n, 1, 'a'), sm = bTake(), fb = input(n, 2, 'c'), dm = input(n, 3, 'c'), k0 = kRun([0, 0, 0]);
+          emit('BMULK', sm, t.a, 4); done(t); emit('KMOV', k0 + 1, fb.c); emit('KMOV', k0 + 2, dm.c);
+          emit('DLOOP', b, x.a, k0, line + 16 * sm + (P(n, 'tap') >= 0.5 ? 256 : 0)); give(sm);
+        }
+        else if (T === 'TABLE') { // (spec 73: TREAD on a table made here, one for each wave and mode)
+          const mode = Math.round(P(n, 'mode')), w = Math.round(P(n, 'wave')), key = mode + ':' + w;
+          let t = tabKeys.indexOf(key);
+          if (t < 0) { if (tables.length >= NTAB) throw new Error('FOUR TABLES AT MOST'); t = tables.length; tables.push(tableOf(w, mode)); tabKeys.push(key); }
+          if (mode === 0) emit('TREAD', b, x.a, x.a, t);
+          else { emit('BCLIP', b, x.a, 0, 1); emit('BADDI', b, b, 0, 1); emit('BMULI', b, b, 0, (TABLE_N) / 2); emit('TREAD', b, b, b, t + 16); }
+        }
         else if (T === 'LPG') {
           const c = input(n, 1, 'a'), co = (/** @type {number} */ ms) => 1 - Math.exp(-1 / (ms * 0.001 * 48000)); more.push(c);
           emit('BLPG', b, x.a, kRun([0, 0, 0, co(P(n, 'attack')), co(P(n, 'fall')), P(n, 'hz'), P(n, 'range')]), c.a + 16 * Math.round(P(n, 'mode')));
@@ -877,6 +997,7 @@
     if (natives.length) prog.natives = natives;
     if (frames.length) prog.frames = frames;
     if (irs.length) prog.irs = irs;
+    if (tables.length) prog.tables = tables;
     const v = verify(prog);
     if (!v.ok) return { ok: false, error: v.error, prog, cost: v.cost };
     return { ok: true, error: '', prog, cost: v.cost };
