@@ -76,6 +76,7 @@ feedback at scale. Revisit after 1d and 1f.
 | 5b | The band's tables as SPL data: KIT_RULES, FAMILY_SOUNDS, the lyric seeds, ranges | none | S |
 | 5c | Genre rules as code (the generator's hooks: section, variation, per-bar transform). The genre editor is doing this now | hooks | M |
 | 5d | SPL speed: closure compilation, a raised step limit (spec 54 step 8) | compiler | L |
+| 5d2 | One SPL compiler, two back ends: control code to synchronous JS; an `effect`, `voice` or `mangle` block's numeric code to audio or note microcode (state, delay lines, the filter and rack blocks as functions, loops unrolled). The mangle and FORMULA lowerings fold into it. Microcode may in turn be compiled to wasm per program in the browser | 5d, phase 1 ops | L |
 | 5e | The composer (ui/stellate.js: composer, progsOf, produceSong, fxPackSong) in SPL, behind 5d, replacing the JS | 5d | XL |
 | 5f | Arpeggiator and groove engines as SPL | 3e | M |
 
@@ -101,7 +102,7 @@ feedback at scale. Revisit after 1d and 1f.
 2. Next: 2b, 3b-3d, 4a, 5a, 5b, 1c.
 3. Then the new ops in one batch: 1d, 1e, 1f, 4c, 3e.
 4. Then what they unlock: the filter library, the drives, the wavetable kinds, ARP, 4d, 6a-6b.
-5. Last, behind SPL's speed: 5d, then 5e.
+5. Last, behind SPL's speed: 5d, then 5d2 (SPL as the one language for sound and logic), then 5e.
 
 Each step merges on its own with its targeted tests. The gate runs once a phase, when asked.
 
