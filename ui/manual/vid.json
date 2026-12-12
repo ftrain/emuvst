@@ -41,7 +41,7 @@
     {
       "name": "WORDS AND CLIP",
       "where": "the foot of the card, and on the SOURCE view",
-      "text": "A WORDS channel has a line for what it says (a / starts line 2). Left empty, it shows the words a track sings, with nothing to set: the track sent to it if that one has words, else the one singing, else the first with words; the empty line names it. Words typed there come first; clear the line to go back to the track's, a FONT and a LOOK: chrome, airbrushed, neon or flat. A CLIP channel picks a clip slot, LOOP FROM and LOOP TO frames, and PING-PONG to run the loop back and forth. On the SOURCE view, STEP picks what moves the film: TIME, NOTES (a page a note, as a flipbook) or PITCH (C3 the first frame).",
+      "text": "WORDS: a line of words (a / starts line 2), a FONT and a LOOK. Empty, it shows the words a track sings: the one sent to it, else the one singing, else the first with words. Typed words come first; clear the line to go back. CLIP: a clip slot, LOOP FROM and LOOP TO, PING-PONG. On SOURCE, STEP picks what moves the film: TIME, NOTES (a page a note) or PITCH (C3 the first frame).",
       "cmds": ["vid.text", "vid.font", "vid.look", "vid.clip", "vid.loopA", "vid.loopB", "vid.ping"]
     },
     {

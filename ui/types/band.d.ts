@@ -435,6 +435,7 @@ interface BandApi {
   useTrims(t: Record<string, number> | null): void;
   // the budget (section 22)
   OP_COST: Record<string, number>; POOL: number;
+  FILTER_COST: number[]; // (each filter type's slots, M.FILTER_LIB's)
   patchCost(p: { ops?: (Operator | null)[]; filter?: number; drive?: number; bits?: number; rate?: number; crush?: number; age?: number } | null | undefined): number;
   opLayers(p: Patch | null | undefined, mode: number): { op: number }[];
   ARP_STEPS: number[];

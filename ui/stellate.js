@@ -2421,6 +2421,8 @@ B.unisonOf = o => {
 // one operator's slots a voice (Model.cpp opCost): an OSC's SUPERSAW 3, ADDITIVE 2
 /** @param {Operator} o */
 B.opCost = o => o.type === 'OSC' ? (o.wave === 27 ? 3 : o.wave === 28 ? 2 : 1) : B.OP_COST[o.type];
+// each filter type's slots (model.js M.FILTER_LIB's third field, FilterLib.h's FILTER_INFO; tests/ui/kinds.js checks)
+B.FILTER_COST = [0, 1, 1, 1, 1, 1, 6, 1, 3, 3, 1, 1, 4, 3, 3, 3, 2, 3, 1, 2, 3, 2, 3, 3, 2, 3, 1, 1, 1, 2, 6, 3, 3, 1, 3];
 // the slots one note of a patch takes (Model.cpp patchCost, M.patchCost: the same number, tests/ui/kinds.js)
 /** @param {Partial<Patch> | null | undefined} p */
 B.patchCost = p => {
@@ -2430,7 +2432,7 @@ B.patchCost = p => {
     return a + B.opCost(o) * n + (o.sync || o.ring ? 1 : 0);   // (section 24: sync and ring read another operator, off the SIMD lanes)
   }, 0) + (p && p.drv ? 1 : 0);   // (a driven voice ticks a voice at a time)
   if (!p || c <= 0) return 0;
-  return c + (/** @type {number} */ (p.filter) >= 1 && /** @type {number} */ (p.filter) <= 5 ? 1 : p.filter === 6 ? 6 : 0) + (/** @type {number} */ (p.drive) > 0 ? 1 : 0) + (p.bits != null && p.bits < 16 ? 1 : 0) + (/** @type {number} */ (p.rate) > 0 ? 1 : 0) + (/** @type {number} */ (p.crush) > 0 ? 1 : 0) + (/** @type {number} */ (p.age) > 0 ? 1 : 0);   // (the voice's own parts: Model.cpp's voiceCost; an operator alone has none)
+  return c + (B.FILTER_COST[/** @type {number} */ (p.filter) | 0] || 0) + (/** @type {number} */ (p.drive) > 0 ? 1 : 0) + (p.bits != null && p.bits < 16 ? 1 : 0) + (/** @type {number} */ (p.rate) > 0 ? 1 : 0) + (/** @type {number} */ (p.crush) > 0 ? 1 : 0) + (/** @type {number} */ (p.age) > 0 ? 1 : 0);   // (the voice's own parts: Model.cpp's voiceCost; an operator alone has none)
 };
 /** @param {BandTrack} tr @param {number} prog @returns {{ patch: Patch | null | undefined, kit: Patch[] | null | undefined }} */
 const soundOf = (tr, prog) => { const g = prog > 0 && tr.programs ? tr.programs[prog - 1] : null; return g ? { patch: g.patch || tr.patch, kit: g.kit || tr.kit } : { patch: tr.patch, kit: tr.kit }; };
