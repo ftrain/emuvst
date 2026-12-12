@@ -28,7 +28,7 @@ const run = src => P.run(src, host);
 }
 const fails = [
   ['repeat 3', 1, 'WITHOUT END'], ['let 3 = 4', 1, 'LET WANTS A NAME'], ['x = 1', 1, 'NO NAME X'], ['let a = 1\nlet a = 2', 2, 'ALREADY'],
-  ['say (1 + ', 1, 'TOO SOON'], ['say song.__proto__', 1, 'NO SUCH PART'], ['say song.tracks[0].constructor', 1, 'NO SUCH PART'],
+  ['say (1 + ', 1, 'NOT CLOSED'], ['say 1 + ', 1, 'TOO SOON'], ['say song.__proto__', 1, 'NO SUCH PART'], ['say song.tracks[0].constructor', 1, 'NO SUCH PART'],
   ['repeat 99999\nend', 1, 'AT MOST'], ['say 1/0', 1, 'DIVIDED BY 0'], ['nope.cmd', 1, 'NO COMMAND'], ['else', 1, 'ELSE WITHOUT IF'],
   ['spl 3', 1, 'RUNS SPL 1 AND 2'], ['\n\ntrack.refuse', 3, 'REFUSED: NOT NOW'], ['song.ask', 1, 'ASKS FOR A VALUE'], ['track.select t="x"', 1, 'NOT INT'],
   ['fail "STOP " + 3', 1, 'STOP 3'], ['say "open', 1, 'NOT CLOSED'], ['say 1 $ 2', 1, 'WHAT IS $'], ['song.bpm 4', 1, 'NAME=VALUE'],
@@ -138,5 +138,18 @@ for (const [src, line, want] of fails2) {
   check(!bad.ok && after.ok && after.out[0] === '5', 'a line that fails leaves the session as it was');
   const plain = await P.run('let y = 1\nlet y = 2', host);
   check(!plain.ok && plain.error.includes('ALREADY'), 'outside a session a LET names a name once');
+}
+// ---- a bracket left open goes on to the next lines; fill (a default filled in by what is given: the presets, spec 54)
+{
+  const r = await run('let m = {a: 1,\n  b: [2,   # a comment inside\n    3],\n}\nsay m.b[1] + m.a\nsay fill({x: 1, y: {p: 2, q: 3}, z: [{k: 1}, {k: 2}]}, {w: 9, y: {q: 4}, z: [{}, {k: 5}, {k: 6}]})');
+  check(r.ok && r.out[0] === '4' && r.out[1] === '{x: 1, y: {p: 2, q: 4}, z: [{k: 1}, {k: 5}, {k: 6}], w: 9}', 'a map over several lines; fill: field by field, the default\'s order, a list place by place: ' + JSON.stringify(r));
+  const pad = await run('say fill({l: [1, 2, 3]}, {l: [7]})\nsay fill([1], "s")');
+  check(pad.ok && pad.out[0] === '{l: [7, 2, 3]}' && pad.out[1] === 's', 'a list given short keeps the default\'s places after it; anything else is what is given: ' + JSON.stringify(pad));
+  const open = await run('say 1\nlet m = {a: 1,\nsay 2');
+  check(!open.ok && open.line === 2 && /NOT CLOSED/.test(open.error), 'a bracket never closed fails at the line it opened: ' + JSON.stringify(open));
+  const v1 = await run('spl 1\nlet n = (1 +\n2)');
+  check(!v1.ok, 'SPL 1 reads a line at a time');
+  const r2 = await run('let a = [1, 2]\nlet b = fill(a, [])\nb[0] = 9\nsay a[0]');
+  check(r2.ok && r2.out[0] === '1', 'fill copies: the default is left as it was');
 }
 process.exit(failures ? 1 : 0);

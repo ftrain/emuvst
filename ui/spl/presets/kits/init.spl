@@ -1,0 +1,19 @@
+spl 2
+# KITS: INIT (1), each written as what differs from kit()'s default
+# (ui/spl/presets.spl). Made into ui/presets/kits.json by node tools/presets.js
+use "presets"
+let presets = []
+
+push(presets, kit({
+  name: "INIT KIT", cat: "INIT",
+  kit: [
+    {ops: [{type: "DRUM", fixed: 1, keytrack: 0}]},
+    {ops: [{type: "DRUM", wave: 2, fixed: 1, keytrack: 0}]},
+    {ops: [{type: "DRUM", wave: 7, fixed: 1, keytrack: 0}]},
+    {ops: [{type: "DRUM", wave: 8, fixed: 1, keytrack: 0}]},
+    {ops: [{type: "DRUM", wave: 9, fixed: 1, keytrack: 0}]},
+    {ops: [{type: "DRUM", wave: 4, fixed: 1, keytrack: 0}]},
+    {ops: [{type: "DRUM", wave: 6, fixed: 1, keytrack: 0}]},
+    {name: "COWBELL", ops: [{type: "DRUM", wave: 11, fixed: 1, keytrack: 0}]},
+  ],
+}))

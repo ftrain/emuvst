@@ -1,0 +1,380 @@
+spl 2
+# PATCHES: KEYS (27), each written as what differs from patch()'s default
+# (ui/spl/presets.spl). Made into ui/presets/patches.json by node tools/presets.js
+use "presets"
+let presets = []
+
+push(presets, patch({
+  name: "GRAND PIANO", cat: "KEYS",
+  patch: {
+    cut: 93, keytrack: 45, fenv: 10, menv: {a: 0, d: 1500, r: 400}, panMode: 3, width: 40,
+    ops: [{type: "SAMPLE", sample: "GRAND PIANO", vel: 70, env: {a: 0, d: 6000, s: 0, r: 400}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 30}, {src: 7, dst: "CUTOFF", amt: -30}],
+  },
+}))
+
+push(presets, patch({
+  name: "WARM GRAND", cat: "KEYS",
+  patch: {filter: 0, ops: [{type: "SAMPLE", sample: "WARM GRAND", vel: 30, env: {a: 0, d: 8000, s: 0, r: 450}}]},
+  card: "PIANO",
+}))
+
+push(presets, patch({
+  name: "BRIGHT PIANO", cat: "KEYS",
+  patch: {
+    cut: 101, keytrack: 40, fenv: 8, menv: {a: 0, d: 1200, r: 350}, panMode: 3, width: 40,
+    ops: [{type: "SAMPLE", sample: "GRAND PIANO", vel: 70, env: {a: 0, d: 5000, s: 0, r: 350}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 24}, {src: 7, dst: "CUTOFF", amt: -25}],
+  },
+}))
+
+push(presets, patch({
+  name: "UPRIGHT PIANO", cat: "KEYS",
+  patch: {
+    cut: 93, keytrack: 45, fenv: 10, menv: {a: 0, d: 1200, r: 350}, panMode: 3,
+    ops: [{type: "SAMPLE", sample: "UPRIGHT PIANO", vel: 70, env: {a: 0, d: 5000, s: 0, r: 350}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 28}, {src: 7, dst: "CUTOFF", amt: -25}],
+  },
+}))
+
+push(presets, patch({
+  name: "FELT PIANO", cat: "KEYS",
+  patch: {
+    cut: 69, keytrack: 40, fenv: 10, menv: {a: 0, d: 1500, r: 600}, panMode: 3, width: 25, age: 20,
+    ops: [{type: "SAMPLE", sample: "FELT PIANO", vel: 60, env: {a: 5, d: 5000, s: 0, r: 600}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 16}, {src: 7, dst: "CUTOFF", amt: 20}],
+  },
+}))
+
+push(presets, patch({
+  name: "HONKY TONK", cat: "KEYS",
+  patch: {
+    cut: 99, keytrack: 40, fenv: 8, menv: {a: 0, d: 1000}, panMode: 3,
+    ops: [{type: "SAMPLE", sample: "HONKY TONK", vel: 65, env: {a: 0, d: 4000, s: 0}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 24}, {src: 7, dst: "CUTOFF", amt: -25}],
+  },
+}))
+
+push(presets, patch({
+  name: "TINE EP", cat: "KEYS",
+  patch: {
+    algo: 2, cut: 108, keytrack: 40, width: 50,
+    ops: [
+      {type: "FM", ratio: 18, level: 28, vel: 90, env: {a: 0, s: 0}},
+      {type: "FM", pan: -25, vel: 60, env: {a: 1, d: 2400, s: 30, r: 500}},
+      {type: "FM", level: 42, vel: 80, env: {a: 0, d: 1000, s: 0, r: 400}},
+      {type: "FM", fine: 6, pan: 25, vel: 60, env: {a: 1, d: 2400, s: 30, r: 500}},
+    ],
+    lfo: [
+      {rate: 56, depth: 43},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 2, dst: "VOICE PAN", amt: 70}, {src: 5, dst: "FM AMOUNT", amt: 35}, {src: 7, dst: "LFO 1 AMOUNT", amt: 57}],
+  },
+}))
+
+push(presets, patch({
+  name: "FM EP", cat: "KEYS",
+  patch: {
+    cut: 102, keytrack: 40, fenv: 8, menv: {a: 0, d: 800, r: 400},
+    ops: [{type: "SAMPLE", sample: "FM EP", vel: 60, env: {a: 0, d: 4000, s: 20, r: 400}}],
+    lfo: [
+      {depth: 34},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 2, dst: "VOICE VOLUME", amt: 35}, {src: 5, dst: "CUTOFF", amt: 20}, {src: 7, dst: "LFO 1 AMOUNT", amt: 66}],
+  },
+}))
+
+push(presets, patch({
+  name: "SAMPLED EP", cat: "KEYS",
+  patch: {
+    cut: 78, keytrack: 40, fenv: 10, menv: {a: 0, d: 600, r: 400},
+    ops: [{type: "SAMPLE", sample: "TINE EP", vel: 60, env: {a: 0, d: 4000, s: 20, r: 400}}],
+    lfo: [
+      {rate: 54, depth: 44},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 2, dst: "VOICE PAN", amt: 80}, {src: 5, dst: "CUTOFF", amt: 24}, {src: 7, dst: "LFO 1 AMOUNT", amt: 56}],
+  },
+}))
+
+push(presets, patch({
+  name: "HARPSICHORD", cat: "KEYS",
+  patch: {
+    cut: 127, panMode: 3,
+    ops: [{type: "SAMPLE", sample: "HARPSICHORD", vel: 10, env: {a: 0, d: 3000, s: 0, r: 200}}],
+    mod: [{src: 7, dst: "CUTOFF", amt: -40}],
+  },
+  flat: {vel: "a harpsichord's jack plucks the string the same however the key is struck"},
+}))
+
+push(presets, patch({
+  name: "CLAV", cat: "KEYS",
+  patch: {
+    filter: 3, cut: 52, res: 30, keytrack: 40, fenv: 20, menv: {a: 0, d: 200, r: 100},
+    ops: [{type: "SAMPLE", sample: "CLAV", vel: 60, env: {a: 0, d: 1500, s: 20, r: 100}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 30}, {src: 7, dst: "CUTOFF", amt: -12}],
+  },
+}))
+
+push(presets, patch({
+  name: "CUBE GRAND", cat: "KEYS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 56, unison: 2, detune: 4, vel: 75, env: {a: 0, d: 7000, s: 35, r: 450},
+        table: "GRAND CUBE", morph: {on: 1, mode: "ENV", env: {a: 0, d: 4000, s: 45, r: 300}, depth: -100, axis: "Z"},
+        posY: 0, posZ: 127,
+      },
+      {type: "SAMPLE", level: 45, sample: "GRAND STRIKE", vel: 40, env: {a: 0, d: 60, s: 0, r: 40}},
+    ],
+    mod: [{src: 6, dst: "TABLE X", amt: 30}, {src: 5, dst: "TABLE Y", amt: 100}],
+  },
+  card: "PIANO",
+}))
+
+push(presets, patch({
+  name: "CUBE BRIGHT", cat: "KEYS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 56, unison: 2, detune: 5, vel: 75, env: {a: 0, d: 6000, s: 35, r: 400},
+        table: "BRIGHT CUBE",
+        morph: {on: 1, mode: "ENV", env: {a: 0, d: 3500, s: 50, r: 300}, depth: -100, axis: "Z"}, posY: 0, posZ: 127,
+      },
+      {type: "SAMPLE", level: 50, sample: "GRAND PIANO", vel: 85, env: {a: 0, d: 60, s: 0, r: 40}},
+    ],
+    mod: [{src: 6, dst: "TABLE X", amt: 30}, {src: 5, dst: "TABLE Y", amt: 100}],
+  },
+  card: "PIANO",
+}))
+
+push(presets, patch({
+  name: "CUBE ELEC GRAND", cat: "KEYS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 53, unison: 2, detune: 8, vel: 75, env: {a: 0, d: 5000, s: 35, r: 350},
+        table: "ELEC GRAND CUBE",
+        morph: {on: 1, mode: "ENV", env: {a: 0, d: 3000, s: 45, r: 300}, depth: -100, axis: "Z"}, posY: 0, posZ: 127,
+      },
+      {type: "SAMPLE", level: 40, sample: "GRAND PIANO", vel: 85, env: {a: 0, d: 60, s: 0, r: 40}},
+    ],
+    mod: [{src: 6, dst: "TABLE X", amt: 35}, {src: 5, dst: "TABLE Y", amt: 100}],
+  },
+  card: "PIANO",
+}))
+
+push(presets, patch({
+  name: "CUBE TINE", cat: "KEYS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 53, unison: 2, detune: 3, vel: 75, env: {a: 0, d: 5000, s: 40, r: 450},
+        table: "TINE CUBE", morph: {on: 1, mode: "ENV", env: {a: 0, d: 2500, s: 45, r: 300}, depth: -100, axis: "Z"},
+        posY: 0, posZ: 127,
+      },
+      {type: "SAMPLE", level: 35, sample: "TINE EP", vel: 85, env: {a: 0, d: 60, s: 0, r: 40}},
+    ],
+    mod: [{src: 6, dst: "TABLE X", amt: 35}, {src: 5, dst: "TABLE Y", amt: 100}],
+  },
+  card: "PIANO",
+}))
+
+push(presets, patch({
+  name: "CUBE REED EP", cat: "KEYS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 53, unison: 2, detune: 3, vel: 75, env: {a: 0, d: 4000, s: 40}, table: "REED EP CUBE",
+        morph: {on: 1, mode: "ENV", env: {a: 0, d: 2000, s: 45, r: 300}, depth: -100, axis: "Z"}, posY: 0, posZ: 127,
+      },
+      {type: "SAMPLE", level: 30, sample: "TINE EP", vel: 85, env: {a: 0, d: 60, s: 0, r: 40}},
+    ],
+    mod: [{src: 6, dst: "TABLE X", amt: 35}, {src: 5, dst: "TABLE Y", amt: 100}],
+  },
+  card: "PIANO",
+}))
+
+push(presets, patch({
+  name: "CUBE HARPSI", cat: "KEYS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 66, unison: 2, detune: 6, vel: 75, env: {a: 0, d: 3500, s: 25, r: 200},
+        table: "HARPSI CUBE",
+        morph: {on: 1, mode: "ENV", env: {a: 0, d: 2500, s: 40, r: 300}, depth: -100, axis: "Z"}, posY: 0, posZ: 127,
+      },
+      {type: "SAMPLE", level: 55, sample: "HARPSICHORD", vel: 85, env: {a: 0, d: 60, s: 0, r: 40}},
+    ],
+    mod: [{src: 6, dst: "TABLE X", amt: 44}, {src: 5, dst: "TABLE Y", amt: 100}],
+  },
+  card: "PIANO",
+}))
+
+push(presets, patch({
+  name: "CUBE CLAV", cat: "KEYS",
+  patch: {
+    filter: 0,
+    ops: [
+      {
+        type: "TABLE", pos: 66, unison: 2, detune: 2, vel: 75, env: {a: 0, d: 1600, s: 30, r: 90}, table: "CLAV CUBE",
+        morph: {on: 1, mode: "ENV", env: {a: 0, d: 1200, s: 40, r: 300}, depth: -100, axis: "Z"}, posY: 0, posZ: 127,
+      },
+      {type: "SAMPLE", level: 45, sample: "CLAV", vel: 85, env: {a: 0, d: 60, s: 0, r: 40}},
+    ],
+    mod: [{src: 6, dst: "TABLE X", amt: 44}, {src: 5, dst: "TABLE Y", amt: 100}],
+  },
+  card: "PIANO",
+}))
+
+push(presets, patch({
+  name: "PD PIANO", cat: "KEYS",
+  patch: {
+    keytrack: 40, menv: {a: 0, d: 600}, panMode: 3,
+    ops: [
+      {type: "PD", wave: 4, pos: 60, vel: 65, env: {a: 0, d: 2000, s: 0}},
+      {type: "PD", wave: 3, pos: 40, ratio: 5, level: 40, vel: 65, env: {a: 0, d: 1200, s: 0}},
+    ],
+    mod: [{src: 1, dst: "TABLE X", amt: 40}, {src: 5, dst: "TABLE X", amt: 30}, {src: 7, dst: "TABLE X", amt: 20}],
+  },
+}))
+
+push(presets, patch({
+  name: "HARMONIUM", cat: "KEYS",
+  patch: {
+    cut: 85, keytrack: 35, fenv: 8, menv: {a: 40, s: 60, r: 200},
+    ops: [
+      {type: "SAMPLE", sample: "REED ORGAN", vel: 40, env: {a: 60, d: 1000, s: 95}},
+      {type: "TABLE", pos: 30, level: 40, vel: 40, env: {a: 80, d: 1000, s: 90}, table: "ACCORDION"},
+    ],
+    lfo: [
+      {},
+      {shape: 0, rate: 86, depth: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 8}, {src: 3, dst: "VOICE VOLUME", amt: 20}, {src: 7, dst: "LFO 2 AMOUNT", amt: 100}],
+  },
+}))
+
+push(presets, patch({
+  name: "ACCORDION", cat: "KEYS",
+  patch: {
+    cut: 97, keytrack: 35, fenv: 8, menv: {a: 30, s: 60, r: 200},
+    ops: [{type: "SAMPLE", sample: "ACCORDION", vel: 40, env: {a: 20, d: 1000, s: 95, r: 200}}],
+    lfo: [
+      {rate: 60, depth: 32},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 2, dst: "VOICE VOLUME", amt: 25}, {src: 5, dst: "CUTOFF", amt: 10}, {src: 7, dst: "LFO 1 AMOUNT", amt: 68}],
+  },
+}))
+
+push(presets, patch({
+  name: "BANDONEON", cat: "KEYS",
+  patch: {
+    cut: 97, keytrack: 35, fenv: 8, menv: {a: 40, s: 60, r: 200},
+    ops: [{type: "SAMPLE", sample: "ACCORDION", vel: 45, env: {a: 30, d: 1000, s: 95, r: 250}}],
+    lfo: [
+      {rate: 84, depth: 0},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [
+      {src: 5, dst: "CUTOFF", amt: 10},
+      {src: 2, dst: "VOICE VOLUME", amt: 22},
+      {src: 7, dst: "LFO 1 AMOUNT", amt: 100},
+    ],
+  },
+}))
+
+push(presets, patch({
+  name: "CELESTA", cat: "KEYS",
+  patch: {
+    cut: 100, keytrack: 40, fenv: 8, menv: {a: 0, d: 600, r: 400}, panMode: 3, width: 35,
+    ops: [{type: "SAMPLE", sample: "CELESTA", vel: 60, env: {a: 0, d: 3000, s: 0, r: 400}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 22}, {src: 7, dst: "CUTOFF", amt: -25}],
+  },
+}))
+
+push(presets, patch({
+  name: "EP 86", cat: "KEYS",
+  patch: {
+    algo: 2, cut: 105, res: 8, keytrack: 40, width: 50,
+    ops: [
+      {type: "FM", ratio: 13, level: 30, vel: 90, env: {a: 0, d: 500, s: 0}},
+      {type: "FM", pan: -25, vel: 60, env: {a: 1, d: 1800, s: 30, r: 500}},
+      {type: "FM", level: 45, vel: 80, env: {a: 0, d: 900, s: 0, r: 400}},
+      {type: "FM", fine: 6, pan: 25, vel: 60, env: {a: 1, d: 1800, s: 30, r: 500}},
+    ],
+    lfo: [
+      {rate: 55, depth: 42},
+      {rate: 20},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 2, dst: "VOICE PAN", amt: 60}, {src: 7, dst: "LFO 1 AMOUNT", amt: 58}],
+  },
+}))
+
+push(presets, patch({
+  name: "GRAIN PIANO", cat: "KEYS",
+  patch: {
+    filter: 0, width: 50,
+    ops: [
+      {
+        type: "SPECTRA", wave: 3, pos: 8, detune: 6, pw: 30, sample: "GRAND PIANO",
+        env: {a: 5, d: 4000, s: 90, r: 1500}, posY: 100, posZ: 10, dens: 60,
+      },
+    ],
+    mod: [{src: 5, dst: "VOICE VOLUME", amt: 20}],
+  },
+  note: "the piano just after its hammer, held as long grains",
+}))
+
+push(presets, patch({
+  name: "WAVE SEQUENCE", cat: "KEYS",
+  patch: {
+    width: 50,
+    ops: [
+      {
+        type: "VECTOR", wave: 1, pos: 64, env: {a: 5, d: 3000, s: 90, r: 600}, table: "DRAWBARS", damp: 30, posY: 64,
+        posZ: 0, dens: 25,
+      },
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 15}],
+  },
+  note: "a row of waves in step with the tempo",
+}))
+
+push(presets, patch({
+  name: "BREATH AND SAW", cat: "KEYS",
+  patch: {
+    cut: 104, width: 50,
+    ops: [
+      {
+        type: "SPLICE", pos: 45, sample: "SHAKUHACHI", env: {a: 5, d: 2500, r: 700}, snap: 70, posY: 70, posZ: 0,
+        dens: 50,
+      },
+    ],
+    mod: [{src: 5, dst: "TABLE Y", amt: 25}],
+  },
+  note: "a sampled breath, then a plain saw: the ear hears one instrument",
+}))

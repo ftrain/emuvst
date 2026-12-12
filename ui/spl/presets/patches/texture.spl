@@ -1,0 +1,277 @@
+spl 2
+# PATCHES: TEXTURE (17), each written as what differs from patch()'s default
+# (ui/spl/presets.spl). Made into ui/presets/patches.json by node tools/presets.js
+use "presets"
+let presets = []
+
+push(presets, patch({
+  name: "DUST", cat: "TEXTURE",
+  patch: {
+    filter: 3, cut: 88, res: 20, age: 60,
+    ops: [
+      {
+        type: "TABLE", pos: 30, vel: 30, env: {a: 800, d: 3000, r: 2000}, table: "GRIT",
+        morph: {on: 1, stages: [{to: 7, time: 9000, sync: 0}], loop: 2},
+      },
+      {type: "OSC", wave: 6, pos: 100, level: 15, vel: 30, env: {a: 800, d: 3000, r: 2000}},
+    ],
+    lfo: [
+      {shape: 7, rate: 31},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 8}, {src: 2, dst: "CUTOFF", amt: 10}, {src: 7, dst: "CUTOFF", amt: 20}],
+  },
+}))
+
+push(presets, patch({
+  name: "NOISE BANDS", cat: "TEXTURE",
+  patch: {
+    cut: 114, width: 100,
+    ops: [
+      {
+        type: "TABLE", unison: 2, detune: 30, vel: 30, env: {a: 1500, d: 3000, s: 90, r: 3000}, table: "NOISE BANDS",
+        morph: {on: 1, stages: [{to: 7, time: 12000, sync: 0}], loop: 2},
+      },
+    ],
+    lfo: [
+      {shape: 1, rate: 21},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 2, dst: "TABLE X", amt: 25}, {src: 5, dst: "CUTOFF", amt: 10}, {src: 7, dst: "TABLE X", amt: 35}],
+  },
+}))
+
+push(presets, patch({
+  name: "FORMANT DRIFT", cat: "TEXTURE",
+  patch: {
+    filter: 0, width: 100,
+    ops: [
+      {
+        type: "TABLE", unison: 3, detune: 20, vel: 30, env: {a: 1500, d: 3000, s: 90, r: 3000},
+        table: "FORMANT SWEEP",
+        morph: {on: 1, stages: [{to: 3, time: 4000, sync: 0}, {to: 7, time: 8000, sync: 0}], loop: 2},
+      },
+    ],
+    lfo: [
+      {shape: 7, rate: 25},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 2, dst: "TABLE X", amt: 30}, {src: 5, dst: "TABLE X", amt: 8}, {src: 7, dst: "TABLE X", amt: 30}],
+  },
+}))
+
+push(presets, patch({
+  name: "OCEAN", cat: "TEXTURE",
+  patch: {
+    cut: 72,
+    ops: [{type: "SAMPLE", sample: "OCEAN DRUM", keytrack: 0, vel: 30, env: {a: 1000, d: 3000, s: 90, r: 3000}}],
+    lfo: [{rate: 10}],
+    mod: [{src: 2, dst: "CUTOFF", amt: 20}, {src: 5, dst: "CUTOFF", amt: 8}, {src: 7, dst: "CUTOFF", amt: 25}],
+  },
+}))
+
+push(presets, patch({
+  name: "TAPE HISS PAD", cat: "TEXTURE",
+  patch: {
+    cut: 78, width: 90, age: 80,
+    ops: [
+      {
+        type: "TABLE", pos: 50, unison: 2, vel: 30, env: {a: 900, d: 3000, s: 85, r: 2500}, table: "PIANO",
+        morph: {on: 1, from: 7, stages: [{to: 0, time: 6000, sync: 0}], loop: 2},
+      },
+    ],
+    lfo: [
+      {shape: 7, rate: 49},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 8}, {src: 2, dst: "PITCH", amt: 0.17}, {src: 7, dst: "CUTOFF", amt: 25}],
+  },
+}))
+
+push(presets, patch({
+  name: "CRYSTAL", cat: "TEXTURE",
+  patch: {
+    cut: 104, panMode: 2, width: 40,
+    ops: [{type: "SAMPLE", sample: "CRYSTAL", env: {a: 0, d: 3000, s: 0, r: 1500}}],
+    mod: [{src: 5, dst: "CUTOFF", amt: 20}, {src: 7, dst: "CUTOFF", amt: -25}],
+  },
+}))
+
+push(presets, patch({
+  name: "BOWED GLASS", cat: "TEXTURE",
+  patch: {
+    cut: 116,
+    ops: [{type: "SAMPLE", sample: "BOWED GLASS", vel: 30, env: {a: 400, d: 3000, s: 90, r: 2000}}],
+    lfo: [
+      {rate: 35},
+      {},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 8}, {src: 2, dst: "VOICE PAN", amt: 20}, {src: 7, dst: "CUTOFF", amt: -20}],
+  },
+}))
+
+push(presets, patch({
+  name: "CHAIN DRONE", cat: "TEXTURE",
+  patch: {
+    algo: 10, cut: 80,
+    ops: [
+      {type: "FM", ratio: 1, level: 24, fb: 40, env: {a: 2000, d: 4000, r: 3000}},
+      {type: "FM", ratio: 4, level: 24, env: {a: 2000, d: 4000, r: 3000}},
+      {type: "FM", vel: 30, env: {a: 2000, d: 4000, r: 3000}},
+      {type: "TABLE", pos: 64, level: 50, vel: 30, env: {a: 2500, d: 4000, s: 85, r: 3000}, table: "ORGAN"},
+    ],
+    lfo: [{shape: 7, rate: 8}, {shape: 0, rate: 0, sync: 1}],
+    mod: [
+      {src: 2, dst: "FM AMOUNT", amt: 30},
+      {src: 3, dst: "TABLE X", amt: 40},
+      {src: 5, dst: "FM AMOUNT", amt: 15},
+      {src: 7, dst: "FM AMOUNT", amt: 30},
+    ],
+  },
+}))
+
+push(presets, patch({
+  name: "THREE INTO ONE", cat: "TEXTURE",
+  patch: {
+    algo: 9, cut: 90,
+    ops: [
+      {type: "FM", ratio: 5, level: 26, vel: 70, env: {a: 800, d: 3000, s: 70, r: 2000}},
+      {type: "FM", ratio: 7, level: 21, vel: 70, env: {a: 1200, d: 3000, s: 60, r: 2000}},
+      {type: "FM", ratio: 1, level: 26, vel: 70, env: {a: 600, d: 3000, s: 70, r: 2000}},
+      {type: "FM", vel: 30, env: {a: 600, d: 3000, s: 90, r: 2000}},
+    ],
+    lfo: [{shape: 1, rate: 15}],
+    mod: [{src: 2, dst: "FM AMOUNT", amt: 25}, {src: 7, dst: "FM AMOUNT", amt: 30}],
+  },
+}))
+
+push(presets, patch({
+  name: "STACKED FM", cat: "TEXTURE",
+  patch: {
+    algo: 0, cut: 96,
+    ops: [
+      {type: "FM", ratio: 7, level: 15, env: {a: 0, d: 1500, s: 30, r: 1000}},
+      {type: "FM", ratio: 5, level: 23, env: {a: 0, d: 2000, s: 40, r: 1000}},
+      {type: "FM", level: 30, env: {a: 0, d: 2500, s: 50, r: 1000}},
+      {type: "FM", vel: 35, env: {a: 5, d: 3000, r: 1500}},
+    ],
+    lfo: [
+      {},
+      {shape: 1, rate: 25},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 5, dst: "FM AMOUNT", amt: 20}, {src: 3, dst: "FM AMOUNT", amt: 12}, {src: 7, dst: "FM AMOUNT", amt: 30}],
+  },
+}))
+
+push(presets, patch({
+  name: "TWO INTO TWO", cat: "TEXTURE",
+  patch: {
+    algo: 1,
+    ops: [
+      {type: "FM", level: 23, fb: 30},
+      {type: "FM", ratio: 7, level: 19},
+      {type: "FM", level: 31, env: {a: 300, d: 2000, s: 70, r: 1500}},
+      {type: "FM", vel: 35, env: {a: 300, d: 2000, s: 85, r: 1500}},
+    ],
+    lfo: [
+      {},
+      {shape: 1, rate: 27},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+      {shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0},
+    ],
+    mod: [{src: 5, dst: "FM AMOUNT", amt: 18}, {src: 3, dst: "FM AMOUNT", amt: 12}, {src: 7, dst: "FM AMOUNT", amt: 30}],
+  },
+}))
+
+push(presets, patch({
+  name: "THREE AND ONE", cat: "TEXTURE",
+  patch: {
+    algo: 3,
+    ops: [
+      {type: "FM", ratio: 10, level: 16},
+      {type: "FM", ratio: 5, level: 27},
+      {type: "FM", vel: 35, env: {a: 200, d: 2000, r: 1500}},
+      {
+        type: "TABLE", level: 50, vel: 35, env: {a: 800, d: 2000, r: 1500}, table: "ADDITIVE SWEEP",
+        morph: {on: 1, stages: [{to: 7, time: 5000, sync: 0}], loop: 2},
+      },
+    ],
+    mod: [{src: 5, dst: "FM AMOUNT", amt: 18}, {src: 7, dst: "OP D TABLE X", amt: 30}],
+  },
+}))
+
+push(presets, patch({
+  name: "SCANNED STRING", cat: "TEXTURE",
+  patch: {
+    cut: 108, width: 70,
+    ops: [{type: "PHYS", wave: 8, pos: 80, env: {a: 10, d: 4000, s: 90, r: 1500}, damp: 20, posY: 40, posZ: 50, dens: 50}],
+    mod: [{src: 5, dst: "TABLE X", amt: 25}],
+  },
+  note: "a slow string of masses, its shape read as the wave",
+}))
+
+push(presets, patch({
+  name: "STRETCHED PIANO", cat: "TEXTURE",
+  patch: {
+    filter: 0,
+    ops: [{type: "SPECTRA", sample: "GRAND PIANO", env: {a: 5, d: 4000, s: 100, r: 2000}, posY: 12, posZ: 0, dens: 50}],
+    mod: [{src: 5, dst: "VOICE VOLUME", amt: 20}],
+  },
+  note: "the piano at a fifth of its speed, at the pitch played",
+}))
+
+push(presets, patch({
+  name: "GRAIN DUST", cat: "TEXTURE",
+  patch: {
+    filter: 0, width: 90,
+    ops: [
+      {
+        type: "SPECTRA", wave: 3, pos: 20, detune: 60, pw: 85, sample: "HAND BELL",
+        env: {a: 5, d: 3000, s: 100, r: 2500}, posY: 40, posZ: 90, dens: 65,
+      },
+    ],
+    mod: [{src: 7, dst: "TABLE X", amt: 60}],
+  },
+  note: "short struck grains of a bell, thrown far and out of tune",
+}))
+
+push(presets, patch({
+  name: "SHUFFLED WAVES", cat: "TEXTURE",
+  patch: {
+    cut: 104, width: 70,
+    ops: [
+      {
+        type: "VECTOR", wave: 2, pos: 64, env: {a: 200, d: 3000, s: 90, r: 1500}, table: "VOWELS", damp: 80, posY: 64,
+        posZ: 0, dens: 40,
+      },
+    ],
+    mod: [{src: 5, dst: "CUTOFF", amt: 15}],
+  },
+}))
+
+push(presets, patch({
+  name: "BUTTERFLY DRONE", cat: "TEXTURE",
+  patch: {
+    cut: 100, width: 80,
+    ops: [
+      {type: "CHAOS", pos: 50, env: {a: 300, d: 3000, s: 100, r: 2000}, posY: 64, posZ: 0, dens: 50},
+      {
+        type: "CHAOS", wave: 1, pos: 20, ratio: 1, level: 60, pan: 40, env: {a: 300, d: 3000, s: 100, r: 2000},
+        posY: 64, posZ: 0, dens: 50,
+      },
+    ],
+    mod: [{src: 5, dst: "TABLE X", amt: 15}],
+  },
+}))

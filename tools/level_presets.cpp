@@ -7,7 +7,7 @@
 //                                           pluck and a pad alike. --write trims each preset to the target: the trim
 //                                           in dB is its `level` field and its patch.gain (every pad's, on a kit), which
 //                                           the MXA-88 applies per track, and goes into tools/levels.json (which
-//                                           tools/make_presets.js applies through tools/mix_levels.js).
+//                                           tools/presets.js applies through tools/mix_levels.js).
 //   build/s88level presets [ui] --check     fails (exit 1) when a preset is more than 1.5 LU from the target (ctest
 //                                           s88levels: a preset too quiet for the 24 dB trim, as CLAV and BOWED
 //                                           STRING were, or one changed without levelling)
@@ -42,7 +42,7 @@ double roleOffset(int role) { return role >= 0 && role < ROLE_COUNT ? ROLE_TARGE
 
 std::string readFile(const std::string& p) { std::ifstream f(p, std::ios::binary); std::stringstream s; s << f.rdbuf(); return s.str(); }
 void writeFile(const std::string& p, const std::string& s) { std::ofstream f(p, std::ios::binary); f << s; }
-// as tools/make_presets.js writes them: one preset a line
+// as tools/presets.js writes them: one preset a line
 std::string presetsText(const Json& list) {
     std::string s = list.dump(), out;
     out.reserve(s.size() + list.size());

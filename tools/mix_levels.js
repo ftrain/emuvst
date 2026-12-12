@@ -3,7 +3,7 @@
 //                                                  preset's own `level` field shows it)
 //   songs: {FILE: {gain: dB, tracks: {NAME: dB}}}  each demo song's track trims against what tools/make_songs.js
 //                                                  makes (a repeated track name is 'NAME #2'), and song.mix.gain
-// make_presets.js calls applyPresetLevels before it writes; make_songs.js calls applySongTrims in write().
+// tools/presets.js calls applyPresetLevels before it writes; make_songs.js calls applySongTrims in write().
 'use strict';
 const fs = require('fs'), path = require('path');
 const LEVELS = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'levels.json'), 'utf8')); } catch (e) { return {}; } })();

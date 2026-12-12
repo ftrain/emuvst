@@ -273,9 +273,9 @@ measures pitch through the engine:
 `s88tune` (a test) holds the line: every factory vibrato is 4-8 Hz and at most
 30 cents each way; detached notes and a chord's notes never glide; legato notes
 glide only when the patch asks, for the time it asks; a demo song's track with
-no glide and no slides never glides. A vibrato in `tools/make_presets.js` is
-written in Hz and cents (`HZ(5.5)`, `CENTS(15)`): the LFO's rate is 0.02 Hz x
-2^(rate/127 x 12) and a PITCH route moves 24 semitones at 100.
+no glide and no slides never glides. A factory vibrato was chosen in Hz and cents:
+the LFO's rate is 0.02 Hz x 2^(rate/127 x 12) and a PITCH route moves 24
+semitones at 100.
 
 ### SMART MIX
 
@@ -297,7 +297,7 @@ itself:
   velocity 100) and kit (its eight pads) to -20 LUFS (loudest 400 ms). The trim
   goes into each preset's `level` field and its `patch.gain`, which the MXA-88
   applies per track. It is recorded in `tools/levels.json`, which
-  `tools/make_presets.js` applies.
+  `tools/presets.js` applies.
 - **Songs:** `build/s88level songs ui --write` balances each demo song's tracks
   against their roles (drums 0, voice -1, bass -2, lead -2.5, keys -4.5, pad
   -5.5, other -7 LU). Tracks within 1.5 LU are left alone. It then sets
@@ -328,8 +328,9 @@ frames: the saw and square sets, PWM, sync, additive, vowels and formants,
 FM-made, late-80s digital sets, noise, and single cycles taken from the
 samples) is made by `tools/make_tables.py`.
 
-The factory presets (`ui/presets/`: 190 patches, 18 kits, send effects,
-inserts, mangle chains and grooves) are written by `tools/make_presets.js`; the
+The factory presets (`ui/presets/`: patches, kits, send effects, inserts,
+chains, mangle chains and grooves) are SPL, `ui/spl/presets/KIND/*.spl`, made
+into the JSON by `node tools/presets.js` (`--check` holds the files to them); the
 songs (`ui/songs/`, listed in `index.json`: RIVER finished, ACID JAM, TRANCE
 GATE, CHOIR, EUCLID, songs the band built, and the INIT template) by
 `tools/make_songs.js`. `node tools/check_content.js` checks all of it against
