@@ -173,6 +173,8 @@ interface VidApi {
   hasWords(tr: Track | undefined): boolean;
   wordsTrack(s: Song, i: number, play: boolean): number;
   wordsHint(s: Song, i: number): string;
+  /** a WORDS channel's line while stopped: the first line of the picked track's words */
+  firstLine(s: Song, i: number): string;
   fromOps(s: Song, i: number, t: number): Op[];
   PALETTES: string[];
   KNOBS: Record<string, VidKnob[]>;

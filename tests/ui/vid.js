@@ -687,7 +687,7 @@ module.exports = (H, assert) => {
       C.exec('vid.cart'); H.frames(1); assert(vid.cartIn() && pic('NEWS') === news, 'back in: NEWS again');
     } finally { K.say = say0; if (!vid.cartIn()) vid.setCart(true); H.frames(1); H.page('notes'); }
   };
-  T['vid: WORDS shows the words a track sings with nothing set: the sent track, the one singing, the first with words; typed words come first (HI-RES and LO-RES), cleared, the track\'s again; saved, one undo each'] = async () => {
+  T['vid: WORDS shows the words a track sings with nothing set: the sent track, the one singing, the first with words; stopped, the picked track\'s first line; typed words come first (HI-RES and LO-RES), cleared, the track\'s again; saved, one undo each'] = async () => {
     const start = V.clone(M.song), vid = V.vid, st0 = M.status, sp0 = Object.assign({}, M.speechNow), S = window.S88Schema;
     const play = step => { M.status = { transport: { playing: true, posSteps: step }, cur: M.song.tracks.map(t => t.cur | 0), playStep: M.song.tracks.map(() => step), playPass: M.song.tracks.map(() => 0) }; };
     const sing = (song, t, words) => { const cur = song.tracks[t].cur | 0; song.tracks[t].patterns[cur] = Object.assign({}, song.tracks[t].patterns[cur], { notes: words.map((w, k) => ({ s: k * 4, n: 60, l: 3, v: 100, w })) }); };
@@ -702,9 +702,19 @@ module.exports = (H, assert) => {
       assert.strictEqual(vid.wordsHint(M.song, 0), 'FROM ' + M.song.tracks[2].name.toUpperCase(), 'the empty field names it');
       play(5); assert.strictEqual(vid.textOf(M.song, 0, true, 0), 'TWO', 'playing: the word sung now');
       play(13); assert.strictEqual(vid.textOf(M.song, 0, true, 0), 'FOUR', 'and on');
-      assert.strictEqual(vid.textOf(M.song, 0, false, 0), '', 'stopped: nothing');
+      const u0 = window.S88State.U.track; V.selectTrack(0);
+      assert.strictEqual(vid.textOf(M.song, 0, false, 0), 'ONE TWO THREE FOUR', 'stopped: the first line of the words');
       // a second track with words: the first, until the second is the one singing
       { const s2 = V.clone(M.song); sing(s2, 1, ['LA', 'LA', 'LA', 'LA']); V.setSong(JSON.stringify(s2), 'WORDS 2'); H.frames(1); }
+      // stopped: the picked track's first line; a picked track without words, the first with words
+      V.selectTrack(2); assert.strictEqual(vid.textOf(M.song, 0, false, 0), 'ONE TWO THREE FOUR', 'stopped: the picked track\'s first line');
+      assert.strictEqual(vid.wordsHint(M.song, 0), 'FROM ' + M.song.tracks[2].name.toUpperCase(), 'and the empty field names it');
+      V.selectTrack(1); assert.strictEqual(vid.textOf(M.song, 0, false, 0), 'LA LA LA LA', 'another picked: its line');
+      V.selectTrack(0); assert.strictEqual(vid.textOf(M.song, 0, false, 0), 'LA LA LA LA', 'one without words picked: the first with words');
+      { const long = V.clone(M.song); sing(long, 2, ['WHERE', 'THE', 'RIVER', 'BENDS', 'AND', 'TURNS', 'AGAIN']); V.setSong(JSON.stringify(long), 'WORDS LONG'); H.frames(1);
+        V.selectTrack(2); assert.strictEqual(vid.textOf(M.song, 0, false, 0), 'WHERE THE RIVER BENDS AND', 'a long verse: its first line only'); }
+      { const back = V.clone(M.song); sing(back, 2, ['ONE', 'TWO', 'THREE', 'FOUR']); V.setSong(JSON.stringify(back), 'WORDS 2B'); H.frames(1); }
+      V.selectTrack(u0 | 0);
       play(5); assert.strictEqual(vid.wordsTrack(M.song, 0, true), 1, 'two with words: the first');
       M.speechNow.t = 2; M.speechNow.word = 'two'; assert.strictEqual(vid.textOf(M.song, 0, true, 0), 'TWO', 'the one singing now');
       Object.keys(M.speechNow).forEach(k => delete M.speechNow[k]);

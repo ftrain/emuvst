@@ -84,10 +84,10 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 
 ## Names and words
 
-- **"program" means code only.** A track's extra sounds are `programs` in the song and the code
-  (`tracks[i].programs`, `program.keep`, ...). Rename to `sounds` throughout (song format, engine, UI, SPL, docs,
-  tests); being done now.
-- **WORDS shows the picked track's first line while stopped.** Being done now.
+- **"program" means code only.** Done: a track's other sounds are `tracks[i].sounds` (engine `Track::sounds`,
+  commands `menu.sounds`, `sound.add`, `sound.edit`, `sound.remove`). Left: the section key `pc` and `section.pc`
+  (a sound change); the GM card's data still lists its `programs` (the MIDI term).
+- **WORDS shows the picked track's first line while stopped.** Done (`vid.firstLine`).
 
 ## Content and checks already failing (not from this round)
 
