@@ -187,7 +187,7 @@ function blockItems() {
 function patch(p, x, y, w, h) {
   const r = K.panel(x, y, w, h, p ? p.name + (p.error ? '  ·  ERROR' : mang() ? '' : '  ·  ' + (p.cost || 0) + ' CYCLES') : 'NO DESIGN', { icon: 'link', col: p && p.error ? 'rec' : 'g3' });
   const g = p && p.graph;
-  if (!g) { if (p && p.ported) { G.text(r.x + 10, r.y + 20, 'HAND-WRITTEN MICROCODE', 'g5', 'ui'); listing(r, r.y + 40); } return; }
+  if (!g) { if (p && p.spl) asSpl(p, r.x, r.y, r.w, r.h); else if (p && p.ported) { G.text(r.x + 10, r.y + 20, 'HAND-WRITTEN MICROCODE', 'g5', 'ui'); listing(r, r.y + 40); } return; } // (written in SPL, spec 74: its block, to edit)
   // the add-a-node menu, by group
   const types = A.designNodeTypes();
   K.menuButton('dz.add', r.x, r.y, 110, 18, { cmd: 'design.addMenu', label: 'ADD', icon: 'plus', menuW: 200, items: () => blockItems().concat(types.map(t => ({ cmd: 'design.add', args: { type: t, x: pan.x + 120 + Math.floor(Math.random() * 12) * 8, y: pan.y + 40 + Math.floor(Math.random() * 16) * 8 }, label: t, hint: KIT().NODES[t].group, tip: KIT().NODES[t].about }))) });
@@ -233,7 +233,7 @@ const shownText = { key: '', src: '' };
 /** @param {MicroProg | null} p @param {number} x @param {number} y @param {number} w @param {number} h */
 function asSpl(p, x, y, w, h) {
   if (!p) return;
-  const key = U.design.prog + ':' + JSON.stringify(p.graph) + p.name;
+  const key = U.design.prog + ':' + JSON.stringify(p.graph) + p.name + (p.spl || '');
   if (shownText.key !== key) { shownText.key = key; shownText.src = A.designText(p); }
   const src = U.design.text != null ? U.design.text : shownText.src, edited = U.design.text != null && U.design.text !== shownText.src;
   K.button('dz.apply', x, y, 70, 18, { cmd: 'design.text', args: { value: src }, label: 'APPLY', primary: true, icon: null });
@@ -522,14 +522,14 @@ function bar(p, x, y, w, h) {
   const put = (/** @type {{ s: number, n: number, l?: number }} */ n, /** @type {string} */ col) => G.fill(x + n.s * sx, y + 2 + (hi - n.n) * ry, Math.max(2, (n.l || 1) * sx - 1), Math.max(2, ry - 1), col);
   ins.forEach(n => put(n, 'g5')); outs.forEach(n => put(n, 'amber'));
 }
-// a mangle's block of formulas, its lines wrapped to the panel (kept until the patch changes)
-/** @type {WeakMap<object, { w: number, name: string, lines: string[] }>} */
+// a mangle's block of formulas (as its script wrote it, comments too, where one did), its lines wrapped to the panel (kept until the patch changes)
+/** @type {WeakMap<object, { w: number, name: string, spl?: string, lines: string[] }>} */
 const written = new WeakMap();
 /** @param {MicroProg} p @param {number} w */
 function asWritten(p, w) {
-  const g = /** @type {MicroGraph} */ (p.graph), had = written.get(g); if (had && had.w === w && had.name === p.name) return had.lines;
-  const lines = window.S88Mangle.text(g, p.name, '', p.defaults).flatMap(l => G.wrap(l.trim(), w - 16, 'small').map((t, i) => (l.startsWith(' ') ? (i ? '    ' : '  ') : '') + t));
-  written.set(g, { w, name: p.name, lines }); return lines;
+  const g = /** @type {MicroGraph} */ (p.graph), had = written.get(g); if (had && had.w === w && had.name === p.name && had.spl === p.spl) return had.lines;
+  const lines = (p.spl ? p.spl.split('\n') : window.S88Mangle.text(g, p.name, '', p.defaults)).flatMap(l => G.wrap(l.trim(), w - 16, 'small').map((t, i) => (l.startsWith(' ') ? (i ? '    ' : '  ') : '') + t));
+  written.set(g, { w, name: p.name, spl: p.spl, lines }); return lines;
 }
 /** @param {MicroProg | null} p @param {number} x @param {number} y @param {number} w @param {number} h */
 function side3(p, x, y, w, h) {

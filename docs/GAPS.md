@@ -68,11 +68,11 @@ Struck from here when it lands (and the spec says so). Written 2026-12-12.
 
 ## SPL
 
-- **5d2, SPL to audio microcode,** against the compiler's IR and `numeric()`.
+- **5d2, SPL to audio microcode.** Done (spec 74: the `effect` block, S88Effect; LOWPASS, FOLDER, SPL ECHO). Left: `voice` blocks (a LIVE voice's program), events, a block's knob curves, and the mangle and FORMULA lowerings folded into the one back end.
 - **5e, the composer in SPL,** now that SPL is fast.
-- **The tokenizer** is most of a one-off run's time. Close if it matters.
-- **The SPL view of a mangle shows the design written back, not the script with its comments.**
-- **A forked ECHO's PITCH knob only goes down 12 semitones; ECHO's spacing assumes 4/4.**
+- **The tokenizer.** Done (spec 53.1, the lexer): it was 15 to 25% of a one-off run, not most; read by character kind, a line's words kept by its text. What is left of a first run is the engine's first pass over cold code.
+- **The SPL view of a mangle shows the design written back.** Done (spec 74: a block's design keeps the block as written, `design.source`; the five factory ports too).
+- **A forked ECHO's PITCH; ECHO's spacing in 4/4.** Done (spec 74: PITCH -24 to 24; the times by the track's meter, 12/8 an eighth a step). The engine has no 3/4 bar of its own (a bar is 16 sixteenths; a 3/4 pattern loops in it), so A BAR there is still the engine's bar.
 
 ## Samples and vintage
 

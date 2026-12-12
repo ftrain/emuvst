@@ -320,7 +320,7 @@ const mangleNew = (/** @type {boolean} */ makes) => /** @type {MicroGraph} */ ({
   : [{ id: 'n', type: 'NOTE', x: 30, y: 40 }, { id: 'out', type: 'OUT', x: 260, y: 40 }],
   wires: makes ? [{ from: 'i', out: 'v', to: 'm', in: 'a' }, { from: 'm', out: 'v', to: 'on', in: 'a' }, { from: 'on', out: 'v', to: 'p', in: 'if' }, { from: 'nt', out: 'v', to: 'p', in: 'a' }, { from: 'p', out: 'v', to: 'out', in: 'note' }]
     : [{ from: 'n', out: 'v', to: 'out', in: 'note' }] });
-const MANGLE_FACTORY = Object.assign({}, NOTE.OWN, NOTE.PORTS); // (the seven patched, then the five written in SPL that the machine plays: 55)
+const MANGLE_FACTORY = /** @type {Record<string, { graph: MicroGraph, about: string, defaults: number[], spl?: string }>} */ (Object.assign({}, NOTE.OWN, NOTE.PORTS)); // (the seven patched, then the five written in SPL that the machine plays: 55)
 const MANGLE_OWN = Object.keys(MANGLE_FACTORY);
 /** a new voice: the phase into a SINE, to start from */
 const voiceNew = () => /** @type {MicroGraph} */ ({ knobs: VOICE_KNOBS.slice(), defaults: [0, 50, 50, 50], nodes: [{ id: 'in', type: 'IN', x: 30, y: 150 }, { id: 's', type: 'SINE', x: 250, y: 150 }, { id: 'out', type: 'OUT', x: 480, y: 150 }],
@@ -345,6 +345,10 @@ const openOpts = () => toolNow() === 'VOICE' ? Object.keys(MC.VOICES).map(k => (
 A.designOpenOpts = openOpts;
 // a design with a patch to edit (a ported program is hand-written microcode: its listing, no patch)
 const okPatch = (/** @type {CommandCtx} */ c) => !!graphOf(c.s, U.design.prog);
+// a design with SPL to show and edit: a patch, or a program an SPL block wrote (spec 74)
+const okText = (/** @type {CommandCtx} */ c) => okPatch(c) || !!(A.designProg(c.s) || { spl: '' }).spl;
+// (what design.program's walk adds: a small effect)
+const EFFECT_EXAMPLE = 'effect "HALF"\n  knob LEVEL = 50\n  left = left * LEVEL\n  right = right * LEVEL\nend';
 const NO_PATCH = 'Hand-written: no patch';
 const okNode = (/** @type {CommandCtx} */ c, /** @type {CommandArgs} */ a) => !!nodeOf(graphOf(c.s, U.design.prog), String(a.id));
 const someNode = (/** @type {CommandCtx} */ c, /** @type {() => number} */ r, /** @type {(n: MicroNode) => boolean} */ f = () => true) => { const g = graphOf(c.s, U.design.prog); const ns = g ? g.nodes.filter(f) : []; return ns.length ? ns[rnd(r, ns.length)] : null; };
@@ -388,11 +392,26 @@ C.defs('design', [
       if (a.tool != null && TOOL_OF[a.tool]) U.design.tool = a.tool | 0; // (a tool named: the walk's way in, from VID)
       const tool = toolNow(), i = Math.max(0, a.value | 0);
       if (tool === 'VOICE') { const k = VOICE_OWN[Math.min(i, VOICE_OWN.length - 1)], o = MC.VOICES[k]; return addDesign(c, A.designEntry(JSON.parse(JSON.stringify(o.graph)), 'X', o.about, 'VOICE'), k); }
-      if (tool === 'MANGLER') { const k = MANGLE_OWN[Math.min(i, MANGLE_OWN.length - 1)], o = MANGLE_FACTORY[k], g = JSON.parse(JSON.stringify(o.graph)); g.defaults = o.defaults.slice(); return addDesign(c, A.designEntry(g, 'X', o.about, 'MANGLER'), k); }
+      if (tool === 'MANGLER') { const k = MANGLE_OWN[Math.min(i, MANGLE_OWN.length - 1)], o = MANGLE_FACTORY[k], g = JSON.parse(JSON.stringify(o.graph)); g.defaults = o.defaults.slice(); const e = A.designEntry(g, 'X', o.about, 'MANGLER'); if (o.spl) e.spl = o.spl; return addDesign(c, e, k); } // (one written in SPL: its script, comments and all)
       if (tool === 'WIPE') { const f = A.designWipeFamilies()[Math.min(i, A.designWipeFamilies().length - 1)]; return addDesign(c, A.designEntry(wipeGraph(f[1]), 'X', 'THE WIPE ROM\'S ' + f[0] + ': ITS WIPE NUMBER PICKS ONE OF ' + f[2], 'WIPE'), wipeName(f[1])); }
       if (tool === 'VIDEO EFFECT') { const o = PIC_OWN[Math.min(i, PIC_OWN.length - 1)]; return addDesign(c, A.designEntry(JSON.parse(JSON.stringify(o.own.graph)), 'X', o.own.about, 'VIDEO EFFECT'), o.name); }
       const k = clamp(i, 0, MACHINE.length - 1); return addDesign(c, machineEntry(k), MACHINE[k].name);
     } },
+  // (a block's script: the SPL a design was written as, kept on it as its SPL view; any edit of the design drops it)
+  { id: 'design.source', args: { value: 'str' }, label: 'SOURCE', noIcon: 'internal', when: okProg, tip: 'Keep its SPL', gen: c => ({ value: A.designText(A.designProg(c.s)).replace(/^spl 2\n/, '') }),
+    run: (c, a) => [O.set(['micro', U.design.prog, 'spl'], String(a.value).slice(0, 20000))] },
+  // (spec 74) an insert effect written in SPL (an `effect` block, os/core/spl-effect.js) put in the song's designs as its
+  // program: hand-written microcode, no patch, the block kept as its SPL view; checked as the engine checks it
+  { id: 'design.program', args: { prog: 'obj' }, label: 'PROGRAM', noIcon: 'internal', when: (c, a) => progs(c.s).length < 64 && !!a.prog && MC.verify(a.prog).ok,
+    whyNot: (c, a) => progs(c.s).length >= 64 ? '64 designs at most' : !a.prog ? 'No program' : MC.verify(a.prog).error, tip: 'Add a program',
+    gen: () => window.S88Effect ? { prog: window.S88Effect.from(EFFECT_EXAMPLE).prog } : null,
+    run: (c, a) => { const q = /** @type {MicroProg} */ (a.prog), v = MC.verify(q);
+      /** @type {MicroProg} */
+      const e = { mc: q.mc, name: String(q.name || 'EFFECT').toUpperCase().slice(0, 24), knobs: (q.knobs || []).slice(0, MC.NKNOB).map(k => String(k).toUpperCase().slice(0, 10)), defaults: (q.defaults || []).slice(0, MC.NKNOB).map(x => clamp(Math.round(+x || 0), 0, 100)),
+        lines: (q.lines || []).slice(), init: (q.init || []).slice(), code: JSON.parse(JSON.stringify(q.code || [])), tool: 'MUSIC EFFECT', cost: v.cost };
+      if (q.about) e.about = String(q.about).toUpperCase().slice(0, 160);
+      if (q.spl) e.spl = String(q.spl).slice(0, 20000);
+      return addDesign(c, e, e.name); } },
   { id: 'design.rename', args: { about: 'str?' }, label: 'RENAME', icon: 'rename', when: okProg, tip: 'Rename', prompt: { title: 'RENAME', text: 'Name:', value: c => (A.designProg(c.s) || { name: '' }).name, max: 24 },
     gen: () => ({ value: 'FX ' + Math.floor(Math.random() * 100) }), run: (c, a) => [O.set(['micro', U.design.prog, 'name'], String(a.value).toUpperCase().slice(0, 24))].concat(a.about != null ? [O.set(['micro', U.design.prog, 'about'], String(a.about).toUpperCase().slice(0, 160))] : []) }, // (about: what it is, in a line; a script's, ui/spl/mangles.spl)
   { id: 'design.remove', args: {}, label: 'DELETE', icon: 'trash', when: okProg, tip: 'Delete design', gen: () => ({}),
@@ -615,15 +634,16 @@ A.rackScript = p => {
   // (behind the faceplates first, then the cables you see)
   return out.concat(lines.filter(l => !l[0]).map(l => l[1]), lines.filter(l => l[0]).map(l => l[1])).join('\n') + '\n';
 };
-/** a design as the SPL that makes it: a mangle as its block of formulas (spec 55), any other as its commands */
-A.designText = (/** @type {MicroProg | null | undefined} */ p) => !p || !p.graph ? '' : toolOfProg(p) === 'MANGLER'
+/** a design as the SPL that makes it: one made by a block (a `mangle`, an `effect`) as that block was written, its
+ * comments too (p.spl, kept until the design is edited); else a mangle as its block of formulas (spec 55), any other as its commands */
+A.designText = (/** @type {MicroProg | null | undefined} */ p) => !p ? '' : p.spl ? 'spl 2\n' + p.spl + '\n' : !p.graph ? '' : toolOfProg(p) === 'MANGLER'
   ? ['spl 2'].concat(window.S88Mangle.text(p.graph, p.name, p.about, p.defaults)).join('\n') + '\n' : A.rackScript(p);
 /** the design open made again from its text, in its place (its name kept, what plays it still playing it): the script
  * run, the design it makes put where this one is, one undo step; a script that fails or makes no design changes nothing
  * @param {string} src @returns {Promise<{ ok: boolean, error: string, line: number }>} */
 A.designFromText = async src => {
   const Doc = window.S88Doc, i = U.design.prog, p0 = progs(M.song)[i];
-  if (!p0 || !p0.graph) return { ok: false, error: 'NO DESIGN', line: 0 };
+  if (!p0 || !(p0.graph || p0.spl)) return { ok: false, error: 'NO DESIGN', line: 0 };
   const keep = { tool: U.design.tool, view: U.design.view }, before = progs(M.song).length, h0 = Doc.history.length;
   Doc.seal(); Doc.begin();
   let r; try { r = await window.S88Spl.run(src, A.splHost); } finally { Doc.end(); }
@@ -636,20 +656,20 @@ A.designFromText = async src => {
 };
 C.defs('global', [
   // the same patch as a rack, as the board, or as text (a view: nothing in the song changes)
-  { id: 'design.view', args: { value: 'int' }, label: (c, a) => ['BOARD', 'RACK', 'SPL'][a.value | 0] || 'BOARD', noIcon: 'a choice', on: (c, a) => (U.design.view | 0) === (a.value | 0), when: (c, a) => a.value === 0 || (a.value === 1 && soundTool()) || (a.value === 2 && okPatch(c)),
+  { id: 'design.view', args: { value: 'int' }, label: (c, a) => ['BOARD', 'RACK', 'SPL'][a.value | 0] || 'BOARD', noIcon: 'a choice', on: (c, a) => (U.design.view | 0) === (a.value | 0), when: (c, a) => a.value === 0 || (a.value === 1 && soundTool()) || (a.value === 2 && okText(c)),
     tip: (c, a) => ['Board', 'Rack', 'As SPL'][a.value | 0] || 'Board',
     gen: (c, r) => ({ value: rnd(r, 3) }), run: (c, a) => { U.design.view = a.value | 0; U.design.wire = null; U.design.text = null; U.design.terr = ''; U.design.tline = 0; } },
   // the text edited (SPL view): kept as typed until APPLY makes the design from it
-  { id: 'design.textDraft', args: { value: 'str' }, label: 'SPL', noIcon: 'typed', tip: 'The design as SPL', when: okPatch, gen: c => ({ value: A.designText(A.designProg(c.s)) }),
+  { id: 'design.textDraft', args: { value: 'str' }, label: 'SPL', noIcon: 'typed', tip: 'The design as SPL', when: okText, gen: c => ({ value: A.designText(A.designProg(c.s)) }),
     run: (c, a) => { U.design.text = String(a.value).slice(0, 20000); } },
-  { id: 'design.text', args: { value: 'str?' }, label: 'APPLY', icon: 'check', when: okPatch, whyNot: c => okProg(c) ? NO_PATCH : 'No design', tip: 'Make the design from the text',
+  { id: 'design.text', args: { value: 'str?' }, label: 'APPLY', icon: 'check', when: okText, whyNot: c => okProg(c) ? NO_PATCH : 'No design', tip: 'Make the design from the text',
     gen: c => ({ value: A.designText(A.designProg(c.s)) }),
     run: (c, a) => A.designFromText(a.value != null ? String(a.value) : U.design.text != null ? U.design.text : A.designText(A.designProg(c.s))).then(r => {
       U.design.terr = r.error; U.design.tline = r.line; if (r.ok) U.design.text = null; Host.say(r.ok ? 'Applied' : (r.line ? 'LINE ' + r.line + ': ' : '') + r.error); return null; }) },
-  { id: 'design.textRevert', args: {}, label: 'REVERT', icon: 'undo', when: () => U.design.text != null, needs: c => U.design.text != null || !okPatch(c) ? null : ['design.textDraft', { value: A.designText(A.designProg(c.s)) }], whyNot: () => 'Nothing changed', tip: 'Back to the design', gen: () => ({}),
+  { id: 'design.textRevert', args: {}, label: 'REVERT', icon: 'undo', when: () => U.design.text != null, needs: c => U.design.text != null || !okText(c) ? null : ['design.textDraft', { value: A.designText(A.designProg(c.s)) }], whyNot: () => 'Nothing changed', tip: 'Back to the design', gen: () => ({}),
     run: () => { U.design.text = null; U.design.terr = ''; U.design.tline = 0; } },
   // the patch as the SPL that makes it, put in SCRIPT to read, keep or change
-  { id: 'design.script', args: {}, label: 'TO SCRIPT', icon: 'shText', when: okPatch, whyNot: c => okProg(c) ? NO_PATCH : 'No design', tip: 'Open in SCRIPT',
+  { id: 'design.script', args: {}, label: 'TO SCRIPT', icon: 'shText', when: okText, whyNot: c => okProg(c) ? NO_PATCH : 'No design', tip: 'Open in SCRIPT',
     gen: () => ({}), run: c => { const p = A.designProg(c.s); U.spl.src = A.designText(p).slice(0, 20000); U.spl.err = ''; U.spl.line = 0; U.spl.out = []; U.spl.name = ''; U.design.tool = TOOLS.findIndex(t => t.name === 'SCRIPT'); Host.say((p ? p.name : 'The patch') + ' in SCRIPT'); } },
 ]);
 function D_(/** @type {{ about: string }} */ t) { const s = t.about.toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
