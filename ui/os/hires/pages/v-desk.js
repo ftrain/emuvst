@@ -75,7 +75,10 @@ V.groupStripDraw = (g, x, y, w, h) => {
   // the inserts, the EQ, its dynamics where a track's trim is, the level and the sends: row for row with a track's
   const L = V.MIX_STRIP, stage = V.mixStage, bx = x + 2, bw = w - 4, eqOn = (gr.eq || {}).on !== 0;
   let yy = y + L.TOP;
-  stage('mx.gst.ins' + g, x + 1, yy, w - 2, 'INSERTS'); yy += (L.compact ? 1 : 2) * L.CAP;
+  const glat = App.mixLo.latGroup(g); // (section 62: its latency, when its tracks or inserts make it late)
+  stage('mx.gst.ins' + g, x + 1, yy, w - 2, 'INSERTS', glat > 0 ? App.mixLo.latMs(glat) : undefined);
+  if (glat > 0) K.region(x + 1, yy, w - 2, L.CAP, { id: 'mx.glat' + g, tip: 'Latency ' + App.mixLo.latMs(glat) + ': its tracks\' and its inserts\'' });
+  yy += (L.compact ? 1 : 2) * L.CAP;
   const list = gr.inserts || [], iy = yy;
   for (let k = 0; k < 3; ++k) {
     const it = list[k], sy = iy + k * 17, id = 'mx.gins' + g + '.' + k, on = sel && U.mix.slot === k;

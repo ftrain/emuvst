@@ -106,6 +106,8 @@ void InsertProc::reset() {
     rd[0] = rd[1] = Reader {};
     fade = 0;
     haveLast = false;
+    uHave = false;
+    if (PdcLine* l = testLine.get()) l->reset();
     phOff = 0;
     lastBeats = -1;
     if (pks) pks->reset();
@@ -113,7 +115,25 @@ void InsertProc::reset() {
     if (mcm) mcm->reset();
 }
 
+// ---- PDC (section 62). A USER program's latency: the one function the frame ops' report reaches the engine through.
+// The machine does not report one yet: 0. (When Prog::latency lands: return p.ok ? std::max(0, p.latency) : 0.)
+int microLatency(const mc::Prog& p) { (void)p; return 0; }
+
+int insertLatency(const InsertSlot& s, const Song& song) {
+    if (s.type == INS_TEST_DELAY) return std::clamp(int(std::lround(s.p[0])), 0, PDC_CAP - 1);
+    if (s.type == INS_USER) return s.prog >= 0 && s.prog < int(song.micro.size()) ? microLatency(song.micro[size_t(s.prog)]) : 0;
+    return 0; // (every native type: see Insert.h)
+}
+
 void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed, const FxCtx* ctx, const float* key) {
+    if (s.type == INS_TEST_DELAY) { // (tests: a pure delay of P1 samples, its whole output; none until its line is made)
+        if (type != INS_TEST_DELAY) { reset(); type = INS_TEST_DELAY; }
+        wet = 1;
+        lat = std::clamp(int(std::lround(s.p[0])), 0, PDC_CAP - 1);
+        if (PdcLine* l = testLine.get()) l->hold(L, R, n, lat); else lat = 0;
+        return;
+    }
+    lat = type == INS_USER && mcm ? microLatency(mcm->prog()) : 0;
     if (RingStore* r = ringStore.exchange(nullptr, std::memory_order_acq_rel)) { // (a ring made for it: no allocation here)
         ring[0].swap(r->ch[0]); ring[1].swap(r->ch[1]);
         ringSpent = r; // (its vectors now the empty ones: freed with the insert. Only ever one: provisionRing asks once)
@@ -529,13 +549,23 @@ void InsertProc::user(const InsertSlot& s, float* L, float* R, int n, const Cloc
         }
     }
     if (!mcm || !mcm->ready()) return; // (none yet: dry)
-    for (int i0 = 0; i0 < n; i0 += 256) {
-        const int m = std::min(256, n - i0);
+    // (1r) the knobs K1..K4: a change since the last block glides across this one, a chunk at a time (the machine
+    // loads its knobs once a chunk); held still, the block runs as ever, bit for bit
+    if (!uHave) { for (int q = 0; q < 4; ++q) uLast[q] = s.p[q]; uHave = true; }
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wfloat-equal" // exact on purpose: the knobs as stored, against the last block's
+    const bool moving = s.p[0] != uLast[0] || s.p[1] != uLast[1] || s.p[2] != uLast[2] || s.p[3] != uLast[3];
+#pragma clang diagnostic pop
+    const int piece = moving ? mc::CHUNK : 256;
+    float kp[4] = { s.p[0], s.p[1], s.p[2], s.p[3] };
+    for (int i0 = 0; i0 < n; i0 += piece) {
+        const int m = std::min(piece, n - i0);
         float* xl = L + i0;
         float* xr = R + i0;
         float* yl = tw[0];
         float* yr = tw[1];
-        mcm->run(xl, xr, yl, yr, m, s.p, clk.bpm, clk.pos16 + clk.inc16 * i0, clk.inc16);
+        if (moving) { const float f = float(i0 + m) / float(n); for (int q = 0; q < 4; ++q) kp[q] = uLast[q] + (s.p[q] - uLast[q]) * f; }
+        mcm->run(xl, xr, yl, yr, m, kp, clk.bpm, clk.pos16 + clk.inc16 * i0, clk.inc16);
         for (int j = 0; j < m; ++j) {
             const float a = std::isfinite(yl[j]) ? clampf(yl[j], -4, 4) : 0.f, b = std::isfinite(yr[j]) ? clampf(yr[j], -4, 4) : 0.f;
             wet += (target - wet) * wk;
@@ -543,6 +573,7 @@ void InsertProc::user(const InsertSlot& s, float* L, float* R, int n, const Cloc
             xr[j] += (b - xr[j]) * wet;
         }
     }
+    for (int q = 0; q < 4; ++q) uLast[q] = s.p[q];
 }
 
 void InsertProc::chopper(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed) {

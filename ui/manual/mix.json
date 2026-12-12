@@ -76,6 +76,12 @@
       "cmds": ["mix.eqOn", "mix.eq", "mix.mono", "mix.ab", "mix.abForget"]
     },
     {
+      "name": "LATENCY",
+      "where": "the master strip, under DAC",
+      "text": "Some inserts make a track late: a USER program with a frame of FFT, say. Its strip shows by how much, in ms, at the end of its INSERTS rule. With PDC on, the other tracks, the GROUPs and the sends wait for it, so everything meets in time, and a KEY waits with them. LATENCY on the master is the output's whole delay, the one the host is told. PDC off: each track is as late as its inserts.",
+      "cmds": ["mix.pdc"]
+    },
+    {
       "name": "THE SMART MIX REPORT",
       "where": "under the strips, after SMART MIX",
       "text": "What SMART MIX changed, track by track, and the loudness before and after. Hold the pointer over a change to read why it was made. UNDO takes back every SMART MIX change; CLOSE, or a click outside the report, puts the insert editor back.",

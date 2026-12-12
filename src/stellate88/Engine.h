@@ -160,6 +160,10 @@ struct Status {
     // the chain's feeds as heard now (moved by routes and lanes), 0..100
     int dspLoad = 0, dspBypassed = 0;
     float feedNow[numFx] = {};
+    // ---- PDC (section 62): each track's latency through its pads and inserts (samples), each GROUP's (its latest
+    // track's and its own inserts'), the delay the PDC adds to the output now (0 when off), and whether it is on
+    int pdcTrack[numTracks] = {}, pdcGroup[numGroups] = {}, pdcTotal = 0;
+    bool pdcOn = true;
 };
 
 // For tests: the notes the engine starts, in order (pos16 is the transport's, -1 for a live note while stopped)
@@ -179,7 +183,10 @@ public:
     Status status() const; // a copy of the last block's status (not for the audio thread)
     double sampleRate() const { return sr; }
     bool cpu(CpuReport& out) const { return prof.read(out); } // MEMORY's CPU (Prof.h): the last second's report
-    int latencySamples() const { return master.latency(); } // ---- MXA-88: the limiter's lookahead (report it to the host)
+    // the output's latency, to report to the host: the PDC's delay now (section 62) and the limiter's lookahead (MXA-88)
+    int latencySamples() const { return pdcTotal.load(std::memory_order_relaxed) + master.latency(); }
+    // ---- PDC (section 62): on (the paths lined up) or off (each as late as its inserts make it); a listen, not the song's
+    std::atomic<bool> pdcOn { true };
 
     // resample handshake: when finished, the message thread takes the buffer
     bool resampleDone(size_t& len, int& track);
@@ -273,6 +280,10 @@ public:
     void setRec(bool r) { rec = r; }
     void setFill(bool f) { fill = f; }
     const Snapshot* current() const { return cur; }
+    // tests (section 62): slot k of track t (t < 0: GROUP -1 - t) made a pure delay of `samples` (INS_TEST_DELAY) in
+    // the song playing, its lines made as setSnapshot makes them (not thread safe against process()); the PDC's delay now
+    void testLatency(int t, int k, int samples);
+    int pdcDelay() const { return pdcTotal.load(std::memory_order_relaxed); }
 
     struct Voice;
     struct TrackRt;
@@ -504,6 +515,23 @@ private:
     int padSplit[numTracks] = {}, padKeyMask[numTracks] = {}, trackKeyMask = 0;
     float* voiceOut = nullptr;                 // where a voice plays (nullptr: its track)
     bool monitorMono = false;
+    // ---- PDC (section 62): the delays that line the paths up, made off the audio thread when a song first has an
+    // insert with latency (setSnapshot), then kept. Before each track's strip; before each GROUP's strip; a GROUP's
+    // tracks' sends (they leave before the GROUP's own latency); each keyed slot's KEY (track t: [t], GROUP g:
+    // [numTracks + g]); a DRUMS track's kit (its own voices at [t][8], each split pad at [t][p]); the loops to the master
+    PdcSlot pdcTrack[numTracks], pdcGroup[numGroups], pdcGroupSend[numGroups][numFx], pdcKey[numTracks + numGroups][maxInserts];
+    PdcSlot pdcPad[numTracks][9], pdcLoop;
+    std::vector<float> pdcSendBuf; // numGroups * numFx * 2 * maxBlock: a GROUP's tracks' sends, on their way to the sends
+    std::vector<float> pdcKeyBuf;  // 2 * maxBlock: a KEY (and a VOCODER's modulator) delayed for the slot that hears it
+    std::atomic<int> pdcTotal { 0 }; // the delay the PDC adds to the output now (samples)
+    bool pdcSong(const Song& S) const; // a song with any insert that reports latency (its lines are made)
+    void pdcProvision(const Song& S);
+    void pdcPlan(const Song& S, const bool (*fits)[maxInserts]); // (Process.cpp, at the block's start: pdc)
+    // this block's plan: each track's latency through its pads and inserts (trackLat), the delay before its strip
+    // (trackComp), the GROUPs' (their input's, their inserts'), the delay of a GROUP's tracks' sends, the output's
+    // on: the lines are made and run (each written, even at no delay); comp: PDC is on (off: each line glides to none)
+    struct PdcPlan { bool on = false, comp = false; int padLat[numTracks] = {}, trackLat[numTracks] = {}, trackComp[numTracks] = {}, groupIn[numGroups] = {}, groupLat[numGroups] = {}, groupComp[numGroups] = {}, groupSend[numGroups] = {}, total = 0; };
+    PdcPlan pdc;
     float padPeaks[numTracks][8] = {}, groupPeaks[numGroups] = {};
     Remix remixer;           // ---- DSP-88 REMIX (Remix.h), in the old stutter's place
     bool hostStutter = false; // the STUTTER parameter's last state (its edges trigger and release the REMIX)

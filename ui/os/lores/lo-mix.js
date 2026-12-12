@@ -10,6 +10,7 @@ const Host = window.S88Host;
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, LO = /** @type {S88LoRes} */ (V.lo);
 const clamp = Host.clamp;
 const SEND_COL = ['t3', 't5', 't6'];
+const ML = () => window.S88App.mixLo; // (os/app/mix.js: the latency readouts, section 62)
 /** @type {LoBtnCell} */
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
 const perf = (/** @type {number} */ t, /** @type {string} */ k, /** @type {string} */ label, /** @type {Colour} */ col) => ({ draw: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => LO.perfBar('lo.mx.' + k + '.' + t, t, k, x, y, w, h, { label, col }) });
@@ -34,6 +35,7 @@ function strip(r, p) {
     { pick: 'track.role', args: { t }, label: 'ROLE', opts: roles },
     // the MXA-88 desk (section 35): where it goes, its polarity
     { row: [{ pick: 'track.out', args: { t }, label: 'OUT', w: '2fr' }, B('track.phase', { t }, 'Ø INVERT', null, { col: 'amber', ink: 'ink' })] },
+    ...(ML().latOf(t) > 0 ? [{ text: 'LATENCY ' + ML().latMs(ML().latOf(t)) + (M.pdc !== false ? '' : ', PDC OFF'), col: 'g4' }] : []), // (section 62: when its inserts make it late)
   ]);
 }
 const wd = (/** @type {LoCell} */ c) => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c;
@@ -193,6 +195,8 @@ function master(r, p) {
     ...EQB().map(([k, l, nm]) => ({ bar: 'mix.eq', args: { band: k }, label: nm, col: 'g3', o: { min: 0, max: 127, def: k === 'cut' ? 0 : k === 'midF' ? 55 : 64, step: 1 } })),
     { head: 'LISTEN' },
     { row: [B('mix.mono', {}, 'MONO', null, { col: 'amber', ink: 'ink' }), B('mix.ab', { v: 0 }, 'MIX A', null, { col: 'select' }), B('mix.ab', { v: 1 }, 'MIX B', null, { col: 'select' }), B('mix.abForget', {}, '', 'del', { w: 30 })].map(wd) },
+    // (section 62) the delay compensation, and the output's latency
+    { row: [B('mix.pdc', {}, 'PDC', null, { col: 'select', w: 60 }), { label: 'LATENCY ' + ML().latMs(ML().latTotal()), col: 'g4', w: '3fr' }].map(wd) },
     { text: 'CORRELATION ' + (m && m.corr != null ? (m.corr >= 0 ? '+' : '') + m.corr.toFixed(2) : '--') + ' · SIDE ' + (m && m.mid > -99 && m.side != null ? Math.round(m.side - m.mid) + ' DB UNDER THE MID' : '--'), col: m && m.corr < 0 ? 'rec' : 'g4' },
   ]);
 }

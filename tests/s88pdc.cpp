@@ -1,0 +1,203 @@
+// PDC, the delay compensation (docs/STELLATE88.md section 62), and ramped knobs (1r):
+//   - two tracks playing the same note, one through a pure delay (INS_TEST_DELAY, a known latency) and its polarity
+//     turned: they cancel at the master, at a GROUP, and at a send's return (a GROUP's latency, its tracks' sends);
+//     with PDC off they do not;
+//   - a KEY: a NOISE GATE after the delay, keyed by another track, opens as that track is heard;
+//   - the host is told the delay (latencySamples: the PDC's and the limiter's lookahead);
+//   - the delay changed while it plays: the compensation crossfades (no step larger than the sine's own);
+//   - a USER program's knob stepped: its output ramps across the block, it does not jump.
+#include "../src/stellate88/Studio.h"
+#include "../src/stellate88/Insert.h"
+#include "../src/stellate88/Micro.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+using namespace s88;
+
+namespace {
+int failures = 0;
+void check(bool ok, const std::string& what) {
+    std::printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str());
+    if (!ok) ++failures;
+}
+constexpr double SR = 48000;
+constexpr int BLOCK = 256;
+constexpr int N = 1000; // the test insert's delay
+
+std::string hit(int s, int n, int l) { return "{\"s\":" + std::to_string(s) + ",\"n\":" + std::to_string(n) + ",\"l\":" + std::to_string(l) + ",\"v\":100}"; }
+// a sine, a note a bar (or two short notes: a key that comes and goes)
+std::string sineTrack(const char* name, int note, const std::string& extra = "", bool bursts = false) {
+    const std::string notes = bursts ? hit(0, note, 2) + "," + hit(8, note, 2) : hit(0, note, 16);
+    return std::string("{\"name\":\"") + name + "\"" + extra + ",\"mode\":0,\"level\":80,\"pan\":0,\"patch\":{\"algo\":11,\"filter\":0,\"level\":90,\"slop\":0,\"ops\":[{\"type\":\"OSC\",\"wave\":0" +
+           ",\"level\":100,\"env\":{\"a\":0,\"d\":100,\"s\":100,\"r\":0}}]}" + ",\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[" + notes + "]}]}";
+}
+std::string song(const std::vector<std::string>& tracks, const std::string& extra = "", const std::string& fx = "[{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}]") {
+    std::string t, pats;
+    for (size_t k = 0; k < tracks.size(); ++k) { t += (k ? "," : "") + tracks[k]; pats += (k ? ",0" : "0"); }
+    return "{\"v\":3,\"name\":\"T\",\"bpm\":120,\"swing\":50,\"key\":0,\"scale\":\"MINOR\",\"master\":80,\"tracks\":[" + t + "],\"scenes\":[{\"id\":\"s1\",\"name\":\"A\",\"pats\":[" + pats +
+           "]}],\"sections\":[{\"scene\":\"s1\",\"bars\":4}],\"fx\":" + fx + ",\"machine\":{\"dac\":\"CLEAN\"}" + extra + "}";
+}
+// a group with no insert, or one (its first slot made the test delay by `late`)
+const char* GROUPS = ",\"groups\":[{\"name\":\"G1\",\"level\":100,\"pan\":0,\"inserts\":[{\"type\":\"FILTER\",\"on\":0}]}]";
+
+struct Out { std::vector<float> L, R; std::vector<std::vector<float>> t; int latency = 0, total = 0; Status st; };
+
+// renders `secs` of the song with the slots named (track t's insert k, or GROUP g's: t = -1 - g) made the test delay
+struct Late { int t, k, n; };
+Out render(const std::string& js, double secs, const std::vector<Late>& late, bool pdc = true, int changeAt = -1, int changeTo = 0) {
+    Studio studio;
+    studio.prepare(SR, BLOCK);
+    if (!studio.setSong(js)) std::printf("bad song\n");
+    studio.setTransport(0, 0, 0, 100);
+    Engine& e = studio.engine();
+    e.pdcOn = pdc;
+    std::vector<float> L(BLOCK), R(BLOCK);
+    std::vector<std::vector<float>> tb(2 * numTracks, std::vector<float>(BLOCK));
+    float* to[2 * numTracks];
+    for (int c = 0; c < 2 * numTracks; ++c) to[c] = tb[size_t(c)].data();
+    e.process(L.data(), R.data(), to, BLOCK);
+    for (const Late& q : late) e.testLatency(q.t, q.k, q.n); // (the slots made the delay, in the song playing)
+    for (int b = 0; b < 3; ++b) { e.process(L.data(), R.data(), to, BLOCK); studio.idle(); }
+    e.command({ Command::Play });
+    Out o;
+    o.t.assign(numTracks, {});
+    const int blocks = int(secs * SR / BLOCK);
+    for (int b = 0; b < blocks; ++b) {
+        if (b == changeAt) for (const Late& q : late) e.testLatency(q.t, q.k, changeTo);
+        e.process(L.data(), R.data(), to, BLOCK);
+        if (b == 4) { o.latency = e.latencySamples(); o.total = e.pdcDelay(); }
+        o.L.insert(o.L.end(), L.begin(), L.end());
+        o.R.insert(o.R.end(), R.begin(), R.end());
+        for (int t = 0; t < numTracks; ++t) for (int i = 0; i < BLOCK; ++i) o.t[size_t(t)].push_back(tb[size_t(2 * t)][size_t(i)] + tb[size_t(2 * t + 1)][size_t(i)]);
+    }
+    o.st = e.status();
+    return o;
+}
+double rms(const std::vector<float>& x, size_t a = 0, size_t b = ~size_t(0)) {
+    b = std::min(b, x.size());
+    double s = 0;
+    for (size_t i = a; i < b; ++i) s += double(x[i]) * x[i];
+    return b > a ? std::sqrt(s / double(b - a)) : 0;
+}
+double db(double x) { return 20 * std::log10(x + 1e-12); }
+// the level that is left of the sum (from 0.5 s, the delays filled), against one track's own (dB)
+double cancelDb(const Out& o, int ref) { return db(rms(o.L, size_t(0.5 * SR))) - db(rms(o.t[size_t(ref)], size_t(0.5 * SR)) / 2); }
+size_t onset(const std::vector<float>& x, size_t from, float thr = 0.02f) {
+    for (size_t i = from; i < x.size(); ++i) if (std::fabs(x[i]) > thr) return i;
+    return x.size();
+}
+} // namespace
+
+int main() {
+    const std::string A = sineTrack("A", 45, ",\"phase\":1"), B = sineTrack("B", 45);
+    // ---------------------------------------------------------------- nothing late: the plain pair cancels as it is
+    {
+        const Out o = render(song({ A, B }), 1.5, {});
+        const double c = cancelDb(o, 1);
+        check(c < -100, "two tracks, one inverted, no latency: they cancel at the master (" + std::to_string(c) + " dB)");
+        check(o.total == 0 && o.st.pdcTrack[0] == 0, "no latency: the PDC adds none");
+    }
+    // ---------------------------------------------------------------- the master
+    {
+        const Out on = render(song({ A, B }), 1.5, { { 0, 0, N } });
+        const Out off = render(song({ A, B }), 1.5, { { 0, 0, N } }, false);
+        const double c = cancelDb(on, 1), d = cancelDb(off, 1);
+        check(c < -100, "track A " + std::to_string(N) + " samples late: B delayed to meet it, they cancel at the master (" + std::to_string(c) + " dB)");
+        check(d > -20, "with PDC off they do not (" + std::to_string(d) + " dB)");
+        check(on.st.pdcTrack[0] == N && on.st.pdcTrack[1] == 0 && on.total == N, "the status: A's latency " + std::to_string(on.st.pdcTrack[0]) + ", the PDC's " + std::to_string(on.total));
+        Studio ref;
+        ref.prepare(SR, BLOCK);
+        check(on.latency == N + ref.engine().latencySamples() && off.latency == ref.engine().latencySamples(),
+              "the host is told the PDC's delay and the limiter's lookahead (" + std::to_string(on.latency) + "; off: " + std::to_string(off.latency) + ")");
+        size_t o0 = onset(on.t[0], 0), o1 = onset(on.t[1], 0);
+        check(o0 == o1 && o0 > size_t(N), "each track's own output in time with the other (onsets " + std::to_string(o0) + ", " + std::to_string(o1) + ")");
+    }
+    // ---------------------------------------------------------------- a GROUP: the tracks into it
+    {
+        const Out on = render(song({ sineTrack("A", 45, ",\"phase\":1,\"out\":1"), sineTrack("B", 45, ",\"out\":1") }, GROUPS), 1.5, { { 0, 0, N } });
+        const double c = cancelDb(on, 1);
+        check(c < -100, "both into a GROUP, A late: they meet at the GROUP and cancel (" + std::to_string(c) + " dB)");
+    }
+    // ---------------------------------------------------------------- a GROUP late, a track beside it
+    {
+        const Out on = render(song({ sineTrack("A", 45, ",\"phase\":1,\"out\":1"), B }, GROUPS), 1.5, { { -1, 0, N } });
+        const double c = cancelDb(on, 1);
+        check(c < -100 && on.st.pdcGroup[0] == N, "a GROUP " + std::to_string(N) + " samples late, a track straight to the master: they cancel there (" + std::to_string(c) + " dB)");
+    }
+    // ---------------------------------------------------------------- the sends: a late track's, a late GROUP's tracks'
+    {
+        const char* ECHO = "[{\"type\":\"ECHO\",\"ret\":100,\"p\":[40,30,50,100]},{\"type\":\"OFF\"},{\"type\":\"OFF\"}]";
+        // (the strips at 0: what is heard is the sends alone, taken before the faders)
+        const std::string a = sineTrack("A", 45, ",\"phase\":1,\"level\":0,\"sends\":[80,0,0],\"sendPre\":[1,0,0]"), b = sineTrack("B", 45, ",\"level\":0,\"sends\":[80,0,0],\"sendPre\":[1,0,0]");
+        auto fix = [](std::string s) { const size_t k = s.find(",\"level\":80"); return k == std::string::npos ? s : s.erase(k, 11); };
+        const Out on = render(song({ fix(a), fix(b) }, "", ECHO), 2, { { 0, 0, N } });
+        const Out off = render(song({ fix(a), fix(b) }, "", ECHO), 2, { { 0, 0, N } }, false);
+        const double c = db(rms(on.L, size_t(0.5 * SR))), d = db(rms(off.L, size_t(0.5 * SR)));
+        check(c < -100 && d > -40, "two sends into an ECHO, one late: they cancel at its return (" + std::to_string(c) + " dB; off: " + std::to_string(d) + " dB)");
+        const std::string ga = fix(sineTrack("A", 45, ",\"phase\":1,\"out\":1,\"level\":0,\"sends\":[80,0,0],\"sendPre\":[1,0,0]"));
+        const Out g = render(song({ ga, fix(b) }, GROUPS, ECHO), 2, { { -1, 0, N } });
+        const double e = db(rms(g.L, size_t(0.5 * SR)));
+        check(e < -100, "a GROUP late, its track's send held to meet the other track's at the return (" + std::to_string(e) + " dB)");
+    }
+    // ---------------------------------------------------------------- a KEY: the gate opens as the key is heard
+    {
+        const std::string K = sineTrack("KEY", 57, "", true);
+        const std::string G = sineTrack("GATED", 45, ",\"inserts\":[{\"type\":\"FILTER\",\"on\":0},{\"type\":\"NOISE GATE\",\"p\":[40,100,0,0],\"key\":0}]");
+        const Out on = render(song({ K, G }), 2, { { 1, 0, N } });
+        const Out off = render(song({ K, G }), 2, { { 1, 0, N } }, false);
+        const size_t from = size_t(0.6 * SR); // (the second burst, half a bar in)
+        const long kOn = long(onset(on.t[0], from)), gOn = long(onset(on.t[1], from));
+        const long kOff = long(onset(off.t[0], from)), gOff = long(onset(off.t[1], from));
+        check(std::labs(gOn - kOn) < 48, "a NOISE GATE after the delay, keyed by another track: it opens as the key is heard (" + std::to_string(gOn - kOn) + " samples apart)");
+        check(std::labs(gOff - kOff) < 48, "with PDC off nothing waits: the key and the gate as they come (" + std::to_string(gOff - kOff) + " samples apart)");
+        // (the gate's own track, held N late by the delay before it, against where its key would have it)
+        const size_t gate0 = onset(off.t[1], from);
+        check(on.t[1].size() > gate0 && long(onset(on.t[1], from)) - long(gate0) >= N - 48, "the gate's opening moved with its input, " + std::to_string(N) + " samples");
+    }
+    // ---------------------------------------------------------------- the delay changed while it plays: no click
+    {
+        const Out o = render(song({ sineTrack("A", 45), sineTrack("B", 45) }), 1.5, { { 0, 0, N } }, true, int(0.7 * SR / BLOCK), 300);
+        float worst = 0, still = 0;
+        const size_t at = size_t(int(0.7 * SR / BLOCK) * BLOCK);
+        for (size_t i = size_t(0.4 * SR); i < at - 2000; ++i) still = std::max(still, std::fabs(o.t[1][i] - o.t[1][i - 1]));
+        for (size_t i = at - 10; i < at + 4 * PDC_FADE; ++i) worst = std::max(worst, std::fabs(o.t[1][i] - o.t[1][i - 1]));
+        check(worst < still * 2 + 0.004f, "A's delay from " + std::to_string(N) + " to 300 while B plays: B's compensation crossfades (largest step " + std::to_string(worst) + ", the sine's own " + std::to_string(still) + ")");
+        check(o.st.pdcTotal == 300, "and the PDC follows it (" + std::to_string(o.st.pdcTotal) + ")");
+    }
+    // ---------------------------------------------------------------- a USER knob stepped: a ramp, not a step
+    {
+        Song song;
+        song.micro.push_back(mc::fromJson(Json::parse("{\"mc\":1,\"code\":[[\"BK\",0,0,0],[\"BK\",1,0,0]]}"))); // (out: K1 as it is)
+        InsertSlot s;
+        s.type = INS_USER; s.prog = 0; s.mix = 100; s.p[0] = 20;
+        InsertProc ip;
+        ip.prepare(SR);
+        ip.provisionMicro(s, song);
+        Clock clk;
+        std::vector<float> L(BLOCK), R(BLOCK);
+        for (int b = 0; b < 200; ++b) { std::fill(L.begin(), L.end(), 0.f); std::fill(R.begin(), R.end(), 0.f); ip.process(s, L.data(), R.data(), BLOCK, clk, 1); }
+        const float before = L[BLOCK - 1];
+        s.p[0] = 80;
+        std::fill(L.begin(), L.end(), 0.f); std::fill(R.begin(), R.end(), 0.f);
+        ip.process(s, L.data(), R.data(), BLOCK, clk, 1);
+        float step = std::fabs(L[0] - before);
+        for (int i = 1; i < BLOCK; ++i) step = std::max(step, std::fabs(L[size_t(i)] - L[size_t(i - 1)]));
+        check(std::fabs(before - 0.2f) < 1e-3f && std::fabs(L[BLOCK - 1] - 0.8f) < 1e-3f && step < 0.6f / float(BLOCK / mc::CHUNK) + 1e-3f,
+              "a USER knob from 20 to 80 in one block: it glides there a chunk at a time (largest step " + std::to_string(step) + ", not 0.6)");
+        // and held still after it, a block is what one held there all along plays, sample for sample
+        InsertSlot h = s;
+        InsertProc hp;
+        hp.prepare(SR);
+        hp.provisionMicro(h, song);
+        std::vector<float> HL(BLOCK), HR(BLOCK);
+        for (int b = 0; b < 202; ++b) { std::fill(HL.begin(), HL.end(), 0.f); std::fill(HR.begin(), HR.end(), 0.f); hp.process(h, HL.data(), HR.data(), BLOCK, clk, 1); }
+        std::fill(L.begin(), L.end(), 0.f); std::fill(R.begin(), R.end(), 0.f);
+        ip.process(s, L.data(), R.data(), BLOCK, clk, 1);
+        check(L == HL, "a knob held still after its glide: the same samples as one held there all along");
+    }
+    std::printf(failures ? "\n%d FAILED\n" : "\nALL PASSED\n", failures);
+    return failures ? 1 : 0;
+}

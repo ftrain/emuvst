@@ -62,6 +62,8 @@ public:
         double sps = 1;       // samples a sixteenth
         int n = 0;
         double sr = 48000;
+        double late16 = 0;    // (section 62) how late the input is against the song, in sixteenths: the output's delay
+                              // (PDC), so what is played to what is heard is written where it was heard
     };
     // a loop told what to do (the audio thread, at a block's start). playing: the transport; canFree: it is stopped and
     // the tempo is ours to set (no host clock leads). Returns true when the transport should start (REC while stopped)

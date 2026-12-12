@@ -31,6 +31,12 @@ const mixOf = s => /** @type {MixSettings} */ (Object.assign(M.MIX_DEFAULTS ? M.
 // the engine's MXA-88 status (M.status.mix), for a track or the master
 const mixStat = (/** @type {string} */ k, /** @type {number | null | undefined} */ t) => { const m = M.status && M.status.mix; if (!m || m[k] == null) return null; return t == null ? m[k] : m[k][t]; };
 const dbf = (/** @type {number} */ v) => (v > 0 ? '+' : '') + (Math.round(v * 10) / 10).toFixed(1);
+// ---- PDC (section 62): a latency in samples as the screen says it (ms); a track's (its pads and inserts), a GROUP's,
+// and the output's whole (the PDC's delay and the limiter's lookahead: what the host is told)
+const latMs = (/** @type {number} */ n) => { const p = mixStat('pdc'), ms = (n || 0) / ((p && p.rate) || M.sampleRate()) * 1000; return (ms < 10 ? ms.toFixed(1) : String(Math.round(ms))) + ' MS'; };
+const latOf = (/** @type {number} */ t) => { const p = mixStat('pdc'); return p && p.tracks ? p.tracks[t] | 0 : 0; };
+const latGroup = (/** @type {number} */ g) => { const p = mixStat('pdc'); return p && p.groups ? p.groups[g] | 0 : 0; };
+const latTotal = () => mixStat('latency') | 0;
 // song.mix's values: [key, label, short, tip, fmt]; and its switches
 /** @type {[string, string, string, string, (v: number) => string][]} */
 const MIXV = [
@@ -288,5 +294,5 @@ function mixCols(s) {
 }
 A.mixCols = () => mixCols(M.song);
 // what a surface reads to draw the page
-A.mixLo = { mixCols, COL, SHORT, tg, S, ROLES, ROLE_SHORT, mixOf, mixStat, dbf, ib, full };
+A.mixLo = { mixCols, COL, SHORT, tg, S, ROLES, ROLE_SHORT, mixOf, mixStat, dbf, ib, full, latMs, latOf, latGroup, latTotal };
 })();

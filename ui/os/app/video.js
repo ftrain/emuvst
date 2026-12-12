@@ -495,7 +495,8 @@ vid.cueEdge = (s, ch, pos) => {
 };
 // ======================================================================= each tick: the song's values into the chip
 const playing = () => !!(M.status && M.status.transport && M.status.transport.playing) || !!(M.transport && M.transport.playing);
-const posNow = () => (M.status && M.status.transport && M.status.transport.posSteps) || (M.transport && M.transport.posSteps) || 0;
+// (section 62: the picture where the sound is, the PDC's delay behind the transport)
+const posNow = () => { const p = (M.status && M.status.transport && M.status.transport.posSteps) || (M.transport && M.transport.posSteps) || 0, l = M.lateSteps ? M.lateSteps() : 0; return l > 0 && p > 0 ? Math.max(0, p - l) : p; };
 vid.playing = playing;
 vid.pos = posNow;
 // PULSE now (0..64): a swell on each pulse, up in a fifth of it and down over the rest, eased; the pulses spread to

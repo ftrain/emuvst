@@ -18,7 +18,7 @@ let STRIP = 48;
 const STRIP_MIN = 48, STRIP_MAX = 120, STRIP_READ = 60; // (STRIP_READ: the narrowest a strip's ROLE and OUT read at, ROLE as ROLE_TINY)
 // a narrow strip's ROLE, as a desk's scribble strip shortens it
 const ROLE_TINY = { AUTO: 'AUTO', DRUMS: 'DRM', BASS: 'BASS', LEAD: 'LEAD', VOICE: 'VOX', PAD: 'PAD', KEYS: 'KEYS', OTHER: 'OTH' };
-const App = window.S88App, { tg, S, ROLES, ROLE_SHORT, mixOf, mixStat, dbf, ib, full , COL, SHORT, mixCols } = App.mixLo; // (os/app/mix.js)
+const App = window.S88App, { tg, S, ROLES, ROLE_SHORT, mixOf, mixStat, dbf, ib, full , COL, SHORT, mixCols, latMs, latOf, latTotal } = App.mixLo; // (os/app/mix.js)
 V.insCol = type => COL[type] || 'g8';
 V.insShort = (type, w) => G.tw(type, 'small') <= w ? type : SHORT[type] || type;
 /** @type {ScrollbarHandle | null} */
@@ -162,7 +162,11 @@ function strip(t, i, x, y, w, h) {
   const dac = D.trackDac(M.song, t), own = !!(t.dac && t.dac !== 'SONG');
   if (!V.MIX_STRIP.compact) { stage('mx.st.dac' + i, x + 1, yy, w - 2, 'DAC', w >= 70 ? dac : dac.slice(0, 3));
     K.region(x + 1, yy, w - 2, CAP, { id: 'mx.dac' + i, tip: 'The voices come in through the converter: ' + dac + (own ? ', the track\'s own' : ', the song\'s') + ' (on VOICE)' }); yy += CAP; }
-  stage('mx.st.ins' + i, x + 1, yy, w - 2, 'INSERTS'); yy += CAP;
+  // (section 62) its latency at the rule's end, when its inserts make it late
+  const lat = latOf(i);
+  stage('mx.st.ins' + i, x + 1, yy, w - 2, 'INSERTS', lat > 0 ? latMs(lat) : undefined);
+  if (lat > 0) K.region(x + 1, yy, w - 2, CAP, { id: 'mx.lat' + i, tip: 'Latency ' + latMs(lat) + (M.pdc !== false ? ': the others wait for it' : ': PDC off, it plays late') });
+  yy += CAP;
   // the three insert slots: the type's colour and short name, or an empty + slot
   const list = V.inserts(t);
   for (let k = 0; k < 3; ++k) {
@@ -282,6 +286,11 @@ function masterStrip(x, y, w, h) {
   K.slider('mx.tape', ix, row(), iw, RH, C.bind('mix.tape', {}, { label: 'TAPE', inside: true, col: 't1' }));
   stage('mx.ms.dac', x + 1, yy, w - 2, 'DAC'); yy += CAP;
   { const ry = row(); K.button('mx.dith', ix, ry, bt, RH, { cmd: 'mix.dither', font: 'small', col: 'select' }); K.field('mx.bits', ix + bt + V.BAR_GAP, ry, rest, RH, Object.assign(C.bind('mix.bits'), { label: undefined, fmt: (/** @type {number} */ v) => v + ' BITS' })); }
+  // (section 62) the delay compensation, and the output's latency: the PDC's delay and the limiter's lookahead
+  stage('mx.ms.pdc', x + 1, yy, w - 2, 'LATENCY'); yy += CAP;
+  { const ry = row(); K.button('mx.pdc', ix, ry, bt, RH, { cmd: 'mix.pdc', font: 'small', col: 'select', icon: null, label: 'PDC' });
+    G.well(ix + bt + V.BAR_GAP, ry, rest, RH, 'lcd'); K.label('mx.latv', ix + bt + V.BAR_GAP + 3, ry + RH / 2, rest - 6, latMs(latTotal()), 'lcdText', 'small', 'right');
+    K.region(ix + bt + V.BAR_GAP, ry, rest, RH, { id: 'mx.lat', tip: 'Output latency: the inserts\' compensation and the limiter\'s look-ahead' }); }
   stage('mx.ms.out', x + 1, yy, w - 2, 'OUT', 'GR'); yy += CAP;
   // the output's meter and the limiter's gain reduction (0 to 12 dB, down from the top), as tall as the strip has room
   const mh = y + h - 4 - yy, segs = Math.max(4, Math.floor((mh - 2) / 4)), mw = iw - 22;

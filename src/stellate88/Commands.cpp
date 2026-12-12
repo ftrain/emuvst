@@ -138,12 +138,14 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
             if (o.has("follow")) eng->follow = o["follow"].num() != 0;
             if (o.has("syncToHost")) eng->syncToHost = o["syncToHost"].num() != 0;
             if (o.has("selected")) eng->selected = std::clamp(o["selected"].integer(0), 0, numTracks - 1);
+            if (o.has("pdc")) eng->pdcOn = o["pdc"].num() != 0; // (section 62: the delay compensation, a listen)
 
         }
         Json r = Json::object();
         r.set("follow", eng->follow.load());
         r.set("syncToHost", eng->syncToHost.load());
         r.set("selected", eng->selected.load());
+        r.set("pdc", eng->pdcOn.load());
         r.set("mode", mode == 1 ? "SONG" : "PATTERN");
         r.set("rec", rec != 0);
         r.set("metro", metro != 0);

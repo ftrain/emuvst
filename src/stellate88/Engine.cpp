@@ -74,6 +74,17 @@ void Engine::prepare(double rate, int block) {
     keyPadBuf.assign(size_t(numTracks * 8 * maxBlock), 0.f);
     keyScratch.assign(size_t(2 * maxBlock), 0.f);
     ownKey.assign(size_t(maxBlock), 0.f);
+    pdcSendBuf.assign(size_t(numGroups * numFx * 2 * maxBlock), 0.f); // ---- PDC (section 62)
+    pdcKeyBuf.assign(size_t(2 * maxBlock), 0.f);
+    {
+        auto clear = [](PdcSlot& q) { if (PdcLine* l = q.get()) l->reset(); };
+        for (auto& q : pdcTrack) clear(q);
+        for (auto& q : pdcGroup) clear(q);
+        for (auto& r : pdcGroupSend) for (auto& q : r) clear(q);
+        for (auto& r : pdcKey) for (auto& q : r) clear(q);
+        for (auto& r : pdcPad) for (auto& q : r) clear(q);
+        clear(pdcLoop);
+    }
     loopBuf.assign(size_t(2 * maxBlock), 0.f); // ---- THE LOOPER (section 60): its loops' buffers are the studio's
     looper.reset();
     for (auto& g : groupIns) for (auto& f : g) f.prepare(sr, true, true, true);
@@ -106,11 +117,66 @@ void Engine::setSnapshot(std::unique_ptr<Snapshot> s) {
     // a DRUMS track's pads' inserts: every kit it may play (its own and its programs')
     if (s) for (int t = 0; t < std::min(numTracks, s->song.nTracks); ++t) {
         const auto& tr = s->song.tracks[size_t(t)];
-        auto padsOf = [&](const std::vector<Patch>& kit) { for (int p = 0; p < std::min(8, int(kit.size())); ++p) { padIns[t][p].provisionPack(kit[size_t(p)].strip.insert.type); padIns[t][p].provisionMicro(kit[size_t(p)].strip.insert, s->song); } };
+        auto padsOf = [&](const std::vector<Patch>& kit) { for (int p = 0; p < std::min(8, int(kit.size())); ++p) { padIns[t][p].provisionPack(kit[size_t(p)].strip.insert.type); padIns[t][p].provisionMicro(kit[size_t(p)].strip.insert, s->song); padIns[t][p].provisionTest(kit[size_t(p)].strip.insert.type); } };
         padsOf(tr.kit);
         for (const auto& pr : tr.progs) padsOf(pr.kit);
     }
+    // ---- PDC (section 62): the lines a song with latency needs, made here the first time one asks (then kept)
+    if (s) {
+        for (int t = 0; t < std::min(numTracks, s->song.nTracks); ++t) {
+            for (int k = 0; k < std::min(maxInserts, s->song.tracks[size_t(t)].nInserts); ++k) inserts[t][k].provisionTest(s->song.tracks[size_t(t)].inserts[size_t(k)].type);
+        }
+        for (int g = 0; g < std::min(numGroups, s->song.nGroups); ++g)
+            for (int k = 0; k < std::min(maxInserts, s->song.groups[size_t(g)].nInserts); ++k) groupIns[g][k].provisionTest(s->song.groups[size_t(g)].inserts[size_t(k)].type);
+        if (pdcSong(s->song)) pdcProvision(s->song);
+    }
     delete pending.exchange(s.release());
+}
+
+void Engine::testLatency(int t, int k, int samples) {
+    if (cur == nullptr || k < 0 || k >= maxInserts) return;
+    Song& S = cur->song;
+    if (t >= numTracks || -1 - t >= numGroups) return;
+    InsertSlot& s = t >= 0 ? S.tracks[size_t(t)].inserts[size_t(k)] : S.groups[size_t(-1 - t)].inserts[size_t(k)];
+    int& nIns = t >= 0 ? S.tracks[size_t(t)].nInserts : S.groups[size_t(-1 - t)].nInserts;
+    s.type = INS_TEST_DELAY; s.on = 1; s.mix = 100; s.p[0] = float(samples);
+    nIns = std::max(nIns, k + 1);
+    (t >= 0 ? inserts[t][k] : groupIns[-1 - t][k]).provisionTest(INS_TEST_DELAY);
+    if (pdcSong(S)) pdcProvision(S);
+}
+
+bool Engine::pdcSong(const Song& S) const {
+    for (int t = 0; t < std::min(numTracks, S.nTracks); ++t) {
+        const Track& tr = S.tracks[size_t(t)];
+        for (int k = 0; k < std::min(maxInserts, tr.nInserts); ++k) if (insertLatency(tr.inserts[size_t(k)], S) > 0) return true;
+        auto kitLate = [&](const std::vector<Patch>& kit) { for (const Patch& p : kit) if (insertLatency(p.strip.insert, S) > 0) return true; return false; };
+        if (kitLate(tr.kit)) return true;
+        for (const auto& pr : tr.progs) if (kitLate(pr.kit)) return true;
+    }
+    for (int g = 0; g < std::min(numGroups, S.nGroups); ++g)
+        for (int k = 0; k < std::min(maxInserts, S.groups[size_t(g)].nInserts); ++k) if (insertLatency(S.groups[size_t(g)].inserts[size_t(k)], S) > 0) return true;
+    return false;
+}
+
+// (the message thread) every track's and GROUP's line, the GROUPs' sends', each keyed slot's, a DRUMS track's kit's
+// when a pad of it has latency; the loops' last (the audio thread runs the plan once that one is there)
+void Engine::pdcProvision(const Song& S) {
+    for (auto& q : pdcTrack) q.make(2);
+    for (auto& q : pdcGroup) q.make(2);
+    for (auto& r : pdcGroupSend) for (auto& q : r) q.make(2);
+    auto keyed = [](const InsertSlot& s) { return (insertKeyed(s.type) || s.type == INS_VOCODER) && s.key >= 0; };
+    for (int t = 0; t < std::min(numTracks, S.nTracks); ++t) {
+        const Track& tr = S.tracks[size_t(t)];
+        for (int k = 0; k < std::min(maxInserts, tr.nInserts); ++k) if (keyed(tr.inserts[size_t(k)])) pdcKey[t][k].make(1);
+        bool late = false;
+        auto kitLate = [&](const std::vector<Patch>& kit) { for (const Patch& p : kit) late = late || insertLatency(p.strip.insert, S) > 0; };
+        kitLate(tr.kit);
+        for (const auto& pr : tr.progs) kitLate(pr.kit);
+        if (late) for (auto& q : pdcPad[t]) q.make(2);
+    }
+    for (int g = 0; g < std::min(numGroups, S.nGroups); ++g)
+        for (int k = 0; k < std::min(maxInserts, S.groups[size_t(g)].nInserts); ++k) if (keyed(S.groups[size_t(g)].inserts[size_t(k)])) pdcKey[numTracks + g][k].make(1);
+    pdcLoop.make(2);
 }
 
 void Engine::collectGarbage() {

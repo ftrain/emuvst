@@ -438,6 +438,8 @@ interface MixParts {
   dbf(v: number): string;
   ib<X extends object = {}>(id: string, args: CommandArgs, get: () => number, extra?: X): InsertBinding & X;
   full(c: CommandCtx, t: number): boolean;
+  /** PDC (section 62): samples as ms ("2.7 MS"); a track's latency, a GROUP's, the output's whole (samples) */
+  latMs(n: number): string; latOf(t: number): number; latGroup(g: number): number; latTotal(): number;
 }
 
 // ======================================================================= table.js: TABLE

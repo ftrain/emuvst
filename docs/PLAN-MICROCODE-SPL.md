@@ -42,7 +42,7 @@ In flight: phase 1's inserts, phase 2's small presets and phase 3's EMIT.
 | 1o | The library: the useful pieces of a mature DSP library ported by technique (any-order Butterworth and elliptic, crossovers, VA ladders, FDN reverbs, ambisonics, look-ahead dynamics) as blocks and factory designs | 1k-1m | L |
 | 1p | Events in audio programs: notes, MPE (pressure, slide, bend) and the KEY as typed, sample-accurate inputs; a program may allocate its own voices, so one design is a whole instrument (voice and note microcode joined) | an event input, a voice-allocator block | L |
 | 1q | Any rate per region: x2, x4, x8 up and /2, /4 down around a region, filters inserted (BUP/BDOWN generalised), priced by the rate | 1k | M |
-| 1r | Ramped knobs: a knob's change glides over the chunk or N samples (no zipper), in microcode and in the engine's parameters | none | S |
+| 1r | Ramped knobs: a knob's change glides over the chunk or N samples (no zipper), in microcode and in the engine's parameters. *Done 2026-12-12: spec 62.3* | none | S |
 | 1s | A design exported as standalone C++ (and from it a plugin build), after 1n | 1n | L |
 
 Stay native: HALL, PLATE, ROOM, SHIMMER, SPRING, VOCODER, REVERSE. They need more delay memory and FFT than the
@@ -114,7 +114,7 @@ feedback at scale. Revisit after 1d and 1f.
 2. Next: 2b, 3b-3d, 4a, 5a, 5b, 1c.
 3. Then the new ops in one batch: 1d, 1e, 1f, 4c, 3e; 1h alongside (running).
 3b. Then the frame ops: 1i (FFT), then 1j (convolution), which reuses 1i's FFT.
-3c. Engine, now: per-track delay compensation (the FFT ops' frame latency, the CONVOLVER, any insert that reports latency). 1r beside it.
+3c. Engine, now: per-track delay compensation (the FFT ops' frame latency, the CONVOLVER, any insert that reports latency). 1r beside it. *Done 2026-12-12: spec 62; a USER program's latency waits on `Prog::latency` (Insert.cpp `microLatency`)*
 3d. Then 1k (per-sample regions) once 1h/1i/1j are merged; 1m beside it; 1l with 5d2; 1n; 1o last.
 4. Then what they unlock: the filter library, the drives, the wavetable kinds, ARP, 4d, 6a-6b.
 5. Last, behind SPL's speed: 5d, then 5d2 (SPL as the one language for sound and logic), then 5e.

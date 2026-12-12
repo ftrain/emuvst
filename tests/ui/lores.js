@@ -576,6 +576,21 @@ module.exports = (H, assert) => {
     });
     while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
   };
+  // PDC (section 62): a late track's LATENCY on STRIP, the output's and the PDC switch on MASTER
+  T['lo-res: MIX: LATENCY on the strip and the master, PDC by touch (62)'] = async () => {
+    try {
+      H.frames(1); const mix0 = M.status.mix, n = M.song.tracks.length;
+      H.statusPatch = { mix: Object.assign({}, mix0, { latency: 1063, pdc: { on: true, total: 1000, tracks: Array.from({ length: n }, (_, t) => t === 0 ? 1000 : 0), groups: [0, 0], rate: 48000 } }) };
+      await lores(async () => {
+        V.selectTrack(0); tapId('lo.tab.mix'); view('mix', 'strip'); LO.scrollBy('lo.mx.st', 2000); H.frames(1); // (its last row)
+        assert(H.texts.some(x => x.s === 'LATENCY 21 MS'), 'the late track\'s strip says it: ' + H.texts.map(x => x.s).filter(x => /LAT|OUT/.test(x)).join('|'));
+        V.selectTrack(1); LO.scrollBy('lo.mx.st', 2000); H.frames(1); assert(!H.texts.some(x => /^LATENCY/.test(x.s)), 'a track with none says nothing');
+        view('mix', 'master'); LO.scrollBy('lo.mx.ms', 4000); H.frames(1); assert(H.texts.some(x => x.s === 'LATENCY 22 MS'), 'MASTER: the output\'s');
+        const pd = K.hits.find(h => h.cmd === 'mix.pdc'); assert(pd, 'a PDC switch'); tap(...H.center(pd)); assert.strictEqual(M.pdc, false, 'off by a finger');
+        tap(...H.center(K.hits.find(h => h.cmd === 'mix.pdc'))); assert.strictEqual(M.pdc, true, 'and on');
+      });
+    } finally { H.statusPatch = undefined; M.pdc = true; }
+  };
   // the effects pack (37): a VOCODER's KEY picked by a finger
   T['lo-res: MIX: a VOCODER\'s KEY by touch (37)'] = async () => {
     const I = t => V.inserts(M.song.tracks[t]), a = 1, saved = M.songJSON ? M.songJSON() : JSON.stringify(M.song);

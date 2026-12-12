@@ -1340,6 +1340,21 @@ module.exports = (H, assert) => {
     while (window.S88Doc.canUndo() && json() !== saved) V.undo(); assert.strictEqual(json(), saved, 'back to the start');
   };
   // the MULTIMODE insert (section 50): any type of the library on a whole track, its MODE the type, by group
+  // PDC (section 62): the engine's latencies, as the status says them (samples), read in ms on the strips and the master
+  T['mix: PDC: a late track\'s LATENCY on its strip, the output\'s on the master, the PDC switch'] = async () => {
+    try {
+      H.page('mix'); const mix0 = M.status.mix, n = M.song.tracks.length;
+      H.statusPatch = { mix: Object.assign({}, mix0, { latency: 1063, pdc: { on: true, total: 1000, tracks: Array.from({ length: n }, (_, t) => t === 0 ? 1000 : 0), groups: [0, 0], rate: 48000 } }) };
+      H.frames(2);
+      const lt = H.hit('mx.lat0'); assert(lt && /Latency 21 MS/.test(lt.tip), 'the late strip says its latency: ' + (lt && lt.tip));
+      assert(!H.hit('mx.lat1'), 'a strip with none says nothing');
+      { K.overlaps.clear(); K.overlapCheck(); const ov = [...K.overlaps]; assert.strictEqual(ov.length, 0, 'nothing overlaps: ' + ov.slice(0, 3).join('; ')); }
+      assert(H.texts.some(x => x.s === '21 MS'), 'its 21 MS at the INSERTS rule');
+      assert(H.hit('mx.lat') && H.texts.some(x => x.s === '22 MS'), 'the master: the output\'s 1063 samples, 22 MS');
+      assert(M.pdc !== false, 'PDC on to begin with'); H.clickId('mx.pdc'); assert.strictEqual(M.pdc, false, 'PDC off'); H.clickId('mx.pdc'); assert.strictEqual(M.pdc, true, 'and on');
+      assert.strictEqual(V.errors.length, 0, V.errors.slice(0, 2).join('\n'));
+    } finally { H.statusPatch = undefined; M.pdc = true; closeAll(); }
+  };
   T['mix: a MULTIMODE insert\'s MODE: the filter types, by group'] = async () => {
     const saved = json(), t = trackOfMode(0); keys(t); while (V.inserts(M.song.tracks[t]).length) C.exec('insert.remove', { t, slot: 0 });
     C.exec('insert.add', { t, type: 'MULTIMODE' }); H.page('mix'); U.mix.slot = 0; H.frames(2);

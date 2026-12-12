@@ -80,6 +80,8 @@ enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRU
                   // MULTIMODE (section 50): any type of the ISD-88's filter library on a track (its `mode` the type, LOW 12 first)
                   INS_MULTIMODE,
                   INS_COUNT };
+// (tests only: a pure delay of round(P1) samples, reported as its latency (section 62). No name, so no song can ask for it)
+constexpr int INS_TEST_DELAY = INS_COUNT + 1;
 // an insert that runs a send slot's program (HALL .. PHASER: FxSlotProc, its MIX the dry and wet): its FxType, else FX_OFF
 int insertSendFx(int insType);
 // an insert that runs one of the pack's send-capable programs (SPRING, HARMONIZER, ROTARY, SPACE, RESONATOR): its FxType
