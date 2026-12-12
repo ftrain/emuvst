@@ -1166,6 +1166,15 @@ std::string Studio::statusJson(bool withTape) const {
         o += ",\"glue\":["; num(std::round(m.glueGr[0] * 100) / 100); o += ','; num(std::round(m.glueGr[1] * 100) / 100); o += ','; num(std::round(m.glueGr[2] * 100) / 100);
         o += "],\"tape\":"; num(std::round(m.tapeDb * 10) / 10);
         o += ",\"latency\":"; num(eng->latencySamples());
+        // ---- PDC (section 69): on, the delay it adds now, each track's and GROUP's latency (samples), the rate
+        o += ",\"pdc\":{\"on\":"; o += s.pdcOn ? "true" : "false";
+        o += ",\"total\":"; num(s.pdcTotal);
+        o += ",\"tracks\":[";
+        for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.pdcTrack[t]); }
+        o += "],\"groups\":[";
+        for (int g = 0; g < numGroups; ++g) { if (g) o += ','; num(s.pdcGroup[g]); }
+        o += "],\"rate\":"; num(eng->sampleRate());
+        o += '}';
         // ---- the MXA-88 desk (section 35): the phase meter, each strip's dynamics, the groups', the pad strips' meters
         o += ",\"corr\":"; num(std::round(m.corr * 100) / 100);
         o += ",\"mid\":"; num(std::round(m.midDb * 10) / 10);

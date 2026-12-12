@@ -211,7 +211,7 @@ void Looper::process(const Ctx& c, const float* inL, const float* inR, float* co
         for (int i = 0; i < c.n; ++i) {
             const float xl = inL != nullptr ? inL[i] : 0.f, xr = inR != nullptr ? inR[i] : xl;
             if (i == edge) { // ---- the bar line: what waits for it
-                if (l.state == LP_ARMED) { l.state = LP_REC; l.start16 = edgeAt; l.len = 0; l.pend = l.oneBar ? LP_PLAY : -1; l.oneBar = false; }
+                if (l.state == LP_ARMED) { l.state = LP_REC; l.start16 = edgeAt - c.late16; l.len = 0; l.pend = l.oneBar ? LP_PLAY : -1; l.oneBar = false; }
                 else if (l.state == LP_REC && !l.free) { if (l.pend >= 0) endRec(l, l.len, edgeAt - l.start16, l.pend); }
                 else if (l.pend >= 0 && (l.state == LP_PLAY || l.state == LP_DUB || l.state == LP_STOP)) {
                     const int to = l.pend;
@@ -252,7 +252,14 @@ void Looper::process(const Ctx& c, const float* inL, const float* inR, float* co
             oR[i] += vr * l.level;
             pk = std::max(pk, std::max(std::fabs(vl), std::fabs(vr)) * l.level);
             if (l.state == LP_DUB) { // ---- the layer: the frame under it faded, the input added (its old value kept for UNDO)
-                const long w = fr < 0.5f ? f0 : f1;
+                long w = fr < 0.5f ? f0 : f1;
+                if (c.late16 > 0) { // (the input as late as the output: written where it was heard)
+                    double qw = std::fmod(p - c.late16 - l.start16, l.steps);
+                    if (qw < 0) qw += l.steps;
+                    double fw = qw / l.steps * double(l.len);
+                    if (l.rev) { fw = double(l.len - 1) - fw; if (fw < 0) fw += double(l.len); }
+                    w = std::clamp(long(std::lround(fw)), 0L, l.len - 1);
+                }
                 if (!bit(l.touched, w)) { l.undo[2 * w] = l.buf[2 * w]; l.undo[2 * w + 1] = l.buf[2 * w + 1]; setBit(l.touched, w); }
                 l.buf[2 * w] = q16(f16(l.buf[2 * w]) * l.fade + xl);
                 l.buf[2 * w + 1] = q16(f16(l.buf[2 * w + 1]) * l.fade + xr);

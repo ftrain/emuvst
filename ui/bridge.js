@@ -20,7 +20,7 @@
 //   transport({mode: 'PATTERN'|'SONG', rec, metro, quant}) -> true
 //   fill(bool)   modWheel(0..1)   select(t)
 //   monitor({mono}) -> {mono}         MONO (section 35): the master folded to mono where it leaves, a listen (not the song's)
-//   settings({follow, syncToHost, selected}?) -> {follow, syncToHost, selected, mode, rec, metro, quant, maxTracks, plugin, wrapper}
+//   settings({follow, syncToHost, selected, pdc}?) -> {follow, syncToHost, selected, pdc, mode, rec, metro, quant, maxTracks, plugin, wrapper}
 //   midiOut({clock, offsets}?) -> {clock, offsets}   MIDI out (section 60): the ports the clock goes to (bit p-1 port p) and
 //                                    each port's offset in ms (the plugin delays by it; a browser times by its own)
 //   cpu() -> {ready, seconds, blockMs, blocks, late, total, peak, voices[], inserts[], strips, groups, sends, master,   MEMORY's CPU (Prof.h):
@@ -159,7 +159,8 @@
 //       bands: [n][5] dB (SUB <120, LOW 120-500, MID 500-2k, PRESENCE 2k-6k, AIR >6k; -100 silent), role: [n] M.ROLES name
 //       (resolved, never AUTO), comp: [n] drive/resonance compensation dB, lufsM, lufsS, lufsI (momentary, short-term,
 //       integrated since play), truePeak (dBTP, held 3 s), limiter (dB), glue: [3] (dB per band), tape (saturation,
-//       dB under the signal), latency (samples),
+//       dB under the signal), latency (samples: the PDC's delay and the limiter's lookahead, as the host is told),
+//       pdc: {on, total (the delay the PDC adds now), tracks: [n], groups: [2] (each one's latency), rate} (samples; section 69),
 //       the MXA-88 desk (section 35): corr (the output's phase correlation, -1..+1), mid, side (dB), masterEq (the
 //       master EQ working), dyn: [n] (each strip's dynamics now, dB of reduction), groups: [{peak, dyn}] (the two
 //       GROUPs' meters), pads: [n][8] (each split pad strip's meter, 0 when it is not split) },
@@ -383,6 +384,13 @@ Object.defineProperty(M, 'modWheel', { get: () => modWheel, set: v => { modWheel
 // MONO (section 35): a listen on the master, the engine's (never in the song: a mono check is not a mix)
 let monoMon = false;
 Object.defineProperty(M, 'monoMonitor', { get: () => monoMon, set: v => { monoMon = !!v; call('monitor', { mono: monoMon ? 1 : 0 }); } });
+// PDC (section 69): the delay compensation, the engine's (a listen, not the song's); kept on this screen between runs
+// (the plugin keeps its own in the host's state)
+const PDC_KEY = 's88.pdc';
+let pdcOn = true;
+Object.defineProperty(M, 'pdc', { get: () => pdcOn, set: v => { pdcOn = !!v; call('settings', { pdc: pdcOn ? 1 : 0 }); try { if (!juce && typeof localStorage !== 'undefined') localStorage.setItem(PDC_KEY, pdcOn ? '1' : '0'); } catch (e) { /* kept for this run */ } } });
+// how far behind the transport what is heard is (the PDC's delay), in sixteenths: the picture waits for the sound
+M.lateSteps = () => { const p = M.status && M.status.mix && M.status.mix.pdc; return p && p.total > 0 ? p.total / M.stepSamples() : 0; };
 
 // where a host parameter lives in the song, as a path (a drum track's patch-level ones are its patch's, as paramSet has it)
 /** @type {(s: Song, i: number) => (string | number)[]} */
@@ -713,6 +721,8 @@ M.ready = (async () => {
   T.mode = settings.mode; T.rec = settings.rec; T.metro = settings.metro; T.quant = settings.quant;
   if (settings.sampleRate) rate = settings.sampleRate;
   M.pluginSettings = settings;
+  pdcOn = settings.pdc !== false;
+  try { if (!juce && typeof localStorage !== 'undefined' && localStorage.getItem(PDC_KEY) === '0') M.pdc = false; } catch (e) { /* on, as ever */ }
   if ((settings.songVersion | 0) < 4) B.fail('song', 'the engine reads songs of version ' + (settings.songVersion | 0) + ', the screen writes version 4', 'update the plugin');
   await fetchSong();
   await refreshSamples();

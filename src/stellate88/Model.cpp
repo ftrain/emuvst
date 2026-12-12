@@ -1164,7 +1164,7 @@ int insertCost(const Song& s, const InsertSlot& is) {
     if (is.type == INS_USER) return is.prog >= 0 && is.prog < int(s.micro.size()) && s.micro[size_t(is.prog)].ok ? s.micro[size_t(is.prog)].cost : 0;
     if (is.type == INS_MULTIMODE) return INS_COST[INS_MULTIMODE] * std::max(1, isd::filterInfo(is.mode + 1).cost); // (stereo: a voice's slot twice, and a little)
     if (is.type == INS_CONVOLVER) return convolverCost(convolverSecs(is));
-    return INS_COST[std::clamp(is.type, 0, INS_COUNT - 1)];
+    return is.type >= 0 && is.type < INS_COUNT ? INS_COST[is.type] : 0; // (INS_TEST_DELAY, past the tables: none)
 }
 
 int dspLoad(const Song& s, bool (*fits)[maxInserts], int* bypassed) {

@@ -9165,3 +9165,68 @@ band narrowing as the clock slows, the compander's 2:1 inside and unity outside,
 at 90, 30 and -90 degrees, ILD at 6 kHz and 200 Hz, the mirror, ahead identical, DOPPLER's delay, SPEAKERS' pan and
 inverted cross-feed; CHIP 12's modes, register steps and resonance, LED 12, the master's LED. tests/ui/vintage.js:
 the commands and both screens.
+
+## 69. PDC: delay compensation, and ramped knobs (2026-12-12, plan 3c and 1r)
+
+The FFT frame ops (frames of 256 to 2048, a frame of latency) and the CONVOLVER make an insert late: its output
+comes some samples after its input. A track with one drifts behind the others. Only the master's lookahead reached
+the host before. Now every insert reports its latency, the engine lines the paths up, and the host is told.
+
+### 69.1 What reports latency
+
+`latency()` on the insert (`InsertProc::latency`, what it ran with in its last block) and `insertLatency(slot, song)`
+(what the engine plans from, before the block), in samples. Audited, every native type is **0**: the filters,
+dynamics (no look-ahead), drives, the pack and the doomed, the send programs as inserts, MULTIMODE. Where they have
+delays (a DOUBLER's take, an echo, the HARMONIZER's 3 to 37 ms window, CHOPPER's ring) the delay is the sound, not a
+lag to hide. A USER program's is its own (`microLatency(prog)`, Insert.cpp: one function, 0 until the machine reports
+`Prog::latency`). `INS_TEST_DELAY` (tests only, no name a song can use) is a pure delay of P1 samples.
+
+### 69.2 The paths
+
+Each block (`Engine::pdcPlan`, Process.cpp), with the slots that run (on, in the DSP-88's budget, not hushed):
+
+| path | its latency | delayed by |
+|---|---|---|
+| a DRUMS track's kit | its latest split pad's insert | each pad by the rest; the kit's own voices by all of it |
+| a track | its kit's, then its inserts in series | to its GROUP's input, or to the output's |
+| a GROUP | its latest track's, then its inserts | to the output's, before its strip |
+| a GROUP's tracks' sends | they leave at the GROUP's input | by the GROUP's own latency, then into the sends |
+| a KEY (COMPRESSOR, NOISE GATE; a VOCODER's modulator) | the voices as they are | by the latency before the slot that hears it |
+| the loops to the master | none | by the output's |
+
+So tracks meet at a GROUP, tracks and GROUPs at the sends and the master, sends at their returns (the send
+programs add none). The delay each strip waits is taken before its strip, so its sends wait with it. The output's
+delay is the latest path's, at most 16383 samples (341 ms at 48 kHz). `latencySamples()` is it plus the limiter's
+lookahead: the plugin tells the host (`setLatencySamples`, checked 30 times a second), the browser's status carries
+it (`mix.latency`, and `mix.pdc`: on, total, each track's and GROUP's, the rate).
+
+**The lines** (`Pdc.h`, `PdcLine`): a ring of 16384 samples, made off the audio thread the first time a song has an
+insert with latency (`Engine::setSnapshot`, `pdcProvision`), then kept. A change of a delay crossfades the old read
+into the new over 256 samples: an insert added, removed, bypassed or changed never clicks. A song with no latency
+never makes them, and plays sample for sample as before (the goldens hold).
+
+**PDC ON/OFF** is the engine's, not the song's, as MONO is: off, each line glides to none and each track is as late
+as its inserts. The plugin keeps it in the host's state; the browser in its own storage.
+
+**What follows the sound.** THE LOOPER writes what is played where it was heard (`Looper::Ctx::late16`: a new loop
+starts that much earlier on the song, an overdub writes that much back). The VSE-88's picture runs the PDC's delay
+behind the transport (`M.lateSteps`).
+
+### 69.3 Ramped knobs (1r)
+
+The track inserts' own types glide every setting across the block already (per sample, a filter's coefficients
+every 16); the strips, the sends, the returns, the master level and the strip EQ glide; the pack's programs glide
+by `PGlide`. What stepped was a USER program's K1..K4, once a block. Now a change glides there a chunk (64 samples)
+at a time across the block (Insert.cpp `InsertProc::user`: the machine loads its knobs once a chunk; Micro.cpp is
+not touched). Held still, a block runs as before, bit for bit.
+
+### 69.4 On the screen
+
+MIX (HI-RES): a late strip shows its latency in ms at the end of its INSERTS rule (a GROUP's too); the master strip
+has a LATENCY row, PDC and the output's latency. LO-RES MIX: STRIP shows LATENCY for a late track, MASTER the PDC
+switch and the output's LATENCY.
+
+Tests: tests/s88pdc.cpp (ctest s88pdc: two tracks, one through the test delay and its polarity turned, cancel at
+the master, at a GROUP, at a send's return, a GROUP's tracks' sends; off, they do not; a NOISE GATE keyed after the
+delay opens as its key is heard; the host told; the delay changed while playing, no step past the sine's own; a USER
+knob stepped ramps in chunks; held, the same samples); tests/ui (`mix: PDC`, `lo-res: MIX: LATENCY`).

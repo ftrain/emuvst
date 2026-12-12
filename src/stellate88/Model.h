@@ -103,6 +103,8 @@ enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRU
                   INS_BBD,
                   INS_COUNT };
 constexpr int CONV_SAMPLE = 5; // (a CONVOLVER's mode past the factory's five impulses: a sample of the bank, by name)
+// (tests only: a pure delay of round(P1) samples, reported as its latency (section 69). No name, so no song can ask for it)
+constexpr int INS_TEST_DELAY = INS_COUNT + 1;
 // an insert that runs a send slot's program (HALL .. PHASER: FxSlotProc, its MIX the dry and wet): its FxType, else FX_OFF
 int insertSendFx(int insType);
 constexpr int FIR_PRESETS = 5; // FIR ECHO's modes: five presets (FirEcho.h), then OWN (the slot's own taps)

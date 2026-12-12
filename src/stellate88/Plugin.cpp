@@ -178,7 +178,7 @@ public:
     void prepareToPlay(double sampleRate, int block) override {
         const std::lock_guard<std::mutex> lock(studioLock);
         studio.prepare(sampleRate, std::max(64, block));
-        setLatencySamples(studio.engine().latencySamples()); // ---- MXA-88: the true-peak limiter's lookahead
+        setLatencySamples(studio.engine().latencySamples()); // ---- MXA-88: the true-peak limiter's lookahead, and the PDC's delay (section 69)
         lastParam.fill(std::numeric_limits<float>::quiet_NaN());
     }
     void releaseResources() override {}
@@ -270,6 +270,7 @@ public:
         state.setProperty("song", juce::String(studio.songJson(true)), nullptr);
         state.setProperty("follow", studio.engine().follow.load(), nullptr);
         state.setProperty("syncToHost", studio.engine().syncToHost.load(), nullptr);
+        state.setProperty("pdc", studio.engine().pdcOn.load(), nullptr); // (section 69)
         state.setProperty("midiClock", studio.engine().clockOutMask.load(), nullptr); // (section 60: the clock's ports, each port's offset)
         juce::String offs;
         for (const auto& o : studio.engine().outOffsetMs) offs << o.load() << ' ';
@@ -378,6 +379,7 @@ public:
         auto& e = studio.engine();
         e.follow = bool(state.getProperty("follow", true));
         e.syncToHost = bool(state.getProperty("syncToHost", true));
+        e.pdcOn = bool(state.getProperty("pdc", true));
         e.clockOutMask = int(state.getProperty("midiClock", 0));
         {
             const auto offs = juce::StringArray::fromTokens(state.getProperty("midiOffsets").toString(), " ", "");
@@ -413,6 +415,9 @@ private:
         const std::lock_guard<std::mutex> lock(studioLock);
         for (int i = 0; i < s88::numParams; ++i) studio.paramFromHost(i, params[size_t(i)]->get());
         studio.idle();
+        // (section 69) the output's latency moves with the inserts (PDC): the host told when it does
+        const int lat = studio.engine().latencySamples();
+        if (lat != getLatencySamples()) setLatencySamples(lat);
     }
 
     std::array<juce::AudioParameterFloat*, s88::numParams> params {};

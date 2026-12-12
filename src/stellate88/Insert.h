@@ -14,6 +14,7 @@
 #include "Maths.h"
 #include "Filter.h"
 #include "Bbd.h"
+#include "Pdc.h"
 
 namespace s88 {
 
@@ -48,6 +49,13 @@ inline float gateAttackMs(float p) { return 0.05f * s88m::pow(1000.f, clampf(p, 
 inline float gateReleaseMs(float p) { return 5 * s88m::pow(400.f, clampf(p, 0, 100) / 100); }
 constexpr float GATE_HYST_DB = 3, GATE_HOLD_MS = 15;
 } // namespace dyn
+
+// ---- PDC (section 69): an insert's latency, in samples: how late its output is against its input. Every native type
+// is 0 (its delays, where it has them, are its sound: a DOUBLER's take, an echo, a pitch shifter's window). A USER
+// program's is its machine's (microLatency). The engine reads it from the slot before the block, to line the paths up.
+// microLatency: the program's own report (verify's Prog::latency: an IFFT's frame; CONV none)
+int microLatency(const mc::Prog& p);
+int insertLatency(const InsertSlot& s, const Song& song);
 
 class InsertProc {
 public:
@@ -90,6 +98,10 @@ public:
     const Rotary& rotaryProc() const { return pks->rot; }
     const Doomed& doomed() const { return pks->doom; }
     bool hasPack() const { return pks != nullptr; }
+    // (section 69) the latency of what it ran in its last block, in samples (the engine plans from insertLatency)
+    int latency() const { return lat; }
+    // (INS_TEST_DELAY: its line, made off the audio thread, Engine::setSnapshot; the type passes dry until it is there)
+    void provisionTest(int insType) { if (insType == INS_TEST_DELAY) testLine.make(2); }
     float reduction() const { return type == INS_COMPRESSOR ? -cGr * wet : type == INS_NGATE ? -20 * s88m::log10(std::max(1e-5f, gGain)) * wet : 0.f; } // dB, >= 0
 
 private:
@@ -123,6 +135,11 @@ private:
     std::atomic<FxSlotProc*> spare { nullptr };
     std::atomic<bool> hosted { false };
     float tw[2][256] = {};
+    int lat = 0;
+    PdcSlot testLine;
+    // USER (1r): the knobs as the last block left them; a change glides there a chunk (mc::CHUNK) at a time
+    float uLast[4] = {};
+    bool uHave = false;
     void chopper(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed);
     double sr = 48000;
     int type = INS_OFF;

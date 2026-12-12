@@ -201,6 +201,9 @@ C.defs('mix', [
     run: (c, a) => { const e = eqSet((c.s.mix || {}).eq, a.band, a.value); return O.equal(e, (c.s.mix || {}).eq) ? [] : [O.set(['mix', 'eq'], e)]; } },
   { id: 'mix.mono', args: {}, label: 'MONO', short: 'MONO', noIcon: 'its label', on: () => !!M.monoMonitor, tip: () => M.monoMonitor ? 'Back to stereo' : 'Listen in mono (the song is not changed)', gen: () => ({}),
     run: () => { M.monoMonitor = !M.monoMonitor; Host.say(M.monoMonitor ? 'Listening in mono' : 'Stereo'); } },
+  // PDC (section 69): the delay compensation, the engine's (not the song's)
+  { id: 'mix.pdc', args: {}, label: 'PDC', short: 'PDC', noIcon: 'its label', on: () => M.pdc !== false, tip: () => M.pdc !== false ? 'Delay compensation on: late inserts keep the tracks in time' : 'Delay compensation off: each track as late as its inserts', gen: () => ({}),
+    run: () => { M.pdc = M.pdc === false; Host.say(M.pdc ? 'Delay compensation on' : 'Delay compensation off'); } },
   { id: 'mix.ab', args: { v: 'int' }, label: (c, a) => 'MIX ' + 'AB'[a.v | 0], short: (c, a) => 'AB'[a.v | 0], noIcon: 'its letter', when: (c, a) => a.v === 0 || a.v === 1, on: (c, a) => !!U.mix.ab && U.mix.ab.cur === a.v,
     tip: (c, a) => !U.mix.ab ? 'Keep this mix as A and try another as B' : U.mix.ab.cur === a.v ? 'You are hearing mix ' + 'AB'[a.v] : 'Hear mix ' + 'AB'[a.v] + ' (this one is kept as ' + 'AB'[U.mix.ab.cur] + ')',
     gen: (c, r) => ({ v: rnd(r, 2) }),

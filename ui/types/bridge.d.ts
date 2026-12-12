@@ -113,6 +113,8 @@ interface S88Model {
   status: EngineStatus | null;
   transport: Transport;
   fill: boolean; modWheel: number; monoMonitor: boolean;
+  /** PDC (section 69): the delay compensation on (the engine's); how far behind the transport the sound is, sixteenths */
+  pdc: boolean; lateSteps(): number;
 
   // THE GM CARD (section 58): the cards the engine holds ({in, samples, programs, drums}), the last failure, putting one
   // in or out, whether it is in; a card's data as the browser fetched it (ui/web-backend.js)
