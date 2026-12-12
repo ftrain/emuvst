@@ -218,15 +218,15 @@ C.defs('mix', [
   { id: 'fx.sync', args: { k: 'int' }, whyNot: 'This effect has no time to lock to the tempo', label: 'SYNC', short: 'SYNC', icon: 'metro', on: (c, a) => !!(FX(c.s)[a.k] || {}).sync, when: (c, a) => !!D.FX_SYNC[(FX(c.s)[a.k] || {}).type], tip: 'Lock the time to the tempo', gen: (c, r) => ({ k: rnd(r, 3) }),
     run: (c, a) => { const fx = FX(c.s)[a.k], ops = [O.set(['fx', a.k, 'sync'], fx.sync ? 0 : 1)]; if (fx.div == null) ops.push(O.set(['fx', a.k, 'div'], 5)); return ops; } },
   { id: 'fx.div', args: { k: 'int' }, label: 'SYNCED TIME', noIcon: 'a choice', tip: 'Synced time', when: (c, a) => !!(FX(c.s)[a.k] || {}).sync, value: { path: (c, a) => ['fx', a.k, 'div'], choices: (c, a) => syncList(c, a).slice(), max: (c, a) => syncList(c, a).length - 1 }, gen: (c, r) => ({ k: rnd(r, 3), value: rnd(r, 8) }) },
-  // the chain (3.1): each slot's FEED into the next slot that is on; the order (by hand: pinned), or the reverbs last
+  // the chain (3.1): each slot's FEED into the next slot that is on; the order, A B C unless set by hand (pinned); REVERB LAST sorts it
   { id: 'fx.feed', args: { k: 'int' }, label: 'FEED', short: 'FEED', noIcon: 'a slider', when: (c, a) => M.fxNext(c.s, a.k) >= 0,
     tip: (c, a) => { const n = M.fxNext(c.s, a.k); return 'How much of effect ' + 'ABC'[a.k] + ' goes on into ' + (n >= 0 ? 'effect ' + 'ABC'[n] + ' (' + FX(c.s)[n].type + '), the next in the chain' : 'the next effect in the chain'); },
     value: { path: (c, a) => ['fx', a.k, 'feed'], fmt: C.fmt.pct, def: 0 }, gen: (c, r) => { const ks = [0, 1, 2].filter(k => M.fxNext(c.s, k) >= 0); return ks.length ? { k: ks[rnd(r, ks.length)], value: rnd(r, 101) } : null; } },
   { id: 'fx.order', args: { from: 'int', to: 'int' }, label: 'MOVE THE EFFECT', icon: 'hand', when: (c, a) => a.from >= 0 && a.from < 3 && a.to >= 0 && a.to < 3 && a.from !== a.to,
     tip: (c, a) => a.to < a.from ? 'Earlier in the chain: it feeds the effects after it' : 'Later in the chain: the effects before it feed it', gen: (c, r) => { const from = rnd(r, 3); return { from, to: (from + 1 + rnd(r, 2)) % 3 }; },
     run: (c, a) => { const o = M.fxOrderOf(c.s), [k] = o.splice(a.from, 1); o.splice(a.to, 0, k); return [O.set(['fxOrder'], o), O.set(['fxPin'], 1)]; } },
-  { id: 'fx.reverbLast', args: {}, label: 'REVERB LAST', short: 'REVERB LAST', icon: 'pMix', on: c => !c.s.fxPin, tip: c => c.s.fxPin ? 'The order was set by hand: put the reverbs last again' : 'The reverbs are last in the chain (the order follows the effects)',
-    gen: () => ({}), run: c => { const o = M.fxReverbLast(FX(c.s)), ops = []; if (c.s.fxPin) ops.push(O.set(['fxPin'], 0)); if (o.join() !== M.fxOrderOf(c.s).join()) ops.push(O.set(['fxOrder'], o)); return ops; } },
+  { id: 'fx.reverbLast', args: {}, label: 'REVERB LAST', short: 'REVERB LAST', icon: 'pMix', on: c => M.fxReverbLast(FX(c.s)).join() === M.fxOrderOf(c.s).join(), tip: 'Put the reverbs last in the chain',
+    gen: () => ({}), run: c => { const o = M.fxReverbLast(FX(c.s)); return o.join() !== M.fxOrderOf(c.s).join() ? [O.set(['fxOrder'], o), O.set(['fxPin'], 1)] : []; } },
   { id: 'machine.dsp', args: {}, label: 'DSP-88 REV C', short: 'REV C', noIcon: 'its label', on: c => ((c.s.machine || {}).dsp || 'B') === 'C',
     tip: c => ((c.s.machine || {}).dsp || 'B') === 'C' ? 'DSP-88 rev C: a lusher SHIMMER and ENSEMBLE (older songs stay rev B)' : 'DSP-88 rev B, as older songs sounded: rev C is a lusher SHIMMER and ENSEMBLE',
     gen: () => ({}), run: c => [O.set(['machine'], Object.assign({}, c.s.machine || {}, { dsp: ((c.s.machine || {}).dsp || 'B') === 'C' ? 'B' : 'C' }))] },

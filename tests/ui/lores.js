@@ -670,7 +670,7 @@ module.exports = (H, assert) => {
       C.exec('lo.fx', { k: 1 }); H.frames(1);
       const fo = (f, t2) => K.hits.find(h => h.cmd === 'fx.order' && h.args.from === f && h.args.to === t2 && h.w > 0 && !h.small);
       tap(...H.center(fo(0, 1))); assert.deepStrictEqual(M.song.fxOrder, [0, 1, 2], 'ECHO later'); assert.strictEqual(M.song.fxPin, 1);
-      LO.scrollBy('lo.mx.fx', 1000); H.frames(1); tap(...H.center(K.hits.find(h => h.cmd === 'fx.reverbLast'))); LO.scrollBy('lo.mx.fx', -1000); assert.deepStrictEqual(M.song.fxOrder, [1, 2, 0], 'the HALL last (the OFF slot before it)'); assert.strictEqual(M.song.fxPin, 0);
+      LO.scrollBy('lo.mx.fx', 1000); H.frames(1); tap(...H.center(K.hits.find(h => h.cmd === 'fx.reverbLast'))); LO.scrollBy('lo.mx.fx', -1000); assert.deepStrictEqual(M.song.fxOrder, [1, 2, 0], 'the HALL last (the OFF slot before it)'); assert.strictEqual(M.song.fxPin, 1, 'by hand');
       const down = () => { H.frames(1); LO.scrollBy('lo.mx.fx', -1000); H.frames(1); };
       C.exec('lo.fx', { k: 1 }); down(); assert(K.hits.some(h => h.cmd === 'fx.feed'), 'ECHO feeds the HALL: a FEED bar');
       C.exec('lo.fx', { k: 0 }); down(); assert(!K.hits.some(h => h.cmd === 'fx.feed'), 'the HALL is last: none');

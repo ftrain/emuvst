@@ -94,7 +94,7 @@ function draw(r) {
 // ======================================================================= the DSP-88's chain (3.1)
 /** @type {{ y: number[], h: number, gap: number }} */
 const fxGeo = { y: [], h: 0, gap: 0 };
-// the chain's header: REVERB LAST (lit while the order follows the effects), the DSP-88's revision, its load (22.8)
+// the chain's header: REVERB LAST (lit while the reverbs are last), the DSP-88's revision, its load (22.8)
 /** @param {number} x @param {number} y @param {number} w */
 function chainHead(x, y, w) {
   const s = M.song;
